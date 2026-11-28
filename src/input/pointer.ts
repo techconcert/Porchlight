@@ -1,38 +1,27 @@
-import { Raycaster, Vector2, type Camera, type Mesh, type Object3D } from 'three';
-import { locateQuad, type Grid } from '../grid/grid';
-
 const CLICK_MOVE_PX = 6;
 const LONG_PRESS_MS = 500;
 
 interface Options {
   dom: HTMLElement;
-  camera: Camera;
-  grid: Grid;
-  ground: Mesh;
-  blocks: Object3D;
-  onHover(quad: number): void;
-  onAdd(quad: number): void;
-  onRemove(quad: number): void;
+  /** Vertex under a screen point, or -1. */
+  pick(clientX: number, clientY: number): number;
+  onHover(vertex: number): void;
+  onAdd(vertex: number): void;
+  onRemove(vertex: number): void;
 }
 
 /** Pointer-event input: hover, click to add, right-click / long-press to remove. */
 export function attachPointer(o: Options): void {
-  const ray = new Raycaster();
-  const ndc = new Vector2();
-
-  function pick(ev: PointerEvent): number {
-    const r = o.dom.getBoundingClientRect();
-    ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
-    ray.setFromCamera(ndc, o.camera);
-    const hit = ray.intersectObjects([o.ground, o.blocks], true)[0];
-    if (!hit) return -1;
-    if (hit.object.userData.quad !== undefined) return hit.object.userData.quad as number;
-    return locateQuad(o.grid, hit.point.x, -hit.point.z);
-  }
-
   const active = new Set<number>();
   let down: { x: number; y: number; id: number; moved: boolean; handled: boolean } | null = null;
   let timer = 0;
+  let pending: PointerEvent | null = null;
+
+  // Hover picks once per frame, not once per pointer event.
+  const flushHover = () => {
+    if (pending) o.onHover(o.pick(pending.clientX, pending.clientY));
+    pending = null;
+  };
 
   o.dom.addEventListener('contextmenu', (e) => e.preventDefault());
 
@@ -49,8 +38,8 @@ export function attachPointer(o: Options): void {
       timer = window.setTimeout(() => {
         if (down === d && !d.moved) {
           d.handled = true;
-          const q = pick(ev);
-          if (q >= 0) o.onRemove(q);
+          const v = o.pick(d.x, d.y);
+          if (v >= 0) o.onRemove(v);
         }
       }, LONG_PRESS_MS);
     }
@@ -61,7 +50,10 @@ export function attachPointer(o: Options): void {
       down.moved = true;
       window.clearTimeout(timer);
     }
-    if (ev.pointerType === 'mouse' && !down) o.onHover(pick(ev));
+    if (ev.pointerType === 'mouse' && !down) {
+      if (!pending) requestAnimationFrame(flushHover);
+      pending = ev;
+    }
   });
 
   const end = (ev: PointerEvent, cancelled: boolean) => {
@@ -71,14 +63,15 @@ export function attachPointer(o: Options): void {
     if (!d || d.id !== ev.pointerId) return;
     down = null;
     if (cancelled || d.moved || d.handled) return;
-    const q = pick(ev);
-    if (q < 0) return;
-    if (ev.button === 0) o.onAdd(q);
-    else if (ev.button === 2) o.onRemove(q);
+    const v = o.pick(ev.clientX, ev.clientY);
+    if (v < 0) return;
+    if (ev.button === 0) o.onAdd(v);
+    else if (ev.button === 2) o.onRemove(v);
   };
   o.dom.addEventListener('pointerup', (ev) => end(ev, false));
   o.dom.addEventListener('pointercancel', (ev) => end(ev, true));
   o.dom.addEventListener('pointerleave', (ev) => {
+    pending = null;
     if (ev.pointerType === 'mouse') o.onHover(-1);
   });
 }

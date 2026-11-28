@@ -1,11 +1,13 @@
 import {
-  AmbientLight, BufferGeometry, Color, DirectionalLight, DoubleSide, Fog, Float32BufferAttribute, HemisphereLight,
-  LineBasicMaterial, LineSegments, Mesh, MeshLambertMaterial, MeshBasicMaterial, PCFShadowMap, PerspectiveCamera,
-  PlaneGeometry, Scene, WebGLRenderer, MOUSE, TOUCH,
+  AmbientLight, BackSide, BufferGeometry, Color, DirectionalLight, DoubleSide, Fog, Float32BufferAttribute, HemisphereLight,
+  LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshLambertMaterial, PCFShadowMap, PerspectiveCamera,
+  PlaneGeometry, Scene, SphereGeometry, Vector3, WebGLRenderer, MOUSE, TOUCH,
 } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { Grid } from '../grid/grid';
-import { FLOOR_HEIGHT, LATTICE_EDGE, GRID_RADIUS, PALETTE } from '../config';
+import { GRID_RADIUS, LATTICE_EDGE, PALETTE } from '../config';
+
+const WATER_Y = -0.3;
 
 /** Grid space (x, y) maps to world (x, height, -y), so ccw quads stay ccw seen from above. */
 export function createScene(canvasParent: HTMLElement, grid: Grid) {
@@ -18,7 +20,7 @@ export function createScene(canvasParent: HTMLElement, grid: Grid) {
 
   const scene = new Scene();
   scene.background = new Color(PALETTE.sky);
-  scene.fog = new Fog(PALETTE.sky, extent * 2.6, extent * 6);
+  scene.fog = new Fog(PALETTE.sky, extent * 2.2, extent * 5.5);
 
   scene.add(new HemisphereLight(PALETTE.skyLight, PALETTE.groundLight, 1.3));
   scene.add(new AmbientLight(0xffffff, 0.15));
@@ -35,11 +37,73 @@ export function createScene(canvasParent: HTMLElement, grid: Grid) {
   sun.shadow.normalBias = 0.03;
   scene.add(sun);
 
-  // Ground plane + subtle grid lines.
-  const ground = new Mesh(
-    new PlaneGeometry(extent * 8, extent * 8).rotateX(-Math.PI / 2),
-    new MeshLambertMaterial({ color: PALETTE.ground }),
-  );
+  // Sky dome: Dawn Sky at the horizon fading to a clearer blue overhead. It follows the camera.
+  const R = extent * 9;
+  const domeGeo = new SphereGeometry(R, 24, 16);
+  const dp = domeGeo.getAttribute('position')!;
+  const horizon = new Color(PALETTE.sky), zenith = new Color(PALETTE.skyTop), c = new Color();
+  const dc: number[] = [];
+  for (let i = 0; i < dp.count; i++) {
+    c.copy(horizon).lerp(zenith, Math.pow(Math.max(0, dp.getY(i) / R), 0.7));
+    dc.push(c.r, c.g, c.b);
+  }
+  domeGeo.setAttribute('color', new Float32BufferAttribute(dc, 3));
+  const dome = new Mesh(domeGeo, new MeshBasicMaterial({ vertexColors: true, side: BackSide, fog: false, depthWrite: false }));
+  dome.renderOrder = -1;
+  dome.frustumCulled = false;
+  scene.add(dome);
+
+  // Calm water, fogged out to the horizon colour.
+  const water = new Mesh(new PlaneGeometry(extent * 40, extent * 40).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: PALETTE.water }));
+  water.position.y = WATER_Y;
+  scene.add(water);
+
+  // Plinth: the grid as a meadow at y = 0, ringed by a sloping sand bank that dips under the water.
+  const pos: number[] = [], col: number[] = [];
+  const meadow = new Color(PALETTE.meadow), sand = new Color(PALETTE.sand), wet = new Color(PALETTE.sand).multiplyScalar(0.8);
+  const P = (v: number) => [grid.positions[v * 2]!, -grid.positions[v * 2 + 1]!] as const;
+  const rim = new Map<number, Color>();
+  const next = new Map<number, number>();
+  for (let q = 0; q < grid.quadCount; q++) {
+    for (let e = 0; e < 4; e++) {
+      if (grid.neighbors[q * 4 + e] === -1) next.set(grid.quads[q * 4 + e]!, grid.quads[q * 4 + (e + 1) % 4]!);
+    }
+  }
+  for (const v of next.keys()) rim.set(v, meadow.clone().lerp(sand, 0.6));
+  const tri = (a: number[], ca: Color, b: number[], cb: Color, d: number[], cd: Color) => {
+    // Wind every plinth triangle so it faces up.
+    const order = (b[2]! - a[2]!) * (d[0]! - a[0]!) - (b[0]! - a[0]!) * (d[2]! - a[2]!) >= 0 ? [[a, ca], [b, cb], [d, cd]] : [[a, ca], [d, cd], [b, cb]];
+    for (const [p, cc] of order as [number[], Color][]) { pos.push(...p); col.push(cc.r, cc.g, cc.b); }
+  };
+  for (let q = 0; q < grid.quadCount; q++) {
+    const v = [0, 1, 2, 3].map((k) => grid.quads[q * 4 + k]!);
+    const pt = v.map((i) => [P(i)[0], 0, P(i)[1]]);
+    const cc = v.map((i) => rim.get(i) ?? meadow);
+    tri(pt[0]!, cc[0]!, pt[1]!, cc[1]!, pt[2]!, cc[2]!);
+    tri(pt[0]!, cc[0]!, pt[2]!, cc[2]!, pt[3]!, cc[3]!);
+  }
+  const ring = (offset: number, y: number) => {
+    const m = new Map<number, number[]>();
+    for (const v of next.keys()) {
+      const [x, z] = P(v), r = Math.hypot(x, z) || 1;
+      m.set(v, [x + (x / r) * offset, y, z + (z / r) * offset]);
+    }
+    return m;
+  };
+  const r1 = ring(0.5, -0.08), r2 = ring(1.7, -0.55);
+  for (const [a, b] of next) {
+    const A = [P(a)[0], 0, P(a)[1]], B = [P(b)[0], 0, P(b)[1]];
+    const a1 = r1.get(a)!, b1 = r1.get(b)!, a2 = r2.get(a)!, b2 = r2.get(b)!;
+    tri(A, rim.get(a)!, B, rim.get(b)!, a1, sand);
+    tri(B, rim.get(b)!, b1, sand, a1, sand);
+    tri(a1, sand, b1, sand, a2, wet);
+    tri(b1, sand, b2, wet, a2, wet);
+  }
+  const plinthGeo = new BufferGeometry();
+  plinthGeo.setAttribute('position', new Float32BufferAttribute(pos, 3));
+  plinthGeo.setAttribute('color', new Float32BufferAttribute(col, 3));
+  plinthGeo.computeVertexNormals();
+  const ground = new Mesh(plinthGeo, new MeshLambertMaterial({ vertexColors: true }));
   ground.receiveShadow = true;
   scene.add(ground);
 
@@ -54,31 +118,33 @@ export function createScene(canvasParent: HTMLElement, grid: Grid) {
   }
   const lineGeo = new BufferGeometry();
   lineGeo.setAttribute('position', new Float32BufferAttribute(lines, 3));
-  scene.add(new LineSegments(lineGeo, new LineBasicMaterial({ color: PALETTE.gridLine })));
+  scene.add(new LineSegments(lineGeo, new LineBasicMaterial({ color: PALETTE.gridLine, transparent: true, opacity: 0.6 })));
 
-  // Hover highlight: one reusable quad.
+  // Hover highlight: the dual cell of a vertex (its share of each quad around it), up to 8 quads.
   const hoverGeo = new BufferGeometry();
-  hoverGeo.setAttribute('position', new Float32BufferAttribute(new Float32Array(12), 3));
-  hoverGeo.setIndex([0, 1, 2, 0, 2, 3]);
+  const hoverPos = new Float32BufferAttribute(new Float32Array(8 * 6 * 3), 3);
+  hoverGeo.setAttribute('position', hoverPos);
+  hoverGeo.setDrawRange(0, 0);
   const hover = new Mesh(
     hoverGeo,
-    new MeshBasicMaterial({ color: PALETTE.hover, transparent: true, opacity: 0.55, side: DoubleSide, depthWrite: false }),
+    new MeshBasicMaterial({ color: PALETTE.hover, transparent: true, opacity: 0.5, side: DoubleSide, depthWrite: false, depthTest: false, fog: false }),
   );
-  hover.visible = false;
-  hover.renderOrder = 1;
+  hover.frustumCulled = false;
+  hover.renderOrder = 10;
   scene.add(hover);
 
-  const camera = new PerspectiveCamera(35, 1, 0.5, extent * 10);
-  camera.position.set(extent * 0.9, extent * 0.9, extent * 1.1);
+  const camera = new PerspectiveCamera(46, 1, 1, extent * 12);
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.mouseButtons = { LEFT: MOUSE.ROTATE, MIDDLE: MOUSE.DOLLY, RIGHT: MOUSE.PAN };
   controls.touches = { ONE: TOUCH.ROTATE, TWO: TOUCH.DOLLY_PAN };
-  controls.minPolarAngle = 0.25;
-  controls.maxPolarAngle = Math.PI / 2 - 0.12;
-  controls.minDistance = 6;
-  controls.maxDistance = extent * 3.2;
+  controls.minPolarAngle = 0.3;
+  controls.maxPolarAngle = Math.PI / 2 - 0.14;
+  controls.minDistance = 5;
+  controls.maxDistance = extent * 3;
   controls.screenSpacePanning = false;
+  camera.position.copy(new Vector3().setFromSphericalCoords(extent * 1.9, Math.PI / 2 - 0.4, 0.62));
+  controls.update();
   controls.addEventListener('change', () => {
     const t = controls.target;
     t.y = 0;
@@ -95,21 +161,25 @@ export function createScene(canvasParent: HTMLElement, grid: Grid) {
   window.addEventListener('resize', resize);
   resize();
 
-  function setHover(quad: number, height: number) {
-    if (quad < 0) {
-      hover.visible = false;
+  /** Highlight the dual cell of vertex v at height y; v < 0 hides it. */
+  function setHover(v: number, y: number) {
+    if (v < 0) {
+      hoverGeo.setDrawRange(0, 0);
       return;
     }
-    const attr = hoverGeo.getAttribute('position')!;
-    const y = height * FLOOR_HEIGHT + 0.03;
-    for (let i = 0; i < 4; i++) {
-      const v = grid.quads[quad * 4 + i]!;
-      attr.setXYZ(i, grid.positions[v * 2]!, y, -grid.positions[v * 2 + 1]!);
+    let n = 0;
+    const put = (x: number, z: number) => hoverPos.setXYZ(n++, x, y + 0.03, z);
+    for (const q of grid.vertexQuads[v]!) {
+      const k = [0, 1, 2, 3].find((i) => grid.quads[q * 4 + i] === v)!;
+      const at = (i: number) => P(grid.quads[q * 4 + (i + 4) % 4]!);
+      const A = at(k), B = at(k + 1), D = at(k - 1);
+      const mx = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], mz = [(A[0] + D[0]) / 2, (A[1] + D[1]) / 2];
+      const cx = (A[0] + B[0] + D[0] + at(k + 2)[0]) / 4, cz = (A[1] + B[1] + D[1] + at(k + 2)[1]) / 4;
+      for (const [x, z] of [[A[0], A[1]], mx, [cx, cz], [A[0], A[1]], [cx, cz], mz] as [number, number][]) put(x, z);
     }
-    attr.needsUpdate = true;
-    hoverGeo.computeBoundingSphere();
-    hover.visible = true;
+    hoverPos.needsUpdate = true;
+    hoverGeo.setDrawRange(0, n);
   }
 
-  return { renderer, scene, camera, controls, ground, setHover };
+  return { renderer, scene, camera, controls, ground, setHover, followCamera: () => dome.position.copy(camera.position) };
 }

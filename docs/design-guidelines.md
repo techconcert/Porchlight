@@ -5,9 +5,15 @@ Owned by the Sonnet agent; reviewed by Opus. Original look: warm, calm, hand-mad
 ## Palette (named, hex)
 | Name | Hex | Use |
 |---|---|---|
-| Dawn Sky | #C4DDE0 | background, fog |
-| Sand | #F0DFBF | ground |
-| Grid Ink | #C2A67E | ground grid lines (subtle) |
+| Dawn Sky | #C4DDE0 | horizon colour, fog |
+| Sky Top | #A5C9D8 | zenith of the sky dome |
+| Lagoon | #A3D0D6 | calm water around the site |
+| Meadow | #CBD6A4 | the bounded town site (top at y = 0) |
+| Sand | #F0DFBF | bank around the meadow, UI-neutral |
+| Grid Ink | #B4BE8E | meadow grid lines (60% opacity, subtle) |
+| Road | #8D8794 | road surface |
+| Sidewalk / Curb | #E6DAC6 / #D2C6B0 | strips where road meets house / empty |
+| Trim, Glass, Door, Shutter, Chimney | #F6ECD9, #5D6B7A, #8A5A44, #7D9A86, #9A4A38 | building details |
 | Apricot | #E9A57A | wall, warm |
 | Honey | #F0C27B | wall, light |
 | Clay Rose | #D98C7A | wall, accent |
@@ -17,6 +23,8 @@ Owned by the Sonnet agent; reviewed by Opus. Original look: warm, calm, hand-mad
 | Slate Plum | #6B5B73 | roofs (secondary), shadows tint |
 | Lamp Glow | #FFD98A | lit windows (night, emissive) |
 | Night Blue | #26304A | night sky |
+
+Roof colour comes from a coarse position cell (neighbouring vertices mostly share a roof); wall colour from a per-vertex hash.
 
 Rules: walls are warm and mid-light, roofs are darker and more saturated, at most one cool colour (Sage or Dawn Sky) per view area. Keep palette values in `src/config.ts`; no ad-hoc hex in code.
 
@@ -65,3 +73,13 @@ Rules: walls are warm and mid-light, roofs are darker and more saturated, at mos
 - Use InstancedMesh per module variant and material; merge static structure per region once M1 lands (placeholder prism-per-block is M0 only).
 - One shadow-casting light, one shadow map. No per-frame allocations in hot loops; dispose geometry on removal.
 - Grid size cap is fixed (about 400-800 quads); MAX_FLOORS is one config value and must work up to 10.
+
+## Occupancy and module selection (M1)
+- Occupancy lives on grid vertices x levels (empty / house stack / road at ground). The player clicks the dual cell of a vertex (its share of every quad around it). Boundary vertices are not buildable.
+- A module slot is (quad, level), plus one ground slot per quad. Its 4 corners give 3^4 = 81 states; all are rotations/mirrors of 21 canonical patterns, computed in `modules/select.ts` (no gaps by construction, unit-tested).
+- Building cell corner: 0 empty, 1 roof level, 2 wall continues. Walls stand on the half-line between a full corner and a lesser one; roofs cover roof-level corners and dip to the eave only toward empty neighbours (hip ends, ridges between merged vertices). Roof rise is one shared constant so neighbours always meet.
+- Ground slot corner: 0 empty, 1 house, 2 road. Road surface over road corners; sidewalk (0.16) beside houses, curb (0.08) beside empty; pocket fill at diagonal corners.
+- Variants (3 per situation): window style (plain / shutters / sill), ground-floor door (1 in 4 ground cells; 3 door styles), roof detail (plain / chimney / finial). Chosen by hash of (quad, slot), never by neighbours.
+- Render: all cells merged per 7-unit chunk (one mesh, vertex colours, one material); only dirty chunks rebuild. Cells an edit changes animate as a small separate mesh (pop-in 220 ms easeOutBack, pop-out 120 ms) about the vertex, then merge back. Edits only change the quads around one vertex, so ring staggering is not needed.
+- Scene: sky dome (Dawn Sky horizon to Sky Top), Lagoon water fogged to the horizon colour, Meadow plinth with a sloping Sand bank dipping under the water. Default camera is low enough to show the horizon; polar angle still clamped.
+- Draw calls: about 26 for a village, about 38 fully built (including the shadow pass).
