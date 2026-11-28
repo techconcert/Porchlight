@@ -1,0 +1,35 @@
+# Porchlight
+
+A small, cozy web town-builder: click/tap to build, Wave Function Collapse (WFC) picks connecting models, and the town is a simple living world (cars, pedestrians with daily routines, homes, shops). Original art and design inspired by the genre; never recreate Townscaper's art, look, or assets.
+
+## Agent roles (mandatory)
+
+1. **Opus = architect and orchestrator.** Plans, delegates, reviews, and is accountable for all work. Opus does not write code. Holds a strict production AA bar on quality, performance, and look-and-feel, especially for design work and 3D models. Requests a status report from every running subagent roughly every 15 minutes.
+2. **Sonnet = all coding.** Every implementation task goes to a Sonnet agent.
+3. **Sonnet owns the design guidelines** (art direction, palette, model specs, UX rules) and reports to Opus.
+4. **Haiku = research and QA.** Reports findings back to the Sonnet and Opus agents that requested them.
+
+## Working rules
+
+- Before any long step (build, test, sim, research), state what runs, why it is slow, an estimate, and when the next update comes. Post an update if it overruns.
+- Do not guess. Prefer simple, concise solutions; no over-engineering.
+- Show the plan before writing large amounts of code; get user agreement on stack and milestones first.
+
+## Decisions (agreed 2026-11-28)
+
+1. Stack: TypeScript + Three.js + Vite. Mobile later via a web wrapper (e.g. Capacitor).
+2. Grid: Townscaper-style irregular relaxed quad grid (hex region, triangulated, paired into quads, subdivided, relaxed), with corner/dual-grid WFC module selection. Floors capped at 3 for now but must be a single config value designed to scale to 10.
+3. Pathfinding: lowest cost and overhead, i.e. A* on a road graph (cars) and a sidewalk graph (pedestrians).
+4. Traffic v1: drive on the right, all-way stop and yield at intersections (first come first served), park only in marked curb spots. Lights later.
+5. Platform and art: desktop browser first, touch-friendly input. Flat-shaded low-poly, original warm palette, short day/night cycle.
+
+## Milestones (first playable)
+
+M0 scaffold + grid + design guide; M1 build and WFC (roads, house variants, pop-in); M2 town data (graphs, homes, workplaces, clock); M3 pedestrians; M4 cars; M5 QA and polish (60fps on a mid-range laptop).
+
+## Design pillars
+
+- Mini and simple: readable behavior, small scale, no deep simulation.
+- Cozy: alive and calm to watch.
+- Player-driven: layout is the player's; town life responds to it.
+- Variation: multiple models per footprint (1x1, 2x1, 1x2, 2x2, ...).

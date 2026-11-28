@@ -1,0 +1,238 @@
+import { makeRng } from './rng';
+
+/**
+ * Irregular quad grid (pure data, 2D, y-up in grid space).
+ * All quads are counter-clockwise. Edge i of a quad runs from vertex i to vertex (i+1)%4.
+ */
+export interface Grid {
+  vertexCount: number;
+  quadCount: number;
+  /** x,y per vertex. */
+  positions: Float64Array;
+  /** 4 vertex ids per quad, counter-clockwise. */
+  quads: Uint32Array;
+  /** 4 per quad: neighbouring quad across edge i, or -1 on the boundary. */
+  neighbors: Int32Array;
+  /** Quads touching each vertex. */
+  vertexQuads: number[][];
+  /** 1 if the vertex is on the outer boundary (fixed during relaxation). */
+  boundary: Uint8Array;
+}
+
+export interface GridOptions {
+  radius: number;
+  seed: number;
+  edge: number;
+  relaxIterations: number;
+}
+
+type Face = number[]; // 3 or 4 vertex ids, ccw
+
+const SQRT3_2 = Math.sqrt(3) / 2;
+const ekey = (a: number, b: number) => (a < b ? a * 0x100000 + b : b * 0x100000 + a);
+
+export function buildGrid(opts: GridOptions): Grid {
+  const { radius: R, seed, edge, relaxIterations } = opts;
+  const rng = makeRng(seed);
+  const pos: number[] = [];
+
+  // 1. Hex region of a triangular lattice.
+  const lattice = new Map<number, number>();
+  const latticeId = (q: number, r: number) => {
+    if (Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r)) > R) return -1;
+    const k = (q + R) * 1000 + (r + R);
+    let id = lattice.get(k);
+    if (id === undefined) {
+      id = pos.length / 2;
+      pos.push((q + r / 2) * edge, r * SQRT3_2 * edge);
+      lattice.set(k, id);
+    }
+    return id;
+  };
+  let tris: Face[] = [];
+  for (let r = -R; r <= R; r++) {
+    for (let q = -R; q <= R; q++) {
+      const up = [latticeId(q, r), latticeId(q + 1, r), latticeId(q, r + 1)];
+      if (up.every((v) => v >= 0)) tris.push(up);
+      const down = [latticeId(q + 1, r), latticeId(q + 1, r + 1), latticeId(q, r + 1)];
+      if (down.every((v) => v >= 0)) tris.push(down);
+    }
+  }
+
+  // 2. Randomly merge adjacent triangle pairs into quads (greedy random matching).
+  const edgeTris = new Map<number, number[]>();
+  tris.forEach((t, i) => {
+    for (let e = 0; e < 3; e++) {
+      const k = ekey(t[e]!, t[(e + 1) % 3]!);
+      const list = edgeTris.get(k);
+      if (list) list.push(i);
+      else edgeTris.set(k, [i]);
+    }
+  });
+  const pairs = [...edgeTris.entries()].filter(([, l]) => l.length === 2).sort((a, b) => a[0] - b[0]);
+  for (let i = pairs.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [pairs[i], pairs[j]] = [pairs[j]!, pairs[i]!];
+  }
+  const used = new Array<boolean>(tris.length).fill(false);
+  const faces: Face[] = [];
+  for (const [, [ai, bi]] of pairs as [number, [number, number]][]) {
+    if (used[ai] || used[bi]) continue;
+    used[ai] = used[bi] = true;
+    const A = tris[ai]!;
+    const B = tris[bi]!;
+    // Shared edge is A[i] -> A[i+1]; quad ccw: A[i], B opposite, A[i+1], A[i+2].
+    let quad: Face = [];
+    for (let i = 0; i < 3; i++) {
+      const u = A[i]!, v = A[(i + 1) % 3]!;
+      if (B.includes(u) && B.includes(v)) {
+        const bo = B.find((x) => x !== u && x !== v)!;
+        quad = [u, bo, v, A[(i + 2) % 3]!];
+      }
+    }
+    faces.push(quad);
+  }
+  tris.forEach((t, i) => {
+    if (!used[i]) faces.push(t);
+  });
+  tris = [];
+
+  // 3. Subdivide every face into quads (centre + edge midpoints).
+  const mids = new Map<number, number>();
+  const addVertex = (x: number, y: number) => {
+    pos.push(x, y);
+    return pos.length / 2 - 1;
+  };
+  const mid = (a: number, b: number) => {
+    const k = ekey(a, b);
+    let m = mids.get(k);
+    if (m === undefined) {
+      m = addVertex((pos[a * 2]! + pos[b * 2]!) / 2, (pos[a * 2 + 1]! + pos[b * 2 + 1]!) / 2);
+      mids.set(k, m);
+    }
+    return m;
+  };
+  const quadList: number[] = [];
+  for (const f of faces) {
+    const n = f.length;
+    let cx = 0, cy = 0;
+    for (const v of f) {
+      cx += pos[v * 2]!;
+      cy += pos[v * 2 + 1]!;
+    }
+    const c = addVertex(cx / n, cy / n);
+    const m = f.map((v, i) => mid(v, f[(i + 1) % n]!));
+    for (let i = 0; i < n; i++) quadList.push(f[i]!, m[i]!, c, m[(i + n - 1) % n]!);
+  }
+
+  const quads = Uint32Array.from(quadList);
+  const quadCount = quads.length / 4;
+  const vertexCount = pos.length / 2;
+  const positions = Float64Array.from(pos);
+
+  // 4. Adjacency.
+  const neighbors = new Int32Array(quadCount * 4).fill(-1);
+  const vertexQuads: number[][] = Array.from({ length: vertexCount }, () => []);
+  const edgeOwner = new Map<number, number>(); // edge key -> quad*4+edge
+  const boundary = new Uint8Array(vertexCount);
+  for (let q = 0; q < quadCount; q++) {
+    for (let e = 0; e < 4; e++) {
+      const a = quads[q * 4 + e]!;
+      vertexQuads[a]!.push(q);
+      const k = ekey(a, quads[q * 4 + (e + 1) % 4]!);
+      const other = edgeOwner.get(k);
+      if (other === undefined) edgeOwner.set(k, q * 4 + e);
+      else {
+        neighbors[q * 4 + e] = other >> 2;
+        neighbors[other] = q;
+      }
+    }
+  }
+  for (let q = 0; q < quadCount; q++) {
+    for (let e = 0; e < 4; e++) {
+      if (neighbors[q * 4 + e] === -1) {
+        boundary[quads[q * 4 + e]!] = 1;
+        boundary[quads[q * 4 + (e + 1) % 4]!] = 1;
+      }
+    }
+  }
+
+  const grid: Grid = { vertexCount, quadCount, positions, quads, neighbors, vertexQuads, boundary };
+  relax(grid, relaxIterations);
+  return grid;
+}
+
+/**
+ * Pull every quad toward its best-fit square; interior vertices move to the mean of
+ * the targets proposed by their quads. Boundary vertices stay put.
+ */
+function relax(g: Grid, iterations: number): void {
+  const { positions: p, quads, boundary } = g;
+  const acc = new Float64Array(g.vertexCount * 2);
+  const cnt = new Uint16Array(g.vertexCount);
+  for (let it = 0; it < iterations; it++) {
+    acc.fill(0);
+    cnt.fill(0);
+    for (let q = 0; q < g.quadCount; q++) {
+      const v = [quads[q * 4]!, quads[q * 4 + 1]!, quads[q * 4 + 2]!, quads[q * 4 + 3]!];
+      let cx = 0, cy = 0;
+      for (const i of v) {
+        cx += p[i * 2]!;
+        cy += p[i * 2 + 1]!;
+      }
+      cx /= 4;
+      cy /= 4;
+      // Average each corner offset rotated back by i*90 degrees -> one square's radius vector.
+      let rx = 0, ry = 0;
+      for (let i = 0; i < 4; i++) {
+        const dx = p[v[i]! * 2]! - cx;
+        const dy = p[v[i]! * 2 + 1]! - cy;
+        // rotate by -90*i
+        if (i === 0) { rx += dx; ry += dy; }
+        else if (i === 1) { rx += dy; ry += -dx; }
+        else if (i === 2) { rx += -dx; ry += -dy; }
+        else { rx += -dy; ry += dx; }
+      }
+      rx /= 4;
+      ry /= 4;
+      const tx = [rx, -ry, -rx, ry];
+      const ty = [ry, rx, -ry, -rx];
+      for (let i = 0; i < 4; i++) {
+        const k = v[i]! * 2;
+        acc[k] = acc[k]! + cx + tx[i]!;
+        acc[k + 1] = acc[k + 1]! + cy + ty[i]!;
+        cnt[v[i]!]!++;
+      }
+    }
+    for (let i = 0; i < g.vertexCount; i++) {
+      if (boundary[i] || !cnt[i]) continue;
+      p[i * 2] = p[i * 2]! * 0.5 + (acc[i * 2]! / cnt[i]!) * 0.5;
+      p[i * 2 + 1] = p[i * 2 + 1]! * 0.5 + (acc[i * 2 + 1]! / cnt[i]!) * 0.5;
+    }
+  }
+}
+
+/** Signed area of a quad (positive when counter-clockwise). */
+export function quadArea(g: Grid, q: number): number {
+  let a = 0;
+  for (let i = 0; i < 4; i++) {
+    const u = g.quads[q * 4 + i]!, v = g.quads[q * 4 + (i + 1) % 4]!;
+    a += g.positions[u * 2]! * g.positions[v * 2 + 1]! - g.positions[v * 2]! * g.positions[u * 2 + 1]!;
+  }
+  return a / 2;
+}
+
+/** Quad containing point (x, y), or -1. Brute force: fine for a few hundred quads. */
+export function locateQuad(g: Grid, x: number, y: number): number {
+  for (let q = 0; q < g.quadCount; q++) {
+    let inside = true;
+    for (let i = 0; i < 4 && inside; i++) {
+      const u = g.quads[q * 4 + i]!, v = g.quads[q * 4 + (i + 1) % 4]!;
+      const ux = g.positions[u * 2]!, uy = g.positions[u * 2 + 1]!;
+      const cross = (g.positions[v * 2]! - ux) * (y - uy) - (g.positions[v * 2 + 1]! - uy) * (x - ux);
+      if (cross < 0) inside = false;
+    }
+    if (inside) return q;
+  }
+  return -1;
+}
