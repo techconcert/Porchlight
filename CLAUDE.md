@@ -33,3 +33,7 @@ M0 scaffold + grid + design guide; M1 build and WFC (roads, house variants, pop-
 - Cozy: alive and calm to watch.
 - Player-driven: layout is the player's; town life responds to it.
 - Variation: multiple models per footprint (1x1, 2x1, 1x2, 2x2, ...).
+
+## Style target (user, 2026-11-28)
+
+Model quality and style target for all building modules and every polish milestone: docs/style-reference/ (README plus two reference images). Stylized hand-made cottages from a kit of parts: individual slate-blue shingles on gently sagging roofs, cobblestone plinths, cream plaster with orange timber framing, dormers, porches, soft bevelled forms, strong soft AO. Reference only, never copy.
