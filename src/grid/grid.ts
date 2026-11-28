@@ -236,3 +236,33 @@ export function locateQuad(g: Grid, x: number, y: number): number {
   }
   return -1;
 }
+
+/** World-space-free point helpers: bilinear inverse inside quad q, returns (u, v) in [0,1]. */
+function quadParams(g: Grid, q: number, x: number, y: number): [number, number] {
+  const c = [0, 1, 2, 3].map((i) => g.quads[q * 4 + i]! * 2);
+  const px = (i: number) => g.positions[c[i]!]!;
+  const py = (i: number) => g.positions[c[i]! + 1]!;
+  let u = 0.5, v = 0.5;
+  for (let it = 0; it < 6; it++) {
+    const w = [(1 - u) * (1 - v), u * (1 - v), u * v, (1 - u) * v];
+    const fx = w[0]! * px(0) + w[1]! * px(1) + w[2]! * px(2) + w[3]! * px(3) - x;
+    const fy = w[0]! * py(0) + w[1]! * py(1) + w[2]! * py(2) + w[3]! * py(3) - y;
+    const dxu = (1 - v) * (px(1) - px(0)) + v * (px(2) - px(3));
+    const dxv = (1 - u) * (px(3) - px(0)) + u * (px(2) - px(1));
+    const dyu = (1 - v) * (py(1) - py(0)) + v * (py(2) - py(3));
+    const dyv = (1 - u) * (py(3) - py(0)) + u * (py(2) - py(1));
+    const det = dxu * dyv - dxv * dyu;
+    if (Math.abs(det) < 1e-12) break;
+    u -= (fx * dyv - fy * dxv) / det;
+    v -= (dxu * fy - dyu * fx) / det;
+  }
+  return [Math.min(1, Math.max(0, u)), Math.min(1, Math.max(0, v))];
+}
+
+/** Vertex whose dual cell contains point (x, y), or -1 outside the grid. */
+export function locateVertex(g: Grid, x: number, y: number): number {
+  const q = locateQuad(g, x, y);
+  if (q < 0) return -1;
+  const [u, v] = quadParams(g, q, x, y);
+  return g.quads[q * 4 + (u < 0.5 ? (v < 0.5 ? 0 : 3) : v < 0.5 ? 1 : 2)]!;
+}

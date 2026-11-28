@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildGrid, locateQuad, quadArea } from './grid';
-import { Heights } from './heights';
+import { buildGrid, locateQuad, locateVertex, quadArea } from './grid';
 import { GRID_RADIUS, GRID_SEED, LATTICE_EDGE, RELAX_ITERATIONS } from '../config';
 
 const opts = { radius: GRID_RADIUS, seed: GRID_SEED, edge: LATTICE_EDGE, relaxIterations: RELAX_ITERATIONS };
@@ -72,25 +71,19 @@ describe('grid', () => {
   });
 });
 
-describe('heights', () => {
+describe('vertex lookup', () => {
   const g = buildGrid(opts);
-  it('stacks to maxLevels (tested at 10) and removes from the top', () => {
-    const h = new Heights(g, 10);
-    for (let i = 0; i < 10; i++) expect(h.add(5)).toBe(i);
-    expect(h.add(5)).toBe(-1);
-    expect(h.height(5)).toBe(10);
-    expect(h.removeTop(5)).toBe(9);
-    expect(h.hasCell(5, 9)).toBe(false);
-    expect(h.hasCell(5, 8)).toBe(true);
-    expect(h.removeTop(6)).toBe(-1);
-  });
-  it('derives corners from the cells around a vertex', () => {
-    const h = new Heights(g, 10);
-    const v = g.quads[0]!;
-    h.add(0);
-    h.add(0);
-    expect(h.cornerFilled(v, 0)).toBe(true);
-    expect(h.cornerFilled(v, 1)).toBe(true);
-    expect(h.cornerFilled(v, 2)).toBe(false);
+  it('returns the corner whose share of the quad contains the point', () => {
+    for (const q of [3, 100, 250]) {
+      for (let k = 0; k < 4; k++) {
+        const v = g.quads[q * 4 + k]!;
+        // Point 15% of the way from the corner toward the quad centre lies in that corner's share.
+        let cx = 0, cy = 0;
+        for (let i = 0; i < 4; i++) { cx += g.positions[g.quads[q * 4 + i]! * 2]! / 4; cy += g.positions[g.quads[q * 4 + i]! * 2 + 1]! / 4; }
+        const x = g.positions[v * 2]! + (cx - g.positions[v * 2]!) * 0.15, y = g.positions[v * 2 + 1]! + (cy - g.positions[v * 2 + 1]!) * 0.15;
+        expect(locateVertex(g, x, y)).toBe(v);
+      }
+    }
+    expect(locateVertex(g, 1000, 0)).toBe(-1);
   });
 });
