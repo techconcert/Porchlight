@@ -16,6 +16,8 @@ export const SLOT = {
   TRIM: 8, GLASS: 9, DOOR: 10, SHUTTER: 11, CHIMNEY: 12, ROAD: 13, SIDEWALK: 14, CURB: 15,
   /** Ground shade beside walls: vertex Z encodes occlusion (0.02 = none, 0.03 = full). */
   SKIRT: 16, LINE: 17,
+  /** Window glass of a workplace (lights up and closes on its own schedule) and shop awning. */
+  SHOPGLASS: 18, AWNING: 19,
 } as const;
 
 const AO_Z = 0.2;
@@ -75,7 +77,7 @@ class Tris {
 }
 
 /** A wall on arm i, owned (coloured) by canonical corner `owner`, facing the quadrant `other`. */
-function wall(T: Tris, arm: number, owner: number, other: number, variant: number, door: boolean, ground: boolean): void {
+function wall(T: Tris, arm: number, owner: number, other: number, variant: number, door: boolean, ground: boolean, shop: boolean): void {
   const M = mid(arm);
   const L = 0.5;
   const ux = (M[0] - C[0]) / L, uy = (M[1] - C[1]) / L;
@@ -95,7 +97,9 @@ function wall(T: Tris, arm: number, owner: number, other: number, variant: numbe
 
   // Opening: [s1,s2] x [z0,z1], recessed by `depth`.
   let s1 = 0.15, s2 = 0.35, z0 = 0.38, z1 = 0.76;
+  const front = ground && shop && !door; // shopfront: one wide window
   if (door) [s1, s2, z0, z1] = [0.15, 0.35, 0, 0.62];
+  else if (front) [s1, s2, z0, z1] = [0.07, 0.43, 0.18, 0.62];
   else if (variant === 1) [s1, s2, z0, z1] = [0.17, 0.33, 0.34, 0.76];
   else if (variant === 2) [s1, s2, z0, z1] = [0.12, 0.38, 0.4, 0.7];
   const depth = 0.04;
@@ -109,7 +113,7 @@ function wall(T: Tris, arm: number, owner: number, other: number, variant: numbe
   wq(s2, L, 0, 1);
   if (z0 > 0) wq(s1, s2, 0, z0);
   T.face([wp(s1, 0, z1), wp(s2, 0, z1), wp(s2, 0, 1), wp(s1, 0, 1)], slot, N);
-  T.face([wp(s1, -depth, z0), wp(s2, -depth, z0), wp(s2, -depth, z1), wp(s1, -depth, z1)], door ? SLOT.DOOR : SLOT.GLASS, N);
+  T.face([wp(s1, -depth, z0), wp(s2, -depth, z0), wp(s2, -depth, z1), wp(s1, -depth, z1)], door ? SLOT.DOOR : shop ? SLOT.SHOPGLASS : SLOT.GLASS, N);
   T.face([wp(s1, 0, z0), wp(s1, -depth, z0), wp(s1, -depth, z1), wp(s1, 0, z1)], slot, U);
   T.face([wp(s2, 0, z0), wp(s2, -depth, z0), wp(s2, -depth, z1), wp(s2, 0, z1)], slot, neg(U));
   if (z0 > 0) T.face([wp(s1, 0, z0), wp(s2, 0, z0), wp(s2, -depth, z0), wp(s1, -depth, z0)], slot, UP);
@@ -123,11 +127,21 @@ function wall(T: Tris, arm: number, owner: number, other: number, variant: numbe
     if (variant === 0) box(0.14, 0.36, SINK, 0.025, 0.62, 0.69, SLOT.TRIM);
     else if (variant === 1) box(0.13, 0.37, SINK, 0.07, 0, 0.04, SLOT.TRIM);
     else box(0.13, 0.37, SINK, 0.04, 0.62, 0.72, SLOT.TRIM);
+  } else if (front) {
+    box(0.06, 0.44, SINK, 0.03, 0.14, 0.18, SLOT.TRIM);
   } else if (variant === 1) {
     box(0.12, 0.17, SINK, 0.025, 0.34, 0.76, SLOT.SHUTTER);
     box(0.33, 0.38, SINK, 0.025, 0.34, 0.76, SLOT.SHUTTER);
   } else if (variant === 2) {
     box(0.13, 0.37, SINK, 0.035, 0.36, 0.4, SLOT.TRIM);
+  }
+  if (ground && shop) {
+    // Awning: a sloped sheet over the shopfront or door, with a cream valance and closed sides.
+    const [a0, a1, top, low, out] = [0.08, 0.42, 0.84, 0.7, 0.14];
+    T.face([wp(a0, SINK, top), wp(a1, SINK, top), wp(a1, out, low), wp(a0, out, low)], SLOT.AWNING, [nx * 0.4, ny * 0.4, 1]);
+    T.face([wp(a0, out, low), wp(a1, out, low), wp(a1, out, low - 0.06), wp(a0, out, low - 0.06)], SLOT.TRIM, N);
+    T.tri(wp(a0, SINK, top), wp(a0, out, low), wp(a0, SINK, low), SLOT.AWNING, neg(U));
+    T.tri(wp(a1, SINK, top), wp(a1, out, low), wp(a1, SINK, low), SLOT.AWNING, U);
   }
 }
 
@@ -151,16 +165,19 @@ export interface BuildingOpts {
   chimney?: number;
   /** Ground floor: contact shade at the wall base. */
   ground?: boolean;
+  /** Bit k set: canonical corner k belongs to a workplace (shop windows; shopfront and awning on the ground floor). */
+  work?: number;
 }
 
 /** Building cell: walls where a full corner meets a lesser one, roofs over roof-level corners. */
 export function buildingTemplate(c: States, variant: number, o: BuildingOpts = {}): Template {
   const T = new Tris();
-  const doorArm = o.doorArm ?? -1, chimney = o.chimney ?? -1, ground = o.ground ?? false;
+  const doorArm = o.doorArm ?? -1, chimney = o.chimney ?? -1, ground = o.ground ?? false, work = o.work ?? 0;
+  const shop = (k: number) => ((work >> k) & 1) === 1;
   for (let i = 0; i < 4; i++) {
     const a = c[i]!, b = c[(i + 1) % 4]!;
-    if (a === 2 && b < 2) wall(T, i, i, (i + 1) % 4, variant, doorArm === i, ground);
-    else if (b === 2 && a < 2) wall(T, i, (i + 1) % 4, i, variant, doorArm === i, ground);
+    if (a === 2 && b < 2) wall(T, i, i, (i + 1) % 4, variant, doorArm === i, ground, shop(i));
+    else if (b === 2 && a < 2) wall(T, i, (i + 1) % 4, i, variant, doorArm === i, ground, shop((i + 1) % 4));
   }
   for (let k = 0; k < 4; k++) {
     if (c[k] !== 1) continue;

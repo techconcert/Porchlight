@@ -1,0 +1,33 @@
+import type { Clock } from '../sim/clock';
+import { PALETTE } from '../config';
+
+const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
+const SPEEDS = [{ label: '❚❚', speed: 0, title: 'Pause' }, { label: '1×', speed: 1, title: 'Normal speed' }, { label: '4×', speed: 4, title: 'Fast' }];
+
+/** Small clock readout with pause / 1x / 4x, beside the tool switch. Returns a per-frame refresh. */
+export function createClockPanel(parent: HTMLElement, clock: Clock): () => void {
+  const el = document.createElement('div');
+  el.id = 'clock';
+  el.style.setProperty('--ink', hex(PALETTE.ui));
+  el.style.setProperty('--paper', hex(PALETTE.uiBg));
+  el.style.setProperty('--ember', hex(PALETTE.hover));
+  const time = document.createElement('span');
+  el.appendChild(time);
+  const buttons = SPEEDS.map(({ label, speed, title }) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = label;
+    b.title = title;
+    b.setAttribute('aria-label', title);
+    b.addEventListener('click', () => { clock.speed = speed; });
+    el.appendChild(b);
+    return { b, speed };
+  });
+  parent.appendChild(el);
+  let last = '';
+  return () => {
+    if (clock.text === last) return;
+    last = time.textContent = clock.text;
+    for (const { b, speed } of buttons) b.setAttribute('aria-pressed', String(speed === clock.speed));
+  };
+}

@@ -7,6 +7,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { Grid } from '../grid/grid';
 import { GRID_RADIUS, LATTICE_EDGE, PALETTE } from '../config';
 import { meadowColor } from './meadow';
+import { daylight, newDaylight } from './daylight';
 
 const WATER_Y = -0.3;
 
@@ -23,10 +24,10 @@ export function createScene(canvasParent: HTMLElement, grid: Grid) {
   scene.background = new Color(PALETTE.sky);
   scene.fog = new Fog(PALETTE.sky, extent * 2.2, extent * 5.5);
 
-  scene.add(new HemisphereLight(PALETTE.skyLight, PALETTE.groundLight, 1.3));
+  const hemi = new HemisphereLight(PALETTE.skyLight, PALETTE.groundLight, 1.3);
+  scene.add(hemi);
   scene.add(new AmbientLight(0xffffff, 0.15));
   const sun = new DirectionalLight(PALETTE.sun, 1.9);
-  sun.position.set(extent * 0.8, extent * 1.4, extent * 0.5);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   const s = sun.shadow.camera;
@@ -42,20 +43,17 @@ export function createScene(canvasParent: HTMLElement, grid: Grid) {
   const R = extent * 9;
   const domeGeo = new SphereGeometry(R, 24, 16);
   const dp = domeGeo.getAttribute('position')!;
-  const horizon = new Color(PALETTE.sky), zenith = new Color(PALETTE.skyTop), c = new Color();
-  const dc: number[] = [];
-  for (let i = 0; i < dp.count; i++) {
-    c.copy(horizon).lerp(zenith, Math.pow(Math.max(0, dp.getY(i) / R), 0.7));
-    dc.push(c.r, c.g, c.b);
-  }
-  domeGeo.setAttribute('color', new Float32BufferAttribute(dc, 3));
+  const c = new Color();
+  const domeCol = new Float32BufferAttribute(new Float32Array(dp.count * 3), 3);
+  domeGeo.setAttribute('color', domeCol);
   const dome = new Mesh(domeGeo, new MeshBasicMaterial({ vertexColors: true, side: BackSide, fog: false, depthWrite: false }));
   dome.renderOrder = -1;
   dome.frustumCulled = false;
   scene.add(dome);
 
   // Calm water, fogged out to the horizon colour.
-  const water = new Mesh(new PlaneGeometry(extent * 40, extent * 40).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: PALETTE.water }));
+  const waterMat = new MeshBasicMaterial({ color: PALETTE.water });
+  const water = new Mesh(new PlaneGeometry(extent * 40, extent * 40).rotateX(-Math.PI / 2), waterMat);
   water.position.y = WATER_Y;
   scene.add(water);
 
@@ -120,7 +118,8 @@ export function createScene(canvasParent: HTMLElement, grid: Grid) {
   }
   const lineGeo = new BufferGeometry();
   lineGeo.setAttribute('position', new Float32BufferAttribute(lines, 3));
-  scene.add(new LineSegments(lineGeo, new LineBasicMaterial({ color: PALETTE.gridLine, transparent: true, opacity: 0.6 })));
+  const gridMat = new LineBasicMaterial({ color: PALETTE.gridLine, transparent: true, opacity: 0.6 });
+  scene.add(new LineSegments(lineGeo, gridMat));
 
   // Hover highlight: the dual cell of a vertex (its share of each quad around it), up to 8 quads.
   const hoverGeo = new BufferGeometry();
@@ -183,5 +182,28 @@ export function createScene(canvasParent: HTMLElement, grid: Grid) {
     hoverGeo.setDrawRange(0, n);
   }
 
-  return { renderer, scene, camera, controls, ground, setHover, followCamera: () => dome.position.copy(camera.position) };
+  const light = newDaylight();
+  /** Set the time of day (hour 0..24): sun or moon, hemisphere, sky dome, fog and water. Returns the window light levels. */
+  function setTime(hour: number) {
+    daylight(hour, light);
+    sun.position.set(light.dir[0] * extent * 1.6, light.dir[1] * extent * 1.6, light.dir[2] * extent * 1.6);
+    sun.color.copy(light.sun);
+    sun.intensity = light.sunI;
+    hemi.color.copy(light.hemiSky);
+    hemi.groundColor.copy(light.hemiGround);
+    hemi.intensity = light.hemiI;
+    for (let i = 0; i < dp.count; i++) {
+      c.copy(light.horizon).lerp(light.top, Math.pow(Math.max(0, dp.getY(i) / R), 0.7));
+      domeCol.setXYZ(i, c.r, c.g, c.b);
+    }
+    domeCol.needsUpdate = true;
+    (scene.background as Color).copy(light.horizon);
+    scene.fog!.color.copy(light.horizon);
+    waterMat.color.copy(light.water);
+    gridMat.opacity = 0.6 * Math.min(1, (light.horizon.r + light.horizon.g + light.horizon.b) / 2.1);
+    return light;
+  }
+  setTime(0);
+
+  return { renderer, scene, camera, controls, ground, setHover, setTime, followCamera: () => dome.position.copy(camera.position) };
 }

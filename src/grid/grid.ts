@@ -266,3 +266,21 @@ export function locateVertex(g: Grid, x: number, y: number): number {
   const [u, v] = quadParams(g, q, x, y);
   return g.quads[q * 4 + (u < 0.5 ? (v < 0.5 ? 0 : 3) : v < 0.5 ? 1 : 2)]!;
 }
+
+/** Edge-adjacent vertices of each vertex. */
+export function vertexNeighbors(g: Grid): number[][] {
+  const out: number[][] = Array.from({ length: g.vertexCount }, () => []);
+  for (let q = 0; q < g.quadCount; q++) {
+    for (let k = 0; k < 4; k++) {
+      const u = g.quads[q * 4 + k]!, w = g.quads[q * 4 + (k + 1) % 4]!;
+      if (!out[u]!.includes(w)) out[u]!.push(w);
+      if (!out[w]!.includes(u)) out[w]!.push(u);
+    }
+  }
+  return out;
+}
+
+/** Quads that contain both vertices of the edge a-b (two for an interior edge). */
+export function edgeQuads(g: Grid, a: number, b: number): number[] {
+  return g.vertexQuads[a]!.filter((q) => [0, 1, 2, 3].some((k) => g.quads[q * 4 + k] === b));
+}

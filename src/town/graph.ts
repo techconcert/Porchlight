@@ -1,0 +1,87 @@
+/** A navigation graph: nodes with positions (grid space) and weighted directed edges. Used for both roads and sidewalks. */
+export interface Edge { to: number; cost: number; lane?: number }
+export interface Graph { x: number[]; y: number[]; adj: Edge[][] }
+
+export function addNode(g: Graph, x: number, y: number): number {
+  g.x.push(x);
+  g.y.push(y);
+  g.adj.push([]);
+  return g.x.length - 1;
+}
+
+const dist = (g: Graph, a: number, b: number) => Math.hypot(g.x[a]! - g.x[b]!, g.y[a]! - g.y[b]!);
+
+/** Directed edge with Euclidean cost. */
+export function link(g: Graph, a: number, b: number, lane?: number): void {
+  g.adj[a]!.push({ to: b, cost: dist(g, a, b), lane });
+}
+
+/** Connected-component id per node (follows edges both ways; both graphs are built symmetric or nearly). */
+export function components(g: Graph): Int32Array {
+  const n = g.x.length, id = new Int32Array(n).fill(-1);
+  const rev: number[][] = Array.from({ length: n }, () => []);
+  g.adj.forEach((es, a) => es.forEach((e) => rev[e.to]!.push(a)));
+  let c = 0;
+  for (let s = 0; s < n; s++) {
+    if (id[s]! >= 0) continue;
+    id[s] = c;
+    const stack = [s];
+    while (stack.length) {
+      const a = stack.pop()!;
+      for (const b of [...g.adj[a]!.map((e) => e.to), ...rev[a]!]) if (id[b]! < 0) { id[b] = c; stack.push(b); }
+    }
+    c++;
+  }
+  return id;
+}
+
+/** A* with a binary min-heap and a Euclidean heuristic. Returns the node path from..to inclusive, or null. */
+export function astar(g: Graph, from: number, to: number): number[] | null {
+  const n = g.x.length;
+  const gScore = new Float64Array(n).fill(Infinity), prev = new Int32Array(n).fill(-1), closed = new Uint8Array(n);
+  const heap: [number, number][] = []; // [f, node]
+  const push = (f: number, v: number) => {
+    let i = heap.push([f, v]) - 1;
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (heap[p]![0] <= heap[i]![0]) break;
+      [heap[p], heap[i]] = [heap[i]!, heap[p]!];
+      i = p;
+    }
+  };
+  const pop = (): number => {
+    const top = heap[0]![1], last = heap.pop()!;
+    if (heap.length) {
+      heap[0] = last;
+      for (let i = 0; ; ) {
+        let m = i;
+        for (const c of [2 * i + 1, 2 * i + 2]) if (c < heap.length && heap[c]![0] < heap[m]![0]) m = c;
+        if (m === i) break;
+        [heap[m], heap[i]] = [heap[i]!, heap[m]!];
+        i = m;
+      }
+    }
+    return top;
+  };
+  gScore[from] = 0;
+  push(dist(g, from, to), from);
+  while (heap.length) {
+    const a = pop();
+    if (a === to) {
+      const path = [a];
+      while (prev[path[0]!]! >= 0) path.unshift(prev[path[0]!]!);
+      return path;
+    }
+    if (closed[a]) continue;
+    closed[a] = 1;
+    for (const e of g.adj[a]!) {
+      const t = gScore[a]! + e.cost;
+      if (t < gScore[e.to]!) {
+        gScore[e.to] = t;
+        prev[e.to] = a;
+        push(t + dist(g, e.to, to), e.to);
+      }
+    }
+  }
+  return null;
+}

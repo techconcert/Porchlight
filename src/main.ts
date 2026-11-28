@@ -5,12 +5,24 @@ import { createScene } from './render/scene';
 import { Town } from './render/town';
 import { attachPointer } from './input/pointer';
 import { createToolbar } from './ui/tools';
+import { createClockPanel } from './ui/clock';
+import { Clock } from './sim/clock';
+import { TownData } from './town/data';
+import { createBays, createDebug } from './render/overlays';
 import { FLOOR_HEIGHT, GRID_RADIUS, GRID_SEED, LATTICE_EDGE, MAX_FLOORS, RELAX_ITERATIONS, ROOF_RISE } from './config';
 
 const grid = buildGrid({ radius: GRID_RADIUS, seed: GRID_SEED, edge: LATTICE_EDGE, relaxIterations: RELAX_ITERATIONS });
 const occ = new Occupancy(grid, MAX_FLOORS);
 const view = createScene(document.body, grid);
 const town = new Town(grid, occ, view.scene);
+const data = new TownData(grid, occ, town);
+const clock = new Clock();
+const refreshClock = createClockPanel(document.body, clock);
+const drawBays = createBays(view.scene);
+const debug = createDebug(view.scene, document.body);
+window.addEventListener('keydown', (e) => {
+  if (e.key.toLowerCase() === 'g' && !e.metaKey && !e.ctrlKey && !e.altKey) debug.toggle(data);
+});
 let hovered = -1;
 const toolbar = createToolbar(document.body, () => refreshHover());
 
@@ -46,7 +58,7 @@ attachPointer({
     refreshHover();
   },
   onAdd(v) {
-    town.edit(v, 'add', () => (toolbar.tool === 'house' ? occ.addHouse(v) : occ.addRoad(v)), performance.now());
+    town.edit(v, 'add', () => (toolbar.tool === 'road' ? occ.addRoad(v) : occ.addHouse(v, toolbar.tool === 'shop')), performance.now());
     refreshHover();
   },
   onRemove(v) {
@@ -55,10 +67,21 @@ attachPointer({
   },
 });
 
+let lastNow = 0;
 view.renderer.setAnimationLoop((now) => {
+  clock.update(Math.min(now - lastNow, 100));
+  lastNow = now;
+  const light = view.setTime(clock.hour);
+  town.setNight(light.home, light.shop);
+  refreshClock();
   view.controls.update();
   view.followCamera();
   town.update(now);
+  // Graphs rebuild once per frame at most, after any edits.
+  if (data.update()) {
+    drawBays(data);
+    debug.update(data);
+  }
   view.renderer.render(view.scene, view.camera);
 });
 
@@ -69,4 +92,4 @@ const project = (v: number, y = 0): [number, number] => {
   return [((p.x + 1) / 2) * r.width + r.left, ((1 - p.y) / 2) * r.height + r.top];
 };
 
-if (import.meta.env.DEV) Object.assign(window, { porchlight: { grid, occ, town, view, toolbar, renderer: view.renderer, project, pick, edit: (v: number, mode: 'add' | 'remove', fn: () => boolean) => town.edit(v, mode, fn, performance.now()) } });
+if (import.meta.env.DEV) Object.assign(window, { porchlight: { grid, occ, town, data, clock, debug, view, toolbar, renderer: view.renderer, project, pick, edit: (v: number, mode: 'add' | 'remove', fn: () => boolean) => town.edit(v, mode, fn, performance.now()) } });

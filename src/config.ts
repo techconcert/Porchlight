@@ -15,6 +15,13 @@ export const ROOF_RISE = 0.75;
 /** Render chunk edge length in world units (one merged mesh per chunk). */
 export const CHUNK_SIZE = 7;
 
+/** Residents of a home / jobs of a workplace = filled (vertex, level) cells, capped per building. */
+export const BUILDING_CAPACITY_CAP = 16;
+
+/** One game day in real seconds, and the hour the town starts at. */
+export const DAY_SECONDS = 240;
+export const START_HOUR = 10;
+
 export const PALETTE = {
   sky: 0xc4dde0,
   skyTop: 0xa5c9d8,
@@ -30,6 +37,10 @@ export const PALETTE = {
   door: 0x8a5a44,
   shutter: 0x7d9a86,
   chimney: 0x9a4a38,
+  awning: 0xd9694f,
+  bay: 0xb4adb0,
+  lamp: 0xffd98a,
+  nightBlue: 0x26304a,
   road: 0x8d8794,
   sidewalk: 0xe6dac6,
   curb: 0xd2c6b0,
@@ -37,6 +48,26 @@ export const PALETTE = {
   sun: 0xfff0d6,
   skyLight: 0xfbe3c8,
   groundLight: 0xb9a58c,
+  debugRoad: 0xd9694f,
+  debugWalk: 0x3f7f8a,
+  debugPark: 0xffb86b,
   ui: 0x6b5b73,
   uiBg: 0xfff7ea,
 } as const;
+
+/**
+ * Time-of-day keyframes (hour 0..24, wrapping). Sun/moon colour and intensity, hemisphere light,
+ * sky dome horizon and zenith (fog follows the horizon), and the water tint.
+ */
+export interface SkyKey { h: number; horizon: number; top: number; sun: number; sunI: number; hemiSky: number; hemiGround: number; hemiI: number; water: number }
+const NIGHT = { horizon: 0x3a4670, top: PALETTE.nightBlue, sun: 0xa9bce8, sunI: 0.75, hemiSky: 0x8896c8, hemiGround: 0x564f6a, hemiI: 1.15, water: 0x3f5478 };
+export const SKY_KEYS: SkyKey[] = [
+  { h: 0, ...NIGHT },
+  { h: 5, ...NIGHT },
+  { h: 6.5, horizon: 0xf2cdb0, top: 0x9fbbd0, sun: 0xffc998, sunI: 1.5, hemiSky: 0xf6d6c0, hemiGround: 0xa8938c, hemiI: 1.15, water: 0xb2cdd0 },
+  { h: 8.5, horizon: PALETTE.sky, top: PALETTE.skyTop, sun: PALETTE.sun, sunI: 1.9, hemiSky: PALETTE.skyLight, hemiGround: PALETTE.groundLight, hemiI: 1.3, water: PALETTE.water },
+  { h: 16.5, horizon: PALETTE.sky, top: PALETTE.skyTop, sun: PALETTE.sun, sunI: 1.9, hemiSky: PALETTE.skyLight, hemiGround: PALETTE.groundLight, hemiI: 1.3, water: PALETTE.water },
+  { h: 18.5, horizon: 0xf0a98a, top: 0x7d86a8, sun: 0xffb27a, sunI: 1.7, hemiSky: 0xf2c4a8, hemiGround: 0xa88f94, hemiI: 1.35, water: 0xa0a9b8 },
+  { h: 20.5, ...NIGHT },
+  { h: 24, ...NIGHT },
+];

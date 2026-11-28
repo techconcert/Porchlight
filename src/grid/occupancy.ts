@@ -11,6 +11,7 @@ export const EMPTY = 0, HOUSE = 1, ROAD = 2;
 export class Occupancy {
   private readonly floors_: Uint8Array;
   private readonly road_: Uint8Array;
+  private readonly shop_: Uint8Array;
 
   constructor(
     private readonly grid: Grid,
@@ -18,6 +19,7 @@ export class Occupancy {
   ) {
     this.floors_ = new Uint8Array(grid.vertexCount);
     this.road_ = new Uint8Array(grid.vertexCount);
+    this.shop_ = new Uint8Array(grid.vertexCount);
   }
 
   /** Boundary vertices stay meadow so every built vertex has a full dual cell. */
@@ -29,6 +31,10 @@ export class Occupancy {
   }
   hasRoad(v: number): boolean {
     return this.road_[v] === 1;
+  }
+  /** Shop vertices stack floors like houses; a building with any shop vertex is a workplace. */
+  isShop(v: number): boolean {
+    return this.shop_[v] === 1;
   }
 
   /** Ground-slot state of a vertex. */
@@ -45,10 +51,11 @@ export class Occupancy {
     return level < h ? 2 : level === h && h > 0 ? 1 : 0;
   }
 
-  /** Add a floor (replacing a road). Returns false if not allowed. */
-  addHouse(v: number): boolean {
+  /** Add a floor (replacing a road); `shop` makes the whole stack a shop vertex. Returns false if not allowed. */
+  addHouse(v: number, shop = false): boolean {
     if (!this.buildable(v) || this.floors_[v]! >= this.maxFloors) return false;
     this.road_[v] = 0;
+    if (shop) this.shop_[v] = 1;
     this.floors_[v]!++;
     return true;
   }
@@ -61,8 +68,9 @@ export class Occupancy {
 
   /** Remove the top floor, or the road if there are no floors. */
   removeTop(v: number): boolean {
-    if (this.floors_[v]! > 0) this.floors_[v]!--;
-    else if (this.road_[v]) this.road_[v] = 0;
+    if (this.floors_[v]! > 0) {
+      if (--this.floors_[v]! === 0) this.shop_[v] = 0;
+    } else if (this.road_[v]) this.road_[v] = 0;
     else return false;
     return true;
   }

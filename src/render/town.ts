@@ -3,29 +3,24 @@ import type { Grid } from '../grid/grid';
 import type { Occupancy } from '../grid/occupancy';
 import { buildingTemplate, groundTemplate, SLOT, type Template } from '../modules/build';
 import { pickModule, type States } from '../modules/select';
+import { hash } from '../grid/rng';
+import { vertexNeighbors } from '../grid/grid';
+import { deriveBuildings, type Building } from '../town/buildings';
 import { CHUNK_SIZE, FLOOR_HEIGHT, PALETTE, ROOF_RISE } from '../config';
 import { meadowColor } from './meadow';
 
-interface Geo { pos: number[]; nor: number[]; col: number[] }
-const newGeo = (): Geo => ({ pos: [], nor: [], col: [] });
+/** `lit` per vertex: 0 for most surfaces; window glass carries a switch-on threshold (negative for workplaces). */
+interface Geo { pos: number[]; nor: number[]; col: number[]; lit: number[] }
+const newGeo = (): Geo => ({ pos: [], nor: [], col: [], lit: [] });
 interface Chunk { quads: number[]; mesh: Mesh | null; dirty: boolean }
 interface Anim { mesh: Mesh; t0: number; dur: number; add: boolean; cells: number[] }
 
 const rgb = (hex: number) => new Color(hex).toArray() as [number, number, number];
 const FIXED: Record<number, [number, number, number]> = {
-  [SLOT.TRIM]: rgb(PALETTE.trim), [SLOT.GLASS]: rgb(PALETTE.glass), [SLOT.DOOR]: rgb(PALETTE.door),
+  [SLOT.TRIM]: rgb(PALETTE.trim), [SLOT.GLASS]: rgb(PALETTE.glass), [SLOT.SHOPGLASS]: rgb(PALETTE.glass), [SLOT.AWNING]: rgb(PALETTE.awning), [SLOT.DOOR]: rgb(PALETTE.door),
   [SLOT.SHUTTER]: rgb(PALETTE.shutter), [SLOT.CHIMNEY]: rgb(PALETTE.chimney), [SLOT.ROAD]: rgb(PALETTE.road),
   [SLOT.SIDEWALK]: rgb(PALETTE.sidewalk), [SLOT.CURB]: rgb(PALETTE.curb), [SLOT.LINE]: rgb(PALETTE.line),
 };
-
-/** Small integer hash: stable per (a, b), so variants never change when neighbours are edited. */
-export function hash(a: number, b: number): number {
-  let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x7f4a7c15, 0xc2b2ae35);
-  h ^= h >>> 15;
-  h = Math.imul(h, 0x2c1b3c6d);
-  h ^= h >>> 12;
-  return h >>> 0;
-}
 
 const tmp = new Color();
 const TWIST_LIMIT = 0.1;
@@ -50,15 +45,30 @@ export class Town {
   private readonly wallRgb: [number, number, number][];
   private readonly roofs = PALETTE.roofs.map(rgb);
   private readonly vertexNeighbors: number[][];
-  /** Connected building (lowest vertex id of its house vertices) per vertex, or -1. */
+  /** Connected building (lowest vertex id) per vertex, or -1. */
   private comp: Int32Array;
+  /** Derived buildings; `version` counts rebuilds so the data layer knows when to refresh its graphs. */
+  buildings: Building[] = [];
+  version = 0;
+  private workplace = new Uint8Array(0);
   /** Cell (quad * slots + slot) -> vertex carrying the building's one chimney / edge (owner * V + other) holding its one door. */
   private chimneys = new Map<number, number>();
   private doors = new Map<number, number>();
   private readonly material = new MeshLambertMaterial({ vertexColors: true });
+  private readonly glow = { uHome: { value: 0 }, uShop: { value: 0 }, uGlow: { value: new Color(PALETTE.lamp) } };
 
   constructor(private readonly grid: Grid, private readonly occ: Occupancy, scene: Scene) {
     scene.add(this.group);
+    // Lit windows: emissive Lamp Glow on glass whose per-window threshold is below the current level.
+    this.material.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, this.glow);
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute float lit;\nvarying float vLit;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLit = lit;');
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying float vLit;\nuniform float uHome;\nuniform float uShop;\nuniform vec3 uGlow;')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat kLit = abs(vLit);\ntotalEmissiveRadiance += vLit == 0.0 ? vec3(0.0) : uGlow * smoothstep(kLit - 0.08, kLit, vLit < 0.0 ? uShop : uHome);');
+    };
     this.slots = occ.maxFloors + 2; // ground slot + levels 0..maxFloors (top level is the roof)
     const byKey = new Map<string, Chunk>();
     this.chunkOf = new Array<number>(grid.quadCount);
@@ -80,15 +90,15 @@ export class Town {
     }
     const walls = PALETTE.walls.map(rgb);
     this.wallRgb = Array.from({ length: grid.vertexCount }, (_, v) => walls[hash(v, 1) % walls.length]!);
-    this.vertexNeighbors = Array.from({ length: grid.vertexCount }, () => []);
-    for (let q = 0; q < grid.quadCount; q++) {
-      for (let k = 0; k < 4; k++) {
-        const u = grid.quads[q * 4 + k]!, w = grid.quads[q * 4 + (k + 1) % 4]!;
-        if (!this.vertexNeighbors[u]!.includes(w)) this.vertexNeighbors[u]!.push(w);
-        if (!this.vertexNeighbors[w]!.includes(u)) this.vertexNeighbors[w]!.push(u);
-      }
-    }
+    this.vertexNeighbors = vertexNeighbors(grid);
+    this.workplace = new Uint8Array(grid.vertexCount);
     this.comp = new Int32Array(grid.vertexCount).fill(-1);
+  }
+
+  /** Window light levels 0..1 for homes and workplaces (each window switches on at its own level). */
+  setNight(home: number, shop: number): void {
+    this.glow.uHome.value = home;
+    this.glow.uShop.value = shop;
   }
 
   private markDirty(q: number): void {
@@ -96,27 +106,19 @@ export class Town {
   }
 
   /**
-   * Recompute connected buildings and, per building, its one chimney (the roof corner with the
-   * lowest hash) and one door (a ground wall, preferring one facing a road). Cells whose
-   * building colour, chimney or door changed are marked dirty.
+   * Recompute buildings and, per building, its one chimney (the roof corner with the lowest hash).
+   * Cells whose building colour, workplace look, chimney or door changed are marked dirty.
    */
   private refreshBuildings(): void {
     const { grid, occ } = this;
-    const V = grid.vertexCount, comp = new Int32Array(V).fill(-1);
-    const members = new Map<number, number[]>();
-    for (let v = 0; v < V; v++) {
-      if (occ.floors(v) === 0 || comp[v]! >= 0) continue;
-      const list = [v];
-      comp[v] = v;
-      for (let i = 0; i < list.length; i++) {
-        for (const n of this.vertexNeighbors[list[i]!]!) if (occ.floors(n) > 0 && comp[n]! < 0) { comp[n] = v; list.push(n); }
-      }
-      members.set(v, list);
-    }
+    const V = grid.vertexCount;
+    const { buildings, id: comp } = deriveBuildings(grid, occ, this.vertexNeighbors);
+    const work = new Uint8Array(V);
     const chimneys = new Map<number, number>(), doors = new Map<number, number>();
-    for (const list of members.values()) {
-      let bestC = Infinity, cellC = -1, vertC = -1, bestD = Infinity, cellD = -1, edgeD = -1;
-      for (const v of list) {
+    for (const b of buildings) {
+      let bestC = Infinity, cellC = -1, vertC = -1;
+      for (const v of b.vertices) {
+        if (b.kind === 'workplace') work[v] = 1;
         const roofSlot = occ.floors(v) + 1;
         for (const q of grid.vertexQuads[v]!) {
           const k = [0, 1, 2, 3].find((i) => grid.quads[q * 4 + i] === v)!;
@@ -125,25 +127,23 @@ export class Town {
             const score = hash(q * 8 + k, 99);
             if (score < bestC) { bestC = score; cellC = q * this.slots + roofSlot; vertC = v; }
           }
-          for (const n of [grid.quads[q * 4 + (k + 1) % 4]!, grid.quads[q * 4 + (k + 3) % 4]!]) {
-            if (occ.floors(n) > 0) continue;
-            const score = (occ.hasRoad(n) ? 0 : 4294967296) + hash(q * 8 + k, n);
-            if (score < bestD) { bestD = score; cellD = q * this.slots + 1; edgeD = v * V + n; }
-          }
         }
       }
       if (cellC >= 0) chimneys.set(cellC, vertC);
-      if (cellD >= 0) doors.set(cellD, edgeD);
+      doors.set(b.door.q * this.slots + 1, b.door.v * V + b.door.n);
     }
     const diff = (a: Map<number, number>, b: Map<number, number>) => {
       for (const [key, val] of a) if (b.get(key) !== val) this.markDirty(Math.floor(key / this.slots));
     };
     diff(chimneys, this.chimneys); diff(this.chimneys, chimneys);
     diff(doors, this.doors); diff(this.doors, doors);
-    for (let v = 0; v < V; v++) if (comp[v] !== this.comp[v]) for (const q of grid.vertexQuads[v]!) this.markDirty(q);
+    for (let v = 0; v < V; v++) if (comp[v] !== this.comp[v] || work[v] !== this.workplace[v]) for (const q of grid.vertexQuads[v]!) this.markDirty(q);
     this.comp = comp;
+    this.workplace = work;
+    this.buildings = buildings;
     this.chimneys = chimneys;
     this.doors = doors;
+    this.version++;
   }
 
   private roofRgb(v: number): [number, number, number] {
@@ -200,8 +200,9 @@ export class Town {
       const cv = this.chimneys.get(cell);
       if (cv !== undefined) chimney = vid.indexOf(cv);
       const ground = slot === 1;
-      key = `b${pick.kind}:${variant}:${doorArm}:${chimney}:${ground ? 1 : 0}`;
-      make = () => buildingTemplate(pick.canon, variant, { doorArm, chimney, ground });
+      const work = vid.reduce((m, v, k) => m | (this.workplace[v] ? 1 << k : 0), 0);
+      key = `b${pick.kind}:${variant}:${doorArm}:${chimney}:${ground ? 1 : 0}:${work}`;
+      make = () => buildingTemplate(pick.canon, variant, { doorArm, chimney, ground, work });
     }
     let tpl = this.cache.get(key);
     if (!tpl) {
@@ -233,6 +234,7 @@ export class Town {
       const s = tpl.slot[i]!;
       if (twisted && (s === SLOT.SHUTTER || s === SLOT.TRIM)) continue;
       const roof = s >= 4 && s < 8, skirt = s === SLOT.SKIRT;
+      const lit = s === SLOT.GLASS || s === SLOT.SHOPGLASS ? (s === SLOT.GLASS ? 1 : -1) * (0.1 + 0.9 * ((hash(cell, i >> 1) % 1000) / 1000)) : 0;
       const base = s < 4 ? this.wallRgb[vid[s]!]! : roof ? this.roofRgb(vid[s - 4]!) : skirt ? null : FIXED[s]!;
       for (let j = 0; j < 3; j++) {
         // Baked ambient occlusion (warm, not grey): wall bases, the ground beside them, roof eaves.
@@ -243,6 +245,7 @@ export class Town {
         else if (slot === 1 && s !== SLOT.ROAD) occl = 0.85 * Math.max(0, 1 - zs[j]! / AO_Z);
         g.pos.push(p[j * 3]!, p[j * 3 + 1]!, p[j * 3 + 2]!);
         g.nor.push(nx, ny, nz);
+        g.lit.push(lit);
         g.col.push(c[0]! * (1 - 0.2 * occl), c[1]! * (1 - 0.27 * occl), c[2]! * (1 - 0.34 * occl));
       }
     }
@@ -257,6 +260,7 @@ export class Town {
     geo.setAttribute('position', new Float32BufferAttribute(pos, 3));
     geo.setAttribute('normal', new Float32BufferAttribute(g.nor, 3));
     geo.setAttribute('color', new Float32BufferAttribute(g.col, 3));
+    geo.setAttribute('lit', new Float32BufferAttribute(g.lit, 1));
     geo.computeBoundingSphere();
     const mesh = new Mesh(geo, this.material);
     mesh.castShadow = mesh.receiveShadow = true;
@@ -316,7 +320,7 @@ export class Town {
         if (mode === 'add') this.appendCell(q, s, anim);
         else {
           const og = oldCells![i]![s];
-          if (og) { anim.pos.push(...og.pos); anim.nor.push(...og.nor); anim.col.push(...og.col); }
+          if (og) { anim.pos.push(...og.pos); anim.nor.push(...og.nor); anim.col.push(...og.col); anim.lit.push(...og.lit); }
         }
       }
     });

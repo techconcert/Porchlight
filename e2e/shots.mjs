@@ -25,7 +25,7 @@ await page.evaluate(() => {
   const near = (x, y) => { let best = -1, d = 1e9; for (let v = 0; v < grid.vertexCount; v++) { if (grid.boundary[v]) continue; const e = Math.hypot(grid.positions[v * 2] - x, grid.positions[v * 2 + 1] - y); if (e < d) { d = e; best = v; } } return best; };
   const path = (from, to) => { const prev = new Map([[from, -1]]); const queue = [from]; while (queue.length) { const v = queue.shift(); if (v === to) break; for (const n of adj[v]) if (!prev.has(n) && !grid.boundary[n]) { prev.set(n, v); queue.push(n); } } const out = []; for (let v = to; v !== -1; v = prev.get(v)) out.push(v); return out; };
   const road = new Set([...path(near(-8, 0), near(0, 0)), ...path(near(0, 0), near(0, 7)), ...path(near(0, 0), near(8, -2))]);
-  const add = (v, mode) => edit(v, 'add', () => mode === 'road' ? occ.addRoad(v) : occ.addHouse(v));
+  const add = (v, mode) => edit(v, 'add', () => mode === 'road' ? occ.addRoad(v) : occ.addHouse(v, mode === 'shop'));
   for (const v of road) add(v, 'road');
   const side = new Set();
   for (const r of road) for (const n of adj[r]) if (!road.has(n) && !grid.boundary[n]) side.add(n);
@@ -33,7 +33,8 @@ await page.evaluate(() => {
   for (const v of [...side].sort((a, b) => a - b)) {
     if (i++ % 2) continue;
     const floors = 1 + ((v * 7) % 3);
-    for (let f = 0; f < floors; f++) add(v, 'house');
+    // Every fifth building vertex is a shop (the whole connected building becomes a workplace).
+    for (let f = 0; f < floors; f++) add(v, i % 5 === 0 ? 'shop' : 'house');
   }
   // A 2x2-ish block further out.
   const c = near(-4, 6);
@@ -45,15 +46,32 @@ await wait(700);
 const stats = () => page.evaluate(() => { const i = window.porchlight.renderer.info; return { calls: i.render.calls, triangles: i.render.triangles }; });
 const view = (pos, target) => page.evaluate(([p, t]) => { const { view } = window.porchlight; view.camera.position.set(...p); view.controls.target.set(...t); view.controls.update(); }, [pos, target]);
 
+const at = (hour) => page.evaluate((h) => { const { clock } = window.porchlight; clock.speed = 0; clock.hour = h; }, hour);
 await view([17, 11, 22], [0, 0, 0]);
+await at(12);
+await wait(600);
+await page.screenshot({ path: 'docs/screenshots/m2-day.png' });
+console.log('village day', await stats(), await page.evaluate(() => window.porchlight.data.stats()));
+await at(19.2);
 await wait(500);
-await page.screenshot({ path: 'docs/screenshots/m1.png' });
-console.log('village', await stats());
-
-const v0 = await page.evaluate(() => { const { grid } = window.porchlight; return window.__road.map((v) => [grid.positions[v * 2], -grid.positions[v * 2 + 1]]).find(([x, z]) => Math.abs(x) < 1 && Math.abs(z) < 1.5); });
-await view([v0[0] + 5, 3.2, v0[1] + 6.5], [v0[0], 0.6, v0[1]]);
+await page.screenshot({ path: 'docs/screenshots/m2-dusk.png' });
+// Close on a shop at dusk and at night.
+const shop = await page.evaluate(() => { const { grid, occ, data } = window.porchlight; const b = data.buildings.find((x) => x.kind === 'workplace' && x.door.onRoad); return { x: b.door.x, z: -b.door.y }; });
+await view([shop.x + 3.5, 2.6, shop.z + 4.5], [shop.x, 0.6, shop.z]);
+await wait(400);
+await page.screenshot({ path: 'docs/screenshots/m2-shop-dusk.png' });
+await at(23);
+await wait(400);
+await page.screenshot({ path: 'docs/screenshots/m2-shop-night.png' });
+await view([17, 11, 22], [0, 0, 0]);
+await page.screenshot({ path: 'docs/screenshots/m2-night.png' });
+await at(12);
+await view([7, 7, 11], [1, 0, 1]);
+await page.keyboard.press('g');
 await wait(500);
-await page.screenshot({ path: 'docs/screenshots/m1-close.png' });
+await page.screenshot({ path: 'docs/screenshots/m2-debug.png' });
+console.log('debug panel', await page.evaluate(() => document.getElementById('debug').textContent));
+await page.keyboard.press('g');
 
 // Real input: add a floor with a click, remove it with a right click, switch tool with a key.
 await view([17, 11, 22], [0, 0, 0]);
@@ -78,8 +96,10 @@ await page.evaluate(() => { const { grid, occ, town } = window.porchlight; for (
 await wait(800);
 await view([17, 11, 22], [0, 0, 0]);
 await wait(500);
-await page.screenshot({ path: 'docs/screenshots/m1-full.png' });
-console.log('fully built', await stats());
+await at(23);
+await wait(500);
+await page.screenshot({ path: 'docs/screenshots/m2-full-night.png' });
+console.log('fully built at night', await stats());
 console.log('errors', errors);
 await browser.close();
 await server.close();

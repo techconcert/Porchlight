@@ -83,3 +83,9 @@ Rules: walls are warm and mid-light, roofs are darker and more saturated, at mos
 - Render: all cells merged per 7-unit chunk (one mesh, vertex colours, one material); only dirty chunks rebuild. Cells an edit changes animate as a small separate mesh (pop-in 220 ms easeOutBack, pop-out 120 ms) about the vertex, then merge back. Edits only change the quads around one vertex, so ring staggering is not needed.
 - Scene: sky dome (Dawn Sky horizon to Sky Top), Lagoon water fogged to the horizon colour, Meadow plinth with a sloping Sand bank dipping under the water. Default camera is low enough to show the horizon; polar angle still clamped.
 - Draw calls: about 26 for a village, about 38 fully built (including the shadow pass).
+
+## Town data and day cycle (M2)
+- Shop tool (key 3): a shop vertex stacks floors like a house; a connected building with any shop vertex is a workplace. Ground floor gets a wide shopfront and a Poppy (#D9694F) awning with a cream valance. Bay lines use Bay (#B4ADB0), subtle on Road.
+- `src/town/`: buildings (connected components, one door each, capacity = filled cells capped at `BUILDING_CAPACITY_CAP`), road graph (nodes at road vertices, right-hand lanes at 25% of the half-width, parking bays on straight edges beside buildings), sidewalk graph (nodes at quad centres and road/non-road edge midpoints, crossings at intersections, door link only when the door opens onto a road), generic A* with a binary heap. Graphs rebuild at most once per frame after edits.
+- Day: 240 s per game day (`DAY_SECONDS`). Keyframes in `SKY_KEYS` drive sun/moon, hemisphere, sky dome, fog and water; the moon takes the sun's place at night. Windows glow Lamp Glow via a per-vertex threshold and one shader tweak (no extra draw calls): homes light after 18:20 and stay on to dawn, shops light at dusk and close dark after 21:00.
+- Debug (key G): both graphs, bays, and a counts panel.
