@@ -1,9 +1,10 @@
-import { BufferGeometry, Float32BufferAttribute, LineBasicMaterial, LineSegments, Mesh, MeshLambertMaterial, Points, PointsMaterial, type Scene } from 'three';
+import { BufferGeometry, Float32BufferAttribute, Line, LineBasicMaterial, LineSegments, Mesh, MeshLambertMaterial, Points, PointsMaterial, type Scene } from 'three';
 import { PALETTE } from '../config';
 import { BAY_DEPTH } from '../town/roads';
 import type { TownData } from '../town/data';
 import { INTERSECTION, DEAD_END } from '../town/roads';
 import type { Graph } from '../town/graph';
+import type { Pedestrians, Walker } from '../town/walkers';
 
 const BAY_LEN = 0.5, LINE_W = 0.02, BAY_Y = 0.03;
 
@@ -40,15 +41,16 @@ export function createDebug(scene: Scene, parent: HTMLElement) {
   const panel = document.createElement('div');
   panel.id = 'debug';
   parent.appendChild(panel);
-  const mat = (color: number) => new LineBasicMaterial({ color, depthTest: false, transparent: true });
+  const mat = (color: number) => new LineBasicMaterial({ color, depthTest: true, transparent: true });
   const roadLines = new LineSegments(new BufferGeometry(), mat(PALETTE.debugRoad));
   const walkLines = new LineSegments(new BufferGeometry(), mat(PALETTE.debugWalk));
   const spotLines = new LineSegments(new BufferGeometry(), mat(PALETTE.debugPark));
-  const nodes = new Points(new BufferGeometry(), new PointsMaterial({ size: 4, sizeAttenuation: false, vertexColors: true, depthTest: false }));
-  const all = [roadLines, walkLines, spotLines, nodes];
+  const nodes = new Points(new BufferGeometry(), new PointsMaterial({ size: 4, sizeAttenuation: false, vertexColors: true, depthTest: true }));
+  const pathLine = new Line(new BufferGeometry(), mat(PALETTE.hover));
+  const all = [roadLines, walkLines, spotLines, nodes, pathLine];
   for (const o of all) { o.renderOrder = 20; o.frustumCulled = false; o.visible = false; scene.add(o); }
-  let on = false;
-  const Y = 0.18;
+  let on = false, base = '', followed: Walker | null = null, shown: unknown = null;
+  const Y = 0.1;
   const set = (o: { geometry: BufferGeometry }, pos: number[], col?: number[]) => {
     o.geometry.dispose();
     o.geometry = new BufferGeometry();
@@ -83,11 +85,30 @@ export function createDebug(scene: Scene, parent: HTMLElement) {
     walks.x.forEach((x, i) => { np.push(x, Y, -walks.y[i]!); nc.push(...color(PALETTE.debugWalk)); });
     set(nodes, np, nc);
     const s = data.stats();
-    panel.textContent = `homes ${s.homes}  workplaces ${s.workplaces}\nresidents ${s.residents}  jobs ${s.jobs}\nhome-work routes ${s.pairs}\nroad nodes ${s.roadNodes} (${s.intersections} junctions, ${s.deadEnds} dead ends)\nparking bays ${s.spots}  sidewalk nodes ${s.walkNodes}`;
+    base = `homes ${s.homes}  workplaces ${s.workplaces}\nresidents ${s.residents}  jobs ${s.jobs}\nhome-work routes ${s.pairs}\nroad nodes ${s.roadNodes} (${s.intersections} junctions, ${s.deadEnds} dead ends)\nparking bays ${s.spots}  sidewalk nodes ${s.walkNodes}`;
+    panel.textContent = base;
+  }
+
+  /** Per frame while on: pedestrian counts, and the route of one walker (kept until it arrives, then another at random). */
+  function frame(peds: Pedestrians) {
+    if (!on) return;
+    const c = peds.counts();
+    panel.textContent = `${base}\nwalking ${c.walking}  at work ${c.atWork}  at home ${c.atHome}`;
+    if (!followed || followed.state !== 'walk' || peds.walkers.get(followed.key) !== followed) {
+      const walking = [...peds.walkers.values()].filter((w) => w.state === 'walk');
+      followed = walking.length ? walking[Math.floor(Math.random() * walking.length)]! : null;
+    }
+    const route = followed?.route ?? null;
+    if (route === shown) return;
+    shown = route;
+    const pos: number[] = [];
+    if (route) for (let i = 0; i < route.pts.length; i += 2) pos.push(route.pts[i]!, Y + 0.03, -route.pts[i + 1]!);
+    set(pathLine, pos);
   }
 
   return {
     update,
+    frame,
     toggle(data: TownData) {
       on = !on;
       for (const o of all) o.visible = on;

@@ -1,4 +1,4 @@
-import { BufferGeometry, Color, Float32BufferAttribute, Group, Mesh, MeshLambertMaterial, type Scene } from 'three';
+import { BufferGeometry, Color, DataTexture, Float32BufferAttribute, Group, NearestFilter, RedFormat, Mesh, MeshLambertMaterial, type Scene } from 'three';
 import type { Grid } from '../grid/grid';
 import type { Occupancy } from '../grid/occupancy';
 import { buildingTemplate, groundTemplate, SLOT, type Template } from '../modules/build';
@@ -10,8 +10,9 @@ import { CHUNK_SIZE, FLOOR_HEIGHT, PALETTE, ROOF_RISE } from '../config';
 import { meadowColor } from './meadow';
 
 /** `lit` per vertex: 0 for most surfaces; window glass carries a switch-on threshold (negative for workplaces). */
-interface Geo { pos: number[]; nor: number[]; col: number[]; lit: number[] }
-const newGeo = (): Geo => ({ pos: [], nor: [], col: [], lit: [] });
+/** `bid`: building id of the cell (index into the home-occupied texture). */
+interface Geo { pos: number[]; nor: number[]; col: number[]; lit: number[]; bid: number[] }
+const newGeo = (): Geo => ({ pos: [], nor: [], col: [], lit: [], bid: [] });
 interface Chunk { quads: number[]; mesh: Mesh | null; dirty: boolean }
 interface Anim { mesh: Mesh; t0: number; dur: number; add: boolean; cells: number[] }
 
@@ -55,19 +56,26 @@ export class Town {
   private chimneys = new Map<number, number>();
   private doors = new Map<number, number>();
   private readonly material = new MeshLambertMaterial({ vertexColors: true });
-  private readonly glow = { uHome: { value: 0 }, uShop: { value: 0 }, uGlow: { value: new Color(PALETTE.lamp) } };
+  private readonly glow = { uHome: { value: 0 }, uShop: { value: 0 }, uGlow: { value: new Color(PALETTE.lamp) }, uOcc: { value: null as unknown as DataTexture }, uOccN: { value: 1 } };
+  private readonly occTex: DataTexture;
 
   constructor(private readonly grid: Grid, private readonly occ: Occupancy, scene: Scene) {
     scene.add(this.group);
+    this.occTex = new DataTexture(new Uint8Array(grid.vertexCount).fill(255), grid.vertexCount, 1, RedFormat);
+    this.occTex.unpackAlignment = 1;
+    this.occTex.minFilter = this.occTex.magFilter = NearestFilter;
+    this.occTex.needsUpdate = true;
+    this.glow.uOcc.value = this.occTex;
+    this.glow.uOccN.value = grid.vertexCount;
     // Lit windows: emissive Lamp Glow on glass whose per-window threshold is below the current level.
     this.material.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, this.glow);
       sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute float lit;\nvarying float vLit;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLit = lit;');
+        .replace('#include <common>', '#include <common>\nattribute float lit;\nattribute float bid;\nvarying float vLit;\nvarying float vBid;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLit = lit;\nvBid = bid;');
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying float vLit;\nuniform float uHome;\nuniform float uShop;\nuniform vec3 uGlow;')
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat kLit = abs(vLit);\ntotalEmissiveRadiance += vLit == 0.0 ? vec3(0.0) : uGlow * smoothstep(kLit - 0.08, kLit, vLit < 0.0 ? uShop : uHome);');
+        .replace('#include <common>', '#include <common>\nvarying float vLit;\nvarying float vBid;\nuniform sampler2D uOcc;\nuniform float uOccN;\nuniform float uHome;\nuniform float uShop;\nuniform vec3 uGlow;')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat kLit = abs(vLit);\nfloat occ = vLit < 0.0 ? 1.0 : texture2D(uOcc, vec2((floor(vBid + 0.5) + 0.5) / uOccN, 0.5)).r;\ntotalEmissiveRadiance += vLit == 0.0 ? vec3(0.0) : uGlow * occ * smoothstep(kLit - 0.08, kLit, vLit < 0.0 ? uShop : uHome);');
     };
     this.slots = occ.maxFloors + 2; // ground slot + levels 0..maxFloors (top level is the roof)
     const byKey = new Map<string, Chunk>();
@@ -99,6 +107,12 @@ export class Town {
   setNight(home: number, shop: number): void {
     this.glow.uHome.value = home;
     this.glow.uShop.value = shop;
+  }
+
+  /** Per building id, 1 if its windows may light at night (see Pedestrians.occupied). */
+  setHomeOccupied(flags: Uint8Array): void {
+    (this.occTex.image.data as Uint8Array).set(flags.subarray(0, this.grid.vertexCount).map((f) => f * 255));
+    this.occTex.needsUpdate = true;
   }
 
   private markDirty(q: number): void {
@@ -210,6 +224,7 @@ export class Town {
       this.cache.set(key, tpl);
     }
     if (!tpl.slot.length) return true;
+    const bid = vid.map((v) => this.comp[v]!).find((c) => c >= 0) ?? 0;
 
     const gx = vid.map((v) => gp[v * 2]!), gy = vid.map((v) => gp[v * 2 + 1]!);
     // Quads with a strong bilinear twist would pull wall details off the wall: drop those details.
@@ -246,6 +261,7 @@ export class Town {
         g.pos.push(p[j * 3]!, p[j * 3 + 1]!, p[j * 3 + 2]!);
         g.nor.push(nx, ny, nz);
         g.lit.push(lit);
+        g.bid.push(bid);
         g.col.push(c[0]! * (1 - 0.2 * occl), c[1]! * (1 - 0.27 * occl), c[2]! * (1 - 0.34 * occl));
       }
     }
@@ -261,6 +277,7 @@ export class Town {
     geo.setAttribute('normal', new Float32BufferAttribute(g.nor, 3));
     geo.setAttribute('color', new Float32BufferAttribute(g.col, 3));
     geo.setAttribute('lit', new Float32BufferAttribute(g.lit, 1));
+    geo.setAttribute('bid', new Float32BufferAttribute(g.bid, 1));
     geo.computeBoundingSphere();
     const mesh = new Mesh(geo, this.material);
     mesh.castShadow = mesh.receiveShadow = true;
@@ -320,7 +337,7 @@ export class Town {
         if (mode === 'add') this.appendCell(q, s, anim);
         else {
           const og = oldCells![i]![s];
-          if (og) { anim.pos.push(...og.pos); anim.nor.push(...og.nor); anim.col.push(...og.col); anim.lit.push(...og.lit); }
+          if (og) { anim.pos.push(...og.pos); anim.nor.push(...og.nor); anim.col.push(...og.col); anim.lit.push(...og.lit); anim.bid.push(...og.bid); }
         }
       }
     });

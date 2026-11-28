@@ -1,0 +1,62 @@
+import { hash } from '../grid/rng';
+import { BUILDING_CAPACITY_CAP } from '../config';
+import { components } from './graph';
+import type { Building } from './buildings';
+import type { WalkGraph } from './walks';
+
+export type Place = 'home' | 'work';
+/** One stop of the daily schedule: from `hour` on, be at `place`. Add entries (e.g. a shop visit) to extend the day. */
+export interface Stop { hour: number; place: Place }
+export interface Resident {
+  key: number;
+  /** Building ids: the home, and the workplace or -1 when the resident has no reachable job. */
+  home: number;
+  work: number;
+  /** Stops sorted by hour; the last one carries over midnight. */
+  schedule: Stop[];
+}
+
+const frac = (a: number, b: number) => hash(a, b) / 4294967296;
+
+/** Where a schedule says to be at an hour of day. */
+export function placeAt(schedule: Stop[], hour: number): Place {
+  let p = schedule[schedule.length - 1]!.place;
+  for (const s of schedule) if (s.hour <= hour) p = s.place;
+  return p;
+}
+
+/** Leave home 07:00-09:00, leave work 16:30-18:00, staggered by a hash of the resident. */
+const dailySchedule = (key: number): Stop[] => [{ hour: 7 + 2 * frac(key, 1), place: 'work' }, { hour: 16.5 + 1.5 * frac(key, 2), place: 'home' }];
+
+/**
+ * One resident per unit of home capacity. Each gets the nearest workplace (door distance, then lowest id)
+ * that still has a free job and is reachable on the sidewalk graph. Earlier assignments in `prev` are kept
+ * while still valid. Residents without a reachable job get work = -1 and stay home.
+ */
+export function assignJobs(town: { buildings: Building[]; walks: WalkGraph }, prev: Map<number, { work: number }>): Map<number, Resident> {
+  const { walks } = town, comp = components(walks), door = (b: Building) => walks.doors.get(b.id);
+  const by = (k: Building['kind']) => town.buildings.filter((b) => b.kind === k).sort((a, b) => a.id - b.id);
+  const jobs = by('workplace'), free = new Map(jobs.map((w) => [w.id, w.capacity])), byId = new Map(jobs.map((w) => [w.id, w]));
+  const out = new Map<number, Resident>(), todo: [Resident, number][] = [];
+  for (const h of by('home')) {
+    const hd = door(h);
+    for (let i = 0; i < h.capacity; i++) {
+      const key = h.id * BUILDING_CAPACITY_CAP + i, r: Resident = { key, home: h.id, work: -1, schedule: dailySchedule(key) };
+      out.set(key, r);
+      if (hd === undefined) continue;
+      const old = prev.get(key)?.work ?? -1, w = byId.get(old), wd = w && door(w);
+      if (wd !== undefined && free.get(old)! > 0 && comp[wd] === comp[hd]) { r.work = old; free.set(old, free.get(old)! - 1); } else todo.push([r, hd]);
+    }
+  }
+  for (const [r, hd] of todo) {
+    let best: Building | null = null, bd = Infinity;
+    for (const w of jobs) {
+      const wd = door(w);
+      if (wd === undefined || free.get(w.id)! <= 0 || comp[wd] !== comp[hd]) continue;
+      const d = Math.hypot(walks.x[wd]! - walks.x[hd]!, walks.y[wd]! - walks.y[hd]!);
+      if (d < bd) { bd = d; best = w; }
+    }
+    if (best) { r.work = best.id; free.set(best.id, free.get(best.id)! - 1); }
+  }
+  return out;
+}

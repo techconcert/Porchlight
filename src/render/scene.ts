@@ -119,6 +119,7 @@ export function createScene(canvasParent: HTMLElement, grid: Grid) {
   const lineGeo = new BufferGeometry();
   lineGeo.setAttribute('position', new Float32BufferAttribute(lines, 3));
   const gridMat = new LineBasicMaterial({ color: PALETTE.gridLine, transparent: true, opacity: 0.6 });
+  const gridBase = new Color(PALETTE.gridLine);
   scene.add(new LineSegments(lineGeo, gridMat));
 
   // Hover highlight: the dual cell of a vertex (its share of each quad around it), up to 8 quads.
@@ -200,7 +201,9 @@ export function createScene(canvasParent: HTMLElement, grid: Grid) {
     (scene.background as Color).copy(light.horizon);
     scene.fog!.color.copy(light.horizon);
     waterMat.color.copy(light.water);
-    gridMat.opacity = 0.6 * Math.min(1, (light.horizon.r + light.horizon.g + light.horizon.b) / 2.1);
+    // Grid lines are unlit, so tint them like the lit meadow: the line-to-ground contrast stays constant (subtle) all day.
+    const k = (a: number, b: number, i: 'r' | 'g' | 'b') => Math.min(1, a * 0.5 * light.hemiI * light.hemiSky[i] + b * 0.28 * light.sunI * light.sun[i]);
+    gridMat.color.setRGB(k(1, 1, 'r'), k(1, 1, 'g'), k(1, 1, 'b')).multiply(gridBase);
     return light;
   }
   setTime(0);

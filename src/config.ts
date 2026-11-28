@@ -18,6 +18,10 @@ export const CHUNK_SIZE = 7;
 /** Residents of a home / jobs of a workplace = filled (vertex, level) cells, capped per building. */
 export const BUILDING_CAPACITY_CAP = 16;
 
+/** Pedestrians: walking speed (world units per second at 1x), visible figure cap. */
+export const WALK_SPEED = 0.6;
+export const MAX_VISIBLE_WALKERS = 120;
+
 /** One game day in real seconds, and the hour the town starts at. */
 export const DAY_SECONDS = 240;
 export const START_HOUR = 10;
@@ -40,6 +44,9 @@ export const PALETTE = {
   awning: 0xd9694f,
   bay: 0xb4adb0,
   lamp: 0xffd98a,
+  coats: [0xd9694f, 0x5d6b7a, 0xf0c27b, 0x7d9a86, 0xd98c7a, 0x6b5b73, 0xf6ecd9, 0xe9a57a],
+  pants: [0x4a4358, 0x5d6b7a, 0x8a5a44, 0x6b5b73],
+  skin: [0xf2c9a5, 0xdfaa84, 0xb98060, 0x8a5a44],
   nightBlue: 0x26304a,
   road: 0x8d8794,
   sidewalk: 0xe6dac6,
@@ -67,7 +74,8 @@ export const SKY_KEYS: SkyKey[] = [
   { h: 6.5, horizon: 0xf2cdb0, top: 0x9fbbd0, sun: 0xffc998, sunI: 1.5, hemiSky: 0xf6d6c0, hemiGround: 0xa8938c, hemiI: 1.15, water: 0xb2cdd0 },
   { h: 8.5, horizon: PALETTE.sky, top: PALETTE.skyTop, sun: PALETTE.sun, sunI: 1.9, hemiSky: PALETTE.skyLight, hemiGround: PALETTE.groundLight, hemiI: 1.3, water: PALETTE.water },
   { h: 16.5, horizon: PALETTE.sky, top: PALETTE.skyTop, sun: PALETTE.sun, sunI: 1.9, hemiSky: PALETTE.skyLight, hemiGround: PALETTE.groundLight, hemiI: 1.3, water: PALETTE.water },
-  { h: 18.5, horizon: 0xf0a98a, top: 0x7d86a8, sun: 0xffb27a, sunI: 1.7, hemiSky: 0xf2c4a8, hemiGround: 0xa88f94, hemiI: 1.35, water: 0xa0a9b8 },
+  { h: 18.5, horizon: 0xf0b494, top: 0x8c92b4, sun: 0xffd08c, sunI: 2.1, hemiSky: 0xffdccc, hemiGround: 0xf0cdb8, hemiI: 1.9, water: 0xaeb2c0 },
+  { h: 19.6, horizon: 0xe6a4a0, top: 0x6f7aa5, sun: 0xffc89c, sunI: 1.7, hemiSky: 0xf6c8cc, hemiGround: 0xd4aab8, hemiI: 1.85, water: 0x8f9ab8 },
   { h: 20.5, ...NIGHT },
   { h: 24, ...NIGHT },
 ];

@@ -8,6 +8,8 @@ import { createToolbar } from './ui/tools';
 import { createClockPanel } from './ui/clock';
 import { Clock } from './sim/clock';
 import { TownData } from './town/data';
+import { Pedestrians } from './town/walkers';
+import { createPeds } from './render/peds';
 import { createBays, createDebug } from './render/overlays';
 import { FLOOR_HEIGHT, GRID_RADIUS, GRID_SEED, LATTICE_EDGE, MAX_FLOORS, RELAX_ITERATIONS, ROOF_RISE } from './config';
 
@@ -17,6 +19,9 @@ const view = createScene(document.body, grid);
 const town = new Town(grid, occ, view.scene);
 const data = new TownData(grid, occ, town);
 const clock = new Clock();
+const peds = new Pedestrians(data, grid.vertexCount);
+peds.rebuild(clock.hour);
+const figures = createPeds(view.scene);
 const refreshClock = createClockPanel(document.body, clock);
 const drawBays = createBays(view.scene);
 const debug = createDebug(view.scene, document.body);
@@ -69,7 +74,8 @@ attachPointer({
 
 let lastNow = 0;
 view.renderer.setAnimationLoop((now) => {
-  clock.update(Math.min(now - lastNow, 100));
+  const dtMs = Math.min(now - lastNow, 100);
+  clock.update(dtMs);
   lastNow = now;
   const light = view.setTime(clock.hour);
   town.setNight(light.home, light.shop);
@@ -81,7 +87,12 @@ view.renderer.setAnimationLoop((now) => {
   if (data.update()) {
     drawBays(data);
     debug.update(data);
+    peds.rebuild(clock.hour);
   }
+  peds.update(clock.hour, (dtMs / 1000) * clock.speed);
+  figures.draw(peds.walkers.values());
+  if (peds.occupiedChanged) { peds.occupiedChanged = false; town.setHomeOccupied(peds.occupied); }
+  debug.frame(peds);
   view.renderer.render(view.scene, view.camera);
 });
 
@@ -92,4 +103,4 @@ const project = (v: number, y = 0): [number, number] => {
   return [((p.x + 1) / 2) * r.width + r.left, ((1 - p.y) / 2) * r.height + r.top];
 };
 
-if (import.meta.env.DEV) Object.assign(window, { porchlight: { grid, occ, town, data, clock, debug, view, toolbar, renderer: view.renderer, project, pick, edit: (v: number, mode: 'add' | 'remove', fn: () => boolean) => town.edit(v, mode, fn, performance.now()) } });
+if (import.meta.env.DEV) Object.assign(window, { porchlight: { grid, occ, town, data, clock, peds, figures, debug, view, toolbar, renderer: view.renderer, project, pick, edit: (v: number, mode: 'add' | 'remove', fn: () => boolean) => town.edit(v, mode, fn, performance.now()) } });

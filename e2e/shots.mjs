@@ -54,7 +54,7 @@ await page.screenshot({ path: 'docs/screenshots/m2-day.png' });
 console.log('village day', await stats(), await page.evaluate(() => window.porchlight.data.stats()));
 await at(19.2);
 await wait(500);
-await page.screenshot({ path: 'docs/screenshots/m2-dusk.png' });
+await page.screenshot({ path: 'docs/screenshots/m3-dusk.png' });
 // Close on a shop at dusk and at night.
 const shop = await page.evaluate(() => { const { grid, occ, data } = window.porchlight; const b = data.buildings.find((x) => x.kind === 'workplace' && x.door.onRoad); return { x: b.door.x, z: -b.door.y }; });
 await view([shop.x + 3.5, 2.6, shop.z + 4.5], [shop.x, 0.6, shop.z]);
@@ -65,13 +65,31 @@ await wait(400);
 await page.screenshot({ path: 'docs/screenshots/m2-shop-night.png' });
 await view([17, 11, 22], [0, 0, 0]);
 await page.screenshot({ path: 'docs/screenshots/m2-night.png' });
-await at(12);
+// Morning commute: everyone starts at work/home by schedule at 06:30, then time runs at 4x until 08:00.
+await page.evaluate(() => { const { clock, peds } = window.porchlight; peds.reset(6.5); clock.hour = 6.5; clock.speed = 4; });
+await page.waitForFunction(() => window.porchlight.clock.hour >= 8 && window.porchlight.clock.hour < 12, null, { timeout: 30000 });
+await page.evaluate(() => { window.porchlight.clock.speed = 0; });
+await view([9, 6, 11], [0.5, 0, 1.5]);
+await wait(400);
+await page.screenshot({ path: 'docs/screenshots/m3-morning.png' });
+console.log('08:00 counts', await page.evaluate(() => window.porchlight.peds.counts()));
+// Street-level close-up behind a few walkers: the walker with the most company within 2 units.
+const spot = await page.evaluate(() => {
+  const ws = [...window.porchlight.peds.walkers.values()].filter((w) => w.state === 'walk' && w.sc > 0.9);
+  let best = null, n = -1;
+  for (const w of ws) { const c = ws.filter((o) => Math.hypot(o.x - w.x, o.y - w.y) < 2.5).length; if (c > n) { n = c; best = w; } }
+  return best && { x: best.x, z: -best.y, dx: best.dx, dz: -best.dy };
+});
+await view([spot.x - spot.dx * 1.6 + 0.5, 0.55, spot.z - spot.dz * 1.6 + 0.5], [spot.x, 0.18, spot.z]);
+await wait(300);
+await page.screenshot({ path: 'docs/screenshots/m3-close.png' });
 await view([7, 7, 11], [1, 0, 1]);
 await page.keyboard.press('g');
 await wait(500);
 await page.screenshot({ path: 'docs/screenshots/m2-debug.png' });
 console.log('debug panel', await page.evaluate(() => document.getElementById('debug').textContent));
 await page.keyboard.press('g');
+await at(12);
 
 // Real input: add a floor with a click, remove it with a right click, switch tool with a key.
 await view([17, 11, 22], [0, 0, 0]);
@@ -91,11 +109,44 @@ await page.mouse.click(...target.xy, { button: 'right' });
 await wait(400);
 console.log('right click remove ->', await page.evaluate((v) => window.porchlight.occ.floors(v), target.v));
 
-// Fully built: every buildable vertex at max floors.
-await page.evaluate(() => { const { grid, occ, town } = window.porchlight; for (let v = 0; v < grid.vertexCount; v++) while (occ.addHouse(v)); town.rebuildAll(); });
-await wait(800);
+// Dense town (street grid, 3-floor buildings on every other vertex, ~280 residents) with 120 walkers: screenshots, renderer info and frame times.
+await page.evaluate(() => {
+  const { grid, occ, town, peds } = window.porchlight;
+  for (let v = 0; v < grid.vertexCount; v++) while (occ.removeTop(v));
+  const adj = Array.from({ length: grid.vertexCount }, () => new Set());
+  for (let q = 0; q < grid.quadCount; q++) for (let k = 0; k < 4; k++) { const a = grid.quads[q * 4 + k], b = grid.quads[q * 4 + (k + 1) % 4]; adj[a].add(b); adj[b].add(a); }
+  const near = (x, y) => { let best = -1, d = 1e9; for (let v = 0; v < grid.vertexCount; v++) { if (grid.boundary[v]) continue; const e = Math.hypot(grid.positions[v * 2] - x, grid.positions[v * 2 + 1] - y); if (e < d) { d = e; best = v; } } return best; };
+  const path = (from, to) => { const prev = new Map([[from, -1]]); const queue = [from]; while (queue.length) { const v = queue.shift(); if (v === to) break; for (const n of adj[v]) if (!prev.has(n) && !grid.boundary[n]) { prev.set(n, v); queue.push(n); } } const out = []; for (let v = to; v !== -1; v = prev.get(v)) out.push(v); return out; };
+  const pts = []; for (const y of [-8, 0, 8]) for (const x of [-8, 0, 8]) pts.push(near(x, y));
+  const road = new Set();
+  for (let i = 0; i < 9; i++) { if (i % 3 < 2) path(pts[i], pts[i + 1]).forEach((v) => road.add(v)); if (i < 6) path(pts[i], pts[i + 3]).forEach((v) => road.add(v)); }
+  for (const v of road) occ.addRoad(v);
+  for (let v = 0; v < grid.vertexCount; v++) if (!road.has(v) && v % 2 !== 0) { const shop = v % 7 === 0; while (occ.addHouse(v, shop)); }
+  town.rebuildAll();
+});
+await wait(1200);
+await page.evaluate(() => { const { clock, peds } = window.porchlight; peds.reset(7.0); clock.hour = 7.0; clock.speed = 4; });
+await page.waitForFunction(() => window.porchlight.peds.counts().walking >= 120, null, { timeout: 60000 });
+// Freeze the clock with 120+ walkers on the street so the measurements below see the capped, full load.
+await page.evaluate(() => { window.porchlight.clock.speed = 0; });
 await view([17, 11, 22], [0, 0, 0]);
 await wait(500);
+await page.screenshot({ path: 'docs/screenshots/m3-full-day.png' });
+console.log('fully built, walkers', await page.evaluate(() => ({ ...window.porchlight.peds.counts(), visible: window.porchlight.figures.mesh.count })), await stats());
+const perf = await page.evaluate(() => {
+  const { renderer, view, peds, figures, clock } = window.porchlight;
+  const N = 120, t0 = performance.now();
+  let cpu = 0;
+  for (let i = 0; i < N; i++) { const c = performance.now(); peds.update(clock.hour, 0.0001); figures.draw(peds.walkers.values()); cpu += performance.now() - c; }
+  const t1 = performance.now();
+  const gl = renderer.getContext(), px = new Uint8Array(4);
+  for (let i = 0; i < N; i++) { peds.update(clock.hour, 0); figures.draw(peds.walkers.values()); renderer.render(view.scene, view.camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }
+  const ms = (performance.now() - t1) / N;
+  const info = renderer.info.render;
+  return { cpuSimDrawMs: cpu / N, frameMs: ms, calls: info.calls, triangles: info.triangles, figureTriangles: figures.triangles, visible: figures.mesh.count, renderer: gl.getParameter(gl.RENDERER) };
+});
+console.log('perf', perf);
+await page.evaluate(() => { const { grid, occ, town } = window.porchlight; });
 await at(23);
 await wait(500);
 await page.screenshot({ path: 'docs/screenshots/m2-full-night.png' });

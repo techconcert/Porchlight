@@ -118,6 +118,17 @@ describe('sidewalk graph', () => {
     const comp = components(t.walks);
     expect(new Set(comp).size).toBe(1);
   });
+  it('walks through quads that are entirely road', () => {
+    const block = [...new Set(grid.vertexQuads[centre]!.flatMap((q) => [0, 1, 2, 3].map((k) => grid.quads[q * 4 + k]!)))];
+    const t = town(block);
+    const full = grid.vertexQuads[centre]!;
+    expect(full.every((q) => [0, 1, 2, 3].every((k) => block.includes(grid.quads[q * 4 + k]!)))).toBe(true);
+    expect(new Set(components(t.walks)).size).toBe(1);
+    expect(t.walks.adj.every((es) => es.length >= 1)).toBe(true);
+    // Every pair of neighbouring full quads is linked, so one can walk across the whole block.
+    const cs = full.map((q) => [0, 1, 2, 3].reduce((s, k) => s + grid.positions[grid.quads[q * 4 + k]! * 2]! / 4, 0));
+    for (const c of cs) expect(t.walks.x.some((x) => Math.abs(x - c) < 1e-9)).toBe(true);
+  });
   it('without an intersection the two sides stay separate except around dead ends', () => {
     const t = town([centre, ...straightPair]);
     expect(new Set(components(t.walks)).size).toBe(1); // wraps around both dead ends
