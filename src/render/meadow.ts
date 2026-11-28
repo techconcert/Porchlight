@@ -1,0 +1,10 @@
+import { Color } from 'three';
+import { PALETTE } from '../config';
+
+const base = new Color(PALETTE.meadow), warm = new Color(0xd3d49c), cool = new Color(0xbfd4a6);
+
+/** Meadow colour at a world position: a very gentle low-frequency drift between a warmer and a cooler tone. */
+export function meadowColor(x: number, z: number, out = new Color()): Color {
+  const n = Math.sin(x * 0.23 + 1.3) * Math.sin(z * 0.19 + 0.7) + 0.6 * Math.sin(x * 0.11 - z * 0.14 + 2.1);
+  return out.copy(base).lerp(n > 0 ? warm : cool, Math.min(1, Math.abs(n) * 0.7));
+}

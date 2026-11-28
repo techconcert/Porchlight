@@ -14,7 +14,11 @@ export const SLOT = {
   WALL: 0, // + canonical corner (0..3): wall colour of that corner's vertex
   ROOF: 4, // + canonical corner (0..3)
   TRIM: 8, GLASS: 9, DOOR: 10, SHUTTER: 11, CHIMNEY: 12, ROAD: 13, SIDEWALK: 14, CURB: 15,
+  /** Ground shade beside walls: vertex Z encodes occlusion (0.02 = none, 0.03 = full). */
+  SKIRT: 16, LINE: 17,
 } as const;
+
+const AO_Z = 0.2;
 
 export interface Template {
   /** 3 vertices per triangle, xyz each. */
@@ -71,7 +75,7 @@ class Tris {
 }
 
 /** A wall on arm i, owned (coloured) by canonical corner `owner`, facing the quadrant `other`. */
-function wall(T: Tris, arm: number, owner: number, other: number, variant: number, door: boolean): void {
+function wall(T: Tris, arm: number, owner: number, other: number, variant: number, door: boolean, ground: boolean): void {
   const M = mid(arm);
   const L = 0.5;
   const ux = (M[0] - C[0]) / L, uy = (M[1] - C[1]) / L;
@@ -95,26 +99,35 @@ function wall(T: Tris, arm: number, owner: number, other: number, variant: numbe
   else if (variant === 1) [s1, s2, z0, z1] = [0.17, 0.33, 0.34, 0.76];
   else if (variant === 2) [s1, s2, z0, z1] = [0.12, 0.38, 0.4, 0.7];
   const depth = 0.04;
-  T.face([wp(0, 0, 0), wp(s1, 0, 0), wp(s1, 0, 1), wp(0, 0, 1)], slot, N);
-  T.face([wp(s2, 0, 0), wp(L, 0, 0), wp(L, 0, 1), wp(s2, 0, 1)], slot, N);
-  if (z0 > 0) T.face([wp(s1, 0, 0), wp(s2, 0, 0), wp(s2, 0, z0), wp(s1, 0, z0)], slot, N);
+  // Ground walls get a cut at AO_Z so the baked contact shade stays in the bottom of the wall.
+  const wq = (a: number, b: number, za: number, zb: number) => {
+    const cut = ground && za < AO_Z && zb > AO_Z;
+    if (cut) T.face([wp(a, 0, za), wp(b, 0, za), wp(b, 0, AO_Z), wp(a, 0, AO_Z)], slot, N);
+    T.face([wp(a, 0, cut ? AO_Z : za), wp(b, 0, cut ? AO_Z : za), wp(b, 0, zb), wp(a, 0, zb)], slot, N);
+  };
+  wq(0, s1, 0, 1);
+  wq(s2, L, 0, 1);
+  if (z0 > 0) wq(s1, s2, 0, z0);
   T.face([wp(s1, 0, z1), wp(s2, 0, z1), wp(s2, 0, 1), wp(s1, 0, 1)], slot, N);
   T.face([wp(s1, -depth, z0), wp(s2, -depth, z0), wp(s2, -depth, z1), wp(s1, -depth, z1)], door ? SLOT.DOOR : SLOT.GLASS, N);
   T.face([wp(s1, 0, z0), wp(s1, -depth, z0), wp(s1, -depth, z1), wp(s1, 0, z1)], slot, U);
   T.face([wp(s2, 0, z0), wp(s2, -depth, z0), wp(s2, -depth, z1), wp(s2, 0, z1)], slot, neg(U));
   if (z0 > 0) T.face([wp(s1, 0, z0), wp(s2, 0, z0), wp(s2, -depth, z0), wp(s1, -depth, z0)], slot, UP);
   T.face([wp(s1, 0, z1), wp(s2, 0, z1), wp(s2, -depth, z1), wp(s1, -depth, z1)], slot, [0, 0, -1]);
+  if (ground) T.face([wp(0, 0, 0.03), wp(L, 0, 0.03), wp(L, 0.13, 0.02), wp(0, 0.13, 0.02)], SLOT.SKIRT, UP);
 
-  // Details, one per variant.
+  // Details sit inset from the cell edges and are sunk into the wall (o < 0), so the quad
+  // deformation cannot lift them off the wall face.
+  const SINK = -0.03;
   if (door) {
-    if (variant === 0) box(0.12, 0.38, 0, 0.025, 0.62, 0.69, SLOT.TRIM);
-    else if (variant === 1) box(0.11, 0.39, 0, 0.07, 0, 0.04, SLOT.TRIM);
-    else T.face([wp(0.09, 0, 0.74), wp(0.41, 0, 0.74), wp(0.41, 0.13, 0.66), wp(0.09, 0.13, 0.66)], SLOT.ROOF + owner, [nx, ny, 1]);
+    if (variant === 0) box(0.14, 0.36, SINK, 0.025, 0.62, 0.69, SLOT.TRIM);
+    else if (variant === 1) box(0.13, 0.37, SINK, 0.07, 0, 0.04, SLOT.TRIM);
+    else box(0.13, 0.37, SINK, 0.04, 0.62, 0.72, SLOT.TRIM);
   } else if (variant === 1) {
-    box(0.1, 0.16, 0, 0.025, 0.34, 0.76, SLOT.SHUTTER);
-    box(0.34, 0.4, 0, 0.025, 0.34, 0.76, SLOT.SHUTTER);
+    box(0.12, 0.17, SINK, 0.025, 0.34, 0.76, SLOT.SHUTTER);
+    box(0.33, 0.38, SINK, 0.025, 0.34, 0.76, SLOT.SHUTTER);
   } else if (variant === 2) {
-    box(0.1, 0.4, 0, 0.035, 0.36, 0.4, SLOT.TRIM);
+    box(0.13, 0.37, SINK, 0.035, 0.36, 0.4, SLOT.TRIM);
   }
 }
 
@@ -125,74 +138,98 @@ function roof(T: Tris, c: States, k: number): { pt: (s: number, t: number) => [n
   const wa = c[(k + 1) % 4] === 0, wb = c[(k + 3) % 4] === 0;
   const hAt = (s: number, t: number) => ROOF_RISE * Math.min(wa ? 1 - s : 1, wb ? 1 - t : 1);
   const v = (s: number, t: number, h: number): V3 => [...pt(s, t), h];
-  const [A3, B, Cc, D] = [v(0, 0, ROOF_RISE), v(1, 0, wa ? 0 : ROOF_RISE), v(1, 1, wa || wb ? 0 : ROOF_RISE), v(0, 1, wb ? 0 : ROOF_RISE)];
+  const [A3, B, Cc, D] = [v(0, 0, ROOF_RISE), v(1, 0, wa ? 0 : ROOF_RISE), v(1, 1, wa || wb || c[(k + 2) % 4] === 0 ? 0 : ROOF_RISE), v(0, 1, wb ? 0 : ROOF_RISE)];
   T.tri(A3, B, Cc, SLOT.ROOF + k, UP);
   T.tri(A3, Cc, D, SLOT.ROOF + k, UP);
   return { pt, hAt };
 }
 
+export interface BuildingOpts {
+  /** Canonical arm that holds the door, or -1. */
+  doorArm?: number;
+  /** Canonical roof corner that carries the chimney, or -1. */
+  chimney?: number;
+  /** Ground floor: contact shade at the wall base. */
+  ground?: boolean;
+}
+
 /** Building cell: walls where a full corner meets a lesser one, roofs over roof-level corners. */
-export function buildingTemplate(c: States, variant: number, door: boolean): Template {
+export function buildingTemplate(c: States, variant: number, o: BuildingOpts = {}): Template {
   const T = new Tris();
-  let first = true;
+  const doorArm = o.doorArm ?? -1, chimney = o.chimney ?? -1, ground = o.ground ?? false;
   for (let i = 0; i < 4; i++) {
     const a = c[i]!, b = c[(i + 1) % 4]!;
-    if (a === 2 && b < 2) wall(T, i, i, (i + 1) % 4, variant, door && first), (first = false);
-    else if (b === 2 && a < 2) wall(T, i, (i + 1) % 4, i, variant, door && first), (first = false);
+    if (a === 2 && b < 2) wall(T, i, i, (i + 1) % 4, variant, doorArm === i, ground);
+    else if (b === 2 && a < 2) wall(T, i, (i + 1) % 4, i, variant, doorArm === i, ground);
   }
-  let chimney = variant === 1, finial = variant === 2;
   for (let k = 0; k < 4; k++) {
     if (c[k] !== 1) continue;
     const { pt, hAt } = roof(T, c, k);
-    if (c[(k + 1) % 4] !== 0 && c[(k + 3) % 4] !== 0) continue; // no clutter on flat tops
-    if (finial) {
-      finial = false;
-      const [x, y] = pt(0.12, 0.12), r = 0.03;
-      T.box([x - r, y - r, hAt(0.12, 0.12) - 0.03], [x + r, y + r, ROOF_RISE + 0.07], SLOT.TRIM);
-    }
-    if (chimney) {
-      chimney = false;
-      const [x, y] = pt(0.38, 0.38), r = 0.04;
+    if (k === chimney && (c[(k + 1) % 4] === 0 || c[(k + 3) % 4] === 0)) {
+      const [x, y] = pt(0.38, 0.38), r = 0.045;
       T.box([x - r, y - r, hAt(0.38, 0.38) - 0.06], [x + r, y + r, ROOF_RISE + 0.1], SLOT.CHIMNEY);
     }
   }
   return T.done();
 }
 
-const ROAD_Z = 0.02, SIDEWALK_Z = 0.07, CURB_Z = 0.06, SIDEWALK_W = 0.16, CURB_W = 0.08;
+const ROAD_Z = 0.02, SIDEWALK_Z = 0.07, CURB_Z = 0.06, STRIP_W = 0.12;
 
-/** Ground slot: road surface over road corners, with sidewalk (beside houses) or curb (beside empty) strips. */
-export function groundTemplate(s: States): Template {
+/**
+ * Ground slot: road surface over road corners, with sidewalk (beside houses) or curb (beside
+ * empty) strips of one constant width. Where both neighbours of a road corner are not road
+ * (a bend or end), the edge is cut on the diagonal so it reads as one smooth line.
+ * `lines` bit i marks canonical edge i (corner i to i+1) as carrying a dashed centre line.
+ */
+export function groundTemplate(s: States, lines = 0): Template {
   const T = new Tris();
+  const w = STRIP_W / 0.5;
   for (let k = 0; k < 4; k++) {
     if (s[k] !== 2) continue;
     const A = P[k]!, Ma = mid(k), Mb = mid((k + 3) % 4);
     const pt = (u: number, t: number, z: number): V3 => [A[0] + u * (Ma[0] - A[0]) + t * (Mb[0] - A[0]), A[1] + u * (Ma[1] - A[1]) + t * (Mb[1] - A[1]), z];
     const dS: V3 = [Math.sign(Ma[0] - A[0]), Math.sign(Ma[1] - A[1]), 0], dT: V3 = [Math.sign(Mb[0] - A[0]), Math.sign(Mb[1] - A[1]), 0];
     const neg = (v: V3): V3 => [-v[0], -v[1], -v[2]];
-    T.face([pt(0, 0, ROAD_Z), pt(1, 0, ROAD_Z), pt(1, 1, ROAD_Z), pt(0, 1, ROAD_Z)], SLOT.ROAD, UP);
 
     const nA = s[(k + 1) % 4]!, nB = s[(k + 3) % 4]!, nD = s[(k + 2) % 4]!;
-    const strip = (n: number) => ({ w: (n === 1 ? SIDEWALK_W : CURB_W) / 0.5, z: n === 1 ? SIDEWALK_Z : CURB_Z, slot: n === 1 ? SLOT.SIDEWALK : SLOT.CURB });
+    const strip = (n: number) => ({ z: n === 1 ? SIDEWALK_Z : CURB_Z, slot: n === 1 ? SLOT.SIDEWALK : SLOT.CURB });
     const a = nA !== 2 ? strip(nA) : null, b = nB !== 2 ? strip(nB) : null;
-    const sa = a ? 1 - a.w : 1, tb = b ? 1 - b.w : 1;
+    const sa = 1 - w, tb = 1 - w;
+    if (a && b) {
+      const sw = nA === 1 || nB === 1, z = sw ? SIDEWALK_Z : CURB_Z, slot = sw ? SLOT.SIDEWALK : SLOT.CURB;
+      const dD: V3 = [dS[0] + dT[0], dS[1] + dT[1], 0];
+      T.tri(pt(0, 0, ROAD_Z), pt(1, 0, ROAD_Z), pt(0, 1, ROAD_Z), SLOT.ROAD, UP);
+      T.face([pt(1, 0, z), pt(0, 1, z), pt(0, tb, z), pt(sa, 0, z)], slot, UP);
+      T.face([pt(sa, 0, ROAD_Z), pt(0, tb, ROAD_Z), pt(0, tb, z), pt(sa, 0, z)], slot, neg(dD));
+      if (nA === 0 || nB === 0) T.face([pt(1, 0, 0), pt(0, 1, 0), pt(0, 1, z), pt(1, 0, z)], SLOT.CURB, dD);
+      continue;
+    }
+    T.face([pt(0, 0, ROAD_Z), pt(1, 0, ROAD_Z), pt(1, 1, ROAD_Z), pt(0, 1, ROAD_Z)], SLOT.ROAD, UP);
     if (a) {
       T.face([pt(sa, 0, a.z), pt(1, 0, a.z), pt(1, 1, a.z), pt(sa, 1, a.z)], a.slot, UP);
-      T.face([pt(sa, 0, ROAD_Z), pt(sa, tb, ROAD_Z), pt(sa, tb, a.z), pt(sa, 0, a.z)], a.slot, neg(dS));
+      T.face([pt(sa, 0, ROAD_Z), pt(sa, 1, ROAD_Z), pt(sa, 1, a.z), pt(sa, 0, a.z)], a.slot, neg(dS));
       if (nA === 0) T.face([pt(1, 0, 0), pt(1, 1, 0), pt(1, 1, a.z), pt(1, 0, a.z)], SLOT.CURB, dS);
     }
     if (b) {
-      T.face([pt(0, tb, b.z), pt(sa, tb, b.z), pt(sa, 1, b.z), pt(0, 1, b.z)], b.slot, UP);
-      T.face([pt(0, tb, ROAD_Z), pt(sa, tb, ROAD_Z), pt(sa, tb, b.z), pt(0, tb, b.z)], b.slot, neg(dT));
+      T.face([pt(0, tb, b.z), pt(1, tb, b.z), pt(1, 1, b.z), pt(0, 1, b.z)], b.slot, UP);
+      T.face([pt(0, tb, ROAD_Z), pt(1, tb, ROAD_Z), pt(1, tb, b.z), pt(0, tb, b.z)], b.slot, neg(dT));
       if (nB === 0) T.face([pt(0, 1, 0), pt(1, 1, 0), pt(1, 1, b.z), pt(0, 1, b.z)], SLOT.CURB, dT);
     }
     if (!a && !b && nD !== 2) {
-      // Diagonal pocket: fill the curb corner at the cell centre.
-      const d = strip(nD), e = 1 - d.w;
+      // Concave bend: fill the curb corner at the cell centre.
+      const d = strip(nD), e = 1 - w;
       T.face([pt(e, e, d.z), pt(1, e, d.z), pt(1, 1, d.z), pt(e, 1, d.z)], d.slot, UP);
       T.face([pt(e, e, ROAD_Z), pt(e, 1, ROAD_Z), pt(e, 1, d.z), pt(e, e, d.z)], d.slot, neg(dS));
       T.face([pt(e, e, ROAD_Z), pt(1, e, ROAD_Z), pt(1, e, d.z), pt(e, e, d.z)], d.slot, neg(dT));
     }
+  }
+  // Dashed centre line: one dash on the cell's half of each flagged edge (the neighbour draws the other half).
+  for (let i = 0; i < 4; i++) {
+    if (!((lines >> i) & 1)) continue;
+    const A = P[i]!, B = P[(i + 1) % 4]!, M = mid(i);
+    const nx = (C[0] - M[0]) / 0.5, ny = (C[1] - M[1]) / 0.5, hw = 0.02;
+    const at = (t: number, o: number): V3 => [A[0] + (B[0] - A[0]) * t + nx * o, A[1] + (B[1] - A[1]) * t + ny * o, ROAD_Z + 0.004];
+    T.face([at(0.2, 0), at(0.8, 0), at(0.8, hw), at(0.2, hw)], SLOT.LINE, UP);
   }
   return T.done();
 }

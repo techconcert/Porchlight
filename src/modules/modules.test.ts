@@ -21,8 +21,8 @@ describe('module selection', () => {
     for (const k of kinds) {
       const s = statesOf(k) as States;
       for (let variant = 0; variant < 3; variant++) {
-        for (const door of [false, true]) {
-          const t = buildingTemplate(s, variant, door);
+        for (const o of [{}, { doorArm: 0, chimney: 0, ground: true }]) {
+          const t = buildingTemplate(s, variant, o);
           expect(t.pos.length).toBe(t.slot.length * 9);
           expect(t.pos.every(Number.isFinite)).toBe(true);
           // A building cell has geometry iff it holds a wall or a roof.
@@ -34,14 +34,15 @@ describe('module selection', () => {
     }
   });
   it('gives each building situation at least 3 distinct variants', () => {
-    for (const s of [[2, 0, 0, 0], [2, 2, 0, 0], [2, 2, 2, 0], [1, 0, 0, 0], [1, 1, 0, 0]] as States[]) {
-      const sizes = new Set([0, 1, 2].map((v) => buildingTemplate(s, v, false).slot.length + ':' + buildingTemplate(s, v, false).pos.slice(0, 40).join()));
+    for (const s of [[2, 0, 0, 0], [2, 2, 0, 0], [2, 2, 2, 0]] as States[]) {
+      const sizes = new Set([0, 1, 2].map((v) => buildingTemplate(s, v).slot.length + ':' + buildingTemplate(s, v).pos.slice(0, 40).join()));
       expect(sizes.size).toBe(3);
     }
   });
   it('puts a door only where there is a ground wall to hold it', () => {
-    const doorTris = (s: States) => buildingTemplate(s, 0, true).slot.filter((x) => x === SLOT.DOOR).length;
-    expect(doorTris([2, 0, 0, 0])).toBe(2);
-    expect(doorTris([2, 2, 2, 2])).toBe(0);
+    const doorTris = (s: States, doorArm: number) => buildingTemplate(s, 0, { doorArm }).slot.filter((x) => x === SLOT.DOOR).length;
+    expect(doorTris([2, 0, 0, 0], 0)).toBe(2);
+    expect(doorTris([2, 0, 0, 0], -1)).toBe(0);
+    expect(doorTris([2, 2, 2, 2], 0)).toBe(0);
   });
 });

@@ -34,7 +34,7 @@ function refreshHover() {
   if (hovered < 0) return view.setHover(-1, 0);
   // Road tool only applies to unbuilt ground.
   if (toolbar.tool === 'road' && occ.floors(hovered) > 0) return view.setHover(-1, 0);
-  const y = toolbar.tool === 'road' ? 0 : occ.floors(hovered) * FLOOR_HEIGHT + (occ.floors(hovered) > 0 ? ROOF_RISE : 0);
+  const y = toolbar.tool === 'road' ? 0 : (occ.floors(hovered) + (occ.floors(hovered) > 0 ? ROOF_RISE : 0)) * FLOOR_HEIGHT;
   view.setHover(hovered, y);
 }
 

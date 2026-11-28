@@ -33,6 +33,7 @@ export const PALETTE = {
   road: 0x8d8794,
   sidewalk: 0xe6dac6,
   curb: 0xd2c6b0,
+  line: 0xf3dca0,
   sun: 0xfff0d6,
   skyLight: 0xfbe3c8,
   groundLight: 0xb9a58c,

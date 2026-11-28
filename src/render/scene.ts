@@ -6,6 +6,7 @@ import {
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { Grid } from '../grid/grid';
 import { GRID_RADIUS, LATTICE_EDGE, PALETTE } from '../config';
+import { meadowColor } from './meadow';
 
 const WATER_Y = -0.3;
 
@@ -60,8 +61,9 @@ export function createScene(canvasParent: HTMLElement, grid: Grid) {
 
   // Plinth: the grid as a meadow at y = 0, ringed by a sloping sand bank that dips under the water.
   const pos: number[] = [], col: number[] = [];
-  const meadow = new Color(PALETTE.meadow), sand = new Color(PALETTE.sand), wet = new Color(PALETTE.sand).multiplyScalar(0.8);
+  const sand = new Color(PALETTE.sand), wet = new Color(PALETTE.sand).multiplyScalar(0.8);
   const P = (v: number) => [grid.positions[v * 2]!, -grid.positions[v * 2 + 1]!] as const;
+  const meadowAt = (v: number) => meadowColor(P(v)[0], P(v)[1]);
   const rim = new Map<number, Color>();
   const next = new Map<number, number>();
   for (let q = 0; q < grid.quadCount; q++) {
@@ -69,7 +71,7 @@ export function createScene(canvasParent: HTMLElement, grid: Grid) {
       if (grid.neighbors[q * 4 + e] === -1) next.set(grid.quads[q * 4 + e]!, grid.quads[q * 4 + (e + 1) % 4]!);
     }
   }
-  for (const v of next.keys()) rim.set(v, meadow.clone().lerp(sand, 0.6));
+  for (const v of next.keys()) rim.set(v, meadowAt(v).lerp(sand, 0.6));
   const tri = (a: number[], ca: Color, b: number[], cb: Color, d: number[], cd: Color) => {
     // Wind every plinth triangle so it faces up.
     const order = (b[2]! - a[2]!) * (d[0]! - a[0]!) - (b[0]! - a[0]!) * (d[2]! - a[2]!) >= 0 ? [[a, ca], [b, cb], [d, cd]] : [[a, ca], [d, cd], [b, cb]];
@@ -78,7 +80,7 @@ export function createScene(canvasParent: HTMLElement, grid: Grid) {
   for (let q = 0; q < grid.quadCount; q++) {
     const v = [0, 1, 2, 3].map((k) => grid.quads[q * 4 + k]!);
     const pt = v.map((i) => [P(i)[0], 0, P(i)[1]]);
-    const cc = v.map((i) => rim.get(i) ?? meadow);
+    const cc = v.map((i) => rim.get(i) ?? meadowAt(i));
     tri(pt[0]!, cc[0]!, pt[1]!, cc[1]!, pt[2]!, cc[2]!);
     tri(pt[0]!, cc[0]!, pt[2]!, cc[2]!, pt[3]!, cc[3]!);
   }
@@ -127,7 +129,7 @@ export function createScene(canvasParent: HTMLElement, grid: Grid) {
   hoverGeo.setDrawRange(0, 0);
   const hover = new Mesh(
     hoverGeo,
-    new MeshBasicMaterial({ color: PALETTE.hover, transparent: true, opacity: 0.5, side: DoubleSide, depthWrite: false, depthTest: false, fog: false }),
+    new MeshBasicMaterial({ color: PALETTE.hover, transparent: true, opacity: 0.5, side: DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, fog: false }),
   );
   hover.frustumCulled = false;
   hover.renderOrder = 10;
@@ -168,7 +170,7 @@ export function createScene(canvasParent: HTMLElement, grid: Grid) {
       return;
     }
     let n = 0;
-    const put = (x: number, z: number) => hoverPos.setXYZ(n++, x, y + 0.03, z);
+    const put = (x: number, z: number) => hoverPos.setXYZ(n++, x, y + 0.09, z);
     for (const q of grid.vertexQuads[v]!) {
       const k = [0, 1, 2, 3].find((i) => grid.quads[q * 4 + i] === v)!;
       const at = (i: number) => P(grid.quads[q * 4 + (i + 4) % 4]!);
