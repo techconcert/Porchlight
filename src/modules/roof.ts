@@ -17,6 +17,7 @@ const OV = 0.055 / HALF; // eave overhang in s/t units
 const FLARE = 0.015, SAG = 0.012; // metres (gentle: the references flare a little, never a pagoda)
 const COURSES = 5; // shingle courses (and columns) per quadrant side
 const DR = 1 / COURSES;
+const LOD_CELLS = 3; // baked tile cells per quadrant side in the light copy
 const sq = (x: number) => x * x;
 
 export interface RoofCtx {
@@ -111,12 +112,13 @@ function tile(K: Kit, S3: Surf3, slot: number, id: number, bot: number, top: num
   K.tri(l2, l3, dn(l3), slot, [dx - 0.8, dy, -0.3], sh[6]! * 0.85, sh[5]! * 0.85, sh[5]! * 0.55);
 }
 
-/** A rectangular plane of shingle courses: `rows` along the slope, `cols` across, on surface S3 (along 0 = ridge, 1 = eave side). */
-function plane(K: Kit, S3: Surf3, slot: number, id0: number, rows: number, cols: number, zRef: number, along0 = 1, alongMin = 0): void {
-  const pitch = along0 / rows;
-  for (let r = 0; r < rows; r++) {
-    const b = along0 - r * pitch, top = Math.max(b - pitch * 1.45, alongMin);
-    for (let j = 0; j < cols; j++) tile(K, S3, slot, id0 + r * 97 + j, b, top, j / cols, (j + 1) / cols, zRef);
+/** A rectangular plane of baked slate cells (rows along the slope, cols across): clean silhouettes for small roofs such as dormers. */
+function plane(K: Kit, S3: Surf3, slot: number, id0: number, rows: number, cols: number): void {
+  const up: V3 = [0, 0, 1];
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const a0 = r / rows, a1 = (r + 1) / rows, x0 = c / cols, x1 = (c + 1) / cols, base = 0.84 + 0.3 * rnd(id0 + r * 31, c);
+    const top = base * 0.88, bot = base * 1.02;
+    K.quad(S3(a0, x0), S3(a0, x1), S3(a1, x1), S3(a1, x0), slot, up, [top, top, bot, bot]);
   }
 }
 
@@ -137,7 +139,7 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
 
   if (o.lod) {
     // Light copy: one flat quad per shingle cell with baked tone and a darker top edge, so the courses still read from afar.
-    const nS = Math.max(1, Math.round(sMax * COURSES)), nT = Math.max(1, Math.round(tMax * COURSES));
+    const nS = Math.max(1, Math.round(sMax * LOD_CELLS)), nT = Math.max(1, Math.round(tMax * LOD_CELLS));
     const alongT = S.eaveT && !S.eaveS;
     for (let i = 0; i < nS; i++) for (let j = 0; j < nT; j++) {
       const s0 = (i / nS) * sMax, s1 = ((i + 1) / nS) * sMax, t0 = (j / nT) * tMax, t1 = ((j + 1) / nT) * tMax;
@@ -186,8 +188,8 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
     for (let i = 0; i * DR < 1 - 1e-6; i++) {
       const m = 1 - i * DR;
       const bS = i === 0 ? sMax : m, bT = i === 0 ? tMax : m;
-      const cols1 = Math.max(1, Math.round(m * COURSES));
-      for (let j = 0; j < cols1; j++) tile(K, (a, x) => S.p3(a, x), slot, idBase + i * 211 + j, bS, Math.max(bS - DR * 1.45, 0), (j / cols1) * m, ((j + 1) / cols1) * m, RM, 0.004, (y) => y, i === 0);
+      const ext1 = i === 0 ? tMax : m, cols1 = Math.max(1, Math.round(ext1 * COURSES));
+      for (let j = 0; j < cols1; j++) tile(K, (a, x) => S.p3(a, x), slot, idBase + i * 211 + j, bS, Math.max(bS - DR * 1.45, 0), (j / cols1) * ext1, ((j + 1) / cols1) * ext1, RM, 0.004, (y) => y, i === 0);
       const ext = m - DR;
       if (ext > 0.05) {
         const cols2 = Math.max(1, Math.round(ext * COURSES));
@@ -240,7 +242,7 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
   const fascia = (alongS: boolean) => {
     const n = 4, ext = alongS ? tMax : sMax;
     const tip = (u: number): V3 => (alongS ? S.p3(sMax, u * ext) : S.p3(u * ext, tMax));
-    const wall = (u: number): V3 => (alongS ? S.p3(1, u * ext) : S.p3(u * ext, 1));
+    const wall = (u: number): V3 => (alongS ? S.p3(1, Math.min(u * ext, 1)) : S.p3(Math.min(u * ext, 1), 1));
     const dirOut: V3 = alongS ? [Math.sign(mid(k)[0] - P[k]![0]), Math.sign(mid(k)[1] - P[k]![1]), 0] : [Math.sign(mid((k + 3) % 4)[0] - P[k]![0]), Math.sign(mid((k + 3) % 4)[1] - P[k]![1]), 0];
     for (let i = 0; i < n; i++) {
       const a = tip(i / n), b = tip((i + 1) / n);
@@ -297,7 +299,7 @@ function dormer(K: Kit, S: RoofSurf, o: RoofCtx, k: number, alongT: boolean, id:
   const ef = 0.05, cr = hw + 0.035;
   for (const sgn of [-1, 1]) {
     const S3: Surf3 = (along, across) => wp(ef + across * (er - ef), sgn * cr * along, zt + Rd - (Rd + 0.02) * along);
-    plane(K, S3, SLOT.ROOF + k, id + 40000 + (sgn > 0 ? 500 : 0), 2, 3, RM);
+    plane(K, S3, SLOT.ROOF + k, id + 40000 + (sgn > 0 ? 500 : 0), 3, 5);
     // Bargeboard along the eave edge of the plane.
     K.quad(wp(ef, sgn * cr, zt - 0.02), wp(er, sgn * cr, zt - 0.02), wp(er, sgn * cr, zt - 0.07), wp(ef, sgn * cr, zt - 0.07), T, wd(0, sgn, 0), [0.9, 0.9, 0.7, 0.7]);
   }

@@ -13,20 +13,23 @@ Owned by the Sonnet agent; reviewed by Opus. Original look: warm, calm, hand-mad
 | Grid Ink | #B4BE8E | meadow grid lines (60% opacity, subtle) |
 | Road | #8D8794 | road surface |
 | Sidewalk / Curb | #E6DAC6 / #D2C6B0 | strips where road meets house / empty |
-| Trim, Glass, Door, Shutter, Chimney | #F6ECD9, #5D6B7A, #8A5A44, #7D9A86, #9A4A38 | building details |
-| Apricot | #E9A57A | wall, warm |
-| Honey | #F0C27B | wall, light |
-| Clay Rose | #D98C7A | wall, accent |
-| Sage | #A9C4A0 | wall, cool relief / gardens |
+| Cream Trim | #F6ECD9 | zebra stripes, UI-neutral |
+| Plaster: Cream / Parchment / Ivory / Oat | #FFF3D6 / #FBEACB / #FFFAEA / #F6E4C0 | upper walls (per-vertex hash) |
+| Timber | #D99552 | orange-tan frames, posts, beams, fascia, awnings |
+| Stone | #94ADDA | blue-grey cobble plinth, chimney, corner stones, door step |
+| Glass | #8FC4DE | light-blue window glass |
+| Door / Garage / Rib / Iron | #9A6035 / #C58A4C / #E8B774 / #3C3A48 | oak door planks, garage planks, battens, straps and handles |
+| Shutter | #7D9A86 | shutters (sage, rare) |
 | Ember | #FFB86B | hover and selection highlight |
-| Terracotta | #B5573F | roofs (primary) |
-| Slate Plum | #6B5B73 | roofs (secondary), shadows tint |
+| Slate Blue | #6C82BA / #6076B0 / #7A8EC4 | shingle roofs (one per building, by hash) |
+| Terracotta | #B5573F | chimney caps, small accents |
+| Slate Plum | #6B5B73 | UI, shadow tint |
 | Lamp Glow | #FFD98A | lit windows (night, emissive) |
 | Night Blue | #26304A | night sky |
 
-Roof colour comes from a coarse position cell (neighbouring vertices mostly share a roof); wall colour from a per-vertex hash.
+Roof colour comes from the building (one slate blue per connected building); wall colour from a per-vertex hash; every tile, stone and plaster panel carries its own baked tone and occlusion in vertex colours (no textures).
 
-Rules: walls are warm and mid-light, roofs are darker and more saturated, at most one cool colour (Sage or Dawn Sky) per view area. Keep palette values in `src/config.ts`; no ad-hoc hex in code.
+Rules (style pass, 2026-11): cream plaster walls, slate-blue roofs, orange-tan timber, blue-grey stone, light-blue glass, terracotta accents (from docs/style-reference/). Asphalt, sidewalks, ground, trees and gardens keep their colours. Keep palette values in `src/config.ts`; no ad-hoc hex in code.
 
 ## Lighting
 - One directional sun (warm white #FFF0D6), one hemisphere light (sky #FBE3C8 over ground #B9A58C). Tiny ambient only.
@@ -39,13 +42,20 @@ Rules: walls are warm and mid-light, roofs are darker and more saturated, at mos
 - Ground grid lines are 1px, Grid Ink, low contrast; they must never fight with buildings.
 - Optional later: inverted-hull or normal/depth post outline, 1px at 1080p, a darker tint of the surface colour (not black). Budget one extra pass at most.
 
-## Low-poly modelling
-- Flat shaded, no textures; colour from vertex colours or per-material colour.
-- Triangle budget per module: wall 1x1 <= 80, roof 1x1 <= 60, detail (door, window, chimney, porch) <= 40 each; a full 1x1 building <= 250.
-- Bevel policy: no bevels on main volumes; at most one chamfer on roof edges and chimney caps, single segment.
-- Share materials; a module has at most 2 materials.
-- Modules are authored in a 1 x 1 x 1 unit cell; the relaxed quad grid warps them to fit, so keep geometry simple and avoid fine features near cell edges.
-- Windows and doors are modelled depth (recess 0.03-0.05), not textures.
+## Procedural kit (style pass)
+Parts are generated in code (`src/modules/kit.ts`, `roof.ts`, `walls.ts`), authored in metres, seeded by cell position (16 stable jitter seeds per cell), baked into vertex colours (per-vertex `shade`: occlusion below 1, tone above 1). No textures; form carries the look. Flat shading with chamfers and domes for softness.
+- **Roofs**: height field per vertex corner, corner heights decide the shape so neighbouring cells meet exactly (tested). Hips are straight pyramids; ridges sag 0.012 m between vertices; eaves flare 0.015 m and overhang 0.055 m. Shingles are thick, rounded-corner tiles in overlapping courses (5 per quad half-edge) with jitter in tone, size and tilt; ridge and hip caps, timber fascia, rake boards, gable ends (3 in 4 lone houses, and the open end of a straight row), occasional dormers (framed window, gabled slate roof).
+- **Walls**: ground floor has a cobble plinth up to the window sill (packed domed stones in two courses, dark mortar plane, ledge, octagonal corner stones); plaster panels with slight pillow and baked occlusion under the eaves; timber head beam per floor, one post per junction (octagonal at corners), knee braces; recessed framed mullioned windows (plain, shutters or stone sill), arched plank door with iron straps and a stone step, garage door 1.3 P tall in timber planks with battens, shopfront window and a timber awning built from non-overlapping slabs (no coplanar edges, so nothing z-fights).
+- **Chimney**: stone stack of domed cobbles with a terracotta cap, one per building (lowest roof-corner hash).
+- **LOD**: every render chunk keeps a detail mesh and a light copy; beyond `LOD_DISTANCE` the light copy draws (flat tiles with baked tone, plinth band, timber bands, flat window frames, door patch), so the town reads the same from far. Picking uses the light copy. The simplified roof matches the detail silhouette and colour.
+- Budgets: draw calls <= 150, visible triangles <= 300k; dense town (40 cars, 120 walkers) is about 250k triangles and 112 calls at the default far camera and street level.
+
+## Rounded edges (rule, user 2026-11-30)
+Nothing in the town has a sharp edge. Radii are tied to the person P = 0.25:
+- Tiles and stones: rounded outline with at least 0.04 P (1 cm) softening; stones are domes with baked dark rims.
+- Timber beams: chamfer 0.04 P on the front edges; corner posts and plinth corner stones are octagonal prisms (chamfer 0.09 to 0.1 P).
+- Roof edges: rounded tile corners, bevelled ridge and hip caps, fascia boards with chamfered edges.
+- Street: the outer curb of a bend or dead end is a quarter circle of radius half a grid edge (3.4 P) round the road vertex, tangent to the straight curbs at both edge midpoints; the sidewalk is a concentric ring of 1.2 P. Inner (concave) corners of a bend get a fillet of 0.6 x the sidewalk width (about 0.7 P). Walkers follow the middle of the curved sidewalk (the walking line is the quarter circle of radius SC); lanes, bays and crossings are unchanged (tested: door-to-door walks never touch asphalt, bays clear of lanes).
 
 ## Module footprints and variation
 - Footprints: 1x1, 2x1, 1x2, 2x2 (in quads). Larger shapes are made from these.
@@ -84,7 +94,7 @@ One person's height P is the unit; all values live in `src/config.ts` as ratios 
 | Van | 2.3 P long, 0.95 P high, same width |
 | Lane | 1.2 x car width (1.02 P) |
 | Sidewalk | 1.2 P (two people side by side), raised 0.2 P by a visible curb |
-| Door / garage door | 0.9 P x 1.3 P / 1.9 P x 1.0 P |
+| Door / garage door | 0.9 P x 1.3 P / 1.9 P x 1.3 P (garage head level with the door head) |
 | Ground-floor window | 1.1 P x 0.85 P, sill 0.45 P (head level with the door head); upper floors centred in the storey |
 | Parking bay | car footprint plus margin (0.85 P + 0.04 wide, van length + 0.08), fully outside both lane footprints (tested) |
 | Floor height | 2.6 P (door is half a storey: chunky, stylised) |
@@ -94,7 +104,7 @@ Why the grid is scaled: a street needs two lanes (2.04 P), two sidewalks (2.4 P)
 
 ## Facades (M4.5)
 - Doors only on a ground wall with a road vertex across it (the sidewalk strip). No frontage means no door and the building cannot be reached on foot.
-- A home whose household owns a car and has a long enough straight road edge beside it gets a garage: wide lilac panel door with cream ribs on a different wall slot from the front door, with a dropped-curb apron (the sidewalk ramps down to the asphalt). The car parks inside (shrinks into the door, grows out of it); bays serve everyone else. Bays are not placed on a lane a garage opens onto.
+- A home whose household owns a car and has a long enough straight road edge beside it gets a garage: wide timber plank door (1.9 P x 1.3 P, head level with the front door) with battens on a different wall slot from the front door, with a dropped-curb apron (the sidewalk ramps down to the asphalt). The car parks inside (shrinks into the door, grows out of it); bays serve everyone else. Bays are not placed on a lane a garage opens onto.
 - Windows only on walls facing open space: none on a wall whose empty neighbour vertex touches another building at that level (about one cell). Walls onto roads and meadow keep windows.
 
 ## Occupancy and module selection (M1)
@@ -108,7 +118,7 @@ Why the grid is scaled: a street needs two lanes (2.04 P), two sidewalks (2.4 P)
 - Draw calls: about 26 for a village, about 38 fully built (including the shadow pass).
 
 ## Town data and day cycle (M2)
-- Shop tool (key 3): a shop vertex stacks floors like a house; a connected building with any shop vertex is a workplace. Ground floor gets a wide shopfront and a Poppy (#D9694F) awning with a cream valance. Bay lines use Bay (#B4ADB0), subtle on Road.
+- Shop tool (key 3): a shop vertex stacks floors like a house; a connected building with any shop vertex is a workplace. Ground floor gets a wide shopfront and a timber awning. Bay lines use Bay (#B4ADB0), subtle on Road.
 - `src/town/`: buildings (connected components, one door each, capacity = filled cells capped at `BUILDING_CAPACITY_CAP`), road graph (nodes at road vertices, right-hand lanes at 25% of the half-width, parking bays on straight edges beside buildings), sidewalk graph (nodes at quad centres and road/non-road edge midpoints, crossings at intersections, door link only when the door opens onto a road), generic A* with a binary heap. Graphs rebuild at most once per frame after edits.
 - Day: 240 s per game day (`DAY_SECONDS`). Keyframes in `SKY_KEYS` drive sun/moon, hemisphere, sky dome, fog and water; the moon takes the sun's place at night. Windows glow Lamp Glow via a per-vertex threshold and one shader tweak (no extra draw calls): homes light after 18:20 and stay on to dawn, shops light at dusk, fade out from 20:00 and are dark by 21:00.
 - Debug (key G): both graphs, bays, and a counts panel.

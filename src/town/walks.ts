@@ -36,7 +36,7 @@ export function buildWalkGraph(grid: Grid, occ: Occupancy, nbrs: number[][], bui
   const centre = (q: number) => {
     const road = [0, 1, 2, 3].map((k) => occ.hasRoad(grid.quads[q * 4 + k]!)), n = road.filter(Boolean).length;
     let p: readonly [number, number];
-    if (n === 1) p = at(q, road.indexOf(true), SC / 2, SC / 2);
+    if (n === 1) p = at(q, road.indexOf(true), SC * Math.SQRT1_2, SC * Math.SQRT1_2); // on the rounded curb's walking line (quarter circle of radius SC)
     else if (n === 2 && road.some((r, k) => r && road[(k + 1) % 4])) p = at(q, road.findIndex((r, k) => r && road[(k + 1) % 4]), 0.5, SC);
     else if (n === 3) p = at(q, (road.indexOf(false) + 2) % 4, SC, SC);
     else p = at(q, 0, 0.5, 0.5);

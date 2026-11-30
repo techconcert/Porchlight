@@ -82,7 +82,7 @@ function onAsphalt(x: number, y: number, occ: Occupancy): boolean {
     }
     if (u < 0 || u > 0.5 || vv < 0 || vv > 0.5) continue;
     const a = !occ.hasRoad(c[1]!), b = !occ.hasRoad(c[3]!), s = 0.5 - SIDEWALK_W;
-    if (a && b ? u + vv < s : a ? u < s : b ? vv < s : !(!occ.hasRoad(c[2]!) && u > s && vv > s)) return true;
+    if (a && b ? Math.hypot(u, vv) < s : a ? u < s : b ? vv < s : !(!occ.hasRoad(c[2]!) && u > s && vv > s)) return true;
   }
   return false;
 }

@@ -19,12 +19,12 @@ interface Anim { mesh: Mesh; t0: number; dur: number; add: boolean; cells: numbe
 const rgb = (hex: number) => new Color(hex).toArray() as [number, number, number];
 const FIXED: Record<number, [number, number, number]> = {
   [SLOT.TRIM]: rgb(PALETTE.trim), [SLOT.GLASS]: rgb(PALETTE.glass), [SLOT.SHOPGLASS]: rgb(PALETTE.glass), [SLOT.AWNING]: rgb(PALETTE.awning), [SLOT.DOOR]: rgb(PALETTE.door),
-  [SLOT.SHUTTER]: rgb(PALETTE.shutter), [SLOT.TIMBER]: rgb(PALETTE.timber), [SLOT.STONE]: rgb(PALETTE.stone), [SLOT.CHIMNEY]: rgb(PALETTE.chimney), [SLOT.ROAD]: rgb(PALETTE.road),
-  [SLOT.GARAGE]: rgb(PALETTE.garage), [SLOT.RIB]: rgb(PALETTE.trim), [SLOT.SIDEWALK]: rgb(PALETTE.sidewalk), [SLOT.CURB]: rgb(PALETTE.curb), [SLOT.LINE]: rgb(PALETTE.line),
+  [SLOT.SHUTTER]: rgb(PALETTE.shutter), [SLOT.TIMBER]: rgb(PALETTE.timber), [SLOT.IRON]: rgb(PALETTE.iron), [SLOT.STEP]: rgb(PALETTE.stone), [SLOT.STONE]: rgb(PALETTE.stone), [SLOT.CHIMNEY]: rgb(PALETTE.chimney), [SLOT.ROAD]: rgb(PALETTE.road),
+  [SLOT.GARAGE]: rgb(PALETTE.garage), [SLOT.RIB]: rgb(PALETTE.rib), [SLOT.SIDEWALK]: rgb(PALETTE.sidewalk), [SLOT.CURB]: rgb(PALETTE.curb), [SLOT.LINE]: rgb(PALETTE.line),
 };
 
 const tmp = new Color();
-const TWIST_LIMIT = 0.6;
+const TWIST_LIMIT = 0.3;
 const AO_Z = 0.2;
 
 const easeOutBack = (t: number) => 1 + 2.70158 * (t - 1) ** 3 + 1.70158 * (t - 1) ** 2;
@@ -315,7 +315,7 @@ export class Town {
       if (nl < 1e-12) continue;
       nx /= nl; ny /= nl; nz /= nl;
       const s = tpl.slot[i]!;
-      if (twisted && (s === SLOT.SHUTTER || s === SLOT.TRIM || s === SLOT.TIMBER || s === SLOT.RIB)) continue;
+      if (twisted && (s === SLOT.SHUTTER || s === SLOT.TRIM || s === SLOT.TIMBER || s === SLOT.RIB || s === SLOT.IRON || s === SLOT.STEP)) continue;
       const roof = s >= 4 && s < 8, skirt = s === SLOT.SKIRT;
       const lit = s === SLOT.GLASS || s === SLOT.SHOPGLASS ? (s === SLOT.GLASS ? 1 : -1) * (0.1 + 0.9 * ((hash(cell, i >> 1) % 1000) / 1000)) : 0;
       const base = s < 4 ? this.wallRgb[vid[s]!]! : roof ? this.roofRgb(vid[s - 4]!) : skirt ? null : FIXED[s]!;

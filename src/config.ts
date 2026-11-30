@@ -43,7 +43,7 @@ export const FLOOR_HEIGHT = 2.6 * P;
 /** Roof rise above the top floor, in floors. Shared by every roof piece so neighbours always meet. */
 export const ROOF_RISE = 1.05;
 /** Chunks whose centre is farther than this from the camera draw their simplified (slab) copy. */
-export const LOD_DISTANCE = 16;
+export const LOD_DISTANCE = 13;
 /** Render chunk edge length in world units (one merged mesh per chunk). */
 export const CHUNK_SIZE = 7;
 
@@ -74,14 +74,16 @@ export const PALETTE = {
   sand: 0xf0dfbf,
   gridLine: 0xb4be8e,
   hover: 0xffb86b,
-  walls: [0xe9a57a, 0xf0c27b, 0xd98c7a, 0xa9c4a0],
+  walls: [0xfff3d6, 0xfbeacb, 0xfffaea, 0xf6e4c0],
   roofs: [0x6c82ba, 0x6076b0, 0x7a8ec4],
   timber: 0xd99552,
-  stone: 0x8f9db3,
+  stone: 0x94adda,
+  iron: 0x3c3a48,
+  rib: 0xe8b774,
   trim: 0xf6ecd9,
-  glass: 0x5d6b7a,
-  door: 0x8a5a44,
-  garage: 0x9b8aab,
+  glass: 0x8fc4de,
+  door: 0x9a6035,
+  garage: 0xc58a4c,
   shutter: 0x7d9a86,
   chimney: 0xb5573f,
   awning: 0xd9694f,
@@ -119,8 +121,8 @@ export const SKY_KEYS: SkyKey[] = [
   { h: 0, ...NIGHT },
   { h: 5, ...NIGHT },
   { h: 6.5, horizon: 0xf2cdb0, top: 0x9fbbd0, sun: 0xffc998, sunI: 1.5, hemiSky: 0xf6d6c0, hemiGround: 0xa8938c, hemiI: 1.15, water: 0xb2cdd0 },
-  { h: 8.5, horizon: PALETTE.sky, top: PALETTE.skyTop, sun: PALETTE.sun, sunI: 1.9, hemiSky: PALETTE.skyLight, hemiGround: PALETTE.groundLight, hemiI: 1.3, water: PALETTE.water },
-  { h: 16.5, horizon: PALETTE.sky, top: PALETTE.skyTop, sun: PALETTE.sun, sunI: 1.9, hemiSky: PALETTE.skyLight, hemiGround: PALETTE.groundLight, hemiI: 1.3, water: PALETTE.water },
+  { h: 8.5, horizon: PALETTE.sky, top: PALETTE.skyTop, sun: PALETTE.sun, sunI: 1.7, hemiSky: PALETTE.skyLight, hemiGround: PALETTE.groundLight, hemiI: 1.55, water: PALETTE.water },
+  { h: 16.5, horizon: PALETTE.sky, top: PALETTE.skyTop, sun: PALETTE.sun, sunI: 1.7, hemiSky: PALETTE.skyLight, hemiGround: PALETTE.groundLight, hemiI: 1.55, water: PALETTE.water },
   { h: 18.5, horizon: 0xf0b494, top: 0x8c92b4, sun: 0xffd08c, sunI: 2.1, hemiSky: 0xffdccc, hemiGround: 0xf0cdb8, hemiI: 1.9, water: 0xaeb2c0 },
   { h: 19.6, horizon: 0xe6a4a0, top: 0x6f7aa5, sun: 0xffc89c, sunI: 1.7, hemiSky: 0xf6c8cc, hemiGround: 0xd4aab8, hemiI: 1.85, water: 0x8f9ab8 },
   { h: 20.5, ...NIGHT },

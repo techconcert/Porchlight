@@ -18,29 +18,31 @@ export type CornerPost = 'none' | 'half' | 'full';
 const LM = QUAD / 2;
 const PL = WINDOW_SILL;
 const PO = 0.022; // plinth proud of the plaster
-const POST_W = 0.045, POST_D = 0.03, HEAD_H = 0.055, BEAM_D = 0.028;
+const HEAD_H = 0.055, BEAM_D = 0.028;
 const FB = 0.028; // frame width inside an opening
 const DEP = 0.035; // recess of glass and doors
 const FH = FLOOR_HEIGHT;
+const ARCH = 8; // segments in a round arch
 
 interface Op { a1: number; a2: number; z0: number; z1: number }
 
-/** Domed cobble: a flat hexagonal outline on the surface with a raised apex (six triangles, faceted like a pebble). */
+/** Domed cobble: a rounded eight-sided outline on the surface with a low raised apex; dark rim and light crown bake the joint shade. */
 export function dome(K: Kit, centre: V3, T: V3, N: V3, ra: number, rz: number, h: number, id: number, tone = 1): void {
   const ring: V3[] = [], sh: number[] = [];
-  const ang0 = (rnd(id, 1) - 0.5) * 0.5;
-  for (let i = 0; i < 6; i++) {
-    const th = ang0 + (i * Math.PI) / 3, rad = 0.82 + 0.1 * rnd(id, 10 + i);
+  const ang0 = (rnd(id, 1) - 0.5) * 0.4;
+  for (let i = 0; i < 8; i++) {
+    const th = ang0 + (i * Math.PI) / 4, rad = 0.9 + 0.08 * rnd(id, 10 + i);
     const x = Math.cos(th) * ra * rad, y = Math.sin(th) * rz * rad;
     ring.push([centre[0] + T[0] * x, centre[1] + T[1] * x, centre[2] + y]);
-    sh.push((0.58 + 0.1 * rnd(id, 20 + i)) * tone);
+    sh.push((0.5 + 0.12 * rnd(id, 20 + i)) * tone);
   }
   const apex: V3 = [centre[0] + N[0] * h, centre[1] + N[1] * h, centre[2]];
-  K.fan(ring, apex, SLOT.STONE, N, sh, (0.95 + 0.17 * rnd(id, 2)) * tone);
+  K.fan(ring, apex, SLOT.STONE, N, sh, (1.0 + 0.16 * rnd(id, 2)) * tone);
 }
 
-export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; variant: number; kind: Opening; ground: boolean; shop: boolean; lod: boolean; seed: number; post: CornerPost }): void {
+export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; variant: number; kind: Opening; ground: boolean; shop: boolean; lod: boolean; seed: number; post: CornerPost; flush?: boolean }): void {
   const { arm, owner, other, variant, kind, ground, shop, lod, seed, post } = a;
+  const flush = a.flush ?? post !== 'none';
   const M = mid(arm);
   const ux = (M[0] - C[0]) / 0.5, uy = (M[1] - C[1]) / 0.5;
   const qc = (k: number) => [(P[k]![0] + C[0]) / 2, (P[k]![1] + C[1]) / 2];
@@ -64,7 +66,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
   // Opening, if any.
   const ac = LM / 2;
   let op: Op | null = null;
-  if (kind === 'door') op = { a1: ac - DOOR_W / 2, a2: ac + DOOR_W / 2, z0: 0, z1: DOOR_H };
+  if (kind === 'door') op = { a1: ac - DOOR_W / 2 - FB, a2: ac + DOOR_W / 2 + FB, z0: 0, z1: DOOR_H + FB };
   else if (kind === 'garage') op = { a1: ac - GARAGE_W / 2, a2: ac + GARAGE_W / 2, z0: 0, z1: GARAGE_H };
   else if (kind === 'window') {
     if (ground && shop) op = { a1: 0.14, a2: LM - 0.14, z0: PL, z1: DOOR_H };
@@ -79,8 +81,9 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
   const piece = (a0: number, a1: number, z0: number, z1: number) => {
     if (a1 - a0 < 0.004 || z1 - z0 < 0.004) return;
     const ring: V3[] = [Pt(a0, 0, z0), Pt(a1, 0, z0), Pt(a1, 0, z1), Pt(a0, 0, z1)];
-    if (lod) K.quad(ring[0]!, ring[1]!, ring[2]!, ring[3]!, slot, N3);
-    else K.fan(ring, Pt((a0 + a1) / 2, 0, (z0 + z1) / 2), slot, N3, [0.93, 0.93, 0.94, 0.94], 1.02);
+    const top = z1 >= FH - 0.001 ? 0.84 : 0.95; // shade under the eave and the head beam
+    if (lod) K.quad(ring[0]!, ring[1]!, ring[2]!, ring[3]!, slot, N3, [0.97, 0.97, top, top]);
+    else K.fan(ring, Pt((a0 + a1) / 2, 0, (z0 + z1) / 2), slot, N3, [0.96, 0.96, top, top], 1.02);
   };
   if (!op) piece(0, LM, zb, FH);
   else {
@@ -97,17 +100,34 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
       K.quad(Pt(x0, PO, 0), Pt(x1, PO, 0), Pt(x1, PO, PL), Pt(x0, PO, PL), SLOT.STONE, N3, [0.5, 0.5, 0.7, 0.7]);
       K.quad(Pt(x0, 0, PL), Pt(x1, 0, PL), Pt(x1, PO, PL), Pt(x0, PO, PL), SLOT.STONE, UP, [1, 1, 1.05, 1.05]);
     }
-    if (!lod) {
-      const rowH = PL / 2, n = 7, w = LM / n;
-      for (let row = 0; row < 2; row++) {
-        const items: [number, number][] = [];
-        if (row === 0) for (let i = 0; i < n; i++) items.push([(i + 0.5) * w, w]);
-        else { items.push([w / 4, w / 2]); for (let i = 1; i < n; i++) items.push([i * w, w]); items.push([LM - w / 4, w / 2]); }
-        items.forEach(([c, wd], i) => {
-          if (op && (kind === 'door' || kind === 'garage') && c + wd / 2 > op.a1 - 0.015 && c - wd / 2 < op.a2 + 0.015) return;
-          dome(K, Pt(c, PO, rowH * (row + 0.5)), U3, N3, wd / 2, rowH / 2, 0.026 + 0.012 * rnd(seed + arm, row * 31 + i), seed * 211 + arm * 53 + row * 31 + i);
-        });
+    if (lod) {
+      // Light copy: the plinth as a band of differently toned stones.
+      for (const [x0, x1] of spans) {
+        const n = Math.max(1, Math.ceil((x1 - x0) / 0.2));
+        for (let i = 0; i < n; i++) {
+          const xa = x0 + ((x1 - x0) * i) / n, xb = x0 + ((x1 - x0) * (i + 1)) / n, sh = 0.62 + 0.4 * rnd(seed * 7 + arm * 3 + i, 77);
+          K.quad(Pt(xa, PO + 0.004, 0.004), Pt(xb, PO + 0.004, 0.004), Pt(xb, PO + 0.004, PL), Pt(xa, PO + 0.004, PL), SLOT.STONE, N3, [sh * 0.7, sh * 0.7, sh * 1.1, sh * 1.1]);
+        }
       }
+    } else {
+      // Packed cobbles in two courses of varied size, tight joints, dark rims baked as occlusion.
+      const h0 = PL * (0.44 + 0.12 * r(2));
+      const courses: [number, number][] = [[0, h0], [h0, PL]];
+      courses.forEach(([z0, z1], row) => {
+        let acc = 0, i = 0;
+        while (acc < LM - 0.012) {
+          let w = 0.085 + 0.075 * rnd(seed * 31 + arm * 7 + row * 101, i + 5);
+          if (LM - (acc + w) < 0.075) w = LM - acc;
+          let lo = acc, hi = acc + w;
+          acc = hi; i++;
+          if (op && (kind === 'door' || kind === 'garage') && hi > op.a1 && lo < op.a2) {
+            if (lo < op.a1) hi = op.a1; else if (hi > op.a2) lo = op.a2; else continue;
+            if (hi - lo < 0.04) continue;
+          }
+          const hz = z1 - z0, id = seed * 211 + arm * 53 + row * 31 + i;
+          dome(K, Pt((lo + hi) / 2, PO, (z0 + z1) / 2), U3, N3, ((hi - lo) / 2) * 0.97, (hz / 2) * (0.93 + 0.07 * rnd(id, 3)), 0.018 + 0.01 * rnd(id, 4), id);
+        }
+      });
     }
   }
 
@@ -116,34 +136,42 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
     const { a1, a2, z0, z1 } = op;
     const glassSlot = kind === 'door' ? SLOT.DOOR : kind === 'garage' ? SLOT.GARAGE : shop ? SLOT.SHOPGLASS : SLOT.GLASS;
     const ra = (a2 - a1) / 2, am = (a1 + a2) / 2, zs = z1 - ra;
-    const archPt = (i: number, rad = ra): [number, number] => { const th = Math.PI * (1 - i / 4); return [am + rad * Math.cos(th), zs + rad * Math.sin(th)]; };
-    const top = (x: number) => zs + Math.sqrt(Math.max(0, ra * ra - (x - am) ** 2));
+    const na = lod ? 4 : ARCH;
+    const archPt = (i: number, rad = ra): [number, number] => { const th = Math.PI * (1 - i / na); return [am + rad * Math.cos(th), zs + rad * Math.sin(th)]; };
     if (arch) {
-      for (let i = 0; i < 4; i++) {
+      for (let i = 0; i < na; i++) {
         const [pa, za] = archPt(i), [pb, zb2] = archPt(i + 1);
         K.quad(Pt(pa, 0, za), Pt(pb, 0, zb2), Pt(pb, 0, FH), Pt(pa, 0, FH), slot, N3, [0.85, 0.85, 1, 1]);
         const pm = (pa + pb) / 2, zm = (za + zb2) / 2;
-        K.quad(Pt(pa, 0, za), Pt(pa, -DEP, za), Pt(pb, -DEP, zb2), Pt(pb, 0, zb2), slot, [(am - pm) * ux, (am - pm) * uy, zs - zm], [0.6, 0.6, 0.6, 0.6]);
+        if (!lod) K.quad(Pt(pa, 0, za), Pt(pa, -DEP, za), Pt(pb, -DEP, zb2), Pt(pb, 0, zb2), slot, [(am - pm) * ux, (am - pm) * uy, zs - zm], [0.6, 0.6, 0.6, 0.6]);
       }
     }
     const zSide = arch ? zs : z1;
     // Reveal: the four faces inside the opening (jambs, sill and head).
     const ds = op.z0 === 0 && ground ? [[PL, PO]] : [];
-    K.quad(Pt(a1, 0, z0), Pt(a1, -DEP, z0), Pt(a1, -DEP, zSide), Pt(a1, 0, zSide), slot, U3, [0.6, 0.55, 0.55, 0.6]);
-    K.quad(Pt(a2, 0, z0), Pt(a2, -DEP, z0), Pt(a2, -DEP, zSide), Pt(a2, 0, zSide), slot, neg(U3), [0.6, 0.55, 0.55, 0.6]);
-    if (ds.length) {
+    if (!lod) K.quad(Pt(a1, 0, z0), Pt(a1, -DEP, z0), Pt(a1, -DEP, zSide), Pt(a1, 0, zSide), slot, U3, [0.6, 0.55, 0.55, 0.6]);
+    if (!lod) K.quad(Pt(a2, 0, z0), Pt(a2, -DEP, z0), Pt(a2, -DEP, zSide), Pt(a2, 0, zSide), slot, neg(U3), [0.6, 0.55, 0.55, 0.6]);
+    if (ds.length && !lod) {
       K.quad(Pt(a1, PO, 0), Pt(a1, 0, 0), Pt(a1, 0, PL), Pt(a1, PO, PL), SLOT.STONE, U3, [0.6, 0.6, 0.7, 0.7]);
       K.quad(Pt(a2, PO, 0), Pt(a2, 0, 0), Pt(a2, 0, PL), Pt(a2, PO, PL), SLOT.STONE, neg(U3), [0.6, 0.6, 0.7, 0.7]);
     }
-    if (!arch) {
+    if (!arch && !lod) {
       if (z0 > 0) K.quad(Pt(a1, 0, z0), Pt(a2, 0, z0), Pt(a2, -DEP, z0), Pt(a1, -DEP, z0), slot, UP, [0.9, 0.9, 0.8, 0.8]);
       K.quad(Pt(a1, 0, z1), Pt(a2, 0, z1), Pt(a2, -DEP, z1), Pt(a1, -DEP, z1), slot, [0, 0, -1], [0.55, 0.55, 0.45, 0.45]);
     }
     // Glass or door slab, recessed.
     if (kind === 'door') {
+      // Oak planks with dark gaps, iron straps and a ring handle, inside the frame.
+      const ri = ra - FB, topIn = (x: number) => zs + Math.sqrt(Math.max(0, ri * ri - (x - am) ** 2));
+      K.quad(Pt(a1, -DEP, 0), Pt(a2, -DEP, 0), Pt(a2, -DEP, zs), Pt(a1, -DEP, zs), SLOT.DOOR, N3, [0.35, 0.35, 0.45, 0.45]);
+      for (let i = 0; i < na; i++) { const [pa, za] = archPt(i), [pb, zb2] = archPt(i + 1); K.tri(Pt(am, -DEP, zs), Pt(pa, -DEP, za), Pt(pb, -DEP, zb2), SLOT.DOOR, N3, 0.45, 0.45, 0.45); }
       for (let k = 0; k < 4; k++) {
-        const xa = a1 + (k * (a2 - a1)) / 4, xb = a1 + ((k + 1) * (a2 - a1)) / 4, sh = k % 2 ? 0.88 : 1;
-        K.quad(Pt(xa, -DEP, 0), Pt(xb, -DEP, 0), Pt(xb, -DEP, top(xb)), Pt(xa, -DEP, top(xa)), SLOT.DOOR, N3, [sh * 0.8, sh * 0.8, sh, sh]);
+        const xa = am - ri + (k * 2 * ri) / 4 + 0.0015, xb = am - ri + ((k + 1) * 2 * ri) / 4 - 0.0015, sh = [1, 0.88, 0.96, 0.84][k]!;
+        K.quad(Pt(xa, -DEP + 0.006, 0), Pt(xb, -DEP + 0.006, 0), Pt(xb, -DEP + 0.006, topIn(xb)), Pt(xa, -DEP + 0.006, topIn(xa)), SLOT.DOOR, N3, [sh * 0.75, sh * 0.75, sh, sh]);
+      }
+      if (!lod) {
+        for (const f of [0.28, 0.72]) K.beam(Pt(am - ri, -DEP + 0.006, zs * f), Pt(am + ri, -DEP + 0.006, zs * f), N3, 0.022, 0.008, SLOT.IRON);
+        K.beam(Pt(am + ri * 0.55, -DEP + 0.006, zs * 0.46), Pt(am + ri * 0.55, -DEP + 0.006, zs * 0.56), N3, 0.016, 0.018, SLOT.IRON);
       }
     } else if (kind === 'garage') {
       const np = 6;
@@ -159,13 +187,13 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
       K.beam(Pt(a1 + FB / 2, o0, z0), Pt(a1 + FB / 2, o0, zSide), N3, FB, fd, tb);
       K.beam(Pt(a2 - FB / 2, o0, z0), Pt(a2 - FB / 2, o0, zSide), N3, FB, fd, tb);
       if (arch) {
-        for (let i = 0; i < 4; i++) {
+        for (let i = 0; i < ARCH; i++) {
           const [pa, za] = archPt(i, ra - FB / 2), [pb, zb2] = archPt(i + 1, ra - FB / 2);
           K.beam(Pt(pa, o0, za), Pt(pb, o0, zb2), N3, FB, fd, tb);
         }
         // Stone step.
-        bx(a1 - 0.03, a2 + 0.03, 0, 0.055, 0, 0.092, SLOT.STONE, 0.95);
-        bx(a1 - 0.012, a2 + 0.012, 0, 0.03, 0.092, 0.114, SLOT.STONE, 1.02);
+        bx(a1 - 0.03, a2 + 0.03, 0, 0.055, 0, 0.092, SLOT.STEP, 0.95);
+        bx(a1 - 0.012, a2 + 0.012, 0, 0.03, 0.092, 0.114, SLOT.STEP, 1.02);
       } else {
         K.beam(Pt(a1 + FB, o0, z1 - FB / 2), Pt(a2 - FB, o0, z1 - FB / 2), N3, FB, fd, tb);
         if (kind === 'window') K.beam(Pt(a1 + FB, o0, z0 + FB / 2), Pt(a2 - FB, o0, z0 + FB / 2), N3, FB, fd + 0.008, tb);
@@ -182,26 +210,33 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
       } else if (kind === 'garage') {
         for (const f of [0.32, 0.68]) K.beam(Pt(a1 + FB, -DEP, z1 * f), Pt(a2 - FB, -DEP, z1 * f), N3, 0.03, 0.018, SLOT.RIB);
       }
+    } else if (kind !== 'door') {
+      // Light copy: the frame as four flat timber strips round the glass.
+      const o = -0.003, tb = SLOT.TIMBER;
+      K.quad(Pt(a1, o, z0), Pt(a1 + FB, o, z0), Pt(a1 + FB, o, z1), Pt(a1, o, z1), tb, N3);
+      K.quad(Pt(a2 - FB, o, z0), Pt(a2, o, z0), Pt(a2, o, z1), Pt(a2 - FB, o, z1), tb, N3);
+      K.quad(Pt(a1 + FB, o, z1 - FB), Pt(a2 - FB, o, z1 - FB), Pt(a2 - FB, o, z1), Pt(a1 + FB, o, z1), tb, N3);
+      K.quad(Pt(a1 + FB, o, z0), Pt(a2 - FB, o, z0), Pt(a2 - FB, o, z0 + FB), Pt(a1 + FB, o, z0 + FB), tb, N3);
     }
   }
 
-  // Timber frame: head beam, posts, knee braces.
+  // Timber frame: head beam and knee braces here; one post per junction (at the cell centre, below).
+  const tb = SLOT.TIMBER;
   if (!lod) {
-    const tb = SLOT.TIMBER;
     K.beam(Pt(0, 0, FH - HEAD_H / 2), Pt(LM, 0, FH - HEAD_H / 2), N3, HEAD_H, BEAM_D, tb);
-    K.beam(Pt(LM - POST_W / 2, 0, zb), Pt(LM - POST_W / 2, 0, FH - HEAD_H), N3, POST_W, POST_D, tb, 1, 0.008);
-    if (post === 'half') K.beam(Pt(POST_W / 2, 0, zb), Pt(POST_W / 2, 0, FH - HEAD_H), N3, POST_W, POST_D, tb, 1, 0.008);
     const wide = op && (kind === 'garage' || (shop && ground && kind === 'window'));
-    if (!wide && r(1) < 0.55) {
-      const bh = 0.16, zt = FH - HEAD_H;
-      K.beam(Pt(POST_W, 0, zt - bh), Pt(POST_W + bh, 0, zt), N3, 0.03, 0.02, tb);
-      K.beam(Pt(LM - POST_W, 0, zt - bh), Pt(LM - POST_W - bh, 0, zt), N3, 0.03, 0.02, tb);
+    if (flush && !wide && r(1) < 0.6) {
+      const bh = 0.17, zt = FH - HEAD_H;
+      K.beam(Pt(0.062, 0, zt - bh), Pt(0.062 + bh, 0, zt), N3, 0.032, 0.02, tb);
     }
+  } else {
+    K.quad(Pt(0, 0.003, FH - HEAD_H), Pt(LM, 0.003, FH - HEAD_H), Pt(LM, 0.003, FH), Pt(0, 0.003, FH), tb, N3);
+    if (flush) K.quad(Pt(0, 0.003, zb), Pt(0.06, 0.003, zb), Pt(0.06, 0.003, FH - HEAD_H), Pt(0, 0.003, FH - HEAD_H), tb, N3);
   }
   if (post === 'full') {
     // One corner post (and corner stone) at the cell centre, chamfered all round.
-    if (!lod) K.prism(cx, cy, 0.05, zb, FH - HEAD_H, SLOT.TIMBER, 0.017, 1);
-    if (ground) K.prism(cx, cy, 0.056, 0, PL + 0.008, SLOT.STONE, 0.02, 0.95);
+    if (!lod) K.prism(cx, cy, 0.058, zb, FH - HEAD_H, SLOT.TIMBER, 0.022, 1);
+    if (ground) K.prism(cx, cy, 0.066, 0, PL + 0.008, SLOT.STONE, 0.026, 0.95);
   }
 
   // Shop awning: a timber lean-to over the shopfront or the door.

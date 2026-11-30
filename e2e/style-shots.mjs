@@ -89,7 +89,7 @@ const spot = await page.evaluate(() => {
   for (const w of ws) { const c = ws.filter((o) => Math.hypot(o.x - w.x, o.y - w.y) < 2.5).length; if (c > n) { n = c; best = w; } }
   return best && { x: best.x, z: -best.y, dx: best.dx, dz: -best.dy };
 });
-await view([spot.x - spot.dx * 1.6 - spot.dz * 0.5, 0.55, spot.z - spot.dz * 1.6 + spot.dx * 0.5], [spot.x + spot.dx * 0.4, 0.22, spot.z + spot.dz * 0.4]);
+await view([spot.x - spot.dx * 2.2 - spot.dz * 0.6, 0.8, spot.z - spot.dz * 2.2 + spot.dx * 0.6], [spot.x + spot.dx * 0.5, 0.22, spot.z + spot.dz * 0.5]);
 await wait(400);
 await page.screenshot({ path: OUT + `style-s${N}-close.png` });
 console.log('close', await stats());

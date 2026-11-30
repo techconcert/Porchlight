@@ -58,8 +58,10 @@ export function buildingTemplate(c: States, variant: number, o: BuildingOpts = {
     const a = c[i]!, owner = a === 2 ? i : (i + 1) % 4, other = a === 2 ? (i + 1) % 4 : i;
     // Centre end: a half post on a straight run, the one corner post where two walls turn.
     const next = isWall((i + 1) % 4), opp = isWall((i + 2) % 4);
-    const post: CornerPost = allWalls ? (i === 0 ? 'full' : 'none') : next ? 'full' : opp ? 'half' : 'none';
-    wallArm(K, { arm: i, owner, other, variant, kind: kind(i), ground, shop: shop(owner), lod, seed, post });
+    // One post per junction: a corner post where two walls turn; on a straight run the lower-numbered of the two arms owns it.
+    const prev = isWall((i + 3) % 4);
+    const post: CornerPost = allWalls ? (i === 0 ? 'full' : 'none') : next ? 'full' : opp && i < 2 ? 'full' : 'none';
+    wallArm(K, { arm: i, owner, other, variant, kind: kind(i), ground, shop: shop(owner), lod, seed, post, flush: next || prev || opp });
   }
   for (let k = 0; k < 4; k++) {
     if (c[k] !== 1) continue;
@@ -74,6 +76,7 @@ export function buildingTemplate(c: States, variant: number, o: BuildingOpts = {
   return T.done();
 }
 
+const ARC_N = 6; // segments in a rounded curb quarter circle
 const ROAD_Z = 0.02, SIDEWALK_Z = 0.07, CURB_Z = 0.06, STRIP_W = SIDEWALK_W;
 /** The dropped-curb apron spans the garage door's width (c = 1 - 2s along the wall) plus a little. */
 const APRON: [number, number] = [1 - 2 * (0.25 + cw(GARAGE_W) / 2) - 0.03, 1 - 2 * (0.25 - cw(GARAGE_W) / 2) + 0.03];
@@ -98,14 +101,18 @@ export function groundTemplate(s: States, lines = 0, apron = 0): Template {
     const nA = s[(k + 1) % 4]!, nB = s[(k + 3) % 4]!, nD = s[(k + 2) % 4]!;
     const strip = (n: number) => ({ z: n === 1 ? SIDEWALK_Z : CURB_Z, slot: n === 1 ? SLOT.SIDEWALK : SLOT.CURB });
     const a = nA !== 2 ? strip(nA) : null, b = nB !== 2 ? strip(nB) : null;
-    const sa = 1 - w, tb = 1 - w;
     if (a && b) {
+      // Outer side of a bend (or a dead end): the curb and sidewalk follow a quarter circle round the road vertex,
+      // radius = half an edge (tangent to the straight curbs of the neighbouring quads at both edge midpoints).
       const sw = nA === 1 || nB === 1, z = sw ? SIDEWALK_Z : CURB_Z, slot = sw ? SLOT.SIDEWALK : SLOT.CURB;
-      const dD: V3 = [dS[0] + dT[0], dS[1] + dT[1], 0];
-      T.tri(pt(0, 0, ROAD_Z), pt(1, 0, ROAD_Z), pt(0, 1, ROAD_Z), SLOT.ROAD, UP);
-      T.face([pt(1, 0, z), pt(0, 1, z), pt(0, tb, z), pt(sa, 0, z)], slot, UP);
-      T.face([pt(sa, 0, ROAD_Z), pt(0, tb, ROAD_Z), pt(0, tb, z), pt(sa, 0, z)], slot, neg(dD));
-      if (nA === 0 || nB === 0) T.face([pt(1, 0, 0), pt(0, 1, 0), pt(0, 1, z), pt(1, 0, z)], SLOT.CURB, dD);
+      const rin = 1 - w, arc = (i: number, r: number, zz: number) => { const th = (Math.PI / 2) * (i / ARC_N); return pt(r * Math.cos(th), r * Math.sin(th), zz); };
+      const radial = (i: number): V3 => { const th = (Math.PI / 2) * ((i + 0.5) / ARC_N); return [dS[0] * Math.cos(th) + dT[0] * Math.sin(th), dS[1] * Math.cos(th) + dT[1] * Math.sin(th), 0]; };
+      for (let i = 0; i < ARC_N; i++) {
+        T.tri(pt(0, 0, ROAD_Z), arc(i, 1, ROAD_Z), arc(i + 1, 1, ROAD_Z), SLOT.ROAD, UP);
+        T.face([arc(i, 1, z), arc(i + 1, 1, z), arc(i + 1, rin, z), arc(i, rin, z)], slot, UP);
+        T.face([arc(i, rin, ROAD_Z), arc(i + 1, rin, ROAD_Z), arc(i + 1, rin, z), arc(i, rin, z)], slot, neg(radial(i)));
+        if (nA === 0 || nB === 0) T.face([arc(i, 1, 0), arc(i + 1, 1, 0), arc(i + 1, 1, z), arc(i, 1, z)], SLOT.CURB, radial(i));
+      }
       continue;
     }
     T.face([pt(0, 0, ROAD_Z), pt(1, 0, ROAD_Z), pt(1, 1, ROAD_Z), pt(0, 1, ROAD_Z)], SLOT.ROAD, UP);
@@ -131,11 +138,21 @@ export function groundTemplate(s: States, lines = 0, apron = 0): Template {
     if (a) side(true, a, nA, k);
     if (b) side(false, b, nB, (k + 3) % 4);
     if (!a && !b && nD !== 2) {
-      // Concave bend: fill the curb corner at the cell centre.
-      const d = strip(nD), e = 1 - w;
-      T.face([pt(e, e, d.z), pt(1, e, d.z), pt(1, 1, d.z), pt(e, 1, d.z)], d.slot, UP);
-      T.face([pt(e, e, ROAD_Z), pt(e, 1, ROAD_Z), pt(e, 1, d.z), pt(e, e, d.z)], d.slot, neg(dS));
-      T.face([pt(e, e, ROAD_Z), pt(1, e, ROAD_Z), pt(1, e, d.z), pt(e, e, d.z)], d.slot, neg(dT));
+      // Concave bend: fill the curb corner at the cell centre, its inner corner rounded by a quarter circle.
+      const d = strip(nD), e = 1 - w, rr = 0.6 * w, cc = e + rr;
+      const ring: [number, number][] = [];
+      for (let i = 0; i <= ARC_N / 2; i++) { const th = Math.PI + ((Math.PI / 2) * i) / (ARC_N / 2); ring.push([cc + rr * Math.cos(th), cc + rr * Math.sin(th)]); }
+      const top = (q: [number, number]) => pt(q[0], q[1], d.z), foot = (q: [number, number]) => pt(q[0], q[1], ROAD_Z);
+      for (let i = 0; i + 1 < ring.length; i++) {
+        T.tri(pt(1, 1, d.z), top(ring[i]!), top(ring[i + 1]!), d.slot, UP);
+        const mx = (ring[i]![0] + ring[i + 1]![0]) / 2 - cc, my = (ring[i]![1] + ring[i + 1]![1]) / 2 - cc;
+        T.face([foot(ring[i]!), foot(ring[i + 1]!), top(ring[i + 1]!), top(ring[i]!)], d.slot, [dS[0] * mx + dT[0] * my, dS[1] * mx + dT[1] * my, 0]);
+      }
+      const first = ring[0]!, last = ring[ring.length - 1]!;
+      T.tri(pt(1, 1, d.z), top(last), pt(1, e, d.z), d.slot, UP);
+      T.tri(pt(1, 1, d.z), pt(e, 1, d.z), top(first), d.slot, UP);
+      T.face([foot(last), pt(1, e, ROAD_Z), pt(1, e, d.z), top(last)], d.slot, neg(dT));
+      T.face([foot(first), pt(e, 1, ROAD_Z), pt(e, 1, d.z), top(first)], d.slot, neg(dS));
     }
   }
   // Dashed centre line: one dash on the cell's half of each flagged edge (the neighbour draws the other half).

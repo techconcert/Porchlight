@@ -172,6 +172,10 @@ export const SLOT = {
   RIB: 21,
   /** Orange-tan timber (frames, beams, fascia, posts) and blue-grey stone (plinth, chimney). */
   TIMBER: 22, STONE: 23,
+  /** Black iron: door straps, handles. */
+  IRON: 24,
+  /** Stone door step (dropped on strongly twisted quads, like the timber). */
+  STEP: 25,
 } as const;
 
 /** Canonical cell corners (counter-clockwise), cell centre, and edge midpoints. */
