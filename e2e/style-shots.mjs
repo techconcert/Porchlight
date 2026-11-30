@@ -47,6 +47,19 @@ await page.evaluate(() => {
   window.__road = [...road];
 });
 await wait(900);
+// Guard: no triangle in the town may be longer than a few metres (a stretched triangle is a modelling bug).
+console.log('long triangles', await page.evaluate(() => {
+  const out = [];
+  window.porchlight.town.group.children.forEach((m, mi) => {
+    const p = m.geometry.getAttribute('position');
+    for (let i = 0; i < p.count; i += 3) {
+      let mx = 0;
+      for (let j = 0; j < 3; j++) { const k = (j + 1) % 3; mx = Math.max(mx, Math.hypot(p.getX(i + j) - p.getX(i + k), p.getY(i + j) - p.getY(i + k), p.getZ(i + j) - p.getZ(i + k))); }
+      if (mx > 3) out.push([mi, i / 3, +mx.toFixed(2), +(p.getX(i) + m.position.x).toFixed(2), +(p.getY(i) + m.position.y).toFixed(2), +(p.getZ(i) + m.position.z).toFixed(2)]);
+    }
+  });
+  return out.slice(0, 12);
+}));
 const stats = () => page.evaluate(() => { const i = window.porchlight.renderer.info; return { calls: i.render.calls, triangles: i.render.triangles }; });
 const view = (pos, target) => page.evaluate(([p, t]) => { const { view } = window.porchlight; view.setHover(-1, 0); view.controls.minDistance = 0.3; view.camera.position.set(...p); view.controls.target.set(...t); view.controls.update(); }, [pos, target]);
 const at = (hour) => page.evaluate((h) => { const { clock } = window.porchlight; clock.speed = 0; clock.hour = h; }, hour);
@@ -80,6 +93,13 @@ await view([spot.x - spot.dx * 1.6 - spot.dz * 0.5, 0.55, spot.z - spot.dz * 1.6
 await wait(400);
 await page.screenshot({ path: OUT + `style-s${N}-close.png` });
 console.log('close', await stats());
+await at(12);
+for (const [name, g] of Object.entries(feats)) {
+  if (!g) { console.log('no', name); continue; }
+  await view([g.x + g.ox * 1.7 + g.oy * 0.5, 0.42, -(g.y + g.oy * 1.7) + g.ox * 0.5], [g.x, 0.2, -g.y]);
+  await wait(400);
+  await page.screenshot({ path: OUT + `style-s${N}-${name}.png` });
+}
 // A row of lone cottages in the open meadow, to judge the parts (roofs, gables, dormers, walls) up close.
 await page.evaluate((S) => {
   const { grid, occ, edit } = window.porchlight;

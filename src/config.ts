@@ -24,7 +24,7 @@ export const CURB_H = 0.2 * P;
 export const DOOR_W = 0.9 * P;
 export const DOOR_H = 1.3 * P;
 export const GARAGE_W = 1.9 * P;
-export const GARAGE_H = 1.0 * P;
+export const GARAGE_H = 1.3 * P;
 export const WINDOW_W = 1.1 * P;
 export const WINDOW_H = 0.85 * P;
 export const WINDOW_SILL = 0.45 * P;
@@ -83,7 +83,7 @@ export const PALETTE = {
   door: 0x8a5a44,
   garage: 0x9b8aab,
   shutter: 0x7d9a86,
-  chimney: 0x9a4a38,
+  chimney: 0xb5573f,
   awning: 0xd9694f,
   bay: 0xb4adb0,
   lamp: 0xffd98a,

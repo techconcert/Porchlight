@@ -1,7 +1,10 @@
-import { DOOR_H, DOOR_W, FLOOR_HEIGHT, GARAGE_H, GARAGE_W, QUAD, ROOF_RISE, SIDEWALK_W, WINDOW_H, WINDOW_SILL, WINDOW_W } from '../config';
+import { FLOOR_HEIGHT, GARAGE_W, QUAD, SIDEWALK_W } from '../config';
+
+const cw = (m: number) => m / QUAD;
 import type { States } from './select';
 import { C, Kit, mid, P, SLOT, Tris, type Template, type V3 } from './kit';
 import { roofCorner } from './roof';
+import { chimney, wallArm, type CornerPost, type Opening } from './walls';
 
 /**
  * Procedural modules, authored in a unit cell: X, Y span the quad (canonical corners
@@ -15,97 +18,9 @@ import { roofCorner } from './roof';
 export { SLOT };
 export type { Template };
 
-const AO_Z = 0.2;
 const UP: V3 = [0, 0, 1];
 
-/** What a wall carries: windows, the front door, or a garage door. `blind` walls (facing another building) get no opening at all. */
-export type Opening = 'window' | 'door' | 'garage' | 'blind';
-
-const cw = (m: number) => m / QUAD, fz = (m: number) => m / FLOOR_HEIGHT;
-/** Openings are centred on s = 0.25 of the arm (half-widths and heights in cell units). */
-const DOOR_S = cw(DOOR_W) / 2, GARAGE_S = cw(GARAGE_W) / 2, DOOR_Z = fz(DOOR_H), GARAGE_Z = fz(GARAGE_H);
-
-/** A wall on arm i, owned (coloured) by canonical corner `owner`, facing the quadrant `other`. */
-function wall(T: Tris, arm: number, owner: number, other: number, variant: number, kind: Opening, ground: boolean, shop: boolean): void {
-  const M = mid(arm);
-  const L = 0.5;
-  const ux = (M[0] - C[0]) / L, uy = (M[1] - C[1]) / L;
-  const qc = (k: number) => [(P[k]![0] + C[0]) / 2, (P[k]![1] + C[1]) / 2];
-  let nx = qc(other)[0]! - qc(owner)[0]!, ny = qc(other)[1]! - qc(owner)[1]!;
-  const nl = Math.hypot(nx, ny);
-  nx /= nl;
-  ny /= nl;
-  const wp = (s: number, o: number, z: number): V3 => [C[0] + ux * s + nx * o, C[1] + uy * s + ny * o, z];
-  const N: V3 = [nx, ny, 0], U: V3 = [ux, uy, 0];
-  const neg = (v: V3): V3 => [-v[0], -v[1], -v[2]];
-  const slot = SLOT.WALL + owner;
-  const box = (s0: number, s1: number, o0: number, o1: number, z0: number, z1: number, sl: number) => {
-    const a = wp(s0, o0, z0), b = wp(s1, o1, z1);
-    T.box([Math.min(a[0], b[0]), Math.min(a[1], b[1]), z0], [Math.max(a[0], b[0]), Math.max(a[1], b[1]), z1], sl, neg(N));
-  };
-
-  const door = kind === 'door', garage = kind === 'garage';
-  const wz0 = fz(WINDOW_SILL), wz1 = fz(WINDOW_SILL + WINDOW_H), uz0 = 0.37, uz1 = uz0 + fz(WINDOW_H); // ground-floor windows end at the door head
-  const ww = cw(WINDOW_W) / 2;
-  // Opening: [s1,s2] x [z0,z1], recessed by `depth`.
-  let s1 = 0.25 - ww, s2 = 0.25 + ww, z0 = ground ? wz0 : uz0, z1 = ground ? wz1 : uz1;
-  const front = ground && shop && kind === 'window'; // shopfront: one wide window
-  if (door) [s1, s2, z0, z1] = [0.25 - DOOR_S, 0.25 + DOOR_S, 0, DOOR_Z];
-  else if (garage) [s1, s2, z0, z1] = [0.25 - GARAGE_S, 0.25 + GARAGE_S, 0, GARAGE_Z];
-  else if (front) [s1, s2, z0, z1] = [0.07, 0.43, fz(0.4 * WINDOW_SILL), DOOR_Z];
-  else if (variant === 1) [s1, s2] = [0.25 - ww * 0.8, 0.25 + ww * 0.8];
-  else if (variant === 2) [s1, s2, z1] = [0.25 - ww * 1.15, 0.25 + ww * 1.15, z1 - 0.03];
-  const depth = 0.04;
-  // Ground walls get a cut at AO_Z so the baked contact shade stays in the bottom of the wall.
-  const wq = (a: number, b: number, za: number, zb: number) => {
-    const cut = ground && za < AO_Z && zb > AO_Z;
-    if (cut) T.face([wp(a, 0, za), wp(b, 0, za), wp(b, 0, AO_Z), wp(a, 0, AO_Z)], slot, N);
-    T.face([wp(a, 0, cut ? AO_Z : za), wp(b, 0, cut ? AO_Z : za), wp(b, 0, zb), wp(a, 0, zb)], slot, N);
-  };
-  if (kind === 'blind') wq(0, L, 0, 1);
-  else {
-    wq(0, s1, 0, 1);
-    wq(s2, L, 0, 1);
-    if (z0 > 0) wq(s1, s2, 0, z0);
-    T.face([wp(s1, 0, z1), wp(s2, 0, z1), wp(s2, 0, 1), wp(s1, 0, 1)], slot, N);
-    T.face([wp(s1, -depth, z0), wp(s2, -depth, z0), wp(s2, -depth, z1), wp(s1, -depth, z1)], door ? SLOT.DOOR : garage ? SLOT.GARAGE : shop ? SLOT.SHOPGLASS : SLOT.GLASS, N);
-    T.face([wp(s1, 0, z0), wp(s1, -depth, z0), wp(s1, -depth, z1), wp(s1, 0, z1)], slot, U);
-    T.face([wp(s2, 0, z0), wp(s2, -depth, z0), wp(s2, -depth, z1), wp(s2, 0, z1)], slot, neg(U));
-    if (z0 > 0) T.face([wp(s1, 0, z0), wp(s2, 0, z0), wp(s2, -depth, z0), wp(s1, -depth, z0)], slot, UP);
-    T.face([wp(s1, 0, z1), wp(s2, 0, z1), wp(s2, -depth, z1), wp(s1, -depth, z1)], slot, [0, 0, -1]);
-  }
-  if (ground) T.face([wp(0, 0, 0.03), wp(L, 0, 0.03), wp(L, 0.13, 0.02), wp(0, 0.13, 0.02)], SLOT.SKIRT, UP);
-
-  // Details sit inset from the cell edges and are sunk into the wall (o < 0), so the quad
-  // deformation cannot lift them off the wall face.
-  const SINK = -0.03;
-  if (door) {
-    if (variant === 0) box(s1 - 0.01, s2 + 0.01, SINK, 0.025, DOOR_Z, DOOR_Z + 0.04, SLOT.TRIM);
-    else if (variant === 1) box(s1 - 0.01, s2 + 0.01, SINK, 0.07, 0, 0.015, SLOT.TRIM);
-    else box(s1 - 0.01, s2 + 0.01, SINK, 0.045, DOOR_Z, DOOR_Z + 0.05, SLOT.TRIM);
-  } else if (garage) {
-    // Lintel, jambs and three raised cream panel ribs.
-    box(s1 - 0.01, s2 + 0.01, SINK, 0.03, GARAGE_Z, GARAGE_Z + 0.035, SLOT.TRIM);
-    box(s1 - 0.012, s1, SINK, 0.03, 0, GARAGE_Z, SLOT.TRIM);
-    box(s2, s2 + 0.012, SINK, 0.03, 0, GARAGE_Z, SLOT.TRIM);
-    for (const f of [0.25, 0.5, 0.75]) box(s1, s2, -depth, -depth + 0.032, GARAGE_Z * f - 0.011, GARAGE_Z * f + 0.011, SLOT.RIB);
-  } else if (front) {
-    box(0.06, 0.44, SINK, 0.03, z0 - 0.04, z0, SLOT.TRIM);
-  } else if (kind === 'window' && variant === 1) {
-    box(s1 - 0.045, s1, SINK, 0.025, z0, z1, SLOT.SHUTTER);
-    box(s2, s2 + 0.045, SINK, 0.025, z0, z1, SLOT.SHUTTER);
-  } else if (kind === 'window' && variant === 2) {
-    box(s1 - 0.005, s2 + 0.005, SINK, 0.035, z0 - 0.03, z0, SLOT.TRIM);
-  }
-  if (ground && shop && kind !== 'blind') {
-    // Awning: a sloped sheet over the shopfront or door, with a cream valance and closed sides.
-    const [a0, a1, top, low, out] = [0.08, 0.42, 0.6, 0.5, 0.14];
-    T.face([wp(a0, SINK, top), wp(a1, SINK, top), wp(a1, out, low), wp(a0, out, low)], SLOT.AWNING, [nx * 0.4, ny * 0.4, 1]);
-    T.face([wp(a0, out, low), wp(a1, out, low), wp(a1, out, low - 0.05), wp(a0, out, low - 0.05)], SLOT.TRIM, N);
-    T.tri(wp(a0, SINK, top), wp(a0, out, low), wp(a0, SINK, low), SLOT.AWNING, neg(U));
-    T.tri(wp(a1, SINK, top), wp(a1, out, low), wp(a1, SINK, low), SLOT.AWNING, U);
-  }
-}
+export type { Opening } from './walls';
 
 export interface BuildingOpts {
   /** Canonical arm that holds the door, or -1. */
@@ -131,23 +46,29 @@ export interface BuildingOpts {
 /** Building cell: walls where a full corner meets a lesser one, roofs over roof-level corners. */
 export function buildingTemplate(c: States, variant: number, o: BuildingOpts = {}): Template {
   const T = new Tris();
-  const doorArm = o.doorArm ?? -1, garageArm = o.garageArm ?? -1, blind = o.blind ?? 0, chimney = o.chimney ?? -1, ground = o.ground ?? false, work = o.work ?? 0;
+  const doorArm = o.doorArm ?? -1, garageArm = o.garageArm ?? -1, blind = o.blind ?? 0, chimneyK = o.chimney ?? -1, ground = o.ground ?? false, work = o.work ?? 0;
+  const gable = o.gable ?? 0, seed = o.seed ?? 0, lod = o.lod ?? false;
   const shop = (k: number) => ((work >> k) & 1) === 1;
   const kind = (i: number): Opening => (doorArm === i ? 'door' : garageArm === i ? 'garage' : (blind >> i) & 1 ? 'blind' : 'window');
+  const isWall = (i: number) => { const a = c[i]!, b = c[(i + 1) % 4]!; return (a === 2 && b < 2) || (b === 2 && a < 2); };
+  const K = new Kit(T);
+  const allWalls = [0, 1, 2, 3].every(isWall);
   for (let i = 0; i < 4; i++) {
-    const a = c[i]!, b = c[(i + 1) % 4]!;
-    if (a === 2 && b < 2) wall(T, i, i, (i + 1) % 4, variant, kind(i), ground, shop(i));
-    else if (b === 2 && a < 2) wall(T, i, (i + 1) % 4, i, variant, kind(i), ground, shop((i + 1) % 4));
+    if (!isWall(i)) continue;
+    const a = c[i]!, owner = a === 2 ? i : (i + 1) % 4, other = a === 2 ? (i + 1) % 4 : i;
+    // Centre end: a half post on a straight run, the one corner post where two walls turn.
+    const next = isWall((i + 1) % 4), opp = isWall((i + 2) % 4);
+    const post: CornerPost = allWalls ? (i === 0 ? 'full' : 'none') : next ? 'full' : opp ? 'half' : 'none';
+    wallArm(K, { arm: i, owner, other, variant, kind: kind(i), ground, shop: shop(owner), lod, seed, post });
   }
-  const K = new Kit(T), gable = o.gable ?? 0, seed = o.seed ?? 0, lod = o.lod ?? false;
   for (let k = 0; k < 4; k++) {
     if (c[k] !== 1) continue;
     const eaveS = c[(k + 1) % 4] === 0 && !((gable >> k) & 1), arm = eaveS ? k : (k + 3) % 4;
-    const hasChimney = k === chimney && (c[(k + 1) % 4] === 0 || c[(k + 3) % 4] === 0);
+    const hasChimney = k === chimneyK && (c[(k + 1) % 4] === 0 || c[(k + 3) % 4] === 0);
     const r = roofCorner(K, c, k, { lod, seed, gable, blind, chimney: hasChimney }, ((blind >> arm) & 1) === 1);
     if (hasChimney) {
-      const [x, y] = r.xy(0.38, 0.38), cx = x / QUAD, cy = y / QUAD, rr = 0.045;
-      T.box([cx - rr, cy - rr, r.hf(0.38, 0.38) - 0.08], [cx + rr, cy + rr, ROOF_RISE + 0.1], SLOT.CHIMNEY);
+      const [x, y] = r.xy(0.38, 0.38);
+      chimney(K, x, y, r.hf(0.38, 0.38) * FLOOR_HEIGHT - 0.14, r.hf(0.38, 0.38) * FLOOR_HEIGHT + 0.36, lod);
     }
   }
   return T.done();

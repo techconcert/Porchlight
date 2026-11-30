@@ -65,6 +65,8 @@ export const add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
 export const lerp3 = (a: V3, b: V3, t: number): V3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 export const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 export const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+export const mul = (a: V3, k: number): V3 => [a[0] * k, a[1] * k, a[2] * k];
+export const norm = (a: V3): V3 => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 export const clamp = (x: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, x));
 /** Deterministic float in [0, 1) from two integers. */
 export const rnd = (a: number, b: number) => hash(a, b) / 4294967296;
@@ -95,6 +97,38 @@ export class Kit {
   quad(a: V3, b: V3, c: V3, d: V3, slot: number, dir: V3, sh: [number, number, number, number] = [1, 1, 1, 1]): void {
     this.tri(a, b, c, slot, dir, sh[0], sh[1], sh[2]);
     this.tri(a, c, d, slot, dir, sh[0], sh[2], sh[3]);
+  }
+
+  /** Triangle fan from `apex` over the closed ring (a pillow: a flat outline with a raised or lowered centre). */
+  fan(ring: V3[], apex: V3, slot: number, dir: V3, shades: number[], apexShade: number): void {
+    const n = ring.length;
+    for (let i = 0; i < n; i++) this.tri(ring[i]!, ring[(i + 1) % n]!, apex, slot, dir, shades[i]!, shades[(i + 1) % n]!, apexShade);
+  }
+
+  /**
+   * Bevelled beam from A to B lying on a surface whose outward normal is `out`: a front face plus two chamfered
+   * sides (ends are left open: they butt into posts or sit inside other beams). `w` is the width across, `depth` the
+   * protrusion. Soft edges: the front is narrower than the base by `cham` on each side; base vertices carry occlusion.
+   */
+  beam(A: V3, B: V3, out: V3, w: number, depth: number, slot: number, shade = 1, cham = 0.01): void {
+    const d = norm(sub(B, A)), sd = norm(cross(d, out)), hw = w / 2, hf = Math.max(hw - cham, 0.002);
+    const base = (p: V3, k: number): V3 => add(p, mul(sd, k * hw));
+    const front = (p: V3, k: number): V3 => add(add(p, mul(sd, k * hf)), mul(out, depth));
+    const ao = shade * 0.7;
+    this.quad(front(A, -1), front(A, 1), front(B, 1), front(B, -1), slot, out, [shade, shade, shade, shade]);
+    this.quad(base(A, -1), front(A, -1), front(B, -1), base(B, -1), slot, add(mul(sd, -1), mul(out, 0.5)), [ao, shade * 0.9, shade * 0.9, ao]);
+    this.quad(base(A, 1), front(A, 1), front(B, 1), base(B, 1), slot, add(sd, mul(out, 0.5)), [ao, shade * 0.9, shade * 0.9, ao]);
+  }
+
+  /** Upright octagonal prism (chamfered corners) standing from z0 to z1 at (cx, cy): corner posts and corner stones. */
+  prism(cx: number, cy: number, hw: number, z0: number, z1: number, slot: number, cham: number, shade = 1): void {
+    const h = hw, c = hw - cham;
+    const ring: [number, number][] = [[c, -h], [h, -c], [h, c], [c, h], [-c, h], [-h, c], [-h, -c], [-c, -h]];
+    for (let i = 0; i < 8; i++) {
+      const [x0, y0] = ring[i]!, [x1, y1] = ring[(i + 1) % 8]!;
+      this.quad([cx + x0, cy + y0, z0], [cx + x1, cy + y1, z0], [cx + x1, cy + y1, z1], [cx + x0, cy + y0, z1], slot, [x0 + x1, y0 + y1, 0], [shade * 0.7, shade * 0.7, shade, shade]);
+    }
+    this.fan(ring.map(([x, y]): V3 => [cx + x, cy + y, z1]), [cx, cy, z1 + 0.004], slot, [0, 0, 1], new Array(8).fill(shade * 0.95), shade * 1.05);
   }
 
   /** Axis-aligned box in a local frame (origin, unit axes e, c; z up), faces outward; `skip` names faces to leave out: 'b' bottom, 't' top, 'f' front (-e), 'k' back (+e). */
