@@ -202,6 +202,8 @@ export const SLOT = {
   LEAF: 28,
   /** Terrace rail (iron colour; kept on twisted quads, unlike the wall-mounted IRON details). */
   RAIL: 29,
+  /** Flower blooms (flower boxes). */
+  BLOOM: 30,
 } as const;
 
 /** Canonical cell corners (counter-clockwise), cell centre, and edge midpoints. */

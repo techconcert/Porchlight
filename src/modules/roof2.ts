@@ -37,7 +37,7 @@ export const turn = (n: V3, to: V3, a: number): V3 => norm([n[0] * Math.cos(a) +
 /** Class marker: slab normals have length 1, tile normals 2 (set in roof.ts), rim normals 3; the renderer normalises and keeps the class in the `sm` attribute (the border test reads it). */
 const x3 = (n: V3): V3 => [n[0] * 3, n[1] * 3, n[2] * 3];
 /** The slab (and the rim) sit this far under the tile surface: clear of the tile tops. */
-export const SLAB_DROP = 0.02;
+export const SLAB_DROP = 0.012;
 export const RIM_R = 0.03; // rim radius (metres): the slab is twice this thick at the edge
 
 /** Slab patch of one roof corner: `n` x `n` cells following the surface a little under the tiles, smooth normals, shade per vertex from `shadeAt`. */
@@ -87,19 +87,20 @@ export function rimV2(K: Kit, S: RoofSurf, NF: (s: number, t: number) => NV, slo
  * smooth normals, slightly pinched every ~0.18 m like the segmented ridge blobs of the hero, and tapering to a soft round end where `taper` is set at the far end.
  * `shadeAt(i, phi)` gives the shade (the caller sets segment tone and the lit top). Normals are class 2 (like tiles).
  */
-export function rollV2(K: Kit, line: V3[], side: V3 | null, r: number, phi0: number, phi1: number, slot: number, shadeAt: (i: number, phi: number) => number, taper = false): void {
+export function rollV2(K: Kit, line: V3[], side: V3 | null, r: number, phi0: number, phi1: number, slot: number, shadeAt: (i: number, phi: number) => number, taper = false, out: V3 | null = null, lift = 0.25): void {
   const n = line.length, nPhi = 5, up: V3 = [0, 0, 1];
   let len = 0; for (let i = 1; i < n; i++) len += Math.hypot(line[i]![0] - line[i - 1]![0], line[i]![1] - line[i - 1]![1], line[i]![2] - line[i - 1]![2]);
   const blobs = Math.max(1, Math.round(len / 0.18));
   const rows = line.map((c, i) => {
     const a = line[Math.max(0, i - 1)]!, b = line[Math.min(n - 1, i + 1)]!, t = norm(sub(b, a));
-    let sd = norm(cross(t, up));
+    // The profile bulges towards `out` (walls: the wall normal) or, by default, up (roofs).
+    let sd = out ? norm(cross(out, t)) : norm(cross(t, up));
     if (side ? dot(sd, side) < 0 : false) sd = [-sd[0], -sd[1], -sd[2]];
-    let uv = norm(cross(sd, t)); if (uv[2] < 0) uv = [-uv[0], -uv[1], -uv[2]];
+    let uv = out ?? norm(cross(sd, t)); if (!out && uv[2] < 0) uv = [-uv[0], -uv[1], -uv[2]];
     const f = i / (n - 1), rr = r * (0.93 + 0.1 * Math.abs(Math.sin(Math.PI * blobs * f))) * (taper ? 1 - 0.7 * sstep(0.8, 1, f) : 1);
     return Array.from({ length: nPhi + 1 }, (_, m) => {
       const phi = phi0 + ((phi1 - phi0) * m) / nPhi, cs = Math.cos(phi), sn = Math.sin(phi);
-      const p: V3 = [c[0] + (sd[0] * cs * 1.1 + uv[0] * sn * 0.9) * rr, c[1] + (sd[1] * cs * 1.1 + uv[1] * sn * 0.9) * rr, c[2] + 0.25 * r + (sd[2] * cs * 1.1 + uv[2] * sn * 0.9) * rr];
+      const p: V3 = [c[0] + uv[0] * lift * r + (sd[0] * cs * 1.1 + uv[0] * sn * 0.9) * rr, c[1] + uv[1] * lift * r + (sd[1] * cs * 1.1 + uv[1] * sn * 0.9) * rr, c[2] + uv[2] * lift * r + (sd[2] * cs * 1.1 + uv[2] * sn * 0.9) * rr];
       const nv = norm([sd[0] * cs + uv[0] * sn, sd[1] * cs + uv[1] * sn, sd[2] * cs + uv[2] * sn]);
       return { p, n: [nv[0] * 2, nv[1] * 2, nv[2] * 2] as NV, sh: shadeAt(i, phi) };
     });

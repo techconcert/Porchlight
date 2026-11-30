@@ -8,3 +8,5 @@
 18:10 S2 roofs implemented; border-normal test green (worst 0.02 deg over 142k coincident pairs), full tests green both flags; running frame-time measurement (old vs v2, dense town, est 4-8 min)
 2026-11-30 18:13 S2b/S3 start: read plan, S2 notes, roof.ts, roof2.ts, hero parts; plan: v2 tiles (9 courses, staggered, 6 tris, softer lip), lighter roof tone, rolled ridge/hip caps, gable rim caps, bridge pier; then S3 walls
 18:18 S2b: v2 tiles (9 courses, staggered, 10-pt round pillows, 8 tris), roof lift, rolled ridge/hip, gable rim, bridge piers in; checking shots
+18:28 S3 first cut in: wall bulge via Pt, grid plaster with smooth normals, half-round timber sweeps (beams, frames, braces), round posts, deep reveals, shutters, flower boxes, door stone arch, lantern, smooth domes; checking facade shots
+18:30 S3: budget per wall cell old 582 tris / v2 1237; per cell build 0.37 ms -> 1.42 ms (whole cell incl roof). Running perf (old, v2) now, est 4-8 min

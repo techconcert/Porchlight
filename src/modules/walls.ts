@@ -1,5 +1,6 @@
 import { DOOR_H, DOOR_W, FLOOR_HEIGHT, GARAGE_H, GARAGE_W, QUAD, STYLE_V2, WINDOW_H, WINDOW_SILL, WINDOW_W } from '../config';
-import { C, Frame, Kit, mid, P, rnd, SLOT, type V3 } from './kit';
+import { C, Frame, Kit, mid, norm, P, rnd, SLOT, type NV, type V3 } from './kit';
+import { rollV2 } from './roof2';
 
 /** What a wall carries: windows, the front door, or a garage door. `blind` walls (facing another building) get no opening at all. */
 export type Opening = 'window' | 'door' | 'garage' | 'blind';
@@ -19,25 +20,30 @@ const LM = QUAD / 2;
 const PL = WINDOW_SILL;
 const PO = 0.022; // plinth proud of the plaster
 const HEAD_H = 0.055, BEAM_D = 0.028;
+const BULGE = 0.02; // STYLE_V2 wall swell (metres)
 const FB = 0.028; // frame width inside an opening
-const DEP = 0.035; // recess of glass and doors
+const DEP0 = 0.035; // recess of glass and doors (STYLE_V2: 0.05, a deep reveal)
 const FH = FLOOR_HEIGHT;
 const ARCH = 8; // segments in a round arch
 
 interface Op { a1: number; a2: number; z0: number; z1: number }
 
 /** Domed cobble: a rounded eight-sided outline on the surface with a low raised apex; dark rim and light crown bake the joint shade. */
-export function dome(K: Kit, centre: V3, T: V3, N: V3, ra: number, rz: number, h: number, id: number, tone = 1): void {
-  const ring: V3[] = [], sh: number[] = [];
+export function dome(K: Kit, centre: V3, T: V3, N: V3, ra: number, rz: number, h: number, id: number, tone = 1, slot: number = SLOT.STONE): void {
+  const ring: V3[] = [], sh: number[] = [], rad: V3[] = [];
   const ang0 = (rnd(id, 1) - 0.5) * 0.4;
   for (let i = 0; i < 8; i++) {
-    const th = ang0 + (i * Math.PI) / 4, rad = 0.9 + 0.08 * rnd(id, 10 + i);
-    const x = Math.cos(th) * ra * rad, y = Math.sin(th) * rz * rad;
+    const th = ang0 + (i * Math.PI) / 4, r8 = 0.9 + 0.08 * rnd(id, 10 + i);
+    const x = Math.cos(th) * ra * r8, y = Math.sin(th) * rz * r8;
     ring.push([centre[0] + T[0] * x, centre[1] + T[1] * x, centre[2] + y]);
+    rad.push([T[0] * Math.cos(th), T[1] * Math.cos(th), Math.sin(th)]);
     sh.push((0.5 + 0.12 * rnd(id, 20 + i)) * tone);
   }
   const apex: V3 = [centre[0] + N[0] * h, centre[1] + N[1] * h, centre[2]];
-  K.fan(ring, apex, SLOT.STONE, N, sh, (1.0 + 0.16 * rnd(id, 2)) * tone);
+  if (!STYLE_V2) return K.fan(ring, apex, slot, N, sh, (1.0 + 0.16 * rnd(id, 2)) * tone);
+  // STYLE_V2: a smooth pillow (normals tilt outward towards the rim, straight out at the apex).
+  const a1 = (1.0 + 0.16 * rnd(id, 2)) * tone, nr = ring.map((_, i): NV => norm([N[0] + 0.8 * rad[i]![0], N[1] + 0.8 * rad[i]![1], N[2] + 0.8 * rad[i]![2]]));
+  for (let i = 0; i < 8; i++) K.tri(ring[i]!, ring[(i + 1) % 8]!, apex, slot, N, sh[i]!, sh[(i + 1) % 8]!, a1, [nr[i]!, nr[(i + 1) % 8]!, N as NV]);
 }
 
 export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; variant: number; kind: Opening; ground: boolean; shop: boolean; lod: boolean; seed: number; post: CornerPost; flush?: boolean; band?: boolean; /** Tower wall: window columns per face (stage 5 places them; 0 = not a tower). */ cols?: number }): void {
@@ -50,8 +56,27 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
   const nl = Math.hypot(nx, ny);
   nx /= nl; ny /= nl;
   const cx = C[0] * QUAD, cy = C[1] * QUAD;
-  const Pt = (s: number, o: number, z: number): V3 => [cx + ux * s + nx * o, cy + uy * s + ny * o, z];
+  const v2 = STYLE_V2 && !lod, DEP = v2 ? 0.05 : DEP0;
   const N3: V3 = [nx, ny, 0], U3: V3 = [ux, uy, 0], UP: V3 = [0, 0, 1];
+  // STYLE_V2 shell: the wall swells outward by up to BULGE at the middle of the wall edge (this arm is half of it: zero at the corner post, a maximum with zero slope at
+  // the edge midpoint, where the neighbouring cell's arm mirrors it) and at mid floor height (zero at every floor line). Every part is placed through Pt, so openings follow.
+  const bulge = (s: number, z: number) => { const t = Math.min(1, Math.max(0, s / LM)); return v2 ? BULGE * (1 - (1 - t) ** 2) * Math.sin(Math.PI * Math.min(1, Math.max(0, z / FH))) : 0; };
+  const Pt = (s: number, o: number, z: number): V3 => { const b = o + bulge(s, z); return [cx + ux * s + nx * b, cy + uy * s + ny * b, z]; };
+  /** Smooth normal of the swollen wall surface at (s, z). */
+  const wn = (s: number, z: number): NV => {
+    const t = Math.min(1, Math.max(0, s / LM)), sn = Math.sin(Math.PI * Math.min(1, Math.max(0, z / FH))), cs = Math.cos(Math.PI * Math.min(1, Math.max(0, z / FH)));
+    const bs = (BULGE * 2 * (1 - t) / LM) * sn, bz = BULGE * (1 - (1 - t) ** 2) * cs * (Math.PI / FH);
+    return norm([nx - bs * ux, ny - bs * uy, -bz]);
+  };
+  const shAt = (z: number) => 0.97 - (z > FH - 0.14 ? 0.14 * ((z - (FH - 0.14)) / 0.14) ** 2 : 0);
+  /** Plaster over (a0..a1, z0..z1): a grid following the swollen wall (rows at most 0.25 m apart), smooth normals, baked occlusion under the eave and the head beam. */
+  const plaster = (a0: number, a1: number, z0: number, z1: number) => {
+    const nu = Math.ceil((a1 - a0) / 0.25), nv = Math.ceil((z1 - z0) / 0.15);
+    for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
+      const sa = a0 + ((a1 - a0) * i) / nu, sb = a0 + ((a1 - a0) * (i + 1)) / nu, za = z0 + ((z1 - z0) * j) / nv, zb2 = z0 + ((z1 - z0) * (j + 1)) / nv;
+      K.quad(Pt(sa, 0, za), Pt(sb, 0, za), Pt(sb, 0, zb2), Pt(sa, 0, zb2), slot, N3, [shAt(za), shAt(za), shAt(zb2), shAt(zb2)], [wn(sa, za), wn(sb, za), wn(sb, zb2), wn(sa, zb2)]);
+    }
+  };
   const neg = (v: V3): V3 => [-v[0], -v[1], -v[2]];
   const slot = SLOT.WALL + owner;
   const F = new Frame([cx, cy, 0], ux, uy);
@@ -62,6 +87,11 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
   };
   const r = (n: number) => rnd(seed * 97 + arm * 13 + n, owner + 3);
   const zb = ground ? PL : 0;
+
+  /** STYLE_V2 timber: a half round sweep along the points (smooth normals, bulging out of the wall), tone lit on top. */
+  const swp = (pts: V3[], rad: number, sl: number, shade = 1) => rollV2(K, pts, null, rad, -0.1, Math.PI + 0.1, sl, (_i, phi) => shade * (0.78 + 0.32 * Math.sin(phi)), false, N3, 0);
+  /** Points along a straight run on the wall, following the swell. */
+  const ln = (s0: number, o: number, z0: number, s1: number, z1: number, n = 4): V3[] => Array.from({ length: n + 1 }, (_, i) => Pt(s0 + ((s1 - s0) * i) / n, o, z0 + ((z1 - z0) * i) / n));
 
   // Opening, if any.
   const ac = LM / 2;
@@ -80,6 +110,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
   // Plaster: pillowed panels around the opening.
   const piece = (a0: number, a1: number, z0: number, z1: number) => {
     if (a1 - a0 < 0.004 || z1 - z0 < 0.004) return;
+    if (v2) return plaster(a0, a1, z0, z1);
     const ring: V3[] = [Pt(a0, 0, z0), Pt(a1, 0, z0), Pt(a1, 0, z1), Pt(a0, 0, z1)];
     const top = z1 >= FH - 0.001 ? 0.84 : 0.95; // shade under the eave and the head beam
     if (lod) K.quad(ring[0]!, ring[1]!, ring[2]!, ring[3]!, slot, N3, [0.97, 0.97, top, top]);
@@ -141,7 +172,12 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
     if (arch) {
       for (let i = 0; i < na; i++) {
         const [pa, za] = archPt(i), [pb, zb2] = archPt(i + 1);
-        K.quad(Pt(pa, 0, za), Pt(pb, 0, zb2), Pt(pb, 0, FH), Pt(pa, 0, FH), slot, N3, [0.85, 0.85, 1, 1]);
+        if (v2) {
+          for (let q = 0; q < 3; q++) {
+            const f0 = q / 3, f1 = (q + 1) / 3, a0z = za + (FH - za) * f0, a1z = za + (FH - za) * f1, b0z = zb2 + (FH - zb2) * f0, b1z = zb2 + (FH - zb2) * f1;
+            K.quad(Pt(pa, 0, a0z), Pt(pb, 0, b0z), Pt(pb, 0, b1z), Pt(pa, 0, a1z), slot, N3, [shAt(a0z), shAt(b0z), shAt(b1z), shAt(a1z)], [wn(pa, a0z), wn(pb, b0z), wn(pb, b1z), wn(pa, a1z)]);
+          }
+        } else K.quad(Pt(pa, 0, za), Pt(pb, 0, zb2), Pt(pb, 0, FH), Pt(pa, 0, FH), slot, N3, [0.85, 0.85, 1, 1]);
         const pm = (pa + pb) / 2, zm = (za + zb2) / 2;
         if (!lod) K.quad(Pt(pa, 0, za), Pt(pa, -DEP, za), Pt(pb, -DEP, zb2), Pt(pb, 0, zb2), slot, [(am - pm) * ux, (am - pm) * uy, zs - zm], [0.6, 0.6, 0.6, 0.6]);
       }
@@ -184,6 +220,21 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
     if (!lod) {
       const tb = SLOT.TIMBER, o0 = -0.012, fd = 0.022;
       // Frame lining the opening: full-height jambs, head and sill between them.
+      if (v2) {
+        const oc = o0 + 0.008, fr = 0.019;
+        swp(ln(a1 + FB / 2, oc, z0, a1 + FB / 2, zSide), fr, tb);
+        swp(ln(a2 - FB / 2, oc, z0, a2 - FB / 2, zSide), fr, tb);
+        if (arch) {
+          swp(Array.from({ length: ARCH + 1 }, (_, i) => { const [pa, za] = archPt(i, ra - FB / 2); return Pt(pa, oc, za); }), fr, tb);
+          // Stone surround round the arch, then the step.
+          rollV2(K, Array.from({ length: ARCH + 1 }, (_, i) => { const [pa, za] = archPt(i, ra + 0.012); return Pt(pa, 0, za); }), null, 0.018, -0.1, Math.PI + 0.1, SLOT.STONE, (_i, phi) => 0.9 + 0.3 * Math.sin(phi), false, N3, 0);
+          bx(a1 - 0.03, a2 + 0.03, 0, 0.055, 0, 0.092, SLOT.STEP, 0.95);
+          bx(a1 - 0.012, a2 + 0.012, 0, 0.03, 0.092, 0.114, SLOT.STEP, 1.02);
+        } else {
+          swp(ln(a1 + FB, oc, z1 - FB / 2, a2 - FB, z1 - FB / 2), fr, tb);
+          if (kind === 'window') swp(ln(a1 + FB, oc, z0 + FB / 2, a2 - FB, z0 + FB / 2), fr * 1.15, tb);
+        }
+      } else {
       K.beam(Pt(a1 + FB / 2, o0, z0), Pt(a1 + FB / 2, o0, zSide), N3, FB, fd, tb);
       K.beam(Pt(a2 - FB / 2, o0, z0), Pt(a2 - FB / 2, o0, zSide), N3, FB, fd, tb);
       if (arch) {
@@ -198,15 +249,34 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
         K.beam(Pt(a1 + FB, o0, z1 - FB / 2), Pt(a2 - FB, o0, z1 - FB / 2), N3, FB, fd, tb);
         if (kind === 'window') K.beam(Pt(a1 + FB, o0, z0 + FB / 2), Pt(a2 - FB, o0, z0 + FB / 2), N3, FB, fd + 0.008, tb);
       }
+      }
       if (kind === 'window') {
         // Mullions (a vertical bar per ~0.14 m, one transom).
         const nm = Math.max(1, Math.round((a2 - a1) / 0.17) - 1);
         for (let i = 1; i <= nm; i++) { const x = a1 + ((a2 - a1) * i) / (nm + 1); K.beam(Pt(x, -DEP, z0 + FB), Pt(x, -DEP, z1 - FB), N3, 0.016, 0.014, tb); }
         K.beam(Pt(a1 + FB, -DEP, (z0 + z1) / 2), Pt(a2 - FB, -DEP, (z0 + z1) / 2), N3, 0.016, 0.014, tb);
         if (!shop && variant === 1) {
-          K.beam(Pt(a1 - 0.04, 0, z0), Pt(a1 - 0.04, 0, z1), N3, 0.04, 0.018, SLOT.SHUTTER);
-          K.beam(Pt(a2 + 0.04, 0, z0), Pt(a2 + 0.04, 0, z1), N3, 0.04, 0.018, SLOT.SHUTTER);
+          if (v2) {
+            // Shutters: broad leaves, each a few degrees off true (the right one swings a little out at the top).
+            const tl = (r(5) - 0.5) * 0.02, tr = (r(6) - 0.5) * 0.02;
+            K.beam(Pt(a1 - 0.045 + tl, 0.004, z0 - 0.01), Pt(a1 - 0.045 - tl, 0.004, z1 + 0.01), N3, 0.062, 0.022, SLOT.SHUTTER, 1, 0.014);
+            K.beam(Pt(a2 + 0.045 + tr, 0.004, z0 - 0.01), Pt(a2 + 0.045 - tr, 0.004, z1 + 0.01), N3, 0.062, 0.022, SLOT.SHUTTER, 1, 0.014);
+          } else {
+            K.beam(Pt(a1 - 0.04, 0, z0), Pt(a1 - 0.04, 0, z1), N3, 0.04, 0.018, SLOT.SHUTTER);
+            K.beam(Pt(a2 + 0.04, 0, z0), Pt(a2 + 0.04, 0, z1), N3, 0.04, 0.018, SLOT.SHUTTER);
+          }
         } else if (!shop && variant === 2) K.beam(Pt(a1 - 0.02, 0, z0 - 0.014), Pt(a2 + 0.02, 0, z0 - 0.014), N3, 0.028, 0.04, SLOT.STONE, 1.0);
+        // STYLE_V2 flower box under an upper-floor window: a timber box with domed foliage and a few blooms.
+        if (v2 && !ground && !shop && variant !== 2 && r(3) < 0.5) {
+          const zc = z0 - 0.045, w0 = a1 - 0.005, w1 = a2 + 0.005;
+          K.beam(Pt(w0, 0.0, zc), Pt(w1, 0.0, zc), N3, 0.07, 0.058, SLOT.TIMBER, 0.95, 0.016);
+          const nb = Math.max(4, Math.round((w1 - w0) / 0.06));
+          for (let i = 0; i < nb; i++) {
+            const sc = w0 + 0.025 + ((w1 - w0 - 0.05) * i) / (nb - 1), id = seed * 313 + arm * 17 + i;
+            dome(K, Pt(sc, 0.05, zc + 0.05), U3, N3, 0.034, 0.03, 0.026, id, 1.9, SLOT.LEAF);
+            if (rnd(id, 7) < 0.55) dome(K, Pt(sc + 0.012, 0.075, zc + 0.062), U3, N3, 0.014, 0.014, 0.012, id + 99, 1.9, SLOT.BLOOM);
+          }
+        }
       } else if (kind === 'garage') {
         for (const f of [0.32, 0.68]) K.beam(Pt(a1 + FB, -DEP, z1 * f), Pt(a2 - FB, -DEP, z1 * f), N3, 0.03, 0.018, SLOT.RIB);
       }
@@ -227,12 +297,14 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
     if (lod) K.quad(Pt(0, 0.004, FH - HEAD_H * 1.4), Pt(LM, 0.004, FH - HEAD_H * 1.4), Pt(LM, 0.004, FH), Pt(0, 0.004, FH), SLOT.STONE, N3, [1.1, 1.1, 1.1, 1.1]);
     else K.beam(Pt(0, 0, FH - HEAD_H * 0.7), Pt(LM, 0, FH - HEAD_H * 0.7), N3, HEAD_H * 1.4, BEAM_D * 1.7, SLOT.STONE, 1.05, 0.016);
   } else if (!lod) {
-    const hz = FH - HEAD_H / 2 - (STYLE_V2 ? 0.03 : 0); // V2: the head beam stays under the roof slab at the eave
-    K.beam(Pt(0, 0, hz), Pt(LM, 0, hz), N3, HEAD_H, BEAM_D, tb);
+    const hz = FH - HEAD_H / 2 - (STYLE_V2 ? 0.02 : 0); // V2: the head beam stays under the roof slab at the eave
+    if (v2) swp(ln(0, 0, hz, LM, hz, 6), 0.027, tb);
+    else K.beam(Pt(0, 0, hz), Pt(LM, 0, hz), N3, HEAD_H, BEAM_D, tb);
     const wide = op && (kind === 'garage' || (shop && ground && kind === 'window'));
     if (flush && !wide && r(1) < 0.6) {
       const bh = 0.17, zt = FH - HEAD_H;
-      K.beam(Pt(0.062, 0, zt - bh), Pt(0.062 + bh, 0, zt), N3, 0.032, 0.02, tb);
+      if (v2) swp([Pt(0.062, 0, zt - bh - 0.03), Pt(0.062 + bh, 0, zt - 0.03)], 0.017, tb);
+      else K.beam(Pt(0.062, 0, zt - bh), Pt(0.062 + bh, 0, zt), N3, 0.032, 0.02, tb);
     }
   } else {
     K.quad(Pt(0, 0.003, FH - HEAD_H), Pt(LM, 0.003, FH - HEAD_H), Pt(LM, 0.003, FH), Pt(0, 0.003, FH), tb, N3);
@@ -240,8 +312,9 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
   }
   if (post === 'full') {
     // One corner post (and corner stone) at the cell centre, chamfered all round.
-    if (!lod) K.prism(cx, cy, 0.058, zb, FH - HEAD_H, SLOT.TIMBER, 0.022, 1);
-    if (ground) K.prism(cx, cy, 0.066, 0, PL + 0.008, SLOT.STONE, 0.026, 0.95);
+    if (v2) postV2(K, cx, cy, zb, FH - 0.03, 0.054, 0.046, SLOT.TIMBER, 1, false);
+    else if (!lod) K.prism(cx, cy, 0.058, zb, FH - HEAD_H, SLOT.TIMBER, 0.022, 1);
+    if (ground) { if (v2) postV2(K, cx, cy, 0, PL + 0.008, 0.066, 0.06, SLOT.STONE, 0.95, true); else K.prism(cx, cy, 0.066, 0, PL + 0.008, SLOT.STONE, 0.026, 0.95); }
   }
 
   // Shop awning: a timber lean-to over the shopfront or the door.
@@ -263,8 +336,35 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
     K.quad(Pt(op.a1, -0.006, DOOR_H + 0.115), Pt(op.a2, -0.006, DOOR_H + 0.115), Pt(op.a2, 0.15, DOOR_H + 0.045), Pt(op.a1, 0.15, DOOR_H + 0.045), SLOT.TIMBER, [nx * 0.35, ny * 0.35, 1], [0.9, 0.9, 1, 1]);
   }
 
+  // STYLE_V2 lantern beside the door: an iron bracket, a glass body that glows at night like the windows, and a cap.
+  if (v2 && kind === 'door' && op) {
+    const sL = op.a2 + 0.09, zc = DOOR_H * 0.82, bu = bulge(sL, zc);
+    bx(sL - 0.01, sL + 0.01, bu - 0.004, bu + 0.06, zc + 0.034, zc + 0.05, SLOT.IRON, 1, '');
+    bx(sL - 0.026, sL + 0.026, bu + 0.02, bu + 0.07, zc - 0.045, zc + 0.036, SLOT.GLASS, 1.1, '');
+    bx(sL - 0.034, sL + 0.034, bu + 0.014, bu + 0.076, zc + 0.036, zc + 0.052, SLOT.IRON, 1, 'b');
+    bx(sL - 0.03, sL + 0.03, bu + 0.016, bu + 0.074, zc - 0.058, zc - 0.045, SLOT.IRON, 0.9, '');
+  }
+
   // Contact shade on the ground beside the wall.
   if (ground) K.quad(Pt(0, 0, 0.03 * FH), Pt(LM, 0, 0.03 * FH), Pt(LM, 0.13 * QUAD, 0.02 * FH), Pt(0, 0.13 * QUAD, 0.02 * FH), SLOT.SKIRT, UP);
+}
+
+/** STYLE_V2 round post: a 12-sided tube with smooth normals, a slight belly and a taper (`r0` at the foot, `r1` at the top); `cap` closes the top with a low dome (stone corner pillow). */
+function postV2(K: Kit, cx: number, cy: number, z0: number, z1: number, r0: number, r1: number, slot: number, shade: number, cap: boolean): void {
+  const N = 12, rows = 3;
+  const ring = (j: number): { p: V3; n: NV }[] => {
+    const f = j / rows, rr = (r0 + (r1 - r0) * f) * (1 + 0.05 * Math.sin(Math.PI * f)), z = z0 + (z1 - z0) * f;
+    return Array.from({ length: N }, (_, i) => { const th = (i * 2 * Math.PI) / N, c = Math.cos(th), s = Math.sin(th); return { p: [cx + c * rr, cy + s * rr, z] as V3, n: [c, s, 0] as NV }; });
+  };
+  const rs = Array.from({ length: rows + 1 }, (_, j) => ring(j));
+  for (let j = 0; j < rows; j++) for (let i = 0; i < N; i++) {
+    const a = rs[j]![i]!, b = rs[j]![(i + 1) % N]!, c = rs[j + 1]![(i + 1) % N]!, d = rs[j + 1]![i]!, sh = shade * (j === 0 ? 0.75 : 1);
+    K.quad(a.p, b.p, c.p, d.p, slot, [a.n[0] + b.n[0], a.n[1] + b.n[1], 0], [sh, sh, shade, shade], [a.n, b.n, c.n, d.n]);
+  }
+  if (cap) {
+    const top = rs[rows]!, apex: V3 = [cx, cy, z1 + r1 * 0.3];
+    for (let i = 0; i < N; i++) { const a = top[i]!, b = top[(i + 1) % N]!; K.tri(a.p, b.p, apex, slot, [0, 0, 1], shade, shade, shade * 1.1, [norm([a.n[0], a.n[1], 0.7]), norm([b.n[0], b.n[1], 0.7]), [0, 0, 1]]); }
+  }
 }
 
 /** Stone chimney stack with a terracotta cap: a chamfered core with cobble domes on its four faces. */

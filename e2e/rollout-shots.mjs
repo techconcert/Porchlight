@@ -44,6 +44,19 @@ const rf = await page.evaluate(() => {
 });
 await shot('roofs-close', [rf.x + 1.0, rf.y + 1.5, rf.z + 1.7], [rf.x, rf.y + 0.2, rf.z], 16.5);
 
+// Facade close: a two-floor house beside the main road, seen from the road at eye height (windows, door, plinth, posts).
+const fc = await page.evaluate(() => {
+  const { grid, occ, town } = window.porchlight, P = grid.positions; let best = null, bd = 1e9;
+  for (let v = 0; v < grid.vertexCount; v++) if (occ.floors(v) >= 2 && !occ.hasRoad(v)) {
+    const r = town.vertexNeighbors[v].find((n) => occ.hasRoad(n)); if (r === undefined) continue;
+    const d = Math.hypot(P[v * 2] - 3, P[v * 2 + 1] - 1); if (d < bd) { bd = d; best = [v, r]; }
+  }
+  const [v, r] = best, dx = P[r * 2] - P[v * 2], dy = P[r * 2 + 1] - P[v * 2 + 1], l = Math.hypot(dx, dy);
+  return { x: P[v * 2], z: -P[v * 2 + 1], dx: dx / l, dz: -dy / l };
+});
+await shot('facade-close', [fc.x + fc.dx * 4.2, 1.0, fc.z + fc.dz * 4.2], [fc.x, 0.55, fc.z], 16.5);
+await shot('facade-night', [fc.x + fc.dx * 4.2, 1.0, fc.z + fc.dz * 4.2], [fc.x, 0.55, fc.z], 22.5);
+
 if (!only || only.includes('river')) {
   await riverTown(page);
   await wait(1500);
