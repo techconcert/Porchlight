@@ -93,6 +93,19 @@ await view([spot.x - spot.dx * 1.6 - spot.dz * 0.5, 0.55, spot.z - spot.dz * 1.6
 await wait(400);
 await page.screenshot({ path: OUT + `style-s${N}-close.png` });
 console.log('close', await stats());
+// Door, garage and shopfront close-ups, straight on from the street.
+const feats = await page.evaluate(() => {
+  const { data, peds, grid } = window.porchlight;
+  const door = data.buildings.find((b) => b.kind === 'home' && b.door), garage = data.buildings.find((b) => b.garage && peds.garageHomes.has(b.id)), shop = data.buildings.find((b) => b.kind === 'workplace' && b.door);
+  const f = (b, k) => {
+    const d = b && b[k];
+    if (!d) return null;
+    let ox = d.ox, oy = d.oy;
+    if (ox === undefined) { const P = grid.positions; ox = P[d.n * 2] - P[d.v * 2]; oy = P[d.n * 2 + 1] - P[d.v * 2 + 1]; const l = Math.hypot(ox, oy); ox /= l; oy /= l; }
+    return { x: d.x, y: d.y, ox, oy };
+  };
+  return { door: f(door, 'door'), garage: f(garage, 'garage'), shop: f(shop, 'door') };
+});
 await at(12);
 for (const [name, g] of Object.entries(feats)) {
   if (!g) { console.log('no', name); continue; }
