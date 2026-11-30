@@ -36,8 +36,9 @@ const AO_Z = 0.2;
  */
 const RIVER_TINT = `vec3 riverTint(vec3 w, float d) {
   d = clamp(d, 0.0, 1.0);
-  vec3 c = mix(w * vec3(1.18, 1.1, 0.98), w * vec3(0.52, 0.7, 0.82), smoothstep(0.05, 0.9, d));
-  return mix(c, w * vec3(1.6, 1.55, 1.4), (1.0 - smoothstep(0.0, 0.1, d)) * 0.55);
+  vec3 c = mix(w * vec3(1.1, 1.08, 1.0), w * vec3(0.62, 0.74, 0.86), smoothstep(0.05, 0.9, d));
+  c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 0.62) * vec3(0.97, 1.0, 1.05); // softer: less saturated
+  return mix(c, w * vec3(1.55, 1.55, 1.5), (1.0 - smoothstep(0.0, 0.16, d)) * 0.6); // light shore highlight
 }
 `;
 /** `lit` value that marks water vertices (animated and tinted in the shader; window thresholds are below 1). */

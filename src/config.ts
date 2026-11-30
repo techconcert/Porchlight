@@ -42,8 +42,8 @@ export const WINDOW_SILL = 0.8 * P;
 export const WATER_Y = STYLE_V2 ? -0.14 : -0.07;
 export const DECK_H = 0.18;
 export const SLAB_T = 0.07;
-export const PARAPET_H = 0.05;
-export const PARAPET_W = 0.035;
+export const PARAPET_H = STYLE_V2 ? 0.1 : 0.05;
+export const PARAPET_W = STYLE_V2 ? 0.05 : 0.035;
 
 /** Nominal quad edge in world units: 7.6 P so that two lanes, two sidewalks and a bay on each side fit between building walls. */
 export const QUAD = 7.6 * P;

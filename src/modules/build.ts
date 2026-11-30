@@ -2,7 +2,7 @@ import { TOWER_WINDOW_COLS, FLOOR_HEIGHT, GARAGE_W, PARAPET_H, PARAPET_W, DECK_H
 
 const cw = (m: number) => m / QUAD;
 import type { States } from './select';
-import { C, Kit, mid, P, SLOT, Tris, type Template, type V3 } from './kit';
+import { C, Kit, mid, P, rnd, SLOT, Tris, type Template, type V3 } from './kit';
 import { roofCorner, type CellMarks } from './roof';
 import { isRoad, liftAt, waterLayer } from './ground';
 import { chimney, wallArm, type CornerPost, type Opening } from './walls';
@@ -103,9 +103,55 @@ export function buildingTemplate(c: States, variant: number, o: BuildingOpts = {
   return t;
 }
 
+
+/**
+ * STYLE_V2 parapet section, swept along a row of stations: u across the wall (0 inner face, 1 outer face, in wall widths), h as a fraction of the parapet height.
+ * Rounded coping: a lip on both sides, a shoulder and a crest, in a lighter stone.
+ */
+const COPING: [number, number][] = [[0, 0], [0, 0.66], [-0.22, 0.66], [-0.22, 0.82], [0.1, 0.98], [0.5, 1], [0.9, 0.98], [1.22, 0.82], [1.22, 0.66], [1, 0.66], [1, 0]];
+/** `at(i, u, h)` gives the point of station i; `dir(i)` the horizontal outward direction (towards u = 1); widthM the wall width in metres (for the normals). */
+function parapetSweep(T: Tris, n: number, at: (i: number, u: number, h: number) => V3, dir: (i: number) => V3, widthM: number, ends = false): void {
+  for (let i = 0; i < n; i++) {
+    const d = dir(i);
+    for (let j = 0; j + 1 < COPING.length; j++) {
+      const [u0, h0] = COPING[j]!, [u1, h1] = COPING[j + 1]!;
+      if (u0 === u1 && h0 === h1) continue;
+      const nu = -(h1 - h0) * PARAPET_H, nz = (u1 - u0) * widthM, l = Math.hypot(nu, nz) || 1;
+      const dr: V3 = [(d[0] * nu) / l, (d[1] * nu) / l, nz / l];
+      const sh = dr[2] > 0.6 ? 1.22 : dr[2] < -0.3 ? 0.6 : nu > 0 ? 0.98 : 0.86;
+      const lowA = h0 < 0.7 && h1 < 0.7 ? 0.9 : 1;
+      T.face([at(i, u0, h0), at(i + 1, u0, h0), at(i + 1, u1, h1), at(i, u1, h1)], SLOT.STONE, dr, [sh * lowA, sh * lowA, sh, sh]);
+    }
+  }
+  if (!ends) return;
+  for (const [i, sgn] of [[0, -1], [n, 1]] as const) {
+    const d = dir(i === 0 ? 0 : n - 1);
+    const ring = COPING.map(([u, h]) => at(i, u, h));
+    const ctr: V3 = [ring.reduce((a, p) => a + p[0], 0) / ring.length, ring.reduce((a, p) => a + p[1], 0) / ring.length, ring.reduce((a, p) => a + p[2], 0) / ring.length];
+    const along: V3 = [-d[1] * sgn, d[0] * sgn, 0];
+    for (let j = 0; j < ring.length; j++) T.tri(ctr, ring[j]!, ring[(j + 1) % ring.length]!, SLOT.STONE, along, [0.9, 0.9, 0.9]);
+  }
+}
+
+/**
+ * STYLE_V2 voussoir: one arch stone on the fascia, a bevelled block that stands proud of the wall. `base(t, z)` is a point on the fascia plane, `front(t, z)` the same
+ * point proud of it, t the arch parameter, lo and hi the stone's lower (intrados) and upper heights at both ends.
+ */
+function voussoir(T: Tris, base: (t: number, z: number) => V3, front: (t: number, z: number) => V3, t0: number, t1: number, lo0: number, lo1: number, hi0: number, hi1: number, sh: number, out: V3, along: V3): void {
+  const g = (t1 - t0) * 0.07, zi = Math.max(0.006, (hi0 - lo0) * 0.09), gb = g * 0.45;
+  const f = [front(t0 + g, lo0 + zi), front(t1 - g, lo1 + zi), front(t1 - g, hi1 - zi), front(t0 + g, hi0 - zi)];
+  const b = [base(t0 + gb, lo0), base(t1 - gb, lo1), base(t1 - gb, hi1), base(t0 + gb, hi0)];
+  T.face(f, SLOT.STONE, out, [sh, sh, sh * 1.05, sh * 1.05]);
+  const side = (i: number, dir: V3, k: number) => { const j = (i + 1) % 4; T.face([b[i]!, b[j]!, f[j]!, f[i]!], SLOT.STONE, dir, [sh * k, sh * k, sh * k * 1.1, sh * k * 1.1]); };
+  side(0, [out[0] * 0.3, out[1] * 0.3, -1], 0.55); // intrados edge (faces down)
+  side(1, [along[0], along[1], 0], 0.7);
+  side(2, [out[0] * 0.3, out[1] * 0.3, 1], 1.1); // extrados edge (faces up)
+  side(3, [-along[0], -along[1], 0], 0.62);
+}
+
 const ARC_N = 6; // segments in a rounded curb quarter circle
 /** STYLE_V2 bridge arches: voussoir ring width (metres), its offset proud of the fascia (cell units), and segments of a corner arch. */
-const RING_W = 0.07, RING_OUT = 0.003, CORNER_N = 12;
+const RING_W = 0.12, RING_OUT = 0.008, CORNER_N = 12;
 const ROAD_Z = 0.02, SIDEWALK_Z = 0.07, CURB_Z = 0.06, STRIP_W = SIDEWALK_W;
 /** The dropped-curb apron spans the garage door's width (c = 1 - 2s along the wall) plus a little. */
 const APRON: [number, number] = [1 - 2 * (0.25 + cw(GARAGE_W) / 2) - 0.03, 1 - 2 * (0.25 - cw(GARAGE_W) / 2) + 0.03];
@@ -161,12 +207,15 @@ export function groundTemplate(s: States, lines = 0, apron = 0): Template {
         if (drops(nA) || drops(nB)) T.face([arc(i, 1, 0), arc(i + 1, 1, 0), arc(i + 1, 1, z1), arc(i, 1, z0)], SLOT.CURB, radial(i));
         if (bridge) {
           // Low parapet round the outer edge, the same section as on the straight sides (it was missing here: a 5 cm step at both edge midpoints).
-          T.face([arc(i, rp, z0 + PARAPET_H), arc(i + 1, rp, z1 + PARAPET_H), arc(i + 1, 1, z1 + PARAPET_H), arc(i, 1, z0 + PARAPET_H)], SLOT.STONE, UP, [1.12, 1.12, 1.12, 1.12]);
-          T.face([arc(i, rp, z0), arc(i + 1, rp, z1), arc(i + 1, rp, z1 + PARAPET_H), arc(i, rp, z0 + PARAPET_H)], SLOT.STONE, neg(radial(i)));
-          T.face([arc(i, 1, z0), arc(i + 1, 1, z1), arc(i + 1, 1, z1 + PARAPET_H), arc(i, 1, z0 + PARAPET_H)], SLOT.STONE, radial(i));
+          if (!STYLE_V2) {
+            T.face([arc(i, rp, z0 + PARAPET_H), arc(i + 1, rp, z1 + PARAPET_H), arc(i + 1, 1, z1 + PARAPET_H), arc(i, 1, z0 + PARAPET_H)], SLOT.STONE, UP, [1.12, 1.12, 1.12, 1.12]);
+            T.face([arc(i, rp, z0), arc(i + 1, rp, z1), arc(i + 1, rp, z1 + PARAPET_H), arc(i, rp, z0 + PARAPET_H)], SLOT.STONE, neg(radial(i)));
+            T.face([arc(i, 1, z0), arc(i + 1, 1, z1), arc(i + 1, 1, z1 + PARAPET_H), arc(i, 1, z0 + PARAPET_H)], SLOT.STONE, radial(i));
+          }
         }
         if (bridge && !STYLE_V2) T.face([arc(i, 1, WATER_Y - 0.03), arc(i + 1, 1, WATER_Y - 0.03), arc(i + 1, 1, z), arc(i, 1, z)], SLOT.STONE, radial(i), [0.6, 0.6, 1, 1]);
       }
+      if (bridge && STYLE_V2) parapetSweep(T, ARC_N, (i, u, h) => arc(i, rp + u * pw, zt(i) + h * PARAPET_H), (i) => radial(Math.min(i, ARC_N - 1)), pw * QUAD);
       if (bridge && STYLE_V2) {
         // Arch under a bend or a dead end: one arch over the whole quarter circle (springing at the water at both ends, where the straight arches of the
         // neighbouring cells end too), a voussoir ring on the outer face and a conical soffit up to the vertex.
@@ -178,9 +227,10 @@ export function groundTemplate(s: States, lines = 0, apron = 0): Template {
         const rad = (j: number): V3 => { const th = (Math.PI / 2) * ((j + 0.5) / CORNER_N); return [dS[0] * Math.cos(th) + dT[0] * Math.sin(th), dS[1] * Math.cos(th) + dT[1] * Math.sin(th), 0]; };
         for (let j = 0; j < CORNER_N; j++) {
           T.face([P3(j, 1, low(j)), P3(j + 1, 1, low(j + 1)), pt(...at(j + 1, 1), z), pt(...at(j, 1), z)], SLOT.STONE, radial(j), [0.7, 0.7, 1, 1]);
-          const sh = j % 2 ? 0.82 : 1.3;
-          T.face([P3(j, 1 + RING_OUT, low(j)), P3(j + 1, 1 + RING_OUT, low(j + 1)), P3(j + 1, 1 + RING_OUT, Math.min(low(j + 1) + RING_W, z)), P3(j, 1 + RING_OUT, Math.min(low(j) + RING_W, z))], SLOT.STONE, rad(j), [sh, sh, sh, sh]);
-          T.tri(P3(0, 0, crownAt(0)), P3(j, 1, low(j)), P3(j + 1, 1, low(j + 1)), SLOT.STONE, [0, 0, -1], [0.6, 0.5, 0.5]);
+          const sh = 0.7 + 0.75 * rnd(j, 91), k = j === 0 || j === CORNER_N - 1 ? 1.4 : 1;
+          const along = (j2: number): V3 => { const th = (Math.PI / 2) * (j2 / CORNER_N); return [-dS[0] * Math.sin(th) + dT[0] * Math.cos(th), -dS[1] * Math.sin(th) + dT[1] * Math.cos(th), 0]; };
+          voussoir(T, (t, zz) => P3(t, 1, zz), (t, zz) => P3(t, 1 + RING_OUT, zz), j, j + 1, low(j), low(j + 1), Math.min(low(j) + RING_W * k, z), Math.min(low(j + 1) + RING_W * k, z), sh, rad(j), along(j + 0.5));
+          T.tri(P3(0, 0, crownAt(0)), P3(j, 1, low(j)), P3(j + 1, 1, low(j + 1)), SLOT.STONE, [0, 0, -1], [0.28, 0.62, 0.62]);
         }
       }
       continue;
@@ -207,23 +257,37 @@ export function groundTemplate(s: States, lines = 0, apron = 0): Template {
       if (bridge) {
         // Low parapet along the outer edge, and below it the fascia: a stone wall with an arch (crown at c = 0 over the vertex, springing at the water at c = 1).
         const pw = w * (PARAPET_W / SIDEWALK_M), top = st.z + PARAPET_H;
-        T.face([at(0, 1 - pw, top), at(1, 1 - pw, top), at(1, 1, top), at(0, 1, top)], SLOT.STONE, UP, [1.12, 1.12, 1.12, 1.12]);
-        T.face([at(0, 1 - pw, st.z), at(1, 1 - pw, st.z), at(1, 1 - pw, top), at(0, 1 - pw, top)], SLOT.STONE, neg(dd));
-        T.face([at(0, 1, st.z), at(1, 1, st.z), at(1, 1, top), at(0, 1, top)], SLOT.STONE, dd);
-        T.face([at(0, 1 - pw, st.z), at(0, 1, st.z), at(0, 1, top), at(0, 1 - pw, top)], SLOT.STONE, neg(dc));
-        T.face([at(1, 1 - pw, st.z), at(1, 1, st.z), at(1, 1, top), at(1, 1 - pw, top)], SLOT.STONE, dc);
+        if (STYLE_V2) parapetSweep(T, 1, (i, u, h) => at(i, 1 - pw + u * pw, st.z + h * PARAPET_H), () => dd, pw * QUAD, true);
+        else {
+          T.face([at(0, 1 - pw, top), at(1, 1 - pw, top), at(1, 1, top), at(0, 1, top)], SLOT.STONE, UP, [1.12, 1.12, 1.12, 1.12]);
+          T.face([at(0, 1 - pw, st.z), at(1, 1 - pw, st.z), at(1, 1 - pw, top), at(0, 1 - pw, top)], SLOT.STONE, neg(dd));
+          T.face([at(0, 1, st.z), at(1, 1, st.z), at(1, 1, top), at(0, 1, top)], SLOT.STONE, dd);
+          T.face([at(0, 1 - pw, st.z), at(0, 1, st.z), at(0, 1, top), at(0, 1 - pw, top)], SLOT.STONE, neg(dc));
+          T.face([at(1, 1 - pw, st.z), at(1, 1, st.z), at(1, 1, top), at(1, 1 - pw, top)], SLOT.STONE, dc);
+        }
         const rawAt = (c: number, d: number, z: number) => (isA ? raw(d, c, z) : raw(c, d, z));
         const zlow = (c: number) => { const crown = (isA ? lift(1, c) : lift(c, 1)) + ROAD_Z - SLAB_T - 0.01, zs = WATER_Y - 0.03; return zs + (crown - zs) * Math.sqrt(Math.max(0, 1 - c * c)); };
         const arch = (c: number): [V3, V3] => [rawAt(c, 1, zlow(c)), at(c, 1, st.z)];
         const N = STYLE_V2 ? 12 : 8;
         for (let i = 0; i < N; i++) {
           const [l0, h0] = arch(i / N), [l1, h1] = arch((i + 1) / N);
-          for (const dir of [dd, neg(dd)]) T.face([l0, l1, h1, h0], SLOT.STONE, dir, [0.7, 0.7, 1, 1]);
+          if (!STYLE_V2) for (const dir of [dd, neg(dd)]) T.face([l0, l1, h1, h0], SLOT.STONE, dir, [0.7, 0.7, 1, 1]);
+          else {
+            // Fascia in masonry courses (alternating tone, a dark joint between), lighter towards the deck, wet and dark at the water.
+            const NC = 5, lerpP = (a: V3, b: V3, f: number): V3 => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
+            for (let q = 0; q < NC; q++) {
+              const f0 = q / NC, fj = f0 + 0.14 / NC, f1 = (q + 1) / NC, tone = (q % 2 ? 0.95 : 1.06) * (0.62 + 0.4 * ((f0 + f1) / 2));
+              const quad = (fa: number, fb: number, sh: number, dir: V3) => T.face([lerpP(l0, h0, fa), lerpP(l1, h1, fa), lerpP(l1, h1, fb), lerpP(l0, h0, fb)], SLOT.STONE, dir, [sh, sh, sh, sh]);
+              quad(f0, fj, tone * 0.55, dd); quad(fj, f1, tone, dd); quad(f0, f1, 0.6, neg(dd));
+            }
+          }
           if (!STYLE_V2) continue;
-          // Voussoirs: alternating light and dark blocks in a ring proud of the fascia; soffit: the arch profile run across to the road's centre line.
-          const c0 = i / N, c1 = (i + 1) / N, sh = i % 2 ? 0.82 : 1.3, o = 1 + RING_OUT, top0 = Math.min(zlow(c0) + RING_W, st.z), top1 = Math.min(zlow(c1) + RING_W, st.z);
-          T.face([rawAt(c0, o, zlow(c0)), rawAt(c1, o, zlow(c1)), rawAt(c1, o, top1), rawAt(c0, o, top0)], SLOT.STONE, dd, [sh, sh, sh, sh]);
-          T.face([rawAt(c0, 1, zlow(c0)), rawAt(c1, 1, zlow(c1)), rawAt(c1, 0, zlow(c1)), rawAt(c0, 0, zlow(c0))], SLOT.STONE, [0, 0, -1], [0.55, 0.55, 0.45, 0.45]);
+          // Voussoirs: chunky bevelled stones standing proud of the fascia (the crown stone is bigger); soffit: the arch profile run across to the road's centre line, darker towards the middle.
+          const c0 = i / N, c1 = (i + 1) / N, sh = 0.7 + 0.75 * rnd(i + 7 * k, 93), kk = i === 0 ? 1.4 : 1, top0 = Math.min(zlow(c0) + RING_W * kk, st.z), top1 = Math.min(zlow(c1) + RING_W * kk, st.z);
+          const out: V3 = dd, alongC: V3 = isA ? dT : dS;
+          voussoir(T, (t, zz) => rawAt(t, 1, zz), (t, zz) => rawAt(t, 1 + RING_OUT, zz), c0, c1, zlow(c0), zlow(c1), top0, top1, sh, out, alongC);
+          const ds = [1, 0.66, 0.33, 0], dk = (d: number) => 0.28 + 0.5 * d;
+          for (let q = 0; q < 3; q++) T.face([rawAt(c0, ds[q]!, zlow(c0)), rawAt(c1, ds[q]!, zlow(c1)), rawAt(c1, ds[q + 1]!, zlow(c1)), rawAt(c0, ds[q + 1]!, zlow(c0))], SLOT.STONE, [0, 0, -1], [dk(ds[q]!), dk(ds[q]!), dk(ds[q + 1]!), dk(ds[q + 1]!)]);
         }
       }
     };
