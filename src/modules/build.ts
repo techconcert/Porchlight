@@ -1,5 +1,7 @@
 import { DOOR_H, DOOR_W, FLOOR_HEIGHT, GARAGE_H, GARAGE_W, QUAD, ROOF_RISE, SIDEWALK_W, WINDOW_H, WINDOW_SILL, WINDOW_W } from '../config';
 import type { States } from './select';
+import { C, Kit, mid, P, SLOT, Tris, type Template, type V3 } from './kit';
+import { roofCorner } from './roof';
 
 /**
  * Procedural modules, authored in a unit cell: X, Y span the quad (canonical corners
@@ -10,75 +12,11 @@ import type { States } from './select';
  * corner's share of the dual cell. "Arms" are the 4 half-lines from the cell centre to
  * the edge midpoints; they separate neighbouring quadrants and carry the walls.
  */
-export const SLOT = {
-  WALL: 0, // + canonical corner (0..3): wall colour of that corner's vertex
-  ROOF: 4, // + canonical corner (0..3)
-  TRIM: 8, GLASS: 9, DOOR: 10, SHUTTER: 11, CHIMNEY: 12, ROAD: 13, SIDEWALK: 14, CURB: 15,
-  /** Ground shade beside walls: vertex Z encodes occlusion (0.02 = none, 0.03 = full). */
-  SKIRT: 16, LINE: 17,
-  /** Window glass of a workplace (lights up and closes on its own schedule) and shop awning. */
-  SHOPGLASS: 18, AWNING: 19,
-  /** Garage door panel. */
-  GARAGE: 20,
-  /** Raised cream ribs on a garage door (kept when twisted quads drop other trim). */
-  RIB: 21,
-} as const;
+export { SLOT };
+export type { Template };
 
 const AO_Z = 0.2;
-
-export interface Template {
-  /** 3 vertices per triangle, xyz each. */
-  pos: Float32Array;
-  /** One slot per triangle. */
-  slot: Uint8Array;
-}
-
-type V3 = [number, number, number];
-const P: [number, number][] = [[0, 0], [1, 0], [1, 1], [0, 1]];
-const C: [number, number] = [0.5, 0.5];
-const mid = (i: number): [number, number] => [(P[i]![0] + P[(i + 1) % 4]![0]) / 2, (P[i]![1] + P[(i + 1) % 4]![1]) / 2];
 const UP: V3 = [0, 0, 1];
-
-class Tris {
-  pos: number[] = [];
-  slot: number[] = [];
-
-  /** Quad (any vertex order, planar) wound so its normal faces `dir`. */
-  face(pts: V3[], slot: number, dir: V3): void {
-    const [a, b, c, d] = pts as [V3, V3, V3, V3];
-    const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
-    const n = [u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!];
-    const flip = n[0]! * dir[0] + n[1]! * dir[1] + n[2]! * dir[2] < 0;
-    const order = flip ? [a, c, b, a, d, c] : [a, b, c, a, c, d];
-    for (const p of order) this.pos.push(p[0], p[1], p[2]);
-    this.slot.push(slot, slot);
-  }
-
-  tri(a: V3, b: V3, c: V3, slot: number, dir: V3): void {
-    this.face([a, b, c, c], slot, dir);
-    this.pos.length -= 9; // drop the degenerate second triangle
-    this.slot.length -= 1;
-  }
-
-  /** Axis-aligned box; skips the bottom (if on the floor) and the face looking along `skip`. */
-  box(lo: V3, hi: V3, slot: number, skip?: V3): void {
-    const [x0, y0, z0] = lo, [x1, y1, z1] = hi;
-    const f = (pts: V3[], dir: V3) => {
-      if (skip && dir[0] === skip[0] && dir[1] === skip[1] && dir[2] === skip[2]) return;
-      this.face(pts, slot, dir);
-    };
-    f([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], UP);
-    if (z0 > 0) f([[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0]], [0, 0, -1]);
-    f([[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], [0, -1, 0]);
-    f([[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], [0, 1, 0]);
-    f([[x0, y0, z0], [x0, y1, z0], [x0, y1, z1], [x0, y0, z1]], [-1, 0, 0]);
-    f([[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]], [1, 0, 0]);
-  }
-
-  done(): Template {
-    return { pos: Float32Array.from(this.pos), slot: Uint8Array.from(this.slot) };
-  }
-}
 
 /** What a wall carries: windows, the front door, or a garage door. `blind` walls (facing another building) get no opening at all. */
 export type Opening = 'window' | 'door' | 'garage' | 'blind';
@@ -169,19 +107,6 @@ function wall(T: Tris, arm: number, owner: number, other: number, variant: numbe
   }
 }
 
-/** Roof over quadrant k: dips to the eave at arms that border empty space, else stays at the ridge. */
-function roof(T: Tris, c: States, k: number): { pt: (s: number, t: number) => [number, number]; hAt: (s: number, t: number) => number } {
-  const A = P[k]!, Ma = mid(k), Mb = mid((k + 3) % 4);
-  const pt = (s: number, t: number): [number, number] => [A[0] + s * (Ma[0] - A[0]) + t * (Mb[0] - A[0]), A[1] + s * (Ma[1] - A[1]) + t * (Mb[1] - A[1])];
-  const wa = c[(k + 1) % 4] === 0, wb = c[(k + 3) % 4] === 0;
-  const hAt = (s: number, t: number) => ROOF_RISE * Math.min(wa ? 1 - s : 1, wb ? 1 - t : 1);
-  const v = (s: number, t: number, h: number): V3 => [...pt(s, t), h];
-  const [A3, B, Cc, D] = [v(0, 0, ROOF_RISE), v(1, 0, wa ? 0 : ROOF_RISE), v(1, 1, wa || wb || c[(k + 2) % 4] === 0 ? 0 : ROOF_RISE), v(0, 1, wb ? 0 : ROOF_RISE)];
-  T.tri(A3, B, Cc, SLOT.ROOF + k, UP);
-  T.tri(A3, Cc, D, SLOT.ROOF + k, UP);
-  return { pt, hAt };
-}
-
 export interface BuildingOpts {
   /** Canonical arm that holds the door, or -1. */
   doorArm?: number;
@@ -195,6 +120,12 @@ export interface BuildingOpts {
   ground?: boolean;
   /** Bit k set: canonical corner k belongs to a workplace (shop windows; shopfront and awning on the ground floor). */
   work?: number;
+  /** Detail level: false = shingles, stones and timber; true = simplified slabs with baked colour. */
+  lod?: boolean;
+  /** Stable jitter seed (0..15) from the cell position. */
+  seed?: number;
+  /** Roof gable ends (see `RoofCtx.gable`). */
+  gable?: number;
 }
 
 /** Building cell: walls where a full corner meets a lesser one, roofs over roof-level corners. */
@@ -208,12 +139,15 @@ export function buildingTemplate(c: States, variant: number, o: BuildingOpts = {
     if (a === 2 && b < 2) wall(T, i, i, (i + 1) % 4, variant, kind(i), ground, shop(i));
     else if (b === 2 && a < 2) wall(T, i, (i + 1) % 4, i, variant, kind(i), ground, shop((i + 1) % 4));
   }
+  const K = new Kit(T), gable = o.gable ?? 0, seed = o.seed ?? 0, lod = o.lod ?? false;
   for (let k = 0; k < 4; k++) {
     if (c[k] !== 1) continue;
-    const { pt, hAt } = roof(T, c, k);
-    if (k === chimney && (c[(k + 1) % 4] === 0 || c[(k + 3) % 4] === 0)) {
-      const [x, y] = pt(0.38, 0.38), r = 0.045;
-      T.box([x - r, y - r, hAt(0.38, 0.38) - 0.06], [x + r, y + r, ROOF_RISE + 0.1], SLOT.CHIMNEY);
+    const eaveS = c[(k + 1) % 4] === 0 && !((gable >> k) & 1), arm = eaveS ? k : (k + 3) % 4;
+    const hasChimney = k === chimney && (c[(k + 1) % 4] === 0 || c[(k + 3) % 4] === 0);
+    const r = roofCorner(K, c, k, { lod, seed, gable, blind, chimney: hasChimney }, ((blind >> arm) & 1) === 1);
+    if (hasChimney) {
+      const [x, y] = r.xy(0.38, 0.38), cx = x / QUAD, cy = y / QUAD, rr = 0.045;
+      T.box([cx - rr, cy - rr, r.hf(0.38, 0.38) - 0.08], [cx + rr, cy + rr, ROOF_RISE + 0.1], SLOT.CHIMNEY);
     }
   }
   return T.done();

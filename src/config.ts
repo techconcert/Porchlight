@@ -41,7 +41,9 @@ export const RELAX_ITERATIONS = 200;
 /** World height of one floor (2.6 P: door 1.3 P is half a storey, chunky). */
 export const FLOOR_HEIGHT = 2.6 * P;
 /** Roof rise above the top floor, in floors. Shared by every roof piece so neighbours always meet. */
-export const ROOF_RISE = 0.75;
+export const ROOF_RISE = 1.05;
+/** Chunks whose centre is farther than this from the camera draw their simplified (slab) copy. */
+export const LOD_DISTANCE = 16;
 /** Render chunk edge length in world units (one merged mesh per chunk). */
 export const CHUNK_SIZE = 7;
 
@@ -73,7 +75,9 @@ export const PALETTE = {
   gridLine: 0xb4be8e,
   hover: 0xffb86b,
   walls: [0xe9a57a, 0xf0c27b, 0xd98c7a, 0xa9c4a0],
-  roofs: [0xb5573f, 0x6b5b73],
+  roofs: [0x6c82ba, 0x6076b0, 0x7a8ec4],
+  timber: 0xd99552,
+  stone: 0x8f9db3,
   trim: 0xf6ecd9,
   glass: 0x5d6b7a,
   door: 0x8a5a44,

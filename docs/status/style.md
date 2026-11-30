@@ -1,0 +1,4 @@
+2026-11-30 06:14:30 start: read docs and code, baseline check
+2026-11-30 06:25:06 stage 1: roofs+LOD code written (kit.ts, roof.ts), tests pass; running first shots
+2026-11-30 06:27:36 stage 1: continuity test + flare fix pass; running style shots then npm run shots (est 3-8 min)
+2026-11-30 06:31:22 stage 1 done: shingled roofs, flare/sag, ridge+hip caps, fascia, gables (lone houses), dormers, chunk LOD; dense 243k tris, 112 calls, 6.8ms/frame (software GL); committing

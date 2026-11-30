@@ -91,6 +91,7 @@ view.renderer.setAnimationLoop((now) => {
   refreshClock();
   view.controls.update();
   view.followCamera();
+  town.setCamera(view.camera.position.x, view.camera.position.y, view.camera.position.z);
   town.update(now);
   // Graphs rebuild once per frame at most, after any edits.
   if (data.update()) {

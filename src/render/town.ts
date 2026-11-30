@@ -6,20 +6,20 @@ import { pickModule, type States } from '../modules/select';
 import { hash } from '../grid/rng';
 import { vertexNeighbors } from '../grid/grid';
 import { deriveBuildings, facesBuilding, type Building } from '../town/buildings';
-import { CHUNK_SIZE, FLOOR_HEIGHT, PALETTE, ROOF_RISE } from '../config';
+import { CHUNK_SIZE, FLOOR_HEIGHT, LOD_DISTANCE, PALETTE } from '../config';
 import { meadowColor } from './meadow';
 
 /** `lit` per vertex: 0 for most surfaces; window glass carries a switch-on threshold (negative for workplaces). */
 /** `bid`: building id of the cell (index into the home-occupied texture). */
 interface Geo { pos: number[]; nor: number[]; col: number[]; lit: number[]; bid: number[] }
 const newGeo = (): Geo => ({ pos: [], nor: [], col: [], lit: [], bid: [] });
-interface Chunk { quads: number[]; mesh: Mesh | null; dirty: boolean }
+interface Chunk { quads: number[]; mesh: Mesh | null; lod: Mesh | null; dirty: boolean; far: boolean }
 interface Anim { mesh: Mesh; t0: number; dur: number; add: boolean; cells: number[] }
 
 const rgb = (hex: number) => new Color(hex).toArray() as [number, number, number];
 const FIXED: Record<number, [number, number, number]> = {
   [SLOT.TRIM]: rgb(PALETTE.trim), [SLOT.GLASS]: rgb(PALETTE.glass), [SLOT.SHOPGLASS]: rgb(PALETTE.glass), [SLOT.AWNING]: rgb(PALETTE.awning), [SLOT.DOOR]: rgb(PALETTE.door),
-  [SLOT.SHUTTER]: rgb(PALETTE.shutter), [SLOT.CHIMNEY]: rgb(PALETTE.chimney), [SLOT.ROAD]: rgb(PALETTE.road),
+  [SLOT.SHUTTER]: rgb(PALETTE.shutter), [SLOT.TIMBER]: rgb(PALETTE.timber), [SLOT.STONE]: rgb(PALETTE.stone), [SLOT.CHIMNEY]: rgb(PALETTE.chimney), [SLOT.ROAD]: rgb(PALETTE.road),
   [SLOT.GARAGE]: rgb(PALETTE.garage), [SLOT.RIB]: rgb(PALETTE.trim), [SLOT.SIDEWALK]: rgb(PALETTE.sidewalk), [SLOT.CURB]: rgb(PALETTE.curb), [SLOT.LINE]: rgb(PALETTE.line),
 };
 
@@ -46,6 +46,9 @@ export class Town {
   private readonly wallRgb: [number, number, number][];
   private readonly roofs = PALETTE.roofs.map(rgb);
   private readonly vertexNeighbors: number[][];
+  /** Neighbours of each vertex in angular order (used to pick a gable axis). */
+  private readonly ring: number[][];
+  private camera = { x: 0, y: 0, z: 0 };
   /** Connected building (lowest vertex id) per vertex, or -1. */
   private comp: Int32Array;
   /** Derived buildings; `version` counts rebuilds so the data layer knows when to refresh its graphs. */
@@ -92,7 +95,7 @@ export class Town {
       const key = `${Math.floor(cx / CHUNK_SIZE)},${Math.floor(cy / CHUNK_SIZE)}`;
       let c = byKey.get(key);
       if (!c) {
-        c = { quads: [], mesh: null, dirty: false };
+        c = { quads: [], mesh: null, lod: null, dirty: false, far: false };
         byKey.set(key, c);
         this.chunks.push(c);
       }
@@ -102,6 +105,8 @@ export class Town {
     const walls = PALETTE.walls.map(rgb);
     this.wallRgb = Array.from({ length: grid.vertexCount }, (_, v) => walls[hash(v, 1) % walls.length]!);
     this.vertexNeighbors = vertexNeighbors(grid);
+    const gp = grid.positions;
+    this.ring = this.vertexNeighbors.map((ns, v) => [...ns].sort((a, b) => Math.atan2(gp[a * 2 + 1]! - gp[v * 2 + 1]!, gp[a * 2]! - gp[v * 2]!) - Math.atan2(gp[b * 2 + 1]! - gp[v * 2 + 1]!, gp[b * 2]! - gp[v * 2]!)));
     this.workplace = new Uint8Array(grid.vertexCount);
     this.comp = new Int32Array(grid.vertexCount).fill(-1);
   }
@@ -202,6 +207,22 @@ export class Town {
     return m;
   }
 
+  /**
+   * Gable ends of the roof corners of a cell (see RoofCtx.gable): a lone house vertex (degree 4, no building
+   * neighbour) in one case of three has a gable roof whose ridge runs through two opposite neighbours, which get gable ends.
+   */
+  private gableMask(vid: number[]): number {
+    let m = 0;
+    for (let k = 0; k < 4; k++) {
+      const v = vid[k]!, ring = this.ring[v]!;
+      if (ring.length !== 4 || hash(v, 5) % 3 !== 0 || ring.some((n) => this.comp[n]! >= 0)) continue;
+      const axis = hash(v, 6) & 1, ends = [ring[axis]!, ring[axis + 2]!];
+      if (ends.includes(vid[(k + 1) % 4]!)) m |= 1 << k;
+      if (ends.includes(vid[(k + 3) % 4]!)) m |= 1 << (4 + k);
+    }
+    return m;
+  }
+
   private roofRgb(v: number): [number, number, number] {
     const c = this.comp[v]!;
     return this.roofs[c < 0 ? 0 : hash(c, 7) % this.roofs.length]!;
@@ -222,7 +243,7 @@ export class Town {
   }
 
   /** Append the geometry of one cell. Returns false if the cell is empty. */
-  private appendCell(q: number, slot: number, g: Geo): boolean {
+  private appendCell(q: number, slot: number, g: Geo, lod = false): boolean {
     const st = this.states(q, slot);
     if (!(st[0] | st[1] | st[2] | st[3])) return false;
     const pick = pickModule(st);
@@ -252,8 +273,9 @@ export class Town {
       const ground = slot === 1;
       const work = vid.reduce((m, v, k) => m | (this.workplace[v] ? 1 << k : 0), 0);
       const blind = this.blindArms(vid, pick.canon, level);
-      key = `b${pick.kind}:${variant}:${doorArm}:${garageArm}:${blind}:${chimney}:${ground ? 1 : 0}:${work}`;
-      make = () => buildingTemplate(pick.canon, variant, { doorArm, garageArm, blind, chimney, ground, work });
+      const seed = (h >>> 5) % 16, gable = this.gableMask(vid);
+      key = `b${pick.kind}:${variant}:${doorArm}:${garageArm}:${blind}:${chimney}:${ground ? 1 : 0}:${work}:${seed}:${gable}:${lod ? 1 : 0}`;
+      make = () => buildingTemplate(pick.canon, variant, { doorArm, garageArm, blind, chimney, ground, work, seed, gable, lod });
     }
     let tpl = this.cache.get(key);
     if (!tpl) {
@@ -289,17 +311,19 @@ export class Town {
       const lit = s === SLOT.GLASS || s === SLOT.SHOPGLASS ? (s === SLOT.GLASS ? 1 : -1) * (0.1 + 0.9 * ((hash(cell, i >> 1) % 1000) / 1000)) : 0;
       const base = s < 4 ? this.wallRgb[vid[s]!]! : roof ? this.roofRgb(vid[s - 4]!) : skirt ? null : FIXED[s]!;
       for (let j = 0; j < 3; j++) {
-        // Baked ambient occlusion (warm, not grey): wall bases, the ground beside them, roof eaves.
+        // Baked ambient occlusion (warm, not grey): wall bases, the ground beside them; roofs and parts carry their own in `shade`.
         let occl = 0;
         const c = base ?? meadowColor(p[j * 3]!, p[j * 3 + 2]!, tmp).toArray();
         if (skirt) occl = 0.7 * Math.min(1, Math.max(0, (zs[j]! - 0.02) / 0.01));
-        else if (roof) occl = 0.3 * (1 - zs[j]! / ROOF_RISE);
-        else if (slot === 1 && s !== SLOT.ROAD) occl = 0.85 * Math.max(0, 1 - zs[j]! / AO_Z);
+        else if (slot === 1 && s !== SLOT.ROAD && !roof) occl = 0.85 * Math.max(0, 1 - zs[j]! / AO_Z);
+        const sh = tpl.shade[i * 3 + (j === 0 ? 0 : pick.mirror ? 3 - j : j)]!;
+        occl += Math.max(0, 1 - sh);
+        const lighter = Math.max(1, sh);
         g.pos.push(p[j * 3]!, p[j * 3 + 1]!, p[j * 3 + 2]!);
         g.nor.push(nx, ny, nz);
         g.lit.push(lit);
         g.bid.push(bid);
-        g.col.push(c[0]! * (1 - 0.2 * occl), c[1]! * (1 - 0.27 * occl), c[2]! * (1 - 0.34 * occl));
+        g.col.push(Math.min(1, c[0]! * lighter) * (1 - 0.2 * occl), Math.min(1, c[1]! * lighter) * (1 - 0.27 * occl), Math.min(1, c[2]! * lighter) * (1 - 0.34 * occl));
       }
     }
     return true;
@@ -324,7 +348,7 @@ export class Town {
 
   private rebuild(c: Chunk): void {
     c.dirty = false;
-    const g = newGeo();
+    const g = newGeo(), gl = newGeo();
     for (const q of c.quads) {
       let maxH = 0, any = false;
       for (let k = 0; k < 4; k++) {
@@ -333,14 +357,36 @@ export class Town {
         any ||= this.occ.ground(v) !== 0;
       }
       if (!any) continue;
-      for (let s = 0; s <= maxH + 1; s++) if (!this.excluded.has(q * this.slots + s)) this.appendCell(q, s, g);
+      for (let s = 0; s <= maxH + 1; s++) {
+        if (this.excluded.has(q * this.slots + s)) continue;
+        this.appendCell(q, s, g);
+        this.appendCell(q, s, gl, true);
+      }
     }
-    if (c.mesh) {
-      this.group.remove(c.mesh);
-      c.mesh.geometry.dispose();
-    }
+    for (const m of [c.mesh, c.lod]) if (m) { this.group.remove(m); m.geometry.dispose(); }
     c.mesh = this.toMesh(g);
-    if (c.mesh) this.group.add(c.mesh);
+    c.lod = this.toMesh(gl);
+    if (c.mesh) {
+      c.mesh.raycast = () => {}; // picking uses the light copy
+      this.group.add(c.mesh);
+    }
+    if (c.lod) this.group.add(c.lod);
+    this.applyLod(c);
+  }
+
+  /** Camera position, for the distance LOD. */
+  setCamera(x: number, y: number, z: number): void {
+    this.camera.x = x; this.camera.y = y; this.camera.z = z;
+  }
+
+  /** Chunks beyond LOD_DISTANCE show the simplified copy (10% hysteresis). */
+  private applyLod(c: Chunk): void {
+    if (!c.mesh || !c.lod) return;
+    const s = c.lod.geometry.boundingSphere!, p = c.lod.position;
+    const d = Math.hypot(s.center.x + p.x - this.camera.x, s.center.y + p.y - this.camera.y, s.center.z + p.z - this.camera.z) - s.radius * 0.5;
+    c.far = d > LOD_DISTANCE * (c.far ? 0.9 : 1.1);
+    c.mesh.visible = !c.far;
+    c.lod.visible = c.far;
   }
 
   /** Mark everything for rebuild (after bulk changes to occupancy). */
@@ -416,6 +462,9 @@ export class Town {
       if (t >= 1) this.endAnim(i);
       else a.mesh.scale.setScalar(Math.max(0.001, a.add ? easeOutBack(t) : 1 - t * t));
     }
-    for (const c of this.chunks) if (c.dirty) this.rebuild(c);
+    for (const c of this.chunks) {
+      if (c.dirty) this.rebuild(c);
+      else this.applyLod(c);
+    }
   }
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildingTemplate, groundTemplate, SLOT } from './build';
+import { roofSurface } from './roof';
 import { canonicalKinds, pickModule, selectBuilding, statesOf, type States } from './select';
 
 const all81 = Array.from({ length: 81 }, (_, c) => statesOf(c));
@@ -44,5 +45,22 @@ describe('module selection', () => {
     expect(doorTris([2, 0, 0, 0], 0)).toBe(2);
     expect(doorTris([2, 0, 0, 0], -1)).toBe(0);
     expect(doorTris([2, 2, 2, 2], 0)).toBe(0);
+  });
+  it('roof corners meet exactly across every shared border (no gaps between merged cells)', () => {
+    for (const s of all81) {
+      for (let k = 0; k < 4; k++) {
+        const k1 = (k + 1) % 4;
+        if (s[k] !== 1 || s[k1] !== 1) continue;
+        const a = roofSurface(s, k, 0), b = roofSurface(s, k1, 0);
+        // The shared arm: s = 1 of corner k, t = 1 of corner k+1, both parametrised from the edge midpoint to the centre.
+        for (let u = 0; u <= 1.0001; u += 0.25) expect(a.h(1, u)).toBeCloseTo(b.h(u, 1), 9);
+      }
+    }
+  });
+  it('the simplified roof copy is far lighter than the detailed one', () => {
+    const s: States = [1, 0, 0, 0];
+    const full = buildingTemplate(s, 0, { seed: 3 }), lod = buildingTemplate(s, 0, { seed: 3, lod: true });
+    expect(lod.slot.length).toBeLessThan(full.slot.length / 3);
+    expect(full.shade.length).toBe(full.pos.length / 3);
   });
 });

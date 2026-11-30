@@ -1,0 +1,101 @@
+// Style shots: builds the village, saves docs/screenshots/style-s<N>-{overview,close}.png (N from argv) and prints renderer stats.
+// Run: node e2e/style-shots.mjs 1   (add "dense" as a second argument for the full-town perf run)
+import { chromium } from 'playwright-core';
+import { createServer } from 'vite';
+
+const N = process.argv[2] ?? '1';
+const dense = process.argv[3] === 'dense';
+const server = await createServer({ server: { port: 5199 }, logLevel: 'silent' });
+await server.listen();
+const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const page = await browser.newPage({ viewport: { width: 1400, height: 880 }, deviceScaleFactor: 2 });
+const errors = [];
+page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+page.on('pageerror', (e) => errors.push(String(e)));
+await page.goto('http://localhost:5199/');
+await page.waitForFunction(() => window.porchlight);
+const wait = (ms) => page.waitForTimeout(ms);
+const S = await page.evaluate(() => window.porchlight.config.LATTICE_EDGE / 2);
+const OUT = 'docs/screenshots/';
+// Build: a road with a bend and a T-junction, houses of varied heights beside it.
+await page.evaluate(() => {
+  const { grid, occ, edit, config } = window.porchlight;
+  const S = config.LATTICE_EDGE / 2; // the scene is built in units of the old 1.0 quad
+  const adj = Array.from({ length: grid.vertexCount }, () => new Set());
+  for (let q = 0; q < grid.quadCount; q++) for (let k = 0; k < 4; k++) {
+    const a = grid.quads[q * 4 + k], b = grid.quads[q * 4 + (k + 1) % 4];
+    adj[a].add(b); adj[b].add(a);
+  }
+  const near = (x, y) => { let best = -1, d = 1e9; for (let v = 0; v < grid.vertexCount; v++) { if (grid.boundary[v]) continue; const e = Math.hypot(grid.positions[v * 2] - x, grid.positions[v * 2 + 1] - y); if (e < d) { d = e; best = v; } } return best; };
+  const path = (from, to) => { const prev = new Map([[from, -1]]); const queue = [from]; while (queue.length) { const v = queue.shift(); if (v === to) break; for (const n of adj[v]) if (!prev.has(n) && !grid.boundary[n]) { prev.set(n, v); queue.push(n); } } const out = []; for (let v = to; v !== -1; v = prev.get(v)) out.push(v); return out; };
+  // A crossroads at the centre, a loop (west rectangle), a T-junction where the loop meets the north street, and dead ends.
+  const road = new Set([...path(near(-8 * S, 0), near(0, 0)), ...path(near(0, 0), near(8 * S, 0)), ...path(near(0, -7 * S), near(0, 0)), ...path(near(0, 0), near(0, 7 * S)), ...path(near(-8 * S, 0), near(-8 * S, 6 * S)), ...path(near(-8 * S, 6 * S), near(0, 6 * S))]);
+  const add = (v, mode) => edit(v, 'add', () => mode === 'road' ? occ.addRoad(v) : occ.addHouse(v, mode === 'shop'));
+  for (const v of road) add(v, 'road');
+  const side = new Set();
+  for (const r of road) for (const n of adj[r]) if (!road.has(n) && !grid.boundary[n]) side.add(n);
+  let i = 0;
+  for (const v of [...side].sort((a, b) => a - b)) {
+    if (i++ % 7 === 6) continue;
+    const floors = 1 + ((v * 7) % 2);
+    // Every fifth building vertex is a shop (the whole connected building becomes a workplace).
+    for (let f = 0; f < floors; f++) add(v, i % 5 === 0 ? 'shop' : 'house');
+  }
+  // A 2x2-ish block further out.
+  const c = near(-4 * S, 6 * S);
+  for (const v of [c, ...adj[c]].slice(0, 5)) if (!grid.boundary[v]) for (let f = 0; f < 2; f++) add(v, 'house');
+  window.__road = [...road];
+});
+await wait(900);
+const stats = () => page.evaluate(() => { const i = window.porchlight.renderer.info; return { calls: i.render.calls, triangles: i.render.triangles }; });
+const view = (pos, target) => page.evaluate(([p, t]) => { const { view } = window.porchlight; view.setHover(-1, 0); view.controls.minDistance = 0.3; view.camera.position.set(...p); view.controls.target.set(...t); view.controls.update(); }, [pos, target]);
+const at = (hour) => page.evaluate((h) => { const { clock } = window.porchlight; clock.speed = 0; clock.hour = h; }, hour);
+await at(12);
+await view([17 * S, 11 * S, 22 * S], [0, 0, 0]);
+await wait(700);
+await page.screenshot({ path: OUT + `style-s${N}-overview.png` });
+console.log('overview', await stats());
+// A mid-distance view (detail chunks) and the street-level close-up behind a walker.
+await view([6 * S, 3.2 * S, 8 * S], [0, 0, 0]);
+await wait(500);
+await page.screenshot({ path: OUT + `style-s${N}-mid.png` });
+console.log('mid', await stats());
+// Close on a dormer: the roof under the right-hand dormers of the mid view.
+const dv = await page.evaluate(([x, y]) => { const { pick, grid, occ } = window.porchlight; const v = pick(x, y); return v < 0 ? null : { x: grid.positions[v * 2], z: -grid.positions[v * 2 + 1], y: occ.floors(v) * 0.65 }; }, [1105, 500]);
+if (dv) {
+  await view([dv.x + 1.6, dv.y + 1.3, dv.z + 2.2], [dv.x, dv.y + 0.2, dv.z]);
+  await wait(500);
+  await page.screenshot({ path: OUT + `style-s${N}-dormer.png` });
+}
+await page.evaluate(() => { const { clock, peds } = window.porchlight; peds.reset(6.5); clock.hour = 6.5; clock.speed = 4; });
+await page.waitForFunction(() => { const { peds, clock } = window.porchlight; return clock.hour > 7.2 && clock.hour < 10 && peds.counts().walking >= 3; }, null, { timeout: 90000 });
+await page.evaluate(() => { window.porchlight.clock.speed = 0; });
+const spot = await page.evaluate(() => {
+  const ws = [...window.porchlight.peds.walkers.values()].filter((w) => w.state === 'walk' && w.sc > 0.9);
+  let best = null, n = -1;
+  for (const w of ws) { const c = ws.filter((o) => Math.hypot(o.x - w.x, o.y - w.y) < 2.5).length; if (c > n) { n = c; best = w; } }
+  return best && { x: best.x, z: -best.y, dx: best.dx, dz: -best.dy };
+});
+await view([spot.x - spot.dx * 1.6 - spot.dz * 0.5, 0.55, spot.z - spot.dz * 1.6 + spot.dx * 0.5], [spot.x + spot.dx * 0.4, 0.22, spot.z + spot.dz * 0.4]);
+await wait(400);
+await page.screenshot({ path: OUT + `style-s${N}-close.png` });
+console.log('close', await stats());
+// A row of lone cottages in the open meadow, to judge the parts (roofs, gables, dormers, walls) up close.
+await page.evaluate((S) => {
+  const { grid, occ, edit } = window.porchlight;
+  const near = (x, y) => { let best = -1, d = 1e9; for (let v = 0; v < grid.vertexCount; v++) { if (grid.boundary[v]) continue; const e = Math.hypot(grid.positions[v * 2] - x, grid.positions[v * 2 + 1] - y); if (e < d) { d = e; best = v; } } return best; };
+  [-4, -2, 0, 2, 4].forEach((i, n) => { const v = near(i * S, -10.5 * S); for (let f = 0; f < 1 + (n % 2); f++) edit(v, 'add', () => occ.addHouse(v, false)); });
+}, S);
+await at(12);
+await wait(900);
+await view([0.5 * S, 3.0, 10.5 * S + 7], [0, 0.7, 10.5 * S]);
+await wait(500);
+await page.screenshot({ path: OUT + `style-s${N}-cottages.png` });
+await view([2.6, 1.7, 10.5 * S + 3.3], [0, 0.95, 10.5 * S]);
+await wait(500);
+await page.screenshot({ path: OUT + `style-s${N}-cottage-close.png` });
+await view([17 * S, 11 * S, 22 * S], [0, 0, 0]);
+await wait(300);
+console.log('errors', errors);
+await browser.close();
+await server.close();
