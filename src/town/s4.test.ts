@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildGrid, vertexNeighbors } from '../grid/grid';
 import { GRID_RADIUS, GRID_SEED, LATTICE_EDGE, RELAX_ITERATIONS, STYLE_V2 } from '../config';
 import { hash } from '../grid/rng';
+import { buildingTemplate, SLOT } from '../modules/build';
 import { roofSurface } from '../modules/roof';
 import { angularRing, makeRoofs } from './roofs';
 
@@ -83,5 +84,12 @@ describe.runIf(STYLE_V2)('S4 roof plan (STYLE_V2)', () => {
     expect(S.h(1, 0)).toBeGreaterThan(S.h(0, 0) * 1.9);
     expect(S.h(1, 0)).toBeGreaterThan(0.25);
     expect(S.h(1, 0)).toBeLessThan(0.65 * 0.9);
+  });
+  it('a gable end gets timber framing, and a glowing window when its edge rolled one (the lean-to is gone)', () => {
+    const make = (gw: number) => buildingTemplate([1, 0, 0, 0], 0, { gable: 1, gw, seed: 1, rise: [1, 1, 1, 1] });
+    const count = (t: ReturnType<typeof make>, slot: number) => t.slot.filter((s) => s === slot).length;
+    const none = make(0);
+    for (const w of [1, 2]) expect(count(make(w), SLOT.GLASS)).toBeGreaterThan(count(none, SLOT.GLASS));
+    expect(count(none, SLOT.TIMBER)).toBeGreaterThan(count(buildingTemplate([1, 0, 0, 0], 0, { gable: 0, seed: 1, rise: [1, 1, 1, 1] }), SLOT.TIMBER));
   });
 });

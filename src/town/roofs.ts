@@ -12,6 +12,9 @@ import { STYLE_V2 } from '../config';
  * wall steps above the roof edge and carries the chimney; 1 in 5 steep), ridge (interior of a straight run: the ridge follows
  * the run and so bends with the relaxed grid), hip (everything else).
  */
+/** Off by decision (terrace rule, issue #8); the surface code in modules/roof.ts is kept for a later, rule-compatible use. */
+const LEAN_TO = false;
+
 export type RoofKind = 'hip' | 'gable' | 'ridge' | 'row' | 'cone' | 'hall' | 'lean';
 /** Building archetypes of the STYLE_V2 kit (docs/specs/art-direction.md 6.1): A cottage, B tall townhouse, D long hall. */
 export type Archetype = 'A' | 'B' | 'D';
@@ -169,8 +172,8 @@ export function makeRoofs(ring: number[][], floors: (v: number) => number, force
     const far = [...deck].filter((v) => !strip.has(v) && section(v, () => true).length > 2).sort((a, b) => (dist.get(b) ?? 99) - (dist.get(a) ?? 99) || b - a);
     while (deck.size > DECK_CAP * comp.length && far.length) deck.delete(far.shift()!);
     for (const v of comp) decks.set(v, deck.has(v));
-    // STYLE_V2: a lone lower vertex against ONE taller wall (annex) may be a hipped lean-to instead of a terrace: the roof rises towards the wall (spec 2.1).
-    if (STYLE_V2 && force === undefined) for (const v of comp) {
+    // Lean-to (a lone annex whose roof rises towards ONE taller wall) is OFF: it breaks the terrace rule (issue #8, user): a lower roof meeting a taller wall is a terrace.
+    if (LEAN_TO && STYLE_V2 && force === undefined) for (const v of comp) {
       if (!deck.has(v) || ring[v]!.length !== 4) continue;
       const nb = ring[v]!;
       if (nb.filter((n) => floors(n) > floors(v)).length === 1 && nb.every((n) => floors(n) > floors(v) || floors(n) === 0) && unit(v, 300) < 0.45) { decks.set(v, false); leans.add(v); }

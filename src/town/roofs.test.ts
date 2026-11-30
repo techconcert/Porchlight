@@ -127,8 +127,9 @@ describe('roof plan', () => {
         }
       }
     }
-    // STYLE_V2 adds the lean-to (a lone annex against one taller wall) and the wide hall (2 x m ladders).
-    expect([...kinds].filter((k) => k !== 'lean' && k !== 'hall').sort()).toEqual(['cone', 'gable', 'hip', 'ridge']);
+    // STYLE_V2 adds the wide hall (2 x m ladders).
+    expect(kinds.has('lean')).toBe(false); // the lean-to is off (terrace rule, #8)
+    expect([...kinds].filter((k) => k !== 'hall').sort()).toEqual(['cone', 'gable', 'hip', 'ridge']);
     expect(shoulders).toBeGreaterThan(0);
   });
 

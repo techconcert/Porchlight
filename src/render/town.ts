@@ -402,7 +402,7 @@ export class Town {
         if (r.kind === 'cone') tower |= 1 << k;
       });
       // STYLE_V2 (S4): gambrel/mansard corners, half-hip ends, wide-hall ridge borders, cupola, dormer probability by archetype, porch over the front door.
-      let prof = 0, half = 0, wide = 0, cupola = -1, dormerP = 0.4, porch = false;
+      let prof = 0, half = 0, wide = 0, cupola = -1, dormerP = 0.4, porch = false, gw = 0;
       if (STYLE_V2) {
         vid.forEach((v, k) => {
           if (pick.canon[k] !== 1 || this.roofs_.terrace(v)) return;
@@ -412,6 +412,12 @@ export class Town {
           if (r.wide >= 0) { if (sN === r.wide) wide |= 1 << k; else if (tN === r.wide) wide |= 1 << (4 + k); }
           dormerP = r.arch === 'A' ? 0.55 : r.arch === 'B' ? 0.25 : 0.12;
         });
+        // Gable windows: decided per shared quad edge (the wall stands across it), so the two cells that draw halves agree.
+        for (let k = 0; k < 4; k++) for (const [bit, a, b] of [[k, vid[k]!, vid[(k + 1) % 4]!], [4 + k, vid[(k + 3) % 4]!, vid[k]!]] as const) {
+          if (!((gable >> bit) & 1)) continue;
+          const r = hash(Math.min(a, b), Math.max(a, b)) / 4294967296;
+          gw |= (r < 0.25 ? 1 : r < 0.5 ? 2 : 0) << (2 * bit);
+        }
         const cv2 = this.cupolas.get(cell);
         if (cv2 !== undefined) cupola = vid.indexOf(cv2);
         if (doorArm >= 0) { const own = pick.canon[doorArm] === 2 ? doorArm : (doorArm + 1) % 4; porch = this.roofs_.roof(vid[own]!).porch && !((work >> own) & 1); }
@@ -421,8 +427,8 @@ export class Town {
       const towerWalls = vid.reduce((m, v, k) => m | (pick.canon[k] === 2 && this.roofs_.roof(v).kind === 'cone' ? 1 << k : 0), 0);
       if (chimney >= 0 && chimMode === 1) { const pv = this.roofs_.roof(vid[chimney]!).party; chimSide = pv.includes(vid[(chimney + 1) % 4]!) ? 0 : 1; }
       if (chimney >= 0 && chimMode === 2) chimSide = (gable >> chimney) & 1 ? 0 : 1;
-      key = `b${pick.kind}:${variant}:${doorArm}:${garageArm}:${blind}:${chimney}:${ground ? 1 : 0}:${work}:${seed}:${gable}:${terr}:${valley}:${shoulder}:${tower}:${finial}:${bands}:${towerWalls}:${chimMode}:${chimSide}:${rise.join(',')}:${shingle.join('')}:${prof}:${half}:${wide}:${cupola}:${dormerP}:${porch ? 1 : 0}:${lod ? 1 : 0}`;
-      make = () => buildingTemplate(pick.canon, variant, { doorArm, garageArm, blind, chimney, ground, work, seed, gable, terr, valley, shoulder, tower, finial, bands, towerWalls, chimMode, chimSide, rise, shingle, lod, prof, half, wide, cupola, dormerP, porch });
+      key = `b${pick.kind}:${variant}:${doorArm}:${garageArm}:${blind}:${chimney}:${ground ? 1 : 0}:${work}:${seed}:${gable}:${terr}:${valley}:${shoulder}:${tower}:${finial}:${bands}:${towerWalls}:${chimMode}:${chimSide}:${rise.join(',')}:${shingle.join('')}:${prof}:${half}:${wide}:${cupola}:${dormerP}:${porch ? 1 : 0}:${gw}:${lod ? 1 : 0}`;
+      make = () => buildingTemplate(pick.canon, variant, { doorArm, garageArm, blind, chimney, ground, work, seed, gable, terr, valley, shoulder, tower, finial, bands, towerWalls, chimMode, chimSide, rise, shingle, lod, prof, half, wide, cupola, dormerP, porch, gw });
     }
     let tpl = this.cache.get(key);
     if (!tpl) {

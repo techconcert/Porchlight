@@ -45,6 +45,8 @@ export interface RoofCtx {
   blind: number;
   /** This corner owns the building's chimney (no dormer). */
   chimney: boolean;
+  /** STYLE_V2: gable windows, 2 bits per gable slot (k for the s border, 4+k for the t border): 0 none, 1 diamond, 2 round. Chosen per shared edge so both halves agree. */
+  gw?: number;
   /** Bit k: the vertex of corner k is a terrace (a taller neighbour: flat cobble deck, never a slope). */
   terr: number;
   /** Bit k: s border of corner k is a valley (row gables: an eave at height 0 against the next house); bit 4+k: t border. */
@@ -336,6 +338,33 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
     for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) K.quad(node(i, j), node(i + 1, j), node(i + 1, j + 1), node(i, j + 1), slot, up, [nodeShade(i, j), nodeShade(i + 1, j), nodeShade(i + 1, j + 1), nodeShade(i, j + 1)]);
   }
 
+  /** STYLE_V2 gable end: king post, collar beam and a strut (half round timber sweeps), and a half diamond or round window (`win` 1 or 2, glows like the others) on the centre line. Each cell draws its half; the two meet at u = 0. */
+  const gableFrame = (edge: (u: number, ext?: number) => V3, dirOut: V3, win: number, valley: boolean) => {
+    const e0 = edge(0), e1 = edge(1), hw = Math.hypot(e1[0] - e0[0], e1[1] - e0[1]), H = e0[2];
+    if (hw < 0.2 || H < 0.2) return;
+    const ax: V3 = [(e1[0] - e0[0]) / hw, (e1[1] - e0[1]) / hw, 0];
+    let nn: V3 = [ax[1], -ax[0], 0]; if (nn[0] * dirOut[0] + nn[1] * dirOut[1] < 0) nn = [-nn[0], -nn[1], 0];
+    const W = (d: number, z: number, off = 0.006): V3 => [e0[0] + ax[0] * d + nn[0] * off, e0[1] + ax[1] * d + nn[1] * off, z];
+    // Height of the roof edge above the wall at distance d from the centre line (sampled: it is not always straight).
+    const ds: number[] = [], zs: number[] = [];
+    for (let i = 0; i <= 8; i++) { const p = edge(i / 8); ds.push(Math.hypot(p[0] - e0[0], p[1] - e0[1])); zs.push(p[2]); }
+    const zAt = (d: number) => { for (let i = 1; i <= 8; i++) if (d <= ds[i]!) return zs[i - 1]! + (zs[i]! - zs[i - 1]!) * clamp((d - ds[i - 1]!) / Math.max(1e-6, ds[i]! - ds[i - 1]!)); return zs[8]!; };
+    const dAt = (z: number) => { for (let i = 1; i <= 8; i++) if (zs[i]! <= z) return ds[i - 1]! + (ds[i]! - ds[i - 1]!) * clamp((zs[i - 1]! - z) / Math.max(1e-6, zs[i - 1]! - zs[i]!)); return ds[8]!; };
+    const sw = (pts: V3[], r = 0.013) => rollV2(K, pts, null, r, -0.1, Math.PI + 0.1, SLOT.TIMBER, (_i, phi) => 0.78 + 0.32 * Math.sin(phi), false, nn, 0);
+    sw([W(0, 0.02), W(0, H * 0.5), W(0, H - 0.07)], 0.016); // king post
+    const r = Math.min(0.1, 0.22 * H), zw = 0.5 * H;
+    if (win && !valley && zw + r < H - 0.04 && zAt(r) > zw + 0.02 && r > 0.04) {
+      // Window on the post: a half diamond or round (the post is its mullion), glowing like the other windows.
+      const pts: [number, number][] = win === 2 ? Array.from({ length: 7 }, (_, i) => [r * Math.sin((i / 6) * Math.PI), zw + r * Math.cos((i / 6) * Math.PI)] as [number, number]) : [[0, zw + r], [r, zw], [0, zw - r]];
+      for (let i = 0; i + 1 < pts.length; i++) K.tri(W(0, zw, 0.003), W(pts[i]![0], pts[i]![1], 0.003), W(pts[i + 1]![0], pts[i + 1]![1], 0.003), SLOT.GLASS, nn, 1, 0.9, 0.9);
+      sw(pts.map(([d, z]) => W(d, z, 0.008)), 0.012);
+      return;
+    }
+    // No window: a collar beam and a strut from its end down to the post foot.
+    const zc = 0.42 * H, dc = Math.max(0.05, dAt(zc + 0.06) - 0.03);
+    sw([W(0, zc), W(dc / 2, zc), W(dc, zc)]);
+    sw([W(dc - 0.01, zc - 0.01), W(dc / 2, zc / 2), W(0.02, 0.025)], 0.011);
+  };
   const gableWall = (alongS: boolean) => {
     // Vertical gable end on the dual border s = 1 (or t = 1): plaster up to the roof edge, with a rake board under the overhanging shingles.
     const n = 4, wallSlot = SLOT.WALL + k;
@@ -363,8 +392,9 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
         if (i === nb - 1) K.quad(b, lift(b, ha), inward(b, b[2] + ha), inward(b, b[2]), wallSlot, dir, [0.9, 1, 1, 0.9]);
       }
     }
+    
     if (o.lod) return;
-    if (alongS ? S.shS : S.shT) return;
+    if (alongS ? S.shS : S.shT) { if (NF) gableFrame(edge, dirOut, 0, true); return; }
     if (NF) {
       // V2: a rolled rim in the roof colour finishes the rake (below); under it a timber bargeboard follows the roof edge and curls out at the eave end.
       const ext = alongS ? tMax : sMax, nb = 8, off = 0.026, pts: V3[] = [];
@@ -372,6 +402,7 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
       const e = pts[nb]!, d = norm(sub(e, pts[nb - 1]!));
       pts.push([e[0] + d[0] * 0.02 + dirOut[0] * 0.03, e[1] + d[1] * 0.02 + dirOut[1] * 0.03, e[2] + d[2] * 0.02 - 0.004], [e[0] + d[0] * 0.025 + dirOut[0] * 0.055, e[1] + d[1] * 0.025 + dirOut[1] * 0.055, e[2] + 0.018]);
       rollV2(K, pts, null, 0.013, -0.1, Math.PI + 0.1, SLOT.TIMBER, (_i, phi) => 0.78 + 0.32 * Math.sin(phi), false, dirOut, 0);
+      gableFrame(edge, dirOut, ((o.gw ?? 0) >> (2 * (alongS ? k : 4 + k))) & 3, alongS ? S.valS : S.valT);
       return;
     }
     // Rake board: follows the roof edge from the apex down the slope and out to the eave overhang.

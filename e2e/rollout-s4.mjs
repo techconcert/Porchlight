@@ -54,6 +54,8 @@ const cam = async (name, x, y, floors, dist = 5.0, hour) => { const top = 0.65 *
 const first = (pred) => info.lone.find(pred);
 const targets = { 'cone': first((d) => d.kind === 'cone'), 'half': first((d) => d.half && d.kind === 'gable'), 'gambrel': first((d) => d.prof && d.kind === 'gable'), 'mansard': first((d) => d.prof && d.kind === 'hip'), 'cupola': first((d) => d.cupola), 'B': first((d) => d.arch === 'B' && !d.prof && d.kind === 'gable'), 'A': first((d) => d.arch === 'A' && d.kind === 'gable' && !d.half && !d.prof), 'D': first((d) => d.arch === 'D' && !d.cupola) };
 for (const [k, d] of Object.entries(targets)) if (d) await cam('t-' + k, d.x, d.y, d.floors);
+// gable close-ups (S5 carry-over): four angles round the first A gable and the first D
+for (const [nm, d] of [['A', targets.A], ['D', targets.D]]) if (d) for (const [i, [ax, az]] of [[1, 0], [-1, 0], [0, 1], [0, -1]].entries()) { const top = 0.65 * d.floors + 0.9; await shot(`gable-${nm}${i}`, [d.x + ax * 3.4, top + 0.5, -d.y + az * 3.4], [d.x, top, -d.y]); }
 const lean = info.pairs.find(([, u]) => u.kind === 'lean'); if (lean) await cam('t-lean', (lean[0].x + lean[1].x) / 2, (lean[0].y + lean[1].y) / 2, 2.2, 4.2);
 const hall = info.ladders.find((l) => l.some((d) => d.kind === 'hall')); if (hall) { const cx = hall.reduce((a, d) => a + d.x, 0) / hall.length, cy = hall.reduce((a, d) => a + d.y, 0) / hall.length; await cam('t-hall', cx, cy, 1.6, 5.2); }
 await shot('field', [info.S * 5, info.S * 5, info.S * 5], [0, 0, 0], 16.5);
