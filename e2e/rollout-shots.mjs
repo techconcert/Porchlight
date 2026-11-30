@@ -68,7 +68,7 @@ const sc = await page.evaluate(() => {
   const [v, r] = best, dx = P[r * 2] - P[v * 2], dy = P[r * 2 + 1] - P[v * 2 + 1], l = Math.hypot(dx, dy);
   return { x: P[v * 2], z: -P[v * 2 + 1], dx: dx / l, dz: -dy / l };
 });
-if (sc) { await shot('shop-close', [sc.x + sc.dx * 3.0, 0.7, sc.z + sc.dz * 3.0], [sc.x, 0.3, sc.z], 16.5); await shot('shop-night', [sc.x + sc.dx * 3.0, 0.7, sc.z + sc.dz * 3.0], [sc.x, 0.3, sc.z], 22.5); }
+if (sc) { const cp = [sc.x + sc.dx * 2.3 - sc.dz * 0.7, 0.7, sc.z + sc.dz * 2.3 + sc.dx * 0.7]; await shot('shop-close', cp, [sc.x, 0.3, sc.z], 16.5); await shot('shop-night', cp, [sc.x, 0.3, sc.z], 22.5); }
 
 if (!only || only.includes('river')) {
   await riverTown(page);

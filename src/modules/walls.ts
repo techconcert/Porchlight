@@ -414,16 +414,17 @@ function awningV2(K: Kit, Pt: PtFn, N3: V3, U3: V3, a0: number, a1: number, top:
 }
 const zl0 = (low: number) => low - 0.014;
 
-/** STYLE_V2 sign bracket: an iron arm and a small hanging sign (pillow boards on both faces with a red emblem). */
+/** STYLE_V2 sign: an iron arm out from the wall, and a small board hanging from its tip on a short rod, facing the street (pillow boards on both faces with a red emblem). */
 function signV2(K: Kit, Pt: PtFn, N3: V3, U3: V3, s: number, z: number, swp: SwpFn, id: number): void {
-  swp([Pt(s, 0, z), Pt(s, 0.1, z + 0.004), Pt(s, 0.18, z)], 0.007, SLOT.IRON);
-  swp([Pt(s, 0.02, z - 0.04), Pt(s, 0.1, z + 0.002)], 0.005, SLOT.IRON);
-  const c = Pt(s, 0.14, z - 0.062), neg = (v: V3): V3 => [-v[0], -v[1], -v[2]];
-  for (const o of [0.005, 0.0]) K.beam(Pt(s, 0.14 + (o ? 0.04 : -0.04), z - 0.003), Pt(s, 0.14 + (o ? 0.04 : -0.04), z - 0.02), N3, 0.006, 0.004, SLOT.IRON);
+  const oa = 0.13;
+  swp([Pt(s, 0, z), Pt(s, oa * 0.5, z + 0.006), Pt(s, oa, z)], 0.007, SLOT.IRON);
+  swp([Pt(s, 0.02, z - 0.045), Pt(s, oa * 0.5, z + 0.004)], 0.005, SLOT.IRON);
+  swp([Pt(s, oa, z - 0.002), Pt(s, oa, z - 0.03)], 0.004, SLOT.IRON);
+  const c = Pt(s, oa, z - 0.075), neg = (v: V3): V3 => [-v[0], -v[1], -v[2]];
   for (const f of [1, -1]) {
-    const nrm: V3 = f > 0 ? U3 : neg(U3), at: V3 = [c[0] + nrm[0] * 0.012, c[1] + nrm[1] * 0.012, c[2]];
-    dome(K, at, N3, nrm, 0.07, 0.05, 0.014, id + (f > 0 ? 1 : 2), 1.1, SLOT.TIMBER);
-    dome(K, [at[0] + nrm[0] * 0.012, at[1] + nrm[1] * 0.012, at[2]], N3, nrm, 0.022, 0.022, 0.008, id + 5, 1.1, SLOT.AWNING);
+    const nrm: V3 = f > 0 ? N3 : neg(N3), at: V3 = [c[0] + nrm[0] * 0.01, c[1] + nrm[1] * 0.01, c[2]];
+    dome(K, at, U3, nrm, 0.062, 0.046, 0.014, id + (f > 0 ? 1 : 2), 1.1, SLOT.TIMBER);
+    dome(K, [at[0] + nrm[0] * 0.012, at[1] + nrm[1] * 0.012, at[2]], U3, nrm, 0.024, 0.024, 0.008, id + 5, 1.1, SLOT.AWNING);
   }
 }
 

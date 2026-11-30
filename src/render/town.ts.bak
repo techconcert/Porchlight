@@ -1,0 +1,693 @@
+import { BufferGeometry, Color, DataTexture, Float32BufferAttribute, Group, NearestFilter, RedFormat, Mesh, MeshBasicMaterial, MeshLambertMaterial, DoubleSide, type Scene } from 'three';
+import type { Grid } from '../grid/grid';
+import type { Occupancy } from '../grid/occupancy';
+import { buildingTemplate, groundTemplate, SLOT, type Template } from '../modules/build';
+import { pickGround, pickModule, type States } from '../modules/select';
+import { hash } from '../grid/rng';
+import { vertexNeighbors } from '../grid/grid';
+import { deriveBuildings, facesBuilding, type Building } from '../town/buildings';
+import { CHIMNEY_GABLE_CHANCE, CHIMNEY_HIP_CHANCE, CHUNK_SIZE, FLOOR_HEIGHT, LOD_DISTANCE, PALETTE, QUAD, ROOF_COLOURS, STYLE_V2, WALL_FAMILIES } from '../config';
+import { assignColours, type BuildingInfo, type Colours } from '../town/palette';
+import { districtOf, shingleOfDistrict } from '../town/district';
+import { meadowColor, rimTone } from './meadow';
+import { angularRing, makeRoofs, type Roofs } from '../town/roofs';
+
+/** `lit` per vertex: 0 for most surfaces; window glass carries a switch-on threshold (negative for workplaces). */
+/** `bid`: building id of the cell (index into the home-occupied texture). */
+interface Geo { pos: number[]; nor: number[]; col: number[]; lit: number[]; bid: number[]; sm: number[] }
+const newGeo = (): Geo => ({ pos: [], nor: [], col: [], lit: [], bid: [], sm: [] });
+interface Chunk { quads: number[]; mesh: Mesh | null; lod: Mesh | null; dirty: boolean; far: boolean }
+interface Anim { mesh: Mesh; t0: number; dur: number; add: boolean; cells: number[] }
+
+const rgb = (hex: number) => new Color(hex).toArray() as [number, number, number];
+const FIXED: Record<number, [number, number, number]> = {
+  [SLOT.TRIM]: rgb(PALETTE.trim), [SLOT.GLASS]: rgb(PALETTE.glass), [SLOT.SHOPGLASS]: rgb(PALETTE.glass), [SLOT.AWNING]: rgb(PALETTE.awning), [SLOT.DOOR]: rgb(PALETTE.door),
+  [SLOT.SHUTTER]: rgb(PALETTE.shutter), [SLOT.TIMBER]: rgb(PALETTE.timber), [SLOT.IRON]: rgb(PALETTE.iron), [SLOT.STEP]: rgb(PALETTE.stone), [SLOT.STONE]: rgb(PALETTE.stone), [SLOT.CHIMNEY]: rgb(PALETTE.chimney), [SLOT.ROAD]: rgb(PALETTE.road),
+  [SLOT.GARAGE]: rgb(PALETTE.garage), [SLOT.RIB]: rgb(PALETTE.rib), [SLOT.SIDEWALK]: rgb(PALETTE.sidewalk), [SLOT.CURB]: rgb(PALETTE.curb), [SLOT.LINE]: rgb(PALETTE.line), [SLOT.WATER]: rgb(PALETTE.water), [SLOT.LEAF]: rgb(PALETTE.leaf), [SLOT.RAIL]: rgb(PALETTE.iron), [SLOT.BLOOM]: rgb(0xf08aa8), [SLOT.LAMP]: rgb(0xffcf80),
+};
+
+const tmp = new Color();
+const TWIST_LIMIT = 0.65;
+const AO_Z = 0.2;
+
+/**
+ * STYLE_V2 river colour from its depth d (vertex colour red, 1 mid-stream, 0 at the bank): shallow warm turquoise near the stone ledge with a pale foam line
+ * right at the bank, deep blue toward the middle.
+ */
+const RIVER_TINT = `vec3 riverTint(vec3 w, float d) {
+  d = clamp(d, 0.0, 1.0);
+  vec3 c = mix(w * vec3(1.1, 1.08, 1.0), w * vec3(0.62, 0.74, 0.86), smoothstep(0.05, 0.9, d));
+  c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 0.62) * vec3(0.97, 1.0, 1.05); // softer: less saturated
+  return mix(c, w * vec3(1.55, 1.55, 1.5), (1.0 - smoothstep(0.0, 0.16, d)) * 0.6); // light shore highlight
+}
+`;
+/** `lit` value that marks water vertices (animated and tinted in the shader; window thresholds are below 1). */
+const WATER_LIT = 100;
+const easeOutBack = (t: number) => 1 + 2.70158 * (t - 1) ** 3 + 1.70158 * (t - 1) ** 2;
+
+/**
+ * Renders the town: for every quad, a ground slot plus one building slot per level, each
+ * resolved from its 4 corner states and deformed onto the quad. All cells of a chunk are
+ * merged into one mesh; only chunks touched by an edit are rebuilt. The cells an edit
+ * changes animate as a small separate mesh (pop-in / pop-out) and merge back afterwards.
+ */
+/** STYLE_V2: roof colours are lifted towards the hero's lighter periwinkle (the baked tile tone then varies around 1). */
+const ROOF_LIFT = 1.16;
+export class Town {
+  readonly group = new Group();
+  private readonly chunks: Chunk[] = [];
+  private readonly chunkOf: number[];
+  private readonly slots: number;
+  private readonly excluded = new Set<number>();
+  private readonly anims: Anim[] = [];
+  private readonly cache = new Map<string, Template>();
+  /** Colours per building (anchor = lowest vertex id) and a per-vertex signature of them, to rebuild exactly the cells whose colours changed. */
+  private colours = new Map<number, Colours>();
+  private colourSig = new Int32Array(0);
+  private readonly wallTones = WALL_FAMILIES.map((f) => f.tones.map(rgb));
+  private readonly roofTones = ROOF_COLOURS.map((r) => { const c = rgb(r.rgb); return (STYLE_V2 ? c.map((x, i) => Math.min(1, x * ROOF_LIFT) * (c[2]! > c[0]! ? 0.8 : 1) + (c[2]! > c[0]! ? [0.68, 0.8, 0.99][i]! * 0.2 : 0)) : c) as [number, number, number]; });
+  private readonly vertexNeighbors: number[][];
+  /** Neighbours of each vertex in angular order (used to pick a gable axis). */
+  private readonly ring: number[][];
+  private readonly roofs_: Roofs;
+  private camera = { x: 0, y: 0, z: 0 };
+  /** Connected building (lowest vertex id) per vertex, or -1. */
+  private comp: Int32Array;
+  /** Derived buildings; `version` counts rebuilds so the data layer knows when to refresh its graphs. */
+  buildings: Building[] = [];
+  version = 0;
+  /** Shop flag and unit id per cell (level * V + vertex), to know which cells to rebuild when an edit changes them. */
+  private shopCell = new Uint8Array(0);
+  private unit: Int32Array = new Int32Array(0);
+  /** Cell (quad * slots + slot) -> vertex carrying the building's one chimney / edge (owner * V + other) holding its one door. */
+  private chimneys = new Map<number, number>();
+  private doors = new Map<number, number>();
+  /** Same for garage doors, only for homes in `garageHomes` (households that own a car). */
+  private garages = new Map<number, number>();
+  private garageHomes = new Set<number>();
+  /** Lambert in both looks: MeshStandardMaterial (roughness 0.85) cost 0.7 ms more per frame at the street camera (docs/status/rollout-s1.md) for no visible gain on matte vertex-coloured plaster. */
+  private readonly material = new MeshLambertMaterial({ vertexColors: true });
+  private readonly glow = { uHome: { value: 0 }, uShop: { value: 0 }, uGlow: { value: new Color(PALETTE.lamp).multiplyScalar(STYLE_V2 ? 1.5 : 1) }, uOcc: { value: null as unknown as DataTexture }, uOccN: { value: 1 }, uTime: { value: 0 }, uWater: { value: new Color(PALETTE.water) } };
+  private readonly occTex: DataTexture;
+  /** STYLE_V2 contact shadows: one soft dark ring on the grass around every building footprint (alpha vertex colours, one draw call). */
+  private contact: Mesh | null = null;
+  private contactDirty = false;
+  private readonly contactMat = new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+
+  constructor(private readonly grid: Grid, private readonly occ: Occupancy, scene: Scene) {
+    scene.add(this.group);
+    this.occTex = new DataTexture(new Uint8Array(grid.vertexCount * occ.maxFloors).fill(255), grid.vertexCount * occ.maxFloors, 1, RedFormat);
+    this.occTex.unpackAlignment = 1;
+    this.occTex.minFilter = this.occTex.magFilter = NearestFilter;
+    this.occTex.needsUpdate = true;
+    this.glow.uOcc.value = this.occTex;
+    this.glow.uOccN.value = grid.vertexCount * occ.maxFloors;
+    // Lit windows: emissive Lamp Glow on glass whose per-window threshold is below the current level.
+    this.material.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, this.glow);
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute float lit;\nattribute float bid;\nvarying float vLit;\nvarying float vBid;\nvarying vec3 vWp;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLit = lit;\nvBid = bid;\nvWp = (modelMatrix * vec4(position, 1.0)).xyz;');
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\n' + RIVER_TINT + 'varying float vLit;\nvarying float vBid;\nuniform sampler2D uOcc;\nuniform float uOccN;\nuniform float uHome;\nuniform float uShop;\nuniform vec3 uGlow;\nvarying vec3 vWp;\nuniform float uTime;\nuniform vec3 uWater;')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat kLit = abs(vLit);\nfloat occ = vLit < 0.0 ? 1.0 : texture2D(uOcc, vec2((floor(vBid + 0.5) + 0.5) / uOccN, 0.5)).r;\ntotalEmissiveRadiance += (vLit == 0.0 || vLit > 50.0) ? vec3(0.0) : uGlow * occ * smoothstep(kLit - 0.08, kLit, vLit < 0.0 ? uShop : uHome);')
+        .replace('#include <opaque_fragment>', '#include <opaque_fragment>\nif (vLit > 50.0) { float wv = sin(vWp.x * 4.0 + uTime * 0.9) + sin(vWp.z * 3.3 - uTime * 0.7) + sin((vWp.x - vWp.z) * 6.5 + uTime * 1.3); gl_FragColor.rgb = ' + (STYLE_V2 ? 'riverTint(uWater, vColor.r) * (1.0 + 0.03 * wv)' : 'uWater * (1.0 + 0.022 * wv)') + '; }');
+    };
+    this.slots = occ.maxFloors + 2; // ground slot + levels 0..maxFloors (top level is the roof)
+    const byKey = new Map<string, Chunk>();
+    this.chunkOf = new Array<number>(grid.quadCount);
+    for (let q = 0; q < grid.quadCount; q++) {
+      let cx = 0, cy = 0;
+      for (let k = 0; k < 4; k++) {
+        cx += grid.positions[grid.quads[q * 4 + k]! * 2]! / 4;
+        cy += grid.positions[grid.quads[q * 4 + k]! * 2 + 1]! / 4;
+      }
+      const key = `${Math.floor(cx / CHUNK_SIZE)},${Math.floor(cy / CHUNK_SIZE)}`;
+      let c = byKey.get(key);
+      if (!c) {
+        c = { quads: [], mesh: null, lod: null, dirty: false, far: false };
+        byKey.set(key, c);
+        this.chunks.push(c);
+      }
+      c.quads.push(q);
+      this.chunkOf[q] = this.chunks.indexOf(c);
+    }
+    this.colourSig = new Int32Array(grid.vertexCount);
+    this.vertexNeighbors = vertexNeighbors(grid);
+    this.ring = angularRing(grid.positions, this.vertexNeighbors);
+    this.roofs_ = makeRoofs(this.ring, (v) => occ.floors(v), undefined, (v) => occ.hasRoad(v));
+    this.shopCell = new Uint8Array(grid.vertexCount * occ.maxFloors);
+    this.unit = new Int32Array(grid.vertexCount * occ.maxFloors).fill(-1);
+    this.comp = new Int32Array(grid.vertexCount).fill(-1);
+  }
+
+  /** Roof plan (kinds, terraces) for tests and the browser scripts. */
+  get roofPlan(): Roofs {
+    return this.roofs_;
+  }
+
+  /** Water tint (follows the time of day like the sea). */
+  setWater(c: Color): void {
+    this.glow.uWater.value.copy(c);
+  }
+
+  /** Called per quad when a chunk is rebuilt: true while the quad's ground cell holds water, so the scene can cut the plinth out under it. */
+  onHole: ((q: number, on: boolean) => void) | null = null;
+
+  /** Window light levels 0..1 for homes and workplaces (each window switches on at its own level). */
+  setNight(home: number, shop: number): void {
+    this.glow.uHome.value = home;
+    this.glow.uShop.value = shop;
+  }
+
+  /** Per building id, 1 if its windows may light at night (see Pedestrians.occupied). */
+  setHomeOccupied(flags: Uint8Array): void {
+    (this.occTex.image.data as Uint8Array).set(flags.subarray(0, this.grid.vertexCount * this.occ.maxFloors).map((f) => f * 255));
+    this.occTex.needsUpdate = true;
+  }
+
+  private markDirty(q: number): void {
+    this.chunks[this.chunkOf[q]!]!.dirty = true;
+  }
+
+  /**
+   * Recompute buildings and, per building, its one chimney (the roof corner with the lowest hash).
+   * Cells whose building colour, workplace look, chimney or door changed are marked dirty.
+   */
+  private refreshBuildings(): void {
+    const { grid, occ } = this;
+    const V = grid.vertexCount;
+    this.roofs_.reset();
+    const { buildings, id: comp, unit } = deriveBuildings(grid, occ, this.vertexNeighbors);
+    // Roofs, chimneys and colour stay per connected block of vertices; kind and doors are per unit (see town/buildings.ts).
+    const blocks = new Map<number, number[]>();
+    for (let v = 0; v < V; v++) if (comp[v]! >= 0) (blocks.get(comp[v]!) ?? blocks.set(comp[v]!, []).get(comp[v]!)!).push(v);
+    // Colours: per block, district-biased and different from neighbouring blocks (town/palette.ts).
+    const P = grid.positions, infos: BuildingInfo[] = [], near = new Map<number, number[]>();
+    for (const [anchor, vs] of blocks) {
+      infos.push({ anchor, district: districtOf(P[anchor * 2]!, P[anchor * 2 + 1]!), tower: vs.some((v) => this.roofs_.roof(v).kind === 'cone'), floors: Math.max(...vs.map((v) => occ.floors(v))) });
+      const around = new Set<number>();
+      for (const v of vs) for (const n of this.vertexNeighbors[v]!) { if (comp[n]! >= 0) around.add(comp[n]!); for (const m of this.vertexNeighbors[n]!) if (comp[m]! >= 0) around.add(comp[m]!); }
+      around.delete(anchor);
+      near.set(anchor, [...around]);
+    }
+    this.colours = assignColours(infos, (a) => near.get(a) ?? []);
+    for (let v = 0; v < V; v++) {
+      const c = comp[v]! >= 0 ? this.colours.get(comp[v]!) : undefined, sig = c ? (c.wall + 1) | ((c.upper + 1) << 4) | (c.roof << 8) | (1 << 16) : 0;
+      if (sig !== this.colourSig[v]) { this.colourSig[v] = sig; for (const q of grid.vertexQuads[v]!) this.markDirty(q); }
+    }
+    const shopCell = new Uint8Array(V * occ.maxFloors);
+    for (let l = 0; l < occ.maxFloors; l++) for (let v = 0; v < V; v++) if (l < occ.floors(v) && occ.isShopCell(v, l)) shopCell[l * V + v] = 1;
+    const chimneys = new Map<number, number>(), doors = new Map<number, number>();
+    const slots = this.slots;
+    for (const bv of blocks.values()) {
+      // Chimney (value: vertex * 4 + mode, mode 0 slope, 1 party wall, 2 shoulder, 3 finial of a tower cone): special roofs place their own; otherwise the roof corner with the lowest hash.
+      let special = false, gabled = false;
+      const put = (v: number, q: number, mode: number) => { chimneys.set(q * slots + occ.floors(v) + 1, v * 4 + mode); special = true; };
+      for (const v of bv) {
+        if (this.roofs_.terrace(v)) continue;
+        const r = this.roofs_.roof(v), vq = grid.vertexQuads[v]!;
+        for (const w of r.party) { const q = vq.find((x) => [0, 1, 2, 3].some((i) => grid.quads[x * 4 + i] === w)); if (q !== undefined) put(v, q, 1); }
+        if (r.kind === 'cone') put(v, vq[0]!, 3);
+        else if (r.ends.length && (r.shoulder || hash(v, 97) % 100 < CHIMNEY_GABLE_CHANCE * 100)) {
+          let best = Infinity, bq = -1;
+          for (const q of vq) {
+            const k = [0, 1, 2, 3].find((i) => grid.quads[q * 4 + i] === v)!;
+            if (!r.ends.includes(grid.quads[q * 4 + (k + 1) % 4]!) && !r.ends.includes(grid.quads[q * 4 + (k + 3) % 4]!)) continue;
+            const score = hash(q * 8 + k, 98);
+            if (score < best) { best = score; bq = q; }
+          }
+          if (bq >= 0) put(v, bq, 2);
+        } else if (r.ends.length) gabled = true;
+      }
+      let bestC = Infinity, cellC = -1, vertC = -1;
+      // Hip-only buildings get a slope chimney now and then; a gabled building that did not roll a gable-end chimney gets none.
+      if (!special && !gabled && hash(bv[0]!, 98) % 100 < CHIMNEY_HIP_CHANCE * 100) for (const v of bv) {
+        const roofSlot = occ.floors(v) + 1;
+        for (const q of grid.vertexQuads[v]!) {
+          const k = [0, 1, 2, 3].find((i) => grid.quads[q * 4 + i] === v)!;
+          const st = this.states(q, roofSlot);
+          if (st[k] === 1 && (st[(k + 1) % 4] === 0 || st[(k + 3) % 4] === 0) && !this.roofs_.terrace(v)) {
+            const score = hash(q * 8 + k, 99);
+            if (score < bestC) { bestC = score; cellC = q * this.slots + roofSlot; vertC = v; }
+          }
+        }
+      }
+      if (cellC >= 0) chimneys.set(cellC, vertC * 4);
+    }
+    for (const b of buildings) if (b.door) doors.set(b.door.q * this.slots + 1, b.door.v * V + b.door.n);
+    const diff = (a: Map<number, number>, b: Map<number, number>) => {
+      for (const [key, val] of a) if (b.get(key) !== val) this.markDirty(Math.floor(key / this.slots));
+    };
+    diff(chimneys, this.chimneys); diff(this.chimneys, chimneys);
+    diff(doors, this.doors); diff(this.doors, doors);
+    this.buildings = buildings;
+    const garages = this.garageMap();
+    diff(garages, this.garages); diff(this.garages, garages);
+    this.garages = garages;
+    for (let c = 0; c < unit.length; c++) if (unit[c] !== this.unit[c] || shopCell[c] !== this.shopCell[c] || comp[c % V] !== this.comp[c % V]) for (const q of grid.vertexQuads[c % V]!) this.markDirty(q);
+    for (let v = 0; v < V; v++) if (comp[v] !== this.comp[v]) for (const q of grid.vertexQuads[v]!) this.markDirty(q);
+    this.comp = comp;
+    this.unit = unit;
+    this.shopCell = shopCell;
+    this.buildings = buildings;
+    this.chimneys = chimneys;
+    this.doors = doors;
+    this.version++;
+    this.contactDirty = true;
+  }
+
+  private garageMap(): Map<number, number> {
+    const V = this.grid.vertexCount, out = new Map<number, number>();
+    for (const b of this.buildings) if (b.garage && this.garageHomes.has(b.id)) out.set(b.garage.q * this.slots + 1, b.garage.v * V + b.garage.n);
+    return out;
+  }
+
+  /** Building ids whose household owns a car: they show a garage door (and a dropped curb in front of it). */
+  setGarages(homes: Set<number>): void {
+    if (homes.size === this.garageHomes.size && [...homes].every((h) => this.garageHomes.has(h))) return;
+    this.garageHomes = homes;
+    const next = this.garageMap();
+    for (const [key, val] of next) if (this.garages.get(key) !== val) this.markDirty(Math.floor(key / this.slots));
+    for (const [key, val] of this.garages) if (next.get(key) !== val) this.markDirty(Math.floor(key / this.slots));
+    this.garages = next;
+  }
+
+  /** Canonical arm of `vid` that lies on the grid edge packed as owner * V + other, or -1. */
+  private armOf(edge: number | undefined, vid: number[]): number {
+    if (edge === undefined) return -1;
+    const V = this.grid.vertexCount, o = Math.floor(edge / V), n = edge % V;
+    return [0, 1, 2, 3].find((i) => { const u = vid[i]!, w = vid[(i + 1) % 4]!; return (u === o && w === n) || (u === n && w === o); }) ?? -1;
+  }
+
+  /** Bit i set: the wall on arm i faces another building across empty ground within one cell, so it gets no windows (road-facing walls keep them). */
+  private blindArms(vid: number[], st: States, level: number): number {
+    let m = 0;
+    for (let i = 0; i < 4; i++) {
+      const a = st[i]!, b = st[(i + 1) % 4]!;
+      if (!((a === 2 && b < 2) || (b === 2 && a < 2))) continue;
+      const own = a === 2 ? vid[i]! : vid[(i + 1) % 4]!, n = a === 2 ? vid[(i + 1) % 4]! : vid[i]!;
+      if (facesBuilding(this.occ, this.vertexNeighbors, this.comp, own, n, level)) m |= 1 << i;
+    }
+    return m;
+  }
+
+  /** Gable ends of the roof corners of a cell (see RoofCtx.gable), from each vertex's roof plan (town/roofs.ts). */
+  private gableMask(vid: number[]): number {
+    let m = 0;
+    for (let k = 0; k < 4; k++) {
+      const { ends } = this.roofs_.roof(vid[k]!);
+      if (ends.includes(vid[(k + 1) % 4]!)) m |= 1 << k;
+      if (ends.includes(vid[(k + 3) % 4]!)) m |= 1 << (4 + k);
+    }
+    return m;
+  }
+
+  /** Shingle style of the building holding vertex v: by the district of its anchor (lowest vertex id), so a street reads coherently. */
+  shingleAt(v: number): number {
+    const c = this.comp[v]!;
+    return c < 0 ? 0 : shingleOfDistrict(districtOf(this.grid.positions[c * 2]!, this.grid.positions[c * 2 + 1]!));
+  }
+
+  private roofRgb(v: number): [number, number, number] {
+    return this.roofTones[this.colours.get(this.comp[v]!)?.roof ?? 0]!;
+  }
+
+  /** Colours chosen for the building holding vertex v (tests and the browser scripts). */
+  colourAt(v: number): Colours | undefined {
+    return this.colours.get(this.comp[v]!);
+  }
+
+  /** Wall colour of vertex v at a level: its building's family (the upper family from the second floor up on two-tone buildings), one of three tones by vertex hash. */
+  private wallColour(v: number, level: number): [number, number, number] {
+    const c = this.colours.get(this.comp[v]!);
+    const fam = c ? (level >= 1 && c.upper >= 0 ? c.upper : c.wall) : 0;
+    return this.wallTones[fam]![hash(v, 1) % 3]! as [number, number, number];
+  }
+
+  /** Corner states of a slot (0 = ground slot, n = building level n-1). */
+  private states(q: number, slot: number): States {
+    const v = (k: number) => this.grid.quads[q * 4 + k]!;
+    const s = (k: number) => (slot === 0 ? this.occ.ground(v(k)) : this.occ.corner(v(k), slot - 1));
+    return [s(0), s(1), s(2), s(3)];
+  }
+
+  private codes(q: number): number[] {
+    return Array.from({ length: this.slots }, (_, s) => {
+      const st = this.states(q, s);
+      return st[0] + st[1] * 5 + st[2] * 25 + st[3] * 125;
+    });
+  }
+
+  /** Append the geometry of one cell. Returns false if the cell is empty. */
+  private appendCell(q: number, slot: number, g: Geo, lod = false): boolean {
+    const st = this.states(q, slot);
+    if (!(st[0] | st[1] | st[2] | st[3])) return false;
+    const pick = slot === 0 ? pickGround(st) : pickModule(st);
+    const level = slot - 1;
+    const h = hash(q, slot);
+    const variant = h % 3;
+    const { positions: gp, quads } = this.grid;
+    const vid = [0, 1, 2, 3].map((k) => quads[q * 4 + pick.perm[k]!]!);
+    const cell = q * this.slots + slot;
+    let key: string, make: () => Template;
+    if (slot === 0) {
+      // Dashed centre line on edges between two road vertices that have exactly two road neighbours each.
+      const plain = (v: number) => this.vertexNeighbors[v]!.filter((n) => this.occ.hasRoad(n)).length === 2;
+      let lines = 0;
+      for (let i = 0; i < 4; i++) {
+        const u = vid[i]!, w = vid[(i + 1) % 4]!;
+        if (this.occ.hasRoad(u) && this.occ.hasRoad(w) && plain(u) && plain(w)) lines |= 1 << i;
+      }
+      const ga = this.armOf(this.garages.get(q * this.slots + 1), vid), apron = ga < 0 ? 0 : 1 << ga;
+      key = `g${pick.kind}:${lines}:${apron}`;
+      make = () => groundTemplate(pick.canon, lines, apron);
+    } else {
+      const doorArm = this.armOf(this.doors.get(cell), vid), garageArm = this.armOf(this.garages.get(cell), vid);
+      let chimney = -1, finial = -1, chimMode = 0, chimSide = 0;
+      const cv = this.chimneys.get(cell);
+      if (cv !== undefined) {
+        const k = vid.indexOf(Math.floor(cv / 4)), mode = cv % 4;
+        if (mode === 3) finial = k; else { chimney = k; chimMode = mode; }
+      }
+      const ground = slot === 1;
+      const work = vid.reduce((m, v, k) => m | (this.shopCell[level * this.grid.vertexCount + v] ? 1 << k : 0), 0);
+      const blind = this.blindArms(vid, pick.canon, level);
+      const seed = (h >>> 5) % 16, gable = this.gableMask(vid), terr = vid.reduce((m, v, k) => m | (pick.canon[k] === 1 && this.roofs_.terrace(v) ? 1 << k : 0), 0);
+      // Per-vertex roof plan: rise, row-gable valleys, shoulders, tower cones.
+      let valley = 0, shoulder = 0, tower = 0;
+      const shingle = vid.map((v) => this.shingleAt(v));
+      const rise = vid.map((v, k) => (pick.canon[k] === 1 ? Math.round(this.roofs_.roof(v).rise * 20) / 20 : 1));
+      vid.forEach((v, k) => {
+        if (pick.canon[k] !== 1) return;
+        const r = this.roofs_.roof(v), sN = vid[(k + 1) % 4]!, tN = vid[(k + 3) % 4]!;
+        if (r.valleys.includes(sN)) valley |= 1 << k;
+        if (r.valleys.includes(tN)) valley |= 1 << (4 + k);
+        if (r.shoulder && r.ends.includes(sN)) shoulder |= 1 << k;
+        if (r.shoulder && r.ends.includes(tN)) shoulder |= 1 << (4 + k);
+        if (r.kind === 'cone') tower |= 1 << k;
+      });
+      // Tower walls get a stone band at the top of every second floor.
+      const bands = level % 2 === 1 ? vid.reduce((m, v, k) => m | (pick.canon[k] === 2 && this.roofs_.roof(v).kind === 'cone' ? 1 << k : 0), 0) : 0;
+      const towerWalls = vid.reduce((m, v, k) => m | (pick.canon[k] === 2 && this.roofs_.roof(v).kind === 'cone' ? 1 << k : 0), 0);
+      if (chimney >= 0 && chimMode === 1) { const pv = this.roofs_.roof(vid[chimney]!).party; chimSide = pv.includes(vid[(chimney + 1) % 4]!) ? 0 : 1; }
+      if (chimney >= 0 && chimMode === 2) chimSide = (gable >> chimney) & 1 ? 0 : 1;
+      key = `b${pick.kind}:${variant}:${doorArm}:${garageArm}:${blind}:${chimney}:${ground ? 1 : 0}:${work}:${seed}:${gable}:${terr}:${valley}:${shoulder}:${tower}:${finial}:${bands}:${towerWalls}:${chimMode}:${chimSide}:${rise.join(',')}:${shingle.join('')}:${lod ? 1 : 0}`;
+      make = () => buildingTemplate(pick.canon, variant, { doorArm, garageArm, blind, chimney, ground, work, seed, gable, terr, valley, shoulder, tower, finial, bands, towerWalls, chimMode, chimSide, rise, shingle, lod });
+    }
+    let tpl = this.cache.get(key);
+    if (!tpl) {
+      tpl = make();
+      this.cache.set(key, tpl);
+    }
+    if (!tpl.slot.length) return true;
+    const V = this.grid.vertexCount, fv = vid.find((v) => this.occ.floors(v) > 0);
+    const bid = slot === 0 || fv === undefined ? 0 : Math.max(0, this.unit[Math.min(level, this.occ.floors(fv) - 1) * V + fv]!);
+
+    const gx = vid.map((v) => gp[v * 2]!), gy = vid.map((v) => gp[v * 2 + 1]!);
+    // Quads with a strong bilinear twist would pull wall details off the wall: drop those details.
+    const mean = (Math.hypot(gx[1]! - gx[0]!, gy[1]! - gy[0]!) + Math.hypot(gx[2]! - gx[1]!, gy[2]! - gy[1]!) + Math.hypot(gx[3]! - gx[2]!, gy[3]! - gy[2]!) + Math.hypot(gx[0]! - gx[3]!, gy[0]! - gy[3]!)) / 4;
+    const twisted = Math.hypot(gx[0]! - gx[1]! + gx[2]! - gx[3]!, gy[0]! - gy[1]! + gy[2]! - gy[3]!) > TWIST_LIMIT * mean;
+    // Meadow tops in water cells blend the plinth's per-corner colours (the scene's plinth is cut out under them).
+    const corner = tpl.slot.includes(SLOT.MEADOW) ? vid.map((v, k) => this.plinthColor(v, gx[k]!, -gy[k]!)) : null;
+    const mc = [0, 0, 0, 0, 0, 0, 0, 0, 0], sn = [0, 0, 0, 0, 0, 0, 0, 0, 0], tn = tpl.nrm, tf = tpl.fade, QM = 1 / QUAD, smc = [0, 0, 0];
+    const t = tpl.pos, w = [0, 0, 0, 0], p = new Array<number>(9), zs = [0, 0, 0];
+    for (let i = 0; i < tpl.slot.length; i++) {
+      const isMeadow = tpl.slot[i] === SLOT.MEADOW;
+      for (let j = 0; j < 3; j++) {
+        const X = t[(i * 3 + j) * 3]!, Y = t[(i * 3 + j) * 3 + 1]!, Z = t[(i * 3 + j) * 3 + 2]!;
+        w[0] = (1 - X) * (1 - Y); w[1] = X * (1 - Y); w[2] = X * Y; w[3] = (1 - X) * Y;
+        const jj = pick.mirror ? (j === 0 ? 0 : 3 - j) : j; // mirrored placement flips winding
+        p[jj * 3] = w[0]! * gx[0]! + w[1]! * gx[1]! + w[2]! * gx[2]! + w[3]! * gx[3]!;
+        p[jj * 3 + 2] = -(w[0]! * gy[0]! + w[1]! * gy[1]! + w[2]! * gy[2]! + w[3]! * gy[3]!);
+        p[jj * 3 + 1] = slot === 0 ? Z : (level + Z) * FLOOR_HEIGHT;
+        zs[jj] = Z;
+        sn[jj * 3] = 0; sn[jj * 3 + 1] = 0; sn[jj * 3 + 2] = 0; smc[jj] = 0;
+        if (tn) {
+          const mx = tn[(i * 3 + j) * 3]!, my = tn[(i * 3 + j) * 3 + 1]!, mz = tn[(i * 3 + j) * 3 + 2]!;
+          if (mx !== 0 || my !== 0 || mz !== 0) {
+            // Smooth normal (metric cell frame) onto the real quad: inverse transpose of the bilinear warp's Jacobian.
+            const a = ((1 - Y) * (gx[1]! - gx[0]!) + Y * (gx[2]! - gx[3]!)) * QM, b = ((1 - X) * (gx[3]! - gx[0]!) + X * (gx[2]! - gx[1]!)) * QM;
+            const c = ((1 - Y) * (gy[1]! - gy[0]!) + Y * (gy[2]! - gy[3]!)) * QM, d = ((1 - X) * (gy[3]! - gy[0]!) + X * (gy[2]! - gy[1]!)) * QM;
+            const det = a * d - b * c || 1e-9;
+            smc[jj] = Math.round(Math.hypot(mx, my, mz));
+            let hx = (d * mx - c * my) / det, hy = (-b * mx + a * my) / det;
+            // Border fade in world space: remove (1 - f) of the slope across the world line of the border (the world perpendicular to the border's own direction, the same
+            // for both cells that share it), keeping the slope along it: the normal on a shared border then depends on the border alone.
+            const fo = (i * 3 + j) * 4, esx = tf?.[fo + 2] ?? 0, esy = tf?.[fo + 3] ?? 0;
+            if (tf && tf[fo]! < 0) {
+              // Plaster (STYLE_V2): towards the middle of the wall edge tilt the horizontal normal onto the world direction of the grid edge, which both cells that share the wall agree on (their arms meet at an angle on the irregular grid).
+              const ex = a * esx + b * esy, ey = c * esx + d * esy, el = Math.hypot(ex, ey) || 1, hl = Math.hypot(hx, hy) || 1, k = -tf[fo]!;
+              let tx = (1 - k) * (hx / hl) + k * (ex / el), ty = (1 - k) * (hy / hl) + k * (ey / el);
+              const tl = Math.hypot(tx, ty) || 1;
+              hx = (tx / tl) * hl; hy = (ty / tl) * hl;
+            } else if (esx !== 0 || esy !== 0) {
+              const cut = (ux: number, uy: number, keep: number) => { // u: canonical unit direction of the border line
+                const ex = a * ux + b * uy, ey = c * ux + d * uy, el = Math.hypot(ex, ey) || 1, px = -ey / el, py = ex / el, dp = hx * px + hy * py;
+                hx -= (1 - keep) * dp * px; hy -= (1 - keep) * dp * py;
+              };
+              cut(-esy, esx, tf![fo]!); // s = 0 border runs along the t axis (the s axis turned 90 degrees)
+              cut(esx, esy, tf![fo + 1]!); // t = 0 border runs along the s axis
+              const m = Math.max(tf![fo]!, tf![fo + 1]!); // near a corner of the border grid both borders are close: the roof flattens (the same factor from every cell that shares the corner)
+              hx *= m; hy *= m;
+            }
+            smc[jj] = Math.round(Math.hypot(mx, my, mz));
+            sn[jj * 3] = hx; sn[jj * 3 + 1] = mz; sn[jj * 3 + 2] = -hy;
+          }
+        }
+        if (isMeadow) for (let n = 0; n < 3; n++) mc[jj * 3 + n] = w[0]! * corner![0]![n]! + w[1]! * corner![1]![n]! + w[2]! * corner![2]![n]! + w[3]! * corner![3]![n]!;
+      }
+      if (tpl.slot[i] === SLOT.TIMBER) { const L = Math.max(Math.hypot(p[3]! - p[0]!, p[4]! - p[1]!, p[5]! - p[2]!), Math.hypot(p[6]! - p[0]!, p[7]! - p[1]!, p[8]! - p[2]!)); if (L > 1.0) (globalThis as any).__long = ((globalThis as any).__long ?? []).concat([[key, L, i, tpl.pos.slice(i * 9, i * 9 + 9)]]); }
+      const ux = p[3]! - p[0]!, uy = p[4]! - p[1]!, uz = p[5]! - p[2]!, vx = p[6]! - p[0]!, vy = p[7]! - p[1]!, vz = p[8]! - p[2]!;
+      let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      const nl = Math.hypot(nx, ny, nz);
+      if (nl < 1e-12) continue;
+      nx /= nl; ny /= nl; nz /= nl;
+      const s = tpl.slot[i]!;
+      if ((globalThis as any).__skip?.includes(s)) continue;
+      if (twisted && (s === SLOT.SHUTTER || s === SLOT.TRIM || s === SLOT.TIMBER || s === SLOT.RIB || s === SLOT.IRON || s === SLOT.STEP)) continue;
+      const roof = s >= 4 && s < 8, skirt = s === SLOT.SKIRT;
+      const lit = s === SLOT.WATER ? WATER_LIT : s === SLOT.GLASS || s === SLOT.SHOPGLASS ? (s === SLOT.GLASS ? 1 : -1) * (0.1 + 0.9 * ((hash(cell, i >> 1) % 1000) / 1000)) : s === SLOT.LAMP ? 0.04 + 0.1 * ((hash(cell, i >> 1) % 1000) / 1000) : 0;
+      const base = s < 4 ? this.wallColour(vid[s]!, level) : roof ? this.roofRgb(vid[s - 4]!) : skirt ? null : s === SLOT.MEADOW ? null : FIXED[s]!;
+      for (let j = 0; j < 3; j++) {
+        // Baked ambient occlusion (warm, not grey): wall bases, the ground beside them; roofs and parts carry their own in `shade`.
+        let occl = 0;
+        const c = base ?? (s === SLOT.MEADOW ? mc.slice(j * 3, j * 3 + 3) : meadowColor(p[j * 3]!, p[j * 3 + 2]!, tmp).toArray());
+        if (skirt) occl = 0.7 * Math.min(1, Math.max(0, (zs[j]! - 0.02) / 0.01));
+        else if (slot === 1 && s !== SLOT.ROAD && !roof) occl = 0.85 * Math.max(0, 1 - zs[j]! / AO_Z);
+        const sh = tpl.shade[i * 3 + (j === 0 ? 0 : pick.mirror ? 3 - j : j)]!;
+        occl += Math.max(0, 1 - sh);
+        const lighter = Math.max(1, sh);
+        g.pos.push(p[j * 3]!, p[j * 3 + 1]!, p[j * 3 + 2]!);
+        const k3 = j * 3, sl = Math.hypot(sn[k3]!, sn[k3 + 1]!, sn[k3 + 2]!);
+        if (sl > 1e-9 && (sn[k3]! * nx + sn[k3 + 1]! * ny + sn[k3 + 2]! * nz) > 0) { g.nor.push(sn[k3]! / sl, sn[k3 + 1]! / sl, sn[k3 + 2]! / sl); g.sm.push(smc[j]!); }
+        else { g.nor.push(nx, ny, nz); g.sm.push(0); }
+        g.lit.push(lit);
+        g.bid.push(bid);
+        if (STYLE_V2 && s === SLOT.WATER) g.col.push(sh, sh, sh); // river depth (see RIVER_TINT)
+        else g.col.push(Math.min(1, c[0]! * lighter) * (1 - 0.2 * occl), Math.min(1, c[1]! * lighter) * (1 - 0.27 * occl), Math.min(1, c[2]! * lighter) * (1 - 0.34 * occl));
+      }
+    }
+    return true;
+  }
+
+  /** Plinth colour of grid vertex v at world (x, z): meadow, blended toward sand on the outer rim. */
+  private plinthColor(v: number, x: number, z: number): number[] {
+    const c = meadowColor(x, z);
+    if (this.grid.boundary[v]) rimTone(c);
+    return c.toArray();
+  }
+
+  private toMesh(g: Geo, ox = 0, oy = 0, oz = 0): Mesh | null {
+    if (!g.pos.length) return null;
+    const geo = new BufferGeometry();
+    const pos = g.pos.slice();
+    for (let i = 0; i < pos.length; i += 3) { pos[i]! -= ox; pos[i + 1]! -= oy; pos[i + 2]! -= oz; }
+    geo.setAttribute('position', new Float32BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new Float32BufferAttribute(g.nor, 3));
+    geo.setAttribute('color', new Float32BufferAttribute(g.col, 3));
+    geo.setAttribute('lit', new Float32BufferAttribute(g.lit, 1));
+    geo.setAttribute('bid', new Float32BufferAttribute(g.bid, 1));
+    if (STYLE_V2) geo.setAttribute('sm', new Float32BufferAttribute(g.sm, 1)); // 1 on vertices with a smooth (analytic) normal: roofs; the border test reads it
+    geo.computeBoundingSphere();
+    const mesh = new Mesh(geo, this.material);
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.position.set(ox, oy, oz);
+    return mesh;
+  }
+
+  private rebuild(c: Chunk): void {
+    c.dirty = false;
+    const g = newGeo(), gl = newGeo();
+    for (const q of c.quads) {
+      let maxH = 0, any = false;
+      this.onHole?.(q, !this.excluded.has(q * this.slots) && [0, 1, 2, 3].some((k) => this.occ.hasRiver(this.grid.quads[q * 4 + k]!)));
+      for (let k = 0; k < 4; k++) {
+        const v = this.grid.quads[q * 4 + k]!;
+        maxH = Math.max(maxH, this.occ.floors(v));
+        any ||= this.occ.ground(v) !== 0;
+      }
+      if (!any) continue;
+      for (let s = 0; s <= maxH + 1; s++) {
+        if (this.excluded.has(q * this.slots + s)) continue;
+        this.appendCell(q, s, g);
+        this.appendCell(q, s, gl, true);
+      }
+    }
+    for (const m of [c.mesh, c.lod]) if (m) { this.group.remove(m); m.geometry.dispose(); }
+    c.mesh = this.toMesh(g);
+    c.lod = this.toMesh(gl);
+    if (c.mesh) {
+      c.mesh.raycast = () => {}; // picking uses the light copy
+      this.group.add(c.mesh);
+    }
+    if (c.lod) this.group.add(c.lod);
+    this.applyLod(c);
+  }
+
+  /**
+   * Soft ring around the dual cell of every built vertex (walls stand on its border): alpha 0.42 at the wall fading to 0 a third of a cell further out.
+   * Quads that hold river water are skipped (the ring would float over the water).
+   */
+  private buildContact(): void {
+    this.contactDirty = false;
+    const { grid, occ } = this, P = grid.positions, pos: number[] = [], col: number[] = [], F = 0.5, A = 0.55, ink = new Color(0x1c3a14).toArray();
+    for (let v = 0; v < grid.vertexCount; v++) {
+      if (occ.floors(v) === 0) continue;
+      const vx = P[v * 2]!, vz = -P[v * 2 + 1]!;
+      for (const q of grid.vertexQuads[v]!) {
+        if ([0, 1, 2, 3].some((k) => occ.hasRiver(grid.quads[q * 4 + k]!))) continue;
+        const k = [0, 1, 2, 3].find((i) => grid.quads[q * 4 + i] === v)!;
+        const px = (i: number) => P[grid.quads[q * 4 + (i + 4) % 4]! * 2]!, pz = (i: number) => -P[grid.quads[q * 4 + (i + 4) % 4]! * 2 + 1]!;
+        const pts = [[(px(k) + px(k - 1)) / 2, (pz(k) + pz(k - 1)) / 2], [(px(0) + px(1) + px(2) + px(3)) / 4, (pz(0) + pz(1) + pz(2) + pz(3)) / 4], [(px(k) + px(k + 1)) / 2, (pz(k) + pz(k + 1)) / 2]] as const;
+        const out = (p: readonly number[]) => [vx + (p[0]! - vx) * (1 + F), vz + (p[1]! - vz) * (1 + F)] as const;
+        for (let i = 0; i < 2; i++) {
+          const a = pts[i]!, b = pts[i + 1]!, oa = out(a), ob = out(b);
+          for (const [p, al] of [[a, A], [b, A], [ob, 0], [a, A], [ob, 0], [oa, 0]] as [readonly number[], number][]) { pos.push(p[0]!, 0.004, p[1]!); col.push(ink[0]!, ink[1]!, ink[2]!, al); }
+        }
+      }
+    }
+    if (this.contact) { this.group.remove(this.contact); this.contact.geometry.dispose(); this.contact = null; }
+    if (!pos.length) return;
+    const g = new BufferGeometry();
+    g.setAttribute('position', new Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new Float32BufferAttribute(col, 4));
+    this.contact = new Mesh(g, this.contactMat);
+    this.contact.raycast = () => {};
+    this.contact.renderOrder = 1;
+    this.group.add(this.contact);
+  }
+
+  /** Camera position, for the distance LOD. */
+  setCamera(x: number, y: number, z: number): void {
+    this.camera.x = x; this.camera.y = y; this.camera.z = z;
+  }
+
+  /** Chunks beyond LOD_DISTANCE show the simplified copy (10% hysteresis). */
+  private applyLod(c: Chunk): void {
+    if (!c.mesh || !c.lod) return;
+    const s = c.lod.geometry.boundingSphere!, p = c.lod.position;
+    const d = Math.hypot(s.center.x + p.x - this.camera.x, s.center.y + p.y - this.camera.y, s.center.z + p.z - this.camera.z) - s.radius * 0.5;
+    c.far = d > LOD_DISTANCE * (c.far ? 0.9 : 1.1);
+    c.mesh.visible = !c.far;
+    c.lod.visible = c.far;
+  }
+
+  /** Mark everything for rebuild (after bulk changes to occupancy). */
+  rebuildAll(): void {
+    this.refreshBuildings();
+    for (const c of this.chunks) c.dirty = true;
+  }
+
+  /**
+   * Apply an occupancy change at vertex v (mutate returns false if nothing changed) and
+   * animate the cells it changed. Only the quads around v can change.
+   */
+  edit(v: number, mode: 'add' | 'remove', mutate: () => boolean, now: number): boolean {
+    const qs = this.grid.vertexQuads[v]!;
+    this.finishAnims(qs);
+    const before = qs.map((q) => this.codes(q));
+    const oldCells = mode === 'remove' ? qs.map((q) => Array.from({ length: this.slots }, (_, s) => { const g = newGeo(); return this.appendCell(q, s, g) ? g : null; })) : null;
+    if (!mutate()) return false;
+    this.refreshBuildings();
+    // Walls facing the edited vertex across one cell gain or lose windows: rebuild the quads around its neighbours too.
+    // Windows, gable ends and terraces (a small annex two vertices from a taller wall) depend on vertices up to two rings away.
+    for (const n of this.vertexNeighbors[v]!) for (const q of this.grid.vertexQuads[n]!) this.markDirty(q);
+    for (const n of this.vertexNeighbors[v]!) for (const m of this.vertexNeighbors[n]!) for (const q of this.grid.vertexQuads[m]!) this.markDirty(q);
+    // A row of houses (gable run) can change roof type along its whole length: rebuild every building near the edit.
+    const near = new Set<number>([v, ...this.vertexNeighbors[v]!].map((x) => this.comp[x]!).filter((c) => c >= 0));
+    for (const b of this.buildings) if (near.has(b.id)) for (const u of b.vertices) for (const q of this.grid.vertexQuads[u]!) this.markDirty(q);
+
+    const cells: number[] = [];
+    const anim = newGeo();
+    let lowest = this.slots;
+    qs.forEach((q, i) => {
+      const after = this.codes(q);
+      this.chunks[this.chunkOf[q]!]!.dirty = true;
+      for (let s = 0; s < this.slots; s++) {
+        if (after[s] === before[i]![s]) continue;
+        cells.push(q * this.slots + s);
+        lowest = Math.min(lowest, s);
+        if (mode === 'add') this.appendCell(q, s, anim);
+        else {
+          const og = oldCells![i]![s];
+          if (og) { anim.pos.push(...og.pos); anim.nor.push(...og.nor); anim.col.push(...og.col); anim.lit.push(...og.lit); anim.bid.push(...og.bid); anim.sm.push(...og.sm); }
+        }
+      }
+    });
+    for (const k of cells) this.excluded.add(k);
+    const mesh = this.toMesh(anim, this.grid.positions[v * 2]!, Math.max(0, lowest - 1) * FLOOR_HEIGHT, -this.grid.positions[v * 2 + 1]!);
+    if (mesh) {
+      mesh.scale.setScalar(0.001);
+      this.group.add(mesh);
+      this.anims.push({ mesh, t0: now, dur: mode === 'add' ? 220 : 120, add: mode === 'add', cells });
+    } else for (const k of cells) this.excluded.delete(k);
+    return true;
+  }
+
+  private finishAnims(quads: number[]): void {
+    for (let i = this.anims.length - 1; i >= 0; i--) {
+      const a = this.anims[i]!;
+      if (a.cells.some((k) => quads.includes(Math.floor(k / this.slots)))) this.endAnim(i);
+    }
+  }
+
+  private endAnim(i: number): void {
+    const a = this.anims[i]!;
+    this.anims.splice(i, 1);
+    this.group.remove(a.mesh);
+    a.mesh.geometry.dispose();
+    for (const k of a.cells) {
+      this.excluded.delete(k);
+      this.chunks[this.chunkOf[Math.floor(k / this.slots)]!]!.dirty = true;
+    }
+  }
+
+  /** Remove every mesh from the scene and free geometries, material and texture. */
+  dispose(): void {
+    while (this.anims.length) this.endAnim(this.anims.length - 1);
+    for (const c of this.chunks) for (const m of [c.mesh, c.lod]) if (m) m.geometry.dispose();
+    this.group.removeFromParent();
+    this.group.clear();
+    this.contact?.geometry.dispose();
+    this.contactMat.dispose();
+    this.material.dispose();
+    this.occTex.dispose();
+  }
+
+  /** Advance animations (pop-in easeOutBack 220 ms, pop-out easeInQuad 120 ms) and rebuild dirty chunks. */
+  update(now: number): void {
+    this.glow.uTime.value = now / 1000;
+    if (STYLE_V2 && this.contactDirty) this.buildContact();
+    for (let i = this.anims.length - 1; i >= 0; i--) {
+      const a = this.anims[i]!;
+      const t = Math.min((now - a.t0) / a.dur, 1);
+      if (t >= 1) this.endAnim(i);
+      else a.mesh.scale.setScalar(Math.max(0.001, a.add ? easeOutBack(t) : 1 - t * t));
+    }
+    for (const c of this.chunks) {
+      if (c.dirty) this.rebuild(c);
+      else this.applyLod(c);
+    }
+  }
+}
