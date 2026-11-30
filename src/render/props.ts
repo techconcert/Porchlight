@@ -1,0 +1,133 @@
+import { AdditiveBlending, BufferGeometry, CanvasTexture, Float32BufferAttribute, InstancedMesh, MeshBasicMaterial, MeshLambertMaterial, Object3D, Points, PointsMaterial, type Scene } from 'three';
+import { Builder, V } from '../hero/geo';
+import { barrel, bench, crate, fence, flowers, lamp, tree, vegBed, TREE_SIZES, type TreeKind } from '../hero/props';
+import type { PlacedGarden, PlacedLamp, PlacedTree, PropSet } from '../town/props';
+
+/** Tree detail rings (world units from the camera) with a little hysteresis, and the garden detail ring. Beyond the last ring a tree is the 100 triangle blob; the changes are about a pixel at the default camera. */
+const TREE_LOD = [12, 48], GARDEN_LOD = 10, HYST = 1.5;
+const KINDS: TreeKind[] = ['round', 'conifer', 'blossom'];
+const TREE_CAP = 600, GARDEN_CAP = 300, LAMP_CAP = 300;
+
+/** Run `fn` with the builder's local frame rotated by yaw about y (+z stays "towards the house"). */
+function turned(b: Builder, yaw: number, fn: () => void): void {
+  const xf = b.xf, c = Math.cos(yaw), s = Math.sin(yaw);
+  b.xf = (p: V) => xf([p[0] * c + p[2] * s, p[1], -p[0] * s + p[2] * c]);
+  try { fn(); } finally { b.xf = xf; }
+}
+
+/** Low fence round a bed of w x d centred at (0, z0): the front (away from the house) has a gap, the back and sides are closed. */
+function fenceBed(b: Builder, z0: number, w: number, d: number): void {
+  const hx = w / 2 + 0.07, hz = d / 2 + 0.07;
+  fence(b, -hx, hx, z0 - hz, -0.14, 0.14);
+  fence(b, -hx, hx, z0 + hz, 0, 0);
+  for (const sg of [-1, 1]) turned(b, Math.PI / 2, () => fence(b, z0 - hz, z0 + hz, -sg * hx, 0, 0));
+}
+
+/** One garden plot in the local frame: origin at the free vertex, +z towards the home (whose wall is about 0.95 away). */
+function garden(kind: number, lod: number, seed: number): { main: Builder } {
+  const b = new Builder();
+  if (kind === 0) {
+    vegBed(b, 0, 0.15, 0.62, 0.4, lod); fenceBed(b, 0.15, 0.62, 0.4);
+    barrel(b, 0.62, -0.05, lod); flowers(b, -0.62, -0.02, lod ? 4 : 8, seed);
+  } else if (kind === 1) {
+    fenceBed(b, 0.1, 0.9, 0.36);
+    flowers(b, -0.28, 0.1, lod ? 4 : 9, seed, 0.14); flowers(b, 0.28, 0.1, lod ? 4 : 9, seed + 1, 0.14); flowers(b, 0.0, 0.12, lod ? 3 : 6, seed + 2, 0.1);
+    turned(b, Math.PI, () => bench(b, 0, -0.74));
+  } else {
+    crate(b, -0.5, 0, 0.42, 0.16); crate(b, -0.7, 0, 0.36, 0.13); if (!lod) crate(b, -0.55, 0.16, 0.4, 0.12);
+    barrel(b, 0.5, 0.3, lod); barrel(b, 0.68, 0.18, lod);
+    vegBed(b, 0.0, -0.1, 0.5, 0.3, lod); fenceBed(b, -0.1, 0.5, 0.3);
+    turned(b, Math.PI, () => bench(b, -0.1, -0.74));
+  }
+  return { main: b };
+}
+
+const radial = (): CanvasTexture => {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d')!, gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,200,120,1)'); gr.addColorStop(0.35, 'rgba(255,170,80,0.45)'); gr.addColorStop(1, 'rgba(255,150,60,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  return new CanvasTexture(c);
+};
+
+/**
+ * STYLE_V2 props: trees (3 types, 3 sizes, 3 detail levels), home gardens and street lamps from `placeProps`, all instanced (one InstancedMesh per type and detail level;
+ * empty ones cost no draw call). `set` takes a new prop set after an edit; `update` re-buckets the detail levels from the camera; `setNight` lights the lamps.
+ */
+export function createProps(scene: Scene) {
+  const mat = new MeshLambertMaterial({ vertexColors: true }), glowMat = new MeshBasicMaterial({ vertexColors: true });
+  const o = new Object3D(), group = new Object3D();
+  scene.add(group);
+  const mk = (geo: BufferGeometry, cap: number, cast: boolean, material: MeshLambertMaterial | MeshBasicMaterial = mat) => {
+    const m = new InstancedMesh(geo, material, cap);
+    m.castShadow = cast; m.receiveShadow = material === mat; m.frustumCulled = false; m.count = 0;
+    group.add(m);
+    return m;
+  };
+  // Trees: [kind][lod]
+  const trees = KINDS.map((k) => [0, 1, 2].map((lod) => { const b = new Builder(); tree(b, k, 0, 0, 1, lod, 1); return mk(b.geometry(), TREE_CAP, true); }));
+  // Gardens: [kind][lod]
+  const gardens = [0, 1, 2].map((k) => [0, 1].map((lod) => mk(garden(k, lod, 3).main.geometry(), GARDEN_CAP, false)));
+  // Lamps
+  const lb = new Builder(), lg = new Builder();
+  lamp(lb, lg, 0, 0);
+  const lampBody = mk(lb.geometry(), LAMP_CAP, false), lampGlow = mk(lg.geometry(), LAMP_CAP, false, glowMat);
+  const halo = new Points(new BufferGeometry(), new PointsMaterial({ map: radial(), color: 0xffb860, size: 0.7, sizeAttenuation: true, transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false, fog: false }));
+  halo.frustumCulled = false; group.add(halo);
+
+  let set_: PropSet = { trees: [], gardens: [], lamps: [] };
+  let treeLod = new Uint8Array(0), gardenLod = new Uint8Array(0), dirty = true, lastCam: [number, number, number] = [1e9, 0, 0];
+
+  const place = (m: InstancedMesh, i: number, x: number, y: number, yaw: number, sx: number, sy = sx) => {
+    o.position.set(x, 0, -y); o.rotation.set(0, yaw, 0); o.scale.set(sx, sy, sx); o.updateMatrix(); m.setMatrixAt(i, o.matrix);
+  };
+  const jit = (t: PlacedTree) => { const s = TREE_SIZES[t.size]!, r = ((t.seed * 7919) % 1000) / 1000; return { yaw: r * Math.PI * 2, sx: s * (0.93 + 0.14 * ((t.seed * 31) % 100) / 100), sy: s * (0.9 + 0.2 * ((t.seed * 17) % 100) / 100) }; };
+
+  /** New prop set (after an edit): the detail levels are recomputed on the next `update`. */
+  function set(p: PropSet) {
+    set_ = p; dirty = true;
+    treeLod = new Uint8Array(p.trees.length).fill(255); gardenLod = new Uint8Array(p.gardens.length).fill(255);
+    const lamps = p.lamps.slice(0, LAMP_CAP);
+    lamps.forEach((l, i) => { place(lampBody, i, l.x, l.y, 0, 1); place(lampGlow, i, l.x, l.y, 0, 1); });
+    lampBody.count = lampGlow.count = lamps.length;
+    lampBody.instanceMatrix.needsUpdate = lampGlow.instanceMatrix.needsUpdate = true;
+    const pos = new Float32Array(lamps.length * 3);
+    lamps.forEach((l, i) => { pos[i * 3] = l.x; pos[i * 3 + 1] = 0.66; pos[i * 3 + 2] = -l.y; });
+    halo.geometry.dispose(); halo.geometry = new BufferGeometry(); halo.geometry.setAttribute('position', new Float32BufferAttribute(pos, 3));
+  }
+
+  /** Re-bucket trees and gardens by distance from the camera (only when it moved or the set changed). */
+  function update(cx: number, cy: number, cz: number) {
+    if (!dirty && Math.hypot(cx - lastCam[0], cy - lastCam[1], cz - lastCam[2]) < 0.3) return;
+    dirty = false; lastCam = [cx, cy, cz];
+    const n = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], d = (x: number, y: number, hh: number) => Math.hypot(cx - x, cy - hh, cz + y);
+    set_.trees.forEach((t, i) => {
+      const dist = d(t.x, t.y, 0.7 * TREE_SIZES[t.size]!), prev = treeLod[i]!;
+      let lod = dist < TREE_LOD[0]! ? 0 : dist < TREE_LOD[1]! ? 1 : 2;
+      if (prev !== 255 && lod !== prev) { const edge = TREE_LOD[Math.min(lod, prev)]!; if (Math.abs(dist - edge) < HYST) lod = prev; } // hysteresis at the ring edge
+      treeLod[i] = lod;
+      const m = trees[t.kind]![lod]!, c = n[t.kind]![lod]!++, j = jit(t);
+      if (c < TREE_CAP) place(m, c, t.x, t.y, j.yaw, j.sx, j.sy);
+    });
+    KINDS.forEach((_, k) => [0, 1, 2].forEach((l) => { const m = trees[k]![l]!; m.count = Math.min(TREE_CAP, n[k]![l]!); m.instanceMatrix.needsUpdate = true; }));
+    const g = [[0, 0], [0, 0], [0, 0]];
+    set_.gardens.forEach((p, i) => {
+      const lod = d(p.x, p.y, 0.1) < GARDEN_LOD + (gardenLod[i] === 0 ? HYST : 0) ? 0 : 1;
+      gardenLod[i] = lod;
+      const c = g[p.kind]![lod]!++;
+      if (c < GARDEN_CAP) place(gardens[p.kind]![lod]!, c, p.x, p.y, Math.atan2(p.dx, -p.dy), 1);
+    });
+    [0, 1, 2].forEach((k) => [0, 1].forEach((l) => { const m = gardens[k]![l]!; m.count = Math.min(GARDEN_CAP, g[k]![l]!); m.instanceMatrix.needsUpdate = true; }));
+  }
+
+  /** Night level 0..1: lamp glass brightens and the halos fade in. */
+  function setNight(v: number) {
+    (halo.material as PointsMaterial).opacity = 0.9 * v;
+    glowMat.color.setScalar(0.55 + 0.45 * v);
+  }
+  const meshes = () => group.children.filter((c): c is InstancedMesh => (c as InstancedMesh).isInstancedMesh);
+  const triangles = () => meshes().reduce((s, m) => s + (m.geometry.index ? m.geometry.index.count / 3 : 0) * m.count, 0);
+  return { set, update, setNight, triangles, group, get items() { return set_; }, dispose: () => { scene.remove(group); } };
+}
+export type Props = ReturnType<typeof createProps>;
+export type { PlacedGarden, PlacedLamp, PlacedTree };

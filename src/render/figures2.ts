@@ -1,0 +1,110 @@
+import { BufferGeometry, Color, Float32BufferAttribute, InstancedBufferAttribute, InstancedMesh, MeshLambertMaterial, Object3D, type PerspectiveCamera, type Scene } from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { MAX_CARS, MAX_VISIBLE_WALKERS } from '../config';
+import { Builder, col } from '../hero/geo';
+import { car, person, COATS, type CarKind, type PersonKind } from '../hero/props';
+import type { Car } from '../town/traffic';
+import type { Walker } from '../town/walkers';
+
+/**
+ * STYLE_V2 people and cars: the hero meshes (3 people, hatchback and van), instanced per variant and detail level (0 detail, 1 mid, 2 far by camera distance),
+ * with the coat or body colour per instance. The hero builders bake a magenta marker where the coat or body goes; the vertex shader swaps it for the instance colour
+ * (keeping the baked shading). Walkers bob and swing their legs about the hip, cars light their head and tail lamps at night.
+ */
+const MARK = col(0xff00ff);
+const SWAP = `{ float k = vColor.r; if (vColor.g < 0.01 && abs(vColor.r - vColor.b) < 0.01 && k > 0.15) vColor.rgb = aTint * k; }`;
+const RINGS_P = [6, 15], RINGS_C = [9, 22];
+const lodOf = (d: number, rings: number[]) => (d < rings[0]! ? 0 : d < rings[1]! ? 1 : 2);
+
+const attr = (n: number, size: number) => { const a = new InstancedBufferAttribute(new Float32Array(n * size), size); a.setUsage(35048); return a; };
+
+export function createPeds2(scene: Scene, camera: PerspectiveCamera) {
+  const N = MAX_VISIBLE_WALKERS, kinds: PersonKind[] = ['adult', 'kid', 'dress'], o = new Object3D(), coats = COATS.map((c) => new Color().setRGB(c[0], c[1], c[2]));
+  const mat = new MeshLambertMaterial({ vertexColors: true });
+  mat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec3 aTint;\nattribute float aPhase;')
+      .replace('#include <color_vertex>', `#include <color_vertex>\n${SWAP}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+float sw = sin(aPhase);
+if (transformed.y < 0.13) { float a = sw * 0.55 * sign(transformed.x); float yy = transformed.y - 0.13; transformed.y = 0.13 + yy * cos(a); transformed.z += yy * sin(a); }
+transformed.y += abs(sw) * 0.012;`);
+  };
+  // meshes[variant][lod]; each has its own tint and phase attributes
+  const meshes = kinds.map((k, v) => [0, 1, 2].map((lod) => {
+    const b = new Builder(); person(b, k, 0, 0, 0, lod, v + 1, MARK);
+    const g = b.geometry(); g.setAttribute('aTint', attr(N, 3)); g.setAttribute('aPhase', attr(N, 1));
+    const m = new InstancedMesh(g, mat, N);
+    m.castShadow = lod < 2; m.frustumCulled = false; m.count = 0; scene.add(m);
+    return m;
+  }));
+  const handle = { count: 0 };
+  /** Draw the walking walkers (first MAX_VISIBLE_WALKERS). Grid (x, y) -> world (x, z, -y). */
+  function draw(walkers: Iterable<Walker>): number {
+    const n = [0, 0, 0].map(() => [0, 0, 0]), cp = camera.position;
+    let total = 0;
+    for (const w of walkers) {
+      if (w.state === 'rest' || w.state === 'drive') continue;
+      if (total === N) break;
+      const v = (w.look[1] + w.look[2]) % 3, lod = lodOf(Math.hypot(cp.x - w.x, cp.y - 0.15, cp.z + w.y), RINGS_P), m = meshes[v]![lod]!, i = n[v]![lod]!++;
+      o.position.set(w.x, 0.07 + w.z, -w.y); o.rotation.set(0, Math.atan2(w.dx, -w.dy), 0); o.scale.setScalar(Math.max(0.001, w.sc)); o.updateMatrix();
+      m.setMatrixAt(i, o.matrix);
+      const g = m.geometry; coats[w.look[0] % coats.length]!.toArray((g.getAttribute('aTint') as InstancedBufferAttribute).array, i * 3);
+      g.getAttribute('aPhase').setX(i, w.state === 'fade' ? 0 : w.phase);
+      total++;
+    }
+    for (let v = 0; v < 3; v++) for (let l = 0; l < 3; l++) {
+      const m = meshes[v]![l]!, g = m.geometry;
+      m.count = n[v]![l]!; m.instanceMatrix.needsUpdate = true; (g.getAttribute('aTint') as InstancedBufferAttribute).needsUpdate = true; g.getAttribute('aPhase').needsUpdate = true;
+    }
+    handle.count = total;
+    return total;
+  }
+  const triangles = meshes.flat().map((m) => m.geometry.index!.count / 3);
+  return { mesh: handle, meshes: meshes.flat(), draw, triangles };
+}
+
+export function createCars2(scene: Scene, camera: PerspectiveCamera) {
+  const o = new Object3D(), night = { value: 0 };
+  const kinds: CarKind[] = ['hatch', 'van'];
+  const mat = new MeshLambertMaterial({ vertexColors: true });
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uNight = night;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec3 aTint;\nattribute float aGlow;\nvarying vec3 vGlow;')
+      .replace('#include <color_vertex>', `#include <color_vertex>\n${SWAP}\nvGlow = aGlow > 0.5 ? vColor.rgb : vec3(0.0);`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vGlow;\nuniform float uNight;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vGlow * uNight * 1.8;');
+  };
+  const geo = (kind: CarKind, lod: number): BufferGeometry => {
+    const b = new Builder(), g = new Builder();
+    car(b, g, kind, 0, 0, 0, lod, 0, MARK);
+    const parts = [b.geometry(), g.geometry()];
+    parts.forEach((p, i) => p.setAttribute('aGlow', new Float32BufferAttribute(new Float32Array(p.getAttribute('position')!.count).fill(i), 1)));
+    const m = mergeGeometries(parts)!;
+    m.rotateY(-Math.PI / 2); // hero cars head along +x; the game's face +z
+    m.setAttribute('aTint', attr(MAX_CARS, 3));
+    return m;
+  };
+  const meshes = kinds.map((k) => [0, 1, 2].map((lod) => {
+    const m = new InstancedMesh(geo(k, lod), mat, MAX_CARS);
+    m.castShadow = lod < 2; m.frustumCulled = false; m.count = 0; scene.add(m);
+    return m;
+  }));
+  const palette = [0xdc5a45, 0x5b83c7, 0xf2c24a, 0x6fae92, 0xf2eadc, 0xd98c7a, 0x9a6bc0, 0x7fb86a].map((c) => new Color(c));
+  /** Draw every car (parked, driving, fading). Grid (x, y) -> world (x, z, -y). */
+  function draw(cars: Iterable<Car>): void {
+    const n = [[0, 0, 0], [0, 0, 0]], cp = camera.position;
+    for (const c of cars) {
+      const lod = lodOf(Math.hypot(cp.x - c.x, cp.y - 0.15, cp.z + c.y), RINGS_C), m = meshes[c.kind]![lod]!, i = n[c.kind]![lod]!++;
+      if (i >= MAX_CARS) { n[c.kind]![lod]!--; continue; }
+      o.position.set(c.x, 0.02 + c.z, -c.y); o.rotation.set(0, Math.atan2(c.dx, -c.dy), 0); o.scale.setScalar(Math.max(0.001, c.sc)); o.updateMatrix();
+      m.setMatrixAt(i, o.matrix);
+      palette[c.body % palette.length]!.toArray((m.geometry.getAttribute('aTint') as InstancedBufferAttribute).array, i * 3);
+    }
+    kinds.forEach((_, k) => [0, 1, 2].forEach((l) => { const m = meshes[k]![l]!; m.count = n[k]![l]!; m.instanceMatrix.needsUpdate = true; (m.geometry.getAttribute('aTint') as InstancedBufferAttribute).needsUpdate = true; }));
+  }
+  const triangles = meshes.map((row) => row.map((m) => m.geometry.index!.count / 3));
+  return { draw, setNight: (v: number) => { night.value = v; }, triangles, meshes: meshes.flat() };
+}
