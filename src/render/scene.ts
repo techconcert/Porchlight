@@ -1,6 +1,6 @@
 import {
   AmbientLight, BackSide, BufferGeometry, Color, DirectionalLight, DoubleSide, Fog, Float32BufferAttribute, HemisphereLight,
-  LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshLambertMaterial, NeutralToneMapping, PCFShadowMap, PCFSoftShadowMap,
+  LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshLambertMaterial, NeutralToneMapping, PCFShadowMap,
   PerspectiveCamera, PlaneGeometry, Scene, SphereGeometry, Vector3, WebGLRenderer, MOUSE, TOUCH,
 } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -8,6 +8,7 @@ import type { Grid } from '../grid/grid';
 import { GRID_RADIUS, GROUND_V2, LATTICE_EDGE, PALETTE, STYLE_V2 } from '../config';
 import { meadowColor, rimTone } from './meadow';
 import { daylight, newDaylight } from './daylight';
+const sstep = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 const WATER_Y = STYLE_V2 ? GROUND_V2.oceanY : -0.3;
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
@@ -20,7 +21,7 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   const renderer = new WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = STYLE_V2 ? PCFSoftShadowMap : PCFShadowMap;
+  renderer.shadowMap.type = STYLE_V2 ? PCFShadowMap : PCFShadowMap;
   if (STYLE_V2) renderer.toneMapping = NeutralToneMapping;
   canvasParent.appendChild(renderer.domElement);
 
@@ -33,7 +34,8 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   scene.add(new AmbientLight(0xffffff, 0.15));
   const sun = new DirectionalLight(PALETTE.sun, 1.9);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize.set(STYLE_V2 ? 4096 : 2048, STYLE_V2 ? 4096 : 2048);
+  if (STYLE_V2) sun.shadow.radius = 5; // PCFShadowMap blurs by radius: hides the texel stair-steps of grazing golden-hour shadows
   const s = sun.shadow.camera;
   s.left = s.bottom = -extent * 1.2;
   s.right = s.top = extent * 1.2;
@@ -97,6 +99,7 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   const gridBase = new Color(STYLE_V2 ? GROUND_V2.gridLine : PALETTE.gridLine);
   const gridMat = new LineBasicMaterial({ color: STYLE_V2 ? GROUND_V2.gridLine : PALETTE.gridLine, transparent: true, opacity: STYLE_V2 ? 0.4 : 0.6 });
   const groundMat = new MeshLambertMaterial({ vertexColors: true });
+  const nightTint = new Color(0.78, 0.6, 1.2);
   function buildGround() {
     for (const o of [ground, gridLines]) if (o) { scene.remove(o); o.geometry.dispose(); }
     const pos: number[] = [], col: number[] = [];
@@ -304,22 +307,37 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
     hemi.color.copy(light.hemiSky);
     hemi.groundColor.copy(light.hemiGround);
     hemi.intensity = light.hemiI;
+    skyMid.copy(light.top).lerp(light.horizon, 0.3);
     for (let i = 0; i < dp.count; i++) {
       const t = Math.pow(Math.max(0, dp.getY(i) / R), STYLE_V2 ? 0.55 : 0.7);
-      // STYLE_V2: warm horizon to a light blue to the zenith blue (a straight blend of cream and blue passes through grey).
-      if (STYLE_V2) c.copy(t < 0.4 ? light.horizon : skyMid).lerp(t < 0.4 ? skyMid : light.top, t < 0.4 ? t / 0.4 : (t - 0.4) / 0.6);
+      // STYLE_V2: by elevation angle (the camera never looks far above the horizon): warm horizon, light blue by about 8 degrees, zenith blue by about 28.
+      if (STYLE_V2) { const e = Math.asin(Math.min(1, Math.max(0, dp.getY(i) / R))); c.copy(light.horizon).lerp(skyMid, sstep(0, 0.12, e)).lerp(light.top, sstep(0.1, 0.5, e)); }
       else c.copy(light.horizon).lerp(light.top, t);
       domeCol.setXYZ(i, c.r, c.g, c.b);
     }
     domeCol.needsUpdate = true;
-    skyMid.copy(light.top).lerp(light.horizon, 0.35);
     (scene.background as Color).copy(light.horizon);
     scene.fog!.color.copy(light.horizon);
     waterMat.color.copy(light.water);
+    // STYLE_V2: moonlit grass turns blue-grey instead of staying a saturated green.
+    if (STYLE_V2) groundMat.color.setRGB(1, 1, 1).lerp(nightTint, 1 - sstep(1.1, 2.2, light.sunI));
     // Grid lines are unlit, so tint them like the lit meadow: the line-to-ground contrast stays constant (subtle) all day.
     const k = (a: number, b: number, i: 'r' | 'g' | 'b') => Math.min(1, a * 0.5 * light.hemiI * light.hemiSky[i] + b * 0.28 * light.sunI * light.sun[i]);
     gridMat.color.setRGB(k(1, 1, 'r'), k(1, 1, 'g'), k(1, 1, 'b')).multiply(gridBase);
     return light;
+  }
+  /**
+   * STYLE_V2: from a high camera the horizon sits at the very top of the screen and the far sea is fogged out below it, so no sky shows. Then the fog (and the dome's
+   * lower half, and the clear colour) turns from the warm horizon cream to a soft sky blue, so the screen top grades from teal sea into blue; at eye level it stays the warm horizon.
+   */
+  const hz = new Color(), ratio = new Color(), white = new Color(1, 1, 1);
+  function skyHaze() {
+    const u = sstep(3, 12, camera.position.y);
+    hz.copy(light.horizon).lerp(skyMid, u * 0.9);
+    scene.fog!.color.copy(hz);
+    (scene.background as Color).copy(hz);
+    ratio.setRGB(hz.r / (light.horizon.r || 1), hz.g / (light.horizon.g || 1), hz.b / (light.horizon.b || 1));
+    (dome.material as MeshBasicMaterial).color.copy(white).lerp(ratio, 1);
   }
   setTime(0);
 
@@ -352,5 +370,5 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   /** Hover colour: Ember normally, Terracotta while demolishing. */
   const setHoverColor = (demolish: boolean) => hoverMat.color.set(demolish ? PALETTE.danger : PALETTE.hover);
 
-  return { renderer, scene, camera, controls, get ground() { return ground; }, setGrid, setHole, setHoverColor, setHover, setTime, shadow, followCamera: () => { dome.position.copy(camera.position); if (STYLE_V2) fitShadow(); } };
+  return { renderer, scene, camera, controls, get ground() { return ground; }, setGrid, setHole, setHoverColor, setHover, setTime, shadow, followCamera: () => { dome.position.copy(camera.position); if (STYLE_V2) { fitShadow(); skyHaze(); } } };
 }
