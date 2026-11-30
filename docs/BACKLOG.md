@@ -20,3 +20,5 @@ Tracked as GitHub issues on techconcert/Porchlight (https://github.com/techconce
 ## Reference
 - #6 House style variation spec (Townscaper study): done, docs/specs/house-variation.md.
 - #13 Art direction overhaul: rounder, cartoony, characterful buildings (spec + hero-house prototype first)
+- #14 Different roof colours (terracotta, red, green, teal, brown, grey by district)
+- #15 Wildlife: birds (nest in trees, drink water), ducks near water, fish as passing shadows
