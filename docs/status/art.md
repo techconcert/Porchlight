@@ -1,0 +1,2 @@
+2026-11-30 10:05 art: read CLAUDE.md, issue #13, guidelines, house-variation 0A, references, Townscaper study, current screenshots; wrote docs/specs/art-direction.md (diagnosis, target look, character list, technical plan, mood board)
+2026-11-30 10:30 art: added section 6 (model variety, 8 archetypes, silhouette levers) and section 7 (7 roof colour families, issue #14) after user addenda; removed an unmeasured overshoot claim (to be measured in phase B)
