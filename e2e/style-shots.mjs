@@ -51,6 +51,8 @@ if (mode === 'scenes') {
       R: () => { for (let d = 0; d < 60; d++) { const vs = walk(near((8 - (d % 6)) * S, (d / 6 | 0) * 0.8 * S - 2 * S), 0, 5); if (vs.length < 5) continue; vs.forEach((v) => build(v, 2)); if (rp().roof(vs[1]).kind === 'row') return c(vs); vs.forEach((v) => { while (occ.removeTop(v)); }); } return c([near(0, 0)]); },
       // T: two lone towers of 3 floors that take cones.
       T: () => { const T = []; for (let d = 0; d < 1500 && T.length < 2; d++) { const v = near(6 * S - (d % 25) * 0.5 * S, -4 * S + (d / 25 | 0) * 0.3 * S); const dt = T.length ? Math.hypot(P[T[0] * 2] - P[v * 2], P[T[0] * 2 + 1] - P[v * 2 + 1]) : 4; if (dt < 3.4 || dt > 5.2 || ring[v].some((n) => occ.floors(n) > 0)) continue; build(v, 3); if (rp().roof(v).kind === 'cone') T.push(v); else while (occ.removeTop(v)); } return c(T.length ? T : [near(0, 0)]); },
+      // S0..S2: a lone 2-vertex cottage in a district of shingle style 0 (scallop), 1 (square slate) or 2 (wood shake): searches the map for one.
+      ...Object.fromEntries([0, 1, 2].map((i) => [`S${i}`, () => { for (let d = 0; d < 80; d++) { const v = near(((d % 9) - 4) * 3.1 * S, ((d / 9 | 0) - 4) * 2.2 * S), w = ring[v][d % 4]; if (v < 0 || grid.boundary[w]) continue; build(v, 1); build(w, 1); town.rebuildAll(); if (town.shingleAt(v) === i) return c([v, w]); while (occ.removeTop(v)); while (occ.removeTop(w)); } return c([near(0, 0)]); }])),
       // E: a street of 11 road vertices with mixed buildings on both sides (shared by F and G).
       E: () => {
         const R = walk(near(5 * S, 0), 0, 11); R.forEach((v) => occ.addRoad(v));
@@ -85,6 +87,12 @@ if (mode === 'scenes') {
   sc = await build('T');
   await shot('T', cam(sc, 0, 3.4, 11.5), [sc.x, 1.6, sc.z]);
   await shot('Tfar', cam(sc, 0, 7, 21), [sc.x, 1.6, sc.z]);
+  for (const i of [0, 1, 2]) {
+    sc = await build(`S${i}`);
+    await shot(`S${i}`, cam(sc, 0.8, 1.3, 2.6), [sc.x, 0.75, sc.z]);
+    await shot(`S${i}b`, cam(sc, 0.4, 0.9, 1.3), [sc.x, 0.8, sc.z]);
+    await shot(`S${i}c`, cam(sc, 2.5, 2.4, 6), [sc.x, 0.7, sc.z]);
+  }
   sc = await build('E');
   await shot('E', cam(sc, 3, 9, 13), [sc.x, 0.4, sc.z]);
   await shot('F', cam(sc, -4, 0.5, 3.2), [sc.x + 1.5, 0.5, sc.z - 0.8]);
@@ -108,7 +116,7 @@ if (mode === 'dense') {
     const road = new Set();
     for (let i = 0; i < 9; i++) { if (i % 3 < 2) path(pts[i], pts[i + 1]).forEach((v) => road.add(v)); if (i < 6) path(pts[i], pts[i + 3]).forEach((v) => road.add(v)); }
     for (const v of road) occ.addRoad(v);
-    for (let v = 0; v < grid.vertexCount; v++) if (!road.has(v) && v % 2 !== 0) { const shop = v % 7 === 0; while (occ.addHouse(v, shop)); }
+    for (let v = 0; v < grid.vertexCount; v++) if (!road.has(v)) { const shop = v % 2 === 0; while (occ.addHouse(v, shop)); } // shops are per cell now: more of them keeps jobs plentiful
     town.rebuildAll();
   });
   await wait(1200);

@@ -10,6 +10,8 @@ export interface Template {
   slot: Uint8Array;
   /** Baked shade per vertex: below 1 is ambient occlusion (warm darkening), above 1 a lighter tone. */
   shade: Float32Array;
+  /** Footprints of dormers and chimneys on the roofs of a building cell (metres, cell frame), for the overlap tests. */
+  marks?: { dormers: { x: number; y: number; r: number }[]; chimneys: { x: number; y: number; r: number }[] };
 }
 
 /** Triangle soup in cell units with a slot per triangle and a baked shade per vertex. */

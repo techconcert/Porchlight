@@ -18,4 +18,5 @@ Tracked as GitHub issues on techconcert/Porchlight (https://github.com/techconce
 8. Detail pass: rounder cobbles, frames on every window, denser timber, porches, better dormers
 
 ## Reference
-- #6 House style variation spec (Townscaper study), still open on GitHub: the spec and visual study are written (docs/specs/house-variation.md); it stays open while the staged plan in the spec is implemented.
+- #6 House style variation spec (Townscaper study): done, docs/specs/house-variation.md.
+- #13 Art direction overhaul: rounder, cartoony, characterful buildings (spec + hero-house prototype first)

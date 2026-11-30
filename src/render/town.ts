@@ -6,7 +6,8 @@ import { pickGround, pickModule, type States } from '../modules/select';
 import { hash } from '../grid/rng';
 import { vertexNeighbors } from '../grid/grid';
 import { deriveBuildings, facesBuilding, type Building } from '../town/buildings';
-import { CHUNK_SIZE, FLOOR_HEIGHT, LOD_DISTANCE, PALETTE } from '../config';
+import { CHIMNEY_GABLE_CHANCE, CHIMNEY_HIP_CHANCE, CHUNK_SIZE, FLOOR_HEIGHT, LOD_DISTANCE, PALETTE } from '../config';
+import { districtOf, shingleOfDistrict } from '../town/district';
 import { meadowColor } from './meadow';
 import { angularRing, makeRoofs, type Roofs } from '../town/roofs';
 
@@ -166,14 +167,14 @@ export class Town {
     const slots = this.slots;
     for (const bv of blocks.values()) {
       // Chimney (value: vertex * 4 + mode, mode 0 slope, 1 party wall, 2 shoulder, 3 finial of a tower cone): special roofs place their own; otherwise the roof corner with the lowest hash.
-      let special = false;
+      let special = false, gabled = false;
       const put = (v: number, q: number, mode: number) => { chimneys.set(q * slots + occ.floors(v) + 1, v * 4 + mode); special = true; };
       for (const v of bv) {
         if (this.roofs_.terrace(v)) continue;
         const r = this.roofs_.roof(v), vq = grid.vertexQuads[v]!;
         for (const w of r.party) { const q = vq.find((x) => [0, 1, 2, 3].some((i) => grid.quads[x * 4 + i] === w)); if (q !== undefined) put(v, q, 1); }
         if (r.kind === 'cone') put(v, vq[0]!, 3);
-        else if (r.shoulder && r.ends.length) {
+        else if (r.ends.length && (r.shoulder || hash(v, 97) % 100 < CHIMNEY_GABLE_CHANCE * 100)) {
           let best = Infinity, bq = -1;
           for (const q of vq) {
             const k = [0, 1, 2, 3].find((i) => grid.quads[q * 4 + i] === v)!;
@@ -182,10 +183,11 @@ export class Town {
             if (score < best) { best = score; bq = q; }
           }
           if (bq >= 0) put(v, bq, 2);
-        }
+        } else if (r.ends.length) gabled = true;
       }
       let bestC = Infinity, cellC = -1, vertC = -1;
-      if (!special) for (const v of bv) {
+      // Hip-only buildings get a slope chimney now and then; a gabled building that did not roll a gable-end chimney gets none.
+      if (!special && !gabled && hash(bv[0]!, 98) % 100 < CHIMNEY_HIP_CHANCE * 100) for (const v of bv) {
         const roofSlot = occ.floors(v) + 1;
         for (const q of grid.vertexQuads[v]!) {
           const k = [0, 1, 2, 3].find((i) => grid.quads[q * 4 + i] === v)!;
@@ -265,6 +267,12 @@ export class Town {
     return m;
   }
 
+  /** Shingle style of the building holding vertex v: by the district of its anchor (lowest vertex id), so a street reads coherently. */
+  shingleAt(v: number): number {
+    const c = this.comp[v]!;
+    return c < 0 ? 0 : shingleOfDistrict(districtOf(this.grid.positions[c * 2]!, this.grid.positions[c * 2 + 1]!));
+  }
+
   private roofRgb(v: number): [number, number, number] {
     const c = this.comp[v]!;
     return this.roofs[c < 0 ? 0 : hash(c, 7) % this.roofs.length]!;
@@ -321,6 +329,7 @@ export class Town {
       const seed = (h >>> 5) % 16, gable = this.gableMask(vid), terr = vid.reduce((m, v, k) => m | (pick.canon[k] === 1 && this.roofs_.terrace(v) ? 1 << k : 0), 0);
       // Per-vertex roof plan: rise, row-gable valleys, shoulders, tower cones.
       let valley = 0, shoulder = 0, tower = 0;
+      const shingle = vid.map((v) => this.shingleAt(v));
       const rise = vid.map((v, k) => (pick.canon[k] === 1 ? Math.round(this.roofs_.roof(v).rise * 20) / 20 : 1));
       vid.forEach((v, k) => {
         if (pick.canon[k] !== 1) return;
@@ -336,8 +345,8 @@ export class Town {
       const towerWalls = vid.reduce((m, v, k) => m | (pick.canon[k] === 2 && this.roofs_.roof(v).kind === 'cone' ? 1 << k : 0), 0);
       if (chimney >= 0 && chimMode === 1) { const pv = this.roofs_.roof(vid[chimney]!).party; chimSide = pv.includes(vid[(chimney + 1) % 4]!) ? 0 : 1; }
       if (chimney >= 0 && chimMode === 2) chimSide = (gable >> chimney) & 1 ? 0 : 1;
-      key = `b${pick.kind}:${variant}:${doorArm}:${garageArm}:${blind}:${chimney}:${ground ? 1 : 0}:${work}:${seed}:${gable}:${terr}:${valley}:${shoulder}:${tower}:${finial}:${bands}:${towerWalls}:${chimMode}:${chimSide}:${rise.join(',')}:${lod ? 1 : 0}`;
-      make = () => buildingTemplate(pick.canon, variant, { doorArm, garageArm, blind, chimney, ground, work, seed, gable, terr, valley, shoulder, tower, finial, bands, towerWalls, chimMode, chimSide, rise, lod });
+      key = `b${pick.kind}:${variant}:${doorArm}:${garageArm}:${blind}:${chimney}:${ground ? 1 : 0}:${work}:${seed}:${gable}:${terr}:${valley}:${shoulder}:${tower}:${finial}:${bands}:${towerWalls}:${chimMode}:${chimSide}:${rise.join(',')}:${shingle.join('')}:${lod ? 1 : 0}`;
+      make = () => buildingTemplate(pick.canon, variant, { doorArm, garageArm, blind, chimney, ground, work, seed, gable, terr, valley, shoulder, tower, finial, bands, towerWalls, chimMode, chimSide, rise, shingle, lod });
     }
     let tpl = this.cache.get(key);
     if (!tpl) {

@@ -3,7 +3,7 @@ import { TOWER_WINDOW_COLS, FLOOR_HEIGHT, GARAGE_W, PARAPET_H, PARAPET_W, DECK_H
 const cw = (m: number) => m / QUAD;
 import type { States } from './select';
 import { C, Kit, mid, P, SLOT, Tris, type Template, type V3 } from './kit';
-import { roofCorner } from './roof';
+import { roofCorner, type CellMarks } from './roof';
 import { isRoad, liftAt, waterLayer } from './ground';
 import { chimney, wallArm, type CornerPost, type Opening } from './walls';
 
@@ -59,6 +59,8 @@ export interface BuildingOpts {
   /** Chimney placement on the roof corner `chimney`: 0 slope, 1 party wall, 2 shoulder; `chimSide` is the border (0 s, 1 t). */
   chimMode?: number;
   chimSide?: number;
+  /** Shingle style per canonical corner (0 scallop, 1 square slate, 2 wood shake). */
+  shingle?: readonly number[];
 }
 
 /** Building cell: walls where a full corner meets a lesser one, roofs over roof-level corners. */
@@ -81,18 +83,24 @@ export function buildingTemplate(c: States, variant: number, o: BuildingOpts = {
     const post: CornerPost = allWalls ? (i === 0 ? 'full' : 'none') : next ? 'full' : opp && i < 2 ? 'full' : 'none';
     wallArm(K, { arm: i, owner, other, variant, kind: kind(i), ground, shop: shop(owner), lod, seed, post, flush: next || prev || opp, band: (((o.bands ?? 0) >> owner) & 1) === 1, cols: (((o.towerWalls ?? 0) >> owner) & 1) === 1 ? TOWER_WINDOW_COLS : 0 });
   }
+  const chimMode = o.chimMode ?? 0;
+  const chimneyAt = (k: number) => k === chimneyK && c[k] === 1 && !((terr >> k) & 1) && (chimMode > 0 || c[(k + 1) % 4] === 0 || c[(k + 3) % 4] === 0);
+  // One cell, one say: a cell with a chimney has no dormer, and a cell holds at most one dormer, so footprints never overlap.
+  const cell: CellMarks = { chimney: [0, 1, 2, 3].some(chimneyAt), dormers: [], chimneys: [] };
   for (let k = 0; k < 4; k++) {
     if (c[k] !== 1) continue;
     const eaveS = c[(k + 1) % 4] === 0 && !((gable >> k) & 1), arm = eaveS ? k : (k + 3) % 4;
-    const chimMode = o.chimMode ?? 0;
-    const hasChimney = k === chimneyK && !((terr >> k) & 1) && (chimMode > 0 || c[(k + 1) % 4] === 0 || c[(k + 3) % 4] === 0);
-    const r = roofCorner(K, c, k, { lod, seed, gable, blind, chimney: hasChimney, terr, rise: o.rise, valley: o.valley, shoulder: o.shoulder, tower: o.tower, finial: o.finial === k, chimMode, chimSide: o.chimSide }, ((blind >> arm) & 1) === 1);
+    const hasChimney = chimneyAt(k);
+    const r = roofCorner(K, c, k, { lod, seed, gable, blind, chimney: hasChimney, terr, rise: o.rise, valley: o.valley, shoulder: o.shoulder, tower: o.tower, finial: o.finial === k, chimMode, chimSide: o.chimSide, shingle: o.shingle, cell }, ((blind >> arm) & 1) === 1);
     if (hasChimney) {
       const [x, y] = r.xy(r.chimAt[0], r.chimAt[1]), hz = r.hf(r.chimAt[0], r.chimAt[1]) * FLOOR_HEIGHT;
+      cell.chimneys.push({ x, y, r: 0.1 });
       chimney(K, x, y, hz - 0.14, hz + (chimMode === 1 ? 0.62 : 0.36), lod);
     }
   }
-  return T.done();
+  const t = T.done();
+  t.marks = { dormers: cell.dormers, chimneys: cell.chimneys };
+  return t;
 }
 
 const ARC_N = 6; // segments in a rounded curb quarter circle
