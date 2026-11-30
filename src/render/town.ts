@@ -6,7 +6,8 @@ import { pickGround, pickModule, type States } from '../modules/select';
 import { hash } from '../grid/rng';
 import { vertexNeighbors } from '../grid/grid';
 import { deriveBuildings, facesBuilding, type Building } from '../town/buildings';
-import { CHIMNEY_GABLE_CHANCE, CHIMNEY_HIP_CHANCE, CHUNK_SIZE, FLOOR_HEIGHT, LOD_DISTANCE, PALETTE } from '../config';
+import { CHIMNEY_GABLE_CHANCE, CHIMNEY_HIP_CHANCE, CHUNK_SIZE, FLOOR_HEIGHT, LOD_DISTANCE, PALETTE, ROOF_COLOURS, WALL_FAMILIES } from '../config';
+import { assignColours, type BuildingInfo, type Colours } from '../town/palette';
 import { districtOf, shingleOfDistrict } from '../town/district';
 import { meadowColor } from './meadow';
 import { angularRing, makeRoofs, type Roofs } from '../town/roofs';
@@ -47,8 +48,11 @@ export class Town {
   private readonly excluded = new Set<number>();
   private readonly anims: Anim[] = [];
   private readonly cache = new Map<string, Template>();
-  private readonly wallRgb: [number, number, number][];
-  private readonly roofs = PALETTE.roofs.map(rgb);
+  /** Colours per building (anchor = lowest vertex id) and a per-vertex signature of them, to rebuild exactly the cells whose colours changed. */
+  private colours = new Map<number, Colours>();
+  private colourSig = new Int32Array(0);
+  private readonly wallTones = WALL_FAMILIES.map((f) => f.tones.map(rgb));
+  private readonly roofTones = ROOF_COLOURS.map((r) => rgb(r.rgb));
   private readonly vertexNeighbors: number[][];
   /** Neighbours of each vertex in angular order (used to pick a gable axis). */
   private readonly ring: number[][];
@@ -110,8 +114,7 @@ export class Town {
       c.quads.push(q);
       this.chunkOf[q] = this.chunks.indexOf(c);
     }
-    const walls = PALETTE.walls.map(rgb);
-    this.wallRgb = Array.from({ length: grid.vertexCount }, (_, v) => walls[hash(v, 1) % walls.length]!);
+    this.colourSig = new Int32Array(grid.vertexCount);
     this.vertexNeighbors = vertexNeighbors(grid);
     this.ring = angularRing(grid.positions, this.vertexNeighbors);
     this.roofs_ = makeRoofs(this.ring, (v) => occ.floors(v), undefined, (v) => occ.hasRoad(v));
@@ -161,6 +164,20 @@ export class Town {
     // Roofs, chimneys and colour stay per connected block of vertices; kind and doors are per unit (see town/buildings.ts).
     const blocks = new Map<number, number[]>();
     for (let v = 0; v < V; v++) if (comp[v]! >= 0) (blocks.get(comp[v]!) ?? blocks.set(comp[v]!, []).get(comp[v]!)!).push(v);
+    // Colours: per block, district-biased and different from neighbouring blocks (town/palette.ts).
+    const P = grid.positions, infos: BuildingInfo[] = [], near = new Map<number, number[]>();
+    for (const [anchor, vs] of blocks) {
+      infos.push({ anchor, district: districtOf(P[anchor * 2]!, P[anchor * 2 + 1]!), tower: vs.some((v) => this.roofs_.roof(v).kind === 'cone'), floors: Math.max(...vs.map((v) => occ.floors(v))) });
+      const around = new Set<number>();
+      for (const v of vs) for (const n of this.vertexNeighbors[v]!) { if (comp[n]! >= 0) around.add(comp[n]!); for (const m of this.vertexNeighbors[n]!) if (comp[m]! >= 0) around.add(comp[m]!); }
+      around.delete(anchor);
+      near.set(anchor, [...around]);
+    }
+    this.colours = assignColours(infos, (a) => near.get(a) ?? []);
+    for (let v = 0; v < V; v++) {
+      const c = comp[v]! >= 0 ? this.colours.get(comp[v]!) : undefined, sig = c ? (c.wall + 1) | ((c.upper + 1) << 4) | (c.roof << 8) | (1 << 16) : 0;
+      if (sig !== this.colourSig[v]) { this.colourSig[v] = sig; for (const q of grid.vertexQuads[v]!) this.markDirty(q); }
+    }
     const shopCell = new Uint8Array(V * occ.maxFloors);
     for (let l = 0; l < occ.maxFloors; l++) for (let v = 0; v < V; v++) if (l < occ.floors(v) && occ.isShopCell(v, l)) shopCell[l * V + v] = 1;
     const chimneys = new Map<number, number>(), doors = new Map<number, number>();
@@ -274,8 +291,19 @@ export class Town {
   }
 
   private roofRgb(v: number): [number, number, number] {
-    const c = this.comp[v]!;
-    return this.roofs[c < 0 ? 0 : hash(c, 7) % this.roofs.length]!;
+    return this.roofTones[this.colours.get(this.comp[v]!)?.roof ?? 0]!;
+  }
+
+  /** Colours chosen for the building holding vertex v (tests and the browser scripts). */
+  colourAt(v: number): Colours | undefined {
+    return this.colours.get(this.comp[v]!);
+  }
+
+  /** Wall colour of vertex v at a level: its building's family (the upper family from the second floor up on two-tone buildings), one of three tones by vertex hash. */
+  private wallColour(v: number, level: number): [number, number, number] {
+    const c = this.colours.get(this.comp[v]!);
+    const fam = c ? (level >= 1 && c.upper >= 0 ? c.upper : c.wall) : 0;
+    return this.wallTones[fam]![hash(v, 1) % 3]! as [number, number, number];
   }
 
   /** Corner states of a slot (0 = ground slot, n = building level n-1). */
@@ -386,7 +414,7 @@ export class Town {
       if (twisted && (s === SLOT.SHUTTER || s === SLOT.TRIM || s === SLOT.TIMBER || s === SLOT.RIB || s === SLOT.IRON || s === SLOT.STEP)) continue;
       const roof = s >= 4 && s < 8, skirt = s === SLOT.SKIRT;
       const lit = s === SLOT.WATER ? WATER_LIT : s === SLOT.GLASS || s === SLOT.SHOPGLASS ? (s === SLOT.GLASS ? 1 : -1) * (0.1 + 0.9 * ((hash(cell, i >> 1) % 1000) / 1000)) : 0;
-      const base = s < 4 ? this.wallRgb[vid[s]!]! : roof ? this.roofRgb(vid[s - 4]!) : skirt ? null : s === SLOT.MEADOW ? null : FIXED[s]!;
+      const base = s < 4 ? this.wallColour(vid[s]!, level) : roof ? this.roofRgb(vid[s - 4]!) : skirt ? null : s === SLOT.MEADOW ? null : FIXED[s]!;
       for (let j = 0; j < 3; j++) {
         // Baked ambient occlusion (warm, not grey): wall bases, the ground beside them; roofs and parts carry their own in `shade`.
         let occl = 0;

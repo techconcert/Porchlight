@@ -99,6 +99,42 @@ export const HOUSEHOLD = 2;
 export const DAY_SECONDS = 240;
 export const START_HOUR = 10;
 
+/**
+ * Named palettes (stage 4, spec 5.2). Wall families carry the variety: three close tones each (picked per vertex), a selection weight, and cool
+ * families (white, sky, sage) are weighted down against our cool roofs. `pale` families are only for civic buildings (towers, halls).
+ * Roofs are one dominant slate-blue family of four close shades (the icon's greyer slate) plus rare accents; hex values are the main tone.
+ */
+export interface WallFamily { name: string; tones: readonly [number, number, number]; weight: number; cool?: boolean; pale?: boolean }
+export const WALL_FAMILIES: readonly WallFamily[] = [
+  { name: 'Cream', tones: [0xfbe2ae, 0xf6d79c, 0xfdeac2], weight: 13 },
+  { name: 'Oat', tones: [0xf0d8a8, 0xe7cc96, 0xf6e3be], weight: 6 },
+  { name: 'Chalk', tones: [0xf6f6f2, 0xeaeae6, 0xfffffb], weight: 8, cool: true, pale: true },
+  { name: 'Pale stone', tones: [0xdcdcda, 0xcfcfcc, 0xe8e8e5], weight: 0, cool: true, pale: true },
+  { name: 'Butter', tones: [0xf8d152, 0xf2c23e, 0xffde72], weight: 14 },
+  { name: 'Peach', tones: [0xf6a872, 0xee9660, 0xfbbd8a], weight: 12 },
+  { name: 'Blush', tones: [0xee8f86, 0xe37b72, 0xf5a59c], weight: 8 },
+  { name: 'Sage plaster', tones: [0xb4d98a, 0xa4cc78, 0xc4e5a2], weight: 10, cool: true },
+  { name: 'Sky wash', tones: [0x8ec8e0, 0x7abad6, 0xa4d6ea], weight: 8, cool: true },
+  { name: 'Seafoam', tones: [0x7cc4b0, 0x6bb6a2, 0x92d2c2], weight: 5, cool: true },
+  { name: 'Clay', tones: [0xd98458, 0xcc7448, 0xe49a70], weight: 8 },
+];
+export interface RoofColour { name: string; rgb: number; weight: number; /** Accent roofs (outside the slate family). */ accent?: boolean }
+export const ROOF_COLOURS: readonly RoofColour[] = [
+  { name: 'Slate Blue', rgb: 0x6c82ba, weight: 32 },
+  { name: 'Deep Slate', rgb: 0x6176ae, weight: 24 },
+  { name: 'Dusk Slate', rgb: 0x7488bf, weight: 24 },
+  { name: 'Teal Slate', rgb: 0x5e8199, weight: 14 },
+  { name: 'Terracotta', rgb: 0xb5573f, weight: 4, accent: true },
+  { name: 'Moss Green', rgb: 0x6d8a58, weight: 2, accent: true },
+];
+/** Hard pairings that never occur (spec 5.2): [roof name, wall name]. */
+export const COLOUR_EXCLUSIONS: readonly (readonly [string, string])[] = [['Terracotta', 'Clay'], ['Moss Green', 'Sage plaster'], ['Terracotta', 'Blush']];
+/** Share of buildings that are pale civic (towers always, tall and wide ones more often), two-tone floors, and share of a district on its dominant wall and roof. */
+export const PALE_CHANCE = { tower: 1, tall: 0.35, other: 0.15 } as const;
+export const TWO_TONE_CHANCE = 0.17;
+export const DISTRICT_WALL_SHARE = [0.68, 0.17] as const;
+export const DISTRICT_ROOF_SHARE = 0.7;
+
 export const PALETTE = {
   sky: 0xc4dde0,
   skyTop: 0xa5c9d8,

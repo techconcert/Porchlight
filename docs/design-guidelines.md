@@ -15,7 +15,7 @@ Owned by the Sonnet agent; reviewed by Opus. Original look: warm, calm, hand-mad
 | Sidewalk / Curb | #E6DAC6 / #D2C6B0 | strips where road meets house / empty |
 | Centre line | #F3DCA0 | road and bridge centre line |
 | Cream Trim | #F6ECD9 | zebra stripes, UI-neutral |
-| Plaster: Cream / Parchment / Ivory / Oat | #FFF3D6 / #FBEACB / #FFFAEA / #F6E4C0 | upper walls (per-vertex hash) |
+| Wall families (stage 4, `WALL_FAMILIES`) | Cream #FBE2AE, Oat #F0D8A8, Chalk #F6F6F2, Pale stone #DCDCDA, Butter #F8D152, Peach #F6A872, Blush #EE8F86, Sage #B4D98A, Sky wash #8EC8E0, Seafoam #7CC4B0, Clay #D98458 | main tone of each; every family has two more close tones, picked per vertex |
 | Timber | #D99552 | orange-tan frames, posts, beams, fascia, awnings |
 | Stone | #94ADDA | blue-grey cobble plinth, chimney, corner stones, door step |
 | Glass | #8FC4DE | light-blue window glass |
@@ -23,7 +23,7 @@ Owned by the Sonnet agent; reviewed by Opus. Original look: warm, calm, hand-mad
 | Shutter | #7D9A86 | shutters (sage, rare) |
 | Ember | #FFB86B | hover highlight (Demolish tool uses Danger) |
 | Danger | #C4543F | Demolish hover, Reset armed state |
-| Slate Blue | #6C82BA / #6076B0 / #7A8EC4 | shingle roofs (one per building, by hash) |
+| Roofs (`ROOF_COLOURS`) | Slate Blue #6C82BA, Deep Slate #6176AE, Dusk Slate #7488BF, Teal Slate #5E8199 (the dominant family, 94%); accents Terracotta #B5573F (4%), Moss Green #6D8A58 (2%) | one roof colour per building |
 | Terracotta | #B5573F | chimney caps, small accents |
 | Slate Plum / Paper | #6B5B73 / #FFF7EA | UI ink and UI background |
 | Awning | #D9694F | defined in the palette; shop awnings are drawn in Timber |
@@ -31,7 +31,7 @@ Owned by the Sonnet agent; reviewed by Opus. Original look: warm, calm, hand-mad
 | Lamp Glow | #FFD98A | lit windows (night, emissive) |
 | Night Blue | #26304A | night sky |
 
-Roof colour comes from the building (one slate blue per connected building); wall colour from a per-vertex hash; every tile, stone and plaster panel carries its own baked tone and occlusion in vertex colours (no textures).
+Colours per building (stage 4, `town/palette.ts`, tables in `src/config.ts`): a pure function of the building's anchor, its district and its shape, so it is deterministic and never flickers. Walls carry the variety and cluster by district (68% of a district's non-civic buildings use its dominant wall family, 17% its second, the rest a weighted pick; cool families are weighted 0.6 against our cool roofs). Roofs are the slate-blue family with a dominant shade per district (70%); Terracotta never with Clay or Blush walls, Moss never with Sage. About a quarter of the buildings are pale civic (Chalk or Pale stone; towers always, tall 35%, others 15%), and 17% of multi-floor buildings change wall family above the first floor (the timber head beam is the band). Neighbouring buildings (within two vertices) never share both roof and wall: buildings are assigned in anchor order and try their picks in hash order until one differs and is allowed. The palette is warmer and more saturated than the first pass, toward the icon (docs/style-reference/game-icon.jpg: cream plaster, orange timber, grey-blue slate). Wall tone per vertex still comes from a hash; every tile, stone and plaster panel carries its own baked tone and occlusion in vertex colours (no textures).
 
 Rules (style pass, 2026-11): cream plaster walls, slate-blue roofs, orange-tan timber, blue-grey stone, light-blue glass, terracotta accents (from docs/style-reference/). Asphalt, sidewalks, ground, trees and gardens keep their colours. Keep palette values in `src/config.ts`; no ad-hoc hex in code.
 

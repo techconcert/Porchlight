@@ -1,0 +1,77 @@
+import { COLOUR_EXCLUSIONS, DISTRICT_ROOF_SHARE, DISTRICT_WALL_SHARE, PALE_CHANCE, ROOF_COLOURS, TWO_TONE_CHANCE, WALL_FAMILIES } from '../config';
+import { hash } from '../grid/rng';
+
+/**
+ * Colour per building (spec 5.2 and 5.3), a pure function of the building's anchor (lowest vertex id), its district and a few facts
+ * about its shape, so it is deterministic and never flickers. Walls carry the variety and cluster by district (a dominant family and a
+ * second family per district); roofs are one slate-blue family with a dominant shade per district; about a quarter of the buildings are
+ * pale civic (towers always); 17 percent of multi-floor buildings change wall family above the first floor. Adjacent buildings never
+ * share the same roof and wall: each building tries picks in hash order until it differs from every lower-anchored neighbour.
+ */
+export interface BuildingInfo { anchor: number; district: number; tower: boolean; floors: number }
+/** Indices into WALL_FAMILIES and ROOF_COLOURS; `upper` is the wall family from the second floor up (-1: same as `wall`). */
+export interface Colours { wall: number; upper: number; roof: number }
+
+const unit = (a: number, b: number) => (hash(a, b) % 100000) / 100000;
+const WALL_W = WALL_FAMILIES.map((f) => f.weight * (f.cool ? 0.6 : 1));
+const ROOF_W = ROOF_COLOURS.map((r) => r.weight);
+const PALE = WALL_FAMILIES.map((f, i) => (f.pale ? i : -1)).filter((i) => i >= 0);
+
+function weighted(w: readonly number[], u: number): number {
+  let r = u * w.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < w.length; i++) { if (r < w[i]!) return i; r -= w[i]!; }
+  return w.findIndex((x) => x > 0);
+}
+
+/** Is the building pale civic? Independent of the repair attempt so a repair never flips it. */
+export const isPale = (b: BuildingInfo): boolean => unit(b.anchor, 74) < (b.tower ? PALE_CHANCE.tower : b.floors >= 3 ? PALE_CHANCE.tall : PALE_CHANCE.other);
+
+export const districtWall = (d: number) => weighted(WALL_W, unit(d, 71));
+export const districtRoof = (d: number) => weighted(ROOF_W, unit(d, 81));
+
+/** The k-th candidate colours of a building (k = 0 is the first choice; higher k only on a clash with a neighbour). */
+export function pickColours(b: BuildingInfo, k = 0): Colours {
+  const { anchor: a, district: d } = b, t = k * 13;
+  const roof = unit(a, 91 + t) < DISTRICT_ROOF_SHARE ? districtRoof(d) : weighted(ROOF_W, unit(a, 92 + t));
+  let wall: number;
+  if (isPale(b)) wall = PALE[hash(a, 76 + t) % PALE.length]!;
+  else {
+    const u = unit(a, 73 + t);
+    wall = u < DISTRICT_WALL_SHARE[0] ? districtWall(d) : u < DISTRICT_WALL_SHARE[0] + DISTRICT_WALL_SHARE[1] ? weighted(WALL_W, unit(d, 72)) : weighted(WALL_W, unit(a, 77 + t));
+  }
+  let upper = -1;
+  if (b.floors >= 2 && unit(a, 75) < TWO_TONE_CHANCE) {
+    upper = weighted(WALL_W, unit(a, 78 + t));
+    if (upper === wall) upper = (upper + 1) % WALL_FAMILIES.length;
+    if (WALL_W[upper] === 0) upper = weighted(WALL_W, unit(a, 79 + t));
+    if (upper === wall) upper = -1;
+  }
+  return { wall, upper, roof };
+}
+
+const banned = new Set(COLOUR_EXCLUSIONS.map(([r, w]) => `${r}|${w}`));
+export const excluded = (c: Colours): boolean => [c.wall, c.upper].some((w) => w >= 0 && banned.has(`${ROOF_COLOURS[c.roof]!.name}|${WALL_FAMILIES[w]!.name}`));
+const same = (x: Colours, y: Colours) => x.roof === y.roof && x.wall === y.wall;
+
+/**
+ * Colours of all buildings, assigned in ascending anchor order: a building takes its first pick that is allowed and differs (roof and wall
+ * both equal counts as a clash) from the already assigned neighbours. `neighbours(anchor)` lists nearby buildings by anchor.
+ */
+export function assignColours(infos: readonly BuildingInfo[], neighbours: (anchor: number) => readonly number[]): Map<number, Colours> {
+  const out = new Map<number, Colours>();
+  for (const b of [...infos].sort((x, y) => x.anchor - y.anchor)) {
+    const near = neighbours(b.anchor).map((n) => out.get(n)).filter((c): c is Colours => !!c);
+    let pick = pickColours(b, 0);
+    for (let k = 0; k < 16; k++) {
+      const c = pickColours(b, k);
+      pick = c;
+      if (!excluded(c) && !near.some((n) => same(n, c))) break;
+      if (k === 15) { // give up on a clean pick: keep the roof and step the wall to the next free family
+        const free = WALL_FAMILIES.map((_, i) => i).filter((i) => WALL_W[i]! > 0 && !PALE.includes(i) === !isPale(b) || (isPale(b) && PALE.includes(i)));
+        pick = { ...c, wall: free.find((i) => !excluded({ ...c, wall: i }) && !near.some((n) => same(n, { ...c, wall: i }))) ?? c.wall };
+      }
+    }
+    out.set(b.anchor, pick);
+  }
+  return out;
+}
