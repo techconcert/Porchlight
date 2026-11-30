@@ -1,0 +1,481 @@
+{
+ "grid": {
+  "config": {
+   "QUAD": 1.9,
+   "LATTICE_EDGE": 4.194260485651214
+  },
+  "quad": 1.9,
+  "edges": {
+   "min": 0.975,
+   "p5": 1.285,
+   "median": 1.915,
+   "p95": 2.553,
+   "max": 3.17,
+   "n": 1306
+  },
+  "interiorEdges": {
+   "min": 1.04,
+   "p5": 1.288,
+   "median": 1.879,
+   "p95": 2.554,
+   "max": 2.963,
+   "n": 1128
+  },
+  "edgesOverQuad": {
+   "min": 0.513,
+   "p5": 0.676,
+   "median": 1.008,
+   "p95": 1.344,
+   "max": 1.668,
+   "n": 1306
+  },
+  "aspect": {
+   "min": 1.006,
+   "p5": 1.062,
+   "median": 1.275,
+   "p95": 1.772,
+   "max": 2.218,
+   "n": 632
+  },
+  "twist": {
+   "min": 0.006,
+   "p5": 0.041,
+   "median": 0.239,
+   "p95": 0.653,
+   "max": 0.808,
+   "n": 632
+  }
+ },
+ "buildTimes": {
+  "cottage": {
+   "T0": {
+    "tris": 17896,
+    "buildMs": {
+     "mean": 6.75,
+     "median": 5.8,
+     "p95": 12.8,
+     "n": 12
+    },
+    "geometryMs": {
+     "mean": 1.05,
+     "median": 1,
+     "p95": 1.4,
+     "n": 12
+    },
+    "stampMsPer": {
+     "mean": 0.106,
+     "median": 0.107
+    }
+   },
+   "T1": {
+    "tris": 2341,
+    "buildMs": {
+     "mean": 0.58,
+     "median": 0.6,
+     "p95": 0.7,
+     "n": 30
+    },
+    "geometryMs": {
+     "mean": 0.24,
+     "median": 0.2,
+     "p95": 0.3,
+     "n": 30
+    },
+    "stampMsPer": {
+     "mean": 0.014,
+     "median": 0.015
+    }
+   },
+   "T2": {
+    "tris": 436,
+    "buildMs": {
+     "mean": 0.14,
+     "median": 0.1,
+     "p95": 0.2,
+     "n": 30
+    },
+    "geometryMs": {
+     "mean": 0.08,
+     "median": 0.1,
+     "p95": 0.2,
+     "n": 30
+    },
+    "stampMsPer": {
+     "mean": 0.002,
+     "median": 0.003
+    }
+   }
+  },
+  "townhouse": {
+   "T0": {
+    "tris": 21759,
+    "buildMs": {
+     "mean": 6.59,
+     "median": 6.7,
+     "p95": 8.8,
+     "n": 12
+    },
+    "geometryMs": {
+     "mean": 0.93,
+     "median": 0.9,
+     "p95": 1,
+     "n": 12
+    },
+    "stampMsPer": {
+     "mean": 0.132,
+     "median": 0.135
+    }
+   },
+   "T1": {
+    "tris": 2229,
+    "buildMs": {
+     "mean": 0.58,
+     "median": 0.6,
+     "p95": 0.7,
+     "n": 30
+    },
+    "geometryMs": {
+     "mean": 0.14,
+     "median": 0.1,
+     "p95": 0.2,
+     "n": 30
+    },
+    "stampMsPer": {
+     "mean": 0.015,
+     "median": 0.015
+    }
+   },
+   "T2": {
+    "tris": 456,
+    "buildMs": {
+     "mean": 0.14,
+     "median": 0.1,
+     "p95": 0.2,
+     "n": 30
+    },
+    "geometryMs": {
+     "mean": 0.07,
+     "median": 0.1,
+     "p95": 0.2,
+     "n": 30
+    },
+    "stampMsPer": {
+     "mean": 0.003,
+     "median": 0.003
+    }
+   }
+  },
+  "hall": {
+   "T0": {
+    "tris": 12800,
+    "buildMs": {
+     "mean": 3.36,
+     "median": 3.4,
+     "p95": 3.7,
+     "n": 12
+    },
+    "geometryMs": {
+     "mean": 0.52,
+     "median": 0.5,
+     "p95": 0.6,
+     "n": 12
+    },
+    "stampMsPer": {
+     "mean": 0.071,
+     "median": 0.072
+    }
+   },
+   "T1": {
+    "tris": 2675,
+    "buildMs": {
+     "mean": 0.59,
+     "median": 0.6,
+     "p95": 0.7,
+     "n": 30
+    },
+    "geometryMs": {
+     "mean": 0.16,
+     "median": 0.2,
+     "p95": 0.3,
+     "n": 30
+    },
+    "stampMsPer": {
+     "mean": 0.013,
+     "median": 0.013
+    }
+   },
+   "T2": {
+    "tris": 534,
+    "buildMs": {
+     "mean": 0.16,
+     "median": 0.2,
+     "p95": 0.2,
+     "n": 30
+    },
+    "geometryMs": {
+     "mean": 0.08,
+     "median": 0.1,
+     "p95": 0.2,
+     "n": 30
+    },
+    "stampMsPer": {
+     "mean": 0.003,
+     "median": 0.003
+    }
+   }
+  }
+ },
+ "batching": {
+  "instances": 310,
+  "moving": 160,
+  "geometries": 24,
+  "trianglesPerPass": 75570,
+  "multiDrawExtension": true,
+  "gl": "WebKit WebGL",
+  "instanced24": {
+   "updateMsPerFrame": 0.015,
+   "renderMsPerFrame": 6.757,
+   "calls": 49,
+   "triangles": 151142
+  },
+  "instanced16_noT0": {
+   "updateMsPerFrame": 0.012,
+   "renderMsPerFrame": 6.27,
+   "calls": 33,
+   "triangles": 75090
+  },
+  "batched1": {
+   "updateMsPerFrame": 0.014,
+   "renderMsPerFrame": 8.776,
+   "calls": 3,
+   "triangles": 138406
+  },
+  "batched1_noMultiDrawExt": {
+   "updateMsPerFrame": 0.015,
+   "renderMsPerFrame": 7.94,
+   "calls": 570,
+   "triangles": 138406
+  }
+ },
+ "gl": {
+  "masked": "WebKit WebGL",
+  "unmasked": "ANGLE (Apple, ANGLE Metal Renderer: Apple A18 Pro, Unspecified Version)",
+  "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36"
+ },
+ "oldKitDense": {
+  "rebuildAllMs": {
+   "mean": 212.73,
+   "median": 212.1,
+   "p95": 215,
+   "n": 3
+  },
+  "cells": 632,
+  "editRemoveMs": {
+   "mean": 37.8,
+   "median": 39.1,
+   "p95": 47.3,
+   "max": 52.3,
+   "n": 30
+  },
+  "editAddMs": {
+   "mean": 35.7,
+   "median": 38.2,
+   "p95": 46.7,
+   "max": 54.3,
+   "n": 30
+  },
+  "editAddOnFreeGroundMs": null
+ },
+ "oldKitVillage": {
+  "rebuildAllMs": {
+   "mean": 70.17,
+   "median": 67.9,
+   "p95": 76.9,
+   "n": 3
+  },
+  "cells": 632,
+  "editRemoveMs": {
+   "mean": 15.2,
+   "median": 14.1,
+   "p95": 24.1,
+   "max": 24.1,
+   "n": 13
+  },
+  "editAddMs": {
+   "mean": 14.4,
+   "median": 12.9,
+   "p95": 23.2,
+   "max": 23.2,
+   "n": 13
+  },
+  "editAddOnFreeGroundMs": {
+   "mean": 8.5,
+   "median": 6.8,
+   "p95": 18.5,
+   "max": 19.2,
+   "n": 30
+  }
+ },
+ "shadow-far": [
+  {
+   "half": "island",
+   "windowUnits": 73.4,
+   "texelCm": 3.58,
+   "frameMs": 10.128,
+   "calls": 128,
+   "triangles": 225458
+  },
+  {
+   "half": 40,
+   "windowUnits": 80,
+   "texelCm": 3.91,
+   "frameMs": 8.367,
+   "calls": 128,
+   "triangles": 225458
+  },
+  {
+   "half": 30,
+   "windowUnits": 60,
+   "texelCm": 2.93,
+   "frameMs": 8.29,
+   "calls": 128,
+   "triangles": 225458
+  },
+  {
+   "half": 20,
+   "windowUnits": 40,
+   "texelCm": 1.95,
+   "frameMs": 8.57,
+   "calls": 127,
+   "triangles": 225256
+  },
+  {
+   "half": 12,
+   "windowUnits": 24,
+   "texelCm": 1.17,
+   "frameMs": 8.228,
+   "calls": 103,
+   "triangles": 194050
+  },
+  {
+   "half": 8,
+   "windowUnits": 16,
+   "texelCm": 0.78,
+   "frameMs": 7.938,
+   "calls": 87,
+   "triangles": 156287
+  },
+  {
+   "half": -1,
+   "windowUnits": 67.5,
+   "texelCm": 3.3,
+   "frameMs": 8.338,
+   "calls": 128,
+   "triangles": 225458
+  }
+ ],
+ "tier-far": [
+  {
+   "frameMsBase": 8.68,
+   "frameMsWithTierFetchAndDiscard": 8.445,
+   "flagged": 0,
+   "trianglesDrawn": 225458,
+   "gl": "WebKit WebGL"
+  },
+  {
+   "frameMsBase": 8.428,
+   "frameMsWithTierFetchAndDiscard": 8.373,
+   "flagged": 0.15,
+   "trianglesDrawn": 225458,
+   "gl": "WebKit WebGL"
+  },
+  {
+   "frameMsBase": 9.497,
+   "frameMsWithTierFetchAndDiscard": 9.185,
+   "flagged": 0.5,
+   "trianglesDrawn": 225458,
+   "gl": "WebKit WebGL"
+  }
+ ],
+ "shadow-street": [
+  {
+   "half": "island",
+   "windowUnits": 73.4,
+   "texelCm": 3.58,
+   "frameMs": 9.827,
+   "calls": 108,
+   "triangles": 453435
+  },
+  {
+   "half": 40,
+   "windowUnits": 80,
+   "texelCm": 3.91,
+   "frameMs": 9.005,
+   "calls": 108,
+   "triangles": 453435
+  },
+  {
+   "half": 30,
+   "windowUnits": 60,
+   "texelCm": 2.93,
+   "frameMs": 9.21,
+   "calls": 108,
+   "triangles": 453435
+  },
+  {
+   "half": 20,
+   "windowUnits": 40,
+   "texelCm": 1.95,
+   "frameMs": 9.205,
+   "calls": 107,
+   "triangles": 453233
+  },
+  {
+   "half": 12,
+   "windowUnits": 24,
+   "texelCm": 1.17,
+   "frameMs": 8.45,
+   "calls": 83,
+   "triangles": 386895
+  },
+  {
+   "half": 8,
+   "windowUnits": 16,
+   "texelCm": 0.78,
+   "frameMs": 8.132,
+   "calls": 67,
+   "triangles": 269896
+  },
+  {
+   "half": -1,
+   "windowUnits": 33.9,
+   "texelCm": 1.65,
+   "frameMs": 9.2,
+   "calls": 94,
+   "triangles": 438166
+  }
+ ],
+ "tier-street": [
+  {
+   "frameMsBase": 9.497,
+   "frameMsWithTierFetchAndDiscard": 9.647,
+   "flagged": 0,
+   "trianglesDrawn": 438166,
+   "gl": "WebKit WebGL"
+  },
+  {
+   "frameMsBase": 9.195,
+   "frameMsWithTierFetchAndDiscard": 9.617,
+   "flagged": 0.15,
+   "trianglesDrawn": 438166,
+   "gl": "WebKit WebGL"
+  },
+  {
+   "frameMsBase": 9.273,
+   "frameMsWithTierFetchAndDiscard": 9.635,
+   "flagged": 0.5,
+   "trianglesDrawn": 438166,
+   "gl": "WebKit WebGL"
+  }
+ ]
+}
