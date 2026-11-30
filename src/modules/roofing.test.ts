@@ -42,7 +42,7 @@ describe('dormers and chimneys', () => {
     }
     expect(dormers).toBeGreaterThan(20); // the test is not vacuous
     expect(chimneys).toBeGreaterThan(20);
-  });
+  }, 60000); // STYLE_V2 roofs build slower (slab, rim, normals): about 4 s alone
 });
 
 describe('shingle assignment in a town', () => {

@@ -36,6 +36,13 @@ await shot('street', sp, stT, 11);
 await shot('street-dusk', sp, stT, 17.8);
 await shot('street-night', sp, stT, 22.5);
 await shot('mid', [5 * S, 2.6, 6 * S], [0, 0.3, 0], 16.5);
+// Roofs close: a pitched roof of a two-floor house near the centre, seen from the front at golden hour.
+const rf = await page.evaluate(() => {
+  const { grid, occ } = window.porchlight, P = grid.positions; let best = -1, bd = 1e9;
+  for (let v = 0; v < grid.vertexCount; v++) if (occ.floors(v) >= 2 && !occ.hasRoad(v)) { const d = Math.hypot(P[v * 2] + 2, P[v * 2 + 1] - 1); if (d < bd) { bd = d; best = v; } }
+  return { x: P[best * 2], z: -P[best * 2 + 1], y: occ.floors(best) * window.porchlight.config.FLOOR_HEIGHT };
+});
+await shot('roofs-close', [rf.x + 1.0, rf.y + 1.5, rf.z + 1.7], [rf.x, rf.y + 0.2, rf.z], 16.5);
 
 if (!only || only.includes('river')) {
   await riverTown(page);

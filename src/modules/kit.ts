@@ -2,6 +2,8 @@ import { FLOOR_HEIGHT, QUAD } from '../config';
 import { hash } from '../grid/rng';
 
 export type V3 = [number, number, number];
+/** A normal that may carry border fade data f = [fs, ft, esx, esy] (see roof2.fieldNormal); the renderer applies it with the real warp. */
+export type NV = V3 & { f?: [number, number, number, number] };
 
 export interface Template {
   /** 3 vertices per triangle, xyz each (cell units: X, Y in quads, Z in floors). */
@@ -10,6 +12,13 @@ export interface Template {
   slot: Uint8Array;
   /** Baked shade per vertex: below 1 is ambient occlusion (warm darkening), above 1 a lighter tone. */
   shade: Float32Array;
+  /**
+   * STYLE_V2 smooth normals, 3 per vertex, in the cell's metric frame (x, y metres along the canonical quad axes, z metres up); a zero vector means
+   * "flat: use the triangle's face normal". The renderer maps them onto the real quad with the inverse transpose of the warp.
+   */
+  nrm?: Float32Array;
+  /** 4 per vertex, parallel to `nrm`: border fade (fs, ft) and the unit s axis (esx, esy) of the roof corner; zeros = none. */
+  fade?: Float32Array;
   /** Footprints of dormers and chimneys on the roofs of a building cell (metres, cell frame), for the overlap tests. */
   marks?: { dormers: { x: number; y: number; r: number }[]; chimneys: { x: number; y: number; r: number }[] };
 }
@@ -19,6 +28,9 @@ export class Tris {
   pos: number[] = [];
   slot: number[] = [];
   shade: number[] = [];
+  nrm: number[] = [];
+  fad: number[] = [];
+  hasN = false;
 
   /** Quad (any vertex order, planar) wound so its normal faces `dir`. */
   face(pts: V3[], slot: number, dir: V3, shades?: number[]): void {
@@ -31,6 +43,8 @@ export class Tris {
       const p = pts[i]!;
       this.pos.push(p[0], p[1], p[2]);
       this.shade.push(shades?.[i] ?? 1);
+      this.nrm.push(0, 0, 0);
+      this.fad.push(0, 0, 0, 0);
     }
     this.slot.push(slot, slot);
   }
@@ -39,6 +53,8 @@ export class Tris {
     this.face([a, b, c, c], slot, dir, shades && [...shades, shades[2]!]);
     this.pos.length -= 9; // drop the degenerate second triangle
     this.shade.length -= 3;
+    this.nrm.length -= 9;
+    this.fad.length -= 12;
     this.slot.length -= 1;
   }
 
@@ -58,7 +74,7 @@ export class Tris {
   }
 
   done(): Template {
-    return { pos: Float32Array.from(this.pos), slot: Uint8Array.from(this.slot), shade: Float32Array.from(this.shade) };
+    return { pos: Float32Array.from(this.pos), slot: Uint8Array.from(this.slot), shade: Float32Array.from(this.shade), nrm: this.hasN ? Float32Array.from(this.nrm) : undefined, fade: this.hasN ? Float32Array.from(this.fad) : undefined };
   }
 }
 
@@ -81,24 +97,26 @@ export const rnd = (a: number, b: number) => hash(a, b) / 4294967296;
 export class Kit {
   constructor(readonly T: Tris) {}
 
-  private push(p: V3, shade: number): void {
+  private push(p: V3, shade: number, n?: NV): void {
     this.T.pos.push(p[0] / QUAD, p[1] / QUAD, p[2] / FLOOR_HEIGHT);
     this.T.shade.push(shade);
+    if (n) { this.T.nrm.push(n[0], n[1], n[2]); this.T.fad.push(...(n.f ?? [0, 0, 0, 0])); this.T.hasN = true; } else { this.T.nrm.push(0, 0, 0); this.T.fad.push(0, 0, 0, 0); }
   }
 
   /** Triangle facing `dir`. Returns false for degenerate input. */
-  tri(a: V3, b: V3, c: V3, slot: number, dir: V3, sa = 1, sb = sa, sc = sa): boolean {
+  tri(a: V3, b: V3, c: V3, slot: number, dir: V3, sa = 1, sb = sa, sc = sa, nn?: readonly [NV, NV, NV]): boolean {
     const n = cross(sub(b, a), sub(c, a));
     if (n[0] * n[0] + n[1] * n[1] + n[2] * n[2] < 1e-12) return false;
-    if (dot(n, dir) < 0) { [b, c] = [c, b]; [sb, sc] = [sc, sb]; }
-    this.push(a, sa); this.push(b, sb); this.push(c, sc);
+    let na = nn?.[0], nb = nn?.[1], nc = nn?.[2];
+    if (dot(n, dir) < 0) { [b, c] = [c, b]; [sb, sc] = [sc, sb]; [nb, nc] = [nc, nb]; }
+    this.push(a, sa, na); this.push(b, sb, nb); this.push(c, sc, nc);
     this.T.slot.push(slot);
     return true;
   }
 
-  quad(a: V3, b: V3, c: V3, d: V3, slot: number, dir: V3, sh: [number, number, number, number] = [1, 1, 1, 1]): void {
-    this.tri(a, b, c, slot, dir, sh[0], sh[1], sh[2]);
-    this.tri(a, c, d, slot, dir, sh[0], sh[2], sh[3]);
+  quad(a: V3, b: V3, c: V3, d: V3, slot: number, dir: V3, sh: [number, number, number, number] = [1, 1, 1, 1], nn?: readonly [NV, NV, NV, NV]): void {
+    this.tri(a, b, c, slot, dir, sh[0], sh[1], sh[2], nn && [nn[0], nn[1], nn[2]]);
+    this.tri(a, c, d, slot, dir, sh[0], sh[2], sh[3], nn && [nn[0], nn[2], nn[3]]);
   }
 
   /** Triangle fan from `apex` over the closed ring (a pillow: a flat outline with a raised or lowered centre). */

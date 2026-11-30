@@ -6,7 +6,7 @@ import { pickGround, pickModule, type States } from '../modules/select';
 import { hash } from '../grid/rng';
 import { vertexNeighbors } from '../grid/grid';
 import { deriveBuildings, facesBuilding, type Building } from '../town/buildings';
-import { CHIMNEY_GABLE_CHANCE, CHIMNEY_HIP_CHANCE, CHUNK_SIZE, FLOOR_HEIGHT, LOD_DISTANCE, PALETTE, ROOF_COLOURS, STYLE_V2, WALL_FAMILIES } from '../config';
+import { CHIMNEY_GABLE_CHANCE, CHIMNEY_HIP_CHANCE, CHUNK_SIZE, FLOOR_HEIGHT, LOD_DISTANCE, PALETTE, QUAD, ROOF_COLOURS, STYLE_V2, WALL_FAMILIES } from '../config';
 import { assignColours, type BuildingInfo, type Colours } from '../town/palette';
 import { districtOf, shingleOfDistrict } from '../town/district';
 import { meadowColor, rimTone } from './meadow';
@@ -14,8 +14,8 @@ import { angularRing, makeRoofs, type Roofs } from '../town/roofs';
 
 /** `lit` per vertex: 0 for most surfaces; window glass carries a switch-on threshold (negative for workplaces). */
 /** `bid`: building id of the cell (index into the home-occupied texture). */
-interface Geo { pos: number[]; nor: number[]; col: number[]; lit: number[]; bid: number[] }
-const newGeo = (): Geo => ({ pos: [], nor: [], col: [], lit: [], bid: [] });
+interface Geo { pos: number[]; nor: number[]; col: number[]; lit: number[]; bid: number[]; sm: number[] }
+const newGeo = (): Geo => ({ pos: [], nor: [], col: [], lit: [], bid: [], sm: [] });
 interface Chunk { quads: number[]; mesh: Mesh | null; lod: Mesh | null; dirty: boolean; far: boolean }
 interface Anim { mesh: Mesh; t0: number; dur: number; add: boolean; cells: number[] }
 
@@ -408,7 +408,7 @@ export class Town {
     const twisted = Math.hypot(gx[0]! - gx[1]! + gx[2]! - gx[3]!, gy[0]! - gy[1]! + gy[2]! - gy[3]!) > TWIST_LIMIT * mean;
     // Meadow tops in water cells blend the plinth's per-corner colours (the scene's plinth is cut out under them).
     const corner = tpl.slot.includes(SLOT.MEADOW) ? vid.map((v, k) => this.plinthColor(v, gx[k]!, -gy[k]!)) : null;
-    const mc = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+    const mc = [0, 0, 0, 0, 0, 0, 0, 0, 0], sn = [0, 0, 0, 0, 0, 0, 0, 0, 0], tn = tpl.nrm, tf = tpl.fade, QM = 1 / QUAD, smc = [0, 0, 0];
     const t = tpl.pos, w = [0, 0, 0, 0], p = new Array<number>(9), zs = [0, 0, 0];
     for (let i = 0; i < tpl.slot.length; i++) {
       const isMeadow = tpl.slot[i] === SLOT.MEADOW;
@@ -420,6 +420,33 @@ export class Town {
         p[jj * 3 + 2] = -(w[0]! * gy[0]! + w[1]! * gy[1]! + w[2]! * gy[2]! + w[3]! * gy[3]!);
         p[jj * 3 + 1] = slot === 0 ? Z : (level + Z) * FLOOR_HEIGHT;
         zs[jj] = Z;
+        sn[jj * 3] = 0; sn[jj * 3 + 1] = 0; sn[jj * 3 + 2] = 0; smc[jj] = 0;
+        if (tn) {
+          const mx = tn[(i * 3 + j) * 3]!, my = tn[(i * 3 + j) * 3 + 1]!, mz = tn[(i * 3 + j) * 3 + 2]!;
+          if (mx !== 0 || my !== 0 || mz !== 0) {
+            // Smooth normal (metric cell frame) onto the real quad: inverse transpose of the bilinear warp's Jacobian.
+            const a = ((1 - Y) * (gx[1]! - gx[0]!) + Y * (gx[2]! - gx[3]!)) * QM, b = ((1 - X) * (gx[3]! - gx[0]!) + X * (gx[2]! - gx[1]!)) * QM;
+            const c = ((1 - Y) * (gy[1]! - gy[0]!) + Y * (gy[2]! - gy[3]!)) * QM, d = ((1 - X) * (gy[3]! - gy[0]!) + X * (gy[2]! - gy[1]!)) * QM;
+            const det = a * d - b * c || 1e-9;
+            smc[jj] = Math.round(Math.hypot(mx, my, mz));
+            let hx = (d * mx - c * my) / det, hy = (-b * mx + a * my) / det;
+            // Border fade in world space: remove (1 - f) of the slope across the world line of the border (the world perpendicular to the border's own direction, the same
+            // for both cells that share it), keeping the slope along it: the normal on a shared border then depends on the border alone.
+            const fo = (i * 3 + j) * 4, esx = tf?.[fo + 2] ?? 0, esy = tf?.[fo + 3] ?? 0;
+            if (esx !== 0 || esy !== 0) {
+              const cut = (ux: number, uy: number, keep: number) => { // u: canonical unit direction of the border line
+                const ex = a * ux + b * uy, ey = c * ux + d * uy, el = Math.hypot(ex, ey) || 1, px = -ey / el, py = ex / el, dp = hx * px + hy * py;
+                hx -= (1 - keep) * dp * px; hy -= (1 - keep) * dp * py;
+              };
+              cut(-esy, esx, tf![fo]!); // s = 0 border runs along the t axis (the s axis turned 90 degrees)
+              cut(esx, esy, tf![fo + 1]!); // t = 0 border runs along the s axis
+              const m = Math.max(tf![fo]!, tf![fo + 1]!); // near a corner of the border grid both borders are close: the roof flattens (the same factor from every cell that shares the corner)
+              hx *= m; hy *= m;
+            }
+            smc[jj] = Math.round(Math.hypot(mx, my, mz));
+            sn[jj * 3] = hx; sn[jj * 3 + 1] = mz; sn[jj * 3 + 2] = -hy;
+          }
+        }
         if (isMeadow) for (let n = 0; n < 3; n++) mc[jj * 3 + n] = w[0]! * corner![0]![n]! + w[1]! * corner![1]![n]! + w[2]! * corner![2]![n]! + w[3]! * corner![3]![n]!;
       }
       const ux = p[3]! - p[0]!, uy = p[4]! - p[1]!, uz = p[5]! - p[2]!, vx = p[6]! - p[0]!, vy = p[7]! - p[1]!, vz = p[8]! - p[2]!;
@@ -442,7 +469,9 @@ export class Town {
         occl += Math.max(0, 1 - sh);
         const lighter = Math.max(1, sh);
         g.pos.push(p[j * 3]!, p[j * 3 + 1]!, p[j * 3 + 2]!);
-        g.nor.push(nx, ny, nz);
+        const k3 = j * 3, sl = Math.hypot(sn[k3]!, sn[k3 + 1]!, sn[k3 + 2]!);
+        if (sl > 1e-9 && (sn[k3]! * nx + sn[k3 + 1]! * ny + sn[k3 + 2]! * nz) > 0) { g.nor.push(sn[k3]! / sl, sn[k3 + 1]! / sl, sn[k3 + 2]! / sl); g.sm.push(smc[j]!); }
+        else { g.nor.push(nx, ny, nz); g.sm.push(0); }
         g.lit.push(lit);
         g.bid.push(bid);
         if (STYLE_V2 && s === SLOT.WATER) g.col.push(sh, sh, sh); // river depth (see RIVER_TINT)
@@ -469,6 +498,7 @@ export class Town {
     geo.setAttribute('color', new Float32BufferAttribute(g.col, 3));
     geo.setAttribute('lit', new Float32BufferAttribute(g.lit, 1));
     geo.setAttribute('bid', new Float32BufferAttribute(g.bid, 1));
+    if (STYLE_V2) geo.setAttribute('sm', new Float32BufferAttribute(g.sm, 1)); // 1 on vertices with a smooth (analytic) normal: roofs; the border test reads it
     geo.computeBoundingSphere();
     const mesh = new Mesh(geo, this.material);
     mesh.castShadow = mesh.receiveShadow = true;
@@ -591,7 +621,7 @@ export class Town {
         if (mode === 'add') this.appendCell(q, s, anim);
         else {
           const og = oldCells![i]![s];
-          if (og) { anim.pos.push(...og.pos); anim.nor.push(...og.nor); anim.col.push(...og.col); anim.lit.push(...og.lit); anim.bid.push(...og.bid); }
+          if (og) { anim.pos.push(...og.pos); anim.nor.push(...og.nor); anim.col.push(...og.col); anim.lit.push(...og.lit); anim.bid.push(...og.bid); anim.sm.push(...og.sm); }
         }
       }
     });
