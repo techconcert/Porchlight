@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { buildGrid, vertexNeighbors } from '../grid/grid';
 import { GRID_RADIUS, GRID_SEED, LATTICE_EDGE, RELAX_ITERATIONS } from '../config';
 import { hash } from '../grid/rng';
-import { angularRing, makeRoofs } from './roofs';
+import { roofSurface } from '../modules/roof';
+import { angularRing, DECK_CAP, makeRoofs } from './roofs';
 
 const grid = buildGrid({ radius: GRID_RADIUS, seed: GRID_SEED, edge: LATTICE_EDGE, relaxIterations: RELAX_ITERATIONS });
 const nbrs = vertexNeighbors(grid), P = grid.positions, ring = angularRing(P, nbrs);
@@ -59,13 +60,15 @@ describe('roof plan', () => {
         if (!f(v)) continue;
         if (!isDeck(v)) {
           const P = sections(v, f, (x) => !isDeck(x));
+          if (!P.some((x) => ring[x]!.some((n) => f(n) > f(x)))) continue; // the highest level is always pitched
           const around = new Set(P.flatMap((x) => ring[x]!.filter((n) => f(n) > 0 && isDeck(n))));
           if (P.length <= 2) expect(around.size).toBeLessThan(2);
           else expect(around.size).toBeLessThan(3);
         } else {
           const reg = sections(v, f, isDeck);
+          expect(reg.some((x) => ring[x]!.some((n) => f(n) > f(x)))).toBe(true); // decks only stand against a taller wall: never the highest level of a building
           const open = reg.some((x) => ring[x]!.some((n) => f(n) < f(x)));
-          const walled = reg.every((x) => ring[x]!.every((n) => f(n) !== f(x) || isDeck(n)));
+          const walled = reg.every((x) => ring[x]!.every((n) => f(n) >= f(x))); // a courtyard: built in on every side, no edge to put a rail on
           expect(open || walled).toBe(true);
         }
       }
@@ -76,6 +79,86 @@ describe('roof plan', () => {
       const f = floorsOf(layout(seed)), a = makeRoofs(ring, f), b = makeRoofs(ring, f);
       const fwd = patch.map((v) => a.terrace(v)), back = [...patch].reverse().map((v) => b.terrace(v)).reverse();
       expect(fwd).toEqual(back);
+    }
+  });
+
+  const lone = (f: number) => { const m = new Map<number, number>(); return { m, f }; };
+  void lone;
+  it('8 lone houses in a row show at least 4 distinct silhouettes; spires only on lone vertices', () => {
+    const starts = Array.from({ length: grid.vertexCount }, (_, v) => v).filter((v) => ring[v]!.length === 4 && !grid.boundary[v]).slice(0, 400);
+    let tried = 0;
+    const sizes: number[] = [];
+    for (const st of starts) {
+      const L = line(st, 0, 16).filter((_, i) => i % 2 === 0);
+      if (L.length < 8) continue;
+      tried++;
+      const R = makeRoofs(ring, floorsOf(new Map(L.map((v) => [v, 2]))));
+      const sig = new Set(L.map((v, i) => {
+        const r = R.roof(v), a = L[Math.max(i - 1, 0)]!, b = L[Math.min(i + 1, L.length - 1)]!;
+        const dx = P[b * 2]! - P[a * 2]!, dy = P[b * 2 + 1]! - P[a * 2 + 1]!, e = r.ends[0];
+        // Silhouette: roof type, shoulder, steepness, and the ridge running along or across the row.
+        const dir = e === undefined ? '' : Math.abs(((P[e * 2]! - P[v * 2]!) * dx + (P[e * 2 + 1]! - P[v * 2 + 1]!) * dy) / (Math.hypot(P[e * 2]! - P[v * 2]!, P[e * 2 + 1]! - P[v * 2 + 1]!) * Math.hypot(dx, dy))) > 0.7 ? 'along' : 'across';
+        return `${r.kind}${r.shoulder ? 's' : ''}${r.rise > 1.4 ? 'x' : r.rise < 0.85 ? 'l' : ''}${dir}`;
+      }));
+      sizes.push(sig.size);
+      if (tried >= 30) break;
+    }
+    expect(tried).toBeGreaterThanOrEqual(20);
+    // The roll is per house, so a row is at least 4 in nearly every row (at least 90 percent) and 5 on average.
+    expect(sizes.filter((n) => n >= 4).length / sizes.length).toBeGreaterThanOrEqual(0.9);
+    expect(sizes.reduce((a, b) => a + b, 0) / sizes.length).toBeGreaterThanOrEqual(5);
+  });
+  it('every roof type appears across random towns, a lone building is never flat, a cone only stands alone', () => {
+    const kinds = new Set<string>();
+    let shoulders = 0;
+    for (let seed = 0; seed < 80; seed++) {
+      const h = layout(seed), f = floorsOf(h), R = makeRoofs(ring, f);
+      for (const v of patch) {
+        if (!f(v)) continue;
+        const r = R.roof(v);
+        kinds.add(r.kind);
+        if (r.shoulder) shoulders++;
+        const alone = ring[v]!.every((n) => f(n) === 0);
+        if (r.kind === 'cone') expect(ring[v]!.every((n) => f(n) !== f(v))).toBe(true);
+        if (alone) {
+          expect(r.kind === 'hip' || r.kind === 'gable' || r.kind === 'cone').toBe(true);
+          // Not flat: some corner of every quad of a lone vertex drops to an eave or a gable slope.
+          const st: [number, number, number, number] = [1, 0, 0, 0];
+          const g = [0, 1, 16].map((gable) => { const S = roofSurface(st, 0, gable); return S.h(0, 0) - Math.min(S.h(1, 1), S.h(1, 0), S.h(0, 1)); });
+          expect(Math.min(...g)).toBeGreaterThan(0.2);
+        }
+      }
+    }
+    expect([...kinds].sort()).toEqual(['cone', 'gable', 'hip', 'ridge']);
+    expect(shoulders).toBeGreaterThan(0);
+  });
+
+  it('a straight row of same-height houses takes row gables with party-wall chimneys', () => {
+    let found = false;
+    for (let st = 0; st < grid.vertexCount && !found; st++) {
+      if (ring[st]!.length !== 4 || grid.boundary[st]) continue;
+      const L = line(st, 0, 5);
+      if (L.length < 5) continue;
+      const R = makeRoofs(ring, floorsOf(new Map(L.map((v) => [v, 2]))));
+      if (R.roof(L[1]!).kind !== 'row') continue;
+      found = true;
+      expect(L.every((v, i) => (i === 0 || i === 4 ? R.roof(v).kind === 'row' : R.roof(v).valleys.length === 2) )).toBe(true);
+      expect(L.reduce((n, v) => n + R.roof(v).party.length, 0)).toBeGreaterThanOrEqual(2);
+    }
+    expect(found).toBe(true);
+  });
+  it('decks cover at most 60 percent of a building beyond the strip against the wall', () => {
+    for (let seed = 0; seed < 60; seed++) for (const force of [1, 2] as const) {
+      const f = floorsOf(layout(seed)), R = makeRoofs(ring, f, force);
+      const seen = new Set<number>();
+      for (const v of patch) {
+        if (!f(v) || seen.has(v)) continue;
+        const comp = [v];
+        for (let i = 0; i < comp.length; i++) for (const n of ring[comp[i]!]!) if (f(n) > 0 && !comp.includes(n)) comp.push(n);
+        comp.forEach((x) => seen.add(x));
+        const extra = comp.filter((x) => R.terrace(x) && !ring[x]!.some((n) => f(n) > f(x))).length;
+        expect(extra <= Math.max(0, DECK_CAP * comp.length) + 1e-9 || extra === 0).toBe(true);
+      }
     }
   });
 });

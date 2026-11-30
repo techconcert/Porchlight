@@ -5,3 +5,4 @@
 2026-11-30 08:58:11 stage 1b: terrace limited to the strip against the wall (small annexes of <=2 vertices stay full deck), pitched remainder ends in a gable facing the deck; src/town/roofs.ts (roof plan), 2-ring dirty marking; tests 83 green; shots vis-s1b-*
 2026-11-30 09:04:43 stage 2: roof plan (town/roofs.ts: row gables w/ valleys+party chimneys, shoulders, tower cones+finial, gable/ridge/hip, per-vertex rise) rendering OK in scenes R/T/A; next tower bands, tests, perf, then wide hall
 2026-11-30 09:08:17 stage 1c: deck plan per building (extent strip 50/wing 35/large 15 seeded by anchor; merge short pitched runs, no pits), memoised roof plan with reset on edits; tests 85 green; shots vis-s1c-{pocket,D,E}
+2026-11-30 09:13:09 stage 1d: hard rule highest level never deck, deck cap 60% beyond strip, unreachable decks pitched, rows never end on a deck, irregular lone vertices vary; roof plan tests (89 green); shots vis-s1d-{D,E,pocket}
