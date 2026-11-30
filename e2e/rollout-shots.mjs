@@ -57,6 +57,19 @@ const fc = await page.evaluate(() => {
 await shot('facade-close', [fc.x + fc.dx * 4.2, 1.0, fc.z + fc.dz * 4.2], [fc.x, 0.55, fc.z], 16.5);
 await shot('facade-night', [fc.x + fc.dx * 4.2, 1.0, fc.z + fc.dz * 4.2], [fc.x, 0.55, fc.z], 22.5);
 
+// Shop close: a ground-floor shop beside a road, from the road at eye height (shopfront, awning, sign, lanterns).
+const sc = await page.evaluate(() => {
+  const { grid, occ, town } = window.porchlight, P = grid.positions; let best = null, bd = 1e9;
+  for (let v = 0; v < grid.vertexCount; v++) if (occ.floors(v) >= 1 && !occ.hasRoad(v) && occ.isShopCell(v, 0)) {
+    const r = town.vertexNeighbors[v].find((n) => occ.hasRoad(n)); if (r === undefined) continue;
+    const d = Math.hypot(P[v * 2] - 3, P[v * 2 + 1] - 1); if (d < bd) { bd = d; best = [v, r]; }
+  }
+  if (!best) return null;
+  const [v, r] = best, dx = P[r * 2] - P[v * 2], dy = P[r * 2 + 1] - P[v * 2 + 1], l = Math.hypot(dx, dy);
+  return { x: P[v * 2], z: -P[v * 2 + 1], dx: dx / l, dz: -dy / l };
+});
+if (sc) { await shot('shop-close', [sc.x + sc.dx * 3.0, 0.7, sc.z + sc.dz * 3.0], [sc.x, 0.3, sc.z], 16.5); await shot('shop-night', [sc.x + sc.dx * 3.0, 0.7, sc.z + sc.dz * 3.0], [sc.x, 0.3, sc.z], 22.5); }
+
 if (!only || only.includes('river')) {
   await riverTown(page);
   await wait(1500);

@@ -23,7 +23,7 @@ const rgb = (hex: number) => new Color(hex).toArray() as [number, number, number
 const FIXED: Record<number, [number, number, number]> = {
   [SLOT.TRIM]: rgb(PALETTE.trim), [SLOT.GLASS]: rgb(PALETTE.glass), [SLOT.SHOPGLASS]: rgb(PALETTE.glass), [SLOT.AWNING]: rgb(PALETTE.awning), [SLOT.DOOR]: rgb(PALETTE.door),
   [SLOT.SHUTTER]: rgb(PALETTE.shutter), [SLOT.TIMBER]: rgb(PALETTE.timber), [SLOT.IRON]: rgb(PALETTE.iron), [SLOT.STEP]: rgb(PALETTE.stone), [SLOT.STONE]: rgb(PALETTE.stone), [SLOT.CHIMNEY]: rgb(PALETTE.chimney), [SLOT.ROAD]: rgb(PALETTE.road),
-  [SLOT.GARAGE]: rgb(PALETTE.garage), [SLOT.RIB]: rgb(PALETTE.rib), [SLOT.SIDEWALK]: rgb(PALETTE.sidewalk), [SLOT.CURB]: rgb(PALETTE.curb), [SLOT.LINE]: rgb(PALETTE.line), [SLOT.WATER]: rgb(PALETTE.water), [SLOT.LEAF]: rgb(PALETTE.leaf), [SLOT.RAIL]: rgb(PALETTE.iron), [SLOT.BLOOM]: rgb(0xf08aa8),
+  [SLOT.GARAGE]: rgb(PALETTE.garage), [SLOT.RIB]: rgb(PALETTE.rib), [SLOT.SIDEWALK]: rgb(PALETTE.sidewalk), [SLOT.CURB]: rgb(PALETTE.curb), [SLOT.LINE]: rgb(PALETTE.line), [SLOT.WATER]: rgb(PALETTE.water), [SLOT.LEAF]: rgb(PALETTE.leaf), [SLOT.RAIL]: rgb(PALETTE.iron), [SLOT.BLOOM]: rgb(0xf08aa8), [SLOT.LAMP]: rgb(0xffcf80),
 };
 
 const tmp = new Color();
@@ -435,7 +435,13 @@ export class Town {
             // Border fade in world space: remove (1 - f) of the slope across the world line of the border (the world perpendicular to the border's own direction, the same
             // for both cells that share it), keeping the slope along it: the normal on a shared border then depends on the border alone.
             const fo = (i * 3 + j) * 4, esx = tf?.[fo + 2] ?? 0, esy = tf?.[fo + 3] ?? 0;
-            if (esx !== 0 || esy !== 0) {
+            if (tf && tf[fo]! < 0) {
+              // Plaster (STYLE_V2): towards the middle of the wall edge tilt the horizontal normal onto the world direction of the grid edge, which both cells that share the wall agree on (their arms meet at an angle on the irregular grid).
+              const ex = a * esx + b * esy, ey = c * esx + d * esy, el = Math.hypot(ex, ey) || 1, hl = Math.hypot(hx, hy) || 1, k = -tf[fo]!;
+              let tx = (1 - k) * (hx / hl) + k * (ex / el), ty = (1 - k) * (hy / hl) + k * (ey / el);
+              const tl = Math.hypot(tx, ty) || 1;
+              hx = (tx / tl) * hl; hy = (ty / tl) * hl;
+            } else if (esx !== 0 || esy !== 0) {
               const cut = (ux: number, uy: number, keep: number) => { // u: canonical unit direction of the border line
                 const ex = a * ux + b * uy, ey = c * ux + d * uy, el = Math.hypot(ex, ey) || 1, px = -ey / el, py = ex / el, dp = hx * px + hy * py;
                 hx -= (1 - keep) * dp * px; hy -= (1 - keep) * dp * py;
@@ -459,7 +465,7 @@ export class Town {
       const s = tpl.slot[i]!;
       if (twisted && (s === SLOT.SHUTTER || s === SLOT.TRIM || s === SLOT.TIMBER || s === SLOT.RIB || s === SLOT.IRON || s === SLOT.STEP)) continue;
       const roof = s >= 4 && s < 8, skirt = s === SLOT.SKIRT;
-      const lit = s === SLOT.WATER ? WATER_LIT : s === SLOT.GLASS || s === SLOT.SHOPGLASS ? (s === SLOT.GLASS ? 1 : -1) * (0.1 + 0.9 * ((hash(cell, i >> 1) % 1000) / 1000)) : 0;
+      const lit = s === SLOT.WATER ? WATER_LIT : s === SLOT.GLASS || s === SLOT.SHOPGLASS ? (s === SLOT.GLASS ? 1 : -1) * (0.1 + 0.9 * ((hash(cell, i >> 1) % 1000) / 1000)) : s === SLOT.LAMP ? 0.04 + 0.1 * ((hash(cell, i >> 1) % 1000) / 1000) : 0;
       const base = s < 4 ? this.wallColour(vid[s]!, level) : roof ? this.roofRgb(vid[s - 4]!) : skirt ? null : s === SLOT.MEADOW ? null : FIXED[s]!;
       for (let j = 0; j < 3; j++) {
         // Baked ambient occlusion (warm, not grey): wall bases, the ground beside them; roofs and parts carry their own in `shade`.
