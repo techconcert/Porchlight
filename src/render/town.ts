@@ -152,6 +152,7 @@ export class Town {
   private refreshBuildings(): void {
     const { grid, occ } = this;
     const V = grid.vertexCount;
+    this.roofs_.reset();
     const { buildings, id: comp } = deriveBuildings(grid, occ, this.vertexNeighbors);
     const work = new Uint8Array(V);
     const chimneys = new Map<number, number>(), doors = new Map<number, number>();

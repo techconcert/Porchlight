@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildGrid, vertexNeighbors } from '../grid/grid';
 import { GRID_RADIUS, GRID_SEED, LATTICE_EDGE, RELAX_ITERATIONS } from '../config';
+import { hash } from '../grid/rng';
 import { angularRing, makeRoofs } from './roofs';
 
 const grid = buildGrid({ radius: GRID_RADIUS, seed: GRID_SEED, edge: LATTICE_EDGE, relaxIterations: RELAX_ITERATIONS });
@@ -31,18 +32,50 @@ describe('roof plan', () => {
     const L = line(start, 0, 6);
     // Tall block then a wing of 4 lower vertices: only the first (against the wall) is a deck.
     const wing = new Map(L.map((v, i) => [v, i === 0 ? 3 : i < 5 ? 1 : 0]));
-    const R = makeRoofs(ring, floorsOf(wing));
+    const R = makeRoofs(ring, floorsOf(wing), 0);
     expect([1, 2, 3, 4].map((i) => R.terrace(L[i]!))).toEqual([true, false, false, false]);
     expect(R.terrace(L[0]!)).toBe(false); // the taller vertex itself
     // A wing of 2 vertices is an annex: both are deck.
     const annex = new Map(L.map((v, i) => [v, i === 0 ? 3 : i < 3 ? 1 : 0]));
-    const A = makeRoofs(ring, floorsOf(annex));
+    const A = makeRoofs(ring, floorsOf(annex), 0);
     expect([1, 2].map((i) => A.terrace(L[i]!))).toEqual([true, true]);
   });
   it('a pitched wing ends in a gable wall facing the deck, never a ridge or hip into it', () => {
     const L = line(start, 0, 6);
     const wing = new Map(L.map((v, i) => [v, i === 0 ? 3 : i < 5 ? 1 : 0]));
-    const R = makeRoofs(ring, floorsOf(wing));
+    const R = makeRoofs(ring, floorsOf(wing), 0);
     expect(R.roof(L[2]!).ends).toContain(L[1]!);
+  });
+
+  // Random buildings on a patch of the grid, for the deck-plan invariants.
+  const patch = (() => { const d = new Map([[start, 0]]), q = [start]; for (let i = 0; i < q.length; i++) for (const n of ring[q[i]!]!) if (!d.has(n) && d.get(q[i]!)! < 4 && !grid.boundary[n]) { d.set(n, d.get(q[i]!)! + 1); q.push(n); } return q; })();
+  const layout = (seed: number) => { const m = new Map<number, number>(); patch.forEach((v, i) => { const h = hash(seed * 1000 + 7, i) % 100; m.set(v, h < 45 ? 0 : h < 70 ? 1 : h < 90 ? 2 : 3); }); return m; };
+  const sections = (v: number, f: (x: number) => number, inSet: (x: number) => boolean) => { const s = [v]; for (let i = 0; i < s.length; i++) for (const n of ring[s[i]!]!) if (f(n) === f(v) && inSet(n) && !s.includes(n)) s.push(n); return s; };
+  it('decks never alternate with short pitched runs, and every deck has an open edge (rail) unless walled in by taller vertices', () => {
+    for (let seed = 0; seed < 60; seed++) for (const force of [0, 1, 2] as const) {
+      const h = layout(seed), f = floorsOf(h), R = makeRoofs(ring, f, force);
+      const isDeck = (v: number) => R.terrace(v);
+      for (const v of patch) {
+        if (!f(v)) continue;
+        if (!isDeck(v)) {
+          const P = sections(v, f, (x) => !isDeck(x));
+          const around = new Set(P.flatMap((x) => ring[x]!.filter((n) => f(n) > 0 && isDeck(n))));
+          if (P.length <= 2) expect(around.size).toBeLessThan(2);
+          else expect(around.size).toBeLessThan(3);
+        } else {
+          const reg = sections(v, f, isDeck);
+          const open = reg.some((x) => ring[x]!.some((n) => f(n) < f(x)));
+          const walled = reg.every((x) => ring[x]!.every((n) => f(n) !== f(x) || isDeck(n)));
+          expect(open || walled).toBe(true);
+        }
+      }
+    }
+  });
+  it('the same layout gives the same deck plan (no dependence on query order)', () => {
+    for (let seed = 0; seed < 20; seed++) {
+      const f = floorsOf(layout(seed)), a = makeRoofs(ring, f), b = makeRoofs(ring, f);
+      const fwd = patch.map((v) => a.terrace(v)), back = [...patch].reverse().map((v) => b.terrace(v)).reverse();
+      expect(fwd).toEqual(back);
+    }
   });
 });

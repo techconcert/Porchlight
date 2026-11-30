@@ -33,26 +33,80 @@ export function angularRing(pos: ArrayLike<number>, nbrs: number[][]): number[][
 }
 
 export interface Roofs {
-  /** Terrace: a roof-level vertex with a taller neighbour (the step rule), or in a small annex (a same-height section of at most 2 vertices) that touches a taller wall. Wider wings only deck the vertices against the wall. */
+  /** Terrace (flat deck): decided per building by a deck plan, see `planDecks`. */
   terrace(v: number): boolean;
   roof(v: number): VRoof;
+  /** Forget cached plans (call after any occupancy change). */
+  reset(): void;
 }
+
+/** Terrace extent per building (seeded by its anchor): 0 strip against the taller wall (50%), 1 the whole lower wing (35%), 2 every lower section (15%). */
+const extentOf = (anchor: number) => { const h = hash(anchor, 41) % 100; return h < 50 ? 0 : h < 85 ? 1 : 2; };
 
 const PLAIN = (rise = 1): VRoof => ({ kind: 'hip', ends: [], valleys: [], shoulder: false, rise, party: [] });
 const unit = (v: number, tag: number) => hash(v, tag) / 4294967296;
 
-export function makeRoofs(ring: number[][], floors: (v: number) => number): Roofs {
+export function makeRoofs(ring: number[][], floors: (v: number) => number, force?: 0 | 1 | 2): Roofs {
   const taller = (v: number) => ring[v]!.some((n) => floors(n) > floors(v));
+  const decks = new Map<number, boolean>();
+  const roofs = new Map<number, VRoof>();
+
+  /**
+   * Deck plan of the building holding `start` (spec 2.3 and the user's rule: terraces vary but never read as deck > roof > deck):
+   * 1. base decks by the building's extent (strip against the wall, whole lower wing, or every lower section; small annexes of
+   *    at most 2 vertices are always fully deck);
+   * 2. merge: a pitched section of 2 vertices or fewer touching two or more deck vertices, or any pitched section enclosed by 3+, becomes deck;
+   * 3. no pit: a deck region with no open edge (an empty or lower neighbour: where the rail stands) swallows its pitched neighbours.
+   */
+  const plan = (start: number): void => {
+    const comp = [start], seen = new Set(comp);
+    for (let i = 0; i < comp.length && comp.length < 400; i++) for (const n of ring[comp[i]!]!) if (floors(n) > 0 && !seen.has(n)) { seen.add(n); comp.push(n); }
+    const mx = Math.max(...comp.map(floors)), mode = force ?? extentOf(Math.min(...comp));
+    const section = (v: number, inSet: (x: number) => boolean): number[] => {
+      const sec = [v];
+      for (let i = 0; i < sec.length; i++) for (const n of ring[sec[i]!]!) if (floors(n) === floors(v) && inSet(n) && !sec.includes(n)) sec.push(n);
+      return sec;
+    };
+    const deck = new Set<number>();
+    for (const v of comp) {
+      if (deck.has(v)) continue;
+      const sec = section(v, () => true);
+      if (!sec.some(taller)) continue;
+      if (sec.length <= 2 || mode === 1 || (mode === 2 && floors(v) < mx)) sec.forEach((x) => deck.add(x));
+      else sec.filter(taller).forEach((x) => deck.add(x));
+    }
+    if (mode === 2) for (const v of comp) if (floors(v) < mx && comp.some((u) => floors(u) > floors(v))) deck.add(v);
+    for (let iter = 0; iter < 6; iter++) {
+      let changed = false;
+      const done = new Set<number>();
+      for (const v of comp) {
+        if (deck.has(v) || done.has(v)) continue;
+        const P = section(v, (x) => !deck.has(x));
+        P.forEach((x) => done.add(x));
+        const around = new Set<number>();
+        for (const x of P) for (const n of ring[x]!) if (deck.has(n)) around.add(n);
+        if ((P.length <= 2 && around.size >= 2) || around.size >= 3) { P.forEach((x) => deck.add(x)); changed = true; }
+      }
+      const open = (x: number) => ring[x]!.some((n) => floors(n) < floors(x));
+      const seenR = new Set<number>();
+      for (const v of [...deck]) {
+        if (seenR.has(v)) continue;
+        const R = section(v, (x) => deck.has(x));
+        R.forEach((x) => seenR.add(x));
+        if (R.some(open)) continue;
+        for (const x of R) for (const n of ring[x]!) if (floors(n) === floors(x) && !deck.has(n)) { section(n, (y) => !deck.has(y)).forEach((y) => deck.add(y)); changed = true; }
+      }
+      if (!changed) break;
+    }
+    for (const v of comp) decks.set(v, deck.has(v));
+  };
   const terrace = (v: number): boolean => {
-    const f = floors(v);
-    if (f === 0) return false;
-    if (taller(v)) return true;
-    const sec = [v];
-    for (let i = 0; i < sec.length && sec.length <= 2; i++) for (const n of ring[sec[i]!]!) if (floors(n) === f && !sec.includes(n)) sec.push(n);
-    return sec.length <= 2 && sec.some(taller);
+    if (floors(v) === 0) return false;
+    if (!decks.has(v)) plan(v);
+    return decks.get(v)!;
   };
 
-  const roof = (v: number): VRoof => {
+  const roofRaw = (v: number): VRoof => {
     const f = floors(v), r = ring[v]!;
     const rise = 0.9 + 0.3 * unit(v, 31); // per-vertex rise
     if (f === 0 || r.length !== 4 || terrace(v)) return PLAIN(rise);
@@ -120,5 +174,6 @@ export function makeRoofs(ring: number[][], floors: (v: number) => number): Roof
     }
     return PLAIN(rise);
   };
-  return { terrace, roof };
+  const roof = (v: number): VRoof => { let r = roofs.get(v); if (!r) { r = roofRaw(v); roofs.set(v, r); } return r; };
+  return { terrace, roof, reset: () => { decks.clear(); roofs.clear(); } };
 }

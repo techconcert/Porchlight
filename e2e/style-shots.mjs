@@ -45,6 +45,8 @@ if (mode === 'scenes') {
       C: () => { const L0 = near(0, 0), Lv = [L0, ring[L0][0], ring[L0][1]]; Lv.forEach((v) => build(v, 1)); return c(Lv); },
       // D: a 3-floor block, a wing of 4 one-floor vertices (deck against the wall, pitched beyond), a 2-floor then 1-floor annex, a side annex.
       D: () => { const d0 = near(0, 0), wingR = walk(d0, 0, 5).slice(1), wingL = walk(d0, 2, 3).slice(1), Ds = ring[d0][1]; build(d0, 3); wingR.forEach((v) => build(v, 1)); build(wingL[0], 2); build(wingL[1], 1); build(Ds, 1); return c([d0, ...wingR, ...wingL, Ds]); },
+      // P: the pocket case: two decks with a level raised between them (floors 3,1,2,1,3 in a line), plus a lone raised vertex in a wing.
+      P: () => { const L = walk(near(0, 0), 0, 5); [3, 1, 2, 1, 3].forEach((f, i) => build(L[i], f)); return c(L); },
       // R: a row of 5 same-height houses that takes row gables (the roof plan decides, so search for a start).
       R: () => { for (let d = 0; d < 60; d++) { const vs = walk(near((8 - (d % 6)) * S, (d / 6 | 0) * 0.8 * S - 2 * S), 0, 5); if (vs.length < 5) continue; vs.forEach((v) => build(v, 2)); if (rp().roof(vs[1]).kind === 'row') return c(vs); vs.forEach((v) => { while (occ.removeTop(v)); }); } return c([near(0, 0)]); },
       // T: two lone towers of 3 floors that take cones.
@@ -74,6 +76,8 @@ if (mode === 'scenes') {
   await shot('D', cam(sc, 2.5, 4.2, 9), [sc.x, 0.8, sc.z]);
   await shot('D3', cam(sc, 0.5, 1.7, 3.8), [sc.x - 0.3, 0.6, sc.z]);
   await shot('D2', cam(sc, -3.5, 2.4, -5.5), [sc.x, 0.8, sc.z]);
+  sc = await build('P');
+  await shot('pocket', cam(sc, 1.5, 4.5, 8), [sc.x, 0.8, sc.z]);
   sc = await build('R');
   await shot('R', cam(sc, 0, 3.4, 7.5), [sc.x, 0.7, sc.z]);
   await shot('Rfar', cam(sc, 0, 9, 22), [sc.x, 0.7, sc.z]);
