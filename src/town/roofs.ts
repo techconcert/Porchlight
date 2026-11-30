@@ -1,4 +1,5 @@
 import { hash } from '../grid/rng';
+import { STYLE_V2 } from '../config';
 
 /**
  * Roof plan per vertex (the "shape layer", spec 2.2): a pure function of the heights of the vertex and its ring of
@@ -11,7 +12,9 @@ import { hash } from '../grid/rng';
  * wall steps above the roof edge and carries the chimney; 1 in 5 steep), ridge (interior of a straight run: the ridge follows
  * the run and so bends with the relaxed grid), hip (everything else).
  */
-export type RoofKind = 'hip' | 'gable' | 'ridge' | 'row' | 'cone';
+export type RoofKind = 'hip' | 'gable' | 'ridge' | 'row' | 'cone' | 'hall' | 'lean';
+/** Building archetypes of the STYLE_V2 kit (docs/specs/art-direction.md 6.1): A cottage, B tall townhouse, D long hall. */
+export type Archetype = 'A' | 'B' | 'D';
 
 export interface VRoof {
   kind: RoofKind;
@@ -25,6 +28,18 @@ export interface VRoof {
   rise: number;
   /** Row gables: party-wall partners (higher in the run) across which this vertex owns a chimney. */
   party: number[];
+  /** STYLE_V2 (S4), same for the whole block unless noted. Archetype. */
+  arch: Archetype;
+  /** Gambrel (on gables and ridges) or mansard (on hips): a steep lower band under a shallow upper one. */
+  prof: boolean;
+  /** Half-hip: the gable ends of this vertex are clipped by a small hip at the top. */
+  half: boolean;
+  /** Wide hall: the partner vertex across the width (the ridge runs along the border towards it, this vertex stands at half height), or -1. */
+  wide: number;
+  /** This vertex draws the block's cupola on its apex. */
+  cupola: boolean;
+  /** The block may put a gabled porch over its front door. */
+  porch: boolean;
 }
 
 /** Neighbours of every vertex in angular order. */
@@ -47,13 +62,53 @@ const unit = (v: number, tag: number) => hash(v, tag) / 4294967296;
 export const DECK_CAP = 0.6;
 const extentOf = (anchor: number) => { const h = unit(anchor, 41); return h < 0.5 ? 0 : h < 0.85 ? 1 : 2; };
 
-const PLAIN = (rise = 1): VRoof => ({ kind: 'hip', ends: [], valleys: [], shoulder: false, rise, party: [] });
+const PLAIN = (rise = 1): VRoof => ({ kind: 'hip', ends: [], valleys: [], shoulder: false, rise, party: [], arch: 'A', prof: false, half: false, wide: -1, cupola: false, porch: false });
 
 /** `isRoad(v)`: the vertex is a street (shoulders are likelier on gable ends that face one). */
 export function makeRoofs(ring: number[][], floors: (v: number) => number, force?: 0 | 1 | 2, isRoad: (v: number) => boolean = () => false): Roofs {
   const taller = (v: number) => ring[v]!.some((n) => floors(n) > floors(v));
   const decks = new Map<number, boolean>();
   const roofs = new Map<number, VRoof>();
+  const leans = new Set<number>();
+
+  // ---- STYLE_V2 (S4) block-level plan: archetype, ladders (wide halls), profile, cupola. Pure functions of the block's vertices and the anchor's hash.
+  interface Block { anchor: number; vs: number[]; mx: number }
+  const blockMemo = new Map<number, Block>();
+  const block = (v: number): Block => {
+    let b = blockMemo.get(v);
+    if (b) return b;
+    const vs = [v];
+    for (let i = 0; i < vs.length && vs.length < 400; i++) for (const n of ring[vs[i]!]!) if (floors(n) > 0 && !vs.includes(n)) vs.push(n);
+    b = { anchor: Math.min(...vs), vs, mx: Math.max(...vs.map(floors)) };
+    for (const x of vs) blockMemo.set(x, b);
+    return b;
+  };
+  const archOf = (b: Block): Archetype => {
+    const h = unit(b.anchor, 201);
+    if (b.vs.length === 1) return b.mx >= 2 ? (h < 0.45 ? 'B' : h < 0.8 ? 'A' : 'D') : h < 0.75 ? 'A' : 'D';
+    return h < 0.3 ? 'A' : h < 0.55 ? (b.mx >= 2 ? 'B' : 'A') : 'D';
+  };
+  const archRise = (b: Block, a: Archetype) => (a === 'B' ? (b.mx >= 2 ? 1.25 : 1.1) : a === 'D' ? 0.65 : 1);
+  /** A 2 x m ladder of same-height vertices (m >= 3): partner across the width of every vertex, or null. */
+  const ladderMemo = new Map<Block, Map<number, number> | null>();
+  const ladderOf = (b: Block): Map<number, number> | null => {
+    if (ladderMemo.has(b)) return ladderMemo.get(b)!;
+    let res: Map<number, number> | null = null;
+    const n = b.vs.length;
+    if (n >= 6 && n % 2 === 0 && b.vs.every((x) => floors(x) === floors(b.vs[0]!) && ring[x]!.length === 4)) {
+      const filled = (x: number) => ring[x]!.filter((y) => floors(y) > 0);
+      const two = b.vs.filter((x) => filled(x).length === 2), three = b.vs.filter((x) => filled(x).length === 3);
+      if (two.length === 4 && three.length === n - 4) {
+        const part = new Map<number, number>();
+        for (const x of three) { const rg = ring[x]!, e = rg.findIndex((y) => floors(y) === 0); part.set(x, rg[(e + 2) % 4]!); }
+        for (const x of two) { const c = filled(x).filter((y) => two.includes(y)); if (c.length === 1) part.set(x, c[0]!); }
+        if (b.vs.every((x) => part.has(x) && part.get(part.get(x)!) === x)) res = part;
+      }
+    }
+    ladderMemo.set(b, res);
+    return res;
+  };
+  const hallOf = (v: number): number => { const b = block(v), l = ladderOf(b); return l && unit(b.anchor, 205) < 0.7 ? l.get(v)! : -1; };
 
   /**
    * Deck plan of the building holding `start` (spec 2.3 and the user's rule: terraces vary but never read as deck > roof > deck):
@@ -114,6 +169,12 @@ export function makeRoofs(ring: number[][], floors: (v: number) => number, force
     const far = [...deck].filter((v) => !strip.has(v) && section(v, () => true).length > 2).sort((a, b) => (dist.get(b) ?? 99) - (dist.get(a) ?? 99) || b - a);
     while (deck.size > DECK_CAP * comp.length && far.length) deck.delete(far.shift()!);
     for (const v of comp) decks.set(v, deck.has(v));
+    // STYLE_V2: a lone lower vertex against ONE taller wall (annex) may be a hipped lean-to instead of a terrace: the roof rises towards the wall (spec 2.1).
+    if (STYLE_V2 && force === undefined) for (const v of comp) {
+      if (!deck.has(v) || ring[v]!.length !== 4) continue;
+      const nb = ring[v]!;
+      if (nb.filter((n) => floors(n) > floors(v)).length === 1 && nb.every((n) => floors(n) > floors(v) || floors(n) === 0) && unit(v, 300) < 0.45) { decks.set(v, false); leans.add(v); }
+    }
   };
   const terrace = (v: number): boolean => {
     if (floors(v) === 0) return false;
@@ -123,8 +184,11 @@ export function makeRoofs(ring: number[][], floors: (v: number) => number, force
 
   const roofRaw = (v: number): VRoof => {
     const f = floors(v), r = ring[v]!;
-    const rise = 0.9 + 0.3 * unit(v, 31); // per-vertex rise
+    const b2 = STYLE_V2 && f > 0 ? block(v) : null;
+    const rise = (0.9 + 0.3 * unit(v, 31)) * (b2 ? archRise(b2, archOf(b2)) : 1); // per-vertex rise (STYLE_V2: times the archetype factor)
     if (f === 0 || terrace(v)) return PLAIN(rise);
+    if (STYLE_V2 && leans.has(v)) return { ...PLAIN(0.37), kind: 'lean' };
+    if (STYLE_V2) { const pw = hallOf(v); if (pw >= 0) return { ...PLAIN(rise * 0.5), kind: 'hall', wide: pw }; }
     if (r.length !== 4) {
       // Irregular vertex: only a lone house varies (a gable whose ridge runs through a neighbour and the most opposite one); anything else keeps the hip.
       if (r.some((n) => floors(n) > 0) || unit(v, 5) < 0.2) return PLAIN(rise);
@@ -163,7 +227,7 @@ export function makeRoofs(ring: number[][], floors: (v: number) => number, force
       const i = o.indexOf(v);
       if (i % 2 === 0 && i + 1 < o.length) party.push(o[i + 1]!);
       const sides = m.length === 1 ? [at(m[0]! + 1), at(m[0]! + 3)] : [at(m[0]! + 1), at(m[0]! + 3)];
-      return { kind: 'row', ends: sides, valleys: m.map((i) => r[i]!), shoulder: false, rise, party };
+      return { ...PLAIN(rise), kind: 'row', ends: sides, valleys: m.map((i) => r[i]!), party };
     };
 
     if (same.length === 0) {
@@ -198,6 +262,21 @@ export function makeRoofs(ring: number[][], floors: (v: number) => number, force
     }
     return PLAIN(rise);
   };
-  const roof = (v: number): VRoof => { let r = roofs.get(v); if (!r) { r = roofRaw(v); roofs.set(v, r); } return r; };
-  return { terrace, roof, reset: () => { decks.clear(); roofs.clear(); } };
+  /** Block-level S4 flags on a raw roof: archetype, profile (gambrel or mansard), half-hip, porch and cupola. */
+  const finish = (v: number, r: VRoof): VRoof => {
+    if (!STYLE_V2 || floors(v) === 0 || terrace(v)) return r;
+    const b = block(v), arch = archOf(b);
+    r.arch = arch;
+    r.porch = arch === 'B';
+    const plainKinds = (x: number) => { const k = roofRaw(x); return !terrace(x) && !leans.has(x) && (k.kind === 'gable' || k.kind === 'ridge' || k.kind === 'hip'); };
+    r.prof = (r.kind === 'gable' || r.kind === 'ridge' || r.kind === 'hip') && b.vs.every(plainKinds) && unit(b.anchor, 202) < (arch === 'D' ? 0 : r.kind === 'hip' ? 0.5 : arch === 'A' ? 0.25 : 0.35);
+    r.half = r.kind === 'gable' && !r.shoulder && unit(b.anchor, 203) < (arch === 'D' ? 0.7 : arch === 'A' ? 0.3 : 0);
+    if (arch === 'D' && unit(b.anchor, 204) < 0.75) {
+      const first = [...b.vs].sort((x, y) => x - y).find((x) => { if (terrace(x)) return false; const k = roofRaw(x).kind; return k === 'hip' || k === 'ridge' || k === 'gable'; });
+      r.cupola = first === v;
+    }
+    return r;
+  };
+  const roof = (v: number): VRoof => { let r = roofs.get(v); if (!r) { r = finish(v, roofRaw(v)); roofs.set(v, r); } return r; };
+  return { terrace, roof, reset: () => { decks.clear(); roofs.clear(); leans.clear(); blockMemo.clear(); ladderMemo.clear(); } };
 }

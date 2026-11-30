@@ -61,6 +61,8 @@ export interface BuildingOpts {
   chimSide?: number;
   /** Shingle style per canonical corner (0 scallop, 1 square slate, 2 wood shake). */
   shingle?: readonly number[];
+  /** STYLE_V2 (S4): roof profile corners (gambrel, mansard), half-hip gable ends, wide-hall ridge borders (see `Mods`), the corner that draws the cupola (-1 none), dormer probability, porch over the door. */
+  prof?: number; half?: number; wide?: number; cupola?: number; dormerP?: number; porch?: boolean;
 }
 
 /** Building cell: walls where a full corner meets a lesser one, roofs over roof-level corners. */
@@ -81,7 +83,7 @@ export function buildingTemplate(c: States, variant: number, o: BuildingOpts = {
     // One post per junction: a corner post where two walls turn; on a straight run the lower-numbered of the two arms owns it.
     const prev = isWall((i + 3) % 4);
     const post: CornerPost = allWalls ? (i === 0 ? 'full' : 'none') : next ? 'full' : opp && i < 2 ? 'full' : 'none';
-    wallArm(K, { arm: i, owner, other, variant, kind: kind(i), ground, shop: shop(owner), lod, seed, post, flush: next || prev || opp, band: (((o.bands ?? 0) >> owner) & 1) === 1, cols: (((o.towerWalls ?? 0) >> owner) & 1) === 1 ? TOWER_WINDOW_COLS : 0 });
+    wallArm(K, { arm: i, owner, other, variant, kind: kind(i), ground, shop: shop(owner), lod, seed, post, flush: next || prev || opp, band: (((o.bands ?? 0) >> owner) & 1) === 1, porch: !!o.porch, cols: (((o.towerWalls ?? 0) >> owner) & 1) === 1 ? TOWER_WINDOW_COLS : 0 });
   }
   const chimMode = o.chimMode ?? 0;
   const chimneyAt = (k: number) => k === chimneyK && c[k] === 1 && !((terr >> k) & 1) && (chimMode > 0 || c[(k + 1) % 4] === 0 || c[(k + 3) % 4] === 0);
@@ -91,7 +93,7 @@ export function buildingTemplate(c: States, variant: number, o: BuildingOpts = {
     if (c[k] !== 1) continue;
     const eaveS = c[(k + 1) % 4] === 0 && !((gable >> k) & 1), arm = eaveS ? k : (k + 3) % 4;
     const hasChimney = chimneyAt(k);
-    const r = roofCorner(K, c, k, { lod, seed, gable, blind, chimney: hasChimney, terr, rise: o.rise, valley: o.valley, shoulder: o.shoulder, tower: o.tower, finial: o.finial === k, chimMode, chimSide: o.chimSide, shingle: o.shingle, cell }, ((blind >> arm) & 1) === 1);
+    const r = roofCorner(K, c, k, { lod, seed, gable, blind, chimney: hasChimney, terr, rise: o.rise, valley: o.valley, shoulder: o.shoulder, tower: o.tower, finial: o.finial === k, chimMode, chimSide: o.chimSide, shingle: o.shingle, cell, prof: o.prof, half: o.half, wide: o.wide, cupola: o.cupola === k, dormerP: o.dormerP }, ((blind >> arm) & 1) === 1);
     if (hasChimney) {
       const [x, y] = r.xy(r.chimAt[0], r.chimAt[1]), hz = r.hf(r.chimAt[0], r.chimAt[1]) * FLOOR_HEIGHT;
       cell.chimneys.push({ x, y, r: 0.1 });

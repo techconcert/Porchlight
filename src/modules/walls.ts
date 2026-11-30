@@ -46,7 +46,7 @@ export function dome(K: Kit, centre: V3, T: V3, N: V3, ra: number, rz: number, h
   for (let i = 0; i < 8; i++) K.tri(ring[i]!, ring[(i + 1) % 8]!, apex, slot, N, sh[i]!, sh[(i + 1) % 8]!, a1, [nr[i]!, nr[(i + 1) % 8]!, N as NV]);
 }
 
-export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; variant: number; kind: Opening; ground: boolean; shop: boolean; lod: boolean; seed: number; post: CornerPost; flush?: boolean; band?: boolean; /** Tower wall: window columns per face (stage 5 places them; 0 = not a tower). */ cols?: number }): void {
+export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; variant: number; kind: Opening; ground: boolean; shop: boolean; lod: boolean; seed: number; post: CornerPost; flush?: boolean; band?: boolean; porch?: boolean; /** Tower wall: window columns per face (stage 5 places them; 0 = not a tower). */ cols?: number }): void {
   const { arm, owner, other, variant, kind, ground, shop, lod, seed, post } = a;
   const flush = a.flush ?? post !== 'none';
   const M = mid(arm);
@@ -368,6 +368,8 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
     for (let q = 0; q < 4; q++) { const th = (q * Math.PI) / 2 + Math.PI / 4; K.beam([at[0] + Math.cos(th) * 0.03, at[1] + Math.sin(th) * 0.03, zc - 0.046], [at[0] + Math.cos(th) * 0.03, at[1] + Math.sin(th) * 0.03, zc + 0.034], [Math.cos(th), Math.sin(th), 0], 0.008, 0.005, SLOT.IRON, 1, 0.002); }
   }
 
+  if (v2 && kind === 'door' && op && a.porch) porchV2(K, Pt, N3, U3, (op.a1 + op.a2) / 2, SLOT.ROOF + owner, SLOT.WALL + owner, swp);
+
   // Contact shade on the ground beside the wall.
   if (ground) K.quad(Pt(0, 0, 0.03 * FH), Pt(LM, 0, 0.03 * FH), Pt(LM, 0.13 * QUAD, 0.02 * FH), Pt(0, 0.13 * QUAD, 0.02 * FH), SLOT.SKIRT, UP);
 }
@@ -429,7 +431,7 @@ function signV2(K: Kit, Pt: PtFn, N3: V3, U3: V3, s: number, z: number, swp: Swp
 }
 
 /** STYLE_V2 round post: a 12-sided tube with smooth normals, a slight belly and a taper (`r0` at the foot, `r1` at the top); `cap` closes the top with a low dome (stone corner pillow). */
-function postV2(K: Kit, cx: number, cy: number, z0: number, z1: number, r0: number, r1: number, slot: number, shade: number, cap: boolean): void {
+export function postV2(K: Kit, cx: number, cy: number, z0: number, z1: number, r0: number, r1: number, slot: number, shade: number, cap: boolean): void {
   const N = 12, rows = 3;
   const ring = (j: number): { p: V3; n: NV }[] => {
     const f = j / rows, rr = (r0 + (r1 - r0) * f) * (1 + 0.05 * Math.sin(Math.PI * f)), z = z0 + (z1 - z0) * f;
@@ -446,8 +448,92 @@ function postV2(K: Kit, cx: number, cy: number, z0: number, z1: number, r0: numb
   }
 }
 
+/** STYLE_V2 chimney (hero style): a rounded-rectangle stone tube with a slight taper, domed cobbles on its faces, a terracotta collar and a round flue pot. */
+function chimneyV2(K: Kit, x: number, y: number, zb: number, zt: number): void {
+  const hw = 0.08, hd = 0.066, rc = 0.026, N = 3, rows = 5;
+  const ring = (grow: number) => {
+    const pts: { p: [number, number]; n: [number, number] }[] = [];
+    for (let c = 0; c < 4; c++) {
+      const cx = (c === 0 || c === 3 ? 1 : -1) * (hw + grow - rc), cy = (c < 2 ? 1 : -1) * (hd + grow - rc);
+      for (let i = 0; i <= N; i++) { const th = (c * Math.PI) / 2 + ((Math.PI / 2) * i) / N; pts.push({ p: [cx + rc * Math.cos(th), cy + rc * Math.sin(th)], n: [Math.cos(th), Math.sin(th)] }); }
+    }
+    return pts;
+  };
+  const tube = (r: { p: [number, number]; n: [number, number] }[], z0: number, z1: number, k0: number, k1: number, slot: number, sh: number, nr: number) => {
+    for (let j = 0; j < nr; j++) {
+      const f0 = j / nr, f1 = (j + 1) / nr, s0 = 1 - k0 * f0 - (k1 - k0) * 0, s1 = 1 - k0 * f1;
+      for (let i = 0; i < r.length; i++) {
+        const a = r[i]!, b = r[(i + 1) % r.length]!;
+        const P = (q: { p: [number, number] }, sc: number, f: number): V3 => [x + q.p[0] * sc, y + q.p[1] * sc, z0 + (z1 - z0) * f];
+        const nv = (q: { n: [number, number] }): NV => [q.n[0], q.n[1], 0.12];
+        K.quad(P(a, s0, f0), P(b, s0, f0), P(b, s1, f1), P(a, s1, f1), slot, [a.n[0] + b.n[0], a.n[1] + b.n[1], 0], [sh * (0.8 + 0.2 * f0), sh * (0.8 + 0.2 * f0), sh * (0.8 + 0.2 * f1), sh * (0.8 + 0.2 * f1)], [nv(a), nv(b), nv(b), nv(a)]);
+      }
+    }
+  };
+  tube(ring(0), zb, zt, 0.07, 0.07, SLOT.STONE, 0.9, rows);
+  const rowsC = Math.max(1, Math.round((zt - zb - 0.2) / 0.062));
+  for (let f = 0; f < 4; f++) {
+    const n: V3 = [f === 0 ? 1 : f === 2 ? -1 : 0, f === 1 ? 1 : f === 3 ? -1 : 0, 0], t: V3 = [-n[1], n[0], 0], hh = f % 2 === 0 ? hw : hd, span = (f % 2 === 0 ? hd : hw) - rc * 0.4;
+    for (let row = 0; row < rowsC; row++) {
+      const cz = zb + 0.14 + row * 0.062 + (zt - zb - 0.2 - rowsC * 0.062) / 2, sc = 1 - 0.07 * ((cz - zb) / (zt - zb));
+      for (let i = 0; i < 2; i++) {
+        const off = (i - 0.5 + (row % 2 ? 0.25 : -0.25)) * (span * 1.15);
+        dome(K, [x + n[0] * hh * sc + t[0] * off, y + n[1] * hh * sc + t[1] * off, cz], t, n, 0.028, 0.03, 0.016, f * 977 + row * 31 + i);
+      }
+    }
+  }
+  tube(ring(0.02), zt - 0.004, zt + 0.045, 0, 0, SLOT.CHIMNEY, 1, 2);
+  K.fan(ring(0.02).map((q): V3 => [x + q.p[0], y + q.p[1], zt + 0.045]), [x, y, zt + 0.05], SLOT.CHIMNEY, [0, 0, 1], new Array(16).fill(1.05), 1.1);
+  postV2(K, x, y, zt + 0.04, zt + 0.13, 0.034, 0.03, SLOT.CHIMNEY, 0.85, true);
+}
+
+/** STYLE_V2 gabled porch over a front door: two round posts, a beam, knee braces and a small shingled gable roof with rolled rims (the hero townhouse porch). */
+function porchV2(K: Kit, Pt: PtFn, N3: V3, U3: V3, ac: number, roofSlot: number, wallSlot: number, swp: SwpFn): void {
+  const out = 0.22, hwp = 0.19, zr = DOOR_H + 0.06, rh = 0.092, fo = out + 0.03, e0 = ac - hwp - 0.05, e1 = ac + hwp + 0.05, ze = zr + 0.014;
+  const T = SLOT.TIMBER;
+  for (const s of [ac - hwp, ac + hwp]) {
+    const p = Pt(s, out - 0.02, 0);
+    postV2(K, p[0], p[1], 0.0, zr, 0.027, 0.022, T, 1, false);
+    postV2(K, p[0], p[1], 0.0, 0.03, 0.04, 0.036, SLOT.STONE, 0.95, true);
+    const dir = s < ac ? 1 : -1;
+    swp([Pt(s, out - 0.02, zr - 0.1), Pt(s + dir * 0.06, out - 0.02, zr - 0.03), Pt(s + dir * 0.09, out - 0.02, zr)], 0.012, T);
+    swp([Pt(s, 0.0, zr), Pt(s, (out - 0.02) / 2, zr), Pt(s, out - 0.02, zr)], 0.013, T);
+  }
+  swp([Pt(ac - hwp - 0.035, out - 0.02, zr), Pt(ac, out - 0.02, zr), Pt(ac + hwp + 0.035, out - 0.02, zr)], 0.02, T);
+  swp([Pt(ac - hwp - 0.035, 0.0, zr), Pt(ac, 0.0, zr), Pt(ac + hwp + 0.035, 0.0, zr)], 0.018, T);
+  const roofAt = (sd: number, o: number): V3 => Pt(sd, o, ze + rh * (1 - Math.abs(sd - ac) / (hwp + 0.05)));
+  const nc = 4, nr = 2;
+  for (let side = 0; side < 2; side++) {
+    const sa = side ? ac : e0, sb = side ? e1 : ac;
+    for (let i = 0; i < nc; i++) for (let j = 0; j < nr; j++) {
+      const s0 = sa + ((sb - sa) * i) / nc, s1 = sa + ((sb - sa) * (i + 1)) / nc, o0 = (fo * j) / nr, o1 = (fo * (j + 1)) / nr, c = (i + j) % 2 ? 1.08 : 0.94, tone = side ? c : c * 0.96;
+      K.quad(roofAt(s0, o0), roofAt(s1, o0), roofAt(s1, o1), roofAt(s0, o1), roofSlot, [0, 0, 1], [tone, tone, tone, tone]);
+    }
+  }
+  const neg = (v: V3): V3 => [-v[0], -v[1], -v[2]];
+  const rimShade = (_i: number, phi: number) => 0.9 + 0.3 * Math.sin(phi);
+  for (const [sd, dir] of [[e0, neg(U3)], [e1, U3]] as const) rollV2(K, [Pt(sd, 0, ze), Pt(sd, fo / 2, ze), Pt(sd, fo, ze)], null, 0.013, -0.1, Math.PI + 0.1, roofSlot, rimShade, false, dir, 0);
+  rollV2(K, [Pt(ac, 0, ze + rh + 0.004), Pt(ac, fo / 2, ze + rh + 0.004), Pt(ac, fo, ze + rh + 0.004)], null, 0.018, -0.1, Math.PI + 0.1, roofSlot, rimShade, false, null, 0);
+  K.tri(Pt(e0, fo, ze), Pt(e1, fo, ze), Pt(ac, fo, ze + rh), wallSlot, N3, 0.85, 0.85, 1);
+  swp([Pt(e0 - 0.004, fo, ze - 0.012), Pt(ac, fo, ze + rh - 0.004)], 0.011, T);
+  swp([Pt(e1 + 0.004, fo, ze - 0.012), Pt(ac, fo, ze + rh - 0.004)], 0.011, T);
+}
+
+/** STYLE_V2 cupola on a roof apex (hero hall): a cream round drum with four glass windows, a terracotta cone and a bead on top. */
+export function cupolaV2(K: Kit, [x, y, z]: V3, wallSlot: number, seed: number): void {
+  postV2(K, x, y, z - 0.02, z + 0.17, 0.098, 0.092, wallSlot, 1, false);
+  for (let q = 0; q < 4; q++) {
+    const th = (q * Math.PI) / 2 + Math.PI / 4, c = Math.cos(th), sn = Math.sin(th);
+    dome(K, [x + c * 0.094, y + sn * 0.094, z + 0.09], [-sn, c, 0], [c, sn, 0], 0.026, 0.04, 0.012, seed + q, 1.1, SLOT.GLASS);
+  }
+  postV2(K, x, y, z + 0.165, z + 0.19, 0.125, 0.12, SLOT.CHIMNEY, 1.05, false);
+  postV2(K, x, y, z + 0.185, z + 0.42, 0.13, 0.012, SLOT.CHIMNEY, 1, true);
+  postV2(K, x, y, z + 0.41, z + 0.45, 0.02, 0.016, SLOT.STEP, 1.2, true);
+}
+
 /** Stone chimney stack with a terracotta cap: a chamfered core with cobble domes on its four faces. */
 export function chimney(K: Kit, x: number, y: number, zBase: number, zTop: number, lod: boolean): void {
+  if (STYLE_V2 && !lod) return chimneyV2(K, x, y, zBase, zTop);
   const hw = 0.075, ch = 0.02;
   K.prism(x, y, hw, zBase, zTop, SLOT.STONE, ch, 0.8);
   if (!lod) {

@@ -81,6 +81,10 @@ export class Town {
   private unit: Int32Array = new Int32Array(0);
   /** Cell (quad * slots + slot) -> vertex carrying the building's one chimney / edge (owner * V + other) holding its one door. */
   private chimneys = new Map<number, number>();
+  /** Cell (quad * slots + slot) -> vertex whose apex carries the building's cupola (STYLE_V2, archetype D). */
+  private cupolas = new Map<number, number>();
+  /** STYLE_V2: per vertex, the roof plan fields that shape its cells; a change (a block grew, an archetype flipped) rebuilds the cells of the vertex. */
+  private roofSigs = new Map<number, string>();
   private doors = new Map<number, number>();
   /** Same for garage doors, only for homes in `garageHomes` (households that own a car). */
   private garages = new Map<number, number>();
@@ -198,7 +202,7 @@ export class Town {
     }
     const shopCell = new Uint8Array(V * occ.maxFloors);
     for (let l = 0; l < occ.maxFloors; l++) for (let v = 0; v < V; v++) if (l < occ.floors(v) && occ.isShopCell(v, l)) shopCell[l * V + v] = 1;
-    const chimneys = new Map<number, number>(), doors = new Map<number, number>();
+    const chimneys = new Map<number, number>(), doors = new Map<number, number>(), cupolas = new Map<number, number>();
     const slots = this.slots;
     for (const bv of blocks.values()) {
       // Chimney (value: vertex * 4 + mode, mode 0 slope, 1 party wall, 2 shoulder, 3 finial of a tower cone): special roofs place their own; otherwise the roof corner with the lowest hash.
@@ -235,11 +239,20 @@ export class Town {
       }
       if (cellC >= 0) chimneys.set(cellC, vertC * 4);
     }
+    if (STYLE_V2) for (const bv of blocks.values()) for (const v of bv) if (!this.roofs_.terrace(v) && this.roofs_.roof(v).cupola) cupolas.set(grid.vertexQuads[v]![0]! * slots + occ.floors(v) + 1, v);
+    if (STYLE_V2) {
+      const sigs = new Map<number, string>();
+      for (const bv of blocks.values()) for (const v of bv) { const r = this.roofs_.roof(v); sigs.set(v, `${this.roofs_.terrace(v) ? 't' : r.kind}${r.rise}${r.arch}${+r.prof}${+r.half}${r.wide}${+r.cupola}${+r.porch}${+r.shoulder}${r.ends}|${r.valleys}`); }
+      for (const [v, sg] of sigs) if (this.roofSigs.get(v) !== sg) for (const q of grid.vertexQuads[v]!) this.markDirty(q);
+      for (const v of this.roofSigs.keys()) if (!sigs.has(v)) for (const q of grid.vertexQuads[v]!) this.markDirty(q);
+      this.roofSigs = sigs;
+    }
     for (const b of buildings) if (b.door) doors.set(b.door.q * this.slots + 1, b.door.v * V + b.door.n);
     const diff = (a: Map<number, number>, b: Map<number, number>) => {
       for (const [key, val] of a) if (b.get(key) !== val) this.markDirty(Math.floor(key / this.slots));
     };
     diff(chimneys, this.chimneys); diff(this.chimneys, chimneys);
+    diff(cupolas, this.cupolas); diff(this.cupolas, cupolas);
     diff(doors, this.doors); diff(this.doors, doors);
     this.buildings = buildings;
     const garages = this.garageMap();
@@ -252,6 +265,7 @@ export class Town {
     this.shopCell = shopCell;
     this.buildings = buildings;
     this.chimneys = chimneys;
+    this.cupolas = cupolas;
     this.doors = doors;
     this.version++;
     this.contactDirty = true;
@@ -387,13 +401,28 @@ export class Town {
         if (r.shoulder && r.ends.includes(tN)) shoulder |= 1 << (4 + k);
         if (r.kind === 'cone') tower |= 1 << k;
       });
+      // STYLE_V2 (S4): gambrel/mansard corners, half-hip ends, wide-hall ridge borders, cupola, dormer probability by archetype, porch over the front door.
+      let prof = 0, half = 0, wide = 0, cupola = -1, dormerP = 0.4, porch = false;
+      if (STYLE_V2) {
+        vid.forEach((v, k) => {
+          if (pick.canon[k] !== 1 || this.roofs_.terrace(v)) return;
+          const r = this.roofs_.roof(v), sN = vid[(k + 1) % 4]!, tN = vid[(k + 3) % 4]!;
+          if (r.prof) prof |= 1 << k;
+          if (r.half) { if (r.ends.includes(sN)) half |= 1 << k; if (r.ends.includes(tN)) half |= 1 << (4 + k); }
+          if (r.wide >= 0) { if (sN === r.wide) wide |= 1 << k; else if (tN === r.wide) wide |= 1 << (4 + k); }
+          dormerP = r.arch === 'A' ? 0.55 : r.arch === 'B' ? 0.25 : 0.12;
+        });
+        const cv2 = this.cupolas.get(cell);
+        if (cv2 !== undefined) cupola = vid.indexOf(cv2);
+        if (doorArm >= 0) { const own = pick.canon[doorArm] === 2 ? doorArm : (doorArm + 1) % 4; porch = this.roofs_.roof(vid[own]!).porch && !((work >> own) & 1); }
+      }
       // Tower walls get a stone band at the top of every second floor.
       const bands = level % 2 === 1 ? vid.reduce((m, v, k) => m | (pick.canon[k] === 2 && this.roofs_.roof(v).kind === 'cone' ? 1 << k : 0), 0) : 0;
       const towerWalls = vid.reduce((m, v, k) => m | (pick.canon[k] === 2 && this.roofs_.roof(v).kind === 'cone' ? 1 << k : 0), 0);
       if (chimney >= 0 && chimMode === 1) { const pv = this.roofs_.roof(vid[chimney]!).party; chimSide = pv.includes(vid[(chimney + 1) % 4]!) ? 0 : 1; }
       if (chimney >= 0 && chimMode === 2) chimSide = (gable >> chimney) & 1 ? 0 : 1;
-      key = `b${pick.kind}:${variant}:${doorArm}:${garageArm}:${blind}:${chimney}:${ground ? 1 : 0}:${work}:${seed}:${gable}:${terr}:${valley}:${shoulder}:${tower}:${finial}:${bands}:${towerWalls}:${chimMode}:${chimSide}:${rise.join(',')}:${shingle.join('')}:${lod ? 1 : 0}`;
-      make = () => buildingTemplate(pick.canon, variant, { doorArm, garageArm, blind, chimney, ground, work, seed, gable, terr, valley, shoulder, tower, finial, bands, towerWalls, chimMode, chimSide, rise, shingle, lod });
+      key = `b${pick.kind}:${variant}:${doorArm}:${garageArm}:${blind}:${chimney}:${ground ? 1 : 0}:${work}:${seed}:${gable}:${terr}:${valley}:${shoulder}:${tower}:${finial}:${bands}:${towerWalls}:${chimMode}:${chimSide}:${rise.join(',')}:${shingle.join('')}:${prof}:${half}:${wide}:${cupola}:${dormerP}:${porch ? 1 : 0}:${lod ? 1 : 0}`;
+      make = () => buildingTemplate(pick.canon, variant, { doorArm, garageArm, blind, chimney, ground, work, seed, gable, terr, valley, shoulder, tower, finial, bands, towerWalls, chimMode, chimSide, rise, shingle, lod, prof, half, wide, cupola, dormerP, porch });
     }
     let tpl = this.cache.get(key);
     if (!tpl) {

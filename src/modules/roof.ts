@@ -1,5 +1,6 @@
 import { FLOOR_HEIGHT, QUAD, ROOF_RISE, SHINGLE_COLS } from '../config';
-import { clamp, Frame, Kit, mid, norm, P, rnd, SLOT, Tris, type NV, type V3 } from './kit';
+import { clamp, Frame, Kit, mid, norm, P, rnd, SLOT, sub, Tris, type NV, type V3 } from './kit';
+import { cupolaV2 } from './walls';
 import type { States } from './select';
 import { terraceCorner } from './terrace';
 import { fieldNormal, rimV2, rollV2, slabV2, RIM_R } from './roof2';
@@ -63,6 +64,12 @@ export interface RoofCtx {
   cell?: CellMarks;
   /** Per-corner roof rise multiplier (1 = ROOF_RISE); border heights use the mean of the two vertices so neighbours always meet. */
   rise?: readonly number[];
+  /** STYLE_V2 (S4), see `Mods`: gambrel/mansard corners, half-hip gable ends, wide-hall ridge borders. */
+  prof?: number; half?: number; wide?: number;
+  /** This cell draws the cupola at the apex of this corner. */
+  cupola?: boolean;
+  /** Probability of a dormer per eligible corner (default 0.4). */
+  dormerP?: number;
 }
 
 /** Footprints (centre and radius, metres in the cell frame) of the things that stand on the roofs of one cell, for the overlap tests. */
@@ -75,6 +82,8 @@ export interface RoofSurf {
   valS: boolean; valT: boolean; shS: boolean; shT: boolean;
   /** Flat terrace deck (height 0 everywhere). */
   terrace: boolean;
+  /** STYLE_V2: the slope rises along s (wS or lS: the s border is a wide-hall ridge or a taller wall) or along t; the courses run from the vertex up to that border. */
+  upS: boolean; upT: boolean; lean: boolean;
   xy(s: number, t: number): [number, number];
   /** Surface height in metres. */
   h(s: number, t: number): number;
@@ -83,14 +92,19 @@ export interface RoofSurf {
 
 const ONES = [1, 1, 1, 1] as const;
 
-export interface Mods { valley: number; shoulder: number; tower: number }
+/** `prof` bit k: corner k has the gambrel/mansard profile; `half` as `shoulder`: half-hip on that gable end; `wide` bit k: the s border of corner k is the ridge of a wide hall (bit 4+k: the t border). */
+export interface Mods { valley: number; shoulder: number; tower: number; prof?: number; half?: number; wide?: number }
 const NO_MODS: Mods = { valley: 0, shoulder: 0, tower: 0 };
+/** STYLE_V2 gambrel/mansard fall-off: x is the distance from the ridge to the eave (0 to 1), the result the height fraction (shallow upper half, steep lower half). */
+const G = (x: number) => (x < 0.5 ? 1 - 0.56 * x : 0.72 - 1.44 * (x - 0.5));
+const smin = (a: number, b: number, k: number) => { const hh = clamp(0.5 + (0.5 * (b - a)) / k); return b + (a - b) * hh - k * hh * (1 - hh); };
+const HIP_CUT = 0.62, HIP_LEN = 0.38; // half-hip: gable wall rises to this fraction of the ridge; the little hip slopes back over this much of s
 
 export function roofSurface(c: States, k: number, gable: number, terr = 0, rise: readonly number[] = ONES, mods: Mods = NO_MODS): RoofSurf {
   const k1 = (k + 1) % 4, k3 = (k + 3) % 4, k2 = (k + 2) % 4;
   const A = P[k]!, Ma = mid(k), Mb = mid(k3);
   const xy = (s: number, t: number): [number, number] => [(A[0] + s * (Ma[0] - A[0]) + t * (Mb[0] - A[0])) * QUAD, (A[1] + s * (Ma[1] - A[1]) + t * (Mb[1] - A[1])) * QUAD];
-  if ((terr >> k) & 1) return { eaveS: false, eaveT: false, gA: false, gB: false, nA: false, nB: false, sMax: 1, tMax: 1, valS: false, valT: false, shS: false, shT: false, terrace: true, xy, h: () => 0, p3: (s, t) => [...xy(s, t), 0] };
+  if ((terr >> k) & 1) return { eaveS: false, eaveT: false, gA: false, gB: false, nA: false, nB: false, sMax: 1, tMax: 1, valS: false, valT: false, shS: false, shT: false, terrace: true, upS: false, upT: false, lean: false, xy, h: () => 0, p3: (s, t) => [...xy(s, t), 0] };
   const gA = ((gable >> k) & 1) === 1, gB = ((gable >> (4 + k)) & 1) === 1;
   // A neighbour that is empty or a terrace deck (height 0) ends this roof in an eave; a taller wall never gets here (its neighbours are terraces).
   const low = (j: number) => c[j] === 0 || ((terr >> j) & 1) === 1;
@@ -98,15 +112,29 @@ export function roofSurface(c: States, k: number, gable: number, terr = 0, rise:
   const shS = gA && ((mods.shoulder >> k) & 1) === 1, shT = gB && ((mods.shoulder >> (4 + k)) & 1) === 1;
   const cone = ((mods.tower >> k) & 1) === 1;
   const nA = low(k1) || valS, nB = low(k3) || valT;
+  // STYLE_V2 (S4): gambrel/mansard profile, half-hip gable ends, wide hall ridge borders, and a lean-to (a roof corner whose neighbour is a taller wall: only a lone annex gets here).
+  const v2 = STYLE_V2, pf = v2 && ((mods.prof ?? 0) >> k) & 1, halfS = v2 && gA && (((mods.half ?? 0) >> k) & 1) === 1, halfT = v2 && gB && (((mods.half ?? 0) >> (4 + k)) & 1) === 1;
+  const wS = v2 && (((mods.wide ?? 0) >> k) & 1) === 1, wT = v2 && (((mods.wide ?? 0) >> (4 + k)) & 1) === 1, lS = v2 && c[k1] === 2, lT = v2 && c[k3] === 2;
   const eaveS = nA && !gA, eaveT = nB && !gB;
   const fB = eaveS ? 0 : 1, fD = eaveT ? 0 : 1, fC = nA || nB || low(k2) ? 0 : 1;
   // Border ridge heights are symmetric functions of the two vertices that share the border (mean rise), so cells always meet.
   // Interior of a block (no eave, no gable around the cell centre): crown the centre so a roof is never a flat plateau.
-  const crown = fC === 1 && fB === 1 && fD === 1 ? 1.4 : 1;
-  const ra = rise[k]!, rs = gA ? ra : (ra + rise[k1]!) / 2, rt = gB ? ra : (ra + rise[k3]!) / 2, rc = crown * (ra + rise[k1]! + rise[k2]! + rise[k3]!) / 4;
+  const crown = fC === 1 && fB === 1 && fD === 1 && !wS && !wT ? 1.4 : 1;
+  const ra = rise[k]!;
+  // A wide hall (or lean-to) vertex stands at half the ridge height: the ridge at the partner border is the sum of the two halves, and so is the cell centre next to it.
+  const rs = wS ? ra + rise[k1]! : lS ? 2 * ra : gA ? ra : (ra + rise[k1]!) / 2, rt = wT ? ra + rise[k3]! : lT ? 2 * ra : gB ? ra : (ra + rise[k3]!) / 2;
+  const rc = wS ? ra + rise[k1]! : wT ? ra + rise[k3]! : crown * (ra + rise[k1]! + rise[k2]! + rise[k3]!) / 4;
   const h = (s: number, t: number) => {
     // A hip is a straight-edged pyramid (planar faces, straight hips); everything else a bilinear patch through the corner heights.
-    let z = eaveS && eaveT ? RM * ra * (cone ? Math.pow(Math.max(0, 1 - Math.max(s, t)), 1.35) : Math.min(1 - s, 1 - t)) : RM * ((1 - s) * (1 - t) * ra + s * (1 - t) * fB * rs + s * t * fC * rc + (1 - s) * t * fD * rt);
+    let z: number;
+    if (eaveS && eaveT) {
+      if (cone && v2) { const m = Math.max(s, t, (s + t) * 0.7071); z = m <= 1 ? RM * ra * Math.pow(1 - m, 1.35) : -0.05 * clamp((m - 1) / 0.41); } // 8-sided cone; outside the octagon a short skirt drops over the shaft corners (no flat ledge)
+      else z = RM * ra * (cone ? Math.pow(Math.max(0, 1 - Math.max(s, t)), 1.35) : pf ? G(Math.max(s, t)) : Math.min(1 - s, 1 - t));
+    } else if (pf && eaveS !== eaveT) z = eaveT ? RM * G(t) * ((1 - s) * ra + s * fB * rs) : RM * G(s) * ((1 - t) * ra + t * fD * rt);
+    else z = RM * ((1 - s) * (1 - t) * ra + s * (1 - t) * fB * rs + s * t * fC * rc + (1 - s) * t * fD * rt);
+    // Half-hip: the gable wall stops at HIP_CUT of the ridge and a small hip slopes back from it.
+    if (halfS && eaveT) z = smin(z, RM * ra * (HIP_CUT + (1 - HIP_CUT) * ((1 - s) / HIP_LEN)), 0.02);
+    if (halfT && eaveS) z = smin(z, RM * ra * (HIP_CUT + (1 - HIP_CUT) * ((1 - t) / HIP_LEN)), 0.02);
     // Flare fades out towards a border shared with another roof corner, which does not know about this eave.
     if (eaveS) z += FLARE * sq(clamp((s - 0.5) / 0.5)) * (nB ? 1 : 1 - t * t);
     if (eaveT) z += FLARE * sq(clamp((t - 0.5) / 0.5)) * (nA ? 1 : 1 - s * s);
@@ -114,7 +142,7 @@ export function roofSurface(c: States, k: number, gable: number, terr = 0, rise:
     if (!nB) z -= SAG * t * t * sq(1 - clamp(s));
     return z;
   };
-  return { eaveS, eaveT, gA, gB, nA, nB, sMax: nA && !valS && !shS ? 1 + OV : 1, tMax: nB && !valT && !shT ? 1 + OV : 1, valS, valT, shS, shT, terrace: false, xy, h, p3: (s, t) => [...xy(s, t), h(s, t)] };
+  return { eaveS, eaveT, gA, gB, nA, nB, sMax: nA && !valS && !shS ? 1 + OV : 1, tMax: nB && !valT && !shT ? 1 + OV : 1, valS, valT, shS, shT, terrace: false, upS: wS || lS, upT: wT || lT, lean: lS || lT, xy, h, p3: (s, t) => [...xy(s, t), h(s, t)] };
 }
 
 type Surf3 = (along: number, across: number) => V3;
@@ -251,7 +279,7 @@ export interface RoofOut {
 
 /** Everything one roof corner needs: deck, shingles, caps, fascia, gable end, dormer. */
 export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlind: boolean): RoofOut {
-  const S = roofSurface(c, k, o.gable, o.terr, o.rise, { valley: o.valley ?? 0, shoulder: o.shoulder ?? 0, tower: o.tower ?? 0 });
+  const S = roofSurface(c, k, o.gable, o.terr, o.rise, { valley: o.valley ?? 0, shoulder: o.shoulder ?? 0, tower: o.tower ?? 0, prof: o.prof ?? 0, half: o.half ?? 0, wide: o.wide ?? 0 });
   if (S.terrace) {
     terraceCorner(K, S, c, k, o.terr, o.seed, o.lod);
     return { hf: () => 0, xy: S.xy, chimAt: [0.38, 0.38] };
@@ -267,7 +295,8 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
   const v2on = STYLE_V2 && !o.lod;
   const NF = v2on ? fieldNormal(S, k) : null;
   const cellD = o.cell;
-  const wantDormer = S.eaveS !== S.eaveT && !S.valS && !S.valT && !S.shS && !S.shT && !o.chimney && !cellD?.chimney && !cellD?.dormers.length && !eaveArmBlind && rnd(o.seed, k + 50) < 0.4;
+  const slopeUp = S.upS || S.upT, dp = o.dormerP ?? 0.4;
+  const wantDormer = S.eaveS !== S.eaveT && !slopeUp && !S.valS && !S.valT && !S.shS && !S.shT && !o.chimney && !cellD?.chimney && !cellD?.dormers.length && !eaveArmBlind && rnd(o.seed, k + 50) < dp;
   const spots: { x: number; y: number; r: number }[] = [];
   if (v2on) {
     if (o.chimney) { const [x, y] = S.xy(out.chimAt[0], out.chimAt[1]); spots.push({ x, y, r: 0.34 }); }
@@ -282,7 +311,7 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
     // Each style keeps its character: slate is finer and even, shake is coarse with strong course contrast and a rolled ridge, scallop is the default.
     const cells = sty === 1 ? 4 : LOD_CELLS, st = STY[sty]!;
     const nS = Math.max(1, Math.round(sMax * cells)), nT = Math.max(1, Math.round(tMax * cells));
-    const alongT = S.eaveT && !S.eaveS;
+    const alongT = slopeUp ? S.upT : S.eaveT && !S.eaveS;
     for (let i = 0; i < nS; i++) for (let j = 0; j < nT; j++) {
       const s0 = (i / nS) * sMax, s1 = ((i + 1) / nS) * sMax, t0 = (j / nT) * tMax, t1 = ((j + 1) / nT) * tMax;
       const base = st.tone - 0.1 + st.toneJ * 0.95 * rnd(o.seed * 41 + k * 7 + i, j) * (sty === 1 ? 0.7 : 1);
@@ -336,7 +365,15 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
     }
     if (o.lod) return;
     if (alongS ? S.shS : S.shT) return;
-    if (NF) return; // V2: a rolled rim in the roof colour finishes the rake (below)
+    if (NF) {
+      // V2: a rolled rim in the roof colour finishes the rake (below); under it a timber bargeboard follows the roof edge and curls out at the eave end.
+      const ext = alongS ? tMax : sMax, nb = 8, off = 0.026, pts: V3[] = [];
+      for (let i = 0; i <= nb; i++) { const p = edge(i / nb, ext); pts.push([p[0] + dirOut[0] * off, p[1] + dirOut[1] * off, p[2] - 0.052]); }
+      const e = pts[nb]!, d = norm(sub(e, pts[nb - 1]!));
+      pts.push([e[0] + d[0] * 0.02 + dirOut[0] * 0.03, e[1] + d[1] * 0.02 + dirOut[1] * 0.03, e[2] + d[2] * 0.02 - 0.004], [e[0] + d[0] * 0.025 + dirOut[0] * 0.055, e[1] + d[1] * 0.025 + dirOut[1] * 0.055, e[2] + 0.018]);
+      rollV2(K, pts, null, 0.013, -0.1, Math.PI + 0.1, SLOT.TIMBER, (_i, phi) => 0.78 + 0.32 * Math.sin(phi), false, dirOut, 0);
+      return;
+    }
     // Rake board: follows the roof edge from the apex down the slope and out to the eave overhang.
     const ext = alongS ? tMax : sMax, nb = 6, off = 0.02;
     for (let i = 0; i < nb; i++) {
@@ -349,6 +386,7 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
   if (S.gB) gableWall(false);
   if (o.lod) return out;
   if (o.finial) finial(K, S.p3(0, 0));
+  if (o.cupola && NF) cupolaV2(K, S.p3(0, 0), SLOT.WALL + k, o.seed * 31 + k);
 
   // Shingles.
   const idBase = id;
@@ -367,19 +405,23 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
     }
   } else {
     // Single slope (or flat): courses run down towards the eave, from the eave back to the ridge.
-    const alongT = S.eaveT && !S.eaveS;
+    const alongT = slopeUp ? S.upT : S.eaveT && !S.eaveS;
     const aMax = alongT ? tMax : sMax, across = alongT ? sMax : tMax;
     const cols = Math.max(1, Math.round(across * COURSES * colsF));
+    // Wide hall and lean-to (S4): the slope rises from the vertex towards a ridge or wall border, so the courses are flipped: laid from the vertex side up.
+    const surf: Surf3 = slopeUp ? (alongT ? (a, x) => S.p3(x, aMax - a) : (a, x) => S.p3(aMax - a, x)) : alongT ? (a, x) => S.p3(x, a) : (a, x) => S.p3(a, x);
+    const tvU: TileV2 | undefined = NF ? { nf: alongT ? (a, x) => NF(x, aMax - a) : (a, x) => NF(aMax - a, x), ao: aoAt } : undefined;
     for (let r = 0; aMax - r * DR > 0.05; r++) {
       const b = aMax - r * DR, top = Math.max(b - DR * 1.45, 0);
-      spans(across, cols, r % 2 === 1).forEach(([a0, a1], j) => tile(K, alongT ? (a, x) => S.p3(x, a) : (a, x) => S.p3(a, x), slot, idBase + r * 97 + j, b, top, a0, a1, RM, 0.004, undefined, r === 0, sty, alongT ? tvT : tvS));
+      spans(across, cols, r % 2 === 1).forEach(([a0, a1], j) => tile(K, surf, slot, idBase + r * 97 + j, b, top, a0, a1, RM, 0.004, undefined, r === 0, sty, slopeUp ? tvU : alongT ? tvT : tvS));
     }
     // Ridge half cap along the border opposite the eave (the neighbouring quad adds its own half).
-    if (S.eaveS !== S.eaveT) {
+    if (slopeUp ? !S.lean : S.eaveS !== S.eaveT) {
       const n = sty === 1 ? 6 : 4, wcap = sty === 2 ? 0.09 : 0.06, hcap = sty === 2 ? 0.07 : 0.045;
-      const on = (u: number, off: number): V3 => (alongT ? S.p3(u * sMax, off) : S.p3(off, u * tMax));
+      const on = (u: number, off: number): V3 => (slopeUp ? (alongT ? S.p3(u * sMax, 1 - off) : S.p3(1 - off, u * tMax)) : alongT ? S.p3(u * sMax, off) : S.p3(off, u * tMax));
       const capSlot = sty === 1 ? SLOT.CHIMNEY : slot; // slate: segmented terracotta cap; shake: a thick rolled ridge
-      const acrossDir: V3 = alongT ? [Math.sign(mid((k + 3) % 4)[0] - P[k]![0]), Math.sign(mid((k + 3) % 4)[1] - P[k]![1]), 0] : [Math.sign(mid(k)[0] - P[k]![0]), Math.sign(mid(k)[1] - P[k]![1]), 0];
+      const sgn = slopeUp ? -1 : 1; // a wide hall ridge is at the far border: this quadrant's half falls back towards the vertex
+      const acrossDir: V3 = alongT ? [sgn * Math.sign(mid((k + 3) % 4)[0] - P[k]![0]), sgn * Math.sign(mid((k + 3) % 4)[1] - P[k]![1]), 0] : [sgn * Math.sign(mid(k)[0] - P[k]![0]), sgn * Math.sign(mid(k)[1] - P[k]![1]), 0];
       if (NF) {
         // V2: a rounded roll along the ridge (this quadrant's half, from the crest down to its own side; the neighbour adds the other half).
         const N = 10, line = Array.from({ length: N + 1 }, (_, i) => on(i / N, 0)), tone = sty === 1 ? 1.1 : 1.0;
@@ -444,8 +486,7 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
   if (S.eaveT && !S.valT) fascia(false);
 
   // Dormer: a small gabled box on a single-slope corner, window facing the open side.
-  const cell = o.cell;
-  if (S.eaveS !== S.eaveT && !S.valS && !S.valT && !S.shS && !S.shT && !o.chimney && !cell?.chimney && !cell?.dormers.length && !eaveArmBlind && rnd(o.seed, k + 50) < 0.4) dormer(K, S, o, k, S.eaveT, idBase, sty);
+  if (wantDormer) dormer(K, S, o, k, S.eaveT, idBase, sty);
   return out;
 }
 
@@ -479,21 +520,39 @@ function dormer(K: Kit, S: RoofSurf, o: RoofCtx, k: number, alongT: boolean, id:
   const glassSlot = SLOT.GLASS;
   K.quad(wp(-0.025, wx0, wz0), wp(-0.025, wx1, wz0), wp(-0.025, wx1, wz1), wp(-0.025, wx0, wz1), blind ? wallSlot : glassSlot, wd(1, 0, 0), [0.9, 0.9, 1, 1]);
   const T = SLOT.TIMBER, fr = 0.03;
+  const v2d = STYLE_V2, shT = (_i: number, phi: number) => 0.78 + 0.32 * Math.sin(phi);
+  /** STYLE_V2 half-round timber sweep on the dormer front (bulging along the front normal). */
+  const sw = (pts: V3[], rad: number) => rollV2(K, pts, null, rad, -0.1, Math.PI + 0.1, T, shT, false, wd(1, 0, 0), 0);
+  if (v2d) {
+    sw([wp(0.0, wx0 - 0.012, wz0 - 0.012), wp(0.0, wx0 - 0.012, wz1 + 0.014)], 0.017);
+    sw([wp(0.0, wx1 + 0.012, wz0 - 0.012), wp(0.0, wx1 + 0.012, wz1 + 0.014)], 0.017);
+    sw([wp(0.0, wx0 - 0.012, wz1 + 0.014), wp(0.0, 0, wz1 + 0.014), wp(0.0, wx1 + 0.012, wz1 + 0.014)], 0.017);
+    sw([wp(0.012, wx0 - 0.026, wz0 - 0.014), wp(0.012, 0, wz0 - 0.014), wp(0.012, wx1 + 0.026, wz0 - 0.014)], 0.021);
+    sw([wp(-0.012, 0, wz0), wp(-0.012, 0, wz1)], 0.008);
+    sw([wp(-0.012, wx0, (wz0 + wz1) / 2), wp(-0.012, wx1, (wz0 + wz1) / 2)], 0.008);
+  } else {
   K.box(F, [-0.03, wx0 - fr, wz0 - fr], [0.022, wx0, wz1 + fr], T, 1, 'b');
   K.box(F, [-0.03, wx1, wz0 - fr], [0.022, wx1 + fr, wz1 + fr], T, 1, 'b');
   K.box(F, [-0.03, wx0, wz0 - fr], [0.026, wx1, wz0], T, 1, 'b');
   K.box(F, [-0.03, wx0, wz1], [0.022, wx1, wz1 + fr], T, 1, 'b');
   K.box(F, [-0.022, -0.012, wz0], [0.012, 0.012, wz1], T, 1, 'bt');
   K.box(F, [-0.022, wx0, (wz0 + wz1) / 2 - 0.01], [0.012, wx1, (wz0 + wz1) / 2 + 0.01], T, 1, 'bt');
+  }
   // Gabled roof: two shingled planes meeting at a ridge, with a small overhang at the front.
   const ef = 0.05, cr = hw + 0.035;
   for (const sgn of [-1, 1]) {
     const S3: Surf3 = (along, across) => wp(ef + across * (er - ef), sgn * cr * along, zt + Rd - (Rd + 0.02) * along);
     plane(K, S3, SLOT.ROOF + k, id + 40000 + (sgn > 0 ? 500 : 0), 3, style === 1 ? 4 : 5, style);
-    // Bargeboard along the eave edge of the plane.
-    K.quad(wp(ef, sgn * cr, zt - 0.02), wp(er, sgn * cr, zt - 0.02), wp(er, sgn * cr, zt - 0.07), wp(ef, sgn * cr, zt - 0.07), T, wd(0, sgn, 0), [0.9, 0.9, 0.7, 0.7]);
+    // Bargeboard along the eave edge of the plane (STYLE_V2: a rolled rim in the roof colour).
+    if (v2d) rollV2(K, [wp(ef, sgn * cr, zt - 0.02), wp((ef + er) / 2, sgn * cr, zt - 0.02), wp(er, sgn * cr, zt - 0.02)], null, 0.012, -0.1, Math.PI + 0.1, SLOT.ROOF + k, (_i, phi) => 0.9 + 0.3 * Math.sin(phi), false, wd(0, sgn, 0), 0);
+    else K.quad(wp(ef, sgn * cr, zt - 0.02), wp(er, sgn * cr, zt - 0.02), wp(er, sgn * cr, zt - 0.07), wp(ef, sgn * cr, zt - 0.07), T, wd(0, sgn, 0), [0.9, 0.9, 0.7, 0.7]);
   }
   // Ridge cap along the apex and bargeboards framing the gable front (a finished little roof, not a bare wedge).
+  if (v2d) {
+    rollV2(K, [wp(ef + 0.01, 0, zt + Rd + 0.004), wp((ef + er * 0.6) / 2, 0, zt + Rd + 0.004), wp(er * 0.6, 0, zt + Rd + 0.004)], null, 0.02, -0.1, Math.PI + 0.1, SLOT.ROOF + k, (_i, phi) => 0.9 + 0.3 * Math.sin(phi), true);
+    for (const sgn of [-1, 1]) sw([wp(ef + 0.008, sgn * cr, zt - 0.03), wp(ef + 0.008, sgn * cr * 0.5, zt + Rd * 0.5 - 0.01), wp(ef + 0.008, 0, zt + Rd + 0.006)], 0.013);
+    return;
+  }
   K.box(F, [er * 0.6, -0.018, zt + Rd - 0.02], [ef + 0.01, 0.018, zt + Rd + 0.012], style === 1 ? SLOT.CHIMNEY : T, 1, 'b');
   for (const sgn of [-1, 1]) K.beam(wp(ef + 0.004, sgn * cr, zt - 0.03), wp(ef + 0.004, 0, zt + Rd + 0.008), wd(1, 0, 0), 0.036, 0.012, T, 1, 0.008);
   void sd;
