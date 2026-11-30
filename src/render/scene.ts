@@ -154,11 +154,31 @@ export function createScene(canvasParent: HTMLElement, grid: Grid) {
     if (r > extent) t.multiplyScalar(extent / r);
   });
 
+  // Island radius, for framing.
+  let islandR = 0;
+  for (let v = 0; v < grid.vertexCount; v++) islandR = Math.max(islandR, Math.hypot(grid.positions[v * 2]!, grid.positions[v * 2 + 1]!));
+
+  /**
+   * Portrait screens: look down more steeply (the default grazing view wastes the screen on sky) and dolly so the
+   * island's central half spans the width. Runs on load and when the orientation flips, so it never fights the user's own orbit.
+   */
+  let portrait: boolean | null = null;
+  function frame() {
+    const halfW = Math.atan(Math.tan((camera.fov * Math.PI) / 360) * camera.aspect);
+    const dist = Math.min((islandR * 0.5) / Math.sin(halfW), controls.maxDistance);
+    const az = Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z);
+    camera.position.copy(controls.target).add(new Vector3().setFromSphericalCoords(dist, Math.PI / 2 - 0.85, az));
+    controls.update();
+  }
+
   function resize() {
     const w = window.innerWidth, h = window.innerHeight;
     renderer.setSize(w, h);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+    const narrow = camera.aspect < 1;
+    if (narrow && portrait !== true) frame();
+    portrait = narrow;
   }
   window.addEventListener('resize', resize);
   resize();

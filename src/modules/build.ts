@@ -20,6 +20,8 @@ export const SLOT = {
   SHOPGLASS: 18, AWNING: 19,
   /** Garage door panel. */
   GARAGE: 20,
+  /** Raised cream ribs on a garage door (kept when twisted quads drop other trim). */
+  RIB: 21,
 } as const;
 
 const AO_Z = 0.2;
@@ -144,11 +146,11 @@ function wall(T: Tris, arm: number, owner: number, other: number, variant: numbe
     else if (variant === 1) box(s1 - 0.01, s2 + 0.01, SINK, 0.07, 0, 0.015, SLOT.TRIM);
     else box(s1 - 0.01, s2 + 0.01, SINK, 0.045, DOOR_Z, DOOR_Z + 0.05, SLOT.TRIM);
   } else if (garage) {
-    // Lintel, jambs and three panel grooves.
+    // Lintel, jambs and three raised cream panel ribs.
     box(s1 - 0.01, s2 + 0.01, SINK, 0.03, GARAGE_Z, GARAGE_Z + 0.035, SLOT.TRIM);
     box(s1 - 0.012, s1, SINK, 0.03, 0, GARAGE_Z, SLOT.TRIM);
     box(s2, s2 + 0.012, SINK, 0.03, 0, GARAGE_Z, SLOT.TRIM);
-    for (const f of [0.25, 0.5, 0.75]) box(s1, s2, -depth, -depth + 0.012, GARAGE_Z * f - 0.006, GARAGE_Z * f + 0.006, SLOT.TRIM);
+    for (const f of [0.25, 0.5, 0.75]) box(s1, s2, -depth, -depth + 0.032, GARAGE_Z * f - 0.011, GARAGE_Z * f + 0.011, SLOT.RIB);
   } else if (front) {
     box(0.06, 0.44, SINK, 0.03, z0 - 0.04, z0, SLOT.TRIM);
   } else if (kind === 'window' && variant === 1) {

@@ -162,6 +162,14 @@ if (st) {
   await wait(500);
   await page.screenshot({ path: OUT + 'm45-street.png' });
 } else console.log('no street shot: no garage with a bay beside it');
+// Garage door close-up (day), straight on from the street.
+const gd = await page.evaluate(() => { const { data, peds } = window.porchlight; const b = data.buildings.find((x) => x.garage && peds.garageHomes.has(x.id)); return b && b.garage; });
+if (gd) {
+  await at(12);
+  await view([gd.x + gd.ox * 3.2 + 0.9, 1.0, -(gd.y + gd.oy * 3.2)], [gd.x, 0.3, -gd.y]);
+  await wait(400);
+  await page.screenshot({ path: OUT + 'm5-garage.png' });
+}
 await view([7 * S, 7 * S, 11 * S], [S, 0, S]);
 await page.keyboard.press('g');
 await wait(500);

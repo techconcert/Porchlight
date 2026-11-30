@@ -45,6 +45,6 @@ export function daylight(hour: number, out: Daylight): Daylight {
   out.sunI = (a.sunI + (b.sunI - a.sunI) * t) * Math.min(1, Math.abs(sy) * 4);
   out.hemiI = a.hemiI + (b.hemiI - a.hemiI) * t;
   out.home = h < 12 ? 1 - smooth(5, 7, h) : smooth(18.3, 22, h);
-  out.shop = h < 12 ? 0 : smooth(17.3, 19.2, h) * (1 - smooth(21, 22, h));
+  out.shop = h < 12 ? 0 : smooth(17.3, 19.2, h) * (1 - smooth(20, 21, h));
   return out;
 }

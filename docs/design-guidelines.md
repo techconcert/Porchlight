@@ -94,7 +94,7 @@ Why the grid is scaled: a street needs two lanes (2.04 P), two sidewalks (2.4 P)
 
 ## Facades (M4.5)
 - Doors only on a ground wall with a road vertex across it (the sidewalk strip). No frontage means no door and the building cannot be reached on foot.
-- A home whose household owns a car and has a long enough straight road edge beside it gets a garage: wide grey panel door on a different wall slot from the front door, with a dropped-curb apron (the sidewalk ramps down to the asphalt). The car parks inside (shrinks into the door, grows out of it); bays serve everyone else. Bays are not placed on a lane a garage opens onto.
+- A home whose household owns a car and has a long enough straight road edge beside it gets a garage: wide lilac panel door with cream ribs on a different wall slot from the front door, with a dropped-curb apron (the sidewalk ramps down to the asphalt). The car parks inside (shrinks into the door, grows out of it); bays serve everyone else. Bays are not placed on a lane a garage opens onto.
 - Windows only on walls facing open space: none on a wall whose empty neighbour vertex touches another building at that level (about one cell). Walls onto roads and meadow keep windows.
 
 ## Occupancy and module selection (M1)
@@ -110,7 +110,7 @@ Why the grid is scaled: a street needs two lanes (2.04 P), two sidewalks (2.4 P)
 ## Town data and day cycle (M2)
 - Shop tool (key 3): a shop vertex stacks floors like a house; a connected building with any shop vertex is a workplace. Ground floor gets a wide shopfront and a Poppy (#D9694F) awning with a cream valance. Bay lines use Bay (#B4ADB0), subtle on Road.
 - `src/town/`: buildings (connected components, one door each, capacity = filled cells capped at `BUILDING_CAPACITY_CAP`), road graph (nodes at road vertices, right-hand lanes at 25% of the half-width, parking bays on straight edges beside buildings), sidewalk graph (nodes at quad centres and road/non-road edge midpoints, crossings at intersections, door link only when the door opens onto a road), generic A* with a binary heap. Graphs rebuild at most once per frame after edits.
-- Day: 240 s per game day (`DAY_SECONDS`). Keyframes in `SKY_KEYS` drive sun/moon, hemisphere, sky dome, fog and water; the moon takes the sun's place at night. Windows glow Lamp Glow via a per-vertex threshold and one shader tweak (no extra draw calls): homes light after 18:20 and stay on to dawn, shops light at dusk and close dark after 21:00.
+- Day: 240 s per game day (`DAY_SECONDS`). Keyframes in `SKY_KEYS` drive sun/moon, hemisphere, sky dome, fog and water; the moon takes the sun's place at night. Windows glow Lamp Glow via a per-vertex threshold and one shader tweak (no extra draw calls): homes light after 18:20 and stay on to dawn, shops light at dusk, fade out from 20:00 and are dark by 21:00.
 - Debug (key G): both graphs, bays, and a counts panel.
 
 ## Pedestrians (M3)

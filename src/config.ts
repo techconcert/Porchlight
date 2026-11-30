@@ -77,7 +77,7 @@ export const PALETTE = {
   trim: 0xf6ecd9,
   glass: 0x5d6b7a,
   door: 0x8a5a44,
-  garage: 0xa3b3bc,
+  garage: 0x9b8aab,
   shutter: 0x7d9a86,
   chimney: 0x9a4a38,
   awning: 0xd9694f,

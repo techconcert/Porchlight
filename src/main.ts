@@ -1,5 +1,6 @@
 import { Raycaster, Vector2, Vector3 } from 'three';
-import { buildGrid, locateVertex } from './grid/grid';
+import { buildGrid } from './grid/grid';
+import { vertexOfHit } from './grid/pick';
 import { Occupancy } from './grid/occupancy';
 import { createScene } from './render/scene';
 import { Town } from './render/town';
@@ -42,15 +43,16 @@ const ray = new Raycaster();
 const ndc = new Vector2();
 const nudge = new Vector3();
 
-/** Vertex under a screen point: raycast the town and ground, step slightly into the surface, find the dual cell. */
+/** Vertex under a screen point: raycast the ground and town. Building hits map to the stack that owns the face; ground hits to the dual cell. */
 function pick(clientX: number, clientY: number): number {
   const r = view.renderer.domElement.getBoundingClientRect();
   ndc.set(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
   ray.setFromCamera(ndc, view.camera);
   const hit = ray.intersectObjects([view.ground, town.group], true)[0];
   if (!hit) return -1;
-  const p = hit.face ? nudge.copy(hit.face.normal).multiplyScalar(-0.05).add(hit.point) : hit.point;
-  const v = locateVertex(grid, p.x, -p.z);
+  const building = hit.object !== view.ground && !!hit.face && (hit.face.normal.y < 0.9 || hit.point.y > 0.15);
+  const p = building ? nudge.copy(hit.face!.normal).multiplyScalar(-0.05).add(hit.point) : hit.point;
+  const v = vertexOfHit(grid, occ, p.x, -p.z, hit.point.y, building);
   return v >= 0 && occ.buildable(v) ? v : -1;
 }
 
