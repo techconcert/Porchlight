@@ -14,7 +14,7 @@ const LOOK = 1.6, FOLLOW = CAR_L + 0.2, NEAR_SPOT = 4;
 /** Distances in world units: stop line before a junction, junction fillet clip, straight run before / after a bay or garage, crossing and box clearances. */
 const STOP_LINE = 0.9, CLIP = 0.5, PULL = 0.5, GARAGE_PULL = 0.8, EXIT_CLEAR = 0.5, BOX_RADIUS = 1.3;
 
-export interface Pose { x: number; y: number; dx: number; dy: number; seg: number }
+export interface Pose { x: number; y: number; z: number; dx: number; dy: number; seg: number }
 /** An all-way stop: stop `line` and junction `exit` as distances along the route. */
 export interface Stop { box: number; line: number; exit: number; wait: number; go: boolean; joined: boolean }
 /** A stretch of route (a junction fillet) with a target speed. */
@@ -51,6 +51,7 @@ export function poseOn(r: Route, s: number, o: Pose): void {
   const ax = pts[i * 2]!, ay = pts[i * 2 + 1]!, bx = pts[i * 2 + 2]!, by = pts[i * 2 + 3]!;
   o.x = ax + (bx - ax) * t;
   o.y = ay + (by - ay) * t;
+  o.z = r.hs ? r.hs[i]! + (r.hs[i + 1]! - r.hs[i]!) * t : 0;
   if (len > 1e-9) { o.dx = (bx - ax) / len; o.dy = (by - ay) / len; }
 }
 
@@ -118,7 +119,8 @@ function buildRoute(r: RoadGraph, first: { x: number; y: number; spot?: Spot }, 
   else bez(prev!.bx, prev!.by, prev!.dx, prev!.dy, end.x, end.y, end.dx, end.dy);
   zones.push({ s0: park, s1: len, v: 0.3 }); // slow into the bay
   const vf = [r.vertex[lane0 ? lane0[0] : nodes[0]!]!, ...nodes.map((n) => r.vertex[n]!), r.vertex[end.b]!];
-  return { route: { pts, cum } as Route, zones, stops, vf };
+  const hs = r.h ? Array.from({ length: pts.length / 2 }, (_, i) => r.h!(pts[i * 2]!, pts[i * 2 + 1]!)) : undefined;
+  return { route: { pts, cum, hs } as Route, zones, stops, vf };
 }
 
 /**
@@ -148,7 +150,7 @@ export class Traffic {
   private taken = new Map<number, number>();
   private nodeOf = new Map<number, number>();
   private spotBy = new Map<number, Spot>();
-  private readonly tmp: Pose = { x: 0, y: 0, dx: 0, dy: 1, seg: 0 };
+  private readonly tmp: Pose = { x: 0, y: 0, z: 0, dx: 0, dy: 1, seg: 0 };
 
   constructor(private readonly town: { roads: RoadGraph; buildings: Building[] }) { this.index(); }
 
@@ -190,7 +192,7 @@ export class Traffic {
     if (!s) return false;
     this.cars.set(key, {
       id: key, home, kind: hash(key, 9) % 4 === 0 ? 1 : 0, body: hash(key, 3) % PALETTE.cars.length, state: 'parked', dead: false, relocate: false, leaving: false,
-      spot: s.key, pending: null, x: s.x, y: s.y, dx: s.dx, dy: s.dy, seg: 0, sc: 0, fade: 0,
+      spot: s.key, pending: null, x: s.x, y: s.y, z: 0, dx: s.dx, dy: s.dy, seg: 0, sc: 0, fade: 0,
       route: { pts: [], cum: [] }, s: 0, v: 0, zones: [], stops: [], si: 0, vf: [], dirty: false,
     });
     this.taken.set(s.key, key);

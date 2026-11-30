@@ -12,7 +12,7 @@ const OFFSET = 0.07;
 const DOOR = 0.3, FADE_SECONDS = 0.4;
 
 /** `cross[i]`: polyline segment i lies on a street crossing. */
-export interface Route { pts: number[]; cum: number[]; cross?: boolean[] }
+export interface Route { pts: number[]; cum: number[]; cross?: boolean[]; /** Road surface height at each point (bridges); absent means flat. */ hs?: number[] }
 export interface Walker extends Resident {
   /** rest: invisible inside `place`; walk: heading for `place`; fade: stranded, shrinking away. */
   state: 'rest' | 'walk' | 'drive' | 'fade';
@@ -25,7 +25,7 @@ export interface Walker extends Resident {
   /** True when the route starts at a door (grow out of it) rather than mid-street after a re-path. */
   fromDoor: boolean;
   speed: number;
-  x: number; y: number; dx: number; dy: number; sc: number; phase: number;
+  x: number; y: number; z: number; dx: number; dy: number; sc: number; phase: number;
   fade: number;
   cool: number;
   /** Indices into the clothing palettes. */
@@ -58,7 +58,8 @@ export function smoothRoute(g: Graph, nodes: number[], from?: [number, number], 
     const a = nodes[i - off], b = nodes[i - off + 1], c = a !== undefined && b !== undefined && !!g.adj[a]!.find((e) => e.to === b)?.cross;
     for (let k = 2 * i; k <= 2 * i + 2; k++) cross[k] = c || cross[k] === true;
   }
-  return { pts, cum, cross };
+  const hs = g.h ? Array.from({ length: pts.length / 2 }, (_, i) => g.h!(pts[i * 2]!, pts[i * 2 + 1]!)) : undefined;
+  return { pts, cum, cross, hs };
 }
 
 /** All residents as walkers: job assignment, daily schedule, A* on the sidewalk graph and movement. No collisions. */
@@ -128,7 +129,7 @@ export class Pedestrians {
       let w = this.walkers.get(k);
       if (!w) {
         const h = hash(k, 5);
-        w = { ...r, state: 'rest', place: r.work >= 0 ? placeAt(r.schedule, hour) : 'home', route: { pts: [], cum: [] }, s: 0, seg: 0, fromDoor: true, then: false, speed: WALK_SPEED * (0.9 + 0.2 * ((h >>> 8) % 100) / 100), x: 0, y: 0, dx: 0, dy: 1, sc: 1, phase: 0, fade: 0, cool: 0, look: [h % PALETTE.coats.length, (h >>> 4) % PALETTE.pants.length, (h >>> 8) % PALETTE.skin.length] };
+        w = { ...r, state: 'rest', place: r.work >= 0 ? placeAt(r.schedule, hour) : 'home', route: { pts: [], cum: [] }, s: 0, seg: 0, fromDoor: true, then: false, speed: WALK_SPEED * (0.9 + 0.2 * ((h >>> 8) % 100) / 100), x: 0, y: 0, z: 0, dx: 0, dy: 1, sc: 1, phase: 0, fade: 0, cool: 0, look: [h % PALETTE.coats.length, (h >>> 4) % PALETTE.pants.length, (h >>> 8) % PALETTE.skin.length] };
         this.walkers.set(k, w);
         continue;
       }
@@ -151,6 +152,8 @@ export class Pedestrians {
     const ax = pts[i * 2]!, ay = pts[i * 2 + 1]!, bx = pts[i * 2 + 2]!, by = pts[i * 2 + 3]!;
     w.x = ax + (bx - ax) * t;
     w.y = ay + (by - ay) * t;
+    const hs = w.route.hs;
+    w.z = hs ? hs[i]! + (hs[i + 1]! - hs[i]!) * t : 0;
     if (len > 1e-9) { w.dx = (bx - ax) / len; w.dy = (by - ay) / len; }
     const total = cum[n - 1]!;
     w.sc = Math.min(1, w.fromDoor ? w.s / DOOR : 1, (total - w.s) / DOOR);

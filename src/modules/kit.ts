@@ -176,6 +176,8 @@ export const SLOT = {
   IRON: 24,
   /** Stone door step (dropped on strongly twisted quads, like the timber). */
   STEP: 25,
+  /** River water (tinted and animated in the shader) and meadow top (colour from the ground field) inside cells that hold water. */
+  WATER: 26, MEADOW: 27,
 } as const;
 
 /** Canonical cell corners (counter-clockwise), cell centre, and edge midpoints. */

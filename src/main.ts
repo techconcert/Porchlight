@@ -15,7 +15,7 @@ import { FLOOR_HEIGHT, GRID_RADIUS, GRID_SEED, LATTICE_EDGE, RELAX_ITERATIONS, R
 
 const firstGrid = buildGrid({ radius: GRID_RADIUS, seed: GRID_SEED, edge: LATTICE_EDGE, relaxIterations: RELAX_ITERATIONS });
 const view = createScene(document.body, firstGrid);
-let w = createWorld(view.scene, GRID_SEED, START_HOUR, firstGrid);
+let w = createWorld(view.scene, GRID_SEED, START_HOUR, firstGrid, (q, on) => view.setHole(q, on));
 const clock = new Clock();
 const figures = createPeds(view.scene);
 const carMeshes = createCars(view.scene);
@@ -32,7 +32,7 @@ const toolbar = createToolbar(document.body, () => refreshHover());
 /** Clear the whole town: dispose the old world, build a fresh grid with a new seed, reset the clock and overlays. */
 function resetMap() {
   w.dispose();
-  w = createWorld(view.scene, 1 + Math.floor(Math.random() * 0x7fffffff), START_HOUR);
+  w = createWorld(view.scene, 1 + Math.floor(Math.random() * 0x7fffffff), START_HOUR, undefined, (q, on) => view.setHole(q, on));
   view.setGrid(w.grid);
   clock.hour = START_HOUR;
   clock.speed = 1;
@@ -56,7 +56,7 @@ function pick(clientX: number, clientY: number): number {
   const { grid, occ } = w;
   const hit = ray.intersectObjects([view.ground, w.town.group], true)[0];
   if (!hit) return -1;
-  const building = hit.object !== view.ground && !!hit.face && (hit.face.normal.y < 0.9 || hit.point.y > 0.15);
+  const building = hit.object !== view.ground && !!hit.face && (hit.face.normal.y < 0.9 || hit.point.y > 0.3);
   const p = building ? nudge.copy(hit.face!.normal).multiplyScalar(-0.05).add(hit.point) : hit.point;
   const v = vertexOfHit(grid, occ, p.x, -p.z, hit.point.y, building);
   return v >= 0 && occ.buildable(v) ? v : -1;
@@ -68,9 +68,9 @@ function refreshHover() {
   if (hovered < 0) return view.setHover(-1, 0);
   const f = occ.floors(hovered);
   // Road tool only applies to unbuilt ground; Demolish shows exactly what will go (top floor, or the road / river tile).
-  if (toolbar.tool === 'road' && f > 0) return view.setHover(-1, 0);
+  if ((toolbar.tool === 'road' || toolbar.tool === 'river') && f > 0) return view.setHover(-1, 0);
   if (toolbar.tool === 'demolish' && f === 0 && occ.ground(hovered) === 0) return view.setHover(-1, 0);
-  const y = toolbar.tool === 'road' ? 0 : (f + (f > 0 ? ROOF_RISE : 0)) * FLOOR_HEIGHT;
+  const y = toolbar.tool === 'road' || toolbar.tool === 'river' ? 0 : (f + (f > 0 ? ROOF_RISE : 0)) * FLOOR_HEIGHT;
   view.setHover(hovered, y);
 }
 
@@ -89,7 +89,8 @@ attachPointer({
   onAdd(v) {
     if (toolbar.tool === 'demolish') return remove(v);
     const { occ } = w;
-    w.town.edit(v, 'add', () => (toolbar.tool === 'road' ? occ.addRoad(v) : occ.addHouse(v, toolbar.tool === 'shop')), performance.now());
+    const tool = toolbar.tool;
+    w.town.edit(v, 'add', () => (tool === 'road' ? occ.addRoad(v) : tool === 'river' ? occ.addRiver(v) : occ.addHouse(v, tool === 'shop')), performance.now());
     refreshHover();
   },
   onRemove: remove,
@@ -102,6 +103,7 @@ view.renderer.setAnimationLoop((now) => {
   lastNow = now;
   const light = view.setTime(clock.hour);
   w.town.setNight(light.home, light.shop);
+  w.town.setWater(light.water);
   refreshClock();
   view.controls.update();
   view.followCamera();

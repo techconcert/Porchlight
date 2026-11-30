@@ -60,6 +60,9 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
 
   // Plinth and grid lines depend on the grid: built by buildGround, replaced (and disposed) on reset.
   let ground!: Mesh, gridLines!: LineSegments;
+  // Cut-outs for water cells: the plinth triangles and grid line segments under a river cell collapse to a point.
+  let plinthBase = new Float32Array(0), lineBase = new Float32Array(0), holes = new Uint8Array(0), segHoles = new Uint8Array(0);
+  let segOf = new Map<number, number>();
   const P = (v: number) => [grid.positions[v * 2]!, -grid.positions[v * 2 + 1]!] as const;
   const gridBase = new Color(PALETTE.gridLine);
   const gridMat = new LineBasicMaterial({ color: PALETTE.gridLine, transparent: true, opacity: 0.6 });
@@ -106,6 +109,8 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
       tri(a1, sand, b1, sand, a2, wet);
       tri(b1, sand, b2, wet, a2, wet);
     }
+    plinthBase = Float32Array.from(pos);
+    holes = new Uint8Array(grid.quadCount);
     const plinthGeo = new BufferGeometry();
     plinthGeo.setAttribute('position', new Float32BufferAttribute(pos, 3));
     plinthGeo.setAttribute('color', new Float32BufferAttribute(col, 3));
@@ -115,14 +120,19 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
     scene.add(ground);
 
     const lines: number[] = [];
+    segOf = new Map();
+    const ekey = (a: number, b: number) => (a < b ? a * 0x100000 + b : b * 0x100000 + a);
     for (let q = 0; q < grid.quadCount; q++) {
       for (let e = 0; e < 4; e++) {
         const n = grid.neighbors[q * 4 + e]!;
         if (n !== -1 && n < q) continue; // draw shared edges once
         const a = grid.quads[q * 4 + e]!, b = grid.quads[q * 4 + (e + 1) % 4]!;
+        segOf.set(ekey(a, b), lines.length / 6);
         lines.push(grid.positions[a * 2]!, 0.01, -grid.positions[a * 2 + 1]!, grid.positions[b * 2]!, 0.01, -grid.positions[b * 2 + 1]!);
       }
     }
+    lineBase = Float32Array.from(lines);
+    segHoles = new Uint8Array(lines.length / 6);
     const lineGeo = new BufferGeometry();
     lineGeo.setAttribute('position', new Float32BufferAttribute(lines, 3));
     gridLines = new LineSegments(lineGeo, gridMat);
@@ -235,6 +245,24 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   }
   setTime(0);
 
+  /** Cut the plinth and grid lines out under quad q (a river cell draws its own ground), or put them back. */
+  function setHole(q: number, on: boolean) {
+    if (holes[q] === +on) return;
+    holes[q] = +on;
+    const pa = ground.geometry.getAttribute('position')!, la = gridLines.geometry.getAttribute('position')!;
+    const set = (attr: typeof pa, base: Float32Array, i: number, n: number, hide: boolean) => {
+      for (let j = 0; j < n; j++) for (let c = 0; c < 3; c++) attr.array[(i + j) * 3 + c] = hide ? base[i * 3 + c]! : base[(i + j) * 3 + c]!;
+      attr.needsUpdate = true;
+    };
+    set(pa, plinthBase, q * 6, 6, on);
+    for (let e = 0; e < 4; e++) {
+      const a = grid.quads[q * 4 + e]!, b = grid.quads[q * 4 + (e + 1) % 4]!;
+      const seg = segOf.get(a < b ? a * 0x100000 + b : b * 0x100000 + a)!;
+      segHoles[seg] = Math.max(0, segHoles[seg]! + (on ? 1 : -1));
+      set(la, lineBase, seg * 2, 2, segHoles[seg]! > 0);
+    }
+  }
+
   /** Swap in a new grid (reset): rebuild the plinth and grid lines, free the old ones. */
   function setGrid(g: Grid) {
     grid = g;
@@ -246,5 +274,5 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   /** Hover colour: Ember normally, Terracotta while demolishing. */
   const setHoverColor = (demolish: boolean) => hoverMat.color.set(demolish ? PALETTE.danger : PALETTE.hover);
 
-  return { renderer, scene, camera, controls, get ground() { return ground; }, setGrid, setHoverColor, setHover, setTime, followCamera: () => dome.position.copy(camera.position) };
+  return { renderer, scene, camera, controls, get ground() { return ground; }, setGrid, setHole, setHoverColor, setHover, setTime, followCamera: () => dome.position.copy(camera.position) };
 }

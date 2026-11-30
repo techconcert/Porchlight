@@ -29,6 +29,13 @@ export const WINDOW_W = 1.1 * P;
 export const WINDOW_H = 0.85 * P;
 export const WINDOW_SILL = 0.45 * P;
 
+/** River: water surface height (the bed lies below ground, banks are stone walls), bridge deck rise above ground at a bridge vertex, deck slab thickness, parapet height. */
+export const WATER_Y = -0.07;
+export const DECK_H = 0.18;
+export const SLAB_T = 0.07;
+export const PARAPET_H = 0.05;
+export const PARAPET_W = 0.035;
+
 /** Nominal quad edge in world units: 6.8 P so that two lanes, two sidewalks and a bay on each side fit between building walls. */
 export const QUAD = 6.8 * P;
 /** Hex region radius, in triangles per side. 7 gives roughly 500-700 quads. */

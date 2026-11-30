@@ -4,6 +4,7 @@ import type { Occupancy } from '../grid/occupancy';
 import { SIDEWALK_W } from '../config';
 import { addNode, link, type Graph } from './graph';
 import type { Building } from './buildings';
+import { makeHeightAt } from './heights';
 
 /** The walking line: the middle of the sidewalk strip, as a fraction of a full quad edge from the road vertex. */
 const SC = 0.5 - SIDEWALK_W / 2;
@@ -23,7 +24,7 @@ export interface WalkGraph extends Graph {
  * the two quad centres beside it (so at most one zebra per junction approach; legs through all-road quads get none). A building has a door only where a wall faces a sidewalk; it links to the nearest sidewalk node.
  */
 export function buildWalkGraph(grid: Grid, occ: Occupancy, nbrs: number[][], buildings: Building[]): WalkGraph {
-  const g: WalkGraph = { x: [], y: [], adj: [], doors: new Map(), sidewalk: 0 };
+  const g: WalkGraph = { x: [], y: [], adj: [], doors: new Map(), sidewalk: 0, h: makeHeightAt(grid, occ) };
   const P = grid.positions, key = new Map<string, number>(), seen = new Set<string>();
   const get = (k: string, x: number, y: number) => key.get(k) ?? (key.set(k, addNode(g, x, y)), key.size - 1);
   // Bilinear point of quad q, measured from corner k: u along k -> k+1, v along k -> k+3 (quad edge = 1).
@@ -64,7 +65,7 @@ export function buildWalkGraph(grid: Grid, occ: Occupancy, nbrs: number[][], bui
   for (let v = 0; v < grid.vertexCount; v++) {
     if (!occ.hasRoad(v) || nbrs[v]!.filter((n) => occ.hasRoad(n)).length < 3) continue;
     for (const w of nbrs[v]!) {
-      if (!occ.hasRoad(w)) continue;
+      if (!occ.hasRoad(w) || occ.isBridge(v) || occ.isBridge(w)) continue; // no zebra on a deck or its ramp leg
       const [q1, q2] = edgeQuads(grid, v, w);
       if (q2 !== undefined && key.has(`c${q1}`) && key.has(`c${q2}`)) both(centre(q1!), centre(q2), true);
     }

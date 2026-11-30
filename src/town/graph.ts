@@ -1,6 +1,7 @@
 /** A navigation graph: nodes with positions (grid space) and weighted directed edges. Used for both roads and sidewalks. */
 export interface Edge { to: number; cost: number; lane?: number; cross?: boolean }
-export interface Graph { x: number[]; y: number[]; adj: Edge[][] }
+/** `h` gives the road surface height (bridge ramps and decks) at a grid point; absent means flat. */
+export interface Graph { x: number[]; y: number[]; adj: Edge[][]; h?: (x: number, y: number) => number }
 
 export function addNode(g: Graph, x: number, y: number): number {
   g.x.push(x);

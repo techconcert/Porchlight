@@ -1,9 +1,10 @@
-import { FLOOR_HEIGHT, GARAGE_W, QUAD, SIDEWALK_W } from '../config';
+import { FLOOR_HEIGHT, GARAGE_W, PARAPET_H, PARAPET_W, DECK_H, QUAD, SIDEWALK_M, SIDEWALK_W, SLAB_T, WATER_Y } from '../config';
 
 const cw = (m: number) => m / QUAD;
 import type { States } from './select';
 import { C, Kit, mid, P, SLOT, Tris, type Template, type V3 } from './kit';
 import { roofCorner } from './roof';
+import { isRoad, liftAt, waterLayer } from './ground';
 import { chimney, wallArm, type CornerPost, type Opening } from './walls';
 
 /**
@@ -91,27 +92,41 @@ const APRON: [number, number] = [1 - 2 * (0.25 + cw(GARAGE_W) / 2) - 0.03, 1 - 2
 export function groundTemplate(s: States, lines = 0, apron = 0): Template {
   const T = new Tris();
   const w = STRIP_W / 0.5;
+  waterLayer(T, s);
   for (let k = 0; k < 4; k++) {
-    if (s[k] !== 2) continue;
+    if (!isRoad(s[k]!)) continue;
+    const bridge = s[k] === 4;
     const A = P[k]!, Ma = mid(k), Mb = mid((k + 3) % 4);
-    const pt = (u: number, t: number, z: number): V3 => [A[0] + u * (Ma[0] - A[0]) + t * (Mb[0] - A[0]), A[1] + u * (Ma[1] - A[1]) + t * (Mb[1] - A[1]), z];
+    const xy = (u: number, t: number) => [A[0] + u * (Ma[0] - A[0]) + t * (Mb[0] - A[0]), A[1] + u * (Ma[1] - A[1]) + t * (Mb[1] - A[1])] as const;
+    // Heights above ground are lifted by the road's bilinear rise (bridge ramps); z = 0 stays on the ground (curb feet).
+    const pt = (u: number, t: number, z: number): V3 => { const [x, y] = xy(u, t); return [x, y, z > 0 ? z + lift(u, t) : z]; };
+    const lift = (u: number, t: number) => { const [x, y] = xy(u, t); return liftAt(s, x, y); };
+    const raw = (u: number, t: number, z: number): V3 => { const [x, y] = xy(u, t); return [x, y, z]; };
     const dS: V3 = [Math.sign(Ma[0] - A[0]), Math.sign(Ma[1] - A[1]), 0], dT: V3 = [Math.sign(Mb[0] - A[0]), Math.sign(Mb[1] - A[1]), 0];
     const neg = (v: V3): V3 => [-v[0], -v[1], -v[2]];
 
     const nA = s[(k + 1) % 4]!, nB = s[(k + 3) % 4]!, nD = s[(k + 2) % 4]!;
-    const strip = (n: number) => ({ z: n === 1 ? SIDEWALK_Z : CURB_Z, slot: n === 1 ? SLOT.SIDEWALK : SLOT.CURB });
-    const a = nA !== 2 ? strip(nA) : null, b = nB !== 2 ? strip(nB) : null;
+    const strip = (n: number) => ({ z: n === 1 || bridge ? SIDEWALK_Z : CURB_Z, slot: n === 1 || bridge ? SLOT.SIDEWALK : SLOT.CURB });
+    const a = !isRoad(nA) ? strip(nA) : null, b = !isRoad(nB) ? strip(nB) : null;
+    // Land curb beside empty ground or water drops to the ground; a bridge has its own parapet and fascia instead.
+    const drops = (n: number) => !bridge && (n === 0 || n === 3);
+    if (bridge) {
+      // Deck underside: flat slab bottom under the whole quadrant.
+      const zb = ROAD_Z - SLAB_T, lo = (u: number, t: number): V3 => { const [x, y] = xy(u, t); return [x, y, zb + lift(u, t)]; };
+      T.face([lo(0, 0), lo(1, 0), lo(1, 1), lo(0, 1)], SLOT.STONE, [0, 0, -1], [0.6, 0.6, 0.6, 0.6]);
+    }
     if (a && b) {
       // Outer side of a bend (or a dead end): the curb and sidewalk follow a quarter circle round the road vertex,
       // radius = half an edge (tangent to the straight curbs of the neighbouring quads at both edge midpoints).
-      const sw = nA === 1 || nB === 1, z = sw ? SIDEWALK_Z : CURB_Z, slot = sw ? SLOT.SIDEWALK : SLOT.CURB;
+      const sw = nA === 1 || nB === 1 || bridge, z = sw ? SIDEWALK_Z : CURB_Z, slot = sw ? SLOT.SIDEWALK : SLOT.CURB;
       const rin = 1 - w, arc = (i: number, r: number, zz: number) => { const th = (Math.PI / 2) * (i / ARC_N); return pt(r * Math.cos(th), r * Math.sin(th), zz); };
       const radial = (i: number): V3 => { const th = (Math.PI / 2) * ((i + 0.5) / ARC_N); return [dS[0] * Math.cos(th) + dT[0] * Math.sin(th), dS[1] * Math.cos(th) + dT[1] * Math.sin(th), 0]; };
       for (let i = 0; i < ARC_N; i++) {
         T.tri(pt(0, 0, ROAD_Z), arc(i, 1, ROAD_Z), arc(i + 1, 1, ROAD_Z), SLOT.ROAD, UP);
         T.face([arc(i, 1, z), arc(i + 1, 1, z), arc(i + 1, rin, z), arc(i, rin, z)], slot, UP);
         T.face([arc(i, rin, ROAD_Z), arc(i + 1, rin, ROAD_Z), arc(i + 1, rin, z), arc(i, rin, z)], slot, neg(radial(i)));
-        if (nA === 0 || nB === 0) T.face([arc(i, 1, 0), arc(i + 1, 1, 0), arc(i + 1, 1, z), arc(i, 1, z)], SLOT.CURB, radial(i));
+        if (drops(nA) || drops(nB)) T.face([arc(i, 1, 0), arc(i + 1, 1, 0), arc(i + 1, 1, z), arc(i, 1, z)], SLOT.CURB, radial(i));
+        if (bridge) T.face([arc(i, 1, WATER_Y - 0.03), arc(i + 1, 1, WATER_Y - 0.03), arc(i + 1, 1, z), arc(i, 1, z)], SLOT.STONE, radial(i), [0.6, 0.6, 1, 1]);
       }
       continue;
     }
@@ -133,11 +148,29 @@ export function groundTemplate(s: States, lines = 0, apron = 0): Template {
         T.tri(at(c0, d0, ROAD_Z), at(c0, d0, st.z), at(c0, 1, st.z), st.slot, dc);
         T.tri(at(c1, d0, ROAD_Z), at(c1, d0, st.z), at(c1, 1, st.z), st.slot, neg(dc));
       }
-      if (n === 0) T.face(isA ? [pt(1, 0, 0), pt(1, 1, 0), pt(1, 1, st.z), pt(1, 0, st.z)] : [pt(0, 1, 0), pt(1, 1, 0), pt(1, 1, st.z), pt(0, 1, st.z)], SLOT.CURB, dd);
+      if (drops(n)) T.face(isA ? [pt(1, 0, 0), pt(1, 1, 0), pt(1, 1, st.z), pt(1, 0, st.z)] : [pt(0, 1, 0), pt(1, 1, 0), pt(1, 1, st.z), pt(0, 1, st.z)], SLOT.CURB, dd);
+      if (bridge) {
+        // Low parapet along the outer edge, and below it the fascia: a stone wall with an arch (crown at c = 0 over the vertex, springing at the water at c = 1).
+        const pw = w * (PARAPET_W / SIDEWALK_M), top = st.z + PARAPET_H;
+        T.face([at(0, 1 - pw, top), at(1, 1 - pw, top), at(1, 1, top), at(0, 1, top)], SLOT.STONE, UP, [1.12, 1.12, 1.12, 1.12]);
+        T.face([at(0, 1 - pw, st.z), at(1, 1 - pw, st.z), at(1, 1 - pw, top), at(0, 1 - pw, top)], SLOT.STONE, neg(dd));
+        T.face([at(0, 1, st.z), at(1, 1, st.z), at(1, 1, top), at(0, 1, top)], SLOT.STONE, dd);
+        T.face([at(0, 1 - pw, st.z), at(0, 1, st.z), at(0, 1, top), at(0, 1 - pw, top)], SLOT.STONE, neg(dc));
+        T.face([at(1, 1 - pw, st.z), at(1, 1, st.z), at(1, 1, top), at(1, 1 - pw, top)], SLOT.STONE, dc);
+        const rawAt = (c: number, d: number, z: number) => (isA ? raw(d, c, z) : raw(c, d, z));
+        const arch = (c: number): [V3, V3] => {
+          const hi = at(c, 1, st.z), crown = (isA ? lift(1, c) : lift(c, 1)) + ROAD_Z - SLAB_T - 0.01, zs = WATER_Y - 0.03;
+          return [rawAt(c, 1, zs + (crown - zs) * Math.sqrt(Math.max(0, 1 - c * c))), hi];
+        };
+        for (let i = 0; i < 8; i++) {
+          const [l0, h0] = arch(i / 8), [l1, h1] = arch((i + 1) / 8);
+          for (const dir of [dd, neg(dd)]) T.face([l0, l1, h1, h0], SLOT.STONE, dir, [0.7, 0.7, 1, 1]);
+        }
+      }
     };
     if (a) side(true, a, nA, k);
     if (b) side(false, b, nB, (k + 3) % 4);
-    if (!a && !b && nD !== 2) {
+    if (!a && !b && !isRoad(nD)) {
       // Concave bend: fill the curb corner at the cell centre, its inner corner rounded by a quarter circle.
       const d = strip(nD), e = 1 - w, rr = 0.6 * w, cc = e + rr;
       const ring: [number, number][] = [];
@@ -160,7 +193,8 @@ export function groundTemplate(s: States, lines = 0, apron = 0): Template {
     if (!((lines >> i) & 1)) continue;
     const A = P[i]!, B = P[(i + 1) % 4]!, M = mid(i);
     const nx = (C[0] - M[0]) / 0.5, ny = (C[1] - M[1]) / 0.5, hw = 0.02;
-    const at = (t: number, o: number): V3 => [A[0] + (B[0] - A[0]) * t + nx * o, A[1] + (B[1] - A[1]) * t + ny * o, ROAD_Z + 0.004];
+    const hv = (n: number) => (n === 4 ? DECK_H : 0), h0 = hv(s[i]!), h1 = hv(s[(i + 1) % 4]!);
+    const at = (t: number, o: number): V3 => [A[0] + (B[0] - A[0]) * t + nx * o, A[1] + (B[1] - A[1]) * t + ny * o, ROAD_Z + 0.004 + h0 + (h1 - h0) * t];
     T.face([at(0.2, 0), at(0.8, 0), at(0.8, hw), at(0.2, hw)], SLOT.LINE, UP);
   }
   return T.done();

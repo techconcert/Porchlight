@@ -1,7 +1,7 @@
 import type { Grid } from './grid';
 
-/** Corner states (vertex x level). Road exists only at ground level. */
-export const EMPTY = 0, HOUSE = 1, ROAD = 2;
+/** Corner states (vertex x level). Road and river exist only at ground level; a road on a river vertex is a bridge (water keeps flowing under it). */
+export const EMPTY = 0, HOUSE = 1, ROAD = 2, RIVER = 3, BRIDGE = 4;
 
 /**
  * Occupancy lives on grid vertices, not quads. A vertex holds a road or a stack of
@@ -12,6 +12,7 @@ export class Occupancy {
   private readonly floors_: Uint8Array;
   private readonly road_: Uint8Array;
   private readonly shop_: Uint8Array;
+  private readonly river_: Uint8Array;
 
   constructor(
     private readonly grid: Grid,
@@ -20,6 +21,7 @@ export class Occupancy {
     this.floors_ = new Uint8Array(grid.vertexCount);
     this.road_ = new Uint8Array(grid.vertexCount);
     this.shop_ = new Uint8Array(grid.vertexCount);
+    this.river_ = new Uint8Array(grid.vertexCount);
   }
 
   /** Boundary vertices stay meadow so every built vertex has a full dual cell. */
@@ -32,6 +34,17 @@ export class Occupancy {
   hasRoad(v: number): boolean {
     return this.road_[v] === 1;
   }
+  hasRiver(v: number): boolean {
+    return this.river_[v] === 1;
+  }
+  /** A road on a river vertex: a raised deck over the water. */
+  isBridge(v: number): boolean {
+    return this.road_[v] === 1 && this.river_[v] === 1;
+  }
+  /** Land road: a road vertex that is not a bridge. */
+  isLandRoad(v: number): boolean {
+    return this.road_[v] === 1 && this.river_[v] === 0;
+  }
   /** Shop vertices stack floors like houses; a building with any shop vertex is a workplace. */
   isShop(v: number): boolean {
     return this.shop_[v] === 1;
@@ -39,7 +52,7 @@ export class Occupancy {
 
   /** Ground-slot state of a vertex. */
   ground(v: number): number {
-    return this.floors_[v]! > 0 ? HOUSE : this.road_[v] ? ROAD : EMPTY;
+    return this.floors_[v]! > 0 ? HOUSE : this.road_[v] ? (this.river_[v] ? BRIDGE : ROAD) : this.river_[v] ? RIVER : EMPTY;
   }
 
   /**
@@ -53,7 +66,7 @@ export class Occupancy {
 
   /** Add a floor (replacing a road); `shop` makes the whole stack a shop vertex. Returns false if not allowed. */
   addHouse(v: number, shop = false): boolean {
-    if (!this.buildable(v) || this.floors_[v]! >= this.maxFloors) return false;
+    if (!this.buildable(v) || this.river_[v] || this.floors_[v]! >= this.maxFloors) return false;
     this.road_[v] = 0;
     if (shop) this.shop_[v] = 1;
     this.floors_[v]!++;
@@ -66,11 +79,19 @@ export class Occupancy {
     return true;
   }
 
-  /** Remove the top floor, or the road if there are no floors. */
+  /** Water on an empty or road vertex (a road becomes a bridge). Never under a house. */
+  addRiver(v: number): boolean {
+    if (!this.buildable(v) || this.floors_[v]! > 0 || this.river_[v]) return false;
+    this.river_[v] = 1;
+    return true;
+  }
+
+  /** Remove the top floor, else the road (a bridge becomes water again), else the river. */
   removeTop(v: number): boolean {
     if (this.floors_[v]! > 0) {
       if (--this.floors_[v]! === 0) this.shop_[v] = 0;
     } else if (this.road_[v]) this.road_[v] = 0;
+    else if (this.river_[v]) this.river_[v] = 0;
     else return false;
     return true;
   }

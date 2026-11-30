@@ -54,13 +54,13 @@ export function deriveBuildings(grid: Grid, occ: Occupancy, nbrs: number[][]): {
     for (let i = 0; i < list.length; i++) for (const n of nbrs[list[i]!]!) if (occ.floors(n) > 0 && id[n]! < 0) { id[n] = s; list.push(n); }
     let cells = 0, best = Infinity, bestG = Infinity, door: Door | null = null, garage: Garage | null = null;
     const P = grid.positions, home = !list.some((v) => occ.isShop(v));
-    // Every ground wall facing a road vertex faces its sidewalk strip: candidates for the door, and (on a road edge) for the garage.
+    // Every ground wall facing a land road vertex faces its sidewalk strip (never water, never a bridge deck): candidates for the door, and (on a road edge) for the garage.
     const cands: { q: number; v: number; n: number; k: number }[] = [];
     for (const v of list) {
       cells += occ.floors(v);
       for (const q of grid.vertexQuads[v]!) {
         const k = [0, 1, 2, 3].find((i) => grid.quads[q * 4 + i] === v)!;
-        for (const n of [grid.quads[q * 4 + (k + 1) % 4]!, grid.quads[q * 4 + (k + 3) % 4]!]) if (occ.hasRoad(n)) cands.push({ q, v, n, k });
+        for (const n of [grid.quads[q * 4 + (k + 1) % 4]!, grid.quads[q * 4 + (k + 3) % 4]!]) if (occ.isLandRoad(n)) cands.push({ q, v, n, k });
       }
     }
     const spot = ({ q, v, n }: { q: number; v: number; n: number }): Door => {
@@ -70,7 +70,7 @@ export function deriveBuildings(grid: Grid, occ: Occupancy, nbrs: number[][]): {
     for (const c of cands) { const score = hash(c.q * 8 + c.k, c.n); if (score < best) { best = score; door = spot(c); } }
     if (home) for (const c of cands) {
       const x = grid.quads[c.q * 4 + (c.k + 2) % 4]!;
-      if (!occ.hasRoad(x) || (door!.q === c.q && door!.v === c.v && door!.n === c.n)) continue;
+      if (!occ.isLandRoad(x) || (door!.q === c.q && door!.v === c.v && door!.n === c.n)) continue;
       const ex = P[c.n * 2]! - P[x * 2]!, ey = P[c.n * 2 + 1]! - P[x * 2 + 1]!, len = Math.hypot(ex, ey);
       // The house must be on the right of the lane x -> n (n downstream), with enough runway.
       if (len < GARAGE_MIN_EDGE || ((P[c.v * 2]! - P[c.n * 2]!) * ey - (P[c.v * 2 + 1]! - P[c.n * 2 + 1]!) * ex) / len <= 0) continue;

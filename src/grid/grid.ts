@@ -238,7 +238,7 @@ export function locateQuad(g: Grid, x: number, y: number): number {
 }
 
 /** World-space-free point helpers: bilinear inverse inside quad q, returns (u, v) in [0,1]. */
-function quadParams(g: Grid, q: number, x: number, y: number): [number, number] {
+export function quadParams(g: Grid, q: number, x: number, y: number): [number, number] {
   const c = [0, 1, 2, 3].map((i) => g.quads[q * 4 + i]! * 2);
   const px = (i: number) => g.positions[c[i]!]!;
   const py = (i: number) => g.positions[c[i]! + 1]!;

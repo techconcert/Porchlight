@@ -31,15 +31,26 @@ for (const mirror of [false, true]) {
   }
 }
 
-const TABLE: Pick[] = Array.from({ length: 81 }, (_, c) => {
-  const s = statesOf(c);
-  let best: Pick | undefined;
-  for (const { perm, mirror } of D4) {
-    const canon = perm.map((i) => s[i]!) as unknown as States;
-    if (!best || code(canon) < best.kind) best = { kind: code(canon), perm, mirror, canon };
-  }
-  return best!;
-});
+/** Canonical form of every state combination in a base-`base` code (base 3 for building cells, 5 for ground slots). */
+function table(base: number): Pick[] {
+  const c4 = (s: States) => s[0] + s[1] * base + s[2] * base * base + s[3] * base ** 3;
+  return Array.from({ length: base ** 4 }, (_, c) => {
+    const s: States = [c % base, Math.floor(c / base) % base, Math.floor(c / base ** 2) % base, Math.floor(c / base ** 3)];
+    let best: Pick | undefined;
+    for (const { perm, mirror } of D4) {
+      const canon = perm.map((i) => s[i]!) as unknown as States;
+      if (!best || c4(canon) < best.kind) best = { kind: c4(canon), perm, mirror, canon };
+    }
+    return best!;
+  });
+}
+const TABLE = table(3);
+const GROUND = table(5);
+const code5 = (s: States) => s[0] + s[1] * 5 + s[2] * 25 + s[3] * 125;
+export const statesOf5 = (c: number): States => [c % 5, Math.floor(c / 5) % 5, Math.floor(c / 25) % 5, Math.floor(c / 125)];
+/** Ground slot (0 empty, 1 house, 2 road, 3 river, 4 bridge): total over all 625 combinations. */
+export const pickGround = (s: States): Pick => GROUND[code5(s)]!;
+export const canonicalGroundKinds = (): number[] => [...new Set(GROUND.map((p) => p.kind))].sort((a, b) => a - b);
 
 /** Total over all 81 state combinations. */
 export const pickModule = (s: States): Pick => TABLE[code(s)]!;

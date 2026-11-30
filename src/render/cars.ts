@@ -118,7 +118,7 @@ export function createCars(scene: Scene) {
     for (const c of cars) {
       const k = kinds[c.kind]!, i = n[c.kind]!;
       if (i >= MAX_CARS) continue;
-      tmp.position.set(c.x, 0.02, -c.y);
+      tmp.position.set(c.x, 0.02 + c.z, -c.y);
       tmp.rotation.y = Math.atan2(c.dx, -c.dy);
       tmp.scale.setScalar(Math.max(0.001, c.sc));
       tmp.updateMatrix();

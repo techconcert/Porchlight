@@ -161,7 +161,7 @@ describe('driving', () => {
     const tr = new Traffic(w), car = trip(w, tr, 1, arms[0]![2]!, arms[2]![2]!);
     run(tr, 3);
     const ped = { x: 0, y: 0 };
-    const o = { x: 0, y: 0, dx: 0, dy: 1, seg: 0 };
+    const o = { x: 0, y: 0, z: 0, dx: 0, dy: 1, seg: 0 };
     const sPed = car.s + 0.9;
     const place = () => { tr.crossing.length = 0; Object.assign(o, { seg: 0 }); import_pose(car, sPed, o); ped.x = o.x; ped.y = o.y; tr.crossing.push(o.x, o.y); };
     place();
@@ -324,5 +324,5 @@ describe('sidewalks', () => {
   });
 });
 
-function import_pose(car: Car, s: number, o: { x: number; y: number; dx: number; dy: number; seg: number }) { poseOnRoute(car.route, s, o); }
+function import_pose(car: Car, s: number, o: { x: number; y: number; z: number; dx: number; dy: number; seg: number }) { poseOnRoute(car.route, s, o); }
 import { poseOn as poseOnRoute } from './traffic';

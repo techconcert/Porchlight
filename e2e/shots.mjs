@@ -249,6 +249,100 @@ await at(23);
 await wait(500);
 await page.screenshot({ path: 'docs/screenshots/m2-full-night.png' });
 console.log('fully built at night', await stats());
+
+// River town: a wide river with a lake, two bridges, houses on both banks. Screenshots of the overview, the lake and a street-level bridge shot.
+await page.evaluate(() => {
+  const { grid, occ, town, config, edit } = window.porchlight;
+  const S = config.LATTICE_EDGE / 2;
+  for (let v = 0; v < grid.vertexCount; v++) while (occ.removeTop(v));
+  const adj = Array.from({ length: grid.vertexCount }, () => new Set());
+  for (let q = 0; q < grid.quadCount; q++) for (let k = 0; k < 4; k++) { const a = grid.quads[q * 4 + k], b = grid.quads[q * 4 + (k + 1) % 4]; adj[a].add(b); adj[b].add(a); }
+  const near = (x, y) => { let best = -1, d = 1e9; for (let v = 0; v < grid.vertexCount; v++) { if (grid.boundary[v]) continue; const e = Math.hypot(grid.positions[v * 2] - x, grid.positions[v * 2 + 1] - y); if (e < d) { d = e; best = v; } } return best; };
+  const path = (from, to) => { // Dijkstra preferring the straight line
+    const ax = grid.positions[from * 2], ay = grid.positions[from * 2 + 1], bx = grid.positions[to * 2], by = grid.positions[to * 2 + 1];
+    const L = Math.hypot(bx - ax, by - ay), dev = (v) => Math.abs((grid.positions[v * 2] - ax) * (by - ay) - (grid.positions[v * 2 + 1] - ay) * (bx - ax)) / L;
+    const dist = new Map([[from, 0]]), prev = new Map([[from, -1]]), open = [from], done = new Set();
+    while (open.length) { open.sort((a, b) => dist.get(a) - dist.get(b)); const v = open.shift(); if (done.has(v)) continue; done.add(v); if (v === to) break;
+      for (const n of adj[v]) { if (grid.boundary[n]) continue; const len = Math.hypot(grid.positions[n * 2] - grid.positions[v * 2], grid.positions[n * 2 + 1] - grid.positions[v * 2 + 1]); const c = dist.get(v) + len * (1 + 10 * dev(n) / S); if (c < (dist.get(n) ?? 1e9)) { dist.set(n, c); prev.set(n, v); open.push(n); } } }
+    const out = []; for (let v = to; v !== -1; v = prev.get(v)) out.push(v); return out; };
+  const add = (v, mode) => edit(v, 'add', () => mode === 'road' ? occ.addRoad(v) : mode === 'river' ? occ.addRiver(v) : occ.addHouse(v, mode === 'shop'));
+  const spine = [...path(near(-12 * S, 3 * S), near(0, 0)), ...path(near(0, 0), near(12 * S, -3 * S))];
+  const water = new Set(spine);
+  for (const v of spine) for (const n of adj[v]) if (!grid.boundary[n] && n % 3 !== 0) water.add(n);
+  const lake = near(-6 * S, -6 * S); water.add(lake); for (const n of adj[lake]) { water.add(n); for (const m of adj[n]) water.add(m); }
+  for (const v of water) if (!grid.boundary[v]) add(v, 'river');
+  const road = new Set([...path(near(-1.5 * S, -9 * S), near(-1.5 * S, 9 * S)), ...path(near(6 * S, -9 * S), near(6 * S, 9 * S)), ...path(near(-9 * S, -3 * S), near(11 * S, -3.5 * S)), ...path(near(-9 * S, 6 * S), near(11 * S, 6 * S))]);
+  for (const v of road) if (!water.has(v) || true) add(v, 'road');
+  const side = new Set();
+  for (const r of road) for (const n of adj[r]) if (!road.has(n) && !water.has(n) && !grid.boundary[n]) side.add(n);
+  let i = 0;
+  for (const v of [...side].sort((a, b) => a - b)) { if (i++ % 3 === 2) continue; const shop = i % 9 === 0, floors = 1 + (i % 2); for (let f = 0; f < floors; f++) add(v, shop ? 'shop' : 'house'); }
+  town.rebuildAll();
+});
+await at(12);
+await wait(1500);
+await page.evaluate(() => window.porchlight.peds.reset(12)); // the old town's frozen leaving walkers
+await wait(300);
+await view([20 * S, 14 * S, 18 * S], [0, 0, 0]);
+await wait(600);
+await page.screenshot({ path: OUT + 'river-overview.png' });
+console.log('river overview', await stats(), await page.evaluate(() => { const { grid, occ } = window.porchlight; let r = 0, b = 0; for (let v = 0; v < grid.vertexCount; v++) { if (occ.hasRiver(v)) r++; if (occ.isBridge(v)) b++; } return { river: r, bridges: b, ...window.porchlight.data.stats() }; }));
+// Lake close-up: the lake vertex cluster from the shore.
+const lk = await page.evaluate(() => { const { grid, occ } = window.porchlight; let sx = 0, sy = 0, n = 0; for (let v = 0; v < grid.vertexCount; v++) if (occ.hasRiver(v) && !occ.isBridge(v) && Math.hypot(grid.positions[v * 2] + 11.2, grid.positions[v * 2 + 1] + 11.2) < 4) { sx += grid.positions[v * 2]; sy += grid.positions[v * 2 + 1]; n++; } return n ? { x: sx / n, z: -sy / n } : null; });
+if (lk) { await view([lk.x + 3.2, 3.2, lk.z + 4.2], [lk.x, 0, lk.z]); await wait(500); await page.screenshot({ path: OUT + 'river-lake.png' }); }
+// Bridge, street level: a car driving over a deck with a walker on its sidewalk. Cars and walkers are placed on routes that cross a bridge.
+await page.evaluate(() => { const { clock, peds } = window.porchlight; peds.reset(12); clock.speed = 0; });
+const bridgeShot = await page.evaluate((S) => {
+  const { traffic, data, peds, grid, occ } = window.porchlight, r = data.roads;
+  // The main street's bridge: the bridge vertex nearest (-1.5 S, 0). Routes must cross it.
+  let tb = -1, td = 1e9; for (let v = 0; v < grid.vertexCount; v++) if (occ.isBridge(v)) { const d = Math.hypot(grid.positions[v * 2] + 1.5 * S, grid.positions[v * 2 + 1]); if (d < td) { td = d; tb = v; } }
+  window.__tb = [grid.positions[tb * 2], grid.positions[tb * 2 + 1]];
+  const crosses = (route) => route && route.hs && Math.max(...route.hs) > 0.14 && route.pts.some((p, i) => i % 2 === 0 && Math.hypot(p - window.__tb[0], route.pts[i + 1] - window.__tb[1]) < 0.5);
+  for (const s of r.spots) for (const b of data.buildings) {
+    if (s.garage || !traffic.spawn(9100, -9, s.x, s.y)) continue;
+    const c = traffic.cars.get(9100); c.sc = 1;
+    if (traffic.plan(9100, b.id) && traffic.depart(9100) && crosses(c.route)) return true;
+    traffic.cancel(9100);
+    if (c.pending) traffic.taken.delete(c.pending.dest);
+    traffic.taken.delete(c.spot); traffic.cars.delete(9100);
+  }
+  return false;
+}, S);
+console.log('bridge car planned', bridgeShot);
+if (bridgeShot) {
+  await page.evaluate(() => { window.porchlight.clock.speed = 1; });
+  await page.waitForFunction(() => { const c = window.porchlight.traffic.cars.get(9100); return !c || c.state !== 'drive' || (c.z > 0.15 && Math.hypot(c.x - window.__tb[0], c.y - window.__tb[1]) < 0.5); }, null, { timeout: 120000, polling: 20 });
+  const pose = await page.evaluate(() => {
+    const { traffic, peds, data, clock } = window.porchlight; clock.speed = 0;
+    const c = traffic.cars.get(9100); if (!c || c.z < 0.1) return null;
+    // Camera side with more room: farther from any building.
+    const { grid, occ } = window.porchlight, lx = -c.dy, ly = c.dx, room = (sg) => { const px = c.x + lx * sg * 3.2, py = c.y + ly * sg * 3.2; let m = 1e9; for (let v = 0; v < grid.vertexCount; v++) if (occ.floors(v) > 0) m = Math.min(m, Math.hypot(grid.positions[v * 2] - px, grid.positions[v * 2 + 1] - py)); return m; };
+    const side = room(1) >= room(-1) ? 1 : -1;
+    // A walker on that side's bridge sidewalk, a little ahead of the car, walking the same way.
+    const g = data.walks, pts = [], hs = [], cum = [];
+    for (let i = 0; i < 6; i++) { const d = -0.6 + i * 0.4, x = c.x + c.dx * d + lx * side * 0.72, y = c.y + c.dy * d + ly * side * 0.72; pts.push(x, y); hs.push(g.h(x, y)); cum.push(i * 0.4); }
+    const w0 = [...peds.walkers.values()][0] ?? null;
+    if (w0) peds.walkers.set(-8888, { ...w0, key: 8888, home: -1, state: 'walk', fromDoor: false, speed: 0, s: 1.2, seg: 0, sc: 1, phase: 0.8, then: false, route: { pts, cum, hs } });
+    return { x: c.x, y: c.y, dx: c.dx, dy: c.dy, z: c.z, walker: !!w0, side };
+  });
+  console.log('bridge pose', pose);
+  if (pose) {
+    await wait(300);
+    const lx = -pose.dy * pose.side, ly = pose.dx * pose.side; // the roomier side of the road (grid space)
+    await view([pose.x - pose.dx * 1.4 + lx * 3.2, 0.8 + pose.z, -(pose.y - pose.dy * 1.4 + ly * 3.2)], [pose.x + pose.dx * 0.1, 0.1 + pose.z, -(pose.y + pose.dy * 0.1)]);
+    await wait(400);
+    await page.screenshot({ path: OUT + 'river-bridge.png' });
+  }
+}
+// Frame time and renderer stats for the river town with agents.
+const perfRiver = await page.evaluate(() => {
+  const { renderer, view, peds, figures, clock, traffic, carMeshes } = window.porchlight;
+  const N = 120, gl = renderer.getContext(), px = new Uint8Array(4), t1 = performance.now();
+  for (let i = 0; i < N; i++) { peds.update(clock.hour, 0); figures.draw(peds.walkers.values()); carMeshes.draw(traffic.cars.values()); renderer.render(view.scene, view.camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }
+  const info = renderer.info.render;
+  return { frameMs: (performance.now() - t1) / N, calls: info.calls, triangles: info.triangles, renderer: gl.getParameter(gl.RENDERER) };
+});
+console.log('perf river', perfRiver);
 console.log('errors', errors);
 await browser.close();
 await server.close();

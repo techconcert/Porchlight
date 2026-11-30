@@ -2,7 +2,7 @@ import { BufferGeometry, Color, DataTexture, Float32BufferAttribute, Group, Near
 import type { Grid } from '../grid/grid';
 import type { Occupancy } from '../grid/occupancy';
 import { buildingTemplate, groundTemplate, SLOT, type Template } from '../modules/build';
-import { pickModule, type States } from '../modules/select';
+import { pickGround, pickModule, type States } from '../modules/select';
 import { hash } from '../grid/rng';
 import { vertexNeighbors } from '../grid/grid';
 import { deriveBuildings, facesBuilding, type Building } from '../town/buildings';
@@ -20,13 +20,15 @@ const rgb = (hex: number) => new Color(hex).toArray() as [number, number, number
 const FIXED: Record<number, [number, number, number]> = {
   [SLOT.TRIM]: rgb(PALETTE.trim), [SLOT.GLASS]: rgb(PALETTE.glass), [SLOT.SHOPGLASS]: rgb(PALETTE.glass), [SLOT.AWNING]: rgb(PALETTE.awning), [SLOT.DOOR]: rgb(PALETTE.door),
   [SLOT.SHUTTER]: rgb(PALETTE.shutter), [SLOT.TIMBER]: rgb(PALETTE.timber), [SLOT.IRON]: rgb(PALETTE.iron), [SLOT.STEP]: rgb(PALETTE.stone), [SLOT.STONE]: rgb(PALETTE.stone), [SLOT.CHIMNEY]: rgb(PALETTE.chimney), [SLOT.ROAD]: rgb(PALETTE.road),
-  [SLOT.GARAGE]: rgb(PALETTE.garage), [SLOT.RIB]: rgb(PALETTE.rib), [SLOT.SIDEWALK]: rgb(PALETTE.sidewalk), [SLOT.CURB]: rgb(PALETTE.curb), [SLOT.LINE]: rgb(PALETTE.line),
+  [SLOT.GARAGE]: rgb(PALETTE.garage), [SLOT.RIB]: rgb(PALETTE.rib), [SLOT.SIDEWALK]: rgb(PALETTE.sidewalk), [SLOT.CURB]: rgb(PALETTE.curb), [SLOT.LINE]: rgb(PALETTE.line), [SLOT.WATER]: rgb(PALETTE.water),
 };
 
-const tmp = new Color();
+const tmp = new Color(), SAND = new Color(PALETTE.sand);
 const TWIST_LIMIT = 0.3;
 const AO_Z = 0.2;
 
+/** `lit` value that marks water vertices (animated and tinted in the shader; window thresholds are below 1). */
+const WATER_LIT = 100;
 const easeOutBack = (t: number) => 1 + 2.70158 * (t - 1) ** 3 + 1.70158 * (t - 1) ** 2;
 
 /**
@@ -62,7 +64,7 @@ export class Town {
   private garages = new Map<number, number>();
   private garageHomes = new Set<number>();
   private readonly material = new MeshLambertMaterial({ vertexColors: true });
-  private readonly glow = { uHome: { value: 0 }, uShop: { value: 0 }, uGlow: { value: new Color(PALETTE.lamp) }, uOcc: { value: null as unknown as DataTexture }, uOccN: { value: 1 } };
+  private readonly glow = { uHome: { value: 0 }, uShop: { value: 0 }, uGlow: { value: new Color(PALETTE.lamp) }, uOcc: { value: null as unknown as DataTexture }, uOccN: { value: 1 }, uTime: { value: 0 }, uWater: { value: new Color(PALETTE.water) } };
   private readonly occTex: DataTexture;
 
   constructor(private readonly grid: Grid, private readonly occ: Occupancy, scene: Scene) {
@@ -77,11 +79,12 @@ export class Town {
     this.material.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, this.glow);
       sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute float lit;\nattribute float bid;\nvarying float vLit;\nvarying float vBid;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLit = lit;\nvBid = bid;');
+        .replace('#include <common>', '#include <common>\nattribute float lit;\nattribute float bid;\nvarying float vLit;\nvarying float vBid;\nvarying vec3 vWp;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLit = lit;\nvBid = bid;\nvWp = (modelMatrix * vec4(position, 1.0)).xyz;');
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying float vLit;\nvarying float vBid;\nuniform sampler2D uOcc;\nuniform float uOccN;\nuniform float uHome;\nuniform float uShop;\nuniform vec3 uGlow;')
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat kLit = abs(vLit);\nfloat occ = vLit < 0.0 ? 1.0 : texture2D(uOcc, vec2((floor(vBid + 0.5) + 0.5) / uOccN, 0.5)).r;\ntotalEmissiveRadiance += vLit == 0.0 ? vec3(0.0) : uGlow * occ * smoothstep(kLit - 0.08, kLit, vLit < 0.0 ? uShop : uHome);');
+        .replace('#include <common>', '#include <common>\nvarying float vLit;\nvarying float vBid;\nuniform sampler2D uOcc;\nuniform float uOccN;\nuniform float uHome;\nuniform float uShop;\nuniform vec3 uGlow;\nvarying vec3 vWp;\nuniform float uTime;\nuniform vec3 uWater;')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat kLit = abs(vLit);\nfloat occ = vLit < 0.0 ? 1.0 : texture2D(uOcc, vec2((floor(vBid + 0.5) + 0.5) / uOccN, 0.5)).r;\ntotalEmissiveRadiance += (vLit == 0.0 || vLit > 50.0) ? vec3(0.0) : uGlow * occ * smoothstep(kLit - 0.08, kLit, vLit < 0.0 ? uShop : uHome);')
+        .replace('#include <opaque_fragment>', '#include <opaque_fragment>\nif (vLit > 50.0) { float wv = sin(vWp.x * 4.0 + uTime * 0.9) + sin(vWp.z * 3.3 - uTime * 0.7) + sin((vWp.x - vWp.z) * 6.5 + uTime * 1.3); gl_FragColor.rgb = uWater * (1.0 + 0.022 * wv); }');
     };
     this.slots = occ.maxFloors + 2; // ground slot + levels 0..maxFloors (top level is the roof)
     const byKey = new Map<string, Chunk>();
@@ -110,6 +113,14 @@ export class Town {
     this.workplace = new Uint8Array(grid.vertexCount);
     this.comp = new Int32Array(grid.vertexCount).fill(-1);
   }
+
+  /** Water tint (follows the time of day like the sea). */
+  setWater(c: Color): void {
+    this.glow.uWater.value.copy(c);
+  }
+
+  /** Called per quad when a chunk is rebuilt: true while the quad's ground cell holds water, so the scene can cut the plinth out under it. */
+  onHole: ((q: number, on: boolean) => void) | null = null;
 
   /** Window light levels 0..1 for homes and workplaces (each window switches on at its own level). */
   setNight(home: number, shop: number): void {
@@ -247,7 +258,7 @@ export class Town {
   private codes(q: number): number[] {
     return Array.from({ length: this.slots }, (_, s) => {
       const st = this.states(q, s);
-      return st[0] + st[1] * 3 + st[2] * 9 + st[3] * 27;
+      return st[0] + st[1] * 5 + st[2] * 25 + st[3] * 125;
     });
   }
 
@@ -255,7 +266,7 @@ export class Town {
   private appendCell(q: number, slot: number, g: Geo, lod = false): boolean {
     const st = this.states(q, slot);
     if (!(st[0] | st[1] | st[2] | st[3])) return false;
-    const pick = pickModule(st);
+    const pick = slot === 0 ? pickGround(st) : pickModule(st);
     const level = slot - 1;
     const h = hash(q, slot);
     const variant = h % 3;
@@ -298,8 +309,12 @@ export class Town {
     // Quads with a strong bilinear twist would pull wall details off the wall: drop those details.
     const mean = (Math.hypot(gx[1]! - gx[0]!, gy[1]! - gy[0]!) + Math.hypot(gx[2]! - gx[1]!, gy[2]! - gy[1]!) + Math.hypot(gx[3]! - gx[2]!, gy[3]! - gy[2]!) + Math.hypot(gx[0]! - gx[3]!, gy[0]! - gy[3]!)) / 4;
     const twisted = Math.hypot(gx[0]! - gx[1]! + gx[2]! - gx[3]!, gy[0]! - gy[1]! + gy[2]! - gy[3]!) > TWIST_LIMIT * mean;
+    // Meadow tops in water cells blend the plinth's per-corner colours (the scene's plinth is cut out under them).
+    const corner = tpl.slot.includes(SLOT.MEADOW) ? vid.map((v, k) => this.plinthColor(v, gx[k]!, -gy[k]!)) : null;
+    const mc = [0, 0, 0, 0, 0, 0, 0, 0, 0];
     const t = tpl.pos, w = [0, 0, 0, 0], p = new Array<number>(9), zs = [0, 0, 0];
     for (let i = 0; i < tpl.slot.length; i++) {
+      const isMeadow = tpl.slot[i] === SLOT.MEADOW;
       for (let j = 0; j < 3; j++) {
         const X = t[(i * 3 + j) * 3]!, Y = t[(i * 3 + j) * 3 + 1]!, Z = t[(i * 3 + j) * 3 + 2]!;
         w[0] = (1 - X) * (1 - Y); w[1] = X * (1 - Y); w[2] = X * Y; w[3] = (1 - X) * Y;
@@ -308,6 +323,7 @@ export class Town {
         p[jj * 3 + 2] = -(w[0]! * gy[0]! + w[1]! * gy[1]! + w[2]! * gy[2]! + w[3]! * gy[3]!);
         p[jj * 3 + 1] = slot === 0 ? Z : (level + Z) * FLOOR_HEIGHT;
         zs[jj] = Z;
+        if (isMeadow) for (let n = 0; n < 3; n++) mc[jj * 3 + n] = w[0]! * corner![0]![n]! + w[1]! * corner![1]![n]! + w[2]! * corner![2]![n]! + w[3]! * corner![3]![n]!;
       }
       const ux = p[3]! - p[0]!, uy = p[4]! - p[1]!, uz = p[5]! - p[2]!, vx = p[6]! - p[0]!, vy = p[7]! - p[1]!, vz = p[8]! - p[2]!;
       let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
@@ -317,12 +333,12 @@ export class Town {
       const s = tpl.slot[i]!;
       if (twisted && (s === SLOT.SHUTTER || s === SLOT.TRIM || s === SLOT.TIMBER || s === SLOT.RIB || s === SLOT.IRON || s === SLOT.STEP)) continue;
       const roof = s >= 4 && s < 8, skirt = s === SLOT.SKIRT;
-      const lit = s === SLOT.GLASS || s === SLOT.SHOPGLASS ? (s === SLOT.GLASS ? 1 : -1) * (0.1 + 0.9 * ((hash(cell, i >> 1) % 1000) / 1000)) : 0;
-      const base = s < 4 ? this.wallRgb[vid[s]!]! : roof ? this.roofRgb(vid[s - 4]!) : skirt ? null : FIXED[s]!;
+      const lit = s === SLOT.WATER ? WATER_LIT : s === SLOT.GLASS || s === SLOT.SHOPGLASS ? (s === SLOT.GLASS ? 1 : -1) * (0.1 + 0.9 * ((hash(cell, i >> 1) % 1000) / 1000)) : 0;
+      const base = s < 4 ? this.wallRgb[vid[s]!]! : roof ? this.roofRgb(vid[s - 4]!) : skirt ? null : s === SLOT.MEADOW ? null : FIXED[s]!;
       for (let j = 0; j < 3; j++) {
         // Baked ambient occlusion (warm, not grey): wall bases, the ground beside them; roofs and parts carry their own in `shade`.
         let occl = 0;
-        const c = base ?? meadowColor(p[j * 3]!, p[j * 3 + 2]!, tmp).toArray();
+        const c = base ?? (s === SLOT.MEADOW ? mc.slice(j * 3, j * 3 + 3) : meadowColor(p[j * 3]!, p[j * 3 + 2]!, tmp).toArray());
         if (skirt) occl = 0.7 * Math.min(1, Math.max(0, (zs[j]! - 0.02) / 0.01));
         else if (slot === 1 && s !== SLOT.ROAD && !roof) occl = 0.85 * Math.max(0, 1 - zs[j]! / AO_Z);
         const sh = tpl.shade[i * 3 + (j === 0 ? 0 : pick.mirror ? 3 - j : j)]!;
@@ -336,6 +352,13 @@ export class Town {
       }
     }
     return true;
+  }
+
+  /** Plinth colour of grid vertex v at world (x, z): meadow, blended toward sand on the outer rim. */
+  private plinthColor(v: number, x: number, z: number): number[] {
+    const c = meadowColor(x, z);
+    if (this.grid.boundary[v]) c.lerp(SAND, 0.6);
+    return c.toArray();
   }
 
   private toMesh(g: Geo, ox = 0, oy = 0, oz = 0): Mesh | null {
@@ -360,6 +383,7 @@ export class Town {
     const g = newGeo(), gl = newGeo();
     for (const q of c.quads) {
       let maxH = 0, any = false;
+      this.onHole?.(q, !this.excluded.has(q * this.slots) && [0, 1, 2, 3].some((k) => this.occ.hasRiver(this.grid.quads[q * 4 + k]!)));
       for (let k = 0; k < 4; k++) {
         const v = this.grid.quads[q * 4 + k]!;
         maxH = Math.max(maxH, this.occ.floors(v));
@@ -475,6 +499,7 @@ export class Town {
 
   /** Advance animations (pop-in easeOutBack 220 ms, pop-out easeInQuad 120 ms) and rebuild dirty chunks. */
   update(now: number): void {
+    this.glow.uTime.value = now / 1000;
     for (let i = this.anims.length - 1; i >= 0; i--) {
       const a = this.anims[i]!;
       const t = Math.min((now - a.t0) / a.dur, 1);

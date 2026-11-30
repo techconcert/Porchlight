@@ -4,6 +4,7 @@ import type { Occupancy } from '../grid/occupancy';
 import { BAY_L, CAR_W, LANE_W, SIDEWALK_W } from '../config';
 import type { Building } from './buildings';
 import { addNode, link, type Graph } from './graph';
+import { makeHeightAt } from './heights';
 
 export const PLAIN = 0, INTERSECTION = 1, DEAD_END = 2;
 
@@ -44,7 +45,7 @@ export const garageKey = (building: number) => -(building + 1);
  * building beside it, so bays never move on their own. Garages are spots too (negative keys), one per home that has a garage wall.
  */
 export function buildRoadGraph(grid: Grid, occ: Occupancy, nbrs: number[][], buildings: Building[] = []): RoadGraph {
-  const g: RoadGraph = { x: [], y: [], adj: [], vertex: [], kind: [], lanes: [], spots: [] };
+  const g: RoadGraph = { x: [], y: [], adj: [], vertex: [], kind: [], lanes: [], spots: [], h: makeHeightAt(grid, occ) };
   const node = new Map<number, number>();
   const P = grid.positions;
   for (let v = 0; v < grid.vertexCount; v++) if (occ.hasRoad(v)) node.set(v, addNode(g, P[v * 2]!, P[v * 2 + 1]!)), g.vertex.push(v);
@@ -75,7 +76,8 @@ export function buildRoadGraph(grid: Grid, occ: Occupancy, nbrs: number[][], bui
       link(g, a, b, g.lanes.push({ from: a, to: b, pts: [P[v * 2]! + rx, P[v * 2 + 1]! + ry, P[w * 2]! + rx, P[w * 2 + 1]! + ry] }) - 1);
 
       // Parking: once per undirected edge, straight edges only (never on a lane that a garage door opens onto).
-      if (v > w || roadNbrs(v).length !== 2 || roadNbrs(w).length !== 2 || len < BAY_MIN_EDGE) continue;
+      const ramp = (x: number) => occ.isBridge(x) || nbrs[x]!.some((n) => occ.isBridge(n));
+      if (v > w || roadNbrs(v).length !== 2 || roadNbrs(w).length !== 2 || len < BAY_MIN_EDGE || ramp(v) || ramp(w)) continue;
       const sides = qs.map((q, i) => ({ q, l: lat[i]! })).filter(({ q }) => [0, 1, 2, 3].some((k) => {
         const u = grid.quads[q * 4 + k]!;
         return u !== v && u !== w && occ.floors(u) > 0;

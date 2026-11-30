@@ -71,7 +71,7 @@ transformed.y += abs(sw) * 0.012;`);
     for (const w of walkers) {
       if (w.state === 'rest' || w.state === 'drive') continue;
       if (n === N) break;
-      o.position.set(w.x, FEET_Y, -w.y);
+      o.position.set(w.x, FEET_Y + w.z, -w.y);
       o.rotation.y = Math.atan2(w.dx, -w.dy);
       o.scale.setScalar(Math.max(0.001, w.sc) * SCALE);
       o.updateMatrix();
