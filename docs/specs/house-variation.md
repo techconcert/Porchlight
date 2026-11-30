@@ -23,6 +23,80 @@ For Porchlight this means: keep the 81-state corner kit as the structural layer,
 ### 0.3 Reference-bar gaps (versus ref-01 and ref-02)
 Roof forms (steep A-frame, half-hip, dormer porches), colour contrast between buildings, wall colour changes, porches, bay windows, balconies, arches, and a mixed skyline are all missing.
 
+## 0A. Visual study (issue #6)
+
+Method: 8 official Steam store screenshots of Townscaper (the store page lists exactly 8; no press-kit images were reachable, so the set is 8 not 10), saved outside the repo in the session scratchpad `townscaper-ref/steam00..07.jpg` and each viewed at 1920x1080. Shots: hero island close (00), terrace row of narrow houses (01), dense hillside town (02), houses on stilts with a terrace above (03), curved-street district from above (04), night view (05), small floating island (06), grey clay render (07). Tags used below: **[O]** observed in the screenshots, **[D]** our own design decision, **[I]** inference not directly visible. Counts are by eye.
+
+### 0A.1 Observed facts
+
+**Roof shapes and where they occur**
+| # | Observation | Tag |
+|---|---|---|
+| 1 | Gable roofs dominate: about 70 percent of roofs. A row of houses is a run of gables whose ridges run **across** the street (each house its own small gable, ridge perpendicular to the facade), with a small chimney at the party wall between neighbours. | O |
+| 2 | Where the street bends, the roof of a run follows the bend as one **continuous curved ridge** with tile courses fanning; the silhouette is a ribbon, not a chain of boxes. | O |
+| 3 | Single-vertex towers use a **hip cone/pyramid** (4 to 8 sided) with a **finial**, about 1 in 8 buildings; heights 3 to 6 floors; wall changes colour or has a thin band every 2 to 3 floors. | O |
+| 4 | Gable ends that face the street often have **shoulders**: the end wall rises above the roof edge as a stepped parapet, and the chimney sits on that shoulder. About 1 in 4 street gables. | O |
+| 5 | Large wide halls (2 cells wide) get one big gable or a half-hip with a clipped end (shot 04, yellow barn). | O |
+| 6 | Hip pyramids appear on 2-cell blocks and corners where two gables meet; a hip ridge line is drawn darker. | O |
+| 7 | Flat roofs: **all of them are terraces at the top of a lower part** (shots 00, 02, 03, 06), none are chosen on a lone house. A lone house always gets a pitched roof. | O |
+| 8 | Roof colour is nearly one family across a whole town: terracotta oranges in 3 to 4 close shades (orange, red-orange, yellow-orange, pinkish); only the night shot is grey. Variety comes from walls and silhouette, not roof hue. | O |
+
+**Lower part next to taller part (the user's rule)**
+| # | Observation | Tag |
+|---|---|---|
+| 9 | A lower section next to a taller one **never slopes up into it**. The lower top is a flat **terrace**: stone-paved floor, a **thin dark metal railing** on open sides, and a **coping band** (a thick rounded cap in the roof tile colour with a thin white line under it) all round the edge. The tall wall stands out of the deck. | O |
+| 10 | Terrace decks carry props: round topiary bushes in pots, benches, barrels, a mailbox, a lamp on the wall. About 1 prop per cell of deck. | O |
+| 11 | Stairs: stone stairs with dark rail climb the wall of a lower part to the terrace, often a switchback of 2 flights; wide ones lead to the terrace over arched ground rooms. | O |
+| 12 | The ground floor under a big terrace is often a **long arched stone wall** (arcade) with 2 to 4 arches and a few tiny windows, plain on top. | O |
+| 13 | The same coping band runs round the base of the whole island where the water meets the houses. | O |
+
+**Windows, doors, density**
+| # | Observation | Tag |
+|---|---|---|
+| 14 | One window type covers nearly everything: small, squarish, white frame, 2x2 panes, clearly smaller than a door; plain stone sill, no shutters in the day. | O |
+| 15 | Density: **2 to 3 windows per floor per street facade** on 2-cell terrace rows, 1 per floor per 1-cell narrow house, towers 1 to 2 per floor per visible face; windows line up vertically floor to floor and are evenly spaced in rows. | O |
+| 16 | Ground floor of a house: **a door plus one window**; door is small, white or cream, beside it a **round wall lamp**. Door may sit up 1 to 2 stone steps. Only about 1 in 3 buildings shows a door in a given view (others face away). | O |
+| 17 | Gable ends carry a **diamond (rotated square) window** in the peak, or a small round one; about half of the gables. | O |
+| 18 | Arched passages (door-tall, 1 cell wide, dark inside) cut through ground floors of larger stone-coloured buildings, 1 per 6 to 10 cells of frontage. | O |
+| 19 | Window openings are sparse on stone buildings: row of tiny dark squares high on the wall; the wall surface itself is filled by brick or stone **course lines with per-block tone variation**, so plain walls still read as textured. | O |
+| 20 | At night windows glow warm yellow with **thin red shutter slits** at the sides (a colour accent seen only here). | O |
+| 21 | Hardly any window furniture: no flower boxes, no awnings, no mullions beyond the 2x2 cross. Detail is moved to the ground: bushes, benches, fences, courtyards. | O |
+
+**Colour**
+| # | Observation | Tag |
+|---|---|---|
+| 22 | Walls: saturated flat hue per building (red, yellow, green, teal, blue, purple, orange) or white/stone. About 25 percent of buildings are white or pale stone (towers, halls, civic buildings). | O |
+| 23 | Colour is **clustered**: in 02 and 04 whole streets are red/orange, a district is teal/blue, a block is yellow; mixed rainbow streets exist (01) but read as a deliberate rainbow, not noise. Neighbours in the same colour fuse into one long terrace. | O |
+| 24 | Upper floors can differ from the floor below (yellow over red, green over teal): about 1 in 6 multi-floor buildings are two-tone, split at a band. | O |
+| 25 | Within one wall, per-block tone variation of about 10 percent (brick courses) keeps flat hue alive. | O |
+| 26 | Trim is almost always one neutral (white frames, white thin eave line) plus a darker tone of the wall hue for bands. | O |
+
+**Other parts**
+| # | Observation | Tag |
+|---|---|---|
+| 27 | Chimneys: small square stacks, 1 per 1 to 2 houses, always at a gable-end wall or ridge end, in wall colour, with a thin cap; none in the middle of a roof slope. | O |
+| 28 | Bridges: houses linked over a gap by an enclosed bridge room with an arch beneath and a clothes-line or bunting under it; also stilt-supported floating houses (shot 03; not for us). | O |
+| 29 | Props near houses: round trimmed bushes, hedges and low stone walls forming courtyards inside blocks, benches, pigeons on ridges, birds in the air. | O |
+| 30 | Wall shape follows the relaxed grid: walls curve gently and meet at soft chamfered corners, so no building is a box. | O |
+| 31 | The clay render (07) shows silhouette variety alone carries the town: gable end plus chimney plus eave line, tower cone, arch, rail; windows are shallow recessed rectangles, doors darker slots. | O |
+| 32 | Most variation is **structural at the silhouette scale**; detail variation (window type, shingle style) is deliberately low so the eye reads colour and shape. | I |
+
+### 0A.2 What the study changes (summary of revisions below)
+| Finding | Revision (section) |
+|---|---|
+| 1, 2, 4, 6 | Gable run with perpendicular ridge, continuous bend ridge, shoulder gable, hip rules (2.1, 2.2) |
+| 3 | Tower is a first-class building type with cone/octagon and finial (2.1, 2.2) |
+| 7, 9, 12, 13 | Terrace gets a coping band and thin iron rail as default; arcade wall piece; flat roofs only as terraces; never chosen on a lone house (2.3) |
+| 11 | Stair spec: switchback, rail, 2 flights (2.6) |
+| 14 to 21 | Window rhythm: counts per facade per floor, diamond gable window, round wall lamp, tone-varied wall courses to avoid bare walls (3) |
+| 8 | Roof colour guidance: keep one dominant roof family per town; our own family is slate blue; accent roofs are rare (5) |
+| 22 to 26 | Wall hue: clustering by district bias, two-tone floors, white civic buildings (5, 6) |
+| 27, 29 | Chimney at gable-end shoulders; courtyard props (4.3, 7) |
+| 30 | Chamfered corners as a rule for new parts (2.5) |
+| 5 | Wide hall rule (2.2) |
+
+Everything adopted is re-expressed in Porchlight's own proportions, materials (slate shingle, timber, cobble plinth) and palette. We take the **principles** (silhouette-first variety, terrace rule, colour clustering, restrained trim), not the shapes.
+
 ## 1. Data model: three layers
 
 ```
@@ -50,6 +124,9 @@ All shapes are variations of the existing roof height field `h(s,t)` per corner:
 | Lean-to (shed) | one slope rising towards a taller wall; only allowed against a taller wall | 0.5 to 0.7 | ~25 deg | single plane: border towards the taller wall at height h_wall - 0.25 floors, eave on the opposite border |
 | Spire (tower) | pyramid with rise 1.8 to 2.6 over a 1-vertex footprint | 1.8 to 2.6 | ~65 deg | hip with raised apex, only for isolated top vertices, see 2.2 |
 | Mansard | two-pitch (steep lower band, shallow upper); lower band 0.55 floors at 70 deg, upper 0.3 at 25 deg, flat cap optional | 0.85 | mixed | piecewise profile in `h` |
+| Shoulder gable [O study 4] | gable whose street-facing end wall rises 0.25 P above the roof edge as a stepped parapet (two steps), chimney stands on the shoulder | 1.0 | ~45 deg | gable end wall extended; parapet cap in ridge-cap material |
+| Tower cone [O study 3] | 6- or 8-sided cone over a one-vertex tower, finial on top; wall gets a thin band every 2 floors | 1.6 to 2.2 | ~60 deg | spire row; roof is built from the corner heights of the 4 cells around the vertex |
+| Bend ridge [O study 2] | on a curved run, ridge follows the relaxed grid line; courses fan with the cell width | as gable | | inherent in the per-vertex height field, just keep the per-vertex ridge, do not straighten |
 | Gambrel (barn) | gable with a break at 50 percent of width, outer 70 deg, inner 30 deg | 1.1 | mixed | piecewise profile along the cross-section |
 
 Pitch is the same for all roof corners of one building, with one exception: dormer roofs and lean-tos.
@@ -59,12 +136,15 @@ Use **local occupancy** of the building's vertices, evaluated at the top level o
 
 | Pri | Condition (at a roof corner of vertex v with height H) | Result |
 |---|---|---|
-| 100 | A neighbouring building vertex in the **same building** has height H+1 or more on the border (a taller wall will stand there) | **Terrace**: flat deck, parapet along the open sides, rail where it meets nothing; never a slope into that wall (rule 2.3) |
-| 90 | Lone vertex (no building neighbours at this level) and `hash(v) % 7 == 0` and H >= 2 | **Spire** |
+| 100 | A neighbouring building vertex in the **same building** has height H+1 or more on the border (a taller wall will stand there) | **Terrace**: flat deck, coping band and thin iron rail along the open sides; never a slope into that wall (rule 2.3). [O study 9] Terrace is **only** chosen by this row; a lone building never gets a flat roof [O study 7] |
+| 90 | Lone vertex (no building neighbours at this level) and `hash(v) % 7 == 0` and H >= 2 | **Tower cone with finial**; wall bands every 2 floors; 1-cell tower of 3 to 5 floors is a first-class type [O study 3] |
 | 80 | Lone vertex or end vertex of a straight run (1 neighbour) | **Gable** along the run axis (steep gable if `hash(b) % 5 == 0`) or half-hip if `hash % 4 == 0` |
 | 70 | Corner vertex of an L (2 perpendicular neighbours) | **Hip ridge**: the two ridges meet at the corner with one hip line running outwards |
 | 60 | Interior vertex of a straight run | **Ridge** continuing the neighbours' ridge (same type as the run) |
 | 50 | T or X junction | Hip on the arms, ridge on the main axis; pick the longest run as main (tie broken by lower vertex id) |
+| 85 | Wide hall: 2 cells wide, run >= 2 [O study 5] | one wide **gable** (ridge along the long axis) or half-hip |
+| 75 | End vertex of a row on a street side, `hash % 4 == 0` [O study 4] | **Shoulder gable** |
+| 72 | A row of 3+ 1-cell houses on a street, each its own vertex [O study 1] | **Perpendicular gables**: each cell gets its own small gable with ridge across the run, chimney on every second party wall |
 | 40 | 2x2 block of vertices (all four same height) | **Hip pyramid** (or mansard if building style says mansard) |
 | 30 | Otherwise | Hip |
 
@@ -76,8 +156,8 @@ Building style (section 4.4) may override the family: a `cottage` building uses 
 Definition: a **step edge** is a border between two vertices u, v of the same building (or of different buildings sharing a wall) where `H(u) < H(v)`, measured as the number of floors. Rules:
 1. The cell level that is the top floor of u is the **terrace level**. Its roof corner towards v uses `mode = terrace`: the deck is flat at the floor ceiling height (z = H(u) * FLOOR_HEIGHT), no shingles; the tall wall of v rises straight out of the deck.
 2. The whole roof corner of u becomes a terrace when **any** border of that corner is a step edge (a terrace is flat all over, so there is no discontinuity inside the corner). Neighbouring corners of u with no step edge keep their own roof; the seam between a terrace corner and a sloped corner of the same vertex row is closed by a short rake wall (gable end wall, existing `gableWall`) or by the parapet.
-3. Parapet: 0.35 P high, 0.05 P thick, plaster with a rounded timber or stone cap, only on borders towards **empty** space or lower roofs. No parapet on the border to the taller wall. Rail alternative (30 percent of terraces, hash): timber posts every quarter border with a top and mid rail, thin so it costs about 40 triangles per border.
-4. Terrace props (hash, 1 in 3): hatch box, potted plants, a chimney stack, a clothes line (decoration pass, see section 6).
+3. **Coping band [O study 9, 13]**: every terrace edge facing open space gets a rounded cap band (0.1 P high, 0.14 P overhang) in the roof-cap material, a thin cream line under it, then the railing. Default is railing (70 percent); parapet (30 percent) is our variant [D]. Parapet: 0.35 P high, 0.05 P thick, plaster with a rounded timber or stone cap, only on borders towards **empty** space or lower roofs. No parapet on the border to the taller wall. Rail (default, thin dark iron posts and one top rail in Iron #3C3A48 [O study 9]; timber variant in 30 percent [D]): posts every quarter border with a top and mid rail, thin so it costs about 40 triangles per border.
+4. Terrace props [O study 10]: about 1 per cell of deck (hash): potted topiary, bench, barrel, mailbox, hatch box, chimney stack, clothes line (decoration pass, section 7). The deck itself is cobble paving (our plinth stone), not plaster.
 5. Where the tall wall of v borders the terrace, one door-height opening (balcony door) is allowed on the tall wall at the terrace level (section 3.3). Stairs between terrace levels: see 2.6.
 6. Terrace overrides roof type, rise and gable bits. Tests (section 8, stage 1): for every cell pair with `H(u) < H(v)`, no roof triangle of u rises above `z_deck(u) + parapet`.
 
@@ -89,6 +169,8 @@ before (bug)              after
     /  |  low roof       |__\_/_|  low = flat terrace with parapet
    /___|
 ```
+
+Arcade piece [O study 12]: the ground floor under a terrace whose lower section is 2+ cells long may be built as an **arcade wall**: 2 to 4 rounded arches (1 cell wide, door tall, dark recess), a few small windows, plain plaster above. Weight 25 percent for such sections.
 
 ### 2.4 Border-height continuity rule (no cracks)
 Per-vertex rise and per-building pitch are allowed if and only if every shared border is built from a symmetric function:
@@ -102,6 +184,7 @@ Per-vertex rise and per-building pitch are allowed if and only if every shared b
 |---|---|
 | Eave overhang | 0.055 m now. Vary per building: 0.04 to 0.10 m (`style.eave`). |
 | Jetty (upper floor overhang) | Optional on townhouse style: floor 2+ wall pushed out 0.07 P on **street-facing** walls only, supported by 3 timber brackets per cell edge. Skip when the wall below has a door. |
+| Chamfered corners [O study 30] | rule for all new parts: wall corners, tower shafts, terrace edges are bevelled or rounded to follow the relaxed grid; never a sharp box corner | |
 | Rake board / bargeboard | gable ends: plain board, notched board, or carved scalloped board (3 styles, hash) |
 | Dropped eave over a porch | see 3.3 |
 
@@ -110,7 +193,7 @@ All four are **occupancy-driven add-ons** run in the decoration pass (priority-b
 
 | Add-on | Condition | Form |
 |---|---|---|
-| Outside stair | Two adjacent vertices differ by exactly 1 floor on a wall facing the open meadow or street (not road) and the lower one is the terrace (2.3) | Stone or timber stair along the wall from the ground (or lower terrace) to the terrace level, 0.9 P wide, 6 steps, with a handrail. Not allowed over a door; the door of the lower floor moves to the next free slot |
+| Outside stair | Two adjacent vertices differ by exactly 1 floor on a wall facing the open meadow or street (not road) and the lower one is the terrace (2.3) | Stone stair [O study 11] along the wall, 0.9 P wide, rail in Iron; a switchback of two flights when the rise is more than 0.9 floor, otherwise one straight flight; ends on the terrace edge through a gap in the rail (not a timber stair). Not allowed over a door; the door of the lower floor moves to the next free slot |
 | Balcony | Upper-floor wall (floor >= 2), facing open space or road, no building within one cell on that side, `hash(slot) % 3 == 0`, width >= 1 cell | Timber platform 0.55 P deep, slab 0.07 P thick, supported by 2 brackets, with rail; balcony door replaces the centre window |
 | Arch bridge | Two buildings of the same style group separated by exactly one **non-road** empty vertex at level 2 or higher, both with height >= 3, and the gap is not a street | Upper floors continue across the gap as a half-timber bridge with an arch underneath (arch opening 1.4 P wide, 1.8 P high, rounded stone voussoir ring). Skipped over roads (walkers need clear sidewalk) |
 | Covered passage (road arch) | A building cell sits over a road vertex at level 2+ (only if the editor lets the player build above roads; otherwise skip) | Same arch, wider |
@@ -126,7 +209,7 @@ All sizes are in P (person height 0.25 m) and clamp to the floor height 2.6 P. W
 
 | Id | Name | Size W x H (P) | Frame and glazing | Weight | Notes |
 |---|---|---|---|---|---|
-| W1 | Cross-mullion | 0.8 x 0.95 | timber frame, 2x2 panes | 25 | default |
+| W1 | Cross-mullion | 0.8 x 0.95 | timber frame, 2x2 panes | 40 (raised from 25: it is the dominant type in the study [O study 14]) | default |
 | W2 | Tall narrow | 0.5 x 1.1 | 1x3 panes | 15 | used in pairs |
 | W3 | Wide ribbon | 1.5 x 0.75 | 4x2 panes, timber mullions | 8 | ground floor and shops |
 | W4 | Arched | 0.75 x 1.15 | round top, stone ring, 2x3 panes with a fan light | 10 | ground floor; matches arched doors |
@@ -137,7 +220,10 @@ All sizes are in P (person height 0.25 m) and clamp to the floor height 2.6 P. W
 | W9 | Shuttered | W1 or W2 with 2 shutter leaves each 0.25 wide | shutter from palette (Shutter sage, Terracotta, Slate) | 12 | |
 | W10 | Attic | 0.45 x 0.45 under the roof, in a dormer or gable | round or small square | 8 | gables and dormers |
 | W11 | Skylight | 0.7 x 0.5 on the roof | flat in the plane, timber frame | 3 | |
+| W13 | Diamond | 0.45 x 0.45 rotated 45 deg, 1 pane, timber frame | 12 | gable peak on about half of street gables [O study 17] |
 | W12 | Display (shop) | 1.9 x 0.95 | big pane, 2 mullions, timber sill with crate | n/a | shop ground floor |
+
+Study note [O study 21]: flower boxes, awnings and mullion variety are **not** observed; they are our own additions [D], kept at lower rates (flower box 20 percent, not 35) so the wall rhythm stays readable. Night shutter slits [O study 20]: render a thin shutter colour strip beside lit windows at night only.
 
 Add-ons for W1, W2, W4, W9 (independent hash): flower box (0.12 P high, along the sill, 35 percent on first floor and above, 15 percent on ground), window head (timber lintel or stone arch, 50 percent), stone sill (existing), lit curtains (night glow colour per window, see 6).
 
@@ -152,8 +238,9 @@ Add-ons for W1, W2, W4, W9 (independent hash): flower box (0.12 P high, along th
 | 3.2 to 5.0 P (wide) | door + window, or two windows with centre door | 2 windows, or W3 ribbon |
 | >= 5 P | door centred + two windows (symmetrical), or shop | 3 windows (W1/W9) or 2 + balcony |
 
-3. **Density: no bare walls.** Every wall slot of every floor that faces open space or road must contain at least one **feature**: a window, door, shutter pair, plaque, fake window (painted shutter on plaster for walls that must stay blind), vent, lantern bracket, or flower trellis. Minimum features per metre of facade: ground floor 0.35 per 1 P of width, upper floors 0.3 (rounded up). Test in stage 2: for every exposed wall slot, `features.length >= 1`.
-4. **Blind rules (existing, keep).** No windows on walls that touch or face a building within one cell. Blind walls instead get one of: a **chimney breast** (stone column projecting 0.08 P), a **timber frame diagonal**, a **fake shutter**, a **plaque**, or a **ladder or trellis**. Never an empty wall.
+3. **Observed baseline [O study 14, 15]:** one window type dominates; spacing is regular and aligned across floors; 2 to 3 windows per floor per facade of 2 cells, 1 per narrow house, towers 1 to 2 per visible face. Use it as the default, then layer rarer types on top by weight (our variety, [D]). **Density: no bare walls.** Every wall slot of every floor that faces open space or road must contain at least one **feature**: a window, door, shutter pair, plaque, fake window (painted shutter on plaster for walls that must stay blind), vent, lantern bracket, or flower trellis. Minimum features per metre of facade: ground floor 0.35 per 1 P of width, upper floors 0.3 (rounded up). Test in stage 2: for every exposed wall slot, `features.length >= 1`.
+4. **Wall course texture [O study 19, 25]:** the study shows plain wall areas stay alive through brick or stone course lines with per-block tone variation. Porchlight plaster panels are flat, so add a subtle **plaster block tone** (vertex-colour variation +/- 6 percent in 0.4 P patches) and an optional timber band per floor; this lowers the feature minimum from the rule below by one on ground floors. [D]
+4a. **Blind rules (existing, keep).** No windows on walls that touch or face a building within one cell. Blind walls instead get one of: a **chimney breast** (stone column projecting 0.08 P), a **timber frame diagonal**, a **fake shutter**, a **plaque**, or a **ladder or trellis**. Never an empty wall.
 5. **Gables.** Every gable end gets exactly one of W5 (round), W10 (attic), or a louvred vent triangle; a gable on the street side gets a second feature (small balcony or hay door) with probability 0.2.
 6. **Alignment.** Upper-floor windows may centre over ground windows (60 percent) or be offset (40 percent), never over a door in the same slot unless it is a balcony door.
 7. **Window rhythm families (per building style)**:
@@ -176,6 +263,8 @@ Add-ons for W1, W2, W4, W9 (independent hash): flower box (0.12 P high, along th
 | S1 | Shopfront | existing | with awning | shops |
 | S2 | Shopfront arched | big arched window and half-round awning | 40 percent of shops |
 | S3 | Shop with sign | S1 or S2 plus hanging sign bracket (see 6) | 60 percent of shops |
+
+Round wall lamp [O study 16]: every ground-floor door gets a round lamp bracket on the wall beside it (emissive at night). Arched passage [O study 18]: a door-tall dark arch cut through the ground floor, 1 per 6 to 10 cells of frontage on buildings with 2+ cells of width, replaces the door slot.
 
 Balcony door (upper floors, 0.8 x 1.25 P) used only with a balcony or terrace. Doors face sidewalks only; garages street only (existing rule).
 
@@ -210,7 +299,7 @@ Fish scale and diamond need only a different `ring` array and an offset per cour
 Hip lines use the same cap as the ridge. Terrace: parapet cap in the same material as the ridge cap.
 
 ### 4.3 Chimneys
-Current: 1 per building. New: count `1`, plus `1` when the building has 4 or more cells; position at ridge ends or at a gable end wall (against the wall, on the outside, not through the deck).
+Current: 1 per building. New: count `1`, plus `1` when the building has 4 or more cells; position at a **gable-end wall or shoulder, or a party wall between row houses** [O study 27], never mid-slope; about 1 per 1 to 2 houses of a row; chimney takes the wall tone with a thin cap.
 
 | Id | Shape | Cap |
 |---|---|---|
@@ -247,6 +336,14 @@ Placement: only on slopes of area >= 1 cell facing open space; spacing at least 
 | **Random** | rare accents: a pink shutter, a green door, a moss roof; each accent needs a gate (weights in 5.3) | hash(anchor vertex, 'accent') |
 
 The existing "one slate blue per building" becomes "one roof colour per building from a weighted palette".
+
+### 5.1a Study guidance on colour [O study 8, 22 to 26]
+- The reference game keeps **roofs in one warm family** and moves all variety into walls. Porchlight's roof family is slate blue (our own direction), so: **roof palette is dominant-plus-accents**: Slate Blue family (3 shades: Slate Blue, Deep Slate, Teal Slate) about 70 percent of buildings, other roofs (terracotta, clay, plum, moss, shake) about 30 percent total, concentrated in accent districts. This is less random than the table weights below suggest; apply the district bias in 5.3 first.
+- **Walls carry the variety**: weight toward our existing cream family (45 percent) and add accent hues in soft versions of the study's rainbow (Butter, Peach, Blush, Sage plaster, Sky wash, Clay). We do not use the study's fully saturated hues; keep value within our soft palette.
+- **Civic/white**: 20 to 25 percent of tall or wide buildings (towers, halls, arcades) use the Chalk or Cream wall with stone-coloured banding [O study 22].
+- **Two-tone floors**: 1 in 6 multi-floor buildings change wall family at a band above floor 1 [O study 24] (already 25 percent below; lower it to 17 percent).
+- **Trim**: one neutral (cream trim and cream thin eave line) plus a darker tone of the wall for bands; timber stays our orange. [O study 26, D for our timber]
+- **Clustering [O study 23]**: see 5.3, district hue bias.
 
 ### 5.2 Named palettes
 All values are Porchlight's own and stay within the existing style direction: cream plaster, orange timber, slate-blue and stone-grey, small terracotta accents. A palette row = wall family, trim (timber), roof colour, accent (door and shutters). Roof colours are three tones (main, light, dark) for the per-tile jitter.
@@ -295,6 +392,7 @@ Harmony rules:
 - A **group ensemble** is a list of 3 roof colours, 3 wall families, 2 timber tones chosen by `hash(groupId)` through the pairing matrix.
 - Each building in the group then picks from the ensemble by `hash(anchor)`, with the rule that two **adjacent** buildings (shared wall or across a sidewalk) must differ in roof colour OR wall family (not both equal). Resolve by trying the picks in hash order until the rule holds; if none, accept the first.
 - Same colour allowed when buildings are connected in the same component (one building).
+- **District hue bias [O study 23]**: partition the map into districts by coarse cell hash (cells of about 5 x 5 vertices, key = hash of the coarse cell). Each district picks a dominant wall family and roof colour; 65 percent of its buildings use them, 35 percent pick from the group ensemble. This gives clustered streets (a red street, a blue street) that still change at district edges, with no dependence on neighbours' choices. District borders are fixed by coordinates, so editing never recolours a district.
 - Accent roll: 6 percent of buildings get a random accent (swap one element for a palette entry outside the ensemble).
 - Night: windows keep Lamp Glow; wall tones don't change.
 
@@ -312,7 +410,7 @@ Harmony rules:
 | Building style (cottage, townhouse, barn, tower) | building | hash(anchor) and occupancy (height >= 3: townhouse or tower, long run >= 4: barn or townhouse, else cottage) |
 | Roof type family | building, overridden by occupancy | 2.2 |
 | Roof colour, shingle style, ridge treatment | building | hash(anchor) via ensemble |
-| Wall family | building | hash(anchor), plus 25 percent chance that **each floor above 1** picks the next wall family (two-tone houses), by hash(anchor, floor) |
+| Wall family | building | hash(anchor), plus 17 percent chance (1 in 6 per study 24) that the building has a second wall family from a band above floor 1 (two-tone houses), by hash(anchor, floor) |
 | Ground-floor treatment (stone plinth or plaster ground floor or brick) | building | hash(anchor) |
 | Window type, door type | slot | priority list below |
 | Rise, tone jitter | vertex | hash(vertex) |
@@ -397,13 +495,13 @@ Order is by visual payoff per effort. Each stage is small, tested, and ships wit
 Standard screenshot set (from the existing style-shots script): **A** lone house, **B** 2x1 row, **C** L-shape, **D** a 3-floor tower with a 1-floor annex (the issue case), **E** a street of 8 mixed buildings from the default camera, **F** same street at street level, **G** same street at night. A stage lists which of A to G must be re-shot and compared with the previous stage.
 
 ### Stage 1: Step rule and terraces (user requirement, highest priority)
-- Implement `terrace` mode in `roofSurface` and `roofCorner` (flat deck at floor height, parapet or rail), selected by the step-edge rule (2.3); roof corner heights unchanged elsewhere; add symmetric border heights (2.4) with per-building rise still constant.
+- Also add the coping band, thin iron rail, cobble deck and 1 prop per cell (study 9, 10, 13). Implement `terrace` mode in `roofSurface` and `roofCorner` (flat deck at floor height, parapet or rail), selected by the step-edge rule (2.3); roof corner heights unchanged elsewhere; add symmetric border heights (2.4) with per-building rise still constant.
 - Acceptance: (1) test: for every cell where a neighbour vertex at the same building is taller, no roof geometry above the deck plus parapet; (2) test: border heights match between neighbouring cells (existing continuity test extended); (3) the issue screenshot scene (low annex beside a 2-3 floor block) shows flat terraces with parapets, no sloped roof touching the tall wall; (4) triangle count of scene D goes down.
 - Screenshots: D before and after, A, B, C unchanged, E.
 
 ### Stage 2: Roof type variety
-- Add roof families (half-hip, steep gable, mansard, gambrel, lean-to, spire) and the occupancy table (2.2); per-vertex rise; building style selection.
-- Acceptance: 8 lone houses in a row show at least 4 distinct silhouettes; every roof type appears in the test scene at least once; continuity test passes with varied rise; a lean-to never appears without a taller wall; a spire only on lone vertices; no cracks at any seam (render an edge-seam debug view).
+- Add roof families (shoulder gable, perpendicular row gables, wide hall, tower cone with finial, half-hip, steep gable, mansard, gambrel, lean-to) and the occupancy table (2.2); per-vertex rise; building style selection. Priority order inside this stage, by study frequency: shoulder gable and perpendicular row gables first, tower cone second, wide hall third, rest last.
+- Acceptance: 8 lone houses in a row show at least 4 distinct silhouettes; a row of 4 houses on a bend shows a continuous curved ridge and perpendicular gables with chimneys at party walls; a 1-vertex tower of 4 floors gets a cone with finial and bands; no lone building has a flat roof; every roof type appears in the test scene at least once; continuity test passes with varied rise; a lean-to never appears without a taller wall; a spire only on lone vertices; no cracks at any seam (render an edge-seam debug view).
 - Screenshots: A (x8 variants), B, C, D, E.
 
 ### Stage 3: Shingle styles, ridge and edge, chimneys, dormers
@@ -412,22 +510,22 @@ Standard screenshot set (from the existing style-shots script): **A** lone house
 - Screenshots: close crop of each shingle style at street camera, E and F.
 
 ### Stage 4: Palettes and ensembles
-- Named palettes and pairing matrix (5.2), ensembles (5.3), per-floor wall families; move palette data to `src/config.ts`.
-- Acceptance: determinism test (same layout gives identical colours across two builds); neighbour rule test (no adjacent buildings with identical roof and wall); distribution test over 1000 random anchors lands within 15 percent of the weights; exclusions hold; harmony check by eye on E, F, G.
+- Named palettes and pairing matrix (5.2), ensembles and district hue bias (5.3), two-tone floors at 17 percent, dominant slate-blue roof family (5.1a); move palette data to `src/config.ts`.
+- Acceptance: determinism test (same layout gives identical colours across two builds); neighbour rule test (no adjacent buildings with identical roof and wall); distribution test over 1000 random anchors lands within 15 percent of the weights and shows at least 65 percent of buildings in a district with its dominant wall family; exclusions hold; harmony check by eye on E, F, G.
 - Screenshots: E (day), G (night), a table of 12 houses.
 
 ### Stage 5: Openings and density
-- Window catalogue (W1 to W12), door catalogue (D1 to D7, S2, S3), priority-based opening choice (6.3), blind-wall fillers.
+- Window catalogue (W1 to W13), door catalogue (D1 to D7, S2, S3) with round wall lamp and arched passage, plaster block tone, priority-based opening choice (6.3), blind-wall fillers. Baseline first: W1 dominant, regular rhythm, 2 to 3 windows per floor on 2-cell facades; rarer types second.
 - Acceptance: no exposed wall slot has zero features (test over 200 random towns); no window on blind walls; every door faces a sidewalk, every garage a street; each window type appears in the sample street; triangle budget holds (8.2 gate).
 - Screenshots: F (street level), close-ups of bay, arched, round, shuttered, porch, shop.
 
 ### Stage 6: Balconies, stairs, bridges, overhangs
-- Add-ons from 2.6 with their conditions, plus jettied townhouse floors.
+- Add-ons from 2.6 with their conditions (switchback stairs, arcade piece), plus jettied townhouse floors.
 - Acceptance: stair never starts over a door; balcony only with a free side; arch bridge only over a non-road gap and keeps the sidewalk clear (walkers' tests still pass); unit tests for each condition.
 - Screenshots: a 3-floor townhouse row with balconies; stair beside a terrace; arch bridge.
 
 ### Stage 7: Decoration pass and polish
-- Decor list and hooks (section 7), night glow integration, LOD of decor, performance gate.
+- Decor list and hooks (section 7), courtyard props (hedge, low stone wall, bench) [O study 29], night glow integration, LOD of decor, performance gate.
 - Acceptance: decor never overlaps openings or stairs; per-building budget respected; draw calls and triangles within limits; 60 fps check on the dense town; lit-window and lamp glow look fine in G.
 - Screenshots: E, F, G, plus a close-up of a decorated door.
 
@@ -437,6 +535,7 @@ Standard screenshot set (from the existing style-shots script): **A** lone house
 3. Is a gambrel or mansard acceptable stylistically next to the slate-cottage reference? Weights can drop to 0 in one config table.
 
 ## Sources
+- Visual study images: official Steam store screenshots via https://store.steampowered.com/api/appdetails?appids=1291340 (screenshots list), page https://store.steampowered.com/app/1291340/Townscaper/. Not stored in the repo.
 - How Townscaper works: a story four games in the making (Game Developer): https://www.gamedeveloper.com/game-platforms/how-townscaper-works-a-story-four-games-in-the-making
 - Using wave function collapse algorithm for dioramas (80.lv, Bad North talk summary): https://80.lv/articles/using-wave-function-collapse-algorithm-for-dioramas
 - Townscaper review (PC Gamer): https://www.pcgamer.com/townscaper-review
