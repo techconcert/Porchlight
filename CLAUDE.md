@@ -27,6 +27,11 @@ A small, cozy web town-builder: click/tap to build, Wave Function Collapse (WFC)
 
 M0 scaffold + grid + design guide; M1 build and WFC (roads, house variants, pop-in); M2 town data (graphs, homes, workplaces, clock); M3 pedestrians; M4 cars; M5 QA and polish (60fps on a mid-range laptop).
 
+## Street and facade rules (user, 2026-11-28)
+
+- Cars drive only on dark asphalt; pedestrians walk only on clearly raised sidewalks and cross only at marked crossings, rarely.
+- Doors face sidewalks only. Garage entrances face streets only. Windows only on walls facing open space (no windows on walls that face or touch another building).
+
 ## Design pillars
 
 - Mini and simple: readable behavior, small scale, no deep simulation.

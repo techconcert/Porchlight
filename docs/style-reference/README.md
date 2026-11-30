@@ -17,3 +17,11 @@ This is the bar for every polish milestone and for all building modules.
 - Roof and wall modules need real form detail (shingle rows, stones, beams), not flat panels.
 - Performance: use instancing or merged per-chunk meshes for shingles and stones, LODs for distant views, and baked AO in vertex colours. Keep the draw-call budget.
 - Decide at the first polish milestone whether modules are generated procedurally to this bar or authored in Blender and loaded as glTF.
+
+## Game icon (user, 2026-11-29): game-icon.jpg
+The official game icon, and a style target for the town as a whole.
+- **Ground:** lush, saturated grass green on a floating island with a dark soil and earth cross-section at the edge. This replaces the sand and olive meadow over time.
+- **Trees:** round, fluffy, layered canopies in two or three greens with brown trunks, scattered around and between houses.
+- **Home gardens:** small vegetable and flower plots with low wooden fences, crates, barrels and benches beside homes.
+- **Evening mood:** warm glowing street lanterns and lit windows; cozy and golden.
+- **Keep ours:** Porchlight's own asphalt roads and raised sidewalks stay. The icon's cobble lanes are not a target (user's call).
