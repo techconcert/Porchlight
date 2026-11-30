@@ -107,6 +107,7 @@ export const PALETTE = {
   debugRoad: 0xd9694f,
   debugWalk: 0x3f7f8a,
   debugPark: 0xffb86b,
+  danger: 0xc4543f,
   ui: 0x6b5b73,
   uiBg: 0xfff7ea,
 } as const;

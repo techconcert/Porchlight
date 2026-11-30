@@ -32,3 +32,19 @@ describe('occupancy', () => {
     expect(o.removeTop(inner)).toBe(false);
   });
 });
+
+describe('demolish (removeTop)', () => {
+  it('takes the top floor first, then the road; nothing left means no change', () => {
+    const g = buildGrid({ radius: GRID_RADIUS, seed: GRID_SEED, edge: LATTICE_EDGE, relaxIterations: RELAX_ITERATIONS });
+    const o = new Occupancy(g, 3), v = Array.from({ length: g.vertexCount }, (_, i) => i).find((i) => !g.boundary[i])!;
+    o.addHouse(v); o.addHouse(v);
+    expect(o.removeTop(v)).toBe(true);
+    expect(o.floors(v)).toBe(1);
+    expect(o.removeTop(v)).toBe(true);
+    expect(o.ground(v)).toBe(0);
+    o.addRoad(v);
+    expect(o.removeTop(v)).toBe(true);
+    expect(o.hasRoad(v)).toBe(false);
+    expect(o.removeTop(v)).toBe(false);
+  });
+});

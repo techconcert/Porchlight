@@ -1,0 +1,22 @@
+import type { Scene } from 'three';
+import { buildGrid, type Grid } from './grid/grid';
+import { Occupancy } from './grid/occupancy';
+import { Town } from './render/town';
+import { TownData } from './town/data';
+import { Pedestrians } from './town/walkers';
+import { Traffic } from './town/traffic';
+import { GRID_RADIUS, LATTICE_EDGE, MAX_FLOORS, RELAX_ITERATIONS } from './config';
+
+/** Everything that depends on the grid: grid, occupancy, renderer town, data graphs, cars and walkers. One per map. */
+export function createWorld(scene: Scene, seed: number, hour: number, first?: Grid) {
+  const grid = first ?? buildGrid({ radius: GRID_RADIUS, seed, edge: LATTICE_EDGE, relaxIterations: RELAX_ITERATIONS });
+  const occ = new Occupancy(grid, MAX_FLOORS);
+  const town = new Town(grid, occ, scene);
+  const data = new TownData(grid, occ, town);
+  const traffic = new Traffic(data);
+  const peds = new Pedestrians(data, grid.vertexCount, traffic);
+  peds.rebuild(hour);
+  town.setGarages(peds.garageHomes);
+  return { seed, grid, occ, town, data, traffic, peds, dispose: () => town.dispose() };
+}
+export type World = ReturnType<typeof createWorld>;

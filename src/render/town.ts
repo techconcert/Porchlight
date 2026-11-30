@@ -463,6 +463,16 @@ export class Town {
     }
   }
 
+  /** Remove every mesh from the scene and free geometries, material and texture. */
+  dispose(): void {
+    while (this.anims.length) this.endAnim(this.anims.length - 1);
+    for (const c of this.chunks) for (const m of [c.mesh, c.lod]) if (m) m.geometry.dispose();
+    this.group.removeFromParent();
+    this.group.clear();
+    this.material.dispose();
+    this.occTex.dispose();
+  }
+
   /** Advance animations (pop-in easeOutBack 220 ms, pop-out easeInQuad 120 ms) and rebuild dirty chunks. */
   update(now: number): void {
     for (let i = this.anims.length - 1; i >= 0; i--) {

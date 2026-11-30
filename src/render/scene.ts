@@ -12,7 +12,8 @@ import { daylight, newDaylight } from './daylight';
 const WATER_Y = -0.3;
 
 /** Grid space (x, y) maps to world (x, height, -y), so ccw quads stay ccw seen from above. */
-export function createScene(canvasParent: HTMLElement, grid: Grid) {
+export function createScene(canvasParent: HTMLElement, initial: Grid) {
+  let grid = initial;
   const extent = GRID_RADIUS * LATTICE_EDGE;
   const renderer = new WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -57,80 +58,85 @@ export function createScene(canvasParent: HTMLElement, grid: Grid) {
   water.position.y = WATER_Y;
   scene.add(water);
 
-  // Plinth: the grid as a meadow at y = 0, ringed by a sloping sand bank that dips under the water.
-  const pos: number[] = [], col: number[] = [];
-  const sand = new Color(PALETTE.sand), wet = new Color(PALETTE.sand).multiplyScalar(0.8);
+  // Plinth and grid lines depend on the grid: built by buildGround, replaced (and disposed) on reset.
+  let ground!: Mesh, gridLines!: LineSegments;
   const P = (v: number) => [grid.positions[v * 2]!, -grid.positions[v * 2 + 1]!] as const;
-  const meadowAt = (v: number) => meadowColor(P(v)[0], P(v)[1]);
-  const rim = new Map<number, Color>();
-  const next = new Map<number, number>();
-  for (let q = 0; q < grid.quadCount; q++) {
-    for (let e = 0; e < 4; e++) {
-      if (grid.neighbors[q * 4 + e] === -1) next.set(grid.quads[q * 4 + e]!, grid.quads[q * 4 + (e + 1) % 4]!);
-    }
-  }
-  for (const v of next.keys()) rim.set(v, meadowAt(v).lerp(sand, 0.6));
-  const tri = (a: number[], ca: Color, b: number[], cb: Color, d: number[], cd: Color) => {
-    // Wind every plinth triangle so it faces up.
-    const order = (b[2]! - a[2]!) * (d[0]! - a[0]!) - (b[0]! - a[0]!) * (d[2]! - a[2]!) >= 0 ? [[a, ca], [b, cb], [d, cd]] : [[a, ca], [d, cd], [b, cb]];
-    for (const [p, cc] of order as [number[], Color][]) { pos.push(...p); col.push(cc.r, cc.g, cc.b); }
-  };
-  for (let q = 0; q < grid.quadCount; q++) {
-    const v = [0, 1, 2, 3].map((k) => grid.quads[q * 4 + k]!);
-    const pt = v.map((i) => [P(i)[0], 0, P(i)[1]]);
-    const cc = v.map((i) => rim.get(i) ?? meadowAt(i));
-    tri(pt[0]!, cc[0]!, pt[1]!, cc[1]!, pt[2]!, cc[2]!);
-    tri(pt[0]!, cc[0]!, pt[2]!, cc[2]!, pt[3]!, cc[3]!);
-  }
-  const ring = (offset: number, y: number) => {
-    const m = new Map<number, number[]>();
-    for (const v of next.keys()) {
-      const [x, z] = P(v), r = Math.hypot(x, z) || 1;
-      m.set(v, [x + (x / r) * offset, y, z + (z / r) * offset]);
-    }
-    return m;
-  };
-  const r1 = ring(0.5, -0.08), r2 = ring(1.7, -0.55);
-  for (const [a, b] of next) {
-    const A = [P(a)[0], 0, P(a)[1]], B = [P(b)[0], 0, P(b)[1]];
-    const a1 = r1.get(a)!, b1 = r1.get(b)!, a2 = r2.get(a)!, b2 = r2.get(b)!;
-    tri(A, rim.get(a)!, B, rim.get(b)!, a1, sand);
-    tri(B, rim.get(b)!, b1, sand, a1, sand);
-    tri(a1, sand, b1, sand, a2, wet);
-    tri(b1, sand, b2, wet, a2, wet);
-  }
-  const plinthGeo = new BufferGeometry();
-  plinthGeo.setAttribute('position', new Float32BufferAttribute(pos, 3));
-  plinthGeo.setAttribute('color', new Float32BufferAttribute(col, 3));
-  plinthGeo.computeVertexNormals();
-  const ground = new Mesh(plinthGeo, new MeshLambertMaterial({ vertexColors: true }));
-  ground.receiveShadow = true;
-  scene.add(ground);
-
-  const lines: number[] = [];
-  for (let q = 0; q < grid.quadCount; q++) {
-    for (let e = 0; e < 4; e++) {
-      const n = grid.neighbors[q * 4 + e]!;
-      if (n !== -1 && n < q) continue; // draw shared edges once
-      const a = grid.quads[q * 4 + e]!, b = grid.quads[q * 4 + (e + 1) % 4]!;
-      lines.push(grid.positions[a * 2]!, 0.01, -grid.positions[a * 2 + 1]!, grid.positions[b * 2]!, 0.01, -grid.positions[b * 2 + 1]!);
-    }
-  }
-  const lineGeo = new BufferGeometry();
-  lineGeo.setAttribute('position', new Float32BufferAttribute(lines, 3));
-  const gridMat = new LineBasicMaterial({ color: PALETTE.gridLine, transparent: true, opacity: 0.6 });
   const gridBase = new Color(PALETTE.gridLine);
-  scene.add(new LineSegments(lineGeo, gridMat));
+  const gridMat = new LineBasicMaterial({ color: PALETTE.gridLine, transparent: true, opacity: 0.6 });
+  const groundMat = new MeshLambertMaterial({ vertexColors: true });
+  function buildGround() {
+    for (const o of [ground, gridLines]) if (o) { scene.remove(o); o.geometry.dispose(); }
+    const pos: number[] = [], col: number[] = [];
+    const sand = new Color(PALETTE.sand), wet = new Color(PALETTE.sand).multiplyScalar(0.8);
+    const meadowAt = (v: number) => meadowColor(P(v)[0], P(v)[1]);
+    const rim = new Map<number, Color>();
+    const next = new Map<number, number>();
+    for (let q = 0; q < grid.quadCount; q++) {
+      for (let e = 0; e < 4; e++) {
+        if (grid.neighbors[q * 4 + e] === -1) next.set(grid.quads[q * 4 + e]!, grid.quads[q * 4 + (e + 1) % 4]!);
+      }
+    }
+    for (const v of next.keys()) rim.set(v, meadowAt(v).lerp(sand, 0.6));
+    const tri = (a: number[], ca: Color, b: number[], cb: Color, d: number[], cd: Color) => {
+      // Wind every plinth triangle so it faces up.
+      const order = (b[2]! - a[2]!) * (d[0]! - a[0]!) - (b[0]! - a[0]!) * (d[2]! - a[2]!) >= 0 ? [[a, ca], [b, cb], [d, cd]] : [[a, ca], [d, cd], [b, cb]];
+      for (const [p, cc] of order as [number[], Color][]) { pos.push(...p); col.push(cc.r, cc.g, cc.b); }
+    };
+    for (let q = 0; q < grid.quadCount; q++) {
+      const v = [0, 1, 2, 3].map((k) => grid.quads[q * 4 + k]!);
+      const pt = v.map((i) => [P(i)[0], 0, P(i)[1]]);
+      const cc = v.map((i) => rim.get(i) ?? meadowAt(i));
+      tri(pt[0]!, cc[0]!, pt[1]!, cc[1]!, pt[2]!, cc[2]!);
+      tri(pt[0]!, cc[0]!, pt[2]!, cc[2]!, pt[3]!, cc[3]!);
+    }
+    const ring = (offset: number, y: number) => {
+      const m = new Map<number, number[]>();
+      for (const v of next.keys()) {
+        const [x, z] = P(v), r = Math.hypot(x, z) || 1;
+        m.set(v, [x + (x / r) * offset, y, z + (z / r) * offset]);
+      }
+      return m;
+    };
+    const r1 = ring(0.5, -0.08), r2 = ring(1.7, -0.55);
+    for (const [a, b] of next) {
+      const A = [P(a)[0], 0, P(a)[1]], B = [P(b)[0], 0, P(b)[1]];
+      const a1 = r1.get(a)!, b1 = r1.get(b)!, a2 = r2.get(a)!, b2 = r2.get(b)!;
+      tri(A, rim.get(a)!, B, rim.get(b)!, a1, sand);
+      tri(B, rim.get(b)!, b1, sand, a1, sand);
+      tri(a1, sand, b1, sand, a2, wet);
+      tri(b1, sand, b2, wet, a2, wet);
+    }
+    const plinthGeo = new BufferGeometry();
+    plinthGeo.setAttribute('position', new Float32BufferAttribute(pos, 3));
+    plinthGeo.setAttribute('color', new Float32BufferAttribute(col, 3));
+    plinthGeo.computeVertexNormals();
+    ground = new Mesh(plinthGeo, groundMat);
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    const lines: number[] = [];
+    for (let q = 0; q < grid.quadCount; q++) {
+      for (let e = 0; e < 4; e++) {
+        const n = grid.neighbors[q * 4 + e]!;
+        if (n !== -1 && n < q) continue; // draw shared edges once
+        const a = grid.quads[q * 4 + e]!, b = grid.quads[q * 4 + (e + 1) % 4]!;
+        lines.push(grid.positions[a * 2]!, 0.01, -grid.positions[a * 2 + 1]!, grid.positions[b * 2]!, 0.01, -grid.positions[b * 2 + 1]!);
+      }
+    }
+    const lineGeo = new BufferGeometry();
+    lineGeo.setAttribute('position', new Float32BufferAttribute(lines, 3));
+    gridLines = new LineSegments(lineGeo, gridMat);
+    scene.add(gridLines);
+  }
+  buildGround();
 
   // Hover highlight: the dual cell of a vertex (its share of each quad around it), up to 8 quads.
   const hoverGeo = new BufferGeometry();
   const hoverPos = new Float32BufferAttribute(new Float32Array(8 * 6 * 3), 3);
   hoverGeo.setAttribute('position', hoverPos);
   hoverGeo.setDrawRange(0, 0);
-  const hover = new Mesh(
-    hoverGeo,
-    new MeshBasicMaterial({ color: PALETTE.hover, transparent: true, opacity: 0.5, side: DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, fog: false }),
-  );
+  const hoverMat = new MeshBasicMaterial({ color: PALETTE.hover, transparent: true, opacity: 0.5, side: DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, fog: false });
+  const hover = new Mesh(hoverGeo, hoverMat);
   hover.frustumCulled = false;
   hover.renderOrder = 10;
   scene.add(hover);
@@ -156,7 +162,8 @@ export function createScene(canvasParent: HTMLElement, grid: Grid) {
 
   // Island radius, for framing.
   let islandR = 0;
-  for (let v = 0; v < grid.vertexCount; v++) islandR = Math.max(islandR, Math.hypot(grid.positions[v * 2]!, grid.positions[v * 2 + 1]!));
+  const measure = () => { islandR = 0; for (let v = 0; v < grid.vertexCount; v++) islandR = Math.max(islandR, Math.hypot(grid.positions[v * 2]!, grid.positions[v * 2 + 1]!)); };
+  measure();
 
   /**
    * Portrait screens: look down more steeply (the default grazing view wastes the screen on sky) and dolly so the
@@ -228,5 +235,16 @@ export function createScene(canvasParent: HTMLElement, grid: Grid) {
   }
   setTime(0);
 
-  return { renderer, scene, camera, controls, ground, setHover, setTime, followCamera: () => dome.position.copy(camera.position) };
+  /** Swap in a new grid (reset): rebuild the plinth and grid lines, free the old ones. */
+  function setGrid(g: Grid) {
+    grid = g;
+    measure();
+    buildGround();
+    hoverGeo.setDrawRange(0, 0);
+  }
+
+  /** Hover colour: Ember normally, Terracotta while demolishing. */
+  const setHoverColor = (demolish: boolean) => hoverMat.color.set(demolish ? PALETTE.danger : PALETTE.hover);
+
+  return { renderer, scene, camera, controls, get ground() { return ground; }, setGrid, setHoverColor, setHover, setTime, followCamera: () => dome.position.copy(camera.position) };
 }
