@@ -1,18 +1,19 @@
 # Porchlight design guidelines
 
-Owned by the Sonnet agent; reviewed by Opus. Original look: warm, calm, hand-made feeling. Never copy Townscaper's colours, shapes or assets.
+Owned by the Sonnet agent; reviewed by Opus. Original look: warm, calm, hand-made feeling. Never copy Townscaper's colours, shapes or assets. Every number here matches `src/config.ts` and the code as of 2026-11-30.
 
 ## Palette (named, hex)
 | Name | Hex | Use |
 |---|---|---|
 | Dawn Sky | #C4DDE0 | horizon colour, fog |
 | Sky Top | #A5C9D8 | zenith of the sky dome |
-| Lagoon | #A3D0D6 | calm water around the site |
+| Lagoon / Water | #A3D0D6 | water around the site and in rivers and lakes |
 | Meadow | #CBD6A4 | the bounded town site (top at y = 0) |
 | Sand | #F0DFBF | bank around the meadow, UI-neutral |
 | Grid Ink | #B4BE8E | meadow grid lines (60% opacity, subtle) |
 | Road | #8D8794 | road surface |
 | Sidewalk / Curb | #E6DAC6 / #D2C6B0 | strips where road meets house / empty |
+| Centre line | #F3DCA0 | road and bridge centre line |
 | Cream Trim | #F6ECD9 | zebra stripes, UI-neutral |
 | Plaster: Cream / Parchment / Ivory / Oat | #FFF3D6 / #FBEACB / #FFFAEA / #F6E4C0 | upper walls (per-vertex hash) |
 | Timber | #D99552 | orange-tan frames, posts, beams, fascia, awnings |
@@ -20,10 +21,13 @@ Owned by the Sonnet agent; reviewed by Opus. Original look: warm, calm, hand-mad
 | Glass | #8FC4DE | light-blue window glass |
 | Door / Garage / Rib / Iron | #9A6035 / #C58A4C / #E8B774 / #3C3A48 | oak door planks, garage planks, battens, straps and handles |
 | Shutter | #7D9A86 | shutters (sage, rare) |
-| Ember | #FFB86B | hover and selection highlight |
+| Ember | #FFB86B | hover highlight (Demolish tool uses Danger) |
+| Danger | #C4543F | Demolish hover, Reset armed state |
 | Slate Blue | #6C82BA / #6076B0 / #7A8EC4 | shingle roofs (one per building, by hash) |
 | Terracotta | #B5573F | chimney caps, small accents |
-| Slate Plum | #6B5B73 | UI, shadow tint |
+| Slate Plum / Paper | #6B5B73 / #FFF7EA | UI ink and UI background |
+| Awning | #D9694F | defined in the palette; shop awnings are drawn in Timber |
+| Bay | #B4ADB0 | parking bay lines |
 | Lamp Glow | #FFD98A | lit windows (night, emissive) |
 | Night Blue | #26304A | night sky |
 
@@ -34,7 +38,7 @@ Rules (style pass, 2026-11): cream plaster walls, slate-blue roofs, orange-tan t
 ## Lighting
 - One directional sun (warm white #FFF0D6), one hemisphere light (sky #FBE3C8 over ground #B9A58C). Tiny ambient only.
 - Soft shadows from the sun only; shadow map 2048, bias tuned, no per-object lights.
-- Day/night: rotate and re-tint the sun and hemisphere, swap sky to Night Blue; lit windows use Lamp Glow emissive, not real lights.
+- Day/night: keyframes in `SKY_KEYS` re-tint the sun, hemisphere, sky dome, fog and water; the moon takes the sun's place at night; lit windows use Lamp Glow emissive, not real lights.
 - Fog in the sky colour hides the ground edge.
 
 ## Outlines and edges
@@ -48,20 +52,19 @@ Parts are generated in code (`src/modules/kit.ts`, `roof.ts`, `walls.ts`), autho
 - **Walls**: ground floor has a cobble plinth up to the window sill (packed domed stones in two courses, dark mortar plane, ledge, octagonal corner stones); plaster panels with slight pillow and baked occlusion under the eaves; timber head beam per floor, one post per junction (octagonal at corners), knee braces; recessed framed mullioned windows (plain, shutters or stone sill), arched plank door with iron straps and a stone step, garage door 1.3 P tall in timber planks with battens, shopfront window and a timber awning built from non-overlapping slabs (no coplanar edges, so nothing z-fights).
 - **Chimney**: stone stack of domed cobbles with a terracotta cap, one per building (lowest roof-corner hash).
 - **LOD**: every render chunk keeps a detail mesh and a light copy; beyond `LOD_DISTANCE` the light copy draws (flat tiles with baked tone, plinth band, timber bands, flat window frames, door patch), so the town reads the same from far. Picking uses the light copy. The simplified roof matches the detail silhouette and colour.
-- Budgets: draw calls <= 150, visible triangles <= 300k; dense town (40 cars, 120 walkers) is about 250k triangles and 112 calls at the default far camera and street level.
+- Budgets: see Performance budget (dense town: 112 draw calls, about 234k triangles).
 
 ## Rounded edges (rule, user 2026-11-30)
-Nothing in the town has a sharp edge. Radii are tied to the person P = 0.25:
+Nothing in the town has a sharp edge; every new part follows this. Radii are tied to the person P = 0.25:
 - Tiles and stones: rounded outline with at least 0.04 P (1 cm) softening; stones are domes with baked dark rims.
 - Timber beams: chamfer 0.04 P on the front edges; corner posts and plinth corner stones are octagonal prisms (chamfer 0.09 to 0.1 P).
 - Roof edges: rounded tile corners, bevelled ridge and hip caps, fascia boards with chamfered edges.
 - Street: the outer curb of a bend or dead end is a quarter circle of radius half a grid edge (3.4 P) round the road vertex, tangent to the straight curbs at both edge midpoints; the sidewalk is a concentric ring of 1.2 P. Inner (concave) corners of a bend get a fillet of 0.6 x the sidewalk width (about 0.7 P). Walkers follow the middle of the curved sidewalk (the walking line is the quarter circle of radius SC); lanes, bays and crossings are unchanged (tested: door-to-door walks never touch asphalt, bays clear of lanes).
 
 ## Module footprints and variation
-- Footprints: 1x1, 2x1, 1x2, 2x2 (in quads). Larger shapes are made from these.
-- Every footprint has at least 3 variants (shape, roof, colour) by M1; more for 1x1.
-- Variant choice is deterministic from cell position (stable, never flickers on neighbour edits); priority-based selection, not weighted random.
-- Every module has no dead ends: a valid neighbour exists on every side, or a local repair rule.
+- The implemented unit is the (quad, level) cell with 4 corner states; shapes such as 2x1 or 2x2 emerge from merged corners, not from separate footprint modules. The variation plan (shape vocabulary, openings, roofing, palettes) is in docs/specs/house-variation.md.
+- Variant choice is deterministic from a hash of the cell (stable, never flickers on neighbour edits), never from neighbours.
+- No dead ends: all 3^4 corner states map onto the canonical patterns (tested), so every edit has a valid result.
 - Decoration (flowers, lamps, chimneys, flags) is a separate pass from structure.
 
 ## Animation feel
@@ -71,18 +74,20 @@ Nothing in the town has a sharp edge. Radii are tied to the person P = 0.25:
 - Nothing animates faster than 100 ms or loops loudly; motion is calm.
 
 ## UX rules
-- No fail states, no score, no timers. Every action is reversible (right-click / long-press removes).
+- No fail states, no score, no timers. Every action is reversible (right-click / long-press removes, or the Demolish tool).
 - Life never blocks building: cars and pedestrians yield to or re-route around edits, never refuse a build.
-- Input: click or tap to add, right-click or long-press to remove, drag to orbit, two-finger or right-drag to pan, wheel or pinch to zoom.
-- Hover highlight shows exactly what a click will change. Touch targets are whole quads.
-- Camera is clamped so the player cannot get lost: polar angle limited, pan limited to the grid, zoom limited.
+- Input: tools House 1, Road 2, Shop 3, River 4, Demolish 5 (bottom-centre toolbar, keys, clock beside it). Click or tap builds; right-click or long-press (500 ms) removes the top floor, road or river whatever the tool; drag orbits; right-drag or two-finger drag pans; wheel or pinch zooms; G toggles the debug overlay.
+- Hover highlight shows exactly what a click will change: Ember for building, Danger red for Demolish, and nothing where the tool cannot apply (Road and River only on unbuilt ground; Demolish only on something removable). Touch targets are whole dual cells (a vertex's share of every quad around it).
+- **Demolish tool**: a normal tool button with a red tint; a click removes the top floor, else the road, else the river tile, exactly like right-click. It exists so touch users need not long-press.
+- **Reset map** (top right): destructive, so two taps. The first arms it ("Sure? Tap again", Danger tint), a second tap within 3 s clears the town, builds a new random grid, resets the clock to 10:00 at 1x; otherwise it disarms itself. The old world is disposed first (no leaks).
+- Camera is clamped so the player cannot get lost: polar angle limited (never below the horizon), zoom limited (min 5, max 3x the island extent), damped orbit.
 
 ## Performance budget
 - Target 60 fps on a mid-range laptop (integrated GPU), 1080p, pixel ratio capped at 2.
-- Draw calls <= 150 in a full town; triangles <= 300k visible.
-- Use InstancedMesh per module variant and material; merge static structure per region once M1 lands (placeholder prism-per-block is M0 only).
-- One shadow-casting light, one shadow map. No per-frame allocations in hot loops; dispose geometry on removal.
-- Grid size cap is fixed (about 400-800 quads); MAX_FLOORS is one config value and must work up to 10.
+- Budgets: draw calls <= 150, visible triangles <= 300k. Current, measured by `npm run shots:style 1 dense` at the default far camera and street level with the dense town (40 cars, 120 walkers): 112 draw calls, about 234k triangles.
+- Town structure is merged per 7-unit chunk (`CHUNK_SIZE`), one mesh and one material with vertex colours; cars and walkers are InstancedMeshes (two car meshes, one walker mesh, with shadow passes). Only dirty chunks rebuild; LOD swaps in the light copy beyond `LOD_DISTANCE` (13).
+- One shadow-casting light, one 2048 shadow map. Water and window glow are shader tweaks in the town material, not extra passes. Dispose geometry on removal and on reset.
+- Grid is fixed per map (hex radius 7, roughly 500-700 quads); MAX_FLOORS (3) is one config value and must work up to 10.
 
 ## Scale (M4.5)
 One person's height P is the unit; all values live in `src/config.ts` as ratios of P. P = 0.25 world units.
@@ -120,23 +125,23 @@ Why the grid is scaled: a street needs two lanes (2.04 P), two sidewalks (2.4 P)
 ## Town data and day cycle (M2)
 - Shop tool (key 3): a shop vertex stacks floors like a house; a connected building with any shop vertex is a workplace. Ground floor gets a wide shopfront and a timber awning. Bay lines use Bay (#B4ADB0), subtle on Road.
 - `src/town/`: buildings (connected components, one door each, capacity = filled cells capped at `BUILDING_CAPACITY_CAP`), road graph (nodes at road vertices, right-hand lanes at 25% of the half-width, parking bays on straight edges beside buildings), sidewalk graph (nodes at quad centres and road/non-road edge midpoints, crossings at intersections, door link only when the door opens onto a road), generic A* with a binary heap. Graphs rebuild at most once per frame after edits.
-- Day: 240 s per game day (`DAY_SECONDS`). Keyframes in `SKY_KEYS` drive sun/moon, hemisphere, sky dome, fog and water; the moon takes the sun's place at night. Windows glow Lamp Glow via a per-vertex threshold and one shader tweak (no extra draw calls): homes light after 18:20 and stay on to dawn, shops light at dusk, fade out from 20:00 and are dark by 21:00.
+- Day: 240 s per game day (`DAY_SECONDS`), starting at 10:00 (`START_HOUR`); the clock panel has pause, 1x and 4x. Keyframes in `SKY_KEYS` drive sun/moon, hemisphere, sky dome, fog and water; the moon takes the sun's place at night. Windows glow Lamp Glow via a per-vertex threshold and one shader tweak (no extra draw calls): homes light after 18:20 and stay on to dawn, shops light at dusk, fade out from 20:00 and are dark by 21:00.
 - Debug (key G): both graphs, bays, and a counts panel.
 
 ## Pedestrians (M3)
 - Residents = home capacity; each gets the nearest reachable workplace with a free job (door distance, lowest id), kept across edits while valid; no reachable job = stays home (`town/jobs.ts`). Schedule is a list of `{hour, place}` stops per resident (leave home 07:00-09:00, leave work 16:30-18:00, hash-staggered), so shop visits are just more stops.
-- Walking (`town/walkers.ts`): A* door to door on the sidewalk graph, route shifted 0.03 right of travel and corner-cut once; sidewalk nodes sit on the strip centreline (0.06 off the wall). 0.6 units/s at 1x (scaled by clock speed), no agent collision. Grow/shrink over 0.2 units at doors. After an edit every walker re-paths from where it stands; if the target is unreachable it fades out (0.4 s) and waits at home.
-- Figure (`render/peds.ts`): 92 triangles (hex torso, icosahedron head, box legs and arms), 0.36 tall; coat, trousers and skin from `PALETTE` by hash; one InstancedMesh (plus shadow pass), at most 120 visible; bob and limb swing in the vertex shader from a per-instance phase.
+- Walking (`town/walkers.ts`): A* door to door on the sidewalk graph, route shifted right of travel and corner-cut once. `WALK_SPEED` 0.8 units/s at 1x with +/-10% per person (scaled by clock speed), no agent collision. Grow/shrink at doors. After an edit every walker re-paths from where it stands; if the target is unreachable it fades out (0.4 s) and waits at home.
+- Figure (`render/peds.ts`): 92 triangles (hex torso, icosahedron head, box legs and arms), 0.36 tall; coat, trousers and skin from `PALETTE` by hash; one InstancedMesh (plus shadow pass), at most `MAX_VISIBLE_WALKERS` (120) visible; bob and limb swing in the vertex shader from a per-instance phase.
 - Home windows light at night only while a resident is home (occupancy texture indexed by building id; homes without residents always light).
-- Debug (G): walking / at work / at home counts and the route of one walker (random, kept until it arrives). Overlay is depth-tested, drawn 0.1 above the ground.
+- Debug (G): walking / at work / at home counts and the route of one walker (random, kept until it arrives). Overlay is depth-tested, drawn just above the ground.
 
 ## Streets, cars and traffic (M4)
 - Street section (sizes now follow the Scale section): sidewalk strip `SIDEWALK_W` = 1.2 P as a fraction of the quad edge (raised 0.07 over the 0.02 asphalt, curb step visible), asphalt in between. Cars only on asphalt, pedestrians only on sidewalks; pedestrians cross only on zebra crossings (cream stripes, `PALETTE.trim`) which exist where the walk graph has a crossing edge (every intersection leg, and across full-road quads). Crossing edges cost 8x their length in A*, so people cross only when the destination needs it.
-- Walking line = the middle of the strip (edge nodes at 0.4 of the edge from the road vertex, quad nodes where a quad's strips meet), shifted 0.025 right of travel; a test samples door-to-door routes and requires zero points on asphalt outside crossings.
-- Lanes: right-hand, centre at 0.19 of the road half-width. Bays are asphalt between the lane and the sidewalk: centre = side asphalt edge minus half a car, only on straight edges (both ends degree 2, at least 0.6 long) with a building beside and wide enough that the parked footprint stays clear of both lane lines (tested). One bay per eligible side. Painted with 3 lines (`PALETTE.bay`).
-- Cars: 0.11 wide, 0.24 long (hatchback 0.165 high, van 0.225), original low-poly (about 150 triangles each), body colour from `PALETTE.cars` by hash, dark glass and wheels, head and tail lights emissive at dusk and night (`uNight`, no real lights). Two InstancedMeshes (hatchback, van), at most 40 cars.
+- Walking line = the middle of the strip, shifted to the right of travel (`OFFSET` in `town/walkers.ts`); a test samples door-to-door routes and requires zero points on asphalt outside crossings.
+- Lanes: right-hand, lane centre half a lane width (`LANE_W / 2`) from the road centre line. Bays are asphalt between the lane and the sidewalk: centre = side asphalt edge minus half a car, only on straight edges (both ends degree 2, at least 0.6 long) with a building beside and wide enough that the parked footprint stays clear of both lane lines (tested). One bay per eligible side. Painted with 3 lines (`PALETTE.bay`).
+- Cars: sizes from the Scale section (hatchback 2.0 P long, 0.85 P wide, 0.7 P high; van 2.3 P long, 0.95 P high), original low-poly, body colour from `PALETTE.cars` by hash, dark glass and wheels, head and tail lights emissive at dusk and night (`uNight`, no real lights). Two InstancedMeshes (hatchback, van), at most `MAX_CARS` (40) cars.
 - Households are 2 residents of a home; one household in 3 owns a car (hash), driven by its first resident with a job; car id = driver key. The driver walks to the car's bay, drives to the free bay nearest the workplace (within 3 units, else walks the whole way), parks and walks in; reverse in the evening.
-- Rules v1 (`town/traffic.ts`): right lane; all-way stop at every intersection (stop line 0.62 before the node, 0.7 s at the line, one car in the junction box, earliest arrival first, earliest waiting car goes after 6 s whatever the box says); yield to pedestrians on crossings (they are obstacles in the look-ahead and block the box); following gap of one car length plus 0.12; park only in bays. Speeds: cruise 1.3, turns 0.7, u-turns 0.45, acceleration 1.0, braking 1.8 (units/s at 1x).
+- Rules v1 (`town/traffic.ts`): right lane; all-way stop at every intersection (stop line up to 0.9 before the node, 0.7 s at the line, one car in the junction box, earliest arrival first, earliest waiting car goes after 6 s whatever the box says); yield to pedestrians on crossings (they are obstacles in the look-ahead and block the box); following gap of one car length plus 0.2; park only in bays or garages. Speeds: cruise 1.8, turns 1.0, u-turns 0.65, acceleration 1.4, braking 2.6 (units/s at 1x). Constants live at the top of `town/traffic.ts`.
 - Edits: a car whose road ahead is removed re-paths from where it stands; with no route it fades and the driver walks home. A house placed on a parked car's bay makes it fade and relocate to the nearest free bay. Nothing blocks building.
 
 ## Rivers, lakes and bridges
@@ -147,3 +152,11 @@ Why the grid is scaled: a street needs two lanes (2.04 P), two sidewalks (2.4 P)
 - **Bridge**: a road on a river vertex. The deck rises to `DECK_H` (0.18) over the vertex and ramps along the road to 0 at the neighbouring land road (`liftAt`, road corners only, so cells always agree). Deck: asphalt with centre line, sidewalks, 0.035 stone parapet 0.05 high, 0.07 slab with underside, stone fascia with an elliptical arch per vertex (crown over the vertex, springing at the water between vertices and at the banks).
 - Agents follow the same height (`makeHeightAt`; routes carry per-point heights). No zebra crossings or parking bays on or next to a bridge.
 - Rules: houses cannot be built on water; doors and garages face land-road sidewalks only (never water or a deck); walkers and cars cross water only on bridges (graphs are built from road vertices, a river vertex is never a node).
+
+## Direction from the visual study
+Issue #6: eight official Townscaper store screenshots were studied (outside the repo, not stored here); principles only, never shapes or colours. Full findings (32 observations, tagged observed, decision or inference) are in section 0A of docs/specs/house-variation.md, and the staged plan is its section 9. In short:
+- Variety is structural at the silhouette scale (gable runs with ridges across the street, hip towers with finials, shoulders and chimneys at gable ends); detail variation (window type, shingle style) is deliberately low.
+- A lower part beside a taller one never slopes up into it: it is a flat terrace with a thin iron rail and a rounded coping band, and the tall wall stands out of the deck. Flat roofs only occur as terraces, never on a lone house (issue #8).
+- Windows: one small family with a restrained rhythm (2 to 3 per floor per street facade on wide rows), aligned floor to floor; door plus a window and a wall lamp at the ground floor; diamond window in about half of the gables.
+- Colour is clustered by street or district, one roof family per town (ours stays slate blue), some two-tone floors and pale civic buildings; trim stays one neutral.
+- Props at ground level (bushes, benches, fences, courtyards) carry detail instead of window furniture.

@@ -4,6 +4,14 @@ Reference images: ref-01-cottage-kit.png, ref-02-cottage-kit.png. They are third
 
 This is the bar for every polish milestone and for all building modules.
 
+## Files in this folder
+- `ref-01-cottage-kit.png`: user reference, a kit of stylized cottages (slate shingles, cobble plinths, timber framing).
+- `ref-02-cottage-kit.png`: user reference, a second sheet of the same cottage kit (more roof and porch variants).
+- `game-icon.jpg`: the official game icon, a style target for the town as a whole (see below).
+- `issue-sloped-low-roof.png`: screenshot of issue #8, a lower roof sloping up into a taller part; the intended fix is a flat terrace (spec section 2.3).
+
+For how a mature town-builder gets variety from simple parts, see the visual study in docs/specs/house-variation.md, section 0A. Those Townscaper screenshots were studied outside the repo and are not stored here.
+
 ## What the references show
 - **Kit of parts:** each house is assembled from reusable parts (walls, timber frames, roof sheets, dormers, porches, chimneys). Six distinct houses come from the same kit. This matches our modular WFC approach.
 - **Roofs:** individual chunky shingles in slate blue with slight per-tile variation in tone, size and angle. Rooflines sag and curve gently, eaves flare, and ridges are irregular. Hip, gable and steep A-frame shapes, plus small gabled dormers.

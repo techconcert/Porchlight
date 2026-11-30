@@ -1,17 +1,57 @@
 # Porchlight
 
-A small, cozy web town-builder (TypeScript + Three.js + Vite). See `CLAUDE.md` for decisions and milestones, `docs/design-guidelines.md` for art and UX rules.
+A small, cozy web town-builder. Click or tap to build; Wave Function Collapse-style corner matching picks the models that connect, and the town comes alive: homes, shops, cars and pedestrians with daily routines. Original art and design (TypeScript, Three.js, Vite). Desktop browser first, touch-friendly.
 
-M0 status: irregular relaxed quad grid, stackable placeholder blocks, orbit/pan/zoom camera.
+## Requirements
+Node.js 20.19 or newer (22.12+ also works; Vite 8 requirement), npm, and a modern desktop browser with WebGL 2. `npm run shots` and `npm run shots:style` also need Google Chrome installed (they drive it through playwright-core; no browser is downloaded).
 
-## Scripts
-- `npm run dev` start the dev server
-- `npm run build` typecheck and build to `dist/`
-- `npm run typecheck`
-- `npm test` run Vitest
+## Run
+```
+npm install
+npm run dev          # Vite dev server, http://localhost:5173
+npm test             # Vitest unit tests
+npm run build        # typecheck, then production build to dist/
+npm run typecheck    # tsc --noEmit only
+npm run shots        # browser run: builds a village, writes docs/screenshots/, prints renderer stats
+npm run shots:style  # style screenshots: node e2e/style-shots.mjs <N> [dense]
+```
 
 ## Controls
-Click/tap: add a block. Right-click or long-press: remove the top block. Drag: orbit. Right-drag or two fingers: pan. Wheel/pinch: zoom.
+| Input | Action |
+|---|---|
+| Toolbar or keys 1 to 5 | House (1), Road (2), Shop (3), River (4), Demolish (5) |
+| Click or tap | Build with the current tool on the hovered vertex; Demolish removes the top floor, road or river there |
+| Right-click or long-press | Remove (top floor, road or river), whatever the tool |
+| Drag | Orbit |
+| Right-drag, or two-finger drag | Pan |
+| Scroll, or pinch | Zoom |
+| Clock: pause, 1x, 4x | Game speed; one game day is 240 s at 1x, the town starts at 10:00 |
+| G | Debug overlay: road and sidewalk graphs, parking spots, counts of walkers and cars |
+| Reset map | Top right; the first tap asks "Sure? Tap again", a second tap within 3 s clears the town and builds a new random grid |
 
-## Layout
-`src/grid` pure grid and height data (no Three.js), `src/render` scene and blocks, `src/input` pointer handling, `src/config.ts` all tunables (including `MAX_FLOORS`).
+## How the living world starts
+Place a few houses beside a road, then at least one shop (a building with any shop vertex is a workplace). A house gets a door only on a wall that faces a sidewalk (a road vertex across it); a building with no road frontage has no door and cannot be reached. Each home's residents are given the nearest reachable workplace with a free job. They leave home around 07:00 to 09:00 and leave work around 16:30 to 18:00 (staggered per person) and walk door to door on the sidewalks, crossing the street only at zebra crossings. One household in three owns a car (a home with a long enough straight road edge also gets a garage); it parks in marked curb bays or its garage. Without a reachable job, residents stay home. Rivers need bridges (a road on a river vertex) to be crossed. Nothing ever blocks building; people and cars re-route around edits.
+
+## Project structure
+```
+src/
+  config.ts        every tunable: scale bible, palette, MAX_FLOORS, day length
+  world.ts         one world per map: grid, occupancy, renderer town, data graphs, cars, walkers
+  main.ts          wiring: scene, tools, pointer input, animation loop
+  grid/            irregular relaxed quad grid, occupancy, picking (no Three.js)
+  modules/         procedural kit: corner-pattern selection, walls, roofs, ground, parts
+  render/          scene, merged town chunks, cars, pedestrians, daylight, overlays
+  town/            buildings, road and sidewalk graphs, jobs, walkers, traffic, A*
+  input/           pointer input (click, long-press, hover)
+  ui/              toolbar, Reset button, clock panel
+  sim/             game clock
+e2e/               browser screenshot scripts
+docs/              design-guidelines.md, BACKLOG.md, specs/, style-reference/, research/,
+                   status/ (agent progress logs), qa/ and screenshots/ (generated images)
+```
+
+## More
+- Art and UX rules: [docs/design-guidelines.md](docs/design-guidelines.md)
+- House variation spec and Townscaper visual study: [docs/specs/house-variation.md](docs/specs/house-variation.md)
+- Backlog and open work: [docs/BACKLOG.md](docs/BACKLOG.md), issues at https://github.com/techconcert/Porchlight/issues
+- Project decisions and milestones: [CLAUDE.md](CLAUDE.md)
