@@ -75,15 +75,55 @@ describe('road graph matches occupancy', () => {
 });
 
 describe('buildings', () => {
-  it('derives components, kinds and capacity', () => {
-    const a = ring[0]!, far = grid.boundary.findIndex((b, v) => !b && !nbrs[v]!.includes(centre) && v !== centre && !ring.some((r) => nbrs[r]!.includes(v)) && v !== a);
+  const far = grid.boundary.findIndex((b, v) => !b && !nbrs[v]!.includes(centre) && v !== centre && !ring.some((r) => nbrs[r]!.includes(v)));
+  it('derives units, kinds and capacity per cell', () => {
+    const a = ring[0]!;
     const t = town([], [[a, 2], [centre, 1], [far, 1]], [ring[1]!]);
-    expect(t.buildings.length).toBe(2);
-    const big = t.buildings.find((b) => b.vertices.includes(a))!;
-    expect(big.kind).toBe('workplace'); // shop vertex joins the stack
-    expect(big.cells).toBe(2 + 1 + 1);
-    expect(big.capacity).toBe(4);
+    expect(t.buildings.length).toBe(3);
+    const home = t.buildings.find((b) => b.vertices.includes(a))!;
+    expect(home.kind).toBe('home'); // a shop next to the block never turns it into shops
+    expect(home.cells).toBe(2 + 1);
+    expect(home.capacity).toBe(3);
+    const shop = t.buildings.find((b) => b.kind === 'workplace')!;
+    expect(shop.vertices).toEqual([ring[1]!]);
+    expect(shop.capacity).toBe(1);
     expect(t.buildings.find((b) => b.vertices.includes(far))!.kind).toBe('home');
+  });
+  it('a block of 4 houses plus 1 shop vertex gives exactly 1 shop unit, the rest homes', () => {
+    const t = town([], [[ring[0]!], [ring[1]!], [ring[2]!], [centre]], [ring[3]!]);
+    expect(t.buildings.filter((b) => b.kind === 'workplace').length).toBe(1);
+    expect(t.buildings.filter((b) => b.kind === 'home').length).toBe(1);
+    expect(t.buildings.find((b) => b.kind === 'home')!.cells).toBe(4);
+    // Shopfronts only on shop cells: the occupancy flags the cell of the shop vertex alone.
+    expect([ring[0]!, ring[1]!, ring[2]!, centre].some((v) => t.occ.isShopCell(v, 0))).toBe(false);
+    expect(t.occ.isShopCell(ring[3]!, 0)).toBe(true);
+  });
+  it('a shop on the 2nd storey of a house leaves the ground floor a home', () => {
+    const occ = new Occupancy(grid, 3);
+    occ.addRoad(ring[1]!);
+    occ.addHouse(ring[0]!);
+    occ.addHouse(ring[0]!, true);
+    expect(occ.isShopCell(ring[0]!, 0)).toBe(false);
+    expect(occ.isShopCell(ring[0]!, 1)).toBe(true);
+    const { buildings, unit } = deriveBuildings(grid, occ, nbrs);
+    expect(buildings.map((b) => b.kind).sort()).toEqual(['home', 'workplace']);
+    const V = grid.vertexCount;
+    expect(buildings.find((b) => b.id === unit[ring[0]!])!.kind).toBe('home');
+    expect(buildings.find((b) => b.id === unit[V + ring[0]!])!.kind).toBe('workplace');
+    // Jobs and residents are counted per cell kind.
+    expect(buildings.filter((b) => b.kind === 'home').reduce((n, b) => n + b.capacity, 0)).toBe(1);
+    expect(buildings.filter((b) => b.kind === 'workplace').reduce((n, b) => n + b.capacity, 0)).toBe(1);
+  });
+  it('an upper-floor shop shares the door of the unit below it', () => {
+    const occ = new Occupancy(grid, 3), road = ring[1]!;
+    occ.addRoad(road);
+    const house = nbrs[road]!.find((n) => interior(n) && !occ.hasRoad(n))!;
+    occ.addHouse(house);
+    occ.addHouse(house, true);
+    const { buildings } = deriveBuildings(grid, occ, nbrs);
+    const [home, shop] = [buildings.find((b) => b.kind === 'home')!, buildings.find((b) => b.kind === 'workplace')!];
+    expect(home.door).not.toBeNull();
+    expect(shop.door).toEqual(home.door);
   });
 });
 

@@ -24,40 +24,62 @@ export interface Garage extends Door {
 /** Shortest road edge a garage may face: room to pull in and out between the junction stop line and the door. */
 const GARAGE_MIN_EDGE = 1.2;
 
+/**
+ * A unit: a connected group of same-kind cells (vertex x level). A block of houses with one shop on top holds a home unit and a
+ * shop unit. Residents come from home units, jobs from workplace units.
+ */
 export interface Building {
-  /** Lowest vertex id of the building. */
+  /** Lowest cell index (level * vertexCount + vertex) of the unit; equals the vertex id for a unit that reaches the ground. */
   id: number;
   kind: 'home' | 'workplace';
+  /** Distinct vertices of the unit's cells. */
   vertices: number[];
   floors: number;
-  /** Filled (vertex, level) cells. */
+  /** Filled (vertex, level) cells of this unit. */
   cells: number;
   /** Residents (home) or jobs (workplace). */
   capacity: number;
-  /** The one front door; only on a ground wall facing a sidewalk (a road vertex across it). None: not reachable on foot. */
+  /** The one front door; only on a ground wall facing a sidewalk (a road vertex across it). A unit that does not reach the ground shares the door of the unit under its lowest cell. None: not reachable on foot. */
   door: Door | null;
   /** The garage door, a different wall from the door (homes only); drawn when the household owns a car. */
   garage: Garage | null;
 }
 
 /**
- * Buildings are connected components of filled vertices (edge-adjacent). A component with any
- * shop vertex is a workplace. The door is one ground wall facing a sidewalk (a road vertex across it); a building with none has no door.
- * `id[v]` is the building id of vertex v, or -1.
+ * Kind is per cell: a cell is a shop or a house by what was placed there. Units are connected groups of same-kind cells
+ * (edge-adjacent at one level, or stacked). Roofs, terraces and the visual building stay per connected block of vertices:
+ * `id[v]` is the block id (lowest vertex id) of vertex v, or -1; `unit[level * V + v]` is the unit id of a cell, or -1.
+ * The door is one ground wall facing a sidewalk (a road vertex across it).
  */
-export function deriveBuildings(grid: Grid, occ: Occupancy, nbrs: number[][]): { buildings: Building[]; id: Int32Array } {
-  const V = grid.vertexCount, id = new Int32Array(V).fill(-1), buildings: Building[] = [];
+export function deriveBuildings(grid: Grid, occ: Occupancy, nbrs: number[][]): { buildings: Building[]; id: Int32Array; unit: Int32Array } {
+  const V = grid.vertexCount, id = new Int32Array(V).fill(-1), unit = new Int32Array(V * occ.maxFloors).fill(-1), buildings: Building[] = [];
   for (let s = 0; s < V; s++) {
     if (occ.floors(s) === 0 || id[s]! >= 0) continue;
     const list = [s];
     id[s] = s;
     for (let i = 0; i < list.length; i++) for (const n of nbrs[list[i]!]!) if (occ.floors(n) > 0 && id[n]! < 0) { id[n] = s; list.push(n); }
-    let cells = 0, best = Infinity, bestG = Infinity, door: Door | null = null, garage: Garage | null = null;
-    const P = grid.positions, home = !list.some((v) => occ.isShop(v));
+  }
+  const P = grid.positions, byId = new Map<number, Building>();
+  const shop = (c: number) => occ.isShopCell(c % V, Math.floor(c / V));
+  for (let c0 = 0; c0 < unit.length; c0++) {
+    const v0 = c0 % V, l0 = Math.floor(c0 / V);
+    if (l0 >= occ.floors(v0) || unit[c0]! >= 0) continue;
+    const cells = [c0], kindShop = shop(c0);
+    unit[c0] = c0;
+    for (let i = 0; i < cells.length; i++) {
+      const v = cells[i]! % V, l = Math.floor(cells[i]! / V);
+      const next = [...nbrs[v]!.map((n) => l * V + n), (l - 1) * V + v, (l + 1) * V + v];
+      for (const c of next) {
+        if (c < 0 || c >= unit.length || Math.floor(c / V) >= occ.floors(c % V) || unit[c]! >= 0 || shop(c) !== kindShop) continue;
+        unit[c] = c0;
+        cells.push(c);
+      }
+    }
+    const list = [...new Set(cells.map((c) => c % V))], ground = cells.filter((c) => c < V).map((c) => c % V), home = !kindShop;
+    let best = Infinity, bestG = Infinity, door: Door | null = null, garage: Garage | null = null;
     // Every ground wall facing a land road vertex faces its sidewalk strip (never water, never a bridge deck): candidates for the door, and (on a road edge) for the garage.
     const cands: { q: number; v: number; n: number; k: number }[] = [];
-    for (const v of list) {
-      cells += occ.floors(v);
+    for (const v of ground) {
       for (const q of grid.vertexQuads[v]!) {
         const k = [0, 1, 2, 3].find((i) => grid.quads[q * 4 + i] === v)!;
         for (const n of [grid.quads[q * 4 + (k + 1) % 4]!, grid.quads[q * 4 + (k + 3) % 4]!]) if (occ.isLandRoad(n)) cands.push({ q, v, n, k });
@@ -68,6 +90,8 @@ export function deriveBuildings(grid: Grid, occ: Occupancy, nbrs: number[][]): {
       return { q, v, n, x: (cx + (P[v * 2]! + P[n * 2]!) / 2) / 2, y: (cy + (P[v * 2 + 1]! + P[n * 2 + 1]!) / 2) / 2 };
     };
     for (const c of cands) { const score = hash(c.q * 8 + c.k, c.n); if (score < best) { best = score; door = spot(c); } }
+    // No ground wall of its own (an upper-floor unit): share the door of the unit under the lowest cell (ids ascend, so it is already built).
+    if (!ground.length) door = byId.get(unit[c0 - V]!)?.door ?? null;
     if (home) for (const c of cands) {
       const x = grid.quads[c.q * 4 + (c.k + 2) % 4]!;
       if (!occ.isLandRoad(x) || (door!.q === c.q && door!.v === c.v && door!.n === c.n)) continue;
@@ -80,12 +104,11 @@ export function deriveBuildings(grid: Grid, occ: Occupancy, nbrs: number[][]): {
       const ox = P[c.n * 2]! - P[c.v * 2]!, oy = P[c.n * 2 + 1]! - P[c.v * 2 + 1]!, ol = Math.hypot(ox, oy);
       garage = { ...spot(c), from: x, to: c.n, ox: ox / ol, oy: oy / ol };
     }
-    buildings.push({
-      id: s, kind: home ? 'home' : 'workplace', vertices: list,
-      floors: Math.max(...list.map((v) => occ.floors(v))), cells, capacity: Math.min(cells, BUILDING_CAPACITY_CAP), door, garage,
-    });
+    const b: Building = { id: c0, kind: home ? 'home' : 'workplace', vertices: list, floors: Math.max(...cells.map((c) => Math.floor(c / V))) + 1, cells: cells.length, capacity: Math.min(cells.length, BUILDING_CAPACITY_CAP), door, garage };
+    buildings.push(b);
+    byId.set(c0, b);
   }
-  return { buildings, id };
+  return { buildings, id, unit };
 }
 
 /**

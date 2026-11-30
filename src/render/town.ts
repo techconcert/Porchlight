@@ -58,7 +58,9 @@ export class Town {
   /** Derived buildings; `version` counts rebuilds so the data layer knows when to refresh its graphs. */
   buildings: Building[] = [];
   version = 0;
-  private workplace = new Uint8Array(0);
+  /** Shop flag and unit id per cell (level * V + vertex), to know which cells to rebuild when an edit changes them. */
+  private shopCell = new Uint8Array(0);
+  private unit: Int32Array = new Int32Array(0);
   /** Cell (quad * slots + slot) -> vertex carrying the building's one chimney / edge (owner * V + other) holding its one door. */
   private chimneys = new Map<number, number>();
   private doors = new Map<number, number>();
@@ -71,12 +73,12 @@ export class Town {
 
   constructor(private readonly grid: Grid, private readonly occ: Occupancy, scene: Scene) {
     scene.add(this.group);
-    this.occTex = new DataTexture(new Uint8Array(grid.vertexCount).fill(255), grid.vertexCount, 1, RedFormat);
+    this.occTex = new DataTexture(new Uint8Array(grid.vertexCount * occ.maxFloors).fill(255), grid.vertexCount * occ.maxFloors, 1, RedFormat);
     this.occTex.unpackAlignment = 1;
     this.occTex.minFilter = this.occTex.magFilter = NearestFilter;
     this.occTex.needsUpdate = true;
     this.glow.uOcc.value = this.occTex;
-    this.glow.uOccN.value = grid.vertexCount;
+    this.glow.uOccN.value = grid.vertexCount * occ.maxFloors;
     // Lit windows: emissive Lamp Glow on glass whose per-window threshold is below the current level.
     this.material.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, this.glow);
@@ -112,7 +114,8 @@ export class Town {
     this.vertexNeighbors = vertexNeighbors(grid);
     this.ring = angularRing(grid.positions, this.vertexNeighbors);
     this.roofs_ = makeRoofs(this.ring, (v) => occ.floors(v), undefined, (v) => occ.hasRoad(v));
-    this.workplace = new Uint8Array(grid.vertexCount);
+    this.shopCell = new Uint8Array(grid.vertexCount * occ.maxFloors);
+    this.unit = new Int32Array(grid.vertexCount * occ.maxFloors).fill(-1);
     this.comp = new Int32Array(grid.vertexCount).fill(-1);
   }
 
@@ -137,7 +140,7 @@ export class Town {
 
   /** Per building id, 1 if its windows may light at night (see Pedestrians.occupied). */
   setHomeOccupied(flags: Uint8Array): void {
-    (this.occTex.image.data as Uint8Array).set(flags.subarray(0, this.grid.vertexCount).map((f) => f * 255));
+    (this.occTex.image.data as Uint8Array).set(flags.subarray(0, this.grid.vertexCount * this.occ.maxFloors).map((f) => f * 255));
     this.occTex.needsUpdate = true;
   }
 
@@ -153,15 +156,19 @@ export class Town {
     const { grid, occ } = this;
     const V = grid.vertexCount;
     this.roofs_.reset();
-    const { buildings, id: comp } = deriveBuildings(grid, occ, this.vertexNeighbors);
-    const work = new Uint8Array(V);
+    const { buildings, id: comp, unit } = deriveBuildings(grid, occ, this.vertexNeighbors);
+    // Roofs, chimneys and colour stay per connected block of vertices; kind and doors are per unit (see town/buildings.ts).
+    const blocks = new Map<number, number[]>();
+    for (let v = 0; v < V; v++) if (comp[v]! >= 0) (blocks.get(comp[v]!) ?? blocks.set(comp[v]!, []).get(comp[v]!)!).push(v);
+    const shopCell = new Uint8Array(V * occ.maxFloors);
+    for (let l = 0; l < occ.maxFloors; l++) for (let v = 0; v < V; v++) if (l < occ.floors(v) && occ.isShopCell(v, l)) shopCell[l * V + v] = 1;
     const chimneys = new Map<number, number>(), doors = new Map<number, number>();
     const slots = this.slots;
-    for (const b of buildings) {
+    for (const bv of blocks.values()) {
       // Chimney (value: vertex * 4 + mode, mode 0 slope, 1 party wall, 2 shoulder, 3 finial of a tower cone): special roofs place their own; otherwise the roof corner with the lowest hash.
       let special = false;
       const put = (v: number, q: number, mode: number) => { chimneys.set(q * slots + occ.floors(v) + 1, v * 4 + mode); special = true; };
-      for (const v of b.vertices) {
+      for (const v of bv) {
         if (this.roofs_.terrace(v)) continue;
         const r = this.roofs_.roof(v), vq = grid.vertexQuads[v]!;
         for (const w of r.party) { const q = vq.find((x) => [0, 1, 2, 3].some((i) => grid.quads[x * 4 + i] === w)); if (q !== undefined) put(v, q, 1); }
@@ -178,8 +185,7 @@ export class Town {
         }
       }
       let bestC = Infinity, cellC = -1, vertC = -1;
-      if (!special) for (const v of b.vertices) {
-        if (b.kind === 'workplace') work[v] = 1;
+      if (!special) for (const v of bv) {
         const roofSlot = occ.floors(v) + 1;
         for (const q of grid.vertexQuads[v]!) {
           const k = [0, 1, 2, 3].find((i) => grid.quads[q * 4 + i] === v)!;
@@ -190,10 +196,9 @@ export class Town {
           }
         }
       }
-      if (b.kind === 'workplace') for (const v of b.vertices) work[v] = 1;
       if (cellC >= 0) chimneys.set(cellC, vertC * 4);
-      if (b.door) doors.set(b.door.q * this.slots + 1, b.door.v * V + b.door.n);
     }
+    for (const b of buildings) if (b.door) doors.set(b.door.q * this.slots + 1, b.door.v * V + b.door.n);
     const diff = (a: Map<number, number>, b: Map<number, number>) => {
       for (const [key, val] of a) if (b.get(key) !== val) this.markDirty(Math.floor(key / this.slots));
     };
@@ -203,9 +208,11 @@ export class Town {
     const garages = this.garageMap();
     diff(garages, this.garages); diff(this.garages, garages);
     this.garages = garages;
-    for (let v = 0; v < V; v++) if (comp[v] !== this.comp[v] || work[v] !== this.workplace[v]) for (const q of grid.vertexQuads[v]!) this.markDirty(q);
+    for (let c = 0; c < unit.length; c++) if (unit[c] !== this.unit[c] || shopCell[c] !== this.shopCell[c] || comp[c % V] !== this.comp[c % V]) for (const q of grid.vertexQuads[c % V]!) this.markDirty(q);
+    for (let v = 0; v < V; v++) if (comp[v] !== this.comp[v]) for (const q of grid.vertexQuads[v]!) this.markDirty(q);
     this.comp = comp;
-    this.workplace = work;
+    this.unit = unit;
+    this.shopCell = shopCell;
     this.buildings = buildings;
     this.chimneys = chimneys;
     this.doors = doors;
@@ -309,7 +316,7 @@ export class Town {
         if (mode === 3) finial = k; else { chimney = k; chimMode = mode; }
       }
       const ground = slot === 1;
-      const work = vid.reduce((m, v, k) => m | (this.workplace[v] ? 1 << k : 0), 0);
+      const work = vid.reduce((m, v, k) => m | (this.shopCell[level * this.grid.vertexCount + v] ? 1 << k : 0), 0);
       const blind = this.blindArms(vid, pick.canon, level);
       const seed = (h >>> 5) % 16, gable = this.gableMask(vid), terr = vid.reduce((m, v, k) => m | (pick.canon[k] === 1 && this.roofs_.terrace(v) ? 1 << k : 0), 0);
       // Per-vertex roof plan: rise, row-gable valleys, shoulders, tower cones.
@@ -338,7 +345,8 @@ export class Town {
       this.cache.set(key, tpl);
     }
     if (!tpl.slot.length) return true;
-    const bid = vid.map((v) => this.comp[v]!).find((c) => c >= 0) ?? 0;
+    const V = this.grid.vertexCount, fv = vid.find((v) => this.occ.floors(v) > 0);
+    const bid = slot === 0 || fv === undefined ? 0 : Math.max(0, this.unit[Math.min(level, this.occ.floors(fv) - 1) * V + fv]!);
 
     const gx = vid.map((v) => gp[v * 2]!), gy = vid.map((v) => gp[v * 2 + 1]!);
     // Quads with a strong bilinear twist would pull wall details off the wall: drop those details.

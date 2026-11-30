@@ -15,7 +15,7 @@ export function createWorld(scene: Scene, seed: number, hour: number, first?: Gr
   town.onHole = setHole ?? null;
   const data = new TownData(grid, occ, town);
   const traffic = new Traffic(data);
-  const peds = new Pedestrians(data, grid.vertexCount, traffic);
+  const peds = new Pedestrians(data, grid.vertexCount * MAX_FLOORS, traffic);
   peds.rebuild(hour);
   town.setGarages(peds.garageHomes);
   return { seed, grid, occ, town, data, traffic, peds, dispose: () => town.dispose() };

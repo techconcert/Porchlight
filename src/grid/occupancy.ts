@@ -11,7 +11,8 @@ export const EMPTY = 0, HOUSE = 1, ROAD = 2, RIVER = 3, BRIDGE = 4;
 export class Occupancy {
   private readonly floors_: Uint8Array;
   private readonly road_: Uint8Array;
-  private readonly shop_: Uint8Array;
+  /** Bit L: the floor at level L is a shop (kind is per cell, not per building). */
+  private readonly shop_: Uint16Array;
   private readonly river_: Uint8Array;
 
   constructor(
@@ -20,7 +21,7 @@ export class Occupancy {
   ) {
     this.floors_ = new Uint8Array(grid.vertexCount);
     this.road_ = new Uint8Array(grid.vertexCount);
-    this.shop_ = new Uint8Array(grid.vertexCount);
+    this.shop_ = new Uint16Array(grid.vertexCount);
     this.river_ = new Uint8Array(grid.vertexCount);
   }
 
@@ -45,9 +46,9 @@ export class Occupancy {
   isLandRoad(v: number): boolean {
     return this.road_[v] === 1 && this.river_[v] === 0;
   }
-  /** Shop vertices stack floors like houses; a building with any shop vertex is a workplace. */
-  isShop(v: number): boolean {
-    return this.shop_[v] === 1;
+  /** Is the floor of vertex v at `level` a shop? Houses and shops mix freely in one stack and block. */
+  isShopCell(v: number, level: number): boolean {
+    return ((this.shop_[v]! >> level) & 1) === 1;
   }
 
   /** Ground-slot state of a vertex. */
@@ -64,11 +65,11 @@ export class Occupancy {
     return level < h ? 2 : level === h && h > 0 ? 1 : 0;
   }
 
-  /** Add a floor (replacing a road); `shop` makes the whole stack a shop vertex. Returns false if not allowed. */
+  /** Add a floor (replacing a road); `shop` makes just this new floor a shop. Returns false if not allowed. */
   addHouse(v: number, shop = false): boolean {
     if (!this.buildable(v) || this.river_[v] || this.floors_[v]! >= this.maxFloors) return false;
     this.road_[v] = 0;
-    if (shop) this.shop_[v] = 1;
+    if (shop) this.shop_[v]! |= 1 << this.floors_[v]!;
     this.floors_[v]!++;
     return true;
   }
@@ -89,7 +90,7 @@ export class Occupancy {
   /** Remove the top floor, else the road (a bridge becomes water again), else the river. */
   removeTop(v: number): boolean {
     if (this.floors_[v]! > 0) {
-      if (--this.floors_[v]! === 0) this.shop_[v] = 0;
+      this.shop_[v]! &= ~(1 << --this.floors_[v]!);
     } else if (this.road_[v]) this.road_[v] = 0;
     else if (this.river_[v]) this.river_[v] = 0;
     else return false;
