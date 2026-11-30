@@ -1,3 +1,11 @@
+/**
+ * Art rollout flag (docs/specs/art-rollout.md): the new look (standard material, tone mapping, golden light, sky, water, lush ground).
+ * Off by default until the rollout ends; switch with the URL param ?v2 (on) or ?v2=0 (off), or flip STYLE_V2_DEFAULT.
+ */
+export const STYLE_V2_DEFAULT = false;
+const v2Param = typeof location === 'undefined' ? (import.meta.env?.VITE_STYLE_V2 ?? null) : new URLSearchParams(location.search).get('v2');
+export const STYLE_V2 = v2Param === null ? STYLE_V2_DEFAULT : v2Param !== '0';
+
 /** Maximum stacked floors per vertex. The only place this number lives (works up to 10). */
 export const MAX_FLOORS = 3;
 
@@ -6,38 +14,39 @@ export const MAX_FLOORS = 3;
  * The street cross-section (two lanes, two sidewalks, a curbside bay) fixes how wide a quad must be, so the grid is
  * scaled to fit the people and cars rather than the other way round.
  */
-export const PERSON_H = 0.25;
-const P = PERSON_H;
-export const CAR_L = 2 * P;
-export const CAR_W = 0.85 * P;
-export const CAR_H = 0.7 * P;
-export const VAN_L = 2.3 * P;
-export const VAN_H = 0.95 * P;
+export const P = 0.25;
+/** Scale bible v2 (art rollout, spec art-direction section 9): person 1.3 P, door 1.9 P, hatchback 2.3 P (cars and vans 1.15x the old size). */
+export const PERSON_H = 1.3 * P;
+export const CAR_L = 2.3 * P;
+export const CAR_W = 0.98 * P;
+export const CAR_H = 0.8 * P;
+export const VAN_L = 2.65 * P;
+export const VAN_H = 1.09 * P;
 /** Driving lane width, and the bay (car footprint plus margin) that fits fully outside both lanes. */
 export const LANE_W = 1.2 * CAR_W;
 export const BAY_W = CAR_W + 0.04;
 export const BAY_L = VAN_L + 0.08;
 /** Sidewalk: two people side by side, raised by a visible curb. */
-export const SIDEWALK_M = 1.2 * P;
+export const SIDEWALK_M = 1.3 * P;
 export const CURB_H = 0.2 * P;
 /** Doors, garage doors and ground-floor windows (width x height, sill height), in world units. */
-export const DOOR_W = 0.9 * P;
-export const DOOR_H = 1.3 * P;
-export const GARAGE_W = 1.9 * P;
-export const GARAGE_H = 1.3 * P;
-export const WINDOW_W = 1.1 * P;
-export const WINDOW_H = 0.85 * P;
-export const WINDOW_SILL = 0.45 * P;
+export const DOOR_W = 1.1 * P;
+export const DOOR_H = 1.9 * P;
+export const GARAGE_W = 2.2 * P;
+export const GARAGE_H = DOOR_H;
+export const WINDOW_W = 1.3 * P;
+export const WINDOW_H = 1.1 * P;
+export const WINDOW_SILL = 0.8 * P;
 
 /** River: water surface height (the bed lies below ground, banks are stone walls), bridge deck rise above ground at a bridge vertex, deck slab thickness, parapet height. */
-export const WATER_Y = -0.07;
+export const WATER_Y = STYLE_V2 ? -0.14 : -0.07;
 export const DECK_H = 0.18;
 export const SLAB_T = 0.07;
 export const PARAPET_H = 0.05;
 export const PARAPET_W = 0.035;
 
-/** Nominal quad edge in world units: 6.8 P so that two lanes, two sidewalks and a bay on each side fit between building walls. */
-export const QUAD = 6.8 * P;
+/** Nominal quad edge in world units: 7.6 P so that two lanes, two sidewalks and a bay on each side fit between building walls. */
+export const QUAD = 7.6 * P;
 /** Hex region radius, in triangles per side. 7 gives roughly 500-700 quads. */
 export const GRID_RADIUS = 7;
 export const GRID_SEED = 1;
@@ -45,7 +54,7 @@ export const GRID_SEED = 1;
 export const LATTICE_EDGE = QUAD / 0.453;
 export const RELAX_ITERATIONS = 200;
 
-/** World height of one floor (2.6 P: door 1.3 P is half a storey, chunky). */
+/** World height of one floor (2.6 P: the 1.9 P door is most of a storey, chunky). */
 export const FLOOR_HEIGHT = 2.6 * P;
 /** Roof rise above the top floor, in floors. Shared by every roof piece so neighbours always meet. */
 export const ROOF_RISE = 1.05;
@@ -186,7 +195,7 @@ export const PALETTE = {
  * Time-of-day keyframes (hour 0..24, wrapping). Sun/moon colour and intensity, hemisphere light,
  * sky dome horizon and zenith (fog follows the horizon), and the water tint.
  */
-export interface SkyKey { h: number; horizon: number; top: number; sun: number; sunI: number; hemiSky: number; hemiGround: number; hemiI: number; water: number }
+export interface SkyKey { exp?: number; h: number; horizon: number; top: number; sun: number; sunI: number; hemiSky: number; hemiGround: number; hemiI: number; water: number }
 const NIGHT = { horizon: 0x3a4670, top: PALETTE.nightBlue, sun: 0xa9bce8, sunI: 0.75, hemiSky: 0x8896c8, hemiGround: 0x564f6a, hemiI: 1.15, water: 0x3f5478 };
 export const SKY_KEYS: SkyKey[] = [
   { h: 0, ...NIGHT },
@@ -199,3 +208,25 @@ export const SKY_KEYS: SkyKey[] = [
   { h: 20.5, ...NIGHT },
   { h: 24, ...NIGHT },
 ];
+
+/**
+ * STYLE_V2 sky and light keys (hero grade, docs/specs/art-direction.md 2.6): blue top over a warm horizon, warm key, cool lavender fill, golden hour
+ * from 17 to 19, teal-violet dusk. `exp` is the tone mapping exposure.
+ */
+const NIGHT2 = { horizon: 0x2a3558, top: 0x141b36, sun: 0x8fa2d8, sunI: 1.0, hemiSky: 0x56648c, hemiGround: 0x5a4a5e, hemiI: 1.15, water: 0x2f4468, exp: 1.15 };
+const DAY2 = { horizon: 0xf3e2c4, top: 0x5f9fe0, sun: 0xffe2bc, sunI: 2.5, hemiSky: 0xbcd2f0, hemiGround: 0xf6dcc0, hemiI: 1.6, water: 0x66bfd0, exp: 1.05 };
+export const SKY_KEYS_V2: SkyKey[] = [
+  { h: 0, ...NIGHT2 },
+  { h: 5, ...NIGHT2 },
+  { h: 6.5, horizon: 0xf6c9a0, top: 0x7f9fd0, sun: 0xffb98a, sunI: 1.7, hemiSky: 0xc8c4e0, hemiGround: 0xf0c4a0, hemiI: 1.25, water: 0x7fb6c4, exp: 1.05 },
+  { h: 8.5, ...DAY2 },
+  { h: 14.5, ...DAY2 },
+  { h: 17.2, horizon: 0xf8cf9c, top: 0x6f9ede, sun: 0xffb06e, sunI: 3.0, hemiSky: 0xb4ccf2, hemiGround: 0xf2b88c, hemiI: 1.6, water: 0x6ab0c6, exp: 1.05 },
+  { h: 18.8, horizon: 0xf2a47e, top: 0x6f84c4, sun: 0xff9a60, sunI: 2.4, hemiSky: 0xd8b8d8, hemiGround: 0xe8a890, hemiI: 1.5, water: 0x7a98b8, exp: 1.1 },
+  { h: 19.8, horizon: 0xc27a94, top: 0x4a5a9a, sun: 0xf0a090, sunI: 1.5, hemiSky: 0xa098c8, hemiGround: 0x8a6a80, hemiI: 1.3, water: 0x4f6690, exp: 1.15 },
+  { h: 20.6, ...NIGHT2 },
+  { h: 24, ...NIGHT2 },
+];
+
+/** STYLE_V2 ground: saturated grass (icon: #7DBE4E to #5FA03C), darker edge, soil and earth cross-section on the island rim. */
+export const GROUND_V2 = { grass: 0x7ac04a, warm: 0x92cc50, cool: 0x62ae40, edge: 0x4c9a33, gridLine: 0x5a9a36, soil: [0x8a5a3c, 0x6b4430, 0x4a2f22, 0x33211a] as const, oceanY: -0.8 };

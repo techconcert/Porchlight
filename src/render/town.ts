@@ -1,4 +1,4 @@
-import { BufferGeometry, Color, DataTexture, Float32BufferAttribute, Group, NearestFilter, RedFormat, Mesh, MeshLambertMaterial, type Scene } from 'three';
+import { BufferGeometry, Color, DataTexture, Float32BufferAttribute, Group, NearestFilter, RedFormat, Mesh, MeshBasicMaterial, MeshLambertMaterial, DoubleSide, type Scene } from 'three';
 import type { Grid } from '../grid/grid';
 import type { Occupancy } from '../grid/occupancy';
 import { buildingTemplate, groundTemplate, SLOT, type Template } from '../modules/build';
@@ -6,10 +6,10 @@ import { pickGround, pickModule, type States } from '../modules/select';
 import { hash } from '../grid/rng';
 import { vertexNeighbors } from '../grid/grid';
 import { deriveBuildings, facesBuilding, type Building } from '../town/buildings';
-import { CHIMNEY_GABLE_CHANCE, CHIMNEY_HIP_CHANCE, CHUNK_SIZE, FLOOR_HEIGHT, LOD_DISTANCE, PALETTE, ROOF_COLOURS, WALL_FAMILIES } from '../config';
+import { CHIMNEY_GABLE_CHANCE, CHIMNEY_HIP_CHANCE, CHUNK_SIZE, FLOOR_HEIGHT, LOD_DISTANCE, PALETTE, ROOF_COLOURS, STYLE_V2, WALL_FAMILIES } from '../config';
 import { assignColours, type BuildingInfo, type Colours } from '../town/palette';
 import { districtOf, shingleOfDistrict } from '../town/district';
-import { meadowColor } from './meadow';
+import { meadowColor, rimTone } from './meadow';
 import { angularRing, makeRoofs, type Roofs } from '../town/roofs';
 
 /** `lit` per vertex: 0 for most surfaces; window glass carries a switch-on threshold (negative for workplaces). */
@@ -26,10 +26,20 @@ const FIXED: Record<number, [number, number, number]> = {
   [SLOT.GARAGE]: rgb(PALETTE.garage), [SLOT.RIB]: rgb(PALETTE.rib), [SLOT.SIDEWALK]: rgb(PALETTE.sidewalk), [SLOT.CURB]: rgb(PALETTE.curb), [SLOT.LINE]: rgb(PALETTE.line), [SLOT.WATER]: rgb(PALETTE.water), [SLOT.LEAF]: rgb(PALETTE.leaf), [SLOT.RAIL]: rgb(PALETTE.iron),
 };
 
-const tmp = new Color(), SAND = new Color(PALETTE.sand);
+const tmp = new Color();
 const TWIST_LIMIT = 0.65;
 const AO_Z = 0.2;
 
+/**
+ * STYLE_V2 river colour from its depth d (vertex colour red, 1 mid-stream, 0 at the bank): shallow warm turquoise near the stone ledge with a pale foam line
+ * right at the bank, deep blue toward the middle.
+ */
+const RIVER_TINT = `vec3 riverTint(vec3 w, float d) {
+  d = clamp(d, 0.0, 1.0);
+  vec3 c = mix(w * vec3(1.18, 1.1, 0.98), w * vec3(0.52, 0.7, 0.82), smoothstep(0.05, 0.9, d));
+  return mix(c, w * vec3(1.6, 1.55, 1.4), (1.0 - smoothstep(0.0, 0.1, d)) * 0.55);
+}
+`;
 /** `lit` value that marks water vertices (animated and tinted in the shader; window thresholds are below 1). */
 const WATER_LIT = 100;
 const easeOutBack = (t: number) => 1 + 2.70158 * (t - 1) ** 3 + 1.70158 * (t - 1) ** 2;
@@ -72,9 +82,14 @@ export class Town {
   /** Same for garage doors, only for homes in `garageHomes` (households that own a car). */
   private garages = new Map<number, number>();
   private garageHomes = new Set<number>();
+  /** Lambert in both looks: MeshStandardMaterial (roughness 0.85) cost 0.7 ms more per frame at the street camera (docs/status/rollout-s1.md) for no visible gain on matte vertex-coloured plaster. */
   private readonly material = new MeshLambertMaterial({ vertexColors: true });
-  private readonly glow = { uHome: { value: 0 }, uShop: { value: 0 }, uGlow: { value: new Color(PALETTE.lamp) }, uOcc: { value: null as unknown as DataTexture }, uOccN: { value: 1 }, uTime: { value: 0 }, uWater: { value: new Color(PALETTE.water) } };
+  private readonly glow = { uHome: { value: 0 }, uShop: { value: 0 }, uGlow: { value: new Color(PALETTE.lamp).multiplyScalar(STYLE_V2 ? 1.5 : 1) }, uOcc: { value: null as unknown as DataTexture }, uOccN: { value: 1 }, uTime: { value: 0 }, uWater: { value: new Color(PALETTE.water) } };
   private readonly occTex: DataTexture;
+  /** STYLE_V2 contact shadows: one soft dark ring on the grass around every building footprint (alpha vertex colours, one draw call). */
+  private contact: Mesh | null = null;
+  private contactDirty = false;
+  private readonly contactMat = new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
 
   constructor(private readonly grid: Grid, private readonly occ: Occupancy, scene: Scene) {
     scene.add(this.group);
@@ -91,9 +106,9 @@ export class Town {
         .replace('#include <common>', '#include <common>\nattribute float lit;\nattribute float bid;\nvarying float vLit;\nvarying float vBid;\nvarying vec3 vWp;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLit = lit;\nvBid = bid;\nvWp = (modelMatrix * vec4(position, 1.0)).xyz;');
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying float vLit;\nvarying float vBid;\nuniform sampler2D uOcc;\nuniform float uOccN;\nuniform float uHome;\nuniform float uShop;\nuniform vec3 uGlow;\nvarying vec3 vWp;\nuniform float uTime;\nuniform vec3 uWater;')
+        .replace('#include <common>', '#include <common>\n' + RIVER_TINT + 'varying float vLit;\nvarying float vBid;\nuniform sampler2D uOcc;\nuniform float uOccN;\nuniform float uHome;\nuniform float uShop;\nuniform vec3 uGlow;\nvarying vec3 vWp;\nuniform float uTime;\nuniform vec3 uWater;')
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat kLit = abs(vLit);\nfloat occ = vLit < 0.0 ? 1.0 : texture2D(uOcc, vec2((floor(vBid + 0.5) + 0.5) / uOccN, 0.5)).r;\ntotalEmissiveRadiance += (vLit == 0.0 || vLit > 50.0) ? vec3(0.0) : uGlow * occ * smoothstep(kLit - 0.08, kLit, vLit < 0.0 ? uShop : uHome);')
-        .replace('#include <opaque_fragment>', '#include <opaque_fragment>\nif (vLit > 50.0) { float wv = sin(vWp.x * 4.0 + uTime * 0.9) + sin(vWp.z * 3.3 - uTime * 0.7) + sin((vWp.x - vWp.z) * 6.5 + uTime * 1.3); gl_FragColor.rgb = uWater * (1.0 + 0.022 * wv); }');
+        .replace('#include <opaque_fragment>', '#include <opaque_fragment>\nif (vLit > 50.0) { float wv = sin(vWp.x * 4.0 + uTime * 0.9) + sin(vWp.z * 3.3 - uTime * 0.7) + sin((vWp.x - vWp.z) * 6.5 + uTime * 1.3); gl_FragColor.rgb = ' + (STYLE_V2 ? 'riverTint(uWater, vColor.r) * (1.0 + 0.03 * wv)' : 'uWater * (1.0 + 0.022 * wv)') + '; }');
     };
     this.slots = occ.maxFloors + 2; // ground slot + levels 0..maxFloors (top level is the roof)
     const byKey = new Map<string, Chunk>();
@@ -236,6 +251,7 @@ export class Town {
     this.chimneys = chimneys;
     this.doors = doors;
     this.version++;
+    this.contactDirty = true;
   }
 
   private garageMap(): Map<number, number> {
@@ -428,7 +444,8 @@ export class Town {
         g.nor.push(nx, ny, nz);
         g.lit.push(lit);
         g.bid.push(bid);
-        g.col.push(Math.min(1, c[0]! * lighter) * (1 - 0.2 * occl), Math.min(1, c[1]! * lighter) * (1 - 0.27 * occl), Math.min(1, c[2]! * lighter) * (1 - 0.34 * occl));
+        if (STYLE_V2 && s === SLOT.WATER) g.col.push(sh, sh, sh); // river depth (see RIVER_TINT)
+        else g.col.push(Math.min(1, c[0]! * lighter) * (1 - 0.2 * occl), Math.min(1, c[1]! * lighter) * (1 - 0.27 * occl), Math.min(1, c[2]! * lighter) * (1 - 0.34 * occl));
       }
     }
     return true;
@@ -437,7 +454,7 @@ export class Town {
   /** Plinth colour of grid vertex v at world (x, z): meadow, blended toward sand on the outer rim. */
   private plinthColor(v: number, x: number, z: number): number[] {
     const c = meadowColor(x, z);
-    if (this.grid.boundary[v]) c.lerp(SAND, 0.6);
+    if (this.grid.boundary[v]) rimTone(c);
     return c.toArray();
   }
 
@@ -485,6 +502,39 @@ export class Town {
     }
     if (c.lod) this.group.add(c.lod);
     this.applyLod(c);
+  }
+
+  /**
+   * Soft ring around the dual cell of every built vertex (walls stand on its border): alpha 0.42 at the wall fading to 0 a third of a cell further out.
+   * Quads that hold river water are skipped (the ring would float over the water).
+   */
+  private buildContact(): void {
+    this.contactDirty = false;
+    const { grid, occ } = this, P = grid.positions, pos: number[] = [], col: number[] = [], F = 0.5, A = 0.55, ink = new Color(0x1c3a14).toArray();
+    for (let v = 0; v < grid.vertexCount; v++) {
+      if (occ.floors(v) === 0) continue;
+      const vx = P[v * 2]!, vz = -P[v * 2 + 1]!;
+      for (const q of grid.vertexQuads[v]!) {
+        if ([0, 1, 2, 3].some((k) => occ.hasRiver(grid.quads[q * 4 + k]!))) continue;
+        const k = [0, 1, 2, 3].find((i) => grid.quads[q * 4 + i] === v)!;
+        const px = (i: number) => P[grid.quads[q * 4 + (i + 4) % 4]! * 2]!, pz = (i: number) => -P[grid.quads[q * 4 + (i + 4) % 4]! * 2 + 1]!;
+        const pts = [[(px(k) + px(k - 1)) / 2, (pz(k) + pz(k - 1)) / 2], [(px(0) + px(1) + px(2) + px(3)) / 4, (pz(0) + pz(1) + pz(2) + pz(3)) / 4], [(px(k) + px(k + 1)) / 2, (pz(k) + pz(k + 1)) / 2]] as const;
+        const out = (p: readonly number[]) => [vx + (p[0]! - vx) * (1 + F), vz + (p[1]! - vz) * (1 + F)] as const;
+        for (let i = 0; i < 2; i++) {
+          const a = pts[i]!, b = pts[i + 1]!, oa = out(a), ob = out(b);
+          for (const [p, al] of [[a, A], [b, A], [ob, 0], [a, A], [ob, 0], [oa, 0]] as [readonly number[], number][]) { pos.push(p[0]!, 0.004, p[1]!); col.push(ink[0]!, ink[1]!, ink[2]!, al); }
+        }
+      }
+    }
+    if (this.contact) { this.group.remove(this.contact); this.contact.geometry.dispose(); this.contact = null; }
+    if (!pos.length) return;
+    const g = new BufferGeometry();
+    g.setAttribute('position', new Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new Float32BufferAttribute(col, 4));
+    this.contact = new Mesh(g, this.contactMat);
+    this.contact.raycast = () => {};
+    this.contact.renderOrder = 1;
+    this.group.add(this.contact);
   }
 
   /** Camera position, for the distance LOD. */
@@ -578,6 +628,8 @@ export class Town {
     for (const c of this.chunks) for (const m of [c.mesh, c.lod]) if (m) m.geometry.dispose();
     this.group.removeFromParent();
     this.group.clear();
+    this.contact?.geometry.dispose();
+    this.contactMat.dispose();
     this.material.dispose();
     this.occTex.dispose();
   }
@@ -585,6 +637,7 @@ export class Town {
   /** Advance animations (pop-in easeOutBack 220 ms, pop-out easeInQuad 120 ms) and rebuild dirty chunks. */
   update(now: number): void {
     this.glow.uTime.value = now / 1000;
+    if (STYLE_V2 && this.contactDirty) this.buildContact();
     for (let i = this.anims.length - 1; i >= 0; i--) {
       const a = this.anims[i]!;
       const t = Math.min((now - a.t0) / a.dur, 1);

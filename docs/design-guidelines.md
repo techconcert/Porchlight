@@ -41,6 +41,15 @@ Rules (style pass, 2026-11): cream plaster walls, slate-blue roofs, orange-tan t
 - Day/night: keyframes in `SKY_KEYS` re-tint the sun, hemisphere, sky dome, fog and water; the moon takes the sun's place at night; lit windows use Lamp Glow emissive, not real lights.
 - Fog in the sky colour hides the ground edge.
 
+## STYLE_V2 look (art rollout S1, behind the flag)
+Switch: URL param `?v2` (on) or `?v2=0` (off), `STYLE_V2_DEFAULT` in `src/config.ts` (off until the rollout ends), `VITE_STYLE_V2=1` for tests. Everything below is inactive without the flag.
+- **Light and tone**: Khronos Neutral tone mapping (exposure 1.05 day, 1.15 night), `PCFSoftShadowMap`, keys `SKY_KEYS_V2`: warm key #FFE2BC intensity 2.5 (3.0 at golden hour 17 to 19, #FFB06E), lavender-blue fill #BCD2F0 over peach ground bounce #F6DCC0, teal-violet dusk, moonlit night. The key's arc is 22 percent lower than the old one. Town and ground stay `MeshLambertMaterial` (Standard at roughness 0.85 cost 0.7 ms per frame at the street camera for no visible gain on matte vertex colours).
+- **Sky**: dome with a warm horizon (#F3E2C4 at noon), a light blue mid stop and a blue zenith (#5F9FE0); the dome skips tone mapping because fog colour is applied after it, so dome horizon and fogged sea meet exactly.
+- **Shadow**: window follows the camera target (half size 0.9 x camera distance, clamped 9 to island size), snapped to whole texels in light space; 1 cm texels at street zoom against 3.6 cm for the old whole-island frustum.
+- **Ground**: saturated grass (#7AC04A, warm #92CC50, cool #62AE40, edge #4C9A33), island rim as a soil cross-section (grass lip, brown face that bulges and tapers in, darker with depth) down to the sea at y = -0.8; subtle grid lines (opacity 0.4). Asphalt and sidewalks unchanged. Contact shadows: a soft dark ring (alpha 0.55 to 0) around every built vertex's footprint on the grass, one extra draw call.
+- **Sea**: shaped rings around the island, light shallows with a foam line at the rim fading to deep blue, tinted by the daylight water colour.
+- **Rivers and bridges (issue #11)**: water surface at y = -0.14; banks are a stone wall down to a lit ledge at y = -0.04, then a darker wet wall to the bed; water colour from per-vertex depth (shade channel): warm turquoise shallows with a pale foam line at the bank, deep blue mid-stream; bridge fascia arches carry a voussoir ring (alternating light and dark blocks, 0.07 wide) and a barrel-vault soffit, and bends and dead ends get a full arch over the quarter circle plus a parapet (the parapet was missing there, a 5 cm step against the straight cells; `ground.test.ts` now checks that ground cells meet at their edges for all 625 corner combinations).
+
 ## Outlines and edges
 - Primary definition comes from flat shading and value contrast between faces, not black outlines.
 - Ground grid lines are 1px, Grid Ink, low contrast; they must never fight with buildings.
@@ -99,27 +108,27 @@ Nothing in the town has a sharp edge; every new part follows this. Radii are tie
 - One shadow-casting light, one 2048 shadow map. Water and window glow are shader tweaks in the town material, not extra passes. Dispose geometry on removal and on reset.
 - Grid is fixed per map (hex radius 7, roughly 500-700 quads); MAX_FLOORS (3) is one config value and must work up to 10.
 
-## Scale (M4.5)
-One person's height P is the unit; all values live in `src/config.ts` as ratios of P. P = 0.25 world units.
+## Scale (M4.5, bible v2 from the art rollout S1)
+One person's height P is the unit; all values live in `src/config.ts` as ratios of `P` = 0.25 world units. Bible v2 (art-direction spec section 9): the old person (1 P) was only half a door, so the person, door and car grew while P stayed.
 
 | Thing | Size |
 |---|---|
-| Person | 1.0 P |
-| Car (hatchback) | 2.0 P long, 0.85 P wide, 0.7 P high |
-| Van | 2.3 P long, 0.95 P high, same width |
-| Lane | 1.2 x car width (1.02 P) |
-| Sidewalk | 1.2 P (two people side by side), raised 0.2 P by a visible curb |
-| Door / garage door | 0.9 P x 1.3 P / 1.9 P x 1.3 P (garage head level with the door head) |
-| Ground-floor window | 1.1 P x 0.85 P, sill 0.45 P (head level with the door head); upper floors centred in the storey |
-| Parking bay | car footprint plus margin (0.85 P + 0.04 wide, van length + 0.08), fully outside both lane footprints (tested) |
-| Floor height | 2.6 P (door is half a storey: chunky, stylised) |
-| Quad edge | 6.8 P (1.7), median after relaxing; `LATTICE_EDGE = QUAD / 0.453` |
+| Person | 1.3 P (0.325) |
+| Car (hatchback) | 2.3 P long, 0.98 P wide, 0.8 P high |
+| Van | 2.65 P long, 1.09 P high, same width as the hatchback plus 5% |
+| Lane | 1.2 x car width (1.18 P) |
+| Sidewalk | 1.3 P (two people side by side), raised 0.2 P by a visible curb |
+| Door / garage door | 1.1 P x 1.9 P / 2.2 P x 1.9 P (garage head level with the door head) |
+| Ground-floor window | 1.3 P x 1.1 P, sill 0.8 P (head level with the door head); upper floors centred in the storey |
+| Parking bay | car footprint plus margin (car width + 0.04 wide, van length + 0.08), fully outside both lane footprints (tested) |
+| Floor height | 2.6 P (door is about three quarters of a storey: chunky, stylised) |
+| Quad edge | 7.6 P (1.9), median after relaxing; `LATTICE_EDGE = QUAD / 0.453` (was 6.8 P: the wider cars need a wider street between the building walls) |
 
-Why the grid is scaled: a street needs two lanes (2.04 P), two sidewalks (2.4 P) and a bay on each side (2 x 0.9 P) between building walls, about 6.2 P. At the old quad (about 4 P) no sane person size fits, so the grid, floor height, doors and windows were scaled around P instead of shrinking people and cars. Crossings: zebra stripes 0.16 apart across a 0.4 wide strip, at most one per junction approach and none across all-road quads.
+Why the grid is scaled: a street needs two lanes, two sidewalks and a bay on each side between building walls. Crossings: zebra stripes 0.16 apart across a 0.4 wide strip, at most one per junction approach and none across all-road quads. Real grid edge range (S0): 0.51 to 1.67 of the quad, median 1.0 (docs/status/rollout-s0.md).
 
 ## Facades (M4.5)
 - Doors only on a ground wall with a road vertex across it (the sidewalk strip). No frontage means no door and the building cannot be reached on foot.
-- A home whose household owns a car and has a long enough straight road edge beside it gets a garage: wide timber plank door (1.9 P x 1.3 P, head level with the front door) with battens on a different wall slot from the front door, with a dropped-curb apron (the sidewalk ramps down to the asphalt). The car parks inside (shrinks into the door, grows out of it); bays serve everyone else. Bays are not placed on a lane a garage opens onto.
+- A home whose household owns a car and has a long enough straight road edge beside it gets a garage: wide timber plank door (2.2 P x 1.9 P, head level with the front door) with battens on a different wall slot from the front door, with a dropped-curb apron (the sidewalk ramps down to the asphalt). The car parks inside (shrinks into the door, grows out of it); bays serve everyone else. Bays are not placed on a lane a garage opens onto.
 - Windows only on walls facing open space: none on a wall whose empty neighbour vertex touches another building at that level (about one cell). Walls onto roads and meadow keep windows.
 
 ## Occupancy and module selection (M1)
@@ -149,7 +158,7 @@ Why the grid is scaled: a street needs two lanes (2.04 P), two sidewalks (2.4 P)
 - Street section (sizes now follow the Scale section): sidewalk strip `SIDEWALK_W` = 1.2 P as a fraction of the quad edge (raised 0.07 over the 0.02 asphalt, curb step visible), asphalt in between. Cars only on asphalt, pedestrians only on sidewalks; pedestrians cross only on zebra crossings (cream stripes, `PALETTE.trim`) which exist where the walk graph has a crossing edge (every intersection leg, and across full-road quads). Crossing edges cost 8x their length in A*, so people cross only when the destination needs it.
 - Walking line = the middle of the strip, shifted to the right of travel (`OFFSET` in `town/walkers.ts`); a test samples door-to-door routes and requires zero points on asphalt outside crossings.
 - Lanes: right-hand, lane centre half a lane width (`LANE_W / 2`) from the road centre line. Bays are asphalt between the lane and the sidewalk: centre = side asphalt edge minus half a car, only on straight edges (both ends degree 2, at least 0.6 long) with a building beside and wide enough that the parked footprint stays clear of both lane lines (tested). One bay per eligible side. Painted with 3 lines (`PALETTE.bay`).
-- Cars: sizes from the Scale section (hatchback 2.0 P long, 0.85 P wide, 0.7 P high; van 2.3 P long, 0.95 P high), original low-poly, body colour from `PALETTE.cars` by hash, dark glass and wheels, head and tail lights emissive at dusk and night (`uNight`, no real lights). Two InstancedMeshes (hatchback, van), at most `MAX_CARS` (40) cars.
+- Cars: sizes from the Scale section (hatchback 2.3 P long, 0.98 P wide, 0.8 P high; van 2.65 P long, 1.09 P high), original low-poly, body colour from `PALETTE.cars` by hash, dark glass and wheels, head and tail lights emissive at dusk and night (`uNight`, no real lights). Two InstancedMeshes (hatchback, van), at most `MAX_CARS` (40) cars.
 - Households are 2 residents of a home; one household in 3 owns a car (hash), driven by its first resident with a job; car id = driver key. The driver walks to the car's bay, drives to the free bay nearest the workplace (within 3 units, else walks the whole way), parks and walks in; reverse in the evening.
 - Rules v1 (`town/traffic.ts`): right lane; all-way stop at every intersection (stop line up to 0.9 before the node, 0.7 s at the line, one car in the junction box, earliest arrival first, earliest waiting car goes after 6 s whatever the box says); yield to pedestrians on crossings (they are obstacles in the look-ahead and block the box); following gap of one car length plus 0.2; park only in bays or garages. Speeds: cruise 1.8, turns 1.0, u-turns 0.65, acceleration 1.4, braking 2.6 (units/s at 1x). Constants live at the top of `town/traffic.ts`.
 - Edits: a car whose road ahead is removed re-paths from where it stands; with no route it fades and the driver walks home. A house placed on a parked car's bay makes it fade and relocate to the nearest free bay. Nothing blocks building.

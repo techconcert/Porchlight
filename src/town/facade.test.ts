@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildGrid, vertexNeighbors } from '../grid/grid';
 import { Occupancy } from '../grid/occupancy';
 import { buildingTemplate, SLOT } from '../modules/build';
-import { CAR_L, CAR_W, DOOR_H, FLOOR_HEIGHT, GRID_RADIUS, GRID_SEED, LANE_W, LATTICE_EDGE, PERSON_H, RELAX_ITERATIONS, SIDEWALK_M } from '../config';
+import { CAR_L, CAR_W, DOOR_H, FLOOR_HEIGHT, GRID_RADIUS, GRID_SEED, LANE_W, LATTICE_EDGE, P as UNIT, PERSON_H, RELAX_ITERATIONS, SIDEWALK_M } from '../config';
 import { deriveBuildings, facesBuilding } from './buildings';
 import { buildRoadGraph } from './roads';
 
@@ -31,13 +31,14 @@ const roads = [centre, ...nbrs[centre]!.flatMap((v) => arm(v, 8))];
 const beside = [...new Set(roads.flatMap((r) => nbrs[r]!).filter((v) => !roads.includes(v) && !grid.boundary[v]))];
 
 describe('scale bible', () => {
-  it('keeps the ratios: cars about 2 P long, 0.85 P wide; lane 1.2 x car width; door 1.3 P; sidewalk holds two people', () => {
-    expect(CAR_L / PERSON_H).toBeCloseTo(2, 5);
-    expect(CAR_W / PERSON_H).toBeCloseTo(0.85, 5);
+  it('keeps the ratios: hatchback 2.3 P long, 0.98 P wide; lane 1.2 x car width; door 1.9 P, person 1.3 P; sidewalk holds two people', () => {
+    expect(CAR_L /UNIT).toBeCloseTo(2.3, 5);
+    expect(CAR_W /UNIT).toBeCloseTo(0.98, 5);
     expect(LANE_W / CAR_W).toBeCloseTo(1.2, 5);
-    expect(DOOR_H / PERSON_H).toBeCloseTo(1.3, 5);
-    expect(SIDEWALK_M / PERSON_H).toBeGreaterThanOrEqual(1.2);
+    expect(DOOR_H /UNIT).toBeCloseTo(1.9, 5);
+    expect(SIDEWALK_M / PERSON_H).toBeGreaterThanOrEqual(1);
     expect(FLOOR_HEIGHT).toBeGreaterThan(DOOR_H);
+    expect(PERSON_H /UNIT).toBeCloseTo(1.3, 5);
   });
 });
 

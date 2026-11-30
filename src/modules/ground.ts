@@ -1,4 +1,4 @@
-import { DECK_H, WATER_Y } from '../config';
+import { DECK_H, STYLE_V2, WATER_Y } from '../config';
 import { mid, P, SLOT, type Tris, type V3 } from './kit';
 import type { States } from './select';
 
@@ -19,6 +19,8 @@ export function liftAt(s: States, x: number, y: number): number {
 }
 
 const ARC_N = 6, FILLET = 0.4, WALL_BOT = WATER_Y - 0.03, SHADE_TOP = 1.15, SHADE_LOW = 0.6;
+/** STYLE_V2 bank: a stone wall down to a ledge just above the water, then a darker wet wall to the bed. Ledge height and width (metres, width in half-edge units of the cell). */
+const LEDGE_Z = -0.04, LEDGE_W = 0.05, WATER_N = 6;
 const UP: V3 = [0, 0, 1];
 
 /**
@@ -37,10 +39,23 @@ export function waterLayer(T: Tris, s: States): void {
     const pt = (u: number, t: number, z: number): V3 => [A[0] + u * du[0]! + t * dt[0]!, A[1] + u * du[1]! + t * dt[1]!, z];
     const rA = isRiver(s[(k + 1) % 4]!), rB = isRiver(s[(k + 3) % 4]!), rD = isRiver(s[(k + 2) % 4]!);
     /** Bank wall along a polyline of (u, t) points; `toward(i)` is the horizontal direction (cell vector) the wall faces, into the water. */
-    const wall = (path: [number, number][], toward: (i: number) => V3) => {
+    const wall = (path: [number, number][], toward: (i: number) => V3, shift: (q: [number, number]) => [number, number]) => {
       for (let i = 0; i + 1 < path.length; i++) {
         const [u0, t0] = path[i]!, [u1, t1] = path[i + 1]!;
-        T.face([pt(u0, t0, 0), pt(u1, t1, 0), pt(u1, t1, WALL_BOT), pt(u0, t0, WALL_BOT)], SLOT.STONE, toward(i), [SHADE_TOP, SHADE_TOP, SHADE_LOW, SHADE_LOW]);
+        if (!STYLE_V2) { T.face([pt(u0, t0, 0), pt(u1, t1, 0), pt(u1, t1, WALL_BOT), pt(u0, t0, WALL_BOT)], SLOT.STONE, toward(i), [SHADE_TOP, SHADE_TOP, SHADE_LOW, SHADE_LOW]); continue; }
+        const [a0, b0] = shift([u0, t0]), [a1, b1] = shift([u1, t1]);
+        T.face([pt(u0, t0, 0), pt(u1, t1, 0), pt(u1, t1, LEDGE_Z), pt(u0, t0, LEDGE_Z)], SLOT.STONE, toward(i), [1.2, 1.2, 1.0, 1.0]); // upper wall, lit coping at the top
+        T.face([pt(u0, t0, LEDGE_Z), pt(u1, t1, LEDGE_Z), pt(a1, b1, LEDGE_Z), pt(a0, b0, LEDGE_Z)], SLOT.STONE, UP, [1.28, 1.28, 1.28, 1.28]); // the ledge
+        T.face([pt(a0, b0, LEDGE_Z), pt(a1, b1, LEDGE_Z), pt(a1, b1, WALL_BOT), pt(a0, b0, WALL_BOT)], SLOT.STONE, toward(i), [0.82, 0.82, 0.5, 0.5]); // wet wall into the water
+      }
+    };
+    /** Water surface with a depth value per vertex in the shade channel (1 mid-stream, 0 at a bank): the shader tints deep and shallow. */
+    const depth = (u: number, t: number) => 1 - Math.max(rA ? 0 : Math.min(1, Math.max(0, (u - 0.55) / 0.45)), rB ? 0 : Math.min(1, Math.max(0, (t - 0.55) / 0.45)));
+    const waterSquare = () => {
+      if (!STYLE_V2) return T.face([pt(0, 0, WATER_Y), pt(1, 0, WATER_Y), pt(1, 1, WATER_Y), pt(0, 1, WATER_Y)], SLOT.WATER, UP);
+      for (let i = 0; i < WATER_N; i++) for (let j = 0; j < WATER_N; j++) {
+        const u0 = i / WATER_N, u1 = (i + 1) / WATER_N, t0 = j / WATER_N, t1 = (j + 1) / WATER_N;
+        T.face([pt(u0, t0, WATER_Y), pt(u1, t0, WATER_Y), pt(u1, t1, WATER_Y), pt(u0, t1, WATER_Y)], SLOT.WATER, UP, [depth(u0, t0), depth(u1, t0), depth(u1, t1), depth(u0, t1)]);
       }
     };
     const vec = (u: number, t: number): V3 => [u * du[0]! + t * dt[0]!, u * du[1]! + t * dt[1]!, 0];
@@ -51,15 +66,15 @@ export function waterLayer(T: Tris, s: States): void {
       if (!rA && !rB) {
         const arc = arcPts(0, 0, 1, 0, Math.PI / 2);
         for (let i = 0; i < ARC_N; i++) {
-          T.tri(pt(0, 0, WATER_Y), pt(arc[i]![0], arc[i]![1], WATER_Y), pt(arc[i + 1]![0], arc[i + 1]![1], WATER_Y), SLOT.WATER, UP);
+          T.tri(pt(0, 0, WATER_Y), pt(arc[i]![0], arc[i]![1], WATER_Y), pt(arc[i + 1]![0], arc[i + 1]![1], WATER_Y), SLOT.WATER, UP, [1, 0, 0]);
           T.tri(pt(1, 1, 0), pt(arc[i]![0], arc[i]![1], 0), pt(arc[i + 1]![0], arc[i + 1]![1], 0), SLOT.MEADOW, UP);
         }
-        wall(arc, (i) => { const m = vec(-(arc[i]![0] + arc[i + 1]![0]) / 2, -(arc[i]![1] + arc[i + 1]![1]) / 2); return m; });
+        wall(arc, (i) => { const m = vec(-(arc[i]![0] + arc[i + 1]![0]) / 2, -(arc[i]![1] + arc[i + 1]![1]) / 2); return m; }, ([u, t]) => [u * (1 - LEDGE_W), t * (1 - LEDGE_W)]);
       } else {
-        square(WATER_Y, SLOT.WATER);
+        waterSquare();
         const end = rD ? 1 - FILLET : 1;
-        if (!rA) wall([[1, 0], [1, end]], () => vec(-1, 0));
-        if (!rB) wall([[0, 1], [end, 1]], () => vec(0, -1));
+        if (!rA) wall([[1, 0], [1, end]], () => vec(-1, 0), ([u, t]) => [u - LEDGE_W, t]);
+        if (!rB) wall([[0, 1], [end, 1]], () => vec(0, -1), ([u, t]) => [u, t - LEDGE_W]);
       }
     } else if (rA && rB) {
       const c = 1 - FILLET, arc = arcPts(c, c, FILLET, 0, Math.PI / 2);
@@ -67,10 +82,10 @@ export function waterLayer(T: Tris, s: States): void {
       T.tri(pt(0, 0, 0), pt(1, 0, 0), p(arc[0]!, 0), SLOT.MEADOW, UP);
       for (let i = 0; i < ARC_N; i++) {
         T.tri(pt(0, 0, 0), p(arc[i]!, 0), p(arc[i + 1]!, 0), SLOT.MEADOW, UP);
-        T.tri(pt(1, 1, WATER_Y), p(arc[i]!, WATER_Y), p(arc[i + 1]!, WATER_Y), SLOT.WATER, UP);
+        T.tri(pt(1, 1, WATER_Y), p(arc[i]!, WATER_Y), p(arc[i + 1]!, WATER_Y), SLOT.WATER, UP, [1, 0, 0]);
       }
       T.tri(pt(0, 0, 0), p(arc[ARC_N]!, 0), pt(0, 1, 0), SLOT.MEADOW, UP);
-      wall(arc, (i) => vec((arc[i]![0] + arc[i + 1]![0]) / 2 - c, (arc[i]![1] + arc[i + 1]![1]) / 2 - c));
+      wall(arc, (i) => vec((arc[i]![0] + arc[i + 1]![0]) / 2 - c, (arc[i]![1] + arc[i + 1]![1]) / 2 - c), ([u, t]) => [c + (u - c) * (1 + LEDGE_W / FILLET), c + (t - c) * (1 + LEDGE_W / FILLET)]);
     } else square(0, SLOT.MEADOW);
   }
 }

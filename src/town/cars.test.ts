@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { buildGrid, locateQuad, vertexNeighbors } from '../grid/grid';
 import { Occupancy } from '../grid/occupancy';
-import { CAR_L, CAR_W, GRID_RADIUS, GRID_SEED, LATTICE_EDGE, RELAX_ITERATIONS, SIDEWALK_W } from '../config';
+import { CAR_L, CAR_W, GRID_RADIUS, QUAD, GRID_SEED, LATTICE_EDGE, RELAX_ITERATIONS, SIDEWALK_W } from '../config';
 import { deriveBuildings } from './buildings';
 import { astar } from './graph';
 import { buildRoadGraph } from './roads';
@@ -124,19 +124,24 @@ describe('bays', () => {
 
 describe('driving', () => {
   const w = cross();
+  // Lane-keeping tolerance as a fraction of the quad edge: the corner-cut deviation scales with the grid (0.0177 QUAD at the old 1.7 quad, 0.0174 QUAD now).
+  const LANE_TOL = 0.018 * QUAD;
   it('keeps to the right-hand lane', () => {
+    let maxDev = 0;
     const tr = new Traffic(w), car = trip(w, tr, 1, arms[0]![2]!, arms[2]![2]!);
     let cruising = 0;
     run(tr, 40, () => {
       if (car.state !== 'drive' || car.v < 1.2 || car.zones.some((z) => car.s > z.s0 - 0.05 && car.s < z.s1 + 0.05)) return;
       cruising++;
       const near = w.roads.lanes.map((l) => ({ d: dist(car.x, car.y, l.pts), l })).sort((a, b) => a.d - b.d)[0]!;
-      if (near.d >= 0.03) console.log('DBG', near.d, car.s, car.v, JSON.stringify(car.zones.map((z) => [z.s0.toFixed(2), z.s1.toFixed(2)])), car.route.cum[car.route.cum.length - 1]);
-      expect(near.d).toBeLessThan(0.03);
+      if (near.d >= LANE_TOL) console.log('DBG', near.d, car.s, car.v, JSON.stringify(car.zones.map((z) => [z.s0.toFixed(2), z.s1.toFixed(2)])), car.route.cum[car.route.cum.length - 1]);
+      maxDev = Math.max(maxDev, near.d);
+      expect(near.d).toBeLessThan(LANE_TOL);
       // the closest lane runs the way the car heads
       expect((near.l.pts[2]! - near.l.pts[0]!) * car.dx + (near.l.pts[3]! - near.l.pts[1]!) * car.dy).toBeGreaterThan(0);
     });
     expect(cruising).toBeGreaterThan(10);
+    expect(maxDev / QUAD).toBeLessThan(0.0177);
   });
   it('stops at the line, goes one at a time, first come first served', () => {
     const tr = new Traffic(w), a = trip(w, tr, 1, arms[0]![2]!, arms[2]![2]!), b = trip(w, tr, 2, arms[1]![2]!, arms[3]![2]!);

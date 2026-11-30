@@ -35,8 +35,8 @@ export class Tris {
     this.slot.push(slot, slot);
   }
 
-  tri(a: V3, b: V3, c: V3, slot: number, dir: V3): void {
-    this.face([a, b, c, c], slot, dir);
+  tri(a: V3, b: V3, c: V3, slot: number, dir: V3, shades?: number[]): void {
+    this.face([a, b, c, c], slot, dir, shades && [...shades, shades[2]!]);
     this.pos.length -= 9; // drop the degenerate second triangle
     this.shade.length -= 3;
     this.slot.length -= 1;
