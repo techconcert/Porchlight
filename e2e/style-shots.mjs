@@ -76,6 +76,44 @@ if (mode === 'hero') {
   await server.close();
   process.exit(0);
 }
+if (mode === 'art2') {
+  // Art direction round 2 (docs/specs/art-direction.md section 9): houses, trees, people and cars from src/hero mounted into the game's scene.
+  // Shots -> docs/screenshots/art2-*.png. Run: node e2e/style-shots.mjs 1 art2 [only]
+  const only = process.argv[4] ?? '';
+  await page.evaluate(() => { for (const el of document.body.children) if (el.tagName !== 'CANVAS') el.style.display = 'none'; });
+  await page.evaluate(async () => {
+    const m = await import('/src/hero/index.ts');
+    const { view, town, renderer } = window.porchlight;
+    window.__hero = m.mountHero({ scene: view.scene, renderer, view, hide: [town.group, view.ground] });
+  });
+  console.log('hero stats', JSON.stringify(await page.evaluate(() => { const o = {}; for (const [n, v] of Object.entries(window.__hero.stats)) { o[n] = {}; for (const [l, x] of Object.entries(v)) o[n][l] = x.triangles; } o.parts = Object.fromEntries(Object.entries(window.__hero.stats).map(([n, v]) => [n, v[0].parts])); o.line = window.__hero.lineStats; return o; })));
+  await wait(1500);
+  const shot = async (name, pos, target, hour = 16.8, focus = [0, 0]) => {
+    if (only && !name.includes(only)) return;
+    await page.evaluate((f) => window.__hero.focus(f[0], f[1]), focus);
+    await at(hour); await view(pos, target); await wait(1000);
+    await page.screenshot({ path: OUT + `art2-${name}.png` });
+    console.log(name, await stats());
+  };
+  const all = ['cottage', 'townhouse', 'hall'];
+  await page.evaluate((a) => window.__hero.show(a), all);
+  await shot('set-three-quarter', [3.8, 3.0, 11.6], [0, 1.5, 0.8]);
+  await shot('set-close', [-3.2, 1.55, 5.6], [-3.4, 1.15, 0.6]);
+  await shot('set-close-porch', [1.9, 1.2, 5.0], [0.3, 0.55, 0.8]);
+  await shot('set-roof', [-2.2, 3.4, 4.2], [-3.2, 1.9, 0.0]);
+  await shot('set-night', [3.8, 2.6, 10.4], [0, 1.0, 1.0], 22);
+  await shot('people-cars', [-1.4, 0.62, 6.6], [0.2, 0.42, 3.0]);
+  await shot('trees', [30, 4.4, 9.4], [30, 0.8, -1.8], 16.8, [30, 0]);
+  await shot('trees-close', [28.2, 1.5, 5.2], [28.4, 0.8, 2.2], 16.8, [30, 0]);
+  await shot('props-lineup', [60, 1.5, 8.8], [60, 0.2, 3.0], 16.8, [60, 0]);
+  await shot('people-close', [57.6, 0.55, 6.4], [57.6, 0.18, 4.6], 16.8, [60, 0]);
+  await page.evaluate((a) => window.__hero.show(a, [0, 1, 2]), all);
+  await shot('lod', [9.5, 6.4, 13.0], [0, 0.9, -4.8]);
+  console.log('errors', errors);
+  await browser.close();
+  await server.close();
+  process.exit(0);
+}
 if (mode === 'scenes') {
   // Standard scenes (spec section 9): A lone houses, B 2x1 row, C L-shape, D tall block with low annexes and wings (issue #8), E street of mixed buildings, F street level, G night.
   // Stage 2 extras: R rows of same-height houses (row gables), T lone towers (cones). Each scene is built alone on the empty meadow, shot, then cleared.

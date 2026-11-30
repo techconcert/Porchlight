@@ -143,13 +143,15 @@ Shadows: the current shadow frustum covers the whole island (about 2 x extent x 
 ### 4.4 Budget (measured on the hero prototype, see section 8)
 Triangles per building, counted after dropping degenerate triangles (`npm run shots:style 1 hero` prints them; `src/hero/hero.test.ts` guards that every level is finite):
 
-| Level | Cottage (2 floors, 3.0 x 1.9 m) | Townhouse (3 floors, stone ground floor) | Shop hall (hip roof, awning, cupola) | Target |
+| Level | Cottage (2 floors, 3.0 x 1.9 m) | Townhouse (3 floors, stone ground floor, porch) | Shop hall (hip roof, awning, cupola) | Target |
 |---|---|---|---|---|
-| 0 detail | 13.1k | 15.8k | 10.8k | 6k to 10k asked; **missed by 30 to 60 percent** |
-| 1 mid | 2.2k | 2.1k | 2.7k | 1.5k to 2k asked; slightly over |
+| 0 detail | 17.9k (with dormer) | 21.8k (with porch) | 12.8k | 6k to 10k asked; **missed by 30 to 120 percent** (round 2 sculpted tiles, dormer and porch added about 5k) |
+| 1 mid | 2.3k | 2.2k | 2.7k | 1.5k to 2k asked; over by 15 to 35 percent |
 | 2 far | 0.44k | 0.46k | 0.53k | 300 to 500: met |
 
-Where the detail triangles go (cottage, level 0): shingles and roof slab 3.6k (28 percent), plinth skirt and cobbles 2.6k, windows, shutters, boxes and door 2.6k, chimney 1.3k, walls 1.2k, timber 0.8k, ridge and bargeboards 0.6k, gable windows 0.2k. Cuts still available to reach 10k at level 0 without changing the silhouette: drop the dark tile lip (about 1k), one cobble course (0.7k), no sills under flower boxes, fewer chimney stones (0.5k). I have not done them; the 13k look is what the screenshots show.
+Props (round 2, same counting): round or blossom tree 1.9k / 0.63k / 0.10k; conifer 432 / 114 / 24; person 326 to 362 / 86 / 20; hatchback and van 638 / 230 / 32. The plan for staying inside the town budget with these numbers is in docs/specs/art-rollout.md section 5.
+
+Where the detail triangles go (cottage, level 0, round 2): shingles and roof slab 5.3k, dormer 2.5k, plinth skirt and cobbles 2.6k, windows, shutters, boxes and door 2.6k, walls 1.6k, chimney 1.3k, ridge and bargeboards 0.8k, timber 0.8k, gable windows 0.2k. Cuts still available to reach 10k at level 0 without changing the silhouette: drop the dark tile lip (about 1k), one cobble course (0.7k), no sills under flower boxes, fewer chimney stones (0.5k). I have not done them; the 13k look is what the screenshots show.
 
 Town budget plan (numbers from the table, not guessed): per frame at most 4 buildings at level 0, 20 at level 1, the rest at level 2. For the dense-town scene of about 120 buildings that is 4 x 13k + 20 x 2.2k + 96 x 0.5k = 52k + 44k + 48k = about 144k triangles, against 513k at the street camera and 237.6k at the far camera today (docs/status/visual2.md). The detail ring is chosen by distance to each building (not each 7-unit chunk), nearest first, capped at 4 per frame; picking uses level 2. Not measured on the real town: the kit is not integrated, so this is a plan with measured per-building inputs.
 
@@ -241,3 +243,15 @@ Where it still falls short of ref-02 and the icon (the next iteration would work
 6. **Budget:** level 0 is 11 to 16k triangles, over the 6k to 10k target.
 
 Verdict: it would not yet pass next to ref-02 at the same camera distance (1 and 3 are the visible gaps), but it is clearly in the same family and well past the "blocky, early-AI" read; the icon's lantern and evening mood is closest.
+
+---
+
+## 9. Round 2 results (hero scene, trees, people, cars; user approved the direction)
+
+Shots: `docs/screenshots/art2-{set-three-quarter,set-close,set-close-porch,set-roof,set-night,people-cars,people-close,trees,trees-close,props-lineup,lod}.png`, produced by `npm run shots:style 1 art2` (code in `src/hero/`). What closed from section 8: fat sculpted tiles with a rolled nose and baked AO between courses (4 columns by 5 bands, 24 triangles each), deep window frames (0.075 m) with a shadowed lintel on the glass, AO spots on the roof around chimney, dormer and porch, a dormer on the cottage and a gabled porch on posts on the townhouse, curved chunky bargeboards with an apex pendant, a golden-hour grade (warm key 2.8, lavender fill, peach horizon over blue water) and a lusher ground with a street, lamps, fences, a vegetable bed, flowers and barrels.
+
+Real geometry faults found by looking at the close shots and fixed: (1) window glass sat behind the wall in places because the walls were sampled every 1.5 m while the hand-made wobble has a 1.4 m period (wedge-shaped holes in the glass); fixed with five interior wall rings and a lifted glass plane; (2) the pillow on the gable end faces poked through the windows; end faces are now flat (puff 0.004 m); (3) the townhouse stone band ended in a visible diagonal where the cobbles stopped; the cobbles now cover the whole band. `src/hero/hero.test.ts` guards finite geometry and the per-level triangle budgets.
+
+Scale note: the new style needs the scale bible revisited. Doors are 0.5 m (2 P) and floors 0.65 m, so the bible person (1 P, 0.25 m) is only 50 percent of the door. In the hero scene people are scaled 1.3 (0.33 m, 65 percent of the door) and cars 1.15 (hatchback 0.575 m) so they read at the default camera; the proposal is person 1.3 P, door 1.9 P, hatchback 2.3 P.
+
+Still short of ref-02 and the icon: tiles have no individual thickness on their sides, only the rolled nose; walls have no recessed reveals (the frame depth and the lintel shadow fake it); the vans and hatchbacks show visible creases on the body; trees are clean but simpler than the icon's leaf clusters; the sky is a dome gradient, not a painted backdrop. Tree and car levels: round-tree mid level is now 630 triangles because the coarser version showed faceted silhouettes at the back rows.

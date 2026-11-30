@@ -1,5 +1,5 @@
 // Three hero houses on the same footprint size (3.0 x 1.9 m): cottage, tall townhouse (footprint turned 90 degrees) and shop hall.
-import { Builder, V, RGB, col, mulc, mixc, add, mul, norm, clamp, smooth, roundRect, circleSec, sweep, blob, beam, roundPoly, extrudeX } from './geo';
+import { inFrame, Builder, V, RGB, col, mulc, mixc, add, mul, norm, clamp, smooth, roundRect, circleSec, sweep, blob, beam, roundPoly, extrudeX } from './geo';
 import { C, LOD, face, P, faceBeam, roof, ridgeCap, bargeboard, plinth, windowAt, doorAt, chimney, ROOFS, sMin, Tone } from './parts';
 
 export interface Built { main: Builder; glow: Builder; halos: V[]; door: V; parts: Record<string, number>; name: string; lod: number }
@@ -33,8 +33,8 @@ const plaster = (base: RGB, H: number, gableFrom: number, up?: RGB, split = 0, p
   let c = up && v > split ? up : base;
   if (LOD.level >= 2 && v < ph) c = mixc(C.stone, C.stoneLight, 0.3);
   c = mulc(c, 0.95 + 0.05 * smooth(0, H, v));
-  c = mulc(c, 1 - 0.2 * Math.exp(-v / 0.14));
-  c = mulc(c, 1 - 0.2 * smooth(gableFrom - 0.5, gableFrom, v) * (v <= gableFrom ? 1 : 0.7));
+  c = mulc(c, 1 - 0.3 * Math.exp(-Math.max(0, v - ph) / 0.07));
+  c = mulc(c, 1 - 0.3 * smooth(gableFrom - 0.5, gableFrom, v) * (v <= gableFrom ? 1 : 0.7));
   c = mulc(c, 1 + 0.03 * Math.sin(x * 7 + v * 5 + u * 3));
   return c;
 };
@@ -66,6 +66,45 @@ function postVert(b: Builder, x: number, z: number, y0: number, y1: number, w: n
   sweep(b, [[x, y0, z], [x + lean * 0.5, (y0 + y1) / 2, z], [x + lean, y1, z]], roundRect(w, w, w * 0.35, 3), (_t, m) => mulc(c, m % 4 === 3 ? 0.88 : 1), { up: [1, 0, 0], round: 0.35, scale: (t) => 1 - 0.1 * t });
 }
 
+/** Dormer on the front slope: plaster cheeks, a window with a flower box, its own gabled shingle roof. */
+function dormer(b: Builder, g: Builder, x0: number, _zc: number, h: (x: number, z: number) => number, tone: Tone, seed: number): void {
+  if (LOD.level) return;
+  const half = 0.2, xHalf = 0.3, Hd = 0.58, rise = 0.2, th = 0.05, zc = 0.62;
+  const y0 = h(x0, zc + xHalf) - 0.09;
+  inFrame([b, g], [x0, y0, zc], -Math.PI / 2, () => {
+    const apex = Hd + rise - th - 0.03;
+    const prof = roundPoly([[-half, 0], [half, 0], [half, Hd], [0, apex], [-half, Hd]], [0.02, 0.02, 0.03, 0.05, 0.03], 3, 0.3);
+    extrudeX(b, prof, xHalf, 0.03, 0.012, [0], plaster(C.cream, Hd, Hd, undefined, 0, 0), 'dormer');
+    const f = face([xHalf, 0, 0], [1, 0, 0]);
+    windowAt(b, g, f, 0, 0.26, { w: 0.24, h: 0.22, box: true, seed });
+    const hh = gableField(Hd, rise, half, xHalf + 0.07, half + 0.08, 0.01, 0.03, 0.01);
+    roof(b, { Xo: xHalf + 0.07, Zo: half + 0.08, rc: 0.05, th, h: hh, facets: gableFacets(xHalf + 0.07, half + 0.08), tone, tileW: 0.2, tileH: 0.13, seed });
+    ridgeCap(b, [-3, -1, 1, 3].map((k) => [(k / 3) * (xHalf + 0.03), hh((k / 3) * (xHalf + 0.03), 0) + 0.015, 0] as V), tone, 0.07, 0.05, false, seed);
+    for (const sx of [-1, 1]) bargeboard(b, [-0.2, -0.1, 0, 0.1, 0.2].map((z) => [sx * (xHalf + 0.04), hh(sx * (xHalf + 0.04), z) - th - 0.03, z] as V).map((p) => [p[0], p[1], p[2]] as V), C.timber);
+  });
+}
+
+/** Gabled porch on two posts over the townhouse door (local frame of the house, front face +x, door at z = -0.38). */
+function porch(b: Builder, g: Builder, W: number, tone: Tone): void {
+  if (LOD.level) return;
+  inFrame([b, g], [W / 2, 0, -0.38], 0, () => {
+    const px = 0.5, pz = 0.27, top = 0.62;
+    for (const sg of [-1, 1]) {
+      sweep(b, [[px, 0.02, sg * pz], [px + 0.005, top / 2, sg * pz], [px, top, sg * pz]], roundRect(0.07, 0.07, 0.025, 1), () => C.timber, { up: [1, 0, 0], round: 0.3, full: true });
+      beam(b, [px - 0.01, top - 0.2, sg * (pz + 0.0)], [px - 0.24, top - 0.01, sg * pz], 0.045, 0.06, 0.02, () => C.timberDark, { up: [0, 0, 1] });
+      blob(b, [px, 0.02, sg * pz], [0.07, 0.03, 0.07], () => C.stoneLight, { rows: 2, cols: 7 });
+    }
+    beam(b, [px, top, -pz - 0.04], [px, top, pz + 0.04], 0.07, 0.07, 0.025, () => C.timber, { up: [1, 0, 0] });
+    const Xo = 0.34, Zo = 0.4, hh = gableField(top + 0.05, 0.2, 0.3, Xo, Zo, 0.01, 0.03, 0.01);
+    inFrame([b, g], [0.27, 0, 0], 0, () => {
+      roof(b, { Xo, Zo, rc: 0.05, th: 0.05, h: hh, facets: gableFacets(Xo, Zo), tone, tileW: 0.2, tileH: 0.13, seed: 41, ao: [{ x: -0.1, z: 0, r: 0.3 }] });
+      ridgeCap(b, [-3, -1, 1, 3].map((k) => [(k / 3) * (Xo - 0.04), hh((k / 3) * (Xo - 0.04), 0) + 0.015, 0] as V), tone, 0.07, 0.05, false, 41);
+      b.add([[[Xo - 0.07, top + 0.04, -0.28], [Xo - 0.07, top + 0.04, 0.28]], [[Xo - 0.07, top + 0.2, 0], [Xo - 0.07, top + 0.2, 0]]] as V[][], (i) => mulc(C.cream, i ? 0.95 : 0.8), { out: [1, 0, 0] });
+      for (const sx of [1]) bargeboard(b, [-0.3, -0.15, 0, 0.15, 0.3].map((z) => [sx * (Xo - 0.03), hh(sx * (Xo - 0.03), z) - 0.08, z] as V), C.timber);
+    });
+  });
+}
+
 // ------------------------------------------------------------------------------------------------------------------ cottage
 
 export const cottage = (at: V, tone: Tone = ROOFS.slate, lod = 0): Built => { LOD.level = lod; try { return cottageImpl(at, tone, lod); } finally { LOD.level = 0; } };
@@ -77,7 +116,7 @@ function cottageImpl(at: V, tone: Tone, lod: number): Built {
   const apex = H + rise + 0.05 - TH - 0.04;
   // body
   const prof = roundPoly([[-zw, 0], [zw, 0], [zw, H], [0, apex], [-zw, H]], [0.04, 0.04, 0.06, 0.09, 0.06], lod ? 2 : 4, lod ? 0.7 : 0.22);
-  extrudeX(b, prof, W / 2, 0.05, 0.022, lod ? [0] : [0], plaster(C.cream, H, H, undefined, 0, 0.21), 'body', lod ? 1 : 0);
+  extrudeX(b, prof, W / 2, 0.05, 0.004, lod ? [0] : [-1.0, -0.5, 0, 0.5, 1.0], plaster(C.cream, H, H, undefined, 0, 0.21), 'body', lod ? 1 : 0);
   tk('walls');
   plinth(b, W, D, 0.21, C.stone, 5, (x, z) => z < -0.2 && Math.abs(x) < 1.2);
   tk('plinth and cobbles');
@@ -121,8 +160,10 @@ function cottageImpl(at: V, tone: Tone, lod: number): Built {
   tk('gable windows');
   // roof
   const h = gableField(H, rise, zw, Xo, Zo, 0.045, 0.06, 0.028);
-  roof(b, { Xo, Zo, rc: 0.1, th: TH, h, facets: gableFacets(Xo, Zo), tone, tileW: 0.28, tileH: 0.17, seed: 7 });
+  roof(b, { Xo, Zo, rc: 0.1, th: TH, h, facets: gableFacets(Xo, Zo), tone, tileW: 0.3, tileH: 0.19, seed: 7, ao: [{ x: W / 2 - 0.62, z: 0, r: 0.5 }, { x: -0.75, z: 0.55, r: 0.6 }] });
   tk('roof slabs and shingles');
+  dormer(b, g, -0.75, 0.0, h, tone, 31);
+  tk('dormer');
   const ry = (x: number) => h(x, 0) + 0.02;
   ridgeCap(b, [-5, -3, -1, 1, 3, 5].map((k) => [(k / 5) * (Xo - 0.08), ry((k / 5) * (Xo - 0.08)), 0] as V), tone, 0.11, 0.07, true, 4);
   for (const sx of [-1, 1]) {
@@ -149,9 +190,9 @@ function townhouseImpl(at: V, tone: Tone, lod: number): Built {
   const stoneBand = 0.66;
   const prof = roundPoly([[-zw, 0], [zw, 0], [zw, H], [0, apex], [-zw, H]], [0.04, 0.04, 0.06, 0.11, 0.06], lod ? 2 : 4, lod ? 0.7 : 0.22);
   const wallFn = plaster(col(0xfbe08a), H, H, col(0xf9c9a0), 1.3);
-  extrudeX(b, prof, W / 2, 0.05, 0.022, lod ? [0] : [0], (u, v, x) => (v < stoneBand ? mulc(mixc(C.stone, C.stoneLight, 0.25), 1 - 0.3 * Math.exp(-v / 0.14)) : wallFn(u, v, x)), 'body', lod ? 1 : 0);
+  extrudeX(b, prof, W / 2, 0.05, 0.004, lod ? [0] : [-1.0, -0.5, 0, 0.5, 1.0], (u, v, x) => (v < stoneBand ? mulc(mixc(C.stone, C.stoneLight, 0.25), 1 - 0.3 * Math.exp(-v / 0.14)) : wallFn(u, v, x)), 'body', lod ? 1 : 0);
   tk('walls');
-  plinth(b, W, D, stoneBand, C.stone, 9, (x, z) => x < W / 2 - 1.1 || (x > W / 2 - 0.2 && Math.abs(z + 0.38) < 0.3), (x, z) => x > W / 2 - 0.3 && Math.abs(z + 0.38) < 0.29);
+  plinth(b, W, D, stoneBand, C.stone, 9, (x, z) => x < W / 2 - 1.9 || (x > W / 2 - 0.2 && Math.abs(z + 0.38) < 0.3), (x, z) => x > W / 2 - 0.3 && Math.abs(z + 0.38) < 0.29);
   tk('plinth and cobbles');
   const Fr = face([W / 2, 0, 0], [1, 0, 0]), Sd = face([0, 0, zw], [0, 0, 1]), Sd2 = face([0, 0, -zw], [0, 0, -1]);
   for (const [sx, sz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]] as [number, number][]) postVert(b, sx * (W / 2 - 0.012), sz * (zw - 0.012), stoneBand - 0.02, H - 0.015, 0.1, C.timber, 0);
@@ -188,8 +229,10 @@ function townhouseImpl(at: V, tone: Tone, lod: number): Built {
   }
   tk('timber, door, windows');
   const h = gableField(H, rise, zw, Xo, Zo, 0.05, 0.06, 0.03);
-  roof(b, { Xo, Zo, rc: 0.1, th: TH, h, facets: gableFacets(Xo, Zo), tone, tileW: 0.28, tileH: 0.17, seed: 15 });
+  roof(b, { Xo, Zo, rc: 0.1, th: TH, h, facets: gableFacets(Xo, Zo), tone, tileW: 0.3, tileH: 0.19, seed: 15, ao: [{ x: -0.55, z: 0, r: 0.5 }] });
   tk('roof slabs and shingles');
+  porch(b, g, W, tone);
+  tk('porch');
   const ry = (x: number) => h(x, 0) + 0.02;
   ridgeCap(b, [-5, -3, -1, 1, 3, 5].map((k) => [(k / 5) * (Xo - 0.08), ry((k / 5) * (Xo - 0.08)), 0] as V), tone, 0.11, 0.07, true, 8);
   for (const sx of [-1, 1]) {
@@ -213,7 +256,7 @@ function hallImpl(at: V, tone: Tone, lod: number): Built {
   const halos: V[] = [];
   const Ht = H - (lod === 2 ? 0.1 : 0);
   const prof = roundPoly([[-zw, 0], [zw, 0], [zw, Ht], [-zw, Ht]], [0.05, 0.05, 0.06, 0.06], lod ? 2 : 4, lod ? 0.7 : 0.22);
-  extrudeX(b, prof, W / 2, 0.05, 0.02, lod ? [0] : [0], plaster(C.blush, H, H, undefined, 0, 0.19), 'body', lod ? 1 : 0);
+  extrudeX(b, prof, W / 2, 0.05, 0.004, lod ? [0] : [-1.0, -0.5, 0, 0.5, 1.0], plaster(C.blush, H, H, undefined, 0, 0.19), 'body', lod ? 1 : 0);
   tk('walls');
   plinth(b, W, D, 0.19, C.stone, 13, (x, z) => z < -0.2 && Math.abs(x) < 1.2);
   tk('plinth and cobbles');
@@ -262,7 +305,7 @@ function hallImpl(at: V, tone: Tone, lod: number): Built {
   };
   const e = 0.045, XoE = Xo - e, ZoE = Zo - e;
   roof(b, {
-    Xo, Zo, rc: 0.14, th: TH, h, tone, tileW: 0.28, tileH: 0.17, seed: 31,
+    Xo, Zo, rc: 0.14, th: TH, h, tone, tileW: 0.3, tileH: 0.19, seed: 31, ao: [{ x: -0.12, z: 0, r: 0.4 }],
     facets: [
       { E0: [-XoE, ZoE], E1: [XoE, ZoE], R0: [-lr - 0.03, 0.04], R1: [lr + 0.03, 0.04] },
       { E0: [XoE, -ZoE], E1: [-XoE, -ZoE], R0: [lr + 0.03, -0.04], R1: [-lr - 0.03, -0.04] },

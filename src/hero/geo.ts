@@ -297,3 +297,11 @@ export function dome(b: Builder, c: V, N: V, T: V, a: number, hh: number, hd: nu
   }
   b.add(P, colorAt, { wrapJ: true, inside: sub(c, mul(N, 0.03)) });
 }
+
+/** Build parts in a local frame: origin `o`, yaw about +y (same convention as the house warp). Composes with the builders' current maps. */
+export function inFrame(bs: Builder[], o: V, yaw: number, fn: () => void): void {
+  const olds = bs.map((b) => b.xf), cs = Math.cos(yaw), sn = Math.sin(yaw);
+  const place = (p: V): V => [p[0] * cs + p[2] * sn + o[0], p[1] + o[1], -p[0] * sn + p[2] * cs + o[2]];
+  bs.forEach((b, i) => { const old = olds[i]!; b.xf = (p) => old(place(p)); });
+  try { fn(); } finally { bs.forEach((b, i) => { b.xf = olds[i]!; }); }
+}

@@ -8,7 +8,7 @@ export interface Tone { light: RGB; mid: RGB; dark: RGB }
 const tone = (l: number, m: number, d: number): Tone => ({ light: col(l), mid: col(m), dark: col(d) });
 /** Roof families of spec section 7. */
 export const ROOFS = {
-  slate: tone(0xa6b8e8, 0x7a92cf, 0x6178b4),
+  slate: tone(0xa0b8f2, 0x7494e0, 0x5a78c6),
   terracotta: tone(0xe58a68, 0xc2603f, 0x93432f),
   brick: tone(0xd2655f, 0xa8433f, 0x7c2e30),
   moss: tone(0x9bbf74, 0x729c58, 0x55763f),
@@ -42,7 +42,7 @@ export function faceBeam(b: Builder, f: Face, u0: number, v0: number, u1: number
 // ---------------------------------------------------------------- roofs
 
 export interface Facet { E0: [number, number]; E1: [number, number]; R0: [number, number]; R1: [number, number] }
-export interface RoofSpec { Xo: number; Zo: number; rc: number; th: number; h: (x: number, z: number) => number; facets: Facet[]; tone: Tone; tileW: number; tileH: number; seed: number }
+export interface RoofSpec { Xo: number; Zo: number; rc: number; th: number; h: (x: number, z: number) => number; facets: Facet[]; tone: Tone; tileW: number; tileH: number; seed: number; ao?: { x: number; z: number; r: number }[] }
 
 const stops = (Hh: number, rc: number, n: number): number[] => {
   const a = [-Hh, -Hh + rc * 0.293, -Hh + rc];
@@ -117,24 +117,29 @@ export function roof(b: Builder, s: RoofSpec): void {
         if (sb - sa < 0.3 / nC) continue;
         const tw = sb - sa, gap = tw * 0.035, a = sa + gap, z = sb - gap, seed = fi * 100000 + row * 300 + k;
         const j = (n: number) => rnd(s.seed, seed, n) - 0.5;
-        const tl = t0 + th * 0.18 * 0, tt = Math.min(1, t1 + th * 0.45);
+        const tt = Math.min(1, t1 + th * 0.45);
         const place = (ss: number, tt2: number, lift: number): V => {
           const l = Lp(tt2), rr = Rp(tt2), x = l[0] + (rr[0] - l[0]) * ss, zz = l[1] + (rr[1] - l[1]) * ss;
           return [x, s.h(x, zz) + lift, zz];
         };
-        const lowLift = 0.030 + j(1) * 0.012, midLift = 0.017, topLift = 0.004;
-        const sm = (a + z) / 2;
-        const inset = tw * 0.04;
-        const rows3: V[][] = [
-          [place(a, tt, topLift), place(sm, tt, topLift), place(z, tt, topLift)],
-          [place(a, t0 + th * 0.5, midLift), place(sm, t0 + th * 0.5, midLift + 0.007), place(z, t0 + th * 0.5, midLift)],
-          [place(a + inset, tl + th * 0.07, lowLift + 0.008), place(sm, tl, lowLift), place(z - inset, tl + th * 0.07, lowLift + 0.008)],
+        const lowLift = 0.027 + j(1) * 0.012;
+        const w3 = (z - a) / 3, inset = tw * 0.07, bump = (n: number) => (n === 1 || n === 2 ? 0.008 : 0);
+        const bands: { t: number; lift: number; k: number; inS: number; up: number }[] = [
+          { t: tt, lift: 0.004, k: 0.7, inS: 0, up: 0 },
+          { t: t0 + th * 0.62, lift: 0.018, k: 0.94, inS: 0, up: 0 },
+          { t: t0 + th * 0.22, lift: lowLift + 0.003, k: 1.02, inS: inset * 0.35, up: th * 0.03 },
+          { t: t0, lift: lowLift, k: 1.1, inS: inset, up: th * 0.1 },
+          { t: t0 + th * 0.1, lift: 0.008, k: 0.42, inS: inset * 1.3, up: th * 0.16 },
         ];
+        const rowsN: V[][] = bands.map((bd) => [0, 1, 2, 3].map((n) => {
+          const edge = n === 0 ? inset * 0 + bd.inS : n === 3 ? -bd.inS : 0;
+          return place(a + w3 * n + edge, bd.t + (n === 0 || n === 3 ? bd.up : 0), bd.lift + bump(n) * (bd.k > 0.5 && bd.k < 1.05 ? 1 : 0.3));
+        }));
         const base = mixc(c0.dark, c0.light, 0.3 + 0.62 * rnd(s.seed, seed, 9));
-        b.add(rows3, (i) => mulc(base, i === 0 ? 0.88 : i === 1 ? 1.0 : 1.05), { out: [0, 1, 0] });
-        // dark lip: the visible thickness of the tile edge
-        const lip: V[][] = [rows3[2]!, rows3[2]!.map((q, _c2) => [q[0], q[1] - 0.026, q[2]] as V)];
-        b.add(lip, () => mulc(c0.dark, 0.7), { out: [0, 0, 0.001] as V, flip: false, inside: [rows3[1]![1]![0], rows3[1]![1]![1] + 0.05, rows3[1]![1]![2]] });
+        const cx = (rowsN[1]![1]![0] + rowsN[1]![2]![0]) / 2, cz = (rowsN[1]![1]![2] + rowsN[1]![2]![2]) / 2;
+        let ao = 1;
+        for (const sp of s.ao ?? []) ao = Math.min(ao, 0.55 + 0.45 * smooth(sp.r * 0.45, sp.r, Math.hypot(cx - sp.x, cz - sp.z)));
+        b.add(rowsN, (i) => mulc(base, bands[i]!.k * ao), { out: [0, 1, 0] });
       }
     }
   }
@@ -165,7 +170,15 @@ export function ridgeCap(b: Builder, pts: V[], c: Tone, w = 0.1, hgt = 0.065, bl
 export function bargeboard(b: Builder, pts: V[], c: RGB): void {
   if (LOD.level >= 2) return;
   if (LOD.level === 1) pts = [pts[0]!, pts[Math.floor(pts.length / 2)]!, pts[pts.length - 1]!];
-  sweep(b, pts, roundRect(0.05, 0.1, 0.02, 1), (_t, m) => mulc(c, m % 4 === 3 ? 0.9 : 1), { up: [0, 1, 0], round: 0.5, scale: (t) => 0.9 + 0.35 * smooth(0.82, 1, t) });
+  // curled ends: the lower tips swing outwards and down; a pendant hangs at the apex
+  const sx = Math.sign(pts[0]![0]) || 1, n = pts.length, e0 = pts[0]!, e1 = pts[n - 1]!;
+  const curl = (p: V, dz: number): V[] => [[p[0] + sx * 0.02, p[1] - 0.03, p[2] + dz * 0.03], [p[0] + sx * 0.05, p[1] - 0.07, p[2] + dz * 0.06]];
+  const path: V[] = [...curl(e0, -1).reverse(), ...pts, ...curl(e1, 1)];
+  sweep(b, path, roundRect(0.07, 0.14, 0.03, 1), (_t, m) => mulc(c, m % 4 === 3 ? 0.9 : 1), { up: [0, 1, 0], round: 0.5, scale: (t) => 0.8 + 0.4 * smooth(0.0, 0.12, t) * (1 - smooth(0.88, 1, t)) + 0.15 * smooth(0.9, 1, t) });
+  if (LOD.level === 0) {
+    const mid = pts[Math.floor(n / 2)]!;
+    blob(b, [mid[0], mid[1] - 0.1, mid[2]], [0.035, 0.07, 0.035], (i) => mulc(c, i === 0 ? 1.1 : 0.85), { rows: 3, cols: 7 });
+  }
 }
 
 // ---------------------------------------------------------------- plinth and cobbles
@@ -228,7 +241,7 @@ export function plinth(b: Builder, W: number, D: number, h: number, stoneC: RGB,
 export interface WinOpts { w?: number; h?: number; sill?: boolean; shutters?: number; box?: boolean; arch?: boolean; seed?: number }
 
 export function windowAt(b: Builder, g: Builder, f: Face, u: number, v: number, o: WinOpts = {}): void {
-  const w = o.w ?? 0.34, h = o.h ?? 0.3, fw = 0.05, d = 0.045, seed = o.seed ?? 1;
+  const w = o.w ?? 0.34, h = o.h ?? 0.3, fw = 0.042, d = 0.075, seed = o.seed ?? 1;
   if (LOD.level >= 2) return;
   if (LOD.level === 1) {
     // flat plates: a timber frame quad with a glass quad on it
@@ -242,8 +255,8 @@ export function windowAt(b: Builder, g: Builder, f: Face, u: number, v: number, 
   const u0 = u - w / 2, u1 = u + w / 2, v0 = v, v1 = v + h;
   // glass (glow mesh): a slightly bulged pane with a lighter top
   const gp: V[][] = [];
-  for (let i = 0; i <= 2; i++) { const row: V[] = []; for (let j = 0; j <= 2; j++) { const uu = u0 + (w * j) / 2, vv = v0 + (h * i) / 2; row.push(P(f, uu, vv, 0.012 + 0.012 * Math.sin((i / 2) * Math.PI) * Math.sin((j / 2) * Math.PI))); } gp.push(row); }
-  g.add(gp, (i, j) => mixc(C.glass, C.glassHi, (i / 2) * 0.7 * (0.7 + 0.3 * (j / 2))), { out: f.n });
+  for (let i = 0; i <= 2; i++) { const row: V[] = []; for (let j = 0; j <= 2; j++) { const uu = u0 + (w * j) / 2, vv = v0 + (h * i) / 2; row.push(P(f, uu, vv, 0.013 + 0.008 * Math.sin((i / 2) * Math.PI) * Math.sin((j / 2) * Math.PI))); } gp.push(row); }
+  g.add(gp, (i, j) => mulc(mixc(C.glass, C.glassHi, (1 - i / 2) * 0.55), (i === 2 ? 0.45 : i === 1 ? 0.8 : 1) * (j === 1 ? 1 : 0.82)), { out: f.n });
   // frame and mullions
   faceBeam(b, f, u0 - fw * 0.2, v0, u1 + fw * 0.2, v0, fw, d, T, 0.006, seed);
   faceBeam(b, f, u0 - fw * 0.2, v1, u1 + fw * 0.2, v1, fw, d, T, 0.006, seed + 1);
