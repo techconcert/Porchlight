@@ -208,15 +208,24 @@ export class Town {
   }
 
   /**
-   * Gable ends of the roof corners of a cell (see RoofCtx.gable): a lone house vertex (degree 4, no building
-   * neighbour) in one case of three has a gable roof whose ridge runs through two opposite neighbours, which get gable ends.
+   * Gable ends of the roof corners of a cell (see RoofCtx.gable). Roofs are mostly gables: a lone house vertex
+   * (degree 4, no building neighbour) in three cases of four has a gable roof whose ridge runs through two opposite
+   * neighbours (the gable ends); the end vertex of a straight row of equal height (degree 4, one building neighbour)
+   * gets a gable end on the side opposite that neighbour. Compact clusters keep hips and ridges.
    */
   private gableMask(vid: number[]): number {
     let m = 0;
     for (let k = 0; k < 4; k++) {
       const v = vid[k]!, ring = this.ring[v]!;
-      if (ring.length !== 4 || hash(v, 5) % 3 !== 0 || ring.some((n) => this.comp[n]! >= 0)) continue;
-      const axis = hash(v, 6) & 1, ends = [ring[axis]!, ring[axis + 2]!];
+      if (ring.length !== 4 || hash(v, 5) % 4 === 0) continue;
+      const houses = ring.filter((n) => this.comp[n]! >= 0);
+      let ends: number[];
+      if (houses.length === 0) {
+        const axis = hash(v, 6) & 1;
+        ends = [ring[axis]!, ring[axis + 2]!];
+      } else if (houses.length === 1 && this.occ.floors(houses[0]!) === this.occ.floors(v)) {
+        ends = [ring[(ring.indexOf(houses[0]!) + 2) % 4]!];
+      } else continue;
       if (ends.includes(vid[(k + 1) % 4]!)) m |= 1 << k;
       if (ends.includes(vid[(k + 3) % 4]!)) m |= 1 << (4 + k);
     }
