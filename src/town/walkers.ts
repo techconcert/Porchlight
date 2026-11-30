@@ -4,20 +4,24 @@ import type { Building } from './buildings';
 import { astar, type Graph } from './graph';
 import { assignJobs, placeAt, type Place, type Resident } from './jobs';
 import type { WalkGraph } from './walks';
+import { carDrivers, type Traffic } from './traffic';
 
-/** Sideways shift of the walking line to the right of travel (the sidewalk strip is 0.12 wide). */
-const OFFSET = 0.03;
+/** Sideways shift of the walking line to the right of travel (the sidewalk strip is 0.2 wide, the line runs down its middle). */
+const OFFSET = 0.025;
 /** Distance over which a walker shrinks into / grows out of a door, and seconds to fade out when stranded. */
 const DOOR = 0.2, FADE_SECONDS = 0.4;
 
-export interface Route { pts: number[]; cum: number[] }
+/** `cross[i]`: polyline segment i lies on a street crossing. */
+export interface Route { pts: number[]; cum: number[]; cross?: boolean[] }
 export interface Walker extends Resident {
   /** rest: invisible inside `place`; walk: heading for `place`; fade: stranded, shrinking away. */
-  state: 'rest' | 'walk' | 'fade';
+  state: 'rest' | 'walk' | 'drive' | 'fade';
   place: Place;
   route: Route;
   s: number;
   seg: number;
+  /** After this walk ends, get in the car and drive (the walk leads to the car's bay). */
+  then: boolean;
   /** True when the route starts at a door (grow out of it) rather than mid-street after a re-path. */
   fromDoor: boolean;
   speed: number;
@@ -29,9 +33,10 @@ export interface Walker extends Resident {
 }
 
 /** Node path -> polyline: shifted right of travel, corners cut once (Chaikin), ends kept. Grid space. */
-export function smoothRoute(g: Graph, nodes: number[], from?: [number, number]): Route {
+export function smoothRoute(g: Graph, nodes: number[], from?: [number, number], to?: [number, number]): Route {
   const p: [number, number][] = from ? [from] : [];
   for (const n of nodes) p.push([g.x[n]!, g.y[n]!]);
+  if (to) p.push(to);
   const dir = (a: number[], b: number[]) => { const dx = b[0]! - a[0]!, dy = b[1]! - a[1]!, l = Math.hypot(dx, dy) || 1; return [dx / l, dy / l] as const; };
   const o = p.map((q, i) => {
     if (i === 0 || i === p.length - 1) return q;
@@ -45,9 +50,15 @@ export function smoothRoute(g: Graph, nodes: number[], from?: [number, number]):
   }
   const e = o[o.length - 1]!;
   pts.push(e[0], e[1]);
-  const cum = [0];
+  const cum = [0], cross: boolean[] = [];
   for (let i = 2; i < pts.length; i += 2) cum.push(cum[cum.length - 1]! + Math.hypot(pts[i]! - pts[i - 2]!, pts[i + 1]! - pts[i - 1]!));
-  return { pts, cum };
+  // A street crossing is a graph edge flagged `cross`; its three polyline segments are flagged for cars to yield to.
+  const off = from ? 1 : 0;
+  for (let i = 0; i + 1 < p.length; i++) {
+    const a = nodes[i - off], b = nodes[i - off + 1], c = a !== undefined && b !== undefined && !!g.adj[a]!.find((e) => e.to === b)?.cross;
+    for (let k = 2 * i; k <= 2 * i + 2; k++) cross[k] = c || cross[k] === true;
+  }
+  return { pts, cum, cross };
 }
 
 /** All residents as walkers: job assignment, daily schedule, A* on the sidewalk graph and movement. No collisions. */
@@ -60,7 +71,10 @@ export class Pedestrians {
   private resident = new Int32Array(0);
   private present = new Int32Array(0);
 
-  constructor(private readonly town: { buildings: Building[]; walks: WalkGraph }, private readonly size: number) {
+  /** Keys of the residents who drive a household car (the car's id is the same key). */
+  private drivers = new Set<number>();
+
+  constructor(private readonly town: { buildings: Building[]; walks: WalkGraph }, private readonly size: number, readonly traffic?: Traffic) {
     this.occupied = new Uint8Array(size).fill(1);
     this.resident = new Int32Array(size);
     this.present = new Int32Array(size);
@@ -69,27 +83,26 @@ export class Pedestrians {
   private door(b: number): number | undefined { return this.town.walks.doors.get(b); }
   private target(w: Walker): number { return w.place === 'work' ? w.work : w.home; }
 
-  /** Route between two buildings' doors (cached until the town changes), or from a street position to a door. */
-  private route(from: number | [number, number], to: number): Route | null {
-    const g = this.town.walks, b = this.door(to);
-    if (b === undefined) return null;
-    const key = typeof from === 'number' ? `${from}>${to}` : '';
+  /** Route between two buildings' doors (cached until the town changes), or from / to a street position (a car's bay). */
+  private route(from: number | [number, number], to: number | [number, number]): Route | null {
+    const g = this.town.walks;
+    const near = (p: [number, number], max: number) => {
+      let bd = max * max, a: number | undefined;
+      for (let i = 0; i < g.sidewalk; i++) { const d = (g.x[i]! - p[0]) ** 2 + (g.y[i]! - p[1]) ** 2; if (d < bd) { bd = d; a = i; } }
+      return a;
+    };
+    const a = typeof from === 'number' ? this.door(from) : near(from, 1.2), b = typeof to === 'number' ? this.door(to) : near(to, 1.2);
+    if (a === undefined || b === undefined) return null;
+    const key = typeof from === 'number' && typeof to === 'number' ? `${from}>${to}` : '';
     if (key && this.cache.has(key)) return this.cache.get(key)!;
-    let a: number | undefined, start: [number, number] | undefined;
-    if (typeof from === 'number') a = this.door(from);
-    else {
-      let bd = 1.2 * 1.2;
-      g.x.forEach((x, i) => { const d = (x - from[0]) ** 2 + (g.y[i]! - from[1]) ** 2; if (d < bd) { bd = d; a = i; } });
-      start = from;
-    }
-    const nodes = a === undefined ? null : astar(g, a, b);
-    const r = nodes ? smoothRoute(g, nodes, start) : null;
+    const nodes = astar(g, a, b);
+    const r = nodes ? smoothRoute(g, nodes, typeof from === 'number' ? undefined : from, typeof to === 'number' ? undefined : to) : null;
     if (key) this.cache.set(key, r);
     return r;
   }
 
-  private begin(w: Walker, r: Route, place: Place, fromDoor: boolean): void {
-    Object.assign(w, { state: 'walk', place, route: r, s: 0, seg: 0, fromDoor });
+  private begin(w: Walker, r: Route, place: Place, fromDoor: boolean, then = false): void {
+    Object.assign(w, { state: 'walk', place, route: r, s: 0, seg: 0, fromDoor, then });
     this.pose(w);
   }
 
@@ -97,6 +110,7 @@ export class Pedestrians {
 
   /** Put everybody where the schedule says they are at `hour` (for jumps in time). */
   reset(hour: number): void {
+    this.traffic?.reset();
     for (const w of this.walkers.values()) { w.state = 'rest'; w.place = w.work >= 0 ? placeAt(w.schedule, hour) : 'home'; }
   }
 
@@ -104,12 +118,14 @@ export class Pedestrians {
   rebuild(hour: number): void {
     this.cache.clear();
     const res = assignJobs(this.town, this.walkers);
+    this.drivers = carDrivers(res.values());
+    this.traffic?.rebuild(this.drivers);
     for (const [k, w] of this.walkers) if (!res.has(k)) { w.home = -1; if (w.state === 'rest') this.walkers.delete(k); else this.strand(w); }
     for (const [k, r] of res) {
       let w = this.walkers.get(k);
       if (!w) {
         const h = hash(k, 5);
-        w = { ...r, state: 'rest', place: r.work >= 0 ? placeAt(r.schedule, hour) : 'home', route: { pts: [], cum: [] }, s: 0, seg: 0, fromDoor: true, speed: WALK_SPEED * (0.9 + 0.2 * ((h >>> 8) % 100) / 100), x: 0, y: 0, dx: 0, dy: 1, sc: 1, phase: 0, fade: 0, cool: 0, look: [h % PALETTE.coats.length, (h >>> 4) % PALETTE.pants.length, (h >>> 8) % PALETTE.skin.length] };
+        w = { ...r, state: 'rest', place: r.work >= 0 ? placeAt(r.schedule, hour) : 'home', route: { pts: [], cum: [] }, s: 0, seg: 0, fromDoor: true, then: false, speed: WALK_SPEED * (0.9 + 0.2 * ((h >>> 8) % 100) / 100), x: 0, y: 0, dx: 0, dy: 1, sc: 1, phase: 0, fade: 0, cool: 0, look: [h % PALETTE.coats.length, (h >>> 4) % PALETTE.pants.length, (h >>> 8) % PALETTE.skin.length] };
         this.walkers.set(k, w);
         continue;
       }
@@ -117,6 +133,7 @@ export class Pedestrians {
       w.home = r.home;
       if (w.state === 'rest') { if (w.place === 'work' && w.work < 0) w.place = 'home'; continue; }
       if (w.state !== 'walk') continue;
+      if (w.then) { w.then = false; this.traffic?.cancel(w.key); } // the car trip is off: walk the rest
       // Walking: find a route from where we stand; if the way is gone, fade out here and wait at home.
       const t = this.target(w), at: [number, number] = [w.x, w.y], route = t >= 0 ? this.route(at, t) : null;
       if (route) this.begin(w, route, w.place, false);
@@ -137,26 +154,63 @@ export class Pedestrians {
     w.phase = w.s * 11;
   }
 
+  /** Walk to the car is over: drive off, or (car gone) carry on to the destination on foot. */
+  private board(w: Walker): void {
+    w.then = false;
+    if (this.traffic?.depart(w.key)) { w.state = 'drive'; return; }
+    const t = this.target(w), r = t >= 0 ? this.route([w.x, w.y], t) : null;
+    if (r) this.begin(w, r, w.place, false);
+    else this.strand(w);
+  }
+
+  /** The driver is invisible in the car: follow it; when it parks walk on from the bay, when it is lost walk home. */
+  private driving(w: Walker): void {
+    const c = this.traffic!.cars.get(w.key);
+    if (c) { w.x = c.x; w.y = c.y; }
+    if (c && !c.dead && c.state !== 'parked') return;
+    const t = c && !c.dead ? this.target(w) : w.home;
+    if (!c || c.dead) w.place = 'home';
+    const r = t >= 0 ? this.route([w.x, w.y], t) : null;
+    if (r) this.begin(w, r, w.place, true);
+    else if (c && !c.dead) { w.state = 'rest'; }
+    else this.strand(w);
+  }
+
   /** Advance by `dt` game-speed seconds. */
   update(hour: number, dt: number): void {
     this.resident.fill(0);
     this.present.fill(0);
+    const tr = this.traffic;
+    if (tr) tr.crossing.length = 0;
     for (const [k, w] of this.walkers) {
       if (w.state === 'rest') {
+        if (tr && this.drivers.has(w.key) && !tr.cars.has(w.key) && (w.cool -= dt) <= 0) {
+          const b = this.town.buildings.find((x) => x.id === (w.place === 'home' ? w.home : w.work));
+          if (!(b && tr.spawn(w.key, b.door.x, b.door.y))) w.cool = 2;
+        }
         const want = w.work >= 0 ? placeAt(w.schedule, hour) : 'home';
         if (want !== w.place) {
           w.cool -= dt;
           if (w.cool <= 0) {
-            const r = this.route(w.place === 'home' ? w.home : w.work, want === 'home' ? w.home : w.work);
-            if (r) this.begin(w, r, want, true);
+            const from = w.place === 'home' ? w.home : w.work, to = want === 'home' ? w.home : w.work;
+            // Drivers walk to the car's bay and drive; no free bay or no road route means the whole way on foot.
+            const bay = tr && this.drivers.has(w.key) ? tr.plan(w.key, to) : null;
+            let r = bay && this.route(from, bay), then = !!r;
+            if (bay && !r) tr!.cancel(w.key);
+            r ??= this.route(from, to);
+            if (r) this.begin(w, r, want, true, then);
             else w.cool = 2;
           }
         }
       } else if (w.state === 'walk') {
         w.s += w.speed * dt;
-        if (w.s >= w.route.cum[w.route.cum.length - 1]!) w.state = 'rest';
-        else this.pose(w);
-      } else if ((w.fade += dt / FADE_SECONDS) >= 1) {
+        if (w.s < w.route.cum[w.route.cum.length - 1]!) {
+          this.pose(w);
+          if (tr && w.route.cross?.[w.seg]) tr.crossing.push(w.x, w.y);
+        } else if (w.then) this.board(w);
+        else w.state = 'rest';
+      } else if (w.state === 'drive') this.driving(w);
+      else if ((w.fade += dt / FADE_SECONDS) >= 1) {
         if (w.home < 0) { this.walkers.delete(k); continue; }
         w.state = 'rest';
         w.place = 'home';
@@ -170,11 +224,12 @@ export class Pedestrians {
   }
 
   counts() {
-    let walking = 0, atWork = 0, atHome = 0;
+    let walking = 0, atWork = 0, atHome = 0, driving = 0;
     for (const w of this.walkers.values()) {
       if (w.state === 'rest') w.place === 'work' ? atWork++ : atHome++;
+      else if (w.state === 'drive') driving++;
       else walking++;
     }
-    return { walking, atWork, atHome };
+    return { walking, atWork, atHome, driving };
   }
 }

@@ -1,5 +1,5 @@
 /** A navigation graph: nodes with positions (grid space) and weighted directed edges. Used for both roads and sidewalks. */
-export interface Edge { to: number; cost: number; lane?: number }
+export interface Edge { to: number; cost: number; lane?: number; cross?: boolean }
 export interface Graph { x: number[]; y: number[]; adj: Edge[][] }
 
 export function addNode(g: Graph, x: number, y: number): number {
@@ -9,11 +9,14 @@ export function addNode(g: Graph, x: number, y: number): number {
   return g.x.length - 1;
 }
 
+/** Walking across a street costs this many times its length, so people cross only when they must. */
+export const CROSS_COST = 8;
+
 const dist = (g: Graph, a: number, b: number) => Math.hypot(g.x[a]! - g.x[b]!, g.y[a]! - g.y[b]!);
 
 /** Directed edge with Euclidean cost. */
-export function link(g: Graph, a: number, b: number, lane?: number): void {
-  g.adj[a]!.push({ to: b, cost: dist(g, a, b), lane });
+export function link(g: Graph, a: number, b: number, lane?: number, cross?: boolean): void {
+  g.adj[a]!.push({ to: b, cost: dist(g, a, b) * (cross ? CROSS_COST : 1), lane, cross });
 }
 
 /** Connected-component id per node (follows edges both ways; both graphs are built symmetric or nearly). */

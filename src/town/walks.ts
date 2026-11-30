@@ -1,15 +1,18 @@
 import type { Grid } from '../grid/grid';
 import { edgeQuads } from '../grid/grid';
 import type { Occupancy } from '../grid/occupancy';
+import { SIDEWALK_W } from '../config';
 import { addNode, link, type Graph } from './graph';
 import type { Building } from './buildings';
 
-/** Distance of the walking line from the wall line: half the sidewalk strip width (STRIP_W 0.12 in modules/build.ts). */
-const SIDE = 0.06;
+/** The walking line: the middle of the sidewalk strip, as a fraction of a full quad edge from the road vertex. */
+const SC = 0.5 - SIDEWALK_W / 2;
 
 export interface WalkGraph extends Graph {
   /** Door node per building id; absent when the door does not open onto a road. */
   doors: Map<number, number>;
+  /** Nodes below this index are sidewalk nodes; the rest are doors. */
+  sidewalk: number;
 }
 
 /**
@@ -20,34 +23,35 @@ export interface WalkGraph extends Graph {
  * the two quad centres beside it. A door opening onto a road links to the nearest sidewalk node.
  */
 export function buildWalkGraph(grid: Grid, occ: Occupancy, nbrs: number[][], buildings: Building[]): WalkGraph {
-  const g: WalkGraph = { x: [], y: [], adj: [], doors: new Map() };
+  const g: WalkGraph = { x: [], y: [], adj: [], doors: new Map(), sidewalk: 0 };
   const P = grid.positions, key = new Map<string, number>(), seen = new Set<string>();
   const get = (k: string, x: number, y: number) => key.get(k) ?? (key.set(k, addNode(g, x, y)), key.size - 1);
-  const quadPt = (q: number, f: (v: number) => boolean) => {
-    let x = 0, y = 0, n = 0;
-    for (let k = 0; k < 4; k++) { const v = grid.quads[q * 4 + k]!; if (f(v)) { x += P[v * 2]!; y += P[v * 2 + 1]!; n++; } }
-    return n ? [x / n, y / n] : null;
+  // Bilinear point of quad q, measured from corner k: u along k -> k+1, v along k -> k+3 (quad edge = 1).
+  const at = (q: number, k: number, u: number, v: number) => {
+    const c = [0, 1, 2, 3].map((i) => grid.quads[q * 4 + (k + i) % 4]!);
+    const f = (d: number) => (1 - u) * (1 - v) * P[c[0]! * 2 + d]! + u * (1 - v) * P[c[1]! * 2 + d]! + u * v * P[c[2]! * 2 + d]! + (1 - u) * v * P[c[3]! * 2 + d]!;
+    return [f(0), f(1)] as const;
   };
-  // Nodes sit on the middle of the sidewalk strip, not on the wall line: quad centres move away from the non-road corners, edge midpoints towards the road vertex.
+  // Nodes sit on the middle of the sidewalk strip: edge nodes at SC along the edge from the road vertex; quad nodes where the strips of that quad meet.
   const centre = (q: number) => {
-    const c = quadPt(q, () => true)!, r = quadPt(q, (v) => occ.hasRoad(v)), o = quadPt(q, (v) => !occ.hasRoad(v));
-    let x = c[0]!, y = c[1]!;
-    if (r && o) {
-      const dx = r[0]! - o[0]!, dy = r[1]! - o[1]!, l = Math.hypot(dx, dy) || 1, d = [...Array(4).keys()].filter((k) => occ.hasRoad(grid.quads[q * 4 + k]!)).length === 2 ? SIDE : SIDE * 1.4;
-      x += (dx / l) * d; y += (dy / l) * d;
-    }
-    return get(`c${q}`, x, y);
+    const road = [0, 1, 2, 3].map((k) => occ.hasRoad(grid.quads[q * 4 + k]!)), n = road.filter(Boolean).length;
+    let p: readonly [number, number];
+    if (n === 1) p = at(q, road.indexOf(true), SC / 2, SC / 2);
+    else if (n === 2 && road.some((r, k) => r && road[(k + 1) % 4])) p = at(q, road.findIndex((r, k) => r && road[(k + 1) % 4]), 0.5, SC);
+    else if (n === 3) p = at(q, (road.indexOf(false) + 2) % 4, SC, SC);
+    else p = at(q, 0, 0.5, 0.5);
+    return get(`c${q}`, p[0], p[1]);
   };
   const mid = (a: number, b: number) => {
-    const r = occ.hasRoad(a) ? a : b, n = r === a ? b : a, dx = P[r * 2]! - P[n * 2]!, dy = P[r * 2 + 1]! - P[n * 2 + 1]!, l = Math.hypot(dx, dy) || 1;
-    return get(`m${Math.min(a, b)},${Math.max(a, b)}`, (P[a * 2]! + P[b * 2]!) / 2 + (dx / l) * SIDE, (P[a * 2 + 1]! + P[b * 2 + 1]!) / 2 + (dy / l) * SIDE);
+    const r = occ.hasRoad(a) ? a : b, n = r === a ? b : a;
+    return get(`m${Math.min(a, b)},${Math.max(a, b)}`, P[r * 2]! + (P[n * 2]! - P[r * 2]!) * SC, P[r * 2 + 1]! + (P[n * 2 + 1]! - P[r * 2 + 1]!) * SC);
   };
-  const both = (a: number, b: number) => {
+  const both = (a: number, b: number, cross = false) => {
     const k = a < b ? `${a},${b}` : `${b},${a}`;
     if (seen.has(k)) return;
     seen.add(k);
-    link(g, a, b);
-    link(g, b, a);
+    link(g, a, b, undefined, cross);
+    link(g, b, a, undefined, cross);
   };
 
   for (let q = 0; q < grid.quadCount; q++) {
@@ -64,7 +68,7 @@ export function buildWalkGraph(grid: Grid, occ: Occupancy, nbrs: number[][], bui
     if (!full(q)) continue;
     for (let e = 0; e < 4; e++) {
       const n = grid.neighbors[q * 4 + e]!;
-      if (n >= 0 && key.has(`c${n}`)) both(centre(q), centre(n));
+      if (n >= 0 && key.has(`c${n}`)) both(centre(q), centre(n), true);
     }
   }
   for (let v = 0; v < grid.vertexCount; v++) {
@@ -72,10 +76,10 @@ export function buildWalkGraph(grid: Grid, occ: Occupancy, nbrs: number[][], bui
     for (const w of nbrs[v]!) {
       if (!occ.hasRoad(w)) continue;
       const [q1, q2] = edgeQuads(grid, v, w);
-      if (q2 !== undefined && key.has(`c${q1}`) && key.has(`c${q2}`)) both(centre(q1!), centre(q2));
+      if (q2 !== undefined && key.has(`c${q1}`) && key.has(`c${q2}`)) both(centre(q1!), centre(q2), true);
     }
   }
-  const sidewalkNodes = g.x.length;
+  const sidewalkNodes = g.sidewalk = g.x.length;
   for (const b of buildings) {
     if (!b.door.onRoad) continue;
     let best = -1, bd = Infinity;

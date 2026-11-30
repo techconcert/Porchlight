@@ -5,6 +5,8 @@ import type { Walker } from '../town/walkers';
 
 /** Part ids: 0 torso, 1 head (skin), 2/3 legs (trousers), 4/5 arms (coat). Legs and arms swing about the hip / shoulder. */
 const HIP = 0.14, SHOULDER = 0.27, FEET_Y = 0.06;
+/** Figures stand about 78% of a door's height (0.5). */
+const SCALE = 0.9;
 
 /** One small low-poly figure (92 triangles), about 0.36 tall, facing +z. */
 function figure(): BufferGeometry {
@@ -67,11 +69,11 @@ transformed.y += abs(sw) * 0.012;`);
   function draw(walkers: Iterable<Walker>): number {
     let n = 0;
     for (const w of walkers) {
-      if (w.state === 'rest') continue;
+      if (w.state === 'rest' || w.state === 'drive') continue;
       if (n === N) break;
       o.position.set(w.x, FEET_Y, -w.y);
       o.rotation.y = Math.atan2(w.dx, -w.dy);
-      o.scale.setScalar(Math.max(0.001, w.sc));
+      o.scale.setScalar(Math.max(0.001, w.sc) * SCALE);
       o.updateMatrix();
       mesh.setMatrixAt(n, o.matrix);
       coats[w.look[0]]!.toArray(shirt.array, n * 3);

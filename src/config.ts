@@ -22,6 +22,16 @@ export const BUILDING_CAPACITY_CAP = 16;
 export const WALK_SPEED = 0.6;
 export const MAX_VISIBLE_WALKERS = 120;
 
+/** Sidewalk strip width in quad units (the quad edge is 1); asphalt keeps the rest of the road. */
+export const SIDEWALK_W = 0.2;
+/** Cars: at most this many, one household in CAR_ONE_IN owns one. Body size in world units. */
+export const MAX_CARS = 40;
+export const CAR_ONE_IN = 3;
+/** Residents of a home are grouped into households of this size; a household may own one car. */
+export const HOUSEHOLD = 2;
+export const CAR_W = 0.11;
+export const CAR_L = 0.24;
+
 /** One game day in real seconds, and the hour the town starts at. */
 export const DAY_SECONDS = 240;
 export const START_HOUR = 10;
@@ -47,6 +57,10 @@ export const PALETTE = {
   coats: [0xd9694f, 0x5d6b7a, 0xf0c27b, 0x7d9a86, 0xd98c7a, 0x6b5b73, 0xf6ecd9, 0xe9a57a],
   pants: [0x4a4358, 0x5d6b7a, 0x8a5a44, 0x6b5b73],
   skin: [0xf2c9a5, 0xdfaa84, 0xb98060, 0x8a5a44],
+  cars: [0xd9694f, 0xf0c27b, 0x7d9a86, 0x5d6b7a, 0xf6ecd9, 0xa9c4a0, 0xd98c7a, 0x6b5b73],
+  carGlass: 0x2c3442,
+  wheel: 0x3a3542,
+  tail: 0xff6a58,
   nightBlue: 0x26304a,
   road: 0x8d8794,
   sidewalk: 0xe6dac6,

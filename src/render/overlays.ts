@@ -1,12 +1,13 @@
-import { BufferGeometry, Float32BufferAttribute, Line, LineBasicMaterial, LineSegments, Mesh, MeshLambertMaterial, Points, PointsMaterial, type Scene } from 'three';
-import { PALETTE } from '../config';
+import { BufferGeometry, DoubleSide, Float32BufferAttribute, Line, LineBasicMaterial, LineSegments, Mesh, MeshLambertMaterial, Points, PointsMaterial, type Scene } from 'three';
+import { PALETTE, SIDEWALK_W } from '../config';
 import { BAY_DEPTH } from '../town/roads';
 import type { TownData } from '../town/data';
 import { INTERSECTION, DEAD_END } from '../town/roads';
 import type { Graph } from '../town/graph';
 import type { Pedestrians, Walker } from '../town/walkers';
+import type { Car, Traffic } from '../town/traffic';
 
-const BAY_LEN = 0.5, LINE_W = 0.02, BAY_Y = 0.03;
+const BAY_LEN = 0.38, LINE_W = 0.02, BAY_Y = 0.03;
 
 /** Painted curbside parking bays: an inner line along the lane and two end ticks, one small mesh. */
 export function createBays(scene: Scene) {
@@ -36,6 +37,33 @@ export function createBays(scene: Scene) {
   };
 }
 
+/** Zebra crossings: cream stripes along the road, laid across it, on every walk-graph edge that crosses a street. One small mesh. */
+export function createCrossings(scene: Scene) {
+  const mat = new MeshLambertMaterial({ color: PALETTE.trim, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  let mesh: Mesh | null = null;
+  return (data: TownData) => {
+    if (mesh) { scene.remove(mesh); mesh.geometry.dispose(); mesh = null; }
+    const { walks: g } = data, pos: number[] = [], Y = 0.026, HALF_W = 0.022, HALF_L = 0.1, STEP = 0.085, EDGE = SIDEWALK_W / 2 + 0.02;
+    g.adj.forEach((es, a) => es.forEach((e) => {
+      if (!e.cross || e.to < a) return;
+      const dx = g.x[e.to]! - g.x[a]!, dy = g.y[e.to]! - g.y[a]!, len = Math.hypot(dx, dy), ux = dx / len, uy = dy / len;
+      const n = Math.floor((len - 2 * EDGE) / STEP);
+      for (let i = 0; i <= n; i++) {
+        const t = (len - n * STEP) / 2 + i * STEP, cx = g.x[a]! + ux * t, cy = g.y[a]! + uy * t;
+        const p = [[cx - ux * HALF_W - uy * HALF_L, cy - uy * HALF_W + ux * HALF_L], [cx + ux * HALF_W - uy * HALF_L, cy + uy * HALF_W + ux * HALF_L], [cx + ux * HALF_W + uy * HALF_L, cy + uy * HALF_W - ux * HALF_L], [cx - ux * HALF_W + uy * HALF_L, cy - uy * HALF_W - ux * HALF_L]] as const;
+        for (const k of [0, 1, 2, 0, 2, 3]) pos.push(p[k]![0], Y, -p[k]![1]);
+      }
+    }));
+    if (!pos.length) return;
+    const geo = new BufferGeometry();
+    geo.setAttribute('position', new Float32BufferAttribute(pos, 3));
+    geo.computeVertexNormals();
+    mesh = new Mesh(geo, mat);
+    mesh.receiveShadow = true;
+    scene.add(mesh);
+  };
+}
+
 /** Debug overlay (key G): both graphs, parking spots, and a counts panel. */
 export function createDebug(scene: Scene, parent: HTMLElement) {
   const panel = document.createElement('div');
@@ -47,9 +75,11 @@ export function createDebug(scene: Scene, parent: HTMLElement) {
   const spotLines = new LineSegments(new BufferGeometry(), mat(PALETTE.debugPark));
   const nodes = new Points(new BufferGeometry(), new PointsMaterial({ size: 4, sizeAttenuation: false, vertexColors: true, depthTest: true }));
   const pathLine = new Line(new BufferGeometry(), mat(PALETTE.hover));
-  const all = [roadLines, walkLines, spotLines, nodes, pathLine];
+  const carLine = new Line(new BufferGeometry(), mat(PALETTE.tail));
+  const junctions = new Points(new BufferGeometry(), new PointsMaterial({ size: 12, sizeAttenuation: false, vertexColors: true, depthTest: false }));
+  const all = [roadLines, walkLines, spotLines, nodes, pathLine, carLine, junctions];
   for (const o of all) { o.renderOrder = 20; o.frustumCulled = false; o.visible = false; scene.add(o); }
-  let on = false, base = '', followed: Walker | null = null, shown: unknown = null;
+  let on = false, base = '', followed: Walker | null = null, shown: unknown = null, data0: TownData | null = null, car: Car | null = null, carShown: unknown = null;
   const Y = 0.1;
   const set = (o: { geometry: BufferGeometry }, pos: number[], col?: number[]) => {
     o.geometry.dispose();
@@ -65,6 +95,7 @@ export function createDebug(scene: Scene, parent: HTMLElement) {
 
   function update(data: TownData) {
     if (!on) return;
+    data0 = data;
     const { roads, walks } = data;
     // Lanes show direction: each lane is drawn with a short arrow head at its end.
     const lanes: number[] = [];
@@ -89,21 +120,45 @@ export function createDebug(scene: Scene, parent: HTMLElement) {
     panel.textContent = base;
   }
 
-  /** Per frame while on: pedestrian counts, and the route of one walker (kept until it arrives, then another at random). */
-  function frame(peds: Pedestrians) {
-    if (!on) return;
-    const c = peds.counts();
-    panel.textContent = `${base}\nwalking ${c.walking}  at work ${c.atWork}  at home ${c.atHome}`;
+  /** Per frame while on: pedestrian and car counts, junction queues, the route of one walker and one car (kept until they arrive, then another at random). */
+  function frame(peds: Pedestrians, traffic: Traffic) {
+    if (!on || !data0) return;
+    const c = peds.counts(), t = traffic.counts();
+    // Junction markers: green free, amber a car in the box, red cars waiting at the lines.
+    const jp: number[] = [], jc: number[] = [], lines: string[] = [];
+    const color = (hex: number) => [(hex >> 16) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255];
+    const node = new Map(data0.roads.vertex.map((v, i) => [v, i]));
+    for (const [v, b] of traffic.boxes) {
+      const n = node.get(v);
+      if (n === undefined) continue;
+      jp.push(data0.roads.x[n]!, Y + 0.15, -data0.roads.y[n]!);
+      jc.push(...color(b.queue.length ? PALETTE.debugRoad : b.occ ? PALETTE.hover : PALETTE.debugWalk));
+      if (b.occ || b.queue.length) lines.push(`junction ${v}: ${b.occ ? `car ${b.occ.id} in box` : 'clear'}, queue [${b.queue.map((q) => q.id).join(' ')}]`);
+    }
+    set(junctions, jp, jc);
+    panel.textContent = `${base}\nwalking ${c.walking}  driving ${c.driving}  at work ${c.atWork}  at home ${c.atHome}\ncars driving ${t.driving}  parked ${t.parked}\n${lines.slice(0, 6).join('\n')}`;
     if (!followed || followed.state !== 'walk' || peds.walkers.get(followed.key) !== followed) {
       const walking = [...peds.walkers.values()].filter((w) => w.state === 'walk');
       followed = walking.length ? walking[Math.floor(Math.random() * walking.length)]! : null;
     }
     const route = followed?.route ?? null;
-    if (route === shown) return;
-    shown = route;
-    const pos: number[] = [];
-    if (route) for (let i = 0; i < route.pts.length; i += 2) pos.push(route.pts[i]!, Y + 0.03, -route.pts[i + 1]!);
-    set(pathLine, pos);
+    if (route !== shown) {
+      shown = route;
+      const pos: number[] = [];
+      if (route) for (let i = 0; i < route.pts.length; i += 2) pos.push(route.pts[i]!, Y + 0.03, -route.pts[i + 1]!);
+      set(pathLine, pos);
+    }
+    if (!car || car.state !== 'drive' || traffic.cars.get(car.id) !== car) {
+      const driving = [...traffic.cars.values()].filter((x) => x.state === 'drive');
+      car = driving.length ? driving[Math.floor(Math.random() * driving.length)]! : null;
+    }
+    const cr = car?.route ?? null;
+    if (cr !== carShown) {
+      carShown = cr;
+      const pos: number[] = [];
+      if (cr) for (let i = 0; i < cr.pts.length; i += 2) pos.push(cr.pts[i]!, Y + 0.05, -cr.pts[i + 1]!);
+      set(carLine, pos);
+    }
   }
 
   return {

@@ -10,7 +10,9 @@ import { Clock } from './sim/clock';
 import { TownData } from './town/data';
 import { Pedestrians } from './town/walkers';
 import { createPeds } from './render/peds';
-import { createBays, createDebug } from './render/overlays';
+import { createCars } from './render/cars';
+import { Traffic } from './town/traffic';
+import { createBays, createCrossings, createDebug } from './render/overlays';
 import { FLOOR_HEIGHT, GRID_RADIUS, GRID_SEED, LATTICE_EDGE, MAX_FLOORS, RELAX_ITERATIONS, ROOF_RISE } from './config';
 
 const grid = buildGrid({ radius: GRID_RADIUS, seed: GRID_SEED, edge: LATTICE_EDGE, relaxIterations: RELAX_ITERATIONS });
@@ -19,11 +21,14 @@ const view = createScene(document.body, grid);
 const town = new Town(grid, occ, view.scene);
 const data = new TownData(grid, occ, town);
 const clock = new Clock();
-const peds = new Pedestrians(data, grid.vertexCount);
+const traffic = new Traffic(data);
+const peds = new Pedestrians(data, grid.vertexCount, traffic);
 peds.rebuild(clock.hour);
 const figures = createPeds(view.scene);
+const carMeshes = createCars(view.scene);
 const refreshClock = createClockPanel(document.body, clock);
 const drawBays = createBays(view.scene);
+const drawCrossings = createCrossings(view.scene);
 const debug = createDebug(view.scene, document.body);
 window.addEventListener('keydown', (e) => {
   if (e.key.toLowerCase() === 'g' && !e.metaKey && !e.ctrlKey && !e.altKey) debug.toggle(data);
@@ -86,13 +91,17 @@ view.renderer.setAnimationLoop((now) => {
   // Graphs rebuild once per frame at most, after any edits.
   if (data.update()) {
     drawBays(data);
+    drawCrossings(data);
     debug.update(data);
     peds.rebuild(clock.hour);
   }
   peds.update(clock.hour, (dtMs / 1000) * clock.speed);
+  traffic.update((dtMs / 1000) * clock.speed);
   figures.draw(peds.walkers.values());
+  carMeshes.draw(traffic.cars.values());
+  carMeshes.setNight(light.home);
   if (peds.occupiedChanged) { peds.occupiedChanged = false; town.setHomeOccupied(peds.occupied); }
-  debug.frame(peds);
+  debug.frame(peds, traffic);
   view.renderer.render(view.scene, view.camera);
 });
 
@@ -103,4 +112,4 @@ const project = (v: number, y = 0): [number, number] => {
   return [((p.x + 1) / 2) * r.width + r.left, ((1 - p.y) / 2) * r.height + r.top];
 };
 
-if (import.meta.env.DEV) Object.assign(window, { porchlight: { grid, occ, town, data, clock, peds, figures, debug, view, toolbar, renderer: view.renderer, project, pick, edit: (v: number, mode: 'add' | 'remove', fn: () => boolean) => town.edit(v, mode, fn, performance.now()) } });
+if (import.meta.env.DEV) Object.assign(window, { porchlight: { grid, occ, town, data, clock, peds, traffic, figures, carMeshes, debug, view, toolbar, renderer: view.renderer, project, pick, edit: (v: number, mode: 'add' | 'remove', fn: () => boolean) => town.edit(v, mode, fn, performance.now()) } });

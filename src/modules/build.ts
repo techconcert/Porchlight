@@ -1,4 +1,4 @@
-import { ROOF_RISE } from '../config';
+import { ROOF_RISE, SIDEWALK_W } from '../config';
 import type { States } from './select';
 
 /**
@@ -190,7 +190,7 @@ export function buildingTemplate(c: States, variant: number, o: BuildingOpts = {
   return T.done();
 }
 
-const ROAD_Z = 0.02, SIDEWALK_Z = 0.07, CURB_Z = 0.06, STRIP_W = 0.12;
+const ROAD_Z = 0.02, SIDEWALK_Z = 0.07, CURB_Z = 0.06, STRIP_W = SIDEWALK_W;
 
 /**
  * Ground slot: road surface over road corners, with sidewalk (beside houses) or curb (beside
