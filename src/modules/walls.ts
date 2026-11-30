@@ -1,4 +1,4 @@
-import { DOOR_H, DOOR_W, FLOOR_HEIGHT, GARAGE_H, GARAGE_W, QUAD, WINDOW_H, WINDOW_SILL, WINDOW_W } from '../config';
+import { DOOR_H, DOOR_W, FLOOR_HEIGHT, GARAGE_H, GARAGE_W, QUAD, STYLE_V2, WINDOW_H, WINDOW_SILL, WINDOW_W } from '../config';
 import { C, Frame, Kit, mid, P, rnd, SLOT, type V3 } from './kit';
 
 /** What a wall carries: windows, the front door, or a garage door. `blind` walls (facing another building) get no opening at all. */
@@ -227,7 +227,8 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
     if (lod) K.quad(Pt(0, 0.004, FH - HEAD_H * 1.4), Pt(LM, 0.004, FH - HEAD_H * 1.4), Pt(LM, 0.004, FH), Pt(0, 0.004, FH), SLOT.STONE, N3, [1.1, 1.1, 1.1, 1.1]);
     else K.beam(Pt(0, 0, FH - HEAD_H * 0.7), Pt(LM, 0, FH - HEAD_H * 0.7), N3, HEAD_H * 1.4, BEAM_D * 1.7, SLOT.STONE, 1.05, 0.016);
   } else if (!lod) {
-    K.beam(Pt(0, 0, FH - HEAD_H / 2), Pt(LM, 0, FH - HEAD_H / 2), N3, HEAD_H, BEAM_D, tb);
+    const hz = FH - HEAD_H / 2 - (STYLE_V2 ? 0.03 : 0); // V2: the head beam stays under the roof slab at the eave
+    K.beam(Pt(0, 0, hz), Pt(LM, 0, hz), N3, HEAD_H, BEAM_D, tb);
     const wide = op && (kind === 'garage' || (shop && ground && kind === 'window'));
     if (flush && !wide && r(1) < 0.6) {
       const bh = 0.17, zt = FH - HEAD_H;

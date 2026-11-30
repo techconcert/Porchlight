@@ -45,5 +45,5 @@ describe('STYLE_V2 roofs: normals at cell borders', () => {
     expect(worst).toBeLessThan(5);
     w.dispose();
     vi.unstubAllEnvs();
-  });
+  }, 60000);
 });

@@ -33,3 +33,12 @@ Done: chunky voussoir stones standing proud with bevels and a bigger crown stone
 - Roofs are softer and rounder than before but the tile sculpt is modest next to the hero (no bent timber ridge, no segmented ridge blobs, ridge and hip caps still flat-shaded); tone is still deeper than the hero periwinkle in shade.
 - Rim ends at gable ends are open (no cap); hip corners overlap the two rims slightly.
 - LOD (light) copy is unchanged: flat quads.
+
+## S2b roof fixes (2026-11-30, after Opus review of ro-s2-v2-roofs-close.png)
+- Tiles (V2 only): 9 courses per quadrant side (course pitch 0.105 m, was 0.19), tiles about 0.14 m wide (colsF x 0.75), odd courses shifted by half a tile (clipped at the ends), a 10-point round pillow outline (round lower edge), 8 triangles per tile, no skirt and no dark front lip (the soft shade on the course below does that job). Per-tile tone range 0.9 to 1.32 (was 0.84 to 1.16 x 1.16).
+- Tone: roof colours x1.16 and, for the blue family only, 20 percent towards periwinkle (`ROOF_LIFT`, `roofTones` in town.ts); slab shade 0.74 (was 0.62). Terracotta and moss are only lifted, not blended.
+- Ridge and hip caps: `rollV2` (roof2.ts) rounded rolls with smooth normals, pinched every 0.18 m like the hero's ridge blobs; ridge = this quadrant's half (crest to its own side), hip = full roll tapering to a round end at the eave corner.
+- Gable ends: the rake is finished by the same rolled rim as the eaves (`rimV2` on gable borders, rounded end at the eave); the old orange rake board is gone in V2. The old soffit board is gone in V2.
+- Orange dashes along the eaves: they were the top-floor head beam poking 1 cm through the slab at the eave. In V2 that beam sits 3 cm lower (walls.ts), the slab 2 cm under the tile surface.
+- Bridge: stone piers. Each arch springs from a pier 0.095 m wide (two meet at every edge midpoint, a corner/dead-end arch ends in the same pier), so the cusp at the water is gone (`PIER`, build.ts).
+- `roofborder.test.ts` gets an explicit 60 s timeout (it hit the 5 s default under parallel load).

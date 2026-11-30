@@ -6,3 +6,5 @@
 17:37 bridge (#11) V2: bevelled voussoir stones with proud crown, masonry courses on the fascia, shadowed soffit with depth gradient, rounded coping parapet (swept profile, 0.1 high), softer water; tests green; next: S2 roofs
 18:02 resumed after usage reset: carry-overs (sky, shadows, night grass, bridge) are already committed (2 commits); S2 in progress: smooth-normal plumbing (Template.nrm, renderer inverse-transpose warp), roof2.ts (field normals with border fade, slab, rolled rim), tile normals + AO spots wired; writing the border-normal test
 18:10 S2 roofs implemented; border-normal test green (worst 0.02 deg over 142k coincident pairs), full tests green both flags; running frame-time measurement (old vs v2, dense town, est 4-8 min)
+2026-11-30 18:13 S2b/S3 start: read plan, S2 notes, roof.ts, roof2.ts, hero parts; plan: v2 tiles (9 courses, staggered, 6 tris, softer lip), lighter roof tone, rolled ridge/hip caps, gable rim caps, bridge pier; then S3 walls
+18:18 S2b: v2 tiles (9 courses, staggered, 10-pt round pillows, 8 tris), roof lift, rolled ridge/hip, gable rim, bridge piers in; checking shots

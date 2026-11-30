@@ -2,7 +2,7 @@ import { FLOOR_HEIGHT, QUAD, ROOF_RISE, SHINGLE_COLS } from '../config';
 import { clamp, Frame, Kit, mid, norm, P, rnd, SLOT, Tris, type NV, type V3 } from './kit';
 import type { States } from './select';
 import { terraceCorner } from './terrace';
-import { fieldNormal, rimV2, slabV2, RIM_R } from './roof2';
+import { fieldNormal, rimV2, rollV2, slabV2, RIM_R } from './roof2';
 import { STYLE_V2 } from '../config';
 
 /**
@@ -19,10 +19,20 @@ const SHOULDER_H = 0.06; // shoulder step above the roof edge (0.25 P)
 const HALF = QUAD * 0.5; // metres per unit of s or t
 const OV = 0.055 / HALF; // eave overhang in s/t units
 const FLARE = 0.015, SAG = 0.012; // metres (gentle: the references flare a little, never a pagoda)
-const COURSES = 5; // shingle courses (and columns) per quadrant side
+const COURSES = STYLE_V2 ? 9 : 5; // shingle courses (and columns) per quadrant side (V2: course pitch 0.1 m, tiles about 0.14 m wide, like the hero)
+const COLS_V2 = STYLE_V2 ? 0.75 : 1;
 const DR = 1 / COURSES;
 const LOD_CELLS = 3; // baked tile cells per quadrant side in the light copy
 const sq = (x: number) => x * x;
+/** Column spans of one course: `cols` tiles over `ext`; V2 shifts odd courses by half a tile (clipped at both ends) so the joints do not line up. */
+const spans = (ext: number, cols: number, odd: boolean): [number, number][] => {
+  const w = ext / cols, out: [number, number][] = [];
+  for (let j = 0; j <= cols; j++) {
+    const a = Math.max(0, (j - (STYLE_V2 && odd ? 0.5 : 0)) * w), b = Math.min(ext, (j + 1 - (STYLE_V2 && odd ? 0.5 : 0)) * w);
+    if (b - a > 0.3 * w) out.push([a, b]);
+  }
+  return out;
+};
 
 export interface RoofCtx {
   lod: boolean;
@@ -121,7 +131,12 @@ const STY = [
 
 type Ring = [number, number, number, number][];
 /** Tile outline from the top edge down the right side, round the bottom, and up the left side: [across, along fraction down (0 top .. 1 bottom), lift factor, shade factor]. */
-function outline(style: number, x0: number, x1: number, wd: number, r: (n: number) => number): Ring {
+function outline(style: number, x0: number, x1: number, wd: number, r: (n: number) => number, v2 = false): Ring {
+  if (v2) return [ // round pillow: straight flanks, a full round lower edge (10 points)
+    [x0, 0, -0.2, 0.84], [x1, 0, -0.2, 0.84],
+    [x1, 0.55, 0.35, 0.96], [x1 - 0.04 * wd, 0.82, 0.8, 1.0], [x1 - 0.16 * wd, 0.96, 1, 1.05],
+    [x1 - 0.4 * wd, 1, 1, 1.08], [x0 + 0.4 * wd, 1, 1, 1.08], [x0 + 0.16 * wd, 0.96, 1, 1.05], [x0 + 0.04 * wd, 0.82, 0.8, 1.0], [x0, 0.55, 0.35, 0.96],
+  ];
   if (style === 1) return [
     [x0, 0, -0.2, 0.8], [x1, 0, -0.2, 0.8],
     [x1, 0.7, 0.45, 0.95], [x1, 0.94, 0.9, 1.0], [x1 - 0.07 * wd, 1, 1, 1.06],
@@ -161,18 +176,18 @@ function tile(K: Kit, S3: Surf3, slot: number, id: number, bot: number, top: num
   if (len < 0.03 || x1 - x0 < 0.02) return;
   const dd = S3(bb, (x0 + x1) / 2), ee = S3(top, (x0 + x1) / 2);
   const ks = clamp(Math.hypot(dd[0] - ee[0], dd[1] - ee[1], dd[2] - ee[2]) / 0.25, 0.4, 1); // small tiles (dormers) are thinner
-  const lb = (st.lb + st.lbj * r(4)) * ks, yaw = (r(5) - 0.5) * st.yaw * ks, xc = (x0 + x1) / 2;
+  const lb = (st.lb + st.lbj * r(4)) * ks * (v2 ? 0.8 : 1), yaw = (r(5) - 0.5) * st.yaw * ks, xc = (x0 + x1) / 2;
   sunk *= ks;
-  const base = (st.tone + st.toneJ * r(6)) * (v2 ? 1.16 : 1); // STYLE_V2: lighter, closer to the hero roofs
+  const base = v2 ? 0.9 + 0.42 * r(6) + 0.1 * (r(7) - 0.5) : st.tone + st.toneJ * r(6); // STYLE_V2: periwinkle with strong per-tile variation, like the hero roofs
   const wd = x1 - x0;
-  const ring = outline(style, x0, x1, wd, r);
+  const ring = outline(style, x0, x1, wd, r, !!v2);
   const P3: V3[] = [], sh: number[] = [], NN: NV[] = [];
   let dx = dd[0] - ee[0], dy = dd[1] - ee[1];
   const dl = Math.hypot(dx, dy) || 1;
   dx /= dl; dy /= dl;
   const DN: V3 = [dx, dy, 0], AC: V3 = [-dy, dx, 0];
   // Tilt of the normal at each outline point (down the slope and sideways): rounds the tile so each one catches light on its lower edge and flanks.
-  const KD = [-0.15, -0.15, 0.05, 0.25, 0.5, 0.5, 0.25, 0.05], KS = [0.05, 0.05, 0.2, 0.25, 0.12, 0.12, 0.25, 0.2];
+  const KD = v2 ? [-0.15, -0.15, 0.1, 0.3, 0.5, 0.55, 0.55, 0.5, 0.3, 0.1] : [-0.15, -0.15, 0.05, 0.25, 0.5, 0.5, 0.25, 0.05], KS = v2 ? [0.05, 0.05, 0.22, 0.3, 0.3, 0.1, 0.1, 0.3, 0.3, 0.22] : [0.05, 0.05, 0.2, 0.25, 0.12, 0.12, 0.25, 0.2];
   let ri = 0;
   for (const [x, f, lf, hs] of ring) {
     const y = top + f * len, xx = lim ? Math.min(x, lim(y)) : x;
@@ -191,6 +206,10 @@ function tile(K: Kit, S3: Surf3, slot: number, id: number, bot: number, top: num
   if (lim && lim(top) - x0 < 0.02) return;
   const UP: V3 = [0, 0, 1];
   const nq = (a: number, b: number, c: number, d: number) => v2 ? ([NN[a]!, NN[b]!, NN[c]!, NN[d]!] as const) : undefined;
+  if (v2) {
+    for (const [a, b, c, d] of [[0, 1, 2, 9], [9, 2, 3, 8], [8, 3, 4, 7], [7, 4, 5, 6]] as const) K.quad(P3[a]!, P3[b]!, P3[c]!, P3[d]!, slot, UP, [sh[a]!, sh[b]!, sh[c]!, sh[d]!], nq(a, b, c, d));
+    return; // V2 tiles are smooth pillows: no skirt (the soft occlusion on the course below replaces the dark lip)
+  }
   K.quad(P3[0]!, P3[1]!, P3[2]!, P3[7]!, slot, UP, [sh[0]!, sh[1]!, sh[2]!, sh[7]!], nq(0, 1, 2, 7));
   K.quad(P3[7]!, P3[2]!, P3[3]!, P3[6]!, slot, UP, [sh[7]!, sh[2]!, sh[3]!, sh[6]!], nq(7, 2, 3, 6));
   K.quad(P3[6]!, P3[3]!, P3[4]!, P3[5]!, slot, UP, [sh[6]!, sh[3]!, sh[4]!, sh[5]!], nq(6, 3, 4, 5));
@@ -238,7 +257,7 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
     return { hf: () => 0, xy: S.xy, chimAt: [0.38, 0.38] };
   }
   const slot = SLOT.ROOF + k;
-  const sty = o.shingle?.[k] ?? 0, colsF = SHINGLE_COLS[sty]!;
+  const sty = o.shingle?.[k] ?? 0, colsF = SHINGLE_COLS[sty]! * COLS_V2;
   const id = (o.seed * 131 + k * 17) * 1009;
   const side = o.chimSide ?? 0;
   const out: RoofOut = { hf: (s, t) => S.h(s, t) / FLOOR_HEIGHT, xy: S.xy, chimAt: o.chimMode === 1 ? (side === 0 ? [1, 0.45] : [0.45, 1]) : o.chimMode === 2 ? (side === 0 ? [1, 0.3] : [0.3, 1]) : [0.28, 0.28] };
@@ -280,7 +299,7 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
       K.quad(on(0, 0), on(1, 0), on(1, w), on(0, w), sty === 1 ? SLOT.CHIMNEY : slot, up, sty === 1 ? [1, 1, 0.95, 0.95] : [1.25, 1.25, 1.1, 1.1]);
     }
   } else if (NF) {
-    slabV2(K, S, NF, slot, 4, (p) => 0.62 * (0.85 + 0.15 * clamp(p[2] / RM + 0.1)) * aoAt(p));
+    slabV2(K, S, NF, slot, 4, (p) => 0.74 * (0.85 + 0.15 * clamp(p[2] / RM + 0.1)) * aoAt(p));
   } else {
     // Deck: 2 x 2 patches following the surface, a little below the shingles (it shows as dark joints between them).
     const node = (i: number, j: number): V3 => { const p = S.p3((i / 2) * sMax, (j / 2) * tMax); return [p[0], p[1], p[2] - 0.05]; };
@@ -317,6 +336,7 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
     }
     if (o.lod) return;
     if (alongS ? S.shS : S.shT) return;
+    if (NF) return; // V2: a rolled rim in the roof colour finishes the rake (below)
     // Rake board: follows the roof edge from the apex down the slope and out to the eave overhang.
     const ext = alongS ? tMax : sMax, nb = 6, off = 0.02;
     for (let i = 0; i < nb; i++) {
@@ -338,11 +358,11 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
       const m = 1 - i * DR;
       const bS = i === 0 ? sMax : m, bT = i === 0 ? tMax : m;
       const ext1 = i === 0 ? tMax : m, cols1 = Math.max(1, Math.round(ext1 * COURSES * colsF));
-      for (let j = 0; j < cols1; j++) tile(K, (a, x) => S.p3(a, x), slot, idBase + i * 211 + j, bS, Math.max(bS - DR * 1.45, 0), (j / cols1) * ext1, ((j + 1) / cols1) * ext1, RM, 0.004, (y) => y, i === 0, sty, tvS);
+      spans(ext1, cols1, i % 2 === 1).forEach(([a0, a1], j) => tile(K, (a, x) => S.p3(a, x), slot, idBase + i * 211 + j, bS, Math.max(bS - DR * 1.45, 0), a0, a1, RM, 0.004, (y) => y, i === 0, sty, tvS));
       const ext = m - DR;
       if (ext > 0.05) {
         const cols2 = Math.max(1, Math.round(ext * COURSES * colsF));
-        for (let j = 0; j < cols2; j++) tile(K, (a, x) => S.p3(x, a), slot, idBase + 5000 + i * 211 + j, bT, Math.max(bT - DR * 1.45, 0), (j / cols2) * ext, ((j + 1) / cols2) * ext, RM, 0.007, (y) => y, i === 0, sty, tvT);
+        spans(ext, cols2, i % 2 === 1).forEach(([a0, a1], j) => tile(K, (a, x) => S.p3(x, a), slot, idBase + 5000 + i * 211 + j, bT, Math.max(bT - DR * 1.45, 0), a0, a1, RM, 0.007, (y) => y, i === 0, sty, tvT));
       }
     }
   } else {
@@ -352,10 +372,7 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
     const cols = Math.max(1, Math.round(across * COURSES * colsF));
     for (let r = 0; aMax - r * DR > 0.05; r++) {
       const b = aMax - r * DR, top = Math.max(b - DR * 1.45, 0);
-      for (let j = 0; j < cols; j++) {
-        const a0 = (j / cols) * across, a1 = ((j + 1) / cols) * across;
-        tile(K, alongT ? (a, x) => S.p3(x, a) : (a, x) => S.p3(a, x), slot, idBase + r * 97 + j, b, top, a0, a1, RM, 0.004, undefined, r === 0, sty, alongT ? tvT : tvS);
-      }
+      spans(across, cols, r % 2 === 1).forEach(([a0, a1], j) => tile(K, alongT ? (a, x) => S.p3(x, a) : (a, x) => S.p3(a, x), slot, idBase + r * 97 + j, b, top, a0, a1, RM, 0.004, undefined, r === 0, sty, alongT ? tvT : tvS));
     }
     // Ridge half cap along the border opposite the eave (the neighbouring quad adds its own half).
     if (S.eaveS !== S.eaveT) {
@@ -363,7 +380,11 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
       const on = (u: number, off: number): V3 => (alongT ? S.p3(u * sMax, off) : S.p3(off, u * tMax));
       const capSlot = sty === 1 ? SLOT.CHIMNEY : slot; // slate: segmented terracotta cap; shake: a thick rolled ridge
       const acrossDir: V3 = alongT ? [Math.sign(mid((k + 3) % 4)[0] - P[k]![0]), Math.sign(mid((k + 3) % 4)[1] - P[k]![1]), 0] : [Math.sign(mid(k)[0] - P[k]![0]), Math.sign(mid(k)[1] - P[k]![1]), 0];
-      for (let i = 0; i < n; i++) {
+      if (NF) {
+        // V2: a rounded roll along the ridge (this quadrant's half, from the crest down to its own side; the neighbour adds the other half).
+        const N = 10, line = Array.from({ length: N + 1 }, (_, i) => on(i / N, 0)), tone = sty === 1 ? 1.1 : 1.0;
+        rollV2(K, line, acrossDir, sty === 2 ? 0.05 : 0.036, Math.PI / 2, -0.15, capSlot, (i, phi) => tone * (0.86 + 0.3 * rnd(idBase, i >> 1)) * (0.8 + 0.4 * Math.max(0, Math.sin(phi))));
+      } else for (let i = 0; i < n; i++) {
         const ra = on(i / n, 0), rb = on((i + 1) / n, 0), qa = on(i / n, wcap), qb = on((i + 1) / n, wcap), ma = on(i / n, wcap * 0.5), mb = on((i + 1) / n, wcap * 0.5);
         const lift = (p: V3, z: number): V3 => [p[0], p[1], p[2] + z];
         const sh = (0.8 + 0.3 * rnd(idBase, i)) * (sty === 1 ? (i % 2 ? 1.08 : 0.96) : 1);
@@ -380,7 +401,11 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
   // Hip caps: a bevelled beam down the hip from apex to eave corner (same cap as the ridge: terracotta on slate, a thick roll on shake).
   if (S.eaveS && S.eaveT) {
     const n = 5, e = sty === 2 ? 0.065 : 0.045, hz = sty === 2 ? 0.07 : 0.05, capSlot = sty === 1 ? SLOT.CHIMNEY : slot;
-    for (let i = 0; i < n; i++) {
+    if (NF) {
+      // V2: a rounded roll down the hip, tapering to a soft end at the eave corner.
+      const N = 10, line = Array.from({ length: N + 1 }, (_, i) => S.p3((i / N) * 0.98, (i / N) * 0.98)), tone = sty === 1 ? 1.1 : 1.0;
+      rollV2(K, line, null, sty === 2 ? 0.05 : 0.036, -0.15, Math.PI + 0.15, capSlot, (i, phi) => tone * (0.86 + 0.3 * rnd(idBase + 77, i >> 1)) * (0.8 + 0.4 * Math.max(0, Math.sin(phi))), true);
+    } else for (let i = 0; i < n; i++) {
       const u0 = (i / n) * 0.98, u1 = ((i + 1) / n) * 0.98;
       const rd = (u: number): V3 => { const p = S.p3(u, u); return [p[0], p[1], p[2] + hz]; };
       const lf = (u: number): V3 => { const p = S.p3(Math.min(u + e, sMax), Math.max(u - e, 0)); return [p[0], p[1], p[2] + 0.012]; };
@@ -395,8 +420,8 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
   if (NF) {
     const outS: V3 = [Math.sign(mid(k)[0] - P[k]![0]), Math.sign(mid(k)[1] - P[k]![1]), 0], outT: V3 = [Math.sign(mid((k + 3) % 4)[0] - P[k]![0]), Math.sign(mid((k + 3) % 4)[1] - P[k]![1]), 0];
     const rimShade = (p: V3) => 1.0 * aoAt(p) * (0.88 + 0.12 * clamp(p[2] / RM + 0.2));
-    if (S.eaveS && !S.valS) rimV2(K, S, NF, slot, true, outS, rimShade, S.eaveT || S.gB);
-    if (S.eaveT && !S.valT) rimV2(K, S, NF, slot, false, outT, rimShade, S.eaveS || S.gA);
+    if ((S.eaveS && !S.valS) || (S.gA && !S.shS)) rimV2(K, S, NF, slot, true, outS, rimShade, S.gA || S.eaveT || S.gB);
+    if ((S.eaveT && !S.valT) || (S.gB && !S.shT)) rimV2(K, S, NF, slot, false, outT, rimShade, S.gB || S.eaveS || S.gA);
   }
 
   // Fascia boards and soffits along every eave.
@@ -412,7 +437,7 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
       const la: V3 = [a[0], a[1], a[2] - drop], lb: V3 = [b[0], b[1], b[2] - drop];
       if (sty !== 2 && !NF) K.quad([a[0], a[1], a[2] - 0.022], [b[0], b[1], b[2] - 0.022], lb, la, sty === 1 ? SLOT.TRIM : SLOT.TIMBER, dirOut, [0.95, 0.95, 0.8, 0.8]);
       const wa = wall(i / n), wb = wall((i + 1) / n);
-      K.quad([wa[0], wa[1], wa[2] - 0.03], [wb[0], wb[1], wb[2] - 0.03], lb, la, SLOT.TIMBER, [0, 0, -1], [0.45, 0.45, 0.55, 0.55]);
+      if (!NF) K.quad([wa[0], wa[1], wa[2] - 0.03], [wb[0], wb[1], wb[2] - 0.03], lb, la, SLOT.TIMBER, [0, 0, -1], [0.45, 0.45, 0.55, 0.55]);
     }
   };
   if (S.eaveS && !S.valS) fascia(true);

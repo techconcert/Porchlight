@@ -150,6 +150,8 @@ function voussoir(T: Tris, base: (t: number, z: number) => V3, front: (t: number
 }
 
 const ARC_N = 6; // segments in a rounded curb quarter circle
+/** STYLE_V2 bridge pier: half width of the stone pier between two arches, as a fraction of the half edge (0.095 m). */
+const PIER = 0.1;
 /** STYLE_V2 bridge arches: voussoir ring width (metres), its offset proud of the fascia (cell units), and segments of a corner arch. */
 const RING_W = 0.12, RING_OUT = 0.008, CORNER_N = 12;
 const ROAD_Z = 0.02, SIDEWALK_Z = 0.07, CURB_Z = 0.06, STRIP_W = SIDEWALK_W;
@@ -219,18 +221,21 @@ export function groundTemplate(s: States, lines = 0, apron = 0): Template {
       if (bridge && STYLE_V2) {
         // Arch under a bend or a dead end: one arch over the whole quarter circle (springing at the water at both ends, where the straight arches of the
         // neighbouring cells end too), a voussoir ring on the outer face and a conical soffit up to the vertex.
-        const zs = WATER_Y - 0.03;
+        const zs = WATER_Y - 0.03, jp = (PIER / (Math.PI / 2)) * CORNER_N; // the pier at each end, in segments
         const at = (j: number, r: number) => { const th = (Math.PI / 2) * (j / CORNER_N); return [r * Math.cos(th), r * Math.sin(th)] as const; };
         const crownAt = (j: number) => { const [u, t] = at(j, 1); return lift(u, t) + ROAD_Z - SLAB_T - 0.01; };
-        const low = (j: number) => { const x = (2 * j) / CORNER_N - 1; return zs + (crownAt(j) - zs) * Math.sqrt(Math.max(0, 1 - x * x)); };
+        const low = (j: number) => { if (j <= jp || j >= CORNER_N - jp) return zs; const x = (j - CORNER_N / 2) / (CORNER_N / 2 - jp); return zs + (crownAt(j) - zs) * Math.sqrt(Math.max(0, 1 - x * x)); };
         const P3 = (j: number, r: number, zz: number): V3 => { const [u, t] = at(j, r); return raw(u, t, zz); };
-        const rad = (j: number): V3 => { const th = (Math.PI / 2) * ((j + 0.5) / CORNER_N); return [dS[0] * Math.cos(th) + dT[0] * Math.sin(th), dS[1] * Math.cos(th) + dT[1] * Math.sin(th), 0]; };
-        for (let j = 0; j < CORNER_N; j++) {
-          T.face([P3(j, 1, low(j)), P3(j + 1, 1, low(j + 1)), pt(...at(j + 1, 1), z), pt(...at(j, 1), z)], SLOT.STONE, radial(j), [0.7, 0.7, 1, 1]);
-          const sh = 0.7 + 0.75 * rnd(j, 91), k = j === 0 || j === CORNER_N - 1 ? 1.4 : 1;
-          const along = (j2: number): V3 => { const th = (Math.PI / 2) * (j2 / CORNER_N); return [-dS[0] * Math.sin(th) + dT[0] * Math.cos(th), -dS[1] * Math.sin(th) + dT[1] * Math.cos(th), 0]; };
-          voussoir(T, (t, zz) => P3(t, 1, zz), (t, zz) => P3(t, 1 + RING_OUT, zz), j, j + 1, low(j), low(j + 1), Math.min(low(j) + RING_W * k, z), Math.min(low(j + 1) + RING_W * k, z), sh, rad(j), along(j + 0.5));
-          T.tri(P3(0, 0, crownAt(0)), P3(j, 1, low(j)), P3(j + 1, 1, low(j + 1)), SLOT.STONE, [0, 0, -1], [0.28, 0.62, 0.62]);
+        const rad = (j: number): V3 => { const th = (Math.PI / 2) * (j / CORNER_N); return [dS[0] * Math.cos(th) + dT[0] * Math.sin(th), dS[1] * Math.cos(th) + dT[1] * Math.sin(th), 0]; };
+        const along = (j: number): V3 => { const th = (Math.PI / 2) * (j / CORNER_N); return [-dS[0] * Math.sin(th) + dT[0] * Math.cos(th), -dS[1] * Math.sin(th) + dT[1] * Math.cos(th), 0]; };
+        const NA = CORNER_N - 2, js = [0, jp, ...Array.from({ length: NA }, (_, i) => jp + ((i + 1) * (CORNER_N - 2 * jp)) / NA), CORNER_N];
+        for (let q = 0; q + 1 < js.length; q++) {
+          const ja = js[q]!, jb = js[q + 1]!, pier = q === 0 || q === js.length - 2, jm = (ja + jb) / 2;
+          T.face([P3(ja, 1, low(ja)), P3(jb, 1, low(jb)), pt(...at(jb, 1), z), pt(...at(ja, 1), z)], SLOT.STONE, rad(jm), [0.7, 0.7, 1, 1]);
+          if (pier) continue;
+          const sh = 0.7 + 0.75 * rnd(q, 91), k = q === 1 || q === js.length - 3 ? 1.4 : 1;
+          voussoir(T, (t, zz) => P3(t, 1, zz), (t, zz) => P3(t, 1 + RING_OUT, zz), ja, jb, low(ja), low(jb), Math.min(low(ja) + RING_W * k, z), Math.min(low(jb) + RING_W * k, z), sh, rad(jm), along(jm));
+          T.tri(P3(0, 0, crownAt(0)), P3(ja, 1, low(ja)), P3(jb, 1, low(jb)), SLOT.STONE, [0, 0, -1], [0.28, 0.62, 0.62]);
         }
       }
       continue;
@@ -266,11 +271,14 @@ export function groundTemplate(s: States, lines = 0, apron = 0): Template {
           T.face([at(1, 1 - pw, st.z), at(1, 1, st.z), at(1, 1, top), at(1, 1 - pw, top)], SLOT.STONE, dc);
         }
         const rawAt = (c: number, d: number, z: number) => (isA ? raw(d, c, z) : raw(c, d, z));
-        const zlow = (c: number) => { const crown = (isA ? lift(1, c) : lift(c, 1)) + ROAD_Z - SLAB_T - 0.01, zs = WATER_Y - 0.03; return zs + (crown - zs) * Math.sqrt(Math.max(0, 1 - c * c)); };
+        // STYLE_V2: the arch springs from a pier PIER wide (half of the stone pier that stands where two arches meet at the edge midpoint), so there is no cusp at the water.
+        const cp = STYLE_V2 ? 1 - PIER : 1;
+        const zlow = (c: number) => { const crown = (isA ? lift(1, c) : lift(c, 1)) + ROAD_Z - SLAB_T - 0.01, zs = WATER_Y - 0.03; return c >= cp ? zs : zs + (crown - zs) * Math.sqrt(Math.max(0, 1 - (c / cp) ** 2)); };
         const arch = (c: number): [V3, V3] => [rawAt(c, 1, zlow(c)), at(c, 1, st.z)];
         const N = STYLE_V2 ? 12 : 8;
-        for (let i = 0; i < N; i++) {
-          const [l0, h0] = arch(i / N), [l1, h1] = arch((i + 1) / N);
+        for (let i = 0; i < (STYLE_V2 ? N + 1 : N); i++) {
+          const pier = i === N, cc0 = pier ? cp : (i / N) * cp, cc1 = pier ? 1 : ((i + 1) / N) * cp;
+          const [l0, h0] = arch(cc0), [l1, h1] = arch(cc1);
           if (!STYLE_V2) for (const dir of [dd, neg(dd)]) T.face([l0, l1, h1, h0], SLOT.STONE, dir, [0.7, 0.7, 1, 1]);
           else {
             // Fascia in masonry courses (alternating tone, a dark joint between), lighter towards the deck, wet and dark at the water.
@@ -281,9 +289,9 @@ export function groundTemplate(s: States, lines = 0, apron = 0): Template {
               quad(f0, fj, tone * 0.55, dd); quad(fj, f1, tone, dd); quad(f0, f1, 0.6, neg(dd));
             }
           }
-          if (!STYLE_V2) continue;
+          if (!STYLE_V2 || pier) continue;
           // Voussoirs: chunky bevelled stones standing proud of the fascia (the crown stone is bigger); soffit: the arch profile run across to the road's centre line, darker towards the middle.
-          const c0 = i / N, c1 = (i + 1) / N, sh = 0.7 + 0.75 * rnd(i + 7 * k, 93), kk = i === 0 ? 1.4 : 1, top0 = Math.min(zlow(c0) + RING_W * kk, st.z), top1 = Math.min(zlow(c1) + RING_W * kk, st.z);
+          const c0 = cc0, c1 = cc1, sh = 0.7 + 0.75 * rnd(i + 7 * k, 93), kk = i === 0 ? 1.4 : 1, top0 = Math.min(zlow(c0) + RING_W * kk, st.z), top1 = Math.min(zlow(c1) + RING_W * kk, st.z);
           const out: V3 = dd, alongC: V3 = isA ? dT : dS;
           voussoir(T, (t, zz) => rawAt(t, 1, zz), (t, zz) => rawAt(t, 1 + RING_OUT, zz), c0, c1, zlow(c0), zlow(c1), top0, top1, sh, out, alongC);
           const ds = [1, 0.66, 0.33, 0], dk = (d: number) => 0.28 + 0.5 * d;
