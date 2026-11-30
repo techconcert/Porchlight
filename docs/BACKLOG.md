@@ -1,24 +1,23 @@
 # Backlog
 
-Tracked as GitHub issues on techconcert/Porchlight (https://github.com/techconcert/Porchlight/issues). Reconciled with GitHub on 2026-11-30.
+Tracked as GitHub issues on techconcert/Porchlight (labels: foundation, visual).
 
-## Done (closed)
-- #4 Reset map button (new grid): two-tap confirm
-- #5 Rivers, lakes and bridges: river tool (key 4), sunken water with stone banks, bridge decks
-- #9 Demolish tool: key 5, red hover
+## Done
+#4 reset map, #5 rivers/lakes/bridges, #6 variation study, #7 shingles and colours, #8 terraces, #9 demolish.
 
-## Open, in the user's order
-1. #8 Flat roofs where a lower part meets a taller one (see docs/style-reference/issue-sloped-low-roof.png; spec section 2.3, step rule and terraces)
-2. #7 Vary shingles and colours (per block/group or random; spec sections 4 and 5)
-3. #10 Glow highlight on the hovered model instead of a coloured square
-4. #11 River and bridge visual polish
-5. #1 Add trees
-6. #2 Add home gardens
-7. #3 Update ground colours
-8. Detail pass: rounder cobbles, frames on every window, denser timber, porches, better dormers
+## In progress: art rollout (#13), plan in docs/specs/art-rollout.md
+Each open issue closes with the rollout stage that delivers it:
 
-## Reference
-- #6 House style variation spec (Townscaper study): done, docs/specs/house-variation.md.
-- #13 Art direction overhaul: rounder, cartoony, characterful buildings (spec + hero-house prototype first)
-- #14 Different roof colours (terracotta, red, green, teal, brown, grey by district)
-- #15 Wildlife: birds (nest in trees, drink water), ducks near water, fish as passing shadows
+| Stage | Content | Closes |
+|---|---|---|
+| S0 | Measurement spike (grid edges, build time, batching, tiers) | - |
+| S1 | Look: lighting, tone mapping, golden grade, sky, water, lush ground with soil edge | #3 ground colours, #11 river and bridge polish |
+| S2 | Roofs: slabs, rolled rims, sculpted tiles, seam-free normals | - |
+| S3 | Walls: shells, plinth, timber, windows, doors, shutters, lanterns | - |
+| S4 | Accents and archetypes: chimneys, dormers, porches, cupolas, 8 building types, remaining roof types | #12 remaining roof types |
+| S5 | Props: 3 tree types, people, cars, lamps, fences, home gardens | #1 trees, #2 home gardens |
+| S6 | Distance tiers to hit budget (300k street, 150 calls) | - |
+| S7 | Roof colour families, variety, QA, remove old kit, glow hover highlight | #14 roof colours, #10 glow highlight, #13 |
+
+## After the rollout
+- #15 Wildlife: birds (nest in trees, drink water), ducks near water, fish as passing shadows (needs #1 and #5)
