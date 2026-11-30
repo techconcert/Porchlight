@@ -44,9 +44,9 @@ if (mode === 'scenes') {
     // B: a 2x1 row, C: an L, D: tall block (3 floors) with annexes of 1 and 2 floors on a straight line, plus a 1-floor on a side.
     const B = walk(near(-5 * S, -7 * S), 0, 2); B.forEach((v) => build(v, 1)); res.B = c(B);
     const L0 = near(-1 * S, -7 * S), L1 = ring[L0][0], L2 = ring[L0][1], Lv = [L0, L1, L2]; Lv.forEach((v) => build(v, 1)); res.C = c(Lv);
-    const d0 = near(4 * S, -7 * S), Dl = walk(ring[d0][2], 0, 1)[0], Dr = ring[d0][0], Dr2 = ring[Dr][(ring[Dr].indexOf(d0) + 2) % 4], Ds = ring[d0][1];
-    build(d0, 3); build(Dl, 1); build(Dr, 2); build(Dr2, 1); build(Ds, 1);
-    res.D = c([d0, Dl, Dr, Dr2, Ds]);
+    const d0 = near(4 * S, -7 * S), wingR = walk(d0, 0, 5).slice(1), wingL = walk(d0, 2, 3).slice(1), Ds = ring[d0][1];
+    build(d0, 3); wingR.forEach((v) => build(v, 1)); build(wingL[0], 2); build(wingL[1], 1); build(Ds, 1);
+    res.D = c([d0, ...wingR, ...wingL, Ds]);
     // E: a street of 11 road vertices with mixed buildings on both sides.
     const R = walk(near(5 * S, 7 * S), 0, 11); R.forEach((v) => occ.addRoad(v));
     const side = (sg) => R.map((r, i) => { const dx = P[R[Math.min(i + 1, R.length - 1)] * 2] - P[R[Math.max(i - 1, 0)] * 2], dy = P[R[Math.min(i + 1, R.length - 1)] * 2 + 1] - P[R[Math.max(i - 1, 0)] * 2 + 1]; let best = -1, bd = -1e9; for (const w of ring[r]) { if (R.includes(w) || grid.boundary[w]) continue; const c = sg * (dx * (P[w * 2 + 1] - P[r * 2 + 1]) - dy * (P[w * 2] - P[r * 2])); if (c > bd) { bd = c; best = w; } } return best; });

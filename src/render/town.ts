@@ -8,6 +8,7 @@ import { vertexNeighbors } from '../grid/grid';
 import { deriveBuildings, facesBuilding, type Building } from '../town/buildings';
 import { CHUNK_SIZE, FLOOR_HEIGHT, LOD_DISTANCE, PALETTE } from '../config';
 import { meadowColor } from './meadow';
+import { angularRing, makeRoofs, type Roofs } from '../town/roofs';
 
 /** `lit` per vertex: 0 for most surfaces; window glass carries a switch-on threshold (negative for workplaces). */
 /** `bid`: building id of the cell (index into the home-occupied texture). */
@@ -50,6 +51,7 @@ export class Town {
   private readonly vertexNeighbors: number[][];
   /** Neighbours of each vertex in angular order (used to pick a gable axis). */
   private readonly ring: number[][];
+  private readonly roofs_: Roofs;
   private camera = { x: 0, y: 0, z: 0 };
   /** Connected building (lowest vertex id) per vertex, or -1. */
   private comp: Int32Array;
@@ -108,8 +110,8 @@ export class Town {
     const walls = PALETTE.walls.map(rgb);
     this.wallRgb = Array.from({ length: grid.vertexCount }, (_, v) => walls[hash(v, 1) % walls.length]!);
     this.vertexNeighbors = vertexNeighbors(grid);
-    const gp = grid.positions;
-    this.ring = this.vertexNeighbors.map((ns, v) => [...ns].sort((a, b) => Math.atan2(gp[a * 2 + 1]! - gp[v * 2 + 1]!, gp[a * 2]! - gp[v * 2]!) - Math.atan2(gp[b * 2 + 1]! - gp[v * 2 + 1]!, gp[b * 2]! - gp[v * 2]!)));
+    this.ring = angularRing(grid.positions, this.vertexNeighbors);
+    this.roofs_ = makeRoofs(this.ring, (v) => occ.floors(v));
     this.workplace = new Uint8Array(grid.vertexCount);
     this.comp = new Int32Array(grid.vertexCount).fill(-1);
   }
@@ -156,7 +158,7 @@ export class Town {
         for (const q of grid.vertexQuads[v]!) {
           const k = [0, 1, 2, 3].find((i) => grid.quads[q * 4 + i] === v)!;
           const st = this.states(q, roofSlot);
-          if (st[k] === 1 && (st[(k + 1) % 4] === 0 || st[(k + 3) % 4] === 0) && !this.isTerrace(v)) {
+          if (st[k] === 1 && (st[(k + 1) % 4] === 0 || st[(k + 3) % 4] === 0) && !this.roofs_.terrace(v)) {
             const score = hash(q * 8 + k, 99);
             if (score < bestC) { bestC = score; cellC = q * this.slots + roofSlot; vertC = v; }
           }
@@ -218,35 +220,15 @@ export class Town {
     return m;
   }
 
-  /**
-   * Gable ends of the roof corners of a cell (see RoofCtx.gable). Roofs are mostly gables: a lone house vertex
-   * (degree 4, no building neighbour) in three cases of four has a gable roof whose ridge runs through two opposite
-   * neighbours (the gable ends); the end vertex of a straight row of equal height (degree 4, one building neighbour)
-   * gets a gable end on the side opposite that neighbour. Compact clusters keep hips and ridges.
-   */
+  /** Gable ends of the roof corners of a cell (see RoofCtx.gable), from each vertex's roof plan (town/roofs.ts). */
   private gableMask(vid: number[]): number {
     let m = 0;
     for (let k = 0; k < 4; k++) {
-      const v = vid[k]!, ring = this.ring[v]!;
-      if (ring.length !== 4 || hash(v, 5) % 4 === 0) continue;
-      const houses = ring.filter((n) => this.comp[n]! >= 0);
-      let ends: number[];
-      if (houses.length === 0) {
-        const axis = hash(v, 6) & 1;
-        ends = [ring[axis]!, ring[axis + 2]!];
-      } else if (houses.length === 1 && this.occ.floors(houses[0]!) === this.occ.floors(v)) {
-        ends = [ring[(ring.indexOf(houses[0]!) + 2) % 4]!];
-      } else continue;
+      const { ends } = this.roofs_.roof(vid[k]!);
       if (ends.includes(vid[(k + 1) % 4]!)) m |= 1 << k;
       if (ends.includes(vid[(k + 3) % 4]!)) m |= 1 << (4 + k);
     }
     return m;
-  }
-
-  /** Roof-level vertex with a taller neighbour: its top is a flat terrace deck (the step rule), never a slope into the taller wall. */
-  private isTerrace(v: number): boolean {
-    const f = this.occ.floors(v);
-    return f > 0 && this.vertexNeighbors[v]!.some((n) => this.occ.floors(n) > f);
   }
 
   private roofRgb(v: number): [number, number, number] {
@@ -299,7 +281,7 @@ export class Town {
       const ground = slot === 1;
       const work = vid.reduce((m, v, k) => m | (this.workplace[v] ? 1 << k : 0), 0);
       const blind = this.blindArms(vid, pick.canon, level);
-      const seed = (h >>> 5) % 16, gable = this.gableMask(vid), terr = vid.reduce((m, v, k) => m | (pick.canon[k] === 1 && this.isTerrace(v) ? 1 << k : 0), 0);
+      const seed = (h >>> 5) % 16, gable = this.gableMask(vid), terr = vid.reduce((m, v, k) => m | (pick.canon[k] === 1 && this.roofs_.terrace(v) ? 1 << k : 0), 0);
       key = `b${pick.kind}:${variant}:${doorArm}:${garageArm}:${blind}:${chimney}:${ground ? 1 : 0}:${work}:${seed}:${gable}:${terr}:${lod ? 1 : 0}`;
       make = () => buildingTemplate(pick.canon, variant, { doorArm, garageArm, blind, chimney, ground, work, seed, gable, terr, lod });
     }
@@ -446,7 +428,9 @@ export class Town {
     if (!mutate()) return false;
     this.refreshBuildings();
     // Walls facing the edited vertex across one cell gain or lose windows: rebuild the quads around its neighbours too.
+    // Windows, gable ends and terraces (a small annex two vertices from a taller wall) depend on vertices up to two rings away.
     for (const n of this.vertexNeighbors[v]!) for (const q of this.grid.vertexQuads[n]!) this.markDirty(q);
+    for (const n of this.vertexNeighbors[v]!) for (const m of this.vertexNeighbors[n]!) for (const q of this.grid.vertexQuads[m]!) this.markDirty(q);
 
     const cells: number[] = [];
     const anim = newGeo();
