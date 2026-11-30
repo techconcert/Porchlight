@@ -1,12 +1,12 @@
 import { BoxGeometry, BufferGeometry, Color, CylinderGeometry, Float32BufferAttribute, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, MeshLambertMaterial, Object3D, type Scene } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { MAX_VISIBLE_WALKERS, PALETTE } from '../config';
+import { MAX_VISIBLE_WALKERS, PALETTE, PERSON_H } from '../config';
 import type { Walker } from '../town/walkers';
 
 /** Part ids: 0 torso, 1 head (skin), 2/3 legs (trousers), 4/5 arms (coat). Legs and arms swing about the hip / shoulder. */
-const HIP = 0.14, SHOULDER = 0.27, FEET_Y = 0.06;
-/** Figures stand about 78% of a door's height (0.5). */
-const SCALE = 0.9;
+const HIP = 0.14, SHOULDER = 0.27, FEET_Y = 0.07;
+/** The figure is authored 0.368 tall (head top); it is scaled to the scale bible's person height P. */
+const SCALE = PERSON_H / 0.368;
 
 /** One small low-poly figure (92 triangles), about 0.36 tall, facing +z. */
 function figure(): BufferGeometry {

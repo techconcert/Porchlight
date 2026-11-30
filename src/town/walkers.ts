@@ -6,10 +6,10 @@ import { assignJobs, placeAt, type Place, type Resident } from './jobs';
 import type { WalkGraph } from './walks';
 import { carDrivers, type Traffic } from './traffic';
 
-/** Sideways shift of the walking line to the right of travel (the sidewalk strip is 0.2 wide, the line runs down its middle). */
-const OFFSET = 0.025;
+/** Sideways shift of the walking line to the right of travel (the sidewalk strip holds two people side by side; the line runs a quarter of the way in from its middle). */
+const OFFSET = 0.07;
 /** Distance over which a walker shrinks into / grows out of a door, and seconds to fade out when stranded. */
-const DOOR = 0.2, FADE_SECONDS = 0.4;
+const DOOR = 0.3, FADE_SECONDS = 0.4;
 
 /** `cross[i]`: polyline segment i lies on a street crossing. */
 export interface Route { pts: number[]; cum: number[]; cross?: boolean[] }
@@ -73,6 +73,8 @@ export class Pedestrians {
 
   /** Keys of the residents who drive a household car (the car's id is the same key). */
   private drivers = new Set<number>();
+  /** Homes whose household owns a car (they get a garage door). */
+  garageHomes = new Set<number>();
 
   constructor(private readonly town: { buildings: Building[]; walks: WalkGraph }, private readonly size: number, readonly traffic?: Traffic) {
     this.occupied = new Uint8Array(size).fill(1);
@@ -91,7 +93,7 @@ export class Pedestrians {
       for (let i = 0; i < g.sidewalk; i++) { const d = (g.x[i]! - p[0]) ** 2 + (g.y[i]! - p[1]) ** 2; if (d < bd) { bd = d; a = i; } }
       return a;
     };
-    const a = typeof from === 'number' ? this.door(from) : near(from, 1.2), b = typeof to === 'number' ? this.door(to) : near(to, 1.2);
+    const a = typeof from === 'number' ? this.door(from) : near(from, 1.8), b = typeof to === 'number' ? this.door(to) : near(to, 1.8);
     if (a === undefined || b === undefined) return null;
     const key = typeof from === 'number' && typeof to === 'number' ? `${from}>${to}` : '';
     if (key && this.cache.has(key)) return this.cache.get(key)!;
@@ -119,6 +121,7 @@ export class Pedestrians {
     this.cache.clear();
     const res = assignJobs(this.town, this.walkers);
     this.drivers = carDrivers(res.values());
+    this.garageHomes = new Set([...this.drivers].map((k) => res.get(k)!.home));
     this.traffic?.rebuild(this.drivers);
     for (const [k, w] of this.walkers) if (!res.has(k)) { w.home = -1; if (w.state === 'rest') this.walkers.delete(k); else this.strand(w); }
     for (const [k, r] of res) {
@@ -151,7 +154,7 @@ export class Pedestrians {
     if (len > 1e-9) { w.dx = (bx - ax) / len; w.dy = (by - ay) / len; }
     const total = cum[n - 1]!;
     w.sc = Math.min(1, w.fromDoor ? w.s / DOOR : 1, (total - w.s) / DOOR);
-    w.phase = w.s * 11;
+    w.phase = w.s * 14;
   }
 
   /** Walk to the car is over: drive off, or (car gone) carry on to the destination on foot. */
@@ -170,6 +173,7 @@ export class Pedestrians {
     if (c && !c.dead && c.state !== 'parked') return;
     const t = c && !c.dead ? this.target(w) : w.home;
     if (!c || c.dead) w.place = 'home';
+    if (c && !c.dead && c.spot < 0 && t === w.home) { w.state = 'rest'; return; } // parked in the home garage: indoors already
     const r = t >= 0 ? this.route([w.x, w.y], t) : null;
     if (r) this.begin(w, r, w.place, true);
     else if (c && !c.dead) { w.state = 'rest'; }
@@ -186,7 +190,7 @@ export class Pedestrians {
       if (w.state === 'rest') {
         if (tr && this.drivers.has(w.key) && !tr.cars.has(w.key) && (w.cool -= dt) <= 0) {
           const b = this.town.buildings.find((x) => x.id === (w.place === 'home' ? w.home : w.work));
-          if (!(b && tr.spawn(w.key, b.door.x, b.door.y))) w.cool = 2;
+          if (!(b?.door && tr.spawn(w.key, w.home, b.door.x, b.door.y))) w.cool = 2;
         }
         const want = w.work >= 0 ? placeAt(w.schedule, hour) : 'home';
         if (want !== w.place) {
@@ -195,11 +199,18 @@ export class Pedestrians {
             const from = w.place === 'home' ? w.home : w.work, to = want === 'home' ? w.home : w.work;
             // Drivers walk to the car's bay and drive; no free bay or no road route means the whole way on foot.
             const bay = tr && this.drivers.has(w.key) ? tr.plan(w.key, to) : null;
-            let r = bay && this.route(from, bay), then = !!r;
-            if (bay && !r) tr!.cancel(w.key);
-            r ??= this.route(from, to);
-            if (r) this.begin(w, r, want, true, then);
-            else w.cool = 2;
+            // The car is in the home garage: no walk, just drive off.
+            const out = !!bay && w.place === 'home' && tr!.inGarage(w.key) && tr!.depart(w.key);
+            if (out) { w.place = want; w.state = 'drive'; }
+            else {
+              if (bay && w.place === 'home' && tr!.inGarage(w.key)) tr!.cancel(w.key);
+              let r = bay && this.route(from, bay);
+              const then = !!r;
+              if (bay && !r) tr!.cancel(w.key);
+              r ??= this.route(from, to);
+              if (r) this.begin(w, r, want, true, then);
+              else w.cool = 2;
+            }
           }
         }
       } else if (w.state === 'walk') {

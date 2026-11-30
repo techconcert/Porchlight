@@ -44,7 +44,7 @@ const dist = (px: number, py: number, L: readonly number[]) => {
 };
 /** A bay near the end of arm i (the spot whose centre is nearest to that arm's second-last vertex). */
 const spotNear = (w: ReturnType<typeof cross>, v: number, skip = new Set<number>()) => [...w.roads.spots].filter((s) => !skip.has(s.key)).sort((a, b) => Math.hypot(a.x - P[v * 2]!, a.y - P[v * 2 + 1]!) - Math.hypot(b.x - P[v * 2]!, b.y - P[v * 2 + 1]!))[0]!;
-const buildingNear = (w: ReturnType<typeof cross>, x: number, y: number) => [...w.buildings].sort((a, b) => Math.hypot(a.door.x - x, a.door.y - y) - Math.hypot(b.door.x - x, b.door.y - y))[0]!;
+const buildingNear = (w: ReturnType<typeof cross>, x: number, y: number) => [...w.buildings].sort((a, b) => Math.hypot(a.door!.x - x, a.door!.y - y) - Math.hypot(b.door!.x - x, b.door!.y - y))[0]!;
 /** Park a car (key) in the bay nearest vertex v and send it to the bay nearest vertex t. */
 const used = new Set<number>();
 function trip(w: ReturnType<typeof cross>, tr: Traffic, key: number, v: number, t: number) {
@@ -52,7 +52,7 @@ function trip(w: ReturnType<typeof cross>, tr: Traffic, key: number, v: number, 
   used.add(s.key);
   const d = spotNear(w, t, used);
   used.add(d.key);
-  expect(tr.spawn(key, s.x, s.y)).toBe(true);
+  expect(tr.spawn(key, -9, s.x, s.y)).toBe(true);
   const car = tr.cars.get(key)!;
   car.sc = 1;
   expect(tr.plan(key, buildingNear(w, d.x, d.y).id)).not.toBeNull();
@@ -107,11 +107,11 @@ describe('bays', () => {
   });
   it('cars only park in bays; no bays means no car', () => {
     const tr = new Traffic(w), s = spotNear(w, arms[0]![2]!);
-    expect(tr.spawn(1, s.x, s.y)).toBe(true);
+    expect(tr.spawn(1, -9, s.x, s.y)).toBe(true);
     const c = tr.cars.get(1)!;
     expect(w.roads.spots.some((b) => b.key === c.spot && Math.hypot(b.x - c.x, b.y - c.y) < 1e-9)).toBe(true);
     const none = world([centre, ...arms.flat()]);
-    expect(new Traffic(none).spawn(2, 0, 0)).toBe(false);
+    expect(new Traffic(none).spawn(2, -9, 0, 0)).toBe(false);
   });
   it('a trip ends in a different, marked bay, and the first one is free again', () => {
     const tr = new Traffic(w), car = trip(w, tr, 1, arms[0]![2]!, arms[2]![2]!), from = car.spot;
@@ -197,7 +197,7 @@ describe('driving', () => {
     let tr!: Traffic, car!: Car;
     search: for (const sp of lw.roads.spots) for (const b of lw.buildings) {
       tr = new Traffic(lw);
-      tr.spawn(1, sp.x, sp.y);
+      tr.spawn(1, -9, sp.x, sp.y);
       car = tr.cars.get(1)!;
       car.sc = 1;
       if (!tr.plan(1, b.id) || !tr.depart(1)) continue;
@@ -241,7 +241,7 @@ describe('commuting by car', () => {
     Object.assign(w, { buildings: b, roads: buildRoadGraph(grid, w.occ, nbrs), walks: buildWalkGraph(grid, w.occ, nbrs, b) });
     const tr = new Traffic(w), p = new Pedestrians(w, grid.vertexCount, tr);
     p.rebuild(6);
-    const bays = (id: number) => { const d = w.buildings.find((b) => b.id === id)!.door; return w.roads.spots.filter((sp) => Math.hypot(sp.x - d.x, sp.y - d.y) < 2.5).length; };
+    const bays = (id: number) => { const d = w.buildings.find((b) => b.id === id)!.door!; return w.roads.spots.filter((sp) => Math.hypot(sp.x - d.x, sp.y - d.y) < 2.5).length; };
     const driver = [...p.walkers.values()].find((x) => x.work >= 0 && bays(x.home) >= 1 && bays(x.work) >= 2)!;
     expect(driver).toBeDefined();
     (p as unknown as { drivers: Set<number> }).drivers = new Set([driver.key]);

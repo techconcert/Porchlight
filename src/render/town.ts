@@ -5,7 +5,7 @@ import { buildingTemplate, groundTemplate, SLOT, type Template } from '../module
 import { pickModule, type States } from '../modules/select';
 import { hash } from '../grid/rng';
 import { vertexNeighbors } from '../grid/grid';
-import { deriveBuildings, type Building } from '../town/buildings';
+import { deriveBuildings, facesBuilding, type Building } from '../town/buildings';
 import { CHUNK_SIZE, FLOOR_HEIGHT, PALETTE, ROOF_RISE } from '../config';
 import { meadowColor } from './meadow';
 
@@ -20,7 +20,7 @@ const rgb = (hex: number) => new Color(hex).toArray() as [number, number, number
 const FIXED: Record<number, [number, number, number]> = {
   [SLOT.TRIM]: rgb(PALETTE.trim), [SLOT.GLASS]: rgb(PALETTE.glass), [SLOT.SHOPGLASS]: rgb(PALETTE.glass), [SLOT.AWNING]: rgb(PALETTE.awning), [SLOT.DOOR]: rgb(PALETTE.door),
   [SLOT.SHUTTER]: rgb(PALETTE.shutter), [SLOT.CHIMNEY]: rgb(PALETTE.chimney), [SLOT.ROAD]: rgb(PALETTE.road),
-  [SLOT.SIDEWALK]: rgb(PALETTE.sidewalk), [SLOT.CURB]: rgb(PALETTE.curb), [SLOT.LINE]: rgb(PALETTE.line),
+  [SLOT.GARAGE]: rgb(PALETTE.garage), [SLOT.SIDEWALK]: rgb(PALETTE.sidewalk), [SLOT.CURB]: rgb(PALETTE.curb), [SLOT.LINE]: rgb(PALETTE.line),
 };
 
 const tmp = new Color();
@@ -55,6 +55,9 @@ export class Town {
   /** Cell (quad * slots + slot) -> vertex carrying the building's one chimney / edge (owner * V + other) holding its one door. */
   private chimneys = new Map<number, number>();
   private doors = new Map<number, number>();
+  /** Same for garage doors, only for homes in `garageHomes` (households that own a car). */
+  private garages = new Map<number, number>();
+  private garageHomes = new Set<number>();
   private readonly material = new MeshLambertMaterial({ vertexColors: true });
   private readonly glow = { uHome: { value: 0 }, uShop: { value: 0 }, uGlow: { value: new Color(PALETTE.lamp) }, uOcc: { value: null as unknown as DataTexture }, uOccN: { value: 1 } };
   private readonly occTex: DataTexture;
@@ -144,13 +147,17 @@ export class Town {
         }
       }
       if (cellC >= 0) chimneys.set(cellC, vertC);
-      doors.set(b.door.q * this.slots + 1, b.door.v * V + b.door.n);
+      if (b.door) doors.set(b.door.q * this.slots + 1, b.door.v * V + b.door.n);
     }
     const diff = (a: Map<number, number>, b: Map<number, number>) => {
       for (const [key, val] of a) if (b.get(key) !== val) this.markDirty(Math.floor(key / this.slots));
     };
     diff(chimneys, this.chimneys); diff(this.chimneys, chimneys);
     diff(doors, this.doors); diff(this.doors, doors);
+    this.buildings = buildings;
+    const garages = this.garageMap();
+    diff(garages, this.garages); diff(this.garages, garages);
+    this.garages = garages;
     for (let v = 0; v < V; v++) if (comp[v] !== this.comp[v] || work[v] !== this.workplace[v]) for (const q of grid.vertexQuads[v]!) this.markDirty(q);
     this.comp = comp;
     this.workplace = work;
@@ -158,6 +165,41 @@ export class Town {
     this.chimneys = chimneys;
     this.doors = doors;
     this.version++;
+  }
+
+  private garageMap(): Map<number, number> {
+    const V = this.grid.vertexCount, out = new Map<number, number>();
+    for (const b of this.buildings) if (b.garage && this.garageHomes.has(b.id)) out.set(b.garage.q * this.slots + 1, b.garage.v * V + b.garage.n);
+    return out;
+  }
+
+  /** Building ids whose household owns a car: they show a garage door (and a dropped curb in front of it). */
+  setGarages(homes: Set<number>): void {
+    if (homes.size === this.garageHomes.size && [...homes].every((h) => this.garageHomes.has(h))) return;
+    this.garageHomes = homes;
+    const next = this.garageMap();
+    for (const [key, val] of next) if (this.garages.get(key) !== val) this.markDirty(Math.floor(key / this.slots));
+    for (const [key, val] of this.garages) if (next.get(key) !== val) this.markDirty(Math.floor(key / this.slots));
+    this.garages = next;
+  }
+
+  /** Canonical arm of `vid` that lies on the grid edge packed as owner * V + other, or -1. */
+  private armOf(edge: number | undefined, vid: number[]): number {
+    if (edge === undefined) return -1;
+    const V = this.grid.vertexCount, o = Math.floor(edge / V), n = edge % V;
+    return [0, 1, 2, 3].find((i) => { const u = vid[i]!, w = vid[(i + 1) % 4]!; return (u === o && w === n) || (u === n && w === o); }) ?? -1;
+  }
+
+  /** Bit i set: the wall on arm i faces another building across empty ground within one cell, so it gets no windows (road-facing walls keep them). */
+  private blindArms(vid: number[], st: States, level: number): number {
+    let m = 0;
+    for (let i = 0; i < 4; i++) {
+      const a = st[i]!, b = st[(i + 1) % 4]!;
+      if (!((a === 2 && b < 2) || (b === 2 && a < 2))) continue;
+      const own = a === 2 ? vid[i]! : vid[(i + 1) % 4]!, n = a === 2 ? vid[(i + 1) % 4]! : vid[i]!;
+      if (facesBuilding(this.occ, this.vertexNeighbors, this.comp, own, n, level)) m |= 1 << i;
+    }
+    return m;
   }
 
   private roofRgb(v: number): [number, number, number] {
@@ -199,24 +241,19 @@ export class Town {
         const u = vid[i]!, w = vid[(i + 1) % 4]!;
         if (this.occ.hasRoad(u) && this.occ.hasRoad(w) && plain(u) && plain(w)) lines |= 1 << i;
       }
-      key = `g${pick.kind}:${lines}`;
-      make = () => groundTemplate(pick.canon, lines);
+      const ga = this.armOf(this.garages.get(q * this.slots + 1), vid), apron = ga < 0 ? 0 : 1 << ga;
+      key = `g${pick.kind}:${lines}:${apron}`;
+      make = () => groundTemplate(pick.canon, lines, apron);
     } else {
-      let doorArm = -1, chimney = -1;
-      const door = this.doors.get(cell);
-      if (door !== undefined) {
-        const V = this.grid.vertexCount, o = Math.floor(door / V), n = door % V;
-        for (let i = 0; i < 4; i++) {
-          const u = vid[i]!, w = vid[(i + 1) % 4]!;
-          if ((u === o && w === n) || (u === n && w === o)) doorArm = i;
-        }
-      }
+      const doorArm = this.armOf(this.doors.get(cell), vid), garageArm = this.armOf(this.garages.get(cell), vid);
+      let chimney = -1;
       const cv = this.chimneys.get(cell);
       if (cv !== undefined) chimney = vid.indexOf(cv);
       const ground = slot === 1;
       const work = vid.reduce((m, v, k) => m | (this.workplace[v] ? 1 << k : 0), 0);
-      key = `b${pick.kind}:${variant}:${doorArm}:${chimney}:${ground ? 1 : 0}:${work}`;
-      make = () => buildingTemplate(pick.canon, variant, { doorArm, chimney, ground, work });
+      const blind = this.blindArms(vid, pick.canon, level);
+      key = `b${pick.kind}:${variant}:${doorArm}:${garageArm}:${blind}:${chimney}:${ground ? 1 : 0}:${work}`;
+      make = () => buildingTemplate(pick.canon, variant, { doorArm, garageArm, blind, chimney, ground, work });
     }
     let tpl = this.cache.get(key);
     if (!tpl) {
@@ -323,6 +360,8 @@ export class Town {
     const oldCells = mode === 'remove' ? qs.map((q) => Array.from({ length: this.slots }, (_, s) => { const g = newGeo(); return this.appendCell(q, s, g) ? g : null; })) : null;
     if (!mutate()) return false;
     this.refreshBuildings();
+    // Walls facing the edited vertex across one cell gain or lose windows: rebuild the quads around its neighbours too.
+    for (const n of this.vertexNeighbors[v]!) for (const q of this.grid.vertexQuads[n]!) this.markDirty(q);
 
     const cells: number[] = [];
     const anim = newGeo();

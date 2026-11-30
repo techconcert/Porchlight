@@ -26,7 +26,7 @@ export class TownData {
   update(): boolean {
     if (this.version === this.source.version) return false;
     this.version = this.source.version;
-    this.roads = buildRoadGraph(this.grid, this.occ, this.nbrs);
+    this.roads = buildRoadGraph(this.grid, this.occ, this.nbrs, this.buildings);
     this.walks = buildWalkGraph(this.grid, this.occ, this.nbrs, this.buildings);
     return true;
   }

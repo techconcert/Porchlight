@@ -135,7 +135,7 @@ export function createScene(canvasParent: HTMLElement, grid: Grid) {
   hover.renderOrder = 10;
   scene.add(hover);
 
-  const camera = new PerspectiveCamera(46, 1, 1, extent * 12);
+  const camera = new PerspectiveCamera(46, 1, 0.1, extent * 12);
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.mouseButtons = { LEFT: MOUSE.ROTATE, MIDDLE: MOUSE.DOLLY, RIGHT: MOUSE.PAN };

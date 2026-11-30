@@ -1,13 +1,12 @@
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, Line, LineBasicMaterial, LineSegments, Mesh, MeshLambertMaterial, Points, PointsMaterial, type Scene } from 'three';
-import { PALETTE, SIDEWALK_W } from '../config';
-import { BAY_DEPTH } from '../town/roads';
+import { BAY_L, BAY_W, PALETTE, SIDEWALK_M } from '../config';
 import type { TownData } from '../town/data';
 import { INTERSECTION, DEAD_END } from '../town/roads';
 import type { Graph } from '../town/graph';
 import type { Pedestrians, Walker } from '../town/walkers';
 import type { Car, Traffic } from '../town/traffic';
 
-const BAY_LEN = 0.38, LINE_W = 0.02, BAY_Y = 0.03;
+const LINE_W = 0.03, BAY_Y = 0.03;
 
 /** Painted curbside parking bays: an inner line along the lane and two end ticks, one small mesh. */
 export function createBays(scene: Scene) {
@@ -22,7 +21,8 @@ export function createBays(scene: Scene) {
       for (const i of [0, 2, 1, 0, 3, 2]) pos.push(p[i]![0], BAY_Y, -p[i]![1]);
     };
     for (const s of data.roads.spots) {
-      const hl = BAY_LEN / 2, hd = BAY_DEPTH / 2, t = LINE_W / 2;
+      if (s.garage) continue;
+      const hl = BAY_L / 2, hd = BAY_W / 2, t = LINE_W / 2;
       const px = s.x - s.nx * (hd - t), py = s.y - s.ny * (hd - t); // road-side line
       rect(px, py, s.dx * hl, s.dy * hl, s.nx * t, s.ny * t);
       for (const e of [-1, 1]) rect(s.x + s.dx * (hl - t) * e, s.y + s.dy * (hl - t) * e, s.dx * t, s.dy * t, s.nx * hd, s.ny * hd);
@@ -43,7 +43,7 @@ export function createCrossings(scene: Scene) {
   let mesh: Mesh | null = null;
   return (data: TownData) => {
     if (mesh) { scene.remove(mesh); mesh.geometry.dispose(); mesh = null; }
-    const { walks: g } = data, pos: number[] = [], Y = 0.026, HALF_W = 0.022, HALF_L = 0.1, STEP = 0.085, EDGE = SIDEWALK_W / 2 + 0.02;
+    const { walks: g } = data, pos: number[] = [], Y = 0.026, HALF_W = 0.04, HALF_L = 0.2, STEP = 0.16, EDGE = SIDEWALK_M / 2 + 0.03;
     g.adj.forEach((es, a) => es.forEach((e) => {
       if (!e.cross || e.to < a) return;
       const dx = g.x[e.to]! - g.x[a]!, dy = g.y[e.to]! - g.y[a]!, len = Math.hypot(dx, dy), ux = dx / len, uy = dy / len;

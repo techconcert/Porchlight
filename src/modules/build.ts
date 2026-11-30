@@ -1,4 +1,4 @@
-import { ROOF_RISE, SIDEWALK_W } from '../config';
+import { DOOR_H, DOOR_W, FLOOR_HEIGHT, GARAGE_H, GARAGE_W, QUAD, ROOF_RISE, SIDEWALK_W, WINDOW_H, WINDOW_SILL, WINDOW_W } from '../config';
 import type { States } from './select';
 
 /**
@@ -18,6 +18,8 @@ export const SLOT = {
   SKIRT: 16, LINE: 17,
   /** Window glass of a workplace (lights up and closes on its own schedule) and shop awning. */
   SHOPGLASS: 18, AWNING: 19,
+  /** Garage door panel. */
+  GARAGE: 20,
 } as const;
 
 const AO_Z = 0.2;
@@ -76,8 +78,15 @@ class Tris {
   }
 }
 
+/** What a wall carries: windows, the front door, or a garage door. `blind` walls (facing another building) get no opening at all. */
+export type Opening = 'window' | 'door' | 'garage' | 'blind';
+
+const cw = (m: number) => m / QUAD, fz = (m: number) => m / FLOOR_HEIGHT;
+/** Openings are centred on s = 0.25 of the arm (half-widths and heights in cell units). */
+const DOOR_S = cw(DOOR_W) / 2, GARAGE_S = cw(GARAGE_W) / 2, DOOR_Z = fz(DOOR_H), GARAGE_Z = fz(GARAGE_H);
+
 /** A wall on arm i, owned (coloured) by canonical corner `owner`, facing the quadrant `other`. */
-function wall(T: Tris, arm: number, owner: number, other: number, variant: number, door: boolean, ground: boolean, shop: boolean): void {
+function wall(T: Tris, arm: number, owner: number, other: number, variant: number, kind: Opening, ground: boolean, shop: boolean): void {
   const M = mid(arm);
   const L = 0.5;
   const ux = (M[0] - C[0]) / L, uy = (M[1] - C[1]) / L;
@@ -95,13 +104,17 @@ function wall(T: Tris, arm: number, owner: number, other: number, variant: numbe
     T.box([Math.min(a[0], b[0]), Math.min(a[1], b[1]), z0], [Math.max(a[0], b[0]), Math.max(a[1], b[1]), z1], sl, neg(N));
   };
 
+  const door = kind === 'door', garage = kind === 'garage';
+  const wz0 = fz(WINDOW_SILL), wz1 = fz(WINDOW_SILL + WINDOW_H), uz0 = 0.37, uz1 = uz0 + fz(WINDOW_H); // ground-floor windows end at the door head
+  const ww = cw(WINDOW_W) / 2;
   // Opening: [s1,s2] x [z0,z1], recessed by `depth`.
-  let s1 = 0.15, s2 = 0.35, z0 = 0.38, z1 = 0.76;
-  const front = ground && shop && !door; // shopfront: one wide window
-  if (door) [s1, s2, z0, z1] = [0.15, 0.35, 0, 0.62];
-  else if (front) [s1, s2, z0, z1] = [0.07, 0.43, 0.18, 0.62];
-  else if (variant === 1) [s1, s2, z0, z1] = [0.17, 0.33, 0.34, 0.76];
-  else if (variant === 2) [s1, s2, z0, z1] = [0.12, 0.38, 0.4, 0.7];
+  let s1 = 0.25 - ww, s2 = 0.25 + ww, z0 = ground ? wz0 : uz0, z1 = ground ? wz1 : uz1;
+  const front = ground && shop && kind === 'window'; // shopfront: one wide window
+  if (door) [s1, s2, z0, z1] = [0.25 - DOOR_S, 0.25 + DOOR_S, 0, DOOR_Z];
+  else if (garage) [s1, s2, z0, z1] = [0.25 - GARAGE_S, 0.25 + GARAGE_S, 0, GARAGE_Z];
+  else if (front) [s1, s2, z0, z1] = [0.07, 0.43, fz(0.4 * WINDOW_SILL), DOOR_Z];
+  else if (variant === 1) [s1, s2] = [0.25 - ww * 0.8, 0.25 + ww * 0.8];
+  else if (variant === 2) [s1, s2, z1] = [0.25 - ww * 1.15, 0.25 + ww * 1.15, z1 - 0.03];
   const depth = 0.04;
   // Ground walls get a cut at AO_Z so the baked contact shade stays in the bottom of the wall.
   const wq = (a: number, b: number, za: number, zb: number) => {
@@ -109,37 +122,46 @@ function wall(T: Tris, arm: number, owner: number, other: number, variant: numbe
     if (cut) T.face([wp(a, 0, za), wp(b, 0, za), wp(b, 0, AO_Z), wp(a, 0, AO_Z)], slot, N);
     T.face([wp(a, 0, cut ? AO_Z : za), wp(b, 0, cut ? AO_Z : za), wp(b, 0, zb), wp(a, 0, zb)], slot, N);
   };
-  wq(0, s1, 0, 1);
-  wq(s2, L, 0, 1);
-  if (z0 > 0) wq(s1, s2, 0, z0);
-  T.face([wp(s1, 0, z1), wp(s2, 0, z1), wp(s2, 0, 1), wp(s1, 0, 1)], slot, N);
-  T.face([wp(s1, -depth, z0), wp(s2, -depth, z0), wp(s2, -depth, z1), wp(s1, -depth, z1)], door ? SLOT.DOOR : shop ? SLOT.SHOPGLASS : SLOT.GLASS, N);
-  T.face([wp(s1, 0, z0), wp(s1, -depth, z0), wp(s1, -depth, z1), wp(s1, 0, z1)], slot, U);
-  T.face([wp(s2, 0, z0), wp(s2, -depth, z0), wp(s2, -depth, z1), wp(s2, 0, z1)], slot, neg(U));
-  if (z0 > 0) T.face([wp(s1, 0, z0), wp(s2, 0, z0), wp(s2, -depth, z0), wp(s1, -depth, z0)], slot, UP);
-  T.face([wp(s1, 0, z1), wp(s2, 0, z1), wp(s2, -depth, z1), wp(s1, -depth, z1)], slot, [0, 0, -1]);
+  if (kind === 'blind') wq(0, L, 0, 1);
+  else {
+    wq(0, s1, 0, 1);
+    wq(s2, L, 0, 1);
+    if (z0 > 0) wq(s1, s2, 0, z0);
+    T.face([wp(s1, 0, z1), wp(s2, 0, z1), wp(s2, 0, 1), wp(s1, 0, 1)], slot, N);
+    T.face([wp(s1, -depth, z0), wp(s2, -depth, z0), wp(s2, -depth, z1), wp(s1, -depth, z1)], door ? SLOT.DOOR : garage ? SLOT.GARAGE : shop ? SLOT.SHOPGLASS : SLOT.GLASS, N);
+    T.face([wp(s1, 0, z0), wp(s1, -depth, z0), wp(s1, -depth, z1), wp(s1, 0, z1)], slot, U);
+    T.face([wp(s2, 0, z0), wp(s2, -depth, z0), wp(s2, -depth, z1), wp(s2, 0, z1)], slot, neg(U));
+    if (z0 > 0) T.face([wp(s1, 0, z0), wp(s2, 0, z0), wp(s2, -depth, z0), wp(s1, -depth, z0)], slot, UP);
+    T.face([wp(s1, 0, z1), wp(s2, 0, z1), wp(s2, -depth, z1), wp(s1, -depth, z1)], slot, [0, 0, -1]);
+  }
   if (ground) T.face([wp(0, 0, 0.03), wp(L, 0, 0.03), wp(L, 0.13, 0.02), wp(0, 0.13, 0.02)], SLOT.SKIRT, UP);
 
   // Details sit inset from the cell edges and are sunk into the wall (o < 0), so the quad
   // deformation cannot lift them off the wall face.
   const SINK = -0.03;
   if (door) {
-    if (variant === 0) box(0.14, 0.36, SINK, 0.025, 0.62, 0.69, SLOT.TRIM);
-    else if (variant === 1) box(0.13, 0.37, SINK, 0.07, 0, 0.04, SLOT.TRIM);
-    else box(0.13, 0.37, SINK, 0.04, 0.62, 0.72, SLOT.TRIM);
+    if (variant === 0) box(s1 - 0.01, s2 + 0.01, SINK, 0.025, DOOR_Z, DOOR_Z + 0.04, SLOT.TRIM);
+    else if (variant === 1) box(s1 - 0.01, s2 + 0.01, SINK, 0.07, 0, 0.015, SLOT.TRIM);
+    else box(s1 - 0.01, s2 + 0.01, SINK, 0.045, DOOR_Z, DOOR_Z + 0.05, SLOT.TRIM);
+  } else if (garage) {
+    // Lintel, jambs and three panel grooves.
+    box(s1 - 0.01, s2 + 0.01, SINK, 0.03, GARAGE_Z, GARAGE_Z + 0.035, SLOT.TRIM);
+    box(s1 - 0.012, s1, SINK, 0.03, 0, GARAGE_Z, SLOT.TRIM);
+    box(s2, s2 + 0.012, SINK, 0.03, 0, GARAGE_Z, SLOT.TRIM);
+    for (const f of [0.25, 0.5, 0.75]) box(s1, s2, -depth, -depth + 0.012, GARAGE_Z * f - 0.006, GARAGE_Z * f + 0.006, SLOT.TRIM);
   } else if (front) {
-    box(0.06, 0.44, SINK, 0.03, 0.14, 0.18, SLOT.TRIM);
-  } else if (variant === 1) {
-    box(0.12, 0.17, SINK, 0.025, 0.34, 0.76, SLOT.SHUTTER);
-    box(0.33, 0.38, SINK, 0.025, 0.34, 0.76, SLOT.SHUTTER);
-  } else if (variant === 2) {
-    box(0.13, 0.37, SINK, 0.035, 0.36, 0.4, SLOT.TRIM);
+    box(0.06, 0.44, SINK, 0.03, z0 - 0.04, z0, SLOT.TRIM);
+  } else if (kind === 'window' && variant === 1) {
+    box(s1 - 0.045, s1, SINK, 0.025, z0, z1, SLOT.SHUTTER);
+    box(s2, s2 + 0.045, SINK, 0.025, z0, z1, SLOT.SHUTTER);
+  } else if (kind === 'window' && variant === 2) {
+    box(s1 - 0.005, s2 + 0.005, SINK, 0.035, z0 - 0.03, z0, SLOT.TRIM);
   }
-  if (ground && shop) {
+  if (ground && shop && kind !== 'blind') {
     // Awning: a sloped sheet over the shopfront or door, with a cream valance and closed sides.
-    const [a0, a1, top, low, out] = [0.08, 0.42, 0.84, 0.7, 0.14];
+    const [a0, a1, top, low, out] = [0.08, 0.42, 0.6, 0.5, 0.14];
     T.face([wp(a0, SINK, top), wp(a1, SINK, top), wp(a1, out, low), wp(a0, out, low)], SLOT.AWNING, [nx * 0.4, ny * 0.4, 1]);
-    T.face([wp(a0, out, low), wp(a1, out, low), wp(a1, out, low - 0.06), wp(a0, out, low - 0.06)], SLOT.TRIM, N);
+    T.face([wp(a0, out, low), wp(a1, out, low), wp(a1, out, low - 0.05), wp(a0, out, low - 0.05)], SLOT.TRIM, N);
     T.tri(wp(a0, SINK, top), wp(a0, out, low), wp(a0, SINK, low), SLOT.AWNING, neg(U));
     T.tri(wp(a1, SINK, top), wp(a1, out, low), wp(a1, SINK, low), SLOT.AWNING, U);
   }
@@ -161,6 +183,10 @@ function roof(T: Tris, c: States, k: number): { pt: (s: number, t: number) => [n
 export interface BuildingOpts {
   /** Canonical arm that holds the door, or -1. */
   doorArm?: number;
+  /** Canonical arm that holds the garage door, or -1. */
+  garageArm?: number;
+  /** Bit i set: arm i faces another building closely, so it gets no windows. */
+  blind?: number;
   /** Canonical roof corner that carries the chimney, or -1. */
   chimney?: number;
   /** Ground floor: contact shade at the wall base. */
@@ -172,12 +198,13 @@ export interface BuildingOpts {
 /** Building cell: walls where a full corner meets a lesser one, roofs over roof-level corners. */
 export function buildingTemplate(c: States, variant: number, o: BuildingOpts = {}): Template {
   const T = new Tris();
-  const doorArm = o.doorArm ?? -1, chimney = o.chimney ?? -1, ground = o.ground ?? false, work = o.work ?? 0;
+  const doorArm = o.doorArm ?? -1, garageArm = o.garageArm ?? -1, blind = o.blind ?? 0, chimney = o.chimney ?? -1, ground = o.ground ?? false, work = o.work ?? 0;
   const shop = (k: number) => ((work >> k) & 1) === 1;
+  const kind = (i: number): Opening => (doorArm === i ? 'door' : garageArm === i ? 'garage' : (blind >> i) & 1 ? 'blind' : 'window');
   for (let i = 0; i < 4; i++) {
     const a = c[i]!, b = c[(i + 1) % 4]!;
-    if (a === 2 && b < 2) wall(T, i, i, (i + 1) % 4, variant, doorArm === i, ground, shop(i));
-    else if (b === 2 && a < 2) wall(T, i, (i + 1) % 4, i, variant, doorArm === i, ground, shop((i + 1) % 4));
+    if (a === 2 && b < 2) wall(T, i, i, (i + 1) % 4, variant, kind(i), ground, shop(i));
+    else if (b === 2 && a < 2) wall(T, i, (i + 1) % 4, i, variant, kind(i), ground, shop((i + 1) % 4));
   }
   for (let k = 0; k < 4; k++) {
     if (c[k] !== 1) continue;
@@ -191,14 +218,17 @@ export function buildingTemplate(c: States, variant: number, o: BuildingOpts = {
 }
 
 const ROAD_Z = 0.02, SIDEWALK_Z = 0.07, CURB_Z = 0.06, STRIP_W = SIDEWALK_W;
+/** The dropped-curb apron spans the garage door's width (c = 1 - 2s along the wall) plus a little. */
+const APRON: [number, number] = [1 - 2 * (0.25 + cw(GARAGE_W) / 2) - 0.03, 1 - 2 * (0.25 - cw(GARAGE_W) / 2) + 0.03];
 
 /**
  * Ground slot: road surface over road corners, with sidewalk (beside houses) or curb (beside
  * empty) strips of one constant width. Where both neighbours of a road corner are not road
  * (a bend or end), the edge is cut on the diagonal so it reads as one smooth line.
  * `lines` bit i marks canonical edge i (corner i to i+1) as carrying a dashed centre line.
+ * `apron` bit i: a garage door on arm i, so the sidewalk strip beside it dips to the asphalt (a dropped curb).
  */
-export function groundTemplate(s: States, lines = 0): Template {
+export function groundTemplate(s: States, lines = 0, apron = 0): Template {
   const T = new Tris();
   const w = STRIP_W / 0.5;
   for (let k = 0; k < 4; k++) {
@@ -222,16 +252,27 @@ export function groundTemplate(s: States, lines = 0): Template {
       continue;
     }
     T.face([pt(0, 0, ROAD_Z), pt(1, 0, ROAD_Z), pt(1, 1, ROAD_Z), pt(0, 1, ROAD_Z)], SLOT.ROAD, UP);
-    if (a) {
-      T.face([pt(sa, 0, a.z), pt(1, 0, a.z), pt(1, 1, a.z), pt(sa, 1, a.z)], a.slot, UP);
-      T.face([pt(sa, 0, ROAD_Z), pt(sa, 1, ROAD_Z), pt(sa, 1, a.z), pt(sa, 0, a.z)], a.slot, neg(dS));
-      if (nA === 0) T.face([pt(1, 0, 0), pt(1, 1, 0), pt(1, 1, a.z), pt(1, 0, a.z)], SLOT.CURB, dS);
-    }
-    if (b) {
-      T.face([pt(0, tb, b.z), pt(1, tb, b.z), pt(1, 1, b.z), pt(0, 1, b.z)], b.slot, UP);
-      T.face([pt(0, tb, ROAD_Z), pt(1, tb, ROAD_Z), pt(1, tb, b.z), pt(0, tb, b.z)], b.slot, neg(dT));
-      if (nB === 0) T.face([pt(0, 1, 0), pt(1, 1, 0), pt(1, 1, b.z), pt(0, 1, b.z)], SLOT.CURB, dT);
-    }
+    // One strip beside the arm `arm` of this corner. c runs along the wall (0 at the edge midpoint), d across the strip (1 at the wall).
+    const side = (isA: boolean, st: { z: number; slot: number }, n: number, arm: number) => {
+      const at = (c: number, d: number, z: number) => (isA ? pt(d, c, z) : pt(c, d, z));
+      const dc = isA ? dT : dS, dd = isA ? dS : dT, d0 = 1 - w, [c0, c1] = (apron >> arm) & 1 ? APRON : [0, 0];
+      const flat = (ca: number, cb: number) => {
+        if (cb - ca < 1e-6) return;
+        T.face([at(ca, d0, st.z), at(cb, d0, st.z), at(cb, 1, st.z), at(ca, 1, st.z)], st.slot, UP);
+        T.face([at(ca, d0, ROAD_Z), at(cb, d0, ROAD_Z), at(cb, d0, st.z), at(ca, d0, st.z)], st.slot, neg(dd));
+      };
+      if (!c1) flat(0, 1);
+      else {
+        flat(0, c0);
+        flat(c1, 1);
+        T.face([at(c0, d0, ROAD_Z), at(c1, d0, ROAD_Z), at(c1, 1, st.z), at(c0, 1, st.z)], SLOT.CURB, UP);
+        T.tri(at(c0, d0, ROAD_Z), at(c0, d0, st.z), at(c0, 1, st.z), st.slot, dc);
+        T.tri(at(c1, d0, ROAD_Z), at(c1, d0, st.z), at(c1, 1, st.z), st.slot, neg(dc));
+      }
+      if (n === 0) T.face(isA ? [pt(1, 0, 0), pt(1, 1, 0), pt(1, 1, st.z), pt(1, 0, st.z)] : [pt(0, 1, 0), pt(1, 1, 0), pt(1, 1, st.z), pt(0, 1, st.z)], SLOT.CURB, dd);
+    };
+    if (a) side(true, a, nA, k);
+    if (b) side(false, b, nB, (k + 3) % 4);
     if (!a && !b && nD !== 2) {
       // Concave bend: fill the curb corner at the cell centre.
       const d = strip(nD), e = 1 - w;

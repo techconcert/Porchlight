@@ -19,8 +19,8 @@ export interface WalkGraph extends Graph {
  * Pedestrians. The renderer lays a sidewalk strip along every "arm" from a quad centre to the
  * midpoint of an edge between a road vertex and a non-road vertex, so those centres and
  * midpoints are the nodes and the arms are the edges: walking along both sides of a road, around
- * corners and dead ends. At every intersection (road degree >= 3) each leg gets a crossing between
- * the two quad centres beside it. A door opening onto a road links to the nearest sidewalk node.
+ * corners and dead ends. At every intersection (road degree >= 3) each leg gets one crossing between
+ * the two quad centres beside it (so at most one zebra per junction approach; legs through all-road quads get none). A building has a door only where a wall faces a sidewalk; it links to the nearest sidewalk node.
  */
 export function buildWalkGraph(grid: Grid, occ: Occupancy, nbrs: number[][], buildings: Building[]): WalkGraph {
   const g: WalkGraph = { x: [], y: [], adj: [], doors: new Map(), sidewalk: 0 };
@@ -61,16 +61,6 @@ export function buildWalkGraph(grid: Grid, occ: Occupancy, nbrs: number[][], bui
       for (const n of [grid.quads[q * 4 + (k + 1) % 4]!, grid.quads[q * 4 + (k + 3) % 4]!]) if (!occ.hasRoad(n)) both(centre(q), mid(v, n));
     }
   }
-  // A quad entirely of road has no sidewalk arms but is still walkable road: give it a node linked to its neighbours' nodes, so crossings through it exist.
-  const full = (q: number) => [0, 1, 2, 3].every((k) => occ.hasRoad(grid.quads[q * 4 + k]!));
-  for (let q = 0; q < grid.quadCount; q++) if (full(q)) centre(q);
-  for (let q = 0; q < grid.quadCount; q++) {
-    if (!full(q)) continue;
-    for (let e = 0; e < 4; e++) {
-      const n = grid.neighbors[q * 4 + e]!;
-      if (n >= 0 && key.has(`c${n}`)) both(centre(q), centre(n), true);
-    }
-  }
   for (let v = 0; v < grid.vertexCount; v++) {
     if (!occ.hasRoad(v) || nbrs[v]!.filter((n) => occ.hasRoad(n)).length < 3) continue;
     for (const w of nbrs[v]!) {
@@ -81,7 +71,7 @@ export function buildWalkGraph(grid: Grid, occ: Occupancy, nbrs: number[][], bui
   }
   const sidewalkNodes = g.sidewalk = g.x.length;
   for (const b of buildings) {
-    if (!b.door.onRoad) continue;
+    if (!b.door) continue;
     let best = -1, bd = Infinity;
     for (let i = 0; i < sidewalkNodes; i++) {
       const d = Math.hypot(g.x[i]! - b.door.x, g.y[i]! - b.door.y);

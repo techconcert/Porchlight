@@ -125,9 +125,9 @@ describe('sidewalk graph', () => {
     expect(full.every((q) => [0, 1, 2, 3].every((k) => block.includes(grid.quads[q * 4 + k]!)))).toBe(true);
     expect(new Set(components(t.walks)).size).toBe(1);
     expect(t.walks.adj.every((es) => es.length >= 1)).toBe(true);
-    // Every pair of neighbouring full quads is linked, so one can walk across the whole block.
+    // All-road quads carry no sidewalk node and so no zebra: people go around the block.
     const cs = full.map((q) => [0, 1, 2, 3].reduce((s, k) => s + grid.positions[grid.quads[q * 4 + k]! * 2]! / 4, 0));
-    for (const c of cs) expect(t.walks.x.some((x) => Math.abs(x - c) < 1e-9)).toBe(true);
+    for (const c of cs) expect(t.walks.x.some((x) => Math.abs(x - c) < 1e-9)).toBe(false);
   });
   it('without an intersection the two sides stay separate except around dead ends', () => {
     const t = town([centre, ...straightPair]);

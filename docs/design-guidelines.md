@@ -74,6 +74,29 @@ Rules: walls are warm and mid-light, roofs are darker and more saturated, at mos
 - One shadow-casting light, one shadow map. No per-frame allocations in hot loops; dispose geometry on removal.
 - Grid size cap is fixed (about 400-800 quads); MAX_FLOORS is one config value and must work up to 10.
 
+## Scale (M4.5)
+One person's height P is the unit; all values live in `src/config.ts` as ratios of P. P = 0.25 world units.
+
+| Thing | Size |
+|---|---|
+| Person | 1.0 P |
+| Car (hatchback) | 2.0 P long, 0.85 P wide, 0.7 P high |
+| Van | 2.3 P long, 0.95 P high, same width |
+| Lane | 1.2 x car width (1.02 P) |
+| Sidewalk | 1.2 P (two people side by side), raised 0.2 P by a visible curb |
+| Door / garage door | 0.9 P x 1.3 P / 1.9 P x 1.0 P |
+| Ground-floor window | 1.1 P x 0.85 P, sill 0.45 P (head level with the door head); upper floors centred in the storey |
+| Parking bay | car footprint plus margin (0.85 P + 0.04 wide, van length + 0.08), fully outside both lane footprints (tested) |
+| Floor height | 2.6 P (door is half a storey: chunky, stylised) |
+| Quad edge | 6.8 P (1.7), median after relaxing; `LATTICE_EDGE = QUAD / 0.453` |
+
+Why the grid is scaled: a street needs two lanes (2.04 P), two sidewalks (2.4 P) and a bay on each side (2 x 0.9 P) between building walls, about 6.2 P. At the old quad (about 4 P) no sane person size fits, so the grid, floor height, doors and windows were scaled around P instead of shrinking people and cars. Crossings: zebra stripes 0.16 apart across a 0.4 wide strip, at most one per junction approach and none across all-road quads.
+
+## Facades (M4.5)
+- Doors only on a ground wall with a road vertex across it (the sidewalk strip). No frontage means no door and the building cannot be reached on foot.
+- A home whose household owns a car and has a long enough straight road edge beside it gets a garage: wide grey panel door on a different wall slot from the front door, with a dropped-curb apron (the sidewalk ramps down to the asphalt). The car parks inside (shrinks into the door, grows out of it); bays serve everyone else. Bays are not placed on a lane a garage opens onto.
+- Windows only on walls facing open space: none on a wall whose empty neighbour vertex touches another building at that level (about one cell). Walls onto roads and meadow keep windows.
+
 ## Occupancy and module selection (M1)
 - Occupancy lives on grid vertices x levels (empty / house stack / road at ground). The player clicks the dual cell of a vertex (its share of every quad around it). Boundary vertices are not buildable.
 - A module slot is (quad, level), plus one ground slot per quad. Its 4 corners give 3^4 = 81 states; all are rotations/mirrors of 21 canonical patterns, computed in `modules/select.ts` (no gaps by construction, unit-tested).
@@ -98,7 +121,7 @@ Rules: walls are warm and mid-light, roofs are darker and more saturated, at mos
 - Debug (G): walking / at work / at home counts and the route of one walker (random, kept until it arrives). Overlay is depth-tested, drawn 0.1 above the ground.
 
 ## Streets, cars and traffic (M4)
-- Street section (quad edge = 1): sidewalk strip `SIDEWALK_W` = 0.2 each side (raised 0.07 over the 0.02 asphalt, curb step visible), asphalt in between. Cars only on asphalt, pedestrians only on sidewalks; pedestrians cross only on zebra crossings (cream stripes, `PALETTE.trim`) which exist where the walk graph has a crossing edge (every intersection leg, and across full-road quads). Crossing edges cost 8x their length in A*, so people cross only when the destination needs it.
+- Street section (sizes now follow the Scale section): sidewalk strip `SIDEWALK_W` = 1.2 P as a fraction of the quad edge (raised 0.07 over the 0.02 asphalt, curb step visible), asphalt in between. Cars only on asphalt, pedestrians only on sidewalks; pedestrians cross only on zebra crossings (cream stripes, `PALETTE.trim`) which exist where the walk graph has a crossing edge (every intersection leg, and across full-road quads). Crossing edges cost 8x their length in A*, so people cross only when the destination needs it.
 - Walking line = the middle of the strip (edge nodes at 0.4 of the edge from the road vertex, quad nodes where a quad's strips meet), shifted 0.025 right of travel; a test samples door-to-door routes and requires zero points on asphalt outside crossings.
 - Lanes: right-hand, centre at 0.19 of the road half-width. Bays are asphalt between the lane and the sidewalk: centre = side asphalt edge minus half a car, only on straight edges (both ends degree 2, at least 0.6 long) with a building beside and wide enough that the parked footprint stays clear of both lane lines (tested). One bay per eligible side. Painted with 3 lines (`PALETTE.bay`).
 - Cars: 0.11 wide, 0.24 long (hatchback 0.165 high, van 0.225), original low-poly (about 150 triangles each), body colour from `PALETTE.cars` by hash, dark glass and wheels, head and tail lights emissive at dusk and night (`uNight`, no real lights). Two InstancedMeshes (hatchback, van), at most 40 cars.

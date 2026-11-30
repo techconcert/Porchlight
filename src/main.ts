@@ -13,6 +13,7 @@ import { createPeds } from './render/peds';
 import { createCars } from './render/cars';
 import { Traffic } from './town/traffic';
 import { createBays, createCrossings, createDebug } from './render/overlays';
+import * as config from './config';
 import { FLOOR_HEIGHT, GRID_RADIUS, GRID_SEED, LATTICE_EDGE, MAX_FLOORS, RELAX_ITERATIONS, ROOF_RISE } from './config';
 
 const grid = buildGrid({ radius: GRID_RADIUS, seed: GRID_SEED, edge: LATTICE_EDGE, relaxIterations: RELAX_ITERATIONS });
@@ -24,6 +25,7 @@ const clock = new Clock();
 const traffic = new Traffic(data);
 const peds = new Pedestrians(data, grid.vertexCount, traffic);
 peds.rebuild(clock.hour);
+town.setGarages(peds.garageHomes);
 const figures = createPeds(view.scene);
 const carMeshes = createCars(view.scene);
 const refreshClock = createClockPanel(document.body, clock);
@@ -94,6 +96,7 @@ view.renderer.setAnimationLoop((now) => {
     drawCrossings(data);
     debug.update(data);
     peds.rebuild(clock.hour);
+    town.setGarages(peds.garageHomes);
   }
   peds.update(clock.hour, (dtMs / 1000) * clock.speed);
   traffic.update((dtMs / 1000) * clock.speed);
@@ -112,4 +115,4 @@ const project = (v: number, y = 0): [number, number] => {
   return [((p.x + 1) / 2) * r.width + r.left, ((1 - p.y) / 2) * r.height + r.top];
 };
 
-if (import.meta.env.DEV) Object.assign(window, { porchlight: { grid, occ, town, data, clock, peds, traffic, figures, carMeshes, debug, view, toolbar, renderer: view.renderer, project, pick, edit: (v: number, mode: 'add' | 'remove', fn: () => boolean) => town.edit(v, mode, fn, performance.now()) } });
+if (import.meta.env.DEV) Object.assign(window, { porchlight: { config, grid, occ, town, data, clock, peds, traffic, figures, carMeshes, debug, view, toolbar, renderer: view.renderer, project, pick, edit: (v: number, mode: 'add' | 'remove', fn: () => boolean) => town.edit(v, mode, fn, performance.now()) } });

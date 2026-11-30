@@ -1,15 +1,45 @@
 /** Maximum stacked floors per vertex. The only place this number lives (works up to 10). */
 export const MAX_FLOORS = 3;
 
+/**
+ * Scale bible (docs/design-guidelines.md, "Scale"). One person's height P is the unit; every size below is a ratio of it.
+ * The street cross-section (two lanes, two sidewalks, a curbside bay) fixes how wide a quad must be, so the grid is
+ * scaled to fit the people and cars rather than the other way round.
+ */
+export const PERSON_H = 0.25;
+const P = PERSON_H;
+export const CAR_L = 2 * P;
+export const CAR_W = 0.85 * P;
+export const CAR_H = 0.7 * P;
+export const VAN_L = 2.3 * P;
+export const VAN_H = 0.95 * P;
+/** Driving lane width, and the bay (car footprint plus margin) that fits fully outside both lanes. */
+export const LANE_W = 1.2 * CAR_W;
+export const BAY_W = CAR_W + 0.04;
+export const BAY_L = VAN_L + 0.08;
+/** Sidewalk: two people side by side, raised by a visible curb. */
+export const SIDEWALK_M = 1.2 * P;
+export const CURB_H = 0.2 * P;
+/** Doors, garage doors and ground-floor windows (width x height, sill height), in world units. */
+export const DOOR_W = 0.9 * P;
+export const DOOR_H = 1.3 * P;
+export const GARAGE_W = 1.9 * P;
+export const GARAGE_H = 1.0 * P;
+export const WINDOW_W = 1.1 * P;
+export const WINDOW_H = 0.85 * P;
+export const WINDOW_SILL = 0.45 * P;
+
+/** Nominal quad edge in world units: 6.8 P so that two lanes, two sidewalks and a bay on each side fit between building walls. */
+export const QUAD = 6.8 * P;
 /** Hex region radius, in triangles per side. 7 gives roughly 500-700 quads. */
 export const GRID_RADIUS = 7;
 export const GRID_SEED = 1;
-/** World size of one lattice triangle edge; relaxed quads come out about half of this. */
-export const LATTICE_EDGE = 2;
+/** World size of one lattice triangle edge; after relaxing, the median quad edge is 0.453 of it. */
+export const LATTICE_EDGE = QUAD / 0.453;
 export const RELAX_ITERATIONS = 200;
 
-/** World height of one floor. */
-export const FLOOR_HEIGHT = 0.8;
+/** World height of one floor (2.6 P: door 1.3 P is half a storey, chunky). */
+export const FLOOR_HEIGHT = 2.6 * P;
 /** Roof rise above the top floor, in floors. Shared by every roof piece so neighbours always meet. */
 export const ROOF_RISE = 0.75;
 /** Render chunk edge length in world units (one merged mesh per chunk). */
@@ -19,18 +49,16 @@ export const CHUNK_SIZE = 7;
 export const BUILDING_CAPACITY_CAP = 16;
 
 /** Pedestrians: walking speed (world units per second at 1x), visible figure cap. */
-export const WALK_SPEED = 0.6;
+export const WALK_SPEED = 0.8;
 export const MAX_VISIBLE_WALKERS = 120;
 
-/** Sidewalk strip width in quad units (the quad edge is 1); asphalt keeps the rest of the road. */
-export const SIDEWALK_W = 0.2;
+/** Sidewalk strip width as a fraction of the quad edge (ground templates and graphs work in quad units); asphalt keeps the rest of the road. */
+export const SIDEWALK_W = SIDEWALK_M / QUAD;
 /** Cars: at most this many, one household in CAR_ONE_IN owns one. Body size in world units. */
 export const MAX_CARS = 40;
 export const CAR_ONE_IN = 3;
 /** Residents of a home are grouped into households of this size; a household may own one car. */
 export const HOUSEHOLD = 2;
-export const CAR_W = 0.11;
-export const CAR_L = 0.24;
 
 /** One game day in real seconds, and the hour the town starts at. */
 export const DAY_SECONDS = 240;
@@ -49,6 +77,7 @@ export const PALETTE = {
   trim: 0xf6ecd9,
   glass: 0x5d6b7a,
   door: 0x8a5a44,
+  garage: 0xa3b3bc,
   shutter: 0x7d9a86,
   chimney: 0x9a4a38,
   awning: 0xd9694f,

@@ -1,5 +1,5 @@
 import { BufferGeometry, Color, Float32BufferAttribute, InstancedBufferAttribute, InstancedMesh, MeshLambertMaterial, Object3D, type Scene } from 'three';
-import { CAR_L, CAR_W, MAX_CARS, PALETTE } from '../config';
+import { CAR_H, CAR_L, CAR_W, MAX_CARS, PALETTE, VAN_H, VAN_L } from '../config';
 import type { Car } from '../town/traffic';
 
 /** Part ids: 0 body (per-instance colour), 1 glass, 2 wheel / trim, 3 headlight, 4 tail light. Cars face +z. */
@@ -44,35 +44,42 @@ class Solid {
   }
 }
 
-const GL = PALETTE.carGlass, DARK = PALETTE.wheel, W = CAR_W / 2, L = CAR_L / 2, GAP = 0.02;
+const GL = PALETTE.carGlass, DARK = PALETTE.wheel, W = CAR_W / 2, WHITE = Array(5).fill(0xffffff);
+const R = 0.2 * CAR_H, WHEEL_W = 0.2 * CAR_W, GAP = 0.012, BUMP = 0.012, EPS = 0.003;
 
-/** Rounded boxy hatchback, about 150 triangles. */
+/** A quad on the front (z = +zc) or rear face, `part` 3 = headlight, 4 = tail light; x from x0 to x1 (sign applied by the caller), y from y0 to y1. */
+const lamp = (s: Solid, zc: number, x0: number, x1: number, y0: number, y1: number, part: number, color: number) =>
+  s.face([[x0, y0, zc], [x1, y0, zc], [x1, y1, zc], [x0, y1, zc]], part, color);
+
+/** Rounded boxy hatchback (about 150 triangles): body, glazed cabin, lamps, bumpers, wheels. Authored in the old 0.165-high units and scaled to CAR_H. */
 function hatchback(): BufferGeometry {
-  const s = new Solid([0, 0.08, 0]);
-  s.frustum(0.03, 0.075, [-L, L], W, [-L, L], W, [0, 0, 0, 0, 0], [0, 0, 0, 0, 0].map(() => 0xffffff));
-  s.frustum(0.075, 0.1, [-L, L], W, [-L + 0.02, L - 0.03], W * 0.9, [0, 0, 0, 0, 0], Array(5).fill(0xffffff));
-  s.frustum(0.1, 0.165, [-L * 0.62, L * 0.4], W * 0.88, [-L * 0.42, L * 0.12], W * 0.7, [1, 1, 1, 1, 0], [GL, GL, GL, GL, 0xffffff]);
-  s.face([[-W * 0.6, 0.05, L + 0.002], [-W * 0.25, 0.05, L + 0.002], [-W * 0.25, 0.07, L + 0.002], [-W * 0.6, 0.07, L + 0.002]], 3, PALETTE.lamp);
-  s.face([[W * 0.25, 0.05, L + 0.002], [W * 0.6, 0.05, L + 0.002], [W * 0.6, 0.07, L + 0.002], [W * 0.25, 0.07, L + 0.002]], 3, PALETTE.lamp);
-  s.face([[-W * 0.6, 0.05, -L - 0.002], [-W * 0.25, 0.05, -L - 0.002], [-W * 0.25, 0.07, -L - 0.002], [-W * 0.6, 0.07, -L - 0.002]], 4, PALETTE.tail);
-  s.face([[W * 0.25, 0.05, -L - 0.002], [W * 0.6, 0.05, -L - 0.002], [W * 0.6, 0.07, -L - 0.002], [W * 0.25, 0.07, -L - 0.002]], 4, PALETTE.tail);
-  for (const z of [-1, 1]) s.frustum(0.03, 0.05, [z * (L + GAP) - 0.012, z * (L + GAP) + 0.012], W * 0.95, [z * (L + GAP) - 0.012, z * (L + GAP) + 0.012], W * 0.95, [2, 2, 2, 2, 2], Array(5).fill(DARK));
-  for (const x of [-1, 1]) for (const z of [-0.55, 0.55]) s.wheel(x * (W + 0.004), 0.03, z * L, 0.03, 0.022);
+  const L = CAR_L / 2, y = (v: number) => (v / 0.165) * CAR_H;
+  const s = new Solid([0, CAR_H / 2, 0]);
+  s.frustum(y(0.03), y(0.075), [-L, L], W, [-L, L], W, [0, 0, 0, 0, 0], WHITE);
+  s.frustum(y(0.075), y(0.1), [-L, L], W, [-L + 0.04, L - 0.06], W * 0.9, [0, 0, 0, 0, 0], WHITE);
+  s.frustum(y(0.1), CAR_H, [-L * 0.62, L * 0.4], W * 0.88, [-L * 0.42, L * 0.12], W * 0.7, [1, 1, 1, 1, 0], [GL, GL, GL, GL, 0xffffff]);
+  for (const x of [-1, 1]) {
+    lamp(s, L + EPS, x * W * 0.25, x * W * 0.6, y(0.05), y(0.07), 3, PALETTE.lamp);
+    lamp(s, -L - EPS, x * W * 0.25, x * W * 0.6, y(0.05), y(0.07), 4, PALETTE.tail);
+  }
+  for (const z of [-1, 1]) s.frustum(y(0.03), y(0.05), [z * (L + GAP) - BUMP, z * (L + GAP) + BUMP], W * 0.95, [z * (L + GAP) - BUMP, z * (L + GAP) + BUMP], W * 0.95, [2, 2, 2, 2, 2], Array(5).fill(DARK));
+  for (const x of [-1, 1]) for (const z of [-0.55, 0.55]) s.wheel(x * (W + 0.006), R, z * L, R, WHEEL_W);
   return s.geometry();
 }
 
-/** Little van: tall cargo box, short cab, about 150 triangles. */
+/** Little van (about 150 triangles): tall cargo box and a short cab; a little longer, taller and wider than the hatchback. */
 function van(): BufferGeometry {
-  const s = new Solid([0, 0.1, 0]), l = L * 1.12, w = W * 1.05;
-  s.frustum(0.03, 0.11, [-l, l], w, [-l, l], w, [0, 0, 0, 0, 0], Array(5).fill(0xffffff));
-  s.frustum(0.11, 0.225, [-l, l * 0.2], w * 0.96, [-l * 0.97, l * 0.12], w * 0.9, [0, 0, 0, 0, 0], Array(5).fill(0xffffff));
-  s.frustum(0.11, 0.185, [l * 0.2, l], w * 0.94, [l * 0.2, l * 0.5], w * 0.8, [1, 1, 1, 1, 0], [GL, GL, GL, GL, 0xffffff]);
+  const l = VAN_L / 2, w = W * 1.05, y = (v: number) => (v / 0.225) * VAN_H;
+  const s = new Solid([0, VAN_H / 2, 0]);
+  s.frustum(y(0.03), y(0.11), [-l, l], w, [-l, l], w, [0, 0, 0, 0, 0], WHITE);
+  s.frustum(y(0.11), VAN_H, [-l, l * 0.2], w * 0.96, [-l * 0.97, l * 0.12], w * 0.9, [0, 0, 0, 0, 0], WHITE);
+  s.frustum(y(0.11), y(0.185), [l * 0.2, l], w * 0.94, [l * 0.2, l * 0.5], w * 0.8, [1, 1, 1, 1, 0], [GL, GL, GL, GL, 0xffffff]);
   for (const x of [-1, 1]) {
-    s.face([[x * w * 0.62, 0.05, l + 0.002], [x * w * 0.25, 0.05, l + 0.002], [x * w * 0.25, 0.075, l + 0.002], [x * w * 0.62, 0.075, l + 0.002]], 3, PALETTE.lamp);
-    s.face([[x * w * 0.62, 0.05, -l - 0.002], [x * w * 0.25, 0.05, -l - 0.002], [x * w * 0.25, 0.075, -l - 0.002], [x * w * 0.62, 0.075, -l - 0.002]], 4, PALETTE.tail);
+    lamp(s, l + EPS, x * w * 0.25, x * w * 0.62, y(0.05), y(0.075), 3, PALETTE.lamp);
+    lamp(s, -l - EPS, x * w * 0.25, x * w * 0.62, y(0.05), y(0.075), 4, PALETTE.tail);
   }
-  for (const z of [-1, 1]) s.frustum(0.03, 0.055, [z * (l + GAP) - 0.012, z * (l + GAP) + 0.012], w * 0.95, [z * (l + GAP) - 0.012, z * (l + GAP) + 0.012], w * 0.95, [2, 2, 2, 2, 2], Array(5).fill(DARK));
-  for (const x of [-1, 1]) for (const z of [-0.55, 0.55]) s.wheel(x * (w + 0.004), 0.03, z * l, 0.03, 0.022);
+  for (const z of [-1, 1]) s.frustum(y(0.03), y(0.055), [z * (l + GAP) - BUMP, z * (l + GAP) + BUMP], w * 0.95, [z * (l + GAP) - BUMP, z * (l + GAP) + BUMP], w * 0.95, [2, 2, 2, 2, 2], Array(5).fill(DARK));
+  for (const x of [-1, 1]) for (const z of [-0.55, 0.55]) s.wheel(x * (w + 0.006), R, z * l, R, WHEEL_W);
   return s.geometry();
 }
 

@@ -2,15 +2,17 @@ import { BUILDING_CAPACITY_CAP, CAR_L, CAR_ONE_IN, HOUSEHOLD, MAX_CARS, PALETTE 
 import { hash } from '../grid/rng';
 import type { Building } from './buildings';
 import { astar } from './graph';
-import { INTERSECTION, type RoadGraph, type Spot } from './roads';
+import { garageKey, INTERSECTION, type RoadGraph, type Spot } from './roads';
 import type { Route } from './walkers';
 
 /** Calm driving: world units per second at 1x, and units per second squared. */
-const CRUISE = 1.3, TURN = 0.7, UTURN = 0.45, ACCEL = 1.0, BRAKE = 1.8;
+const CRUISE = 1.8, TURN = 1.0, UTURN = 0.65, ACCEL = 1.4, BRAKE = 2.6;
 /** Seconds stopped at the line, seconds before the earliest waiting car is let go regardless, fade time, sim step. */
 const STOP_TIME = 0.7, DEADLOCK = 6, FADE = 0.4, STEP = 0.05;
 /** Look-ahead for cars and pedestrians, centre-to-centre following distance, bay search radius. */
-const LOOK = 0.9, FOLLOW = CAR_L + 0.12, NEAR_SPOT = 3;
+const LOOK = 1.6, FOLLOW = CAR_L + 0.2, NEAR_SPOT = 4;
+/** Distances in world units: stop line before a junction, junction fillet clip, straight run before / after a bay or garage, crossing and box clearances. */
+const STOP_LINE = 0.9, CLIP = 0.5, PULL = 0.5, GARAGE_PULL = 0.8, EXIT_CLEAR = 0.5, BOX_RADIUS = 1.3;
 
 export interface Pose { x: number; y: number; dx: number; dy: number; seg: number }
 /** An all-way stop: stop `line` and junction `exit` as distances along the route. */
@@ -19,6 +21,8 @@ export interface Stop { box: number; line: number; exit: number; wait: number; g
 interface Zone { s0: number; s1: number; v: number }
 export interface Car extends Pose {
   id: number; kind: 0 | 1; body: number;
+  /** Home building id (its garage is this car's own parking spot). */
+  home: number;
   state: 'parked' | 'drive' | 'fade';
   /** Fading out for good (the driver walks home). */
   dead: boolean;
@@ -28,6 +32,8 @@ export interface Car extends Pose {
   /** Trip: destination bay and building, from reservation until parked. */
   pending: { dest: number; target: number } | null;
   sc: number; fade: number;
+  /** Pulling out of a garage: grows from the door over the first car length. */
+  leaving: boolean;
   route: Route; s: number; v: number; zones: Zone[]; stops: Stop[]; si: number;
   /** Road vertices of the route: the lane being left, every node, the far end of the last lane. */
   vf: number[];
@@ -64,7 +70,7 @@ function buildRoute(r: RoadGraph, first: { x: number; y: number; spot?: Spot }, 
     cum.push(len);
   };
   const bez = (x0: number, y0: number, d0x: number, d0y: number, x1: number, y1: number, d1x: number, d1y: number) => {
-    const k = Math.max(0.4 * Math.hypot(x1 - x0, y1 - y0), 0.1);
+    const k = Math.max(0.4 * Math.hypot(x1 - x0, y1 - y0), 0.15);
     const c1x = x0 + d0x * k, c1y = y0 + d0y * k, c2x = x1 - d1x * k, c2y = y1 - d1y * k;
     for (let i = 1; i <= 6; i++) {
       const t = i / 6, u = 1 - t, a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t;
@@ -74,19 +80,21 @@ function buildRoute(r: RoadGraph, first: { x: number; y: number; spot?: Spot }, 
   // Straight pieces: [x0, y0, x1, y1, node at the end or -1].
   const lerp = (L: readonly number[], f: number) => [L[0]! + (L[2]! - L[0]!) * f, L[1]! + (L[3]! - L[1]!) * f] as const;
   // lane0 null: the lane under the car is gone, drive straight to the first node.
+  // Where along a lane (0..1) a spot sits, and how long the lane is.
+  const along = (L: readonly number[], p: { x: number; y: number }) => { const dx = L[2]! - L[0]!, dy = L[3]! - L[1]!, l = Math.hypot(dx, dy); return [((p.x - L[0]!) * dx + (p.y - L[1]!) * dy) / (l * l), l] as const; };
   const L0 = lane0 ? laneOf(r, lane0[0], lane0[1]) : [first.x, first.y, r.x[nodes[0]!]!, r.y[nodes[0]!]!];
   let p0: readonly [number, number] = [first.x, first.y];
-  if (first.spot) p0 = lerp(L0, Math.min(0.85, 0.5 + 0.3 / Math.hypot(L0[2]! - L0[0]!, L0[3]! - L0[1]!)));
+  if (first.spot) { const [f, l] = along(L0, first.spot); p0 = lerp(L0, Math.min(first.spot.garage ? 0.97 : 0.85, f + (first.spot.garage ? GARAGE_PULL : PULL) / l)); }
   const pieces: [number, number, number, number, number][] = [[p0[0], p0[1], L0[2]!, L0[3]!, nodes[0]!]];
   for (let i = 0; i + 1 < nodes.length; i++) { const L = laneOf(r, nodes[i]!, nodes[i + 1]!); pieces.push([L[0]!, L[1]!, L[2]!, L[3]!, nodes[i + 1]!]); }
-  const LE = laneOf(r, end.a, end.b), q = lerp(LE, Math.max(0.15, 0.5 - 0.3 / Math.hypot(LE[2]! - LE[0]!, LE[3]! - LE[1]!)));
+  const LE = laneOf(r, end.a, end.b), [fe, le] = along(LE, end), q = lerp(LE, Math.max(0.1, fe - (end.garage ? GARAGE_PULL : PULL) / le));
   pieces.push([LE[0]!, LE[1]!, q[0], q[1], -1]);
 
   add(first.x, first.y);
   let prev: { bx: number; by: number; dx: number; dy: number; te: number; len: number; start: number; node: number } | null = null;
   for (const [x0, y0, x1, y1, node] of pieces) {
     const l = Math.hypot(x1 - x0, y1 - y0), dx = (x1 - x0) / l, dy = (y1 - y0) / l;
-    const ts = prev ? Math.min(0.3, l * 0.35) : 0, te = node >= 0 ? Math.min(0.3, l * 0.35) : 0;
+    const ts = prev ? Math.min(CLIP, l * 0.35) : 0, te = node >= 0 ? Math.min(CLIP, l * 0.35) : 0;
     const ax = x0 + dx * ts, ay = y0 + dy * ts, bx = x1 - dx * te, by = y1 - dy * te;
     if (!prev) {
       if (first.spot) bez(first.x, first.y, first.spot.dx, first.spot.dy, ax, ay, dx, dy);
@@ -97,8 +105,8 @@ function buildRoute(r: RoadGraph, first: { x: number; y: number; spot?: Spot }, 
       const dot = dx * prev.dx + dy * prev.dy;
       zones.push({ s0, s1: len, v: dot > 0.92 ? CRUISE : dot < -0.5 ? UTURN : TURN });
       if (r.kind[prev.node] === INTERSECTION) {
-        const line = s0 + prev.te - Math.min(0.62, 0.6 * prev.len);
-        if (line >= prev.start - 0.05) stops.push({ box: r.vertex[prev.node]!, line: Math.max(line, prev.start), exit: len, wait: 0, go: false, joined: false });
+        const line = s0 + prev.te - Math.min(STOP_LINE, 0.6 * prev.len);
+        stops.push({ box: r.vertex[prev.node]!, line: Math.max(line, prev.start), exit: len, wait: 0, go: false, joined: false });
       }
     }
     const start = len;
@@ -106,7 +114,8 @@ function buildRoute(r: RoadGraph, first: { x: number; y: number; spot?: Spot }, 
     prev = { bx, by, dx, dy, te, len: l, start, node };
   }
   const park = len;
-  bez(prev!.bx, prev!.by, prev!.dx, prev!.dy, end.x, end.y, end.dx, end.dy);
+  if (end.garage) bez(prev!.bx, prev!.by, prev!.dx, prev!.dy, end.x, end.y, end.nx, end.ny);
+  else bez(prev!.bx, prev!.by, prev!.dx, prev!.dy, end.x, end.y, end.dx, end.dy);
   zones.push({ s0: park, s1: len, v: 0.3 }); // slow into the bay
   const vf = [r.vertex[lane0 ? lane0[0] : nodes[0]!]!, ...nodes.map((n) => r.vertex[n]!), r.vertex[end.b]!];
   return { route: { pts, cum } as Route, zones, stops, vf };
@@ -160,33 +169,42 @@ export class Traffic {
     let best: Spot | null = null, bd = NEAR_SPOT * NEAR_SPOT;
     for (const s of this.roads.spots) {
       const d = (s.x - x) ** 2 + (s.y - y) ** 2;
-      if (d < bd && s.key !== not && !this.taken.has(s.key)) { bd = d; best = s; }
+      if (d < bd && !s.garage && s.key !== not && !this.taken.has(s.key)) { bd = d; best = s; }
     }
     return best;
   }
-  private doorOf(b: number): Building['door'] | undefined { return this.town.buildings.find((x) => x.id === b)?.door; }
+  private doorOf(b: number): Building['door'] | undefined { return this.town.buildings.find((x) => x.id === b)?.door ?? undefined; }
+  /** The spot to park at for a trip to building `target`: the car's own garage when going home, else the free bay nearest the door. */
+  private destFor(car: Car, target: number, not = -1): Spot | null {
+    const own = target === car.home ? this.spotBy.get(garageKey(car.home)) : undefined;
+    if (own && own.key !== not && (this.taken.get(own.key) ?? car.id) === car.id) return own;
+    const door = this.doorOf(target);
+    return door ? this.nearestFree(door.x, door.y, not) : null;
+  }
+  /** Is the car parked in a garage right now (indoors, not drawn)? */
+  inGarage(key: number): boolean { const c = this.cars.get(key); return !!c && c.state === 'parked' && c.spot < 0; }
 
-  /** Put a new car (fading in) in the free bay nearest to (x, y), if one is near. */
-  spawn(home: number, x: number, y: number): boolean {
-    const s = this.nearestFree(x, y);
+  /** Put a new car (fading in) in its home's garage if it has one and it is free, else the free bay nearest to (x, y), if one is near. */
+  spawn(key: number, home: number, x: number, y: number): boolean {
+    const own = this.spotBy.get(garageKey(home)), s = own && !this.taken.has(own.key) ? own : this.nearestFree(x, y);
     if (!s) return false;
-    this.cars.set(home, {
-      id: home, kind: hash(home, 9) % 4 === 0 ? 1 : 0, body: hash(home, 3) % PALETTE.cars.length, state: 'parked', dead: false, relocate: false,
+    this.cars.set(key, {
+      id: key, home, kind: hash(key, 9) % 4 === 0 ? 1 : 0, body: hash(key, 3) % PALETTE.cars.length, state: 'parked', dead: false, relocate: false, leaving: false,
       spot: s.key, pending: null, x: s.x, y: s.y, dx: s.dx, dy: s.dy, seg: 0, sc: 0, fade: 0,
       route: { pts: [], cum: [] }, s: 0, v: 0, zones: [], stops: [], si: 0, vf: [], dirty: false,
     });
-    this.taken.set(s.key, home);
+    this.taken.set(s.key, key);
     return true;
   }
 
   /** Reserve a bay near the target building and check there is a road route to it. Returns where the car is parked, or null (walk instead). */
-  plan(home: number, target: number): [number, number] | null {
-    const car = this.cars.get(home), door = this.doorOf(target), from = car && this.spotBy.get(car.spot);
-    if (!car || car.state !== 'parked' || car.pending || !door || !from) return null;
-    const dest = this.nearestFree(door.x, door.y, car.spot);
+  plan(key: number, target: number): [number, number] | null {
+    const car = this.cars.get(key), from = car && this.spotBy.get(car.spot);
+    if (!car || car.state !== 'parked' || car.pending || !from) return null;
+    const dest = this.destFor(car, target, car.spot);
     if (!dest || !astar(this.roads, from.b, dest.a)) return null;
     car.pending = { dest: dest.key, target };
-    this.taken.set(dest.key, home);
+    this.taken.set(dest.key, key);
     return [from.x, from.y];
   }
 
@@ -202,7 +220,7 @@ export class Traffic {
     if (!car || car.state !== 'parked' || !from || !dest || !nodes) { this.cancel(home); return false; }
     Object.assign(car, buildRoute(this.roads, { x: from.x, y: from.y, spot: from }, [from.a, from.b], nodes, dest));
     this.taken.delete(car.spot);
-    Object.assign(car, { state: 'drive', s: 0, v: 0, si: 0, seg: 0, dirty: false, sc: 1 });
+    Object.assign(car, { state: 'drive', s: 0, v: 0, si: 0, seg: 0, dirty: false, sc: from.garage ? 0.001 : 1, leaving: !!from.garage });
     return true;
   }
 
@@ -234,7 +252,7 @@ export class Traffic {
   private startFade(car: Car, relocate: boolean): void {
     this.leave(car);
     if (car.pending) this.taken.delete(car.pending.dest);
-    Object.assign(car, { state: 'fade', fade: 0, relocate, dead: !relocate, pending: null });
+    Object.assign(car, { state: 'fade', fade: car.spot < 0 ? 0.999 : 0, relocate, dead: !relocate, pending: null });
   }
 
   private lose(car: Car): void { this.startFade(car, false); }
@@ -254,16 +272,15 @@ export class Traffic {
       // The road under the car is gone: carry on from the nearest road that is left, if any is close.
       na = undefined;
       nb = undefined;
-      let bd = 2;
+      let bd = 3;
       r.x.forEach((x, n) => { const d = Math.hypot(x - car.x, r.y[n]! - car.y); if (d < bd) { bd = d; nb = n; } });
       if (nb === undefined) return this.lose(car);
     }
-    let dest = this.spotBy.get(pend.dest);
+    let dest: Spot | null | undefined = this.spotBy.get(pend.dest);
     if (dest && this.taken.get(dest.key) !== car.id) dest = undefined;
     if (dest && i === m) return; // on the last lane to a bay that still exists
     if (!dest) {
-      const door = this.doorOf(pend.target);
-      dest = door ? this.nearestFree(door.x, door.y) ?? undefined : undefined;
+      dest = this.destFor(car, pend.target);
       if (!dest) return this.lose(car);
       this.taken.set(dest.key, car.id);
       pend.dest = dest.key;
@@ -277,14 +294,14 @@ export class Traffic {
   private pedNear(boxVertex: number): boolean {
     const n = this.nodeOf.get(boxVertex);
     if (n === undefined) return false;
-    for (let i = 0; i < this.crossing.length; i += 2) if (Math.hypot(this.crossing[i]! - this.roads.x[n]!, this.crossing[i + 1]! - this.roads.y[n]!) < 0.9) return true;
+    for (let i = 0; i < this.crossing.length; i += 2) if (Math.hypot(this.crossing[i]! - this.roads.x[n]!, this.crossing[i + 1]! - this.roads.y[n]!) < BOX_RADIUS) return true;
     return false;
   }
 
   private exitClear(car: Car, st: Stop): boolean {
     this.tmp.seg = 0;
-    poseOn(car.route, Math.min(st.exit + 0.3, car.route.cum[car.route.cum.length - 1]!), this.tmp);
-    for (const o of this.cars.values()) if (o !== car && o.state === 'drive' && Math.hypot(o.x - this.tmp.x, o.y - this.tmp.y) < 0.3) return false;
+    poseOn(car.route, Math.min(st.exit + EXIT_CLEAR, car.route.cum[car.route.cum.length - 1]!), this.tmp);
+    for (const o of this.cars.values()) if (o !== car && o.state === 'drive' && Math.hypot(o.x - this.tmp.x, o.y - this.tmp.y) < EXIT_CLEAR) return false;
     return true;
   }
 
@@ -294,11 +311,11 @@ export class Traffic {
     for (const o of this.cars.values()) {
       if (o === car || o.state !== 'drive') continue;
       const rx = o.x - car.x, ry = o.y - car.y, f = rx * car.dx + ry * car.dy;
-      if (f > 0 && f < LOOK && Math.abs(rx * car.dy - ry * car.dx) < 0.1) free = Math.min(free, f - FOLLOW);
+      if (f > 0 && f < LOOK && Math.abs(rx * car.dy - ry * car.dx) < 0.16) free = Math.min(free, f - FOLLOW);
     }
     for (let i = 0; i < this.crossing.length; i += 2) {
       const rx = this.crossing[i]! - car.x, ry = this.crossing[i + 1]! - car.y, f = rx * car.dx + ry * car.dy;
-      if (f > 0 && f < LOOK && Math.abs(rx * car.dy - ry * car.dx) < 0.2) free = Math.min(free, f - 0.2);
+      if (f > 0 && f < LOOK && Math.abs(rx * car.dy - ry * car.dx) < 0.3) free = Math.min(free, f - 0.35);
     }
     return free;
   }
@@ -322,7 +339,7 @@ export class Traffic {
     if (st && !st.go) {
       const d = st.line - car.s;
       vt = Math.min(vt, Math.sqrt(2 * BRAKE * Math.max(0, d)));
-      if (d < 0.04 && car.v < 0.06) this.wait(car, st, h);
+      if (d < 0.06 && car.v < 0.08) this.wait(car, st, h);
     }
     const free = this.ahead(car);
     if (free < Infinity) vt = Math.min(vt, Math.sqrt(2 * BRAKE * Math.max(0, free)));
@@ -331,8 +348,14 @@ export class Traffic {
     if (car.s >= car.route.cum[car.route.cum.length - 1]! - 1e-6) {
       const spot = this.spotBy.get(car.pending!.dest)!;
       this.leave(car);
-      Object.assign(car, { state: 'parked', spot: spot.key, pending: null, x: spot.x, y: spot.y, dx: spot.dx, dy: spot.dy, v: 0 });
-    } else poseOn(car.route, car.s, car);
+      Object.assign(car, { state: 'parked', spot: spot.key, pending: null, x: spot.x, y: spot.y, dx: spot.dx, dy: spot.dy, v: 0, leaving: false, sc: spot.garage ? 0 : 1 });
+    } else {
+      poseOn(car.route, car.s, car);
+      // Garages: fade by shrinking into the door on the way in, and growing out of it on the way out.
+      const into = car.pending!.dest < 0 ? (car.route.cum[car.route.cum.length - 1]! - car.s) / CAR_L : 1;
+      if (car.leaving && car.s > CAR_L) car.leaving = false;
+      car.sc = Math.max(0.001, Math.min(1, into, car.leaving ? car.s / CAR_L : 1));
+    }
   }
 
   /** Advance by `dt` game seconds. */
@@ -341,7 +364,7 @@ export class Traffic {
     for (let i = 0; i < n; i++) {
       for (const car of this.cars.values()) {
         if (car.state === 'drive') this.drive(car, h);
-        else if (car.state === 'parked') car.sc = Math.min(1, car.sc + h / FADE);
+        else if (car.state === 'parked') car.sc = car.spot < 0 ? 0 : Math.min(1, car.sc + h / FADE);
         else if ((car.fade += h / FADE) >= 1) {
           const s = car.relocate ? this.nearestFree(car.x, car.y) : null;
           if (!s) { this.cars.delete(car.id); continue; }
