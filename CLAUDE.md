@@ -41,4 +41,6 @@ M0 scaffold + grid + design guide; M1 build and WFC (roads, house variants, pop-
 
 ## Style target (user, 2026-11-28)
 
-Model quality and style target for all building modules and every polish milestone: docs/style-reference/ (README plus two reference images). Stylized hand-made cottages from a kit of parts: individual slate-blue shingles on gently sagging roofs, cobblestone plinths, cream plaster with orange timber framing, dormers, porches, soft bevelled forms, strong soft AO. Reference only, never copy.
+Model quality and style target for all building modules and every polish milestone: docs/style-reference/ (README plus two reference images). Stylized hand-made cottages from a kit of parts: individual slate-blue shingles on gently sagging roofs, cobblestone plinths, cream plaster with orange timber framing, dormers, porches, soft bevelled forms, strong soft AO. Reference only, never copy. Building parts are generated procedurally in code (user, 2026-11-30).
+
+Rounded edges everywhere (user, 2026-11-30): no sharp edges. Building corners and sides, roof edges, street bends, curbs and sidewalk corners at junctions are all rounded or filleted.
