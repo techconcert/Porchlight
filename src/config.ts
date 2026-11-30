@@ -49,6 +49,16 @@ export const RELAX_ITERATIONS = 200;
 export const FLOOR_HEIGHT = 2.6 * P;
 /** Roof rise above the top floor, in floors. Shared by every roof piece so neighbours always meet. */
 export const ROOF_RISE = 1.05;
+/**
+ * Terraces (step rule, spec 2.3): where a lower section meets a taller one the lower top is a flat cobble deck, never a slope.
+ * Coping band (rounded cap in the roof colour) height and overhang, thin iron rail height, probability of one small prop per deck quadrant,
+ * and the highest point of anything on a deck (rail or prop), all in world units.
+ */
+export const TERRACE_COPE_H = 0.12 * 0.25;
+export const TERRACE_COPE_OVER = 0.14 * 0.25;
+export const TERRACE_RAIL_H = 0.45 * 0.25;
+export const TERRACE_PROP_CHANCE = 0.8;
+export const TERRACE_MAX_H = 0.2;
 /** Chunks whose centre is farther than this from the camera draw their simplified (slab) copy. */
 export const LOD_DISTANCE = 13;
 /** Render chunk edge length in world units (one merged mesh per chunk). */
@@ -93,6 +103,7 @@ export const PALETTE = {
   garage: 0xc58a4c,
   shutter: 0x7d9a86,
   chimney: 0xb5573f,
+  leaf: 0x86a864,
   awning: 0xd9694f,
   bay: 0xb4adb0,
   lamp: 0xffd98a,

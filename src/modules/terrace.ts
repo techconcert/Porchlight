@@ -1,0 +1,146 @@
+import { TERRACE_COPE_H, TERRACE_COPE_OVER, TERRACE_PROP_CHANCE, TERRACE_RAIL_H } from '../config';
+import { Frame, Kit, mid, P, rnd, SLOT, type V3 } from './kit';
+import type { RoofSurf } from './roof';
+import type { States } from './select';
+
+/**
+ * Terrace (step rule, spec 2.3): the top of a lower section that touches a taller one is a flat deck of cobble flags,
+ * with a rounded coping band (roof-tile colour, cream line under it) and a thin dark iron rail on every side that
+ * faces open space, and about one small prop per deck quadrant. The tall wall stands out of the deck; nothing slopes up into it.
+ * Authored per roof corner (a quadrant of the cell), in metres, like the other parts.
+ */
+const FLAGS = 4; // flagstones per quadrant side
+const GAP = 0.012; // mortar joint, in s/t units
+const COPE_W = TERRACE_COPE_H * 1.2;
+// Coping cross-section [offset out from the border, height, shade]: a soft cap bead, inner face first, ending under the overhang.
+const PROFILE: [number, number, number][] = [
+  [-0.018, 0, 0.9], [-0.018, COPE_W * 0.65, 1.0], [-0.008, TERRACE_COPE_H, 1.12], [0.012, TERRACE_COPE_H, 1.12],
+  [TERRACE_COPE_OVER * 0.8, TERRACE_COPE_H * 0.72, 1.05], [TERRACE_COPE_OVER, TERRACE_COPE_H * 0.27, 0.9], [TERRACE_COPE_OVER * 0.95, -0.012, 0.6],
+];
+const sign = (a: number, b: number) => Math.sign(b - a);
+
+export function terraceCorner(K: Kit, S: RoofSurf, c: States, k: number, terr: number, seed: number, lod: boolean): void {
+  const k1 = (k + 1) % 4, k2 = (k + 2) % 4, k3 = (k + 3) % 4;
+  const A = P[k]!, Ma = mid(k), Mb = mid(k3);
+  const dirS: V3 = [sign(A[0], Ma[0]), sign(A[1], Ma[1]), 0], dirT: V3 = [sign(A[0], Mb[0]), sign(A[1], Mb[1]), 0];
+  const openS = c[k1] === 0, openT = c[k3] === 0, wallS = c[k1] === 2, wallT = c[k3] === 2;
+  const isTerr = (j: number) => ((terr >> j) & 1) === 1;
+  const id = (seed * 131 + k * 17) * 1009 + 77;
+  const up: V3 = [0, 0, 1];
+  const slot = SLOT.ROOF + k;
+  // Deck: lod = one flag quad; detail = cobble flags (pillowed, mortar between them), darker against a tall wall.
+  const ao = (s: number, t: number) => ((wallS && s >= 1) || (wallT && t >= 1) ? 0.7 : 1);
+  if (lod) K.quad(S.p3(0, 0), S.p3(1, 0), S.p3(1, 1), S.p3(0, 1), SLOT.STONE, up, [1, ao(1, 0), ao(1, 1) , ao(0, 1)]);
+  else {
+    const z = -0.006;
+    K.quad([...S.xy(0, 0), z], [...S.xy(1, 0), z], [...S.xy(1, 1), z], [...S.xy(0, 1), z], SLOT.STONE, up, [0.5, 0.5, 0.5, 0.5]);
+    for (let i = 0; i < FLAGS; i++) for (let j = 0; j < FLAGS; j++) {
+      const s0 = i / FLAGS + GAP, s1 = (i + 1) / FLAGS - GAP, t0 = j / FLAGS + GAP, t1 = (j + 1) / FLAGS - GAP;
+      const tone = 0.88 + 0.24 * rnd(id, i * 7 + j);
+      const ring: V3[] = [S.p3(s0, t0), S.p3(s1, t0), S.p3(s1, t1), S.p3(s0, t1)];
+      const edge = (a: number, b: number) => 0.9 * ao(a, b);
+      const sh = [edge(i / FLAGS, j / FLAGS) * tone, edge((i + 1) / FLAGS, j / FLAGS) * tone, edge((i + 1) / FLAGS, (j + 1) / FLAGS) * tone, edge(i / FLAGS, (j + 1) / FLAGS) * tone];
+      const m = S.p3((s0 + s1) / 2, (t0 + t1) / 2);
+      K.fan(ring, [m[0], m[1], m[2] + 0.006], SLOT.STONE, up, sh, tone * 1.06);
+    }
+  }
+
+  // One band (coping + rail) along an open border: s-border runs along t, t-border along s. `ext` carries the band past the centre to fill an outer rim corner.
+  const line = (alongS: boolean, u: number): V3 => (alongS ? S.p3(1, u) : S.p3(u, 1));
+  const band = (alongS: boolean, ext: number) => {
+    const o = alongS ? dirS : dirT, end = 1 + ext, n = 2;
+    const at = (u: number, off: number, z: number): V3 => { const p = line(alongS, u); return [p[0] + o[0] * off, p[1] + o[1] * off, z]; };
+    if (lod) {
+      const a = TERRACE_COPE_OVER;
+      K.quad(at(0, -0.018, TERRACE_COPE_H), at(end, -0.018, TERRACE_COPE_H), at(end, a, TERRACE_COPE_H), at(0, a, TERRACE_COPE_H), slot, up, [1.1, 1.1, 1.1, 1.1]);
+      for (const sg of [1, -1]) K.quad(at(0, 0.004 * sg, TERRACE_COPE_H), at(end, 0.004 * sg, TERRACE_COPE_H), at(end, 0.004 * sg, TERRACE_RAIL_H * 0.65), at(0, 0.004 * sg, TERRACE_RAIL_H * 0.65), SLOT.RAIL, [o[0] * sg, o[1] * sg, 0]);
+      return;
+    }
+    for (let i = 0; i < n; i++) {
+      const u0 = (i / n) * end, u1 = ((i + 1) / n) * end;
+      for (let q = 0; q + 1 < PROFILE.length; q++) {
+        const [o0, z0, s0] = PROFILE[q]!, [o1, z1, s1] = PROFILE[q + 1]!;
+        K.quad(at(u0, o0, z0), at(u1, o0, z0), at(u1, o1, z1), at(u0, o1, z1), slot, [o[0] * -(z1 - z0) , o[1] * -(z1 - z0), o1 - o0], [s0, s0, s1, s1]);
+      }
+      // Cream line under the overhang.
+      const lo = TERRACE_COPE_OVER * 0.95;
+      K.quad(at(u0, lo, -0.012), at(u1, lo, -0.012), at(u1, lo, -0.03), at(u0, lo, -0.03), SLOT.LINE, o, [0.9, 0.9, 0.7, 0.7]);
+    }
+    // Thin iron rail: posts standing on the cap, a top rail and a mid rail (posts at half steps so the two halves of a border across a cell edge keep one spacing).
+    const iron = SLOT.RAIL, h = TERRACE_RAIL_H, base = TERRACE_COPE_H, hw = 0.006, off = 0.004;
+    const post = (u: number) => {
+      const p = line(alongS, u), f = new Frame([p[0] + o[0] * off, p[1] + o[1] * off, 0], 1, 0);
+      K.box(f, [-hw, -hw, base - 0.004], [hw, hw, h], iron, 1, 'b');
+    };
+    const posts = 3;
+    for (let i = 0; i < posts; i++) post((i + 0.5) / posts);
+    for (const zr of [h - 0.006, h * 0.55]) {
+      const a = at(0, off, zr), b = at(end, off, zr);
+      K.beam(a, b, up, 0.012, 0.008, iron, 1, 0.003);
+    }
+  };
+  const post = (u: [number, number]) => {
+    const p = S.p3(u[0], u[1]), hw = 0.006;
+    K.box(new Frame([p[0], p[1], 0], 1, 0), [-hw, -hw, TERRACE_COPE_H - 0.004], [hw, hw, TERRACE_RAIL_H], SLOT.RAIL, 1, 'b');
+  };
+  if (openS) band(true, openT ? TERRACE_COPE_OVER / 0.85 : 0);
+  if (openT) band(false, 0);
+  // Rim corner post at the centre: once per turn, and at the end of a rail against a wall or a roof (not doubled where the rail runs straight on into the next quadrant).
+  if (!lod) {
+    if (openS && openT) post([1, 1]);
+    else if (openS || openT) {
+      const other = openS ? k3 : k1;
+      const straight = isTerr(other) && c[k2] === 0;
+      if (!(straight && other < k)) post([1, 1]);
+    }
+  }
+
+  // Props: about one per quadrant, kept clear of the rail and the wall.
+  if (lod || rnd(id, 1) >= TERRACE_PROP_CHANCE) return;
+  const ps = 0.28 + 0.34 * rnd(id, 2), pt = 0.28 + 0.34 * rnd(id, 3);
+  const [px, py] = S.xy(ps, pt);
+  const kind = Math.floor(rnd(id, 4) * 10);
+  if (kind < 4) bush(K, px, py, id);
+  else if (kind < 7) barrel(K, px, py, id);
+  else bench(K, px, py, rnd(id, 5) < 0.5 ? dirS : dirT, id);
+}
+
+/** Potted round bush: terracotta pot (6-sided, flared) and a low-poly leaf ball. */
+function bush(K: Kit, x: number, y: number, id: number): void {
+  const pr0 = 0.034, pr1 = 0.046, ph = 0.06, r = 0.075 + 0.012 * rnd(id, 6), cz = ph + r * 0.75;
+  const ring = (rad: number, z: number): V3[] => Array.from({ length: 6 }, (_, i) => [x + rad * Math.cos((i / 6) * Math.PI * 2), y + rad * Math.sin((i / 6) * Math.PI * 2), z]);
+  const a = ring(pr0, 0), b = ring(pr1, ph);
+  for (let i = 0; i < 6; i++) {
+    const j = (i + 1) % 6, m: V3 = [a[i]![0] + a[j]![0] - 2 * x, a[i]![1] + a[j]![1] - 2 * y, 0];
+    K.quad(a[i]!, a[j]!, b[j]!, b[i]!, SLOT.CHIMNEY, m, [0.7, 0.7, 1, 1]);
+  }
+  // Leaf ball: two rings and a cap, rounded.
+  const rings: [number, number][] = [[0.62, -0.1], [0.98, 0.45], [0.7, 0.92]];
+  const L = rings.map(([rr, zz]) => Array.from({ length: 6 }, (_, i): V3 => [x + r * rr * Math.cos((i / 6) * Math.PI * 2 + 0.3), y + r * rr * Math.sin((i / 6) * Math.PI * 2 + 0.3), cz - r * 0.5 + r * 1.2 * zz]));
+  for (let g = 0; g < 2; g++) for (let i = 0; i < 6; i++) {
+    const j = (i + 1) % 6, sh = 0.85 + 0.25 * g + 0.08 * rnd(id, 20 + i);
+    K.quad(L[g]![i]!, L[g]![j]!, L[g + 1]![j]!, L[g + 1]![i]!, SLOT.LEAF, [Math.cos(((i + 0.5) / 6) * Math.PI * 2 + 0.3), Math.sin(((i + 0.5) / 6) * Math.PI * 2 + 0.3), 0.3], [sh * 0.8, sh * 0.8, sh, sh]);
+  }
+  const top: V3 = [x, y, cz - r * 0.5 + r * 1.2 * 1.05];
+  K.fan(L[2]!, top, SLOT.LEAF, [0, 0, 1], new Array(6).fill(1.1), 1.2);
+  K.fan(L[0]!.slice().reverse(), [x, y, cz - r * 0.5 - r * 0.12], SLOT.LEAF, [0, 0, -1], new Array(6).fill(0.6), 0.55);
+}
+
+/** Barrel: bulged 6-sided staves with a lid. */
+function barrel(K: Kit, x: number, y: number, id: number): void {
+  const zs = [0, 0.048, 0.096], rs = [0.045, 0.06, 0.048];
+  const ring = (i: number): V3[] => Array.from({ length: 6 }, (_, j) => [x + rs[i]! * Math.cos((j / 6) * Math.PI * 2), y + rs[i]! * Math.sin((j / 6) * Math.PI * 2), zs[i]!]);
+  const R = [ring(0), ring(1), ring(2)];
+  for (let g = 0; g < 2; g++) for (let i = 0; i < 6; i++) {
+    const j = (i + 1) % 6, sh = 0.9 + 0.2 * rnd(id, 30 + i);
+    K.quad(R[g]![i]!, R[g]![j]!, R[g + 1]![j]!, R[g + 1]![i]!, SLOT.TIMBER, [Math.cos(((i + 0.5) / 6) * Math.PI * 2), Math.sin(((i + 0.5) / 6) * Math.PI * 2), 0], [sh * (g ? 1 : 0.7), sh * (g ? 1 : 0.7), sh, sh]);
+  }
+  K.fan(R[2]!, [x, y, zs[2]! + 0.004], SLOT.DOOR, [0, 0, 1], new Array(6).fill(0.95), 1.05);
+}
+
+/** Bench: oak seat on two timber end slabs, along `dir`. */
+function bench(K: Kit, x: number, y: number, dir: V3, id: number): void {
+  const F = new Frame([x, y, 0], dir[0], dir[1]), t = 0.9 + 0.2 * rnd(id, 7);
+  K.box(F, [-0.11, -0.036, 0.044], [0.11, 0.036, 0.058], SLOT.DOOR, t, 'b');
+  for (const e of [-0.088, 0.072]) K.box(F, [e, -0.032, 0], [e + 0.016, 0.032, 0.044], SLOT.TIMBER, 1, 'bt');
+}

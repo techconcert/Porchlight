@@ -42,13 +42,17 @@ export interface BuildingOpts {
   seed?: number;
   /** Roof gable ends (see `RoofCtx.gable`). */
   gable?: number;
+  /** Bit k: canonical corner k is a terrace (flat deck: the vertex has a taller neighbour). */
+  terr?: number;
+  /** Roof rise multiplier per canonical corner (default 1). */
+  rise?: readonly number[];
 }
 
 /** Building cell: walls where a full corner meets a lesser one, roofs over roof-level corners. */
 export function buildingTemplate(c: States, variant: number, o: BuildingOpts = {}): Template {
   const T = new Tris();
   const doorArm = o.doorArm ?? -1, garageArm = o.garageArm ?? -1, blind = o.blind ?? 0, chimneyK = o.chimney ?? -1, ground = o.ground ?? false, work = o.work ?? 0;
-  const gable = o.gable ?? 0, seed = o.seed ?? 0, lod = o.lod ?? false;
+  const gable = o.gable ?? 0, terr = o.terr ?? 0, seed = o.seed ?? 0, lod = o.lod ?? false;
   const shop = (k: number) => ((work >> k) & 1) === 1;
   const kind = (i: number): Opening => (doorArm === i ? 'door' : garageArm === i ? 'garage' : (blind >> i) & 1 ? 'blind' : 'window');
   const isWall = (i: number) => { const a = c[i]!, b = c[(i + 1) % 4]!; return (a === 2 && b < 2) || (b === 2 && a < 2); };
@@ -67,8 +71,8 @@ export function buildingTemplate(c: States, variant: number, o: BuildingOpts = {
   for (let k = 0; k < 4; k++) {
     if (c[k] !== 1) continue;
     const eaveS = c[(k + 1) % 4] === 0 && !((gable >> k) & 1), arm = eaveS ? k : (k + 3) % 4;
-    const hasChimney = k === chimneyK && (c[(k + 1) % 4] === 0 || c[(k + 3) % 4] === 0);
-    const r = roofCorner(K, c, k, { lod, seed, gable, blind, chimney: hasChimney }, ((blind >> arm) & 1) === 1);
+    const hasChimney = k === chimneyK && !((terr >> k) & 1) && (c[(k + 1) % 4] === 0 || c[(k + 3) % 4] === 0);
+    const r = roofCorner(K, c, k, { lod, seed, gable, blind, chimney: hasChimney, terr, rise: o.rise }, ((blind >> arm) & 1) === 1);
     if (hasChimney) {
       const [x, y] = r.xy(0.38, 0.38);
       chimney(K, x, y, r.hf(0.38, 0.38) * FLOOR_HEIGHT - 0.14, r.hf(0.38, 0.38) * FLOOR_HEIGHT + 0.36, lod);

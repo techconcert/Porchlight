@@ -20,7 +20,7 @@ const rgb = (hex: number) => new Color(hex).toArray() as [number, number, number
 const FIXED: Record<number, [number, number, number]> = {
   [SLOT.TRIM]: rgb(PALETTE.trim), [SLOT.GLASS]: rgb(PALETTE.glass), [SLOT.SHOPGLASS]: rgb(PALETTE.glass), [SLOT.AWNING]: rgb(PALETTE.awning), [SLOT.DOOR]: rgb(PALETTE.door),
   [SLOT.SHUTTER]: rgb(PALETTE.shutter), [SLOT.TIMBER]: rgb(PALETTE.timber), [SLOT.IRON]: rgb(PALETTE.iron), [SLOT.STEP]: rgb(PALETTE.stone), [SLOT.STONE]: rgb(PALETTE.stone), [SLOT.CHIMNEY]: rgb(PALETTE.chimney), [SLOT.ROAD]: rgb(PALETTE.road),
-  [SLOT.GARAGE]: rgb(PALETTE.garage), [SLOT.RIB]: rgb(PALETTE.rib), [SLOT.SIDEWALK]: rgb(PALETTE.sidewalk), [SLOT.CURB]: rgb(PALETTE.curb), [SLOT.LINE]: rgb(PALETTE.line), [SLOT.WATER]: rgb(PALETTE.water),
+  [SLOT.GARAGE]: rgb(PALETTE.garage), [SLOT.RIB]: rgb(PALETTE.rib), [SLOT.SIDEWALK]: rgb(PALETTE.sidewalk), [SLOT.CURB]: rgb(PALETTE.curb), [SLOT.LINE]: rgb(PALETTE.line), [SLOT.WATER]: rgb(PALETTE.water), [SLOT.LEAF]: rgb(PALETTE.leaf), [SLOT.RAIL]: rgb(PALETTE.iron),
 };
 
 const tmp = new Color(), SAND = new Color(PALETTE.sand);
@@ -156,7 +156,7 @@ export class Town {
         for (const q of grid.vertexQuads[v]!) {
           const k = [0, 1, 2, 3].find((i) => grid.quads[q * 4 + i] === v)!;
           const st = this.states(q, roofSlot);
-          if (st[k] === 1 && (st[(k + 1) % 4] === 0 || st[(k + 3) % 4] === 0)) {
+          if (st[k] === 1 && (st[(k + 1) % 4] === 0 || st[(k + 3) % 4] === 0) && !this.isTerrace(v)) {
             const score = hash(q * 8 + k, 99);
             if (score < bestC) { bestC = score; cellC = q * this.slots + roofSlot; vertC = v; }
           }
@@ -243,6 +243,12 @@ export class Town {
     return m;
   }
 
+  /** Roof-level vertex with a taller neighbour: its top is a flat terrace deck (the step rule), never a slope into the taller wall. */
+  private isTerrace(v: number): boolean {
+    const f = this.occ.floors(v);
+    return f > 0 && this.vertexNeighbors[v]!.some((n) => this.occ.floors(n) > f);
+  }
+
   private roofRgb(v: number): [number, number, number] {
     const c = this.comp[v]!;
     return this.roofs[c < 0 ? 0 : hash(c, 7) % this.roofs.length]!;
@@ -293,9 +299,9 @@ export class Town {
       const ground = slot === 1;
       const work = vid.reduce((m, v, k) => m | (this.workplace[v] ? 1 << k : 0), 0);
       const blind = this.blindArms(vid, pick.canon, level);
-      const seed = (h >>> 5) % 16, gable = this.gableMask(vid);
-      key = `b${pick.kind}:${variant}:${doorArm}:${garageArm}:${blind}:${chimney}:${ground ? 1 : 0}:${work}:${seed}:${gable}:${lod ? 1 : 0}`;
-      make = () => buildingTemplate(pick.canon, variant, { doorArm, garageArm, blind, chimney, ground, work, seed, gable, lod });
+      const seed = (h >>> 5) % 16, gable = this.gableMask(vid), terr = vid.reduce((m, v, k) => m | (pick.canon[k] === 1 && this.isTerrace(v) ? 1 << k : 0), 0);
+      key = `b${pick.kind}:${variant}:${doorArm}:${garageArm}:${blind}:${chimney}:${ground ? 1 : 0}:${work}:${seed}:${gable}:${terr}:${lod ? 1 : 0}`;
+      make = () => buildingTemplate(pick.canon, variant, { doorArm, garageArm, blind, chimney, ground, work, seed, gable, terr, lod });
     }
     let tpl = this.cache.get(key);
     if (!tpl) {

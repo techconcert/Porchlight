@@ -178,6 +178,10 @@ export const SLOT = {
   STEP: 25,
   /** River water (tinted and animated in the shader) and meadow top (colour from the ground field) inside cells that hold water. */
   WATER: 26, MEADOW: 27,
+  /** Foliage (potted bushes on terraces). */
+  LEAF: 28,
+  /** Terrace rail (iron colour; kept on twisted quads, unlike the wall-mounted IRON details). */
+  RAIL: 29,
 } as const;
 
 /** Canonical cell corners (counter-clockwise), cell centre, and edge midpoints. */

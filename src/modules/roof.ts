@@ -1,6 +1,7 @@
 import { FLOOR_HEIGHT, QUAD, ROOF_RISE } from '../config';
 import { clamp, Frame, Kit, mid, P, rnd, SLOT, type V3 } from './kit';
 import type { States } from './select';
+import { terraceCorner } from './terrace';
 
 /**
  * Roofs. Each roof corner (a vertex's quadrant of the cell) is a height field over (s, t) in 0..1 from the
@@ -30,27 +31,41 @@ export interface RoofCtx {
   blind: number;
   /** This corner owns the building's chimney (no dormer). */
   chimney: boolean;
+  /** Bit k: the vertex of corner k is a terrace (a taller neighbour: flat cobble deck, never a slope). */
+  terr: number;
+  /** Per-corner roof rise multiplier (1 = ROOF_RISE); border heights use the mean of the two vertices so neighbours always meet. */
+  rise?: readonly number[];
 }
 
 export interface RoofSurf {
   eaveS: boolean; eaveT: boolean; gA: boolean; gB: boolean; nA: boolean; nB: boolean;
   sMax: number; tMax: number;
+  /** Flat terrace deck (height 0 everywhere). */
+  terrace: boolean;
   xy(s: number, t: number): [number, number];
   /** Surface height in metres. */
   h(s: number, t: number): number;
   p3(s: number, t: number): V3;
 }
 
-export function roofSurface(c: States, k: number, gable: number): RoofSurf {
-  const A = P[k]!, Ma = mid(k), Mb = mid((k + 3) % 4);
-  const gA = ((gable >> k) & 1) === 1, gB = ((gable >> (4 + k)) & 1) === 1;
-  const nA = c[(k + 1) % 4] === 0, nB = c[(k + 3) % 4] === 0;
-  const eaveS = nA && !gA, eaveT = nB && !gB;
-  const fB = eaveS ? 0 : 1, fD = eaveT ? 0 : 1, fC = nA || nB || c[(k + 2) % 4] === 0 ? 0 : 1;
+const ONES = [1, 1, 1, 1] as const;
+
+export function roofSurface(c: States, k: number, gable: number, terr = 0, rise: readonly number[] = ONES): RoofSurf {
+  const k1 = (k + 1) % 4, k3 = (k + 3) % 4, k2 = (k + 2) % 4;
+  const A = P[k]!, Ma = mid(k), Mb = mid(k3);
   const xy = (s: number, t: number): [number, number] => [(A[0] + s * (Ma[0] - A[0]) + t * (Mb[0] - A[0])) * QUAD, (A[1] + s * (Ma[1] - A[1]) + t * (Mb[1] - A[1])) * QUAD];
+  if ((terr >> k) & 1) return { eaveS: false, eaveT: false, gA: false, gB: false, nA: false, nB: false, sMax: 1, tMax: 1, terrace: true, xy, h: () => 0, p3: (s, t) => [...xy(s, t), 0] };
+  const gA = ((gable >> k) & 1) === 1, gB = ((gable >> (4 + k)) & 1) === 1;
+  // A neighbour that is empty or a terrace deck (height 0) ends this roof in an eave; a taller wall never gets here (its neighbours are terraces).
+  const low = (j: number) => c[j] === 0 || ((terr >> j) & 1) === 1;
+  const nA = low(k1), nB = low(k3);
+  const eaveS = nA && !gA, eaveT = nB && !gB;
+  const fB = eaveS ? 0 : 1, fD = eaveT ? 0 : 1, fC = nA || nB || low(k2) ? 0 : 1;
+  // Border ridge heights are symmetric functions of the two vertices that share the border (mean rise), so cells always meet.
+  const ra = rise[k]!, rs = (ra + rise[k1]!) / 2, rt = (ra + rise[k3]!) / 2, rc = (ra + rise[k1]! + rise[k2]! + rise[k3]!) / 4;
   const h = (s: number, t: number) => {
     // A hip is a straight-edged pyramid (planar faces, straight hips); everything else a bilinear patch through the corner heights.
-    let z = eaveS && eaveT ? RM * Math.min(1 - s, 1 - t) : RM * ((1 - s) * (1 - t) + s * (1 - t) * fB + s * t * fC + (1 - s) * t * fD);
+    let z = eaveS && eaveT ? RM * ra * Math.min(1 - s, 1 - t) : RM * ((1 - s) * (1 - t) * ra + s * (1 - t) * fB * rs + s * t * fC * rc + (1 - s) * t * fD * rt);
     // Flare fades out towards a border shared with another roof corner, which does not know about this eave.
     if (eaveS) z += FLARE * sq(clamp((s - 0.5) / 0.5)) * (nB ? 1 : 1 - t * t);
     if (eaveT) z += FLARE * sq(clamp((t - 0.5) / 0.5)) * (nA ? 1 : 1 - s * s);
@@ -58,7 +73,7 @@ export function roofSurface(c: States, k: number, gable: number): RoofSurf {
     if (!nB) z -= SAG * t * t * sq(1 - clamp(s));
     return z;
   };
-  return { eaveS, eaveT, gA, gB, nA, nB, sMax: nA ? 1 + OV : 1, tMax: nB ? 1 + OV : 1, xy, h, p3: (s, t) => [...xy(s, t), h(s, t)] };
+  return { eaveS, eaveT, gA, gB, nA, nB, sMax: nA ? 1 + OV : 1, tMax: nB ? 1 + OV : 1, terrace: false, xy, h, p3: (s, t) => [...xy(s, t), h(s, t)] };
 }
 
 type Surf3 = (along: number, across: number) => V3;
@@ -130,7 +145,11 @@ export interface RoofOut {
 
 /** Everything one roof corner needs: deck, shingles, caps, fascia, gable end, dormer. */
 export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlind: boolean): RoofOut {
-  const S = roofSurface(c, k, o.gable);
+  const S = roofSurface(c, k, o.gable, o.terr, o.rise);
+  if (S.terrace) {
+    terraceCorner(K, S, c, k, o.terr, o.seed, o.lod);
+    return { hf: () => 0, xy: S.xy };
+  }
   const slot = SLOT.ROOF + k;
   const id = (o.seed * 131 + k * 17) * 1009;
   const out: RoofOut = { hf: (s, t) => S.h(s, t) / FLOOR_HEIGHT, xy: S.xy };

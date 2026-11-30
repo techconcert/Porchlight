@@ -1,10 +1,12 @@
 // Style shots: builds the village, saves docs/screenshots/style-s<N>-{overview,close}.png (N from argv) and prints renderer stats.
-// Run: node e2e/style-shots.mjs 1   (add "dense" as a second argument for the full-town perf run)
+// Run: node e2e/style-shots.mjs 1   (style pass 1 shots)
+//      node e2e/style-shots.mjs 1 scenes   (visual round: scenes A to G -> docs/screenshots/vis-s<N>-<scene>.png)
+//      node e2e/style-shots.mjs 1 dense    (perf: dense town with 40 cars and 120 walkers)
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
 
 const N = process.argv[2] ?? '1';
-const dense = process.argv[3] === 'dense';
+const mode = process.argv[3] ?? '';
 const server = await createServer({ server: { port: 5199 }, logLevel: 'silent' });
 await server.listen();
 const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -17,6 +19,99 @@ await page.waitForFunction(() => window.porchlight);
 const wait = (ms) => page.waitForTimeout(ms);
 const S = await page.evaluate(() => window.porchlight.config.LATTICE_EDGE / 2);
 const OUT = 'docs/screenshots/';
+const stats = () => page.evaluate(() => { const i = window.porchlight.renderer.info; return { calls: i.render.calls, triangles: i.render.triangles }; });
+const view = (pos, target) => page.evaluate(([p, t]) => { const { view } = window.porchlight; view.setHover(-1, 0); view.controls.minDistance = 0.3; view.camera.position.set(...p); view.controls.target.set(...t); view.controls.update(); }, [pos, target]);
+const at = (hour) => page.evaluate((h) => { const { clock } = window.porchlight; clock.speed = 0; clock.hour = h; }, hour);
+if (mode === 'scenes') {
+  // Standard scenes (spec section 9): A lone houses, B 2x1 row, C L-shape, D tall block with low annexes (issue #8), E street of mixed buildings, F street level, G night.
+  const sc = await page.evaluate(() => {
+    const { grid, occ, town, config } = window.porchlight;
+    const S = config.LATTICE_EDGE / 2;
+    for (let v = 0; v < grid.vertexCount; v++) while (occ.removeTop(v));
+    const P = grid.positions, nbr = Array.from({ length: grid.vertexCount }, () => new Set());
+    for (let q = 0; q < grid.quadCount; q++) for (let k = 0; k < 4; k++) { const a = grid.quads[q * 4 + k], b = grid.quads[q * 4 + (k + 1) % 4]; nbr[a].add(b); nbr[b].add(a); }
+    const ring = nbr.map((ns, v) => [...ns].sort((a, b) => Math.atan2(P[a * 2 + 1] - P[v * 2 + 1], P[a * 2] - P[v * 2]) - Math.atan2(P[b * 2 + 1] - P[v * 2 + 1], P[b * 2] - P[v * 2])));
+    const near = (x, y) => { let best = -1, d = 1e9; for (let v = 0; v < grid.vertexCount; v++) { if (grid.boundary[v] || ring[v].length !== 4) continue; const e = Math.hypot(P[v * 2] - x, P[v * 2 + 1] - y); if (e < d) { d = e; best = v; } } return best; };
+    // Straight line of vertices from v, first step towards ring[v][i0], n vertices including v.
+    const walk = (v, i0, n) => { const out = [v]; let prev = v, cur = ring[v][i0]; while (out.length < n && cur !== undefined && !grid.boundary[cur]) { out.push(cur); const dx = P[cur * 2] - P[prev * 2], dy = P[cur * 2 + 1] - P[prev * 2 + 1]; let best = -1, bd = -2; for (const w of ring[cur]) { if (w === prev) continue; const ex = P[w * 2] - P[cur * 2], ey = P[w * 2 + 1] - P[cur * 2 + 1], d = (dx * ex + dy * ey) / (Math.hypot(dx, dy) * Math.hypot(ex, ey)); if (d > bd) { bd = d; best = w; } } prev = cur; cur = best; } return out; };
+    const build = (v, f, shop = false) => { for (let i = 0; i < f; i++) occ.addHouse(v, shop); };
+    const c = (vs) => ({ x: vs.reduce((a, v) => a + P[v * 2], 0) / vs.length, z: -vs.reduce((a, v) => a + P[v * 2 + 1], 0) / vs.length });
+    const res = {};
+    // A: eight lone houses with a gap vertex between them.
+    const A = walk(near(7 * S, 0), 0, 16).filter((_, i) => i % 2 === 0);
+    A.forEach((v, i) => build(v, [1, 2, 1, 1, 2, 1, 2, 1][i]));
+    res.A = c(A);
+    // B: a 2x1 row, C: an L, D: tall block (3 floors) with annexes of 1 and 2 floors on a straight line, plus a 1-floor on a side.
+    const B = walk(near(-5 * S, -7 * S), 0, 2); B.forEach((v) => build(v, 1)); res.B = c(B);
+    const L0 = near(-1 * S, -7 * S), L1 = ring[L0][0], L2 = ring[L0][1], Lv = [L0, L1, L2]; Lv.forEach((v) => build(v, 1)); res.C = c(Lv);
+    const d0 = near(4 * S, -7 * S), Dl = walk(ring[d0][2], 0, 1)[0], Dr = ring[d0][0], Dr2 = ring[Dr][(ring[Dr].indexOf(d0) + 2) % 4], Ds = ring[d0][1];
+    build(d0, 3); build(Dl, 1); build(Dr, 2); build(Dr2, 1); build(Ds, 1);
+    res.D = c([d0, Dl, Dr, Dr2, Ds]);
+    // E: a street of 11 road vertices with mixed buildings on both sides.
+    const R = walk(near(5 * S, 7 * S), 0, 11); R.forEach((v) => occ.addRoad(v));
+    const side = (sg) => R.map((r, i) => { const dx = P[R[Math.min(i + 1, R.length - 1)] * 2] - P[R[Math.max(i - 1, 0)] * 2], dy = P[R[Math.min(i + 1, R.length - 1)] * 2 + 1] - P[R[Math.max(i - 1, 0)] * 2 + 1]; let best = -1, bd = -1e9; for (const w of ring[r]) { if (R.includes(w) || grid.boundary[w]) continue; const c = sg * (dx * (P[w * 2 + 1] - P[r * 2 + 1]) - dy * (P[w * 2] - P[r * 2])); if (c > bd) { bd = c; best = w; } } return best; });
+    const left = side(1), right = side(-1);
+    [1, 1, 2, 1, 0, 1, 3, 1, 0, 2, 1].forEach((f, i) => left[i] >= 0 && build(left[i], f, i === 5));
+    [2, 0, 1, 1, 1, 0, 1, 2, 2, 1, 0].forEach((f, i) => right[i] >= 0 && build(right[i], f, i === 3));
+    res.E = c(R);
+    town.rebuildAll();
+    return res;
+  });
+  await wait(1500);
+  const shot = async (name, pos, target, hour = 12) => { await at(hour); await view(pos, target); await wait(600); await page.screenshot({ path: OUT + `vis-s${N}-${name}.png` }); console.log(name, await stats()); };
+  const cam = (p, dx, dy, dz) => [p.x + dx, dy, p.z + dz];
+  await shot('A', cam(sc.A, 2, 3.2, 11), [sc.A.x, 0.6, sc.A.z]);
+  await shot('B', cam(sc.B, 1.5, 2.0, 4.5), [sc.B.x, 0.6, sc.B.z]);
+  await shot('C', cam(sc.C, 1.5, 2.2, 5), [sc.C.x, 0.6, sc.C.z]);
+  await shot('D', cam(sc.D, 2.5, 4.2, 9), [sc.D.x, 0.8, sc.D.z]);
+  await shot('D3', cam(sc.D, 0.5, 1.7, 3.8), [sc.D.x - 0.3, 0.6, sc.D.z]);
+  await shot('D2', cam(sc.D, -3.5, 2.4, -5.5), [sc.D.x, 0.8, sc.D.z]);
+  await shot('E', cam(sc.E, 3, 9, 13), [sc.E.x, 0.4, sc.E.z]);
+  await shot('F', cam(sc.E, -4, 0.5, 3.2), [sc.E.x + 1.5, 0.5, sc.E.z - 0.8]);
+  await shot('G', cam(sc.E, 3, 6, 9), [sc.E.x, 0.4, sc.E.z], 22);
+  console.log('errors', errors);
+  await browser.close();
+  await server.close();
+  process.exit(0);
+}
+if (mode === 'dense') {
+  // Perf: the dense town (street grid, 3-floor buildings on every other vertex) with 120 walkers and 40 cars, default far camera.
+  await page.evaluate(() => {
+    const { grid, occ, town, config } = window.porchlight;
+    const S = config.LATTICE_EDGE / 2;
+    for (let v = 0; v < grid.vertexCount; v++) while (occ.removeTop(v));
+    const adj = Array.from({ length: grid.vertexCount }, () => new Set());
+    for (let q = 0; q < grid.quadCount; q++) for (let k = 0; k < 4; k++) { const a = grid.quads[q * 4 + k], b = grid.quads[q * 4 + (k + 1) % 4]; adj[a].add(b); adj[b].add(a); }
+    const near = (x, y) => { let best = -1, d = 1e9; for (let v = 0; v < grid.vertexCount; v++) { if (grid.boundary[v]) continue; const e = Math.hypot(grid.positions[v * 2] - x, grid.positions[v * 2 + 1] - y); if (e < d) { d = e; best = v; } } return best; };
+    const path = (from, to) => { const prev = new Map([[from, -1]]); const queue = [from]; while (queue.length) { const v = queue.shift(); if (v === to) break; for (const n of adj[v]) if (!prev.has(n) && !grid.boundary[n]) { prev.set(n, v); queue.push(n); } } const out = []; for (let v = to; v !== -1; v = prev.get(v)) out.push(v); return out; };
+    const pts = []; for (const y of [-8, 0, 8]) for (const x of [-8, 0, 8]) pts.push(near(x * S, y * S));
+    const road = new Set();
+    for (let i = 0; i < 9; i++) { if (i % 3 < 2) path(pts[i], pts[i + 1]).forEach((v) => road.add(v)); if (i < 6) path(pts[i], pts[i + 3]).forEach((v) => road.add(v)); }
+    for (const v of road) occ.addRoad(v);
+    for (let v = 0; v < grid.vertexCount; v++) if (!road.has(v) && v % 2 !== 0) { const shop = v % 7 === 0; while (occ.addHouse(v, shop)); }
+    town.rebuildAll();
+  });
+  await wait(1200);
+  await page.evaluate(() => { const { clock, peds } = window.porchlight; peds.reset(7.0); clock.hour = 7.0; clock.speed = 4; });
+  await page.waitForFunction(() => { const { peds, traffic } = window.porchlight; return peds.counts().walking >= 120 && traffic.cars.size >= 30; }, null, { timeout: 180000 });
+  await page.evaluate(() => { const { traffic, data } = window.porchlight; let k = 90000; for (const s of data.roads.spots) { if (traffic.cars.size >= 40) break; if (!s.garage && traffic.spawn(k, -9, s.x, s.y)) traffic.cars.get(k++).sc = 1; } window.porchlight.clock.speed = 0; });
+  for (const [name, pos, target] of [['far', [17 * S, 11 * S, 22 * S], [0, 0, 0]], ['street', [4 * S, 1.2, 8 * S], [0, 0.3, 0]]]) {
+    await view(pos, target);
+    await wait(600);
+    await page.screenshot({ path: OUT + `vis-s${N}-dense-${name}.png` });
+    console.log('dense', name, await page.evaluate(() => {
+      const { renderer, view, peds, figures, clock, traffic, carMeshes } = window.porchlight;
+      const n = 120, gl = renderer.getContext(), px = new Uint8Array(4), t1 = performance.now();
+      for (let i = 0; i < n; i++) { peds.update(clock.hour, 0); figures.draw(peds.walkers.values()); carMeshes.draw(traffic.cars.values()); renderer.render(view.scene, view.camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }
+      const i = renderer.info.render;
+      return { frameMs: +((performance.now() - t1) / n).toFixed(2), calls: i.calls, triangles: i.triangles, walkers: figures.mesh.count, cars: traffic.cars.size, gl: gl.getParameter(gl.RENDERER) };
+    }));
+  }
+  console.log('errors', errors);
+  await browser.close();
+  await server.close();
+  process.exit(0);
+}
 // Build: a road with a bend and a T-junction, houses of varied heights beside it.
 await page.evaluate(() => {
   const { grid, occ, edit, config } = window.porchlight;
@@ -60,9 +155,6 @@ console.log('long triangles', await page.evaluate(() => {
   });
   return out.slice(0, 12);
 }));
-const stats = () => page.evaluate(() => { const i = window.porchlight.renderer.info; return { calls: i.render.calls, triangles: i.render.triangles }; });
-const view = (pos, target) => page.evaluate(([p, t]) => { const { view } = window.porchlight; view.setHover(-1, 0); view.controls.minDistance = 0.3; view.camera.position.set(...p); view.controls.target.set(...t); view.controls.update(); }, [pos, target]);
-const at = (hour) => page.evaluate((h) => { const { clock } = window.porchlight; clock.speed = 0; clock.hour = h; }, hour);
 await at(12);
 await view([17 * S, 11 * S, 22 * S], [0, 0, 0]);
 await wait(700);
