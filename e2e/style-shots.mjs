@@ -22,6 +22,60 @@ const OUT = 'docs/screenshots/';
 const stats = () => page.evaluate(() => { const i = window.porchlight.renderer.info; return { calls: i.render.calls, triangles: i.render.triangles }; });
 const view = (pos, target) => page.evaluate(([p, t]) => { const { view } = window.porchlight; view.setHover(-1, 0); view.controls.minDistance = 0.3; view.camera.position.set(...p); view.controls.target.set(...t); view.controls.update(); }, [pos, target]);
 const at = (hour) => page.evaluate((h) => { const { clock } = window.porchlight; clock.speed = 0; clock.hour = h; }, hour);
+if (mode === 'hero') {
+  // Art direction prototype (docs/specs/art-direction.md): one old-style cottage of the same footprint for comparison, then three hero houses
+  // mounted by src/hero/index.ts into the game's own scene (dynamic import: the game itself never loads it). Shots -> docs/screenshots/art-hero-*.png.
+  // Run: node e2e/style-shots.mjs 1 hero [only]   ('only' filters shot names by substring)
+  const only = process.argv[4] ?? '';
+  const oldC = await page.evaluate(() => {
+    const { grid, occ, town, config } = window.porchlight;
+    const S = config.LATTICE_EDGE / 2, P = grid.positions;
+    for (let v = 0; v < grid.vertexCount; v++) while (occ.removeTop(v));
+    let v0 = -1, d = 1e9;
+    for (let v = 0; v < grid.vertexCount; v++) { if (grid.boundary[v]) continue; const e = Math.hypot(P[v * 2] - 0, P[v * 2 + 1] - 0); if (e < d) { d = e; v0 = v; } }
+    let w0 = -1, best = -1e9;
+    for (const q of grid.vertexQuads[v0]) for (let k = 0; k < 4; k++) { const n = grid.quads[q * 4 + k]; if (n === v0 || grid.boundary[n]) continue; const dx = P[n * 2] - P[v0 * 2], dy = P[n * 2 + 1] - P[v0 * 2 + 1], sc = dx / Math.hypot(dx, dy) - Math.abs(dy) * 0.0; if (Math.hypot(dx, dy) < 1.2 * S * 1.2 && sc > best) { best = sc; w0 = n; } }
+    for (const v of [v0, w0]) { occ.addHouse(v, false); occ.addHouse(v, false); }
+    town.rebuildAll();
+    return { x: (P[v0 * 2] + P[w0 * 2]) / 2, z: -(P[v0 * 2 + 1] + P[w0 * 2 + 1]) / 2 };
+  });
+  await page.evaluate(() => { for (const el of document.body.children) if (el.tagName !== 'CANVAS') el.style.display = 'none'; });
+  await at(12);
+  await wait(1500);
+  const shot = async (name, pos, target, hour = 12) => {
+    if (only && !name.includes(only)) return;
+    await at(hour); await view(pos, target); await wait(900);
+    await page.screenshot({ path: OUT + `art-hero-${name}.png` });
+    console.log(name, await stats());
+  };
+  await shot('old-three-quarter', [oldC.x + 3.6, 2.4, oldC.z + 5.6], [oldC.x, 0.8, oldC.z]);
+  await page.evaluate(async () => {
+    const m = await import('/src/hero/index.ts');
+    const { view, town, renderer } = window.porchlight;
+    window.__hero = m.mountHero({ scene: view.scene, renderer, view, hide: [town.group, view.ground] });
+  });
+  console.log('hero stats', JSON.stringify(await page.evaluate(() => { const o = {}; for (const [n, v] of Object.entries(window.__hero.stats)) { o[n] = {}; for (const [l, x] of Object.entries(v)) o[n][l] = x.triangles; } return { ...o, parts: Object.fromEntries(Object.entries(window.__hero.stats).map(([n, v]) => [n, [v[0].parts, n === 'cottage' ? v[1].parts : 0]])), set: window.__hero.setTriangles }; })));
+  await wait(1500);
+  await page.evaluate(() => window.__hero.show(['cottage']));
+  const A = [-4.4, 0.2];
+  await shot('new-front', [A[0], 1.25, A[1] + 7.4], [A[0], 1.25, A[1]]);
+  await shot('new-three-quarter', [A[0] + 4.3, 2.5, A[1] + 6.0], [A[0], 1.2, A[1]]);
+  await shot('new-close', [A[0] + 1.7, 0.95, A[1] + 3.2], [A[0] + 0.1, 0.62, A[1] + 0.9]);
+  await shot('new-roof', [A[0] + 1.6, 2.7, A[1] + 3.0], [A[0] + 0.5, 1.9, A[1]]);
+  await shot('new-night', [A[0] + 2.6, 1.3, A[1] + 4.2], [A[0], 0.85, A[1]], 22);
+  await page.evaluate(() => window.__hero.show(['cottage', 'townhouse', 'hall']));
+  await shot('new-set-three-quarter', [3.6, 3.0, 11.4], [0, 1.6, 0.5]);
+  await shot('new-set-far', [12, 6.2, 20], [0, 1.4, 0]);
+  await shot('new-set-night', [3.2, 2.6, 10.5], [0, 1.0, 0.4], 22);
+  await page.evaluate(() => window.__hero.show(['cottage', 'townhouse', 'hall'], [0, 1, 2]));
+  await shot('new-set-lod', [10.5, 6.2, 13.2], [0, 0.9, -4.8]);
+  await page.evaluate(() => window.__hero.show(['cottage', 'townhouse', 'hall'], [1]));
+  await shot('new-set-mid', [3.2, 4.2, 7.3], [0, 1.2, -4.6]);
+  console.log('errors', errors);
+  await browser.close();
+  await server.close();
+  process.exit(0);
+}
 if (mode === 'scenes') {
   // Standard scenes (spec section 9): A lone houses, B 2x1 row, C L-shape, D tall block with low annexes and wings (issue #8), E street of mixed buildings, F street level, G night.
   // Stage 2 extras: R rows of same-height houses (row gables), T lone towers (cones). Each scene is built alone on the empty meadow, shot, then cleared.

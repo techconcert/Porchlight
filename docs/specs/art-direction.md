@@ -115,7 +115,7 @@ Each detail is bigger and bolder than today, one or two per building, chosen by 
 
 ### 4.1 Where the cost and the problems are
 - **Budget:** under 150 draw calls and 60 fps on a mid-range laptop. Today the dense town costs 112 calls and about 234k triangles (measured, `docs/design-guidelines.md`).
-- **Street-level triangle overshoot (known issue, not yet measured by me):** `npm run shots:style 1 dense` prints triangles and calls at the far camera and at street level. I have not re-measured it for this spec, so no number is claimed here; Phase B logs the measurement. Likely cause from the code: LOD is decided per 7-unit chunk against `LOD_DISTANCE` (town.ts, `c.far = d > LOD_DISTANCE ...`), so a whole chunk stays on the detail copy when only part of it is near the camera. Fix proposed in 4.4: LOD per building run and a per-frame cap on detail triangles, nearest first.
+- **Street-level triangle overshoot (measured in the stage 3 and 4 runs, docs/status/visual2.md):** dense town, street camera: 513k triangles at 97 calls against the 300k budget; far camera: 237.6k at 116 calls. Likely cause from the code: LOD is decided per 7-unit chunk against `LOD_DISTANCE` (town.ts, `c.far = d > LOD_DISTANCE ...`), so a whole chunk stays on the detail copy when only part of it is near the camera, and the detail copy of every visible chunk is drawn. Fix proposed in 4.4: LOD per building run and a per-frame cap on detail triangles, nearest first. Phase B re-measures with the new kit.
 - **Smooth normals:** the town mesh is triangle soup with flat normals already stored in the `normal` attribute (town.ts builds it from per-face normals), so smooth normals are a pure kit change: parts emit per-vertex normals instead of face normals. Chunk merging, vertex colours, window glow (`lit`, `bid` attributes) and picking are unchanged.
 
 ### 4.2 New kit (replaces `Tris`/`Kit.box` primitives in `src/modules/kit.ts`)
@@ -140,22 +140,24 @@ The hero prototype (`src/hero/geo.ts`) is the reference implementation. Every pa
 
 Shadows: the current shadow frustum covers the whole island (about 2 x extent x 1.2) at 2048 px, so a house gets about 1.5 px per 10 mm: contact detail is mush. Plan: a shadow camera that follows the orbit target, a 40 m x 40 m (world units) window at 2048 (about 2 cm per texel), `normalBias` 0.01 (the hero uses 4096 and a 10 unit window for stills only).
 
-### 4.4 Budget
-Triangles per building (detail copy), targets for a typical 2-vertex 2-floor cottage:
+### 4.4 Budget (measured on the hero prototype, see section 8)
+Triangles per building, counted after dropping degenerate triangles (`npm run shots:style 1 hero` prints them; `src/hero/hero.test.ts` guards that every level is finite):
 
-| Part | Hero (measured, see status log) | Rollout cap |
-|---|---|---|
-| Roof slabs | measured in the hero log | 1.2k |
-| Shingles | measured | 4k (about 330 tiles at 12 triangles) |
-| Walls and plinth stones | measured | 2.5k |
-| Timber | measured | 1.5k |
-| Door, windows, shutters | measured | 1.2k |
-| Chimney | measured | 1k |
-| Details (lantern, box) | measured | 0.6k |
+| Level | Cottage (2 floors, 3.0 x 1.9 m) | Townhouse (3 floors, stone ground floor) | Shop hall (hip roof, awning, cupola) | Target |
+|---|---|---|---|---|
+| 0 detail | 13.1k | 15.8k | 10.8k | 6k to 10k asked; **missed by 30 to 60 percent** |
+| 1 mid | 2.2k | 2.1k | 2.7k | 1.5k to 2k asked; slightly over |
+| 2 far | 0.44k | 0.46k | 0.53k | 300 to 500: met |
 
-Total cap per near building: about 12k. The town can show about 12 near buildings at once (a typical close view), the rest use the light copy (a 1.5k copy: warped body, a roof slab with painted tile texture colours via vertex colour, no beams as geometry, windows as colour patches, chimney as one blob). Budget: 12 x 12k + 100 x 1.5k = about 300k, which is the triangle ceiling (`<= 300k`); to keep margin, the near radius is 8 buildings on integrated GPUs (a quality setting) and tiles drop to 8 triangles beyond 1 chunk. These are plans: the real per-part numbers will be measured at rollout, not guessed. Draw calls: unchanged structure (one town material per chunk, window glow via shader), so 112 stays near 112; the ground contact blobs live in the existing ground mesh.
+Where the detail triangles go (cottage, level 0): shingles and roof slab 3.6k (28 percent), plinth skirt and cobbles 2.6k, windows, shutters, boxes and door 2.6k, chimney 1.3k, walls 1.2k, timber 0.8k, ridge and bargeboards 0.6k, gable windows 0.2k. Cuts still available to reach 10k at level 0 without changing the silhouette: drop the dark tile lip (about 1k), one cobble course (0.7k), no sills under flower boxes, fewer chimney stones (0.5k). I have not done them; the 13k look is what the screenshots show.
 
-Triangle overshoot fix, concretely: (a) LOD by distance to each building run's centre rather than per chunk, (b) cap the detail meshes per frame (nearest first, rest light), (c) no detail tiles on the sides facing away from the camera (back slope of roofs drawn with the light copy beyond 45 degrees off-axis, optional).
+Town budget plan (numbers from the table, not guessed): per frame at most 4 buildings at level 0, 20 at level 1, the rest at level 2. For the dense-town scene of about 120 buildings that is 4 x 13k + 20 x 2.2k + 96 x 0.5k = 52k + 44k + 48k = about 144k triangles, against 513k at the street camera and 237.6k at the far camera today (docs/status/visual2.md). The detail ring is chosen by distance to each building (not each 7-unit chunk), nearest first, capped at 4 per frame; picking uses level 2. Not measured on the real town: the kit is not integrated, so this is a plan with measured per-building inputs.
+
+Instancing: the town is one merged mesh per chunk (draw calls stay at about 112). Windows, doors, cobbles, tiles, chimney stones and flower boxes are **stamped** into the chunk buffer at build time from precomputed templates (a template is a small grid with a baked colour per vertex; stamping is a transform plus a colour multiply), so build cost is a memcpy rather than a re-triangulation. GPU `InstancedMesh` is kept for cars and walkers only; per-building instancing would add a draw call per building type and break the single shadow and glow path.
+
+Mid and far levels: level 1 has no tile geometry (courses are painted into a 12 x 12 roof grid), flat timber and glass plates for openings, posts and head beams only, a skirt plinth with painted stones, a plain chimney. Level 2 is a coarse extruded body, a 7 x 7 roof grid, a box chimney and stone colour on the lowest 0.2 m of the wall. The swap is by distance with hysteresis, and the same chunk buffer layout is used (positions, normals, colours), so the town shader and window glow do not change.
+
+Triangle overshoot fix, concretely: (a) LOD by distance to each building run's centre rather than per chunk, (b) cap detail meshes per frame, nearest first, (c) no tile geometry on the back slope beyond 45 degrees off-axis (optional).
 
 ### 4.5 Risks
 - Warp plus smooth normals on shared borders between neighbouring cells: seams must match exactly; keep border rows identical by deriving them from the same vertex function (the existing roof border-height rule).
@@ -218,3 +220,24 @@ Roofs stop being 94 percent slate blue. Families (one per building block, chosen
 | Grey slate | #A6AAB4 / #838894 / #626874 | butter, peach, seafoam | 10 % |
 
 Rules: per-tile variation is +/-8 percent value and +/-3 percent hue inside the family (tone ramp light-mid-dark), brightest at the tile centre and darkest in the crease under the course above (baked AO). Ridge caps are the dark tone plus 12 percent. A family never matches the wall family hue (no red roof on a clay wall, no green on sage); contrast is enforced as a value difference of at least 0.2 between wall and roof. Night and far views: roof luminance stays the family's mid value so districts read as colour patches from the default camera. The clustering rule from the Townscaper study (colour by district) stays: one dominant roof family per district, a second at 20 percent, rare accents at 10 percent. The existing `ROOF_COLOURS` / `town/palette.ts` tables are extended in rollout; tests keep determinism and the neighbour rule.
+
+---
+
+## 8. Hero prototype result (Phase B)
+
+Code: `src/hero/` (geometry kit `geo.ts`, parts `parts.ts`, houses `houses.ts`, scene `index.ts`; nothing in the game imports it). Shots: `npm run shots:style 1 hero` writes `docs/screenshots/art-hero-*.png` (old style `art-hero-old-three-quarter.png`; new `art-hero-new-{front,three-quarter,close,roof,night}.png` for the cottage; the three-house set `art-hero-new-set-{three-quarter,far,night,mid,lod}.png`). The prototype goes through the game's own renderer, sky, day cycle and sun; it adds tone mapping, a tighter 4096 shadow map, a grass diorama and a lantern point light for the stills only.
+
+What changed from iteration to iteration is in `docs/status/art.md`.
+
+### Honest assessment against the references
+Where it now matches or beats the old game by a wide margin: swollen, hand-bent walls; thick rolled roof with 0.27 m overhang, flared eaves and sag; bent timber; chunky chimney; arched plank door with a stone surround and stoop; shutters with cut-out diamonds, flower boxes, wall lantern; three clearly different silhouettes (low long cottage, tall narrow steep-gable townhouse with stone ground floor, hip-roofed shop with cupola and awning) on one footprint size; mid and far levels that keep the silhouette and colour of each house at the default camera.
+
+Where it still falls short of ref-02 and the icon (the next iteration would work on these, in this order):
+1. **Shingles:** flat plates with a dark lip, not sculpted fat tiles with a visible thickness and per-tile curl. At close range it reads as scales, not slate.
+2. **Walls:** plain plaster with weak baked AO; the references show panels, uneven plaster and strong contact shadows; windows sit on the wall instead of being recessed, so there are no reveals.
+3. **Roof features:** no dormer, no porch on posts with carved brackets for houses A and B, no valleys; bargeboards are straight, not curled with brackets as in ref-02.
+4. **Light and ground:** the sun is flatter than the references (no GTAO, no cool bounce on walls), the grass is a flat saturated green, trees and bushes are plain blobs, the teal sky and water band is not the sage backdrop of the references.
+5. **Night:** the lantern and windows work and the halo is soft, but the roof goes saturated blue and the point light is a prototype shortcut (production needs a baked light pool and a halo sprite per lantern).
+6. **Budget:** level 0 is 11 to 16k triangles, over the 6k to 10k target.
+
+Verdict: it would not yet pass next to ref-02 at the same camera distance (1 and 3 are the visible gaps), but it is clearly in the same family and well past the "blocky, early-AI" read; the icon's lantern and evening mood is closest.

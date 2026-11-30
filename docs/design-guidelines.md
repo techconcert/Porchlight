@@ -61,6 +61,9 @@ Code: `src/town/roofs.ts` (roof plan, pure function of heights and ring neighbou
 - **Roof types** (per vertex): row gables (a straight row of 3+ same-height houses, 6 rows in 10: each house its own gable across the row, valleys at party walls, chimney on every second party wall); shoulder gables (1 gable end in 4: wall stepped above the roof edge in two steps under a rounded cap, chimney on the shoulder); tower cone (lone vertex of 2+ floors, 1 in 7: steep flared roof, finial, stone band every second floor); lone gables with steep (1 in 5) and low (1 in 6) pitch; ridge along a straight run (bends with the relaxed grid); hip otherwise. A block interior cell is crowned (never a flat plateau). Per-vertex rise 0.9 to 1.2; border ridge heights use the mean rise of the two vertices so seams stay crack-free (tested).
 - Gaps: tower cones are 4-sided (flared) because walls are square cells; wide halls, half-hip, mansard, gambrel and lean-to are not built.
 
+## Art direction overhaul (issue #13, 2026-11-30)
+Spec: docs/specs/art-direction.md (diagnosis of the blocky look, soft-lit clay shading with smooth normals, proportions and radii, character details, model variety archetypes, roof colour families, triangle budgets per level of detail). Prototype: src/hero/ (not in the game). The kit rewrite is not started; the sections below describe the current game.
+
 ## Rounded edges (rule, user 2026-11-30)
 Nothing in the town has a sharp edge; every new part follows this. Radii are tied to the person P = 0.25:
 - Tiles and stones: rounded outline with at least 0.04 P (1 cm) softening; stones are domes with baked dark rims.
