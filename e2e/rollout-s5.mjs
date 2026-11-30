@@ -19,7 +19,7 @@ await page.evaluate(() => { window.porchlight.clock.speed = 0; });
 await wait(1500);
 const def = await page.evaluate(() => { const { view } = window.porchlight; return { p: view.camera.position.toArray(), t: view.controls.target.toArray() }; });
 await shot('default', def.p, def.t, 10);
-await shot('default-night', def.p, def.t, 22.5);
+await shot('night', def.p, def.t, 22.5);
 const st = await page.evaluate((S) => {
   const { grid } = window.porchlight, P = grid.positions, road = window.__road;
   const pick = (x, y) => road.reduce((best, v) => (Math.hypot(P[v * 2] - x, P[v * 2 + 1] - y) < Math.hypot(P[best * 2] - x, P[best * 2 + 1] - y) ? v : best), road[0]);
@@ -41,10 +41,12 @@ for (const g of gs) await shot(`gardens-k${g.kind}`, [g.x - g.dx * 1.5 + g.dy * 
 if (gs[0]) await shot('gardens', [gs[0].x - gs[0].dx * 3.2, 1.3, -(gs[0].y - gs[0].dy * 3.2)], [gs[0].x, 0.15, -gs[0].y], 16.5);
 // People and cars: the nearest car with a walker, from street level at an angle.
 const pc = await page.evaluate(() => { const { traffic, peds } = window.porchlight; const cars = [...traffic.cars.values()].filter((c) => c.state === 'parked' || c.state === 'drive'); const w = [...peds.walkers.values()].filter((x) => x.state === 'walk'); const c = cars[0] ?? null; const p = w[0] ?? null; return { car: c && { x: c.x, y: c.y, dx: c.dx, dy: c.dy }, walker: p && { x: p.x, y: p.y, dx: p.dx, dy: p.dy } }; });
-if (pc.walker) await shot('people', [pc.walker.x + pc.walker.dy * 0.9 + 0.2, 0.32, -pc.walker.y + pc.walker.dx * 0.9 + 0.6], [pc.walker.x, 0.17, -pc.walker.y], 11);
+if (pc.walker) for (const sg of [1, -1]) { const w = pc.walker, wx = w.x, wz = -w.y, dx = w.dx, dz = -w.dy; await shot(`people${sg > 0 ? '' : '-b'}`, [wx + sg * dz * 0.8 - dx * 0.5, 0.3, wz - sg * dx * 0.8 - dz * 0.5], [wx, 0.17, wz], 11); }
 if (pc.car) await shot('cars', [pc.car.x + 1.1, 0.5, -pc.car.y + 1.4], [pc.car.x, 0.1, -pc.car.y], 11);
-if (pc.car) await shot('people-cars', [pc.car.x + 0.9, 0.45, -pc.car.y + 1.5], [pc.car.x - 0.2, 0.15, -pc.car.y - 0.1], 18.5);
-if (pc.car) await shot('cars-night', [pc.car.x + 1.1, 0.5, -pc.car.y + 1.4], [pc.car.x, 0.1, -pc.car.y], 22.5);
+if (pc.car) await shot('people-cars', [pc.car.x + 1.1, 0.5, -pc.car.y + 1.4], [pc.car.x, 0.1, -pc.car.y], 17.6);
+if (pc.car) for (const [nm, k] of [['front', 1.2], ['rear', -1.2]]) { const c = pc.car, cx = c.x, cz = -c.y, dx = c.dx, dz = -c.dy; await shot(`cars-night-${nm}`, [cx + dx * k + dz * 0.6, 0.35, cz + dz * k - dx * 0.6], [cx, 0.1, cz], 22.5); }
+const lp = await page.evaluate(() => window.porchlight.props.items.lamps[2] ?? window.porchlight.props.items.lamps[0]);
+if (lp) { await shot('lamps', [lp.x + 1.3, 0.55, -lp.y + 1.3], [lp.x, 0.4, -lp.y], 17.8); await shot('lamps-night', [lp.x + 1.3, 0.55, -lp.y + 1.3], [lp.x, 0.4, -lp.y], 22.5); }
 console.log('errors', f.errors);
 await f.close();
 process.exit(0);

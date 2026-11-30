@@ -99,6 +99,8 @@ export function car(b: Builder, glow: Builder, kind: CarKind, x: number, z: numb
     if (lod === 2) {
       sweep(b, [[-L / 2 + 0.03, 0.075, 0], [L / 2 - 0.03, 0.075, 0]], sec(Wd, 0.1, 0.03), () => body, { up: [0, 1, 0], round: 0.3 });
       sweep(b, [[-L * 0.22, 0.14, 0], [L * 0.12, 0.14, 0]], sec(Wd * 0.8, 0.07, 0.025), () => glass, { up: [0, 1, 0], round: 0.3 });
+      blob(glow, [L / 2 - 0.004, 0.082, 0], [0.026, 0.026, 0.08], () => col(0xfff2c4), { rows: 2, cols: 4 });
+      blob(glow, [-L / 2 + 0.004, 0.082, 0], [0.022, 0.024, 0.07], () => col(0xe0443c), { rows: 2, cols: 4 });
       return;
     }
     sweep(b, [[-L / 2 + 0.02, 0.07, 0], [0, 0.075, 0], [L / 2 - 0.015, 0.068, 0]], sec(Wd, 0.092, 0.036), (t, mm) => mulc(body, mm % 4 === 3 ? 0.82 : 0.95 + 0.1 * Math.sin(t * 3)), { up: [0, 1, 0], round: 0.45, full: lod === 0 });
@@ -116,8 +118,8 @@ export function car(b: Builder, glow: Builder, kind: CarKind, x: number, z: numb
       if (lod === 0) dome(b, [wx, 0.04, sg * (Wd / 2 + 0.03)], [0, 0, sg], [1, 0, 0], 0.024, 0.024, 0.008, () => hub, 2, 8);
     }
     for (const sg of [-1, 1]) {
-      blob(glow, [L / 2 - 0.004, 0.082, sg * 0.068], [0.014, 0.017, 0.022], () => col(0xfff2c4), { rows: lod ? 2 : 3, cols: 6 });
-      blob(glow, [-L / 2 + 0.004, 0.082, sg * 0.07], [0.012, 0.015, 0.02], () => col(0xe0443c), { rows: lod ? 2 : 3, cols: 6 });
+      blob(glow, [L / 2 - 0.006, 0.082, sg * 0.068], [0.022, 0.026, 0.034], () => col(0xfff2c4), { rows: lod ? 2 : 3, cols: 6 });
+      blob(glow, [-L / 2 + 0.006, 0.082, sg * 0.07], [0.02, 0.022, 0.03], () => col(0xe0443c), { rows: lod ? 2 : 3, cols: 6 });
     }
     if (lod === 0) for (const e of [L / 2 - 0.012, -L / 2 + 0.012]) sweep(b, [[e, 0.045, -Wd * 0.45], [e, 0.045, Wd * 0.45]], roundRect(0.03, 0.03, 0.012, 1), () => mulc(body, 0.7), { up: [0, 1, 0], round: 0.5 });
   } finally { b.xf = xf; glow.xf = gxf; }

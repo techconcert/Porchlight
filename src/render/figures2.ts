@@ -75,7 +75,7 @@ export function createCars2(scene: Scene, camera: PerspectiveCamera) {
       .replace('#include <color_vertex>', `#include <color_vertex>\n${SWAP}\nvGlow = aGlow > 0.5 ? vColor.rgb : vec3(0.0);`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vGlow;\nuniform float uNight;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vGlow * uNight * 1.8;');
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vGlow * uNight * 2.4;');
   };
   const geo = (kind: CarKind, lod: number): BufferGeometry => {
     const b = new Builder(), g = new Builder();
