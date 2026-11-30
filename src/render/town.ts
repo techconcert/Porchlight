@@ -116,6 +116,11 @@ export class Town {
     this.comp = new Int32Array(grid.vertexCount).fill(-1);
   }
 
+  /** Roof plan (kinds, terraces) for tests and the browser scripts. */
+  get roofPlan(): Roofs {
+    return this.roofs_;
+  }
+
   /** Water tint (follows the time of day like the sea). */
   setWater(c: Color): void {
     this.glow.uWater.value.copy(c);
@@ -150,9 +155,29 @@ export class Town {
     const { buildings, id: comp } = deriveBuildings(grid, occ, this.vertexNeighbors);
     const work = new Uint8Array(V);
     const chimneys = new Map<number, number>(), doors = new Map<number, number>();
+    const slots = this.slots;
     for (const b of buildings) {
-      let bestC = Infinity, cellC = -1, vertC = -1;
+      // Chimney (value: vertex * 4 + mode, mode 0 slope, 1 party wall, 2 shoulder, 3 finial of a tower cone): special roofs place their own; otherwise the roof corner with the lowest hash.
+      let special = false;
+      const put = (v: number, q: number, mode: number) => { chimneys.set(q * slots + occ.floors(v) + 1, v * 4 + mode); special = true; };
       for (const v of b.vertices) {
+        if (this.roofs_.terrace(v)) continue;
+        const r = this.roofs_.roof(v), vq = grid.vertexQuads[v]!;
+        for (const w of r.party) { const q = vq.find((x) => [0, 1, 2, 3].some((i) => grid.quads[x * 4 + i] === w)); if (q !== undefined) put(v, q, 1); }
+        if (r.kind === 'cone') put(v, vq[0]!, 3);
+        else if (r.shoulder && r.ends.length) {
+          let best = Infinity, bq = -1;
+          for (const q of vq) {
+            const k = [0, 1, 2, 3].find((i) => grid.quads[q * 4 + i] === v)!;
+            if (!r.ends.includes(grid.quads[q * 4 + (k + 1) % 4]!) && !r.ends.includes(grid.quads[q * 4 + (k + 3) % 4]!)) continue;
+            const score = hash(q * 8 + k, 98);
+            if (score < best) { best = score; bq = q; }
+          }
+          if (bq >= 0) put(v, bq, 2);
+        }
+      }
+      let bestC = Infinity, cellC = -1, vertC = -1;
+      if (!special) for (const v of b.vertices) {
         if (b.kind === 'workplace') work[v] = 1;
         const roofSlot = occ.floors(v) + 1;
         for (const q of grid.vertexQuads[v]!) {
@@ -164,7 +189,8 @@ export class Town {
           }
         }
       }
-      if (cellC >= 0) chimneys.set(cellC, vertC);
+      if (b.kind === 'workplace') for (const v of b.vertices) work[v] = 1;
+      if (cellC >= 0) chimneys.set(cellC, vertC * 4);
       if (b.door) doors.set(b.door.q * this.slots + 1, b.door.v * V + b.door.n);
     }
     const diff = (a: Map<number, number>, b: Map<number, number>) => {
@@ -275,15 +301,34 @@ export class Town {
       make = () => groundTemplate(pick.canon, lines, apron);
     } else {
       const doorArm = this.armOf(this.doors.get(cell), vid), garageArm = this.armOf(this.garages.get(cell), vid);
-      let chimney = -1;
+      let chimney = -1, finial = -1, chimMode = 0, chimSide = 0;
       const cv = this.chimneys.get(cell);
-      if (cv !== undefined) chimney = vid.indexOf(cv);
+      if (cv !== undefined) {
+        const k = vid.indexOf(Math.floor(cv / 4)), mode = cv % 4;
+        if (mode === 3) finial = k; else { chimney = k; chimMode = mode; }
+      }
       const ground = slot === 1;
       const work = vid.reduce((m, v, k) => m | (this.workplace[v] ? 1 << k : 0), 0);
       const blind = this.blindArms(vid, pick.canon, level);
       const seed = (h >>> 5) % 16, gable = this.gableMask(vid), terr = vid.reduce((m, v, k) => m | (pick.canon[k] === 1 && this.roofs_.terrace(v) ? 1 << k : 0), 0);
-      key = `b${pick.kind}:${variant}:${doorArm}:${garageArm}:${blind}:${chimney}:${ground ? 1 : 0}:${work}:${seed}:${gable}:${terr}:${lod ? 1 : 0}`;
-      make = () => buildingTemplate(pick.canon, variant, { doorArm, garageArm, blind, chimney, ground, work, seed, gable, terr, lod });
+      // Per-vertex roof plan: rise, row-gable valleys, shoulders, tower cones.
+      let valley = 0, shoulder = 0, tower = 0;
+      const rise = vid.map((v, k) => (pick.canon[k] === 1 ? Math.round(this.roofs_.roof(v).rise * 20) / 20 : 1));
+      vid.forEach((v, k) => {
+        if (pick.canon[k] !== 1) return;
+        const r = this.roofs_.roof(v), sN = vid[(k + 1) % 4]!, tN = vid[(k + 3) % 4]!;
+        if (r.valleys.includes(sN)) valley |= 1 << k;
+        if (r.valleys.includes(tN)) valley |= 1 << (4 + k);
+        if (r.shoulder && r.ends.includes(sN)) shoulder |= 1 << k;
+        if (r.shoulder && r.ends.includes(tN)) shoulder |= 1 << (4 + k);
+        if (r.kind === 'cone') tower |= 1 << k;
+      });
+      // Tower walls get a stone band at the top of every second floor.
+      const bands = level % 2 === 1 ? vid.reduce((m, v, k) => m | (pick.canon[k] === 2 && this.roofs_.roof(v).kind === 'cone' ? 1 << k : 0), 0) : 0;
+      if (chimney >= 0 && chimMode === 1) { const pv = this.roofs_.roof(vid[chimney]!).party; chimSide = pv.includes(vid[(chimney + 1) % 4]!) ? 0 : 1; }
+      if (chimney >= 0 && chimMode === 2) chimSide = (gable >> chimney) & 1 ? 0 : 1;
+      key = `b${pick.kind}:${variant}:${doorArm}:${garageArm}:${blind}:${chimney}:${ground ? 1 : 0}:${work}:${seed}:${gable}:${terr}:${valley}:${shoulder}:${tower}:${finial}:${bands}:${chimMode}:${chimSide}:${rise.join(',')}:${lod ? 1 : 0}`;
+      make = () => buildingTemplate(pick.canon, variant, { doorArm, garageArm, blind, chimney, ground, work, seed, gable, terr, valley, shoulder, tower, finial, bands, chimMode, chimSide, rise, lod });
     }
     let tpl = this.cache.get(key);
     if (!tpl) {
@@ -431,6 +476,9 @@ export class Town {
     // Windows, gable ends and terraces (a small annex two vertices from a taller wall) depend on vertices up to two rings away.
     for (const n of this.vertexNeighbors[v]!) for (const q of this.grid.vertexQuads[n]!) this.markDirty(q);
     for (const n of this.vertexNeighbors[v]!) for (const m of this.vertexNeighbors[n]!) for (const q of this.grid.vertexQuads[m]!) this.markDirty(q);
+    // A row of houses (gable run) can change roof type along its whole length: rebuild every building near the edit.
+    const near = new Set<number>([v, ...this.vertexNeighbors[v]!].map((x) => this.comp[x]!).filter((c) => c >= 0));
+    for (const b of this.buildings) if (near.has(b.id)) for (const u of b.vertices) for (const q of this.grid.vertexQuads[u]!) this.markDirty(q);
 
     const cells: number[] = [];
     const anim = newGeo();

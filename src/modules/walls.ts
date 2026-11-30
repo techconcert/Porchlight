@@ -40,7 +40,7 @@ export function dome(K: Kit, centre: V3, T: V3, N: V3, ra: number, rz: number, h
   K.fan(ring, apex, SLOT.STONE, N, sh, (1.0 + 0.16 * rnd(id, 2)) * tone);
 }
 
-export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; variant: number; kind: Opening; ground: boolean; shop: boolean; lod: boolean; seed: number; post: CornerPost; flush?: boolean }): void {
+export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; variant: number; kind: Opening; ground: boolean; shop: boolean; lod: boolean; seed: number; post: CornerPost; flush?: boolean; band?: boolean }): void {
   const { arm, owner, other, variant, kind, ground, shop, lod, seed, post } = a;
   const flush = a.flush ?? post !== 'none';
   const M = mid(arm);
@@ -222,7 +222,11 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
 
   // Timber frame: head beam and knee braces here; one post per junction (at the cell centre, below).
   const tb = SLOT.TIMBER;
-  if (!lod) {
+  if (a.band) {
+    // Tower band (every second floor): a thick rounded stone course in place of the timber head beam.
+    if (lod) K.quad(Pt(0, 0.004, FH - HEAD_H * 1.4), Pt(LM, 0.004, FH - HEAD_H * 1.4), Pt(LM, 0.004, FH), Pt(0, 0.004, FH), SLOT.STONE, N3, [1.1, 1.1, 1.1, 1.1]);
+    else K.beam(Pt(0, 0, FH - HEAD_H * 0.7), Pt(LM, 0, FH - HEAD_H * 0.7), N3, HEAD_H * 1.4, BEAM_D * 1.7, SLOT.STONE, 1.05, 0.016);
+  } else if (!lod) {
     K.beam(Pt(0, 0, FH - HEAD_H / 2), Pt(LM, 0, FH - HEAD_H / 2), N3, HEAD_H, BEAM_D, tb);
     const wide = op && (kind === 'garage' || (shop && ground && kind === 'window'));
     if (flush && !wide && r(1) < 0.6) {

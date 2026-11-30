@@ -23,52 +23,68 @@ const stats = () => page.evaluate(() => { const i = window.porchlight.renderer.i
 const view = (pos, target) => page.evaluate(([p, t]) => { const { view } = window.porchlight; view.setHover(-1, 0); view.controls.minDistance = 0.3; view.camera.position.set(...p); view.controls.target.set(...t); view.controls.update(); }, [pos, target]);
 const at = (hour) => page.evaluate((h) => { const { clock } = window.porchlight; clock.speed = 0; clock.hour = h; }, hour);
 if (mode === 'scenes') {
-  // Standard scenes (spec section 9): A lone houses, B 2x1 row, C L-shape, D tall block with low annexes (issue #8), E street of mixed buildings, F street level, G night.
-  const sc = await page.evaluate(() => {
+  // Standard scenes (spec section 9): A lone houses, B 2x1 row, C L-shape, D tall block with low annexes and wings (issue #8), E street of mixed buildings, F street level, G night.
+  // Stage 2 extras: R rows of same-height houses (row gables), T lone towers (cones). Each scene is built alone on the empty meadow, shot, then cleared.
+  await page.evaluate(() => {
     const { grid, occ, town, config } = window.porchlight;
     const S = config.LATTICE_EDGE / 2;
-    for (let v = 0; v < grid.vertexCount; v++) while (occ.removeTop(v));
     const P = grid.positions, nbr = Array.from({ length: grid.vertexCount }, () => new Set());
     for (let q = 0; q < grid.quadCount; q++) for (let k = 0; k < 4; k++) { const a = grid.quads[q * 4 + k], b = grid.quads[q * 4 + (k + 1) % 4]; nbr[a].add(b); nbr[b].add(a); }
     const ring = nbr.map((ns, v) => [...ns].sort((a, b) => Math.atan2(P[a * 2 + 1] - P[v * 2 + 1], P[a * 2] - P[v * 2]) - Math.atan2(P[b * 2 + 1] - P[v * 2 + 1], P[b * 2] - P[v * 2])));
     const near = (x, y) => { let best = -1, d = 1e9; for (let v = 0; v < grid.vertexCount; v++) { if (grid.boundary[v] || ring[v].length !== 4) continue; const e = Math.hypot(P[v * 2] - x, P[v * 2 + 1] - y); if (e < d) { d = e; best = v; } } return best; };
-    // Straight line of vertices from v, first step towards ring[v][i0], n vertices including v.
+    // Straight line of vertices from v, first step towards ring[v][i0], then always the straightest continuation; n vertices including v.
     const walk = (v, i0, n) => { const out = [v]; let prev = v, cur = ring[v][i0]; while (out.length < n && cur !== undefined && !grid.boundary[cur]) { out.push(cur); const dx = P[cur * 2] - P[prev * 2], dy = P[cur * 2 + 1] - P[prev * 2 + 1]; let best = -1, bd = -2; for (const w of ring[cur]) { if (w === prev) continue; const ex = P[w * 2] - P[cur * 2], ey = P[w * 2 + 1] - P[cur * 2 + 1], d = (dx * ex + dy * ey) / (Math.hypot(dx, dy) * Math.hypot(ex, ey)); if (d > bd) { bd = d; best = w; } } prev = cur; cur = best; } return out; };
     const build = (v, f, shop = false) => { for (let i = 0; i < f; i++) occ.addHouse(v, shop); };
+    const clear = () => { for (let v = 0; v < grid.vertexCount; v++) while (occ.removeTop(v)); };
     const c = (vs) => ({ x: vs.reduce((a, v) => a + P[v * 2], 0) / vs.length, z: -vs.reduce((a, v) => a + P[v * 2 + 1], 0) / vs.length });
-    const res = {};
-    // A: eight lone houses with a gap vertex between them.
-    const A = walk(near(7 * S, 0), 0, 16).filter((_, i) => i % 2 === 0);
-    A.forEach((v, i) => build(v, [1, 2, 1, 1, 2, 1, 2, 1][i]));
-    res.A = c(A);
-    // B: a 2x1 row, C: an L, D: tall block (3 floors) with annexes of 1 and 2 floors on a straight line, plus a 1-floor on a side.
-    const B = walk(near(-5 * S, -7 * S), 0, 2); B.forEach((v) => build(v, 1)); res.B = c(B);
-    const L0 = near(-1 * S, -7 * S), L1 = ring[L0][0], L2 = ring[L0][1], Lv = [L0, L1, L2]; Lv.forEach((v) => build(v, 1)); res.C = c(Lv);
-    const d0 = near(4 * S, -7 * S), wingR = walk(d0, 0, 5).slice(1), wingL = walk(d0, 2, 3).slice(1), Ds = ring[d0][1];
-    build(d0, 3); wingR.forEach((v) => build(v, 1)); build(wingL[0], 2); build(wingL[1], 1); build(Ds, 1);
-    res.D = c([d0, ...wingR, ...wingL, Ds]);
-    // E: a street of 11 road vertices with mixed buildings on both sides.
-    const R = walk(near(5 * S, 7 * S), 0, 11); R.forEach((v) => occ.addRoad(v));
-    const side = (sg) => R.map((r, i) => { const dx = P[R[Math.min(i + 1, R.length - 1)] * 2] - P[R[Math.max(i - 1, 0)] * 2], dy = P[R[Math.min(i + 1, R.length - 1)] * 2 + 1] - P[R[Math.max(i - 1, 0)] * 2 + 1]; let best = -1, bd = -1e9; for (const w of ring[r]) { if (R.includes(w) || grid.boundary[w]) continue; const c = sg * (dx * (P[w * 2 + 1] - P[r * 2 + 1]) - dy * (P[w * 2] - P[r * 2])); if (c > bd) { bd = c; best = w; } } return best; });
-    const left = side(1), right = side(-1);
-    [1, 1, 2, 1, 0, 1, 3, 1, 0, 2, 1].forEach((f, i) => left[i] >= 0 && build(left[i], f, i === 5));
-    [2, 0, 1, 1, 1, 0, 1, 2, 2, 1, 0].forEach((f, i) => right[i] >= 0 && build(right[i], f, i === 3));
-    res.E = c(R);
-    town.rebuildAll();
-    return res;
+    const rp = () => town.roofPlan;
+    const scenes = {
+      // A: eight lone houses with a gap vertex between them.
+      A: () => { const A = walk(near(7 * S, 0), 0, 16).filter((_, i) => i % 2 === 0); A.forEach((v, i) => build(v, [1, 2, 1, 1, 2, 1, 2, 1][i])); return c(A); },
+      B: () => { const B = walk(near(0, 0), 0, 2); B.forEach((v) => build(v, 1)); return c(B); },
+      C: () => { const L0 = near(0, 0), Lv = [L0, ring[L0][0], ring[L0][1]]; Lv.forEach((v) => build(v, 1)); return c(Lv); },
+      // D: a 3-floor block, a wing of 4 one-floor vertices (deck against the wall, pitched beyond), a 2-floor then 1-floor annex, a side annex.
+      D: () => { const d0 = near(0, 0), wingR = walk(d0, 0, 5).slice(1), wingL = walk(d0, 2, 3).slice(1), Ds = ring[d0][1]; build(d0, 3); wingR.forEach((v) => build(v, 1)); build(wingL[0], 2); build(wingL[1], 1); build(Ds, 1); return c([d0, ...wingR, ...wingL, Ds]); },
+      // R: a row of 5 same-height houses that takes row gables (the roof plan decides, so search for a start).
+      R: () => { for (let d = 0; d < 60; d++) { const vs = walk(near((8 - (d % 6)) * S, (d / 6 | 0) * 0.8 * S - 2 * S), 0, 5); if (vs.length < 5) continue; vs.forEach((v) => build(v, 2)); if (rp().roof(vs[1]).kind === 'row') return c(vs); vs.forEach((v) => { while (occ.removeTop(v)); }); } return c([near(0, 0)]); },
+      // T: two lone towers of 3 floors that take cones.
+      T: () => { const T = []; for (let d = 0; d < 500 && T.length < 2; d++) { const v = near(-(d % 25) * 0.6 * S + 6 * S, (d / 25 | 0) * 0.5 * S - 4 * S); if (T.some((t) => Math.hypot(P[t * 2] - P[v * 2], P[t * 2 + 1] - P[v * 2 + 1]) < 7) || ring[v].some((n) => occ.floors(n) > 0)) continue; build(v, 3); if (rp().roof(v).kind === 'cone') T.push(v); else while (occ.removeTop(v)); } return c(T.length ? T : [near(0, 0)]); },
+      // E: a street of 11 road vertices with mixed buildings on both sides (shared by F and G).
+      E: () => {
+        const R = walk(near(5 * S, 0), 0, 11); R.forEach((v) => occ.addRoad(v));
+        const side = (sg) => R.map((r, i) => { const dx = P[R[Math.min(i + 1, R.length - 1)] * 2] - P[R[Math.max(i - 1, 0)] * 2], dy = P[R[Math.min(i + 1, R.length - 1)] * 2 + 1] - P[R[Math.max(i - 1, 0)] * 2 + 1]; let best = -1, bd = -1e9; for (const w of ring[r]) { if (R.includes(w) || grid.boundary[w]) continue; const cr = sg * (dx * (P[w * 2 + 1] - P[r * 2 + 1]) - dy * (P[w * 2] - P[r * 2])); if (cr > bd) { bd = cr; best = w; } } return best; });
+        const left = side(1), right = side(-1);
+        [1, 1, 2, 1, 0, 1, 3, 1, 0, 2, 1].forEach((f, i) => left[i] >= 0 && build(left[i], f, i === 5));
+        [2, 0, 1, 1, 1, 0, 1, 2, 2, 1, 0].forEach((f, i) => right[i] >= 0 && build(right[i], f, i === 3));
+        return c(R);
+      },
+    };
+    window.__scene = (name) => { clear(); const r = scenes[name](); town.rebuildAll(); return r; };
   });
-  await wait(1500);
-  const shot = async (name, pos, target, hour = 12) => { await at(hour); await view(pos, target); await wait(600); await page.screenshot({ path: OUT + `vis-s${N}-${name}.png` }); console.log(name, await stats()); };
   const cam = (p, dx, dy, dz) => [p.x + dx, dy, p.z + dz];
-  await shot('A', cam(sc.A, 2, 3.2, 11), [sc.A.x, 0.6, sc.A.z]);
-  await shot('B', cam(sc.B, 1.5, 2.0, 4.5), [sc.B.x, 0.6, sc.B.z]);
-  await shot('C', cam(sc.C, 1.5, 2.2, 5), [sc.C.x, 0.6, sc.C.z]);
-  await shot('D', cam(sc.D, 2.5, 4.2, 9), [sc.D.x, 0.8, sc.D.z]);
-  await shot('D3', cam(sc.D, 0.5, 1.7, 3.8), [sc.D.x - 0.3, 0.6, sc.D.z]);
-  await shot('D2', cam(sc.D, -3.5, 2.4, -5.5), [sc.D.x, 0.8, sc.D.z]);
-  await shot('E', cam(sc.E, 3, 9, 13), [sc.E.x, 0.4, sc.E.z]);
-  await shot('F', cam(sc.E, -4, 0.5, 3.2), [sc.E.x + 1.5, 0.5, sc.E.z - 0.8]);
-  await shot('G', cam(sc.E, 3, 6, 9), [sc.E.x, 0.4, sc.E.z], 22);
+  const shot = async (name, pos, target, hour = 12) => { await at(hour); await view(pos, target); await wait(600); await page.screenshot({ path: OUT + `vis-s${N}-${name}.png` }); console.log(name, await stats()); };
+  const build = async (name) => { const c = await page.evaluate((n) => window.__scene(n), name); await wait(1200); return c; };
+  let sc = await build('A');
+  await shot('A', cam(sc, 2, 3.2, 11), [sc.x, 0.6, sc.z]);
+  sc = await build('B');
+  await shot('B', cam(sc, 1.5, 2.0, 4.5), [sc.x, 0.6, sc.z]);
+  sc = await build('C');
+  await shot('C', cam(sc, 1.5, 2.2, 5), [sc.x, 0.6, sc.z]);
+  sc = await build('D');
+  await shot('D', cam(sc, 2.5, 4.2, 9), [sc.x, 0.8, sc.z]);
+  await shot('D3', cam(sc, 0.5, 1.7, 3.8), [sc.x - 0.3, 0.6, sc.z]);
+  await shot('D2', cam(sc, -3.5, 2.4, -5.5), [sc.x, 0.8, sc.z]);
+  sc = await build('R');
+  await shot('R', cam(sc, 0, 3.4, 7.5), [sc.x, 0.7, sc.z]);
+  await shot('Rfar', cam(sc, 0, 9, 22), [sc.x, 0.7, sc.z]);
+  await shot('R2', cam(sc, 4, 1.4, 3.2), [sc.x, 0.7, sc.z]);
+  sc = await build('T');
+  await shot('T', cam(sc, 2, 3.2, 8.5), [sc.x, 1.2, sc.z]);
+  await shot('Tfar', cam(sc, 2, 8, 22), [sc.x, 1.2, sc.z]);
+  sc = await build('E');
+  await shot('E', cam(sc, 3, 9, 13), [sc.x, 0.4, sc.z]);
+  await shot('F', cam(sc, -4, 0.5, 3.2), [sc.x + 1.5, 0.5, sc.z - 0.8]);
+  await shot('G', cam(sc, 3, 6, 9), [sc.x, 0.4, sc.z], 22);
   console.log('errors', errors);
   await browser.close();
   await server.close();

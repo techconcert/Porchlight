@@ -46,6 +46,17 @@ export interface BuildingOpts {
   terr?: number;
   /** Roof rise multiplier per canonical corner (default 1). */
   rise?: readonly number[];
+  /** Row-gable valleys, shoulder ends and tower cones (see `RoofCtx`). */
+  valley?: number;
+  shoulder?: number;
+  tower?: number;
+  /** Bit k: canonical corner k is a tower vertex whose wall gets a stone band at the top of this floor. */
+  bands?: number;
+  /** Canonical corner that draws the cone's finial, or -1. */
+  finial?: number;
+  /** Chimney placement on the roof corner `chimney`: 0 slope, 1 party wall, 2 shoulder; `chimSide` is the border (0 s, 1 t). */
+  chimMode?: number;
+  chimSide?: number;
 }
 
 /** Building cell: walls where a full corner meets a lesser one, roofs over roof-level corners. */
@@ -66,16 +77,17 @@ export function buildingTemplate(c: States, variant: number, o: BuildingOpts = {
     // One post per junction: a corner post where two walls turn; on a straight run the lower-numbered of the two arms owns it.
     const prev = isWall((i + 3) % 4);
     const post: CornerPost = allWalls ? (i === 0 ? 'full' : 'none') : next ? 'full' : opp && i < 2 ? 'full' : 'none';
-    wallArm(K, { arm: i, owner, other, variant, kind: kind(i), ground, shop: shop(owner), lod, seed, post, flush: next || prev || opp });
+    wallArm(K, { arm: i, owner, other, variant, kind: kind(i), ground, shop: shop(owner), lod, seed, post, flush: next || prev || opp, band: (((o.bands ?? 0) >> owner) & 1) === 1 });
   }
   for (let k = 0; k < 4; k++) {
     if (c[k] !== 1) continue;
     const eaveS = c[(k + 1) % 4] === 0 && !((gable >> k) & 1), arm = eaveS ? k : (k + 3) % 4;
-    const hasChimney = k === chimneyK && !((terr >> k) & 1) && (c[(k + 1) % 4] === 0 || c[(k + 3) % 4] === 0);
-    const r = roofCorner(K, c, k, { lod, seed, gable, blind, chimney: hasChimney, terr, rise: o.rise }, ((blind >> arm) & 1) === 1);
+    const chimMode = o.chimMode ?? 0;
+    const hasChimney = k === chimneyK && !((terr >> k) & 1) && (chimMode > 0 || c[(k + 1) % 4] === 0 || c[(k + 3) % 4] === 0);
+    const r = roofCorner(K, c, k, { lod, seed, gable, blind, chimney: hasChimney, terr, rise: o.rise, valley: o.valley, shoulder: o.shoulder, tower: o.tower, finial: o.finial === k, chimMode, chimSide: o.chimSide }, ((blind >> arm) & 1) === 1);
     if (hasChimney) {
-      const [x, y] = r.xy(0.38, 0.38);
-      chimney(K, x, y, r.hf(0.38, 0.38) * FLOOR_HEIGHT - 0.14, r.hf(0.38, 0.38) * FLOOR_HEIGHT + 0.36, lod);
+      const [x, y] = r.xy(r.chimAt[0], r.chimAt[1]), hz = r.hf(r.chimAt[0], r.chimAt[1]) * FLOOR_HEIGHT;
+      chimney(K, x, y, hz - 0.14, hz + (chimMode === 1 ? 0.62 : 0.36), lod);
     }
   }
   return T.done();

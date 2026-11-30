@@ -3,3 +3,4 @@
 2026-11-30 08:51:19 stage 1: scenes look right; running dense perf (est 2-4 min, software GL; waits for 120 walkers)
 2026-11-30 08:52:55 stage 1 done: terraces (cobble deck, coping, iron rail, props), symmetric rise param, tests 81 green, dense far 233.7k tris 112 calls 8.9ms (software GL); committing
 2026-11-30 08:58:11 stage 1b: terrace limited to the strip against the wall (small annexes of <=2 vertices stay full deck), pitched remainder ends in a gable facing the deck; src/town/roofs.ts (roof plan), 2-ring dirty marking; tests 83 green; shots vis-s1b-*
+2026-11-30 09:04:43 stage 2: roof plan (town/roofs.ts: row gables w/ valleys+party chimneys, shoulders, tower cones+finial, gable/ridge/hip, per-vertex rise) rendering OK in scenes R/T/A; next tower bands, tests, perf, then wide hall
