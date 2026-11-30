@@ -82,8 +82,6 @@ describe('roof plan', () => {
     }
   });
 
-  const lone = (f: number) => { const m = new Map<number, number>(); return { m, f }; };
-  void lone;
   it('8 lone houses in a row show at least 4 distinct silhouettes; spires only on lone vertices', () => {
     const starts = Array.from({ length: grid.vertexCount }, (_, v) => v).filter((v) => ring[v]!.length === 4 && !grid.boundary[v]).slice(0, 400);
     let tried = 0;
@@ -160,5 +158,24 @@ describe('roof plan', () => {
         expect(extra <= Math.max(0, DECK_CAP * comp.length) + 1e-9 || extra === 0).toBe(true);
       }
     }
+  });
+
+  it('terraces stack: in a staircase of heights 3, 2, 1 both lower steps are decks and the top stays pitched', () => {
+    const L = line(start, 0, 6);
+    const R = makeRoofs(ring, floorsOf(new Map(L.map((v, i) => [v, i === 0 ? 3 : i === 1 ? 2 : i === 2 ? 1 : 0]))), 0);
+    expect([R.terrace(L[0]!), R.terrace(L[1]!), R.terrace(L[2]!)]).toEqual([false, true, true]);
+    expect(R.roof(L[0]!).kind).not.toBe('row');
+  });
+  it('shoulder gables: about 1 in 3, and 3 in 4 where the gable end faces a street', () => {
+    let n = 0, sh = 0, nS = 0, shS = 0;
+    for (let v = 0; v < grid.vertexCount; v++) {
+      if (grid.boundary[v] || ring[v]!.length !== 4) continue;
+      const lone = makeRoofs(ring, (x) => (x === v ? 1 : 0), undefined, () => false).roof(v);
+      const street = makeRoofs(ring, (x) => (x === v ? 1 : 0), undefined, () => true).roof(v);
+      if (lone.kind === 'gable') { n++; if (lone.shoulder) sh++; }
+      if (street.kind === 'gable') { nS++; if (street.shoulder) shS++; }
+    }
+    expect(Math.abs(sh / n - 1 / 3)).toBeLessThan(0.08);
+    expect(Math.abs(shS / nS - 0.75)).toBeLessThan(0.08);
   });
 });

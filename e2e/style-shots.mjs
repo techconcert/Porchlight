@@ -50,7 +50,7 @@ if (mode === 'scenes') {
       // R: a row of 5 same-height houses that takes row gables (the roof plan decides, so search for a start).
       R: () => { for (let d = 0; d < 60; d++) { const vs = walk(near((8 - (d % 6)) * S, (d / 6 | 0) * 0.8 * S - 2 * S), 0, 5); if (vs.length < 5) continue; vs.forEach((v) => build(v, 2)); if (rp().roof(vs[1]).kind === 'row') return c(vs); vs.forEach((v) => { while (occ.removeTop(v)); }); } return c([near(0, 0)]); },
       // T: two lone towers of 3 floors that take cones.
-      T: () => { const T = []; for (let d = 0; d < 500 && T.length < 2; d++) { const v = near(-(d % 25) * 0.6 * S + 6 * S, (d / 25 | 0) * 0.5 * S - 4 * S); if (T.some((t) => Math.hypot(P[t * 2] - P[v * 2], P[t * 2 + 1] - P[v * 2 + 1]) < 7) || ring[v].some((n) => occ.floors(n) > 0)) continue; build(v, 3); if (rp().roof(v).kind === 'cone') T.push(v); else while (occ.removeTop(v)); } return c(T.length ? T : [near(0, 0)]); },
+      T: () => { const T = []; for (let d = 0; d < 1500 && T.length < 2; d++) { const v = near(6 * S - (d % 25) * 0.5 * S, -4 * S + (d / 25 | 0) * 0.3 * S); const dt = T.length ? Math.hypot(P[T[0] * 2] - P[v * 2], P[T[0] * 2 + 1] - P[v * 2 + 1]) : 4; if (dt < 3.4 || dt > 5.2 || ring[v].some((n) => occ.floors(n) > 0)) continue; build(v, 3); if (rp().roof(v).kind === 'cone') T.push(v); else while (occ.removeTop(v)); } return c(T.length ? T : [near(0, 0)]); },
       // E: a street of 11 road vertices with mixed buildings on both sides (shared by F and G).
       E: () => {
         const R = walk(near(5 * S, 0), 0, 11); R.forEach((v) => occ.addRoad(v));
@@ -83,8 +83,8 @@ if (mode === 'scenes') {
   await shot('Rfar', cam(sc, 0, 9, 22), [sc.x, 0.7, sc.z]);
   await shot('R2', cam(sc, 4, 1.4, 3.2), [sc.x, 0.7, sc.z]);
   sc = await build('T');
-  await shot('T', cam(sc, 2, 3.2, 8.5), [sc.x, 1.2, sc.z]);
-  await shot('Tfar', cam(sc, 2, 8, 22), [sc.x, 1.2, sc.z]);
+  await shot('T', cam(sc, 0, 3.4, 11.5), [sc.x, 1.6, sc.z]);
+  await shot('Tfar', cam(sc, 0, 7, 21), [sc.x, 1.6, sc.z]);
   sc = await build('E');
   await shot('E', cam(sc, 3, 9, 13), [sc.x, 0.4, sc.z]);
   await shot('F', cam(sc, -4, 0.5, 3.2), [sc.x + 1.5, 0.5, sc.z - 0.8]);

@@ -7,7 +7,7 @@ import { hash } from '../grid/rng';
  *
  * Kinds (priority order of the spec, by frequency in the study): row gables (a straight row of 3+ houses: each house its own
  * gable with the ridge across the row, valleys at the party walls, chimneys on every second party wall), tower cone (a lone
- * 2+ floor vertex, 1 in 7: steep flared roof with a finial), gable (lone house or row end; 1 in 4 with a shoulder: the end
+ * 2+ floor vertex, 1 in 7: steep flared roof with a finial), gable (lone house or row end; 1 in 3 with a shoulder, 3 in 4 facing a street: the end
  * wall steps above the roof edge and carries the chimney; 1 in 5 steep), ridge (interior of a straight run: the ridge follows
  * the run and so bends with the relaxed grid), hip (everything else).
  */
@@ -49,7 +49,8 @@ const extentOf = (anchor: number) => { const h = unit(anchor, 41); return h < 0.
 
 const PLAIN = (rise = 1): VRoof => ({ kind: 'hip', ends: [], valleys: [], shoulder: false, rise, party: [] });
 
-export function makeRoofs(ring: number[][], floors: (v: number) => number, force?: 0 | 1 | 2): Roofs {
+/** `isRoad(v)`: the vertex is a street (shoulders are likelier on gable ends that face one). */
+export function makeRoofs(ring: number[][], floors: (v: number) => number, force?: 0 | 1 | 2, isRoad: (v: number) => boolean = () => false): Roofs {
   const taller = (v: number) => ring[v]!.some((n) => floors(n) > floors(v));
   const decks = new Map<number, boolean>();
   const roofs = new Map<number, VRoof>();
@@ -128,13 +129,14 @@ export function makeRoofs(ring: number[][], floors: (v: number) => number, force
       // Irregular vertex: only a lone house varies (a gable whose ridge runs through a neighbour and the most opposite one); anything else keeps the hip.
       if (r.some((n) => floors(n) > 0) || unit(v, 5) < 0.2) return PLAIN(rise);
       const i = Math.floor(unit(v, 6) * r.length), j = (i + Math.round(r.length / 2)) % r.length;
-      return { ...PLAIN(rise), kind: 'gable', ends: [r[i]!, r[j]!], shoulder: unit(v, 12) < 0.25 };
+      return { ...PLAIN(rise), kind: 'gable', ends: [r[i]!, r[j]!], shoulder: unit(v, 12) < 1 / 3 };
     }
     const at = (i: number) => r[((i % 4) + 4) % 4]!;
     // Neighbours at the same height: ridge partners, or terraces (a clean gable wall stands out of the deck).
     const same = [0, 1, 2, 3].filter((i) => floors(r[i]!) === f && !terrace(r[i]!));
     const deck = [0, 1, 2, 3].filter((i) => floors(r[i]!) === f && terrace(r[i]!));
-    const shoulder = unit(v, 12) < 0.25;
+    // Shoulder gables: 1 in 3 gable ends, 3 in 4 on a narrow 1-cell house whose gable end faces a street (spec R2).
+    const shoulderFor = (ends: number[]) => unit(v, 12) < (ends.some(isRoad) ? 0.75 : 1 / 3);
 
     /** The straight run beyond `to` (excluding `from`), or null when it is not a clean single-width row (a side is built, a junction, a deck). */
     const walk = (from: number, to: number): number[] | null => {
@@ -167,7 +169,7 @@ export function makeRoofs(ring: number[][], floors: (v: number) => number, force
     if (same.length === 0) {
       if (deck.length === 1 || (deck.length === 2 && deck[1]! - deck[0]! === 2)) {
         const axis = deck[0]! % 2;
-        return { ...PLAIN(rise), kind: 'gable', ends: [at(axis), at(axis + 2)], shoulder };
+        return { ...PLAIN(rise), kind: 'gable', ends: [at(axis), at(axis + 2)], shoulder: shoulderFor([at(axis), at(axis + 2)]) };
       }
       if (deck.length > 0) return PLAIN(rise);
       if (f >= 2 && unit(v, 11) < 1 / 7) return { ...PLAIN(1.9), kind: 'cone' }; // spire only on a lone vertex
@@ -175,7 +177,7 @@ export function makeRoofs(ring: number[][], floors: (v: number) => number, force
       const axis = unit(v, 6) < 0.5 ? 0 : 1;
       // Steep (1 in 5) and low (1 in 6) gables change the silhouette as much as the type does.
       const h13 = unit(v, 13);
-      return { ...PLAIN(h13 < 0.2 ? 1.55 : h13 < 0.37 ? 0.78 : rise), kind: 'gable', ends: [at(axis), at(axis + 2)], shoulder };
+      return { ...PLAIN(h13 < 0.2 ? 1.55 : h13 < 0.37 ? 0.78 : rise), kind: 'gable', ends: [at(axis), at(axis + 2)], shoulder: shoulderFor([at(axis), at(axis + 2)]) };
     }
     if (same.length === 1) {
       const m = same[0]!, opp = at(m + 2);
@@ -183,9 +185,9 @@ export function makeRoofs(ring: number[][], floors: (v: number) => number, force
       const o = rw ? row([v, ...rw]) : null;
       if (o) return rowRoof(o, [m]);
       // The end of a straight row: a gable end on the far side (always when a deck lies there; otherwise hips one time in four).
-      if (floors(opp) === f && terrace(opp)) return { ...PLAIN(rise), kind: 'gable', ends: [opp], shoulder };
+      if (floors(opp) === f && terrace(opp)) return { ...PLAIN(rise), kind: 'gable', ends: [opp], shoulder: shoulderFor([opp]) };
       if (unit(v, 5) < 0.2 || deck.length > 0) return PLAIN(rise);
-      return { ...PLAIN(rise), kind: 'gable', ends: [opp], shoulder };
+      return { ...PLAIN(rise), kind: 'gable', ends: [opp], shoulder: shoulderFor([opp]) };
     }
     if (same.length === 2 && same[1]! - same[0]! === 2) {
       const [a, b] = same as [number, number];

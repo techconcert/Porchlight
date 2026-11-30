@@ -1,4 +1,4 @@
-import { FLOOR_HEIGHT, GARAGE_W, PARAPET_H, PARAPET_W, DECK_H, QUAD, SIDEWALK_M, SIDEWALK_W, SLAB_T, WATER_Y } from '../config';
+import { TOWER_WINDOW_COLS, FLOOR_HEIGHT, GARAGE_W, PARAPET_H, PARAPET_W, DECK_H, QUAD, SIDEWALK_M, SIDEWALK_W, SLAB_T, WATER_Y } from '../config';
 
 const cw = (m: number) => m / QUAD;
 import type { States } from './select';
@@ -50,6 +50,8 @@ export interface BuildingOpts {
   valley?: number;
   shoulder?: number;
   tower?: number;
+  /** Bit k: canonical corner k is a tower vertex (all levels): the wall builder gets its window-column hook. */
+  towerWalls?: number;
   /** Bit k: canonical corner k is a tower vertex whose wall gets a stone band at the top of this floor. */
   bands?: number;
   /** Canonical corner that draws the cone's finial, or -1. */
@@ -77,7 +79,7 @@ export function buildingTemplate(c: States, variant: number, o: BuildingOpts = {
     // One post per junction: a corner post where two walls turn; on a straight run the lower-numbered of the two arms owns it.
     const prev = isWall((i + 3) % 4);
     const post: CornerPost = allWalls ? (i === 0 ? 'full' : 'none') : next ? 'full' : opp && i < 2 ? 'full' : 'none';
-    wallArm(K, { arm: i, owner, other, variant, kind: kind(i), ground, shop: shop(owner), lod, seed, post, flush: next || prev || opp, band: (((o.bands ?? 0) >> owner) & 1) === 1 });
+    wallArm(K, { arm: i, owner, other, variant, kind: kind(i), ground, shop: shop(owner), lod, seed, post, flush: next || prev || opp, band: (((o.bands ?? 0) >> owner) & 1) === 1, cols: (((o.towerWalls ?? 0) >> owner) & 1) === 1 ? TOWER_WINDOW_COLS : 0 });
   }
   for (let k = 0; k < 4; k++) {
     if (c[k] !== 1) continue;

@@ -59,6 +59,8 @@ export const TERRACE_COPE_OVER = 0.14 * 0.25;
 export const TERRACE_RAIL_H = 0.45 * 0.25;
 export const TERRACE_PROP_CHANCE = 0.8;
 export const TERRACE_MAX_H = 0.2;
+/** Window columns on a tower face (spec R6: 4 to 5); the hook is read by the wall builder, the windows themselves arrive with the openings stage. */
+export const TOWER_WINDOW_COLS = 4;
 /** Chunks whose centre is farther than this from the camera draw their simplified (slab) copy. */
 export const LOD_DISTANCE = 13;
 /** Render chunk edge length in world units (one merged mesh per chunk). */

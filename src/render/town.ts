@@ -25,7 +25,7 @@ const FIXED: Record<number, [number, number, number]> = {
 };
 
 const tmp = new Color(), SAND = new Color(PALETTE.sand);
-const TWIST_LIMIT = 0.3;
+const TWIST_LIMIT = 0.65;
 const AO_Z = 0.2;
 
 /** `lit` value that marks water vertices (animated and tinted in the shader; window thresholds are below 1). */
@@ -111,7 +111,7 @@ export class Town {
     this.wallRgb = Array.from({ length: grid.vertexCount }, (_, v) => walls[hash(v, 1) % walls.length]!);
     this.vertexNeighbors = vertexNeighbors(grid);
     this.ring = angularRing(grid.positions, this.vertexNeighbors);
-    this.roofs_ = makeRoofs(this.ring, (v) => occ.floors(v));
+    this.roofs_ = makeRoofs(this.ring, (v) => occ.floors(v), undefined, (v) => occ.hasRoad(v));
     this.workplace = new Uint8Array(grid.vertexCount);
     this.comp = new Int32Array(grid.vertexCount).fill(-1);
   }
@@ -326,10 +326,11 @@ export class Town {
       });
       // Tower walls get a stone band at the top of every second floor.
       const bands = level % 2 === 1 ? vid.reduce((m, v, k) => m | (pick.canon[k] === 2 && this.roofs_.roof(v).kind === 'cone' ? 1 << k : 0), 0) : 0;
+      const towerWalls = vid.reduce((m, v, k) => m | (pick.canon[k] === 2 && this.roofs_.roof(v).kind === 'cone' ? 1 << k : 0), 0);
       if (chimney >= 0 && chimMode === 1) { const pv = this.roofs_.roof(vid[chimney]!).party; chimSide = pv.includes(vid[(chimney + 1) % 4]!) ? 0 : 1; }
       if (chimney >= 0 && chimMode === 2) chimSide = (gable >> chimney) & 1 ? 0 : 1;
-      key = `b${pick.kind}:${variant}:${doorArm}:${garageArm}:${blind}:${chimney}:${ground ? 1 : 0}:${work}:${seed}:${gable}:${terr}:${valley}:${shoulder}:${tower}:${finial}:${bands}:${chimMode}:${chimSide}:${rise.join(',')}:${lod ? 1 : 0}`;
-      make = () => buildingTemplate(pick.canon, variant, { doorArm, garageArm, blind, chimney, ground, work, seed, gable, terr, valley, shoulder, tower, finial, bands, chimMode, chimSide, rise, lod });
+      key = `b${pick.kind}:${variant}:${doorArm}:${garageArm}:${blind}:${chimney}:${ground ? 1 : 0}:${work}:${seed}:${gable}:${terr}:${valley}:${shoulder}:${tower}:${finial}:${bands}:${towerWalls}:${chimMode}:${chimSide}:${rise.join(',')}:${lod ? 1 : 0}`;
+      make = () => buildingTemplate(pick.canon, variant, { doorArm, garageArm, blind, chimney, ground, work, seed, gable, terr, valley, shoulder, tower, finial, bands, towerWalls, chimMode, chimSide, rise, lod });
     }
     let tpl = this.cache.get(key);
     if (!tpl) {

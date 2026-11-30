@@ -81,7 +81,9 @@ export function roofSurface(c: States, k: number, gable: number, terr = 0, rise:
   const eaveS = nA && !gA, eaveT = nB && !gB;
   const fB = eaveS ? 0 : 1, fD = eaveT ? 0 : 1, fC = nA || nB || low(k2) ? 0 : 1;
   // Border ridge heights are symmetric functions of the two vertices that share the border (mean rise), so cells always meet.
-  const ra = rise[k]!, rs = gA ? ra : (ra + rise[k1]!) / 2, rt = gB ? ra : (ra + rise[k3]!) / 2, rc = (ra + rise[k1]! + rise[k2]! + rise[k3]!) / 4;
+  // Interior of a block (no eave, no gable around the cell centre): crown the centre so a roof is never a flat plateau.
+  const crown = fC === 1 && fB === 1 && fD === 1 ? 1.4 : 1;
+  const ra = rise[k]!, rs = gA ? ra : (ra + rise[k1]!) / 2, rt = gB ? ra : (ra + rise[k3]!) / 2, rc = crown * (ra + rise[k1]! + rise[k2]! + rise[k3]!) / 4;
   const h = (s: number, t: number) => {
     // A hip is a straight-edged pyramid (planar faces, straight hips); everything else a bilinear patch through the corner heights.
     let z = eaveS && eaveT ? RM * ra * (cone ? Math.pow(Math.max(0, 1 - Math.max(s, t)), 1.35) : Math.min(1 - s, 1 - t)) : RM * ((1 - s) * (1 - t) * ra + s * (1 - t) * fB * rs + s * t * fC * rc + (1 - s) * t * fD * rt);

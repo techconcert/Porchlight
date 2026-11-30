@@ -88,6 +88,13 @@ describe('module selection', () => {
     }
     expect(terraces).toBeGreaterThan(10);
   });
+  it('a deck has a coping band and a rail on its open sides, and no rail against the taller wall', () => {
+    const slots = (c: States, k: number) => { const T = new Tris(); roofCorner(new Kit(T), c, k, { lod: false, seed: 3, gable: 0, blind: 0, chimney: false, terr: 1 << k }, false); return new Set(T.slot); };
+    const open = slots([1, 0, 0, 0], 0), walled = slots([1, 2, 2, 2], 0);
+    expect(open.has(SLOT.RAIL)).toBe(true); // rail on the open sides
+    expect(open.has(SLOT.ROOF)).toBe(true); // coping in the roof colour
+    expect(walled.has(SLOT.RAIL)).toBe(false); // every side is the taller wall
+  });
   it('roofs next to a terrace end in an eave at its height, never in a ridge', () => {
     for (const s of all81) {
       const terr = terrOf(s);
