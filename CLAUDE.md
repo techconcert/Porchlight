@@ -23,9 +23,17 @@ A small, cozy web town-builder: click/tap to build, Wave Function Collapse (WFC)
 4. Traffic v1: drive on the right, all-way stop and yield at intersections (first come first served), park only in marked curb spots. Lights later.
 5. Platform and art: desktop browser first, touch-friendly input. Flat-shaded low-poly, original warm palette, short day/night cycle.
 
-## Milestones (first playable)
+## Status and order of work (2026-11-30)
 
-M0 scaffold + grid + design guide; M1 build and WFC (roads, house variants, pop-in); M2 town data (graphs, homes, workplaces, clock); M3 pedestrians; M4 cars; M5 QA and polish (60fps on a mid-range laptop).
+First playable done (M0 to M5: grid, WFC build, town data, pedestrians, cars, QA). Style pass 1 done (procedural kit). Foundation done: reset map (#4), demolish (#9), rivers, lakes and bridges (#5). Townscaper visual study done: docs/specs/house-variation.md (section 0A).
+Order set by the user: refresh docs, then visual issues (#8 terraces, #7 varied shingles/colours, #10 glow highlight, #11 river polish, #1-#3 ground, trees, gardens, detail pass). Backlog and issues: docs/BACKLOG.md and GitHub issues (labels foundation, visual).
+
+## Key docs
+
+- docs/design-guidelines.md: palette, scale bible, facades, procedural kit, rounded-edges rule (Sonnet owns).
+- docs/specs/house-variation.md: house variation spec and staged plan for the visual round.
+- docs/style-reference/: the user's quality targets (reference only, never copy).
+- docs/status/: per-task progress logs from agents. docs/qa/: QA evidence.
 
 ## Street and facade rules (user, 2026-11-28)
 
