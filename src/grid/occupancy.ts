@@ -6,6 +6,8 @@ export const EMPTY = 0, HOUSE = 1, ROAD = 2, RIVER = 3, BRIDGE = 4;
 export const SEA = 5;
 /** Ground state of a shallow-water vertex that holds a house stack: it stands on a timber stilt foundation (v3 #35). */
 export const STILT = 6;
+/** Ground state of a pier vertex: a boardwalk deck for pedestrians (v3 #36), over the shallows or on the land edge where it joins the shore. */
+export const PIER = 7;
 
 /**
  * Occupancy lives on grid vertices, not quads. A vertex holds a road or a stack of
@@ -31,6 +33,8 @@ export class Occupancy {
   private readonly coastal_: Uint8Array;
   /** 1 where the vertex is the only land corner of some quad (the end of a spit): left as a rounded meadow tip, nothing is built on it. */
   private readonly tip_: Uint8Array;
+  /** 1 where the vertex is a pier. */
+  private readonly pier_: Uint8Array;
 
   constructor(
     private readonly grid: Grid,
@@ -45,6 +49,7 @@ export class Occupancy {
     this.paint_ = new Int8Array(grid.vertexCount * maxFloors).fill(-1);
     this.coastal_ = new Uint8Array(grid.vertexCount);
     this.tip_ = new Uint8Array(grid.vertexCount);
+    this.pier_ = new Uint8Array(grid.vertexCount);
     for (let q = 0; q < grid.quadCount; q++) {
       const land = [0, 1, 2, 3].filter((k) => grid.terrain[grid.quads[q * 4 + k]!] === LAND);
       if (land.length < 4) for (let k = 0; k < 4; k++) this.coastal_[grid.quads[q * 4 + k]!] = 1;
@@ -72,7 +77,15 @@ export class Occupancy {
   }
   /** Can a house stack stand here: land, or the shallows. */
   private houseSite(v: number): boolean {
-    return this.buildable(v) || this.shallow(v);
+    return (this.buildable(v) || this.shallow(v)) && !this.pier_[v];
+  }
+  /** Is v a pier vertex? */
+  hasPier(v: number): boolean {
+    return this.pier_[v] === 1;
+  }
+  /** A pier can go on a shallow vertex, or on a land vertex that touches the water (where it joins the shore), if nothing else stands there. */
+  private pierSite(v: number): boolean {
+    return !this.pier_[v] && this.floors_[v] === 0 && !this.road_[v] && !this.river_[v] && (this.shallow(v) || (this.buildable(v) && this.coastal_[v] === 1));
   }
   /** Was the content of v placed by the generator (and not edited since)? */
   isGenerated(v: number): boolean {
@@ -125,8 +138,8 @@ export class Occupancy {
 
   /** Ground-slot state of a vertex. */
   ground(v: number): number {
-    if (this.grid.terrain[v] !== LAND) return this.floors_[v]! > 0 ? STILT : SEA;
-    return this.floors_[v]! > 0 ? HOUSE : this.road_[v] ? (this.river_[v] ? BRIDGE : ROAD) : this.river_[v] ? RIVER : EMPTY;
+    if (this.grid.terrain[v] !== LAND) return this.floors_[v]! > 0 ? STILT : this.pier_[v] ? PIER : SEA;
+    return this.floors_[v]! > 0 ? HOUSE : this.road_[v] ? (this.river_[v] ? BRIDGE : ROAD) : this.river_[v] ? RIVER : this.pier_[v] ? PIER : EMPTY;
   }
 
   /**
@@ -167,15 +180,16 @@ export class Occupancy {
   }
 
   /** Would adding `kind` at v succeed? (The hover glow shows only for edits that can happen.) */
-  canAdd(v: number, kind: 'house' | 'road' | 'river'): boolean {
+  canAdd(v: number, kind: 'house' | 'road' | 'river' | 'pier'): boolean {
+    if (kind === 'pier') return this.pierSite(v);
     if (kind === 'house') return this.houseSite(v) && !this.river_[v] && this.floors_[v]! < this.maxFloors;
     if (!this.buildable(v)) return false;
-    if (kind === 'road') return this.floors_[v] === 0 && !this.road_[v];
-    return this.floors_[v] === 0 && !this.river_[v] && !this.coastal_[v];
+    if (kind === 'road') return this.floors_[v] === 0 && !this.road_[v] && !this.pier_[v];
+    return this.floors_[v] === 0 && !this.river_[v] && !this.coastal_[v] && !this.pier_[v];
   }
 
   addRoad(v: number): boolean {
-    if (!this.buildable(v) || this.floors_[v]! > 0 || this.road_[v]) return false;
+    if (!this.buildable(v) || this.floors_[v]! > 0 || this.road_[v] || this.pier_[v]) return false;
     this.road_[v] = 1;
     this.mark(v);
     return true;
@@ -183,8 +197,15 @@ export class Occupancy {
 
   /** Water on an empty or road vertex (a road becomes a bridge). Never under a house. */
   addRiver(v: number): boolean {
-    if (!this.buildable(v) || this.coastal_[v] || this.floors_[v]! > 0 || this.river_[v]) return false;
+    if (!this.buildable(v) || this.coastal_[v] || this.floors_[v]! > 0 || this.river_[v] || this.pier_[v]) return false;
     this.river_[v] = 1;
+    this.mark(v);
+    return true;
+  }
+
+  addPier(v: number): boolean {
+    if (!this.pierSite(v)) return false;
+    this.pier_[v] = 1;
     this.mark(v);
     return true;
   }
@@ -195,6 +216,7 @@ export class Occupancy {
       do { this.clearLevel(v, --this.floors_[v]!); this.gap_[v]! &= ~(1 << this.floors_[v]!); } while (this.floors_[v]! > 0 && this.isGap(v, this.floors_[v]! - 1));
     } else if (this.road_[v]) this.road_[v] = 0;
     else if (this.river_[v]) this.river_[v] = 0;
+    else if (this.pier_[v]) this.pier_[v] = 0;
     else return false;
     this.mark(v);
     return true;

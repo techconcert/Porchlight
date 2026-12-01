@@ -2,6 +2,7 @@ import { BufferGeometry, Color, DataTexture, Float32BufferAttribute, Group, Near
 import type { Grid } from '../grid/grid';
 import { SEA, type Occupancy } from '../grid/occupancy';
 import { buildingTemplate, groundTemplate, SLOT, type Template } from '../modules/build';
+import type { PierOpts } from '../modules/pier';
 import { groundCode, pickGround, pickModule, type Pick, type States } from '../modules/select';
 import { ownsOutline, stiltTemplate } from '../modules/stilts';
 import { hash } from '../grid/rng';
@@ -27,7 +28,7 @@ const rgb = (hex: number) => new Color(hex).toArray() as [number, number, number
 const FIXED: Record<number, [number, number, number]> = {
   [SLOT.TRIM]: rgb(PALETTE.trim), [SLOT.GLASS]: rgb(PALETTE.glass), [SLOT.SHOPGLASS]: rgb(PALETTE.glass), [SLOT.AWNING]: rgb(PALETTE.awning), [SLOT.DOOR]: rgb(PALETTE.door),
   [SLOT.SHUTTER]: rgb(PALETTE.shutter), [SLOT.TIMBER]: rgb(PALETTE.timber), [SLOT.IRON]: rgb(PALETTE.iron), [SLOT.STEP]: rgb(PALETTE.stone), [SLOT.STONE]: rgb(PALETTE.stone), [SLOT.CHIMNEY]: rgb(PALETTE.chimney), [SLOT.ROAD]: rgb(PALETTE.road),
-  [SLOT.GARAGE]: rgb(PALETTE.garage), [SLOT.RIB]: rgb(PALETTE.rib), [SLOT.SIDEWALK]: rgb(PALETTE.sidewalk), [SLOT.CURB]: rgb(PALETTE.curb), [SLOT.LINE]: rgb(PALETTE.line), [SLOT.WATER]: rgb(PALETTE.water), [SLOT.LEAF]: rgb(PALETTE.leaf), [SLOT.RAIL]: rgb(PALETTE.iron), [SLOT.BLOOM]: rgb(0xf08aa8), [SLOT.LAMP]: rgb(0xffcf80), [SLOT.DARK]: rgb(PALETTE.beam),
+  [SLOT.GARAGE]: rgb(PALETTE.garage), [SLOT.RIB]: rgb(PALETTE.rib), [SLOT.SIDEWALK]: rgb(PALETTE.sidewalk), [SLOT.CURB]: rgb(PALETTE.curb), [SLOT.LINE]: rgb(PALETTE.line), [SLOT.WATER]: rgb(PALETTE.water), [SLOT.LEAF]: rgb(PALETTE.leaf), [SLOT.RAIL]: rgb(PALETTE.iron), [SLOT.BLOOM]: rgb(0xf08aa8), [SLOT.LAMP]: rgb(0xffcf80), [SLOT.DARK]: rgb(PALETTE.beam), [SLOT.PLANK]: rgb(PALETTE.plank),
 };
 
 const tmp = new Color();
@@ -315,7 +316,7 @@ export class Town {
     for (const [v, sg] of sigs) if (this.roofSigs.get(v) !== sg) for (const q of grid.vertexQuads[v]!) this.markDirty(q);
     for (const v of this.roofSigs.keys()) if (!sigs.has(v)) for (const q of grid.vertexQuads[v]!) this.markDirty(q);
     this.roofSigs = sigs;
-    for (const b of buildings) if (b.door) doors.set(b.door.q * this.slots + 1, b.door.v * V + b.door.n);
+    for (const b of buildings) if (b.door) doors.set(b.door.q * this.slots + 1 + (b.door.level ?? 0), b.door.v * V + b.door.n);
     const diff = (a: Map<number, number>, b: Map<number, number>) => {
       for (const [key, val] of a) if (b.get(key) !== val) this.markDirty(Math.floor(key / this.slots));
     };
@@ -438,6 +439,33 @@ export class Town {
     });
   }
 
+  /** Key and maker of the ground template of quad q (`pick`, `vid`: its canonical pick and the vertices in canonical order). */
+  private groundSpec(q: number, pick: Pick, vid: number[], tier = 0): { key: string; make: () => Template } {
+    const { occ } = this;
+    // Dashed centre line on edges between two road vertices that have exactly two road neighbours each.
+    const plain = (v: number) => this.vertexNeighbors[v]!.filter((n) => occ.hasRoad(n)).length === 2;
+    let lines = 0;
+    for (let i = 0; i < 4; i++) {
+      const u = vid[i]!, w = vid[(i + 1) % 4]!;
+      if (occ.hasRoad(u) && occ.hasRoad(w) && plain(u) && plain(w)) lines |= 1 << i;
+    }
+    const ga = this.armOf(this.garages.get(q * this.slots + 1), vid), apron = ga < 0 ? 0 : 1 << ga;
+    let pier: PierOpts | undefined, pk = '';
+    if (vid.some((v) => occ.hasPier(v))) {
+      // Deck edges (pier to pier, or pier to a land road: the shore joint); a pier that connects to at most one thing is an end, drawn by the first quad of its vertex; its detail is a lantern or a bollard by hash.
+      const link = (v: number, n: number) => occ.hasPier(v) && (occ.hasPier(n) || occ.isLandRoad(n));
+      let edges = 0, ends = 0, endVar = 0;
+      for (let i = 0; i < 4; i++) { const u = vid[i]!, w = vid[(i + 1) % 4]!; if (link(u, w) || link(w, u)) edges |= 1 << i; }
+      vid.forEach((v, k) => {
+        if (!occ.hasPier(v) || this.grid.vertexQuads[v]![0] !== q) return;
+        if (this.vertexNeighbors[v]!.filter((n) => link(v, n)).length <= 1) { ends |= 1 << k; if (hash(v, 61) % 2) endVar |= 1 << k; }
+      });
+      pier = { edges, ends, endVar, seed: hash(q, 5) % 16, lod: tier === 2 };
+      pk = `:p${edges}.${ends}.${endVar}.${pier.seed}.${tier === 2 ? 1 : 0}`;
+    }
+    return { key: `g${pick.kind}:${lines}:${apron}${pk}`, make: () => groundTemplate(pick.canon, lines, apron, pier) };
+  }
+
   /** Append the geometry of one cell. Returns false if the cell is empty. */
   /** `tier`: 0 full detail, 1 mid, 2 far (the light copy). */
   private appendCell(q: number, slot: number, g: Geo, tier = 0): boolean {
@@ -452,18 +480,9 @@ export class Town {
     const cell = q * this.slots + slot;
     let key: string, make: () => Template;
     if (slot === 0) {
-      // Dashed centre line on edges between two road vertices that have exactly two road neighbours each.
-      const plain = (v: number) => this.vertexNeighbors[v]!.filter((n) => this.occ.hasRoad(n)).length === 2;
-      let lines = 0;
-      for (let i = 0; i < 4; i++) {
-        const u = vid[i]!, w = vid[(i + 1) % 4]!;
-        if (this.occ.hasRoad(u) && this.occ.hasRoad(w) && plain(u) && plain(w)) lines |= 1 << i;
-      }
-      const ga = this.armOf(this.garages.get(q * this.slots + 1), vid), apron = ga < 0 ? 0 : 1 << ga;
-      key = `g${pick.kind}:${lines}:${apron}`;
-      make = () => groundTemplate(pick.canon, lines, apron);
+      ({ key, make } = this.groundSpec(q, pick, vid, tier));
     } else {
-      const doorArm = this.armOf(this.doors.get(cell), vid), garageArm = this.armOf(this.garages.get(cell), vid);
+      const doorArm = this.armOf(this.doors.get(cell), vid), stair = doorArm >= 0 && slot > 1, garageArm = this.armOf(this.garages.get(cell), vid);
       let chimney = -1, finial = -1, chimMode = 0, chimSide = 0;
       const cv = this.chimneys.get(cell);
       if (cv !== undefined) {
@@ -507,14 +526,14 @@ export class Town {
       }
       const cv2 = this.cupolas.get(cell);
       if (cv2 !== undefined) cupola = vid.indexOf(cv2);
-      if (doorArm >= 0) { const own = pick.canon[doorArm] === 2 ? doorArm : (doorArm + 1) % 4; porch = this.roofs_.roof(vid[own]!).porch && !((work >> own) & 1); }
+      if (doorArm >= 0) { const own = pick.canon[doorArm] === 2 ? doorArm : (doorArm + 1) % 4; porch = this.roofs_.roof(vid[own]!).porch && !((work >> own) & 1) && !stair; }
       // Tower walls get a stone band at the top of every second floor, except the top floor: the band is as tall as the wall and would poke through the eave of the roof above it.
       const bands = level % 2 === 1 ? vid.reduce((m, v, k) => m | (pick.canon[k] === 2 && this.occ.floors(v) > level + 1 && this.roofs_.roof(v).kind === 'cone' ? 1 << k : 0), 0) : 0;
       const towerWalls = vid.reduce((m, v, k) => m | (pick.canon[k] === 2 && this.roofs_.roof(v).kind === 'cone' ? 1 << k : 0), 0);
       if (chimney >= 0 && chimMode === 1) { const pv = this.roofs_.roof(vid[chimney]!).party; chimSide = pv.includes(vid[(chimney + 1) % 4]!) ? 0 : 1; }
       if (chimney >= 0 && chimMode === 2) chimSide = (gable >> chimney) & 1 ? 0 : 1;
-      key = `b${pick.kind}:${variant}:${doorArm}:${garageArm}:${blind}:${chimney}:${ground ? 1 : 0}:${work}:${seed}:${gable}:${terr}:${valley}:${shoulder}:${tower}:${finial}:${bands}:${towerWalls}:${chimMode}:${chimSide}:${rise.join(',')}:${shingle.join('')}:${prof}:${bell}:${half}:${wide}:${cupola}:${dormerP}:${porch ? 1 : 0}:${gw}:${wet}:${tier}`;
-      make = () => buildingTemplate(pick.canon, variant, { doorArm, garageArm, blind, chimney, ground, work, seed, gable, terr, valley, shoulder, tower, finial, bands, towerWalls, chimMode, chimSide, rise, shingle, lod: tier === 2, mid: tier === 1, prof, bell, half, wide, cupola, dormerP, porch, gw, wet });
+      key = `b${pick.kind}:${variant}:${doorArm}:${garageArm}:${blind}:${chimney}:${ground ? 1 : 0}:${work}:${seed}:${gable}:${terr}:${valley}:${shoulder}:${tower}:${finial}:${bands}:${towerWalls}:${chimMode}:${chimSide}:${rise.join(',')}:${shingle.join('')}:${prof}:${bell}:${half}:${wide}:${cupola}:${dormerP}:${porch ? 1 : 0}:${gw}:${wet}:${stair ? 1 : 0}:${tier}`;
+      make = () => buildingTemplate(pick.canon, variant, { doorArm, garageArm, blind, chimney, ground, work, seed, gable, terr, valley, shoulder, tower, finial, bands, towerWalls, chimMode, chimSide, rise, shingle, lod: tier === 2, mid: tier === 1, prof, bell, half, wide, cupola, dormerP, porch, gw, wet, stair });
     }
     return this.place(key, make, q, slot, pick, vid, g);
   }
@@ -550,17 +569,26 @@ export class Town {
     return any;
   }
 
-  /** World position of the base of every stilt post (tests): the centre of the post at its foot height; `wet` for a post that runs down to the seabed. */
-  stiltFeet(): { x: number; y: number; top: number; z: number; q: number; level: number; wet: boolean }[] {
-    const out: { x: number; y: number; top: number; z: number; q: number; level: number; wet: boolean }[] = [], gp = this.grid.positions;
-    for (let q = 0; q < this.grid.quadCount; q++) for (let slot = 1; slot < this.slots - 1; slot++) {
-      for (const s of this.stiltSpecs(q, slot, 0)) {
-        let tpl = this.cache.get(s.key);
-        if (!tpl) { tpl = s.make(); this.cache.set(s.key, tpl); }
-        for (const p of tpl.posts ?? []) {
-          const w = [(1 - p.x) * (1 - p.y), p.x * (1 - p.y), p.x * p.y, (1 - p.x) * p.y];
-          out.push({ x: w.reduce((a, c, k) => a + c * gp[s.vid[k]! * 2]!, 0), y: (slot - 1 + p.z) * FLOOR_HEIGHT, top: (slot - 1 + (p.top ?? p.z)) * FLOOR_HEIGHT, z: -w.reduce((a, c, k) => a + c * gp[s.vid[k]! * 2 + 1]!, 0), q, level: slot - 1, wet: p.z < 0 });
-        }
+  /** Every post spec of a quad worth listing: the stilt frames of the ground storey and its gaps (slot >= 1), and the pier cell of the ground slot (slot 0). */
+  private postSpecs(q: number, tier: number): { slot: number; key: string; make: () => Template; vid: number[] }[] {
+    const out: { slot: number; key: string; make: () => Template; vid: number[] }[] = [], { quads } = this.grid;
+    for (let slot = 1; slot < this.slots - 1; slot++) for (const s of this.stiltSpecs(q, slot, tier)) out.push({ slot, key: s.key, make: s.make, vid: s.vid });
+    if ([0, 1, 2, 3].some((k) => this.occ.hasPier(quads[q * 4 + k]!))) {
+      const st = this.states(q, 0), pick = pickGround(st), vid = [0, 1, 2, 3].map((k) => quads[q * 4 + pick.perm[k]!]!), g = this.groundSpec(q, pick, vid, tier);
+      out.push({ slot: 0, key: g.key, make: g.make, vid });
+    }
+    return out;
+  }
+
+  /** World position of the base of every stilt and pier post (tests): the centre of the post at its foot height and the height of its top; `wet` for a post that runs down to the seabed. */
+  stiltFeet(): { x: number; y: number; top: number; z: number; q: number; level: number; wet: boolean; pier: boolean }[] {
+    const out: { x: number; y: number; top: number; z: number; q: number; level: number; wet: boolean; pier: boolean }[] = [], gp = this.grid.positions;
+    for (let q = 0; q < this.grid.quadCount; q++) for (const s of this.postSpecs(q, 0)) {
+      let tpl = this.cache.get(s.key);
+      if (!tpl) { tpl = s.make(); this.cache.set(s.key, tpl); }
+      for (const p of tpl.posts ?? []) {
+        const w = [(1 - p.x) * (1 - p.y), p.x * (1 - p.y), p.x * p.y, (1 - p.x) * p.y], base = s.slot === 0 ? 0 : s.slot - 1;
+        out.push({ x: w.reduce((a, c, k) => a + c * gp[s.vid[k]! * 2]!, 0), y: (base + p.z) * FLOOR_HEIGHT, top: (base + (p.top ?? p.z)) * FLOOR_HEIGHT, z: -w.reduce((a, c, k) => a + c * gp[s.vid[k]! * 2 + 1]!, 0), q, level: s.slot - 1, wet: p.z < 0, pier: s.slot === 0 });
       }
     }
     return out;
@@ -570,8 +598,8 @@ export class Town {
   wetPosts(): { x: number; z: number }[] {
     const out: { x: number; z: number }[] = [], gp = this.grid.positions;
     for (let q = 0; q < this.grid.quadCount; q++) {
-      if (![0, 1, 2, 3].some((k) => this.grid.terrain[this.grid.quads[q * 4 + k]!] !== LAND && this.occ.floors(this.grid.quads[q * 4 + k]!) > 0)) continue;
-      for (const s of this.stiltSpecs(q, 1, 2)) {
+      if (![0, 1, 2, 3].some((k) => { const v = this.grid.quads[q * 4 + k]!; return this.occ.hasPier(v) || (this.grid.terrain[v] !== LAND && this.occ.floors(v) > 0); })) continue;
+      for (const s of this.postSpecs(q, 0)) { // (tier 0: the post positions of the far copy differ a little on arcs)
         let tpl = this.cache.get(s.key);
         if (!tpl) { tpl = s.make(); this.cache.set(s.key, tpl); }
         for (const p of tpl.posts ?? []) {

@@ -173,6 +173,8 @@ export const PALETTE = {
   timber: 0xd99552,
   /** Dark timber of stilt frames (posts, beams, braces, soffits). */
   beam: 0x4a3224,
+  /** Weathered deck planks (piers, v3 #36). */
+  plank: 0xdcc08e,
   stone: 0x94adda,
   iron: 0x3c3a48,
   rib: 0xe8b774,

@@ -11,6 +11,8 @@ export interface Door {
   /** Grid-space position (halfway between the quad centre and the edge midpoint). */
   x: number;
   y: number;
+  /** Storey of the door: 0 on the ground, 1 for a stilt house over water (reached by a short stair down to the pier beside it). */
+  level?: number;
 }
 
 /** A garage door: a ground wall facing a road edge. Lane `from` -> `to` (road vertices) has the garage on its right, with `to` downstream. (ox, oy) points from the wall out to the street. */
@@ -85,11 +87,22 @@ export function deriveBuildings(grid: Grid, occ: Occupancy, nbrs: number[][]): {
         for (const n of [grid.quads[q * 4 + (k + 1) % 4]!, grid.quads[q * 4 + (k + 3) % 4]!]) if (occ.isLandRoad(n)) cands.push({ q, v, n, k });
       }
     }
+    // A stilt house over water has its first floor at level 1, so its door (at that floor line, with a short stair down) may face a pier vertex: the only walkable surface beside it.
+    const stiltCands: { q: number; v: number; n: number; k: number }[] = [];
+    for (const c of cells) {
+      const v = c % V;
+      if (c < V || c >= 2 * V || !occ.stilted(v, 0)) continue;
+      for (const q of grid.vertexQuads[v]!) {
+        const k = [0, 1, 2, 3].find((i) => grid.quads[q * 4 + i] === v)!;
+        for (const n of [grid.quads[q * 4 + (k + 1) % 4]!, grid.quads[q * 4 + (k + 3) % 4]!]) if (occ.hasPier(n)) stiltCands.push({ q, v, n, k });
+      }
+    }
     const spot = ({ q, v, n }: { q: number; v: number; n: number }): Door => {
       const cx = [0, 1, 2, 3].reduce((a, i) => a + P[grid.quads[q * 4 + i]! * 2]! / 4, 0), cy = [0, 1, 2, 3].reduce((a, i) => a + P[grid.quads[q * 4 + i]! * 2 + 1]! / 4, 0);
       return { q, v, n, x: (cx + (P[v * 2]! + P[n * 2]!) / 2) / 2, y: (cy + (P[v * 2 + 1]! + P[n * 2 + 1]!) / 2) / 2 };
     };
     for (const c of cands) { const score = hash(c.q * 8 + c.k, c.n); if (score < best) { best = score; door = spot(c); } }
+    if (!door) for (const c of stiltCands) { const score = hash(c.q * 8 + c.k, c.n); if (score < best) { best = score; door = { ...spot(c), level: 1 }; } }
     if (home) for (const c of cands) {
       const x = grid.quads[c.q * 4 + (c.k + 2) % 4]!;
       if (!occ.isLandRoad(x) || (door!.q === c.q && door!.v === c.v && door!.n === c.n)) continue;

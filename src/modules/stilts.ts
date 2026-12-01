@@ -23,7 +23,7 @@ const FH = FLOOR_HEIGHT, POST_OFF = 0.3, POST_R = 0.075, FOOT_R = 0.105, FOOT_H 
 const DARK = SLOT.DARK, ZG0 = FH - RIM_H - GIRDER_H, ZGC = ZG0 + GIRDER_H / 2;
 
 /** Upright rounded-square post at (cx, cy) (a superellipse of exponent 4, `n` segments per quarter, smooth normals), tapering a little to the top. */
-function post(K: Kit, cx: number, cy: number, z0: number, z1: number, r0: number, r1: number, slot: number, n: number): void {
+export function post(K: Kit, cx: number, cy: number, z0: number, z1: number, r0: number, r1: number, slot: number, n: number): void {
   const u = (i: number): [number, number] => { const th = (Math.PI / 2) * (i / n), c = Math.cos(th), s = Math.sin(th); return [Math.sqrt(c), Math.sqrt(s)]; }; // |x|^4 + |y|^4 = 1 in the first quadrant
   const SG: [number, number][] = [[1, 1], [-1, 1], [-1, -1], [1, -1]];
   for (let qd = 0; qd < 4; qd++) {
@@ -38,7 +38,7 @@ function post(K: Kit, cx: number, cy: number, z0: number, z1: number, r0: number
 }
 
 /** Bar from A to B with a chamfered rectangular section (w across horizontally, h across vertically): beams and braces. Ends are left open (they butt into posts, beams and walls). */
-function bar(K: Kit, A: V3, B: V3, w: number, h: number, slot: number, shade = 1, sides = 8): void {
+export function bar(K: Kit, A: V3, B: V3, w: number, h: number, slot: number, shade = 1, sides = 8): void {
   const d = norm(sub(B, A));
   let sd = cross(d, [0, 0, 1]);
   sd = Math.hypot(...sd) < 1e-3 ? [1, 0, 0] : norm(sd);

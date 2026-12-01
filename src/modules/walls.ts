@@ -1,6 +1,8 @@
 import { DOOR_H, DOOR_W, FLOOR_HEIGHT, GARAGE_H, GARAGE_W, QUAD, WINDOW_H, WINDOW_SILL, WINDOW_W } from '../config';
 import { C, Frame, Kit, mid, norm, P, rnd, SLOT, type NV, type V3 } from './kit';
 import { rollV2 } from './roof2';
+import { DECK_Z } from './pier';
+import { bar } from './stilts';
 
 /** What a wall carries: windows, the front door, or a garage door. `blind` walls (facing another building) get no opening at all. */
 export type Opening = 'window' | 'door' | 'garage' | 'blind';
@@ -46,7 +48,7 @@ export function dome(K: Kit, centre: V3, T: V3, N: V3, ra: number, rz: number, h
   for (let i = 0; i < ns; i++) K.tri(ring[i]!, ring[(i + 1) % ns]!, apex, slot, N, sh[i]!, sh[(i + 1) % ns]!, a1, [nr[i]!, nr[(i + 1) % ns]!, N as NV]);
 }
 
-export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; variant: number; kind: Opening; ground: boolean; shop: boolean; lod: boolean; seed: number; post: CornerPost; flush?: boolean; band?: boolean; porch?: boolean; /** The neighbour across this wall is water: no contact-shade skirt (it would hang over the bank). */ wet?: boolean; /** Tower wall: window columns per face (stage 5 places them; 0 = not a tower). */ cols?: number }): void {
+export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; variant: number; kind: Opening; ground: boolean; shop: boolean; lod: boolean; seed: number; post: CornerPost; flush?: boolean; band?: boolean; porch?: boolean; /** The neighbour across this wall is water: no contact-shade skirt (it would hang over the bank). */ wet?: boolean; /** Tower wall: window columns per face (stage 5 places them; 0 = not a tower). */ cols?: number; /** A door above the ground: a stair of plank treads on two dark stringers runs down from its sill to the pier deck. */ stair?: boolean }): void {
   const { arm, owner, other, variant, kind, ground, shop, lod, seed, post } = a;
   const flush = a.flush ?? post !== 'none';
   const M = mid(arm);
@@ -326,6 +328,12 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
 
   if (near && kind === 'door' && op && a.porch) porchV2(K, Pt, N3, U3, (op.a1 + op.a2) / 2, SLOT.ROOF + owner, SLOT.WALL + owner, swp);
 
+  // A door above the ground (a stilt house): a short stair of plank treads on two dark stringers runs outward and down from the sill to the pier deck, level with the sidewalk.
+  if (a.stair && kind === 'door') {
+    const N = lod ? 3 : 6, rise = (FH - DECK_Z) / N, run = 0.84, tread = run / N, hw = DOOR_W / 2 + 0.07;
+    for (let i = 0; i < N; i++) bx(ac - hw, ac + hw, 0.01 + i * tread, 0.01 + (i + 1) * tread + 0.01, -rise * (i + 1) - 0.045, -rise * (i + 1), SLOT.PLANK, 1, '');
+    if (!lod) for (const e of [ac - hw + 0.025, ac + hw - 0.025]) bar(K, F.at(e, sg * 0.01, -0.07), F.at(e, sg * (run + 0.03), -(FH - DECK_Z) - 0.07), 0.045, 0.1, SLOT.DARK, 1, 8);
+  }
   // Contact shade on the ground beside the wall.
   if (ground && !a.wet) K.quad(Pt(0, 0, 0.03 * FH), Pt(LM, 0, 0.03 * FH), Pt(LM, 0.13 * QUAD, 0.02 * FH), Pt(0, 0.13 * QUAD, 0.02 * FH), SLOT.SKIRT, UP);
 }

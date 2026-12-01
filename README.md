@@ -19,6 +19,7 @@ A small, cozy web town-builder. Click or tap to build; Wave Function Collapse-st
 - Houses and shops that stack up to 10 storeys (`MAX_FLOORS` in `src/config.ts`), with a roof variety that includes hub roofs (star, bell, lantern, courtyard garden, crossing gables).
 - Roads with cars (drive on the right, stop and yield at intersections, park in marked bays or garages) and pedestrians who walk the sidewalks and cross at zebra crossings.
 - Rivers and lakes, with bridges to cross them.
+- Houses on timber stilts in the turquoise shallows, and piers (Pier tool): plank boardwalks on posts with a rail, for pedestrians. A pier joins a road's sidewalk flush, and a stilt house beside a pier gets a door with a short stair down to it.
 - Trees you can plant, home gardens, and courtyard gardens where buildings enclose open ground.
 - Wildlife: birds, ducks and fish. Residents sometimes step out onto terraces and into gardens.
 - A short day and night cycle.
@@ -37,7 +38,7 @@ npm run build        # typecheck, then production build to dist/
 ## Controls
 | Input | Action |
 |---|---|
-| Toolbar or number keys | House (1), Shop (2), Road (3), River (4), Tree (5), Paint (6), Demolish (X, Backspace or Delete) |
+| Toolbar or number keys | House (1), Shop (2), Road (3), Pier (4), River (5), Tree (6), Paint (7), Demolish (X, Backspace or Delete) |
 | Click or tap | Build with the current tool on the hovered vertex. Demolish removes the storey, road, river or planted tree there |
 | Right-click or long-press | Remove, whatever the tool |
 | Hover (touch: finger down) | A soft glow previews the change: warm for building, red for Demolish |

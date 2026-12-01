@@ -12,7 +12,7 @@ const SC = 0.5 - SIDEWALK_W / 2;
 export interface WalkGraph extends Graph {
   /** Door node per building id; absent when the door does not open onto a road. */
   doors: Map<number, number>;
-  /** Nodes below this index are sidewalk nodes; the rest are doors. */
+  /** Nodes below this index are sidewalk and pier nodes; the rest are doors. */
   sidewalk: number;
 }
 
@@ -68,6 +68,16 @@ export function buildWalkGraph(grid: Grid, occ: Occupancy, nbrs: number[][], bui
       if (!occ.hasRoad(w) || occ.isBridge(v) || occ.isBridge(w)) continue; // no zebra on a deck or its ramp leg
       const [q1, q2] = edgeQuads(grid, v, w);
       if (q2 !== undefined && key.has(`c${q1}`) && key.has(`c${q2}`)) both(centre(q1!), centre(q2), true);
+    }
+  }
+  // Piers (v3 #36): one node per pier vertex, an edge per pier-to-pier grid edge, and a link to the sidewalk node of the edge toward every land road beside a pier (the shore joint, deck flush with the sidewalk).
+  // Pedestrians only: the road graph never sees a pier.
+  for (let v = 0; v < grid.vertexCount; v++) {
+    if (!occ.hasPier(v)) continue;
+    const p = get(`p${v}`, P[v * 2]!, P[v * 2 + 1]!);
+    for (const n of nbrs[v]!) {
+      if (occ.hasPier(n)) { if (n > v) both(p, get(`p${n}`, P[n * 2]!, P[n * 2 + 1]!)); }
+      else if (occ.isLandRoad(n)) both(p, mid(n, v));
     }
   }
   const sidewalkNodes = g.sidewalk = g.x.length;

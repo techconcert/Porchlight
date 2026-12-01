@@ -133,10 +133,10 @@ function refreshHover() {
   if (toolbar.tool === 'paint') return view.setHover(f > 0 ? hovered : -1, 0, f * FLOOR_HEIGHT); // the whole stack glows: paint takes the building
   if (toolbar.tool === 'tree') return view.setHover(treeAt(hovered) ? hovered : -1, 0, 0.12); // warm where a tree can go, nothing where it cannot
   if (toolbar.tool === 'demolish' && w.planted.has(hovered)) return view.setHover(hovered, 0, 0.12);
-  if (toolbar.tool !== 'demolish' && !occ.canAdd(hovered, toolbar.tool === 'road' || toolbar.tool === 'river' ? toolbar.tool : 'house')) return view.setHover(-1, 0);
+  if (toolbar.tool !== 'demolish' && !occ.canAdd(hovered, toolbar.tool === 'road' || toolbar.tool === 'river' || toolbar.tool === 'pier' ? toolbar.tool : 'house')) return view.setHover(-1, 0);
   if (toolbar.tool === 'demolish' && f === 0 && (occ.ground(hovered) === 0 || occ.ground(hovered) === SEA)) return view.setHover(-1, 0);
   // The floor (with its roof) that will change: the one a build adds, the storey under the cursor for a demolish (with the roof if it is the top one); a flat tile for roads, rivers and ground.
-  const flat = toolbar.tool === 'road' || toolbar.tool === 'river' || (toolbar.tool === 'demolish' && f === 0);
+  const flat = toolbar.tool === 'road' || toolbar.tool === 'river' || toolbar.tool === 'pier' || (toolbar.tool === 'demolish' && f === 0);
   const top = toolbar.tool === 'demolish' ? storey(hovered) + 1 : f + 1;
   if (flat) view.setHover(hovered, 0, 0.12);
   else view.setHover(hovered, (top - 1) * FLOOR_HEIGHT, (top + (toolbar.tool === 'demolish' && top === f ? ROOF_RISE : 0)) * FLOOR_HEIGHT);
@@ -183,7 +183,7 @@ attachPointer({
       }
       return refreshHover();
     }
-    if (w.town.edit(v, 'add', () => (tool === 'road' ? occ.addRoad(v) : tool === 'river' ? occ.addRiver(v) : addFloor(v, tool === 'shop')), performance.now())) scatter(v);
+    if (w.town.edit(v, 'add', () => (tool === 'road' ? occ.addRoad(v) : tool === 'river' ? occ.addRiver(v) : tool === 'pier' ? occ.addPier(v) : addFloor(v, tool === 'shop')), performance.now())) scatter(v);
     refreshHover();
   },
   onRemove: remove,

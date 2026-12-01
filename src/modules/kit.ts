@@ -212,6 +212,8 @@ export const SLOT = {
   LAMP: 31,
   /** Dark timber frame under a raised floor (stilts). */
   DARK: 32,
+  /** Light weathered deck planks of a pier and the steps down to it. */
+  PLANK: 33,
 } as const;
 
 /** Canonical cell corners (counter-clockwise), cell centre, and edge midpoints. */

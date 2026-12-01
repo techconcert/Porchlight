@@ -6,6 +6,7 @@ import { C, Kit, mid, P, rnd, SLOT, Tris, type Template, type V3 } from './kit';
 import { roofCorner, type CellMarks } from './roof';
 import { isRiver, isRoad, liftAt, waterLayer } from './ground';
 import { FADE_BUILDING, FADE_GROUND, ROUND_R, roundCorner, roundQuadrant } from './round';
+import { pierLayer, type PierOpts } from './pier';
 import { chimney, wallArm, type CornerPost, type Opening } from './walls';
 
 /**
@@ -45,6 +46,8 @@ export interface BuildingOpts {
   seed?: number;
   /** Bit k: canonical corner k is water at ground level (a wall facing it gets no skirt over the bank). */
   wet?: number;
+  /** The door (if any) is above the ground (a stilt house): a short stair runs down from it to the pier beside the wall. */
+  stair?: boolean;
   /** Roof gable ends (see `RoofCtx.gable`). */
   gable?: number;
   /** Gable windows (see `RoofCtx.gw`). */
@@ -92,7 +95,7 @@ export function buildingTemplate(c: States, variant: number, o: BuildingOpts = {
     // One post per junction: a corner post where two walls turn; on a straight run the lower-numbered of the two arms owns it.
     const prev = isWall((i + 3) % 4);
     const post: CornerPost = allWalls ? (i === 0 ? 'full' : 'none') : next ? 'full' : opp && i < 2 ? 'full' : 'none';
-    wallArm(K, { arm: i, owner, other, variant, kind: kind(i), ground, shop: shop(owner), lod, seed, post, flush: next || prev || opp, band: (((o.bands ?? 0) >> owner) & 1) === 1, porch: !!o.porch, wet: (((o.wet ?? 0) >> other) & 1) === 1, cols: (((o.towerWalls ?? 0) >> owner) & 1) === 1 ? TOWER_WINDOW_COLS : 0 });
+    wallArm(K, { arm: i, owner, other, variant, kind: kind(i), ground, shop: shop(owner), lod, seed, post, flush: next || prev || opp, band: (((o.bands ?? 0) >> owner) & 1) === 1, porch: !!o.porch, wet: (((o.wet ?? 0) >> other) & 1) === 1, cols: (((o.towerWalls ?? 0) >> owner) & 1) === 1 ? TOWER_WINDOW_COLS : 0, stair: !!o.stair });
   }
   const chimMode = o.chimMode ?? 0;
   const chimneyAt = (k: number) => k === chimneyK && c[k] === 1 && !((terr >> k) & 1) && (chimMode > 0 || c[(k + 1) % 4] === 0 || c[(k + 3) % 4] === 0);
@@ -181,7 +184,7 @@ const APRON: [number, number] = [1 - 2 * (0.25 + cw(GARAGE_W) / 2) - 0.03, 1 - 2
  * `lines` bit i marks canonical edge i (corner i to i+1) as carrying a dashed centre line.
  * `apron` bit i: a garage door on arm i, so the sidewalk strip beside it dips to the asphalt (a dropped curb).
  */
-export function groundTemplate(states: States, lines = 0, apron = 0): Template {
+export function groundTemplate(states: States, lines = 0, apron = 0, pier?: PierOpts): Template {
   const T = new Tris();
   // A stilt house in the shallows (state 6) is a house to the paving beside it: same sidewalk, same rounded outline. Its own foundation is the building layer's (modules/stilts.ts).
   const s = states.map((x) => (x === 6 ? 1 : x)) as unknown as States;
@@ -204,10 +207,11 @@ export function groundTemplate(states: States, lines = 0, apron = 0): Template {
     const neg = (v: V3): V3 => [-v[0], -v[1], -v[2]];
 
     const nA = s[(k + 1) % 4]!, nB = s[(k + 3) % 4]!, nD = s[(k + 2) % 4]!;
-    const strip = (n: number) => ({ z: n === 1 || bridge ? SIDEWALK_Z : CURB_Z, slot: n === 1 || bridge ? SLOT.SIDEWALK : SLOT.CURB });
+    const sw1 = (n: number) => n === 1 || n === 7; // (a pier beside a road: its sidewalk is the one beside a house, flush with the deck)
+    const strip = (n: number) => ({ z: sw1(n) || bridge ? SIDEWALK_Z : CURB_Z, slot: sw1(n) || bridge ? SLOT.SIDEWALK : SLOT.CURB });
     const a = !isRoad(nA) ? strip(nA) : null, b = !isRoad(nB) ? strip(nB) : null;
     // Land curb beside empty ground or water drops to the ground; a bridge has its own parapet and fascia instead.
-    const drops = (n: number) => !bridge && (n === 0 || n === 3 || n === 5);
+    const drops = (n: number) => !bridge && (n === 0 || n === 3 || n === 5 || n === 7);
     if (bridge) {
       // Deck underside: flat slab bottom under the whole quadrant.
       const zb = ROAD_Z - SLAB_T, lo = (u: number, t: number): V3 => { const [x, y] = xy(u, t); return [x, y, zb + lift(u, t)]; };
@@ -216,7 +220,7 @@ export function groundTemplate(states: States, lines = 0, apron = 0): Template {
     if (a && b) {
       // Outer side of a bend (or a dead end): the curb and sidewalk follow a quarter circle round the road vertex,
       // radius = half an edge (tangent to the straight curbs of the neighbouring quads at both edge midpoints).
-      const sw = nA === 1 || nB === 1 || bridge, z = sw ? SIDEWALK_Z : CURB_Z, slot = sw ? SLOT.SIDEWALK : SLOT.CURB;
+      const sw = sw1(nA) || sw1(nB) || bridge, z = sw ? SIDEWALK_Z : CURB_Z, slot = sw ? SLOT.SIDEWALK : SLOT.CURB;
       const rin = 1 - w, arc = (i: number, r: number, zz: number) => { const th = (Math.PI / 2) * (i / ARC_N); return pt(r * Math.cos(th), r * Math.sin(th), zz); };
       const radial = (i: number): V3 => { const th = (Math.PI / 2) * ((i + 0.5) / ARC_N); return [dS[0] * Math.cos(th) + dT[0] * Math.sin(th), dS[1] * Math.cos(th) + dT[1] * Math.sin(th), 0]; };
       // The strip beside each straight neighbour keeps its own height (sidewalk beside a house, curb beside empty ground or water), so the arc tapers from one to the other:
@@ -337,5 +341,8 @@ export function groundTemplate(states: States, lines = 0, apron = 0): Template {
     T.face([at(0.2, 0), at(0.8, 0), at(0.8, hw), at(0.2, hw)], SLOT.LINE, UP);
   }
   if (rounded) roundCorner(T, free[0]!, ROUND_R, 0.35, FADE_GROUND);
-  return T.done();
+  const posts = pier && states.includes(7) ? pierLayer(T, states, pier) : undefined;
+  const t = T.done();
+  if (posts) t.posts = posts;
+  return t;
 }

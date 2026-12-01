@@ -1,0 +1,12 @@
+- 18:16 start #36 piers: reading toolbar, walks, data, ground layer (about 10 min).
+- 18:24 code in: occupancy PIER, base 8, modules/pier.ts, ground cell opts, walls stair + stilt door level, walk graph pier nodes, toolbar key 4, README. Next: unit tests (pier.test.ts), then shots script (about 15 min).
+- 18:25 running piers.test.ts (about 1-2 min)
+- 18:27 piers tests green (8). Running e2e/v3-piers.mjs seed 1 shots (about 4-8 min software GL) to look at the first result.
+- 20:05 resumed after usage reset. Shots 1st pass look right (straight, bend, tee, cross, end, joint, house+door+stair). Fixing the walker shot (sim stepped by hand) and re-running shots+perf (about 8 min).
+- 20:08 walker hour wrapped, perf uses up to 400 piers; re-running (about 6 min)
+- 20:11 walker on pier found (shop jobs added). Running full shots+perf (about 7 min).
+- 20:14 far-copy lod for pier cells added (triangle cost). Re-running full shots+perf (about 8 min).
+- 20:16 adjusting house street and walker cameras; shots-only re-run (about 5 min).
+- 20:18 shots reviewed (walker descends the stair onto the pier, joint flush, house door). Running typecheck + full suite (about 3 min), then commit.
+- 20:24 full suite was slow behind another agent's uncommitted exploratory roofgap test; re-running with src/modules/roofgap.test.ts excluded (about 3-4 min).
+- 20:28 DONE: 256 pass in the full run (the one failure, roofs border test of another agent, timed out under load and passes alone, 14/14); typecheck clean. Committing.

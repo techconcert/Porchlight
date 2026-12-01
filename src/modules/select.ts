@@ -45,8 +45,8 @@ function table(base: number): Pick[] {
   });
 }
 const TABLE = table(3);
-/** Ground slot corner alphabet: 0 empty, 1 house, 2 road, 3 river, 4 bridge, 5 sea, 6 stilt house in the shallows. */
-export const GROUND_BASE = 7;
+/** Ground slot corner alphabet: 0 empty, 1 house, 2 road, 3 river, 4 bridge, 5 sea, 6 stilt house in the shallows, 7 pier. */
+export const GROUND_BASE = 8;
 const GROUND = table(GROUND_BASE);
 export const groundCode = (s: States) => s[0] + s[1] * GROUND_BASE + s[2] * GROUND_BASE ** 2 + s[3] * GROUND_BASE ** 3;
 export const groundStates = (c: number): States => [c % GROUND_BASE, Math.floor(c / GROUND_BASE) % GROUND_BASE, Math.floor(c / GROUND_BASE ** 2) % GROUND_BASE, Math.floor(c / GROUND_BASE ** 3)];
