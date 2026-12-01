@@ -5,9 +5,12 @@ const only = process.argv[2] ?? 'all';
 const f = await launch();
 const { page, wait, S, view, at } = f;
 const OUT = 'docs/screenshots/';
-await page.evaluate(() => { for (const el of document.body.children) if (el.tagName !== 'CANVAS' && el.id !== 'tools') el.style.display = 'none'; });
+await page.evaluate(() => { for (const el of document.body.children) if (el.tagName !== 'CANVAS') el.style.display = 'none'; });
 const shot = async (name, pos, target, hour = 11) => {
-  await at(hour); await view(pos, target); await wait(900);
+  await at(hour); await view(pos, target);
+  // The orbit controls pin the look-at height to the ground; pin it to the target's height instead so a bird or duck is centred.
+  await page.evaluate((ty) => { const { controls } = window.porchlight.view; Object.defineProperty(controls.target, 'y', { configurable: true, get: () => ty, set: () => {} }); controls.update(); }, target[1]);
+  await wait(900);
   await page.evaluate(() => window.porchlight.town.flush());
   await page.screenshot({ path: `${OUT}world-${name}.png` });
 };
@@ -71,23 +74,23 @@ if (only === 'wild' || only === 'all') {
   // Birds: one mid-flight if any, near others if possible.
   await sim(5);
   for (let i = 0; i < 40 && !(await page.evaluate(() => window.porchlight.wildlife.birds.some((b) => b.flying && b.z > 0.8))); i++) await sim(1.3);
-  // A bird in the open (far from any building), flying if one is.
-  const openSpot = (flying) => `(() => {
-    const { wildlife, grid, occ } = window.porchlight, P = grid.positions, built = [];
-    for (let v = 0; v < grid.vertexCount; v++) if (occ.ground(v) !== 0) built.push(v);
-    const gap = (b) => Math.min(...built.map((v) => Math.hypot(P[v * 2] - b.x, P[v * 2 + 1] - b.y)));
-    const c = wildlife.birds.filter((b) => (${flying} ? b.flying : !b.flying && b.z > 1)).map((b) => ({ b, g: gap(b) })).sort((x, y) => y.g - x.g)[0];
-    return c && { x: c.b.x, y: c.b.z, z: -c.b.y };
+  // A bird sitting on a roof apex or a tree top (the nearest to the first flying one if any), seen from the side so the ridge shows.
+  const perched = (prefix) => `(() => {
+    const { wildlife } = window.porchlight, c = wildlife.birds.filter((b) => !b.flying && b.z > 1 && b.spot && b.spot.key.startsWith('${prefix}'));
+    const fl = wildlife.birds.find((b) => b.flying), key = (b) => (fl ? Math.hypot(b.x - fl.x, b.y - fl.y) : 0);
+    const p = c.sort((a, b) => key(a) - key(b))[0];
+    return p && { x: p.x, y: p.z, z: -p.y };
   })()`;
-  await look('birds', 11, openSpot(true), [1.4, 2.6]);
-  // Ducks: the biggest group's centre, preferring one ashore.
-  await look('ducks', 11, () => { const d = window.porchlight.wildlife.ducks; if (!d.length) return null; const a = d.find((u) => u.ashore) ?? d[0]; return { x: a.x, y: a.z, z: -a.y }; }, [2.4, 1.2]);
+  await look('birds', 11, perched('r'), [2.2, 0.9]);
+  for (let i = 0; i < 60 && !(await page.evaluate(() => window.porchlight.wildlife.flocks.some((f) => f.every((u) => u.ashore)))); i++) await sim(2);
+  // Ducks: the group with the most ducks ashore (else the first), framed on its centre.
+  await look('ducks', 11, () => { const g = window.porchlight.wildlife.flocks.map((f) => ({ f, n: f.filter((u) => u.ashore).length })).sort((a, b) => b.n - a.n)[0]; if (!g) return null; const f = g.f, m = (k) => f.reduce((s, u) => s + u[k], 0) / f.length; return { x: m('x'), y: f[0].z + 0.05, z: -m('y') }; }, [1.9, 1.1]);
   // Fish: the most visible one, seen from above.
   for (let i = 0; i < 30 && !(await page.evaluate(() => window.porchlight.wildlife.fish.some((u) => u.alpha > 0.95))); i++) await sim(1);
   await look('fish', 11, () => { const f = [...window.porchlight.wildlife.fish].sort((a, b) => b.alpha - a.alpha)[0]; return f && { x: f.x, y: -0.14, z: -f.y }; }, [1.4, 2.0]);
   // Night: roosting birds under the lamps.
   await sim(60, 23);
-  await look('night', 22.8, openSpot(false), [1.6, 2.4]);
+  await look('night', 22.8, perched('r'), [2.0, 0.8]);
 }
 console.log('errors', f.errors);
 await f.close(); process.exit(0);

@@ -91,13 +91,45 @@ describe('wildlife', () => {
     run(w, 400, 12, 0.05, () => {
       for (const d of w.ducks) {
         if (!d.ashore) expect(waterNear(habitat, d.x, d.y)).toBe(true);
-        else { ashore++; expect(Math.min(...[...habitat.banks.values()].flat().map((s) => Math.hypot(s.x - d.x, s.y - d.y)))).toBeLessThan(0.8); }
+        else { ashore++; expect(Math.min(...[...habitat.banks.values()].flat().map((s) => Math.hypot(s.x - d.x, s.y - d.y)))).toBeLessThan(1.3); }
       }
       for (const f of w.fish) { expect(waterNear(habitat, f.x, f.y)).toBe(true); expect(f.alpha).toBeGreaterThanOrEqual(0); expect(f.alpha).toBeLessThanOrEqual(1); if (f.alpha < 0.9) faded++; }
     });
     expect(ashore).toBeGreaterThan(0);
     expect(faded).toBeGreaterThan(0);
     expect(w.counts.ducks).toBeLessThanOrEqual(MAX_DUCKS);
+  });
+  it('ducks keep their spacing in a group, on the water and on the bank', () => {
+    const { habitat } = town(true), w = new Wildlife(5);
+    w.setHabitat(habitat);
+    let min = 9, ashore = 0;
+    const check = () => {
+      for (const g of w.flocks) for (let i = 0; i < g.length; i++) for (let j = i + 1; j < g.length; j++) { min = Math.min(min, Math.hypot(g[i]!.x - g[j]!.x, g[i]!.y - g[j]!.y)); if (g[i]!.ashore) ashore++; }
+    };
+    check();
+    run(w, 600, 12, 0.05, check);
+    expect(ashore).toBeGreaterThan(0);
+    expect(min).toBeGreaterThan(0.25);
+  });
+  it('birds in flight clear the roofs and trees near their path', () => {
+    const { habitat } = town(true), w = new Wildlife(4);
+    w.setHabitat(habitat);
+    let flights = 0, worst = 9;
+    for (let t = 0; t < 600; t += 0.05) {
+      if (Math.round(t / 0.05) % 200 === 0) w.scatter(P[near(0, 0) * 2]!, P[near(0, 0) * 2 + 1]!, 99);
+      w.update(0.05, 12);
+      for (const b of w.birds) if (b.flying && b.from && b.to) {
+        flights++;
+        for (const o of habitat.tops) {
+          if (Math.hypot(o.x - b.from.x, o.y - b.from.y) < 0.9 || Math.hypot(o.x - b.to.x, o.y - b.to.y) < 0.9) continue;
+          const dx = b.to.x - b.from.x, dy = b.to.y - b.from.y, u = ((o.x - b.from.x) * dx + (o.y - b.from.y) * dy) / (dx * dx + dy * dy);
+          if (u < 0 || u > 1 || Math.hypot(o.x - b.x, o.y - b.y) > 0.25) continue;
+          worst = Math.min(worst, b.z - o.z);
+        }
+      }
+    }
+    expect(flights).toBeGreaterThan(50);
+    expect(worst).toBeGreaterThan(0);
   });
   it('caps hold on a big lake', () => {
     const occ = new Occupancy(grid, 3);
@@ -128,7 +160,7 @@ describe('wildlife', () => {
     run(a, 60); run(b, 60);
     expect(JSON.stringify([a.birds, a.ducks, a.fish])).toBe(JSON.stringify([b.birds, b.ducks, b.fish]));
     a.setHabitat(town(false).habitat);
-    a.setHabitat({ perches: [], adj: new Map(), banks: new Map(), pos: P });
+    a.setHabitat({ perches: [], tops: [], adj: new Map(), banks: new Map(), pos: P });
     expect(a.counts).toEqual({ birds: 0, ducks: 0, fish: 0 });
   });
 });

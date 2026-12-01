@@ -15,6 +15,8 @@ export interface Spot { key: string; x: number; y: number; z: number; v?: number
 export interface Habitat {
   /** Tree tops and roof apexes. */
   perches: Spot[];
+  /** Everything a flying bird must clear: every roof apex and tree top (x, y, z). */
+  tops: Spot[];
   /** Water vertices (a river vertex that is not a bridge) and their water neighbours. */
   adj: Map<number, number[]>;
   /** Ground spots on the bank beside each water vertex (meadow neighbours only). */
@@ -27,16 +29,30 @@ export interface Habitat {
 const BANK_T = 0.62;
 /** Roof kinds a bird may sit on the apex of (not a tower cone, not a half-height hall, never a deck). */
 const PERCH_ROOFS = new Set(['hip', 'gable', 'ridge', 'row']);
+/** A tower cone's finial stands this far above the cone tip (a bird sits on its bead, CONE_SEAT up). */
+const FINIAL = 0.23, CONE_SEAT = 0.16;
+/** A cupola stands this far above its apex; a bird never perches on a roof that has one. */
+const CUPOLA = 0.5;
+/** A flying bird rises to BIRD_LIFT above any roof apex or tree top within BIRD_CLEAR of its line (except within BIRD_ENDS of its own two perches); it reaches cruise height within BIRD_RAMP of the flight. */
+const BIRD_CLEAR = 0.8, BIRD_LIFT = 0.3, BIRD_RAMP = 0.3, BIRD_ENDS = 0.9;
 
 /** Perches on tree tops and roof apexes, the water graph and the banks. Pure function of the town. */
-export function buildHabitat(grid: Grid, occ: Occupancy, nbrs: number[][], props: PropSet, roofOf: (v: number) => { kind: string; rise: number } | null): Habitat {
-  const P = grid.positions, perches: Spot[] = [], adj = new Map<number, number[]>(), banks = new Map<number, Spot[]>();
-  for (const t of props.trees) perches.push({ key: 't' + t.v, x: t.x, y: t.y, z: (t.kind === 1 ? 1.55 : 1.62) * TREE_SIZES[t.size]! });
+export function buildHabitat(grid: Grid, occ: Occupancy, nbrs: number[][], props: PropSet, roofOf: (v: number) => { kind: string; rise: number; wide?: number; cupola?: boolean } | null): Habitat {
+  const P = grid.positions, perches: Spot[] = [], tops: Spot[] = [], adj = new Map<number, number[]>(), banks = new Map<number, Spot[]>();
+  for (const t of props.trees) { const z = (t.kind === 1 ? 1.55 : 1.62) * TREE_SIZES[t.size]!; perches.push({ key: 't' + t.v, x: t.x, y: t.y, z }); tops.push({ key: '', x: t.x, y: t.y, z }); }
   for (let v = 0; v < grid.vertexCount; v++) {
     const f = occ.floors(v);
-    if (f === 0 || nbrs[v]!.some((n) => occ.floors(n) > f)) continue;
-    const r = roofOf(v);
-    if (r && PERCH_ROOFS.has(r.kind)) perches.push({ key: 'r' + v, x: P[v * 2]!, y: P[v * 2 + 1]!, z: (f + ROOF_RISE * r.rise) * FLOOR_HEIGHT * 0.97 });
+    if (f === 0) continue;
+    const r = roofOf(v), x = P[v * 2]!, y = P[v * 2 + 1]!, apex = (f + ROOF_RISE * (r?.rise ?? 0)) * FLOOR_HEIGHT;
+    tops.push({ key: '', x, y, z: apex + (r?.kind === 'cone' ? FINIAL : r?.cupola ? CUPOLA : 0) });
+    if (!r || r.cupola || nbrs[v]!.some((n) => occ.floors(n) > f)) continue;
+    // A bird sits on what the eye reads as the top: the ridge point, the finial of a cone, or the middle of a hall's long ridge.
+    if (PERCH_ROOFS.has(r.kind)) perches.push({ key: 'r' + v, x, y, z: apex + 0.01 });
+    else if (r.kind === 'cone') perches.push({ key: 'r' + v, x, y, z: apex + CONE_SEAT });
+    else if (r.kind === 'hall' && r.wide !== undefined && r.wide > v) {
+      const w = roofOf(r.wide);
+      if (w) perches.push({ key: 'r' + v, x: (x + P[r.wide * 2]!) / 2, y: (y + P[r.wide * 2 + 1]!) / 2, z: (f + ROOF_RISE * (r.rise + w.rise)) * FLOOR_HEIGHT + 0.01 });
+    }
   }
   const water = (v: number) => occ.hasRiver(v) && !occ.isBridge(v) && !grid.boundary[v];
   for (let v = 0; v < grid.vertexCount; v++) {
@@ -49,10 +65,10 @@ export function buildHabitat(grid: Grid, occ: Occupancy, nbrs: number[][], props
     }
     if (list.length) banks.set(v, list);
   }
-  return { perches, adj, banks, pos: P };
+  return { perches, tops, adj, banks, pos: P };
 }
 
-export interface Bird { id: number; x: number; y: number; z: number; yaw: number; flying: boolean; flap: number; spot: Spot | null; to: Spot | null; from: Spot | null; t: number; dur: number; arc: number; timer: number; delay: number; fast: boolean }
+export interface Bird { id: number; x: number; y: number; z: number; yaw: number; flying: boolean; flap: number; spot: Spot | null; to: Spot | null; from: Spot | null; t: number; dur: number; arc: number; top: number; obst: Spot[]; timer: number; delay: number; fast: boolean }
 export interface Duck { id: number; x: number; y: number; z: number; yaw: number; ashore: boolean; lag: number; off: number }
 interface Group { trail: number[]; s: number; speed: number; mode: 'swim' | 'toBank' | 'bank' | 'back'; timer: number; nextBank: number; bank: Spot | null; ducks: Duck[] }
 export interface Fish { x: number; y: number; yaw: number; size: number; alpha: number; a: number; b: number; t: number; speed: number; off: number; age: number; life: number; id: number }
@@ -61,7 +77,8 @@ const ease = (t: number) => t * t * (3 - 2 * t);
 const angleTo = (from: number, to: number, k: number) => { let d = to - from; d = Math.atan2(Math.sin(d), Math.cos(d)); return from + d * Math.min(1, k); };
 /** Duck body height: floating (a little below the water line) and standing on a bank. */
 export const DUCK_WATER = WATER_Y - 0.012, DUCK_SHORE = 0.03;
-const DUCK_OFF = [0, 0.11, -0.11, 0], DUCK_LAG = 0.32, DUCK_WALK = 0.4;
+/** A loose V: the leader, two followers either side behind it, one behind those. (Ducks are about 0.28 long and 0.13 wide, so they never touch.) */
+const DUCK_OFF = [0, 0.2, -0.2, 0], DUCK_LAG = [0, 0.4, 0.4, 0.85], DUCK_WALK = 0.4, V_LEN = 0.85, DUCK_GAP = 0.3;
 /** Night: birds roost (most stay perched), 20:30 to 05:30. */
 export const isNight = (hour: number) => hour >= 20.5 || hour < 5.5;
 
@@ -74,7 +91,7 @@ export class Wildlife {
   birds: Bird[] = [];
   private groups: Group[] = [];
   fish: Fish[] = [];
-  private h: Habitat = { perches: [], adj: new Map(), banks: new Map(), pos: [] };
+  private h: Habitat = { perches: [], tops: [], adj: new Map(), banks: new Map(), pos: [] };
   private drinks: Spot[] = [];
   private keys = new Set<string>();
   private comps = new Map<number, number>();
@@ -86,6 +103,7 @@ export class Wildlife {
 
   constructor(seed = 1) { this.rng = makeRng(seed); }
 
+  get flocks(): Duck[][] { return this.groups.map((g) => g.ducks); }
   get ducks(): Duck[] { return this.groups.flatMap((g) => g.ducks); }
   get counts() { return { birds: this.birds.length, ducks: this.groups.reduce((n, g) => n + g.ducks.length, 0), fish: this.fish.length }; }
 
@@ -143,7 +161,7 @@ export class Wildlife {
     const { perches } = this.h, id = this.serial++;
     let s = perches[Math.floor(this.rng() * perches.length)]!;
     for (let k = 0; k < 6 && !this.free(s.key); k++) s = perches[Math.floor(this.rng() * perches.length)]!;
-    this.birds.push({ id, x: s.x, y: s.y, z: s.z, yaw: this.rng() * Math.PI * 2, flying: false, flap: this.rng() * 6, spot: s, to: null, from: null, t: 0, dur: 1, arc: 0, timer: 1 + this.rng() * 12, delay: 0, fast: false });
+    this.birds.push({ id, x: s.x, y: s.y, z: s.z, yaw: this.rng() * Math.PI * 2, flying: false, flap: this.rng() * 6, spot: s, to: null, from: null, t: 0, dur: 1, arc: 0, top: 0, obst: [], timer: 1 + this.rng() * 12, delay: 0, fast: false });
   }
   private choose(b: Bird, far: boolean): Spot | null {
     const { perches } = this.h, rng = this.rng, cur = b.spot?.key;
@@ -163,6 +181,15 @@ export class Wildlife {
     const d = Math.hypot(to.x - b.x, to.y - b.y);
     b.from = { key: '', x: b.x, y: b.y, z: b.z }; b.to = to; b.flying = true; b.t = 0;
     b.dur = Math.max(0.8, d / (b.fast ? 3.4 : 2)); b.arc = 0.35 + 0.06 * d; b.yaw = Math.atan2(to.y - b.y, to.x - b.x);
+    b.top = Math.max(b.z, to.z) + b.arc; b.obst = this.obstacles(b.from, to);
+  }
+  /** The roof apexes and tree tops a flight from `from` to `to` passes close to (not those at its own two ends): the bird rises over each. */
+  private obstacles(from: Spot, to: Spot): Spot[] {
+    const dx = to.x - from.x, dy = to.y - from.y, l2 = dx * dx + dy * dy || 1;
+    return this.h.tops.filter((o) => {
+      const u = Math.min(1, Math.max(0, ((o.x - from.x) * dx + (o.y - from.y) * dy) / l2));
+      return Math.hypot(o.x - (from.x + dx * u), o.y - (from.y + dy * u)) < BIRD_CLEAR && Math.hypot(o.x - from.x, o.y - from.y) > BIRD_ENDS && Math.hypot(o.x - to.x, o.y - to.y) > BIRD_ENDS;
+    });
   }
   private stepBird(b: Bird, dt: number): void {
     if (!b.flying) {
@@ -178,9 +205,10 @@ export class Wildlife {
     b.t += dt / b.dur; b.flap += dt * 22;
     const e = ease(Math.min(1, b.t)), f = b.from!, to = b.to!;
     b.x = f.x + (to.x - f.x) * e; b.y = f.y + (to.y - f.y) * e;
-    // Climb above both ends early, glide, settle late (so a bird clears the rooftops between its two perches).
-    const top = Math.max(f.z, to.z) + b.arc;
-    b.z = e < 0.5 ? f.z + (top - f.z) * ease(e * 2) : to.z + (top - to.z) * ease((1 - e) * 2);
+    // Climb early to the cruise height (which clears the roofs between the two perches), glide, settle late.
+    const up = ease(Math.min(1, e / BIRD_RAMP)), down = ease(Math.min(1, (1 - e) / BIRD_RAMP));
+    b.z = e < 0.5 ? f.z + (b.top - f.z) * up : to.z + (b.top - to.z) * down;
+    for (const o of b.obst) { const d = Math.hypot(b.x - o.x, b.y - o.y); if (d < BIRD_CLEAR) b.z += Math.max(0, o.z + BIRD_LIFT - b.z) * ease(Math.min(1, (BIRD_CLEAR - d) / 0.4)); }
     if (b.t < 1) return;
     b.flying = false; b.fast = false; b.spot = to; b.to = null; b.x = to.x; b.y = to.y; b.z = to.z;
     if (to.v !== undefined) { b.yaw = Math.atan2(this.h.pos[to.v * 2 + 1]! - to.y, this.h.pos[to.v * 2]! - to.x); b.timer = 3 + this.rng() * 5; } else b.timer = 5 + this.rng() * 12;
@@ -191,9 +219,9 @@ export class Wildlife {
   private spawnGroup(comp: number, members: number): void {
     const list = this.compVerts[comp]!, start = list[Math.floor(this.rng() * list.length)]!;
     const ducks: Duck[] = [];
-    for (let i = 0; i < members; i++) ducks.push({ id: this.serial++, x: this.h.pos[start * 2]!, y: this.h.pos[start * 2 + 1]!, z: DUCK_WATER, yaw: 0, ashore: false, lag: DUCK_LAG * i, off: DUCK_OFF[i]! });
-    const g: Group = { trail: [start], s: 0, speed: 0.2 + 0.1 * this.rng(), mode: 'swim', timer: 0, nextBank: 20 + this.rng() * 50, bank: null, ducks };
-    this.advance(g);
+    for (let i = 0; i < members; i++) ducks.push({ id: this.serial++, x: this.h.pos[start * 2]!, y: this.h.pos[start * 2 + 1]!, z: DUCK_WATER, yaw: 0, ashore: false, lag: DUCK_LAG[i]!, off: DUCK_OFF[i]! });
+    const g: Group = { trail: [start], s: V_LEN, speed: 0.2 + 0.1 * this.rng(), mode: 'swim', timer: 0, nextBank: 20 + this.rng() * 50, bank: null, ducks };
+    this.lengthen(g);
     this.place(g);
     for (const d of ducks) d.yaw = this.heading(g, 0)[2];
     this.groups.push(g);
@@ -208,6 +236,8 @@ export class Wildlife {
     g.trail.push(pool[Math.floor(this.rng() * pool.length)]!);
     if (g.trail.length > 6) { g.s = Math.max(0, g.s - this.len(g.trail[0]!, g.trail[1]!)); g.trail.shift(); }
   }
+  /** Extend the trail until the whole V fits on it. */
+  private lengthen(g: Group): void { for (let k = 0; k < 6 && (g.trail.length < 2 || this.total(g) <= V_LEN + 0.2); k++) this.advance(g); }
   /** Point [x, y, heading] at distance d along the trail. */
   private heading(g: Group, d: number): [number, number, number, number] {
     const P = this.h.pos, t = g.trail;
@@ -225,7 +255,20 @@ export class Wildlife {
       d.yaw = angleTo(d.yaw, yaw, dt * 3); d.z = DUCK_WATER + 0.006 * Math.sin(this.time * 2 + d.id); d.ashore = false;
     }
   }
+  /** Simple separation: ducks of a group closer than DUCK_GAP (a turn, or two walking paths crossing) are pushed apart. */
+  private separate(g: Group): void {
+    for (let pass = 0; pass < 2; pass++) for (let i = 0; i < g.ducks.length; i++) for (let j = i + 1; j < g.ducks.length; j++) {
+      const a = g.ducks[i]!, b = g.ducks[j]!, dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
+      if (d >= DUCK_GAP) continue;
+      const k = (DUCK_GAP - d) / 2 / (d || 1), ux = d ? dx : 1, uy = d ? dy : 0;
+      a.x -= ux * k; a.y -= uy * k; b.x += ux * k; b.y += uy * k;
+    }
+  }
   private stepGroup(g: Group, dt: number): void {
+    this.move(g, dt);
+    this.separate(g);
+  }
+  private move(g: Group, dt: number): void {
     const P = this.h.pos;
     if (g.mode === 'swim') {
       g.nextBank -= dt; g.s += g.speed * dt;
@@ -237,7 +280,7 @@ export class Wildlife {
         if (g.trail.length < 2) break;
       }
       if (g.mode === 'swim') this.place(g, dt);
-      else this.stepGroup(g, 0);
+      else this.move(g, 0);
       return;
     }
     // On or between water and bank: every duck walks to its own spot beside the group's bank point (or back to the water vertex), a straight line over the bank edge.
@@ -246,14 +289,14 @@ export class Wildlife {
     if (g.mode === 'bank') {
       g.timer -= dt;
       for (const d of g.ducks) d.yaw = angleTo(d.yaw, Math.atan2(-uy, -ux) + 0.5 * Math.sin(this.time * 0.7 + d.id), dt * 2);
-      if (g.timer <= 0) { g.mode = 'back'; g.trail = [a]; g.s = 0; this.advance(g); }
+      if (g.timer <= 0) { g.mode = 'back'; g.trail = [a]; g.s = V_LEN; this.lengthen(g); }
       return;
     }
     const out = g.mode === 'toBank';
     let arrived = 0;
     for (const d of g.ducks) {
       let tx: number, ty: number;
-      if (out) { tx = bk.x - uy * d.off; ty = bk.y + ux * d.off; } else { const [x, y, yaw] = this.heading(g, 0); tx = x - Math.sin(yaw) * d.off; ty = y + Math.cos(yaw) * d.off; }
+      if (out) { const k = d.lag * 0.7; tx = bk.x - uy * d.off + ux * k; ty = bk.y + ux * d.off + uy * k; } else { const [x, y, yaw] = this.heading(g, g.s - d.lag); tx = x - Math.sin(yaw) * d.off; ty = y + Math.cos(yaw) * d.off; }
       const ex = tx - d.x, ey = ty - d.y, e = Math.hypot(ex, ey), step = DUCK_WALK * dt;
       if (e <= Math.max(step, 0.02)) { d.x = tx; d.y = ty; arrived++; } else { d.x += (ex / e) * step; d.y += (ey / e) * step; d.yaw = angleTo(d.yaw, Math.atan2(ey, ex), dt * 4); }
       const lat = Math.abs((d.x - ax) * uy - (d.y - ay) * ux), u = lat < 0.35 ? ((d.x - ax) * ux + (d.y - ay) * uy) / L : 0, k = ease(Math.min(1, Math.max(0, (u - 0.72) / 0.16)));
