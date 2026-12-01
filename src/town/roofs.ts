@@ -114,7 +114,7 @@ export function makeRoofs(ring: number[][], floors: (v: number) => number, force
   };
   /**
    * Hubs (issue #26): a vertex with 4 to 6 arms that are all built at its own height. Its roof was always the same star of radial hips; the variant is chosen
-   * per hub from a hash: 0 star (kept), 1 bell (a tall dominant centre, the arms butt into it), 2 lantern (a raised centre with a cupola),
+   * per hub from a hash: 0 star (kept), 1 bell (a very tall dominant centre, the arms butt into it), 2 lantern (a raised centre with a cupola, and no other cupola in the block),
    * 3 courtyard (a flat roof garden with a rail, the arms pitched around it), 4 crossing gables (two opposite arms keep the full ridge, the others drop to low wings).
    */
   const isHub = (v: number): boolean => floors(v) > 0 && ring[v]!.length >= 4 && ring[v]!.every((n) => floors(n) === floors(v));
@@ -201,7 +201,7 @@ export function makeRoofs(ring: number[][], floors: (v: number) => number, force
     const b2 = f > 0 ? block(v) : null;
     const hv = hubVariant(v), hubArm = hv < 0 ? r.find((n) => hubVariant(n) === 4 && !crossAxis(n).includes(v)) : undefined;
     // Per-vertex rise (times the archetype factor); a bell hub is tall, a lantern hub raised, the side arms of a crossing-gables hub low wings.
-    const rise = (0.9 + 0.3 * unit(v, 31)) * (b2 ? archRise(b2, archOf(b2)) : 1) * (hv === 1 ? 1.7 : hv === 2 ? 1.35 : hubArm !== undefined ? 0.55 : 1);
+    const rise = (0.9 + 0.3 * unit(v, 31)) * (b2 ? archRise(b2, archOf(b2)) : 1) * (hv === 1 ? 3.2 : hv === 2 ? 2.2 : hubArm !== undefined ? 0.55 : 1);
     if (f === 0 || terrace(v)) return PLAIN(rise);
     if (leans.has(v)) return { ...PLAIN(0.37), kind: 'lean' };
     const pw = hallOf(v);
@@ -291,6 +291,7 @@ export function makeRoofs(ring: number[][], floors: (v: number) => number, force
     const hv = hubVariant(v);
     if (hv > 0) r.prof = false;
     if (hv === 2) r.cupola = true;
+    else if (hv < 0 && b.vs.some((x) => hubVariant(x) === 2)) r.cupola = false; // the lantern hub owns the block's cupola
     else if (arch === 'D' && unit(b.anchor, 204) < 0.75) {
       const first = [...b.vs].sort((x, y) => x - y).find((x) => { if (terrace(x)) return false; const k = roofRaw(x).kind; return k === 'hip' || k === 'ridge' || k === 'gable'; });
       r.cupola = first === v;

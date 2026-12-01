@@ -83,8 +83,17 @@ export function terraceCorner(K: Kit, S: RoofSurf, c: States, k: number, terr: n
     const p = S.p3(u[0], u[1]), hw = 0.006;
     K.box(new Frame([p[0], p[1], 0], 1, 0), [-hw, -hw, TERRACE_COPE_H - 0.004], [hw, hw, TERRACE_RAIL_H], SLOT.RAIL, 1, 'b');
   };
-  if (openS) band(true, openT ? TERRACE_COPE_OVER / 0.85 : 0);
-  if (openT) band(false, 0);
+  // A deck beside a pitched roof of its own height (a courtyard roof garden): the arm's eave hangs over the border, so the rail stands just inside the deck (no coping), at every tier.
+  const inset = (alongS: boolean) => {
+    const o = alongS ? dirS : dirT, off = -0.05, h = TERRACE_RAIL_H;
+    const at = (u: number, z: number, d = off): V3 => { const p = line(alongS, u); return [p[0] + o[0] * d, p[1] + o[1] * d, z]; };
+    if (lod) { for (const sg of [1, -1]) K.quad(at(0, 0, off + 0.004 * sg), at(1, 0, off + 0.004 * sg), at(1, h * 0.8, off + 0.004 * sg), at(0, h * 0.8, off + 0.004 * sg), SLOT.RAIL, [o[0] * sg, o[1] * sg, 0]); return; }
+    for (let i = 0; i < 3; i++) K.box(new Frame([...(at((i + 0.5) / 3, 0).slice(0, 2) as [number, number]), 0], 1, 0), [-0.006, -0.006, -0.004], [0.006, 0.006, h], SLOT.RAIL, 1, 'b');
+    for (const zr of [h - 0.006, h * 0.55]) K.beam(at(0, zr), at(1, zr), up, 0.012, 0.008, SLOT.RAIL, 1, 0.003);
+  };
+  const pitched = (j: number) => c[j] === 1 && !isTerr(j);
+  if (openS) band(true, openT ? TERRACE_COPE_OVER / 0.85 : 0); else if (pitched(k1)) inset(true);
+  if (openT) band(false, 0); else if (pitched(k3)) inset(false);
   // Rim corner post at the centre: once per turn, and at the end of a rail against a wall or a roof (not doubled where the rail runs straight on into the next quadrant).
   if (!lod) {
     if (openS && openT) post([1, 1]);

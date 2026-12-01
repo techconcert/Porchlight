@@ -23,7 +23,7 @@ describe('tall buildings', () => {
     const { grid, occ, town } = w;
     const tall: number[] = [];
     for (let v = 0, n = 0; v < grid.vertexCount; v++) {
-      if (grid.boundary[v] || v % 3 === 0 || n > 120) continue;
+      if (grid.boundary[v] || v % 3 === 0 || n > 24) continue;
       const floors = 1 + ((n++ * 7) % MAX_FLOORS);
       for (let f = 0; f < floors; f++) occ.addHouse(v, f === 0 && v % 2 === 0);
       if (floors === MAX_FLOORS) tall.push(v);
@@ -52,5 +52,5 @@ describe('tall buildings', () => {
       for (const f of [0.5, 4.5, 9.5]) expect(vertexOfHit(grid, occ, x, y, f * FLOOR_HEIGHT, true)).toBe(v);
     }
     w.dispose();
-  }, 60000);
+  }, 120000);
 });

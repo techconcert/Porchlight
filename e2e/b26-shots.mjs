@@ -29,5 +29,17 @@ const R = Math.max(...hubs.map((h) => Math.hypot(h.x - cx, h.z - cz)));
 await view([cx + R * 0.5, R * 1.6 + 3, cz + R * 1.3], [cx, 0, cz]); await wait(2500);
 await page.evaluate(() => window.porchlight.town.flush());
 await page.screenshot({ path: 'docs/screenshots/b26-hubs.png' });
+// One mid-distance shot per variant (tier 0), and the same hub from the tier 1 and tier 2 distances for the bell, lantern and courtyard.
+const names = ['star', 'bell', 'lantern', 'deck', 'cross'];
+for (let k = 0; k < 5; k++) {
+  const h = hubs.find((x) => x.variant === k); if (!h) continue;
+  await view([h.x + 4.2, 3.3, h.z + 4.8], [h.x, 0.4, h.z]); await wait(1800);
+  await page.evaluate(() => window.porchlight.town.flush());
+  await page.screenshot({ path: `docs/screenshots/b26-${names[k]}.png` });
+  if (k >= 1 && k <= 3) for (const [tag, d] of [['t1', 18], ['t2', 34]]) {
+    await view([h.x + d * 0.5, d * 0.62, h.z + d * 0.8], [h.x, 0.4, h.z]); await wait(1800);
+    await page.screenshot({ path: `docs/screenshots/b26-${names[k]}-${tag}.png`, clip: { x: 300, y: 150, width: 800, height: 580 } });
+  }
+}
 console.log('errors', f.errors);
 await f.close(); process.exit(0);
