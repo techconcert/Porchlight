@@ -102,7 +102,7 @@ const nudge = new Vector3();
 let pickedY = 0;
 /** Level of the last ray hit (see `levelOfHit`): a build there refills a demolished storey (a gap) instead of adding on top. */
 let pickedLevel = 0;
-const gapPicked = (v: number) => (w.occ.isGap(v, pickedLevel) ? pickedLevel : -1);
+const gapPicked = (v: number) => (w.occ.isGap(v, pickedLevel) && !w.occ.stilted(v, pickedLevel) ? pickedLevel : -1); // (the open stilt storey over water is never refilled: a click there adds a floor on top)
 /** Storey of vertex v under the cursor: the occupied level at the picked height (a gap resolves to the floor above it, the roof to the top floor). */
 const storey = (v: number) => w.occ.storeyAt(v, Math.floor(pickedY / FLOOR_HEIGHT));
 

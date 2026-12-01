@@ -471,9 +471,7 @@ export class Town {
         if (mode === 3) finial = k; else { chimney = k; chimMode = mode; }
       }
       const ground = slot === 1;
-      // Water beside a ground wall: no contact-shade skirt (it would hang over the bank). A house in the shallows has water on every side that is not land.
-      const onWater = ground && vid.some((v) => this.occ.floors(v) > 0 && this.grid.terrain[v] !== LAND);
-      const wet = ground ? vid.reduce((m, v, k) => m | (this.occ.hasRiver(v) || (onWater && this.grid.terrain[v] !== LAND) ? 1 << k : 0), 0) : 0;
+      const wet = ground ? vid.reduce((m, v, k) => m | (this.occ.hasRiver(v) ? 1 << k : 0), 0) : 0;
       const work = vid.reduce((m, v, k) => m | (this.shopCell[level * this.grid.vertexCount + v] ? 1 << k : 0), 0);
       const blind = this.blindArms(vid, pick.canon, level);
       const seed = (h >>> 5) % 16, gable = this.gableMask(vid), cap = (v: number) => this.occ.isGap(v, level), terr = vid.reduce((m, v, k) => m | (pick.canon[k] === 1 && (cap(v) || this.roofs_.terrace(v)) ? 1 << k : 0), 0); // a storey with a gap above it is capped by a terrace deck, like any roof beside a taller wall
@@ -521,23 +519,12 @@ export class Town {
     return this.place(key, make, q, slot, pick, vid, g);
   }
 
-  /** Stilt frames of a cell: the posts and beams under a floor over a gap (#30), and under the ground storey of a house in the shallows (#35, a frame hung one floor down). */
+  /** Stilt frame of a cell: the posts and beams under a floor over a gap (#30). Over water the open level 0 of a house in the shallows is such a gap (#35) and its posts run to the seabed. */
   private stiltSpecs(q: number, slot: number, tier: number): { key: string; make: () => Template; pick: Pick; vid: number[] }[] {
     const level = slot - 1, { quads, terrain } = this.grid, vid = [0, 1, 2, 3].map((k) => quads[q * 4 + k]!);
     const out: { key: string; make: () => Template; pick: Pick; vid: number[] }[] = [];
-    // Corners standing in water: their posts run to the seabed instead of standing on a deck or the meadow.
+    // Corners standing in water (or on the dry beach of the shallows): their posts run to the seabed instead of standing on a deck or the meadow.
     const wet = level === 0 ? vid.reduce((m, v, k) => m | (terrain[v] !== LAND ? 1 << k : 0), 0) : 0;
-    if (level === 0) {
-      let fnd = 0;
-      vid.forEach((v, k) => { if (((wet >> k) & 1) && this.occ.solid(v, 0)) fnd |= 1 << k; });
-      if (fnd) {
-        // The foundation of the ground storey over water: a soffit and coping at the floor line under every house corner, posts at every outline cell, girders and braces on the outline.
-        const up = this.states(q, 1);
-        let posts = 0;
-        for (let k = 0; k < 4; k++) if ((fnd >> k) & 1 && ownsOutline(up, k)) posts |= 1 << k;
-        out.push({ key: `f${fnd}:${posts}:${up.join('')}:${tier}`, make: () => stiltTemplate(fnd, fnd, up, [0, 0, 0, 0], { ground: false, lod: tier === 2, mid: tier === 1, posts, sink: fnd, hang: true }), pick: { kind: 0, perm: [0, 1, 2, 3], mirror: false, canon: up }, vid });
-      }
-    }
     let open = 0, above = 0;
     vid.forEach((v, k) => { if (this.occ.isGap(v, level)) { open |= 1 << k; if (this.occ.solid(v, level + 1)) above |= 1 << k; } });
     if (!open) return out;
@@ -550,7 +537,7 @@ export class Town {
     for (let k = 0; k < 4; k++) if ((open >> k) & 1 && ownsOutline(as(k), k)) posts |= 1 << k;
     const lt = Math.min(...[0, 1, 2, 3].filter((k) => (open >> k) & 1).map(carried));
     const up = this.states(q, lt + 1).map((x, k) => (((open >> k) & 1) ? 2 : x)) as unknown as States;
-    const sink = open & wet; // a ground storey demolished over water: its posts still reach the seabed
+    const sink = open & wet;
     const key = `s${open}:${above}:${posts}:${low.join('')}:${up.join('')}:${foot ? 1 : 0}:${sink}:${tier}`;
     out.push({ key, make: () => stiltTemplate(open, above, up, low, { ground: foot, lod: tier === 2, mid: tier === 1, posts, sink }), pick: { kind: 0, perm: [0, 1, 2, 3], mirror: false, canon: up }, vid });
     return out;
@@ -564,15 +551,15 @@ export class Town {
   }
 
   /** World position of the base of every stilt post (tests): the centre of the post at its foot height; `wet` for a post that runs down to the seabed. */
-  stiltFeet(): { x: number; y: number; z: number; q: number; level: number; wet: boolean }[] {
-    const out: { x: number; y: number; z: number; q: number; level: number; wet: boolean }[] = [], gp = this.grid.positions;
+  stiltFeet(): { x: number; y: number; top: number; z: number; q: number; level: number; wet: boolean }[] {
+    const out: { x: number; y: number; top: number; z: number; q: number; level: number; wet: boolean }[] = [], gp = this.grid.positions;
     for (let q = 0; q < this.grid.quadCount; q++) for (let slot = 1; slot < this.slots - 1; slot++) {
       for (const s of this.stiltSpecs(q, slot, 0)) {
         let tpl = this.cache.get(s.key);
         if (!tpl) { tpl = s.make(); this.cache.set(s.key, tpl); }
         for (const p of tpl.posts ?? []) {
           const w = [(1 - p.x) * (1 - p.y), p.x * (1 - p.y), p.x * p.y, (1 - p.x) * p.y];
-          out.push({ x: w.reduce((a, c, k) => a + c * gp[s.vid[k]! * 2]!, 0), y: (slot - 1 + p.z) * FLOOR_HEIGHT, z: -w.reduce((a, c, k) => a + c * gp[s.vid[k]! * 2 + 1]!, 0), q, level: slot - 1, wet: p.z < 0 });
+          out.push({ x: w.reduce((a, c, k) => a + c * gp[s.vid[k]! * 2]!, 0), y: (slot - 1 + p.z) * FLOOR_HEIGHT, top: (slot - 1 + (p.top ?? p.z)) * FLOOR_HEIGHT, z: -w.reduce((a, c, k) => a + c * gp[s.vid[k]! * 2 + 1]!, 0), q, level: slot - 1, wet: p.z < 0 });
         }
       }
     }

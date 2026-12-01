@@ -90,6 +90,10 @@ export class Occupancy {
   solid(v: number, level: number): boolean {
     return level >= 0 && level < this.floors_[v]! && ((this.gap_[v]! >> level) & 1) === 0;
   }
+  /** Is level L the open stilt storey of a house over water (never filled in, removed with the last floor)? */
+  stilted(v: number, level: number): boolean {
+    return level === 0 && this.grid.terrain[v] !== LAND && this.isGap(v, 0);
+  }
   /** Is level L an empty level under an occupied one (stilts)? */
   isGap(v: number, level: number): boolean {
     return level >= 0 && level < this.floors_[v]! && ((this.gap_[v]! >> level) & 1) === 1;
@@ -137,6 +141,15 @@ export class Occupancy {
   /** Add a floor (replacing a road); `shop` makes just this new floor a shop. Returns false if not allowed. */
   addHouse(v: number, shop = false): boolean {
     if (!this.houseSite(v) || this.river_[v] || this.floors_[v]! >= this.maxFloors) return false;
+    if (this.floors_[v] === 0 && this.grid.terrain[v] !== LAND) {
+      // Over water level 0 is an open stilt storey (a gap, like #30) and the first floor stands on it at level 1; the stilt storey counts towards the floor cap.
+      if (this.maxFloors < 2) return false;
+      this.floors_[v] = 2;
+      this.gap_[v]! |= 1;
+      if (shop) this.shop_[v]! |= 2;
+      this.mark(v);
+      return true;
+    }
     this.road_[v] = 0;
     if (shop) this.shop_[v]! |= 1 << this.floors_[v]!;
     this.floors_[v]!++;
@@ -146,7 +159,7 @@ export class Occupancy {
 
   /** Rebuild a demolished storey in the middle of a stack (the stilts and deck under it go). `shop` makes just this floor a shop. Returns false if level is not a gap. */
   fillGap(v: number, level: number, shop = false): boolean {
-    if (!this.isGap(v, level)) return false;
+    if (!this.isGap(v, level) || this.stilted(v, level)) return false;
     this.gap_[v]! &= ~(1 << level);
     if (shop) this.shop_[v]! |= 1 << level;
     this.mark(v);

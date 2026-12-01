@@ -6,3 +6,7 @@
 - 18:01 unit suite: 258 pass + shore.test fixed (houses allowed on shallows). Running perf now (about 3-4 min software GL).
 - 18:02 piles made round; docs written (spec s12, guidelines). Re-shooting final shots (about 1.5 min), then full unit suite (about 2 min) and commit.
 - 18:05 DONE: 259 tests green, typecheck clean. Committing.
+- 18:07 REVISION (coordinator review): storey 0 over water becomes an open stilt storey (level-0 gap, floors start at level 1), full-height posts to the soffit with foam rings, no piles, no plinth. Editing occupancy/stilts/town/tests (about 10 min), then unit tests (about 1 min for stiltsea, 2 min full) and shots (about 2 min).
+- 18:09 tests green. Re-shooting seed 1 (about 1.5 min).
+- 18:10 shots reviewed (street, streetSea, mid read as stilt houses). Running typecheck + full unit suite (about 2.5 min), then perf (about 3 min).
+- 18:12 DONE: 259 tests, perf measured. Committing follow-up.
