@@ -6,13 +6,14 @@ const TOOLS: { id: Tool; label: string; key: string }[] = [
   { id: 'road', label: 'Road', key: '2' },
   { id: 'shop', label: 'Shop', key: '3' },
   { id: 'river', label: 'River', key: '4' },
-  { id: 'demolish', label: '✕ Demolish', key: '5' },
   { id: 'tree', label: 'Tree', key: '6' },
+  // Demolish stays last, whatever tools are added before it. Keys keep their numbers (Demolish 5, Tree 6) so shortcuts never move.
+  { id: 'demolish', label: '✕ Demolish', key: '5' },
 ];
 
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 
-/** Small bottom-centre tool switch (House / Road / Shop / River / Demolish / Tree); keys 1 to 6. */
+/** Small bottom-centre tool switch (House / Road / Shop / River / Tree / Demolish); keys 1 to 6. */
 export function createToolbar(parent: HTMLElement, onChange: (t: Tool) => void) {
   const bar = document.createElement('div');
   bar.id = 'tools';

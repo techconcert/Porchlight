@@ -36,7 +36,11 @@ const refreshProps = () => {
 let nextTree: 0 | 1 | 2 = 0;
 const treeAt = (v: number) => canPlant(w.grid, w.occ, nbrs, props.items, v);
 refreshProps();
-const refreshClock = createClockPanel(document.body, clock);
+// Top right: the time-of-day pill, then Reset map (one row, so the clock follows the reset pill as its label grows).
+const topRight = document.createElement('div');
+topRight.id = 'topright';
+document.body.appendChild(topRight);
+const refreshClock = createClockPanel(topRight, clock);
 const drawBays = createBays(view.scene);
 const drawCrossings = createCrossings(view.scene);
 const debug = createDebug(view.scene, document.body);
@@ -62,7 +66,7 @@ function resetMap() {
   debug.update(w.data);
   refreshProps();
 }
-createResetButton(document.body, resetMap);
+createResetButton(topRight, resetMap);
 
 const ray = new Raycaster();
 const ndc = new Vector2();

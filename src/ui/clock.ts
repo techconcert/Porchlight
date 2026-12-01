@@ -4,7 +4,7 @@ import { PALETTE } from '../config';
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 const SPEEDS = [{ label: '❚❚', speed: 0, title: 'Pause' }, { label: '1×', speed: 1, title: 'Normal speed' }, { label: '4×', speed: 4, title: 'Fast' }];
 
-/** Small clock readout with pause / 1x / 4x, beside the tool switch. Returns a per-frame refresh. */
+/** Small clock readout with pause / 1x / 4x, in the top-right row beside the Reset map pill. Returns a per-frame refresh. */
 export function createClockPanel(parent: HTMLElement, clock: Clock): () => void {
   const el = document.createElement('div');
   el.id = 'clock';
