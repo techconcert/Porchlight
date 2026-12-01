@@ -13,3 +13,5 @@
 - 16:50 shore plane (per-pixel grass/sand/waterline from the distance texture, plinth material) renders the visible land edge: smooth. Re-shooting 3 seeds (about 1.5 min).
 - 16:51 full unit suite (about 70 s), then perf (about 60 s).
 - 16:53 DONE except commit: 246 tests green, typecheck clean, shots in docs/qa/v3-coast-*, gate numbers measured. 34b left uncommitted for the user to look at the far and low shots first.
+- 17:35 follow-up: back-of-island wide grey band. Hypothesis: the shore plane's slope-scaled polygonOffset (factor 2) grows at grazing view angles and pushes the plane behind the sea surface at the far side. Checking with a night far shot, seed 2, then switching to a constant offset (about 1 min).
+- 17:36 cause confirmed: slope-scaled polygonOffset sank the shore plane under the sea at the grazing far side (sea foam showed over the grass). Fix: constant offset + the sea shader discards over dry land by the same texture. Far and mid shots seeds 1 to 3 day and night re-taken; front and back edges now equal. Running unit suite (about 75 s) then commit.

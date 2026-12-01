@@ -74,7 +74,7 @@ function depthTexture(grid: Grid): { tex: DataTexture; x0: number; z0: number; s
 
 export function createSea(scene: Scene, initial: Grid, discRadius: number, bedMat: MeshLambertMaterial) {
   const uniforms = UniformsUtils.merge([UniformsLib.fog, {
-    uDepth: { value: null as DataTexture | null }, uOrigin: { value: [0, 0] }, uSize: { value: 1 }, uTime: { value: 0 }, uBuild: { value: BUILD_DEPTH },
+    uDepth: { value: null as DataTexture | null }, uOrigin: { value: [0, 0] }, uSize: { value: 1 }, uTime: { value: 0 }, uBuild: { value: BUILD_DEPTH }, uWaterline: { value: WATERLINE },
     uFoam: { value: new Color(1, 1, 1) }, uShallow: { value: new Color(SEA_COLOURS.shallow) }, uMid: { value: new Color(SEA_COLOURS.mid) }, uDeep: { value: new Color(SEA_COLOURS.deep) },
   }]);
   const seaMat = new ShaderMaterial({
@@ -90,12 +90,14 @@ export function createSea(scene: Scene, initial: Grid, discRadius: number, bedMa
         #include <fog_vertex>
       }`,
     fragmentShader: `
-      uniform sampler2D uDepth; uniform vec2 uOrigin; uniform float uSize, uTime, uBuild; uniform vec3 uShallow, uMid, uDeep, uFoam;
+      uniform sampler2D uDepth; uniform vec2 uOrigin; uniform float uSize, uTime, uBuild, uWaterline; uniform vec3 uShallow, uMid, uDeep, uFoam;
       varying vec2 vXZ;
       #include <fog_pars_fragment>
       void main() {
         vec2 p = vXZ, uv = (p - uOrigin) / uSize;
-        float d = texture2D(uDepth, clamp(uv, 0.0, 1.0)).r * ${DEPTH_RANGE.toFixed(1)} + (${DEPTH_MIN.toFixed(1)});
+        vec4 tx = texture2D(uDepth, clamp(uv, 0.0, 1.0));
+        if (tx.g * ${S_RANGE.toFixed(1)} + (${S_MIN.toFixed(1)}) < uWaterline - 0.03) discard; // dry land: the shore plane is there, whatever the depth order
+        float d = tx.r * ${DEPTH_RANGE.toFixed(1)} + (${DEPTH_MIN.toFixed(1)});
         float rip = sin(p.x * 0.7 + uTime * 0.5) * sin(p.y * 0.6 - uTime * 0.4) + 0.5 * sin(p.x * 1.9 - p.y * 1.3 + uTime * 0.8);
         d += rip * 0.04;
         vec3 c = mix(uShallow, uMid, smoothstep(uBuild * 0.9, uBuild * 1.5, d));
@@ -127,7 +129,7 @@ export function createSea(scene: Scene, initial: Grid, discRadius: number, bedMa
   };
   const shoreMat = bedMat.clone();
   shoreMat.vertexColors = false;
-  shoreMat.polygonOffset = true; shoreMat.polygonOffsetFactor = 2; shoreMat.polygonOffsetUnits = 2; // pushed back: the plinth, coplanar with it, always wins
+  shoreMat.polygonOffset = true; shoreMat.polygonOffsetFactor = 0; shoreMat.polygonOffsetUnits = 4; // pushed back by a constant (never slope-scaled: at a grazing angle, the far side of the island, a slope-scaled offset grows large enough to sink the plane under the sea): the plinth, coplanar with it, wins
   shoreMat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, shoreUniforms);
     sh.vertexShader = 'varying vec2 vShoreXZ;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vShoreXZ = (modelMatrix * vec4(position, 1.0)).xz;');

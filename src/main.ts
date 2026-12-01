@@ -13,7 +13,7 @@ import { createCars, createPeds } from './render/figures';
 import { createProps } from './render/props';
 import { createWildlife } from './render/wildlife';
 import { buildHabitat } from './town/wildlife';
-import { canPlant, placeProps, prunePlanted } from './town/props';
+import { canPlant, placeProps, plantCluster, prunePlanted } from './town/props';
 import { buildSpots, gardenRoute } from './town/outdoors';
 import { createBays, createCrossings, createDebug } from './render/overlays';
 import * as config from './config';
@@ -37,7 +37,7 @@ const wild = createWildlife(view.scene, view.camera);
 let nbrs = vertexNeighbors(w.grid);
 /** Trees, gardens and lamps from the current town (after any edit or reset); planted trees whose vertex got built on are forgotten. */
 const refreshProps = () => {
-  const set = placeProps(w.grid, w.occ, nbrs, w.data.buildings, w.planted);
+  const set = placeProps(w.grid, w.occ, nbrs, w.data.buildings, w.planted, w.treeSeed);
   prunePlanted(w.planted, set);
   props.set(set);
   w.peds.outdoors.setSpots(buildSpots(w.grid, w.occ, w.data.buildings, set.gardens, (v) => w.town.roofPlan.terrace(v), nbrs));
@@ -82,8 +82,9 @@ function resetMap(seed?: number) {
 }
 /** Generate: remove what the generator placed before (if anything) and fill the empty island with a new seeded town around the player's builds. */
 function generate(seed = 1 + Math.floor(Math.random() * 0x7fffffff)) {
-  clearGenerated(w.grid, w.occ, w.planted, w.genTrees);
-  generateTown(w.grid, w.occ, nbrs, w.planted, w.genTrees, seed);
+  clearGenerated(w.grid, w.occ);
+  generateTown(w.grid, w.occ, nbrs, seed);
+  w.treeSeed = seed;
   w.town.rebuildAll();
   refreshProps();
   hovered = -1;
@@ -143,7 +144,7 @@ function refreshHover() {
 /** Birds near an edit take off. */
 const scatter = (v: number) => w.wildlife.scatter(w.grid.positions[v * 2]!, w.grid.positions[v * 2 + 1]!);
 const remove = (v: number) => {
-  if (w.occ.ground(v) === 0 && w.planted.delete(v)) { w.genTrees.delete(v); refreshProps(); return refreshHover(); } // a planted tree goes only when nothing else stands there
+  if (w.occ.ground(v) === 0 && w.planted.delete(v)) { refreshProps(); return refreshHover(); } // a planted tree goes only when nothing else stands there
   const level = storey(v);
   if (w.town.edit(v, 'remove', () => w.occ.removeAt(v, level), performance.now())) scatter(v);
   refreshHover();
@@ -175,7 +176,10 @@ attachPointer({
     const tool = toolbar.tool;
     if (tool === 'paint') { if (occ.floors(v) > 0) w.town.paintBuilding(v, colours.family); return refreshHover(); }
     if (tool === 'tree') {
-      if (treeAt(v)) { w.genTrees.delete(v); w.planted.set(v, nextTree); nextTree = ((nextTree + 1) % 3) as 0 | 1 | 2; refreshProps(); }
+      if (treeAt(v)) {
+        for (const c of [v, ...plantCluster(w.grid, w.occ, nbrs, props.items, v)]) w.planted.set(c, nextTree);
+        nextTree = ((nextTree + 1) % 3) as 0 | 1 | 2; refreshProps();
+      }
       return refreshHover();
     }
     if (w.town.edit(v, 'add', () => (tool === 'road' ? occ.addRoad(v) : tool === 'river' ? occ.addRiver(v) : addFloor(v, tool === 'shop')), performance.now())) scatter(v);
