@@ -13,6 +13,8 @@ await f.page.evaluate(() => {
 });
 await f.wait(2500); await f.at(11);
 await f.page.evaluate(() => window.porchlight.town.flush?.());
+if (process.env.BRIDGES) console.log(JSON.stringify(await f.page.evaluate(() => { const { grid, occ } = window.porchlight; const o = []; for (let v = 0; v < grid.vertexCount; v++) if (occ.isBridge(v)) o.push([+grid.positions[v * 2].toFixed(1), +(-grid.positions[v * 2 + 1]).toFixed(1)]); return o; })));
+if (process.env.ENDS) console.log(JSON.stringify(await f.page.evaluate(() => { const { grid, occ } = window.porchlight; let a = null, b = null; for (let v = 0; v < grid.vertexCount; v++) if (occ.hasRiver(v) && !occ.isBridge(v)) { const x = grid.positions[v * 2], z = -grid.positions[v * 2 + 1]; if (!a || x < a[0]) a = [x, z]; if (!b || x > b[0]) b = [x, z]; } return { west: a, east: b }; })));
 const out = process.env.OUT ?? 'docs/screenshots';
 const cams = JSON.parse(process.env.CAMS ?? '{"top":[[0,26,0.1],[0,0,0]]}');
 for (const [name, [p, t]] of Object.entries(cams)) {
