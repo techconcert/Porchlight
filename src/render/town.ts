@@ -472,13 +472,13 @@ export class Town {
       const wet = ground ? vid.reduce((m, v, k) => m | (this.occ.hasRiver(v) ? 1 << k : 0), 0) : 0;
       const work = vid.reduce((m, v, k) => m | (this.shopCell[level * this.grid.vertexCount + v] ? 1 << k : 0), 0);
       const blind = this.blindArms(vid, pick.canon, level);
-      const seed = (h >>> 5) % 16, gable = this.gableMask(vid), terr = vid.reduce((m, v, k) => m | (pick.canon[k] === 1 && this.roofs_.terrace(v) ? 1 << k : 0), 0);
+      const seed = (h >>> 5) % 16, gable = this.gableMask(vid), cap = (v: number) => this.occ.isGap(v, level), terr = vid.reduce((m, v, k) => m | (pick.canon[k] === 1 && (cap(v) || this.roofs_.terrace(v)) ? 1 << k : 0), 0); // a storey with a gap above it is capped by a terrace deck, like any roof beside a taller wall
       // Per-vertex roof plan: rise, row-gable valleys, shoulders, tower cones.
       let valley = 0, shoulder = 0, tower = 0;
       const shingle = vid.map((v) => this.shingleAt(v));
       const rise = vid.map((v, k) => (pick.canon[k] === 1 ? Math.round(this.roofs_.roof(v).rise * 20) / 20 : 1));
       vid.forEach((v, k) => {
-        if (pick.canon[k] !== 1) return;
+        if (pick.canon[k] !== 1 || cap(v)) return;
         const r = this.roofs_.roof(v), sN = vid[(k + 1) % 4]!, tN = vid[(k + 3) % 4]!;
         if (r.valleys.includes(sN)) valley |= 1 << k;
         if (r.valleys.includes(tN)) valley |= 1 << (4 + k);
@@ -489,7 +489,7 @@ export class Town {
       // Gambrel/mansard corners, half-hip ends, wide-hall ridge borders, cupola, dormer probability by archetype, porch over the front door.
       let prof = 0, half = 0, wide = 0, bell = 0, cupola = -1, dormerP = 0.4, porch = false, gw = 0;
       vid.forEach((v, k) => {
-        if (pick.canon[k] !== 1 || this.roofs_.terrace(v)) return;
+        if (pick.canon[k] !== 1 || cap(v) || this.roofs_.terrace(v)) return;
         const r = this.roofs_.roof(v), sN = vid[(k + 1) % 4]!, tN = vid[(k + 3) % 4]!;
         if (r.prof) prof |= 1 << k;
         if (r.bell) bell |= 1 << k;
@@ -524,11 +524,11 @@ export class Town {
     vid.forEach((v, k) => { if (this.occ.isGap(v, level)) { open |= 1 << k; if (this.occ.solid(v, level + 1)) above |= 1 << k; } });
     if (!open) return false;
     // The floor above as the gap carries it: open corners count as floor, so the outline (where the posts and girders go) is known on every level of a tall gap.
-    const low = this.states(q, slot), ground = level === 0;
+    const low = this.states(q, slot), foot = level === 0 || low.includes(1); // the posts stand on the ground, or on the deck that caps the storey below
     const up = this.states(q, slot + 1).map((x, k) => (((open >> k) & 1) ? 2 : x)) as unknown as States;
-    const key = `s${open}:${above}:${low.join('')}:${up.join('')}:${ground ? 1 : 0}:${tier}`;
+    const key = `s${open}:${above}:${low.join('')}:${up.join('')}:${foot ? 1 : 0}:${tier}`;
     const pick: Pick = { kind: 0, perm: [0, 1, 2, 3], mirror: false, canon: up };
-    return this.place(key, () => stiltTemplate(open, above, up, low, { ground, lod: tier === 2, mid: tier === 1 }), q, slot, pick, vid, g);
+    return this.place(key, () => stiltTemplate(open, above, up, low, { ground: foot, lod: tier === 2, mid: tier === 1 }), q, slot, pick, vid, g);
   }
 
   /** Map the template of `key` (built by `make` the first time) onto quad q at `slot`; the corners of the template sit on quad vertices vid[pick.perm]. */

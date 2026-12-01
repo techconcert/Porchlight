@@ -101,11 +101,11 @@ export class Occupancy {
 
   /**
    * Corner state of vertex v for building cell level L (cell between layers L and L+1,
-   * layer 0 being the ground): 2 = wall continues up, 1 = roof level, 0 = empty (above the stack, or a gap in it).
+   * layer 0 being the ground): 2 = wall continues up, 1 = roof level (the top of the stack, or the cap of a storey with a gap above it), 0 = empty (above the stack, or higher in a gap).
    */
   corner(v: number, level: number): number {
     const h = this.floors_[v]!;
-    return this.solid(v, level) ? 2 : level === h && h > 0 ? 1 : 0;
+    return this.solid(v, level) ? 2 : (level === h && h > 0) || (level > 0 && this.isGap(v, level) && this.solid(v, level - 1)) ? 1 : 0;
   }
 
   /** Add a floor (replacing a road); `shop` makes just this new floor a shop. Returns false if not allowed. */

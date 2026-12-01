@@ -6,3 +6,4 @@
 - 14:16 terrace bleed fixed (mortar bed runs under the tall wall; the hairline to the meadow was the cause), shots docs/qa/v2-stilts-*.png, e2e/v2-stilts.mjs; tests 221 green; committed. Push was denied by the permission classifier, so nothing is pushed. Next #31 generate.
 - 14:25 stilts round 2: posts at every outline cell centre, continuous dark girder under the coping band, knee braces on every arm, no post through a wall; shots house/house-low/house-wide/house-far/bridge in docs/qa; committing. Next #31.
 - 14:29 #31 done: generator, Generate button, tests (226 green), shots docs/screenshots/v2-generate-{a,b}.png; frames far 9.9 ms / mid 11.4 / street 11.5 (software GL, DSF 2), 64 calls, 284k tris street. Committing.
+- 14:39 stilts cap: a storey with a gap above gets corner state 1 and a terrace deck (reuses terraceCorner), posts stand on it on a stone foot; tests 228; shots house/house-far/bridge re-shot; committing, not pushing.

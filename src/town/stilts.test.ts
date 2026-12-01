@@ -19,7 +19,7 @@ describe('stilts (#30): gaps in a stack', () => {
     for (let i = 0; i < 6; i++) o.addHouse(v, i === 2);
     expect(o.removeAt(v, 2)).toBe(true);
     expect(o.floors(v)).toBe(6);
-    expect([0, 1, 2, 3].map((l) => o.corner(v, l))).toEqual([2, 2, 0, 2]);
+    expect([0, 1, 2, 3].map((l) => o.corner(v, l))).toEqual([2, 2, 1, 2]);
     expect(o.isGap(v, 2)).toBe(true);
     expect(o.isShopCell(v, 2)).toBe(false);
     expect(o.removeAt(v, 2)).toBe(false); // already open
@@ -33,6 +33,34 @@ describe('stilts (#30): gaps in a stack', () => {
     expect(o.isGap(v, 2)).toBe(false);
     expect(o.addHouse(v)).toBe(true);
     expect(o.solid(v, 2)).toBe(true);
+    w.dispose();
+  });
+
+  it('every occupied storey with an empty level above it is capped (roof level), never open-topped', () => {
+    const { w, v, nbrs } = setup(), o = w.occ;
+    for (const u of [v, ...nbrs]) for (let i = 0; i < 8; i++) o.addHouse(u);
+    // Gaps of one and two levels at assorted vertices, including the one above the ground floor.
+    o.removeAt(v, 1); o.removeAt(nbrs[0]!, 3); o.removeAt(nbrs[0]!, 4); o.removeAt(nbrs[1]!, 0); o.removeAt(nbrs[1]!, 1); o.removeAt(nbrs[2]!, 6);
+    let checked = 0;
+    for (const u of [v, ...nbrs]) for (let l = 0; l < o.floors(u); l++) if (o.solid(u, l) && !o.solid(u, l + 1)) { expect(o.corner(u, l + 1), `v${u} level ${l}`).toBe(1); checked++; }
+    expect(checked).toBeGreaterThan(8);
+    w.dispose();
+  });
+
+  it('the cap of a storey under a gap is a terrace deck (tiles on a mortar bed), with the stilts standing on it', () => {
+    const { w, v } = setup(), { occ, town } = w;
+    for (let i = 0; i < 4; i++) occ.addHouse(v);
+    town.rebuildAll();
+    occ.removeAt(v, 2);
+    town.rebuildAll(); town.pinTier(0); town.update(0); town.flush();
+    const x = w.grid.positions[v * 2]!, z = -w.grid.positions[v * 2 + 1]!, cap = 2 * FH;
+    let deck = 0;
+    for (const m of town.group.children) {
+      if (!(m instanceof Mesh)) continue;
+      const pos = m.geometry.getAttribute('position')!;
+      for (let i = 0; i < pos.count; i++) { const y = pos.getY(i) + m.position.y; if (Math.abs(y - cap) < 0.012 && Math.hypot(pos.getX(i) + m.position.x - x, pos.getZ(i) + m.position.z - z) < 0.5) deck++; }
+    }
+    expect(deck).toBeGreaterThan(30); // flagstones, mortar bed and coping at the deck level of the cap
     w.dispose();
   });
 
