@@ -22,7 +22,8 @@ export async function launch({ port = 5197 } = {}) {
 }
 
 /** Dense town: street grid, every other non-road vertex a shop, full 3-floor houses (same as style-shots dense). */
-export const denseTown = (page) => page.evaluate(() => {
+/** `mode`: 'three' (the baseline, 3 floors everywhere), 'tall' (tall in the middle, lower outward, hashed), 'max' (every building at MAX_FLOORS). */
+export const denseTown = (page, mode = 'three') => page.evaluate((mode) => {
   const { grid, occ, town, config } = window.porchlight;
   const S = config.LATTICE_EDGE / 2;
   for (let v = 0; v < grid.vertexCount; v++) while (occ.removeTop(v));
@@ -34,13 +35,19 @@ export const denseTown = (page) => page.evaluate(() => {
   const road = new Set();
   for (let i = 0; i < 9; i++) { if (i % 3 < 2) path(pts[i], pts[i + 1]).forEach((v) => road.add(v)); if (i < 6) path(pts[i], pts[i + 3]).forEach((v) => road.add(v)); }
   for (const v of road) occ.addRoad(v);
-  for (let v = 0; v < grid.vertexCount; v++) if (!road.has(v)) { const shop = v % 2 === 0; while (occ.addHouse(v, shop)); }
+  const floorsAt = (v) => {
+    if (mode === 'three') return 3;
+    if (mode === 'max') return config.MAX_FLOORS;
+    const r = Math.hypot(grid.positions[v * 2], grid.positions[v * 2 + 1]) / S, h = (v * 2654435761 >>> 0) % 5;
+    return Math.max(1, Math.min(config.MAX_FLOORS, Math.round(config.MAX_FLOORS - r * 0.4 - h * 0.7)));
+  };
+  for (let v = 0; v < grid.vertexCount; v++) if (!road.has(v)) { const shop = v % 2 === 0; for (let n = floorsAt(v); n > 0; n--) if (!occ.addHouse(v, shop)) break; }
   town.rebuildAll();
-});
+}, mode);
 
 /** Dense town plus the 120 walkers and 40 cars (waits for the simulation, minutes in software GL). */
-export async function denseWithLife(f) {
-  await denseTown(f.page);
+export async function denseWithLife(f, mode = 'three') {
+  await denseTown(f.page, mode);
   await f.wait(1200);
   await f.page.evaluate(() => { const { clock, peds } = window.porchlight; peds.reset(7.0); clock.hour = 7.0; clock.speed = 4; });
   await f.page.waitForFunction(() => { const { peds, traffic } = window.porchlight; return peds.counts().walking >= 120 && traffic.cars.size >= 30; }, null, { timeout: 300000 });

@@ -2,7 +2,7 @@
 
 A small, cozy web town-builder. Click or tap to build; Wave Function Collapse-style corner matching picks the models that connect, and the town comes alive: homes, shops, cars and pedestrians with daily routines. Original art and design (TypeScript, Three.js, Vite). Desktop browser first, touch-friendly.
 
-**The look**: hand-made cottages from a procedural kit (swollen plaster walls, orange timber, cobble plinths, pillow-shaped roof tiles in seven colour families chosen per district, chimneys, dormers, porches, cupolas, lanterns, shopfronts with awnings), golden-hour light with a short day and night cycle, trees, home gardens, street lamps, and a floating island on a calm sea. Detail follows the camera: buildings near it are fully modelled, farther ones simpler, so the town stays under 150 draw calls and about 300k triangles at street level.
+**The look**: hand-made cottages from a procedural kit (swollen plaster walls, orange timber, cobble plinths, pillow-shaped roof tiles in seven colour families chosen per district, chimneys, dormers, porches, cupolas, lanterns, shopfronts with awnings), golden-hour light with a short day and night cycle, trees, home gardens, street lamps, and a floating island on a calm sea. Buildings stack up to 10 storeys (`MAX_FLOORS` in `src/config.ts`). Detail follows the camera: buildings near it are fully modelled, farther ones simpler, so the town stays under 150 draw calls and about 300k triangles at street level.
 
 ## Requirements
 Node.js 20.19 or newer (22.12+ also works; Vite 8 requirement), npm, and a modern desktop browser with WebGL 2. `npm run shots` and `npm run shots:style` also need Google Chrome installed (they drive it through playwright-core; no browser is downloaded).

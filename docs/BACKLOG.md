@@ -7,7 +7,7 @@ Tracked as GitHub issues on techconcert/Porchlight (labels: foundation, visual).
 
 ## Open (user order, 2026-12-01)
 Batch A: #17 wildlife polish, #18 toolbar order and clock position, #19 green flash when placing, #20 water animation.
-Batch B: #21 build up to 10 storeys, #22 choose building colours, #23 enclosed courtyards become gardens.
+Batch B: #21 build up to 10 storeys, #22 choose building colours, #23 enclosed courtyards become gardens, #24 residents use terraces and gardens, #25 water redesign.
 
 ## Known minor leftovers (for a future polish pass)
 - Faint pale facet in the water at dead-end river arcs; slightly knobby bank bulge at house corners in water.

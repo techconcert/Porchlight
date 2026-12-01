@@ -1,5 +1,5 @@
 /** Maximum stacked floors per vertex. The only place this number lives (works up to 10). */
-export const MAX_FLOORS = 3;
+export const MAX_FLOORS = 10;
 
 /**
  * Scale bible (docs/design-guidelines.md, "Scale"). One person's height P is the unit; every size below is a ratio of it.

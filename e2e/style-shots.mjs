@@ -212,7 +212,7 @@ if (mode === 'dense') {
     const road = new Set();
     for (let i = 0; i < 9; i++) { if (i % 3 < 2) path(pts[i], pts[i + 1]).forEach((v) => road.add(v)); if (i < 6) path(pts[i], pts[i + 3]).forEach((v) => road.add(v)); }
     for (const v of road) occ.addRoad(v);
-    for (let v = 0; v < grid.vertexCount; v++) if (!road.has(v)) { const shop = v % 2 === 0; while (occ.addHouse(v, shop)); } // shops are per cell now: more of them keeps jobs plentiful
+    for (let v = 0; v < grid.vertexCount; v++) if (!road.has(v)) { const shop = v % 2 === 0; for (let n = 0; n < 3 && occ.addHouse(v, shop); n++); } // shops are per cell now: more of them keeps jobs plentiful
     town.rebuildAll();
   });
   await wait(1200);

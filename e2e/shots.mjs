@@ -216,7 +216,7 @@ await page.evaluate(() => {
   const road = new Set();
   for (let i = 0; i < 9; i++) { if (i % 3 < 2) path(pts[i], pts[i + 1]).forEach((v) => road.add(v)); if (i < 6) path(pts[i], pts[i + 3]).forEach((v) => road.add(v)); }
   for (const v of road) occ.addRoad(v);
-  for (let v = 0; v < grid.vertexCount; v++) if (!road.has(v) && v % 2 !== 0) { const shop = v % 7 === 0; while (occ.addHouse(v, shop)); }
+  for (let v = 0; v < grid.vertexCount; v++) if (!road.has(v) && v % 2 !== 0) { const shop = v % 7 === 0; for (let n = 0; n < 3 && occ.addHouse(v, shop); n++); }
   town.rebuildAll();
 });
 await wait(1200);
