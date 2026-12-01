@@ -24,6 +24,8 @@ const ARC_N = 6, FILLET = 0.4, WALL_BOT = WATER_Y - 0.03;
  * The bank leaves the straight arm smoothly TAPER (half-edge units) before the centre, swells out by SWELL beyond the arm, and turns the corner on an arc of radius ROUND
  * (tangent at both ends), so the corner is round and nothing hangs over the water.
  */
+/** Fillet radius (half-edge units) of a land corner with water on both sides: open meadow rounds wide, a road corner keeps its curbs. */
+const filletOf = (state: number) => (state === 0 ? 0.7 : FILLET);
 const TAPER = 0.45, SWELL = 0.22, ROUND = 0.34;
 /** Bank: a stone wall down to a ledge just above the water, then a darker wet wall to the bed. Ledge height and width (metres, width in half-edge units of the cell). */
 const LEDGE_Z = -0.04, LEDGE_W = 0.05, WATER_N = 6;
@@ -55,7 +57,12 @@ export function waterLayer(T: Tris, s: States): void {
       }
     };
     /** Water surface with a depth value per vertex in the shade channel (1 mid-stream, 0 at a bank): the shader tints deep and shallow. */
-    const depth = (u: number, t: number) => 1 - Math.max(rA ? 0 : Math.min(1, Math.max(0, (u - 0.55) / 0.45)), rB ? 0 : Math.min(1, Math.max(0, (t - 0.55) / 0.45)));
+    const endAt = (corner: number) => (rD ? 1 - (s[corner] === 1 ? TAPER : filletOf(s[corner]!)) : 1);
+    const endA = endAt((k + 1) % 4), endB = endAt((k + 3) % 4);
+    // The bank tint fades out along the last stretch of an arm, where the bank ends and open water (the land corner's wedge) takes over: no cyan flash at the corner.
+    const fade = (x: number, e: number) => (e >= 1 || x <= e ? 1 : 1 - (x - e) / (1 - e));
+    const ramp = (x: number) => Math.min(1, Math.max(0, (x - 0.55) / 0.45));
+    const depth = (u: number, t: number) => 1 - Math.max(rA ? 0 : ramp(u) * fade(t, endA), rB ? 0 : ramp(t) * fade(u, endB));
     const waterSquare = () => {
       for (let i = 0; i < WATER_N; i++) for (let j = 0; j < WATER_N; j++) {
         const u0 = i / WATER_N, u1 = (i + 1) / WATER_N, t0 = j / WATER_N, t1 = (j + 1) / WATER_N;
@@ -76,9 +83,8 @@ export function waterLayer(T: Tris, s: States): void {
         wall(arc, (i) => { const m = vec(-(arc[i]![0] + arc[i + 1]![0]) / 2, -(arc[i]![1] + arc[i + 1]![1]) / 2); return m; }, ([u, t]) => [u * (1 - LEDGE_W), t * (1 - LEDGE_W)]);
       } else {
         waterSquare();
-        const endAt = (corner: number) => (rD ? 1 - (s[corner] === 1 ? TAPER : FILLET) : 1);
-        if (!rA) wall([[1, 0], [1, endAt((k + 1) % 4)]], () => vec(-1, 0), ([u, t]) => [u - LEDGE_W, t]);
-        if (!rB) wall([[0, 1], [endAt((k + 3) % 4), 1]], () => vec(0, -1), ([u, t]) => [u, t - LEDGE_W]);
+        if (!rA) wall([[1, 0], [1, endA]], () => vec(-1, 0), ([u, t]) => [u - LEDGE_W, t]);
+        if (!rB) wall([[0, 1], [endB, 1]], () => vec(0, -1), ([u, t]) => [u, t - LEDGE_W]);
       }
     } else if (rA && rB && !rD) {
       square(0, SLOT.MEADOW); // water on two sides only: the centre stays land (no pocket of water inside the cell)
@@ -96,7 +102,7 @@ export function waterLayer(T: Tris, s: States): void {
       const bank = ring;
       wall(bank, (i) => { const a = n(bank[i]!), b = n(bank[i + 1]!); return vec(a[0] + b[0], a[1] + b[1]); }, (q) => { const d = n(q); return [q[0] + LEDGE_W * d[0], q[1] + LEDGE_W * d[1]]; });
     } else if (rA && rB) {
-      const c = 1 - FILLET, arc = arcPts(c, c, FILLET, 0, Math.PI / 2);
+      const fl = filletOf(s[k]!), c = 1 - fl, arc = arcPts(c, c, fl, 0, Math.PI / 2);
       const p = (q: [number, number], z: number) => pt(q[0], q[1], z);
       T.tri(pt(0, 0, 0), pt(1, 0, 0), p(arc[0]!, 0), SLOT.MEADOW, UP);
       for (let i = 0; i < ARC_N; i++) {
@@ -104,7 +110,7 @@ export function waterLayer(T: Tris, s: States): void {
         T.tri(pt(1, 1, WATER_Y), p(arc[i]!, WATER_Y), p(arc[i + 1]!, WATER_Y), SLOT.WATER, UP, [1, 0, 0]);
       }
       T.tri(pt(0, 0, 0), p(arc[ARC_N]!, 0), pt(0, 1, 0), SLOT.MEADOW, UP);
-      wall(arc, (i) => vec((arc[i]![0] + arc[i + 1]![0]) / 2 - c, (arc[i]![1] + arc[i + 1]![1]) / 2 - c), ([u, t]) => [c + (u - c) * (1 + LEDGE_W / FILLET), c + (t - c) * (1 + LEDGE_W / FILLET)]);
+      wall(arc, (i) => vec((arc[i]![0] + arc[i + 1]![0]) / 2 - c, (arc[i]![1] + arc[i + 1]![1]) / 2 - c), ([u, t]) => [c + (u - c) * (1 + LEDGE_W / fl), c + (t - c) * (1 + LEDGE_W / fl)]);
     } else square(0, SLOT.MEADOW);
   }
 }
