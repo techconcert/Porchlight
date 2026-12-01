@@ -181,8 +181,10 @@ const APRON: [number, number] = [1 - 2 * (0.25 + cw(GARAGE_W) / 2) - 0.03, 1 - 2
  * `lines` bit i marks canonical edge i (corner i to i+1) as carrying a dashed centre line.
  * `apron` bit i: a garage door on arm i, so the sidewalk strip beside it dips to the asphalt (a dropped curb).
  */
-export function groundTemplate(s: States, lines = 0, apron = 0): Template {
+export function groundTemplate(states: States, lines = 0, apron = 0): Template {
   const T = new Tris();
+  // A stilt house in the shallows (state 6) is a house to the paving beside it: same sidewalk, same rounded outline. Its own foundation is the building layer's (modules/stilts.ts).
+  const s = states.map((x) => (x === 6 ? 1 : x)) as unknown as States;
   const w = STRIP_W / 0.5;
   // One non-road corner among three road corners (a house or a green block at a street corner): the paving round it follows the same rounded outline as the wall (round.ts): its kerb
   // corner is laid square here and the map turns it into the concentric arc, the sidewalk fills the pocket the rounded wall leaves.

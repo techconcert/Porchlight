@@ -1,4 +1,4 @@
-import { FLOOR_HEIGHT, QUAD } from '../config';
+import { FLOOR_HEIGHT, QUAD, STILT_DEPTH } from '../config';
 import { Kit, P, SLOT, Tris, cross, mid, norm, sub, type NV, type Template, type V3 } from './kit';
 import { ROUND_R, roundCorner, roundQuadrant } from './round';
 import type { States } from './select';
@@ -11,26 +11,30 @@ import type { States } from './select';
  *  - where the floor above rests on the corner (bit k of `above`, this is the topmost gap cell): the closed underside of that floor (a soffit, one quadrant per corner), a coping
  *    band round its outline, a continuous girder under the band (one bar per arm, centre to edge midpoint, so the neighbouring cell's bar carries on), and a knee brace from the
  *    post (or, with no post, from the neighbour's wall at the centre) up to the girder on every arm.
+ * Over water (v3 #35) the same frame carries a house in the shallows: `sink` marks the corners whose posts run down the fixed length STILT_DEPTH to the seabed (no stone foot: the foot is hidden in the sea floor, so
+ * the template never depends on the depth under it); `hang` authors the frame as the level below the ground storey (the soffit and coping end at the floor line y = 0, the posts and girders lie under it).
  * `up` is the state pattern of the floor above with open corners counted as floor (the outline of what the gap carries), so the frame follows the same rounded outline as its
  * walls (the corner rounding maps posts and beams too); `low` the state pattern at this level.
  */
-/** `posts`: bit k set where open corner k needs a post in this cell (see `ownsOutline`). */
-export interface StiltOpts { ground: boolean; lod: boolean; mid: boolean; posts: number }
+/** `posts`: bit k set where open corner k needs a post in this cell (see `ownsOutline`). `sink`: bit k set where corner k stands in water (post runs to the seabed). `hang`: the frame is the level under the ground floor. */
+export interface StiltOpts { ground: boolean; lod: boolean; mid: boolean; posts: number; sink?: number; hang?: boolean }
 
-const FH = FLOOR_HEIGHT, POST_OFF = 0.3, POST_R = 0.075, FOOT_R = 0.105, FOOT_H = 0.07, GIRDER_W = 0.1, GIRDER_H = 0.12, BRACE_W = 0.06, BRACE_L = 0.42, RIM_H = 0.16, RIM_D = 0.045, SOFFIT_Z = FH - 0.004;
+const FH = FLOOR_HEIGHT, POST_OFF = 0.3, PILE_UP = 0.05, PILE_GAP = 0.012, POST_R = 0.075, FOOT_R = 0.105, FOOT_H = 0.07, GIRDER_W = 0.1, GIRDER_H = 0.12, BRACE_W = 0.06, BRACE_L = 0.42, RIM_H = 0.16, RIM_D = 0.045, SOFFIT_Z = FH - 0.004;
 const DARK = SLOT.DARK, ZG0 = FH - RIM_H - GIRDER_H, ZGC = ZG0 + GIRDER_H / 2;
 
-/** Upright rounded-square post at (cx, cy) (a superellipse of exponent 4, `n` segments per quarter, smooth normals), tapering a little to the top. */
-function post(K: Kit, cx: number, cy: number, z0: number, z1: number, r0: number, r1: number, slot: number, n: number): void {
-  const u = (i: number): [number, number] => { const th = (Math.PI / 2) * (i / n), c = Math.cos(th), s = Math.sin(th); return [Math.sqrt(c), Math.sqrt(s)]; }; // |x|^4 + |y|^4 = 1 in the first quadrant
+/** Upright rounded-square post at (cx, cy) (a superellipse of exponent `pw`, 4 unless a round pile is asked for, `n` segments per quarter, smooth normals), tapering a little to the top. */
+function post(K: Kit, cx: number, cy: number, z0: number, z1: number, r0: number, r1: number, slot: number, n: number, cap = false, pw = 4): void {
+  const u = (i: number): [number, number] => { const th = (Math.PI / 2) * (i / n), c = Math.cos(th), s = Math.sin(th); return [c ** (2 / pw), s ** (2 / pw)]; }; // |x|^pw + |y|^pw = 1 in the first quadrant (4: a rounded square, 2: a circle)
   const SG: [number, number][] = [[1, 1], [-1, 1], [-1, -1], [1, -1]];
   for (let qd = 0; qd < 4; qd++) {
     const [sx, sy] = SG[qd]!;
     const at = (i: number, r: number, z: number): V3 => { const [a, b] = u(i); return [cx + sx * r * a, cy + sy * r * b, z]; };
-    const nrm = (i: number): NV => { const [a, b] = u(i); return norm([sx * a ** 3, sy * b ** 3, 0]) as NV; };
+    const nrm = (i: number): NV => { const [a, b] = u(i); return norm([sx * a ** (pw - 1), sy * b ** (pw - 1), 0]) as NV; };
     for (let i = 0; i < n; i++) {
       const a = nrm(i), b = nrm(i + 1);
       K.quad(at(i, r0, z0), at(i + 1, r0, z0), at(i + 1, r1, z1), at(i, r1, z1), slot, [a[0] + b[0], a[1] + b[1], 0], [0.75, 0.75, 1, 1], [a, b, b, a]);
+      // A pile head: a soft dome over the open top (a pillow of the same outline, centre raised a little).
+      if (cap) K.tri(at(i, r1, z1), at(i + 1, r1, z1), [cx, cy, z1 + r1 * 0.3], slot, [0, 0, 1], 1.05, 1.05, 1.18);
     }
   }
 }
@@ -73,8 +77,21 @@ export function stiltTemplate(open: number, above: number, up: States, low: Stat
   for (let k = 0; k < 4; k++) {
     if (!bit(o.posts, k)) continue;
     const [px, py] = off(k);
+    if (bit(o.sink ?? 0, k)) {
+      // Fixed length down to the seabed; the template is the same for any depth under it.
+      post(PK, C[0] + px, C[1] + py, (o.hang ? FH : 0) - STILT_DEPTH, z1, POST_R, POST_R * 0.9, DARK, n);
+      posts.push({ x: 0.5 + px / QUAD, y: 0.5 + py / QUAD, z: -STILT_DEPTH / FH });
+      continue;
+    }
     if (o.ground) { post(PK, C[0] + px, C[1] + py, 0, FOOT_H, FOOT_R, FOOT_R * 0.92, SLOT.STONE, n); post(PK, C[0] + px, C[1] + py, FOOT_H, z1, POST_R, POST_R * 0.9, DARK, n); } else post(PK, C[0] + px, C[1] + py, 0, z1, POST_R, POST_R * 0.9, DARK, n);
     posts.push({ x: 0.5 + px / QUAD, y: 0.5 + py / QUAD, z: 0 });
+  }
+  // Over water, the convex corners of the footprint also get a pile: a post just outside the rounded corner of the deck, from the seabed up past the coping, so the sea laps round a dark pile
+  // there (and a foam ring marks it). Its place follows the corner arc: the arc's diagonal point (R (1 - 1/sqrt 2) from the cell centre) pushed out by the coping, the pile radius and a gap.
+  if (o.hang && rqUp >= 0 && up.filter((x) => x >= 2).length === 1 && bit(open, rqUp)) {
+    const d = ROUND_R * (1 - Math.SQRT1_2) - (RIM_D + POST_R + PILE_GAP) * Math.SQRT1_2, sx = P[rqUp]![0] > 0.5 ? 1 : -1, sy = P[rqUp]![1] > 0.5 ? 1 : -1;
+    if (!o.lod) post(PK, C[0] + sx * d, C[1] + sy * d, FH - STILT_DEPTH, FH + PILE_UP, POST_R, POST_R * 0.92, DARK, n, true, 2);
+    posts.push({ x: 0.5 + (sx * d) / QUAD, y: 0.5 + (sy * d) / QUAD, z: -STILT_DEPTH / FH });
   }
   // Soffit: the underside of the floor above, one quadrant per supported corner (corner, edge midpoint, cell centre, edge midpoint).
   for (let k = 0; k < 4; k++) {
@@ -98,6 +115,7 @@ export function stiltTemplate(open: number, above: number, up: States, low: Stat
   }
   if (rqUp >= 0) roundCorner(T, rqUp, ROUND_R, o.lod ? 1e9 : o.mid ? 0.4 : 0.2);
   T.pos.push(...PT.pos); T.slot.push(...PT.slot); T.shade.push(...PT.shade); T.nrm.push(...PT.nrm); T.fad.push(...PT.fad); T.hasN ||= PT.hasN;
+  if (o.hang) for (let i = 2; i < T.pos.length; i += 3) T.pos[i]! -= 1; // one floor down: the soffit ends at the floor line of the ground storey
   const t = T.done();
   t.posts = posts;
   return t;

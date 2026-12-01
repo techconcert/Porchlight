@@ -1,5 +1,5 @@
 import {
-  BufferGeometry, CircleGeometry, Color, DataTexture, Float32BufferAttribute, LinearFilter, Mesh, MeshLambertMaterial, PlaneGeometry, RGBAFormat, Scene, ShaderMaterial, UniformsLib, UniformsUtils, UnsignedByteType,
+  BufferGeometry, CircleGeometry, Color, DataTexture, Float32BufferAttribute, InstancedMesh, LinearFilter, Matrix4, Mesh, MeshLambertMaterial, PlaneGeometry, RGBAFormat, Scene, ShaderMaterial, UniformsLib, UniformsUtils, UnsignedByteType,
 } from 'three';
 import type { Grid } from '../grid/grid';
 import { BUILD_DEPTH, GROUND, SEA_Y } from '../config';
@@ -14,6 +14,7 @@ import { bedAt } from '../grid/seabed';
  *  - Sea surface: one big disc at sea level, a shader that reads a per-pixel depth texture baked from the same seabed: turquoise over exactly the buildable shallows (depth up to BUILD_DEPTH),
  *    clear blue beyond, deep blue as the natural limit, the seabed showing through the shallows, a soft foam line at the waterline. Beyond the texture everything is deep; the scene fog turns the far sea
  *    into the horizon, so the disc edge is never seen.
+ *  - Post rings (v3 #35): one instanced draw of small soft foam rings at the sea surface, one at every stilt post that stands in the water (`setPosts`), dimmed at night with the rest of the foam.
  * Quality: SEA_TEXTURE is the depth texture edge in pixels (512 desktop; 256 for mobile later).
  */
 export const SEA_TEXTURE = 512;
@@ -117,6 +118,46 @@ export function createSea(scene: Scene, initial: Grid, discRadius: number, bedMa
         #include <fog_fragment>
       }`,
   });
+  // Foam rings at the posts: a flat disc whose fragment shader draws a soft ring that breathes slowly, at the sea surface, over the water and under the fog.
+  const RING_MAX = 4096, RING_R = 0.2;
+  const ringUniforms = UniformsUtils.merge([UniformsLib.fog, { uFoam: { value: new Color(1, 1, 1) }, uTime: { value: 0 } }]);
+  ringUniforms.uFoam = uniforms.uFoam!; ringUniforms.uTime = uniforms.uTime!;
+  const ringGeo = new CircleGeometry(RING_R, 20);
+  ringGeo.rotateX(-Math.PI / 2);
+  const ringMat = new ShaderMaterial({
+    uniforms: ringUniforms, fog: true, transparent: true, depthWrite: false,
+    vertexShader: `
+      varying vec2 vRing; varying float vPhase;
+      #include <fog_pars_vertex>
+      void main() {
+        vec4 ip = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+        vRing = position.xz / ${RING_R.toFixed(3)};
+        vPhase = ip.x * 3.1 + ip.z * 1.7;
+        vec4 mvPosition = viewMatrix * modelMatrix * instanceMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * mvPosition;
+        #include <fog_vertex>
+      }`,
+    fragmentShader: `
+      uniform vec3 uFoam; uniform float uTime;
+      varying vec2 vRing; varying float vPhase;
+      #include <fog_pars_fragment>
+      void main() {
+        float d = length(vRing), breathe = 0.5 + 0.5 * sin(uTime * 1.1 + vPhase);
+        float a = smoothstep(0.34, 0.5, d) * (1.0 - smoothstep(0.6 + 0.2 * breathe, 1.0, d)) * (0.55 + 0.3 * breathe);
+        if (a < 0.01) discard;
+        gl_FragColor = vec4(uFoam, a);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+        #include <fog_fragment>
+      }`,
+  });
+  const rings = new InstancedMesh(ringGeo, ringMat, RING_MAX);
+  rings.count = 0;
+  rings.frustumCulled = false;
+  rings.renderOrder = 3;
+  rings.raycast = () => {};
+  const mx = new Matrix4();
+  scene.add(rings);
   const disc = new CircleGeometry(discRadius, 64);
   disc.rotateX(-Math.PI / 2);
   const sea = new Mesh(disc, seaMat);
@@ -174,6 +215,13 @@ export function createSea(scene: Scene, initial: Grid, discRadius: number, bedMa
     get shore() { return shore!; },
     shoreMaterial: shoreMat,
     setGrid,
+    /** Foam rings at the sea surface under these (x, z) points (the stilt posts that stand in the water). */
+    setPosts(points: { x: number; z: number }[]) {
+      const n = Math.min(points.length, RING_MAX);
+      for (let i = 0; i < n; i++) rings.setMatrixAt(i, mx.makeTranslation(points[i]!.x, SEA_Y + 0.006, points[i]!.z));
+      rings.count = n;
+      rings.instanceMatrix.needsUpdate = true;
+    },
     /** Tint the sea for the time of day (`water` is the game's daylight water colour) and advance the ripples. */
     update(water: Color, seconds: number) {
       k.setRGB(water.r / day.r, water.g / day.g, water.b / day.b);
@@ -186,6 +234,7 @@ export function createSea(scene: Scene, initial: Grid, discRadius: number, bedMa
     },
     dispose() {
       scene.remove(sea); sea.geometry.dispose(); seaMat.dispose();
+      scene.remove(rings); rings.dispose(); ringGeo.dispose(); ringMat.dispose();
       if (bed) { scene.remove(bed); bed.geometry.dispose(); }
       if (shore) { scene.remove(shore); shore.geometry.dispose(); }
       shoreMat.dispose(); tex?.dispose();

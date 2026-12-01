@@ -2,6 +2,7 @@ import { Raycaster, Vector2, Vector3 } from 'three';
 import { buildGrid, locateQuad, quadParams, vertexNeighbors } from './grid/grid';
 import { createWorld } from './world';
 import { levelOfHit, vertexOfHit } from './grid/pick';
+import { SEA } from './grid/occupancy';
 import { createScene } from './render/scene';
 import { attachPointer } from './input/pointer';
 import { createGenerateButton, createResetButton, createToolbar } from './ui/tools';
@@ -118,7 +119,7 @@ function pick(clientX: number, clientY: number): number {
   const building = hit.object !== view.ground && hit.object !== view.sea.shore && !!hit.face && (hit.face.normal.y < 0.9 || hit.point.y > 0.3);
   const p = building ? nudge.copy(hit.face!.normal).multiplyScalar(-0.05).add(hit.point) : hit.point;
   const v = vertexOfHit(grid, occ, p.x, -p.z, hit.point.y, building);
-  return v >= 0 && occ.buildable(v) ? v : -1;
+  return v >= 0 && (occ.buildable(v) || occ.shallow(v)) ? v : -1;
 }
 
 function refreshHover() {
@@ -133,7 +134,7 @@ function refreshHover() {
   if (toolbar.tool === 'tree') return view.setHover(treeAt(hovered) ? hovered : -1, 0, 0.12); // warm where a tree can go, nothing where it cannot
   if (toolbar.tool === 'demolish' && w.planted.has(hovered)) return view.setHover(hovered, 0, 0.12);
   if (toolbar.tool !== 'demolish' && !occ.canAdd(hovered, toolbar.tool === 'road' || toolbar.tool === 'river' ? toolbar.tool : 'house')) return view.setHover(-1, 0);
-  if (toolbar.tool === 'demolish' && f === 0 && occ.ground(hovered) === 0) return view.setHover(-1, 0);
+  if (toolbar.tool === 'demolish' && f === 0 && (occ.ground(hovered) === 0 || occ.ground(hovered) === SEA)) return view.setHover(-1, 0);
   // The floor (with its roof) that will change: the one a build adds, the storey under the cursor for a demolish (with the roof if it is the top one); a flat tile for roads, rivers and ground.
   const flat = toolbar.tool === 'road' || toolbar.tool === 'river' || (toolbar.tool === 'demolish' && f === 0);
   const top = toolbar.tool === 'demolish' ? storey(hovered) + 1 : f + 1;
@@ -188,7 +189,7 @@ attachPointer({
   onRemove: remove,
 });
 
-let lastNow = 0;
+let lastNow = 0, ringTown: unknown = null, ringVersion = -1;
 view.renderer.setAnimationLoop((now) => {
   const dtMs = Math.min(now - lastNow, 100);
   clock.update(dtMs);
@@ -203,6 +204,7 @@ view.renderer.setAnimationLoop((now) => {
   view.followCamera();
   w.town.setCamera(view.camera.position.x, view.camera.position.y, view.camera.position.z);
   w.town.update(now);
+  if (ringTown !== w.town || ringVersion !== w.town.version) { ringTown = w.town; ringVersion = w.town.version; view.sea.setPosts(w.town.wetPosts()); } // foam rings at the stilt posts, after any edit
   // Graphs rebuild once per frame at most, after any edits.
   if (w.data.update()) {
     drawBays(w.data);

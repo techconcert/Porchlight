@@ -2,7 +2,7 @@ import { BufferGeometry, Color, DataTexture, Float32BufferAttribute, Group, Near
 import type { Grid } from '../grid/grid';
 import { SEA, type Occupancy } from '../grid/occupancy';
 import { buildingTemplate, groundTemplate, SLOT, type Template } from '../modules/build';
-import { pickGround, pickModule, type Pick, type States } from '../modules/select';
+import { groundCode, pickGround, pickModule, type Pick, type States } from '../modules/select';
 import { ownsOutline, stiltTemplate } from '../modules/stilts';
 import { hash } from '../grid/rng';
 import { LAND, vertexNeighbors } from '../grid/grid';
@@ -434,7 +434,7 @@ export class Town {
   private codes(q: number): number[] {
     return Array.from({ length: this.slots }, (_, s) => {
       const st = this.states(q, s);
-      return st[0] + st[1] * 6 + st[2] * 36 + st[3] * 216;
+      return groundCode(st);
     });
   }
 
@@ -471,7 +471,9 @@ export class Town {
         if (mode === 3) finial = k; else { chimney = k; chimMode = mode; }
       }
       const ground = slot === 1;
-      const wet = ground ? vid.reduce((m, v, k) => m | (this.occ.hasRiver(v) ? 1 << k : 0), 0) : 0;
+      // Water beside a ground wall: no contact-shade skirt (it would hang over the bank). A house in the shallows has water on every side that is not land.
+      const onWater = ground && vid.some((v) => this.occ.floors(v) > 0 && this.grid.terrain[v] !== LAND);
+      const wet = ground ? vid.reduce((m, v, k) => m | (this.occ.hasRiver(v) || (onWater && this.grid.terrain[v] !== LAND) ? 1 << k : 0), 0) : 0;
       const work = vid.reduce((m, v, k) => m | (this.shopCell[level * this.grid.vertexCount + v] ? 1 << k : 0), 0);
       const blind = this.blindArms(vid, pick.canon, level);
       const seed = (h >>> 5) % 16, gable = this.gableMask(vid), cap = (v: number) => this.occ.isGap(v, level), terr = vid.reduce((m, v, k) => m | (pick.canon[k] === 1 && (cap(v) || this.roofs_.terrace(v)) ? 1 << k : 0), 0); // a storey with a gap above it is capped by a terrace deck, like any roof beside a taller wall
@@ -519,11 +521,26 @@ export class Town {
     return this.place(key, make, q, slot, pick, vid, g);
   }
 
-  private stiltSpec(q: number, slot: number, tier: number): { key: string; make: () => Template; pick: Pick; vid: number[] } | null {
-    const level = slot - 1, { quads } = this.grid, vid = [0, 1, 2, 3].map((k) => quads[q * 4 + k]!);
+  /** Stilt frames of a cell: the posts and beams under a floor over a gap (#30), and under the ground storey of a house in the shallows (#35, a frame hung one floor down). */
+  private stiltSpecs(q: number, slot: number, tier: number): { key: string; make: () => Template; pick: Pick; vid: number[] }[] {
+    const level = slot - 1, { quads, terrain } = this.grid, vid = [0, 1, 2, 3].map((k) => quads[q * 4 + k]!);
+    const out: { key: string; make: () => Template; pick: Pick; vid: number[] }[] = [];
+    // Corners standing in water: their posts run to the seabed instead of standing on a deck or the meadow.
+    const wet = level === 0 ? vid.reduce((m, v, k) => m | (terrain[v] !== LAND ? 1 << k : 0), 0) : 0;
+    if (level === 0) {
+      let fnd = 0;
+      vid.forEach((v, k) => { if (((wet >> k) & 1) && this.occ.solid(v, 0)) fnd |= 1 << k; });
+      if (fnd) {
+        // The foundation of the ground storey over water: a soffit and coping at the floor line under every house corner, posts at every outline cell, girders and braces on the outline.
+        const up = this.states(q, 1);
+        let posts = 0;
+        for (let k = 0; k < 4; k++) if ((fnd >> k) & 1 && ownsOutline(up, k)) posts |= 1 << k;
+        out.push({ key: `f${fnd}:${posts}:${up.join('')}:${tier}`, make: () => stiltTemplate(fnd, fnd, up, [0, 0, 0, 0], { ground: false, lod: tier === 2, mid: tier === 1, posts, sink: fnd, hang: true }), pick: { kind: 0, perm: [0, 1, 2, 3], mirror: false, canon: up }, vid });
+      }
+    }
     let open = 0, above = 0;
     vid.forEach((v, k) => { if (this.occ.isGap(v, level)) { open |= 1 << k; if (this.occ.solid(v, level + 1)) above |= 1 << k; } });
-    if (!open) return null;
+    if (!open) return out;
     // The floor the gap carries: open corners count as floor, so the outline (where the posts and girders go) is known on every level of a tall gap.
     const low = this.states(q, slot), foot = level === 0 || low.includes(1); // the posts stand on the ground, or on the deck that caps the storey below
     // The floor an open corner carries is the first solid level above it; its outline (there) is what its posts and the girders follow, on every level of a tall gap.
@@ -533,27 +550,48 @@ export class Town {
     for (let k = 0; k < 4; k++) if ((open >> k) & 1 && ownsOutline(as(k), k)) posts |= 1 << k;
     const lt = Math.min(...[0, 1, 2, 3].filter((k) => (open >> k) & 1).map(carried));
     const up = this.states(q, lt + 1).map((x, k) => (((open >> k) & 1) ? 2 : x)) as unknown as States;
-    const key = `s${open}:${above}:${posts}:${low.join('')}:${up.join('')}:${foot ? 1 : 0}:${tier}`;
-    return { key, make: () => stiltTemplate(open, above, up, low, { ground: foot, lod: tier === 2, mid: tier === 1, posts }), pick: { kind: 0, perm: [0, 1, 2, 3], mirror: false, canon: up }, vid };
+    const sink = open & wet; // a ground storey demolished over water: its posts still reach the seabed
+    const key = `s${open}:${above}:${posts}:${low.join('')}:${up.join('')}:${foot ? 1 : 0}:${sink}:${tier}`;
+    out.push({ key, make: () => stiltTemplate(open, above, up, low, { ground: foot, lod: tier === 2, mid: tier === 1, posts, sink }), pick: { kind: 0, perm: [0, 1, 2, 3], mirror: false, canon: up }, vid });
+    return out;
   }
 
-  /** Stilts of a gap cell: posts, beams and the soffit under the floor above (modules/stilts.ts). Returns false if the cell holds none. */
+  /** Stilts of a cell: posts, beams and the soffit under the floor above (modules/stilts.ts). Returns false if the cell holds none. */
   private appendStilts(q: number, slot: number, g: Geo, tier: number): boolean {
-    const s = this.stiltSpec(q, slot, tier);
-    return !!s && this.place(s.key, s.make, q, slot, s.pick, s.vid, g);
+    let any = false;
+    for (const s of this.stiltSpecs(q, slot, tier)) any = this.place(s.key, s.make, q, slot, s.pick, s.vid, g) || any;
+    return any;
   }
 
-  /** World position of the base of every stilt post (tests): the centre of the post at its floor height. */
-  stiltFeet(): { x: number; y: number; z: number; q: number; level: number }[] {
-    const out: { x: number; y: number; z: number; q: number; level: number }[] = [], gp = this.grid.positions;
+  /** World position of the base of every stilt post (tests): the centre of the post at its foot height; `wet` for a post that runs down to the seabed. */
+  stiltFeet(): { x: number; y: number; z: number; q: number; level: number; wet: boolean }[] {
+    const out: { x: number; y: number; z: number; q: number; level: number; wet: boolean }[] = [], gp = this.grid.positions;
     for (let q = 0; q < this.grid.quadCount; q++) for (let slot = 1; slot < this.slots - 1; slot++) {
-      const s = this.stiltSpec(q, slot, 0);
-      if (!s) continue;
-      let tpl = this.cache.get(s.key);
-      if (!tpl) { tpl = s.make(); this.cache.set(s.key, tpl); }
-      for (const p of tpl.posts ?? []) {
-        const w = [(1 - p.x) * (1 - p.y), p.x * (1 - p.y), p.x * p.y, (1 - p.x) * p.y];
-        out.push({ x: w.reduce((a, c, k) => a + c * gp[s.vid[k]! * 2]!, 0), y: (slot - 1 + p.z) * FLOOR_HEIGHT, z: -w.reduce((a, c, k) => a + c * gp[s.vid[k]! * 2 + 1]!, 0), q, level: slot - 1 });
+      for (const s of this.stiltSpecs(q, slot, 0)) {
+        let tpl = this.cache.get(s.key);
+        if (!tpl) { tpl = s.make(); this.cache.set(s.key, tpl); }
+        for (const p of tpl.posts ?? []) {
+          const w = [(1 - p.x) * (1 - p.y), p.x * (1 - p.y), p.x * p.y, (1 - p.x) * p.y];
+          out.push({ x: w.reduce((a, c, k) => a + c * gp[s.vid[k]! * 2]!, 0), y: (slot - 1 + p.z) * FLOOR_HEIGHT, z: -w.reduce((a, c, k) => a + c * gp[s.vid[k]! * 2 + 1]!, 0), q, level: slot - 1, wet: p.z < 0 });
+        }
+      }
+    }
+    return out;
+  }
+
+  /** World (x, z) of every stilt post that stands in water: the sea draws a foam ring at each. */
+  wetPosts(): { x: number; z: number }[] {
+    const out: { x: number; z: number }[] = [], gp = this.grid.positions;
+    for (let q = 0; q < this.grid.quadCount; q++) {
+      if (![0, 1, 2, 3].some((k) => this.grid.terrain[this.grid.quads[q * 4 + k]!] !== LAND && this.occ.floors(this.grid.quads[q * 4 + k]!) > 0)) continue;
+      for (const s of this.stiltSpecs(q, 1, 2)) {
+        let tpl = this.cache.get(s.key);
+        if (!tpl) { tpl = s.make(); this.cache.set(s.key, tpl); }
+        for (const p of tpl.posts ?? []) {
+          if (p.z >= 0) continue;
+          const w = [(1 - p.x) * (1 - p.y), p.x * (1 - p.y), p.x * p.y, (1 - p.x) * p.y];
+          out.push({ x: w.reduce((a, c, k) => a + c * gp[s.vid[k]! * 2]!, 0), z: -w.reduce((a, c, k) => a + c * gp[s.vid[k]! * 2 + 1]!, 0) });
+        }
       }
     }
     return out;
@@ -692,7 +730,7 @@ export class Town {
       if (occ.floors(v) === 0) continue;
       const vx = P[v * 2]!, vz = -P[v * 2 + 1]!;
       for (const q of grid.vertexQuads[v]!) {
-        if ([0, 1, 2, 3].some((k) => occ.hasRiver(grid.quads[q * 4 + k]!) || occ.ground(grid.quads[q * 4 + k]!) === SEA)) continue;
+        if ([0, 1, 2, 3].some((k) => occ.hasRiver(grid.quads[q * 4 + k]!) || grid.terrain[grid.quads[q * 4 + k]!] !== LAND)) continue;
         const k = [0, 1, 2, 3].find((i) => grid.quads[q * 4 + i] === v)!;
         const px = (i: number) => P[grid.quads[q * 4 + (i + 4) % 4]! * 2]!, pz = (i: number) => -P[grid.quads[q * 4 + (i + 4) % 4]! * 2 + 1]!;
         const pts = [[(px(k) + px(k - 1)) / 2, (pz(k) + pz(k - 1)) / 2], [(px(0) + px(1) + px(2) + px(3)) / 4, (pz(0) + pz(1) + pz(2) + pz(3)) / 4], [(px(k) + px(k + 1)) / 2, (pz(k) + pz(k + 1)) / 2]] as const;
@@ -751,7 +789,7 @@ export class Town {
   private buildQuad(q: number, tier: number, ground = false): QGeo {
     const g = newGeo();
     let maxH = 0, any = false;
-    if (ground) this.onHole?.(q, !this.excluded.has(q * this.slots) && [0, 1, 2, 3].some((k) => this.occ.hasRiver(this.grid.quads[q * 4 + k]!) || this.occ.ground(this.grid.quads[q * 4 + k]!) === SEA)); // water cells and coast cells draw their own ground
+    if (ground) this.onHole?.(q, !this.excluded.has(q * this.slots) && [0, 1, 2, 3].some((k) => this.occ.hasRiver(this.grid.quads[q * 4 + k]!) || this.grid.terrain[this.grid.quads[q * 4 + k]!] !== LAND)); // water cells and coast cells draw their own ground
     for (let k = 0; k < 4; k++) {
       const v = this.grid.quads[q * 4 + k]!;
       maxH = Math.max(maxH, this.occ.floors(v));

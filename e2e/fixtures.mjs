@@ -2,8 +2,9 @@
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
 
-export async function launch({ port = 5197, dsf = 2 } = {}) {
-  const server = await createServer({ server: { port }, logLevel: 'silent' });
+/** `frozen`: no file watching or hot reload (another agent editing the checkout would reload the page under a running script). */
+export async function launch({ port = 5197, dsf = 2, frozen = false } = {}) {
+  const server = await createServer({ server: frozen ? { port, watch: null, hmr: false } : { port }, logLevel: 'silent' });
   await server.listen();
   const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const page = await browser.newPage({ viewport: { width: 1400, height: 880 }, deviceScaleFactor: dsf });

@@ -56,6 +56,9 @@ export const LEGACY_RIM = 7 * LATTICE_EDGE * (0.15 + 0.85 * Math.sqrt(3) / 2);
 export const SHALLOW_QUADS = 3;
 export const BUILD_DEPTH = 0.8;
 export const ROAD_DEPTH = 0.4;
+/** Stilt posts (v3 #35) are one fixed length: from the floor line (y = 0) down to this depth, the sea floor at the limit of the shallows plus a margin that keeps every foot inside the opaque seabed. */
+export const STILT_FOOT_MARGIN = 0.25;
+export const STILT_DEPTH = -SEA_Y + BUILD_DEPTH + STILT_FOOT_MARGIN;
 export const LAND_BED = 0;
 export const BEACH_DROP = 0.2;
 

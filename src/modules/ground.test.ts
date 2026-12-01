@@ -25,9 +25,9 @@ function edgeProfile(pos: Float32Array, i: number, steps = 24): (number | null)[
 describe('ground cells meet at their edges', () => {
   it('the top surface along a cell edge depends only on that edge\'s two corner states (no height cracks between neighbouring cells)', () => {
     const seen = new Map<string, { s: number[]; prof: (number | null)[] }>(), bad: string[] = [];
-    for (let code = 0; code < 1296; code++) {
-      const s = [code % 6, Math.floor(code / 6) % 6, Math.floor(code / 36) % 6, Math.floor(code / 216) % 6];
-      if (s.includes(5) && (s.includes(3) || s.includes(4))) continue; // a river never touches the sea until river mouths (v3 #38)
+    for (let code = 0; code < 7 ** 4; code++) {
+      const s = [code % 7, Math.floor(code / 7) % 7, Math.floor(code / 49) % 7, Math.floor(code / 343) % 7];
+      if ((s.includes(5) || s.includes(6)) && (s.includes(3) || s.includes(4))) continue; // a river never touches the sea until river mouths (v3 #38)
       const tpl = groundTemplate(s as [number, number, number, number], 0, 0);
       for (let i = 0; i < 4; i++) {
         const prof = edgeProfile(tpl.pos, i), key = `${s[i]}${s[(i + 1) % 4]}`, was = seen.get(key);

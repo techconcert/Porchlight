@@ -1,0 +1,8 @@
+- 17:43 start #35: read spec/code. Plan: Occupancy.shallow + STILT ground state (alphabet base 7), foundation = stiltTemplate hung one floor down with posts sunk to the seabed (STILT_DEPTH), wet walls (no skirt), foam rings at posts, tests, shots. generate.ts untouched (buildable() stays land-only; houses use shallow()).
+- 17:46 code in (occupancy, select base 7, stilts hang+sink, town specs, sea foam rings, main). Running new test file stiltsea.test.ts (about 1-2 min: several grid builds).
+- 17:50 stiltsea tests green (8). Running e2e/v3-stilts-sea.mjs seed 1 shots (about 3-5 min, software GL) to look at the first result.
+- 17:57 first shots look right (posts through the water, coping band, door at road). Added corner piles with foam rings at convex corners. Re-shooting seed 1 (about 1.5 min).
+- 17:59 shots good (piles + foam rings read). Running typecheck + full unit suite (about 3-5 min), then perf (about 3 min).
+- 18:01 unit suite: 258 pass + shore.test fixed (houses allowed on shallows). Running perf now (about 3-4 min software GL).
+- 18:02 piles made round; docs written (spec s12, guidelines). Re-shooting final shots (about 1.5 min), then full unit suite (about 2 min) and commit.
+- 18:05 DONE: 259 tests green, typecheck clean. Committing.

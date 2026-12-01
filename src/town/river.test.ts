@@ -3,7 +3,7 @@ import { buildGrid, vertexNeighbors } from '../grid/grid';
 import { BRIDGE, Occupancy, RIVER } from '../grid/occupancy';
 import { DECK_H, GRID_RADIUS, GRID_SEED, LATTICE_EDGE, MAX_FLOORS, RELAX_ITERATIONS } from '../config';
 import { groundTemplate } from '../modules/build';
-import { pickGround, statesOf6 } from '../modules/select';
+import { GROUND_BASE, groundStates, pickGround } from '../modules/select';
 import { deriveBuildings } from './buildings';
 import { astar, components } from './graph';
 import { makeHeightAt } from './heights';
@@ -125,9 +125,9 @@ describe('facades and water', () => {
 });
 
 describe('river ground modules', () => {
-  it('every one of the 1296 ground corner combinations has finite geometry, and water or road gives some', () => {
-    for (let c = 0; c < 1296; c++) {
-      const canon = pickGround(statesOf6(c)).canon;
+  it('every one of the every ground corner combination has finite geometry, and water or road gives some', () => {
+    for (let c = 0; c < GROUND_BASE ** 4; c++) {
+      const canon = pickGround(groundStates(c)).canon;
       const t = groundTemplate(canon);
       expect(t.pos.length).toBe(t.slot.length * 9);
       expect(t.pos.every(Number.isFinite)).toBe(true);

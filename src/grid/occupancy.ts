@@ -1,9 +1,11 @@
-import { LAND, type Grid } from './grid';
+import { LAND, SHALLOW, type Grid } from './grid';
 
 /** Corner states (vertex x level). Road and river exist only at ground level; a road on a river vertex is a bridge (water keeps flowing under it). */
 export const EMPTY = 0, HOUSE = 1, ROAD = 2, RIVER = 3, BRIDGE = 4;
 /** Ground state of a water vertex (shallows or deep) with nothing built on it: the sea. Never EMPTY, so generators and tools that look for empty meadow skip it. */
 export const SEA = 5;
+/** Ground state of a shallow-water vertex that holds a house stack: it stands on a timber stilt foundation (v3 #35). */
+export const STILT = 6;
 
 /**
  * Occupancy lives on grid vertices, not quads. A vertex holds a road or a stack of
@@ -59,11 +61,18 @@ export class Occupancy {
   }
 
   /**
-   * Land only, and never the outer boundary, so every built vertex has a full dual cell. The shallows (terrain SHALLOW) become buildable with stilts and piers in v3 #35 and #36,
-   * roads over them in #37; until then the sea is not buildable.
+   * Land only, and never the outer boundary, so every built vertex has a full dual cell. Roads and rivers need this (roads over the shallows come with v3 #37), and the generator.
    */
   buildable(v: number): boolean {
     return !this.grid.boundary[v] && this.grid.terrain[v] === LAND && !this.tip_[v];
+  }
+  /** A vertex in the buildable shallows (never deep water, never the outer boundary): houses and shops stand on stilts there (v3 #35). */
+  shallow(v: number): boolean {
+    return !this.grid.boundary[v] && this.grid.terrain[v] === SHALLOW;
+  }
+  /** Can a house stack stand here: land, or the shallows. */
+  private houseSite(v: number): boolean {
+    return this.buildable(v) || this.shallow(v);
   }
   /** Was the content of v placed by the generator (and not edited since)? */
   isGenerated(v: number): boolean {
@@ -112,7 +121,7 @@ export class Occupancy {
 
   /** Ground-slot state of a vertex. */
   ground(v: number): number {
-    if (this.grid.terrain[v] !== LAND) return SEA;
+    if (this.grid.terrain[v] !== LAND) return this.floors_[v]! > 0 ? STILT : SEA;
     return this.floors_[v]! > 0 ? HOUSE : this.road_[v] ? (this.river_[v] ? BRIDGE : ROAD) : this.river_[v] ? RIVER : EMPTY;
   }
 
@@ -127,7 +136,7 @@ export class Occupancy {
 
   /** Add a floor (replacing a road); `shop` makes just this new floor a shop. Returns false if not allowed. */
   addHouse(v: number, shop = false): boolean {
-    if (!this.buildable(v) || this.river_[v] || this.floors_[v]! >= this.maxFloors) return false;
+    if (!this.houseSite(v) || this.river_[v] || this.floors_[v]! >= this.maxFloors) return false;
     this.road_[v] = 0;
     if (shop) this.shop_[v]! |= 1 << this.floors_[v]!;
     this.floors_[v]!++;
@@ -146,8 +155,8 @@ export class Occupancy {
 
   /** Would adding `kind` at v succeed? (The hover glow shows only for edits that can happen.) */
   canAdd(v: number, kind: 'house' | 'road' | 'river'): boolean {
+    if (kind === 'house') return this.houseSite(v) && !this.river_[v] && this.floors_[v]! < this.maxFloors;
     if (!this.buildable(v)) return false;
-    if (kind === 'house') return !this.river_[v] && this.floors_[v]! < this.maxFloors;
     if (kind === 'road') return this.floors_[v] === 0 && !this.road_[v];
     return this.floors_[v] === 0 && !this.river_[v] && !this.coastal_[v];
   }
