@@ -30,3 +30,4 @@
 2026-11-30 23:19 S7.3a twisted quads keep TIMBER+IRON (shop frame, lantern iron); dense-town probe shows wild stretched pieces at island-edge boundary quads exist at baseline too (dense fixture builds on boundary vertices), not caused by this. Next: T0 ring/T1 smoothing + village tris
 2026-11-30 23:26 S7.3b T1: single-course cobbles, round arches (rollV2 fine flag), full-detail lantern (+7k village, +3k dense); tree rings 12/48 -> 9/24 brings village street 345k -> 289k (dense probe 292k without life); tests green. Next: item 4 (STYLE_V2 default, remove old kit)
 2026-11-30 23:35 S7.4 old look removed (STYLE_V2 flag, old kit branches, render/peds+cars+blocks, rebuild/applyLod, old e2e modes); tsc and 158 tests green, build ok. Running dense perf now (est 3-5 min), then docs
+2026-11-30 23:39 S7 done: all four items committed; perf dense far 11.2-11.5 ms/132 calls/236k, street 11.5-12.3 ms/120/293k; village street 290k; notes docs/status/rollout-s7.md
