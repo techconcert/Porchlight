@@ -28,9 +28,16 @@ const info = await page.evaluate(() => {
   // C: terrace: tall vertex t and a low neighbour u, near (4, -9)
   const t = near(4, -9), u = [...adj[t]][0];
   build(t, 5); build(u, 2);
+  // D: a block whose ground floor is gone (open ground under it) beside a low house, near (8, 6): posts on the meadow and one beside a lower wall.
+  const qd = (() => { let best = 0, d = 1e9; for (let q = 0; q < grid.quadCount; q++) { let cx = 0, cy = 0; for (let k = 0; k < 4; k++) { cx += grid.positions[grid.quads[q * 4 + k] * 2] / 4; cy += grid.positions[grid.quads[q * 4 + k] * 2 + 1] / 4; } const e = Math.hypot(cx - 9, cy - 5); if (e < d) { d = e; best = q; } } return best; })();
+  const D = [0, 1, 2, 3].map((k) => grid.quads[qd * 4 + k]);
+  for (const v of D) build(v, 4);
+  const side = [...adj[D[0]]].filter((u) => !D.includes(u) && !adj[D[2]].has(u))[0];
+  build(side, 2);
+  for (const v of D) occ.removeAt(v, 0);
   town.rebuildAll();
   const P = (v) => [grid.positions[v * 2], -grid.positions[v * 2 + 1]];
-  return { A: A.map(P), b: P(b), a: P(pair[0]), c: P(pair[1]), t: P(t), u: P(u) };
+  return { D: D.map(P), A: A.map(P), b: P(b), a: P(pair[0]), c: P(pair[1]), t: P(t), u: P(u) };
 });
 await wait(1500);
 const cam = async (name, c, off, h = 0.9) => { await view([c[0] + off[0], off[1], c[1] + off[2]], [c[0], h, c[1]]); await wait(800); await page.evaluate(() => { const { props, town } = window.porchlight; props.set({ trees: [], gardens: [], lamps: [], paths: [], features: [], courtyards: [] }); town.flush(); }); await wait(300); await page.screenshot({ path: `docs/qa/v2-stilts-${name}${tag}.png` }); };
@@ -39,6 +46,8 @@ await cam('house', mean(info.A), [0, 2.2, 6.5]);
 await cam('house-low', mean(info.A), [-4, 0.5, 4.5], 0.9);
 await cam('house-wide', mean(info.A), [0, 6, 13], 0.5);
 await cam('house-far', mean(info.A), [0, 12, 30], 0.5);
+for (const [i, az] of [0, 2.1, 4.2].entries()) await cam(`street-${i}`, mean(info.A), [Math.sin(az) * 5.5, 0.55, Math.cos(az) * 5.5], 0.4);
+for (const [i, az] of [0.6, 3.0].entries()) await cam(`ground-${i}`, mean(info.D), [Math.sin(az) * 5, 0.55, Math.cos(az) * 5], 0.4);
 await cam('bridge', info.b, [0, 1.2, 7], 1.1);
 // The terrace: camera on the deck side, above it, looking down at the foot of the tall wall.
 const tc = [(info.t[0] + info.u[0]) / 2, (info.t[1] + info.u[1]) / 2], dx = info.u[0] - info.t[0], dz = info.u[1] - info.t[1], dl = Math.hypot(dx, dz);

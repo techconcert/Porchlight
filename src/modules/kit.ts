@@ -20,6 +20,8 @@ export interface Template {
   /** 4 per vertex, parallel to `nrm`: border fade (fs, ft) and the unit s axis (esx, esy) of the roof corner; zeros = none. */
   fade?: Float32Array;
   /** Footprints of dormers and chimneys on the roofs of a building cell (metres, cell frame), for the overlap tests. */
+  /** Posts of a stilt cell: centre (cell units, after the corner rounding) and base height (floors above the cell's floor line). */
+  posts?: { x: number; y: number; z: number }[];
   marks?: { dormers: { x: number; y: number; r: number }[]; chimneys: { x: number; y: number; r: number }[] };
 }
 

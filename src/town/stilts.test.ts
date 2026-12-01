@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Mesh, Scene } from 'three';
+import { Mesh, Raycaster, Scene, Vector3 } from 'three';
 import { createWorld } from '../world';
 import { FLOOR_HEIGHT } from '../config';
 import { stiltTemplate } from '../modules/stilts';
@@ -65,13 +65,13 @@ describe('stilts (#30): gaps in a stack', () => {
   });
 
   it('support geometry: posts, soffit and beams exist in a gap cell and carry no floor above the top', () => {
-    const t = stiltTemplate(1, 1, [2, 0, 0, 0], [0, 0, 0, 0], { ground: false, lod: false, mid: false });
+    const t = stiltTemplate(1, 1, [2, 0, 0, 0], [0, 0, 0, 0], { ground: false, lod: false, mid: false, posts: 1 });
     expect(t.slot.length).toBeGreaterThan(40);
     let zmax = 0, down = 0;
     for (let i = 0; i < t.pos.length; i += 9) { zmax = Math.max(zmax, t.pos[i + 2]!, t.pos[i + 5]!, t.pos[i + 8]!); if (t.pos[i + 2] === t.pos[i + 5] && t.pos[i + 2] === t.pos[i + 8] && t.pos[i + 2]! > 0.9) down++; }
     expect(zmax).toBeLessThanOrEqual(1.001);
     expect(down).toBeGreaterThan(0); // soffit triangles at the floor line
-    const none = stiltTemplate(0, 0, [0, 0, 0, 0], [0, 0, 0, 0], { ground: false, lod: false, mid: false });
+    const none = stiltTemplate(0, 0, [0, 0, 0, 0], [0, 0, 0, 0], { ground: false, lod: false, mid: false, posts: 0 });
     expect(none.slot.length).toBe(0);
   });
 
@@ -111,4 +111,45 @@ describe('stilts (#30): gaps in a stack', () => {
     for (const b of stilted) expect(b.door).toBeNull();
     w.dispose();
   }, 60000);
+});
+
+describe('stilt feet (#30)', () => {
+  /** A cluster of tall stacks with assorted gaps (ground floor, one level, two levels, next to low roofs): every post stands on the surface below it (deck, roof or ground). */
+  function cluster(seedOffset: number) {
+    const { w, v, nbrs } = setup(), { occ, town, grid } = w;
+    const ring = new Set<number>([v, ...nbrs]);
+    for (const n of nbrs) for (const m of grid.vertexQuads[n]!.flatMap((q) => [0, 1, 2, 3].map((k) => grid.quads[q * 4 + k]!))) if (!grid.boundary[m]) ring.add(m);
+    let i = 0;
+    for (const u of ring) { const h = 2 + ((u * 7 + seedOffset) % 6); for (let f = 0; f < (i++ % 5 === 4 ? 1 : h); f++) occ.addHouse(u); }
+    for (const u of ring) {
+      const r = (u * 13 + seedOffset * 5) % 7, h = occ.floors(u);
+      if (h < 3) continue;
+      if (r === 0) occ.removeAt(u, 0);
+      else if (r === 1 || r === 2) occ.removeAt(u, 1);
+      else if (r === 3) { occ.removeAt(u, 1); occ.removeAt(u, 2); }
+    }
+    town.rebuildAll(); town.pinTier(0); town.update(0); town.flush();
+    return w;
+  }
+
+  it('every post base sits on the surface below it, within 0.02', () => {
+    let posts = 0;
+    for (const seed of [0, 1, 2, 3]) {
+      const w = cluster(seed), { town } = w, rc = new Raycaster();
+      town.group.traverse((m: any) => { if (m.material) m.material.side = 2; });
+      const targets = town.group.children.filter((m) => m instanceof Mesh);
+      const feet = town.stiltFeet();
+      for (const f of feet) {
+        posts++;
+        // A post standing on the post of the level below is held by it; otherwise the first surface under the foot (deck, roof or the meadow at y = 0) is where the foot must be.
+        if (feet.some((g) => g.level === f.level - 1 && Math.hypot(g.x - f.x, g.z - f.z) < 0.02)) continue;
+        rc.set(new Vector3(f.x, f.y - 0.004, f.z), new Vector3(0, -1, 0));
+        const hit = rc.intersectObjects(targets, true)[0];
+        const surface = hit ? f.y - 0.004 - hit.distance : 0;
+        expect(Math.abs(f.y - surface), `seed ${seed} post at level ${f.level} (${f.x.toFixed(2)}, ${f.z.toFixed(2)})`).toBeLessThan(0.024);
+      }
+      w.dispose();
+    }
+    expect(posts).toBeGreaterThan(20);
+  }, 120000);
 });

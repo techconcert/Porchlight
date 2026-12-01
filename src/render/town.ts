@@ -3,7 +3,7 @@ import type { Grid } from '../grid/grid';
 import type { Occupancy } from '../grid/occupancy';
 import { buildingTemplate, groundTemplate, SLOT, type Template } from '../modules/build';
 import { pickGround, pickModule, type Pick, type States } from '../modules/select';
-import { stiltTemplate } from '../modules/stilts';
+import { ownsOutline, stiltTemplate } from '../modules/stilts';
 import { hash } from '../grid/rng';
 import { vertexNeighbors } from '../grid/grid';
 import { deriveBuildings, facesBuilding, type Building } from '../town/buildings';
@@ -517,18 +517,44 @@ export class Town {
     return this.place(key, make, q, slot, pick, vid, g);
   }
 
-  /** Stilts of a gap cell: posts, beams and the soffit under the floor above (modules/stilts.ts). Returns false if the cell holds none. */
-  private appendStilts(q: number, slot: number, g: Geo, tier: number): boolean {
+  private stiltSpec(q: number, slot: number, tier: number): { key: string; make: () => Template; pick: Pick; vid: number[] } | null {
     const level = slot - 1, { quads } = this.grid, vid = [0, 1, 2, 3].map((k) => quads[q * 4 + k]!);
     let open = 0, above = 0;
     vid.forEach((v, k) => { if (this.occ.isGap(v, level)) { open |= 1 << k; if (this.occ.solid(v, level + 1)) above |= 1 << k; } });
-    if (!open) return false;
-    // The floor above as the gap carries it: open corners count as floor, so the outline (where the posts and girders go) is known on every level of a tall gap.
+    if (!open) return null;
+    // The floor the gap carries: open corners count as floor, so the outline (where the posts and girders go) is known on every level of a tall gap.
     const low = this.states(q, slot), foot = level === 0 || low.includes(1); // the posts stand on the ground, or on the deck that caps the storey below
-    const up = this.states(q, slot + 1).map((x, k) => (((open >> k) & 1) ? 2 : x)) as unknown as States;
-    const key = `s${open}:${above}:${low.join('')}:${up.join('')}:${foot ? 1 : 0}:${tier}`;
-    const pick: Pick = { kind: 0, perm: [0, 1, 2, 3], mirror: false, canon: up };
-    return this.place(key, () => stiltTemplate(open, above, up, low, { ground: foot, lod: tier === 2, mid: tier === 1 }), q, slot, pick, vid, g);
+    // The floor an open corner carries is the first solid level above it; its outline (there) is what its posts and the girders follow, on every level of a tall gap.
+    const carried = (k: number) => { const v = vid[k]!; let l = level + 1; while (l < this.occ.floors(v) && !this.occ.solid(v, l)) l++; return l; };
+    const as = (k: number) => this.states(q, carried(k) + 1).map((x, j) => (j === k || ((open >> j) & 1 && carried(j) === carried(k)) ? 2 : x)) as unknown as States;
+    let posts = 0;
+    for (let k = 0; k < 4; k++) if ((open >> k) & 1 && ownsOutline(as(k), k)) posts |= 1 << k;
+    const lt = Math.min(...[0, 1, 2, 3].filter((k) => (open >> k) & 1).map(carried));
+    const up = this.states(q, lt + 1).map((x, k) => (((open >> k) & 1) ? 2 : x)) as unknown as States;
+    const key = `s${open}:${above}:${posts}:${low.join('')}:${up.join('')}:${foot ? 1 : 0}:${tier}`;
+    return { key, make: () => stiltTemplate(open, above, up, low, { ground: foot, lod: tier === 2, mid: tier === 1, posts }), pick: { kind: 0, perm: [0, 1, 2, 3], mirror: false, canon: up }, vid };
+  }
+
+  /** Stilts of a gap cell: posts, beams and the soffit under the floor above (modules/stilts.ts). Returns false if the cell holds none. */
+  private appendStilts(q: number, slot: number, g: Geo, tier: number): boolean {
+    const s = this.stiltSpec(q, slot, tier);
+    return !!s && this.place(s.key, s.make, q, slot, s.pick, s.vid, g);
+  }
+
+  /** World position of the base of every stilt post (tests): the centre of the post at its floor height. */
+  stiltFeet(): { x: number; y: number; z: number; q: number; level: number }[] {
+    const out: { x: number; y: number; z: number; q: number; level: number }[] = [], gp = this.grid.positions;
+    for (let q = 0; q < this.grid.quadCount; q++) for (let slot = 1; slot < this.slots - 1; slot++) {
+      const s = this.stiltSpec(q, slot, 0);
+      if (!s) continue;
+      let tpl = this.cache.get(s.key);
+      if (!tpl) { tpl = s.make(); this.cache.set(s.key, tpl); }
+      for (const p of tpl.posts ?? []) {
+        const w = [(1 - p.x) * (1 - p.y), p.x * (1 - p.y), p.x * p.y, (1 - p.x) * p.y];
+        out.push({ x: w.reduce((a, c, k) => a + c * gp[s.vid[k]! * 2]!, 0), y: (slot - 1 + p.z) * FLOOR_HEIGHT, z: -w.reduce((a, c, k) => a + c * gp[s.vid[k]! * 2 + 1]!, 0), q, level: slot - 1 });
+      }
+    }
+    return out;
   }
 
   /** Map the template of `key` (built by `make` the first time) onto quad q at `slot`; the corners of the template sit on quad vertices vid[pick.perm]. */
