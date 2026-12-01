@@ -12,6 +12,7 @@ import { createProps } from './render/props';
 import { createWildlife } from './render/wildlife';
 import { buildHabitat } from './town/wildlife';
 import { canPlant, placeProps, prunePlanted } from './town/props';
+import { buildSpots } from './town/outdoors';
 import { createBays, createCrossings, createDebug } from './render/overlays';
 import * as config from './config';
 import { FLOOR_HEIGHT, GRID_RADIUS, GRID_SEED, LATTICE_EDGE, RELAX_ITERATIONS, ROOF_RISE, START_HOUR } from './config';
@@ -30,6 +31,7 @@ const refreshProps = () => {
   const set = placeProps(w.grid, w.occ, nbrs, w.data.buildings, w.planted);
   prunePlanted(w.planted, set);
   props.set(set);
+  w.peds.outdoors.setSpots(buildSpots(w.grid, w.occ, w.data.buildings, set.gardens, (v) => w.town.roofPlan.terrace(v)));
   w.wildlife.setHabitat(buildHabitat(w.grid, w.occ, nbrs, set, (v) => (w.town.roofPlan.terrace(v) ? null : w.town.roofPlan.roof(v))));
 };
 /** Kind of the next planted tree: round, conifer, blossom in turn. */
@@ -156,7 +158,7 @@ view.renderer.setAnimationLoop((now) => {
   }
   w.peds.update(clock.hour, (dtMs / 1000) * clock.speed);
   w.traffic.update((dtMs / 1000) * clock.speed);
-  figures.draw(w.peds.walkers.values());
+  figures.draw(w.peds.walkers.values(), w.peds.outdoors.outings);
   carMeshes.draw(w.traffic.cars.values());
   carMeshes.setNight(light.home);
   w.wildlife.update(Math.min(dtMs / 1000, 0.1) * clock.speed, clock.hour);

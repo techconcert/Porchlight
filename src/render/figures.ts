@@ -1,10 +1,14 @@
 import { BufferGeometry, Color, Float32BufferAttribute, InstancedBufferAttribute, InstancedMesh, MeshLambertMaterial, Object3D, type PerspectiveCamera, type Scene } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MAX_CARS, MAX_VISIBLE_WALKERS, PROP_RINGS } from '../config';
-import { Builder, col } from '../hero/geo';
+import { beam, blob, Builder, col } from '../hero/geo';
 import { car, person, COATS, type CarKind, type PersonKind } from '../hero/props';
 import type { Car } from '../town/traffic';
 import type { Walker } from '../town/walkers';
+import { MAX_OUT, type Outing } from '../town/outdoors';
+
+/** What the person meshes read: a walker, or a resident standing outdoors (`squash` below 1 kneels or sits). */
+type Figure = Pick<Walker, 'state' | 'look' | 'x' | 'y' | 'z' | 'dx' | 'dy' | 'sc' | 'phase'> & { squash?: number };
 
 /**
  * People and cars: the hero meshes (3 people, hatchback and van), instanced per variant and detail level (0 detail, 1 mid, 2 far by camera distance),
@@ -38,17 +42,25 @@ transformed.y += abs(sw) * 0.012;`);
     m.castShadow = lod < 2; m.frustumCulled = false; m.count = 0; scene.add(m);
     return m;
   }));
+  // Hand props of residents outdoors, built in the person's local frame (watering can in the right hand, a book held in front), drawn with the person's own transform.
+  const tin = col(0x6f8fa8), cover = col(0xc4543f);
+  const propMesh = (fill: (b: Builder) => void) => { const b = new Builder(); fill(b); const m = new InstancedMesh(b.geometry(), new MeshLambertMaterial({ vertexColors: true }), MAX_OUT); m.frustumCulled = false; m.count = 0; m.castShadow = true; scene.add(m); return m; };
+  const can = propMesh((b) => { blob(b, [0.078, 0.07, 0.045], [0.018, 0.016, 0.018], () => tin, { rows: 3, cols: 7 }); beam(b, [0.078, 0.078, 0.06], [0.078, 0.1, 0.095], 0.006, 0.006, 0.002, () => tin); });
+  const book = propMesh((b) => { blob(b, [0, 0.12, 0.072], [0.034, 0.006, 0.025], () => cover, { rows: 2, cols: 6 }); });
   const handle = { count: 0 };
-  /** Draw the walking walkers (first MAX_VISIBLE_WALKERS). Grid (x, y) -> world (x, z, -y). */
-  function draw(walkers: Iterable<Walker>): number {
+  /** Draw the walking walkers (first MAX_VISIBLE_WALKERS) and the residents outdoors. Grid (x, y) -> world (x, z, -y). */
+  function draw(walkers: Iterable<Figure>, outdoors: readonly Outing[] = []): number {
     const n = [0, 0, 0].map(() => [0, 0, 0]), cp = camera.position;
-    let total = 0;
-    for (const w of walkers) {
+    let total = 0, nCan = 0, nBook = 0;
+    const put = (m: InstancedMesh, i: number) => m.setMatrixAt(i, o.matrix);
+    for (const w of [...walkers, ...outdoors] as Figure[]) {
       if (w.state === 'rest' || w.state === 'drive') continue;
       if (total === N) break;
       const v = (w.look[1] + w.look[2]) % 3, lod = lodOf(Math.hypot(cp.x - w.x, cp.y - 0.15, cp.z + w.y), RINGS_P), m = meshes[v]![lod]!, i = n[v]![lod]!++;
-      o.position.set(w.x, 0.07 + w.z, -w.y); o.rotation.set(0, Math.atan2(w.dx, -w.dy), 0); o.scale.setScalar(Math.max(0.001, w.sc)); o.updateMatrix();
+      o.position.set(w.x, 0.07 + w.z, -w.y); o.rotation.set(0, Math.atan2(w.dx, -w.dy), 0); const sc = Math.max(0.001, w.sc); o.scale.set(sc, sc * (w.squash ?? 1), sc); o.updateMatrix();
       m.setMatrixAt(i, o.matrix);
+      const kind = (w as Outing).kind;
+      if (kind === 'water') put(can, nCan++); else if (kind === 'read') put(book, nBook++);
       const g = m.geometry; coats[w.look[0] % coats.length]!.toArray((g.getAttribute('aTint') as InstancedBufferAttribute).array, i * 3);
       g.getAttribute('aPhase').setX(i, w.state === 'fade' ? 0 : w.phase);
       total++;
@@ -57,6 +69,7 @@ transformed.y += abs(sw) * 0.012;`);
       const m = meshes[v]![l]!, g = m.geometry;
       m.count = n[v]![l]!; m.instanceMatrix.needsUpdate = true; (g.getAttribute('aTint') as InstancedBufferAttribute).needsUpdate = true; g.getAttribute('aPhase').needsUpdate = true;
     }
+    can.count = nCan; can.instanceMatrix.needsUpdate = true; book.count = nBook; book.instanceMatrix.needsUpdate = true;
     handle.count = total;
     return total;
   }

@@ -5,6 +5,7 @@ import { astar, type Graph } from './graph';
 import { assignJobs, placeAt, type Place, type Resident } from './jobs';
 import type { WalkGraph } from './walks';
 import { carDrivers, type Traffic } from './traffic';
+import { Outdoors } from './outdoors';
 
 /** Sideways shift of the walking line to the right of travel (the sidewalk strip holds two people side by side; the line runs a quarter of the way in from its middle). */
 const OFFSET = 0.07;
@@ -76,6 +77,8 @@ export class Pedestrians {
   private drivers = new Set<number>();
   /** Homes whose household owns a car (they get a garage door). */
   garageHomes = new Set<number>();
+  /** Residents on terraces and in gardens (issue #24); pure decoration on top of the schedule. */
+  readonly outdoors = new Outdoors();
 
   constructor(private readonly town: { buildings: Building[]; walks: WalkGraph }, private readonly size: number, readonly traffic?: Traffic) {
     this.occupied = new Uint8Array(size).fill(1);
@@ -114,6 +117,7 @@ export class Pedestrians {
   /** Put everybody where the schedule says they are at `hour` (for jumps in time). */
   reset(hour: number): void {
     this.traffic?.reset();
+    this.outdoors.clear();
     for (const w of this.walkers.values()) { w.state = 'rest'; w.place = w.work >= 0 ? placeAt(w.schedule, hour) : 'home'; }
   }
 
@@ -231,6 +235,7 @@ export class Pedestrians {
       } else w.sc = 1 - w.fade;
       if (w.home >= 0) { this.resident[w.home]!++; if (w.state === 'rest' && w.place === 'home') this.present[w.home]!++; }
     }
+    this.outdoors.update(hour, dt, this.walkers);
     for (let b = 0; b < this.size; b++) {
       const v = this.resident[b] === 0 || this.present[b]! > 0 ? 1 : 0;
       if (v !== this.occupied[b]) { this.occupied[b] = v; this.occupiedChanged = true; }

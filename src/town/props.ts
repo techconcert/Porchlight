@@ -14,7 +14,7 @@ const LAMP_WALL = 0.075;
 
 export interface PlacedTree { /** Vertex it stands on. */ v: number; x: number; y: number; /** 0 round, 1 conifer, 2 blossom. */ kind: 0 | 1 | 2; /** 0 small, 1 medium, 2 large (TREE_SIZES). */ size: 0 | 1 | 2; seed: number }
 /** A garden plot on a free vertex: (dx, dy) is the unit direction towards the home it belongs to (grid space), `kind` 0 vegetable bed, 1 flowers and bench, 2 yard (crates and barrel). */
-export interface PlacedGarden { v: number; x: number; y: number; dx: number; dy: number; kind: 0 | 1 | 2; seed: number }
+export interface PlacedGarden { /** Building id of the home it belongs to. */ home: number; v: number; x: number; y: number; dx: number; dy: number; kind: 0 | 1 | 2; seed: number }
 export interface PlacedLamp { x: number; y: number }
 export interface PropSet { trees: PlacedTree[]; gardens: PlacedGarden[]; lamps: PlacedLamp[] }
 
@@ -74,7 +74,7 @@ export function placeProps(grid: Grid, occ: Occupancy, nbrs: number[][], buildin
     for (const n of nbrs[v]!) if (homeAt.has(n)) { const h = hash(n, v + 5); if (h < bh) { bh = h; best = n; } }
     if (best < 0) continue;
     const dx = P[best * 2]! - x, dy = P[best * 2 + 1]! - y, l = Math.hypot(dx, dy) || 1, k = unit(v, 22);
-    out.gardens.push({ v, x, y, dx: dx / l, dy: dy / l, kind: k < 0.4 ? 0 : k < 0.75 ? 1 : 2, seed: 1 + Math.floor(unit(v, 23) * 1000) });
+    out.gardens.push({ home: homeAt.get(best)!.id, v, x, y, dx: dx / l, dy: dy / l, kind: k < 0.4 ? 0 : k < 0.75 ? 1 : 2, seed: 1 + Math.floor(unit(v, 23) * 1000) });
   }
   // Lamps: candidates on every road edge whose far end is a house (that wall has a sidewalk), in order of a stable hash, kept while far enough from lamps taken and from doors.
   const doors: { x: number; y: number }[] = [];
