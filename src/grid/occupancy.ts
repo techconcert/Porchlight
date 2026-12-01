@@ -14,6 +14,8 @@ export class Occupancy {
   /** Bit L: the floor at level L is a shop (kind is per cell, not per building). */
   private readonly shop_: Uint16Array;
   private readonly river_: Uint8Array;
+  /** Wall colour family chosen by the player for the floor at (level * V + vertex): an index into WALL_FAMILIES, or -1 for the district palette (auto). */
+  private readonly paint_: Int8Array;
 
   constructor(
     private readonly grid: Grid,
@@ -23,6 +25,15 @@ export class Occupancy {
     this.road_ = new Uint8Array(grid.vertexCount);
     this.shop_ = new Uint16Array(grid.vertexCount);
     this.river_ = new Uint8Array(grid.vertexCount);
+    this.paint_ = new Int8Array(grid.vertexCount * maxFloors).fill(-1);
+  }
+
+  /** Player-chosen wall family of a floor, or -1 (auto). */
+  paint(v: number, level: number): number {
+    return this.paint_[level * this.grid.vertexCount + v]!;
+  }
+  setPaint(v: number, level: number, family: number): void {
+    this.paint_[level * this.grid.vertexCount + v] = family;
   }
 
   /** Boundary vertices stay meadow so every built vertex has a full dual cell. */
@@ -99,6 +110,7 @@ export class Occupancy {
   removeTop(v: number): boolean {
     if (this.floors_[v]! > 0) {
       this.shop_[v]! &= ~(1 << --this.floors_[v]!);
+      this.paint_[this.floors_[v]! * this.grid.vertexCount + v] = -1;
     } else if (this.road_[v]) this.road_[v] = 0;
     else if (this.river_[v]) this.river_[v] = 0;
     else return false;

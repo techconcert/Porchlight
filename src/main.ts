@@ -6,6 +6,7 @@ import { createScene } from './render/scene';
 import { attachPointer } from './input/pointer';
 import { createResetButton, createToolbar } from './ui/tools';
 import { createClockPanel } from './ui/clock';
+import { createColourPicker } from './ui/colours';
 import { Clock } from './sim/clock';
 import { createCars, createPeds } from './render/figures';
 import { createProps } from './render/props';
@@ -50,6 +51,7 @@ window.addEventListener('keydown', (e) => {
   if (e.key.toLowerCase() === 'g' && !e.metaKey && !e.ctrlKey && !e.altKey) debug.toggle(w.data);
 });
 let hovered = -1;
+const colours = createColourPicker(document.body);
 const toolbar = createToolbar(document.body, () => refreshHover());
 
 /** Clear the whole town: dispose the old world, build a fresh grid with a new seed, reset the clock and overlays. */
@@ -59,6 +61,7 @@ function resetMap() {
   view.setGrid(w.grid);
   nbrs = vertexNeighbors(w.grid);
   nextTree = 0;
+  colours.reset();
   clock.hour = START_HOUR;
   clock.speed = 1;
   hovered = -1;
@@ -94,6 +97,7 @@ function refreshHover() {
   if (hovered < 0) return view.setHover(-1, 0);
   const f = occ.floors(hovered);
   // Build tools glow only where the edit can happen (no glow above a house at the floor cap, on water or on a built road); Demolish shows exactly what will go (top floor, or the road / river tile).
+  if (toolbar.tool === 'paint') return view.setHover(f > 0 ? hovered : -1, 0, f * FLOOR_HEIGHT); // the whole stack glows: paint takes the building
   if (toolbar.tool === 'tree') return view.setHover(treeAt(hovered) ? hovered : -1, 0, 0.12); // warm where a tree can go, nothing where it cannot
   if (toolbar.tool === 'demolish' && w.planted.has(hovered)) return view.setHover(hovered, 0, 0.12);
   if (toolbar.tool !== 'demolish' && !occ.canAdd(hovered, toolbar.tool === 'road' || toolbar.tool === 'river' ? toolbar.tool : 'house')) return view.setHover(-1, 0);
@@ -113,6 +117,13 @@ const remove = (v: number) => {
   refreshHover();
 };
 
+/** A new floor takes the colour selected in the picker (Auto = district palette). */
+const addFloor = (v: number, shop: boolean) => {
+  const ok = w.occ.addHouse(v, shop);
+  if (ok) w.occ.setPaint(v, w.occ.floors(v) - 1, colours.family);
+  return ok;
+};
+
 attachPointer({
   dom: view.renderer.domElement,
   pick,
@@ -124,11 +135,12 @@ attachPointer({
     if (toolbar.tool === 'demolish') return remove(v);
     const { occ } = w;
     const tool = toolbar.tool;
+    if (tool === 'paint') { if (occ.floors(v) > 0) w.town.paintBuilding(v, colours.family); return refreshHover(); }
     if (tool === 'tree') {
       if (treeAt(v)) { w.planted.set(v, nextTree); nextTree = ((nextTree + 1) % 3) as 0 | 1 | 2; refreshProps(); }
       return refreshHover();
     }
-    if (w.town.edit(v, 'add', () => (tool === 'road' ? occ.addRoad(v) : tool === 'river' ? occ.addRiver(v) : occ.addHouse(v, tool === 'shop')), performance.now())) scatter(v);
+    if (w.town.edit(v, 'add', () => (tool === 'road' ? occ.addRoad(v) : tool === 'river' ? occ.addRiver(v) : addFloor(v, tool === 'shop')), performance.now())) scatter(v);
     refreshHover();
   },
   onRemove: remove,
@@ -178,7 +190,7 @@ const project = (v: number, y = 0): [number, number] => {
 };
 
 if (import.meta.env.DEV) {
-  const handle = { config, wild, ray, V3: Vector3, figures, carMeshes, props, debug, view, toolbar, renderer: view.renderer, project, pick, resetMap, edit: (v: number, mode: 'add' | 'remove', fn: () => boolean) => w.town.edit(v, mode, fn, performance.now()), clock };
+  const handle = { colours, config, wild, ray, V3: Vector3, figures, carMeshes, props, debug, view, toolbar, renderer: view.renderer, project, pick, resetMap, edit: (v: number, mode: 'add' | 'remove', fn: () => boolean) => w.town.edit(v, mode, fn, performance.now()), clock };
   for (const k of ['grid', 'occ', 'town', 'data', 'peds', 'traffic', 'planted', 'wildlife'] as const) Object.defineProperty(handle, k, { get: () => w[k], enumerable: true });
   Object.assign(window, { porchlight: handle });
 }

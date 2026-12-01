@@ -23,7 +23,8 @@ node e2e/rollout-perf.mjs    # frame time, draw calls and triangles of the dense
 ## Controls
 | Input | Action |
 |---|---|
-| Toolbar or number keys | Number keys follow toolbar order: House (1), Road (2), Shop (3), River (4), Tree (5). Demolish is always last and has a fixed key, X (or Backspace / Delete), that never moves when tools are added |
+| Toolbar or number keys | Number keys follow toolbar order: House (1), Road (2), Shop (3), River (4), Tree (5), Paint (6). Demolish is always last and has a fixed key, X (or Backspace / Delete), that never moves when tools are added |
+| Colour swatches | Above the toolbar: Auto (the default, district palettes) and one swatch per wall colour. New floors take the selected colour; the Paint tool (6) recolours every floor of the building you click with it (Auto puts it back to the district colours). The choice stays through edits; Reset map clears it |
 | Hover (touch: finger down) | A soft glow shows what will change: warm for building or a valid tree spot (nothing where a tree cannot go), red for Demolish |
 | Click or tap | Build with the current tool on the hovered vertex; Demolish removes the top floor, road, river or planted tree there. Tree plants a tree (round, conifer, blossom in turn) on open green ground only: never on roads, water, buildings, sidewalks, gardens or bridges |
 | Right-click or long-press | Remove (top floor, road, river or planted tree), whatever the tool |

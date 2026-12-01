@@ -391,15 +391,32 @@ export class Town {
     return this.roofTones[this.colours.get(this.comp[v]!)?.roof ?? 0]!;
   }
 
+  /**
+   * Paint tool: give every floor of the building (connected block) holding vertex v the wall family `family` (an index into WALL_FAMILIES), or -1 to return it to the
+   * district palette. The choice is per floor, so the building keeps it through later edits and a new floor on top is auto unless the player has a colour selected.
+   * Returns false when nothing changed.
+   */
+  paintBuilding(v: number, family: number): boolean {
+    const c = this.comp[v]!;
+    if (c < 0) return false;
+    let changed = false;
+    for (let u = 0; u < this.grid.vertexCount; u++) {
+      if (this.comp[u] !== c) continue;
+      for (let l = 0; l < this.occ.floors(u); l++) if (this.occ.paint(u, l) !== family) { this.occ.setPaint(u, l, family); changed = true; }
+      if (changed) for (const q of this.grid.vertexQuads[u]!) this.markDirty(q);
+    }
+    return changed;
+  }
+
   /** Colours chosen for the building holding vertex v (tests and the browser scripts). */
   colourAt(v: number): Colours | undefined {
     return this.colours.get(this.comp[v]!);
   }
 
   /** Wall colour of vertex v at a level: its building's family (the upper family from the second floor up on two-tone buildings), one of three tones by vertex hash. */
-  private wallColour(v: number, level: number): [number, number, number] {
-    const c = this.colours.get(this.comp[v]!);
-    const fam = c ? (level >= 1 && c.upper >= 0 ? c.upper : c.wall) : 0;
+  wallColour(v: number, level: number): [number, number, number] {
+    const c = this.colours.get(this.comp[v]!), painted = this.occ.paint(v, level);
+    const fam = painted >= 0 ? painted : c ? (level >= 1 && c.upper >= 0 ? c.upper : c.wall) : 0;
     return this.wallTones[fam]![hash(v, 1) % 3]! as [number, number, number];
   }
 

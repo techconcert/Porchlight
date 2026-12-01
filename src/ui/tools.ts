@@ -1,12 +1,13 @@
 import { PALETTE } from '../config';
 
-export type Tool = 'house' | 'road' | 'shop' | 'river' | 'demolish' | 'tree';
+export type Tool = 'house' | 'road' | 'shop' | 'river' | 'demolish' | 'tree' | 'paint';
 const BUILD_TOOLS: { id: Tool; label: string }[] = [
   { id: 'house', label: 'House' },
   { id: 'road', label: 'Road' },
   { id: 'shop', label: 'Shop' },
   { id: 'river', label: 'River' },
   { id: 'tree', label: 'Tree' },
+  { id: 'paint', label: 'Paint' },
 ];
 /** Build tools take number keys in toolbar order; Demolish is always last and keeps a fixed key (X, or Backspace / Delete) that never moves when tools are added. */
 const TOOLS: { id: Tool; label: string; key: string; alt?: string[] }[] = [
@@ -16,7 +17,7 @@ const TOOLS: { id: Tool; label: string; key: string; alt?: string[] }[] = [
 
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 
-/** Small bottom-centre tool switch (House / Road / Shop / River / Tree / Demolish); number keys follow toolbar order, X demolishes. */
+/** Small bottom-centre tool switch (House / Road / Shop / River / Tree / Paint / Demolish); number keys follow toolbar order, X demolishes. */
 export function createToolbar(parent: HTMLElement, onChange: (t: Tool) => void) {
   const bar = document.createElement('div');
   bar.id = 'tools';
