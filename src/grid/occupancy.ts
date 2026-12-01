@@ -15,6 +15,10 @@ export class Occupancy {
   /** Bit L: the floor at level L is a shop (kind is per cell, not per building). */
   private readonly shop_: Uint16Array;
   private readonly river_: Uint8Array;
+  /** 1 where the vertex's content (stack, road or river) was placed by the world generator and not touched by the player since; any edit with `generating` off makes it the player's. */
+  private readonly generated_: Uint8Array;
+  /** While true, edits are the generator's (see town/generate.ts). */
+  generating = false;
   /** Bit L: level L is a gap (demolished, with floors above it still standing). Always below the top floor. */
   private readonly gap_: Uint16Array;
   /** Wall colour family chosen by the player for the floor at (level * V + vertex): an index into WALL_FAMILIES, or -1 for the district palette (auto). */
@@ -29,6 +33,7 @@ export class Occupancy {
     this.shop_ = new Uint16Array(grid.vertexCount);
     this.river_ = new Uint8Array(grid.vertexCount);
     this.gap_ = new Uint16Array(grid.vertexCount);
+    this.generated_ = new Uint8Array(grid.vertexCount);
     this.paint_ = new Int8Array(grid.vertexCount * maxFloors).fill(-1);
   }
 
@@ -44,6 +49,14 @@ export class Occupancy {
   buildable(v: number): boolean {
     return !this.grid.boundary[v];
   }
+  /** Was the content of v placed by the generator (and not edited since)? */
+  isGenerated(v: number): boolean {
+    return this.generated_[v] === 1;
+  }
+  private mark(v: number): void {
+    this.generated_[v] = this.generating ? 1 : 0;
+  }
+
   /** Height of the stack (its top floor + 1); the levels below may have gaps. */
   floors(v: number): number {
     return this.floors_[v]!;
@@ -101,6 +114,7 @@ export class Occupancy {
     this.road_[v] = 0;
     if (shop) this.shop_[v]! |= 1 << this.floors_[v]!;
     this.floors_[v]!++;
+    this.mark(v);
     return true;
   }
 
@@ -115,6 +129,7 @@ export class Occupancy {
   addRoad(v: number): boolean {
     if (!this.buildable(v) || this.floors_[v]! > 0 || this.road_[v]) return false;
     this.road_[v] = 1;
+    this.mark(v);
     return true;
   }
 
@@ -122,6 +137,7 @@ export class Occupancy {
   addRiver(v: number): boolean {
     if (!this.buildable(v) || this.floors_[v]! > 0 || this.river_[v]) return false;
     this.river_[v] = 1;
+    this.mark(v);
     return true;
   }
 
@@ -132,6 +148,7 @@ export class Occupancy {
     } else if (this.road_[v]) this.road_[v] = 0;
     else if (this.river_[v]) this.river_[v] = 0;
     else return false;
+    this.mark(v);
     return true;
   }
 
@@ -142,6 +159,7 @@ export class Occupancy {
     if (!this.solid(v, level)) return false;
     this.gap_[v]! |= 1 << level;
     this.clearLevel(v, level);
+    this.mark(v);
     return true;
   }
 

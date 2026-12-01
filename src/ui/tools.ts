@@ -61,20 +61,20 @@ export function createToolbar(parent: HTMLElement, onChange: (t: Tool) => void) 
   return { get tool() { return current; }, select };
 }
 
-/** Small top-right Reset button: the first tap arms it ("Sure?"), a second tap within CONFIRM_MS resets. Works on touch. */
+/** Small top-right pill button with a two-step confirm: the first tap arms it ("Sure? Tap again"), a second tap within CONFIRM_MS runs `onConfirm`. Works on touch. */
 const CONFIRM_MS = 3000;
-export function createResetButton(parent: HTMLElement, onReset: () => void) {
+function createConfirmButton(parent: HTMLElement, id: string, label: string, title: string, onConfirm: () => void) {
   const b = document.createElement('button');
-  b.id = 'reset';
+  b.id = id;
   b.type = 'button';
-  b.title = 'Clear the town and start a new map';
+  b.title = title;
   b.style.setProperty('--ink', hex(PALETTE.ui));
   b.style.setProperty('--paper', hex(PALETTE.uiBg));
   b.style.setProperty('--danger', hex(PALETTE.danger));
   let timer = 0;
-  const disarm = () => { window.clearTimeout(timer); b.textContent = 'Reset map'; b.setAttribute('aria-pressed', 'false'); };
+  const disarm = () => { window.clearTimeout(timer); b.textContent = label; b.setAttribute('aria-pressed', 'false'); };
   b.addEventListener('click', () => {
-    if (b.getAttribute('aria-pressed') === 'true') { disarm(); onReset(); return; }
+    if (b.getAttribute('aria-pressed') === 'true') { disarm(); onConfirm(); return; }
     b.textContent = 'Sure? Tap again';
     b.setAttribute('aria-pressed', 'true');
     timer = window.setTimeout(disarm, CONFIRM_MS);
@@ -83,3 +83,8 @@ export function createResetButton(parent: HTMLElement, onReset: () => void) {
   parent.appendChild(b);
   return b;
 }
+
+/** Top-right Reset map: clears the town and starts a new map. */
+export const createResetButton = (parent: HTMLElement, onReset: () => void) => createConfirmButton(parent, 'reset', 'Reset map', 'Clear the town and start a new map', onReset);
+/** Top-right Generate: fills the empty island with a random town around the player's builds; pressing it again rolls a new one (only the generated part is replaced). */
+export const createGenerateButton = (parent: HTMLElement, onGenerate: () => void) => createConfirmButton(parent, 'generate', 'Generate', "Fill the island with a random town around your builds; again for a new one (your builds stay)", onGenerate);

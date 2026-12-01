@@ -21,7 +21,9 @@ export function createWorld(scene: Scene, seed: number, hour: number, first?: Gr
   peds.rebuild(hour);
   town.setGarages(peds.garageHomes);
   const planted: Planted = new Map();
+  /** The planted trees that the generator placed (a subset of `planted`'s keys); a re-roll takes them away again. */
+  const genTrees = new Set<number>();
   const wildlife = new Wildlife(seed);
-  return { seed, grid, occ, town, data, traffic, peds, planted, wildlife, dispose: () => town.dispose() };
+  return { seed, grid, occ, town, data, traffic, peds, planted, genTrees, wildlife, dispose: () => town.dispose() };
 }
 export type World = ReturnType<typeof createWorld>;

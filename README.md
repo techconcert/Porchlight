@@ -33,6 +33,7 @@ node e2e/rollout-perf.mjs    # frame time, draw calls and triangles of the dense
 | Scroll, or pinch | Zoom |
 | Clock: pause, 1x, 4x | Top right, left of Reset map. Game speed; one game day is 240 s at 1x, the town starts at 10:00 |
 | G | Debug overlay: road and sidewalk graphs, parking spots, counts of walkers and cars |
+| Generate | Top right, left of Reset map; two taps like Reset (the first arms it). Fills the empty island with a seeded random town around your builds: a river or lake sometimes, streets that join yours, houses and shops in blocks beside them (taller towards the middle), street trees. Tap it again for a new seed: only what the generator placed is replaced; anything you place or edit (even on a generated cell) becomes yours and stays. Reset map clears everything |
 | Reset map | Top right; the first tap asks "Sure? Tap again", a second tap within 3 s clears the town and builds a new random grid |
 
 ## How the living world starts
@@ -40,6 +41,9 @@ Place a few houses beside a road, then at least one shop (a building with any sh
 
 ## Residents outdoors
 Now and then a resident who is at home steps out: onto the home's terrace to water the potted plants or read, or into its garden to water or tend a bed, then goes back in (grows out of and shrinks into the spot). Daytime only (09:30 to 16:00 and 18:20 to 19:20, clear of the commute peaks), only homes with a terrace deck or a garden, one resident per home, at most 4 at once. It is decoration over the schedule: it never touches occupancy, graphs or routes and cannot block building (`src/town/outdoors.ts`, props in `src/render/figures.ts`). Shots: `node e2e/b24-shots.mjs`.
+
+## Generate
+The generator (`src/town/generate.ts`) marks every cell it places as generated (`Occupancy.isGenerated`); player edits take the mark off. It writes only to empty vertices, so player cells are never touched, and a re-roll (`clearGenerated`, then `generateTown` with a new seed) removes only generated cells. Deterministic per seed and player layout. Shots and frame times: `node e2e/v2-generate.mjs`.
 
 ## Hub roofs
 Where a building surrounds a vertex with 4 to 6 arms the roof is chosen per hub from a hash: the classic star of radial hips, a tall bell, a lantern with a cupola, a flat courtyard roof garden with the arms pitched around it, or crossing gables (two opposite arms keep the full ridge, the rest drop to low wings). Shots: `node e2e/b26-shots.mjs` (`src/town/roofs.ts`).
