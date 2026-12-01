@@ -59,7 +59,7 @@ export function deriveBuildings(grid: Grid, occ: Occupancy, nbrs: number[][]): {
     id[s] = s;
     for (let i = 0; i < list.length; i++) for (const n of nbrs[list[i]!]!) if (occ.floors(n) > 0 && id[n]! < 0) { id[n] = s; list.push(n); }
   }
-  const P = grid.positions, byId = new Map<number, Building>();
+  const P = grid.positions, byId = new Map<number, Building>(), members = new Map<number, number[]>();
   const shop = (c: number) => occ.isShopCell(c % V, Math.floor(c / V));
   for (let c0 = 0; c0 < unit.length; c0++) {
     const v0 = c0 % V, l0 = Math.floor(c0 / V);
@@ -90,8 +90,6 @@ export function deriveBuildings(grid: Grid, occ: Occupancy, nbrs: number[][]): {
       return { q, v, n, x: (cx + (P[v * 2]! + P[n * 2]!) / 2) / 2, y: (cy + (P[v * 2 + 1]! + P[n * 2 + 1]!) / 2) / 2 };
     };
     for (const c of cands) { const score = hash(c.q * 8 + c.k, c.n); if (score < best) { best = score; door = spot(c); } }
-    // No ground wall of its own (an upper-floor unit): share the door of the unit directly under the lowest cell (ids ascend, so it is already built); a unit on stilts (a gap under it) has none, so no door.
-    if (!ground.length) door = byId.get(unit[c0 - V]!)?.door ?? null;
     if (home) for (const c of cands) {
       const x = grid.quads[c.q * 4 + (c.k + 2) % 4]!;
       if (!occ.isLandRoad(x) || (door!.q === c.q && door!.v === c.v && door!.n === c.n)) continue;
@@ -107,6 +105,17 @@ export function deriveBuildings(grid: Grid, occ: Occupancy, nbrs: number[][]): {
     const b: Building = { id: c0, kind: home ? 'home' : 'workplace', vertices: list, floors: Math.max(...cells.map((c) => Math.floor(c / V))) + 1, cells: cells.length, capacity: Math.min(cells.length, BUILDING_CAPACITY_CAP), door, garage };
     buildings.push(b);
     byId.set(c0, b);
+    members.set(c0, cells);
+  }
+  // No wall of its own on a sidewalk (an upper-floor unit, or a home whose ground cells all lie behind the shop it sits on): share the door of a unit directly under one of its cells;
+  // a unit on stilts (a gap under it) has none, so no door. A lender may itself be waiting for a door, so repeat until nothing changes.
+  for (let changed = true; changed;) {
+    changed = false;
+    for (const b of buildings) {
+      if (b.door) continue;
+      for (const c of members.get(b.id)!) b.door ??= c >= V ? byId.get(unit[c - V]!)?.door ?? null : null;
+      changed ||= !!b.door;
+    }
   }
   return { buildings, id, unit };
 }

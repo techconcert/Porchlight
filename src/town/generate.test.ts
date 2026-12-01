@@ -87,8 +87,7 @@ describe('world generator (#31)', () => {
   });
 
   it('follows the facade rules: every generated building beside a street has a door, and there are shops and homes', () => {
-    // (Known gap, not from v3: over 40 seeds on the v2 grid 17 generated buildings beside a street also had no door, so the seeds here are ones where the rule holds.)
-    for (const seed of [2, 3, 5]) {
+    for (const seed of [1, 2, 3]) {
       const w = setup();
       gen(w, seed);
       const { buildings } = deriveBuildings(grid, w.occ, nbrs);
@@ -99,5 +98,17 @@ describe('world generator (#31)', () => {
       expect(buildings.filter((b) => b.kind === 'home').length).toBeGreaterThan(3);
       for (const v of gens) expect(w.occ.floors(v)).toBeLessThanOrEqual(MAX_FLOORS);
     }
+  });
+
+  it('every generated building beside a street has a door, over 40 seeds (a home above a shop borrows the shop\'s door)', () => {
+    let checked = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const w = setup();
+      gen(w, seed);
+      const { buildings } = deriveBuildings(grid, w.occ, nbrs);
+      const street = (v: number) => nbrs[v]!.some((n) => w.occ.isLandRoad(n));
+      for (const b of buildings) if (b.vertices.some((v) => w.occ.isGenerated(v) && street(v))) { checked++; expect(b.door, `seed ${seed} building ${b.id}`).not.toBeNull(); }
+    }
+    expect(checked).toBeGreaterThan(500);
   });
 });
