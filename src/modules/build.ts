@@ -42,6 +42,8 @@ export interface BuildingOpts {
   mid?: boolean;
   /** Stable jitter seed (0..15) from the cell position. */
   seed?: number;
+  /** Bit k: canonical corner k is water at ground level (a wall facing it gets no skirt over the bank). */
+  wet?: number;
   /** Roof gable ends (see `RoofCtx.gable`). */
   gable?: number;
   /** Gable windows (see `RoofCtx.gw`). */
@@ -88,7 +90,7 @@ export function buildingTemplate(c: States, variant: number, o: BuildingOpts = {
     // One post per junction: a corner post where two walls turn; on a straight run the lower-numbered of the two arms owns it.
     const prev = isWall((i + 3) % 4);
     const post: CornerPost = allWalls ? (i === 0 ? 'full' : 'none') : next ? 'full' : opp && i < 2 ? 'full' : 'none';
-    wallArm(K, { arm: i, owner, other, variant, kind: kind(i), ground, shop: shop(owner), lod, seed, post, flush: next || prev || opp, band: (((o.bands ?? 0) >> owner) & 1) === 1, porch: !!o.porch, cols: (((o.towerWalls ?? 0) >> owner) & 1) === 1 ? TOWER_WINDOW_COLS : 0 });
+    wallArm(K, { arm: i, owner, other, variant, kind: kind(i), ground, shop: shop(owner), lod, seed, post, flush: next || prev || opp, band: (((o.bands ?? 0) >> owner) & 1) === 1, porch: !!o.porch, wet: (((o.wet ?? 0) >> other) & 1) === 1, cols: (((o.towerWalls ?? 0) >> owner) & 1) === 1 ? TOWER_WINDOW_COLS : 0 });
   }
   const chimMode = o.chimMode ?? 0;
   const chimneyAt = (k: number) => k === chimneyK && c[k] === 1 && !((terr >> k) & 1) && (chimMode > 0 || c[(k + 1) % 4] === 0 || c[(k + 3) % 4] === 0);

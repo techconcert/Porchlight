@@ -19,6 +19,12 @@ export function liftAt(s: States, x: number, y: number): number {
 }
 
 const ARC_N = 6, FILLET = 0.4, WALL_BOT = WATER_Y - 0.03;
+/**
+ * A house corner whose three other corners are all water: its walls, plinth and corner post reach past the dual cell, so the ground must wrap round them.
+ * The bank leaves the straight arm smoothly TAPER (half-edge units) before the centre, swells out by SWELL beyond the arm, and turns the corner on an arc of radius ROUND
+ * (tangent at both ends), so the corner is round and nothing hangs over the water.
+ */
+const TAPER = 0.45, SWELL = 0.22, ROUND = 0.34;
 /** Bank: a stone wall down to a ledge just above the water, then a darker wet wall to the bed. Ledge height and width (metres, width in half-edge units of the cell). */
 const LEDGE_Z = -0.04, LEDGE_W = 0.05, WATER_N = 6;
 const UP: V3 = [0, 0, 1];
@@ -70,10 +76,25 @@ export function waterLayer(T: Tris, s: States): void {
         wall(arc, (i) => { const m = vec(-(arc[i]![0] + arc[i + 1]![0]) / 2, -(arc[i]![1] + arc[i + 1]![1]) / 2); return m; }, ([u, t]) => [u * (1 - LEDGE_W), t * (1 - LEDGE_W)]);
       } else {
         waterSquare();
-        const end = rD ? 1 - FILLET : 1;
-        if (!rA) wall([[1, 0], [1, end]], () => vec(-1, 0), ([u, t]) => [u - LEDGE_W, t]);
-        if (!rB) wall([[0, 1], [end, 1]], () => vec(0, -1), ([u, t]) => [u, t - LEDGE_W]);
+        const endAt = (corner: number) => (rD ? 1 - (s[corner] === 1 ? TAPER : FILLET) : 1);
+        if (!rA) wall([[1, 0], [1, endAt((k + 1) % 4)]], () => vec(-1, 0), ([u, t]) => [u - LEDGE_W, t]);
+        if (!rB) wall([[0, 1], [endAt((k + 3) % 4), 1]], () => vec(0, -1), ([u, t]) => [u, t - LEDGE_W]);
       }
+    } else if (rA && rB && !rD) {
+      square(0, SLOT.MEADOW); // water on two sides only: the centre stays land (no pocket of water inside the cell)
+    } else if (rA && rB && s[k] === 1) {
+      // House corner in open water: ground and bank wrap round the walls (see SWELL).
+      const cu = 1 + SWELL - ROUND, span = TAPER + SWELL - ROUND, ss = (x: number) => { const y = Math.min(1, Math.max(0, x)); return y * y * (3 - 2 * y); };
+      const off = (t: number) => SWELL * ss((t - (1 - TAPER)) / span);
+      const NT = 4, side: [number, number][] = Array.from({ length: NT + 1 }, (_, i) => { const t = 1 - TAPER + (span * i) / NT; return [1 + off(t), t] as [number, number]; });
+      const arc = arcPts(cu, cu, ROUND, 0, Math.PI / 2);
+      const ring: [number, number][] = [...side, ...arc, ...side.map(([u, t]) => [t, u] as [number, number]).reverse()];
+      const p = (q: [number, number], z: number) => pt(q[0], q[1], z);
+      const outer: [number, number][] = [[1, 0], ...ring, [0, 1]];
+      for (let i = 0; i + 1 < outer.length; i++) T.tri(pt(0, 0, 0), p(outer[i]!, 0), p(outer[i + 1]!, 0), SLOT.MEADOW, UP);
+      const n = (q: [number, number]): [number, number] => (q[1] < cu && q[0] >= 1 ? [1, 0] : q[0] < cu && q[1] >= 1 ? [0, 1] : [(q[0] - cu) / ROUND, (q[1] - cu) / ROUND]);
+      const bank = ring;
+      wall(bank, (i) => { const a = n(bank[i]!), b = n(bank[i + 1]!); return vec(a[0] + b[0], a[1] + b[1]); }, (q) => { const d = n(q); return [q[0] + LEDGE_W * d[0], q[1] + LEDGE_W * d[1]]; });
     } else if (rA && rB) {
       const c = 1 - FILLET, arc = arcPts(c, c, FILLET, 0, Math.PI / 2);
       const p = (q: [number, number], z: number) => pt(q[0], q[1], z);
