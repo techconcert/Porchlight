@@ -1,5 +1,5 @@
 import { Raycaster, Vector2, Vector3 } from 'three';
-import { buildGrid, vertexNeighbors } from './grid/grid';
+import { buildGrid, locateQuad, quadParams, vertexNeighbors } from './grid/grid';
 import { createWorld } from './world';
 import { vertexOfHit } from './grid/pick';
 import { createScene } from './render/scene';
@@ -13,7 +13,7 @@ import { createProps } from './render/props';
 import { createWildlife } from './render/wildlife';
 import { buildHabitat } from './town/wildlife';
 import { canPlant, placeProps, prunePlanted } from './town/props';
-import { buildSpots } from './town/outdoors';
+import { buildSpots, gardenRoute } from './town/outdoors';
 import { createBays, createCrossings, createDebug } from './render/overlays';
 import * as config from './config';
 import { FLOOR_HEIGHT, GRID_RADIUS, GRID_SEED, LATTICE_EDGE, RELAX_ITERATIONS, ROOF_RISE, START_HOUR } from './config';
@@ -22,6 +22,13 @@ const firstGrid = buildGrid({ radius: GRID_RADIUS, seed: GRID_SEED, edge: LATTIC
 const view = createScene(document.body, firstGrid);
 let w = createWorld(view.scene, GRID_SEED, START_HOUR, firstGrid, (q, on) => view.setHole(q, on));
 const clock = new Clock();
+/** Height of the walls' tops under a ground point (bilinear over the quad), for the camera target (see scene.ts `follow`). */
+view.follow.surface = (x, z) => {
+  const q = locateQuad(w.grid, x, -z);
+  if (q < 0) return 0;
+  const [u, v] = quadParams(w.grid, q, x, -z), h = [0, 1, 2, 3].map((i) => w.occ.floors(w.grid.quads[q * 4 + i]!) * FLOOR_HEIGHT);
+  return (1 - u) * (1 - v) * h[0]! + u * (1 - v) * h[1]! + u * v * h[2]! + (1 - u) * v * h[3]!;
+};
 const figures = createPeds(view.scene, view.camera);
 const carMeshes = createCars(view.scene, view.camera);
 const props = createProps(view.scene);
@@ -32,7 +39,8 @@ const refreshProps = () => {
   const set = placeProps(w.grid, w.occ, nbrs, w.data.buildings, w.planted);
   prunePlanted(w.planted, set);
   props.set(set);
-  w.peds.outdoors.setSpots(buildSpots(w.grid, w.occ, w.data.buildings, set.gardens, (v) => w.town.roofPlan.terrace(v)));
+  w.peds.outdoors.setSpots(buildSpots(w.grid, w.occ, w.data.buildings, set.gardens, (v) => w.town.roofPlan.terrace(v), nbrs));
+  w.peds.outdoors.router = (home, x, y) => gardenRoute(w.grid, w.occ, w.data.walks, home, x, y);
   w.wildlife.setHabitat(buildHabitat(w.grid, w.occ, nbrs, set, (v) => (w.town.roofPlan.terrace(v) ? null : w.town.roofPlan.roof(v))));
 };
 /** Kind of the next planted tree: round, conifer, blossom in turn. */

@@ -207,7 +207,6 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   controls.update();
   controls.addEventListener('change', () => {
     const t = controls.target;
-    t.y = 0;
     const r = Math.hypot(t.x, t.z);
     if (r > extent) t.multiplyScalar(extent / r);
   });
@@ -362,8 +361,22 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
     hoverGeo.setDrawRange(0, 0);
   }
 
+  /**
+   * Terraces and courtyards sit well above the ground, so a target locked to it makes them hard to frame. When zoomed in (closer than SURFACE_NEAR to the target, fading out by SURFACE_FAR)
+   * the orbit target eases to the height of the surface under it (`surface(x, z)`, set by the game), and the camera moves with it, so the view only slides up or down and never tilts.
+   */
+  const follow = { surface: null as ((x: number, z: number) => number) | null, on: true };
+  const SURFACE_NEAR = 14, SURFACE_FAR = 34, SURFACE_EASE = 0.06;
+  function followSurface(): void {
+    const t = controls.target, d = camera.position.distanceTo(t);
+    const k = follow.on && follow.surface ? clamp((SURFACE_FAR - d) / (SURFACE_FAR - SURFACE_NEAR), 0, 1) : 0;
+    const want = k * (follow.surface?.(t.x, t.z) ?? 0), dy = (want - t.y) * SURFACE_EASE;
+    if (Math.abs(dy) < 1e-4) return;
+    t.y += dy; camera.position.y += dy;
+  }
+
   /** Hover colour: warm while building, red while demolishing. */
   const setHoverColor = (demolish: boolean) => hoverMat.color.set(demolish ? PALETTE.dangerGlow : PALETTE.hover);
 
-  return { renderer, scene, camera, controls, get ground() { return ground; }, setGrid, setHole, setHoverColor, setHover, setTime, shadow, followCamera: () => { dome.position.copy(camera.position); fitShadow(); skyHaze(); } };
+  return { renderer, scene, camera, controls, get ground() { return ground; }, setGrid, setHole, setHoverColor, setHover, setTime, shadow, follow, followCamera: () => { followSurface(); dome.position.copy(camera.position); fitShadow(); skyHaze(); } };
 }

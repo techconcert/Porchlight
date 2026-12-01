@@ -42,6 +42,8 @@ export interface VRoof {
   cupola: boolean;
   /** The block may put a gabled porch over its front door. */
   porch: boolean;
+  /** Bell hub: the roof of this vertex is a dome (see `Mods.bell`). */
+  bell: boolean;
 }
 
 /** Neighbours of every vertex in angular order. */
@@ -59,14 +61,14 @@ export interface Roofs {
   reset(): void;
 }
 
-/** Terrace extent per building (seeded by its anchor): 0 strip against the taller wall (50%), 1 the whole lower wing (35%), 2 every lower section (15%). */
+/** Terrace extent per building (seeded by its anchor): 0 strip against the taller wall (70%), 1 the whole lower wing (25%), 2 every lower section (5%). */
 const unit = (v: number, tag: number) => hash(v, tag) / 4294967296;
 
 /** Share of a building's roof area (vertices) that may be deck beyond the strip against the taller wall. */
-export const DECK_CAP = 0.6;
-const extentOf = (anchor: number) => { const h = unit(anchor, 41); return h < 0.5 ? 0 : h < 0.85 ? 1 : 2; };
+export const DECK_CAP = 0.45;
+const extentOf = (anchor: number) => { const h = unit(anchor, 41); return h < 0.7 ? 0 : h < 0.95 ? 1 : 2; };
 
-const PLAIN = (rise = 1): VRoof => ({ kind: 'hip', ends: [], valleys: [], shoulder: false, rise, party: [], arch: 'A', prof: false, half: false, wide: -1, cupola: false, porch: false });
+const PLAIN = (rise = 1): VRoof => ({ kind: 'hip', ends: [], valleys: [], shoulder: false, rise, party: [], arch: 'A', prof: false, half: false, wide: -1, cupola: false, porch: false, bell: false });
 
 /** `isRoad(v)`: the vertex is a street (shoulders are likelier on gable ends that face one). */
 export function makeRoofs(ring: number[][], floors: (v: number) => number, force?: 0 | 1 | 2, isRoad: (v: number) => boolean = () => false): Roofs {
@@ -289,7 +291,8 @@ export function makeRoofs(ring: number[][], floors: (v: number) => number, force
     r.prof = (r.kind === 'gable' || r.kind === 'ridge' || r.kind === 'hip') && b.vs.every(plainKinds) && unit(b.anchor, 202) < (arch === 'D' ? 0 : r.kind === 'hip' ? 0.5 : arch === 'A' ? 0.25 : 0.35);
     r.half = r.kind === 'gable' && !r.shoulder && unit(b.anchor, 203) < (arch === 'D' ? 0.7 : arch === 'A' ? 0.3 : 0);
     const hv = hubVariant(v);
-    if (hv > 0) r.prof = false;
+    if (hv > 0 || b.vs.some((x) => hubVariant(x) > 0)) r.prof = false; // a profile (mansard) next to a hub that has none would leave a step on their shared border
+    r.bell = hv === 1;
     if (hv === 2) r.cupola = true;
     else if (hv < 0 && b.vs.some((x) => hubVariant(x) === 2)) r.cupola = false; // the lantern hub owns the block's cupola
     else if (arch === 'D' && unit(b.anchor, 204) < 0.75) {

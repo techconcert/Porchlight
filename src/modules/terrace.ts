@@ -29,19 +29,19 @@ export function terraceCorner(K: Kit, S: RoofSurf, c: States, k: number, terr: n
   const id = (seed * 131 + k * 17) * 1009 + 77;
   const up: V3 = [0, 0, 1];
   const slot = SLOT.ROOF + k;
-  // Deck: lod (tier 2) = one flag quad; tier 1 = the same flags as single quads on a dark mortar bed; tier 0 = pillowed cobble flags. Darker against a tall wall.
+  // Deck: tier 2 = 2 x 2 flat flags, tier 1 = 4 x 4 flags as single quads, tier 0 = pillowed cobble flags, all on a dark mortar bed. Darker against a tall wall.
   const ao = (s: number, t: number) => ((wallS && s >= 1) || (wallT && t >= 1) ? 0.7 : 1);
-  if (lod) K.quad(S.p3(0, 0), S.p3(1, 0), S.p3(1, 1), S.p3(0, 1), SLOT.STONE, up, [1, ao(1, 0), ao(1, 1) , ao(0, 1)]);
-  else {
-    const z = -0.006;
+  // The far copy keeps the pattern too, in 2 x 2 flags (a tall stack is mostly far-copy columns, and a plain slab there read as a bare roof).
+  {
+    const z = lod ? -0.012 : -0.006, F = lod ? 2 : FLAGS;
     K.quad([...S.xy(0, 0), z], [...S.xy(1, 0), z], [...S.xy(1, 1), z], [...S.xy(0, 1), z], SLOT.STONE, up, [0.5, 0.5, 0.5, 0.5]);
-    for (let i = 0; i < FLAGS; i++) for (let j = 0; j < FLAGS; j++) {
-      const s0 = i / FLAGS + GAP, s1 = (i + 1) / FLAGS - GAP, t0 = j / FLAGS + GAP, t1 = (j + 1) / FLAGS - GAP;
+    for (let i = 0; i < F; i++) for (let j = 0; j < F; j++) {
+      const g = lod ? GAP * 1.6 : GAP, s0 = i / F + g, s1 = (i + 1) / F - g, t0 = j / F + g, t1 = (j + 1) / F - g;
       const tone = 0.88 + 0.24 * rnd(id, i * 7 + j);
       const ring: V3[] = [S.p3(s0, t0), S.p3(s1, t0), S.p3(s1, t1), S.p3(s0, t1)];
       const edge = (a: number, b: number) => 0.9 * ao(a, b);
-      const sh = [edge(i / FLAGS, j / FLAGS) * tone, edge((i + 1) / FLAGS, j / FLAGS) * tone, edge((i + 1) / FLAGS, (j + 1) / FLAGS) * tone, edge(i / FLAGS, (j + 1) / FLAGS) * tone];
-      if (K.mid) { K.quad(ring[0]!, ring[1]!, ring[2]!, ring[3]!, SLOT.STONE, up, sh as [number, number, number, number]); continue; }
+      const sh = [edge(i / F, j / F) * tone, edge((i + 1) / F, j / F) * tone, edge((i + 1) / F, (j + 1) / F) * tone, edge(i / F, (j + 1) / F) * tone];
+      if (K.mid || lod) { K.quad(ring[0]!, ring[1]!, ring[2]!, ring[3]!, SLOT.STONE, up, sh as [number, number, number, number]); continue; }
       const m = S.p3((s0 + s1) / 2, (t0 + t1) / 2);
       K.fan(ring, [m[0], m[1], m[2] + 0.006], SLOT.STONE, up, sh, tone * 1.06);
     }

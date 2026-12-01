@@ -67,7 +67,7 @@ export interface RoofCtx {
   /** Per-corner roof rise multiplier (1 = ROOF_RISE); border heights use the mean of the two vertices so neighbours always meet. */
   rise?: readonly number[];
   /** See `Mods`: gambrel/mansard corners, half-hip gable ends, wide-hall ridge borders. */
-  prof?: number; half?: number; wide?: number;
+  prof?: number; half?: number; wide?: number; bell?: number;
   /** This cell draws the cupola at the apex of this corner. */
   cupola?: boolean;
   /** Probability of a dormer per eligible corner (default 0.4). */
@@ -95,11 +95,15 @@ export interface RoofSurf {
 const ONES = [1, 1, 1, 1] as const;
 
 /** `prof` bit k: corner k has the gambrel/mansard profile; `half` as `shoulder`: half-hip on that gable end; `wide` bit k: the s border of corner k is the ridge of a wide hall (bit 4+k: the t border). */
-export interface Mods { valley: number; shoulder: number; tower: number; prof?: number; half?: number; wide?: number }
+export interface Mods { valley: number; shoulder: number; tower: number; prof?: number; half?: number; wide?: number; bell?: number }
 const NO_MODS: Mods = { valley: 0, shoulder: 0, tower: 0 };
 /** Gambrel/mansard fall-off: x is the distance from the ridge to the eave (0 to 1), the result the height fraction (shallow upper half, steep lower half). */
 const G = (x: number) => (x < 0.5 ? 1 - 0.56 * x : 0.72 - 1.44 * (x - 0.5));
+/** G(x) / (1 - x): a corner with no eave of its own but a profile (mansard) neighbour follows the same fall-off along the border they share. */
+const WG = (x: number) => (x >= 1 ? 1.44 : G(x) / (1 - x));
 const smin = (a: number, b: number, k: number) => { const hh = clamp(0.5 + (0.5 * (b - a)) / k); return b + (a - b) * hh - k * hh * (1 - hh); };
+/** Bell hub: share of the apex height that is dome (the rest is the plain pyramid). */
+const BELL = 0.5;
 const HIP_CUT = 0.62, HIP_LEN = 0.38; // half-hip: gable wall rises to this fraction of the ridge; the little hip slopes back over this much of s
 
 export function roofSurface(c: States, k: number, gable: number, terr = 0, rise: readonly number[] = ONES, mods: Mods = NO_MODS): RoofSurf {
@@ -115,7 +119,8 @@ export function roofSurface(c: States, k: number, gable: number, terr = 0, rise:
   const cone = ((mods.tower >> k) & 1) === 1;
   const nA = low(k1) || valS, nB = low(k3) || valT;
   // Gambrel/mansard profile, half-hip gable ends, wide hall ridge borders, and a lean-to (a roof corner whose neighbour is a taller wall: only a lone annex gets here).
-  const pf = ((mods.prof ?? 0) >> k) & 1, halfS = gA && (((mods.half ?? 0) >> k) & 1) === 1, halfT = gB && (((mods.half ?? 0) >> (4 + k)) & 1) === 1;
+  const bell = ((mods.bell ?? 0) >> k) & 1,
+    pf = ((mods.prof ?? 0) >> k) & 1, halfS = gA && (((mods.half ?? 0) >> k) & 1) === 1, halfT = gB && (((mods.half ?? 0) >> (4 + k)) & 1) === 1;
   const wS = (((mods.wide ?? 0) >> k) & 1) === 1, wT = (((mods.wide ?? 0) >> (4 + k)) & 1) === 1, lS = c[k1] === 2, lT = c[k3] === 2;
   const eaveS = nA && !gA, eaveT = nB && !gB;
   const fB = eaveS ? 0 : 1, fD = eaveT ? 0 : 1, fC = nA || nB || low(k2) ? 0 : 1;
@@ -133,6 +138,8 @@ export function roofSurface(c: States, k: number, gable: number, terr = 0, rise:
       if (cone) { const m = Math.max(s, t, (s + t) * 0.7071); z = m <= 1 ? RM * ra * Math.pow(1 - m, 1.35) : -SKIRT * clamp((m - 1) / 0.41); } // 8-sided cone; outside the octagon a short skirt drops over the shaft corners (no flat ledge)
       else z = RM * ra * (pf ? G(Math.max(s, t)) : Math.min(1 - s, 1 - t));
     } else if (pf && eaveS !== eaveT) z = eaveT ? RM * G(t) * ((1 - s) * ra + s * fB * rs) : RM * G(s) * ((1 - t) * ra + t * fD * rt);
+    else if (pf && !eaveS && !eaveT && fC === 0) z = RM * ((1 - s) * (1 - t) * ra + s * (1 - t) * fB * rs * (nA ? 1 : WG(t)) + (1 - s) * t * fD * rt * (nB ? 1 : WG(s))); // shares its profile with the corner next door (roofgap.test.ts)
+    else if (bell) z = RM * ((1 - s) * (1 - t) * ra * (1 - BELL) + s * (1 - t) * fB * rs + s * t * fC * rc + (1 - s) * t * fD * rt + ra * BELL * (1 - s * s) * (1 - t * t)); // dome: the apex stays at ra, rounded; zero extra on the two borders shared with the arms
     else z = RM * ((1 - s) * (1 - t) * ra + s * (1 - t) * fB * rs + s * t * fC * rc + (1 - s) * t * fD * rt);
     // Half-hip: the gable wall stops at HIP_CUT of the ridge and a small hip slopes back from it.
     if (halfS && eaveT) z = smin(z, RM * ra * (HIP_CUT + (1 - HIP_CUT) * ((1 - s) / HIP_LEN)), 0.02);
@@ -239,7 +246,7 @@ export interface RoofOut {
 
 /** Everything one roof corner needs: deck, shingles, caps, fascia, gable end, dormer. */
 export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlind: boolean): RoofOut {
-  const S = roofSurface(c, k, o.gable, o.terr, o.rise, { valley: o.valley ?? 0, shoulder: o.shoulder ?? 0, tower: o.tower ?? 0, prof: o.prof ?? 0, half: o.half ?? 0, wide: o.wide ?? 0 });
+  const S = roofSurface(c, k, o.gable, o.terr, o.rise, { valley: o.valley ?? 0, shoulder: o.shoulder ?? 0, tower: o.tower ?? 0, prof: o.prof ?? 0, half: o.half ?? 0, wide: o.wide ?? 0, bell: o.bell ?? 0 });
   if (S.terrace) {
     terraceCorner(K, S, c, k, o.terr, o.seed, o.lod);
     return { hf: () => 0, xy: S.xy, chimAt: [0.38, 0.38] };
@@ -364,7 +371,19 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
 
   // Shingles.
   const idBase = id, NC = K.mid ? 4 : COURSES, dr = 1 / NC; // tier 1: fewer, larger tiles
-  if (S.eaveS && S.eaveT) {
+  const coneCorner = ((o.tower ?? 0) >> k & 1) === 1;
+  if (coneCorner) {
+    // Tower cone: its eight sides have creases that L-shaped courses of tiles cannot follow (they crumple), so the cone is laid in rings of small baked cells on the surface, smooth normals, one tone per course.
+    const n = K.mid ? 6 : 12, st = STY[sty]!;
+    const nrm = (s: number, t: number) => scaleN(NF!(s, t), 2);
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      const s0 = (i / n) * sMax, s1 = ((i + 1) / n) * sMax, t0 = (j / n) * tMax, t1 = ((j + 1) / n) * tMax, ring = Math.max(i, j);
+      const base = (st.tone + 0.1 + st.toneJ * 0.9 * rnd(idBase + 31 * i, j)) * (ring % 2 ? 0.93 : 1.05);
+      const p = [S.p3(s0, t0), S.p3(s1, t0), S.p3(s1, t1), S.p3(s0, t1)];
+      const sh = p.map((q, m) => base * aoAt(q) * [0.86, 0.95, 1.06, 0.95][m]!);
+      K.quad(p[0]!, p[1]!, p[2]!, p[3]!, slot, up, sh as [number, number, number, number], [nrm(s0, t0), nrm(s1, t0), nrm(s1, t1), nrm(s0, t1)]);
+    }
+  } else if (S.eaveS && S.eaveT) {
     // Hip: courses as L-shaped rings round the apex; the two arms of a ring run towards their own eave.
     for (let i = 0; i * dr < 1 - 1e-6; i++) {
       const m = 1 - i * dr;
@@ -402,7 +421,7 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
   }
 
   // Hip caps: a rounded roll down the hip, tapering to a soft end at the eave corner (terracotta on slate, a thick roll on shake).
-  if (S.eaveS && S.eaveT) {
+  if (S.eaveS && S.eaveT && !((o.tower ?? 0) >> k & 1)) { // not on a tower cone: its eight sides have no hips, and the diagonal runs out past the eave
     const capSlot = sty === 1 ? SLOT.CHIMNEY : slot;
     const N = 10, line = Array.from({ length: N + 1 }, (_, i) => S.p3((i / N) * 0.98, (i / N) * 0.98)), tone = sty === 1 ? 1.1 : 1.0;
     rollV2(K, line, null, sty === 2 ? 0.05 : 0.036, -0.15, Math.PI + 0.15, capSlot, (i, phi) => tone * (0.86 + 0.3 * rnd(idBase + 77, i >> 1)) * (0.8 + 0.4 * Math.max(0, Math.sin(phi))), true);

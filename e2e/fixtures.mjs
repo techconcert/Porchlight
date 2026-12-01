@@ -14,7 +14,7 @@ export async function launch({ port = 5197 } = {}) {
   await page.waitForFunction(() => window.porchlight);
   const wait = (ms) => page.waitForTimeout(ms);
   const S = await page.evaluate(() => window.porchlight.config.LATTICE_EDGE / 2);
-  const view = (pos, target) => page.evaluate(([p, t]) => { const { view } = window.porchlight; view.setHover(-1, 0); view.controls.minDistance = 0.3; view.camera.position.set(...p); view.controls.target.set(...t); view.controls.update(); }, [pos, target]);
+  const view = (pos, target) => page.evaluate(([p, t]) => { const { view } = window.porchlight; view.follow.on = false; view.setHover(-1, 0); view.controls.minDistance = 0.3; view.camera.position.set(...p); view.controls.target.set(...t); view.controls.update(); }, [pos, target]);
   const at = (hour) => page.evaluate((h) => { const { clock } = window.porchlight; clock.speed = 0; clock.hour = h; }, hour);
   const stats = () => page.evaluate(() => { const i = window.porchlight.renderer.info; return { calls: i.render.calls, triangles: i.render.triangles }; });
   const close = async () => { await browser.close(); await server.close(); };

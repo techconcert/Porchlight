@@ -1,0 +1,122 @@
+import { describe, expect, it } from 'vitest';
+import { Scene } from 'three';
+import { createWorld } from '../world';
+import type { QGeo } from '../render/tiers';
+
+type Fill = (grid: { vertexCount: number; boundary: Uint8Array | boolean[] }, occ: { addHouse(v: number): boolean; floors(v: number): number }, nbrs: (v: number) => number[]) => void;
+
+/**
+ * Roofs close over each other (issue #27): the surface just either side of the border between two pitched roofs of the same height must be at the same height, to within what the
+ * slope explains. A step there is an open crack, through which the ground shows from an oblique view (the green slivers between neighbouring roofs: a mansard profile on one corner
+ * and none on the neighbour that shares its hip). The roofs of the built town at one tier are laid onto a plan grid (highest surface per pixel) and sampled along every shared arm.
+ */
+const RES = 0.01, STEP = 0.08;
+async function gapScan(fill: Fill, tier: number): Promise<{ area: number; checked: number; spots: string[] }> {
+  const w = createWorld(new Scene(), 1, 10), { grid, occ, town } = w, P = grid.positions;
+  fill(grid, occ, (v) => { const out = new Set<number>(); for (const q of grid.vertexQuads[v]!) for (let k = 0; k < 4; k++) if (grid.quads[q * 4 + k] === v) { out.add(grid.quads[q * 4 + (k + 1) % 4]!); out.add(grid.quads[q * 4 + (k + 3) % 4]!); } return [...out]; });
+  town.rebuildAll();
+  town.pinTier(tier);
+  town.flush();
+  const parts = (town as unknown as { qGeo: (QGeo | undefined)[][] }).qGeo[tier]!.filter(Boolean) as QGeo[];
+  let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+  for (const g of parts) for (let i = 0; i < g.pos.length; i += 3) { x0 = Math.min(x0, g.pos[i]!); x1 = Math.max(x1, g.pos[i]!); z0 = Math.min(z0, g.pos[i + 2]!); z1 = Math.max(z1, g.pos[i + 2]!); }
+  const W = Math.ceil((x1 - x0) / RES) + 3, H = Math.ceil((z1 - z0) / RES) + 3, top = new Float32Array(W * H).fill(-1);
+  const BIN = 0.2, tris: Float32Array[] = [], bins = new Map<number, number[]>(), key = (a: number, b: number) => a * 100003 + b;
+  for (const g of parts) for (let i = 0; i + 8 < g.pos.length; i += 9) {
+    const t = g.pos.slice(i, i + 9), id = tris.push(t) - 1;
+    const ax = t[0]!, ay = t[1]!, az = t[2]!, bx = t[3]!, by = t[4]!, bz = t[5]!, cx = t[6]!, cy = t[7]!, cz = t[8]!;
+    const bx0 = Math.floor(Math.min(ax, bx, cx) / BIN), bx1 = Math.floor(Math.max(ax, bx, cx) / BIN), bz0 = Math.floor(Math.min(az, bz, cz) / BIN), bz1 = Math.floor(Math.max(az, bz, cz) / BIN);
+    for (let a = bx0; a <= bx1; a++) for (let b = bz0; b <= bz1; b++) (bins.get(key(a, b)) ?? bins.set(key(a, b), []).get(key(a, b))!).push(id);
+    const ny = (bz - az) * (cx - ax) - (bx - ax) * (cz - az);
+    if (ny < 1e-9 || ny < 0.01 * Math.hypot(bx - ax, by - ay, bz - az) * Math.hypot(cx - ax, cy - ay, cz - az) || Math.min(ay, by, cy) < 0.3) continue; // front-facing and at roof height only
+    const d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
+    for (let iz = Math.floor((Math.min(az, bz, cz) - z0) / RES); iz <= Math.ceil((Math.max(az, bz, cz) - z0) / RES); iz++) for (let ix = Math.floor((Math.min(ax, bx, cx) - x0) / RES); ix <= Math.ceil((Math.max(ax, bx, cx) - x0) / RES); ix++) {
+      const x = x0 + (ix + 0.5) * RES, z = z0 + (iz + 0.5) * RES;
+      const l1 = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / d, l2 = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / d, l3 = 1 - l1 - l2;
+      if (l1 >= -1e-6 && l2 >= -1e-6 && l3 >= -1e-6) { const y = l1 * ay + l2 * by + l3 * cy; if (y > top[iz * W + ix]!) top[iz * W + ix] = y; }
+    }
+  }
+  // Borders between two pitched roofs of the same height: the arm of a quad between corner k and corner k + 1 (from the centre to the edge midpoint). The surface just either side of it
+  // must be at the same height (to within what the slope explains), else the two roofs meet in a step and the ground shows through from the side.
+  const at = (x: number, z: number) => { const ix = Math.floor((x - x0) / RES), iz = Math.floor((z - z0) / RES); return top[iz * W + ix]!; };
+  const groups = new Map<string, { n: number; x: number; z: number; dh: number }>();
+  let cracks = 0, checked = 0;
+  for (let q = 0; q < grid.quadCount; q++) for (let k = 0; k < 4; k++) {
+    const a = grid.quads[q * 4 + k]!, b = grid.quads[q * 4 + (k + 1) % 4]!;
+    if (occ.floors(a) === 0 || occ.floors(a) !== occ.floors(b) || town.roofPlan.terrace(a) || town.roofPlan.terrace(b)) continue;
+    const pt = (i: number) => [P[grid.quads[q * 4 + (i + 4) % 4]! * 2]!, -P[grid.quads[q * 4 + (i + 4) % 4]! * 2 + 1]!] as const;
+    const A = pt(k), B = pt(k + 1), C = pt(k + 2), D = pt(k - 1);
+    const M = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], O = [(A[0] + B[0] + C[0] + D[0]) / 4, (A[1] + B[1] + C[1] + D[1]) / 4];
+    const L = Math.hypot(M[0]! - O[0]!, M[1]! - O[1]!), nx = -(M[1]! - O[1]!) / L, nz = (M[0]! - O[0]!) / L, off = 0.012;
+    // The side of a: the one the vertex a lies on.
+    const sa = Math.sign((A[0] - O[0]!) * nx + (A[1] - O[1]!) * nz) || 1;
+    for (let i = 1; i < 10; i++) {
+      const f = i / 10, x = O[0]! + (M[0]! - O[0]!) * f, z = O[1]! + (M[1]! - O[1]!) * f;
+      const ha = at(x + nx * off * sa, z + nz * off * sa), hb = at(x - nx * off * sa, z - nz * off * sa);
+      if (ha < 0 || hb < 0) continue;
+      checked++;
+      if (Math.abs(ha - hb) <= STEP) continue;
+      cracks++;
+      const g = groups.get(`${a}-${b}`) ?? { n: 0, x: 0, z: 0, dh: 0 }; g.n++; g.x += x; g.z += z; g.dh = Math.max(g.dh, Math.abs(ha - hb)); groups.set(`${a}-${b}`, g);
+    }
+  }
+  const kind = (v: number) => { const r = town.roofPlan.roof(v); return `${r.kind}${r.valleys.length ? '+valley' : ''}${r.wide >= 0 ? '+wide' : ''}${r.prof ? '+prof' : ''}${r.half ? '+half' : ''} r${r.rise.toFixed(2)}`; };
+  const out = [...groups].sort((a, b) => b[1].n - a[1].n).map(([k, e]) => { const [a, b] = k.split('-').map(Number) as [number, number]; return `${k} (${(e.x / e.n).toFixed(2)}, ${(-e.z / e.n).toFixed(2)}) ${e.n} samples, step ${e.dh.toFixed(2)}, ${occ.floors(a)} floors: ${kind(a)} | ${kind(b)}, hubs ${town.roofPlan.hub(a)} ${town.roofPlan.hub(b)}`; });
+  w.dispose();
+  return { checked, area: cracks / Math.max(1, checked), spots: [`${cracks} of ${checked} border samples differ`, ...out.slice(0, 24)] };
+}
+
+const hubs: Fill = (grid, occ, nbrs) => {
+  for (let v = 0, n = 0; v < grid.vertexCount && n < 12; v++) {
+    const arms = nbrs(v);
+    if (grid.boundary[v] || arms.length < 4 || arms.some((a) => grid.boundary[a])) continue;
+    for (const u of [v, ...arms]) occ.addHouse(u);
+    n++; v += 12;
+  }
+};
+/** The courtyard scene of docs/screenshots/b23-courtyard.png: six empty vertices, each ringed by one floor of houses. */
+const courtyards: Fill = (grid, occ, nbrs) => {
+  const P = (grid as unknown as { positions: Float32Array }).positions;
+  const cands: number[] = [];
+  for (let v = 0; v < grid.vertexCount; v++) { if (grid.boundary[v]) continue; const n = nbrs(v); if (n.length >= 4 && n.every((x) => !grid.boundary[x] && nbrs(x).every((y) => !grid.boundary[y]))) cands.push(v); }
+  cands.sort((a, b) => Math.hypot(P[a * 2]!, P[a * 2 + 1]!) - Math.hypot(P[b * 2]!, P[b * 2 + 1]!));
+  const centres: number[] = [];
+  for (const v of cands) if (centres.length < 6 && centres.every((u) => Math.hypot(P[u * 2]! - P[v * 2]!, P[u * 2 + 1]! - P[v * 2 + 1]!) > 9)) centres.push(v);
+  const keep = new Set(centres);
+  for (const c of centres) { const ring = new Set(nbrs(c)); for (const n of [...ring]) for (const m of nbrs(n)) ring.add(m); ring.delete(c); for (const u of ring) if (!keep.has(u) && !grid.boundary[u] && occ.floors(u) === 0) occ.addHouse(u); }
+};
+/** Straight rows of houses (row gables with valleys), some with a taller block at one end, and an L of two rows. */
+const rows: Fill = (grid, occ, nbrs) => {
+  const P = (grid as unknown as { positions: Float32Array }).positions;
+  const walk = (v: number, w: number, len: number): number[] => {
+    const out = [v, w];
+    while (out.length < len) {
+      const a = out[out.length - 2]!, b = out[out.length - 1]!, dx = P[b * 2]! - P[a * 2]!, dy = P[b * 2 + 1]! - P[a * 2 + 1]!;
+      let best = -1, bs = -2;
+      for (const n of nbrs(b)) { if (n === a || grid.boundary[n]) continue; const ex = P[n * 2]! - P[b * 2]!, ey = P[n * 2 + 1]! - P[b * 2 + 1]!, sc = (dx * ex + dy * ey) / (Math.hypot(dx, dy) * Math.hypot(ex, ey)); if (sc > bs) { bs = sc; best = n; } }
+      if (best < 0 || bs < 0.8) break;
+      out.push(best);
+    }
+    return out;
+  };
+  let n = 0;
+  for (let v = 0; v < grid.vertexCount && n < 10; v += 23) {
+    if (grid.boundary[v]) continue;
+    const w = nbrs(v).find((x) => !grid.boundary[x]); if (w === undefined) continue;
+    const row = walk(v, w, 7);
+    if (row.length < 5 || row.some((x) => occ.floors(x) > 0 || nbrs(x).some((y) => occ.floors(y) > 0 && !row.includes(y)))) continue;
+    row.forEach((x, i) => { for (let f = 0; f < (n % 2 === 1 && i >= row.length - 2 ? 3 : 1 + (n % 3 === 2 ? 1 : 0)); f++) occ.addHouse(x); });
+    n++;
+  }
+};
+const mixed: Fill = (grid, occ) => { for (let v = 0; v < grid.vertexCount; v++) if (v % 3 !== 1 && v < 700) occ.addHouse(v); for (let v = 0; v < 700; v += 7) occ.addHouse(v); };
+
+describe('roofs: no cracks between neighbouring roofs', () => {
+  for (const [name, fill] of [['courtyards', courtyards], ['rows', rows], ['hubs', hubs], ['mixed town', mixed]] as const) for (const tier of [0, 1, 2]) {
+    it(`${name}, tier ${tier}`, async () => {
+      const r = await gapScan(fill, tier);
+      expect(r.checked).toBeGreaterThan(200); // not vacuous
+      expect(r.area, r.spots.join('\n')).toBe(0);
+    }, 120000);
+  }
+});
