@@ -169,3 +169,12 @@ Issue #6: eight official Townscaper store screenshots were studied (outside the 
 - Windows: one small family with a restrained rhythm (2 to 3 per floor per street facade on wide rows), aligned floor to floor; door plus a window and a wall lamp at the ground floor; diamond window in about half of the gables.
 - Colour is clustered by street or district, one roof family per town (ours stays slate blue), some two-tone floors and pale civic buildings; trim stays one neutral.
 - Props at ground level (bushes, benches, fences, courtyards) carry detail instead of window furniture.
+
+## v3: sea and coast (art direction, proposal 2026-12-01; full spec: docs/specs/v3-infinity-island.md)
+- **Beach:** a sand strip about one quad wide with a rounded edge (dry sand 0xf1dcaa, wet sand 0xcfb888, seabed 0xe9dcb2, seagrass 0xa3c996; proposed, keep clear of the sidewalk 0xe6dac6).
+- **Sea gradient:** turquoise 0x74e2d2 exactly over the buildable depth (it must read as "you can build here"), clear blue 0x3fb4cf, deep blue 0x1c5fae as the natural limit. Seabed shows through the shallows; deep water is opaque; tinted by time of day from `SKY_KEYS.water`.
+- **Foam:** soft white lap line at the waterline, a small ring at every post and rock (one instanced draw), dimmed at night.
+- **Horizon:** fog colour is the sky horizon key; sea disc and dome follow the camera, so no plane edge shows at any angle. Distant islands are low, rounded, hazed, unbuildable; a few have tiny houses whose windows warm at night. One lighthouse with a slow night beam. A few boats on slow loops.
+- **Sea life:** rare and readable (dolphin pod, whale spout, gulls, jumping fish, buoys); never busy.
+- **Piers, stilts, causeways:** dark `PALETTE.beam` frames and rails, light weathered planks (proposed `PALETTE.plank` 0xdcc08e), stone embankment for causeways; everything follows the rounded-edges rule; deck top equals the sidewalk top (`CURB_H`) so a pier joins a sidewalk flush.
+- **Budget:** v3 additions must fit the existing 150 calls and 300k triangles (about 30 calls and 7k triangles of headroom at the street camera today); see the spec, section 7.

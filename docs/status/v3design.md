@@ -1,0 +1,5 @@
+# v3design status log (#33)
+- 2026-12-01 18:20 started: read #33-#43, CLAUDE.md, README, design-guidelines, config.ts, grid/occupancy/select/ground, walks/roads/graph, scene.ts, prototype (STATUS, shape, grid, sea, far, props, scene, main).
+- 2026-12-01 18:40 findings: (1) prototype mask can be smaller than today's disc (base radius 24 with coves cut 4 to 8) and its stilt houses and piers are free-standing props, not grid vertices; production must put shallows inside the grid. (2) ground slot alphabet is already base 5 and layered (waterLayer filters by state), so new states extend it, not a new module system. (3) measured baselines come from design-guidelines.md Performance (rollout-perf.mjs): far 132 calls / 236k tris, street 120 / 293k, budget 150 / 300k, so v3 has about 18 calls and 7k triangles of headroom at the street camera unless something shrinks.
+- 2026-12-01 19:10 usage limit hit and lifted; resumed. Writing docs/specs/v3-infinity-island.md and the design-guidelines section.
+- 2026-12-01 19:50 spec, guidelines section written (incl. #44 and #41); committing.
