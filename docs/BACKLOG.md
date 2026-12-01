@@ -17,3 +17,4 @@ Tracked as GitHub issues on techconcert/Porchlight (labels: foundation, visual).
 ## Backlog, not scheduled (user said not yet)
 - #30 Remove middle storeys, keep the floors above on stilts
 - #31 Auto-generate a random world around the player's builds (reroll keeps player builds)
+- #32 Toolbar icons and tidy-up (low priority)
