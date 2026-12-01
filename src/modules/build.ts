@@ -158,11 +158,15 @@ function voussoir(T: Tris, base: (t: number, z: number) => V3, front: (t: number
   side(3, [-along[0], -along[1], 0], 0.62);
 }
 
-const ARC_N = 6; // segments in a rounded curb quarter circle
+const ARC_N = 12; // segments in a rounded curb quarter circle
 /** bridge pier: half width of the stone pier between two arches, as a fraction of the half edge (0.095 m). */
 const PIER = 0.1;
 /** bridge arches: voussoir ring width (metres), its offset proud of the fascia (cell units), and segments of a corner arch. */
 const RING_W = 0.12, RING_OUT = 0.008, CORNER_N = 12;
+/** Inner corner of a concave bend (the curb turning round a corner of empty ground), as a multiple of the strip width: the whole corner square, a full quarter circle. */
+const CONCAVE_R = 1;
+/** Kerb bevel: width as a share of the strip width, and height (metres). */
+const BEVEL_W = 0.12, BEVEL_H = 0.016;
 const ROAD_Z = 0.02, SIDEWALK_Z = 0.07, CURB_Z = 0.06, STRIP_W = SIDEWALK_W;
 /** The dropped-curb apron spans the garage door's width (c = 1 - 2s along the wall) plus a little. */
 const APRON: [number, number] = [1 - 2 * (0.25 + cw(GARAGE_W) / 2) - 0.03, 1 - 2 * (0.25 - cw(GARAGE_W) / 2) + 0.03];
@@ -213,8 +217,11 @@ export function groundTemplate(s: States, lines = 0, apron = 0): Template {
       for (let i = 0; i < ARC_N; i++) {
         const z0 = zt(i), z1 = zt(i + 1);
         T.tri(pt(0, 0, ROAD_Z), arc(i, 1, ROAD_Z), arc(i + 1, 1, ROAD_Z), SLOT.ROAD, UP);
-        T.face([arc(i, 1, z0), arc(i + 1, 1, z1), arc(i + 1, rin, z1), arc(i, rin, z0)], slot, UP);
-        T.face([arc(i, rin, ROAD_Z), arc(i + 1, rin, ROAD_Z), arc(i + 1, rin, z1), arc(i, rin, z0)], slot, neg(radial(i)));
+        // The road-side edge of the strip is bevelled (a 45 degree chamfer, BEVEL high) so the kerb has no sharp top edge.
+        const rb = rin + BEVEL_W * w;
+        T.face([arc(i, 1, z0), arc(i + 1, 1, z1), arc(i + 1, rb, z1), arc(i, rb, z0)], slot, UP);
+        T.face([arc(i, rb, z0), arc(i + 1, rb, z1), arc(i + 1, rin, z1 - BEVEL_H), arc(i, rin, z0 - BEVEL_H)], slot, [-radial(i)[0], -radial(i)[1], 1]);
+        T.face([arc(i, rin, ROAD_Z), arc(i + 1, rin, ROAD_Z), arc(i + 1, rin, z1 - BEVEL_H), arc(i, rin, z0 - BEVEL_H)], slot, neg(radial(i)));
         if (drops(nA) || drops(nB)) T.face([arc(i, 1, 0), arc(i + 1, 1, 0), arc(i + 1, 1, z1), arc(i, 1, z0)], SLOT.CURB, radial(i));
       }
       if (bridge) parapetSweep(T, ARC_N, (i, u, h) => arc(i, rp + u * pw, zt(i) + h * PARAPET_H), (i) => radial(Math.min(i, ARC_N - 1)), pw * QUAD);
@@ -247,8 +254,10 @@ export function groundTemplate(s: States, lines = 0, apron = 0): Template {
       const dc = isA ? dT : dS, dd = isA ? dS : dT, d0 = 1 - w, [c0, c1] = (apron >> arm) & 1 ? APRON : [0, 0];
       const flat = (ca: number, cb: number) => {
         if (cb - ca < 1e-6) return;
-        T.face([at(ca, d0, st.z), at(cb, d0, st.z), at(cb, 1, st.z), at(ca, 1, st.z)], st.slot, UP);
-        T.face([at(ca, d0, ROAD_Z), at(cb, d0, ROAD_Z), at(cb, d0, st.z), at(ca, d0, st.z)], st.slot, neg(dd));
+        const db = d0 + BEVEL_W * w; // the road-side edge is bevelled, as on the arcs
+        T.face([at(ca, db, st.z), at(cb, db, st.z), at(cb, 1, st.z), at(ca, 1, st.z)], st.slot, UP);
+        T.face([at(ca, db, st.z), at(cb, db, st.z), at(cb, d0, st.z - BEVEL_H), at(ca, d0, st.z - BEVEL_H)], st.slot, [-dd[0], -dd[1], 1]);
+        T.face([at(ca, d0, ROAD_Z), at(cb, d0, ROAD_Z), at(cb, d0, st.z - BEVEL_H), at(ca, d0, st.z - BEVEL_H)], st.slot, neg(dd));
       };
       if (!c1) flat(0, 1);
       else {
@@ -293,9 +302,9 @@ export function groundTemplate(s: States, lines = 0, apron = 0): Template {
     if (b) side(false, b, nB, (k + 3) % 4);
     if (!a && !b && !isRoad(nD)) {
       // Concave bend: fill the curb corner at the cell centre, its inner corner rounded by a quarter circle.
-      const d = strip(nD), e = 1 - w, rr = 0.6 * w, cc = e + rr;
+      const d = strip(nD), e = 1 - w, rr = CONCAVE_R * w, cc = e + rr;
       const ring: [number, number][] = [];
-      for (let i = 0; i <= ARC_N / 2; i++) { const th = Math.PI + ((Math.PI / 2) * i) / (ARC_N / 2); ring.push([cc + rr * Math.cos(th), cc + rr * Math.sin(th)]); }
+      for (let i = 0; i <= ARC_N; i++) { const th = Math.PI + ((Math.PI / 2) * i) / ARC_N; ring.push([cc + rr * Math.cos(th), cc + rr * Math.sin(th)]); }
       const top = (q: [number, number]) => pt(q[0], q[1], d.z), foot = (q: [number, number]) => pt(q[0], q[1], ROAD_Z);
       for (let i = 0; i + 1 < ring.length; i++) {
         T.tri(pt(1, 1, d.z), top(ring[i]!), top(ring[i + 1]!), d.slot, UP);

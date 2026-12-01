@@ -125,6 +125,8 @@ export function buildGrid(opts: GridOptions): Grid {
     for (let i = 0; i < n; i++) quadList.push(f[i]!, m[i]!, c, m[(i + n - 1) % n]!);
   }
 
+  roundRim(pos, R * edge);
+
   const quads = Uint32Array.from(quadList);
   const quadCount = quads.length / 4;
   const vertexCount = pos.length / 2;
@@ -160,6 +162,24 @@ export function buildGrid(opts: GridOptions): Grid {
   const grid: Grid = { vertexCount, quadCount, positions, quads, neighbors, vertexQuads, boundary };
   relax(grid, relaxIterations);
   return grid;
+}
+
+/** Share of the way from the hexagon to a circle the island outline is drawn (1 = a disc). */
+const ROUND_RIM = 0.85;
+
+/**
+ * Round the hexagonal island (issue #28): a radial warp of every vertex, `cornerR` is the hexagon's corner radius. The rim goes to a radius that is mostly the hexagon's inscribed
+ * circle (the corners are pulled in, the sides stay), fading out towards the middle so the interior only bends a little; `relax` then settles the quads with the rim fixed.
+ */
+function roundRim(pos: number[], cornerR: number): void {
+  const apothem = cornerR * SQRT3_2, seg = Math.PI / 3, smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  for (let i = 0; i < pos.length; i += 2) {
+    const x = pos[i]!, y = pos[i + 1]!, r = Math.hypot(x, y);
+    if (r < 1e-9) continue;
+    const th = Math.atan2(y, x), hex = apothem / Math.cos((((th % seg) + seg) % seg) - seg / 2), round = hex * (1 - ROUND_RIM) + apothem * ROUND_RIM;
+    const k = 1 + (round / hex - 1) * smooth(0.3, 1, r / hex);
+    pos[i] = x * k; pos[i + 1] = y * k;
+  }
 }
 
 /**

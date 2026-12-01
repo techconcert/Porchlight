@@ -18,7 +18,7 @@ export function liftAt(s: States, x: number, y: number): number {
   return den > 1e-9 ? num / den : 0;
 }
 
-const ARC_N = 6, FILLET = 0.4, WALL_BOT = WATER_Y - 0.03;
+const ARC_N = 12, FILLET = 0.4, WALL_BOT = WATER_Y - 0.03;
 /**
  * A house corner whose three other corners are all water: its walls, plinth and corner post reach past the dual cell, so the ground must wrap round them.
  * The bank leaves the straight arm smoothly TAPER (half-edge units) before the centre, swells out by SWELL beyond the arm, and turns the corner on an arc of radius ROUND

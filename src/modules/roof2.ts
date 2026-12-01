@@ -38,7 +38,7 @@ export const turn = (n: V3, to: V3, a: number): V3 => norm([n[0] * Math.cos(a) +
 const x3 = (n: V3): V3 => [n[0] * 3, n[1] * 3, n[2] * 3];
 /** The slab (and the rim) sit this far under the tile surface: clear of the tile tops. */
 export const SLAB_DROP = 0.012;
-export const RIM_R = 0.03; // rim radius (metres): the slab is twice this thick at the edge
+export const RIM_R = 0.04; // rim radius (metres): the slab is twice this thick at the edge
 
 /** Slab patch of one roof corner: `n` x `n` cells following the surface a little under the tiles, smooth normals, shade per vertex from `shadeAt`. */
 export function slabV2(K: Kit, S: RoofSurf, NF: (s: number, t: number) => NV, slot: number, n: number, shadeAt: (p: V3) => number): void {

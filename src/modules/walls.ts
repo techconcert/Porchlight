@@ -299,8 +299,8 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
   }
   if (post === 'full') {
     // One corner post (and corner stone) at the cell centre, chamfered all round.
-    if (near) postV2(K, cx, cy, zb, FH - 0.03, 0.054, 0.046, SLOT.TIMBER, 1, false);
-    if (ground) { if (near) postV2(K, cx, cy, 0, PL + 0.008, 0.066, 0.06, SLOT.STONE, 0.95, true); else K.prism(cx, cy, 0.066, 0, PL + 0.008, SLOT.STONE, 0.026, 0.95); }
+    if (near) postV2(K, cx, cy, zb, FH - 0.03, 0.068, 0.058, SLOT.TIMBER, 1, false);
+    if (ground) { if (near) postV2(K, cx, cy, 0, PL + 0.008, 0.082, 0.074, SLOT.STONE, 0.95, true); else K.prism(cx, cy, 0.082, 0, PL + 0.008, SLOT.STONE, 0.034, 0.95); }
   }
 
   // Shop awning: a timber lean-to over the shopfront or the door.
