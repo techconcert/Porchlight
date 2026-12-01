@@ -1,5 +1,5 @@
 import {
-  AmbientLight, BackSide, BufferGeometry, Color, DirectionalLight, DoubleSide, Fog, Float32BufferAttribute, HemisphereLight,
+  AdditiveBlending, AmbientLight, BackSide, BufferGeometry, Color, DirectionalLight, DoubleSide, Fog, Float32BufferAttribute, HemisphereLight,
   LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshLambertMaterial, NeutralToneMapping, PCFShadowMap,
   PerspectiveCamera, PlaneGeometry, Scene, SphereGeometry, Vector3, WebGLRenderer, MOUSE, TOUCH,
 } from 'three';
@@ -192,12 +192,16 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   }
   buildGround();
 
-  // Hover highlight: the dual cell of a vertex (its share of each quad around it), up to 8 quads.
+  // Hover glow: a soft volume over the dual cell of a vertex (its share of each quad around it, up to 8 quads) for the floor, road or tile an edit
+  // changes: a bright rim on the outer edges fading towards the middle and the base, additive and depth tested (one extra draw, no extra pass).
+  const HOVER_GROW = 1.1;
   const hoverGeo = new BufferGeometry();
-  const hoverPos = new Float32BufferAttribute(new Float32Array(8 * 6 * 3), 3);
+  const hoverPos = new Float32BufferAttribute(new Float32Array(8 * 18 * 3), 3);
+  const hoverCol = new Float32BufferAttribute(new Float32Array(8 * 18 * 4), 4);
   hoverGeo.setAttribute('position', hoverPos);
+  hoverGeo.setAttribute('color', hoverCol);
   hoverGeo.setDrawRange(0, 0);
-  const hoverMat = new MeshBasicMaterial({ color: PALETTE.hover, transparent: true, opacity: 0.5, side: DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, fog: false });
+  const hoverMat = new MeshBasicMaterial({ color: PALETTE.hover, vertexColors: true, transparent: true, blending: AdditiveBlending, side: DoubleSide, depthWrite: false, fog: false });
   const hover = new Mesh(hoverGeo, hoverMat);
   hover.frustumCulled = false;
   hover.renderOrder = 10;
@@ -252,23 +256,26 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   window.addEventListener('resize', resize);
   resize();
 
-  /** Highlight the dual cell of vertex v at height y; v < 0 hides it. */
-  function setHover(v: number, y: number) {
+  /** Glow over the dual cell of vertex v between heights y0 and y1; v < 0 hides it. */
+  function setHover(v: number, y0 = 0, y1 = 0) {
     if (v < 0) {
       hoverGeo.setDrawRange(0, 0);
       return;
     }
     let n = 0;
-    const put = (x: number, z: number) => hoverPos.setXYZ(n++, x, y + 0.09, z);
+    const put = (x: number, y: number, z: number, a: number) => { hoverPos.setXYZ(n, x, y, z); hoverCol.setXYZW(n++, 1, 1, 1, a); };
+    const tri = (p: readonly (readonly number[])[], ys: number[], as: number[]) => p.forEach((q, i) => put(q[0]!, ys[i]!, q[1]!, as[i]!));
     for (const q of grid.vertexQuads[v]!) {
       const k = [0, 1, 2, 3].find((i) => grid.quads[q * 4 + i] === v)!;
       const at = (i: number) => P(grid.quads[q * 4 + (i + 4) % 4]!);
-      const A = at(k), B = at(k + 1), D = at(k - 1);
-      const mx = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], mz = [(A[0] + D[0]) / 2, (A[1] + D[1]) / 2];
-      const cx = (A[0] + B[0] + D[0] + at(k + 2)[0]) / 4, cz = (A[1] + B[1] + D[1] + at(k + 2)[1]) / 4;
-      for (const [x, z] of [[A[0], A[1]], mx, [cx, cz], [A[0], A[1]], [cx, cz], mz] as [number, number][]) put(x, z);
+      const A = at(k), B = at(k + 1), D = at(k - 1), C = at(k + 2);
+      const out = (x: number, z: number) => [A[0] + (x - A[0]) * HOVER_GROW, A[1] + (z - A[1]) * HOVER_GROW]; // a little wider than the cell so the glow clears the swollen walls
+      const mx = out((A[0] + B[0]) / 2, (A[1] + B[1]) / 2), mz = out((A[0] + D[0]) / 2, (A[1] + D[1]) / 2), c = out((A[0] + B[0] + C[0] + D[0]) / 4, (A[1] + B[1] + C[1] + D[1]) / 4);
+      tri([A, mx, c, A, c, mz], Array(6).fill(y1), [0.15, 0.4, 0.4, 0.15, 0.4, 0.4]); // top: rim brighter than the middle
+      for (const [e0, e1] of [[mx, c], [c, mz]] as const) tri([e0, e1, e1, e0, e1, e0], [y0, y0, y1, y0, y1, y1], [0.1, 0.1, 0.4, 0.1, 0.4, 0.4]); // sides: glow rises to the top edge
     }
     hoverPos.needsUpdate = true;
+    hoverCol.needsUpdate = true;
     hoverGeo.setDrawRange(0, n);
   }
 
@@ -367,8 +374,8 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
     hoverGeo.setDrawRange(0, 0);
   }
 
-  /** Hover colour: Ember normally, Terracotta while demolishing. */
-  const setHoverColor = (demolish: boolean) => hoverMat.color.set(demolish ? PALETTE.danger : PALETTE.hover);
+  /** Hover colour: warm while building, red while demolishing. */
+  const setHoverColor = (demolish: boolean) => hoverMat.color.set(demolish ? PALETTE.dangerGlow : PALETTE.hover);
 
   return { renderer, scene, camera, controls, get ground() { return ground; }, setGrid, setHole, setHoverColor, setHover, setTime, shadow, followCamera: () => { dome.position.copy(camera.position); if (STYLE_V2) { fitShadow(); skyHaze(); } } };
 }

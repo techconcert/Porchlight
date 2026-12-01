@@ -30,11 +30,13 @@ export function attachPointer(o: Options): void {
     window.clearTimeout(timer);
     if (active.size > 1) {
       down = null; // multi-touch is a camera gesture
+      o.onHover(-1);
       return;
     }
     const d = { x: ev.clientX, y: ev.clientY, id: ev.pointerId, moved: false, handled: false };
     down = d;
     if (ev.pointerType === 'touch') {
+      o.onHover(o.pick(ev.clientX, ev.clientY)); // the glow shows what a tap (or a long press) will change while the finger is down
       timer = window.setTimeout(() => {
         if (down === d && !d.moved) {
           d.handled = true;
@@ -49,6 +51,7 @@ export function attachPointer(o: Options): void {
     if (down && ev.pointerId === down.id && Math.hypot(ev.clientX - down.x, ev.clientY - down.y) > CLICK_MOVE_PX) {
       down.moved = true;
       window.clearTimeout(timer);
+      if (ev.pointerType === 'touch') o.onHover(-1);
     }
     if (ev.pointerType === 'mouse' && !down) {
       if (!pending) requestAnimationFrame(flushHover);
@@ -59,6 +62,7 @@ export function attachPointer(o: Options): void {
   const end = (ev: PointerEvent, cancelled: boolean) => {
     active.delete(ev.pointerId);
     window.clearTimeout(timer);
+    if (ev.pointerType === 'touch') o.onHover(-1);
     const d = down;
     if (!d || d.id !== ev.pointerId) return;
     down = null;

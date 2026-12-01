@@ -78,8 +78,11 @@ function refreshHover() {
   // Road tool only applies to unbuilt ground; Demolish shows exactly what will go (top floor, or the road / river tile).
   if ((toolbar.tool === 'road' || toolbar.tool === 'river') && f > 0) return view.setHover(-1, 0);
   if (toolbar.tool === 'demolish' && f === 0 && occ.ground(hovered) === 0) return view.setHover(-1, 0);
-  const y = toolbar.tool === 'road' || toolbar.tool === 'river' ? 0 : (f + (f > 0 ? ROOF_RISE : 0)) * FLOOR_HEIGHT;
-  view.setHover(hovered, y);
+  // The floor (with its roof) that will change: the one a build adds, the top one a demolish removes; a flat tile for roads, rivers and ground.
+  const flat = toolbar.tool === 'road' || toolbar.tool === 'river' || (toolbar.tool === 'demolish' && f === 0);
+  const top = toolbar.tool === 'demolish' ? f : f + 1;
+  if (flat) view.setHover(hovered, 0, 0.12);
+  else view.setHover(hovered, (top - 1) * FLOOR_HEIGHT, (top + (toolbar.tool === 'demolish' ? ROOF_RISE : 0)) * FLOOR_HEIGHT);
 }
 
 const remove = (v: number) => {
