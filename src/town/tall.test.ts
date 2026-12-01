@@ -1,3 +1,4 @@
+import { centreVertex } from '../grid/testing';
 import { describe, expect, it } from 'vitest';
 import { Mesh, Scene } from 'three';
 import { createWorld } from '../world';
@@ -8,7 +9,7 @@ import { vertexOfHit } from '../grid/pick';
 describe('tall buildings', () => {
   it('stacks to MAX_FLOORS and stops there', () => {
     const w = createWorld(new Scene(), 1, 10);
-    const v = w.grid.boundary.findIndex((b) => !b);
+    const v = centreVertex(w.grid);
     expect(MAX_FLOORS).toBe(10);
     for (let i = 0; i < MAX_FLOORS; i++) expect(w.occ.addHouse(v, i % 2 === 1)).toBe(true);
     expect(w.occ.addHouse(v)).toBe(false);
@@ -23,7 +24,7 @@ describe('tall buildings', () => {
     const { grid, occ, town } = w;
     const tall: number[] = [];
     for (let v = 0, n = 0; v < grid.vertexCount; v++) {
-      if (grid.boundary[v] || v % 3 === 0 || n > 24) continue;
+      if (grid.terrain[v] !== 0 || v % 3 === 0 || n > 24) continue;
       const floors = 1 + ((n++ * 7) % MAX_FLOORS);
       for (let f = 0; f < floors; f++) occ.addHouse(v, f === 0 && v % 2 === 0);
       if (floors === MAX_FLOORS) tall.push(v);

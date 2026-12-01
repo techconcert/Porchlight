@@ -12,7 +12,7 @@ const nbrs = vertexNeighbors(grid), P = grid.positions, ring = angularRing(P, nb
 function line(v: number, i0: number, n: number): number[] {
   const out = [v];
   let prev = v, cur = ring[v]![i0]!;
-  while (out.length < n && !grid.boundary[cur]) {
+  while (out.length < n && grid.terrain[cur] === 0) {
     out.push(cur);
     const dx = P[cur * 2]! - P[prev * 2]!, dy = P[cur * 2 + 1]! - P[prev * 2 + 1]!;
     let best = -1, bd = -2;
@@ -25,7 +25,8 @@ function line(v: number, i0: number, n: number): number[] {
   }
   return out;
 }
-const start = Array.from({ length: grid.vertexCount }, (_, v) => v).filter((v) => ring[v]!.length === 4 && !grid.boundary[v]).sort((a, b) => Math.hypot(P[a * 2]!, P[a * 2 + 1]!) - Math.hypot(P[b * 2]!, P[b * 2 + 1]!))[0]!;
+const START_RANK = 2; // which of the valence-4 vertices nearest the centre the patch is grown from (the plan is checked on every topology the patch has)
+const start = Array.from({ length: grid.vertexCount }, (_, v) => v).filter((v) => ring[v]!.length === 4 && grid.terrain[v] === 0).sort((a, b) => Math.hypot(P[a * 2]!, P[a * 2 + 1]!) - Math.hypot(P[b * 2]!, P[b * 2 + 1]!))[START_RANK]!;
 const floorsOf = (h: Map<number, number>) => (v: number) => h.get(v) ?? 0;
 
 describe('roof plan', () => {
@@ -49,7 +50,7 @@ describe('roof plan', () => {
   });
 
   // Random buildings on a patch of the grid, for the deck-plan invariants.
-  const patch = (() => { const d = new Map([[start, 0]]), q = [start]; for (let i = 0; i < q.length; i++) for (const n of ring[q[i]!]!) if (!d.has(n) && d.get(q[i]!)! < 4 && !grid.boundary[n]) { d.set(n, d.get(q[i]!)! + 1); q.push(n); } return q; })();
+  const patch = (() => { const d = new Map([[start, 0]]), q = [start]; for (let i = 0; i < q.length; i++) for (const n of ring[q[i]!]!) if (!d.has(n) && d.get(q[i]!)! < 4 && grid.terrain[n] === 0) { d.set(n, d.get(q[i]!)! + 1); q.push(n); } return q; })();
   const layout = (seed: number) => { const m = new Map<number, number>(); patch.forEach((v, i) => { const h = hash(seed * 1000 + 7, i) % 100; m.set(v, h < 45 ? 0 : h < 70 ? 1 : h < 90 ? 2 : 3); }); return m; };
   const sections = (v: number, f: (x: number) => number, inSet: (x: number) => boolean) => { const s = [v]; for (let i = 0; i < s.length; i++) for (const n of ring[s[i]!]!) if (f(n) === f(v) && inSet(n) && !s.includes(n)) s.push(n); return s; };
   it('decks never alternate with short pitched runs, and every deck has an open edge (rail) unless walled in by taller vertices', () => {
@@ -83,7 +84,7 @@ describe('roof plan', () => {
   });
 
   it('8 lone houses in a row show at least 4 distinct silhouettes; spires only on lone vertices', () => {
-    const starts = Array.from({ length: grid.vertexCount }, (_, v) => v).filter((v) => ring[v]!.length === 4 && !grid.boundary[v]).slice(0, 400);
+    const starts = Array.from({ length: grid.vertexCount }, (_, v) => v).filter((v) => ring[v]!.length === 4 && grid.terrain[v] === 0).slice(0, 400);
     let tried = 0;
     const sizes: number[] = [];
     for (const st of starts) {
@@ -136,7 +137,7 @@ describe('roof plan', () => {
   it('a straight row of same-height houses takes row gables with party-wall chimneys', () => {
     let found = false;
     for (let st = 0; st < grid.vertexCount && !found; st++) {
-      if (ring[st]!.length !== 4 || grid.boundary[st]) continue;
+      if (ring[st]!.length !== 4 || grid.terrain[st] !== 0 ) continue;
       const L = line(st, 0, 5);
       if (L.length < 5) continue;
       const R = makeRoofs(ring, floorsOf(new Map(L.map((v) => [v, 2]))));
@@ -171,7 +172,7 @@ describe('roof plan', () => {
   it('shoulder gables: about 1 in 3, and 3 in 4 where the gable end faces a street', () => {
     let n = 0, sh = 0, nS = 0, shS = 0;
     for (let v = 0; v < grid.vertexCount; v++) {
-      if (grid.boundary[v] || ring[v]!.length !== 4) continue;
+      if (grid.terrain[v] !== 0 || ring[v]!.length !== 4) continue;
       const lone = makeRoofs(ring, (x) => (x === v ? 1 : 0), undefined, () => false).roof(v);
       const street = makeRoofs(ring, (x) => (x === v ? 1 : 0), undefined, () => true).roof(v);
       if (lone.kind === 'gable') { n++; if (lone.shoulder) sh++; }
@@ -183,7 +184,7 @@ describe('roof plan', () => {
 });
 
 describe('hub roofs (issue #26)', () => {
-  const hubs = Array.from({ length: grid.vertexCount }, (_, v) => v).filter((v) => !grid.boundary[v] && ring[v]!.length >= 4 && ring[v]!.every((n) => !grid.boundary[n]));
+  const hubs = Array.from({ length: grid.vertexCount }, (_, v) => v).filter((v) => grid.terrain[v] === 0 && ring[v]!.length >= 4 && ring[v]!.every((n) => grid.terrain[n] === 0));
   const flat = (v: number) => new Map([[v, 1], ...ring[v]!.map((n) => [n, 1] as [number, number])]);
   const variants = (R: ReturnType<typeof makeRoofs>) => hubs.map((v) => R.hub(v));
 

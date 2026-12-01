@@ -9,7 +9,7 @@ import { buildHabitat, Wildlife } from './wildlife';
 /** Issue #29: a perched bird sits on the rendered surface at every tier, on every roof type, and follows its perch when an edit changes the roof under it. */
 function build(): { w: World; nbrs: number[][]; habitat: () => ReturnType<typeof buildHabitat> } {
   const w = createWorld(new Scene(), 3, 10), { grid, occ } = w, P = grid.positions, nbrs = vertexNeighbors(grid);
-  const inner = (v: number) => !grid.boundary[v] && nbrs[v]!.every((n) => !grid.boundary[n]);
+  const inner = (v: number) => grid.terrain[v] === 0 && nbrs[v]!.every((n) => grid.terrain[n] === 0);
   const near = (x: number, y: number) => { let best = -1, d = 1e9; for (let v = 0; v < grid.vertexCount; v++) { if (!inner(v)) continue; const e = Math.hypot(P[v * 2]! - x, P[v * 2 + 1]! - y); if (e < d) { d = e; best = v; } } return best; };
   const E = LATTICE_EDGE / 2;
   // Lone houses of 1 to 3 floors, a row, a hub with its arms (every hub variant over the hash), and a tall block with lower wings (terraces).
@@ -17,7 +17,7 @@ function build(): { w: World; nbrs: number[][]; habitat: () => ReturnType<typeof
   lone.forEach((v, i) => { for (let f = 0; f < 1 + (i % 3); f++) occ.addHouse(v, false); });
   const hubs = new Set<number>();
   for (let v = 0; v < grid.vertexCount && hubs.size < 14; v++) {
-    if (!inner(v) || nbrs[v]!.length < 4 || Math.hypot(P[v * 2]!, P[v * 2 + 1]!) < 14 * E || hubs.size && [...hubs].some((u) => Math.hypot(P[u * 2]! - P[v * 2]!, P[u * 2 + 1]! - P[v * 2 + 1]!) < 5 * E)) continue;
+    if (!inner(v) || nbrs[v]!.length < 4 || Math.hypot(P[v * 2]!, P[v * 2 + 1]!) < 8 * E || hubs.size && [...hubs].some((u) => Math.hypot(P[u * 2]! - P[v * 2]!, P[u * 2 + 1]! - P[v * 2 + 1]!) < 5 * E)) continue;
     hubs.add(v); for (const u of [v, ...nbrs[v]!]) for (let f = 0; f < 2; f++) occ.addHouse(u, false);
   }
   const c = near(10 * E, 10 * E);
@@ -65,7 +65,7 @@ describe('bird perches', () => {
         expect(hit, s.key).toBeGreaterThan(0);
         expect.soft(Math.abs(s.z - hit), `${s.key} perch ${s.z.toFixed(3)} surface ${hit.toFixed(3)}`).toBeLessThan(0.06);
       }
-    });
+    }, 60000);
   }
 
   it('no perch stands on a terrace deck', () => {

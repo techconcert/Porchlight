@@ -1,4 +1,4 @@
-import type { Grid } from '../grid/grid';
+import { LAND, type Grid } from '../grid/grid';
 import type { Occupancy } from '../grid/occupancy';
 import { hash, makeRng } from '../grid/rng';
 import { isFreeMeadow, type Planted } from './props';
@@ -19,9 +19,10 @@ export function generateTown(grid: Grid, occ: Occupancy, nbrs: number[][], plant
   const rng = makeRng(seed), P = grid.positions, V = grid.vertexCount;
   const noise = (v: number, salt: number) => hash(v, seed + salt) / 4294967296;
   occ.generating = true;
-  const free = (v: number) => !grid.boundary[v] && occ.ground(v) === 0;
+  const inland = (v: number) => nbrs[v]!.every((n) => grid.terrain[n] === LAND); // not beside the shore
+  const free = (v: number) => occ.buildable(v) && occ.ground(v) === 0;
   let R = 0;
-  for (let v = 0; v < V; v++) if (!grid.boundary[v]) R = Math.max(R, Math.hypot(P[v * 2]!, P[v * 2 + 1]!));
+  for (let v = 0; v < V; v++) if (occ.buildable(v)) R = Math.max(R, Math.hypot(P[v * 2]!, P[v * 2 + 1]!));
   const radius = (v: number) => Math.hypot(P[v * 2]!, P[v * 2 + 1]!) / R;
   const nearest = (x: number, y: number, ok: (v: number) => boolean) => {
     let best = -1, bd = Infinity;
@@ -41,7 +42,7 @@ export function generateTown(grid: Grid, occ: Occupancy, nbrs: number[][], plant
       if (c >= 0) {
         const blob = [c], size = 6 + Math.floor(rng() * 5);
         while (blob.length < size) {
-          const edge = blob.flatMap((u) => nbrs[u]!).filter((u) => free(u) && !blob.includes(u) && nbrs[u]!.every((n) => !grid.boundary[n]));
+          const edge = blob.flatMap((u) => nbrs[u]!).filter((u) => free(u) && !blob.includes(u) && inland(u));
           if (!edge.length) break;
           blob.push(edge[Math.floor(rng() * edge.length)]!);
         }
@@ -63,7 +64,7 @@ export function generateTown(grid: Grid, occ: Occupancy, nbrs: number[][], plant
   const count = 4 + Math.floor(rng() * 3);
   for (let i = 0; i < count; i++) {
     const a = rng() * Math.PI * 2, r = (i === 0 ? 0.1 : 0.2 + 0.4 * rng()) * R;
-    const h = nearest(Math.cos(a) * r, Math.sin(a) * r, (v) => free(v) && !water.has(v) && !nbrs[v]!.some((n) => grid.boundary[n]));
+    const h = nearest(Math.cos(a) * r, Math.sin(a) * r, (v) => free(v) && !water.has(v) && inland(v));
     if (h >= 0 && !hubs.includes(h)) hubs.push(h);
   }
   const lay = (route: number[]) => { for (const v of route) if (!isRoad(v) && (free(v) || water.has(v))) occ.addRoad(v); };

@@ -1,4 +1,10 @@
+import { BUILD_DEPTH, LATTICE_EDGE, QUAD, SHALLOW_QUADS } from '../config';
 import { makeRng } from './rng';
+import { makeSeabed, depthAt, type Seabed } from './seabed';
+import { makeShore } from './shore';
+
+/** Terrain class of a vertex (docs/specs/v3-infinity-island.md 2): land, buildable shallows, deep water (the natural limit). */
+export const LAND = 0, SHALLOW = 1, DEEP = 2;
 
 /**
  * Irregular quad grid (pure data, 2D, y-up in grid space).
@@ -17,6 +23,12 @@ export interface Grid {
   vertexQuads: number[][];
   /** 1 if the vertex is on the outer boundary (fixed during relaxation). */
   boundary: Uint8Array;
+  /** LAND, SHALLOW or DEEP per vertex. Fixed at build time. */
+  terrain: Uint8Array;
+  /** Seabed height (world y) at each vertex; land vertices hold the land bed. */
+  bed: Float32Array;
+  /** The seabed under and around the island (distance to the shore and height at any point). */
+  seabed: Seabed;
 }
 
 export interface GridOptions {
@@ -49,13 +61,28 @@ export function buildGrid(opts: GridOptions): Grid {
     }
     return id;
   };
+  // The island is the lattice triangles whose centroid lies within the coastline field plus the buildable shallows (and a little, because the lattice is coarse).
+  const shore = makeShore(seed), reach = SHALLOW_QUADS * QUAD + 0.57 * LATTICE_EDGE;
   let tris: Face[] = [];
+  const keep = (t: number[]) => t.every((v) => v >= 0) && shore((pos[t[0]! * 2]! + pos[t[1]! * 2]! + pos[t[2]! * 2]!) / 3, (pos[t[0]! * 2 + 1]! + pos[t[1]! * 2 + 1]! + pos[t[2]! * 2 + 1]!) / 3) < reach;
   for (let r = -R; r <= R; r++) {
     for (let q = -R; q <= R; q++) {
       const up = [latticeId(q, r), latticeId(q + 1, r), latticeId(q, r + 1)];
-      if (up.every((v) => v >= 0)) tris.push(up);
+      if (keep(up)) tris.push(up);
       const down = [latticeId(q + 1, r), latticeId(q + 1, r + 1), latticeId(q, r + 1)];
-      if (down.every((v) => v >= 0)) tris.push(down);
+      if (keep(down)) tris.push(down);
+    }
+  }
+  tris = cleanTriangles(tris);
+  {
+    // Compact: drop the lattice points no surviving triangle uses.
+    const remap = new Map<number, number>(), old = pos.slice();
+    pos.length = 0;
+    for (const t of tris) for (let i = 0; i < 3; i++) {
+      const v = t[i]!;
+      let n = remap.get(v);
+      if (n === undefined) { n = pos.length / 2; pos.push(old[v * 2]!, old[v * 2 + 1]!); remap.set(v, n); }
+      t[i] = n;
     }
   }
 
@@ -125,8 +152,6 @@ export function buildGrid(opts: GridOptions): Grid {
     for (let i = 0; i < n; i++) quadList.push(f[i]!, m[i]!, c, m[(i + n - 1) % n]!);
   }
 
-  roundRim(pos, R * edge);
-
   const quads = Uint32Array.from(quadList);
   const quadCount = quads.length / 4;
   const vertexCount = pos.length / 2;
@@ -159,27 +184,21 @@ export function buildGrid(opts: GridOptions): Grid {
     }
   }
 
-  const grid: Grid = { vertexCount, quadCount, positions, quads, neighbors, vertexQuads, boundary };
+  const grid = { vertexCount, quadCount, positions, quads, neighbors, vertexQuads, boundary } as Grid;
+  smoothBoundary(grid, 3);
   relax(grid, relaxIterations);
-  return grid;
-}
 
-/** Share of the way from the hexagon to a circle the island outline is drawn (1 = a disc). */
-const ROUND_RIM = 0.85;
-
-/**
- * Round the hexagonal island (issue #28): a radial warp of every vertex, `cornerR` is the hexagon's corner radius. The rim goes to a radius that is mostly the hexagon's inscribed
- * circle (the corners are pulled in, the sides stay), fading out towards the middle so the interior only bends a little; `relax` then settles the quads with the rim fixed.
- */
-function roundRim(pos: number[], cornerR: number): void {
-  const apothem = cornerR * SQRT3_2, seg = Math.PI / 3, smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-  for (let i = 0; i < pos.length; i += 2) {
-    const x = pos[i]!, y = pos[i + 1]!, r = Math.hypot(x, y);
-    if (r < 1e-9) continue;
-    const th = Math.atan2(y, x), hex = apothem / Math.cos((((th % seg) + seg) % seg) - seg / 2), round = hex * (1 - ROUND_RIM) + apothem * ROUND_RIM;
-    const k = 1 + (round / hex - 1) * smooth(0.3, 1, r / hex);
-    pos[i] = x * k; pos[i + 1] = y * k;
+  // Terrain: land where the coastline field is negative, then the seabed from the land outline, then shallows by depth.
+  const land = new Uint8Array(vertexCount), terrain = new Uint8Array(vertexCount), bed = new Float32Array(vertexCount);
+  for (let v = 0; v < vertexCount; v++) land[v] = shore(positions[v * 2]!, positions[v * 2 + 1]!) < 0 ? 1 : 0;
+  const seabed = makeSeabed(grid, land);
+  for (let v = 0; v < vertexCount; v++) {
+    const s = land[v] ? -1 : seabed.dist(positions[v * 2]!, positions[v * 2 + 1]!);
+    bed[v] = seabed.height(positions[v * 2]!, positions[v * 2 + 1]!);
+    terrain[v] = land[v] ? LAND : depthAt(s) <= BUILD_DEPTH + 1e-6 ? SHALLOW : DEEP;
   }
+  grid.terrain = terrain; grid.bed = bed; grid.seabed = seabed;
+  return grid;
 }
 
 /**
@@ -242,12 +261,34 @@ export function quadArea(g: Grid, q: number): number {
   return a / 2;
 }
 
-/** Quad containing point (x, y), or -1. Brute force: fine for a few hundred quads. */
+/** Uniform bucket index of the quads (cell edge about two quads): `locateQuad` only tests the quads whose bounding box overlaps the bucket of the point. Built once per grid, on first use. */
+const BUCKET = 2 * QUAD;
+interface QuadIndex { x0: number; y0: number; w: number; h: number; cells: number[][] }
+const indexes = new WeakMap<Grid, QuadIndex>();
+function quadIndex(g: Grid): QuadIndex {
+  let ix = indexes.get(g);
+  if (ix) return ix;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (let v = 0; v < g.vertexCount; v++) { x0 = Math.min(x0, g.positions[v * 2]!); x1 = Math.max(x1, g.positions[v * 2]!); y0 = Math.min(y0, g.positions[v * 2 + 1]!); y1 = Math.max(y1, g.positions[v * 2 + 1]!); }
+  const w = Math.floor((x1 - x0) / BUCKET) + 1, h = Math.floor((y1 - y0) / BUCKET) + 1, cells: number[][] = Array.from({ length: w * h }, () => []);
+  for (let q = 0; q < g.quadCount; q++) { // ascending quad ids, so a cell's list is ascending and the first containing quad matches the brute-force answer
+    let qx0 = Infinity, qy0 = Infinity, qx1 = -Infinity, qy1 = -Infinity;
+    for (let k = 0; k < 4; k++) { const v = g.quads[q * 4 + k]!; qx0 = Math.min(qx0, g.positions[v * 2]!); qx1 = Math.max(qx1, g.positions[v * 2]!); qy0 = Math.min(qy0, g.positions[v * 2 + 1]!); qy1 = Math.max(qy1, g.positions[v * 2 + 1]!); }
+    for (let j = Math.floor((qy0 - y0) / BUCKET); j <= Math.floor((qy1 - y0) / BUCKET); j++) for (let i = Math.floor((qx0 - x0) / BUCKET); i <= Math.floor((qx1 - x0) / BUCKET); i++) cells[j * w + i]!.push(q);
+  }
+  ix = { x0, y0, w, h, cells };
+  indexes.set(g, ix);
+  return ix;
+}
+
+/** Quad containing point (x, y), or -1 (lowest quad id when the point is on a shared edge). */
 export function locateQuad(g: Grid, x: number, y: number): number {
-  for (let q = 0; q < g.quadCount; q++) {
+  const ix = quadIndex(g), i = Math.floor((x - ix.x0) / BUCKET), j = Math.floor((y - ix.y0) / BUCKET);
+  if (i < 0 || j < 0 || i >= ix.w || j >= ix.h) return -1;
+  for (const q of ix.cells[j * ix.w + i]!) {
     let inside = true;
-    for (let i = 0; i < 4 && inside; i++) {
-      const u = g.quads[q * 4 + i]!, v = g.quads[q * 4 + (i + 1) % 4]!;
+    for (let k = 0; k < 4 && inside; k++) {
+      const u = g.quads[q * 4 + k]!, v = g.quads[q * 4 + (k + 1) % 4]!;
       const ux = g.positions[u * 2]!, uy = g.positions[u * 2 + 1]!;
       const cross = (g.positions[v * 2]! - ux) * (y - uy) - (g.positions[v * 2 + 1]! - uy) * (x - ux);
       if (cross < 0) inside = false;
@@ -303,4 +344,56 @@ export function vertexNeighbors(g: Grid): number[][] {
 /** Quads that contain both vertices of the edge a-b (two for an interior edge). */
 export function edgeQuads(g: Grid, a: number, b: number): number[] {
   return g.vertexQuads[a]!.filter((q) => [0, 1, 2, 3].some((k) => g.quads[q * 4 + k] === b));
+}
+
+/**
+ * Keep one simply connected island: drop the triangles around pinch points (a boundary vertex with other than two boundary edges), one-triangle tips, and everything but the largest
+ * connected piece. Repeats until stable.
+ */
+function cleanTriangles(input: Face[]): Face[] {
+  let tris = input;
+  for (let pass = 0; pass < 40; pass++) {
+    const edgeCount = new Map<number, number>();
+    for (const t of tris) for (let e = 0; e < 3; e++) { const k = ekey(t[e]!, t[(e + 1) % 3]!); edgeCount.set(k, (edgeCount.get(k) ?? 0) + 1); }
+    const bEdges = new Map<number, number>();
+    for (const [k, n] of edgeCount) if (n === 1) { const a = Math.floor(k / 0x100000), b = k % 0x100000; bEdges.set(a, (bEdges.get(a) ?? 0) + 1); bEdges.set(b, (bEdges.get(b) ?? 0) + 1); }
+    const bad = new Set<number>();
+    for (const [v, n] of bEdges) if (n !== 2) bad.add(v);
+    const next = tris.filter((t) => {
+      if (t.some((v) => bad.has(v))) return false;
+      let b = 0;
+      for (let e = 0; e < 3; e++) if (edgeCount.get(ekey(t[e]!, t[(e + 1) % 3]!)) === 1) b++;
+      return b < 2;
+    });
+    if (next.length === tris.length) break;
+    tris = next;
+  }
+  const byEdge = new Map<number, number[]>();
+  tris.forEach((t, i) => { for (let e = 0; e < 3; e++) { const k = ekey(t[e]!, t[(e + 1) % 3]!); const l = byEdge.get(k); if (l) l.push(i); else byEdge.set(k, [i]); } });
+  const comp = new Int32Array(tris.length).fill(-1);
+  let best = -1, bestN = 0, nc = 0;
+  for (let s = 0; s < tris.length; s++) {
+    if (comp[s] !== -1) continue;
+    let n = 0; const stack = [s]; comp[s] = nc;
+    while (stack.length) {
+      const i = stack.pop()!; n++;
+      const t = tris[i]!;
+      for (let e = 0; e < 3; e++) for (const j of byEdge.get(ekey(t[e]!, t[(e + 1) % 3]!))!) if (comp[j] === -1) { comp[j] = nc; stack.push(j); }
+    }
+    if (n > bestN) { bestN = n; best = nc; }
+    nc++;
+  }
+  return tris.filter((_, i) => comp[i] === best);
+}
+
+/** Round the outer edge of the grid: Laplacian smoothing of the boundary loop only (interior vertices follow in relax). The boundary lies in deep water, well clear of the land. */
+function smoothBoundary(g: Grid, iterations: number): void {
+  const next = new Map<number, number>(), prev = new Map<number, number>();
+  for (let q = 0; q < g.quadCount; q++) for (let e = 0; e < 4; e++) if (g.neighbors[q * 4 + e] === -1) { const a = g.quads[q * 4 + e]!, b = g.quads[q * 4 + (e + 1) % 4]!; next.set(a, b); prev.set(b, a); }
+  const p = g.positions;
+  for (let it = 0; it < iterations; it++) {
+    const out = new Map<number, [number, number]>();
+    for (const v of next.keys()) { const a = prev.get(v)!, b = next.get(v)!; out.set(v, [p[v * 2]! * 0.5 + (p[a * 2]! + p[b * 2]!) * 0.25, p[v * 2 + 1]! * 0.5 + (p[a * 2 + 1]! + p[b * 2 + 1]!) * 0.25]); }
+    for (const [v, [x, y]] of out) { p[v * 2] = x; p[v * 2 + 1] = y; }
+  }
 }

@@ -32,6 +32,8 @@ export const WINDOW_SILL = 0.8 * P;
 
 /** River: water surface height (the bed lies below ground, banks are stone walls), bridge deck rise above ground at a bridge vertex, deck slab thickness, parapet height. */
 export const WATER_Y = -0.14;
+/** Sea level: the same plane as the river surface, so a river meets the sea without a step. */
+export const SEA_Y = WATER_Y;
 export const DECK_H = 0.18;
 export const SLAB_T = 0.07;
 export const PARAPET_H = 0.1;
@@ -39,12 +41,23 @@ export const PARAPET_W = 0.05;
 
 /** Nominal quad edge in world units: 7.6 P so that two lanes, two sidewalks and a bay on each side fit between building walls. */
 export const QUAD = 7.6 * P;
-/** Hex region radius, in triangles per side. 7 gives roughly 500-700 quads. */
-export const GRID_RADIUS = 7;
+/** Lattice bound (hex radius in triangles per side): only a bound now, the coastline mask (grid/shore.ts) decides which triangles exist. */
+export const GRID_RADIUS = 14;
 export const GRID_SEED = 1;
 /** World size of one lattice triangle edge; after relaxing, the median quad edge is 0.453 of it. */
 export const LATTICE_EDGE = QUAD / 0.453;
 export const RELAX_ITERATIONS = 200;
+/**
+ * v3 coastline (docs/specs/v3-infinity-island.md 1 and 2). LEGACY_RIM: the largest radius of the v2 round island (hex radius 7 pulled toward a circle by 0.85), the land never gets smaller than this disc.
+ * SHALLOW_QUADS: width of the buildable shallows in quads. BUILD_DEPTH: seabed depth below the sea at the limit of the shallows (houses, piers, stilts); ROAD_DEPTH: causeways (v3 #37).
+ * LAND_BED: seabed height under land (just below the meadow); BEACH_DROP: how far the beach falls from there to the waterline and a little beyond.
+ */
+export const LEGACY_RIM = 7 * LATTICE_EDGE * (0.15 + 0.85 * Math.sqrt(3) / 2);
+export const SHALLOW_QUADS = 3;
+export const BUILD_DEPTH = 0.8;
+export const ROAD_DEPTH = 0.4;
+export const LAND_BED = -0.02;
+export const BEACH_DROP = 0.14;
 
 /** World height of one floor (2.6 P: the 1.9 P door is most of a storey, chunky). */
 export const FLOOR_HEIGHT = 2.6 * P;

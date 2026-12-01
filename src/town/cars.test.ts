@@ -12,13 +12,13 @@ import { Pedestrians, smoothRoute } from './walkers';
 const grid = buildGrid({ radius: GRID_RADIUS, seed: GRID_SEED, edge: LATTICE_EDGE, relaxIterations: RELAX_ITERATIONS });
 const nbrs = vertexNeighbors(grid);
 const P = grid.positions;
-const centre = Array.from({ length: grid.vertexCount }, (_, v) => v).filter((v) => nbrs[v]!.length === 4 && !grid.boundary[v]).sort((a, b) => Math.hypot(P[a * 2]!, P[a * 2 + 1]!) - Math.hypot(P[b * 2]!, P[b * 2 + 1]!))[0]!;
+const centre = Array.from({ length: grid.vertexCount }, (_, v) => v).filter((v) => nbrs[v]!.length === 4 && grid.terrain[v] === 0).sort((a, b) => Math.hypot(P[a * 2]!, P[a * 2 + 1]!) - Math.hypot(P[b * 2]!, P[b * 2 + 1]!))[0]!;
 /** A chain of `n` vertices leading away from `from`, starting at `first`, always stepping outward. */
 function arm(first: number, n: number): number[] {
   const out = [first];
   while (out.length < n) {
     const last = out[out.length - 1]!, c = (v: number) => Math.hypot(P[v * 2]! - P[centre * 2]!, P[v * 2 + 1]! - P[centre * 2 + 1]!);
-    const next = nbrs[last]!.filter((v) => !grid.boundary[v] && c(v) > c(last) + 0.2 && v !== centre).sort((a, b) => c(b) - c(a))[0];
+    const next = nbrs[last]!.filter((v) => grid.terrain[v] === 0 && c(v) > c(last) + 0.2 && v !== centre).sort((a, b) => c(b) - c(a))[0];
     if (next === undefined) break;
     out.push(next);
   }
@@ -35,7 +35,7 @@ function world(roads: number[], houses: number[] = [], shops: number[] = []) {
   return { occ, buildings, roads: buildRoadGraph(grid, occ, nbrs), walks: buildWalkGraph(grid, occ, nbrs, buildings) };
 }
 /** Houses on every free vertex beside the given road vertices. */
-const beside = (roads: number[]) => [...new Set(roads.flatMap((r) => nbrs[r]!).filter((v) => !roads.includes(v) && !grid.boundary[v]))];
+const beside = (roads: number[]) => [...new Set(roads.flatMap((r) => nbrs[r]!).filter((v) => !roads.includes(v) && grid.terrain[v] === 0))];
 const cross = () => { const r = [centre, ...arms.flat()]; return world(r, beside(r)); };
 
 const dist = (px: number, py: number, L: readonly number[]) => {
@@ -193,7 +193,7 @@ describe('driving', () => {
   });
   it('re-routes around a road removed ahead; fades out and the driver walks home when there is no way', () => {
     // Loop: the cross plus a ring road joining all four arms further out.
-    const link = (a: number, b: number) => { const prev = new Map<number, number>([[a, -1]]), q = [a]; while (q.length) { const v = q.shift()!; if (v === b) break; for (const n of nbrs[v]!) if (!prev.has(n) && !grid.boundary[n]) { prev.set(n, v); q.push(n); } } const out: number[] = []; for (let v = b; v !== -1; v = prev.get(v)!) out.push(v); return out; };
+    const link = (a: number, b: number) => { const prev = new Map<number, number>([[a, -1]]), q = [a]; while (q.length) { const v = q.shift()!; if (v === b) break; for (const n of nbrs[v]!) if (!prev.has(n) && grid.terrain[n] === 0) { prev.set(n, v); q.push(n); } } const out: number[] = []; for (let v = b; v !== -1; v = prev.get(v)!) out.push(v); return out; };
     const ang = (a: number[]) => Math.atan2(P[a[0]! * 2 + 1]! - P[centre * 2 + 1]!, P[a[0]! * 2]! - P[centre * 2]!), round = [...arms].sort((a, b) => ang(a) - ang(b));
     const ring = round.flatMap((a, i) => link(a[5]!, round[(i + 1) % 4]![5]!));
     const roads = [...new Set([centre, ...arms.flat(), ...ring])];

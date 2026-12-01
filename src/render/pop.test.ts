@@ -4,7 +4,7 @@ import { createWorld } from '../world';
 
 /** Issue #19: an animating cell is left out of the static geometry, so the ground and cells that already existed must never animate (the meadow plane would show through the hole while the pop grows). */
 describe('placement pop', () => {
-  const inner = (w: ReturnType<typeof createWorld>) => Array.from({ length: w.grid.vertexCount }, (_, v) => v).filter((v) => !w.grid.boundary[v]);
+  const inner = (w: ReturnType<typeof createWorld>) => Array.from({ length: w.grid.vertexCount }, (_, v) => v).filter((v) => w.grid.terrain[v] === 0);
   const priv = (w: ReturnType<typeof createWorld>) => w.town as unknown as { anims: { cells: number[] }[]; excluded: Set<number>; slots: number };
 
   it('a road changes the ground at once, with no animation', () => {
@@ -23,7 +23,7 @@ describe('placement pop', () => {
     w.town.edit(a, 'add', () => w.occ.addHouse(a, false), 0);
     w.town.update(1000);
     expect(priv(w).anims).toHaveLength(0);
-    const nbr = w.grid.vertexQuads[a]!.flatMap((q) => Array.from({ length: 4 }, (_, k) => w.grid.quads[q * 4 + k]!)).find((u) => u !== a && !w.grid.boundary[u])!;
+    const nbr = w.grid.vertexQuads[a]!.flatMap((q) => Array.from({ length: 4 }, (_, k) => w.grid.quads[q * 4 + k]!)).find((u) => u !== a && w.grid.terrain[u] === 0)!;
     for (const v of [nbr, b]) {
       w.town.edit(v, 'add', () => w.occ.addHouse(v, false), 2000);
       const { anims, excluded, slots } = priv(w);

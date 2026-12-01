@@ -9,7 +9,7 @@ import { buildWalkGraph } from './walks';
 
 const grid = buildGrid({ radius: GRID_RADIUS, seed: GRID_SEED, edge: LATTICE_EDGE, relaxIterations: RELAX_ITERATIONS });
 const nbrs = vertexNeighbors(grid);
-const interior = (v: number) => !grid.boundary[v];
+const interior = (v: number) => grid.terrain[v] === 0 && nbrs[v]!.every((n) => grid.terrain[n] === 0);
 // A vertex with four interior neighbours, far from the boundary.
 const centre = grid.positions.length && Array.from({ length: grid.vertexCount }, (_, v) => v).find((v) => interior(v) && nbrs[v]!.length === 4 && nbrs[v]!.every((n) => nbrs[n]!.every(interior)))!;
 const ring = nbrs[centre]!;
@@ -75,7 +75,7 @@ describe('road graph matches occupancy', () => {
 });
 
 describe('buildings', () => {
-  const far = grid.boundary.findIndex((b, v) => !b && !nbrs[v]!.includes(centre) && v !== centre && !ring.some((r) => nbrs[r]!.includes(v)));
+  const far = grid.terrain.findIndex((_b, v) => interior(v) && !nbrs[v]!.includes(centre) && v !== centre && !ring.some((r) => nbrs[r]!.includes(v)));
   it('derives units, kinds and capacity per cell', () => {
     const a = ring[0]!;
     const t = town([], [[a, 2], [centre, 1], [far, 1]], [ring[1]!]);
@@ -145,7 +145,7 @@ describe('sidewalk graph', () => {
   it('a building with no road has no door link and no route', () => {
     const [a, b] = straightPair;
     const near = nbrs[a!]!.find((n) => n !== centre && interior(n))!;
-    const lone = grid.boundary.findIndex((x, v) => !x && v !== centre && !ring.includes(v) && !nbrs[v]!.some((n) => [a, b, centre].includes(n)) && !nbrs[v]!.some((n) => nbrs[n]!.includes(near)));
+    const lone = grid.terrain.findIndex((_x, v) => interior(v) && v !== centre && !ring.includes(v) && !nbrs[v]!.some((n) => [a, b, centre].includes(n)) && !nbrs[v]!.some((n) => nbrs[n]!.includes(near)));
     const t = town([a!, centre, b!], [[near], [lone]]);
     expect(lone).toBeGreaterThanOrEqual(0);
     const orphan = t.buildings.find((x) => x.vertices.includes(lone))!;

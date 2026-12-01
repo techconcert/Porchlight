@@ -1,7 +1,9 @@
-import type { Grid } from './grid';
+import { LAND, type Grid } from './grid';
 
 /** Corner states (vertex x level). Road and river exist only at ground level; a road on a river vertex is a bridge (water keeps flowing under it). */
 export const EMPTY = 0, HOUSE = 1, ROAD = 2, RIVER = 3, BRIDGE = 4;
+/** Ground state of a water vertex (shallows or deep) with nothing built on it: the sea. Never EMPTY, so generators and tools that look for empty meadow skip it. */
+export const SEA = 5;
 
 /**
  * Occupancy lives on grid vertices, not quads. A vertex holds a road or a stack of
@@ -23,6 +25,10 @@ export class Occupancy {
   private readonly gap_: Uint16Array;
   /** Wall colour family chosen by the player for the floor at (level * V + vertex): an index into WALL_FAMILIES, or -1 for the district palette (auto). */
   private readonly paint_: Int8Array;
+  /** 1 where the vertex shares a quad with a vertex that is not land (a coastal vertex: no river there until v3 #38 adds river mouths). */
+  private readonly coastal_: Uint8Array;
+  /** 1 where the vertex is the only land corner of some quad (the end of a spit): left as a rounded meadow tip, nothing is built on it. */
+  private readonly tip_: Uint8Array;
 
   constructor(
     private readonly grid: Grid,
@@ -35,6 +41,13 @@ export class Occupancy {
     this.gap_ = new Uint16Array(grid.vertexCount);
     this.generated_ = new Uint8Array(grid.vertexCount);
     this.paint_ = new Int8Array(grid.vertexCount * maxFloors).fill(-1);
+    this.coastal_ = new Uint8Array(grid.vertexCount);
+    this.tip_ = new Uint8Array(grid.vertexCount);
+    for (let q = 0; q < grid.quadCount; q++) {
+      const land = [0, 1, 2, 3].filter((k) => grid.terrain[grid.quads[q * 4 + k]!] === LAND);
+      if (land.length < 4) for (let k = 0; k < 4; k++) this.coastal_[grid.quads[q * 4 + k]!] = 1;
+      if (land.length === 1) this.tip_[grid.quads[q * 4 + land[0]!]!] = 1;
+    }
   }
 
   /** Player-chosen wall family of a floor, or -1 (auto). */
@@ -45,9 +58,12 @@ export class Occupancy {
     this.paint_[level * this.grid.vertexCount + v] = family;
   }
 
-  /** Boundary vertices stay meadow so every built vertex has a full dual cell. */
+  /**
+   * Land only, and never the outer boundary, so every built vertex has a full dual cell. The shallows (terrain SHALLOW) become buildable with stilts and piers in v3 #35 and #36,
+   * roads over them in #37; until then the sea is not buildable.
+   */
   buildable(v: number): boolean {
-    return !this.grid.boundary[v];
+    return !this.grid.boundary[v] && this.grid.terrain[v] === LAND && !this.tip_[v];
   }
   /** Was the content of v placed by the generator (and not edited since)? */
   isGenerated(v: number): boolean {
@@ -96,6 +112,7 @@ export class Occupancy {
 
   /** Ground-slot state of a vertex. */
   ground(v: number): number {
+    if (this.grid.terrain[v] !== LAND) return SEA;
     return this.floors_[v]! > 0 ? HOUSE : this.road_[v] ? (this.river_[v] ? BRIDGE : ROAD) : this.river_[v] ? RIVER : EMPTY;
   }
 
@@ -132,7 +149,7 @@ export class Occupancy {
     if (!this.buildable(v)) return false;
     if (kind === 'house') return !this.river_[v] && this.floors_[v]! < this.maxFloors;
     if (kind === 'road') return this.floors_[v] === 0 && !this.road_[v];
-    return this.floors_[v] === 0 && !this.river_[v];
+    return this.floors_[v] === 0 && !this.river_[v] && !this.coastal_[v];
   }
 
   addRoad(v: number): boolean {
@@ -144,7 +161,7 @@ export class Occupancy {
 
   /** Water on an empty or road vertex (a road becomes a bridge). Never under a house. */
   addRiver(v: number): boolean {
-    if (!this.buildable(v) || this.floors_[v]! > 0 || this.river_[v]) return false;
+    if (!this.buildable(v) || this.coastal_[v] || this.floors_[v]! > 0 || this.river_[v]) return false;
     this.river_[v] = 1;
     this.mark(v);
     return true;

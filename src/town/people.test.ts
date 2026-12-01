@@ -9,7 +9,7 @@ import { Pedestrians } from './walkers';
 
 const grid = buildGrid({ radius: GRID_RADIUS, seed: GRID_SEED, edge: LATTICE_EDGE, relaxIterations: RELAX_ITERATIONS });
 const nbrs = vertexNeighbors(grid);
-const interior = (v: number) => !grid.boundary[v];
+const interior = (v: number) => grid.terrain[v] === 0 && nbrs[v]!.every((n) => grid.terrain[n] === 0);
 const centre = Array.from({ length: grid.vertexCount }, (_, v) => v).find((v) => interior(v) && nbrs[v]!.length === 4 && nbrs[v]!.every((n) => nbrs[n]!.every((m) => interior(m) && nbrs[m]!.every(interior))))!;
 
 /** The 8 vertices around `centre` (its quads' other corners), in order around the ring. */
@@ -60,7 +60,7 @@ describe('job assignment', () => {
     expect([...assignJobs(t, new Map()).values()].filter((r) => r.work >= 0).length).toBe(1);
   });
   it('homes cut off from every workplace keep their residents at home', () => {
-    const lone = grid.boundary.findIndex((b, v) => !b && v !== centre && !loop.includes(v) && !nbrs[v]!.some((n) => loop.includes(n) || n === centre) && !nbrs[v]!.some((n) => nbrs[n]!.some((m) => loop.includes(m))));
+    const lone = grid.terrain.findIndex((_b, v) => interior(v) && v !== centre && !loop.includes(v) && !nbrs[v]!.some((n) => loop.includes(n) || n === centre) && !nbrs[v]!.some((n) => nbrs[n]!.some((m) => loop.includes(m))));
     const t = world(loop, [outside(loop[0]!), lone], [outside(loop[4]!)]);
     const res = assignJobs(t, new Map());
     const orphan = [...res.values()].filter((r) => r.home === bOf(t, lone).id);

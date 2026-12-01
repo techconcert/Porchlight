@@ -9,8 +9,9 @@ import { buildHabitat, MAX_BIRDS, MAX_DUCKS, MAX_FISH, Wildlife, type Habitat } 
 
 const grid = buildGrid({ radius: GRID_RADIUS, seed: GRID_SEED, edge: LATTICE_EDGE, relaxIterations: RELAX_ITERATIONS });
 const nbrs = vertexNeighbors(grid), P = grid.positions, S = LATTICE_EDGE / 2, ring = angularRing(P, nbrs);
-const near = (x: number, y: number) => { let best = -1, d = 1e9; for (let v = 0; v < grid.vertexCount; v++) { if (grid.boundary[v]) continue; const e = Math.hypot(P[v * 2]! - x, P[v * 2 + 1]! - y); if (e < d) { d = e; best = v; } } return best; };
-const path = (from: number, to: number) => { const prev = new Map<number, number>([[from, -1]]), q = [from]; while (q.length) { const v = q.shift()!; if (v === to) break; for (const n of nbrs[v]!) if (!prev.has(n) && !grid.boundary[n]) { prev.set(n, v); q.push(n); } } const out: number[] = []; for (let v = to; v !== -1; v = prev.get(v)!) out.push(v); return out; };
+const inland = (v: number) => grid.terrain[v] === 0 && nbrs[v]!.every((n) => grid.terrain[n] === 0); // land with no sea beside it (a river can be built there)
+const near = (x: number, y: number) => { let best = -1, d = 1e9; for (let v = 0; v < grid.vertexCount; v++) { if (!inland(v)) continue; const e = Math.hypot(P[v * 2]! - x, P[v * 2 + 1]! - y); if (e < d) { d = e; best = v; } } return best; };
+const path = (from: number, to: number) => { const prev = new Map<number, number>([[from, -1]]), q = [from]; while (q.length) { const v = q.shift()!; if (v === to) break; for (const n of nbrs[v]!) if (!prev.has(n) && inland(n)) { prev.set(n, v); q.push(n); } } const out: number[] = []; for (let v = to; v !== -1; v = prev.get(v)!) out.push(v); return out; };
 const nearestVertex = (x: number, y: number) => { let best = -1, d = 1e9; for (let v = 0; v < grid.vertexCount; v++) { const e = Math.hypot(P[v * 2]! - x, P[v * 2 + 1]! - y); if (e < d) { d = e; best = v; } } return best; };
 
 /** A village with a river (and a lake and a bridge) across the south, and a lot of meadow. */
@@ -20,21 +21,21 @@ function town(river: boolean) {
   if (river) {
     for (const v of path(near(-9 * S, 4 * S), near(9 * S, 5 * S))) water.add(v);
     const lake = near(-5 * S, 7 * S); water.add(lake); for (const n of nbrs[lake]!) water.add(n);
-    for (const v of water) if (!grid.boundary[v]) occ.addRiver(v);
+    for (const v of water) if (grid.terrain[v] === 0) occ.addRiver(v);
   }
   const road = new Set([...path(near(-8 * S, 0), near(8 * S, 0)), ...path(near(0, -7 * S), near(0, 2 * S))]);
   for (const v of road) if (!water.has(v)) occ.addRoad(v);
   const side = new Set<number>();
-  for (const r of road) for (const n of nbrs[r]!) if (!road.has(n) && !water.has(n) && !grid.boundary[n]) side.add(n);
+  for (const r of road) for (const n of nbrs[r]!) if (!road.has(n) && !water.has(n) && grid.terrain[n] === 0) side.add(n);
   let i = 0;
   for (const v of [...side].sort((a, b) => a - b)) { if (i++ % 3 === 2) continue; for (let f = 0; f < 1 + (v % 2); f++) occ.addHouse(v, i % 5 === 0); }
-  if (river) { const b = [...water].find((v) => !grid.boundary[v] && nbrs[v]!.filter((n) => water.has(n)).length === 2)!; occ.addRoad(b); }
+  if (river) { const b = [...water].find((v) => grid.terrain[v] === 0 && nbrs[v]!.filter((n) => water.has(n)).length === 2)!; occ.addRoad(b); }
   const { buildings } = deriveBuildings(grid, occ, nbrs), props = placeProps(grid, occ, nbrs, buildings);
   const R = makeRoofs(ring, (v) => occ.floors(v), undefined, (v) => occ.hasRoad(v));
   return { occ, props, habitat: buildHabitat(grid, occ, nbrs, props, (v) => (R.terrace(v) ? null : R.roof(v))), R };
 }
 const run = (w: Wildlife, seconds: number, hour = 12, dt = 0.05, each?: () => void) => { for (let t = 0; t < seconds; t += dt) { w.update(dt, hour); if (each && Math.round(t / dt) % 40 === 0) each(); } };
-const waterNear = (h: Habitat, x: number, y: number) => h.adj.has(nearestVertex(x, y));
+const waterNear = (h: Habitat, x: number, y: number) => { let d = Infinity; for (const v of h.adj.keys()) d = Math.min(d, Math.hypot(P[v * 2]! - x, P[v * 2 + 1]! - y)); return d < 0.4 * LATTICE_EDGE; }; // a water vertex close by (the nearest vertex of any kind can be a land one on an irregular quad)
 
 describe('wildlife habitat', () => {
   const { occ, habitat: h, props } = town(true);
@@ -130,10 +131,10 @@ describe('wildlife', () => {
     }
     expect(flights).toBeGreaterThan(50);
     expect(worst).toBeGreaterThan(0);
-  });
+  }, 60000);
   it('caps hold on a big lake', () => {
     const occ = new Occupancy(grid, 3);
-    for (let v = 0; v < grid.vertexCount; v++) if (!grid.boundary[v] && Math.hypot(P[v * 2]!, P[v * 2 + 1]!) < 9 * S) occ.addRiver(v);
+    for (let v = 0; v < grid.vertexCount; v++) if (grid.terrain[v] === 0 && Math.hypot(P[v * 2]!, P[v * 2 + 1]!) < 9 * S) occ.addRiver(v);
     const { buildings } = deriveBuildings(grid, occ, nbrs), props = placeProps(grid, occ, nbrs, buildings), w = new Wildlife(2);
     w.setHabitat(buildHabitat(grid, occ, nbrs, props, () => null));
     expect(w.counts.ducks).toBe(MAX_DUCKS);

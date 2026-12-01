@@ -12,9 +12,9 @@ const isTone = (rgb: number[], name: string) => tonesOf(name).some((t) => near(r
 
 function town() {
   const w = createWorld(new Scene(), 1, 10);
-  const vs = Array.from({ length: w.grid.vertexCount }, (_, v) => v).filter((v) => !w.grid.boundary[v] && w.grid.vertexQuads[v]!.length === 4).slice(0, 80);
+  const vs = Array.from({ length: w.grid.vertexCount }, (_, v) => v).filter((v) => w.occ.buildable(v) && w.grid.vertexQuads[v]!.length === 4).sort((p, q) => Math.hypot(w.grid.positions[p * 2]!, w.grid.positions[p * 2 + 1]!) - Math.hypot(w.grid.positions[q * 2]!, w.grid.positions[q * 2 + 1]!)).slice(0, 250);
   // A two-vertex building of 2 floors, and a lone one far away.
-  const a = vs[0]!, b = vertexNeighbors(w.grid)[a]!.find((n) => !w.grid.boundary[n])!;
+  const a = vs[0]!, b = vertexNeighbors(w.grid)[a]!.find((n) => w.grid.terrain[n] === 0)!;
   const far = vs.find((v) => v !== a && v !== b && Math.hypot(w.grid.positions[v * 2]! - w.grid.positions[a * 2]!, w.grid.positions[v * 2 + 1]! - w.grid.positions[a * 2 + 1]!) > 12)!;
   for (const v of [a, b, far]) for (let i = 0; i < 2; i++) w.occ.addHouse(v);
   w.town.rebuildAll();
@@ -55,7 +55,7 @@ describe('colour picker and Paint tool (#22)', () => {
     expect(w.occ.paint(far, 0)).toBe(-1); // the floors under it stay auto
     w.town.rebuildAll();
     expect(isTone(w.town.wallColour(far, 2), 'Seafoam')).toBe(true);
-    w.occ.addHouse(far - 1 >= 0 && !w.grid.boundary[far - 1] ? far - 1 : far); // an edit elsewhere (or on top) changes nothing already painted
+    w.occ.addHouse(far - 1 >= 0 && w.grid.terrain[far - 1] === 0 ? far - 1 : far); // an edit elsewhere (or on top) changes nothing already painted
     w.town.rebuildAll();
     expect(w.occ.paint(far, 2)).toBe(fam('Seafoam'));
     w.occ.removeTop(far);

@@ -8,7 +8,7 @@ import { canPlant, placeProps } from './props';
 
 const grid = buildGrid({ radius: GRID_RADIUS, seed: GRID_SEED, edge: LATTICE_EDGE, relaxIterations: RELAX_ITERATIONS });
 const nbrs = vertexNeighbors(grid), P = grid.positions;
-const interior = (v: number) => !grid.boundary[v] && nbrs[v]!.every((n) => !grid.boundary[n]);
+const interior = (v: number) => grid.terrain[v] === 0 && nbrs[v]!.every((n) => grid.terrain[n] === 0);
 /** A vertex well inside the island with 4 neighbours. */
 const centre = Array.from({ length: grid.vertexCount }, (_, v) => v).find((v) => interior(v) && nbrs[v]!.length === 4 && nbrs[v]!.every(interior))!;
 

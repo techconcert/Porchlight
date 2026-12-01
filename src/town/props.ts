@@ -1,4 +1,4 @@
-import type { Grid } from '../grid/grid';
+import { LAND, type Grid } from '../grid/grid';
 import type { Occupancy } from '../grid/occupancy';
 import { hash } from '../grid/rng';
 import type { Building } from './buildings';
@@ -29,8 +29,8 @@ const unit = (v: number, salt: number) => hash(v, salt) / 4294967296;
 /** Tree kinds the player plants (0 round, 1 conifer, 2 blossom), by vertex. */
 export type Planted = Map<number, 0 | 1 | 2>;
 
-/** A free meadow vertex: no building, road or river, and not on or beside the island rim. Only these hold trees and gardens. */
-export const isFreeMeadow = (grid: Grid, occ: Occupancy, nbrs: number[][], v: number) => !grid.boundary[v] && occ.ground(v) === 0 && nbrs[v]!.every((n) => !grid.boundary[n]);
+/** A free meadow vertex: no building, road or river, and not on or beside the shore (every neighbour is land too). Only these hold trees and gardens. */
+export const isFreeMeadow = (grid: Grid, occ: Occupancy, nbrs: number[][], v: number) => grid.terrain[v] === LAND && occ.ground(v) === 0 && nbrs[v]!.every((n) => grid.terrain[n] === LAND);
 
 /** May a tree be planted at v? Open meadow with no tree or garden on it already (planted or procedural, per the current prop set). */
 export const canPlant = (grid: Grid, occ: Occupancy, nbrs: number[][], props: PropSet, v: number) =>

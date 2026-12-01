@@ -8,7 +8,7 @@ import { angularRing, makeRoofs } from './roofs';
 
 const grid = buildGrid({ radius: GRID_RADIUS, seed: GRID_SEED, edge: LATTICE_EDGE, relaxIterations: RELAX_ITERATIONS });
 const nbrs = vertexNeighbors(grid), P = grid.positions, ring = angularRing(P, nbrs);
-const inner = Array.from({ length: grid.vertexCount }, (_, v) => v).filter((v) => !grid.boundary[v] && ring[v]!.every((n) => !grid.boundary[n]));
+const inner = Array.from({ length: grid.vertexCount }, (_, v) => v).filter((v) => grid.terrain[v] === 0 && ring[v]!.every((n) => grid.terrain[n] === 0));
 const floorsOf = (h: Map<number, number>) => (v: number) => h.get(v) ?? 0;
 /** The 6 vertices of two cells that share an edge: a 2 x 3 ladder. */
 const ladders: number[][] = [];
@@ -21,7 +21,7 @@ for (let q = 0; q < grid.quadCount && ladders.length < 60; q++) {
   if (all.size === 6 && [...all].every((v) => inner.includes(v))) ladders.push([...all]);
 }
 // A random patch of houses, for the plan tests.
-const patch = (() => { const d = new Map([[inner[0]!, 0]]), q = [inner[0]!]; for (let i = 0; i < q.length; i++) for (const n of ring[q[i]!]!) if (!d.has(n) && d.get(q[i]!)! < 5 && !grid.boundary[n]) { d.set(n, d.get(q[i]!)! + 1); q.push(n); } return q; })();
+const patch = (() => { const d = new Map([[inner[0]!, 0]]), q = [inner[0]!]; for (let i = 0; i < q.length; i++) for (const n of ring[q[i]!]!) if (!d.has(n) && d.get(q[i]!)! < 5 && grid.terrain[n] === 0) { d.set(n, d.get(q[i]!)! + 1); q.push(n); } return q; })();
 const layout = (seed: number) => { const m = new Map<number, number>(); patch.forEach((v, i) => { const h = hash(seed * 1000 + 11, i) % 100; m.set(v, h < 50 ? 0 : h < 75 ? 1 : h < 92 ? 2 : 3); }); return m; };
 
 describe('S4 roof plan', () => {

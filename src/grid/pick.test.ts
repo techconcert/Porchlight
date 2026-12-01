@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { centreVertex } from './testing';
 import { buildGrid, locateVertex } from './grid';
 import { Occupancy } from './occupancy';
 import { levelOfHit, vertexOfHit } from './pick';
 import { FLOOR_HEIGHT, GRID_RADIUS, GRID_SEED, LATTICE_EDGE, MAX_FLOORS, RELAX_ITERATIONS } from '../config';
 
 const g = buildGrid({ radius: GRID_RADIUS, seed: GRID_SEED, edge: LATTICE_EDGE, relaxIterations: RELAX_ITERATIONS });
-const inner = g.boundary.findIndex((b) => !b);
+const inner = centreVertex(g);
 
 describe('vertexOfHit', () => {
   it('maps a ground hit to the dual cell containing it', () => {

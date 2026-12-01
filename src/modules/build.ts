@@ -4,7 +4,7 @@ const cw = (m: number) => m / QUAD;
 import type { States } from './select';
 import { C, Kit, mid, P, rnd, SLOT, Tris, type Template, type V3 } from './kit';
 import { roofCorner, type CellMarks } from './roof';
-import { isRiver, isRoad, liftAt, waterLayer } from './ground';
+import { coastLayer, isRiver, isRoad, liftAt, waterLayer } from './ground';
 import { FADE_BUILDING, FADE_GROUND, ROUND_R, roundCorner, roundQuadrant } from './round';
 import { chimney, wallArm, type CornerPost, type Opening } from './walls';
 
@@ -189,6 +189,7 @@ export function groundTemplate(s: States, lines = 0, apron = 0): Template {
   const free = ([0, 1, 2, 3] as const).filter((k) => !isRoad(s[k]!) && s[k]! < 2);
   const rounded = free.length === 1 && [0, 1, 2, 3].every((k) => k === free[0] || isRoad(s[k]!) || (s[free[0]!] === 1 && isRiver(s[k]!))); // (a house corner in water: the bank wraps its walls)
   waterLayer(T, s);
+  coastLayer(T, s);
   for (let k = 0; k < 4; k++) {
     if (!isRoad(s[k]!)) continue;
     const bridge = s[k] === 4;
@@ -205,7 +206,7 @@ export function groundTemplate(s: States, lines = 0, apron = 0): Template {
     const strip = (n: number) => ({ z: n === 1 || bridge ? SIDEWALK_Z : CURB_Z, slot: n === 1 || bridge ? SLOT.SIDEWALK : SLOT.CURB });
     const a = !isRoad(nA) ? strip(nA) : null, b = !isRoad(nB) ? strip(nB) : null;
     // Land curb beside empty ground or water drops to the ground; a bridge has its own parapet and fascia instead.
-    const drops = (n: number) => !bridge && (n === 0 || n === 3);
+    const drops = (n: number) => !bridge && (n === 0 || n === 3 || n === 5);
     if (bridge) {
       // Deck underside: flat slab bottom under the whole quadrant.
       const zb = ROAD_Z - SLAB_T, lo = (u: number, t: number): V3 => { const [x, y] = xy(u, t); return [x, y, zb + lift(u, t)]; };

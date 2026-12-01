@@ -1,6 +1,6 @@
 import { BufferGeometry, Color, DataTexture, Float32BufferAttribute, Group, NearestFilter, RedFormat, Mesh, MeshBasicMaterial, MeshLambertMaterial, DoubleSide, Vector4, type Scene } from 'three';
 import type { Grid } from '../grid/grid';
-import type { Occupancy } from '../grid/occupancy';
+import { SEA, type Occupancy } from '../grid/occupancy';
 import { buildingTemplate, groundTemplate, SLOT, type Template } from '../modules/build';
 import { pickGround, pickModule, type Pick, type States } from '../modules/select';
 import { ownsOutline, stiltTemplate } from '../modules/stilts';
@@ -432,7 +432,7 @@ export class Town {
   private codes(q: number): number[] {
     return Array.from({ length: this.slots }, (_, s) => {
       const st = this.states(q, s);
-      return st[0] + st[1] * 5 + st[2] * 25 + st[3] * 125;
+      return st[0] + st[1] * 6 + st[2] * 36 + st[3] * 216;
     });
   }
 
@@ -440,7 +440,7 @@ export class Town {
   /** `tier`: 0 full detail, 1 mid, 2 far (the light copy). */
   private appendCell(q: number, slot: number, g: Geo, tier = 0): boolean {
     const st = this.states(q, slot);
-    if (!(st[0] | st[1] | st[2] | st[3])) return false;
+    if (!(st[0] | st[1] | st[2] | st[3]) || (slot === 0 && st.every((x) => x === SEA))) return false; // empty, or open sea (drawn by the scene's sea and seabed)
     const pick = slot === 0 ? pickGround(st) : pickModule(st);
     const level = slot - 1;
     const h = hash(q, slot);
@@ -692,7 +692,7 @@ export class Town {
       if (occ.floors(v) === 0) continue;
       const vx = P[v * 2]!, vz = -P[v * 2 + 1]!;
       for (const q of grid.vertexQuads[v]!) {
-        if ([0, 1, 2, 3].some((k) => occ.hasRiver(grid.quads[q * 4 + k]!))) continue;
+        if ([0, 1, 2, 3].some((k) => occ.hasRiver(grid.quads[q * 4 + k]!) || occ.ground(grid.quads[q * 4 + k]!) === SEA)) continue;
         const k = [0, 1, 2, 3].find((i) => grid.quads[q * 4 + i] === v)!;
         const px = (i: number) => P[grid.quads[q * 4 + (i + 4) % 4]! * 2]!, pz = (i: number) => -P[grid.quads[q * 4 + (i + 4) % 4]! * 2 + 1]!;
         const pts = [[(px(k) + px(k - 1)) / 2, (pz(k) + pz(k - 1)) / 2], [(px(0) + px(1) + px(2) + px(3)) / 4, (pz(0) + pz(1) + pz(2) + pz(3)) / 4], [(px(k) + px(k + 1)) / 2, (pz(k) + pz(k + 1)) / 2]] as const;
@@ -751,7 +751,7 @@ export class Town {
   private buildQuad(q: number, tier: number, ground = false): QGeo {
     const g = newGeo();
     let maxH = 0, any = false;
-    if (ground) this.onHole?.(q, !this.excluded.has(q * this.slots) && [0, 1, 2, 3].some((k) => this.occ.hasRiver(this.grid.quads[q * 4 + k]!)));
+    if (ground) this.onHole?.(q, !this.excluded.has(q * this.slots) && [0, 1, 2, 3].some((k) => this.occ.hasRiver(this.grid.quads[q * 4 + k]!) || this.occ.ground(this.grid.quads[q * 4 + k]!) === SEA)); // water cells and coast cells draw their own ground
     for (let k = 0; k < 4; k++) {
       const v = this.grid.quads[q * 4 + k]!;
       maxH = Math.max(maxH, this.occ.floors(v));

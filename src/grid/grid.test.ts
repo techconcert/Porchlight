@@ -8,8 +8,8 @@ describe('grid', () => {
   const g = buildGrid(opts);
 
   it('has a sensible quad count', () => {
-    expect(g.quadCount).toBeGreaterThan(400);
-    expect(g.quadCount).toBeLessThan(800);
+    expect(g.quadCount).toBeGreaterThan(900);
+    expect(g.quadCount).toBeLessThan(1500);
     expect(g.quads.length).toBe(g.quadCount * 4);
   });
 

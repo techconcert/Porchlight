@@ -1,0 +1,4 @@
+- 2026-12-01 15:27 resumed for implementation: #34a then #34b (new log).
+- 15:35 34a code in: shore.ts, seabed.ts, grid mask+terrain+bed+locate index, occupancy SEA/buildable, coastLayer, town hooks. Next: fix tests, write shore.test.ts, run full test (about 40 s).
+- 15:39 fixing the remaining 19 test failures (tests hardcoded old-grid vertex choices).
+- 15:45 running the full unit suite (about 45 s) after fixing tests; then commit 34a.

@@ -9,12 +9,12 @@ import { buildRoadGraph } from './roads';
 const grid = buildGrid({ radius: GRID_RADIUS, seed: GRID_SEED, edge: LATTICE_EDGE, relaxIterations: RELAX_ITERATIONS });
 const nbrs = vertexNeighbors(grid);
 const P = grid.positions;
-const centre = Array.from({ length: grid.vertexCount }, (_, v) => v).filter((v) => nbrs[v]!.length === 4 && !grid.boundary[v]).sort((a, b) => Math.hypot(P[a * 2]!, P[a * 2 + 1]!) - Math.hypot(P[b * 2]!, P[b * 2 + 1]!))[0]!;
+const centre = Array.from({ length: grid.vertexCount }, (_, v) => v).filter((v) => nbrs[v]!.length === 4 && grid.terrain[v] === 0).sort((a, b) => Math.hypot(P[a * 2]!, P[a * 2 + 1]!) - Math.hypot(P[b * 2]!, P[b * 2 + 1]!))[0]!;
 function arm(first: number, n: number): number[] {
   const out = [first], c = (v: number) => Math.hypot(P[v * 2]! - P[centre * 2]!, P[v * 2 + 1]! - P[centre * 2 + 1]!);
   while (out.length < n) {
     const last = out[out.length - 1]!;
-    const next = nbrs[last]!.filter((v) => !grid.boundary[v] && c(v) > c(last) + 0.2 && v !== centre).sort((a, b) => c(b) - c(a))[0];
+    const next = nbrs[last]!.filter((v) => grid.terrain[v] === 0 && c(v) > c(last) + 0.2 && v !== centre).sort((a, b) => c(b) - c(a))[0];
     if (next === undefined) break;
     out.push(next);
   }
@@ -28,7 +28,7 @@ function world(roads: number[], houses: number[]) {
   return { occ, buildings, id, roads: buildRoadGraph(grid, occ, nbrs, buildings) };
 }
 const roads = [centre, ...nbrs[centre]!.flatMap((v) => arm(v, 8))];
-const beside = [...new Set(roads.flatMap((r) => nbrs[r]!).filter((v) => !roads.includes(v) && !grid.boundary[v]))];
+const beside = [...new Set(roads.flatMap((r) => nbrs[r]!).filter((v) => !roads.includes(v) && grid.terrain[v] === 0))];
 
 describe('scale bible', () => {
   it('keeps the ratios: hatchback 2.3 P long, 0.98 P wide; lane 1.2 x car width; door 1.9 P, person 1.3 P; sidewalk holds two people', () => {
@@ -85,7 +85,7 @@ describe('doors face sidewalks, garages face streets', () => {
 
 describe('windows only on walls facing open space', () => {
   // Two houses with one meadow vertex between them.
-  const a = centre, n = nbrs[a]![0]!, b = nbrs[n]!.find((x) => x !== a && !nbrs[a]!.includes(x) && !grid.boundary[x])!;
+  const a = centre, n = nbrs[a]![0]!, b = nbrs[n]!.find((x) => x !== a && !nbrs[a]!.includes(x) && grid.terrain[x] === 0)!;
   const gap = world([], [a, b]);
   it('a wall that faces another building within one cell is blind', () => {
     expect(facesBuilding(gap.occ, nbrs, gap.id, a, n, 0)).toBe(true);

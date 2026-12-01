@@ -5,7 +5,7 @@ import type { QGeo } from '../render/tiers';
 import { bendField } from '../render/bend';
 import { roundQuadrant, roundUnit } from './round';
 
-type Fill = (grid: { vertexCount: number; boundary: Uint8Array | boolean[] }, occ: { addHouse(v: number): boolean; floors(v: number): number }, nbrs: (v: number) => number[]) => void;
+type Fill = (grid: { vertexCount: number; terrain: Uint8Array }, occ: { addHouse(v: number): boolean; floors(v: number): number }, nbrs: (v: number) => number[]) => void;
 
 /**
  * Roofs close over each other (issue #27): the surface just either side of the border between two pitched roofs of the same height must be at the same height, to within what the
@@ -85,10 +85,14 @@ async function gapScan(fill: Fill, tier: number): Promise<{ area: number; checke
   return { checked, area: cracks / Math.max(1, checked), spots: [`${cracks} of ${checked} border samples differ`, ...out.slice(0, 24)] };
 }
 
+/** The hub scene stays inside the old island's radius, as it did when the island was that size. */
+const HUB_R = 22;
 const hubs: Fill = (grid, occ, nbrs) => {
+  const P = (grid as unknown as { positions: Float32Array }).positions;
   for (let v = 0, n = 0; v < grid.vertexCount && n < 12; v++) {
+    if (Math.hypot(P[v * 2]!, P[v * 2 + 1]!) > HUB_R) continue;
     const arms = nbrs(v);
-    if (grid.boundary[v] || arms.length < 4 || arms.some((a) => grid.boundary[a])) continue;
+    if (grid.terrain[v] !== 0 || arms.length < 4 || arms.some((a) => grid.terrain[a] !== 0)) continue;
     for (const u of [v, ...arms]) occ.addHouse(u);
     n++; v += 12;
   }
@@ -97,12 +101,12 @@ const hubs: Fill = (grid, occ, nbrs) => {
 const courtyards: Fill = (grid, occ, nbrs) => {
   const P = (grid as unknown as { positions: Float32Array }).positions;
   const cands: number[] = [];
-  for (let v = 0; v < grid.vertexCount; v++) { if (grid.boundary[v]) continue; const n = nbrs(v); if (n.length >= 4 && n.every((x) => !grid.boundary[x] && nbrs(x).every((y) => !grid.boundary[y]))) cands.push(v); }
+  for (let v = 0; v < grid.vertexCount; v++) { if (grid.terrain[v] !== 0) continue; const n = nbrs(v); if (n.length >= 4 && n.every((x) => grid.terrain[x] === 0 && nbrs(x).every((y) => grid.terrain[y] === 0))) cands.push(v); }
   cands.sort((a, b) => Math.hypot(P[a * 2]!, P[a * 2 + 1]!) - Math.hypot(P[b * 2]!, P[b * 2 + 1]!));
   const centres: number[] = [];
-  for (const v of cands) if (centres.length < 6 && centres.every((u) => Math.hypot(P[u * 2]! - P[v * 2]!, P[u * 2 + 1]! - P[v * 2 + 1]!) > 9)) centres.push(v);
+  for (const v of cands) if (centres.length < 6 && centres.every((u) => Math.hypot(P[u * 2]! - P[v * 2]!, P[u * 2 + 1]! - P[v * 2 + 1]!) > 7)) centres.push(v);
   const keep = new Set(centres);
-  for (const c of centres) { const ring = new Set(nbrs(c)); for (const n of [...ring]) for (const m of nbrs(n)) ring.add(m); ring.delete(c); for (const u of ring) if (!keep.has(u) && !grid.boundary[u] && occ.floors(u) === 0) occ.addHouse(u); }
+  for (const c of centres) { const ring = new Set(nbrs(c)); for (const n of [...ring]) for (const m of nbrs(n)) ring.add(m); ring.delete(c); for (const u of ring) if (!keep.has(u) && grid.terrain[u] === 0 && occ.floors(u) === 0) occ.addHouse(u); }
 };
 /** Straight rows of houses (row gables with valleys), some with a taller block at one end, and an L of two rows. */
 const rows: Fill = (grid, occ, nbrs) => {
@@ -112,16 +116,16 @@ const rows: Fill = (grid, occ, nbrs) => {
     while (out.length < len) {
       const a = out[out.length - 2]!, b = out[out.length - 1]!, dx = P[b * 2]! - P[a * 2]!, dy = P[b * 2 + 1]! - P[a * 2 + 1]!;
       let best = -1, bs = -2;
-      for (const n of nbrs(b)) { if (n === a || grid.boundary[n]) continue; const ex = P[n * 2]! - P[b * 2]!, ey = P[n * 2 + 1]! - P[b * 2 + 1]!, sc = (dx * ex + dy * ey) / (Math.hypot(dx, dy) * Math.hypot(ex, ey)); if (sc > bs) { bs = sc; best = n; } }
+      for (const n of nbrs(b)) { if (n === a || grid.terrain[n] !== 0) continue; const ex = P[n * 2]! - P[b * 2]!, ey = P[n * 2 + 1]! - P[b * 2 + 1]!, sc = (dx * ex + dy * ey) / (Math.hypot(dx, dy) * Math.hypot(ex, ey)); if (sc > bs) { bs = sc; best = n; } }
       if (best < 0 || bs < 0.8) break;
       out.push(best);
     }
     return out;
   };
   let n = 0;
-  for (let v = 0; v < grid.vertexCount && n < 10; v += 23) {
-    if (grid.boundary[v]) continue;
-    const w = nbrs(v).find((x) => !grid.boundary[x]); if (w === undefined) continue;
+  for (let v = 1; v < grid.vertexCount && n < 10; v += 23) {
+    if (grid.terrain[v] !== 0) continue;
+    const w = nbrs(v).find((x) => grid.terrain[x] === 0); if (w === undefined) continue;
     const row = walk(v, w, 7);
     if (row.length < 5 || row.some((x) => occ.floors(x) > 0 || nbrs(x).some((y) => occ.floors(y) > 0 && !row.includes(y)))) continue;
     row.forEach((x, i) => { for (let f = 0; f < (n % 2 === 1 && i >= row.length - 2 ? 3 : 1 + (n % 3 === 2 ? 1 : 0)); f++) occ.addHouse(x); });

@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { centreVertex } from './testing';
 import { buildGrid } from './grid';
 import { EMPTY, HOUSE, Occupancy, ROAD } from './occupancy';
 import { GRID_RADIUS, GRID_SEED, LATTICE_EDGE, RELAX_ITERATIONS } from '../config';
 
 const g = buildGrid({ radius: GRID_RADIUS, seed: GRID_SEED, edge: LATTICE_EDGE, relaxIterations: RELAX_ITERATIONS });
-const inner = g.boundary.findIndex((b) => !b);
+const inner = centreVertex(g);
 
 describe('occupancy', () => {
   it('stacks to maxFloors (tested at 10) and removes from the top', () => {
@@ -36,7 +37,7 @@ describe('occupancy', () => {
 describe('demolish (removeTop)', () => {
   it('takes the top floor first, then the road; nothing left means no change', () => {
     const g = buildGrid({ radius: GRID_RADIUS, seed: GRID_SEED, edge: LATTICE_EDGE, relaxIterations: RELAX_ITERATIONS });
-    const o = new Occupancy(g, 3), v = Array.from({ length: g.vertexCount }, (_, i) => i).find((i) => !g.boundary[i])!;
+    const o = new Occupancy(g, 3), v = Array.from({ length: g.vertexCount }, (_, i) => i).find((i) => i === centreVertex(g))!;
     o.addHouse(v); o.addHouse(v);
     expect(o.removeTop(v)).toBe(true);
     expect(o.floors(v)).toBe(1);

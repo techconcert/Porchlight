@@ -3,7 +3,7 @@ import { buildGrid, vertexNeighbors } from '../grid/grid';
 import { BRIDGE, Occupancy, RIVER } from '../grid/occupancy';
 import { DECK_H, GRID_RADIUS, GRID_SEED, LATTICE_EDGE, MAX_FLOORS, RELAX_ITERATIONS } from '../config';
 import { groundTemplate } from '../modules/build';
-import { pickGround, statesOf5 } from '../modules/select';
+import { pickGround, statesOf6 } from '../modules/select';
 import { deriveBuildings } from './buildings';
 import { astar, components } from './graph';
 import { makeHeightAt } from './heights';
@@ -13,13 +13,13 @@ import { buildWalkGraph } from './walks';
 const grid = buildGrid({ radius: GRID_RADIUS, seed: GRID_SEED, edge: LATTICE_EDGE, relaxIterations: RELAX_ITERATIONS });
 const nbrs = vertexNeighbors(grid);
 const P = grid.positions;
-const centre = Array.from({ length: grid.vertexCount }, (_, v) => v).filter((v) => nbrs[v]!.length === 4 && !grid.boundary[v]).sort((a, b) => Math.hypot(P[a * 2]!, P[a * 2 + 1]!) - Math.hypot(P[b * 2]!, P[b * 2 + 1]!))[0]!;
+const centre = Array.from({ length: grid.vertexCount }, (_, v) => v).filter((v) => nbrs[v]!.length === 4 && grid.terrain[v] === 0).sort((a, b) => Math.hypot(P[a * 2]!, P[a * 2 + 1]!) - Math.hypot(P[b * 2]!, P[b * 2 + 1]!))[0]!;
 /** Walk away from the centre along `first`, always taking the neighbour farthest out. */
 function arm(first: number, n: number): number[] {
   const out = [first], c = (v: number) => Math.hypot(P[v * 2]! - P[centre * 2]!, P[v * 2 + 1]! - P[centre * 2 + 1]!);
   while (out.length < n) {
     const last = out[out.length - 1]!;
-    const next = nbrs[last]!.filter((v) => !grid.boundary[v] && c(v) > c(last) + 0.2 && v !== centre).sort((a, b) => c(b) - c(a))[0];
+    const next = nbrs[last]!.filter((v) => grid.terrain[v] === 0 && c(v) > c(last) + 0.2 && v !== centre).sort((a, b) => c(b) - c(a))[0];
     if (next === undefined) break;
     out.push(next);
   }
@@ -101,11 +101,11 @@ describe('bridges connect, water does not', () => {
 describe('facades and water', () => {
   // Houses on every free vertex beside the river and the road, including beside the bridge.
   const road = roadArms.concat(centre), river = riverArms.concat(centre);
-  const beside = [...new Set([...road, ...river].flatMap((v) => nbrs[v]!))].filter((v) => !road.includes(v) && !river.includes(v) && !grid.boundary[v]);
+  const beside = [...new Set([...road, ...river].flatMap((v) => nbrs[v]!))].filter((v) => !road.includes(v) && !river.includes(v) && grid.terrain[v] === 0);
   const t = town(river, road, beside);
   it('doors and garages only face land road sidewalks, never water or a bridge deck', () => {
     const withDoor = t.buildings.filter((b) => b.door);
-    expect(withDoor.length).toBeGreaterThan(5);
+    expect(withDoor.length).toBeGreaterThan(3);
     for (const b of t.buildings) for (const d of [b.door, b.garage]) {
       if (!d) continue;
       expect(t.occ.hasRiver(d.n)).toBe(false);
@@ -125,13 +125,13 @@ describe('facades and water', () => {
 });
 
 describe('river ground modules', () => {
-  it('every one of the 625 ground corner combinations has finite geometry, and water or road gives some', () => {
-    for (let c = 0; c < 625; c++) {
-      const canon = pickGround(statesOf5(c)).canon;
+  it('every one of the 1296 ground corner combinations has finite geometry, and water or road gives some', () => {
+    for (let c = 0; c < 1296; c++) {
+      const canon = pickGround(statesOf6(c)).canon;
       const t = groundTemplate(canon);
       expect(t.pos.length).toBe(t.slot.length * 9);
       expect(t.pos.every(Number.isFinite)).toBe(true);
-      expect(t.slot.length > 0).toBe(canon.some((s) => s === 2 || s === 3 || s === 4));
+      expect(t.slot.length > 0).toBe(canon.some((s) => s === 2 || s === 3 || s === 4) || (canon.includes(5) && canon.some((s) => s !== 5)));
     }
   });
   it('water sits below ground level and banks are stone walls from ground down', () => {

@@ -7,8 +7,8 @@ import { LAMP_DOOR_GAP, LAMP_GAP, canPlant, placeProps, prunePlanted, type Plant
 
 const grid = buildGrid({ radius: GRID_RADIUS, seed: GRID_SEED, edge: LATTICE_EDGE, relaxIterations: RELAX_ITERATIONS });
 const nbrs = vertexNeighbors(grid), P = grid.positions, S = LATTICE_EDGE / 2;
-const near = (x: number, y: number) => { let best = -1, d = 1e9; for (let v = 0; v < grid.vertexCount; v++) { if (grid.boundary[v]) continue; const e = Math.hypot(P[v * 2]! - x, P[v * 2 + 1]! - y); if (e < d) { d = e; best = v; } } return best; };
-const path = (from: number, to: number) => { const prev = new Map<number, number>([[from, -1]]), q = [from]; while (q.length) { const v = q.shift()!; if (v === to) break; for (const n of nbrs[v]!) if (!prev.has(n) && !grid.boundary[n]) { prev.set(n, v); q.push(n); } } const out: number[] = []; for (let v = to; v !== -1; v = prev.get(v)!) out.push(v); return out; };
+const near = (x: number, y: number) => { let best = -1, d = 1e9; for (let v = 0; v < grid.vertexCount; v++) { if (grid.terrain[v] !== 0 ) continue; const e = Math.hypot(P[v * 2]! - x, P[v * 2 + 1]! - y); if (e < d) { d = e; best = v; } } return best; };
+const path = (from: number, to: number) => { const prev = new Map<number, number>([[from, -1]]), q = [from]; while (q.length) { const v = q.shift()!; if (v === to) break; for (const n of nbrs[v]!) if (!prev.has(n) && grid.terrain[n] === 0) { prev.set(n, v); q.push(n); } } const out: number[] = []; for (let v = to; v !== -1; v = prev.get(v)!) out.push(v); return out; };
 
 /** A village: a crossroads with houses (some two floors, a shop) on both sides, a river corner, and a lot of free meadow. */
 function village() {
@@ -16,7 +16,7 @@ function village() {
   const road = new Set([...path(near(-8 * S, 0), near(8 * S, 0)), ...path(near(0, -7 * S), near(0, 7 * S))]);
   for (const v of road) occ.addRoad(v);
   const side = new Set<number>();
-  for (const r of road) for (const n of nbrs[r]!) if (!road.has(n) && !grid.boundary[n]) side.add(n);
+  for (const r of road) for (const n of nbrs[r]!) if (!road.has(n) && grid.terrain[n] === 0) side.add(n);
   let i = 0;
   for (const v of [...side].sort((a, b) => a - b)) { if (i++ % 4 === 3) continue; for (let f = 0; f < 1 + (v % 2); f++) occ.addHouse(v, i % 5 === 0); }
   const lake = near(-6 * S, -6 * S); occ.addRiver(lake);
@@ -36,7 +36,7 @@ describe('props: trees, gardens, lamps', () => {
       const v = onVertex(p);
       expect(occ.ground(v)).toBe(0);
       expect(grid.boundary[v]).toBe(0);
-      expect(nbrs[v]!.every((n) => !grid.boundary[n])).toBe(true);
+      expect(nbrs[v]!.every((n) => grid.terrain[n] === 0)).toBe(true);
       expect(taken.has(v)).toBe(false);
       taken.add(v);
     }
@@ -93,11 +93,11 @@ describe('planting trees', () => {
     expect(ok(tree.v)).toBe(false);
     for (const v of all) {
       const g = occ.ground(v);
-      if (g !== 0 || grid.boundary[v] || nbrs[v]!.some((n) => grid.boundary[n])) expect(ok(v)).toBe(false);
+      if (g !== 0 || grid.terrain[v] !== 0 || nbrs[v]!.some((n) => grid.terrain[n] !== 0)) expect(ok(v)).toBe(false);
     }
     expect(all.some((v) => occ.floors(v) > 0 && !ok(v))).toBe(true);
     // A bridge is a road on water.
-    const o = new Occupancy(grid, 3), w = all.find((v) => !grid.boundary[v] && nbrs[v]!.every((n) => !grid.boundary[n]))!;
+    const o = new Occupancy(grid, 3), w = all.find((v) => grid.terrain[v] === 0 && nbrs[v]!.every((n) => grid.terrain[n] === 0))!;
     o.addRiver(w); o.addRoad(w);
     expect(o.isBridge(w)).toBe(true);
     expect(ok(w, o, make(o).props)).toBe(false);
@@ -109,7 +109,7 @@ describe('planting trees', () => {
     const tree = (ps: ReturnType<typeof place>) => ps.trees.find((t) => t.v === empty);
     expect(tree(place(occ))?.kind).toBe(1);
     expect(ok(empty, occ, place(occ))).toBe(false);
-    const n = nbrs[empty]!.find((u) => occ.ground(u) === 0 && !grid.boundary[u])!;
+    const n = nbrs[empty]!.find((u) => occ.ground(u) === 0 && grid.terrain[u] === 0)!;
     occ.addHouse(n);
     expect(tree(place(occ))?.kind).toBe(1);
     occ.removeTop(n);

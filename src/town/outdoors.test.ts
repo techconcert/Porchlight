@@ -11,7 +11,7 @@ import { WALK_SPEED } from '../config';
 
 const grid = buildGrid({ radius: GRID_RADIUS, seed: GRID_SEED, edge: LATTICE_EDGE, relaxIterations: RELAX_ITERATIONS });
 const nbrs = vertexNeighbors(grid);
-const inner = Array.from({ length: grid.vertexCount }, (_, v) => v).filter((v) => !grid.boundary[v] && nbrs[v]!.every((n) => !grid.boundary[n]));
+const inner = Array.from({ length: grid.vertexCount }, (_, v) => v).filter((v) => grid.terrain[v] === 0 && nbrs[v]!.every((n) => grid.terrain[n] === 0));
 
 type R = Parameters<Outdoors['eligible']>[0];
 const resident = (key: number, home: number, over: Partial<R> = {}): R => ({ key, home, state: 'rest', place: 'home', look: [0, 0, 0], ...over });
@@ -83,14 +83,14 @@ describe('residents outdoors', () => {
 describe('residents walk to the garden', () => {
   const S = LATTICE_EDGE / 2;
   const near = (x: number, y: number) => { let best = -1, d = 1e9; for (const v of inner) { const e = Math.hypot(grid.positions[v * 2]! - x, grid.positions[v * 2 + 1]! - y); if (e < d) { d = e; best = v; } } return best; };
-  const path = (from: number, to: number) => { const prev = new Map<number, number>([[from, -1]]), q = [from]; while (q.length) { const v = q.shift()!; if (v === to) break; for (const n of nbrs[v]!) if (!prev.has(n) && !grid.boundary[n]) { prev.set(n, v); q.push(n); } } const out: number[] = []; for (let v = to; v !== -1; v = prev.get(v)!) out.push(v); return out; };
+  const path = (from: number, to: number) => { const prev = new Map<number, number>([[from, -1]]), q = [from]; while (q.length) { const v = q.shift()!; if (v === to) break; for (const n of nbrs[v]!) if (!prev.has(n) && grid.terrain[n] === 0) { prev.set(n, v); q.push(n); } } const out: number[] = []; for (let v = to; v !== -1; v = prev.get(v)!) out.push(v); return out; };
   /** A village: two streets, a house beside them every third vertex. */
   const village = () => {
     const occ = new Occupancy(grid, 3);
     const road = new Set([...path(near(-8 * S, 0), near(8 * S, 0)), ...path(near(0, -7 * S), near(0, 4 * S)), ...path(near(-8 * S, 5 * S), near(8 * S, 5 * S))]);
     for (const v of road) occ.addRoad(v);
     const side = new Set<number>();
-    for (const r of road) for (const n of nbrs[r]!) if (!road.has(n) && !grid.boundary[n]) side.add(n);
+    for (const r of road) for (const n of nbrs[r]!) if (!road.has(n) && grid.terrain[n] === 0) side.add(n);
     let i = 0;
     for (const v of [...side].sort((a, b) => a - b)) if (i++ % 3 !== 2) occ.addHouse(v, false);
     const { buildings } = deriveBuildings(grid, occ, nbrs), set = placeProps(grid, occ, nbrs, buildings), walks = buildWalkGraph(grid, occ, nbrs, buildings);
@@ -147,7 +147,7 @@ describe('residents walk to the garden', () => {
 
   it('a courtyard plot is tended by a home around it', () => {
     const occ = new Occupancy(grid, 3), c = inner[200]!;
-    for (const n of nbrs[c]!) if (!grid.boundary[n]) occ.addHouse(n, false);
+    for (const n of nbrs[c]!) if (grid.terrain[n] === 0) occ.addHouse(n, false);
     const { buildings } = deriveBuildings(grid, occ, nbrs);
     const g: PlacedGarden = { home: -1, v: c, x: grid.positions[c * 2]!, y: grid.positions[c * 2 + 1]!, dx: 1, dy: 0, kind: 0, seed: 1 };
     const spots = buildSpots(grid, occ, buildings, [g], () => false, nbrs);

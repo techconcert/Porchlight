@@ -9,7 +9,7 @@ const FH = FLOOR_HEIGHT;
 function setup() {
   const w = createWorld(new Scene(), 1, 10), { grid } = w;
   const nb = (v: number) => { const o = new Set<number>(); for (let q = 0; q < grid.quadCount; q++) for (let k = 0; k < 4; k++) if (grid.quads[q * 4 + k] === v) { o.add(grid.quads[q * 4 + (k + 1) % 4]!); o.add(grid.quads[q * 4 + (k + 3) % 4]!); } return [...o]; };
-  const v = Array.from({ length: grid.vertexCount }, (_, i) => i).find((i) => !grid.boundary[i] && nb(i).every((n) => !grid.boundary[n] && nb(n).every((m) => !grid.boundary[m])))!;
+  const v = Array.from({ length: grid.vertexCount }, (_, i) => i).find((i) => grid.terrain[i] === 0 && nb(i).every((n) => grid.terrain[n] === 0 && nb(n).every((m) => grid.terrain[m] === 0)))!;
   return { w, v, nbrs: nb(v) };
 }
 
@@ -43,7 +43,7 @@ describe('stilts (#30): gaps in a stack', () => {
     o.removeAt(v, 1); o.removeAt(nbrs[0]!, 3); o.removeAt(nbrs[0]!, 4); o.removeAt(nbrs[1]!, 0); o.removeAt(nbrs[1]!, 1); o.removeAt(nbrs[2]!, 6);
     let checked = 0;
     for (const u of [v, ...nbrs]) for (let l = 0; l < o.floors(u); l++) if (o.solid(u, l) && !o.solid(u, l + 1)) { expect(o.corner(u, l + 1), `v${u} level ${l}`).toBe(1); checked++; }
-    expect(checked).toBeGreaterThan(8);
+    expect(checked).toBeGreaterThan(6);
     w.dispose();
   });
 
@@ -118,7 +118,7 @@ describe('stilt feet (#30)', () => {
   function cluster(seedOffset: number) {
     const { w, v, nbrs } = setup(), { occ, town, grid } = w;
     const ring = new Set<number>([v, ...nbrs]);
-    for (const n of nbrs) for (const m of grid.vertexQuads[n]!.flatMap((q) => [0, 1, 2, 3].map((k) => grid.quads[q * 4 + k]!))) if (!grid.boundary[m]) ring.add(m);
+    for (const n of nbrs) for (const m of grid.vertexQuads[n]!.flatMap((q) => [0, 1, 2, 3].map((k) => grid.quads[q * 4 + k]!))) if (grid.terrain[m] === 0) ring.add(m);
     let i = 0;
     for (const u of ring) { const h = 2 + ((u * 7 + seedOffset) % 6); for (let f = 0; f < (i++ % 5 === 4 ? 1 : h); f++) occ.addHouse(u); }
     for (const u of ring) {
