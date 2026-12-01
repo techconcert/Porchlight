@@ -845,6 +845,7 @@ export class Town {
 
   /** Build everything pending and publish (tests and shots; no budget). */
   flush(): void {
+    if (!STYLE_V2) return;
     const b = this.budgetMs;
     this.budgetMs = Infinity;
     for (let i = 0; i < 4; i++) { this.nearAge = 4; this.updateTiers(); }

@@ -37,4 +37,13 @@ describe('ground cells meet at their edges', () => {
     }
     expect(bad.slice(0, 12)).toEqual([]);
   });
+
+  it('a bridge corner beside land, a house or water is closed at the edge midpoint by its parapet (no raw deck edge)', () => {
+    for (const other of [0, 1, 3]) {
+      const tpl = groundTemplate([4, other, 0, 0] as [number, number, number, number], 0, 0), prof = edgeProfile(tpl.pos, 0);
+      const deck = prof[0]!, peak = Math.max(...prof.map((z) => z ?? -1));
+      expect(peak, `bridge next to state ${other}`).toBeGreaterThan(deck + 0.05); // the parapet cap stands above the deck where the deck ends
+      expect(prof.every((z) => z !== null)).toBe(true); // nothing uncovered along the edge
+    }
+  });
 });
