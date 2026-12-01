@@ -20,6 +20,7 @@ describe('reset map', () => {
     const a = createWorld(scene, 1, 10);
     populate(a);
     expect(a.peds.walkers.size).toBeGreaterThan(0);
+    a.planted.set(5, 1);
     let freed = 0, meshes = 0;
     a.town.group.traverse((o) => { const g = (o as { geometry?: { addEventListener(t: string, f: () => void): void } }).geometry; if (g) { meshes++; g.addEventListener('dispose', () => freed++); } });
     expect(meshes).toBeGreaterThan(0);
@@ -34,6 +35,7 @@ describe('reset map', () => {
     expect(b.peds.walkers.size).toBe(0);
     expect(b.traffic.cars.size).toBe(0);
     expect(b.data.buildings).toHaveLength(0);
+    expect(b.planted.size).toBe(0);
     for (let v = 0; v < b.grid.vertexCount; v++) expect(b.occ.ground(v)).toBe(0);
     // New grid: differs from the old one, same sanity checks as grid.test.ts.
     expect(Array.from(b.grid.quads)).not.toEqual(Array.from(a.grid.quads));

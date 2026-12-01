@@ -3,7 +3,7 @@ import { buildGrid, vertexNeighbors } from '../grid/grid';
 import { Occupancy } from '../grid/occupancy';
 import { GRID_RADIUS, GRID_SEED, LATTICE_EDGE, RELAX_ITERATIONS } from '../config';
 import { deriveBuildings } from './buildings';
-import { LAMP_DOOR_GAP, LAMP_GAP, placeProps } from './props';
+import { LAMP_DOOR_GAP, LAMP_GAP, canPlant, placeProps, prunePlanted, type Planted } from './props';
 
 const grid = buildGrid({ radius: GRID_RADIUS, seed: GRID_SEED, edge: LATTICE_EDGE, relaxIterations: RELAX_ITERATIONS });
 const nbrs = vertexNeighbors(grid), P = grid.positions, S = LATTICE_EDGE / 2;
@@ -77,5 +77,53 @@ describe('props: trees, gardens, lamps', () => {
       }));
       expect(ok).toBe(true);
     });
+  });
+});
+
+describe('planting trees', () => {
+  const { occ, road } = village(), { props } = make(occ);
+  const all = Array.from({ length: grid.vertexCount }, (_, v) => v);
+  const ok = (v: number, o = occ, p = props) => canPlant(grid, o, nbrs, p, v);
+  const empty = all.find((v) => ok(v))!;
+
+  it('is allowed only on open meadow: not on roads, water, houses, bridges, gardens, trees or the rim', () => {
+    expect(empty).toBeDefined();
+    const garden = props.gardens[0]!, tree = props.trees[0]!;
+    expect(ok(garden.v)).toBe(false);
+    expect(ok(tree.v)).toBe(false);
+    for (const v of all) {
+      const g = occ.ground(v);
+      if (g !== 0 || grid.boundary[v] || nbrs[v]!.some((n) => grid.boundary[n])) expect(ok(v)).toBe(false);
+    }
+    expect(all.some((v) => occ.floors(v) > 0 && !ok(v))).toBe(true);
+    // A bridge is a road on water.
+    const o = new Occupancy(grid, 3), w = all.find((v) => !grid.boundary[v] && nbrs[v]!.every((n) => !grid.boundary[n]))!;
+    o.addRiver(w); o.addRoad(w);
+    expect(o.isBridge(w)).toBe(true);
+    expect(ok(w, o, make(o).props)).toBe(false);
+    expect(road.size).toBeGreaterThan(0);
+  });
+  it('a planted tree stands on its vertex with the chosen kind, survives edits nearby and goes when demolished', () => {
+    const planted: Planted = new Map([[empty, 1]]);
+    const place = (o: Occupancy) => { const { buildings } = deriveBuildings(grid, o, nbrs); return placeProps(grid, o, nbrs, buildings, planted); };
+    const tree = (ps: ReturnType<typeof place>) => ps.trees.find((t) => t.v === empty);
+    expect(tree(place(occ))?.kind).toBe(1);
+    expect(ok(empty, occ, place(occ))).toBe(false);
+    const n = nbrs[empty]!.find((u) => occ.ground(u) === 0 && !grid.boundary[u])!;
+    occ.addHouse(n);
+    expect(tree(place(occ))?.kind).toBe(1);
+    occ.removeTop(n);
+    planted.delete(empty); // demolish
+    expect(tree(place(occ))).toBeUndefined();
+    expect(ok(empty, occ, place(occ))).toBe(true);
+  });
+  it('building on a planted tree removes it for good', () => {
+    const planted: Planted = new Map([[empty, 2]]);
+    const place = () => { const { buildings } = deriveBuildings(grid, occ, nbrs); return placeProps(grid, occ, nbrs, buildings, planted); };
+    occ.addRoad(empty);
+    prunePlanted(planted, place());
+    expect(planted.size).toBe(0);
+    occ.removeTop(empty);
+    expect(place().trees.some((t) => t.v === empty && t.kind === 2)).toBe(false);
   });
 });

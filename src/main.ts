@@ -9,7 +9,7 @@ import { createClockPanel } from './ui/clock';
 import { Clock } from './sim/clock';
 import { createCars, createPeds } from './render/figures';
 import { createProps } from './render/props';
-import { placeProps } from './town/props';
+import { canPlant, placeProps, prunePlanted } from './town/props';
 import { createBays, createCrossings, createDebug } from './render/overlays';
 import * as config from './config';
 import { FLOOR_HEIGHT, GRID_RADIUS, GRID_SEED, LATTICE_EDGE, RELAX_ITERATIONS, ROOF_RISE, START_HOUR } from './config';
@@ -21,8 +21,16 @@ const clock = new Clock();
 const figures = createPeds(view.scene, view.camera);
 const carMeshes = createCars(view.scene, view.camera);
 const props = createProps(view.scene);
-/** Trees, gardens and lamps from the current town (after any edit or reset). */
-const refreshProps = () => props.set(placeProps(w.grid, w.occ, vertexNeighbors(w.grid), w.data.buildings));
+let nbrs = vertexNeighbors(w.grid);
+/** Trees, gardens and lamps from the current town (after any edit or reset); planted trees whose vertex got built on are forgotten. */
+const refreshProps = () => {
+  const set = placeProps(w.grid, w.occ, nbrs, w.data.buildings, w.planted);
+  prunePlanted(w.planted, set);
+  props.set(set);
+};
+/** Kind of the next planted tree: round, conifer, blossom in turn. */
+let nextTree: 0 | 1 | 2 = 0;
+const treeAt = (v: number) => canPlant(w.grid, w.occ, nbrs, props.items, v);
 refreshProps();
 const refreshClock = createClockPanel(document.body, clock);
 const drawBays = createBays(view.scene);
@@ -39,6 +47,8 @@ function resetMap() {
   w.dispose();
   w = createWorld(view.scene, 1 + Math.floor(Math.random() * 0x7fffffff), START_HOUR, undefined, (q, on) => view.setHole(q, on));
   view.setGrid(w.grid);
+  nbrs = vertexNeighbors(w.grid);
+  nextTree = 0;
   clock.hour = START_HOUR;
   clock.speed = 1;
   hovered = -1;
@@ -74,6 +84,8 @@ function refreshHover() {
   if (hovered < 0) return view.setHover(-1, 0);
   const f = occ.floors(hovered);
   // Build tools glow only where the edit can happen (no glow above a house at the floor cap, on water or on a built road); Demolish shows exactly what will go (top floor, or the road / river tile).
+  if (toolbar.tool === 'tree') return view.setHover(treeAt(hovered) ? hovered : -1, 0, 0.12); // warm where a tree can go, nothing where it cannot
+  if (toolbar.tool === 'demolish' && w.planted.has(hovered)) return view.setHover(hovered, 0, 0.12);
   if (toolbar.tool !== 'demolish' && !occ.canAdd(hovered, toolbar.tool === 'road' || toolbar.tool === 'river' ? toolbar.tool : 'house')) return view.setHover(-1, 0);
   if (toolbar.tool === 'demolish' && f === 0 && occ.ground(hovered) === 0) return view.setHover(-1, 0);
   // The floor (with its roof) that will change: the one a build adds, the top one a demolish removes; a flat tile for roads, rivers and ground.
@@ -84,6 +96,7 @@ function refreshHover() {
 }
 
 const remove = (v: number) => {
+  if (w.occ.ground(v) === 0 && w.planted.delete(v)) { refreshProps(); return refreshHover(); } // a planted tree goes only when nothing else stands there
   w.town.edit(v, 'remove', () => w.occ.removeTop(v), performance.now());
   refreshHover();
 };
@@ -99,6 +112,10 @@ attachPointer({
     if (toolbar.tool === 'demolish') return remove(v);
     const { occ } = w;
     const tool = toolbar.tool;
+    if (tool === 'tree') {
+      if (treeAt(v)) { w.planted.set(v, nextTree); nextTree = ((nextTree + 1) % 3) as 0 | 1 | 2; refreshProps(); }
+      return refreshHover();
+    }
     w.town.edit(v, 'add', () => (tool === 'road' ? occ.addRoad(v) : tool === 'river' ? occ.addRiver(v) : occ.addHouse(v, tool === 'shop')), performance.now());
     refreshHover();
   },
@@ -148,6 +165,6 @@ const project = (v: number, y = 0): [number, number] => {
 
 if (import.meta.env.DEV) {
   const handle = { config, figures, carMeshes, props, debug, view, toolbar, renderer: view.renderer, project, pick, resetMap, edit: (v: number, mode: 'add' | 'remove', fn: () => boolean) => w.town.edit(v, mode, fn, performance.now()), clock };
-  for (const k of ['grid', 'occ', 'town', 'data', 'peds', 'traffic'] as const) Object.defineProperty(handle, k, { get: () => w[k], enumerable: true });
+  for (const k of ['grid', 'occ', 'town', 'data', 'peds', 'traffic', 'planted'] as const) Object.defineProperty(handle, k, { get: () => w[k], enumerable: true });
   Object.assign(window, { porchlight: handle });
 }
