@@ -20,4 +20,5 @@ Each open issue closes with the rollout stage that delivers it:
 | S7 | Roof colour families, variety, QA, remove old kit, glow hover highlight | #14 roof colours, #10 glow highlight, #13 |
 
 ## After the rollout
+- #16 Plant trees on green ground (Tree tool; not on road, river, buildings)
 - #15 Wildlife: birds (nest in trees, drink water), ducks near water, fish as passing shadows (needs #1 and #5)
