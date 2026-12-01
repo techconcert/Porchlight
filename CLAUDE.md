@@ -25,7 +25,7 @@ A small, cozy web town-builder: click/tap to build, Wave Function Collapse (WFC)
 
 ## Status and order of work (2026-12-01)
 
-First playable done (M0 to M5). Foundation done (#4 reset, #5 rivers, #9 demolish). Visual round and art rollout S0 to S7 done: terraces, roof variety, cartoony procedural kit, trees, gardens, people, cars, distance tiers, roof colours, glow hover; closed #1 #2 #3 #6 #7 #8 #10 #12 #14. Also done: QA round 2 fixes, #11 bridge and river polish, #13 art overhaul, #15 wildlife, #16 tree planting. Also done (2026-12-01): #17-#26 (wildlife polish, toolbar, placement flash, water, 10 storeys, colours/Paint tool key 6, Demolish on X, courtyard gardens, residents outdoors, hub roof variants). Open: #27. Backlog: docs/BACKLOG.md and GitHub issues (labels foundation, visual).
+First playable done (M0 to M5). Foundation done (#4 reset, #5 rivers, #9 demolish). Visual round and art rollout S0 to S7 done: terraces, roof variety, cartoony procedural kit, trees, gardens, people, cars, distance tiers, roof colours, glow hover; closed #1 #2 #3 #6 #7 #8 #10 #12 #14. Also done: QA round 2 fixes, #11 bridge and river polish, #13 art overhaul, #15 wildlife, #16 tree planting. Also done (2026-12-01): #17-#26 (wildlife polish, toolbar, placement flash, water, 10 storeys, colours/Paint tool key 6, Demolish on X, courtyard gardens, residents outdoors, hub roof variants). Also done: #27-#32 (v2: roof gaps, rounder walls/kerbs/banks, terrace detail, stilts on timber frames, Generate world, toolbar icons); Release 2. Next: v3 (#33-#40), only when the user says. Backlog: docs/BACKLOG.md and GitHub issues (labels foundation, visual).
 
 ## Key docs
 
