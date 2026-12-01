@@ -293,7 +293,7 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
       K.quad(on(0, 0), on(1, 0), on(1, w), on(0, w), sty === 1 ? SLOT.CHIMNEY : slot, up, sty === 1 ? [1, 1, 0.95, 0.95] : [1.25, 1.25, 1.1, 1.1]);
     }
   } else {
-    slabV2(K, S, NF!, slot, K.mid ? 2 : 4, (p) => (K.mid ? 0.95 : 0.74) * (0.85 + 0.15 * clamp(p[2] / RM + 0.1)) * aoAt(p));
+    slabV2(K, S, NF!, slot, K.mid ? 3 : 4, (p) => (K.mid ? 0.95 : 0.74) * (0.85 + 0.15 * clamp(p[2] / RM + 0.1)) * aoAt(p));
   }
 
   /** Gable end: king post, collar beam and a strut (half round timber sweeps), and a half diamond or round window (`win` 1 or 2, glows like the others) on the centre line. Each cell draws its half; the two meet at u = 0. */

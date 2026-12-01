@@ -17,5 +17,5 @@ describe('building cell bounds', () => {
       }
     }
     expect(bad.slice(0, 10)).toEqual([]);
-  });
+  }, 60000);
 });

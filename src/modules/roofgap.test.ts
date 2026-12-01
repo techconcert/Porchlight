@@ -2,13 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { Scene } from 'three';
 import { createWorld } from '../world';
 import type { QGeo } from '../render/tiers';
+import { bendField } from '../render/bend';
+import { roundQuadrant, roundUnit } from './round';
 
 type Fill = (grid: { vertexCount: number; boundary: Uint8Array | boolean[] }, occ: { addHouse(v: number): boolean; floors(v: number): number }, nbrs: (v: number) => number[]) => void;
 
 /**
  * Roofs close over each other (issue #27): the surface just either side of the border between two pitched roofs of the same height must be at the same height, to within what the
  * slope explains. A step there is an open crack, through which the ground shows from an oblique view (the green slivers between neighbouring roofs: a mansard profile on one corner
- * and none on the neighbour that shares its hip). The roofs of the built town at one tier are laid onto a plan grid (highest surface per pixel) and sampled along every shared arm.
+ * and none on the neighbour that shares its hip). The base surfaces (slab or baked cells; not the shingle relief) of the built town at one tier are laid onto a plan grid (highest surface per pixel) and sampled along every shared arm.
  */
 const RES = 0.01, STEP = 0.08;
 async function gapScan(fill: Fill, tier: number): Promise<{ area: number; checked: number; spots: string[] }> {
@@ -27,6 +29,8 @@ async function gapScan(fill: Fill, tier: number): Promise<{ area: number; checke
     const ax = t[0]!, ay = t[1]!, az = t[2]!, bx = t[3]!, by = t[4]!, bz = t[5]!, cx = t[6]!, cy = t[7]!, cz = t[8]!;
     const bx0 = Math.floor(Math.min(ax, bx, cx) / BIN), bx1 = Math.floor(Math.max(ax, bx, cx) / BIN), bz0 = Math.floor(Math.min(az, bz, cz) / BIN), bz1 = Math.floor(Math.max(az, bz, cz) / BIN);
     for (let a = bx0; a <= bx1; a++) for (let b = bz0; b <= bz1; b++) (bins.get(key(a, b)) ?? bins.set(key(a, b), []).get(key(a, b))!).push(id);
+    // The base surface only (slab, baked cells, deck): shingles, rims and caps (smooth-normal classes 2 and 3) are relief standing a few centimetres proud of it, not part of the roof's closure.
+    if (Math.max(g.sm[i / 3]!, g.sm[i / 3 + 1]!, g.sm[i / 3 + 2]!) >= 2) continue;
     const ny = (bz - az) * (cx - ax) - (bx - ax) * (cz - az);
     if (ny < 1e-9 || ny < 0.01 * Math.hypot(bx - ax, by - ay, bz - az) * Math.hypot(cx - ax, cy - ay, cz - az) || Math.min(ay, by, cy) < 0.3) continue; // front-facing and at roof height only
     const d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
@@ -47,11 +51,26 @@ async function gapScan(fill: Fill, tier: number): Promise<{ area: number; checke
     const pt = (i: number) => [P[grid.quads[q * 4 + (i + 4) % 4]! * 2]!, -P[grid.quads[q * 4 + (i + 4) % 4]! * 2 + 1]!] as const;
     const A = pt(k), B = pt(k + 1), C = pt(k + 2), D = pt(k - 1);
     const M = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], O = [(A[0] + B[0] + C[0] + D[0]) / 4, (A[1] + B[1] + C[1] + D[1]) / 4];
-    const L = Math.hypot(M[0]! - O[0]!, M[1]! - O[1]!), nx = -(M[1]! - O[1]!) / L, nz = (M[0]! - O[0]!) / L, off = 0.012;
+    const L = Math.hypot(M[0]! - O[0]!, M[1]! - O[1]!), onx = -(M[1]! - O[1]!) / L, onz = (M[0]! - O[0]!) / L, off = 0.012;
     // The side of a: the one the vertex a lies on.
-    const sa = Math.sign((A[0] - O[0]!) * nx + (A[1] - O[1]!) * nz) || 1;
+    const sa = Math.sign((A[0] - O[0]!) * onx + (A[1] - O[1]!) * onz) || 1;
+    // The arm is not on the straight line: a cell whose centre corner is rounded (round.ts) moves the points near the centre, and the bend that smooths outlines across cells (render/bend.ts)
+    // moves the points of the cell's centre lines sideways. The sample points follow the arm to where the geometry put it.
+    const vid = [0, 1, 2, 3].map((i) => grid.quads[q * 4 + i]!), gx = vid.map((v) => P[v * 2]!), gy = vid.map((v) => P[v * 2 + 1]!), bend = bendField(grid, q, vid, gx, gy);
+    const fl = occ.floors(a), st = vid.map((v) => (occ.floors(v) > fl ? 2 : occ.floors(v) === fl ? 1 : 0)) as unknown as [number, number, number, number], rk = roundQuadrant(st);
+    const d = [0, 0], mu = [[0.5, 0], [1, 0.5], [0.5, 1], [0, 0.5]][k]!;
+    // Where the geometry puts the arm point at fraction f, and the arm's direction there (the normal to sample along is perpendicular to the arm as it is, not as it was).
+    const place = (f: number): [number, number] => {
+      let [X, Y] = [0.5 + (mu[0]! - 0.5) * f, 0.5 + (mu[1]! - 0.5) * f];
+      if (rk >= 0) [X, Y] = roundUnit(rk, X, Y);
+      bend?.(X, Y, d);
+      const wgt = [(1 - X) * (1 - Y), X * (1 - Y), X * Y, (1 - X) * Y];
+      return [wgt.reduce((t, w, j) => t + w * gx[j]!, 0) + (d[0] ?? 0), -wgt.reduce((t, w, j) => t + w * gy[j]!, 0) - (d[1] ?? 0)];
+    };
     for (let i = 1; i < 10; i++) {
-      const f = i / 10, x = O[0]! + (M[0]! - O[0]!) * f, z = O[1]! + (M[1]! - O[1]!) * f;
+      const f = i / 10, [x, z] = place(f), [x1, z1] = place(f + 0.02), [x0, z0] = place(f - 0.02), tl = Math.hypot(x1 - x0, z1 - z0);
+      let nx = -(z1 - z0) / tl, nz = (x1 - x0) / tl;
+      if (nx * onx + nz * onz < 0) { nx = -nx; nz = -nz; }
       const ha = at(x + nx * off * sa, z + nz * off * sa), hb = at(x - nx * off * sa, z - nz * off * sa);
       if (ha < 0 || hb < 0) continue;
       checked++;

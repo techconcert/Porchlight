@@ -12,6 +12,7 @@ import { assignColours, type BuildingInfo, type Colours } from '../town/palette'
 import { districtOf, shingleOfDistrict } from '../town/district';
 import { meadowColor, rimTone } from './meadow';
 import { angularRing, makeRoofs, type Roofs } from '../town/roofs';
+import { bendField } from './bend';
 
 /** `lit` per vertex: 0 for most surfaces; window glass carries a switch-on threshold (negative for workplaces). */
 /** `bid`: building id of the cell (index into the home-occupied texture). */
@@ -522,6 +523,7 @@ export class Town {
     const bid = slot === 0 || fv === undefined ? 0 : Math.max(0, this.unit[Math.min(level, this.occ.floors(fv) - 1) * V + fv]!);
 
     const gx = vid.map((v) => gp[v * 2]!), gy = vid.map((v) => gp[v * 2 + 1]!);
+    const bend = bendField(this.grid, q, vid, gx, gy), dq = [0, 0];
     // Quads with a strong bilinear twist would pull wall details off the wall: drop the loose ones (shutters, trim, ribs, steps); timber and iron stay so frames, posts, awnings and lanterns survive.
     const mean = (Math.hypot(gx[1]! - gx[0]!, gy[1]! - gy[0]!) + Math.hypot(gx[2]! - gx[1]!, gy[2]! - gy[1]!) + Math.hypot(gx[3]! - gx[2]!, gy[3]! - gy[2]!) + Math.hypot(gx[0]! - gx[3]!, gy[0]! - gy[3]!)) / 4;
     const twisted = Math.hypot(gx[0]! - gx[1]! + gx[2]! - gx[3]!, gy[0]! - gy[1]! + gy[2]! - gy[3]!) > TWIST_LIMIT * mean;
@@ -537,6 +539,7 @@ export class Town {
         const jj = pick.mirror ? (j === 0 ? 0 : 3 - j) : j; // mirrored placement flips winding
         p[jj * 3] = w[0]! * gx[0]! + w[1]! * gx[1]! + w[2]! * gx[2]! + w[3]! * gx[3]!;
         p[jj * 3 + 2] = -(w[0]! * gy[0]! + w[1]! * gy[1]! + w[2]! * gy[2]! + w[3]! * gy[3]!);
+        if (bend) { bend(X, Y, dq); p[jj * 3] = p[jj * 3]! + dq[0]!; p[jj * 3 + 2] = p[jj * 3 + 2]! - dq[1]!; }
         p[jj * 3 + 1] = slot === 0 ? Z : (level + Z) * FLOOR_HEIGHT;
         zs[jj] = Z;
         sn[jj * 3] = 0; sn[jj * 3 + 1] = 0; sn[jj * 3 + 2] = 0; smc[jj] = 0;

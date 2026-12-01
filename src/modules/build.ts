@@ -4,7 +4,8 @@ const cw = (m: number) => m / QUAD;
 import type { States } from './select';
 import { C, Kit, mid, P, rnd, SLOT, Tris, type Template, type V3 } from './kit';
 import { roofCorner, type CellMarks } from './roof';
-import { isRoad, liftAt, waterLayer } from './ground';
+import { isRiver, isRoad, liftAt, waterLayer } from './ground';
+import { FADE_BUILDING, FADE_GROUND, ROUND_R, roundCorner, roundQuadrant } from './round';
 import { chimney, wallArm, type CornerPost, type Opening } from './walls';
 
 /**
@@ -81,6 +82,7 @@ export function buildingTemplate(c: States, variant: number, o: BuildingOpts = {
   const isWall = (i: number) => { const a = c[i]!, b = c[(i + 1) % 4]!; return (a === 2 && b < 2) || (b === 2 && a < 2); };
   const K = new Kit(T);
   K.mid = !!o.mid;
+  const rq = roundQuadrant(c);
   const allWalls = [0, 1, 2, 3].every(isWall);
   for (let i = 0; i < 4; i++) {
     if (!isWall(i)) continue;
@@ -107,6 +109,7 @@ export function buildingTemplate(c: States, variant: number, o: BuildingOpts = {
       chimney(K, x, y, hz - 0.14, hz + (chimMode === 1 ? 0.62 : 0.36), lod);
     }
   }
+  if (rq >= 0) roundCorner(T, rq, ROUND_R, lod ? 1e9 : o.mid ? 0.4 : 0.2, FADE_BUILDING, false);
   const t = T.done();
   t.marks = { dormers: cell.dormers, chimneys: cell.chimneys };
   return t;
@@ -181,6 +184,10 @@ const APRON: [number, number] = [1 - 2 * (0.25 + cw(GARAGE_W) / 2) - 0.03, 1 - 2
 export function groundTemplate(s: States, lines = 0, apron = 0): Template {
   const T = new Tris();
   const w = STRIP_W / 0.5;
+  // One non-road corner among three road corners (a house or a green block at a street corner): the paving round it follows the same rounded outline as the wall (round.ts): its kerb
+  // corner is laid square here and the map turns it into the concentric arc, the sidewalk fills the pocket the rounded wall leaves.
+  const free = ([0, 1, 2, 3] as const).filter((k) => !isRoad(s[k]!) && s[k]! < 2);
+  const rounded = free.length === 1 && [0, 1, 2, 3].every((k) => k === free[0] || isRoad(s[k]!) || (s[free[0]!] === 1 && isRiver(s[k]!))); // (a house corner in water: the bank wraps its walls)
   waterLayer(T, s);
   for (let k = 0; k < 4; k++) {
     if (!isRoad(s[k]!)) continue;
@@ -302,7 +309,7 @@ export function groundTemplate(s: States, lines = 0, apron = 0): Template {
     if (b) side(false, b, nB, (k + 3) % 4);
     if (!a && !b && !isRoad(nD)) {
       // Concave bend: fill the curb corner at the cell centre, its inner corner rounded by a quarter circle.
-      const d = strip(nD), e = 1 - w, rr = CONCAVE_R * w, cc = e + rr;
+      const d = strip(nD), e = 1 - w, rr = rounded ? 0 : CONCAVE_R * w, cc = e + rr;
       const ring: [number, number][] = [];
       for (let i = 0; i <= ARC_N; i++) { const th = Math.PI + ((Math.PI / 2) * i) / ARC_N; ring.push([cc + rr * Math.cos(th), cc + rr * Math.sin(th)]); }
       const top = (q: [number, number]) => pt(q[0], q[1], d.z), foot = (q: [number, number]) => pt(q[0], q[1], ROAD_Z);
@@ -327,5 +334,6 @@ export function groundTemplate(s: States, lines = 0, apron = 0): Template {
     const at = (t: number, o: number): V3 => [A[0] + (B[0] - A[0]) * t + nx * o, A[1] + (B[1] - A[1]) * t + ny * o, ROAD_Z + 0.004 + h0 + (h1 - h0) * t];
     T.face([at(0.2, 0), at(0.8, 0), at(0.8, hw), at(0.2, hw)], SLOT.LINE, UP);
   }
+  if (rounded) roundCorner(T, free[0]!, ROUND_R, 0.35, FADE_GROUND);
   return T.done();
 }
