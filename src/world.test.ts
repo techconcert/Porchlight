@@ -36,6 +36,7 @@ describe('reset map', () => {
     expect(b.traffic.cars.size).toBe(0);
     expect(b.data.buildings).toHaveLength(0);
     expect(b.planted.size).toBe(0);
+    expect(b.wildlife.counts).toEqual({ birds: 0, ducks: 0, fish: 0 });
     for (let v = 0; v < b.grid.vertexCount; v++) expect(b.occ.ground(v)).toBe(0);
     // New grid: differs from the old one, same sanity checks as grid.test.ts.
     expect(Array.from(b.grid.quads)).not.toEqual(Array.from(a.grid.quads));

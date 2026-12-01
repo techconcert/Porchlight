@@ -6,9 +6,10 @@ import { TownData } from './town/data';
 import { Pedestrians } from './town/walkers';
 import { Traffic } from './town/traffic';
 import type { Planted } from './town/props';
+import { Wildlife } from './town/wildlife';
 import { GRID_RADIUS, LATTICE_EDGE, MAX_FLOORS, RELAX_ITERATIONS } from './config';
 
-/** Everything that depends on the grid: grid, occupancy, renderer town, data graphs, cars, walkers and the trees the player planted. One per map. */
+/** Everything that depends on the grid: grid, occupancy, renderer town, data graphs, cars, walkers, the trees the player planted and the wildlife. One per map. */
 export function createWorld(scene: Scene, seed: number, hour: number, first?: Grid, setHole?: (q: number, on: boolean) => void) {
   const grid = first ?? buildGrid({ radius: GRID_RADIUS, seed, edge: LATTICE_EDGE, relaxIterations: RELAX_ITERATIONS });
   const occ = new Occupancy(grid, MAX_FLOORS);
@@ -20,6 +21,7 @@ export function createWorld(scene: Scene, seed: number, hour: number, first?: Gr
   peds.rebuild(hour);
   town.setGarages(peds.garageHomes);
   const planted: Planted = new Map();
-  return { seed, grid, occ, town, data, traffic, peds, planted, dispose: () => town.dispose() };
+  const wildlife = new Wildlife(seed);
+  return { seed, grid, occ, town, data, traffic, peds, planted, wildlife, dispose: () => town.dispose() };
 }
 export type World = ReturnType<typeof createWorld>;

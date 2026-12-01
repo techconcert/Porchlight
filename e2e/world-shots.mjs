@@ -45,5 +45,49 @@ if (only === 'tree' || only === 'all') {
   await page.screenshot({ path: `${OUT}world-tree-tool.png` });
   console.log("planted", await page.evaluate(() => window.porchlight.planted.size));
 }
+if (only === 'wild' || only === 'all') {
+  await riverTown(page); await wait(1500);
+  await page.evaluate(() => { window.porchlight.clock.speed = 0; }); // the shots step the wildlife by hand
+  const sim = (sec, hour = 11) => page.evaluate(([sec, hour]) => { const { wildlife } = window.porchlight; for (let t = 0; t < sec; t += 0.05) wildlife.update(0.05, hour); return wildlife.counts; }, [sec, hour]);
+  console.log('counts', await sim(40));
+  /** Frame a target from the first of several directions whose line of sight is not blocked by a roof or tree: off = [distance, height]. */
+  const look = async (name, hour, find, off) => {
+    const t = await page.evaluate(find);
+    if (!t) { console.log(name, 'nothing to show'); return; }
+    const cam = await page.evaluate(([t, off]) => {
+      const { view, town, props, ray, V3 } = window.porchlight, objs = [view.ground, town.group, props.group];
+      for (const dist of [off[0], off[0] * 1.6, off[0] * 2.4]) for (let k = 0; k < 8; k++) {
+        const a = (k * Math.PI) / 4 + 0.6, p = [t.x + Math.cos(a) * dist, t.y + off[1] * (dist / off[0]), t.z + Math.sin(a) * dist];
+        const dir = new V3(t.x - p[0], t.y - p[1], t.z - p[2]), L = dir.length();
+        ray.set(new V3(...p), dir.normalize());
+        const hit = ray.intersectObjects(objs, true)[0];
+        if (!hit || hit.distance > L - 0.15) return p;
+      }
+      return [t.x + off[0], t.y + off[1], t.z + off[0]];
+    }, [t, off]);
+    await shot(name, cam, [t.x, t.y, t.z], hour);
+    console.log(name, JSON.stringify(t), JSON.stringify(cam));
+  };
+  // Birds: one mid-flight if any, near others if possible.
+  await sim(5);
+  for (let i = 0; i < 40 && !(await page.evaluate(() => window.porchlight.wildlife.birds.some((b) => b.flying && b.z > 0.8))); i++) await sim(1.3);
+  // A bird in the open (far from any building), flying if one is.
+  const openSpot = (flying) => `(() => {
+    const { wildlife, grid, occ } = window.porchlight, P = grid.positions, built = [];
+    for (let v = 0; v < grid.vertexCount; v++) if (occ.ground(v) !== 0) built.push(v);
+    const gap = (b) => Math.min(...built.map((v) => Math.hypot(P[v * 2] - b.x, P[v * 2 + 1] - b.y)));
+    const c = wildlife.birds.filter((b) => (${flying} ? b.flying : !b.flying && b.z > 1)).map((b) => ({ b, g: gap(b) })).sort((x, y) => y.g - x.g)[0];
+    return c && { x: c.b.x, y: c.b.z, z: -c.b.y };
+  })()`;
+  await look('birds', 11, openSpot(true), [1.4, 2.6]);
+  // Ducks: the biggest group's centre, preferring one ashore.
+  await look('ducks', 11, () => { const d = window.porchlight.wildlife.ducks; if (!d.length) return null; const a = d.find((u) => u.ashore) ?? d[0]; return { x: a.x, y: a.z, z: -a.y }; }, [2.4, 1.2]);
+  // Fish: the most visible one, seen from above.
+  for (let i = 0; i < 30 && !(await page.evaluate(() => window.porchlight.wildlife.fish.some((u) => u.alpha > 0.95))); i++) await sim(1);
+  await look('fish', 11, () => { const f = [...window.porchlight.wildlife.fish].sort((a, b) => b.alpha - a.alpha)[0]; return f && { x: f.x, y: -0.14, z: -f.y }; }, [1.4, 2.0]);
+  // Night: roosting birds under the lamps.
+  await sim(60, 23);
+  await look('night', 22.8, openSpot(false), [1.6, 2.4]);
+}
 console.log('errors', f.errors);
 await f.close(); process.exit(0);

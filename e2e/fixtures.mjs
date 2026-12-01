@@ -49,11 +49,11 @@ export async function denseWithLife(f) {
 
 /** Mean frame time (ms) of n renders with a GPU sync, plus the renderer stats of the last one. */
 export const frameTime = (page, n = 60) => page.evaluate((n) => {
-  const { renderer, view, peds, figures, clock, traffic, carMeshes } = window.porchlight;
+  const { renderer, view, peds, figures, clock, traffic, carMeshes, wild, wildlife } = window.porchlight;
   const gl = renderer.getContext(), px = new Uint8Array(4);
   for (let i = 0; i < 5; i++) renderer.render(view.scene, view.camera);
   const t1 = performance.now();
-  for (let i = 0; i < n; i++) { peds.update(clock.hour, 0); figures.draw(peds.walkers.values()); carMeshes.draw(traffic.cars.values()); renderer.render(view.scene, view.camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }
+  for (let i = 0; i < n; i++) { peds.update(clock.hour, 0); figures.draw(peds.walkers.values()); carMeshes.draw(traffic.cars.values()); if (wild) { wildlife.update(0.016, clock.hour); wild.draw(wildlife); } renderer.render(view.scene, view.camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }
   const i = renderer.info.render;
   return { frameMs: +((performance.now() - t1) / n).toFixed(2), calls: i.calls, triangles: i.triangles, walkers: figures.mesh.count, cars: traffic.cars.size, gl: gl.getParameter(gl.RENDERER) };
 }, n);

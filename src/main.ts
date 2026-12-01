@@ -9,6 +9,8 @@ import { createClockPanel } from './ui/clock';
 import { Clock } from './sim/clock';
 import { createCars, createPeds } from './render/figures';
 import { createProps } from './render/props';
+import { createWildlife } from './render/wildlife';
+import { buildHabitat } from './town/wildlife';
 import { canPlant, placeProps, prunePlanted } from './town/props';
 import { createBays, createCrossings, createDebug } from './render/overlays';
 import * as config from './config';
@@ -21,12 +23,14 @@ const clock = new Clock();
 const figures = createPeds(view.scene, view.camera);
 const carMeshes = createCars(view.scene, view.camera);
 const props = createProps(view.scene);
+const wild = createWildlife(view.scene, view.camera);
 let nbrs = vertexNeighbors(w.grid);
 /** Trees, gardens and lamps from the current town (after any edit or reset); planted trees whose vertex got built on are forgotten. */
 const refreshProps = () => {
   const set = placeProps(w.grid, w.occ, nbrs, w.data.buildings, w.planted);
   prunePlanted(w.planted, set);
   props.set(set);
+  w.wildlife.setHabitat(buildHabitat(w.grid, w.occ, nbrs, set, (v) => (w.town.roofPlan.terrace(v) ? null : w.town.roofPlan.roof(v))));
 };
 /** Kind of the next planted tree: round, conifer, blossom in turn. */
 let nextTree: 0 | 1 | 2 = 0;
@@ -95,9 +99,11 @@ function refreshHover() {
   else view.setHover(hovered, (top - 1) * FLOOR_HEIGHT, (top + (toolbar.tool === 'demolish' ? ROOF_RISE : 0)) * FLOOR_HEIGHT);
 }
 
+/** Birds near an edit take off. */
+const scatter = (v: number) => w.wildlife.scatter(w.grid.positions[v * 2]!, w.grid.positions[v * 2 + 1]!);
 const remove = (v: number) => {
   if (w.occ.ground(v) === 0 && w.planted.delete(v)) { refreshProps(); return refreshHover(); } // a planted tree goes only when nothing else stands there
-  w.town.edit(v, 'remove', () => w.occ.removeTop(v), performance.now());
+  if (w.town.edit(v, 'remove', () => w.occ.removeTop(v), performance.now())) scatter(v);
   refreshHover();
 };
 
@@ -116,7 +122,7 @@ attachPointer({
       if (treeAt(v)) { w.planted.set(v, nextTree); nextTree = ((nextTree + 1) % 3) as 0 | 1 | 2; refreshProps(); }
       return refreshHover();
     }
-    w.town.edit(v, 'add', () => (tool === 'road' ? occ.addRoad(v) : tool === 'river' ? occ.addRiver(v) : occ.addHouse(v, tool === 'shop')), performance.now());
+    if (w.town.edit(v, 'add', () => (tool === 'road' ? occ.addRoad(v) : tool === 'river' ? occ.addRiver(v) : occ.addHouse(v, tool === 'shop')), performance.now())) scatter(v);
     refreshHover();
   },
   onRemove: remove,
@@ -149,6 +155,8 @@ view.renderer.setAnimationLoop((now) => {
   figures.draw(w.peds.walkers.values());
   carMeshes.draw(w.traffic.cars.values());
   carMeshes.setNight(light.home);
+  w.wildlife.update(Math.min(dtMs / 1000, 0.1) * clock.speed, clock.hour);
+  wild.draw(w.wildlife);
   props.update(view.camera.position.x, view.camera.position.y, view.camera.position.z);
   props.setNight(light.home);
   if (w.peds.occupiedChanged) { w.peds.occupiedChanged = false; w.town.setHomeOccupied(w.peds.occupied); }
@@ -164,7 +172,7 @@ const project = (v: number, y = 0): [number, number] => {
 };
 
 if (import.meta.env.DEV) {
-  const handle = { config, figures, carMeshes, props, debug, view, toolbar, renderer: view.renderer, project, pick, resetMap, edit: (v: number, mode: 'add' | 'remove', fn: () => boolean) => w.town.edit(v, mode, fn, performance.now()), clock };
-  for (const k of ['grid', 'occ', 'town', 'data', 'peds', 'traffic', 'planted'] as const) Object.defineProperty(handle, k, { get: () => w[k], enumerable: true });
+  const handle = { config, wild, ray, V3: Vector3, figures, carMeshes, props, debug, view, toolbar, renderer: view.renderer, project, pick, resetMap, edit: (v: number, mode: 'add' | 'remove', fn: () => boolean) => w.town.edit(v, mode, fn, performance.now()), clock };
+  for (const k of ['grid', 'occ', 'town', 'data', 'peds', 'traffic', 'planted', 'wildlife'] as const) Object.defineProperty(handle, k, { get: () => w[k], enumerable: true });
   Object.assign(window, { porchlight: handle });
 }

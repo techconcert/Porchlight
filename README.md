@@ -37,6 +37,9 @@ node e2e/rollout-perf.mjs    # frame time, draw calls and triangles of the dense
 ## How the living world starts
 Place a few houses beside a road, then at least one shop (a building with any shop vertex is a workplace). A house gets a door only on a wall that faces a sidewalk (a road vertex across it); a building with no road frontage has no door and cannot be reached. Each home's residents are given the nearest reachable workplace with a free job. They leave home around 07:00 to 09:00 and leave work around 16:30 to 18:00 (staggered per person) and walk door to door on the sidewalks, crossing the street only at zebra crossings. One household in three owns a car (a home with a long enough straight road edge also gets a garage); it parks in marked curb bays or its garage. Without a reachable job, residents stay home. Rivers need bridges (a road on a river vertex) to be crossed. Nothing ever blocks building; people and cars re-route around edits.
 
+## Wildlife
+Calm ambient life that never blocks anything: up to 30 small birds that perch on tree tops and roof apexes, hop between them in gentle arcs, sometimes land at the water's edge to drink, scatter when something is built nearby and mostly roost at night; up to 20 ducks that paddle along rivers and lakes in small groups and now and then waddle onto a bank beside the water; up to 15 dark fish shadows that drift under the water and fade in and out. Ducks and fish exist only where there is water. Instanced (5 draw calls at most), drawn only near the camera, deterministic per map seed (`src/town/wildlife.ts`, `src/render/wildlife.ts`). Shots: `node e2e/world-shots.mjs [tree|wild|all]`.
+
 ## Project structure
 ```
 src/
@@ -47,7 +50,7 @@ src/
   modules/         procedural kit: corner-pattern selection, walls, roofs, terraces, ground, parts
   hero/            the hero parts (trees, people, cars, props) the render layer instances
   render/          scene, town (far chunks, near meshes, distance tiers), props, people and cars, daylight, overlays
-  town/            buildings, road and sidewalk graphs, jobs, walkers, traffic, A*
+  town/            buildings, road and sidewalk graphs, jobs, walkers, traffic, A*, props (trees, gardens, lamps), wildlife
   input/           pointer input (click, long-press, hover)
   ui/              toolbar, Reset button, clock panel
   sim/             game clock
