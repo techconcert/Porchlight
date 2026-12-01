@@ -26,3 +26,4 @@
 2026-11-30 23:08 bridge edge report (#11): could not reproduce; edge profiles, blob and one-wide bridge layouts (old and v2, e2e/rollout-bridge.mjs) show sidewalk, parapet and fascia on every deck edge; added a ground test for the bridge/land/house/water edge end caps and a flush() guard for the old look. Needs the user's layout.
 2026-11-30 23:11 S7 start: read docs, roof colour families in config/palette (7 families, hue bans + luma rule), testing look
 2026-11-30 23:12 S7.1 roof colours committed (7 families, district bias, same roofRgb path for all tiers; checked default and mid shots). Next: glow highlight
+2026-11-30 23:15 S7.2 glow highlight committed (rim volume per dual cell, touch shows it while pressed; shots ro-s7-hover-*). Next: S5/S6 polish (shop frame, lantern T1, T0 ring/T1 tiles, village tris)
