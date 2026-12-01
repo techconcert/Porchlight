@@ -13,3 +13,7 @@ Tracked as GitHub issues on techconcert/Porchlight (labels: foundation, visual).
 ## Known minor leftovers (for a future polish pass)
 - Faint pale facet in the water at dead-end river arcs; slightly knobby bank bulge at house corners in water.
 - Roof tile facets at 10 to 15 m; distant trees simplify past about 24 m; some details simplified on strongly twisted quads.
+
+## Backlog, not scheduled (user said not yet)
+- #30 Remove middle storeys, keep the floors above on stilts
+- #31 Auto-generate a random world around the player's builds (reroll keeps player builds)
