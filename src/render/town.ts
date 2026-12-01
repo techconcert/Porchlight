@@ -834,7 +834,7 @@ export class Town {
     this.finishAnims(qs);
     const before = qs.map((q) => this.codes(q));
     const animTier = 1; // the pop animation shows the mid build: cheap enough to make on the click
-    const oldCells = mode === 'remove' ? qs.map((q) => Array.from({ length: this.slots }, (_, s) => { const g = newGeo(); return this.appendCell(q, s, g, animTier) ? g : null; })) : null;
+    const oldCells = mode === 'remove' ? qs.map((q) => Array.from({ length: this.slots }, (_, s) => { const g = newGeo(); return s > 0 && this.appendCell(q, s, g, animTier) ? g : null; })) : null;
     if (!mutate()) return false;
     this.refreshBuildings();
     // Walls facing the edited vertex across one cell gain or lose windows: rebuild the quads around its neighbours too.
@@ -852,8 +852,10 @@ export class Town {
       const after = this.codes(q);
       this.markDirty(q);
       this.syncQ.add(q);
-      for (let s = 0; s < this.slots; s++) {
-        if (after[s] === before[i]![s]) continue;
+      // Only floors that appear or vanish pop; the ground (slot 0) and cells that merely change shape (a neighbour gaining a partner) swap at once.
+      // An animating cell is left out of the static geometry and its pop starts tiny, so animating ground or an existing house would show the meadow plane through the hole (issue #19).
+      for (let s = 1; s < this.slots; s++) {
+        if (after[s] === before[i]![s] || (before[i]![s] !== 0 && after[s] !== 0)) continue;
         cells.push(q * this.slots + s);
         lowest = Math.min(lowest, s);
         if (mode === 'add') this.appendCell(q, s, anim, animTier);
@@ -863,6 +865,8 @@ export class Town {
         }
       }
     });
+    // Every quad this edit changed (neighbours too) gets its mid build in the next frame, so no stale neighbour shows next to the new building.
+    for (const q of this.qDirty) this.syncQ.add(q);
     for (const k of cells) this.excluded.add(k);
     const mesh = this.toMesh(anim, this.grid.positions[v * 2]!, Math.max(0, lowest - 1) * FLOOR_HEIGHT, -this.grid.positions[v * 2 + 1]!);
     if (mesh) {
