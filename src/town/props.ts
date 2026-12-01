@@ -30,8 +30,8 @@ const unit = (v: number, salt: number) => hash(v, salt) / 4294967296;
  * clusters too), the rim is ragged, and size falls from large in the middle to small at the edge. The spots depend only on the grid and the seed, never on what is built,
  * so building or demolishing nearby only switches the spots it touches (placeProps filters them by the clearance rule below).
  */
-export const CLUSTER_CELL = 8;
-const CLUSTER_CHANCE = 0.9, CLUSTER_RADIUS = [2.8, 7], CLUSTER_SPACING = [1.5, 3.4];
+export const CLUSTER_CELL = 10;
+const CLUSTER_CHANCE = 0.9, CLUSTER_RADIUS = [3, 8.5], CLUSTER_SPACING = [1.4, 2];
 export interface TreeSpot { kind: 0 | 1 | 2; size: 0 | 1 | 2; seed: number }
 const spotCache = new WeakMap<Grid, { seed: number; spots: Map<number, TreeSpot> }>();
 
@@ -48,8 +48,8 @@ export function clusterSpots(grid: Grid, nbrs: number[][], seed: number): Map<nu
       const h = hash(hash(i + 4096, j + 4096), seed), u = (salt: number) => hash(h, salt) / 4294967296;
       if (u(1) >= CLUSTER_CHANCE) continue;
       const cx = (i + 0.15 + 0.7 * u(2)) * CLUSTER_CELL, cy = (j + 0.15 + 0.7 * u(3)) * CLUSTER_CELL;
-      const radius = lerp(CLUSTER_RADIUS, u(4) * u(4)), spacing = lerp(CLUSTER_SPACING, u(5)), main = Math.floor(u(6) * 3) as 0 | 1 | 2;
-      const inside = land.filter((v) => Math.hypot(P[v * 2]! - cx, P[v * 2 + 1]! - cy) < radius && !spots.has(v) && hash(v, h) / 4294967296 < 1 - Math.pow(Math.hypot(P[v * 2]! - cx, P[v * 2 + 1]! - cy) / radius, 3));
+      const radius = lerp(CLUSTER_RADIUS, Math.pow(u(4), 1.5)), spacing = lerp(CLUSTER_SPACING, u(5)), main = Math.floor(u(6) * 3) as 0 | 1 | 2;
+      const inside = land.filter((v) => Math.hypot(P[v * 2]! - cx, P[v * 2 + 1]! - cy) < radius && !spots.has(v) && hash(v, h) / 4294967296 < 1 - Math.pow(Math.hypot(P[v * 2]! - cx, P[v * 2 + 1]! - cy) / radius, 6));
       inside.sort((a, b) => hash(a, h + 7) - hash(b, h + 7));
       for (const v of inside) {
         const x = P[v * 2]!, y = P[v * 2 + 1]!;
