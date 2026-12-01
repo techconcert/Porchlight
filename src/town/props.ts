@@ -2,6 +2,7 @@ import type { Grid } from '../grid/grid';
 import type { Occupancy } from '../grid/occupancy';
 import { hash } from '../grid/rng';
 import type { Building } from './buildings';
+import { dressCourtyard, findCourtyards } from './courtyards';
 
 /** Share of the remaining free vertices beside a home that get a garden. */
 export const GARDEN_CHANCE = 0.55;
@@ -12,11 +13,16 @@ export const LAMP_GAP = 3.4, LAMP_DOOR_GAP = 0.6;
 /** Distance of a lamp from the wall it stands against (inside the sidewalk strip). */
 const LAMP_WALL = 0.075;
 
-export interface PlacedTree { /** Vertex it stands on. */ v: number; x: number; y: number; /** 0 round, 1 conifer, 2 blossom. */ kind: 0 | 1 | 2; /** 0 small, 1 medium, 2 large (TREE_SIZES). */ size: 0 | 1 | 2; seed: number }
+export interface PlacedTree { /** Vertex it stands on. */ v: number; x: number; y: number; /** 0 round, 1 conifer, 2 blossom. */ kind: 0 | 1 | 2; /** 0 small, 1 medium, 2 large (TREE_SIZES). */ size: 0 | 1 | 2; seed: number; /** Extra scale (bushes in courtyards). */ scale?: number }
 /** A garden plot on a free vertex: (dx, dy) is the unit direction towards the home it belongs to (grid space), `kind` 0 vegetable bed, 1 flowers and bench, 2 yard (crates and barrel). */
 export interface PlacedGarden { /** Building id of the home it belongs to. */ home: number; v: number; x: number; y: number; dx: number; dy: number; kind: 0 | 1 | 2; seed: number }
 export interface PlacedLamp { x: number; y: number }
-export interface PropSet { trees: PlacedTree[]; gardens: PlacedGarden[]; lamps: PlacedLamp[] }
+/** A stone path segment between two courtyard vertices (centre x, y, length, yaw), or with len 0 a round of flagstones at x, y. */
+export interface PlacedPath { x: number; y: number; len: number; yaw: number }
+/** A pond or fountain at courtyard vertex v. */
+export interface PlacedFeature { v: number; x: number; y: number; kind: 'pond' | 'fountain'; seed: number }
+/** `courtyards`: the enclosed areas (vertex lists) dressed as gardens (issue #23); their trees and gardens are in `trees` and `gardens` too. */
+export interface PropSet { trees: PlacedTree[]; gardens: PlacedGarden[]; lamps: PlacedLamp[]; paths: PlacedPath[]; features: PlacedFeature[]; courtyards: number[][] }
 
 const unit = (v: number, salt: number) => hash(v, salt) / 4294967296;
 
@@ -28,7 +34,7 @@ export const isFreeMeadow = (grid: Grid, occ: Occupancy, nbrs: number[][], v: nu
 
 /** May a tree be planted at v? Open meadow with no tree or garden on it already (planted or procedural, per the current prop set). */
 export const canPlant = (grid: Grid, occ: Occupancy, nbrs: number[][], props: PropSet, v: number) =>
-  isFreeMeadow(grid, occ, nbrs, v) && !props.trees.some((t) => t.v === v) && !props.gardens.some((g) => g.v === v);
+  isFreeMeadow(grid, occ, nbrs, v) && !props.trees.some((t) => t.v === v) && !props.gardens.some((g) => g.v === v) && !props.courtyards.some((c) => c.includes(v));
 
 /** Forget planted trees that no longer stand (their vertex was built on, paved or flooded): they do not come back when it is cleared. */
 export function prunePlanted(planted: Planted, props: PropSet): void {
@@ -43,8 +49,10 @@ export function prunePlanted(planted: Planted, props: PropSet): void {
  * Lamps stand against house walls that face a sidewalk, away from doors and garages.
  */
 export function placeProps(grid: Grid, occ: Occupancy, nbrs: number[][], buildings: Building[], planted: Planted = new Map()): PropSet {
-  const P = grid.positions, out: PropSet = { trees: [], gardens: [], lamps: [] };
-  const free = (v: number) => isFreeMeadow(grid, occ, nbrs, v);
+  const P = grid.positions, out: PropSet = { trees: [], gardens: [], lamps: [], paths: [], features: [], courtyards: findCourtyards(grid, occ, nbrs) };
+  const court = new Set(out.courtyards.flat());
+  for (const region of out.courtyards) { const d = dressCourtyard(grid, nbrs, region, planted); out.trees.push(...d.trees); out.gardens.push(...d.gardens); out.paths.push(...d.paths); out.features.push(...d.features); }
+  const free = (v: number) => isFreeMeadow(grid, occ, nbrs, v) && !court.has(v);
   // Homes by ground vertex (a garden belongs to a home).
   const homeAt = new Map<number, Building>();
   for (const b of buildings) if (b.kind === 'home') for (const v of b.vertices) if (occ.floors(v) > 0) homeAt.set(v, b);

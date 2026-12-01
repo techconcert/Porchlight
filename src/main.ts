@@ -154,6 +154,7 @@ view.renderer.setAnimationLoop((now) => {
   const light = view.setTime(clock.hour);
   w.town.setNight(light.home, light.shop);
   w.town.setWater(light.water);
+  props.setWater(light.water, now / 1000);
   refreshClock();
   view.controls.update();
   view.followCamera();

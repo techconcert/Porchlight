@@ -36,7 +36,7 @@ const AO_Z = 0.2;
  * River colour from its depth d (vertex colour red, 1 mid-stream, 0 at the bank): shallow warm turquoise near the stone ledge with a pale foam line
  * right at the bank, deep blue toward the middle.
  */
-const RIVER_TINT = `vec3 riverTint(vec3 w, float d) {
+export const RIVER_TINT = `vec3 riverTint(vec3 w, float d) {
   d = clamp(d, 0.0, 1.0);
   vec3 c = mix(w * vec3(1.1, 1.08, 1.0), w * vec3(0.62, 0.74, 0.86), smoothstep(0.05, 0.9, d));
   c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 0.62) * vec3(0.97, 1.0, 1.05); // softer: less saturated

@@ -44,6 +44,9 @@ Now and then a resident who is at home steps out: onto the home's terrace to wat
 ## Hub roofs
 Where a building surrounds a vertex with 4 to 6 arms the roof is chosen per hub from a hash: the classic star of radial hips, a tall bell, a lantern with a cupola, a flat courtyard roof garden with the arms pitched around it, or crossing gables (two opposite arms keep the full ridge, the rest drop to low wings). Shots: `node e2e/b26-shots.mjs` (`src/town/roofs.ts`).
 
+## Courtyards
+Open ground fully enclosed by buildings (no road, river, water or island rim touching it, at most 12 vertices) becomes a garden courtyard: stone paths, a round of flagstones on each vertex, and per vertex a tree, a home-garden plot (bed with fence, or flowers with a bench) or a few bushes; about half of them get a pond or a fountain with the river's water look. Deterministic, recomputed after every edit, so building or removing a wall adds or takes away the garden. Paths, ponds and fountains are drawn only within 34 units of the camera; trees and gardens use the usual detail rings (`src/town/courtyards.ts`). Shots: `node e2e/b23-shots.mjs`.
+
 ## Wildlife
 Calm ambient life that never blocks anything: up to 30 small birds that perch on tree tops and roof apexes, hop between them in gentle arcs, sometimes land at the water's edge to drink, scatter when something is built nearby and mostly roost at night; up to 20 ducks that paddle along rivers and lakes in small groups and now and then waddle onto a bank beside the water; up to 15 dark fish shadows that drift under the water and fade in and out. Ducks and fish exist only where there is water. Instanced (5 draw calls at most), drawn only near the camera, deterministic per map seed (`src/town/wildlife.ts`, `src/render/wildlife.ts`). Shots: `node e2e/world-shots.mjs [tree|wild|all]`.
 

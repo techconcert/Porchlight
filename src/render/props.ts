@@ -1,13 +1,16 @@
-import { AdditiveBlending, BufferGeometry, CanvasTexture, Float32BufferAttribute, InstancedMesh, MeshBasicMaterial, MeshLambertMaterial, Object3D, Points, PointsMaterial, type Scene } from 'three';
-import { PROP_RINGS } from '../config';
+import { AdditiveBlending, BufferGeometry, CanvasTexture, Color, Float32BufferAttribute, InstancedMesh, MeshBasicMaterial, MeshLambertMaterial, Object3D, Points, PointsMaterial, type Scene } from 'three';
+import { PALETTE, PROP_RINGS } from '../config';
+import { RIVER_TINT } from './town';
 import { Builder, V } from '../hero/geo';
-import { barrel, bench, crate, fence, flowers, lamp, tree, vegBed, TREE_SIZES, type TreeKind } from '../hero/props';
+import { barrel, bench, crate, fence, flowers, fountain, lamp, pathRound, pathStrip, pond, tree, vegBed, TREE_SIZES, type TreeKind } from '../hero/props';
 import type { PlacedGarden, PlacedLamp, PlacedTree, PropSet } from '../town/props';
 
 /** Tree detail rings (world units from the camera) with a little hysteresis, and the garden detail ring. Beyond the last ring a tree is the 100 triangle blob; the changes are about a pixel at the default camera. */
 const TREE_LOD = PROP_RINGS.tree, GARDEN_LOD = PROP_RINGS.garden, HYST = PROP_RINGS.hyst;
 const KINDS: TreeKind[] = ['round', 'conifer', 'blossom'];
-const TREE_CAP = 600, GARDEN_CAP = 300, LAMP_CAP = 300;
+const TREE_CAP = 600, GARDEN_CAP = 300, LAMP_CAP = 300, PATH_CAP = 400, FEATURE_CAP = 60;
+/** Courtyard paths, ponds and fountains are tiny: drawn only this close to the camera (world units); courtyard trees and gardens use the usual rings. */
+const COURT_RING = 34;
 
 /** Run `fn` with the builder's local frame rotated by yaw about y (+z stays "towards the house"). */
 function turned(b: Builder, yaw: number, fn: () => void): void {
@@ -69,6 +72,22 @@ export function createProps(scene: Scene) {
   const trees = KINDS.map((k) => [0, 1, 2].map((lod) => { const b = new Builder(); tree(b, k, 0, 0, 1, lod, 1); return mk(b.geometry(), TREE_CAP, true); }));
   // Gardens: [kind][lod]
   const gardens = [0, 1, 2].map((k) => [0, 1].map((lod) => mk(garden(k, lod, 3).main.geometry(), GARDEN_CAP, false)));
+  // Courtyards: paths, flagstone rounds, ponds and fountains (stone and water meshes; the water carries the river shader: same tint, glints and swell).
+  const stripB = new Builder(); pathStrip(stripB);
+  const roundB = new Builder(); pathRound(roundB);
+  const waterUniforms = { uWater: { value: new Color(PALETTE.water) }, uTime: { value: 0 } };
+  const waterMat = new MeshLambertMaterial({ vertexColors: true });
+  waterMat.customProgramCacheKey = () => 'pondwater';
+  waterMat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, waterUniforms);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWp = (modelMatrix * instanceMatrix * vec4(position, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + RIVER_TINT + 'varying vec3 vWp;\nuniform float uTime;\nuniform vec3 uWater;').replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.rgb = riverFx(uWater, vColor.r, vWp, uTime);');
+  };
+  const pondB = new Builder(), pondW = new Builder(), fountB = new Builder(), fountW = new Builder();
+  pond(pondB, pondW); fountain(fountB, fountW);
+  const pathStripMesh = mk(stripB.geometry(), PATH_CAP, false), pathRoundMesh = mk(roundB.geometry(), PATH_CAP, false);
+  const pondStone = mk(pondB.geometry(), FEATURE_CAP, true), pondWater = mk(pondW.geometry(), FEATURE_CAP, false, waterMat as unknown as MeshLambertMaterial);
+  const fountStone = mk(fountB.geometry(), FEATURE_CAP, true), fountWater = mk(fountW.geometry(), FEATURE_CAP, false, waterMat as unknown as MeshLambertMaterial);
   // Lamps
   const lb = new Builder(), lg = new Builder();
   lamp(lb, lg, 0, 0);
@@ -76,13 +95,13 @@ export function createProps(scene: Scene) {
   const halo = new Points(new BufferGeometry(), new PointsMaterial({ map: radial(), color: 0xffb860, size: 0.7, sizeAttenuation: true, transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false, fog: false }));
   halo.frustumCulled = false; group.add(halo);
 
-  let set_: PropSet = { trees: [], gardens: [], lamps: [] };
+  let set_: PropSet = { trees: [], gardens: [], lamps: [], paths: [], features: [], courtyards: [] };
   let treeLod = new Uint8Array(0), gardenLod = new Uint8Array(0), dirty = true, lastCam: [number, number, number] = [1e9, 0, 0];
 
   const place = (m: InstancedMesh, i: number, x: number, y: number, yaw: number, sx: number, sy = sx) => {
     o.position.set(x, 0, -y); o.rotation.set(0, yaw, 0); o.scale.set(sx, sy, sx); o.updateMatrix(); m.setMatrixAt(i, o.matrix);
   };
-  const jit = (t: PlacedTree) => { const s = TREE_SIZES[t.size]!, r = ((t.seed * 7919) % 1000) / 1000; return { yaw: r * Math.PI * 2, sx: s * (0.93 + 0.14 * ((t.seed * 31) % 100) / 100), sy: s * (0.9 + 0.2 * ((t.seed * 17) % 100) / 100) }; };
+  const jit = (t: PlacedTree) => { const s = TREE_SIZES[t.size]! * (t.scale ?? 1), r = ((t.seed * 7919) % 1000) / 1000; return { yaw: r * Math.PI * 2, sx: s * (0.93 + 0.14 * ((t.seed * 31) % 100) / 100), sy: s * (0.9 + 0.2 * ((t.seed * 17) % 100) / 100) }; };
 
   /** New prop set (after an edit): the detail levels are recomputed on the next `update`. */
   function set(p: PropSet) {
@@ -103,7 +122,7 @@ export function createProps(scene: Scene) {
     dirty = false; lastCam = [cx, cy, cz];
     const n = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], d = (x: number, y: number, hh: number) => Math.hypot(cx - x, cy - hh, cz + y);
     set_.trees.forEach((t, i) => {
-      const dist = d(t.x, t.y, 0.7 * TREE_SIZES[t.size]!), prev = treeLod[i]!;
+      const dist = d(t.x, t.y, 0.7 * TREE_SIZES[t.size]! * (t.scale ?? 1)), prev = treeLod[i]!;
       let lod = dist < TREE_LOD[0]! ? 0 : dist < TREE_LOD[1]! ? 1 : 2;
       if (prev !== 255 && lod !== prev) { const edge = TREE_LOD[Math.min(lod, prev)]!; if (Math.abs(dist - edge) < HYST) lod = prev; } // hysteresis at the ring edge
       treeLod[i] = lod;
@@ -119,7 +138,23 @@ export function createProps(scene: Scene) {
       if (c < GARDEN_CAP) place(gardens[p.kind]![lod]!, c, p.x, p.y, Math.atan2(p.dx, -p.dy), 1);
     });
     [0, 1, 2].forEach((k) => [0, 1].forEach((l) => { const m = gardens[k]![l]!; m.count = Math.min(GARDEN_CAP, g[k]![l]!); m.instanceMatrix.needsUpdate = true; }));
+    // Courtyard paths and features, only near the camera.
+    let ns = 0, nr = 0, np = 0, nf = 0;
+    for (const p of set_.paths) {
+      if (d(p.x, p.y, 0) > COURT_RING) continue;
+      if (p.len > 0) { if (ns < PATH_CAP) { o.position.set(p.x, 0, -p.y); o.rotation.set(0, p.yaw, 0); o.scale.set(p.len, 1, 1); o.updateMatrix(); pathStripMesh.setMatrixAt(ns++, o.matrix); } } else if (nr < PATH_CAP) place(pathRoundMesh, nr++, p.x, p.y, 0, 1);
+    }
+    for (const f of set_.features) {
+      if (d(f.x, f.y, 0) > COURT_RING) continue;
+      const stone = f.kind === 'pond' ? pondStone : fountStone, water = f.kind === 'pond' ? pondWater : fountWater, i = f.kind === 'pond' ? np++ : nf++;
+      if (i < FEATURE_CAP) { place(stone, i, f.x, f.y, f.seed, 1); place(water, i, f.x, f.y, f.seed, 1); }
+    }
+    pathStripMesh.count = ns; pathRoundMesh.count = nr; pondStone.count = pondWater.count = Math.min(FEATURE_CAP, np); fountStone.count = fountWater.count = Math.min(FEATURE_CAP, nf);
+    for (const m of [pathStripMesh, pathRoundMesh, pondStone, pondWater, fountStone, fountWater]) m.instanceMatrix.needsUpdate = true;
   }
+
+  /** The water of ponds and fountains follows the sea and the river: tint of the hour and time. */
+  function setWater(c: Color, seconds: number) { waterUniforms.uWater.value.copy(c); waterUniforms.uTime.value = seconds; }
 
   /** Night level 0..1: lamp glass brightens and the halos fade in. */
   function setNight(v: number) {
@@ -128,7 +163,7 @@ export function createProps(scene: Scene) {
   }
   const meshes = () => group.children.filter((c): c is InstancedMesh => (c as InstancedMesh).isInstancedMesh);
   const triangles = () => meshes().reduce((s, m) => s + (m.geometry.index ? m.geometry.index.count / 3 : 0) * m.count, 0);
-  return { set, update, setNight, triangles, group, get items() { return set_; }, dispose: () => { scene.remove(group); } };
+  return { set, update, setNight, setWater, triangles, group, get items() { return set_; }, dispose: () => { scene.remove(group); } };
 }
 export type Props = ReturnType<typeof createProps>;
 export type { PlacedGarden, PlacedLamp, PlacedTree };
