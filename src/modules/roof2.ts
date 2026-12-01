@@ -57,7 +57,7 @@ export function slabV2(K: Kit, S: RoofSurf, NF: (s: number, t: number) => NV, sl
  * `out` is the horizontal direction away from the roof.
  */
 export function rimV2(K: Kit, S: RoofSurf, NF: (s: number, t: number) => NV, slot: number, alongS: boolean, out: V3, shadeAt: (p: V3) => number, capEnd: boolean): void {
-  const ext = alongS ? S.tMax : S.sMax, edge = alongS ? S.sMax : S.tMax, nU = 6, nPhi = 5, r = RIM_R;
+  const ext = alongS ? S.tMax : S.sMax, edge = alongS ? S.sMax : S.tMax, nU = K.mid ? 2 : 6, nPhi = K.mid ? 2 : 5, r = RIM_R;
   const at = (u: number): [number, number] => (alongS ? [edge, u * ext] : [u * ext, edge]);
   const ring = (u: number, endScale = 1): { p: V3; n: V3 }[] => {
     const [s, t] = at(u), top = S.p3(s, t), nf = NF(s, t), res: { p: V3; n: V3 }[] = [];
@@ -88,7 +88,8 @@ export function rimV2(K: Kit, S: RoofSurf, NF: (s: number, t: number) => NV, slo
  * `shadeAt(i, phi)` gives the shade (the caller sets segment tone and the lit top). Normals are class 2 (like tiles).
  */
 export function rollV2(K: Kit, line: V3[], side: V3 | null, r: number, phi0: number, phi1: number, slot: number, shadeAt: (i: number, phi: number) => number, taper = false, out: V3 | null = null, lift = 0.25): void {
-  const n = line.length, nPhi = 5, up: V3 = [0, 0, 1];
+  if (K.mid && line.length > 3) line = line.filter((_, i) => i % 3 === 0 || i === line.length - 1);
+  const n = line.length, nPhi = K.mid ? 2 : 5, up: V3 = [0, 0, 1];
   let len = 0; for (let i = 1; i < n; i++) len += Math.hypot(line[i]![0] - line[i - 1]![0], line[i]![1] - line[i - 1]![1], line[i]![2] - line[i - 1]![2]);
   const blobs = Math.max(1, Math.round(len / 0.18));
   const rows = line.map((c, i) => {

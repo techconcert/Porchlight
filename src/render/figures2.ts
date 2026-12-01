@@ -1,6 +1,6 @@
 import { BufferGeometry, Color, Float32BufferAttribute, InstancedBufferAttribute, InstancedMesh, MeshLambertMaterial, Object3D, type PerspectiveCamera, type Scene } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { MAX_CARS, MAX_VISIBLE_WALKERS } from '../config';
+import { MAX_CARS, MAX_VISIBLE_WALKERS, PROP_RINGS } from '../config';
 import { Builder, col } from '../hero/geo';
 import { car, person, COATS, type CarKind, type PersonKind } from '../hero/props';
 import type { Car } from '../town/traffic';
@@ -13,8 +13,8 @@ import type { Walker } from '../town/walkers';
  */
 const MARK = col(0xff00ff);
 const SWAP = `{ float k = vColor.r; if (vColor.g < 0.01 && abs(vColor.r - vColor.b) < 0.01 && k > 0.15) vColor.rgb = aTint * k; }`;
-const RINGS_P = [6, 15], RINGS_C = [9, 22];
-const lodOf = (d: number, rings: number[]) => (d < rings[0]! ? 0 : d < rings[1]! ? 1 : 2);
+const RINGS_P = PROP_RINGS.person, RINGS_C = PROP_RINGS.car;
+const lodOf = (d: number, rings: readonly number[]) => (d < rings[0]! ? 0 : d < rings[1]! ? 1 : 2);
 
 const attr = (n: number, size: number) => { const a = new InstancedBufferAttribute(new Float32Array(n * size), size); a.setUsage(35048); return a; };
 

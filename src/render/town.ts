@@ -1,4 +1,4 @@
-import { BufferGeometry, Color, DataTexture, Float32BufferAttribute, Group, NearestFilter, RedFormat, Mesh, MeshBasicMaterial, MeshLambertMaterial, DoubleSide, type Scene } from 'three';
+import { BufferGeometry, Color, DataTexture, Float32BufferAttribute, Group, NearestFilter, RedFormat, Mesh, MeshBasicMaterial, MeshLambertMaterial, DoubleSide, Vector4, type Scene } from 'three';
 import type { Grid } from '../grid/grid';
 import type { Occupancy } from '../grid/occupancy';
 import { buildingTemplate, groundTemplate, SLOT, type Template } from '../modules/build';
@@ -6,7 +6,8 @@ import { pickGround, pickModule, type States } from '../modules/select';
 import { hash } from '../grid/rng';
 import { vertexNeighbors } from '../grid/grid';
 import { deriveBuildings, facesBuilding, type Building } from '../town/buildings';
-import { CHIMNEY_GABLE_CHANCE, CHIMNEY_HIP_CHANCE, CHUNK_SIZE, FLOOR_HEIGHT, LOD_DISTANCE, PALETTE, QUAD, ROOF_COLOURS, STYLE_V2, WALL_FAMILIES } from '../config';
+import { CHIMNEY_GABLE_CHANCE, CHIMNEY_HIP_CHANCE, CHUNK_SIZE, FLOOR_HEIGHT, LOD_DISTANCE, PALETTE, QUAD, ROOF_COLOURS, STYLE_V2, TIERS, TIER_MODE, WALL_FAMILIES } from '../config';
+import { assignTiers, NearMesh, QATTRS, vertsOf, type QGeo } from './tiers';
 import { assignColours, type BuildingInfo, type Colours } from '../town/palette';
 import { districtOf, shingleOfDistrict } from '../town/district';
 import { meadowColor, rimTone } from './meadow';
@@ -16,7 +17,7 @@ import { angularRing, makeRoofs, type Roofs } from '../town/roofs';
 /** `bid`: building id of the cell (index into the home-occupied texture). */
 interface Geo { pos: number[]; nor: number[]; col: number[]; lit: number[]; bid: number[]; sm: number[] }
 const newGeo = (): Geo => ({ pos: [], nor: [], col: [], lit: [], bid: [], sm: [] });
-interface Chunk { quads: number[]; mesh: Mesh | null; lod: Mesh | null; dirty: boolean; far: boolean }
+interface Chunk { quads: number[]; mesh: Mesh | null; lod: Mesh | null; dirty: boolean; far: boolean; /** STYLE_V2: the far copy (ground and tier 2) must be re-merged. */ merge?: boolean }
 interface Anim { mesh: Mesh; t0: number; dur: number; add: boolean; cells: number[] }
 
 const rgb = (hex: number) => new Color(hex).toArray() as [number, number, number];
@@ -91,12 +92,60 @@ export class Town {
   private garageHomes = new Set<number>();
   /** Lambert in both looks: MeshStandardMaterial (roughness 0.85) cost 0.7 ms more per frame at the street camera (docs/status/rollout-s1.md) for no visible gain on matte vertex-coloured plaster. */
   private readonly material = new MeshLambertMaterial({ vertexColors: true });
-  private readonly glow = { uHome: { value: 0 }, uShop: { value: 0 }, uGlow: { value: new Color(PALETTE.lamp).multiplyScalar(STYLE_V2 ? 1.5 : 1) }, uOcc: { value: null as unknown as DataTexture }, uOccN: { value: 1 }, uTime: { value: 0 }, uWater: { value: new Color(PALETTE.water) } };
+  private readonly glow = { uHome: { value: 0 }, uShop: { value: 0 }, uGlow: { value: new Color(PALETTE.lamp).multiplyScalar(STYLE_V2 ? 1.5 : 1) }, uOcc: { value: null as unknown as DataTexture }, uOccN: { value: 1 }, uTier: { value: null as unknown as DataTexture }, uTierN: { value: 1 }, uTime: { value: 0 }, uWater: { value: new Color(PALETTE.water) } };
   private readonly occTex: DataTexture;
   /** STYLE_V2 contact shadows: one soft dark ring on the grass around every building footprint (alpha vertex colours, one draw call). */
   private contact: Mesh | null = null;
   private contactDirty = false;
   private readonly contactMat = new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+
+  // ---- STYLE_V2 distance tiers (see tiers.ts) ----
+  /** Per quad column: tier shown, tier wanted (by distance), building cells (0 = ground only), and the bits of the near geometries that went stale (still shown until rebuilt). */
+  private qTier = new Uint8Array(0);
+  private qWant: Uint8Array = new Uint8Array(0);
+  private qCells = new Uint8Array(0);
+  private qStale = new Uint8Array(0);
+  /** Quad centre (world x, z) and half height of its tallest column. */
+  private qPos = new Float32Array(0);
+  private qHalf = new Float32Array(0);
+  private qDirty = new Set<number>();
+  /** Quads of an edit: their mid build is made in the frame after the click, whatever the budget. */
+  private syncQ = new Set<number>();
+  private qGround: (QGeo | undefined)[] = [];
+  /** Building geometry per tier and quad: tier 2 always, tiers 0 and 1 while the column is near. */
+  private qGeo: (QGeo | undefined)[][] = [[], [], []];
+  private near!: [NearMesh, NearMesh];
+  private tierData: Uint8Array<ArrayBuffer> = new Uint8Array(0);
+  private tierTex!: DataTexture;
+  private tints!: { value: Vector4 }[];
+  private pinned: number | null = null;
+  private assignCam = { x: 1e9, y: 0, z: 0 };
+  private assignDirty = true;
+  private nearDirty = false;
+  private nearAge = 0;
+  /** Idle build budget per frame in ms (tier 1 and 0 geometry of quads that moved into a ring). */
+  budgetMs = TIERS.budgetMs;
+
+  /**
+   * Lit windows: emissive Lamp Glow on glass whose per-window threshold is below the current level, and the river tint. `clip` (STYLE_V2 far copy) is the tier threshold
+   * above which a column is not drawn: its triangles are collapsed in the vertex shader (tier texture, indexed by the `tq` attribute), so no fragment ever discards.
+   * `tint` (debug) replaces the colour by (rgb, mix amount).
+   */
+  private patch(m: MeshLambertMaterial, clip: number | null, tint: { value: Vector4 } | null): void {
+    m.customProgramCacheKey = () => `town${clip ?? 'x'}${tint ? 't' : ''}`;
+    m.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, this.glow);
+      if (tint) sh.uniforms.uTint = tint;
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute float lit;\nattribute float bid;\nvarying float vLit;\nvarying float vBid;\nvarying vec3 vWp;\n' + (clip === null ? '' : 'attribute float tq;\nuniform sampler2D uTier;\nuniform float uTierN;\n'))
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLit = lit;\nvBid = bid;\nvWp = (modelMatrix * vec4(position, 1.0)).xyz;');
+      if (clip !== null) sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>\nif (texture2D(uTier, vec2((floor(tq + 0.5) + 0.5) / uTierN, 0.5)).r > ${clip.toFixed(2)}) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);`);
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\n' + RIVER_TINT + 'varying float vLit;\nvarying float vBid;\nuniform sampler2D uOcc;\nuniform float uOccN;\nuniform float uHome;\nuniform float uShop;\nuniform vec3 uGlow;\nvarying vec3 vWp;\nuniform float uTime;\nuniform vec3 uWater;' + (tint ? '\nuniform vec4 uTint;' : ''))
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat kLit = abs(vLit);\nfloat occ = vLit < 0.0 ? 1.0 : texture2D(uOcc, vec2((floor(vBid + 0.5) + 0.5) / uOccN, 0.5)).r;\ntotalEmissiveRadiance += (vLit == 0.0 || vLit > 50.0) ? vec3(0.0) : uGlow * occ * smoothstep(kLit - 0.08, kLit, vLit < 0.0 ? uShop : uHome);')
+        .replace('#include <opaque_fragment>', '#include <opaque_fragment>\nif (vLit > 50.0) { float wv = sin(vWp.x * 4.0 + uTime * 0.9) + sin(vWp.z * 3.3 - uTime * 0.7) + sin((vWp.x - vWp.z) * 6.5 + uTime * 1.3); gl_FragColor.rgb = ' + (STYLE_V2 ? 'riverTint(uWater, vColor.r) * (1.0 + 0.03 * wv)' : 'uWater * (1.0 + 0.022 * wv)') + '; }' + (tint ? '\ngl_FragColor.rgb = mix(gl_FragColor.rgb, uTint.rgb, uTint.a);' : ''));
+    };
+  }
 
   constructor(private readonly grid: Grid, private readonly occ: Occupancy, scene: Scene) {
     scene.add(this.group);
@@ -106,17 +155,7 @@ export class Town {
     this.occTex.needsUpdate = true;
     this.glow.uOcc.value = this.occTex;
     this.glow.uOccN.value = grid.vertexCount * occ.maxFloors;
-    // Lit windows: emissive Lamp Glow on glass whose per-window threshold is below the current level.
-    this.material.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, this.glow);
-      sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute float lit;\nattribute float bid;\nvarying float vLit;\nvarying float vBid;\nvarying vec3 vWp;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLit = lit;\nvBid = bid;\nvWp = (modelMatrix * vec4(position, 1.0)).xyz;');
-      sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\n' + RIVER_TINT + 'varying float vLit;\nvarying float vBid;\nuniform sampler2D uOcc;\nuniform float uOccN;\nuniform float uHome;\nuniform float uShop;\nuniform vec3 uGlow;\nvarying vec3 vWp;\nuniform float uTime;\nuniform vec3 uWater;')
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat kLit = abs(vLit);\nfloat occ = vLit < 0.0 ? 1.0 : texture2D(uOcc, vec2((floor(vBid + 0.5) + 0.5) / uOccN, 0.5)).r;\ntotalEmissiveRadiance += (vLit == 0.0 || vLit > 50.0) ? vec3(0.0) : uGlow * occ * smoothstep(kLit - 0.08, kLit, vLit < 0.0 ? uShop : uHome);')
-        .replace('#include <opaque_fragment>', '#include <opaque_fragment>\nif (vLit > 50.0) { float wv = sin(vWp.x * 4.0 + uTime * 0.9) + sin(vWp.z * 3.3 - uTime * 0.7) + sin((vWp.x - vWp.z) * 6.5 + uTime * 1.3); gl_FragColor.rgb = ' + (STYLE_V2 ? 'riverTint(uWater, vColor.r) * (1.0 + 0.03 * wv)' : 'uWater * (1.0 + 0.022 * wv)') + '; }');
-    };
+    this.patch(this.material, null, null);
     this.slots = occ.maxFloors + 2; // ground slot + levels 0..maxFloors (top level is the roof)
     const byKey = new Map<string, Chunk>();
     this.chunkOf = new Array<number>(grid.quadCount);
@@ -143,6 +182,7 @@ export class Town {
     this.shopCell = new Uint8Array(grid.vertexCount * occ.maxFloors);
     this.unit = new Int32Array(grid.vertexCount * occ.maxFloors).fill(-1);
     this.comp = new Int32Array(grid.vertexCount).fill(-1);
+    if (STYLE_V2) this.initTiers();
   }
 
   /** Roof plan (kinds, terraces) for tests and the browser scripts. */
@@ -172,6 +212,7 @@ export class Town {
 
   private markDirty(q: number): void {
     this.chunks[this.chunkOf[q]!]!.dirty = true;
+    if (STYLE_V2) this.qDirty.add(q);
   }
 
   /**
@@ -354,7 +395,8 @@ export class Town {
   }
 
   /** Append the geometry of one cell. Returns false if the cell is empty. */
-  private appendCell(q: number, slot: number, g: Geo, lod = false): boolean {
+  /** `tier`: 0 full detail, 1 mid, 2 far (the light copy). */
+  private appendCell(q: number, slot: number, g: Geo, tier = 0): boolean {
     const st = this.states(q, slot);
     if (!(st[0] | st[1] | st[2] | st[3])) return false;
     const pick = slot === 0 ? pickGround(st) : pickModule(st);
@@ -427,8 +469,8 @@ export class Town {
       const towerWalls = vid.reduce((m, v, k) => m | (pick.canon[k] === 2 && this.roofs_.roof(v).kind === 'cone' ? 1 << k : 0), 0);
       if (chimney >= 0 && chimMode === 1) { const pv = this.roofs_.roof(vid[chimney]!).party; chimSide = pv.includes(vid[(chimney + 1) % 4]!) ? 0 : 1; }
       if (chimney >= 0 && chimMode === 2) chimSide = (gable >> chimney) & 1 ? 0 : 1;
-      key = `b${pick.kind}:${variant}:${doorArm}:${garageArm}:${blind}:${chimney}:${ground ? 1 : 0}:${work}:${seed}:${gable}:${terr}:${valley}:${shoulder}:${tower}:${finial}:${bands}:${towerWalls}:${chimMode}:${chimSide}:${rise.join(',')}:${shingle.join('')}:${prof}:${half}:${wide}:${cupola}:${dormerP}:${porch ? 1 : 0}:${gw}:${lod ? 1 : 0}`;
-      make = () => buildingTemplate(pick.canon, variant, { doorArm, garageArm, blind, chimney, ground, work, seed, gable, terr, valley, shoulder, tower, finial, bands, towerWalls, chimMode, chimSide, rise, shingle, lod, prof, half, wide, cupola, dormerP, porch, gw });
+      key = `b${pick.kind}:${variant}:${doorArm}:${garageArm}:${blind}:${chimney}:${ground ? 1 : 0}:${work}:${seed}:${gable}:${terr}:${valley}:${shoulder}:${tower}:${finial}:${bands}:${towerWalls}:${chimMode}:${chimSide}:${rise.join(',')}:${shingle.join('')}:${prof}:${half}:${wide}:${cupola}:${dormerP}:${porch ? 1 : 0}:${gw}:${tier}`;
+      make = () => buildingTemplate(pick.canon, variant, { doorArm, garageArm, blind, chimney, ground, work, seed, gable, terr, valley, shoulder, tower, finial, bands, towerWalls, chimMode, chimSide, rise, shingle, lod: tier === 2, mid: tier === 1, prof, half, wide, cupola, dormerP, porch, gw });
     }
     let tpl = this.cache.get(key);
     if (!tpl) {
@@ -564,7 +606,7 @@ export class Town {
       for (let s = 0; s <= maxH + 1; s++) {
         if (this.excluded.has(q * this.slots + s)) continue;
         this.appendCell(q, s, g);
-        this.appendCell(q, s, gl, true);
+        this.appendCell(q, s, gl, 2);
       }
     }
     for (const m of [c.mesh, c.lod]) if (m) { this.group.remove(m); m.geometry.dispose(); }
@@ -626,10 +668,204 @@ export class Town {
     c.lod.visible = c.far;
   }
 
+  // ---- STYLE_V2 distance tiers ----
+
+  private initTiers(): void {
+    const { grid } = this, Q = grid.quadCount, P = grid.positions;
+    this.qTier = new Uint8Array(Q).fill(2); this.qWant = new Uint8Array(Q).fill(2); this.qCells = new Uint8Array(Q); this.qStale = new Uint8Array(Q);
+    this.qPos = new Float32Array(Q * 2); this.qHalf = new Float32Array(Q);
+    for (let q = 0; q < Q; q++) for (let k = 0; k < 4; k++) { this.qPos[q * 2]! += P[grid.quads[q * 4 + k]! * 2]! / 4; this.qPos[q * 2 + 1]! -= P[grid.quads[q * 4 + k]! * 2 + 1]! / 4; }
+    this.tierData = new Uint8Array(Q + 1); // the last entry (always 0) belongs to the ground slot
+    this.tierTex = new DataTexture(this.tierData, Q + 1, 1, RedFormat);
+    this.tierTex.unpackAlignment = 1;
+    this.tierTex.minFilter = this.tierTex.magFilter = NearestFilter;
+    this.tierTex.needsUpdate = true;
+    this.glow.uTier.value = this.tierTex;
+    this.glow.uTierN.value = Q + 1;
+    this.tints = [0, 1, 2].map(() => ({ value: new Vector4(0, 0, 0, 0) }));
+    const tex = TIER_MODE === 'texture', mat = (clip: number | null, tint: { value: Vector4 }) => { const m = new MeshLambertMaterial({ vertexColors: true }); this.patch(m, clip, tint); return m; };
+    const m0 = mat(null, this.tints[0]!), m1 = mat(null, this.tints[1]!);
+    this.chunkMat = mat(tex ? 0.25 : null, this.tints[2]!);
+    // Shadows come from the far copy (cheapest geometry, a whole silhouette) everywhere; only in chunk mode, where a finer chunk hides its far copy, do the near meshes cast.
+    this.near = [new NearMesh(m0, !tex), new NearMesh(m1, !tex)];
+    this.group.add(this.near[0].mesh, this.near[1].mesh);
+  }
+  private chunkMat!: MeshLambertMaterial;
+
+  private toQ(g: Geo): QGeo {
+    return { pos: Float32Array.from(g.pos), nor: Float32Array.from(g.nor), col: Float32Array.from(g.col), lit: Float32Array.from(g.lit), bid: Float32Array.from(g.bid), sm: Float32Array.from(g.sm) };
+  }
+
+  /** Geometry of quad column q: its ground slot (`ground`) or its building cells at `tier`. Cells that are animating are left out. */
+  private buildQuad(q: number, tier: number, ground = false): QGeo {
+    const g = newGeo();
+    let maxH = 0, any = false;
+    if (ground) this.onHole?.(q, !this.excluded.has(q * this.slots) && [0, 1, 2, 3].some((k) => this.occ.hasRiver(this.grid.quads[q * 4 + k]!)));
+    for (let k = 0; k < 4; k++) {
+      const v = this.grid.quads[q * 4 + k]!;
+      maxH = Math.max(maxH, this.occ.floors(v));
+      any ||= this.occ.ground(v) !== 0;
+    }
+    if (any) for (let s = ground ? 0 : 1; s <= (ground ? 0 : maxH + 1); s++) if (!this.excluded.has(q * this.slots + s)) this.appendCell(q, s, g, tier);
+    return this.toQ(g);
+  }
+
+  /** (Re)build what quad q shows at tier 2 (ground and far buildings, cheap) and flag its near geometry stale. */
+  private computeQuad(q: number): void {
+    const { grid, occ } = this;
+    let maxH = 0;
+    for (let k = 0; k < 4; k++) maxH = Math.max(maxH, occ.floors(grid.quads[q * 4 + k]!));
+    let cells = 0;
+    for (let s = 1; s <= maxH + 1; s++) if (this.states(q, s).some((x) => x !== 0)) cells++;
+    this.qCells[q] = cells; this.qHalf[q] = 0.5 * (maxH + 1) * FLOOR_HEIGHT;
+    this.qGround[q] = this.buildQuad(q, 2, true);
+    this.qGeo[2]![q] = this.buildQuad(q, 2);
+    for (const t of [0, 1]) if (this.qGeo[t]![q]) this.qStale[q]! |= 1 << t;
+    this.chunks[this.chunkOf[q]!]!.merge = true;
+  }
+
+  private processDirty(): void {
+    for (const q of this.qDirty) this.computeQuad(q);
+    this.qDirty.clear();
+    this.assignDirty = this.nearDirty = true;
+  }
+
+  /** Far copy of a chunk: ground and tier 2 of its quads in one mesh; `tq` (quad id) lets the tier texture clip the columns shown at a finer tier. */
+  private mergeFar(c: Chunk): void {
+    c.merge = false;
+    const parts: QGeo[] = [], ids: number[] = [], Q = this.grid.quadCount;
+    for (const q of c.quads) { if (!this.qGround[q]) this.computeQuad(q); parts.push(this.qGround[q]!, this.qGeo[2]![q]!); ids.push(Q, q); }
+    if (c.lod) { this.group.remove(c.lod); c.lod.geometry.dispose(); }
+    const geo = new BufferGeometry();
+    let n = 0;
+    for (const p of parts) n += vertsOf(p);
+    for (const [name, key, size] of QATTRS) {
+      const arr = new Float32Array(n * size);
+      let o = 0;
+      for (const p of parts) { arr.set(p[key], o); o += p[key].length; }
+      geo.setAttribute(name, new Float32BufferAttribute(arr, size));
+    }
+    if (TIER_MODE === 'texture') {
+      const tq = new Float32Array(n);
+      let o = 0;
+      parts.forEach((p, i) => { tq.fill(ids[i]!, o, o + vertsOf(p)); o += vertsOf(p); });
+      geo.setAttribute('tq', new Float32BufferAttribute(tq, 1));
+    }
+    geo.computeBoundingSphere();
+    c.lod = n ? new Mesh(geo, this.chunkMat) : null;
+    if (c.lod) {
+      c.lod.castShadow = c.lod.receiveShadow = true;
+      this.group.add(c.lod);
+    } else geo.dispose();
+  }
+
+  /** Tier wanted per quad from the camera (or the pinned tier). */
+  private assign(): void {
+    const { qPos, qHalf, qCells, camera: c } = this, Q = qCells.length, dist = new Float32Array(Q);
+    this.assignCam = { ...c }; this.assignDirty = false;
+    if (this.pinned !== null) { for (let q = 0; q < Q; q++) this.qWant[q] = qCells[q]! > 0 ? this.pinned : 2; return; }
+    for (let q = 0; q < Q; q++) dist[q] = Math.hypot(qPos[q * 2]! - c.x, qHalf[q]! - c.y, qPos[q * 2 + 1]! - c.z);
+    this.qWant = assignTiers(dist, qCells, this.qWant, TIERS);
+    this.dist = dist;
+  }
+  private dist = new Float32Array(0);
+
+  private fresh(t: number, q: number): boolean {
+    return !!this.qGeo[t]![q] && !((this.qStale[q]! >> t) & 1);
+  }
+
+  /** Bring quad q's shown tier to the wanted one, building what is missing. Returns true if it built geometry. */
+  private settle(q: number): boolean {
+    const w = this.qWant[q]!, cur = this.qTier[q]!;
+    const show = (t: number) => { this.nearDirty = true; this.qTier[q] = t; };
+    if (w === 2) {
+      if (cur !== 2) show(2);
+      this.qGeo[0]![q] = this.qGeo[1]![q] = undefined; this.qStale[q] = 0;
+      return false;
+    }
+    if (w === 1) {
+      if (this.fresh(1, q)) { if (cur !== 1) show(1); this.qGeo[0]![q] = undefined; this.qStale[q]! &= ~1; return false; }
+      this.qGeo[1]![q] = this.buildQuad(q, 1); this.qStale[q]! &= ~2; show(1); this.qGeo[0]![q] = undefined; this.qStale[q]! &= ~1;
+      return true;
+    }
+    if (this.fresh(0, q)) { if (cur !== 0) show(0); return false; }
+    if (cur === 2 && !this.qGeo[1]![q]) { this.qGeo[1]![q] = this.buildQuad(q, 1); this.qStale[q]! &= ~2; show(1); return true; } // pop in at tier 1, refine below
+    this.qGeo[0]![q] = this.buildQuad(q, 0); this.qStale[q]! &= ~1; show(0);
+    return true;
+  }
+
+  /** The near meshes and the tier texture from the shown tiers (and, in chunk mode, which far copies stay hidden). */
+  private applyTiers(): void {
+    const Q = this.qTier.length, p0: QGeo[] = [], p1: QGeo[] = [];
+    for (let q = 0; q < Q; q++) {
+      const t = this.qTier[q]!;
+      this.tierData[q] = t === 0 ? 255 : t === 1 ? 128 : 0;
+      if (t === 0) p0.push(this.qGeo[0]![q]!); else if (t === 1) p1.push(this.qGeo[1]![q]!);
+    }
+    if (TIER_MODE === 'chunk') {
+      for (const c of this.chunks) {
+        const hide = c.quads.some((q) => this.qTier[q]! < 2);
+        if (c.lod) c.lod.visible = !hide;
+        if (hide) for (const q of c.quads) { p1.push(this.qGround[q]!); if (this.qTier[q] === 2) p1.push(this.qGeo[2]![q]!); }
+      }
+    }
+    this.near[0].set(p0); this.near[1].set(p1);
+    this.tierTex.needsUpdate = true;
+    this.nearDirty = false; this.nearAge = 0;
+  }
+
+  /** Per frame (STYLE_V2): rebuild dirty quads at tier 2, assign tiers from the camera, build near geometry nearest first within the budget, then publish. */
+  private updateTiers(): void {
+    if (this.qDirty.size) this.processDirty();
+    for (const ch of this.chunks) if (ch.merge) { this.mergeFar(ch); this.nearDirty = this.assignDirty = true; } // also computes quads nobody marked yet
+    const c = this.camera;
+    if (this.assignDirty || Math.hypot(c.x - this.assignCam.x, c.y - this.assignCam.y, c.z - this.assignCam.z) > 0.25) this.assign();
+    const t0 = performance.now(), Q = this.qTier.length;
+    const urgent = this.syncQ.size > 0;
+    for (const q of this.syncQ) if (this.qWant[q]! < 2 && this.qCells[q]! > 0) { this.qGeo[1]![q] = this.buildQuad(q, 1); this.qStale[q]! &= ~2; this.qTier[q] = 1; this.nearDirty = true; if (this.qWant[q] === 1) { this.qGeo[0]![q] = undefined; this.qStale[q]! &= ~1; } }
+    this.syncQ.clear();
+    // Work list: columns whose shown tier or geometry is not what is wanted, nearest first.
+    const todo: number[] = [];
+    for (let q = 0; q < Q; q++) {
+      const w = this.qWant[q]!;
+      if (this.qTier[q] !== w || (w < 2 && !this.fresh(w, q)) || (w === 2 && (this.qGeo[0]![q] || this.qGeo[1]![q]))) todo.push(q);
+    }
+    if (todo.length) {
+      if (this.dist.length === Q) todo.sort((a, b) => this.dist[a]! - this.dist[b]!);
+      for (const q of todo) {
+        if (this.settle(q) && performance.now() - t0 > this.budgetMs) break;
+      }
+    }
+    // Publish at most every 4th frame (copying the merged buffers is the cost), at once after an edit.
+    if (this.nearDirty && (urgent || ++this.nearAge >= 4)) this.applyTiers();
+  }
+
+  /** Pin every built column to one tier (tests and shots), or null to follow the camera. */
+  pinTier(t: number | null): void { this.pinned = t; this.assignDirty = true; }
+
+  /** Build everything pending and publish (tests and shots; no budget). */
+  flush(): void {
+    const b = this.budgetMs;
+    this.budgetMs = Infinity;
+    for (let i = 0; i < 4; i++) { this.nearAge = 4; this.updateTiers(); }
+    this.budgetMs = b;
+    this.applyTiers();
+  }
+
+  /** Tier of each quad column shown now and wanted (debug and tests). */
+  get tiers(): { shown: Uint8Array; want: Uint8Array } { return { shown: this.qTier, want: this.qWant }; }
+
+  /** Colour the town by tier: 0 red, 1 yellow, 2 blue (flat tint over the shading). */
+  tierDebug(on: boolean): void {
+    const cols = [[1, 0.2, 0.15], [1, 0.85, 0.15], [0.25, 0.5, 1]];
+    this.tints.forEach((t, i) => t.value.set(cols[i]![0]!, cols[i]![1]!, cols[i]![2]!, on ? 0.55 : 0));
+  }
+
   /** Mark everything for rebuild (after bulk changes to occupancy). */
   rebuildAll(): void {
     this.refreshBuildings();
     for (const c of this.chunks) c.dirty = true;
+    if (STYLE_V2) for (let q = 0; q < this.grid.quadCount; q++) this.qDirty.add(q);
   }
 
   /**
@@ -640,7 +876,8 @@ export class Town {
     const qs = this.grid.vertexQuads[v]!;
     this.finishAnims(qs);
     const before = qs.map((q) => this.codes(q));
-    const oldCells = mode === 'remove' ? qs.map((q) => Array.from({ length: this.slots }, (_, s) => { const g = newGeo(); return this.appendCell(q, s, g) ? g : null; })) : null;
+    const animTier = STYLE_V2 ? 1 : 0; // the pop animation shows the mid build: cheap enough to make on the click
+    const oldCells = mode === 'remove' ? qs.map((q) => Array.from({ length: this.slots }, (_, s) => { const g = newGeo(); return this.appendCell(q, s, g, animTier) ? g : null; })) : null;
     if (!mutate()) return false;
     this.refreshBuildings();
     // Walls facing the edited vertex across one cell gain or lose windows: rebuild the quads around its neighbours too.
@@ -656,12 +893,13 @@ export class Town {
     let lowest = this.slots;
     qs.forEach((q, i) => {
       const after = this.codes(q);
-      this.chunks[this.chunkOf[q]!]!.dirty = true;
+      this.markDirty(q);
+      if (STYLE_V2) this.syncQ.add(q);
       for (let s = 0; s < this.slots; s++) {
         if (after[s] === before[i]![s]) continue;
         cells.push(q * this.slots + s);
         lowest = Math.min(lowest, s);
-        if (mode === 'add') this.appendCell(q, s, anim);
+        if (mode === 'add') this.appendCell(q, s, anim, animTier);
         else {
           const og = oldCells![i]![s];
           if (og) { anim.pos.push(...og.pos); anim.nor.push(...og.nor); anim.col.push(...og.col); anim.lit.push(...og.lit); anim.bid.push(...og.bid); anim.sm.push(...og.sm); }
@@ -692,7 +930,9 @@ export class Town {
     a.mesh.geometry.dispose();
     for (const k of a.cells) {
       this.excluded.delete(k);
-      this.chunks[this.chunkOf[Math.floor(k / this.slots)]!]!.dirty = true;
+      const q = Math.floor(k / this.slots);
+      this.markDirty(q);
+      if (STYLE_V2) this.syncQ.add(q); // the finished animation hands over to the mid build in the same frame
     }
   }
 
@@ -700,6 +940,7 @@ export class Town {
   dispose(): void {
     while (this.anims.length) this.endAnim(this.anims.length - 1);
     for (const c of this.chunks) for (const m of [c.mesh, c.lod]) if (m) m.geometry.dispose();
+    if (STYLE_V2) { for (const n of this.near) n.dispose(); this.tierTex.dispose(); this.chunkMat.dispose(); }
     this.group.removeFromParent();
     this.group.clear();
     this.contact?.geometry.dispose();
@@ -718,6 +959,7 @@ export class Town {
       if (t >= 1) this.endAnim(i);
       else a.mesh.scale.setScalar(Math.max(0.001, a.add ? easeOutBack(t) : 1 - t * t));
     }
+    if (STYLE_V2) return this.updateTiers();
     for (const c of this.chunks) {
       if (c.dirty) this.rebuild(c);
       else this.applyLod(c);

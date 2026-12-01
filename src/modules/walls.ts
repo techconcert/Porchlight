@@ -32,8 +32,9 @@ interface Op { a1: number; a2: number; z0: number; z1: number }
 export function dome(K: Kit, centre: V3, T: V3, N: V3, ra: number, rz: number, h: number, id: number, tone = 1, slot: number = SLOT.STONE): void {
   const ring: V3[] = [], sh: number[] = [], rad: V3[] = [];
   const ang0 = (rnd(id, 1) - 0.5) * 0.4;
-  for (let i = 0; i < 8; i++) {
-    const th = ang0 + (i * Math.PI) / 4, r8 = 0.9 + 0.08 * rnd(id, 10 + i);
+  const ns = K.mid ? 5 : 8;
+  for (let i = 0; i < ns; i++) {
+    const th = ang0 + (i * 2 * Math.PI) / ns, r8 = 0.9 + 0.08 * rnd(id, 10 + i);
     const x = Math.cos(th) * ra * r8, y = Math.sin(th) * rz * r8;
     ring.push([centre[0] + T[0] * x, centre[1] + T[1] * x, centre[2] + y]);
     rad.push([T[0] * Math.cos(th), T[1] * Math.cos(th), Math.sin(th)]);
@@ -43,7 +44,7 @@ export function dome(K: Kit, centre: V3, T: V3, N: V3, ra: number, rz: number, h
   if (!STYLE_V2) return K.fan(ring, apex, slot, N, sh, (1.0 + 0.16 * rnd(id, 2)) * tone);
   // STYLE_V2: a smooth pillow (normals tilt outward towards the rim, straight out at the apex).
   const a1 = (1.0 + 0.16 * rnd(id, 2)) * tone, nr = ring.map((_, i): NV => norm([N[0] + 0.8 * rad[i]![0], N[1] + 0.8 * rad[i]![1], N[2] + 0.8 * rad[i]![2]]));
-  for (let i = 0; i < 8; i++) K.tri(ring[i]!, ring[(i + 1) % 8]!, apex, slot, N, sh[i]!, sh[(i + 1) % 8]!, a1, [nr[i]!, nr[(i + 1) % 8]!, N as NV]);
+  for (let i = 0; i < ns; i++) K.tri(ring[i]!, ring[(i + 1) % ns]!, apex, slot, N, sh[i]!, sh[(i + 1) % ns]!, a1, [nr[i]!, nr[(i + 1) % ns]!, N as NV]);
 }
 
 export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; variant: number; kind: Opening; ground: boolean; shop: boolean; lod: boolean; seed: number; post: CornerPost; flush?: boolean; band?: boolean; porch?: boolean; /** Tower wall: window columns per face (stage 5 places them; 0 = not a tower). */ cols?: number }): void {
@@ -73,7 +74,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
   const shAt = (z: number) => 0.97 - (z > FH - 0.14 ? 0.14 * ((z - (FH - 0.14)) / 0.14) ** 2 : 0);
   /** Plaster over (a0..a1, z0..z1): a grid following the swollen wall (rows at most 0.25 m apart), smooth normals, baked occlusion under the eave and the head beam. */
   const plaster = (a0: number, a1: number, z0: number, z1: number) => {
-    const nu = Math.ceil((a1 - a0) / 0.25), nv = Math.ceil((z1 - z0) / 0.15);
+    const nu = Math.ceil((a1 - a0) / (K.mid ? 0.5 : 0.25)), nv = Math.ceil((z1 - z0) / (K.mid ? 0.45 : 0.15));
     for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
       const sa = a0 + ((a1 - a0) * i) / nu, sb = a0 + ((a1 - a0) * (i + 1)) / nu, za = z0 + ((z1 - z0) * j) / nv, zb2 = z0 + ((z1 - z0) * (j + 1)) / nv;
       K.quad(Pt(sa, 0, za), Pt(sb, 0, za), Pt(sb, 0, zb2), Pt(sa, 0, zb2), slot, N3, [shAt(za), shAt(za), shAt(zb2), shAt(zb2)], [wn(sa, za), wn(sb, za), wn(sb, zb2), wn(sa, zb2)]);
@@ -134,7 +135,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
       K.quad(Pt(x0, PO, 0), Pt(x1, PO, 0), Pt(x1, PO, PL), Pt(x0, PO, PL), SLOT.STONE, N3, [0.5, 0.5, 0.7, 0.7]);
       K.quad(Pt(x0, 0, PL), Pt(x1, 0, PL), Pt(x1, PO, PL), Pt(x0, PO, PL), SLOT.STONE, UP, [1, 1, 1.05, 1.05]);
     }
-    if (lod) {
+    if (lod || K.mid) {
       // Light copy: the plinth as a band of differently toned stones.
       for (const [x0, x1] of spans) {
         const n = Math.max(1, Math.ceil((x1 - x0) / 0.2));
@@ -258,9 +259,11 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
         // Mullions (a vertical bar per ~0.14 m, one transom).
         const nm = Math.max(1, Math.round((a2 - a1) / (shopWin ? 0.13 : 0.17)) - 1), mr = shopWin ? 0.011 : 0.009;
         if (v2) {
-          for (let i = 1; i <= nm; i++) { const x = a1 + ((a2 - a1) * i) / (nm + 1); swp(ln(x, -DEP + 0.002, z0 + FB, x, z1 - FB, 2), mr, tb); }
-          const zm = shopWin ? z0 + (z1 - z0) * 0.64 : (z0 + z1) / 2;
-          swp(ln(a1 + FB, -DEP + 0.002, zm, a2 - FB, zm, 4), mr, tb);
+          if (!K.mid) { // tier 1 has no mullions
+            for (let i = 1; i <= nm; i++) { const x = a1 + ((a2 - a1) * i) / (nm + 1); swp(ln(x, -DEP + 0.002, z0 + FB, x, z1 - FB, 2), mr, tb); }
+            const zm = shopWin ? z0 + (z1 - z0) * 0.64 : (z0 + z1) / 2;
+            swp(ln(a1 + FB, -DEP + 0.002, zm, a2 - FB, zm, 4), mr, tb);
+          }
         } else {
           for (let i = 1; i <= nm; i++) { const x = a1 + ((a2 - a1) * i) / (nm + 1); K.beam(Pt(x, -DEP, z0 + FB), Pt(x, -DEP, z1 - FB), N3, 0.016, 0.014, tb); }
           K.beam(Pt(a1 + FB, -DEP, (z0 + z1) / 2), Pt(a2 - FB, -DEP, (z0 + z1) / 2), N3, 0.016, 0.014, tb);
@@ -311,7 +314,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
     if (v2) swp(ln(0, 0, hz, LM, hz, 6), 0.027, tb);
     else K.beam(Pt(0, 0, hz), Pt(LM, 0, hz), N3, HEAD_H, BEAM_D, tb);
     const wide = op && (kind === 'garage' || (shop && ground && kind === 'window'));
-    if (flush && !wide && r(1) < 0.6) {
+    if (flush && !wide && r(1) < 0.6 && !K.mid) {
       const bh = 0.17, zt = FH - HEAD_H;
       if (v2) swp([Pt(0.062, 0, zt - bh - 0.03), Pt(0.062 + bh, 0, zt - 0.03)], 0.017, tb);
       else K.beam(Pt(0.062, 0, zt - bh), Pt(0.062 + bh, 0, zt), N3, 0.032, 0.02, tb);
@@ -324,7 +327,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
     // Half post at the middle of the wall edge: the neighbouring cell's arm builds the mirrored half, so a straight wall carries a post every arm length.
     edgePostV2(K, Pt, N3, U3, LM, zb, FH - 0.03, 0.04, 0.034);
     const wide = op && (kind === 'garage' || (shop && ground && kind === 'window'));
-    if (!wide && r(7) < 0.55) { const bh = 0.17, zt = FH - HEAD_H; swp([Pt(LM - 0.058, 0, zt - bh - 0.03), Pt(LM - 0.058 - bh, 0, zt - 0.03)], 0.017, tb); }
+    if (!wide && r(7) < 0.55 && !K.mid) { const bh = 0.17, zt = FH - HEAD_H; swp([Pt(LM - 0.058, 0, zt - bh - 0.03), Pt(LM - 0.058 - bh, 0, zt - 0.03)], 0.017, tb); }
   }
   if (post === 'full') {
     // One corner post (and corner stone) at the cell centre, chamfered all round.
@@ -380,7 +383,7 @@ type LnFn = (s0: number, o: number, z0: number, s1: number, z1: number, n?: numb
 
 /** STYLE_V2 half post at wall position `s` (the part towards the arm's own side; the neighbouring cell builds the other half): a quarter round tube, three rows, belly and taper. */
 function edgePostV2(K: Kit, Pt: PtFn, N3: V3, U3: V3, s: number, z0: number, z1: number, r0: number, r1: number): void {
-  const NS = 3, rows = 3, th = (i: number) => Math.PI / 2 + ((Math.PI / 2) * i) / NS;
+  const NS = K.mid ? 2 : 3, rows = K.mid ? 1 : 3, th = (i: number) => Math.PI / 2 + ((Math.PI / 2) * i) / NS;
   const pt = (i: number, j: number): { p: V3; n: NV } => {
     const f = j / rows, rr = (r0 + (r1 - r0) * f) * (1 + 0.05 * Math.sin(Math.PI * f)), z = z0 + (z1 - z0) * f, c = Pt(s, 0, z), cs = Math.cos(th(i)), sn = Math.sin(th(i));
     return { p: [c[0] + (U3[0] * cs + N3[0] * sn) * rr, c[1] + (U3[1] * cs + N3[1] * sn) * rr, z], n: [U3[0] * cs + N3[0] * sn, U3[1] * cs + N3[1] * sn, 0] };
@@ -432,7 +435,7 @@ function signV2(K: Kit, Pt: PtFn, N3: V3, U3: V3, s: number, z: number, swp: Swp
 
 /** STYLE_V2 round post: a 12-sided tube with smooth normals, a slight belly and a taper (`r0` at the foot, `r1` at the top); `cap` closes the top with a low dome (stone corner pillow). */
 export function postV2(K: Kit, cx: number, cy: number, z0: number, z1: number, r0: number, r1: number, slot: number, shade: number, cap: boolean): void {
-  const N = 12, rows = 3;
+  const N = K.mid ? 6 : 12, rows = K.mid ? 1 : 3;
   const ring = (j: number): { p: V3; n: NV }[] => {
     const f = j / rows, rr = (r0 + (r1 - r0) * f) * (1 + 0.05 * Math.sin(Math.PI * f)), z = z0 + (z1 - z0) * f;
     return Array.from({ length: N }, (_, i) => { const th = (i * 2 * Math.PI) / N, c = Math.cos(th), s = Math.sin(th); return { p: [cx + c * rr, cy + s * rr, z] as V3, n: [c, s, 0] as NV }; });

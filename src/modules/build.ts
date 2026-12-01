@@ -38,6 +38,8 @@ export interface BuildingOpts {
   work?: number;
   /** Detail level: false = shingles, stones and timber; true = simplified slabs with baked colour. */
   lod?: boolean;
+  /** STYLE_V2 tier 1 (see Kit.mid). */
+  mid?: boolean;
   /** Stable jitter seed (0..15) from the cell position. */
   seed?: number;
   /** Roof gable ends (see `RoofCtx.gable`). */
@@ -76,6 +78,7 @@ export function buildingTemplate(c: States, variant: number, o: BuildingOpts = {
   const kind = (i: number): Opening => (doorArm === i ? 'door' : garageArm === i ? 'garage' : (blind >> i) & 1 ? 'blind' : 'window');
   const isWall = (i: number) => { const a = c[i]!, b = c[(i + 1) % 4]!; return (a === 2 && b < 2) || (b === 2 && a < 2); };
   const K = new Kit(T);
+  K.mid = !!o.mid;
   const allWalls = [0, 1, 2, 3].every(isWall);
   for (let i = 0; i < 4; i++) {
     if (!isWall(i)) continue;

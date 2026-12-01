@@ -95,6 +95,8 @@ export const rnd = (a: number, b: number) => hash(a, b) / 4294967296;
  * Orientation is decided in metres, so winding stays right under the anisotropic cell scale.
  */
 export class Kit {
+  /** STYLE_V2 tier 1 (mid distance): the same parts with fewer segments and flat tiles (see docs/status/rollout-s6.md). */
+  mid = false;
   constructor(readonly T: Tris) {}
 
   private push(p: V3, shade: number, n?: NV): void {

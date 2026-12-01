@@ -10,6 +10,7 @@ await page.evaluate(() => { for (const el of document.body.children) if (el.tagN
 const shot = async (name, pos, target, hour = 11) => {
   if (only && !name.includes(only)) return;
   await at(hour); await view(pos, target); await wait(900);
+  await page.evaluate(() => window.porchlight.town.flush?.()); // S6: settle the distance tiers
   await page.screenshot({ path: OUT + `${prefix}-${mode}-${name}.png` });
   console.log(name, await stats());
 };

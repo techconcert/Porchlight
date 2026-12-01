@@ -16,7 +16,9 @@ describe('STYLE_V2 roofs: normals at cell borders', () => {
     for (let v = 0; v < grid.vertexCount; v++) if (v % 3 !== 1) occ.addHouse(v);
     for (let v = 0; v < grid.vertexCount; v += 7) occ.addHouse(v);
     town.rebuildAll();
+    town.pinTier(0);
     town.update(0);
+    town.flush();
     const seen = new Map<string, { n: number[]; cell: number }[]>();
     let compared = 0, worst = 0, vi_ = 0, bad = 0; const samples: string[] = [], hist = new Array<number>(10).fill(0);
     for (const m of town.group.children) {

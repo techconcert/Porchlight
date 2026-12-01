@@ -1,10 +1,11 @@
 import { AdditiveBlending, BufferGeometry, CanvasTexture, Float32BufferAttribute, InstancedMesh, MeshBasicMaterial, MeshLambertMaterial, Object3D, Points, PointsMaterial, type Scene } from 'three';
+import { PROP_RINGS } from '../config';
 import { Builder, V } from '../hero/geo';
 import { barrel, bench, crate, fence, flowers, lamp, tree, vegBed, TREE_SIZES, type TreeKind } from '../hero/props';
 import type { PlacedGarden, PlacedLamp, PlacedTree, PropSet } from '../town/props';
 
 /** Tree detail rings (world units from the camera) with a little hysteresis, and the garden detail ring. Beyond the last ring a tree is the 100 triangle blob; the changes are about a pixel at the default camera. */
-const TREE_LOD = [12, 48], GARDEN_LOD = 10, HYST = 1.5;
+const TREE_LOD = PROP_RINGS.tree, GARDEN_LOD = PROP_RINGS.garden, HYST = PROP_RINGS.hyst;
 const KINDS: TreeKind[] = ['round', 'conifer', 'blossom'];
 const TREE_CAP = 600, GARDEN_CAP = 300, LAMP_CAP = 300;
 

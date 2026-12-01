@@ -22,7 +22,6 @@ const OV = 0.055 / HALF; // eave overhang in s/t units
 const FLARE = 0.015, SAG = 0.012; // metres (gentle: the references flare a little, never a pagoda)
 const COURSES = STYLE_V2 ? 9 : 5; // shingle courses (and columns) per quadrant side (V2: course pitch 0.1 m, tiles about 0.14 m wide, like the hero)
 const COLS_V2 = STYLE_V2 ? 0.75 : 1;
-const DR = 1 / COURSES;
 const LOD_CELLS = 3; // baked tile cells per quadrant side in the light copy
 const sq = (x: number) => x * x;
 /** Column spans of one course: `cols` tiles over `ext`; V2 shifts odd courses by half a tile (clipped at both ends) so the joints do not line up. */
@@ -236,6 +235,10 @@ function tile(K: Kit, S3: Surf3, slot: number, id: number, bot: number, top: num
   if (lim && lim(top) - x0 < 0.02) return;
   const UP: V3 = [0, 0, 1];
   const nq = (a: number, b: number, c: number, d: number) => v2 ? ([NN[a]!, NN[b]!, NN[c]!, NN[d]!] as const) : undefined;
+  if (v2 && K.mid) {
+    for (const [a, b, c, d] of [[0, 1, 2, 9], [9, 2, 4, 7]] as const) K.quad(P3[a]!, P3[b]!, P3[c]!, P3[d]!, slot, UP, [sh[a]!, sh[b]!, sh[c]!, sh[d]!], nq(a, b, c, d)); // tier 1: two flat quads per tile (no relief, nearly the full pillow outline)
+    return;
+  }
   if (v2) {
     for (const [a, b, c, d] of [[0, 1, 2, 9], [9, 2, 3, 8], [8, 3, 4, 7], [7, 4, 5, 6]] as const) K.quad(P3[a]!, P3[b]!, P3[c]!, P3[d]!, slot, UP, [sh[a]!, sh[b]!, sh[c]!, sh[d]!], nq(a, b, c, d));
     return; // V2 tiles are smooth pillows: no skirt (the soft occlusion on the course below replaces the dark lip)
@@ -283,7 +286,7 @@ export interface RoofOut {
 export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlind: boolean): RoofOut {
   const S = roofSurface(c, k, o.gable, o.terr, o.rise, { valley: o.valley ?? 0, shoulder: o.shoulder ?? 0, tower: o.tower ?? 0, prof: o.prof ?? 0, half: o.half ?? 0, wide: o.wide ?? 0 });
   if (S.terrace) {
-    terraceCorner(K, S, c, k, o.terr, o.seed, o.lod);
+    terraceCorner(K, S, c, k, o.terr, o.seed, o.lod || K.mid);
     return { hf: () => 0, xy: S.xy, chimAt: [0.38, 0.38] };
   }
   const slot = SLOT.ROOF + k;
@@ -330,7 +333,7 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
       K.quad(on(0, 0), on(1, 0), on(1, w), on(0, w), sty === 1 ? SLOT.CHIMNEY : slot, up, sty === 1 ? [1, 1, 0.95, 0.95] : [1.25, 1.25, 1.1, 1.1]);
     }
   } else if (NF) {
-    slabV2(K, S, NF, slot, 4, (p) => 0.74 * (0.85 + 0.15 * clamp(p[2] / RM + 0.1)) * aoAt(p));
+    slabV2(K, S, NF, slot, K.mid ? 2 : 4, (p) => (K.mid ? 0.95 : 0.74) * (0.85 + 0.15 * clamp(p[2] / RM + 0.1)) * aoAt(p));
   } else {
     // Deck: 2 x 2 patches following the surface, a little below the shingles (it shows as dark joints between them).
     const node = (i: number, j: number): V3 => { const p = S.p3((i / 2) * sMax, (j / 2) * tMax); return [p[0], p[1], p[2] - 0.05]; };
@@ -420,30 +423,30 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
   if (o.cupola && NF) cupolaV2(K, S.p3(0, 0), SLOT.WALL + k, o.seed * 31 + k);
 
   // Shingles.
-  const idBase = id;
+  const idBase = id, NC = K.mid ? 4 : COURSES, dr = 1 / NC; // tier 1: fewer, larger tiles
   if (S.eaveS && S.eaveT) {
     // Hip: courses as L-shaped rings round the apex; the two arms of a ring run towards their own eave.
-    for (let i = 0; i * DR < 1 - 1e-6; i++) {
-      const m = 1 - i * DR;
+    for (let i = 0; i * dr < 1 - 1e-6; i++) {
+      const m = 1 - i * dr;
       const bS = i === 0 ? sMax : m, bT = i === 0 ? tMax : m;
-      const ext1 = i === 0 ? tMax : m, cols1 = Math.max(1, Math.round(ext1 * COURSES * colsF));
-      spans(ext1, cols1, i % 2 === 1).forEach(([a0, a1], j) => tile(K, (a, x) => S.p3(a, x), slot, idBase + i * 211 + j, bS, Math.max(bS - DR * 1.45, 0), a0, a1, RM, 0.004, (y) => y, i === 0, sty, tvS));
-      const ext = m - DR;
+      const ext1 = i === 0 ? tMax : m, cols1 = Math.max(1, Math.round(ext1 * NC * colsF));
+      spans(ext1, cols1, i % 2 === 1).forEach(([a0, a1], j) => tile(K, (a, x) => S.p3(a, x), slot, idBase + i * 211 + j, bS, Math.max(bS - dr * 1.45, 0), a0, a1, RM, 0.004, (y) => y, i === 0, sty, tvS));
+      const ext = m - dr;
       if (ext > 0.05) {
-        const cols2 = Math.max(1, Math.round(ext * COURSES * colsF));
-        spans(ext, cols2, i % 2 === 1).forEach(([a0, a1], j) => tile(K, (a, x) => S.p3(x, a), slot, idBase + 5000 + i * 211 + j, bT, Math.max(bT - DR * 1.45, 0), a0, a1, RM, 0.007, (y) => y, i === 0, sty, tvT));
+        const cols2 = Math.max(1, Math.round(ext * NC * colsF));
+        spans(ext, cols2, i % 2 === 1).forEach(([a0, a1], j) => tile(K, (a, x) => S.p3(x, a), slot, idBase + 5000 + i * 211 + j, bT, Math.max(bT - dr * 1.45, 0), a0, a1, RM, 0.007, (y) => y, i === 0, sty, tvT));
       }
     }
   } else {
     // Single slope (or flat): courses run down towards the eave, from the eave back to the ridge.
     const alongT = slopeUp ? S.upT : S.eaveT && !S.eaveS;
     const aMax = alongT ? tMax : sMax, across = alongT ? sMax : tMax;
-    const cols = Math.max(1, Math.round(across * COURSES * colsF));
+    const cols = Math.max(1, Math.round(across * NC * colsF));
     // Wide hall and lean-to (S4): the slope rises from the vertex towards a ridge or wall border, so the courses are flipped: laid from the vertex side up.
     const surf: Surf3 = slopeUp ? (alongT ? (a, x) => S.p3(x, aMax - a) : (a, x) => S.p3(aMax - a, x)) : alongT ? (a, x) => S.p3(x, a) : (a, x) => S.p3(a, x);
     const tvU: TileV2 | undefined = NF ? { nf: alongT ? (a, x) => NF(x, aMax - a) : (a, x) => NF(aMax - a, x), ao: aoAt } : undefined;
-    for (let r = 0; aMax - r * DR > 0.05; r++) {
-      const b = aMax - r * DR, top = Math.max(b - DR * 1.45, 0);
+    for (let r = 0; aMax - r * dr > 0.05; r++) {
+      const b = aMax - r * dr, top = Math.max(b - dr * 1.45, 0);
       spans(across, cols, r % 2 === 1).forEach(([a0, a1], j) => tile(K, surf, slot, idBase + r * 97 + j, b, top, a0, a1, RM, 0.004, undefined, r === 0, sty, slopeUp ? tvU : alongT ? tvT : tvS));
     }
     // Ridge half cap along the border opposite the eave (the neighbouring quad adds its own half).

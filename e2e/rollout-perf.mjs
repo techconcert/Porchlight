@@ -5,8 +5,9 @@ for (const mode of process.argv.slice(2)) {
   const f = await launch({ v2: mode === 'v2', port: mode === 'v2' ? 5195 : 5194 });
   await denseWithLife(f);
   const out = {};
-  for (const [name, pos, target] of [['far', [17 * f.S, 11 * f.S, 22 * f.S], [0, 0, 0]], ['street', [4 * f.S, 1.2, 8 * f.S], [0, 0.3, 0]]]) {
-    await f.view(pos, target); await f.wait(600);
+  for (const [name, pos, target] of [['far', [17 * f.S, 11 * f.S, 22 * f.S], [0, 0, 0]], ['mid', [5 * f.S, 2.6, 6 * f.S], [0, 0.3, 0]], ['street', [4 * f.S, 1.2, 8 * f.S], [0, 0.3, 0]]]) {
+    await f.view(pos, target); await f.wait(1500);
+    await f.page.evaluate(() => window.porchlight.town.flush?.()); // S6: build the near tiers before measuring
     const runs = [];
     for (let i = 0; i < 5; i++) runs.push(await frameTime(f.page, 90));
     runs.sort((a, b) => a.frameMs - b.frameMs);
