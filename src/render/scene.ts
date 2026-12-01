@@ -277,6 +277,8 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
       cam.left = cam.bottom = -half; cam.right = cam.top = half; cam.near = 5; cam.far = 130;
       cam.updateProjectionMatrix();
       sh.normalBias = (2 * half) / sh.mapSize.x * 1.5;
+      // The PCF blur is a noisy (dithered) disc: keep it as small as the texel size allows. Street-level texels (about 4 mm) need none, the overview (3 cm) needs the full blur.
+      sh.radius = clamp(((2 * half) / sh.mapSize.x) * 160, 1, 5);
     }
     const texel = (2 * half) / sh.mapSize.x;
     right.crossVectors(UP, sunDir).normalize();
