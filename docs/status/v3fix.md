@@ -1,2 +1,4 @@
 - 15:06 v3fix started: reading pick code for #43, then #42
 - 15:10 #43 cause: pick only returned the vertex, build always went on top (addHouse) and hover showed the top floor; no way to target a gap level. Fix: levelOfHit + Occupancy.fillGap, main refills picked gap. tests 231 green. Committing. Next #42.
+- 15:10 #42 repro: running e2e/v3-paint-terrace.mjs (vite + chrome, ~1 min)
+- 15:12 #42 cause: hover glow top cap lay exactly in the deck plane (flags pillow +0.006, mortar -0.006) so depth test z-fought; fix HOVER_LIFT 0.02 in scene.ts setHover. Shots docs/qa/v3-paint-terrace-*. Committing.

@@ -181,6 +181,7 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   // Hover glow: a soft volume over the dual cell of a vertex (its share of each quad around it, up to 8 quads) for the floor, road or tile an edit
   // changes: a bright rim on the outer edges fading towards the middle and the base, additive and depth tested (one extra draw, no extra pass).
   const HOVER_GROW = 1.1;
+  const HOVER_LIFT = 0.02; // the glow's top sits clear of what it covers: a terrace deck or flat roof lies exactly at y1 (flags pillow up to 0.006), and a cap in the same plane z-fights with it
   const hoverGeo = new BufferGeometry();
   const hoverPos = new Float32BufferAttribute(new Float32Array(8 * 18 * 3), 3);
   const hoverCol = new Float32BufferAttribute(new Float32Array(8 * 18 * 4), 4);
@@ -242,7 +243,8 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   resize();
 
   /** Glow over the dual cell of vertex v between heights y0 and y1; v < 0 hides it. */
-  function setHover(v: number, y0 = 0, y1 = 0) {
+  function setHover(v: number, y0 = 0, top = 0) {
+    const y1 = top + HOVER_LIFT;
     if (v < 0) {
       hoverGeo.setDrawRange(0, 0);
       return;
