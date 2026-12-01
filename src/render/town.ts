@@ -52,7 +52,7 @@ const easeOutBack = (t: number) => 1 + 2.70158 * (t - 1) ** 3 + 1.70158 * (t - 1
  * merged into one mesh; only chunks touched by an edit are rebuilt. The cells an edit
  * changes animate as a small separate mesh (pop-in / pop-out) and merge back afterwards.
  */
-/** STYLE_V2: roof colours are lifted towards the hero's lighter periwinkle (the baked tile tone then varies around 1). */
+/** Roof colours are lifted (slate blue also towards the hero periwinkle); the baked tile tone then varies around 1. */
 const ROOF_LIFT = 1.16;
 export class Town {
   readonly group = new Group();
@@ -66,7 +66,7 @@ export class Town {
   private colours = new Map<number, Colours>();
   private colourSig = new Int32Array(0);
   private readonly wallTones = WALL_FAMILIES.map((f) => f.tones.map(rgb));
-  private readonly roofTones = ROOF_COLOURS.map((r) => { const c = rgb(r.rgb); return (STYLE_V2 ? c.map((x, i) => Math.min(1, x * ROOF_LIFT) * (c[2]! > c[0]! ? 0.8 : 1) + (c[2]! > c[0]! ? [0.68, 0.8, 0.99][i]! * 0.2 : 0)) : c) as [number, number, number]; });
+  private readonly roofTones = ROOF_COLOURS.map((r, k) => rgb(r.rgb).map((x, i) => Math.min(1, x * ROOF_LIFT) * (k === 0 ? 0.8 : 1) + (k === 0 ? [0.68, 0.8, 0.99][i]! * 0.2 : 0)) as [number, number, number]);
   private readonly vertexNeighbors: number[][];
   /** Neighbours of each vertex in angular order (used to pick a gable axis). */
   private readonly ring: number[][];

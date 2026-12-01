@@ -137,17 +137,22 @@ export const WALL_FAMILIES: readonly WallFamily[] = [
   { name: 'Seafoam', tones: [0x7cc4b0, 0x6bb6a2, 0x92d2c2], weight: 5, cool: true },
   { name: 'Clay', tones: [0xd98458, 0xcc7448, 0xe49a70], weight: 8 },
 ];
-export interface RoofColour { name: string; rgb: number; weight: number; /** Accent roofs (outside the slate family). */ accent?: boolean }
+/** Roof families (docs/specs/art-direction.md 7): `rgb` is the mid tile tone; `weight` is the share target in percent. */
+export interface RoofColour { name: string; rgb: number; weight: number }
 export const ROOF_COLOURS: readonly RoofColour[] = [
-  { name: 'Slate Blue', rgb: 0x6c82ba, weight: 32 },
-  { name: 'Deep Slate', rgb: 0x6176ae, weight: 24 },
-  { name: 'Dusk Slate', rgb: 0x7488bf, weight: 24 },
-  { name: 'Teal Slate', rgb: 0x5e8199, weight: 14 },
-  { name: 'Terracotta', rgb: 0xb5573f, weight: 4, accent: true },
-  { name: 'Moss Green', rgb: 0x6d8a58, weight: 2, accent: true },
+  { name: 'Slate Blue', rgb: 0x6c82ba, weight: 25 },
+  { name: 'Terracotta', rgb: 0xb5573f, weight: 20 },
+  { name: 'Brick Red', rgb: 0xa33f3d, weight: 10 },
+  { name: 'Moss Green', rgb: 0x6d8a58, weight: 10 },
+  { name: 'Teal', rgb: 0x5e8199, weight: 12 },
+  { name: 'Warm Brown', rgb: 0x856442, weight: 13 },
+  { name: 'Grey Slate', rgb: 0x838894, weight: 10 },
 ];
-/** Hard pairings that never occur (spec 5.2): [roof name, wall name]. */
-export const COLOUR_EXCLUSIONS: readonly (readonly [string, string])[] = [['Terracotta', 'Clay'], ['Moss Green', 'Sage plaster'], ['Terracotta', 'Blush']];
+/** Hard hue pairings that never occur: [roof name, wall name]. Pairs with a luma difference under ROOF_WALL_LUMA are excluded as well (palette.ts). */
+export const COLOUR_EXCLUSIONS: readonly (readonly [string, string])[] = [
+  ['Terracotta', 'Clay'], ['Terracotta', 'Blush'], ['Brick Red', 'Clay'], ['Brick Red', 'Blush'], ['Moss Green', 'Sage plaster'], ['Teal', 'Seafoam'], ['Teal', 'Sky wash'], ['Slate Blue', 'Sky wash'], ['Warm Brown', 'Clay'],
+];
+export const ROOF_WALL_LUMA = 0.1;
 /** Share of buildings that are pale civic (towers always, tall and wide ones more often), two-tone floors, and share of a district on its dominant wall and roof. */
 export const PALE_CHANCE = { tower: 1, tall: 0.35, other: 0.15 } as const;
 export const TWO_TONE_CHANCE = 0.17;

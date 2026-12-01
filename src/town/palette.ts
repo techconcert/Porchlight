@@ -1,10 +1,10 @@
-import { COLOUR_EXCLUSIONS, DISTRICT_ROOF_SHARE, DISTRICT_WALL_SHARE, PALE_CHANCE, ROOF_COLOURS, TWO_TONE_CHANCE, WALL_FAMILIES } from '../config';
+import { COLOUR_EXCLUSIONS, DISTRICT_ROOF_SHARE, DISTRICT_WALL_SHARE, PALE_CHANCE, ROOF_COLOURS, ROOF_WALL_LUMA, TWO_TONE_CHANCE, WALL_FAMILIES } from '../config';
 import { hash } from '../grid/rng';
 
 /**
  * Colour per building (spec 5.2 and 5.3), a pure function of the building's anchor (lowest vertex id), its district and a few facts
  * about its shape, so it is deterministic and never flickers. Walls carry the variety and cluster by district (a dominant family and a
- * second family per district); roofs are one slate-blue family with a dominant shade per district; about a quarter of the buildings are
+ * second family per district); roofs are one of seven families (slate, terracotta, brick, moss, teal, brown, grey) with a dominant family per district; about a quarter of the buildings are
  * pale civic (towers always); 17 percent of multi-floor buildings change wall family above the first floor. Adjacent buildings never
  * share the same roof and wall: each building tries picks in hash order until it differs from every lower-anchored neighbour.
  */
@@ -50,7 +50,9 @@ export function pickColours(b: BuildingInfo, k = 0): Colours {
 }
 
 const banned = new Set(COLOUR_EXCLUSIONS.map(([r, w]) => `${r}|${w}`));
-export const excluded = (c: Colours): boolean => [c.wall, c.upper].some((w) => w >= 0 && banned.has(`${ROOF_COLOURS[c.roof]!.name}|${WALL_FAMILIES[w]!.name}`));
+const luma = (h: number) => (0.299 * (h >> 16 & 255) + 0.587 * (h >> 8 & 255) + 0.114 * (h & 255)) / 255;
+/** A roof and a wall family that clash in hue (the banned list) or are too close in value. */
+export const excluded = (c: Colours): boolean => [c.wall, c.upper].some((w) => w >= 0 && (banned.has(`${ROOF_COLOURS[c.roof]!.name}|${WALL_FAMILIES[w]!.name}`) || luma(WALL_FAMILIES[w]!.tones[1]) - luma(ROOF_COLOURS[c.roof]!.rgb) < ROOF_WALL_LUMA));
 const same = (x: Colours, y: Colours) => x.roof === y.roof && x.wall === y.wall;
 
 /**

@@ -21,10 +21,10 @@ describe('building colours', () => {
       for (const n of near(b.anchor)) { const o = out.get(n); if (o) expect(o.roof === c.roof && o.wall === c.wall).toBe(false); }
     }
   });
-  it('follow the weights over 1000 anchors (roofs: dominant slate family, walls: weighted families)', () => {
+  it('follow the weights over 1000 anchors (roofs: seven families, walls: weighted families)', () => {
     const infos = ids(1000), picks = infos.map((b) => pickColours(b));
-    const slate = picks.filter((c) => !ROOF_COLOURS[c.roof]!.accent).length / picks.length;
-    expect(slate).toBeGreaterThan(0.88);
+    const rw = ROOF_COLOURS.reduce((a, r) => a + r.weight, 0);
+    ROOF_COLOURS.forEach((r, i) => expect(Math.abs(share(picks.map((c) => c.roof), i) - r.weight / rw)).toBeLessThan(0.08));
     const nonPale = picks.filter((_, i) => !isPale(infos[i]!));
     const w = WALL_FAMILIES.map((f) => f.weight * (f.cool ? 0.6 : 1)), total = w.reduce((a, b) => a + b, 0);
     WALL_FAMILIES.forEach((f, i) => { if (!f.pale) expect(Math.abs(share(nonPale.map((c) => c.wall), i) - w[i]! / total)).toBeLessThan(0.06); });
