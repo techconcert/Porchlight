@@ -5,7 +5,8 @@ export const EMPTY = 0, HOUSE = 1, ROAD = 2, RIVER = 3, BRIDGE = 4;
 
 /**
  * Occupancy lives on grid vertices, not quads. A vertex holds a road or a stack of
- * house floors (always grown from the ground). Module cells (quad x level) derive
+ * house floors (grown from the ground; `floors` is the stack height). Storeys in the middle of a stack can be demolished: a gap
+ * is an empty level under an occupied one (the floors above stand on stilts). Module cells (quad x level) derive
  * their 4 corners from it; see modules/select.ts.
  */
 export class Occupancy {
@@ -14,6 +15,8 @@ export class Occupancy {
   /** Bit L: the floor at level L is a shop (kind is per cell, not per building). */
   private readonly shop_: Uint16Array;
   private readonly river_: Uint8Array;
+  /** Bit L: level L is a gap (demolished, with floors above it still standing). Always below the top floor. */
+  private readonly gap_: Uint16Array;
   /** Wall colour family chosen by the player for the floor at (level * V + vertex): an index into WALL_FAMILIES, or -1 for the district palette (auto). */
   private readonly paint_: Int8Array;
 
@@ -25,6 +28,7 @@ export class Occupancy {
     this.road_ = new Uint8Array(grid.vertexCount);
     this.shop_ = new Uint16Array(grid.vertexCount);
     this.river_ = new Uint8Array(grid.vertexCount);
+    this.gap_ = new Uint16Array(grid.vertexCount);
     this.paint_ = new Int8Array(grid.vertexCount * maxFloors).fill(-1);
   }
 
@@ -40,8 +44,23 @@ export class Occupancy {
   buildable(v: number): boolean {
     return !this.grid.boundary[v];
   }
+  /** Height of the stack (its top floor + 1); the levels below may have gaps. */
   floors(v: number): number {
     return this.floors_[v]!;
+  }
+  /** Is level L of the stack at v an occupied floor (not a gap, not above the top)? */
+  solid(v: number, level: number): boolean {
+    return level >= 0 && level < this.floors_[v]! && ((this.gap_[v]! >> level) & 1) === 0;
+  }
+  /** Is level L an empty level under an occupied one (stilts)? */
+  isGap(v: number, level: number): boolean {
+    return level >= 0 && level < this.floors_[v]! && ((this.gap_[v]! >> level) & 1) === 1;
+  }
+  /** The occupied level nearest to `level` (a gap resolves upward to the floor it supports; above the top, the top floor). -1 if the vertex holds no floors. */
+  storeyAt(v: number, level: number): number {
+    const top = this.floors_[v]! - 1;
+    for (let l = Math.min(Math.max(level, 0), top); l <= top; l++) if (this.solid(v, l)) return l;
+    return top;
   }
   hasRoad(v: number): boolean {
     return this.road_[v] === 1;
@@ -69,11 +88,11 @@ export class Occupancy {
 
   /**
    * Corner state of vertex v for building cell level L (cell between layers L and L+1,
-   * layer 0 being the ground): 2 = wall continues up, 1 = roof level, 0 = empty.
+   * layer 0 being the ground): 2 = wall continues up, 1 = roof level, 0 = empty (above the stack, or a gap in it).
    */
   corner(v: number, level: number): number {
     const h = this.floors_[v]!;
-    return level < h ? 2 : level === h && h > 0 ? 1 : 0;
+    return this.solid(v, level) ? 2 : level === h && h > 0 ? 1 : 0;
   }
 
   /** Add a floor (replacing a road); `shop` makes just this new floor a shop. Returns false if not allowed. */
@@ -106,14 +125,28 @@ export class Occupancy {
     return true;
   }
 
-  /** Remove the top floor, else the road (a bridge becomes water again), else the river. */
+  /** Remove the top floor (and any gaps it leaves on top), else the road (a bridge becomes water again), else the river. */
   removeTop(v: number): boolean {
     if (this.floors_[v]! > 0) {
-      this.shop_[v]! &= ~(1 << --this.floors_[v]!);
-      this.paint_[this.floors_[v]! * this.grid.vertexCount + v] = -1;
+      do { this.clearLevel(v, --this.floors_[v]!); this.gap_[v]! &= ~(1 << this.floors_[v]!); } while (this.floors_[v]! > 0 && this.isGap(v, this.floors_[v]! - 1));
     } else if (this.road_[v]) this.road_[v] = 0;
     else if (this.river_[v]) this.river_[v] = 0;
     else return false;
     return true;
+  }
+
+  /** Demolish one storey: the top one as `removeTop`, one below it leaves a gap (the floors above stay up on stilts). A level that is already a gap: no change. */
+  removeAt(v: number, level: number): boolean {
+    const h = this.floors_[v]!;
+    if (h === 0 || level >= h - 1) return this.removeTop(v);
+    if (!this.solid(v, level)) return false;
+    this.gap_[v]! |= 1 << level;
+    this.clearLevel(v, level);
+    return true;
+  }
+
+  private clearLevel(v: number, level: number): void {
+    this.shop_[v]! &= ~(1 << level);
+    this.paint_[level * this.grid.vertexCount + v] = -1;
   }
 }

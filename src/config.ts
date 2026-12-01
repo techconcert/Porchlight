@@ -155,6 +155,8 @@ export const PALETTE = {
   hover: 0xffb86b,
   roofs: [0x6c82ba, 0x6076b0, 0x7a8ec4],
   timber: 0xd99552,
+  /** Dark timber of stilt frames (posts, beams, braces, soffits). */
+  beam: 0x4a3224,
   stone: 0x94adda,
   iron: 0x3c3a48,
   rib: 0xe8b774,

@@ -208,6 +208,8 @@ export const SLOT = {
   BLOOM: 30,
   /** Lantern glass (warm, glows after dusk like the windows). */
   LAMP: 31,
+  /** Dark timber frame under a raised floor (stilts). */
+  DARK: 32,
 } as const;
 
 /** Canonical cell corners (counter-clockwise), cell centre, and edge midpoints. */

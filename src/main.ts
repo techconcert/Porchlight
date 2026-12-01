@@ -85,6 +85,11 @@ const ray = new Raycaster();
 const ndc = new Vector2();
 const nudge = new Vector3();
 
+/** Height of the last ray hit: Demolish and the right-click remove the storey at this height (see `storey`). */
+let pickedY = 0;
+/** Storey of vertex v under the cursor: the occupied level at the picked height (a gap resolves to the floor above it, the roof to the top floor). */
+const storey = (v: number) => w.occ.storeyAt(v, Math.floor(pickedY / FLOOR_HEIGHT));
+
 /** Vertex under a screen point: raycast the ground and town. Building hits map to the stack that owns the face; ground hits to the dual cell. */
 function pick(clientX: number, clientY: number): number {
   const r = view.renderer.domElement.getBoundingClientRect();
@@ -93,6 +98,7 @@ function pick(clientX: number, clientY: number): number {
   const { grid, occ } = w;
   const hit = ray.intersectObjects([view.ground, w.town.group], true)[0];
   if (!hit) return -1;
+  pickedY = hit.point.y;
   const building = hit.object !== view.ground && !!hit.face && (hit.face.normal.y < 0.9 || hit.point.y > 0.3);
   const p = building ? nudge.copy(hit.face!.normal).multiplyScalar(-0.05).add(hit.point) : hit.point;
   const v = vertexOfHit(grid, occ, p.x, -p.z, hit.point.y, building);
@@ -110,18 +116,19 @@ function refreshHover() {
   if (toolbar.tool === 'demolish' && w.planted.has(hovered)) return view.setHover(hovered, 0, 0.12);
   if (toolbar.tool !== 'demolish' && !occ.canAdd(hovered, toolbar.tool === 'road' || toolbar.tool === 'river' ? toolbar.tool : 'house')) return view.setHover(-1, 0);
   if (toolbar.tool === 'demolish' && f === 0 && occ.ground(hovered) === 0) return view.setHover(-1, 0);
-  // The floor (with its roof) that will change: the one a build adds, the top one a demolish removes; a flat tile for roads, rivers and ground.
+  // The floor (with its roof) that will change: the one a build adds, the storey under the cursor for a demolish (with the roof if it is the top one); a flat tile for roads, rivers and ground.
   const flat = toolbar.tool === 'road' || toolbar.tool === 'river' || (toolbar.tool === 'demolish' && f === 0);
-  const top = toolbar.tool === 'demolish' ? f : f + 1;
+  const top = toolbar.tool === 'demolish' ? storey(hovered) + 1 : f + 1;
   if (flat) view.setHover(hovered, 0, 0.12);
-  else view.setHover(hovered, (top - 1) * FLOOR_HEIGHT, (top + (toolbar.tool === 'demolish' ? ROOF_RISE : 0)) * FLOOR_HEIGHT);
+  else view.setHover(hovered, (top - 1) * FLOOR_HEIGHT, (top + (toolbar.tool === 'demolish' && top === f ? ROOF_RISE : 0)) * FLOOR_HEIGHT);
 }
 
 /** Birds near an edit take off. */
 const scatter = (v: number) => w.wildlife.scatter(w.grid.positions[v * 2]!, w.grid.positions[v * 2 + 1]!);
 const remove = (v: number) => {
   if (w.occ.ground(v) === 0 && w.planted.delete(v)) { refreshProps(); return refreshHover(); } // a planted tree goes only when nothing else stands there
-  if (w.town.edit(v, 'remove', () => w.occ.removeTop(v), performance.now())) scatter(v);
+  const level = storey(v);
+  if (w.town.edit(v, 'remove', () => w.occ.removeAt(v, level), performance.now())) scatter(v);
   refreshHover();
 };
 

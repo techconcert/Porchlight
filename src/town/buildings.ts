@@ -39,7 +39,7 @@ export interface Building {
   cells: number;
   /** Residents (home) or jobs (workplace). */
   capacity: number;
-  /** The one front door; only on a ground wall facing a sidewalk (a road vertex across it). A unit that does not reach the ground shares the door of the unit under its lowest cell. None: not reachable on foot. */
+  /** The one front door; only on a ground wall facing a sidewalk (a road vertex across it). A unit that does not reach the ground shares the door of the unit under its lowest cell, and has none when that cell hangs over a gap. None: not reachable on foot. */
   door: Door | null;
   /** The garage door, a different wall from the door (homes only); drawn when the household owns a car. */
   garage: Garage | null;
@@ -63,14 +63,14 @@ export function deriveBuildings(grid: Grid, occ: Occupancy, nbrs: number[][]): {
   const shop = (c: number) => occ.isShopCell(c % V, Math.floor(c / V));
   for (let c0 = 0; c0 < unit.length; c0++) {
     const v0 = c0 % V, l0 = Math.floor(c0 / V);
-    if (l0 >= occ.floors(v0) || unit[c0]! >= 0) continue;
+    if (!occ.solid(v0, l0) || unit[c0]! >= 0) continue;
     const cells = [c0], kindShop = shop(c0);
     unit[c0] = c0;
     for (let i = 0; i < cells.length; i++) {
       const v = cells[i]! % V, l = Math.floor(cells[i]! / V);
       const next = [...nbrs[v]!.map((n) => l * V + n), (l - 1) * V + v, (l + 1) * V + v];
       for (const c of next) {
-        if (c < 0 || c >= unit.length || Math.floor(c / V) >= occ.floors(c % V) || unit[c]! >= 0 || shop(c) !== kindShop) continue;
+        if (c < 0 || c >= unit.length || !occ.solid(c % V, Math.floor(c / V)) || unit[c]! >= 0 || shop(c) !== kindShop) continue;
         unit[c] = c0;
         cells.push(c);
       }
@@ -90,7 +90,7 @@ export function deriveBuildings(grid: Grid, occ: Occupancy, nbrs: number[][]): {
       return { q, v, n, x: (cx + (P[v * 2]! + P[n * 2]!) / 2) / 2, y: (cy + (P[v * 2 + 1]! + P[n * 2 + 1]!) / 2) / 2 };
     };
     for (const c of cands) { const score = hash(c.q * 8 + c.k, c.n); if (score < best) { best = score; door = spot(c); } }
-    // No ground wall of its own (an upper-floor unit): share the door of the unit under the lowest cell (ids ascend, so it is already built).
+    // No ground wall of its own (an upper-floor unit): share the door of the unit directly under the lowest cell (ids ascend, so it is already built); a unit on stilts (a gap under it) has none, so no door.
     if (!ground.length) door = byId.get(unit[c0 - V]!)?.door ?? null;
     if (home) for (const c of cands) {
       const x = grid.quads[c.q * 4 + (c.k + 2) % 4]!;
@@ -117,5 +117,5 @@ export function deriveBuildings(grid: Grid, occ: Occupancy, nbrs: number[][]): {
  * building id of vertex v (or -1).
  */
 export function facesBuilding(occ: Occupancy, nbrs: number[][], comp: Int32Array, own: number, n: number, level: number): boolean {
-  return !occ.hasRoad(n) && nbrs[n]!.some((x) => x !== own && occ.floors(x) > level && comp[x]! >= 0 && comp[x] !== comp[own]);
+  return !occ.hasRoad(n) && nbrs[n]!.some((x) => x !== own && occ.solid(x, level) && comp[x]! >= 0 && comp[x] !== comp[own]);
 }

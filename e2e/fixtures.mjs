@@ -2,11 +2,11 @@
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
 
-export async function launch({ port = 5197 } = {}) {
+export async function launch({ port = 5197, dsf = 2 } = {}) {
   const server = await createServer({ server: { port }, logLevel: 'silent' });
   await server.listen();
   const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-  const page = await browser.newPage({ viewport: { width: 1400, height: 880 }, deviceScaleFactor: 2 });
+  const page = await browser.newPage({ viewport: { width: 1400, height: 880 }, deviceScaleFactor: dsf });
   const errors = [];
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   page.on('pageerror', (e) => errors.push(String(e)));

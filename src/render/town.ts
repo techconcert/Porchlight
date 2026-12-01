@@ -2,7 +2,8 @@ import { BufferGeometry, Color, DataTexture, Float32BufferAttribute, Group, Near
 import type { Grid } from '../grid/grid';
 import type { Occupancy } from '../grid/occupancy';
 import { buildingTemplate, groundTemplate, SLOT, type Template } from '../modules/build';
-import { pickGround, pickModule, type States } from '../modules/select';
+import { pickGround, pickModule, type Pick, type States } from '../modules/select';
+import { stiltTemplate } from '../modules/stilts';
 import { hash } from '../grid/rng';
 import { vertexNeighbors } from '../grid/grid';
 import { deriveBuildings, facesBuilding, type Building } from '../town/buildings';
@@ -26,7 +27,7 @@ const rgb = (hex: number) => new Color(hex).toArray() as [number, number, number
 const FIXED: Record<number, [number, number, number]> = {
   [SLOT.TRIM]: rgb(PALETTE.trim), [SLOT.GLASS]: rgb(PALETTE.glass), [SLOT.SHOPGLASS]: rgb(PALETTE.glass), [SLOT.AWNING]: rgb(PALETTE.awning), [SLOT.DOOR]: rgb(PALETTE.door),
   [SLOT.SHUTTER]: rgb(PALETTE.shutter), [SLOT.TIMBER]: rgb(PALETTE.timber), [SLOT.IRON]: rgb(PALETTE.iron), [SLOT.STEP]: rgb(PALETTE.stone), [SLOT.STONE]: rgb(PALETTE.stone), [SLOT.CHIMNEY]: rgb(PALETTE.chimney), [SLOT.ROAD]: rgb(PALETTE.road),
-  [SLOT.GARAGE]: rgb(PALETTE.garage), [SLOT.RIB]: rgb(PALETTE.rib), [SLOT.SIDEWALK]: rgb(PALETTE.sidewalk), [SLOT.CURB]: rgb(PALETTE.curb), [SLOT.LINE]: rgb(PALETTE.line), [SLOT.WATER]: rgb(PALETTE.water), [SLOT.LEAF]: rgb(PALETTE.leaf), [SLOT.RAIL]: rgb(PALETTE.iron), [SLOT.BLOOM]: rgb(0xf08aa8), [SLOT.LAMP]: rgb(0xffcf80),
+  [SLOT.GARAGE]: rgb(PALETTE.garage), [SLOT.RIB]: rgb(PALETTE.rib), [SLOT.SIDEWALK]: rgb(PALETTE.sidewalk), [SLOT.CURB]: rgb(PALETTE.curb), [SLOT.LINE]: rgb(PALETTE.line), [SLOT.WATER]: rgb(PALETTE.water), [SLOT.LEAF]: rgb(PALETTE.leaf), [SLOT.RAIL]: rgb(PALETTE.iron), [SLOT.BLOOM]: rgb(0xf08aa8), [SLOT.LAMP]: rgb(0xffcf80), [SLOT.DARK]: rgb(PALETTE.beam),
 };
 
 const tmp = new Color();
@@ -268,7 +269,7 @@ export class Town {
       if (sig !== this.colourSig[v]) { this.colourSig[v] = sig; for (const q of grid.vertexQuads[v]!) this.markDirty(q); }
     }
     const shopCell = new Uint8Array(V * occ.maxFloors);
-    for (let l = 0; l < occ.maxFloors; l++) for (let v = 0; v < V; v++) if (l < occ.floors(v) && occ.isShopCell(v, l)) shopCell[l * V + v] = 1;
+    for (let l = 0; l < occ.maxFloors; l++) for (let v = 0; v < V; v++) if (occ.solid(v, l) && occ.isShopCell(v, l)) shopCell[l * V + v] = 1;
     const chimneys = new Map<number, number>(), doors = new Map<number, number>(), cupolas = new Map<number, number>();
     const slots = this.slots;
     for (const bv of blocks.values()) {
@@ -444,7 +445,7 @@ export class Town {
     const level = slot - 1;
     const h = hash(q, slot);
     const variant = h % 3;
-    const { positions: gp, quads } = this.grid;
+    const { quads } = this.grid;
     const vid = [0, 1, 2, 3].map((k) => quads[q * 4 + pick.perm[k]!]!);
     const cell = q * this.slots + slot;
     let key: string, make: () => Template;
@@ -513,14 +514,40 @@ export class Town {
       key = `b${pick.kind}:${variant}:${doorArm}:${garageArm}:${blind}:${chimney}:${ground ? 1 : 0}:${work}:${seed}:${gable}:${terr}:${valley}:${shoulder}:${tower}:${finial}:${bands}:${towerWalls}:${chimMode}:${chimSide}:${rise.join(',')}:${shingle.join('')}:${prof}:${bell}:${half}:${wide}:${cupola}:${dormerP}:${porch ? 1 : 0}:${gw}:${wet}:${tier}`;
       make = () => buildingTemplate(pick.canon, variant, { doorArm, garageArm, blind, chimney, ground, work, seed, gable, terr, valley, shoulder, tower, finial, bands, towerWalls, chimMode, chimSide, rise, shingle, lod: tier === 2, mid: tier === 1, prof, bell, half, wide, cupola, dormerP, porch, gw, wet });
     }
+    return this.place(key, make, q, slot, pick, vid, g);
+  }
+
+  /** Stilts of a gap cell: posts, beams and the soffit under the floor above (modules/stilts.ts). Returns false if the cell holds none. */
+  private appendStilts(q: number, slot: number, g: Geo, tier: number): boolean {
+    const level = slot - 1, { quads } = this.grid, vid = [0, 1, 2, 3].map((k) => quads[q * 4 + k]!);
+    let open = 0, above = 0;
+    vid.forEach((v, k) => { if (this.occ.isGap(v, level)) { open |= 1 << k; if (this.occ.solid(v, level + 1)) above |= 1 << k; } });
+    if (!open) return false;
+    // Beams: on each edge between two supported open corners, or a supported open corner and a solid neighbour (hung on its wall); drawn by the lower quad of the two that share the edge.
+    let edges = 0;
+    for (let i = 0; i < 4; i++) {
+      const a = vid[i]!, b = vid[(i + 1) % 4]!, oa = (above >> i) & 1, ob = (above >> ((i + 1) % 4)) & 1;
+      if (!((oa && ob) || (oa && this.occ.solid(b, level)) || (ob && this.occ.solid(a, level)))) continue;
+      const other = this.grid.vertexQuads[a]!.find((x) => x !== q && this.grid.vertexQuads[b]!.includes(x));
+      if (other === undefined || q < other) edges |= 1 << i;
+    }
+    const up = this.states(q, slot + 1), ground = level === 0;
+    const key = `s${open}:${above}:${edges}:${up.join('')}:${ground ? 1 : 0}:${tier}`;
+    const pick: Pick = { kind: 0, perm: [0, 1, 2, 3], mirror: false, canon: up };
+    return this.place(key, () => stiltTemplate(open, above, up, { ground, lod: tier === 2, mid: tier === 1, edges }), q, slot, pick, vid, g);
+  }
+
+  /** Map the template of `key` (built by `make` the first time) onto quad q at `slot`; the corners of the template sit on quad vertices vid[pick.perm]. */
+  private place(key: string, make: () => Template, q: number, slot: number, pick: Pick, vid: number[], g: Geo): boolean {
+    const { positions: gp } = this.grid, level = slot - 1, cell = q * this.slots + slot;
     let tpl = this.cache.get(key);
     if (!tpl) {
       tpl = make();
       this.cache.set(key, tpl);
     }
     if (!tpl.slot.length) return true;
-    const V = this.grid.vertexCount, fv = vid.find((v) => this.occ.floors(v) > 0);
-    const bid = slot === 0 || fv === undefined ? 0 : Math.max(0, this.unit[Math.min(level, this.occ.floors(fv) - 1) * V + fv]!);
+    const V = this.grid.vertexCount, sv = vid.find((v) => this.occ.solid(v, level)), fv = vid.find((v) => this.occ.floors(v) > 0);
+    const bid = slot === 0 ? 0 : sv !== undefined ? Math.max(0, this.unit[level * V + sv]!) : fv === undefined ? 0 : Math.max(0, this.unit[(this.occ.floors(fv) - 1) * V + fv]!);
 
     const gx = vid.map((v) => gp[v * 2]!), gy = vid.map((v) => gp[v * 2 + 1]!);
     const bend = bendField(this.grid, q, vid, gx, gy), dq = [0, 0];
@@ -710,7 +737,7 @@ export class Town {
       maxH = Math.max(maxH, this.occ.floors(v));
       any ||= this.occ.ground(v) !== 0;
     }
-    if (any) for (let s = ground ? 0 : 1; s <= (ground ? 0 : maxH + 1); s++) if (!this.excluded.has(q * this.slots + s)) this.appendCell(q, s, g, tier);
+    if (any) for (let s = ground ? 0 : 1; s <= (ground ? 0 : maxH + 1); s++) if (!this.excluded.has(q * this.slots + s)) { this.appendCell(q, s, g, tier); if (s > 0) this.appendStilts(q, s, g, tier); }
     return this.toQ(g);
   }
 

@@ -26,8 +26,8 @@ node e2e/rollout-perf.mjs    # frame time, draw calls and triangles of the dense
 | Toolbar or number keys | Icons above labels, in order House, Shop, Road, River, Tree, then (after a divider) Paint and Demolish. Number keys follow that order: House (1), Shop (2), Road (3), River (4), Tree (5), Paint (6); the key hints are not shown. Demolish has a fixed key, X (or Backspace / Delete) |
 | Colour swatches | Above the toolbar, shown only for House, Shop and Paint: Auto (the default, district palettes) and one swatch per wall colour. New floors take the selected colour; the Paint tool (6) recolours every floor of the building you click with it (Auto puts it back to the district colours). The choice stays through edits; Reset map clears it |
 | Hover (touch: finger down) | A soft glow shows what will change: warm for building or a valid tree spot (nothing where a tree cannot go), red for Demolish |
-| Click or tap | Build with the current tool on the hovered vertex; Demolish removes the top floor, road, river or planted tree there. Tree plants a tree (round, conifer, blossom in turn) on open green ground only: never on roads, water, buildings, sidewalks, gardens or bridges |
-| Right-click or long-press | Remove (top floor, road, river or planted tree), whatever the tool |
+| Click or tap | Build with the current tool on the hovered vertex; Demolish removes the storey under the cursor (a middle storey leaves a gap: the floors above stay up on a dark timber frame of posts, beams and knee braces under a closed soffit; with the ground floor gone the ground is open underneath), or the road, road, river or planted tree there. Tree plants a tree (round, conifer, blossom in turn) on open green ground only: never on roads, water, buildings, sidewalks, gardens or bridges |
+| Right-click or long-press | Remove (the storey under the cursor, road, river or planted tree), whatever the tool |
 | Drag | Orbit |
 | Right-drag, or two-finger drag | Pan |
 | Scroll, or pinch | Zoom |
