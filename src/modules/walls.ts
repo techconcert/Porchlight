@@ -135,7 +135,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
       K.quad(Pt(x0, PO, 0), Pt(x1, PO, 0), Pt(x1, PO, PL), Pt(x0, PO, PL), SLOT.STONE, N3, [0.5, 0.5, 0.7, 0.7]);
       K.quad(Pt(x0, 0, PL), Pt(x1, 0, PL), Pt(x1, PO, PL), Pt(x0, PO, PL), SLOT.STONE, UP, [1, 1, 1.05, 1.05]);
     }
-    if (lod || K.mid) {
+    if (lod) {
       // Light copy: the plinth as a band of differently toned stones.
       for (const [x0, x1] of spans) {
         const n = Math.max(1, Math.ceil((x1 - x0) / 0.2));
@@ -147,11 +147,11 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
     } else {
       // Packed cobbles in two courses of varied size, tight joints, dark rims baked as occlusion.
       const h0 = PL * (0.44 + 0.12 * r(2));
-      const courses: [number, number][] = [[0, h0], [h0, PL]];
+      const courses: [number, number][] = K.mid ? [[0, PL]] : [[0, h0], [h0, PL]]; // tier 1: one course of larger stones
       courses.forEach(([z0, z1], row) => {
         let acc = 0, i = 0;
         while (acc < LM - 0.012) {
-          let w = 0.085 + 0.075 * rnd(seed * 31 + arm * 7 + row * 101, i + 5);
+          let w = (0.085 + 0.075 * rnd(seed * 31 + arm * 7 + row * 101, i + 5)) * (K.mid ? 1.8 : 1);
           if (LM - (acc + w) < 0.075) w = LM - acc;
           let lo = acc, hi = acc + w;
           acc = hi; i++;
@@ -231,7 +231,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
         if (arch) {
           swp(Array.from({ length: ARCH + 1 }, (_, i) => { const [pa, za] = archPt(i, ra - FB / 2); return Pt(pa, oc, za); }), fr, tb);
           // Stone surround round the arch, then the step.
-          rollV2(K, Array.from({ length: ARCH + 1 }, (_, i) => { const [pa, za] = archPt(i, ra + 0.012); return Pt(pa, 0, za); }), null, 0.018, -0.1, Math.PI + 0.1, SLOT.STONE, (_i, phi) => 0.9 + 0.3 * Math.sin(phi), false, N3, 0);
+          rollV2(K, Array.from({ length: ARCH + 1 }, (_, i) => { const [pa, za] = archPt(i, ra + 0.012); return Pt(pa, 0, za); }), null, 0.018, -0.1, Math.PI + 0.1, SLOT.STONE, (_i, phi) => 0.9 + 0.3 * Math.sin(phi), false, N3, 0, true); // fine: a door arch stays round at tier 1
           bx(a1 - 0.03, a2 + 0.03, 0, 0.055, 0, 0.092, SLOT.STEP, 0.95);
           bx(a1 - 0.012, a2 + 0.012, 0, 0.03, 0.092, 0.114, SLOT.STEP, 1.02);
         } else {
@@ -365,9 +365,9 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
     swp([Pt(sL, 0, zc + 0.03), Pt(sL, 0.03, zc + 0.052), Pt(sL, 0.062, zc + 0.058), Pt(sL, ob, zc + 0.045)], 0.007, SLOT.IRON);
     swp([Pt(sL, 0, zc - 0.04), Pt(sL, 0.045, zc + 0.045)], 0.005, SLOT.IRON);
     const at = Pt(sL, ob, zc);
-    postV2(K, at[0], at[1], zc - 0.046, zc + 0.034, 0.03, 0.026, SLOT.LAMP, 1.15, false);
-    postV2(K, at[0], at[1], zc + 0.032, zc + 0.05, 0.046, 0.016, SLOT.IRON, 1, true);
-    postV2(K, at[0], at[1], zc - 0.06, zc - 0.044, 0.016, 0.03, SLOT.IRON, 0.9, true);
+    postV2(K, at[0], at[1], zc - 0.046, zc + 0.034, 0.03, 0.026, SLOT.LAMP, 1.15, false, true);
+    postV2(K, at[0], at[1], zc + 0.032, zc + 0.05, 0.046, 0.016, SLOT.IRON, 1, true, true);
+    postV2(K, at[0], at[1], zc - 0.06, zc - 0.044, 0.016, 0.03, SLOT.IRON, 0.9, true, true);
     for (let q = 0; q < 4; q++) { const th = (q * Math.PI) / 2 + Math.PI / 4; K.beam([at[0] + Math.cos(th) * 0.03, at[1] + Math.sin(th) * 0.03, zc - 0.046], [at[0] + Math.cos(th) * 0.03, at[1] + Math.sin(th) * 0.03, zc + 0.034], [Math.cos(th), Math.sin(th), 0], 0.008, 0.005, SLOT.IRON, 1, 0.002); }
   }
 
@@ -434,8 +434,8 @@ function signV2(K: Kit, Pt: PtFn, N3: V3, U3: V3, s: number, z: number, swp: Swp
 }
 
 /** STYLE_V2 round post: a 12-sided tube with smooth normals, a slight belly and a taper (`r0` at the foot, `r1` at the top); `cap` closes the top with a low dome (stone corner pillow). */
-export function postV2(K: Kit, cx: number, cy: number, z0: number, z1: number, r0: number, r1: number, slot: number, shade: number, cap: boolean): void {
-  const N = K.mid ? 6 : 12, rows = K.mid ? 1 : 3;
+export function postV2(K: Kit, cx: number, cy: number, z0: number, z1: number, r0: number, r1: number, slot: number, shade: number, cap: boolean, fine = false): void {
+  const coarse = K.mid && !fine, N = coarse ? 6 : 12, rows = coarse ? 1 : 3;
   const ring = (j: number): { p: V3; n: NV }[] => {
     const f = j / rows, rr = (r0 + (r1 - r0) * f) * (1 + 0.05 * Math.sin(Math.PI * f)), z = z0 + (z1 - z0) * f;
     return Array.from({ length: N }, (_, i) => { const th = (i * 2 * Math.PI) / N, c = Math.cos(th), s = Math.sin(th); return { p: [cx + c * rr, cy + s * rr, z] as V3, n: [c, s, 0] as NV }; });

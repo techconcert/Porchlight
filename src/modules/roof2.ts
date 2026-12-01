@@ -87,8 +87,8 @@ export function rimV2(K: Kit, S: RoofSurf, NF: (s: number, t: number) => NV, slo
  * smooth normals, slightly pinched every ~0.18 m like the segmented ridge blobs of the hero, and tapering to a soft round end where `taper` is set at the far end.
  * `shadeAt(i, phi)` gives the shade (the caller sets segment tone and the lit top). Normals are class 2 (like tiles).
  */
-export function rollV2(K: Kit, line: V3[], side: V3 | null, r: number, phi0: number, phi1: number, slot: number, shadeAt: (i: number, phi: number) => number, taper = false, out: V3 | null = null, lift = 0.25): void {
-  if (K.mid && line.length > 3) line = line.filter((_, i) => i % 3 === 0 || i === line.length - 1);
+export function rollV2(K: Kit, line: V3[], side: V3 | null, r: number, phi0: number, phi1: number, slot: number, shadeAt: (i: number, phi: number) => number, taper = false, out: V3 | null = null, lift = 0.25, fine = false): void {
+  if (K.mid && !fine && line.length > 3) line = line.filter((_, i) => i % 3 === 0 || i === line.length - 1);
   const n = line.length, nPhi = K.mid ? 2 : 5, up: V3 = [0, 0, 1];
   let len = 0; for (let i = 1; i < n; i++) len += Math.hypot(line[i]![0] - line[i - 1]![0], line[i]![1] - line[i - 1]![1], line[i]![2] - line[i - 1]![2]);
   const blobs = Math.max(1, Math.round(len / 0.18));

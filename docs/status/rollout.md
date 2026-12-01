@@ -27,3 +27,4 @@
 2026-11-30 23:11 S7 start: read docs, roof colour families in config/palette (7 families, hue bans + luma rule), testing look
 2026-11-30 23:12 S7.1 roof colours committed (7 families, district bias, same roofRgb path for all tiers; checked default and mid shots). Next: glow highlight
 2026-11-30 23:15 S7.2 glow highlight committed (rim volume per dual cell, touch shows it while pressed; shots ro-s7-hover-*). Next: S5/S6 polish (shop frame, lantern T1, T0 ring/T1 tiles, village tris)
+2026-11-30 23:19 S7.3a twisted quads keep TIMBER+IRON (shop frame, lantern iron); dense-town probe shows wild stretched pieces at island-edge boundary quads exist at baseline too (dense fixture builds on boundary vertices), not caused by this. Next: T0 ring/T1 smoothing + village tris

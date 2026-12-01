@@ -94,7 +94,7 @@ export const CHUNK_SIZE = 7;
  * caps in building cells (quad x floor) shown at tier 0 and tier 1 at once, and the idle build budget per frame in ms.
  */
 /** Detail rings of the props (world units from the camera): trees, gardens, people, cars; same camera distance rule and hysteresis idea as the buildings. */
-export const PROP_RINGS = { tree: [12, 48], garden: 10, person: [6, 15], car: [9, 22], hyst: 1.5 } as const;
+export const PROP_RINGS = { tree: [9, 24], garden: 10, person: [6, 15], car: [9, 22], hyst: 1.5 } as const;
 export const TIERS = { r0: 10, r1: 28, hyst: 0.12, cap0: 36, cap1: 300, budgetMs: 3 };
 /** 'texture': the far copy clips the columns shown at a finer tier (one vertex texture lookup). 'chunk': fallback with no lookup, a chunk with any finer column draws no far copy. URL ?tiers=chunk. */
 export const TIER_MODE: 'texture' | 'chunk' = typeof location !== 'undefined' && new URLSearchParams(location.search).get('tiers') === 'chunk' ? 'chunk' : 'texture';
