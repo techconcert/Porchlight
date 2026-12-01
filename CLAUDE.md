@@ -21,17 +21,17 @@ A small, cozy web town-builder: click/tap to build, Wave Function Collapse (WFC)
 2. Grid: Townscaper-style irregular relaxed quad grid (hex region, triangulated, paired into quads, subdivided, relaxed), with corner/dual-grid WFC module selection. Floors capped at 3 for now but must be a single config value designed to scale to 10.
 3. Pathfinding: lowest cost and overhead, i.e. A* on a road graph (cars) and a sidewalk graph (pedestrians).
 4. Traffic v1: drive on the right, all-way stop and yield at intersections (first come first served), park only in marked curb spots. Lights later.
-5. Platform and art: desktop browser first, touch-friendly input. Flat-shaded low-poly, original warm palette, short day/night cycle.
+5. Platform and art: desktop browser first, touch-friendly input. Soft, rounded, cartoony procedural kit (docs/specs/art-direction.md; rolled out 2026-12-01, old flat look removed), original palette, short day/night cycle.
 
-## Status and order of work (2026-11-30)
+## Status and order of work (2026-12-01)
 
-First playable done (M0 to M5: grid, WFC build, town data, pedestrians, cars, QA). Style pass 1 done (procedural kit). Foundation done: reset map (#4), demolish (#9), rivers, lakes and bridges (#5). Townscaper visual study done: docs/specs/house-variation.md (section 0A).
-Order set by the user: refresh docs, then visual issues (#8 terraces, #7 varied shingles/colours, #10 glow highlight, #11 river polish, #1-#3 ground, trees, gardens, detail pass). Backlog and issues: docs/BACKLOG.md and GitHub issues (labels foundation, visual).
+First playable done (M0 to M5). Foundation done (#4 reset, #5 rivers, #9 demolish). Visual round and art rollout S0 to S7 done: terraces, roof variety, cartoony procedural kit, trees, gardens, people, cars, distance tiers, roof colours, glow hover; closed #1 #2 #3 #6 #7 #8 #10 #12 #14. Open: #11 bridge polish (user bridge-edge report not yet reproduced), #13 (close after QA), #15 wildlife, #16 tree planting. Backlog: docs/BACKLOG.md and GitHub issues (labels foundation, visual).
 
 ## Key docs
 
 - docs/design-guidelines.md: palette, scale bible, facades, procedural kit, rounded-edges rule (Sonnet owns).
-- docs/specs/house-variation.md: house variation spec and staged plan for the visual round.
+- docs/specs/house-variation.md: house variation spec (Townscaper study).
+- docs/specs/art-direction.md and docs/specs/art-rollout.md: current art direction and how it was rolled out.
 - docs/style-reference/: the user's quality targets (reference only, never copy).
 - docs/status/: per-task progress logs from agents. docs/qa/: QA evidence.
 
