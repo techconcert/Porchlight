@@ -1,0 +1,3 @@
+# Batch C (#29, #27, #28)
+
+- 2026-12-01 start. Read docs, issues, code. #29 plan: terrace tier 1 (it was drawn with the tier 2 bare deck up to 28 units, tier 0 only within 10) gets single-quad cobble flags on a mortar bed, a four-segment coping cap and the full rail and props; bird perches: roof perch height now matches the rendered surface (apex + 3 cm, cone finial at its tip, finial also drawn in the far copy), and a bird now follows its perch when an edit changes the roof height under it (the perch key stayed the same while z changed, so the bird stayed at the old height: this was the floating bird).

@@ -17,6 +17,7 @@ const PROFILE: [number, number, number][] = [
   [-0.018, 0, 0.9], [-0.018, COPE_W * 0.65, 1.0], [-0.008, TERRACE_COPE_H, 1.12], [0.012, TERRACE_COPE_H, 1.12],
   [TERRACE_COPE_OVER * 0.8, TERRACE_COPE_H * 0.72, 1.05], [TERRACE_COPE_OVER, TERRACE_COPE_H * 0.27, 0.9], [TERRACE_COPE_OVER * 0.95, -0.012, 0.6],
 ];
+const MID_PROFILE = [0, 2, 3, 5, 6];
 const sign = (a: number, b: number) => Math.sign(b - a);
 
 export function terraceCorner(K: Kit, S: RoofSurf, c: States, k: number, terr: number, seed: number, lod: boolean): void {
@@ -28,7 +29,7 @@ export function terraceCorner(K: Kit, S: RoofSurf, c: States, k: number, terr: n
   const id = (seed * 131 + k * 17) * 1009 + 77;
   const up: V3 = [0, 0, 1];
   const slot = SLOT.ROOF + k;
-  // Deck: lod = one flag quad; detail = cobble flags (pillowed, mortar between them), darker against a tall wall.
+  // Deck: lod (tier 2) = one flag quad; tier 1 = the same flags as single quads on a dark mortar bed; tier 0 = pillowed cobble flags. Darker against a tall wall.
   const ao = (s: number, t: number) => ((wallS && s >= 1) || (wallT && t >= 1) ? 0.7 : 1);
   if (lod) K.quad(S.p3(0, 0), S.p3(1, 0), S.p3(1, 1), S.p3(0, 1), SLOT.STONE, up, [1, ao(1, 0), ao(1, 1) , ao(0, 1)]);
   else {
@@ -40,6 +41,7 @@ export function terraceCorner(K: Kit, S: RoofSurf, c: States, k: number, terr: n
       const ring: V3[] = [S.p3(s0, t0), S.p3(s1, t0), S.p3(s1, t1), S.p3(s0, t1)];
       const edge = (a: number, b: number) => 0.9 * ao(a, b);
       const sh = [edge(i / FLAGS, j / FLAGS) * tone, edge((i + 1) / FLAGS, j / FLAGS) * tone, edge((i + 1) / FLAGS, (j + 1) / FLAGS) * tone, edge(i / FLAGS, (j + 1) / FLAGS) * tone];
+      if (K.mid) { K.quad(ring[0]!, ring[1]!, ring[2]!, ring[3]!, SLOT.STONE, up, sh as [number, number, number, number]); continue; }
       const m = S.p3((s0 + s1) / 2, (t0 + t1) / 2);
       K.fan(ring, [m[0], m[1], m[2] + 0.006], SLOT.STONE, up, sh, tone * 1.06);
     }
@@ -48,7 +50,8 @@ export function terraceCorner(K: Kit, S: RoofSurf, c: States, k: number, terr: n
   // One band (coping + rail) along an open border: s-border runs along t, t-border along s. `ext` carries the band past the centre to fill an outer rim corner.
   const line = (alongS: boolean, u: number): V3 => (alongS ? S.p3(1, u) : S.p3(u, 1));
   const band = (alongS: boolean, ext: number) => {
-    const o = alongS ? dirS : dirT, end = 1 + ext, n = 2;
+    const o = alongS ? dirS : dirT, end = 1 + ext, n = K.mid ? 1 : 2;
+    const prof = K.mid ? MID_PROFILE.map((i) => PROFILE[i]!) : PROFILE; // tier 1: a four-segment cap
     const at = (u: number, off: number, z: number): V3 => { const p = line(alongS, u); return [p[0] + o[0] * off, p[1] + o[1] * off, z]; };
     if (lod) {
       const a = TERRACE_COPE_OVER;
@@ -58,8 +61,8 @@ export function terraceCorner(K: Kit, S: RoofSurf, c: States, k: number, terr: n
     }
     for (let i = 0; i < n; i++) {
       const u0 = (i / n) * end, u1 = ((i + 1) / n) * end;
-      for (let q = 0; q + 1 < PROFILE.length; q++) {
-        const [o0, z0, s0] = PROFILE[q]!, [o1, z1, s1] = PROFILE[q + 1]!;
+      for (let q = 0; q + 1 < prof.length; q++) {
+        const [o0, z0, s0] = prof[q]!, [o1, z1, s1] = prof[q + 1]!;
         K.quad(at(u0, o0, z0), at(u1, o0, z0), at(u1, o1, z1), at(u0, o1, z1), slot, [o[0] * -(z1 - z0) , o[1] * -(z1 - z0), o1 - o0], [s0, s0, s1, s1]);
       }
       // Cream line under the overhang.

@@ -241,7 +241,7 @@ export interface RoofOut {
 export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlind: boolean): RoofOut {
   const S = roofSurface(c, k, o.gable, o.terr, o.rise, { valley: o.valley ?? 0, shoulder: o.shoulder ?? 0, tower: o.tower ?? 0, prof: o.prof ?? 0, half: o.half ?? 0, wide: o.wide ?? 0 });
   if (S.terrace) {
-    terraceCorner(K, S, c, k, o.terr, o.seed, o.lod || K.mid);
+    terraceCorner(K, S, c, k, o.terr, o.seed, o.lod);
     return { hf: () => 0, xy: S.xy, chimAt: [0.38, 0.38] };
   }
   const slot = SLOT.ROOF + k;
@@ -358,8 +358,8 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
   };
   if (S.gA) gableWall(true);
   if (S.gB) gableWall(false);
+  if (o.finial) finial(K, S.p3(0, 0)); // also in the far copy: a bird perches on its bead
   if (o.lod) return out;
-  if (o.finial) finial(K, S.p3(0, 0));
   if (o.cupola) cupolaV2(K, S.p3(0, 0), SLOT.WALL + k, o.seed * 31 + k);
 
   // Shingles.

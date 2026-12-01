@@ -29,8 +29,10 @@ export interface Habitat {
 const BANK_T = 0.62;
 /** Roof kinds a bird may sit on the apex of (not a tower cone, not a half-height hall, never a deck). */
 const PERCH_ROOFS = new Set(['hip', 'gable', 'ridge', 'row']);
+/** A bird stands this far above a roof apex: the tiles and the ridge cap stand 0.03 to 0.06 above the roof surface. */
+const SEAT = 0.03;
 /** A tower cone's finial stands this far above the cone tip (a bird sits on its bead, CONE_SEAT up). */
-const FINIAL = 0.23, CONE_SEAT = 0.16;
+const FINIAL = 0.23, CONE_SEAT = 0.22;
 /** A cupola stands this far above its apex; a bird never perches on a roof that has one. */
 const CUPOLA = 0.5;
 /** A flying bird rises to BIRD_LIFT above any roof apex or tree top within BIRD_CLEAR of its line (except within BIRD_ENDS of its own two perches); it reaches cruise height within BIRD_RAMP of the flight. */
@@ -47,11 +49,11 @@ export function buildHabitat(grid: Grid, occ: Occupancy, nbrs: number[][], props
     tops.push({ key: '', x, y, z: apex + (r?.kind === 'cone' ? FINIAL : r?.cupola ? CUPOLA : 0) });
     if (!r || r.cupola || nbrs[v]!.some((n) => occ.floors(n) > f)) continue;
     // A bird sits on what the eye reads as the top: the ridge point, the finial of a cone, or the middle of a hall's long ridge.
-    if (PERCH_ROOFS.has(r.kind)) perches.push({ key: 'r' + v, x, y, z: apex + 0.01 });
+    if (PERCH_ROOFS.has(r.kind)) perches.push({ key: 'r' + v, x, y, z: apex + SEAT });
     else if (r.kind === 'cone') perches.push({ key: 'r' + v, x, y, z: apex + CONE_SEAT });
     else if (r.kind === 'hall' && r.wide !== undefined && r.wide > v) {
       const w = roofOf(r.wide);
-      if (w) perches.push({ key: 'r' + v, x: (x + P[r.wide * 2]!) / 2, y: (y + P[r.wide * 2 + 1]!) / 2, z: (f + ROOF_RISE * (r.rise + w.rise)) * FLOOR_HEIGHT + 0.01 });
+      if (w) perches.push({ key: 'r' + v, x: (x + P[r.wide * 2]!) / 2, y: (y + P[r.wide * 2 + 1]!) / 2, z: (f + ROOF_RISE * (r.rise + w.rise)) * FLOOR_HEIGHT + SEAT });
     }
   }
   const water = (v: number) => occ.hasRiver(v) && !occ.isBridge(v) && !grid.boundary[v];
@@ -119,7 +121,13 @@ export class Wildlife {
       for (let i = 0; i < list.length; i++) for (const n of h.adj.get(list[i]!)!) if (!this.comps.has(n)) { this.comps.set(n, this.compVerts.length); list.push(n); }
       this.compVerts.push(list);
     }
-    // Birds
+    // Birds. A perch keeps its key when an edit raises or lowers the roof under it (a floor added or removed, a roof kind that changed): the bird follows its perch.
+    const spot = new Map([...h.perches, ...this.drinks].map((p) => [p.key, p]));
+    for (const b of this.birds) {
+      const s = b.spot && spot.get(b.spot.key), t = b.to && spot.get(b.to.key);
+      if (s) { b.spot = s; if (!b.flying) { b.x = s.x; b.y = s.y; b.z = s.z; } }
+      if (t) b.to = t;
+    }
     for (const b of this.birds) if (b.spot && !b.flying && !this.keys.has(b.spot.key) && b.delay <= 0) { b.delay = 0.1 + this.rng() * 0.5; b.fast = true; }
     const want = h.perches.length ? Math.min(MAX_BIRDS, Math.max(Math.min(3, h.perches.length), Math.floor(h.perches.length / 5))) : 0;
     while (this.birds.length > want) this.birds.pop();
