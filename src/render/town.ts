@@ -43,23 +43,26 @@ const RIVER_TINT = `vec3 riverTint(vec3 w, float d) {
   return mix(c, w * vec3(1.55, 1.55, 1.5), (1.0 - smoothstep(0.0, 0.16, d)) * 0.6); // light shore highlight
 }
 /**
- * The living surface (issue #20), all in this fragment, no extra geometry or draw call: slow swell, short curved ripple arcs that fade in and out,
- * and a pulsing lacy foam edge at the bank. \`w\` is the water tint of the hour, so everything dims at night (moonlit glints stay, softer).
+ * The living surface (issue #20), all in this fragment, no extra geometry or draw call: soft broad colour undulation, fine wind-ripple patches that fade in and out, glints that twinkle in place,
+ * and a gentle pulsing foam edge at the bank. \`w\` is the water tint of the hour, so everything dims at night (moonlit glints stay, softer).
  * p: world position, t: seconds.
  */
 vec3 riverFx(vec3 w, float d, vec3 p, float t) {
   float day = smoothstep(0.08, 0.3, dot(w, vec3(0.3, 0.59, 0.11))), lvl = mix(0.3, 1.0, day);
   vec3 c = riverTint(w, d);
   c *= 1.0 + 0.03 * (sin(p.x * 4.0 + t * 0.9) + sin(p.z * 3.3 - t * 0.7) + sin((p.x - p.z) * 6.5 + t * 1.3));
-  // Ripples: one short curved arc per lattice cell, random direction, position and phase; about half of the cells have one, each fades in and out.
-  vec2 g = p.xz * 2.4, id = floor(g), f = fract(g) - 0.5;
+  vec2 q = p.xz;
+  // Broad soft undulation of colour (cool and warm drift, no shapes), wind-ripple patches that fade in and out, and fine glints that twinkle in place.
+  float swell = (sin(q.x * 0.9 + sin(q.y * 0.7 + t * 0.2) * 1.6 + t * 0.25) + sin(q.y * 0.8 - sin(q.x * 0.6 - t * 0.17) * 1.4 - t * 0.2) + sin((q.x + q.y) * 0.55 + t * 0.15)) / 3.0;
+  c *= 1.0 + 0.06 * swell;
+  c += vec3(-0.012, 0.008, 0.03) * swell * lvl;
+  float gust = smoothstep(0.35, 0.95, 0.5 + 0.5 * sin(q.x * 0.45 + sin(q.y * 0.5 + t * 0.1) * 2.0 - t * 0.08) * sin(q.y * 0.4 - q.x * 0.2 + t * 0.07));
+  float rip = 0.5 * (sin(dot(q, vec2(11.0, 7.0)) + 2.5 * sin(q.y * 3.1 + t * 0.4) + 2.0 * sin(q.x * 2.3 - t * 0.3)) + sin(dot(q, vec2(-8.0, 12.0)) + 2.5 * sin(q.x * 2.7 - t * 0.35) + 2.0 * sin(q.y * 2.1 + t * 0.25)));
+  c += vec3(0.05, 0.06, 0.07) * pow(0.5 + 0.5 * rip, 3.0) * gust * lvl * (0.5 + 0.5 * d);
+  vec2 g = q * 9.0, id = floor(g), f = fract(g) - 0.5;
   vec3 h = fract(sin(vec3(dot(id, vec2(12.9, 78.2)), dot(id, vec2(39.3, 11.1)), dot(id, vec2(27.7, 53.9)))) * 43758.5);
-  float ang = h.x * 6.2832, cs = cos(ang), sn = sin(ang);
-  vec2 l = mat2(cs, -sn, sn, cs) * (f - (h.yz - 0.5) * 0.3);
-  float arc = smoothstep(0.09, 0.02, abs(l.y - 1.1 * l.x * l.x)) * smoothstep(0.3, 0.12, abs(l.x));
-  float fade = pow(max(0.0, sin(t * (0.25 + 0.2 * h.y) + h.z * 6.2832)), 2.0) * step(0.3, h.z);
-  float lines = arc * fade;
-  c += vec3(0.2, 0.22, 0.25) * lines * lvl * (0.4 + 0.6 * d);
+  float glint = smoothstep(0.14, 0.0, length(f - (h.xy - 0.5) * 0.5)) * pow(max(0.0, sin(t * (1.2 + 1.6 * h.z) + h.x * 40.0)), 14.0) * step(0.8, h.y);
+  c += vec3(0.5, 0.55, 0.55) * glint * mix(0.3, 1.0, day) * (0.4 + 0.6 * d);
   float foam = 1.0 - smoothstep(0.0, 0.07 + 0.07 * (0.5 + 0.5 * sin(p.x * 5.0 + p.z * 4.3 + t * 1.1)), d);
   float lace = 0.55 + 0.45 * sin(p.x * 11.0 - t * 0.8) * sin(p.z * 9.0 + t * 0.7);
   return mix(c, w * vec3(1.9, 1.9, 1.8), foam * lace * 0.5 * mix(0.5, 1.0, day));
