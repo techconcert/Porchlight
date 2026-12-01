@@ -11,6 +11,7 @@ import type { States } from './select';
  */
 const FLAGS = 4; // flagstones per quadrant side
 const GAP = 0.012; // mortar joint, in s/t units
+const WALL_FOOT = 0.06;
 const COPE_W = TERRACE_COPE_H * 1.2;
 // Coping cross-section [offset out from the border, height, shade]: a soft cap bead, inner face first, ending under the overhang.
 const PROFILE: [number, number, number][] = [
@@ -34,7 +35,9 @@ export function terraceCorner(K: Kit, S: RoofSurf, c: States, k: number, terr: n
   // The far copy keeps the pattern too, in 2 x 2 flags (a tall stack is mostly far-copy columns, and a plain slab there read as a bare roof).
   {
     const z = lod ? -0.012 : -0.006, F = lod ? 2 : FLAGS;
-    K.quad([...S.xy(0, 0), z], [...S.xy(1, 0), z], [...S.xy(1, 1), z], [...S.xy(0, 1), z], SLOT.STONE, up, [0.5, 0.5, 0.5, 0.5]);
+    // The mortar bed runs a little under a tall wall (WALL_FOOT, in s / t units): the wall base and the deck edge are cut into arcs separately by the corner rounding, and where the chords differ a hairline let the meadow show through.
+    const es = wallS ? WALL_FOOT : 0, et = wallT ? WALL_FOOT : 0;
+    K.quad([...S.xy(0, 0), z], [...S.xy(1 + es, 0), z], [...S.xy(1 + es, 1 + et), z], [...S.xy(0, 1 + et), z], SLOT.STONE, up, [0.5, 0.5, 0.5, 0.5]);
     for (let i = 0; i < F; i++) for (let j = 0; j < F; j++) {
       const g = lod ? GAP * 1.6 : GAP, s0 = i / F + g, s1 = (i + 1) / F - g, t0 = j / F + g, t1 = (j + 1) / F - g;
       const tone = 0.88 + 0.24 * rnd(id, i * 7 + j);

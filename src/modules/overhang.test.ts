@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildingTemplate, groundTemplate, SLOT } from './build';
+import { FLOOR_HEIGHT } from '../config';
+import type { States } from './select';
 
 type Seg = [number, number, number, number];
 const onSeg = (x: number, y: number, [ax, ay, bx, by]: Seg) => {
@@ -49,5 +51,19 @@ describe('building cells do not lay ground over water', () => {
     expect(skirts(0)).toBeGreaterThan(0);
     expect(skirts(0b0010)).toBeLessThan(skirts(0)); // corner 1 is water: the arm towards it loses its skirt
     expect(skirts(0b1010)).toBe(0); // both neighbours water
+  });
+});
+
+describe('terrace deck against a tall wall (bleed fix)', () => {
+  it('its mortar bed runs under the wall, so the cut arcs of wall base and deck edge leave no hairline to the meadow', () => {
+    const zBed = -0.006 / FLOOR_HEIGHT;
+    const xmax = (c: States) => {
+      const t = buildingTemplate(c, 0, { terr: 1 });
+      let m = 0;
+      for (let i = 0; i < t.slot.length; i++) if (t.slot[i] === SLOT.STONE) for (let j = 0; j < 3; j++) if (Math.abs(t.pos[(i * 3 + j) * 3 + 2]! - zBed) < 1e-6) m = Math.max(m, t.pos[(i * 3 + j) * 3]!);
+      return m;
+    };
+    console.log("XM", xmax([1, 2, 0, 0]), xmax([1, 0, 0, 0]));
+    expect(xmax([1, 2, 0, 0])).toBeGreaterThan(xmax([1, 0, 0, 0]) + 0.01); // wall on the s border: the bed passes the arm (X = 0.5)
   });
 });

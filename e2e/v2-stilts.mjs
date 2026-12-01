@@ -38,6 +38,9 @@ const mean = (ps) => [ps.reduce((a, p) => a + p[0], 0) / ps.length, ps.reduce((a
 await cam('house', mean(info.A), [0, 2.2, 6.5]);
 await cam('house-low', mean(info.A), [-4, 0.5, 4.5], 0.9);
 await cam('bridge', info.b, [0, 1.2, 7], 1.1);
-await cam('terrace', info.u, [-1.6, 1.5, 3.2], 0.5);
+// The terrace: camera on the deck side, above it, looking down at the foot of the tall wall.
+const tc = [(info.t[0] + info.u[0]) / 2, (info.t[1] + info.u[1]) / 2], dx = info.u[0] - info.t[0], dz = info.u[1] - info.t[1], dl = Math.hypot(dx, dz);
+await cam('terrace', tc, [(dx / dl) * 3.4 + (dz / dl) * 1.5, 3.4, (dz / dl) * 3.4 - (dx / dl) * 1.5], 0);
+await cam('terrace-edge', tc, [(dx / dl) * 1.8 + (dz / dl) * 0.8, 2.3, (dz / dl) * 1.8 - (dx / dl) * 0.8], 0);
 console.log(JSON.stringify(info), 'errors', f.errors);
 await f.close(); process.exit(0);
