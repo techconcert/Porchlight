@@ -47,4 +47,14 @@ describe('demolish (removeTop)', () => {
     expect(o.hasRoad(v)).toBe(false);
     expect(o.removeTop(v)).toBe(false);
   });
+  it('canAdd predicts exactly whether each add succeeds (the hover glow depends on it)', () => {
+    const states: ((o: Occupancy) => void)[] = [() => {}, (o) => o.addRoad(inner), (o) => o.addRiver(inner), (o) => { o.addRiver(inner); o.addRoad(inner); }, (o) => { o.addHouse(inner); }, (o) => { o.addHouse(inner); o.addHouse(inner); o.addHouse(inner); }];
+    const edge = g.boundary.findIndex((b) => b === 1);
+    for (const setup of states) for (const v of [inner, edge]) for (const kind of ['house', 'road', 'river'] as const) {
+      const a = new Occupancy(g, 3), b = new Occupancy(g, 3);
+      if (v === inner) { setup(a); setup(b); }
+      const predicted = a.canAdd(v, kind), did = kind === 'house' ? b.addHouse(v) : kind === 'road' ? b.addRoad(v) : b.addRiver(v);
+      expect(predicted, `${kind} at ${v === inner ? 'inner' : 'edge'} after setup ${states.indexOf(setup)}`).toBe(did);
+    }
+  });
 });

@@ -73,8 +73,8 @@ function refreshHover() {
   view.setHoverColor(toolbar.tool === 'demolish');
   if (hovered < 0) return view.setHover(-1, 0);
   const f = occ.floors(hovered);
-  // Road tool only applies to unbuilt ground; Demolish shows exactly what will go (top floor, or the road / river tile).
-  if ((toolbar.tool === 'road' || toolbar.tool === 'river') && f > 0) return view.setHover(-1, 0);
+  // Build tools glow only where the edit can happen (no glow above a house at the floor cap, on water or on a built road); Demolish shows exactly what will go (top floor, or the road / river tile).
+  if (toolbar.tool !== 'demolish' && !occ.canAdd(hovered, toolbar.tool === 'road' || toolbar.tool === 'river' ? toolbar.tool : 'house')) return view.setHover(-1, 0);
   if (toolbar.tool === 'demolish' && f === 0 && occ.ground(hovered) === 0) return view.setHover(-1, 0);
   // The floor (with its roof) that will change: the one a build adds, the top one a demolish removes; a flat tile for roads, rivers and ground.
   const flat = toolbar.tool === 'road' || toolbar.tool === 'river' || (toolbar.tool === 'demolish' && f === 0);

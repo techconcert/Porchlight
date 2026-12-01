@@ -74,6 +74,14 @@ export class Occupancy {
     return true;
   }
 
+  /** Would adding `kind` at v succeed? (The hover glow shows only for edits that can happen.) */
+  canAdd(v: number, kind: 'house' | 'road' | 'river'): boolean {
+    if (!this.buildable(v)) return false;
+    if (kind === 'house') return !this.river_[v] && this.floors_[v]! < this.maxFloors;
+    if (kind === 'road') return this.floors_[v] === 0 && !this.road_[v];
+    return this.floors_[v] === 0 && !this.river_[v];
+  }
+
   addRoad(v: number): boolean {
     if (!this.buildable(v) || this.floors_[v]! > 0 || this.road_[v]) return false;
     this.road_[v] = 1;
