@@ -39,5 +39,5 @@ export function createColourPicker(parent: HTMLElement, onChange: (family: numbe
   for (const s of SWATCHES) add(s.family, s.name, hex(s.rgb));
   parent.appendChild(bar);
   apply(-1);
-  return { get family() { return current; }, reset() { apply(-1); onChange(-1); }, select(family: number) { apply(family); onChange(family); } };
+  return { show(on: boolean) { bar.style.display = on ? '' : 'none'; }, get family() { return current; }, reset() { apply(-1); onChange(-1); }, select(family: number) { apply(family); onChange(family); } };
 }

@@ -60,7 +60,7 @@ window.addEventListener('keydown', (e) => {
 });
 let hovered = -1;
 const colours = createColourPicker(document.body);
-const toolbar = createToolbar(document.body, () => refreshHover());
+const toolbar = createToolbar(document.body, (t) => { colours.show(t === 'house' || t === 'shop' || t === 'paint'); refreshHover(); });
 
 /** Clear the whole town: dispose the old world, build a fresh grid with a new seed, reset the clock and overlays. */
 function resetMap() {

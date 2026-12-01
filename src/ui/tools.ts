@@ -1,23 +1,31 @@
 import { PALETTE } from '../config';
 
 export type Tool = 'house' | 'road' | 'shop' | 'river' | 'demolish' | 'tree' | 'paint';
-const BUILD_TOOLS: { id: Tool; label: string }[] = [
-  { id: 'house', label: 'House' },
-  { id: 'road', label: 'Road' },
-  { id: 'shop', label: 'Shop' },
-  { id: 'river', label: 'River' },
-  { id: 'tree', label: 'Tree' },
-  { id: 'paint', label: 'Paint' },
-];
-/** Build tools take number keys in toolbar order; Demolish is always last and keeps a fixed key (X, or Backspace / Delete) that never moves when tools are added. */
-const TOOLS: { id: Tool; label: string; key: string; alt?: string[] }[] = [
-  ...BUILD_TOOLS.map((t, i) => ({ ...t, key: String(i + 1) })),
-  { id: 'demolish', label: '✕ Demolish', key: 'X', alt: ['Backspace', 'Delete'] },
+const svg = (d: string) => `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+/** Simple line icons (24 px grid, drawn in the button's ink colour). */
+const ICONS: Record<Tool, string> = {
+  house: svg('<path d="M4 11.5 12 5l8 6.5V19H4z"/><path d="M10 19v-5h4v5"/>'),
+  shop: svg('<path d="M4 10 5.5 5h13L20 10c0 1.2-1 2-2 2s-2-.8-2-2c0 1.2-1 2-2 2s-2-.8-2-2c0 1.2-1 2-2 2s-2-.8-2-2c0 1.2-1 2-2 2s-2-.8-2-2z"/><path d="M5.5 12v7h13v-7"/><path d="M10 19v-4h4v4"/>'),
+  road: svg('<path d="M8 20 10 4M16 20 14 4"/><path d="M12 18v-2M12 13v-2M12 8V6"/>'),
+  river: svg('<path d="M3 9c3-3 6 3 9 0s6 3 9 0M3 15c3-3 6 3 9 0s6 3 9 0"/>'),
+  tree: svg('<circle cx="12" cy="10" r="6"/><path d="M12 16v5"/>'),
+  paint: svg('<path d="M12 3c3.5 4.5 6 7.5 6 11a6 6 0 0 1-12 0c0-3.5 2.5-6.5 6-11z"/>'),
+  demolish: svg('<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v5M14 11v5"/>'),
+};
+/** Number keys follow toolbar order; Demolish keeps a fixed key (X, or Backspace / Delete). The divider sits before Paint. Key hints are not shown. */
+const TOOLS: { id: Tool; label: string; key: string; alt?: string[]; divider?: boolean }[] = [
+  { id: 'house', label: 'House', key: '1' },
+  { id: 'shop', label: 'Shop', key: '2' },
+  { id: 'road', label: 'Road', key: '3' },
+  { id: 'river', label: 'River', key: '4' },
+  { id: 'tree', label: 'Tree', key: '5' },
+  { id: 'paint', label: 'Paint', key: '6', divider: true },
+  { id: 'demolish', label: 'Demolish', key: 'X', alt: ['Backspace', 'Delete'] },
 ];
 
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 
-/** Small bottom-centre tool switch (House / Road / Shop / River / Tree / Paint / Demolish); number keys follow toolbar order, X demolishes. */
+/** Small bottom-centre tool switch with icons (House, Shop, Road, River, Tree | Paint, Demolish); number keys follow toolbar order, X demolishes. */
 export function createToolbar(parent: HTMLElement, onChange: (t: Tool) => void) {
   const bar = document.createElement('div');
   bar.id = 'tools';
@@ -33,11 +41,13 @@ export function createToolbar(parent: HTMLElement, onChange: (t: Tool) => void) 
     for (const [id, b] of buttons) b.setAttribute('aria-pressed', String(id === t));
   };
   const select = (t: Tool) => { apply(t); onChange(t); };
-  for (const { id, label, key } of TOOLS) {
+  for (const { id, label, key, divider } of TOOLS) {
+    if (divider) { const d = document.createElement('i'); d.setAttribute('role', 'separator'); bar.appendChild(d); }
     const b = document.createElement('button');
     b.type = 'button';
     b.dataset.tool = id;
-    b.innerHTML = `${label}<kbd>${key}</kbd>`;
+    b.setAttribute('aria-keyshortcuts', key);
+    b.innerHTML = `${ICONS[id]}<span>${label}</span>`;
     b.addEventListener('click', () => select(id));
     buttons.set(id, b);
     bar.appendChild(b);
