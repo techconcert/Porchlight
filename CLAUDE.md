@@ -25,7 +25,7 @@ A small, cozy web town-builder: click/tap to build, Wave Function Collapse (WFC)
 
 ## Status and order of work (2026-12-01)
 
-First playable done (M0 to M5). Foundation done (#4 reset, #5 rivers, #9 demolish). Visual round and art rollout S0 to S7 done: terraces, roof variety, cartoony procedural kit, trees, gardens, people, cars, distance tiers, roof colours, glow hover; closed #1 #2 #3 #6 #7 #8 #10 #12 #14. Open: #11 bridge polish (user bridge-edge report not yet reproduced), #13 (close after QA), #15 wildlife, #16 tree planting. Backlog: docs/BACKLOG.md and GitHub issues (labels foundation, visual).
+First playable done (M0 to M5). Foundation done (#4 reset, #5 rivers, #9 demolish). Visual round and art rollout S0 to S7 done: terraces, roof variety, cartoony procedural kit, trees, gardens, people, cars, distance tiers, roof colours, glow hover; closed #1 #2 #3 #6 #7 #8 #10 #12 #14. Also done: QA round 2 fixes, #11 bridge and river polish, #13 art overhaul, #15 wildlife, #16 tree planting. Open: #17 wildlife polish. Backlog: docs/BACKLOG.md and GitHub issues (labels foundation, visual).
 
 ## Key docs
 
