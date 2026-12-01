@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Porchlight - Infinity island prototype</title>
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #c4dde0; font-family: system-ui, sans-serif; }
+      canvas { display: block; }
+      #ii-ui { position: fixed; left: 12px; bottom: 12px; display: flex; gap: 6px; align-items: center; padding: 6px 8px; border-radius: 14px; background: color-mix(in srgb, #fff7ea 88%, transparent); color: #6b5b73; font-size: 13px; }
+      #ii-ui button { border: 0; border-radius: 10px; padding: 6px 10px; background: #fff; color: #6b5b73; font: inherit; cursor: pointer; }
+      #ii-ui button:hover { background: #ffe3bd; }
+      #ii-ui input[type=range] { width: 160px; }
+      #ii-note { position: fixed; right: 12px; top: 12px; padding: 6px 10px; border-radius: 12px; background: color-mix(in srgb, #fff7ea 85%, transparent); color: #6b5b73; font-size: 12px; max-width: 260px; }
+    </style>
+  </head>
+  <body>
+    <div id="ii-note">Infinity island prototype: drag to orbit, wheel to zoom, right-drag to pan. Turquoise shallows = where the town could grow; deep blue = the natural limit.</div>
+    <div id="ii-ui">
+      <button data-h="10">Day</button><button data-h="18.9">Dusk</button><button data-h="22">Night</button>
+      <input id="ii-hour" type="range" min="0" max="24" step="0.05" value="10" aria-label="Hour" />
+      <label><input id="ii-play" type="checkbox" /> run clock</label>
+    </div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
