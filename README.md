@@ -40,6 +40,9 @@ Place a few houses beside a road, then at least one shop (a building with any sh
 ## Residents outdoors
 Now and then a resident who is at home steps out: onto the home's terrace to water the potted plants or read, or into its garden to water or tend a bed, then goes back in (grows out of and shrinks into the spot). Daytime only (09:30 to 16:00 and 18:20 to 19:20, clear of the commute peaks), only homes with a terrace deck or a garden, one resident per home, at most 4 at once. It is decoration over the schedule: it never touches occupancy, graphs or routes and cannot block building (`src/town/outdoors.ts`, props in `src/render/figures.ts`). Shots: `node e2e/b24-shots.mjs`.
 
+## Hub roofs
+Where a building surrounds a vertex with 4 to 6 arms the roof is chosen per hub from a hash: the classic star of radial hips, a tall bell, a lantern with a cupola, a flat courtyard roof garden with the arms pitched around it, or crossing gables (two opposite arms keep the full ridge, the rest drop to low wings). Shots: `node e2e/b26-shots.mjs` (`src/town/roofs.ts`).
+
 ## Wildlife
 Calm ambient life that never blocks anything: up to 30 small birds that perch on tree tops and roof apexes, hop between them in gentle arcs, sometimes land at the water's edge to drink, scatter when something is built nearby and mostly roost at night; up to 20 ducks that paddle along rivers and lakes in small groups and now and then waddle onto a bank beside the water; up to 15 dark fish shadows that drift under the water and fade in and out. Ducks and fish exist only where there is water. Instanced (5 draw calls at most), drawn only near the camera, deterministic per map seed (`src/town/wildlife.ts`, `src/render/wildlife.ts`). Shots: `node e2e/world-shots.mjs [tree|wild|all]`.
 

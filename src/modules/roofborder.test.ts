@@ -5,14 +5,14 @@ import { describe, expect, it } from 'vitest';
  * smooth normal. The test builds a real town, takes the detail meshes of all chunks, and compares the normals of up-facing vertices that
  * coincide in space. Every such pair must agree within 5 degrees (rollout stage S2 exit criterion).
  */
-describe('roofs: normals at cell borders', () => {
-  it('coincident roof vertices of neighbouring cells agree within 5 degrees', async () => {
+/** Builds a town with `fill`, then compares the normals of coincident up-facing roof vertices of neighbouring cells. */
+async function borderCheck(fill: (grid: { vertexCount: number; boundary: Uint8Array | boolean[] }, occ: { addHouse(v: number): boolean }, nbrs: (v: number) => number[]) => void) {
+  {
     const { Scene, Mesh } = await import('three');
     const { createWorld } = await import('../world');
     const w = createWorld(new Scene(), 1, 10);
     const { grid, occ, town } = w;
-    for (let v = 0; v < grid.vertexCount; v++) if (v % 3 !== 1) occ.addHouse(v);
-    for (let v = 0; v < grid.vertexCount; v += 7) occ.addHouse(v);
+    fill(grid, occ, (v) => { const out = new Set<number>(); for (const q of grid.vertexQuads[v]!) for (let k = 0; k < 4; k++) if (grid.quads[q * 4 + k] === v) { out.add(grid.quads[q * 4 + (k + 1) % 4]!); out.add(grid.quads[q * 4 + (k + 3) % 4]!); } return [...out]; });
     town.rebuildAll();
     town.pinTier(0);
     town.update(0);
@@ -44,6 +44,25 @@ describe('roofs: normals at cell borders', () => {
     expect(compared).toBeGreaterThan(200); // not vacuous
     expect(worst).toBeLessThan(5);
     w.dispose();
+  }
+}
+
+describe('roofs: normals at cell borders', () => {
+  it('coincident roof vertices of neighbouring cells agree within 5 degrees', async () => {
+    await borderCheck((grid, occ) => {
+      for (let v = 0; v < grid.vertexCount; v++) if (v % 3 !== 1) occ.addHouse(v);
+      for (let v = 0; v < grid.vertexCount; v += 7) occ.addHouse(v);
+    });
+  }, 60000);
+  it('stay seam-free around hubs of every variant (star, bell, lantern, courtyard, crossing gables)', async () => {
+    await borderCheck((grid, occ, nbrs) => {
+      for (let v = 0, n = 0; v < grid.vertexCount && n < 30; v++) {
+        const arms = nbrs(v);
+        if (grid.boundary[v] || arms.length < 4 || arms.some((a) => grid.boundary[a])) continue;
+        for (const u of [v, ...arms]) occ.addHouse(u);
+        n++; v += 12; // keep the hubs apart
+      }
+    });
   }, 60000);
 });
 

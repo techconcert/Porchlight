@@ -53,6 +53,8 @@ export interface Roofs {
   /** Terrace (flat deck): decided per building by a deck plan, see `planDecks`. */
   terrace(v: number): boolean;
   roof(v: number): VRoof;
+  /** Hub variant of v (0 star, 1 bell, 2 lantern, 3 courtyard, 4 crossing gables), or -1 when v is not a hub. */
+  hub(v: number): number;
   /** Forget cached plans (call after any occupancy change). */
   reset(): void;
 }
@@ -110,6 +112,15 @@ export function makeRoofs(ring: number[][], floors: (v: number) => number, force
     ladderMemo.set(b, res);
     return res;
   };
+  /**
+   * Hubs (issue #26): a vertex with 4 to 6 arms that are all built at its own height. Its roof was always the same star of radial hips; the variant is chosen
+   * per hub from a hash: 0 star (kept), 1 bell (a tall dominant centre, the arms butt into it), 2 lantern (a raised centre with a cupola),
+   * 3 courtyard (a flat roof garden with a rail, the arms pitched around it), 4 crossing gables (two opposite arms keep the full ridge, the others drop to low wings).
+   */
+  const isHub = (v: number): boolean => floors(v) > 0 && ring[v]!.length >= 4 && ring[v]!.every((n) => floors(n) === floors(v));
+  const hubVariant = (v: number): number => { if (!isHub(v)) return -1; const h = unit(v, 41); return h < 0.3 ? 0 : h < 0.5 ? 1 : h < 0.65 ? 2 : h < 0.8 ? 3 : 4; };
+  /** The two opposite arms of a crossing-gables hub that keep the full ridge. */
+  const crossAxis = (hub: number): number[] => { const rg = ring[hub]!, i = Math.floor(unit(hub, 43) * rg.length); return [rg[i]!, rg[(i + Math.round(rg.length / 2)) % rg.length]!]; };
   const hallOf = (v: number): number => { const b = block(v), l = ladderOf(b); return l && unit(b.anchor, 205) < 0.7 ? l.get(v)! : -1; };
 
   /**
@@ -170,6 +181,7 @@ export function makeRoofs(ring: number[][], floors: (v: number) => number, force
     for (const v of [...deck]) if (!dist.has(v)) deck.delete(v); // a deck with no path to the wall is a pit: pitched
     const far = [...deck].filter((v) => !strip.has(v) && section(v, () => true).length > 2).sort((a, b) => (dist.get(b) ?? 99) - (dist.get(a) ?? 99) || b - a);
     while (deck.size > DECK_CAP * comp.length && far.length) deck.delete(far.shift()!);
+    for (const v of comp) if (hubVariant(v) === 3) deck.add(v); // courtyard hubs: a flat roof garden in the middle, whatever the rules above decided
     for (const v of comp) decks.set(v, deck.has(v));
     // Lean-to (a lone annex whose roof rises towards ONE taller wall) is OFF: it breaks the terrace rule (issue #8, user): a lower roof meeting a taller wall is a terrace.
     if (LEAN_TO && force === undefined) for (const v of comp) {
@@ -187,7 +199,9 @@ export function makeRoofs(ring: number[][], floors: (v: number) => number, force
   const roofRaw = (v: number): VRoof => {
     const f = floors(v), r = ring[v]!;
     const b2 = f > 0 ? block(v) : null;
-    const rise = (0.9 + 0.3 * unit(v, 31)) * (b2 ? archRise(b2, archOf(b2)) : 1); // per-vertex rise (times the archetype factor)
+    const hv = hubVariant(v), hubArm = hv < 0 ? r.find((n) => hubVariant(n) === 4 && !crossAxis(n).includes(v)) : undefined;
+    // Per-vertex rise (times the archetype factor); a bell hub is tall, a lantern hub raised, the side arms of a crossing-gables hub low wings.
+    const rise = (0.9 + 0.3 * unit(v, 31)) * (b2 ? archRise(b2, archOf(b2)) : 1) * (hv === 1 ? 1.7 : hv === 2 ? 1.35 : hubArm !== undefined ? 0.55 : 1);
     if (f === 0 || terrace(v)) return PLAIN(rise);
     if (leans.has(v)) return { ...PLAIN(0.37), kind: 'lean' };
     const pw = hallOf(v);
@@ -274,12 +288,15 @@ export function makeRoofs(ring: number[][], floors: (v: number) => number, force
     const plainKinds = (x: number) => { const k = roofRaw(x); return !terrace(x) && !leans.has(x) && (k.kind === 'gable' || k.kind === 'ridge' || k.kind === 'hip'); };
     r.prof = (r.kind === 'gable' || r.kind === 'ridge' || r.kind === 'hip') && b.vs.every(plainKinds) && unit(b.anchor, 202) < (arch === 'D' ? 0 : r.kind === 'hip' ? 0.5 : arch === 'A' ? 0.25 : 0.35);
     r.half = r.kind === 'gable' && !r.shoulder && unit(b.anchor, 203) < (arch === 'D' ? 0.7 : arch === 'A' ? 0.3 : 0);
-    if (arch === 'D' && unit(b.anchor, 204) < 0.75) {
+    const hv = hubVariant(v);
+    if (hv > 0) r.prof = false;
+    if (hv === 2) r.cupola = true;
+    else if (arch === 'D' && unit(b.anchor, 204) < 0.75) {
       const first = [...b.vs].sort((x, y) => x - y).find((x) => { if (terrace(x)) return false; const k = roofRaw(x).kind; return k === 'hip' || k === 'ridge' || k === 'gable'; });
       r.cupola = first === v;
     }
     return r;
   };
   const roof = (v: number): VRoof => { let r = roofs.get(v); if (!r) { r = finish(v, roofRaw(v)); roofs.set(v, r); } return r; };
-  return { terrace, roof, reset: () => { decks.clear(); roofs.clear(); leans.clear(); blockMemo.clear(); ladderMemo.clear(); } };
+  return { terrace, roof, hub: hubVariant, reset: () => { decks.clear(); roofs.clear(); leans.clear(); blockMemo.clear(); ladderMemo.clear(); } };
 }

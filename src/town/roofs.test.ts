@@ -181,3 +181,42 @@ describe('roof plan', () => {
     expect(Math.abs(shS / nS - 0.75)).toBeLessThan(0.08);
   });
 });
+
+describe('hub roofs (issue #26)', () => {
+  const hubs = Array.from({ length: grid.vertexCount }, (_, v) => v).filter((v) => !grid.boundary[v] && ring[v]!.length >= 4 && ring[v]!.every((n) => !grid.boundary[n]));
+  const flat = (v: number) => new Map([[v, 1], ...ring[v]!.map((n) => [n, 1] as [number, number])]);
+  const variants = (R: ReturnType<typeof makeRoofs>) => hubs.map((v) => R.hub(v));
+
+  it('a hub needs every arm built at its height; anything else is not a hub', () => {
+    const v = hubs[0]!;
+    expect(makeRoofs(ring, floorsOf(flat(v)), 0).hub(v)).toBeGreaterThanOrEqual(0);
+    const h = flat(v); h.set(ring[v]![0]!, 0);
+    expect(makeRoofs(ring, floorsOf(h), 0).hub(v)).toBe(-1);
+    const t = flat(v); t.set(ring[v]![0]!, 2);
+    expect(makeRoofs(ring, floorsOf(t), 0).hub(v)).toBe(-1);
+  });
+
+  it('is deterministic and all five variants appear across the hubs of a map', () => {
+    const all = new Map(hubs.flatMap((v) => [...flat(v)]));
+    const a = variants(makeRoofs(ring, floorsOf(all), 0)), b = variants(makeRoofs(ring, floorsOf(all), 0));
+    expect(a).toEqual(b);
+    const seen = new Set(a.filter((x) => x >= 0));
+    expect([...seen].sort()).toEqual([0, 1, 2, 3, 4]);
+  });
+
+  it('each variant shapes its roof: bell and lantern rise above the star, the lantern has a cupola, the courtyard is a deck, crossing gables lower the side arms', () => {
+    const rises: number[][] = [[], [], [], [], []]; let cross = 0;
+    for (const v of hubs) {
+      const R = makeRoofs(ring, floorsOf(flat(v)), 0), k = R.hub(v);
+      if (k === 0) { rises[0]!.push(R.roof(v).rise); expect(R.terrace(v)).toBe(false); }
+      if (k === 1) { rises[1]!.push(R.roof(v).rise); expect(R.terrace(v)).toBe(false); }
+      if (k === 2) { rises[2]!.push(R.roof(v).rise); expect(R.roof(v).cupola).toBe(true); }
+      if (k === 3) expect(R.terrace(v)).toBe(true);
+      if (k === 4) { const rs = ring[v]!.map((n) => R.roof(n).rise).sort((x, y) => y - x); expect(rs[1]!).toBeGreaterThan(rs[2]! * 1.2); cross++; } // two full arms, the rest low wings
+    }
+    const mean = (a: number[]) => a.reduce((s, x) => s + x, 0) / a.length;
+    expect(mean(rises[1]!)).toBeGreaterThan(mean(rises[2]!) * 1.1);
+    expect(mean(rises[2]!)).toBeGreaterThan(mean(rises[0]!) * 1.15);
+    expect(cross).toBeGreaterThan(0);
+  });
+});
