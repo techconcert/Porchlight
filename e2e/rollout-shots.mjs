@@ -1,9 +1,8 @@
-// Rollout screenshot set (docs/specs/art-rollout.md): old versus STYLE_V2 in the real game.
-// Run: node e2e/rollout-shots.mjs <old|v2> [prefix] [only]   ->  docs/screenshots/<prefix>-<old|v2>-<scene>.png (default prefix ro-s1)
+// Rollout screenshot set in the real game. Run: node e2e/rollout-shots.mjs [prefix] [only] [phases]   ->  docs/screenshots/<prefix>-<scene>.png (default prefix ro-s7)
 import { launch, villageTown, riverTown } from './fixtures.mjs';
 
-const mode = process.argv[2] ?? 'v2', prefix = process.argv[3] ?? 'ro-s1', only = process.argv[4] ?? '';
-const f = await launch({ v2: mode === 'v2' });
+const prefix = process.argv[2] ?? 'ro-s7', only = process.argv[3] ?? '';
+const f = await launch();
 const { page, wait, S, view, at, stats } = f;
 const OUT = 'docs/screenshots/';
 await page.evaluate(() => { for (const el of document.body.children) if (el.tagName !== 'CANVAS') el.style.display = 'none'; });
@@ -11,7 +10,7 @@ const shot = async (name, pos, target, hour = 11) => {
   if (only && !name.includes(only)) return;
   await at(hour); await view(pos, target); await wait(900);
   await page.evaluate(() => window.porchlight.town.flush?.()); // S6: settle the distance tiers
-  await page.screenshot({ path: OUT + `${prefix}-${mode}-${name}.png` });
+  await page.screenshot({ path: OUT + `${prefix}-${name}.png` });
   console.log(name, await stats());
 };
 
@@ -22,7 +21,7 @@ const def = await page.evaluate(() => { const { view } = window.porchlight; retu
 await shot('default', def.p, def.t, 10);
 await shot('default-dusk', def.p, def.t, 18);
 await shot('default-night', def.p, def.t, 22.5);
-if (process.argv[5] === 'phases') for (const h of [5.5, 7, 9, 12, 16.5, 17.8, 18.8, 19.6, 20.6, 23]) await shot(`phase-${h}`, def.p, def.t, h);
+if (process.argv[4] === 'phases') for (const h of [5.5, 7, 9, 12, 16.5, 17.8, 18.8, 19.6, 20.6, 23]) await shot(`phase-${h}`, def.p, def.t, h);
 // Street camera: down the main road from the east side of the crossroads.
 // Street camera: on the main road east of the crossroads, looking west along it, at walking-person eye height.
 const st = await page.evaluate((S) => {

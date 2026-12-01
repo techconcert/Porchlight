@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildGrid, vertexNeighbors } from '../grid/grid';
-import { GRID_RADIUS, GRID_SEED, LATTICE_EDGE, RELAX_ITERATIONS, STYLE_V2 } from '../config';
+import { GRID_RADIUS, GRID_SEED, LATTICE_EDGE, RELAX_ITERATIONS } from '../config';
 import { hash } from '../grid/rng';
 import { buildingTemplate, SLOT } from '../modules/build';
 import { roofSurface } from '../modules/roof';
@@ -24,7 +24,7 @@ for (let q = 0; q < grid.quadCount && ladders.length < 60; q++) {
 const patch = (() => { const d = new Map([[inner[0]!, 0]]), q = [inner[0]!]; for (let i = 0; i < q.length; i++) for (const n of ring[q[i]!]!) if (!d.has(n) && d.get(q[i]!)! < 5 && !grid.boundary[n]) { d.set(n, d.get(q[i]!)! + 1); q.push(n); } return q; })();
 const layout = (seed: number) => { const m = new Map<number, number>(); patch.forEach((v, i) => { const h = hash(seed * 1000 + 11, i) % 100; m.set(v, h < 50 ? 0 : h < 75 ? 1 : h < 92 ? 2 : 3); }); return m; };
 
-describe.runIf(STYLE_V2)('S4 roof plan (STYLE_V2)', () => {
+describe('S4 roof plan', () => {
   it('a 2 x 3 ladder of same-height houses is a wide hall for most anchors: partners are mutual, the ridge stands between the rows', () => {
     let halls = 0, total = 0;
     for (const l of ladders) {

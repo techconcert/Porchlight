@@ -1,7 +1,7 @@
 // Rollout S5 shots (trees, gardens, people, cars, lamps). Run: node e2e/rollout-s5.mjs [prefix] [only]  ->  docs/screenshots/<prefix>-v2-*.png
 import { launch, villageTown } from './fixtures.mjs';
 const prefix = process.argv[2] ?? 'ro-s5', only = process.argv[3] ?? '';
-const f = await launch({ v2: true, port: 5208 });
+const f = await launch({ port: 5208 });
 const { page, wait, S, view, at, stats } = f;
 await page.evaluate(() => { for (const el of document.body.children) if (el.tagName !== 'CANVAS') el.style.display = 'none'; });
 const OUT = 'docs/screenshots/';

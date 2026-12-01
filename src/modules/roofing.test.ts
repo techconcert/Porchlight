@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { buildingTemplate } from './build';
-import { tileTriangles } from './roof';
 import { canonicalKinds, statesOf, type States } from './select';
 import { DISTRICT_SIZE, SHINGLE_WEIGHTS } from '../config';
 import { districtOf, shingleOfDistrict } from '../town/district';
@@ -8,9 +7,6 @@ import { districtOf, shingleOfDistrict } from '../town/district';
 const roofStates = canonicalKinds().map((k) => statesOf(k) as States).filter((s) => s.includes(1));
 
 describe('shingle styles', () => {
-  it('every style stays within the 14 triangle tile budget', () => {
-    for (const style of [0, 1, 2]) expect(tileTriangles(style)).toBeLessThanOrEqual(14);
-  });
   it('the three styles give different roofs, in the detail and the light copy', () => {
     const s: States = [1, 0, 0, 0];
     for (const lod of [false, true]) {
@@ -42,7 +38,7 @@ describe('dormers and chimneys', () => {
     }
     expect(dormers).toBeGreaterThan(20); // the test is not vacuous
     expect(chimneys).toBeGreaterThan(20);
-  }, 60000); // STYLE_V2 roofs build slower (slab, rim, normals): about 4 s alone
+  }, 60000); // roofs build slowly (slab, rim, normals): about 4 s alone
 });
 
 describe('shingle assignment in a town', () => {

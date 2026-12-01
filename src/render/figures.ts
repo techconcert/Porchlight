@@ -7,7 +7,7 @@ import type { Car } from '../town/traffic';
 import type { Walker } from '../town/walkers';
 
 /**
- * STYLE_V2 people and cars: the hero meshes (3 people, hatchback and van), instanced per variant and detail level (0 detail, 1 mid, 2 far by camera distance),
+ * People and cars: the hero meshes (3 people, hatchback and van), instanced per variant and detail level (0 detail, 1 mid, 2 far by camera distance),
  * with the coat or body colour per instance. The hero builders bake a magenta marker where the coat or body goes; the vertex shader swaps it for the instance colour
  * (keeping the baked shading). Walkers bob and swing their legs about the hip, cars light their head and tail lamps at night.
  */
@@ -18,7 +18,7 @@ const lodOf = (d: number, rings: readonly number[]) => (d < rings[0]! ? 0 : d < 
 
 const attr = (n: number, size: number) => { const a = new InstancedBufferAttribute(new Float32Array(n * size), size); a.setUsage(35048); return a; };
 
-export function createPeds2(scene: Scene, camera: PerspectiveCamera) {
+export function createPeds(scene: Scene, camera: PerspectiveCamera) {
   const N = MAX_VISIBLE_WALKERS, kinds: PersonKind[] = ['adult', 'kid', 'dress'], o = new Object3D(), coats = COATS.map((c) => new Color().setRGB(c[0], c[1], c[2]));
   const mat = new MeshLambertMaterial({ vertexColors: true });
   mat.onBeforeCompile = (sh) => {
@@ -64,7 +64,7 @@ transformed.y += abs(sw) * 0.012;`);
   return { mesh: handle, meshes: meshes.flat(), draw, triangles };
 }
 
-export function createCars2(scene: Scene, camera: PerspectiveCamera) {
+export function createCars(scene: Scene, camera: PerspectiveCamera) {
   const o = new Object3D(), night = { value: 0 };
   const kinds: CarKind[] = ['hatch', 'van'];
   const mat = new MeshLambertMaterial({ vertexColors: true });

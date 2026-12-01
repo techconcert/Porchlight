@@ -2,6 +2,8 @@
 
 A small, cozy web town-builder. Click or tap to build; Wave Function Collapse-style corner matching picks the models that connect, and the town comes alive: homes, shops, cars and pedestrians with daily routines. Original art and design (TypeScript, Three.js, Vite). Desktop browser first, touch-friendly.
 
+**The look**: hand-made cottages from a procedural kit (swollen plaster walls, orange timber, cobble plinths, pillow-shaped roof tiles in seven colour families chosen per district, chimneys, dormers, porches, cupolas, lanterns, shopfronts with awnings), golden-hour light with a short day and night cycle, trees, home gardens, street lamps, and a floating island on a calm sea. Detail follows the camera: buildings near it are fully modelled, farther ones simpler, so the town stays under 150 draw calls and about 300k triangles at street level.
+
 ## Requirements
 Node.js 20.19 or newer (22.12+ also works; Vite 8 requirement), npm, and a modern desktop browser with WebGL 2. `npm run shots` and `npm run shots:style` also need Google Chrome installed (they drive it through playwright-core; no browser is downloaded).
 
@@ -14,12 +16,15 @@ npm run build        # typecheck, then production build to dist/
 npm run typecheck    # tsc --noEmit only
 npm run shots        # browser run: builds a village, writes docs/screenshots/, prints renderer stats
 npm run shots:style  # style screenshots: node e2e/style-shots.mjs <N> [dense]
+node e2e/rollout-s7.mjs      # the final shot set (default, street, mid, night, roof colours, hover glow)
+node e2e/rollout-perf.mjs    # frame time, draw calls and triangles of the dense town at three cameras
 ```
 
 ## Controls
 | Input | Action |
 |---|---|
 | Toolbar or keys 1 to 5 | House (1), Road (2), Shop (3), River (4), Demolish (5) |
+| Hover (touch: finger down) | A soft glow shows what will change: warm for building, red for Demolish |
 | Click or tap | Build with the current tool on the hovered vertex; Demolish removes the top floor, road or river there |
 | Right-click or long-press | Remove (top floor, road or river), whatever the tool |
 | Drag | Orbit |
@@ -39,8 +44,9 @@ src/
   world.ts         one world per map: grid, occupancy, renderer town, data graphs, cars, walkers
   main.ts          wiring: scene, tools, pointer input, animation loop
   grid/            irregular relaxed quad grid, occupancy, picking (no Three.js)
-  modules/         procedural kit: corner-pattern selection, walls, roofs, ground, parts
-  render/          scene, merged town chunks, cars, pedestrians, daylight, overlays
+  modules/         procedural kit: corner-pattern selection, walls, roofs, terraces, ground, parts
+  hero/            the hero parts (trees, people, cars, props) the render layer instances
+  render/          scene, town (far chunks, near meshes, distance tiers), props, people and cars, daylight, overlays
   town/            buildings, road and sidewalk graphs, jobs, walkers, traffic, A*
   input/           pointer input (click, long-press, hover)
   ui/              toolbar, Reset button, clock panel

@@ -3,7 +3,7 @@ import { clamp, cross, dot, Kit, mid, norm, P, sub, type NV, type V3 } from './k
 import type { RoofSurf } from './roof';
 
 /**
- * STYLE_V2 roof parts (rollout stage S2): smooth normals from the analytic height field, a slab patch, and the rolled rim.
+ * Roof parts: smooth normals from the analytic height field, a slab patch, and the rolled rim.
  * Normals are in the cell's metric frame (see `Template.nrm`); the renderer maps them onto the real quad.
  */
 const sstep = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };

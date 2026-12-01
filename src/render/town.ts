@@ -6,7 +6,7 @@ import { pickGround, pickModule, type States } from '../modules/select';
 import { hash } from '../grid/rng';
 import { vertexNeighbors } from '../grid/grid';
 import { deriveBuildings, facesBuilding, type Building } from '../town/buildings';
-import { CHIMNEY_GABLE_CHANCE, CHIMNEY_HIP_CHANCE, CHUNK_SIZE, FLOOR_HEIGHT, LOD_DISTANCE, PALETTE, QUAD, ROOF_COLOURS, STYLE_V2, TIERS, TIER_MODE, WALL_FAMILIES } from '../config';
+import { CHIMNEY_GABLE_CHANCE, CHIMNEY_HIP_CHANCE, CHUNK_SIZE, FLOOR_HEIGHT, PALETTE, QUAD, ROOF_COLOURS, TIERS, TIER_MODE, WALL_FAMILIES } from '../config';
 import { assignTiers, NearMesh, QATTRS, vertsOf, type QGeo } from './tiers';
 import { assignColours, type BuildingInfo, type Colours } from '../town/palette';
 import { districtOf, shingleOfDistrict } from '../town/district';
@@ -17,7 +17,8 @@ import { angularRing, makeRoofs, type Roofs } from '../town/roofs';
 /** `bid`: building id of the cell (index into the home-occupied texture). */
 interface Geo { pos: number[]; nor: number[]; col: number[]; lit: number[]; bid: number[]; sm: number[] }
 const newGeo = (): Geo => ({ pos: [], nor: [], col: [], lit: [], bid: [], sm: [] });
-interface Chunk { quads: number[]; mesh: Mesh | null; lod: Mesh | null; dirty: boolean; far: boolean; /** STYLE_V2: the far copy (ground and tier 2) must be re-merged. */ merge?: boolean }
+/** A chunk of quads: `lod` is its far copy (ground and tier 2, merged from the per-quad parts); `merge` marks it for re-merging. */
+interface Chunk { quads: number[]; lod: Mesh | null; merge?: boolean }
 interface Anim { mesh: Mesh; t0: number; dur: number; add: boolean; cells: number[] }
 
 const rgb = (hex: number) => new Color(hex).toArray() as [number, number, number];
@@ -32,7 +33,7 @@ const TWIST_LIMIT = 0.65;
 const AO_Z = 0.2;
 
 /**
- * STYLE_V2 river colour from its depth d (vertex colour red, 1 mid-stream, 0 at the bank): shallow warm turquoise near the stone ledge with a pale foam line
+ * River colour from its depth d (vertex colour red, 1 mid-stream, 0 at the bank): shallow warm turquoise near the stone ledge with a pale foam line
  * right at the bank, deep blue toward the middle.
  */
 const RIVER_TINT = `vec3 riverTint(vec3 w, float d) {
@@ -82,9 +83,9 @@ export class Town {
   private unit: Int32Array = new Int32Array(0);
   /** Cell (quad * slots + slot) -> vertex carrying the building's one chimney / edge (owner * V + other) holding its one door. */
   private chimneys = new Map<number, number>();
-  /** Cell (quad * slots + slot) -> vertex whose apex carries the building's cupola (STYLE_V2, archetype D). */
+  /** Cell (quad * slots + slot) -> vertex whose apex carries the building's cupola (archetype D). */
   private cupolas = new Map<number, number>();
-  /** STYLE_V2: per vertex, the roof plan fields that shape its cells; a change (a block grew, an archetype flipped) rebuilds the cells of the vertex. */
+  /** Per vertex, the roof plan fields that shape its cells; a change (a block grew, an archetype flipped) rebuilds the cells of the vertex. */
   private roofSigs = new Map<number, string>();
   private doors = new Map<number, number>();
   /** Same for garage doors, only for homes in `garageHomes` (households that own a car). */
@@ -92,14 +93,14 @@ export class Town {
   private garageHomes = new Set<number>();
   /** Lambert in both looks: MeshStandardMaterial (roughness 0.85) cost 0.7 ms more per frame at the street camera (docs/status/rollout-s1.md) for no visible gain on matte vertex-coloured plaster. */
   private readonly material = new MeshLambertMaterial({ vertexColors: true });
-  private readonly glow = { uHome: { value: 0 }, uShop: { value: 0 }, uGlow: { value: new Color(PALETTE.lamp).multiplyScalar(STYLE_V2 ? 1.5 : 1) }, uOcc: { value: null as unknown as DataTexture }, uOccN: { value: 1 }, uTier: { value: null as unknown as DataTexture }, uTierN: { value: 1 }, uTime: { value: 0 }, uWater: { value: new Color(PALETTE.water) } };
+  private readonly glow = { uHome: { value: 0 }, uShop: { value: 0 }, uGlow: { value: new Color(PALETTE.lamp).multiplyScalar(1.5) }, uOcc: { value: null as unknown as DataTexture }, uOccN: { value: 1 }, uTier: { value: null as unknown as DataTexture }, uTierN: { value: 1 }, uTime: { value: 0 }, uWater: { value: new Color(PALETTE.water) } };
   private readonly occTex: DataTexture;
-  /** STYLE_V2 contact shadows: one soft dark ring on the grass around every building footprint (alpha vertex colours, one draw call). */
+  /** Contact shadows: one soft dark ring on the grass around every building footprint (alpha vertex colours, one draw call). */
   private contact: Mesh | null = null;
   private contactDirty = false;
   private readonly contactMat = new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
 
-  // ---- STYLE_V2 distance tiers (see tiers.ts) ----
+  // ---- Distance tiers (see tiers.ts) ----
   /** Per quad column: tier shown, tier wanted (by distance), building cells (0 = ground only), and the bits of the near geometries that went stale (still shown until rebuilt). */
   private qTier = new Uint8Array(0);
   private qWant: Uint8Array = new Uint8Array(0);
@@ -127,7 +128,7 @@ export class Town {
   budgetMs = TIERS.budgetMs;
 
   /**
-   * Lit windows: emissive Lamp Glow on glass whose per-window threshold is below the current level, and the river tint. `clip` (STYLE_V2 far copy) is the tier threshold
+   * Lit windows: emissive Lamp Glow on glass whose per-window threshold is below the current level, and the river tint. `clip` (far copy) is the tier threshold
    * above which a column is not drawn: its triangles are collapsed in the vertex shader (tier texture, indexed by the `tq` attribute), so no fragment ever discards.
    * `tint` (debug) replaces the colour by (rgb, mix amount).
    */
@@ -143,7 +144,7 @@ export class Town {
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', '#include <common>\n' + RIVER_TINT + 'varying float vLit;\nvarying float vBid;\nuniform sampler2D uOcc;\nuniform float uOccN;\nuniform float uHome;\nuniform float uShop;\nuniform vec3 uGlow;\nvarying vec3 vWp;\nuniform float uTime;\nuniform vec3 uWater;' + (tint ? '\nuniform vec4 uTint;' : ''))
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat kLit = abs(vLit);\nfloat occ = vLit < 0.0 ? 1.0 : texture2D(uOcc, vec2((floor(vBid + 0.5) + 0.5) / uOccN, 0.5)).r;\ntotalEmissiveRadiance += (vLit == 0.0 || vLit > 50.0) ? vec3(0.0) : uGlow * occ * smoothstep(kLit - 0.08, kLit, vLit < 0.0 ? uShop : uHome);')
-        .replace('#include <opaque_fragment>', '#include <opaque_fragment>\nif (vLit > 50.0) { float wv = sin(vWp.x * 4.0 + uTime * 0.9) + sin(vWp.z * 3.3 - uTime * 0.7) + sin((vWp.x - vWp.z) * 6.5 + uTime * 1.3); gl_FragColor.rgb = ' + (STYLE_V2 ? 'riverTint(uWater, vColor.r) * (1.0 + 0.03 * wv)' : 'uWater * (1.0 + 0.022 * wv)') + '; }' + (tint ? '\ngl_FragColor.rgb = mix(gl_FragColor.rgb, uTint.rgb, uTint.a);' : ''));
+        .replace('#include <opaque_fragment>', '#include <opaque_fragment>\nif (vLit > 50.0) { float wv = sin(vWp.x * 4.0 + uTime * 0.9) + sin(vWp.z * 3.3 - uTime * 0.7) + sin((vWp.x - vWp.z) * 6.5 + uTime * 1.3); gl_FragColor.rgb = ' + 'riverTint(uWater, vColor.r) * (1.0 + 0.03 * wv)' + '; }' + (tint ? '\ngl_FragColor.rgb = mix(gl_FragColor.rgb, uTint.rgb, uTint.a);' : ''));
     };
   }
 
@@ -168,7 +169,7 @@ export class Town {
       const key = `${Math.floor(cx / CHUNK_SIZE)},${Math.floor(cy / CHUNK_SIZE)}`;
       let c = byKey.get(key);
       if (!c) {
-        c = { quads: [], mesh: null, lod: null, dirty: false, far: false };
+        c = { quads: [], lod: null };
         byKey.set(key, c);
         this.chunks.push(c);
       }
@@ -182,7 +183,7 @@ export class Town {
     this.shopCell = new Uint8Array(grid.vertexCount * occ.maxFloors);
     this.unit = new Int32Array(grid.vertexCount * occ.maxFloors).fill(-1);
     this.comp = new Int32Array(grid.vertexCount).fill(-1);
-    if (STYLE_V2) this.initTiers();
+    this.initTiers();
   }
 
   /** Roof plan (kinds, terraces) for tests and the browser scripts. */
@@ -211,8 +212,7 @@ export class Town {
   }
 
   private markDirty(q: number): void {
-    this.chunks[this.chunkOf[q]!]!.dirty = true;
-    if (STYLE_V2) this.qDirty.add(q);
+    this.qDirty.add(q);
   }
 
   /**
@@ -280,14 +280,12 @@ export class Town {
       }
       if (cellC >= 0) chimneys.set(cellC, vertC * 4);
     }
-    if (STYLE_V2) for (const bv of blocks.values()) for (const v of bv) if (!this.roofs_.terrace(v) && this.roofs_.roof(v).cupola) cupolas.set(grid.vertexQuads[v]![0]! * slots + occ.floors(v) + 1, v);
-    if (STYLE_V2) {
-      const sigs = new Map<number, string>();
-      for (const bv of blocks.values()) for (const v of bv) { const r = this.roofs_.roof(v); sigs.set(v, `${this.roofs_.terrace(v) ? 't' : r.kind}${r.rise}${r.arch}${+r.prof}${+r.half}${r.wide}${+r.cupola}${+r.porch}${+r.shoulder}${r.ends}|${r.valleys}`); }
-      for (const [v, sg] of sigs) if (this.roofSigs.get(v) !== sg) for (const q of grid.vertexQuads[v]!) this.markDirty(q);
-      for (const v of this.roofSigs.keys()) if (!sigs.has(v)) for (const q of grid.vertexQuads[v]!) this.markDirty(q);
-      this.roofSigs = sigs;
-    }
+    for (const bv of blocks.values()) for (const v of bv) if (!this.roofs_.terrace(v) && this.roofs_.roof(v).cupola) cupolas.set(grid.vertexQuads[v]![0]! * slots + occ.floors(v) + 1, v);
+    const sigs = new Map<number, string>();
+    for (const bv of blocks.values()) for (const v of bv) { const r = this.roofs_.roof(v); sigs.set(v, `${this.roofs_.terrace(v) ? 't' : r.kind}${r.rise}${r.arch}${+r.prof}${+r.half}${r.wide}${+r.cupola}${+r.porch}${+r.shoulder}${r.ends}|${r.valleys}`); }
+    for (const [v, sg] of sigs) if (this.roofSigs.get(v) !== sg) for (const q of grid.vertexQuads[v]!) this.markDirty(q);
+    for (const v of this.roofSigs.keys()) if (!sigs.has(v)) for (const q of grid.vertexQuads[v]!) this.markDirty(q);
+    this.roofSigs = sigs;
     for (const b of buildings) if (b.door) doors.set(b.door.q * this.slots + 1, b.door.v * V + b.door.n);
     const diff = (a: Map<number, number>, b: Map<number, number>) => {
       for (const [key, val] of a) if (b.get(key) !== val) this.markDirty(Math.floor(key / this.slots));
@@ -443,27 +441,25 @@ export class Town {
         if (r.shoulder && r.ends.includes(tN)) shoulder |= 1 << (4 + k);
         if (r.kind === 'cone') tower |= 1 << k;
       });
-      // STYLE_V2 (S4): gambrel/mansard corners, half-hip ends, wide-hall ridge borders, cupola, dormer probability by archetype, porch over the front door.
+      // Gambrel/mansard corners, half-hip ends, wide-hall ridge borders, cupola, dormer probability by archetype, porch over the front door.
       let prof = 0, half = 0, wide = 0, cupola = -1, dormerP = 0.4, porch = false, gw = 0;
-      if (STYLE_V2) {
-        vid.forEach((v, k) => {
-          if (pick.canon[k] !== 1 || this.roofs_.terrace(v)) return;
-          const r = this.roofs_.roof(v), sN = vid[(k + 1) % 4]!, tN = vid[(k + 3) % 4]!;
-          if (r.prof) prof |= 1 << k;
-          if (r.half) { if (r.ends.includes(sN)) half |= 1 << k; if (r.ends.includes(tN)) half |= 1 << (4 + k); }
-          if (r.wide >= 0) { if (sN === r.wide) wide |= 1 << k; else if (tN === r.wide) wide |= 1 << (4 + k); }
-          dormerP = r.arch === 'A' ? 0.55 : r.arch === 'B' ? 0.25 : 0.12;
-        });
-        // Gable windows: decided per shared quad edge (the wall stands across it), so the two cells that draw halves agree.
-        for (let k = 0; k < 4; k++) for (const [bit, a, b] of [[k, vid[k]!, vid[(k + 1) % 4]!], [4 + k, vid[(k + 3) % 4]!, vid[k]!]] as const) {
-          if (!((gable >> bit) & 1)) continue;
-          const r = hash(Math.min(a, b), Math.max(a, b)) / 4294967296;
-          gw |= (r < 0.25 ? 1 : r < 0.5 ? 2 : 0) << (2 * bit);
-        }
-        const cv2 = this.cupolas.get(cell);
-        if (cv2 !== undefined) cupola = vid.indexOf(cv2);
-        if (doorArm >= 0) { const own = pick.canon[doorArm] === 2 ? doorArm : (doorArm + 1) % 4; porch = this.roofs_.roof(vid[own]!).porch && !((work >> own) & 1); }
+      vid.forEach((v, k) => {
+        if (pick.canon[k] !== 1 || this.roofs_.terrace(v)) return;
+        const r = this.roofs_.roof(v), sN = vid[(k + 1) % 4]!, tN = vid[(k + 3) % 4]!;
+        if (r.prof) prof |= 1 << k;
+        if (r.half) { if (r.ends.includes(sN)) half |= 1 << k; if (r.ends.includes(tN)) half |= 1 << (4 + k); }
+        if (r.wide >= 0) { if (sN === r.wide) wide |= 1 << k; else if (tN === r.wide) wide |= 1 << (4 + k); }
+        dormerP = r.arch === 'A' ? 0.55 : r.arch === 'B' ? 0.25 : 0.12;
+      });
+      // Gable windows: decided per shared quad edge (the wall stands across it), so the two cells that draw halves agree.
+      for (let k = 0; k < 4; k++) for (const [bit, a, b] of [[k, vid[k]!, vid[(k + 1) % 4]!], [4 + k, vid[(k + 3) % 4]!, vid[k]!]] as const) {
+        if (!((gable >> bit) & 1)) continue;
+        const r = hash(Math.min(a, b), Math.max(a, b)) / 4294967296;
+        gw |= (r < 0.25 ? 1 : r < 0.5 ? 2 : 0) << (2 * bit);
       }
+      const cv2 = this.cupolas.get(cell);
+      if (cv2 !== undefined) cupola = vid.indexOf(cv2);
+      if (doorArm >= 0) { const own = pick.canon[doorArm] === 2 ? doorArm : (doorArm + 1) % 4; porch = this.roofs_.roof(vid[own]!).porch && !((work >> own) & 1); }
       // Tower walls get a stone band at the top of every second floor.
       const bands = level % 2 === 1 ? vid.reduce((m, v, k) => m | (pick.canon[k] === 2 && this.roofs_.roof(v).kind === 'cone' ? 1 << k : 0), 0) : 0;
       const towerWalls = vid.reduce((m, v, k) => m | (pick.canon[k] === 2 && this.roofs_.roof(v).kind === 'cone' ? 1 << k : 0), 0);
@@ -513,7 +509,7 @@ export class Town {
             // for both cells that share it), keeping the slope along it: the normal on a shared border then depends on the border alone.
             const fo = (i * 3 + j) * 4, esx = tf?.[fo + 2] ?? 0, esy = tf?.[fo + 3] ?? 0;
             if (tf && tf[fo]! < 0) {
-              // Plaster (STYLE_V2): towards the middle of the wall edge tilt the horizontal normal onto the world direction of the grid edge, which both cells that share the wall agree on (their arms meet at an angle on the irregular grid).
+              // Plaster: towards the middle of the wall edge tilt the horizontal normal onto the world direction of the grid edge, which both cells that share the wall agree on (their arms meet at an angle on the irregular grid).
               const ex = a * esx + b * esy, ey = c * esx + d * esy, el = Math.hypot(ex, ey) || 1, hl = Math.hypot(hx, hy) || 1, k = -tf[fo]!;
               let tx = (1 - k) * (hx / hl) + k * (ex / el), ty = (1 - k) * (hy / hl) + k * (ey / el);
               const tl = Math.hypot(tx, ty) || 1;
@@ -559,7 +555,7 @@ export class Town {
         else { g.nor.push(nx, ny, nz); g.sm.push(0); }
         g.lit.push(lit);
         g.bid.push(bid);
-        if (STYLE_V2 && s === SLOT.WATER) g.col.push(sh, sh, sh); // river depth (see RIVER_TINT)
+        if (s === SLOT.WATER) g.col.push(sh, sh, sh); // river depth (see RIVER_TINT)
         else g.col.push(Math.min(1, c[0]! * lighter) * (1 - 0.2 * occl), Math.min(1, c[1]! * lighter) * (1 - 0.27 * occl), Math.min(1, c[2]! * lighter) * (1 - 0.34 * occl));
       }
     }
@@ -583,41 +579,12 @@ export class Town {
     geo.setAttribute('color', new Float32BufferAttribute(g.col, 3));
     geo.setAttribute('lit', new Float32BufferAttribute(g.lit, 1));
     geo.setAttribute('bid', new Float32BufferAttribute(g.bid, 1));
-    if (STYLE_V2) geo.setAttribute('sm', new Float32BufferAttribute(g.sm, 1)); // 1 on vertices with a smooth (analytic) normal: roofs; the border test reads it
+    geo.setAttribute('sm', new Float32BufferAttribute(g.sm, 1)); // 1 on vertices with a smooth (analytic) normal: roofs; the border test reads it
     geo.computeBoundingSphere();
     const mesh = new Mesh(geo, this.material);
     mesh.castShadow = mesh.receiveShadow = true;
     mesh.position.set(ox, oy, oz);
     return mesh;
-  }
-
-  private rebuild(c: Chunk): void {
-    c.dirty = false;
-    const g = newGeo(), gl = newGeo();
-    for (const q of c.quads) {
-      let maxH = 0, any = false;
-      this.onHole?.(q, !this.excluded.has(q * this.slots) && [0, 1, 2, 3].some((k) => this.occ.hasRiver(this.grid.quads[q * 4 + k]!)));
-      for (let k = 0; k < 4; k++) {
-        const v = this.grid.quads[q * 4 + k]!;
-        maxH = Math.max(maxH, this.occ.floors(v));
-        any ||= this.occ.ground(v) !== 0;
-      }
-      if (!any) continue;
-      for (let s = 0; s <= maxH + 1; s++) {
-        if (this.excluded.has(q * this.slots + s)) continue;
-        this.appendCell(q, s, g);
-        this.appendCell(q, s, gl, 2);
-      }
-    }
-    for (const m of [c.mesh, c.lod]) if (m) { this.group.remove(m); m.geometry.dispose(); }
-    c.mesh = this.toMesh(g);
-    c.lod = this.toMesh(gl);
-    if (c.mesh) {
-      c.mesh.raycast = () => {}; // picking uses the light copy
-      this.group.add(c.mesh);
-    }
-    if (c.lod) this.group.add(c.lod);
-    this.applyLod(c);
   }
 
   /**
@@ -653,22 +620,12 @@ export class Town {
     this.group.add(this.contact);
   }
 
-  /** Camera position, for the distance LOD. */
+  /** Camera position, for the distance tiers. */
   setCamera(x: number, y: number, z: number): void {
     this.camera.x = x; this.camera.y = y; this.camera.z = z;
   }
 
-  /** Chunks beyond LOD_DISTANCE show the simplified copy (10% hysteresis). */
-  private applyLod(c: Chunk): void {
-    if (!c.mesh || !c.lod) return;
-    const s = c.lod.geometry.boundingSphere!, p = c.lod.position;
-    const d = Math.hypot(s.center.x + p.x - this.camera.x, s.center.y + p.y - this.camera.y, s.center.z + p.z - this.camera.z) - s.radius * 0.5;
-    c.far = d > LOD_DISTANCE * (c.far ? 0.9 : 1.1);
-    c.mesh.visible = !c.far;
-    c.lod.visible = c.far;
-  }
-
-  // ---- STYLE_V2 distance tiers ----
+  // ---- Distance tiers ----
 
   private initTiers(): void {
     const { grid } = this, Q = grid.quadCount, P = grid.positions;
@@ -814,7 +771,7 @@ export class Town {
     this.nearDirty = false; this.nearAge = 0;
   }
 
-  /** Per frame (STYLE_V2): rebuild dirty quads at tier 2, assign tiers from the camera, build near geometry nearest first within the budget, then publish. */
+  /** Per frame: rebuild dirty quads at tier 2, assign tiers from the camera, build near geometry nearest first within the budget, then publish. */
   private updateTiers(): void {
     if (this.qDirty.size) this.processDirty();
     for (const ch of this.chunks) if (ch.merge) { this.mergeFar(ch); this.nearDirty = this.assignDirty = true; } // also computes quads nobody marked yet
@@ -845,7 +802,6 @@ export class Town {
 
   /** Build everything pending and publish (tests and shots; no budget). */
   flush(): void {
-    if (!STYLE_V2) return;
     const b = this.budgetMs;
     this.budgetMs = Infinity;
     for (let i = 0; i < 4; i++) { this.nearAge = 4; this.updateTiers(); }
@@ -865,8 +821,7 @@ export class Town {
   /** Mark everything for rebuild (after bulk changes to occupancy). */
   rebuildAll(): void {
     this.refreshBuildings();
-    for (const c of this.chunks) c.dirty = true;
-    if (STYLE_V2) for (let q = 0; q < this.grid.quadCount; q++) this.qDirty.add(q);
+    for (let q = 0; q < this.grid.quadCount; q++) this.qDirty.add(q);
   }
 
   /**
@@ -877,7 +832,7 @@ export class Town {
     const qs = this.grid.vertexQuads[v]!;
     this.finishAnims(qs);
     const before = qs.map((q) => this.codes(q));
-    const animTier = STYLE_V2 ? 1 : 0; // the pop animation shows the mid build: cheap enough to make on the click
+    const animTier = 1; // the pop animation shows the mid build: cheap enough to make on the click
     const oldCells = mode === 'remove' ? qs.map((q) => Array.from({ length: this.slots }, (_, s) => { const g = newGeo(); return this.appendCell(q, s, g, animTier) ? g : null; })) : null;
     if (!mutate()) return false;
     this.refreshBuildings();
@@ -895,7 +850,7 @@ export class Town {
     qs.forEach((q, i) => {
       const after = this.codes(q);
       this.markDirty(q);
-      if (STYLE_V2) this.syncQ.add(q);
+      this.syncQ.add(q);
       for (let s = 0; s < this.slots; s++) {
         if (after[s] === before[i]![s]) continue;
         cells.push(q * this.slots + s);
@@ -933,15 +888,17 @@ export class Town {
       this.excluded.delete(k);
       const q = Math.floor(k / this.slots);
       this.markDirty(q);
-      if (STYLE_V2) this.syncQ.add(q); // the finished animation hands over to the mid build in the same frame
+      this.syncQ.add(q); // the finished animation hands over to the mid build in the same frame
     }
   }
 
   /** Remove every mesh from the scene and free geometries, material and texture. */
   dispose(): void {
     while (this.anims.length) this.endAnim(this.anims.length - 1);
-    for (const c of this.chunks) for (const m of [c.mesh, c.lod]) if (m) m.geometry.dispose();
-    if (STYLE_V2) { for (const n of this.near) n.dispose(); this.tierTex.dispose(); this.chunkMat.dispose(); }
+    for (const c of this.chunks) c.lod?.geometry.dispose();
+    for (const n of this.near) n.dispose();
+    this.tierTex.dispose();
+    this.chunkMat.dispose();
     this.group.removeFromParent();
     this.group.clear();
     this.contact?.geometry.dispose();
@@ -953,17 +910,13 @@ export class Town {
   /** Advance animations (pop-in easeOutBack 220 ms, pop-out easeInQuad 120 ms) and rebuild dirty chunks. */
   update(now: number): void {
     this.glow.uTime.value = now / 1000;
-    if (STYLE_V2 && this.contactDirty) this.buildContact();
+    if (this.contactDirty) this.buildContact();
     for (let i = this.anims.length - 1; i >= 0; i--) {
       const a = this.anims[i]!;
       const t = Math.min((now - a.t0) / a.dur, 1);
       if (t >= 1) this.endAnim(i);
       else a.mesh.scale.setScalar(Math.max(0.001, a.add ? easeOutBack(t) : 1 - t * t));
     }
-    if (STYLE_V2) return this.updateTiers();
-    for (const c of this.chunks) {
-      if (c.dirty) this.rebuild(c);
-      else this.applyLod(c);
-    }
+    this.updateTiers();
   }
 }

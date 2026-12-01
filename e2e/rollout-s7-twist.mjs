@@ -1,7 +1,7 @@
 // S7 polish: shopfronts on strongly twisted quads (dense town). Run: node e2e/rollout-s7-twist.mjs <prefix>  ->  docs/screenshots/<prefix>-twist-{0,1,2}.png
 import { launch, denseTown } from './fixtures.mjs';
 const prefix = process.argv[2] ?? 'ro-s7';
-const f = await launch({ v2: true, port: 5198 });
+const f = await launch({ port: 5198 });
 const { page, wait, view, at } = f;
 await page.evaluate(() => { for (const el of document.body.children) if (el.tagName !== 'CANVAS') el.style.display = 'none'; });
 await denseTown(page); await wait(1500); await at(14);

@@ -1,14 +1,12 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 /**
- * STYLE_V2 roofs are seam-free: where two cells share a roof border, the vertices on it (slab nodes, rim top) sit at the same world point and carry the same
- * smooth normal. The test builds a real town with the flag on, takes the detail meshes of all chunks, and compares the normals of up-facing vertices that
+ * Roofs are seam-free: where two cells share a roof border, the vertices on it (slab nodes, rim top) sit at the same world point and carry the same
+ * smooth normal. The test builds a real town, takes the detail meshes of all chunks, and compares the normals of up-facing vertices that
  * coincide in space. Every such pair must agree within 5 degrees (rollout stage S2 exit criterion).
  */
-describe('STYLE_V2 roofs: normals at cell borders', () => {
+describe('roofs: normals at cell borders', () => {
   it('coincident roof vertices of neighbouring cells agree within 5 degrees', async () => {
-    vi.stubEnv('VITE_STYLE_V2', '1');
-    vi.resetModules();
     const { Scene, Mesh } = await import('three');
     const { createWorld } = await import('../world');
     const w = createWorld(new Scene(), 1, 10);
@@ -46,6 +44,5 @@ describe('STYLE_V2 roofs: normals at cell borders', () => {
     expect(compared).toBeGreaterThan(200); // not vacuous
     expect(worst).toBeLessThan(5);
     w.dispose();
-    vi.unstubAllEnvs();
   }, 60000);
 });

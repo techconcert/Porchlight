@@ -1,6 +1,6 @@
 // S6 edit latency: place and remove a block next to the street camera in the dense town; ms of the click and of each following frame update until the tiers have settled.
 import { launch, denseTown } from './fixtures.mjs';
-const f = await launch({ v2: true, port: 5199 });
+const f = await launch({ port: 5199 });
 await denseTown(f.page);
 await f.view([4 * f.S, 1.2, 8 * f.S], [0, 0.3, 0]); await f.wait(1500);
 const r = await f.page.evaluate(() => {

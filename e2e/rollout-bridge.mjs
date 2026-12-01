@@ -1,7 +1,7 @@
-// Bridge edge layouts: a wide all-bridge blob (road over a 2-ring lake) with houses on the bank. Run: node e2e/rollout-bridge.mjs <old|v2> <prefix>
+// Bridge edge layouts: a wide all-bridge blob (road over a 2-ring lake) with houses on the bank. Run: node e2e/rollout-bridge.mjs <prefix> [layout]
 import { launch } from './fixtures.mjs';
-const mode = process.argv[2] ?? 'v2', prefix = process.argv[3] ?? 'bridge';
-const layout = process.argv[4] ?? 'blob', f = await launch({ v2: mode === 'v2', port: 5201 });
+const prefix = process.argv[2] ?? 'bridge';
+const layout = process.argv[3] ?? 'blob', f = await launch({ port: 5201 });
 await f.page.evaluate((l) => { window.__layout = l; }, layout);
 const { page, wait, view, at } = f;
 await page.evaluate(() => { for (const el of document.body.children) if (el.tagName !== 'CANVAS') el.style.display = 'none'; });
@@ -28,9 +28,9 @@ await wait(2500); await at(11);
 await page.evaluate(() => window.porchlight.town.flush?.());
 await view([info.x + 2.5, 3.2, info.z + 5.5], [info.x, 0, info.z]); await wait(1200);
 await page.evaluate(() => window.porchlight.town.flush?.());
-await page.screenshot({ path: `docs/screenshots/${prefix}-${mode}-a.png` });
+await page.screenshot({ path: `docs/screenshots/${prefix}-a.png` });
 await view([info.x - 5, 4.5, info.z + 3], [info.x, 0, info.z]); await wait(1200);
 await page.evaluate(() => window.porchlight.town.flush?.());
-await page.screenshot({ path: `docs/screenshots/${prefix}-${mode}-b.png` });
+await page.screenshot({ path: `docs/screenshots/${prefix}-b.png` });
 console.log(info, f.errors);
 await f.close(); process.exit(0);

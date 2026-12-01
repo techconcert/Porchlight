@@ -7,24 +7,22 @@ import { attachPointer } from './input/pointer';
 import { createResetButton, createToolbar } from './ui/tools';
 import { createClockPanel } from './ui/clock';
 import { Clock } from './sim/clock';
-import { createPeds } from './render/peds';
-import { createCars } from './render/cars';
-import { createCars2, createPeds2 } from './render/figures2';
+import { createCars, createPeds } from './render/figures';
 import { createProps } from './render/props';
 import { placeProps } from './town/props';
 import { createBays, createCrossings, createDebug } from './render/overlays';
 import * as config from './config';
-import { FLOOR_HEIGHT, GRID_RADIUS, GRID_SEED, LATTICE_EDGE, RELAX_ITERATIONS, ROOF_RISE, START_HOUR, STYLE_V2 } from './config';
+import { FLOOR_HEIGHT, GRID_RADIUS, GRID_SEED, LATTICE_EDGE, RELAX_ITERATIONS, ROOF_RISE, START_HOUR } from './config';
 
 const firstGrid = buildGrid({ radius: GRID_RADIUS, seed: GRID_SEED, edge: LATTICE_EDGE, relaxIterations: RELAX_ITERATIONS });
 const view = createScene(document.body, firstGrid);
 let w = createWorld(view.scene, GRID_SEED, START_HOUR, firstGrid, (q, on) => view.setHole(q, on));
 const clock = new Clock();
-const figures = STYLE_V2 ? createPeds2(view.scene, view.camera) : createPeds(view.scene);
-const carMeshes = STYLE_V2 ? createCars2(view.scene, view.camera) : createCars(view.scene);
-const props = STYLE_V2 ? createProps(view.scene) : null;
-/** STYLE_V2: trees, gardens and lamps from the current town (after any edit or reset). */
-const refreshProps = () => props?.set(placeProps(w.grid, w.occ, vertexNeighbors(w.grid), w.data.buildings));
+const figures = createPeds(view.scene, view.camera);
+const carMeshes = createCars(view.scene, view.camera);
+const props = createProps(view.scene);
+/** Trees, gardens and lamps from the current town (after any edit or reset). */
+const refreshProps = () => props.set(placeProps(w.grid, w.occ, vertexNeighbors(w.grid), w.data.buildings));
 refreshProps();
 const refreshClock = createClockPanel(document.body, clock);
 const drawBays = createBays(view.scene);
@@ -134,7 +132,8 @@ view.renderer.setAnimationLoop((now) => {
   figures.draw(w.peds.walkers.values());
   carMeshes.draw(w.traffic.cars.values());
   carMeshes.setNight(light.home);
-  if (props) { props.update(view.camera.position.x, view.camera.position.y, view.camera.position.z); props.setNight(light.home); }
+  props.update(view.camera.position.x, view.camera.position.y, view.camera.position.z);
+  props.setNight(light.home);
   if (w.peds.occupiedChanged) { w.peds.occupiedChanged = false; w.town.setHomeOccupied(w.peds.occupied); }
   debug.frame(w.peds, w.traffic);
   view.renderer.render(view.scene, view.camera);

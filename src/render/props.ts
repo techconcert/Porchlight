@@ -52,7 +52,7 @@ const radial = (): CanvasTexture => {
 };
 
 /**
- * STYLE_V2 props: trees (3 types, 3 sizes, 3 detail levels), home gardens and street lamps from `placeProps`, all instanced (one InstancedMesh per type and detail level;
+ * Props: trees (3 types, 3 sizes, 3 detail levels), home gardens and street lamps from `placeProps`, all instanced (one InstancedMesh per type and detail level;
  * empty ones cost no draw call). `set` takes a new prop set after an edit; `update` re-buckets the detail levels from the camera; `setNight` lights the lamps.
  */
 export function createProps(scene: Scene) {

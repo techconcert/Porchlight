@@ -28,3 +28,5 @@
 2026-11-30 23:12 S7.1 roof colours committed (7 families, district bias, same roofRgb path for all tiers; checked default and mid shots). Next: glow highlight
 2026-11-30 23:15 S7.2 glow highlight committed (rim volume per dual cell, touch shows it while pressed; shots ro-s7-hover-*). Next: S5/S6 polish (shop frame, lantern T1, T0 ring/T1 tiles, village tris)
 2026-11-30 23:19 S7.3a twisted quads keep TIMBER+IRON (shop frame, lantern iron); dense-town probe shows wild stretched pieces at island-edge boundary quads exist at baseline too (dense fixture builds on boundary vertices), not caused by this. Next: T0 ring/T1 smoothing + village tris
+2026-11-30 23:26 S7.3b T1: single-course cobbles, round arches (rollV2 fine flag), full-detail lantern (+7k village, +3k dense); tree rings 12/48 -> 9/24 brings village street 345k -> 289k (dense probe 292k without life); tests green. Next: item 4 (STYLE_V2 default, remove old kit)
+2026-11-30 23:35 S7.4 old look removed (STYLE_V2 flag, old kit branches, render/peds+cars+blocks, rebuild/applyLod, old e2e modes); tsc and 158 tests green, build ok. Running dense perf now (est 3-5 min), then docs

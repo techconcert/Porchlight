@@ -1,16 +1,16 @@
 import {
   AdditiveBlending, AmbientLight, BackSide, BufferGeometry, Color, DirectionalLight, DoubleSide, Fog, Float32BufferAttribute, HemisphereLight,
   LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshLambertMaterial, NeutralToneMapping, PCFShadowMap,
-  PerspectiveCamera, PlaneGeometry, Scene, SphereGeometry, Vector3, WebGLRenderer, MOUSE, TOUCH,
+  PerspectiveCamera, Scene, SphereGeometry, Vector3, WebGLRenderer, MOUSE, TOUCH,
 } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { Grid } from '../grid/grid';
-import { GRID_RADIUS, GROUND_V2, LATTICE_EDGE, PALETTE, STYLE_V2 } from '../config';
+import { GRID_RADIUS, GROUND, LATTICE_EDGE, PALETTE } from '../config';
 import { meadowColor, rimTone } from './meadow';
 import { daylight, newDaylight } from './daylight';
 const sstep = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-const WATER_Y = STYLE_V2 ? GROUND_V2.oceanY : -0.3;
+const WATER_Y = GROUND.oceanY;
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
 const UP = new Vector3(0, 1, 0);
 
@@ -21,8 +21,8 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   const renderer = new WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = STYLE_V2 ? PCFShadowMap : PCFShadowMap;
-  if (STYLE_V2) renderer.toneMapping = NeutralToneMapping;
+  renderer.shadowMap.type = PCFShadowMap;
+  renderer.toneMapping = NeutralToneMapping;
   canvasParent.appendChild(renderer.domElement);
 
   const scene = new Scene();
@@ -34,8 +34,8 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   scene.add(new AmbientLight(0xffffff, 0.15));
   const sun = new DirectionalLight(PALETTE.sun, 1.9);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(STYLE_V2 ? 4096 : 2048, STYLE_V2 ? 4096 : 2048);
-  if (STYLE_V2) sun.shadow.radius = 5; // PCFShadowMap blurs by radius: hides the texel stair-steps of grazing golden-hour shadows
+  sun.shadow.mapSize.set(4096, 4096);
+  sun.shadow.radius = 5; // PCFShadowMap blurs by radius: hides the texel stair-steps of grazing golden-hour shadows
   const s = sun.shadow.camera;
   s.left = s.bottom = -extent * 1.2;
   s.right = s.top = extent * 1.2;
@@ -50,24 +50,23 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
 
   // Sky dome: Dawn Sky at the horizon fading to a clearer blue overhead. It follows the camera.
   const R = extent * 9;
-  const domeGeo = new SphereGeometry(R, STYLE_V2 ? 48 : 24, STYLE_V2 ? 32 : 16);
+  const domeGeo = new SphereGeometry(R, 48, 32);
   const dp = domeGeo.getAttribute('position')!;
   const c = new Color();
   const domeCol = new Float32BufferAttribute(new Float32Array(dp.count * 3), 3);
   domeGeo.setAttribute('color', domeCol);
-  const dome = new Mesh(domeGeo, new MeshBasicMaterial({ vertexColors: true, side: BackSide, fog: false, depthWrite: false, toneMapped: !STYLE_V2 }));
+  const dome = new Mesh(domeGeo, new MeshBasicMaterial({ vertexColors: true, side: BackSide, fog: false, depthWrite: false, toneMapped: false }));
   // (fog colour is applied after tone mapping, so the dome must skip it to meet the fogged sea at the horizon exactly)
   dome.renderOrder = -1;
   dome.frustumCulled = false;
   scene.add(dome);
 
   // Calm water, fogged out to the horizon colour.
-  const waterMat = new MeshBasicMaterial({ color: PALETTE.water, vertexColors: STYLE_V2, side: DoubleSide });
+  const waterMat = new MeshBasicMaterial({ color: PALETTE.water, vertexColors: true, side: DoubleSide });
   let water!: Mesh;
-  /** STYLE_V2 sea: shaped rings around the island, light shallows with a foam line at the rim fading to deep blue offshore (vertex colours tint the daylight water colour). */
+  /** Sea: shaped rings around the island, light shallows with a foam line at the rim fading to deep blue offshore (vertex colours tint the daylight water colour). */
   function buildWater(next: Map<number, number>) {
     if (water) { scene.remove(water); water.geometry.dispose(); }
-    if (!STYLE_V2) { water = new Mesh(new PlaneGeometry(extent * 40, extent * 40).rotateX(-Math.PI / 2), waterMat); water.position.y = WATER_Y; scene.add(water); return; }
     const loop: number[] = [];
     for (let v = next.keys().next().value as number, n = 0; n < next.size; n++, v = next.get(v)!) loop.push(v);
     const offs = [0.35, 0.7, 1.4, 2.4, 4.5, 8, 14, 26, 50, 400, extent * 40];
@@ -96,14 +95,13 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   let plinthBase = new Float32Array(0), lineBase = new Float32Array(0), holes = new Uint8Array(0), segHoles = new Uint8Array(0);
   let segOf = new Map<number, number>();
   const P = (v: number) => [grid.positions[v * 2]!, -grid.positions[v * 2 + 1]!] as const;
-  const gridBase = new Color(STYLE_V2 ? GROUND_V2.gridLine : PALETTE.gridLine);
-  const gridMat = new LineBasicMaterial({ color: STYLE_V2 ? GROUND_V2.gridLine : PALETTE.gridLine, transparent: true, opacity: STYLE_V2 ? 0.4 : 0.6 });
+  const gridBase = new Color(GROUND.gridLine);
+  const gridMat = new LineBasicMaterial({ color: GROUND.gridLine, transparent: true, opacity: 0.4 });
   const groundMat = new MeshLambertMaterial({ vertexColors: true });
   const nightTint = new Color(0.78, 0.6, 1.2);
   function buildGround() {
     for (const o of [ground, gridLines]) if (o) { scene.remove(o); o.geometry.dispose(); }
     const pos: number[] = [], col: number[] = [];
-    const sand = new Color(PALETTE.sand), wet = new Color(PALETTE.sand).multiplyScalar(0.8);
     const meadowAt = (v: number) => meadowColor(P(v)[0], P(v)[1]);
     const rim = new Map<number, Color>();
     const next = new Map<number, number>();
@@ -133,31 +131,19 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
       }
       return m;
     };
-    if (STYLE_V2) {
-      // Island edge: grass lip, then a soil face that tapers in toward the bottom (the icon's floating chunk), darker with depth and a little uneven.
-      const edge = new Color(GROUND_V2.edge), soil = GROUND_V2.soil.map((h) => new Color(h));
-      const prof: [number, number][] = [[0, 0], [0.1, -0.06], [0.22, -0.22], [0.3, -0.5], [0.22, -0.85], [0.05, -1.25]];
-      const rings = prof.map(([o, y]) => ring(o, y));
-      const tone = (k: number, v: number) => (k === 0 ? rim.get(v)! : k === 1 ? edge : soil[k - 2]!).clone().multiplyScalar(k > 1 ? 0.88 + 0.24 * ((Math.sin(P(v)[0] * 2.7) * Math.sin(P(v)[1] * 3.1) + 1) / 2) : 1);
-      const flatNext: [number, number][] = [...next];
-      for (let k = 0; k + 1 < prof.length; k++) for (const [a, b] of flatNext) {
-        const q = [[rings[k]!.get(a)!, tone(k, a)], [rings[k]!.get(b)!, tone(k, b)], [rings[k + 1]!.get(b)!, tone(k + 1, b)], [rings[k + 1]!.get(a)!, tone(k + 1, a)]] as [number[], Color][];
-        const mx = (q[0]![0]![0]! + q[1]![0]![0]!) / 2, mz = (q[0]![0]![2]! + q[1]![0]![2]!) / 2, rr = Math.hypot(mx, mz) || 1;
-        const out = (t: [number[], Color][]) => { const u = [t[1]![0]![0]! - t[0]![0]![0]!, t[1]![0]![1]! - t[0]![0]![1]!, t[1]![0]![2]! - t[0]![0]![2]!], w = [t[2]![0]![0]! - t[0]![0]![0]!, t[2]![0]![1]! - t[0]![0]![1]!, t[2]![0]![2]! - t[0]![0]![2]!]; return (u[1]! * w[2]! - u[2]! * w[1]!) * (mx / rr) + (u[0]! * w[1]! - u[1]! * w[0]!) * (mz / rr); };
-        for (const t of [[q[0]!, q[1]!, q[2]!], [q[0]!, q[2]!, q[3]!]] as [number[], Color][][]) {
-          const o = out(t) >= 0 ? t : [t[0]!, t[2]!, t[1]!];
-          for (const [p, c] of o as [number[], Color][]) { pos.push(...p); col.push(c.r, c.g, c.b); }
-        }
-      }
-    } else {
-      const r1 = ring(0.5, -0.08), r2 = ring(1.7, -0.55);
-      for (const [a, b] of next) {
-        const A = [P(a)[0], 0, P(a)[1]], B = [P(b)[0], 0, P(b)[1]];
-        const a1 = r1.get(a)!, b1 = r1.get(b)!, a2 = r2.get(a)!, b2 = r2.get(b)!;
-        tri(A, rim.get(a)!, B, rim.get(b)!, a1, sand);
-        tri(B, rim.get(b)!, b1, sand, a1, sand);
-        tri(a1, sand, b1, sand, a2, wet);
-        tri(b1, sand, b2, wet, a2, wet);
+    // Island edge: grass lip, then a soil face that tapers in toward the bottom (the icon's floating chunk), darker with depth and a little uneven.
+    const edge = new Color(GROUND.edge), soil = GROUND.soil.map((h) => new Color(h));
+    const prof: [number, number][] = [[0, 0], [0.1, -0.06], [0.22, -0.22], [0.3, -0.5], [0.22, -0.85], [0.05, -1.25]];
+    const rings = prof.map(([o, y]) => ring(o, y));
+    const tone = (k: number, v: number) => (k === 0 ? rim.get(v)! : k === 1 ? edge : soil[k - 2]!).clone().multiplyScalar(k > 1 ? 0.88 + 0.24 * ((Math.sin(P(v)[0] * 2.7) * Math.sin(P(v)[1] * 3.1) + 1) / 2) : 1);
+    const flatNext: [number, number][] = [...next];
+    for (let k = 0; k + 1 < prof.length; k++) for (const [a, b] of flatNext) {
+      const q = [[rings[k]!.get(a)!, tone(k, a)], [rings[k]!.get(b)!, tone(k, b)], [rings[k + 1]!.get(b)!, tone(k + 1, b)], [rings[k + 1]!.get(a)!, tone(k + 1, a)]] as [number[], Color][];
+      const mx = (q[0]![0]![0]! + q[1]![0]![0]!) / 2, mz = (q[0]![0]![2]! + q[1]![0]![2]!) / 2, rr = Math.hypot(mx, mz) || 1;
+      const out = (t: [number[], Color][]) => { const u = [t[1]![0]![0]! - t[0]![0]![0]!, t[1]![0]![1]! - t[0]![0]![1]!, t[1]![0]![2]! - t[0]![0]![2]!], w = [t[2]![0]![0]! - t[0]![0]![0]!, t[2]![0]![1]! - t[0]![0]![1]!, t[2]![0]![2]! - t[0]![0]![2]!]; return (u[1]! * w[2]! - u[2]! * w[1]!) * (mx / rr) + (u[0]! * w[1]! - u[1]! * w[0]!) * (mz / rr); };
+      for (const t of [[q[0]!, q[1]!, q[2]!], [q[0]!, q[2]!, q[3]!]] as [number[], Color][][]) {
+        const o = out(t) >= 0 ? t : [t[0]!, t[2]!, t[1]!];
+        for (const [p, c] of o as [number[], Color][]) { pos.push(...p); col.push(c.r, c.g, c.b); }
       }
     }
     plinthBase = Float32Array.from(pos);
@@ -280,7 +266,7 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   }
 
   /**
-   * STYLE_V2: the sun's shadow window follows the camera target (half size from the camera distance, island-sized when zoomed out), snapped to
+   * The sun's shadow window follows the camera target (half size from the camera distance, island-sized when zoomed out), snapped to
    * whole shadow texels in light space so shadows do not shimmer while orbiting. Street level gets about 1 cm texels, the overview about 3 cm.
    */
   function fitShadow() {
@@ -308,7 +294,8 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   function setTime(hour: number) {
     daylight(hour, light);
     sunDir.set(light.dir[0], light.dir[1], light.dir[2]);
-    if (STYLE_V2) { fitShadow(); renderer.toneMappingExposure = light.exposure; } else sun.position.copy(sunDir).multiplyScalar(extent * 1.6);
+    fitShadow();
+    renderer.toneMappingExposure = light.exposure;
     sun.color.copy(light.sun);
     sun.intensity = light.sunI;
     hemi.color.copy(light.hemiSky);
@@ -316,25 +303,24 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
     hemi.intensity = light.hemiI;
     skyMid.copy(light.top).lerp(light.horizon, 0.3);
     for (let i = 0; i < dp.count; i++) {
-      const t = Math.pow(Math.max(0, dp.getY(i) / R), STYLE_V2 ? 0.55 : 0.7);
-      // STYLE_V2: by elevation angle (the camera never looks far above the horizon): warm horizon, light blue by about 8 degrees, zenith blue by about 28.
-      if (STYLE_V2) { const e = Math.asin(Math.min(1, Math.max(0, dp.getY(i) / R))); c.copy(light.horizon).lerp(skyMid, sstep(0, 0.12, e)).lerp(light.top, sstep(0.1, 0.5, e)); }
-      else c.copy(light.horizon).lerp(light.top, t);
+      // By elevation angle (the camera never looks far above the horizon): warm horizon, light blue by about 8 degrees, zenith blue by about 28.
+      const e = Math.asin(Math.min(1, Math.max(0, dp.getY(i) / R)));
+      c.copy(light.horizon).lerp(skyMid, sstep(0, 0.12, e)).lerp(light.top, sstep(0.1, 0.5, e));
       domeCol.setXYZ(i, c.r, c.g, c.b);
     }
     domeCol.needsUpdate = true;
     (scene.background as Color).copy(light.horizon);
     scene.fog!.color.copy(light.horizon);
     waterMat.color.copy(light.water);
-    // STYLE_V2: moonlit grass turns blue-grey instead of staying a saturated green.
-    if (STYLE_V2) groundMat.color.setRGB(1, 1, 1).lerp(nightTint, 1 - sstep(1.1, 2.2, light.sunI));
+    // Moonlit grass turns blue-grey instead of staying a saturated green.
+    groundMat.color.setRGB(1, 1, 1).lerp(nightTint, 1 - sstep(1.1, 2.2, light.sunI));
     // Grid lines are unlit, so tint them like the lit meadow: the line-to-ground contrast stays constant (subtle) all day.
     const k = (a: number, b: number, i: 'r' | 'g' | 'b') => Math.min(1, a * 0.5 * light.hemiI * light.hemiSky[i] + b * 0.28 * light.sunI * light.sun[i]);
     gridMat.color.setRGB(k(1, 1, 'r'), k(1, 1, 'g'), k(1, 1, 'b')).multiply(gridBase);
     return light;
   }
   /**
-   * STYLE_V2: from a high camera the horizon sits at the very top of the screen and the far sea is fogged out below it, so no sky shows. Then the fog (and the dome's
+   * From a high camera the horizon sits at the very top of the screen and the far sea is fogged out below it, so no sky shows. Then the fog (and the dome's
    * lower half, and the clear colour) turns from the warm horizon cream to a soft sky blue, so the screen top grades from teal sea into blue; at eye level it stays the warm horizon.
    */
   const hz = new Color(), ratio = new Color(), white = new Color(1, 1, 1);
@@ -377,5 +363,5 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   /** Hover colour: warm while building, red while demolishing. */
   const setHoverColor = (demolish: boolean) => hoverMat.color.set(demolish ? PALETTE.dangerGlow : PALETTE.hover);
 
-  return { renderer, scene, camera, controls, get ground() { return ground; }, setGrid, setHole, setHoverColor, setHover, setTime, shadow, followCamera: () => { dome.position.copy(camera.position); if (STYLE_V2) { fitShadow(); skyHaze(); } } };
+  return { renderer, scene, camera, controls, get ground() { return ground; }, setGrid, setHole, setHoverColor, setHover, setTime, shadow, followCamera: () => { dome.position.copy(camera.position); fitShadow(); skyHaze(); } };
 }

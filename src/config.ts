@@ -1,11 +1,3 @@
-/**
- * Art rollout flag (docs/specs/art-rollout.md): the new look (standard material, tone mapping, golden light, sky, water, lush ground).
- * Off by default until the rollout ends; switch with the URL param ?v2 (on) or ?v2=0 (off), or flip STYLE_V2_DEFAULT.
- */
-export const STYLE_V2_DEFAULT = false;
-const v2Param = typeof location === 'undefined' ? (import.meta.env?.VITE_STYLE_V2 ?? null) : new URLSearchParams(location.search).get('v2');
-export const STYLE_V2 = v2Param === null ? STYLE_V2_DEFAULT : v2Param !== '0';
-
 /** Maximum stacked floors per vertex. The only place this number lives (works up to 10). */
 export const MAX_FLOORS = 3;
 
@@ -15,7 +7,7 @@ export const MAX_FLOORS = 3;
  * scaled to fit the people and cars rather than the other way round.
  */
 export const P = 0.25;
-/** Scale bible v2 (art rollout, spec art-direction section 9): person 1.3 P, door 1.9 P, hatchback 2.3 P (cars and vans 1.15x the old size). */
+/** Scale bible (spec art-direction section 9): person 1.3 P, door 1.9 P, hatchback 2.3 P (cars and vans 1.15x the old size). */
 export const PERSON_H = 1.3 * P;
 export const CAR_L = 2.3 * P;
 export const CAR_W = 0.98 * P;
@@ -39,11 +31,11 @@ export const WINDOW_H = 1.1 * P;
 export const WINDOW_SILL = 0.8 * P;
 
 /** River: water surface height (the bed lies below ground, banks are stone walls), bridge deck rise above ground at a bridge vertex, deck slab thickness, parapet height. */
-export const WATER_Y = STYLE_V2 ? -0.14 : -0.07;
+export const WATER_Y = -0.14;
 export const DECK_H = 0.18;
 export const SLAB_T = 0.07;
-export const PARAPET_H = STYLE_V2 ? 0.1 : 0.05;
-export const PARAPET_W = STYLE_V2 ? 0.05 : 0.035;
+export const PARAPET_H = 0.1;
+export const PARAPET_W = 0.05;
 
 /** Nominal quad edge in world units: 7.6 P so that two lanes, two sidewalks and a bay on each side fit between building walls. */
 export const QUAD = 7.6 * P;
@@ -84,17 +76,15 @@ export const SHINGLE_COLS = [1, 0.8, 0.75] as const;
 /** Chance that a gable end (not a shoulder) carries a chimney, and that a building with only hips does (about 40 percent of houses overall). */
 export const CHIMNEY_GABLE_CHANCE = 0.5;
 export const CHIMNEY_HIP_CHANCE = 0.25;
-/** Chunks whose centre is farther than this from the camera draw their simplified (slab) copy. */
-export const LOD_DISTANCE = 13;
 /** Render chunk edge length in world units (one merged mesh per chunk). */
 export const CHUNK_SIZE = 7;
 
 /**
- * STYLE_V2 distance tiers per quad column (docs/specs/art-rollout.md 5.2): ring radii in world units from the camera, hysteresis (fraction of the radius),
+ * Distance tiers per quad column (docs/specs/art-rollout.md 5.2): ring radii in world units from the camera, hysteresis (fraction of the radius),
  * caps in building cells (quad x floor) shown at tier 0 and tier 1 at once, and the idle build budget per frame in ms.
  */
 /** Detail rings of the props (world units from the camera): trees, gardens, people, cars; same camera distance rule and hysteresis idea as the buildings. */
-export const PROP_RINGS = { tree: [9, 24], garden: 10, person: [6, 15], car: [9, 22], hyst: 1.5 } as const;
+export const PROP_RINGS = { tree: [9, 24], garden: 10, person: [5, 12], car: [8, 18], hyst: 1.5 } as const;
 export const TIERS = { r0: 10, r1: 28, hyst: 0.12, cap0: 36, cap1: 300, budgetMs: 3 };
 /** 'texture': the far copy clips the columns shown at a finer tier (one vertex texture lookup). 'chunk': fallback with no lookup, a chunk with any finer column draws no far copy. URL ?tiers=chunk. */
 export const TIER_MODE: 'texture' | 'chunk' = typeof location !== 'undefined' && new URLSearchParams(location.search).get('tiers') === 'chunk' ? 'chunk' : 'texture';
@@ -161,13 +151,8 @@ export const DISTRICT_ROOF_SHARE = 0.7;
 
 export const PALETTE = {
   sky: 0xc4dde0,
-  skyTop: 0xa5c9d8,
   water: 0xa3d0d6,
-  meadow: 0xcbd6a4,
-  sand: 0xf0dfbf,
-  gridLine: 0xb4be8e,
   hover: 0xffb86b,
-  walls: [0xfff3d6, 0xfbeacb, 0xfffaea, 0xf6e4c0],
   roofs: [0x6c82ba, 0x6076b0, 0x7a8ec4],
   timber: 0xd99552,
   stone: 0x94adda,
@@ -187,10 +172,7 @@ export const PALETTE = {
   pants: [0x4a4358, 0x5d6b7a, 0x8a5a44, 0x6b5b73],
   skin: [0xf2c9a5, 0xdfaa84, 0xb98060, 0x8a5a44],
   cars: [0xd9694f, 0xf0c27b, 0x7d9a86, 0x5d6b7a, 0xf6ecd9, 0xa9c4a0, 0xd98c7a, 0x6b5b73],
-  carGlass: 0x2c3442,
-  wheel: 0x3a3542,
   tail: 0xff6a58,
-  nightBlue: 0x26304a,
   road: 0x8d8794,
   sidewalk: 0xe6dac6,
   curb: 0xd2c6b0,
@@ -212,37 +194,24 @@ export const PALETTE = {
  * sky dome horizon and zenith (fog follows the horizon), and the water tint.
  */
 export interface SkyKey { exp?: number; h: number; horizon: number; top: number; sun: number; sunI: number; hemiSky: number; hemiGround: number; hemiI: number; water: number }
-const NIGHT = { horizon: 0x3a4670, top: PALETTE.nightBlue, sun: 0xa9bce8, sunI: 0.75, hemiSky: 0x8896c8, hemiGround: 0x564f6a, hemiI: 1.15, water: 0x3f5478 };
+/**
+ * Sky and light keys (hero grade, docs/specs/art-direction.md 2.6): blue top over a warm horizon, warm key, cool lavender fill, golden hour
+ * from 17 to 19, teal-violet dusk. `exp` is the tone mapping exposure.
+ */
+const NIGHT = { horizon: 0x2a3558, top: 0x141b36, sun: 0x8fa2d8, sunI: 1.0, hemiSky: 0x56648c, hemiGround: 0x5a4a5e, hemiI: 1.15, water: 0x2f4468, exp: 1.15 };
+const DAY = { horizon: 0xf3e2c4, top: 0x5f9fe0, sun: 0xffe2bc, sunI: 2.5, hemiSky: 0xbcd2f0, hemiGround: 0xf6dcc0, hemiI: 1.6, water: 0x66bfd0, exp: 1.05 };
 export const SKY_KEYS: SkyKey[] = [
   { h: 0, ...NIGHT },
   { h: 5, ...NIGHT },
-  { h: 6.5, horizon: 0xf2cdb0, top: 0x9fbbd0, sun: 0xffc998, sunI: 1.5, hemiSky: 0xf6d6c0, hemiGround: 0xa8938c, hemiI: 1.15, water: 0xb2cdd0 },
-  { h: 8.5, horizon: PALETTE.sky, top: PALETTE.skyTop, sun: PALETTE.sun, sunI: 1.7, hemiSky: PALETTE.skyLight, hemiGround: PALETTE.groundLight, hemiI: 1.55, water: PALETTE.water },
-  { h: 16.5, horizon: PALETTE.sky, top: PALETTE.skyTop, sun: PALETTE.sun, sunI: 1.7, hemiSky: PALETTE.skyLight, hemiGround: PALETTE.groundLight, hemiI: 1.55, water: PALETTE.water },
-  { h: 18.5, horizon: 0xf0b494, top: 0x8c92b4, sun: 0xffd08c, sunI: 2.1, hemiSky: 0xffdccc, hemiGround: 0xf0cdb8, hemiI: 1.9, water: 0xaeb2c0 },
-  { h: 19.6, horizon: 0xe6a4a0, top: 0x6f7aa5, sun: 0xffc89c, sunI: 1.7, hemiSky: 0xf6c8cc, hemiGround: 0xd4aab8, hemiI: 1.85, water: 0x8f9ab8 },
-  { h: 20.5, ...NIGHT },
-  { h: 24, ...NIGHT },
-];
-
-/**
- * STYLE_V2 sky and light keys (hero grade, docs/specs/art-direction.md 2.6): blue top over a warm horizon, warm key, cool lavender fill, golden hour
- * from 17 to 19, teal-violet dusk. `exp` is the tone mapping exposure.
- */
-const NIGHT2 = { horizon: 0x2a3558, top: 0x141b36, sun: 0x8fa2d8, sunI: 1.0, hemiSky: 0x56648c, hemiGround: 0x5a4a5e, hemiI: 1.15, water: 0x2f4468, exp: 1.15 };
-const DAY2 = { horizon: 0xf3e2c4, top: 0x5f9fe0, sun: 0xffe2bc, sunI: 2.5, hemiSky: 0xbcd2f0, hemiGround: 0xf6dcc0, hemiI: 1.6, water: 0x66bfd0, exp: 1.05 };
-export const SKY_KEYS_V2: SkyKey[] = [
-  { h: 0, ...NIGHT2 },
-  { h: 5, ...NIGHT2 },
   { h: 6.5, horizon: 0xf6c9a0, top: 0x7f9fd0, sun: 0xffb98a, sunI: 1.7, hemiSky: 0xc8c4e0, hemiGround: 0xf0c4a0, hemiI: 1.25, water: 0x7fb6c4, exp: 1.05 },
-  { h: 8.5, ...DAY2 },
-  { h: 14.5, ...DAY2 },
+  { h: 8.5, ...DAY },
+  { h: 14.5, ...DAY },
   { h: 17.2, horizon: 0xf8cf9c, top: 0x6f9ede, sun: 0xffb06e, sunI: 3.0, hemiSky: 0xb4ccf2, hemiGround: 0xf2b88c, hemiI: 1.6, water: 0x6ab0c6, exp: 1.05 },
   { h: 18.8, horizon: 0xf2a47e, top: 0x6f84c4, sun: 0xff9a60, sunI: 2.4, hemiSky: 0xd8b8d8, hemiGround: 0xe8a890, hemiI: 1.5, water: 0x7a98b8, exp: 1.1 },
   { h: 19.8, horizon: 0xc27a94, top: 0x4a5a9a, sun: 0xf0a090, sunI: 1.5, hemiSky: 0xa098c8, hemiGround: 0x8a6a80, hemiI: 1.3, water: 0x4f6690, exp: 1.15 },
-  { h: 20.6, ...NIGHT2 },
-  { h: 24, ...NIGHT2 },
+  { h: 20.6, ...NIGHT },
+  { h: 24, ...NIGHT },
 ];
 
-/** STYLE_V2 ground: saturated grass (icon: #7DBE4E to #5FA03C), darker edge, soil and earth cross-section on the island rim. */
-export const GROUND_V2 = { grass: 0x7ac04a, warm: 0x92cc50, cool: 0x62ae40, edge: 0x4c9a33, gridLine: 0x5a9a36, soil: [0x8a5a3c, 0x6b4430, 0x4a2f22, 0x33211a] as const, oceanY: -0.8 };
+/** Ground: saturated grass (icon: #7DBE4E to #5FA03C), darker edge, soil and earth cross-section on the island rim. */
+export const GROUND = { grass: 0x7ac04a, warm: 0x92cc50, cool: 0x62ae40, edge: 0x4c9a33, gridLine: 0x5a9a36, soil: [0x8a5a3c, 0x6b4430, 0x4a2f22, 0x33211a] as const, oceanY: -0.8 };

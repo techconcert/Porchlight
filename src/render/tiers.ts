@@ -1,7 +1,7 @@
 import { BufferGeometry, Float32BufferAttribute, Mesh, type Material } from 'three';
 
 /**
- * STYLE_V2 distance tiers (docs/specs/art-rollout.md 5.2): every quad column (a quad and the floors stacked on it) shows tier 0 (full detail), 1 (mid) or 2 (far).
+ * Distance tiers (docs/specs/art-rollout.md 5.2): every quad column (a quad and the floors stacked on it) shows tier 0 (full detail), 1 (mid) or 2 (far).
  * Tier 2 is always resident in the chunk meshes; tiers 0 and 1 are merged into one near mesh each.
  */
 

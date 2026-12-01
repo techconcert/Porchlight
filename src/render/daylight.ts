@@ -1,10 +1,10 @@
 import { Color } from 'three';
-import { SKY_KEYS as SKY_KEYS_OLD, SKY_KEYS_V2, STYLE_V2 } from '../config';
+import { SKY_KEYS } from '../config';
 
 export interface Daylight {
   horizon: Color; top: Color; sun: Color; hemiSky: Color; hemiGround: Color; water: Color;
   sunI: number; hemiI: number;
-  /** Tone mapping exposure (STYLE_V2 only). */
+  /** Tone mapping exposure. */
   exposure: number;
   /** Light direction (unit, from the origin towards the light): the sun by day, the moon by night. */
   dir: [number, number, number];
@@ -28,7 +28,6 @@ const lerp = (out: Color, a: number, b: number, t: number) => out.set(a).lerp(c.
 /** Lighting and sky for an hour of the day (0..24), written into `out`. */
 export function daylight(hour: number, out: Daylight): Daylight {
   const h = ((hour % 24) + 24) % 24;
-  const SKY_KEYS = STYLE_V2 ? SKY_KEYS_V2 : SKY_KEYS_OLD;
   let i = SKY_KEYS.findIndex((k) => k.h > h) - 1;
   if (i < 0) i = SKY_KEYS.length - 2;
   const a = SKY_KEYS[i]!, b = SKY_KEYS[i + 1]!, t = smooth(0, 1, (h - a.h) / (b.h - a.h));
@@ -42,10 +41,10 @@ export function daylight(hour: number, out: Daylight): Daylight {
   // as either touches the horizon, which hides the hand-over.
   const ang = ((h - 6) / 12) * Math.PI, sy = Math.sin(ang);
   const f = sy < 0 ? -1 : 1;
-  const x = Math.cos(ang) * f, y = Math.max(Math.abs(sy), 0.18) * (STYLE_V2 ? 0.78 : 1), z = 0.4 * f;
+  const x = Math.cos(ang) * f, y = Math.max(Math.abs(sy), 0.18) * 0.78, z = 0.4 * f;
   const n = Math.hypot(x, y, z);
   out.dir = [x / n, y / n, z / n];
-  out.sunI = (a.sunI + (b.sunI - a.sunI) * t) * Math.min(1, Math.abs(sy) * (STYLE_V2 ? 8 : 4));
+  out.sunI = (a.sunI + (b.sunI - a.sunI) * t) * Math.min(1, Math.abs(sy) * 8);
   out.exposure = (a.exp ?? 1) + ((b.exp ?? 1) - (a.exp ?? 1)) * t;
   out.hemiI = a.hemiI + (b.hemiI - a.hemiI) * t;
   out.home = h < 12 ? 1 - smooth(5, 7, h) : smooth(18.3, 22, h);

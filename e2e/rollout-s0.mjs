@@ -4,7 +4,7 @@ import { launch, denseTown, villageTown } from './fixtures.mjs';
 const only = process.argv.slice(2);
 const want = (k) => !only.length || only.includes(k);
 
-const f = await launch({ v2: true, port: 5196 });
+const f = await launch({ port: 5196 });
 const { page, wait, S, view, at } = f;
 await page.evaluate(() => { for (const el of document.body.children) if (el.tagName !== 'CANVAS') el.style.display = 'none'; });
 const out = {};

@@ -1,6 +1,6 @@
 // S6 shots: tier colours (ro-s6-tiers: dense town at the mid camera; ro-s6-tiers-street) and a fly-through from the default camera to the street (ro-s6-fly-N), with tier changes counted per step.
 import { launch, denseTown } from './fixtures.mjs';
-const f = await launch({ v2: true, port: 5197 });
+const f = await launch({ port: 5197 });
 const { page, wait, S, view, at } = f, OUT = 'docs/screenshots/';
 await page.evaluate(() => { for (const el of document.body.children) if (el.tagName !== 'CANVAS') el.style.display = 'none'; });
 await at(11);

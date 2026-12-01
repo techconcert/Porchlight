@@ -13,7 +13,7 @@ export interface Template {
   /** Baked shade per vertex: below 1 is ambient occlusion (warm darkening), above 1 a lighter tone. */
   shade: Float32Array;
   /**
-   * STYLE_V2 smooth normals, 3 per vertex, in the cell's metric frame (x, y metres along the canonical quad axes, z metres up); a zero vector means
+   * Smooth normals, 3 per vertex, in the cell's metric frame (x, y metres along the canonical quad axes, z metres up); a zero vector means
    * "flat: use the triangle's face normal". The renderer maps them onto the real quad with the inverse transpose of the warp.
    */
   nrm?: Float32Array;
@@ -95,7 +95,7 @@ export const rnd = (a: number, b: number) => hash(a, b) / 4294967296;
  * Orientation is decided in metres, so winding stays right under the anisotropic cell scale.
  */
 export class Kit {
-  /** STYLE_V2 tier 1 (mid distance): the same parts with fewer segments and flat tiles (see docs/status/rollout-s6.md). */
+  /** Tier 1 (mid distance): the same parts with fewer segments and flat tiles (see docs/status/rollout-s6.md). */
   mid = false;
   constructor(readonly T: Tris) {}
 

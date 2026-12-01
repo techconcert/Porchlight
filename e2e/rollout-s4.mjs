@@ -1,7 +1,7 @@
 // Rollout S4 shots (accents, archetypes, roof types) in a purpose-built show town. Run: node e2e/rollout-s4.mjs [prefix]  ->  docs/screenshots/<prefix>-v2-*.png
 import { launch, villageTown } from './fixtures.mjs';
 const prefix = process.argv[2] ?? 'ro-s4', only = process.argv[3] ?? '';
-const f = await launch({ v2: true, port: 5206 });
+const f = await launch({ port: 5206 });
 const { page, wait, view, at, S } = f;
 await page.evaluate(() => { for (const el of document.body.children) if (el.tagName !== 'CANVAS') el.style.display = 'none'; });
 const OUT = 'docs/screenshots/';

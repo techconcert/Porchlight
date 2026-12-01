@@ -1,4 +1,4 @@
-import { DECK_H, STYLE_V2, WATER_Y } from '../config';
+import { DECK_H, WATER_Y } from '../config';
 import { mid, P, SLOT, type Tris, type V3 } from './kit';
 import type { States } from './select';
 
@@ -18,8 +18,8 @@ export function liftAt(s: States, x: number, y: number): number {
   return den > 1e-9 ? num / den : 0;
 }
 
-const ARC_N = 6, FILLET = 0.4, WALL_BOT = WATER_Y - 0.03, SHADE_TOP = 1.15, SHADE_LOW = 0.6;
-/** STYLE_V2 bank: a stone wall down to a ledge just above the water, then a darker wet wall to the bed. Ledge height and width (metres, width in half-edge units of the cell). */
+const ARC_N = 6, FILLET = 0.4, WALL_BOT = WATER_Y - 0.03;
+/** Bank: a stone wall down to a ledge just above the water, then a darker wet wall to the bed. Ledge height and width (metres, width in half-edge units of the cell). */
 const LEDGE_Z = -0.04, LEDGE_W = 0.05, WATER_N = 6;
 const UP: V3 = [0, 0, 1];
 
@@ -42,7 +42,6 @@ export function waterLayer(T: Tris, s: States): void {
     const wall = (path: [number, number][], toward: (i: number) => V3, shift: (q: [number, number]) => [number, number]) => {
       for (let i = 0; i + 1 < path.length; i++) {
         const [u0, t0] = path[i]!, [u1, t1] = path[i + 1]!;
-        if (!STYLE_V2) { T.face([pt(u0, t0, 0), pt(u1, t1, 0), pt(u1, t1, WALL_BOT), pt(u0, t0, WALL_BOT)], SLOT.STONE, toward(i), [SHADE_TOP, SHADE_TOP, SHADE_LOW, SHADE_LOW]); continue; }
         const [a0, b0] = shift([u0, t0]), [a1, b1] = shift([u1, t1]);
         T.face([pt(u0, t0, 0), pt(u1, t1, 0), pt(u1, t1, LEDGE_Z), pt(u0, t0, LEDGE_Z)], SLOT.STONE, toward(i), [1.2, 1.2, 1.0, 1.0]); // upper wall, lit coping at the top
         T.face([pt(u0, t0, LEDGE_Z), pt(u1, t1, LEDGE_Z), pt(a1, b1, LEDGE_Z), pt(a0, b0, LEDGE_Z)], SLOT.STONE, UP, [1.28, 1.28, 1.28, 1.28]); // the ledge
@@ -52,7 +51,6 @@ export function waterLayer(T: Tris, s: States): void {
     /** Water surface with a depth value per vertex in the shade channel (1 mid-stream, 0 at a bank): the shader tints deep and shallow. */
     const depth = (u: number, t: number) => 1 - Math.max(rA ? 0 : Math.min(1, Math.max(0, (u - 0.55) / 0.45)), rB ? 0 : Math.min(1, Math.max(0, (t - 0.55) / 0.45)));
     const waterSquare = () => {
-      if (!STYLE_V2) return T.face([pt(0, 0, WATER_Y), pt(1, 0, WATER_Y), pt(1, 1, WATER_Y), pt(0, 1, WATER_Y)], SLOT.WATER, UP);
       for (let i = 0; i < WATER_N; i++) for (let j = 0; j < WATER_N; j++) {
         const u0 = i / WATER_N, u1 = (i + 1) / WATER_N, t0 = j / WATER_N, t1 = (j + 1) / WATER_N;
         T.face([pt(u0, t0, WATER_Y), pt(u1, t0, WATER_Y), pt(u1, t1, WATER_Y), pt(u0, t1, WATER_Y)], SLOT.WATER, UP, [depth(u0, t0), depth(u1, t0), depth(u1, t1), depth(u0, t1)]);

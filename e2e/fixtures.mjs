@@ -2,7 +2,7 @@
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
 
-export async function launch({ port = 5197, v2 = false } = {}) {
+export async function launch({ port = 5197 } = {}) {
   const server = await createServer({ server: { port }, logLevel: 'silent' });
   await server.listen();
   const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -10,7 +10,7 @@ export async function launch({ port = 5197, v2 = false } = {}) {
   const errors = [];
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   page.on('pageerror', (e) => errors.push(String(e)));
-  await page.goto(`http://localhost:${port}/?v2=${v2 ? 1 : 0}`);
+  await page.goto(`http://localhost:${port}/`);
   await page.waitForFunction(() => window.porchlight);
   const wait = (ms) => page.waitForTimeout(ms);
   const S = await page.evaluate(() => window.porchlight.config.LATTICE_EDGE / 2);
