@@ -42,6 +42,24 @@ const RIVER_TINT = `vec3 riverTint(vec3 w, float d) {
   c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 0.62) * vec3(0.97, 1.0, 1.05); // softer: less saturated
   return mix(c, w * vec3(1.55, 1.55, 1.5), (1.0 - smoothstep(0.0, 0.16, d)) * 0.6); // light shore highlight
 }
+/**
+ * The living surface (issue #20), all in this fragment, no extra geometry or draw call: slow swell, thin ripple lines that drift in and out in patches,
+ * and a pulsing lacy foam edge at the bank. \`w\` is the water tint of the hour, so everything dims at night (moonlit glints stay, softer).
+ * p: world position, t: seconds.
+ */
+vec3 riverFx(vec3 w, float d, vec3 p, float t) {
+  float day = smoothstep(0.08, 0.3, dot(w, vec3(0.3, 0.59, 0.11))), lvl = mix(0.3, 1.0, day);
+  vec3 c = riverTint(w, d);
+  c *= 1.0 + 0.03 * (sin(p.x * 4.0 + t * 0.9) + sin(p.z * 3.3 - t * 0.7) + sin((p.x - p.z) * 6.5 + t * 1.3));
+  float ph1 = (p.x * 1.9 + p.z * 1.1) * 2.3 + 2.4 * sin(p.z * 0.8 + p.x * 0.6 + t * 0.3) - t * 0.8, ph2 = (p.z * 2.1 - p.x * 0.8) * 2.1 + 2.2 * sin(p.x * 0.7 - p.z * 0.5 - t * 0.25) + t * 0.65;
+  float m1 = smoothstep(0.62, 0.98, 0.5 + 0.5 * sin(p.x * 0.5 + p.z * 0.35 + t * 0.18) * sin(p.z * 0.45 - p.x * 0.3 - t * 0.14));
+  float m2 = smoothstep(0.62, 0.98, 0.5 + 0.5 * sin(p.x * 0.4 - p.z * 0.5 - t * 0.15 + 2.0) * sin(p.z * 0.38 + p.x * 0.42 + t * 0.12 + 1.0));
+  float lines = smoothstep(0.85, 1.0, 1.0 - abs(sin(ph1))) * m1 + smoothstep(0.85, 1.0, 1.0 - abs(sin(ph2))) * m2;
+  c += vec3(0.08, 0.09, 0.1) * lines * lvl * (0.3 + 0.7 * d);
+  float foam = 1.0 - smoothstep(0.0, 0.07 + 0.07 * (0.5 + 0.5 * sin(p.x * 5.0 + p.z * 4.3 + t * 1.1)), d);
+  float lace = 0.55 + 0.45 * sin(p.x * 11.0 - t * 0.8) * sin(p.z * 9.0 + t * 0.7);
+  return mix(c, w * vec3(1.9, 1.9, 1.8), foam * lace * 0.5 * mix(0.5, 1.0, day));
+}
 `;
 /** `lit` value that marks water vertices (animated and tinted in the shader; window thresholds are below 1). */
 const WATER_LIT = 100;
@@ -144,7 +162,7 @@ export class Town {
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', '#include <common>\n' + RIVER_TINT + 'varying float vLit;\nvarying float vBid;\nuniform sampler2D uOcc;\nuniform float uOccN;\nuniform float uHome;\nuniform float uShop;\nuniform vec3 uGlow;\nvarying vec3 vWp;\nuniform float uTime;\nuniform vec3 uWater;' + (tint ? '\nuniform vec4 uTint;' : ''))
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat kLit = abs(vLit);\nfloat occ = vLit < 0.0 ? 1.0 : texture2D(uOcc, vec2((floor(vBid + 0.5) + 0.5) / uOccN, 0.5)).r;\ntotalEmissiveRadiance += (vLit == 0.0 || vLit > 50.0) ? vec3(0.0) : uGlow * occ * smoothstep(kLit - 0.08, kLit, vLit < 0.0 ? uShop : uHome);')
-        .replace('#include <opaque_fragment>', '#include <opaque_fragment>\nif (vLit > 50.0) { float wv = sin(vWp.x * 4.0 + uTime * 0.9) + sin(vWp.z * 3.3 - uTime * 0.7) + sin((vWp.x - vWp.z) * 6.5 + uTime * 1.3); gl_FragColor.rgb = ' + 'riverTint(uWater, vColor.r) * (1.0 + 0.03 * wv)' + '; }' + (tint ? '\ngl_FragColor.rgb = mix(gl_FragColor.rgb, uTint.rgb, uTint.a);' : ''));
+        .replace('#include <opaque_fragment>', '#include <opaque_fragment>\nif (vLit > 50.0) gl_FragColor.rgb = riverFx(uWater, vColor.r, vWp, uTime);' + (tint ? '\ngl_FragColor.rgb = mix(gl_FragColor.rgb, uTint.rgb, uTint.a);' : ''));
     };
   }
 
