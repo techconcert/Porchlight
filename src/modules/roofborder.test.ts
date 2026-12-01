@@ -46,3 +46,29 @@ describe('roofs: normals at cell borders', () => {
     w.dispose();
   }, 60000);
 });
+
+/**
+ * Eave closure: the wall top is level with the eave (height 0), so a roof that dips below it along a wall line lets the plaster, timber or a stone band
+ * show above the roof (the periwinkle and cream cracks seen at tower cones). Along every free border the roof surface must stay within the slab drop of 0.
+ */
+describe('roofs: eaves close over the wall top', () => {
+  it('no roof type dips below the wall top along an eave border', async () => {
+    const { roofSurface } = await import('./roof');
+    const states: number[][] = [];
+    for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) for (let c = 0; c < 3; c++) for (let d = 0; d < 3; d++) states.push([a, b, c, d]);
+    let checked = 0, worst = 0;
+    for (const s of states) for (let k = 0; k < 4; k++) {
+      if (s[k] !== 1) continue;
+      for (const mods of [{ valley: 0, shoulder: 0, tower: 0 }, { valley: 0, shoulder: 0, tower: 1 << k }, { valley: 0, shoulder: 0, tower: 0, prof: 1 << k }]) {
+        const S = roofSurface(s as never, k, 0, 0, [1, 1, 1, 1], mods);
+        if (S.terrace) continue;
+        for (let u = 0; u <= 1.0001; u += 0.05) {
+          if (S.eaveS) { const z = S.h(1, u); worst = Math.min(worst, z); checked++; }
+          if (S.eaveT) { const z = S.h(u, 1); worst = Math.min(worst, z); checked++; }
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(100);
+    expect(worst).toBeGreaterThan(-0.015);
+  });
+});

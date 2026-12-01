@@ -43,7 +43,7 @@ const RIVER_TINT = `vec3 riverTint(vec3 w, float d) {
   return mix(c, w * vec3(1.55, 1.55, 1.5), (1.0 - smoothstep(0.0, 0.16, d)) * 0.6); // light shore highlight
 }
 /**
- * The living surface (issue #20), all in this fragment, no extra geometry or draw call: slow swell, thin ripple lines that drift in and out in patches,
+ * The living surface (issue #20), all in this fragment, no extra geometry or draw call: slow swell, short curved ripple arcs that fade in and out,
  * and a pulsing lacy foam edge at the bank. \`w\` is the water tint of the hour, so everything dims at night (moonlit glints stay, softer).
  * p: world position, t: seconds.
  */
@@ -51,11 +51,15 @@ vec3 riverFx(vec3 w, float d, vec3 p, float t) {
   float day = smoothstep(0.08, 0.3, dot(w, vec3(0.3, 0.59, 0.11))), lvl = mix(0.3, 1.0, day);
   vec3 c = riverTint(w, d);
   c *= 1.0 + 0.03 * (sin(p.x * 4.0 + t * 0.9) + sin(p.z * 3.3 - t * 0.7) + sin((p.x - p.z) * 6.5 + t * 1.3));
-  float ph1 = (p.x * 1.9 + p.z * 1.1) * 2.3 + 2.4 * sin(p.z * 0.8 + p.x * 0.6 + t * 0.3) - t * 0.8, ph2 = (p.z * 2.1 - p.x * 0.8) * 2.1 + 2.2 * sin(p.x * 0.7 - p.z * 0.5 - t * 0.25) + t * 0.65;
-  float m1 = smoothstep(0.62, 0.98, 0.5 + 0.5 * sin(p.x * 0.5 + p.z * 0.35 + t * 0.18) * sin(p.z * 0.45 - p.x * 0.3 - t * 0.14));
-  float m2 = smoothstep(0.62, 0.98, 0.5 + 0.5 * sin(p.x * 0.4 - p.z * 0.5 - t * 0.15 + 2.0) * sin(p.z * 0.38 + p.x * 0.42 + t * 0.12 + 1.0));
-  float lines = smoothstep(0.85, 1.0, 1.0 - abs(sin(ph1))) * m1 + smoothstep(0.85, 1.0, 1.0 - abs(sin(ph2))) * m2;
-  c += vec3(0.08, 0.09, 0.1) * lines * lvl * (0.3 + 0.7 * d);
+  // Ripples: one short curved arc per lattice cell, random direction, position and phase; about half of the cells have one, each fades in and out.
+  vec2 g = p.xz * 2.4, id = floor(g), f = fract(g) - 0.5;
+  vec3 h = fract(sin(vec3(dot(id, vec2(12.9, 78.2)), dot(id, vec2(39.3, 11.1)), dot(id, vec2(27.7, 53.9)))) * 43758.5);
+  float ang = h.x * 6.2832, cs = cos(ang), sn = sin(ang);
+  vec2 l = mat2(cs, -sn, sn, cs) * (f - (h.yz - 0.5) * 0.3);
+  float arc = smoothstep(0.09, 0.02, abs(l.y - 1.1 * l.x * l.x)) * smoothstep(0.3, 0.12, abs(l.x));
+  float fade = pow(max(0.0, sin(t * (0.25 + 0.2 * h.y) + h.z * 6.2832)), 2.0) * step(0.3, h.z);
+  float lines = arc * fade;
+  c += vec3(0.2, 0.22, 0.25) * lines * lvl * (0.4 + 0.6 * d);
   float foam = 1.0 - smoothstep(0.0, 0.07 + 0.07 * (0.5 + 0.5 * sin(p.x * 5.0 + p.z * 4.3 + t * 1.1)), d);
   float lace = 0.55 + 0.45 * sin(p.x * 11.0 - t * 0.8) * sin(p.z * 9.0 + t * 0.7);
   return mix(c, w * vec3(1.9, 1.9, 1.8), foam * lace * 0.5 * mix(0.5, 1.0, day));
@@ -479,8 +483,8 @@ export class Town {
       const cv2 = this.cupolas.get(cell);
       if (cv2 !== undefined) cupola = vid.indexOf(cv2);
       if (doorArm >= 0) { const own = pick.canon[doorArm] === 2 ? doorArm : (doorArm + 1) % 4; porch = this.roofs_.roof(vid[own]!).porch && !((work >> own) & 1); }
-      // Tower walls get a stone band at the top of every second floor.
-      const bands = level % 2 === 1 ? vid.reduce((m, v, k) => m | (pick.canon[k] === 2 && this.roofs_.roof(v).kind === 'cone' ? 1 << k : 0), 0) : 0;
+      // Tower walls get a stone band at the top of every second floor, except the top floor: the band is as tall as the wall and would poke through the eave of the roof above it.
+      const bands = level % 2 === 1 ? vid.reduce((m, v, k) => m | (pick.canon[k] === 2 && this.occ.floors(v) > level + 1 && this.roofs_.roof(v).kind === 'cone' ? 1 << k : 0), 0) : 0;
       const towerWalls = vid.reduce((m, v, k) => m | (pick.canon[k] === 2 && this.roofs_.roof(v).kind === 'cone' ? 1 << k : 0), 0);
       if (chimney >= 0 && chimMode === 1) { const pv = this.roofs_.roof(vid[chimney]!).party; chimSide = pv.includes(vid[(chimney + 1) % 4]!) ? 0 : 1; }
       if (chimney >= 0 && chimMode === 2) chimSide = (gable >> chimney) & 1 ? 0 : 1;

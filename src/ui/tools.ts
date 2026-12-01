@@ -1,19 +1,22 @@
 import { PALETTE } from '../config';
 
 export type Tool = 'house' | 'road' | 'shop' | 'river' | 'demolish' | 'tree';
-const TOOLS: { id: Tool; label: string; key: string }[] = [
-  { id: 'house', label: 'House', key: '1' },
-  { id: 'road', label: 'Road', key: '2' },
-  { id: 'shop', label: 'Shop', key: '3' },
-  { id: 'river', label: 'River', key: '4' },
-  { id: 'tree', label: 'Tree', key: '6' },
-  // Demolish stays last, whatever tools are added before it. Keys keep their numbers (Demolish 5, Tree 6) so shortcuts never move.
-  { id: 'demolish', label: '✕ Demolish', key: '5' },
+const BUILD_TOOLS: { id: Tool; label: string }[] = [
+  { id: 'house', label: 'House' },
+  { id: 'road', label: 'Road' },
+  { id: 'shop', label: 'Shop' },
+  { id: 'river', label: 'River' },
+  { id: 'tree', label: 'Tree' },
+];
+/** Build tools take number keys in toolbar order; Demolish is always last and keeps a fixed key (X, or Backspace / Delete) that never moves when tools are added. */
+const TOOLS: { id: Tool; label: string; key: string; alt?: string[] }[] = [
+  ...BUILD_TOOLS.map((t, i) => ({ ...t, key: String(i + 1) })),
+  { id: 'demolish', label: '✕ Demolish', key: 'X', alt: ['Backspace', 'Delete'] },
 ];
 
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 
-/** Small bottom-centre tool switch (House / Road / Shop / River / Tree / Demolish); keys 1 to 6. */
+/** Small bottom-centre tool switch (House / Road / Shop / River / Tree / Demolish); number keys follow toolbar order, X demolishes. */
 export function createToolbar(parent: HTMLElement, onChange: (t: Tool) => void) {
   const bar = document.createElement('div');
   bar.id = 'tools';
@@ -39,7 +42,7 @@ export function createToolbar(parent: HTMLElement, onChange: (t: Tool) => void) 
     bar.appendChild(b);
   }
   window.addEventListener('keydown', (e) => {
-    const t = TOOLS.find((x) => x.key === e.key);
+    const t = TOOLS.find((x) => x.key.toLowerCase() === e.key.toLowerCase() || x.alt?.includes(e.key));
     if (t && !e.metaKey && !e.ctrlKey && !e.altKey) select(t.id);
   });
   parent.appendChild(bar);

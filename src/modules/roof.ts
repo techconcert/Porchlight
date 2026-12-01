@@ -18,6 +18,8 @@ const RM = ROOF_RISE * FLOOR_HEIGHT; // roof rise in metres
 const SHOULDER_H = 0.06; // shoulder step above the roof edge (0.25 P)
 const HALF = QUAD * 0.5; // metres per unit of s or t
 const OV = 0.055 / HALF; // eave overhang in s/t units
+/** Depth of the cone skirt below the eave: small, because the wall top is level with the eave and anything deeper shows the plaster and timber above the roof at the shaft corners. */
+const SKIRT = 0.012;
 const FLARE = 0.015, SAG = 0.012; // metres (gentle: the references flare a little, never a pagoda)
 const COURSES = 9; // shingle courses per quadrant side (course pitch 0.1 m, tiles about 0.14 m wide, like the hero)
 const COLS_F = 0.75; // columns per course relative to the courses
@@ -128,7 +130,7 @@ export function roofSurface(c: States, k: number, gable: number, terr = 0, rise:
     // A hip is a straight-edged pyramid (planar faces, straight hips); everything else a bilinear patch through the corner heights.
     let z: number;
     if (eaveS && eaveT) {
-      if (cone) { const m = Math.max(s, t, (s + t) * 0.7071); z = m <= 1 ? RM * ra * Math.pow(1 - m, 1.35) : -0.05 * clamp((m - 1) / 0.41); } // 8-sided cone; outside the octagon a short skirt drops over the shaft corners (no flat ledge)
+      if (cone) { const m = Math.max(s, t, (s + t) * 0.7071); z = m <= 1 ? RM * ra * Math.pow(1 - m, 1.35) : -SKIRT * clamp((m - 1) / 0.41); } // 8-sided cone; outside the octagon a short skirt drops over the shaft corners (no flat ledge)
       else z = RM * ra * (pf ? G(Math.max(s, t)) : Math.min(1 - s, 1 - t));
     } else if (pf && eaveS !== eaveT) z = eaveT ? RM * G(t) * ((1 - s) * ra + s * fB * rs) : RM * G(s) * ((1 - t) * ra + t * fD * rt);
     else z = RM * ((1 - s) * (1 - t) * ra + s * (1 - t) * fB * rs + s * t * fC * rc + (1 - s) * t * fD * rt);
