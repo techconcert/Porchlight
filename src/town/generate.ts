@@ -1,7 +1,6 @@
 import { LAND, type Grid } from '../grid/grid';
 import type { Occupancy } from '../grid/occupancy';
 import { hash, makeRng } from '../grid/rng';
-import { isFreeMeadow, type Planted } from './props';
 
 /**
  * World generator (issue #31): a seeded random town around what the player built. Everything it places is marked as generated in the occupancy (`Occupancy.isGenerated`),
@@ -13,9 +12,9 @@ import { isFreeMeadow, type Planted } from './props';
  *     generated streets connect to theirs; paths reuse roads and cross generated water on bridges.
  *  3. Blocks: houses and shops on the vertices beside a land road (taller and more shops towards the middle), a second row behind them, so every building has a wall on a sidewalk
  *     for its door; windows, doors and garages follow from the usual rules.
- *  4. Street trees on free meadow beside the streets (gardens come with the homes).
+ *  Trees are not placed here: clusters come from `placeProps`, seeded by the same seed (gardens come with the homes).
  */
-export function generateTown(grid: Grid, occ: Occupancy, nbrs: number[][], planted: Planted, trees: Set<number>, seed: number): void {
+export function generateTown(grid: Grid, occ: Occupancy, nbrs: number[][], seed: number): void {
   const rng = makeRng(seed), P = grid.positions, V = grid.vertexCount;
   const noise = (v: number, salt: number) => hash(v, seed + salt) / 4294967296;
   occ.generating = true;
@@ -93,17 +92,13 @@ export function generateTown(grid: Grid, occ: Occupancy, nbrs: number[][], plant
     if (v !== undefined) { const f = occ.floors(v); while (occ.removeTop(v)); for (let i = 0; i < f; i++) occ.addHouse(v, i === 0); }
   }
 
-  // 4. Street trees.
-  for (const v of order) if (isFreeMeadow(grid, occ, nbrs, v) && !water.has(v) && !planted.has(v) && nbrs[v]!.some((n) => occ.hasRoad(n)) && noise(v, 8) < 0.22) { planted.set(v, (hash(v, 9) % 3) as 0 | 1 | 2); trees.add(v); }
   occ.generating = false;
 }
 
-/** Remove everything the generator placed (stacks, roads, water, its trees) and leave the player's cells alone. */
-export function clearGenerated(grid: Grid, occ: Occupancy, planted: Planted, trees: Set<number>): void {
+/** Remove everything the generator placed (stacks, roads, water) and leave the player's cells alone. */
+export function clearGenerated(grid: Grid, occ: Occupancy): void {
   occ.generating = false;
   for (let v = 0; v < grid.vertexCount; v++) if (occ.isGenerated(v)) while (occ.removeTop(v));
-  for (const v of trees) planted.delete(v);
-  trees.clear();
 }
 
 /** Cheapest path (vertex list, from `from` to the first vertex that satisfies `goal`) with a per-vertex entry cost (Infinity blocks). Array-scan Dijkstra: the grid is small. */

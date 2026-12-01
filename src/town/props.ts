@@ -6,8 +6,6 @@ import { dressCourtyard, findCourtyards } from './courtyards';
 
 /** Share of the remaining free vertices beside a home that get a garden. */
 export const GARDEN_CHANCE = 0.55;
-/** Tree chance on a free vertex: clumps and clearings from a smooth low-frequency field (about a third of free vertices overall). */
-const treeChance = (x: number, y: number) => 0.1 + 0.62 * Math.pow(0.5 + 0.5 * Math.sin(x * 0.42 + 1.3) * Math.sin(y * 0.37 + 0.7), 1.4);
 /** Lamps: at least this far apart along a street (world units, about two quads) and this far from any door or garage. */
 export const LAMP_GAP = 3.4, LAMP_DOOR_GAP = 0.6;
 /** Distance of a lamp from the wall it stands against (inside the sidewalk strip). */
@@ -26,6 +24,73 @@ export interface PropSet { trees: PlacedTree[]; gardens: PlacedGarden[]; lamps: 
 
 const unit = (v: number, salt: number) => hash(v, salt) / 4294967296;
 
+/**
+ * Tree clusters (issue #41). One cluster centre per CLUSTER_CELL square of the map (seeded, most cells have one); each has its own radius, spacing and main species.
+ * Inside a cluster the candidate vertices are thinned by seeded Poisson-disc sampling (dart throwing in hash order, no two trees closer than the cluster's spacing, across
+ * clusters too), the rim is ragged, and size falls from large in the middle to small at the edge. The spots depend only on the grid and the seed, never on what is built,
+ * so building or demolishing nearby only switches the spots it touches (placeProps filters them by the clearance rule below).
+ */
+export const CLUSTER_CELL = 8;
+const CLUSTER_CHANCE = 0.9, CLUSTER_RADIUS = [2.8, 7], CLUSTER_SPACING = [1.5, 3.4];
+export interface TreeSpot { kind: 0 | 1 | 2; size: 0 | 1 | 2; seed: number }
+const spotCache = new WeakMap<Grid, { seed: number; spots: Map<number, TreeSpot> }>();
+
+export function clusterSpots(grid: Grid, nbrs: number[][], seed: number): Map<number, TreeSpot> {
+  const hit = spotCache.get(grid);
+  if (hit && hit.seed === seed) return hit.spots;
+  const P = grid.positions, spots = new Map<number, TreeSpot>(), ok = (v: number) => !grid.boundary[v] && grid.terrain[v] === LAND && nbrs[v]!.every((n) => grid.terrain[n] === LAND);
+  const land: number[] = [];
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (let v = 0; v < grid.vertexCount; v++) if (ok(v)) { land.push(v); x0 = Math.min(x0, P[v * 2]!); x1 = Math.max(x1, P[v * 2]!); y0 = Math.min(y0, P[v * 2 + 1]!); y1 = Math.max(y1, P[v * 2 + 1]!); }
+  const lerp = (r: number[], t: number) => r[0]! + (r[1]! - r[0]!) * t;
+  for (let i = Math.floor(x0 / CLUSTER_CELL); i <= Math.floor(x1 / CLUSTER_CELL); i++) {
+    for (let j = Math.floor(y0 / CLUSTER_CELL); j <= Math.floor(y1 / CLUSTER_CELL); j++) {
+      const h = hash(hash(i + 4096, j + 4096), seed), u = (salt: number) => hash(h, salt) / 4294967296;
+      if (u(1) >= CLUSTER_CHANCE) continue;
+      const cx = (i + 0.15 + 0.7 * u(2)) * CLUSTER_CELL, cy = (j + 0.15 + 0.7 * u(3)) * CLUSTER_CELL;
+      const radius = lerp(CLUSTER_RADIUS, u(4) * u(4)), spacing = lerp(CLUSTER_SPACING, u(5)), main = Math.floor(u(6) * 3) as 0 | 1 | 2;
+      const inside = land.filter((v) => Math.hypot(P[v * 2]! - cx, P[v * 2 + 1]! - cy) < radius && !spots.has(v) && hash(v, h) / 4294967296 < 1 - Math.pow(Math.hypot(P[v * 2]! - cx, P[v * 2 + 1]! - cy) / radius, 3));
+      inside.sort((a, b) => hash(a, h + 7) - hash(b, h + 7));
+      for (const v of inside) {
+        const x = P[v * 2]!, y = P[v * 2 + 1]!;
+        let clear = true;
+        for (const [o] of spots) if (Math.hypot(P[o * 2]! - x, P[o * 2 + 1]! - y) < spacing) { clear = false; break; }
+        if (!clear) continue;
+        const d = Math.hypot(x - cx, y - cy) / radius, r = unit(v, seed + 31), r2 = unit(v, seed + 32);
+        const size = Math.min(2, Math.floor(r2 * 1.2 + (1 - d) * 1.8)) as 0 | 1 | 2;
+        spots.set(v, { kind: r < 0.7 ? main : (Math.floor(r * 10) % 3) as 0 | 1 | 2, size, seed: 1 + Math.floor(unit(v, seed + 33) * 1000) });
+      }
+    }
+  }
+  spotCache.set(grid, { seed, spots });
+  return spots;
+}
+
+/** Clearance rule for a procedural or cluster tree: its vertex is free meadow (so every neighbour is land too, one vertex from the shore) and no neighbour is built on or paved (one vertex from every building, road, sidewalk, river and bridge). */
+export const treeClear = (grid: Grid, occ: Occupancy, nbrs: number[][], v: number) =>
+  isFreeMeadow(grid, occ, nbrs, v) && nbrs[v]!.every((n) => occ.floors(n) === 0 && occ.ground(n) === 0);
+
+/**
+ * The Tree tool's cluster: a click at `v` plants a tree there and a seeded Poisson-disc handful around it (radius 2.2 to 4.4, spacing 1.5 to 2.6, up to 7 trees), only on vertices that
+ * satisfy `treeClear` and are free of other trees and gardens. Returns the extra vertices (not `v`).
+ */
+export function plantCluster(grid: Grid, occ: Occupancy, nbrs: number[][], props: PropSet, v: number): number[] {
+  const P = grid.positions, x = P[v * 2]!, y = P[v * 2 + 1]!, u = (salt: number) => unit(v, 70 + salt);
+  const radius = 2.2 + 2.2 * u(1), spacing = 1.5 + 1.1 * u(2), count = 2 + Math.floor(u(3) * 6);
+  const taken = [{ x, y }, ...props.trees, ...props.gardens.map((g) => ({ x: g.x, y: g.y }))];
+  const out: number[] = [];
+  const cands: number[] = [];
+  for (let c = 0; c < grid.vertexCount; c++) if (c !== v && Math.hypot(P[c * 2]! - x, P[c * 2 + 1]! - y) < radius && treeClear(grid, occ, nbrs, c) && canPlant(grid, occ, nbrs, props, c)) cands.push(c);
+  cands.sort((a, b) => hash(a, v) - hash(b, v));
+  for (const c of cands) {
+    if (out.length >= count) break;
+    const cx = P[c * 2]!, cy = P[c * 2 + 1]!;
+    if (taken.some((t) => Math.hypot(t.x - cx, t.y - cy) < spacing)) continue;
+    out.push(c); taken.push({ x: cx, y: cy });
+  }
+  return out;
+}
+
 /** Tree kinds the player plants (0 round, 1 conifer, 2 blossom), by vertex. */
 export type Planted = Map<number, 0 | 1 | 2>;
 
@@ -43,16 +108,18 @@ export function prunePlanted(planted: Planted, props: PropSet): void {
 }
 
 /**
- * Trees, home gardens and street lamps, a pure function of the town and the player's planted trees (deterministic: every choice is a hash of the vertex ids, so edits elsewhere never move anything).
+ * Trees, home gardens and street lamps, a pure function of the town, the player's planted trees and the map seed (deterministic: every choice is a hash of the vertex ids and the seed, so edits elsewhere never move anything).
+ * Procedural trees come in clusters (`clusterSpots`) and stand only where `treeClear` holds.
  * A tree or garden stands only on a free meadow vertex (no building, road or river) that is not on or beside the island rim; its dual cell holds it clear of every
  * road, sidewalk (the strip lies on the road side of the cell edge), door (doors face sidewalks) and garage apron. Building or paving the vertex removes it.
  * Lamps stand against house walls that face a sidewalk, away from doors and garages.
  */
-export function placeProps(grid: Grid, occ: Occupancy, nbrs: number[][], buildings: Building[], planted: Planted = new Map()): PropSet {
+export function placeProps(grid: Grid, occ: Occupancy, nbrs: number[][], buildings: Building[], planted: Planted = new Map(), seed = 0): PropSet {
   const P = grid.positions, out: PropSet = { trees: [], gardens: [], lamps: [], paths: [], features: [], courtyards: findCourtyards(grid, occ, nbrs) };
   const court = new Set(out.courtyards.flat());
   for (const region of out.courtyards) { const d = dressCourtyard(grid, nbrs, region, planted); out.trees.push(...d.trees); out.gardens.push(...d.gardens); out.paths.push(...d.paths); out.features.push(...d.features); }
   const free = (v: number) => isFreeMeadow(grid, occ, nbrs, v) && !court.has(v);
+  const spots = clusterSpots(grid, nbrs, seed);
   // Homes by ground vertex (a garden belongs to a home).
   const homeAt = new Map<number, Building>();
   for (const b of buildings) if (b.kind === 'home') for (const v of b.vertices) if (occ.floors(v) > 0) homeAt.set(v, b);
@@ -67,13 +134,13 @@ export function placeProps(grid: Grid, occ: Occupancy, nbrs: number[][], buildin
       px += dx / l; py += dy / l; crowd++;
     }
     const plant = planted.get(v);
-    if (plant !== undefined || unit(v, 11) < treeChance(x, y)) {
-      const r = unit(v, 12), r2 = unit(v, 13), r3 = unit(v, 14), r4 = unit(v, 15);
-      const kind = plant ?? (r < 0.5 ? 0 : r < 0.84 ? 1 : 2);
-      let size = r2 < 0.35 ? 0 : r2 < 0.78 ? 1 : 2;
+    const spot = plant === undefined && spots.has(v) && treeClear(grid, occ, nbrs, v) ? spots.get(v) : undefined;
+    if (plant !== undefined || spot) {
+      const r2 = unit(v, 13), r3 = unit(v, 14), r4 = unit(v, 15);
+      let size: number = spot ? spot.size : r2 < 0.35 ? 0 : r2 < 0.78 ? 1 : 2;
       if (crowd >= 3) size = 0; else if (crowd >= 2) size = Math.min(size, 1);
       const a = r3 * Math.PI * 2, j = 0.1;
-      out.trees.push({ v, x: x + Math.cos(a) * j - px * 0.1, y: y + Math.sin(a) * j - py * 0.1, kind, size: size as 0 | 1 | 2, seed: 1 + Math.floor(r4 * 1000) });
+      out.trees.push({ v, x: x + Math.cos(a) * j - px * 0.1, y: y + Math.sin(a) * j - py * 0.1, kind: plant ?? spot!.kind, size: size as 0 | 1 | 2, seed: spot ? spot.seed : 1 + Math.floor(r4 * 1000) });
       continue;
     }
     if (unit(v, 21) >= GARDEN_CHANCE) continue;

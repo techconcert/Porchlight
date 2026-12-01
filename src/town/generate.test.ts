@@ -13,7 +13,7 @@ const interior = Array.from({ length: V }, (_, v) => v).filter((v) => grid.terra
 
 /** A world with a small player build: two houses, a short road, one river tile and a planted tree, all near the middle. */
 function setup(withPlayer = true) {
-  const occ = new Occupancy(grid, MAX_FLOORS), planted: Planted = new Map(), trees = new Set<number>();
+  const occ = new Occupancy(grid, MAX_FLOORS), planted: Planted = new Map();
   const mid = interior.slice().sort((a, b) => Math.hypot(grid.positions[a * 2]!, grid.positions[a * 2 + 1]!) - Math.hypot(grid.positions[b * 2]!, grid.positions[b * 2 + 1]!));
   const c = mid[0]!, ring = nbrs[c]!;
   const player = { road: [c, ring[0]!, ring[1]!], house: [ring[2]!], river: [mid.find((v) => v !== c && !ring.includes(v) && !nbrs[v]!.some((n) => n === c || ring.includes(n)))!], tree: ring[3]! };
@@ -23,11 +23,11 @@ function setup(withPlayer = true) {
     for (const v of player.river) occ.addRiver(v);
     planted.set(player.tree, 1);
   }
-  return { occ, planted, trees, player };
+  return { occ, planted, player };
 }
 const snap = (occ: Occupancy, pick: (v: number) => boolean) => Array.from({ length: V }, (_, v) => v).filter(pick).map((v) => [v, occ.floors(v), occ.hasRoad(v), occ.hasRiver(v), occ.isShopCell(v, 0), occ.isShopCell(v, 1)].join(':')).join(',');
 const all = (occ: Occupancy) => snap(occ, () => true);
-const gen = (w: ReturnType<typeof setup>, seed: number) => generateTown(grid, w.occ, nbrs, w.planted, w.trees, seed);
+const gen = (w: ReturnType<typeof setup>, seed: number) => generateTown(grid, w.occ, nbrs, seed);
 const generated = (occ: Occupancy) => Array.from({ length: V }, (_, v) => v).filter((v) => occ.isGenerated(v));
 
 describe('world generator (#31)', () => {
@@ -36,7 +36,7 @@ describe('world generator (#31)', () => {
     gen(a, 7); gen(b, 7);
     expect(all(a.occ)).toBe(all(b.occ));
     expect([...a.planted]).toEqual([...b.planted]);
-    clearGenerated(grid, b.occ, b.planted, b.trees); gen(b, 8); clearGenerated(grid, b.occ, b.planted, b.trees); gen(b, 7);
+    clearGenerated(grid, b.occ); gen(b, 8); clearGenerated(grid, b.occ); gen(b, 7);
     expect(all(b.occ)).toBe(all(a.occ));
     expect(generated(a.occ).length).toBeGreaterThan(20);
   });
@@ -51,7 +51,7 @@ describe('world generator (#31)', () => {
     expect(pv.every((v) => mine(v))).toBe(true);
     const first = generated(w.occ).join(','), firstWorld = all(w.occ);
     for (const seed of [2, 3]) {
-      clearGenerated(grid, w.occ, w.planted, w.trees);
+      clearGenerated(grid, w.occ);
       expect(all(w.occ)).toBe(before); // exactly the player's world again
       gen(w, seed);
       expect(snap(w.occ, (v) => pv.includes(v))).toBe(pSnap);
@@ -67,7 +67,7 @@ describe('world generator (#31)', () => {
     const v = generated(w.occ).find((u) => w.occ.floors(u) > 0)!, floors = w.occ.floors(v);
     expect(w.occ.addHouse(v)).toBe(true);
     expect(w.occ.isGenerated(v)).toBe(false);
-    clearGenerated(grid, w.occ, w.planted, w.trees);
+    clearGenerated(grid, w.occ);
     expect(w.occ.floors(v)).toBe(floors + 1);
     gen(w, 5);
     expect(w.occ.floors(v)).toBe(floors + 1);

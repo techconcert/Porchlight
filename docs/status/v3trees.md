@@ -1,0 +1,5 @@
+- 17:37 start #41: design = static seeded Poisson-disc cluster spots (props.ts), occupancy-filtered with 1-vertex clearance; Tree tool plants a cluster. Next: implement, then unit tests (about 1-2 min).
+- 17:38 running props tests (about 30-60 s: 20 grid builds).
+- 17:40 251 tests green, tsc clean. Running e2e/v3-trees.mjs (shots + perf, about 3 min, software GL), then same perf on a scratch worktree of HEAD for the baseline (about 2 min).
+- 17:43 tuned CLUSTER_CELL 8 (145 trees vs 282 before, calls 57/66 vs 58/68, tris far 105k vs 120k, street 260k vs 302k). Running final full suite (about 80 s), then commit. NOTE: the coast agent's commit 7aed04d swept in my src/main.ts edits.
+- 17:49 committing. Remaining failures (shore.test.ts, stiltsea.test.ts) are the other agent's in-progress stilts work.
