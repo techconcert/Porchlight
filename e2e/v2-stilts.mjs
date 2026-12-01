@@ -33,10 +33,12 @@ const info = await page.evaluate(() => {
   return { A: A.map(P), b: P(b), a: P(pair[0]), c: P(pair[1]), t: P(t), u: P(u) };
 });
 await wait(1500);
-const cam = async (name, c, off, h = 0.9) => { await view([c[0] + off[0], off[1], c[1] + off[2]], [c[0], h, c[1]]); await wait(800); await page.evaluate(() => window.porchlight.town.flush()); await wait(300); await page.screenshot({ path: `docs/qa/v2-stilts-${name}${tag}.png` }); };
+const cam = async (name, c, off, h = 0.9) => { await view([c[0] + off[0], off[1], c[1] + off[2]], [c[0], h, c[1]]); await wait(800); await page.evaluate(() => { const { props, town } = window.porchlight; props.set({ trees: [], gardens: [], lamps: [], paths: [], features: [], courtyards: [] }); town.flush(); }); await wait(300); await page.screenshot({ path: `docs/qa/v2-stilts-${name}${tag}.png` }); };
 const mean = (ps) => [ps.reduce((a, p) => a + p[0], 0) / ps.length, ps.reduce((a, p) => a + p[1], 0) / ps.length];
 await cam('house', mean(info.A), [0, 2.2, 6.5]);
 await cam('house-low', mean(info.A), [-4, 0.5, 4.5], 0.9);
+await cam('house-wide', mean(info.A), [0, 6, 13], 0.5);
+await cam('house-far', mean(info.A), [0, 12, 30], 0.5);
 await cam('bridge', info.b, [0, 1.2, 7], 1.1);
 // The terrace: camera on the deck side, above it, looking down at the foot of the tall wall.
 const tc = [(info.t[0] + info.u[0]) / 2, (info.t[1] + info.u[1]) / 2], dx = info.u[0] - info.t[0], dz = info.u[1] - info.t[1], dl = Math.hypot(dx, dz);

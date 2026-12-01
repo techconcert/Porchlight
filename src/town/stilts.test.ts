@@ -37,13 +37,13 @@ describe('stilts (#30): gaps in a stack', () => {
   });
 
   it('support geometry: posts, soffit and beams exist in a gap cell and carry no floor above the top', () => {
-    const t = stiltTemplate(15, 15, [2, 2, 2, 2], { ground: false, lod: false, mid: false, edges: 15 });
+    const t = stiltTemplate(1, 1, [2, 0, 0, 0], [0, 0, 0, 0], { ground: false, lod: false, mid: false });
     expect(t.slot.length).toBeGreaterThan(40);
     let zmax = 0, down = 0;
     for (let i = 0; i < t.pos.length; i += 9) { zmax = Math.max(zmax, t.pos[i + 2]!, t.pos[i + 5]!, t.pos[i + 8]!); if (t.pos[i + 2] === t.pos[i + 5] && t.pos[i + 2] === t.pos[i + 8] && t.pos[i + 2]! > 0.9) down++; }
     expect(zmax).toBeLessThanOrEqual(1.001);
     expect(down).toBeGreaterThan(0); // soffit triangles at the floor line
-    const none = stiltTemplate(0, 0, [0, 0, 0, 0], { ground: false, lod: false, mid: false, edges: 0 });
+    const none = stiltTemplate(0, 0, [0, 0, 0, 0], [0, 0, 0, 0], { ground: false, lod: false, mid: false });
     expect(none.slot.length).toBe(0);
   });
 

@@ -523,18 +523,12 @@ export class Town {
     let open = 0, above = 0;
     vid.forEach((v, k) => { if (this.occ.isGap(v, level)) { open |= 1 << k; if (this.occ.solid(v, level + 1)) above |= 1 << k; } });
     if (!open) return false;
-    // Beams: on each edge between two supported open corners, or a supported open corner and a solid neighbour (hung on its wall); drawn by the lower quad of the two that share the edge.
-    let edges = 0;
-    for (let i = 0; i < 4; i++) {
-      const a = vid[i]!, b = vid[(i + 1) % 4]!, oa = (above >> i) & 1, ob = (above >> ((i + 1) % 4)) & 1;
-      if (!((oa && ob) || (oa && this.occ.solid(b, level)) || (ob && this.occ.solid(a, level)))) continue;
-      const other = this.grid.vertexQuads[a]!.find((x) => x !== q && this.grid.vertexQuads[b]!.includes(x));
-      if (other === undefined || q < other) edges |= 1 << i;
-    }
-    const up = this.states(q, slot + 1), ground = level === 0;
-    const key = `s${open}:${above}:${edges}:${up.join('')}:${ground ? 1 : 0}:${tier}`;
+    // The floor above as the gap carries it: open corners count as floor, so the outline (where the posts and girders go) is known on every level of a tall gap.
+    const low = this.states(q, slot), ground = level === 0;
+    const up = this.states(q, slot + 1).map((x, k) => (((open >> k) & 1) ? 2 : x)) as unknown as States;
+    const key = `s${open}:${above}:${low.join('')}:${up.join('')}:${ground ? 1 : 0}:${tier}`;
     const pick: Pick = { kind: 0, perm: [0, 1, 2, 3], mirror: false, canon: up };
-    return this.place(key, () => stiltTemplate(open, above, up, { ground, lod: tier === 2, mid: tier === 1, edges }), q, slot, pick, vid, g);
+    return this.place(key, () => stiltTemplate(open, above, up, low, { ground, lod: tier === 2, mid: tier === 1 }), q, slot, pick, vid, g);
   }
 
   /** Map the template of `key` (built by `make` the first time) onto quad q at `slot`; the corners of the template sit on quad vertices vid[pick.perm]. */
