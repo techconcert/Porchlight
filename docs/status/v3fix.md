@@ -1,0 +1,2 @@
+- 15:06 v3fix started: reading pick code for #43, then #42
+- 15:10 #43 cause: pick only returned the vertex, build always went on top (addHouse) and hover showed the top floor; no way to target a gap level. Fix: levelOfHit + Occupancy.fillGap, main refills picked gap. tests 231 green. Committing. Next #42.

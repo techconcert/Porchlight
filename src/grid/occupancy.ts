@@ -118,6 +118,15 @@ export class Occupancy {
     return true;
   }
 
+  /** Rebuild a demolished storey in the middle of a stack (the stilts and deck under it go). `shop` makes just this floor a shop. Returns false if level is not a gap. */
+  fillGap(v: number, level: number, shop = false): boolean {
+    if (!this.isGap(v, level)) return false;
+    this.gap_[v]! &= ~(1 << level);
+    if (shop) this.shop_[v]! |= 1 << level;
+    this.mark(v);
+    return true;
+  }
+
   /** Would adding `kind` at v succeed? (The hover glow shows only for edits that can happen.) */
   canAdd(v: number, kind: 'house' | 'road' | 'river'): boolean {
     if (!this.buildable(v)) return false;

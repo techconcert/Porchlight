@@ -1,7 +1,7 @@
 import { Raycaster, Vector2, Vector3 } from 'three';
 import { buildGrid, locateQuad, quadParams, vertexNeighbors } from './grid/grid';
 import { createWorld } from './world';
-import { vertexOfHit } from './grid/pick';
+import { levelOfHit, vertexOfHit } from './grid/pick';
 import { createScene } from './render/scene';
 import { attachPointer } from './input/pointer';
 import { createGenerateButton, createResetButton, createToolbar } from './ui/tools';
@@ -98,6 +98,9 @@ const nudge = new Vector3();
 
 /** Height of the last ray hit: Demolish and the right-click remove the storey at this height (see `storey`). */
 let pickedY = 0;
+/** Level of the last ray hit (see `levelOfHit`): a build there refills a demolished storey (a gap) instead of adding on top. */
+let pickedLevel = 0;
+const gapPicked = (v: number) => (w.occ.isGap(v, pickedLevel) ? pickedLevel : -1);
 /** Storey of vertex v under the cursor: the occupied level at the picked height (a gap resolves to the floor above it, the roof to the top floor). */
 const storey = (v: number) => w.occ.storeyAt(v, Math.floor(pickedY / FLOOR_HEIGHT));
 
@@ -110,6 +113,7 @@ function pick(clientX: number, clientY: number): number {
   const hit = ray.intersectObjects([view.ground, w.town.group], true)[0];
   if (!hit) return -1;
   pickedY = hit.point.y;
+  pickedLevel = levelOfHit(hit.point.y, hit.face ? hit.face.normal.y : 1);
   const building = hit.object !== view.ground && !!hit.face && (hit.face.normal.y < 0.9 || hit.point.y > 0.3);
   const p = building ? nudge.copy(hit.face!.normal).multiplyScalar(-0.05).add(hit.point) : hit.point;
   const v = vertexOfHit(grid, occ, p.x, -p.z, hit.point.y, building);
@@ -121,6 +125,8 @@ function refreshHover() {
   view.setHoverColor(toolbar.tool === 'demolish');
   if (hovered < 0) return view.setHover(-1, 0);
   const f = occ.floors(hovered);
+  const gap = toolbar.tool === 'house' || toolbar.tool === 'shop' ? gapPicked(hovered) : -1;
+  if (gap >= 0) return view.setHover(hovered, gap * FLOOR_HEIGHT, (gap + 1) * FLOOR_HEIGHT); // refills the gap under the cursor
   // Build tools glow only where the edit can happen (no glow above a house at the floor cap, on water or on a built road); Demolish shows exactly what will go (top floor, or the road / river tile).
   if (toolbar.tool === 'paint') return view.setHover(f > 0 ? hovered : -1, 0, f * FLOOR_HEIGHT); // the whole stack glows: paint takes the building
   if (toolbar.tool === 'tree') return view.setHover(treeAt(hovered) ? hovered : -1, 0, 0.12); // warm where a tree can go, nothing where it cannot
@@ -145,6 +151,12 @@ const remove = (v: number) => {
 
 /** A new floor takes the colour selected in the picker (Auto = district palette). */
 const addFloor = (v: number, shop: boolean) => {
+  const gap = gapPicked(v);
+  if (gap >= 0) {
+    const ok = w.occ.fillGap(v, gap, shop);
+    if (ok) w.occ.setPaint(v, gap, colours.family);
+    return ok;
+  }
   const ok = w.occ.addHouse(v, shop);
   if (ok) w.occ.setPaint(v, w.occ.floors(v) - 1, colours.family);
   return ok;

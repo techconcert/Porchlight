@@ -23,3 +23,12 @@ export function vertexOfHit(g: Grid, occ: Occupancy, x: number, y: number, h: nu
   }
   return locateVertex(g, x, y);
 }
+
+/**
+ * Storey level a ray hit sits in. A surface facing up at a floor line (a terrace deck, the ground) belongs to the level above it,
+ * one facing down (a soffit) to the level below, so the exposed ground or deck under a stilted gap picks that gap.
+ */
+export function levelOfHit(y: number, normalY: number): number {
+  const eps = 0.02 * Math.sign(normalY) * (Math.abs(normalY) > 0.5 ? 1 : 0);
+  return Math.max(0, Math.floor(y / FLOOR_HEIGHT + eps));
+}
