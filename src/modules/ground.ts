@@ -1,4 +1,4 @@
-import { DECK_H, LAND_BED, WATER_Y } from '../config';
+import { DECK_H, WATER_Y } from '../config';
 import { mid, P, SLOT, type Tris, type V3 } from './kit';
 import type { States } from './select';
 
@@ -114,51 +114,5 @@ export function waterLayer(T: Tris, s: States): void {
       T.tri(pt(0, 0, 0), p(arc[ARC_N]!, 0), pt(0, 1, 0), SLOT.MEADOW, UP);
       wall(arc, (i) => vec((arc[i]![0] + arc[i + 1]![0]) / 2 - c, (arc[i]![1] + arc[i + 1]![1]) / 2 - c), ([u, t]) => [c + (u - c) * (1 + LEDGE_W / fl), c + (t - c) * (1 + LEDGE_W / fl)]);
     } else square(0, SLOT.MEADOW);
-  }
-}
-
-/** The bottom of the thin skirt that closes the meadow edge at the shore: just under the land bed (the seabed mesh runs at LAND_BED under the land and lifts the beach into the sea). */
-const COAST_Z = LAND_BED - 0.012;
-/**
- * Coast cells (v3 #34): a ground cell with at least one sea corner draws its own meadow, because the scene's plinth is cut out under it (the sea, the beach and the seabed are global meshes).
- * Per corner quadrant, the same shapes as `waterLayer`'s water: a sea corner whose two neighbours are land is a quarter disc of sea (round bay), with the meadow around it; a land corner whose
- * two neighbours and opposite corner are all sea is a rounded tip (fillet arc); every other land corner is a square of meadow ending in a straight shore along the arm that faces the sea.
- * Road corners are drawn by the road layer (their kerb drops to the ground at the shore). The meadow edge gets a thin skirt, so the island has an edge and not a paper-thin rim.
- * No shape here has a sharp convex corner: shores are the straight arms, arcs of radius 1 (a bay) or `COAST_FILLET` (a tip).
- */
-export const COAST_FILLET = 0.7;
-export function coastLayer(T: Tris, s: States): void {
-  if (!s.some(isSea) || s.every(isSea) || s.some(isRiver)) return;
-  for (let k = 0; k < 4; k++) {
-    const A = P[k]!, Ma = mid(k), Mb = mid((k + 3) % 4);
-    const du = [Ma[0] - A[0], Ma[1] - A[1]], dt = [Mb[0] - A[0], Mb[1] - A[1]];
-    const pt = (u: number, t: number, z: number): V3 => [A[0] + u * du[0]! + t * dt[0]!, A[1] + u * du[1]! + t * dt[1]!, z];
-    const vec = (u: number, t: number): V3 => [u * du[0]! + t * dt[0]!, u * du[1]! + t * dt[1]!, 0];
-    const seaA = isSea(s[(k + 1) % 4]!), seaB = isSea(s[(k + 3) % 4]!), seaD = isSea(s[(k + 2) % 4]!);
-    const skirt = (path: [number, number][], toward: (i: number) => V3) => {
-      for (let i = 0; i + 1 < path.length; i++) T.face([pt(path[i]![0], path[i]![1], 0), pt(path[i + 1]![0], path[i + 1]![1], 0), pt(path[i + 1]![0], path[i + 1]![1], COAST_Z), pt(path[i]![0], path[i]![1], COAST_Z)], SLOT.MEADOW, toward(i), [1, 1, 0.75, 0.75]);
-    };
-    const arcPts = (cu: number, ct: number, r: number, a0: number, a1: number) => Array.from({ length: ARC_N + 1 }, (_, i) => { const a = a0 + ((a1 - a0) * i) / ARC_N; return [cu + r * Math.cos(a), ct + r * Math.sin(a)] as [number, number]; });
-    if (isSea(s[k]!)) {
-      if (seaA || seaB) continue; // open water: nothing here
-      const arc = arcPts(0, 0, 1, 0, Math.PI / 2);
-      for (let i = 0; i < ARC_N; i++) T.tri(pt(1, 1, 0), pt(arc[i]![0], arc[i]![1], 0), pt(arc[i + 1]![0], arc[i + 1]![1], 0), SLOT.MEADOW, UP);
-      skirt(arc, (i) => vec(-(arc[i]![0] + arc[i + 1]![0]) / 2, -(arc[i]![1] + arc[i + 1]![1]) / 2));
-      continue;
-    }
-    if (isRoad(s[k]!)) continue; // the road layer lays its asphalt over the whole quadrant
-    if (seaA && seaB && seaD) {
-      const fl = COAST_FILLET, c = 1 - fl, arc = arcPts(c, c, fl, 0, Math.PI / 2);
-      T.tri(pt(0, 0, 0), pt(1, 0, 0), pt(arc[0]![0], arc[0]![1], 0), SLOT.MEADOW, UP);
-      for (let i = 0; i < ARC_N; i++) T.tri(pt(0, 0, 0), pt(arc[i]![0], arc[i]![1], 0), pt(arc[i + 1]![0], arc[i + 1]![1], 0), SLOT.MEADOW, UP);
-      T.tri(pt(0, 0, 0), pt(arc[ARC_N]![0], arc[ARC_N]![1], 0), pt(0, 1, 0), SLOT.MEADOW, UP);
-      skirt([[1, 0], ...arc.slice(0, 1)], () => vec(1, 0));
-      skirt(arc, (i) => vec((arc[i]![0] + arc[i + 1]![0]) / 2 - c, (arc[i]![1] + arc[i + 1]![1]) / 2 - c));
-      skirt([arc[ARC_N]!, [0, 1]], () => vec(0, 1));
-      continue;
-    }
-    T.face([pt(0, 0, 0), pt(1, 0, 0), pt(1, 1, 0), pt(0, 1, 0)], SLOT.MEADOW, UP);
-    if (seaA) skirt([[1, 0], [1, 1]], () => vec(1, 0)); // the shore runs along u = 1 (edge midpoint to cell centre)
-    if (seaB) skirt([[0, 1], [1, 1]], () => vec(0, 1));
   }
 }

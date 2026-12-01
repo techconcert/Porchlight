@@ -50,14 +50,14 @@ export const RELAX_ITERATIONS = 200;
 /**
  * v3 coastline (docs/specs/v3-infinity-island.md 1 and 2). LEGACY_RIM: the largest radius of the v2 round island (hex radius 7 pulled toward a circle by 0.85), the land never gets smaller than this disc.
  * SHALLOW_QUADS: width of the buildable shallows in quads. BUILD_DEPTH: seabed depth below the sea at the limit of the shallows (houses, piers, stilts); ROAD_DEPTH: causeways (v3 #37).
- * LAND_BED: seabed height under land (just below the meadow); BEACH_DROP: how far the beach falls from there to the waterline and a little beyond.
+ * LAND_BED: seabed height at the land edge (the terrain mesh is the meadow there: same height, same colour, so the cells' raw outline never shows); BEACH_DROP: how far the beach falls from there to the waterline and a little beyond.
  */
 export const LEGACY_RIM = 7 * LATTICE_EDGE * (0.15 + 0.85 * Math.sqrt(3) / 2);
 export const SHALLOW_QUADS = 3;
 export const BUILD_DEPTH = 0.8;
 export const ROAD_DEPTH = 0.4;
-export const LAND_BED = -0.02;
-export const BEACH_DROP = 0.14;
+export const LAND_BED = 0;
+export const BEACH_DROP = 0.2;
 
 /** World height of one floor (2.6 P: the 1.9 P door is most of a storey, chunky). */
 export const FLOOR_HEIGHT = 2.6 * P;
@@ -228,5 +228,5 @@ export const SKY_KEYS: SkyKey[] = [
   { h: 24, ...NIGHT },
 ];
 
-/** Ground: saturated grass (icon: #7DBE4E to #5FA03C), darker edge, soil and earth cross-section on the island rim. */
-export const GROUND = { grass: 0x7ac04a, warm: 0x92cc50, cool: 0x62ae40, edge: 0x4c9a33, gridLine: 0x5a9a36, soil: [0x8a5a3c, 0x6b4430, 0x4a2f22, 0x33211a] as const, oceanY: -0.8 };
+/** Ground: saturated grass (icon: #7DBE4E to #5FA03C) and the faint grid line colour. The island edge is beach and seabed now (render/sea.ts), no soil rim. */
+export const GROUND = { grass: 0x7ac04a, warm: 0x92cc50, cool: 0x62ae40, gridLine: 0x5a9a36 };

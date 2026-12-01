@@ -1,4 +1,4 @@
-import { BUILD_DEPTH, LATTICE_EDGE, QUAD, SHALLOW_QUADS } from '../config';
+import { BUILD_DEPTH, LATTICE_EDGE, LEGACY_RIM, QUAD, SHALLOW_QUADS } from '../config';
 import { makeRng } from './rng';
 import { makeSeabed, depthAt, type Seabed } from './seabed';
 import { makeShore } from './shore';
@@ -191,7 +191,17 @@ export function buildGrid(opts: GridOptions): Grid {
   // Terrain: land where the coastline field is negative, then the seabed from the land outline, then shallows by depth.
   const land = new Uint8Array(vertexCount), terrain = new Uint8Array(vertexCount), bed = new Float32Array(vertexCount);
   for (let v = 0; v < vertexCount; v++) land[v] = shore(positions[v * 2]!, positions[v * 2 + 1]!) < 0 ? 1 : 0;
-  const seabed = makeSeabed(grid, land);
+  openLand(grid, land);
+  // Land follows the smooth land edge: a water vertex that the smooth edge swallows (the middle of a small bay) is land too. Land only ever grows, so this settles in a few passes.
+  // Land follows the smooth land edge: a water vertex that the smooth edge swallows (the middle of a small bay, a vertex a spit's neck leaves nothing round) is land too. Land only
+  // grows; the mask was closed above, so this is rare and settles in a pass or two.
+  let seabed = makeSeabed(grid, land);
+  for (let round = 0; round < 8; round++) {
+    let grew = false;
+    for (let v = 0; v < vertexCount; v++) if (!land[v] && !boundary[v] && seabed.dist(positions[v * 2]!, positions[v * 2 + 1]!) < 0) { land[v] = 1; grew = true; }
+    if (!grew) break;
+    seabed = makeSeabed(grid, land);
+  }
   for (let v = 0; v < vertexCount; v++) {
     const s = land[v] ? -1 : seabed.dist(positions[v * 2]!, positions[v * 2 + 1]!);
     bed[v] = seabed.height(positions[v * 2]!, positions[v * 2 + 1]!);
@@ -344,6 +354,34 @@ export function vertexNeighbors(g: Grid): number[][] {
 /** Quads that contain both vertices of the edge a-b (two for an interior edge). */
 export function edgeQuads(g: Grid, a: number, b: number): number[] {
   return g.vertexQuads[a]!.filter((q) => [0, 1, 2, 3].some((k) => g.quads[q * 4 + k] === b));
+}
+
+/**
+ * Clean the land set: a morphological opening over the vertices that share a quad (erode one ring, grow it back inside the old land), so every land feature is at least three vertices (about
+ * two quads) wide: no narrow necks, spikes, one-vertex slivers or lone trees' worth of land; then a closing that fills bays and inlets narrower than that. The v2 disc stays land whatever the opening says, and only the largest connected piece is kept.
+ */
+function openLand(g: Grid, land: Uint8Array): void {
+  const near = (v: number) => g.vertexQuads[v]!.flatMap((q) => [0, 1, 2, 3].map((k) => g.quads[q * 4 + k]!));
+  const kept = new Uint8Array(g.vertexCount);
+  for (let v = 0; v < g.vertexCount; v++) if (land[v] && near(v).every((u) => land[u])) kept[v] = 1;
+  const opened = new Uint8Array(g.vertexCount);
+  for (let v = 0; v < g.vertexCount; v++) if (land[v] && (kept[v] || near(v).some((u) => kept[u]))) opened[v] = 1;
+  for (let v = 0; v < g.vertexCount; v++) if (Math.hypot(g.positions[v * 2]!, g.positions[v * 2 + 1]!) < LEGACY_RIM) opened[v] = 1;
+  // Closing: fill the bays and inlets narrower than two vertices (grow the land one ring, shrink it back), so the smooth edge never has to swallow the water in a notch.
+  const grown = new Uint8Array(g.vertexCount);
+  for (let v = 0; v < g.vertexCount; v++) if (opened[v] || near(v).some((u) => opened[u])) grown[v] = 1;
+  for (let v = 0; v < g.vertexCount; v++) if (grown[v] && !g.boundary[v] && near(v).every((u) => grown[u])) opened[v] = 1;
+  // Largest piece (connected through shared quads).
+  const comp = new Int32Array(g.vertexCount).fill(-1);
+  let best = -1, bestN = 0, nc = 0;
+  for (let s = 0; s < g.vertexCount; s++) {
+    if (!opened[s] || comp[s]! >= 0) continue;
+    let n = 0; const stack = [s]; comp[s] = nc;
+    while (stack.length) { const v = stack.pop()!; n++; for (const u of near(v)) if (opened[u] && comp[u]! < 0) { comp[u] = nc; stack.push(u); } }
+    if (n > bestN) { bestN = n; best = nc; }
+    nc++;
+  }
+  for (let v = 0; v < g.vertexCount; v++) land[v] = opened[v] && comp[v] === best ? 1 : 0;
 }
 
 /**

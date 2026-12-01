@@ -132,7 +132,9 @@ const rows: Fill = (grid, occ, nbrs) => {
     n++;
   }
 };
-const mixed: Fill = (grid, occ) => { for (let v = 0; v < grid.vertexCount; v++) if (v % 3 !== 1 && v < 700) occ.addHouse(v); for (let v = 0; v < 700; v += 7) occ.addHouse(v); };
+/** A dense mixed town inside the old island's radius (the vertex ids are no longer the old grid's, so the region is by position). */
+const mixed: Fill = (grid, occ) => { const P = (grid as unknown as { positions: Float32Array }).positions; for (let v = 0; v < grid.vertexCount; v++) if (Math.hypot(P[v * 2]!, P[v * 2 + 1]!) < MIXED_R && v % 3 !== 1) occ.addHouse(v); for (let v = 0; v < grid.vertexCount; v += 7) if (Math.hypot(P[v * 2]!, P[v * 2 + 1]!) < MIXED_R) occ.addHouse(v); };
+const MIXED_R = 24;
 
 describe('roofs: no cracks between neighbouring roofs', () => {
   for (const [name, fill] of [['courtyards', courtyards], ['rows', rows], ['hubs', hubs], ['mixed town', mixed]] as const) for (const tier of [0, 1, 2]) {

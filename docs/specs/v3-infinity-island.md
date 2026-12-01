@@ -188,3 +188,11 @@ E2E (playwright-core scripts in `e2e/`, outputs `docs/qa/v3-*.png`, following `e
 5. **Mobile:** the proposed targets are accepted (100 calls, 150k triangles, fewer boats and islands).
 
 Status: approved by the user; implementation starts with #34.
+
+## 11. Implementation notes for #34 (deviations from sections 1 to 7, with the reason)
+
+- **Land margin:** the land is the v2 disc plus one quad (`LAND_RIM` in grid/shore.ts), not one lattice edge: the v2 vertex count is still reached on every seed (tested) at fewer quads.
+- **Round, smooth coast (user rule, 2026-12-01):** the land set is opened and closed (no neck, spike or sliver under three vertices wide), and the shore is one smooth signed distance (grid/seabed.ts: distance to the union of the land vertices' dual cells, rasterised, blurred near and far, pushed seaward by `SHORE_OFFSET`), tested for coverage of every dual cell and for a bounded turning angle on four contours. The visible land edge, beach and waterline are drawn per pixel from that field by a flat shore plane (render/sea.ts), so no mesh facet or cell outline shows. This replaces the "coast cells draw their own meadow" idea: `Town` draws no ground in the sea; the plinth is cut out under every quad with a water vertex and the shore plane is the meadow there.
+- **Ground alphabet** is base 6 (SEA only); the rest of the base-9 alphabet arrives with #35 to #37.
+- **Buildable** is land only until stilts and piers exist; a spit tip (the only land corner of a quad) and a vertex beside water are not buildable for river/tip reasons (Occupancy).
+- **Cost measured** (software GL, dense town, seed 1): the sea, seabed and shore plane add 3 calls and about 15k triangles, ~0 ms; the rest of the growth against the v2 baseline is the bigger island under a town that fills every vertex.

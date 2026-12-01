@@ -5,13 +5,13 @@ import { buildingTemplate, groundTemplate, SLOT, type Template } from '../module
 import { pickGround, pickModule, type Pick, type States } from '../modules/select';
 import { ownsOutline, stiltTemplate } from '../modules/stilts';
 import { hash } from '../grid/rng';
-import { vertexNeighbors } from '../grid/grid';
+import { LAND, vertexNeighbors } from '../grid/grid';
 import { deriveBuildings, facesBuilding, type Building } from '../town/buildings';
 import { CHIMNEY_GABLE_CHANCE, CHIMNEY_HIP_CHANCE, CHUNK_SIZE, FLOOR_HEIGHT, PALETTE, QUAD, ROOF_COLOURS, TIERS, TIER_MODE, WALL_FAMILIES } from '../config';
 import { assignTiers, NearMesh, QATTRS, vertsOf, type QGeo } from './tiers';
 import { assignColours, type BuildingInfo, type Colours } from '../town/palette';
 import { districtOf, shingleOfDistrict } from '../town/district';
-import { meadowColor, rimTone } from './meadow';
+import { meadowColor } from './meadow';
 import { angularRing, makeRoofs, type Roofs } from '../town/roofs';
 import { bendField } from './bend';
 
@@ -211,6 +211,8 @@ export class Town {
     this.unit = new Int32Array(grid.vertexCount * occ.maxFloors).fill(-1);
     this.comp = new Int32Array(grid.vertexCount).fill(-1);
     this.initTiers();
+    // The scene cuts the plinth out under every quad with a water vertex and the terrain mesh (render/sea.ts) is the meadow there; the town reports those holes from its first build, not only after an edit nearby.
+    for (let q = 0; q < grid.quadCount; q++) if ([0, 1, 2, 3].some((k) => grid.terrain[grid.quads[q * 4 + k]!] !== LAND)) this.qDirty.add(q);
   }
 
   /** Roof plan (kinds, terraces) for tests and the browser scripts. */
@@ -575,7 +577,7 @@ export class Town {
     const mean = (Math.hypot(gx[1]! - gx[0]!, gy[1]! - gy[0]!) + Math.hypot(gx[2]! - gx[1]!, gy[2]! - gy[1]!) + Math.hypot(gx[3]! - gx[2]!, gy[3]! - gy[2]!) + Math.hypot(gx[0]! - gx[3]!, gy[0]! - gy[3]!)) / 4;
     const twisted = Math.hypot(gx[0]! - gx[1]! + gx[2]! - gx[3]!, gy[0]! - gy[1]! + gy[2]! - gy[3]!) > TWIST_LIMIT * mean;
     // Meadow tops in water cells blend the plinth's per-corner colours (the scene's plinth is cut out under them).
-    const corner = tpl.slot.includes(SLOT.MEADOW) ? vid.map((v, k) => this.plinthColor(v, gx[k]!, -gy[k]!)) : null;
+    const corner = tpl.slot.includes(SLOT.MEADOW) ? vid.map((_v, k) => this.plinthColor(gx[k]!, -gy[k]!)) : null;
     const mc = [0, 0, 0, 0, 0, 0, 0, 0, 0], sn = [0, 0, 0, 0, 0, 0, 0, 0, 0], tn = tpl.nrm, tf = tpl.fade, QM = 1 / QUAD, smc = [0, 0, 0];
     const t = tpl.pos, w = [0, 0, 0, 0], p = new Array<number>(9), zs = [0, 0, 0];
     for (let i = 0; i < tpl.slot.length; i++) {
@@ -656,11 +658,9 @@ export class Town {
     return true;
   }
 
-  /** Plinth colour of grid vertex v at world (x, z): meadow, blended toward sand on the outer rim. */
-  private plinthColor(v: number, x: number, z: number): number[] {
-    const c = meadowColor(x, z);
-    if (this.grid.boundary[v]) rimTone(c);
-    return c.toArray();
+  /** Meadow colour at world (x, z), as the plinth draws it. */
+  private plinthColor(x: number, z: number): number[] {
+    return meadowColor(x, z).toArray();
   }
 
   private toMesh(g: Geo, ox = 0, oy = 0, oz = 0): Mesh | null {

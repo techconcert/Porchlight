@@ -64,9 +64,9 @@ const colours = createColourPicker(document.body);
 const toolbar = createToolbar(document.body, (t) => { colours.show(t === 'house' || t === 'shop' || t === 'paint'); refreshHover(); });
 
 /** Clear the whole town: dispose the old world, build a fresh grid with a new seed, reset the clock and overlays. */
-function resetMap() {
+function resetMap(seed?: number) {
   w.dispose();
-  w = createWorld(view.scene, 1 + Math.floor(Math.random() * 0x7fffffff), START_HOUR, undefined, (q, on) => view.setHole(q, on));
+  w = createWorld(view.scene, typeof seed === 'number' ? seed : 1 + Math.floor(Math.random() * 0x7fffffff), START_HOUR, undefined, (q, on) => view.setHole(q, on));
   view.setGrid(w.grid);
   nbrs = vertexNeighbors(w.grid);
   nextTree = 0;
@@ -110,11 +110,11 @@ function pick(clientX: number, clientY: number): number {
   ndc.set(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
   ray.setFromCamera(ndc, view.camera);
   const { grid, occ } = w;
-  const hit = ray.intersectObjects([view.ground, w.town.group], true)[0];
+  const hit = ray.intersectObjects([view.ground, view.sea.shore, w.town.group], true)[0];
   if (!hit) return -1;
   pickedY = hit.point.y;
   pickedLevel = levelOfHit(hit.point.y, hit.face ? hit.face.normal.y : 1);
-  const building = hit.object !== view.ground && !!hit.face && (hit.face.normal.y < 0.9 || hit.point.y > 0.3);
+  const building = hit.object !== view.ground && hit.object !== view.sea.shore && !!hit.face && (hit.face.normal.y < 0.9 || hit.point.y > 0.3);
   const p = building ? nudge.copy(hit.face!.normal).multiplyScalar(-0.05).add(hit.point) : hit.point;
   const v = vertexOfHit(grid, occ, p.x, -p.z, hit.point.y, building);
   return v >= 0 && occ.buildable(v) ? v : -1;
@@ -193,6 +193,7 @@ view.renderer.setAnimationLoop((now) => {
   w.town.setNight(light.home, light.shop);
   w.town.setWater(light.water);
   props.setWater(light.water, now / 1000);
+  view.sea.update(light.water, now / 1000);
   refreshClock();
   view.controls.update();
   view.followCamera();

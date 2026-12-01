@@ -4,20 +4,22 @@ import {
   PerspectiveCamera, Scene, SphereGeometry, Vector3, WebGLRenderer, MOUSE, TOUCH,
 } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import type { Grid } from '../grid/grid';
-import { GRID_RADIUS, GROUND, LATTICE_EDGE, PALETTE } from '../config';
-import { meadowColor, rimTone } from './meadow';
+import { LAND, type Grid } from '../grid/grid';
+import { GROUND, PALETTE } from '../config';
+import { meadowColor } from './meadow';
+import { createSea } from './sea';
 import { daylight, newDaylight } from './daylight';
 const sstep = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-const WATER_Y = GROUND.oceanY;
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
 const UP = new Vector3(0, 1, 0);
 
 /** Grid space (x, y) maps to world (x, height, -y), so ccw quads stay ccw seen from above. */
 export function createScene(canvasParent: HTMLElement, initial: Grid) {
   let grid = initial;
-  const extent = GRID_RADIUS * LATTICE_EDGE;
+  /** Island extent: a little beyond the farthest land vertex (it sizes the fog, the dome, the shadow window and the camera limits). Follows the coastline of each grid. */
+  const extentOf = (g: Grid) => { let r = 0; for (let v = 0; v < g.vertexCount; v++) if (g.terrain[v] === LAND) r = Math.max(r, Math.hypot(g.positions[v * 2]!, g.positions[v * 2 + 1]!)); return r * 1.14; };
+  let extent = extentOf(grid);
   const renderer = new WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
@@ -61,33 +63,9 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   dome.frustumCulled = false;
   scene.add(dome);
 
-  // Calm water, fogged out to the horizon colour.
-  const waterMat = new MeshBasicMaterial({ color: PALETTE.water, vertexColors: true, side: DoubleSide });
-  let water!: Mesh;
-  /** Sea: shaped rings around the island, light shallows with a foam line at the rim fading to deep blue offshore (vertex colours tint the daylight water colour). */
-  function buildWater(next: Map<number, number>) {
-    if (water) { scene.remove(water); water.geometry.dispose(); }
-    const loop: number[] = [];
-    for (let v = next.keys().next().value as number, n = 0; n < next.size; n++, v = next.get(v)!) loop.push(v);
-    const offs = [0.35, 0.7, 1.4, 2.4, 4.5, 8, 14, 26, 50, 400, extent * 40];
-    const tints: [number, number, number][] = [[1.22, 1.2, 1.08], [1.2, 1.18, 1.08], [1.14, 1.13, 1.06], [1.09, 1.08, 1.04], [1.04, 1.04, 1.02], [1, 1, 1], [0.92, 0.94, 0.98], [0.84, 0.88, 0.95], [0.78, 0.83, 0.92], [0.74, 0.8, 0.9], [0.74, 0.8, 0.9]];
-    const pos: number[] = [], col: number[] = [];
-    const rings = offs.map((o) => loop.map((v) => { const [x, z] = P(v), r = Math.hypot(x, z) || 1; return [x + (x / r) * o, z + (z / r) * o]; }));
-    const put = (x: number, z: number, t: number[]) => { pos.push(x, 0, z); col.push(t[0]!, t[1]!, t[2]!); };
-    const n = loop.length;
-    for (let i = 0; i < n; i++) put(0, 0, tints[0]!), put(...(rings[0]![i + 1 === n ? 0 : i + 1] as [number, number]), tints[0]!), put(...(rings[0]![i] as [number, number]), tints[0]!);
-    for (let k = 0; k + 1 < offs.length; k++) for (let i = 0; i < n; i++) {
-      const j = i + 1 === n ? 0 : i + 1, a = rings[k]![i]!, b = rings[k]![j]!, c = rings[k + 1]![i]!, d = rings[k + 1]![j]!, ta = tints[k]!, tb = tints[k + 1]!;
-      put(a[0]!, a[1]!, ta); put(b[0]!, b[1]!, ta); put(c[0]!, c[1]!, tb);
-      put(b[0]!, b[1]!, ta); put(d[0]!, d[1]!, tb); put(c[0]!, c[1]!, tb);
-    }
-    const g = new BufferGeometry();
-    g.setAttribute('position', new Float32BufferAttribute(pos, 3));
-    g.setAttribute('color', new Float32BufferAttribute(col, 3));
-    water = new Mesh(g, waterMat);
-    water.position.y = WATER_Y;
-    scene.add(water);
-  }
+  // The endless sea, the beach and the seabed (render/sea.ts); the disc is far wider than the fog so its rim is never seen.
+  const groundMat = new MeshLambertMaterial({ vertexColors: true }); // shared by the plinth and the terrain (which is the meadow near the shore): one material, so they can never differ
+  const sea = createSea(scene, grid, extent * 40, groundMat);
 
   // Plinth and grid lines depend on the grid: built by buildGround, replaced (and disposed) on reset.
   let ground!: Mesh, gridLines!: LineSegments;
@@ -97,20 +75,11 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   const P = (v: number) => [grid.positions[v * 2]!, -grid.positions[v * 2 + 1]!] as const;
   const gridBase = new Color(GROUND.gridLine);
   const gridMat = new LineBasicMaterial({ color: GROUND.gridLine, transparent: true, opacity: 0.4 });
-  const groundMat = new MeshLambertMaterial({ vertexColors: true });
   const nightTint = new Color(0.78, 0.6, 1.2);
   function buildGround() {
     for (const o of [ground, gridLines]) if (o) { scene.remove(o); o.geometry.dispose(); }
     const pos: number[] = [], col: number[] = [];
     const meadowAt = (v: number) => meadowColor(P(v)[0], P(v)[1]);
-    const rim = new Map<number, Color>();
-    const next = new Map<number, number>();
-    for (let q = 0; q < grid.quadCount; q++) {
-      for (let e = 0; e < 4; e++) {
-        if (grid.neighbors[q * 4 + e] === -1) next.set(grid.quads[q * 4 + e]!, grid.quads[q * 4 + (e + 1) % 4]!);
-      }
-    }
-    for (const v of next.keys()) rim.set(v, rimTone(meadowAt(v)));
     const tri = (a: number[], ca: Color, b: number[], cb: Color, d: number[], cd: Color) => {
       // Wind every plinth triangle so it faces up.
       const order = (b[2]! - a[2]!) * (d[0]! - a[0]!) - (b[0]! - a[0]!) * (d[2]! - a[2]!) >= 0 ? [[a, ca], [b, cb], [d, cd]] : [[a, ca], [d, cd], [b, cb]];
@@ -119,32 +88,9 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
     for (let q = 0; q < grid.quadCount; q++) {
       const v = [0, 1, 2, 3].map((k) => grid.quads[q * 4 + k]!);
       const pt = v.map((i) => [P(i)[0], 0, P(i)[1]]);
-      const cc = v.map((i) => rim.get(i) ?? meadowAt(i));
+      const cc = v.map((i) => meadowAt(i));
       tri(pt[0]!, cc[0]!, pt[1]!, cc[1]!, pt[2]!, cc[2]!);
       tri(pt[0]!, cc[0]!, pt[2]!, cc[2]!, pt[3]!, cc[3]!);
-    }
-    const ring = (offset: number, y: number) => {
-      const m = new Map<number, number[]>();
-      for (const v of next.keys()) {
-        const [x, z] = P(v), r = Math.hypot(x, z) || 1;
-        m.set(v, [x + (x / r) * offset, y, z + (z / r) * offset]);
-      }
-      return m;
-    };
-    // Island edge: grass lip, then a soil face that tapers in toward the bottom (the icon's floating chunk), darker with depth and a little uneven.
-    const edge = new Color(GROUND.edge), soil = GROUND.soil.map((h) => new Color(h));
-    const prof: [number, number][] = [[0, 0], [0.1, -0.06], [0.22, -0.22], [0.3, -0.5], [0.22, -0.85], [0.05, -1.25]];
-    const rings = prof.map(([o, y]) => ring(o, y));
-    const tone = (k: number, v: number) => (k === 0 ? rim.get(v)! : k === 1 ? edge : soil[k - 2]!).clone().multiplyScalar(k > 1 ? 0.88 + 0.24 * ((Math.sin(P(v)[0] * 2.7) * Math.sin(P(v)[1] * 3.1) + 1) / 2) : 1);
-    const flatNext: [number, number][] = [...next];
-    for (let k = 0; k + 1 < prof.length; k++) for (const [a, b] of flatNext) {
-      const q = [[rings[k]!.get(a)!, tone(k, a)], [rings[k]!.get(b)!, tone(k, b)], [rings[k + 1]!.get(b)!, tone(k + 1, b)], [rings[k + 1]!.get(a)!, tone(k + 1, a)]] as [number[], Color][];
-      const mx = (q[0]![0]![0]! + q[1]![0]![0]!) / 2, mz = (q[0]![0]![2]! + q[1]![0]![2]!) / 2, rr = Math.hypot(mx, mz) || 1;
-      const out = (t: [number[], Color][]) => { const u = [t[1]![0]![0]! - t[0]![0]![0]!, t[1]![0]![1]! - t[0]![0]![1]!, t[1]![0]![2]! - t[0]![0]![2]!], w = [t[2]![0]![0]! - t[0]![0]![0]!, t[2]![0]![1]! - t[0]![0]![1]!, t[2]![0]![2]! - t[0]![0]![2]!]; return (u[1]! * w[2]! - u[2]! * w[1]!) * (mx / rr) + (u[0]! * w[1]! - u[1]! * w[0]!) * (mz / rr); };
-      for (const t of [[q[0]!, q[1]!, q[2]!], [q[0]!, q[2]!, q[3]!]] as [number[], Color][][]) {
-        const o = out(t) >= 0 ? t : [t[0]!, t[2]!, t[1]!];
-        for (const [p, c] of o as [number[], Color][]) { pos.push(...p); col.push(c.r, c.g, c.b); }
-      }
     }
     plinthBase = Float32Array.from(pos);
     holes = new Uint8Array(grid.quadCount);
@@ -174,7 +120,8 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
     lineGeo.setAttribute('position', new Float32BufferAttribute(lines, 3));
     gridLines = new LineSegments(lineGeo, gridMat);
     scene.add(gridLines);
-    buildWater(next);
+    // Quads with any water vertex: the terrain mesh (render/sea.ts, same material) is the meadow there, with the smooth shore as its edge. Cut the plinth out under them from the start.
+    for (let q = 0; q < grid.quadCount; q++) if ([0, 1, 2, 3].some((k) => grid.terrain[grid.quads[q * 4 + k]!] !== LAND)) setHole(q, true);
   }
   buildGround();
 
@@ -206,15 +153,28 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   controls.screenSpacePanning = false;
   camera.position.copy(new Vector3().setFromSphericalCoords(extent * 1.9, Math.PI / 2 - 0.4, 0.62));
   controls.update();
+  // Pan limit follows the shore: the target stays within the farthest buildable vertex (land or shallows) at its bearing, smoothed, never the old round hex.
+  const BINS = 72;
+  let reachBins = new Float32Array(BINS);
+  const measureReach = () => {
+    const raw = new Float32Array(BINS);
+    for (let v = 0; v < grid.vertexCount; v++) if (grid.terrain[v] !== 2) {
+      const x = grid.positions[v * 2]!, y = grid.positions[v * 2 + 1]!, b = Math.floor((((Math.atan2(y, x) / (Math.PI * 2)) % 1) + 1) % 1 * BINS);
+      raw[b] = Math.max(raw[b]!, Math.hypot(x, y));
+    }
+    reachBins = raw;
+    for (let pass = 0; pass < 3; pass++) { const nx = new Float32Array(BINS); for (let i = 0; i < BINS; i++) nx[i] = Math.max(raw[i]! * 0.97, (reachBins[(i + BINS - 1) % BINS]! + reachBins[i]! * 2 + reachBins[(i + 1) % BINS]!) / 4); reachBins = nx; }
+  };
+  const reachAt = (angle: number) => reachBins[Math.floor((((angle / (Math.PI * 2)) % 1) + 1) % 1 * BINS)]!;
+  measureReach();
   controls.addEventListener('change', () => {
-    const t = controls.target;
-    const r = Math.hypot(t.x, t.z);
-    if (r > extent) t.multiplyScalar(extent / r);
+    const t = controls.target, r = Math.hypot(t.x, t.z), lim = reachAt(Math.atan2(-t.z, t.x));
+    if (r > lim) t.multiplyScalar(lim / r);
   });
 
   // Island radius, for framing.
   let islandR = 0;
-  const measure = () => { islandR = 0; for (let v = 0; v < grid.vertexCount; v++) islandR = Math.max(islandR, Math.hypot(grid.positions[v * 2]!, grid.positions[v * 2 + 1]!)); };
+  const measure = () => { islandR = 0; for (let v = 0; v < grid.vertexCount; v++) if (grid.terrain[v] === LAND) islandR = Math.max(islandR, Math.hypot(grid.positions[v * 2]!, grid.positions[v * 2 + 1]!)); };
   measure();
 
   /**
@@ -314,9 +274,9 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
     domeCol.needsUpdate = true;
     (scene.background as Color).copy(light.horizon);
     scene.fog!.color.copy(light.horizon);
-    waterMat.color.copy(light.water);
     // Moonlit grass turns blue-grey instead of staying a saturated green.
     groundMat.color.setRGB(1, 1, 1).lerp(nightTint, 1 - sstep(1.1, 2.2, light.sunI));
+    sea.shoreMaterial.color.copy(groundMat.color); // the shore plane is meadow too: same night tint
     // Grid lines are unlit, so tint them like the lit meadow: the line-to-ground contrast stays constant (subtle) all day.
     const k = (a: number, b: number, i: 'r' | 'g' | 'b') => Math.min(1, a * 0.5 * light.hemiI * light.hemiSky[i] + b * 0.28 * light.sunI * light.sun[i]);
     gridMat.color.setRGB(k(1, 1, 'r'), k(1, 1, 'g'), k(1, 1, 'b')).multiply(gridBase);
@@ -358,8 +318,14 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   /** Swap in a new grid (reset): rebuild the plinth and grid lines, free the old ones. */
   function setGrid(g: Grid) {
     grid = g;
+    extent = extentOf(g);
+    const fog = scene.fog as Fog; fog.near = extent * 2.2; fog.far = extent * 5.5;
+    camera.far = extent * 12; camera.updateProjectionMatrix();
+    controls.maxDistance = extent * 3;
     measure();
+    measureReach();
     buildGround();
+    sea.setGrid(g);
     hoverGeo.setDrawRange(0, 0);
   }
 
@@ -380,5 +346,5 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   /** Hover colour: warm while building, red while demolishing. */
   const setHoverColor = (demolish: boolean) => hoverMat.color.set(demolish ? PALETTE.dangerGlow : PALETTE.hover);
 
-  return { renderer, scene, camera, controls, get ground() { return ground; }, setGrid, setHole, setHoverColor, setHover, setTime, shadow, follow, followCamera: () => { followSurface(); dome.position.copy(camera.position); fitShadow(); skyHaze(); } };
+  return { renderer, scene, camera, controls, sea, get ground() { return ground; }, setGrid, setHole, setHoverColor, setHover, setTime, shadow, follow, followCamera: () => { followSurface(); dome.position.copy(camera.position); fitShadow(); skyHaze(); } };
 }

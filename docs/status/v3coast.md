@@ -2,3 +2,14 @@
 - 15:35 34a code in: shore.ts, seabed.ts, grid mask+terrain+bed+locate index, occupancy SEA/buildable, coastLayer, town hooks. Next: fix tests, write shore.test.ts, run full test (about 40 s).
 - 15:39 fixing the remaining 19 test failures (tests hardcoded old-grid vertex choices).
 - 15:45 running the full unit suite (about 45 s) after fixing tests; then commit 34a.
+- 15:56 34b code written (render/sea.ts, scene.ts: sea+seabed, no soil rim, shore-following camera limits). Next: start dev server, look at it, write e2e/v3-coast.mjs.
+- 15:56 first look: running e2e/v3-coast.mjs shots on seed 1..3 (about 4 min, software GL); will iterate on the look after.
+- 16:14 smooth coast rebuilt (user priority): land mask opened+closed (no narrow necks/slivers), smooth signed distance (EDT of dual-cell land, blurred near+far, offset 0.55) drives seabed, texture, classes; curvature + coverage tests added. Running full unit suite (about 60 s) then far+low shots of 3 seeds (about 2 min).
+- 16:26 ROOT CAUSE of Reset-vs-Generate: Town built no coast cells until an edit nearby (qDirty empty at start): after Reset the coast quads had a cut-out plinth and no cell ground (and no picking there). Fixed in the Town constructor, test src/render/coast.test.ts; also removed a crease in the seabed profile (thin line through the shallows). Running shots for 3 seeds (about 1.5 min).
+- 16:29 the cells' raw outline was still visible next to the sand: terrain mesh now at meadow height and colour (LAND_BED 0, night tint shared, no skirts) so only the smooth contour shows; seagrass band removed. Re-shooting 3 seeds far+low (about 1.5 min).
+- 16:35 running full unit suite (about 2 min), then perf run e2e/v3-coast.mjs perf (about 2 min, software GL).
+- 16:38 gate numbers: dense town (same method as baseline, v2 code in a scratch worktree) far 121 calls/264k tris/6.19 ms, street 103/326k/5.95 ms; now far 194/355k/6.94, street 124/380k/6.44. Sea alone (on/off): +2 calls, +14.0k tris, +0.1 ms. The rest is the bigger island (about 1.57x the land) under a town that fills every vertex. 34b NOT committed: waiting for the user to look at far and low shots of 3 seeds.
+- 16:49 FOUND: the seabed mesh was wound facing down (back-face culled from above), so the terrain was never drawn and the sand, beach and foam seen so far were the sea shader over dry land. Fixed the winding; terrain mesh is now the meadow near the shore (shared material). Re-shooting.
+- 16:50 shore plane (per-pixel grass/sand/waterline from the distance texture, plinth material) renders the visible land edge: smooth. Re-shooting 3 seeds (about 1.5 min).
+- 16:51 full unit suite (about 70 s), then perf (about 60 s).
+- 16:53 DONE except commit: 246 tests green, typecheck clean, shots in docs/qa/v3-coast-*, gate numbers measured. 34b left uncommitted for the user to look at the far and low shots first.

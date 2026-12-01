@@ -1,3 +1,4 @@
+import { centreVertex } from '../grid/testing';
 import { describe, expect, it } from 'vitest';
 import { buildGrid, vertexNeighbors } from '../grid/grid';
 import { Occupancy } from '../grid/occupancy';
@@ -97,7 +98,7 @@ describe('planting trees', () => {
     }
     expect(all.some((v) => occ.floors(v) > 0 && !ok(v))).toBe(true);
     // A bridge is a road on water.
-    const o = new Occupancy(grid, 3), w = all.find((v) => grid.terrain[v] === 0 && nbrs[v]!.every((n) => grid.terrain[n] === 0))!;
+    const o = new Occupancy(grid, 3), w = centreVertex(grid);
     o.addRiver(w); o.addRoad(w);
     expect(o.isBridge(w)).toBe(true);
     expect(ok(w, o, make(o).props)).toBe(false);
