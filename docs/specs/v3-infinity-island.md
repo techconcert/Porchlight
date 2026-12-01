@@ -1,6 +1,6 @@
 # v3 Infinity island: design and architecture (issue #33)
 
-Status: proposal for user approval (2026-12-01). No v3 code is written until the user agrees. Author: Sonnet design/architecture agent; reviewer: Opus.
+Status: approved by the user 2026-12-01 (decisions in section 10). Author: Sonnet design/architecture agent; reviewer: Opus.
 Scope: issues #34 to #41 and #44 (#42, #43 are small bugs handled elsewhere). Prototype (proof of concept only): branch `claude/project-thread-k6p1u1`, `prototypes/infinity-island/`.
 Numbers marked **(estimate)** are not measured. Numbers marked **(computed)** come from `src/config.ts`. **(proposal)** is a starting value to tune by eye in the named issue, kept as one config constant.
 
@@ -179,10 +179,12 @@ E2E (playwright-core scripts in `e2e/`, outputs `docs/qa/v3-*.png`, following `e
 - `v3-perf.mjs`: calls, triangles, ms at far/street vs the baseline above, plus a mobile-quality run.
 - Haiku QA reviews the shots against this spec; Opus signs off each milestone.
 
-## 10. Open questions for the user (real decisions only)
+## 10. User decisions (2026-12-01)
 
-1. **Island size.** The island is today's disc plus a ring of new land, with noise adding lobes, coves outside it and a spit. Is "land plus a three-quad shallow ring" (about 1000 to 1200 quads, 1.6 to 2 times today's, which costs performance) the right size, or should the shallows ring be thinner (two quads) to stay near today's cost?
-2. **Reset map:** should every Reset create a new coastline (recommended), or keep the first coastline and reshuffle only the town?
-3. **Roads on water:** the v3 look is a level stone-edged causeway only where the seabed allows. Do you also want a raised low bridge for the deeper shallows later?
-4. **Generate and the water:** should Generate build only on land (recommended for v3; #44's 85 to 90 percent counts land only), or also stilt houses and piers in the shallows?
-5. **Mobile:** are the proposed mobile targets (100 calls, 150k triangles, fewer boats and islands) acceptable as the later budget, or do you want mobile to look identical and cost more?
+1. **Island size:** land plus a **three-quad** shallow ring (accept the cost; the perf gate after #34 still applies).
+2. **Reset map** rolls a **new coastline** every time.
+3. **Roads on water:** the **level causeway** is enough; no raised bridge.
+4. **Generate builds on land and a bit on the shallows** (a few stilt houses and short piers). #44's 85 to 90 percent coverage counts land; shallows get a small, seeded share (tuned in #44, after #35 and #36).
+5. **Mobile:** the proposed targets are accepted (100 calls, 150k triangles, fewer boats and islands).
+
+Status: approved by the user; implementation starts with #34.
