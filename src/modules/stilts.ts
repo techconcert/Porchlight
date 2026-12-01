@@ -22,14 +22,14 @@ export interface StiltOpts { ground: boolean; lod: boolean; mid: boolean; posts:
 const FH = FLOOR_HEIGHT, POST_OFF = 0.3, POST_R = 0.075, FOOT_R = 0.105, FOOT_H = 0.07, GIRDER_W = 0.1, GIRDER_H = 0.12, BRACE_W = 0.06, BRACE_L = 0.42, RIM_H = 0.16, RIM_D = 0.045, SOFFIT_Z = FH - 0.004;
 const DARK = SLOT.DARK, ZG0 = FH - RIM_H - GIRDER_H, ZGC = ZG0 + GIRDER_H / 2;
 
-/** Upright rounded-square post at (cx, cy) (a superellipse of exponent 4, `n` segments per quarter, smooth normals), tapering a little to the top. */
-export function post(K: Kit, cx: number, cy: number, z0: number, z1: number, r0: number, r1: number, slot: number, n: number): void {
-  const u = (i: number): [number, number] => { const th = (Math.PI / 2) * (i / n), c = Math.cos(th), s = Math.sin(th); return [Math.sqrt(c), Math.sqrt(s)]; }; // |x|^4 + |y|^4 = 1 in the first quadrant
+/** Upright rounded-square post at (cx, cy) (a superellipse of exponent `pw` (4 unless a round post is asked for), `n` segments per quarter, smooth normals), tapering a little to the top. */
+export function post(K: Kit, cx: number, cy: number, z0: number, z1: number, r0: number, r1: number, slot: number, n: number, pw = 4): void {
+  const u = (i: number): [number, number] => { const th = (Math.PI / 2) * (i / n), c = Math.cos(th), s = Math.sin(th); return [c ** (2 / pw), s ** (2 / pw)]; }; // |x|^pw + |y|^pw = 1 in the first quadrant (4: a rounded square, 2: a circle)
   const SG: [number, number][] = [[1, 1], [-1, 1], [-1, -1], [1, -1]];
   for (let qd = 0; qd < 4; qd++) {
     const [sx, sy] = SG[qd]!;
     const at = (i: number, r: number, z: number): V3 => { const [a, b] = u(i); return [cx + sx * r * a, cy + sy * r * b, z]; };
-    const nrm = (i: number): NV => { const [a, b] = u(i); return norm([sx * a ** 3, sy * b ** 3, 0]) as NV; };
+    const nrm = (i: number): NV => { const [a, b] = u(i); return norm([sx * a ** (pw - 1), sy * b ** (pw - 1), 0]) as NV; };
     for (let i = 0; i < n; i++) {
       const a = nrm(i), b = nrm(i + 1);
       K.quad(at(i, r0, z0), at(i + 1, r0, z0), at(i + 1, r1, z1), at(i, r1, z1), slot, [a[0] + b[0], a[1] + b[1], 0], [0.75, 0.75, 1, 1], [a, b, b, a]);
@@ -38,11 +38,11 @@ export function post(K: Kit, cx: number, cy: number, z0: number, z1: number, r0:
 }
 
 /** Bar from A to B with a chamfered rectangular section (w across horizontally, h across vertically): beams and braces. Ends are left open (they butt into posts, beams and walls). */
-export function bar(K: Kit, A: V3, B: V3, w: number, h: number, slot: number, shade = 1, sides = 8): void {
+export function bar(K: Kit, A: V3, B: V3, w: number, h: number, slot: number, shade = 1, sides = 8, ch = 0.3): void {
   const d = norm(sub(B, A));
   let sd = cross(d, [0, 0, 1]);
   sd = Math.hypot(...sd) < 1e-3 ? [1, 0, 0] : norm(sd);
-  const up = norm(cross(sd, d)), c = Math.min(w, h) * 0.3, hw = w / 2, hh = h / 2;
+  const up = norm(cross(sd, d)), c = Math.min(w, h) * ch, hw = w / 2, hh = h / 2;
   const ring: [number, number][] = sides === 4 ? [[hw, hh], [-hw, hh], [-hw, -hh], [hw, -hh]] : [[hw - c, hh], [-hw + c, hh], [-hw, hh - c], [-hw, -hh + c], [-hw + c, -hh], [hw - c, -hh], [hw, -hh + c], [hw, hh - c]];
   const p = (r: [number, number], e: V3): V3 => [e[0] + sd[0] * r[0] + up[0] * r[1], e[1] + sd[1] * r[0] + up[1] * r[1], e[2] + sd[2] * r[0] + up[2] * r[1]];
   for (let i = 0; i < ring.length; i++) {

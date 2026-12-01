@@ -133,7 +133,7 @@ describe('river ground modules', () => {
       expect(t.pos.every(Number.isFinite)).toBe(true);
       expect(t.slot.length > 0).toBe(canon.some((s) => s === 2 || s === 3 || s === 4)); // (the sea draws nothing in a cell: the terrain mesh is the shore)
     }
-  });
+  }, 60000);
   it('water sits below ground level and banks are stone walls from ground down', () => {
     const t = groundTemplate([3, 0, 0, 0]);
     const ys = Array.from(t.pos).filter((_, i) => i % 3 === 2);

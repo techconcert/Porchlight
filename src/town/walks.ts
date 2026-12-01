@@ -76,7 +76,7 @@ export function buildWalkGraph(grid: Grid, occ: Occupancy, nbrs: number[][], bui
     if (!occ.hasPier(v)) continue;
     const p = get(`p${v}`, P[v * 2]!, P[v * 2 + 1]!);
     for (const n of nbrs[v]!) {
-      if (occ.hasPier(n)) { if (n > v) both(p, get(`p${n}`, P[n * 2]!, P[n * 2 + 1]!)); }
+      if (occ.hasPier(n)) { if (n > v && occ.deckEdge(v, n)) both(p, get(`p${n}`, P[n * 2]!, P[n * 2 + 1]!)); }
       else if (occ.isLandRoad(n)) both(p, mid(n, v));
     }
   }

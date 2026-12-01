@@ -330,9 +330,14 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
 
   // A door above the ground (a stilt house): a short stair of plank treads on two dark stringers runs outward and down from the sill to the pier deck, level with the sidewalk.
   if (a.stair && kind === 'door') {
-    const N = lod ? 3 : 6, rise = (FH - DECK_Z) / N, run = 0.84, tread = run / N, hw = DOOR_W / 2 + 0.07;
-    for (let i = 0; i < N; i++) bx(ac - hw, ac + hw, 0.01 + i * tread, 0.01 + (i + 1) * tread + 0.01, -rise * (i + 1) - 0.045, -rise * (i + 1), SLOT.PLANK, 1, '');
-    if (!lod) for (const e of [ac - hw + 0.025, ac + hw - 0.025]) bar(K, F.at(e, sg * 0.01, -0.07), F.at(e, sg * (run + 0.03), -(FH - DECK_Z) - 0.07), 0.045, 0.1, SLOT.DARK, 1, 8);
+    // A landing at the sill, then treads down; the deck is the last step down. Over the deck the treads are solid blocks standing on it, over the water thin treads on stringers.
+    const N = lod ? 4 : 6, drop = FH - DECK_Z, rise = drop / N, land = 0.17, run = 0.86, tread = (run - land) / (N - 1), hw = DOOR_W / 2 + 0.07, deckO = 0.6;
+    bx(ac - hw, ac + hw, 0.01, land, -0.045, 0, SLOT.PLANK, 1, '');
+    for (let i = 0; i < N - 1; i++) {
+      const o0 = land + i * tread, top = -rise * (i + 1);
+      bx(ac - hw, ac + hw, o0, o0 + tread + 0.008, o0 > deckO ? -drop : top - 0.045, top, SLOT.PLANK, 1, '');
+    }
+    if (!lod) for (const e of [ac - hw + 0.025, ac + hw - 0.025]) bar(K, F.at(e, sg * 0.01, -0.07), F.at(e, sg * (run - 0.04), -drop - 0.03), 0.045, 0.1, SLOT.DARK, 1, 8, 0.45);
   }
   // Contact shade on the ground beside the wall.
   if (ground && !a.wet) K.quad(Pt(0, 0, 0.03 * FH), Pt(LM, 0, 0.03 * FH), Pt(LM, 0.13 * QUAD, 0.02 * FH), Pt(0, 0.13 * QUAD, 0.02 * FH), SLOT.SKIRT, UP);

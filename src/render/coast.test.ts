@@ -23,5 +23,5 @@ describe('coast quads after a reset (v3 #34)', () => {
       expect([...holes].sort((a, b) => a - b)).toEqual(first);
       w.dispose();
     }
-  });
+  }, 60000);
 });

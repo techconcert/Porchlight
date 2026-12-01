@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Scene } from 'three';
 import { createWorld } from '../world';
-import { DEEP, LAND, SHALLOW, type Grid } from '../grid/grid';
+import { DEEP, SHALLOW, type Grid } from '../grid/grid';
 import { PIER, SEA } from '../grid/occupancy';
 import { FLOOR_HEIGHT, SEA_Y, STILT_DEPTH } from '../config';
 import { DECK_Z, pierTemplate, type PierOpts } from '../modules/pier';
@@ -16,21 +16,21 @@ const nbrsOf = (g: Grid, v: number) => { const o = new Set<number>(); for (const
 const all = (g: Grid) => Array.from({ length: g.vertexCount }, (_, v) => v);
 
 describe('piers (#36): placement rules', () => {
-  it('a pier goes on the shallows and on the land edge, never in deep water, inland, or on a built vertex; demolish removes it', () => {
+  it('a pier goes on wet vertices, or as the one shore joint on a dry vertex beside the water; never inland, in deep water or on a built vertex; demolish removes it', () => {
     const w = createWorld(new Scene(), 1, 10), { grid: g, occ } = w;
-    let shallow = 0, edge = 0, inland = 0;
+    let wet = 0, joint = 0, inland = 0, dryShallow = 0;
+    const nearWet = (v: number) => g.vertexQuads[v]!.some((q) => [0, 1, 2, 3].some((k) => occ.wet(g.quads[q * 4 + k]!)));
     for (const v of all(g)) {
       const t = g.terrain[v]!;
-      if (t === DEEP) expect(occ.canAdd(v, 'pier')).toBe(false);
-      else if (t === SHALLOW && occ.shallow(v)) { shallow++; expect(occ.canAdd(v, 'pier')).toBe(true); }
-      else if (t === LAND && occ.buildable(v)) {
-        const coastal = g.vertexQuads[v]!.some((q) => [0, 1, 2, 3].some((k) => g.terrain[g.quads[q * 4 + k]!] !== LAND));
-        expect(occ.canAdd(v, 'pier'), `land ${v}`).toBe(coastal);
-        coastal ? edge++ : inland++;
-      }
+      if (t === DEEP || g.boundary[v]) { expect(occ.canAdd(v, 'pier')).toBe(false); continue; }
+      if (occ.wet(v)) { wet++; expect(g.bed[v]).toBeLessThan(SEA_Y); expect(occ.canAdd(v, 'pier'), `wet ${v}`).toBe(true); continue; }
+      // Dry: a land vertex or a dry beach vertex of the shallows.
+      if (t === SHALLOW) dryShallow++;
+      const can = occ.canAdd(v, 'pier');
+      if (nearWet(v) && occ.shallow(v) && g.bed[v]! < -0.04) { joint += can ? 1 : 0; expect(can, `joint ${v}`).toBe(true); } else { inland += can ? 0 : 1; expect(can, `inland ${v}`).toBe(false); }
     }
-    expect(shallow).toBeGreaterThan(40); expect(edge).toBeGreaterThan(10); expect(inland).toBeGreaterThan(100);
-    const s = all(g).find((v) => occ.shallow(v))!;
+    expect(wet).toBeGreaterThan(20); expect(joint).toBeGreaterThan(5); expect(inland).toBeGreaterThan(100); expect(dryShallow).toBeGreaterThan(0);
+    const s = all(g).find((v) => occ.wet(v))!;
     expect(occ.addPier(s)).toBe(true);
     expect(occ.ground(s)).toBe(PIER);
     expect(occ.hasPier(s)).toBe(true);
@@ -39,8 +39,8 @@ describe('piers (#36): placement rules', () => {
     expect(occ.addRoad(s)).toBe(false); expect(occ.addRiver(s)).toBe(false);
     expect(occ.removeAt(s, 0)).toBe(true);
     expect(occ.ground(s)).toBe(SEA);
-    // A pier on a land edge vertex, and a road or house there is refused while it stands.
-    const l = all(g).find((v) => occ.buildable(v) && g.vertexQuads[v]!.some((q) => [0, 1, 2, 3].some((k) => g.terrain[g.quads[q * 4 + k]!] !== LAND)))!;
+    // A joint on a dry beach vertex of the shallows; a road or house there is refused while it stands.
+    const l = all(g).find((v) => occ.shallow(v) && !occ.wet(v) && occ.canAdd(v, 'pier'))!;
     expect(occ.addPier(l)).toBe(true);
     expect(occ.addRoad(l)).toBe(false); expect(occ.addHouse(l)).toBe(false);
     occ.removeTop(l);
@@ -111,9 +111,9 @@ function scene(seed: number) {
   for (const R of all(g)) {
     if (!occ.buildable(R)) continue;
     for (const P of nbrsOf(g, R)) {
-      if (!occ.shallow(P)) continue;
+      if (!occ.canAdd(P, 'pier')) continue;
       for (const S of nbrsOf(g, P)) {
-        if (S === R || !occ.shallow(S) || nbrsOf(g, S).includes(R) || nbrsOf(g, S).some((n) => g.boundary[n])) continue;
+        if (S === R || !occ.shallow(S) || occ.hasPier(S) || nbrsOf(g, S).includes(R) || nbrsOf(g, S).some((n) => g.boundary[n])) continue;
         const X = nbrsOf(g, R).find((n) => n !== P && occ.buildable(n) && !nbrsOf(g, n).includes(P));
         if (X !== undefined) return { w, R, P, S, X };
       }
@@ -169,11 +169,11 @@ describe('piers in the world (#36)', () => {
     for (const seed of [1, 2, 3]) {
       const w = createWorld(new Scene(), seed, 10), { grid: g, occ, town } = w;
       // A pier out from the coast: walk seaward over shallow vertices from a coastal land vertex.
-      const start = all(g).find((v) => occ.buildable(v) && nbrsOf(g, v).some((n) => occ.shallow(n)))!;
+      const start = all(g).find((v) => occ.shallow(v) && !occ.wet(v) && occ.canAdd(v, 'pier'))!;
       occ.addPier(start);
       let v = start;
       for (let i = 0; i < 6; i++) {
-        const next = nbrsOf(g, v).filter((n) => occ.shallow(n) && !occ.hasPier(n) && nbrsOf(g, n).every((m) => !g.boundary[m])).sort((a, b) => g.bed[a]! - g.bed[b]!)[0];
+        const next = nbrsOf(g, v).filter((n) => occ.canAdd(n, 'pier') && nbrsOf(g, n).every((m) => !g.boundary[m])).sort((a, b) => g.bed[a]! - g.bed[b]!)[0];
         if (next === undefined) break;
         occ.addPier(next); v = next;
       }
@@ -190,5 +190,35 @@ describe('piers in the world (#36)', () => {
       w.dispose();
     }
     expect(posts).toBeGreaterThan(40);
+  }, 120000);
+
+  it('no deck sample point lies over dry ground, except on the shore joint (an edge with a dry end)', () => {
+    let wetEdges = 0, discs = 0;
+    for (const seed of [1, 2, 3]) {
+      const w = createWorld(new Scene(), seed, 10), { grid: g, occ } = w;
+      // Pier everything that may take one: every wet vertex and every joint.
+      for (const v of all(g)) occ.addPier(v);
+      const bed = (x: number, y: number) => g.seabed.height(x, y), P = g.positions;
+      for (const a of all(g)) {
+        if (!occ.hasPier(a)) continue;
+        for (const b of nbrsOf(g, a)) {
+          if (b < a || !occ.hasPier(b)) continue;
+          if (!occ.deckEdge(a, b)) { expect(occ.wet(a) || occ.wet(b), `edge ${a}-${b} of two joints is not deck`).toBe(false); continue; }
+          if (!occ.wet(a) || !occ.wet(b)) continue; // a joint edge: allowed over the beach
+          wetEdges++;
+          for (let i = 0; i <= 10; i++) {
+            const t = i / 10, x = P[a * 2]! + (P[b * 2]! - P[a * 2]!) * t, y = P[a * 2 + 1]! + (P[b * 2 + 1]! - P[a * 2 + 1]!) * t;
+            expect(bed(x, y), `seed ${seed} edge ${a}-${b} at ${t}`).toBeLessThan(SEA_Y);
+          }
+        }
+        if (occ.wet(a)) for (let i = 0; i < 12; i++) {
+          const th = (i / 12) * Math.PI * 2, r = 0.325;
+          expect(bed(P[a * 2]! + r * Math.cos(th), P[a * 2 + 1]! + r * Math.sin(th)), `seed ${seed} disc of ${a}`).toBeLessThan(SEA_Y + 0.02);
+          discs++;
+        }
+      }
+      w.dispose();
+    }
+    expect(wetEdges).toBeGreaterThan(100); expect(discs).toBeGreaterThan(100);
   }, 120000);
 });

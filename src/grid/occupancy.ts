@@ -1,4 +1,5 @@
 import { LAND, SHALLOW, type Grid } from './grid';
+import { SEA_Y } from '../config';
 
 /** Corner states (vertex x level). Road and river exist only at ground level; a road on a river vertex is a bridge (water keeps flowing under it). */
 export const EMPTY = 0, HOUSE = 1, ROAD = 2, RIVER = 3, BRIDGE = 4;
@@ -8,6 +9,10 @@ export const SEA = 5;
 export const STILT = 6;
 /** Ground state of a pier vertex: a boardwalk deck for pedestrians (v3 #36), over the shallows or on the land edge where it joins the shore. */
 export const PIER = 7;
+/** How far under the sea the seabed lies at a vertex a pier may stand over (metres). */
+export const PIER_WET = 0.2;
+/** The shore joint stands on the sand or in the water, never up on the grass: its seabed is at least this far under the meadow (the land edge is at about 0). */
+export const JOINT_BED = -0.04;
 
 /**
  * Occupancy lives on grid vertices, not quads. A vertex holds a road or a stack of
@@ -83,9 +88,24 @@ export class Occupancy {
   hasPier(v: number): boolean {
     return this.pier_[v] === 1;
   }
-  /** A pier can go on a shallow vertex, or on a land vertex that touches the water (where it joins the shore), if nothing else stands there. */
+  /** A wet vertex: shallows whose seabed is under the sea by a margin (the dry beach vertices of the shallows are not). Piers stand over these. */
+  wet(v: number): boolean {
+    return this.grid.terrain[v] === SHALLOW && !this.grid.boundary[v] && this.grid.bed[v]! < SEA_Y - PIER_WET;
+  }
+  /** Does a quad of v hold a wet vertex? */
+  private nearWater(v: number): boolean {
+    return this.grid.vertexQuads[v]!.some((q) => [0, 1, 2, 3].some((k) => this.wet(this.grid.quads[q * 4 + k]!)));
+  }
+  /**
+   * A pier goes on a wet vertex, or as the shore joint on the one dry vertex (a sandy beach vertex of the shallows) beside the water: never inland, so a deck never runs across grass.
+   * Nothing else may stand there.
+   */
   private pierSite(v: number): boolean {
-    return !this.pier_[v] && this.floors_[v] === 0 && !this.road_[v] && !this.river_[v] && (this.shallow(v) || (this.buildable(v) && this.coastal_[v] === 1));
+    return !this.pier_[v] && this.floors_[v] === 0 && !this.road_[v] && !this.river_[v] && (this.wet(v) || (this.shallow(v) && this.grid.bed[v]! < JOINT_BED && this.nearWater(v)));
+  }
+  /** Is the grid edge a to b a stretch of deck? Both ends are piers and at least one is wet (two shore joints never join), or one end is a pier and the other a land road (the joint onto a sidewalk). */
+  deckEdge(a: number, b: number): boolean {
+    return (this.pier_[a] === 1 && this.pier_[b] === 1 && (this.wet(a) || this.wet(b))) || (this.pier_[a] === 1 && this.isLandRoad(b)) || (this.pier_[b] === 1 && this.isLandRoad(a));
   }
   /** Was the content of v placed by the generator (and not edited since)? */
   isGenerated(v: number): boolean {

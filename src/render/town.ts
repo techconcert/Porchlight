@@ -453,15 +453,17 @@ export class Town {
     let pier: PierOpts | undefined, pk = '';
     if (vid.some((v) => occ.hasPier(v))) {
       // Deck edges (pier to pier, or pier to a land road: the shore joint); a pier that connects to at most one thing is an end, drawn by the first quad of its vertex; its detail is a lantern or a bollard by hash.
-      const link = (v: number, n: number) => occ.hasPier(v) && (occ.hasPier(n) || occ.isLandRoad(n));
+      const link = (v: number, n: number) => occ.hasPier(v) && occ.deckEdge(v, n);
       let edges = 0, ends = 0, endVar = 0;
       for (let i = 0; i < 4; i++) { const u = vid[i]!, w = vid[(i + 1) % 4]!; if (link(u, w) || link(w, u)) edges |= 1 << i; }
       vid.forEach((v, k) => {
         if (!occ.hasPier(v) || this.grid.vertexQuads[v]![0] !== q) return;
         if (this.vertexNeighbors[v]!.filter((n) => link(v, n)).length <= 1) { ends |= 1 << k; if (hash(v, 61) % 2) endVar |= 1 << k; }
       });
-      pier = { edges, ends, endVar, seed: hash(q, 5) % 16, lod: tier === 2 };
-      pk = `:p${edges}.${ends}.${endVar}.${pier.seed}.${tier === 2 ? 1 : 0}`;
+      let gates = 0; // a stilt house beside a pier corner: its stair comes down there, the rail leaves a gap
+      vid.forEach((v, k) => { if (!occ.hasPier(v)) return; if (occ.stilted(vid[(k + 1) % 4]!, 0)) gates |= 1 << k; if (occ.stilted(vid[(k + 3) % 4]!, 0)) gates |= 1 << (4 + k); });
+      pier = { edges, ends, endVar, seed: hash(q, 5) % 16, lod: tier === 2, gates };
+      pk = `:p${edges}.${ends}.${endVar}.${pier.seed}.${tier === 2 ? 1 : 0}.${gates}`;
     }
     return { key: `g${pick.kind}:${lines}:${apron}${pk}`, make: () => groundTemplate(pick.canon, lines, apron, pier) };
   }
