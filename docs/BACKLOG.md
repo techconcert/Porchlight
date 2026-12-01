@@ -7,6 +7,8 @@ Tracked as GitHub issues on techconcert/Porchlight (labels: foundation, visual).
 
 ## Open
 - #27 Roof gaps between neighbouring roofs; bell dome; residents walk out to gardens; camera framing for terraces
+- #28 Blobbier, rounder buildings, roads and rivers
+- #29 Terrace detail at roof zoom levels; floating perched bird
 
 ## Known minor leftovers (for a future polish pass)
 - Faint pale facet in the water at dead-end river arcs; slightly knobby bank bulge at house corners in water.
