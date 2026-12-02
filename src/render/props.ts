@@ -122,7 +122,7 @@ export function createProps(scene: Scene) {
     dirty = false; lastCam = [cx, cy, cz];
     const n = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], d = (x: number, y: number, hh: number) => Math.hypot(cx - x, cy - hh, cz + y);
     set_.trees.forEach((t, i) => {
-      const dist = d(t.x, t.y, 0.7 * TREE_SIZES[t.size]! * (t.scale ?? 1)), prev = treeLod[i]!;
+      const dist = d(t.x, t.y, 0.7 * TREE_SIZES[t.size]! * (t.scale ?? 1)) / (t.scale ?? 1), prev = treeLod[i]!; // a small tree (clump member) drops detail sooner: its rings shrink with its scale
       let lod = dist < TREE_LOD[0]! ? 0 : dist < TREE_LOD[1]! ? 1 : 2;
       if (prev !== 255 && lod !== prev) { const edge = TREE_LOD[Math.min(lod, prev)]!; if (Math.abs(dist - edge) < HYST) lod = prev; } // hysteresis at the ring edge
       treeLod[i] = lod;

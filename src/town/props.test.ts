@@ -4,7 +4,7 @@ import { buildGrid, vertexNeighbors } from '../grid/grid';
 import { Occupancy } from '../grid/occupancy';
 import { GRID_RADIUS, GRID_SEED, LATTICE_EDGE, RELAX_ITERATIONS } from '../config';
 import { deriveBuildings } from './buildings';
-import { LAMP_DOOR_GAP, LAMP_GAP, canPlant, canopyRadius, clump, clusterSpots, inCell, placeProps, prunePlanted, treeClear, type Planted } from './props';
+import { LAMP_DOOR_GAP, LAMP_GAP, canPlant, canopyGap, canopyRadius, clump, clusterSpots, inCell, placeProps, prunePlanted, treeClear, type Planted } from './props';
 import { clearGenerated, generateTown } from './generate';
 import { MAX_FLOORS } from '../config';
 
@@ -165,7 +165,7 @@ describe('tree clusters (#41)', () => {
     const spots = clusterSpots(grid, nbrs, 9);
     expect(JSON.stringify([...spots])).toBe(JSON.stringify([...clusterSpots(buildGrid({ radius: GRID_RADIUS, seed: GRID_SEED, edge: LATTICE_EDGE, relaxIterations: RELAX_ITERATIONS }), nbrs, 9)]));
   }, 60000);
-  it('makes groves: clumps of 3 to 4 trees on well-spaced vertices, in a range of spacings, sizes and kinds, canopies never overlapping', () => {
+  it('makes groves: clumps of 3 to 4 trees on well-spaced vertices, in a range of spacings, sizes and kinds, canopies overlapping by at most a quarter radius', () => {
     const spots = clusterSpots(grid, nbrs, 5), ids = [...spots.keys()];
     expect(ids.length).toBeGreaterThan(30);
     const dist = (a: number, b: number) => Math.hypot(P[a * 2]! - P[b * 2]!, P[a * 2 + 1]! - P[b * 2 + 1]!);
@@ -177,7 +177,7 @@ describe('tree clusters (#41)', () => {
     for (const v of ids) { const g = spots.get(v)!; expect(g.length).toBeGreaterThanOrEqual(3); expect(g.length).toBeLessThanOrEqual(4); }
     for (let i = 0; i < trees.length; i++) {
       expect(inCell(grid, trees[i]!.v, trees[i]!.x, trees[i]!.y)).toBe(true);
-      for (let j = 0; j < i; j++) expect(Math.hypot(trees[i]!.x - trees[j]!.x, trees[i]!.y - trees[j]!.y)).toBeGreaterThanOrEqual(canopyRadius(trees[i]!) + canopyRadius(trees[j]!) - 1e-9);
+      for (let j = 0; j < i; j++) expect(Math.hypot(trees[i]!.x - trees[j]!.x, trees[i]!.y - trees[j]!.y)).toBeGreaterThanOrEqual(canopyGap(canopyRadius(trees[i]!), canopyRadius(trees[j]!)) - 1e-9);
     }
     expect(new Set(trees.map((s) => s.size)).size).toBe(3);
     expect(new Set(trees.map((s) => s.kind)).size).toBe(3);
@@ -197,7 +197,7 @@ describe('tree clusters (#41)', () => {
     expect(JSON.stringify(place().trees)).toBe(JSON.stringify(before.trees));
     clearGenerated(grid, o);
   });
-  it('a planted vertex holds a clump of 3 to 5 trees inside its own dual cell, around (not on) the centre, deterministic, with no overlapping canopies', () => {
+  it('a planted vertex holds a clump of 3 to 5 trees inside its own dual cell, around (not on) the centre, deterministic, with canopies overlapping by at most a quarter radius', () => {
     const { occ: o } = village(), { props: ps } = make(o);
     const start = Array.from({ length: grid.vertexCount }, (_, v) => v).filter((v) => canPlant(grid, o, nbrs, ps, v));
     expect(start.length).toBeGreaterThan(40);
@@ -211,7 +211,7 @@ describe('tree clusters (#41)', () => {
         total++; kinds.add(t.kind); sizes.add(t.size);
         expect(inCell(grid, v, t.x, t.y)).toBe(true);
         if (Math.hypot(t.x - P[v * 2]!, t.y - P[v * 2 + 1]!) > 0.1) offCentre++;
-        for (let j = 0; j < i; j++) expect(Math.hypot(t.x - mine[j]!.x, t.y - mine[j]!.y)).toBeGreaterThanOrEqual(canopyRadius(t) + canopyRadius(mine[j]!) - 1e-9);
+        for (let j = 0; j < i; j++) expect(Math.hypot(t.x - mine[j]!.x, t.y - mine[j]!.y)).toBeGreaterThanOrEqual(canopyGap(canopyRadius(t), canopyRadius(mine[j]!)) - 1e-9);
       });
       expect(canPlant(grid, o, nbrs, { ...ps, trees: mine }, v)).toBe(false);
     }

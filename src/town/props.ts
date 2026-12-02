@@ -31,6 +31,11 @@ export interface ClumpTree { x: number; y: number; kind: 0 | 1 | 2; size: 0 | 1 
 /** Canopy radius of a clump tree in world units. */
 export const canopyRadius = (t: { size: number; scale?: number }) => CANOPY * TREE_SIZES[t.size]! * (t.scale ?? 1);
 
+/** Canopies of a clump may overlap by this share of the smaller radius, so a clump reads as one full group. */
+export const CANOPY_OVERLAP = 0.25;
+/** Smallest distance between two canopy centres of radii a and b. */
+export const canopyGap = (a: number, b: number) => a + b - CANOPY_OVERLAP * Math.min(a, b);
+
 /** Is the point (x, y) inside the dual cell of vertex v: the union, over the quads at v, of the quarter (v, mid of the next edge, quad centre, mid of the previous edge)? */
 export function inCell(grid: Grid, v: number, x: number, y: number): boolean {
   const P = grid.positions;
@@ -50,22 +55,22 @@ export function inCell(grid: Grid, v: number, x: number, y: number): boolean {
 /**
  * A clump of `n` small trees grouped inside the dual cell of vertex v, around its centre (not one tree dead centre). Seeded by (v, salt) only: the same vertex always gives the same clump.
  * Each tree has a random kind (`main` most of the time), size (biased by `bias` 0..1, big in the middle of a grove) and a small scale; positions come from dart throwing inside the disc of radius
- * 0.47 of the shortest edge at v (which lies inside the cell) with every canopy inside that disc and no two canopies (nor any in `taken`) overlapping. If the darts fail the whole clump shrinks a step.
+ * 0.47 of the shortest edge at v (which lies inside the cell) with every canopy inside that disc and no two canopies (nor any in `taken`) overlapping by more than CANOPY_OVERLAP. If the darts fail the whole clump shrinks a step.
  */
 export function clump(grid: Grid, nbrs: number[][], v: number, salt: number, main: 0 | 1 | 2, n: number, bias: number, taken: { x: number; y: number; r: number }[] = []): ClumpTree[] {
   const P = grid.positions, vx = P[v * 2]!, vy = P[v * 2 + 1]!;
   const R = 0.47 * Math.min(...nbrs[v]!.map((u) => Math.hypot(P[u * 2]! - vx, P[u * 2 + 1]! - vy)));
   let best: ClumpTree[] = [];
-  for (const f of [1, 0.85, 0.72, 0.6]) {
+  for (const f of [1, 0.88, 0.78, 0.68, 0.58, 0.48, 0.4]) {
     const rng = makeRng(hash(v, salt)), out: ClumpTree[] = [];
     const draws = Array.from({ length: n }, () => ({ k: rng(), z: rng(), s: rng(), e: rng() }));
     draws.sort((a, b) => b.z - a.z);
     for (const d of draws) {
-      const x0 = d.z + (bias - 0.5) * 0.8, size = (x0 < 0.33 ? 0 : x0 < 0.7 ? 1 : 2) as 0 | 1 | 2, scale = (0.5 + 0.14 * d.s) * f;
+      const x0 = d.z + (bias - 0.5) * 0.8, size = (x0 < 0.33 ? 0 : x0 < 0.7 ? 1 : 2) as 0 | 1 | 2, scale = (0.65 + 0.2 * d.s) * f;
       const t: ClumpTree = { x: 0, y: 0, kind: d.k < 0.65 ? main : (Math.floor(d.k * 20) % 3) as 0 | 1 | 2, size, scale, seed: 1 + Math.floor(d.e * 1000) }, r = canopyRadius(t);
-      for (let dart = 0; dart < 40; dart++) {
+      for (let dart = 0; dart < 60; dart++) {
         const a = rng() * Math.PI * 2, dist = Math.sqrt(rng()) * Math.max(0, R - r), x = vx + Math.cos(a) * dist, y = vy + Math.sin(a) * dist;
-        if (!inCell(grid, v, x, y) || out.some((o) => Math.hypot(o.x - x, o.y - y) < canopyRadius(o) + r) || taken.some((o) => Math.hypot(o.x - x, o.y - y) < o.r + r)) continue;
+        if (!inCell(grid, v, x, y) || out.some((o) => Math.hypot(o.x - x, o.y - y) < canopyGap(canopyRadius(o), r)) || taken.some((o) => Math.hypot(o.x - x, o.y - y) < canopyGap(o.r, r))) continue;
         t.x = x; t.y = y; out.push(t); break;
       }
     }
@@ -81,8 +86,8 @@ export function clump(grid: Grid, nbrs: number[][], v: number, salt: number, mai
  * clusters too), the rim is ragged, and size falls from large in the middle to small at the edge. The spots depend only on the grid and the seed, never on what is built,
  * so building or demolishing nearby only switches the spots it touches (placeProps filters them by the clearance rule below).
  */
-export const CLUSTER_CELL = 14;
-const CLUSTER_CHANCE = 0.7, CLUSTER_RADIUS = [3.2, 7.5], CLUSTER_SPACING = [1.6, 2.4];
+export const CLUSTER_CELL = 10;
+const CLUSTER_CHANCE = 0.62, CLUSTER_RADIUS = [3.2, 6], CLUSTER_SPACING = [1.5, 2];
 /** A grove spot: a clump of 3 to 4 small trees inside one vertex's dual cell. */
 export type TreeSpot = ClumpTree[];
 const spotCache = new WeakMap<Grid, { seed: number; spots: Map<number, TreeSpot> }>();

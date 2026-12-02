@@ -9,3 +9,5 @@
 - 01:07 running props/generate/wildlife tests (maxWorkers=2, about 1-2 min).
 - 01:08 tests green (39 in props/wildlife/generate/courtyards/outdoors). Running e2e/v3-trees.mjs all (frozen, about 40 s).
 - 01:09 final shots + tests (maxWorkers=2), about 1-2 min.
+- 01:12 fuller clumps: scale 0.65-0.85, 25% canopy overlap allowed, groves back to cell 10/chance 0.9. Running e2e shots (about 40 s) and touched tests (maxWorkers=2, about 30 s).
+- 01:17 tuned: chance 0.65, radius 3.2-6, spacing 1.5-2, tree LOD rings scale with tree scale (render/props.ts); seed 1: 455 trees, far 58/154k, street 61/274k. Running touched tests (maxWorkers=2), then commit.
