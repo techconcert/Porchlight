@@ -1,7 +1,7 @@
 import type { Scene } from 'three';
 import { buildGrid, type Grid } from './grid/grid';
 import { Occupancy } from './grid/occupancy';
-import { makeTerrain } from './grid/terrain';
+import { makeGroundAt, makeTerrain } from './grid/terrain';
 import { Town } from './render/town';
 import { TownData } from './town/data';
 import { Pedestrians } from './town/walkers';
@@ -25,6 +25,6 @@ export function createWorld(scene: Scene, seed: number, hour: number, first?: Gr
   town.setGarages(peds.garageHomes);
   const planted: Planted = new Map();
   const wildlife = new Wildlife(seed);
-  return { seed, grid, occ, town, data, traffic, peds, planted, treeSeed: seed, wildlife, dispose: () => town.dispose() };
+  return { seed, grid, occ, groundAt: makeGroundAt(grid, occ), town, data, traffic, peds, planted, treeSeed: seed, wildlife, dispose: () => town.dispose() };
 }
 export type World = ReturnType<typeof createWorld>;

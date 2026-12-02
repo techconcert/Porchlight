@@ -1,5 +1,6 @@
 import { LEVEL_H, MAX_LEVEL, STEP_MAX } from '../config';
-import { LAND, vertexNeighbors, type Grid } from './grid';
+import { LAND, locateQuad, quadParams, vertexNeighbors, type Grid } from './grid';
+import type { Occupancy } from './occupancy';
 import { hash, makeRng } from './rng';
 
 /** Smoothstep: zero slope at both ends, so the ground is C1 across quad edges. */
@@ -87,4 +88,22 @@ export function makeTerrain(g: Grid, seed: number): Uint8Array {
   }
   for (let v = 0; v < n; v++) if (!level[v]) level[v] = 1;
   return level;
+}
+
+/** Ground height sampler over per-vertex heights `groundY(v)`: `groundField` of the four corners of the quad that holds the point (grid space); 0 outside the grid. */
+export function makeSampler(grid: Grid, groundY: (v: number) => number): (x: number, y: number) => number {
+  return (x, y) => {
+    const q = locateQuad(grid, x, y);
+    if (q < 0) return 0;
+    const h0 = groundY(grid.quads[q * 4]!), h1 = groundY(grid.quads[q * 4 + 1]!), h2 = groundY(grid.quads[q * 4 + 2]!), h3 = groundY(grid.quads[q * 4 + 3]!);
+    if (h0 === h1 && h1 === h2 && h2 === h3) return h0;
+    const [u, v] = quadParams(grid, q, x, y);
+    return groundField(h0, h1, h2, h3, u, v);
+  };
+}
+
+/** The world's ground height sampler `groundAt(x, y)`: skips all work on a flat town (relief false) and when the four corners of the quad are at one level. */
+export function makeGroundAt(grid: Grid, occ: Occupancy): (x: number, y: number) => number {
+  const at = makeSampler(grid, (v) => occ.groundY(v));
+  return (x, y) => (occ.relief ? at(x, y) : 0);
 }

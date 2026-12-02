@@ -8,6 +8,7 @@ import { groundCode, pickGround, pickModule, type Pick, type States } from '../m
 import { ownsOutline, stiltTemplate } from '../modules/stilts';
 import { hash } from '../grid/rng';
 import { LAND, vertexNeighbors } from '../grid/grid';
+import { groundField, makeGroundAt } from '../grid/terrain';
 import { deriveBuildings, facesBuilding, type Building } from '../town/buildings';
 import { CHIMNEY_GABLE_CHANCE, CHIMNEY_HIP_CHANCE, CHUNK_SIZE, FLOOR_HEIGHT, PALETTE, QUAD, ROOF_COLOURS, TIERS, TIER_MODE, WALL_FAMILIES } from '../config';
 import { assignTiers, NearMesh, QATTRS, vertsOf, type QGeo } from './tiers';
@@ -142,6 +143,8 @@ export class Town {
   /** Quad centre (world x, z) and half height of its tallest column. */
   private qPos = new Float32Array(0);
   private qHalf = new Float32Array(0);
+  /** Ground height anywhere (grid space), for the contact rings. */
+  private readonly groundAt: (x: number, y: number) => number;
   private qDirty = new Set<number>();
   /** Land vertices with a non-land vertex in one of their quads: where a road can end at the coast (v3 #38). */
   private coastLand: number[] = [];
@@ -190,6 +193,7 @@ export class Town {
 
   constructor(private readonly grid: Grid, private readonly occ: Occupancy, scene: Scene) {
     scene.add(this.group);
+    this.groundAt = makeGroundAt(grid, occ);
     const ground = scene.userData.groundColor as Color | undefined; // (the scene's ground material colour: its night tint, shared by reference)
     if (ground) this.glow.uGround.value = ground;
     this.occTex = new DataTexture(new Uint8Array(grid.vertexCount * occ.maxFloors).fill(255), grid.vertexCount * occ.maxFloors, 1, RedFormat);
@@ -710,6 +714,9 @@ export class Town {
     const V = this.grid.vertexCount, sv = vid.find((v) => this.occ.solid(v, level)), fv = vid.find((v) => this.occ.floors(v) > 0);
     const bid = slot === 0 ? 0 : sv !== undefined ? Math.max(0, this.unit[level * V + sv]!) : fv === undefined ? 0 : Math.max(0, this.unit[(this.occ.floors(fv) - 1) * V + fv]!);
 
+    // Heights (v4 heights spec 2.3, 6.1): ground cells ride the smooth ground field of their four corners, building cells stand flat on the constant base of their level.
+    const relief = this.occ.relief, hc = relief && slot === 0 ? vid.map((v) => this.occ.groundY(v)) : null;
+    const flatG = hc !== null && hc[0] === hc[1] && hc[1] === hc[2] && hc[2] === hc[3], baseY = relief && slot > 0 ? this.occ.groundY(sv ?? fv ?? vid[0]!) : 0;
     const gx = vid.map((v) => gp[v * 2]!), gy = vid.map((v) => gp[v * 2 + 1]!);
     const bend = bendField(this.grid, q, vid, gx, gy), dq = [0, 0];
     // Quads with a strong bilinear twist would pull wall details off the wall: drop the loose ones (shutters, trim, ribs, steps); timber and iron stay so frames, posts, awnings and lanterns survive.
@@ -728,7 +735,7 @@ export class Town {
         p[jj * 3] = w[0]! * gx[0]! + w[1]! * gx[1]! + w[2]! * gx[2]! + w[3]! * gx[3]!;
         p[jj * 3 + 2] = -(w[0]! * gy[0]! + w[1]! * gy[1]! + w[2]! * gy[2]! + w[3]! * gy[3]!);
         if (bend) { bend(X, Y, dq); p[jj * 3] = p[jj * 3]! + dq[0]!; p[jj * 3 + 2] = p[jj * 3 + 2]! - dq[1]!; }
-        p[jj * 3 + 1] = slot === 0 ? Z : (level + Z) * FLOOR_HEIGHT;
+        p[jj * 3 + 1] = slot === 0 ? Z + (hc === null ? 0 : flatG ? hc[0]! : groundField(hc[0]!, hc[1]!, hc[2]!, hc[3]!, X, Y)) : baseY + (level + Z) * FLOOR_HEIGHT;
         zs[jj] = Z;
         sn[jj * 3] = 0; sn[jj * 3 + 1] = 0; sn[jj * 3 + 2] = 0; smc[jj] = 0;
         if (tn) {
@@ -839,7 +846,7 @@ export class Town {
         const out = (p: readonly number[]) => [vx + (p[0]! - vx) * (1 + F), vz + (p[1]! - vz) * (1 + F)] as const;
         for (let i = 0; i < 2; i++) {
           const a = pts[i]!, b = pts[i + 1]!, oa = out(a), ob = out(b);
-          for (const [p, al] of [[a, A], [b, A], [ob, 0], [a, A], [ob, 0], [oa, 0]] as [readonly number[], number][]) { pos.push(p[0]!, 0.004, p[1]!); col.push(ink[0]!, ink[1]!, ink[2]!, al); }
+          for (const [p, al] of [[a, A], [b, A], [ob, 0], [a, A], [ob, 0], [oa, 0]] as [readonly number[], number][]) { pos.push(p[0]!, this.groundAt(p[0]!, -p[1]!) + 0.004, p[1]!); col.push(ink[0]!, ink[1]!, ink[2]!, al); }
         }
       }
     }
@@ -911,7 +918,7 @@ export class Town {
     for (let k = 0; k < 4; k++) maxH = Math.max(maxH, occ.floors(grid.quads[q * 4 + k]!));
     let cells = 0;
     for (let s = 1; s <= maxH + 1; s++) if (this.states(q, s).some((x) => x !== 0)) cells++;
-    this.qCells[q] = cells; this.qHalf[q] = 0.5 * (maxH + 1) * FLOOR_HEIGHT;
+    this.qCells[q] = cells; this.qHalf[q] = 0.5 * (maxH + 1) * FLOOR_HEIGHT + (occ.groundY(grid.quads[q * 4]!) + occ.groundY(grid.quads[q * 4 + 1]!) + occ.groundY(grid.quads[q * 4 + 2]!) + occ.groundY(grid.quads[q * 4 + 3]!)) / 4;
     this.qGround[q] = this.buildQuad(q, 2, true);
     this.qGeo[2]![q] = this.buildQuad(q, 2);
     for (const t of [0, 1]) if (this.qGeo[t]![q]) this.qStale[q]! |= 1 << t;

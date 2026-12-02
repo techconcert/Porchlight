@@ -25,6 +25,7 @@ import { FLOOR_HEIGHT, GRID_RADIUS, GRID_SEED, LATTICE_EDGE, RELAX_ITERATIONS, R
 const firstGrid = buildGrid({ radius: GRID_RADIUS, seed: GRID_SEED, edge: LATTICE_EDGE, relaxIterations: RELAX_ITERATIONS });
 const view = createScene(document.body, firstGrid);
 let w = createWorld(view.scene, GRID_SEED, START_HOUR, firstGrid, (q, on) => view.setHole(q, on));
+view.setTerrain(undefined, (v) => w.occ.groundY(v)); // the plinth follows the terrain levels of the current world
 const clock = new Clock();
 /** Distant islets, the lighthouse and the boats (render/opensea.ts), seeded by the map seed; rebuilt on Reset map. */
 const openSea = createOpenSea(view.scene);
@@ -76,7 +77,7 @@ const toolbar = createToolbar(document.body, (t) => { colours.show(t === 'house'
 function resetMap(seed?: number) {
   w.dispose();
   w = createWorld(view.scene, typeof seed === 'number' ? seed : 1 + Math.floor(Math.random() * 0x7fffffff), START_HOUR, undefined, (q, on) => view.setHole(q, on));
-  view.setGrid(w.grid);
+  view.setGrid(w.grid); // (rebuilds the plinth on the new world's terrain)
   openSea.set(w.seed, w.grid, view.controls.maxDistance);
   seaLife.set(w.seed, w.grid, openSea.plan);
   nbrs = vertexNeighbors(w.grid);

@@ -14,6 +14,8 @@ export const MAX_LEVEL = 5;
 /** Largest level step between a terrain vertex and its downhill parent in `makeTerrain` (a 3-step cliff can carry a waterfall, never more). */
 export const STEP_MAX = 3;
 export const LEVEL_H = PERSON_H;
+/** Plinth subdivisions per quad edge (v4 heights spec 7): the terrain mesh and its grid lines. */
+export const TERRAIN_SEG = 4;
 export const WATERFALL_DROP = 3;
 export const ROAD_STEP = 1;
 export const CAR_L = 2.3 * P;

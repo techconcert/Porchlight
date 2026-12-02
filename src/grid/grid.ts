@@ -301,7 +301,7 @@ export function locateQuad(g: Grid, x: number, y: number): number {
       const u = g.quads[q * 4 + k]!, v = g.quads[q * 4 + (k + 1) % 4]!;
       const ux = g.positions[u * 2]!, uy = g.positions[u * 2 + 1]!;
       const cross = (g.positions[v * 2]! - ux) * (y - uy) - (g.positions[v * 2 + 1]! - uy) * (x - ux);
-      if (cross < 0) inside = false;
+      if (cross < -1e-9) inside = false; // (a point exactly on a shared edge belongs to both quads)
     }
     if (inside) return q;
   }

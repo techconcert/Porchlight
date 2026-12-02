@@ -6,7 +6,7 @@ import {
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { LAND, type Grid } from '../grid/grid';
 import { GROUND, PALETTE } from '../config';
-import { meadowColor } from './meadow';
+import { Plinth } from './plinth';
 import { createSea } from './sea';
 import { daylight, newDaylight } from './daylight';
 const sstep = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -69,63 +69,28 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   const sea = createSea(scene, grid, extent * 40, groundMat);
   scene.userData.sea = sea; // (the world wires river mouths into it, world.ts)
 
-  // Plinth and grid lines depend on the grid: built by buildGround, replaced (and disposed) on reset.
-  let ground!: Mesh, gridLines!: LineSegments;
-  // Cut-outs for water cells: the plinth triangles and grid line segments under a river cell collapse to a point.
-  let plinthBase = new Float32Array(0), lineBase = new Float32Array(0), holes = new Uint8Array(0), segHoles = new Uint8Array(0);
-  let segOf = new Map<number, number>();
+  // Plinth and grid lines depend on the grid: built by Plinth (render/plinth.ts), replaced (and disposed) on reset.
   const P = (v: number) => [grid.positions[v * 2]!, -grid.positions[v * 2 + 1]!] as const;
+  let plinth!: Plinth, ground!: Mesh, gridLines!: LineSegments;
+  /** Height of the ground at a vertex (occupancy's level), bound by `setTerrain`; flat (0) until then. */
+  let groundY: (v: number) => number = () => 0;
   const gridBase = new Color(GROUND.gridLine);
   const gridMat = new LineBasicMaterial({ color: GROUND.gridLine, transparent: true, opacity: 0.4 });
   const nightTint = new Color(0.78, 0.6, 1.2);
   function buildGround() {
     for (const o of [ground, gridLines]) if (o) { scene.remove(o); o.geometry.dispose(); }
-    const pos: number[] = [], col: number[] = [];
-    const meadowAt = (v: number) => meadowColor(P(v)[0], P(v)[1]);
-    const tri = (a: number[], ca: Color, b: number[], cb: Color, d: number[], cd: Color) => {
-      // Wind every plinth triangle so it faces up.
-      const order = (b[2]! - a[2]!) * (d[0]! - a[0]!) - (b[0]! - a[0]!) * (d[2]! - a[2]!) >= 0 ? [[a, ca], [b, cb], [d, cd]] : [[a, ca], [d, cd], [b, cb]];
-      for (const [p, cc] of order as [number[], Color][]) { pos.push(...p); col.push(cc.r, cc.g, cc.b); }
-    };
-    for (let q = 0; q < grid.quadCount; q++) {
-      const v = [0, 1, 2, 3].map((k) => grid.quads[q * 4 + k]!);
-      const pt = v.map((i) => [P(i)[0], 0, P(i)[1]]);
-      const cc = v.map((i) => meadowAt(i));
-      tri(pt[0]!, cc[0]!, pt[1]!, cc[1]!, pt[2]!, cc[2]!);
-      tri(pt[0]!, cc[0]!, pt[2]!, cc[2]!, pt[3]!, cc[3]!);
-    }
-    plinthBase = Float32Array.from(pos);
-    holes = new Uint8Array(grid.quadCount);
-    const plinthGeo = new BufferGeometry();
-    plinthGeo.setAttribute('position', new Float32BufferAttribute(pos, 3));
-    plinthGeo.setAttribute('color', new Float32BufferAttribute(col, 3));
-    plinthGeo.computeVertexNormals();
-    ground = new Mesh(plinthGeo, groundMat);
+    plinth = new Plinth(grid, groundY);
+    ground = new Mesh(plinth.plinth, groundMat);
     ground.receiveShadow = true;
-    scene.add(ground);
-
-    const lines: number[] = [];
-    segOf = new Map();
-    const ekey = (a: number, b: number) => (a < b ? a * 0x100000 + b : b * 0x100000 + a);
-    for (let q = 0; q < grid.quadCount; q++) {
-      for (let e = 0; e < 4; e++) {
-        const n = grid.neighbors[q * 4 + e]!;
-        if (n !== -1 && n < q) continue; // draw shared edges once
-        const a = grid.quads[q * 4 + e]!, b = grid.quads[q * 4 + (e + 1) % 4]!;
-        segOf.set(ekey(a, b), lines.length / 6);
-        lines.push(grid.positions[a * 2]!, 0.01, -grid.positions[a * 2 + 1]!, grid.positions[b * 2]!, 0.01, -grid.positions[b * 2 + 1]!);
-      }
-    }
-    lineBase = Float32Array.from(lines);
-    segHoles = new Uint8Array(lines.length / 6);
-    const lineGeo = new BufferGeometry();
-    lineGeo.setAttribute('position', new Float32BufferAttribute(lines, 3));
-    gridLines = new LineSegments(lineGeo, gridMat);
-    scene.add(gridLines);
-    // Quads with any water vertex: the terrain mesh (render/sea.ts, same material) is the meadow there, with the smooth shore as its edge. Cut the plinth out under them from the start.
-    for (let q = 0; q < grid.quadCount; q++) if ([0, 1, 2, 3].some((k) => grid.terrain[grid.quads[q * 4 + k]!] !== LAND)) setHole(q, true);
+    gridLines = new LineSegments(plinth.lines, gridMat);
+    scene.add(ground, gridLines);
   }
   buildGround();
+  /** Rewrite the plinth and grid lines of `quads` (default: all) after terrain levels changed; `groundOf` (first call, or to rebind) gives the ground height of a vertex. Cut-outs stay as they are. */
+  function setTerrain(quads?: Iterable<number>, groundOf?: (v: number) => number) {
+    if (groundOf) { groundY = groundOf; plinth.groundY = groundOf; }
+    plinth.setTerrain(quads);
+  }
 
   // Hover glow: a soft volume over the dual cell of a vertex (its share of each quad around it, up to 8 quads) for the floor, road or tile an edit
   // changes: a bright rim on the outer edges fading towards the middle and the base, additive and depth tested (one extra draw, no extra pass).
@@ -301,21 +266,7 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
 
   /** Cut the plinth and grid lines out under quad q (a river cell draws its own ground), or put them back. */
   function setHole(q: number, on: boolean) {
-    if (holes[q] === +on) return;
-    holes[q] = +on;
-    if ([0, 1, 2, 3].every((k) => grid.terrain[grid.quads[q * 4 + k]!] === LAND)) sea.setRiverQuad(q, on); // a hole under all-land quad is a river cell: the shore plane must not cover its water
-    const pa = ground.geometry.getAttribute('position')!, la = gridLines.geometry.getAttribute('position')!;
-    const set = (attr: typeof pa, base: Float32Array, i: number, n: number, hide: boolean) => {
-      for (let j = 0; j < n; j++) for (let c = 0; c < 3; c++) attr.array[(i + j) * 3 + c] = hide ? base[i * 3 + c]! : base[(i + j) * 3 + c]!;
-      attr.needsUpdate = true;
-    };
-    set(pa, plinthBase, q * 6, 6, on);
-    for (let e = 0; e < 4; e++) {
-      const a = grid.quads[q * 4 + e]!, b = grid.quads[q * 4 + (e + 1) % 4]!;
-      const seg = segOf.get(a < b ? a * 0x100000 + b : b * 0x100000 + a)!;
-      segHoles[seg] = Math.max(0, segHoles[seg]! + (on ? 1 : -1));
-      set(la, lineBase, seg * 2, 2, segHoles[seg]! > 0);
-    }
+    if (plinth.setHole(q, on) && [0, 1, 2, 3].every((k) => grid.terrain[grid.quads[q * 4 + k]!] === LAND)) sea.setRiverQuad(q, on); // a hole under all-land quad is a river cell: the shore plane must not cover its water
   }
 
   /** Swap in a new grid (reset): rebuild the plinth and grid lines, free the old ones. */
@@ -349,5 +300,5 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   /** Hover colour: warm while building, red while demolishing. */
   const setHoverColor = (demolish: boolean) => hoverMat.color.set(demolish ? PALETTE.dangerGlow : PALETTE.hover);
 
-  return { renderer, scene, camera, controls, sea, get ground() { return ground; }, setGrid, setHole, setHoverColor, setHover, setTime, shadow, follow, followCamera: () => { followSurface(); dome.position.copy(camera.position); fitShadow(); skyHaze(); } };
+  return { renderer, scene, camera, controls, sea, get ground() { return ground; }, setGrid, setHole, setTerrain, setHoverColor, setHover, setTime, shadow, follow, followCamera: () => { followSurface(); dome.position.copy(camera.position); fitShadow(); skyHaze(); } };
 }
