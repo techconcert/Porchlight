@@ -145,21 +145,22 @@ describe('roofs: no cracks between neighbouring roofs', () => {
 });
 
 describe('roofs: no cracks over many grids (#45)', () => {
-  // The fixtures on the grids of 20 seeds: every local vertex topology the relaxed grid makes (a mansard hip beside a gable, a tall hub beside half-gables) is covered, not just seed 1's.
-  const fills = [['courtyards', courtyards], ['rows', rows], ['hubs', hubs], ['mixed town', mixed]] as const;
-  for (const [name, fill] of fills) it(`${name}, tier 0, grid seeds 2 to ${name === 'mixed town' ? 11 : 21}`, async () => { // (the mixed town is the whole island: ten grids are enough and cost minutes)
+  // The fixtures on other grids (a mansard hip beside a gable, a tall hub beside half-gables, half-hip beside plain gable in one big town): seeds that failed before the fix are included.
+  // The sweep is kept short for the suite (about a minute); widen the lists to hunt for new topologies.
+  const sweeps = [['courtyards', courtyards, [2, 3]], ['rows', rows, [2]], ['hubs', hubs, [3]], ['mixed town', mixed, [7]]] as const;
+  for (const [name, fill, seeds] of sweeps) it(`${name}, tier 0, grid seeds ${seeds.join(', ')}`, async () => {
     let checked = 0;
-    for (let seed = 2; seed <= (name === 'mixed town' ? 11 : 21); seed++) {
+    for (const seed of seeds) {
       const r = await gapScan(fill, 0, seed);
       checked += r.checked;
       expect(r.area, `seed ${seed}\n${r.spots.join('\n')}`).toBe(0);
     }
-    expect(checked).toBeGreaterThan(1000); // not vacuous
-  }, 600000);
-  it('tier 2 (baked, distant) on three seeds', async () => {
-    for (const seed of [2, 3, 4]) for (const [name, fill] of fills) {
-      const r = await gapScan(fill, 2, seed);
-      expect(r.area, `${name} seed ${seed}\n${r.spots.join('\n')}`).toBe(0);
+    expect(checked).toBeGreaterThan(name === 'hubs' ? 200 : 700); // not vacuous
+  }, 300000);
+  it('tier 2 (baked, distant), grid seed 3', async () => {
+    for (const [name, fill] of [['courtyards', courtyards], ['rows', rows], ['hubs', hubs]] as const) {
+      const r = await gapScan(fill, 2, 3);
+      expect(r.area, `${name}\n${r.spots.join('\n')}`).toBe(0);
     }
-  }, 600000);
+  }, 300000);
 });

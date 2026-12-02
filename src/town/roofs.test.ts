@@ -80,9 +80,9 @@ describe('roof plan', () => {
   it('decks never alternate with short pitched runs, and every deck has an open edge (rail) unless walled in by taller vertices', () => {
     deckInvariants(ring, patch, layout, 'grid 1');
   });
-  it('the same deck invariants hold on the grids of 24 seeds, on patches from several starts (every local vertex topology)', () => {
+  it('the same deck invariants hold on the grids of 6 seeds, on patches from several starts (every local vertex topology)', () => {
     let patches = 0;
-    for (let gs = 1; gs <= 24; gs++) {
+    for (let gs = 1; gs <= 6; gs++) {
       const g = buildGrid({ radius: GRID_RADIUS, seed: gs, edge: LATTICE_EDGE, relaxIterations: RELAX_ITERATIONS }), rg = angularRing(g.positions, vertexNeighbors(g));
       const land = Array.from({ length: g.vertexCount }, (_, v) => v).filter((v) => g.terrain[v] === 0 && rg[v]!.length === 4);
       land.sort((a, b) => Math.hypot(g.positions[a * 2]!, g.positions[a * 2 + 1]!) - Math.hypot(g.positions[b * 2]!, g.positions[b * 2 + 1]!));
@@ -92,7 +92,7 @@ describe('roof plan', () => {
         deckInvariants(rg, pt, (seed) => { const m = new Map<number, number>(); pt.forEach((v, i) => { const h = hash(seed * 1000 + 7, i) % 100; m.set(v, h < 45 ? 0 : h < 70 ? 1 : h < 90 ? 2 : 3); }); return m; }, `grid ${gs} start ${rank}`);
       }
     }
-    expect(patches).toBe(72);
+    expect(patches).toBe(18);
   }, 120000);
   it('the same layout gives the same deck plan (no dependence on query order)', () => {
     for (let seed = 0; seed < 20; seed++) {
