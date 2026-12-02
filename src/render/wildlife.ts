@@ -111,4 +111,3 @@ export function createWildlife(scene: Scene, camera: Camera) {
   const drawCalls = () => group.children.filter((c) => (c as InstancedMesh).count > 0).length;
   return { draw, drawCalls, group, dispose: () => scene.remove(group) };
 }
-export type WildlifeView = ReturnType<typeof createWildlife>;
