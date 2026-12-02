@@ -12,4 +12,6 @@ Changes
 
 QA: `node e2e/v3-coastends.mjs 4 shots river street,mid,far,plan` (seed 4), saved as docs/qa/v3-mouth-blend-{before,after}-{street,mid,far}-{day,night}.png and after-plan-day (software GL, about 5 min). The user's screenshot is docs/qa/v3-mouth-user.png.
 
-Left imperfect: a small step (about 0.1 unit) remains where the cell's bank ends and the channel edge begins (visible only in close plan or mid views), with a tiny green wedge of shore-plane grass beside the wall end; its source was not isolated (it is not the cell's meadow strips).
+Review round 2: the notches came from the stone wall ending in a coping strip and ledge beside the sand rim, with the water-side shift (LEDGE_W) not matching the channel edge at the chord. Now the stone wall covers the first 7 of 12 steps; the rest is one sand slope (no coping, no ledge) that narrows to nothing at the edge midpoint so it meets the channel edge; the sand patch past the chord is 0.25 long. The depth fade to MOUTH_D is now linear over the first 66 percent of the cell (no smoothstep band).
+
+Left imperfect: the river's deep blue still lightens only over the last cell (the upstream cell cannot know it is next to a mouth), so a soft diagonal darker core ends about one cell before the mouth; it is a gradient, not an edge. A faint shade seam remains where the sand slope meets the shore plane's sand (a tone difference, no step).

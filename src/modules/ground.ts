@@ -73,7 +73,7 @@ export function waterLayer(T: Tris, s: States): void {
     const fade = (x: number, e: number) => (e >= 1 || x <= e ? 1 : 1 - (x - e) / (1 - e));
     const ramp = (x: number) => Math.min(1, Math.max(0, (x - 0.55) / 0.45));
     // Toward the sea the depth value falls to MOUTH_D at the edge midpoint (the pale tint of open shallows), so the river's colour blends into the sea's instead of ending in a line.
-    const toSea = (x: number) => sstep(0.05, 0.6, x), flat = (base: number, w: number) => base + (MOUTH_D - base) * w; // (the whole width of the water has the one value MOUTH_D from 60 percent of the way to the edge midpoint on, bank highlight included: the sea's channel, which overlaps the tile's last stretch, starts from exactly that colour)
+    const toSea = (x: number) => Math.min(1, x / 0.66), flat = (base: number, w: number) => base + (MOUTH_D - base) * w; // (the whole width of the water has the one value MOUTH_D from 66 percent of the way to the edge midpoint on (a linear ease, so no band edge shows), bank highlight included: the sea's channel, which overlaps the tile's last stretch, starts from exactly that colour)
     const depth = (u: number, t: number) => flat(1 - Math.max(rA ? 0 : ramp(u) * fade(t, endA), rB ? 0 : ramp(t) * fade(u, endB)), Math.max(seaA ? toSea(u) : 0, seaB ? toSea(t) : 0));
     const waterSquare = () => {
       for (let i = 0; i < WATER_N; i++) for (let j = 0; j < WATER_N; j++) {
@@ -114,10 +114,16 @@ export function waterLayer(T: Tris, s: States): void {
           if (rim(a) - bank(a) > 1e-6 || rim(b) - bank(b) > 1e-6) quadMN([[a, bank(a)], [b, bank(b)], [b, rim(b)], [a, rim(a)]], 0, SLOT.SAND, [1, 1, 1, 1]);
           if (1 - rim(a) > 1e-6 || 1 - rim(b) > 1e-6) quadMN([[a, rim(a)], [b, rim(b)], [b, 1], [a, 1]], 0, SLOT.MEADOW, [1, 1, 1, 1]); // (where the bank has not curved in yet the strips have no width)
         }
-        quadMN([[1, bank(1)], [1.12, bank(1)], [1.12, 1], [1, 1]], 0, SLOT.SAND, [1, 1, 1, 1]); // (the rim runs a little past the edge midpoint over the shore plane's own sand, so the two overlap and no corner of meadow or open water is left between them)
+        quadMN([[1, bank(1)], [1.25, bank(1)], [1.25, 1], [1, 1]], 0, SLOT.SAND, [1, 1, 1, 1]); // (the rim runs a little past the edge midpoint over the shore plane's own sand, so the two overlap and no corner of meadow or open water is left between them)
         const path = ms.map((m) => (sa ? [m, bank(m)] : [bank(m), m]) as [number, number]);
         const slope = (i: number) => (bank(ms[i + 1]!) - bank(ms[i]!)) / (1 / NM);
-        wall(path, (i) => (sa ? vec(slope(i), -1) : vec(-1, slope(i))), ([u, t]) => (sa ? [u, t - LEDGE_W] : [u - LEDGE_W, t]), (i) => (ms[i]! >= 0.7 ? SLOT.SAND : SLOT.STONE)); // (the bank turns to sand over its last stretch, like the rim beside it: it runs into the beach instead of ending in a stone face)
+        // Stone wall over the first 7 of 12 steps; from there the bank is one smooth sand slope (no coping, no ledge) that runs flush out of the wall's end into the rim and the beach.
+        const NW = 7, shiftW = (q: [number, number]): [number, number] => (sa ? [q[0], q[1] - LEDGE_W] : [q[0] - LEDGE_W, q[1]]);
+        wall(path.slice(0, NW + 1), (i) => (sa ? vec(slope(i), -1) : vec(-1, slope(i))), shiftW);
+        for (let i = NW; i < NM; i++) {
+          const [u0, t0] = path[i]!, [u1, t1] = path[i + 1]!, f0 = 1 - sstep(0.6, 1, ms[i]!), f1 = 1 - sstep(0.6, 1, ms[i + 1]!), [a0, b0] = sa ? [u0, t0 - LEDGE_W * f0] : [u0 - LEDGE_W * f0, t0], [a1, b1] = sa ? [u1, t1 - LEDGE_W * f1] : [u1 - LEDGE_W * f1, t1]; // (the slope narrows to nothing at the edge midpoint, where the channel's own edge takes over)
+          T.face([pt(u0, t0, 0), pt(u1, t1, 0), pt(a1, b1, WALL_BOT), pt(a0, b0, WALL_BOT)], SLOT.SAND, sa ? vec(slope(i), -1) : vec(-1, slope(i)), [1, 1, 0.8, 0.8]);
+        }
       } else {
         waterSquare();
         if (!rA) wall([[1, 0], [1, endA]], () => vec(-1, 0), ([u, t]) => [u - LEDGE_W, t]);
