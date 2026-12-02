@@ -41,7 +41,7 @@ const BIRD_CLEAR = 0.8, BIRD_LIFT = 0.3, BIRD_RAMP = 0.3, BIRD_ENDS = 0.9;
 /** Perches on tree tops and roof apexes, the water graph and the banks. Pure function of the town. */
 export function buildHabitat(grid: Grid, occ: Occupancy, nbrs: number[][], props: PropSet, roofOf: (v: number) => { kind: string; rise: number; wide?: number; cupola?: boolean } | null): Habitat {
   const P = grid.positions, perches: Spot[] = [], tops: Spot[] = [], adj = new Map<number, number[]>(), banks = new Map<number, Spot[]>();
-  for (const t of props.trees) { const z = (t.kind === 1 ? 1.55 : 1.62) * TREE_SIZES[t.size]!; perches.push({ key: 't' + t.v, x: t.x, y: t.y, z }); tops.push({ key: '', x: t.x, y: t.y, z }); }
+  props.trees.forEach((t, i) => { const z = (t.kind === 1 ? 1.55 : 1.62) * TREE_SIZES[t.size]! * (t.scale ?? 1); perches.push({ key: `t${t.v}-${i}`, x: t.x, y: t.y, z }); tops.push({ key: '', x: t.x, y: t.y, z }); });
   for (let v = 0; v < grid.vertexCount; v++) {
     const f = occ.floors(v);
     if (f === 0) continue;

@@ -5,3 +5,7 @@
 - 17:49 committing. Remaining failures (shore.test.ts, stiltsea.test.ts) are the other agent's in-progress stilts work.
 - 17:52 follow-up: denser, fewer, fuller groves (cell 12, steeper rim falloff, tighter spacing, some large woods). Running e2e/v3-trees.mjs all (about 20 s) and props tests (about 80 s).
 - 17:54 follow-up done: 245 trees seed 1, far 58/120k, street 66/314k; props/generate/wildlife tests 26 green, tsc clean. Committing.
+- 01:06 in-cell clumps: planted vertex = seeded 3-5 tree clump inside its dual cell (props.ts clump/inCell), groves use clumps on sparser vertices; plantCluster removed; wildlife perch keys per tree. Next: code (about 20 min), then props/wildlife/generate tests with --maxWorkers=2 (about 1-2 min), then e2e shots (about 1 min).
+- 01:07 running props/generate/wildlife tests (maxWorkers=2, about 1-2 min).
+- 01:08 tests green (39 in props/wildlife/generate/courtyards/outdoors). Running e2e/v3-trees.mjs all (frozen, about 40 s).
+- 01:09 final shots + tests (maxWorkers=2), about 1-2 min.

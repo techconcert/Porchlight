@@ -14,7 +14,7 @@ import { createCars, createPeds } from './render/figures';
 import { createProps } from './render/props';
 import { createWildlife } from './render/wildlife';
 import { buildHabitat } from './town/wildlife';
-import { canPlant, placeProps, plantCluster, prunePlanted } from './town/props';
+import { canPlant, placeProps, prunePlanted } from './town/props';
 import { buildSpots, gardenRoute } from './town/outdoors';
 import { createBays, createCrossings, createDebug } from './render/overlays';
 import * as config from './config';
@@ -177,10 +177,7 @@ attachPointer({
     const tool = toolbar.tool;
     if (tool === 'paint') { if (occ.floors(v) > 0) w.town.paintBuilding(v, colours.family); return refreshHover(); }
     if (tool === 'tree') {
-      if (treeAt(v)) {
-        for (const c of [v, ...plantCluster(w.grid, w.occ, nbrs, props.items, v)]) w.planted.set(c, nextTree);
-        nextTree = ((nextTree + 1) % 3) as 0 | 1 | 2; refreshProps();
-      }
+      if (treeAt(v)) { w.planted.set(v, nextTree); nextTree = ((nextTree + 1) % 3) as 0 | 1 | 2; refreshProps(); }
       return refreshHover();
     }
     if (w.town.edit(v, 'add', () => (tool === 'road' ? occ.addRoad(v) : tool === 'river' ? occ.addRiver(v) : tool === 'pier' ? occ.addPier(v) : addFloor(v, tool === 'shop')), performance.now())) scatter(v);

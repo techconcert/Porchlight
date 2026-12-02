@@ -1,6 +1,7 @@
 import { LAND, type Grid } from '../grid/grid';
 import type { Occupancy } from '../grid/occupancy';
-import { hash } from '../grid/rng';
+import { hash, makeRng } from '../grid/rng';
+import { TREE_SIZES } from '../hero/props';
 import type { Building } from './buildings';
 import { dressCourtyard, findCourtyards } from './courtyards';
 
@@ -24,21 +25,72 @@ export interface PropSet { trees: PlacedTree[]; gardens: PlacedGarden[]; lamps: 
 
 const unit = (v: number, salt: number) => hash(v, salt) / 4294967296;
 
+/** Canopy radius of a tree at scale 1 and size multiplier 1 (the round crown's lumps reach about 0.5 to 0.6). */
+const CANOPY = 0.5;
+export interface ClumpTree { x: number; y: number; kind: 0 | 1 | 2; size: 0 | 1 | 2; scale: number; seed: number }
+/** Canopy radius of a clump tree in world units. */
+export const canopyRadius = (t: { size: number; scale?: number }) => CANOPY * TREE_SIZES[t.size]! * (t.scale ?? 1);
+
+/** Is the point (x, y) inside the dual cell of vertex v: the union, over the quads at v, of the quarter (v, mid of the next edge, quad centre, mid of the previous edge)? */
+export function inCell(grid: Grid, v: number, x: number, y: number): boolean {
+  const P = grid.positions;
+  for (const q of grid.vertexQuads[v]!) {
+    const ids = [0, 1, 2, 3].map((k) => grid.quads[q * 4 + k]!), i = ids.indexOf(v), nx = ids[(i + 1) % 4]!, pv = ids[(i + 3) % 4]!;
+    const poly = [v, 0, 1, 2].map((_, k) => k === 0 ? [P[v * 2]!, P[v * 2 + 1]!] : k === 1 ? [(P[v * 2]! + P[nx * 2]!) / 2, (P[v * 2 + 1]! + P[nx * 2 + 1]!) / 2] : k === 2 ? [ids.reduce((a, u) => a + P[u * 2]!, 0) / 4, ids.reduce((a, u) => a + P[u * 2 + 1]!, 0) / 4] : [(P[v * 2]! + P[pv * 2]!) / 2, (P[v * 2 + 1]! + P[pv * 2 + 1]!) / 2]);
+    let inside = false;
+    for (let a = 0, b = 3; a < 4; b = a++) {
+      const [ax, ay] = poly[a]!, [bx, by] = poly[b]!;
+      if ((ay! > y) !== (by! > y) && x < ((bx! - ax!) * (y - ay!)) / (by! - ay!) + ax!) inside = !inside;
+    }
+    if (inside) return true;
+  }
+  return false;
+}
+
+/**
+ * A clump of `n` small trees grouped inside the dual cell of vertex v, around its centre (not one tree dead centre). Seeded by (v, salt) only: the same vertex always gives the same clump.
+ * Each tree has a random kind (`main` most of the time), size (biased by `bias` 0..1, big in the middle of a grove) and a small scale; positions come from dart throwing inside the disc of radius
+ * 0.47 of the shortest edge at v (which lies inside the cell) with every canopy inside that disc and no two canopies (nor any in `taken`) overlapping. If the darts fail the whole clump shrinks a step.
+ */
+export function clump(grid: Grid, nbrs: number[][], v: number, salt: number, main: 0 | 1 | 2, n: number, bias: number, taken: { x: number; y: number; r: number }[] = []): ClumpTree[] {
+  const P = grid.positions, vx = P[v * 2]!, vy = P[v * 2 + 1]!;
+  const R = 0.47 * Math.min(...nbrs[v]!.map((u) => Math.hypot(P[u * 2]! - vx, P[u * 2 + 1]! - vy)));
+  let best: ClumpTree[] = [];
+  for (const f of [1, 0.85, 0.72, 0.6]) {
+    const rng = makeRng(hash(v, salt)), out: ClumpTree[] = [];
+    const draws = Array.from({ length: n }, () => ({ k: rng(), z: rng(), s: rng(), e: rng() }));
+    draws.sort((a, b) => b.z - a.z);
+    for (const d of draws) {
+      const x0 = d.z + (bias - 0.5) * 0.8, size = (x0 < 0.33 ? 0 : x0 < 0.7 ? 1 : 2) as 0 | 1 | 2, scale = (0.5 + 0.14 * d.s) * f;
+      const t: ClumpTree = { x: 0, y: 0, kind: d.k < 0.65 ? main : (Math.floor(d.k * 20) % 3) as 0 | 1 | 2, size, scale, seed: 1 + Math.floor(d.e * 1000) }, r = canopyRadius(t);
+      for (let dart = 0; dart < 40; dart++) {
+        const a = rng() * Math.PI * 2, dist = Math.sqrt(rng()) * Math.max(0, R - r), x = vx + Math.cos(a) * dist, y = vy + Math.sin(a) * dist;
+        if (!inCell(grid, v, x, y) || out.some((o) => Math.hypot(o.x - x, o.y - y) < canopyRadius(o) + r) || taken.some((o) => Math.hypot(o.x - x, o.y - y) < o.r + r)) continue;
+        t.x = x; t.y = y; out.push(t); break;
+      }
+    }
+    if (out.length > best.length) best = out;
+    if (out.length === n) return out;
+  }
+  return best;
+}
+
 /**
  * Tree clusters (issue #41). One cluster centre per CLUSTER_CELL square of the map (seeded, most cells have one); each has its own radius, spacing and main species.
  * Inside a cluster the candidate vertices are thinned by seeded Poisson-disc sampling (dart throwing in hash order, no two trees closer than the cluster's spacing, across
  * clusters too), the rim is ragged, and size falls from large in the middle to small at the edge. The spots depend only on the grid and the seed, never on what is built,
  * so building or demolishing nearby only switches the spots it touches (placeProps filters them by the clearance rule below).
  */
-export const CLUSTER_CELL = 10;
-const CLUSTER_CHANCE = 0.9, CLUSTER_RADIUS = [3, 8.5], CLUSTER_SPACING = [1.4, 2];
-export interface TreeSpot { kind: 0 | 1 | 2; size: 0 | 1 | 2; seed: number }
+export const CLUSTER_CELL = 14;
+const CLUSTER_CHANCE = 0.7, CLUSTER_RADIUS = [3.2, 7.5], CLUSTER_SPACING = [1.6, 2.4];
+/** A grove spot: a clump of 3 to 4 small trees inside one vertex's dual cell. */
+export type TreeSpot = ClumpTree[];
 const spotCache = new WeakMap<Grid, { seed: number; spots: Map<number, TreeSpot> }>();
 
 export function clusterSpots(grid: Grid, nbrs: number[][], seed: number): Map<number, TreeSpot> {
   const hit = spotCache.get(grid);
   if (hit && hit.seed === seed) return hit.spots;
-  const P = grid.positions, spots = new Map<number, TreeSpot>(), ok = (v: number) => !grid.boundary[v] && grid.terrain[v] === LAND && nbrs[v]!.every((n) => grid.terrain[n] === LAND);
+  const P = grid.positions, spots = new Map<number, TreeSpot>(), taken: { x: number; y: number; r: number }[] = [], ok = (v: number) => !grid.boundary[v] && grid.terrain[v] === LAND && nbrs[v]!.every((n) => grid.terrain[n] === LAND);
   const land: number[] = [];
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   for (let v = 0; v < grid.vertexCount; v++) if (ok(v)) { land.push(v); x0 = Math.min(x0, P[v * 2]!); x1 = Math.max(x1, P[v * 2]!); y0 = Math.min(y0, P[v * 2 + 1]!); y1 = Math.max(y1, P[v * 2 + 1]!); }
@@ -56,9 +108,10 @@ export function clusterSpots(grid: Grid, nbrs: number[][], seed: number): Map<nu
         let clear = true;
         for (const [o] of spots) if (Math.hypot(P[o * 2]! - x, P[o * 2 + 1]! - y) < spacing) { clear = false; break; }
         if (!clear) continue;
-        const d = Math.hypot(x - cx, y - cy) / radius, r = unit(v, seed + 31), r2 = unit(v, seed + 32);
-        const size = Math.min(2, Math.floor(r2 * 1.2 + (1 - d) * 1.8)) as 0 | 1 | 2;
-        spots.set(v, { kind: r < 0.7 ? main : (Math.floor(r * 10) % 3) as 0 | 1 | 2, size, seed: 1 + Math.floor(unit(v, seed + 33) * 1000) });
+        const d = Math.hypot(x - cx, y - cy) / radius, group = clump(grid, nbrs, v, seed + 31, main, 3 + (unit(v, seed + 34) < 0.5 ? 1 : 0), 1 - d, taken);
+        if (group.length < 3) continue;
+        spots.set(v, group);
+        for (const t of group) taken.push({ x: t.x, y: t.y, r: canopyRadius(t) });
       }
     }
   }
@@ -70,26 +123,6 @@ export function clusterSpots(grid: Grid, nbrs: number[][], seed: number): Map<nu
 export const treeClear = (grid: Grid, occ: Occupancy, nbrs: number[][], v: number) =>
   isFreeMeadow(grid, occ, nbrs, v) && nbrs[v]!.every((n) => occ.floors(n) === 0 && occ.ground(n) === 0);
 
-/**
- * The Tree tool's cluster: a click at `v` plants a tree there and a seeded Poisson-disc handful around it (radius 2.2 to 4.4, spacing 1.5 to 2.6, up to 7 trees), only on vertices that
- * satisfy `treeClear` and are free of other trees and gardens. Returns the extra vertices (not `v`).
- */
-export function plantCluster(grid: Grid, occ: Occupancy, nbrs: number[][], props: PropSet, v: number): number[] {
-  const P = grid.positions, x = P[v * 2]!, y = P[v * 2 + 1]!, u = (salt: number) => unit(v, 70 + salt);
-  const radius = 2.2 + 2.2 * u(1), spacing = 1.5 + 1.1 * u(2), count = 2 + Math.floor(u(3) * 6);
-  const taken = [{ x, y }, ...props.trees, ...props.gardens.map((g) => ({ x: g.x, y: g.y }))];
-  const out: number[] = [];
-  const cands: number[] = [];
-  for (let c = 0; c < grid.vertexCount; c++) if (c !== v && Math.hypot(P[c * 2]! - x, P[c * 2 + 1]! - y) < radius && treeClear(grid, occ, nbrs, c) && canPlant(grid, occ, nbrs, props, c)) cands.push(c);
-  cands.sort((a, b) => hash(a, v) - hash(b, v));
-  for (const c of cands) {
-    if (out.length >= count) break;
-    const cx = P[c * 2]!, cy = P[c * 2 + 1]!;
-    if (taken.some((t) => Math.hypot(t.x - cx, t.y - cy) < spacing)) continue;
-    out.push(c); taken.push({ x: cx, y: cy });
-  }
-  return out;
-}
 
 /** Tree kinds the player plants (0 round, 1 conifer, 2 blossom), by vertex. */
 export type Planted = Map<number, 0 | 1 | 2>;
@@ -126,23 +159,10 @@ export function placeProps(grid: Grid, occ: Occupancy, nbrs: number[][], buildin
   for (let v = 0; v < grid.vertexCount; v++) {
     if (!free(v)) continue;
     const x = P[v * 2]!, y = P[v * 2 + 1]!;
-    // Pressure from built or paved neighbours: crowding shrinks the tree and pushes it away from them.
-    let px = 0, py = 0, crowd = 0;
-    for (const n of nbrs[v]!) {
-      if (occ.floors(n) === 0 && occ.ground(n) === 0) continue;
-      const dx = P[n * 2]! - x, dy = P[n * 2 + 1]! - y, l = Math.hypot(dx, dy) || 1;
-      px += dx / l; py += dy / l; crowd++;
-    }
+    // A planted vertex holds a clump of 3 to 5 trees of the planted kind (mostly), a grove spot its own clump; both stay inside the vertex's dual cell.
     const plant = planted.get(v);
-    const spot = plant === undefined && spots.has(v) && treeClear(grid, occ, nbrs, v) ? spots.get(v) : undefined;
-    if (plant !== undefined || spot) {
-      const r2 = unit(v, 13), r3 = unit(v, 14), r4 = unit(v, 15);
-      let size: number = spot ? spot.size : r2 < 0.35 ? 0 : r2 < 0.78 ? 1 : 2;
-      if (crowd >= 3) size = 0; else if (crowd >= 2) size = Math.min(size, 1);
-      const a = r3 * Math.PI * 2, j = 0.1;
-      out.trees.push({ v, x: x + Math.cos(a) * j - px * 0.1, y: y + Math.sin(a) * j - py * 0.1, kind: plant ?? spot!.kind, size: size as 0 | 1 | 2, seed: spot ? spot.seed : 1 + Math.floor(r4 * 1000) });
-      continue;
-    }
+    const group = plant !== undefined ? clump(grid, nbrs, v, 91, plant, 3 + Math.floor(unit(v, 16) * 3), 0.5) : spots.has(v) && treeClear(grid, occ, nbrs, v) ? spots.get(v) : undefined;
+    if (group) { for (const t of group) out.trees.push({ v, ...t }); continue; }
     if (unit(v, 21) >= GARDEN_CHANCE) continue;
     // The home this plot belongs to: the neighbour with the lowest hash (stable while that neighbour stands).
     let best = -1, bh = Infinity;

@@ -4,7 +4,7 @@ import { buildGrid, vertexNeighbors } from '../grid/grid';
 import { Occupancy } from '../grid/occupancy';
 import { GRID_RADIUS, GRID_SEED, LATTICE_EDGE, RELAX_ITERATIONS } from '../config';
 import { deriveBuildings } from './buildings';
-import { LAMP_DOOR_GAP, LAMP_GAP, canPlant, clusterSpots, placeProps, plantCluster, prunePlanted, treeClear, type Planted } from './props';
+import { LAMP_DOOR_GAP, LAMP_GAP, canPlant, canopyRadius, clump, clusterSpots, inCell, placeProps, prunePlanted, treeClear, type Planted } from './props';
 import { clearGenerated, generateTown } from './generate';
 import { MAX_FLOORS } from '../config';
 
@@ -35,8 +35,8 @@ describe('props: trees, gardens, lamps', () => {
     expect(props.trees.length).toBeGreaterThan(20);
     expect(props.gardens.length).toBeGreaterThan(2);
     const taken = new Set<number>();
-    for (const p of [...props.trees, ...props.gardens]) {
-      const v = onVertex(p);
+    const gardenAt = new Set(props.gardens.map(onVertex));
+    for (const v of [...new Set(props.trees.map((t) => t.v)), ...gardenAt]) {
       expect(occ.ground(v)).toBe(0);
       expect(grid.boundary[v]).toBe(0);
       expect(nbrs[v]!.every((n) => grid.terrain[n] === 0)).toBe(true);
@@ -54,12 +54,12 @@ describe('props: trees, gardens, lamps', () => {
   it('is deterministic, and an edit only changes the vertex and its neighbours (a building or road on a tree removes it)', () => {
     const again = make(occ).props;
     expect(JSON.stringify(again)).toBe(JSON.stringify(props));
-    const t = props.trees[Math.floor(props.trees.length / 2)]!, v = onVertex(t);
+    const t = props.trees[Math.floor(props.trees.length / 2)]!, v = t.v;
     occ.addHouse(v);
     const after = make(occ).props;
-    expect(after.trees.some((u) => onVertex(u) === v)).toBe(false);
+    expect(after.trees.some((u) => u.v === v)).toBe(false);
     const ring = new Set([v, ...nbrs[v]!]);
-    const far = (a: typeof props.trees) => JSON.stringify(a.filter((u) => !ring.has(onVertex(u))));
+    const far = (a: typeof props.trees) => JSON.stringify(a.filter((u) => !ring.has(u.v)));
     expect(far(after.trees)).toBe(far(props.trees));
     expect(JSON.stringify(after.gardens.filter((g) => !ring.has(onVertex(g))))).toBe(JSON.stringify(props.gardens.filter((g) => !ring.has(onVertex(g)))));
     occ.removeTop(v);
@@ -133,7 +133,7 @@ describe('planting trees', () => {
 
 describe('tree clusters (#41)', () => {
   /** Smallest world distance from a tree centre to a blocker: any built or paved vertex, garden, shore (non-land) vertex or the rim. */
-  const CLEAR = 1.0;
+  const CLEAR = 0.8;
   const world = (seed: number) => {
     const g = buildGrid({ radius: GRID_RADIUS, seed, edge: LATTICE_EDGE, relaxIterations: RELAX_ITERATIONS }), nb = vertexNeighbors(g), o = new Occupancy(g, MAX_FLOORS);
     // A player river tile and road near the middle, then the generator's town: every kind of blocker.
@@ -165,16 +165,22 @@ describe('tree clusters (#41)', () => {
     const spots = clusterSpots(grid, nbrs, 9);
     expect(JSON.stringify([...spots])).toBe(JSON.stringify([...clusterSpots(buildGrid({ radius: GRID_RADIUS, seed: GRID_SEED, edge: LATTICE_EDGE, relaxIterations: RELAX_ITERATIONS }), nbrs, 9)]));
   }, 60000);
-  it('makes clusters: trees bunch up (neighbours within two spacings) with Poisson-disc spacing and a range of sizes, spacings and kinds', () => {
+  it('makes groves: clumps of 3 to 4 trees on well-spaced vertices, in a range of spacings, sizes and kinds, canopies never overlapping', () => {
     const spots = clusterSpots(grid, nbrs, 5), ids = [...spots.keys()];
     expect(ids.length).toBeGreaterThan(30);
     const dist = (a: number, b: number) => Math.hypot(P[a * 2]! - P[b * 2]!, P[a * 2 + 1]! - P[b * 2 + 1]!);
     const nn = ids.map((a) => Math.min(...ids.filter((b) => b !== a).map((b) => dist(a, b))));
-    expect(Math.min(...nn)).toBeGreaterThanOrEqual(1.5 - 1e-9); // Poisson-disc: never closer than the smallest spacing
+    expect(Math.min(...nn)).toBeGreaterThanOrEqual(1.6 - 1e-9); // Poisson-disc: never closer than the smallest spacing
     expect(Math.max(...nn) - Math.min(...nn)).toBeGreaterThan(0.5); // spacing varies between clusters
-    expect(ids.filter((_, i) => nn[i]! < 4).length / ids.length).toBeGreaterThan(0.8); // almost all have a neighbour close by: no lone trees
-    expect(new Set([...spots.values()].map((s) => s.size)).size).toBe(3);
-    expect(new Set([...spots.values()].map((s) => s.kind)).size).toBe(3);
+    expect(ids.filter((_, i) => nn[i]! < 5).length / ids.length).toBeGreaterThan(0.8); // almost all have a neighbour close by: no lone clumps
+    const trees = ids.flatMap((v) => spots.get(v)!.map((t) => ({ v, ...t })));
+    for (const v of ids) { const g = spots.get(v)!; expect(g.length).toBeGreaterThanOrEqual(3); expect(g.length).toBeLessThanOrEqual(4); }
+    for (let i = 0; i < trees.length; i++) {
+      expect(inCell(grid, trees[i]!.v, trees[i]!.x, trees[i]!.y)).toBe(true);
+      for (let j = 0; j < i; j++) expect(Math.hypot(trees[i]!.x - trees[j]!.x, trees[i]!.y - trees[j]!.y)).toBeGreaterThanOrEqual(canopyRadius(trees[i]!) + canopyRadius(trees[j]!) - 1e-9);
+    }
+    expect(new Set(trees.map((s) => s.size)).size).toBe(3);
+    expect(new Set(trees.map((s) => s.kind)).size).toBe(3);
   });
   it('building or demolishing nearby removes and restores only the trees it touches', () => {
     const { occ: o } = village(), seed = 2;
@@ -191,19 +197,26 @@ describe('tree clusters (#41)', () => {
     expect(JSON.stringify(place().trees)).toBe(JSON.stringify(before.trees));
     clearGenerated(grid, o);
   });
-  it('the Tree tool plants a Poisson-disc cluster on clear ground, deterministically, never on a blocker', () => {
+  it('a planted vertex holds a clump of 3 to 5 trees inside its own dual cell, around (not on) the centre, deterministic, with no overlapping canopies', () => {
     const { occ: o } = village(), { props: ps } = make(o);
-    const start = Array.from({ length: grid.vertexCount }, (_, v) => v).filter((v) => canPlant(grid, o, nbrs, ps, v) && treeClear(grid, o, nbrs, v));
-    let multi = 0;
-    for (const v of start.slice(0, 40)) {
-      const extra = plantCluster(grid, o, nbrs, ps, v);
-      expect(extra).toEqual(plantCluster(grid, o, nbrs, ps, v));
-      expect(extra).not.toContain(v);
-      for (const c of extra) { expect(canPlant(grid, o, nbrs, ps, c)).toBe(true); expect(treeClear(grid, o, nbrs, c)).toBe(true); }
-      const all = [v, ...extra];
-      for (let i = 0; i < all.length; i++) for (let j = 0; j < i; j++) expect(Math.hypot(P[all[i]! * 2]! - P[all[j]! * 2]!, P[all[i]! * 2 + 1]! - P[all[j]! * 2 + 1]!)).toBeGreaterThanOrEqual(1.5 - 1e-9);
-      if (extra.length > 0) multi++;
+    const start = Array.from({ length: grid.vertexCount }, (_, v) => v).filter((v) => canPlant(grid, o, nbrs, ps, v));
+    expect(start.length).toBeGreaterThan(40);
+    let offCentre = 0, kinds = new Set<number>(), sizes = new Set<number>(), total = 0;
+    for (const v of start.slice(0, 60)) {
+      const planted: Planted = new Map([[v, (v % 3) as 0 | 1 | 2]]);
+      const { buildings } = deriveBuildings(grid, o, nbrs), mine = placeProps(grid, o, nbrs, buildings, planted).trees.filter((t) => t.v === v);
+      expect(JSON.stringify(mine)).toBe(JSON.stringify(placeProps(grid, o, nbrs, buildings, planted).trees.filter((t) => t.v === v)));
+      expect(mine.length).toBeGreaterThanOrEqual(3); expect(mine.length).toBeLessThanOrEqual(5);
+      mine.forEach((t, i) => {
+        total++; kinds.add(t.kind); sizes.add(t.size);
+        expect(inCell(grid, v, t.x, t.y)).toBe(true);
+        if (Math.hypot(t.x - P[v * 2]!, t.y - P[v * 2 + 1]!) > 0.1) offCentre++;
+        for (let j = 0; j < i; j++) expect(Math.hypot(t.x - mine[j]!.x, t.y - mine[j]!.y)).toBeGreaterThanOrEqual(canopyRadius(t) + canopyRadius(mine[j]!) - 1e-9);
+      });
+      expect(canPlant(grid, o, nbrs, { ...ps, trees: mine }, v)).toBe(false);
     }
-    expect(multi).toBeGreaterThan(10);
+    expect(offCentre / total).toBeGreaterThan(0.8); // grouped around the centre, not one dead in the middle
+    expect(kinds.size).toBe(3); expect(sizes.size).toBe(3);
+    expect(clump(grid, nbrs, start[0]!, 91, 1, 4, 0.5)).toEqual(clump(grid, nbrs, start[0]!, 91, 1, 4, 0.5));
   });
 });
