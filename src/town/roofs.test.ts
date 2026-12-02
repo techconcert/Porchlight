@@ -25,8 +25,7 @@ function line(v: number, i0: number, n: number): number[] {
   }
   return out;
 }
-const START_RANK = 2; // which of the valence-4 vertices nearest the centre the patch is grown from (the plan is checked on every topology the patch has)
-const start = Array.from({ length: grid.vertexCount }, (_, v) => v).filter((v) => ring[v]!.length === 4 && grid.terrain[v] === 0).sort((a, b) => Math.hypot(P[a * 2]!, P[a * 2 + 1]!) - Math.hypot(P[b * 2]!, P[b * 2 + 1]!))[START_RANK]!;
+const start = Array.from({ length: grid.vertexCount }, (_, v) => v).filter((v) => ring[v]!.length === 4 && grid.terrain[v] === 0).sort((a, b) => Math.hypot(P[a * 2]!, P[a * 2 + 1]!) - Math.hypot(P[b * 2]!, P[b * 2 + 1]!))[0]!;
 const floorsOf = (h: Map<number, number>) => (v: number) => h.get(v) ?? 0;
 
 describe('roof plan', () => {
@@ -52,29 +51,49 @@ describe('roof plan', () => {
   // Random buildings on a patch of the grid, for the deck-plan invariants.
   const patch = (() => { const d = new Map([[start, 0]]), q = [start]; for (let i = 0; i < q.length; i++) for (const n of ring[q[i]!]!) if (!d.has(n) && d.get(q[i]!)! < 4 && grid.terrain[n] === 0) { d.set(n, d.get(q[i]!)! + 1); q.push(n); } return q; })();
   const layout = (seed: number) => { const m = new Map<number, number>(); patch.forEach((v, i) => { const h = hash(seed * 1000 + 7, i) % 100; m.set(v, h < 45 ? 0 : h < 70 ? 1 : h < 90 ? 2 : 3); }); return m; };
-  const sections = (v: number, f: (x: number) => number, inSet: (x: number) => boolean) => { const s = [v]; for (let i = 0; i < s.length; i++) for (const n of ring[s[i]!]!) if (f(n) === f(v) && inSet(n) && !s.includes(n)) s.push(n); return s; };
-  it('decks never alternate with short pitched runs, and every deck has an open edge (rail) unless walled in by taller vertices', () => {
-    for (let seed = 0; seed < 60; seed++) for (const force of [0, 1, 2] as const) {
-      const h = layout(seed), f = floorsOf(h), R = makeRoofs(ring, f, force);
+  /** The deck invariants on a patch of a grid: a deck stands against a taller wall (a courtyard hub's roof garden aside) and has an open edge for its rail unless built in on every side. */
+  const deckInvariants = (rg: number[][], pt: number[], lay: (seed: number) => Map<number, number>, label: string) => {
+    for (let seed = 0; seed < 20; seed++) for (const force of [0, 1, 2] as const) {
+      const h = lay(seed), f = floorsOf(h), R = makeRoofs(rg, f, force), ctx = `${label} layout ${seed} force ${force}`;
       const isDeck = (v: number) => R.terrace(v);
-      for (const v of patch) {
+      const secs = (v: number, inSet: (x: number) => boolean) => { const s = [v]; for (let i = 0; i < s.length; i++) for (const n of rg[s[i]!]!) if (f(n) === f(v) && inSet(n) && !s.includes(n)) s.push(n); return s; };
+      for (const v of pt) {
         if (!f(v)) continue;
         if (!isDeck(v)) {
-          const P = sections(v, f, (x) => !isDeck(x));
-          if (!P.some((x) => ring[x]!.some((n) => f(n) > f(x)))) continue; // the highest level is always pitched
-          const around = new Set(P.flatMap((x) => ring[x]!.filter((n) => f(n) > 0 && isDeck(n))));
-          if (P.length <= 2) expect(around.size).toBeLessThan(2);
-          else expect(around.size).toBeLessThan(3);
+          const P = secs(v, (x) => !isDeck(x));
+          if (!P.some((x) => rg[x]!.some((n) => f(n) > f(x)))) continue; // the highest level is always pitched
+          const around = new Set(P.flatMap((x) => rg[x]!.filter((n) => f(n) > 0 && isDeck(n))));
+          if (P.length <= 2) expect(around.size, `${ctx} vertex ${v}`).toBeLessThan(2);
+          else expect(around.size, `${ctx} vertex ${v}`).toBeLessThan(3);
         } else {
-          const reg = sections(v, f, isDeck);
-          expect(reg.some((x) => ring[x]!.some((n) => f(n) > f(x)))).toBe(true); // decks only stand against a taller wall: never the highest level of a building
-          const open = reg.some((x) => ring[x]!.some((n) => f(n) < f(x)));
-          const walled = reg.every((x) => ring[x]!.every((n) => f(n) >= f(x))); // a courtyard: built in on every side, no edge to put a rail on
-          expect(open || walled).toBe(true);
+          const reg = secs(v, isDeck);
+          if (reg.some((x) => R.hub(x) === 3)) continue; // a courtyard hub is a roof garden by design (#26): a flat deck in the middle of its ring, pitched arms around it
+          expect(reg.some((x) => rg[x]!.some((n) => f(n) > f(x))), `${ctx} vertex ${v}: a deck against no taller wall`).toBe(true);
+          const open = reg.some((x) => rg[x]!.some((n) => f(n) < f(x)));
+          const walled = reg.every((x) => rg[x]!.every((n) => f(n) >= f(x))); // a courtyard: built in on every side, no edge to put a rail on
+          expect(open || walled, `${ctx} vertex ${v}`).toBe(true);
         }
       }
     }
+  };
+  const patchOf = (rg: number[][], st: number) => { const d = new Map([[st, 0]]), q = [st]; for (let i = 0; i < q.length; i++) for (const n of rg[q[i]!]!) if (!d.has(n) && d.get(q[i]!)! < 4) { d.set(n, d.get(q[i]!)! + 1); q.push(n); } return q; };
+  it('decks never alternate with short pitched runs, and every deck has an open edge (rail) unless walled in by taller vertices', () => {
+    deckInvariants(ring, patch, layout, 'grid 1');
   });
+  it('the same deck invariants hold on the grids of 24 seeds, on patches from several starts (every local vertex topology)', () => {
+    let patches = 0;
+    for (let gs = 1; gs <= 24; gs++) {
+      const g = buildGrid({ radius: GRID_RADIUS, seed: gs, edge: LATTICE_EDGE, relaxIterations: RELAX_ITERATIONS }), rg = angularRing(g.positions, vertexNeighbors(g));
+      const land = Array.from({ length: g.vertexCount }, (_, v) => v).filter((v) => g.terrain[v] === 0 && rg[v]!.length === 4);
+      land.sort((a, b) => Math.hypot(g.positions[a * 2]!, g.positions[a * 2 + 1]!) - Math.hypot(g.positions[b * 2]!, g.positions[b * 2 + 1]!));
+      for (const rank of [0, 40, 120]) {
+        const pt = patchOf(rg, land[rank]!).filter((v) => g.terrain[v] === 0);
+        patches++;
+        deckInvariants(rg, pt, (seed) => { const m = new Map<number, number>(); pt.forEach((v, i) => { const h = hash(seed * 1000 + 7, i) % 100; m.set(v, h < 45 ? 0 : h < 70 ? 1 : h < 90 ? 2 : 3); }); return m; }, `grid ${gs} start ${rank}`);
+      }
+    }
+    expect(patches).toBe(72);
+  }, 120000);
   it('the same layout gives the same deck plan (no dependence on query order)', () => {
     for (let seed = 0; seed < 20; seed++) {
       const f = floorsOf(layout(seed)), a = makeRoofs(ring, f), b = makeRoofs(ring, f);

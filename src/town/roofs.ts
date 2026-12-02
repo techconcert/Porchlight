@@ -76,6 +76,7 @@ export function makeRoofs(ring: number[][], floors: (v: number) => number, force
   const decks = new Map<number, boolean>();
   const roofs = new Map<number, VRoof>();
   const leans = new Set<number>();
+  const blockFlags = new Map<Block, { plain: boolean; allHip: boolean }>();
 
   // ---- Block-level plan: archetype, ladders (wide halls), profile, cupola. Pure functions of the block's vertices and the anchor's hash.
   interface Block { anchor: number; vs: number[]; mx: number }
@@ -83,9 +84,10 @@ export function makeRoofs(ring: number[][], floors: (v: number) => number, force
   const block = (v: number): Block => {
     let b = blockMemo.get(v);
     if (b) return b;
-    const vs = [v];
-    for (let i = 0; i < vs.length && vs.length < 400; i++) for (const n of ring[vs[i]!]!) if (floors(n) > 0 && !vs.includes(n)) vs.push(n);
-    b = { anchor: Math.min(...vs), vs, mx: Math.max(...vs.map(floors)) };
+    // The whole connected block, however big (a capped search would give each vertex of a large town a different block, and neighbouring roofs different styles).
+    const vs = [v], inB = new Set(vs);
+    for (let i = 0; i < vs.length; i++) for (const n of ring[vs[i]!]!) if (floors(n) > 0 && !inB.has(n)) { inB.add(n); vs.push(n); }
+    b = { anchor: vs.reduce((a, x) => Math.min(a, x)), vs, mx: vs.reduce((a, x) => Math.max(a, floors(x)), 0) };
     for (const x of vs) blockMemo.set(x, b);
     return b;
   };
@@ -133,20 +135,24 @@ export function makeRoofs(ring: number[][], floors: (v: number) => number, force
    * 3. no pit: a deck region with no open edge (an empty or lower neighbour: where the rail stands) swallows its pitched neighbours.
    */
   const plan = (start: number): void => {
+    // The whole connected building, however big: the plan of a vertex must not depend on which vertex of a large town was asked about first.
     const comp = [start], seen = new Set(comp);
-    for (let i = 0; i < comp.length && comp.length < 400; i++) for (const n of ring[comp[i]!]!) if (floors(n) > 0 && !seen.has(n)) { seen.add(n); comp.push(n); }
-    const mx = Math.max(...comp.map(floors)), mode = force ?? extentOf(Math.min(...comp));
+    for (let i = 0; i < comp.length; i++) for (const n of ring[comp[i]!]!) if (floors(n) > 0 && !seen.has(n)) { seen.add(n); comp.push(n); }
+    const mx = comp.reduce((a, x) => Math.max(a, floors(x)), 0), mode = force ?? extentOf(comp.reduce((a, x) => Math.min(a, x)));
     const section = (v: number, inSet: (x: number) => boolean): number[] => {
-      const sec = [v];
-      for (let i = 0; i < sec.length; i++) for (const n of ring[sec[i]!]!) if (floors(n) === floors(v) && inSet(n) && !sec.includes(n)) sec.push(n);
+      const sec = [v], inS = new Set(sec);
+      for (let i = 0; i < sec.length; i++) for (const n of ring[sec[i]!]!) if (floors(n) === floors(v) && inSet(n) && !inS.has(n)) { inS.add(n); sec.push(n); }
       return sec;
     };
+    // Sections of equal height regardless of deck state (a pure function of the heights): found once per vertex.
+    const whole = new Map<number, number[]>();
+    const full = (v: number): number[] => { let sec = whole.get(v); if (!sec) { sec = section(v, () => true); for (const x of sec) whole.set(x, sec); } return sec; };
     const deck = new Set<number>();
     // Hard rule: a section with no taller vertex next to it (the highest level, a local peak) is never a deck.
     const lower = (P: number[]) => P.some(taller);
     for (const v of comp) {
       if (deck.has(v)) continue;
-      const sec = section(v, () => true);
+      const sec = full(v);
       if (!lower(sec)) continue;
       if (sec.length <= 2 || mode === 1 || (mode === 2 && floors(v) < mx)) sec.forEach((x) => deck.add(x));
       else sec.filter(taller).forEach((x) => deck.add(x));
@@ -181,7 +187,7 @@ export function makeRoofs(ring: number[][], floors: (v: number) => number, force
     const queue = [...strip];
     for (let i = 0; i < queue.length; i++) for (const n of ring[queue[i]!]!) if (deck.has(n) && floors(n) === floors(queue[i]!) && !dist.has(n)) { dist.set(n, dist.get(queue[i]!)! + 1); queue.push(n); }
     for (const v of [...deck]) if (!dist.has(v)) deck.delete(v); // a deck with no path to the wall is a pit: pitched
-    const far = [...deck].filter((v) => !strip.has(v) && section(v, () => true).length > 2).sort((a, b) => (dist.get(b) ?? 99) - (dist.get(a) ?? 99) || b - a);
+    const far = [...deck].filter((v) => !strip.has(v) && full(v).length > 2).sort((a, b) => (dist.get(b) ?? 99) - (dist.get(a) ?? 99) || b - a);
     while (deck.size > DECK_CAP * comp.length && far.length) deck.delete(far.shift()!);
     for (const v of comp) if (hubVariant(v) === 3) deck.add(v); // courtyard hubs: a flat roof garden in the middle, whatever the rules above decided
     for (const v of comp) decks.set(v, deck.has(v));
@@ -198,7 +204,9 @@ export function makeRoofs(ring: number[][], floors: (v: number) => number, force
     return decks.get(v)!;
   };
 
-  const roofRaw = (v: number): VRoof => {
+  const rawMemo = new Map<number, VRoof>();
+  const roofRaw = (v: number): VRoof => { let r = rawMemo.get(v); if (!r) { r = computeRaw(v); rawMemo.set(v, r); } return r; };
+  const computeRaw = (v: number): VRoof => {
     const f = floors(v), r = ring[v]!;
     const b2 = f > 0 ? block(v) : null;
     const hv = hubVariant(v), hubArm = hv < 0 ? r.find((n) => hubVariant(n) === 4 && !crossAxis(n).includes(v)) : undefined;
@@ -287,8 +295,15 @@ export function makeRoofs(ring: number[][], floors: (v: number) => number, force
     const b = block(v), arch = archOf(b);
     r.arch = arch;
     r.porch = arch === 'B';
-    const plainKinds = (x: number) => { const k = roofRaw(x); return !terrace(x) && !leans.has(x) && (k.kind === 'gable' || k.kind === 'ridge' || k.kind === 'hip'); };
-    r.prof = (r.kind === 'gable' || r.kind === 'ridge' || r.kind === 'hip') && b.vs.every(plainKinds) && unit(b.anchor, 202) < (arch === 'D' ? 0 : r.kind === 'hip' ? 0.5 : arch === 'A' ? 0.25 : 0.35);
+    // The same for every vertex of the block: the profile needs every vertex to be a plain roof, and the chance depends on whether they are all hips (a mansard hip beside a plain gable would leave a step along
+    // their shared border, roofgap.test.ts).
+    let fl = blockFlags.get(b);
+    if (!fl) {
+      const plainKinds = (x: number) => { const k = roofRaw(x); return !terrace(x) && !leans.has(x) && (k.kind === 'gable' || k.kind === 'ridge' || k.kind === 'hip'); };
+      fl = { plain: b.vs.every(plainKinds), allHip: b.vs.every((x) => roofRaw(x).kind === 'hip' && !terrace(x)) };
+      blockFlags.set(b, fl);
+    }
+    r.prof = (r.kind === 'gable' || r.kind === 'ridge' || r.kind === 'hip') && fl.plain && unit(b.anchor, 202) < (arch === 'D' ? 0 : fl.allHip ? 0.5 : arch === 'A' ? 0.25 : 0.35);
     r.half = r.kind === 'gable' && !r.shoulder && unit(b.anchor, 203) < (arch === 'D' ? 0.7 : arch === 'A' ? 0.3 : 0);
     const hv = hubVariant(v);
     if (hv > 0 || b.vs.some((x) => hubVariant(x) > 0)) r.prof = false; // a profile (mansard) next to a hub that has none would leave a step on their shared border
@@ -302,5 +317,5 @@ export function makeRoofs(ring: number[][], floors: (v: number) => number, force
     return r;
   };
   const roof = (v: number): VRoof => { let r = roofs.get(v); if (!r) { r = finish(v, roofRaw(v)); roofs.set(v, r); } return r; };
-  return { terrace, roof, hub: hubVariant, reset: () => { decks.clear(); roofs.clear(); leans.clear(); blockMemo.clear(); ladderMemo.clear(); } };
+  return { terrace, roof, hub: hubVariant, reset: () => { decks.clear(); roofs.clear(); rawMemo.clear(); blockFlags.clear(); leans.clear(); blockMemo.clear(); ladderMemo.clear(); } };
 }
