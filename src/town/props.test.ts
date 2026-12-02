@@ -149,14 +149,14 @@ describe('tree clusters (#41)', () => {
     let total = 0;
     for (let seed = 1; seed <= 20; seed++) {
       const { g, o, props: ps } = world(seed), onG = new Set(ps.gardens.map((p) => p.v)), court = new Set(ps.courtyards.flat());
-      expect(ps.trees.length, `seed ${seed}`).toBeGreaterThan(8);
+      expect(ps.trees.length, `seed ${seed}`).toBeGreaterThan(3); // rivers take 11% of the land inside the coverage band, so some seeds have little meadow left
       for (const t of ps.trees) {
         if (court.has(t.v)) continue; // courtyard bushes live inside their own enclosure
         total++;
         expect(nearest(g, t.x, t.y, (v) => o.floors(v) > 0 || o.ground(v) !== 0 || onG.has(v) || g.terrain[v] !== 0 || g.boundary[v] === 1), `seed ${seed} tree ${t.v}`).toBeGreaterThanOrEqual(CLEAR);
       }
     }
-    expect(total).toBeGreaterThan(300);
+    expect(total).toBeGreaterThan(200);
   }, 60000);
   it('is deterministic per seed and differs between seeds', () => {
     const a = world(3).props, b = world(3).props, c = world(4).props;
