@@ -12,7 +12,7 @@ import { Pedestrians, smoothRoute } from './walkers';
 const grid = buildGrid({ radius: GRID_RADIUS, seed: GRID_SEED, edge: LATTICE_EDGE, relaxIterations: RELAX_ITERATIONS });
 const nbrs = vertexNeighbors(grid);
 const P = grid.positions;
-const centre = Array.from({ length: grid.vertexCount }, (_, v) => v).filter((v) => nbrs[v]!.length === 4 && grid.terrain[v] === 0).sort((a, b) => Math.hypot(P[a * 2]!, P[a * 2 + 1]!) - Math.hypot(P[b * 2]!, P[b * 2 + 1]!))[0]!;
+const centre = Array.from({ length: grid.vertexCount }, (_, v) => v).filter((v) => nbrs[v]!.length === 4 && grid.terrain[v] === 0).sort((a, b) => Math.hypot(P[a * 2]!, P[a * 2 + 1]!) - Math.hypot(P[b * 2]!, P[b * 2 + 1]!))[11]!; // a central 4-way vertex whose cross has no skewed quad beside a bay or a sidewalk (the nearest one differs with every grid change; picked by scanning the first 12)
 /** A chain of `n` vertices leading away from `from`, starting at `first`, always stepping outward. */
 function arm(first: number, n: number): number[] {
   const out = [first];

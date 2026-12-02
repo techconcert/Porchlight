@@ -1,4 +1,4 @@
-import { LEGACY_RIM, QUAD } from '../config';
+import { ISLAND_SCALE, LEGACY_RIM, QUAD } from '../config';
 import { makeRng } from './rng';
 
 /**
@@ -22,7 +22,7 @@ const EXTRA_MAX = 7, SPIT_LEN = 13, SPIT_HALF_W = 2.1, SPIT_STEPS = 6;
 /** The land never ends inside LEGACY_RIM + one quad (a margin, so the number of buildable vertices cannot fall below the v2 island's whatever the quad layout). */
 export const LAND_RIM = LEGACY_RIM + QUAD;
 
-export function makeShore(seed: number, rim = LAND_RIM): ShoreField {
+export function makeShore(seed: number, rim = LAND_RIM, scale = ISLAND_SCALE): ShoreField {
   const rng = makeRng(seed * 7919 + 13);
   // Periodic smooth noise of the angle: K random values, cosine-interpolated (two octaves).
   const octave = (K: number) => { const v = Array.from({ length: K }, () => rng()); return (phi: number) => { const u = (((phi / (Math.PI * 2)) % 1) + 1) % 1 * K, i = Math.floor(u), f = u - i, t = f * f * (3 - 2 * f); return v[i % K]! * (1 - t) + v[(i + 1) % K]! * t; }; };
@@ -32,10 +32,12 @@ export function makeShore(seed: number, rim = LAND_RIM): ShoreField {
   const a0 = rng() * Math.PI * 2, bend = (rng() < 0.5 ? -1 : 1) * (0.07 + 0.05 * rng());
   const spit: [number, number][] = [];
   for (let i = 0; i <= SPIT_STEPS; i++) { const a = a0 + bend * i, r = rim - 1.5 + ((SPIT_LEN + 1.5) * i) / SPIT_STEPS; spit.push([Math.cos(a) * r, Math.sin(a) * r]); }
-  return (x, y) => {
+  const s = scale; // the whole field is scaled about the origin, so lobes, bays and the spit grow together
+  const field: ShoreField = (x, y) => {
     const base = Math.hypot(x, y) - rim - extra(Math.atan2(y, x));
     let d = Infinity;
     for (let i = 0; i + 1 < spit.length; i++) d = Math.min(d, segDist(x, y, spit[i]![0], spit[i]![1], spit[i + 1]![0], spit[i + 1]![1]));
     return smin(base, d - SPIT_HALF_W, 3);
   };
+  return (x, y) => s * field(x / s, y / s);
 }

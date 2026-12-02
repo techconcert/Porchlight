@@ -9,6 +9,11 @@ export const MAX_FLOORS = 10;
 export const P = 0.25;
 /** Scale bible (spec art-direction section 9): person 1.3 P, door 1.9 P, hatchback 2.3 P (cars and vans 1.15x the old size). */
 export const PERSON_H = 1.3 * P;
+/** Terrain levels (v4 heights, docs/specs/v4-heights.md section 2.2): the highest level, the height of one level (one person), the river drop in levels that makes a waterfall, the largest level step between connected road vertices. */
+export const MAX_LEVEL = 5;
+export const LEVEL_H = PERSON_H;
+export const WATERFALL_DROP = 3;
+export const ROAD_STEP = 1;
 export const CAR_L = 2.3 * P;
 export const CAR_W = 0.98 * P;
 export const CAR_H = 0.8 * P;
@@ -42,7 +47,7 @@ export const PARAPET_W = 0.05;
 /** Nominal quad edge in world units: 7.6 P so that two lanes, two sidewalks and a bay on each side fit between building walls. */
 export const QUAD = 7.6 * P;
 /** Lattice bound (hex radius in triangles per side): only a bound now, the coastline mask (grid/shore.ts) decides which triangles exist. */
-export const GRID_RADIUS = 14;
+export const GRID_RADIUS = 17;
 export const GRID_SEED = 1;
 /** World size of one lattice triangle edge; after relaxing, the median quad edge is 0.453 of it. */
 export const LATTICE_EDGE = QUAD / 0.453;
@@ -53,6 +58,8 @@ export const RELAX_ITERATIONS = 200;
  * LAND_BED: seabed height at the land edge (the terrain mesh is the meadow there: same height, same colour, so the cells' raw outline never shows); BEACH_DROP: how far the beach falls from there to the waterline and a little beyond.
  */
 export const LEGACY_RIM = 7 * LATTICE_EDGE * (0.15 + 0.85 * Math.sqrt(3) / 2);
+/** v4 #48: the whole coastline field is scaled by this (25 percent more land area). */
+export const ISLAND_SCALE = Math.sqrt(1.25);
 export const SHALLOW_QUADS = 3;
 export const BUILD_DEPTH = 0.8;
 export const ROAD_DEPTH = 0.4;
@@ -93,7 +100,7 @@ export const SHINGLE_COLS = [1, 0.8, 0.75] as const;
 export const CHIMNEY_GABLE_CHANCE = 0.5;
 export const CHIMNEY_HIP_CHANCE = 0.25;
 /** Render chunk edge length in world units (one merged mesh per chunk). */
-export const CHUNK_SIZE = 10;
+export const CHUNK_SIZE = 11.8;
 
 /**
  * Distance tiers per quad column (docs/specs/art-rollout.md 5.2): ring radii in world units from the camera, hysteresis (fraction of the radius),

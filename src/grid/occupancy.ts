@@ -1,5 +1,6 @@
-import { LAND, SHALLOW, type Grid } from './grid';
-import { ROAD_DEPTH, SEA_Y } from '../config';
+import { LAND, SHALLOW, vertexNeighbors, type Grid } from './grid';
+import { LEVEL_H, MAX_LEVEL, ROAD_DEPTH, SEA_Y } from '../config';
+import { levelPairOk } from './terrain';
 
 /** Corner states (vertex x level). Road and river exist only at ground level; a road on a river vertex is a bridge (water keeps flowing under it). */
 export const EMPTY = 0, HOUSE = 1, ROAD = 2, RIVER = 3, BRIDGE = 4;
@@ -42,10 +43,18 @@ export class Occupancy {
   private readonly tip_: Uint8Array;
   /** 1 where the vertex is a pier. */
   private readonly pier_: Uint8Array;
+  /** Terrain level of each vertex, 1..MAX_LEVEL (v4 heights). Pinned vertices stay 1. */
+  private readonly level_: Uint8Array;
+  /** Edge neighbours of each vertex (for house blocks). */
+  private readonly nbrs_: number[][];
+  /** How many vertices are above level 1. */
+  private raised_ = 0;
 
+  /** `levels` (optional) are the initial terrain levels; pinned vertices are forced to 1. Default: all 1 (flat). */
   constructor(
     private readonly grid: Grid,
     readonly maxFloors: number,
+    levels?: Uint8Array,
   ) {
     this.floors_ = new Uint8Array(grid.vertexCount);
     this.road_ = new Uint8Array(grid.vertexCount);
@@ -62,6 +71,99 @@ export class Occupancy {
       if (land.length < 4) for (let k = 0; k < 4; k++) this.coastal_[grid.quads[q * 4 + k]!] = 1;
       if (land.length === 1) this.tip_[grid.quads[q * 4 + land[0]!]!] = 1;
     }
+    this.nbrs_ = vertexNeighbors(grid);
+    this.level_ = new Uint8Array(grid.vertexCount).fill(1);
+    if (levels) {
+      for (let v = 0; v < grid.vertexCount; v++) {
+        if (this.pinned(v)) continue;
+        this.level_[v] = Math.min(Math.max(levels[v]!, 1), MAX_LEVEL);
+        if (this.level_[v]! > 1) this.raised_++;
+      }
+    }
+  }
+
+  /** Terrain level of v, 1..MAX_LEVEL (always 1 for pinned vertices). */
+  level(v: number): number {
+    return this.level_[v]!;
+  }
+  /** Ground height of v: (level - 1) * LEVEL_H. */
+  groundY(v: number): number {
+    return (this.level_[v]! - 1) * LEVEL_H;
+  }
+  /** Is any vertex above level 1? Flat towns skip all height work. */
+  get relief(): boolean {
+    return this.raised_ > 0;
+  }
+  /** R0: coastal, tip, boundary and non-land vertices are always level 1. */
+  private pinned(v: number): boolean {
+    return this.coastal_[v] === 1 || this.tip_[v] === 1 || this.grid.boundary[v] === 1 || this.grid.terrain[v] !== LAND;
+  }
+  /** Free meadow: nothing built, no river. */
+  private free(v: number): boolean {
+    return this.floors_[v] === 0 && this.road_[v] === 0 && this.river_[v] === 0 && this.pier_[v] === 0;
+  }
+  /** R1 and R3 around v at the current levels and contents: every edge neighbour pair, and house corners sharing a quad. */
+  private levelsOk(v: number): boolean {
+    const L = this.level_[v]!, nb = this.nbrs_[v]!;
+    for (let i = 0; i < nb.length; i++) {
+      const n = nb[i]!;
+      if (!levelPairOk(L, this.level_[n]!, (this.free(v) && this.free(n)) || (this.river_[v] === 1 && this.river_[n] === 1))) return false;
+    }
+    if (this.floors_[v] === 0) return true;
+    const vq = this.grid.vertexQuads[v]!, quads = this.grid.quads;
+    for (let i = 0; i < vq.length; i++) for (let k = 0; k < 4; k++) {
+      const c = quads[vq[i]! * 4 + k]!;
+      if (this.floors_[c]! > 0 && this.level_[c] !== L) return false;
+    }
+    return true;
+  }
+  /** Would v pass the level rules if `arr[v]` were set (a house, road or river about to be added)? Restores the array. */
+  private levelOkWith(v: number, arr: Uint8Array): boolean {
+    if (this.raised_ === 0 || arr[v] !== 0) return true;
+    arr[v] = 1;
+    const ok = this.levelsOk(v);
+    arr[v] = 0;
+    return ok;
+  }
+  /** The connected block of houses containing v (edge-adjacent vertices with floors, as deriveBuildings). */
+  private block(v: number): number[] {
+    const list = [v], seen = new Set([v]);
+    for (let i = 0; i < list.length; i++) for (const n of this.nbrs_[list[i]!]!) if (this.floors_[n]! > 0 && !seen.has(n)) { seen.add(n); list.push(n); }
+    return list;
+  }
+  /** Move v (its whole house block when it holds a house) one level by d, or only test it when `write` is false. */
+  private shift(v: number, d: number, write: boolean): boolean {
+    if (this.pinned(v) || this.pier_[v] === 1) return false;
+    const list = this.floors_[v]! > 0 ? this.block(v) : [v];
+    for (const b of list) {
+      const l = this.level_[b]! + d;
+      if (this.pinned(b) || l < 1 || l > MAX_LEVEL) return false;
+    }
+    for (const b of list) this.level_[b]! += d;
+    let ok = true;
+    for (const b of list) if (!this.levelsOk(b)) { ok = false; break; }
+    if (ok && write) {
+      for (const b of list) {
+        const l = this.level_[b]!;
+        if (d > 0 && l === 2) this.raised_++;
+        else if (d < 0 && l === 1) this.raised_--;
+        this.mark(b);
+      }
+    } else for (const b of list) this.level_[b]! -= d;
+    return ok;
+  }
+  canRaise(v: number): boolean {
+    return this.shift(v, 1, false);
+  }
+  canLower(v: number): boolean {
+    return this.shift(v, -1, false);
+  }
+  /** One level up (the whole house block when v holds a house). False if refused: pinned, pier, past the limits, or R1/R3 would break. */
+  raise(v: number): boolean {
+    return this.shift(v, 1, true);
+  }
+  lower(v: number): boolean {
+    return this.shift(v, -1, true);
   }
 
   /** Player-chosen wall family of a floor, or -1 (auto). */
@@ -227,7 +329,7 @@ export class Occupancy {
 
   /** Add a floor (replacing a road); `shop` makes just this new floor a shop. Returns false if not allowed. */
   addHouse(v: number, shop = false): boolean {
-    if (!this.houseSite(v) || this.river_[v] || this.floors_[v]! >= this.maxFloors) return false;
+    if (!this.houseSite(v) || this.river_[v] || this.floors_[v]! >= this.maxFloors || !this.levelOkWith(v, this.floors_)) return false;
     if (this.floors_[v] === 0 && this.grid.terrain[v] !== LAND) {
       // Over water level 0 is an open stilt storey (a gap, like #30) and the first floor stands on it at level 1; the stilt storey counts towards the floor cap.
       if (this.maxFloors < 2) return false;
@@ -257,10 +359,10 @@ export class Occupancy {
   canAdd(v: number, kind: 'house' | 'road' | 'river' | 'pier'): boolean {
     if (kind === 'pier') return this.pierSite(v);
     if (kind === 'road' && !this.buildable(v)) return this.causewaySite(v);
-    if (kind === 'house') return this.houseSite(v) && !this.river_[v] && this.floors_[v]! < this.maxFloors;
+    if (kind === 'house') return this.houseSite(v) && !this.river_[v] && this.floors_[v]! < this.maxFloors && this.levelOkWith(v, this.floors_);
     if (!this.buildable(v)) return false;
-    if (kind === 'road') return this.floors_[v] === 0 && !this.road_[v] && !this.pier_[v] && !this.atMouth(v);
-    return this.floors_[v] === 0 && !this.river_[v] && this.riverSite(v) && !this.pier_[v];
+    if (kind === 'road') return this.floors_[v] === 0 && !this.road_[v] && !this.pier_[v] && !this.atMouth(v) && this.levelOkWith(v, this.road_);
+    return this.floors_[v] === 0 && !this.river_[v] && this.riverSite(v) && !this.pier_[v] && this.levelOkWith(v, this.river_);
   }
 
   addRoad(v: number): boolean {
@@ -269,7 +371,7 @@ export class Occupancy {
       this.mark(v);
       return true;
     }
-    if (!this.buildable(v) || this.floors_[v]! > 0 || this.road_[v] || this.pier_[v] || this.atMouth(v)) return false;
+    if (!this.buildable(v) || this.floors_[v]! > 0 || this.road_[v] || this.pier_[v] || this.atMouth(v) || !this.levelOkWith(v, this.road_)) return false;
     this.road_[v] = 1;
     this.mark(v);
     return true;
@@ -277,7 +379,7 @@ export class Occupancy {
 
   /** Water on an empty or road vertex (a road becomes a bridge). Never under a house. */
   addRiver(v: number): boolean {
-    if (!this.riverSite(v) || this.floors_[v]! > 0 || this.river_[v] || this.pier_[v]) return false;
+    if (!this.riverSite(v) || this.floors_[v]! > 0 || this.river_[v] || this.pier_[v] || !this.levelOkWith(v, this.river_)) return false;
     this.river_[v] = 1;
     this.mark(v);
     return true;
@@ -295,7 +397,11 @@ export class Occupancy {
     if (this.floors_[v]! > 0) {
       do { this.clearLevel(v, --this.floors_[v]!); this.gap_[v]! &= ~(1 << this.floors_[v]!); } while (this.floors_[v]! > 0 && this.isGap(v, this.floors_[v]! - 1));
     } else if (this.road_[v]) this.road_[v] = 0;
-    else if (this.river_[v]) this.river_[v] = 0;
+    else if (this.river_[v]) {
+      // Without the water the vertex is plain ground: refuse when that would leave a gap of more than one level to a neighbour (R1 exempts only river-river pairs).
+      this.river_[v] = 0;
+      if (this.raised_ > 0 && !this.levelsOk(v)) { this.river_[v] = 1; return false; }
+    }
     else if (this.pier_[v]) this.pier_[v] = 0;
     else return false;
     this.mark(v);

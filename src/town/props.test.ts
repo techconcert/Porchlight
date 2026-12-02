@@ -170,7 +170,7 @@ describe('tree clusters (#41)', () => {
     expect(ids.length).toBeGreaterThan(30);
     const dist = (a: number, b: number) => Math.hypot(P[a * 2]! - P[b * 2]!, P[a * 2 + 1]! - P[b * 2 + 1]!);
     const nn = ids.map((a) => Math.min(...ids.filter((b) => b !== a).map((b) => dist(a, b))));
-    expect(Math.min(...nn)).toBeGreaterThanOrEqual(1.6 - 1e-9); // Poisson-disc: never closer than the smallest spacing
+    expect(Math.min(...nn)).toBeGreaterThanOrEqual(1.5 - 1e-9); // Poisson-disc: never closer than the smallest spacing (CLUSTER_SPACING[0])
     expect(Math.max(...nn) - Math.min(...nn)).toBeGreaterThan(0.5); // spacing varies between clusters
     expect(ids.filter((_, i) => nn[i]! < 5).length / ids.length).toBeGreaterThan(0.8); // almost all have a neighbour close by: no lone clumps
     const trees = ids.flatMap((v) => spots.get(v)!.map((t) => ({ v, ...t })));

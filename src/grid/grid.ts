@@ -196,7 +196,7 @@ export function buildGrid(opts: GridOptions): Grid {
   // Land follows the smooth land edge: a water vertex that the smooth edge swallows (the middle of a small bay, a vertex a spit's neck leaves nothing round) is land too. Land only
   // grows; the mask was closed above, so this is rare and settles in a pass or two.
   let seabed = makeSeabed(grid, land);
-  for (let round = 0; round < 8; round++) {
+  for (let round = 0; round < 40; round++) {
     let grew = false;
     for (let v = 0; v < vertexCount; v++) if (!land[v] && !boundary[v] && seabed.dist(positions[v * 2]!, positions[v * 2 + 1]!) < 0) { land[v] = 1; grew = true; }
     if (!grew) break;

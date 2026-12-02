@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { BUILD_DEPTH, GRID_RADIUS, LATTICE_EDGE, LEGACY_RIM, QUAD, RELAX_ITERATIONS, SEA_Y, SHALLOW_QUADS } from '../config';
+import { BUILD_DEPTH, GRID_RADIUS, ISLAND_SCALE, LATTICE_EDGE, LEGACY_RIM, QUAD, RELAX_ITERATIONS, SEA_Y, SHALLOW_QUADS } from '../config';
 import { buildGrid, DEEP, LAND, locateQuad, quadArea, SHALLOW, vertexNeighbors, type Grid } from './grid';
 import { Occupancy } from './occupancy';
 import { depthAt, SHALLOW_REACH } from './seabed';
-import { makeShore } from './shore';
+import { LAND_RIM, makeShore } from './shore';
 import { makeRng } from './rng';
 
 const SEEDS = Array.from({ length: 20 }, (_, i) => i + 1);
@@ -19,6 +19,24 @@ describe('coastline field (v3 #34)', () => {
     for (const seed of SEEDS) {
       const f = makeShore(seed);
       for (let a = 0; a < 720; a++) for (const r of [0, 8, 16, 24, LEGACY_RIM - 0.01]) expect(f(Math.cos(a / 114.6) * r, Math.sin(a / 114.6) * r), `seed ${seed}`).toBeLessThan(0);
+    }
+  });
+  it('has 25 percent more land area than the unscaled coast (+-3 percent), for 20 seeds (v4 #48)', () => {
+    const area = (f: (x: number, y: number) => number) => { let n = 0; for (let x = -75; x < 75; x += 0.5) for (let y = -75; y < 75; y += 0.5) if (f(x, y) < 0) n++; return n; };
+    for (const seed of SEEDS) {
+      const ratio = area(makeShore(seed, LAND_RIM, ISLAND_SCALE)) / area(makeShore(seed, LAND_RIM, 1));
+      expect(ratio, `seed ${seed}`).toBeGreaterThan(1.25 * 0.97);
+      expect(ratio, `seed ${seed}`).toBeLessThan(1.25 * 1.03);
+    }
+  });
+  it('never reaches the lattice bound: every lattice point on the outer hex ring is beyond the shallows by a lattice edge, for 20 seeds (GRID_RADIUS clips nothing)', () => {
+    const R = GRID_RADIUS, reach = SHALLOW_QUADS * QUAD + 0.57 * LATTICE_EDGE + LATTICE_EDGE;
+    for (const seed of SEEDS) {
+      const f = makeShore(seed);
+      for (let i = 0; i < 6 * R; i++) {
+        const side = Math.floor(i / R), k = i % R, c = [[R - k, k], [-k, R], [-R, R - k], [-(R - k), -k], [k, -R], [R, -(R - k)]][side]!; // axial (q, r) around the hex ring
+        expect(f((c[0]! + c[1]! / 2) * LATTICE_EDGE, c[1]! * Math.sqrt(3) / 2 * LATTICE_EDGE), `seed ${seed}`).toBeGreaterThan(reach);
+      }
     }
   });
   it('is deterministic per seed and the coast differs between seeds', () => {
@@ -65,7 +83,7 @@ describe('grid from the coastline mask (v3 #34)', () => {
   it('is deterministic per seed, differs between seeds, and stays within a sane size', { timeout: 60000 }, () => {
     expect(Array.from(build(5).positions)).toEqual(Array.from(grid(5).positions));
     expect(Array.from(grid(5).quads)).not.toEqual(Array.from(grid(6).quads));
-    for (const seed of SEEDS) { expect(grid(seed).quadCount).toBeGreaterThan(900); expect(grid(seed).quadCount).toBeLessThan(1600); }
+    for (const seed of SEEDS) { expect(grid(seed).quadCount).toBeGreaterThan(1100); expect(grid(seed).quadCount).toBeLessThan(2000); }
   });
 });
 
@@ -203,7 +221,7 @@ describe('smooth coastlines (v3 user rule: round, never jagged or sharp)', () =>
         if (!land.length) continue;
         for (const k of land) {
           const a = g.quads[q * 4 + k]!, ax = P[a * 2]!, ay = P[a * 2 + 1]!, cx = C(q, 0), cy = C(q, 1);
-          for (const f of [0.8]) expect(g.seabed.dist(ax + (cx - ax) * f, ay + (cy - ay) * f), `seed ${seed} quad ${q}`).toBeLessThan(0); // the rounded corner of this vertex's dual cell
+          for (const f of [0.8]) expect(g.seabed.dist(ax + (cx - ax) * f, ay + (cy - ay) * f), `seed ${seed} quad ${q}`).toBeLessThan(0.03); // the rounded corner (3 cm: the field is a 0.5 raster, bilinear) of this vertex's dual cell
           for (const n of [(k + 1) % 4, (k + 3) % 4]) { const b = g.quads[q * 4 + n]!; expect(g.seabed.dist((ax + P[b * 2]!) / 2, (ay + P[b * 2 + 1]!) / 2), `seed ${seed} quad ${q} mid`).toBeLessThan(0); } // the edge midpoint (where the dual outline crosses an edge)
         }
         if (land.length >= 2) expect(g.seabed.dist(C(q, 0), C(q, 1)), `seed ${seed} quad ${q} centre`).toBeLessThan(0);

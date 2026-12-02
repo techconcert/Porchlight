@@ -41,7 +41,7 @@ describe('reset map', () => {
     // New grid: differs from the old one, same sanity checks as grid.test.ts.
     expect(Array.from(b.grid.quads)).not.toEqual(Array.from(a.grid.quads));
     expect(b.grid.quadCount).toBeGreaterThan(900);
-    expect(b.grid.quadCount).toBeLessThan(1500);
+    expect(b.grid.quadCount).toBeLessThan(2000);
     for (let q = 0; q < b.grid.quadCount; q++) expect(quadArea(b.grid, q)).toBeGreaterThan(0);
     for (let q = 0; q < b.grid.quadCount; q++) for (let e = 0; e < 4; e++) {
       const n = b.grid.neighbors[q * 4 + e]!;

@@ -9,7 +9,7 @@ describe('grid', () => {
 
   it('has a sensible quad count', () => {
     expect(g.quadCount).toBeGreaterThan(900);
-    expect(g.quadCount).toBeLessThan(1500);
+    expect(g.quadCount).toBeLessThan(2000);
     expect(g.quads.length).toBe(g.quadCount * 4);
   });
 
