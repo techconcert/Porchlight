@@ -4,6 +4,11 @@ A small, cozy web town-builder. Click or tap to build; Wave Function Collapse-st
 
 ![A stilted house on the island](docs/qa/v2-stilts-house-far.png)
 
+## What's in Release 3.1
+- **River mouths** blend into the sea: the beach wraps around the mouth like the coastline, the river wall tapers into the sand, and the water fades from river colour to sea colour with no hard line.
+- **Generate lays rivers**: 2 to 4 winding rivers from the coast inland (about 5% of the island), with bridges, while tree groves stay as plentiful as before.
+- **Code cleanup**: removed dead code and 31 old milestone scripts.
+
 ## What's in Release 3: Infinity island
 - **A coastline island** (#34): the round disc is now an irregular, smooth coastline set in a sea, with a seabed, sandy beach and foam. Reset map rolls a new coast every time.
 - **Stilt houses in the shallows** (#35): build houses on timber stilts out in the turquoise water, with foam rings around the posts.
@@ -19,7 +24,6 @@ A small, cozy web town-builder. Click or tap to build; Wave Function Collapse-st
 
 **Known limits**
 - At street level the triangle count is above budget (see `docs/status/v3perf.md`); far view is within a few percent.
-- A faint seam can show where a river tile meets its mouth channel.
 
 ## What's in Release 2
 - **Rounder everything** (#28): walls, kerbs and river banks have soft, blobby outlines, with finer kerb arcs and softer eaves and ridges. The island is a round disc.
