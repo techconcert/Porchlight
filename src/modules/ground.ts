@@ -28,7 +28,7 @@ const ARC_N = 12, FILLET = 0.4, WALL_BOT = WATER_Y - 0.03;
 /** Fillet radius (half-edge units) of a land corner with water on both sides: open meadow rounds wide, a road corner keeps its curbs. */
 const filletOf = (state: number) => (state === 0 ? 0.7 : FILLET);
 /** The water shade value the river tiles end on at a mouth (the pale tint of open shallows); the sea's channel starts from the river shader at the same value. */
-export const MOUTH_D = 0.2;
+export const MOUTH_D = 0.5;
 /** How far the banks of a river mouth curve in toward the channel by the edge midpoint (fraction of the half edge): the water is narrower there than the river, so the shore's sand strip rounds the corners of the land beside it. */
 export const MOUTH_TAPER = 0.3;
 const sstep = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -114,7 +114,7 @@ export function waterLayer(T: Tris, s: States): void {
           if (rim(a) - bank(a) > 1e-6 || rim(b) - bank(b) > 1e-6) quadMN([[a, bank(a)], [b, bank(b)], [b, rim(b)], [a, rim(a)]], 0, SLOT.SAND, [1, 1, 1, 1]);
           if (1 - rim(a) > 1e-6 || 1 - rim(b) > 1e-6) quadMN([[a, rim(a)], [b, rim(b)], [b, 1], [a, 1]], 0, SLOT.MEADOW, [1, 1, 1, 1]); // (where the bank has not curved in yet the strips have no width)
         }
-        quadMN([[1, bank(1)], [1.25, bank(1)], [1.25, 1], [1, 1]], 0, SLOT.SAND, [1, 1, 1, 1]); // (the rim runs a little past the edge midpoint over the shore plane's own sand, so the two overlap and no corner of meadow or open water is left between them)
+        quadMN([[1, bank(1)], [1.25, bank(1)], [1.25, 1], [1, 1]], 0, SLOT.SAND, [1, 1, 1, 1]); // (the rim runs on past the edge midpoint over the shore plane: the plinth of the all-land quads beside it would otherwise show grass there)
         const path = ms.map((m) => (sa ? [m, bank(m)] : [bank(m), m]) as [number, number]);
         const slope = (i: number) => (bank(ms[i + 1]!) - bank(ms[i]!)) / (1 / NM);
         // Stone wall over the first 7 of 12 steps; from there the bank is one smooth sand slope (no coping, no ledge) that runs flush out of the wall's end into the rim and the beach.

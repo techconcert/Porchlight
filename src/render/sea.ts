@@ -143,13 +143,13 @@ export function createSea(scene: Scene, initial: Grid, discRadius: number, bedMa
         float a = mix(0.7, 0.9, smoothstep(0.0, 0.8, d));
         a = mix(a, 1.0, smoothstep(uBuild + 0.6, uBuild + 2.4, d));
         float fw = 0.11 + 0.04 * rip;
-        float foam = (1.0 - smoothstep(fw * 0.35, fw, d)) * mix(1.0, smoothstep(-0.2, 2.0, mo.y), inMouth); // (a mouth's foam builds up from nothing, as the river tile ends with none)
+        float foam = (1.0 - smoothstep(fw * 0.35, fw, d)) * mix(1.0, smoothstep(-0.2, 0.8, mo.y), inMouth); // (a mouth's foam builds up from nothing, as the river tile ends with none)
         float lap = 0.55 + 0.45 * sin(uTime * 0.9 + p.x * 0.35 + p.y * 0.3);
         foam *= 0.55 + 0.45 * lap;
         c = mix(c, uFoam, foam * 0.9);
         a = max(a, foam * 0.92);
         c *= 1.0 + 0.035 * rip * smoothstep(uBuild, uBuild + 2.0, d);
-        float fresh = inMouth * (1.0 - smoothstep(0.0, 2.5, mo.y)) * mix(1.0, smoothstep(0.0, 0.12, -mo.z), smoothstep(0.0, 1.5, mo.y)); // (at the start the river's colour runs right to the bank, as in the tile) // the river's own water, fading into the shallows
+        float fresh = inMouth * (1.0 - smoothstep(0.0, 4.5, mo.y)) * mix(1.0, smoothstep(0.0, 0.12, -mo.z), smoothstep(0.0, 1.5, mo.y)); // (at the start the river's colour runs right to the bank, as in the tile) // the river's own water, fading into the shallows
         c = mix(c, riverFx(uWater, ${MOUTH_D_STR}, vec3(p.x, 0.0, p.y), uTime), fresh); // (the very shader of the river tiles at the depth value they end on, so the colour is continuous across the chord)
         a = mix(a, 1.0, max(fresh, inMouth * dry)); // over what was land the water is opaque: nothing of the grass or the seabed under it shows through
         gl_FragColor = vec4(c, a);
@@ -261,6 +261,7 @@ export function createSea(scene: Scene, initial: Grid, discRadius: number, bedMa
       float rimW = gRim * 1.35 * (1.0 - smoothstep(0.0, 3.0, mo.y)); // (the sand rim's width where the river tile ends, tapering to nothing over the first stretch of the channel)
       shoreCol = mix(shoreCol, uSand, max(smoothstep(0.0, 0.1, shoreS), 1.0 - smoothstep(rimW * 0.93, rimW * 1.03 + 0.001, mo.x))); // (the sand rim of the banks runs on beside the channel and thins into the beach, so the rim in the town's cell has no edge where the shore plane begins)
       shoreCol = mix(shoreCol, uWet, smoothstep(uWaterline * 0.5, uWaterline, shoreS));
+      shoreCol *= mix(0.8, 1.0, smoothstep(0.0, 0.4, mo.x)); // (the beach shades down toward the channel's edge, a slope instead of a cliff)
       diffuseColor.rgb *= shoreCol;`);
   };
   let bed: Mesh | null = null, shore: Mesh | null = null, tex: DataTexture | null = null, riverTex: DataTexture | null = null, grid = initial, origin = { x0: 0, z0: 0, size: 1 }, riverCount = new Uint8Array(0);
