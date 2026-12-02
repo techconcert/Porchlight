@@ -2,14 +2,15 @@ import { LAND, SHALLOW, type Grid } from '../grid/grid';
 import type { Occupancy } from '../grid/occupancy';
 import { hash, makeRng } from '../grid/rng';
 import { deriveBuildings } from './buildings';
-import { placeProps } from './props';
+import { clusterSpots, placeProps, treeClear } from './props';
 import { stairLands } from './stairs';
 
 /** Coverage target band (issue #44): the generator tops up until `coverage` is at least COVER_MIN and trims if it is over COVER_MAX; COVER_AIM is the middle it steers to. Park radius (world units) and the number of piers. */
 export const COVER_MIN = 0.85, COVER_MAX = 0.9, COVER_AIM = 0.875;
-/** Rivers cover this share of the land vertices (v3: at least 10%; they are laid until RIVER_MIN, and never past RIVER_MAX); they count as used land in `coverage`, so the town fills the 0.85 to 0.90 band with the rivers inside it. */
-export const RIVER_MIN = 0.105, RIVER_MAX = 0.12;
-const MIN_RIVER = 8, PARK_R = 4.2, PIER_CHAINS = [3, 5];
+/** Rivers cover this share of the land vertices (v3: about 5%; they are laid until RIVER_MIN, and never past RIVER_MAX); they count as used land in `coverage`, so the town fills the 0.85 to 0.90 band with the rivers inside it. */
+export const RIVER_MIN = 0.05, RIVER_MAX = 0.06;
+/** Share of the tree-cluster spots (and their neighbours) kept clear of the town, so the rivers take their share from buildings and not from trees. 0.3 gives about 2300 trees over 20 seeds (2060 with no rivers); more trees need a bigger far-view triangle budget (perf.test.ts). */
+const GROVE_SHARE = 0.3, MIN_RIVER = 8, PARK_R = 4.2, PIER_CHAINS = [3, 5];
 
 /** Land vertices the coverage is measured over: land, not the outer boundary. */
 const landCount = (grid: Grid) => { let n = 0; for (let v = 0; v < grid.vertexCount; v++) if (grid.terrain[v] === LAND && !grid.boundary[v]) n++; return n; };
@@ -32,7 +33,7 @@ export function coverage(grid: Grid, occ: Occupancy, nbrs: number[][], seed: num
  * and any edit by the player takes the mark off, so a re-roll (`clearGenerated`, then `generateTown` with a new seed) replaces only the generator's own cells.
  * Deterministic per seed and player layout. It only ever writes to empty vertices (and lays roads across its own water as bridges), so player cells stay as they are.
  *
- *  1. Rivers: two or three winding rivers from river mouths on the coast to springs inland, 10.5 to 12% of the land (RIVER_MIN, RIVER_MAX).
+ *  1. Rivers: two or three winding rivers from river mouths on the coast to springs inland, 5 to 6% of the land (RIVER_MIN, RIVER_MAX).
  *  2. Roads: a few hubs (plus a hub beside every player building that has no street) joined by cheapest paths to the network so far, which starts as the player's roads, so the
  *     generated streets connect to theirs; paths reuse roads and cross generated water on bridges.
  *  3. Blocks: houses and shops on the vertices beside a land road (taller and more shops towards the middle), a second row behind them, so every building has a wall on a sidewalk
@@ -83,6 +84,10 @@ export function generateTown(grid: Grid, occ: Occupancy, nbrs: number[][], seed:
     const a = rng() * Math.PI * 2, r = (0.15 + 0.5 * rng()) * R, c = nearest(Math.cos(a) * r, Math.sin(a) * r, (v) => free(v) && !water.has(v) && inland(v));
     if (c >= 0) for (let v = 0; v < V; v++) if (Math.hypot(P[v * 2]! - P[c * 2]!, P[v * 2 + 1]! - P[c * 2 + 1]!) < PARK_R && !occ.hasRoad(v) && !water.has(v)) reserved.add(v);
   }
+
+  const groves = new Set<number>(); // (given back in the top-up if the town cannot reach the coverage band without them)
+  // Groves: keep a share of the tree-cluster spots (and their neighbours) clear of streets and houses, so the rivers take their share from the town and not from the trees.
+  for (const v of clusterSpots(grid, nbrs, seed).keys()) if (noise(v, 9) < GROVE_SHARE && treeClear(grid, occ, nbrs, v) && !water.has(v)) for (const u of [v, ...nbrs[v]!]) if (!reserved.has(u) && !occ.hasRoad(u)) { reserved.add(u); groves.add(u); }
 
   // 2. Roads.
   const isRoad = (v: number) => occ.hasRoad(v);
@@ -149,7 +154,7 @@ export function generateTown(grid: Grid, occ: Occupancy, nbrs: number[][], seed:
     const need = Math.max(3, Math.ceil((COVER_AIM - cover()) * N * 0.4));
     const spots = order.filter(fits).sort((a, b) => Number(landRoadNext(b)) - Number(landRoadNext(a)));
     for (const v of spots.slice(0, need)) build(v);
-    if (!spots.length) break;
+    if (!spots.length) { if (!groves.size) break; for (const g of groves) reserved.delete(g); groves.clear(); }
   }
   for (let it = 0; it < 8 && cover() > COVER_MAX; it++) {
     const drop = Math.max(1, Math.ceil((cover() - COVER_AIM) * N * 0.5));

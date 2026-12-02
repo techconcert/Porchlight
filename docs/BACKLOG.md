@@ -9,7 +9,6 @@ Tracked as GitHub issues on techconcert/Porchlight (labels: foundation, visual).
 - Street perf: triangle count at street level is above budget (docs/status/v3perf.md).
 - River mouth seam: faint seam where a river tile meets its mouth channel.
 - Slipway variant of the coast end pieces (not done in #38).
-- Pier `gates` field cleanup (`PierOpts.gates`).
 - Sea life not done: buoys, lobster pots, shore wave lines, sparkle and moon glints.
 
 ## Known minor leftovers (for a future polish pass)

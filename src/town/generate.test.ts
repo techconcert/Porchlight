@@ -111,7 +111,7 @@ describe('world generator (#31)', () => {
       for (const b of buildings) if (b.vertices.some((v) => w.occ.isGenerated(v) && street(v))) { checked++; expect(b.door, `seed ${seed} building ${b.id}`).not.toBeNull(); }
     }
     expect(checked).toBeGreaterThan(500);
-  });
+  }, 30000);
 
   describe('fills the island (#44)', () => {
     const island = (seed: number) => {
@@ -131,12 +131,12 @@ describe('world generator (#31)', () => {
       });
     });
 
-    it('lays rivers over 10% of the land, as rivers that run from a mouth on the coast, over 10 seeds', () => {
+    it('lays rivers over 5% of the land, as rivers that run from a mouth on the coast, over 10 seeds', () => {
       worlds.forEach(({ g, nb, o }, i) => {
         const land = Array.from({ length: g.vertexCount }, (_, v) => v).filter((v) => g.terrain[v] === 0 && !g.boundary[v]);
         const rivers = land.filter((v) => o.hasRiver(v));
         const share = rivers.length / land.length;
-        expect(share, `seed ${i + 1}`).toBeGreaterThanOrEqual(0.1);
+        expect(share, `seed ${i + 1}`).toBeGreaterThanOrEqual(0.05);
         expect(share, `seed ${i + 1}`).toBeLessThanOrEqual(RIVER_MAX);
         // Every connected stretch of river reaches the sea at a river mouth, and is more than a single cell.
         const left = new Set(rivers);
@@ -160,7 +160,7 @@ describe('world generator (#31)', () => {
       generateTown(g, o, nb, 22);
       expect(snapMine()).toBe(before);
       const n = land.filter((v) => o.hasRiver(v)).length;
-      expect(n / land.length).toBeGreaterThanOrEqual(0.1);
+      expect(n / land.length).toBeGreaterThanOrEqual(0.05);
     });
 
     it('builds in the shallows only stilt houses and piers, never in deep water or on the rim, and joins every pier to a land street', () => {

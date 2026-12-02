@@ -44,8 +44,6 @@ export interface PierOpts {
   lod?: boolean;
   /** The stairs of stilt house doors in this cell: the rail leaves a gap exactly where a stair comes down. */
   stairs?: PierStair[];
-  /** Unused (the stair gap is now exact, see `stairs`); kept optional so older callers still compile. */
-  gates?: number;
 }
 
 /** Deck outline of one quadrant for a half width h (quadrant units): the polylines are the open edges; `fan` the filled shapes besides the strips. */

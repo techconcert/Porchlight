@@ -52,7 +52,6 @@ export const groundCode = (s: States) => s[0] + s[1] * GROUND_BASE + s[2] * GROU
 export const groundStates = (c: number): States => [c % GROUND_BASE, Math.floor(c / GROUND_BASE) % GROUND_BASE, Math.floor(c / GROUND_BASE ** 2) % GROUND_BASE, Math.floor(c / GROUND_BASE ** 3)];
 /** Ground slot: total over every GROUND_BASE^4 combination. */
 export const pickGround = (s: States): Pick => GROUND[groundCode(s)]!;
-export const canonicalGroundKinds = (): number[] => [...new Set(GROUND.map((p) => p.kind))].sort((a, b) => a - b);
 
 /** Total over all 81 state combinations. */
 export const pickModule = (s: States): Pick => TABLE[code(s)]!;

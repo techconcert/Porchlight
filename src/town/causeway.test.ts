@@ -174,7 +174,7 @@ describe('causeway geometry (#37)', () => {
     const top = (t: { pos: Float32Array; slot: Uint8Array }, slot: number) => { let z = -Infinity; for (let i = 0; i < t.slot.length; i++) if (t.slot[i] === slot) z = Math.max(z, t.pos[i * 9 + 2]!, t.pos[i * 9 + 5]!, t.pos[i * 9 + 8]!); return z; };
     const land = groundTemplate([2, 2, 0, 0], 1), landHouse = groundTemplate([2, 2, 1, 1], 1);
     for (const [name, st, lines] of CELLS) {
-      const t = groundTemplate(st, lines, 0, { edges: 0, ends: 0, endVar: 0, seed: 3, gates: 0 });
+      const t = groundTemplate(st, lines, 0, { edges: 0, ends: 0, endVar: 0, seed: 3 });
       expect(t.pos.length, name).toBe(t.slot.length * 9);
       expect(Array.from(t.pos).every(Number.isFinite), name).toBe(true);
       expect(Array.from(t.shade).every(Number.isFinite), name).toBe(true);

@@ -1,6 +1,6 @@
 # Art rollout plan: bringing the hero kit onto the irregular grid (issue #13, plan only)
 
-Owner: Sonnet design agent, 2026-11-30. Reviewed by Opus. No rollout code exists; the prototype is `src/hero/` (not imported by the game). Inputs: docs/specs/art-direction.md (target look, section 4.4 budgets, section 8 and 9 results), docs/specs/house-variation.md (archetypes, roof plan), the town code (`src/modules/*`, `src/town/roofs.ts`, `src/render/town.ts`).
+Owner: Sonnet design agent, 2026-11-30. Reviewed by Opus. **Status: rolled out (S0 to S7, 2026-12-01); this is the historical plan.** The prototype is `src/hero/` (not imported by the game). Inputs: docs/specs/art-direction.md (target look, section 4.4 budgets, section 8 and 9 results), docs/specs/house-variation.md (archetypes, roof plan), the town code (`src/modules/*`, `src/town/roofs.ts`, `src/render/town.ts`).
 
 Numbers marked "measure in S0" are things I have not measured; they are called out so nobody builds on a guess.
 
@@ -100,7 +100,7 @@ T0 and T1 buildings are assembled from precomputed templates (window, door, shut
 
 ## 6. Staged plan
 
-Each stage ships behind a flag (`STYLE_V2`); the old kit stays until S7. Sizes are agent-day estimates (guesses, not measurements).
+Each stage shipped behind a flag (`STYLE_V2`); the flag and the old kit were removed at S7. Sizes are agent-day estimates (guesses, not measurements).
 
 | Stage | Content | Exit criteria | Size |
 |---|---|---|---|
