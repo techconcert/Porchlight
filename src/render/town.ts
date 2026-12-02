@@ -18,10 +18,12 @@ import { bendField } from './bend';
 
 /** `lit` per vertex: 0 for most surfaces; window glass carries a switch-on threshold (negative for workplaces). */
 /** `bid`: building id of the cell (index into the home-occupied texture). */
-interface Geo { pos: number[]; nor: number[]; col: number[]; lit: number[]; bid: number[]; sm: number[] }
+interface Geo { pos: number[]; nor: number[]; col: number[]; lit: number[]; bid: number[]; sm: number[]; /** Set while building tier 2 buildings: small parts go to `det`. */ split?: boolean; /** Tier 2 buildings: the triangles of the small parts (DETAIL_SLOTS) go here and follow the rest in the far copy, which stops short of them at a distance. */ det?: Geo }
 const newGeo = (): Geo => ({ pos: [], nor: [], col: [], lit: [], bid: [], sm: [] });
+/** Parts too small to see from afar (timber, rails, shutters, iron, steps, lanterns, blooms, foliage): the far copy of a chunk draws them only within TIERS.detail of the camera. */
+const DETAIL_SLOTS = new Set<number>([SLOT.TRIM, SLOT.SHUTTER, SLOT.LINE, SLOT.RIB, SLOT.TIMBER, SLOT.IRON, SLOT.STEP, SLOT.LEAF, SLOT.RAIL, SLOT.BLOOM, SLOT.LAMP]);
 /** A chunk of quads: `lod` is its far copy (ground and tier 2, merged from the per-quad parts); `merge` marks it for re-merging. */
-interface Chunk { quads: number[]; lod: Mesh | null; merge?: boolean }
+interface Chunk { quads: number[]; lod: Mesh | null; merge?: boolean; /** The far copy draws its small parts (all of it) now; see `updateDetail`. */ full?: boolean }
 interface Anim { mesh: Mesh; t0: number; dur: number; add: boolean; cells: number[] }
 
 const rgb = (hex: number) => new Color(hex).toArray() as [number, number, number];
@@ -769,6 +771,7 @@ export class Town {
       const s = tpl.slot[i]!;
       if (twisted && (s === SLOT.SHUTTER || s === SLOT.TRIM || s === SLOT.RIB || s === SLOT.STEP)) continue;
       const roof = s >= 4 && s < 8, skirt = s === SLOT.SKIRT;
+      const o = g.split && DETAIL_SLOTS.has(s) ? (g.det ??= newGeo()) : g;
       const lit = s === SLOT.WATER ? WATER_LIT : s === SLOT.MEADOW || s === SLOT.SAND ? GROUND_LIT : s === SLOT.GLASS || s === SLOT.SHOPGLASS ? (s === SLOT.GLASS ? 1 : -1) * (0.1 + 0.9 * ((hash(cell, i >> 1) % 1000) / 1000)) : s === SLOT.LAMP ? 0.04 + 0.1 * ((hash(cell, i >> 1) % 1000) / 1000) : 0;
       const base = s < 4 ? this.wallColour(vid[s]!, level) : roof ? this.roofRgb(vid[s - 4]!) : skirt ? null : s === SLOT.MEADOW ? null : FIXED[s]!;
       for (let j = 0; j < 3; j++) {
@@ -780,14 +783,14 @@ export class Town {
         const sh = tpl.shade[i * 3 + (j === 0 ? 0 : pick.mirror ? 3 - j : j)]!;
         occl += Math.max(0, 1 - sh);
         const lighter = Math.max(1, sh);
-        g.pos.push(p[j * 3]!, p[j * 3 + 1]!, p[j * 3 + 2]!);
+        o.pos.push(p[j * 3]!, p[j * 3 + 1]!, p[j * 3 + 2]!);
         const k3 = j * 3, sl = Math.hypot(sn[k3]!, sn[k3 + 1]!, sn[k3 + 2]!);
-        if (sl > 1e-9 && (sn[k3]! * nx + sn[k3 + 1]! * ny + sn[k3 + 2]! * nz) > 0) { g.nor.push(sn[k3]! / sl, sn[k3 + 1]! / sl, sn[k3 + 2]! / sl); g.sm.push(smc[j]!); }
-        else { g.nor.push(nx, ny, nz); g.sm.push(0); }
-        g.lit.push(lit);
-        g.bid.push(bid);
-        if (s === SLOT.WATER) g.col.push(sh, sh, sh); // river depth (see RIVER_TINT)
-        else g.col.push(Math.min(1, c[0]! * lighter) * (1 - 0.2 * occl), Math.min(1, c[1]! * lighter) * (1 - 0.27 * occl), Math.min(1, c[2]! * lighter) * (1 - 0.34 * occl));
+        if (sl > 1e-9 && (sn[k3]! * nx + sn[k3 + 1]! * ny + sn[k3 + 2]! * nz) > 0) { o.nor.push(sn[k3]! / sl, sn[k3 + 1]! / sl, sn[k3 + 2]! / sl); o.sm.push(smc[j]!); }
+        else { o.nor.push(nx, ny, nz); o.sm.push(0); }
+        o.lit.push(lit);
+        o.bid.push(bid);
+        if (s === SLOT.WATER) o.col.push(sh, sh, sh); // river depth (see RIVER_TINT)
+        else o.col.push(Math.min(1, c[0]! * lighter) * (1 - 0.2 * occl), Math.min(1, c[1]! * lighter) * (1 - 0.27 * occl), Math.min(1, c[2]! * lighter) * (1 - 0.34 * occl));
       }
     }
     return true;
@@ -879,12 +882,14 @@ export class Town {
   private chunkMat!: MeshLambertMaterial;
 
   private toQ(g: Geo): QGeo {
-    return { pos: Float32Array.from(g.pos), nor: Float32Array.from(g.nor), col: Float32Array.from(g.col), lit: Float32Array.from(g.lit), bid: Float32Array.from(g.bid), sm: Float32Array.from(g.sm) };
+    const d = g.det, cat = <K extends keyof Geo & ('pos' | 'nor' | 'col' | 'lit' | 'bid' | 'sm')>(k: K) => Float32Array.from(d ? [...g[k], ...d[k]] : g[k]);
+    return { pos: cat('pos'), nor: cat('nor'), col: cat('col'), lit: cat('lit'), bid: cat('bid'), sm: cat('sm'), core: d ? g.pos.length / 3 : undefined };
   }
 
   /** Geometry of quad column q: its ground slot (`ground`) or its building cells at `tier`. Cells that are animating are left out. */
   private buildQuad(q: number, tier: number, ground = false): QGeo {
     const g = newGeo();
+    g.split = tier === 2 && !ground;
     let maxH = 0, any = false;
     if (ground && this.onMouth) { const m = this.mouthInfo(q); this.onMouth(q, m.mask, m.edges); }
     if (ground) this.onHole?.(q, !this.excluded.has(q * this.slots) && [0, 1, 2, 3].some((k) => this.occ.hasRiver(this.grid.quads[q * 4 + k]!) || this.grid.terrain[this.grid.quads[q * 4 + k]!] !== LAND)); // water cells and coast cells draw their own ground
@@ -926,20 +931,26 @@ export class Town {
     const geo = new BufferGeometry();
     let n = 0;
     for (const p of parts) n += vertsOf(p);
+    // Order: the core of every part, then the small parts of every part (DETAIL_SLOTS); drawing only the first `core` vertices leaves them out.
+    const coreOf = (p: QGeo) => p.core ?? vertsOf(p);
+    let core = 0;
+    for (const p of parts) core += coreOf(p);
     for (const [name, key, size] of QATTRS) {
       const arr = new Float32Array(n * size);
-      let o = 0;
-      for (const p of parts) { arr.set(p[key], o); o += p[key].length; }
+      let o = 0, od = core * size;
+      for (const p of parts) { const k = coreOf(p) * size; arr.set(p[key].subarray(0, k), o); arr.set(p[key].subarray(k), od); o += k; od += p[key].length - k; }
       geo.setAttribute(name, new Float32BufferAttribute(arr, size));
     }
     if (TIER_MODE === 'texture') {
       const tq = new Float32Array(n);
-      let o = 0;
-      parts.forEach((p, i) => { tq.fill(ids[i]!, o, o + vertsOf(p)); o += vertsOf(p); });
+      let o = 0, od = core;
+      parts.forEach((p, i) => { const k = coreOf(p), m = vertsOf(p) - k; tq.fill(ids[i]!, o, o + k); tq.fill(ids[i]!, od, od + m); o += k; od += m; });
       geo.setAttribute('tq', new Float32BufferAttribute(tq, 1));
     }
+    geo.userData.core = core;
     geo.computeBoundingSphere();
     c.lod = n ? new Mesh(geo, this.chunkMat) : null;
+    c.full = undefined;
     if (c.lod) {
       c.lod.castShadow = c.lod.receiveShadow = true;
       this.group.add(c.lod);
@@ -1152,5 +1163,17 @@ export class Town {
       else a.mesh.scale.setScalar(Math.max(0.001, a.add ? easeOutBack(t) : 1 - t * t));
     }
     this.updateTiers();
+    this.updateDetail();
+  }
+
+  /** The far copy of a chunk stops short of its small parts (the tail of the buffer, see mergeFar) when it is farther than TIERS.detail from the camera: sub-pixel there, and they cost about a quarter of the far copy (and of its shadow pass). */
+  private updateDetail(): void {
+    const c = this.camera;
+    for (const ch of this.chunks) {
+      const m = ch.lod; if (!m) continue;
+      const bs = m.geometry.boundingSphere!, d = Math.hypot(bs.center.x - c.x, bs.center.y - c.y, bs.center.z - c.z) - bs.radius * 0.7;
+      const full = d < TIERS.detail * (ch.full ? 1 + TIERS.hyst : 1 - TIERS.hyst);
+      if (full !== ch.full || ch.full === undefined) { ch.full = full; m.geometry.setDrawRange(0, full ? Infinity : (m.geometry.userData.core as number)); }
+    }
   }
 }

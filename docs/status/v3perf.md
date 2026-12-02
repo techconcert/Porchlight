@@ -24,3 +24,31 @@ Tier 2 geometry on seed 1: 1395 quads, 899 built columns, 2850 cells, tier 2 bui
 
 Findings that drive the plan: (1) the shadow pass redraws every far-copy chunk (40 percent of calls and triangles at far); (2) the chunks are 7 units wide, so there are about 94 draws per pass; (3) gardens use a 750 triangle copy at any distance beyond 10 units.
 - 2026-12-02 step 1: garden far copy (ring 30 units, about 120 triangles). Next: chunk size, then re-measure (each run 1 to 3 min).
+- 2026-12-02 steps 1 to 3 done (run times 20 s to 3 min each), committed f6f83ef (chunks 7 to 10 units, garden far copy at 30 units, far-copy window walls 3 quads instead of 9) and the final commit (far copy leaves out small parts beyond 50 units; perf smoke test).
+
+## What changed
+
+1. `CHUNK_SIZE` 7 to 10: 119 to 63 chunks, so far draws fall from 94 to 51 per pass (main and shadow). Costs about 2 to 4 percent more triangles at street (coarser culling).
+2. Garden far copy (`PROP_RINGS.gardenFar` 30 units): about 750 triangles to about 200 each (rail instead of posts, fewer flowers, seat only, 5-sided barrel, 2 x 4 vegetable blobs).
+3. Far building copy (`modules/walls.ts`, `ovl`): a window wall is one wall quad with the frame and the glass laid 0.6 and 1.2 cm over it (3 quads, was 9); plinth stone bands 0.35 m instead of 0.2 m; door arch 2 segments instead of 4. Tier 2 buildings 177k to 130k triangles on seed 1.
+4. Far copy "small parts" cut (`DETAIL_SLOTS`, `TIERS.detail` = 50): triangles of timber, rails, shutters, trim, iron, steps, lanterns, blooms, foliage are stored after the rest in each chunk's buffer; a chunk farther than 50 units from the camera draws only the first part (`setDrawRange`). Also shortens its shadow pass. No new geometry, no new draw call.
+5. `e2e/v3-perf.mjs` (this measurement), `src/render/perf.test.ts` (no-GPU triangle and chunk bound of a generated town).
+
+## After (seed 1 is the target town; software GL, frame ms noisy)
+
+| seed / view | calls (base) | triangles (base) | main pass tris |
+|---|---|---|---|
+| 1 far | 135 (222) | 415,926 (599,896) | 254,546 (367,166) |
+| 1 mid | 111 (148) | 530,736 (587,366) | 418,102 (453,654) |
+| 1 street | 118 (157) | 563,361 (617,093) | 425,109 (460,893) |
+| 2 far | 126 (206) | 451,478 (597,948) | 270,026 (361,970) |
+| 2 mid | 107 (137) | 583,520 (611,965) | 432,387 (456,175) |
+| 2 street | 119 (153) | 652,338 (683,231) | 460,173 (483,899) |
+
+Targets (seed 1): far 150 calls / 400k: calls met, triangles 416k (4 percent over). Street 150 / 350k: calls met, triangles 563k (not met).
+
+## Why the rest is not reachable cleanly
+
+- Street: 163k is the two near meshes (tier 0 cap 36 cells at about 3.2k, tier 1 cap 300 cells), which are the hero detail; far copies add 137k main + 120k shadow; props, sea, open sea, figures about 100k. Reaching 350k needs lower caps or rings (visible at street and mid) or a separate non-casting ground mesh and shadow proxies (a new system).
+- Far: the remaining 416k is 165k + 152k far-copy chunks (main + shadow; ground and sidewalks are 46k of each, SIDEWALK is 28k of the ground triangles and cannot go lower at street), 14k seabed, 28k open sea, 15k gardens, 17k trees (main + shadow), 8k lamps. Lowering `TIERS.detail` to 40 gave only another 5k (nearest chunks dominate).
+- The window-wall change removes the window recess in the far copy (beyond 28 units): background windows are a little flatter (compare docs/qa/v3-perf-before-1-street.png and after).

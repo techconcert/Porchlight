@@ -6,7 +6,9 @@ import { BufferGeometry, Float32BufferAttribute, Mesh, type Material } from 'thr
  */
 
 /** Merged cell geometry of one quad column at one tier, world coordinates. */
-export interface QGeo { pos: Float32Array; nor: Float32Array; col: Float32Array; lit: Float32Array; bid: Float32Array; sm: Float32Array }
+export interface QGeo { pos: Float32Array; nor: Float32Array; col: Float32Array; lit: Float32Array; bid: Float32Array; sm: Float32Array;
+  /** Tier 2 buildings: vertices of the main part; the small parts (timber, rails, shutters and the like) follow. Undefined when there are none. */
+  core?: number }
 /** Vertex attributes of a QGeo: [geometry attribute name, key, item size]. */
 export const QATTRS = [['position', 'pos', 3], ['normal', 'nor', 3], ['color', 'col', 3], ['lit', 'lit', 1], ['bid', 'bid', 1], ['sm', 'sm', 1]] as const;
 export const vertsOf = (g: QGeo) => g.pos.length / 3;

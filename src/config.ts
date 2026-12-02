@@ -97,11 +97,11 @@ export const CHUNK_SIZE = 10;
 
 /**
  * Distance tiers per quad column (docs/specs/art-rollout.md 5.2): ring radii in world units from the camera, hysteresis (fraction of the radius),
- * caps in building cells (quad x floor) shown at tier 0 and tier 1 at once, and the idle build budget per frame in ms.
+ * caps in building cells (quad x floor) shown at tier 0 and tier 1 at once, and the idle build budget per frame in ms. `detail`: distance (world units) beyond which a far copy leaves out its small parts (timber, rails, shutters).
  */
 /** Detail rings of the props (world units from the camera): trees, gardens, people, cars; same camera distance rule and hysteresis idea as the buildings. */
 export const PROP_RINGS = { tree: [9, 24], garden: 10, gardenFar: 30, person: [5, 12], car: [8, 18], hyst: 1.5 } as const;
-export const TIERS = { r0: 10, r1: 28, hyst: 0.12, cap0: 36, cap1: 300, budgetMs: 3 };
+export const TIERS = { r0: 10, r1: 28, hyst: 0.12, cap0: 36, cap1: 300, budgetMs: 3, detail: 50 };
 /** 'texture': the far copy clips the columns shown at a finer tier (one vertex texture lookup). 'chunk': fallback with no lookup, a chunk with any finer column draws no far copy. URL ?tiers=chunk. */
 export const TIER_MODE: 'texture' | 'chunk' = typeof location !== 'undefined' && new URLSearchParams(location.search).get('tiers') === 'chunk' ? 'chunk' : 'texture';
 
