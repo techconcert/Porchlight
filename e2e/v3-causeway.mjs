@@ -88,7 +88,7 @@ const shoot = async (name, vns, hours = [['day', 12], ['night', 23]]) => {
     await wait(500);
     const vs = views(scenes[name.split('+')[0]]);
     for (const vn of vns) {
-      if (tn === 'night' && (vn === 'plan' || vn === 'side' || vn === 'streetSea')) continue;
+      if (tn === 'night' && (vn === 'plan' || vn === 'side' || (vn === 'streetSea' && mode !== 'follow'))) continue;
       await view(...vs[vn]);
       await wait(900);
       await page.screenshot({ path: `docs/qa/v3-causeway-${name.split('+')[1] ?? name}-${vn}-${tn}.png` });
@@ -96,7 +96,11 @@ const shoot = async (name, vns, hours = [['day', 12], ['night', 23]]) => {
   }
 };
 if (mode !== 'perf') {
-  if (mode !== 'car') {
+  if (mode === 'follow') {
+    await shoot('straight+straight', ['streetSea']);
+    await shoot('bend+bend', ['street']);
+    await shoot('tee+tee', ['mid']);
+  } else if (mode !== 'car') {
   await shoot('straight+straight', ['plan', 'street', 'streetSea', 'side', 'mid', 'far']);
   await shoot('bend+bend', ['plan', 'street', 'side', 'mid', 'far']);
   await shoot('tee+tee', ['plan', 'street', 'side', 'mid', 'far']);
@@ -130,7 +134,7 @@ if (mode !== 'perf') {
   }
 }
 
-if (mode !== 'shots' && mode !== 'car') {
+if (mode === 'all' || mode === 'perf') {
   // Perf: the dense town (as v3-piers.mjs) without and with a causeway on every eligible shallow vertex (the extreme case), and the foam ring count.
   await page.evaluate((s) => window.porchlight.resetMap(s), 1);
   await wait(1200);

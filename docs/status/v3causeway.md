@@ -13,3 +13,7 @@
 - 21:46 machine load 130-220 (other agents), so the 5-file re-run timed out at 15 min with no result. Re-running shore, causeway, river tests only (up to 25 min cap), then stiltsea and piers files singly.
 - 21:51 causeway and shore occupancy tests green; shore coast tests and river combos timed out under load 250 (not my code); river combo test now dedupes by canonical kind. Running river + stiltsea files (up to 25 min).
 - 21:59 DONE: causeway tests, shore, river green; stiltsea timeouts only under load (load 100-250). Committing.
+- 22:01 follow-up started (coordinator review): (1) continuous foam ribbon instead of rings, (2) smooth embankment: one smooth profile, smooth normals with seam tilt onto the grid edge, new seam-normal test. Code first (about 25 min), tests with --maxWorkers=2 (about 3 min), then 3 re-shoots day/night (about 4 min).
+- 22:03 code in; running causeway.test.ts + river + stiltsea-paving only with --maxWorkers=2 (about 3-6 min under load)
+- 01:05 tests green (11). Re-shooting bend street, tee mid, straight streetSea day+night (about 3 min).
+- 01:06 shots reviewed; committing follow-up.

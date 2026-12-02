@@ -204,7 +204,7 @@ view.renderer.setAnimationLoop((now) => {
   view.followCamera();
   w.town.setCamera(view.camera.position.x, view.camera.position.y, view.camera.position.z);
   w.town.update(now);
-  if (ringTown !== w.town || ringVersion !== w.town.version) { ringTown = w.town; ringVersion = w.town.version; view.sea.setPosts(w.town.wetPosts()); } // foam rings at the stilt posts, after any edit
+  if (ringTown !== w.town || ringVersion !== w.town.version) { ringTown = w.town; ringVersion = w.town.version; view.sea.setPosts(w.town.wetPosts()); view.sea.setFoam(w.town.foamLines()); } // foam rings at the stilt posts, after any edit
   // Graphs rebuild once per frame at most, after any edits.
   if (w.data.update()) {
     drawBays(w.data);

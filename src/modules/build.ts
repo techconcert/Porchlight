@@ -180,9 +180,16 @@ const ROAD_Z = 0.02, SIDEWALK_Z = 0.07, CURB_Z = 0.06, STRIP_W = SIDEWALK_W;
  * Offsets are in half-edge units outward from the dual-cell boundary, heights in metres.
  */
 export const CAUSEWAY_FOOT = SEA_Y - ROAD_DEPTH - 0.35;
-const BANK_ROUND_O = 0.05, BANK_ROUND_Z = 0.045, BANK_LEDGE_Z = -0.04, BANK_STEP = 0.05, BANK_ROUND_N = 3;
-/** Foam rings along the embankment's waterline: spacing in half-edge units. */
-const FOAM_STEP = 0.18;
+const unit2 = (v: readonly number[]): V3 => { const l = Math.hypot(v[0]!, v[1]!) || 1; return [v[0]! / l, v[1]! / l, 0]; };
+/** Seam tilt weight along a wall of fraction f: 1 at a wall end that sits on an edge midpoint, falling to 0 over `w` (one-sided: only the start f = 0 is a seam). */
+const seamK = (f: number, w: number, oneSided = false) => Math.max(0, 1 - (oneSided ? f : Math.min(f, 1 - f)) / w);
+const BANK_ROUND_O = 0.05, BANK_ROUND_Z = 0.045, BANK_ROUND_N = 4, BANK_BATTER = 0.06, BANK_SM = 4;
+/** The wall below the bullnose: (height, shade) rows, lighter above the water, darker and wet below it. */
+const BANK_WALL_ROWS: [number, number][] = [[-0.03, 1.0], [-0.09, 0.9], [SEA_Y, 0.8], [-0.3, 0.6], [CAUSEWAY_FOOT, 0.45]];
+/** Outward offset of the wall at height z (it leans out a little towards the foot, like a battered retaining wall). */
+const bankO = (z: number) => BANK_ROUND_O + (BANK_BATTER * (0.025 - z)) / (0.025 - CAUSEWAY_FOOT);
+/** The foam ribbon along the waterline of the wall: width outward (half-edge units) and station spacing. */
+const FOAM_W = 0.2, FOAM_STEP = 0.25;
 /** Radius (half-edge units) of the fillet that rounds the inner corner of a causeway bend. */
 const FILLET_SEA = 0.5;
 /** The dropped-curb apron spans the garage door's width (c = 1 - 2s along the wall) plus a little. */
@@ -197,7 +204,7 @@ const APRON: [number, number] = [1 - 2 * (0.25 + cw(GARAGE_W) / 2) - 0.03, 1 - 2
  */
 export function groundTemplate(states: States, lines = 0, apron = 0, pier?: PierOpts): Template {
   const T = new Tris();
-  const foam: { x: number; y: number }[] = [];
+  const foam: { x: number; y: number; ox: number; oy: number }[][] = [];
   // A stilt house in the shallows (state 6) is a house to the paving beside it: same sidewalk, same rounded outline. Its own foundation is the building layer's (modules/stilts.ts).
   const s = states.map((x) => (x === 6 ? 1 : x)) as unknown as States;
   const w = STRIP_W / 0.5;
@@ -230,32 +237,40 @@ export function groundTemplate(states: States, lines = 0, apron = 0, pier?: Pier
     // Beside the sea or a pier, the edge of a causeway's paving drops into the water as a stone embankment instead.
     const bank = (n: number, c: boolean) => c && (n === 5 || n === 7);
     /**
-     * Stone embankment along a wall line: `edge(f, o, z)` is the point at fraction f along it, o half-edge units outward, z metres; `n` segments; `top(f)` the paving height; `out` the outward direction.
-     * Profile: bullnose, wall to the ledge, ledge, wet wall to the foot. Also lays foam points on the waterline, `len` is the wall's length in half-edge units.
+     * Stone embankment along a wall line: `edge(f, o, z)` is the point at fraction f along it, o half-edge units outward, z metres; `n` segments; `top(f)` the paving height; `hdir(f)` the unit horizontal outward
+     * direction in the cell frame; `seam(f)` how much of the wall's horizontal normal is tilted onto the grid edge it crosses (1 where the wall ends at an edge midpoint, 0 inside the cell: the renderer
+     * turns the normal onto that world direction, which both cells that share the seam agree on, so the wall shades as one surface across cell borders). `len` is the wall's length in half-edge units.
+     * Profile: one smooth curve, a bullnose rolling into a slightly battered wall down to the foot, with a smooth normal at every row.
+     * Also lays the foam ribbon (a polyline of inner and outer points on the waterline).
      */
-    const embank = (edge: (f: number, o: number, z: number) => V3, n: number, top: (f: number) => number, out: V3, len: number) => {
-      const o1 = BANK_ROUND_O, o2 = BANK_ROUND_O + BANK_STEP;
+    const embank = (edge: (f: number, o: number, z: number) => V3, n: number, top: (f: number) => number, hdir: (f: number) => V3, seam: (f: number) => number, len: number) => {
       const rows: { o: number; z: (f: number) => number; sh: number }[] = [];
       for (let j = 0; j <= BANK_ROUND_N; j++) { const t = (Math.PI / 2) * (j / BANK_ROUND_N); rows.push({ o: BANK_ROUND_O * Math.sin(t), z: (f) => top(f) - BANK_ROUND_Z * (1 - Math.cos(t)), sh: 1.25 - 0.25 * (j / BANK_ROUND_N) }); }
-      rows.push({ o: o1, z: () => BANK_LEDGE_Z, sh: 1.0 }, { o: o1, z: () => BANK_LEDGE_Z, sh: 1.28 }, { o: o2, z: () => BANK_LEDGE_Z, sh: 1.28 }, { o: o2, z: () => BANK_LEDGE_Z, sh: 0.82 }, { o: o2, z: () => CAUSEWAY_FOOT, sh: 0.45 });
-      const hl = Math.hypot(out[0], out[1]) || 1, hx = out[0] / hl, hy = out[1] / hl;
+      for (const [z, sh] of BANK_WALL_ROWS) rows.push({ o: bankO(z), z: () => z, sh });
+      // Row normals (profile plane): from the neighbouring rows' tangents, in metres.
+      const nz0 = (f: number, r: number) => { const q = (k: number) => rows[Math.min(rows.length - 1, Math.max(0, k))]!; const a = q(r - 1), b = q(r + 1), dz = b.z(f) - a.z(f), dO = (b.o - a.o) * QUAD * 0.5, l = Math.hypot(dO, dz) || 1; return [-dz / l, dO / l] as const; }; // (horizontal, vertical)
+      const vert = (f: number, r: number): { nrm: V3; fade: number[] } => {
+        const [nh0, nv] = nz0(f, r), nh = Math.max(nh0, 0.03), h = hdir(f), k = seam(f); // (never exactly vertical: the renderer needs a horizontal part to tilt)
+        return { nrm: [h[0] * nh * BANK_SM, h[1] * nh * BANK_SM, nv * BANK_SM], fade: [-k, 0, h[0], h[1]] };
+      };
       for (let i = 0; i < n; i++) {
         const f0 = i / n, f1 = (i + 1) / n;
         for (let r = 0; r + 1 < rows.length; r++) {
           const R0 = rows[r]!, R1 = rows[r + 1]!, z00 = R0.z(f0), z01 = R0.z(f1), z10 = R1.z(f0), z11 = R1.z(f1);
-          if (R0.o === R1.o && z00 === z10 && z01 === z11) continue; // (the pair of rows that only changes the shade)
-          const dz = z10 - z00, dO = (R1.o - R0.o) * QUAD * 0.5, l = Math.hypot(dO, dz) || 1, nh = -dz / l;
-          T.face([edge(f0, R0.o, z00), edge(f1, R0.o, z01), edge(f1, R1.o, z11), edge(f0, R1.o, z10)], SLOT.STONE, [hx * nh, hy * nh, dO / l], [R0.sh, R0.sh, R1.sh, R1.sh]);
+          const dz = z10 - z00, dO = (R1.o - R0.o) * QUAD * 0.5, l = Math.hypot(dO, dz) || 1, nh = -dz / l, h = hdir((f0 + f1) / 2);
+          const v = [vert(f0, r), vert(f1, r), vert(f1, r + 1), vert(f0, r + 1)];
+          T.face([edge(f0, R0.o, z00), edge(f1, R0.o, z01), edge(f1, R1.o, z11), edge(f0, R1.o, z10)], SLOT.STONE, [h[0] * nh, h[1] * nh, dO / l], [R0.sh, R0.sh, R1.sh, R1.sh], v.map((x) => x.nrm), v.map((x) => x.fade));
         }
       }
       // End caps close the profile at both ends (a wall that stops against the beach or a pier shows a solid end, never the hollow inside); where two walls join, the two caps face each other inside the stone.
-      const outline = (f: number): V3[] => [edge(f, 0, top(f)), ...rows.slice(0, BANK_ROUND_N + 1).map((r) => edge(f, r.o, r.z(f))), edge(f, o1, BANK_LEDGE_Z), edge(f, o2, BANK_LEDGE_Z), edge(f, o2, CAUSEWAY_FOOT), edge(f, 0, CAUSEWAY_FOOT)];
+      const outline = (f: number): V3[] => [edge(f, 0, top(f)), ...rows.map((r) => edge(f, r.o, r.z(f))), edge(f, 0, CAUSEWAY_FOOT)];
       for (const [f, e] of [[0, 0.002], [1, -0.002]] as const) {
-        const ring = outline(f), kp = edge(f, 0, BANK_LEDGE_Z - 0.01), a = edge(f, 0, 0), b = edge(f + e, 0, 0), dir: V3 = [a[0] - b[0], a[1] - b[1], 0];
+        const ring = outline(f), kp = edge(f, 0, -0.05), a = edge(f, 0, 0), b = edge(f + e, 0, 0), dir: V3 = [a[0] - b[0], a[1] - b[1], 0];
         for (let i = 0; i < ring.length; i++) T.tri(kp, ring[i]!, ring[(i + 1) % ring.length]!, SLOT.STONE, dir, [0.9, 0.9, 0.9]);
       }
-      const m = Math.max(1, Math.round(len / FOAM_STEP));
-      for (let j = 0; j < m; j++) { const p = edge((j + 0.5) / m, o2, SEA_Y); foam.push({ x: p[0], y: p[1] }); }
+      const m = Math.max(1, Math.round(len / FOAM_STEP)), line: { x: number; y: number; ox: number; oy: number }[] = [];
+      for (let j = 0; j <= m; j++) { const p = edge(j / m, bankO(SEA_Y) - 0.01, SEA_Y), q = edge(j / m, bankO(SEA_Y) + FOAM_W, SEA_Y); line.push({ x: p[0], y: p[1], ox: q[0], oy: q[1] }); }
+      foam.push(line);
     };
     if (bridge) {
       // Deck underside: flat slab bottom under the whole quadrant.
@@ -282,7 +297,7 @@ export function groundTemplate(states: States, lines = 0, apron = 0, pier?: Pier
         T.face([arc(i, rin, ROAD_Z), arc(i + 1, rin, ROAD_Z), arc(i + 1, rin, z1 - BEVEL_H), arc(i, rin, z0 - BEVEL_H)], slot, neg(radial(i)));
         if (!(bank(nA, edgeA) || bank(nB, edgeB)) && (drops(nA) || drops(nB))) T.face([arc(i, 1, 0), arc(i + 1, 1, 0), arc(i + 1, 1, z1), arc(i, 1, z0)], SLOT.CURB, radial(i));
       }
-      if (bank(nA, edgeA) || bank(nB, edgeB)) embank((f, o, zz) => raw((1 + o) * Math.cos((Math.PI / 2) * f), (1 + o) * Math.sin((Math.PI / 2) * f), zz), ARC_N, (f) => zA + (zB - zA) * f, [dS[0] + dT[0], dS[1] + dT[1], 0], Math.PI / 2);
+      if (bank(nA, edgeA) || bank(nB, edgeB)) embank((f, o, zz) => raw((1 + o) * Math.cos((Math.PI / 2) * f), (1 + o) * Math.sin((Math.PI / 2) * f), zz), ARC_N, (f) => zA + (zB - zA) * f, (f) => unit2([dS[0] * Math.cos((Math.PI / 2) * f) + dT[0] * Math.sin((Math.PI / 2) * f), dS[1] * Math.cos((Math.PI / 2) * f) + dT[1] * Math.sin((Math.PI / 2) * f)]), (f) => seamK(f, 0.3), Math.PI / 2);
       if (bridge) parapetSweep(T, ARC_N, (i, u, h) => arc(i, rp + u * pw, zt(i) + h * PARAPET_H), (i) => radial(Math.min(i, ARC_N - 1)), pw * QUAD);
       if (bridge) {
         // Arch under a bend or a dead end: one arch over the whole quarter circle (springing at the water at both ends, where the straight arches of the
@@ -326,7 +341,7 @@ export function groundTemplate(states: States, lines = 0, apron = 0, pier?: Pier
         T.tri(at(c0, d0, ROAD_Z), at(c0, d0, st.z), at(c0, 1, st.z), st.slot, dc);
         T.tri(at(c1, d0, ROAD_Z), at(c1, d0, st.z), at(c1, 1, st.z), st.slot, neg(dc));
       }
-      if (bank(n, onCause)) embank((f, o, zz) => (isA ? raw(1 + o, f, zz) : raw(f, 1 + o, zz)), 1, () => st.z, dd, 1);
+      if (bank(n, onCause)) embank((f, o, zz) => (isA ? raw(1 + o, f, zz) : raw(f, 1 + o, zz)), 1, () => st.z, () => unit2(dd), (f) => seamK(f, 0.5, true), 1);
       else if (drops(n)) T.face(isA ? [pt(1, 0, 0), pt(1, 1, 0), pt(1, 1, st.z), pt(1, 0, st.z)] : [pt(0, 1, 0), pt(1, 1, 0), pt(1, 1, st.z), pt(0, 1, st.z)], SLOT.CURB, dd);
       if (bridge) {
         // Low parapet along the outer edge, and below it the fascia: a stone wall with an arch (crown at c = 0 over the vertex, springing at the water at c = 1).
@@ -389,9 +404,9 @@ export function groundTemplate(states: States, lines = 0, apron = 0, pier?: Pier
         T.tri(raw(1, 1, zt), raw(1 + r, 1, zt), raw(...arcAt(phis[0]!, 0), zt), SLOT.SIDEWALK, UP);
         T.tri(raw(1, 1, zt), raw(...arcAt(phis[ARC_N]!, 0), zt), raw(1, 1 + r, zt), SLOT.SIDEWALK, UP);
         const toD = (f: number): V3 => { const phi = Math.PI * 1.5 - (Math.PI / 2) * f; return [-(Math.cos(phi) * dS[0] + Math.sin(phi) * dT[0]), -(Math.cos(phi) * dS[1] + Math.sin(phi) * dT[1]), 0]; };
-        embank((f, o, zz) => raw(1 + o, 1 + f * r, zz), 1, () => zt, dS, r);
-        embank((f, o, zz) => raw(1 + f * r, 1 + o, zz), 1, () => zt, dT, r);
-        embank((f, o, zz) => { const q = arcAt(phis[0]! + (phis[ARC_N]! - phis[0]!) * f, o); return raw(q[0], q[1], zz); }, ARC_N, () => zt, toD(0.5), r * (Math.PI / 2));
+        embank((f, o, zz) => raw(1 + o, 1 + f * r, zz), 1, () => zt, () => unit2(dS), () => 0, r);
+        embank((f, o, zz) => raw(1 + f * r, 1 + o, zz), 1, () => zt, () => unit2(dT), () => 0, r);
+        embank((f, o, zz) => { const q = arcAt(phis[0]! + (phis[ARC_N]! - phis[0]!) * f, o); return raw(q[0], q[1], zz); }, ARC_N, () => zt, toD, () => 0, r * (Math.PI / 2));
       }
     }
   }

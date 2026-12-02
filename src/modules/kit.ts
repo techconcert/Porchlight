@@ -22,8 +22,8 @@ export interface Template {
   /** Footprints of dormers and chimneys on the roofs of a building cell (metres, cell frame), for the overlap tests. */
   /** Posts of a stilt cell: centre (cell units, after the corner rounding) and base height (floors above the cell's floor line). */
   posts?: { x: number; y: number; z: number; top?: number }[];
-  /** Points (cell units) on the waterline of a causeway's embankment: the sea draws a foam ring at each. */
-  foam?: { x: number; y: number }[];
+  /** Foam ribbons along the waterline of a causeway's embankment: per wall a polyline of stations, each with its inner (x, y) and outer (ox, oy) point (cell units); the sea draws a soft band between them. */
+  foam?: { x: number; y: number; ox: number; oy: number }[][];
   marks?: { dormers: { x: number; y: number; r: number }[]; chimneys: { x: number; y: number; r: number }[] };
 }
 
@@ -37,7 +37,7 @@ export class Tris {
   hasN = false;
 
   /** Quad (any vertex order, planar) wound so its normal faces `dir`. */
-  face(pts: V3[], slot: number, dir: V3, shades?: number[]): void {
+  face(pts: V3[], slot: number, dir: V3, shades?: number[], nrms?: V3[], fades?: number[][]): void {
     const [a, b, c] = pts as [V3, V3, V3, V3];
     const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
     const n = [u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!];
@@ -47,8 +47,8 @@ export class Tris {
       const p = pts[i]!;
       this.pos.push(p[0], p[1], p[2]);
       this.shade.push(shades?.[i] ?? 1);
-      this.nrm.push(0, 0, 0);
-      this.fad.push(0, 0, 0, 0);
+      const nv = nrms?.[i], fv = fades?.[i];
+      if (nv) { this.nrm.push(nv[0], nv[1], nv[2]); this.fad.push(fv?.[0] ?? 0, fv?.[1] ?? 0, fv?.[2] ?? 0, fv?.[3] ?? 0); this.hasN = true; } else { this.nrm.push(0, 0, 0); this.fad.push(0, 0, 0, 0); }
     }
     this.slot.push(slot, slot);
   }

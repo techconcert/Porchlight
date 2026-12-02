@@ -1,5 +1,5 @@
 import {
-  BufferGeometry, CircleGeometry, Color, DataTexture, Float32BufferAttribute, InstancedMesh, LinearFilter, Matrix4, Mesh, MeshLambertMaterial, NearestFilter, PlaneGeometry, RGBAFormat, Scene, ShaderMaterial, UniformsLib, UniformsUtils, UnsignedByteType,
+  BufferGeometry, CircleGeometry, Color, DoubleSide, DataTexture, Float32BufferAttribute, InstancedMesh, LinearFilter, Matrix4, Mesh, MeshLambertMaterial, NearestFilter, PlaneGeometry, RGBAFormat, Scene, ShaderMaterial, UniformsLib, UniformsUtils, UnsignedByteType,
 } from 'three';
 import type { Grid } from '../grid/grid';
 import { BUILD_DEPTH, GROUND, SEA_Y } from '../config';
@@ -14,7 +14,7 @@ import { bedAt } from '../grid/seabed';
  *  - Sea surface: one big disc at sea level, a shader that reads a per-pixel depth texture baked from the same seabed: turquoise over exactly the buildable shallows (depth up to BUILD_DEPTH),
  *    clear blue beyond, deep blue as the natural limit, the seabed showing through the shallows, a soft foam line at the waterline. Beyond the texture everything is deep; the scene fog turns the far sea
  *    into the horizon, so the disc edge is never seen.
- *  - Post rings (v3 #35): one instanced draw of small soft foam rings at the sea surface, one at every stilt or pier post that stands in the water and along the foot of every causeway embankment (`setPosts`), dimmed at night with the rest of the foam.
+ *  - Post rings (v3 #35): one instanced draw of small soft foam rings at the sea surface, one at every stilt or pier post that stands in the water (`setPosts`); causeway embankments get a continuous foam ribbon instead (`setFoam`), dimmed at night with the rest of the foam.
  * Quality: SEA_TEXTURE is the depth texture edge in pixels (512 desktop; 256 for mobile later).
  */
 export const SEA_TEXTURE = 512;
@@ -119,7 +119,7 @@ export function createSea(scene: Scene, initial: Grid, discRadius: number, bedMa
       }`,
   });
   // Foam rings at the posts: a flat disc whose fragment shader draws a soft ring that breathes slowly, at the sea surface, over the water and under the fog.
-  const RING_MAX = 8192, RING_R = 0.2;
+  const RING_MAX = 4096, RING_R = 0.2;
   const ringUniforms = UniformsUtils.merge([UniformsLib.fog, { uFoam: { value: new Color(1, 1, 1) }, uTime: { value: 0 } }]);
   ringUniforms.uFoam = uniforms.uFoam!; ringUniforms.uTime = uniforms.uTime!;
   const ringGeo = new CircleGeometry(RING_R, 20);
@@ -158,6 +158,36 @@ export function createSea(scene: Scene, initial: Grid, discRadius: number, bedMa
   rings.raycast = () => {};
   const mx = new Matrix4();
   scene.add(rings);
+  // Foam ribbons (v3 #37): one merged mesh of soft bands along the waterline of the causeway embankments: bright at the wall, a wavy fade outward, breathing like the shore foam, dimmed at night with the rest of the foam.
+  const ribbonMat = new ShaderMaterial({
+    uniforms: UniformsUtils.merge([UniformsLib.fog, { uFoam: uniforms.uFoam!, uTime: uniforms.uTime! }]), fog: true, transparent: true, depthWrite: false, side: DoubleSide,
+    vertexShader: `
+      attribute vec2 aRib; varying vec2 vRib;
+      #include <fog_pars_vertex>
+      void main() {
+        vRib = aRib;
+        vec4 mvPosition = viewMatrix * modelMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * mvPosition;
+        #include <fog_vertex>
+      }`,
+    fragmentShader: `
+      uniform vec3 uFoam; uniform float uTime; varying vec2 vRib;
+      #include <fog_pars_fragment>
+      void main() {
+        float s = vRib.x, v = vRib.y;
+        float breathe = 0.55 + 0.45 * sin(uTime * 0.9 + s * 1.7);
+        float edge = 0.55 + 0.3 * sin(s * 7.0 + uTime * 0.6) + 0.15 * sin(s * 17.0 - uTime * 0.9); // wavy outer limit
+        float a = (1.0 - smoothstep(0.0, edge, v)) * (0.5 + 0.4 * breathe);
+        a *= smoothstep(0.0, 0.08, v) * 0.4 + 0.6; // (a little less right at the wall, where the stone is wet)
+        if (a < 0.01) discard;
+        gl_FragColor = vec4(uFoam, a);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+        #include <fog_fragment>
+      }`,
+  });
+  let ribbons: Mesh | null = null;
+
   const disc = new CircleGeometry(discRadius, 64);
   disc.rotateX(-Math.PI / 2);
   const sea = new Mesh(disc, seaMat);
@@ -260,6 +290,28 @@ export function createSea(scene: Scene, initial: Grid, discRadius: number, bedMa
       rings.count = n;
       rings.instanceMatrix.needsUpdate = true;
     },
+    /** Foam ribbons along the waterline of the causeway embankments: per wall a polyline of stations (world x, z) with the inner and outer point of the band. */
+    setFoam(lines: { x: number; z: number; ox: number; oz: number }[][]) {
+      if (ribbons) { scene.remove(ribbons); ribbons.geometry.dispose(); ribbons = null; }
+      const pos: number[] = [], rib: number[] = [], idx: number[] = [], y = SEA_Y + 0.008;
+      for (const line of lines) {
+        let d = 0, base = pos.length / 3;
+        line.forEach((p, i) => {
+          if (i > 0) d += Math.hypot(p.x - line[i - 1]!.x, p.z - line[i - 1]!.z);
+          pos.push(p.x, y, p.z, p.ox, y, p.oz);
+          rib.push(d, 0, d, 1);
+          if (i > 0) { const a = base + (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+        });
+      }
+      if (!idx.length) return;
+      const geo = new BufferGeometry();
+      geo.setAttribute('position', new Float32BufferAttribute(pos, 3));
+      geo.setAttribute('aRib', new Float32BufferAttribute(rib, 2));
+      geo.setIndex(idx);
+      ribbons = new Mesh(geo, ribbonMat);
+      ribbons.frustumCulled = false; ribbons.renderOrder = 3; ribbons.raycast = () => {};
+      scene.add(ribbons);
+    },
     /** Tint the sea for the time of day (`water` is the game's daylight water colour) and advance the ripples. */
     update(water: Color, seconds: number) {
       k.setRGB(water.r / day.r, water.g / day.g, water.b / day.b);
@@ -272,6 +324,8 @@ export function createSea(scene: Scene, initial: Grid, discRadius: number, bedMa
     },
     dispose() {
       scene.remove(sea); sea.geometry.dispose(); seaMat.dispose();
+      if (ribbons) { scene.remove(ribbons); ribbons.geometry.dispose(); }
+      ribbonMat.dispose();
       scene.remove(rings); rings.dispose(); ringGeo.dispose(); ringMat.dispose();
       if (bed) { scene.remove(bed); bed.geometry.dispose(); }
       if (shore) { scene.remove(shore); shore.geometry.dispose(); }

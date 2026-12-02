@@ -612,16 +612,19 @@ export class Town {
         }
       }
     }
-    // Foam along the embankment of every causeway cell (the ground template's waterline points).
+    return out;
+  }
+
+  /** Foam ribbons along the waterline of every causeway embankment, in world (x, z): per wall a polyline of stations with the inner and outer point (the sea draws a soft band between them). */
+  foamLines(): { x: number; z: number; ox: number; oz: number }[][] {
+    const out: { x: number; z: number; ox: number; oz: number }[][] = [], gp = this.grid.positions;
     for (let q = 0; q < this.grid.quadCount; q++) {
       if (![0, 1, 2, 3].some((k) => this.occ.isCauseway(this.grid.quads[q * 4 + k]!))) continue;
       const st = this.states(q, 0), pick = pickGround(st), vid = [0, 1, 2, 3].map((k) => this.grid.quads[q * 4 + pick.perm[k]!]!), g = this.groundSpec(q, pick, vid, 0);
       let tpl = this.cache.get(g.key);
       if (!tpl) { tpl = g.make(); this.cache.set(g.key, tpl); }
-      for (const p of tpl.foam ?? []) {
-        const w = [(1 - p.x) * (1 - p.y), p.x * (1 - p.y), p.x * p.y, (1 - p.x) * p.y];
-        out.push({ x: w.reduce((a, c, k) => a + c * gp[vid[k]! * 2]!, 0), z: -w.reduce((a, c, k) => a + c * gp[vid[k]! * 2 + 1]!, 0) });
-      }
+      const at = (x: number, y: number, c: 0 | 1) => { const w = [(1 - x) * (1 - y), x * (1 - y), x * y, (1 - x) * y]; return w.reduce((a, k, j) => a + k * gp[vid[j]! * 2 + c]!, 0); };
+      for (const line of tpl.foam ?? []) out.push(line.map((p) => ({ x: at(p.x, p.y, 0), z: -at(p.x, p.y, 1), ox: at(p.ox, p.oy, 0), oz: -at(p.ox, p.oy, 1) })));
     }
     return out;
   }

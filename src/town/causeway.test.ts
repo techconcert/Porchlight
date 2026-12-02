@@ -252,10 +252,50 @@ describe('causeway in the world (#37)', () => {
           feet++;
         }
       }
-      expect(town.wetPosts().length, `seed ${seed} foam`).toBeGreaterThan(100);
+      expect(town.foamLines().length, `seed ${seed} foam ribbons`).toBeGreaterThan(100);
       w.dispose();
     }
     expect(causeways).toBeGreaterThan(450);
     expect(feet).toBeGreaterThan(500);
   }, 240000);
 });
+
+describe('causeway embankment shading (#37 follow-up)', () => {
+  it('the wall normals agree across cell borders within 5 degrees, so bends and joins shade as one surface; foam is continuous ribbons', () => {
+    let groups = 0, worst = 0;
+    for (const seed of [1, 4]) {
+      const w = createWorld(new Scene(), seed, 10), { grid: g, occ, town } = w;
+      for (const v of all(g)) if (g.terrain[v] !== LAND && occ.canAdd(v, 'road')) occ.addRoad(v);
+      town.rebuildAll(); town.pinTier(0); town.update(0); town.flush();
+      const at = new Map<string, number[][]>();
+      for (const m of town.group.children) {
+        if (!(m instanceof Mesh)) continue;
+        const pos = m.geometry.getAttribute('position')!, nor = m.geometry.getAttribute('normal')!, sm = m.geometry.getAttribute('sm')!;
+        for (let i = 0; i < pos.count; i++) {
+          const y = pos.getY(i) + m.position.y;
+          if (sm.getX(i) === 0) continue; // (flat caps face each other inside the stone: only the smooth wall)
+          if (y > -0.025 || y < CAUSEWAY_FOOT + 0.02) continue; // the wall below the bullnose, above the foot
+          const x = pos.getX(i) + m.position.x, z = pos.getZ(i) + m.position.z;
+          if (!nearCauseway(g, occ, x, z)) continue;
+          const k = `${Math.round(x * 500)},${Math.round(z * 500)},${Math.round(y * 500)}`, list = at.get(k) ?? [];
+          list.push([nor.getX(i), nor.getY(i), nor.getZ(i)]); at.set(k, list);
+        }
+      }
+      for (const list of at.values()) {
+        if (list.length < 2) continue;
+        groups++;
+        for (const n of list) { const c = Math.min(1, list[0]![0]! * n[0]! + list[0]![1]! * n[1]! + list[0]![2]! * n[2]!); worst = Math.max(worst, (Math.acos(c) * 180) / Math.PI); }
+      }
+      expect(town.foamLines().every((l) => l.length >= 2)).toBe(true);
+      w.dispose();
+    }
+    expect(groups).toBeGreaterThan(200);
+    expect(worst).toBeLessThan(5);
+  }, 240000);
+});
+
+/** Is (x, z) within one quad of a causeway vertex? */
+function nearCauseway(g: Grid, occ: Occupancy, x: number, z: number): boolean {
+  for (let v = 0; v < g.vertexCount; v++) if (occ.isCauseway(v) && Math.hypot(x - g.positions[v * 2]!, z + g.positions[v * 2 + 1]!) < QUAD) return true;
+  return false;
+}
