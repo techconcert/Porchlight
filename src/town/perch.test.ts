@@ -8,8 +8,7 @@ import { buildHabitat, Wildlife } from './wildlife';
 
 /** Issue #29: a perched bird sits on the rendered surface at every tier, on every roof type, and follows its perch when an edit changes the roof under it. */
 function build(): { w: World; nbrs: number[][]; habitat: () => ReturnType<typeof buildHabitat> } {
-  // Flat world: buildings now stand on the height of their level (R4.4), and the perches follow it in #54 (props and agents).
-  const w = createWorld(new Scene(), 3, 10, undefined, undefined, true), { grid, occ } = w, P = grid.positions, nbrs = vertexNeighbors(grid);
+  const w = createWorld(new Scene(), 3, 10), { grid, occ } = w, P = grid.positions, nbrs = vertexNeighbors(grid);
   const inner = (v: number) => grid.terrain[v] === 0 && nbrs[v]!.every((n) => grid.terrain[n] === 0);
   const near = (x: number, y: number) => { let best = -1, d = 1e9; for (let v = 0; v < grid.vertexCount; v++) { if (!inner(v)) continue; const e = Math.hypot(P[v * 2]! - x, P[v * 2 + 1]! - y); if (e < d) { d = e; best = v; } } return best; };
   const E = LATTICE_EDGE / 2;
@@ -50,6 +49,11 @@ describe('bird perches', () => {
   const h = habitat(), roofPerches = h.perches.filter((s) => s.key[0] === 'r');
   type Priv = { near: { mesh: never }[]; chunks: { lod: never | null }[] };
   const priv = w.town as unknown as Priv;
+
+  it('the world is hilly and some roof perches stand on raised ground', () => {
+    expect(w.occ.relief).toBe(true);
+    expect(roofPerches.filter((s) => w.occ.groundY(Number(s.key.slice(1))) > 0).length).toBeGreaterThan(0);
+  });
 
   it('the town has perches on several roof kinds', () => {
     const kinds = new Set(roofPerches.map((s) => w.town.roofPlan.roof(Number(s.key.slice(1))).kind));

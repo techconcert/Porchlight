@@ -1,7 +1,6 @@
 import { BufferGeometry, CanvasTexture, DoubleSide, InstancedBufferAttribute, InstancedMesh, MeshLambertMaterial, Object3D, PlaneGeometry, ShaderMaterial, Color, type Camera, type Scene } from 'three';
 import { Builder, blob, col, mixc, smooth, type RGB, type V } from '../hero/geo';
 import { MAX_BIRDS, MAX_DUCKS, MAX_FISH, type Wildlife } from '../town/wildlife';
-import { WATER_Y } from '../config';
 
 /** Draw distances (world units from the camera): beyond them an animal is not drawn at all (it would be a speck). */
 const BIRD_R = 70, DUCK_R = 50, FISH_R = 35;
@@ -104,7 +103,7 @@ export function createWildlife(scene: Scene, camera: Camera) {
     for (const u of w.ducks) if (near(u.x, u.y, u.z, DUCK_R)) put(duck, d++, u.x, u.y, u.z, u.yaw, 1, DUCK_TINT[u.id % DUCK_TINT.length]);
     finish(duck, d);
     let f = 0;
-    for (const s of w.fish) if (s.alpha > 0.01 && near(s.x, s.y, WATER_Y, FISH_R)) { alpha.setX(f, s.alpha); put(fish, f++, s.x, s.y, WATER_Y + 0.006, s.yaw, s.size); }
+    for (const s of w.fish) if (s.alpha > 0.01 && near(s.x, s.y, s.z, FISH_R)) { alpha.setX(f, s.alpha); put(fish, f++, s.x, s.y, s.z + 0.006, s.yaw, s.size); }
     alpha.needsUpdate = true;
     finish(fish, f);
   }

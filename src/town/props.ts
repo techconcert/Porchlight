@@ -1,6 +1,7 @@
 import { LAND, type Grid } from '../grid/grid';
 import type { Occupancy } from '../grid/occupancy';
 import { hash, makeRng } from '../grid/rng';
+import { makeGroundAt } from '../grid/terrain';
 import { TREE_SIZES } from '../hero/props';
 import type { Building } from './buildings';
 import { dressCourtyard, findCourtyards } from './courtyards';
@@ -12,14 +13,14 @@ export const LAMP_GAP = 3.4, LAMP_DOOR_GAP = 0.6;
 /** Distance of a lamp from the wall it stands against (inside the sidewalk strip). */
 const LAMP_WALL = 0.075;
 
-export interface PlacedTree { /** Vertex it stands on. */ v: number; x: number; y: number; /** 0 round, 1 conifer, 2 blossom. */ kind: 0 | 1 | 2; /** 0 small, 1 medium, 2 large (TREE_SIZES). */ size: 0 | 1 | 2; seed: number; /** Extra scale (bushes in courtyards). */ scale?: number }
+export interface PlacedTree { /** Vertex it stands on. */ v: number; x: number; y: number; /** 0 round, 1 conifer, 2 blossom. */ kind: 0 | 1 | 2; /** 0 small, 1 medium, 2 large (TREE_SIZES). */ size: 0 | 1 | 2; seed: number; /** Extra scale (bushes in courtyards). */ scale?: number; /** Ground height under it (set by placeProps). */ z?: number }
 /** A garden plot on a free vertex: (dx, dy) is the unit direction towards the home it belongs to (grid space), `kind` 0 vegetable bed, 1 flowers and bench, 2 yard (crates and barrel). */
-export interface PlacedGarden { /** Building id of the home it belongs to. */ home: number; v: number; x: number; y: number; dx: number; dy: number; kind: 0 | 1 | 2; seed: number }
-export interface PlacedLamp { x: number; y: number }
+export interface PlacedGarden { /** Building id of the home it belongs to. */ home: number; v: number; x: number; y: number; dx: number; dy: number; kind: 0 | 1 | 2; seed: number; z?: number }
+export interface PlacedLamp { x: number; y: number; z?: number }
 /** A stone path segment between two courtyard vertices (centre x, y, length, yaw), or with len 0 a round of flagstones at x, y. */
-export interface PlacedPath { x: number; y: number; len: number; yaw: number }
+export interface PlacedPath { x: number; y: number; len: number; yaw: number; z?: number }
 /** A pond or fountain at courtyard vertex v. */
-export interface PlacedFeature { v: number; x: number; y: number; kind: 'pond' | 'fountain'; seed: number }
+export interface PlacedFeature { v: number; x: number; y: number; kind: 'pond' | 'fountain'; seed: number; z?: number }
 /** `courtyards`: the enclosed areas (vertex lists) dressed as gardens (issue #23); their trees and gardens are in `trees` and `gardens` too. */
 export interface PropSet { trees: PlacedTree[]; gardens: PlacedGarden[]; lamps: PlacedLamp[]; paths: PlacedPath[]; features: PlacedFeature[]; courtyards: number[][] }
 
@@ -194,5 +195,8 @@ export function placeProps(grid: Grid, occ: Occupancy, nbrs: number[][], buildin
     if (out.lamps.some((l) => Math.hypot(l.x - c.x, l.y - c.y) < LAMP_GAP)) continue;
     out.lamps.push({ x: c.x, y: c.y });
   }
+  // Everything stands on the ground (render/props.ts re-seats the instances after every edit).
+  const G = makeGroundAt(grid, occ);
+  for (const list of [out.trees, out.gardens, out.lamps, out.paths, out.features] as { x: number; y: number; z?: number }[][]) for (const p of list) p.z = G(p.x, p.y);
   return out;
 }

@@ -98,8 +98,8 @@ export function createProps(scene: Scene) {
   let set_: PropSet = { trees: [], gardens: [], lamps: [], paths: [], features: [], courtyards: [] };
   let treeLod = new Uint8Array(0), gardenLod = new Uint8Array(0), dirty = true, lastCam: [number, number, number] = [1e9, 0, 0];
 
-  const place = (m: InstancedMesh, i: number, x: number, y: number, yaw: number, sx: number, sy = sx) => {
-    o.position.set(x, 0, -y); o.rotation.set(0, yaw, 0); o.scale.set(sx, sy, sx); o.updateMatrix(); m.setMatrixAt(i, o.matrix);
+  const place = (m: InstancedMesh, i: number, x: number, y: number, yaw: number, sx: number, sy = sx, z = 0) => {
+    o.position.set(x, z, -y); o.rotation.set(0, yaw, 0); o.scale.set(sx, sy, sx); o.updateMatrix(); m.setMatrixAt(i, o.matrix);
   };
   const jit = (t: PlacedTree) => { const s = TREE_SIZES[t.size]! * (t.scale ?? 1), r = ((t.seed * 7919) % 1000) / 1000; return { yaw: r * Math.PI * 2, sx: s * (0.93 + 0.14 * ((t.seed * 31) % 100) / 100), sy: s * (0.9 + 0.2 * ((t.seed * 17) % 100) / 100) }; };
 
@@ -108,11 +108,11 @@ export function createProps(scene: Scene) {
     set_ = p; dirty = true;
     treeLod = new Uint8Array(p.trees.length).fill(255); gardenLod = new Uint8Array(p.gardens.length).fill(255);
     const lamps = p.lamps.slice(0, LAMP_CAP);
-    lamps.forEach((l, i) => { place(lampBody, i, l.x, l.y, 0, 1); place(lampGlow, i, l.x, l.y, 0, 1); });
+    lamps.forEach((l, i) => { place(lampBody, i, l.x, l.y, 0, 1, 1, l.z); place(lampGlow, i, l.x, l.y, 0, 1, 1, l.z); });
     lampBody.count = lampGlow.count = lamps.length;
     lampBody.instanceMatrix.needsUpdate = lampGlow.instanceMatrix.needsUpdate = true;
     const pos = new Float32Array(lamps.length * 3);
-    lamps.forEach((l, i) => { pos[i * 3] = l.x; pos[i * 3 + 1] = 0.66; pos[i * 3 + 2] = -l.y; });
+    lamps.forEach((l, i) => { pos[i * 3] = l.x; pos[i * 3 + 1] = 0.66 + (l.z ?? 0); pos[i * 3 + 2] = -l.y; });
     halo.geometry.dispose(); halo.geometry = new BufferGeometry(); halo.geometry.setAttribute('position', new Float32BufferAttribute(pos, 3));
   }
 
@@ -122,33 +122,33 @@ export function createProps(scene: Scene) {
     dirty = false; lastCam = [cx, cy, cz];
     const n = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], d = (x: number, y: number, hh: number) => Math.hypot(cx - x, cy - hh, cz + y);
     set_.trees.forEach((t, i) => {
-      const dist = d(t.x, t.y, 0.7 * TREE_SIZES[t.size]! * (t.scale ?? 1)) / (t.scale ?? 1), prev = treeLod[i]!; // a small tree (clump member) drops detail sooner: its rings shrink with its scale
+      const dist = d(t.x, t.y, 0.7 * TREE_SIZES[t.size]! * (t.scale ?? 1) + (t.z ?? 0)) / (t.scale ?? 1), prev = treeLod[i]!; // a small tree (clump member) drops detail sooner: its rings shrink with its scale
       let lod = dist < TREE_LOD[0]! ? 0 : dist < TREE_LOD[1]! ? 1 : 2;
       if (prev !== 255 && lod !== prev) { const edge = TREE_LOD[Math.min(lod, prev)]!; if (Math.abs(dist - edge) < HYST) lod = prev; } // hysteresis at the ring edge
       treeLod[i] = lod;
       const m = trees[t.kind]![lod]!, c = n[t.kind]![lod]!++, j = jit(t);
-      if (c < TREE_CAP) place(m, c, t.x, t.y, j.yaw, j.sx, j.sy);
+      if (c < TREE_CAP) place(m, c, t.x, t.y, j.yaw, j.sx, j.sy, t.z);
     });
     KINDS.forEach((_, k) => [0, 1, 2].forEach((l) => { const m = trees[k]![l]!; m.count = Math.min(TREE_CAP, n[k]![l]!); m.instanceMatrix.needsUpdate = true; }));
     const g = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
     set_.gardens.forEach((p, i) => {
-      const dg = d(p.x, p.y, 0.1), prev = gardenLod[i]!;
+      const dg = d(p.x, p.y, 0.1 + (p.z ?? 0)), prev = gardenLod[i]!;
       const lod = dg < GARDEN_LOD + (prev === 0 ? HYST : 0) ? 0 : dg < GARDEN_FAR + (prev === 1 ? HYST : 0) ? 1 : 2;
       gardenLod[i] = lod;
       const c = g[p.kind]![lod]!++;
-      if (c < GARDEN_CAP) place(gardens[p.kind]![lod]!, c, p.x, p.y, Math.atan2(p.dx, -p.dy), 1);
+      if (c < GARDEN_CAP) place(gardens[p.kind]![lod]!, c, p.x, p.y, Math.atan2(p.dx, -p.dy), 1, 1, p.z);
     });
     [0, 1, 2].forEach((k) => [0, 1, 2].forEach((l) => { const m = gardens[k]![l]!; m.count = Math.min(GARDEN_CAP, g[k]![l]!); m.instanceMatrix.needsUpdate = true; }));
     // Courtyard paths and features, only near the camera.
     let ns = 0, nr = 0, np = 0, nf = 0;
     for (const p of set_.paths) {
-      if (d(p.x, p.y, 0) > COURT_RING) continue;
-      if (p.len > 0) { if (ns < PATH_CAP) { o.position.set(p.x, 0, -p.y); o.rotation.set(0, p.yaw, 0); o.scale.set(p.len, 1, 1); o.updateMatrix(); pathStripMesh.setMatrixAt(ns++, o.matrix); } } else if (nr < PATH_CAP) place(pathRoundMesh, nr++, p.x, p.y, 0, 1);
+      if (d(p.x, p.y, p.z ?? 0) > COURT_RING) continue;
+      if (p.len > 0) { if (ns < PATH_CAP) { o.position.set(p.x, p.z ?? 0, -p.y); o.rotation.set(0, p.yaw, 0); o.scale.set(p.len, 1, 1); o.updateMatrix(); pathStripMesh.setMatrixAt(ns++, o.matrix); } } else if (nr < PATH_CAP) place(pathRoundMesh, nr++, p.x, p.y, 0, 1, 1, p.z);
     }
     for (const f of set_.features) {
-      if (d(f.x, f.y, 0) > COURT_RING) continue;
+      if (d(f.x, f.y, f.z ?? 0) > COURT_RING) continue;
       const stone = f.kind === 'pond' ? pondStone : fountStone, water = f.kind === 'pond' ? pondWater : fountWater, i = f.kind === 'pond' ? np++ : nf++;
-      if (i < FEATURE_CAP) { place(stone, i, f.x, f.y, f.seed, 1); place(water, i, f.x, f.y, f.seed, 1); }
+      if (i < FEATURE_CAP) { place(stone, i, f.x, f.y, f.seed, 1, 1, f.z); place(water, i, f.x, f.y, f.seed, 1, 1, f.z); }
     }
     pathStripMesh.count = ns; pathRoundMesh.count = nr; pondStone.count = pondWater.count = Math.min(FEATURE_CAP, np); fountStone.count = fountWater.count = Math.min(FEATURE_CAP, nf);
     for (const m of [pathStripMesh, pathRoundMesh, pondStone, pondWater, fountStone, fountWater]) m.instanceMatrix.needsUpdate = true;

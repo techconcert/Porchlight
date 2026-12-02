@@ -5,6 +5,7 @@ import {
 } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { LAND, type Grid } from '../grid/grid';
+import { makeSampler } from '../grid/terrain';
 import { GROUND, PALETTE } from '../config';
 import { Plinth } from './plinth';
 import { createSea } from './sea';
@@ -169,15 +170,16 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   window.addEventListener('resize', resize);
   resize();
 
-  /** Glow over the dual cell of vertex v between heights y0 and y1; v < 0 hides it. */
-  function setHover(v: number, y0 = 0, top = 0) {
+  /** Glow over the dual cell of vertex v between heights y0 and top; v < 0 hides it. `follow`: heights are above the ground surface (a flat tile that follows the slope); otherwise absolute (a stack standing on its level). */
+  function setHover(v: number, y0 = 0, top = 0, follow = false) {
     const y1 = top + HOVER_LIFT;
     if (v < 0) {
       hoverGeo.setDrawRange(0, 0);
       return;
     }
     let n = 0;
-    const put = (x: number, y: number, z: number, a: number) => { hoverPos.setXYZ(n, x, y, z); hoverCol.setXYZW(n++, 1, 1, 1, a); };
+    const at = follow ? makeSampler(grid, (u) => groundY(u)) : () => 0;
+    const put = (x: number, y: number, z: number, a: number) => { hoverPos.setXYZ(n, x, y + at(x, -z), z); hoverCol.setXYZW(n++, 1, 1, 1, a); };
     const tri = (p: readonly (readonly number[])[], ys: number[], as: number[]) => p.forEach((q, i) => put(q[0]!, ys[i]!, q[1]!, as[i]!));
     for (const q of grid.vertexQuads[v]!) {
       const k = [0, 1, 2, 3].find((i) => grid.quads[q * 4 + i] === v)!;

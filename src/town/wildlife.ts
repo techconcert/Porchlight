@@ -1,7 +1,8 @@
 import type { Grid } from '../grid/grid';
 import type { Occupancy } from '../grid/occupancy';
 import { makeRng } from '../grid/rng';
-import { FLOOR_HEIGHT, ROOF_RISE, WATER_Y } from '../config';
+import { FLOOR_HEIGHT, ROOF_RISE, WATER_Y, WATERFALL_DROP } from '../config';
+import { makeGroundAt } from '../grid/terrain';
 import { TREE_SIZES } from '../hero/props';
 import type { PropSet } from './props';
 
@@ -10,6 +11,8 @@ export const MAX_BIRDS = 30, MAX_DUCKS = 20, MAX_FISH = 15;
 
 /** A place a bird can sit or a duck can stand: grid position (x, y) and world height z. `v` is the water vertex a bank spot belongs to. */
 export interface Spot { key: string; x: number; y: number; z: number; v?: number }
+/** Is this spot on the ground (a bank spot) rather than a roof or a tree? */
+const onGround = (s: Spot) => s.key[0] === 'b';
 
 /** What the town offers the animals, derived from the occupancy (see `buildHabitat`). Keyed by grid vertex so edits elsewhere change nothing. */
 export interface Habitat {
@@ -23,6 +26,8 @@ export interface Habitat {
   banks: Map<number, Spot[]>;
   /** Grid positions (x, y per vertex). */
   pos: ArrayLike<number>;
+  /** Ground height per vertex (the water of a river vertex lies WATER_Y below it). */
+  gy: ArrayLike<number>;
 }
 
 /** A bank spot lies this far along the edge from the water vertex to its meadow neighbour (the stone bank wall is at 0.5). */
@@ -41,11 +46,12 @@ const BIRD_CLEAR = 0.8, BIRD_LIFT = 0.3, BIRD_RAMP = 0.3, BIRD_ENDS = 0.9;
 /** Perches on tree tops and roof apexes, the water graph and the banks. Pure function of the town. */
 export function buildHabitat(grid: Grid, occ: Occupancy, nbrs: number[][], props: PropSet, roofOf: (v: number) => { kind: string; rise: number; wide?: number; cupola?: boolean } | null): Habitat {
   const P = grid.positions, perches: Spot[] = [], tops: Spot[] = [], adj = new Map<number, number[]>(), banks = new Map<number, Spot[]>();
-  props.trees.forEach((t, i) => { const z = (t.kind === 1 ? 1.55 : 1.62) * TREE_SIZES[t.size]! * (t.scale ?? 1); perches.push({ key: `t${t.v}-${i}`, x: t.x, y: t.y, z }); tops.push({ key: '', x: t.x, y: t.y, z }); });
+  const gy = Array.from({ length: grid.vertexCount }, (_, v) => occ.groundY(v)), G = makeGroundAt(grid, occ);
+  props.trees.forEach((t, i) => { const z = (t.kind === 1 ? 1.55 : 1.62) * TREE_SIZES[t.size]! * (t.scale ?? 1) + (t.z ?? 0); perches.push({ key: `t${t.v}-${i}`, x: t.x, y: t.y, z }); tops.push({ key: '', x: t.x, y: t.y, z }); });
   for (let v = 0; v < grid.vertexCount; v++) {
     const f = occ.floors(v);
     if (f === 0) continue;
-    const r = roofOf(v), x = P[v * 2]!, y = P[v * 2 + 1]!, apex = (f + ROOF_RISE * (r?.rise ?? 0)) * FLOOR_HEIGHT;
+    const r = roofOf(v), x = P[v * 2]!, y = P[v * 2 + 1]!, base = gy[v]!, apex = base + (f + ROOF_RISE * (r?.rise ?? 0)) * FLOOR_HEIGHT; // (a building stands on its base vertex's ground)
     tops.push({ key: '', x, y, z: apex + (r?.kind === 'cone' ? FINIAL : r?.cupola ? CUPOLA : 0) });
     if (!r || r.cupola || nbrs[v]!.some((n) => occ.floors(n) > f)) continue;
     // A bird sits on what the eye reads as the top: the ridge point, the finial of a cone, or the middle of a hall's long ridge.
@@ -53,27 +59,28 @@ export function buildHabitat(grid: Grid, occ: Occupancy, nbrs: number[][], props
     else if (r.kind === 'cone') perches.push({ key: 'r' + v, x, y, z: apex + CONE_SEAT });
     else if (r.kind === 'hall' && r.wide !== undefined && r.wide > v) {
       const w = roofOf(r.wide);
-      if (w) perches.push({ key: 'r' + v, x: (x + P[r.wide * 2]!) / 2, y: (y + P[r.wide * 2 + 1]!) / 2, z: (f + ROOF_RISE * (r.rise + w.rise)) * FLOOR_HEIGHT + SEAT });
+      if (w) perches.push({ key: 'r' + v, x: (x + P[r.wide * 2]!) / 2, y: (y + P[r.wide * 2 + 1]!) / 2, z: base + (f + ROOF_RISE * (r.rise + w.rise)) * FLOOR_HEIGHT + SEAT });
     }
   }
   const water = (v: number) => occ.hasRiver(v) && !occ.isBridge(v) && !grid.boundary[v];
   for (let v = 0; v < grid.vertexCount; v++) {
     if (!water(v)) continue;
-    adj.set(v, nbrs[v]!.filter(water));
+    adj.set(v, nbrs[v]!.filter((n) => water(n) && Math.abs(occ.level(n) - occ.level(v)) < WATERFALL_DROP)); // (ducks and fish never cross a waterfall)
     const list: Spot[] = [];
     for (const n of nbrs[v]!) {
       if (occ.ground(n) !== 0 || grid.boundary[n]) continue;
-      list.push({ key: `b${v}-${n}`, x: P[v * 2]! + (P[n * 2]! - P[v * 2]!) * BANK_T, y: P[v * 2 + 1]! + (P[n * 2 + 1]! - P[v * 2 + 1]!) * BANK_T, z: 0, v });
+      const x = P[v * 2]! + (P[n * 2]! - P[v * 2]!) * BANK_T, y = P[v * 2 + 1]! + (P[n * 2 + 1]! - P[v * 2 + 1]!) * BANK_T;
+      list.push({ key: `b${v}-${n}`, x, y, z: G(x, y), v });
     }
     if (list.length) banks.set(v, list);
   }
-  return { perches, tops, adj, banks, pos: P };
+  return { perches, tops, adj, banks, pos: P, gy };
 }
 
 export interface Bird { id: number; x: number; y: number; z: number; yaw: number; flying: boolean; flap: number; spot: Spot | null; to: Spot | null; from: Spot | null; t: number; dur: number; arc: number; top: number; obst: Spot[]; timer: number; delay: number; fast: boolean }
 export interface Duck { id: number; x: number; y: number; z: number; yaw: number; ashore: boolean; lag: number; off: number }
 interface Group { trail: number[]; s: number; speed: number; mode: 'swim' | 'toBank' | 'bank' | 'back'; timer: number; nextBank: number; bank: Spot | null; ducks: Duck[] }
-export interface Fish { x: number; y: number; yaw: number; size: number; alpha: number; a: number; b: number; t: number; speed: number; off: number; age: number; life: number; id: number }
+export interface Fish { x: number; y: number; /** Water surface under it. */ z: number; yaw: number; size: number; alpha: number; a: number; b: number; t: number; speed: number; off: number; age: number; life: number; id: number }
 
 const ease = (t: number) => t * t * (3 - 2 * t);
 const angleTo = (from: number, to: number, k: number) => { let d = to - from; d = Math.atan2(Math.sin(d), Math.cos(d)); return from + d * Math.min(1, k); };
@@ -93,7 +100,7 @@ export class Wildlife {
   birds: Bird[] = [];
   private groups: Group[] = [];
   fish: Fish[] = [];
-  private h: Habitat = { perches: [], tops: [], adj: new Map(), banks: new Map(), pos: [] };
+  private h: Habitat = { perches: [], tops: [], adj: new Map(), banks: new Map(), pos: [], gy: [] };
   private drinks: Spot[] = [];
   private keys = new Set<string>();
   private comps = new Map<number, number>();
@@ -203,7 +210,7 @@ export class Wildlife {
     if (!b.flying) {
       if (b.delay > 0) { b.delay -= dt; if (b.delay <= 0) { b.delay = 0; this.takeoff(b); } return; }
       b.timer -= dt;
-      const ground = b.spot !== null && b.spot.z === 0;
+      const ground = b.spot !== null && onGround(b.spot);
       if (ground && this.night) b.timer = 0;
       if (b.timer > 0) return;
       if (this.night && !ground && b.id % 4 !== 0) { b.timer = 6; return; } // most birds roost
@@ -227,7 +234,7 @@ export class Wildlife {
   private spawnGroup(comp: number, members: number): void {
     const list = this.compVerts[comp]!, start = list[Math.floor(this.rng() * list.length)]!;
     const ducks: Duck[] = [];
-    for (let i = 0; i < members; i++) ducks.push({ id: this.serial++, x: this.h.pos[start * 2]!, y: this.h.pos[start * 2 + 1]!, z: DUCK_WATER, yaw: 0, ashore: false, lag: DUCK_LAG[i]!, off: DUCK_OFF[i]! });
+    for (let i = 0; i < members; i++) ducks.push({ id: this.serial++, x: this.h.pos[start * 2]!, y: this.h.pos[start * 2 + 1]!, z: (this.h.gy[start] ?? 0) + DUCK_WATER, yaw: 0, ashore: false, lag: DUCK_LAG[i]!, off: DUCK_OFF[i]! });
     const g: Group = { trail: [start], s: V_LEN, speed: 0.2 + 0.1 * this.rng(), mode: 'swim', timer: 0, nextBank: 20 + this.rng() * 50, bank: null, ducks };
     this.lengthen(g);
     this.place(g);
@@ -246,21 +253,21 @@ export class Wildlife {
   }
   /** Extend the trail until the whole V fits on it. */
   private lengthen(g: Group): void { for (let k = 0; k < 6 && (g.trail.length < 2 || this.total(g) <= V_LEN + 0.2); k++) this.advance(g); }
-  /** Point [x, y, heading] at distance d along the trail. */
+  /** Point [x, y, heading, ground height] at distance d along the trail. */
   private heading(g: Group, d: number): [number, number, number, number] {
     const P = this.h.pos, t = g.trail;
     for (let i = 1; i < t.length; i++) {
       const ax = P[t[i - 1]! * 2]!, ay = P[t[i - 1]! * 2 + 1]!, bx = P[t[i]! * 2]!, by = P[t[i]! * 2 + 1]!, l = Math.hypot(bx - ax, by - ay);
-      if (d <= l || i === t.length - 1) { const u = Math.min(1, d / l); return [ax + (bx - ax) * u, ay + (by - ay) * u, Math.atan2(by - ay, bx - ax), 0]; }
+      if (d <= l || i === t.length - 1) { const u = Math.min(1, d / l), g0 = this.h.gy[t[i - 1]!]!, g1 = this.h.gy[t[i]!]!; return [ax + (bx - ax) * u, ay + (by - ay) * u, Math.atan2(by - ay, bx - ax), g0 + (g1 - g0) * u]; }
       d -= l;
     }
-    return [P[t[0]! * 2]!, P[t[0]! * 2 + 1]!, 0, 0];
+    return [P[t[0]! * 2]!, P[t[0]! * 2 + 1]!, 0, this.h.gy[t[0]!] ?? 0];
   }
   private place(g: Group, dt = 1): void {
     for (const d of g.ducks) {
-      const [x, y, yaw] = this.heading(g, Math.max(0, g.s - d.lag));
+      const [x, y, yaw, gz] = this.heading(g, Math.max(0, g.s - d.lag));
       d.x = x - Math.sin(yaw) * d.off; d.y = y + Math.cos(yaw) * d.off;
-      d.yaw = angleTo(d.yaw, yaw, dt * 3); d.z = DUCK_WATER + 0.006 * Math.sin(this.time * 2 + d.id); d.ashore = false;
+      d.yaw = angleTo(d.yaw, yaw, dt * 3); d.z = gz + DUCK_WATER + 0.006 * Math.sin(this.time * 2 + d.id); d.ashore = false;
     }
   }
   /** Simple separation: ducks of a group closer than DUCK_GAP (a turn, or two walking paths crossing) are pushed apart. */
@@ -308,7 +315,8 @@ export class Wildlife {
       const ex = tx - d.x, ey = ty - d.y, e = Math.hypot(ex, ey), step = DUCK_WALK * dt;
       if (e <= Math.max(step, 0.02)) { d.x = tx; d.y = ty; arrived++; } else { d.x += (ex / e) * step; d.y += (ey / e) * step; d.yaw = angleTo(d.yaw, Math.atan2(ey, ex), dt * 4); }
       const lat = Math.abs((d.x - ax) * uy - (d.y - ay) * ux), u = lat < 0.35 ? ((d.x - ax) * ux + (d.y - ay) * uy) / L : 0, k = ease(Math.min(1, Math.max(0, (u - 0.72) / 0.16)));
-      d.z = DUCK_WATER + (DUCK_SHORE - DUCK_WATER) * k; d.ashore = u > 0.8;
+      const wz = (this.h.gy[a] ?? 0) + DUCK_WATER;
+      d.z = wz + (bk.z + DUCK_SHORE - wz) * k; d.ashore = u > 0.8;
     }
     if (arrived === g.ducks.length) {
       if (out) { g.mode = 'bank'; g.timer = 6 + this.rng() * 8; } else { g.mode = 'swim'; g.nextBank = 40 + this.rng() * 60; g.bank = null; }
@@ -319,7 +327,7 @@ export class Wildlife {
   private seedFish(f: Fish, stagger: boolean): void {
     const verts = [...this.h.adj.keys()], r = this.rng, a = verts[Math.floor(r() * verts.length)]!, nb = this.h.adj.get(a)!;
     f.a = a; f.b = nb.length ? nb[Math.floor(r() * nb.length)]! : a; f.t = r(); f.speed = 0.1 + 0.08 * r(); f.off = (r() - 0.5) * 0.4;
-    f.life = 12 + r() * 14; f.age = stagger ? r() * f.life : 0; f.size = 0.9 + 0.5 * r(); f.id = this.serial++; f.alpha = 0; f.x = f.y = f.yaw = 0;
+    f.life = 12 + r() * 14; f.age = stagger ? r() * f.life : 0; f.size = 0.9 + 0.5 * r(); f.id = this.serial++; f.alpha = 0; f.x = f.y = f.yaw = f.z = 0;
     this.stepFish(f, 0);
   }
   private stepFish(f: Fish, dt: number): void {
@@ -328,7 +336,7 @@ export class Wildlife {
     const P = this.h.pos;
     if (f.a === f.b) { // a pond with no neighbour: circle
       const th = f.age * f.speed * 3;
-      f.x = P[f.a * 2]! + Math.cos(th) * 0.3; f.y = P[f.a * 2 + 1]! + Math.sin(th) * 0.3; f.yaw = th + Math.PI / 2;
+      f.x = P[f.a * 2]! + Math.cos(th) * 0.3; f.y = P[f.a * 2 + 1]! + Math.sin(th) * 0.3; f.yaw = th + Math.PI / 2; f.z = this.h.gy[f.a]! + WATER_Y;
     } else {
       const l = this.len(f.a, f.b);
       f.t += (f.speed * dt) / l;
@@ -337,7 +345,7 @@ export class Wildlife {
         f.a = from; f.b = pool[Math.floor(this.rng() * pool.length)]!; f.t = 0;
       }
       const ax = P[f.a * 2]!, ay = P[f.a * 2 + 1]!, bx = P[f.b * 2]!, by = P[f.b * 2 + 1]!, yaw = Math.atan2(by - ay, bx - ax);
-      f.x = ax + (bx - ax) * f.t - Math.sin(yaw) * f.off; f.y = ay + (by - ay) * f.t + Math.cos(yaw) * f.off; f.yaw = yaw;
+      f.x = ax + (bx - ax) * f.t - Math.sin(yaw) * f.off; f.y = ay + (by - ay) * f.t + Math.cos(yaw) * f.off; f.yaw = yaw; f.z = this.h.gy[f.a]! + (this.h.gy[f.b]! - this.h.gy[f.a]!) * f.t + WATER_Y;
     }
     f.alpha = ease(Math.min(1, f.age / 2.5, (f.life - f.age) / 2.5));
   }

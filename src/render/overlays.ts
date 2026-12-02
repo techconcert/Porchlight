@@ -7,6 +7,8 @@ import type { Pedestrians, Walker } from '../town/walkers';
 import type { Car, Traffic } from '../town/traffic';
 
 const LINE_W = 0.03, BAY_Y = 0.03;
+/** Surface height of a graph at a grid point (0 on a flat town). */
+const hAt = (g: Graph, x: number, y: number) => g.h ? g.h(x, y) : 0;
 
 /** Painted curbside parking bays: an inner line along the lane and two end ticks, one small mesh. */
 export function createBays(scene: Scene) {
@@ -18,7 +20,7 @@ export function createBays(scene: Scene) {
     // Grid (x, y) -> world (x, BAY_Y, -y); every rectangle faces up.
     const rect = (cx: number, cy: number, ax: number, ay: number, bx: number, by: number) => {
       const p = [[cx - ax - bx, cy - ay - by], [cx + ax - bx, cy + ay - by], [cx + ax + bx, cy + ay + by], [cx - ax + bx, cy - ay + by]] as const;
-      for (const i of [0, 2, 1, 0, 3, 2]) pos.push(p[i]![0], BAY_Y, -p[i]![1]);
+      for (const i of [0, 2, 1, 0, 3, 2]) pos.push(p[i]![0], BAY_Y + hAt(data.roads, p[i]![0], p[i]![1]), -p[i]![1]);
     };
     for (const s of data.roads.spots) {
       if (s.garage) continue;
@@ -51,7 +53,7 @@ export function createCrossings(scene: Scene) {
       for (let i = 0; i <= n; i++) {
         const t = (len - n * STEP) / 2 + i * STEP, cx = g.x[a]! + ux * t, cy = g.y[a]! + uy * t;
         const p = [[cx - ux * HALF_W - uy * HALF_L, cy - uy * HALF_W + ux * HALF_L], [cx + ux * HALF_W - uy * HALF_L, cy + uy * HALF_W + ux * HALF_L], [cx + ux * HALF_W + uy * HALF_L, cy + uy * HALF_W - ux * HALF_L], [cx - ux * HALF_W + uy * HALF_L, cy - uy * HALF_W - ux * HALF_L]] as const;
-        for (const k of [0, 1, 2, 0, 2, 3]) pos.push(p[k]![0], Y, -p[k]![1]);
+        for (const k of [0, 1, 2, 0, 2, 3]) pos.push(p[k]![0], Y + hAt(g, p[k]![0], p[k]![1]), -p[k]![1]);
       }
     }));
     if (!pos.length) return;
@@ -89,7 +91,7 @@ export function createDebug(scene: Scene, parent: HTMLElement) {
   };
   const edges = (g: Graph, y: number) => {
     const out: number[] = [];
-    g.adj.forEach((es, a) => es.forEach((e) => { if (e.to > a || !g.adj[e.to]!.some((r) => r.to === a)) out.push(g.x[a]!, y, -g.y[a]!, g.x[e.to]!, y, -g.y[e.to]!); }));
+    g.adj.forEach((es, a) => es.forEach((e) => { if (e.to > a || !g.adj[e.to]!.some((r) => r.to === a)) out.push(g.x[a]!, y + hAt(g, g.x[a]!, g.y[a]!), -g.y[a]!, g.x[e.to]!, y + hAt(g, g.x[e.to]!, g.y[e.to]!), -g.y[e.to]!); }));
     return out;
   };
 
@@ -102,18 +104,19 @@ export function createDebug(scene: Scene, parent: HTMLElement) {
     for (const l of roads.lanes) {
       const [ax, ay, bx, by] = l.pts as [number, number, number, number];
       const dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len, h = 0.1;
-      lanes.push(ax, Y, -ay, bx, Y, -by);
-      for (const s of [-1, 1]) lanes.push(bx, Y, -by, bx - ux * h + -uy * h * 0.6 * s, Y, -(by - uy * h + ux * h * 0.6 * s));
+      const za = Y + hAt(roads, ax, ay), zb = Y + hAt(roads, bx, by);
+      lanes.push(ax, za, -ay, bx, zb, -by);
+      for (const s of [-1, 1]) lanes.push(bx, zb, -by, bx - ux * h + -uy * h * 0.6 * s, zb, -(by - uy * h + ux * h * 0.6 * s));
     }
     set(roadLines, lanes);
     set(walkLines, edges(walks, Y - 0.02));
     const sp: number[] = [];
-    for (const s of roads.spots) sp.push(s.x - s.dx * 0.2, Y, -(s.y - s.dy * 0.2), s.x + s.dx * 0.2, Y, -(s.y + s.dy * 0.2), s.x - s.nx * 0.1, Y, -(s.y - s.ny * 0.1), s.x + s.nx * 0.1, Y, -(s.y + s.ny * 0.1));
+    for (const s of roads.spots) { const y = Y + hAt(roads, s.x, s.y); sp.push(s.x - s.dx * 0.2, y, -(s.y - s.dy * 0.2), s.x + s.dx * 0.2, y, -(s.y + s.dy * 0.2), s.x - s.nx * 0.1, y, -(s.y - s.ny * 0.1), s.x + s.nx * 0.1, y, -(s.y + s.ny * 0.1)); }
     set(spotLines, sp);
     const np: number[] = [], nc: number[] = [];
     const color = (hex: number) => [(hex >> 16) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255];
-    roads.kind.forEach((k, i) => { np.push(roads.x[i]!, Y + 0.02, -roads.y[i]!); nc.push(...color(k === INTERSECTION ? PALETTE.hover : k === DEAD_END ? PALETTE.chimney : PALETTE.roofs[1]!)); });
-    walks.x.forEach((x, i) => { np.push(x, Y, -walks.y[i]!); nc.push(...color(PALETTE.debugWalk)); });
+    roads.kind.forEach((k, i) => { np.push(roads.x[i]!, Y + 0.02 + hAt(roads, roads.x[i]!, roads.y[i]!), -roads.y[i]!); nc.push(...color(k === INTERSECTION ? PALETTE.hover : k === DEAD_END ? PALETTE.chimney : PALETTE.roofs[1]!)); });
+    walks.x.forEach((x, i) => { np.push(x, Y + hAt(walks, x, walks.y[i]!), -walks.y[i]!); nc.push(...color(PALETTE.debugWalk)); });
     set(nodes, np, nc);
     const s = data.stats();
     base = `homes ${s.homes}  workplaces ${s.workplaces}\nresidents ${s.residents}  jobs ${s.jobs}\nhome-work routes ${s.pairs}\nroad nodes ${s.roadNodes} (${s.intersections} junctions, ${s.deadEnds} dead ends)\nparking bays ${s.spots}  sidewalk nodes ${s.walkNodes}`;
@@ -131,7 +134,7 @@ export function createDebug(scene: Scene, parent: HTMLElement) {
     for (const [v, b] of traffic.boxes) {
       const n = node.get(v);
       if (n === undefined) continue;
-      jp.push(data0.roads.x[n]!, Y + 0.15, -data0.roads.y[n]!);
+      jp.push(data0.roads.x[n]!, Y + 0.15 + hAt(data0.roads, data0.roads.x[n]!, data0.roads.y[n]!), -data0.roads.y[n]!);
       jc.push(...color(b.queue.length ? PALETTE.debugRoad : b.occ ? PALETTE.hover : PALETTE.debugWalk));
       if (b.occ || b.queue.length) lines.push(`junction ${v}: ${b.occ ? `car ${b.occ.id} in box` : 'clear'}, queue [${b.queue.map((q) => q.id).join(' ')}]`);
     }
@@ -145,7 +148,7 @@ export function createDebug(scene: Scene, parent: HTMLElement) {
     if (route !== shown) {
       shown = route;
       const pos: number[] = [];
-      if (route) for (let i = 0; i < route.pts.length; i += 2) pos.push(route.pts[i]!, Y + 0.03, -route.pts[i + 1]!);
+      if (route) for (let i = 0; i < route.pts.length; i += 2) pos.push(route.pts[i]!, Y + 0.03 + (route.hs?.[i / 2] ?? 0), -route.pts[i + 1]!);
       set(pathLine, pos);
     }
     if (!car || car.state !== 'drive' || traffic.cars.get(car.id) !== car) {
@@ -156,7 +159,7 @@ export function createDebug(scene: Scene, parent: HTMLElement) {
     if (cr !== carShown) {
       carShown = cr;
       const pos: number[] = [];
-      if (cr) for (let i = 0; i < cr.pts.length; i += 2) pos.push(cr.pts[i]!, Y + 0.05, -cr.pts[i + 1]!);
+      if (cr) for (let i = 0; i < cr.pts.length; i += 2) pos.push(cr.pts[i]!, Y + 0.05 + (cr.hs?.[i / 2] ?? 0), -cr.pts[i + 1]!);
       set(carLine, pos);
     }
   }

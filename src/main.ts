@@ -3,6 +3,7 @@ import { buildGrid, locateQuad, quadParams, vertexNeighbors } from './grid/grid'
 import { createWorld } from './world';
 import { levelOfHit, vertexOfHit } from './grid/pick';
 import { SEA } from './grid/occupancy';
+import { liftTerrain } from './town/raise';
 import { createScene } from './render/scene';
 import { attachPointer } from './input/pointer';
 import { createGenerateButton, createResetButton, createToolbar } from './ui/tools';
@@ -33,12 +34,12 @@ openSea.set(w.seed, w.grid, view.controls.maxDistance);
 /** Dolphins, a whale, fish and gulls over the open sea (render/sealife.ts), seeded by the map seed. */
 const seaLife = createSeaLife(view.scene);
 seaLife.set(w.seed, w.grid, openSea.plan);
-/** Height of the walls' tops under a ground point (bilinear over the quad), for the camera target (see scene.ts `follow`). */
+/** Height of the walls' tops under a ground point: the terrain plus the bilinear stack height over the quad, for the camera target (see scene.ts `follow`). */
 view.follow.surface = (x, z) => {
   const q = locateQuad(w.grid, x, -z);
   if (q < 0) return 0;
   const [u, v] = quadParams(w.grid, q, x, -z), h = [0, 1, 2, 3].map((i) => w.occ.floors(w.grid.quads[q * 4 + i]!) * FLOOR_HEIGHT);
-  return (1 - u) * (1 - v) * h[0]! + u * (1 - v) * h[1]! + u * v * h[2]! + (1 - u) * v * h[3]!;
+  return w.groundAt(x, -z) + (1 - u) * (1 - v) * h[0]! + u * (1 - v) * h[1]! + u * v * h[2]! + (1 - u) * v * h[3]!;
 };
 const figures = createPeds(view.scene, view.camera);
 const carMeshes = createCars(view.scene, view.camera);
@@ -109,7 +110,7 @@ const ray = new Raycaster();
 const ndc = new Vector2();
 const nudge = new Vector3();
 
-/** Height of the last ray hit: Demolish and the right-click remove the storey at this height (see `storey`). */
+/** Height of the last ray hit above its ground: Demolish and the right-click remove the storey at this height (see `storey`). */
 let pickedY = 0;
 /** Level of the last ray hit (see `levelOfHit`): a build there refills a demolished storey (a gap) instead of adding on top. */
 let pickedLevel = 0;
@@ -125,32 +126,35 @@ function pick(clientX: number, clientY: number): number {
   const { grid, occ } = w;
   const hit = ray.intersectObjects([view.ground, view.sea.shore, w.town.group], true)[0];
   if (!hit) return -1;
-  pickedY = hit.point.y;
-  pickedLevel = levelOfHit(hit.point.y, hit.face ? hit.face.normal.y : 1);
-  const building = hit.object !== view.ground && hit.object !== view.sea.shore && !!hit.face && (hit.face.normal.y < 0.9 || hit.point.y > 0.3);
+  // Building hit: a wall or roof standing more than 0.3 above the ground under it (a slope is not a building).
+  const building = hit.object !== view.ground && hit.object !== view.sea.shore && !!hit.face && (hit.face.normal.y < 0.9 || hit.point.y - w.groundAt(hit.point.x, -hit.point.z) > 0.3);
   const p = building ? nudge.copy(hit.face!.normal).multiplyScalar(-0.05).add(hit.point) : hit.point;
   const v = vertexOfHit(grid, occ, p.x, -p.z, hit.point.y, building);
-  return v >= 0 && (occ.buildable(v) || occ.shallow(v)) ? v : -1;
+  if (v < 0) return -1;
+  pickedY = hit.point.y - (building ? occ.groundY(v) : w.groundAt(hit.point.x, -hit.point.z)); // (heights count from the ground the stack stands on, so Demolish and gap filling work on a hill)
+  pickedLevel = levelOfHit(pickedY, hit.face ? hit.face.normal.y : 1);
+  return occ.buildable(v) || occ.shallow(v) ? v : -1;
 }
 
 function refreshHover() {
   const { occ } = w;
   view.setHoverColor(toolbar.tool === 'demolish');
   if (hovered < 0) return view.setHover(-1, 0);
-  const f = occ.floors(hovered);
+  const f = occ.floors(hovered), g = occ.groundY(hovered); // (a stack stands at its own ground height; flat tiles follow the slope)
   const gap = toolbar.tool === 'house' || toolbar.tool === 'shop' ? gapPicked(hovered) : -1;
-  if (gap >= 0) return view.setHover(hovered, gap * FLOOR_HEIGHT, (gap + 1) * FLOOR_HEIGHT); // refills the gap under the cursor
+  if (gap >= 0) return view.setHover(hovered, g + gap * FLOOR_HEIGHT, g + (gap + 1) * FLOOR_HEIGHT); // refills the gap under the cursor
   // Build tools glow only where the edit can happen (no glow above a house at the floor cap, on water or on a built road); Demolish shows exactly what will go (top floor, or the road / river tile).
-  if (toolbar.tool === 'paint') return view.setHover(f > 0 ? hovered : -1, 0, f * FLOOR_HEIGHT); // the whole stack glows: paint takes the building
-  if (toolbar.tool === 'tree') return view.setHover(treeAt(hovered) ? hovered : -1, 0, 0.12); // warm where a tree can go, nothing where it cannot
-  if (toolbar.tool === 'demolish' && w.planted.has(hovered)) return view.setHover(hovered, 0, 0.12);
+  if (toolbar.tool === 'paint') return f > 0 ? view.setHover(hovered, g, g + f * FLOOR_HEIGHT) : view.setHover(-1, 0); // the whole stack glows: paint takes the building
+  if (toolbar.tool === 'tree') return view.setHover(treeAt(hovered) ? hovered : -1, 0, 0.12, true); // warm where a tree can go, nothing where it cannot
+  if (toolbar.tool === 'raise' || toolbar.tool === 'lower') return view.setHover(toolbar.tool === 'raise' ? (occ.canRaise(hovered) ? hovered : -1) : (occ.canLower(hovered) ? hovered : -1), 0, 0.12, true);
+  if (toolbar.tool === 'demolish' && w.planted.has(hovered)) return view.setHover(hovered, 0, 0.12, true);
   if (toolbar.tool !== 'demolish' && !occ.canAdd(hovered, toolbar.tool === 'road' || toolbar.tool === 'river' || toolbar.tool === 'pier' ? toolbar.tool : 'house')) return view.setHover(-1, 0);
   if (toolbar.tool === 'demolish' && f === 0 && (occ.ground(hovered) === 0 || occ.ground(hovered) === SEA)) return view.setHover(-1, 0);
   // The floor (with its roof) that will change: the one a build adds, the storey under the cursor for a demolish (with the roof if it is the top one); a flat tile for roads, rivers and ground.
   const flat = toolbar.tool === 'road' || toolbar.tool === 'river' || toolbar.tool === 'pier' || (toolbar.tool === 'demolish' && f === 0);
   const top = toolbar.tool === 'demolish' ? storey(hovered) + 1 : f + 1;
-  if (flat) view.setHover(hovered, 0, 0.12);
-  else view.setHover(hovered, (top - 1) * FLOOR_HEIGHT, (top + (toolbar.tool === 'demolish' && top === f ? ROOF_RISE : 0)) * FLOOR_HEIGHT);
+  if (flat) view.setHover(hovered, 0, 0.12, true);
+  else view.setHover(hovered, g + (top - 1) * FLOOR_HEIGHT, g + (top + (toolbar.tool === 'demolish' && top === f ? ROOF_RISE : 0)) * FLOOR_HEIGHT);
 }
 
 /** Birds near an edit take off. */
@@ -159,6 +163,13 @@ const remove = (v: number) => {
   if (w.occ.ground(v) === 0 && w.planted.delete(v)) { refreshProps(); return refreshHover(); } // a planted tree goes only when nothing else stands there
   const level = storey(v);
   if (w.town.edit(v, 'remove', () => w.occ.removeAt(v, level), performance.now())) scatter(v);
+  refreshHover();
+};
+
+/** Raise or Lower the terrain at v (the whole house block when it holds one): rebuild the plinth around it and re-seat the props. */
+const lift = (v: number, up: boolean) => {
+  const qs = liftTerrain(w, nbrs, v, up, performance.now());
+  if (qs) { view.setTerrain(qs); refreshProps(); scatter(v); }
   refreshHover();
 };
 
@@ -184,6 +195,7 @@ attachPointer({
   },
   onAdd(v) {
     if (toolbar.tool === 'demolish') return remove(v);
+    if (toolbar.tool === 'raise' || toolbar.tool === 'lower') return lift(v, toolbar.tool === 'raise');
     const { occ } = w;
     const tool = toolbar.tool;
     if (tool === 'paint') { if (occ.floors(v) > 0) w.town.paintBuilding(v, colours.family); return refreshHover(); }
@@ -194,7 +206,7 @@ attachPointer({
     if (w.town.edit(v, 'add', () => (tool === 'road' ? occ.addRoad(v) : tool === 'river' ? occ.addRiver(v) : tool === 'pier' ? occ.addPier(v) : addFloor(v, tool === 'shop')), performance.now())) scatter(v);
     refreshHover();
   },
-  onRemove: remove,
+  onRemove: (v) => (toolbar.tool === 'raise' || toolbar.tool === 'lower' ? lift(v, toolbar.tool === 'lower') : remove(v)), // (right-click or long-press: the inverse of the tool)
 });
 
 let lastNow = 0, ringTown: unknown = null, ringVersion = -1;

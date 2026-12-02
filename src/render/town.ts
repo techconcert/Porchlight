@@ -664,7 +664,8 @@ export class Town {
       if (!tpl) { tpl = s.make(); this.cache.set(s.key, tpl); }
       for (const p of tpl.posts ?? []) {
         const w = [(1 - p.x) * (1 - p.y), p.x * (1 - p.y), p.x * p.y, (1 - p.x) * p.y], base = s.slot === 0 ? 0 : s.slot - 1;
-        out.push({ x: w.reduce((a, c, k) => a + c * gp[s.vid[k]! * 2]!, 0), y: (base + p.z) * FLOOR_HEIGHT, top: (base + (p.top ?? p.z)) * FLOOR_HEIGHT, z: -w.reduce((a, c, k) => a + c * gp[s.vid[k]! * 2 + 1]!, 0), q, level: s.slot - 1, wet: p.z < 0, pier: s.slot === 0 });
+        const sv = s.vid.find((v) => this.occ.solid(v, s.slot - 1)), fv = s.vid.find((v) => this.occ.floors(v) > 0), lift = this.occ.relief && s.slot > 0 ? this.occ.groundY(sv ?? fv ?? s.vid[0]!) : 0; // (as in `place`: a building cell stands on the ground of its base)
+        out.push({ x: w.reduce((a, c, k) => a + c * gp[s.vid[k]! * 2]!, 0), y: (base + p.z) * FLOOR_HEIGHT + lift, top: (base + (p.top ?? p.z)) * FLOOR_HEIGHT + lift, z: -w.reduce((a, c, k) => a + c * gp[s.vid[k]! * 2 + 1]!, 0), q, level: s.slot - 1, wet: p.z < 0, pier: s.slot === 0 });
       }
     }
     return out;
@@ -1124,6 +1125,18 @@ export class Town {
       this.anims.push({ mesh, t0: now, dur: mode === 'add' ? 220 : 120, add: mode === 'add', cells });
     } else for (const k of cells) this.excluded.delete(k);
     return true;
+  }
+
+  /** Rebuild the quads around `vs` and two rings of neighbours (a block of houses that moved one terrain level: edit() only reaches around its clicked vertex). */
+  touch(vs: Iterable<number>): void {
+    for (const v of vs) {
+      for (const q of this.grid.vertexQuads[v]!) this.markDirty(q);
+      for (const n of this.vertexNeighbors[v]!) {
+        for (const q of this.grid.vertexQuads[n]!) this.markDirty(q);
+        for (const m of this.vertexNeighbors[n]!) for (const q of this.grid.vertexQuads[m]!) this.markDirty(q);
+      }
+    }
+    for (const q of this.qDirty) this.syncQ.add(q);
   }
 
   private finishAnims(quads: number[]): void {

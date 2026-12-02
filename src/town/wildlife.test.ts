@@ -161,7 +161,7 @@ describe('wildlife', () => {
     run(a, 60); run(b, 60);
     expect(JSON.stringify([a.birds, a.ducks, a.fish])).toBe(JSON.stringify([b.birds, b.ducks, b.fish]));
     a.setHabitat(town(false).habitat);
-    a.setHabitat({ perches: [], tops: [], adj: new Map(), banks: new Map(), pos: P });
+    a.setHabitat({ perches: [], tops: [], adj: new Map(), banks: new Map(), pos: P, gy: [] });
     expect(a.counts).toEqual({ birds: 0, ducks: 0, fish: 0 });
   });
 });

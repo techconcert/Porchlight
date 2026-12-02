@@ -1,6 +1,6 @@
 /** A navigation graph: nodes with positions (grid space) and weighted directed edges. Used for both roads and sidewalks. */
 export interface Edge { to: number; cost: number; lane?: number; cross?: boolean }
-/** `h` gives the road surface height (bridge ramps and decks) at a grid point; absent means flat. */
+/** `h` gives the road surface height (ground, bridge ramps and decks) at a grid point; absent means flat. */
 export interface Graph { x: number[]; y: number[]; adj: Edge[][]; h?: (x: number, y: number) => number }
 
 export function addNode(g: Graph, x: number, y: number): number {
@@ -13,7 +13,11 @@ export function addNode(g: Graph, x: number, y: number): number {
 /** Walking across a street costs this many times its length, so people cross only when they must. */
 export const CROSS_COST = 8;
 
-const dist = (g: Graph, a: number, b: number) => Math.hypot(g.x[a]! - g.x[b]!, g.y[a]! - g.y[b]!);
+/** Edge length; 3D where the graph has heights (a level step adds under 2 percent). */
+const dist = (g: Graph, a: number, b: number) => {
+  const dx = g.x[a]! - g.x[b]!, dy = g.y[a]! - g.y[b]!;
+  return g.h ? Math.hypot(dx, dy, g.h(g.x[a]!, g.y[a]!) - g.h(g.x[b]!, g.y[b]!)) : Math.hypot(dx, dy);
+};
 
 /** Directed edge with Euclidean cost. */
 export function link(g: Graph, a: number, b: number, lane?: number, cross?: boolean): void {

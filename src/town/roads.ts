@@ -77,7 +77,7 @@ export function buildRoadGraph(grid: Grid, occ: Occupancy, nbrs: number[][], bui
 
       // Parking: once per undirected edge, straight edges only (never on a lane that a garage door opens onto).
       const ramp = (x: number) => occ.isBridge(x) || occ.isCauseway(x) || nbrs[x]!.some((n) => occ.isBridge(n) || occ.isCauseway(n)); // (no bays on or next to a bridge or a causeway)
-      if (v > w || roadNbrs(v).length !== 2 || roadNbrs(w).length !== 2 || len < BAY_MIN_EDGE || ramp(v) || ramp(w)) continue;
+      if (v > w || roadNbrs(v).length !== 2 || roadNbrs(w).length !== 2 || len < BAY_MIN_EDGE || ramp(v) || ramp(w) || occ.level(v) !== occ.level(w)) continue; // (nor across a level step: bays are rigid rectangles)
       const sides = qs.map((q, i) => ({ q, l: lat[i]! })).filter(({ q }) => [0, 1, 2, 3].some((k) => {
         const u = grid.quads[q * 4 + k]!;
         return u !== v && u !== w && occ.floors(u) > 0;
