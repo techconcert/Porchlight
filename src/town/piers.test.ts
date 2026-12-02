@@ -50,10 +50,20 @@ describe('piers (#36): placement rules', () => {
     w.dispose();
   });
 
-  it('Generate places no piers', () => {
-    const w = createWorld(new Scene(), 2, 10), { grid: g, occ } = w;
-    generateTown(g, occ, g.vertexQuads.map((_, v) => nbrsOf(g, v)), 5);
-    expect(all(g).filter((v) => occ.hasPier(v)).length).toBe(0);
+  it('Generate\'s piers obey the pier rules: shallows only, wet or a shore joint, every chain joined to a land street', () => {
+    const w = createWorld(new Scene(), 2, 10), { grid: g, occ } = w, nb = g.vertexQuads.map((_, v) => nbrsOf(g, v));
+    generateTown(g, occ, nb, 5);
+    const piers = all(g).filter((v) => occ.hasPier(v));
+    expect(piers.length).toBeGreaterThan(0);
+    for (const v of piers) {
+      expect(g.terrain[v]).toBe(SHALLOW);
+      expect(g.boundary[v]).toBe(0);
+      expect(occ.wet(v) || nb[v]!.some((n) => occ.isLandRoad(n))).toBe(true); // wet, or the joint beside a street
+      expect(occ.floors(v) === 0 && !occ.hasRoad(v) && !occ.hasRiver(v)).toBe(true);
+    }
+    const seen = new Set(piers.filter((v) => nb[v]!.some((n) => occ.isLandRoad(n)))), stack = [...seen];
+    while (stack.length) for (const n of nb[stack.pop()!]!) if (occ.hasPier(n) && !seen.has(n)) { seen.add(n); stack.push(n); }
+    expect(seen.size).toBe(piers.length);
     w.dispose();
   }, 60000);
 });
