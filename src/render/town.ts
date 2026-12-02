@@ -73,6 +73,8 @@ vec3 riverFx(vec3 w, float d, vec3 p, float t) {
 `;
 /** `lit` value that marks water vertices (animated and tinted in the shader; window thresholds are below 1). */
 const WATER_LIT = 100;
+/** `lit` value that marks meadow and sand tops: the fragment shader multiplies them by the ground's night tint (`uGround`, the very Color the scene's plinth and shore plane use), so they match the plinth and the shore plane at every hour. */
+export const GROUND_LIT = 200;
 const easeOutBack = (t: number) => 1 + 2.70158 * (t - 1) ** 3 + 1.70158 * (t - 1) ** 2;
 
 /**
@@ -121,7 +123,7 @@ export class Town {
   private garageHomes = new Set<number>();
   /** Lambert in both looks: MeshStandardMaterial (roughness 0.85) cost 0.7 ms more per frame at the street camera (docs/status/rollout-s1.md) for no visible gain on matte vertex-coloured plaster. */
   private readonly material = new MeshLambertMaterial({ vertexColors: true });
-  private readonly glow = { uHome: { value: 0 }, uShop: { value: 0 }, uGlow: { value: new Color(PALETTE.lamp).multiplyScalar(1.5) }, uOcc: { value: null as unknown as DataTexture }, uOccN: { value: 1 }, uTier: { value: null as unknown as DataTexture }, uTierN: { value: 1 }, uTime: { value: 0 }, uWater: { value: new Color(PALETTE.water) } };
+  private readonly glow = { uHome: { value: 0 }, uShop: { value: 0 }, uGlow: { value: new Color(PALETTE.lamp).multiplyScalar(1.5) }, uOcc: { value: null as unknown as DataTexture }, uOccN: { value: 1 }, uTier: { value: null as unknown as DataTexture }, uTierN: { value: 1 }, uTime: { value: 0 }, uWater: { value: new Color(PALETTE.water) }, uGround: { value: new Color(1, 1, 1) } };
   private readonly occTex: DataTexture;
   /** Contact shadows: one soft dark ring on the grass around every building footprint (alpha vertex colours, one draw call). */
   private contact: Mesh | null = null;
@@ -176,14 +178,17 @@ export class Town {
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLit = lit;\nvBid = bid;\nvWp = (modelMatrix * vec4(position, 1.0)).xyz;');
       if (clip !== null) sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>\nif (texture2D(uTier, vec2((floor(tq + 0.5) + 0.5) / uTierN, 0.5)).r > ${clip.toFixed(2)}) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);`);
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\n' + RIVER_TINT + 'varying float vLit;\nvarying float vBid;\nuniform sampler2D uOcc;\nuniform float uOccN;\nuniform float uHome;\nuniform float uShop;\nuniform vec3 uGlow;\nvarying vec3 vWp;\nuniform float uTime;\nuniform vec3 uWater;' + (tint ? '\nuniform vec4 uTint;' : ''))
+        .replace('#include <common>', '#include <common>\n' + RIVER_TINT + 'varying float vLit;\nvarying float vBid;\nuniform sampler2D uOcc;\nuniform float uOccN;\nuniform float uHome;\nuniform float uShop;\nuniform vec3 uGlow;\nvarying vec3 vWp;\nuniform float uTime;\nuniform vec3 uWater;\nuniform vec3 uGround;' + (tint ? '\nuniform vec4 uTint;' : ''))
+        .replace('#include <color_fragment>', '#include <color_fragment>\nif (vLit > 150.0) diffuseColor.rgb *= uGround;')
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat kLit = abs(vLit);\nfloat occ = vLit < 0.0 ? 1.0 : texture2D(uOcc, vec2((floor(vBid + 0.5) + 0.5) / uOccN, 0.5)).r;\ntotalEmissiveRadiance += (vLit == 0.0 || vLit > 50.0) ? vec3(0.0) : uGlow * occ * smoothstep(kLit - 0.08, kLit, vLit < 0.0 ? uShop : uHome);')
-        .replace('#include <opaque_fragment>', '#include <opaque_fragment>\nif (vLit > 50.0) gl_FragColor.rgb = riverFx(uWater, vColor.r, vWp, uTime);' + (tint ? '\ngl_FragColor.rgb = mix(gl_FragColor.rgb, uTint.rgb, uTint.a);' : ''));
+        .replace('#include <opaque_fragment>', '#include <opaque_fragment>\nif (vLit > 50.0 && vLit < 150.0) gl_FragColor.rgb = riverFx(uWater, vColor.r, vWp, uTime);' + (tint ? '\ngl_FragColor.rgb = mix(gl_FragColor.rgb, uTint.rgb, uTint.a);' : ''));
     };
   }
 
   constructor(private readonly grid: Grid, private readonly occ: Occupancy, scene: Scene) {
     scene.add(this.group);
+    const ground = scene.userData.groundColor as Color | undefined; // (the scene's ground material colour: its night tint, shared by reference)
+    if (ground) this.glow.uGround.value = ground;
     this.occTex = new DataTexture(new Uint8Array(grid.vertexCount * occ.maxFloors).fill(255), grid.vertexCount * occ.maxFloors, 1, RedFormat);
     this.occTex.unpackAlignment = 1;
     this.occTex.minFilter = this.occTex.magFilter = NearestFilter;
@@ -764,12 +769,12 @@ export class Town {
       const s = tpl.slot[i]!;
       if (twisted && (s === SLOT.SHUTTER || s === SLOT.TRIM || s === SLOT.RIB || s === SLOT.STEP)) continue;
       const roof = s >= 4 && s < 8, skirt = s === SLOT.SKIRT;
-      const lit = s === SLOT.WATER ? WATER_LIT : s === SLOT.GLASS || s === SLOT.SHOPGLASS ? (s === SLOT.GLASS ? 1 : -1) * (0.1 + 0.9 * ((hash(cell, i >> 1) % 1000) / 1000)) : s === SLOT.LAMP ? 0.04 + 0.1 * ((hash(cell, i >> 1) % 1000) / 1000) : 0;
+      const lit = s === SLOT.WATER ? WATER_LIT : s === SLOT.MEADOW || s === SLOT.SAND ? GROUND_LIT : s === SLOT.GLASS || s === SLOT.SHOPGLASS ? (s === SLOT.GLASS ? 1 : -1) * (0.1 + 0.9 * ((hash(cell, i >> 1) % 1000) / 1000)) : s === SLOT.LAMP ? 0.04 + 0.1 * ((hash(cell, i >> 1) % 1000) / 1000) : 0;
       const base = s < 4 ? this.wallColour(vid[s]!, level) : roof ? this.roofRgb(vid[s - 4]!) : skirt ? null : s === SLOT.MEADOW ? null : FIXED[s]!;
       for (let j = 0; j < 3; j++) {
         // Baked ambient occlusion (warm, not grey): wall bases, the ground beside them; roofs and parts carry their own in `shade`.
         let occl = 0;
-        const c = base ?? (s === SLOT.MEADOW ? mc.slice(j * 3, j * 3 + 3) : meadowColor(p[j * 3]!, p[j * 3 + 2]!, tmp).toArray());
+        const c = base ?? meadowColor(p[j * 3]!, p[j * 3 + 2]!, tmp).toArray(); // (meadow tops take the ground field at every vertex, as the shore plane does per pixel: no corner blend that could differ from it)
         if (skirt) occl = 0.7 * Math.min(1, Math.max(0, (zs[j]! - 0.02) / 0.01));
         else if (slot === 1 && s !== SLOT.ROAD && !roof) occl = 0.85 * Math.max(0, 1 - zs[j]! / AO_Z);
         const sh = tpl.shade[i * 3 + (j === 0 ? 0 : pick.mirror ? 3 - j : j)]!;

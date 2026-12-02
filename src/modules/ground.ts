@@ -27,9 +27,10 @@ const ARC_N = 12, FILLET = 0.4, WALL_BOT = WATER_Y - 0.03;
  */
 /** Fillet radius (half-edge units) of a land corner with water on both sides: open meadow rounds wide, a road corner keeps its curbs. */
 const filletOf = (state: number) => (state === 0 ? 0.7 : FILLET);
-const MOUTH_D = 0.3;
+/** The water shade value the river tiles end on at a mouth (the pale tint of open shallows); the sea's channel starts from the river shader at the same value. */
+export const MOUTH_D = 0.3;
 /** How far the banks of a river mouth curve in toward the channel by the edge midpoint (fraction of the half edge): the water is narrower there than the river, so the shore's sand strip rounds the corners of the land beside it. */
-export const MOUTH_TAPER = 0.42, MOUTH_RIM = 0.2;
+export const MOUTH_TAPER = 0.3;
 const sstep = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const TAPER = 0.45, SWELL = 0.22, ROUND = 0.34;
 /** Bank: a stone wall down to a ledge just above the water, then a darker wet wall to the bed. Ledge height and width (metres, width in half-edge units of the cell). */
@@ -107,12 +108,13 @@ export function waterLayer(T: Tris, s: States): void {
           quadMN([[m0, bank(m0) * f0], [m1, bank(m1) * f0], [m1, bank(m1) * f1], [m0, bank(m0) * f1]], WATER_Y, SLOT.WATER, [shade(m0, f0), shade(m1, f0), shade(m1, f1), shade(m0, f1)]);
         }
         // Between the curved bank and the cell's own edge: a rim of sand along the bank (widening with the taper, like the shore's sand strip beyond the cell), then meadow.
-        const NM = 12, ms = Array.from({ length: NM + 1 }, (_, i) => i / NM), rim = (m: number) => Math.min(1, bank(m) + MOUTH_RIM * sstep(0.3, 0.9, m));
+        const NM = 12, ms = Array.from({ length: NM + 1 }, (_, i) => i / NM), rim = (m: number) => bank(m) + (1 - bank(m)) * sstep(0.3, 1, m); // (the rim widens to the whole strip by the edge midpoint, where the shore plane's own sand strip takes over: no meadow tip is left to show)
         for (let i = 0; i < NM; i++) {
           const a = ms[i]!, b = ms[i + 1]!;
           if (rim(a) - bank(a) > 1e-6 || rim(b) - bank(b) > 1e-6) quadMN([[a, bank(a)], [b, bank(b)], [b, rim(b)], [a, rim(a)]], 0, SLOT.SAND, [1, 1, 1, 1]);
           if (1 - rim(a) > 1e-6 || 1 - rim(b) > 1e-6) quadMN([[a, rim(a)], [b, rim(b)], [b, 1], [a, 1]], 0, SLOT.MEADOW, [1, 1, 1, 1]); // (where the bank has not curved in yet the strips have no width)
         }
+        quadMN([[1, bank(1)], [1.12, bank(1)], [1.12, 1], [1, 1]], 0, SLOT.SAND, [1, 1, 1, 1]); // (the rim runs a little past the edge midpoint over the shore plane's own sand, so the two overlap and no corner of meadow or open water is left between them)
         const path = ms.map((m) => (sa ? [m, bank(m)] : [bank(m), m]) as [number, number]);
         const slope = (i: number) => (bank(ms[i + 1]!) - bank(ms[i]!)) / (1 / NM);
         wall(path, (i) => (sa ? vec(slope(i), -1) : vec(-1, slope(i))), ([u, t]) => (sa ? [u, t - LEDGE_W] : [u - LEDGE_W, t]));

@@ -41,6 +41,10 @@ const scenes = await page.evaluate(() => {
   road('quay', 'quay');
   pick('house', 2, (c, p) => { houses(p, 2); houses(sides(p, 6), 1); return true; });
   try { pick('river', 6, (c, p) => { [...p].reverse().forEach((v) => occ.addRiver(v)); return p.every((v) => occ.hasRiver(v)); }, (c) => occ.mouthSea(c) >= 0); } catch (e) { out.riverErr = String(e); }
+  // An ordinary inland river (not at the coast): a chain of river vertices from near (-10, 0) heading east.
+  { let v = -1, bd = 1e9; for (let u = 0; u < V; u++) if (occ.buildable(u) && !used.has(u) && adj[u].every((n) => land(n))) { const e = Math.hypot(P(u)[0] + 10, P(u)[1]); if (e < bd) { bd = e; v = u; } }
+    const chain = [v]; for (let i = 0; i < 6; i++) { const cur = chain[chain.length - 1]; const nx = adj[cur].filter((n) => occ.buildable(n) && !chain.includes(n) && P(n)[0] > P(cur)[0] + 0.5).sort((a, b) => Math.abs(P(a)[1] - P(v)[1]) - Math.abs(P(b)[1] - P(v)[1]))[0]; if (nx === undefined) break; chain.push(nx); }
+    chain.forEach((u) => occ.addRiver(u)); const rev = [...chain].reverse(); info('inland', rev); }
   town.rebuildAll();
   return out;
 });
@@ -58,10 +62,11 @@ const views = ({ start, end, c, d }, name) => {
   };
 };
 const names = Object.keys(scenes).filter((k) => !k.endsWith('Err') && (!only || only === k));
-for (const [tn, hour] of [['day', 12], ['night', 23]]) {
+const times = only === 'river' || only === 'inland' ? [['day', 12], ['dusk', 18.5], ['night', 23]] : [['day', 12], ['night', 23]];
+for (const [tn, hour] of times) {
   await at(hour); await wait(500);
   for (const name of names) for (const vn of (pickViews ?? (mode === 'explore' ? ['mid', 'plan'] : ['plan', 'street', 'sea', 'mid', 'far']))) {
-    if (tn === 'night' && (vn === 'plan' || vn === 'sea')) continue;
+    if (tn !== 'day' && (vn === 'plan' || vn === 'sea')) continue;
     await view(...views(scenes[name], name)[vn]); await wait(900);
     await page.screenshot({ path: `docs/qa/v3-coastends-${mode === 'explore' ? 'x-' : ''}${name}-${vn}-${tn}.png` });
   }

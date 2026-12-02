@@ -65,6 +65,7 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
 
   // The endless sea, the beach and the seabed (render/sea.ts); the disc is far wider than the fog so its rim is never seen.
   const groundMat = new MeshLambertMaterial({ vertexColors: true }); // shared by the plinth and the terrain (which is the meadow near the shore): one material, so they can never differ
+  scene.userData.groundColor = groundMat.color; // (the Town's meadow tops share it, so their night tint cannot differ from the plinth's and the shore plane's)
   const sea = createSea(scene, grid, extent * 40, groundMat);
   scene.userData.sea = sea; // (the world wires river mouths into it, world.ts)
 

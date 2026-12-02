@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Scene } from 'three';
+import { Color, Scene } from 'three';
 import { createWorld } from '../world';
 import { LAND, type Grid } from '../grid/grid';
 import { SEA, type Occupancy } from '../grid/occupancy';
@@ -8,6 +8,7 @@ import { SEA_Y, WATER_Y } from '../config';
 import { groundTemplate } from '../modules/build';
 import { pickGround, type States } from '../modules/select';
 import { SLOT, type Template } from '../modules/kit';
+import { GROUND_LIT } from '../render/town';
 import { MOUTH_AFTER, MOUTH_BACK, mouthChannel, mouthSd } from '../render/mouth';
 
 const all = (g: Grid) => Array.from({ length: g.vertexCount }, (_, v) => v);
@@ -86,8 +87,9 @@ describe('river mouths (#38)', () => {
         // Sea side: from the channel's start to past the sea vertex, the axis and both sides at 0.8 of the radius are channel or open sea, never dry land.
         const L = Math.hypot(ch.bx - ch.ax, ch.bz - ch.az), dx = (ch.bx - ch.ax) / L, dz = (ch.bz - ch.az) / L;
         for (let i = 0; i <= 24; i++) {
-          const h = (MOUTH_BACK + 0.05 + (i / 24) * (L - MOUTH_BACK - 0.05 - 1.5)) / L, r = ch.r0 * 0.8; // (from just past the cut-off plane to just short of the axis end)
           for (const s of [-1, 0, 1]) {
+            // (from just past the river's end, on the axis; off the axis from one unit on, where the V-shaped end of a skewed quad's tile is surely behind)
+            const h = (MOUTH_BACK + (s === 0 ? 0.05 : 1.2) + (i / 24) * (L - MOUTH_BACK - (s === 0 ? 0.05 : 1.2) - 1.5)) / L, r = ch.r0 * 0.8;
             const x = ch.ax + dx * h * L - dz * s * r, z = ch.az + dz * h * L + dx * s * r;
             const m = mouthSd(ch, x, z), water = m.sd < 0 || g.seabed.dist(x, -z) > WATERLINE;
             expect(water, `seed ${seed} vertex ${v}: dry at ${h.toFixed(2)} side ${s}`).toBe(true);
@@ -231,4 +233,19 @@ describe('houses at the coast (#38): checked, nothing to fix', () => {
     expect(n).toBeGreaterThan(5000);
     expect(min, 'smallest distance from a dual cell outline to the land edge').toBeGreaterThan(0.05); // (over six seeds the tightest vertex is 9 cm, the typical one about half a metre)
   }, 120000);
+});
+
+describe('meadow tops match the shore plane and the plinth at every hour (#38 follow-up)', () => {
+  it('the Town multiplies its meadow and sand tops by the very Color the scene tints the plinth and the shore plane with, so one night tint covers all three at any sun value', () => {
+    const scene = new Scene(), ground = new Color(1, 1, 1);
+    scene.userData.groundColor = ground; // (as render/scene.ts does)
+    const w = createWorld(scene, 1, 10), glow = (w.town as unknown as { glow: { uGround: { value: Color } } }).glow;
+    expect(GROUND_LIT).toBeGreaterThan(150); // (the shader's meadow test; water is 100, windows below 1)
+    for (const sun of [0, 0.5, 1.1, 1.6, 2.2, 3]) {
+      ground.setRGB(1, 1, 1).lerp(new Color(0.45, 0.55, 0.8), 1 - Math.min(1, Math.max(0, (sun - 1.1) / 1.1)));
+      expect(glow.uGround.value, `sun ${sun}`).toBe(ground);
+      expect(glow.uGround.value.toArray()).toEqual(ground.toArray());
+    }
+    w.dispose();
+  });
 });

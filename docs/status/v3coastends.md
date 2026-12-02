@@ -12,3 +12,8 @@
 - 05:40 docs written (spec section 15, design guidelines). Re-shooting river (3 min), then perf run (about 2 min) and the final typecheck/tests/commit.
 - 05:50 running perf (e2e/v3-coast.mjs perf, about 2 min, software GL).
 - 06:00 typecheck green, 22 files / 143 tests green, perf far 5.1 ms 24 calls 147k tris, street 4.9 ms 38 calls 219k (dense town, no life). Committing.
+- 07:00 review fixes: town meadow/sand tops now multiply by the scene ground tint (shared Color, GROUND_LIT marker), per-vertex meadow colour; mouth channel start uses the river shader (riverFx at MOUTH_D) for a continuous colour. Test run (about 1 min) then shots: river street/mid/far day, dusk, night + inland river night (about 12 min).
+- 07:30 mouth channel now starts on the V of the tile end (two half-planes), test green; re-shooting river (about 8 min).
+- 07:50 overlap 0.3, sand rim widens to the full strip at the chord; reshoot river (8 min)
+- 08:20 mouth V-shaped start, overlap 0.3, rim to full strip plus overlap past the edge midpoint, taper 0.3, river colour continuous. Final river shots (about 8 min), then tests and commit.
+- 08:45 tests green (17 files, 101), typecheck green. Committing follow-up.
