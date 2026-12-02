@@ -301,6 +301,7 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   function setHole(q: number, on: boolean) {
     if (holes[q] === +on) return;
     holes[q] = +on;
+    if ([0, 1, 2, 3].every((k) => grid.terrain[grid.quads[q * 4 + k]!] === LAND)) sea.setRiverQuad(q, on); // a hole under all-land quad is a river cell: the shore plane must not cover its water
     const pa = ground.geometry.getAttribute('position')!, la = gridLines.geometry.getAttribute('position')!;
     const set = (attr: typeof pa, base: Float32Array, i: number, n: number, hide: boolean) => {
       for (let j = 0; j < n; j++) for (let c = 0; c < 3; c++) attr.array[(i + j) * 3 + c] = hide ? base[i * 3 + c]! : base[(i + j) * 3 + c]!;
