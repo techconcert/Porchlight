@@ -106,13 +106,13 @@ describe('river mouths (#38)', () => {
     expect(checked).toBeGreaterThan(8);
   }, 120000);
 
-  it('every cell pattern with a river beside the sea is finite and has water, and its sand strips lie flat at ground level', () => {
+  it('every cell pattern with a river beside the sea is finite and has water, and its flat sand strips lie at ground or ledge level', () => {
     const patterns: States[] = [[3, 5, 5, 0], [3, 5, 0, 0], [3, 0, 5, 5], [3, 3, 5, 5], [3, 5, 5, 5], [3, 3, 5, 0], [3, 5, 3, 0], [3, 0, 0, 5], [0, 3, 5, 5], [0, 3, 3, 5]];
     for (const st of patterns) {
       const t = groundTemplate(st);
       expect(t.pos.length, st.join()).toBe(t.slot.length * 9);
       expect(Array.from(t.pos).every(Number.isFinite), st.join()).toBe(true);
-      for (const tr of tris(t, SLOT.SAND)) { expect(tr[2]).toBeCloseTo(0, 9); expect(tr[5]).toBeCloseTo(0, 9); expect(tr[8]).toBeCloseTo(0, 9); }
+      for (const tr of tris(t, SLOT.SAND)) if (tr[2] === tr[5] && tr[5] === tr[8]) expect([0, -0.04].some((z) => Math.abs(tr[2]! - z) < 1e-6), 'a flat sand triangle is the rim (ground) or the ledge of the sand-coloured last stretch of the bank').toBe(true);
       // Closed: no triangle is degenerate, and no edge of the water, the bank, the sand or the meadow is shared by more than two triangles (a fold or a doubled strip).
       const q = (x: number) => Math.round(x * 1e5), key = (i: number) => `${q(t.pos[i]!)},${q(t.pos[i + 1]!)},${q(t.pos[i + 2]!)}`;
       for (const slot of [SLOT.WATER, SLOT.STONE, SLOT.SAND, SLOT.MEADOW]) {

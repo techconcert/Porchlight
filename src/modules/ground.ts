@@ -28,7 +28,7 @@ const ARC_N = 12, FILLET = 0.4, WALL_BOT = WATER_Y - 0.03;
 /** Fillet radius (half-edge units) of a land corner with water on both sides: open meadow rounds wide, a road corner keeps its curbs. */
 const filletOf = (state: number) => (state === 0 ? 0.7 : FILLET);
 /** The water shade value the river tiles end on at a mouth (the pale tint of open shallows); the sea's channel starts from the river shader at the same value. */
-export const MOUTH_D = 0.3;
+export const MOUTH_D = 0.2;
 /** How far the banks of a river mouth curve in toward the channel by the edge midpoint (fraction of the half edge): the water is narrower there than the river, so the shore's sand strip rounds the corners of the land beside it. */
 export const MOUTH_TAPER = 0.3;
 const sstep = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -57,13 +57,13 @@ export function waterLayer(T: Tris, s: States): void {
     const rA = open(s[(k + 1) % 4]!), rB = open(s[(k + 3) % 4]!), rD = open(s[(k + 2) % 4]!);
     const seaA = isRiver(s[k]!) && isSea(s[(k + 1) % 4]!), seaB = isRiver(s[k]!) && isSea(s[(k + 3) % 4]!);
     /** Bank wall along a polyline of (u, t) points; `toward(i)` is the horizontal direction (cell vector) the wall faces, into the water. */
-    const wall = (path: [number, number][], toward: (i: number) => V3, shift: (q: [number, number]) => [number, number]) => {
+    const wall = (path: [number, number][], toward: (i: number) => V3, shift: (q: [number, number]) => [number, number], slot: (i: number) => number = () => SLOT.STONE) => {
       for (let i = 0; i + 1 < path.length; i++) {
         const [u0, t0] = path[i]!, [u1, t1] = path[i + 1]!;
         const [a0, b0] = shift([u0, t0]), [a1, b1] = shift([u1, t1]);
-        T.face([pt(u0, t0, 0), pt(u1, t1, 0), pt(u1, t1, LEDGE_Z), pt(u0, t0, LEDGE_Z)], SLOT.STONE, toward(i), [1.2, 1.2, 1.0, 1.0]); // upper wall, lit coping at the top
-        T.face([pt(u0, t0, LEDGE_Z), pt(u1, t1, LEDGE_Z), pt(a1, b1, LEDGE_Z), pt(a0, b0, LEDGE_Z)], SLOT.STONE, UP, [1.28, 1.28, 1.28, 1.28]); // the ledge
-        T.face([pt(a0, b0, LEDGE_Z), pt(a1, b1, LEDGE_Z), pt(a1, b1, WALL_BOT), pt(a0, b0, WALL_BOT)], SLOT.STONE, toward(i), [0.82, 0.82, 0.5, 0.5]); // wet wall into the water
+        T.face([pt(u0, t0, 0), pt(u1, t1, 0), pt(u1, t1, LEDGE_Z), pt(u0, t0, LEDGE_Z)], slot(i), toward(i), [1.2, 1.2, 1.0, 1.0]); // upper wall, lit coping at the top
+        T.face([pt(u0, t0, LEDGE_Z), pt(u1, t1, LEDGE_Z), pt(a1, b1, LEDGE_Z), pt(a0, b0, LEDGE_Z)], slot(i), UP, [1.28, 1.28, 1.28, 1.28]); // the ledge
+        T.face([pt(a0, b0, LEDGE_Z), pt(a1, b1, LEDGE_Z), pt(a1, b1, WALL_BOT), pt(a0, b0, WALL_BOT)], slot(i), toward(i), [0.82, 0.82, 0.5, 0.5]); // wet wall into the water
       }
     };
     /** Water surface with a depth value per vertex in the shade channel (1 mid-stream, 0 at a bank): the shader tints deep and shallow. */
@@ -73,8 +73,8 @@ export function waterLayer(T: Tris, s: States): void {
     const fade = (x: number, e: number) => (e >= 1 || x <= e ? 1 : 1 - (x - e) / (1 - e));
     const ramp = (x: number) => Math.min(1, Math.max(0, (x - 0.55) / 0.45));
     // Toward the sea the depth value falls to MOUTH_D at the edge midpoint (the pale tint of open shallows), so the river's colour blends into the sea's instead of ending in a line.
-    const toSea = (x: number) => 1 - (1 - MOUTH_D) * sstep(0.35, 1, x);
-    const depth = (u: number, t: number) => (1 - Math.max(rA ? 0 : ramp(u) * fade(t, endA), rB ? 0 : ramp(t) * fade(u, endB))) * Math.min(seaA ? toSea(u) : 1, seaB ? toSea(t) : 1);
+    const toSea = (x: number) => sstep(0.05, 0.6, x), flat = (base: number, w: number) => base + (MOUTH_D - base) * w; // (the whole width of the water has the one value MOUTH_D from 60 percent of the way to the edge midpoint on, bank highlight included: the sea's channel, which overlaps the tile's last stretch, starts from exactly that colour)
+    const depth = (u: number, t: number) => flat(1 - Math.max(rA ? 0 : ramp(u) * fade(t, endA), rB ? 0 : ramp(t) * fade(u, endB)), Math.max(seaA ? toSea(u) : 0, seaB ? toSea(t) : 0));
     const waterSquare = () => {
       for (let i = 0; i < WATER_N; i++) for (let j = 0; j < WATER_N; j++) {
         const u0 = i / WATER_N, u1 = (i + 1) / WATER_N, t0 = j / WATER_N, t1 = (j + 1) / WATER_N;
@@ -102,13 +102,13 @@ export function waterLayer(T: Tris, s: States): void {
           if (ord.length === 3) T.tri(at(p[ord[0]!]![0], p[ord[0]!]![1], z), at(p[ord[1]!]![0], p[ord[1]!]![1], z), at(p[ord[2]!]![0], p[ord[2]!]![1], z), slot, UP, ord.map((i) => sh[i]!));
           else if (ord.length === 4) T.face(ord.map((i) => at(p[i]![0], p[i]![1], z)), slot, UP, ord.map((i) => sh[i]!));
         };
-        const endLat = sa ? endB : endA, shade = (m: number, nf: number) => (1 - ramp(nf) * fade(m, endLat)) * toSea(m);
+        const endLat = sa ? endB : endA, shade = (m: number, nf: number) => flat(1 - ramp(nf) * fade(m, endLat), toSea(m));
         for (let i = 0; i < WATER_N; i++) for (let j = 0; j < WATER_N; j++) {
           const m0 = i / WATER_N, m1 = (i + 1) / WATER_N, f0 = j / WATER_N, f1 = (j + 1) / WATER_N;
           quadMN([[m0, bank(m0) * f0], [m1, bank(m1) * f0], [m1, bank(m1) * f1], [m0, bank(m0) * f1]], WATER_Y, SLOT.WATER, [shade(m0, f0), shade(m1, f0), shade(m1, f1), shade(m0, f1)]);
         }
         // Between the curved bank and the cell's own edge: a rim of sand along the bank (widening with the taper, like the shore's sand strip beyond the cell), then meadow.
-        const NM = 12, ms = Array.from({ length: NM + 1 }, (_, i) => i / NM), rim = (m: number) => bank(m) + (1 - bank(m)) * sstep(0.3, 1, m); // (the rim widens to the whole strip by the edge midpoint, where the shore plane's own sand strip takes over: no meadow tip is left to show)
+        const NM = 12, ms = Array.from({ length: NM + 1 }, (_, i) => i / NM), rim = (m: number) => bank(m) + (1 - bank(m)) * sstep(0.3, 0.8, m); // (the rim widens to the whole strip by 80 percent of the way to the edge midpoint, so no tapering sliver of meadow reaches the shore plane's own sand strip)
         for (let i = 0; i < NM; i++) {
           const a = ms[i]!, b = ms[i + 1]!;
           if (rim(a) - bank(a) > 1e-6 || rim(b) - bank(b) > 1e-6) quadMN([[a, bank(a)], [b, bank(b)], [b, rim(b)], [a, rim(a)]], 0, SLOT.SAND, [1, 1, 1, 1]);
@@ -117,7 +117,7 @@ export function waterLayer(T: Tris, s: States): void {
         quadMN([[1, bank(1)], [1.12, bank(1)], [1.12, 1], [1, 1]], 0, SLOT.SAND, [1, 1, 1, 1]); // (the rim runs a little past the edge midpoint over the shore plane's own sand, so the two overlap and no corner of meadow or open water is left between them)
         const path = ms.map((m) => (sa ? [m, bank(m)] : [bank(m), m]) as [number, number]);
         const slope = (i: number) => (bank(ms[i + 1]!) - bank(ms[i]!)) / (1 / NM);
-        wall(path, (i) => (sa ? vec(slope(i), -1) : vec(-1, slope(i))), ([u, t]) => (sa ? [u, t - LEDGE_W] : [u - LEDGE_W, t]));
+        wall(path, (i) => (sa ? vec(slope(i), -1) : vec(-1, slope(i))), ([u, t]) => (sa ? [u, t - LEDGE_W] : [u - LEDGE_W, t]), (i) => (ms[i]! >= 0.7 ? SLOT.SAND : SLOT.STONE)); // (the bank turns to sand over its last stretch, like the rim beside it: it runs into the beach instead of ending in a stone face)
       } else {
         waterSquare();
         if (!rA) wall([[1, 0], [1, endA]], () => vec(-1, 0), ([u, t]) => [u - LEDGE_W, t]);

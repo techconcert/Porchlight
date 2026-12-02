@@ -28,7 +28,7 @@ export function mouthChannel(g: Grid, v: number, w: number): MouthChannel {
     const [c1, c2] = cs[0]![0]! * lx + cs[0]![1]! * lz > mx * lx + mz * lz ? [cs[0]!, cs[1]!] : [cs[1]!, cs[0]!];
     const normal = (c: number[]) => { const ux = c[0]! - mx, uz = c[1]! - mz, ul = Math.hypot(ux, uz); let nx = uz / ul, nz = -ux / ul; if (nx * dx + nz * dz < 0) { nx = -nx; nz = -nz; } return [nx, nz]; };
     n1 = normal(c1!); n2 = normal(c2!);
-    r0 = ((Math.abs((c1![0]! - mx) * lx + (c1![1]! - mz) * lz) + Math.abs((c2![0]! - mx) * lx + (c2![1]! - mz) * lz)) / 2) * (1 - MOUTH_TAPER) - 0.05;
+    r0 = ((Math.abs((c1![0]! - mx) * lx + (c1![1]! - mz) * lz) + Math.abs((c2![0]! - mx) * lx + (c2![1]! - mz) * lz)) / 2) * (1 - MOUTH_TAPER);
   }
   const ax = mx - dx * MOUTH_BACK, az = mz - dz * MOUTH_BACK, bx = wx + dx * MOUTH_AFTER, bz = wz + dz * MOUTH_AFTER, len = Math.hypot(bx - ax, bz - az);
   return { ax, az, bx, bz, mx, mz, n1x: n1[0]!, n1z: n1[1]!, n2x: n2[0]!, n2z: n2[1]!, lx, lz, r0, r1: Math.max(MOUTH_R1, r0 + 1), flare: Math.min(0.95, Math.max(0, ((wx - ax) * dx + (wz - az) * dz) / len)) }; // (the channel keeps its width until it is past the sea vertex, where the land beside it ends, then opens out)
