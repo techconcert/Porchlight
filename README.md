@@ -4,6 +4,23 @@ A small, cozy web town-builder. Click or tap to build; Wave Function Collapse-st
 
 ![A stilted house on the island](docs/qa/v2-stilts-house-far.png)
 
+## What's in Release 3: Infinity island
+- **A coastline island** (#34): the round disc is now an irregular, smooth coastline set in a sea, with a seabed, sandy beach and foam. Reset map rolls a new coast every time.
+- **Stilt houses in the shallows** (#35): build houses on timber stilts out in the turquoise water, with foam rings around the posts.
+- **Pier tool** (#36): plank boardwalks on posts over the water, for pedestrians. A pier joins a sidewalk flush, and a stilt house beside a pier gets a door with a short stair.
+- **Causeway roads** (#37): where the seabed is shallow enough, a road becomes a level stone-edged causeway that cars and pedestrians use like any street.
+- **River mouths and quay heads** (#38): rivers open into the sea, and roads can end in a turning head or a quay head at the shore.
+- **Distant islands, lighthouse and boats** (#39): islets on the horizon, a lighthouse with a night beam, and boats sailing deep-water loops.
+- **Sea life** (#40): dolphins, a whale with a spout, gulls and fish in the shallows, with a haze that melts the sea into the horizon.
+- **Tree clusters** (#41): the Tree tool plants a clump; Generate grows groves with open meadow between.
+- **Generate** (#44): fills 85 to 90 percent of the island, with parks, short piers and a few stilt houses.
+- **Fixes**: hover glow no longer z-fights on terraces (#42), building on ground or terrace under stilts works (#43), roofs and doors on the larger grid (#45), rivers show again when placed.
+- **Performance** (#46): bigger render chunks, far copies of gardens and buildings, small parts dropped at distance.
+
+**Known limits**
+- At street level the triangle count is above budget (see `docs/status/v3perf.md`); far view is within a few percent.
+- A faint seam can show where a river tile meets its mouth channel.
+
 ## What's in Release 2
 - **Rounder everything** (#28): walls, kerbs and river banks have soft, blobby outlines, with finer kerb arcs and softer eaves and ridges. The island is a round disc.
 - **Stilts and bridges** (#30): demolish a middle storey and the floors above stay up on a dark timber post-and-beam frame (posts, a girder, knee braces) under a closed soffit. Bridges link houses.
@@ -15,14 +32,14 @@ A small, cozy web town-builder. Click or tap to build; Wave Function Collapse-st
 ![A generated town](docs/screenshots/v2-generate-b.png)
 
 ## Features
-- An irregular, relaxed quad grid (not a square lattice) on a floating island.
+- An irregular, relaxed quad grid (not a square lattice) on an island with a coastline.
 - Houses and shops that stack up to 10 storeys (`MAX_FLOORS` in `src/config.ts`), with a roof variety that includes hub roofs (star, bell, lantern, courtyard garden, crossing gables).
 - Roads with cars (drive on the right, stop and yield at intersections, park in marked bays or garages) and pedestrians who walk the sidewalks and cross at zebra crossings.
 - Rivers and lakes, with bridges to cross them.
 - Houses on timber stilts in the turquoise shallows, and piers (Pier tool): plank boardwalks on posts with a rail, for pedestrians. A pier joins a road's sidewalk flush, and a stilt house beside a pier gets a door with a short stair down to it.
 - Roads over the shallows (Road tool): where the seabed is high enough (sandbars, spits) a road becomes a level stone-edged causeway, with sidewalks on both sides, foam along its foot, and cars and pedestrians using it like any street. Deep water stops roads.
-- Trees you can plant, home gardens, and courtyard gardens where buildings enclose open ground.
-- Wildlife: birds, ducks and fish. Residents sometimes step out onto terraces and into gardens.
+- Trees you can plant (a clump at a time), home gardens, and courtyard gardens where buildings enclose open ground.
+- Wildlife: birds, ducks and fish; in the sea, dolphins, a whale, gulls and boats, with a lighthouse and distant islands. Residents sometimes step out onto terraces and into gardens.
 - A short day and night cycle.
 - The Paint tool and colour swatches to choose wall colours.
 

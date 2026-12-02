@@ -3,10 +3,14 @@
 Tracked as GitHub issues on techconcert/Porchlight (labels: foundation, visual).
 
 ## Done
-#1 trees, #2 home gardens, #3 ground colours, #4 reset map, #5 rivers/lakes/bridges, #6 variation study, #7 shingles and colours, #8 terraces, #9 demolish, #10 glow hover, #11 bridge and river polish, #12 roof types, #13 art overhaul (rollout S0-S7), #14 roof colours, #15 wildlife, #16 tree planting, #17 wildlife polish, #18 toolbar, #19 placement flash, #20 water animation, #21 10 storeys, #22 colours and Paint, #23 courtyard gardens, #24 residents outdoors, #25 water redesign, #26 hub roof variants, #27 roof gaps and camera, #28 rounder walls/kerbs/banks, #29 terrace detail, #30 stilts (timber post-and-beam frames, soffits, bridges), #31 Generate world, #32 toolbar icons. Release 2 = v2 items.
+#1 trees, #2 home gardens, #3 ground colours, #4 reset map, #5 rivers/lakes/bridges, #6 variation study, #7 shingles and colours, #8 terraces, #9 demolish, #10 glow hover, #11 bridge and river polish, #12 roof types, #13 art overhaul (rollout S0-S7), #14 roof colours, #15 wildlife, #16 tree planting, #17 wildlife polish, #18 toolbar, #19 placement flash, #20 water animation, #21 10 storeys, #22 colours and Paint, #23 courtyard gardens, #24 residents outdoors, #25 water redesign, #26 hub roof variants, #27 roof gaps and camera, #28 rounder walls/kerbs/banks, #29 terrace detail, #30 stilts (timber post-and-beam frames, soffits, bridges), #31 Generate world, #32 toolbar icons. Release 2 = v2 items. #33-#46 v3 "Infinity island" (coastline island, stilt houses, piers, causeways, river mouths and quay heads, distant islands, sea life, tree clusters, Generate 85 to 90%, fixes, perf pass). Release 3 = v3 items.
 
 ## Open
-- v3 (#33-#40, "infinity island"): not started.
+- Street perf: triangle count at street level is above budget (docs/status/v3perf.md).
+- River mouth seam: faint seam where a river tile meets its mouth channel.
+- Slipway variant of the coast end pieces (not done in #38).
+- Pier `gates` field cleanup (`PierOpts.gates`).
+- Sea life not done: buoys, lobster pots, shore wave lines, sparkle and moon glints.
 
 ## Known minor leftovers (for a future polish pass)
 - Faint pale facet in the water at dead-end river arcs; slightly knobby bank bulge at house corners in water.
