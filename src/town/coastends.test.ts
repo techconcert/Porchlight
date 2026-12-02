@@ -6,6 +6,7 @@ import { SEA, type Occupancy } from '../grid/occupancy';
 import { WATERLINE } from '../grid/seabed';
 import { SEA_Y, WATER_Y } from '../config';
 import { groundTemplate } from '../modules/build';
+import { mouthCorner } from '../modules/ground';
 import { pickGround, type States } from '../modules/select';
 import { SLOT, type Template } from '../modules/kit';
 import { GROUND_LIT } from '../render/town';
@@ -27,11 +28,6 @@ const worldOf = (g: Grid, q: number, perm: readonly number[]) => {
   };
 };
 const tris = (t: Template, slot: number) => { const out: number[][] = []; for (let i = 0; i < t.slot.length; i++) if (t.slot[i] === slot) out.push(Array.from(t.pos.subarray(i * 9, i * 9 + 9))); return out; };
-const inTri = (x: number, y: number, t: number[]) => {
-  const d = (ax: number, ay: number, bx: number, by: number) => (x - bx) * (ay - by) - (ax - bx) * (y - by);
-  const d1 = d(t[0]!, t[1]!, t[3]!, t[4]!), d2 = d(t[3]!, t[4]!, t[6]!, t[7]!), d3 = d(t[6]!, t[7]!, t[0]!, t[1]!);
-  return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0));
-};
 
 describe('river mouths (#38)', () => {
   it('a river may reach the coast only at a mouth: a land vertex with exactly one sea neighbour on a straight shore; nothing is built on the water beside it, and the last stretch takes no bridge', () => {
@@ -72,16 +68,22 @@ describe('river mouths (#38)', () => {
         expect(quads.length).toBe(2);
         for (const q of quads) {
           const st = [0, 1, 2, 3].map((k) => occ.ground(g.quads[q * 4 + k]!)) as unknown as States, pick = pickGround(st), t = groundTemplate(pick.canon);
-          const water = tris(t, SLOT.WATER);
-          expect(water.length).toBeGreaterThan(10);
-          for (const tr of water) for (const z of [tr[2]!, tr[5]!, tr[8]!]) expect(z, 'river water at sea level').toBeCloseTo(SEA_Y, 5);
-          // River side: along the centre line of the river corner's quadrant, up to the edge midpoint where the channel starts, every point is under a water triangle.
-          const k = pick.canon.findIndex((s) => s === 3), nxt = pick.canon[(k + 1) % 4] === SEA ? (k + 1) % 4 : (k + 3) % 4;
-          expect(pick.canon[nxt]).toBe(SEA);
-          const a = [[0, 0], [1, 0], [1, 1], [0, 1]][k]!, b = [[0, 0], [1, 0], [1, 1], [0, 1]][nxt]!;
+          // The mouth cell builds no ground of its own: no water, sand or meadow, and the only stone is the short taper of the river's wall (the shore plane and the channel are the cell's ground).
+          for (const slot of [SLOT.WATER, SLOT.SAND, SLOT.MEADOW]) expect(tris(t, slot).length, `quad ${q} slot ${slot}`).toBe(0);
+          for (const tr of tris(t, SLOT.STONE)) expect(tr.every(Number.isFinite)).toBe(true);
+        }
+        // River side: from the river vertex to the edge midpoint where the old tile ended, and across to the water's edge on the cut-off, the channel is water (the river tile ends on the cell's edge to the land neighbour).
+        {
+          const P = g.positions, vx = P[v * 2]!, vz = -P[v * 2 + 1]!, wx = P[sea * 2]!, wz = -P[sea * 2 + 1]!;
           for (let i = 1; i < 20; i++) {
-            const f = (i / 20) * 0.98, px = a[0]! + (b[0]! - a[0]!) * f * 0.5 + (0.5 - a[0]!) * 0.04, py = a[1]! + (b[1]! - a[1]!) * f * 0.5 + (0.5 - a[1]!) * 0.04; // (just inside the quad: the centre line is the quad's edge)
-            expect(water.some((tr) => inTri(px, py, tr)), `seed ${seed} quad ${q}: dry on the river side at ${f.toFixed(2)}`).toBe(true);
+            const f = i / 20, x = vx + (wx - vx) * f * 0.5, z = vz + (wz - vz) * f * 0.5;
+            expect(mouthSd(ch, x, z).sd, `seed ${seed} vertex ${v}: dry on the axis at ${f.toFixed(2)}`).toBeLessThan(0);
+          }
+          for (const q of quads) {
+            const k = [0, 1, 2, 3].find((j) => g.quads[q * 4 + j] === v)!, n = [g.quads[q * 4 + (k + 1) % 4]!, g.quads[q * 4 + (k + 3) % 4]!].find((u) => u !== sea)!;
+            const mx = (vx + P[n * 2]!) / 2, mz = (vz - P[n * 2 + 1]!) / 2;
+            for (const f of [0.5, 0.9]) expect(mouthSd(ch, vx + (mx - vx) * f, vz + (mz - vz) * f).sd, `seed ${seed} vertex ${v}: dry across the river's end at ${f}`).toBeLessThan(0);
+            expect(Math.abs(mouthSd(ch, mx, mz).sd), `the channel's edge is the river's edge at the cut-off`).toBeLessThan(0.15);
           }
         }
         // Sea side: from the channel's start to past the sea vertex, the axis and both sides at 0.8 of the radius are channel or open sea, never dry land.
@@ -125,7 +127,8 @@ describe('river mouths (#38)', () => {
         }
         for (const [k, n] of uses) expect(n, `${st.join()} slot ${slot} edge ${k}`).toBeLessThanOrEqual(2);
       }
-      if (st.includes(3) && st.includes(5)) expect(tris(t, SLOT.WATER).length, st.join()).toBeGreaterThan(0);
+      if (st.includes(3) && st.includes(5) && ![0, 1, 2, 3].some((k) => mouthCorner(st, k))) expect(tris(t, SLOT.WATER).length, st.join()).toBeGreaterThan(0);
+      if ([0, 1, 2, 3].some((k) => mouthCorner(st, k))) expect(tris(t, SLOT.WATER).length + tris(t, SLOT.SAND).length + tris(t, SLOT.MEADOW).length, `${st.join()} a mouth cell builds only the wall's taper`).toBe(0);
     }
   });
 });

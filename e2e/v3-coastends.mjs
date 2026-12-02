@@ -61,6 +61,9 @@ const views = ({ start, end, c, d }, name) => {
     plan: [P(0, 10, 0.02), P(0, 0)],
     bankL: [P(3.4, 0.9, 3.0), P(0.9, 0.0, 1.1)],
     bankR: [P(3.4, 0.9, -3.0), P(0.9, 0.0, -1.1)],
+    tipL: [P(2.0, 0.8, 2.6), P(0.0, 0.0, 1.3)], // the two bank ends where the river's wall ends and the beach starts
+    tipR: [P(2.0, 0.8, -2.6), P(0.0, 0.0, -1.3)],
+    tipTop: [P(0.2, 3.2, -1.2), P(0.2, 0.0, -1.19)],
   };
 };
 const names = Object.keys(scenes).filter((k) => !k.endsWith('Err') && (!only || only === k));

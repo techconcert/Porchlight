@@ -29,13 +29,18 @@ const ARC_N = 12, FILLET = 0.4, WALL_BOT = WATER_Y - 0.03;
 const filletOf = (state: number) => (state === 0 ? 0.7 : FILLET);
 /** The water shade value the river tiles end on at a mouth (the pale tint of open shallows); the sea's channel starts from the river shader at the same value. */
 export const MOUTH_D = 0.5;
-/** How far the banks of a river mouth curve in toward the channel by the edge midpoint (fraction of the half edge): the water is narrower there than the river, so the shore's sand strip rounds the corners of the land beside it. */
-export const MOUTH_TAPER = 0.3;
-const sstep = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+/**
+ * A river corner whose neighbours are the open sea on one side and land on the other: the river's mouth cell (v3 #38). Its ground is plain land that the shore system (render/sea.ts) carves: the channel
+ * (render/mouth.ts) starts on the cell's edge to the land neighbour, where the river tile ends, and the shore plane, the beach, the foam and the seabed are all cut by the one shore distance. The cell builds no ground of its own.
+ */
+export const mouthCorner = (s: States, k: number): boolean => isRiver(s[k]!) && [1, 3].some((j) => isSea(s[(k + j) % 4]!) && !isRiver(s[(k + 4 - j) % 4]!) && !isSea(s[(k + 4 - j) % 4]!));
 const TAPER = 0.45, SWELL = 0.22, ROUND = 0.34;
 /** Bank: a stone wall down to a ledge just above the water, then a darker wet wall to the bed. Ledge height and width (metres, width in half-edge units of the cell). */
 const LEDGE_Z = -0.04, LEDGE_W = 0.05, WATER_N = 6;
 const UP: V3 = [0, 0, 1];
+/** Where a river wall ends at a mouth: its length (half-edge units), how far it curves out under the beach, and its segments. */
+const TAPER_L = 0.55, TAPER_OUT = 0, TAPER_N = 8;
+const sstep = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 /**
  * Water in a ground cell, per corner quadrant (a quadrant is half an edge square; u runs toward the next corner, t toward the previous):
@@ -47,8 +52,9 @@ const UP: V3 = [0, 0, 1];
  */
 export function waterLayer(T: Tris, s: States): void {
   if (!s.some(isRiver)) return;
+  const mouth = [0, 1, 2, 3].some((k) => mouthCorner(s, k));
   for (let k = 0; k < 4; k++) {
-    if (isSea(s[k]!)) continue; // (open sea: the sea and shore planes draw it; the river water ends at the edge midpoint and the sea's mouth channel (render/sea.ts) takes over)
+    if (isSea(s[k]!) || (mouth && !isRiver(s[k]!))) continue; // (open sea, and the whole of a mouth cell: the sea and shore planes draw it, the channel (render/mouth.ts) is water from the cell's edge on)
     const A = P[k]!, Ma = mid(k), Mb = mid((k + 3) % 4);
     const du = [Ma[0] - A[0], Ma[1] - A[1]], dt = [Mb[0] - A[0], Mb[1] - A[1]];
     const pt = (u: number, t: number, z: number): V3 => [A[0] + u * du[0]! + t * dt[0]!, A[1] + u * du[1]! + t * dt[1]!, z];
@@ -82,6 +88,16 @@ export function waterLayer(T: Tris, s: States): void {
       }
     };
     const vec = (u: number, t: number): V3 => [u * du[0]! + t * dt[0]!, u * du[1]! + t * dt[1]!, 0];
+    if (mouthCorner(s, k)) {
+      // The river's stone wall ends where the river tile meets the mouth cell (the cell's edge to the land neighbour, at the water's edge): it runs on a short way, curving away under the beach, its foot rising to the top, so it ends in a soft taper with no cap.
+      // The channel's edge (render/mouth.ts) is the waterline on that same line. m runs toward the sea, n across toward the land neighbour (the bank is at n = 1).
+      const sa = isSea(s[(k + 1) % 4]!), at = (m: number, n: number, z: number) => (sa ? pt(m, n, z) : pt(n, m, z));
+      for (let i = 0; i < TAPER_N; i++) {
+        const m0 = (TAPER_L * i) / TAPER_N, m1 = (TAPER_L * (i + 1)) / TAPER_N, e0 = sstep(0, 1, i / TAPER_N), e1 = sstep(0, 1, (i + 1) / TAPER_N);
+        T.face([at(m0, 1 + TAPER_OUT * e0 * e0, 0), at(m1, 1 + TAPER_OUT * e1 * e1, 0), at(m1, 1 + TAPER_OUT * e1 * e1, WALL_BOT * (1 - 0.97 * e1)), at(m0, 1 + TAPER_OUT * e0 * e0, WALL_BOT * (1 - 0.97 * e0))], SLOT.STONE, sa ? vec(0, -1) : vec(-1, 0), [1.2, 1.2, 0.9 + 0.3 * e1, 0.9 + 0.3 * e0]);
+      }
+      continue;
+    }
     const arcPts = (cu: number, ct: number, r: number, a0: number, a1: number) =>
       Array.from({ length: ARC_N + 1 }, (_, i) => { const a = a0 + ((a1 - a0) * i) / ARC_N; return [cu + r * Math.cos(a), ct + r * Math.sin(a)] as [number, number]; });
     const square = (z: number, slot: number) => T.face([pt(0, 0, z), pt(1, 0, z), pt(1, 1, z), pt(0, 1, z)], slot, UP);
@@ -93,37 +109,6 @@ export function waterLayer(T: Tris, s: States): void {
           T.tri(pt(1, 1, 0), pt(arc[i]![0], arc[i]![1], 0), pt(arc[i + 1]![0], arc[i + 1]![1], 0), SLOT.MEADOW, UP);
         }
         wall(arc, (i) => { const m = vec(-(arc[i]![0] + arc[i + 1]![0]) / 2, -(arc[i]![1] + arc[i + 1]![1]) / 2); return m; }, ([u, t]) => [u * (1 - LEDGE_W), t * (1 - LEDGE_W)]);
-      } else if ((seaA && !rB) || (seaB && !rA)) {
-        // River mouth: the lateral bank (a land neighbour on one side, the open sea ahead) curves in to a narrower channel by the edge midpoint, so the banks round into the beach beyond (the shore plane keeps its sand strip round the corner of the
-        // land's dual cell); the ground between the curved bank and the cell's own boundary is meadow. m runs toward the sea, n across, both 0 to 1.
-        const sa = seaA, bank = (m: number) => 1 - MOUTH_TAPER * sstep(0.3, 1, m), at = (m: number, n: number, z: number) => (sa ? pt(m, n, z) : pt(n, m, z));
-        const quadMN = (p: [number, number][], z: number, slot: number, sh: number[]) => {
-          const ord = (sa ? [0, 1, 2, 3] : [3, 2, 1, 0]).filter((i, j, a) => Math.hypot(p[i]![0] - p[a[(j + 3) % 4]!]![0], p[i]![1] - p[a[(j + 3) % 4]!]![1]) > 1e-9); // (a strip with no width at one end is a triangle)
-          if (ord.length === 3) T.tri(at(p[ord[0]!]![0], p[ord[0]!]![1], z), at(p[ord[1]!]![0], p[ord[1]!]![1], z), at(p[ord[2]!]![0], p[ord[2]!]![1], z), slot, UP, ord.map((i) => sh[i]!));
-          else if (ord.length === 4) T.face(ord.map((i) => at(p[i]![0], p[i]![1], z)), slot, UP, ord.map((i) => sh[i]!));
-        };
-        const endLat = sa ? endB : endA, shade = (m: number, nf: number) => flat(1 - ramp(nf) * fade(m, endLat), toSea(m));
-        for (let i = 0; i < WATER_N; i++) for (let j = 0; j < WATER_N; j++) {
-          const m0 = i / WATER_N, m1 = (i + 1) / WATER_N, f0 = j / WATER_N, f1 = (j + 1) / WATER_N;
-          quadMN([[m0, bank(m0) * f0], [m1, bank(m1) * f0], [m1, bank(m1) * f1], [m0, bank(m0) * f1]], WATER_Y, SLOT.WATER, [shade(m0, f0), shade(m1, f0), shade(m1, f1), shade(m0, f1)]);
-        }
-        // Between the curved bank and the cell's own edge: a rim of sand along the bank (widening with the taper, like the shore's sand strip beyond the cell), then meadow.
-        const NM = 12, ms = Array.from({ length: NM + 1 }, (_, i) => i / NM), rim = (m: number) => bank(m) + (1 - bank(m)) * sstep(0.3, 0.8, m); // (the rim widens to the whole strip by 80 percent of the way to the edge midpoint, so no tapering sliver of meadow reaches the shore plane's own sand strip)
-        for (let i = 0; i < NM; i++) {
-          const a = ms[i]!, b = ms[i + 1]!;
-          if (rim(a) - bank(a) > 1e-6 || rim(b) - bank(b) > 1e-6) quadMN([[a, bank(a)], [b, bank(b)], [b, rim(b)], [a, rim(a)]], 0, SLOT.SAND, [1, 1, 1, 1]);
-          if (1 - rim(a) > 1e-6 || 1 - rim(b) > 1e-6) quadMN([[a, rim(a)], [b, rim(b)], [b, 1], [a, 1]], 0, SLOT.MEADOW, [1, 1, 1, 1]); // (where the bank has not curved in yet the strips have no width)
-        }
-        quadMN([[1, bank(1)], [1.25, bank(1)], [1.25, 1], [1, 1]], 0, SLOT.SAND, [1, 1, 1, 1]); // (the rim runs on past the edge midpoint over the shore plane: the plinth of the all-land quads beside it would otherwise show grass there)
-        const path = ms.map((m) => (sa ? [m, bank(m)] : [bank(m), m]) as [number, number]);
-        const slope = (i: number) => (bank(ms[i + 1]!) - bank(ms[i]!)) / (1 / NM);
-        // Stone wall over the first 7 of 12 steps; from there the bank is one smooth sand slope (no coping, no ledge) that runs flush out of the wall's end into the rim and the beach.
-        const NW = 7, shiftW = (q: [number, number]): [number, number] => (sa ? [q[0], q[1] - LEDGE_W] : [q[0] - LEDGE_W, q[1]]);
-        wall(path.slice(0, NW + 1), (i) => (sa ? vec(slope(i), -1) : vec(-1, slope(i))), shiftW);
-        for (let i = NW; i < NM; i++) {
-          const [u0, t0] = path[i]!, [u1, t1] = path[i + 1]!, f0 = 1 - sstep(0.6, 1, ms[i]!), f1 = 1 - sstep(0.6, 1, ms[i + 1]!), [a0, b0] = sa ? [u0, t0 - LEDGE_W * f0] : [u0 - LEDGE_W * f0, t0], [a1, b1] = sa ? [u1, t1 - LEDGE_W * f1] : [u1 - LEDGE_W * f1, t1]; // (the slope narrows to nothing at the edge midpoint, where the channel's own edge takes over)
-          T.face([pt(u0, t0, 0), pt(u1, t1, 0), pt(a1, b1, WALL_BOT), pt(a0, b0, WALL_BOT)], SLOT.SAND, sa ? vec(slope(i), -1) : vec(-1, slope(i)), [1.15, 1.15, 1.1, 1.1]);
-        }
       } else {
         waterSquare();
         if (!rA) wall([[1, 0], [1, endA]], () => vec(-1, 0), ([u, t]) => [u - LEDGE_W, t]);

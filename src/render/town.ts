@@ -2,6 +2,7 @@ import { BufferGeometry, Color, DataTexture, Float32BufferAttribute, Group, Near
 import type { Grid } from '../grid/grid';
 import { CAUSEWAY, SEA, type Occupancy } from '../grid/occupancy';
 import { buildingTemplate, groundTemplate, SLOT, type Template } from '../modules/build';
+import { mouthCorner } from '../modules/ground';
 import type { PierOpts, PierStair } from '../modules/pier';
 import { groundCode, pickGround, pickModule, type Pick, type States } from '../modules/select';
 import { ownsOutline, stiltTemplate } from '../modules/stilts';
@@ -252,9 +253,10 @@ export class Town {
     const { quads, terrain } = this.grid, { occ } = this, v = [0, 1, 2, 3].map((k) => quads[q * 4 + k]!), edges: [number, number][] = [];
     let mask = 0;
     if (v.some((x) => occ.hasRiver(x)) && v.some((x) => terrain[x] !== LAND)) {
+      const st = this.states(q, 0);
       for (let k = 0; k < 4; k++) {
         const a = v[(k + 1) % 4]!, b = v[(k + 3) % 4]!;
-        if (occ.hasRiver(v[k]!) || (occ.hasRiver(a) && occ.hasRiver(b) && occ.ground(v[k]!) !== SEA)) mask |= 1 << k;
+        if (mouthCorner(st, k)) { /* a mouth cell is plain land: the shore plane draws it and the channel carves it */ } else if (occ.hasRiver(v[k]!) || (occ.hasRiver(a) && occ.hasRiver(b) && occ.ground(v[k]!) !== SEA)) mask |= 1 << k;
         if (occ.hasRiver(v[k]!)) for (const n of [a, b]) if (occ.ground(n) === SEA) edges.push([v[k]!, n]);
       }
     }
