@@ -116,6 +116,11 @@ export function createSea(scene: Scene, initial: Grid, discRadius: number, bedMa
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         #include <fog_fragment>
+        #ifdef USE_FOG
+        // Grazing haze: seen from near the surface the whole fogged band is a few pixels under the horizon, so the saturated sea would end in a hard line against the sky (worst at dusk and night). Towards the horizon the sea takes the fog (horizon) colour by view elevation, so it melts into the sky at any camera height and time; from a high camera it is zero.
+        float elev = (cameraPosition.y - ${SEA_Y.toFixed(3)}) / length(cameraPosition - vec3(p.x, ${SEA_Y.toFixed(3)}, p.y));
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, pow(1.0 - smoothstep(0.0, 0.07, elev), 2.0));
+        #endif
       }`,
   });
   // Foam rings at the posts: a flat disc whose fragment shader draws a soft ring that breathes slowly, at the sea surface, over the water and under the fog.

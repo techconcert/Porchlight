@@ -37,8 +37,8 @@ const LOOP_MARGIN = 4;
 /** The sea's mist reaches this high: full below MIST_LO, gone by MIST_HI (world y). */
 const MIST_LO = 1, MIST_HI = 9;
 const TAU = Math.PI * 2;
-const sstep = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const mulberry = (a: number) => () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+export const sstep = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+export const mulberry = (a: number) => () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const h2 = (ix: number, iy: number, s: number) => { let h = Math.imul(ix, 374761393) ^ Math.imul(iy, 668265263) ^ Math.imul(s, 2147483647); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 const vnoise = (x: number, y: number, s: number) => {
   const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
@@ -157,7 +157,7 @@ const c1 = new Color(), c2 = new Color();
 const UPV = new Vector3(0, 1, 0);
 
 /** A non-indexed part with a normal and one flat colour or a colour per vertex, transformed by `m`. */
-function bake(g: BufferGeometry, colour: number | ((x: number, y: number, z: number) => Color), m?: Matrix4): BufferGeometry {
+export function bake(g: BufferGeometry, colour: number | ((x: number, y: number, z: number) => Color), m?: Matrix4): BufferGeometry {
   const out = g.index ? g.toNonIndexed() : g;
   if (out !== g) g.dispose();
   if (m) out.applyMatrix4(m);
@@ -170,10 +170,10 @@ function bake(g: BufferGeometry, colour: number | ((x: number, y: number, z: num
   out.setAttribute('color', new Float32BufferAttribute(col, 3));
   return out;
 }
-const tf = (x: number, y: number, z: number, yaw = 0, sx = 1, sy = 1, sz = 1) => new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromAxisAngle(UPV, yaw), new Vector3(sx, sy, sz));
+export const tf = (x: number, y: number, z: number, yaw = 0, sx = 1, sy = 1, sz = 1) => new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromAxisAngle(UPV, yaw), new Vector3(sx, sy, sz));
 /** Rounded box: one bevel segment (108 triangles) for small parts, two (300) where the form is seen (walls, roofs). */
 const rbox = (w: number, h: number, d: number, r: number, seg = 1) => new RoundedBoxGeometry(w, h, d, seg, Math.min(r, w / 2.05, h / 2.05, d / 2.05));
-const ball = (r = 1) => new SphereGeometry(r, 7, 5);
+export const ball = (r = 1) => new SphereGeometry(r, 7, 5);
 
 /** Surface of revolution (rings from the profile [radius, y, colour], `seg` around), smooth normals, wound outward. */
 function lathe(profile: [number, number, Color][], seg: number): BufferGeometry {
