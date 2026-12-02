@@ -1,4 +1,4 @@
-// Shared browser fixtures for the rollout scripts (e2e/rollout-*.mjs): launch, camera helpers, dense town, river town.
+// Shared browser fixtures for the e2e scripts: launch, camera helpers, dense town, river town.
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
 
