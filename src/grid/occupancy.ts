@@ -36,7 +36,7 @@ export class Occupancy {
   private readonly gap_: Uint16Array;
   /** Wall colour family chosen by the player for the floor at (level * V + vertex): an index into WALL_FAMILIES, or -1 for the district palette (auto). */
   private readonly paint_: Int8Array;
-  /** 1 where the vertex shares a quad with a vertex that is not land (a coastal vertex: no river there until v3 #38 adds river mouths). */
+  /** 1 where the vertex shares a quad with a vertex that is not land (a coastal vertex: a river may reach it only as a river mouth, see `mouthSea`). */
   private readonly coastal_: Uint8Array;
   /** 1 where the vertex is the only land corner of some quad (the end of a spit): left as a rounded meadow tip, nothing is built on it. */
   private readonly tip_: Uint8Array;
@@ -84,7 +84,47 @@ export class Occupancy {
   }
   /** Can a house stack stand here: land, or the shallows. */
   private houseSite(v: number): boolean {
-    return (this.buildable(v) || (this.shallow(v) && !this.road_[v])) && !this.pier_[v]; // (a causeway takes no house: demolish the road first)
+    return (this.buildable(v) || (this.shallow(v) && !this.road_[v] && !this.riverNear(v))) && !this.pier_[v]; // (a causeway takes no house: demolish the road first)
+  }
+  /** Does a quad of v hold a river vertex? Nothing is built over the water beside a river mouth (the mouth's cells draw the open sea there). */
+  private riverNear(v: number): boolean {
+    return this.grid.vertexQuads[v]!.some((q) => [0, 1, 2, 3].some((k) => this.river_[this.grid.quads[q * 4 + k]!] === 1));
+  }
+  /** The grid-edge neighbours of v that are not land. */
+  private wetNeighbours(v: number): number[] {
+    const out: number[] = [], { quads, terrain } = this.grid;
+    for (const q of this.grid.vertexQuads[v]!) {
+      const k = [0, 1, 2, 3].find((c) => quads[q * 4 + c] === v)!;
+      for (const d of [1, 3]) { const n = quads[q * 4 + (k + d) % 4]!; if (terrain[n] !== LAND && !out.includes(n)) out.push(n); }
+    }
+    return out;
+  }
+  private built(v: number): boolean {
+    return this.floors_[v]! > 0 || this.road_[v] === 1 || this.pier_[v] === 1;
+  }
+  /**
+   * The sea vertex a river at land vertex v opens into, or -1 when v cannot be a river mouth (v #38). A mouth is a land vertex with exactly one non-land edge neighbour w, every quad of v either holding w or all land
+   * (a straight stretch of shore, not a neck or a corner), and nothing built on the water vertices of those quads, so the cells there draw open sea beside the river.
+   */
+  mouthSea(v: number): number {
+    if (!this.buildable(v)) return -1;
+    const wet = this.wetNeighbours(v);
+    if (wet.length !== 1 || this.grid.boundary[wet[0]!]) return -1;
+    const w = wet[0]!, { quads, terrain } = this.grid;
+    for (const q of this.grid.vertexQuads[v]!) {
+      const water = [0, 1, 2, 3].map((k) => quads[q * 4 + k]!).filter((c) => terrain[c] !== LAND);
+      if (water.length && !water.includes(w)) return -1;
+      if (water.some((c) => this.built(c))) return -1;
+    }
+    return w;
+  }
+  /** A river vertex that opens into the sea: no bridge over the last stretch of the mouth (the deck would face open sea). */
+  private atMouth(v: number): boolean {
+    return this.river_[v] === 1 && this.coastal_[v] === 1;
+  }
+  /** May a river be added at v: land that is not on the coast, or a river mouth. */
+  private riverSite(v: number): boolean {
+    return this.buildable(v) && (!this.coastal_[v] || this.mouthSea(v) >= 0);
   }
   /** Is v a pier vertex? */
   hasPier(v: number): boolean {
@@ -103,7 +143,7 @@ export class Occupancy {
    * Nothing else may stand there.
    */
   private pierSite(v: number): boolean {
-    return !this.pier_[v] && this.floors_[v] === 0 && !this.road_[v] && !this.river_[v] && this.shoreSite(v);
+    return !this.pier_[v] && this.floors_[v] === 0 && !this.road_[v] && !this.river_[v] && this.shoreSite(v) && !this.riverNear(v);
   }
   /** A wet vertex, or the one dry sandy vertex beside the water (the shore joint): where a pier or a causeway may stand. */
   private shoreSite(v: number): boolean {
@@ -111,7 +151,7 @@ export class Occupancy {
   }
   /** A causeway (v3 #37) goes where a pier could, and only where the seabed itself is high: at most ROAD_DEPTH under the sea. Nothing else may stand there. */
   private causewaySite(v: number): boolean {
-    return !this.pier_[v] && this.floors_[v] === 0 && !this.road_[v] && !this.river_[v] && this.grid.bed[v]! >= SEA_Y - ROAD_DEPTH && this.shoreSite(v);
+    return !this.pier_[v] && this.floors_[v] === 0 && !this.road_[v] && !this.river_[v] && this.grid.bed[v]! >= SEA_Y - ROAD_DEPTH && this.shoreSite(v) && !this.riverNear(v);
   }
   /** Is v a road over the shallows? */
   isCauseway(v: number): boolean {
@@ -219,8 +259,8 @@ export class Occupancy {
     if (kind === 'road' && !this.buildable(v)) return this.causewaySite(v);
     if (kind === 'house') return this.houseSite(v) && !this.river_[v] && this.floors_[v]! < this.maxFloors;
     if (!this.buildable(v)) return false;
-    if (kind === 'road') return this.floors_[v] === 0 && !this.road_[v] && !this.pier_[v];
-    return this.floors_[v] === 0 && !this.river_[v] && !this.coastal_[v] && !this.pier_[v];
+    if (kind === 'road') return this.floors_[v] === 0 && !this.road_[v] && !this.pier_[v] && !this.atMouth(v);
+    return this.floors_[v] === 0 && !this.river_[v] && this.riverSite(v) && !this.pier_[v];
   }
 
   addRoad(v: number): boolean {
@@ -229,7 +269,7 @@ export class Occupancy {
       this.mark(v);
       return true;
     }
-    if (!this.buildable(v) || this.floors_[v]! > 0 || this.road_[v] || this.pier_[v]) return false;
+    if (!this.buildable(v) || this.floors_[v]! > 0 || this.road_[v] || this.pier_[v] || this.atMouth(v)) return false;
     this.road_[v] = 1;
     this.mark(v);
     return true;
@@ -237,7 +277,7 @@ export class Occupancy {
 
   /** Water on an empty or road vertex (a road becomes a bridge). Never under a house. */
   addRiver(v: number): boolean {
-    if (!this.buildable(v) || this.coastal_[v] || this.floors_[v]! > 0 || this.river_[v] || this.pier_[v]) return false;
+    if (!this.riverSite(v) || this.floors_[v]! > 0 || this.river_[v] || this.pier_[v]) return false;
     this.river_[v] = 1;
     this.mark(v);
     return true;

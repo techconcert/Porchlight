@@ -216,6 +216,8 @@ export const SLOT = {
   DARK: 32,
   /** Light weathered deck planks of a pier and the steps down to it. */
   PLANK: 33,
+  /** Dry beach sand (the rim of a river mouth where its banks round into the beach). */
+  SAND: 34,
 } as const;
 
 /** Canonical cell corners (counter-clockwise), cell centre, and edge midpoints. */

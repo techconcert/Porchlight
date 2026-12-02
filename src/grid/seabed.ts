@@ -39,6 +39,8 @@ export function bedAt(s: number): number {
   const frac = smin(Math.max(0, (s - 0.3) / (SHALLOW_REACH - 0.3)), 1, SHELF_EASE);
   return LAND_BED - BEACH_DROP * sstep(0, BEACH_W, s) - shelf * frac - DEEP_DROP * sstep(SHALLOW_REACH, SHALLOW_REACH + DEEP_REACH, s);
 }
+/** Signed distance at which the beach meets the sea (the bed reaches sea level). */
+export const WATERLINE = (() => { let lo = 0, hi = 3; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (bedAt(m) > SEA_Y) lo = m; else hi = m; } return (lo + hi) / 2; })();
 /** Depth of the water over the bed (negative on dry land). */
 export const depthAt = (s: number) => SEA_Y - bedAt(s);
 

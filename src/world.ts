@@ -15,6 +15,8 @@ export function createWorld(scene: Scene, seed: number, hour: number, first?: Gr
   const occ = new Occupancy(grid, MAX_FLOORS);
   const town = new Town(grid, occ, scene);
   town.onHole = setHole ?? null;
+  const sea = scene.userData.sea as { setMouth(q: number, mask: number, edges: [number, number][]): void } | undefined; // (the scene's sea, see render/scene.ts: river mouths open channels in it)
+  if (sea) town.onMouth = (q, mask, edges) => sea.setMouth(q, mask, edges);
   const data = new TownData(grid, occ, town);
   const traffic = new Traffic(data);
   const peds = new Pedestrians(data, grid.vertexCount * MAX_FLOORS, traffic);

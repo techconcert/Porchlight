@@ -1,6 +1,6 @@
 import { BufferGeometry, Color, DataTexture, Float32BufferAttribute, Group, NearestFilter, RedFormat, Mesh, MeshBasicMaterial, MeshLambertMaterial, DoubleSide, Vector4, type Scene } from 'three';
 import type { Grid } from '../grid/grid';
-import { SEA, type Occupancy } from '../grid/occupancy';
+import { CAUSEWAY, SEA, type Occupancy } from '../grid/occupancy';
 import { buildingTemplate, groundTemplate, SLOT, type Template } from '../modules/build';
 import type { PierOpts, PierStair } from '../modules/pier';
 import { groundCode, pickGround, pickModule, type Pick, type States } from '../modules/select';
@@ -28,7 +28,7 @@ const rgb = (hex: number) => new Color(hex).toArray() as [number, number, number
 const FIXED: Record<number, [number, number, number]> = {
   [SLOT.TRIM]: rgb(PALETTE.trim), [SLOT.GLASS]: rgb(PALETTE.glass), [SLOT.SHOPGLASS]: rgb(PALETTE.glass), [SLOT.AWNING]: rgb(PALETTE.awning), [SLOT.DOOR]: rgb(PALETTE.door),
   [SLOT.SHUTTER]: rgb(PALETTE.shutter), [SLOT.TIMBER]: rgb(PALETTE.timber), [SLOT.IRON]: rgb(PALETTE.iron), [SLOT.STEP]: rgb(PALETTE.stone), [SLOT.STONE]: rgb(PALETTE.stone), [SLOT.CHIMNEY]: rgb(PALETTE.chimney), [SLOT.ROAD]: rgb(PALETTE.road),
-  [SLOT.GARAGE]: rgb(PALETTE.garage), [SLOT.RIB]: rgb(PALETTE.rib), [SLOT.SIDEWALK]: rgb(PALETTE.sidewalk), [SLOT.CURB]: rgb(PALETTE.curb), [SLOT.LINE]: rgb(PALETTE.line), [SLOT.WATER]: rgb(PALETTE.water), [SLOT.LEAF]: rgb(PALETTE.leaf), [SLOT.RAIL]: rgb(PALETTE.iron), [SLOT.BLOOM]: rgb(0xf08aa8), [SLOT.LAMP]: rgb(0xffcf80), [SLOT.DARK]: rgb(PALETTE.beam), [SLOT.PLANK]: rgb(PALETTE.plank),
+  [SLOT.GARAGE]: rgb(PALETTE.garage), [SLOT.RIB]: rgb(PALETTE.rib), [SLOT.SIDEWALK]: rgb(PALETTE.sidewalk), [SLOT.CURB]: rgb(PALETTE.curb), [SLOT.LINE]: rgb(PALETTE.line), [SLOT.WATER]: rgb(PALETTE.water), [SLOT.LEAF]: rgb(PALETTE.leaf), [SLOT.RAIL]: rgb(PALETTE.iron), [SLOT.BLOOM]: rgb(0xf08aa8), [SLOT.LAMP]: rgb(0xffcf80), [SLOT.DARK]: rgb(PALETTE.beam), [SLOT.PLANK]: rgb(PALETTE.plank), [SLOT.SAND]: rgb(0xf1dcaa),
 };
 
 const tmp = new Color();
@@ -138,6 +138,12 @@ export class Town {
   private qPos = new Float32Array(0);
   private qHalf = new Float32Array(0);
   private qDirty = new Set<number>();
+  /** Land vertices with a non-land vertex in one of their quads: where a road can end at the coast (v3 #38). */
+  private coastLand: number[] = [];
+  /** Sea vertex -> the dead-end land road vertex whose quay head it carries (the ground cells there are drawn as a causeway end, see `refreshEnds`). */
+  private quayOf = new Map<number, number>();
+  /** Dead-end land road vertices at the coast with a turning head. */
+  private headAt = new Set<number>();
   /** Quads of an edit: their mid build is made in the frame after the click, whatever the budget. */
   private syncQ = new Set<number>();
   private qGround: (QGeo | undefined)[] = [];
@@ -212,6 +218,7 @@ export class Town {
     this.unit = new Int32Array(grid.vertexCount * occ.maxFloors).fill(-1);
     this.comp = new Int32Array(grid.vertexCount).fill(-1);
     this.initTiers();
+    for (let v = 0; v < grid.vertexCount; v++) if (grid.terrain[v] === LAND && grid.vertexQuads[v]!.some((q) => [0, 1, 2, 3].some((k) => grid.terrain[grid.quads[q * 4 + k]!] !== LAND))) this.coastLand.push(v);
     // The scene cuts the plinth out under every quad with a water vertex and the terrain mesh (render/sea.ts) is the meadow there; the town reports those holes from its first build, not only after an edit nearby.
     for (let q = 0; q < grid.quadCount; q++) if ([0, 1, 2, 3].some((k) => grid.terrain[grid.quads[q * 4 + k]!] !== LAND)) this.qDirty.add(q);
   }
@@ -228,6 +235,24 @@ export class Town {
 
   /** Called per quad when a chunk is rebuilt: true while the quad's ground cell holds water, so the scene can cut the plinth out under it. */
   onHole: ((q: number, on: boolean) => void) | null = null;
+  /**
+   * Called with the ground cell of every quad that is rebuilt: `mask` has bit k set for the corners whose quadrant holds river water (the shore plane is cut out there), `edges` the river mouths in the quad
+   * (river vertex, sea vertex): the sea opens a channel for each (render/sea.ts). Both are empty for a quad with no river beside the sea.
+   */
+  onMouth: ((q: number, mask: number, edges: [number, number][]) => void) | null = null;
+  /** River water corners and mouth edges of quad q (see `onMouth`). */
+  mouthInfo(q: number): { mask: number; edges: [number, number][] } {
+    const { quads, terrain } = this.grid, { occ } = this, v = [0, 1, 2, 3].map((k) => quads[q * 4 + k]!), edges: [number, number][] = [];
+    let mask = 0;
+    if (v.some((x) => occ.hasRiver(x)) && v.some((x) => terrain[x] !== LAND)) {
+      for (let k = 0; k < 4; k++) {
+        const a = v[(k + 1) % 4]!, b = v[(k + 3) % 4]!;
+        if (occ.hasRiver(v[k]!) || (occ.hasRiver(a) && occ.hasRiver(b) && occ.ground(v[k]!) !== SEA)) mask |= 1 << k;
+        if (occ.hasRiver(v[k]!)) for (const n of [a, b]) if (occ.ground(n) === SEA) edges.push([v[k]!, n]);
+      }
+    }
+    return { mask, edges };
+  }
 
   /** Window light levels 0..1 for homes and workplaces (each window switches on at its own level). */
   setNight(home: number, shop: number): void {
@@ -246,12 +271,46 @@ export class Town {
   }
 
   /**
+   * Road ends at the coast (v3 #38): a land road that stops at the shore (a dead end, or a lone road vertex, beside no pier) gets an end piece, chosen by the vertex hash: a turning head (a paved roundel in the
+   * end of the road), or, when the sea vertex ahead of it could carry a causeway, a short stone quay head: that sea vertex is drawn as the rounded end of a causeway (the existing road, kerb, embankment and foam of #37)
+   * though occupancy holds nothing there (nothing walks or drives out on it; a pier, a house or a real causeway on that vertex replaces it). Marks the quads of whatever changed dirty.
+   */
+  private refreshEnds(): void {
+    const { occ, grid } = this, P = grid.positions, quay = new Map<number, number>(), head = new Set<number>();
+    for (const v of this.coastLand) {
+      if (!occ.isLandRoad(v)) continue;
+      const nb = this.vertexNeighbors[v]!, roads = nb.filter((n) => occ.hasRoad(n));
+      if (roads.length > 1 || nb.some((n) => occ.hasPier(n))) continue;
+      const ux = roads.length ? P[v * 2]! - P[roads[0]! * 2]! : 0, uy = roads.length ? P[v * 2 + 1]! - P[roads[0]! * 2 + 1]! : 0, ul = Math.hypot(ux, uy) || 1;
+      let w = -1, best = roads.length ? 0.5 : -2;
+      for (const n of nb) {
+        if (grid.terrain[n] === LAND || quay.has(n) || !occ.canAdd(n, 'road') || this.vertexNeighbors[n]!.some((m) => m !== v && (occ.hasPier(m) || occ.hasRoad(m) || (grid.terrain[m] !== LAND && occ.ground(m) !== SEA)))) continue;
+        const dx = P[n * 2]! - P[v * 2]!, dy = P[n * 2 + 1]! - P[v * 2 + 1]!, d = (dx * ux + dy * uy) / (ul * (Math.hypot(dx, dy) || 1));
+        if (d > best) { best = d; w = n; }
+      }
+      if (w >= 0 && hash(v, 83) % 2 === 0) quay.set(w, v); else head.add(v);
+    }
+    const dirty = (v: number) => { for (const q of grid.vertexQuads[v]!) this.markDirty(q); };
+    for (const [w, v] of quay) if (this.quayOf.get(w) !== v) { dirty(w); dirty(v); }
+    for (const [w, v] of this.quayOf) if (quay.get(w) !== v) { dirty(w); dirty(v); }
+    for (const v of head) if (!this.headAt.has(v)) dirty(v);
+    for (const v of this.headAt) if (!head.has(v)) dirty(v);
+    this.quayOf = quay; this.headAt = head;
+  }
+
+  /** The end pieces of the roads at the coast (tests and the browser scripts): [sea vertex, road vertex] of every quay head, and the road vertices with a turning head. */
+  endPieces(): { quay: [number, number][]; head: number[] } {
+    return { quay: [...this.quayOf], head: [...this.headAt] };
+  }
+
+  /**
    * Recompute buildings and, per building, its one chimney (the roof corner with the lowest hash).
    * Cells whose building colour, workplace look, chimney or door changed are marked dirty.
    */
   private refreshBuildings(): void {
     const { grid, occ } = this;
     const V = grid.vertexCount;
+    this.refreshEnds();
     this.roofs_.reset();
     const { buildings, id: comp, unit } = deriveBuildings(grid, occ, this.vertexNeighbors);
     // Roofs, chimneys and colour stay per connected block of vertices; kind and doors are per unit (see town/buildings.ts).
@@ -428,7 +487,7 @@ export class Town {
   /** Corner states of a slot (0 = ground slot, n = building level n-1). */
   private states(q: number, slot: number): States {
     const v = (k: number) => this.grid.quads[q * 4 + k]!;
-    const s = (k: number) => (slot === 0 ? this.occ.ground(v(k)) : this.occ.corner(v(k), slot - 1));
+    const s = (k: number) => (slot === 0 ? (this.quayOf.has(v(k)) ? CAUSEWAY : this.occ.ground(v(k))) : this.occ.corner(v(k), slot - 1));
     return [s(0), s(1), s(2), s(3)];
   }
 
@@ -466,7 +525,8 @@ export class Town {
       pier = { edges, ends, endVar, seed: hash(q, 5) % 16, lod: tier === 2, stairs };
       pk = `:p${edges}.${ends}.${endVar}.${pier.seed}.${tier === 2 ? 1 : 0}.${stairs.map((s) => s.arm * 4 + s.owner).join(',')}`;
     }
-    return { key: `g${pick.kind}:${lines}:${apron}${pk}`, make: () => groundTemplate(pick.canon, lines, apron, pier) };
+    const head = vid.reduce((m, v, k) => m | (this.headAt.has(v) ? 1 << k : 0), 0);
+    return { key: `g${pick.kind}:${lines}:${apron}${pk}${head ? ':h' + head : ''}`, make: () => groundTemplate(pick.canon, lines, apron, pier, head) };
   }
 
   /** Append the geometry of one cell. Returns false if the cell is empty. */
@@ -821,6 +881,7 @@ export class Town {
   private buildQuad(q: number, tier: number, ground = false): QGeo {
     const g = newGeo();
     let maxH = 0, any = false;
+    if (ground && this.onMouth) { const m = this.mouthInfo(q); this.onMouth(q, m.mask, m.edges); }
     if (ground) this.onHole?.(q, !this.excluded.has(q * this.slots) && [0, 1, 2, 3].some((k) => this.occ.hasRiver(this.grid.quads[q * 4 + k]!) || this.grid.terrain[this.grid.quads[q * 4 + k]!] !== LAND)); // water cells and coast cells draw their own ground
     for (let k = 0; k < 4; k++) {
       const v = this.grid.quads[q * 4 + k]!;

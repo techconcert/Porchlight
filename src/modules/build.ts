@@ -165,6 +165,8 @@ function voussoir(T: Tris, base: (t: number, z: number) => V3, front: (t: number
 }
 
 const ARC_N = 12; // segments in a rounded curb quarter circle
+/** Radius of the paved roundel in the turning head at a road end on the coast, and the width of the painted ring at its edge (quadrant units). */
+const HEAD_R = 0.5, HEAD_LINE = 0.045;
 /** bridge pier: half width of the stone pier between two arches, as a fraction of the half edge (0.095 m). */
 const PIER = 0.1;
 /** bridge arches: voussoir ring width (metres), its offset proud of the fascia (cell units), and segments of a corner arch. */
@@ -202,7 +204,7 @@ const APRON: [number, number] = [1 - 2 * (0.25 + cw(GARAGE_W) / 2) - 0.03, 1 - 2
  * `lines` bit i marks canonical edge i (corner i to i+1) as carrying a dashed centre line.
  * `apron` bit i: a garage door on arm i, so the sidewalk strip beside it dips to the asphalt (a dropped curb).
  */
-export function groundTemplate(states: States, lines = 0, apron = 0, pier?: PierOpts): Template {
+export function groundTemplate(states: States, lines = 0, apron = 0, pier?: PierOpts, head = 0): Template {
   const T = new Tris();
   const foam: { x: number; y: number; ox: number; oy: number }[][] = [];
   // A stilt house in the shallows (state 6) is a house to the paving beside it: same sidewalk, same rounded outline. Its own foundation is the building layer's (modules/stilts.ts).
@@ -225,6 +227,14 @@ export function groundTemplate(states: States, lines = 0, apron = 0, pier?: Pier
     const dS: V3 = [Math.sign(Ma[0] - A[0]), Math.sign(Ma[1] - A[1]), 0], dT: V3 = [Math.sign(Mb[0] - A[0]), Math.sign(Mb[1] - A[1]), 0];
     const neg = (v: V3): V3 => [-v[0], -v[1], -v[2]];
 
+    // Turning head (v3 #38): the end of a road at the coast has a paved roundel (a quarter of it in each quadrant of the end vertex), flush with the road, with a painted ring at its edge.
+    if (((head >> k) & 1) && !bridge && !cause) {
+      const ang = (i: number) => (Math.PI / 2) * (i / ARC_N), ring = (r: number, i: number, z: number) => pt(r * Math.cos(ang(i)), r * Math.sin(ang(i)), z);
+      for (let i = 0; i < ARC_N; i++) {
+        T.tri(pt(0, 0, ROAD_Z + 0.004), ring(HEAD_R, i, ROAD_Z + 0.004), ring(HEAD_R, i + 1, ROAD_Z + 0.004), SLOT.SIDEWALK, UP);
+        T.face([ring(HEAD_R, i, ROAD_Z + 0.008), ring(HEAD_R, i + 1, ROAD_Z + 0.008), ring(HEAD_R + HEAD_LINE, i + 1, ROAD_Z + 0.008), ring(HEAD_R + HEAD_LINE, i, ROAD_Z + 0.008)], SLOT.LINE, UP);
+      }
+    }
     const nA = s[(k + 1) % 4]!, nB = s[(k + 3) % 4]!, nD = s[(k + 2) % 4]!;
     const sw1 = (n: number) => n === 1 || n === 7; // (a pier beside a road: its sidewalk is the one beside a house, flush with the deck)
     // A strip on a causeway edge is a sidewalk whatever lies beside it, and so is the strip of a land road on an edge that leads to a causeway: the paving is flush where they meet.

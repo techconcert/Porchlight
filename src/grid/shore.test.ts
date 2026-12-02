@@ -111,7 +111,7 @@ describe('terrain classes and seabed (v3 #34)', () => {
 });
 
 describe('occupancy rules on the coast (v3 #34)', () => {
-  it('rivers are land only, roads reach the shallows only as causeways (#37), houses may also stand in the shallows (#35), nothing in deep water or on the boundary; canAdd agrees with the adds; no river beside the sea', () => {
+  it('rivers are land only, roads reach the shallows only as causeways (#37), houses may also stand in the shallows (#35), nothing in deep water or on the boundary; canAdd agrees with the adds; no river beside the sea except as a river mouth (#38)', () => {
     for (const seed of [1, 2, 3]) {
       const g = grid(seed), nbrs = vertexNeighbors(g), o = new Occupancy(g, 3);
       for (let v = 0; v < g.vertexCount; v++) {
@@ -121,7 +121,7 @@ describe('occupancy rules on the coast (v3 #34)', () => {
           if (g.terrain[v] === DEEP || g.boundary[v]) expect(did).toBe(false);
           if (g.terrain[v] !== LAND && kind === 'river') expect(did).toBe(false);
           if (g.terrain[v] !== LAND && kind === 'road' && did) expect(o.isCauseway(v)).toBe(true);
-          if (kind === 'river' && did) expect(nbrs[v]!.every((n) => g.terrain[n] === LAND)).toBe(true);
+          if (kind === 'river' && did) expect(nbrs[v]!.every((n) => g.terrain[n] === LAND) || o.mouthSea(v) >= 0, `river beside the sea at v${v} that is no mouth`).toBe(true);
           if (did) o.removeTop(v);
         }
       }

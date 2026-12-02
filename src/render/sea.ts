@@ -1,9 +1,10 @@
 import {
-  BufferGeometry, CircleGeometry, Color, DoubleSide, DataTexture, Float32BufferAttribute, InstancedMesh, LinearFilter, Matrix4, Mesh, MeshLambertMaterial, NearestFilter, PlaneGeometry, RGBAFormat, Scene, ShaderMaterial, UniformsLib, UniformsUtils, UnsignedByteType,
+  BufferGeometry, CircleGeometry, Color, DoubleSide, DataTexture, Float32BufferAttribute, InstancedMesh, LinearFilter, Matrix4, Mesh, MeshLambertMaterial, NearestFilter, PlaneGeometry, RGBAFormat, Scene, ShaderMaterial, UniformsLib, UniformsUtils, UnsignedByteType, Vector3, Vector4,
 } from 'three';
 import type { Grid } from '../grid/grid';
 import { BUILD_DEPTH, GROUND, SEA_Y } from '../config';
-import { bedAt } from '../grid/seabed';
+import { WATERLINE } from '../grid/seabed';
+import { MOUTH_BACK, mouthChannel } from './mouth';
 
 /**
  * The sea, the beach and the seabed (docs/specs/v3-infinity-island.md 6 and 7): global pieces, three draw calls.
@@ -20,10 +21,38 @@ import { bedAt } from '../grid/seabed';
 export const SEA_TEXTURE = 512;
 /** Day colours of the sea (proposal, docs/design-guidelines.md "v3: sea and coast"): shallows (the buildable band), clear mid, deep limit. */
 export const SEA_COLOURS = { shallow: 0x68ddd0, mid: 0x3fb4cf, deep: 0x1c5fae, day: 0x66bfd0 };
-const SAND = new Color(0xf1dcaa), WET = new Color(0xcfb888), BED = new Color(0xe9dcb2);
+const SAND = new Color(0xf1dcaa), WET = new Color(0xcfb888), BED = new Color(0xe9dcb2), GRASS = new Color(GROUND.grass);
 const DEPTH_MIN = -1, DEPTH_RANGE = 7, S_MIN = -3, S_RANGE = 10;
-/** Signed distance at which the beach meets the sea (the bed reaches sea level). */
-const WATERLINE = (() => { let lo = 0, hi = 3; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (bedAt(m) > SEA_Y) lo = m; else hi = m; } return (lo + hi) / 2; })();
+
+/**
+ * River mouths (v3 #38): a river that reaches the coast opens a channel in the shore and the sea. Each mouth is a rounded trapezoid (a capsule whose radius grows seaward) that starts at the edge midpoint where the
+ * river's own water ends and runs out past the waterline; inside it the shore plane is discarded and the sea is drawn over what the land field calls dry, so the water is continuous from the river to the open sea at one level
+ * (SEA_Y = WATER_Y) with no grass, sand or gap across it. Its edge is a smooth distance contour, so the sand strip and the foam round into the banks. The river's colour fades into the shallow tint over the first stretch.
+ */
+export const MOUTH_MAX = 16;
+const MOUTH_GLSL = `
+  // Smooth maximum (never below max(a, b)): the water of a mouth and the sea run into each other with a fillet where the channel edge meets the coast.
+  float smax(float a, float b, float k) { float h = max(k - abs(a - b), 0.0) / k; return max(a, b) + h * h * k * 0.25; }
+  #define MOUTH_MAX ${MOUTH_MAX}
+  uniform int uMouthN; uniform vec4 uMouthA[MOUTH_MAX]; uniform vec3 uMouthR[MOUTH_MAX];
+  // x: signed distance to the nearest mouth channel (negative inside), y: distance along it from the edge where the river ends, z: the same distance without the cut at the river end (for the depth across the channel).
+  vec3 mouth(vec2 p) {
+    float best = 1000.0, al = 0.0, cap = 1000.0;
+    for (int i = 0; i < MOUTH_MAX; i++) {
+      if (i >= uMouthN) break;
+      vec2 a = uMouthA[i].xy, ba = uMouthA[i].zw - a, dir = normalize(ba), pa = p - a;
+      float L = length(ba), h = clamp(dot(pa, dir) / L, 0.0, 1.0), r = mix(uMouthR[i].x, uMouthR[i].y, smoothstep(uMouthR[i].z, 1.0, h));
+      float c = length(pa - dir * (h * L)) - r, d = max(c, ${MOUTH_BACK.toFixed(1)} - dot(pa, dir));
+      if (d < best) { best = d; al = dot(pa, dir) - ${MOUTH_BACK.toFixed(1)}; cap = c; }
+    }
+    return vec3(best, al, cap);
+  }`;
+/** The river's colour where it leaves the land (riverTint of render/town.ts at the mouth's depth value, without the surface effects), for the sea channel to start from. */
+function freshColour(w: Color, out: Color): Color {
+  const lum = (r: number, g: number, b: number) => r * 0.3 + g * 0.59 + b * 0.11, d = 0.3, k = (() => { const t = Math.min(1, Math.max(0, (d - 0.05) / 0.85)); return t * t * (3 - 2 * t); })();
+  const r = w.r * (1.1 + (0.62 - 1.1) * k), g = w.g * (1.08 + (0.74 - 1.08) * k), b = w.b * (1.0 + (0.86 - 1.0) * k), l = lum(r, g, b);
+  return out.setRGB((l + (r - l) * 0.62) * 0.97, (l + (g - l) * 0.62) * 1.0, (l + (b - l) * 0.62) * 1.05);
+}
 
 const sstep = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** Seabed mesh: polar rings around the origin, x = grid x, z = -grid y. */
@@ -40,7 +69,7 @@ function seabedGeometry(grid: Grid): BufferGeometry {
       const a = (i / SEG) * Math.PI * 2, r = radii[k]!, x = Math.cos(a) * r, z = Math.sin(a) * r, s = grid.seabed.dist(x, -z), y = Math.min(grid.seabed.height(x, -z), SEA_Y - 0.02); // (always under the sea: the dry beach is the shore plane's, so no coarse facet of this mesh can show on the waterline)
       pos.push(x, y, z);
       // Wet sand at the waterline, clean seabed under the water.
-      c.copy(WET).lerp(BED, sstep(0.3, 1.8, s));
+      c.copy(WET).lerp(BED, sstep(0.3, 1.8, s)).lerp(GRASS, sstep(0.1, -0.2, s)); // (grass under the land: wherever the plane is cut out (a river cell's mask spills a texel over the coast) the meadow shows, not wet sand)
       col.push(c.r, c.g, c.b);
     }
   }
@@ -77,6 +106,8 @@ export function createSea(scene: Scene, initial: Grid, discRadius: number, bedMa
   const uniforms = UniformsUtils.merge([UniformsLib.fog, {
     uDepth: { value: null as DataTexture | null }, uOrigin: { value: [0, 0] }, uSize: { value: 1 }, uTime: { value: 0 }, uBuild: { value: BUILD_DEPTH }, uWaterline: { value: WATERLINE },
     uFoam: { value: new Color(1, 1, 1) }, uShallow: { value: new Color(SEA_COLOURS.shallow) }, uMid: { value: new Color(SEA_COLOURS.mid) }, uDeep: { value: new Color(SEA_COLOURS.deep) },
+    uFresh: { value: new Color(SEA_COLOURS.shallow) },
+    uMouthN: { value: 0 }, uMouthA: { value: Array.from({ length: MOUTH_MAX }, () => new Vector4()) }, uMouthR: { value: Array.from({ length: MOUTH_MAX }, () => new Vector3()) },
   }]);
   const seaMat = new ShaderMaterial({
     uniforms, fog: true, transparent: true, depthWrite: false,
@@ -91,14 +122,19 @@ export function createSea(scene: Scene, initial: Grid, discRadius: number, bedMa
         #include <fog_vertex>
       }`,
     fragmentShader: `
-      uniform sampler2D uDepth; uniform vec2 uOrigin; uniform float uSize, uTime, uBuild, uWaterline; uniform vec3 uShallow, uMid, uDeep, uFoam;
+      uniform sampler2D uDepth; uniform vec2 uOrigin; uniform float uSize, uTime, uBuild, uWaterline; uniform vec3 uShallow, uMid, uDeep, uFoam, uFresh;
       varying vec2 vXZ;
+      ${MOUTH_GLSL}
       #include <fog_pars_fragment>
       void main() {
         vec2 p = vXZ, uv = (p - uOrigin) / uSize;
         vec4 tx = texture2D(uDepth, clamp(uv, 0.0, 1.0));
-        if (tx.g * ${S_RANGE.toFixed(1)} + (${S_MIN.toFixed(1)}) < uWaterline - 0.03) discard; // dry land: the shore plane is there, whatever the depth order
+        vec3 mo = mouth(p);
+        if (smax(tx.g * ${S_RANGE.toFixed(1)} + (${S_MIN.toFixed(1)}) - uWaterline, -mo.x, 0.8) < -0.03) discard; // dry land (the shore plane is there, whatever the depth order), unless a river mouth runs across it
         float d = tx.r * ${DEPTH_RANGE.toFixed(1)} + (${DEPTH_MIN.toFixed(1)});
+        float inMouth = 1.0 - step(0.0301, mo.x); // (the same edge as the discard above: a pixel drawn over land is in the mouth, so it never shows the shore foam of dry land)
+        float dry = 1.0 - smoothstep(-0.05, 0.3, d); // (what the land field calls dry or only just wet: a river bed here)
+        d = max(d, inMouth * (0.05 + 0.5 * clamp(-mo.z, 0.0, 0.8))); // a mouth is shallow at its banks (foam on the sand) and deepens to the middle
         float rip = sin(p.x * 0.7 + uTime * 0.5) * sin(p.y * 0.6 - uTime * 0.4) + 0.5 * sin(p.x * 1.9 - p.y * 1.3 + uTime * 0.8);
         d += rip * 0.04;
         vec3 c = mix(uShallow, uMid, smoothstep(uBuild * 0.9, uBuild * 1.5, d));
@@ -112,6 +148,9 @@ export function createSea(scene: Scene, initial: Grid, discRadius: number, bedMa
         c = mix(c, uFoam, foam * 0.9);
         a = max(a, foam * 0.92);
         c *= 1.0 + 0.035 * rip * smoothstep(uBuild, uBuild + 2.0, d);
+        float fresh = inMouth * (1.0 - smoothstep(0.0, 3.2, mo.y)) * smoothstep(0.0, 0.5, -mo.z); // the river's own water, fading into the shallows
+        c = mix(c, uFresh, fresh * (1.0 - foam));
+        a = mix(a, 1.0, max(fresh, inMouth * dry)); // over what was land the water is opaque: nothing of the grass or the seabed under it shows through
         gl_FragColor = vec4(c, a);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -201,6 +240,7 @@ export function createSea(scene: Scene, initial: Grid, discRadius: number, bedMa
   // The shore plane: the plinth's material (lighting, shadows, night tint) with the colour and the cut-off at the waterline done per pixel from the distance texture.
   const shoreUniforms = {
     uDepth: uniforms.uDepth!, uOrigin: uniforms.uOrigin!, uSize: uniforms.uSize!, uWaterline: { value: WATERLINE }, uRiver: { value: null as DataTexture | null },
+    uMouthN: uniforms.uMouthN!, uMouthA: uniforms.uMouthA!, uMouthR: uniforms.uMouthR!,
     uGrass: { value: new Color(GROUND.grass) }, uWarm: { value: new Color(GROUND.warm) }, uCool: { value: new Color(GROUND.cool) }, uSand: { value: SAND.clone() }, uWet: { value: WET.clone() },
   };
   const shoreMat = bedMat.clone();
@@ -209,8 +249,9 @@ export function createSea(scene: Scene, initial: Grid, discRadius: number, bedMa
   shoreMat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, shoreUniforms);
     sh.vertexShader = 'varying vec2 vShoreXZ;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vShoreXZ = (modelMatrix * vec4(position, 1.0)).xz;');
-    sh.fragmentShader = `varying vec2 vShoreXZ; uniform sampler2D uDepth, uRiver; uniform vec2 uOrigin; uniform float uSize, uWaterline; uniform vec3 uGrass, uWarm, uCool, uSand, uWet;\n` + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    sh.fragmentShader = `varying vec2 vShoreXZ; uniform sampler2D uDepth, uRiver; uniform vec2 uOrigin; uniform float uSize, uWaterline; uniform vec3 uGrass, uWarm, uCool, uSand, uWet;\n` + MOUTH_GLSL + '\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       float shoreS = texture2D(uDepth, clamp((vShoreXZ - uOrigin) / uSize, 0.0, 1.0)).g * ${S_RANGE.toFixed(1)} + (${S_MIN.toFixed(1)});
+      shoreS = smax(shoreS - uWaterline, -mouth(vShoreXZ).x, 0.8) + uWaterline; // a river mouth is water: its edge is the waterline, with the sand strip inside it
       if (shoreS > uWaterline) discard;
       if (texture2D(uRiver, clamp((vShoreXZ - uOrigin) / uSize, 0.0, 1.0)).r > 0.5) discard; // inside a river cell: the town draws that ground (meadow, banks, water) itself
       float mn = sin(vShoreXZ.x * 0.23 + 1.3) * sin(vShoreXZ.y * 0.19 + 0.7) + 0.6 * sin(vShoreXZ.x * 0.11 - vShoreXZ.y * 0.14 + 2.1);
@@ -226,6 +267,7 @@ export function createSea(scene: Scene, initial: Grid, discRadius: number, bedMa
     if (bed) { scene.remove(bed); bed.geometry.dispose(); }
     if (shore) { scene.remove(shore); shore.geometry.dispose(); }
     tex?.dispose(); riverTex?.dispose();
+    mouthMask.clear(); mouthEdges.clear(); mouthList.clear(); uniforms.uMouthN!.value = 0;
     grid = g;
     bed = new Mesh(seabedGeometry(g), bedMat);
     bed.receiveShadow = true;
@@ -250,28 +292,57 @@ export function createSea(scene: Scene, initial: Grid, discRadius: number, bedMa
     scene.add(shore);
   }
   /**
-   * Cut the shore plane out under a river cell (quad q), or put it back: the plane is meadow height over all the land and would hide the water, the banks and the pocket below it.
-   * The mask is dilated by about a texel: where it spills over the plinth beside the cut-out the plinth hides it, and no sliver of the plane is left over the water. A texel can belong to two neighbouring cells, so it counts them.
+   * Cut the shore plane out under water ground: `shapes` are convex quadrilaterals (x and z of four points) in the grid's frame. The plane is meadow height over all the land and would hide the water, the banks and the pocket below it.
+   * A texel is cut when its centre is inside a shape (no dilation: where a river cell borders the coast the plinth is cut out too, so a spill would show the seabed there); water never reaches the outer boundary of a river cell,
+   * its banks are inside it. A texel can belong to two neighbouring cells, so it counts them.
    */
-  function setRiverQuad(q: number, on: boolean) {
+  function paint(shapes: number[][], on: boolean) {
     if (!riverTex) return;
-    const px = [0, 1, 2, 3].map((k) => grid.positions[grid.quads[q * 4 + k]! * 2]!), pz = [0, 1, 2, 3].map((k) => -grid.positions[grid.quads[q * 4 + k]! * 2 + 1]!);
-    const N = SEA_TEXTURE, texel = origin.size / N, e = texel * 1.2, pad = 2;
-    const inTri = (x: number, z: number, a: number, b: number, c: number) => {
+    const N = SEA_TEXTURE, texel = origin.size / N, pad = 2, data = riverTex.image.data as Uint8Array;
+    const inTri = (px: number[], pz: number[], x: number, z: number, a: number, b: number, c: number) => {
       const d1 = (x - px[b]!) * (pz[a]! - pz[b]!) - (px[a]! - px[b]!) * (z - pz[b]!), d2 = (x - px[c]!) * (pz[b]! - pz[c]!) - (px[b]! - px[c]!) * (z - pz[c]!), d3 = (x - px[a]!) * (pz[c]! - pz[a]!) - (px[c]! - px[a]!) * (z - pz[a]!);
       return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0));
     };
-    const inside = (x: number, z: number) => inTri(x, z, 0, 1, 2) || inTri(x, z, 0, 2, 3);
+    const parts = shapes.map((sh) => ({ px: [sh[0]!, sh[2]!, sh[4]!, sh[6]!], pz: [sh[1]!, sh[3]!, sh[5]!, sh[7]!] }));
+    const inside = (px: number[], pz: number[], x: number, z: number) => inTri(px, pz, x, z, 0, 1, 2) || inTri(px, pz, x, z, 0, 2, 3);
+    const px = parts.flatMap((p) => p.px), pz = parts.flatMap((p) => p.pz);
     const i0 = Math.max(0, Math.floor((Math.min(...px) - origin.x0) / texel) - pad), i1 = Math.min(N - 1, Math.ceil((Math.max(...px) - origin.x0) / texel) + pad);
     const j0 = Math.max(0, Math.floor((Math.min(...pz) - origin.z0) / texel) - pad), j1 = Math.min(N - 1, Math.ceil((Math.max(...pz) - origin.z0) / texel) + pad);
-    const data = riverTex.image.data as Uint8Array;
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       const x = origin.x0 + (i + 0.5) * texel, z = origin.z0 + (j + 0.5) * texel;
-      if (!(inside(x, z) || inside(x + e, z) || inside(x - e, z) || inside(x, z + e) || inside(x, z - e))) continue;
+      if (!parts.some((p) => inside(p.px, p.pz, x, z))) continue;
       const c = (riverCount[j * N + i] = riverCount[j * N + i]! + (on ? 1 : -1));
       data[(j * N + i) * 4] = c > 0 ? 255 : 0;
     }
     riverTex.needsUpdate = true;
+  }
+  const corner = (q: number, k: number): [number, number] => [grid.positions[grid.quads[q * 4 + k]! * 2]!, -grid.positions[grid.quads[q * 4 + k]! * 2 + 1]!];
+  /** Cut the shore plane out under a river cell (quad q), or put it back. */
+  function setRiverQuad(q: number, on: boolean) {
+    paint([[0, 1, 2, 3].flatMap((k) => corner(q, k))], on);
+  }
+  /** The quadrants (bit k of `mask`: corner k's quarter of the quad) of a quad beside the sea that hold river water. */
+  const quadrants = (q: number, mask: number) => [0, 1, 2, 3].filter((k) => (mask >> k) & 1).map((k) => {
+    const P = corner(q, k), A = corner(q, (k + 1) % 4), B = corner(q, (k + 3) % 4), C = [0, 1, 2, 3].map((j) => corner(q, j));
+    return [P[0], P[1], (P[0] + A[0]) / 2, (P[1] + A[1]) / 2, (C[0]![0] + C[1]![0] + C[2]![0] + C[3]![0]) / 4, (C[0]![1] + C[1]![1] + C[2]![1] + C[3]![1]) / 4, (P[0] + B[0]) / 2, (P[1] + B[1]) / 2];
+  });
+  const mouthMask = new Map<number, number>(), mouthEdges = new Map<number, string>(), mouthList = new Map<number, [number, number][]>();
+  /** The mouths of the river beside the sea in quad q: the corners with river water (`mask`) are cut out of the shore plane, and every (river vertex, sea vertex) edge opens a channel. */
+  function setMouth(q: number, mask: number, edges: [number, number][]) {
+    const prev = mouthMask.get(q) ?? 0;
+    if (prev !== mask) { if (prev) paint(quadrants(q, prev), false); if (mask) paint(quadrants(q, mask), true); if (mask) mouthMask.set(q, mask); else mouthMask.delete(q); }
+    const key = edges.map((e) => e.join(':')).join(',');
+    if ((mouthEdges.get(q) ?? '') === key) return;
+    if (key) { mouthEdges.set(q, key); mouthList.set(q, edges); } else { mouthEdges.delete(q); mouthList.delete(q); }
+    const seen = new Set<string>(), list: [number, number][] = [];
+    for (const es of mouthList.values()) for (const [v, w] of es) if (!seen.has(v + ':' + w)) { seen.add(v + ':' + w); list.push([v, w]); }
+    const A = uniforms.uMouthA!.value as Vector4[], R = uniforms.uMouthR!.value as Vector3[], n = Math.min(list.length, MOUTH_MAX);
+    for (let i = 0; i < n; i++) {
+      const c = mouthChannel(grid, list[i]![0], list[i]![1]);
+      A[i]!.set(c.ax, c.az, c.bx, c.bz);
+      R[i]!.set(c.r0, c.r1, c.flare);
+    }
+    uniforms.uMouthN!.value = n;
   }
   setGrid(initial);
 
@@ -283,6 +354,7 @@ export function createSea(scene: Scene, initial: Grid, discRadius: number, bedMa
     shoreMaterial: shoreMat,
     setGrid,
     setRiverQuad,
+    setMouth,
     /** True where the shore plane is cut out at world (x, z) (inside a river cell). */
     riverAt(x: number, z: number) {
       const N = SEA_TEXTURE, i = Math.floor(((x - origin.x0) / origin.size) * N), j = Math.floor(((z - origin.z0) / origin.size) * N);
@@ -326,6 +398,7 @@ export function createSea(scene: Scene, initial: Grid, discRadius: number, bedMa
       const f = Math.min(1, ((k.r + k.g + k.b) / 3) * 1.1);
       uniforms.uFoam!.value.setRGB(f, f, f);
       uniforms.uTime!.value = seconds;
+      freshColour(water, uniforms.uFresh!.value as Color);
     },
     dispose() {
       scene.remove(sea); sea.geometry.dispose(); seaMat.dispose();
