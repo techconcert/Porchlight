@@ -160,7 +160,7 @@ export function createSea(scene: Scene, initial: Grid, discRadius: number, bedMa
   scene.add(rings);
   // Foam ribbons (v3 #37): one merged mesh of soft bands along the waterline of the causeway embankments: bright at the wall, a wavy fade outward, breathing like the shore foam, dimmed at night with the rest of the foam.
   const ribbonMat = new ShaderMaterial({
-    uniforms: UniformsUtils.merge([UniformsLib.fog, { uFoam: uniforms.uFoam!, uTime: uniforms.uTime! }]), fog: true, transparent: true, depthWrite: false, side: DoubleSide,
+    uniforms: UniformsUtils.merge([UniformsLib.fog, { uFoam: uniforms.uFoam!, uTime: uniforms.uTime! }]), fog: true, transparent: true, depthWrite: false, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -4, // (a constant pull towards the camera, never slope-scaled, so the band never z-fights the battered wall)
     vertexShader: `
       attribute vec2 aRib; varying vec2 vRib;
       #include <fog_pars_vertex>
@@ -293,7 +293,7 @@ export function createSea(scene: Scene, initial: Grid, discRadius: number, bedMa
     /** Foam ribbons along the waterline of the causeway embankments: per wall a polyline of stations (world x, z) with the inner and outer point of the band. */
     setFoam(lines: { x: number; z: number; ox: number; oz: number }[][]) {
       if (ribbons) { scene.remove(ribbons); ribbons.geometry.dispose(); ribbons = null; }
-      const pos: number[] = [], rib: number[] = [], idx: number[] = [], y = SEA_Y + 0.008;
+      const pos: number[] = [], rib: number[] = [], idx: number[] = [], y = SEA_Y + 0.012;
       for (const line of lines) {
         let d = 0, base = pos.length / 3;
         line.forEach((p, i) => {

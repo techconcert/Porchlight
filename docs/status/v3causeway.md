@@ -17,3 +17,6 @@
 - 22:03 code in; running causeway.test.ts + river + stiltsea-paving only with --maxWorkers=2 (about 3-6 min under load)
 - 01:05 tests green (11). Re-shooting bend street, tee mid, straight streetSea day+night (about 3 min).
 - 01:06 shots reviewed; committing follow-up.
+- 01:07 round 3: caps only at true wall ends (none at causeway seams), ribbon offset off the wall + polygon offset, test for coincident seam vertices and no seam caps. Code (about 15 min), test --maxWorkers=2 (about 1 min), shots (about 3 min).
+- 01:08 tests green; re-shooting 3 views day+night (about 3 min)
+- 01:09 stripes were shadow acne on the near-vertical wall; added batter (lean) to the profile; re-shooting (about 3 min)

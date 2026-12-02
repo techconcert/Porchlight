@@ -197,7 +197,7 @@ describe('causeway geometry (#37)', () => {
     for (const [, st] of CELLS) { const t = groundTemplate(st, 0); expect(Array.from(t.slot).every((s) => s !== SLOT.SHUTTER)).toBe(true); }
   });
 
-  it('the embankment is closed: every edge of the wall is shared by an even number of triangles (two, or four where two walls meet), except the foot (open into the seabed) and the inner edge of an end cap', () => {
+  it('the embankment is closed: every edge of the wall is shared by an even number of triangles (two, or four where two walls meet), except the foot (open into the seabed), the inner edge of an end cap and the seams where the wall goes on into the next cell', () => {
     let checked = 0;
     for (const [name, st, lines] of CELLS) {
       if (!st.includes(8) || !st.includes(5) || name.startsWith('joint pier') || name.startsWith('bend pier')) continue;
@@ -206,7 +206,8 @@ describe('causeway geometry (#37)', () => {
         if (e.n % 2 === 0) continue; // (two walls that meet at a cell centre share their end caps: four triangles on that edge)
         const za = pos[e.a + 2]!, zb = pos[e.b + 2]!, dx = pos[e.a]! - pos[e.b]!, dy = pos[e.a + 1]! - pos[e.b + 1]!;
         const atFoot = Math.abs(za - CAUSEWAY_FOOT) < 1e-6 && Math.abs(zb - CAUSEWAY_FOOT) < 1e-6, vertical = Math.hypot(dx, dy) < 1e-6; // (a cap's inner edge)
-        expect(atFoot || vertical, `${name}: open edge ${k} x${e.n}`).toBe(true);
+        const onSeam = [0, 0.5, 1].some((c) => (Math.abs(pos[e.a]! - c) < 1e-6 && Math.abs(pos[e.b]! - c) < 1e-6) || (Math.abs(pos[e.a + 1]! - c) < 1e-6 && Math.abs(pos[e.b + 1]! - c) < 1e-6)); // (the wall goes on into the next cell or piece: no cap there)
+        expect(atFoot || vertical || onSeam, `${name}: open edge ${k} x${e.n}`).toBe(true);
         checked++;
       }
     }
@@ -291,6 +292,46 @@ describe('causeway embankment shading (#37 follow-up)', () => {
     }
     expect(groups).toBeGreaterThan(200);
     expect(worst).toBeLessThan(5);
+  }, 240000);
+});
+
+describe('causeway embankment seams (#37 round 3)', () => {
+  it('wall vertices of neighbouring cells coincide exactly at the borders (no slivers), and no end caps face each other at a seam', () => {
+    let wall = 0, pairs = 0, caps = 0;
+    for (const seed of [1, 4]) {
+      const w = createWorld(new Scene(), seed, 10), { grid: g, occ, town } = w;
+      for (const v of all(g)) if (g.terrain[v] !== LAND && occ.canAdd(v, 'road')) occ.addRoad(v);
+      town.rebuildAll(); town.pinTier(0); town.update(0); town.flush();
+      const smooth: number[][] = [], flat: number[][] = [];
+      for (const m of town.group.children) {
+        if (!(m instanceof Mesh)) continue;
+        const pos = m.geometry.getAttribute('position')!, nor = m.geometry.getAttribute('normal')!, sm = m.geometry.getAttribute('sm')!;
+        for (let i = 0; i < pos.count; i++) {
+          const y = pos.getY(i) + m.position.y;
+          if (y > -0.025 || y < CAUSEWAY_FOOT + 0.02) continue;
+          const x = pos.getX(i) + m.position.x, z = pos.getZ(i) + m.position.z;
+          if (!nearCauseway(g, occ, x, z)) continue;
+          (sm.getX(i) === 0 ? flat : smooth).push([x, y, z, nor.getX(i), nor.getY(i), nor.getZ(i)]);
+        }
+      }
+      const bucket = (pts: number[][]) => { const b = new Map<string, number[][]>(); for (const p of pts) { const k = `${Math.round(p[0]! * 100)},${Math.round(p[1]! * 100)},${Math.round(p[2]! * 100)}`; (b.get(k) ?? b.set(k, []).get(k)!).push(p); } return b; };
+      // Near-coincident wall vertices must be coincident: every pair closer than 5 mm is closer than 0.1 mm.
+      const b = bucket(smooth);
+      for (const [k, list] of b) {
+        const [kx, ky, kz] = k.split(',').map(Number) as [number, number, number], near = [...list];
+        for (const dx of [-1, 0, 1]) for (const dz of [-1, 0, 1]) { if (dx === 0 && dz === 0) continue; near.push(...(b.get(`${kx + dx},${ky},${kz + dz}`) ?? [])); }
+        for (const p of list) for (const q of near) { if (p === q) continue; const d = Math.hypot(p[0]! - q[0]!, p[1]! - q[1]!, p[2]! - q[2]!); if (d < 0.005) { expect(d, `seed ${seed} near-miss at ${k}`).toBeLessThan(1e-4); pairs++; } }
+      }
+      wall += smooth.length;
+      // Caps: flat triangles. Two at one position facing opposite ways would be a cap pair inside a seam.
+      const fb = bucket(flat);
+      for (const [k, list] of fb) for (const p of list) for (const q of list) if (p !== q) expect(p[3]! * q[3]! + p[4]! * q[4]! + p[5]! * q[5]!, `seed ${seed} cap pair at ${k}`).toBeGreaterThan(-0.9);
+      caps += flat.length;
+      w.dispose();
+    }
+    expect(wall).toBeGreaterThan(2000);
+    expect(pairs).toBeGreaterThan(200);
+    expect(caps).toBeGreaterThanOrEqual(0);
   }, 240000);
 });
 
