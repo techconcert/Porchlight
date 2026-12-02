@@ -78,6 +78,11 @@ Painted low-relief stone replaces the old domed cobbles on the plinth, the tower
 - **Palette** (`PALETTE.stone`, `PALETTE.stones`, `SLOT.STONE` and `SLOT.STONE1..5`): slate #94ADDA, pale grey #A9B9D0, deep slate #7E93C0, grey-lilac #B0B4C4, warm buff #C9BDA2, ochre #BC9F7A.
 - Smooth stone normals have length 3 in the templates so the `sm` flag (1 roof slab, 2 tile) never takes them for roofs.
 
+## Terrain levels (R4 #47 to #61, 2026-12-02)
+- **Levels**: `LEVEL_H` 0.325 (one person high), `MAX_LEVEL` 5. Adjacent vertices differ by at most one level (rule R1); a road edge steps at most `ROAD_STEP` 1 and is a ramp. Ground between corners rides the smooth `groundField`; anything on the ground follows the plinth's lattice (`latticeField`), so nothing floats or sinks.
+- **Rivers on levels**: a drop under `WATERFALL_DROP` (3) is rapids; 3 or more is a waterfall with a plunge pool and stone cheeks (render/falls.ts).
+- **Stone rule**: painted low-relief flagstones everywhere stone shows (see "Stone walls"), one stone family per building. The far copy draws the plinth as a single toned quad.
+
 ## Module footprints and variation
 - The implemented unit is the (quad, level) cell with 4 corner states; shapes such as 2x1 or 2x2 emerge from merged corners, not from separate footprint modules. The variation plan (shape vocabulary, openings, roofing, palettes) is in docs/specs/house-variation.md.
 - Variant choice is deterministic from a hash of the cell (stable, never flickers on neighbour edits), never from neighbours.

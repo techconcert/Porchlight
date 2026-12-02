@@ -4,6 +4,16 @@ A small, cozy web town-builder. Click or tap to build; Wave Function Collapse-st
 
 ![A stilted house on the island](docs/qa/v2-stilts-house-far.png)
 
+## What's in Release 4: Heights
+- **Levels 1 to 5**: the ground has heights. The Raise (7) and Lower (8) tools shape hills one level at a time, and the toolbar is new (House, Shop, Road, Pier, River, Tree, Raise, Lower, Paint, Demolish).
+- **A hilly island**: Reset map now rolls a coastline island 25% larger, with hills and a highland.
+- **Rivers run downhill**: gentle drops become rapids, and a drop of 3 levels or more becomes a waterfall with a plunge pool and stone cheeks.
+- **Roads, sidewalks and bridges sit on slopes** (one level between neighbours at most); buildings stand on stone foundations cut into the hillside, with raised sills and doors placed on the level they face.
+- **Painted stone walls**: low-relief flagstones, one stone family per building, on plinths, towers, chimneys, banks and waterfall cheeks.
+- **River mouths blend into the beach**: the stone banks ease into the sand over the last two river quads.
+- **Generate on terrain**: fills hilly islands to 85 to 90% with downhill rivers and waterfall crossings.
+- **Far view**: simpler far plinths; the far-view triangle budget is now 360k for hilly towns.
+
 ## What's in Release 3.1
 - **River mouths** blend into the sea: the beach wraps around the mouth like the coastline, the river wall tapers into the sand, and the water fades from river colour to sea colour with no hard line.
 - **Generate lays rivers**: 2 to 4 winding rivers from the coast inland (about 5% of the island), with bridges, while tree groves stay as plentiful as before.
@@ -60,7 +70,7 @@ npm run build        # typecheck, then production build to dist/
 ## Controls
 | Input | Action |
 |---|---|
-| Toolbar or number keys | House (1), Shop (2), Road (3), Pier (4), River (5), Tree (6), Paint (7), Demolish (X, Backspace or Delete) |
+| Toolbar or number keys | House (1), Shop (2), Road (3), Pier (4), River (5), Tree (6), Raise (7), Lower (8), Paint (9), Demolish (X, Backspace or Delete) |
 | Click or tap | Build with the current tool on the hovered vertex. Demolish removes the storey, road, river or planted tree there |
 | Right-click or long-press | Remove, whatever the tool |
 | Hover (touch: finger down) | A soft glow previews the change: warm for building, red for Demolish |
@@ -91,7 +101,7 @@ docs/         design guidelines, backlog, specs, qa and screenshots
 The art and design are original, inspired by the genre and not copied from any game. Every building part is generated procedurally in code.
 
 ## What's next
-v3, "infinity island" (a coastline island), is planned next.
+Open items are in docs/BACKLOG.md.
 
 ## More
 - Art and UX rules: [docs/design-guidelines.md](docs/design-guidelines.md)

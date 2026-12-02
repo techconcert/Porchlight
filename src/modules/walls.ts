@@ -143,13 +143,8 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
       if (x1 - x0 < 0.004) continue;
       K.quad(Pt(x0, 0, PL), Pt(x1, 0, PL), Pt(x1, PO + 0.008, PL), Pt(x0, PO + 0.008, PL), SLOT.STONEB + owner, UP, [1, 1, 1.05, 1.05]);
       if (lod) {
-        // Light copy: the plinth as a band of differently toned stones on the mortar plane.
-        K.quad(Pt(x0, PO, 0), Pt(x1, PO, 0), Pt(x1, PO, PL), Pt(x0, PO, PL), SLOT.MORTAR, N3, [0.8, 0.8, 1, 1]);
-        const n = Math.max(1, Math.ceil((x1 - x0) / 0.35));
-        for (let i = 0; i < n; i++) {
-          const xa = x0 + ((x1 - x0) * i) / n, xb = x0 + ((x1 - x0) * (i + 1)) / n, sh = 0.8 + 0.2 * rnd(seed * 7 + arm * 3 + i, 77);
-          K.quad(Pt(xa, PO + 0.004, 0.004), Pt(xb, PO + 0.004, 0.004), Pt(xb, PO + 0.004, PL), Pt(xa, PO + 0.004, PL), SLOT.STONEB + owner, N3, [sh * 0.7, sh * 0.7, sh * 1.1, sh * 1.1]);
-        }
+        // Light copy (tier 2, 28+ units away, where a stone is sub-pixel): the plinth as one toned quad, the mean of the stones over the mortar.
+        K.quad(Pt(x0, PO, 0), Pt(x1, PO, 0), Pt(x1, PO, PL), Pt(x0, PO, PL), SLOT.STONEB + owner, N3, [0.78, 0.78, 1, 1]);
       } else stoneWall(K, { at: (s, z, o) => Pt(s, PO + o, z), n: N3, u: U3, s0: x0, s1: x1, z0: 0, z1: PL, seed: seed * 211 + arm * 53 + (x0 > 0 ? 1 : 0), row: 0.1, slot: SLOT.STONEB + owner });
     }
     // Hillside: the stone foundation runs from the floor line down into the ground (the template is cut at the ground in `place`: nothing hangs in the air, no gap), and under an opening
