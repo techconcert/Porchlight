@@ -14,7 +14,7 @@ type Fill = (grid: { vertexCount: number; terrain: Uint8Array }, occ: { addHouse
  */
 const RES = 0.01, STEP = 0.1; // (the cracks this finds are 0.13 and more; the plan grid and the rounded cell centre of a steep hub roof account for the first 0.09)
 async function gapScan(fill: Fill, tier: number, seed = 1): Promise<{ area: number; checked: number; spots: string[] }> {
-  const w = createWorld(new Scene(), seed, 10), { grid, occ, town } = w, P = grid.positions;
+  const w = createWorld(new Scene(), seed, 10, undefined, undefined, true), { grid, occ, town } = w, P = grid.positions;
   fill(grid, occ, (v) => { const out = new Set<number>(); for (const q of grid.vertexQuads[v]!) for (let k = 0; k < 4; k++) if (grid.quads[q * 4 + k] === v) { out.add(grid.quads[q * 4 + (k + 1) % 4]!); out.add(grid.quads[q * 4 + (k + 3) % 4]!); } return [...out]; });
   town.rebuildAll();
   town.pinTier(tier);

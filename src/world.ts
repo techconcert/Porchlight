@@ -1,6 +1,7 @@
 import type { Scene } from 'three';
 import { buildGrid, type Grid } from './grid/grid';
 import { Occupancy } from './grid/occupancy';
+import { makeTerrain } from './grid/terrain';
 import { Town } from './render/town';
 import { TownData } from './town/data';
 import { Pedestrians } from './town/walkers';
@@ -9,10 +10,10 @@ import type { Planted } from './town/props';
 import { Wildlife } from './town/wildlife';
 import { GRID_RADIUS, LATTICE_EDGE, MAX_FLOORS, RELAX_ITERATIONS } from './config';
 
-/** Everything that depends on the grid: grid, occupancy, renderer town, data graphs, cars, walkers, the trees the player planted, the seed of the tree clusters (the map seed, or the last Generate seed) and the wildlife. One per map. */
-export function createWorld(scene: Scene, seed: number, hour: number, first?: Grid, setHole?: (q: number, on: boolean) => void) {
+/** `flat` skips the terrain (all level 1; for tests of things that are not about relief). Everything that depends on the grid: grid, occupancy, renderer town, data graphs, cars, walkers, the trees the player planted, the seed of the tree clusters (the map seed, or the last Generate seed) and the wildlife. One per map. */
+export function createWorld(scene: Scene, seed: number, hour: number, first?: Grid, setHole?: (q: number, on: boolean) => void, flat = false) {
   const grid = first ?? buildGrid({ radius: GRID_RADIUS, seed, edge: LATTICE_EDGE, relaxIterations: RELAX_ITERATIONS });
-  const occ = new Occupancy(grid, MAX_FLOORS);
+  const occ = new Occupancy(grid, MAX_FLOORS, flat ? undefined : makeTerrain(grid, seed));
   const town = new Town(grid, occ, scene);
   town.onHole = setHole ?? null;
   const sea = scene.userData.sea as { setMouth(q: number, mask: number, edges: [number, number][]): void } | undefined; // (the scene's sea, see render/scene.ts: river mouths open channels in it)

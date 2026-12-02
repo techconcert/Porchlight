@@ -14,7 +14,7 @@ const shallowVerts = (g: Grid, occ: Occupancy) => Array.from({ length: g.vertexC
 
 describe('houses in the shallows (#35): buildable rules per terrain class', () => {
   it('a house or shop can stand on land and in the shallows, never in deep water; rivers stay on land (roads reach the shallows only as causeways, causeway.test.ts)', () => {
-    const w = createWorld(new Scene(), 1, 10), { grid: g, occ } = w;
+    const w = createWorld(new Scene(), 1, 10, undefined, undefined, true), { grid: g, occ } = w;
     let land = 0, shallow = 0, deep = 0, boundaryShallow = 0;
     for (let v = 0; v < g.vertexCount; v++) {
       const t = g.terrain[v]!;
@@ -36,7 +36,7 @@ describe('houses in the shallows (#35): buildable rules per terrain class', () =
   });
 
   it('the first floor over water stands on an open stilt storey (level 0, counted in the floor cap); demolish takes floors down and the stilts with the last one', () => {
-    const w = createWorld(new Scene(), 2, 10), { grid: g, occ } = w, v = shallowVerts(g, occ)[5]!;
+    const w = createWorld(new Scene(), 2, 10, undefined, undefined, true), { grid: g, occ } = w, v = shallowVerts(g, occ)[5]!;
     expect(occ.addHouse(v)).toBe(true);
     expect(occ.floors(v)).toBe(2);
     expect(occ.ground(v)).toBe(STILT);
@@ -101,7 +101,7 @@ describe('stilt frame over water (#35)', () => {
 describe('stilt houses in the world (#35)', () => {
   /** Every shallow vertex that is not beside the outer boundary gets a house stack of 1 to 4 floors (a 2x2 or larger cluster and lone ones), plus gaps at level 0 here and there. */
   function island(seed: number) {
-    const w = createWorld(new Scene(), seed, 10), { grid: g, occ, town } = w;
+    const w = createWorld(new Scene(), seed, 10, undefined, undefined, true), { grid: g, occ, town } = w;
     const vs = shallowVerts(g, occ).filter((v) => nbrsOf(g, v).every((n) => !g.boundary[n]));
     vs.forEach((v, i) => { if (i % 3 !== 2) for (let f = 0; f < 1 + (v % 4); f++) occ.addHouse(v, f === 1); });
     vs.forEach((v) => { if (occ.floors(v) >= 4 && v % 7 === 0) occ.removeAt(v, 2); });
@@ -155,7 +155,7 @@ describe('stilt houses in the world (#35)', () => {
   }, 120000);
 
   it('storeys, roofs and demolish work over water: a tall stilt stack beside a low one gets a terrace, a middle gap keeps the frame, and demolishing all of it leaves open sea', () => {
-    const w = createWorld(new Scene(), 1, 10), { grid, occ, town } = w;
+    const w = createWorld(new Scene(), 1, 10, undefined, undefined, true), { grid, occ, town } = w;
     const v = shallowVerts(grid, occ).find((u) => nbrsOf(grid, u).filter((n) => occ.shallow(n) && nbrsOf(grid, n).every((m) => !grid.boundary[m])).length >= 2 && nbrsOf(grid, u).every((n) => !grid.boundary[n]))!;
     const low = nbrsOf(grid, v).find((n) => occ.shallow(n))!;
     for (let i = 0; i < 5; i++) occ.addHouse(v);
@@ -178,7 +178,7 @@ describe('stilt houses in the world (#35)', () => {
   }, 120000);
 
   it('a stilt house has no door (nothing walkable reaches the first floor until piers, #36), beside a land road too', () => {
-    const w = createWorld(new Scene(), 1, 10), { grid, occ, town } = w;
+    const w = createWorld(new Scene(), 1, 10, undefined, undefined, true), { grid, occ, town } = w;
     const pair = Array.from({ length: grid.vertexCount }, (_, v) => v).flatMap((v) => (occ.shallow(v) ? nbrsOf(grid, v).filter((n) => occ.buildable(n)).map((n) => [v, n] as const) : []))[0]!;
     occ.addRoad(pair[1]);
     occ.addHouse(pair[0]);

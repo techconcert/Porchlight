@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groundField } from './terrain';
+import { groundField, makeTerrain, pinnedMask } from './terrain';
 import { buildGrid, LAND, vertexNeighbors, type Grid } from './grid';
 import { Occupancy } from './occupancy';
 import { makeRng } from './rng';
@@ -149,5 +149,53 @@ describe('terrain levels in Occupancy', () => {
       }
       expect(raised).toBeGreaterThan(20);
     }
+  });
+});
+
+describe('makeTerrain', () => {
+  const SEEDS = Array.from({ length: 20 }, (_, i) => i + 1);
+  const maps = SEEDS.map((seed) => { const g = mkGrid(seed), t0 = performance.now(), lv = makeTerrain(g, seed), ms = performance.now() - t0; return { seed, g, lv, ms, nb: vertexNeighbors(g) }; });
+  const landPairs = (m: (typeof maps)[number]) => {
+    const out: [number, number][] = [];
+    for (let v = 0; v < m.g.vertexCount; v++) if (m.g.terrain[v] === LAND) for (const n of m.nb[v]!) if (n > v && m.g.terrain[n] === LAND) out.push([v, n]);
+    return out;
+  };
+  it('every land vertex has a non-increasing neighbour chain to the coast; pins are level 1; levels in range', () => {
+    for (const m of maps) {
+      const pin = pinnedMask(m.g);
+      for (let v = 0; v < m.g.vertexCount; v++) {
+        expect(m.lv[v]).toBeGreaterThanOrEqual(1);
+        expect(m.lv[v]).toBeLessThanOrEqual(MAX_LEVEL);
+        if (pin[v]) expect(m.lv[v]).toBe(1);
+      }
+      // Exact chain property: flood from level-1 pins upward; every land vertex must be reached via a neighbour with level <= its own.
+      const seen = new Uint8Array(m.g.vertexCount), stack: number[] = [];
+      for (let v = 0; v < m.g.vertexCount; v++) if (pin[v]) { seen[v] = 1; stack.push(v); }
+      while (stack.length) { const u = stack.pop()!; for (const w of m.nb[u]!) if (!seen[w] && m.g.terrain[w] === LAND && m.lv[w]! >= m.lv[u]!) { seen[w] = 1; stack.push(w); } }
+      for (let v = 0; v < m.g.vertexCount; v++) if (m.g.terrain[v] === LAND) expect(seen[v], `seed ${m.seed} v ${v}`).toBe(1);
+    }
+  });
+  it('matches Occupancy pins and is valid constructor input (levels unchanged)', () => {
+    for (const m of maps) {
+      const o = new Occupancy(m.g, MAX_FLOORS, m.lv);
+      for (let v = 0; v < m.g.vertexCount; v++) expect(o.level(v)).toBe(m.lv[v]);
+      expect(violations(m.g, o, m.nb)).toEqual([]);
+      expect(o.relief).toBe(true);
+    }
+  });
+  it('is buildable and varied: >= 90% of adjacent land pairs differ by 0 or 1, all levels used, drops >= 3, deterministic', () => {
+    let allLevels = 0, drops = 0;
+    const log: string[] = [];
+    for (const m of maps) {
+      const pairs = landPairs(m), gentle = pairs.filter(([a, b]) => Math.abs(m.lv[a]! - m.lv[b]!) <= 1).length / pairs.length;
+      expect(gentle, `seed ${m.seed}`).toBeGreaterThanOrEqual(0.9);
+      const used = new Set(m.lv); if (Array.from({ length: MAX_LEVEL }, (_, i) => i + 1).every((l) => used.has(l))) allLevels++;
+      if (pairs.some(([a, b]) => Math.abs(m.lv[a]! - m.lv[b]!) >= 3)) drops++;
+      log.push(`${m.seed}:${(gentle * 100).toFixed(1)}%/${m.ms.toFixed(1)}ms`);
+      expect(Array.from(makeTerrain(m.g, m.seed))).toEqual(Array.from(m.lv));
+    }
+    console.log(`terrain: all levels ${allLevels}/20, drop>=3 ${drops}/20, max ms ${Math.max(...maps.map((m) => m.ms)).toFixed(1)}; ${log.join(' ')}`);
+    expect(allLevels).toBeGreaterThanOrEqual(14);
+    expect(drops).toBeGreaterThanOrEqual(12);
   });
 });

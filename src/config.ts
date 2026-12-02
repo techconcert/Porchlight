@@ -11,6 +11,8 @@ export const P = 0.25;
 export const PERSON_H = 1.3 * P;
 /** Terrain levels (v4 heights, docs/specs/v4-heights.md section 2.2): the highest level, the height of one level (one person), the river drop in levels that makes a waterfall, the largest level step between connected road vertices. */
 export const MAX_LEVEL = 5;
+/** Largest level step between a terrain vertex and its downhill parent in `makeTerrain` (a 3-step cliff can carry a waterfall, never more). */
+export const STEP_MAX = 3;
 export const LEVEL_H = PERSON_H;
 export const WATERFALL_DROP = 3;
 export const ROAD_STEP = 1;
