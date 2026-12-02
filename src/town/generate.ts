@@ -7,7 +7,9 @@ import { stairLands } from './stairs';
 
 /** Coverage target band (issue #44): the generator tops up until `coverage` is at least COVER_MIN and trims if it is over COVER_MAX; COVER_AIM is the middle it steers to. Park radius (world units) and the number of piers. */
 export const COVER_MIN = 0.85, COVER_MAX = 0.9, COVER_AIM = 0.875;
-const PARK_R = 4.2, PIER_CHAINS = [3, 5];
+/** Rivers cover this share of the land vertices (v3: at least 10%; they are laid until RIVER_MIN, and never past RIVER_MAX); they count as used land in `coverage`, so the town fills the 0.85 to 0.90 band with the rivers inside it. */
+export const RIVER_MIN = 0.105, RIVER_MAX = 0.12;
+const MIN_RIVER = 8, PARK_R = 4.2, PIER_CHAINS = [3, 5];
 
 /** Land vertices the coverage is measured over: land, not the outer boundary. */
 const landCount = (grid: Grid) => { let n = 0; for (let v = 0; v < grid.vertexCount; v++) if (grid.terrain[v] === LAND && !grid.boundary[v]) n++; return n; };
@@ -30,7 +32,7 @@ export function coverage(grid: Grid, occ: Occupancy, nbrs: number[][], seed: num
  * and any edit by the player takes the mark off, so a re-roll (`clearGenerated`, then `generateTown` with a new seed) replaces only the generator's own cells.
  * Deterministic per seed and player layout. It only ever writes to empty vertices (and lays roads across its own water as bridges), so player cells stay as they are.
  *
- *  1. Water, half the time: a winding river across the island or a lake blob.
+ *  1. Rivers: two or three winding rivers from river mouths on the coast to springs inland, 10.5 to 12% of the land (RIVER_MIN, RIVER_MAX).
  *  2. Roads: a few hubs (plus a hub beside every player building that has no street) joined by cheapest paths to the network so far, which starts as the player's roads, so the
  *     generated streets connect to theirs; paths reuse roads and cross generated water on bridges.
  *  3. Blocks: houses and shops on the vertices beside a land road (taller and more shops towards the middle), a second row behind them, so every building has a wall on a sidewalk
@@ -54,25 +56,25 @@ export function generateTown(grid: Grid, occ: Occupancy, nbrs: number[][], seed:
     return best;
   };
 
-  // 1. Water.
-  const water = new Set<number>();
-  if (rng() < 0.5) {
-    if (rng() < 0.5) {
-      const a = rng() * Math.PI * 2, tilt = (rng() - 0.5) * 1.2;
-      const from = nearest(Math.cos(a) * R * 0.9, Math.sin(a) * R * 0.9, free), to = nearest(Math.cos(a + Math.PI + tilt) * R * 0.9, Math.sin(a + Math.PI + tilt) * R * 0.9, free);
-      if (from >= 0 && to >= 0) for (const v of path(nbrs, from, (u) => u === to, (u) => (free(u) ? 1 + 1.6 * noise(u, 1) : Infinity))) { occ.addRiver(v); water.add(v); }
-    } else {
-      const a = rng() * Math.PI * 2, c = nearest(Math.cos(a) * R * (0.3 + 0.3 * rng()), Math.sin(a) * R * (0.3 + 0.3 * rng()), free);
-      if (c >= 0) {
-        const blob = [c], size = 6 + Math.floor(rng() * 5);
-        while (blob.length < size) {
-          const edge = blob.flatMap((u) => nbrs[u]!).filter((u) => free(u) && !blob.includes(u) && inland(u));
-          if (!edge.length) break;
-          blob.push(edge[Math.floor(rng() * edge.length)]!);
-        }
-        for (const v of blob) { occ.addRiver(v); water.add(v); }
-      }
-    }
+  // 1. Rivers (a share of the land between RIVER_MIN and RIVER_MAX): each one starts at a river mouth on the coast and winds inland to a spring, as far apart as possible; rivers are added until RIVER_MIN is reached (each one whole, at least MIN_RIVER cells long), and a river stops at RIVER_MAX.
+  const water = new Set<number>(), mouths = new Set<number>(), tried = new Set<number>();
+  const riverCount = () => { let n = 0; for (let v = 0; v < V; v++) if (grid.terrain[v] === LAND && !grid.boundary[v] && occ.hasRiver(v)) n++; return n; };
+  const aim = Math.ceil(RIVER_MIN * landCount(grid)), cap = Math.floor(RIVER_MAX * landCount(grid)), angle = (v: number) => Math.atan2(P[v * 2 + 1]!, P[v * 2]!);
+  const wet = (v: number) => nbrs[v]!.some((n) => occ.hasRiver(n)); // beside a river (a player's, or one laid so far): keep a gap, so rivers never merge into a blob
+  for (let have = riverCount(), tries = 0; have < aim && tries < 16; tries++) {
+    const used = [...tried];
+    const cands = Array.from({ length: V }, (_, v) => v).filter((v) => free(v) && occ.canAdd(v, 'river') && occ.mouthSea(v) >= 0 && !wet(v) && !tried.has(v));
+    const gap = (v: number) => Math.min(Math.PI, ...used.map((m) => { const d = Math.abs(angle(v) - angle(m)); return Math.min(d, Math.PI * 2 - d); }));
+    const mouth = cands.sort((a, b) => gap(b) - gap(a) + (noise(a, 8) - noise(b, 8)) * 0.6)[0];
+    if (mouth === undefined) break;
+    tried.add(mouth);
+    const a = angle(mouth) + (rng() - 0.5) * 1.6, r = 0.3 * rng() * R;
+    const spring = nearest(Math.cos(a) * r, Math.sin(a) * r, (v) => free(v) && inland(v) && occ.canAdd(v, 'river') && !wet(v));
+    if (spring < 0) continue;
+    const route = path(nbrs, mouth, (u) => u === spring, (u) => (free(u) && inland(u) && occ.canAdd(u, 'river') && !wet(u) ? 1 + 2.5 * noise(u, 1) : Infinity)).reverse();
+    if (route.length < MIN_RIVER) continue;
+    for (const v of route) { if (have >= cap) break; if (occ.addRiver(v)) { water.add(v); have++; } else break; }
+    if (water.has(mouth)) mouths.add(mouth);
   }
 
   // Parks: a few open meadows that roads and houses leave alone (cosy, not a solid slab).
@@ -84,7 +86,7 @@ export function generateTown(grid: Grid, occ: Occupancy, nbrs: number[][], seed:
 
   // 2. Roads.
   const isRoad = (v: number) => occ.hasRoad(v);
-  const roadCost = (u: number) => (isRoad(u) ? 0.15 : reserved.has(u) ? Infinity : water.has(u) ? 9 : free(u) ? 1 + 0.7 * noise(u, 2) + 0.9 * Math.max(0, nbrs[u]!.filter(isRoad).length - 1) : Infinity); // beside two roads already: a fat blob, not a street
+  const roadCost = (u: number) => (isRoad(u) ? 0.15 : reserved.has(u) ? Infinity : water.has(u) ? (mouths.has(u) ? Infinity : 9) : free(u) ? 1 + 0.7 * noise(u, 2) + 0.9 * Math.max(0, nbrs[u]!.filter(isRoad).length - 1) : Infinity); // beside two roads already: a fat blob, not a street
   const hubs: number[] = [];
   const hasNet = () => { for (let v = 0; v < V; v++) if (isRoad(v)) return true; return false; };
   // A street end beside every player building that has none.

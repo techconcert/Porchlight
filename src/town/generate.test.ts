@@ -3,7 +3,7 @@ import { buildGrid, vertexNeighbors } from '../grid/grid';
 import { Occupancy } from '../grid/occupancy';
 import { GRID_RADIUS, GRID_SEED, LATTICE_EDGE, MAX_FLOORS, RELAX_ITERATIONS } from '../config';
 import { deriveBuildings } from './buildings';
-import { COVER_MAX, COVER_MIN, clearGenerated, coverage, generateTown } from './generate';
+import { COVER_MAX, COVER_MIN, RIVER_MAX, clearGenerated, coverage, generateTown } from './generate';
 import { stairLands } from './stairs';
 import type { Planted } from './props';
 
@@ -129,6 +129,38 @@ describe('world generator (#31)', () => {
         expect(c, `seed ${i + 1}`).toBeLessThanOrEqual(COVER_MAX);
         expect(w.ms).toBeLessThan(2000);
       });
+    });
+
+    it('lays rivers over 10% of the land, as rivers that run from a mouth on the coast, over 10 seeds', () => {
+      worlds.forEach(({ g, nb, o }, i) => {
+        const land = Array.from({ length: g.vertexCount }, (_, v) => v).filter((v) => g.terrain[v] === 0 && !g.boundary[v]);
+        const rivers = land.filter((v) => o.hasRiver(v));
+        const share = rivers.length / land.length;
+        expect(share, `seed ${i + 1}`).toBeGreaterThanOrEqual(0.1);
+        expect(share, `seed ${i + 1}`).toBeLessThanOrEqual(RIVER_MAX);
+        // Every connected stretch of river reaches the sea at a river mouth, and is more than a single cell.
+        const left = new Set(rivers);
+        while (left.size) {
+          const start = left.values().next().value!, comp = [start], seen = new Set([start]);
+          left.delete(start);
+          for (let k = 0; k < comp.length; k++) for (const n of nb[comp[k]!]!) if (left.has(n)) { left.delete(n); seen.add(n); comp.push(n); }
+          expect(comp.length, `seed ${i + 1}`).toBeGreaterThanOrEqual(8);
+          expect(comp.some((v) => o.mouthSea(v) >= 0 || nb[v]!.some((n) => g.terrain[n] !== 0)), `seed ${i + 1} reaches the sea`).toBe(true);
+        }
+      });
+    });
+
+    it('lays a river around the player\'s build and keeps it (roads over water only as generated bridges)', () => {
+      const g = worlds[2]!.g, nb = worlds[2]!.nb, o = new Occupancy(g, MAX_FLOORS);
+      const land = Array.from({ length: g.vertexCount }, (_, v) => v).filter((v) => o.buildable(v)).sort((a, b) => Math.hypot(g.positions[a * 2]!, g.positions[a * 2 + 1]!) - Math.hypot(g.positions[b * 2]!, g.positions[b * 2 + 1]!));
+      const mine = [land[0]!, land[1]!, land[5]!];
+      o.addRoad(mine[0]!); o.addHouse(mine[1]!); o.addRiver(mine[2]!);
+      const snapMine = () => mine.map((v) => [o.floors(v), o.hasRoad(v), o.hasRiver(v), o.isGenerated(v)].join(':')).join(',');
+      const before = snapMine();
+      generateTown(g, o, nb, 22);
+      expect(snapMine()).toBe(before);
+      const n = land.filter((v) => o.hasRiver(v)).length;
+      expect(n / land.length).toBeGreaterThanOrEqual(0.1);
     });
 
     it('builds in the shallows only stilt houses and piers, never in deep water or on the rim, and joins every pier to a land street', () => {
