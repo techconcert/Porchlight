@@ -53,17 +53,17 @@ describe('bird perches', () => {
   it('the town has perches on several roof kinds', () => {
     const kinds = new Set(roofPerches.map((s) => w.town.roofPlan.roof(Number(s.key.slice(1))).kind));
     expect(roofPerches.length).toBeGreaterThan(8);
-    expect(kinds.size).toBeGreaterThanOrEqual(2); // (hip and gable always; which of the rarer kinds appear depends on the vertex hashes of the grid)
+    expect(kinds.size).toBeGreaterThanOrEqual(3);
   });
 
   for (const tier of [0, 1, 2]) {
-    it(`every roof perch lies on the rendered roof at tier ${tier} (within 7 cm)`, () => {
+    it(`every roof perch lies on the rendered roof at tier ${tier} (within 6 cm)`, () => {
       w.town.pinTier(tier); w.town.flush();
       const meshes = tier === 2 ? priv.chunks.map((c) => c.lod).filter(Boolean) as never[] : [priv.near[tier]!.mesh];
       for (const s of roofPerches) {
-        const hit = Math.max(...meshes.flatMap((m) => [[0, 0], [0.02, 0], [-0.02, 0], [0, 0.02], [0, -0.02]].map(([dx, dz]) => top(m, s.x + dx!, -s.y + dz!) ?? -1))); // tiles leave joints: the highest of five samples
+        const hit = Math.max(...meshes.flatMap((m) => [[0, 0], [0.01, 0], [-0.01, 0], [0, 0.01], [0, -0.01]].map(([dx, dz]) => top(m, s.x + dx!, -s.y + dz!) ?? -1))); // tiles leave joints: the highest of five samples, 1 cm apart (on a steep hub roof a wider spread would read the slope as error)
         expect(hit, s.key).toBeGreaterThan(0);
-        expect.soft(Math.abs(s.z - hit), `${s.key} perch ${s.z.toFixed(3)} surface ${hit.toFixed(3)}`).toBeLessThan(0.07);
+        expect.soft(Math.abs(s.z - hit), `${s.key} perch ${s.z.toFixed(3)} surface ${hit.toFixed(3)}`).toBeLessThan(0.06);
       }
     }, 60000);
   }
