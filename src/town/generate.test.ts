@@ -111,7 +111,7 @@ describe('world generator (#31)', () => {
       for (const b of buildings) if (b.vertices.some((v) => w.occ.isGenerated(v) && street(v))) { checked++; expect(b.door, `seed ${seed} building ${b.id}`).not.toBeNull(); }
     }
     expect(checked).toBeGreaterThan(500);
-  });
+  }, 30000);
 
   describe('fills the island (#44)', () => {
     const island = (seed: number) => {

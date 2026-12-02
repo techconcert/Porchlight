@@ -168,7 +168,7 @@ export function placeProps(grid: Grid, occ: Occupancy, nbrs: number[][], buildin
     const plant = planted.get(v);
     const group = plant !== undefined ? clump(grid, nbrs, v, 91, plant, 3 + Math.floor(unit(v, 16) * 3), 0.5) : spots.has(v) && treeClear(grid, occ, nbrs, v) ? spots.get(v) : undefined;
     if (group) { for (const t of group) out.trees.push({ v, ...t }); continue; }
-    if (unit(v, 21) >= GARDEN_CHANCE) continue;
+    if (unit(v, 21) >= GARDEN_CHANCE || nbrs[v]!.some((n) => spots.has(n) && treeClear(grid, occ, nbrs, n))) continue; // no garden right beside a grove spot
     // The home this plot belongs to: the neighbour with the lowest hash (stable while that neighbour stands).
     let best = -1, bh = Infinity;
     for (const n of nbrs[v]!) if (homeAt.has(n)) { const h = hash(n, v + 5); if (h < bh) { bh = h; best = n; } }
