@@ -26,7 +26,13 @@ export interface WalkGraph extends Graph {
 export function buildWalkGraph(grid: Grid, occ: Occupancy, nbrs: number[][], buildings: Building[]): WalkGraph {
   const g: WalkGraph = { x: [], y: [], adj: [], doors: new Map(), sidewalk: 0, h: makeHeightAt(grid, occ) };
   const P = grid.positions, key = new Map<string, number>(), seen = new Set<string>();
-  const get = (k: string, x: number, y: number) => key.get(k) ?? (key.set(k, addNode(g, x, y)), key.size - 1);
+  g.room = [];
+  /** Node `k` at (x, y); `edge` is the grid edge length it sits on, which sets the width of the sidewalk strip there (a fraction of the quad edge). */
+  const get = (k: string, x: number, y: number, edge = Infinity) => {
+    let id = key.get(k);
+    if (id === undefined) { id = addNode(g, x, y); key.set(k, id); g.room![id] = SIDEWALK_W / 2 * edge; }
+    return id;
+  };
   // Bilinear point of quad q, measured from corner k: u along k -> k+1, v along k -> k+3 (quad edge = 1).
   const at = (q: number, k: number, u: number, v: number) => {
     const c = [0, 1, 2, 3].map((i) => grid.quads[q * 4 + (k + i) % 4]!);
@@ -41,11 +47,11 @@ export function buildWalkGraph(grid: Grid, occ: Occupancy, nbrs: number[][], bui
     else if (n === 2 && road.some((r, k) => r && road[(k + 1) % 4])) p = at(q, road.findIndex((r, k) => r && road[(k + 1) % 4]), 0.5, SC);
     else if (n === 3) p = at(q, (road.indexOf(false) + 2) % 4, SC, SC);
     else p = at(q, 0, 0.5, 0.5);
-    return get(`c${q}`, p[0], p[1]);
+    return get(`c${q}`, p[0], p[1], Math.min(...[0, 1, 2, 3].map((k) => { const a = grid.quads[q * 4 + k]!, b = grid.quads[q * 4 + (k + 1) % 4]!; return Math.hypot(P[a * 2]! - P[b * 2]!, P[a * 2 + 1]! - P[b * 2 + 1]!); })));
   };
   const mid = (a: number, b: number) => {
     const r = occ.hasRoad(a) ? a : b, n = r === a ? b : a;
-    return get(`m${Math.min(a, b)},${Math.max(a, b)}`, P[r * 2]! + (P[n * 2]! - P[r * 2]!) * SC, P[r * 2 + 1]! + (P[n * 2 + 1]! - P[r * 2 + 1]!) * SC);
+    return get(`m${Math.min(a, b)},${Math.max(a, b)}`, P[r * 2]! + (P[n * 2]! - P[r * 2]!) * SC, P[r * 2 + 1]! + (P[n * 2 + 1]! - P[r * 2 + 1]!) * SC, Math.hypot(P[n * 2]! - P[r * 2]!, P[n * 2 + 1]! - P[r * 2 + 1]!));
   };
   const both = (a: number, b: number, cross = false) => {
     const k = a < b ? `${a},${b}` : `${b},${a}`;

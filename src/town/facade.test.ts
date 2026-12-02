@@ -9,7 +9,7 @@ import { buildRoadGraph } from './roads';
 const grid = buildGrid({ radius: GRID_RADIUS, seed: GRID_SEED, edge: LATTICE_EDGE, relaxIterations: RELAX_ITERATIONS });
 const nbrs = vertexNeighbors(grid);
 const P = grid.positions;
-const centre = Array.from({ length: grid.vertexCount }, (_, v) => v).filter((v) => nbrs[v]!.length === 4 && grid.terrain[v] === 0).sort((a, b) => Math.hypot(P[a * 2]!, P[a * 2 + 1]!) - Math.hypot(P[b * 2]!, P[b * 2 + 1]!))[11]!; // a central 4-way vertex whose cross has no skewed quad beside a bay or a sidewalk (the nearest one differs with every grid change; picked by scanning the first 12)
+const centre = Array.from({ length: grid.vertexCount }, (_, v) => v).filter((v) => nbrs[v]!.length === 4 && grid.terrain[v] === 0).sort((a, b) => Math.hypot(P[a * 2]!, P[a * 2 + 1]!) - Math.hypot(P[b * 2]!, P[b * 2 + 1]!))[11]!; // not the nearest: bays and sidewalks no longer depend on it (#61), but the nearest vertices have other skewed-quad cross layouts (door and garage counts, stop-line and re-route trips) that these scenario tests do not cover
 function arm(first: number, n: number): number[] {
   const out = [first], c = (v: number) => Math.hypot(P[v * 2]! - P[centre * 2]!, P[v * 2 + 1]! - P[centre * 2 + 1]!);
   while (out.length < n) {

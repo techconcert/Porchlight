@@ -33,7 +33,7 @@ export interface RoadGraph extends Graph {
  * Lane centre is half a lane width from the road centre line. The asphalt reaches (1 - SIDEWALK_W / 0.5) * hw; a bay is a
  * strip of asphalt between the lane and the sidewalk, so a parked car never touches either driving lane.
  */
-const MARGIN = 0.005, BAY_MIN_EDGE = BAY_L + 0.45;
+const SA = 0.5 - SIDEWALK_W, MARGIN = 0.005, BAY_MIN_EDGE = BAY_L + 0.45;
 
 /** Key of the garage spot of a building (negative, so it never collides with a bay key). */
 export const garageKey = (building: number) => -(building + 1);
@@ -85,7 +85,13 @@ export function buildRoadGraph(grid: Grid, occ: Occupancy, nbrs: number[][], bui
       }));
       for (const s of sides) {
       const sg = Math.sign(s.l) || 1;
-      const nx = -dy * sg, ny = dx * sg, c = Math.abs(s.l) * (1 - SIDEWALK_W / 0.5) - CAR_W / 2 - 0.005; // this side's own asphalt edge
+      // The asphalt edge is the line at SA of the quad's own bilinear frame, from v + SA (v' - v) to w + SA (w' - w), v' and w' being
+      // the off-road corners beside v and w. On a skewed quad it slants away from the kerb: take its distance at both ends of the bay.
+      const qc = [0, 1, 2, 3].map((k) => grid.quads[s.q * 4 + k]!), i = qc.indexOf(v), fwd = qc[(i + 1) % 4] === w;
+      const corner = (o: number, p: number) => { const ex = P[o * 2]! + (P[p * 2]! - P[o * 2]!) * SA - P[v * 2]!, ey = P[o * 2 + 1]! + (P[p * 2 + 1]! - P[o * 2 + 1]!) * SA - P[v * 2 + 1]!; return [ex * dx + ey * dy, Math.abs(ey * dx - ex * dy)] as const; };
+      const [a1, l1] = corner(v, qc[(i + (fwd ? 3 : 1)) % 4]!), [a2, l2] = corner(w, qc[(i + 2) % 4]!);
+      const edge = Math.min(...[-1, 1].map((e) => l1 + (l2 - l1) * (len / 2 + e * BAY_L / 2 - a1) / (a2 - a1)));
+      const nx = -dy * sg, ny = dx * sg, c = edge - CAR_W / 2 - 0.005;
       if (c - CAR_W / 2 < off + CAR_W / 2 + MARGIN) continue; // road too narrow for a bay clear of both lanes
       // sg < 0: the bay is right of v -> w (enter a -> b); otherwise right of w -> v.
       const [ea, eb, ex, ey] = sg < 0 ? [a, b, dx, dy] : [b, a, -dx, -dy];

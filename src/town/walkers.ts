@@ -9,6 +9,8 @@ import { Outdoors } from './outdoors';
 
 /** Sideways shift of the walking line to the right of travel (the sidewalk strip holds two people side by side; the line runs a quarter of the way in from its middle). */
 const OFFSET = 0.07;
+/** ... but never more than this share of the strip's half-width: on a short grid edge the strip is narrow, and the shift would put the walker on the asphalt. */
+const ROOM_SHARE = 0.25;
 /** Distance over which a walker shrinks into / grows out of a door, and seconds to fade out when stranded. */
 const DOOR = 0.3, FADE_SECONDS = 0.4;
 
@@ -42,7 +44,8 @@ export function smoothRoute(g: Graph, nodes: number[], from?: [number, number], 
   const o = p.map((q, i) => {
     if (i === 0 || i === p.length - 1) return q;
     const a = dir(p[i - 1]!, q), b = dir(q, p[i + 1]!), dx = a[0] + b[0], dy = a[1] + b[1], l = Math.hypot(dx, dy) || 1;
-    return [q[0] + (dy / l) * OFFSET, q[1] - (dx / l) * OFFSET] as [number, number];
+    const n = nodes[i - (from ? 1 : 0)], off = Math.min(OFFSET, ROOM_SHARE * (n === undefined ? Infinity : g.room?.[n] ?? Infinity));
+    return [q[0] + (dy / l) * off, q[1] - (dx / l) * off] as [number, number];
   });
   const pts = [o[0]![0], o[0]![1]];
   for (let i = 0; i + 1 < o.length; i++) {

@@ -12,7 +12,7 @@ import { Pedestrians, smoothRoute } from './walkers';
 const grid = buildGrid({ radius: GRID_RADIUS, seed: GRID_SEED, edge: LATTICE_EDGE, relaxIterations: RELAX_ITERATIONS });
 const nbrs = vertexNeighbors(grid);
 const P = grid.positions;
-const centre = Array.from({ length: grid.vertexCount }, (_, v) => v).filter((v) => nbrs[v]!.length === 4 && grid.terrain[v] === 0).sort((a, b) => Math.hypot(P[a * 2]!, P[a * 2 + 1]!) - Math.hypot(P[b * 2]!, P[b * 2 + 1]!))[11]!; // a central 4-way vertex whose cross has no skewed quad beside a bay or a sidewalk (the nearest one differs with every grid change; picked by scanning the first 12)
+const centre = Array.from({ length: grid.vertexCount }, (_, v) => v).filter((v) => nbrs[v]!.length === 4 && grid.terrain[v] === 0).sort((a, b) => Math.hypot(P[a * 2]!, P[a * 2 + 1]!) - Math.hypot(P[b * 2]!, P[b * 2 + 1]!))[11]!; // not the nearest: bays and sidewalks no longer depend on it (#61), but the nearest vertices have other skewed-quad cross layouts (door and garage counts, stop-line and re-route trips) that these scenario tests do not cover
 /** A chain of `n` vertices leading away from `from`, starting at `first`, always stepping outward. */
 function arm(first: number, n: number): number[] {
   const out = [first];
@@ -311,7 +311,7 @@ describe('sidewalks', () => {
         const x = r.pts[i * 2 - 2]! + (r.pts[i * 2]! - r.pts[i * 2 - 2]!) * t, y = r.pts[i * 2 - 1]! + (r.pts[i * 2 + 1]! - r.pts[i * 2 - 1]!) * t;
         if (r.cross![i - 1]) { crossed++; continue; } // zebra crossings are on the asphalt by design
         samples++;
-        if (onAsphalt(x, y, w.occ)) { onRoad++; if (onRoad < 6) console.log('DBG2', x.toFixed(3), y.toFixed(3), 's', s.toFixed(2), 'of', r.cum[r.cum.length - 1]!.toFixed(2), 'nodes', nodes.length); }
+        if (onAsphalt(x, y, w.occ)) onRoad++;
       }
     }
     expect(samples).toBeGreaterThan(500);
