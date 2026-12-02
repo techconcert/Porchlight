@@ -7,10 +7,10 @@ import { stairLands } from './stairs';
 
 /** Coverage target band (issue #44): the generator tops up until `coverage` is at least COVER_MIN and trims if it is over COVER_MAX; COVER_AIM is the middle it steers to. Park radius (world units) and the number of piers. */
 export const COVER_MIN = 0.85, COVER_MAX = 0.9, COVER_AIM = 0.875;
-/** Rivers cover this share of the land vertices (v3: at least 10%; they are laid until RIVER_MIN, and never past RIVER_MAX); they count as used land in `coverage`, so the town fills the 0.85 to 0.90 band with the rivers inside it. */
-export const RIVER_MIN = 0.105, RIVER_MAX = 0.12;
-/** Share of the tree-cluster spots (and their neighbours) kept clear of the town, so the rivers take their share from buildings and not from trees. 0.15 gives about 1500 trees over 20 seeds (2060 with no rivers); 0.2 and up breaks the far-view triangle budget in perf.test.ts. */
-const GROVE_SHARE = 0.15, MIN_RIVER = 8, PARK_R = 4.2, PIER_CHAINS = [3, 5];
+/** Rivers cover this share of the land vertices (v3: about 5%; they are laid until RIVER_MIN, and never past RIVER_MAX); they count as used land in `coverage`, so the town fills the 0.85 to 0.90 band with the rivers inside it. */
+export const RIVER_MIN = 0.05, RIVER_MAX = 0.06;
+/** Share of the tree-cluster spots (and their neighbours) kept clear of the town, so the rivers take their share from buildings and not from trees. 0.3 gives about 2300 trees over 20 seeds (2060 with no rivers); more trees need a bigger far-view triangle budget (perf.test.ts). */
+const GROVE_SHARE = 0.3, MIN_RIVER = 8, PARK_R = 4.2, PIER_CHAINS = [3, 5];
 
 /** Land vertices the coverage is measured over: land, not the outer boundary. */
 const landCount = (grid: Grid) => { let n = 0; for (let v = 0; v < grid.vertexCount; v++) if (grid.terrain[v] === LAND && !grid.boundary[v]) n++; return n; };
@@ -33,7 +33,7 @@ export function coverage(grid: Grid, occ: Occupancy, nbrs: number[][], seed: num
  * and any edit by the player takes the mark off, so a re-roll (`clearGenerated`, then `generateTown` with a new seed) replaces only the generator's own cells.
  * Deterministic per seed and player layout. It only ever writes to empty vertices (and lays roads across its own water as bridges), so player cells stay as they are.
  *
- *  1. Rivers: two or three winding rivers from river mouths on the coast to springs inland, 10.5 to 12% of the land (RIVER_MIN, RIVER_MAX).
+ *  1. Rivers: two or three winding rivers from river mouths on the coast to springs inland, 5 to 6% of the land (RIVER_MIN, RIVER_MAX).
  *  2. Roads: a few hubs (plus a hub beside every player building that has no street) joined by cheapest paths to the network so far, which starts as the player's roads, so the
  *     generated streets connect to theirs; paths reuse roads and cross generated water on bridges.
  *  3. Blocks: houses and shops on the vertices beside a land road (taller and more shops towards the middle), a second row behind them, so every building has a wall on a sidewalk

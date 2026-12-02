@@ -12,3 +12,7 @@
 - Numbers over 20 seeds (generate seed = island seed): trees 1514 in total (41 to 103 per island); with no rivers 2061; rivers only (previous commit) 823. Coverage 0.850 to 0.872; river share 0.108 to 0.120. props.test floors back to 8 per seed and 300 in total (passes).
 - Limit: 2000 trees (the no-river level) needs GROVE_SHARE 0.2, but then the far-view triangle budget in src/render/perf.test.ts goes over (231k vs 230k; 0.25 gives 235k). So trees sit at about 73% of the no-river level. Raising the budget is the lever if you want more.
 - generate.test.ts: the 40-seed door test got a 30 s timeout (3.5 s alone, timed out at 5 s under two workers).
+- 2026-12-02 User direction: rivers are too much at 11%. `RIVER_MIN` 0.05, `RIVER_MAX` 0.06 (rivers still run from mouths inland, at least 8 cells). Tests: share 0.05 to RIVER_MAX over 10 seeds.
+- Groves: `GROVE_SHARE` 0.3. Over 20 seeds (generate seed = island seed): trees 2288 in total (min 64 per island; no rivers 2061, 0.15 gave 1816, 0.25 gave 1952), coverage 0.852 to 0.863, river share 0.051 to 0.060. Browser shots: 0.052 and 0.059, 3 and 5 bridges.
+- Far-view triangles (perf.test.ts, 11 as generate seed): 202.6k against the 230k budget, so the user-approved budget raise (2026-12-02) was not needed and the budget is unchanged.
+- At the time of this run the tree-wide `tsc` and river.test.ts were failing in the mouth agent's uncommitted files (town.ts `mouthCorner`, ground.ts), not in these files.
