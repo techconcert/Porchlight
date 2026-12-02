@@ -9,7 +9,7 @@ const shot = async (name, hour, T, pos, target, fov = 42) => {
     renderer.setAnimationLoop(null);
     clock.speed = 0; clock.hour = hour;
     const light = view.setTime(hour);
-    openSea.setLight(light); openSea.update(T); seaLife.update(T, light.sunI > 1.8 ? 1 : 0); view.sea.update(light.water, T);
+    openSea.setLight(light); openSea.update(T); seaLife.update(T, light.sunI > 1.8 ? 1 : 0, { x: pos[0], y: pos[1], z: pos[2] }); view.sea.update(light.water, T);
     view.setHover(-1, 0);
     view.camera.fov = fov; view.camera.position.set(...pos); view.camera.lookAt(...target); view.camera.updateProjectionMatrix(); view.camera.updateMatrixWorld();
     view.followCamera();
@@ -29,6 +29,7 @@ await shot('dolphins-close', 12, d.t0 + 0.4 + 0.5, at(d, 6.5, d.yaw + 2.1, 1.6),
 await shot('dolphins-far', 12, d.t0 + 1.2, [Math.sin(0.62) * 84, 40, Math.cos(0.62) * 84], [d.x * 0.6, 0, d.z * 0.6], 46);
 // Whale with its spout (4.5 s into the event), and just as it rises (a ring where the back breaks).
 await shot('whale-spout', 12, w.t0 + 4.8, at(w, 24, w.yaw + 1.7, 3.5), [w.x, 1.2, w.z], 42);
+await shot('whale-dive', 12, w.t0 + 8.2, at(w, 20, w.yaw + 1.7, 3.0), [w.x, 1.0, w.z], 42);
 await shot('whale-rise', 17.5, w.t0 + 2.2, at(w, 24, w.yaw + 1.7, 3.0), [w.x, 0.3, w.z], 42);
 // Gulls round the lighthouse and round the first boat.
 const L = info.lamp;

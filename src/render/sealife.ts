@@ -18,7 +18,7 @@ import { DEEP_LIMIT, ball, bake, boatPose, mulberry, reachOf, sstep, type Plan }
 export const SEALIFE_CALL_BUDGET = 2;
 const TAU = Math.PI * 2;
 const DOLPHIN_PERIOD = 38, WHALE_PERIOD = 95, JUMP_PERIOD = 11;
-const JUMP_FISH = 0.9, DOLPHIN_JUMP = 1.6, DOLPHIN_GAP = 0.4, DOLPHIN_LEN = 5.5, DOLPHIN_H = 1.3, WHALE_DUR = 9, RING_LIFE = 1.4;
+const JUMP_FISH = 0.9, DOLPHIN_JUMP = 1.6, DOLPHIN_GAP = 0.4, DOLPHIN_LEN = 5.5, DOLPHIN_H = 1.3, WHALE_DUR = 10, RING_LIFE = 1.4;
 
 export interface DolphinEvent { t0: number; dur: number; x: number; z: number; yaw: number; count: number }
 export interface WhaleEvent { t0: number; dur: number; x: number; z: number; yaw: number }
@@ -85,7 +85,6 @@ export function planSeaLife(seed: number, grid: Grid, open: Plan | null): SeaPla
 
 interface Src { pos: Float32Array; nrm: Float32Array; col: Float32Array; count: number }
 const SKIN = { dolphinBack: new Color(0x5b7cae), whaleBack: new Color(0x566c96), belly: new Color(PALETTE.trim), whaleBelly: new Color(0xdde7ef) };
-const two = (back: Color, belly: Color, y0: number, y1: number) => (_x: number, y: number) => new Color().copy(belly).lerp(back, sstep(y0, y1, y));
 const merged = (parts: BufferGeometry[]): Src => {
   const g = mergeGeometries(parts, false)!;
   for (const p of parts) p.dispose();
@@ -94,25 +93,91 @@ const merged = (parts: BufferGeometry[]): Src => {
 /** A rounded blob of radii (rx, ry, rz) at (x, y, z), rolled by `roll` about z. */
 const blob = (rx: number, ry: number, rz: number, x: number, y: number, z: number, colour: number | ((x: number, y: number, z: number) => Color), roll = 0) =>
   bake(ball(), colour, new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), roll), new Vector3(rx, ry, rz)));
+
+type V3 = [number, number, number];
+/** Smooth interpolation through keys [t, a, b] at t in 0..1: a cubic Hermite spline with finite-difference tangents (no flat spots at the keys), never below 0. */
+const keyed = (keys: number[][]) => (t: number): [number, number] => {
+  let i = 0;
+  while (i + 2 < keys.length && t > keys[i + 1]![0]!) i++;
+  const k0 = keys[i]!, k1 = keys[i + 1]!, h = k1[0]! - k0[0]!, u = h > 0 ? Math.min(1, Math.max(0, (t - k0[0]!) / h)) : 0;
+  const slope = (j: number, c: number) => { const p = keys[Math.max(0, j - 1)]!, n = keys[Math.min(keys.length - 1, j + 1)]!; return (n[c]! - p[c]!) / ((n[0]! - p[0]!) || 1); };
+  const h00 = 2 * u ** 3 - 3 * u * u + 1, h10 = u ** 3 - 2 * u * u + u, h01 = -2 * u ** 3 + 3 * u * u, h11 = u ** 3 - u * u;
+  const f = (c: number) => Math.max(0, h00 * k0[c]! + h10 * h * slope(i, c) + h01 * k1[c]! + h11 * h * slope(i + 1, c));
+  return [f(1), f(2)];
+};
+/**
+ * A smooth swept body: elliptical sections along a spine (`pts`), radii (a, b) from `rad(t)`: `a` along N = B x T, `b` along the binormal; smooth normals, round caps where the radius reaches 0.
+ * `B` picks the frame (z for a body or an upright fin, y for a flat fluke or flipper). Colour per vertex from `colour(x, y, z)`.
+ */
+function tube(pts: V3[], rad: (t: number) => [number, number], colour: (x: number, y: number, z: number) => Color, B: V3 = [0, 0, 1], around = 12): BufferGeometry {
+  const n = pts.length, pos: number[] = [], col: number[] = [], idx: number[] = [];
+  const nb = new Vector3(), T = new Vector3(), N = new Vector3(), B2 = new Vector3(), bv = new Vector3(...B).normalize();
+  for (let i = 0; i < n; i++) {
+    const p0 = pts[Math.max(0, i - 1)]!, p1 = pts[Math.min(n - 1, i + 1)]!;
+    T.set(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]).normalize();
+    N.crossVectors(bv, T).normalize(); B2.crossVectors(T, N);
+    const [a, b] = rad(i / (n - 1));
+    for (let j = 0; j < around; j++) {
+      const f = (j / around) * TAU, x = pts[i]![0] + N.x * a * Math.cos(f) + B2.x * b * Math.sin(f), y = pts[i]![1] + N.y * a * Math.cos(f) + B2.y * b * Math.sin(f), z = pts[i]![2] + N.z * a * Math.cos(f) + B2.z * b * Math.sin(f);
+      pos.push(x, y, z);
+      const c = colour(x, y, z); col.push(c.r, c.g, c.b);
+    }
+  }
+  for (let i = 0; i + 1 < n; i++) for (let j = 0; j < around; j++) { const a = i * around + j, b2 = i * around + (j + 1) % around, c2 = a + around, d = b2 + around; idx.push(a, c2, b2, b2, c2, d); }
+  // Wind outward: check one triangle at mid-length against the direction from the spine to the vertex.
+  const tri = (i0: number, i1: number, i2: number) => {
+    const A = new Vector3(pos[i0 * 3]!, pos[i0 * 3 + 1]!, pos[i0 * 3 + 2]!), Bp = new Vector3(pos[i1 * 3]!, pos[i1 * 3 + 1]!, pos[i1 * 3 + 2]!), C = new Vector3(pos[i2 * 3]!, pos[i2 * 3 + 1]!, pos[i2 * 3 + 2]!);
+    const nrm = nb.copy(Bp).sub(A).cross(C.sub(A)), s0 = pts[Math.floor(n / 2)]!;
+    return nrm.dot(new Vector3(A.x - s0[0], A.y - s0[1], A.z - s0[2]));
+  };
+  const m = Math.floor(n / 2) - 1 >= 0 ? Math.floor(n / 2) - 1 : 0, k0 = idx.slice((m * around) * 6, (m * around) * 6 + 3);
+  if (tri(k0[0]!, k0[1]!, k0[2]!) < 0) for (let q = 0; q < idx.length; q += 3) { const t = idx[q + 1]!; idx[q + 1] = idx[q + 2]!; idx[q + 2] = t; }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new Float32BufferAttribute(pos, 3)); g.setAttribute('color', new Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+  return g.toNonIndexed();
+}
+const along = (n: number, f: (t: number) => V3): V3[] => Array.from({ length: n + 1 }, (_, i) => f(i / n));
+/** Section spacing that crowds the ends (rounder caps): t = (1 - cos(pi u)) / 2. */
+const crowd = (u: number) => (1 - Math.cos(Math.PI * u)) / 2;
+const flat = (c: Color) => () => c;
+const bodyColour = (back: Color, belly: Color, y0: number, y1: number) => (_x: number, y: number) => new Color().copy(belly).lerp(back, sstep(y0, y1, y));
+
 const dolphinSrc = (): Src => {
-  const c = two(SKIN.dolphinBack, SKIN.belly, -0.1, 0.12);
-  return merged([blob(0.85, 0.3, 0.3, 0, 0, 0, c), blob(0.32, 0.1, 0.11, 0.95, -0.04, 0, c), blob(0.5, 0.17, 0.17, -0.8, 0.02, 0, c), blob(0.26, 0.24, 0.05, -0.05, 0.28, 0, SKIN.dolphinBack.getHex(), 0.6),
-    blob(0.14, 0.05, 0.4, -1.25, 0.05, 0, SKIN.dolphinBack.getHex()), blob(0.28, 0.04, 0.15, 0.3, -0.16, 0.3, SKIN.dolphinBack.getHex(), -0.4), blob(0.28, 0.04, 0.15, 0.3, -0.16, -0.3, SKIN.dolphinBack.getHex(), -0.4)]);
+  const back = SKIN.dolphinBack, col = bodyColour(back, SKIN.belly, -0.14, 0.1);
+  const body = tube(along(28, (u) => { const t = crowd(u); return [-1.25 + 2.7 * t, 0.07 - 0.1 * (2 * t - 1) ** 2, 0]; }), keyed([[0, 0.0, 0.0], [0.03, 0.04, 0.06], [0.14, 0.09, 0.12], [0.3, 0.21, 0.25], [0.5, 0.3, 0.31], [0.68, 0.29, 0.29], [0.8, 0.22, 0.2], [0.88, 0.14, 0.13], [0.93, 0.065, 0.07], [0.985, 0.045, 0.05], [1, 0, 0]]), col, [0, 0, 1], 14);
+  const fin = tube(along(8, (s) => [-0.05 - 0.42 * s ** 1.7, 0.24 + 0.4 * s - 0.12 * s * s, 0]), keyed([[0, 0.2, 0.06], [0.5, 0.12, 0.03], [0.9, 0.04, 0.012], [1, 0, 0]]), flat(back), [0, 0, 1], 8);
+  const parts = [body, fin];
+  for (const sg of [1, -1]) {
+    parts.push(tube(along(8, (s) => [-1.15 - 0.4 * s * s, 0.04, sg * 0.6 * s]), keyed([[0, 0.16, 0.05], [0.5, 0.24, 0.03], [0.85, 0.15, 0.018], [1, 0, 0]]), flat(back), [0, 1, 0], 8));
+    parts.push(tube(along(6, (s) => [0.32 - 0.3 * s, -0.17 - 0.2 * s, sg * (0.2 + 0.3 * s)]), keyed([[0, 0.13, 0.04], [0.55, 0.12, 0.026], [1, 0, 0]]), flat(back), [0, 1, 0], 8));
+  }
+  return merged(parts);
 };
 const whaleSrc = (): Src => {
-  const c = two(SKIN.whaleBack, SKIN.whaleBelly, -0.5, 0.2);
-  return merged([blob(3.4, 0.95, 1.15, 0, 0, 0, c), blob(1.3, 0.8, 1.0, 2.6, -0.05, 0, c), blob(0.35, 0.4, 0.07, -0.8, 0.95, 0, SKIN.whaleBack.getHex(), 0.5),
-    blob(0.9, 0.1, 0.34, 1.0, -0.55, 0.95, SKIN.whaleBack.getHex(), -0.3), blob(0.9, 0.1, 0.34, 1.0, -0.55, -0.95, SKIN.whaleBack.getHex(), -0.3)]);
+  const back = SKIN.whaleBack, col = bodyColour(back, SKIN.whaleBelly, -0.55, 0.3);
+  const body = tube(along(32, (u) => { const t = crowd(u); return [-3.4 + 6.9 * t, 0.1 - 0.35 * (2 * t - 1) ** 2, 0]; }), keyed([[0, 0.0, 0.0], [0.03, 0.14, 0.1], [0.14, 0.28, 0.2], [0.3, 0.7, 0.72], [0.45, 0.98, 1.05], [0.62, 0.92, 0.95], [0.8, 0.82, 0.85], [0.92, 0.62, 0.66], [0.97, 0.35, 0.38], [1, 0, 0]]), col, [0, 0, 1], 14);
+  const hump = tube(along(6, (s) => [-1.5 - 0.45 * s, 0.7 + 0.42 * s, 0]), keyed([[0, 0.42, 0.14], [0.6, 0.2, 0.07], [1, 0, 0]]), flat(back), [0, 0, 1], 8);
+  const parts = [body, hump];
+  for (const sg of [1, -1]) {
+    parts.push(tube(along(8, (s) => [-3.35 - 0.7 * s * s, 0.12, sg * 1.9 * s]), keyed([[0, 0.38, 0.1], [0.5, 0.42, 0.05], [0.9, 0.18, 0.025], [1, 0, 0]]), flat(back), [0, 1, 0], 8));
+    parts.push(tube(along(6, (s) => [1.3 - 1.0 * s, -0.55 - 0.35 * s, sg * (0.7 + 0.9 * s)]), keyed([[0, 0.4, 0.1], [0.6, 0.28, 0.05], [1, 0, 0]]), flat(back), [0, 1, 0], 8));
+  }
+  return merged(parts);
 };
-const puffSrc = () => merged([blob(1, 1, 1, 0, 0, 0, 0xf4fbff)]);
 const fishSrc = () => merged([blob(0.2, 0.07, 0.07, 0, 0, 0, 0xdfe8ee), blob(0.08, 0.06, 0.02, -0.22, 0, 0, 0xb9c8d6)]);
-const gullBody = () => merged([blob(0.3, 0.1, 0.1, 0, 0, 0, 0xf6f6f2), blob(0.1, 0.07, 0.07, 0.3, 0.06, 0, 0xf6f6f2), blob(0.07, 0.025, 0.03, 0.4, 0.05, 0, 0xf0a030), blob(0.14, 0.02, 0.06, -0.32, 0.01, 0, 0xb9bcc4)]);
-const gullWing = () => merged([blob(0.2, 0.025, 0.46, 0, 0.04, 0.45, 0xc4c8d0)]);
+const gullBody = (): Src => {
+  const white = new Color(0xf6f6f2);
+  return merged([tube(along(12, (u) => { const t = crowd(u); return [-0.34 + 0.8 * t, 0.02 * t, 0]; }), keyed([[0, 0, 0], [0.04, 0.012, 0.04], [0.2, 0.06, 0.09], [0.5, 0.1, 0.1], [0.72, 0.07, 0.075], [0.84, 0.075, 0.07], [0.92, 0.07, 0.06], [1, 0, 0]]), (_x, y) => new Color().copy(white).lerp(new Color(0xd6d8de), sstep(0.0, 0.08, y) * 0.5), [0, 0, 1], 10),
+    tube(along(4, (s) => [0.4 + 0.1 * s, 0.05 - 0.01 * s, 0]), keyed([[0, 0.032, 0.03], [0.8, 0.02, 0.018], [1, 0, 0]]), flat(new Color(0xf0a030)), [0, 0, 1], 8),
+    tube(along(4, (s) => [-0.3 - 0.2 * s, 0.01, 0]), keyed([[0, 0.05, 0.03], [0.7, 0.07, 0.014], [1, 0, 0.01]]), flat(new Color(0xb9bcc4)), [0, 1, 0], 8)]);
+};
+/** A bent wing: arches up from the shoulder and droops at the tip, extending to +z. */
+const gullWing = (): Src => merged([tube(along(8, (s) => [0.03 - 0.3 * s * s, 0.05 + 0.18 * Math.sin(Math.PI * Math.min(1, s * 1.2)) * (1 - 0.5 * s) - 0.1 * s * s, 1.15 * s]), keyed([[0, 0.17, 0.03], [0.4, 0.2, 0.022], [0.8, 0.1, 0.014], [1, 0, 0]]), (_x, _y, z) => new Color(0xf0f0ec).lerp(new Color(0x9aa0aa), sstep(0.75, 1.1, z)), [0, 1, 0], 8)]);
 
 // ---------------------------------------------------------------- scene object
 
 interface Prim { src: Src; start: number }
-const RINGS = 10, RING_SEG = 16, RING_VERTS = RING_SEG * 3, SHADOWS = 18, SHADOW_VERTS = 7, WATER_Y = SEA_Y + 0.05;
+const RINGS = 10, RING_SEG = 16, RING_VERTS = RING_SEG * 3, SHADOWS = 18, SHADOW_VERTS = 7, PUFFS = 10, PUFF_VERTS = 25, PUFF_BASE = RINGS * RING_VERTS + SHADOWS * SHADOW_VERTS, WATER_Y = SEA_Y + 0.05;
 
 export interface SeaLife {
   group: Group;
@@ -120,7 +185,7 @@ export interface SeaLife {
   /** Build for a map (disposing the previous one); `open` is the open-sea plan (boats and lighthouse for the gulls). */
   set(seed: number, grid: Grid, open: Plan | null): SeaPlan;
   /** Advance to time t (seconds); `day` 0..1 (gulls fly by day). */
-  update(t: number, day: number): void;
+  update(t: number, day: number, camera?: { x: number; y: number; z: number }): void;
   stats(): { calls: number; triangles: number };
   dispose(): void;
 }
@@ -133,9 +198,9 @@ export function createSeaLife(scene: Scene): SeaLife {
   let meshes: Mesh[] = [], openRef: Plan | null = null;
   let prims: Prim[] = [], shown: boolean[] = [], pos: Float32Array = new Float32Array(0), nrm: Float32Array = new Float32Array(0), solidGeo: BufferGeometry | null = null;
   let softPos: Float32Array = new Float32Array(0), softCol: Float32Array = new Float32Array(0), softGeo: BufferGeometry | null = null, ringsUsed = 0;
-  // Prim slots: [0..2] dolphins, [3] whale, [4..9] spout puffs, [10] jumping fish, then per gull (body, left wing, right wing).
-  const D0 = 0, W0 = 3, P0 = 4, F0 = 10, G0 = 11;
-  const M = new Matrix4(), Q = new Quaternion(), Qa = new Quaternion(), V = new Vector3(), S = new Vector3(), ONE = new Vector3(1.7, 1.7, 1.7), UP = new Vector3(0, 1, 0), X = new Vector3(1, 0, 0), Z = new Vector3(0, 0, 1);
+  // Prim slots: [0..2] dolphins, [3] whale, [4] jumping fish, then per gull (body, left wing, right wing).
+  const D0 = 0, W0 = 3, F0 = 4, G0 = 5;
+  const M = new Matrix4(), Q = new Quaternion(), Qa = new Quaternion(), V = new Vector3(), S = new Vector3(), ONE = new Vector3(1.4, 1.4, 1.4), UP = new Vector3(0, 1, 0), X = new Vector3(1, 0, 0), Z = new Vector3(0, 0, 1);
   const put = (k: number, m: Matrix4) => {
     const p = prims[k]!, s = p.src;
     for (let i = 0; i < s.count; i++) {
@@ -165,6 +230,16 @@ export function createSeaLife(scene: Scene): SeaLife {
       softCol[v * 4 + 3] = row === 1 ? a : 0;
     }
   };
+  /** A soft puff: one upright disc turned to face the camera (centre bright, two rings fading to nothing at the rim), so it reads as a round soft blob from any side. */
+  const camPos = new Vector3(1e3, 0, 0);
+  const puffAt = (k: number, x: number, y: number, z: number, r: number, a: number) => {
+    let rx = camPos.z - z, rz = -(camPos.x - x); const l = Math.hypot(rx, rz) || 1; rx /= l; rz /= l;
+    for (let j = 0; j < 25; j++) {
+      const v = PUFF_BASE + k * PUFF_VERTS + j, ring = j ? 1 + Math.floor((j - 1) / 12) : 0, ang = (((j - 1) % 12) / 12) * TAU, rr = ring === 0 ? 0 : r * (ring === 1 ? 0.55 : 1), c = Math.cos(ang) * rr, sn = Math.sin(ang) * rr;
+      softPos[v * 3] = x + rx * c; softPos[v * 3 + 1] = y + sn; softPos[v * 3 + 2] = z + rz * c;
+      softCol[v * 4 + 3] = ring === 0 ? a : ring === 1 ? a * 0.55 : 0;
+    }
+  };
   const api: SeaLife = {
     group, plan: null,
     set(seed, grid, open) {
@@ -172,7 +247,7 @@ export function createSeaLife(scene: Scene): SeaLife {
       openRef = open;
       const plan = planSeaLife(seed, grid, open);
       api.plan = plan;
-      const srcs: Src[] = [dolphinSrc(), dolphinSrc(), dolphinSrc(), whaleSrc(), ...Array.from({ length: 6 }, puffSrc), fishSrc()];
+      const srcs: Src[] = [dolphinSrc(), dolphinSrc(), dolphinSrc(), whaleSrc(), fishSrc()];
       const wing = gullWing(), body = gullBody();
       for (let i = 0; i < plan.gulls.length; i++) srcs.push(body, wing, wing);
       let total = 0;
@@ -187,7 +262,7 @@ export function createSeaLife(scene: Scene): SeaLife {
       solidGeo.setAttribute('color', new Float32BufferAttribute(col, 3));
       pos = solidGeo.getAttribute('position').array as Float32Array; nrm = solidGeo.getAttribute('normal').array as Float32Array; // (attributes copy what they are given: pose into their own arrays)
       // Soft mesh: rings then shadows, all white with a per-vertex alpha (dark for the shadows).
-      const nv = RINGS * RING_VERTS + SHADOWS * SHADOW_VERTS, idx: number[] = [];
+      const nv = PUFF_BASE + PUFFS * PUFF_VERTS, idx: number[] = [];
       softCol = new Float32Array(nv * 4);
       for (let k = 0; k < RINGS; k++) for (let j = 0; j < RING_VERTS; j++) softCol.set([1, 1, 1, 0], (k * RING_VERTS + j) * 4);
       for (let k = 0; k < RINGS; k++) for (let row = 0; row < 2; row++) for (let j = 0; j < RING_SEG; j++) {
@@ -199,6 +274,11 @@ export function createSeaLife(scene: Scene): SeaLife {
         for (let j = 0; j < SHADOW_VERTS; j++) softCol.set([0.05, 0.12, 0.2, 0], (base + j) * 4);
         for (let j = 0; j < 6; j++) idx.push(base, base + 1 + j, base + 1 + (j + 1) % 6);
       }
+      for (let k = 0; k < PUFFS; k++) {
+        const base = PUFF_BASE + k * PUFF_VERTS;
+        for (let j = 0; j < 25; j++) softCol.set([0.97, 0.99, 1, 0], (base + j) * 4);
+        for (let j = 0; j < 12; j++) { const n = (j + 1) % 12; idx.push(base, base + 1 + j, base + 1 + n, base + 1 + j, base + 13 + j, base + 1 + n, base + 1 + n, base + 13 + j, base + 13 + n); }
+      }
       softGeo = new BufferGeometry();
       softGeo.setAttribute('position', new Float32BufferAttribute(nv * 3, 3).setUsage(DynamicDrawUsage));
       softGeo.setAttribute('color', new Float32BufferAttribute(softCol, 4).setUsage(DynamicDrawUsage));
@@ -209,11 +289,14 @@ export function createSeaLife(scene: Scene): SeaLife {
       api.update(0, 1);
       return plan;
     },
-    update(t, day) {
+    update(t, day, camera) {
+      if (camera) camPos.set(camera.x, camera.y, camera.z);
       const plan = api.plan;
       if (!plan || !solidGeo || !softGeo) return;
       ringsUsed = 0;
       softPos.fill(0, 0, RINGS * RING_VERTS * 3);
+      softPos.fill(0, PUFF_BASE * 3);
+      for (let v = PUFF_BASE; v < PUFF_BASE + PUFFS * PUFF_VERTS; v++) softCol[v * 4 + 3] = 0;
       for (let k = 0; k < RINGS; k++) for (let j = 0; j < RING_VERTS; j++) softCol[(k * RING_VERTS + j) * 4 + 3] = 0;
       // Dolphins: each leaps in an arc along the pod's heading, one after the other, side by side.
       const d = plan.dolphin(Math.floor(t / DOLPHIN_PERIOD)), dx = d ? Math.cos(d.yaw) : 0, dz = d ? -Math.sin(d.yaw) : 0;
@@ -225,18 +308,18 @@ export function createSeaLife(scene: Scene): SeaLife {
           pose(D0 + i, d.x + dx * s - dz * lat, SEA_Y - 0.15 + DOLPHIN_H * 4 * u * (1 - u), d.z + dz * s + dx * lat, d.yaw, Math.atan((DOLPHIN_H * 4 * (1 - 2 * u)) / DOLPHIN_LEN), 0, 1);
         } else hide(D0 + i);
       }
-      // Whale: rises slowly until its back breaks the surface, glides, blows (a fountain of puffs), then sinks.
+      // Whale: rises until its back breaks the surface, glides and blows (a soft column of puffs), then dives: the nose tips down and the fluke lifts clear of the water as it goes under.
       const w = plan.whale(Math.floor(t / WHALE_PERIOD)), tau = w ? t - w.t0 : -1;
       if (w && tau > 0 && tau < w.dur) {
-        const lift = sstep(0, 2.5, tau) * (1 - sstep(6.5, 9, tau)), wx = Math.cos(w.yaw), wz = -Math.sin(w.yaw), fx = w.x + wx * 0.25 * tau, fz = w.z + wz * 0.25 * tau, by = SEA_Y - 1.5 + 1.5 * lift;
-        pose(W0, fx, by, fz, w.yaw, 0.1 * (1 - 2 * sstep(0, 9, tau)), 0, 1);
-        for (let i = 0; i < 6; i++) {
-          const age = (tau - 3 - i * 0.22) / 1.3;
-          if (age > 0 && age < 1) pose(P0 + i, fx + wx * 2.4 + wz * (i % 2 ? 1 : -1) * 0.9 * age * age, SEA_Y + 1.0 + age * 2.4 - age * age * 0.8, fz + wz * 2.4 - wx * (i % 2 ? 1 : -1) * 0.9 * age * age, 0, 0, 0, 0.12 + 0.34 * Math.sin(Math.PI * age));
-          else hide(P0 + i);
+        const dive = (tau - 6.5) / 3.5, lift = sstep(0, 2.5, tau), wx = Math.cos(w.yaw), wz = -Math.sin(w.yaw), fx = w.x + wx * 0.25 * tau, fz = w.z + wz * 0.25 * tau;
+        const by = SEA_Y - 1.5 + 1.5 * lift - (dive > 0 ? 3.3 * sstep(0.15, 1, dive) : 0), pitch = 0.08 * (1 - 2 * sstep(0, 6.5, tau)) - (dive > 0 ? 1.0 * sstep(0, 0.8, dive) : 0);
+        pose(W0, fx, by, fz, w.yaw, pitch, 0, 1);
+        for (let i = 0; i < PUFFS; i++) {
+          const age = (tau - 3 - i * 0.16) / 1.6, sd = i % 2 ? 1 : -1;
+          if (age > 0 && age < 1) puffAt(i, fx + wx * 2.5 + wz * sd * 0.8 * age * age, SEA_Y + 0.8 + age * 2.7 - age * age * 0.7, fz + wz * 2.5 - wx * sd * 0.8 * age * age, 0.3 + 0.9 * age, 0.7 * Math.sin(Math.PI * Math.sqrt(age)));
         }
-        ringAt(w.x + wx * 0.25 * 1.5, w.z + wz * 0.25 * 1.5, tau - 1.5, 2.2); ringAt(w.x + wx * 0.25 * 8, w.z + wz * 0.25 * 8, tau - 8, 2.2);
-      } else { hide(W0); for (let i = 0; i < 6; i++) hide(P0 + i); if (w) { ringAt(w.x, w.z, tau - 1.5, 2.2); ringAt(w.x, w.z, tau - 8, 2.2); } }
+        ringAt(w.x + wx * 0.25 * 1.5, w.z + wz * 0.25 * 1.5, tau - 1.5, 2.2); ringAt(w.x + wx * 0.25 * 8.3, w.z + wz * 0.25 * 8.3, tau - 8.3, 2.6);
+      } else { hide(W0); if (w) { ringAt(w.x, w.z, tau - 1.5, 2.2); ringAt(w.x + Math.cos(w.yaw) * 0.25 * 8.3, w.z - Math.sin(w.yaw) * 0.25 * 8.3, tau - 8.3, 2.6); } }
       // The jumping fish in the shallows.
       const j = plan.jump(Math.floor(t / JUMP_PERIOD)), uj = j ? (t - j.t0) / j.dur : -1;
       if (j && uj > 0 && uj < 1) {

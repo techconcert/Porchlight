@@ -46,7 +46,7 @@ describe('sea life (v3 #40)', () => {
     os.set(1, gridOf(1), plan);
     const s = os.stats();
     expect(s.calls).toBeLessThanOrEqual(SEALIFE_CALL_BUDGET);
-    expect(s.triangles).toBeLessThan(8000);
+    expect(s.triangles).toBeLessThan(10000);
     for (const t of [0, 7, 13.5, 50, 100, 400, 2000]) { os.update(t, 1); os.update(t, 0); }
     const geos = os.group.children.map((m) => (m as Mesh).geometry), disposed = new Set<BufferGeometry>();
     for (const g of geos) g.addEventListener('dispose', () => disposed.add(g));
