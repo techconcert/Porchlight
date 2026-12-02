@@ -223,7 +223,12 @@ export const SLOT = {
   MORTAR: 40,
   /** Building stone: + owner corner (41..44), the colour is the stone family of that corner's building (render/town.ts `stoneRgb`), so one building has one family. */
   STONEB: 41,
+  /** River bank easing into the beach (#60): stone-to-sand mix of the dry bank (BANKMIX) and of its wet foot (BANKWET). The mix is carried in the vertex shade as 1 + f (f 0 stone, 1 sand), see `sandMix`; the same goes for MEADOW (green to sand). */
+  BANKMIX: 45, BANKWET: 46,
 } as const;
+/** The sand mix f (0..1) a vertex of a MEADOW, BANKMIX or BANKWET triangle carries in its baked shade, and the shade that carries it. Linear, so subdividing and refining a template keep it right. */
+export const sandMix = (shade: number): number => Math.min(1, Math.max(0, shade - 1));
+export const mixShade = (f: number): number => 1 + f;
 
 /** Stone palette (docs/design-guidelines.md, "Stone"): the slots of the tones, cool first; colours in `PALETTE.stones`. */
 export const STONE_SLOTS: readonly number[] = [SLOT.STONE, SLOT.STONE1, SLOT.STONE2, SLOT.STONE3, SLOT.STONE4, SLOT.STONE5];

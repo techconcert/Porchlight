@@ -1,5 +1,5 @@
 import { DECK_H, FALL_BAND, FLOOR_HEIGHT, QUAD, WATER_Y } from '../config';
-import { Kit, mid, P, SLOT, type Tris, type V3 } from './kit';
+import { Kit, mid, mixShade, P, SLOT, type Tris, type V3 } from './kit';
 import { stoneWall } from './stone';
 import type { States } from './select';
 
@@ -42,8 +42,17 @@ const LEDGE_Z = -0.04, LEDGE_W = 0.05, WATER_N = 6;
 const BAND_N = 6, PLUNGE_L = 0.8, FOAM_D = 0.03, CHEEK_ROWS = 5;
 const UP: V3 = [0, 0, 1];
 /** Where a river wall ends at a mouth: its length (half-edge units), how far it curves out under the beach, and its segments. */
-const TAPER_L = 0.55, TAPER_OUT = 0, TAPER_N = 8;
+const TAPER_L = 0.55, TAPER_N = 12;
 const sstep = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+/**
+ * River mouths (#60): over the last stretch of the river the stone bank eases into the beach. The stretch is measured by D, the distance (half-edge units) along the bank to where the wall's taper ends at the mouth
+ * (the cut-off line, where the river tile meets the mouth cell, is D = TAPER_L). The sand mix is 1 up to there and eases out to 0 at BLEND_FAR (about two river quads further up); the vertical wall gives way to a
+ * sloping sand bank of width SLOPE_W that runs down to just above the water, and the meadow beside it takes a sand strip as wide as the coast's beach (STRIP_W metres, fading over STRIP_FADE).
+ */
+const BLEND_N = 6, BLEND_NEAR = 0.3, BLEND_FAR = 4.4, SLOPE_W = 0.3, SLOPE_Z = WALL_BOT, STRIP_W = 0.31, STRIP_FADE = 0.1;
+export const sandAt = (d: number): number => 1 - sstep(BLEND_NEAR, BLEND_FAR, d);
+/** Bank profile at sand mix sg and collapse c (0 the full bank, 1 flat on the ground): z where the vertical piece ends, width of the ledge or slope, z of its outer edge, z of the wet wall's foot. At sg = c = 0 it is the stone wall's. */
+const profile = (sg: number, c = 0) => [LEDGE_Z * (1 - sg) * (1 - c), (LEDGE_W + sg * SLOPE_W) * (1 - c), (LEDGE_Z + sg * (SLOPE_Z - LEDGE_Z)) * (1 - c), WALL_BOT * (1 - c)] as const;
 
 /**
  * Water in a ground cell, per corner quadrant (a quadrant is half an edge square; u runs toward the next corner, t toward the previous):
@@ -54,10 +63,12 @@ const sstep = (a: number, b: number, x: number) => { const t = Math.min(1, Math.
  * Banks are walls from ground down to below the water surface; the water surface itself is a flat sheet at WATER_Y.
  * `fall` (v4 #57): the waterfall code of the cell's four edges, base 3 digits (edge e = corners e to e + 1: 0 none, 1 water runs from e to e + 1, 2 the other way). Along a fall edge the sheet and the bank walls
  * are cut finer through the band of the drop (the renderer lifts them, render/falls.ts), and the water at the foot of the drop is the foam of the plunge pool.
+ * `blend` (#60): per corner, base 4, 1 + the river steps from a river mouth (0 none, so 1 the mouth vertex, 2 its river neighbour, 3 the next): the banks of those corners ease into the beach (`sandAt`).
  */
-export function waterLayer(T: Tris, s: States, fall = 0): void {
+export function waterLayer(T: Tris, s: States, fall = 0, blend = 0): void {
   if (!s.some(isRiver)) return;
   const mouth = [0, 1, 2, 3].some((k) => mouthCorner(s, k));
+  const first = T.slot.length, segs: number[][] = []; // (the banks that ease into the beach, as segments (x0, y0, x1, y1, mix0, mix1) in cell units: the meadow takes the sand strip beside them, below)
   for (let k = 0; k < 4; k++) {
     if (isSea(s[k]!) || (mouth && !isRiver(s[k]!))) continue; // (open sea, and the whole of a mouth cell: the sea and shore planes draw it, the channel (render/mouth.ts) is water from the cell's edge on)
     const A = P[k]!, Ma = mid(k), Mb = mid((k + 3) % 4);
@@ -67,11 +78,31 @@ export function waterLayer(T: Tris, s: States, fall = 0): void {
     const open = (n: number) => isRiver(n) || (isRiver(s[k]!) && isSea(n));
     const rA = open(s[(k + 1) % 4]!), rB = open(s[(k + 3) % 4]!), rD = open(s[(k + 2) % 4]!);
     const seaA = isRiver(s[k]!) && isSea(s[(k + 1) % 4]!), seaB = isRiver(s[k]!) && isSea(s[(k + 3) % 4]!);
+    /** D (see `sandAt`) along the bank beside river corner c, whose river neighbour in this cell is `other`, at x from the cell's edge (0) to its centre (1); null when c is not near a mouth. */
+    const gOf = (c: number) => Math.floor(blend / 4 ** c) % 4 - 1;
+    const bankD = (c: number, other: number): ((x: number) => number) | null => {
+      const gc = gOf(c), go = gOf(other);
+      if (gc < 0 || !isRiver(s[c]!) || !isRiver(s[other]!)) return null;
+      const d0 = TAPER_L + 2 * gc, up = go < 0 || go > gc ? 1 : -1; // (beside corner c the bank is 2 half-edges per river step from the mouth; toward the centre of the cell it moves toward the other corner)
+      return (x) => d0 + up * x;
+    };
+    const sandBank = (c: number, a: boolean, b: boolean) => (a !== b ? bankD(c, a ? (c + 1) % 4 : (c + 3) % 4) : null);
     /** Bank wall along a polyline of (u, t) points; `toward(i)` is the horizontal direction (cell vector) the wall faces, into the water. */
-    const wall = (path: [number, number][], toward: (i: number) => V3, shift: (q: [number, number]) => [number, number], slot: (i: number) => number = () => SLOT.STONE, cheek = -1) => {
+    const wall = (path: [number, number][], toward: (i: number) => V3, shift: (q: [number, number], w: number) => [number, number], slot: (i: number) => number = () => SLOT.STONE, cheek = -1, sand: (q: [number, number]) => number = () => 0) => {
       for (let i = 0; i + 1 < path.length; i++) {
         const [u0, t0] = path[i]!, [u1, t1] = path[i + 1]!;
-        const [a0, b0] = shift([u0, t0]), [a1, b1] = shift([u1, t1]);
+        const g0 = sand(path[i]!), g1 = sand(path[i + 1]!);
+        if (g0 > 0 || g1 > 0) {
+          segs.push([...pt(u0, t0, 0).slice(0, 2), ...pt(u1, t1, 0).slice(0, 2), g0, g1]);
+          // The bank easing into the beach: the vertical piece shortens, the ledge widens into a slope down to just above the water, and the colour mixes stone to sand (carried in the shade).
+          const [zv0, w0, zl0, zb0] = profile(g0), [zv1, w1, zl1, zb1] = profile(g1), [a0, b0] = shift([u0, t0], w0), [a1, b1] = shift([u1, t1], w1);
+          const m0 = mixShade(g0), m1 = mixShade(g1);
+          if (zv0 < -1e-5 || zv1 < -1e-5) T.face([pt(u0, t0, 0), pt(u1, t1, 0), pt(u1, t1, zv1), pt(u0, t0, zv0)], SLOT.BANKMIX, toward(i), [m0, m1, m1, m0]);
+          T.face([pt(u0, t0, zv0), pt(u1, t1, zv1), pt(a1, b1, zl1), pt(a0, b0, zl0)], SLOT.BANKMIX, UP, [m0, m1, m1, m0]);
+          if (zl0 - zb0 > 1e-4 || zl1 - zb1 > 1e-4) T.face([pt(a0, b0, zl0), pt(a1, b1, zl1), pt(a1, b1, zb1), pt(a0, b0, zb0)], SLOT.BANKWET, toward(i), [m0, m1, m1, m0]);
+          continue;
+        }
+        const [a0, b0] = shift([u0, t0], LEDGE_W), [a1, b1] = shift([u1, t1], LEDGE_W);
         T.face([pt(u0, t0, 0), pt(u1, t1, 0), pt(u1, t1, LEDGE_Z), pt(u0, t0, LEDGE_Z)], slot(i), toward(i), [1.2, 1.2, 1.0, 1.0]); // upper wall, lit coping at the top
         T.face([pt(u0, t0, LEDGE_Z), pt(u1, t1, LEDGE_Z), pt(a1, b1, LEDGE_Z), pt(a0, b0, LEDGE_Z)], slot(i), UP, [1.28, 1.28, 1.28, 1.28]); // the ledge
         if (cheek < 0 || i < cheek) T.face([pt(a0, b0, LEDGE_Z), pt(a1, b1, LEDGE_Z), pt(a1, b1, WALL_BOT), pt(a0, b0, WALL_BOT)], slot(i), toward(i), [0.82, 0.82, 0.5, 0.5]); // wet wall into the water
@@ -79,7 +110,7 @@ export function waterLayer(T: Tris, s: States, fall = 0): void {
       if (cheek >= 0) {
         // The stone cheek of a waterfall (v4 #57): below the drop the bank wall stands tall between the low water and the bank, so its wet face is laid in stacked stone (modules/stone.ts). It is authored in
         // CHEEK_ROWS courses between the foot and the ledge; the renderer stretches it to the real height (render/falls.ts), so the courses end up about a hand high where the wall is tallest.
-        const xy = (q: [number, number]) => { const [a, b] = shift(q), p = pt(a, b, 0); return [p[0] * QUAD, p[1] * QUAD] as const; };
+        const xy = (q: [number, number]) => { const [a, b] = shift(q, LEDGE_W), p = pt(a, b, 0); return [p[0] * QUAD, p[1] * QUAD] as const; };
         const [x0, y0] = xy(path[cheek]!), [x1, y1] = xy(path[path.length - 1]!), len = Math.hypot(x1 - x0, y1 - y0), tw = toward(cheek), tl = Math.hypot(tw[0], tw[1]) || 1;
         const n: V3 = [tw[0] / tl, tw[1] / tl, 0], u: V3 = [(x1 - x0) / len, (y1 - y0) / len, 0];
         stoneWall(new Kit(T), { at: (s2, z, o) => [x0 + u[0] * s2 + n[0] * o, y0 + u[1] * s2 + n[1] * o, z * FLOOR_HEIGHT], n, u, s0: 0, s1: len, z0: WALL_BOT, z1: LEDGE_Z, seed: 4001 + k * 17 + (n[0] > 0.5 ? 1 : 0), row: (LEDGE_Z - WALL_BOT) / CHEEK_ROWS, proud: 0.012 });
@@ -118,10 +149,14 @@ export function waterLayer(T: Tris, s: States, fall = 0): void {
     if (mouthCorner(s, k)) {
       // The river's stone wall ends where the river tile meets the mouth cell (the cell's edge to the land neighbour, at the water's edge): it runs on a short way, curving away under the beach, its foot rising to the top, so it ends in a soft taper with no cap.
       // The channel's edge (render/mouth.ts) is the waterline on that same line. m runs toward the sea, n across toward the land neighbour (the bank is at n = 1).
-      const sa = isSea(s[(k + 1) % 4]!), at = (m: number, n: number, z: number) => (sa ? pt(m, n, z) : pt(n, m, z));
+      const sa = isSea(s[(k + 1) % 4]!), at = (m: number, n: number, z: number) => (sa ? pt(m, n, z) : pt(n, m, z)), toward = sa ? vec(0, -1) : vec(-1, 0);
+      // From the cut-off line (D = TAPER_L, the mix and the profile of the river tile's last stretch) the sand bank flattens into the ground (the foot rising to the top, the slope shrinking) and ends in a soft taper with no cap.
       for (let i = 0; i < TAPER_N; i++) {
-        const m0 = (TAPER_L * i) / TAPER_N, m1 = (TAPER_L * (i + 1)) / TAPER_N, e0 = sstep(0, 1, i / TAPER_N), e1 = sstep(0, 1, (i + 1) / TAPER_N);
-        T.face([at(m0, 1 + TAPER_OUT * e0 * e0, 0), at(m1, 1 + TAPER_OUT * e1 * e1, 0), at(m1, 1 + TAPER_OUT * e1 * e1, WALL_BOT * (1 - 0.97 * e1)), at(m0, 1 + TAPER_OUT * e0 * e0, WALL_BOT * (1 - 0.97 * e0))], SLOT.STONE, sa ? vec(0, -1) : vec(-1, 0), [1.2, 1.2, 0.9 + 0.3 * e1, 0.9 + 0.3 * e0]);
+        const m0 = (TAPER_L * i) / TAPER_N, m1 = (TAPER_L * (i + 1)) / TAPER_N, e0 = 1 - Math.sqrt(1 - (i / TAPER_N) ** 2), e1 = 1 - Math.sqrt(1 - ((i + 1) / TAPER_N) ** 2); // (the collapse is a quarter ellipse: the tongue of sand ends in a round tip)
+        const g0 = sandAt(TAPER_L - m0), g1 = sandAt(TAPER_L - m1), [zv0, w0, zl0, zb0] = profile(g0, 0.97 * e0), [zv1, w1, zl1, zb1] = profile(g1, 0.97 * e1), f0 = mixShade(g0), f1 = mixShade(g1);
+        T.face([at(m0, 1, 0), at(m1, 1, 0), at(m1, 1, zv1), at(m0, 1, zv0)], SLOT.BANKMIX, toward, [f0, f1, f1, f0]);
+        T.face([at(m0, 1, zv0), at(m1, 1, zv1), at(m1, 1 - w1, zl1), at(m0, 1 - w0, zl0)], SLOT.BANKMIX, UP, [f0, f1, f1, f0]);
+        if (zl0 - zb0 > 1e-4 || zl1 - zb1 > 1e-4) T.face([at(m0, 1 - w0, zl0), at(m1, 1 - w1, zl1), at(m1, 1 - w1, zb1), at(m0, 1 - w0, zb0)], SLOT.BANKWET, toward, [f0, f1, f1, f0]);
       }
       continue;
     }
@@ -135,11 +170,15 @@ export function waterLayer(T: Tris, s: States, fall = 0): void {
           T.tri(pt(0, 0, WATER_Y), pt(arc[i]![0], arc[i]![1], WATER_Y), pt(arc[i + 1]![0], arc[i + 1]![1], WATER_Y), SLOT.WATER, UP, [1, 0, 0]);
           T.tri(pt(1, 1, 0), pt(arc[i]![0], arc[i]![1], 0), pt(arc[i + 1]![0], arc[i + 1]![1], 0), SLOT.MEADOW, UP);
         }
-        wall(arc, (i) => { const m = vec(-(arc[i]![0] + arc[i + 1]![0]) / 2, -(arc[i]![1] + arc[i + 1]![1]) / 2); return m; }, ([u, t]) => [u * (1 - LEDGE_W), t * (1 - LEDGE_W)]);
+        const sandPond = gOf(k) >= 0 ? () => sandAt(TAPER_L + 2 * gOf(k)) : undefined; // (the outside of a bend: the bank is beside the river vertex all the way round)
+        wall(arc, (i) => { const m = vec(-(arc[i]![0] + arc[i + 1]![0]) / 2, -(arc[i]![1] + arc[i + 1]![1]) / 2); return m; }, ([u, t], w) => [u * (1 - w), t * (1 - w)], undefined, -1, sandPond);
       } else {
         waterSquare();
-        if (!rA) wall(along(endA, tF).map((t): [number, number] => [1, t]), () => vec(-1, 0), ([u, t]) => [u - LEDGE_W, t], undefined, cheekAt(tF, tLow));
-        if (!rB) wall(along(endB, uF).map((u): [number, number] => [u, 1]), () => vec(0, -1), ([u, t]) => [u, t - LEDGE_W], undefined, cheekAt(uF, uLow));
+        // A bank easing into the beach (#60): the corner's distance from the mouth gives D along its wall (x runs from the cell edge, 0, to the cell centre, 1), the wall is cut in BLEND_N pieces to carry the gradient.
+        const dFn = sandBank(k, rA, rB), sandX = dFn ? (x: number) => sandAt(dFn(x)) : null;
+        const stations = (end: number, banded: boolean) => (sandX ? Array.from({ length: BLEND_N + 1 }, (_, i) => (end * i) / BLEND_N) : along(end, banded));
+        if (!rA) wall(stations(endA, tF).map((t): [number, number] => [1, t]), () => vec(-1, 0), ([u, t], w) => [u - w, t], undefined, cheekAt(tF, tLow), sandX ? ([, t]) => sandX(t) : undefined);
+        if (!rB) wall(stations(endB, uF).map((u): [number, number] => [u, 1]), () => vec(0, -1), ([u, t], w) => [u, t - w], undefined, cheekAt(uF, uLow), sandX ? ([u]) => sandX(u) : undefined);
       }
     } else if (rA && rB && !rD) {
       square(0, SLOT.MEADOW); // water on two sides only: the centre stays land (no pocket of water inside the cell)
@@ -155,17 +194,67 @@ export function waterLayer(T: Tris, s: States, fall = 0): void {
       for (let i = 0; i + 1 < outer.length; i++) T.tri(pt(0, 0, 0), p(outer[i]!, 0), p(outer[i + 1]!, 0), SLOT.MEADOW, UP);
       const n = (q: [number, number]): [number, number] => (q[1] < cu && q[0] >= 1 ? [1, 0] : q[0] < cu && q[1] >= 1 ? [0, 1] : [(q[0] - cu) / ROUND, (q[1] - cu) / ROUND]);
       const bank = ring;
-      wall(bank, (i) => { const a = n(bank[i]!), b = n(bank[i + 1]!); return vec(a[0] + b[0], a[1] + b[1]); }, (q) => { const d = n(q); return [q[0] + LEDGE_W * d[0], q[1] + LEDGE_W * d[1]]; });
+      // Beside a mouth (#60) the bank round the house eases into the beach too: D runs from the one river corner's wall end to the other's along the ring.
+      const hN = bankD((k + 1) % 4, (k + 2) % 4), hM = bankD((k + 3) % 4, (k + 2) % 4), at1 = 1 - TAPER;
+      const sandRing = hN && hM ? (q: [number, number]) => sandAt(hN(at1) + (hM(at1) - hN(at1)) * Math.max(0, bank.indexOf(q)) / (bank.length - 1)) : undefined;
+      wall(bank, (i) => { const a = n(bank[i]!), b = n(bank[i + 1]!); return vec(a[0] + b[0], a[1] + b[1]); }, (q, w) => { const d = n(q); return [q[0] + w * d[0], q[1] + w * d[1]]; }, undefined, -1, sandRing);
     } else if (rA && rB) {
       const fl = filletOf(s[k]!), c = 1 - fl, arc = arcPts(c, c, fl, 0, Math.PI / 2);
       const p = (q: [number, number], z: number) => pt(q[0], q[1], z);
+      // A bend beside a mouth (#60): the arc between the banks of the two river corners eases into the beach too, its D running between theirs.
+      const dN = s[k] === 0 ? bankD((k + 1) % 4, (k + 2) % 4) : null, dM = s[k] === 0 ? bankD((k + 3) % 4, (k + 2) % 4) : null;
+      const sandArc = dN && dM ? ([u, t]: [number, number]) => sandAt(dN(c) + (dM(c) - dN(c)) * (Math.atan2(t - c, u - c) / (Math.PI / 2))) : undefined;
       T.tri(pt(0, 0, 0), pt(1, 0, 0), p(arc[0]!, 0), SLOT.MEADOW, UP);
       for (let i = 0; i < ARC_N; i++) {
         T.tri(pt(0, 0, 0), p(arc[i]!, 0), p(arc[i + 1]!, 0), SLOT.MEADOW, UP);
         T.tri(pt(1, 1, WATER_Y), p(arc[i]!, WATER_Y), p(arc[i + 1]!, WATER_Y), SLOT.WATER, UP, [1, 0, 0]);
       }
       T.tri(pt(0, 0, 0), p(arc[ARC_N]!, 0), pt(0, 1, 0), SLOT.MEADOW, UP);
-      wall(arc, (i) => vec((arc[i]![0] + arc[i + 1]![0]) / 2 - c, (arc[i]![1] + arc[i + 1]![1]) / 2 - c), ([u, t]) => [c + (u - c) * (1 + LEDGE_W / fl), c + (t - c) * (1 + LEDGE_W / fl)]);
+      wall(arc, (i) => vec((arc[i]![0] + arc[i + 1]![0]) / 2 - c, (arc[i]![1] + arc[i + 1]![1]) / 2 - c), ([u, t], w) => [c + (u - c) * (1 + w / fl), c + (t - c) * (1 + w / fl)], undefined, -1, sandArc);
     } else square(0, SLOT.MEADOW);
+  }
+  if (segs.length) sandStrip(T, first, segs);
+}
+
+/** The cut of the meadow into the sand strip: the cell's meadow triangles (from index `from`) are clipped along a grid of GRID_N lines per cell unit, so that every grid node inside carries its own sand mix (in the shade, see kit.ts `sandMix`) and nothing is a T-junction. */
+const GRID_N = 12;
+function sandStrip(T: Tris, from: number, segs: number[][]): void {
+  const n = T.slot.length, keep: number[] = [], meadow: number[][] = [];
+  for (let i = from; i < n; i++) { if (T.slot[i] === SLOT.MEADOW) meadow.push(T.pos.slice(i * 9, i * 9 + 9)); else keep.push(i); }
+  if (!meadow.length) return;
+  const compact = (a: number[], w: number) => { const out = a.slice(0, from * w); for (const i of keep) for (let j = 0; j < w; j++) out.push(a[i * w + j]!); return out; };
+  T.pos = compact(T.pos, 9); T.shade = compact(T.shade, 3); T.nrm = compact(T.nrm, 9); T.fad = compact(T.fad, 12);
+  T.slot = T.slot.slice(0, from).concat(keep.map((i) => T.slot[i]!));
+  // Sand mix at a point: the strongest of the banks' (mix along the bank, strip of the coast's width beside it: solid, then fading).
+  const field = (x: number, y: number) => {
+    let f = 0;
+    for (const [ax, ay, bx, by, sa, sb] of segs as [number, number, number, number, number, number][]) {
+      const dx = bx - ax, dy = by - ay, t = Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1e-12))), d = Math.hypot(x - ax - t * dx, y - ay - t * dy) * QUAD;
+      f = Math.max(f, (sa + (sb - sa) * t) * (1 - sstep(STRIP_W - STRIP_FADE, STRIP_W, d)));
+    }
+    return f;
+  };
+  const clip = (poly: number[][], axis: 0 | 1, at: number, keepLess: boolean): number[][] => {
+    const out: number[][] = [], inside = (p: number[]) => (keepLess ? p[axis]! <= at + 1e-12 : p[axis]! >= at - 1e-12);
+    for (let i = 0; i < poly.length; i++) {
+      const a = poly[i]!, b = poly[(i + 1) % poly.length]!, ia = inside(a), ib = inside(b);
+      if (ia) out.push(a);
+      if (ia !== ib) { const f = (at - a[axis]!) / (b[axis]! - a[axis]!); out.push([a[0]! + (b[0]! - a[0]!) * f, a[1]! + (b[1]! - a[1]!) * f]); }
+    }
+    return out;
+  };
+  for (const m of meadow) {
+    const xs = [m[0]!, m[3]!, m[6]!], ys = [m[1]!, m[4]!, m[7]!], z = m[2]!;
+    for (let i = Math.floor(Math.min(...xs) * GRID_N + 1e-9); i < Math.ceil(Math.max(...xs) * GRID_N - 1e-9); i++) for (let j = Math.floor(Math.min(...ys) * GRID_N + 1e-9); j < Math.ceil(Math.max(...ys) * GRID_N - 1e-9); j++) {
+      let poly: number[][] = [[xs[0]!, ys[0]!], [xs[1]!, ys[1]!], [xs[2]!, ys[2]!]];
+      poly = clip(clip(clip(clip(poly, 0, i / GRID_N, false), 0, (i + 1) / GRID_N, true), 1, j / GRID_N, false), 1, (j + 1) / GRID_N, true);
+      if (poly.length < 3) continue;
+      const v = poly.map((p): V3 => [p[0]!, p[1]!, z]), sh = poly.map((p) => mixShade(field(p[0]!, p[1]!)));
+      for (let q = 1; q + 1 < v.length; q++) {
+        const a = v[0]!, b = v[q]!, c = v[q + 1]!;
+        if (Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) < 1e-10) continue;
+        T.tri(a, b, c, SLOT.MEADOW, UP, [sh[0]!, sh[q]!, sh[q + 1]!]);
+      }
+    }
   }
 }

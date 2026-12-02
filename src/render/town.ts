@@ -3,7 +3,7 @@ import type { Grid } from '../grid/grid';
 import { CAUSEWAY, SEA, type Occupancy } from '../grid/occupancy';
 import { buildingTemplate, groundTemplate, SLOT, type Template } from '../modules/build';
 import { mouthCorner } from '../modules/ground';
-import { stoneFamily } from '../modules/kit';
+import { sandMix, stoneFamily } from '../modules/kit';
 import type { PierOpts, PierStair } from '../modules/pier';
 import { groundCode, pickGround, pickModule, type Pick, type States } from '../modules/select';
 import { ownsOutline, stiltTemplate } from '../modules/stilts';
@@ -36,10 +36,14 @@ const FIXED: Record<number, [number, number, number]> = {
   [SLOT.TRIM]: rgb(PALETTE.trim), [SLOT.GLASS]: rgb(PALETTE.glass), [SLOT.SHOPGLASS]: rgb(PALETTE.glass), [SLOT.AWNING]: rgb(PALETTE.awning), [SLOT.DOOR]: rgb(PALETTE.door),
   [SLOT.SHUTTER]: rgb(PALETTE.shutter), [SLOT.TIMBER]: rgb(PALETTE.timber), [SLOT.IRON]: rgb(PALETTE.iron), [SLOT.STEP]: rgb(PALETTE.stone), [SLOT.STONE]: rgb(PALETTE.stone), [SLOT.CHIMNEY]: rgb(PALETTE.chimney), [SLOT.ROAD]: rgb(PALETTE.road),
   [SLOT.GARAGE]: rgb(PALETTE.garage), [SLOT.RIB]: rgb(PALETTE.rib), [SLOT.SIDEWALK]: rgb(PALETTE.sidewalk), [SLOT.CURB]: rgb(PALETTE.curb), [SLOT.LINE]: rgb(PALETTE.line), [SLOT.WATER]: rgb(PALETTE.water), [SLOT.LEAF]: rgb(PALETTE.leaf), [SLOT.RAIL]: rgb(PALETTE.iron), [SLOT.BLOOM]: rgb(0xf08aa8), [SLOT.LAMP]: rgb(0xffcf80), [SLOT.DARK]: rgb(PALETTE.beam), [SLOT.PLANK]: rgb(PALETTE.plank), [SLOT.SAND]: rgb(0xf1dcaa),
+  [SLOT.BANKMIX]: rgb(PALETTE.stone), [SLOT.BANKWET]: rgb(PALETTE.stone).map((x) => x * 0.62) as [number, number, number],
   [SLOT.STONE1]: rgb(PALETTE.stones[0]!), [SLOT.STONE2]: rgb(PALETTE.stones[1]!), [SLOT.STONE3]: rgb(PALETTE.stones[2]!), [SLOT.STONE4]: rgb(PALETTE.stones[3]!), [SLOT.STONE5]: rgb(PALETTE.stones[4]!), [SLOT.MORTAR]: rgb(PALETTE.mortar),
 };
 
 const tmp = new Color();
+/** What a bank or meadow vertex mixes toward as its sand mix rises (kit.ts `sandMix`): the dry beach (its strip beside a river mouth is the shore plane's sand), and the wet sand at the water. */
+const SAND_RGB = new Color(0xf1dcaa), WET_RGB = new Color(0xcfb888);
+const MIX_TO: Record<number, Color> = { [SLOT.MEADOW]: SAND_RGB, [SLOT.BANKMIX]: SAND_RGB, [SLOT.BANKWET]: WET_RGB };
 /** The slots of a waterfall quad that are cut finer (the meadow beside the fall). */
 const FALL_MEADOW: ReadonlySet<number> = new Set([SLOT.MEADOW]);
 const TWIST_LIMIT = 0.65;
@@ -583,7 +587,20 @@ export class Town {
     // Waterfall edges (render/falls.ts): the code of each canonical edge, base 3.
     let fall = 0;
     if (occ.relief) for (let i = 0; i < 4; i++) fall += fallCode(this.grid, occ, vid[i]!, vid[(i + 1) % 4]!) * 3 ** i;
-    return { key: `g${pick.kind}:${lines}:${apron}${pk}${head ? ':h' + head : ''}${fall ? ':f' + fall : ''}`, make: () => groundTemplate(pick.canon, lines, apron, pier, head, fall) };
+    // River mouths (#60): the banks of the last river quads before a mouth ease into the beach; the code is 1 + the river steps from the mouth vertex of each corner, base 4 (modules/ground.ts).
+    let blend = 0;
+    if (vid.some((v) => occ.hasRiver(v))) vid.forEach((v, k) => { const g = this.mouthSteps(v); if (g >= 0) blend += (g + 1) * 4 ** k; });
+    return { key: `g${pick.kind}:${lines}:${apron}${pk}${head ? ':h' + head : ''}${fall ? ':f' + fall : ''}${blend ? ':m' + blend : ''}`, make: () => groundTemplate(pick.canon, lines, apron, pier, head, fall, blend) };
+  }
+
+  /** River steps from river vertex v to the nearest river mouth (0 at the mouth vertex itself), up to two; -1 when v is no river or too far. */
+  private mouthSteps(v: number): number {
+    const { occ } = this;
+    if (!occ.hasRiver(v)) return -1;
+    if (occ.mouthSea(v) >= 0) return 0;
+    const near = this.vertexNeighbors[v]!.filter((n) => occ.hasRiver(n));
+    if (near.some((n) => occ.mouthSea(n) >= 0)) return 1;
+    return near.some((n) => this.vertexNeighbors[n]!.some((m) => occ.hasRiver(m) && occ.mouthSea(m) >= 0)) ? 2 : -1;
   }
 
   /** Append the geometry of one cell. Returns false if the cell is empty. */
@@ -887,17 +904,19 @@ export class Town {
       // Up-facing ground on a slope (road, kerb and sidewalk tops, lane lines, meadow) takes the plinth's smooth normal from the slope of the ground field, so the pieces it was cut into shade as one surface (and match the plinth).
       const lie = fr !== null && ny > 0.9 && (s === SLOT.ROAD || s === SLOT.SIDEWALK || s === SLOT.CURB || s === SLOT.LINE || s === SLOT.MEADOW);
       const o = g.split && DETAIL_SLOTS.has(s) ? (g.det ??= newGeo()) : g;
-      const lit = s === SLOT.WATER ? WATER_LIT : s === SLOT.MEADOW || s === SLOT.SAND ? GROUND_LIT : s === SLOT.GLASS || s === SLOT.SHOPGLASS ? (s === SLOT.GLASS ? 1 : -1) * (0.1 + 0.9 * ((hash(cell, i >> 1) % 1000) / 1000)) : s === SLOT.LAMP ? 0.04 + 0.1 * ((hash(cell, i >> 1) % 1000) / 1000) : 0;
+      const lit = s === SLOT.WATER ? WATER_LIT : s === SLOT.MEADOW || s === SLOT.SAND || s === SLOT.BANKMIX || s === SLOT.BANKWET ? GROUND_LIT : s === SLOT.GLASS || s === SLOT.SHOPGLASS ? (s === SLOT.GLASS ? 1 : -1) * (0.1 + 0.9 * ((hash(cell, i >> 1) % 1000) / 1000)) : s === SLOT.LAMP ? 0.04 + 0.1 * ((hash(cell, i >> 1) % 1000) / 1000) : 0;
       const base = s < 4 ? this.wallColour(vid[s]!, level) : s >= SLOT.STONEB && s < SLOT.STONEB + 4 ? this.stoneRgb(vid[s - SLOT.STONEB]!) : roof ? this.roofRgb(vid[s - 4]!) : skirt ? null : s === SLOT.MEADOW ? null : FIXED[s]!;
       for (let j = 0; j < 3; j++) {
         // Baked ambient occlusion (warm, not grey): wall bases, the ground beside them; roofs and parts carry their own in `shade`.
         let occl = 0;
-        const c = base ?? meadowColor(p[j * 3]!, p[j * 3 + 2]!, tmp).toArray(); // (meadow tops take the ground field at every vertex, as the shore plane does per pixel: no corner blend that could differ from it)
+        let c = base ?? meadowColor(p[j * 3]!, p[j * 3 + 2]!, tmp).toArray(); // (meadow tops take the ground field at every vertex, as the shore plane does per pixel: no corner blend that could differ from it)
         if (skirt) occl = 0.7 * Math.min(1, Math.max(0, (zs[j]! - 0.02) / 0.01));
         else if (slot === 1 && s !== SLOT.ROAD && !roof) occl = 0.85 * Math.max(0, 1 - Math.max(0, zs[j]!) / AO_Z);
-        const sh = tpl.shade[i * 3 + (j === 0 ? 0 : pick.mirror ? 3 - j : j)]!;
+        let sh = tpl.shade[i * 3 + (j === 0 ? 0 : pick.mirror ? 3 - j : j)]!, mix = 0;
+        if (s === SLOT.MEADOW || s === SLOT.BANKMIX || s === SLOT.BANKWET) { mix = sandMix(sh); sh = 1; } // (the shade of these carries the sand mix of a river bank easing into the beach)
         occl += Math.max(0, 1 - sh);
         const lighter = Math.max(1, sh);
+        if (mix > 0) { const to = MIX_TO[s]!; c = [c[0]! + (to.r - c[0]!) * mix, c[1]! + (to.g - c[1]!) * mix, c[2]! + (to.b - c[2]!) * mix]; }
         o.pos.push(p[j * 3]!, p[j * 3 + 1]!, p[j * 3 + 2]!);
         const k3 = j * 3, sl = Math.hypot(sn[k3]!, sn[k3 + 1]!, sn[k3 + 2]!);
         if (sl > 1e-9 && (sn[k3]! * nx + sn[k3 + 1]! * ny + sn[k3 + 2]! * nz) > 0) { o.nor.push(sn[k3]! / sl, sn[k3 + 1]! / sl, sn[k3 + 2]! / sl); o.sm.push(smc[j]!); }

@@ -277,9 +277,8 @@ export function createSea(scene: Scene, initial: Grid, discRadius: number, bedMa
       if (texture2D(uRiver, clamp((vShoreXZ - uOrigin) / uSize, 0.0, 1.0)).r > 0.5 && !(mo.y > 0.0 && gRel > 0.95 && mo.x < 6.0)) discard;
       float mn = sin(vShoreXZ.x * 0.23 + 1.3) * sin(vShoreXZ.y * 0.19 + 0.7) + 0.6 * sin(vShoreXZ.x * 0.11 - vShoreXZ.y * 0.14 + 2.1);
       vec3 shoreCol = mix(uGrass, mn > 0.0 ? uWarm : uCool, min(1.0, abs(mn) * 0.9));
-      float lead = mix(1.0, smoothstep(0.0, 0.9, mo.y), step(s0 - uWaterline, -mo.x)); // (beside a channel the beach eases in over the first stretch, from the river tile's meadow and the wall's end)
-      shoreCol = mix(shoreCol, uSand, smoothstep(0.0, 0.1, shoreS) * lead);
-      shoreCol = mix(shoreCol, uWet, smoothstep(uWaterline * 0.5, uWaterline, shoreS) * lead);
+      shoreCol = mix(shoreCol, uSand, smoothstep(0.0, 0.1, shoreS)); // (beside a river mouth the river tile's banks already carry the same sand strip, modules/ground.ts)
+      shoreCol = mix(shoreCol, uWet, smoothstep(uWaterline * 0.5, uWaterline, shoreS));
       diffuseColor.rgb *= shoreCol;`);
   };
   let channels: MouthChannel[] = [], bed: Mesh | null = null, shore: Mesh | null = null, tex: DataTexture | null = null, riverTex: DataTexture | null = null, grid = initial, origin = { x0: 0, z0: 0, size: 1 }, riverCount = new Uint8Array(0);
