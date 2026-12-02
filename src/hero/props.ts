@@ -139,22 +139,23 @@ export function lamp(b: Builder, g: Builder, x: number, z: number): V {
 }
 
 /** Low wooden fence along x from x0 to x1 at depth z, with a gap [g0, g1]. */
-export function fence(b: Builder, x0: number, x1: number, z: number, g0: number, g1: number): void {
+export function fence(b: Builder, x0: number, x1: number, z: number, g0: number, g1: number, lod = 0): void {
   const wood = col(0xc58a4c), wood2 = col(0xa86a36);
   const segs: [number, number][] = [[x0, g0], [g1, x1]];
   for (const [a, c] of segs) {
     if (c - a < 0.2) continue;
     const n = Math.max(2, Math.round((c - a) / 0.3));
-    for (let k = 0; k <= n; k++) {
+    if (lod < 2) for (let k = 0; k <= n; k++) { // (the far copy is one rail)
       const px = a + ((c - a) * k) / n;
       sweep(b, [[px, 0, z], [px, 0.16, z]], roundRect(0.035, 0.035, 0.012, 0), () => mixc(wood, wood2, rnd(k, Math.round(a * 10))), { up: [1, 0, 0], round: 0.3 });
     }
-    for (const y of [0.06, 0.12]) sweep(b, [[a, y, z], [c, y, z]], roundRect(0.02, 0.03, 0.01, 0), () => wood, { up: [0, 1, 0], round: 0.3 });
+    for (const y of lod >= 2 ? [0.1] : [0.06, 0.12]) sweep(b, [[a, y, z], [c, y, z]], roundRect(0.02, 0.03, 0.01, 0), () => wood, { up: [0, 1, 0], round: 0.3 });
   }
 }
 
 export function barrel(b: Builder, x: number, z: number, lod = 0): void {
   const w = col(0xb07a45);
+  if (lod >= 2) { sweep(b, [[x, 0.0, z], [x, 0.15, z]], circleSec(0.07, 5), () => w, { up: [1, 0, 0], round: 0.25 }); return; }
   sweep(b, [[x, 0.0, z], [x, 0.075, z], [x, 0.15, z]], circleSec(0.065, lod ? 6 : 9), (t) => mulc(w, 0.9 + 0.15 * Math.sin(t * 20)), { up: [1, 0, 0], round: 0.25, full: true, scale: (t) => 0.82 + 0.28 * Math.sin(Math.PI * t) });
 }
 export function crate(b: Builder, x: number, y: number, z: number, s: number): void {
@@ -164,27 +165,28 @@ export function crate(b: Builder, x: number, y: number, z: number, s: number): v
 /** Vegetable bed: soil with rows of leafy blobs. */
 export function vegBed(b: Builder, x: number, z: number, w: number, d: number, lod = 0): void {
   sweep(b, [[x - w / 2, 0.015, z], [x + w / 2, 0.015, z]], roundRect(d, 0.04, 0.015, 1), (_t, m) => mulc(col(0x5b4030), m % 4 ? 1 : 0.8), { up: [0, 1, 0], round: 0.2 });
-  const rows = Math.max(2, Math.round(d / (lod ? 0.2 : 0.12))), cols = Math.round(w / (lod ? 0.2 : 0.13));
+  const rows = Math.max(2, Math.round(d / (lod >= 2 ? 0.3 : lod ? 0.2 : 0.12))), cols = Math.round(w / (lod >= 2 ? 0.3 : lod ? 0.2 : 0.13));
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
     const px = x - w / 2 + 0.07 + c * ((w - 0.14) / Math.max(1, cols - 1)), pz = z - d / 2 + 0.07 + r * ((d - 0.14) / Math.max(1, rows - 1));
     const lc = [col(0x4f9a3f), col(0x7cc45a), col(0xd24b3c), col(0xe8b43a)][(r + c) % 4]!;
-    blob(b, [px, 0.055, pz], [0.045, 0.04, 0.045], (i) => mulc(lc, 0.75 + 0.3 * (1 - i / 3)), lod ? { rows: 2, cols: 5 } : { rows: 3, cols: 7 });
+    blob(b, [px, 0.055, pz], [0.045, 0.04, 0.045], (i) => mulc(lc, 0.75 + 0.3 * (1 - i / 3)), lod >= 2 ? { rows: 2, cols: 4 } : lod ? { rows: 2, cols: 5 } : { rows: 3, cols: 7 });
   }
 }
 
 /** A patch of wild flowers: small domes in a few colours. */
-export function flowers(b: Builder, x: number, z: number, n: number, seed: number, spread = 0.35): void {
+export function flowers(b: Builder, x: number, z: number, n: number, seed: number, spread = 0.35, far = false): void {
   const cols = [col(0xf48fb1), col(0xffd54f), col(0xfff3e0), col(0xff8a65), col(0xb39ddb)];
   for (let k = 0; k < n; k++) {
     const a = rnd(seed, k) * Math.PI * 2, r = Math.sqrt(rnd(seed, k, 1)) * spread;
-    dome(b, [x + Math.cos(a) * r, 0, z + Math.sin(a) * r], [0, 1, 0], [1, 0, 0], 0.04, 0.04, 0.025 + 0.02 * rnd(seed, k, 2), (i) => mulc(cols[k % cols.length]!, i === 0 ? 1.1 : 0.9), 2, 6);
+    dome(b, [x + Math.cos(a) * r, 0, z + Math.sin(a) * r], [0, 1, 0], [1, 0, 0], 0.04, 0.04, 0.025 + 0.02 * rnd(seed, k, 2), (i) => mulc(cols[k % cols.length]!, i === 0 ? 1.1 : 0.9), far ? 1 : 2, far ? 4 : 6);
   }
 }
 
 /** Garden bench along x: seat, back rest and four legs (about 0.38 long). */
-export function bench(b: Builder, x: number, z: number): void {
+export function bench(b: Builder, x: number, z: number, lod = 0): void {
   const wood = col(0xc58a4c), dark = col(0x8a5a30);
   sweep(b, [[x - 0.19, 0.09, z], [x + 0.19, 0.09, z]], roundRect(0.1, 0.025, 0.01, 1), (_t, m) => mulc(wood, m % 4 === 3 ? 0.85 : 1), { up: [0, 1, 0], round: 0.3 });
+  if (lod >= 2) return; // (the far copy: the seat only)
   sweep(b, [[x - 0.19, 0.15, z - 0.05], [x + 0.19, 0.15, z - 0.05]], roundRect(0.02, 0.07, 0.008, 1), () => wood, { up: [0, 1, 0], round: 0.3 });
   for (const sx of [-0.16, 0.16]) for (const sz of [-0.03, 0.03]) sweep(b, [[x + sx, 0, z + sz], [x + sx, 0.085, z + sz]], roundRect(0.022, 0.022, 0.006, 0), () => dark, { up: [1, 0, 0], round: 0.3 });
 }

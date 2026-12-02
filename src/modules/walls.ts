@@ -110,6 +110,8 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
     }
   }
   const arch = kind === 'door';
+  /** Far copy of a window wall: one wall quad with the frame and the glass laid over it (1 and 1.2 cm proud, a recess is invisible at the distances of this copy): 3 quads instead of 9. */
+  const ovl = lod && op !== null && kind === 'window';
   const shopWin = near && shop && ground && kind === 'window';
 
   // Plaster: pillowed panels around the opening.
@@ -119,7 +121,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
     const top = z1 >= FH - 0.001 ? 0.84 : 0.95; // far copy: one flat quad, shaded under the eave and the head beam
     K.quad(Pt(a0, 0, z0), Pt(a1, 0, z0), Pt(a1, 0, z1), Pt(a0, 0, z1), slot, N3, [0.97, 0.97, top, top]);
   };
-  if (!op) piece(0, LM, zb, FH);
+  if (!op || ovl) piece(0, LM, zb, FH);
   else {
     piece(0, op.a1, zb, FH);
     piece(op.a2, LM, zb, FH);
@@ -137,7 +139,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
     if (lod) {
       // Light copy: the plinth as a band of differently toned stones.
       for (const [x0, x1] of spans) {
-        const n = Math.max(1, Math.ceil((x1 - x0) / 0.2));
+        const n = Math.max(1, Math.ceil((x1 - x0) / 0.35));
         for (let i = 0; i < n; i++) {
           const xa = x0 + ((x1 - x0) * i) / n, xb = x0 + ((x1 - x0) * (i + 1)) / n, sh = 0.62 + 0.4 * rnd(seed * 7 + arm * 3 + i, 77);
           K.quad(Pt(xa, PO + 0.004, 0.004), Pt(xb, PO + 0.004, 0.004), Pt(xb, PO + 0.004, PL), Pt(xa, PO + 0.004, PL), SLOT.STONE, N3, [sh * 0.7, sh * 0.7, sh * 1.1, sh * 1.1]);
@@ -170,7 +172,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
     const { a1, a2, z0, z1 } = op;
     const glassSlot = kind === 'door' ? SLOT.DOOR : kind === 'garage' ? SLOT.GARAGE : shop ? SLOT.SHOPGLASS : SLOT.GLASS;
     const ra = (a2 - a1) / 2, am = (a1 + a2) / 2, zs = z1 - ra;
-    const na = lod ? 4 : ARCH;
+    const na = lod ? 2 : ARCH;
     const archPt = (i: number, rad = ra): [number, number] => { const th = Math.PI * (1 - i / na); return [am + rad * Math.cos(th), zs + rad * Math.sin(th)]; };
     if (arch) {
       for (let i = 0; i < na; i++) {
@@ -218,6 +220,9 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
         const xa = a1 + (k * (a2 - a1)) / np, xb = a1 + ((k + 1) * (a2 - a1)) / np, sh = k % 2 ? 0.9 : 1;
         K.quad(Pt(xa, -DEP, 0), Pt(xb, -DEP, 0), Pt(xb, -DEP, z1), Pt(xa, -DEP, z1), SLOT.GARAGE, N3, [sh * 0.85, sh * 0.85, sh, sh]);
       }
+    } else if (ovl) {
+      K.quad(Pt(a1, 0.006, z0), Pt(a2, 0.006, z0), Pt(a2, 0.006, z1), Pt(a1, 0.006, z1), SLOT.TIMBER, N3);
+      K.quad(Pt(a1 + FB, 0.012, z0 + FB), Pt(a2 - FB, 0.012, z0 + FB), Pt(a2 - FB, 0.012, z1 - FB), Pt(a1 + FB, 0.012, z1 - FB), glassSlot, N3, [0.9, 0.9, 1, 1]);
     } else K.quad(Pt(a1, -DEP, z0), Pt(a2, -DEP, z0), Pt(a2, -DEP, z1), Pt(a1, -DEP, z1), glassSlot, N3, [0.9, 0.9, 1, 1]);
 
     if (!lod) {
@@ -265,7 +270,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
       } else if (kind === 'garage') {
         for (const f of [0.32, 0.68]) K.beam(Pt(a1 + FB, -DEP, z1 * f), Pt(a2 - FB, -DEP, z1 * f), N3, 0.03, 0.018, SLOT.RIB);
       }
-    } else if (kind !== 'door') {
+    } else if (kind !== 'door' && !ovl) {
       // Light copy: the frame as four flat timber strips round the glass.
       const o = -0.003, tb = SLOT.TIMBER;
       K.quad(Pt(a1, o, z0), Pt(a1 + FB, o, z0), Pt(a1 + FB, o, z1), Pt(a1, o, z1), tb, N3);

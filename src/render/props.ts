@@ -6,7 +6,7 @@ import { barrel, bench, crate, fence, flowers, fountain, lamp, pathRound, pathSt
 import type { PlacedGarden, PlacedLamp, PlacedTree, PropSet } from '../town/props';
 
 /** Tree detail rings (world units from the camera) with a little hysteresis, and the garden detail ring. Beyond the last ring a tree is the 100 triangle blob; the changes are about a pixel at the default camera. */
-const TREE_LOD = PROP_RINGS.tree, GARDEN_LOD = PROP_RINGS.garden, HYST = PROP_RINGS.hyst;
+const TREE_LOD = PROP_RINGS.tree, GARDEN_LOD = PROP_RINGS.garden, GARDEN_FAR = PROP_RINGS.gardenFar, HYST = PROP_RINGS.hyst;
 const KINDS: TreeKind[] = ['round', 'conifer', 'blossom'];
 const TREE_CAP = 600, GARDEN_CAP = 300, LAMP_CAP = 300, PATH_CAP = 400, FEATURE_CAP = 60;
 /** Courtyard paths, ponds and fountains are tiny: drawn only this close to the camera (world units); courtyard trees and gardens use the usual rings. */
@@ -20,28 +20,28 @@ function turned(b: Builder, yaw: number, fn: () => void): void {
 }
 
 /** Low fence round a bed of w x d centred at (0, z0): the front (away from the house) has a gap, the back and sides are closed. */
-function fenceBed(b: Builder, z0: number, w: number, d: number): void {
+function fenceBed(b: Builder, z0: number, w: number, d: number, lod = 0): void {
   const hx = w / 2 + 0.07, hz = d / 2 + 0.07;
-  fence(b, -hx, hx, z0 - hz, -0.14, 0.14);
-  fence(b, -hx, hx, z0 + hz, 0, 0);
-  for (const sg of [-1, 1]) turned(b, Math.PI / 2, () => fence(b, z0 - hz, z0 + hz, -sg * hx, 0, 0));
+  fence(b, -hx, hx, z0 - hz, -0.14, 0.14, lod);
+  fence(b, -hx, hx, z0 + hz, 0, 0, lod);
+  for (const sg of [-1, 1]) turned(b, Math.PI / 2, () => fence(b, z0 - hz, z0 + hz, -sg * hx, 0, 0, lod));
 }
 
 /** One garden plot in the local frame: origin at the free vertex, +z towards the home (whose wall is about 0.95 away). */
 function garden(kind: number, lod: number, seed: number): { main: Builder } {
-  const b = new Builder();
+  const b = new Builder(), far = lod >= 2;
   if (kind === 0) {
-    vegBed(b, 0, 0.15, 0.62, 0.4, lod); fenceBed(b, 0.15, 0.62, 0.4);
-    barrel(b, 0.62, -0.05, lod); flowers(b, -0.62, -0.02, lod ? 4 : 8, seed);
+    vegBed(b, 0, 0.15, 0.62, 0.4, lod); fenceBed(b, 0.15, 0.62, 0.4, lod);
+    barrel(b, 0.62, -0.05, lod); flowers(b, -0.62, -0.02, lod ? 4 : 8, seed, 0.35, far);
   } else if (kind === 1) {
-    fenceBed(b, 0.1, 0.9, 0.36);
-    flowers(b, -0.28, 0.1, lod ? 4 : 9, seed, 0.14); flowers(b, 0.28, 0.1, lod ? 4 : 9, seed + 1, 0.14); flowers(b, 0.0, 0.12, lod ? 3 : 6, seed + 2, 0.1);
-    turned(b, Math.PI, () => bench(b, 0, -0.74));
+    fenceBed(b, 0.1, 0.9, 0.36, lod);
+    flowers(b, -0.28, 0.1, lod ? 4 : 9, seed, 0.14, far); flowers(b, 0.28, 0.1, lod ? 4 : 9, seed + 1, 0.14, far); flowers(b, 0.0, 0.12, lod ? 3 : 6, seed + 2, 0.1, far);
+    turned(b, Math.PI, () => bench(b, 0, -0.74, lod));
   } else {
     crate(b, -0.5, 0, 0.42, 0.16); crate(b, -0.7, 0, 0.36, 0.13); if (!lod) crate(b, -0.55, 0.16, 0.4, 0.12);
     barrel(b, 0.5, 0.3, lod); barrel(b, 0.68, 0.18, lod);
-    vegBed(b, 0.0, -0.1, 0.5, 0.3, lod); fenceBed(b, -0.1, 0.5, 0.3);
-    turned(b, Math.PI, () => bench(b, -0.1, -0.74));
+    vegBed(b, 0.0, -0.1, 0.5, 0.3, lod); fenceBed(b, -0.1, 0.5, 0.3, lod);
+    turned(b, Math.PI, () => bench(b, -0.1, -0.74, lod));
   }
   return { main: b };
 }
@@ -71,7 +71,7 @@ export function createProps(scene: Scene) {
   // Trees: [kind][lod]
   const trees = KINDS.map((k) => [0, 1, 2].map((lod) => { const b = new Builder(); tree(b, k, 0, 0, 1, lod, 1); return mk(b.geometry(), TREE_CAP, true); }));
   // Gardens: [kind][lod]
-  const gardens = [0, 1, 2].map((k) => [0, 1].map((lod) => mk(garden(k, lod, 3).main.geometry(), GARDEN_CAP, false)));
+  const gardens = [0, 1, 2].map((k) => [0, 1, 2].map((lod) => mk(garden(k, lod, 3).main.geometry(), GARDEN_CAP, false)));
   // Courtyards: paths, flagstone rounds, ponds and fountains (stone and water meshes; the water carries the river shader: same tint, glints and swell).
   const stripB = new Builder(); pathStrip(stripB);
   const roundB = new Builder(); pathRound(roundB);
@@ -130,14 +130,15 @@ export function createProps(scene: Scene) {
       if (c < TREE_CAP) place(m, c, t.x, t.y, j.yaw, j.sx, j.sy);
     });
     KINDS.forEach((_, k) => [0, 1, 2].forEach((l) => { const m = trees[k]![l]!; m.count = Math.min(TREE_CAP, n[k]![l]!); m.instanceMatrix.needsUpdate = true; }));
-    const g = [[0, 0], [0, 0], [0, 0]];
+    const g = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
     set_.gardens.forEach((p, i) => {
-      const lod = d(p.x, p.y, 0.1) < GARDEN_LOD + (gardenLod[i] === 0 ? HYST : 0) ? 0 : 1;
+      const dg = d(p.x, p.y, 0.1), prev = gardenLod[i]!;
+      const lod = dg < GARDEN_LOD + (prev === 0 ? HYST : 0) ? 0 : dg < GARDEN_FAR + (prev === 1 ? HYST : 0) ? 1 : 2;
       gardenLod[i] = lod;
       const c = g[p.kind]![lod]!++;
       if (c < GARDEN_CAP) place(gardens[p.kind]![lod]!, c, p.x, p.y, Math.atan2(p.dx, -p.dy), 1);
     });
-    [0, 1, 2].forEach((k) => [0, 1].forEach((l) => { const m = gardens[k]![l]!; m.count = Math.min(GARDEN_CAP, g[k]![l]!); m.instanceMatrix.needsUpdate = true; }));
+    [0, 1, 2].forEach((k) => [0, 1, 2].forEach((l) => { const m = gardens[k]![l]!; m.count = Math.min(GARDEN_CAP, g[k]![l]!); m.instanceMatrix.needsUpdate = true; }));
     // Courtyard paths and features, only near the camera.
     let ns = 0, nr = 0, np = 0, nf = 0;
     for (const p of set_.paths) {
