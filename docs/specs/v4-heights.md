@@ -1,6 +1,6 @@
 # v4 Heights: terrain levels, a bigger island, Raise and Lower (Release 4, item 2)
 
-Status: study for user review, 2026-12-02. Author: Sonnet design/architecture agent; reviewer: Opus. Nothing here is implemented. Backlog (section 13) is created after approval.
+Status: approved by the user 2026-12-02 (answers in section 11.3, which override the recommendations below where they differ). Author: Sonnet design/architecture agent; reviewer: Opus. Nothing here is implemented. Backlog: GitHub #48 to #59, milestone Release 4.
 Numbers marked **(computed)** come from `src/config.ts` or are arithmetic on it. **(measured)** comes from docs/status/v3perf.md. **(estimate)** is not measured. **(proposal)** is a starting value, kept as one config constant, tuned by eye in the named issue.
 Code references are `file:function` against main as read on 2026-12-02 (another session is editing generate.ts, props.ts, ground.ts, sea.ts; line-level facts about those four may drift).
 
@@ -66,14 +66,14 @@ Pure helpers in new `src/grid/terrain.ts` (no Three.js): `makeTerrain`, `groundF
 | Constant | Value | Note |
 |---|---|---|
 | `MAX_LEVEL` | 5 (user) | The only place the number lives, like `MAX_FLOORS`. Min is the literal level 1. |
-| `LEVEL_H` | `P` = 0.25 **(proposal)** | One level = one P (the scale bible unit, 1.3 P = a person). See below. |
+| `LEVEL_H` | `PERSON_H` = 0.325 (**user decision**, 11.3) | One level = one P (the scale bible unit, 1.3 P = a person). See below. |
 | `WATERFALL_DROP` | 3 (user: "over 2") | Drop in levels between adjacent river vertices that makes a waterfall. |
 | `ROAD_STEP` | 1 (user) | Max level difference between connected road vertices. |
 | `ISLAND_SCALE` | sqrt(1.25) = 1.118 **(computed)** | Section 9. |
 | `TERRAIN_SEG` | 4 **(proposal)** | Plinth subdivisions per quad edge (section 7). |
 | `FALL_BAND` | 0.16 **(proposal)** | Width of a waterfall's drop as a fraction of the edge (section 5.4). |
 
-**Why `LEVEL_H` = 0.25, not larger (computed):** the terrain at a house wall can differ from the floor by up to 3/4 of a level (the quad centre is the mean of four corners, one house and three neighbours 1 lower or higher): 0.75 * 0.25 = **0.1875**, just under `WINDOW_SILL` 0.2, so the worst-case foundation or buried wall is still hidden by the existing stone plinth band. At `PERSON_H` (0.325) it is 0.244, which would bury windows. Consequences at 0.25: total relief 4 levels = **1.0** world unit = 4 P = 1.54 floors; steepest road grade for a one-level step 19.7 percent (section 5.2); a waterfall of 3 levels = 0.75 = 2.3 persons high, of 4 levels 1.0. Taller hills are open question 2.
+**Why `LEVEL_H` = 0.25, not larger (computed):** the terrain at a house wall can differ from the floor by up to 3/4 of a level (the quad centre is the mean of four corners, one house and three neighbours 1 lower or higher): 0.75 * 0.25 = **0.1875**, just under `WINDOW_SILL` 0.2, so the worst-case foundation or buried wall is still hidden by the existing stone plinth band. At `PERSON_H` (0.325) it is 0.244, which would bury windows. Consequences at 0.25: total relief 4 levels = **1.0** world unit = 4 P = 1.54 floors; steepest road grade for a one-level step 19.7 percent (section 5.2); a waterfall of 3 levels = 0.75 = 2.3 persons high, of 4 levels 1.0. **User chose 0.325** (11.3): relief 1.3, steepest road step 25.7 percent, 3-level waterfall 0.975; the worst-case uphill wall burial 0.244 exceeds `WINDOW_SILL`, so R4.9 must keep every window and door clear (levers: flatten G to the house level over the house's own dual cell, or grow the plinth and ground-floor sill; R4.9 picks one by eye).
 
 **Level 1 = today's ground** (y = 0). Level L ground is at y = (L - 1) * `LEVEL_H`. Sea level stays `SEA_Y` = -0.14 (14 cm under level 1). Beach, seabed, shallows, piers, stilts, causeways, sea vertices: level 1, unchanged.
 
@@ -220,7 +220,7 @@ Level rules live in `Occupancy`, so tools, Generate, `canAdd` and tests share th
 | R3 block | house corners that share a quad are on the same level. |
 | R4 river | river-river unconstrained (steps are rapids or waterfalls). |
 
-**Raise/Lower refuses**: a vertex with a house stack (floors > 0), a pier, or R0; any change that makes R1 or R3 fail at v or its neighbours. **Allowed on**: free meadow, planted-tree vertices, roads (this is how ramps are made), river vertices (R1 vs their land neighbours), bridge vertices. Recommended: refuse on houses (demolish first); lifting a whole building footprint at once is a later feature. **Also gated**: `canAdd(v, 'house' | 'road' | 'river')` checks R1/R3 against the current levels, so the same invariants hold from both directions; `addHouse` on a vertex whose same-quad house neighbours are on another level is refused. Tree planting needs nothing (trees follow `G`, `canPlant` in town/props.ts unchanged).
+**Raise/Lower refuses**: a vertex with a house stack (floors > 0), a pier, or R0; any change that makes R1 or R3 fail at v or its neighbours. **Allowed on**: free meadow, planted-tree vertices, roads (this is how ramps are made), river vertices (R1 vs their land neighbours), bridge vertices. **On houses (user decision, 11.3): lift the block.** Raise/Lower on a house vertex moves every house vertex of its connected block (`deriveBuildings`, town/buildings.ts) by one level together, as one atomic edit; refused if any vertex of the block is pinned (R0), would leave 1..`MAX_LEVEL`, or would break R1 against the block's neighbours (roads, rivers, other blocks). Floors, roofs, paint and residents move with it; the block's quads and neighbours are rebuilt like any edit. **Also gated**: `canAdd(v, 'house' | 'road' | 'river')` checks R1/R3 against the current levels, so the same invariants hold from both directions; `addHouse` on a vertex whose same-quad house neighbours are on another level is refused. Tree planting needs nothing (trees follow `G`, `canPlant` in town/props.ts unchanged).
 
 ### 8.4 Hover, UI, keys
 
@@ -274,6 +274,15 @@ Level rules live in `Occupancy`, so tools, Generate, `canAdd` and tests share th
 4. **Raise/Lower on a built house**: refuse, demolish first (recommended) or lift the whole building block?
 5. **Doors below the street**: no door toward a road one level above the house in v1 (recommended; sunken entrances in R4.14) or build that stair now (larger)?
 6. **"No color for raise / lower"**: read as no colour picker and the standard ember glow (recommended reading); confirm.
+
+### 11.3 User answers (2026-12-02)
+
+1. Island: **25 percent more area** (radius x 1.118).
+2. Level height: **0.325** (Opus recommendation, accepted).
+3. Reset gives a **hilly island by default**.
+4. Raise/Lower on a built house: **lift the whole block** (8.3).
+5. **No door** toward a road one level above the house.
+6. Raise/Lower: **no colour picker**; normal hover glow.
 
 ## 12. Consumers summary
 
