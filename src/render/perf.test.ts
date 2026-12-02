@@ -17,9 +17,9 @@ describe('generated town triangle budget', () => {
   it('far copies stay under the budget; a distant chunk leaves out its small parts', () => {
     const total = meshes.reduce((s, m) => s + tris(m), 0);
     expect(meshes.length).toBeLessThan(80); // chunks (calls, twice with the shadow pass)
-    expect(total).toBeLessThan(290_000); // measured about 257k on this seed after the 25 percent larger island (R4.1; 183k before it)
+    expect(total).toBeLessThan(290_000); // measured about 257k on this seed after the 25 percent larger island (R4.1; 183k before it); 275k with the slope cuts of R4.8 (245k at R4.6)
     const core = meshes.reduce((s, m) => s + (m.geometry.userData.core as number) / 3, 0);
-    expect(core).toBeLessThan(total * 0.9);
+    expect(core).toBeLessThan(total * 0.92); // (0.9 before R4.8: the road templates on slopes are cut along the plinth's creases, which adds ground triangles, and ground has no detail part)
     expect(core).toBeGreaterThan(total * 0.5);
   });
 

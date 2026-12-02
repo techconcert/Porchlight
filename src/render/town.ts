@@ -8,7 +8,7 @@ import { groundCode, pickGround, pickModule, type Pick, type States } from '../m
 import { ownsOutline, stiltTemplate } from '../modules/stilts';
 import { hash } from '../grid/rng';
 import { LAND, vertexNeighbors } from '../grid/grid';
-import { groundField, makeGroundAt } from '../grid/terrain';
+import { latticeField, makeGroundAt } from '../grid/terrain';
 import { deriveBuildings, facesBuilding, type Building } from '../town/buildings';
 import { CHIMNEY_GABLE_CHANCE, CHIMNEY_HIP_CHANCE, CHUNK_SIZE, FLOOR_HEIGHT, PALETTE, QUAD, ROOF_COLOURS, TIERS, TIER_MODE, WALL_FAMILIES } from '../config';
 import { assignTiers, NearMesh, QATTRS, vertsOf, type QGeo } from './tiers';
@@ -17,6 +17,7 @@ import { districtOf, shingleOfDistrict } from '../town/district';
 import { meadowColor } from './meadow';
 import { angularRing, makeRoofs, type Roofs } from '../town/roofs';
 import { bendField } from './bend';
+import { creaseMask, frameOf, KEEP_WHOLE, refineTemplate } from './slope';
 
 /** `lit` per vertex: 0 for most surfaces; window glass carries a switch-on threshold (negative for workplaces). */
 /** `bid`: building id of the cell (index into the home-occupied texture). */
@@ -33,6 +34,7 @@ const FIXED: Record<number, [number, number, number]> = {
   [SLOT.TRIM]: rgb(PALETTE.trim), [SLOT.GLASS]: rgb(PALETTE.glass), [SLOT.SHOPGLASS]: rgb(PALETTE.glass), [SLOT.AWNING]: rgb(PALETTE.awning), [SLOT.DOOR]: rgb(PALETTE.door),
   [SLOT.SHUTTER]: rgb(PALETTE.shutter), [SLOT.TIMBER]: rgb(PALETTE.timber), [SLOT.IRON]: rgb(PALETTE.iron), [SLOT.STEP]: rgb(PALETTE.stone), [SLOT.STONE]: rgb(PALETTE.stone), [SLOT.CHIMNEY]: rgb(PALETTE.chimney), [SLOT.ROAD]: rgb(PALETTE.road),
   [SLOT.GARAGE]: rgb(PALETTE.garage), [SLOT.RIB]: rgb(PALETTE.rib), [SLOT.SIDEWALK]: rgb(PALETTE.sidewalk), [SLOT.CURB]: rgb(PALETTE.curb), [SLOT.LINE]: rgb(PALETTE.line), [SLOT.WATER]: rgb(PALETTE.water), [SLOT.LEAF]: rgb(PALETTE.leaf), [SLOT.RAIL]: rgb(PALETTE.iron), [SLOT.BLOOM]: rgb(0xf08aa8), [SLOT.LAMP]: rgb(0xffcf80), [SLOT.DARK]: rgb(PALETTE.beam), [SLOT.PLANK]: rgb(PALETTE.plank), [SLOT.SAND]: rgb(0xf1dcaa),
+  [SLOT.STONE1]: rgb(PALETTE.stones[0]!), [SLOT.STONE2]: rgb(PALETTE.stones[1]!), [SLOT.STONE3]: rgb(PALETTE.stones[2]!), [SLOT.STONE4]: rgb(PALETTE.stones[3]!), [SLOT.STONE5]: rgb(PALETTE.stones[4]!), [SLOT.MORTAR]: rgb(PALETTE.mortar),
 };
 
 const tmp = new Color();
@@ -718,6 +720,18 @@ export class Town {
     // Heights (v4 heights spec 2.3, 6.1): ground cells ride the smooth ground field of their four corners, building cells stand flat on the constant base of their level.
     const relief = this.occ.relief, hc = relief && slot === 0 ? vid.map((v) => this.occ.groundY(v)) : null;
     const flatG = hc !== null && hc[0] === hc[1] && hc[1] === hc[2] && hc[2] === hc[3], baseY = relief && slot > 0 ? this.occ.groundY(sv ?? fv ?? vid[0]!) : 0;
+    // On a slope the ground template is cut along the creases of the plinth surface (render/slope.ts) and its vertices ride that surface (`latticeField`, in the quad's own frame `fr` with corner heights `hq`).
+    const fr = hc !== null && !flatG ? frameOf(pick.perm) : null;
+    const hq = fr ? [0, 1, 2, 3].map((c) => this.occ.groundY(this.grid.quads[q * 4 + c]!)) : null;
+    if (fr) {
+      const mask = creaseMask(hq!);
+      if (mask) {
+        const rk = `${key}|${fr.x0}${fr.ax}${fr.ay}${fr.y0}${fr.bx}${fr.by}|${mask}`;
+        let rt = this.cache.get(rk);
+        if (!rt) { rt = refineTemplate(tpl, fr, mask, KEEP_WHOLE); this.cache.set(rk, rt); }
+        tpl = rt;
+      }
+    }
     const gx = vid.map((v) => gp[v * 2]!), gy = vid.map((v) => gp[v * 2 + 1]!);
     const bend = bendField(this.grid, q, vid, gx, gy), dq = [0, 0];
     // Quads with a strong bilinear twist would pull wall details off the wall: drop the loose ones (shutters, trim, ribs, steps); timber and iron stay so frames, posts, awnings and lanterns survive.
@@ -736,7 +750,16 @@ export class Town {
         p[jj * 3] = w[0]! * gx[0]! + w[1]! * gx[1]! + w[2]! * gx[2]! + w[3]! * gx[3]!;
         p[jj * 3 + 2] = -(w[0]! * gy[0]! + w[1]! * gy[1]! + w[2]! * gy[2]! + w[3]! * gy[3]!);
         if (bend) { bend(X, Y, dq); p[jj * 3] = p[jj * 3]! + dq[0]!; p[jj * 3 + 2] = p[jj * 3 + 2]! - dq[1]!; }
-        p[jj * 3 + 1] = slot === 0 ? Z + (hc === null ? 0 : flatG ? hc[0]! : groundField(hc[0]!, hc[1]!, hc[2]!, hc[3]!, X, Y)) : baseY + (level + Z) * FLOOR_HEIGHT;
+        if (fr) {
+          // The land under the point after the street bend moved it sideways: the cell coordinates it now sits at (one Jacobian step of the bilinear warp).
+          let sX = X, sY = Y;
+          if (bend) {
+            const xX = (1 - Y) * (gx[1]! - gx[0]!) + Y * (gx[2]! - gx[3]!), xY = (1 - X) * (gx[3]! - gx[0]!) + X * (gx[2]! - gx[1]!), yX = (1 - Y) * (gy[1]! - gy[0]!) + Y * (gy[2]! - gy[3]!), yY = (1 - X) * (gy[3]! - gy[0]!) + X * (gy[2]! - gy[1]!);
+            const dj = xX * yY - xY * yX || 1e-9;
+            sX += (yY * dq[0]! - xY * dq[1]!) / dj; sY += (-yX * dq[0]! + xX * dq[1]!) / dj;
+          }
+          p[jj * 3 + 1] = Z + latticeField(hq![0]!, hq![1]!, hq![2]!, hq![3]!, fr.x0 + fr.ax * sX + fr.ay * sY, fr.y0 + fr.bx * sX + fr.by * sY);
+        } else p[jj * 3 + 1] = slot === 0 ? Z + (hc === null ? 0 : hc[0]!) : baseY + (level + Z) * FLOOR_HEIGHT;
         zs[jj] = Z;
         sn[jj * 3] = 0; sn[jj * 3 + 1] = 0; sn[jj * 3 + 2] = 0; smc[jj] = 0;
         if (tn) {
@@ -781,6 +804,8 @@ export class Town {
       const s = tpl.slot[i]!;
       if (twisted && (s === SLOT.SHUTTER || s === SLOT.TRIM || s === SLOT.RIB || s === SLOT.STEP)) continue;
       const roof = s >= 4 && s < 8, skirt = s === SLOT.SKIRT;
+      // Up-facing ground on a slope (road, kerb and sidewalk tops, lane lines, meadow) takes the plinth's smooth normal from the slope of the ground field, so the pieces it was cut into shade as one surface (and match the plinth).
+      const lie = fr !== null && ny > 0.9 && (s === SLOT.ROAD || s === SLOT.SIDEWALK || s === SLOT.CURB || s === SLOT.LINE || s === SLOT.MEADOW);
       const o = g.split && DETAIL_SLOTS.has(s) ? (g.det ??= newGeo()) : g;
       const lit = s === SLOT.WATER ? WATER_LIT : s === SLOT.MEADOW || s === SLOT.SAND ? GROUND_LIT : s === SLOT.GLASS || s === SLOT.SHOPGLASS ? (s === SLOT.GLASS ? 1 : -1) * (0.1 + 0.9 * ((hash(cell, i >> 1) % 1000) / 1000)) : s === SLOT.LAMP ? 0.04 + 0.1 * ((hash(cell, i >> 1) % 1000) / 1000) : 0;
       const base = s < 4 ? this.wallColour(vid[s]!, level) : roof ? this.roofRgb(vid[s - 4]!) : skirt ? null : s === SLOT.MEADOW ? null : FIXED[s]!;
@@ -796,6 +821,7 @@ export class Town {
         o.pos.push(p[j * 3]!, p[j * 3 + 1]!, p[j * 3 + 2]!);
         const k3 = j * 3, sl = Math.hypot(sn[k3]!, sn[k3 + 1]!, sn[k3 + 2]!);
         if (sl > 1e-9 && (sn[k3]! * nx + sn[k3 + 1]! * ny + sn[k3 + 2]! * nz) > 0) { o.nor.push(sn[k3]! / sl, sn[k3 + 1]! / sl, sn[k3 + 2]! / sl); o.sm.push(smc[j]!); }
+        else if (lie) { const sx = p[j * 3]!, sy = -p[j * 3 + 2]!, gX = (this.groundAt(sx + 0.02, sy) - this.groundAt(sx - 0.02, sy)) / 0.04, gZ = (this.groundAt(sx, sy - 0.02) - this.groundAt(sx, sy + 0.02)) / 0.04, gl = Math.hypot(gX, 1, gZ); o.nor.push(-gX / gl, 1 / gl, -gZ / gl); o.sm.push(0); }
         else { o.nor.push(nx, ny, nz); o.sm.push(0); }
         o.lit.push(lit);
         o.bid.push(bid);

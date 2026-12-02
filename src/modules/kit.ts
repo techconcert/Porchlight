@@ -217,7 +217,18 @@ export const SLOT = {
   PLANK: 33,
   /** Dry beach sand (the rim of a river mouth where its banks round into the beach). */
   SAND: 34,
+  /** Stone palette tones 1 to 5 (tone 0 is SLOT.STONE): see STONE_SLOTS. */
+  STONE1: 35, STONE2: 36, STONE3: 37, STONE4: 38, STONE5: 39,
+  /** Dark mortar between wall stones (a real dark colour: baked shade can only darken a surface by a quarter, which is no joint). */
+  MORTAR: 40,
 } as const;
+
+/** Stone palette (docs/design-guidelines.md, "Stone"): the slots of the tones, cool first; colours in `PALETTE.stones`. */
+export const STONE_SLOTS: readonly number[] = [SLOT.STONE, SLOT.STONE1, SLOT.STONE2, SLOT.STONE3, SLOT.STONE4, SLOT.STONE5];
+/** Cumulative weights of STONE_SLOTS: base slate 32%, pale grey 18%, deep slate 14%, lilac grey 10%, warm buff 13%, ochre 13%. */
+const STONE_CUM = [0.32, 0.5, 0.64, 0.74, 0.87, 1];
+/** Palette slot of a stone from a uniform random number in [0, 1). */
+export const stoneSlot = (r: number): number => STONE_SLOTS[STONE_CUM.findIndex((c) => r < c)] ?? SLOT.STONE;
 
 /** Canonical cell corners (counter-clockwise), cell centre, and edge midpoints. */
 export const P: [number, number][] = [[0, 0], [1, 0], [1, 1], [0, 1]];

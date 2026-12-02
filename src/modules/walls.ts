@@ -1,5 +1,6 @@
 import { DOOR_H, DOOR_W, FLOOR_HEIGHT, GARAGE_H, GARAGE_W, QUAD, WINDOW_H, WINDOW_SILL, WINDOW_W } from '../config';
-import { C, Frame, Kit, mid, norm, P, rnd, SLOT, type NV, type V3 } from './kit';
+import { C, Frame, Kit, mid, norm, P, rnd, SLOT, stoneSlot, type NV, type V3 } from './kit';
+import { stoneDrum, stoneWall } from './stone';
 import { rollV2 } from './roof2';
 import { DECK_Z, STAIR_HW, STAIR_RUN } from './pier';
 import { bar } from './stilts';
@@ -11,7 +12,7 @@ export type CornerPost = 'none' | 'half' | 'full';
 
 /**
  * Walls, authored in metres. A wall stands on an arm (the half line from the cell centre to an edge midpoint), 0.85 m
- * long, `a` along it, `o` outward, `z` up. Every part is soft: cobblestone domes on the plinth, plaster panels with a
+ * long, `a` along it, `o` outward, `z` up. Every part is soft: flat stacked stones on the plinth, plaster panels with a
  * slight pillow, bevelled timber beams, chamfered corner posts. Openings are recessed and framed inside their own outline.
  *
  * Ground floor: stone plinth up to the window sill (WINDOW_SILL), plaster above. Upper floors: plaster only. Each floor
@@ -21,7 +22,7 @@ export type CornerPost = 'none' | 'half' | 'full';
 const LM = QUAD / 2;
 const PL = WINDOW_SILL;
 const PO = 0.022; // plinth proud of the plaster
-const HEAD_H = 0.055, BEAM_D = 0.028;
+const HEAD_H = 0.055;
 const BULGE = 0.02; // wall swell (metres)
 const FB = 0.028; // frame width inside an opening
 const DEP0 = 0.035; // recess of glass and doors in the far copy (the near copies use a deep reveal, 0.05)
@@ -128,42 +129,21 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
     if (!arch) { piece(op.a1, op.a2, zb, op.z0); piece(op.a1, op.a2, op.z1, FH); }
   }
 
-  // Plinth: dark mortar plane, a ledge on top, cobble domes.
+  // Plinth: flat stacked stones (stone.ts) on a recessed dark mortar plane, with a ledge on top.
   if (ground) {
     const spans: [number, number][] = op && (kind === 'door' || kind === 'garage') ? [[0, op.a1], [op.a2, LM]] : [[0, LM]];
     for (const [x0, x1] of spans) {
       if (x1 - x0 < 0.004) continue;
-      K.quad(Pt(x0, PO, 0), Pt(x1, PO, 0), Pt(x1, PO, PL), Pt(x0, PO, PL), SLOT.STONE, N3, [0.5, 0.5, 0.7, 0.7]);
-      K.quad(Pt(x0, 0, PL), Pt(x1, 0, PL), Pt(x1, PO, PL), Pt(x0, PO, PL), SLOT.STONE, UP, [1, 1, 1.05, 1.05]);
-    }
-    if (lod) {
-      // Light copy: the plinth as a band of differently toned stones.
-      for (const [x0, x1] of spans) {
+      K.quad(Pt(x0, 0, PL), Pt(x1, 0, PL), Pt(x1, PO + 0.024, PL), Pt(x0, PO + 0.024, PL), SLOT.STONE, UP, [1, 1, 1.05, 1.05]);
+      if (lod) {
+        // Light copy: the plinth as a band of differently toned stones on the mortar plane.
+        K.quad(Pt(x0, PO, 0), Pt(x1, PO, 0), Pt(x1, PO, PL), Pt(x0, PO, PL), SLOT.STONE, N3, [0.5, 0.5, 0.7, 0.7]);
         const n = Math.max(1, Math.ceil((x1 - x0) / 0.35));
         for (let i = 0; i < n; i++) {
           const xa = x0 + ((x1 - x0) * i) / n, xb = x0 + ((x1 - x0) * (i + 1)) / n, sh = 0.62 + 0.4 * rnd(seed * 7 + arm * 3 + i, 77);
-          K.quad(Pt(xa, PO + 0.004, 0.004), Pt(xb, PO + 0.004, 0.004), Pt(xb, PO + 0.004, PL), Pt(xa, PO + 0.004, PL), SLOT.STONE, N3, [sh * 0.7, sh * 0.7, sh * 1.1, sh * 1.1]);
+          K.quad(Pt(xa, PO + 0.004, 0.004), Pt(xb, PO + 0.004, 0.004), Pt(xb, PO + 0.004, PL), Pt(xa, PO + 0.004, PL), stoneSlot(rnd(seed * 7 + arm * 3 + i, 78)), N3, [sh * 0.7, sh * 0.7, sh * 1.1, sh * 1.1]);
         }
-      }
-    } else {
-      // Packed cobbles in two courses of varied size, tight joints, dark rims baked as occlusion.
-      const h0 = PL * (0.44 + 0.12 * r(2));
-      const courses: [number, number][] = K.mid ? [[0, PL]] : [[0, h0], [h0, PL]]; // tier 1: one course of larger stones
-      courses.forEach(([z0, z1], row) => {
-        let acc = 0, i = 0;
-        while (acc < LM - 0.012) {
-          let w = (0.085 + 0.075 * rnd(seed * 31 + arm * 7 + row * 101, i + 5)) * (K.mid ? 1.8 : 1);
-          if (LM - (acc + w) < 0.075) w = LM - acc;
-          let lo = acc, hi = acc + w;
-          acc = hi; i++;
-          if (op && (kind === 'door' || kind === 'garage') && hi > op.a1 && lo < op.a2) {
-            if (lo < op.a1) hi = op.a1; else if (hi > op.a2) lo = op.a2; else continue;
-            if (hi - lo < 0.04) continue;
-          }
-          const hz = z1 - z0, id = seed * 211 + arm * 53 + row * 31 + i;
-          dome(K, Pt((lo + hi) / 2, PO, (z0 + z1) / 2), U3, N3, ((hi - lo) / 2) * 0.97, (hz / 2) * (0.93 + 0.07 * rnd(id, 3)), 0.018 + 0.01 * rnd(id, 4), id);
-        }
-      });
+      } else stoneWall(K, { at: (s, z, o) => Pt(s, PO + o, z), n: N3, u: U3, s0: x0, s1: x1, z0: 0, z1: PL, seed: seed * 211 + arm * 53 + (x0 > 0 ? 1 : 0), row: 0.09 });
     }
   }
 
@@ -285,7 +265,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
   if (a.band) {
     // Tower band (every second floor): a thick rounded stone course in place of the timber head beam.
     if (lod) K.quad(Pt(0, 0.004, FH - HEAD_H * 1.4), Pt(LM, 0.004, FH - HEAD_H * 1.4), Pt(LM, 0.004, FH), Pt(0, 0.004, FH), SLOT.STONE, N3, [1.1, 1.1, 1.1, 1.1]);
-    else K.beam(Pt(0, 0, FH - HEAD_H * 0.7), Pt(LM, 0, FH - HEAD_H * 0.7), N3, HEAD_H * 1.4, BEAM_D * 1.7, SLOT.STONE, 1.05, 0.016);
+    else stoneWall(K, { at: (s, z, o) => Pt(s, 0.006 + o, z), n: N3, u: U3, s0: 0, s1: LM, z0: FH - HEAD_H * 1.5, z1: FH - 0.004, seed: seed * 313 + arm * 29 + 7, row: HEAD_H * 1.5, len: 1.2, proud: 0.03 });
   } else if (!lod) {
     const hz = FH - HEAD_H / 2 - 0.02; // the head beam stays under the roof slab at the eave
     swp(ln(0, 0, hz, LM, hz, 6), 0.027, tb);
@@ -307,7 +287,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
   if (post === 'full') {
     // One corner post (and corner stone) at the cell centre, chamfered all round.
     if (near) postV2(K, cx, cy, zb, FH - 0.03, 0.068, 0.058, SLOT.TIMBER, 1, false);
-    if (ground) { if (near) postV2(K, cx, cy, 0, PL + 0.008, 0.082, 0.074, SLOT.STONE, 0.95, true); else K.prism(cx, cy, 0.082, 0, PL + 0.008, SLOT.STONE, 0.034, 0.95); }
+    if (ground) { if (near && !K.mid) stoneDrum(K, cx, cy, 0, PL + 0.008, 0.082, seed * 131 + arm); else if (near) postV2(K, cx, cy, 0, PL + 0.008, 0.082, 0.074, stoneSlot(rnd(seed * 131 + arm, 5)), 0.95, true); else K.prism(cx, cy, 0.082, 0, PL + 0.008, SLOT.STONE, 0.034, 0.95); }
   }
 
   // Shop awning: a timber lean-to over the shopfront or the door.
@@ -422,9 +402,9 @@ export function postV2(K: Kit, cx: number, cy: number, z0: number, z1: number, r
   }
 }
 
-/** chimney (hero style): a rounded-rectangle stone tube with a slight taper, domed cobbles on its faces, a terracotta collar and a round flue pot. */
+/** chimney (hero style): a rounded-rectangle tube with a slight taper, flat stacked stones on its faces, a terracotta collar and a round flue pot. */
 function chimneyV2(K: Kit, x: number, y: number, zb: number, zt: number): void {
-  const hw = 0.08, hd = 0.066, rc = 0.026, N = 3, rows = 5;
+  const hw = 0.08, hd = 0.066, rc = 0.026, N = 3;
   const ring = (grow: number) => {
     const pts: { p: [number, number]; n: [number, number] }[] = [];
     for (let c = 0; c < 4; c++) {
@@ -444,16 +424,17 @@ function chimneyV2(K: Kit, x: number, y: number, zb: number, zt: number): void {
       }
     }
   };
-  tube(ring(0), zb, zt, 0.07, 0.07, SLOT.STONE, 0.9, rows);
-  const rowsC = Math.max(1, Math.round((zt - zb - 0.2) / 0.062));
-  for (let f = 0; f < 4; f++) {
-    const n: V3 = [f === 0 ? 1 : f === 2 ? -1 : 0, f === 1 ? 1 : f === 3 ? -1 : 0, 0], t: V3 = [-n[1], n[0], 0], hh = f % 2 === 0 ? hw : hd, span = (f % 2 === 0 ? hd : hw) - rc * 0.4;
-    for (let row = 0; row < rowsC; row++) {
-      const cz = zb + 0.14 + row * 0.062 + (zt - zb - 0.2 - rowsC * 0.062) / 2, sc = 1 - 0.07 * ((cz - zb) / (zt - zb));
-      for (let i = 0; i < 2; i++) {
-        const off = (i - 0.5 + (row % 2 ? 0.25 : -0.25)) * (span * 1.15);
-        dome(K, [x + n[0] * hh * sc + t[0] * off, y + n[1] * hh * sc + t[1] * off, cz], t, n, 0.028, 0.03, 0.016, f * 977 + row * 31 + i);
-      }
+  tube(ring(0), zb, zt, 0.07, 0.07, SLOT.MORTAR, 1, 1); // the dark mortar under the stones
+  // Flat stacked stones in whole courses on each face (the tube tapers, so the strip follows the same scale at its height). Courses alternate which faces run on round the
+  // rounded corners, so the corners are interlocked like quoins and the stone covers every face edge to edge.
+  const sc = (z: number) => 1 - 0.07 * ((z - zb) / (zt - zb));
+  let zc = zb + 0.1, row = 0;
+  while (zt - 0.02 - zc > 0.03) {
+    const hr = Math.min(0.05 + 0.014 * rnd(41, row), zt - 0.02 - zc), z0 = zc, z1 = z0 + hr;
+    zc = z1; row++;
+    for (let f = 0; f < 4; f++) {
+      const n: V3 = [f === 0 ? 1 : f === 2 ? -1 : 0, f === 1 ? 1 : f === 3 ? -1 : 0, 0], t: V3 = [-n[1], n[0], 0], hh = f % 2 === 0 ? hw : hd, half = (f % 2 === 0 ? hd : hw) - rc + ((f + row) % 2 ? rc * 0.9 : 0);
+      stoneWall(K, { at: (s, z, o) => { const k = sc(z); return [x + n[0] * (hh * k + o) + t[0] * s * k, y + n[1] * (hh * k + o) + t[1] * s * k, z]; }, n, u: t, s0: -half, s1: half, z0, z1, seed: f * 977 + row * 31 + 41, row: hr, len: 0.4, proud: 0.012, mortar: false });
     }
   }
   tube(ring(0.02), zt - 0.004, zt + 0.045, 0, 0, SLOT.CHIMNEY, 1, 2);
@@ -505,23 +486,10 @@ export function cupolaV2(K: Kit, [x, y, z]: V3, wallSlot: number, seed: number):
   postV2(K, x, y, z + 0.41, z + 0.45, 0.02, 0.016, SLOT.STEP, 1.2, true);
 }
 
-/** Stone chimney stack with a terracotta cap: a chamfered core with cobble domes on its four faces. */
+/** Stone chimney stack with a terracotta cap: the far copy: a chamfered core. */
 export function chimney(K: Kit, x: number, y: number, zBase: number, zTop: number, lod: boolean): void {
   if (!lod) return chimneyV2(K, x, y, zBase, zTop);
   const hw = 0.075, ch = 0.02;
   K.prism(x, y, hw, zBase, zTop, SLOT.STONE, ch, 0.8);
-  if (!lod) {
-    const rows = Math.max(1, Math.round((zTop - zBase - 0.2) / 0.062));
-    for (let f = 0; f < 4; f++) {
-      const n: V3 = [f === 0 ? 1 : f === 2 ? -1 : 0, f === 1 ? 1 : f === 3 ? -1 : 0, 0], t: V3 = [-n[1], n[0], 0];
-      for (let row = 0; row < rows; row++) {
-        const cz = zBase + 0.14 + row * 0.062 + (zTop - zBase - 0.2 - rows * 0.062) / 2;
-        for (let i = 0; i < 2; i++) {
-          const off = (i - 0.5 + (row % 2 ? 0.25 : -0.25)) * 0.056;
-          dome(K, [x + n[0] * hw + t[0] * off, y + n[1] * hw + t[1] * off, cz], t, n, 0.028, 0.03, 0.016, f * 977 + row * 31 + i);
-        }
-      }
-    }
-  }
   K.prism(x, y, hw + 0.022, zTop, zTop + 0.05, SLOT.CHIMNEY, 0.018, 1);
 }

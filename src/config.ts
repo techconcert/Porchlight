@@ -187,6 +187,10 @@ export const PALETTE = {
   /** Weathered deck planks (piers, v3 #36). */
   plank: 0xdcc08e,
   stone: 0x94adda,
+  /** Stone palette tones 1 to 5 beside `stone` (tone 0): pale grey, deep slate, lilac grey, warm buff, ochre (R4 #47). */
+  /** Mortar between wall stones. */
+  mortar: 0x586280,
+  stones: [0xa9b9d0, 0x7e93c0, 0xb0b4c4, 0xc9bda2, 0xbc9f7a] as number[],
   iron: 0x3c3a48,
   rib: 0xe8b774,
   trim: 0xf6ecd9,

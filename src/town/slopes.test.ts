@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Scene } from 'three';
 import { createWorld, type World } from '../world';
 import { vertexNeighbors } from '../grid/grid';
+import { makeSurfaceSampler } from '../grid/terrain';
 import { WATERFALL_DROP, WATER_Y } from '../config';
 import { astar, components } from './graph';
 import { generateTown } from './generate';
@@ -18,11 +19,12 @@ function town(seed: number): { w: World; nbrs: number[][] } {
   return { w, nbrs };
 }
 const worlds = SEEDS.map(town);
-/** The road surface is the ground, plus a bridge deck's rise where the town has bridges. */
+/** The road surface is the rendered land (the plinth lattice) plus a bridge deck's rise where the town has bridges; the lattice is within a chord error (under 2 cm on a level step) of the smooth ground. */
 const surface = (w: World, x: number, y: number, z: number) => {
-  const lift = z - w.groundAt(x, y), bridges = Array.from({ length: w.grid.vertexCount }, (_, v) => v).some((v) => w.occ.isBridge(v));
+  const lift = z - makeSurfaceSampler(w.grid, (v) => w.occ.groundY(v))(x, y), bridges = Array.from({ length: w.grid.vertexCount }, (_, v) => v).some((v) => w.occ.isBridge(v));
   expect(lift).toBeGreaterThan(-1e-9);
   if (!bridges) expect(lift).toBeLessThan(1e-9);
+  expect(Math.abs(z - lift - w.groundAt(x, y))).toBeLessThan(0.03);
 };
 
 describe('slopes: roads and walks', () => {

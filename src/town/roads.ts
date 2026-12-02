@@ -1,7 +1,7 @@
 import type { Grid } from '../grid/grid';
 import { edgeQuads } from '../grid/grid';
 import type { Occupancy } from '../grid/occupancy';
-import { BAY_L, CAR_W, LANE_W, SIDEWALK_W } from '../config';
+import { BAY_L, CAR_W, LANE_W, ROAD_STEP, SIDEWALK_W } from '../config';
 import type { Building } from './buildings';
 import { addNode, link, type Graph } from './graph';
 import { makeHeightAt } from './heights';
@@ -66,6 +66,7 @@ export function buildRoadGraph(grid: Grid, occ: Occupancy, nbrs: number[][], bui
   for (const [v, a] of node) {
     for (const w of roadNbrs(v)) {
       const b = node.get(w)!;
+      console.assert(Math.abs(occ.level(v) - occ.level(w)) <= ROAD_STEP, `road edge ${v}-${w} steps ${Math.abs(occ.level(v) - occ.level(w))} levels (rule R1 allows ${ROAD_STEP})`); // (render and traffic assume every road edge is a ramp of at most one level; Occupancy enforces it at placement)
       let dx = P[w * 2]! - P[v * 2]!, dy = P[w * 2 + 1]! - P[v * 2 + 1]!;
       const len = Math.hypot(dx, dy);
       dx /= len; dy /= len;

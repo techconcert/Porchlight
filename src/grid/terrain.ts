@@ -1,4 +1,4 @@
-import { LEVEL_H, MAX_LEVEL, STEP_MAX } from '../config';
+import { LEVEL_H, MAX_LEVEL, STEP_MAX, TERRAIN_SEG } from '../config';
 import { LAND, locateQuad, quadParams, vertexNeighbors, type Grid } from './grid';
 import type { Occupancy } from './occupancy';
 import { hash, makeRng } from './rng';
@@ -15,6 +15,19 @@ export function smooth(t: number): number {
 export function groundField(h0: number, h1: number, h2: number, h3: number, x: number, y: number): number {
   const sx = smooth(x), sy = smooth(y);
   return (h0 * (1 - sx) + h1 * sx) * (1 - sy) + (h3 * (1 - sx) + h2 * sx) * sy;
+}
+
+/**
+ * The terrain mesh itself: `groundField` sampled on the TERRAIN_SEG lattice and joined by triangles that split every lattice cell along its a-c diagonal (the plinth's triangulation, render/plinth.ts),
+ * evaluated at quad coordinates x, y in the quad's own corner frame. Everything that must sit exactly on the rendered land (road templates, kerbs, lane lines) takes its height from here, not from
+ * the smooth field, so nothing floats above or sinks into the plinth by the chord error between lattice samples.
+ */
+export function latticeField(h0: number, h1: number, h2: number, h3: number, x: number, y: number): number {
+  const N = TERRAIN_SEG, px = Math.min(N, Math.max(0, x * N)), py = Math.min(N, Math.max(0, y * N));
+  const i = Math.min(N - 1, Math.floor(px)), j = Math.min(N - 1, Math.floor(py)), fx = px - i, fy = py - j;
+  const at = (a: number, b: number) => groundField(h0, h1, h2, h3, a / N, b / N);
+  const ha = at(i, j), hc = at(i + 1, j + 1);
+  return fx >= fy ? ha + fx * (at(i + 1, j) - ha) + fy * (hc - at(i + 1, j)) : ha + fy * (at(i, j + 1) - ha) + fx * (hc - at(i, j + 1));
 }
 
 /** Ground height of a level (level 1 is at y = 0). */
@@ -99,6 +112,18 @@ export function makeSampler(grid: Grid, groundY: (v: number) => number): (x: num
     if (h0 === h1 && h1 === h2 && h2 === h3) return h0;
     const [u, v] = quadParams(grid, q, x, y);
     return groundField(h0, h1, h2, h3, u, v);
+  };
+}
+
+/** Height of the rendered land (the plinth's triangles, `latticeField`) at grid point (x, y): what a road, kerb or lane line sits on. Same corner heights as `makeSampler`. */
+export function makeSurfaceSampler(grid: Grid, groundY: (v: number) => number): (x: number, y: number) => number {
+  return (x, y) => {
+    const q = locateQuad(grid, x, y);
+    if (q < 0) return 0;
+    const h0 = groundY(grid.quads[q * 4]!), h1 = groundY(grid.quads[q * 4 + 1]!), h2 = groundY(grid.quads[q * 4 + 2]!), h3 = groundY(grid.quads[q * 4 + 3]!);
+    if (h0 === h1 && h1 === h2 && h2 === h3) return h0;
+    const [u, v] = quadParams(grid, q, x, y);
+    return latticeField(h0, h1, h2, h3, u, v);
   };
 }
 
