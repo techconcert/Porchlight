@@ -3,7 +3,8 @@ import { buildGrid, vertexNeighbors } from '../grid/grid';
 import { Occupancy } from '../grid/occupancy';
 import { GRID_RADIUS, GRID_SEED, LATTICE_EDGE, MAX_FLOORS, RELAX_ITERATIONS } from '../config';
 import { deriveBuildings } from './buildings';
-import { clearGenerated, generateTown } from './generate';
+import { COVER_MAX, COVER_MIN, clearGenerated, coverage, generateTown } from './generate';
+import { stairLands } from './stairs';
 import type { Planted } from './props';
 
 const grid = buildGrid({ radius: GRID_RADIUS, seed: GRID_SEED, edge: LATTICE_EDGE, relaxIterations: RELAX_ITERATIONS });
@@ -110,5 +111,74 @@ describe('world generator (#31)', () => {
       for (const b of buildings) if (b.vertices.some((v) => w.occ.isGenerated(v) && street(v))) { checked++; expect(b.door, `seed ${seed} building ${b.id}`).not.toBeNull(); }
     }
     expect(checked).toBeGreaterThan(500);
+  });
+
+  describe('fills the island (#44)', () => {
+    const island = (seed: number) => {
+      const g = buildGrid({ radius: GRID_RADIUS, seed, edge: LATTICE_EDGE, relaxIterations: RELAX_ITERATIONS }), nb = vertexNeighbors(g), o = new Occupancy(g, MAX_FLOORS);
+      const t0 = performance.now();
+      generateTown(g, o, nb, seed + 10);
+      return { g, nb, o, ms: performance.now() - t0 };
+    };
+    const worlds = Array.from({ length: 10 }, (_, i) => island(i + 1));
+
+    it('lands coverage between 0.85 and 0.90 over 10 seeds, quickly, without moving the coastline', () => {
+      worlds.forEach((w, i) => {
+        const c = coverage(w.g, w.o, w.nb, i + 11);
+        expect(c, `seed ${i + 1}`).toBeGreaterThanOrEqual(COVER_MIN);
+        expect(c, `seed ${i + 1}`).toBeLessThanOrEqual(COVER_MAX);
+        expect(w.ms).toBeLessThan(2000);
+      });
+    });
+
+    it('builds in the shallows only stilt houses and piers, never in deep water or on the rim, and joins every pier to a land street', () => {
+      let stilts = 0, piers = 0;
+      for (const { g, nb, o } of worlds) {
+        for (let v = 0; v < g.vertexCount; v++) {
+          if (g.terrain[v] === 0) continue;
+          expect(o.hasRoad(v) || o.hasRiver(v)).toBe(false);
+          if (o.floors(v) > 0 || o.hasPier(v)) { expect(g.terrain[v]).toBe(1); expect(g.boundary[v]).toBe(0); }
+          if (o.floors(v) > 0) { expect(o.stilted(v, 0)).toBe(true); stilts++; }
+          if (o.hasPier(v)) piers++;
+        }
+        const piersAt = Array.from({ length: g.vertexCount }, (_, v) => v).filter((v) => o.hasPier(v));
+        const seen = new Set<number>(), stack = piersAt.filter((v) => nb[v]!.some((n) => o.isLandRoad(n)));
+        stack.forEach((v) => seen.add(v));
+        while (stack.length) for (const n of nb[stack.pop()!]!) if (o.hasPier(n) && !seen.has(n)) { seen.add(n); stack.push(n); }
+        expect(seen.size).toBe(piersAt.length);
+      }
+      expect(stilts).toBeGreaterThan(30);
+      expect(piers).toBeGreaterThan(30);
+    });
+
+    it('gives every generated stilt house a door whose stair lands on the deck', () => {
+      for (const { g, nb, o } of worlds) {
+        const { buildings } = deriveBuildings(g, o, nb);
+        for (const b of buildings) {
+          const wet = b.vertices.filter((v) => g.terrain[v] !== 0);
+          if (!wet.length) continue;
+          expect(b.door, `building ${b.id}`).not.toBeNull();
+          if (b.door!.level === 1) {
+            const { q, v, n } = b.door!, k = [0, 1, 2, 3].find((i) => g.quads[q * 4 + i] === v)!, kn = [0, 1, 2, 3].find((i) => g.quads[q * 4 + i] === n)!;
+            expect(stairLands(g, o, q, k, kn)).toBe(true);
+          }
+        }
+      }
+    });
+
+    it('keeps the player\'s builds and is deterministic per seed', () => {
+      const g = worlds[0]!.g, nb = worlds[0]!.nb, o = new Occupancy(g, MAX_FLOORS);
+      const land = Array.from({ length: g.vertexCount }, (_, v) => v).filter((v) => o.buildable(v)).sort((a, b) => Math.hypot(g.positions[a * 2]!, g.positions[a * 2 + 1]!) - Math.hypot(g.positions[b * 2]!, g.positions[b * 2 + 1]!));
+      const mine = [land[0]!, land[1]!, land[5]!];
+      o.addRoad(mine[0]!); o.addHouse(mine[1]!); o.addHouse(mine[2]!); o.addHouse(mine[2]!);
+      const snapMine = () => mine.map((v) => [o.floors(v), o.hasRoad(v)].join(':')).join(',');
+      const before = snapMine();
+      generateTown(g, o, nb, 21);
+      expect(snapMine()).toBe(before);
+      const a = Array.from({ length: g.vertexCount }, (_, v) => `${o.floors(v)}${o.hasRoad(v) ? 'r' : ''}${o.hasPier(v) ? 'p' : ''}`).join(',');
+      clearGenerated(g, o); generateTown(g, o, nb, 21);
+      expect(Array.from({ length: g.vertexCount }, (_, v) => `${o.floors(v)}${o.hasRoad(v) ? 'r' : ''}${o.hasPier(v) ? 'p' : ''}`).join(',')).toBe(a);
+      expect(snapMine()).toBe(before);
+    });
   });
 });

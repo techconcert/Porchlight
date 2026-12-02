@@ -1,0 +1,4 @@
+- 01:23 #44 start: plan = coverage() (occupied land vertices + tree/garden vertices from placeProps) over land non-boundary vertices; steps 1-3 denser with parks reserved; top-up loop (batches of buildings beside land roads, road spurs to the farthest vertex) to 0.85-0.90; then seeded short piers from land roads to the shallows with stilt houses whose stairs land (stairLands). Next: code (about 30 min), tests (about 2 min), shots (about 3 min).
+- 01:25 running generate tests (maxWorkers=2, about 1-2 min; builds 10 islands).
+- 01:25 generate tests green (10). Running e2e/v3-generate.mjs (about 1-2 min).
+- 01:26 shots + perf done (generate 88-107 ms, no heap needed). Committing.
