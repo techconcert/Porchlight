@@ -17,3 +17,10 @@
 - 20:40 shots reviewed (T and cross clear in plan view, round rail and posts, even grooves, stair meets deck through a rail gap). Running typecheck + full suite excluding roofgap (about 3 min), then commit.
 - 20:46 full run showed 11 failures under heavy load (another agent's vitest processes running: 12 workers); re-running with full log to see which (about 5 min).
 - 20:51 DONE: 255 pass in the loaded full run; 3 timeouts (two mine, raised to 60 s and green; the roofs border test is the other agent's and passes alone). Committing.
+- 21:19 #36 follow-up: adjacent piers always connect. Root: Occupancy.deckEdge (one line in a file with #37's uncommitted edits; I will commit only my hunk via git apply --cached). Edit + tests (about 5 min), repro shots (about 6 min).
+- 21:22 code: deckEdge any adjacent piers; stair door only if foot lands on the deck (town/stairs.ts), exact rail gap by stair frame. Running piers tests (about 3 min).
+- 21:26 piers tests green (11). Running e2e/v3-piers-beach.mjs shots (about 3 min).
+- 21:28 shots reviewed (beach boardwalk continuous; cluster joined; stair1 lands on the deck through the rail gap). Running typecheck + full suite excluding roofgap (about 6 min under load), then commit my hunks only.
+- 21:58 machine overloaded by other agents' test runs (5 s default timeouts failing); re-running my relevant files with --testTimeout=240000 (about 5 min).
+- 21:58 per coordinator: only my touched test file (piers.test.ts), --maxWorkers=2, long timeout (about 3 min).
+- 21:59 DONE: piers.test.ts 11/11 (maxWorkers 2). Note: #37's commit c84dc9a swept in my occupancy.ts deckEdge and town.ts stair hunks; committing the rest now.

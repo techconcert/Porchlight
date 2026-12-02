@@ -1,4 +1,4 @@
-import { FLOOR_HEIGHT, QUAD, SIDEWALK_M, STILT_DEPTH } from '../config';
+import { DOOR_W, FLOOR_HEIGHT, QUAD, SIDEWALK_M, STILT_DEPTH } from '../config';
 import { Kit, mid, P, rnd, SLOT, Tris, type Template, type V3 } from './kit';
 import { bar, post } from './stilts';
 import type { States } from './select';
@@ -18,6 +18,20 @@ const HQ = SIDEWALK_M / (QUAD / 2);
 const FH = FLOOR_HEIGHT;
 type UT = [number, number];
 
+/** The stair of a stilt house door (walls.ts draws it): run out from the wall and half width, in metres. */
+export const STAIR_RUN = 0.86, STAIR_HW = DOOR_W / 2 + 0.07;
+export interface PierStair { arm: number; owner: number }
+/**
+ * Frame of the stair of the door on wall arm `arm` of a cell, owned by corner `owner`, in cell metres: D the foot of the stair at the sill (the door stands halfway along the arm from the centre), `n` the unit direction it runs
+ * (straight out from the wall, towards the neighbouring corner), `u` the unit direction along the wall.
+ */
+export function stairFrame(arm: number, owner: number): { d: [number, number]; n: [number, number]; u: [number, number] } {
+  const M = mid(arm), C: UT = [0.5, 0.5], ux = (M[0] - C[0]) / 0.5, uy = (M[1] - C[1]) / 0.5, other = owner === arm ? (arm + 1) % 4 : arm;
+  let nx = (P[other]![0] - P[owner]![0]) / 2, ny = (P[other]![1] - P[owner]![1]) / 2;
+  const l = Math.hypot(nx, ny); nx /= l; ny /= l;
+  const ac = (0.5 * QUAD) / 2;
+  return { d: [C[0] * QUAD + ux * ac, C[1] * QUAD + uy * ac], n: [nx, ny], u: [ux, uy] };
+}
 export interface PierOpts {
   /** Bit i: grid edge i (corner i to i + 1) carries deck (both ends pier, or one end pier and the other a land road). */
   edges: number;
@@ -28,7 +42,9 @@ export interface PierOpts {
   seed: number;
   /** The far copy: fewer segments on the arcs, one rail, thinner posts, two boards a strip. */
   lod?: boolean;
-  /** Bit k: the corner's neighbour along its u axis (corner k + 1) is a stilt house, bit 4 + k: along its t axis (corner k - 1): a stair comes down to the deck there, so the rail leaves a gap on that side. */
+  /** The stairs of stilt house doors in this cell: the rail leaves a gap exactly where a stair comes down. */
+  stairs?: PierStair[];
+  /** Unused (the stair gap is now exact, see `stairs`); kept optional so older callers still compile. */
   gates?: number;
 }
 
@@ -108,9 +124,10 @@ export function pierLayer(T: Tris, s: States, o: PierOpts): { x: number; y: numb
     const rail = outlines(a, b, hr, c, NA);
     const land = (n: number) => n !== 5 && n !== 6 && n !== 7; // the other end of a deck edge that is land is a road: the shore joint, where the rail stops at a newel
     const stop = a && land(s[(k + 1) % 4]!), stopB = b && land(s[(k + 3) % 4]!);
-    const gu = ((o.gates ?? 0) >> k) & 1, gt = ((o.gates ?? 0) >> (4 + k)) & 1;
-    /** Is this rail point in the gap left for a stair (the stair arrives along the u or t axis, a little under half a metre wide on each side)? */
-    const gap = (u: number, t: number) => { if (!gu && !gt) return false; if (!a && !b) { const th = Math.atan2(t, u); return (gu && th < Math.PI / 4 + 0.08) || (gt && th > Math.PI / 4 - 0.08); } if (a && !b) return !!gt && u < 0.45; if (b && !a) return !!gu && t < 0.45; return false; };
+    /** Is this cell-metre point in the gap left for a stair: along its run and a hand's width either side? */
+    const frames = (o.stairs ?? []).map((st) => stairFrame(st.arm, st.owner));
+    const gapAt = (x: number, y: number) => frames.some((f) => { const dx = x - f.d[0], dy = y - f.d[1], along = dx * f.n[0] + dy * f.n[1], across = dx * f.u[0] + dy * f.u[1]; return along > -0.05 && along < STAIR_RUN + 0.08 && Math.abs(across) < STAIR_HW + 0.09; });
+    const gap = (u: number, t: number) => { if (!frames.length) return false; const p = mt(u, t, 0); return gapAt(p[0], p[1]); };
     /** Split long segments so a gap can start and end inside one. */
     const refine = (l: UT[]): UT[] => { const out: UT[] = [l[0]!]; for (let i = 1; i < l.length; i++) { const p = l[i - 1]!, q = l[i]!, n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 0.12)); for (let j = 1; j <= n; j++) out.push([p[0] + ((q[0] - p[0]) * j) / n, p[1] + ((q[1] - p[1]) * j) / n]); } return out; };
     rail.forEach((line, li) => {

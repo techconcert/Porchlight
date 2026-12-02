@@ -2,6 +2,7 @@ import type { Grid } from '../grid/grid';
 import type { Occupancy } from '../grid/occupancy';
 import { hash } from '../grid/rng';
 import { BUILDING_CAPACITY_CAP } from '../config';
+import { stairLands } from './stairs';
 
 export interface Door {
   /** Quad holding the door wall, the building's wall vertex and the empty/road vertex across it. */
@@ -94,7 +95,7 @@ export function deriveBuildings(grid: Grid, occ: Occupancy, nbrs: number[][]): {
       if (c < V || c >= 2 * V || !occ.stilted(v, 0)) continue;
       for (const q of grid.vertexQuads[v]!) {
         const k = [0, 1, 2, 3].find((i) => grid.quads[q * 4 + i] === v)!;
-        for (const n of [grid.quads[q * 4 + (k + 1) % 4]!, grid.quads[q * 4 + (k + 3) % 4]!]) if (occ.hasPier(n)) stiltCands.push({ q, v, n, k });
+        for (const n of [grid.quads[q * 4 + (k + 1) % 4]!, grid.quads[q * 4 + (k + 3) % 4]!]) if (occ.hasPier(n) && stairLands(grid, occ, q, k, n === grid.quads[q * 4 + (k + 1) % 4] ? (k + 1) % 4 : (k + 3) % 4)) stiltCands.push({ q, v, n, k });
       }
     }
     const spot = ({ q, v, n }: { q: number; v: number; n: number }): Door => {

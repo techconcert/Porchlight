@@ -1,7 +1,7 @@
 import { DOOR_H, DOOR_W, FLOOR_HEIGHT, GARAGE_H, GARAGE_W, QUAD, WINDOW_H, WINDOW_SILL, WINDOW_W } from '../config';
 import { C, Frame, Kit, mid, norm, P, rnd, SLOT, type NV, type V3 } from './kit';
 import { rollV2 } from './roof2';
-import { DECK_Z } from './pier';
+import { DECK_Z, STAIR_HW, STAIR_RUN } from './pier';
 import { bar } from './stilts';
 
 /** What a wall carries: windows, the front door, or a garage door. `blind` walls (facing another building) get no opening at all. */
@@ -331,7 +331,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
   // A door above the ground (a stilt house): a short stair of plank treads on two dark stringers runs outward and down from the sill to the pier deck, level with the sidewalk.
   if (a.stair && kind === 'door') {
     // A landing at the sill, then treads down; the deck is the last step down. Over the deck the treads are solid blocks standing on it, over the water thin treads on stringers.
-    const N = lod ? 4 : 6, drop = FH - DECK_Z, rise = drop / N, land = 0.17, run = 0.86, tread = (run - land) / (N - 1), hw = DOOR_W / 2 + 0.07, deckO = 0.6;
+    const N = lod ? 4 : 6, drop = FH - DECK_Z, rise = drop / N, land = 0.17, run = STAIR_RUN, tread = (run - land) / (N - 1), hw = STAIR_HW, deckO = 0.6;
     bx(ac - hw, ac + hw, 0.01, land, -0.045, 0, SLOT.PLANK, 1, '');
     for (let i = 0; i < N - 1; i++) {
       const o0 = land + i * tread, top = -rise * (i + 1);

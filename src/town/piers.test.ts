@@ -10,6 +10,7 @@ import { SLOT } from '../modules/kit';
 import { components } from './graph';
 import { astar } from './graph';
 import { generateTown } from './generate';
+import { STAIR_HW, STAIR_RUN, stairFrame } from '../modules/pier';
 
 const FH = FLOOR_HEIGHT;
 const nbrsOf = (g: Grid, v: number) => { const o = new Set<number>(); for (const q of g.vertexQuads[v]!) for (let k = 0; k < 4; k++) if (g.quads[q * 4 + k] === v) { o.add(g.quads[q * 4 + (k + 1) % 4]!); o.add(g.quads[q * 4 + (k + 3) % 4]!); } return [...o]; };
@@ -203,7 +204,7 @@ describe('piers in the world (#36)', () => {
         if (!occ.hasPier(a)) continue;
         for (const b of nbrsOf(g, a)) {
           if (b < a || !occ.hasPier(b)) continue;
-          if (!occ.deckEdge(a, b)) { expect(occ.wet(a) || occ.wet(b), `edge ${a}-${b} of two joints is not deck`).toBe(false); continue; }
+          expect(occ.deckEdge(a, b), `adjacent piers ${a}-${b} share a deck edge`).toBe(true);
           if (!occ.wet(a) || !occ.wet(b)) continue; // a joint edge: allowed over the beach
           wetEdges++;
           for (let i = 0; i <= 10; i++) {
@@ -221,4 +222,65 @@ describe('piers in the world (#36)', () => {
     }
     expect(wetEdges).toBeGreaterThan(100); expect(discs).toBeGreaterThan(100);
   }, 120000);
+
+  it('any two adjacent piers share a deck edge (two shore joints too), and no rail crosses the strip between them, over three seeds', () => {
+    let pairs = 0, joints = 0;
+    for (const seed of [1, 2, 3]) {
+      const w = createWorld(new Scene(), seed, 10), { grid: g, occ } = w;
+      for (const v of all(g)) occ.addPier(v);
+      for (const a of all(g)) for (const b of nbrsOf(g, a)) if (b > a && occ.hasPier(a) && occ.hasPier(b)) { pairs++; if (!occ.wet(a) && !occ.wet(b)) joints++; expect(occ.deckEdge(a, b), `seed ${seed} ${a}-${b}`).toBe(true); }
+      w.dispose();
+    }
+    expect(pairs).toBeGreaterThan(300); expect(joints).toBeGreaterThan(5);
+    // The cell of two adjacent piers: nothing of the rail stands across the strip between the two rails (a hand's width in from each side, along the whole edge).
+    const t = pierTemplate([7, 7, 5, 5], opts(1)), HW = 0.325;
+    let across = 0;
+    for (let i = 0; i < t.slot.length; i++) {
+      const xs = [0, 3, 6].map((j) => t.pos[i * 9 + j]! * 1.9), ys = [1, 4, 7].map((j) => t.pos[i * 9 + j]! * 1.9), zs = [2, 5, 8].map((j) => t.pos[i * 9 + j]!);
+      if (t.slot[i] === SLOT.DARK && Math.min(...zs) > DECK_Z + 0.12 && Math.max(...ys) < HW - 0.08 && Math.min(...ys) > 0.04 && Math.max(...xs) < 0.9 && Math.min(...xs) > 0.05) across++;
+    }
+    expect(across).toBe(0);
+  }, 120000);
+
+  it('a door with a stair lands it fully on a pier deck: the foot centre and both foot corners are inside the deck, over three seeds and many layouts; a pier touching only a corner gives no door', () => {
+    let doors = 0, diagonal = 0;
+    // The deck is a sidewalk width (0.325) either side of its centre lines; no margin here (the placement rule keeps a margin of 0.05 inside this).
+    const TOL = 0.325;
+    const onDeck = (g: Grid, occ: ReturnType<typeof createWorld>['occ'], x: number, y: number) => {
+      const P = g.positions, dist = (ax: number, ay: number, bx: number, by: number) => { const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(x - ax - t * dx, y - ay - t * dy); };
+      for (const a of all(g)) if (occ.hasPier(a) && Math.hypot(x - P[a * 2]!, y - P[a * 2 + 1]!) < 1.4) {
+        if (Math.hypot(x - P[a * 2]!, y - P[a * 2 + 1]!) <= TOL) return true;
+        for (const b of nbrsOf(g, a)) if (occ.deckEdge(a, b) && dist(P[a * 2]!, P[a * 2 + 1]!, occ.hasPier(b) ? P[b * 2]! : (P[a * 2]! + P[b * 2]!) / 2, occ.hasPier(b) ? P[b * 2 + 1]! : (P[a * 2 + 1]! + P[b * 2 + 1]!) / 2) <= TOL) return true;
+      }
+      return false;
+    };
+    for (const seed of [1, 2, 3]) for (const salt of [0, 1, 2]) {
+      const w = createWorld(new Scene(), seed, 10), { grid: g, occ, town } = w, h = (v: number) => ((v * 2654435761 + salt * 40503) >>> 0) % 100;
+      for (const v of all(g)) if (occ.canAdd(v, 'pier') && h(v) < 55) occ.addPier(v);
+      for (const v of all(g)) if (occ.canAdd(v, 'house') && occ.shallow(v) && h(v + 7) < 40) { occ.addHouse(v); occ.addHouse(v); }
+      for (const v of all(g)) if (occ.canAdd(v, 'road') && occ.buildable(v) && h(v + 3) < 20) occ.addRoad(v);
+      town.rebuildAll();
+      for (const b of town.buildings) {
+        if (!b.door || b.door.level !== 1) continue;
+        doors++;
+        // The stair's foot in the cell frame (the cell is stretched onto the real quad bilinearly), mapped to the world.
+        const d = b.door, P = g.positions, quad = [0, 1, 2, 3].map((k) => g.quads[d.q * 4 + k]!), kv = quad.indexOf(d.v), kn = quad.indexOf(d.n), f = stairFrame((kv + 1) % 4 === kn ? kv : kn, kv);
+        const world = (x: number, y: number) => { const X = x / 1.9, Y = y / 1.9, wt = [(1 - X) * (1 - Y), X * (1 - Y), X * Y, (1 - X) * Y]; return [0, 1].map((c) => wt.reduce((a, k, j) => a + k * P[quad[j]! * 2 + c]!, 0)) as [number, number]; };
+        const fx = f.d[0] + f.n[0] * (STAIR_RUN - 0.04), fy = f.d[1] + f.n[1] * (STAIR_RUN - 0.04);
+        for (const s of [0, -1, 1]) expect(onDeck(g, occ, ...world(fx + f.u[0] * STAIR_HW * s, fy + f.u[1] * STAIR_HW * s)), `seed ${seed}/${salt} door of ${b.id} at ${d.v}->${d.n}, corner ${s}`).toBe(true);
+      }
+      // A house and a pier that meet only at a quad corner: the house has no door.
+      for (let q = 0; q < g.quadCount && diagonal < 40; q++) for (let k = 0; k < 2; k++) {
+        const S = g.quads[q * 4 + k]!, Pp = g.quads[q * 4 + k + 2]!;
+        if (occ.floors(S) > 0 && occ.shallow(S) && occ.hasPier(Pp) && ![1, 3].some((j) => occ.hasPier(g.quads[q * 4 + (k + j) % 4]!) || occ.floors(g.quads[q * 4 + (k + j) % 4]!) > 0) && !nbrsOf(g, S).some((n) => occ.hasPier(n))) {
+          diagonal++;
+          const b = town.buildings.find((x) => x.vertices.includes(S))!;
+          expect(b.door === null || b.door.v !== S, `house ${S} touching pier ${Pp} only at a corner`).toBe(true);
+        }
+      }
+      w.dispose();
+    }
+    expect(doors).toBeGreaterThan(5);
+    expect(diagonal).toBeGreaterThan(0);
+  }, 240000);
 });
