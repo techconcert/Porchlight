@@ -261,7 +261,6 @@ export function createSea(scene: Scene, initial: Grid, discRadius: number, bedMa
       float rimW = gRim * 1.35 * (1.0 - smoothstep(0.0, 3.0, mo.y)); // (the sand rim's width where the river tile ends, tapering to nothing over the first stretch of the channel)
       shoreCol = mix(shoreCol, uSand, max(smoothstep(0.0, 0.1, shoreS), 1.0 - smoothstep(rimW * 0.93, rimW * 1.03 + 0.001, mo.x))); // (the sand rim of the banks runs on beside the channel and thins into the beach, so the rim in the town's cell has no edge where the shore plane begins)
       shoreCol = mix(shoreCol, uWet, smoothstep(uWaterline * 0.5, uWaterline, shoreS));
-      shoreCol *= mix(0.8, 1.0, smoothstep(0.0, 0.4, mo.x)); // (the beach shades down toward the channel's edge, a slope instead of a cliff)
       diffuseColor.rgb *= shoreCol;`);
   };
   let bed: Mesh | null = null, shore: Mesh | null = null, tex: DataTexture | null = null, riverTex: DataTexture | null = null, grid = initial, origin = { x0: 0, z0: 0, size: 1 }, riverCount = new Uint8Array(0);

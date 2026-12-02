@@ -59,6 +59,8 @@ const views = ({ start, end, c, d }, name) => {
     mid: [P(5, 3.5, 3.5), P(-0.5, 0.0)],
     far: [P(13, 9, 5), P(0, 0)],
     plan: [P(0, 10, 0.02), P(0, 0)],
+    bankL: [P(3.4, 0.9, 3.0), P(0.9, 0.0, 1.1)],
+    bankR: [P(3.4, 0.9, -3.0), P(0.9, 0.0, -1.1)],
   };
 };
 const names = Object.keys(scenes).filter((k) => !k.endsWith('Err') && (!only || only === k));
@@ -66,7 +68,7 @@ const times = only === 'river' || only === 'inland' ? [['day', 12], ['dusk', 18.
 for (const [tn, hour] of times) {
   await at(hour); await wait(500);
   for (const name of names) for (const vn of (pickViews ?? (mode === 'explore' ? ['mid', 'plan'] : ['plan', 'street', 'sea', 'mid', 'far']))) {
-    if (tn !== 'day' && (vn === 'plan' || vn === 'sea')) continue;
+    if (tn !== 'day' && (vn === 'plan' || vn === 'sea') && !pickViews) continue;
     await view(...views(scenes[name], name)[vn]); await wait(900);
     await page.screenshot({ path: `docs/qa/v3-coastends-${mode === 'explore' ? 'x-' : ''}${name}-${vn}-${tn}.png` });
   }

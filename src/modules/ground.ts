@@ -122,7 +122,7 @@ export function waterLayer(T: Tris, s: States): void {
         wall(path.slice(0, NW + 1), (i) => (sa ? vec(slope(i), -1) : vec(-1, slope(i))), shiftW);
         for (let i = NW; i < NM; i++) {
           const [u0, t0] = path[i]!, [u1, t1] = path[i + 1]!, f0 = 1 - sstep(0.6, 1, ms[i]!), f1 = 1 - sstep(0.6, 1, ms[i + 1]!), [a0, b0] = sa ? [u0, t0 - LEDGE_W * f0] : [u0 - LEDGE_W * f0, t0], [a1, b1] = sa ? [u1, t1 - LEDGE_W * f1] : [u1 - LEDGE_W * f1, t1]; // (the slope narrows to nothing at the edge midpoint, where the channel's own edge takes over)
-          T.face([pt(u0, t0, 0), pt(u1, t1, 0), pt(a1, b1, WALL_BOT), pt(a0, b0, WALL_BOT)], SLOT.SAND, sa ? vec(slope(i), -1) : vec(-1, slope(i)), [1, 1, 0.8, 0.8]);
+          T.face([pt(u0, t0, 0), pt(u1, t1, 0), pt(a1, b1, WALL_BOT), pt(a0, b0, WALL_BOT)], SLOT.SAND, sa ? vec(slope(i), -1) : vec(-1, slope(i)), [1.15, 1.15, 1.1, 1.1]);
         }
       } else {
         waterSquare();
