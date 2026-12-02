@@ -17,6 +17,8 @@ export const LEVEL_H = PERSON_H;
 /** Plinth subdivisions per quad edge (v4 heights spec 7): the terrain mesh and its grid lines. */
 export const TERRAIN_SEG = 4;
 export const WATERFALL_DROP = 3;
+/** Width of a waterfall's drop as a share of the river edge (v4 #57): the water goes from the high level to the low one inside this band round the edge midpoint (about 0.3 world units). */
+export const FALL_BAND = 0.16;
 export const ROAD_STEP = 1;
 export const CAR_L = 2.3 * P;
 export const CAR_W = 0.98 * P;
@@ -189,7 +191,7 @@ export const PALETTE = {
   stone: 0x94adda,
   /** Stone palette tones 1 to 5 beside `stone` (tone 0): pale grey, deep slate, lilac grey, warm buff, ochre (R4 #47). */
   /** Mortar between wall stones. */
-  mortar: 0x586280,
+  mortar: 0x75737f,
   stones: [0xa9b9d0, 0x7e93c0, 0xb0b4c4, 0xc9bda2, 0xbc9f7a] as number[],
   iron: 0x3c3a48,
   rib: 0xe8b774,

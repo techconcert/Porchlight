@@ -73,6 +73,8 @@ export interface BuildingOpts {
   shingle?: readonly number[];
   /** Roof profile corners (gambrel, mansard), half-hip gable ends, wide-hall ridge borders (see `Mods`), the corner that draws the cupola (-1 none), dormer probability, porch over the door. */
   prof?: number; bell?: number; half?: number; wide?: number; cupola?: number; dormerP?: number; porch?: boolean;
+  /** Hillside ground floor (v4 #56): foundation depth below the floor line (metres), and per arm the lowest start of an opening above the floor line (metres, 0 = the usual). */
+  found?: number; lifts?: readonly number[];
 }
 
 /** Building cell: walls where a full corner meets a lesser one, roofs over roof-level corners. */
@@ -95,7 +97,7 @@ export function buildingTemplate(c: States, variant: number, o: BuildingOpts = {
     // One post per junction: a corner post where two walls turn; on a straight run the lower-numbered of the two arms owns it.
     const prev = isWall((i + 3) % 4);
     const post: CornerPost = allWalls ? (i === 0 ? 'full' : 'none') : next ? 'full' : opp && i < 2 ? 'full' : 'none';
-    wallArm(K, { arm: i, owner, other, variant, kind: kind(i), ground, shop: shop(owner), lod, seed, post, flush: next || prev || opp, band: (((o.bands ?? 0) >> owner) & 1) === 1, porch: !!o.porch, wet: (((o.wet ?? 0) >> other) & 1) === 1, cols: (((o.towerWalls ?? 0) >> owner) & 1) === 1 ? TOWER_WINDOW_COLS : 0, stair: !!o.stair });
+    wallArm(K, { arm: i, owner, other, variant, kind: kind(i), ground, shop: shop(owner), lod, seed, post, flush: next || prev || opp, band: (((o.bands ?? 0) >> owner) & 1) === 1, porch: !!o.porch, wet: (((o.wet ?? 0) >> other) & 1) === 1, cols: (((o.towerWalls ?? 0) >> owner) & 1) === 1 ? TOWER_WINDOW_COLS : 0, stair: !!o.stair, found: o.found ?? 0, lift: o.lifts?.[i] ?? 0 });
   }
   const chimMode = o.chimMode ?? 0;
   const chimneyAt = (k: number) => k === chimneyK && c[k] === 1 && !((terr >> k) & 1) && (chimMode > 0 || c[(k + 1) % 4] === 0 || c[(k + 3) % 4] === 0);
@@ -109,7 +111,7 @@ export function buildingTemplate(c: States, variant: number, o: BuildingOpts = {
     if (hasChimney) {
       const [x, y] = r.xy(r.chimAt[0], r.chimAt[1]), hz = r.hf(r.chimAt[0], r.chimAt[1]) * FLOOR_HEIGHT;
       cell.chimneys.push({ x, y, r: 0.1 });
-      chimney(K, x, y, hz - 0.14, hz + (chimMode === 1 ? 0.62 : 0.36), lod);
+      chimney(K, x, y, hz - 0.14, hz + (chimMode === 1 ? 0.62 : 0.36), lod, k);
     }
   }
   if (rq >= 0) roundCorner(T, rq, ROUND_R, lod ? 1e9 : o.mid ? 0.4 : 0.2, FADE_BUILDING, false);
@@ -204,7 +206,7 @@ const APRON: [number, number] = [1 - 2 * (0.25 + cw(GARAGE_W) / 2) - 0.03, 1 - 2
  * `lines` bit i marks canonical edge i (corner i to i+1) as carrying a dashed centre line.
  * `apron` bit i: a garage door on arm i, so the sidewalk strip beside it dips to the asphalt (a dropped curb).
  */
-export function groundTemplate(states: States, lines = 0, apron = 0, pier?: PierOpts, head = 0): Template {
+export function groundTemplate(states: States, lines = 0, apron = 0, pier?: PierOpts, head = 0, fall = 0): Template {
   const T = new Tris();
   const foam: { x: number; y: number; ox: number; oy: number }[][] = [];
   // A stilt house in the shallows (state 6) is a house to the paving beside it: same sidewalk, same rounded outline. Its own foundation is the building layer's (modules/stilts.ts).
@@ -214,7 +216,7 @@ export function groundTemplate(states: States, lines = 0, apron = 0, pier?: Pier
   // corner is laid square here and the map turns it into the concentric arc, the sidewalk fills the pocket the rounded wall leaves.
   const free = ([0, 1, 2, 3] as const).filter((k) => !isRoad(s[k]!) && s[k]! < 2);
   const rounded = free.length === 1 && [0, 1, 2, 3].every((k) => k === free[0] || isRoad(s[k]!) || (s[free[0]!] === 1 && isRiver(s[k]!))); // (a house corner in water: the bank wraps its walls)
-  waterLayer(T, s);
+  waterLayer(T, s, fall);
   for (let k = 0; k < 4; k++) {
     if (!isRoad(s[k]!)) continue;
     const bridge = s[k] === 4, cause = s[k] === 8;

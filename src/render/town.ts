@@ -3,6 +3,7 @@ import type { Grid } from '../grid/grid';
 import { CAUSEWAY, SEA, type Occupancy } from '../grid/occupancy';
 import { buildingTemplate, groundTemplate, SLOT, type Template } from '../modules/build';
 import { mouthCorner } from '../modules/ground';
+import { stoneFamily } from '../modules/kit';
 import type { PierOpts, PierStair } from '../modules/pier';
 import { groundCode, pickGround, pickModule, type Pick, type States } from '../modules/select';
 import { ownsOutline, stiltTemplate } from '../modules/stilts';
@@ -17,7 +18,8 @@ import { districtOf, shingleOfDistrict } from '../town/district';
 import { meadowColor } from './meadow';
 import { angularRing, makeRoofs, type Roofs } from '../town/roofs';
 import { bendField } from './bend';
-import { creaseMask, frameOf, KEEP_WHOLE, refineTemplate } from './slope';
+import { fallCode, fallEdges, fallLift, liftWeight, subdivide } from './falls';
+import { creaseMask, footing, FOUND_SINK, frameOf, KEEP_WHOLE, refineTemplate, type Footing } from './slope';
 
 /** `lit` per vertex: 0 for most surfaces; window glass carries a switch-on threshold (negative for workplaces). */
 /** `bid`: building id of the cell (index into the home-occupied texture). */
@@ -38,6 +40,8 @@ const FIXED: Record<number, [number, number, number]> = {
 };
 
 const tmp = new Color();
+/** The slots of a waterfall quad that are cut finer (the meadow beside the fall). */
+const FALL_MEADOW: ReadonlySet<number> = new Set([SLOT.MEADOW]);
 const TWIST_LIMIT = 0.65;
 const AO_Z = 0.2;
 
@@ -56,7 +60,8 @@ export const RIVER_TINT = `vec3 riverTint(vec3 w, float d) {
  * and a gentle pulsing foam edge at the bank. \`w\` is the water tint of the hour, so everything dims at night (moonlit glints stay, softer).
  * p: world position, t: seconds.
  */
-vec3 riverFx(vec3 w, float d, vec3 p, float t) {
+vec3 riverFxV(vec3 w, vec3 vc, vec3 p, float t) {
+  float d = vc.r;
   float day = smoothstep(0.08, 0.3, dot(w, vec3(0.3, 0.59, 0.11))), lvl = mix(0.3, 1.0, day);
   vec3 c = riverTint(w, d);
   c *= 1.0 + 0.03 * (sin(p.x * 4.0 + t * 0.9) + sin(p.z * 3.3 - t * 0.7) + sin((p.x - p.z) * 6.5 + t * 1.3));
@@ -74,7 +79,27 @@ vec3 riverFx(vec3 w, float d, vec3 p, float t) {
   c += vec3(0.5, 0.55, 0.55) * glint * mix(0.3, 1.0, day) * (0.4 + 0.6 * d);
   float foam = 1.0 - smoothstep(0.0, 0.07 + 0.07 * (0.5 + 0.5 * sin(p.x * 5.0 + p.z * 4.3 + t * 1.1)), d);
   float lace = 0.55 + 0.45 * sin(p.x * 11.0 - t * 0.8) * sin(p.z * 9.0 + t * 0.7);
-  return mix(c, w * vec3(1.9, 1.9, 1.8), foam * lace * 0.5 * mix(0.5, 1.0, day));
+  c = mix(c, w * vec3(1.9, 1.9, 1.8), foam * lace * 0.5 * mix(0.5, 1.0, day));
+  // White water. Rapids: the slope of the land under the water, carried in the vertex colour (blue; zero on flat water, so flat towns are untouched). A waterfall quad carries the direction the water runs instead (green, blue),
+  // its steepness comes from the surface under the pixel, the steep face gets streaks that run down it, and the churn of the plunge pool (the depth near the foot of the fall is small) is broken white.
+  float fall = step(0.001, vc.g);
+  vec3 sn = cross(dFdx(p), dFdy(p));
+  float steep = mix(smoothstep(0.1, 0.45, vc.b), smoothstep(0.02, 0.12, 1.0 - abs(sn.y) / max(length(sn), 1e-6)), fall);
+  vec2 dir = normalize(vc.gb * 2.0 - 1.0 + 1e-5);
+  float blot = 0.5 + 0.5 * sin(p.x * 7.0 + 2.0 * sin(p.z * 5.0 + t * 1.3)) * sin(p.z * 6.5 + t * 0.9 + 1.7 * sin(p.x * 4.0 - t));
+  float across = dot(p.xz, vec2(-dir.y, dir.x)), streak = mix(blot, 0.5 + 0.5 * sin(across * 30.0 + 1.6 * sin(p.y * 9.0 + t * 2.4) + 2.0 * sin(across * 8.0)), fall);
+  vec3 white = mix(w * 1.85, vec3(1.0), 0.8) * mix(0.45, 1.0, day);
+  float dayF = mix(0.7, 1.0, day), sk = pow(streak, 2.2);
+  // The face of a fall: the blue of the water shows through, with bright streaks running down it and a bright rounded highlight where it rolls over the lip.
+  c = mix(c, w * vec3(0.55, 0.78, 1.05), fall * steep * 0.6);
+  c = mix(c, white, steep * mix(0.5 + 0.4 * streak, 0.12 + 0.88 * sk, fall) * dayF);
+  c += vec3(0.5, 0.55, 0.55) * fall * 4.0 * steep * (1.0 - steep) * 0.5 * dayF;
+  // The plunge pool: a solid white core at the foot and soft round blobs of foam that thin out downstream (the depth value grows with the distance from the foot).
+  float churn = fall * (1.0 - smoothstep(0.0, 0.85, d)), core = fall * (1.0 - smoothstep(0.0, 0.22, d));
+  return mix(c, white, max(core * 0.9, churn * smoothstep(0.55, 0.8, blot * 0.9 + churn * 0.45)) * dayF);
+}
+vec3 riverFx(vec3 w, float d, vec3 p, float t) {
+  return riverFxV(w, vec3(d, 0.0, 0.0), p, t);
 }
 `;
 /** `lit` value that marks water vertices (animated and tinted in the shader; window thresholds are below 1). */
@@ -102,6 +127,7 @@ export class Town {
   /** Colours per building (anchor = lowest vertex id) and a per-vertex signature of them, to rebuild exactly the cells whose colours changed. */
   private colours = new Map<number, Colours>();
   private colourSig = new Int32Array(0);
+  private readonly stoneTones = [PALETTE.stone, ...PALETTE.stones].map(rgb);
   private readonly wallTones = WALL_FAMILIES.map((f) => f.tones.map(rgb));
   private readonly roofTones = ROOF_COLOURS.map((r, k) => rgb(r.rgb).map((x, i) => Math.min(1, x * ROOF_LIFT) * (k === 0 ? 0.8 : 1) + (k === 0 ? [0.68, 0.8, 0.99][i]! * 0.2 : 0)) as [number, number, number]);
   private readonly vertexNeighbors: number[][];
@@ -189,7 +215,7 @@ export class Town {
         .replace('#include <common>', '#include <common>\n' + RIVER_TINT + 'varying float vLit;\nvarying float vBid;\nuniform sampler2D uOcc;\nuniform float uOccN;\nuniform float uHome;\nuniform float uShop;\nuniform vec3 uGlow;\nvarying vec3 vWp;\nuniform float uTime;\nuniform vec3 uWater;\nuniform vec3 uGround;' + (tint ? '\nuniform vec4 uTint;' : ''))
         .replace('#include <color_fragment>', '#include <color_fragment>\nif (vLit > 150.0) diffuseColor.rgb *= uGround;')
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat kLit = abs(vLit);\nfloat occ = vLit < 0.0 ? 1.0 : texture2D(uOcc, vec2((floor(vBid + 0.5) + 0.5) / uOccN, 0.5)).r;\ntotalEmissiveRadiance += (vLit == 0.0 || vLit > 50.0) ? vec3(0.0) : uGlow * occ * smoothstep(kLit - 0.08, kLit, vLit < 0.0 ? uShop : uHome);')
-        .replace('#include <opaque_fragment>', '#include <opaque_fragment>\nif (vLit > 50.0 && vLit < 150.0) gl_FragColor.rgb = riverFx(uWater, vColor.r, vWp, uTime);' + (tint ? '\ngl_FragColor.rgb = mix(gl_FragColor.rgb, uTint.rgb, uTint.a);' : ''));
+        .replace('#include <opaque_fragment>', '#include <opaque_fragment>\nif (vLit > 50.0 && vLit < 150.0) gl_FragColor.rgb = riverFxV(uWater, vColor.rgb, vWp, uTime);' + (tint ? '\ngl_FragColor.rgb = mix(gl_FragColor.rgb, uTint.rgb, uTint.a);' : ''));
     };
   }
 
@@ -342,7 +368,7 @@ export class Town {
     }
     this.colours = assignColours(infos, (a) => near.get(a) ?? []);
     for (let v = 0; v < V; v++) {
-      const c = comp[v]! >= 0 ? this.colours.get(comp[v]!) : undefined, sig = c ? (c.wall + 1) | ((c.upper + 1) << 4) | (c.roof << 8) | (1 << 16) : 0;
+      const c = comp[v]! >= 0 ? this.colours.get(comp[v]!) : undefined, sig = c ? (c.wall + 1) | ((c.upper + 1) << 4) | (c.roof << 8) | (1 << 16) | (this.stoneFamilyOf(comp[v]!) << 17) : 0;
       if (sig !== this.colourSig[v]) { this.colourSig[v] = sig; for (const q of grid.vertexQuads[v]!) this.markDirty(q); }
     }
     const shopCell = new Uint8Array(V * occ.maxFloors);
@@ -466,6 +492,19 @@ export class Town {
     return c < 0 ? 0 : shingleOfDistrict(districtOf(this.grid.positions[c * 2]!, this.grid.positions[c * 2 + 1]!));
   }
 
+  /** Stone family of the building holding vertex v (one family per building, from its anchor): an index into `PALETTE.stone` + `PALETTE.stones`. */
+  private stoneFamilyAt(v: number): number {
+    return this.stoneFamilyOf(this.comp[v]!);
+  }
+
+  private stoneFamilyOf(c: number): number {
+    return c < 0 ? 0 : stoneFamily((hash(c, 77) % 1000) / 1000);
+  }
+
+  private stoneRgb(v: number): [number, number, number] {
+    return this.stoneTones[this.stoneFamilyAt(v)]!;
+  }
+
   private roofRgb(v: number): [number, number, number] {
     return this.roofTones[this.colours.get(this.comp[v]!)?.roof ?? 0]!;
   }
@@ -541,7 +580,10 @@ export class Town {
       pk = `:p${edges}.${ends}.${endVar}.${pier.seed}.${tier === 2 ? 1 : 0}.${stairs.map((s) => s.arm * 4 + s.owner).join(',')}`;
     }
     const head = vid.reduce((m, v, k) => m | (this.headAt.has(v) ? 1 << k : 0), 0);
-    return { key: `g${pick.kind}:${lines}:${apron}${pk}${head ? ':h' + head : ''}`, make: () => groundTemplate(pick.canon, lines, apron, pier, head) };
+    // Waterfall edges (render/falls.ts): the code of each canonical edge, base 3.
+    let fall = 0;
+    if (occ.relief) for (let i = 0; i < 4; i++) fall += fallCode(this.grid, occ, vid[i]!, vid[(i + 1) % 4]!) * 3 ** i;
+    return { key: `g${pick.kind}:${lines}:${apron}${pk}${head ? ':h' + head : ''}${fall ? ':f' + fall : ''}`, make: () => groundTemplate(pick.canon, lines, apron, pier, head, fall) };
   }
 
   /** Append the geometry of one cell. Returns false if the cell is empty. */
@@ -610,10 +652,19 @@ export class Town {
       const towerWalls = vid.reduce((m, v, k) => m | (pick.canon[k] === 2 && this.roofs_.roof(v).kind === 'cone' ? 1 << k : 0), 0);
       if (chimney >= 0 && chimMode === 1) { const pv = this.roofs_.roof(vid[chimney]!).party; chimSide = pv.includes(vid[(chimney + 1) % 4]!) ? 0 : 1; }
       if (chimney >= 0 && chimMode === 2) chimSide = (gable >> chimney) & 1 ? 0 : 1;
-      key = `b${pick.kind}:${variant}:${doorArm}:${garageArm}:${blind}:${chimney}:${ground ? 1 : 0}:${work}:${seed}:${gable}:${terr}:${valley}:${shoulder}:${tower}:${finial}:${bands}:${towerWalls}:${chimMode}:${chimSide}:${rise.join(',')}:${shingle.join('')}:${prof}:${bell}:${half}:${wide}:${cupola}:${dormerP}:${porch ? 1 : 0}:${gw}:${wet}:${stair ? 1 : 0}:${tier}`;
-      make = () => buildingTemplate(pick.canon, variant, { doorArm, garageArm, blind, chimney, ground, work, seed, gable, terr, valley, shoulder, tower, finial, bands, towerWalls, chimMode, chimSide, rise, shingle, lod: tier === 2, mid: tier === 1, prof, bell, half, wide, cupola, dormerP, porch, gw, wet, stair });
+      const ft = ground ? this.footingOf(q, pick, vid, doorArm, garageArm, blind) : null; // (a hillside ground floor: foundation depth and raised openings, render/slope.ts)
+      key = `b${pick.kind}:${variant}:${doorArm}:${garageArm}:${blind}:${chimney}:${ground ? 1 : 0}:${work}:${seed}:${gable}:${terr}:${valley}:${shoulder}:${tower}:${finial}:${bands}:${towerWalls}:${chimMode}:${chimSide}:${rise.join(',')}:${shingle.join('')}:${prof}:${bell}:${half}:${wide}:${cupola}:${dormerP}:${porch ? 1 : 0}:${gw}:${wet}:${stair ? 1 : 0}:${ft ? ft.found + ':' + ft.lifts.map((l) => Math.round(l * 100)).join(',') : ''}:${tier}`;
+      make = () => buildingTemplate(pick.canon, variant, { found: ft?.found, lifts: ft?.lifts, doorArm, garageArm, blind, chimney, ground, work, seed, gable, terr, valley, shoulder, tower, finial, bands, towerWalls, chimMode, chimSide, rise, shingle, lod: tier === 2, mid: tier === 1, prof, bell, half, wide, cupola, dormerP, porch, gw, wet, stair });
     }
     return this.place(key, make, q, slot, pick, vid, g);
+  }
+
+  /** Foundation and raised openings of the ground floor of quad q on a slope (null on level ground), see `footing`. */
+  private footingOf(q: number, pick: Pick, vid: number[], doorArm: number, garageArm: number, blind: number): Footing | null {
+    const { occ } = this, hq = [0, 1, 2, 3].map((c) => occ.groundY(this.grid.quads[q * 4 + c]!));
+    if (!occ.relief) return null;
+    const baseY = occ.groundY(vid.find((v) => occ.solid(v, 0)) ?? vid.find((v) => occ.floors(v) > 0) ?? vid[0]!);
+    return hq.every((h) => h === baseY) ? null : footing(hq, frameOf(pick.perm), baseY, pick.canon, (k) => occ.hasRoad(vid[k]!), doorArm, garageArm, blind);
   }
 
   /** Stilt frame of a cell: the posts and beams under a floor over a gap (#30). Over water the open level 0 of a house in the shallows is such a gap (#35) and its posts run to the seabed. */
@@ -732,6 +783,16 @@ export class Town {
         tpl = rt;
       }
     }
+    // A waterfall quad: the water, its banks and the meadow beside them are lifted off the ground field (render/falls.ts), and the meadow is cut fine enough to follow.
+    const fe = fr ? fallEdges(this.grid, this.occ, q) : null, lf = [0, 0], lg = [0, 0, 0, 0, 0, 0], lgOn = [false, false, false], fdir = fe ? this.fallDir(q, fe) : null;
+    if (fe) {
+      const sk = `${key}|${fr!.x0}${fr!.ax}${fr!.ay}${fr!.y0}${fr!.bx}${fr!.by}|${creaseMask(hq!)}|S`;
+      let st = this.cache.get(sk);
+      if (!st) { st = subdivide(tpl, FALL_MEADOW, 2); this.cache.set(sk, st); }
+      tpl = st;
+    }
+    // A ground floor on a slope: the part of its template below the floor line (the foundation, the lower treads of a stoop) is cut at the plinth surface under it, and the contact shade rides that surface (`bfr`, `bhq`).
+    const bfr = hc === null && relief && slot === 1 ? frameOf(pick.perm) : null, bhq = bfr ? [0, 1, 2, 3].map((c) => this.occ.groundY(this.grid.quads[q * 4 + c]!)) : null, onSlope = bhq !== null && !bhq.every((h) => h === baseY);
     const gx = vid.map((v) => gp[v * 2]!), gy = vid.map((v) => gp[v * 2 + 1]!);
     const bend = bendField(this.grid, q, vid, gx, gy), dq = [0, 0];
     // Quads with a strong bilinear twist would pull wall details off the wall: drop the loose ones (shutters, trim, ribs, steps); timber and iron stay so frames, posts, awnings and lanterns survive.
@@ -747,6 +808,7 @@ export class Town {
         const X = t[(i * 3 + j) * 3]!, Y = t[(i * 3 + j) * 3 + 1]!, Z = t[(i * 3 + j) * 3 + 2]!;
         w[0] = (1 - X) * (1 - Y); w[1] = X * (1 - Y); w[2] = X * Y; w[3] = (1 - X) * Y;
         const jj = pick.mirror ? (j === 0 ? 0 : 3 - j) : j; // mirrored placement flips winding
+        lgOn[jj] = false;
         p[jj * 3] = w[0]! * gx[0]! + w[1]! * gx[1]! + w[2]! * gx[2]! + w[3]! * gx[3]!;
         p[jj * 3 + 2] = -(w[0]! * gy[0]! + w[1]! * gy[1]! + w[2]! * gy[2]! + w[3]! * gy[3]!);
         if (bend) { bend(X, Y, dq); p[jj * 3] = p[jj * 3]! + dq[0]!; p[jj * 3 + 2] = p[jj * 3 + 2]! - dq[1]!; }
@@ -758,8 +820,26 @@ export class Town {
             const dj = xX * yY - xY * yX || 1e-9;
             sX += (yY * dq[0]! - xY * dq[1]!) / dj; sY += (-yX * dq[0]! + xX * dq[1]!) / dj;
           }
-          p[jj * 3 + 1] = Z + latticeField(hq![0]!, hq![1]!, hq![2]!, hq![3]!, fr.x0 + fr.ax * sX + fr.ay * sY, fr.y0 + fr.bx * sX + fr.by * sY);
-        } else p[jj * 3 + 1] = slot === 0 ? Z + (hc === null ? 0 : hc[0]!) : baseY + (level + Z) * FLOOR_HEIGHT;
+          const xq = fr.x0 + fr.ax * sX + fr.ay * sY, yq = fr.y0 + fr.bx * sX + fr.by * sY;
+          p[jj * 3 + 1] = Z + latticeField(hq![0]!, hq![1]!, hq![2]!, hq![3]!, xq, yq);
+          if (fe) {
+            const lw = liftWeight(tpl.slot[i]!, Z);
+            if (lw >= 0) { fallLift(hq!, fe, xq, yq, lf); p[jj * 3 + 1] = p[jj * 3 + 1]! + lf[0]! + lw * (lf[1]! - lf[0]!); }
+            if (tpl.slot[i] === SLOT.MEADOW) { lgOn[jj] = true; this.liftGrad(hq!, fe, q, xq, yq, lg, jj * 2); } // (the lifted meadow shades smooth)
+          }
+        } else {
+          p[jj * 3 + 1] = slot === 0 ? Z + (hc === null ? 0 : hc[0]!) : baseY + (level + Z) * FLOOR_HEIGHT;
+          if (onSlope && (Z < -1e-6 || tpl.slot[i] === SLOT.SKIRT)) {
+            let sX = X, sY = Y;
+            if (bend) { // (the land under the point after the street bend moved it, as for ground cells)
+              const xX = (1 - Y) * (gx[1]! - gx[0]!) + Y * (gx[2]! - gx[3]!), xY = (1 - X) * (gx[3]! - gx[0]!) + X * (gx[2]! - gx[1]!), yX = (1 - Y) * (gy[1]! - gy[0]!) + Y * (gy[2]! - gy[3]!), yY = (1 - X) * (gy[3]! - gy[0]!) + X * (gy[2]! - gy[1]!);
+              const dj = xX * yY - xY * yX || 1e-9;
+              sX += (yY * dq[0]! - xY * dq[1]!) / dj; sY += (-yX * dq[0]! + xX * dq[1]!) / dj;
+            }
+            const g = latticeField(bhq![0]!, bhq![1]!, bhq![2]!, bhq![3]!, bfr!.x0 + bfr!.ax * sX + bfr!.ay * sY, bfr!.y0 + bfr!.bx * sX + bfr!.by * sY);
+            p[jj * 3 + 1] = Z < -1e-6 ? Math.max(p[jj * 3 + 1]!, g - FOUND_SINK) : g + Z * FLOOR_HEIGHT;
+          }
+        }
         zs[jj] = Z;
         sn[jj * 3] = 0; sn[jj * 3 + 1] = 0; sn[jj * 3 + 2] = 0; smc[jj] = 0;
         if (tn) {
@@ -808,28 +888,55 @@ export class Town {
       const lie = fr !== null && ny > 0.9 && (s === SLOT.ROAD || s === SLOT.SIDEWALK || s === SLOT.CURB || s === SLOT.LINE || s === SLOT.MEADOW);
       const o = g.split && DETAIL_SLOTS.has(s) ? (g.det ??= newGeo()) : g;
       const lit = s === SLOT.WATER ? WATER_LIT : s === SLOT.MEADOW || s === SLOT.SAND ? GROUND_LIT : s === SLOT.GLASS || s === SLOT.SHOPGLASS ? (s === SLOT.GLASS ? 1 : -1) * (0.1 + 0.9 * ((hash(cell, i >> 1) % 1000) / 1000)) : s === SLOT.LAMP ? 0.04 + 0.1 * ((hash(cell, i >> 1) % 1000) / 1000) : 0;
-      const base = s < 4 ? this.wallColour(vid[s]!, level) : roof ? this.roofRgb(vid[s - 4]!) : skirt ? null : s === SLOT.MEADOW ? null : FIXED[s]!;
+      const base = s < 4 ? this.wallColour(vid[s]!, level) : s >= SLOT.STONEB && s < SLOT.STONEB + 4 ? this.stoneRgb(vid[s - SLOT.STONEB]!) : roof ? this.roofRgb(vid[s - 4]!) : skirt ? null : s === SLOT.MEADOW ? null : FIXED[s]!;
       for (let j = 0; j < 3; j++) {
         // Baked ambient occlusion (warm, not grey): wall bases, the ground beside them; roofs and parts carry their own in `shade`.
         let occl = 0;
         const c = base ?? meadowColor(p[j * 3]!, p[j * 3 + 2]!, tmp).toArray(); // (meadow tops take the ground field at every vertex, as the shore plane does per pixel: no corner blend that could differ from it)
         if (skirt) occl = 0.7 * Math.min(1, Math.max(0, (zs[j]! - 0.02) / 0.01));
-        else if (slot === 1 && s !== SLOT.ROAD && !roof) occl = 0.85 * Math.max(0, 1 - zs[j]! / AO_Z);
+        else if (slot === 1 && s !== SLOT.ROAD && !roof) occl = 0.85 * Math.max(0, 1 - Math.max(0, zs[j]!) / AO_Z);
         const sh = tpl.shade[i * 3 + (j === 0 ? 0 : pick.mirror ? 3 - j : j)]!;
         occl += Math.max(0, 1 - sh);
         const lighter = Math.max(1, sh);
         o.pos.push(p[j * 3]!, p[j * 3 + 1]!, p[j * 3 + 2]!);
         const k3 = j * 3, sl = Math.hypot(sn[k3]!, sn[k3 + 1]!, sn[k3 + 2]!);
         if (sl > 1e-9 && (sn[k3]! * nx + sn[k3 + 1]! * ny + sn[k3 + 2]! * nz) > 0) { o.nor.push(sn[k3]! / sl, sn[k3 + 1]! / sl, sn[k3 + 2]! / sl); o.sm.push(smc[j]!); }
+        else if (lgOn[j]) { const sx = p[j * 3]!, sy = -p[j * 3 + 2]!, gX = (this.groundAt(sx + 0.02, sy) - this.groundAt(sx - 0.02, sy)) / 0.04 + lg[j * 2]!, gZ = (this.groundAt(sx, sy - 0.02) - this.groundAt(sx, sy + 0.02)) / 0.04 - lg[j * 2 + 1]!, gl = Math.hypot(gX, 1, gZ); o.nor.push(-gX / gl, 1 / gl, -gZ / gl); o.sm.push(0); }
         else if (lie) { const sx = p[j * 3]!, sy = -p[j * 3 + 2]!, gX = (this.groundAt(sx + 0.02, sy) - this.groundAt(sx - 0.02, sy)) / 0.04, gZ = (this.groundAt(sx, sy - 0.02) - this.groundAt(sx, sy + 0.02)) / 0.04, gl = Math.hypot(gX, 1, gZ); o.nor.push(-gX / gl, 1 / gl, -gZ / gl); o.sm.push(0); }
         else { o.nor.push(nx, ny, nz); o.sm.push(0); }
         o.lit.push(lit);
         o.bid.push(bid);
-        if (s === SLOT.WATER) o.col.push(sh, sh, sh); // river depth (see RIVER_TINT)
+        if (s === SLOT.WATER) {
+          // River depth in red. Green and blue (see RIVER_TINT): on a waterfall quad the direction the water runs (world x, z); elsewhere green is 0 and blue the slope of the land the water follows (the rapids' foam).
+          let cg = 0, cb = 0;
+          if (fdir) { cg = Math.max(0.01, 0.5 + 0.5 * fdir[0]); cb = 0.5 + 0.5 * fdir[1]; }
+          else if (relief) { const sx = p[j * 3]!, sy = -p[j * 3 + 2]!; cb = Math.min(1, Math.hypot((this.groundAt(sx + 0.05, sy) - this.groundAt(sx - 0.05, sy)) / 0.1, (this.groundAt(sx, sy + 0.05) - this.groundAt(sx, sy - 0.05)) / 0.1)); }
+          o.col.push(sh, cg, cb);
+        }
         else o.col.push(Math.min(1, c[0]! * lighter) * (1 - 0.2 * occl), Math.min(1, c[1]! * lighter) * (1 - 0.27 * occl), Math.min(1, c[2]! * lighter) * (1 - 0.34 * occl));
       }
     }
     return true;
+  }
+
+  /** The direction the water runs over the first fall edge of quad q (unit vector in world x, z). */
+  private fallDir(q: number, fe: readonly number[]): [number, number] {
+    const e = fe.findIndex((c) => c > 0), { quads, positions: gp } = this.grid, u = quads[q * 4 + e]!, w = quads[q * 4 + (e + 1) % 4]!, sg = fe[e] === 1 ? 1 : -1;
+    const dx = (gp[w * 2]! - gp[u * 2]!) * sg, dz = -(gp[w * 2 + 1]! - gp[u * 2 + 1]!) * sg, l = Math.hypot(dx, dz) || 1;
+    return [dx / l, dz / l];
+  }
+
+  /** Slope of the bank-class lift of fall quad q at quad coordinates (x, y) in grid x, y (written to out[at], out[at + 1]): finite differences, mapped through the quad's bilinear warp. */
+  private liftGrad(h: readonly number[], fe: readonly number[], q: number, x: number, y: number, out: number[], at: number): void {
+    const E = 0.01, a = [0, 0], b = [0, 0], x0 = Math.max(0, x - E), x1 = Math.min(1, x + E), y0 = Math.max(0, y - E), y1 = Math.min(1, y + E);
+    fallLift(h, fe, x1, y, a); fallLift(h, fe, x0, y, b);
+    const lx = (a[1]! - b[1]!) / (x1 - x0 || 1);
+    fallLift(h, fe, x, y1, a); fallLift(h, fe, x, y0, b);
+    const ly = (a[1]! - b[1]!) / (y1 - y0 || 1);
+    const { quads, positions: gp } = this.grid, P = (c: number, k: number) => gp[quads[q * 4 + c]! * 2 + k]!;
+    const px = [0, 1].map((k) => (1 - y) * (P(1, k) - P(0, k)) + y * (P(2, k) - P(3, k))), py = [0, 1].map((k) => (1 - x) * (P(3, k) - P(0, k)) + x * (P(2, k) - P(1, k)));
+    const det = px[0]! * py[1]! - py[0]! * px[1]! || 1e-9;
+    out[at] = (py[1]! * lx - px[1]! * ly) / det; out[at + 1] = (-py[0]! * lx + px[0]! * ly) / det;
   }
 
   /** Meadow colour at world (x, z), as the plinth draws it. */

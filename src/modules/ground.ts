@@ -1,5 +1,6 @@
-import { DECK_H, WATER_Y } from '../config';
-import { mid, P, SLOT, type Tris, type V3 } from './kit';
+import { DECK_H, FALL_BAND, FLOOR_HEIGHT, QUAD, WATER_Y } from '../config';
+import { Kit, mid, P, SLOT, type Tris, type V3 } from './kit';
+import { stoneWall } from './stone';
 import type { States } from './select';
 
 /** Ground corner states: 0 empty, 1 house, 2 road, 3 river, 4 bridge (road over river), 5 sea (water vertex with nothing built), 6 stilt house (a house in the shallows; the ground layer treats it as a house), 7 pier (modules/pier.ts), 8 causeway (a road over the shallows, level with land roads). */
@@ -37,6 +38,8 @@ export const mouthCorner = (s: States, k: number): boolean => isRiver(s[k]!) && 
 const TAPER = 0.45, SWELL = 0.22, ROUND = 0.34;
 /** Bank: a stone wall down to a ledge just above the water, then a darker wet wall to the bed. Ledge height and width (metres, width in half-edge units of the cell). */
 const LEDGE_Z = -0.04, LEDGE_W = 0.05, WATER_N = 6;
+/** A fall edge: segments through the band (one quadrant holds half of it), how far down the stream the plunge pool's foam reaches (quadrant units), and the depth value of its foam. */
+const BAND_N = 6, PLUNGE_L = 0.8, FOAM_D = 0.03, CHEEK_ROWS = 5;
 const UP: V3 = [0, 0, 1];
 /** Where a river wall ends at a mouth: its length (half-edge units), how far it curves out under the beach, and its segments. */
 const TAPER_L = 0.55, TAPER_OUT = 0, TAPER_N = 8;
@@ -49,8 +52,10 @@ const sstep = (a: number, b: number, x: number) => { const t = Math.min(1, Math.
  *  - a land corner whose two neighbours are river has its corner at the cell centre rounded by a fillet arc (water takes the rest).
  * Everything else in a cell that holds water is meadow top at ground level (the scene's plinth is cut out under these cells).
  * Banks are walls from ground down to below the water surface; the water surface itself is a flat sheet at WATER_Y.
+ * `fall` (v4 #57): the waterfall code of the cell's four edges, base 3 digits (edge e = corners e to e + 1: 0 none, 1 water runs from e to e + 1, 2 the other way). Along a fall edge the sheet and the bank walls
+ * are cut finer through the band of the drop (the renderer lifts them, render/falls.ts), and the water at the foot of the drop is the foam of the plunge pool.
  */
-export function waterLayer(T: Tris, s: States): void {
+export function waterLayer(T: Tris, s: States, fall = 0): void {
   if (!s.some(isRiver)) return;
   const mouth = [0, 1, 2, 3].some((k) => mouthCorner(s, k));
   for (let k = 0; k < 4; k++) {
@@ -63,13 +68,21 @@ export function waterLayer(T: Tris, s: States): void {
     const rA = open(s[(k + 1) % 4]!), rB = open(s[(k + 3) % 4]!), rD = open(s[(k + 2) % 4]!);
     const seaA = isRiver(s[k]!) && isSea(s[(k + 1) % 4]!), seaB = isRiver(s[k]!) && isSea(s[(k + 3) % 4]!);
     /** Bank wall along a polyline of (u, t) points; `toward(i)` is the horizontal direction (cell vector) the wall faces, into the water. */
-    const wall = (path: [number, number][], toward: (i: number) => V3, shift: (q: [number, number]) => [number, number], slot: (i: number) => number = () => SLOT.STONE) => {
+    const wall = (path: [number, number][], toward: (i: number) => V3, shift: (q: [number, number]) => [number, number], slot: (i: number) => number = () => SLOT.STONE, cheek = -1) => {
       for (let i = 0; i + 1 < path.length; i++) {
         const [u0, t0] = path[i]!, [u1, t1] = path[i + 1]!;
         const [a0, b0] = shift([u0, t0]), [a1, b1] = shift([u1, t1]);
         T.face([pt(u0, t0, 0), pt(u1, t1, 0), pt(u1, t1, LEDGE_Z), pt(u0, t0, LEDGE_Z)], slot(i), toward(i), [1.2, 1.2, 1.0, 1.0]); // upper wall, lit coping at the top
         T.face([pt(u0, t0, LEDGE_Z), pt(u1, t1, LEDGE_Z), pt(a1, b1, LEDGE_Z), pt(a0, b0, LEDGE_Z)], slot(i), UP, [1.28, 1.28, 1.28, 1.28]); // the ledge
-        T.face([pt(a0, b0, LEDGE_Z), pt(a1, b1, LEDGE_Z), pt(a1, b1, WALL_BOT), pt(a0, b0, WALL_BOT)], slot(i), toward(i), [0.82, 0.82, 0.5, 0.5]); // wet wall into the water
+        if (cheek < 0 || i < cheek) T.face([pt(a0, b0, LEDGE_Z), pt(a1, b1, LEDGE_Z), pt(a1, b1, WALL_BOT), pt(a0, b0, WALL_BOT)], slot(i), toward(i), [0.82, 0.82, 0.5, 0.5]); // wet wall into the water
+      }
+      if (cheek >= 0) {
+        // The stone cheek of a waterfall (v4 #57): below the drop the bank wall stands tall between the low water and the bank, so its wet face is laid in stacked stone (modules/stone.ts). It is authored in
+        // CHEEK_ROWS courses between the foot and the ledge; the renderer stretches it to the real height (render/falls.ts), so the courses end up about a hand high where the wall is tallest.
+        const xy = (q: [number, number]) => { const [a, b] = shift(q), p = pt(a, b, 0); return [p[0] * QUAD, p[1] * QUAD] as const; };
+        const [x0, y0] = xy(path[cheek]!), [x1, y1] = xy(path[path.length - 1]!), len = Math.hypot(x1 - x0, y1 - y0), tw = toward(cheek), tl = Math.hypot(tw[0], tw[1]) || 1;
+        const n: V3 = [tw[0] / tl, tw[1] / tl, 0], u: V3 = [(x1 - x0) / len, (y1 - y0) / len, 0];
+        stoneWall(new Kit(T), { at: (s2, z, o) => [x0 + u[0] * s2 + n[0] * o, y0 + u[1] * s2 + n[1] * o, z * FLOOR_HEIGHT], n, u, s0: 0, s1: len, z0: WALL_BOT, z1: LEDGE_Z, seed: 4001 + k * 17 + (n[0] > 0.5 ? 1 : 0), row: (LEDGE_Z - WALL_BOT) / CHEEK_ROWS, proud: 0.012 });
       }
     };
     /** Water surface with a depth value per vertex in the shade channel (1 mid-stream, 0 at a bank): the shader tints deep and shallow. */
@@ -81,10 +94,24 @@ export function waterLayer(T: Tris, s: States): void {
     // Toward the sea the depth value falls to MOUTH_D at the edge midpoint (the pale tint of open shallows), so the river's colour blends into the sea's instead of ending in a line.
     const toSea = (x: number) => Math.min(1, x / 0.66), flat = (base: number, w: number) => base + (MOUTH_D - base) * w; // (the whole width of the water has the one value MOUTH_D from 66 percent of the way to the edge midpoint on (a linear ease, so no band edge shows), bank highlight included: the sea's channel, which overlaps the tile's last stretch, starts from exactly that colour)
     const depth = (u: number, t: number) => flat(1 - Math.max(rA ? 0 : ramp(u) * fade(t, endA), rB ? 0 : ramp(t) * fade(u, endB)), Math.max(seaA ? toSea(u) : 0, seaB ? toSea(t) : 0));
+    // Fall edges of this corner: along u (toward the next corner) and along t (toward the previous one). The band of the drop sits at the end of the quadrant, round the edge midpoint.
+    const fo = (e: number) => Math.floor(fall / 3 ** e) % 3, uF = fo(k) > 0, tF = fo((k + 3) % 4) > 0, uLow = fo(k) === 2, tLow = fo((k + 3) % 4) === 1;
+    const breaks = (banded: boolean) => {
+      const b = Array.from({ length: WATER_N + 1 }, (_, i) => i / WATER_N);
+      return banded ? [...b.filter((x) => x < 1 - FALL_BAND - 0.02), ...Array.from({ length: BAND_N + 1 }, (_, i) => 1 - FALL_BAND + (FALL_BAND * i) / BAND_N)] : b;
+    };
+    /** Stations along a wall that runs to `end` (finer through the band of a fall edge, so the wall follows the drop). */
+    const along = (end: number, banded: boolean) => (banded ? breaks(true).filter((x) => x < end) : [0]).concat([end]);
+    // The plunge pool: below the band the water is foam (a depth value near the bank's), clearing over PLUNGE_L.
+    const pool = (x: number) => (x > 1 - FALL_BAND + 1e-6 ? FOAM_D + (0.5 - FOAM_D) * sstep(0, 1, (x - 1 + FALL_BAND) / (0.6 * FALL_BAND)) : FOAM_D + (1 - FOAM_D) * sstep(0, 1, (1 - FALL_BAND - x) / PLUNGE_L));
+    /** Where the stone cheek of a fall wall starts along its stations: from the start on the downstream side (the tall wall), and on the upstream side from just above the band, so the two banks of the drop match. */
+    const cheekAt = (on: boolean, low: boolean) => { if (!on) return -1; if (low) return 0; const st = along(1, true); return st.findIndex((x) => x >= 2 / 3 - 1e-6); };
+    const poolD = (u: number, t: number) => Math.min(uLow ? pool(u) : 1, tLow ? pool(t) : 1);
     const waterSquare = () => {
-      for (let i = 0; i < WATER_N; i++) for (let j = 0; j < WATER_N; j++) {
-        const u0 = i / WATER_N, u1 = (i + 1) / WATER_N, t0 = j / WATER_N, t1 = (j + 1) / WATER_N;
-        T.face([pt(u0, t0, WATER_Y), pt(u1, t0, WATER_Y), pt(u1, t1, WATER_Y), pt(u0, t1, WATER_Y)], SLOT.WATER, UP, [depth(u0, t0), depth(u1, t0), depth(u1, t1), depth(u0, t1)]);
+      const ub = breaks(uF), tb = breaks(tF);
+      for (let i = 0; i + 1 < ub.length; i++) for (let j = 0; j + 1 < tb.length; j++) {
+        const u0 = ub[i]!, u1 = ub[i + 1]!, t0 = tb[j]!, t1 = tb[j + 1]!, d = (u: number, t: number) => Math.min(depth(u, t), poolD(u, t));
+        T.face([pt(u0, t0, WATER_Y), pt(u1, t0, WATER_Y), pt(u1, t1, WATER_Y), pt(u0, t1, WATER_Y)], SLOT.WATER, UP, [d(u0, t0), d(u1, t0), d(u1, t1), d(u0, t1)]);
       }
     };
     const vec = (u: number, t: number): V3 => [u * du[0]! + t * dt[0]!, u * du[1]! + t * dt[1]!, 0];
@@ -111,8 +138,8 @@ export function waterLayer(T: Tris, s: States): void {
         wall(arc, (i) => { const m = vec(-(arc[i]![0] + arc[i + 1]![0]) / 2, -(arc[i]![1] + arc[i + 1]![1]) / 2); return m; }, ([u, t]) => [u * (1 - LEDGE_W), t * (1 - LEDGE_W)]);
       } else {
         waterSquare();
-        if (!rA) wall([[1, 0], [1, endA]], () => vec(-1, 0), ([u, t]) => [u - LEDGE_W, t]);
-        if (!rB) wall([[0, 1], [endB, 1]], () => vec(0, -1), ([u, t]) => [u, t - LEDGE_W]);
+        if (!rA) wall(along(endA, tF).map((t): [number, number] => [1, t]), () => vec(-1, 0), ([u, t]) => [u - LEDGE_W, t], undefined, cheekAt(tF, tLow));
+        if (!rB) wall(along(endB, uF).map((u): [number, number] => [u, 1]), () => vec(0, -1), ([u, t]) => [u, t - LEDGE_W], undefined, cheekAt(uF, uLow));
       }
     } else if (rA && rB && !rD) {
       square(0, SLOT.MEADOW); // water on two sides only: the centre stays land (no pocket of water inside the cell)

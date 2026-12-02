@@ -102,11 +102,13 @@ export function deriveBuildings(grid: Grid, occ: Occupancy, nbrs: number[][]): {
       const cx = [0, 1, 2, 3].reduce((a, i) => a + P[grid.quads[q * 4 + i]! * 2]! / 4, 0), cy = [0, 1, 2, 3].reduce((a, i) => a + P[grid.quads[q * 4 + i]! * 2 + 1]! / 4, 0);
       return { q, v, n, x: (cx + (P[v * 2]! + P[n * 2]!) / 2) / 2, y: (cy + (P[v * 2 + 1]! + P[n * 2 + 1]!) / 2) / 2 };
     };
-    for (const c of cands) { const score = hash(c.q * 8 + c.k, c.n); if (score < best) { best = score; door = spot(c); } }
+    // Terrain (v4 heights): no door toward a road one level above the house (nothing to walk out on); toward a road one level below the stoop is built taller (render/slope.ts).
+    for (const c of cands) { if (occ.level(c.n) > occ.level(c.v)) continue; const score = hash(c.q * 8 + c.k, c.n); if (score < best) { best = score; door = spot(c); } }
     if (!door) for (const c of stiltCands) { const score = hash(c.q * 8 + c.k, c.n); if (score < best) { best = score; door = { ...spot(c), level: 1 }; } }
     if (home) for (const c of cands) {
       const x = grid.quads[c.q * 4 + (c.k + 2) % 4]!;
-      if (!occ.isLandRoad(x) || (door!.q === c.q && door!.v === c.v && door!.n === c.n)) continue;
+      // A garage faces a street on the house's own level (a driveway has no step: the car would pop at the door).
+      if (!occ.isLandRoad(x) || occ.level(c.n) !== occ.level(c.v) || occ.level(x) !== occ.level(c.v) || (door && door.q === c.q && door.v === c.v && door.n === c.n)) continue;
       const ex = P[c.n * 2]! - P[x * 2]!, ey = P[c.n * 2 + 1]! - P[x * 2 + 1]!, len = Math.hypot(ex, ey);
       // The house must be on the right of the lane x -> n (n downstream), with enough runway.
       if (len < GARAGE_MIN_EDGE || ((P[c.v * 2]! - P[c.n * 2]!) * ey - (P[c.v * 2 + 1]! - P[c.n * 2 + 1]!) * ex) / len <= 0) continue;

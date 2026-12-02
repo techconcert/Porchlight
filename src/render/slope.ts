@@ -1,6 +1,6 @@
-import { SLOT, type Template } from '../modules/kit';
-import { TERRAIN_SEG } from '../config';
-import { groundField } from '../grid/terrain';
+import { C as CELL_C, mid, P as CELL_P, SLOT, type Template } from '../modules/kit';
+import { QUAD, TERRAIN_SEG, WINDOW_SILL } from '../config';
+import { groundField, latticeField } from '../grid/terrain';
 
 /** Quad corner k in the quad's own frame (the plinth's x, y). */
 const C: readonly (readonly [number, number])[] = [[0, 0], [1, 0], [1, 1], [0, 1]];
@@ -100,3 +100,53 @@ export function refineTemplate(t: Template, f: Frame, mask: number, skip: Readon
 
 /** Slots that stay as authored when a ground template is cut (the water sheet is already fine-grained and its height is the river's own, v4 #57). */
 export const KEEP_WHOLE: ReadonlySet<number> = new Set([SLOT.WATER]);
+
+/** Hillside buildings (v4 #56). Foundation depth comes in rows of this many metres; the cut-off sinks this far into the ground; an opening keeps this clear of the ground. */
+export const FOUND_ROW = 0.12, FOUND_SINK = 0.02, FOUND_SLACK = 0.025, CLEAR = 0.02; // (slack: the lowest stone of the lowest course sits up to 1.4 cm above the template's bottom line)
+/** Height of the sidewalk top over the ground (the road template's SIDEWALK_Z): a window facing a road must clear it too. */
+const WALK_Z = 0.07;
+/** Stations along an arm from the cell centre (metres) that an opening, its frame, shutters and stoop cover: window (up to 0.38 wide plus shutters), door (0.33 plus stoop), garage (0.55). */
+const WIN_A = [0.2, 0.3, QUAD / 4, 0.65, 0.75] as const, DOOR_A = [0.29, 0.38, QUAD / 4, 0.57, 0.66] as const, GARAGE_A = [0.19, 0.3, QUAD / 4, 0.65, 0.76] as const;
+
+export interface Footing {
+  /** Foundation depth under the floor line (metres, a multiple of FOUND_ROW), 0 when no wall base stands above the ground. */
+  found: number;
+  /** Per arm: the lowest height above the floor line an opening may start at (metres); 0 keeps the usual sill or threshold. */
+  lifts: number[];
+}
+
+/**
+ * What a ground-floor cell on a slope needs (the cell stands flat at `baseY`, the ground under it is the plinth surface of the quad corner heights `hq`, in the quad's frame `f`):
+ * the foundation depth under its walls, and for each wall the height above the floor line at which its window, door or garage may start so that the ground never buries it.
+ * `st`: canonical corner states (2 = house); `road(k)`: canonical corner k is a road vertex (its sidewalk stands 7 cm over the ground); door and garage arms start at the ground (door
+ * and garage are chosen only where the rise is small, see town/buildings.ts), windows rise from the sill with CLEAR to spare; `none`: arms without an opening.
+ */
+export function footing(hq: readonly number[], f: Frame, baseY: number, st: readonly number[], road: (k: number) => boolean, door: number, garage: number, none: number): Footing {
+  const lifts = [0, 0, 0, 0];
+  let low = baseY;
+  for (let i = 0; i < 4; i++) {
+    const a = st[i]!, b = st[(i + 1) % 4]!;
+    if (!((a === 2 && b < 2) || (b === 2 && a < 2))) continue;
+    const owner = a === 2 ? i : (i + 1) % 4, other = a === 2 ? (i + 1) % 4 : i;
+    const M = mid(i), ux = (M[0] - CELL_C[0]) / 0.5, uy = (M[1] - CELL_C[1]) / 0.5;
+    const qc = (k: number) => [(CELL_P[k]![0] + CELL_C[0]) / 2, (CELL_P[k]![1] + CELL_C[1]) / 2] as const;
+    let nx = qc(other)[0] - qc(owner)[0], ny = qc(other)[1] - qc(owner)[1];
+    const nl = Math.hypot(nx, ny);
+    nx /= nl; ny /= nl;
+    const at = (s: number, o: number) => {
+      const X = CELL_C[0] + (ux * s + nx * o) / QUAD, Y = CELL_C[1] + (uy * s + ny * o) / QUAD;
+      return latticeField(hq[0]!, hq[1]!, hq[2]!, hq[3]!, f.x0 + f.ax * X + f.ay * Y, f.y0 + f.bx * X + f.by * Y);
+    };
+    for (const x of [0, ...WIN_A, QUAD / 2]) low = Math.min(low, at(x, 0), at(x, 0.06)); // (the stones stand 4 cm out from the wall plane, on a slope that is lower)
+    if ((none >> i) & 1) continue;
+    let hi = -Infinity;
+    for (const s of i === door ? DOOR_A : i === garage ? GARAGE_A : WIN_A) for (const o of [0, 0.09]) hi = Math.max(hi, at(s, o));
+    const rise = hi - baseY;
+    if (i === door || i === garage) lifts[i] = rise > 0.004 ? Math.ceil(rise / 0.01) * 0.01 : 0;
+    else { const need = rise + CLEAR + (road(other) ? WALK_Z : 0); lifts[i] = need > WINDOW_SILL ? Math.ceil(need / 0.02) * 0.02 : 0; }
+  }
+  // On any slope the stone starts at least one row under the floor line (cut at the ground in `place`): the lowest stone of a course sits a few millimetres above its course, which on a slope
+  // would show the dark mortar as a hairline between the wall and the ground.
+  const flat = hq.every((h) => h === baseY);
+  return { found: flat ? 0 : Math.max(1, Math.ceil((baseY - low + FOUND_SINK + FOUND_SLACK) / FOUND_ROW)) * FOUND_ROW, lifts };
+}

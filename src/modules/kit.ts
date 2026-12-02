@@ -221,12 +221,17 @@ export const SLOT = {
   STONE1: 35, STONE2: 36, STONE3: 37, STONE4: 38, STONE5: 39,
   /** Dark mortar between wall stones (a real dark colour: baked shade can only darken a surface by a quarter, which is no joint). */
   MORTAR: 40,
+  /** Building stone: + owner corner (41..44), the colour is the stone family of that corner's building (render/town.ts `stoneRgb`), so one building has one family. */
+  STONEB: 41,
 } as const;
 
 /** Stone palette (docs/design-guidelines.md, "Stone"): the slots of the tones, cool first; colours in `PALETTE.stones`. */
 export const STONE_SLOTS: readonly number[] = [SLOT.STONE, SLOT.STONE1, SLOT.STONE2, SLOT.STONE3, SLOT.STONE4, SLOT.STONE5];
 /** Cumulative weights of STONE_SLOTS: base slate 32%, pale grey 18%, deep slate 14%, lilac grey 10%, warm buff 13%, ochre 13%. */
 const STONE_CUM = [0.32, 0.5, 0.64, 0.74, 0.87, 1];
+/** Stone family (0..5, an index into STONE_SLOTS and the palette) of a building from a uniform random number: mostly cool greys, some buff and ochre (weights as STONE_CUM, a little more cool). */
+export const stoneFamily = (r: number): number => Math.max(0, STONE_FAMILY_CUM.findIndex((c) => r < c));
+const STONE_FAMILY_CUM = [0.3, 0.52, 0.7, 0.82, 0.92, 1];
 /** Palette slot of a stone from a uniform random number in [0, 1). */
 export const stoneSlot = (r: number): number => STONE_SLOTS[STONE_CUM.findIndex((c) => r < c)] ?? SLOT.STONE;
 
