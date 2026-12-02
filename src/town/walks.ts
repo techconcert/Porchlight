@@ -65,7 +65,7 @@ export function buildWalkGraph(grid: Grid, occ: Occupancy, nbrs: number[][], bui
   for (let v = 0; v < grid.vertexCount; v++) {
     if (!occ.hasRoad(v) || nbrs[v]!.filter((n) => occ.hasRoad(n)).length < 3) continue;
     for (const w of nbrs[v]!) {
-      if (!occ.hasRoad(w) || occ.isBridge(v) || occ.isBridge(w)) continue; // no zebra on a deck or its ramp leg
+      if (!occ.hasRoad(w) || occ.isBridge(v) || occ.isBridge(w) || occ.isCauseway(v) || occ.isCauseway(w)) continue; // no zebra on a deck or its ramp leg, nor on a causeway
       const [q1, q2] = edgeQuads(grid, v, w);
       if (q2 !== undefined && key.has(`c${q1}`) && key.has(`c${q2}`)) both(centre(q1!), centre(q2), true);
     }

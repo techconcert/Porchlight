@@ -1,5 +1,5 @@
 import { LAND, SHALLOW, type Grid } from './grid';
-import { SEA_Y } from '../config';
+import { ROAD_DEPTH, SEA_Y } from '../config';
 
 /** Corner states (vertex x level). Road and river exist only at ground level; a road on a river vertex is a bridge (water keeps flowing under it). */
 export const EMPTY = 0, HOUSE = 1, ROAD = 2, RIVER = 3, BRIDGE = 4;
@@ -9,6 +9,8 @@ export const SEA = 5;
 export const STILT = 6;
 /** Ground state of a pier vertex: a boardwalk deck for pedestrians (v3 #36), over the shallows or on the land edge where it joins the shore. */
 export const PIER = 7;
+/** Ground state of a road vertex over the shallows: a level causeway (v3 #37). It is an ordinary road vertex for cars and pedestrians. */
+export const CAUSEWAY = 8;
 /** How far under the sea the seabed lies at a vertex a pier may stand over (metres). */
 export const PIER_WET = 0.2;
 /** The shore joint stands on the sand or in the water, never up on the grass: its seabed is at least this far under the meadow (the land edge is at about 0). */
@@ -82,7 +84,7 @@ export class Occupancy {
   }
   /** Can a house stack stand here: land, or the shallows. */
   private houseSite(v: number): boolean {
-    return (this.buildable(v) || this.shallow(v)) && !this.pier_[v];
+    return (this.buildable(v) || (this.shallow(v) && !this.road_[v])) && !this.pier_[v]; // (a causeway takes no house: demolish the road first)
   }
   /** Is v a pier vertex? */
   hasPier(v: number): boolean {
@@ -101,11 +103,23 @@ export class Occupancy {
    * Nothing else may stand there.
    */
   private pierSite(v: number): boolean {
-    return !this.pier_[v] && this.floors_[v] === 0 && !this.road_[v] && !this.river_[v] && (this.wet(v) || (this.shallow(v) && this.grid.bed[v]! < JOINT_BED && this.nearWater(v)));
+    return !this.pier_[v] && this.floors_[v] === 0 && !this.road_[v] && !this.river_[v] && this.shoreSite(v);
   }
-  /** Is the grid edge a to b a stretch of deck? Both ends are piers and at least one is wet (two shore joints never join), or one end is a pier and the other a land road (the joint onto a sidewalk). */
+  /** A wet vertex, or the one dry sandy vertex beside the water (the shore joint): where a pier or a causeway may stand. */
+  private shoreSite(v: number): boolean {
+    return this.wet(v) || (this.shallow(v) && this.grid.bed[v]! < JOINT_BED && this.nearWater(v));
+  }
+  /** A causeway (v3 #37) goes where a pier could, and only where the seabed itself is high: at most ROAD_DEPTH under the sea. Nothing else may stand there. */
+  private causewaySite(v: number): boolean {
+    return !this.pier_[v] && this.floors_[v] === 0 && !this.road_[v] && !this.river_[v] && this.grid.bed[v]! >= SEA_Y - ROAD_DEPTH && this.shoreSite(v);
+  }
+  /** Is v a road over the shallows? */
+  isCauseway(v: number): boolean {
+    return this.road_[v] === 1 && this.grid.terrain[v] !== LAND;
+  }
+  /** Is the grid edge a to b a stretch of deck? Any two adjacent piers are joined (two shore joints too, so a boardwalk can run along the beach: both stand on sand), and a pier joins a land road (the joint onto a sidewalk). */
   deckEdge(a: number, b: number): boolean {
-    return (this.pier_[a] === 1 && this.pier_[b] === 1 && (this.wet(a) || this.wet(b))) || (this.pier_[a] === 1 && this.isLandRoad(b)) || (this.pier_[b] === 1 && this.isLandRoad(a));
+    return (this.pier_[a] === 1 && (this.pier_[b] === 1 || this.isLandRoad(b))) || (this.pier_[b] === 1 && this.isLandRoad(a));
   }
   /** Was the content of v placed by the generator (and not edited since)? */
   isGenerated(v: number): boolean {
@@ -158,7 +172,7 @@ export class Occupancy {
 
   /** Ground-slot state of a vertex. */
   ground(v: number): number {
-    if (this.grid.terrain[v] !== LAND) return this.floors_[v]! > 0 ? STILT : this.pier_[v] ? PIER : SEA;
+    if (this.grid.terrain[v] !== LAND) return this.floors_[v]! > 0 ? STILT : this.pier_[v] ? PIER : this.road_[v] ? CAUSEWAY : SEA;
     return this.floors_[v]! > 0 ? HOUSE : this.road_[v] ? (this.river_[v] ? BRIDGE : ROAD) : this.river_[v] ? RIVER : this.pier_[v] ? PIER : EMPTY;
   }
 
@@ -202,6 +216,7 @@ export class Occupancy {
   /** Would adding `kind` at v succeed? (The hover glow shows only for edits that can happen.) */
   canAdd(v: number, kind: 'house' | 'road' | 'river' | 'pier'): boolean {
     if (kind === 'pier') return this.pierSite(v);
+    if (kind === 'road' && !this.buildable(v)) return this.causewaySite(v);
     if (kind === 'house') return this.houseSite(v) && !this.river_[v] && this.floors_[v]! < this.maxFloors;
     if (!this.buildable(v)) return false;
     if (kind === 'road') return this.floors_[v] === 0 && !this.road_[v] && !this.pier_[v];
@@ -209,6 +224,11 @@ export class Occupancy {
   }
 
   addRoad(v: number): boolean {
+    if (!this.buildable(v) && this.causewaySite(v)) {
+      this.road_[v] = 1;
+      this.mark(v);
+      return true;
+    }
     if (!this.buildable(v) || this.floors_[v]! > 0 || this.road_[v] || this.pier_[v]) return false;
     this.road_[v] = 1;
     this.mark(v);

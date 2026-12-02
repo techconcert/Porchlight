@@ -1,4 +1,4 @@
-import { TOWER_WINDOW_COLS, FLOOR_HEIGHT, GARAGE_W, PARAPET_H, PARAPET_W, DECK_H, QUAD, SIDEWALK_M, SIDEWALK_W, SLAB_T, WATER_Y } from '../config';
+import { TOWER_WINDOW_COLS, FLOOR_HEIGHT, GARAGE_W, PARAPET_H, PARAPET_W, DECK_H, QUAD, SIDEWALK_M, SIDEWALK_W, SLAB_T, WATER_Y, ROAD_DEPTH, SEA_Y } from '../config';
 
 const cw = (m: number) => m / QUAD;
 import type { States } from './select';
@@ -174,6 +174,17 @@ const CONCAVE_R = 1;
 /** Kerb bevel: width as a share of the strip width, and height (metres). */
 const BEVEL_W = 0.12, BEVEL_H = 0.016;
 const ROAD_Z = 0.02, SIDEWALK_Z = 0.07, CURB_Z = 0.06, STRIP_W = SIDEWALK_W;
+/**
+ * Causeway embankment (v3 #37), the river bank's look: a rounded coping (bullnose) at the sidewalk edge, a stone wall down to a ledge just above the water, a step out, and a darker wet wall to the foot.
+ * The foot is one fixed depth under the deepest seabed a causeway may stand on, so the template never depends on the depth and every foot is inside the opaque seabed (a test checks it).
+ * Offsets are in half-edge units outward from the dual-cell boundary, heights in metres.
+ */
+export const CAUSEWAY_FOOT = SEA_Y - ROAD_DEPTH - 0.35;
+const BANK_ROUND_O = 0.05, BANK_ROUND_Z = 0.045, BANK_LEDGE_Z = -0.04, BANK_STEP = 0.05, BANK_ROUND_N = 3;
+/** Foam rings along the embankment's waterline: spacing in half-edge units. */
+const FOAM_STEP = 0.18;
+/** Radius (half-edge units) of the fillet that rounds the inner corner of a causeway bend. */
+const FILLET_SEA = 0.5;
 /** The dropped-curb apron spans the garage door's width (c = 1 - 2s along the wall) plus a little. */
 const APRON: [number, number] = [1 - 2 * (0.25 + cw(GARAGE_W) / 2) - 0.03, 1 - 2 * (0.25 - cw(GARAGE_W) / 2) + 0.03];
 
@@ -186,6 +197,7 @@ const APRON: [number, number] = [1 - 2 * (0.25 + cw(GARAGE_W) / 2) - 0.03, 1 - 2
  */
 export function groundTemplate(states: States, lines = 0, apron = 0, pier?: PierOpts): Template {
   const T = new Tris();
+  const foam: { x: number; y: number }[] = [];
   // A stilt house in the shallows (state 6) is a house to the paving beside it: same sidewalk, same rounded outline. Its own foundation is the building layer's (modules/stilts.ts).
   const s = states.map((x) => (x === 6 ? 1 : x)) as unknown as States;
   const w = STRIP_W / 0.5;
@@ -196,7 +208,7 @@ export function groundTemplate(states: States, lines = 0, apron = 0, pier?: Pier
   waterLayer(T, s);
   for (let k = 0; k < 4; k++) {
     if (!isRoad(s[k]!)) continue;
-    const bridge = s[k] === 4;
+    const bridge = s[k] === 4, cause = s[k] === 8;
     const A = P[k]!, Ma = mid(k), Mb = mid((k + 3) % 4);
     const xy = (u: number, t: number) => [A[0] + u * (Ma[0] - A[0]) + t * (Mb[0] - A[0]), A[1] + u * (Ma[1] - A[1]) + t * (Mb[1] - A[1])] as const;
     // Heights above ground are lifted by the road's bilinear rise (bridge ramps); z = 0 stays on the ground (curb feet).
@@ -208,10 +220,43 @@ export function groundTemplate(states: States, lines = 0, apron = 0, pier?: Pier
 
     const nA = s[(k + 1) % 4]!, nB = s[(k + 3) % 4]!, nD = s[(k + 2) % 4]!;
     const sw1 = (n: number) => n === 1 || n === 7; // (a pier beside a road: its sidewalk is the one beside a house, flush with the deck)
-    const strip = (n: number) => ({ z: sw1(n) || bridge ? SIDEWALK_Z : CURB_Z, slot: sw1(n) || bridge ? SLOT.SIDEWALK : SLOT.CURB });
-    const a = !isRoad(nA) ? strip(nA) : null, b = !isRoad(nB) ? strip(nB) : null;
+    // A strip on a causeway edge is a sidewalk whatever lies beside it, and so is the strip of a land road on an edge that leads to a causeway: the paving is flush where they meet.
+    // The strip beside nA runs along the road edge toward corner k + 3, the strip beside nB along the edge toward corner k + 1.
+    const edgeA = cause || s[(k + 3) % 4] === 8, edgeB = cause || s[(k + 1) % 4] === 8;
+    const strip = (n: number, c = false) => ({ z: sw1(n) || bridge || c ? SIDEWALK_Z : CURB_Z, slot: sw1(n) || bridge || c ? SLOT.SIDEWALK : SLOT.CURB });
+    const a = !isRoad(nA) ? strip(nA, edgeA) : null, b = !isRoad(nB) ? strip(nB, edgeB) : null;
     // Land curb beside empty ground or water drops to the ground; a bridge has its own parapet and fascia instead.
     const drops = (n: number) => !bridge && (n === 0 || n === 3 || n === 5 || n === 7);
+    // Beside the sea or a pier, the edge of a causeway's paving drops into the water as a stone embankment instead.
+    const bank = (n: number, c: boolean) => c && (n === 5 || n === 7);
+    /**
+     * Stone embankment along a wall line: `edge(f, o, z)` is the point at fraction f along it, o half-edge units outward, z metres; `n` segments; `top(f)` the paving height; `out` the outward direction.
+     * Profile: bullnose, wall to the ledge, ledge, wet wall to the foot. Also lays foam points on the waterline, `len` is the wall's length in half-edge units.
+     */
+    const embank = (edge: (f: number, o: number, z: number) => V3, n: number, top: (f: number) => number, out: V3, len: number) => {
+      const o1 = BANK_ROUND_O, o2 = BANK_ROUND_O + BANK_STEP;
+      const rows: { o: number; z: (f: number) => number; sh: number }[] = [];
+      for (let j = 0; j <= BANK_ROUND_N; j++) { const t = (Math.PI / 2) * (j / BANK_ROUND_N); rows.push({ o: BANK_ROUND_O * Math.sin(t), z: (f) => top(f) - BANK_ROUND_Z * (1 - Math.cos(t)), sh: 1.25 - 0.25 * (j / BANK_ROUND_N) }); }
+      rows.push({ o: o1, z: () => BANK_LEDGE_Z, sh: 1.0 }, { o: o1, z: () => BANK_LEDGE_Z, sh: 1.28 }, { o: o2, z: () => BANK_LEDGE_Z, sh: 1.28 }, { o: o2, z: () => BANK_LEDGE_Z, sh: 0.82 }, { o: o2, z: () => CAUSEWAY_FOOT, sh: 0.45 });
+      const hl = Math.hypot(out[0], out[1]) || 1, hx = out[0] / hl, hy = out[1] / hl;
+      for (let i = 0; i < n; i++) {
+        const f0 = i / n, f1 = (i + 1) / n;
+        for (let r = 0; r + 1 < rows.length; r++) {
+          const R0 = rows[r]!, R1 = rows[r + 1]!, z00 = R0.z(f0), z01 = R0.z(f1), z10 = R1.z(f0), z11 = R1.z(f1);
+          if (R0.o === R1.o && z00 === z10 && z01 === z11) continue; // (the pair of rows that only changes the shade)
+          const dz = z10 - z00, dO = (R1.o - R0.o) * QUAD * 0.5, l = Math.hypot(dO, dz) || 1, nh = -dz / l;
+          T.face([edge(f0, R0.o, z00), edge(f1, R0.o, z01), edge(f1, R1.o, z11), edge(f0, R1.o, z10)], SLOT.STONE, [hx * nh, hy * nh, dO / l], [R0.sh, R0.sh, R1.sh, R1.sh]);
+        }
+      }
+      // End caps close the profile at both ends (a wall that stops against the beach or a pier shows a solid end, never the hollow inside); where two walls join, the two caps face each other inside the stone.
+      const outline = (f: number): V3[] => [edge(f, 0, top(f)), ...rows.slice(0, BANK_ROUND_N + 1).map((r) => edge(f, r.o, r.z(f))), edge(f, o1, BANK_LEDGE_Z), edge(f, o2, BANK_LEDGE_Z), edge(f, o2, CAUSEWAY_FOOT), edge(f, 0, CAUSEWAY_FOOT)];
+      for (const [f, e] of [[0, 0.002], [1, -0.002]] as const) {
+        const ring = outline(f), kp = edge(f, 0, BANK_LEDGE_Z - 0.01), a = edge(f, 0, 0), b = edge(f + e, 0, 0), dir: V3 = [a[0] - b[0], a[1] - b[1], 0];
+        for (let i = 0; i < ring.length; i++) T.tri(kp, ring[i]!, ring[(i + 1) % ring.length]!, SLOT.STONE, dir, [0.9, 0.9, 0.9]);
+      }
+      const m = Math.max(1, Math.round(len / FOAM_STEP));
+      for (let j = 0; j < m; j++) { const p = edge((j + 0.5) / m, o2, SEA_Y); foam.push({ x: p[0], y: p[1] }); }
+    };
     if (bridge) {
       // Deck underside: flat slab bottom under the whole quadrant.
       const zb = ROAD_Z - SLAB_T, lo = (u: number, t: number): V3 => { const [x, y] = xy(u, t); return [x, y, zb + lift(u, t)]; };
@@ -220,12 +265,12 @@ export function groundTemplate(states: States, lines = 0, apron = 0, pier?: Pier
     if (a && b) {
       // Outer side of a bend (or a dead end): the curb and sidewalk follow a quarter circle round the road vertex,
       // radius = half an edge (tangent to the straight curbs of the neighbouring quads at both edge midpoints).
-      const sw = sw1(nA) || sw1(nB) || bridge, z = sw ? SIDEWALK_Z : CURB_Z, slot = sw ? SLOT.SIDEWALK : SLOT.CURB;
+      const sw = sw1(nA) || sw1(nB) || bridge || cause, z = sw ? SIDEWALK_Z : CURB_Z, slot = sw ? SLOT.SIDEWALK : SLOT.CURB;
       const rin = 1 - w, arc = (i: number, r: number, zz: number) => { const th = (Math.PI / 2) * (i / ARC_N); return pt(r * Math.cos(th), r * Math.sin(th), zz); };
       const radial = (i: number): V3 => { const th = (Math.PI / 2) * ((i + 0.5) / ARC_N); return [dS[0] * Math.cos(th) + dT[0] * Math.sin(th), dS[1] * Math.cos(th) + dT[1] * Math.sin(th), 0]; };
       // The strip beside each straight neighbour keeps its own height (sidewalk beside a house, curb beside empty ground or water), so the arc tapers from one to the other:
       // both edge midpoints then match the straight cells next door exactly (tested in ground.test.ts).
-      const zA = strip(nA).z, zB = strip(nB).z, zt = (i: number) => (bridge ? z : zA + (zB - zA) * (i / ARC_N));
+      const zA = strip(nA, edgeA).z, zB = strip(nB, edgeB).z, zt = (i: number) => (bridge ? z : zA + (zB - zA) * (i / ARC_N));
       const pw = w * (PARAPET_W / SIDEWALK_M), rp = 1 - pw;
       for (let i = 0; i < ARC_N; i++) {
         const z0 = zt(i), z1 = zt(i + 1);
@@ -235,8 +280,9 @@ export function groundTemplate(states: States, lines = 0, apron = 0, pier?: Pier
         T.face([arc(i, 1, z0), arc(i + 1, 1, z1), arc(i + 1, rb, z1), arc(i, rb, z0)], slot, UP);
         T.face([arc(i, rb, z0), arc(i + 1, rb, z1), arc(i + 1, rin, z1 - BEVEL_H), arc(i, rin, z0 - BEVEL_H)], slot, [-radial(i)[0], -radial(i)[1], 1]);
         T.face([arc(i, rin, ROAD_Z), arc(i + 1, rin, ROAD_Z), arc(i + 1, rin, z1 - BEVEL_H), arc(i, rin, z0 - BEVEL_H)], slot, neg(radial(i)));
-        if (drops(nA) || drops(nB)) T.face([arc(i, 1, 0), arc(i + 1, 1, 0), arc(i + 1, 1, z1), arc(i, 1, z0)], SLOT.CURB, radial(i));
+        if (!(bank(nA, edgeA) || bank(nB, edgeB)) && (drops(nA) || drops(nB))) T.face([arc(i, 1, 0), arc(i + 1, 1, 0), arc(i + 1, 1, z1), arc(i, 1, z0)], SLOT.CURB, radial(i));
       }
+      if (bank(nA, edgeA) || bank(nB, edgeB)) embank((f, o, zz) => raw((1 + o) * Math.cos((Math.PI / 2) * f), (1 + o) * Math.sin((Math.PI / 2) * f), zz), ARC_N, (f) => zA + (zB - zA) * f, [dS[0] + dT[0], dS[1] + dT[1], 0], Math.PI / 2);
       if (bridge) parapetSweep(T, ARC_N, (i, u, h) => arc(i, rp + u * pw, zt(i) + h * PARAPET_H), (i) => radial(Math.min(i, ARC_N - 1)), pw * QUAD);
       if (bridge) {
         // Arch under a bend or a dead end: one arch over the whole quarter circle (springing at the water at both ends, where the straight arches of the
@@ -262,7 +308,7 @@ export function groundTemplate(states: States, lines = 0, apron = 0, pier?: Pier
     }
     T.face([pt(0, 0, ROAD_Z), pt(1, 0, ROAD_Z), pt(1, 1, ROAD_Z), pt(0, 1, ROAD_Z)], SLOT.ROAD, UP);
     // One strip beside the arm `arm` of this corner. c runs along the wall (0 at the edge midpoint), d across the strip (1 at the wall).
-    const side = (isA: boolean, st: { z: number; slot: number }, n: number, arm: number) => {
+    const side = (isA: boolean, st: { z: number; slot: number }, n: number, arm: number, onCause: boolean) => {
       const at = (c: number, d: number, z: number) => (isA ? pt(d, c, z) : pt(c, d, z));
       const dc = isA ? dT : dS, dd = isA ? dS : dT, d0 = 1 - w, [c0, c1] = (apron >> arm) & 1 ? APRON : [0, 0];
       const flat = (ca: number, cb: number) => {
@@ -280,7 +326,8 @@ export function groundTemplate(states: States, lines = 0, apron = 0, pier?: Pier
         T.tri(at(c0, d0, ROAD_Z), at(c0, d0, st.z), at(c0, 1, st.z), st.slot, dc);
         T.tri(at(c1, d0, ROAD_Z), at(c1, d0, st.z), at(c1, 1, st.z), st.slot, neg(dc));
       }
-      if (drops(n)) T.face(isA ? [pt(1, 0, 0), pt(1, 1, 0), pt(1, 1, st.z), pt(1, 0, st.z)] : [pt(0, 1, 0), pt(1, 1, 0), pt(1, 1, st.z), pt(0, 1, st.z)], SLOT.CURB, dd);
+      if (bank(n, onCause)) embank((f, o, zz) => (isA ? raw(1 + o, f, zz) : raw(f, 1 + o, zz)), 1, () => st.z, dd, 1);
+      else if (drops(n)) T.face(isA ? [pt(1, 0, 0), pt(1, 1, 0), pt(1, 1, st.z), pt(1, 0, st.z)] : [pt(0, 1, 0), pt(1, 1, 0), pt(1, 1, st.z), pt(0, 1, st.z)], SLOT.CURB, dd);
       if (bridge) {
         // Low parapet along the outer edge, and below it the fascia: a stone wall with an arch (crown at c = 0 over the vertex, springing at the water at c = 1).
         const pw = w * (PARAPET_W / SIDEWALK_M);
@@ -311,11 +358,11 @@ export function groundTemplate(states: States, lines = 0, apron = 0, pier?: Pier
         }
       }
     };
-    if (a) side(true, a, nA, k);
-    if (b) side(false, b, nB, (k + 3) % 4);
+    if (a) side(true, a, nA, k, edgeA);
+    if (b) side(false, b, nB, (k + 3) % 4, edgeB);
     if (!a && !b && !isRoad(nD)) {
       // Concave bend: fill the curb corner at the cell centre, its inner corner rounded by a quarter circle.
-      const d = strip(nD), e = 1 - w, rr = rounded ? 0 : CONCAVE_R * w, cc = e + rr;
+      const d = strip(nD, edgeA || edgeB), e = 1 - w, rr = rounded ? 0 : CONCAVE_R * w, cc = e + rr;
       const ring: [number, number][] = [];
       for (let i = 0; i <= ARC_N; i++) { const th = Math.PI + ((Math.PI / 2) * i) / ARC_N; ring.push([cc + rr * Math.cos(th), cc + rr * Math.sin(th)]); }
       const top = (q: [number, number]) => pt(q[0], q[1], d.z), foot = (q: [number, number]) => pt(q[0], q[1], ROAD_Z);
@@ -329,6 +376,23 @@ export function groundTemplate(states: States, lines = 0, apron = 0, pier?: Pier
       T.tri(pt(1, 1, d.z), pt(e, 1, d.z), top(first), d.slot, UP);
       T.face([foot(last), pt(1, e, ROAD_Z), pt(1, e, d.z), top(last)], d.slot, neg(dT));
       T.face([foot(first), pt(e, 1, ROAD_Z), pt(e, 1, d.z), top(first)], d.slot, neg(dS));
+      // Inner corner of a causeway bend: the two embankments (along the arms at the cell centre) meet at a right angle with the sea in the notch. Fill the notch with a quarter-round fillet of
+      // sidewalk and run the embankment round it, so the water edge has no sharp inner corner. (u, t) beyond 1 run on into the sea corner's quadrant.
+      if (nD === 5 && (cause || (s[(k + 1) % 4] === 8 && s[(k + 3) % 4] === 8))) {
+        const r = FILLET_SEA, arcAt = (phi: number, o: number): [number, number] => [1 + r + (r - o) * Math.cos(phi), 1 + r + (r - o) * Math.sin(phi)];
+        const phis = Array.from({ length: ARC_N + 1 }, (_, i) => Math.PI * 1.5 - (Math.PI / 2) * (i / ARC_N));
+        const zt = d.z;
+        for (let i = 0; i < ARC_N; i++) {
+          const a0 = arcAt(phis[i]!, 0), a1 = arcAt(phis[i + 1]!, 0);
+          T.tri(raw(1, 1, zt), raw(a0[0], a0[1], zt), raw(a1[0], a1[1], zt), SLOT.SIDEWALK, UP);
+        }
+        T.tri(raw(1, 1, zt), raw(1 + r, 1, zt), raw(...arcAt(phis[0]!, 0), zt), SLOT.SIDEWALK, UP);
+        T.tri(raw(1, 1, zt), raw(...arcAt(phis[ARC_N]!, 0), zt), raw(1, 1 + r, zt), SLOT.SIDEWALK, UP);
+        const toD = (f: number): V3 => { const phi = Math.PI * 1.5 - (Math.PI / 2) * f; return [-(Math.cos(phi) * dS[0] + Math.sin(phi) * dT[0]), -(Math.cos(phi) * dS[1] + Math.sin(phi) * dT[1]), 0]; };
+        embank((f, o, zz) => raw(1 + o, 1 + f * r, zz), 1, () => zt, dS, r);
+        embank((f, o, zz) => raw(1 + f * r, 1 + o, zz), 1, () => zt, dT, r);
+        embank((f, o, zz) => { const q = arcAt(phis[0]! + (phis[ARC_N]! - phis[0]!) * f, o); return raw(q[0], q[1], zz); }, ARC_N, () => zt, toD(0.5), r * (Math.PI / 2));
+      }
     }
   }
   // Dashed centre line: one dash on the cell's half of each flagged edge (the neighbour draws the other half).
@@ -344,5 +408,6 @@ export function groundTemplate(states: States, lines = 0, apron = 0, pier?: Pier
   const posts = pier && states.includes(7) ? pierLayer(T, states, pier) : undefined;
   const t = T.done();
   if (posts) t.posts = posts;
+  if (foam.length) t.foam = foam;
   return t;
 }

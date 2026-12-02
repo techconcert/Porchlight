@@ -20,6 +20,7 @@ A small, cozy web town-builder. Click or tap to build; Wave Function Collapse-st
 - Roads with cars (drive on the right, stop and yield at intersections, park in marked bays or garages) and pedestrians who walk the sidewalks and cross at zebra crossings.
 - Rivers and lakes, with bridges to cross them.
 - Houses on timber stilts in the turquoise shallows, and piers (Pier tool): plank boardwalks on posts with a rail, for pedestrians. A pier joins a road's sidewalk flush, and a stilt house beside a pier gets a door with a short stair down to it.
+- Roads over the shallows (Road tool): where the seabed is high enough (sandbars, spits) a road becomes a level stone-edged causeway, with sidewalks on both sides, foam along its foot, and cars and pedestrians using it like any street. Deep water stops roads.
 - Trees you can plant, home gardens, and courtyard gardens where buildings enclose open ground.
 - Wildlife: birds, ducks and fish. Residents sometimes step out onto terraces and into gardens.
 - A short day and night cycle.

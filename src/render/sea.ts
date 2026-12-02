@@ -14,7 +14,7 @@ import { bedAt } from '../grid/seabed';
  *  - Sea surface: one big disc at sea level, a shader that reads a per-pixel depth texture baked from the same seabed: turquoise over exactly the buildable shallows (depth up to BUILD_DEPTH),
  *    clear blue beyond, deep blue as the natural limit, the seabed showing through the shallows, a soft foam line at the waterline. Beyond the texture everything is deep; the scene fog turns the far sea
  *    into the horizon, so the disc edge is never seen.
- *  - Post rings (v3 #35): one instanced draw of small soft foam rings at the sea surface, one at every stilt post that stands in the water (`setPosts`), dimmed at night with the rest of the foam.
+ *  - Post rings (v3 #35): one instanced draw of small soft foam rings at the sea surface, one at every stilt or pier post that stands in the water and along the foot of every causeway embankment (`setPosts`), dimmed at night with the rest of the foam.
  * Quality: SEA_TEXTURE is the depth texture edge in pixels (512 desktop; 256 for mobile later).
  */
 export const SEA_TEXTURE = 512;
@@ -119,7 +119,7 @@ export function createSea(scene: Scene, initial: Grid, discRadius: number, bedMa
       }`,
   });
   // Foam rings at the posts: a flat disc whose fragment shader draws a soft ring that breathes slowly, at the sea surface, over the water and under the fog.
-  const RING_MAX = 4096, RING_R = 0.2;
+  const RING_MAX = 8192, RING_R = 0.2;
   const ringUniforms = UniformsUtils.merge([UniformsLib.fog, { uFoam: { value: new Color(1, 1, 1) }, uTime: { value: 0 } }]);
   ringUniforms.uFoam = uniforms.uFoam!; ringUniforms.uTime = uniforms.uTime!;
   const ringGeo = new CircleGeometry(RING_R, 20);

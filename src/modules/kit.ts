@@ -22,6 +22,8 @@ export interface Template {
   /** Footprints of dormers and chimneys on the roofs of a building cell (metres, cell frame), for the overlap tests. */
   /** Posts of a stilt cell: centre (cell units, after the corner rounding) and base height (floors above the cell's floor line). */
   posts?: { x: number; y: number; z: number; top?: number }[];
+  /** Points (cell units) on the waterline of a causeway's embankment: the sea draws a foam ring at each. */
+  foam?: { x: number; y: number }[];
   marks?: { dormers: { x: number; y: number; r: number }[]; chimneys: { x: number; y: number; r: number }[] };
 }
 

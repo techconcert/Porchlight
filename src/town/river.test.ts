@@ -126,12 +126,15 @@ describe('facades and water', () => {
 
 describe('river ground modules', () => {
   it('every one of the every ground corner combination has finite geometry, and water or road gives some', () => {
+    const seen = new Set<number>();
     for (let c = 0; c < GROUND_BASE ** 4; c++) {
-      const canon = pickGround(groundStates(c)).canon;
+      const pick = pickGround(groundStates(c)), canon = pick.canon;
+      if (seen.has(pick.kind)) continue; // (a template depends only on its canonical pattern)
+      seen.add(pick.kind);
       const t = groundTemplate(canon);
       expect(t.pos.length).toBe(t.slot.length * 9);
       expect(t.pos.every(Number.isFinite)).toBe(true);
-      expect(t.slot.length > 0).toBe(canon.some((s) => s === 2 || s === 3 || s === 4)); // (the sea draws nothing in a cell: the terrain mesh is the shore)
+      expect(t.slot.length > 0).toBe(canon.some((s) => s === 2 || s === 3 || s === 4 || s === 8)); // (the sea draws nothing in a cell: the terrain mesh is the shore)
     }
   }, 60000);
   it('water sits below ground level and banks are stone walls from ground down', () => {

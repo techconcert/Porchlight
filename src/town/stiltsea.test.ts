@@ -13,7 +13,7 @@ const nbrsOf = (g: Grid, v: number) => { const o = new Set<number>(); for (const
 const shallowVerts = (g: Grid, occ: Occupancy) => Array.from({ length: g.vertexCount }, (_, v) => v).filter((v) => occ.shallow(v));
 
 describe('houses in the shallows (#35): buildable rules per terrain class', () => {
-  it('a house or shop can stand on land and in the shallows, never in deep water; roads and rivers stay on land', () => {
+  it('a house or shop can stand on land and in the shallows, never in deep water; rivers stay on land (roads reach the shallows only as causeways, causeway.test.ts)', () => {
     const w = createWorld(new Scene(), 1, 10), { grid: g, occ } = w;
     let land = 0, shallow = 0, deep = 0, boundaryShallow = 0;
     for (let v = 0; v < g.vertexCount; v++) {
@@ -23,9 +23,7 @@ describe('houses in the shallows (#35): buildable rules per terrain class', () =
         if (g.boundary[v]) { boundaryShallow++; expect(occ.canAdd(v, 'house')).toBe(false); continue; }
         shallow++;
         expect(occ.canAdd(v, 'house'), `shallow ${v}`).toBe(true);
-        expect(occ.canAdd(v, 'road')).toBe(false);
         expect(occ.canAdd(v, 'river')).toBe(false);
-        expect(occ.addRoad(v)).toBe(false);
         expect(occ.addRiver(v)).toBe(false);
         expect(occ.ground(v)).toBe(SEA);
       }
@@ -75,9 +73,9 @@ describe('houses in the shallows (#35): buildable rules per terrain class', () =
       expect(a.pos.length).toBe(a.slot.length * 9);
       expect(a.pos.every(Number.isFinite)).toBe(true);
       expect(Array.from(a.pos)).toEqual(Array.from(b.pos));
-      expect(a.slot.length > 0).toBe(canon.some((x) => x === 2 || x === 3 || x === 4));
+      expect(a.slot.length > 0).toBe(canon.some((x) => x === 2 || x === 3 || x === 4 || x === 8));
     }
-  });
+  }, 60000);
 });
 
 describe('stilt frame over water (#35)', () => {

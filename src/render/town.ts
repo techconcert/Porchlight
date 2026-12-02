@@ -2,7 +2,7 @@ import { BufferGeometry, Color, DataTexture, Float32BufferAttribute, Group, Near
 import type { Grid } from '../grid/grid';
 import { SEA, type Occupancy } from '../grid/occupancy';
 import { buildingTemplate, groundTemplate, SLOT, type Template } from '../modules/build';
-import type { PierOpts } from '../modules/pier';
+import type { PierOpts, PierStair } from '../modules/pier';
 import { groundCode, pickGround, pickModule, type Pick, type States } from '../modules/select';
 import { ownsOutline, stiltTemplate } from '../modules/stilts';
 import { hash } from '../grid/rng';
@@ -460,10 +460,11 @@ export class Town {
         if (!occ.hasPier(v) || this.grid.vertexQuads[v]![0] !== q) return;
         if (this.vertexNeighbors[v]!.filter((n) => link(v, n)).length <= 1) { ends |= 1 << k; if (hash(v, 61) % 2) endVar |= 1 << k; }
       });
-      let gates = 0; // a stilt house beside a pier corner: its stair comes down there, the rail leaves a gap
-      vid.forEach((v, k) => { if (!occ.hasPier(v)) return; if (occ.stilted(vid[(k + 1) % 4]!, 0)) gates |= 1 << k; if (occ.stilted(vid[(k + 3) % 4]!, 0)) gates |= 1 << (4 + k); });
-      pier = { edges, ends, endVar, seed: hash(q, 5) % 16, lod: tier === 2, gates };
-      pk = `:p${edges}.${ends}.${endVar}.${pier.seed}.${tier === 2 ? 1 : 0}.${gates}`;
+      // The stair of a stilt house door in this cell: the rail leaves a gap exactly there.
+      const stairs: PierStair[] = [], de = this.armOf(this.doors.get(q * this.slots + 2), vid);
+      if (de >= 0) stairs.push({ arm: de, owner: this.occ.stilted(vid[de]!, 0) ? de : (de + 1) % 4 });
+      pier = { edges, ends, endVar, seed: hash(q, 5) % 16, lod: tier === 2, stairs };
+      pk = `:p${edges}.${ends}.${endVar}.${pier.seed}.${tier === 2 ? 1 : 0}.${stairs.map((s) => s.arm * 4 + s.owner).join(',')}`;
     }
     return { key: `g${pick.kind}:${lines}:${apron}${pk}`, make: () => groundTemplate(pick.canon, lines, apron, pier) };
   }
@@ -609,6 +610,17 @@ export class Town {
           const w = [(1 - p.x) * (1 - p.y), p.x * (1 - p.y), p.x * p.y, (1 - p.x) * p.y];
           out.push({ x: w.reduce((a, c, k) => a + c * gp[s.vid[k]! * 2]!, 0), z: -w.reduce((a, c, k) => a + c * gp[s.vid[k]! * 2 + 1]!, 0) });
         }
+      }
+    }
+    // Foam along the embankment of every causeway cell (the ground template's waterline points).
+    for (let q = 0; q < this.grid.quadCount; q++) {
+      if (![0, 1, 2, 3].some((k) => this.occ.isCauseway(this.grid.quads[q * 4 + k]!))) continue;
+      const st = this.states(q, 0), pick = pickGround(st), vid = [0, 1, 2, 3].map((k) => this.grid.quads[q * 4 + pick.perm[k]!]!), g = this.groundSpec(q, pick, vid, 0);
+      let tpl = this.cache.get(g.key);
+      if (!tpl) { tpl = g.make(); this.cache.set(g.key, tpl); }
+      for (const p of tpl.foam ?? []) {
+        const w = [(1 - p.x) * (1 - p.y), p.x * (1 - p.y), p.x * p.y, (1 - p.x) * p.y];
+        out.push({ x: w.reduce((a, c, k) => a + c * gp[vid[k]! * 2]!, 0), z: -w.reduce((a, c, k) => a + c * gp[vid[k]! * 2 + 1]!, 0) });
       }
     }
     return out;
