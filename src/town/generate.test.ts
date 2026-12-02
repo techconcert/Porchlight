@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { buildGrid, vertexNeighbors } from '../grid/grid';
 import { Occupancy } from '../grid/occupancy';
-import { GRID_RADIUS, GRID_SEED, LATTICE_EDGE, MAX_FLOORS, RELAX_ITERATIONS } from '../config';
+import { GRID_RADIUS, GRID_SEED, LATTICE_EDGE, MAX_FLOORS, RELAX_ITERATIONS, ROAD_STEP, WATERFALL_DROP } from '../config';
+import { makeTerrain } from '../grid/terrain';
+import { fallCode } from '../render/falls';
 import { deriveBuildings } from './buildings';
 import { COVER_MAX, COVER_MIN, RIVER_MAX, clearGenerated, coverage, generateTown } from './generate';
 import { stairLands } from './stairs';
@@ -211,6 +213,98 @@ describe('world generator (#31)', () => {
       clearGenerated(g, o); generateTown(g, o, nb, 21);
       expect(Array.from({ length: g.vertexCount }, (_, v) => `${o.floors(v)}${o.hasRoad(v) ? 'r' : ''}${o.hasPier(v) ? 'p' : ''}`).join(',')).toBe(a);
       expect(snapMine()).toBe(before);
+    });
+  });
+
+  describe('on terrain (#58): levels, downhill rivers, waterfalls', { timeout: 120000 }, () => {
+    const SEEDS = Array.from({ length: 20 }, (_, i) => i + 1);
+    const hill = (seed: number, player = false) => {
+      const g = buildGrid({ radius: GRID_RADIUS, seed, edge: LATTICE_EDGE, relaxIterations: RELAX_ITERATIONS }), nb = vertexNeighbors(g), levels = makeTerrain(g, seed), o = new Occupancy(g, MAX_FLOORS, levels);
+      let mine: number[] = [];
+      if (player) { // a player's house, road and river tile near the middle, wherever the rules allow
+        const mid = Array.from({ length: g.vertexCount }, (_, v) => v).filter((v) => o.buildable(v)).sort((a, b) => Math.hypot(g.positions[a * 2]!, g.positions[a * 2 + 1]!) - Math.hypot(g.positions[b * 2]!, g.positions[b * 2 + 1]!));
+        const h = mid.find((v) => o.canAdd(v, 'house'))!; o.addHouse(h);
+        const r = mid.find((v) => v !== h && !nb[h]!.includes(v) && o.canAdd(v, 'road'))!; o.addRoad(r);
+        const w = mid.find((v) => ![h, r, ...nb[h]!, ...nb[r]!].includes(v) && o.canAdd(v, 'river'))!; o.addRiver(w);
+        mine = [h, r, w];
+      }
+      const before = Array.from({ length: g.vertexCount }, (_, v) => o.level(v)), t0 = performance.now();
+      generateTown(g, o, nb, seed + 10);
+      return { g, nb, o, levels, before, mine, ms: performance.now() - t0, seed };
+    };
+    const worlds = SEEDS.map((s) => hill(s));
+    type W = (typeof worlds)[number];
+    const landOf = (w: W) => Array.from({ length: w.g.vertexCount }, (_, v) => v).filter((v) => w.g.terrain[v] === 0 && !w.g.boundary[v]);
+    const edges = (w: W) => { const out: [number, number][] = []; for (let v = 0; v < w.g.vertexCount; v++) for (const n of w.nb[v]!) if (n > v) out.push([v, n]); return out; };
+
+    it('lands coverage between 0.85 and 0.90 and rivers over 5% to 6% of the land, quickly, on every seed', () => {
+      for (const w of worlds) {
+        const c = coverage(w.g, w.o, w.nb, w.seed + 10), share = landOf(w).filter((v) => w.o.hasRiver(v)).length / landOf(w).length;
+        expect(c, `seed ${w.seed}`).toBeGreaterThanOrEqual(COVER_MIN);
+        expect(c, `seed ${w.seed}`).toBeLessThanOrEqual(COVER_MAX);
+        expect(share, `seed ${w.seed}`).toBeGreaterThanOrEqual(0.05);
+        expect(share, `seed ${w.seed}`).toBeLessThanOrEqual(RIVER_MAX);
+        expect(w.ms, `seed ${w.seed}`).toBeLessThan(2000);
+      }
+    });
+
+    it('never edits the levels (every vertex ends at the level the terrain gave it, coast included)', () => {
+      for (const w of worlds) expect(Array.from({ length: w.g.vertexCount }, (_, v) => w.o.level(v)), `seed ${w.seed}`).toEqual(w.before);
+    });
+
+    it('every river is non-increasing from its spring to a mouth on the coast: each river cell is reached upstream from a mouth without ever going down', () => {
+      for (const w of worlds) {
+        const rivers = landOf(w).filter((v) => w.o.hasRiver(v)), reached = new Set<number>(), stack: number[] = [];
+        for (const v of rivers) if (w.nb[v]!.some((n) => w.g.terrain[n] !== 0)) { reached.add(v); stack.push(v); }
+        expect(stack.length, `seed ${w.seed} has a mouth`).toBeGreaterThan(0);
+        while (stack.length) { const v = stack.pop()!; for (const n of w.nb[v]!) if (w.o.hasRiver(n) && !reached.has(n) && w.o.level(n) >= w.o.level(v)) { reached.add(n); stack.push(n); } }
+        expect(rivers.filter((v) => !reached.has(v)), `seed ${w.seed}`).toEqual([]);
+      }
+    });
+
+    it('breaks no level rule: R1 (neighbours within one level unless both free or both river) and R3 (house corners of a quad on one level)', () => {
+      for (const w of worlds) {
+        const { g, o } = w, free = (v: number) => o.floors(v) === 0 && !o.hasRoad(v) && !o.hasRiver(v) && !o.hasPier(v);
+        for (const [a, b] of edges(w)) if (Math.abs(o.level(a) - o.level(b)) > 1) expect((free(a) && free(b)) || (o.hasRiver(a) && o.hasRiver(b)), `seed ${w.seed} R1 ${a}-${b}`).toBe(true);
+        for (let q = 0; q < g.quadCount; q++) {
+          const hs = [0, 1, 2, 3].map((k) => g.quads[q * 4 + k]!).filter((v) => o.floors(v) > 0);
+          for (const v of hs) expect(o.level(v), `seed ${w.seed} R3 quad ${q}`).toBe(o.level(hs[0]!));
+        }
+        for (const [a, b] of edges(w)) if (o.hasRoad(a) && o.hasRoad(b) && g.terrain[a] === 0 && g.terrain[b] === 0) expect(Math.abs(o.level(a) - o.level(b)), `seed ${w.seed} road ${a}-${b}`).toBeLessThanOrEqual(ROAD_STEP);
+      }
+    });
+
+    it('lays roads as one network, and gives every building beside a street a door', () => {
+      for (const w of worlds) {
+        const roads = Array.from({ length: w.g.vertexCount }, (_, v) => v).filter((v) => w.o.hasRoad(v) && w.g.terrain[v] === 0), seen = new Set<number>([roads[0]!]), stack = [roads[0]!];
+        while (stack.length) for (const n of w.nb[stack.pop()!]!) if (w.o.hasRoad(n) && w.g.terrain[n] === 0 && !seen.has(n)) { seen.add(n); stack.push(n); }
+        expect(seen.size, `seed ${w.seed} one network`).toBe(roads.length);
+        const { buildings } = deriveBuildings(w.g, w.o, w.nb);
+        for (const b of buildings) if (b.vertices.some((v) => w.o.isGenerated(v) && w.nb[v]!.some((n) => w.o.isLandRoad(n)))) expect(b.door, `seed ${w.seed} building ${b.id}`).not.toBeNull();
+      }
+    });
+
+    it('some rivers cross a cliff: every drop of WATERFALL_DROP on a river is an eligible waterfall, and at least 8 of 20 seeds have one', () => {
+      let seedsWith = 0, total = 0;
+      for (const w of worlds) {
+        let n = 0;
+        for (const [a, b] of edges(w)) if (w.o.hasRiver(a) && w.o.hasRiver(b) && Math.abs(w.o.level(a) - w.o.level(b)) >= WATERFALL_DROP) { expect(fallCode(w.g, w.o, a, b), `seed ${w.seed} ${a}-${b}`).toBeGreaterThan(0); n++; }
+        if (n) seedsWith++;
+        total += n;
+      }
+      expect(seedsWith).toBeGreaterThanOrEqual(8);
+      expect(total).toBeGreaterThanOrEqual(12);
+    });
+
+    it('is deterministic per seed, and leaves a player\'s house, road and river tile as they are', () => {
+      const a = hill(3, true), b = hill(3, true);
+      const key = (w: W) => Array.from({ length: w.g.vertexCount }, (_, v) => `${w.o.level(v)}${w.o.floors(v)}${w.o.hasRoad(v) ? 'r' : ''}${w.o.hasRiver(v) ? 'w' : ''}${w.o.hasPier(v) ? 'p' : ''}`).join(',');
+      expect(key(a)).toBe(key(b));
+      for (const v of a.mine) expect(a.o.isGenerated(v)).toBe(false);
+      expect(a.o.floors(a.mine[0]!)).toBe(1);
+      expect(a.o.hasRoad(a.mine[1]!)).toBe(true);
+      expect(a.o.hasRiver(a.mine[2]!)).toBe(true);
+      expect(Array.from(a.levels)).toEqual(Array.from(makeTerrain(a.g, 3)));
     });
   });
 });

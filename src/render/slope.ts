@@ -106,6 +106,8 @@ export const FOUND_ROW = 0.12, FOUND_SINK = 0.02, FOUND_SLACK = 0.025, CLEAR = 0
 /** Height of the sidewalk top over the ground (the road template's SIDEWALK_Z): a window facing a road must clear it too. */
 const WALK_Z = 0.07;
 /** Stations along an arm from the cell centre (metres) that an opening, its frame, shutters and stoop cover: window (up to 0.38 wide plus shutters), door (0.33 plus stoop), garage (0.55). */
+/** Offsets along a wall (metres from its middle) sampled for the lowest ground under it. */
+const ALONG = [-QUAD / 2, -QUAD / 4, 0, 0.06, QUAD / 4, QUAD / 2] as const;
 const WIN_A = [0.2, 0.3, QUAD / 4, 0.65, 0.75] as const, DOOR_A = [0.29, 0.38, QUAD / 4, 0.57, 0.66] as const, GARAGE_A = [0.19, 0.3, QUAD / 4, 0.65, 0.76] as const;
 
 export interface Footing {
@@ -137,7 +139,8 @@ export function footing(hq: readonly number[], f: Frame, baseY: number, st: read
       const X = CELL_C[0] + (ux * s + nx * o) / QUAD, Y = CELL_C[1] + (uy * s + ny * o) / QUAD;
       return latticeField(hq[0]!, hq[1]!, hq[2]!, hq[3]!, f.x0 + f.ax * X + f.ay * Y, f.y0 + f.bx * X + f.by * Y);
     };
-    for (const x of [0, ...WIN_A, QUAD / 2]) low = Math.min(low, at(x, 0), at(x, 0.06)); // (the stones stand 4 cm out from the wall plane, on a slope that is lower)
+    // (the stones stand 4 cm out from the wall plane, on a slope that is lower; and the wall runs the whole side of the cell, where a ground that falls along the wall is lowest at its ends, not at the middle)
+    for (const x of [0, ...WIN_A, QUAD / 2]) for (const o of ALONG) low = Math.min(low, at(x, o));
     if ((none >> i) & 1) continue;
     let hi = -Infinity;
     for (const s of i === door ? DOOR_A : i === garage ? GARAGE_A : WIN_A) for (const o of [0, 0.09]) hi = Math.max(hi, at(s, o));

@@ -36,13 +36,20 @@ function cells(w: World): Cell[] {
   return out;
 }
 
-describe('buildings on levels (5 generated towns)', () => {
-  const worlds = SEEDS.map(town), all = worlds.map((w) => ({ w, cs: cells(w), at: makeSurfaceSampler(w.grid, (v) => w.occ.groundY(v)) }));
+describe('buildings on levels (5 generated towns)', { timeout: 300000 }, () => {
+  /** One town at a time (its meshes and the geometry of every cell are dropped before the next is built, so five dense towns never sit in memory together). */
+  function* each(withCells = true) {
+    for (const seed of SEEDS) {
+      const w = town(seed);
+      yield { w, cs: withCells ? cells(w) : [], at: makeSurfaceSampler(w.grid, (v) => w.occ.groundY(v)) };
+      w.dispose();
+    }
+  }
 
   it('has houses on every level 1..5, and many on slopes', () => {
     const byLevel = [0, 0, 0, 0, 0, 0];
     let sloped = 0;
-    for (const { w, cs } of all) for (const c of cs) {
+    for (const { w, cs } of each()) for (const c of cs) {
       byLevel[c.level]!++;
       if (![0, 1, 2, 3].every((k) => w.occ.groundY(w.grid.quads[c.q * 4 + k]!) === c.baseY)) sloped++;
     }
@@ -52,7 +59,7 @@ describe('buildings on levels (5 generated towns)', () => {
 
   it('no gap between the wall base and the ground: every bottom of a wall face (nothing lower within 20 cm (a stone course is up to 26 cm long)) that starts at the floor line reaches the ground', () => {
     let bottoms = 0, onGround = 0;
-    for (const { w, cs, at } of all) for (const c of cs) {
+    for (const { w, cs, at } of each()) for (const c of cs) {
       const { grid, occ } = w, vs = [0, 1, 2, 3].map((k) => grid.quads[c.q * 4 + k]!);
       if (vs.every((v) => occ.groundY(v) === c.baseY) || vs.some((v) => occ.hasRiver(v))) continue; // (level ground keeps its flat wall base; a wall facing a river stands on the river's own bank, v4 #57)
       const doors = w.data.buildings.flatMap((b) => [b.door, b.garage]).filter((d) => d && d.q === c.q) as { x: number; y: number }[];
@@ -86,7 +93,7 @@ describe('buildings on levels (5 generated towns)', () => {
 
   it('no window glass sits below the ground, and no door or garage opening starts under it', () => {
     let panes = 0, raised = 0, openings = 0;
-    for (const { w, cs, at } of all) {
+    for (const { w, cs, at } of each()) {
       const T = w.town as unknown as Priv, { grid, occ } = w;
       for (const c of cs) {
         const { pos, lit } = c.geo;
@@ -121,7 +128,7 @@ describe('buildings on levels (5 generated towns)', () => {
 
   it('door rule: never toward a road above the house; garage rule: only toward a street on the house level', () => {
     let below = 0, flush = 0, garages = 0;
-    for (const { w } of all) for (const b of w.data.buildings) {
+    for (const { w } of each(false)) for (const b of w.data.buildings) {
       const lv = (v: number) => w.occ.level(v);
       if (b.door && b.door.level !== 1) {
         expect(lv(b.door.n), `door of ${b.id}`).toBeLessThanOrEqual(lv(b.door.v));
@@ -140,7 +147,7 @@ describe('buildings on levels (5 generated towns)', () => {
 
   it('a door above a lower street gets the taller stoop (more treads), a flush door the plain one', () => {
     let tall = 0;
-    for (const { w, cs } of all) {
+    for (const { w, cs } of each()) {
       const T = w.town as unknown as Priv, { grid, occ } = w;
       for (const c of cs) {
         const vs = [0, 1, 2, 3].map((k) => grid.quads[c.q * 4 + k]!);

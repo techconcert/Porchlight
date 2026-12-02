@@ -225,7 +225,7 @@ export class Occupancy {
     return this.river_[v] === 1 && this.coastal_[v] === 1;
   }
   /** May a river be added at v: land that is not on the coast, or a river mouth. */
-  private riverSite(v: number): boolean {
+  riverSite(v: number): boolean {
     return this.buildable(v) && (!this.coastal_[v] || this.mouthSea(v) >= 0);
   }
   /** Is v a pier vertex? */
@@ -382,6 +382,18 @@ export class Occupancy {
     if (!this.riverSite(v) || this.floors_[v]! > 0 || this.river_[v] || this.pier_[v] || !this.levelOkWith(v, this.river_)) return false;
     this.river_[v] = 1;
     this.mark(v);
+    return true;
+  }
+
+  /**
+   * Water on a whole run of vertices at once, or on none: R1 holds for the run as a whole (river-river pairs are exempt), which one-by-one `addRiver` cannot say for a run that steps down a cliff
+   * (each end alone sits beside a free vertex three levels away). Same site rules as `addRiver` for every vertex.
+   */
+  addRivers(vs: readonly number[]): boolean {
+    if (vs.some((v) => !this.riverSite(v) || this.floors_[v]! > 0 || this.river_[v] || this.pier_[v])) return false;
+    for (const v of vs) this.river_[v] = 1;
+    if (!vs.every((v) => this.levelsOk(v))) { for (const v of vs) this.river_[v] = 0; return false; }
+    for (const v of vs) this.mark(v);
     return true;
   }
 

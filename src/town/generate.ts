@@ -1,4 +1,5 @@
-import { LAND, SHALLOW, type Grid } from '../grid/grid';
+import { ROAD_STEP, WATERFALL_DROP } from '../config';
+import { LAND, SHALLOW, edgeQuads, type Grid } from '../grid/grid';
 import type { Occupancy } from '../grid/occupancy';
 import { hash, makeRng } from '../grid/rng';
 import { deriveBuildings } from './buildings';
@@ -11,6 +12,8 @@ export const COVER_MIN = 0.85, COVER_MAX = 0.9, COVER_AIM = 0.875;
 export const RIVER_MIN = 0.05, RIVER_MAX = 0.06;
 /** Share of the tree-cluster spots (and their neighbours) kept clear of the town, so the rivers take their share from buildings and not from trees. 0.3 gives about 2300 trees over 20 seeds (2060 with no rivers); more trees need a bigger far-view triangle budget (perf.test.ts). */
 const GROVE_SHARE = 0.3, MIN_RIVER = 8, PARK_R = 4.2, PIER_CHAINS = [3, 5];
+/** Rivers that try to cross a cliff of WATERFALL_DROP levels or more (a waterfall, if the terrain has one where a river fits), and the share of the levels counted as high ground for springs. */
+const FALL_RIVERS = 2, SPRING_TOP = 0.15, FALL_REACH = 5;
 
 /** Land vertices the coverage is measured over: land, not the outer boundary. */
 const landCount = (grid: Grid) => { let n = 0; for (let v = 0; v < grid.vertexCount; v++) if (grid.terrain[v] === LAND && !grid.boundary[v]) n++; return n; };
@@ -62,50 +65,100 @@ export function generateTown(grid: Grid, occ: Occupancy, nbrs: number[][], seed:
   const riverCount = () => { let n = 0; for (let v = 0; v < V; v++) if (grid.terrain[v] === LAND && !grid.boundary[v] && occ.hasRiver(v)) n++; return n; };
   const aim = Math.ceil(RIVER_MIN * landCount(grid)), cap = Math.floor(RIVER_MAX * landCount(grid)), angle = (v: number) => Math.atan2(P[v * 2 + 1]!, P[v * 2]!);
   const wet = (v: number) => nbrs[v]!.some((n) => occ.hasRiver(n)); // beside a river (a player's, or one laid so far): keep a gap, so rivers never merge into a blob
-  for (let have = riverCount(), tries = 0; have < aim && tries < 16; tries++) {
+  // Water runs downhill: from the mouth inland the level never drops (the drainage of makeTerrain guarantees such a route from every vertex), and a run is laid whole (`addRivers`: river-river steps are exempt from R1).
+  const lvl = (v: number) => occ.level(v);
+  const landLevels = Array.from({ length: V }, (_, v) => v).filter((v) => occ.buildable(v) && inland(v)).map(lvl).sort((x, y) => x - y);
+  const high = landLevels[Math.floor((1 - SPRING_TOP) * landLevels.length)] ?? 1; // springs are on the top 15% of the land
+  const bigs = (u: number, p: number) => nbrs[u]!.filter((n) => n !== p && Math.abs(lvl(n) - lvl(u)) > 1 && !occ.hasRiver(n)).length; // land 2+ levels off that is not water: a river cell has none (a cliff cell is chosen below)
+  /** Entry cost of a river cell u from p: free inland land (or a mouth, `ends`), level not falling inland-ward (`up`) or not rising (`!up`), no cliff beside it. */
+  const riverCost = (up: boolean, blocked: ReadonlySet<number>, ends: ReadonlySet<number> = none) => (p: number, u: number) =>
+    (ends.has(u) || (occ.riverSite(u) && free(u) && inland(u) && !wet(u))) && !blocked.has(u) && (up ? lvl(u) >= lvl(p) : lvl(u) <= lvl(p)) && bigs(u, p) === 0 ? 1 + 2.5 * noise(u, 1) : Infinity;
+  const none: ReadonlySet<number> = new Set();
+  // Cliff edges where a river fits: hi and lo free with no other cliff beside them, 3+ levels apart, every corner of both quads free land (render/falls.ts fallCode), so the fall is eligible.
+  const falls: [number, number][] = [];
+  for (let hi = 0; hi < V; hi++) for (const lo of nbrs[hi]!) {
+    if (lvl(hi) - lvl(lo) < WATERFALL_DROP || !free(hi) || !free(lo) || !inland(hi) || !inland(lo) || !occ.riverSite(hi) || !occ.riverSite(lo) || bigs(hi, lo) > 0 || bigs(lo, hi) > 0) continue;
+    if (edgeQuads(grid, hi, lo).every((q) => [0, 1, 2, 3].every((k) => { const c = grid.quads[q * 4 + k]!; return grid.terrain[c] === LAND && free(c); }))) falls.push([hi, lo]);
+  }
+  const keep = new Set<number>(); // corners of the fall quads: no road or house there afterwards, so the fall stays eligible
+  /** Lay a route (mouth first) whole or not at all; `fall` is the cliff edge [hi, lo] it must contain. */
+  const lay1 = (route: number[], fall?: [number, number]): boolean => {
+    route = route.slice(0, Math.max(0, cap - riverCount()));
+    if (route.length < MIN_RIVER || (fall && !route.includes(fall[0])) || !occ.addRivers(route)) return false;
+    for (const v of route) water.add(v);
+    mouths.add(route[0]!);
+    tried.add(route[0]!);
+    if (fall) for (const q of edgeQuads(grid, fall[0], fall[1])) for (let k = 0; k < 4; k++) keep.add(grid.quads[q * 4 + k]!);
+    return true;
+  };
+  const dist2 = (v: number, x: number, y: number) => Math.hypot(P[v * 2]! - x, P[v * 2 + 1]! - y);
+  let wantFalls = FALL_RIVERS;
+  for (let have = riverCount(), tries = 0; have < aim && tries < 16; tries++, have = riverCount()) {
     const used = [...tried];
     const cands = Array.from({ length: V }, (_, v) => v).filter((v) => free(v) && occ.canAdd(v, 'river') && occ.mouthSea(v) >= 0 && !wet(v) && !tried.has(v));
     const gap = (v: number) => Math.min(Math.PI, ...used.map((m) => { const d = Math.abs(angle(v) - angle(m)); return Math.min(d, Math.PI * 2 - d); }));
-    const mouth = cands.sort((a, b) => gap(b) - gap(a) + (noise(a, 8) - noise(b, 8)) * 0.6)[0];
+    const mouth = cands.slice().sort((p, q) => gap(q) - gap(p) + (noise(p, 8) - noise(q, 8)) * 0.6)[0];
     if (mouth === undefined) break;
+    const a = angle(mouth) + (rng() - 0.5) * 1.6, r = 0.3 * rng() * R, sx = Math.cos(a) * r, sy = Math.sin(a) * r;
+    if (wantFalls > 0) {
+      // The first rivers cross a cliff, if the terrain has one where a river fits: the open cliff edge nearest to the random point; downstream from its foot the cheapest way to any mouth, upstream from its top on towards high ground.
+      const cm = new Set(cands);
+      let done = false;
+      for (const fall of falls.filter(([hi, lo]) => !wet(hi) && !wet(lo)).sort((p, q) => dist2(p[0], sx, sy) - dist2(q[0], sx, sy)).slice(0, 8)) {
+        falls.splice(falls.indexOf(fall), 1);
+        const [hi, lo] = fall, down = path(nbrs, lo, (u) => cm.has(u), riverCost(false, none, cm));
+        if (!down.length) continue;
+        const blocked = new Set([...down, ...down.flatMap((u) => nbrs[u]!)]);
+        blocked.delete(hi);
+        const reach = (u: number) => lvl(u) >= lvl(hi) && dist2(u, P[hi * 2]!, P[hi * 2 + 1]!) >= FALL_REACH; // upstream of the fall: the cheapest way on to ground at the cliff's level, a few cells away
+        const rest = path(nbrs, hi, reach, riverCost(true, blocked)).reverse();
+        if (lay1([...down, ...rest], fall)) { done = true; break; }
+      }
+      wantFalls = done ? wantFalls - 1 : 0;
+      if (done) continue;
+    }
     tried.add(mouth);
-    const a = angle(mouth) + (rng() - 0.5) * 1.6, r = 0.3 * rng() * R;
-    const spring = nearest(Math.cos(a) * r, Math.sin(a) * r, (v) => free(v) && inland(v) && occ.canAdd(v, 'river') && !wet(v));
-    if (spring < 0) continue;
-    const route = path(nbrs, mouth, (u) => u === spring, (u) => (free(u) && inland(u) && occ.canAdd(u, 'river') && !wet(u) ? 1 + 2.5 * noise(u, 1) : Infinity)).reverse();
-    if (route.length < MIN_RIVER) continue;
-    for (const v of route) { if (have >= cap) break; if (occ.addRiver(v)) { water.add(v); have++; } else break; }
-    if (water.has(mouth)) mouths.add(mouth);
+    const spring = nearest(sx, sy, (v) => free(v) && inland(v) && occ.riverSite(v) && !wet(v) && lvl(v) >= high);
+    if (spring >= 0) lay1(path(nbrs, mouth, (u) => u === spring, riverCost(true, none)).reverse());
   }
 
   // Parks: a few open meadows that roads and houses leave alone (cosy, not a solid slab).
-  const reserved = new Set<number>();
+  const reserved = new Set<number>(keep);
   for (let i = 0; i < 3; i++) {
     const a = rng() * Math.PI * 2, r = (0.15 + 0.5 * rng()) * R, c = nearest(Math.cos(a) * r, Math.sin(a) * r, (v) => free(v) && !water.has(v) && inland(v));
     if (c >= 0) for (let v = 0; v < V; v++) if (Math.hypot(P[v * 2]! - P[c * 2]!, P[v * 2 + 1]! - P[c * 2 + 1]!) < PARK_R && !occ.hasRoad(v) && !water.has(v)) reserved.add(v);
   }
 
-  const groves = new Set<number>(); // (given back in the top-up if the town cannot reach the coverage band without them)
+  const groves: number[][] = []; // one entry per grove spot: its vertices (given back a few at a time in the top-up, if the town cannot reach the coverage band without them)
   // Groves: keep a share of the tree-cluster spots (and their neighbours) clear of streets and houses, so the rivers take their share from the town and not from the trees.
-  for (const v of clusterSpots(grid, nbrs, seed).keys()) if (noise(v, 9) < GROVE_SHARE && treeClear(grid, occ, nbrs, v) && !water.has(v)) for (const u of [v, ...nbrs[v]!]) if (!reserved.has(u) && !occ.hasRoad(u)) { reserved.add(u); groves.add(u); }
+  for (const v of clusterSpots(grid, nbrs, seed).keys()) if (noise(v, 9) < GROVE_SHARE && treeClear(grid, occ, nbrs, v) && !water.has(v)) {
+    const g = [v, ...nbrs[v]!].filter((u) => !reserved.has(u) && !occ.hasRoad(u));
+    for (const u of g) reserved.add(u);
+    if (g.length) groves.push(g);
+  }
 
   // 2. Roads.
   const isRoad = (v: number) => occ.hasRoad(v);
-  const roadCost = (u: number) => (isRoad(u) ? 0.15 : reserved.has(u) ? Infinity : water.has(u) ? (mouths.has(u) ? Infinity : 9) : free(u) ? 1 + 0.7 * noise(u, 2) + 0.9 * Math.max(0, nbrs[u]!.filter(isRoad).length - 1) : Infinity); // beside two roads already: a fat blob, not a street
+  const roadCost = (p: number, u: number) => (Math.abs(lvl(u) - lvl(p)) > ROAD_STEP ? Infinity : isRoad(u) ? 0.15 : reserved.has(u) || !occ.canAdd(u, 'road') ? Infinity : water.has(u) ? (mouths.has(u) ? Infinity : 9) : free(u) ? 1 + 0.7 * noise(u, 2) + 0.9 * Math.max(0, nbrs[u]!.filter(isRoad).length - 1) + 0.6 * Math.abs(lvl(u) - lvl(p)) : Infinity); // beside two roads already: a fat blob, not a street
   const hubs: number[] = [];
   const hasNet = () => { for (let v = 0; v < V; v++) if (isRoad(v)) return true; return false; };
   // A street end beside every player building that has none.
   const lonely: number[] = [];
   for (let v = 0; v < V; v++) if (occ.floors(v) > 0 && !occ.isGenerated(v) && !nbrs[v]!.some(isRoad)) lonely.push(v);
   lonely.sort((a, b) => hash(a, seed) - hash(b, seed));
-  for (const v of lonely.slice(0, 3)) { const n = nbrs[v]!.filter((u) => free(u) && !water.has(u)); if (n.length) hubs.push(n[Math.floor(rng() * n.length)]!); }
+  for (const v of lonely.slice(0, 3)) { const n = nbrs[v]!.filter((u) => free(u) && !water.has(u) && !reserved.has(u) && occ.canAdd(u, 'road')); if (n.length) hubs.push(n[Math.floor(rng() * n.length)]!); }
   const count = 8 + Math.floor(rng() * 5);
   for (let i = 0; i < count; i++) {
     const a = rng() * Math.PI * 2, r = (i === 0 ? 0.1 : 0.2 + 0.4 * rng()) * R;
-    const h = nearest(Math.cos(a) * r, Math.sin(a) * r, (v) => free(v) && !water.has(v) && !reserved.has(v) && inland(v));
+    const h = nearest(Math.cos(a) * r, Math.sin(a) * r, (v) => free(v) && !water.has(v) && !reserved.has(v) && inland(v) && occ.canAdd(v, 'road'));
     if (h >= 0 && !hubs.includes(h)) hubs.push(h);
   }
-  const lay = (route: number[]) => { for (const v of route) if (!isRoad(v) && (free(v) || water.has(v))) occ.addRoad(v); };
+  // A route is laid whole or not at all (two route cells that touch without being neighbours on the route can break the level rules once both are roads).
+  const lay = (route: number[]) => {
+    const added: number[] = [];
+    for (const v of route) if (!isRoad(v) && (free(v) || water.has(v))) { if (!occ.addRoad(v)) { for (const u of added) occ.removeTop(u); return false; } added.push(v); }
+    return true;
+  };
   hubs.forEach((h) => {
     if (!hasNet()) { occ.addRoad(h); return; }
     if (isRoad(h)) return;
@@ -117,23 +170,25 @@ export function generateTown(grid: Grid, occ: Occupancy, nbrs: number[][], seed:
   for (const c of coastal.slice(0, 4)) if (!isRoad(c)) lay(path(nbrs, c, isRoad, roadCost));
 
   // Street network: add streets until every land vertex has one within three hops (cheapest path from the vertex farthest from any street, over open meadow).
+  const skip = new Set<number>();
   for (let k = 0; k < 80; k++) {
     const dist = new Int32Array(V).fill(-1), queue: number[] = [];
     for (let v = 0; v < V; v++) if (isRoad(v) && grid.terrain[v] === LAND) { dist[v] = 0; queue.push(v); }
     for (let i = 0; i < queue.length; i++) for (const n of nbrs[queue[i]!]!) if (dist[n]! < 0 && grid.terrain[n] === LAND && !grid.boundary[n]) { dist[n] = dist[queue[i]!]! + 1; queue.push(n); }
-    const far = queue.filter((v) => dist[v]! > 3 && free(v) && !water.has(v) && !reserved.has(v) && inland(v)).sort((a, b) => dist[b]! - dist[a]! || hash(a, seed) - hash(b, seed));
-    const route = far.length ? path(nbrs, far[0]!, isRoad, roadCost) : [];
-    if (!route.length) break;
-    lay(route);
+    const far = queue.filter((v) => dist[v]! > 3 && !skip.has(v) && free(v) && !water.has(v) && !reserved.has(v) && inland(v)).sort((a, b) => dist[b]! - dist[a]! || hash(a, seed) - hash(b, seed));
+    if (!far.length) break;
+    const route = path(nbrs, far[0]!, isRoad, roadCost);
+    if (!route.length || !lay(route)) skip.add(far[0]!);
   }
 
   // 3. Blocks: beside the streets, then a row behind.
   const shops = new Set<number>(), placed: number[] = [];
   const landRoadNext = (v: number) => nbrs[v]!.some((n) => occ.isLandRoad(n));
-  const fits = (v: number) => free(v) && !water.has(v) && !reserved.has(v);
+  const served = (v: number) => nbrs[v]!.some((n) => occ.isLandRoad(n) && lvl(n) <= lvl(v)); // a door needs a street on its level or below (no door toward a road above the house)
+  const fits = (v: number) => free(v) && !water.has(v) && !reserved.has(v) && occ.canAdd(v, 'house') && (!landRoadNext(v) || served(v));
   const order = Array.from({ length: V }, (_, v) => v).sort((a, b) => hash(a, seed + 3) - hash(b, seed + 3));
   const build = (v: number) => {
-    const r = radius(v), shop = landRoadNext(v) && r < 0.5 && noise(v, 4) < 0.32;
+    const r = radius(v), shop = served(v) && r < 0.5 && noise(v, 4) < 0.32;
     const floors = 1 + Math.floor(noise(v, 5) * 2.4) + (r < 0.3 ? 1 : 0);
     for (let i = 0; i < floors; i++) occ.addHouse(v, shop && i === 0);
     if (shop) shops.add(v);
@@ -154,7 +209,13 @@ export function generateTown(grid: Grid, occ: Occupancy, nbrs: number[][], seed:
     const need = Math.max(3, Math.ceil((COVER_AIM - cover()) * N * 0.4));
     const spots = order.filter(fits).sort((a, b) => Number(landRoadNext(b)) - Number(landRoadNext(a)));
     for (const v of spots.slice(0, need)) build(v);
-    if (!spots.length) { if (!groves.size) break; for (const g of groves) reserved.delete(g); groves.clear(); }
+    // Where the level rules keep houses out (a house on another level shares the quad: R3), a street fills the gap: spurs off the network, thin, along the contours.
+    const spurs = spots.length >= need ? [] : order.filter((v) => !fits(v) && free(v) && !water.has(v) && !reserved.has(v) && occ.canAdd(v, 'road') && nbrs[v]!.some(occ.isLandRoad.bind(occ)) && nbrs[v]!.filter(isRoad).length <= 1 && nbrs[v]!.every((n) => occ.floors(n) === 0 || lvl(n) >= lvl(v)));
+    for (const v of spurs.slice(0, need - spots.length)) if (nbrs[v]!.filter(isRoad).length <= 1) occ.addRoad(v); // (a street never lies above a house: no door could face it)
+    if (!spots.length && !spurs.length) { // out of room: give back just enough groves for this round
+      if (!groves.length) break;
+      for (let n = 0; n < need && groves.length; ) { const g = groves.pop()!; for (const u of g) reserved.delete(u); n += g.length; }
+    }
   }
   for (let it = 0; it < 8 && cover() > COVER_MAX; it++) {
     const drop = Math.max(1, Math.ceil((cover() - COVER_AIM) * N * 0.5));
@@ -196,8 +257,8 @@ export function clearGenerated(grid: Grid, occ: Occupancy): void {
   for (let v = 0; v < grid.vertexCount; v++) if (occ.isGenerated(v)) while (occ.removeTop(v));
 }
 
-/** Cheapest path (vertex list, from `from` to the first vertex that satisfies `goal`) with a per-vertex entry cost (Infinity blocks). Array-scan Dijkstra: the grid is small. */
-function path(nbrs: number[][], from: number, goal: (v: number) => boolean, cost: (v: number) => number): number[] {
+/** Cheapest path (vertex list, from `from` to the first vertex that satisfies `goal`) with an entry cost per edge, `cost(from, to)` (Infinity blocks). Array-scan Dijkstra: the grid is small. */
+function path(nbrs: number[][], from: number, goal: (v: number) => boolean, cost: (from: number, to: number) => number): number[] {
   const dist = new Map<number, number>([[from, 0]]), prev = new Map<number, number>(), done = new Set<number>();
   for (;;) {
     let u = -1, best = Infinity;
@@ -206,7 +267,7 @@ function path(nbrs: number[][], from: number, goal: (v: number) => boolean, cost
     if (u !== from && goal(u)) { const out = [u]; while (out[out.length - 1] !== from) out.push(prev.get(out[out.length - 1]!)!); return out; }
     done.add(u);
     for (const n of nbrs[u]!) {
-      const c = cost(n);
+      const c = cost(u, n);
       if (done.has(n) || !(c < Infinity)) continue;
       if (best + c < (dist.get(n) ?? Infinity)) { dist.set(n, best + c); prev.set(n, u); }
     }
