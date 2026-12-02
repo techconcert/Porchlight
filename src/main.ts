@@ -13,6 +13,7 @@ import { Clock } from './sim/clock';
 import { createCars, createPeds } from './render/figures';
 import { createProps } from './render/props';
 import { createWildlife } from './render/wildlife';
+import { createOpenSea } from './render/opensea';
 import { buildHabitat } from './town/wildlife';
 import { canPlant, placeProps, prunePlanted } from './town/props';
 import { buildSpots, gardenRoute } from './town/outdoors';
@@ -24,6 +25,9 @@ const firstGrid = buildGrid({ radius: GRID_RADIUS, seed: GRID_SEED, edge: LATTIC
 const view = createScene(document.body, firstGrid);
 let w = createWorld(view.scene, GRID_SEED, START_HOUR, firstGrid, (q, on) => view.setHole(q, on));
 const clock = new Clock();
+/** Distant islets, the lighthouse and the boats (render/opensea.ts), seeded by the map seed; rebuilt on Reset map. */
+const openSea = createOpenSea(view.scene);
+openSea.set(w.seed, w.grid, view.controls.maxDistance);
 /** Height of the walls' tops under a ground point (bilinear over the quad), for the camera target (see scene.ts `follow`). */
 view.follow.surface = (x, z) => {
   const q = locateQuad(w.grid, x, -z);
@@ -69,6 +73,7 @@ function resetMap(seed?: number) {
   w.dispose();
   w = createWorld(view.scene, typeof seed === 'number' ? seed : 1 + Math.floor(Math.random() * 0x7fffffff), START_HOUR, undefined, (q, on) => view.setHole(q, on));
   view.setGrid(w.grid);
+  openSea.set(w.seed, w.grid, view.controls.maxDistance);
   nbrs = vertexNeighbors(w.grid);
   nextTree = 0;
   colours.reset();
@@ -196,6 +201,8 @@ view.renderer.setAnimationLoop((now) => {
   w.town.setWater(light.water);
   props.setWater(light.water, now / 1000);
   view.sea.update(light.water, now / 1000);
+  openSea.update(now / 1000);
+  openSea.setLight(light);
   refreshClock();
   view.controls.update();
   view.followCamera();
@@ -233,7 +240,7 @@ const project = (v: number, y = 0): [number, number] => {
 };
 
 if (import.meta.env.DEV) {
-  const handle = { colours, config, wild, ray, V3: Vector3, figures, carMeshes, props, debug, view, toolbar, renderer: view.renderer, project, pick, resetMap, generate, edit: (v: number, mode: 'add' | 'remove', fn: () => boolean) => w.town.edit(v, mode, fn, performance.now()), clock };
+  const handle = { openSea, colours, config, wild, ray, V3: Vector3, figures, carMeshes, props, debug, view, toolbar, renderer: view.renderer, project, pick, resetMap, generate, edit: (v: number, mode: 'add' | 'remove', fn: () => boolean) => w.town.edit(v, mode, fn, performance.now()), clock };
   for (const k of ['grid', 'occ', 'town', 'data', 'peds', 'traffic', 'planted', 'wildlife'] as const) Object.defineProperty(handle, k, { get: () => w[k], enumerable: true });
   Object.assign(window, { porchlight: handle });
 }
