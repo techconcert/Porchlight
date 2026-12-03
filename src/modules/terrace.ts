@@ -9,7 +9,7 @@ import type { States } from './select';
  * faces open space, and about one small prop per deck quadrant. The tall wall stands out of the deck; nothing slopes up into it.
  * Authored per roof corner (a quadrant of the cell), in metres, like the other parts.
  */
-const FLAGS = 4; // flagstones per quadrant side
+const FLAGS = 5; // flagstones per quadrant side
 const GAP = 0.012; // mortar joint, in s/t units
 const WALL_FOOT = 0.06;
 const COPE_W = TERRACE_COPE_H * 1.2;
@@ -39,16 +39,24 @@ export function terraceCorner(K: Kit, S: RoofSurf, c: States, k: number, terr: n
     const z = lod ? -0.012 : -0.006, F = lod ? 2 : FLAGS;
     // The mortar bed runs a little under a tall wall (WALL_FOOT, in s / t units): the wall base and the deck edge are cut into arcs separately by the corner rounding, and where the chords differ a hairline let the meadow show through.
     const es = wallS ? WALL_FOOT : 0, et = wallT ? WALL_FOOT : 0;
-    K.quad([...S.xy(0, 0), z], [...S.xy(1 + es, 0), z], [...S.xy(1 + es, 1 + et), z], [...S.xy(0, 1 + et), z], SLOT.GARAGE, up, [0.62, 0.62, 0.62, 0.62]); // soft warm brown mortar bed
+    K.quad([...S.xy(0, 0), z], [...S.xy(1 + es, 0), z], [...S.xy(1 + es, 1 + et), z], [...S.xy(0, 1 + et), z], SLOT.PLANK, up, [0.66, 0.66, 0.66, 0.66]); // mortar bed: the same sand-stone, just a little darker, so the joints stay quiet
+    // Grid nodes: interior ones are nudged a little (shared by the four flags round them), so the flags are slightly irregular; the quadrant border stays straight so neighbours meet.
+    const node = (a: number, b: number): [number, number] => {
+      if (a === 0 || b === 0 || a === F || b === F) return [a / F, b / F];
+      return [a / F + (rnd(id, 200 + a * 11 + b) - 0.5) * 0.3 / F, b / F + (rnd(id, 300 + a * 11 + b) - 0.5) * 0.3 / F];
+    };
     for (let i = 0; i < F; i++) for (let j = 0; j < F; j++) {
-      const g = lod ? GAP * 1.6 : GAP, s0 = i / F + g, s1 = (i + 1) / F - g, t0 = j / F + g, t1 = (j + 1) / F - g;
-      // Warm sand-stone paving (R5 #89): one quiet tone with a small per-flag variation, never the slate periwinkle, no pattern to read as a checkerboard.
-      const pave = SLOT.PLANK, tone = 0.92 + 0.1 * rnd(id, i * 7 + j);
-      const ring: V3[] = [S.p3(s0, t0), S.p3(s1, t0), S.p3(s1, t1), S.p3(s0, t1)];
+      const g = lod ? GAP * 1.2 : GAP * 1.1, cs = [node(i, j), node(i + 1, j), node(i + 1, j + 1), node(i, j + 1)];
+      const cx = (cs[0]![0] + cs[2]![0]) / 2, cy = (cs[0]![1] + cs[2]![1]) / 2;
+      const inw = (c: [number, number]): [number, number] => [c[0] + Math.sign(cx - c[0]) * g, c[1] + Math.sign(cy - c[1]) * g];
+      const [[s0, t0], [s1, t1], [s2, t2], [s3, t3]] = cs.map(inw) as [[number, number], [number, number], [number, number], [number, number]];
+      // Warm sand-stone paving (R5 #89): one calm tone with a small per-flag variation, never the slate periwinkle.
+      const pave = SLOT.PLANK, tone = 0.94 + 0.1 * rnd(id, i * 7 + j);
+      const ring: V3[] = [S.p3(s0, t0), S.p3(s1, t1), S.p3(s2, t2), S.p3(s3, t3)];
       const edge = (a: number, b: number) => 0.9 * ao(a, b);
       const sh = [edge(i / F, j / F) * tone, edge((i + 1) / F, j / F) * tone, edge((i + 1) / F, (j + 1) / F) * tone, edge(i / F, (j + 1) / F) * tone];
       if (K.mid || lod) { K.quad(ring[0]!, ring[1]!, ring[2]!, ring[3]!, pave, up, sh as [number, number, number, number]); continue; }
-      const m = S.p3((s0 + s1) / 2, (t0 + t1) / 2);
+      const m = S.p3(cx, cy);
       K.fan(ring, [m[0], m[1], m[2] + 0.006], pave, up, sh, tone * 1.06);
     }
   }
