@@ -1,0 +1,36 @@
+# World themes (R5 #65)
+
+A theme is one `Theme` object (`src/theme/types.ts`) chosen at boot. There is no plugin system, no runtime loading and no hot swap: call `setTheme(...)` in `src/main.ts` before anything reads `theme()`. The default theme (`src/theme/default/`) is today's cottage town.
+
+## What a theme provides
+
+| Field | What | Default theme file |
+|---|---|---|
+| `palette` | Named colours (`sky`, `roof`, `road`, `coats`, ...), wall families and roof colours with weights, colour exclusions, district shares, sky keys by hour, ground and sea colours, sand and wet sand | `default/palette.ts` |
+| `palette.baked` | The colours baked into the town's vertices: one per fixed slot (`slots`), what a bank or meadow blends to as sand rises (`mixTo`), and the stone, wall and roof family tones | `default/palette.ts` |
+| `kit` | Geometry factories that return the engine's `Template`: `building`, `ground` (roads, sidewalks, bridges, banks, water), `pier`, `stilt` | `modules/build.ts`, `pier.ts`, `stilts.ts` (not yet moved under `theme/`) |
+| `props` | Trees (`treeSizes` is placement data: canopy radius and perch heights derive from it), people, cars, lamps, fences, benches, garden bits, ponds, fountains. Builders add triangles to a `Builder` (`src/theme/geo.ts`) at three levels of detail | `default/props.ts` |
+| `text` | Page title, toolbar label and icon per tool, Reset and Generate labels | `default/text.ts` |
+
+Read the theme lazily: never at import time. Use `theme().palette...` inside functions, or `themed((t) => ...)` (`src/theme/index.ts`) for derived tables and colour objects, which are rebuilt if the theme changes.
+
+## What stays engine-owned
+
+- The `SLOT` enum and the `Template` contract (`src/modules/kit.ts`). A theme needing a new colour slot adds an id to `SLOT` and a colour in its own `palette.baked.slots`; there is no per-theme enum.
+- Scale and grid constants in `src/config.ts`: `QUAD`, `FLOOR_HEIGHT`, `P`, `MAX_FLOORS`, lane width, sidewalk width, bay size, car and door sizes, terrain, tiers and sim numbers. A theme fits them: a trail is a road with another colour and surface at the same width.
+- Module selection (`modules/select.ts`), occupancy, grid, terrain, pathfinding, sim, and the render pipeline (`render/town.ts` and `render/town/*`: cell specs, placement onto quads, slope refinement, tiers, merging).
+- Tool ids and keys (`ui/tools.ts`); the theme only names them.
+
+## Adding a theme
+
+1. Start with a recolour: copy `default/palette.ts`, change the colours, tables and `baked`; set it in `main.ts`. This works end to end today.
+2. Swap props and words: provide a `PropKit` (keep `treeSizes` and the kinds) and a `ThemeText`.
+3. New buildings or ground (tents, trails, curved eaves): provide `kit` factories with the same signatures as `buildingTemplate`, `groundTemplate`, `pierTemplate`, `stiltTemplate`. They get the corner states and options; the engine does the rest. Expect real work per building family.
+4. Check: `npx tsc --noEmit`, `npx vitest run`, and `node e2e/r5-audit.mjs --only <subjects>` against `docs/qa/r5-audit/`.
+
+## Known leftovers
+
+- Cottage-specific tunables still live in `config.ts` (`SHINGLE_*`, `CHIMNEY_*`, `ROOF_RISE`, `TERRACE_*`); move them into the theme when a second theme needs different values.
+- The kit modules still sit in `src/modules/`; moving them under `src/theme/default/kit/` is a pure rename.
+- Lighthouse, islet cottages, boats, wildlife and sea life (`render/opensea.ts`, `wildlife.ts`, `sealife.ts`) are default-theme flavour not yet behind `Theme`.
+- `Town`'s template cache key has no theme id: fine while the theme is fixed at boot.
