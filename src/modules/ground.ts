@@ -164,12 +164,25 @@ export function waterLayer(T: Tris, s: States, fall = 0, blend = 0): void {
     const cheekAt = (on: boolean, low: boolean) => { if (!on) return -1; if (low) return 0; const st = along(1, true); return st.findIndex((x) => x >= 2 / 3 - 1e-6); };
     const poolD = (u: number, t: number) => Math.min(uLow ? pool(u) : 1, tLow ? pool(t) : 1);
     const waterSquare = () => {
-      const ub = breaks(uF), tb = breaks(tF);
+      const withEnd = (b: number[], e: number) => (e < 1 - 1e-9 && e > 1e-9 ? [...b, e].sort((x, y) => x - y).filter((x, i, a) => i === 0 || x - a[i - 1]! > 1e-9) : b); // (the bank's end on the line to the centre is a vertex of the bend fan or ring beside it)
+      const ub = rB ? breaks(uF) : withEnd(breaks(uF), endB), tb = rA ? breaks(tF) : withEnd(breaks(tF), endA);
       for (let i = 0; i + 1 < ub.length; i++) for (let j = 0; j + 1 < tb.length; j++) {
         const u0 = ub[i]!, u1 = ub[i + 1]!, t0 = tb[j]!, t1 = tb[j + 1]!, d = (u: number, t: number) => Math.min(depth(u, t), poolD(u, t));
         T.face([pt(u0, t0, WATER_Y), pt(u1, t0, WATER_Y), pt(u1, t1, WATER_Y), pt(u0, t1, WATER_Y)], SLOT.WATER, UP, [d(u0, t0), d(u1, t0), d(u1, t1), d(u0, t1)]);
       }
     };
+    /**
+     * Water fan from `apex` over an arc (depth 1 at the apex, 0 on the arc). Its two straight edges lie on lines that the neighbouring water squares sample at their own stations (`sA`, `sB`: fractions from the apex along the edge to the
+     * arc's first and last point), so they get those stations too: the water follows the lifted ground along them with no crack (#62).
+     */
+    const fan = (apex: [number, number], arc: [number, number][], sA: number[], sB: number[]) => {
+      const N = arc.length - 1, W = (q: [number, number]) => pt(q[0], q[1], WATER_Y), lerp = (a: [number, number], b: [number, number], f: number): [number, number] => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+      const fa = [0, ...sA, 1], fb = [0, ...sB, 1]; // (from the apex)
+      for (let j = 0; j + 1 < fa.length; j++) T.tri(W(arc[1]!), W(lerp(apex, arc[0]!, fa[j]!)), W(lerp(apex, arc[0]!, fa[j + 1]!)), SLOT.WATER, UP, [0, 1 - fa[j]!, 1 - fa[j + 1]!]);
+      for (let i = 1; i + 1 < N; i++) T.tri(W(apex), W(arc[i]!), W(arc[i + 1]!), SLOT.WATER, UP, [1, 0, 0]);
+      for (let j = fb.length - 1; j > 0; j--) T.tri(W(arc[N - 1]!), W(lerp(apex, arc[N]!, fb[j]!)), W(lerp(apex, arc[N]!, fb[j - 1]!)), SLOT.WATER, UP, [0, 1 - fb[j]!, 1 - fb[j - 1]!]);
+    };
+    const inner = (b: number[]) => b.filter((x) => x > 1e-9 && x < 1 - 1e-9);
     const vec = (u: number, t: number): V3 => [u * du[0]! + t * dt[0]!, u * du[1]! + t * dt[1]!, 0];
     if (mouthCorner(s, k)) {
       // The river's stone wall ends where the river tile meets the mouth cell (the cell's edge to the land neighbour, at the water's edge): it runs on a short way, curving away under the beach, its foot rising to the top, so it ends in a soft taper with no cap.
@@ -192,9 +205,9 @@ export function waterLayer(T: Tris, s: States, fall = 0, blend = 0): void {
       if (!rA && !rB) {
         const arc = arcPts(0, 0, 1, 0, Math.PI / 2);
         for (let i = 0; i < ARC_N; i++) {
-          T.tri(pt(0, 0, WATER_Y), pt(arc[i]![0], arc[i]![1], WATER_Y), pt(arc[i + 1]![0], arc[i + 1]![1], WATER_Y), SLOT.WATER, UP, [1, 0, 0]);
           T.tri(pt(1, 1, 0), pt(arc[i]![0], arc[i]![1], 0), pt(arc[i + 1]![0], arc[i + 1]![1], 0), SLOT.MEADOW, UP);
         }
+        fan([0, 0], arc, inner(breaks(uF)), inner(breaks(tF)));
         const sandPond = gOf(k) >= 0 ? () => sandAt(TAPER_L + 2 * gOf(k)) : undefined; // (the outside of a bend: the bank is beside the river vertex all the way round)
         wall(arc, (i) => { const m = vec(-(arc[i]![0] + arc[i + 1]![0]) / 2, -(arc[i]![1] + arc[i + 1]![1]) / 2); return m; }, ([u, t], w) => [u * (1 - w), t * (1 - w)], undefined, -1, sandPond);
       } else {
@@ -232,8 +245,9 @@ export function waterLayer(T: Tris, s: States, fall = 0, blend = 0): void {
       T.tri(pt(0, 0, 0), pt(1, 0, 0), p(arc[0]!, 0), SLOT.MEADOW, UP);
       for (let i = 0; i < ARC_N; i++) {
         T.tri(pt(0, 0, 0), p(arc[i]!, 0), p(arc[i + 1]!, 0), SLOT.MEADOW, UP);
-        T.tri(pt(1, 1, WATER_Y), p(arc[i]!, WATER_Y), p(arc[i + 1]!, WATER_Y), SLOT.WATER, UP, [1, 0, 0]);
       }
+      const nbr = (e: number) => inner(breaks(fo(e) > 0)).filter((x) => x > c + 1e-9).map((x) => (1 - x) / fl).reverse(); // (the neighbouring arms' stations on the lines from the edge midpoints to the centre)
+      fan([1, 1], arc, nbr((k + 1) % 4), nbr((k + 2) % 4));
       T.tri(pt(0, 0, 0), p(arc[ARC_N]!, 0), pt(0, 1, 0), SLOT.MEADOW, UP);
       wall(arc, (i) => vec((arc[i]![0] + arc[i + 1]![0]) / 2 - c, (arc[i]![1] + arc[i + 1]![1]) / 2 - c), ([u, t], w) => [c + (u - c) * (1 + w / fl), c + (t - c) * (1 + w / fl)], undefined, -1, sandArc);
     } else square(0, SLOT.MEADOW);
