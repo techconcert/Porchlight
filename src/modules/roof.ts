@@ -126,7 +126,7 @@ export function roofSurface(c: States, k: number, gable: number, terr = 0, rise:
   const fB = eaveS ? 0 : 1, fD = eaveT ? 0 : 1, fC = nA || nB || low(k2) ? 0 : 1;
   // Border ridge heights are symmetric functions of the two vertices that share the border (mean rise), so cells always meet.
   // Interior of a block (no eave, no gable around the cell centre): crown the centre so a roof is never a flat plateau.
-  const crown = fC === 1 && fB === 1 && fD === 1 && !wS && !wT ? 1.4 : 1;
+  const crown = fC === 1 && fB === 1 && fD === 1 && !wS && !wT ? 1.2 : 1;
   const ra = rise[k]!;
   // A wide hall (or lean-to) vertex stands at half the ridge height: the ridge at the partner border is the sum of the two halves, and so is the cell centre next to it.
   const rs = wS ? ra + rise[k1]! : lS ? 2 * ra : gA ? ra : (ra + rise[k1]!) / 2, rt = wT ? ra + rise[k3]! : lT ? 2 * ra : gB ? ra : (ra + rise[k3]!) / 2;
@@ -161,9 +161,9 @@ type Surf3 = (along: number, across: number) => V3;
  * All share one tile layout (about 10 triangles), so the cost per tile is the same.
  */
 const STY = [
-  { gap: 0.06, wj: 0.03, bj: 0.05, lb: 0.02, lbj: 0.008, tone: 0.84, toneJ: 0.32, yaw: 0.008 }, // scallop
-  { gap: 0.025, wj: 0.01, bj: 0.01, lb: 0.016, lbj: 0.004, tone: 0.9, toneJ: 0.2, yaw: 0.003 }, // square slate: tight joints, even
-  { gap: 0.09, wj: 0.2, bj: 0.3, lb: 0.026, lbj: 0.016, tone: 0.6, toneJ: 0.5, yaw: 0.02 }, // shake: irregular, thick, uneven tone
+  { gap: 0.06, wj: 0.02, bj: 0.02, lb: 0.02, lbj: 0.004, tone: 0.92, toneJ: 0.16, yaw: 0.004 }, // scallop: regular courses of rounded tiles, small variation (R5 #88)
+  { gap: 0.025, wj: 0.01, bj: 0.01, lb: 0.016, lbj: 0.004, tone: 0.94, toneJ: 0.12, yaw: 0.002 }, // square slate: tight joints, even
+  { gap: 0.09, wj: 0.1, bj: 0.15, lb: 0.026, lbj: 0.01, tone: 0.78, toneJ: 0.3, yaw: 0.012 }, // shake: irregular, thick, uneven tone
 ] as const;
 
 type Ring = [number, number, number, number][];
@@ -196,7 +196,7 @@ function tile(K: Kit, S3: Surf3, slot: number, id: number, bot: number, top: num
   const dd = S3(bb, (x0 + x1) / 2), ee = S3(top, (x0 + x1) / 2);
   const ks = clamp(Math.hypot(dd[0] - ee[0], dd[1] - ee[1], dd[2] - ee[2]) / 0.25, 0.4, 1); // small tiles (dormers) are thinner
   const lb = (st.lb + st.lbj * r(4)) * ks * 0.8, yaw = (r(5) - 0.5) * st.yaw * ks, xc = (x0 + x1) / 2;
-  const base = 0.9 + 0.42 * r(6) + 0.1 * (r(7) - 0.5); // periwinkle-lifted with strong per-tile variation, like the hero roofs
+  const base = 1 + (r(6) - 0.5 + 0.2 * (r(7) - 0.5)) * st.toneJ * 0.8; // one tone per roof with a small per-tile variation (R5 #88: the strong variation read as blotches)
   const wd = x1 - x0;
   const ring = outline(x0, x1, wd);
   const P3: V3[] = [], sh: number[] = [], NN: NV[] = [];
