@@ -25,7 +25,7 @@ export const SEA_TEXTURE = 512;
 /** Day colours of the sea (proposal, docs/design-guidelines.md "v3: sea and coast"): shallows (the buildable band), clear mid, deep limit. */
 export const SEA_COLOURS = { shallow: 0x68ddd0, mid: 0x3fb4cf, deep: 0x1c5fae, day: 0x66bfd0 };
 const SAND = new Color(0xf1dcaa), WET = new Color(0xcfb888), BED = new Color(0xe9dcb2), GRASS = new Color(GROUND.grass);
-const DEPTH_MIN = -1, DEPTH_RANGE = 7, S_MIN = -3, S_RANGE = 10;
+const DEPTH_MIN = -1, DEPTH_RANGE = 7, S_MIN = -3, S_RANGE = 10, CURV_H = 1.5;
 
 /**
  * River mouths (v3 #38): a river that reaches the coast opens a channel in the shore and the sea. Each mouth is a rounded trapezoid (a capsule whose radius grows seaward) that starts at the edge midpoint where the
@@ -108,7 +108,10 @@ function depthTexture(grid: Grid): { tex: DataTexture; x0: number; z0: number; s
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const x = x0 + ((i + 0.5) / N) * size, z = z0 + ((j + 0.5) / N) * size, d = SEA_Y - grid.seabed.height(x, -z);
     const v = Math.round(Math.min(1, Math.max(0, (d - DEPTH_MIN) / DEPTH_RANGE)) * 255), o = (j * N + i) * 4, sd = grid.seabed.dist(x, -z);
-    data[o] = v; data[o + 1] = Math.round(Math.min(1, Math.max(0, (sd - S_MIN) / S_RANGE)) * 255); data[o + 2] = 0; data[o + 3] = 255; // R: depth of the water over the bed, G: signed distance to the land edge
+    // B: the shallows' visual width factor from the coast's curvature (Laplacian of the shore distance: negative in bays, positive off headlands), 0.5 to 1.5 stored as 0..1
+    const lap = (grid.seabed.dist(x + CURV_H, -z) + grid.seabed.dist(x - CURV_H, -z) + grid.seabed.dist(x, -z + CURV_H) + grid.seabed.dist(x, -z - CURV_H) - 4 * sd) / (CURV_H * CURV_H);
+    data[o + 2] = Math.round((0.5 - 1.0 * Math.min(0.4, Math.max(-0.4, lap)) * (1 - sstep(2, 8, sd))) * 255);
+    data[o] = v; data[o + 1] = Math.round(Math.min(1, Math.max(0, (sd - S_MIN) / S_RANGE)) * 255); data[o + 3] = 255; // R: depth of the water over the bed, G: signed distance to the land edge
   }
   const tex = new DataTexture(data, N, N, RGBAFormat, UnsignedByteType);
   tex.minFilter = tex.magFilter = LinearFilter;
@@ -155,8 +158,10 @@ export function createSea(scene: Scene, initial: Grid, discRadius: number, bedMa
         float dry = 1.0 - smoothstep(-0.05, 0.3, d);
         float rip = sin(p.x * 0.7 + uTime * 0.5) * sin(p.y * 0.6 - uTime * 0.4) + 0.5 * sin(p.x * 1.9 - p.y * 1.3 + uTime * 0.8);
         d += rip * 0.04;
-        vec3 c = mix(uShallow, uMid, smoothstep(uBuild * 0.9, uBuild * 1.5, d));
-        c = mix(c, uDeep, smoothstep(uBuild + 1.2, uBuild + 4.4, d));
+        // The colour band's width follows the coast (wide in bays and off beaches, narrow off headlands, from the curvature baked in tx.b) plus a slow noise, and grades softly into the deep: it is looks only, the buildable limit is unchanged.
+        float wf = clamp((0.5 + tx.b) * (1.0 + 0.11 * sin(p.x * 0.18 + 1.1) * sin(p.y * 0.15 + 0.3) + 0.07 * sin(p.x * 0.09 - p.y * 0.11)), 0.45, 1.6), dc = d / wf;
+        vec3 c = mix(uShallow, uMid, smoothstep(uBuild * 0.5, uBuild * 2.0, dc));
+        c = mix(c, uDeep, smoothstep(uBuild + 0.4, uBuild + 5.5, dc));
         float a = mix(0.7, 0.9, smoothstep(0.0, 0.8, d));
         a = mix(a, 1.0, smoothstep(uBuild + 0.6, uBuild + 2.4, d));
         float fw = 0.11 + 0.04 * rip;
