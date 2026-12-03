@@ -40,7 +40,7 @@ const TAPER = 0.45, SWELL = 0.22, ROUND = 0.34;
 export const LEDGE_Z = -0.04;
 const LEDGE_W = 0.05, WATER_N = 6;
 /** A fall edge: segments through the band (one quadrant holds half of it), how far down the stream the plunge pool's foam reaches (quadrant units), and the depth value of its foam. */
-const BAND_N = 6, PLUNGE_L = 0.8, FOAM_D = 0.03, CHEEK_ROWS = 5;
+const BAND_N = 12, PRE_N = 10, PLUNGE_L = 0.8, FOAM_D = 0.03, CHEEK_ROWS = 5;
 const UP: V3 = [0, 0, 1];
 /**
  * Smooth bank normals (#62). The bank is a chain of small flat pieces (per quadrant, per branch of the ladder below), so flat shading would show every joint. Each vertex instead carries the normal of the
@@ -152,7 +152,8 @@ export function waterLayer(T: Tris, s: States, fall = 0, blend = 0): void {
     const fo = (e: number) => Math.floor(fall / 3 ** e) % 3, uF = fo(k) > 0, tF = fo((k + 3) % 4) > 0, uLow = fo(k) === 2, tLow = fo((k + 3) % 4) === 1;
     const breaks = (banded: boolean) => {
       const b = Array.from({ length: WATER_N + 1 }, (_, i) => i / WATER_N);
-      return banded ? [...b.filter((x) => x < 1 - FALL_BAND - 0.02), ...Array.from({ length: BAND_N + 1 }, (_, i) => 1 - FALL_BAND + (FALL_BAND * i) / BAND_N)] : b;
+      const pre = 1 - FALL_BAND - 0.02; // (a fall quadrant is sampled finer all along, so the lifted bank and water read as one smooth curve, not a polygon)
+      return banded ? [...Array.from({ length: PRE_N }, (_, i) => (pre * i) / PRE_N), ...Array.from({ length: BAND_N + 1 }, (_, i) => 1 - FALL_BAND + (FALL_BAND * i) / BAND_N)] : b;
     };
     /** Stations along a wall that runs to `end` (finer through the band of a fall edge, so the wall follows the drop). */
     const along = (end: number, banded: boolean) => (banded ? breaks(true).filter((x) => x < end) : [0]).concat([end]);
