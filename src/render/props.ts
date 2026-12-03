@@ -1,7 +1,7 @@
 import { AdditiveBlending, BufferGeometry, CanvasTexture, Color, Float32BufferAttribute, InstancedMesh, MeshBasicMaterial, MeshLambertMaterial, Object3D, Points, PointsMaterial, type Scene } from 'three';
 import { PROP_RINGS } from '../config';
 import { theme } from '../theme';
-import { RIVER_TINT } from './town';
+import { RIVER_TINT } from './town/shader';
 import { Builder, V } from '../theme/geo';
 import type { TreeKind } from '../theme/types';
 import type { PlacedGarden, PlacedLamp, PlacedTree, PropSet } from '../town/props';

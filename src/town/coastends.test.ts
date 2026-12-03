@@ -9,7 +9,7 @@ import { groundTemplate } from '../modules/build';
 import { mouthCorner } from '../modules/ground';
 import { pickGround, type States } from '../modules/select';
 import { SLOT, type Template } from '../modules/kit';
-import { GROUND_LIT } from '../render/town';
+import { GROUND_LIT } from '../render/town/shader';
 import { MOUTH_AFTER, MOUTH_BACK, mouthChannel, mouthSd } from '../render/mouth';
 
 const all = (g: Grid) => Array.from({ length: g.vertexCount }, (_, v) => v);
