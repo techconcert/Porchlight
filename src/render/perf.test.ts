@@ -19,7 +19,7 @@ describe('generated town triangle budget', () => {
     expect(meshes.length).toBeLessThan(80); // chunks (calls, twice with the shadow pass)
     expect(total).toBeLessThan(360_000); // raised from 290k, approved by the user on 2026-12-02 for hilly Generate towns (#58 fills them densely; the slope crease cuts alone add about 65k). Measured 356,579 (367,251 before the one-quad far plinth, R4 #59); frame time unchanged (e2e/r4-12-perf.mjs). Earlier: 275k at R4.8 (245k at R4.6, 257k at R4.1, 183k before the larger island)
     const core = meshes.reduce((s, m) => s + (m.geometry.userData.core as number) / 3, 0);
-    expect(core).toBeLessThan(total * 0.92); // (0.9 before R4.8: the road templates on slopes are cut along the plinth's creases, which adds ground triangles, and ground has no detail part)
+    expect(core).toBeLessThan(total * 0.94); // (0.92 before R5 #93: the far terraces lost their rail strokes, which were detail triangles; 0.9 before R4.8: the road templates on slopes are cut along the plinth's creases, which adds ground triangles, and ground has no detail part)
     expect(core).toBeGreaterThan(total * 0.5);
   });
 

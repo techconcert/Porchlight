@@ -70,8 +70,7 @@ export function terraceCorner(K: Kit, S: RoofSurf, c: States, k: number, terr: n
     if (lod) {
       const a = TERRACE_COPE_OVER;
       K.quad(at(0, -0.018, TERRACE_COPE_H), at(end, -0.018, TERRACE_COPE_H), at(end, a, TERRACE_COPE_H), at(0, a, TERRACE_COPE_H), slot, up, [1.1, 1.1, 1.1, 1.1]);
-      for (const sg of [1, -1]) K.quad(at(0, 0.004 * sg, TERRACE_COPE_H), at(end, 0.004 * sg, TERRACE_COPE_H), at(end, 0.004 * sg, TERRACE_RAIL_H * 0.65), at(0, 0.004 * sg, TERRACE_RAIL_H * 0.65), SLOT.RAIL, [o[0] * sg, o[1] * sg, 0]);
-      return;
+      return; // no rail in the far copy: from there it only reads as a thin dark outline stroke (R5 #93)
     }
     for (let i = 0; i < n; i++) {
       const u0 = (i / n) * end, u1 = ((i + 1) / n) * end;
@@ -84,7 +83,7 @@ export function terraceCorner(K: Kit, S: RoofSurf, c: States, k: number, terr: n
       K.quad(at(u0, lo, -0.012), at(u1, lo, -0.012), at(u1, lo, -0.03), at(u0, lo, -0.03), SLOT.LINE, o, [0.9, 0.9, 0.7, 0.7]);
     }
     // Thin iron rail: posts standing on the cap, a top rail and a mid rail (posts at half steps so the two halves of a border across a cell edge keep one spacing).
-    const iron = SLOT.RAIL, h = TERRACE_RAIL_H, base = TERRACE_COPE_H, hw = 0.006, off = 0.004;
+    const iron = SLOT.RAIL, h = TERRACE_RAIL_H, base = TERRACE_COPE_H, hw = 0.009, off = 0.004;
     const post = (u: number) => {
       const p = line(alongS, u), f = new Frame([p[0] + o[0] * off, p[1] + o[1] * off, 0], 1, 0);
       K.box(f, [-hw, -hw, base - 0.004], [hw, hw, h], iron, 1, 'b');
@@ -93,20 +92,20 @@ export function terraceCorner(K: Kit, S: RoofSurf, c: States, k: number, terr: n
     for (let i = 0; i < posts; i++) post((i + 0.5) / posts);
     for (const zr of [h - 0.006, h * 0.55]) {
       const a = at(0, off, zr), b = at(end, off, zr);
-      K.beam(a, b, up, 0.012, 0.008, iron, 1, 0.003);
+      K.beam(a, b, up, 0.018, 0.013, iron, 1.15, 0.005);
     }
   };
   const post = (u: [number, number]) => {
-    const p = S.p3(u[0], u[1]), hw = 0.006;
+    const p = S.p3(u[0], u[1]), hw = 0.009;
     K.box(new Frame([p[0], p[1], 0], 1, 0), [-hw, -hw, TERRACE_COPE_H - 0.004], [hw, hw, TERRACE_RAIL_H], SLOT.RAIL, 1, 'b');
   };
   // A deck beside a pitched roof of its own height (a courtyard roof garden): the arm's eave hangs over the border, so a timber rail (not black iron, which read as a hole outline from above) stands just inside the deck (no coping), at every tier.
   const inset = (alongS: boolean) => {
     const o = alongS ? dirS : dirT, off = -0.05, h = TERRACE_RAIL_H;
     const at = (u: number, z: number, d = off): V3 => { const p = line(alongS, u); return [p[0] + o[0] * d, p[1] + o[1] * d, z]; };
-    if (lod) { for (const sg of [1, -1]) K.quad(at(0, 0, off + 0.004 * sg), at(1, 0, off + 0.004 * sg), at(1, h * 0.8, off + 0.004 * sg), at(0, h * 0.8, off + 0.004 * sg), SLOT.TIMBER, [o[0] * sg, o[1] * sg, 0]); return; }
-    for (let i = 0; i < 3; i++) K.box(new Frame([...(at((i + 0.5) / 3, 0).slice(0, 2) as [number, number]), 0], 1, 0), [-0.006, -0.006, -0.004], [0.006, 0.006, h], SLOT.TIMBER, 1, 'b');
-    for (const zr of [h - 0.006, h * 0.55]) K.beam(at(0, zr), at(1, zr), up, 0.012, 0.008, SLOT.TIMBER, 1, 0.003);
+    if (lod) return;
+    for (let i = 0; i < 3; i++) K.box(new Frame([...(at((i + 0.5) / 3, 0).slice(0, 2) as [number, number]), 0], 1, 0), [-0.009, -0.009, -0.004], [0.009, 0.009, h], SLOT.RAIL, 1, 'b');
+    for (const zr of [h - 0.006, h * 0.55]) K.beam(at(0, zr), at(1, zr), up, 0.018, 0.013, SLOT.RAIL, 1.15, 0.005);
   };
   const pitched = (j: number) => c[j] === 1 && !isTerr(j);
   if (openS) band(true, openT ? TERRACE_COPE_OVER / 0.85 : 0); else if (pitched(k1)) inset(true);
