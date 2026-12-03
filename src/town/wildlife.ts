@@ -3,7 +3,7 @@ import type { Occupancy } from '../grid/occupancy';
 import { makeRng } from '../grid/rng';
 import { FLOOR_HEIGHT, ROOF_RISE, WATER_Y, WATERFALL_DROP } from '../config';
 import { makeGroundAt } from '../grid/terrain';
-import { TREE_SIZES } from '../hero/props';
+import { theme } from '../theme';
 import type { PropSet } from './props';
 
 /** Calm ambient life (issue #15): never blocks building, never affects the town. Caps per species. */
@@ -47,7 +47,7 @@ const BIRD_CLEAR = 0.8, BIRD_LIFT = 0.3, BIRD_RAMP = 0.3, BIRD_ENDS = 0.9;
 export function buildHabitat(grid: Grid, occ: Occupancy, nbrs: number[][], props: PropSet, roofOf: (v: number) => { kind: string; rise: number; wide?: number; cupola?: boolean } | null): Habitat {
   const P = grid.positions, perches: Spot[] = [], tops: Spot[] = [], adj = new Map<number, number[]>(), banks = new Map<number, Spot[]>();
   const gy = Array.from({ length: grid.vertexCount }, (_, v) => occ.groundY(v)), G = makeGroundAt(grid, occ);
-  props.trees.forEach((t, i) => { const z = (t.kind === 1 ? 1.55 : 1.62) * TREE_SIZES[t.size]! * (t.scale ?? 1) + (t.z ?? 0); perches.push({ key: `t${t.v}-${i}`, x: t.x, y: t.y, z }); tops.push({ key: '', x: t.x, y: t.y, z }); });
+  props.trees.forEach((t, i) => { const z = (t.kind === 1 ? 1.55 : 1.62) * theme().props.treeSizes[t.size]! * (t.scale ?? 1) + (t.z ?? 0); perches.push({ key: `t${t.v}-${i}`, x: t.x, y: t.y, z }); tops.push({ key: '', x: t.x, y: t.y, z }); });
   for (let v = 0; v < grid.vertexCount; v++) {
     const f = occ.floors(v);
     if (f === 0) continue;

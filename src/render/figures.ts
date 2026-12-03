@@ -1,8 +1,9 @@
 import { BufferGeometry, Color, Float32BufferAttribute, InstancedBufferAttribute, InstancedMesh, MeshLambertMaterial, Object3D, type PerspectiveCamera, type Scene } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MAX_CARS, MAX_VISIBLE_WALKERS, PROP_RINGS } from '../config';
-import { beam, blob, Builder, col } from '../hero/geo';
-import { car, person, COATS, type CarKind, type PersonKind } from '../hero/props';
+import { beam, blob, Builder, col } from '../theme/geo';
+import { theme } from '../theme';
+import type { CarKind, PersonKind } from '../theme/types';
 import type { Car } from '../town/traffic';
 import type { Walker } from '../town/walkers';
 import { MAX_OUT, type Outing } from '../town/outdoors';
@@ -11,8 +12,8 @@ import { MAX_OUT, type Outing } from '../town/outdoors';
 type Figure = Pick<Walker, 'state' | 'look' | 'x' | 'y' | 'z' | 'dx' | 'dy' | 'sc' | 'phase'> & { squash?: number };
 
 /**
- * People and cars: the hero meshes (3 people, hatchback and van), instanced per variant and detail level (0 detail, 1 mid, 2 far by camera distance),
- * with the coat or body colour per instance. The hero builders bake a magenta marker where the coat or body goes; the vertex shader swaps it for the instance colour
+ * People and cars: the default theme's meshes (3 people, hatchback and van), instanced per variant and detail level (0 detail, 1 mid, 2 far by camera distance),
+ * with the coat or body colour per instance. The builders bake a magenta marker where the coat or body goes; the vertex shader swaps it for the instance colour
  * (keeping the baked shading). Walkers bob and swing their legs about the hip, cars light their head and tail lamps at night.
  */
 const MARK = col(0xff00ff);
@@ -23,7 +24,7 @@ const lodOf = (d: number, rings: readonly number[]) => (d < rings[0]! ? 0 : d < 
 const attr = (n: number, size: number) => { const a = new InstancedBufferAttribute(new Float32Array(n * size), size); a.setUsage(35048); return a; };
 
 export function createPeds(scene: Scene, camera: PerspectiveCamera) {
-  const N = MAX_VISIBLE_WALKERS, kinds: PersonKind[] = ['adult', 'kid', 'dress'], o = new Object3D(), coats = COATS.map((c) => new Color().setRGB(c[0], c[1], c[2]));
+  const N = MAX_VISIBLE_WALKERS, kinds: PersonKind[] = ['adult', 'kid', 'dress'], o = new Object3D(), coats = theme().props.coats.map((c) => new Color().setRGB(c[0], c[1], c[2]));
   const mat = new MeshLambertMaterial({ vertexColors: true });
   mat.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader
@@ -36,7 +37,7 @@ transformed.y += abs(sw) * 0.012;`);
   };
   // meshes[variant][lod]; each has its own tint and phase attributes
   const meshes = kinds.map((k, v) => [0, 1, 2].map((lod) => {
-    const b = new Builder(); person(b, k, 0, 0, 0, lod, v + 1, MARK);
+    const b = new Builder(); theme().props.person(b, k, 0, 0, 0, lod, v + 1, MARK);
     const g = b.geometry(); g.setAttribute('aTint', attr(N, 3)); g.setAttribute('aPhase', attr(N, 1));
     const m = new InstancedMesh(g, mat, N);
     m.castShadow = lod < 2; m.frustumCulled = false; m.count = 0; scene.add(m);
@@ -92,11 +93,11 @@ export function createCars(scene: Scene, camera: PerspectiveCamera) {
   };
   const geo = (kind: CarKind, lod: number): BufferGeometry => {
     const b = new Builder(), g = new Builder();
-    car(b, g, kind, 0, 0, 0, lod, 0, MARK);
+    theme().props.car(b, g, kind, 0, 0, 0, lod, 0, MARK);
     const parts = [b.geometry(), g.geometry()];
     parts.forEach((p, i) => p.setAttribute('aGlow', new Float32BufferAttribute(new Float32Array(p.getAttribute('position')!.count).fill(i), 1)));
     const m = mergeGeometries(parts)!;
-    m.rotateY(-Math.PI / 2); // hero cars head along +x; the game's face +z
+    m.rotateY(-Math.PI / 2); // theme cars head along +x; the game's face +z
     m.setAttribute('aTint', attr(MAX_CARS, 3));
     return m;
   };

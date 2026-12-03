@@ -2,8 +2,8 @@ import { AdditiveBlending, BufferGeometry, CanvasTexture, Color, Float32BufferAt
 import { PROP_RINGS } from '../config';
 import { theme } from '../theme';
 import { RIVER_TINT } from './town';
-import { Builder, V } from '../hero/geo';
-import { barrel, bench, crate, fence, flowers, fountain, lamp, pathRound, pathStrip, pond, tree, vegBed, TREE_SIZES, type TreeKind } from '../hero/props';
+import { Builder, V } from '../theme/geo';
+import type { TreeKind } from '../theme/types';
 import type { PlacedGarden, PlacedLamp, PlacedTree, PropSet } from '../town/props';
 
 /** Tree detail rings (world units from the camera) with a little hysteresis, and the garden detail ring. Beyond the last ring a tree is the 100 triangle blob; the changes are about a pixel at the default camera. */
@@ -23,26 +23,26 @@ function turned(b: Builder, yaw: number, fn: () => void): void {
 /** Low fence round a bed of w x d centred at (0, z0): the front (away from the house) has a gap, the back and sides are closed. */
 function fenceBed(b: Builder, z0: number, w: number, d: number, lod = 0): void {
   const hx = w / 2 + 0.07, hz = d / 2 + 0.07;
-  fence(b, -hx, hx, z0 - hz, -0.14, 0.14, lod);
-  fence(b, -hx, hx, z0 + hz, 0, 0, lod);
-  for (const sg of [-1, 1]) turned(b, Math.PI / 2, () => fence(b, z0 - hz, z0 + hz, -sg * hx, 0, 0, lod));
+  theme().props.fence(b, -hx, hx, z0 - hz, -0.14, 0.14, lod);
+  theme().props.fence(b, -hx, hx, z0 + hz, 0, 0, lod);
+  for (const sg of [-1, 1]) turned(b, Math.PI / 2, () => theme().props.fence(b, z0 - hz, z0 + hz, -sg * hx, 0, 0, lod));
 }
 
 /** One garden plot in the local frame: origin at the free vertex, +z towards the home (whose wall is about 0.95 away). */
 function garden(kind: number, lod: number, seed: number): { main: Builder } {
   const b = new Builder(), far = lod >= 2;
   if (kind === 0) {
-    vegBed(b, 0, 0.15, 0.62, 0.4, lod); fenceBed(b, 0.15, 0.62, 0.4, lod);
-    barrel(b, 0.62, -0.05, lod); flowers(b, -0.62, -0.02, lod ? 4 : 8, seed, 0.35, far);
+    theme().props.vegBed(b, 0, 0.15, 0.62, 0.4, lod); fenceBed(b, 0.15, 0.62, 0.4, lod);
+    theme().props.barrel(b, 0.62, -0.05, lod); theme().props.flowers(b, -0.62, -0.02, lod ? 4 : 8, seed, 0.35, far);
   } else if (kind === 1) {
     fenceBed(b, 0.1, 0.9, 0.36, lod);
-    flowers(b, -0.28, 0.1, lod ? 4 : 9, seed, 0.14, far); flowers(b, 0.28, 0.1, lod ? 4 : 9, seed + 1, 0.14, far); flowers(b, 0.0, 0.12, lod ? 3 : 6, seed + 2, 0.1, far);
-    turned(b, Math.PI, () => bench(b, 0, -0.74, lod));
+    theme().props.flowers(b, -0.28, 0.1, lod ? 4 : 9, seed, 0.14, far); theme().props.flowers(b, 0.28, 0.1, lod ? 4 : 9, seed + 1, 0.14, far); theme().props.flowers(b, 0.0, 0.12, lod ? 3 : 6, seed + 2, 0.1, far);
+    turned(b, Math.PI, () => theme().props.bench(b, 0, -0.74, lod));
   } else {
-    crate(b, -0.5, 0, 0.42, 0.16); crate(b, -0.7, 0, 0.36, 0.13); if (!lod) crate(b, -0.55, 0.16, 0.4, 0.12);
-    barrel(b, 0.5, 0.3, lod); barrel(b, 0.68, 0.18, lod);
-    vegBed(b, 0.0, -0.1, 0.5, 0.3, lod); fenceBed(b, -0.1, 0.5, 0.3, lod);
-    turned(b, Math.PI, () => bench(b, -0.1, -0.74, lod));
+    theme().props.crate(b, -0.5, 0, 0.42, 0.16); theme().props.crate(b, -0.7, 0, 0.36, 0.13); if (!lod) theme().props.crate(b, -0.55, 0.16, 0.4, 0.12);
+    theme().props.barrel(b, 0.5, 0.3, lod); theme().props.barrel(b, 0.68, 0.18, lod);
+    theme().props.vegBed(b, 0.0, -0.1, 0.5, 0.3, lod); fenceBed(b, -0.1, 0.5, 0.3, lod);
+    turned(b, Math.PI, () => theme().props.bench(b, -0.1, -0.74, lod));
   }
   return { main: b };
 }
@@ -70,12 +70,12 @@ export function createProps(scene: Scene) {
     return m;
   };
   // Trees: [kind][lod]
-  const trees = KINDS.map((k) => [0, 1, 2].map((lod) => { const b = new Builder(); tree(b, k, 0, 0, 1, lod, 1); return mk(b.geometry(), TREE_CAP, true); }));
+  const trees = KINDS.map((k) => [0, 1, 2].map((lod) => { const b = new Builder(); theme().props.tree(b, k, 0, 0, 1, lod, 1); return mk(b.geometry(), TREE_CAP, true); }));
   // Gardens: [kind][lod]
   const gardens = [0, 1, 2].map((k) => [0, 1, 2].map((lod) => mk(garden(k, lod, 3).main.geometry(), GARDEN_CAP, false)));
   // Courtyards: paths, flagstone rounds, ponds and fountains (stone and water meshes; the water carries the river shader: same tint, glints and swell).
-  const stripB = new Builder(); pathStrip(stripB);
-  const roundB = new Builder(); pathRound(roundB);
+  const stripB = new Builder(); theme().props.pathStrip(stripB);
+  const roundB = new Builder(); theme().props.pathRound(roundB);
   const waterUniforms = { uWater: { value: new Color(theme().palette.water) }, uTime: { value: 0 } };
   const waterMat = new MeshLambertMaterial({ vertexColors: true });
   waterMat.customProgramCacheKey = () => 'pondwater';
@@ -85,13 +85,13 @@ export function createProps(scene: Scene) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + RIVER_TINT + 'varying vec3 vWp;\nuniform float uTime;\nuniform vec3 uWater;').replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.rgb = riverFx(uWater, vColor.r, vWp, uTime);');
   };
   const pondB = new Builder(), pondW = new Builder(), fountB = new Builder(), fountW = new Builder();
-  pond(pondB, pondW); fountain(fountB, fountW);
+  theme().props.pond(pondB, pondW); theme().props.fountain(fountB, fountW);
   const pathStripMesh = mk(stripB.geometry(), PATH_CAP, false), pathRoundMesh = mk(roundB.geometry(), PATH_CAP, false);
   const pondStone = mk(pondB.geometry(), FEATURE_CAP, true), pondWater = mk(pondW.geometry(), FEATURE_CAP, false, waterMat as unknown as MeshLambertMaterial);
   const fountStone = mk(fountB.geometry(), FEATURE_CAP, true), fountWater = mk(fountW.geometry(), FEATURE_CAP, false, waterMat as unknown as MeshLambertMaterial);
   // Lamps
   const lb = new Builder(), lg = new Builder();
-  lamp(lb, lg, 0, 0);
+  theme().props.lamp(lb, lg, 0, 0);
   const lampBody = mk(lb.geometry(), LAMP_CAP, false), lampGlow = mk(lg.geometry(), LAMP_CAP, false, glowMat);
   const halo = new Points(new BufferGeometry(), new PointsMaterial({ map: radial(), color: 0xffb860, size: 0.7, sizeAttenuation: true, transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false, fog: false }));
   halo.frustumCulled = false; group.add(halo);
@@ -102,7 +102,7 @@ export function createProps(scene: Scene) {
   const place = (m: InstancedMesh, i: number, x: number, y: number, yaw: number, sx: number, sy = sx, z = 0) => {
     o.position.set(x, z, -y); o.rotation.set(0, yaw, 0); o.scale.set(sx, sy, sx); o.updateMatrix(); m.setMatrixAt(i, o.matrix);
   };
-  const jit = (t: PlacedTree) => { const s = TREE_SIZES[t.size]! * (t.scale ?? 1), r = ((t.seed * 7919) % 1000) / 1000; return { yaw: r * Math.PI * 2, sx: s * (0.93 + 0.14 * ((t.seed * 31) % 100) / 100), sy: s * (0.9 + 0.2 * ((t.seed * 17) % 100) / 100) }; };
+  const jit = (t: PlacedTree) => { const s = theme().props.treeSizes[t.size]! * (t.scale ?? 1), r = ((t.seed * 7919) % 1000) / 1000; return { yaw: r * Math.PI * 2, sx: s * (0.93 + 0.14 * ((t.seed * 31) % 100) / 100), sy: s * (0.9 + 0.2 * ((t.seed * 17) % 100) / 100) }; };
 
   /** New prop set (after an edit): the detail levels are recomputed on the next `update`. */
   function set(p: PropSet) {
@@ -123,7 +123,7 @@ export function createProps(scene: Scene) {
     dirty = false; lastCam = [cx, cy, cz];
     const n = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], d = (x: number, y: number, hh: number) => Math.hypot(cx - x, cy - hh, cz + y);
     set_.trees.forEach((t, i) => {
-      const dist = d(t.x, t.y, 0.7 * TREE_SIZES[t.size]! * (t.scale ?? 1) + (t.z ?? 0)) / (t.scale ?? 1), prev = treeLod[i]!; // a small tree (clump member) drops detail sooner: its rings shrink with its scale
+      const dist = d(t.x, t.y, 0.7 * theme().props.treeSizes[t.size]! * (t.scale ?? 1) + (t.z ?? 0)) / (t.scale ?? 1), prev = treeLod[i]!; // a small tree (clump member) drops detail sooner: its rings shrink with its scale
       let lod = dist < TREE_LOD[0]! ? 0 : dist < TREE_LOD[1]! ? 1 : 2;
       if (prev !== 255 && lod !== prev) { const edge = TREE_LOD[Math.min(lod, prev)]!; if (Math.abs(dist - edge) < HYST) lod = prev; } // hysteresis at the ring edge
       treeLod[i] = lod;

@@ -1,5 +1,5 @@
 // Hero prototype parts: roofs with real shingles, plinths, timber, windows, doors and character details.
-import { Builder, dome, V, RGB, col, mulc, mixc, sub, norm, cross, lerp, clamp, smooth, rnd, roundRect, circleSec, sweep, blob, beam, len } from './geo';
+import { Builder, dome, V, RGB, col, mulc, mixc, sub, norm, cross, lerp, clamp, smooth, rnd, roundRect, circleSec, sweep, blob, beam, len } from '../../src/theme/geo';
 
 /** Level of detail being built: 0 detail (hero), 1 mid (about 2k per cottage), 2 far (a few hundred). */
 export const LOD = { level: 0, plinthH: 0.2 };

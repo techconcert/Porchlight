@@ -1,13 +1,14 @@
 // Hero prototype entry: mounts hero houses, trees, people, cars and street furniture on small dioramas into the game's own
-// scene, renderer and day cycle. Nothing imports this module except e2e/style-shots.mjs (dynamic import), so the game is unchanged.
+// scene, renderer and day cycle. Style showcase only (the game never imports it): loaded by e2e/style-shots.mjs.
 import {
   AdditiveBlending, BackSide, BufferGeometry, CanvasTexture, Color, DirectionalLight, Float32BufferAttribute, Group, HemisphereLight, LineSegments,
   Mesh, MeshBasicMaterial, MeshStandardMaterial, NeutralToneMapping, Object3D, PCFSoftShadowMap, PointLight, Sprite, SpriteMaterial, type Scene, type WebGLRenderer,
 } from 'three';
-import { Builder, V, col, mulc, mixc, smooth, rnd, roundPoly, extrudeX, blob, dome, sweep, roundRect } from './geo';
+import { Builder, V, col, mulc, mixc, smooth, rnd, roundPoly, extrudeX, blob, dome, sweep, roundRect } from '../../src/theme/geo';
 import { cottage, hall, townhouse, Built } from './houses';
 import { ROOFS, LOD } from './parts';
-import { tree, person, car, lamp, fence, barrel, crate, vegBed, flowers, TREE_SIZES, TreeKind, PersonKind, CarKind } from './props';
+import { tree, person, car, lamp, fence, barrel, crate, vegBed, flowers, TREE_SIZES } from '../../src/theme/default/props';
+import type { TreeKind, PersonKind, CarKind } from '../../src/theme/types';
 
 export interface HeroCtx { scene: Scene; renderer: WebGLRenderer; view: { setTime: (h: number) => unknown }; hide: Object3D[] }
 

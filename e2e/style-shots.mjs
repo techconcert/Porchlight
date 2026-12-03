@@ -24,7 +24,7 @@ const view = (pos, target) => page.evaluate(([p, t]) => { const { view } = windo
 const at = (hour) => page.evaluate((h) => { const { clock } = window.porchlight; clock.speed = 0; clock.hour = h; }, hour);
 if (mode === 'hero') {
   // Art direction prototype (docs/specs/art-direction.md): one old-style cottage of the same footprint for comparison, then three hero houses
-  // mounted by src/hero/index.ts into the game's own scene (dynamic import: the game itself never loads it). Shots -> docs/screenshots/art-hero-*.png.
+  // mounted by e2e/hero/index.ts into the game's own scene (dynamic import: the game itself never loads it). Shots -> docs/screenshots/art-hero-*.png.
   // Run: node e2e/style-shots.mjs 1 hero [only]   ('only' filters shot names by substring)
   const only = process.argv[4] ?? '';
   const oldC = await page.evaluate(() => {
@@ -50,7 +50,7 @@ if (mode === 'hero') {
   };
   await shot('old-three-quarter', [oldC.x + 3.6, 2.4, oldC.z + 5.6], [oldC.x, 0.8, oldC.z]);
   await page.evaluate(async () => {
-    const m = await import('/src/hero/index.ts');
+    const m = await import('/e2e/hero/index.ts');
     const { view, town, renderer } = window.porchlight;
     window.__hero = m.mountHero({ scene: view.scene, renderer, view, hide: [town.group, view.ground] });
   });
@@ -77,12 +77,12 @@ if (mode === 'hero') {
   process.exit(0);
 }
 if (mode === 'art2') {
-  // Art direction round 2 (docs/specs/art-direction.md section 9): houses, trees, people and cars from src/hero mounted into the game's scene.
+  // Art direction round 2 (docs/specs/art-direction.md section 9): houses, trees, people and cars from e2e/hero mounted into the game's scene.
   // Shots -> docs/screenshots/art2-*.png. Run: node e2e/style-shots.mjs 1 art2 [only]
   const only = process.argv[4] ?? '';
   await page.evaluate(() => { for (const el of document.body.children) if (el.tagName !== 'CANVAS') el.style.display = 'none'; });
   await page.evaluate(async () => {
-    const m = await import('/src/hero/index.ts');
+    const m = await import('/e2e/hero/index.ts');
     const { view, town, renderer } = window.porchlight;
     window.__hero = m.mountHero({ scene: view.scene, renderer, view, hide: [town.group, view.ground] });
   });

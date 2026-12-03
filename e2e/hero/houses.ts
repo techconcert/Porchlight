@@ -1,5 +1,5 @@
 // Three hero houses on the same footprint size (3.0 x 1.9 m): cottage, tall townhouse (footprint turned 90 degrees) and shop hall.
-import { inFrame, Builder, V, RGB, col, mulc, mixc, add, mul, norm, clamp, smooth, roundRect, circleSec, sweep, blob, beam, roundPoly, extrudeX } from './geo';
+import { inFrame, Builder, V, RGB, col, mulc, mixc, add, mul, norm, clamp, smooth, roundRect, circleSec, sweep, blob, beam, roundPoly, extrudeX } from '../../src/theme/geo';
 import { C, LOD, face, P, faceBeam, roof, ridgeCap, bargeboard, plinth, windowAt, doorAt, chimney, ROOFS, sMin, Tone } from './parts';
 
 export interface Built { main: Builder; glow: Builder; halos: V[]; door: V; parts: Record<string, number>; name: string; lod: number }

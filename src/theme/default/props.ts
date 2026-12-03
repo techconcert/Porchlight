@@ -1,10 +1,10 @@
-// Hero props in the new style: three tree types (round, conifer, blossom) at three sizes, three people, two cars, lamps, fences, garden bits.
+// Default theme props: three tree types (round, conifer, blossom) at three sizes, three people, two cars, lamps, fences, garden bits.
 // Every builder takes a level of detail (0 detail, 1 mid, 2 far) so the instancing plan in docs/specs/art-direction.md has per-type counts.
-import { Builder, V, RGB, col, mulc, mixc, rnd, roundRect, circleSec, sweep, blob, dome } from './geo';
+import { Builder, V, RGB, col, mulc, mixc, rnd, roundRect, circleSec, sweep, blob, dome } from '../geo';
+import type { CarKind, PersonKind, TreeKind } from '../types';
 
 const G = { dark: col(0x3f8f37), mid: col(0x62b049), light: col(0x8ccd5e), conifer: col(0x2f7a4a), coniferL: col(0x4d9a5c), pink: col(0xf4a3c0), pinkL: col(0xfcd3e0), white: col(0xfff3f6), trunk: col(0x7a5234) };
 
-export type TreeKind = 'round' | 'conifer' | 'blossom';
 export const TREE_SIZES = [0.8, 1.0, 1.3];
 
 /** A tree at (x, z) with scale s, level of detail lod. Local units: about 1.5 tall at s = 1. */
@@ -43,7 +43,6 @@ export function tree(b: Builder, kind: TreeKind, x: number, z: number, s: number
 
 // ---------------------------------------------------------------------------------------------- people (about 0.26 tall, 1 P)
 
-export type PersonKind = 'adult' | 'kid' | 'dress';
 const SKIN = [col(0xf3c6a0), col(0xd9a073), col(0x9a6a46)];
 export const COATS = [col(0xd9694f), col(0x5b83c7), col(0xf0c24a), col(0x7fb86a), col(0x9a6bc0), col(0xf08aa8)];
 
@@ -84,7 +83,6 @@ export function person(b: Builder, kind: PersonKind, x: number, z: number, yaw: 
 
 // ---------------------------------------------------------------------------------------------- cars (hatchback 2 P long, van 2.3 P)
 
-export type CarKind = 'hatch' | 'van';
 export const CARS = [col(0xdc5a45), col(0x5b83c7), col(0xf2c24a), col(0x6fae92), col(0xf2eadc)];
 
 /** A car at (x, z) heading along +x rotated by yaw. `glow` receives lights (emissive at night). Lengths follow the scale bible. */

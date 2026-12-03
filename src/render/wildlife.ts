@@ -1,5 +1,5 @@
 import { BufferGeometry, CanvasTexture, DoubleSide, InstancedBufferAttribute, InstancedMesh, MeshLambertMaterial, Object3D, PlaneGeometry, ShaderMaterial, Color, type Camera, type Scene } from 'three';
-import { Builder, blob, col, mixc, smooth, type RGB, type V } from '../hero/geo';
+import { Builder, blob, col, mixc, smooth, type RGB, type V } from '../theme/geo';
 import { MAX_BIRDS, MAX_DUCKS, MAX_FISH, type Wildlife } from '../town/wildlife';
 
 /** Draw distances (world units from the camera): beyond them an animal is not drawn at all (it would be a speck). */

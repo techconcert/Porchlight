@@ -1,3 +1,4 @@
+import type { Builder, RGB, V } from './geo';
 import type { buildingTemplate, groundTemplate } from '../modules/build';
 import type { pierTemplate } from '../modules/pier';
 import type { stiltTemplate } from '../modules/stilts';
@@ -56,8 +57,42 @@ export interface Kit {
   stilt: typeof stiltTemplate;
 }
 
+export type TreeKind = 'round' | 'conifer' | 'blossom';
+export type PersonKind = 'adult' | 'kid' | 'dress';
+export type CarKind = 'hatch' | 'van';
+
+/**
+ * Props, trees, figures and vehicles: builders that add procedural geometry to a `Builder` (src/theme/geo.ts), each with a level of detail
+ * (0 detail, 1 mid, 2 far), at local units about 1 per metre of the scale bible. `treeSizes` is placement data, not just look: canopy radius
+ * and perch heights derive from it (town/props.ts, town/wildlife.ts).
+ */
+export interface PropKit {
+  /** Scale of a small, medium and large tree. */
+  treeSizes: readonly number[];
+  /** Coat colours of the figures, as linear RGB. */
+  coats: readonly RGB[];
+  tree(b: Builder, kind: TreeKind, x: number, z: number, s: number, lod: number, seed?: number): void;
+  person(b: Builder, kind: PersonKind, x: number, z: number, yaw: number, lod: number, seed?: number, coatCol?: RGB): void;
+  /** `glow` receives the lights (emissive at night). */
+  car(b: Builder, glow: Builder, kind: CarKind, x: number, z: number, yaw: number, lod: number, seed?: number, bodyCol?: RGB): void;
+  /** Returns the halo position. */
+  lamp(b: Builder, g: Builder, x: number, z: number): V;
+  fence(b: Builder, x0: number, x1: number, z: number, g0: number, g1: number, lod?: number): void;
+  barrel(b: Builder, x: number, z: number, lod?: number): void;
+  crate(b: Builder, x: number, y: number, z: number, s: number): void;
+  vegBed(b: Builder, x: number, z: number, w: number, d: number, lod?: number): void;
+  flowers(b: Builder, x: number, z: number, n: number, seed: number, spread?: number, far?: boolean): void;
+  bench(b: Builder, x: number, z: number, lod?: number): void;
+  pathStrip(b: Builder): void;
+  pathRound(b: Builder): void;
+  /** `b` the stone rim, `w` the water. */
+  pond(b: Builder, w: Builder): void;
+  fountain(b: Builder, w: Builder): void;
+}
+
 export interface Theme {
   id: string;
   palette: Palette;
   kit: Kit;
+  props: PropKit;
 }

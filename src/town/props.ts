@@ -2,7 +2,7 @@ import { LAND, type Grid } from '../grid/grid';
 import type { Occupancy } from '../grid/occupancy';
 import { hash, makeRng } from '../grid/rng';
 import { makeGroundAt } from '../grid/terrain';
-import { TREE_SIZES } from '../hero/props';
+import { theme } from '../theme';
 import type { Building } from './buildings';
 import { dressCourtyard, findCourtyards } from './courtyards';
 
@@ -13,7 +13,7 @@ export const LAMP_GAP = 3.4, LAMP_DOOR_GAP = 0.6;
 /** Distance of a lamp from the wall it stands against (inside the sidewalk strip). */
 const LAMP_WALL = 0.075;
 
-export interface PlacedTree { /** Vertex it stands on. */ v: number; x: number; y: number; /** 0 round, 1 conifer, 2 blossom. */ kind: 0 | 1 | 2; /** 0 small, 1 medium, 2 large (TREE_SIZES). */ size: 0 | 1 | 2; seed: number; /** Extra scale (bushes in courtyards). */ scale?: number; /** Ground height under it (set by placeProps). */ z?: number }
+export interface PlacedTree { /** Vertex it stands on. */ v: number; x: number; y: number; /** 0 round, 1 conifer, 2 blossom. */ kind: 0 | 1 | 2; /** 0 small, 1 medium, 2 large (theme().props.treeSizes). */ size: 0 | 1 | 2; seed: number; /** Extra scale (bushes in courtyards). */ scale?: number; /** Ground height under it (set by placeProps). */ z?: number }
 /** A garden plot on a free vertex: (dx, dy) is the unit direction towards the home it belongs to (grid space), `kind` 0 vegetable bed, 1 flowers and bench, 2 yard (crates and barrel). */
 export interface PlacedGarden { /** Building id of the home it belongs to. */ home: number; v: number; x: number; y: number; dx: number; dy: number; kind: 0 | 1 | 2; seed: number; z?: number }
 export interface PlacedLamp { x: number; y: number; z?: number }
@@ -30,7 +30,7 @@ const unit = (v: number, salt: number) => hash(v, salt) / 4294967296;
 const CANOPY = 0.5;
 export interface ClumpTree { x: number; y: number; kind: 0 | 1 | 2; size: 0 | 1 | 2; scale: number; seed: number }
 /** Canopy radius of a clump tree in world units. */
-export const canopyRadius = (t: { size: number; scale?: number }) => CANOPY * TREE_SIZES[t.size]! * (t.scale ?? 1);
+export const canopyRadius = (t: { size: number; scale?: number }) => CANOPY * theme().props.treeSizes[t.size]! * (t.scale ?? 1);
 
 /** Canopies of a clump may overlap by this share of the smaller radius, so a clump reads as one full group. */
 export const CANOPY_OVERLAP = 0.25;

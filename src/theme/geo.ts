@@ -1,6 +1,5 @@
-// Hero prototype geometry kit (art direction spec, section 4.2). Every part is a grid surface whose normals are smoothed
-// (accumulated over adjacent faces, optionally welded across parts of one group), with a baked colour per vertex.
-// Nothing here touches the game's town kit.
+// Procedural geometry builder (art direction spec, section 4.2), shared by every theme's props and figures. Every part is a grid surface whose normals
+// are smoothed (accumulated over adjacent faces, optionally welded across parts of one group), with a baked colour per vertex.
 import { BufferGeometry, Color, Float32BufferAttribute } from 'three';
 
 export type V = [number, number, number];
