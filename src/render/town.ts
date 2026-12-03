@@ -11,7 +11,8 @@ import { hash } from '../grid/rng';
 import { LAND, vertexNeighbors } from '../grid/grid';
 import { latticeField, makeGroundAt } from '../grid/terrain';
 import { deriveBuildings, facesBuilding, type Building } from '../town/buildings';
-import { CHIMNEY_GABLE_CHANCE, CHIMNEY_HIP_CHANCE, CHUNK_SIZE, FLOOR_HEIGHT, PALETTE, QUAD, ROOF_COLOURS, TIERS, TIER_MODE, WALL_FAMILIES } from '../config';
+import { CHIMNEY_GABLE_CHANCE, CHIMNEY_HIP_CHANCE, CHUNK_SIZE, FLOOR_HEIGHT, QUAD, TIERS, TIER_MODE } from '../config';
+import { theme } from '../theme';
 import { assignTiers, NearMesh, QATTRS, vertsOf, type QGeo } from './tiers';
 import { assignColours, type BuildingInfo, type Colours } from '../town/palette';
 import { districtOf, shingleOfDistrict } from '../town/district';
@@ -32,19 +33,8 @@ const DETAIL_SLOTS = new Set<number>([SLOT.TRIM, SLOT.SHUTTER, SLOT.LINE, SLOT.R
 interface Chunk { quads: number[]; lod: Mesh | null; merge?: boolean; /** The far copy draws its small parts (all of it) now; see `updateDetail`. */ full?: boolean }
 interface Anim { mesh: Mesh; t0: number; dur: number; add: boolean; cells: number[] }
 
-const rgb = (hex: number) => new Color(hex).toArray() as [number, number, number];
-const FIXED: Record<number, [number, number, number]> = {
-  [SLOT.TRIM]: rgb(PALETTE.trim), [SLOT.GLASS]: rgb(PALETTE.glass), [SLOT.SHOPGLASS]: rgb(PALETTE.glass), [SLOT.AWNING]: rgb(PALETTE.awning), [SLOT.DOOR]: rgb(PALETTE.door),
-  [SLOT.SHUTTER]: rgb(PALETTE.shutter), [SLOT.TIMBER]: rgb(PALETTE.timber), [SLOT.IRON]: rgb(PALETTE.iron), [SLOT.STEP]: rgb(PALETTE.stone), [SLOT.STONE]: rgb(PALETTE.stone), [SLOT.CHIMNEY]: rgb(PALETTE.chimney), [SLOT.ROAD]: rgb(PALETTE.road),
-  [SLOT.GARAGE]: rgb(PALETTE.garage), [SLOT.RIB]: rgb(PALETTE.rib), [SLOT.SIDEWALK]: rgb(PALETTE.sidewalk), [SLOT.CURB]: rgb(PALETTE.curb), [SLOT.LINE]: rgb(PALETTE.line), [SLOT.WATER]: rgb(PALETTE.water), [SLOT.LEAF]: rgb(PALETTE.leaf), [SLOT.RAIL]: rgb(PALETTE.beam), [SLOT.BLOOM]: rgb(0xf08aa8), [SLOT.LAMP]: rgb(0xffcf80), [SLOT.DARK]: rgb(PALETTE.beam), [SLOT.PLANK]: rgb(PALETTE.plank), [SLOT.SAND]: rgb(0xf1dcaa),
-  [SLOT.BANKMIX]: rgb(PALETTE.stone), [SLOT.BANKWET]: rgb(PALETTE.stone).map((x) => x * 0.62) as [number, number, number],
-  [SLOT.STONE1]: rgb(PALETTE.stones[0]!), [SLOT.STONE2]: rgb(PALETTE.stones[1]!), [SLOT.STONE3]: rgb(PALETTE.stones[2]!), [SLOT.STONE4]: rgb(PALETTE.stones[3]!), [SLOT.STONE5]: rgb(PALETTE.stones[4]!), [SLOT.MORTAR]: rgb(PALETTE.mortar),
-};
-
 const tmp = new Color();
-/** What a bank or meadow vertex mixes toward as its sand mix rises (kit.ts `sandMix`): the dry beach (its strip beside a river mouth is the shore plane's sand), and the wet sand at the water. */
-const SAND_RGB = new Color(0xf1dcaa), WET_RGB = new Color(0xcfb888);
-const MIX_TO: Record<number, Color> = { [SLOT.MEADOW]: SAND_RGB, [SLOT.BANKMIX]: SAND_RGB, [SLOT.BANKWET]: WET_RGB };
+const baked = () => theme().palette.baked;
 /** The slots of a waterfall quad that are cut finer (the meadow beside the fall). */
 const FALL_MEADOW: ReadonlySet<number> = new Set([SLOT.MEADOW]);
 const TWIST_LIMIT = 0.65;
@@ -58,8 +48,6 @@ const easeOutBack = (t: number) => 1 + 2.70158 * (t - 1) ** 3 + 1.70158 * (t - 1
  * merged into one mesh; only chunks touched by an edit are rebuilt. The cells an edit
  * changes animate as a small separate mesh (pop-in / pop-out) and merge back afterwards.
  */
-/** Roof colours are lifted (slate blue also towards the hero periwinkle); the baked tile tone then varies around 1. */
-const ROOF_LIFT = 1.16;
 export class Town {
   readonly group = new Group();
   private readonly chunks: Chunk[] = [];
@@ -71,9 +59,6 @@ export class Town {
   /** Colours per building (anchor = lowest vertex id) and a per-vertex signature of them, to rebuild exactly the cells whose colours changed. */
   private colours = new Map<number, Colours>();
   private colourSig = new Int32Array(0);
-  private readonly stoneTones = [PALETTE.stone, ...PALETTE.stones].map(rgb);
-  private readonly wallTones = WALL_FAMILIES.map((f) => f.tones.map(rgb));
-  private readonly roofTones = ROOF_COLOURS.map((r, k) => rgb(r.rgb).map((x, i) => Math.min(1, x * ROOF_LIFT) * (k === 0 ? 0.8 : 1) + (k === 0 ? [0.68, 0.8, 0.99][i]! * 0.2 : 0)) as [number, number, number]);
   private readonly vertexNeighbors: number[][];
   /** Neighbours of each vertex in angular order (used to pick a gable axis). */
   private readonly ring: number[][];
@@ -99,7 +84,7 @@ export class Town {
   private garageHomes = new Set<number>();
   /** Lambert in both looks: MeshStandardMaterial (roughness 0.85) cost 0.7 ms more per frame at the street camera (docs/status/rollout-s1.md) for no visible gain on matte vertex-coloured plaster. */
   private readonly material = new MeshLambertMaterial({ vertexColors: true });
-  private readonly glow = { uHome: { value: 0 }, uShop: { value: 0 }, uGlow: { value: new Color(PALETTE.lamp).multiplyScalar(1.5) }, uOcc: { value: null as unknown as DataTexture }, uOccN: { value: 1 }, uTier: { value: null as unknown as DataTexture }, uTierN: { value: 1 }, uTime: { value: 0 }, uWater: { value: new Color(PALETTE.water) }, uGround: { value: new Color(1, 1, 1) } };
+  private readonly glow = { uHome: { value: 0 }, uShop: { value: 0 }, uGlow: { value: new Color(theme().palette.lamp).multiplyScalar(1.5) }, uOcc: { value: null as unknown as DataTexture }, uOccN: { value: 1 }, uTier: { value: null as unknown as DataTexture }, uTierN: { value: 1 }, uTime: { value: 0 }, uWater: { value: new Color(theme().palette.water) }, uGround: { value: new Color(1, 1, 1) } };
   private readonly occTex: DataTexture;
   /** Contact shadows: one soft dark ring on the grass around every building footprint (alpha vertex colours, one draw call). */
   private contact: Mesh | null = null;
@@ -415,7 +400,7 @@ export class Town {
     return c < 0 ? 0 : shingleOfDistrict(districtOf(this.grid.positions[c * 2]!, this.grid.positions[c * 2 + 1]!));
   }
 
-  /** Stone family of the building holding vertex v (one family per building, from its anchor): an index into `PALETTE.stone` + `PALETTE.stones`. */
+  /** Stone family of the building holding vertex v (one family per building, from its anchor): an index into the palette's `baked.stone`. */
   private stoneFamilyAt(v: number): number {
     return this.stoneFamilyOf(this.comp[v]!);
   }
@@ -425,15 +410,15 @@ export class Town {
   }
 
   private stoneRgb(v: number): [number, number, number] {
-    return this.stoneTones[this.stoneFamilyAt(v)]!;
+    return baked().stone[this.stoneFamilyAt(v)]!;
   }
 
   private roofRgb(v: number): [number, number, number] {
-    return this.roofTones[this.colours.get(this.comp[v]!)?.roof ?? 0]!;
+    return baked().roof[this.colours.get(this.comp[v]!)?.roof ?? 0]!;
   }
 
   /**
-   * Paint tool: give every floor of the building (connected block) holding vertex v the wall family `family` (an index into WALL_FAMILIES), or -1 to return it to the
+   * Paint tool: give every floor of the building (connected block) holding vertex v the wall family `family` (an index into the palette's `wallFamilies`), or -1 to return it to the
    * district palette. The choice is per floor, so the building keeps it through later edits and a new floor on top is auto unless the player has a colour selected.
    * Returns false when nothing changed.
    */
@@ -458,7 +443,7 @@ export class Town {
   wallColour(v: number, level: number): [number, number, number] {
     const c = this.colours.get(this.comp[v]!), painted = this.occ.paint(v, level);
     const fam = painted >= 0 ? painted : c ? (level >= 1 && c.upper >= 0 ? c.upper : c.wall) : 0;
-    return this.wallTones[fam]![hash(v, 1) % 3]! as [number, number, number];
+    return baked().wall[fam]![hash(v, 1) % 3]!;
   }
 
   /** Corner states of a slot (0 = ground slot, n = building level n-1). */
@@ -824,7 +809,7 @@ export class Town {
       const lie = (fr !== null || slot === 0) && ny > 0.9 && (s === SLOT.ROAD || s === SLOT.SIDEWALK || s === SLOT.CURB || s === SLOT.LINE || s === SLOT.MEADOW);
       const o = g.split && DETAIL_SLOTS.has(s) ? (g.det ??= newGeo()) : g;
       const lit = s === SLOT.WATER ? WATER_LIT : s === SLOT.MEADOW || s === SLOT.SAND || s === SLOT.BANKMIX || s === SLOT.BANKWET ? GROUND_LIT : s === SLOT.GLASS || s === SLOT.SHOPGLASS ? (s === SLOT.GLASS ? 1 : -1) * (0.1 + 0.9 * ((hash(cell, i >> 1) % 1000) / 1000)) : s === SLOT.LAMP ? 0.04 + 0.1 * ((hash(cell, i >> 1) % 1000) / 1000) : 0;
-      const base = s < 4 ? this.wallColour(vid[s]!, level) : s >= SLOT.STONEB && s < SLOT.STONEB + 4 ? this.stoneRgb(vid[s - SLOT.STONEB]!) : roof ? this.roofRgb(vid[s - 4]!) : skirt ? null : s === SLOT.MEADOW ? null : FIXED[s]!;
+      const base = s < 4 ? this.wallColour(vid[s]!, level) : s >= SLOT.STONEB && s < SLOT.STONEB + 4 ? this.stoneRgb(vid[s - SLOT.STONEB]!) : roof ? this.roofRgb(vid[s - 4]!) : skirt ? null : s === SLOT.MEADOW ? null : baked().slots[s]!;
       for (let j = 0; j < 3; j++) {
         // Baked ambient occlusion (warm, not grey): wall bases, the ground beside them; roofs and parts carry their own in `shade`.
         let occl = 0;
@@ -835,7 +820,7 @@ export class Town {
         if (s === SLOT.MEADOW || s === SLOT.BANKMIX || s === SLOT.BANKWET) { mix = sandMix(sh); sh = 1; } // (the shade of these carries the sand mix of a river bank easing into the beach)
         occl += Math.max(0, 1 - sh);
         const lighter = Math.max(1, sh);
-        if (mix > 0) { const to = MIX_TO[s]!; c = [c[0]! + (to.r - c[0]!) * mix, c[1]! + (to.g - c[1]!) * mix, c[2]! + (to.b - c[2]!) * mix]; }
+        if (mix > 0) { const to = baked().mixTo[s]!; c = [c[0]! + (to[0] - c[0]!) * mix, c[1]! + (to[1] - c[1]!) * mix, c[2]! + (to[2] - c[2]!) * mix]; }
         o.pos.push(p[j * 3]!, p[j * 3 + 1]!, p[j * 3 + 2]!);
         const k3 = j * 3, sl = Math.hypot(sn[k3]!, sn[k3 + 1]!, sn[k3 + 2]!);
         if (sl > 1e-9 && (sn[k3]! * nx + sn[k3 + 1]! * ny + sn[k3 + 2]! * nz) > 0) { o.nor.push(sn[k3]! / sl, sn[k3 + 1]! / sl, sn[k3 + 2]! / sl); o.sm.push(smc[j]!); }

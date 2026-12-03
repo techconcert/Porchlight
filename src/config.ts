@@ -136,9 +136,3 @@ export const HOUSEHOLD = 2;
 /** One game day in real seconds, and the hour the town starts at. */
 export const DAY_SECONDS = 240;
 export const START_HOUR = 10;
-
-/** TEMPORARY (R5 #65 phase B): src/render/town.ts still reads the palette from here; it moves to `theme().palette` when town.ts is split. */
-import { palette } from './theme/default/palette';
-export const PALETTE = palette;
-export const WALL_FAMILIES = palette.wallFamilies;
-export const ROOF_COLOURS = palette.roofColours;

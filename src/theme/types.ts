@@ -27,6 +27,20 @@ export interface ColourTable {
   debugRoad: number; debugWalk: number; debugPark: number; danger: number; dangerGlow: number; ui: number; uiBg: number;
 }
 
+/** Colours baked into the town's vertices (linear RGB), keyed by the engine's SLOT ids and family indices. */
+export interface Baked {
+  /** Colour of every slot with a fixed colour (walls, roofs, stone bands, the meadow and the ground-floor skirt have none here). */
+  slots: Readonly<Record<number, RGB>>;
+  /** What a bank or meadow vertex blends toward as its sand mix rises, by slot. */
+  mixTo: Readonly<Record<number, RGB>>;
+  /** Stone tones: the base stone and the family tones beside it. */
+  stone: readonly RGB[];
+  /** Per wall family, its three tones. */
+  wall: readonly (readonly RGB[])[];
+  /** Per roof family, the tile tone. */
+  roof: readonly RGB[];
+}
+
 /** Colours plus the colour tables and tunables that choose among them. */
 export interface Palette extends ColourTable {
   wallFamilies: readonly WallFamily[];
@@ -43,6 +57,7 @@ export interface Palette extends ColourTable {
   districtRoofShare: number;
   skyKeys: readonly SkyKey[];
   ground: { grass: number; warm: number; cool: number; gridLine: number };
+  baked: Baked;
   /** Sea colours by depth (shallow, mid, deep) and the day water tone. */
   sea: { shallow: number; mid: number; deep: number; day: number };
   /** Dry beach, wet sand at the water, and seabed. */
