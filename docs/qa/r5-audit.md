@@ -26,3 +26,6 @@ New or remaining:
 2. Terrace edge rails read as black outline strokes at mid/far. -> #93
 3. Very large merged roofs in the dense fixture still undulate slightly (residual of #88; generated towns fine).
 4. Harness: plinth_closeup frames still land on roofs.
+
+## Round 3 (r3, final, HEAD after #93 and the theme refactor)
+372 shots, no script errors; tsc clean; vitest 55 files / 422 tests green. All round 1 and 2 findings hold fixed. Accepted residual: very large merged roofs in the dense fixture still undulate at far zoom (generated towns read clean); filed in docs/BACKLOG.md leftovers.
