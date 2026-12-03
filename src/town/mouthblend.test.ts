@@ -9,12 +9,12 @@ import { pickGround, type States } from '../modules/select';
 import { SLOT, sandMix, Tris, type Template } from '../modules/kit';
 
 const nbrsOf = (g: Grid, v: number) => { const o = new Set<number>(); for (const q of g.vertexQuads[v]!) for (let k = 0; k < 4; k++) if (g.quads[q * 4 + k] === v) { o.add(g.quads[q * 4 + (k + 1) % 4]!); o.add(g.quads[q * 4 + (k + 3) % 4]!); } return [...o]; };
-const hash = (T: Tris) => { let h = 2166136261; for (const a of [T.pos, T.slot, T.shade, T.nrm, T.fad]) for (const x of a) { h ^= Math.round(x * 1e6) | 0; h = Math.imul(h, 16777619) >>> 0; } return h >>> 0; };
+const hash = (T: Tris) => { let h = 2166136261; for (const a of [T.pos, T.slot, T.shade]) for (const x of a) { h ^= Math.round(x * 1e6) | 0; h = Math.imul(h, 16777619) >>> 0; } return h >>> 0; };
 const verts = (t: Template, slots: number[]) => { const out: { p: number[]; f: number; slot: number }[] = []; for (let i = 0; i < t.slot.length; i++) if (slots.includes(t.slot[i]!)) for (let j = 0; j < 3; j++) out.push({ p: Array.from(t.pos.subarray(i * 9 + j * 3, i * 9 + j * 3 + 3)), f: sandMix(t.shade[i * 3 + j]!), slot: t.slot[i]! }); return out; };
 
 describe('river mouths: the stone banks ease into the beach (#60)', () => {
-  it('inland banks are unchanged: a river cell with no mouth near it builds exactly what it did before the blend (checksum of the old code)', () => {
-    const sts: [number[], number, number][] = [[[3, 3, 0, 0], 0, 112310941], [[3, 3, 0, 0], 5, 3977008007], [[3, 0, 0, 0], 0, 835271287], [[3, 3, 3, 0], 0, 3754275777]];
+  it('inland banks are unchanged: a river cell with no mouth near it builds exactly what it did before the blend (checksum of positions, slots and shades; #62 added smooth normals, which are not hashed, and gave the waterfall cheek the bank stone slot, which changed the fall 5 sum)', () => {
+    const sts: [number[], number, number][] = [[[3, 3, 0, 0], 0, 1225712669], [[3, 3, 0, 0], 5, 715017695], [[3, 0, 0, 0], 0, 189765199], [[3, 3, 3, 0], 0, 1691179305]];
     for (const [st, fall, sum] of sts) { const T = new Tris(); waterLayer(T, st as unknown as States, fall, 0); expect(hash(T), `${st.join()} fall ${fall}`).toBe(sum); }
   });
 

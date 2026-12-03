@@ -37,10 +37,18 @@ export const MOUTH_D = 0.5;
 export const mouthCorner = (s: States, k: number): boolean => isRiver(s[k]!) && [1, 3].some((j) => isSea(s[(k + j) % 4]!) && !isRiver(s[(k + 4 - j) % 4]!) && !isSea(s[(k + 4 - j) % 4]!));
 const TAPER = 0.45, SWELL = 0.22, ROUND = 0.34;
 /** Bank: a stone wall down to a ledge just above the water, then a darker wet wall to the bed. Ledge height and width (metres, width in half-edge units of the cell). */
-const LEDGE_Z = -0.04, LEDGE_W = 0.05, WATER_N = 6;
+export const LEDGE_Z = -0.04;
+const LEDGE_W = 0.05, WATER_N = 6;
 /** A fall edge: segments through the band (one quadrant holds half of it), how far down the stream the plunge pool's foam reaches (quadrant units), and the depth value of its foam. */
 const BAND_N = 6, PLUNGE_L = 0.8, FOAM_D = 0.03, CHEEK_ROWS = 5;
 const UP: V3 = [0, 0, 1];
+/**
+ * Smooth bank normals (#62). The bank is a chain of small flat pieces (per quadrant, per branch of the ladder below), so flat shading would show every joint. Each vertex instead carries the normal of the
+ * profile there, turned along the path by the average of its two segments, so the shading is one continuous curve along the bank across the pieces and across cell borders. The profile is rounded in the shading:
+ * the coping lip tilts up, the ledge's outer edge tilts out and the wet wall's top eases from it. `n` is the horizontal outward direction (cell frame); a template normal has length 3 (see modules/stone.ts `sm3`).
+ */
+const bn = (n: readonly [number, number], out: number, up: number): V3 => { const k = 3 / (Math.hypot(out, up) || 1); return [n[0] * out * k, n[1] * out * k, up * k]; };
+const N_LIP = [0.64, 0.77] as const, N_LEDGE_IN = [0, 1] as const, N_LEDGE_OUT = [0.45, 0.89] as const, N_WET_TOP = [0.8, 0.6] as const, N_FOOT = [1, 0] as const;
 /** Where a river wall ends at a mouth: its length (half-edge units), how far it curves out under the beach, and its segments. */
 const TAPER_L = 0.55, TAPER_N = 12;
 const sstep = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -89,23 +97,38 @@ export function waterLayer(T: Tris, s: States, fall = 0, blend = 0): void {
     const sandBank = (c: number, a: boolean, b: boolean) => (a !== b ? bankD(c, a ? (c + 1) % 4 : (c + 3) % 4) : null);
     /** Bank wall along a polyline of (u, t) points; `toward(i)` is the horizontal direction (cell vector) the wall faces, into the water. */
     const wall = (path: [number, number][], toward: (i: number) => V3, shift: (q: [number, number], w: number) => [number, number], slot: (i: number) => number = () => SLOT.STONE, cheek = -1, sand: (q: [number, number]) => number = () => 0) => {
+      // Outward horizontal unit normal of each segment (perpendicular to it, on the side `toward` faces), and at each path point the average of its two segments': one shared normal per point.
+      const segN = path.slice(0, -1).map((q, i): [number, number] => {
+        const a = pt(q[0], q[1], 0), b = pt(path[i + 1]![0], path[i + 1]![1], 0), tw = toward(i), tl = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (tl < 1e-9) { const l = Math.hypot(tw[0], tw[1]) || 1; return [tw[0] / l, tw[1] / l]; }
+        const nx = (b[1] - a[1]) / tl, ny = -(b[0] - a[0]) / tl, sg = nx * tw[0] + ny * tw[1] < 0 ? -1 : 1;
+        return [nx * sg, ny * sg];
+      });
+      // (an end point has one segment: its normal continues the turn of the next one back by half a step, so it is the tangent normal there and the neighbouring piece, whose end is its own, agrees)
+      const nAt = (i: number): [number, number] => {
+        const a = segN[i - 1], b = segN[i], o = segN.length > 1 ? (i === 0 ? segN[1]! : segN[segN.length - 2]!) : null;
+        const e = a && b ? [a[0] + b[0], a[1] + b[1]] : o ? [1.5 * (a ?? b!)[0] - 0.5 * o[0], 1.5 * (a ?? b!)[1] - 0.5 * o[1]] : [(a ?? b!)[0], (a ?? b!)[1]], l = Math.hypot(e[0]!, e[1]!) || 1;
+        return [e[0]! / l, e[1]! / l];
+      };
+      const nrm = (i: number, p: readonly [number, number]) => bn(nAt(i), p[0], p[1]);
       for (let i = 0; i + 1 < path.length; i++) {
         const [u0, t0] = path[i]!, [u1, t1] = path[i + 1]!;
         const g0 = sand(path[i]!), g1 = sand(path[i + 1]!);
         if (g0 > 0 || g1 > 0) {
           segs.push([...pt(u0, t0, 0).slice(0, 2), ...pt(u1, t1, 0).slice(0, 2), g0, g1]);
           // The bank easing into the beach: the vertical piece shortens, the ledge widens into a slope down to just above the water, and the colour mixes stone to sand (carried in the shade).
-          const [zv0, w0, zl0, zb0] = profile(g0), [zv1, w1, zl1, zb1] = profile(g1), [a0, b0] = shift([u0, t0], w0), [a1, b1] = shift([u1, t1], w1);
+          const [zv0, w0, zl0, zb0] = profile(g0), [zv1, w1, zl1, zb1] = profile(g1), [a0, b0] = shift(path[i]!, w0), [a1, b1] = shift(path[i + 1]!, w1);
           const m0 = mixShade(g0), m1 = mixShade(g1);
-          if (zv0 < -1e-5 || zv1 < -1e-5) T.face([pt(u0, t0, 0), pt(u1, t1, 0), pt(u1, t1, zv1), pt(u0, t0, zv0)], SLOT.BANKMIX, toward(i), [m0, m1, m1, m0]);
-          T.face([pt(u0, t0, zv0), pt(u1, t1, zv1), pt(a1, b1, zl1), pt(a0, b0, zl0)], SLOT.BANKMIX, UP, [m0, m1, m1, m0]);
-          if (zl0 - zb0 > 1e-4 || zl1 - zb1 > 1e-4) T.face([pt(a0, b0, zl0), pt(a1, b1, zl1), pt(a1, b1, zb1), pt(a0, b0, zb0)], SLOT.BANKWET, toward(i), [m0, m1, m1, m0]);
+          const [ni, nj] = [i, i + 1];
+          if (zv0 < -1e-5 || zv1 < -1e-5) T.face([pt(u0, t0, 0), pt(u1, t1, 0), pt(u1, t1, zv1), pt(u0, t0, zv0)], SLOT.BANKMIX, toward(i), [m0, m1, m1, m0], [nrm(ni, N_LIP), nrm(nj, N_LIP), nrm(nj, N_FOOT), nrm(ni, N_FOOT)]);
+          T.face([pt(u0, t0, zv0), pt(u1, t1, zv1), pt(a1, b1, zl1), pt(a0, b0, zl0)], SLOT.BANKMIX, UP, [m0, m1, m1, m0], [nrm(ni, N_LEDGE_IN), nrm(nj, N_LEDGE_IN), nrm(nj, N_LEDGE_OUT), nrm(ni, N_LEDGE_OUT)]);
+          if (zl0 - zb0 > 1e-4 || zl1 - zb1 > 1e-4) T.face([pt(a0, b0, zl0), pt(a1, b1, zl1), pt(a1, b1, zb1), pt(a0, b0, zb0)], SLOT.BANKWET, toward(i), [m0, m1, m1, m0], [nrm(ni, N_WET_TOP), nrm(nj, N_WET_TOP), nrm(nj, N_FOOT), nrm(ni, N_FOOT)]);
           continue;
         }
-        const [a0, b0] = shift([u0, t0], LEDGE_W), [a1, b1] = shift([u1, t1], LEDGE_W);
-        T.face([pt(u0, t0, 0), pt(u1, t1, 0), pt(u1, t1, LEDGE_Z), pt(u0, t0, LEDGE_Z)], slot(i), toward(i), [1.2, 1.2, 1.0, 1.0]); // upper wall, lit coping at the top
-        T.face([pt(u0, t0, LEDGE_Z), pt(u1, t1, LEDGE_Z), pt(a1, b1, LEDGE_Z), pt(a0, b0, LEDGE_Z)], slot(i), UP, [1.28, 1.28, 1.28, 1.28]); // the ledge
-        if (cheek < 0 || i < cheek) T.face([pt(a0, b0, LEDGE_Z), pt(a1, b1, LEDGE_Z), pt(a1, b1, WALL_BOT), pt(a0, b0, WALL_BOT)], slot(i), toward(i), [0.82, 0.82, 0.5, 0.5]); // wet wall into the water
+        const [a0, b0] = shift(path[i]!, LEDGE_W), [a1, b1] = shift(path[i + 1]!, LEDGE_W);
+        T.face([pt(u0, t0, 0), pt(u1, t1, 0), pt(u1, t1, LEDGE_Z), pt(u0, t0, LEDGE_Z)], slot(i), toward(i), [1.2, 1.2, 1.0, 1.0], [nrm(i, N_LIP), nrm(i + 1, N_LIP), nrm(i + 1, N_FOOT), nrm(i, N_FOOT)]); // upper wall, lit coping at the top
+        T.face([pt(u0, t0, LEDGE_Z), pt(u1, t1, LEDGE_Z), pt(a1, b1, LEDGE_Z), pt(a0, b0, LEDGE_Z)], slot(i), UP, [1.28, 1.28, 1.28, 1.28], [nrm(i, N_LEDGE_IN), nrm(i + 1, N_LEDGE_IN), nrm(i + 1, N_LEDGE_OUT), nrm(i, N_LEDGE_OUT)]); // the ledge
+        if (cheek < 0 || i < cheek) T.face([pt(a0, b0, LEDGE_Z), pt(a1, b1, LEDGE_Z), pt(a1, b1, WALL_BOT), pt(a0, b0, WALL_BOT)], slot(i), toward(i), [0.82, 0.82, 0.5, 0.5], [nrm(i, N_WET_TOP), nrm(i + 1, N_WET_TOP), nrm(i + 1, N_FOOT), nrm(i, N_FOOT)]); // wet wall into the water
       }
       if (cheek >= 0) {
         // The stone cheek of a waterfall (v4 #57): below the drop the bank wall stands tall between the low water and the bank, so its wet face is laid in stacked stone (modules/stone.ts). It is authored in
@@ -113,7 +136,7 @@ export function waterLayer(T: Tris, s: States, fall = 0, blend = 0): void {
         const xy = (q: [number, number]) => { const [a, b] = shift(q, LEDGE_W), p = pt(a, b, 0); return [p[0] * QUAD, p[1] * QUAD] as const; };
         const [x0, y0] = xy(path[cheek]!), [x1, y1] = xy(path[path.length - 1]!), len = Math.hypot(x1 - x0, y1 - y0), tw = toward(cheek), tl = Math.hypot(tw[0], tw[1]) || 1;
         const n: V3 = [tw[0] / tl, tw[1] / tl, 0], u: V3 = [(x1 - x0) / len, (y1 - y0) / len, 0];
-        stoneWall(new Kit(T), { at: (s2, z, o) => [x0 + u[0] * s2 + n[0] * o, y0 + u[1] * s2 + n[1] * o, z * FLOOR_HEIGHT], n, u, s0: 0, s1: len, z0: WALL_BOT, z1: LEDGE_Z, seed: 4001 + k * 17 + (n[0] > 0.5 ? 1 : 0), row: (LEDGE_Z - WALL_BOT) / CHEEK_ROWS, proud: 0.012 });
+        stoneWall(new Kit(T), { at: (s2, z, o) => [x0 + u[0] * s2 + n[0] * o, y0 + u[1] * s2 + n[1] * o, z * FLOOR_HEIGHT], n, u, s0: 0, s1: len, z0: WALL_BOT, z1: LEDGE_Z, slot: SLOT.STONE, seed: 4001 + k * 17 + (n[0] > 0.5 ? 1 : 0), row: (LEDGE_Z - WALL_BOT) / CHEEK_ROWS, proud: 0.012 });
       }
     };
     /** Water surface with a depth value per vertex in the shade channel (1 mid-stream, 0 at a bank): the shader tints deep and shallow. */
@@ -197,7 +220,7 @@ export function waterLayer(T: Tris, s: States, fall = 0, blend = 0): void {
       // Beside a mouth (#60) the bank round the house eases into the beach too: D runs from the one river corner's wall end to the other's along the ring.
       const hN = bankD((k + 1) % 4, (k + 2) % 4), hM = bankD((k + 3) % 4, (k + 2) % 4), at1 = 1 - TAPER;
       const sandRing = hN && hM ? (q: [number, number]) => sandAt(hN(at1) + (hM(at1) - hN(at1)) * Math.max(0, bank.indexOf(q)) / (bank.length - 1)) : undefined;
-      wall(bank, (i) => { const a = n(bank[i]!), b = n(bank[i + 1]!); return vec(a[0] + b[0], a[1] + b[1]); }, (q, w) => { const d = n(q); return [q[0] + w * d[0], q[1] + w * d[1]]; }, undefined, -1, sandRing);
+      wall(bank, (i) => { const a = n(bank[i]!), b = n(bank[i + 1]!); return vec(a[0] + b[0], a[1] + b[1]); }, (q, w) => { const i = Math.max(0, bank.indexOf(q)), a = bank[Math.max(0, i - 1)]!, b = bank[Math.min(bank.length - 1, i + 1)]!, tl = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, d = n(q); let nx = (b[1] - a[1]) / tl, ny = -(b[0] - a[0]) / tl; if (nx * d[0] + ny * d[1] < 0) { nx = -nx; ny = -ny; } return [q[0] + w * nx, q[1] + w * ny]; }, undefined, -1, sandRing);
     } else if (rA && rB) {
       const fl = filletOf(s[k]!), c = 1 - fl, arc = arcPts(c, c, fl, 0, Math.PI / 2);
       const p = (q: [number, number], z: number) => pt(q[0], q[1], z);
