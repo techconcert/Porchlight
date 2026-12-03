@@ -155,7 +155,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
       if (lift > 0 && op && (kind === 'door' || kind === 'garage')) bands.push([op.a1, op.a2, kind === 'door' ? -fd : 0, lift]);
       bands.forEach(([x0, x1, z0, z1], bi) => {
         if (x1 - x0 < 0.004 || z1 - z0 < 0.004) return;
-        if (lod) K.quad(Pt(x0, PO, z0), Pt(x1, PO, z0), Pt(x1, PO, z1), Pt(x0, PO, z1), SLOT.MORTAR, N3, [0.8, 0.8, 1, 1]);
+        if (lod) K.quad(Pt(x0, PO, z0), Pt(x1, PO, z0), Pt(x1, PO, z1), Pt(x0, PO, z1), SLOT.STONEB + owner, N3, [0.78, 0.78, 1, 1]); // (the same toned stone quad as the plinth above: no grey band at distance)
         else stoneWall(K, { at: (s, z, o) => Pt(s, PO + o, z), n: N3, u: U3, s0: x0, s1: x1, z0, z1, seed: seed * 211 + arm * 53 + 17 + bi, row: 0.1, slot: SLOT.STONEB + owner });
       });
     }
