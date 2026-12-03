@@ -2,7 +2,7 @@ import { FLOOR_HEIGHT, QUAD } from '../config';
 import { hash } from '../grid/rng';
 
 export type V3 = [number, number, number];
-/** A normal that may carry border fade data f = [fs, ft, esx, esy] (see roof2.fieldNormal); the renderer applies it with the real warp. */
+/** A normal that may carry border fade data f = [fs, ft, esx, esy] (see roofparts.fieldNormal); the renderer applies it with the real warp. */
 export type NV = V3 & { f?: [number, number, number, number] };
 
 export interface Template {

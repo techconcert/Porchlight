@@ -3,7 +3,7 @@ import { clamp, cross, dot, Kit, mid, norm, P, sub, type NV, type V3 } from './k
 import type { RoofSurf } from './roof';
 
 /**
- * Roof parts: smooth normals from the analytic height field, a slab patch, and the rolled rim.
+ * Surface parts shared by roofs, terraces and timber (walls.ts): smooth normals from the analytic height field, a slab patch, the rolled rim, and the round roll (ridge and hip caps, timber sweeps).
  * Normals are in the cell's metric frame (see `Template.nrm`); the renderer maps them onto the real quad.
  */
 const sstep = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -41,7 +41,7 @@ export const SLAB_DROP = 0.012;
 export const RIM_R = 0.04; // rim radius (metres): the slab is twice this thick at the edge
 
 /** Slab patch of one roof corner: `n` x `n` cells following the surface a little under the tiles, smooth normals, shade per vertex from `shadeAt`. */
-export function slabV2(K: Kit, S: RoofSurf, NF: (s: number, t: number) => NV, slot: number, n: number, shadeAt: (p: V3) => number): void {
+export function slab(K: Kit, S: RoofSurf, NF: (s: number, t: number) => NV, slot: number, n: number, shadeAt: (p: V3) => number): void {
   const node = (i: number, j: number): V3 => { const p = S.p3((i / n) * (S.sMax), (j / n) * S.tMax); return [p[0], p[1], p[2] - SLAB_DROP]; };
   const nrm = (i: number, j: number): NV => NF((i / n) * S.sMax, (j / n) * S.tMax);
   const up: V3 = [0, 0, 1];
@@ -56,7 +56,7 @@ export function slabV2(K: Kit, S: RoofSurf, NF: (s: number, t: number) => NV, sl
  * slab round the front to the underside, as in the hero roofs. The section depends only on the surface at the border, so cells that share the border meet exactly.
  * `out` is the horizontal direction away from the roof.
  */
-export function rimV2(K: Kit, S: RoofSurf, NF: (s: number, t: number) => NV, slot: number, alongS: boolean, out: V3, shadeAt: (p: V3) => number, capEnd: boolean): void {
+export function rim(K: Kit, S: RoofSurf, NF: (s: number, t: number) => NV, slot: number, alongS: boolean, out: V3, shadeAt: (p: V3) => number, capEnd: boolean): void {
   const ext = alongS ? S.tMax : S.sMax, edge = alongS ? S.sMax : S.tMax, nU = K.mid ? 2 : 6, nPhi = K.mid ? 2 : 5, r = RIM_R;
   const at = (u: number): [number, number] => (alongS ? [edge, u * ext] : [u * ext, edge]);
   const ring = (u: number, endScale = 1): { p: V3; n: V3 }[] => {
@@ -87,7 +87,7 @@ export function rimV2(K: Kit, S: RoofSurf, NF: (s: number, t: number) => NV, slo
  * smooth normals, slightly pinched every ~0.18 m like the segmented ridge blobs of the hero, and tapering to a soft round end where `taper` is set at the far end.
  * `shadeAt(i, phi)` gives the shade (the caller sets segment tone and the lit top). Normals are class 2 (like tiles).
  */
-export function rollV2(K: Kit, line: V3[], side: V3 | null, r: number, phi0: number, phi1: number, slot: number, shadeAt: (i: number, phi: number) => number, taper = false, out: V3 | null = null, lift = 0.25, fine = false): void {
+export function roll(K: Kit, line: V3[], side: V3 | null, r: number, phi0: number, phi1: number, slot: number, shadeAt: (i: number, phi: number) => number, taper = false, out: V3 | null = null, lift = 0.25, fine = false): void {
   if (K.mid && !fine && line.length > 3) line = line.filter((_, i) => i % 3 === 0 || i === line.length - 1);
   const n = line.length, nPhi = K.mid ? 2 : 5, up: V3 = [0, 0, 1];
   let len = 0; for (let i = 1; i < n; i++) len += Math.hypot(line[i]![0] - line[i - 1]![0], line[i]![1] - line[i - 1]![1], line[i]![2] - line[i - 1]![2]);
