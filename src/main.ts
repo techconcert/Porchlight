@@ -24,6 +24,7 @@ import { createBays, createCrossings, createDebug } from './render/overlays';
 import * as config from './config';
 import { FLOOR_HEIGHT, GRID_RADIUS, GRID_SEED, LATTICE_EDGE, RELAX_ITERATIONS, ROOF_RISE, START_HOUR } from './config';
 import { theme } from './theme';
+import { createSoundscape } from './audio/soundscape';
 
 // The theme is fixed at boot: to use another, call setTheme(...) here, before anything reads it.
 document.title = theme().text.title;
@@ -110,6 +111,7 @@ function generate(seed = 1 + Math.floor(Math.random() * 0x7fffffff)) {
 }
 createGenerateButton(topRight, () => generate());
 createResetButton(topRight, resetMap);
+const sound = createSoundscape({ parent: topRight, camera: view.camera, target: view.controls.target, world: () => w, hour: () => clock.hour });
 const photo = createPhoto({ view, clock, parent: topRight, seed: () => w.seed });
 
 const ray = new Raycaster();
@@ -166,16 +168,16 @@ function refreshHover() {
 /** Birds near an edit take off. */
 const scatter = (v: number) => w.wildlife.scatter(w.grid.positions[v * 2]!, w.grid.positions[v * 2 + 1]!);
 const remove = (v: number) => {
-  if (w.occ.ground(v) === 0 && w.planted.delete(v)) { refreshProps(); return refreshHover(); } // a planted tree goes only when nothing else stands there
+  if (w.occ.ground(v) === 0 && w.planted.delete(v)) { sound.chime('demolish'); refreshProps(); return refreshHover(); } // a planted tree goes only when nothing else stands there
   const level = storey(v);
-  if (w.town.edit(v, 'remove', () => w.occ.removeAt(v, level), performance.now())) scatter(v);
+  if (w.town.edit(v, 'remove', () => w.occ.removeAt(v, level), performance.now())) { scatter(v); sound.chime('demolish'); }
   refreshHover();
 };
 
 /** Raise or Lower the terrain at v (the whole house block when it holds one): rebuild the plinth around it and re-seat the props. */
 const lift = (v: number, up: boolean) => {
   const qs = liftTerrain(w, nbrs, v, up, performance.now());
-  if (qs) { view.setTerrain(qs); refreshProps(); scatter(v); }
+  if (qs) { view.setTerrain(qs); refreshProps(); scatter(v); sound.chime(up ? 'raise' : 'lower'); }
   refreshHover();
 };
 
@@ -206,12 +208,12 @@ attachPointer({
     if (toolbar.tool === 'raise' || toolbar.tool === 'lower') return lift(v, toolbar.tool === 'raise');
     const { occ } = w;
     const tool = toolbar.tool;
-    if (tool === 'paint') { if (occ.floors(v) > 0) w.town.paintBuilding(v, colours.family); return refreshHover(); }
+    if (tool === 'paint') { if (occ.floors(v) > 0) { w.town.paintBuilding(v, colours.family); sound.chime('paint'); } return refreshHover(); }
     if (tool === 'tree') {
-      if (treeAt(v)) { w.planted.set(v, nextTree); nextTree = ((nextTree + 1) % 3) as 0 | 1 | 2; refreshProps(); }
+      if (treeAt(v)) { w.planted.set(v, nextTree); nextTree = ((nextTree + 1) % 3) as 0 | 1 | 2; refreshProps(); sound.chime('tree'); }
       return refreshHover();
     }
-    if (w.town.edit(v, 'add', () => (tool === 'road' ? occ.addRoad(v) : tool === 'river' ? occ.addRiver(v) : tool === 'pier' ? occ.addPier(v) : addFloor(v, tool === 'shop')), performance.now())) scatter(v);
+    if (w.town.edit(v, 'add', () => (tool === 'road' ? occ.addRoad(v) : tool === 'river' ? occ.addRiver(v) : tool === 'pier' ? occ.addPier(v) : addFloor(v, tool === 'shop')), performance.now())) { scatter(v); sound.chime(tool); }
     refreshHover();
   },
   onRemove: (v) => photo.active || (toolbar.tool === 'raise' || toolbar.tool === 'lower' ? lift(v, toolbar.tool === 'lower') : remove(v)), // (right-click or long-press: the inverse of the tool)
@@ -221,6 +223,7 @@ let lastNow = 0, ringTown: unknown = null, ringVersion = -1;
 view.renderer.setAnimationLoop((now) => {
   const dtMs = Math.min(now - lastNow, 100);
   clock.update(dtMs);
+  sound.update(now);
   lastNow = now;
   const light = view.setTime(clock.hour);
   w.town.setNight(light.home, light.shop);
@@ -267,7 +270,7 @@ const project = (v: number, y = 0): [number, number] => {
 };
 
 if (import.meta.env.DEV) {
-  const handle = { photo, openSea, seaLife, colours, config, wild, ray, V3: Vector3, figures, carMeshes, props, debug, view, toolbar, renderer: view.renderer, project, pick, resetMap, generate, edit: (v: number, mode: 'add' | 'remove', fn: () => boolean) => w.town.edit(v, mode, fn, performance.now()), clock };
+  const handle = { sound, photo, openSea, seaLife, colours, config, wild, ray, V3: Vector3, figures, carMeshes, props, debug, view, toolbar, renderer: view.renderer, project, pick, resetMap, generate, edit: (v: number, mode: 'add' | 'remove', fn: () => boolean) => w.town.edit(v, mode, fn, performance.now()), clock };
   for (const k of ['grid', 'occ', 'town', 'data', 'peds', 'traffic', 'planted', 'wildlife'] as const) Object.defineProperty(handle, k, { get: () => w[k], enumerable: true });
   Object.assign(window, { porchlight: handle });
 }
