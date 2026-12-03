@@ -18,3 +18,11 @@ Findings, worst first:
 What already holds up: generated towns at mid zoom (varied roofs, timber framing, crossings, kerbs), piers and stilt houses, river water, beach line at noon, trees.
 
 Harness notes for the next run: plinth_closeup frames miss the plinth (camera lands on roofs); some street/near frames clip into roofs; no junction subject found; clock frozen, so no life in frame.
+
+## Round 2 (r2, 372 shots on HEAD after #62 interim, #63, #87-#91)
+Fixed and confirmed: no magenta at dusk/night, calm shingle courses, quiet terrace paving, no meadow lattice, organic shallow band, bank joints smooth at mid zoom, smooth asphalt.
+New or remaining:
+1. Curved shopfront plinths still show notched stones (dense_centre_street_h12). -> #63 reopened
+2. Terrace edge rails read as black outline strokes at mid/far. -> #93
+3. Very large merged roofs in the dense fixture still undulate slightly (residual of #88; generated towns fine).
+4. Harness: plinth_closeup frames still land on roofs.
