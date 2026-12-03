@@ -1,5 +1,5 @@
 import type { Clock } from '../sim/clock';
-import { PALETTE } from '../config';
+import { theme } from '../theme';
 
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 const SPEEDS = [{ label: '❚❚', speed: 0, title: 'Pause' }, { label: '1×', speed: 1, title: 'Normal speed' }, { label: '4×', speed: 4, title: 'Fast' }];
@@ -8,9 +8,9 @@ const SPEEDS = [{ label: '❚❚', speed: 0, title: 'Pause' }, { label: '1×', s
 export function createClockPanel(parent: HTMLElement, clock: Clock): () => void {
   const el = document.createElement('div');
   el.id = 'clock';
-  el.style.setProperty('--ink', hex(PALETTE.ui));
-  el.style.setProperty('--paper', hex(PALETTE.uiBg));
-  el.style.setProperty('--ember', hex(PALETTE.hover));
+  el.style.setProperty('--ink', hex(theme().palette.ui));
+  el.style.setProperty('--paper', hex(theme().palette.uiBg));
+  el.style.setProperty('--ember', hex(theme().palette.hover));
   const time = document.createElement('span');
   el.appendChild(time);
   const buttons = SPEEDS.map(({ label, speed, title }) => {

@@ -230,7 +230,7 @@ export const SLOT = {
 export const sandMix = (shade: number): number => Math.min(1, Math.max(0, shade - 1));
 export const mixShade = (f: number): number => 1 + f;
 
-/** Stone palette (docs/design-guidelines.md, "Stone"): the slots of the tones, cool first; colours in `PALETTE.stones`. */
+/** Stone palette (docs/design-guidelines.md, "Stone"): the slots of the tones, cool first; colours in the theme palette `stones`. */
 export const STONE_SLOTS: readonly number[] = [SLOT.STONE, SLOT.STONE1, SLOT.STONE2, SLOT.STONE3, SLOT.STONE4, SLOT.STONE5];
 /** Cumulative weights of STONE_SLOTS: base slate 32%, pale grey 18%, deep slate 14%, lilac grey 10%, warm buff 13%, ochre 13%. */
 const STONE_CUM = [0.32, 0.5, 0.64, 0.74, 0.87, 1];

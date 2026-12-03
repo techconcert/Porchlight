@@ -1,5 +1,6 @@
 import { hash } from '../grid/rng';
-import { PALETTE, WALK_SPEED } from '../config';
+import { WALK_SPEED } from '../config';
+import { theme } from '../theme';
 import type { Building } from './buildings';
 import { astar, type Graph } from './graph';
 import { assignJobs, placeAt, type Place, type Resident } from './jobs';
@@ -136,7 +137,7 @@ export class Pedestrians {
       let w = this.walkers.get(k);
       if (!w) {
         const h = hash(k, 5);
-        w = { ...r, state: 'rest', place: r.work >= 0 ? placeAt(r.schedule, hour) : 'home', route: { pts: [], cum: [] }, s: 0, seg: 0, fromDoor: true, then: false, speed: WALK_SPEED * (0.9 + 0.2 * ((h >>> 8) % 100) / 100), x: 0, y: 0, z: 0, dx: 0, dy: 1, sc: 1, phase: 0, fade: 0, cool: 0, look: [h % PALETTE.coats.length, (h >>> 4) % PALETTE.pants.length, (h >>> 8) % PALETTE.skin.length] };
+        w = { ...r, state: 'rest', place: r.work >= 0 ? placeAt(r.schedule, hour) : 'home', route: { pts: [], cum: [] }, s: 0, seg: 0, fromDoor: true, then: false, speed: WALK_SPEED * (0.9 + 0.2 * ((h >>> 8) % 100) / 100), x: 0, y: 0, z: 0, dx: 0, dy: 1, sc: 1, phase: 0, fade: 0, cool: 0, look: [h % theme().palette.coats.length, (h >>> 4) % theme().palette.pants.length, (h >>> 8) % theme().palette.skin.length] };
         this.walkers.set(k, w);
         continue;
       }

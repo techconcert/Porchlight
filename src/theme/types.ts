@@ -18,7 +18,7 @@ export interface RoofColour { name: string; rgb: number; weight: number }
 export interface SkyKey { exp?: number; h: number; horizon: number; top: number; sun: number; sunI: number; hemiSky: number; hemiGround: number; hemiI: number; water: number }
 
 /** The named colours of a theme (hex). */
-export interface Colours {
+export interface ColourTable {
   sky: number; water: number; hover: number; roofs: readonly number[]; timber: number; beam: number; plank: number; stone: number; mortar: number; stones: readonly number[];
   iron: number; rib: number; trim: number; glass: number; door: number; garage: number; shutter: number; chimney: number; leaf: number; awning: number; bay: number; lamp: number;
   coats: readonly number[]; pants: readonly number[]; skin: readonly number[]; cars: readonly number[]; tail: number;
@@ -27,7 +27,7 @@ export interface Colours {
 }
 
 /** Colours plus the colour tables and tunables that choose among them. */
-export interface Palette extends Colours {
+export interface Palette extends ColourTable {
   wallFamilies: readonly WallFamily[];
   roofColours: readonly RoofColour[];
   /** Hard hue pairings that never occur: [roof name, wall name]. */
@@ -42,6 +42,10 @@ export interface Palette extends Colours {
   districtRoofShare: number;
   skyKeys: readonly SkyKey[];
   ground: { grass: number; warm: number; cool: number; gridLine: number };
+  /** Sea colours by depth (shallow, mid, deep) and the day water tone. */
+  sea: { shallow: number; mid: number; deep: number; day: number };
+  /** Dry beach, wet sand at the water, and seabed. */
+  sand: number; wet: number; bed: number;
 }
 
 /** Geometry factories with the engine's `Template` contract, so WFC, tiers, slope refinement and merging stay engine code. */

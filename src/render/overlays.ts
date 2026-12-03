@@ -1,5 +1,6 @@
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, Line, LineBasicMaterial, LineSegments, Mesh, MeshLambertMaterial, Points, PointsMaterial, type Scene } from 'three';
-import { BAY_L, BAY_W, PALETTE, SIDEWALK_M } from '../config';
+import { BAY_L, BAY_W, SIDEWALK_M } from '../config';
+import { theme } from '../theme';
 import type { TownData } from '../town/data';
 import { INTERSECTION, DEAD_END } from '../town/roads';
 import type { Graph } from '../town/graph';
@@ -12,7 +13,7 @@ const hAt = (g: Graph, x: number, y: number) => g.h ? g.h(x, y) : 0;
 
 /** Painted curbside parking bays: an inner line along the lane and two end ticks, one small mesh. */
 export function createBays(scene: Scene) {
-  const mat = new MeshLambertMaterial({ color: PALETTE.bay, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const mat = new MeshLambertMaterial({ color: theme().palette.bay, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   let mesh: Mesh | null = null;
   return (data: TownData) => {
     if (mesh) { scene.remove(mesh); mesh.geometry.dispose(); mesh = null; }
@@ -41,7 +42,7 @@ export function createBays(scene: Scene) {
 
 /** Zebra crossings: cream stripes along the road, laid across it, on every walk-graph edge that crosses a street. One small mesh. */
 export function createCrossings(scene: Scene) {
-  const mat = new MeshLambertMaterial({ color: PALETTE.trim, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const mat = new MeshLambertMaterial({ color: theme().palette.trim, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   let mesh: Mesh | null = null;
   return (data: TownData) => {
     if (mesh) { scene.remove(mesh); mesh.geometry.dispose(); mesh = null; }
@@ -72,12 +73,12 @@ export function createDebug(scene: Scene, parent: HTMLElement) {
   panel.id = 'debug';
   parent.appendChild(panel);
   const mat = (color: number) => new LineBasicMaterial({ color, depthTest: true, transparent: true });
-  const roadLines = new LineSegments(new BufferGeometry(), mat(PALETTE.debugRoad));
-  const walkLines = new LineSegments(new BufferGeometry(), mat(PALETTE.debugWalk));
-  const spotLines = new LineSegments(new BufferGeometry(), mat(PALETTE.debugPark));
+  const roadLines = new LineSegments(new BufferGeometry(), mat(theme().palette.debugRoad));
+  const walkLines = new LineSegments(new BufferGeometry(), mat(theme().palette.debugWalk));
+  const spotLines = new LineSegments(new BufferGeometry(), mat(theme().palette.debugPark));
   const nodes = new Points(new BufferGeometry(), new PointsMaterial({ size: 4, sizeAttenuation: false, vertexColors: true, depthTest: true }));
-  const pathLine = new Line(new BufferGeometry(), mat(PALETTE.hover));
-  const carLine = new Line(new BufferGeometry(), mat(PALETTE.tail));
+  const pathLine = new Line(new BufferGeometry(), mat(theme().palette.hover));
+  const carLine = new Line(new BufferGeometry(), mat(theme().palette.tail));
   const junctions = new Points(new BufferGeometry(), new PointsMaterial({ size: 12, sizeAttenuation: false, vertexColors: true, depthTest: false }));
   const all = [roadLines, walkLines, spotLines, nodes, pathLine, carLine, junctions];
   for (const o of all) { o.renderOrder = 20; o.frustumCulled = false; o.visible = false; scene.add(o); }
@@ -115,8 +116,8 @@ export function createDebug(scene: Scene, parent: HTMLElement) {
     set(spotLines, sp);
     const np: number[] = [], nc: number[] = [];
     const color = (hex: number) => [(hex >> 16) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255];
-    roads.kind.forEach((k, i) => { np.push(roads.x[i]!, Y + 0.02 + hAt(roads, roads.x[i]!, roads.y[i]!), -roads.y[i]!); nc.push(...color(k === INTERSECTION ? PALETTE.hover : k === DEAD_END ? PALETTE.chimney : PALETTE.roofs[1]!)); });
-    walks.x.forEach((x, i) => { np.push(x, Y + hAt(walks, x, walks.y[i]!), -walks.y[i]!); nc.push(...color(PALETTE.debugWalk)); });
+    roads.kind.forEach((k, i) => { np.push(roads.x[i]!, Y + 0.02 + hAt(roads, roads.x[i]!, roads.y[i]!), -roads.y[i]!); nc.push(...color(k === INTERSECTION ? theme().palette.hover : k === DEAD_END ? theme().palette.chimney : theme().palette.roofs[1]!)); });
+    walks.x.forEach((x, i) => { np.push(x, Y + hAt(walks, x, walks.y[i]!), -walks.y[i]!); nc.push(...color(theme().palette.debugWalk)); });
     set(nodes, np, nc);
     const s = data.stats();
     base = `homes ${s.homes}  workplaces ${s.workplaces}\nresidents ${s.residents}  jobs ${s.jobs}\nhome-work routes ${s.pairs}\nroad nodes ${s.roadNodes} (${s.intersections} junctions, ${s.deadEnds} dead ends)\nparking bays ${s.spots}  sidewalk nodes ${s.walkNodes}`;
@@ -135,7 +136,7 @@ export function createDebug(scene: Scene, parent: HTMLElement) {
       const n = node.get(v);
       if (n === undefined) continue;
       jp.push(data0.roads.x[n]!, Y + 0.15 + hAt(data0.roads, data0.roads.x[n]!, data0.roads.y[n]!), -data0.roads.y[n]!);
-      jc.push(...color(b.queue.length ? PALETTE.debugRoad : b.occ ? PALETTE.hover : PALETTE.debugWalk));
+      jc.push(...color(b.queue.length ? theme().palette.debugRoad : b.occ ? theme().palette.hover : theme().palette.debugWalk));
       if (b.occ || b.queue.length) lines.push(`junction ${v}: ${b.occ ? `car ${b.occ.id} in box` : 'clear'}, queue [${b.queue.map((q) => q.id).join(' ')}]`);
     }
     set(junctions, jp, jc);

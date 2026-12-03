@@ -1,4 +1,4 @@
-import { PALETTE } from '../config';
+import { theme } from '../theme';
 
 export type Tool = 'house' | 'road' | 'pier' | 'shop' | 'river' | 'demolish' | 'tree' | 'paint' | 'raise' | 'lower';
 const svg = (d: string) => `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
@@ -35,10 +35,10 @@ const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 export function createToolbar(parent: HTMLElement, onChange: (t: Tool) => void) {
   const bar = document.createElement('div');
   bar.id = 'tools';
-  bar.style.setProperty('--ink', hex(PALETTE.ui));
-  bar.style.setProperty('--paper', hex(PALETTE.uiBg));
-  bar.style.setProperty('--ember', hex(PALETTE.hover));
-  bar.style.setProperty('--danger', hex(PALETTE.danger));
+  bar.style.setProperty('--ink', hex(theme().palette.ui));
+  bar.style.setProperty('--paper', hex(theme().palette.uiBg));
+  bar.style.setProperty('--ember', hex(theme().palette.hover));
+  bar.style.setProperty('--danger', hex(theme().palette.danger));
   const buttons = new Map<Tool, HTMLButtonElement>();
   let current: Tool = 'house';
 
@@ -77,9 +77,9 @@ function createConfirmButton(parent: HTMLElement, id: string, label: string, tit
   b.id = id;
   b.type = 'button';
   b.title = title;
-  b.style.setProperty('--ink', hex(PALETTE.ui));
-  b.style.setProperty('--paper', hex(PALETTE.uiBg));
-  b.style.setProperty('--danger', hex(PALETTE.danger));
+  b.style.setProperty('--ink', hex(theme().palette.ui));
+  b.style.setProperty('--paper', hex(theme().palette.uiBg));
+  b.style.setProperty('--danger', hex(theme().palette.danger));
   let timer = 0;
   const disarm = () => { window.clearTimeout(timer); b.textContent = label; b.setAttribute('aria-pressed', 'false'); };
   b.addEventListener('click', () => {

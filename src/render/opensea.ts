@@ -4,7 +4,9 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { PALETTE, ROOF_COLOURS, SEA_Y, WALL_FAMILIES } from '../config';
+import { SEA_Y } from '../config';
+import { theme } from '../theme';
+import { beach } from './sea';
 import { DEEP, type Grid } from '../grid/grid';
 import { bedAt } from '../grid/seabed';
 import type { Daylight } from './daylight';
@@ -131,8 +133,8 @@ export function planOpenSea(seed: number, grid: Grid, maxDistance: number, q: Qu
     return true;
   };
   for (let k = 0; k < q.boats; k++) {
-    const kind = BOAT_KINDS[k % BOAT_KINDS.length]!, coats = PALETTE.coats, b: Boat = {
-      kind, hull: coats[Math.floor(rnd() * coats.length)]!, trim: PALETTE.trim, coat: coats[Math.floor(rnd() * coats.length)]!,
+    const kind = BOAT_KINDS[k % BOAT_KINDS.length]!, coats = theme().palette.coats, b: Boat = {
+      kind, hull: coats[Math.floor(rnd() * coats.length)]!, trim: theme().palette.trim, coat: coats[Math.floor(rnd() * coats.length)]!,
       r0: prev + 14 + rnd() * 6, harm: [[1 + rnd() * 1.6, rnd() * TAU], [0.6 + rnd() * 0.9, rnd() * TAU]], dir: k % 2 ? 1 : -1, theta0: rnd() * TAU, speed: 1 + rnd() * 0.8, bob: rnd() * TAU,
     };
     while (!clear(b) && b.r0 < play) b.r0 += 2;
@@ -151,7 +153,7 @@ const LH = 0.85, LAMP_Y = 7.5 * LH;
 /** The lighthouse stands a quarter of the way in from the coast's centre, on the rock. */
 const lighthouseAt = (i: Islet): [number, number] => [i.x + i.r * 0.12, i.z - i.r * 0.1];
 
-const SAND = new Color(0xf1dcaa), WET = new Color(0xcfb888), BED = new Color(0xe9dcb2), ROCK = new Color(0xb4a38e), ROCK_HI = new Color(0xd6c9b0);
+const ROCK = new Color(0xb4a38e), ROCK_HI = new Color(0xd6c9b0);
 const GRASS_A = new Color(0x84b852), GRASS_B = new Color(0x6c9f48), LEAVES = [new Color(0x86a864), new Color(0x6f9a4e), new Color(0x93b46c)];
 const c1 = new Color(), c2 = new Color();
 const UPV = new Vector3(0, 1, 0);
@@ -195,7 +197,7 @@ function isletMesh(i: Islet): BufferGeometry {
     const h = y - SEA_Y, tone = fbm((x - i.x) * 0.12 + i.seed, (z - i.z) * 0.12, i.seed + 7);
     const c = c1.copy(GRASS_A).lerp(GRASS_B, tone);
     if (i.rock) c.lerp(ROCK, sstep(0.7, 2.0, h) * (0.55 + 0.45 * fbm((x - i.x) * 0.2, (z - i.z) * 0.2 - i.seed, i.seed + 3))).lerp(ROCK_HI, sstep(2.4, 3.6, h) * 0.5);
-    c.lerp(SAND, 1 - sstep(0.1, 0.42, h)).lerp(WET, 1 - sstep(0.0, 0.1, h)).lerp(BED, sstep(-0.05, -0.5, h));
+    c.lerp(beach().sand, 1 - sstep(0.1, 0.42, h)).lerp(beach().wet, 1 - sstep(0.0, 0.1, h)).lerp(beach().bed, sstep(-0.05, -0.5, h));
     col.push(c.r, c.g, c.b);
   };
   paint(i.x, i.z, pos[1]!);
@@ -215,16 +217,16 @@ function cottage(parts: BufferGeometry[], glass: BufferGeometry[], x: number, y:
   parts.push(bake(rbox(w, h, d, 0.16, 1), wall, tf(x, y + h / 2 - 0.12, z, yaw)));
   const hw = w / 2 + 0.22, a = hw / 0.565, m = tf(x, y + h - 0.12, z, yaw).multiply(new Matrix4().makeScale(1, 0.72, 1)).multiply(new Matrix4().makeRotationZ(Math.PI / 4)).multiply(new Matrix4().makeScale(a, a, d + 0.5));
   parts.push(bake(rbox(1, 1, 1, 0.14, 2), roof, m));
-  parts.push(bake(rbox(0.34, 0.8, 0.34, 0.07), PALETTE.chimney, tf(x, y + h + 0.3, z, yaw).multiply(new Matrix4().makeTranslation(w * 0.18, 0, d * 0.18))));
+  parts.push(bake(rbox(0.34, 0.8, 0.34, 0.07), theme().palette.chimney, tf(x, y + h + 0.3, z, yaw).multiply(new Matrix4().makeTranslation(w * 0.18, 0, d * 0.18))));
   const at = (lx: number, ly: number, lz: number, sx: number, sz: number) => tf(x, y, z, yaw).multiply(new Matrix4().makeTranslation(lx, ly, lz)).multiply(new Matrix4().makeScale(sx, 1, sz));
   for (const s of [-1, 1]) for (const lz of [-d * 0.26, d * 0.26]) glass.push(bake(new BoxGeometry(0.07, 0.42, 0.34), 0xffffff, at(s * (w / 2 + 0.0), h * 0.5 - 0.1, lz, 1, 1)));
   glass.push(bake(new BoxGeometry(0.3, 0.36, 0.07), 0xffffff, at(0, h * 0.62, d / 2 + 0.0, 1, 1)));
-  parts.push(bake(rbox(0.07, 0.8, 0.42, 0.03), PALETTE.door, at(w / 2 + 0.0, 0.28, 0, 1, 1)));
+  parts.push(bake(rbox(0.07, 0.8, 0.42, 0.03), theme().palette.door, at(w / 2 + 0.0, 0.28, 0, 1, 1)));
 }
 
 /** The lighthouse: stone foot, tapered tower in four cream and red stripes, iron gallery, red cap (rounded throughout, one lathe), and the glass lantern. */
 function lighthouse(parts: BufferGeometry[], glass: BufferGeometry[], x: number, y: number, z: number): void {
-  const stone = new Color(PALETTE.stone), cream = new Color(PALETTE.trim), red = new Color(PALETTE.awning), iron = new Color(PALETTE.iron), P: [number, number, Color][] = [];
+  const stone = new Color(theme().palette.stone), cream = new Color(theme().palette.trim), red = new Color(theme().palette.awning), iron = new Color(theme().palette.iron), P: [number, number, Color][] = [];
   const add = (r: number, yy: number, c: Color) => P.push([r, yy, c]);
   add(0.01, 0, stone); add(2.1, 0.02, stone); add(2.45, 0.3, stone); add(2.3, 0.75, stone); add(1.85, 0.95, stone); add(1.8, 1.0, stone);
   const y0 = 1.0, y1 = 6.4, stripes = 4;
@@ -274,7 +276,7 @@ function buildStatic(plan: Plan): Built {
         const t = rnd() * TAU, rho = 0.3 + rnd() * 0.3, [x, z] = isletPoint(i, t, rho), y = isletY(i, t, rho), flat = [[1.4, 0], [-1.4, 0], [0, 1.6], [0, -1.6]].every(([dx, dz]) => Math.abs(isletHeightAt(i, x + dx!, z + dz!) - y) < 0.45);
         if (y - SEA_Y < 1 || !flat || taken.some(([tx, tz, tr]) => Math.hypot(x - tx, z - tz) < tr + 4)) continue;
         const [wf, rf] = COTTAGE_COLOURS[(k + n) % COTTAGE_COLOURS.length]!;
-        cottage(parts, glass, x, y, z, rnd() * TAU, 2.2, 2.9, 1.7, WALL_FAMILIES[wf]!.tones[0], ROOF_COLOURS[rf]!.rgb);
+        cottage(parts, glass, x, y, z, rnd() * TAU, 2.2, 2.9, 1.7, theme().palette.wallFamilies[wf]!.tones[0], theme().palette.roofColours[rf]!.rgb);
         taken.push([x, z, 3.5]);
         break;
       }
@@ -352,12 +354,12 @@ const tri = (pts: [number, number][], depth: number, hex: number, m: Matrix4): B
 };
 /** A boat of the given kind, built once: local frame +x bow, y up, waterline at y = 0 (rim a little above it), merged with colours. */
 function boatGeometry(b: Boat): BufferGeometry {
-  const wood = PALETTE.garage, cream = PALETTE.trim, parts: BufferGeometry[] = [], lift = new Matrix4();
+  const wood = theme().palette.garage, cream = theme().palette.trim, parts: BufferGeometry[] = [], lift = new Matrix4();
   if (b.kind === 2) {
     parts.push(hull(1.5, 0.62, 0.2, 0.1, b.hull, cream, wood));
     parts.push(bake(rbox(0.12, 0.05, 0.52, 0.02), wood, new Matrix4().makeTranslation(0.0, -0.02, 0)));
     for (const s of [-1, 1]) parts.push(bake(rbox(0.9, 0.03, 0.05, 0.015), wood, tf(0.05, 0.1, s * 0.4, s * 0.42)));
-    parts.push(bake(ball(), b.coat, tf(-0.08, 0.2, 0, 0, 0.1, 0.17, 0.1)), bake(ball(), PALETTE.skin[0], tf(-0.08, 0.41, 0, 0, 0.075, 0.075, 0.075)));
+    parts.push(bake(ball(), b.coat, tf(-0.08, 0.2, 0, 0, 0.1, 0.17, 0.1)), bake(ball(), theme().palette.skin[0]!, tf(-0.08, 0.41, 0, 0, 0.075, 0.075, 0.075)));
   } else if (b.kind === 1) {
     parts.push(hull(2.6, 0.95, 0.34, 0.14, b.hull, cream, wood));
     parts.push(bake(new CylinderGeometry(0.035, 0.045, 3.6, 8), wood, new Matrix4().makeTranslation(0.35, 1.8, 0)));
@@ -366,9 +368,9 @@ function boatGeometry(b: Boat): BufferGeometry {
     parts.push(bake(rbox(1.5, 0.05, 0.05, 0.02), wood, new Matrix4().makeTranslation(-0.45, 0.38, 0)));
   } else {
     parts.push(hull(3.1, 1.15, 0.42, 0.16, b.hull, cream, wood));
-    parts.push(bake(rbox(0.85, 0.72, 0.8, 0.14), cream, new Matrix4().makeTranslation(-0.7, 0.34, 0)), bake(rbox(1.05, 0.12, 0.98, 0.05), PALETTE.awning, new Matrix4().makeTranslation(-0.7, 0.74, 0)));
-    parts.push(bake(rbox(0.05, 0.3, 0.4, 0.02), PALETTE.glass, new Matrix4().makeTranslation(-0.27, 0.42, 0)));
-    parts.push(bake(new CylinderGeometry(0.03, 0.04, 1.5, 8), wood, new Matrix4().makeTranslation(0.45, 0.75, 0)), bake(ball(0.07), PALETTE.lamp, new Matrix4().makeTranslation(0.45, 1.5, 0)));
+    parts.push(bake(rbox(0.85, 0.72, 0.8, 0.14), cream, new Matrix4().makeTranslation(-0.7, 0.34, 0)), bake(rbox(1.05, 0.12, 0.98, 0.05), theme().palette.awning, new Matrix4().makeTranslation(-0.7, 0.74, 0)));
+    parts.push(bake(rbox(0.05, 0.3, 0.4, 0.02), theme().palette.glass, new Matrix4().makeTranslation(-0.27, 0.42, 0)));
+    parts.push(bake(new CylinderGeometry(0.03, 0.04, 1.5, 8), wood, new Matrix4().makeTranslation(0.45, 0.75, 0)), bake(ball(0.07), theme().palette.lamp, new Matrix4().makeTranslation(0.45, 1.5, 0)));
     parts.push(bake(rbox(0.4, 0.24, 0.34, 0.05), wood, new Matrix4().makeTranslation(0.78, 0.1, 0.18)), bake(rbox(0.34, 0.2, 0.34, 0.05), b.coat, new Matrix4().makeTranslation(0.9, 0.1, -0.22)));
   }
   lift.makeTranslation(0, 0.55 * [0.42, 0.34, 0.2][b.kind]!, 0); // (freeboard: the rim stands a bit over half the hull depth above the water)
@@ -424,11 +426,11 @@ function haze<M extends Material>(m: M, near: { value: number }, far: { value: n
 export function createOpenSea(scene: Scene): OpenSea {
   const group = new Group(), near = { value: 100 }, far = { value: 500 };
   const staticMat = haze(new MeshLambertMaterial({ vertexColors: true }), near, far);
-  const glassMat = haze(new MeshBasicMaterial({ color: PALETTE.glass, vertexColors: true }), near, far);
+  const glassMat = haze(new MeshBasicMaterial({ color: theme().palette.glass, vertexColors: true }), near, far);
   const boatMat = haze(new MeshLambertMaterial({ vertexColors: true }), near, far);
   const haloMat = haze(new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), near, far);
   const beamMat = new MeshBasicMaterial({ vertexColors: true, transparent: true, blending: AdditiveBlending, depthWrite: false, side: DoubleSide, fog: false, opacity: 0 });
-  const glassDay = new Color(PALETTE.glass), glassNight = new Color(PALETTE.lamp);
+  const glassDay = new Color(theme().palette.glass), glassNight = new Color(theme().palette.lamp);
   const mats: Material[] = [staticMat, glassMat, boatMat, haloMat, beamMat];
   let meshes: Mesh[] = [], beam: Mesh | null = null;
   // Boats: the source geometry of each (posed every frame into one buffer), and the halo/wake buffer.

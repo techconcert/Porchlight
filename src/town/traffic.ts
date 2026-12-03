@@ -1,4 +1,5 @@
-import { BUILDING_CAPACITY_CAP, CAR_L, CAR_ONE_IN, HOUSEHOLD, MAX_CARS, PALETTE } from '../config';
+import { BUILDING_CAPACITY_CAP, CAR_L, CAR_ONE_IN, HOUSEHOLD, MAX_CARS } from '../config';
+import { theme } from '../theme';
 import { hash } from '../grid/rng';
 import type { Building } from './buildings';
 import { astar } from './graph';
@@ -191,7 +192,7 @@ export class Traffic {
     const own = this.spotBy.get(garageKey(home)), s = own && !this.taken.has(own.key) ? own : this.nearestFree(x, y);
     if (!s) return false;
     this.cars.set(key, {
-      id: key, home, kind: hash(key, 9) % 4 === 0 ? 1 : 0, body: hash(key, 3) % PALETTE.cars.length, state: 'parked', dead: false, relocate: false, leaving: false,
+      id: key, home, kind: hash(key, 9) % 4 === 0 ? 1 : 0, body: hash(key, 3) % theme().palette.cars.length, state: 'parked', dead: false, relocate: false, leaving: false,
       spot: s.key, pending: null, x: s.x, y: s.y, z: 0, dx: s.dx, dy: s.dy, seg: 0, sc: 0, fade: 0,
       route: { pts: [], cum: [] }, s: 0, v: 0, zones: [], stops: [], si: 0, vf: [], dirty: false,
     });

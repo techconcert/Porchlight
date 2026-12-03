@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { Color, Scene } from 'three';
 import { createWorld } from '../world';
-import { WALL_FAMILIES } from '../config';
+import { theme } from '../theme';
 import { vertexNeighbors } from '../grid/grid';
-import { SWATCHES } from '../ui/colours';
+import { swatches } from '../ui/colours';
 
-const fam = (name: string) => WALL_FAMILIES.findIndex((f) => f.name === name);
-const tonesOf = (name: string) => WALL_FAMILIES[fam(name)]!.tones;
+const fam = (name: string) => theme().palette.wallFamilies.findIndex((f) => f.name === name);
+const tonesOf = (name: string) => theme().palette.wallFamilies[fam(name)]!.tones;
 const near = (a: readonly number[], hex: number) => { const c = new Color(hex).toArray(); return a.every((x, i) => Math.abs(x - c[i]!) < 0.01); };
 const isTone = (rgb: number[], name: string) => tonesOf(name).some((t) => near(rgb, t));
 
@@ -23,8 +23,8 @@ function town() {
 
 describe('colour picker and Paint tool (#22)', () => {
   it('offers the on-palette wall families and Auto is the default', () => {
-    expect(SWATCHES.length).toBeGreaterThanOrEqual(8);
-    for (const s of SWATCHES) { expect(WALL_FAMILIES[s.family]!.weight).toBeGreaterThan(0); expect(s.rgb).toBe(WALL_FAMILIES[s.family]!.tones[0]); }
+    expect(swatches().length).toBeGreaterThanOrEqual(8);
+    for (const s of swatches()) { expect(theme().palette.wallFamilies[s.family]!.weight).toBeGreaterThan(0); expect(s.rgb).toBe(theme().palette.wallFamilies[s.family]!.tones[0]); }
   });
 
   it('Paint colours every floor of the building clicked, and only that building', () => {

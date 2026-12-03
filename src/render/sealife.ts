@@ -2,7 +2,8 @@ import {
   BufferGeometry, Color, DoubleSide, DynamicDrawUsage, Float32BufferAttribute, Group, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, Quaternion, Scene, Vector3, type Material,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { BUILD_DEPTH, PALETTE, SEA_Y } from '../config';
+import { BUILD_DEPTH, SEA_Y } from '../config';
+import { themed } from '../theme';
 import type { Grid } from '../grid/grid';
 import { DEEP_LIMIT, ball, bake, boatPose, mulberry, reachOf, sstep, type Plan } from './opensea';
 
@@ -84,7 +85,7 @@ export function planSeaLife(seed: number, grid: Grid, open: Plan | null): SeaPla
 // ---------------------------------------------------------------- creatures (local frame: +x forward, y up)
 
 interface Src { pos: Float32Array; nrm: Float32Array; col: Float32Array; count: number }
-const SKIN = { dolphinBack: new Color(0x5b7cae), whaleBack: new Color(0x566c96), belly: new Color(PALETTE.trim), whaleBelly: new Color(0xdde7ef) };
+const skin = themed(({ palette }) => ({ dolphinBack: new Color(0x5b7cae), whaleBack: new Color(0x566c96), belly: new Color(palette.trim), whaleBelly: new Color(0xdde7ef) }));
 const merged = (parts: BufferGeometry[]): Src => {
   const g = mergeGeometries(parts, false)!;
   for (const p of parts) p.dispose();
@@ -143,7 +144,7 @@ const flat = (c: Color) => () => c;
 const bodyColour = (back: Color, belly: Color, y0: number, y1: number) => (_x: number, y: number) => new Color().copy(belly).lerp(back, sstep(y0, y1, y));
 
 const dolphinSrc = (): Src => {
-  const back = SKIN.dolphinBack, col = bodyColour(back, SKIN.belly, -0.14, 0.1);
+  const back = skin().dolphinBack, col = bodyColour(back, skin().belly, -0.14, 0.1);
   const body = tube(along(28, (u) => { const t = crowd(u); return [-1.25 + 2.7 * t, 0.07 - 0.1 * (2 * t - 1) ** 2, 0]; }), keyed([[0, 0.0, 0.0], [0.03, 0.04, 0.06], [0.14, 0.09, 0.12], [0.3, 0.21, 0.25], [0.5, 0.3, 0.31], [0.68, 0.29, 0.29], [0.8, 0.22, 0.2], [0.88, 0.14, 0.13], [0.93, 0.065, 0.07], [0.985, 0.045, 0.05], [1, 0, 0]]), col, [0, 0, 1], 14);
   const fin = tube(along(8, (s) => [-0.05 - 0.42 * s ** 1.7, 0.24 + 0.4 * s - 0.12 * s * s, 0]), keyed([[0, 0.2, 0.06], [0.5, 0.12, 0.03], [0.9, 0.04, 0.012], [1, 0, 0]]), flat(back), [0, 0, 1], 8);
   const parts = [body, fin];
@@ -154,7 +155,7 @@ const dolphinSrc = (): Src => {
   return merged(parts);
 };
 const whaleSrc = (): Src => {
-  const back = SKIN.whaleBack, col = bodyColour(back, SKIN.whaleBelly, -0.55, 0.3);
+  const back = skin().whaleBack, col = bodyColour(back, skin().whaleBelly, -0.55, 0.3);
   const body = tube(along(32, (u) => { const t = crowd(u); return [-3.4 + 6.9 * t, 0.1 - 0.35 * (2 * t - 1) ** 2, 0]; }), keyed([[0, 0.0, 0.0], [0.03, 0.14, 0.1], [0.14, 0.28, 0.2], [0.3, 0.7, 0.72], [0.45, 0.98, 1.05], [0.62, 0.92, 0.95], [0.8, 0.82, 0.85], [0.92, 0.62, 0.66], [0.97, 0.35, 0.38], [1, 0, 0]]), col, [0, 0, 1], 14);
   const hump = tube(along(6, (s) => [-1.5 - 0.45 * s, 0.7 + 0.42 * s, 0]), keyed([[0, 0.42, 0.14], [0.6, 0.2, 0.07], [1, 0, 0]]), flat(back), [0, 0, 1], 8);
   const parts = [body, hump];

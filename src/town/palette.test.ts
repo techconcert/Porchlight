@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PALE_CHANCE, ROOF_COLOURS, TWO_TONE_CHANCE, WALL_FAMILIES } from '../config';
+import { theme } from '../theme';
 import { hash } from '../grid/rng';
 import { assignColours, districtWall, excluded, isPale, pickColours, type BuildingInfo } from './palette';
 
@@ -23,24 +23,24 @@ describe('building colours', () => {
   });
   it('follow the weights over 1000 anchors (roofs: seven families, walls: weighted families)', () => {
     const infos = ids(1000), picks = infos.map((b) => pickColours(b));
-    const rw = ROOF_COLOURS.reduce((a, r) => a + r.weight, 0);
-    ROOF_COLOURS.forEach((r, i) => expect(Math.abs(share(picks.map((c) => c.roof), i) - r.weight / rw)).toBeLessThan(0.08));
+    const rw = theme().palette.roofColours.reduce((a, r) => a + r.weight, 0);
+    theme().palette.roofColours.forEach((r, i) => expect(Math.abs(share(picks.map((c) => c.roof), i) - r.weight / rw)).toBeLessThan(0.08));
     const nonPale = picks.filter((_, i) => !isPale(infos[i]!));
-    const w = WALL_FAMILIES.map((f) => f.weight * (f.cool ? 0.6 : 1)), total = w.reduce((a, b) => a + b, 0);
-    WALL_FAMILIES.forEach((f, i) => { if (!f.pale) expect(Math.abs(share(nonPale.map((c) => c.wall), i) - w[i]! / total)).toBeLessThan(0.06); });
-    for (const c of picks) expect(c.wall).toBeLessThan(WALL_FAMILIES.length);
+    const w = theme().palette.wallFamilies.map((f) => f.weight * (f.cool ? 0.6 : 1)), total = w.reduce((a, b) => a + b, 0);
+    theme().palette.wallFamilies.forEach((f, i) => { if (!f.pale) expect(Math.abs(share(nonPale.map((c) => c.wall), i) - w[i]! / total)).toBeLessThan(0.06); });
+    for (const c of picks) expect(c.wall).toBeLessThan(theme().palette.wallFamilies.length);
   });
   it('about a quarter are pale civic (towers always), and 17 percent of multi-floor buildings are two-tone', () => {
     const infos = ids(3000, (i) => ({ tower: i % 33 === 0 })), picks = infos.map((b) => pickColours(b));
     const pale = infos.filter(isPale).length / infos.length;
     expect(Math.abs(pale - 0.25)).toBeLessThan(0.06);
     expect(infos.filter((b) => b.tower).every(isPale)).toBe(true);
-    expect(PALE_CHANCE.tower).toBe(1);
+    expect(theme().palette.paleChance.tower).toBe(1);
     const multi = picks.filter((_, i) => infos[i]!.floors >= 2), two = multi.filter((c) => c.upper >= 0).length / multi.length;
-    expect(Math.abs(two - TWO_TONE_CHANCE)).toBeLessThan(0.05);
+    expect(Math.abs(two - theme().palette.twoToneChance)).toBeLessThan(0.05);
     expect(picks.filter((_, i) => infos[i]!.floors < 2).every((c) => c.upper < 0)).toBe(true);
     expect(picks.filter((c) => c.upper >= 0).every((c) => c.upper !== c.wall)).toBe(true);
-    for (const c of picks.filter((_, i) => isPale(infos[i]!))) expect(WALL_FAMILIES[c.wall]!.pale).toBe(true);
+    for (const c of picks.filter((_, i) => isPale(infos[i]!))) expect(theme().palette.wallFamilies[c.wall]!.pale).toBe(true);
   });
   it('cluster by district: at least 65 percent of a district use its dominant wall family', () => {
     for (const d of [3, 41, 500]) {

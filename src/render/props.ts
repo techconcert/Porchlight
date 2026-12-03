@@ -1,5 +1,6 @@
 import { AdditiveBlending, BufferGeometry, CanvasTexture, Color, Float32BufferAttribute, InstancedMesh, MeshBasicMaterial, MeshLambertMaterial, Object3D, Points, PointsMaterial, type Scene } from 'three';
-import { PALETTE, PROP_RINGS } from '../config';
+import { PROP_RINGS } from '../config';
+import { theme } from '../theme';
 import { RIVER_TINT } from './town';
 import { Builder, V } from '../hero/geo';
 import { barrel, bench, crate, fence, flowers, fountain, lamp, pathRound, pathStrip, pond, tree, vegBed, TREE_SIZES, type TreeKind } from '../hero/props';
@@ -75,7 +76,7 @@ export function createProps(scene: Scene) {
   // Courtyards: paths, flagstone rounds, ponds and fountains (stone and water meshes; the water carries the river shader: same tint, glints and swell).
   const stripB = new Builder(); pathStrip(stripB);
   const roundB = new Builder(); pathRound(roundB);
-  const waterUniforms = { uWater: { value: new Color(PALETTE.water) }, uTime: { value: 0 } };
+  const waterUniforms = { uWater: { value: new Color(theme().palette.water) }, uTime: { value: 0 } };
   const waterMat = new MeshLambertMaterial({ vertexColors: true });
   waterMat.customProgramCacheKey = () => 'pondwater';
   waterMat.onBeforeCompile = (sh) => {

@@ -6,7 +6,7 @@ import {
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { LAND, type Grid } from '../grid/grid';
 import { makeSampler } from '../grid/terrain';
-import { GROUND, PALETTE } from '../config';
+import { theme } from '../theme';
 import { Plinth } from './plinth';
 import { createSea } from './sea';
 import { daylight, newDaylight } from './daylight';
@@ -29,13 +29,13 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   canvasParent.appendChild(renderer.domElement);
 
   const scene = new Scene();
-  scene.background = new Color(PALETTE.sky);
-  scene.fog = new Fog(PALETTE.sky, extent * 2.2, extent * 5.5);
+  scene.background = new Color(theme().palette.sky);
+  scene.fog = new Fog(theme().palette.sky, extent * 2.2, extent * 5.5);
 
-  const hemi = new HemisphereLight(PALETTE.skyLight, PALETTE.groundLight, 1.3);
+  const hemi = new HemisphereLight(theme().palette.skyLight, theme().palette.groundLight, 1.3);
   scene.add(hemi);
   scene.add(new AmbientLight(0xffffff, 0.15));
-  const sun = new DirectionalLight(PALETTE.sun, 1.9);
+  const sun = new DirectionalLight(theme().palette.sun, 1.9);
   sun.castShadow = true;
   sun.shadow.mapSize.set(4096, 4096);
   sun.shadow.radius = 5; // PCFShadowMap blurs by radius: hides the texel stair-steps of grazing golden-hour shadows
@@ -75,8 +75,8 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   let plinth!: Plinth, ground!: Mesh, gridLines!: LineSegments;
   /** Height of the ground at a vertex (occupancy's level), bound by `setTerrain`; flat (0) until then. */
   let groundY: (v: number) => number = () => 0;
-  const gridBase = new Color(GROUND.gridLine);
-  const gridMat = new LineBasicMaterial({ color: GROUND.gridLine, transparent: true, opacity: 0.4 });
+  const gridBase = new Color(theme().palette.ground.gridLine);
+  const gridMat = new LineBasicMaterial({ color: theme().palette.ground.gridLine, transparent: true, opacity: 0.4 });
   const nightTint = new Color(0.88, 0.95, 1.15);
   function buildGround() {
     for (const o of [ground, gridLines]) if (o) { scene.remove(o); o.geometry.dispose(); }
@@ -103,7 +103,7 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   hoverGeo.setAttribute('position', hoverPos);
   hoverGeo.setAttribute('color', hoverCol);
   hoverGeo.setDrawRange(0, 0);
-  const hoverMat = new MeshBasicMaterial({ color: PALETTE.hover, vertexColors: true, transparent: true, blending: AdditiveBlending, side: DoubleSide, depthWrite: false, fog: false });
+  const hoverMat = new MeshBasicMaterial({ color: theme().palette.hover, vertexColors: true, transparent: true, blending: AdditiveBlending, side: DoubleSide, depthWrite: false, fog: false });
   const hover = new Mesh(hoverGeo, hoverMat);
   hover.frustumCulled = false;
   hover.renderOrder = 10;
@@ -300,7 +300,7 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   }
 
   /** Hover colour: warm while building, red while demolishing. */
-  const setHoverColor = (demolish: boolean) => hoverMat.color.set(demolish ? PALETTE.dangerGlow : PALETTE.hover);
+  const setHoverColor = (demolish: boolean) => hoverMat.color.set(demolish ? theme().palette.dangerGlow : theme().palette.hover);
 
   return { renderer, scene, camera, controls, sea, get ground() { return ground; }, setGrid, setHole, setTerrain, setHoverColor, setHover, setTime, shadow, follow, followCamera: () => { followSurface(); dome.position.copy(camera.position); fitShadow(); skyHaze(); } };
 }

@@ -1,4 +1,4 @@
-import { COLOUR_EXCLUSIONS, DISTRICT_ROOF_SHARE, DISTRICT_WALL_SHARE, PALE_CHANCE, ROOF_COLOURS, ROOF_WALL_LUMA, TWO_TONE_CHANCE, WALL_FAMILIES } from '../config';
+import { theme, themed } from '../theme';
 import { hash } from '../grid/rng';
 
 /**
@@ -9,13 +9,18 @@ import { hash } from '../grid/rng';
  * share the same roof and wall: each building tries picks in hash order until it differs from every lower-anchored neighbour.
  */
 export interface BuildingInfo { anchor: number; district: number; tower: boolean; floors: number }
-/** Indices into WALL_FAMILIES and ROOF_COLOURS; `upper` is the wall family from the second floor up (-1: same as `wall`). */
+/** Indices into the theme palette's `wallFamilies` and `roofColours`; `upper` is the wall family from the second floor up (-1: same as `wall`). */
 export interface Colours { wall: number; upper: number; roof: number }
 
+const pal = () => theme().palette;
 const unit = (a: number, b: number) => (hash(a, b) % 100000) / 100000;
-const WALL_W = WALL_FAMILIES.map((f) => f.weight * (f.cool ? 0.6 : 1));
-const ROOF_W = ROOF_COLOURS.map((r) => r.weight);
-const PALE = WALL_FAMILIES.map((f, i) => (f.pale ? i : -1)).filter((i) => i >= 0);
+/** Weights and pale picks of the theme's families. */
+const tables = themed(({ palette: p }) => ({
+  wallW: p.wallFamilies.map((f) => f.weight * (f.cool ? 0.6 : 1)),
+  roofW: p.roofColours.map((r) => r.weight),
+  pale: p.wallFamilies.map((f, i) => (f.pale ? i : -1)).filter((i) => i >= 0),
+  banned: new Set(p.colourExclusions.map(([r, w]) => `${r}|${w}`)),
+}));
 
 function weighted(w: readonly number[], u: number): number {
   let r = u * w.reduce((a, b) => a + b, 0);
@@ -24,35 +29,34 @@ function weighted(w: readonly number[], u: number): number {
 }
 
 /** Is the building pale civic? Independent of the repair attempt so a repair never flips it. */
-export const isPale = (b: BuildingInfo): boolean => unit(b.anchor, 74) < (b.tower ? PALE_CHANCE.tower : b.floors >= 3 ? PALE_CHANCE.tall : PALE_CHANCE.other);
+export const isPale = (b: BuildingInfo): boolean => unit(b.anchor, 74) < (b.tower ? pal().paleChance.tower : b.floors >= 3 ? pal().paleChance.tall : pal().paleChance.other);
 
-export const districtWall = (d: number) => weighted(WALL_W, unit(d, 71));
-export const districtRoof = (d: number) => weighted(ROOF_W, unit(d, 81));
+export const districtWall = (d: number) => weighted(tables().wallW, unit(d, 71));
+export const districtRoof = (d: number) => weighted(tables().roofW, unit(d, 81));
 
 /** The k-th candidate colours of a building (k = 0 is the first choice; higher k only on a clash with a neighbour). */
 export function pickColours(b: BuildingInfo, k = 0): Colours {
   const { anchor: a, district: d } = b, t = k * 13;
-  const roof = unit(a, 91 + t) < DISTRICT_ROOF_SHARE ? districtRoof(d) : weighted(ROOF_W, unit(a, 92 + t));
+  const roof = unit(a, 91 + t) < pal().districtRoofShare ? districtRoof(d) : weighted(tables().roofW, unit(a, 92 + t));
   let wall: number;
-  if (isPale(b)) wall = PALE[hash(a, 76 + t) % PALE.length]!;
+  if (isPale(b)) wall = tables().pale[hash(a, 76 + t) % tables().pale.length]!;
   else {
     const u = unit(a, 73 + t);
-    wall = u < DISTRICT_WALL_SHARE[0] ? districtWall(d) : u < DISTRICT_WALL_SHARE[0] + DISTRICT_WALL_SHARE[1] ? weighted(WALL_W, unit(d, 72)) : weighted(WALL_W, unit(a, 77 + t));
+    wall = u < pal().districtWallShare[0] ? districtWall(d) : u < pal().districtWallShare[0] + pal().districtWallShare[1] ? weighted(tables().wallW, unit(d, 72)) : weighted(tables().wallW, unit(a, 77 + t));
   }
   let upper = -1;
-  if (b.floors >= 2 && unit(a, 75) < TWO_TONE_CHANCE) {
-    upper = weighted(WALL_W, unit(a, 78 + t));
-    if (upper === wall) upper = (upper + 1) % WALL_FAMILIES.length;
-    if (WALL_W[upper] === 0) upper = weighted(WALL_W, unit(a, 79 + t));
+  if (b.floors >= 2 && unit(a, 75) < pal().twoToneChance) {
+    upper = weighted(tables().wallW, unit(a, 78 + t));
+    if (upper === wall) upper = (upper + 1) % pal().wallFamilies.length;
+    if (tables().wallW[upper] === 0) upper = weighted(tables().wallW, unit(a, 79 + t));
     if (upper === wall) upper = -1;
   }
   return { wall, upper, roof };
 }
 
-const banned = new Set(COLOUR_EXCLUSIONS.map(([r, w]) => `${r}|${w}`));
 const luma = (h: number) => (0.299 * (h >> 16 & 255) + 0.587 * (h >> 8 & 255) + 0.114 * (h & 255)) / 255;
 /** A roof and a wall family that clash in hue (the banned list) or are too close in value. */
-export const excluded = (c: Colours): boolean => [c.wall, c.upper].some((w) => w >= 0 && (banned.has(`${ROOF_COLOURS[c.roof]!.name}|${WALL_FAMILIES[w]!.name}`) || luma(WALL_FAMILIES[w]!.tones[1]) - luma(ROOF_COLOURS[c.roof]!.rgb) < ROOF_WALL_LUMA));
+export const excluded = (c: Colours): boolean => [c.wall, c.upper].some((w) => w >= 0 && (tables().banned.has(`${pal().roofColours[c.roof]!.name}|${pal().wallFamilies[w]!.name}`) || luma(pal().wallFamilies[w]!.tones[1]) - luma(pal().roofColours[c.roof]!.rgb) < pal().roofWallLuma));
 const same = (x: Colours, y: Colours) => x.roof === y.roof && x.wall === y.wall;
 
 /**
@@ -69,7 +73,7 @@ export function assignColours(infos: readonly BuildingInfo[], neighbours: (ancho
       pick = c;
       if (!excluded(c) && !near.some((n) => same(n, c))) break;
       if (k === 15) { // give up on a clean pick: keep the roof and step the wall to the next free family
-        const free = WALL_FAMILIES.map((_, i) => i).filter((i) => WALL_W[i]! > 0 && !PALE.includes(i) === !isPale(b) || (isPale(b) && PALE.includes(i)));
+        const free = pal().wallFamilies.map((_, i) => i).filter((i) => tables().wallW[i]! > 0 && !tables().pale.includes(i) === !isPale(b) || (isPale(b) && tables().pale.includes(i)));
         pick = { ...c, wall: free.find((i) => !excluded({ ...c, wall: i }) && !near.some((n) => same(n, { ...c, wall: i }))) ?? c.wall };
       }
     }

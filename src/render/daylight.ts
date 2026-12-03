@@ -1,5 +1,5 @@
 import { Color } from 'three';
-import { SKY_KEYS } from '../config';
+import { theme } from '../theme';
 
 export interface Daylight {
   horizon: Color; top: Color; sun: Color; hemiSky: Color; hemiGround: Color; water: Color;
@@ -28,9 +28,9 @@ const lerp = (out: Color, a: number, b: number, t: number) => out.set(a).lerp(c.
 /** Lighting and sky for an hour of the day (0..24), written into `out`. */
 export function daylight(hour: number, out: Daylight): Daylight {
   const h = ((hour % 24) + 24) % 24;
-  let i = SKY_KEYS.findIndex((k) => k.h > h) - 1;
-  if (i < 0) i = SKY_KEYS.length - 2;
-  const a = SKY_KEYS[i]!, b = SKY_KEYS[i + 1]!, t = smooth(0, 1, (h - a.h) / (b.h - a.h));
+  let i = theme().palette.skyKeys.findIndex((k) => k.h > h) - 1;
+  if (i < 0) i = theme().palette.skyKeys.length - 2;
+  const a = theme().palette.skyKeys[i]!, b = theme().palette.skyKeys[i + 1]!, t = smooth(0, 1, (h - a.h) / (b.h - a.h));
   lerp(out.horizon, a.horizon, b.horizon, t);
   lerp(out.top, a.top, b.top, t);
   lerp(out.sun, a.sun, b.sun, t);
