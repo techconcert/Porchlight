@@ -1,0 +1,59 @@
+import type { buildingTemplate, groundTemplate } from '../modules/build';
+import type { pierTemplate } from '../modules/pier';
+import type { stiltTemplate } from '../modules/stilts';
+
+/**
+ * A world theme: everything that decides how the town looks and what it is called, on the same engine (grid, module selection, occupancy,
+ * terrain, pathfinding, sim). One theme is chosen at boot (`setTheme`, src/theme/index.ts); there is no runtime switching and no plugin loading.
+ *
+ * Engine-owned, not theme data: the SLOT enum and `Template` contract (src/modules/kit.ts), the scale constants (`QUAD`, `FLOOR_HEIGHT`, `P`, lane
+ * and sidewalk widths, `MAX_FLOORS`) and the terrain and sim numbers in src/config.ts. A theme fits them.
+ */
+
+/** A wall colour family: three close tones (picked per vertex), a selection weight, and flags for cool and pale (civic only) families. */
+export interface WallFamily { name: string; tones: readonly [number, number, number]; weight: number; cool?: boolean; pale?: boolean }
+/** A roof colour family: `rgb` is the mid tile tone; `weight` is the share target in percent. */
+export interface RoofColour { name: string; rgb: number; weight: number }
+/** Time-of-day keyframe (hour 0..24, wrapping): sun and moon colour and intensity, hemisphere light, sky dome horizon and zenith, water tint, exposure. */
+export interface SkyKey { exp?: number; h: number; horizon: number; top: number; sun: number; sunI: number; hemiSky: number; hemiGround: number; hemiI: number; water: number }
+
+/** The named colours of a theme (hex). */
+export interface Colours {
+  sky: number; water: number; hover: number; roofs: readonly number[]; timber: number; beam: number; plank: number; stone: number; mortar: number; stones: readonly number[];
+  iron: number; rib: number; trim: number; glass: number; door: number; garage: number; shutter: number; chimney: number; leaf: number; awning: number; bay: number; lamp: number;
+  coats: readonly number[]; pants: readonly number[]; skin: readonly number[]; cars: readonly number[]; tail: number;
+  road: number; sidewalk: number; curb: number; line: number; sun: number; skyLight: number; groundLight: number;
+  debugRoad: number; debugWalk: number; debugPark: number; danger: number; dangerGlow: number; ui: number; uiBg: number;
+}
+
+/** Colours plus the colour tables and tunables that choose among them. */
+export interface Palette extends Colours {
+  wallFamilies: readonly WallFamily[];
+  roofColours: readonly RoofColour[];
+  /** Hard hue pairings that never occur: [roof name, wall name]. */
+  colourExclusions: readonly (readonly [string, string])[];
+  /** Roof and wall pairs with a luma difference under this are excluded as well. */
+  roofWallLuma: number;
+  /** Share of buildings that are pale civic (towers always, tall and wide ones more often). */
+  paleChance: { readonly tower: number; readonly tall: number; readonly other: number };
+  twoToneChance: number;
+  /** Share of a district on its first and second wall family, and on its dominant roof. */
+  districtWallShare: readonly [number, number];
+  districtRoofShare: number;
+  skyKeys: readonly SkyKey[];
+  ground: { grass: number; warm: number; cool: number; gridLine: number };
+}
+
+/** Geometry factories with the engine's `Template` contract, so WFC, tiers, slope refinement and merging stay engine code. */
+export interface Kit {
+  building: typeof buildingTemplate;
+  ground: typeof groundTemplate;
+  pier: typeof pierTemplate;
+  stilt: typeof stiltTemplate;
+}
+
+export interface Theme {
+  id: string;
+  palette: Palette;
+  kit: Kit;
+}
