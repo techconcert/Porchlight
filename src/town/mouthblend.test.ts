@@ -14,8 +14,8 @@ const hash = (T: Tris) => { let h = 2166136261; for (const a of [T.pos, T.slot, 
 const verts = (t: Template, slots: number[]) => { const out: { p: number[]; f: number; slot: number }[] = []; for (let i = 0; i < t.slot.length; i++) if (slots.includes(t.slot[i]!)) for (let j = 0; j < 3; j++) out.push({ p: Array.from(t.pos.subarray(i * 9 + j * 3, i * 9 + j * 3 + 3)), f: sandMix(t.shade[i * 3 + j]!), slot: t.slot[i]! }); return out; };
 
 describe('river mouths: the stone banks ease into the beach (#60)', () => {
-  it('inland banks are unchanged: a river cell with no mouth near it builds exactly what it did before the blend (checksum of positions, slots and shades; #62 added smooth normals, which are not hashed, and gave the waterfall cheek the bank stone slot, and finer fall sampling (band 12, run-up 10); both changed the fall 5 sum; the pond and bend water fans gained edge stations, which changed the 3,0,0,0 and 3,3,3,0 sums)', () => {
-    const sts: [number[], number, number][] = [[[3, 3, 0, 0], 0, 1225712669], [[3, 3, 0, 0], 5, 1266889460], [[3, 0, 0, 0], 0, 2354945449], [[3, 3, 3, 0], 0, 1871716317]];
+  it('inland banks are unchanged: a river cell with no mouth near it builds exactly what it did before the blend (checksum of positions, slots and shades; #62 added smooth normals, which are not hashed, and gave the waterfall cheek the bank stone slot, and finer fall sampling (band 12, run-up 10); both changed the fall 5 sum; the pond and bend water fans gained edge stations, which changed the 3,0,0,0 and 3,3,3,0 sums; #63 moved the mortar plane 1.2 cm back, which changed the fall 5 sum again)', () => {
+    const sts: [number[], number, number][] = [[[3, 3, 0, 0], 0, 1225712669], [[3, 3, 0, 0], 5, 3146943884], [[3, 0, 0, 0], 0, 2354945449], [[3, 3, 3, 0], 0, 1871716317]];
     for (const [st, fall, sum] of sts) { const T = new Tris(); waterLayer(T, st as unknown as States, fall, 0); expect(hash(T), `${st.join()} fall ${fall}`).toBe(sum); }
   });
 
