@@ -90,9 +90,24 @@ export interface PropKit {
   fountain(b: Builder, w: Builder): void;
 }
 
+export type Tool = 'house' | 'road' | 'pier' | 'shop' | 'river' | 'demolish' | 'tree' | 'paint' | 'raise' | 'lower';
+
+/** Names and icons: the tool ids are the engine's, the words and pictures are the theme's. */
+export interface ThemeText {
+  /** Page title. */
+  title: string;
+  /** Toolbar label and icon (inline svg on a 24 px grid, drawn in the ink colour). */
+  tools: Record<Tool, { label: string; icon: string }>;
+  reset: { label: string; hint: string };
+  generate: { label: string; hint: string };
+  /** Shown on a two-step confirm button once armed. */
+  confirm: string;
+}
+
 export interface Theme {
   id: string;
   palette: Palette;
   kit: Kit;
   props: PropKit;
+  text: ThemeText;
 }

@@ -22,6 +22,10 @@ import { buildSpots, gardenRoute } from './town/outdoors';
 import { createBays, createCrossings, createDebug } from './render/overlays';
 import * as config from './config';
 import { FLOOR_HEIGHT, GRID_RADIUS, GRID_SEED, LATTICE_EDGE, RELAX_ITERATIONS, ROOF_RISE, START_HOUR } from './config';
+import { theme } from './theme';
+
+// The theme is fixed at boot: to use another, call setTheme(...) here, before anything reads it.
+document.title = theme().text.title;
 
 const firstGrid = buildGrid({ radius: GRID_RADIUS, seed: GRID_SEED, edge: LATTICE_EDGE, relaxIterations: RELAX_ITERATIONS });
 const view = createScene(document.body, firstGrid);
