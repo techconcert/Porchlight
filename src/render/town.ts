@@ -110,6 +110,8 @@ vec3 riverFx(vec3 w, float d, vec3 p, float t) {
 const WATER_LIT = 100;
 /** `lit` value that marks meadow and sand tops: the fragment shader multiplies them by the ground's night tint (`uGround`, the very Color the scene's plinth and shore plane use), so they match the plinth and the shore plane at every hour. */
 export const GROUND_LIT = 200;
+/** `lit` of a bank vertex with no sand in it (stone: no ground tint); the value rises to GROUND_LIT with the sand mix, and the fragment shader scales the tint by it. Above 150, so it never takes the river's branch. */
+const BANK_LIT = 151;
 const easeOutBack = (t: number) => 1 + 2.70158 * (t - 1) ** 3 + 1.70158 * (t - 1) ** 2;
 
 /**
@@ -217,7 +219,7 @@ export class Town {
       if (clip !== null) sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>\nif (texture2D(uTier, vec2((floor(tq + 0.5) + 0.5) / uTierN, 0.5)).r > ${clip.toFixed(2)}) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);`);
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', '#include <common>\n' + RIVER_TINT + 'varying float vLit;\nvarying float vBid;\nuniform sampler2D uOcc;\nuniform float uOccN;\nuniform float uHome;\nuniform float uShop;\nuniform vec3 uGlow;\nvarying vec3 vWp;\nuniform float uTime;\nuniform vec3 uWater;\nuniform vec3 uGround;' + (tint ? '\nuniform vec4 uTint;' : ''))
-        .replace('#include <color_fragment>', '#include <color_fragment>\nif (vLit > 150.0) diffuseColor.rgb *= uGround;')
+        .replace('#include <color_fragment>', '#include <color_fragment>\nif (vLit > 150.0) diffuseColor.rgb *= mix(vec3(1.0), uGround, clamp((vLit - 150.0) / 50.0, 0.0, 1.0));')
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat kLit = abs(vLit);\nfloat occ = vLit < 0.0 ? 1.0 : texture2D(uOcc, vec2((floor(vBid + 0.5) + 0.5) / uOccN, 0.5)).r;\ntotalEmissiveRadiance += (vLit == 0.0 || vLit > 50.0) ? vec3(0.0) : uGlow * occ * smoothstep(kLit - 0.08, kLit, vLit < 0.0 ? uShop : uHome);')
         .replace('#include <opaque_fragment>', '#include <opaque_fragment>\nif (vLit > 50.0 && vLit < 150.0) gl_FragColor.rgb = riverFxV(uWater, vColor.rgb, vWp, uTime);' + (tint ? '\ngl_FragColor.rgb = mix(gl_FragColor.rgb, uTint.rgb, uTint.a);' : ''));
     };
@@ -923,7 +925,7 @@ export class Town {
         else if (lgOn[j]) { const sx = p[j * 3]!, sy = -p[j * 3 + 2]!, gX = (this.groundAt(sx + 0.02, sy) - this.groundAt(sx - 0.02, sy)) / 0.04 + lg[j * 2]!, gZ = (this.groundAt(sx, sy - 0.02) - this.groundAt(sx, sy + 0.02)) / 0.04 - lg[j * 2 + 1]!, gl = Math.hypot(gX, 1, gZ); o.nor.push(-gX / gl, 1 / gl, -gZ / gl); o.sm.push(0); }
         else if (lie) { const sx = p[j * 3]!, sy = -p[j * 3 + 2]!, gX = (this.groundAt(sx + 0.02, sy) - this.groundAt(sx - 0.02, sy)) / 0.04, gZ = (this.groundAt(sx, sy - 0.02) - this.groundAt(sx, sy + 0.02)) / 0.04, gl = Math.hypot(gX, 1, gZ); o.nor.push(-gX / gl, 1 / gl, -gZ / gl); o.sm.push(0); }
         else { o.nor.push(nx, ny, nz); o.sm.push(0); }
-        o.lit.push(lit);
+        o.lit.push(s === SLOT.BANKMIX || s === SLOT.BANKWET ? BANK_LIT + (GROUND_LIT - BANK_LIT) * mix : lit); // (a bank takes the ground's night tint only as far as it has turned to sand: its stone part is lit like every other stone)
         o.bid.push(bid);
         if (s === SLOT.WATER) {
           // River depth in red. Green and blue (see RIVER_TINT): on a waterfall quad the direction the water runs (world x, z); elsewhere green is 0 and blue the slope of the land the water follows (the rapids' foam).
