@@ -29,6 +29,8 @@ export interface StoneWall {
 const UP: V3 = [0, 0, 1];
 /** Largest side of a mortar quad (metres). */
 const MORTAR_CELL = 0.15;
+/** The mortar plane lies this far behind the stones' rims (metres): a street corner bends a wall by more than the stones' millimetres of relief, and the mortar must never come out in front of them. */
+const MORTAR_BACK = 0.012;
 
 /**
  * The look (variant A of the R4 #47 v2 pick): low-relief painted stones, irregular rounded polygons in wandering courses on a dark mortar plane.
@@ -49,11 +51,11 @@ export function stoneWall(K: Kit, w: StoneWall): void {
   if (h < 0.02 || span < 0.03) return;
   const rows = Math.max(1, Math.round(h / ((w.row ?? st.rowH) * (mid ? 1.6 : 1))));
   if (w.mortar ?? true) {
-    // The mortar plane is cut into small quads: placed on a street bend or a slope the template is warped point by point, and one big quad would cut a chord through the stones (hiding parts of them in straight-edged notches).
+    // The mortar plane is cut into small quads and set back: placed on a street bend or a slope the template is warped point by point, and one big quad would cut a chord through the stones (hiding parts of them in straight-edged notches).
     const nc = Math.ceil(span / MORTAR_CELL), nr = Math.ceil(h / MORTAR_CELL);
     for (let c = 0; c < nc; c++) for (let r = 0; r < nr; r++) {
       const a0 = s0 + (span * c) / nc, a1 = s0 + (span * (c + 1)) / nc, b0 = z0 + (h * r) / nr, b1 = z0 + (h * (r + 1)) / nr;
-      K.quad(at(a0, b0, 0), at(a1, b0, 0), at(a1, b1, 0), at(a0, b1, 0), SLOT.MORTAR, n, [0.8, 0.8, 1, 1]);
+      K.quad(at(a0, b0, -MORTAR_BACK), at(a1, b0, -MORTAR_BACK), at(a1, b1, -MORTAR_BACK), at(a0, b1, -MORTAR_BACK), SLOT.MORTAR, n, [0.8, 0.8, 1, 1]);
     }
   }
   // Course boundaries: uneven heights (0.7 to 1.5 of the mean) that wander along the wall; the bottom and top of the strip stay straight.
