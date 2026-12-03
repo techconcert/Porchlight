@@ -22,5 +22,16 @@ export const text: ThemeText = {
   tools: Object.fromEntries((Object.keys(icons) as Tool[]).map((t) => [t, { label: labels[t], icon: icons[t] }])) as ThemeText['tools'],
   reset: { label: 'Reset map', hint: 'Clear the town and start a new map' },
   generate: { label: 'Generate', hint: 'Fill the island with a random town around your builds; again for a new one (your builds stay)' },
+  sound: { on: 'Sound on: tap to mute', off: 'Sound off: tap to listen' },
   confirm: 'Sure? Tap again',
+  photo: {
+    button: { label: 'Photo', hint: 'Photo mode (P): hide the controls, focus, grade and save a picture', icon: svg('<path d="M4 8h3l1.5-2.5h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>') },
+    grades: { none: 'None', golden: 'Golden', soft: 'Soft', dusk: 'Dusk' },
+    time: 'Time of day', orbit: 'Orbit', frame: 'Postcard', save: 'Save', done: 'Done',
+    captionLabel: 'Caption', captionPlaceholder: 'Write a few words',
+    islandNames: {
+      first: ['Marigold', 'Lantern', 'Willow', 'Honey', 'Clover', 'Saffron', 'Pebble', 'Bramble', 'Meadow', 'Cinder', 'Juniper', 'Teacup'],
+      last: ['Isle', 'Cove', 'Haven', 'Rest', 'Reach', 'Landing'],
+    },
+  },
 };

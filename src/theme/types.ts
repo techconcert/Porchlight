@@ -18,6 +18,11 @@ export interface RoofColour { name: string; rgb: number; weight: number }
 /** Time-of-day keyframe (hour 0..24, wrapping): sun and moon colour and intensity, hemisphere light, sky dome horizon and zenith, water tint, exposure. */
 export interface SkyKey { exp?: number; h: number; horizon: number; top: number; sun: number; sunI: number; hemiSky: number; hemiGround: number; hemiI: number; water: number }
 
+/** Photo mode colour grade presets, by id. */
+export type GradeName = 'none' | 'golden' | 'soft' | 'dusk';
+/** A grade: `tint` multiplies (display space), `shadow` is added in the shadows scaled by `lift`; saturation and contrast around mid grey; vignette 0..1. Colours are hex. */
+export interface Grade { tint: number; shadow: number; sat: number; contrast: number; lift: number; vignette: number }
+
 /** The named colours of a theme (hex). */
 export interface ColourTable {
   sky: number; water: number; hover: number; roofs: readonly number[]; timber: number; beam: number; plank: number; stone: number; mortar: number; stones: readonly number[];
@@ -62,6 +67,8 @@ export interface Palette extends ColourTable {
   sea: { shallow: number; mid: number; deep: number; day: number };
   /** Dry beach, wet sand at the water, and seabed. */
   sand: number; wet: number; bed: number;
+  /** Photo mode grade presets. */
+  grades: Record<GradeName, Grade>;
 }
 
 /** Geometry factories with the engine's `Template` contract, so WFC, tiers, slope refinement and merging stay engine code. */
@@ -115,8 +122,19 @@ export interface ThemeText {
   tools: Record<Tool, { label: string; icon: string }>;
   reset: { label: string; hint: string };
   generate: { label: string; hint: string };
+  /** Top-right sound toggle: tooltip when sound is on and when it is off. */
+  sound: { on: string; off: string };
   /** Shown on a two-step confirm button once armed. */
   confirm: string;
+  photo: {
+    /** The top-right camera pill (icon is inline svg like the tools'). */
+    button: { label: string; hint: string; icon: string };
+    grades: Record<GradeName, string>;
+    time: string; orbit: string; frame: string; save: string; done: string;
+    captionLabel: string; captionPlaceholder: string;
+    /** Island names are `first` + `last` words picked by the map seed. */
+    islandNames: { first: readonly string[]; last: readonly string[] };
+  };
 }
 
 export interface Theme {
