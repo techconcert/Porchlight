@@ -16,7 +16,7 @@ describe('water sheet of a river cell (#62)', () => {
       if (!st.includes(3)) continue;
       for (const fall of [0]) { // (cells with a fall sample the lines through the centre with the flags of their own side: not covered here)
       const T = new Tris();
-      waterLayer(T, st as unknown as States, fall, 0);
+      waterLayer(T, st as unknown as States, fall);
       cells++;
       const V: [number, number][] = [], E: [number, number, number, number][] = [];
       for (let i = 0; i < T.slot.length; i++) {

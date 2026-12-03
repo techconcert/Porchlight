@@ -8,7 +8,7 @@ import type { States } from './select';
 const CASES: number[][] = [[3, 3, 0, 0], [3, 0, 0, 0], [3, 3, 3, 0], [0, 3, 0, 0], [3, 0, 3, 0], [3, 3, 0, 3]];
 /** Not yet continuous (#62, remaining): a house corner in open water (3,3,3,1). Where its arm meets the swelling ring the ledge narrows to half width for a short stretch and the end normals differ by a few degrees. */
 const HOUSE_RING = [3, 3, 3, 1];
-const tpl = (s: number[], fall = 0) => groundTemplate(s as unknown as States, 0, 0, undefined, 0, fall, 0);
+const tpl = (s: number[], fall = 0) => groundTemplate(s as unknown as States, 0, 0, undefined, 0, fall);
 const nrmOf = (t: Template, i: number, j: number) => Array.from(t.nrm!.subarray((i * 3 + j) * 3, (i * 3 + j) * 3 + 3));
 const posOf = (t: Template, i: number, j: number) => Array.from(t.pos.subarray((i * 3 + j) * 3, (i * 3 + j) * 3 + 3));
 const faceN = (t: Template, i: number) => {
@@ -72,7 +72,7 @@ describe('river banks are one smooth bank (#62)', () => {
 
   it('the cheek of a waterfall uses the bank stone slot (no warm buff or ochre block beside the wall)', () => {
     const T = new Tris();
-    waterLayer(T, [3, 3, 0, 0] as unknown as States, 1, 0); // edge 0 is a fall
+    waterLayer(T, [3, 3, 0, 0] as unknown as States, 1); // edge 0 is a fall
     const slots = new Set(T.slot);
     expect(slots.has(SLOT.MORTAR), 'a cheek is built').toBe(true);
     for (const o of [SLOT.STONE1, SLOT.STONE2, SLOT.STONE3, SLOT.STONE4, SLOT.STONE5]) expect(slots.has(o), `slot ${o}`).toBe(false);

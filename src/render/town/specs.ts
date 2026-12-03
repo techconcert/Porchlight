@@ -109,20 +109,7 @@ export function groundSpec(ctx: TownCtx, q: number, pick: Pick, vid: number[], t
   // Waterfall edges (render/falls.ts): the code of each canonical edge, base 3.
   let fall = 0;
   if (occ.relief) for (let i = 0; i < 4; i++) fall += fallCode(ctx.grid, occ, vid[i]!, vid[(i + 1) % 4]!) * 3 ** i;
-  // River mouths (#60): the banks of the last river quads before a mouth ease into the beach; the code is 1 + the river steps from the mouth vertex of each corner, base 4 (modules/ground.ts).
-  let blend = 0;
-  if (vid.some((v) => occ.hasRiver(v))) vid.forEach((v, k) => { const g = mouthSteps(ctx, v); if (g >= 0) blend += (g + 1) * 4 ** k; });
-  return { key: `g${pick.kind}:${lines}:${apron}${pk}${head ? ':h' + head : ''}${fall ? ':f' + fall : ''}${blend ? ':m' + blend : ''}`, make: () => theme().kit.ground(pick.canon, lines, apron, pier, head, fall, blend) };
-}
-
-/** River steps from river vertex v to the nearest river mouth (0 at the mouth vertex itself), up to two; -1 when v is no river or too far. */
-export function mouthSteps(ctx: TownCtx, v: number): number {
-  const { occ } = ctx;
-  if (!occ.hasRiver(v)) return -1;
-  if (occ.mouthSea(v) >= 0) return 0;
-  const near = ctx.vertexNeighbors[v]!.filter((n) => occ.hasRiver(n));
-  if (near.some((n) => occ.mouthSea(n) >= 0)) return 1;
-  return near.some((n) => ctx.vertexNeighbors[n]!.some((m) => occ.hasRiver(m) && occ.mouthSea(m) >= 0)) ? 2 : -1;
+  return { key: `g${pick.kind}:${lines}:${apron}${pk}${head ? ':h' + head : ''}${fall ? ':f' + fall : ''}`, make: () => theme().kit.ground(pick.canon, lines, apron, pier, head, fall) };
 }
 
 /** The template key and maker of one cell (`pick`, `vid`: its canonical pick and the vertices in canonical order), or null if the cell is empty. `tier`: 0 full detail, 1 mid, 2 far (the light copy). */
