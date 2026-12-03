@@ -13,7 +13,7 @@ export interface PassParams {
   grade: ReturnType<typeof gradeParams>;
 }
 
-const TAPS = 24;
+const TAPS = 32;
 const vert = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 /** Distance along the view axis from the depth buffer. */
 const depthLib = `
@@ -23,7 +23,7 @@ float viewDist(vec2 uv) { return -perspectiveDepthToViewZ(texture2D(tDepth, uv).
 
 const frag = `
 varying vec2 vUv;
-uniform sampler2D tColor; uniform float uFocus, uRadius, uAspect, uSat, uCon, uLift, uVig; uniform vec3 uTint, uShadow;
+uniform sampler2D tColor; uniform float uFocus, uRadius, uAspect, uSat, uCon, uLift, uVig, uMids; uniform vec3 uTint, uShadow;
 ${depthLib}
 // Circle of confusion 0..1: sharp within 12% of the focus distance, full at 100% away (near or far).
 float coc(float d) { float t = clamp((abs(d - uFocus) / uFocus - 0.12) / 0.88, 0.0, 1.0); return t * t * (3.0 - 2.0 * t); }
@@ -33,8 +33,9 @@ void main() {
   if (c0 > 0.01) {
     vec2 r = vec2(uRadius / uAspect, uRadius) * c0;
     vec3 acc = col * 0.2; float ws = 0.2;
+    float spin = 6.2831853 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); // per-pixel turn: sparse taps become fine grain, not streaks
     for (int i = 0; i < ${TAPS}; i++) {
-      float f = (float(i) + 0.5) / ${TAPS}.0, a = float(i) * 2.39996323;
+      float f = (float(i) + 0.5) / ${TAPS}.0, a = float(i) * 2.39996323 + spin;
       vec2 uv = vUv + vec2(cos(a), sin(a)) * sqrt(f) * r;
       float w = 0.15 + coc(viewDist(uv)); // sharp taps count less, so in-focus edges do not bleed into the blur
       acc += texture2D(tColor, uv).rgb * w; ws += w;
@@ -45,6 +46,8 @@ void main() {
   #include <tonemapping_fragment>
   vec3 g = pow(max(gl_FragColor.rgb, 0.0), vec3(1.0 / 2.2));
   float lum = dot(g, vec3(0.299, 0.587, 0.114));
+  g = pow(g, vec3(1.0 / uMids));
+  lum = dot(g, vec3(0.299, 0.587, 0.114));
   g = mix(vec3(lum), g, uSat);
   g = (g - 0.5) * uCon + 0.5;
   g = g * uTint + uShadow * uLift * (1.0 - lum);
@@ -68,7 +71,7 @@ export class PhotoPass {
   private readonly size = new Vector2();
 
   constructor(private readonly renderer: WebGLRenderer) {
-    const u = { tColor: { value: null }, tDepth: { value: null }, uNear: { value: 0.1 }, uFar: { value: 1000 }, uFocus: { value: 50 }, uRadius: { value: 0.01 }, uAspect: { value: 1 }, uSat: { value: 1 }, uCon: { value: 1 }, uLift: { value: 0 }, uVig: { value: 0 }, uTint: { value: [1, 1, 1] }, uShadow: { value: [0, 0, 0] } };
+    const u = { tColor: { value: null }, tDepth: { value: null }, uNear: { value: 0.1 }, uFar: { value: 1000 }, uFocus: { value: 50 }, uRadius: { value: 0.01 }, uAspect: { value: 1 }, uSat: { value: 1 }, uCon: { value: 1 }, uLift: { value: 0 }, uVig: { value: 0 }, uMids: { value: 1 }, uTint: { value: [1, 1, 1] }, uShadow: { value: [0, 0, 0] } };
     this.quad = new FullScreenQuad(new ShaderMaterial({ uniforms: u, vertexShader: vert, fragmentShader: frag, depthTest: false, depthWrite: false }));
     this.probe = new FullScreenQuad(new ShaderMaterial({ uniforms: { tDepth: u.tDepth, uNear: u.uNear, uFar: u.uFar, uAt: { value: new Vector2() } }, vertexShader: vert, fragmentShader: probeFrag, depthTest: false, depthWrite: false }));
   }
@@ -87,7 +90,7 @@ export class PhotoPass {
     u.uNear!.value = camera.near; u.uFar!.value = camera.far;
     u.uFocus!.value = p.focus; u.uRadius!.value = p.radius; u.uAspect!.value = size.x / size.y;
     const g = p.grade;
-    u.uSat!.value = g.sat; u.uCon!.value = g.contrast; u.uLift!.value = g.lift; u.uVig!.value = g.vignette; u.uTint!.value = g.tint; u.uShadow!.value = g.shadow;
+    u.uSat!.value = g.sat; u.uCon!.value = g.contrast; u.uLift!.value = g.lift; u.uVig!.value = g.vignette; u.uMids!.value = g.mids; u.uTint!.value = g.tint; u.uShadow!.value = g.shadow;
     this.quad.render(r);
   }
 

@@ -19,6 +19,7 @@ console.log('photo active', await page.evaluate(() => window.porchlight.photo.ac
 await page.screenshot({ path: `${out}/r6-79-ui.png` });
 await page.keyboard.press('Escape'); await wait(300);
 console.log('after Esc active', await page.evaluate(() => window.porchlight.photo.active), 'tools', await page.evaluate(() => getComputedStyle(document.querySelector('#tools')).display));
+const hour0 = await hours();
 await page.click('#photobtn'); await wait(300);
 console.log('button enter', await page.evaluate(() => window.porchlight.photo.active));
 
@@ -27,7 +28,11 @@ const save = async (name) => {
     const b = await window.porchlight.photo.capture();
     const buf = new Uint8Array(await b.arrayBuffer());
     let s = ''; for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode(...buf.subarray(i, i + 0x8000));
-    return { size: b.size, type: b.type, b64: btoa(s) };
+    // The saved card has transparent corners; flatten the review copy over a paper-grey backdrop so no viewer paints them black.
+    const bmp = await createImageBitmap(b), c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height;
+    const x = c.getContext('2d'); x.fillStyle = '#d9cfc0'; x.fillRect(0, 0, c.width, c.height); x.drawImage(bmp, 0, 0);
+    const flat = c.toDataURL('image/png').split(',')[1];
+    return { size: b.size, type: b.type, b64: flat };
   });
   fs.writeFileSync(`${out}/${name}.png`, Buffer.from(info.b64, 'base64'));
   console.log(name, info.type, info.size);
@@ -61,6 +66,6 @@ await page.click('#photobar .row:first-child button:nth-child(6)'); // orbit on
 await wait(1500);
 await page.keyboard.press('Escape'); await wait(500);
 const after = await frameTime(page, 30);
-console.log('frame after', after.frameMs, 'hour restored', await hours(), 'speed', await page.evaluate(() => window.porchlight.clock.speed));
+console.log('frame after', after.frameMs, 'hour now', await hours(), '(entered at', hour0, ')', 'speed', await page.evaluate(() => window.porchlight.clock.speed));
 console.log('errors', f.errors);
 await f.close();

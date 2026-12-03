@@ -9,14 +9,14 @@ describe('grades', () => {
   it('none is the identity grade', () => {
     const g = gradeParams(palette.grades.none);
     expect(g.tint).toEqual([1, 1, 1]);
-    expect([g.sat, g.contrast, g.lift, g.vignette]).toEqual([1, 1, 0, 0]);
+    expect([g.sat, g.contrast, g.lift, g.vignette, g.mids]).toEqual([1, 1, 0, 0, 1]);
   });
   it('golden is warm, soft is flatter, dusk is darker at the edges', () => {
     const golden = gradeParams(palette.grades.golden), soft = gradeParams(palette.grades.soft), dusk = gradeParams(palette.grades.dusk);
     expect(golden.tint[0]).toBeGreaterThan(golden.tint[2]);
     expect(soft.contrast).toBeLessThan(1);
     expect(soft.sat).toBeLessThan(1);
-    expect(dusk.vignette).toBeGreaterThan(golden.vignette);
+    expect(dusk.mids).toBeGreaterThan(1.2);
     for (const g of Object.values(palette.grades)) { expect(g.vignette).toBeGreaterThanOrEqual(0); expect(g.vignette).toBeLessThan(0.5); }
   });
 });

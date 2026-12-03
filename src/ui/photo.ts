@@ -9,7 +9,7 @@ import { gradeParams, islandName, postcardLayout } from './photo-logic';
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 const GRADES: GradeName[] = ['none', 'golden', 'soft', 'dusk'];
 /** Blur radius at full circle of confusion, as a fraction of the image height. */
-const BLUR = 0.012;
+const BLUR = 0.010;
 /** Longest side of a saved picture (px). */
 const MAX_SIDE = 4096;
 const TAP_PX = 6;
@@ -51,7 +51,7 @@ export function createPhoto({ view, clock, parent, seed }: Options) {
   document.head.appendChild(style);
   const vars = (el: HTMLElement) => { el.style.setProperty('--ink', hex(palette.ui)); el.style.setProperty('--paper', hex(palette.uiBg)); el.style.setProperty('--ember', hex(palette.hover)); };
 
-  let active = false, pass: PhotoPass | null = null, grade: GradeName = 'golden', framed = false, orbit = false, savedSpeed = 1;
+  let active = false, pass: PhotoPass | null = null, grade: GradeName = 'golden', framed = false, orbit = false, savedSpeed = 1, savedHour = 0;
   let focusPoint: Vector3 | null = null, ringUntil = 0;
   const canvas = view.renderer.domElement;
 
@@ -107,7 +107,7 @@ export function createPhoto({ view, clock, parent, seed }: Options) {
     if (active) return;
     active = true;
     pass ??= new PhotoPass(view.renderer);
-    savedSpeed = clock.speed; clock.speed = 0;
+    savedSpeed = clock.speed; savedHour = clock.hour; clock.speed = 0;
     focusPoint = null; ringUntil = 0;
     view.setHover(-1, 0);
     view.controls.autoRotate = orbit; view.controls.autoRotateSpeed = 0.5;
@@ -120,7 +120,7 @@ export function createPhoto({ view, clock, parent, seed }: Options) {
     active = false;
     document.body.classList.remove('photo');
     view.controls.autoRotate = false;
-    clock.speed = savedSpeed;
+    clock.speed = savedSpeed; clock.hour = savedHour;
     ring.style.opacity = '0';
     document.activeElement instanceof HTMLElement && document.activeElement.blur();
   }

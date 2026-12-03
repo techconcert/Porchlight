@@ -20,8 +20,8 @@ export interface SkyKey { exp?: number; h: number; horizon: number; top: number;
 
 /** Photo mode colour grade presets, by id. */
 export type GradeName = 'none' | 'golden' | 'soft' | 'dusk';
-/** A grade: `tint` multiplies (display space), `shadow` is added in the shadows scaled by `lift`; saturation and contrast around mid grey; vignette 0..1. Colours are hex. */
-export interface Grade { tint: number; shadow: number; sat: number; contrast: number; lift: number; vignette: number }
+/** A grade: `tint` multiplies (display space), `shadow` is added in the shadows scaled by `lift`; saturation and contrast around mid grey; `mids` is a midtone gamma (above 1 brightens the middle, keeping black and white); vignette 0..1. Colours are hex. */
+export interface Grade { tint: number; shadow: number; sat: number; contrast: number; lift: number; vignette: number; mids: number }
 
 /** The named colours of a theme (hex). */
 export interface ColourTable {

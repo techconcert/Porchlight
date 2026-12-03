@@ -92,10 +92,10 @@ const colours = {
 
 /** Photo mode grades (docs/specs/r6-79.md): warm and gentle, never harsh. */
 const grades: Palette['grades'] = {
-  none: { tint: 0xffffff, shadow: 0x000000, sat: 1, contrast: 1, lift: 0, vignette: 0 },
-  golden: { tint: 0xffebc8, shadow: 0x9a6a48, sat: 1.1, contrast: 1.03, lift: 0.06, vignette: 0.18 },
-  soft: { tint: 0xfff0e4, shadow: 0xc9a9b8, sat: 0.9, contrast: 0.86, lift: 0.07, vignette: 0.14 },
-  dusk: { tint: 0xf6d2dc, shadow: 0x6a5a9c, sat: 1.08, contrast: 1.04, lift: 0.09, vignette: 0.28 },
+  none: { tint: 0xffffff, shadow: 0x000000, sat: 1, contrast: 1, lift: 0, vignette: 0, mids: 1 },
+  golden: { tint: 0xffebc8, shadow: 0x9a6a48, sat: 1.1, contrast: 1.03, lift: 0.06, vignette: 0.18, mids: 1 },
+  soft: { tint: 0xfff0e4, shadow: 0xc9a9b8, sat: 0.9, contrast: 0.86, lift: 0.07, vignette: 0.14, mids: 1 },
+  dusk: { tint: 0xffd8d0, shadow: 0x4f6aa8, sat: 1.18, contrast: 1.14, lift: 0.1, vignette: 0.24, mids: 1.45 },
 };
 
 /**

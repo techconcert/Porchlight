@@ -6,7 +6,7 @@ const lin = (hex: number): [number, number, number] => { const c = new Color(hex
 
 /** Shader uniforms of a grade (tints are converted to the working linear space; the pass grades in display space, see render/photopass.ts). */
 export function gradeParams(g: Grade) {
-  return { tint: lin(g.tint), shadow: lin(g.shadow), sat: g.sat, contrast: g.contrast, lift: g.lift, vignette: g.vignette };
+  return { tint: lin(g.tint), shadow: lin(g.shadow), sat: g.sat, contrast: g.contrast, lift: g.lift, vignette: g.vignette, mids: g.mids };
 }
 
 /** Deterministic island name from the map seed: one first word and one last word of the theme. */
