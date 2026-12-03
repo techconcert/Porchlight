@@ -8,7 +8,7 @@ import { groundTemplate } from '../modules/build';
 import { createWorld, type World } from '../world';
 import { generateTown } from '../town/generate';
 import { createSea } from './sea';
-import { fallCode, fallEase, fallEdges, fallLift, liftWeight, subdivide } from './falls';
+import { BANK_EASE, BANK_SLACK, fallCode, fallEase, fallEdges, fallLift, liftWeight, subdivide } from './falls';
 
 /** R4.10 rivers on levels (#57): rapids and waterfalls (docs/specs/v4-heights.md section 4). */
 const WATER_LIT = 100;
@@ -121,9 +121,12 @@ describe('the lift of a fall quad', () => {
     expect(fallEase(0)).toBe(0); expect(fallEase(1)).toBe(1);
     for (let x = 0; x <= 1; x += 0.01) for (let y = 0; y <= 1; y += 0.05) {
       fallLift(h, e, x, y, out);
-      expect(out[1]!).toBeGreaterThanOrEqual(out[0]! - 1e-12); // (bank class never under water class: the wall is at least its usual height)
+      expect(out[1]!).toBeGreaterThanOrEqual(out[0]! - BANK_SLACK - 1e-12); // (bank class under the water class by at most the easing slack, far less than the 0.14 wall: the bank top stays above the water)
       expect(out[1]!).toBeGreaterThanOrEqual(0);
     }
+    // C1: the bank-class lift has no kink (slope step under 1 per 0.0002) wherever the ground is near the ground crosses the fall field.
+    for (let y = 0; y <= 1; y += 0.25) { let prev = 0, ps = 0; for (let x = 0; x <= 1.0001; x += 0.0002) { fallLift(h, e, x, y, out); const sl = (out[1]! - prev) / 0.0002; if (x > 0.0003 && Math.abs(out[0]!) < 0.3 && Math.abs(out[0]! / 1) < 0.3) expect(Math.abs(sl - ps), `y ${y} x ${x}`).toBeLessThan(1); prev = out[1]!; ps = sl; } }
+    expect(BANK_EASE).toBeGreaterThan(0);
     // Downstream the bank stays on the gentle ground (a cheek between it and the low water); upstream the levee rises to the water.
     fallLift(h, e, 0.8, 0.5, out); expect(out[1]!).toBe(0); expect(out[0]!).toBeLessThan(-0.1);
     fallLift(h, e, 0.3, 0.5, out); expect(out[1]!).toBeGreaterThan(0.2);

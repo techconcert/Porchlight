@@ -54,12 +54,15 @@ export function fallLift(h: readonly number[], e: readonly number[], x: number, 
   const wx = Math.max(e[0] ? reach(y) : 0, e[2] ? reach(1 - y) : 0), wy = Math.max(e[1] ? reach(1 - x) : 0, e[3] ? reach(x) : 0);
   const sx = smooth(x), sy = smooth(y), ex = sx + wx * (fallEase(x) - sx), ey = sy + wy * (fallEase(y) - sy);
   const F = (h[0]! * (1 - ex) + h[1]! * ex) * (1 - ey) + (h[3]! * (1 - ex) + h[2]! * ex) * ey, d = F - groundField(h[0]!, h[1]!, h[2]!, h[3]!, x, y);
-  out[0] = d; out[1] = Math.max(0, d);
+  out[0] = d; out[1] = bankLift(d);
 }
 
 const STONE_LIKE: ReadonlySet<number> = new Set([...STONE_SLOTS, SLOT.MORTAR]);
 /** Foot and top of a river bank wall in a ground template (modules/ground.ts): its vertices lie between, and take the lift in proportion. */
 const WALL_FOOT = WATER_Y - 0.03, WALL_TOP = -0.04;
+/** Width of the easing that takes the bank-class lift from 0 to the water-class lift, and the most it can sit under it (a cubic Hermite: 0 and flat at d = 0, d and slope 1 at d = BANK_EASE; no kink where the ground meets the fall field). */
+export const BANK_EASE = 0.1, BANK_SLACK = 0.15 * BANK_EASE;
+const bankLift = (d: number): number => d <= 0 ? 0 : d >= BANK_EASE ? d : d * d * (2 / BANK_EASE - d / (BANK_EASE * BANK_EASE));
 /**
  * How much of `fallLift`'s bank-class lift a vertex of a ground template takes (the rest is the water-class lift): 0 for the water sheet, 1 for the meadow, along a stone bank wall 0 at its foot and 1 from the
  * ledge up (so the wall is stretched between the water and the bank, and its stones stay stacked in rows); -1 for every other slot (nothing in a river cell lifts).
