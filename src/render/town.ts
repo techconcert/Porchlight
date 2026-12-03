@@ -1,16 +1,14 @@
 import { BufferGeometry, Color, DataTexture, Float32BufferAttribute, Group, NearestFilter, RedFormat, Mesh, MeshBasicMaterial, MeshLambertMaterial, DoubleSide, Vector4, type Scene } from 'three';
 import type { Grid } from '../grid/grid';
-import { CAUSEWAY, SEA, type Occupancy } from '../grid/occupancy';
-import { buildingTemplate, groundTemplate, SLOT, type Template } from '../modules/build';
+import { SEA, type Occupancy } from '../grid/occupancy';
+import { SLOT, type Template } from '../modules/build';
 import { mouthCorner } from '../modules/ground';
 import { sandMix, stoneFamily } from '../modules/kit';
-import type { PierOpts, PierStair } from '../modules/pier';
-import { groundCode, pickGround, pickModule, type Pick, type States } from '../modules/select';
-import { ownsOutline, stiltTemplate } from '../modules/stilts';
+import { pickGround, type Pick } from '../modules/select';
 import { hash } from '../grid/rng';
 import { LAND, vertexNeighbors } from '../grid/grid';
 import { latticeField, makeGroundAt } from '../grid/terrain';
-import { deriveBuildings, facesBuilding, type Building } from '../town/buildings';
+import { deriveBuildings, type Building } from '../town/buildings';
 import { CHIMNEY_GABLE_CHANCE, CHIMNEY_HIP_CHANCE, CHUNK_SIZE, FLOOR_HEIGHT, QUAD, TIERS, TIER_MODE } from '../config';
 import { theme } from '../theme';
 import { assignTiers, NearMesh, QATTRS, vertsOf, type QGeo } from './tiers';
@@ -19,9 +17,10 @@ import { districtOf, shingleOfDistrict } from '../town/district';
 import { meadowColor } from './meadow';
 import { angularRing, makeRoofs, type Roofs } from '../town/roofs';
 import { bendField } from './bend';
-import { fallCode, fallEdges, fallLift, liftWeight, subdivide } from './falls';
+import { fallEdges, fallLift, liftWeight, subdivide } from './falls';
 import { BANK_LIT, GROUND_LIT, WATER_LIT, patchTownMaterial } from './town/shader';
-import { creaseMask, footing, FOUND_SINK, frameOf, KEEP_WHOLE, refineTemplate, type Footing } from './slope';
+import { cellSpec, codes, groundSpec, postSpecs, states, stiltSpecs, type TownCtx } from './town/specs';
+import { creaseMask, FOUND_SINK, frameOf, KEEP_WHOLE, refineTemplate } from './slope';
 
 /** `lit` per vertex: 0 for most surfaces; window glass carries a switch-on threshold (negative for workplaces). */
 /** `bid`: building id of the cell (index into the home-occupied texture). */
@@ -56,6 +55,8 @@ export class Town {
   private readonly excluded = new Set<number>();
   private readonly anims: Anim[] = [];
   private readonly cache = new Map<string, Template>();
+  /** The town as the cell specs (render/town/specs.ts) see it (tests call the specs with it). */
+  readonly ctx: TownCtx;
   /** Colours per building (anchor = lowest vertex id) and a per-vertex signature of them, to rebuild exactly the cells whose colours changed. */
   private colours = new Map<number, Colours>();
   private colourSig = new Int32Array(0);
@@ -169,6 +170,12 @@ export class Town {
     for (let v = 0; v < grid.vertexCount; v++) if (grid.terrain[v] === LAND && grid.vertexQuads[v]!.some((q) => [0, 1, 2, 3].some((k) => grid.terrain[grid.quads[q * 4 + k]!] !== LAND))) this.coastLand.push(v);
     // The scene cuts the plinth out under every quad with a water vertex and the terrain mesh (render/sea.ts) is the meadow there; the town reports those holes from its first build, not only after an edit nearby.
     for (let q = 0; q < grid.quadCount; q++) if ([0, 1, 2, 3].some((k) => grid.terrain[grid.quads[q * 4 + k]!] !== LAND)) this.qDirty.add(q);
+    const t = this;
+    this.ctx = {
+      grid, occ, slots: this.slots, vertexNeighbors: this.vertexNeighbors, roofs: this.roofs_, shingleAt: (v) => this.shingleAt(v),
+      get garages() { return t.garages; }, get doors() { return t.doors; }, get chimneys() { return t.chimneys; }, get cupolas() { return t.cupolas; }, get shopCell() { return t.shopCell; },
+      get comp() { return t.comp; }, get headAt() { return t.headAt; }, get quayOf() { return t.quayOf; },
+    };
   }
 
   /** Roof plan (kinds, terraces) for tests and the browser scripts. */
@@ -193,7 +200,7 @@ export class Town {
     const { quads, terrain } = this.grid, { occ } = this, v = [0, 1, 2, 3].map((k) => quads[q * 4 + k]!), edges: [number, number][] = [];
     let mask = 0;
     if (v.some((x) => occ.hasRiver(x)) && v.some((x) => terrain[x] !== LAND)) {
-      const st = this.states(q, 0);
+      const st = states(this.ctx, q, 0);
       for (let k = 0; k < 4; k++) {
         const a = v[(k + 1) % 4]!, b = v[(k + 3) % 4]!;
         if (mouthCorner(st, k)) { /* a mouth cell is plain land: the shore plane draws it and the channel carves it */ } else if (occ.hasRiver(v[k]!) || (occ.hasRiver(a) && occ.hasRiver(b) && occ.ground(v[k]!) !== SEA)) mask |= 1 << k;
@@ -309,7 +316,7 @@ export class Town {
         const roofSlot = occ.floors(v) + 1;
         for (const q of grid.vertexQuads[v]!) {
           const k = [0, 1, 2, 3].find((i) => grid.quads[q * 4 + i] === v)!;
-          const st = this.states(q, roofSlot);
+          const st = states(this.ctx, q, roofSlot);
           if (st[k] === 1 && (st[(k + 1) % 4] === 0 || st[(k + 3) % 4] === 0) && !this.roofs_.terrace(v)) {
             const score = hash(q * 8 + k, 99);
             if (score < bestC) { bestC = score; cellC = q * this.slots + roofSlot; vertC = v; }
@@ -364,36 +371,6 @@ export class Town {
     this.garages = next;
   }
 
-  /** Canonical arm of `vid` that lies on the grid edge packed as owner * V + other, or -1. */
-  private armOf(edge: number | undefined, vid: number[]): number {
-    if (edge === undefined) return -1;
-    const V = this.grid.vertexCount, o = Math.floor(edge / V), n = edge % V;
-    return [0, 1, 2, 3].find((i) => { const u = vid[i]!, w = vid[(i + 1) % 4]!; return (u === o && w === n) || (u === n && w === o); }) ?? -1;
-  }
-
-  /** Bit i set: the wall on arm i faces another building across empty ground within one cell, so it gets no windows (road-facing walls keep them). */
-  private blindArms(vid: number[], st: States, level: number): number {
-    let m = 0;
-    for (let i = 0; i < 4; i++) {
-      const a = st[i]!, b = st[(i + 1) % 4]!;
-      if (!((a === 2 && b < 2) || (b === 2 && a < 2))) continue;
-      const own = a === 2 ? vid[i]! : vid[(i + 1) % 4]!, n = a === 2 ? vid[(i + 1) % 4]! : vid[i]!;
-      if (facesBuilding(this.occ, this.vertexNeighbors, this.comp, own, n, level)) m |= 1 << i;
-    }
-    return m;
-  }
-
-  /** Gable ends of the roof corners of a cell (see RoofCtx.gable), from each vertex's roof plan (town/roofs.ts). */
-  private gableMask(vid: number[]): number {
-    let m = 0;
-    for (let k = 0; k < 4; k++) {
-      const { ends } = this.roofs_.roof(vid[k]!);
-      if (ends.includes(vid[(k + 1) % 4]!)) m |= 1 << k;
-      if (ends.includes(vid[(k + 3) % 4]!)) m |= 1 << (4 + k);
-    }
-    return m;
-  }
-
   /** Shingle style of the building holding vertex v: by the district of its anchor (lowest vertex id), so a street reads coherently. */
   shingleAt(v: number): number {
     const c = this.comp[v]!;
@@ -446,194 +423,23 @@ export class Town {
     return baked().wall[fam]![hash(v, 1) % 3]!;
   }
 
-  /** Corner states of a slot (0 = ground slot, n = building level n-1). */
-  private states(q: number, slot: number): States {
-    const v = (k: number) => this.grid.quads[q * 4 + k]!;
-    const s = (k: number) => (slot === 0 ? (this.quayOf.has(v(k)) ? CAUSEWAY : this.occ.ground(v(k))) : this.occ.corner(v(k), slot - 1));
-    return [s(0), s(1), s(2), s(3)];
-  }
-
-  private codes(q: number): number[] {
-    return Array.from({ length: this.slots }, (_, s) => {
-      const st = this.states(q, s);
-      return groundCode(st);
-    });
-  }
-
-  /** Key and maker of the ground template of quad q (`pick`, `vid`: its canonical pick and the vertices in canonical order). */
-  private groundSpec(q: number, pick: Pick, vid: number[], tier = 0): { key: string; make: () => Template } {
-    const { occ } = this;
-    // Dashed centre line on edges between two road vertices that have exactly two road neighbours each.
-    const plain = (v: number) => this.vertexNeighbors[v]!.filter((n) => occ.hasRoad(n)).length === 2;
-    let lines = 0;
-    for (let i = 0; i < 4; i++) {
-      const u = vid[i]!, w = vid[(i + 1) % 4]!;
-      if (occ.hasRoad(u) && occ.hasRoad(w) && plain(u) && plain(w)) lines |= 1 << i;
-    }
-    const ga = this.armOf(this.garages.get(q * this.slots + 1), vid), apron = ga < 0 ? 0 : 1 << ga;
-    let pier: PierOpts | undefined, pk = '';
-    if (vid.some((v) => occ.hasPier(v))) {
-      // Deck edges (pier to pier, or pier to a land road: the shore joint); a pier that connects to at most one thing is an end, drawn by the first quad of its vertex; its detail is a lantern or a bollard by hash.
-      const link = (v: number, n: number) => occ.hasPier(v) && occ.deckEdge(v, n);
-      let edges = 0, ends = 0, endVar = 0;
-      for (let i = 0; i < 4; i++) { const u = vid[i]!, w = vid[(i + 1) % 4]!; if (link(u, w) || link(w, u)) edges |= 1 << i; }
-      vid.forEach((v, k) => {
-        if (!occ.hasPier(v) || this.grid.vertexQuads[v]![0] !== q) return;
-        if (this.vertexNeighbors[v]!.filter((n) => link(v, n)).length <= 1) { ends |= 1 << k; if (hash(v, 61) % 2) endVar |= 1 << k; }
-      });
-      // The stair of a stilt house door in this cell: the rail leaves a gap exactly there.
-      const stairs: PierStair[] = [], de = this.armOf(this.doors.get(q * this.slots + 2), vid);
-      if (de >= 0) stairs.push({ arm: de, owner: this.occ.stilted(vid[de]!, 0) ? de : (de + 1) % 4 });
-      pier = { edges, ends, endVar, seed: hash(q, 5) % 16, lod: tier === 2, stairs };
-      pk = `:p${edges}.${ends}.${endVar}.${pier.seed}.${tier === 2 ? 1 : 0}.${stairs.map((s) => s.arm * 4 + s.owner).join(',')}`;
-    }
-    const head = vid.reduce((m, v, k) => m | (this.headAt.has(v) ? 1 << k : 0), 0);
-    // Waterfall edges (render/falls.ts): the code of each canonical edge, base 3.
-    let fall = 0;
-    if (occ.relief) for (let i = 0; i < 4; i++) fall += fallCode(this.grid, occ, vid[i]!, vid[(i + 1) % 4]!) * 3 ** i;
-    // River mouths (#60): the banks of the last river quads before a mouth ease into the beach; the code is 1 + the river steps from the mouth vertex of each corner, base 4 (modules/ground.ts).
-    let blend = 0;
-    if (vid.some((v) => occ.hasRiver(v))) vid.forEach((v, k) => { const g = this.mouthSteps(v); if (g >= 0) blend += (g + 1) * 4 ** k; });
-    return { key: `g${pick.kind}:${lines}:${apron}${pk}${head ? ':h' + head : ''}${fall ? ':f' + fall : ''}${blend ? ':m' + blend : ''}`, make: () => groundTemplate(pick.canon, lines, apron, pier, head, fall, blend) };
-  }
-
-  /** River steps from river vertex v to the nearest river mouth (0 at the mouth vertex itself), up to two; -1 when v is no river or too far. */
-  private mouthSteps(v: number): number {
-    const { occ } = this;
-    if (!occ.hasRiver(v)) return -1;
-    if (occ.mouthSea(v) >= 0) return 0;
-    const near = this.vertexNeighbors[v]!.filter((n) => occ.hasRiver(n));
-    if (near.some((n) => occ.mouthSea(n) >= 0)) return 1;
-    return near.some((n) => this.vertexNeighbors[n]!.some((m) => occ.hasRiver(m) && occ.mouthSea(m) >= 0)) ? 2 : -1;
-  }
-
   /** Append the geometry of one cell. Returns false if the cell is empty. */
-  /** `tier`: 0 full detail, 1 mid, 2 far (the light copy). */
   private appendCell(q: number, slot: number, g: Geo, tier = 0): boolean {
-    const st = this.states(q, slot);
-    if (!(st[0] | st[1] | st[2] | st[3]) || (slot === 0 && st.every((x) => x === SEA))) return false; // empty, or open sea (drawn by the scene's sea and seabed)
-    const pick = slot === 0 ? pickGround(st) : pickModule(st);
-    const level = slot - 1;
-    const h = hash(q, slot);
-    const variant = h % 3;
-    const { quads } = this.grid;
-    const vid = [0, 1, 2, 3].map((k) => quads[q * 4 + pick.perm[k]!]!);
-    const cell = q * this.slots + slot;
-    let key: string, make: () => Template;
-    if (slot === 0) {
-      ({ key, make } = this.groundSpec(q, pick, vid, tier));
-    } else {
-      const doorArm = this.armOf(this.doors.get(cell), vid), stair = doorArm >= 0 && slot > 1, garageArm = this.armOf(this.garages.get(cell), vid);
-      let chimney = -1, finial = -1, chimMode = 0, chimSide = 0;
-      const cv = this.chimneys.get(cell);
-      if (cv !== undefined) {
-        const k = vid.indexOf(Math.floor(cv / 4)), mode = cv % 4;
-        if (mode === 3) finial = k; else { chimney = k; chimMode = mode; }
-      }
-      const ground = slot === 1;
-      const wet = ground ? vid.reduce((m, v, k) => m | (this.occ.hasRiver(v) ? 1 << k : 0), 0) : 0;
-      const work = vid.reduce((m, v, k) => m | (this.shopCell[level * this.grid.vertexCount + v] ? 1 << k : 0), 0);
-      const blind = this.blindArms(vid, pick.canon, level);
-      const seed = (h >>> 5) % 16, gable = this.gableMask(vid), cap = (v: number) => this.occ.isGap(v, level), terr = vid.reduce((m, v, k) => m | (pick.canon[k] === 1 && (cap(v) || this.roofs_.terrace(v)) ? 1 << k : 0), 0); // a storey with a gap above it is capped by a terrace deck, like any roof beside a taller wall
-      // Per-vertex roof plan: rise, row-gable valleys, shoulders, tower cones.
-      let valley = 0, shoulder = 0, tower = 0;
-      const shingle = vid.map((v) => this.shingleAt(v));
-      const rise = vid.map((v, k) => (pick.canon[k] === 1 ? Math.round(this.roofs_.roof(v).rise * 20) / 20 : 1));
-      vid.forEach((v, k) => {
-        if (pick.canon[k] !== 1 || cap(v)) return;
-        const r = this.roofs_.roof(v), sN = vid[(k + 1) % 4]!, tN = vid[(k + 3) % 4]!;
-        if (r.valleys.includes(sN)) valley |= 1 << k;
-        if (r.valleys.includes(tN)) valley |= 1 << (4 + k);
-        if (r.shoulder && r.ends.includes(sN)) shoulder |= 1 << k;
-        if (r.shoulder && r.ends.includes(tN)) shoulder |= 1 << (4 + k);
-        if (r.kind === 'cone') tower |= 1 << k;
-      });
-      // Gambrel/mansard corners, half-hip ends, wide-hall ridge borders, cupola, dormer probability by archetype, porch over the front door.
-      let prof = 0, half = 0, wide = 0, bell = 0, cupola = -1, dormerP = 0.4, porch = false, gw = 0;
-      vid.forEach((v, k) => {
-        if (pick.canon[k] !== 1 || cap(v) || this.roofs_.terrace(v)) return;
-        const r = this.roofs_.roof(v), sN = vid[(k + 1) % 4]!, tN = vid[(k + 3) % 4]!;
-        if (r.prof) prof |= 1 << k;
-        if (r.bell) bell |= 1 << k;
-        if (r.half) { if (r.ends.includes(sN)) half |= 1 << k; if (r.ends.includes(tN)) half |= 1 << (4 + k); }
-        if (r.wide >= 0) { if (sN === r.wide) wide |= 1 << k; else if (tN === r.wide) wide |= 1 << (4 + k); }
-        dormerP = r.arch === 'A' ? 0.55 : r.arch === 'B' ? 0.25 : 0.12;
-      });
-      // Gable windows: decided per shared quad edge (the wall stands across it), so the two cells that draw halves agree.
-      for (let k = 0; k < 4; k++) for (const [bit, a, b] of [[k, vid[k]!, vid[(k + 1) % 4]!], [4 + k, vid[(k + 3) % 4]!, vid[k]!]] as const) {
-        if (!((gable >> bit) & 1)) continue;
-        const r = hash(Math.min(a, b), Math.max(a, b)) / 4294967296;
-        gw |= (r < 0.25 ? 1 : r < 0.5 ? 2 : 0) << (2 * bit);
-      }
-      const cv2 = this.cupolas.get(cell);
-      if (cv2 !== undefined) cupola = vid.indexOf(cv2);
-      if (doorArm >= 0) { const own = pick.canon[doorArm] === 2 ? doorArm : (doorArm + 1) % 4; porch = this.roofs_.roof(vid[own]!).porch && !((work >> own) & 1) && !stair; }
-      // Tower walls get a stone band at the top of every second floor, except the top floor: the band is as tall as the wall and would poke through the eave of the roof above it.
-      const bands = level % 2 === 1 ? vid.reduce((m, v, k) => m | (pick.canon[k] === 2 && this.occ.floors(v) > level + 1 && this.roofs_.roof(v).kind === 'cone' ? 1 << k : 0), 0) : 0;
-      const towerWalls = vid.reduce((m, v, k) => m | (pick.canon[k] === 2 && this.roofs_.roof(v).kind === 'cone' ? 1 << k : 0), 0);
-      if (chimney >= 0 && chimMode === 1) { const pv = this.roofs_.roof(vid[chimney]!).party; chimSide = pv.includes(vid[(chimney + 1) % 4]!) ? 0 : 1; }
-      if (chimney >= 0 && chimMode === 2) chimSide = (gable >> chimney) & 1 ? 0 : 1;
-      const ft = ground ? this.footingOf(q, pick, vid, doorArm, garageArm, blind) : null; // (a hillside ground floor: foundation depth and raised openings, render/slope.ts)
-      key = `b${pick.kind}:${variant}:${doorArm}:${garageArm}:${blind}:${chimney}:${ground ? 1 : 0}:${work}:${seed}:${gable}:${terr}:${valley}:${shoulder}:${tower}:${finial}:${bands}:${towerWalls}:${chimMode}:${chimSide}:${rise.join(',')}:${shingle.join('')}:${prof}:${bell}:${half}:${wide}:${cupola}:${dormerP}:${porch ? 1 : 0}:${gw}:${wet}:${stair ? 1 : 0}:${ft ? ft.found + ':' + ft.lifts.map((l) => Math.round(l * 100)).join(',') : ''}:${tier}`;
-      make = () => buildingTemplate(pick.canon, variant, { found: ft?.found, lifts: ft?.lifts, doorArm, garageArm, blind, chimney, ground, work, seed, gable, terr, valley, shoulder, tower, finial, bands, towerWalls, chimMode, chimSide, rise, shingle, lod: tier === 2, mid: tier === 1, prof, bell, half, wide, cupola, dormerP, porch, gw, wet, stair });
-    }
-    return this.place(key, make, q, slot, pick, vid, g);
-  }
-
-  /** Foundation and raised openings of the ground floor of quad q on a slope (null on level ground), see `footing`. */
-  private footingOf(q: number, pick: Pick, vid: number[], doorArm: number, garageArm: number, blind: number): Footing | null {
-    const { occ } = this, hq = [0, 1, 2, 3].map((c) => occ.groundY(this.grid.quads[q * 4 + c]!));
-    if (!occ.relief) return null;
-    const baseY = occ.groundY(vid.find((v) => occ.solid(v, 0)) ?? vid.find((v) => occ.floors(v) > 0) ?? vid[0]!);
-    return hq.every((h) => h === baseY) ? null : footing(hq, frameOf(pick.perm), baseY, pick.canon, (k) => occ.hasRoad(vid[k]!), doorArm, garageArm, blind);
-  }
-
-  /** Stilt frame of a cell: the posts and beams under a floor over a gap (#30). Over water the open level 0 of a house in the shallows is such a gap (#35) and its posts run to the seabed. */
-  private stiltSpecs(q: number, slot: number, tier: number): { key: string; make: () => Template; pick: Pick; vid: number[] }[] {
-    const level = slot - 1, { quads, terrain } = this.grid, vid = [0, 1, 2, 3].map((k) => quads[q * 4 + k]!);
-    const out: { key: string; make: () => Template; pick: Pick; vid: number[] }[] = [];
-    // Corners standing in water (or on the dry beach of the shallows): their posts run to the seabed instead of standing on a deck or the meadow.
-    const wet = level === 0 ? vid.reduce((m, v, k) => m | (terrain[v] !== LAND ? 1 << k : 0), 0) : 0;
-    let open = 0, above = 0;
-    vid.forEach((v, k) => { if (this.occ.isGap(v, level)) { open |= 1 << k; if (this.occ.solid(v, level + 1)) above |= 1 << k; } });
-    if (!open) return out;
-    // The floor the gap carries: open corners count as floor, so the outline (where the posts and girders go) is known on every level of a tall gap.
-    const low = this.states(q, slot), foot = level === 0 || low.includes(1); // the posts stand on the ground, or on the deck that caps the storey below
-    // The floor an open corner carries is the first solid level above it; its outline (there) is what its posts and the girders follow, on every level of a tall gap.
-    const carried = (k: number) => { const v = vid[k]!; let l = level + 1; while (l < this.occ.floors(v) && !this.occ.solid(v, l)) l++; return l; };
-    const as = (k: number) => this.states(q, carried(k) + 1).map((x, j) => (j === k || ((open >> j) & 1 && carried(j) === carried(k)) ? 2 : x)) as unknown as States;
-    let posts = 0;
-    for (let k = 0; k < 4; k++) if ((open >> k) & 1 && ownsOutline(as(k), k)) posts |= 1 << k;
-    const lt = Math.min(...[0, 1, 2, 3].filter((k) => (open >> k) & 1).map(carried));
-    const up = this.states(q, lt + 1).map((x, k) => (((open >> k) & 1) ? 2 : x)) as unknown as States;
-    const sink = open & wet;
-    const key = `s${open}:${above}:${posts}:${low.join('')}:${up.join('')}:${foot ? 1 : 0}:${sink}:${tier}`;
-    out.push({ key, make: () => stiltTemplate(open, above, up, low, { ground: foot, lod: tier === 2, mid: tier === 1, posts, sink }), pick: { kind: 0, perm: [0, 1, 2, 3], mirror: false, canon: up }, vid });
-    return out;
+    const s = cellSpec(this.ctx, q, slot, tier);
+    return s ? this.place(s.key, s.make, q, slot, s.pick, s.vid, g) : false;
   }
 
   /** Stilts of a cell: posts, beams and the soffit under the floor above (modules/stilts.ts). Returns false if the cell holds none. */
   private appendStilts(q: number, slot: number, g: Geo, tier: number): boolean {
     let any = false;
-    for (const s of this.stiltSpecs(q, slot, tier)) any = this.place(s.key, s.make, q, slot, s.pick, s.vid, g) || any;
+    for (const s of stiltSpecs(this.ctx, q, slot, tier)) any = this.place(s.key, s.make, q, slot, s.pick, s.vid, g) || any;
     return any;
-  }
-
-  /** Every post spec of a quad worth listing: the stilt frames of the ground storey and its gaps (slot >= 1), and the pier cell of the ground slot (slot 0). */
-  private postSpecs(q: number, tier: number): { slot: number; key: string; make: () => Template; vid: number[] }[] {
-    const out: { slot: number; key: string; make: () => Template; vid: number[] }[] = [], { quads } = this.grid;
-    for (let slot = 1; slot < this.slots - 1; slot++) for (const s of this.stiltSpecs(q, slot, tier)) out.push({ slot, key: s.key, make: s.make, vid: s.vid });
-    if ([0, 1, 2, 3].some((k) => this.occ.hasPier(quads[q * 4 + k]!))) {
-      const st = this.states(q, 0), pick = pickGround(st), vid = [0, 1, 2, 3].map((k) => quads[q * 4 + pick.perm[k]!]!), g = this.groundSpec(q, pick, vid, tier);
-      out.push({ slot: 0, key: g.key, make: g.make, vid });
-    }
-    return out;
   }
 
   /** World position of the base of every stilt and pier post (tests): the centre of the post at its foot height and the height of its top; `wet` for a post that runs down to the seabed. */
   stiltFeet(): { x: number; y: number; top: number; z: number; q: number; level: number; wet: boolean; pier: boolean }[] {
     const out: { x: number; y: number; top: number; z: number; q: number; level: number; wet: boolean; pier: boolean }[] = [], gp = this.grid.positions;
-    for (let q = 0; q < this.grid.quadCount; q++) for (const s of this.postSpecs(q, 0)) {
+    for (let q = 0; q < this.grid.quadCount; q++) for (const s of postSpecs(this.ctx, q, 0)) {
       let tpl = this.cache.get(s.key);
       if (!tpl) { tpl = s.make(); this.cache.set(s.key, tpl); }
       for (const p of tpl.posts ?? []) {
@@ -650,7 +456,7 @@ export class Town {
     const out: { x: number; z: number }[] = [], gp = this.grid.positions;
     for (let q = 0; q < this.grid.quadCount; q++) {
       if (![0, 1, 2, 3].some((k) => { const v = this.grid.quads[q * 4 + k]!; return this.occ.hasPier(v) || (this.grid.terrain[v] !== LAND && this.occ.floors(v) > 0); })) continue;
-      for (const s of this.postSpecs(q, 0)) { // (tier 0: the post positions of the far copy differ a little on arcs)
+      for (const s of postSpecs(this.ctx, q, 0)) { // (tier 0: the post positions of the far copy differ a little on arcs)
         let tpl = this.cache.get(s.key);
         if (!tpl) { tpl = s.make(); this.cache.set(s.key, tpl); }
         for (const p of tpl.posts ?? []) {
@@ -668,7 +474,7 @@ export class Town {
     const out: { x: number; z: number; ox: number; oz: number }[][] = [], gp = this.grid.positions;
     for (let q = 0; q < this.grid.quadCount; q++) {
       if (![0, 1, 2, 3].some((k) => this.occ.isCauseway(this.grid.quads[q * 4 + k]!))) continue;
-      const st = this.states(q, 0), pick = pickGround(st), vid = [0, 1, 2, 3].map((k) => this.grid.quads[q * 4 + pick.perm[k]!]!), g = this.groundSpec(q, pick, vid, 0);
+      const st = states(this.ctx, q, 0), pick = pickGround(st), vid = [0, 1, 2, 3].map((k) => this.grid.quads[q * 4 + pick.perm[k]!]!), g = groundSpec(this.ctx, q, pick, vid, 0);
       let tpl = this.cache.get(g.key);
       if (!tpl) { tpl = g.make(); this.cache.set(g.key, tpl); }
       const at = (x: number, y: number, c: 0 | 1) => { const w = [(1 - x) * (1 - y), x * (1 - y), x * y, (1 - x) * y]; return w.reduce((a, k, j) => a + k * gp[vid[j]! * 2 + c]!, 0); };
@@ -974,7 +780,7 @@ export class Town {
     let maxH = 0;
     for (let k = 0; k < 4; k++) maxH = Math.max(maxH, occ.floors(grid.quads[q * 4 + k]!));
     let cells = 0;
-    for (let s = 1; s <= maxH + 1; s++) if (this.states(q, s).some((x) => x !== 0)) cells++;
+    for (let s = 1; s <= maxH + 1; s++) if (states(this.ctx, q, s).some((x) => x !== 0)) cells++;
     this.qCells[q] = cells; this.qHalf[q] = 0.5 * (maxH + 1) * FLOOR_HEIGHT + (occ.groundY(grid.quads[q * 4]!) + occ.groundY(grid.quads[q * 4 + 1]!) + occ.groundY(grid.quads[q * 4 + 2]!) + occ.groundY(grid.quads[q * 4 + 3]!)) / 4;
     this.qGround[q] = this.buildQuad(q, 2, true);
     this.qGeo[2]![q] = this.buildQuad(q, 2);
@@ -1138,7 +944,7 @@ export class Town {
   edit(v: number, mode: 'add' | 'remove', mutate: () => boolean, now: number): boolean {
     const qs = this.grid.vertexQuads[v]!;
     this.finishAnims(qs);
-    const before = qs.map((q) => this.codes(q));
+    const before = qs.map((q) => codes(this.ctx, q));
     const animTier = 1; // the pop animation shows the mid build: cheap enough to make on the click
     const oldCells = mode === 'remove' ? qs.map((q) => Array.from({ length: this.slots }, (_, s) => { const g = newGeo(); return s > 0 && this.appendCell(q, s, g, animTier) ? g : null; })) : null;
     if (!mutate()) return false;
@@ -1155,7 +961,7 @@ export class Town {
     const anim = newGeo();
     let lowest = this.slots;
     qs.forEach((q, i) => {
-      const after = this.codes(q);
+      const after = codes(this.ctx, q);
       this.markDirty(q);
       this.syncQ.add(q);
       // Only floors that appear or vanish pop; the ground (slot 0) and cells that merely change shape (a neighbour gaining a partner) swap at once.

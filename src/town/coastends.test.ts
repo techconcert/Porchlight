@@ -10,6 +10,7 @@ import { mouthCorner } from '../modules/ground';
 import { pickGround, type States } from '../modules/select';
 import { SLOT, type Template } from '../modules/kit';
 import { GROUND_LIT } from '../render/town/shader';
+import { groundSpec, states } from '../render/town/specs';
 import { MOUTH_AFTER, MOUTH_BACK, mouthChannel, mouthSd } from '../render/mouth';
 
 const all = (g: Grid) => Array.from({ length: g.vertexCount }, (_, v) => v);
@@ -185,8 +186,8 @@ describe('road ends at the coast (#38)', () => {
       for (const e of out) {
         occ.addRoad(e.v); town.rebuildAll();
         for (const q of g.vertexQuads[e.v]!.concat(e.sea >= 0 ? g.vertexQuads[e.sea]! : [])) {
-          const st = (town as unknown as { states(q: number, s: number): States }).states(q, 0), pick = pickGround(st), vid = [0, 1, 2, 3].map((k) => g.quads[q * 4 + pick.perm[k]!]!);
-          const t = (town as unknown as { groundSpec(q: number, p: typeof pick, vid: number[], tier: number): { make(): Template } }).groundSpec(q, pick, vid, 0).make();
+          const st = states(town.ctx, q, 0), pick = pickGround(st), vid = [0, 1, 2, 3].map((k) => g.quads[q * 4 + pick.perm[k]!]!);
+          const t = groundSpec(town.ctx, q, pick, vid, 0).make();
           const wo = worldOf(g, q, pick.perm);
           expect(Array.from(t.pos).every(Number.isFinite)).toBe(true);
           for (const tr of tris(t, SLOT.ROAD)) for (let j = 0; j < 3; j++) {

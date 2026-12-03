@@ -5,6 +5,7 @@ import { vertexNeighbors } from '../grid/grid';
 import { generateTown } from '../town/generate';
 import { makeSurfaceSampler } from '../grid/terrain';
 import { footing, frameOf } from './slope';
+import { footingOf } from './town/specs';
 import { QUAD, WINDOW_SILL } from '../config';
 import { pickModule } from '../modules/select';
 import type { Footing } from './slope';
@@ -12,7 +13,7 @@ import type { Footing } from './slope';
 /** R4.9 (#56): buildings on levels. Foundation down into the ground, openings never buried by the uphill ground, door and garage rules. */
 const SEEDS = [1, 2, 3, 4, 5];
 interface Geo { pos: number[]; nor: number[]; col: number[]; lit: number[]; bid: number[]; sm: number[] }
-type Priv = { appendCell(q: number, slot: number, g: Geo, tier: number): boolean; footingOf(q: number, pick: ReturnType<typeof pickModule>, vid: number[], d: number, g: number, b: number): Footing | null };
+type Priv = { appendCell(q: number, slot: number, g: Geo, tier: number): boolean };
 
 function town(seed: number): World {
   const w = createWorld(new Scene(), seed, 10);
@@ -94,7 +95,7 @@ describe('buildings on levels (5 generated towns)', { timeout: 300000 }, () => {
   it('no window glass sits below the ground, and no door or garage opening starts under it', () => {
     let panes = 0, raised = 0, openings = 0;
     for (const { w, cs, at } of each()) {
-      const T = w.town as unknown as Priv, { grid, occ } = w;
+      const { grid, occ } = w;
       for (const c of cs) {
         const { pos, lit } = c.geo;
         for (let i = 0; i < pos.length / 3; i++) {
@@ -109,7 +110,7 @@ describe('buildings on levels (5 generated towns)', { timeout: 300000 }, () => {
           const pick = pickModule([0, 1, 2, 3].map((k) => occ.corner(vs[k]!, 0)) as unknown as Parameters<typeof pickModule>[0]), vid = [0, 1, 2, 3].map((k) => vs[pick.perm[k]!]!);
           const arm = [0, 1, 2, 3].find((i) => (vid[i] === door.v && vid[(i + 1) % 4] === door.n) || (vid[i] === door.n && vid[(i + 1) % 4] === door.v));
           if (arm === undefined) continue;
-          const ft = T.footingOf(c.q, pick, vid, arm, d.garage === door ? arm : -1, 0);
+          const ft = footingOf(w.town.ctx, c.q, pick, vid, arm, d.garage === door ? arm : -1, 0);
           const lift = ft ? ft.lifts[arm]! : 0, bil = (X: number, Y: number, ax: 0 | 1) => (1 - X) * (1 - Y) * P[vid[0]! * 2 + ax]! + X * (1 - Y) * P[vid[1]! * 2 + ax]! + X * Y * P[vid[2]! * 2 + ax]! + (1 - X) * Y * P[vid[3]! * 2 + ax]!;
           const m = [[0, 0], [1, 0], [1, 1], [0, 1]], mx = (m[arm]![0]! + m[(arm + 1) % 4]![0]!) / 2, my = (m[arm]![1]! + m[(arm + 1) % 4]![1]!) / 2;
           let top = -Infinity;
@@ -148,7 +149,7 @@ describe('buildings on levels (5 generated towns)', { timeout: 300000 }, () => {
   it('a door above a lower street gets the taller stoop (more treads), a flush door the plain one', () => {
     let tall = 0;
     for (const { w, cs } of each()) {
-      const T = w.town as unknown as Priv, { grid, occ } = w;
+      const { grid, occ } = w;
       for (const c of cs) {
         const vs = [0, 1, 2, 3].map((k) => grid.quads[c.q * 4 + k]!);
         const pick = pickModule([0, 1, 2, 3].map((k) => occ.corner(vs[k]!, 0)) as unknown as Parameters<typeof pickModule>[0]), vid = [0, 1, 2, 3].map((k) => vs[pick.perm[k]!]!);
@@ -156,7 +157,7 @@ describe('buildings on levels (5 generated towns)', { timeout: 300000 }, () => {
         if (!d) continue;
         const door = d.door!, arm = [0, 1, 2, 3].find((i) => (vid[i] === door.v && vid[(i + 1) % 4] === door.n) || (vid[i] === door.n && vid[(i + 1) % 4] === door.v));
         if (arm === undefined || occ.level(door.n) >= occ.level(door.v)) continue;
-        const ft = T.footingOf(c.q, pick, vid, arm, -1, 0);
+        const ft = footingOf(w.town.ctx, c.q, pick, vid, arm, -1, 0);
         expect(ft && ft.found > 0, `cell ${c.q}`).toBe(true);
         tall++;
       }

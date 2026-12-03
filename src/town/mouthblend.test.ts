@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Scene } from 'three';
 import { createWorld } from '../world';
+import { groundSpec } from '../render/town/specs';
 import { LAND, type Grid } from '../grid/grid';
 import { WATER_Y } from '../config';
 import { groundTemplate } from '../modules/build';
@@ -94,7 +95,7 @@ describe('river mouths: the stone banks ease into the beach (#60)', () => {
           expect(end, 'the taper runs on a short way into the mouth cell').toBeGreaterThan(0.2);
         }
         // The town: the cell beside the mouth carries the blend in its key, a cell with no river corner near does not.
-        const spec = (q: number) => { const st = [0, 1, 2, 3].map((k) => occ.ground(g.quads[q * 4 + k]!)) as unknown as States, pick = pickGround(st), vid = [0, 1, 2, 3].map((k) => g.quads[q * 4 + pick.perm[k]!]!); return (town as unknown as { groundSpec(q: number, p: unknown, v: number[], t: number): { key: string } }).groundSpec(q, pick, vid, 0).key; };
+        const spec = (q: number) => { const st = [0, 1, 2, 3].map((k) => occ.ground(g.quads[q * 4 + k]!)) as unknown as States, pick = pickGround(st), vid = [0, 1, 2, 3].map((k) => g.quads[q * 4 + pick.perm[k]!]!); return groundSpec(town.ctx, q, pick, vid, 0).key; };
         for (const q of tileQ) expect(spec(q), `seed ${seed} tile ${q}`).toContain(':m');
         const far = Array.from({ length: g.quadCount }, (_, q) => q).find((q) => ![0, 1, 2, 3].some((k) => occ.hasRiver(g.quads[q * 4 + k]!)));
         expect(spec(far!)).not.toContain(':m');
