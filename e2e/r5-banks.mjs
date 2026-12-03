@@ -4,7 +4,7 @@ import { launch } from './fixtures.mjs';
 const tag = process.argv[2] ?? 'after', seeds = (process.argv[3] ?? '11,12,13').split(',').filter((x) => x !== 'none').map(Number);
 const f = await launch({ port: 5302, dsf: 1, frozen: true });
 const { page, wait, view, at } = f;
-const ZOOMS = [['street', 2.6, 1.1], ['mid', 6, 3.8], ['far', 15, 9]];
+const ZOOMS = [['street', 2.6, 1.1], ['mid', 6, 3.8], ['far', 15, 9], ['close', 1.5, 0.9], ['top', 0.3, 4.2]].filter(([n]) => !process.env.ZOOMS || process.env.ZOOMS.split(',').includes(n)), ONLY = process.env.FEATS?.split(','), BUILT = process.env.BUILT !== '0'; // (FEATS, ZOOMS: comma lists; BUILT=0 skips the built scene)
 /** Camera at distance `dist` from the feature, `h` above its ground, from the side (of 8) with the clearest view of it over the terrain (hilly islands hide a river behind a rise). */
 async function look(ft, dist, h, file) {
   const [x, z] = ft.p, base = Math.atan2(ft.dir[1], ft.dir[0]);
@@ -48,11 +48,12 @@ for (const seed of seeds) {
   console.log(JSON.stringify({ seed, feats: Object.fromEntries(Object.entries(feats).map(([k, v]) => [k, v.p.map((x) => +x.toFixed(1))])) }));
   for (const [hour, hn] of [[12, 'noon'], [22, 'night']]) {
     await at(hour);
-    for (const [name, ft] of Object.entries(feats)) for (const [zn, dist, h] of ZOOMS) {
+    for (const [name, ft] of Object.entries(feats).filter(([n]) => !ONLY || ONLY.includes(n))) for (const [zn, dist, h] of ZOOMS) {
       await look(ft, dist, h, `docs/qa/r5-62-${tag}-s${seed}-${name}-${zn}-${hn}.png`);
     }
   }
 }
+if (!BUILT) { await f.close(); process.exit(0); }
 // Built scene: a waterfall (upstream raised 3 levels) and a junction (a side river joining the low reach).
 await page.evaluate(() => window.porchlight.resetMap(1));
 await wait(1500);
