@@ -94,6 +94,7 @@ export function waterLayer(T: Tris, s: States, fall = 0, blend = 0): void {
       const d0 = TAPER_L + 2 * gc, up = go < 0 || go > gc ? 1 : -1; // (beside corner c the bank is 2 half-edges per river step from the mouth; toward the centre of the cell it moves toward the other corner)
       return (x) => d0 + up * x;
     };
+    const farD = () => BLEND_FAR + 10; // (D of a bank with no blend: no sand)
     const sandBank = (c: number, a: boolean, b: boolean) => (a !== b ? bankD(c, a ? (c + 1) % 4 : (c + 3) % 4) : null);
     /** Bank wall along a polyline of (u, t) points; `toward(i)` is the horizontal direction (cell vector) the wall faces, into the water. */
     const wall = (path: [number, number][], toward: (i: number) => V3, shift: (q: [number, number], w: number) => [number, number], slot: (i: number) => number = () => SLOT.STONE, cheek = -1, sand: (q: [number, number]) => number = () => 0) => {
@@ -219,14 +220,14 @@ export function waterLayer(T: Tris, s: States, fall = 0, blend = 0): void {
       const n = (q: [number, number]): [number, number] => (q[1] < cu && q[0] >= 1 ? [1, 0] : q[0] < cu && q[1] >= 1 ? [0, 1] : [(q[0] - cu) / ROUND, (q[1] - cu) / ROUND]);
       const bank = ring;
       // Beside a mouth (#60) the bank round the house eases into the beach too: D runs from the one river corner's wall end to the other's along the ring.
-      const hN = bankD((k + 1) % 4, (k + 2) % 4), hM = bankD((k + 3) % 4, (k + 2) % 4), at1 = 1 - TAPER;
+      const hN0 = bankD((k + 1) % 4, (k + 2) % 4), hM0 = bankD((k + 3) % 4, (k + 2) % 4), hN = hN0 ?? (hM0 ? farD : null), hM = hM0 ?? (hN0 ? farD : null), at1 = 1 - TAPER; // (an arm with no blend is a bank with no sand: far from the mouth, so the ring runs on to it with no step)
       const sandRing = hN && hM ? (q: [number, number]) => sandAt(hN(at1) + (hM(at1) - hN(at1)) * Math.max(0, bank.indexOf(q)) / (bank.length - 1)) : undefined;
       wall(bank, (i) => { const a = n(bank[i]!), b = n(bank[i + 1]!); return vec(a[0] + b[0], a[1] + b[1]); }, (q, w) => { const i = Math.max(0, bank.indexOf(q)), a = bank[Math.max(0, i - 1)]!, b = bank[Math.min(bank.length - 1, i + 1)]!, tl = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, d = n(q); let nx = (b[1] - a[1]) / tl, ny = -(b[0] - a[0]) / tl; if (nx * d[0] + ny * d[1] < 0) { nx = -nx; ny = -ny; } return [q[0] + w * nx, q[1] + w * ny]; }, undefined, -1, sandRing);
     } else if (rA && rB) {
       const fl = filletOf(s[k]!), c = 1 - fl, arc = arcPts(c, c, fl, 0, Math.PI / 2);
       const p = (q: [number, number], z: number) => pt(q[0], q[1], z);
       // A bend beside a mouth (#60): the arc between the banks of the two river corners eases into the beach too, its D running between theirs.
-      const dN = s[k] === 0 ? bankD((k + 1) % 4, (k + 2) % 4) : null, dM = s[k] === 0 ? bankD((k + 3) % 4, (k + 2) % 4) : null;
+      const dN0 = s[k] === 0 ? bankD((k + 1) % 4, (k + 2) % 4) : null, dM0 = s[k] === 0 ? bankD((k + 3) % 4, (k + 2) % 4) : null, dN = dN0 ?? (dM0 ? farD : null), dM = dM0 ?? (dN0 ? farD : null);
       const sandArc = dN && dM ? ([u, t]: [number, number]) => sandAt(dN(c) + (dM(c) - dN(c)) * (Math.atan2(t - c, u - c) / (Math.PI / 2))) : undefined;
       T.tri(pt(0, 0, 0), pt(1, 0, 0), p(arc[0]!, 0), SLOT.MEADOW, UP);
       for (let i = 0; i < ARC_N; i++) {
