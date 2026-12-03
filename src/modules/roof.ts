@@ -126,7 +126,7 @@ export function roofSurface(c: States, k: number, gable: number, terr = 0, rise:
   const fB = eaveS ? 0 : 1, fD = eaveT ? 0 : 1, fC = nA || nB || low(k2) ? 0 : 1;
   // Border ridge heights are symmetric functions of the two vertices that share the border (mean rise), so cells always meet.
   // Interior of a block (no eave, no gable around the cell centre): crown the centre so a roof is never a flat plateau.
-  const crown = fC === 1 && fB === 1 && fD === 1 && !wS && !wT ? 1.2 : 1;
+  const crown = fC === 1 && fB === 1 && fD === 1 && !wS && !wT ? 1.1 : 1;
   const ra = rise[k]!;
   // A wide hall (or lean-to) vertex stands at half the ridge height: the ridge at the partner border is the sum of the two halves, and so is the cell centre next to it.
   const rs = wS ? ra + rise[k1]! : lS ? 2 * ra : gA ? ra : (ra + rise[k1]!) / 2, rt = wT ? ra + rise[k3]! : lT ? 2 * ra : gB ? ra : (ra + rise[k3]!) / 2;

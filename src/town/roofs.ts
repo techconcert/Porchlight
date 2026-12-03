@@ -67,7 +67,7 @@ const unit = (v: number, tag: number) => hash(v, tag) / 4294967296;
 /** Share of a building's roof area (vertices) that may be deck beyond the strip against the taller wall. */
 export const DECK_CAP = 0.45;
 /** Roof calm on large footprints (R5 #88): from `BIG_FROM` vertices in the block the roofs ease towards their calm form, fully at `BIG_FULL`: overall rise down by `BIG_EASE`, bell and lantern hub peaks down to these multipliers. */
-const BIG_FROM = 8, BIG_FULL = 28, BIG_EASE = 0.22, BIG_BELL = 1.5, BIG_LANTERN = 1.3;
+const BIG_FROM = 6, BIG_FULL = 20, BIG_EASE = 0.2, BIG_BELL = 1.12, BIG_LANTERN = 1.08;
 const extentOf = (anchor: number) => { const h = unit(anchor, 41); return h < 0.7 ? 0 : h < 0.95 ? 1 : 2; };
 
 const PLAIN = (rise = 1): VRoof => ({ kind: 'hip', ends: [], valleys: [], shoulder: false, rise, party: [], arch: 'A', prof: false, half: false, wide: -1, cupola: false, porch: false, bell: false });
@@ -216,7 +216,7 @@ export function makeRoofs(ring: number[][], floors: (v: number) => number, force
     // Large merged roofs stay calm (R5 #88): with the block's size the random spread of the rise, the overall rise and the hub peaks all ease off, so a big roof is a soft rolling surface, never a range of mountains.
     const big = b2 ? Math.min(1, Math.max(0, (b2.vs.length - BIG_FROM) / (BIG_FULL - BIG_FROM))) : 0;
     const hubUp = hv === 1 ? 3.2 + (BIG_BELL - 3.2) * big : hv === 2 ? 2.2 + (BIG_LANTERN - 2.2) * big : hubArm !== undefined ? 0.55 : 1;
-    const rise = (1 + (unit(v, 31) * 0.3 - 0.1 + 0.0) * (1 - 0.7 * big)) * (1 - BIG_EASE * big) * (b2 ? archRise(b2, archOf(b2)) : 1) * hubUp;
+    const rise = (1 + (unit(v, 31) * 0.3 - 0.1 + 0.0) * (1 - big)) * (1 - BIG_EASE * big) * (b2 ? archRise(b2, archOf(b2)) : 1) * hubUp;
     if (f === 0 || terrace(v)) return PLAIN(rise);
     if (leans.has(v)) return { ...PLAIN(0.37), kind: 'lean' };
     const pw = hallOf(v);
