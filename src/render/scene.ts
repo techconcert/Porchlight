@@ -77,14 +77,14 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   let groundY: (v: number) => number = () => 0;
   const gridBase = new Color(GROUND.gridLine);
   const gridMat = new LineBasicMaterial({ color: GROUND.gridLine, transparent: true, opacity: 0.4 });
-  const nightTint = new Color(0.78, 0.6, 1.2);
+  const nightTint = new Color(0.88, 0.95, 1.15);
   function buildGround() {
     for (const o of [ground, gridLines]) if (o) { scene.remove(o); o.geometry.dispose(); }
     plinth = new Plinth(grid, groundY);
     ground = new Mesh(plinth.plinth, groundMat);
     ground.receiveShadow = true;
     gridLines = new LineSegments(plinth.lines, gridMat);
-    scene.add(ground, gridLines);
+    scene.add(ground); // (the grid lines are built but not drawn: R5 #90, on open meadow they read as hairline seams; add `gridLines` here to bring the lattice back)
   }
   buildGround();
   /** Rewrite the plinth and grid lines of `quads` (default: all) after terrain levels changed; `groundOf` (first call, or to rebind) gives the ground height of a vertex. Cut-outs stay as they are. */

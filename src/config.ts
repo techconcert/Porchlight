@@ -160,11 +160,11 @@ export const WALL_FAMILIES: readonly WallFamily[] = [
 export interface RoofColour { name: string; rgb: number; weight: number }
 export const ROOF_COLOURS: readonly RoofColour[] = [
   { name: 'Slate Blue', rgb: 0x6c82ba, weight: 25 },
-  { name: 'Terracotta', rgb: 0xb5573f, weight: 20 },
-  { name: 'Brick Red', rgb: 0xa33f3d, weight: 10 },
+  { name: 'Terracotta', rgb: 0xb8694f, weight: 20 },
+  { name: 'Brick Red', rgb: 0x9a5750, weight: 10 },
   { name: 'Moss Green', rgb: 0x6d8a58, weight: 10 },
   { name: 'Teal', rgb: 0x5e8199, weight: 12 },
-  { name: 'Warm Brown', rgb: 0x856442, weight: 13 },
+  { name: 'Warm Brown', rgb: 0x8a6c4e, weight: 13 },
   { name: 'Grey Slate', rgb: 0x838894, weight: 10 },
 ];
 /** Hard hue pairings that never occur: [roof name, wall name]. Pairs with a luma difference under ROOF_WALL_LUMA are excluded as well (palette.ts). */
@@ -210,7 +210,7 @@ export const PALETTE = {
   skin: [0xf2c9a5, 0xdfaa84, 0xb98060, 0x8a5a44],
   cars: [0xd9694f, 0xf0c27b, 0x7d9a86, 0x5d6b7a, 0xf6ecd9, 0xa9c4a0, 0xd98c7a, 0x6b5b73],
   tail: 0xff6a58,
-  road: 0x8d8794,
+  road: 0x8a8a90,
   sidewalk: 0xe6dac6,
   curb: 0xd2c6b0,
   line: 0xf3dca0,
@@ -235,7 +235,7 @@ export interface SkyKey { exp?: number; h: number; horizon: number; top: number;
  * Sky and light keys (hero grade, docs/specs/art-direction.md 2.6): blue top over a warm horizon, warm key, cool lavender fill, golden hour
  * from 17 to 19, teal-violet dusk. `exp` is the tone mapping exposure.
  */
-const NIGHT = { horizon: 0x2a3558, top: 0x141b36, sun: 0x8fa2d8, sunI: 1.0, hemiSky: 0x56648c, hemiGround: 0x5a4a5e, hemiI: 1.15, water: 0x2f4468, exp: 1.15 };
+const NIGHT = { horizon: 0x34446c, top: 0x182244, sun: 0xbcc6e0, sunI: 1.25, hemiSky: 0x8c98b4, hemiGround: 0x565b68, hemiI: 1.25, water: 0x35507a, exp: 1.2 };
 const DAY = { horizon: 0xf3e2c4, top: 0x5f9fe0, sun: 0xffe2bc, sunI: 2.5, hemiSky: 0xbcd2f0, hemiGround: 0xf6dcc0, hemiI: 1.6, water: 0x66bfd0, exp: 1.05 };
 export const SKY_KEYS: SkyKey[] = [
   { h: 0, ...NIGHT },
@@ -244,8 +244,8 @@ export const SKY_KEYS: SkyKey[] = [
   { h: 8.5, ...DAY },
   { h: 14.5, ...DAY },
   { h: 17.2, horizon: 0xf8cf9c, top: 0x6f9ede, sun: 0xffb06e, sunI: 3.0, hemiSky: 0xb4ccf2, hemiGround: 0xf2b88c, hemiI: 1.6, water: 0x6ab0c6, exp: 1.05 },
-  { h: 18.8, horizon: 0xf2a47e, top: 0x6f84c4, sun: 0xff9a60, sunI: 2.4, hemiSky: 0xd8b8d8, hemiGround: 0xe8a890, hemiI: 1.5, water: 0x7a98b8, exp: 1.1 },
-  { h: 19.8, horizon: 0xc27a94, top: 0x4a5a9a, sun: 0xf0a090, sunI: 1.5, hemiSky: 0xa098c8, hemiGround: 0x8a6a80, hemiI: 1.3, water: 0x4f6690, exp: 1.15 },
+  { h: 18.8, horizon: 0xf2a47e, top: 0x6f84c4, sun: 0xffb070, sunI: 2.4, hemiSky: 0xc8d0e4, hemiGround: 0xe8b488, hemiI: 1.5, water: 0x7a98b8, exp: 1.1 },
+  { h: 19.8, horizon: 0xc89070, top: 0x4a5a9a, sun: 0xf0a468, sunI: 1.5, hemiSky: 0x98a4cc, hemiGround: 0x908070, hemiI: 1.3, water: 0x4f6690, exp: 1.15 },
   { h: 20.6, ...NIGHT },
   { h: 24, ...NIGHT },
 ];

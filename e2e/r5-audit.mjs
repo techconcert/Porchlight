@@ -6,10 +6,13 @@ import { launch, denseTown } from './fixtures.mjs';
 
 const tag = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : 'baseline';
 const dry = process.argv.includes('--dry');
+// Optional filters: --port=N --scenes=empty,s27 --only=coast/near,island/overview (subject/zoom) --hours=12,22
+const opt = (k) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3).split(',');
+const onlyScenes = opt('scenes'), onlyShots = opt('only'), onlyHours = opt('hours')?.map(Number), port = Number(opt('port')?.[0] ?? 5301);
 const dir = `docs/qa/r5-audit/${tag}`;
 mkdirSync(dir, { recursive: true });
 
-const f = await launch({ port: 5301, dsf: 1, frozen: true });
+const f = await launch({ port, dsf: 1, frozen: true });
 const { page, wait, at } = f;
 // Clean frames: hide the HTML UI (toolbar, buttons, clock), keep the canvas.
 await page.addStyleTag({ content: 'body > *:not(canvas){display:none !important}' });
@@ -133,15 +136,17 @@ function plan(info, scene) {
 const HOURS_SUBSET = new Set(['island/overview', 'centre/street', 'centre/mid', 'centre/roofs', 'crossroads/near', 'riverbend/near', 'mouth/near', 'coast/near', 'coast/far', 'hillside/mid', 'pier/near', 'bridge/near']);
 
 async function runScene(scene, seed, noonOnly = false) {
+  if (onlyScenes && !onlyScenes.includes(scene)) return;
   const info = await findSubjects();
   console.log(scene, JSON.stringify({ counts: info.counts, found: Object.fromEntries(Object.entries(info.subjects).map(([k, v]) => [k, v.length])) }));
   let list = plan(info, scene);
-  if (noonOnly) list = list.filter((p) => ['island', 'coast', 'centre'].includes(p.subject));
+  if (onlyShots) list = list.filter((p) => onlyShots.includes(`${p.subject}/${p.zoom}`));
+  if (noonOnly && !onlyShots) list = list.filter((p) => ['island', 'coast', 'centre'].includes(p.subject));
   if (dry) list = list.filter((_, i) => i % Math.max(1, Math.floor(list.length / 10)) === 0).slice(0, 10);
-  for (const hour of [12, 18.5, 22]) {
+  for (const hour of onlyHours ?? [12, 18.5, 22]) {
     await at(hour); await wait(600);
     for (const p of list) {
-      if (hour !== 12 && !HOURS_SUBSET.has(`${p.subject}/${p.zoom}`)) continue;
+      if (hour !== 12 && !onlyShots && !HOURS_SUBSET.has(`${p.subject}/${p.zoom}`)) continue;
       const name = `${scene}_${p.subject}_${p.zoom}_h${String(hour).replace('.', 'p')}`;
       await shot({ seed, scene, hour }, name, p.cam, { subject: p.subject, zoom: p.zoom, vertex: p.s?.v ?? null });
     }
