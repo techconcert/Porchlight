@@ -10,6 +10,7 @@ import { createGenerateButton, createResetButton, createToolbar } from './ui/too
 import { clearGenerated, generateTown } from './town/generate';
 import { createClockPanel } from './ui/clock';
 import { createColourPicker } from './ui/colours';
+import { createPhoto } from './ui/photo';
 import { Clock } from './sim/clock';
 import { createCars, createPeds } from './render/figures';
 import { createProps } from './render/props';
@@ -109,6 +110,7 @@ function generate(seed = 1 + Math.floor(Math.random() * 0x7fffffff)) {
 }
 createGenerateButton(topRight, () => generate());
 createResetButton(topRight, resetMap);
+const photo = createPhoto({ view, clock, parent: topRight, seed: () => w.seed });
 
 const ray = new Raycaster();
 const ndc = new Vector2();
@@ -194,10 +196,12 @@ attachPointer({
   dom: view.renderer.domElement,
   pick,
   onHover(v) {
+    if (photo.active) return;
     hovered = v;
     refreshHover();
   },
   onAdd(v) {
+    if (photo.active) return;
     if (toolbar.tool === 'demolish') return remove(v);
     if (toolbar.tool === 'raise' || toolbar.tool === 'lower') return lift(v, toolbar.tool === 'raise');
     const { occ } = w;
@@ -210,7 +214,7 @@ attachPointer({
     if (w.town.edit(v, 'add', () => (tool === 'road' ? occ.addRoad(v) : tool === 'river' ? occ.addRiver(v) : tool === 'pier' ? occ.addPier(v) : addFloor(v, tool === 'shop')), performance.now())) scatter(v);
     refreshHover();
   },
-  onRemove: (v) => (toolbar.tool === 'raise' || toolbar.tool === 'lower' ? lift(v, toolbar.tool === 'lower') : remove(v)), // (right-click or long-press: the inverse of the tool)
+  onRemove: (v) => photo.active || (toolbar.tool === 'raise' || toolbar.tool === 'lower' ? lift(v, toolbar.tool === 'lower') : remove(v)), // (right-click or long-press: the inverse of the tool)
 });
 
 let lastNow = 0, ringTown: unknown = null, ringVersion = -1;
@@ -252,7 +256,7 @@ view.renderer.setAnimationLoop((now) => {
   props.setNight(light.home);
   if (w.peds.occupiedChanged) { w.peds.occupiedChanged = false; w.town.setHomeOccupied(w.peds.occupied); }
   debug.frame(w.peds, w.traffic);
-  view.renderer.render(view.scene, view.camera);
+  if (!photo.render()) view.renderer.render(view.scene, view.camera);
 });
 
 /** Screen position (CSS px) of a vertex at height y; used by the browser verification script. */
@@ -263,7 +267,7 @@ const project = (v: number, y = 0): [number, number] => {
 };
 
 if (import.meta.env.DEV) {
-  const handle = { openSea, seaLife, colours, config, wild, ray, V3: Vector3, figures, carMeshes, props, debug, view, toolbar, renderer: view.renderer, project, pick, resetMap, generate, edit: (v: number, mode: 'add' | 'remove', fn: () => boolean) => w.town.edit(v, mode, fn, performance.now()), clock };
+  const handle = { photo, openSea, seaLife, colours, config, wild, ray, V3: Vector3, figures, carMeshes, props, debug, view, toolbar, renderer: view.renderer, project, pick, resetMap, generate, edit: (v: number, mode: 'add' | 'remove', fn: () => boolean) => w.town.edit(v, mode, fn, performance.now()), clock };
   for (const k of ['grid', 'occ', 'town', 'data', 'peds', 'traffic', 'planted', 'wildlife'] as const) Object.defineProperty(handle, k, { get: () => w[k], enumerable: true });
   Object.assign(window, { porchlight: handle });
 }
