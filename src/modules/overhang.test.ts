@@ -60,10 +60,9 @@ describe('terrace deck against a tall wall (bleed fix)', () => {
     const xmax = (c: States) => {
       const t = buildingTemplate(c, 0, { terr: 1 });
       let m = 0;
-      for (let i = 0; i < t.slot.length; i++) if (t.slot[i] === SLOT.STONE) for (let j = 0; j < 3; j++) if (Math.abs(t.pos[(i * 3 + j) * 3 + 2]! - zBed) < 1e-6) m = Math.max(m, t.pos[(i * 3 + j) * 3]!);
+      for (let i = 0; i < t.slot.length; i++) if (t.slot[i] === SLOT.GARAGE) for (let j = 0; j < 3; j++) if (Math.abs(t.pos[(i * 3 + j) * 3 + 2]! - zBed) < 1e-6) m = Math.max(m, t.pos[(i * 3 + j) * 3]!);
       return m;
     };
-    console.log("XM", xmax([1, 2, 0, 0]), xmax([1, 0, 0, 0]));
     expect(xmax([1, 2, 0, 0])).toBeGreaterThan(xmax([1, 0, 0, 0]) + 0.01); // wall on the s border: the bed passes the arm (X = 0.5)
   });
 });

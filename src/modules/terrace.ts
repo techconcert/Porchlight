@@ -31,22 +31,25 @@ export function terraceCorner(K: Kit, S: RoofSurf, c: States, k: number, terr: n
   const up: V3 = [0, 0, 1];
   const slot = SLOT.ROOF + k;
   // Deck: tier 2 = 2 x 2 flat flags, tier 1 = 4 x 4 flags as single quads, tier 0 = pillowed cobble flags, all on a dark mortar bed. Darker against a tall wall.
-  const ao = (s: number, t: number) => ((wallS && s >= 1) || (wallT && t >= 1) ? 0.7 : 1);
+  // A courtyard deck (pitched roofs of its own height round it, a light well) darkens a little towards those roofs, so it reads as sunk between them.
+  const roofS = c[k1] === 1 && !isTerr(k1), roofT = c[k3] === 1 && !isTerr(k3);
+  const ao = (s: number, t: number) => ((wallS && s >= 1) || (wallT && t >= 1) ? 0.7 : (roofS && s >= 1) || (roofT && t >= 1) ? 0.78 : 1);
   // The far copy keeps the pattern too, in 2 x 2 flags (a tall stack is mostly far-copy columns, and a plain slab there read as a bare roof).
   {
     const z = lod ? -0.012 : -0.006, F = lod ? 2 : FLAGS;
     // The mortar bed runs a little under a tall wall (WALL_FOOT, in s / t units): the wall base and the deck edge are cut into arcs separately by the corner rounding, and where the chords differ a hairline let the meadow show through.
     const es = wallS ? WALL_FOOT : 0, et = wallT ? WALL_FOOT : 0;
-    K.quad([...S.xy(0, 0), z], [...S.xy(1 + es, 0), z], [...S.xy(1 + es, 1 + et), z], [...S.xy(0, 1 + et), z], SLOT.STONE, up, [0.5, 0.5, 0.5, 0.5]);
+    K.quad([...S.xy(0, 0), z], [...S.xy(1 + es, 0), z], [...S.xy(1 + es, 1 + et), z], [...S.xy(0, 1 + et), z], SLOT.GARAGE, up, [0.62, 0.62, 0.62, 0.62]); // soft warm brown mortar bed
     for (let i = 0; i < F; i++) for (let j = 0; j < F; j++) {
       const g = lod ? GAP * 1.6 : GAP, s0 = i / F + g, s1 = (i + 1) / F - g, t0 = j / F + g, t1 = (j + 1) / F - g;
-      const tone = 0.88 + 0.24 * rnd(id, i * 7 + j);
+      // Warm sand-stone paving (R5 #89): one quiet tone with a small per-flag variation, never the slate periwinkle, no pattern to read as a checkerboard.
+      const pave = SLOT.PLANK, tone = 0.92 + 0.1 * rnd(id, i * 7 + j);
       const ring: V3[] = [S.p3(s0, t0), S.p3(s1, t0), S.p3(s1, t1), S.p3(s0, t1)];
       const edge = (a: number, b: number) => 0.9 * ao(a, b);
       const sh = [edge(i / F, j / F) * tone, edge((i + 1) / F, j / F) * tone, edge((i + 1) / F, (j + 1) / F) * tone, edge(i / F, (j + 1) / F) * tone];
-      if (K.mid || lod) { K.quad(ring[0]!, ring[1]!, ring[2]!, ring[3]!, SLOT.STONE, up, sh as [number, number, number, number]); continue; }
+      if (K.mid || lod) { K.quad(ring[0]!, ring[1]!, ring[2]!, ring[3]!, pave, up, sh as [number, number, number, number]); continue; }
       const m = S.p3((s0 + s1) / 2, (t0 + t1) / 2);
-      K.fan(ring, [m[0], m[1], m[2] + 0.006], SLOT.STONE, up, sh, tone * 1.06);
+      K.fan(ring, [m[0], m[1], m[2] + 0.006], pave, up, sh, tone * 1.06);
     }
   }
 
@@ -89,13 +92,13 @@ export function terraceCorner(K: Kit, S: RoofSurf, c: States, k: number, terr: n
     const p = S.p3(u[0], u[1]), hw = 0.006;
     K.box(new Frame([p[0], p[1], 0], 1, 0), [-hw, -hw, TERRACE_COPE_H - 0.004], [hw, hw, TERRACE_RAIL_H], SLOT.RAIL, 1, 'b');
   };
-  // A deck beside a pitched roof of its own height (a courtyard roof garden): the arm's eave hangs over the border, so the rail stands just inside the deck (no coping), at every tier.
+  // A deck beside a pitched roof of its own height (a courtyard roof garden): the arm's eave hangs over the border, so a timber rail (not black iron, which read as a hole outline from above) stands just inside the deck (no coping), at every tier.
   const inset = (alongS: boolean) => {
     const o = alongS ? dirS : dirT, off = -0.05, h = TERRACE_RAIL_H;
     const at = (u: number, z: number, d = off): V3 => { const p = line(alongS, u); return [p[0] + o[0] * d, p[1] + o[1] * d, z]; };
-    if (lod) { for (const sg of [1, -1]) K.quad(at(0, 0, off + 0.004 * sg), at(1, 0, off + 0.004 * sg), at(1, h * 0.8, off + 0.004 * sg), at(0, h * 0.8, off + 0.004 * sg), SLOT.RAIL, [o[0] * sg, o[1] * sg, 0]); return; }
-    for (let i = 0; i < 3; i++) K.box(new Frame([...(at((i + 0.5) / 3, 0).slice(0, 2) as [number, number]), 0], 1, 0), [-0.006, -0.006, -0.004], [0.006, 0.006, h], SLOT.RAIL, 1, 'b');
-    for (const zr of [h - 0.006, h * 0.55]) K.beam(at(0, zr), at(1, zr), up, 0.012, 0.008, SLOT.RAIL, 1, 0.003);
+    if (lod) { for (const sg of [1, -1]) K.quad(at(0, 0, off + 0.004 * sg), at(1, 0, off + 0.004 * sg), at(1, h * 0.8, off + 0.004 * sg), at(0, h * 0.8, off + 0.004 * sg), SLOT.TIMBER, [o[0] * sg, o[1] * sg, 0]); return; }
+    for (let i = 0; i < 3; i++) K.box(new Frame([...(at((i + 0.5) / 3, 0).slice(0, 2) as [number, number]), 0], 1, 0), [-0.006, -0.006, -0.004], [0.006, 0.006, h], SLOT.TIMBER, 1, 'b');
+    for (const zr of [h - 0.006, h * 0.55]) K.beam(at(0, zr), at(1, zr), up, 0.012, 0.008, SLOT.TIMBER, 1, 0.003);
   };
   const pitched = (j: number) => c[j] === 1 && !isTerr(j);
   if (openS) band(true, openT ? TERRACE_COPE_OVER / 0.85 : 0); else if (pitched(k1)) inset(true);
