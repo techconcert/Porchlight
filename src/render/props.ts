@@ -1,14 +1,17 @@
 import { AdditiveBlending, BufferGeometry, CanvasTexture, Color, Float32BufferAttribute, InstancedMesh, MeshBasicMaterial, MeshLambertMaterial, Object3D, Points, PointsMaterial, type Scene } from 'three';
 import { PROP_RINGS } from '../config';
+import { ANCHOR_H } from '../town/decor';
 import { theme } from '../theme';
 import { RIVER_TINT } from './town/shader';
 import { Builder, V } from '../theme/geo';
 import type { TreeKind } from '../theme/types';
-import type { PlacedGarden, PlacedLamp, PlacedTree, PropSet } from '../town/props';
+import type { PlacedDecor, PlacedGarden, PlacedLamp, PlacedString, PlacedTree, PropSet } from '../town/props';
+import type { DecorKind } from '../theme/types';
 
 /** Tree detail rings (world units from the camera) with a little hysteresis, and the garden detail ring. Beyond the last ring a tree is the 100 triangle blob; the changes are about a pixel at the default camera. */
 const TREE_LOD = PROP_RINGS.tree, GARDEN_LOD = PROP_RINGS.garden, GARDEN_FAR = PROP_RINGS.gardenFar, HYST = PROP_RINGS.hyst;
 const KINDS: TreeKind[] = ['round', 'conifer', 'blossom'];
+const DECOR_KINDS: DecorKind[] = ['bench', 'planter', 'trough', 'pot', 'chair', 'mailbox', 'bike'], DECOR_RING = PROP_RINGS.decor, STRING_RING = PROP_RINGS.strings, DECOR_CAP = 200, STRING_CAP = 80;
 const TREE_CAP = 600, GARDEN_CAP = 300, LAMP_CAP = 300, PATH_CAP = 400, FEATURE_CAP = 60;
 /** Courtyard paths, ponds and fountains are tiny: drawn only this close to the camera (world units); courtyard trees and gardens use the usual rings. */
 const COURT_RING = 34;
@@ -96,18 +99,35 @@ export function createProps(scene: Scene) {
   const halo = new Points(new BufferGeometry(), new PointsMaterial({ map: radial(), color: 0xffb860, size: 0.7, sizeAttenuation: true, transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false, fog: false }));
   halo.frustumCulled = false; group.add(halo);
 
-  let set_: PropSet = { trees: [], gardens: [], lamps: [], paths: [], features: [], courtyards: [] };
-  let treeLod = new Uint8Array(0), gardenLod = new Uint8Array(0), dirty = true, lastCam: [number, number, number] = [1e9, 0, 0];
+  // Street decor (#73): wall props [kind][variant][lod] (mid detail within DECOR_RING[1], nothing beyond), and strings across streets [bunting | lights][variant][lod], stretched to their span.
+  const dk = theme().props.decor;
+  const decor = DECOR_KINDS.map((k) => Array.from({ length: dk.variants[k] }, (_, v) => [0, 1].map((lod) => { const b = new Builder(); dk.build(b, k, v, lod); return mk(b.geometry(), DECOR_CAP, false); })));
+  const bunting = Array.from({ length: 3 }, (_, v) => [0, 1].map((lod) => { const b = new Builder(); dk.bunting(b, v, lod); return mk(b.geometry(), STRING_CAP, false); }));
+  const bulbs: V[][] = [[], []];
+  const lights = [0, 1].map((lod) => { const b = new Builder(), g = new Builder(); bulbs[lod] = dk.lights(b, g, lod); return [mk(b.geometry(), STRING_CAP, false), mk(g.geometry(), STRING_CAP, false, glowMat)]; });
+  const stringHalo = new Points(new BufferGeometry(), new PointsMaterial({ map: radial(), color: 0xffb860, size: 0.26, sizeAttenuation: true, transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false, fog: false }));
+  stringHalo.frustumCulled = false; group.add(stringHalo);
+
+  let set_: PropSet = { trees: [], gardens: [], lamps: [], paths: [], features: [], courtyards: [], decor: [], strings: [] };
+  let treeLod = new Uint8Array(0), gardenLod = new Uint8Array(0), decorLod = new Uint8Array(0), stringLod = new Uint8Array(0), dirty = true, lastCam: [number, number, number] = [1e9, 0, 0];
 
   const place = (m: InstancedMesh, i: number, x: number, y: number, yaw: number, sx: number, sy = sx, z = 0) => {
     o.position.set(x, z, -y); o.rotation.set(0, yaw, 0); o.scale.set(sx, sy, sx); o.updateMatrix(); m.setMatrixAt(i, o.matrix);
   };
   const jit = (t: PlacedTree) => { const s = theme().props.treeSizes[t.size]! * (t.scale ?? 1), r = ((t.seed * 7919) % 1000) / 1000; return { yaw: r * Math.PI * 2, sx: s * (0.93 + 0.14 * ((t.seed * 31) % 100) / 100), sy: s * (0.9 + 0.2 * ((t.seed * 17) % 100) / 100) }; };
 
+  /** A string's local point (x along the span, y below the anchors) in the world: [x, y, height] with y the grid y. */
+  const stringPoint = (t: PlacedString, c: V): [number, number, number] => {
+    const dx = t.bx - t.ax, dy = t.by - t.ay, L = Math.hypot(dx, dy) || 1, k = c[0] * L / theme().props.decor.stringSpan;
+    return [(t.ax + t.bx) / 2 + (dx / L) * k, (t.ay + t.by) / 2 + (dy / L) * k, (t.z ?? 0) + ANCHOR_H + c[1]];
+  };
   /** New prop set (after an edit): the detail levels are recomputed on the next `update`. */
   function set(p: PropSet) {
     set_ = p; dirty = true;
-    treeLod = new Uint8Array(p.trees.length).fill(255); gardenLod = new Uint8Array(p.gardens.length).fill(255);
+    treeLod = new Uint8Array(p.trees.length).fill(255); gardenLod = new Uint8Array(p.gardens.length).fill(255); decorLod = new Uint8Array(p.decor.length).fill(255); stringLod = new Uint8Array(p.strings.length).fill(255);
+    const lit = p.strings.filter((t) => t.kind === 'lights').slice(0, STRING_CAP), hp: number[] = [];
+    for (const t of lit) for (const c of bulbs[0]!) { const [x, y, z] = stringPoint(t, c); hp.push(x, z, -y); }
+    stringHalo.geometry.dispose(); stringHalo.geometry = new BufferGeometry(); stringHalo.geometry.setAttribute('position', new Float32BufferAttribute(hp, 3));
     const lamps = p.lamps.slice(0, LAMP_CAP);
     lamps.forEach((l, i) => { place(lampBody, i, l.x, l.y, 0, 1, 1, l.z); place(lampGlow, i, l.x, l.y, 0, 1, 1, l.z); });
     lampBody.count = lampGlow.count = lamps.length;
@@ -140,6 +160,31 @@ export function createProps(scene: Scene) {
       if (c < GARDEN_CAP) place(gardens[p.kind]![lod]!, c, p.x, p.y, Math.atan2(p.dx, -p.dy), 1, 1, p.z);
     });
     [0, 1, 2].forEach((k) => [0, 1, 2].forEach((l) => { const m = gardens[k]![l]!; m.count = Math.min(GARDEN_CAP, g[k]![l]!); m.instanceMatrix.needsUpdate = true; }));
+    // Street decor: wall props in two detail levels and nothing beyond; strings the same with their own rings.
+    const dn = DECOR_KINDS.map((k) => Array.from({ length: dk.variants[k] }, () => [0, 0]));
+    set_.decor.forEach((p, i) => {
+      const dd = d(p.x, p.y, 0.1 + (p.z ?? 0)), prev = decorLod[i]!;
+      const lod = dd < DECOR_RING[0] + (prev === 0 ? HYST : 0) ? 0 : dd < DECOR_RING[1] + (prev === 1 ? HYST : 0) ? 1 : 2;
+      decorLod[i] = lod;
+      if (lod > 1) return;
+      const ki = DECOR_KINDS.indexOf(p.kind), c = dn[ki]![p.variant]![lod]!++;
+      if (c < DECOR_CAP) place(decor[ki]![p.variant]![lod]!, c, p.x, p.y, Math.atan2(p.nx, -p.ny) + (p.kind === 'chair' ? ((p.seed % 21) - 10) * 0.025 : 0), 1, 1, p.z);
+    });
+    decor.forEach((vs, ki) => vs.forEach((ls, v) => ls.forEach((m, l) => { m.count = Math.min(DECOR_CAP, dn[ki]![v]![l]!); m.instanceMatrix.needsUpdate = true; })));
+    const bn = Array.from({ length: 3 }, () => [0, 0]), ln = [0, 0];
+    set_.strings.forEach((t, i) => {
+      const mx = (t.ax + t.bx) / 2, my = (t.ay + t.by) / 2, dd = d(mx, my, ANCHOR_H + (t.z ?? 0)), prev = stringLod[i]!;
+      const lod = dd < STRING_RING[0] + (prev === 0 ? HYST : 0) ? 0 : dd < STRING_RING[1] + (prev === 1 ? HYST : 0) ? 1 : 2;
+      stringLod[i] = lod;
+      if (lod > 1) return;
+      const L = Math.hypot(t.bx - t.ax, t.by - t.ay), yaw = Math.atan2(t.by - t.ay, t.bx - t.ax), sx = L / dk.stringSpan, put = (m: InstancedMesh, c: number) => {
+        o.position.set(mx, (t.z ?? 0) + ANCHOR_H, -my); o.rotation.set(0, yaw, 0); o.scale.set(sx, 1, 1); o.updateMatrix(); m.setMatrixAt(c, o.matrix);
+      };
+      if (t.kind === 'bunting') { const c = bn[t.variant]![lod]!++; if (c < STRING_CAP) put(bunting[t.variant]![lod]!, c); }
+      else { const c = ln[lod]!++; if (c < STRING_CAP) { put(lights[lod]![0]!, c); put(lights[lod]![1]!, c); } }
+    });
+    bunting.forEach((ls, v) => ls.forEach((m, l) => { m.count = Math.min(STRING_CAP, bn[v]![l]!); m.instanceMatrix.needsUpdate = true; }));
+    lights.forEach((pair, l) => pair.forEach((m) => { m.count = Math.min(STRING_CAP, ln[l]!); m.instanceMatrix.needsUpdate = true; }));
     // Courtyard paths and features, only near the camera.
     let ns = 0, nr = 0, np = 0, nf = 0;
     for (const p of set_.paths) {
@@ -161,6 +206,7 @@ export function createProps(scene: Scene) {
   /** Night level 0..1: lamp glass brightens and the halos fade in. */
   function setNight(v: number) {
     (halo.material as PointsMaterial).opacity = 0.9 * v;
+    (stringHalo.material as PointsMaterial).opacity = 0.8 * v;
     glowMat.color.setScalar(0.55 + 0.45 * v);
   }
   const meshes = () => group.children.filter((c): c is InstancedMesh => (c as InstancedMesh).isInstancedMesh);
@@ -168,4 +214,4 @@ export function createProps(scene: Scene) {
   return { set, update, setNight, setWater, triangles, group, get items() { return set_; }, dispose: () => { scene.remove(group); } };
 }
 export type Props = ReturnType<typeof createProps>;
-export type { PlacedGarden, PlacedLamp, PlacedTree };
+export type { PlacedDecor, PlacedGarden, PlacedLamp, PlacedString, PlacedTree };

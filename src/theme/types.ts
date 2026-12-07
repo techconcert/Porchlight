@@ -82,6 +82,24 @@ export interface Kit {
 export type TreeKind = 'round' | 'conifer' | 'blossom';
 export type PersonKind = 'adult' | 'kid' | 'dress';
 export type CarKind = 'hatch' | 'van';
+/** Wall-side street decor (R6 #73): planter (about 0.3 wide) and trough (about 0.5) under windows, benches, door pots, chairs, post boxes, bicycles. */
+export type DecorKind = 'bench' | 'planter' | 'trough' | 'pot' | 'chair' | 'mailbox' | 'bike';
+
+/**
+ * Street decor. Wall props are built in the wall frame: the wall surface plane is z = 0, +z points out into the street, x runs along the wall, y is up, and the prop stands at x = 0
+ * (nothing may reach further than about 0.09 out). Strings (bunting, lights) are built between two anchors `stringSpan` apart: x from -span/2 to span/2, anchors at y = 0, sagging below;
+ * the renderer stretches them along x to the real span.
+ */
+export interface DecorKit {
+  /** How many looks (paint, blooms) each kind has. */
+  variants: Record<DecorKind, number>;
+  /** Wall props, level of detail 0 (detail) or 1 (mid); beyond that the renderer draws nothing. */
+  build(b: Builder, kind: DecorKind, variant: number, lod: number): void;
+  stringSpan: number;
+  bunting(b: Builder, variant: number, lod: number): void;
+  /** `g` receives the bulbs (emissive at night); returns their positions for the halos. */
+  lights(b: Builder, g: Builder, lod: number): V[];
+}
 
 /**
  * Props, trees, figures and vehicles: builders that add procedural geometry to a `Builder` (src/theme/geo.ts), each with a level of detail
@@ -110,6 +128,7 @@ export interface PropKit {
   /** `b` the stone rim, `w` the water. */
   pond(b: Builder, w: Builder): void;
   fountain(b: Builder, w: Builder): void;
+  decor: DecorKit;
 }
 
 export type Tool = 'house' | 'road' | 'pier' | 'shop' | 'river' | 'demolish' | 'tree' | 'paint' | 'raise' | 'lower';
