@@ -3,6 +3,7 @@ import type { buildingTemplate, groundTemplate } from '../modules/build';
 import type { pierTemplate } from '../modules/pier';
 import type { stiltTemplate } from '../modules/stilts';
 import type { TradeKit } from './trades';
+import type { FindKit } from './finds';
 import type { KeepsText } from './keeps';
 
 /**
@@ -182,6 +183,8 @@ export interface Theme {
   props: PropKit;
   /** Shop trades (R6 #70): the list, colours and the sign and stand builders. */
   trades: TradeKit;
+  /** Beach finds and rare sightings (R7 #81). */
+  finds: FindKit;
   /** Market stalls and other occasional things (R7). */
   events: EventKit;
   text: ThemeText;

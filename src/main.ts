@@ -31,6 +31,8 @@ import * as config from './config';
 import { FLOOR_HEIGHT, GRID_RADIUS, GRID_SEED, LATTICE_EDGE, RELAX_ITERATIONS, ROOF_RISE, START_HOUR } from './config';
 import { theme } from './theme';
 import { createSoundscape } from './audio/soundscape';
+// R7 #81 beach finds
+import { createBeach } from './beach';
 // R7 keepsakes (#74)
 import { createTags } from './ui/tags';
 import { pruneEntries } from './town/names';
@@ -126,6 +128,7 @@ function resetMap(seed?: number) {
   bubbles.clear();
   stopFollow();
   tags.reset();
+  beachFinds.reset(); // (#81)
   hovered = -1;
   refreshHover();
   drawBays(w.data);
@@ -154,6 +157,9 @@ createMenu(topRight, [
   { label: () => theme().keeps.share.item, run: () => share.openShare() },
   { label: () => theme().keeps.share.loadItem, run: () => share.openLoad() },
 ]);
+
+// R7 #81 beach finds
+const beachFinds = createBeach({ scene: view.scene, camera: view.camera, dom: view.renderer.domElement, parent: topRight, world: () => w, seaLife, found: () => sound.chime('tree') });
 
 const ray = new Raycaster();
 const ndc = new Vector2();
@@ -265,6 +271,7 @@ attachPointer({
   dom: view.renderer.domElement,
   pick,
   tap(x, y) {
+    if (!photo.active && beachFinds.tap(x, y)) return true; // (#81)
     const k = residentAt(x, y);
     if (k >= 0) { startFollow(k); return true; }
     if (following < 0) return false;
@@ -323,6 +330,7 @@ view.renderer.setAnimationLoop((now) => {
     w.peds.rebuild(clock.hour);
     w.town.setGarages(w.peds.garageHomes);
     refreshProps();
+    beachFinds.prune(); // (#81)
   }
   w.peds.update(clock.hour, (dtMs / 1000) * clock.speed);
   w.traffic.update((dtMs / 1000) * clock.speed);
@@ -345,6 +353,7 @@ view.renderer.setAnimationLoop((now) => {
   wild.draw(w.wildlife);
   props.update(view.camera.position.x, view.camera.position.y, view.camera.position.z);
   props.setNight(light.home);
+  beachFinds.update(dtMs / 1000, now / 1000); // (#81)
   if (w.peds.occupiedChanged) { w.peds.occupiedChanged = false; w.town.setHomeOccupied(w.peds.occupied); pools.touch(); }
   pools.update(light.home, light.shop);
   debug.frame(w.peds, w.traffic);
@@ -362,4 +371,5 @@ if (import.meta.env.DEV) {
   const handle = { events, eventsView, tags, share, sound, photo, bubbles, follow: { start: startFollow, stop: stopFollow, get key() { return following; }, residentAt }, openSea, seaLife, colours, config, wild, ray, V3: Vector3, figures, carMeshes, props, debug, view, toolbar, renderer: view.renderer, project, pick, resetMap, generate, edit: (v: number, mode: 'add' | 'remove', fn: () => boolean) => w.town.edit(v, mode, fn, performance.now()), clock };
   for (const k of ['grid', 'occ', 'town', 'data', 'peds', 'traffic', 'planted', 'wildlife'] as const) Object.defineProperty(handle, k, { get: () => w[k], enumerable: true });
   Object.assign(window, { porchlight: handle });
+  Object.assign(handle, { beachFinds }); // (#81)
 }

@@ -18,7 +18,8 @@ import { DEEP_LIMIT, ball, bake, boatPose, mulberry, reachOf, sstep, type Plan }
  */
 export const SEALIFE_CALL_BUDGET = 2;
 const TAU = Math.PI * 2;
-const DOLPHIN_PERIOD = 38, WHALE_PERIOD = 95, JUMP_PERIOD = 11;
+export const WHALE_PERIOD = 95;
+const DOLPHIN_PERIOD = 38, JUMP_PERIOD = 11;
 const JUMP_FISH = 0.9, DOLPHIN_JUMP = 1.6, DOLPHIN_GAP = 0.4, DOLPHIN_LEN = 5.5, DOLPHIN_H = 1.3, WHALE_DUR = 10, RING_LIFE = 1.4;
 
 export interface DolphinEvent { t0: number; dur: number; x: number; z: number; yaw: number; count: number }

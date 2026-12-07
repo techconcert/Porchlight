@@ -6,6 +6,7 @@ import { palette } from './palette';
 import { text } from './text';
 import { decor } from './decor';
 import { tradeKit } from './trades';
+import { finds } from './finds';
 import { events } from './events';
 import { keeps } from './keeps';
 import { COATS, TREE_SIZES, barrel, bench, car, crate, fence, flowers, fountain, lamp, pathRound, pathStrip, person, pond, tree, vegBed } from './props';
@@ -16,6 +17,7 @@ export const defaultTheme: Theme = {
   palette,
   props: { treeSizes: TREE_SIZES, coats: COATS, tree, person, car, lamp, fence, barrel, crate, vegBed, flowers, bench, pathStrip, pathRound, pond, fountain, decor },
   trades: tradeKit,
+  finds,
   events,
   text,
   keeps,

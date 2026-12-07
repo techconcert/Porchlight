@@ -221,3 +221,6 @@ Issue #6: eight official Townscaper store screenshots were studied (outside the 
 ## Occasions (R7 #71; spec docs/specs/r7-71.md)
 - Squares (open ground inside a complete road loop) are paved in sidewalk-stone flags with rounded outer corners; stalls and crowds appear only on them.
 - Everything an occasion adds is temporary, decorative and off the asphalt: people come over sidewalks and marked crossings and stand on paving, grass, sidewalks or piers; schedules, routes, traffic and building are never affected. Stalls and goods are theme data (`theme.events`), rounded, two detail levels.
+
+## Beach finds (R7 #81)
+- Small things that lie on the sand are drawn about 1.5 times life size with a slow pale ring under them (`theme().finds.glint`), so they can be spotted and tapped without any HUD. Never more than four at once; nothing expires or is scored.
