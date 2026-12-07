@@ -115,7 +115,7 @@ export function createProps(scene: Scene) {
   const stringHalo = new Points(new BufferGeometry(), new PointsMaterial({ map: radial(), color: 0xffb860, size: 0.26, sizeAttenuation: true, transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false, fog: false }));
   stringHalo.frustumCulled = false; group.add(stringHalo);
 
-  let set_: PropSet = { trees: [], gardens: [], lamps: [], paths: [], features: [], courtyards: [], decor: [], strings: [], trades: [] };
+  let set_: PropSet = { trees: [], gardens: [], lamps: [], paths: [], features: [], courtyards: [], plazas: [], decor: [], strings: [], trades: [] };
   let treeLod = new Uint8Array(0), gardenLod = new Uint8Array(0), decorLod = new Uint8Array(0), tradeLod = new Uint8Array(0), stringLod = new Uint8Array(0), dirty = true, lastCam: [number, number, number] = [1e9, 0, 0];
 
   const place = (m: InstancedMesh, i: number, x: number, y: number, yaw: number, sx: number, sy = sx, z = 0) => {

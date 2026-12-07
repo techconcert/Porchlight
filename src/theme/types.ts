@@ -135,6 +135,13 @@ export interface PropKit {
   decor: DecorKit;
 }
 
+/** Occasions (R7 #71 #72 #86): things that come and go with the calendar. Stalls are built with +z towards the customers, standing at y = 0. */
+export interface EventKit {
+  /** How many stall looks. */
+  stalls: number;
+  stall(b: Builder, variant: number, lod: number): void;
+}
+
 export type Tool = 'house' | 'road' | 'pier' | 'shop' | 'river' | 'demolish' | 'tree' | 'paint' | 'raise' | 'lower';
 
 /** Names and icons: the tool ids are the engine's, the words and pictures are the theme's. */
@@ -175,6 +182,8 @@ export interface Theme {
   props: PropKit;
   /** Shop trades (R6 #70): the list, colours and the sign and stand builders. */
   trades: TradeKit;
+  /** Market stalls and other occasional things (R7). */
+  events: EventKit;
   text: ThemeText;
   /** Words of the keepsake features (R7 names, island codes, memory book, ideas). */
   keeps: KeepsText;

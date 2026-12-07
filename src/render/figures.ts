@@ -9,6 +9,7 @@ import type { Car } from '../town/traffic';
 import type { Walker } from '../town/walkers';
 import { MAX_OUT, type Outing } from '../town/outdoors';
 import { MAX_STROLL, type Stroller } from '../town/strolls';
+import { MAX_GUESTS } from '../town/gathering';
 
 /** What the person meshes read: a walker, or a resident standing outdoors (`squash` below 1 kneels or sits). */
 type Figure = Pick<Walker, 'state' | 'look' | 'x' | 'y' | 'z' | 'dx' | 'dy' | 'sc' | 'phase'> & { squash?: number };
@@ -66,7 +67,7 @@ transformed.y += abs(sw) * 0.012;`);
   beam(lantern, [0.078, 0.07, 0.06], [0.078, 0.08, 0.085], 0.004, 0.004, 0.001, () => ironC);
   blob(lantern, [0.078, 0.052, 0.085], [0.017, 0.022, 0.017], () => lampC, { rows: 3, cols: 7 });
   blob(lantern, [0.078, 0.08, 0.085], [0.015, 0.006, 0.015], () => ironC, { rows: 2, cols: 6 });
-  const lamp = new InstancedMesh(lantern.geometry(), new MeshBasicMaterial({ vertexColors: true }), MAX_STROLL);
+  const lamp = new InstancedMesh(lantern.geometry(), new MeshBasicMaterial({ vertexColors: true }), MAX_STROLL + MAX_GUESTS);
   lamp.frustumCulled = false; lamp.count = 0; scene.add(lamp);
   const handle = { count: 0, lanterns: [] as number[] };
   const hand = new Vector3(0.078, 0.052, 0.085);

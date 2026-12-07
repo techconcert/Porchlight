@@ -6,6 +6,7 @@ import { CURB_H } from '../config';
 import { theme } from '../theme';
 import type { Building } from './buildings';
 import { dressCourtyard, findCourtyards } from './courtyards';
+import { findPlazas } from './plaza';
 import { placeDecor, type PlacedDecor, type PlacedString } from './decor';
 import { placeTrades, type PlacedTrade } from './trades';
 
@@ -26,7 +27,7 @@ export interface PlacedPath { x: number; y: number; len: number; yaw: number; z?
 export interface PlacedFeature { v: number; x: number; y: number; kind: 'pond' | 'fountain'; seed: number; z?: number }
 /** `courtyards`: the enclosed areas (vertex lists) dressed as gardens (issue #23); their trees and gardens are in `trees` and `gardens` too. */
 /** `decor` and `strings`: wall props and strings across streets (town/decor.ts, issue #73). `trades`: the signs and stands of the shops' trades (town/trades.ts, issue #70). */
-export interface PropSet { trees: PlacedTree[]; gardens: PlacedGarden[]; lamps: PlacedLamp[]; paths: PlacedPath[]; features: PlacedFeature[]; courtyards: number[][]; decor: PlacedDecor[]; strings: PlacedString[]; trades: PlacedTrade[] }
+export interface PropSet { trees: PlacedTree[]; gardens: PlacedGarden[]; lamps: PlacedLamp[]; paths: PlacedPath[]; features: PlacedFeature[]; courtyards: number[][]; /** Squares ringed by roads (town/plaza.ts, #71): paved (render/events.ts), no gardens or grove trees. */ plazas: number[][]; decor: PlacedDecor[]; strings: PlacedString[]; trades: PlacedTrade[] }
 export type { PlacedDecor, PlacedString, PlacedTrade };
 
 const unit = (v: number, salt: number) => hash(v, salt) / 4294967296;
@@ -159,9 +160,10 @@ export function prunePlanted(planted: Planted, props: PropSet): void {
  * Lamps stand against house walls that face a sidewalk, away from doors and garages.
  */
 export function placeProps(grid: Grid, occ: Occupancy, nbrs: number[][], buildings: Building[], planted: Planted = new Map(), seed = 0): PropSet {
-  const P = grid.positions, out: PropSet = { trees: [], gardens: [], lamps: [], paths: [], features: [], courtyards: findCourtyards(grid, occ, nbrs), decor: [], strings: [], trades: [] };
+  const P = grid.positions, out: PropSet = { trees: [], gardens: [], lamps: [], paths: [], features: [], courtyards: findCourtyards(grid, occ, nbrs), plazas: findPlazas(grid, occ), decor: [], strings: [], trades: [] };
   const court = new Set(out.courtyards.flat());
   for (const region of out.courtyards) { const d = dressCourtyard(grid, nbrs, region, planted); out.trees.push(...d.trees); out.gardens.push(...d.gardens); out.paths.push(...d.paths); out.features.push(...d.features); }
+  const plaza = new Set(out.plazas.flat());
   const free = (v: number) => isFreeMeadow(grid, occ, nbrs, v) && !court.has(v);
   const spots = clusterSpots(grid, nbrs, seed);
   // Homes by ground vertex (a garden belongs to a home).
@@ -173,7 +175,8 @@ export function placeProps(grid: Grid, occ: Occupancy, nbrs: number[][], buildin
     // A planted vertex holds a clump of 3 to 5 trees of the planted kind (mostly), a grove spot its own clump; both stay inside the vertex's dual cell.
     const plant = planted.get(v);
     const group = plant !== undefined ? clump(grid, nbrs, v, 91, plant, 3 + Math.floor(unit(v, 16) * 3), 0.5) : spots.has(v) && treeClear(grid, occ, nbrs, v) ? spots.get(v) : undefined;
-    if (group) { for (const t of group) out.trees.push({ v, ...t }); continue; }
+    if (group && (plant !== undefined || !plaza.has(v))) { for (const t of group) out.trees.push({ v, ...t }); continue; }
+    if (plaza.has(v)) continue;
     if (unit(v, 21) >= GARDEN_CHANCE || nbrs[v]!.some((n) => spots.has(n) && treeClear(grid, occ, nbrs, n))) continue; // no garden right beside a grove spot
     // The home this plot belongs to: the neighbour with the lowest hash (stable while that neighbour stands).
     let best = -1, bh = Infinity;

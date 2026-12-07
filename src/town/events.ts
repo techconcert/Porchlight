@@ -1,0 +1,96 @@
+import type { Grid } from '../grid/grid';
+import type { Occupancy } from '../grid/occupancy';
+import { makeGroundAt } from '../grid/terrain';
+import { theme } from '../theme';
+import type { Building } from './buildings';
+import { Gathering, routeOf } from './gathering';
+import { gardenRoute } from './outdoors';
+import { findPlazas, marketPlan, type GuestSpot, type Stall } from './plaza';
+import type { Planted } from './props';
+import type { StrollRoute } from './strolls';
+import type { WalkGraph } from './walks';
+
+/** Market mornings: day 0 and every MARKET_EVERY days, from..to (hours). Guests stop arriving a little before the stalls close. The MARKETS largest squares hold them. */
+export const MARKET_EVERY = 3, MARKET_HOURS = [7, 12.5] as const, MARKET_LAST = 12, MARKETS = 2;
+/** The figure renderer lifts people by 0.07 (sidewalk height): on the grass they stand this much lower. */
+export const FEET = 0.06;
+/** People come from front doors within this distance of the square. */
+const FROM_DOORS = 14;
+
+export const marketDay = (day: number) => day % MARKET_EVERY === 0;
+export const marketHour = (h: number) => h >= MARKET_HOURS[0] && h < MARKET_HOURS[1];
+
+export interface EventTown { grid: Grid; occ: Occupancy; nbrs: number[][]; buildings: Building[]; walks: WalkGraph; planted: Planted }
+
+/** The way to a standing place: from the front door of a building nearby over the sidewalks, then one short leg onto the open ground; heights included. */
+export function wayIn(t: EventTown, spot: GuestSpot, pick: number): StrollRoute | null {
+  const near = t.buildings.filter((b) => t.walks.doors.has(b.id) && b.door && Math.hypot(b.door.x - spot.x, b.door.y - spot.y) < FROM_DOORS)
+    .sort((a, b) => Math.hypot(a.door!.x - spot.x, a.door!.y - spot.y) - Math.hypot(b.door!.x - spot.x, b.door!.y - spot.y));
+  for (let k = 0; k < Math.min(3, near.length); k++) {
+    const pts = gardenRoute(t.grid, t.occ, t.walks, near[(pick + k) % near.length]!.id, spot.x, spot.y);
+    if (!pts) continue;
+    const p: number[] = [], h = t.walks.h;
+    for (let i = 0; i < pts.length; i += 2) p.push(pts[i]!, pts[i + 1]!, i + 2 === pts.length ? spot.z : h ? h(pts[i]!, pts[i + 1]!) : 0);
+    return routeOf(p);
+  }
+  return null;
+}
+
+/**
+ * The town's occasions: a day count (from the clock's hour wrapping round), market mornings on squares, and the crowds.
+ * `setTown` after every edit, `update` every frame. `force` overrides the calendar (dev handle).
+ */
+export class TownEvents {
+  day = 0;
+  readonly force: { market?: boolean } = {};
+  readonly market = new Gathering();
+  /** Stalls standing now. */
+  stalls: Stall[] = [];
+  private town: EventTown | null = null;
+  private plan: { stalls: Stall[]; spots: GuestSpot[] } = { stalls: [], spots: [] };
+  private sig = '';
+  private last = -1;
+  private open = false;
+  /** Bumped whenever the standing things change (the renderer re-places them). */
+  version = 0;
+
+  clear(): void { this.day = 0; this.last = -1; this.sig = ''; this.open = false; this.town = null; this.stalls = []; this.plan = { stalls: [], spots: [] }; this.market.clear(); this.version++; }
+
+  /** All guests of every crowd, for the figure renderer. */
+  get guests() { return this.market.guests; }
+
+  setTown(town: EventTown): void {
+    this.town = town;
+    const G = makeGroundAt(town.grid, town.occ), stalls: Stall[] = [], spots: GuestSpot[] = [];
+    for (const region of findPlazas(town.grid, town.occ).slice(0, MARKETS)) {
+      const p = marketPlan(town.grid, town.nbrs, region, town.planted, theme().events.stalls);
+      stalls.push(...p.stalls); spots.push(...p.spots);
+    }
+    for (const s of stalls) s.z = G(s.x, s.y);
+    for (const s of spots) s.z = G(s.x, s.y) - FEET;
+    const sig = JSON.stringify([stalls.map((s) => [s.v, s.z]), spots.length]);
+    if (sig === this.sig) return;
+    this.sig = sig;
+    this.plan = { stalls, spots };
+    this.market.set(spots, (i) => wayIn(this.town!, spots[i]!, i), (a, b) => a === b || this.town!.nbrs[a]!.includes(b));
+    this.stalls = this.open ? stalls : [];
+    if (this.open) this.market.settle(); // (an edit during the market: no second walk-in)
+    this.version++;
+  }
+
+  update(hour: number, dt: number): void {
+    if (this.last >= 0 && hour < this.last - 12) this.day++; // (past midnight)
+    this.last = hour;
+    const open = (this.force.market ?? (marketDay(this.day) && marketHour(hour))) && this.plan.stalls.length > 0;
+    if (open !== this.open) { this.open = open; this.stalls = open ? this.plan.stalls : []; this.version++; }
+    this.market.update(dt, open && (this.force.market === true || hour < MARKET_LAST));
+  }
+
+  /** Everybody in place at once (screenshots, tests). */
+  settle(): void { if (this.open) this.market.settle(); }
+
+  /** Greeting bubbles raised by the crowds since the last call. */
+  takeBubbles() { return this.market.events.splice(0); }
+
+  actor(key: number) { return this.market.actor(key); }
+}

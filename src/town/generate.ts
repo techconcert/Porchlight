@@ -27,7 +27,7 @@ export function coverage(grid: Grid, occ: Occupancy, nbrs: number[][], seed: num
   for (let v = 0; v < grid.vertexCount; v++) if (grid.terrain[v] === LAND && !grid.boundary[v] && (occ.floors(v) > 0 || occ.ground(v) !== 0)) used.add(v);
   for (const t of props.trees) used.add(t.v);
   for (const g of props.gardens) used.add(g.v);
-  for (const c of props.courtyards) for (const v of c) used.add(v);
+  for (const c of [...props.courtyards, ...props.plazas]) for (const v of c) used.add(v);
   return used.size / landCount(grid);
 }
 

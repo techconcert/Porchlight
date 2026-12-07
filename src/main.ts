@@ -25,6 +25,8 @@ import { buildHabitat } from './town/wildlife';
 import { canPlant, placeProps, prunePlanted } from './town/props';
 import { buildSpots, gardenRoute } from './town/outdoors';
 import { createBays, createCrossings, createDebug } from './render/overlays';
+import { TownEvents } from './town/events';
+import { createEventsView } from './render/events';
 import * as config from './config';
 import { FLOOR_HEIGHT, GRID_RADIUS, GRID_SEED, LATTICE_EDGE, RELAX_ITERATIONS, ROOF_RISE, START_HOUR } from './config';
 import { theme } from './theme';
@@ -65,12 +67,17 @@ const wild = createWildlife(view.scene, view.camera);
 /** Warm light pools from lamps and windows at night (render/pools.ts). */
 const pools = createPools();
 let nbrs = vertexNeighbors(w.grid);
+/** Market days and other occasions (town/events.ts), and what they put in the scene. */
+const events = new TownEvents();
+const eventsView = createEventsView(view.scene);
 /** Trees, gardens and lamps from the current town (after any edit or reset); planted trees whose vertex got built on are forgotten. */
 const refreshProps = () => {
   const set = placeProps(w.grid, w.occ, nbrs, w.data.buildings, w.planted, w.treeSeed);
   prunePlanted(w.planted, set);
   pruneEntries(w.occ, w.names); pruneEntries(w.occ, w.town.signs); // (#74)
   props.set(set);
+  eventsView.pave(w.grid, w.occ, set.plazas);
+  events.setTown({ grid: w.grid, occ: w.occ, nbrs, buildings: w.data.buildings, walks: w.data.walks, planted: w.planted });
   pools.set({ grid: w.grid, occ: w.occ, nbrs, buildings: w.data.buildings, props: set, occupied: () => w.peds.occupied });
   w.peds.outdoors.setSpots(buildSpots(w.grid, w.occ, w.data.buildings, set.gardens, (v) => w.town.roofPlan.terrace(v), nbrs));
   w.peds.waterside = (x, y) => {
@@ -109,6 +116,7 @@ function resetMap(seed?: number) {
   openSea.set(w.seed, w.grid, view.controls.maxDistance);
   seaLife.set(w.seed, w.grid, openSea.plan);
   nbrs = vertexNeighbors(w.grid);
+  events.clear();
   nextTree = 0;
   colours.reset();
   clock.hour = START_HOUR;
@@ -309,10 +317,13 @@ view.renderer.setAnimationLoop((now) => {
   }
   w.peds.update(clock.hour, (dtMs / 1000) * clock.speed);
   w.traffic.update((dtMs / 1000) * clock.speed);
-  figures.draw(w.peds.walkers.values(), w.peds.outdoors.outings, w.peds.strolls.walkers);
+  events.update(clock.hour, (dtMs / 1000) * clock.speed);
+  eventsView.update(events, view.camera.position);
+  figures.draw([...events.guests, ...w.peds.walkers.values()], w.peds.outdoors.outings, w.peds.strolls.walkers);
   glows.set(figures.mesh.lanterns, light.home);
   for (const e of w.peds.greet.events.splice(0)) { const a = w.peds.actor(e.key); if (a) bubbles.add(a, e.icon, e.dur); }
-  bubbles.update((dtMs / 1000) * clock.speed, clock.hour, (k) => w.peds.actor(k), () => w.peds.actors(), [view.controls.target.x, -view.controls.target.z]);
+  for (const e of events.takeBubbles()) { const a = events.actor(e.key); if (a) bubbles.add(a, e.icon, e.dur); }
+  bubbles.update((dtMs / 1000) * clock.speed, clock.hour, (k) => (k < 0 ? events.actor(k) : w.peds.actor(k)), () => w.peds.actors(), [view.controls.target.x, -view.controls.target.z]);
   bubbleView.draw(bubbles.list);
   if (following >= 0) {
     const p = w.peds.where(following);
@@ -339,7 +350,7 @@ const project = (v: number, y = 0): [number, number] => {
 };
 
 if (import.meta.env.DEV) {
-  const handle = { tags, sound, photo, bubbles, follow: { start: startFollow, stop: stopFollow, get key() { return following; }, residentAt }, openSea, seaLife, colours, config, wild, ray, V3: Vector3, figures, carMeshes, props, debug, view, toolbar, renderer: view.renderer, project, pick, resetMap, generate, edit: (v: number, mode: 'add' | 'remove', fn: () => boolean) => w.town.edit(v, mode, fn, performance.now()), clock };
+  const handle = { events, eventsView, tags, sound, photo, bubbles, follow: { start: startFollow, stop: stopFollow, get key() { return following; }, residentAt }, openSea, seaLife, colours, config, wild, ray, V3: Vector3, figures, carMeshes, props, debug, view, toolbar, renderer: view.renderer, project, pick, resetMap, generate, edit: (v: number, mode: 'add' | 'remove', fn: () => boolean) => w.town.edit(v, mode, fn, performance.now()), clock };
   for (const k of ['grid', 'occ', 'town', 'data', 'peds', 'traffic', 'planted', 'wildlife'] as const) Object.defineProperty(handle, k, { get: () => w[k], enumerable: true });
   Object.assign(window, { porchlight: handle });
 }

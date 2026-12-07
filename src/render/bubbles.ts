@@ -1,6 +1,7 @@
 import { AdditiveBlending, CanvasTexture, type PerspectiveCamera, type Scene, Sprite, SpriteMaterial, SRGBColorSpace } from 'three';
 import { theme } from '../theme';
 import { MAX_STROLL } from '../town/strolls';
+import { MAX_GUESTS } from '../town/gathering';
 import { MAX_BUBBLES, type Bubble, type Mood } from '../town/life';
 
 /**
@@ -124,7 +125,7 @@ export function createGlows(scene: Scene, camera: PerspectiveCamera) {
   const c = cv.getContext('2d')!, g = c.createRadialGradient(32, 32, 0, 32, 32, 32);
   g.addColorStop(0, 'rgba(255,255,255,0.95)'); g.addColorStop(0.25, 'rgba(255,255,255,0.45)'); g.addColorStop(1, 'rgba(255,255,255,0)');
   c.fillStyle = g; c.fillRect(0, 0, 64, 64);
-  const map = new CanvasTexture(cv), pool = Array.from({ length: MAX_STROLL }, () => {
+  const map = new CanvasTexture(cv), pool = Array.from({ length: MAX_STROLL + MAX_GUESTS }, () => {
     const s = new Sprite(new SpriteMaterial({ map, color: theme().palette.lamp, transparent: true, blending: AdditiveBlending, depthWrite: false, fog: false }));
     s.visible = false; s.renderOrder = 11; scene.add(s);
     return s;
