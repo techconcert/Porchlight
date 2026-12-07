@@ -40,6 +40,14 @@ describe('shop trades (#70)', () => {
     }
   });
 
+  it('a sign the player picked wins, and changes nothing without one (#74)', () => {
+    const run = (chosen?: Map<number, number>) => { const bs = deriveBuildings(grid, t0.occ, nbrs).buildings; assignTrades(grid, t0.occ, nbrs, bs, 3, chosen); return shopsOf(bs); };
+    const plain = run(), first = plain[0]!, want = (first.trade! + 1) % trades.length;
+    expect(run(new Map()).map((b) => b.trade)).toEqual(plain.map((b) => b.trade));
+    expect(run(new Map([[first.vertices[0]!, want]])).find((b) => b.id === first.id)!.trade).toBe(want);
+    expect(run(new Map([[first.vertices[0]!, 99]])).map((b) => b.trade)).toEqual(plain.map((b) => b.trade));
+  });
+
   it('is deterministic, and depends on the seed', () => {
     const run = (seed: number) => { const bs = deriveBuildings(grid, t0.occ, nbrs).buildings; assignTrades(grid, t0.occ, nbrs, bs, seed); return shopsOf(bs).map((b) => b.trade).join(); };
     expect(run(3)).toBe(run(3));

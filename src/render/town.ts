@@ -269,7 +269,7 @@ export class Town {
     this.roofs_.reset();
     const { buildings, id: comp, unit } = deriveBuildings(grid, occ, this.vertexNeighbors);
     // Trades (R6 #70): a shop's awning takes its trade's colour, so the cells of a shop whose trade changed are rebuilt.
-    assignTrades(grid, occ, this.vertexNeighbors, buildings, this.tradeSeed);
+    assignTrades(grid, occ, this.vertexNeighbors, buildings, this.tradeSeed, this.signs);
     const trades = new Map<number, number>();
     for (const b of buildings) if (b.kind === 'workplace') { trades.set(b.id, b.trade!); if (this.trades.get(b.id) !== b.trade) for (const v of b.vertices) for (const q of grid.vertexQuads[v]!) this.markDirty(q); }
     this.trades = trades;
@@ -749,6 +749,13 @@ export class Town {
   tierDebug(on: boolean): void {
     const cols = [[1, 0.2, 0.15], [1, 0.85, 0.15], [0.25, 0.5, 1]];
     this.tints.forEach((t, i) => t.value.set(cols[i]![0]!, cols[i]![1]!, cols[i]![2]!, on ? 0.55 : 0));
+  }
+
+  /** The shop signs the player picked, by vertex (#74); call `resign` after changing them. */
+  readonly signs = new Map<number, number>();
+  resign(): void {
+    this.refreshBuildings();
+    for (const q of this.qDirty) this.syncQ.add(q);
   }
 
   /** Mark everything for rebuild (after bulk changes to occupancy). */

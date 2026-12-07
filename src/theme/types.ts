@@ -3,6 +3,7 @@ import type { buildingTemplate, groundTemplate } from '../modules/build';
 import type { pierTemplate } from '../modules/pier';
 import type { stiltTemplate } from '../modules/stilts';
 import type { TradeKit } from './trades';
+import type { KeepsText } from './keeps';
 
 /**
  * A world theme: everything that decides how the town looks and what it is called, on the same engine (grid, module selection, occupancy,
@@ -173,4 +174,6 @@ export interface Theme {
   /** Shop trades (R6 #70): the list, colours and the sign and stand builders. */
   trades: TradeKit;
   text: ThemeText;
+  /** Words of the keepsake features (R7 names, island codes, memory book, ideas). */
+  keeps: KeepsText;
 }

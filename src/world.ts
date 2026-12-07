@@ -26,6 +26,8 @@ export function createWorld(scene: Scene, seed: number, hour: number, first?: Gr
   town.setGarages(peds.garageHomes);
   const planted: Planted = new Map();
   const wildlife = new Wildlife(seed);
-  return { seed, grid, occ, groundAt: makeGroundAt(grid, occ), town, data, traffic, peds, planted, treeSeed: seed, wildlife, dispose: () => town.dispose() };
+  /** House names the player gave, by vertex (#74); shop signs are `town.signs`. */
+  const names = new Map<number, string>();
+  return { names, seed, grid, occ, groundAt: makeGroundAt(grid, occ), town, data, traffic, peds, planted, treeSeed: seed, wildlife, dispose: () => town.dispose() };
 }
 export type World = ReturnType<typeof createWorld>;

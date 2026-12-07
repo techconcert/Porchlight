@@ -5,6 +5,7 @@ import { theme } from '../theme';
 import type { TradeDef } from '../theme/trades';
 import type { Building } from './buildings';
 import { WALL_SURFACE, key, wallSlots } from './decor';
+import { entryOf } from './names';
 
 /**
  * Shop trades (R6 #70, docs/specs/r6-70.md). A shop's trade is a pure function of its id, its surroundings and the map seed: every trade of the theme scores
@@ -43,13 +44,16 @@ export function tradeFacts(grid: Grid, occ: Occupancy, nbrs: number[][], b: Buil
   return { water, corner, green: Math.min(1, meadow / 6) };
 }
 
-/** Give every workplace of `buildings` its trade (`trade`, an index into the theme's trades). Deterministic; see above. */
-export function assignTrades(grid: Grid, occ: Occupancy, nbrs: number[][], buildings: Building[], seed: number): void {
+/** Give every workplace of `buildings` its trade (`trade`, an index into the theme's trades). Deterministic; see above. `chosen` holds the signs the player picked (#74, by vertex): those shops take them, and their neighbours avoid them. */
+export function assignTrades(grid: Grid, occ: Occupancy, nbrs: number[][], buildings: Building[], seed: number, chosen: ReadonlyMap<number, number> = new Map()): void {
   const list = theme().trades.trades, P = grid.positions;
   const shops = buildings.filter((b) => b.kind === 'workplace').sort((a, b) => a.id - b.id);
   const spot = (b: Building) => b.vertices.map((v) => [P[v * 2]!, P[v * 2 + 1]!] as const);
   const done: { pts: (readonly [number, number])[]; trade: number }[] = [];
+  const pick = (b: Building) => { const v = entryOf(b, chosen); return v < 0 ? undefined : list[chosen.get(v)!] ? chosen.get(v) : undefined; };
+  for (const b of shops) { const t = pick(b); if (t !== undefined) { b.trade = t; done.push({ pts: spot(b), trade: t }); } }
   for (const b of shops) {
+    if (pick(b) !== undefined) continue;
     const f = tradeFacts(grid, occ, nbrs, b), pts = spot(b), taken = new Set<number>();
     for (const o of done) if (pts.some(([x, y]) => o.pts.some(([a, c]) => Math.hypot(a - x, c - y) < NEIGHBOUR_R))) taken.add(o.trade);
     let best = -1, bs = -1;

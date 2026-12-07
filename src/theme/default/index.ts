@@ -6,6 +6,7 @@ import { palette } from './palette';
 import { text } from './text';
 import { decor } from './decor';
 import { tradeKit } from './trades';
+import { keeps } from './keeps';
 import { COATS, TREE_SIZES, barrel, bench, car, crate, fence, flowers, fountain, lamp, pathRound, pathStrip, person, pond, tree, vegBed } from './props';
 
 /** Today's cottage-town content behind the theme interface. */
@@ -15,5 +16,6 @@ export const defaultTheme: Theme = {
   props: { treeSizes: TREE_SIZES, coats: COATS, tree, person, car, lamp, fence, barrel, crate, vegBed, flowers, bench, pathStrip, pathRound, pond, fountain, decor },
   trades: tradeKit,
   text,
+  keeps,
   kit: { building: buildingTemplate, ground: groundTemplate, pier: pierTemplate, stilt: stiltTemplate },
 };

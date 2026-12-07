@@ -1,0 +1,20 @@
+import type { KeepsText } from '../keeps';
+
+const svg = (d: string) => `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+
+export const keeps: KeepsText = {
+  tags: {
+    button: { hint: 'Names and signs: tap a house to name it, a shop to pick its sign', icon: svg('<path d="M4 4h7l9 9-7 7-9-9z"/><circle cx="8.5" cy="8.5" r="1.4"/>') },
+    title: 'Names and signs', sign: 'Shop sign', auto: 'Auto', name: 'House name', placeholder: 'e.g. Honeysuckle', save: 'Save', nothing: 'Tap a house or a shop',
+    nobody: 'Nobody has moved in yet',
+    story: {
+      early: '{who} leaves for work around {out}',
+      idle: '{who} has the whole day to potter about',
+      'at-home': '{who} is home for the evening',
+      'at-work': '{who} is at work until about {back}',
+      'work-walk': '{who} is walking to work', 'home-walk': '{who} is walking home', 'work-drive': '{who} is driving to work', 'home-drive': '{who} is driving home',
+      water: '{who} is watering the pots', read: '{who} is reading outside', tend: '{who} is tending the garden',
+      stroll: '{who} is out for an evening stroll', 'stroll-home': '{who} is strolling home', chat: '{who} has stopped to chat with a neighbour',
+    },
+  },
+};
