@@ -87,7 +87,7 @@ function bubbleTexture(draw: Draw): CanvasTexture {
 export function createBubbles(scene: Scene, camera: PerspectiveCamera) {
   const tex = new Map<Mood, CanvasTexture>();
   const pool = Array.from({ length: MAX_BUBBLES }, () => {
-    const m = new SpriteMaterial({ transparent: true, depthWrite: false, fog: false });
+    const m = new SpriteMaterial({ transparent: true, depthWrite: false, depthTest: false, fog: false }); // (no depth test: an eave or awning over the resident must not cut the bubble)
     const s = new Sprite(m);
     s.center.set(0.5, 0.06); // the tail's tip sits on the anchor above the head
     s.visible = false; s.renderOrder = 12; scene.add(s);

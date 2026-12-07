@@ -27,7 +27,7 @@ export function createFollowCard(parent: HTMLElement, onStop: () => void) {
   el.hidden = true;
   el.style.setProperty('--ink', hex(theme().palette.ui));
   el.style.setProperty('--paper', hex(theme().palette.uiBg));
-  const name = document.createElement('b'), doing = document.createElement('span'), more = document.createElement('small'), close = document.createElement('button');
+  const name = document.createElement('b'), doing = document.createElement('span'), more = document.createElement('div'), close = document.createElement('button');
   close.type = 'button';
   close.textContent = '×';
   close.title = close.ariaLabel = theme().text.life.stop;
@@ -39,7 +39,7 @@ export function createFollowCard(parent: HTMLElement, onStop: () => void) {
   let last = '';
   return {
     /** Show the card for a resident: `lines` are the home and work sentences. */
-    show(who: string, lines: string[]) { name.textContent = who; more.textContent = lines.join(' · '); doing.textContent = ''; last = ''; el.hidden = false; },
+    show(who: string, lines: string[]) { name.textContent = who; more.replaceChildren(...lines.map((l) => Object.assign(document.createElement('small'), { textContent: l }))); doing.textContent = ''; last = ''; el.hidden = false; },
     setDoing(s: string) { if (s !== last) { last = doing.textContent = s; } },
     hide() { el.hidden = true; },
     get visible() { return !el.hidden; },
