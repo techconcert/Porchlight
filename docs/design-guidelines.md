@@ -42,6 +42,8 @@ Rules (style pass, 2026-11): cream plaster walls, varied roof families (slate bl
 
 - Night light (R7 #92): lamps, strings, porches and ground-floor windows lay soft amber pools (`palette.pool`) on ground, walls and water through one top-down map (`render/pools.ts`), never real lights. A new lit material takes them with `withPools`.
 
+- Weather (R7 #85): rain and sea fog change looks and sound only; colours in the theme's `ambience.weather`, night weather stays as dark as the hour. Asphalt is marked `ROAD_LIT` and puddles live in `render/wet.ts`.
+
 ## Outlines and edges
 - Primary definition comes from flat shading and value contrast between faces, not black outlines.
 - Ground grid lines are not drawn (R5 #90: on open meadow they read as hairline seams; `scene.ts` builds them but does not add them, add `gridLines` to the scene to bring them back). The meadow is plain colour drift. Never add a line, outline or lattice texture to open grass.

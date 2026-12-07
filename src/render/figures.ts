@@ -1,4 +1,4 @@
-import { BufferGeometry, Color, MeshBasicMaterial, Vector3, Float32BufferAttribute, InstancedBufferAttribute, InstancedMesh, MeshLambertMaterial, Object3D, type PerspectiveCamera, type Scene } from 'three';
+import { BufferGeometry, Color, DoubleSide, MeshBasicMaterial, Vector3, Float32BufferAttribute, InstancedBufferAttribute, InstancedMesh, MeshLambertMaterial, Object3D, type PerspectiveCamera, type Scene } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MAX_CARS, MAX_VISIBLE_WALKERS, PROP_RINGS } from '../config';
 import { beam, blob, Builder, col } from '../theme/geo';
@@ -69,6 +69,11 @@ transformed.y += abs(sw) * 0.012;`);
   blob(lantern, [0.078, 0.08, 0.085], [0.015, 0.006, 0.015], () => ironC, { rows: 2, cols: 6 });
   const lamp = new InstancedMesh(lantern.geometry(), new MeshBasicMaterial({ vertexColors: true }), MAX_STROLL + MAX_GUESTS);
   lamp.frustumCulled = false; lamp.count = 0; scene.add(lamp);
+  // Umbrellas (R7 #85): one instanced mesh, the canopy takes a colour per resident; they open with the rain.
+  const rk = theme().ambience.weather, ub = new Builder(); rk.umbrella(ub);
+  const umbrella = new InstancedMesh(ub.geometry(), new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }), N), shade = rk.umbrellas.map((c) => new Color(c));
+  umbrella.setColorAt(0, shade[0]!); umbrella.frustumCulled = false; umbrella.count = 0; umbrella.castShadow = true; scene.add(umbrella);
+  let open = 0;
   const handle = { count: 0, lanterns: [] as number[] };
   const hand = new Vector3(0.078, 0.052, 0.085);
   /** Draw the walking walkers (first MAX_VISIBLE_WALKERS) and the residents outdoors. Grid (x, y) -> world (x, z, -y). */
@@ -88,6 +93,11 @@ transformed.y += abs(sw) * 0.012;`);
       const mate = (w as Stroller).companion;
       if (mate === 'dog') put(dog, nDog++);
       else if (mate === 'lantern') { lamp.setMatrixAt(nLamp++, o.matrix); const p = hand.clone().applyMatrix4(o.matrix); handle.lanterns.push(p.x, p.y, p.z); }
+      if (open > 0.05) {
+        const keep = o.scale.clone(); o.scale.set(sc * open, sc, sc * open); if (v === 1) o.scale.multiplyScalar(0.8); o.updateMatrix();
+        umbrella.setColorAt(total, shade[(w.look[0] + w.look[1]) % shade.length]!); umbrella.setMatrixAt(total, o.matrix);
+        o.scale.copy(keep); o.updateMatrix();
+      }
       const g = m.geometry; coats[w.look[0] % coats.length]!.toArray((g.getAttribute('aTint') as InstancedBufferAttribute).array, i * 3);
       g.getAttribute('aPhase').setX(i, w.state === 'fade' ? 0 : w.phase);
       total++;
@@ -98,11 +108,12 @@ transformed.y += abs(sw) * 0.012;`);
     }
     can.count = nCan; can.instanceMatrix.needsUpdate = true; book.count = nBook; book.instanceMatrix.needsUpdate = true;
     dog.count = nDog; dog.instanceMatrix.needsUpdate = true; lamp.count = nLamp; lamp.instanceMatrix.needsUpdate = true;
+    umbrella.count = open > 0.05 ? total : 0; umbrella.instanceMatrix.needsUpdate = true; umbrella.instanceColor!.needsUpdate = true;
     handle.count = total;
     return total;
   }
   const triangles = meshes.flat().map((m) => m.geometry.index!.count / 3);
-  return { mesh: handle, meshes: meshes.flat(), draw, triangles };
+  return { mesh: handle, meshes: meshes.flat(), umbrella, draw, triangles, setRain: (r: number) => { open = Math.min(1, r * 1.6); } };
 }
 
 export function createCars(scene: Scene, camera: PerspectiveCamera) {

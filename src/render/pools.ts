@@ -63,7 +63,7 @@ vPoolW = (modelMatrix * pw).xyz; }`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vPoolW;\n${POOL_PARS}`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * uPoolColor * poolAt(vPoolW);');
-    if (water) sh.fragmentShader = sh.fragmentShader.replace('#include <tonemapping_fragment>', 'if (vLit > 50.0 && vLit < 150.0) gl_FragColor.rgb += uPoolColor * poolAt(vPoolW) * 0.12 * (0.75 + 0.25 * sin(vPoolW.x * 13.0 + uTime * 1.7) * sin(vPoolW.z * 11.0 - uTime * 1.3));\n#include <tonemapping_fragment>');
+    if (water) sh.fragmentShader = sh.fragmentShader.replace('#include <tonemapping_fragment>', 'if (vLit > 90.0 && vLit < 150.0) gl_FragColor.rgb += uPoolColor * poolAt(vPoolW) * 0.12 * (0.75 + 0.25 * sin(vPoolW.x * 13.0 + uTime * 1.7) * sin(vPoolW.z * 11.0 - uTime * 1.3));\n#include <tonemapping_fragment>');
   };
   return m;
 }

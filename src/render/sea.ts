@@ -1,3 +1,4 @@
+import { withWet } from './wet';
 import { POOL_PARS, poolUniforms, withPools } from './pools';
 import {
   BufferGeometry, CircleGeometry, Color, DataUtils, DoubleSide, DataTexture, Float32BufferAttribute, HalfFloatType, InstancedMesh, LinearFilter, RedFormat, Matrix4, Mesh, MeshLambertMaterial, NearestFilter, PlaneGeometry, RGBAFormat, Scene, ShaderMaterial, UniformsLib, UniformsUtils, UnsignedByteType, Vector3, Vector4,
@@ -292,7 +293,7 @@ export function createSea(scene: Scene, initial: Grid, discRadius: number, bedMa
       shoreCol = mix(shoreCol, uWet, smoothstep(uWaterline * 0.5, uWaterline, shoreS) * beachIn);
       diffuseColor.rgb *= shoreCol;`);
   };
-  withPools(shoreMat);
+  withWet(withPools(shoreMat));
   let channels: MouthChannel[] = [], bed: Mesh | null = null, shore: Mesh | null = null, tex: DataTexture | null = null, riverTex: DataTexture | null = null, grid = initial, origin = { x0: 0, z0: 0, size: 1 }, riverCount = new Uint8Array(0);
   scene.add(sea);
 

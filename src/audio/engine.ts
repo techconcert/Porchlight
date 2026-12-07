@@ -65,6 +65,10 @@ export function createEngine() {
     chain(o, wobble(0.5, pulse, 0.5, wobble(0.5, phrase, 0.5, gain(0.6, layers.crickets))));
   }
 
+  // rain (R7 #85): a soft high patter over a quieter wash
+  noise(3.3, chain(filter('highpass', 1200), filter('lowpass', 4200), wobble(0.7, 7.3, 0.2, layers.rain)), 1.3);
+  noise(1.9, chain(filter('bandpass', 700, 0.5), gain(0.5, layers.rain)), 0.7);
+
   /** One enveloped tone: attack, then an exponential fall. Frees itself when it stops. */
   const tone = (hz: number, at: number, dur: number, vol: number, type: OscillatorType, to: AudioNode, glide = hz, attack = 0.008) => {
     const o = ctx.createOscillator(), g = ctx.createGain();

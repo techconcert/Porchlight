@@ -31,6 +31,10 @@ import * as config from './config';
 import { FLOOR_HEIGHT, GRID_RADIUS, GRID_SEED, LATTICE_EDGE, RELAX_ITERATIONS, ROOF_RISE, START_HOUR } from './config';
 import { theme } from './theme';
 import { createSoundscape } from './audio/soundscape';
+// R7 #85 weather
+import { createWeather } from './render/weather';
+import { createSkyPanel } from './ui/ambience';
+import { Days, weatherAt } from './town/weather';
 // R7 #81 beach finds
 import { createBeach } from './beach';
 // R7 keepsakes (#74)
@@ -117,6 +121,7 @@ function resetMap(seed?: number) {
   w.dispose();
   w = createWorld(view.scene, typeof seed === 'number' ? seed : 1 + Math.floor(Math.random() * 0x7fffffff), START_HOUR, undefined, (q, on) => view.setHole(q, on));
   view.setGrid(w.grid); // (rebuilds the plinth on the new world's terrain)
+  weather.setGrid(w.grid); days.clear(); // (#85)
   openSea.set(w.seed, w.grid, view.controls.maxDistance);
   seaLife.set(w.seed, w.grid, openSea.plan);
   nbrs = vertexNeighbors(w.grid);
@@ -146,9 +151,15 @@ function generate(seed = 1 + Math.floor(Math.random() * 0x7fffffff)) {
   hovered = -1;
   refreshHover();
 }
+// R7 #85: weather in the scene, its pill beside the clock, and the day count it goes by.
+const weather = createWeather(view.scene);
+weather.setGrid(w.grid);
+view.weather.grade = weather.grade;
+const sky = createSkyPanel(topRight);
+const days = new Days();
 createGenerateButton(topRight, () => generate());
 createResetButton(topRight, resetMap);
-const sound = createSoundscape({ parent: topRight, camera: view.camera, target: view.controls.target, world: () => w, hour: () => clock.hour });
+const sound = createSoundscape({ parent: topRight, camera: view.camera, target: view.controls.target, world: () => w, hour: () => clock.hour, rain: () => weather.now.rain });
 const photo = createPhoto({ view, clock, parent: topRight, seed: () => w.seed });
 
 // R7 #80: island codes, and the island menu
@@ -319,6 +330,8 @@ view.renderer.setAnimationLoop((now) => {
   refreshClock();
   view.controls.update();
   view.followCamera();
+  weather.update(weatherAt(sky.picks.weather, w.seed, days.tick(clock.hour), clock.hour), dtMs / 1000, now / 1000, view.camera, view.controls.target, view.weather.fog); // (#85)
+  figures.setRain(weather.now.rain);
   w.town.setCamera(view.camera.position.x, view.camera.position.y, view.camera.position.z);
   w.town.update(now);
   if (ringTown !== w.town || ringVersion !== w.town.version) { ringTown = w.town; ringVersion = w.town.version; view.sea.setPosts(w.town.wetPosts()); view.sea.setFoam(w.town.foamLines()); } // foam rings at the stilt posts, after any edit
@@ -368,7 +381,7 @@ const project = (v: number, y = 0): [number, number] => {
 };
 
 if (import.meta.env.DEV) {
-  const handle = { events, eventsView, tags, share, sound, photo, bubbles, follow: { start: startFollow, stop: stopFollow, get key() { return following; }, residentAt }, openSea, seaLife, colours, config, wild, ray, V3: Vector3, figures, carMeshes, props, debug, view, toolbar, renderer: view.renderer, project, pick, resetMap, generate, edit: (v: number, mode: 'add' | 'remove', fn: () => boolean) => w.town.edit(v, mode, fn, performance.now()), clock };
+  const handle = { weather, sky, days, events, eventsView, tags, share, sound, photo, bubbles, follow: { start: startFollow, stop: stopFollow, get key() { return following; }, residentAt }, openSea, seaLife, colours, config, wild, ray, V3: Vector3, figures, carMeshes, props, debug, view, toolbar, renderer: view.renderer, project, pick, resetMap, generate, edit: (v: number, mode: 'add' | 'remove', fn: () => boolean) => w.town.edit(v, mode, fn, performance.now()), clock };
   for (const k of ['grid', 'occ', 'town', 'data', 'peds', 'traffic', 'planted', 'wildlife'] as const) Object.defineProperty(handle, k, { get: () => w[k], enumerable: true });
   Object.assign(window, { porchlight: handle });
   Object.assign(handle, { beachFinds }); // (#81)

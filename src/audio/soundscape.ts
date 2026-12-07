@@ -16,7 +16,7 @@ const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
  * The ambient soundscape (R6 #83): a speaker toggle in `parent` (state in localStorage, on by default), the audio graph started on the first user gesture (autoplay rules), and a 4 Hz tick (`update`, call it
  * every frame) that reads the camera and the world around the view centre, mixes (mix.ts) and sets the layer gains. `chime` and `pop` voice the build actions.
  */
-export function createSoundscape(opts: { parent: HTMLElement; camera: Camera; target: Vector3; world: () => Sensed; hour: () => number }) {
+export function createSoundscape(opts: { parent: HTMLElement; camera: Camera; target: Vector3; world: () => Sensed; hour: () => number; rain?: () => number }) {
   let on = localStorage.getItem(KEY) !== 'off';
   let engine: Engine | null = null;
   const cur = {} as Mix, target = {} as Mix, reading: Sense = { coast: 0, river: 0, fall: 0, walkers: 0 };
@@ -61,7 +61,7 @@ export function createSoundscape(opts: { parent: HTMLElement; camera: Camera; ta
       if (engine.ctx.state !== 'running') return;
       const dist = opts.camera.position.distanceTo(opts.target), radius = clamp(dist * 0.4, 6, 28);
       sense(opts.world(), opts.target.x, -opts.target.z, radius, Math.min(radius, 14), reading);
-      input.dist = dist; input.coast = reading.coast; input.river = reading.river; input.fall = reading.fall; input.walkers = reading.walkers; input.hour = opts.hour();
+      input.dist = dist; input.coast = reading.coast; input.river = reading.river; input.fall = reading.fall; input.walkers = reading.walkers; input.hour = opts.hour(); input.rain = opts.rain?.() ?? 0;
       mix(input, target);
       for (const k of LAYERS) engine.setLayer(k, (cur[k] = slew(cur[k], target[k], dt, TAU)));
       for (const k of EVENTS) { cur[k] = target[k]; if (fires(target[k], dt, Math.random())) { const e = RATE_EVENT[k]; engine.fire(e[Math.floor(Math.random() * e.length)]!); } }

@@ -13,15 +13,17 @@ export interface MixInput {
   walkers: number;
   /** Game clock hour, 0..24. */
   hour: number;
+  /** Rain strength 0..1 (R7 #85). */
+  rain?: number;
 }
 
 /** Steady layer gains (0..1, before the master) and one-shot event rates (per second). */
 export interface Mix {
-  wind: number; sea: number; surf: number; burble: number; fall: number; murmur: number; crickets: number;
+  wind: number; sea: number; surf: number; burble: number; fall: number; murmur: number; crickets: number; rain: number;
   birdRate: number; gullRate: number; townRate: number;
 }
 
-export const LAYERS = ['wind', 'sea', 'surf', 'burble', 'fall', 'murmur', 'crickets'] as const;
+export const LAYERS = ['wind', 'sea', 'surf', 'burble', 'fall', 'murmur', 'crickets', 'rain'] as const;
 export const EVENTS = ['birdRate', 'gullRate', 'townRate'] as const;
 
 /** Camera distances: at or under CLOSE the view is street level (1), at or over FAR it is the whole island (0). */
@@ -51,6 +53,10 @@ export function mix(i: MixInput, out: Mix): Mix {
   out.birdRate = day * (0.05 + 0.45 * near) * (1 - 0.5 * coast);
   out.gullRate = day * far * (0.04 + 0.12 * coast);
   out.townRate = 0.12 * town * (0.3 + 0.7 * day);
+  const wet = clamp01(i.rain ?? 0);
+  out.rain = 0.32 * wet * (0.55 + 0.45 * near);
+  out.crickets *= 1 - wet;
+  out.birdRate *= 1 - wet;
   return out;
 }
 

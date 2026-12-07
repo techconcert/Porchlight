@@ -10,6 +10,8 @@ import { theme } from '../theme';
 import { Plinth } from './plinth';
 import { createSea } from './sea';
 import { withPools } from './pools';
+import { withWet } from './wet';
+import type { Daylight } from './daylight';
 import { daylight, newDaylight } from './daylight';
 const sstep = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -69,7 +71,7 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   const groundMat = new MeshLambertMaterial({ vertexColors: true }); // shared by the plinth and the terrain (which is the meadow near the shore): one material, so they can never differ
   scene.userData.groundColor = groundMat.color; // (the Town's meadow tops share it, so their night tint cannot differ from the plinth's and the shore plane's)
   const sea = createSea(scene, grid, extent * 40, groundMat);
-  withPools(groundMat); // (after createSea, which clones it for the shore plane and patches the clone itself)
+  withWet(withPools(groundMat)); // (after createSea, which clones it for the shore plane and patches the clone itself)
   scene.userData.sea = sea; // (the world wires river mouths into it, world.ts)
 
   // Plinth and grid lines depend on the grid: built by Plinth (render/plinth.ts), replaced (and disposed) on reset.
@@ -223,10 +225,13 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
     sun.position.copy(snapC).addScaledVector(sunDir, 60);
   }
 
+  /** The weather's say on the light (R7 #85, render/weather.ts), and the fog range of a clear day. */
+  const weather = { grade: null as ((l: Daylight) => void) | null, get fog() { return { near: extent * 2.2, far: extent * 5.5 }; } };
   const light = newDaylight(), skyMid = new Color();
   /** Set the time of day (hour 0..24): sun or moon, hemisphere, sky dome, fog and water. Returns the window light levels. */
   function setTime(hour: number) {
     daylight(hour, light);
+    weather.grade?.(light);
     sunDir.set(light.dir[0], light.dir[1], light.dir[2]);
     fitShadow();
     renderer.toneMappingExposure = light.exposure;
@@ -304,5 +309,5 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   /** Hover colour: warm while building, red while demolishing. */
   const setHoverColor = (demolish: boolean) => hoverMat.color.set(demolish ? theme().palette.dangerGlow : theme().palette.hover);
 
-  return { renderer, scene, camera, controls, sea, get ground() { return ground; }, setGrid, setHole, setTerrain, setHoverColor, setHover, setTime, shadow, follow, followCamera: () => { followSurface(); dome.position.copy(camera.position); fitShadow(); skyHaze(); } };
+  return { renderer, scene, camera, controls, sea, get ground() { return ground; }, setGrid, setHole, setTerrain, setHoverColor, setHover, setTime, weather, shadow, follow, followCamera: () => { followSurface(); dome.position.copy(camera.position); fitShadow(); skyHaze(); } };
 }
