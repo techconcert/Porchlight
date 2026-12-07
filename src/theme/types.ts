@@ -31,6 +31,8 @@ export interface ColourTable {
   iron: number; rib: number; trim: number; glass: number; door: number; garage: number; shutter: number; chimney: number; leaf: number; awning: number; bay: number; lamp: number;
   coats: readonly number[]; pants: readonly number[]; skin: readonly number[]; cars: readonly number[]; tail: number;
   road: number; sidewalk: number; curb: number; line: number; sun: number; skyLight: number; groundLight: number;
+  /** Warm light the lamps and windows throw on the ground, walls and water at night (R7 #92). */
+  pool: number;
   debugRoad: number; debugWalk: number; debugPark: number; danger: number; dangerGlow: number; ui: number; uiBg: number;
 }
 

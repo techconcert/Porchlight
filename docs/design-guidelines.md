@@ -40,6 +40,8 @@ Rules (style pass, 2026-11): cream plaster walls, varied roof families (slate bl
 - Rivers and bridges (issue #11): water surface at y = -0.14; banks are a stone wall down to a lit ledge at y = -0.04, then a darker wet wall to the bed; water colour from per-vertex depth (shade channel): warm turquoise shallows with a pale foam line at the bank, deep blue mid-stream; bridge fascia arches carry a voussoir ring and a barrel-vault soffit, and bends and dead ends get a full arch over the quarter circle plus a parapet (`ground.test.ts` checks that ground cells meet at their edges for all 625 corner combinations).
 - Props and people: three tree types in three sizes and three detail levels, home gardens (beds, fences, barrels, benches), street lamps with a night halo, hero people and cars (`render/props.ts`, `render/figures.ts`), all instanced; detail rings in `PROP_RINGS` (trees 9 and 24, gardens 10, people 5 and 12, cars 8 and 18 world units).
 
+- Night light (R7 #92): lamps, strings, porches and ground-floor windows lay soft amber pools (`palette.pool`) on ground, walls and water through one top-down map (`render/pools.ts`), never real lights. A new lit material takes them with `withPools`.
+
 ## Outlines and edges
 - Primary definition comes from flat shading and value contrast between faces, not black outlines.
 - Ground grid lines are not drawn (R5 #90: on open meadow they read as hairline seams; `scene.ts` builds them but does not add them, add `gridLines` to the scene to bring them back). The meadow is plain colour drift. Never add a line, outline or lattice texture to open grass.

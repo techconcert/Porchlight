@@ -1,4 +1,4 @@
-import { BufferGeometry, Color, DataTexture, Float32BufferAttribute, Group, NearestFilter, RedFormat, Mesh, MeshBasicMaterial, MeshLambertMaterial, DoubleSide, Vector4, type Scene } from 'three';
+import { BufferGeometry, Color, DataTexture, Float32BufferAttribute, Group, NearestFilter, RedFormat, Mesh, MeshBasicMaterial, MeshLambertMaterial, DoubleSide, Vector2, Vector4, type Scene } from 'three';
 import type { Grid } from '../grid/grid';
 import { SEA, type Occupancy } from '../grid/occupancy';
 import type { Template } from '../modules/build';
@@ -17,7 +17,7 @@ import { assignColours, type BuildingInfo, type Colours } from '../town/palette'
 import { districtOf, shingleOfDistrict } from '../town/district';
 import { angularRing, makeRoofs, type Roofs } from '../town/roofs';
 import { newGeo, place, type Geo, type PlaceCtx } from './town/place';
-import { patchTownMaterial } from './town/shader';
+import { OCC_WIDTH, patchTownMaterial } from './town/shader';
 import { cellSpec, codes, groundSpec, postSpecs, states, stiltSpecs, type TownCtx } from './town/specs';
 
 /** A chunk of quads: `lod` is its far copy (ground and tier 2, merged from the per-quad parts); `merge` marks it for re-merging. */
@@ -80,7 +80,7 @@ export class Town {
   private garageHomes = new Set<number>();
   /** Lambert in both looks: MeshStandardMaterial (roughness 0.85) cost 0.7 ms more per frame at the street camera (docs/status/rollout-s1.md) for no visible gain on matte vertex-coloured plaster. */
   private readonly material = new MeshLambertMaterial({ vertexColors: true });
-  private readonly glow = { uHome: { value: 0 }, uShop: { value: 0 }, uGlow: { value: new Color(theme().palette.lamp).multiplyScalar(1.5) }, uOcc: { value: null as unknown as DataTexture }, uOccN: { value: 1 }, uTier: { value: null as unknown as DataTexture }, uTierN: { value: 1 }, uTime: { value: 0 }, uWater: { value: new Color(theme().palette.water) }, uGround: { value: new Color(1, 1, 1) } };
+  private readonly glow = { uHome: { value: 0 }, uShop: { value: 0 }, uGlow: { value: new Color(theme().palette.lamp).multiplyScalar(1.5) }, uOcc: { value: null as unknown as DataTexture }, uOccN: { value: new Vector2(1, 1) }, uTier: { value: null as unknown as DataTexture }, uTierN: { value: 1 }, uTime: { value: 0 }, uWater: { value: new Color(theme().palette.water) }, uGround: { value: new Color(1, 1, 1) } };
   private readonly occTex: DataTexture;
   /** Contact shadows: one soft dark ring on the grass around every building footprint (alpha vertex colours, one draw call). */
   private contact: Mesh | null = null;
@@ -128,12 +128,14 @@ export class Town {
     this.groundAt = makeGroundAt(grid, occ);
     const ground = scene.userData.groundColor as Color | undefined; // (the scene's ground material colour: its night tint, shared by reference)
     if (ground) this.glow.uGround.value = ground;
-    this.occTex = new DataTexture(new Uint8Array(grid.vertexCount * occ.maxFloors).fill(255), grid.vertexCount * occ.maxFloors, 1, RedFormat);
+    // (2D: one row would be 17k texels on the big island, over the GPU's 16k limit, and no home window ever lit)
+    const occRows = Math.ceil((grid.vertexCount * occ.maxFloors) / OCC_WIDTH);
+    this.occTex = new DataTexture(new Uint8Array(OCC_WIDTH * occRows).fill(255), OCC_WIDTH, occRows, RedFormat);
     this.occTex.unpackAlignment = 1;
     this.occTex.minFilter = this.occTex.magFilter = NearestFilter;
     this.occTex.needsUpdate = true;
     this.glow.uOcc.value = this.occTex;
-    this.glow.uOccN.value = grid.vertexCount * occ.maxFloors;
+    this.glow.uOccN.value.set(OCC_WIDTH, occRows);
     patchTownMaterial(this.material, this.glow, null, null);
     this.slots = occ.maxFloors + 2; // ground slot + levels 0..maxFloors (top level is the roof)
     const byKey = new Map<string, Chunk>();

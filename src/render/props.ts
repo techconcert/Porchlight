@@ -3,6 +3,7 @@ import { PROP_RINGS } from '../config';
 import { ANCHOR_H } from '../town/decor';
 import { theme } from '../theme';
 import { RIVER_TINT } from './town/shader';
+import { withPools } from './pools';
 import { Builder, V } from '../theme/geo';
 import type { TreeKind } from '../theme/types';
 import type { PlacedDecor, PlacedGarden, PlacedLamp, PlacedString, PlacedTree, PropSet } from '../town/props';
@@ -65,7 +66,7 @@ const radial = (): CanvasTexture => {
  * empty ones cost no draw call). `set` takes a new prop set after an edit; `update` re-buckets the detail levels from the camera; `setNight` lights the lamps.
  */
 export function createProps(scene: Scene) {
-  const mat = new MeshLambertMaterial({ vertexColors: true }), glowMat = new MeshBasicMaterial({ vertexColors: true });
+  const mat = withPools(new MeshLambertMaterial({ vertexColors: true })), glowMat = new MeshBasicMaterial({ vertexColors: true });
   const o = new Object3D(), group = new Object3D();
   scene.add(group);
   const mk = (geo: BufferGeometry, cap: number, cast: boolean, material: MeshLambertMaterial | MeshBasicMaterial = mat) => {

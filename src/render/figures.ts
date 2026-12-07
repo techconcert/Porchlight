@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { MAX_CARS, MAX_VISIBLE_WALKERS, PROP_RINGS } from '../config';
 import { beam, blob, Builder, col } from '../theme/geo';
 import { theme } from '../theme';
+import { withPools } from './pools';
 import type { CarKind, PersonKind } from '../theme/types';
 import type { Car } from '../town/traffic';
 import type { Walker } from '../town/walkers';
@@ -36,6 +37,7 @@ float sw = sin(aPhase);
 if (transformed.y < 0.13) { float a = sw * 0.55 * sign(transformed.x); float yy = transformed.y - 0.13; transformed.y = 0.13 + yy * cos(a); transformed.z += yy * sin(a); }
 transformed.y += abs(sw) * 0.012;`);
   };
+  withPools(mat);
   // meshes[variant][lod]; each has its own tint and phase attributes
   const meshes = kinds.map((k, v) => [0, 1, 2].map((lod) => {
     const b = new Builder(); theme().props.person(b, k, 0, 0, 0, lod, v + 1, MARK);
@@ -115,6 +117,7 @@ export function createCars(scene: Scene, camera: PerspectiveCamera) {
       .replace('#include <common>', '#include <common>\nvarying vec3 vGlow;\nuniform float uNight;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vGlow * uNight * 2.4;');
   };
+  withPools(mat);
   const geo = (kind: CarKind, lod: number): BufferGeometry => {
     const b = new Builder(), g = new Builder();
     theme().props.car(b, g, kind, 0, 0, 0, lod, 0, MARK);

@@ -17,6 +17,7 @@ import { createBubbles, createGlows } from './render/bubbles';
 import { Bubbles, doingText, residentName } from './town/life';
 import { createFollowCard, followStep } from './ui/follow';
 import { createProps } from './render/props';
+import { createPools } from './render/pools';
 import { createWildlife } from './render/wildlife';
 import { createOpenSea } from './render/opensea';
 import { createSeaLife } from './render/sealife';
@@ -61,6 +62,8 @@ const glows = createGlows(view.scene, view.camera);
 const bubbles = new Bubbles();
 const props = createProps(view.scene);
 const wild = createWildlife(view.scene, view.camera);
+/** Warm light pools from lamps and windows at night (render/pools.ts). */
+const pools = createPools();
 let nbrs = vertexNeighbors(w.grid);
 /** Trees, gardens and lamps from the current town (after any edit or reset); planted trees whose vertex got built on are forgotten. */
 const refreshProps = () => {
@@ -68,6 +71,7 @@ const refreshProps = () => {
   prunePlanted(w.planted, set);
   pruneEntries(w.occ, w.names); pruneEntries(w.occ, w.town.signs); // (#74)
   props.set(set);
+  pools.set({ grid: w.grid, occ: w.occ, nbrs, buildings: w.data.buildings, props: set, occupied: () => w.peds.occupied });
   w.peds.outdoors.setSpots(buildSpots(w.grid, w.occ, w.data.buildings, set.gardens, (v) => w.town.roofPlan.terrace(v), nbrs));
   w.peds.waterside = (x, y) => {
     const q = locateQuad(w.grid, x, y);
@@ -321,7 +325,8 @@ view.renderer.setAnimationLoop((now) => {
   wild.draw(w.wildlife);
   props.update(view.camera.position.x, view.camera.position.y, view.camera.position.z);
   props.setNight(light.home);
-  if (w.peds.occupiedChanged) { w.peds.occupiedChanged = false; w.town.setHomeOccupied(w.peds.occupied); }
+  if (w.peds.occupiedChanged) { w.peds.occupiedChanged = false; w.town.setHomeOccupied(w.peds.occupied); pools.touch(); }
+  pools.update(light.home, light.shop);
   debug.frame(w.peds, w.traffic);
   if (!photo.render()) view.renderer.render(view.scene, view.camera);
 });

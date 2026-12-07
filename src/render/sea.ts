@@ -1,3 +1,4 @@
+import { POOL_PARS, poolUniforms, withPools } from './pools';
 import {
   BufferGeometry, CircleGeometry, Color, DataUtils, DoubleSide, DataTexture, Float32BufferAttribute, HalfFloatType, InstancedMesh, LinearFilter, RedFormat, Matrix4, Mesh, MeshLambertMaterial, NearestFilter, PlaneGeometry, RGBAFormat, Scene, ShaderMaterial, UniformsLib, UniformsUtils, UnsignedByteType, Vector3, Vector4,
 } from 'three';
@@ -146,6 +147,7 @@ export function createSea(scene: Scene, initial: Grid, discRadius: number, bedMa
       float bedDepth(float s) { return texture2D(uBedLut, vec2(clamp((s - (${S_MIN.toFixed(1)})) / ${S_RANGE.toFixed(1)}, 0.0, 1.0), 0.5)).r; }
       ${MOUTH_GLSL}
       ${RIVER_TINT}
+      ${POOL_PARS}
       #include <fog_pars_fragment>
       void main() {
         vec2 p = vXZ, uv = (p - uOrigin) / uSize;
@@ -175,6 +177,7 @@ export function createSea(scene: Scene, initial: Grid, discRadius: number, bedMa
         float prof = 1.0 - clamp((gRel - 0.55) / 0.45, 0.0, 1.0), fresh = inMouth * (1.0 - smoothstep(0.0, 4.5, mo.y - gR0));
         c = mix(c, riverFx(uWater, mix(prof, ${MOUTH_D_STR}, clamp(mo.y / (0.66 * gR0), 0.0, 1.0)), vec3(p.x, 0.0, p.y), uTime), fresh); // (the shader of the river tiles, so the colour is continuous across the cut)
         a = mix(a, 1.0, max(fresh, inMouth * dry)); // over what was land the water is opaque: nothing of the grass or the seabed under it shows through
+        c += uPoolColor * poolAt(vec3(p.x, ${SEA_Y.toFixed(3)}, p.y)) * 0.2 * (0.7 + 0.3 * sin(p.x * 9.0 + uTime * 1.5 + 2.0 * sin(p.y * 4.0)) * sin(p.y * 13.0 - uTime));
         gl_FragColor = vec4(c, a);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -186,6 +189,7 @@ export function createSea(scene: Scene, initial: Grid, discRadius: number, bedMa
         #endif
       }`,
   });
+  Object.assign(seaMat.uniforms, poolUniforms()); // night light pools on the water (render/pools.ts)
   // Foam rings at the posts: a flat disc whose fragment shader draws a soft ring that breathes slowly, at the sea surface, over the water and under the fog.
   const RING_MAX = 4096, RING_R = 0.2;
   const ringUniforms = UniformsUtils.merge([UniformsLib.fog, { uFoam: { value: new Color(1, 1, 1) }, uTime: { value: 0 } }]);
@@ -288,6 +292,7 @@ export function createSea(scene: Scene, initial: Grid, discRadius: number, bedMa
       shoreCol = mix(shoreCol, uWet, smoothstep(uWaterline * 0.5, uWaterline, shoreS) * beachIn);
       diffuseColor.rgb *= shoreCol;`);
   };
+  withPools(shoreMat);
   let channels: MouthChannel[] = [], bed: Mesh | null = null, shore: Mesh | null = null, tex: DataTexture | null = null, riverTex: DataTexture | null = null, grid = initial, origin = { x0: 0, z0: 0, size: 1 }, riverCount = new Uint8Array(0);
   scene.add(sea);
 
