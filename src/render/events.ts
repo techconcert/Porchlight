@@ -5,6 +5,7 @@ import type { Grid } from '../grid/grid';
 import type { Occupancy } from '../grid/occupancy';
 import { pavePlaza } from '../town/plaza';
 import { theme } from '../theme';
+import { withPools } from './pools';
 import { Builder } from '../theme/geo';
 import type { TownEvents } from '../town/events';
 import { BOX_STAGES } from '../town/boxes';
@@ -20,7 +21,7 @@ const PAVE_Y = 0.012, JOINT = 0.05;
 
 /** The standing things of the town's occasions, instanced; a mesh with no instance is hidden (no draw call). Grid (x, y) -> world (x, z, -y). */
 export function createEventsView(scene: Scene) {
-  const mat = new MeshLambertMaterial({ vertexColors: true }), o = new Object3D();
+  const mat = withPools(new MeshLambertMaterial({ vertexColors: true })), o = new Object3D(); // (lamp light falls on these at night, #92)
   const glowMat = new MeshBasicMaterial({ vertexColors: true });
   const mk = (b: Builder, cap: number, cast: boolean, material: MeshLambertMaterial | MeshBasicMaterial = mat) => {
     const m = new InstancedMesh(b.geometry(), material, cap);
@@ -32,7 +33,7 @@ export function createEventsView(scene: Scene) {
   const boxes = Array.from({ length: BOX_STAGES }, (_, s) => Array.from({ length: kit.boxes }, (_, v) => [0, 1].map((lod) => { const b = new Builder(); kit.windowBox(b, s, v, lod); return mk(b, BOX_CAP, false); })));
   const show = (m: InstancedMesh, n: number) => { m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; };
   // Squares: warm sand-stone flags on a darker bed, one mesh for all of them.
-  const paving = new Mesh(new BufferGeometry(), new MeshLambertMaterial({ vertexColors: true }));
+  const paving = new Mesh(new BufferGeometry(), mat);
   paving.receiveShadow = true; paving.visible = false; scene.add(paving);
   function pave(grid: Grid, occ: Occupancy, plazas: number[][]): void {
     const pos: number[] = [], nor: number[] = [], col: number[] = [], stone = new Color(theme().palette.sidewalk);
