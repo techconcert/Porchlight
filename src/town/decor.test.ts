@@ -105,7 +105,7 @@ describe('street decor placement (#73)', () => {
 describe('default decor kit', () => {
   const kit = theme().props.decor, finite = (b: Builder) => b.pos.every(Number.isFinite) && b.nor.every(Number.isFinite) && b.colr.every(Number.isFinite);
   // Triangle limits per kind at detail 0 and 1.
-  const caps: Record<DecorKind, [number, number]> = { bench: [280, 140], planter: [420, 120], trough: [650, 170], pot: [260, 80], chair: [320, 140], mailbox: [160, 70], bike: [700, 220] };
+  const caps: Record<DecorKind, [number, number]> = { bench: [280, 140], planter: [420, 120], trough: [760, 170], pot: [260, 80], chair: [320, 140], mailbox: [160, 70], bike: [700, 220] };
   for (const kind of Object.keys(caps) as DecorKind[]) {
     it(`${kind}: finite, in its triangle budget, inside the wall frame (z from 0, no deeper than 0.1, on the ground) at every variant`, () => {
       for (let v = 0; v < kit.variants[kind]; v++) for (const lod of [0, 1]) {

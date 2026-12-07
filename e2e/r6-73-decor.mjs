@@ -13,6 +13,7 @@ await wait(2500);
 await page.evaluate(() => { window.porchlight.view.controls._listeners = {}; });
 const info = await page.evaluate(() => { const { props } = window.porchlight; const i = props.items; return { decor: i.decor?.length ?? 0, strings: i.strings?.length ?? 0, kinds: Object.fromEntries((i.decor ?? []).reduce((m, d) => m.set(d.kind, (m.get(d.kind) ?? 0) + 1), new Map())) }; });
 console.log('decor', JSON.stringify(info), 'relief', await page.evaluate(() => window.porchlight.occ.relief));
+if (process.argv[3] === 'count') { await f.close(); process.exit(0); }
 // Camera spots: the decor nearest the middle of each kind, and the string nearest the middle.
 const spots = await page.evaluate(() => {
   const { props } = window.porchlight, i = props.items, d = (p) => Math.hypot(p.x ?? (p.ax + p.bx) / 2, p.y ?? (p.ay + p.by) / 2);

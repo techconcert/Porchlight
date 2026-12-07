@@ -2,6 +2,7 @@ import { LAND, type Grid } from '../grid/grid';
 import type { Occupancy } from '../grid/occupancy';
 import { hash, makeRng } from '../grid/rng';
 import { makeGroundAt } from '../grid/terrain';
+import { CURB_H } from '../config';
 import { theme } from '../theme';
 import type { Building } from './buildings';
 import { dressCourtyard, findCourtyards } from './courtyards';
@@ -202,6 +203,7 @@ export function placeProps(grid: Grid, occ: Occupancy, nbrs: number[][], buildin
   // Everything stands on the ground (render/props.ts re-seats the instances after every edit).
   const G = makeGroundAt(grid, occ);
   for (const list of [out.trees, out.gardens, out.lamps, out.paths, out.features, out.decor] as { x: number; y: number; z?: number }[][]) for (const p of list) p.z = G(p.x, p.y);
+  for (const d of out.decor) d.z! += CURB_H; // (wall props stand on the sidewalk strip, a kerb above the ground)
   for (const t of out.strings) t.z = G((t.ax + t.bx) / 2, (t.ay + t.by) / 2);
   return out;
 }

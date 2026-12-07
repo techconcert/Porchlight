@@ -7,7 +7,7 @@ import type { DecorKind } from '../theme/types';
 import type { Building } from './buildings';
 
 /** Where a wall's surface stands out from its arm line (plinth and plaster swell), and where wall props start. */
-export const WALL_SURFACE = 0.045;
+export const WALL_SURFACE = 0.06;
 /** Props on one stretch of wall are at least this far apart (world units): about one per two slots at most. */
 export const DECOR_GAP = 1.6;
 /** A door prop stands this far from the door's centre, on the quad-centre side (the lantern and the porch posts are on the other). */
@@ -17,7 +17,7 @@ export const DECOR_MIN_EDGE = 0.8 * QUAD;
 /** Benches only where the sidewalk strip is wide: the road edge is at least this long (the strip is a fixed share of the edge). */
 export const BENCH_MIN_EDGE = 0.95 * QUAD;
 /** Strings: widest street (wall to wall), height of the anchors above the ground, clearance from a lamp, spacing between strings, share of the eligible streets. */
-export const STRING_MAX = 2.4, ANCHOR_H = 0.6, ANCHOR_LAMP_GAP = 0.4, STRING_GAP = 2.6, STRING_SHARE = 0.35;
+export const STRING_MAX = 2.4, ANCHOR_H = 0.6, ANCHOR_LAMP_GAP = 0.4, STRING_GAP = 2.6, STRING_SHARE = 0.6;
 
 /** A wall prop: (x, y) on the wall surface, (nx, ny) the unit direction out into the street (grid space). */
 export interface PlacedDecor { kind: DecorKind; variant: number; x: number; y: number; nx: number; ny: number; seed: number; z?: number }
@@ -83,7 +83,8 @@ export function placeDecor(grid: Grid, occ: Occupancy, nbrs: number[][], buildin
 
   // Strings: street vertex r with exactly two street neighbours in a line and a built wall on each side, in a line across.
   const road = (x: number) => grid.terrain[x] === LAND && occ.isLandRoad(x), built = (x: number) => grid.terrain[x] === LAND && occ.solid(x, 0);
-  const straight = (a: number, r: number) => grid.vertexQuads[a]!.filter((q) => grid.vertexQuads[r]!.includes(q)).every((q) => slots.has(key(q, a, r))) && grid.vertexQuads[a]!.some((q) => grid.vertexQuads[r]!.includes(q));
+  // An anchor needs wall on at least one side of the edge midpoint (a wall that ends there, a short gap, is fine: the string hangs from the end of the wall).
+  const straight = (a: number, r: number) => grid.vertexQuads[a]!.some((q) => grid.vertexQuads[r]!.includes(q) && slots.has(key(q, a, r)));
   const dir = (a: number, b: number): [number, number] => { const dx = P[b * 2]! - P[a * 2]!, dy = P[b * 2 + 1]! - P[a * 2 + 1]!, l = Math.hypot(dx, dy) || 1; return [dx / l, dy / l]; };
   const opposite = (list: number[], r: number): [number, number] | null => {
     let best: [number, number] | null = null, bc = -0.8;

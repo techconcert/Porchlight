@@ -30,15 +30,20 @@ function bench(b: Builder, v: number, lod: number): void {
   } else for (const sx of [-0.16, 0.16]) upright(b, sx, zs, 0, 0.085, rr(0.075, 0.02, 0.008), frame);
 }
 
-/** A box of flowers on the ground, w wide: foliage lumps with blooms on top (lod 0). */
+/** A knee-high painted box on the ground, w wide, with soft foliage mounds on top and blooms spilling over the rim. */
 function planter(b: Builder, w: number, v: number, lod: number): void {
-  const box = paint[v]!, set = blooms[v]!, z = 0.04;
-  alongX(b, -w / 2 + 0.035, w / 2 - 0.035, 0.04, z, rr(0.07, 0.08, 0.022), box);
-  const n = lod ? Math.max(3, Math.round(w / 0.1)) : Math.max(4, Math.round(w / 0.055));
+  const box = [col(0xe8d9bd), paint[1]!, paint[2]!][v]!, set = blooms[v]!, z = 0.045, H = 0.11;
+  alongX(b, -w / 2 + 0.04, w / 2 - 0.04, H / 2, z, rr(0.075, H, 0.03), box);
+  alongX(b, -w / 2 + 0.03, w / 2 - 0.03, H - 0.006, z, rr(0.085, 0.016, 0.007), mulc(box, 1.08)); // rim
+  const n = Math.max(2, Math.round(w / 0.14));
   for (let i = 0; i < n; i++) {
-    const x = -w / 2 + 0.04 + ((w - 0.08) * i) / (n - 1), k = v * 31 + i, jz = (rnd(k, 1) - 0.5) * 0.012, s = 0.026 + 0.008 * rnd(k, 2);
-    ball(b, [x, 0.088 + 0.004 * rnd(k, 3), z + jz], [s * 1.15, s, s * 1.1], leaf[i % 3]!, lod, k);
-    if (!lod && rnd(k, 4) < 0.9) ball(b, [x + (rnd(k, 6) - 0.5) * 0.02, 0.112 + 0.008 * rnd(k, 7), z + jz + 0.008], [0.016, 0.015, 0.016], set[(i + v) % set.length]!, 0, k + 9);
+    const x = -w / 2 + 0.07 + ((w - 0.14) * i) / (n - 1), k = v * 31 + i, s = 0.052 + 0.01 * rnd(k, 2);
+    blob(b, [x, H + 0.012, z], [s, s * 0.72, s * 0.8], (r) => mulc(leaf[(i + (r > 2 ? 1 : 0)) % 3]!, 0.8 + 0.25 * (1 - r / 4)), { rows: lod ? 3 : 5, cols: lod ? 6 : 10 });
+    if (lod) continue;
+    for (let j = 0; j < 3; j++) { // blooms on the mound and one over the front rim
+      const a = rnd(k, j + 5) * 6.28, d = 0.6 * s * rnd(k, j + 9), front = j === 2;
+      ball(b, [x + Math.cos(a) * d, H + 0.012 + s * 0.6 - (front ? 0.02 : 0), z + (front ? 0.035 : Math.sin(a) * d)], [0.017, 0.015, 0.017], set[(i + j) % set.length]!, 0, k + j);
+    }
   }
 }
 
