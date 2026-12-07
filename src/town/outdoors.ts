@@ -6,6 +6,7 @@ import type { Building } from './buildings';
 import { astar } from './graph';
 import type { WalkGraph } from './walks';
 import type { PlacedGarden } from './props';
+import type { PlacedBox } from './boxes';
 import type { Walker } from './walkers';
 
 /**
@@ -21,9 +22,15 @@ export const OUT_SECONDS = [18, 40] as const, OUT_FADE = 0.6, OUT_EVERY = 6;
 const FEET = 0.06;
 export const outHour = (h: number) => OUT_WINDOWS.some(([a, b]) => h >= a && h <= b);
 
+/** Gardening hours (#72), inside the daytime windows: residents with a garden or a window box go out first, twice as often. */
+export const GARDEN_WINDOWS: readonly (readonly [number, number])[] = [[9.5, 11], [18.3, 19.3]];
+export const gardenHour = (h: number) => GARDEN_WINDOWS.some(([a, b]) => h >= a && h <= b);
+/** A resident waters a window box from this far out of its wall surface. */
+const BOX_STAND = 0.14;
+
 export type OutKind = 'water' | 'read' | 'tend';
 /** Where a resident of building `home` may stand: on a terrace deck (z above ground) or beside a garden bed. (dx, dy): unit facing, grid space. `walk`: the spot can be reached on foot from the home's door (a garden of the home on open ground); courtyard plots cannot. */
-export interface OutSpot { home: number; kind: 'terrace' | 'garden'; x: number; y: number; z: number; dx: number; dy: number; walk?: boolean }
+export interface OutSpot { home: number; kind: 'terrace' | 'garden' | 'box'; x: number; y: number; z: number; dx: number; dy: number; walk?: boolean }
 /** A resident outdoors, with the fields the figure renderer reads (a walker standing still). `squash`: 1 upright, below 1 kneeling or sitting. */
 export interface Outing {
   key: number; home: number; kind: OutKind;
@@ -63,8 +70,8 @@ export function gardenRoute(grid: Grid, occ: Occupancy, walks: WalkGraph, home: 
   return null;
 }
 
-/** Terrace decks (a roof vertex that is flat) and garden plots of every home. Pure function of the town. */
-export function buildSpots(grid: Grid, occ: Occupancy, buildings: Building[], gardens: PlacedGarden[], terrace: (v: number) => boolean, nbrs?: number[][]): OutSpot[] {
+/** Terrace decks (a roof vertex that is flat), garden plots and window boxes of every home. Pure function of the town. */
+export function buildSpots(grid: Grid, occ: Occupancy, buildings: Building[], gardens: PlacedGarden[], terrace: (v: number) => boolean, nbrs?: number[][], boxes: PlacedBox[] = []): OutSpot[] {
   const P = grid.positions, out: OutSpot[] = [];
   const homes = new Set(buildings.filter((b) => b.kind === 'home').map((b) => b.id));
   for (const b of buildings) {
@@ -75,11 +82,11 @@ export function buildSpots(grid: Grid, occ: Occupancy, buildings: Building[], ga
       let fx = 0, fy = 0;
       for (let q = 0; q < grid.quadCount; q++) for (let k = 0; k < 4; k++) if (grid.quads[q * 4 + k] === v) for (const n of [grid.quads[q * 4 + (k + 1) % 4]!, grid.quads[q * 4 + (k + 3) % 4]!]) if (occ.floors(n) > occ.floors(v)) { fx += P[v * 2]! - P[n * 2]!; fy += P[v * 2 + 1]! - P[n * 2 + 1]!; }
       const l = Math.hypot(fx, fy);
-      out.push({ home: b.id, kind: 'terrace', x: P[v * 2]!, y: P[v * 2 + 1]!, z: occ.floors(v) * FLOOR_HEIGHT - FEET, dx: l > 1e-6 ? fx / l : 0, dy: l > 1e-6 ? fy / l : 1 });
+      out.push({ home: b.id, kind: 'terrace', x: P[v * 2]!, y: P[v * 2 + 1]!, z: occ.groundY(v) + occ.floors(v) * FLOOR_HEIGHT - FEET, dx: l > 1e-6 ? fx / l : 0, dy: l > 1e-6 ? fy / l : 1 });
     }
   }
   for (const g of gardens) {
-    const spot = { kind: 'garden' as const, x: g.x + g.dx * 0.3, y: g.y + g.dy * 0.3, z: -FEET, dx: -g.dx, dy: -g.dy };
+    const spot = { kind: 'garden' as const, x: g.x + g.dx * 0.3, y: g.y + g.dy * 0.3, z: (g.z ?? 0) - FEET, dx: -g.dx, dy: -g.dy };
     if (homes.has(g.home)) out.push({ ...spot, home: g.home, walk: true });
     // A courtyard plot (no home of its own) is tended by the homes that surround it: the closest one at most, by hash, so one plot is not shared by the whole ring.
     else if (g.home < 0 && nbrs) {
@@ -87,6 +94,8 @@ export function buildSpots(grid: Grid, occ: Occupancy, buildings: Building[], ga
       if (around.length) out.push({ ...spot, home: around[hash(g.v, 91) % around.length]! });
     }
   }
+  // (z - 0.01: the sidewalk is a kerb above the ground, a little under the figure renderer's lift)
+  for (const b of boxes) if (homes.has(b.home)) out.push({ home: b.home, kind: 'box', x: b.x + b.nx * BOX_STAND, y: b.y + b.ny * BOX_STAND, z: (b.z ?? 0) - 0.01, dx: -b.nx, dy: -b.ny, walk: true });
   return out;
 }
 
@@ -130,12 +139,16 @@ export class Outdoors {
       if (o.pts) this.pose(o);
     }
     if ((this.timer -= dt) > 0 || !day) return;
-    this.timer = OUT_EVERY;
+    const gardening = gardenHour(hour);
+    this.timer = gardening ? OUT_EVERY / 2 : OUT_EVERY;
     if (this.outings.length >= MAX_OUT) return;
-    const cands = [...walkers.values()].filter((w) => this.eligible(w, hour)).sort((a, b) => a.key - b.key);
+    let cands = [...walkers.values()].filter((w) => this.eligible(w, hour)).sort((a, b) => a.key - b.key);
     if (!cands.length) return;
-    const n = this.seq++, w = cands[hash(n, 77) % cands.length]!, list = this.spots.get(w.home)!, s = list[hash(w.key, n + 3) % list.length]!;
-    const r = hash(w.key, n + 9), kind: OutKind = s.kind === 'terrace' ? (r % 2 ? 'water' : 'read') : r % 2 ? 'tend' : 'water';
+    const plants = (home: number) => this.spots.get(home)!.filter((s) => s.kind !== 'terrace');
+    const gardeners = gardening ? cands.filter((w) => plants(w.home).length > 0) : [];
+    if (gardeners.length) cands = gardeners;
+    const n = this.seq++, w = cands[hash(n, 77) % cands.length]!, list = gardeners.length ? plants(w.home) : this.spots.get(w.home)!, s = list[hash(w.key, n + 3) % list.length]!;
+    const r = hash(w.key, n + 9), kind: OutKind = s.kind === 'terrace' ? (r % 2 ? 'water' : 'read') : s.kind === 'box' || !(r % 2) ? 'water' : 'tend';
     const stay = OUT_SECONDS[0] + ((r >>> 4) % 1000) / 1000 * (OUT_SECONDS[1] - OUT_SECONDS[0]), pts = s.walk ? this.router?.(s.home, s.x, s.y) ?? undefined : undefined;
     const o: Outing = {
       key: w.key, home: w.home, kind, state: 'walk', look: w.look, x: s.x, y: s.y, z: s.z, dx: s.dx, dy: s.dy, sc: 0, phase: 0, squash: kind === 'water' ? 1 : kind === 'tend' ? 0.7 : 1,

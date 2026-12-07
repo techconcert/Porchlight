@@ -3,6 +3,8 @@ import type { Occupancy } from '../grid/occupancy';
 import { makeGroundAt } from '../grid/terrain';
 import { theme } from '../theme';
 import type { Building } from './buildings';
+import { Growth, placeBoxes, type PlacedBox } from './boxes';
+import type { PlacedDecor } from './decor';
 import { Gathering, routeOf } from './gathering';
 import { gardenRoute } from './outdoors';
 import { findPlazas, marketPlan, type GuestSpot, type Stall } from './plaza';
@@ -20,7 +22,7 @@ const FROM_DOORS = 14;
 export const marketDay = (day: number) => day % MARKET_EVERY === 0;
 export const marketHour = (h: number) => h >= MARKET_HOURS[0] && h < MARKET_HOURS[1];
 
-export interface EventTown { grid: Grid; occ: Occupancy; nbrs: number[][]; buildings: Building[]; walks: WalkGraph; planted: Planted }
+export interface EventTown { grid: Grid; occ: Occupancy; nbrs: number[][]; buildings: Building[]; walks: WalkGraph; planted: Planted; /** Street decor and the map seed, for the window boxes. */ decor?: PlacedDecor[]; seed?: number }
 
 /** The way to a standing place: from the front door of a building nearby over the sidewalks, then one short leg onto the open ground; heights included. */
 export function wayIn(t: EventTown, spot: GuestSpot, pick: number): StrollRoute | null {
@@ -37,13 +39,18 @@ export function wayIn(t: EventTown, spot: GuestSpot, pick: number): StrollRoute 
 }
 
 /**
- * The town's occasions: a day count (from the clock's hour wrapping round), market mornings on squares, and the crowds.
+ * The town's occasions: a day count (from the clock's hour wrapping round), market mornings on squares, the crowds, and the window boxes that grow day by day.
  * `setTown` after every edit, `update` every frame. `force` overrides the calendar (dev handle).
  */
 export class TownEvents {
   day = 0;
   readonly force: { market?: boolean } = {};
   readonly market = new Gathering();
+  /** Window boxes (#72) and how far each has grown. */
+  boxes: (PlacedBox & { stage: number })[] = [];
+  private readonly growth = new Growth();
+  private fresh = false;
+  private checked = -1;
   /** Stalls standing now. */
   stalls: Stall[] = [];
   private town: EventTown | null = null;
@@ -54,7 +61,7 @@ export class TownEvents {
   /** Bumped whenever the standing things change (the renderer re-places them). */
   version = 0;
 
-  clear(): void { this.day = 0; this.last = -1; this.sig = ''; this.open = false; this.town = null; this.stalls = []; this.plan = { stalls: [], spots: [] }; this.market.clear(); this.version++; }
+  clear(): void { this.day = 0; this.last = -1; this.sig = ''; this.open = false; this.town = null; this.stalls = []; this.plan = { stalls: [], spots: [] }; this.market.clear(); this.boxes = []; this.growth.clear(); this.fresh = false; this.checked = -1; this.version++; }
 
   /** All guests of every crowd, for the figure renderer. */
   get guests() { return this.market.guests; }
@@ -66,6 +73,10 @@ export class TownEvents {
       const p = marketPlan(town.grid, town.nbrs, region, town.planted, theme().events.stalls);
       stalls.push(...p.stalls); spots.push(...p.spots);
     }
+    const before = this.boxes;
+    this.boxes = placeBoxes(town.grid, town.occ, town.buildings, town.decor ?? [], town.seed ?? 0, theme().events.boxes).map((b) => ({ ...b, z: G(b.x, b.y), stage: before.find((o) => o.id === b.id)?.stage ?? 0 }));
+    this.fresh = true; // (growth is dated at the next update, which knows the hour)
+    this.version++;
     for (const s of stalls) s.z = G(s.x, s.y);
     for (const s of spots) s.z = G(s.x, s.y) - FEET;
     const sig = JSON.stringify([stalls.map((s) => [s.v, s.z]), spots.length]);
@@ -81,6 +92,12 @@ export class TownEvents {
   update(hour: number, dt: number): void {
     if (this.last >= 0 && hour < this.last - 12) this.day++; // (past midnight)
     this.last = hour;
+    const now = this.day + hour / 24;
+    if (this.fresh || Math.floor(now * 24) !== this.checked) {
+      if (this.fresh) { this.growth.sync(this.boxes, now); this.fresh = false; }
+      this.checked = Math.floor(now * 24);
+      for (const b of this.boxes) { const stage = this.growth.stage(b.id, now); if (stage !== b.stage) { b.stage = stage; this.version++; } }
+    }
     const open = (this.force.market ?? (marketDay(this.day) && marketHour(hour))) && this.plan.stalls.length > 0;
     if (open !== this.open) { this.open = open; this.stalls = open ? this.plan.stalls : []; this.version++; }
     this.market.update(dt, open && (this.force.market === true || hour < MARKET_LAST));

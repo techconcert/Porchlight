@@ -88,9 +88,9 @@ const refreshProps = () => {
   pruneEntries(w.occ, w.names); pruneEntries(w.occ, w.town.signs); // (#74)
   props.set(set);
   eventsView.pave(w.grid, w.occ, set.plazas);
-  events.setTown({ grid: w.grid, occ: w.occ, nbrs, buildings: w.data.buildings, walks: w.data.walks, planted: w.planted });
+  events.setTown({ grid: w.grid, occ: w.occ, nbrs, buildings: w.data.buildings, walks: w.data.walks, planted: w.planted, decor: set.decor, seed: w.treeSeed });
   pools.set({ grid: w.grid, occ: w.occ, nbrs, buildings: w.data.buildings, props: set, occupied: () => w.peds.occupied });
-  w.peds.outdoors.setSpots(buildSpots(w.grid, w.occ, w.data.buildings, set.gardens, (v) => w.town.roofPlan.terrace(v), nbrs));
+  w.peds.outdoors.setSpots(buildSpots(w.grid, w.occ, w.data.buildings, set.gardens, (v) => w.town.roofPlan.terrace(v), nbrs, events.boxes));
   w.peds.waterside = (x, y) => {
     const q = locateQuad(w.grid, x, y);
     return q >= 0 && [0, 1, 2, 3].some((i) => { const v = w.grid.quads[q * 4 + i]!; return [v, ...nbrs[v]!].some((u) => w.grid.terrain[u] !== 0 || w.occ.hasRiver(u)); });

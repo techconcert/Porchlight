@@ -226,3 +226,4 @@ Issue #6: eight official Townscaper store screenshots were studied (outside the 
 
 ## Beach finds (R7 #81)
 - Small things that lie on the sand are drawn about 1.5 times life size with a slow pale ring under them (`theme().finds.glint`), so they can be spotted and tapped without any HUD. Never more than four at once; nothing expires or is scored.
+- Window boxes (R7 #72): under ground-floor home windows on the street, in the wall frame of the street decor; growth is a stage a day (sprouts, leaves, buds, bloom), never wilts, drawn within 20 world units. Gardening hours only change who steps outside first.

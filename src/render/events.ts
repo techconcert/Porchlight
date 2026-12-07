@@ -5,9 +5,12 @@ import { pavePlaza } from '../town/plaza';
 import { theme } from '../theme';
 import { Builder } from '../theme/geo';
 import type { TownEvents } from '../town/events';
+import { BOX_STAGES } from '../town/boxes';
 
 /** Stall detail ring: full within the first, simple to the second, nothing beyond (world units). */
 const STALL_RING = [14, 60] as const, STALL_CAP = 16;
+/** Window boxes: detail rings as for street decor, nothing beyond. */
+const BOX_RING = [9, 20] as const, BOX_CAP = 200;
 /** Height of the paving over the grass, and the joint left round each flag (a share of the way to its middle). */
 const PAVE_Y = 0.012, JOINT = 0.05;
 
@@ -21,6 +24,7 @@ export function createEventsView(scene: Scene) {
   };
   const kit = theme().events;
   const stalls = Array.from({ length: kit.stalls }, (_, v) => [0, 1].map((lod) => { const b = new Builder(); kit.stall(b, v, lod); return mk(b, STALL_CAP, true); }));
+  const boxes = Array.from({ length: BOX_STAGES }, (_, s) => Array.from({ length: kit.boxes }, (_, v) => [0, 1].map((lod) => { const b = new Builder(); kit.windowBox(b, s, v, lod); return mk(b, BOX_CAP, false); })));
   const show = (m: InstancedMesh, n: number) => { m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; };
   // Squares: warm sand-stone flags on a darker bed, one mesh for all of them.
   const paving = new Mesh(new BufferGeometry(), new MeshLambertMaterial({ vertexColors: true }));
@@ -59,6 +63,14 @@ export function createEventsView(scene: Scene) {
       stalls[s.variant]![lod]!.setMatrixAt(n[s.variant]![lod]!++, o.matrix);
     }
     stalls.forEach((ls, v) => ls.forEach((m, l) => show(m, n[v]![l]!)));
+    const bn = boxes.map((vs) => vs.map(() => [0, 0]));
+    for (const p of ev.boxes) {
+      const d = Math.hypot(c.x - p.x, c.y - (p.z ?? 0), c.z + p.y), lod = d < BOX_RING[0] ? 0 : d < BOX_RING[1] ? 1 : 2;
+      if (lod > 1 || bn[p.stage]![p.variant]![lod]! >= BOX_CAP) continue;
+      o.position.set(p.x, p.z ?? 0, -p.y); o.rotation.set(0, Math.atan2(p.nx, -p.ny), 0); o.updateMatrix();
+      boxes[p.stage]![p.variant]![lod]!.setMatrixAt(bn[p.stage]![p.variant]![lod]!++, o.matrix);
+    }
+    boxes.forEach((vs, s) => vs.forEach((ls, v) => ls.forEach((m, l) => show(m, bn[s]![v]![l]!))));
   }
   return { update, pave };
 }

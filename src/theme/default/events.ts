@@ -1,4 +1,4 @@
-// Default theme occasions (R7 #71): market stalls. Built with +z towards the customers, standing on the ground at y = 0.
+// Default theme occasions (R7): market stalls (#71, +z towards the customers, standing at y = 0) and window boxes (#72, wall frame).
 import { Builder, RGB, col, mulc, circleSec, rnd, roundRect, sweep } from '../geo';
 import type { EventKit } from '../types';
 import { alongX, upright, rr, ball, shade } from './decor';
@@ -36,4 +36,30 @@ function stall(b: Builder, v: number, lod: number): void {
   }
 }
 
-export const events: EventKit = { stalls: CANOPY.length, stall };
+/** Paint of the box and its blooms. */
+const BOX: RGB[] = [col(0xe8d9bd), col(0x5b83c7), col(0x6fae92)];
+const BLOOM: RGB[][] = [[col(0xf48fb1), col(0xffffff)], [col(0xffd54f), col(0xff8a65)], [col(0xd24b3c), col(0xb39ddb)]];
+const LEAF: RGB[] = [col(0x62b049), col(0x7cc45a), col(0x93d466)], soil = col(0x6e4a30);
+
+/** A box under a ground-floor window, in the wall frame (wall surface at z = 0): hung just under the sill (0.2), growing over stages 0..3. */
+function windowBox(b: Builder, stage: number, v: number, lod: number): void {
+  const z = -0.004, top = 0.2;
+  alongX(b, -0.165, 0.165, top - 0.032, z, rr(0.062, 0.058, 0.018), BOX[v]!);
+  alongX(b, -0.172, 0.172, top - 0.004, z, rr(0.07, 0.012, 0.005), mulc(BOX[v]!, 1.08));
+  alongX(b, -0.15, 0.15, top + 0.002, z, rr(0.048, 0.008, 0.003), soil);
+  const n = lod ? 4 : 6;
+  for (let i = 0; i < n; i++) {
+    const x = -0.13 + (0.26 * i) / (n - 1), k = v * 17 + i;
+    if (stage === 0) { ball(b, [x, top + 0.012, z], [0.009, 0.014, 0.009], LEAF[2]!, lod, k); continue; }
+    const s = [0, 0.024, 0.034, 0.04][stage]! * (0.85 + 0.3 * rnd(k, 3));
+    ball(b, [x, top + s * 0.55, z + 0.004], [s * 1.1, s * 0.85, s], LEAF[k % 3]!, lod, k);
+    if (stage < 2) continue;
+    const m = stage === 2 ? (i % 2 ? 1 : 0) : lod ? 1 : 3;
+    for (let j = 0; j < m; j++) {
+      const r = stage === 2 ? 0.01 : 0.018, a = rnd(k, j + 7) * 6.28, front = j === 2;
+      ball(b, [x + Math.cos(a) * 0.016, top + s * (front ? 0.3 : 1.2) + 0.006 * j, z + (front ? 0.045 : 0.012 + Math.sin(a) * 0.016)], [r, r * 0.9, r], BLOOM[v]![(i + j) % 2]!, lod, k + j);
+    }
+  }
+}
+
+export const events: EventKit = { stalls: CANOPY.length, stall, boxes: BOX.length, windowBox };

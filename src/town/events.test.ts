@@ -10,6 +10,8 @@ import { MARKET_EVERY, TownEvents, marketDay, type EventTown } from './events';
 import { MAX_GUESTS } from './gathering';
 import { findPlazas, marketPlan, pavePlaza } from './plaza';
 import { inCell, placeProps } from './props';
+import { BOX_STAGES } from './boxes';
+import { GARDEN_WINDOWS, Outdoors, buildSpots, gardenHour, gardenRoute, outHour } from './outdoors';
 
 const grid = buildGrid({ radius: GRID_RADIUS, seed: GRID_SEED, edge: LATTICE_EDGE, relaxIterations: RELAX_ITERATIONS });
 const nbrs = vertexNeighbors(grid);
@@ -105,5 +107,59 @@ describe('stall art', () => {
       expect(b.pos.every(Number.isFinite)).toBe(true);
       expect(b.triangles).toBeLessThanOrEqual(cap);
     }
+  });
+});
+
+describe('window boxes and gardeners (#72)', () => {
+  // A straight street with homes along one side: straight road-facing walls.
+  const street = (() => {
+    const t = town(ring, houses);
+    for (const v of grid.vertexQuads[centre]!.flatMap((q) => [0, 1, 2, 3].map((k) => grid.quads[q * 4 + k]!))) t.occ.addHouse(v);
+    const more = touching(ring).filter((v) => !ring.includes(v) && !square.includes(v));
+    for (const v of more) t.occ.addHouse(v);
+    t.buildings = deriveBuildings(grid, t.occ, nbrs).buildings;
+    t.walks = buildWalkGraph(grid, t.occ, nbrs, t.buildings);
+    return t;
+  })();
+
+  it('boxes go on home walls only, never on a door, and grow a stage a day to full bloom', () => {
+    const e = new TownEvents();
+    e.setTown(street);
+    e.update(10, 0);
+    expect(e.boxes.length).toBeGreaterThan(3);
+    for (const b of e.boxes) {
+      expect(street.buildings.find((x) => x.id === b.home)?.kind).toBe('home');
+      expect(b.stage).toBe(0);
+      for (const h of street.buildings) if (h.door) expect(Math.hypot(h.door.x - b.x, h.door.y - b.y)).toBeGreaterThan(0.04);
+    }
+    const stages = () => new Set(e.boxes.map((b) => b.stage));
+    e.day = 1; e.update(10.1, 0);
+    expect([...stages()]).toEqual([1]);
+    e.day = 5; e.update(10.2, 0);
+    expect([...stages()]).toEqual([BOX_STAGES - 1]);
+    e.setTown(street); e.update(10.3, 0); // an unrelated rebuild forgets nothing
+    expect([...stages()]).toEqual([BOX_STAGES - 1]);
+  });
+
+  it('in gardening hours residents go out to their plants first, walking from their door', () => {
+    const e = new TownEvents();
+    e.setTown(street);
+    const spots = buildSpots(grid, street.occ, street.buildings, [], () => false, nbrs, e.boxes);
+    expect(spots.length).toBe(e.boxes.length);
+    const walked = spots.filter((s) => gardenRoute(grid, street.occ, street.walks, s.home, s.x, s.y));
+    expect(walked.length).toBeGreaterThan(spots.length / 2);
+    const o = new Outdoors(), home = spots[0]!.home, other = 999999;
+    o.setSpots([spots[0]!, { home: other, kind: 'terrace', x: 0, y: 0, z: 1, dx: 0, dy: 1 }]);
+    const res = new Map([[1, { key: 1, home, state: 'rest' as const, place: 'home' as const, look: [0, 0, 0] as [number, number, number] }], [2, { key: 2, home: other, state: 'rest' as const, place: 'home' as const, look: [0, 0, 0] as [number, number, number] }]]);
+    expect(gardenHour(10)).toBe(true);
+    o.update(10, 0.1, res);
+    expect(o.outings.map((x) => [x.home, x.kind])).toEqual([[home, 'water']]);
+    for (const [a, b] of GARDEN_WINDOWS) expect(outHour(a) && outHour(b)).toBe(true);
+  });
+
+  it('box art grows and stays small', () => {
+    const tris = [0, 1, 2, 3].map((s) => { const b = new Builder(); theme().events.windowBox(b, s, 0, 0); expect(b.pos.every(Number.isFinite)).toBe(true); return b.triangles; });
+    expect(tris[3]!).toBeGreaterThan(tris[0]!);
+    expect(tris[3]!).toBeLessThan(2200);
   });
 });

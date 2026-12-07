@@ -142,6 +142,9 @@ export interface EventKit {
   /** How many stall looks. */
   stalls: number;
   stall(b: Builder, variant: number, lod: number): void;
+  /** How many window box looks. A box is built in the street decor's wall frame (wall surface z = 0, +z out), under a ground-floor sill; stage 0 (sprouts) to 3 (full bloom). */
+  boxes: number;
+  windowBox(b: Builder, stage: number, variant: number, lod: number): void;
 }
 
 export type Tool = 'house' | 'road' | 'pier' | 'shop' | 'river' | 'demolish' | 'tree' | 'paint' | 'raise' | 'lower';
