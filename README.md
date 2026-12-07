@@ -1,6 +1,6 @@
 # Porchlight
 
-A small, cozy web town-builder on a hilly island. Click or tap to build, and corner-matching (Wave Function Collapse style) picks the pieces that connect. The town comes alive: homes and shops, cars and pedestrians with daily routines, boats, birds and sea life, with its own soundscape. Built with TypeScript, Three.js and Vite. Desktop browser first, touch-friendly.
+A small, cozy web town-builder on a hilly island. Click or tap to build, and corner-matching (Wave Function Collapse style) picks the pieces that connect. The town comes alive: homes and shops, cars and pedestrians with daily routines, boats, birds and sea life, with weather, seasons and its own soundscape. Built with TypeScript, Three.js and Vite. Desktop browser first, touch-friendly.
 
 ![A town on a postcard, saved from photo mode](docs/qa/r6-79-postcard-soft.png)
 
@@ -13,11 +13,21 @@ A small, cozy web town-builder on a hilly island. Click or tap to build, and cor
 - **A living town**: cars drive on the right, stop and yield at junctions, and park in marked bays or garages. Pedestrians walk the sidewalks, cross at zebra crossings, go to work and come home, and sometimes step out onto terraces and into gardens.
 - **Residents to watch**: little mood bubbles show what people are up to, neighbours wave or stop to chat when they meet, and at dusk some take a stroll with a dog or a lantern. Tap a resident to follow them, with a card showing their name, home, work and what they are doing.
 - **Shops with trades**: each shop becomes a bakery, cafe, grocer, florist, bookshop or fishmonger, depending on what is around it (water, a busy junction, open green) and its neighbours. The trade sets the awning colour, and a level shopfront on a street also gets a hanging sign and a stand of goods by the door.
+- **Names and signs**: name a house, and hovering it shows the name with a line about someone who lives there. Pick a shop's trade yourself, or leave it on Auto.
+- **Market squares**: flat open ground enclosed by roads and buildings, mostly roads, is paved into a square. Some mornings stalls go up there and townsfolk walk in to browse.
+- **Gardeners and window boxes**: window boxes under street-facing home windows grow from sprouts to blooms over a few days, and residents come out to tend gardens and water them.
+- **Festivals**: once the town has grown, some evenings bring floating lanterns on the water, or bunting and lights over a square or shop street, with a crowd.
 - **Porch and street decor**: planters, flower troughs, benches, door pots, chairs, post boxes and bikes appear along level street-facing walls, and some short shop streets are strung with bunting or lights.
+- **Beach finds**: shells, driftwood and bottles wash up to be kept with a tap, and the first heron and whale you see are noted. The collection is saved for each island.
+- **Ferry to the islets**: once a pier reaches the water with a clear way out, a ferry runs from it to a distant islet and back, and cottages and a jetty appear there. The islets are scenery: you cannot build on them.
+- **Memory book**: each in-game week becomes a scrapbook page with a snapshot, who moved in, what was built and newly named houses. The last 12 pages are kept.
+- **Island codes**: share your island as a link or code, and load one someone sent you.
+- **Optional ideas**: at most three small, skippable suggestions each visit, which can be turned off.
 - **Photo mode and postcards**: a tilt-shift view with colour looks, a time-of-day slider and a slow orbit. Save a PNG, plain or framed as a postcard with your caption and the island's name.
-- **Ambient sound**: synthesized wind, sea, rivers, waterfalls, birds, gulls, crickets and street murmur that follow the zoom, the view and the time of day, plus soft chimes as you build.
+- **Ambient sound**: synthesized wind, sea, rivers, waterfalls, birds, gulls, crickets, rain and street murmur that follow the zoom, the view and the time of day, plus soft chimes as you build.
 - **Nature**: tree groves, home and courtyard gardens, birds, ducks and fish. Out at sea there are dolphins, a whale, gulls, boats, distant islands and a lighthouse.
-- **Day and night**: a short daily cycle with a golden dusk and a cool moonlit night.
+- **Day and night**: a short daily cycle with a golden dusk and a cool moonlit night, when lamps, light strings, porches and ground-floor windows throw warm pools of light.
+- **Weather and seasons**: occasional showers with puddles and umbrellas, and morning sea fog. The year turns from summer to autumn, winter (with snow) and spring, and residents dress to match. Both are looks and sound only, and can be set by hand.
 - **Colours**: the Paint tool and colour swatches choose wall colours.
 - **World themes (foundation)**: palette, building kits, props and words come from a theme layer (`src/theme`), so future worlds can swap them. See [docs/specs/themes.md](docs/specs/themes.md).
 
@@ -40,6 +50,8 @@ npm run build        # typecheck, then production build to dist/
 | Right-click or long-press | Remove, whatever the tool |
 | Hover (touch: finger down) | A soft glow previews the change: warm for building, red for Demolish |
 | Colour swatches | Shown above the toolbar for House, Shop and Paint. Paint recolours the building you click |
+| Tag button | At the end of the swatches with Paint selected. While on, tap a house to name it or a shop to pick its sign |
+| Click or tap a beach find | Keep it |
 | Drag | Orbit |
 | Right-drag or two-finger drag | Pan |
 | Scroll or pinch | Zoom |
@@ -47,11 +59,17 @@ npm run build        # typecheck, then production build to dist/
 | G | Toggle the debug overlay (road and sidewalk graphs, parking spots, counts) |
 | Generate | Top right. Tap twice (the first tap arms it) to fill the island; again for a new seed |
 | Reset map | Top right. Tap twice within 3 s to clear the town and roll a new island |
+| Weather button (cloud) | Top right. Weather: Auto, Clear, Rain, Sea fog. Season: Auto, Spring, Summer, Autumn, Winter. Both remembered |
+| Shell button | Top right. The Beach finds collection |
+| Island menu | Top right. Memory book, Share this island, Load an island (tap Load twice), Ideas on or off |
 | Speaker button | Top right. Sound on or off (remembered). Sound starts after your first click or key press |
 | Photo button or P | Photo mode: time pauses. Drag to frame, tap to set the focus, choose a look, orbit, postcard frame and caption, then Save. Esc, P or Done exits |
 
 ## How the living world starts
 Place a few houses beside a road, then at least one shop. A house gets a door only on a wall facing a sidewalk. Residents are given the nearest reachable workplace, walk to it in the morning and home in the evening, and one household in three owns a car. Rivers need bridges to be crossed. Nothing ever blocks building: people and cars re-route around your edits.
+
+## What is saved
+The town is not saved: reloading the page starts again, so use Share this island to keep a copy (island codes have only been checked in Chrome). A code holds the island and what is built on it, including house names and shop signs, but not the time of day or the memory book. Sound, weather, season, the ideas setting, memory book pages and beach finds are remembered in the browser.
 
 ## Project structure
 ```
@@ -59,7 +77,8 @@ src/
   config.ts   every tunable: scale, MAX_FLOORS, day length, budgets
   world.ts    one world per map: grid, occupancy, renderer, graphs, cars, walkers
   main.ts     wiring: scene, tools, input, animation loop
-  theme/      palette, building kit, props, shop trades and text for the current world
+  beach.ts    wires up the beach finds
+  theme/      palette, building kit, props, trades, events, finds, ferry, weather looks and text for the current world
   audio/      ambient soundscape and chimes (WebAudio, no sound files)
   grid/ modules/ render/ town/ input/ ui/ sim/
 e2e/          browser screenshot scripts and the visual audit harness
