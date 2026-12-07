@@ -37,6 +37,9 @@ import { createSkyPanel } from './ui/ambience';
 import { Days, weatherAt } from './town/weather';
 // R7 #81 beach finds
 import { createBeach } from './beach';
+// R7 #82 ferry
+import { createFerry } from './render/ferry';
+import { showNote } from './ui/finds';
 // R7 keepsakes (#74)
 import { createTags } from './ui/tags';
 import { pruneEntries } from './town/names';
@@ -179,6 +182,10 @@ createMenu(topRight, [
 
 // R7 #81 beach finds
 const beachFinds = createBeach({ scene: view.scene, camera: view.camera, dom: view.renderer.domElement, parent: topRight, world: () => w, seaLife, found: () => sound.chime('tree') });
+
+// R7 #82: the ferry to the islets follows the town
+const ferry = createFerry(view.scene, openSea);
+let ferryTown: unknown = null, ferryVersion = -1;
 
 const ray = new Raycaster();
 const ndc = new Vector2();
@@ -377,6 +384,8 @@ view.renderer.setAnimationLoop((now) => {
   props.update(view.camera.position.x, view.camera.position.y, view.camera.position.z);
   props.setNight(light.home);
   beachFinds.update(dtMs / 1000, now / 1000); // (#81)
+  if (ferryTown !== w.town || ferryVersion !== w.town.version) { ferryTown = w.town; ferryVersion = w.town.version; if (ferry.refresh(w.grid, w.occ)) showNote(theme().ferry.note); } // (#82)
+  ferry.update((dtMs / 1000) * clock.speed, now / 1000); // (#82)
   if (w.peds.occupiedChanged) { w.peds.occupiedChanged = false; w.town.setHomeOccupied(w.peds.occupied); pools.touch(); }
   pools.update(light.home, light.shop);
   debug.frame(w.peds, w.traffic);
@@ -395,4 +404,5 @@ if (import.meta.env.DEV) {
   for (const k of ['grid', 'occ', 'town', 'data', 'peds', 'traffic', 'planted', 'wildlife'] as const) Object.defineProperty(handle, k, { get: () => w[k], enumerable: true });
   Object.assign(window, { porchlight: handle });
   Object.assign(handle, { beachFinds }); // (#81)
+  Object.assign(handle, { ferry }); // (#82)
 }

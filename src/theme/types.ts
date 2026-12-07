@@ -5,6 +5,7 @@ import type { stiltTemplate } from '../modules/stilts';
 import type { TradeKit } from './trades';
 import type { AmbienceKit } from './ambience';
 import type { FindKit } from './finds';
+import type { FerryKit } from './ferry';
 import type { KeepsText } from './keeps';
 
 /**
@@ -191,6 +192,8 @@ export interface Theme {
   ambience: AmbienceKit;
   /** Beach finds and rare sightings (R7 #81). */
   finds: FindKit;
+  /** The ferry to the islets (R7 #82). */
+  ferry: FerryKit;
   /** Market stalls and other occasional things (R7). */
   events: EventKit;
   text: ThemeText;

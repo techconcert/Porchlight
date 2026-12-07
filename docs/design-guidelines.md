@@ -230,3 +230,6 @@ Issue #6: eight official Townscaper store screenshots were studied (outside the 
 
 ## Panels and the island menu (R7 #74 #80 #78 #77)
 - A new feature joins the island menu (`ui/menu.ts`) instead of adding a pill to the top row, and its panel is `ui/sheet.ts`: one rounded paper card at a time, 40 px targets, words in `theme().keeps`. Player text is only ever set as text, never as HTML. Anything the game offers unasked is a small dismissible card that never covers the work.
+
+## Ferry and islet village (R7 #82)
+- The ferry is double-ended (it never turns round), cream hull with a blue band, red cabin roof and funnel; it waits for boats ahead. Its islet gets a plank jetty and three cottages in the islet cottage style, merged into the open-sea meshes (no new draw calls).

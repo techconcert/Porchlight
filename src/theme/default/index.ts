@@ -8,6 +8,7 @@ import { decor } from './decor';
 import { tradeKit } from './trades';
 import { ambience } from './ambience';
 import { finds } from './finds';
+import { ferry } from './ferry';
 import { events } from './events';
 import { keeps } from './keeps';
 import { COATS, TREE_SIZES, barrel, bench, car, crate, fence, flowers, fountain, lamp, pathRound, pathStrip, person, pond, tree, vegBed } from './props';
@@ -20,6 +21,7 @@ export const defaultTheme: Theme = {
   trades: tradeKit,
   ambience,
   finds,
+  ferry,
   events,
   text,
   keeps,

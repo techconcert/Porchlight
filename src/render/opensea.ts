@@ -10,6 +10,8 @@ import { beach } from './sea';
 import { DEEP, type Grid } from '../grid/grid';
 import { bedAt } from '../grid/seabed';
 import type { Daylight } from './daylight';
+import { Builder } from '../theme/geo';
+import { jettyOf } from '../town/ferry';
 
 /**
  * The open sea (v3 #39, docs/specs/v3-infinity-island.md 6 and 7): unbuildable scenery beyond the deep-water limit, five draw calls in all.
@@ -249,23 +251,49 @@ function lighthouse(parts: BufferGeometry[], glass: BufferGeometry[], x: number,
 }
 
 /** Trees and bushes of an islet on the grass above the beach, clear of the cottages and the lighthouse. */
-function vegetation(parts: BufferGeometry[], i: Islet, taken: [number, number, number][], rnd: () => number): void {
+function vegetation(parts: BufferGeometry[], i: Islet, taken: [number, number, number][], rnd: () => number, hide: [number, number, number][] = []): void {
   const want = Math.round(3 + i.r * 0.35), placed: [number, number][] = [];
   for (let n = 0; n < 160 && placed.length < want; n++) {
     const t = n * 2.399963 + rnd() * 0.3, rho = 0.12 + Math.sqrt((n + 0.5) / 160) * 0.62, [x, z] = isletPoint(i, t, rho), y = isletY(i, t, rho);
     if (y - SEA_Y < 0.8 || taken.some(([tx, tz, tr]) => Math.hypot(x - tx, z - tz) < tr) || placed.some(([px, pz]) => Math.hypot(x - px, z - pz) < 2.4)) continue;
     placed.push([x, z]);
     const bush = rnd() < 0.3, s = bush ? 0.45 + rnd() * 0.3 : 0.75 + rnd() * 0.55, leaf = LEAVES[Math.floor(rnd() * LEAVES.length)]!, tint = new Color().copy(leaf).multiplyScalar(bush ? 0.88 : 1);
-    parts.push(bake(ball(), (_px, py) => c2.copy(tint).multiplyScalar(0.84 + 0.2 * sstep(y, y + 2.6 * s, py)), tf(x, y + s * 0.55, z, rnd() * TAU, s * 1.05, s * (bush ? 0.8 : 1.25), s * 1.05)));
+    const yaw = rnd() * TAU;
+    if (hide.some(([hx, hz, hr]) => Math.hypot(x - hx, z - hz) < hr)) continue;
+    parts.push(bake(ball(), (_px, py) => c2.copy(tint).multiplyScalar(0.84 + 0.2 * sstep(y, y + 2.6 * s, py)), tf(x, y + s * 0.55, z, yaw, s * 1.05, s * (bush ? 0.8 : 1.25), s * 1.05)));
   }
 }
 
 const COTTAGE_COLOURS: [number, number][] = [[0, 0], [5, 4], [4, 0], [2, 1]]; // [wall family, roof colour]
-interface Built { statics: BufferGeometry; glass: BufferGeometry; lampY: number }
+interface Built { statics: BufferGeometry; glass: BufferGeometry; lampY: number; village: number }
+
+/** Cottages the ferry brings to the islet it serves (R7 #82). */
+const VILLAGE = 3;
+/** The ferry's landing: a jetty facing the island and a few more cottages behind it. Returns the spots they take. */
+function village(parts: BufferGeometry[], glass: BufferGeometry[], i: Islet, taken: [number, number, number][], seed: number): [number, number, number][] {
+  const j = jettyOf(i), len = Math.hypot(j.ex - j.x, j.ez - j.z), b = new Builder(), rnd = mulberry((seed ^ 0x2f6b1a35) | 0);
+  theme().ferry.jetty(b, len, 1.4);
+  const deck = b.geometry(), flatDeck = deck.toNonIndexed();
+  deck.dispose();
+  flatDeck.applyMatrix4(tf(j.x, SEA_Y + 0.42, j.z, Math.atan2(-(j.ez - j.z), j.ex - j.x)));
+  parts.push(flatDeck);
+  const spots: [number, number, number][] = [];
+  // Flat grass near the landing first, then (if the islet is hilly there) anywhere with a footing.
+  for (let tries = 0; tries < 600 && spots.length < VILLAGE; tries++) {
+    const loose = tries > 300, t = j.angle + (rnd() - 0.5) * (loose ? TAU : 2.2), rho = 0.35 + rnd() * 0.4, [x, z] = isletPoint(i, t, rho), y = isletY(i, t, rho);
+    const flat = [[1.4, 0], [-1.4, 0], [0, 1.6], [0, -1.6]].every(([dx, dz]) => Math.abs(isletHeightAt(i, x + dx!, z + dz!) - y) < (loose ? 0.8 : 0.45));
+    if (y - SEA_Y < 0.8 || !flat || [...taken, ...spots].some(([tx, tz, tr]) => Math.hypot(x - tx, z - tz) < Math.min(tr, 3.5) + 1)) continue;
+    const [wf, rf] = COTTAGE_COLOURS[(spots.length + 1) % COTTAGE_COLOURS.length]!;
+    cottage(parts, glass, x, y, z, Math.atan2(j.x - x, j.z - z) - Math.PI / 2, 2.2, 2.9, 1.7, theme().palette.wallFamilies[wf]!.tones[0], theme().palette.roofColours[rf]!.rgb); // (door toward the landing)
+    spots.push([x, z, 3.5]);
+  }
+  return spots;
+}
 
 /** The static merged geometry of a plan (the glass is separate). */
-function buildStatic(plan: Plan): Built {
+function buildStatic(plan: Plan, served: number | null = null): Built {
   const parts: BufferGeometry[] = [], glass: BufferGeometry[] = [], rnd = mulberry((plan.seed ^ 0x51ed270b) | 0);
+  let built = 0;
   plan.islets.forEach((i, k) => {
     parts.push(isletMesh(i));
     const taken: [number, number, number][] = [];
@@ -281,13 +309,15 @@ function buildStatic(plan: Plan): Built {
         break;
       }
     }
-    vegetation(parts, i, taken, rnd);
+    const homes = k === served ? village(parts, glass, i, taken, plan.seed) : [];
+    built += homes.length;
+    vegetation(parts, i, taken, rnd, homes);
   });
   const statics = mergeGeometries(parts, false)!;
   for (const p of parts) p.dispose();
   const gl = glass.length ? mergeGeometries(glass, false)! : new BufferGeometry();
   for (const g of glass) g.dispose();
-  return { statics, glass: gl, lampY: plan.lamp?.y ?? 0 };
+  return { statics, glass: gl, lampY: plan.lamp?.y ?? 0, village: built };
 }
 
 /** Beam: two opposite soft cones along +x and -x from the origin, each three nested cones (a bright core inside wider, fainter ones: a soft edge), bright at the lamp and fading out (alpha per vertex). */
@@ -393,6 +423,10 @@ export interface OpenSea {
   group: Group;
   /** Build everything for a map: islets, lighthouse, boats (disposing the previous set). */
   set(seed: number, grid: Grid, maxDistance: number, quality?: Quality): Plan;
+  /** Give islet k the ferry's jetty and cottages (null: none). Returns how many cottages were built. */
+  serve(k: number | null): number;
+  /** The longer fog of the far scenery, for what sails out there (the ferry). */
+  haze<M extends Material>(m: M): M;
   /** Advance the animation: boats, wakes, beam (seconds). */
   update(t: number): void;
   /** Light the lamp and the windows and dim the foam from the day light. */
@@ -432,7 +466,7 @@ export function createOpenSea(scene: Scene): OpenSea {
   const beamMat = new MeshBasicMaterial({ vertexColors: true, transparent: true, blending: AdditiveBlending, depthWrite: false, side: DoubleSide, fog: false, opacity: 0 });
   const glassDay = new Color(theme().palette.glass), glassNight = new Color(theme().palette.lamp);
   const mats: Material[] = [staticMat, glassMat, boatMat, haloMat, beamMat];
-  let meshes: Mesh[] = [], beam: Mesh | null = null;
+  let meshes: Mesh[] = [], beam: Mesh | null = null, statics: Mesh | null = null, glazing: Mesh | null = null;
   // Boats: the source geometry of each (posed every frame into one buffer), and the halo/wake buffer.
   let boatSrc: { pos: Float32Array; nrm: Float32Array; start: number; count: number }[] = [], boatPos: Float32Array | null = null, boatNrm: Float32Array | null = null, boatGeo: BufferGeometry | null = null;
   let haloGeo: BufferGeometry | null = null, haloFixed = 0;
@@ -445,8 +479,8 @@ export function createOpenSea(scene: Scene): OpenSea {
       near.value = plan.playRadius * 0.6; far.value = plan.playRadius * 3;
       const built = buildStatic(plan);
       const add = (g: BufferGeometry, m: Material, order = 0) => { const o = new Mesh(g, m); o.renderOrder = order; o.frustumCulled = g === built.statics; group.add(o); meshes.push(o); return o; };
-      add(built.statics, staticMat);
-      if (built.glass.getAttribute('position')) add(built.glass, glassMat, 1);
+      statics = add(built.statics, staticMat);
+      glazing = built.glass.getAttribute('position') ? add(built.glass, glassMat, 1) : null;
       // Boats.
       const sources = plan.boats.map(boatGeometry);
       let total = 0;
@@ -491,6 +525,15 @@ export function createOpenSea(scene: Scene): OpenSea {
       api.update(0);
       return plan;
     },
+    serve(k) {
+      if (!api.plan || !statics) return 0;
+      const built = buildStatic(api.plan, k);
+      statics.geometry.dispose();
+      statics.geometry = built.statics;
+      if (glazing) { glazing.geometry.dispose(); glazing.geometry = built.glass; } else built.glass.dispose(); // (every plan has the lantern, so glass there is)
+      return built.village;
+    },
+    haze: (m) => haze(m, near, far),
     update(t) {
       const plan = api.plan;
       if (!plan) return;
@@ -544,7 +587,7 @@ export function createOpenSea(scene: Scene): OpenSea {
   };
   function clear() {
     for (const m of meshes) { group.remove(m); m.geometry.dispose(); }
-    meshes = []; beam = null; boatGeo = null; haloGeo = null; boatPos = null; boatNrm = null; boatSrc = []; api.plan = null;
+    meshes = []; beam = null; statics = null; glazing = null; boatGeo = null; haloGeo = null; boatPos = null; boatNrm = null; boatSrc = []; api.plan = null;
     scene.remove(group);
   }
   return api;
