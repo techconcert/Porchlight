@@ -3,6 +3,14 @@ import type { KeepsText } from '../keeps';
 const svg = (d: string) => `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 
 export const keeps: KeepsText = {
+  book: {
+    item: 'Memory book', title: 'Week {n} on {island}', soFar: 'This week so far', empty: 'The first page fills as you build.', older: 'Older', newer: 'Newer',
+    movedIn: 'Moved in', nobody: 'No new neighbours this week.', more: 'and {n} more', built: 'Built', quiet: 'A quiet week.', named: 'Newly named',
+    counts: {
+      homes: ['{n} house storey', '{n} house storeys'], shops: ['{n} shop storey', '{n} shop storeys'], roads: ['{n} stretch of road', '{n} stretches of road'],
+      rivers: ['{n} stretch of river', '{n} stretches of river'], piers: ['{n} length of pier', '{n} lengths of pier'], trees: ['{n} planted tree', '{n} planted trees'], hills: ['{n} step of new hillside', '{n} steps of new hillside'],
+    },
+  },
   menu: { label: 'Island menu', icon: svg('<path d="M4 7h16M4 12h16M4 17h16"/>'), close: 'Close' },
   share: {
     item: 'Share this island', loadItem: 'Load an island', hint: 'Anyone with this link gets a copy of your island as it is now.',

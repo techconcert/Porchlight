@@ -1,7 +1,15 @@
 // Words for the keepsake features (R7: #74 names and signs, #80 island codes, #78 memory book, #77 ideas). `{...}` are filled in by the UI.
 import type { Act } from '../town/life';
 
+/** What the memory book counts (see town/tally.ts). */
+export type Built = 'homes' | 'shops' | 'roads' | 'rivers' | 'piers' | 'trees' | 'hills';
+
 export interface KeepsText {
+  /** The memory book (#78). `{n}` a number, `{island}` the island's name; each count has one and many. */
+  book: {
+    item: string; title: string; soFar: string; empty: string; older: string; newer: string; movedIn: string; nobody: string; more: string; built: string; quiet: string; named: string;
+    counts: Readonly<Record<Built, readonly [string, string]>>;
+  };
   /** The one top-right menu button of these features. */
   menu: { label: string; icon: string; close: string };
   /** Island codes (#80). */

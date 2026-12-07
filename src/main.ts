@@ -42,6 +42,7 @@ import { createTags } from './ui/tags';
 import { pruneEntries } from './town/names';
 import { createShare } from './ui/share';
 import { createMenu } from './ui/menu';
+import { createBook } from './ui/book';
 
 // The theme is fixed at boot: to use another, call setTheme(...) here, before anything reads it.
 document.title = theme().text.title;
@@ -133,6 +134,7 @@ function resetMap(seed?: number) {
   bubbles.clear();
   stopFollow();
   tags.reset();
+  book.restart(); // (#78)
   beachFinds.reset(); // (#81)
   hovered = -1;
   refreshHover();
@@ -164,7 +166,9 @@ const photo = createPhoto({ view, clock, parent: topRight, seed: () => w.seed })
 
 // R7 #80: island codes, and the island menu
 const share = createShare({ world: () => w, reset: resetMap, loaded: () => { view.setTerrain(); w.town.rebuildAll(); refreshProps(); } });
+const book = createBook({ world: () => w, canvas: view.renderer.domElement }); // (#78)
 createMenu(topRight, [
+  { label: () => theme().keeps.book.item, run: () => book.open() },
   { label: () => theme().keeps.share.item, run: () => share.openShare() },
   { label: () => theme().keeps.share.loadItem, run: () => share.openLoad() },
 ]);
@@ -347,6 +351,7 @@ view.renderer.setAnimationLoop((now) => {
   }
   w.peds.update(clock.hour, (dtMs / 1000) * clock.speed);
   w.traffic.update((dtMs / 1000) * clock.speed);
+  book.update((dtMs / 1000) * clock.speed); // (#78)
   events.update(clock.hour, (dtMs / 1000) * clock.speed);
   eventsView.update(events, view.camera.position);
   figures.draw([...events.guests, ...w.peds.walkers.values()], w.peds.outdoors.outings, w.peds.strolls.walkers);
@@ -370,7 +375,7 @@ view.renderer.setAnimationLoop((now) => {
   if (w.peds.occupiedChanged) { w.peds.occupiedChanged = false; w.town.setHomeOccupied(w.peds.occupied); pools.touch(); }
   pools.update(light.home, light.shop);
   debug.frame(w.peds, w.traffic);
-  if (!photo.render()) view.renderer.render(view.scene, view.camera);
+  if (!photo.render()) { view.renderer.render(view.scene, view.camera); book.afterRender(); } // (#78)
 });
 
 /** Screen position (CSS px) of a vertex at height y; used by the browser verification script. */
@@ -381,7 +386,7 @@ const project = (v: number, y = 0): [number, number] => {
 };
 
 if (import.meta.env.DEV) {
-  const handle = { weather, sky, days, events, eventsView, tags, share, sound, photo, bubbles, follow: { start: startFollow, stop: stopFollow, get key() { return following; }, residentAt }, openSea, seaLife, colours, config, wild, ray, V3: Vector3, figures, carMeshes, props, debug, view, toolbar, renderer: view.renderer, project, pick, resetMap, generate, edit: (v: number, mode: 'add' | 'remove', fn: () => boolean) => w.town.edit(v, mode, fn, performance.now()), clock };
+  const handle = { weather, sky, days, events, eventsView, tags, share, book, sound, photo, bubbles, follow: { start: startFollow, stop: stopFollow, get key() { return following; }, residentAt }, openSea, seaLife, colours, config, wild, ray, V3: Vector3, figures, carMeshes, props, debug, view, toolbar, renderer: view.renderer, project, pick, resetMap, generate, edit: (v: number, mode: 'add' | 'remove', fn: () => boolean) => w.town.edit(v, mode, fn, performance.now()), clock };
   for (const k of ['grid', 'occ', 'town', 'data', 'peds', 'traffic', 'planted', 'wildlife'] as const) Object.defineProperty(handle, k, { get: () => w[k], enumerable: true });
   Object.assign(window, { porchlight: handle });
   Object.assign(handle, { beachFinds }); // (#81)
