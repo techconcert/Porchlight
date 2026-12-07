@@ -21,7 +21,8 @@ export interface TownCtx {
   readonly vertexNeighbors: number[][];
   readonly roofs: Roofs;
   readonly garages: ReadonlyMap<number, number>;
-  readonly doors: ReadonlyMap<number, number>;
+  /** Door edges (packed owner * V + other) per cell: a cell can hold the doors of two buildings. */
+  readonly doors: ReadonlyMap<number, readonly number[]>;
   readonly chimneys: ReadonlyMap<number, number>;
   readonly cupolas: ReadonlyMap<number, number>;
   readonly shopCell: Uint8Array;
@@ -39,6 +40,13 @@ export function armOf(ctx: TownCtx, edge: number | undefined, vid: number[]): nu
   if (edge === undefined) return -1;
   const V = ctx.grid.vertexCount, o = Math.floor(edge / V), n = edge % V;
   return [0, 1, 2, 3].find((i) => { const u = vid[i]!, w = vid[(i + 1) % 4]!; return (u === o && w === n) || (u === n && w === o); }) ?? -1;
+}
+
+/** Canonical arms of `vid` that lie on the grid edges packed as owner * V + other: a mask of arms, and the first one (-1 if none). */
+export function armsOf(ctx: TownCtx, edges: readonly number[] | undefined, vid: number[]): { mask: number; first: number } {
+  let mask = 0, first = -1;
+  for (const e of edges ?? []) { const a = armOf(ctx, e, vid); if (a >= 0) { mask |= 1 << a; if (first < 0) first = a; } }
+  return { mask, first };
 }
 
 /** Bit i set: the wall on arm i faces another building across empty ground within one cell, so it gets no windows (road-facing walls keep them). */
@@ -100,8 +108,8 @@ export function groundSpec(ctx: TownCtx, q: number, pick: Pick, vid: number[], t
       if (ctx.vertexNeighbors[v]!.filter((n) => link(v, n)).length <= 1) { ends |= 1 << k; if (hash(v, 61) % 2) endVar |= 1 << k; }
     });
     // The stair of a stilt house door in this cell: the rail leaves a gap exactly there.
-    const stairs: PierStair[] = [], de = armOf(ctx, ctx.doors.get(q * ctx.slots + 2), vid);
-    if (de >= 0) stairs.push({ arm: de, owner: ctx.occ.stilted(vid[de]!, 0) ? de : (de + 1) % 4 });
+    const stairs: PierStair[] = [];
+    for (const e of ctx.doors.get(q * ctx.slots + 2) ?? []) { const de = armOf(ctx, e, vid); if (de >= 0) stairs.push({ arm: de, owner: ctx.occ.stilted(vid[de]!, 0) ? de : (de + 1) % 4 }); }
     pier = { edges, ends, endVar, seed: hash(q, 5) % 16, lod: tier === 2, stairs };
     pk = `:p${edges}.${ends}.${endVar}.${pier.seed}.${tier === 2 ? 1 : 0}.${stairs.map((s) => s.arm * 4 + s.owner).join(',')}`;
   }
@@ -127,7 +135,7 @@ export function cellSpec(ctx: TownCtx, q: number, slot: number, tier = 0): CellS
   if (slot === 0) {
     ({ key, make } = groundSpec(ctx, q, pick, vid, tier));
   } else {
-    const doorArm = armOf(ctx, ctx.doors.get(cell), vid), stair = doorArm >= 0 && slot > 1, garageArm = armOf(ctx, ctx.garages.get(cell), vid);
+    const { mask: doorMask, first: doorArm } = armsOf(ctx, ctx.doors.get(cell), vid), stair = doorArm >= 0 && slot > 1, garageArm = armOf(ctx, ctx.garages.get(cell), vid);
     let chimney = -1, finial = -1, chimMode = 0, chimSide = 0;
     const cv = ctx.chimneys.get(cell);
     if (cv !== undefined) {
@@ -171,25 +179,25 @@ export function cellSpec(ctx: TownCtx, q: number, slot: number, tier = 0): CellS
     }
     const cv2 = ctx.cupolas.get(cell);
     if (cv2 !== undefined) cupola = vid.indexOf(cv2);
-    if (doorArm >= 0) { const own = pick.canon[doorArm] === 2 ? doorArm : (doorArm + 1) % 4; porch = ctx.roofs.roof(vid[own]!).porch && !((work >> own) & 1) && !stair; }
+    for (let a = 0; a < 4; a++) if ((doorMask >> a) & 1) { const own = pick.canon[a] === 2 ? a : (a + 1) % 4; porch ||= ctx.roofs.roof(vid[own]!).porch && !((work >> own) & 1) && !stair; }
     // Tower walls get a stone band at the top of every second floor, except the top floor: the band is as tall as the wall and would poke through the eave of the roof above it.
     const bands = level % 2 === 1 ? vid.reduce((m, v, k) => m | (pick.canon[k] === 2 && ctx.occ.floors(v) > level + 1 && ctx.roofs.roof(v).kind === 'cone' ? 1 << k : 0), 0) : 0;
     const towerWalls = vid.reduce((m, v, k) => m | (pick.canon[k] === 2 && ctx.roofs.roof(v).kind === 'cone' ? 1 << k : 0), 0);
     if (chimney >= 0 && chimMode === 1) { const pv = ctx.roofs.roof(vid[chimney]!).party; chimSide = pv.includes(vid[(chimney + 1) % 4]!) ? 0 : 1; }
     if (chimney >= 0 && chimMode === 2) chimSide = (gable >> chimney) & 1 ? 0 : 1;
-    const ft = ground ? footingOf(ctx, q, pick, vid, doorArm, garageArm, blind) : null; // (a hillside ground floor: foundation depth and raised openings, render/slope.ts)
-    key = `b${pick.kind}:${variant}:${doorArm}:${garageArm}:${blind}:${chimney}:${ground ? 1 : 0}:${work}:${seed}:${gable}:${terr}:${valley}:${shoulder}:${tower}:${finial}:${bands}:${towerWalls}:${chimMode}:${chimSide}:${rise.join(',')}:${shingle.join('')}:${prof}:${bell}:${half}:${wide}:${cupola}:${dormerP}:${porch ? 1 : 0}:${gw}:${wet}:${stair ? 1 : 0}:${ft ? ft.found + ':' + ft.lifts.map((l) => Math.round(l * 100)).join(',') : ''}:${tier}`;
-    make = () => theme().kit.building(pick.canon, variant, { found: ft?.found, lifts: ft?.lifts, doorArm, garageArm, blind, chimney, ground, work, seed, gable, terr, valley, shoulder, tower, finial, bands, towerWalls, chimMode, chimSide, rise, shingle, lod: tier === 2, mid: tier === 1, prof, bell, half, wide, cupola, dormerP, porch, gw, wet, stair });
+    const ft = ground ? footingOf(ctx, q, pick, vid, doorArm, garageArm, blind, doorMask) : null; // (a hillside ground floor: foundation depth and raised openings, render/slope.ts)
+    key = `b${pick.kind}:${variant}:${doorArm}.${doorMask}:${garageArm}:${blind}:${chimney}:${ground ? 1 : 0}:${work}:${seed}:${gable}:${terr}:${valley}:${shoulder}:${tower}:${finial}:${bands}:${towerWalls}:${chimMode}:${chimSide}:${rise.join(',')}:${shingle.join('')}:${prof}:${bell}:${half}:${wide}:${cupola}:${dormerP}:${porch ? 1 : 0}:${gw}:${wet}:${stair ? 1 : 0}:${ft ? ft.found + ':' + ft.lifts.map((l) => Math.round(l * 100)).join(',') : ''}:${tier}`;
+    make = () => theme().kit.building(pick.canon, variant, { found: ft?.found, lifts: ft?.lifts, doorArm, doorMask, garageArm, blind, chimney, ground, work, seed, gable, terr, valley, shoulder, tower, finial, bands, towerWalls, chimMode, chimSide, rise, shingle, lod: tier === 2, mid: tier === 1, prof, bell, half, wide, cupola, dormerP, porch, gw, wet, stair });
   }
   return { key, make, pick, vid };
 }
 
 /** Foundation and raised openings of the ground floor of quad q on a slope (null on level ground), see `footing`. */
-export function footingOf(ctx: TownCtx, q: number, pick: Pick, vid: number[], doorArm: number, garageArm: number, blind: number): Footing | null {
+export function footingOf(ctx: TownCtx, q: number, pick: Pick, vid: number[], doorArm: number, garageArm: number, blind: number, doorMask = 0): Footing | null {
   const { occ } = ctx, hq = [0, 1, 2, 3].map((c) => occ.groundY(ctx.grid.quads[q * 4 + c]!));
   if (!occ.relief) return null;
   const baseY = occ.groundY(vid.find((v) => occ.solid(v, 0)) ?? vid.find((v) => occ.floors(v) > 0) ?? vid[0]!);
-  return hq.every((h) => h === baseY) ? null : footing(hq, frameOf(pick.perm), baseY, pick.canon, (k) => occ.hasRoad(vid[k]!), doorArm, garageArm, blind);
+  return hq.every((h) => h === baseY) ? null : footing(hq, frameOf(pick.perm), baseY, pick.canon, (k) => occ.hasRoad(vid[k]!), doorArm, garageArm, blind, doorMask);
 }
 
 /** Stilt frame of a cell: the posts and beams under a floor over a gap (#30). Over water the open level 0 of a house in the shallows is such a gap (#35) and its posts run to the seabed. */

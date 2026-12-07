@@ -67,16 +67,12 @@ export function assignTrades(grid: Grid, occ: Occupancy, nbrs: number[][], build
 export interface PlacedTrade { trade: number; kind: 'sign' | 'stand'; variant: number; x: number; y: number; nx: number; ny: number; seed: number; z?: number }
 
 /**
- * One sign and one stand per ground-floor shop with a trade whose door wall is a straight, level, road-facing slot of the street decor (town/decor.ts `wallSlots`); the same slot rules as the wall props.
+ * One sign and one stand per ground-floor shop with a trade whose door wall is a level, road-facing slot of the street decor (town/decor.ts `wallSlots`, here also where the wall ends at a street corner).
  * Every choice is a hash of the shop, so an edit elsewhere changes nothing. `z` is set by `placeProps`.
  */
 export function placeTrades(grid: Grid, occ: Occupancy, buildings: Building[], seed = 0): PlacedTrade[] {
-  const slots = wallSlots(grid, occ), V = grid.vertexCount, out: PlacedTrade[] = [], variants = theme().trades.standVariants;
-  // The renderer draws one door per quad and storey (render/town.ts `doors`: the last building in the list wins), so a shop that lost that race has a window where its door is: no sign or stand there.
-  const drawn = new Map<string, Building>();
-  for (const b of buildings) if (b.door) drawn.set(`${b.door.q}:${b.door.level ?? 0}`, b);
+  const slots = wallSlots(grid, occ, true), V = grid.vertexCount, out: PlacedTrade[] = [], variants = theme().trades.standVariants;
   for (const b of buildings) {
-    if (drawn.get(`${b.door?.q}:${b.door?.level ?? 0}`) !== b) continue;
     if (b.kind !== 'workplace' || b.trade === undefined || b.trade < 0 || b.id >= V || !b.door || (b.door.level ?? 0) !== 0) continue;
     const s = slots.get(key(b.door.q, b.door.v, b.door.n));
     if (!s) continue;

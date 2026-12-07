@@ -74,7 +74,7 @@ export class Town {
   private cupolas = new Map<number, number>();
   /** Per vertex, the roof plan fields that shape its cells; a change (a block grew, an archetype flipped) rebuilds the cells of the vertex. */
   private roofSigs = new Map<number, string>();
-  private doors = new Map<number, number>();
+  private doors = new Map<number, number[]>();
   /** Same for garage doors, only for homes in `garageHomes` (households that own a car). */
   private garages = new Map<number, number>();
   private garageHomes = new Set<number>();
@@ -292,7 +292,7 @@ export class Town {
     }
     const shopCell = new Uint8Array(V * occ.maxFloors);
     for (let l = 0; l < occ.maxFloors; l++) for (let v = 0; v < V; v++) if (occ.solid(v, l) && occ.isShopCell(v, l)) shopCell[l * V + v] = 1;
-    const chimneys = new Map<number, number>(), doors = new Map<number, number>(), cupolas = new Map<number, number>();
+    const chimneys = new Map<number, number>(), doors = new Map<number, number[]>(), cupolas = new Map<number, number>();
     const slots = this.slots;
     for (const bv of blocks.values()) {
       // Chimney (value: vertex * 4 + mode, mode 0 slope, 1 party wall, 2 shoulder, 3 finial of a tower cone): special roofs place their own; otherwise the roof corner with the lowest hash.
@@ -335,9 +335,9 @@ export class Town {
     for (const [v, sg] of sigs) if (this.roofSigs.get(v) !== sg) for (const q of grid.vertexQuads[v]!) this.markDirty(q);
     for (const v of this.roofSigs.keys()) if (!sigs.has(v)) for (const q of grid.vertexQuads[v]!) this.markDirty(q);
     this.roofSigs = sigs;
-    for (const b of buildings) if (b.door) doors.set(b.door.q * this.slots + 1 + (b.door.level ?? 0), b.door.v * V + b.door.n);
-    const diff = (a: Map<number, number>, b: Map<number, number>) => {
-      for (const [key, val] of a) if (b.get(key) !== val) this.markDirty(Math.floor(key / this.slots));
+    for (const b of buildings) if (b.door) { const k = b.door.q * this.slots + 1 + (b.door.level ?? 0); (doors.get(k) ?? doors.set(k, []).get(k)!).push(b.door.v * V + b.door.n); } // (a cell draws every door chosen in it, two buildings can have theirs in one quad)
+    const diff = (a: Map<number, number | number[]>, b: Map<number, number | number[]>) => {
+      for (const [key, val] of a) if (String(b.get(key)) !== String(val)) this.markDirty(Math.floor(key / this.slots));
     };
     diff(chimneys, this.chimneys); diff(this.chimneys, chimneys);
     diff(cupolas, this.cupolas); diff(this.cupolas, cupolas);

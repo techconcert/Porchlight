@@ -115,17 +115,20 @@ describe('trade signs and stands (#70)', () => {
   it('places a sign and a stand for most shops, next to their doors, facing the street', () => {
     const signs = out.filter((p) => p.kind === 'sign'), stands = out.filter((p) => p.kind === 'stand');
     expect(signs.length).toBe(stands.length);
-    expect(signs.length).toBeGreaterThan(shopsOf(bs).length / 3);
+    const withDoor = shopsOf(bs).filter((b) => b.id < grid.vertexCount && b.door && !b.door.level);
+    expect(signs.length).toBeGreaterThanOrEqual(0.8 * withDoor.length); // (every ground shop with a street door, bar a few on a hillside or beside a stoop)
     const kinds = new Set(out.map((p) => p.trade)); expect(kinds.size).toBeGreaterThan(2);
-    const nearest = (x: number, y: number) => { let best = -1, e = 1e9; for (let v = 0; v < grid.vertexCount; v++) { const h = Math.hypot(P[v * 2]! - x, P[v * 2 + 1]! - y); if (h < e) { e = h; best = v; } } return best; };
     for (const p of out) {
       const shop = shopsOf(bs).find((b) => b.door && Math.hypot(b.door.x - p.x, b.door.y - p.y) < 0.6)!;
       expect(shop).toBeDefined();
       expect(shop.trade).toBe(p.trade);
       const d = Math.hypot(shop.door!.x - p.x, shop.door!.y - p.y);
       expect(d).toBeGreaterThan((p.kind === 'sign' ? SIGN_SIDE : STAND_SIDE) - 0.08); expect(d).toBeLessThan((p.kind === 'sign' ? SIGN_SIDE : STAND_SIDE) + 0.08);
-      expect(t.occ.solid(nearest(p.x - p.nx * 0.4, p.y - p.ny * 0.4), 0)).toBe(true);
-      expect(t.occ.isLandRoad(nearest(p.x + p.nx * 0.4, p.y + p.ny * 0.4))).toBe(true);
+      // Out into the street: from the shop's wall vertex towards the road vertex across the door wall, and the door's road vertex is a land road.
+      const dv = shop.door!;
+      expect(t.occ.solid(dv.v, 0)).toBe(true);
+      expect(t.occ.isLandRoad(dv.n)).toBe(true);
+      expect((P[dv.n * 2]! - P[dv.v * 2]!) * p.nx + (P[dv.n * 2 + 1]! - P[dv.v * 2 + 1]!) * p.ny).toBeGreaterThan(0);
     }
   });
 

@@ -30,8 +30,8 @@ export interface Slot { q: number; v: number; n: number; sx: number; sy: number;
 const unit = (h: number, salt: number) => hash(h, salt) / 4294967296;
 export const key = (q: number, v: number, n: number) => `${q}:${v}:${n}`;
 
-/** Every straight road-facing wall slot on level ground. */
-export function wallSlots(grid: Grid, occ: Occupancy): Map<string, Slot> {
+/** Every straight road-facing wall slot on level ground (`corners`: also walls that end at a street corner, for the signs and stands of a shop's door). */
+export function wallSlots(grid: Grid, occ: Occupancy, corners = false): Map<string, Slot> {
   const P = grid.positions, out = new Map<string, Slot>();
   const road = (x: number) => grid.terrain[x] === LAND && occ.isLandRoad(x), built = (x: number) => grid.terrain[x] === LAND && occ.solid(x, 0);
   for (let v = 0; v < grid.vertexCount; v++) {
@@ -40,7 +40,8 @@ export function wallSlots(grid: Grid, occ: Occupancy): Map<string, Slot> {
       const ids = [0, 1, 2, 3].map((k) => grid.quads[q * 4 + k]!), i = ids.indexOf(v), m = ids[(i + 2) % 4]!;
       for (const [n, p] of [[ids[(i + 1) % 4]!, ids[(i + 3) % 4]!], [ids[(i + 3) % 4]!, ids[(i + 1) % 4]!]] as const) {
         // A straight wall: v and p built, n and the corner opposite v are streets; all four on one terrain level (no foundations, no stoops).
-        if (!road(n) || !road(m) || !built(p) || [n, m, p].some((x) => occ.level(x) !== occ.level(v))) continue;
+        // (`corners`: a door wall may also end at a street corner, where the building turns away; never at an inside corner, where a wall across the quad centre juts out and would swallow a sign)
+        if (!road(n) || occ.level(n) !== occ.level(v) || (corners ? built(m) : !road(m) || !built(p) || [m, p].some((x) => occ.level(x) !== occ.level(v)))) continue;
         const cx = ids.reduce((a, u) => a + P[u * 2]!, 0) / 4, cy = ids.reduce((a, u) => a + P[u * 2 + 1]!, 0) / 4;
         const mx = (P[v * 2]! + P[n * 2]!) / 2, my = (P[v * 2 + 1]! + P[n * 2 + 1]!) / 2;
         const tl = Math.hypot(mx - cx, my - cy) || 1, tx = (mx - cx) / tl, ty = (my - cy) / tl;

@@ -28,6 +28,8 @@ export type { Opening } from './walls';
 export interface BuildingOpts {
   /** Canonical arm that holds the door, or -1. */
   doorArm?: number;
+  /** Bit i set: arm i is a door as well (two buildings can have their doors on two arms of one cell). */
+  doorMask?: number;
   /** Canonical arm that holds the garage door, or -1. */
   garageArm?: number;
   /** Bit i set: arm i faces another building closely, so it gets no windows. */
@@ -80,10 +82,10 @@ export interface BuildingOpts {
 /** Building cell: walls where a full corner meets a lesser one, roofs over roof-level corners. */
 export function buildingTemplate(c: States, variant: number, o: BuildingOpts = {}): Template {
   const T = new Tris();
-  const doorArm = o.doorArm ?? -1, garageArm = o.garageArm ?? -1, blind = o.blind ?? 0, chimneyK = o.chimney ?? -1, ground = o.ground ?? false, work = o.work ?? 0;
+  const doorArm = o.doorArm ?? -1, doorMask = o.doorMask ?? 0, garageArm = o.garageArm ?? -1, blind = o.blind ?? 0, chimneyK = o.chimney ?? -1, ground = o.ground ?? false, work = o.work ?? 0;
   const gable = o.gable ?? 0, terr = o.terr ?? 0, seed = o.seed ?? 0, lod = o.lod ?? false;
   const shop = (k: number) => ((work >> k) & 1) === 1;
-  const kind = (i: number): Opening => (doorArm === i ? 'door' : garageArm === i ? 'garage' : (blind >> i) & 1 ? 'blind' : 'window');
+  const kind = (i: number): Opening => (doorArm === i || (doorMask >> i) & 1 ? 'door' : garageArm === i ? 'garage' : (blind >> i) & 1 ? 'blind' : 'window');
   const isWall = (i: number) => { const a = c[i]!, b = c[(i + 1) % 4]!; return (a === 2 && b < 2) || (b === 2 && a < 2); };
   const K = new Kit(T);
   K.mid = !!o.mid;

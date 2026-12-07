@@ -123,7 +123,7 @@ export interface Footing {
  * `st`: canonical corner states (2 = house); `road(k)`: canonical corner k is a road vertex (its sidewalk stands 7 cm over the ground); door and garage arms start at the ground (door
  * and garage are chosen only where the rise is small, see town/buildings.ts), windows rise from the sill with CLEAR to spare; `none`: arms without an opening.
  */
-export function footing(hq: readonly number[], f: Frame, baseY: number, st: readonly number[], road: (k: number) => boolean, door: number, garage: number, none: number): Footing {
+export function footing(hq: readonly number[], f: Frame, baseY: number, st: readonly number[], road: (k: number) => boolean, door: number, garage: number, none: number, doors = 0): Footing {
   const lifts = [0, 0, 0, 0];
   let low = baseY;
   for (let i = 0; i < 4; i++) {
@@ -143,9 +143,9 @@ export function footing(hq: readonly number[], f: Frame, baseY: number, st: read
     for (const x of [0, ...WIN_A, QUAD / 2]) for (const o of ALONG) low = Math.min(low, at(x, o));
     if ((none >> i) & 1) continue;
     let hi = -Infinity;
-    for (const s of i === door ? DOOR_A : i === garage ? GARAGE_A : WIN_A) for (const o of [0, 0.09]) hi = Math.max(hi, at(s, o));
+    for (const s of i === door || (doors >> i) & 1 ? DOOR_A : i === garage ? GARAGE_A : WIN_A) for (const o of [0, 0.09]) hi = Math.max(hi, at(s, o));
     const rise = hi - baseY;
-    if (i === door || i === garage) lifts[i] = rise > 0.004 ? Math.ceil(rise / 0.01) * 0.01 : 0;
+    if (i === door || (doors >> i) & 1 || i === garage) lifts[i] = rise > 0.004 ? Math.ceil(rise / 0.01) * 0.01 : 0;
     else { const need = rise + CLEAR + (road(other) ? WALK_Z : 0); lifts[i] = need > WINDOW_SILL ? Math.ceil(need / 0.02) * 0.02 : 0; }
   }
   // On any slope the stone starts at least one row under the floor line (cut at the ground in `place`): the lowest stone of a course sits a few millimetres above its course, which on a slope
