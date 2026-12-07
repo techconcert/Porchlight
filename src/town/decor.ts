@@ -25,13 +25,13 @@ export interface PlacedDecor { kind: DecorKind; variant: number; x: number; y: n
 export interface PlacedString { ax: number; ay: number; bx: number; by: number; kind: 'bunting' | 'lights'; variant: number; seed: number; z?: number }
 
 /** One arm of a straight ground-floor wall facing a street: quad q, building vertex v, road vertex n. (sx, sy) is the slot centre on the arm line, the same spot a door takes. */
-interface Slot { q: number; v: number; n: number; sx: number; sy: number; /** Unit, from the quad centre towards the edge midpoint. */ tx: number; ty: number; /** Unit, out into the street. */ nx: number; ny: number; edge: number; shop: boolean }
+export interface Slot { q: number; v: number; n: number; sx: number; sy: number; /** Unit, from the quad centre towards the edge midpoint. */ tx: number; ty: number; /** Unit, out into the street. */ nx: number; ny: number; edge: number; shop: boolean }
 
 const unit = (h: number, salt: number) => hash(h, salt) / 4294967296;
-const key = (q: number, v: number, n: number) => `${q}:${v}:${n}`;
+export const key = (q: number, v: number, n: number) => `${q}:${v}:${n}`;
 
 /** Every straight road-facing wall slot on level ground. */
-function wallSlots(grid: Grid, occ: Occupancy): Map<string, Slot> {
+export function wallSlots(grid: Grid, occ: Occupancy): Map<string, Slot> {
   const P = grid.positions, out = new Map<string, Slot>();
   const road = (x: number) => grid.terrain[x] === LAND && occ.isLandRoad(x), built = (x: number) => grid.terrain[x] === LAND && occ.solid(x, 0);
   for (let v = 0; v < grid.vertexCount; v++) {

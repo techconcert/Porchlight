@@ -3,14 +3,15 @@ import type { Grid } from '../grid/grid';
 import { SEA, type Occupancy } from '../grid/occupancy';
 import type { Template } from '../modules/build';
 import { mouthCorner } from '../modules/ground';
-import { stoneFamily } from '../modules/kit';
+import { SLOT, stoneFamily } from '../modules/kit';
 import { pickGround } from '../modules/select';
 import { hash } from '../grid/rng';
 import { LAND, vertexNeighbors } from '../grid/grid';
 import { makeGroundAt } from '../grid/terrain';
 import { deriveBuildings, type Building } from '../town/buildings';
+import { assignTrades } from '../town/trades';
 import { CHIMNEY_GABLE_CHANCE, CHIMNEY_HIP_CHANCE, CHUNK_SIZE, FLOOR_HEIGHT, TIERS, TIER_MODE } from '../config';
-import { theme } from '../theme';
+import { theme, themed } from '../theme';
 import { assignTiers, NearMesh, QATTRS, vertsOf, type QGeo } from './tiers';
 import { assignColours, type BuildingInfo, type Colours } from '../town/palette';
 import { districtOf, shingleOfDistrict } from '../town/district';
@@ -24,6 +25,9 @@ interface Chunk { quads: number[]; lod: Mesh | null; merge?: boolean; /** The fa
 interface Anim { mesh: Mesh; t0: number; dur: number; add: boolean; cells: number[] }
 
 const baked = () => theme().palette.baked;
+
+/** Linear RGB of each trade's awning in the theme. */
+const awnings = themed((t) => t.trades.trades.map((d) => new Color(d.awning).toArray() as [number, number, number]));
 
 const easeOutBack = (t: number) => 1 + 2.70158 * (t - 1) ** 3 + 1.70158 * (t - 1) ** 2;
 
@@ -47,6 +51,9 @@ export class Town {
   private readonly pctx: PlaceCtx;
   /** Colours per building (anchor = lowest vertex id) and a per-vertex signature of them, to rebuild exactly the cells whose colours changed. */
   private colours = new Map<number, Colours>();
+  /** Seed of the shops' trades (the world's map seed, set by createWorld); trade per shop unit id (R6 #70). */
+  tradeSeed = 0;
+  private trades = new Map<number, number>();
   private colourSig = new Int32Array(0);
   private readonly vertexNeighbors: number[][];
   /** Neighbours of each vertex in angular order (used to pick a gable axis). */
@@ -160,7 +167,7 @@ export class Town {
     for (let q = 0; q < grid.quadCount; q++) if ([0, 1, 2, 3].some((k) => grid.terrain[grid.quads[q * 4 + k]!] !== LAND)) this.qDirty.add(q);
     const t = this;
     this.pctx = {
-      grid, occ, slots: this.slots, cache: this.cache, groundAt: this.groundAt, wallColour: (v, l) => this.wallColour(v, l), stoneRgb: (v) => this.stoneRgb(v), roofRgb: (v) => this.roofRgb(v),
+      grid, occ, slots: this.slots, cache: this.cache, groundAt: this.groundAt, wallColour: (v, l) => this.wallColour(v, l), stoneRgb: (v) => this.stoneRgb(v), roofRgb: (v) => this.roofRgb(v), awningRgb: (v) => this.awningRgb(v),
       get unit() { return t.unit; },
     };
     this.ctx = {
@@ -261,6 +268,11 @@ export class Town {
     this.refreshEnds();
     this.roofs_.reset();
     const { buildings, id: comp, unit } = deriveBuildings(grid, occ, this.vertexNeighbors);
+    // Trades (R6 #70): a shop's awning takes its trade's colour, so the cells of a shop whose trade changed are rebuilt.
+    assignTrades(grid, occ, this.vertexNeighbors, buildings, this.tradeSeed);
+    const trades = new Map<number, number>();
+    for (const b of buildings) if (b.kind === 'workplace') { trades.set(b.id, b.trade!); if (this.trades.get(b.id) !== b.trade) for (const v of b.vertices) for (const q of grid.vertexQuads[v]!) this.markDirty(q); }
+    this.trades = trades;
     // Roofs, chimneys and colour stay per connected block of vertices; kind and doors are per unit (see town/buildings.ts).
     const blocks = new Map<number, number[]>();
     for (let v = 0; v < V; v++) if (comp[v]! >= 0) (blocks.get(comp[v]!) ?? blocks.set(comp[v]!, []).get(comp[v]!)!).push(v);
@@ -380,6 +392,12 @@ export class Town {
 
   private stoneRgb(v: number): [number, number, number] {
     return baked().stone[this.stoneFamilyAt(v)]!;
+  }
+
+  /** Awning colour of the shop on the ground cell of vertex v: its trade's, else the palette's. */
+  private awningRgb(v: number): [number, number, number] {
+    const t = this.trades.get(this.unit[v]!);
+    return t === undefined ? theme().palette.baked.slots[SLOT.AWNING]! : awnings()[t] ?? theme().palette.baked.slots[SLOT.AWNING]!;
   }
 
   private roofRgb(v: number): [number, number, number] {

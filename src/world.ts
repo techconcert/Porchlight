@@ -15,6 +15,7 @@ export function createWorld(scene: Scene, seed: number, hour: number, first?: Gr
   const grid = first ?? buildGrid({ radius: GRID_RADIUS, seed, edge: LATTICE_EDGE, relaxIterations: RELAX_ITERATIONS });
   const occ = new Occupancy(grid, MAX_FLOORS, flat ? undefined : makeTerrain(grid, seed));
   const town = new Town(grid, occ, scene);
+  town.tradeSeed = seed;
   town.onHole = setHole ?? null;
   const sea = scene.userData.sea as { setMouth(q: number, mask: number, edges: [number, number][]): void } | undefined; // (the scene's sea, see render/scene.ts: river mouths open channels in it)
   if (sea) town.onMouth = (q, mask, edges) => sea.setMouth(q, mask, edges);

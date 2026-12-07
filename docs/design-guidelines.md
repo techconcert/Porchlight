@@ -210,3 +210,8 @@ Issue #6: eight official Townscaper store screenshots were studied (outside the 
 - Residents' extra life (chats, strolls, outings) is visual only on top of the schedule: it never changes routes, occupancy or traffic, and ends or is removed when the resident or home changes. Evening strollers are home before 23:00; lanterns use an unlit material plus a soft additive halo that fades in with the night.
 - Words (names, activity sentences) come from the theme text (`text.life`), never from code.
 - The follow card matches the clock pill (cream, blurred, soft shadow), 40 px touch targets; Esc, the close button or a click on empty ground stops following.
+
+## Shop trades (R6 #70; spec docs/specs/r6-70.md)
+- A shop's trade comes from the engine's rules (town/trades.ts) and the theme's list (`theme.trades`); colours, names, icons and goods are theme data. The default six: bakery (golden awning), cafe (coffee brown), grocer (green), florist (pink), bookshop (plum), fishmonger (sea blue); the cream stripe stays on every awning.
+- The awning stripes take the trade colour through the `SLOT.AWNINGB + owner` slots; the hanging sign (cream pillow board, timber rim, iron bracket, a soft relief icon in the trade colour) and the stand of goods by the door are instanced street props in the wall frame of the street decor (nothing deeper than 0.09 for a stand, 0.12 for a sign), rounded, with two levels of detail and nothing drawn beyond 14 (stands) and 24 (signs) world units.
+- Signs and stands go only where the door is drawn: a ground-floor shop on a straight, level, road-facing wall whose door the renderer shows (it draws one door per quad and storey).

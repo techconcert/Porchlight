@@ -9,14 +9,14 @@ const paint = [col(0xb87a45), col(0x5b83c7), col(0x6fae92)];
 const leaf = [col(0x62b049), col(0x7cc45a), col(0x93d466)];
 const blooms: RGB[][] = [[col(0xf48fb1), col(0xfce4ec)], [col(0xffd54f), col(0xfff3e0)], [col(0xff8a65), col(0xb39ddb), col(0xfff3e0)]];
 
-const rr = (w: number, h: number, r: number) => roundRect(w, h, r, 1);
-const shade = (c: RGB) => (_t: number, m: number): RGB => (m % 4 === 3 ? mulc(c, 0.85) : c);
+export const rr = (w: number, h: number, r: number) => roundRect(w, h, r, 1);
+export const shade = (c: RGB) => (_t: number, m: number): RGB => (m % 4 === 3 ? mulc(c, 0.85) : c);
 /** A rounded bar along x at height y and depth z. */
-const alongX = (b: Builder, x0: number, x1: number, y: number, z: number, sec: [number, number][], c: RGB) => sweep(b, [[x0, y, z], [x1, y, z]], sec, shade(c), { up: [0, 1, 0], round: 0.3 });
+export const alongX = (b: Builder, x0: number, x1: number, y: number, z: number, sec: [number, number][], c: RGB) => sweep(b, [[x0, y, z], [x1, y, z]], sec, shade(c), { up: [0, 1, 0], round: 0.3 });
 /** A rounded upright from y0 to y1 at (x, z); the section's first axis runs along z, the second along x. */
-const upright = (b: Builder, x: number, z: number, y0: number, y1: number, sec: [number, number][], c: RGB, scale?: (t: number) => number) => sweep(b, [[x, y0, z], [x, y1, z]], sec, shade(c), { up: [1, 0, 0], round: 0.3, scale });
-const rod = (b: Builder, A: V, B: V, r: number, c: RGB) => sweep(b, [A, B], circleSec(r, 5), shade(c), { up: [0, 0, 1], round: 0.3 });
-const ball = (b: Builder, c: V, r: V, col_: RGB, lod: number, k = 0) => blob(b, c, r, (i) => mulc(col_, 0.78 + 0.28 * (1 - i / (lod ? 2 : 3)) + 0.04 * rnd(k, 5)), { rows: lod ? 2 : 3, cols: lod ? 5 : 7 });
+export const upright = (b: Builder, x: number, z: number, y0: number, y1: number, sec: [number, number][], c: RGB, scale?: (t: number) => number) => sweep(b, [[x, y0, z], [x, y1, z]], sec, shade(c), { up: [1, 0, 0], round: 0.3, scale });
+export const rod = (b: Builder, A: V, B: V, r: number, c: RGB) => sweep(b, [A, B], circleSec(r, 5), shade(c), { up: [0, 0, 1], round: 0.3 });
+export const ball = (b: Builder, c: V, r: V, col_: RGB, lod: number, k = 0) => blob(b, c, r, (i) => mulc(col_, 0.78 + 0.28 * (1 - i / (lod ? 2 : 3)) + 0.04 * rnd(k, 5)), { rows: lod ? 2 : 3, cols: lod ? 5 : 7 });
 
 function bench(b: Builder, v: number, lod: number): void {
   const frame = [iron, paint[1]!, paint[2]!][v]!, zs = 0.045;

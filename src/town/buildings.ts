@@ -46,6 +46,8 @@ export interface Building {
   door: Door | null;
   /** The garage door, a different wall from the door (homes only); drawn when the household owns a car. */
   garage: Garage | null;
+  /** Workplaces: the shop's trade, an index into the theme's trades (town/trades.ts `assignTrades`, set by the renderer's town after every edit); -1 or unset until then. */
+  trade?: number;
 }
 
 /**

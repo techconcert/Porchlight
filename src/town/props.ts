@@ -7,6 +7,7 @@ import { theme } from '../theme';
 import type { Building } from './buildings';
 import { dressCourtyard, findCourtyards } from './courtyards';
 import { placeDecor, type PlacedDecor, type PlacedString } from './decor';
+import { placeTrades, type PlacedTrade } from './trades';
 
 /** Share of the remaining free vertices beside a home that get a garden. */
 export const GARDEN_CHANCE = 0.55;
@@ -24,9 +25,9 @@ export interface PlacedPath { x: number; y: number; len: number; yaw: number; z?
 /** A pond or fountain at courtyard vertex v. */
 export interface PlacedFeature { v: number; x: number; y: number; kind: 'pond' | 'fountain'; seed: number; z?: number }
 /** `courtyards`: the enclosed areas (vertex lists) dressed as gardens (issue #23); their trees and gardens are in `trees` and `gardens` too. */
-/** `decor` and `strings`: wall props and strings across streets (town/decor.ts, issue #73). */
-export interface PropSet { trees: PlacedTree[]; gardens: PlacedGarden[]; lamps: PlacedLamp[]; paths: PlacedPath[]; features: PlacedFeature[]; courtyards: number[][]; decor: PlacedDecor[]; strings: PlacedString[] }
-export type { PlacedDecor, PlacedString };
+/** `decor` and `strings`: wall props and strings across streets (town/decor.ts, issue #73). `trades`: the signs and stands of the shops' trades (town/trades.ts, issue #70). */
+export interface PropSet { trees: PlacedTree[]; gardens: PlacedGarden[]; lamps: PlacedLamp[]; paths: PlacedPath[]; features: PlacedFeature[]; courtyards: number[][]; decor: PlacedDecor[]; strings: PlacedString[]; trades: PlacedTrade[] }
+export type { PlacedDecor, PlacedString, PlacedTrade };
 
 const unit = (v: number, salt: number) => hash(v, salt) / 4294967296;
 
@@ -158,7 +159,7 @@ export function prunePlanted(planted: Planted, props: PropSet): void {
  * Lamps stand against house walls that face a sidewalk, away from doors and garages.
  */
 export function placeProps(grid: Grid, occ: Occupancy, nbrs: number[][], buildings: Building[], planted: Planted = new Map(), seed = 0): PropSet {
-  const P = grid.positions, out: PropSet = { trees: [], gardens: [], lamps: [], paths: [], features: [], courtyards: findCourtyards(grid, occ, nbrs), decor: [], strings: [] };
+  const P = grid.positions, out: PropSet = { trees: [], gardens: [], lamps: [], paths: [], features: [], courtyards: findCourtyards(grid, occ, nbrs), decor: [], strings: [], trades: [] };
   const court = new Set(out.courtyards.flat());
   for (const region of out.courtyards) { const d = dressCourtyard(grid, nbrs, region, planted); out.trees.push(...d.trees); out.gardens.push(...d.gardens); out.paths.push(...d.paths); out.features.push(...d.features); }
   const free = (v: number) => isFreeMeadow(grid, occ, nbrs, v) && !court.has(v);
@@ -200,10 +201,11 @@ export function placeProps(grid: Grid, occ: Occupancy, nbrs: number[][], buildin
     out.lamps.push({ x: c.x, y: c.y });
   }
   Object.assign(out, placeDecor(grid, occ, nbrs, buildings, out.lamps, seed));
+  out.trades = placeTrades(grid, occ, buildings, seed);
   // Everything stands on the ground (render/props.ts re-seats the instances after every edit).
   const G = makeGroundAt(grid, occ);
-  for (const list of [out.trees, out.gardens, out.lamps, out.paths, out.features, out.decor] as { x: number; y: number; z?: number }[][]) for (const p of list) p.z = G(p.x, p.y);
-  for (const d of out.decor) d.z! += CURB_H; // (wall props stand on the sidewalk strip, a kerb above the ground)
+  for (const list of [out.trees, out.gardens, out.lamps, out.paths, out.features, out.decor, out.trades] as { x: number; y: number; z?: number }[][]) for (const p of list) p.z = G(p.x, p.y);
+  for (const d of [...out.decor, ...out.trades]) d.z! += CURB_H; // (wall props stand on the sidewalk strip, a kerb above the ground)
   for (const t of out.strings) t.z = G((t.ax + t.bx) / 2, (t.ay + t.by) / 2);
   return out;
 }

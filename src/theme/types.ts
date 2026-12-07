@@ -2,6 +2,7 @@ import type { Builder, RGB, V } from './geo';
 import type { buildingTemplate, groundTemplate } from '../modules/build';
 import type { pierTemplate } from '../modules/pier';
 import type { stiltTemplate } from '../modules/stilts';
+import type { TradeKit } from './trades';
 
 /**
  * A world theme: everything that decides how the town looks and what it is called, on the same engine (grid, module selection, occupancy,
@@ -154,15 +155,6 @@ export interface ThemeText {
     /** Island names are `first` + `last` words picked by the map seed. */
     islandNames: { first: readonly string[]; last: readonly string[] };
   };
-}
-
-export interface Theme {
-  id: string;
-  palette: Palette;
-  kit: Kit;
-  props: PropKit;
-  text: ThemeText;
-}
   /** The follow card (#67): residents' names and the sentences about them. `{n}` is a number of storeys. */
   life: {
     names: readonly string[];
@@ -171,3 +163,14 @@ export interface Theme {
     doing: Readonly<Record<'work-walk' | 'home-walk' | 'work-drive' | 'home-drive' | 'at-work' | 'at-home' | 'water' | 'read' | 'tend' | 'stroll' | 'stroll-home' | 'chat', string>>;
     home: string; work: string; noWork: string; stop: string;
   };
+}
+
+export interface Theme {
+  id: string;
+  palette: Palette;
+  kit: Kit;
+  props: PropKit;
+  /** Shop trades (R6 #70): the list, colours and the sign and stand builders. */
+  trades: TradeKit;
+  text: ThemeText;
+}

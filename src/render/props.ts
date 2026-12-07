@@ -12,6 +12,8 @@ import type { DecorKind } from '../theme/types';
 const TREE_LOD = PROP_RINGS.tree, GARDEN_LOD = PROP_RINGS.garden, GARDEN_FAR = PROP_RINGS.gardenFar, HYST = PROP_RINGS.hyst;
 const KINDS: TreeKind[] = ['round', 'conifer', 'blossom'];
 const DECOR_KINDS: DecorKind[] = ['bench', 'planter', 'trough', 'pot', 'chair', 'mailbox', 'bike'], DECOR_RING = PROP_RINGS.decor, STRING_RING = PROP_RINGS.strings, DECOR_CAP = 200, STRING_CAP = 80;
+/** Shop trades (#70): stands by the door (small: two levels, nothing beyond 14) and hanging signs. */
+const STAND_RING = PROP_RINGS.stand, SIGN_RING = PROP_RINGS.sign, TRADE_CAP = 80;
 const TREE_CAP = 600, GARDEN_CAP = 300, LAMP_CAP = 300, PATH_CAP = 400, FEATURE_CAP = 60;
 /** Courtyard paths, ponds and fountains are tiny: drawn only this close to the camera (world units); courtyard trees and gardens use the usual rings. */
 const COURT_RING = 34;
@@ -103,13 +105,17 @@ export function createProps(scene: Scene) {
   const dk = theme().props.decor;
   const decor = DECOR_KINDS.map((k) => Array.from({ length: dk.variants[k] }, (_, v) => [0, 1].map((lod) => { const b = new Builder(); dk.build(b, k, v, lod); return mk(b.geometry(), DECOR_CAP, false); })));
   const bunting = Array.from({ length: 3 }, (_, v) => [0, 1].map((lod) => { const b = new Builder(); dk.bunting(b, v, lod); return mk(b.geometry(), STRING_CAP, false); }));
+  // Shop trades (#70): signs [trade][lod] and stands [trade][variant][lod]; a mesh with no instance is hidden, so a trade nobody has costs nothing.
+  const tk = theme().trades;
+  const signs = tk.trades.map((_, t) => [0, 1].map((lod) => { const b = new Builder(); tk.sign(b, t, lod); return mk(b.geometry(), TRADE_CAP, false); }));
+  const stands = tk.trades.map((_, t) => Array.from({ length: tk.standVariants }, (_, v) => [0, 1].map((lod) => { const b = new Builder(); tk.stand(b, t, v, lod); return mk(b.geometry(), TRADE_CAP, false); })));
   const bulbs: V[][] = [[], []];
   const lights = [0, 1].map((lod) => { const b = new Builder(), g = new Builder(); bulbs[lod] = dk.lights(b, g, lod); return [mk(b.geometry(), STRING_CAP, false), mk(g.geometry(), STRING_CAP, false, glowMat)]; });
   const stringHalo = new Points(new BufferGeometry(), new PointsMaterial({ map: radial(), color: 0xffb860, size: 0.26, sizeAttenuation: true, transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false, fog: false }));
   stringHalo.frustumCulled = false; group.add(stringHalo);
 
-  let set_: PropSet = { trees: [], gardens: [], lamps: [], paths: [], features: [], courtyards: [], decor: [], strings: [] };
-  let treeLod = new Uint8Array(0), gardenLod = new Uint8Array(0), decorLod = new Uint8Array(0), stringLod = new Uint8Array(0), dirty = true, lastCam: [number, number, number] = [1e9, 0, 0];
+  let set_: PropSet = { trees: [], gardens: [], lamps: [], paths: [], features: [], courtyards: [], decor: [], strings: [], trades: [] };
+  let treeLod = new Uint8Array(0), gardenLod = new Uint8Array(0), decorLod = new Uint8Array(0), tradeLod = new Uint8Array(0), stringLod = new Uint8Array(0), dirty = true, lastCam: [number, number, number] = [1e9, 0, 0];
 
   const place = (m: InstancedMesh, i: number, x: number, y: number, yaw: number, sx: number, sy = sx, z = 0) => {
     o.position.set(x, z, -y); o.rotation.set(0, yaw, 0); o.scale.set(sx, sy, sx); o.updateMatrix(); m.setMatrixAt(i, o.matrix);
@@ -124,7 +130,7 @@ export function createProps(scene: Scene) {
   /** New prop set (after an edit): the detail levels are recomputed on the next `update`. */
   function set(p: PropSet) {
     set_ = p; dirty = true;
-    treeLod = new Uint8Array(p.trees.length).fill(255); gardenLod = new Uint8Array(p.gardens.length).fill(255); decorLod = new Uint8Array(p.decor.length).fill(255); stringLod = new Uint8Array(p.strings.length).fill(255);
+    treeLod = new Uint8Array(p.trees.length).fill(255); gardenLod = new Uint8Array(p.gardens.length).fill(255); decorLod = new Uint8Array(p.decor.length).fill(255); stringLod = new Uint8Array(p.strings.length).fill(255); tradeLod = new Uint8Array(p.trades.length).fill(255);
     const lit = p.strings.filter((t) => t.kind === 'lights').slice(0, STRING_CAP), hp: number[] = [];
     for (const t of lit) for (const c of bulbs[0]!) { const [x, y, z] = stringPoint(t, c); hp.push(x, z, -y); }
     stringHalo.geometry.dispose(); stringHalo.geometry = new BufferGeometry(); stringHalo.geometry.setAttribute('position', new Float32BufferAttribute(hp, 3));
@@ -171,6 +177,19 @@ export function createProps(scene: Scene) {
       if (c < DECOR_CAP) place(decor[ki]![p.variant]![lod]!, c, p.x, p.y, Math.atan2(p.nx, -p.ny) + (p.kind === 'chair' ? ((p.seed % 21) - 10) * 0.025 : 0), 1, 1, p.z);
     });
     decor.forEach((vs, ki) => vs.forEach((ls, v) => ls.forEach((m, l) => { m.count = Math.min(DECOR_CAP, dn[ki]![v]![l]!); m.instanceMatrix.needsUpdate = true; })));
+    // Shop trades: the sign and the stand of each shop, two detail levels and nothing beyond.
+    const sn = tk.trades.map(() => [0, 0]), tn = tk.trades.map(() => Array.from({ length: tk.standVariants }, () => [0, 0]));
+    set_.trades.forEach((p, i) => {
+      const ring = p.kind === 'sign' ? SIGN_RING : STAND_RING, dd = d(p.x, p.y, 0.2 + (p.z ?? 0)), prev = tradeLod[i]!;
+      const lod = dd < ring[0] + (prev === 0 ? HYST : 0) ? 0 : dd < ring[1] + (prev === 1 ? HYST : 0) ? 1 : 2;
+      tradeLod[i] = lod;
+      if (lod > 1) return;
+      const yaw = Math.atan2(p.nx, -p.ny), c = p.kind === 'sign' ? sn[p.trade]![lod]!++ : tn[p.trade]![p.variant]![lod]!++;
+      if (c < TRADE_CAP) place(p.kind === 'sign' ? signs[p.trade]![lod]! : stands[p.trade]![p.variant]![lod]!, c, p.x, p.y, yaw, 1, 1, p.z);
+    });
+    const show = (m: InstancedMesh, n: number) => { m.count = Math.min(TRADE_CAP, n); m.visible = n > 0; m.instanceMatrix.needsUpdate = true; };
+    signs.forEach((ls, t) => ls.forEach((m, l) => show(m, sn[t]![l]!)));
+    stands.forEach((vs, t) => vs.forEach((ls, v) => ls.forEach((m, l) => show(m, tn[t]![v]![l]!))));
     const bn = Array.from({ length: 3 }, () => [0, 0]), ln = [0, 0];
     set_.strings.forEach((t, i) => {
       const mx = (t.ax + t.bx) / 2, my = (t.ay + t.by) / 2, dd = d(mx, my, ANCHOR_H + (t.z ?? 0)), prev = stringLod[i]!;

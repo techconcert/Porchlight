@@ -225,6 +225,8 @@ export const SLOT = {
   STONEB: 41,
   /** River bank easing into the beach (#60): stone-to-sand mix of the dry bank (BANKMIX) and of its wet foot (BANKWET). The mix is carried in the vertex shade as 1 + f (f 0 stone, 1 sand), see `sandMix`; the same goes for MEADOW (green to sand). */
   BANKMIX: 45, BANKWET: 46,
+  /** Shop awning stripes: + owner corner (47..50), the colour is the trade of the shop on that corner (render/town.ts `awningRgb`, R6 #70). */
+  AWNINGB: 47,
 } as const;
 /** The sand mix f (0..1) a vertex of a MEADOW, BANKMIX or BANKWET triangle carries in its baked shade, and the shade that carries it. Linear, so subdividing and refining a template keep it right. */
 export const sandMix = (shade: number): number => Math.min(1, Math.max(0, shade - 1));

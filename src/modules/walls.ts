@@ -309,8 +309,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
   // Shop awning: a timber lean-to over the shopfront or the door.
   if (near && ground && shop && op && kind !== 'garage') {
     const a0 = kind === 'door' ? op.a1 - 0.07 : op.a1 - 0.02, a1 = kind === 'door' ? op.a2 + 0.07 : op.a2 + 0.02;
-    awning(K, Pt, N3, U3, a0, a1, DOOR_H + 0.11, DOOR_H + 0.03, 0.17, swp, ln);
-    if (kind === 'window') sign(K, Pt, N3, U3, LM - 0.09, DOOR_H + 0.045, swp, seed * 17 + arm);
+    awning(K, Pt, N3, U3, a0, a1, DOOR_H + 0.11, DOOR_H + 0.03, 0.17, swp, ln, SLOT.AWNINGB + owner); // (the shop's hanging sign is a street prop of its trade, R6 #70)
   } else if (ground && shop && op && kind !== 'garage' && lod) {
     K.quad(Pt(op.a1, -0.006, DOOR_H + 0.115), Pt(op.a2, -0.006, DOOR_H + 0.115), Pt(op.a2, 0.15, DOOR_H + 0.045), Pt(op.a1, 0.15, DOOR_H + 0.045), SLOT.TIMBER, [nx * 0.35, ny * 0.35, 1], [0.9, 0.9, 1, 1]);
   }
@@ -362,12 +361,12 @@ function edgePost(K: Kit, Pt: PtFn, N3: V3, U3: V3, s: number, z0: number, z1: n
 }
 
 /** striped awning: alternating red and cream stripes on a gently bellied slope, scalloped valance, a rolled top rod and two slim brackets. */
-function awning(K: Kit, Pt: PtFn, N3: V3, U3: V3, a0: number, a1: number, top: number, low: number, out: number, swp: SwpFn, ln: LnFn): void {
+function awning(K: Kit, Pt: PtFn, N3: V3, U3: V3, a0: number, a1: number, top: number, low: number, out: number, swp: SwpFn, ln: LnFn, stripe: number): void {
   const ns = 2 * Math.round((a1 - a0) / 0.085 / 2) + 1, w = (a1 - a0) / ns, rows = 3;
   const zf = (f: number) => top + (low - top) * f + 0.012 * Math.sin(Math.PI * f), dz = (f: number) => (low - top + 0.012 * Math.PI * Math.cos(Math.PI * f)) / out;
   const nf = (f: number): NV => norm([N3[0] * -dz(f), N3[1] * -dz(f), 1]);
   for (let i = 0; i < ns; i++) {
-    const sl = i % 2 ? SLOT.RIB : SLOT.AWNING, xa = a0 + i * w + 0.002, xb = a0 + (i + 1) * w - 0.002, sh = i % 2 ? 1.02 : 1;
+    const sl = i % 2 ? SLOT.RIB : stripe, xa = a0 + i * w + 0.002, xb = a0 + (i + 1) * w - 0.002, sh = i % 2 ? 1.02 : 1;
     for (let j = 0; j < rows; j++) {
       const f0 = j / rows, f1 = (j + 1) / rows, q = (x: number, f: number): V3 => Pt(x, -0.006 + out * f, zf(f));
       K.quad(q(xa, f0), q(xb, f0), q(xb, f1), q(xa, f1), sl, [0, 0, 1], [sh * (0.8 + 0.2 * f0), sh * (0.8 + 0.2 * f0), sh * (0.8 + 0.2 * f1), sh * (0.8 + 0.2 * f1)], [nf(f0), nf(f0), nf(f1), nf(f1)]);
@@ -385,20 +384,6 @@ function awning(K: Kit, Pt: PtFn, N3: V3, U3: V3, a0: number, a1: number, top: n
   void U3;
 }
 const zl0 = (low: number) => low - 0.014;
-
-/** sign: an iron arm out from the wall, and a small board hanging from its tip on a short rod, facing the street (pillow boards on both faces with a red emblem). */
-function sign(K: Kit, Pt: PtFn, N3: V3, U3: V3, s: number, z: number, swp: SwpFn, id: number): void {
-  const oa = 0.13;
-  swp([Pt(s, 0, z), Pt(s, oa * 0.5, z + 0.006), Pt(s, oa, z)], 0.007, SLOT.IRON);
-  swp([Pt(s, 0.02, z - 0.045), Pt(s, oa * 0.5, z + 0.004)], 0.005, SLOT.IRON);
-  swp([Pt(s, oa, z - 0.002), Pt(s, oa, z - 0.03)], 0.004, SLOT.IRON);
-  const c = Pt(s, oa, z - 0.075), neg = (v: V3): V3 => [-v[0], -v[1], -v[2]];
-  for (const f of [1, -1]) {
-    const nrm: V3 = f > 0 ? N3 : neg(N3), at: V3 = [c[0] + nrm[0] * 0.01, c[1] + nrm[1] * 0.01, c[2]];
-    dome(K, at, U3, nrm, 0.062, 0.046, 0.014, id + (f > 0 ? 1 : 2), 1.1, SLOT.TIMBER);
-    dome(K, [at[0] + nrm[0] * 0.012, at[1] + nrm[1] * 0.012, at[2]], U3, nrm, 0.024, 0.024, 0.008, id + 5, 1.1, SLOT.AWNING);
-  }
-}
 
 /** round post: a 12-sided tube with smooth normals, a slight belly and a taper (`r0` at the foot, `r1` at the top); `cap` closes the top with a low dome (stone corner pillow). */
 export function post(K: Kit, cx: number, cy: number, z0: number, z1: number, r0: number, r1: number, slot: number, shade: number, cap: boolean, fine = false): void {

@@ -26,6 +26,8 @@ export interface PlaceCtx {
   wallColour(v: number, level: number): [number, number, number];
   stoneRgb(v: number): [number, number, number];
   roofRgb(v: number): [number, number, number];
+  /** Awning stripe colour of the shop on vertex v (R6 #70). */
+  awningRgb(v: number): [number, number, number];
 }
 
 const baked = () => theme().palette.baked;
@@ -173,7 +175,7 @@ export function place(ctx: PlaceCtx, key: string, make: () => Template, q: numbe
     const lie = (fr !== null || slot === 0) && ny > 0.9 && (s === SLOT.ROAD || s === SLOT.SIDEWALK || s === SLOT.CURB || s === SLOT.LINE || s === SLOT.MEADOW);
     const o = g.split && DETAIL_SLOTS.has(s) ? (g.det ??= newGeo()) : g;
     const lit = s === SLOT.WATER ? WATER_LIT : s === SLOT.MEADOW || s === SLOT.SAND || s === SLOT.BANKMIX || s === SLOT.BANKWET ? GROUND_LIT : s === SLOT.GLASS || s === SLOT.SHOPGLASS ? (s === SLOT.GLASS ? 1 : -1) * (0.1 + 0.9 * ((hash(cell, i >> 1) % 1000) / 1000)) : s === SLOT.LAMP ? 0.04 + 0.1 * ((hash(cell, i >> 1) % 1000) / 1000) : 0;
-    const base = s < 4 ? ctx.wallColour(vid[s]!, level) : s >= SLOT.STONEB && s < SLOT.STONEB + 4 ? ctx.stoneRgb(vid[s - SLOT.STONEB]!) : roof ? ctx.roofRgb(vid[s - 4]!) : skirt ? null : s === SLOT.MEADOW ? null : baked().slots[s]!;
+    const base = s < 4 ? ctx.wallColour(vid[s]!, level) : s >= SLOT.STONEB && s < SLOT.STONEB + 4 ? ctx.stoneRgb(vid[s - SLOT.STONEB]!) : s >= SLOT.AWNINGB && s < SLOT.AWNINGB + 4 ? ctx.awningRgb(vid[s - SLOT.AWNINGB]!) : roof ? ctx.roofRgb(vid[s - 4]!) : skirt ? null : s === SLOT.MEADOW ? null : baked().slots[s]!;
     for (let j = 0; j < 3; j++) {
       // Baked ambient occlusion (warm, not grey): wall bases, the ground beside them; roofs and parts carry their own in `shade`.
       let occl = 0;
