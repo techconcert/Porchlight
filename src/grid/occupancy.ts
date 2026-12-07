@@ -17,6 +17,8 @@ export const PIER_WET = 0.2;
 /** The shore joint stands on the sand or in the water, never up on the grass: its seabed is at least this far under the meadow (the land edge is at about 0). */
 export const JOINT_BED = -0.04;
 
+export interface RawCell { floors: number; road: boolean; river: boolean; pier: boolean; generated: boolean; level: number; shop: number; gap: number }
+
 /**
  * Occupancy lives on grid vertices, not quads. A vertex holds a road or a stack of
  * house floors (grown from the ground; `floors` is the stack height). Storeys in the middle of a stack can be demolished: a gap
@@ -428,6 +430,33 @@ export class Occupancy {
     this.gap_[v]! |= 1 << level;
     this.clearLevel(v, level);
     this.mark(v);
+    return true;
+  }
+
+  /** The stored state of v, for island codes (#80). */
+  raw(v: number): RawCell {
+    return { floors: this.floors_[v]!, road: this.road_[v] === 1, river: this.river_[v] === 1, pier: this.pier_[v] === 1, generated: this.generated_[v] === 1, level: this.level_[v]!, shop: this.shop_[v]!, gap: this.gap_[v]! };
+  }
+  /** Write the state of v with no rules applied (loading an island code): check `sound()` once every vertex is written. */
+  setRaw(v: number, c: RawCell): void {
+    this.raised_ += +(c.level > 1) - +(this.level_[v]! > 1);
+    this.floors_[v] = c.floors; this.road_[v] = +c.road; this.river_[v] = +c.river; this.pier_[v] = +c.pier; this.generated_[v] = +c.generated; this.level_[v] = c.level; this.shop_[v] = c.shop; this.gap_[v] = c.gap;
+  }
+  /** Does everything stored satisfy the building rules? For state that did not come through the edit methods. */
+  sound(): boolean {
+    for (let v = 0; v < this.grid.vertexCount; v++) {
+      const n = this.floors_[v]!, road = this.road_[v] === 1, river = this.river_[v] === 1, pier = this.pier_[v] === 1, land = this.grid.terrain[v] === LAND;
+      const level = this.level_[v]!, built = n > 0 || road || river || pier;
+      if (n > this.maxFloors || level < 1 || level > MAX_LEVEL || (level > 1 && this.pinned(v))) return false;
+      if (built && !this.buildable(v) && !this.shallow(v)) return false;
+      const gap = this.gap_[v]!, solid = n ? ((1 << n) - 1) & ~gap : 0;
+      if ((gap & ~(n ? (1 << (n - 1)) - 1 : 0)) !== 0 || (this.shop_[v]! & ~solid) !== 0) return false;
+      if (n > 0 && (road || river || pier || (!land && (n < 2 || (gap & 1) === 0 || this.riverNear(v))))) return false;
+      if (pier && (road || river || !this.shoreSite(v) || this.riverNear(v))) return false;
+      if (river && !this.riverSite(v)) return false;
+      if (road && !land && (this.grid.bed[v]! < SEA_Y - ROAD_DEPTH || !this.shoreSite(v) || this.riverNear(v))) return false;
+      if (!this.levelsOk(v)) return false;
+    }
     return true;
   }
 

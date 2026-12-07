@@ -3,6 +3,12 @@ import type { KeepsText } from '../keeps';
 const svg = (d: string) => `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 
 export const keeps: KeepsText = {
+  menu: { label: 'Island menu', icon: svg('<path d="M4 7h16M4 12h16M4 17h16"/>'), close: 'Close' },
+  share: {
+    item: 'Share this island', loadItem: 'Load an island', hint: 'Anyone with this link gets a copy of your island as it is now.',
+    copyLink: 'Copy link', copyCode: 'Copy code', copied: 'Copied', making: 'Packing the island...',
+    paste: 'Paste a link or code', load: 'Load island', loadHint: 'This replaces the town you have now.', bad: 'That code does not open an island.',
+  },
   tags: {
     button: { hint: 'Names and signs: tap a house to name it, a shop to pick its sign', icon: svg('<path d="M4 4h7l9 9-7 7-9-9z"/><circle cx="8.5" cy="8.5" r="1.4"/>') },
     title: 'Names and signs', sign: 'Shop sign', auto: 'Auto', name: 'House name', placeholder: 'e.g. Honeysuckle', save: 'Save', nothing: 'Tap a house or a shop',

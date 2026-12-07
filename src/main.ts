@@ -34,6 +34,8 @@ import { createSoundscape } from './audio/soundscape';
 // R7 keepsakes (#74)
 import { createTags } from './ui/tags';
 import { pruneEntries } from './town/names';
+import { createShare } from './ui/share';
+import { createMenu } from './ui/menu';
 
 // The theme is fixed at boot: to use another, call setTheme(...) here, before anything reads it.
 document.title = theme().text.title;
@@ -145,6 +147,13 @@ createGenerateButton(topRight, () => generate());
 createResetButton(topRight, resetMap);
 const sound = createSoundscape({ parent: topRight, camera: view.camera, target: view.controls.target, world: () => w, hour: () => clock.hour });
 const photo = createPhoto({ view, clock, parent: topRight, seed: () => w.seed });
+
+// R7 #80: island codes, and the island menu
+const share = createShare({ world: () => w, reset: resetMap, loaded: () => { view.setTerrain(); w.town.rebuildAll(); refreshProps(); } });
+createMenu(topRight, [
+  { label: () => theme().keeps.share.item, run: () => share.openShare() },
+  { label: () => theme().keeps.share.loadItem, run: () => share.openLoad() },
+]);
 
 const ray = new Raycaster();
 const ndc = new Vector2();
@@ -350,7 +359,7 @@ const project = (v: number, y = 0): [number, number] => {
 };
 
 if (import.meta.env.DEV) {
-  const handle = { events, eventsView, tags, sound, photo, bubbles, follow: { start: startFollow, stop: stopFollow, get key() { return following; }, residentAt }, openSea, seaLife, colours, config, wild, ray, V3: Vector3, figures, carMeshes, props, debug, view, toolbar, renderer: view.renderer, project, pick, resetMap, generate, edit: (v: number, mode: 'add' | 'remove', fn: () => boolean) => w.town.edit(v, mode, fn, performance.now()), clock };
+  const handle = { events, eventsView, tags, share, sound, photo, bubbles, follow: { start: startFollow, stop: stopFollow, get key() { return following; }, residentAt }, openSea, seaLife, colours, config, wild, ray, V3: Vector3, figures, carMeshes, props, debug, view, toolbar, renderer: view.renderer, project, pick, resetMap, generate, edit: (v: number, mode: 'add' | 'remove', fn: () => boolean) => w.town.edit(v, mode, fn, performance.now()), clock };
   for (const k of ['grid', 'occ', 'town', 'data', 'peds', 'traffic', 'planted', 'wildlife'] as const) Object.defineProperty(handle, k, { get: () => w[k], enumerable: true });
   Object.assign(window, { porchlight: handle });
 }

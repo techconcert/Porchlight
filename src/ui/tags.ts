@@ -64,7 +64,7 @@ export function createTags({ colours, world, hour, changed }: Options) {
     const shop = at(v, 'workplace')[0], home = at(v, 'home')[0];
     if (!shop && !home) return;
     hide();
-    const body = openSheet(t.title, theme().text.photo.done);
+    const body = openSheet(t.title, theme().keeps.menu.close);
     if (shop) {
       const row = el('div', { className: 'row' });
       const chosen = () => world().town.signs.get(entryOf(shop, world().town.signs)) ?? -1;
