@@ -50,6 +50,8 @@ export class BeachFinds {
   private t = 0;
   private spots: BeachSpot[];
   private herons: BeachSpot[];
+  /** The heron's spots that are free now, worked out once per edit (`prune`), not every frame of a visit. */
+  private free: BeachSpot[] | null = null;
 
   constructor(private grid: Grid, private occ: Occupancy, seed: number) {
     this.rng = makeRng(seed * 31 + 81);
@@ -79,6 +81,7 @@ export class BeachFinds {
 
   /** After an edit: whatever was built over is gone. */
   prune(): void {
+    this.free = null;
     const n = this.items.length;
     this.items = this.items.filter((i) => sandFree(this.grid, this.occ, i.x, i.y));
     if (n !== this.items.length) this.version++;
@@ -96,7 +99,7 @@ export class BeachFinds {
   heron(): BeachSpot | null {
     const since = this.t - HERON_FIRST;
     if (since < 0 || since % HERON_EVERY > HERON_STAY) return null;
-    const free = this.herons.filter((p) => sandFree(this.grid, this.occ, p.x, p.y));
+    const free = (this.free ??= this.herons.filter((p) => sandFree(this.grid, this.occ, p.x, p.y)));
     return free.length ? free[(Math.floor(since / HERON_EVERY) * 67 + 29) % free.length]! : null;
   }
 }

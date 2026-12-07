@@ -97,15 +97,16 @@ transformed.y += abs(sw) * 0.012;`);
   const handle = { count: 0, lanterns: [] as number[] };
   const hand = new Vector3(0.078, 0.052, 0.085);
   /** Draw the walking walkers (first MAX_VISIBLE_WALKERS) and the residents outdoors. Grid (x, y) -> world (x, z, -y). */
-  function draw(walkers: Iterable<Figure>, outdoors: readonly Outing[] = [], strolls: readonly Stroller[] = []): number {
+  const keep = new Vector3(), at = new Vector3();
+  function draw(walkers: Iterable<Figure>, outdoors: readonly Outing[] = [], strolls: readonly Stroller[] = [], guests: readonly Figure[] = []): number {
     const n = [0, 0, 0].map(() => [0, 0, 0]), cp = camera.position;
     nWorn = 0;
     let total = 0, nCan = 0, nBook = 0, nDog = 0, nLamp = 0;
     handle.lanterns.length = 0;
     const put = (m: InstancedMesh, i: number) => m.setMatrixAt(i, o.matrix);
-    for (const w of [...walkers, ...outdoors, ...strolls] as Figure[]) {
+    for (const list of [guests, walkers, outdoors, strolls] as Iterable<Figure>[]) for (const w of list) { // (read in place: no copy of the crowd each frame)
       if (w.state === 'rest' || w.state === 'drive') continue;
-      if (total === N) break;
+      if (total === N) break; // (full: the later lists stop at their first figure too)
       const v = (w.look[1] + w.look[2]) % 3, lod = lodOf(Math.hypot(cp.x - w.x, cp.y - 0.15, cp.z + w.y), RINGS_P), m = meshes[v]![lod]!, i = n[v]![lod]!++;
       o.position.set(w.x, 0.07 + w.z, -w.y); o.rotation.set(0, Math.atan2(w.dx, -w.dy), 0); const sc = Math.max(0.001, w.sc); o.scale.set(sc, sc * (w.squash ?? 1), sc); o.updateMatrix();
       m.setMatrixAt(i, o.matrix);
@@ -113,14 +114,14 @@ transformed.y += abs(sw) * 0.012;`);
       if (kind === 'water') put(can, nCan++); else if (kind === 'read') put(book, nBook++);
       const mate = (w as Stroller).companion;
       if (mate === 'dog') put(dog, nDog++);
-      else if (mate === 'lantern') { lamp.setMatrixAt(nLamp++, o.matrix); const p = hand.clone().applyMatrix4(o.matrix); handle.lanterns.push(p.x, p.y, p.z); }
+      else if (mate === 'lantern') { lamp.setMatrixAt(nLamp++, o.matrix); const p = at.copy(hand).applyMatrix4(o.matrix); handle.lanterns.push(p.x, p.y, p.z); }
       if (wear && lod < 2 && !(wear === 'sunhat' && w.look[2] % 2)) { // (half of them in summer; the child's head sits lower)
-        const m2 = worn[wear], keep = o.scale.clone(); if (v === 1) o.scale.multiplyScalar(0.77); o.updateMatrix();
+        const m2 = worn[wear]; keep.copy(o.scale); if (v === 1) o.scale.multiplyScalar(0.77); o.updateMatrix();
         m2.setColorAt(nWorn, wearShade[(w.look[1] + w.look[0] * 3) % wearShade.length]!); m2.setMatrixAt(nWorn++, o.matrix);
         o.scale.copy(keep); o.updateMatrix();
       }
       if (open > 0.05) {
-        const keep = o.scale.clone(); o.scale.set(sc * open, sc, sc * open); if (v === 1) o.scale.multiplyScalar(0.8); o.updateMatrix();
+        keep.copy(o.scale); o.scale.set(sc * open, sc, sc * open); if (v === 1) o.scale.multiplyScalar(0.8); o.updateMatrix();
         umbrella.setColorAt(total, shade[(w.look[0] + w.look[1]) % shade.length]!); umbrella.setMatrixAt(total, o.matrix);
         o.scale.copy(keep); o.updateMatrix();
       }

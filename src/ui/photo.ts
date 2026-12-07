@@ -119,6 +119,7 @@ export function createPhoto({ view, clock, parent, seed }: Options) {
     if (!active) return;
     active = false;
     document.body.classList.remove('photo');
+    pass?.release();
     view.controls.autoRotate = false;
     clock.speed = savedSpeed; clock.hour = savedHour;
     ring.style.opacity = '0';

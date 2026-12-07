@@ -7,7 +7,12 @@ import type { Planted } from './props';
 export const PLAZA_MIN = 2, PLAZA_MAX = 12, PLAZA_ROADS = 0.6;
 
 /** The vertices sharing a quad with v (edge neighbours and diagonals): a square is closed only if its road ring has no gap at a corner either. */
-const around = (grid: Grid, v: number) => [...new Set(grid.vertexQuads[v]!.flatMap((q) => [0, 1, 2, 3].map((k) => grid.quads[q * 4 + k]!)))].filter((u) => u !== v);
+const cache = new WeakMap<Grid, number[][]>(); // (the grid never changes: worked out once per vertex, not on every edit)
+const around = (grid: Grid, v: number) => {
+  let all = cache.get(grid);
+  if (!all) cache.set(grid, (all = []));
+  return (all[v] ??= [...new Set(grid.vertexQuads[v]!.flatMap((q) => [0, 1, 2, 3].map((k) => grid.quads[q * 4 + k]!)))].filter((u) => u !== v));
+};
 
 /**
  * Squares (#71): empty meadow enclosed by roads (and buildings), on one terrain level with its ring. Largest first (then lowest vertex), each a sorted vertex list.

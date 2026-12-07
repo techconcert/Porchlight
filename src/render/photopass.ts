@@ -106,5 +106,8 @@ export class PhotoPass {
     return this.buf[0]!;
   }
 
-  dispose(): void { this.rt?.dispose(); this.rt = null; this.probeRt.dispose(); this.quad.dispose(); this.probe.dispose(); }
+  /** Free the offscreen picture (full screen, multisampled: the large part); the next `render` makes it again. */
+  release(): void { this.rt?.dispose(); this.rt = null; }
+
+  dispose(): void { this.release(); this.probeRt.dispose(); this.quad.dispose(); this.probe.dispose(); }
 }

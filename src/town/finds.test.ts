@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Scene } from 'three';
-import { vertexNeighbors } from '../grid/grid';
+import { locateVertex, vertexNeighbors } from '../grid/grid';
 import { WATERLINE } from '../grid/seabed';
 import { createWorld } from '../world';
 import { generateTown } from './generate';
@@ -39,6 +39,18 @@ describe('beach finds (#81)', { timeout: 60_000 }, () => {
     expect(f.heron()).not.toBeNull();
     f.update(HERON_STAY);
     expect(f.heron()).toBeNull();
+  });
+
+  it('moves the heron when its sand is built on, once the town says so', () => {
+    const f = new BeachFinds(w.grid, w.occ, 1);
+    f.update(HERON_FIRST + 1);
+    const at = f.heron()!, v = locateVertex(w.grid, at.x, at.y);
+    expect(w.occ.addHouse(v, false) || w.occ.addRoad(v) || w.occ.addPier(v)).toBe(true);
+    f.prune();
+    const next = f.heron()!;
+    expect(next).not.toBe(at);
+    expect(sandFree(w.grid, w.occ, next.x, next.y)).toBe(true);
+    w.occ.removeTop(v);
   });
 
   it('saves the collection per island and survives a broken entry', () => {
