@@ -36,6 +36,8 @@ const reversed = (r: StrollRoute): StrollRoute => {
 export class Gathering {
   readonly guests: Guest[] = [];
   readonly events: { key: number; icon: Mood; dur: number }[] = [];
+  /** `base`: keys run down from -1 - base, so two crowds never share one. */
+  constructor(private readonly base = 0) {}
   /** Guests carry lanterns (the lantern festival). */
   lanterns = false;
   private spots: GuestSpot[] = [];
@@ -76,7 +78,7 @@ export class Gathering {
 
   private arrive(i: number): Guest {
     const n = this.seq++, h = hash(n, 143), s = this.spots[i]!;
-    const g: Guest = { key: -1 - n, spot: i, mode: 'in', state: 'walk', look: [h % 97, (h >>> 8) % 97, (h >>> 16) % 97], companion: this.lanterns && !s.stay && h % 3 !== 0 ? 'lantern' : undefined, x: s.x, y: s.y, z: s.z, dx: s.dx, dy: s.dy, sc: 0, phase: 0, route: s.stay ? null : this.way(i), s: 0, wait: 0, n };
+    const g: Guest = { key: -1 - this.base - n, spot: i, mode: 'in', state: 'walk', look: [h % 97, (h >>> 8) % 97, (h >>> 16) % 97], companion: this.lanterns && !s.stay && h % 3 !== 0 ? 'lantern' : undefined, x: s.x, y: s.y, z: s.z, dx: s.dx, dy: s.dy, sc: 0, phase: 0, route: s.stay ? null : this.way(i), s: 0, wait: 0, n };
     if (g.route) Object.assign(g, along(g.route, 0));
     else this.stand(g);
     this.guests.push(g);

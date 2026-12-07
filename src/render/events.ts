@@ -1,4 +1,6 @@
-import { BufferGeometry, Color, Float32BufferAttribute, InstancedMesh, Mesh, MeshLambertMaterial, Object3D, type Scene, type Vector3 } from 'three';
+import { AdditiveBlending, BufferGeometry, CanvasTexture, Color, Float32BufferAttribute, InstancedMesh, Mesh, MeshBasicMaterial, MeshLambertMaterial, Object3D, Points, PointsMaterial, type Scene, type Vector3 } from 'three';
+import type { V } from '../theme/geo';
+import { POLE_H } from '../town/festival';
 import type { Grid } from '../grid/grid';
 import type { Occupancy } from '../grid/occupancy';
 import { pavePlaza } from '../town/plaza';
@@ -11,14 +13,17 @@ import { BOX_STAGES } from '../town/boxes';
 const STALL_RING = [14, 60] as const, STALL_CAP = 16;
 /** Window boxes: detail rings as for street decor, nothing beyond. */
 const BOX_RING = [9, 20] as const, BOX_CAP = 200;
+/** Festival things: caps (they exist only during a festival). */
+const LANTERN_CAP = 40, STRING_CAP = 40, POLE_CAP = 12;
 /** Height of the paving over the grass, and the joint left round each flag (a share of the way to its middle). */
 const PAVE_Y = 0.012, JOINT = 0.05;
 
 /** The standing things of the town's occasions, instanced; a mesh with no instance is hidden (no draw call). Grid (x, y) -> world (x, z, -y). */
 export function createEventsView(scene: Scene) {
   const mat = new MeshLambertMaterial({ vertexColors: true }), o = new Object3D();
-  const mk = (b: Builder, cap: number, cast: boolean) => {
-    const m = new InstancedMesh(b.geometry(), mat, cap);
+  const glowMat = new MeshBasicMaterial({ vertexColors: true });
+  const mk = (b: Builder, cap: number, cast: boolean, material: MeshLambertMaterial | MeshBasicMaterial = mat) => {
+    const m = new InstancedMesh(b.geometry(), material, cap);
     m.castShadow = cast; m.receiveShadow = true; m.frustumCulled = false; m.count = 0; m.visible = false; scene.add(m);
     return m;
   };
@@ -49,10 +54,69 @@ export function createEventsView(scene: Scene) {
     paving.geometry.setAttribute('color', new Float32BufferAttribute(col, 3));
     paving.visible = pos.length > 0;
   }
+  // Festivals (#86): floating lanterns (they bob), poles, bunting and light strings (the street decor's), and soft halos.
+  const dk = theme().props.decor;
+  const lanterns = Array.from({ length: kit.lanterns }, (_, v) => { const b = new Builder(), g = new Builder(); kit.floatLantern(b, g, v); return [mk(b, LANTERN_CAP, false), mk(g, LANTERN_CAP, false, glowMat)] as const; });
+  const poleB = new Builder(); kit.pole(poleB, POLE_H);
+  const poles = mk(poleB, POLE_CAP, true);
+  const bunting = Array.from({ length: 3 }, (_, v) => { const b = new Builder(); dk.bunting(b, v, 0); return mk(b, STRING_CAP, false); });
+  const cordB = new Builder(), bulbB = new Builder(), bulbs: V[] = dk.lights(cordB, bulbB, 0);
+  const cords = mk(cordB, STRING_CAP, false), lit = mk(bulbB, STRING_CAP, false, glowMat);
+  const dot = document.createElement('canvas'); dot.width = dot.height = 64;
+  const c2 = dot.getContext('2d')!, grad = c2.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grad.addColorStop(0, 'rgba(255,255,255,0.9)'); grad.addColorStop(0.3, 'rgba(255,255,255,0.35)'); grad.addColorStop(1, 'rgba(255,255,255,0)');
+  c2.fillStyle = grad; c2.fillRect(0, 0, 64, 64);
+  const map = new CanvasTexture(dot);
+  const halos = (size: number) => { const p = new Points(new BufferGeometry(), new PointsMaterial({ map, color: theme().palette.lamp, size, transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false, fog: false })); p.frustumCulled = false; p.visible = false; scene.add(p); return p; };
+  const lanternHalo = halos(0.75), stringHalo = halos(0.24);
+  const points = (p: Points, xyz: number[]) => { p.geometry.dispose(); p.geometry = new BufferGeometry(); p.geometry.setAttribute('position', new Float32BufferAttribute(xyz, 3)); p.visible = xyz.length > 0; };
+  let festival: TownEvents['festival'] = null;
+
+  /** Strings, poles and halos of the festival under way (placed once). */
+  function dress(f: TownEvents['festival']): void {
+    festival = f;
+    const bn = [0, 0, 0], hp: number[] = [];
+    let nl = 0;
+    for (const s of f?.strings.slice(0, STRING_CAP) ?? []) {
+      const mx = (s.ax + s.bx) / 2, my = (s.ay + s.by) / 2, L = Math.hypot(s.bx - s.ax, s.by - s.ay), yaw = Math.atan2(s.by - s.ay, s.bx - s.ax), y = (s.z ?? 0) + POLE_H;
+      o.position.set(mx, y, -my); o.rotation.set(0, yaw, 0); o.scale.set(L / dk.stringSpan, 1, 1); o.updateMatrix();
+      if (s.kind === 'bunting') bunting[s.variant]!.setMatrixAt(bn[s.variant]!++, o.matrix);
+      else {
+        cords.setMatrixAt(nl, o.matrix); lit.setMatrixAt(nl++, o.matrix);
+        for (const b of bulbs) { const k = b[0] * L / dk.stringSpan; hp.push(mx + Math.cos(yaw) * k, y + b[1], -(my + Math.sin(yaw) * k)); }
+      }
+    }
+    o.scale.set(1, 1, 1);
+    bunting.forEach((m, v) => show(m, bn[v]!));
+    show(cords, nl); show(lit, nl);
+    const ps = f?.poles.slice(0, POLE_CAP) ?? [];
+    ps.forEach((p, i) => { o.position.set(p.x, p.z, -p.y); o.rotation.set(0, 0, 0); o.updateMatrix(); poles.setMatrixAt(i, o.matrix); });
+    show(poles, ps.length);
+    points(stringHalo, hp);
+    points(lanternHalo, (f?.floats ?? []).flatMap((l) => [l.x, l.z + 0.09, -l.y]));
+  }
+
+  /** Per frame: the lanterns drift and bob, and the halos follow the night level. */
+  function animate(seconds: number, night: number): void {
+    (lanternHalo.material as PointsMaterial).opacity = 0.15 + 0.75 * night;
+    (stringHalo.material as PointsMaterial).opacity = 0.8 * night;
+    glowMat.color.setScalar(0.7 + 0.3 * night);
+    const n = lanterns.map(() => 0);
+    for (const l of festival?.floats ?? []) {
+      o.position.set(l.x + Math.sin(seconds * 0.23 + l.phase) * 0.08, l.z + Math.sin(seconds * 1.4 + l.phase) * 0.006, -l.y + Math.cos(seconds * 0.19 + l.phase) * 0.08);
+      o.rotation.set(0, l.phase, Math.sin(seconds * 1.1 + l.phase) * 0.05); o.updateMatrix();
+      const i = n[l.variant]!++;
+      lanterns[l.variant]![0].setMatrixAt(i, o.matrix); lanterns[l.variant]![1].setMatrixAt(i, o.matrix);
+    }
+    o.rotation.set(0, 0, 0);
+    lanterns.forEach((pair, v) => pair.forEach((m) => show(m, n[v]!)));
+  }
   let version = -1;
   const cam: [number, number, number] = [1e9, 0, 0];
 
-  function update(ev: TownEvents, c: Vector3): void {
+  function update(ev: TownEvents, c: Vector3, seconds = 0, night = 0): void {
+    if (ev.festival !== festival) dress(ev.festival);
+    animate(seconds, night);
     if (ev.version === version && Math.hypot(c.x - cam[0], c.y - cam[1], c.z - cam[2]) < 0.3) return;
     version = ev.version; cam[0] = c.x; cam[1] = c.y; cam[2] = c.z;
     const n = stalls.map(() => [0, 0]);

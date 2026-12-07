@@ -1,5 +1,5 @@
 // R7 occasions QA (#71 market, #72 window boxes and gardeners, #86 festivals). Run: node e2e/r7-events.mjs <71|72|86> -> docs/qa/r7-<issue>-*.png (software GL, 1 to 3 minutes).
-import { launch, villageTown } from './fixtures.mjs';
+import { launch, riverTown, villageTown } from './fixtures.mjs';
 const issue = process.argv[2] ?? '71';
 const f = await launch({ port: 5321, dsf: 1, frozen: true });
 const { page, wait } = f;
@@ -70,6 +70,39 @@ if (issue === '72') {
   const o = await page.evaluate(`(() => { window.porchlight.clock.speed = 0; return (${atBox})(); })()`);
   console.log('gardener', o.kind, !!o.pts);
   await orbit({ x: o.x, y: o.z, z: -o.y }, 1.7, Math.atan2(o.dy, -o.dx) + 0.55, 0.6); await shot('gardener');
+}
+if (issue === '86') {
+  /** Stage a festival at `hour`: forced kind, everybody in place; returns its middle (world). */
+  const stage = async (kind, hour) => {
+    await clock(hour);
+    await page.evaluate((k) => { window.porchlight.events.force.festival = k; }, kind);
+    await wait(2500);
+    return page.evaluate(() => { const pl = window.porchlight, e = pl.events; e.settle(); const f = e.festival; if (!f) return null; console.log(f.kind); const z = f.kind === 'lantern' ? f.floats[0].z : f.spots[0].z + 0.06; return { x: f.x, y: z, z: -f.y, guests: e.guests.length, floats: f.floats.length, strings: f.strings.length }; });
+  };
+  await riverTown(page);
+  await wait(3000);
+  let c = await stage('lantern', 20.5);
+  console.log('lantern', c);
+  await orbit(c, 11, 1.1, 0.8); await shot('lantern-mid');
+  await orbit(c, 5, 2.3, 0.55); await shot('lantern-near');
+  await page.evaluate(() => { window.porchlight.events.force.festival = null; });
+  await squareTown(6);
+  await wait(3000);
+  c = await stage('bunting', 19);
+  console.log('bunting', c);
+  await orbit(c, 8, 1.2, 0.7); await shot('bunting-dusk');
+  c = await stage('bunting', 21);
+  await orbit(c, 5, 0.5, 0.45); await shot('bunting-night');
+  // What a generated town holds on its own on a festival evening.
+  await page.evaluate(() => { const pl = window.porchlight; delete pl.events.force.festival; pl.generate(11); });
+  await wait(6000);
+  await clock(19);
+  await page.evaluate(() => { window.porchlight.events.day = 2; });
+  await wait(3000);
+  console.log('generated, day 2:', await page.evaluate(() => window.porchlight.events.festival?.kind));
+  await page.evaluate(() => { window.porchlight.events.day = 6; });
+  await wait(3000);
+  console.log('generated, day 6:', await page.evaluate(() => window.porchlight.events.festival?.kind));
 }
 console.log('errors', f.errors);
 await f.close();

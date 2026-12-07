@@ -11,6 +11,7 @@ import { MAX_GUESTS } from './gathering';
 import { findPlazas, marketPlan, pavePlaza } from './plaza';
 import { inCell, placeProps } from './props';
 import { BOX_STAGES } from './boxes';
+import { FESTIVAL_FIRST, festivalDay, planFestival } from './festival';
 import { GARDEN_WINDOWS, Outdoors, buildSpots, gardenHour, gardenRoute, outHour } from './outdoors';
 
 const grid = buildGrid({ radius: GRID_RADIUS, seed: GRID_SEED, edge: LATTICE_EDGE, relaxIterations: RELAX_ITERATIONS });
@@ -161,5 +162,65 @@ describe('window boxes and gardeners (#72)', () => {
     const tris = [0, 1, 2, 3].map((s) => { const b = new Builder(); theme().events.windowBox(b, s, 0, 0); expect(b.pos.every(Number.isFinite)).toBe(true); return b.triangles; });
     expect(tris[3]!).toBeGreaterThan(tris[0]!);
     expect(tris[3]!).toBeLessThan(2200);
+  });
+});
+
+describe('small festivals (#86)', () => {
+  /** A street town beside a river lake. */
+  const lakeside = (() => {
+    const t = town(ring, houses);
+    const more = touching(touching(ring)).filter((v) => !ring.includes(v) && !square.includes(v));
+    const lake = more.slice(-6).flatMap((v) => touching([v])).filter((v) => !ring.includes(v) && !square.includes(v));
+    for (const v of lake) t.occ.addRiver(v);
+    for (const v of more) t.occ.addHouse(v);
+    for (const v of more) t.occ.addHouse(v);
+    t.buildings = deriveBuildings(grid, t.occ, nbrs).buildings;
+    t.walks = buildWalkGraph(grid, t.occ, nbrs, t.buildings);
+    return t;
+  })();
+  const flat = () => 0;
+
+  it('comes now and then in the evening, only to a town that has grown', () => {
+    expect([0, 1, 2, 3, 4, 5, 6].filter(festivalDay)).toEqual([2, 6]);
+    expect(planFestival(town(ring, houses.slice(0, 2)), flat, 0)).toBeNull();
+    const e = new TownEvents();
+    e.setTown(lakeside);
+    e.update(19, 0.1);
+    expect(e.festival).toBeNull(); // day 0
+    e.day = FESTIVAL_FIRST; e.update(19, 0.1);
+    expect(e.festival).not.toBeNull();
+    for (let i = 0; i < 400; i++) e.update(19.5, 0.1);
+    expect(e.guests.length).toBeGreaterThan(3);
+    for (let i = 0; i < 900; i++) e.update(22.5, 0.1);
+    expect(e.festival).toBeNull();
+    expect(e.guests.length).toBe(0);
+  });
+
+  it('the shape of the town picks the kind', () => {
+    const bunting = planFestival(town(), flat, 0, 'bunting')!;
+    expect(bunting.poles.length).toBe(square.length);
+    expect(bunting.strings.length).toBeGreaterThan(0);
+    for (const s of bunting.spots) expect(square.some((v) => inCell(grid, v, s.x, s.y))).toBe(true);
+    expect(planFestival(town(), flat, 0, 'lantern')).toBeNull(); // no water
+  });
+
+  it('a lantern festival floats lanterns on the water with people beside it, never on asphalt', () => {
+    const f = planFestival(lakeside, flat, 0, 'lantern')!;
+    expect(f).not.toBeNull();
+    for (const l of f.floats) expect(grid.vertexQuads.some((_, v) => lakeside.occ.hasRiver(v) && inCell(grid, v, l.x, l.y))).toBe(true);
+    for (const s of f.spots) if (s.node === undefined) expect(lakeside.occ.ground(s.v)).toBe(0);
+    const e = new TownEvents();
+    e.setTown(lakeside);
+    e.force.festival = 'lantern';
+    e.update(20, 0.1); e.settle();
+    expect(e.guests.some((g) => g.companion === 'lantern')).toBe(true);
+    expect(new Set(e.guests.map((g) => g.key)).size).toBe(e.guests.length);
+  });
+
+  it('festival art is finite and small', () => {
+    const b = new Builder(), g = new Builder();
+    theme().events.floatLantern(b, g, 0); theme().events.pole(b, 0.6);
+    expect([...b.pos, ...g.pos].every(Number.isFinite)).toBe(true);
+    expect(b.triangles + g.triangles).toBeLessThan(900);
   });
 });

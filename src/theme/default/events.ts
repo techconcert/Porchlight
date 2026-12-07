@@ -1,4 +1,4 @@
-// Default theme occasions (R7): market stalls (#71, +z towards the customers, standing at y = 0) and window boxes (#72, wall frame).
+// Default theme occasions (R7): market stalls (#71, +z towards the customers, standing at y = 0) window boxes (#72, wall frame), floating lanterns and festival poles (#86).
 import { Builder, RGB, col, mulc, circleSec, rnd, roundRect, sweep } from '../geo';
 import type { EventKit } from '../types';
 import { alongX, upright, rr, ball, shade } from './decor';
@@ -62,4 +62,21 @@ function windowBox(b: Builder, stage: number, v: number, lod: number): void {
   }
 }
 
-export const events: EventKit = { stalls: CANOPY.length, stall, boxes: BOX.length, windowBox };
+/** Paper shades of the floating lanterns: gold, peach, cream. */
+const PAPER: RGB[] = [col(0xffc55c), col(0xff9a66), col(0xfff0c4)];
+
+/** A floating lantern at the water surface (y = 0): `b` the float and cap, `g` the glowing paper shade. */
+function floatLantern(b: Builder, g: Builder, v: number): void {
+  upright(b, 0, 0, -0.012, 0.016, circleSec(0.072, 9), woodD);
+  upright(g, 0, 0, 0.014, 0.13, circleSec(0.048, 9), PAPER[v]!, (t) => 0.82 + 0.34 * Math.sin(Math.PI * t));
+  upright(b, 0, 0, 0.126, 0.14, circleSec(0.034, 9), woodD);
+}
+
+/** A festival pole h tall with a knob, standing on a small round foot. */
+function pole(b: Builder, h: number): void {
+  upright(b, 0, 0, 0, 0.03, circleSec(0.05, 8), woodD);
+  upright(b, 0, 0, 0, h + 0.02, circleSec(0.014, 7), wood);
+  ball(b, [0, h + 0.035, 0], [0.024, 0.024, 0.024], CANOPY[0]!, 0);
+}
+
+export const events: EventKit = { stalls: CANOPY.length, stall, boxes: BOX.length, windowBox, lanterns: PAPER.length, floatLantern, pole };

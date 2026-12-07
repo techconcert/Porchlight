@@ -91,7 +91,7 @@ const refreshProps = () => {
   pruneEntries(w.occ, w.names); pruneEntries(w.occ, w.town.signs); // (#74)
   props.set(set);
   eventsView.pave(w.grid, w.occ, set.plazas);
-  events.setTown({ grid: w.grid, occ: w.occ, nbrs, buildings: w.data.buildings, walks: w.data.walks, planted: w.planted, decor: set.decor, seed: w.treeSeed });
+  events.setTown({ grid: w.grid, occ: w.occ, nbrs, buildings: w.data.buildings, walks: w.data.walks, planted: w.planted, decor: set.decor, seed: w.treeSeed, lamps: set.lamps, strings: set.strings });
   pools.set({ grid: w.grid, occ: w.occ, nbrs, buildings: w.data.buildings, props: set, occupied: () => w.peds.occupied });
   w.peds.outdoors.setSpots(buildSpots(w.grid, w.occ, w.data.buildings, set.gardens, (v) => w.town.roofPlan.terrace(v), nbrs, events.boxes));
   w.peds.waterside = (x, y) => {
@@ -365,7 +365,7 @@ view.renderer.setAnimationLoop((now) => {
   book.update((dtMs / 1000) * clock.speed); // (#78)
   ideas.update(dtMs / 1000); // (#77)
   events.update(clock.hour, (dtMs / 1000) * clock.speed);
-  eventsView.update(events, view.camera.position);
+  eventsView.update(events, view.camera.position, now / 1000, light.home);
   figures.draw([...events.guests, ...w.peds.walkers.values()], w.peds.outdoors.outings, w.peds.strolls.walkers);
   glows.set(figures.mesh.lanterns, light.home);
   for (const e of w.peds.greet.events.splice(0)) { const a = w.peds.actor(e.key); if (a) bubbles.add(a, e.icon, e.dur); }

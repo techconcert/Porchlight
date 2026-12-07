@@ -233,3 +233,4 @@ Issue #6: eight official Townscaper store screenshots were studied (outside the 
 
 ## Ferry and islet village (R7 #82)
 - The ferry is double-ended (it never turns round), cream hull with a blue band, red cabin roof and funnel; it waits for boats ahead. Its islet gets a plank jetty and three cottages in the islet cottage style, merged into the open-sea meshes (no new draw calls).
+- Festivals (R7 #86): evenings only, now and then; floating lanterns on open water or bunting and lights over a square or shop street, taken down by 22:00. Halos are soft additive sprites that grow with the night; nothing blinks or flashes.

@@ -146,6 +146,10 @@ export interface EventKit {
   /** How many window box looks. A box is built in the street decor's wall frame (wall surface z = 0, +z out), under a ground-floor sill; stage 0 (sprouts) to 3 (full bloom). */
   boxes: number;
   windowBox(b: Builder, stage: number, variant: number, lod: number): void;
+  /** Festivals (#86): floating lantern looks, built at the water surface (`g` receives the glowing shade), and a pole of height h for the strings on a square. */
+  lanterns: number;
+  floatLantern(b: Builder, g: Builder, variant: number): void;
+  pole(b: Builder, h: number): void;
 }
 
 export type Tool = 'house' | 'road' | 'pier' | 'shop' | 'river' | 'demolish' | 'tree' | 'paint' | 'raise' | 'lower';

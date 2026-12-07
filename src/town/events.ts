@@ -7,6 +7,9 @@ import { Growth, placeBoxes, type PlacedBox } from './boxes';
 import type { PlacedDecor } from './decor';
 import { Gathering, routeOf } from './gathering';
 import { gardenRoute } from './outdoors';
+import { astar } from './graph';
+import { festivalDay, festivalHour, planFestival, FESTIVAL_EVERY, FESTIVAL_LAST, type Festival, type FestivalKind } from './festival';
+import type { PlacedString } from './decor';
 import { findPlazas, marketPlan, type GuestSpot, type Stall } from './plaza';
 import type { Planted } from './props';
 import type { StrollRoute } from './strolls';
@@ -22,15 +25,17 @@ const FROM_DOORS = 14;
 export const marketDay = (day: number) => day % MARKET_EVERY === 0;
 export const marketHour = (h: number) => h >= MARKET_HOURS[0] && h < MARKET_HOURS[1];
 
-export interface EventTown { grid: Grid; occ: Occupancy; nbrs: number[][]; buildings: Building[]; walks: WalkGraph; planted: Planted; /** Street decor and the map seed, for the window boxes. */ decor?: PlacedDecor[]; seed?: number }
+export interface EventTown { grid: Grid; occ: Occupancy; nbrs: number[][]; buildings: Building[]; walks: WalkGraph; planted: Planted; /** Street decor and the map seed, for the window boxes. */ decor?: PlacedDecor[]; seed?: number; /** Lamps and the everyday strings, so festival bunting fits round them. */ lamps?: { x: number; y: number }[]; strings?: PlacedString[] }
 
 /** The way to a standing place: from the front door of a building nearby over the sidewalks, then one short leg onto the open ground; heights included. */
 export function wayIn(t: EventTown, spot: GuestSpot, pick: number): StrollRoute | null {
   const near = t.buildings.filter((b) => t.walks.doors.has(b.id) && b.door && Math.hypot(b.door.x - spot.x, b.door.y - spot.y) < FROM_DOORS)
     .sort((a, b) => Math.hypot(a.door!.x - spot.x, a.door!.y - spot.y) - Math.hypot(b.door!.x - spot.x, b.door!.y - spot.y));
   for (let k = 0; k < Math.min(3, near.length); k++) {
-    const pts = gardenRoute(t.grid, t.occ, t.walks, near[(pick + k) % near.length]!.id, spot.x, spot.y);
-    if (!pts) continue;
+    const home = near[(pick + k) % near.length]!.id;
+    const path = spot.node === undefined ? null : astar(t.walks, t.walks.doors.get(home)!, spot.node);
+    const pts = path ? path.flatMap((n) => [t.walks.x[n]!, t.walks.y[n]!]) : spot.node === undefined ? gardenRoute(t.grid, t.occ, t.walks, home, spot.x, spot.y) : null;
+    if (!pts || pts.length < 4) continue;
     const p: number[] = [], h = t.walks.h;
     for (let i = 0; i < pts.length; i += 2) p.push(pts[i]!, pts[i + 1]!, i + 2 === pts.length ? spot.z : h ? h(pts[i]!, pts[i + 1]!) : 0);
     return routeOf(p);
@@ -44,8 +49,13 @@ export function wayIn(t: EventTown, spot: GuestSpot, pick: number): StrollRoute 
  */
 export class TownEvents {
   day = 0;
-  readonly force: { market?: boolean } = {};
+  readonly force: { market?: boolean; festival?: FestivalKind | null } = {};
   readonly market = new Gathering();
+  readonly crowd = new Gathering(1e6);
+  /** The festival under way (#86), or null. */
+  festival: Festival | null = null;
+  /** What `festival` was planned for ('' none): re-planned when it changes or the town does. */
+  private planned = '';
   /** Window boxes (#72) and how far each has grown. */
   boxes: (PlacedBox & { stage: number })[] = [];
   private readonly growth = new Growth();
@@ -61,13 +71,15 @@ export class TownEvents {
   /** Bumped whenever the standing things change (the renderer re-places them). */
   version = 0;
 
-  clear(): void { this.day = 0; this.last = -1; this.sig = ''; this.open = false; this.town = null; this.stalls = []; this.plan = { stalls: [], spots: [] }; this.market.clear(); this.boxes = []; this.growth.clear(); this.fresh = false; this.checked = -1; this.version++; }
+  clear(): void { this.day = 0; this.last = -1; this.sig = ''; this.open = false; this.town = null; this.stalls = []; this.plan = { stalls: [], spots: [] }; this.market.clear(); this.crowd.clear(); this.festival = null; this.planned = ''; this.boxes = []; this.growth.clear(); this.fresh = false; this.checked = -1; this.version++; }
 
   /** All guests of every crowd, for the figure renderer. */
-  get guests() { return this.market.guests; }
+  get guests() { return this.crowd.guests.length ? [...this.market.guests, ...this.crowd.guests] : this.market.guests; }
 
   setTown(town: EventTown): void {
     this.town = town;
+    const edited = this.planned !== '';
+    this.planned = edited ? 'edited' : '';
     const G = makeGroundAt(town.grid, town.occ), stalls: Stall[] = [], spots: GuestSpot[] = [];
     for (const region of findPlazas(town.grid, town.occ).slice(0, MARKETS)) {
       const p = marketPlan(town.grid, town.nbrs, region, town.planted, theme().events.stalls);
@@ -101,13 +113,33 @@ export class TownEvents {
     const open = (this.force.market ?? (marketDay(this.day) && marketHour(hour))) && this.plan.stalls.length > 0;
     if (open !== this.open) { this.open = open; this.stalls = open ? this.plan.stalls : []; this.version++; }
     this.market.update(dt, open && (this.force.market === true || hour < MARKET_LAST));
+    this.celebrate(hour);
+    this.crowd.update(dt, !!this.festival && (!!this.force.festival || hour < FESTIVAL_LAST));
+  }
+
+  /** Put up or take down the festival. */
+  private celebrate(hour: number): void {
+    const want = this.force.festival;
+    const on = want !== undefined ? want !== null : festivalDay(this.day) && festivalHour(hour);
+    const key = on && this.town ? `${this.day}:${want ?? ''}` : '';
+    if (key === this.planned) return;
+    const edited = this.planned === 'edited';
+    this.planned = key;
+    const t = this.town;
+    this.festival = key && t ? planFestival(t, makeGroundAt(t.grid, t.occ), Math.floor(this.day / FESTIVAL_EVERY), want ?? undefined) : null;
+    this.version++;
+    const f = this.festival;
+    if (!f) { if (edited) this.crowd.clear(); return; } // (the evening's end: the crowd walks home)
+    this.crowd.lanterns = f.kind === 'lantern';
+    this.crowd.set(f.spots, (i) => wayIn(this.town!, f.spots[i]!, i), () => false);
+    if (edited) this.crowd.settle();
   }
 
   /** Everybody in place at once (screenshots, tests). */
-  settle(): void { if (this.open) this.market.settle(); }
+  settle(): void { if (this.open) this.market.settle(); if (this.festival) this.crowd.settle(); }
 
   /** Greeting bubbles raised by the crowds since the last call. */
-  takeBubbles() { return this.market.events.splice(0); }
+  takeBubbles() { return [...this.market.events.splice(0), ...this.crowd.events.splice(0)]; }
 
-  actor(key: number) { return this.market.actor(key); }
+  actor(key: number) { return this.market.actor(key) ?? this.crowd.actor(key); }
 }

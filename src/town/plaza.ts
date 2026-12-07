@@ -73,7 +73,7 @@ export const STALL_MAX = 8, STALL_BACK = 0.14;
 /** (dx, dy): unit direction the stall faces (its customers). */
 export interface Stall { v: number; x: number; y: number; dx: number; dy: number; variant: number; z?: number }
 /** A place to stand: (dx, dy) the way they face, v the square's vertex, `stay` true for a stallholder (never moves). */
-export interface GuestSpot { x: number; y: number; z: number; dx: number; dy: number; v: number; stay?: boolean }
+export interface GuestSpot { x: number; y: number; z: number; dx: number; dy: number; v: number; stay?: boolean; /** A sidewalk graph node it stands on (festivals), for the way there. */ node?: number }
 
 /** Stalls and standing places of a square's market. Stalls face the middle of the square; vertices with a planted tree are left to the tree. */
 export function marketPlan(grid: Grid, nbrs: number[][], region: number[], planted: Planted, variants: number): { stalls: Stall[]; spots: GuestSpot[] } {

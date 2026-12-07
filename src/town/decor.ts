@@ -60,7 +60,7 @@ export function wallSlots(grid: Grid, occ: Occupancy, corners = false): Map<stri
  * pot, chair or post box beside the door. Strings (bunting or lights) cross a few short straight streets with a shop on a side. See docs/specs/r6-73.md.
  */
 export function placeDecor(grid: Grid, occ: Occupancy, nbrs: number[][], buildings: Building[], lamps: { x: number; y: number }[], seed = 0): { decor: PlacedDecor[]; strings: PlacedString[] } {
-  const P = grid.positions, kit = theme().props.decor, slots = wallSlots(grid, occ);
+  const kit = theme().props.decor, slots = wallSlots(grid, occ);
   const doors = new Set<string>(), garages = new Set<string>();
   for (const b of buildings) { if (b.door) doors.add(key(b.door.q, b.door.v, b.door.n)); if (b.garage) garages.add(key(b.garage.q, b.garage.v, b.garage.n)); }
   const cands: { s: Slot; kind: DecorKind; variant: number; x: number; y: number; rank: number; h: number }[] = [];
@@ -82,6 +82,12 @@ export function placeDecor(grid: Grid, occ: Occupancy, nbrs: number[][], buildin
     decor.push({ kind: c.kind, variant: c.variant, x: c.x, y: c.y, nx: c.s.nx, ny: c.s.ny, seed: 1 + Math.floor(unit(c.h, 4) * 1000) });
   }
 
+  return { decor, strings: streetStrings(grid, occ, nbrs, slots, lamps, seed) };
+}
+
+/** Strings across short straight streets: the everyday ones (a share of the shop streets), or a festival's (#86: any street, closer together, around the ones already up). */
+export function streetStrings(grid: Grid, occ: Occupancy, nbrs: number[][], slots: Map<string, Slot>, lamps: { x: number; y: number }[], seed: number, share = STRING_SHARE, shops = true, gap = STRING_GAP, taken: PlacedString[] = []): PlacedString[] {
+  const P = grid.positions;
   // Strings: street vertex r with exactly two street neighbours in a line and a built wall on each side, in a line across.
   const road = (x: number) => grid.terrain[x] === LAND && occ.isLandRoad(x), built = (x: number) => grid.terrain[x] === LAND && occ.solid(x, 0);
   // An anchor needs wall on at least one side of the edge midpoint (a wall that ends there, a short gap, is fine: the string hangs from the end of the wall).
@@ -103,18 +109,18 @@ export function placeDecor(grid: Grid, occ: Occupancy, nbrs: number[][], buildin
     const walls = nbrs[r]!.filter(built), ab = opposite(walls, r);
     if (!ab || ab.some((x) => occ.level(x) !== occ.level(r)) || !ab.every((x) => straight(x, r))) continue;
     const h = hash(r, seed + 91);
-    if (unit(h, 1) >= STRING_SHARE || !(occ.isShopCell(ab[0], 0) || occ.isShopCell(ab[1], 0))) continue;
+    if (unit(h, 1) >= share || (shops && !(occ.isShopCell(ab[0], 0) || occ.isShopCell(ab[1], 0)))) continue;
     tried.push({ r, a: ab[0], b: ab[1], h });
   }
   tried.sort((x, y) => x.h - y.h);
-  const strings: PlacedString[] = [], mids: { x: number; y: number }[] = [];
+  const strings: PlacedString[] = [], mids = taken.map((t) => ({ x: (t.ax + t.bx) / 2, y: (t.ay + t.by) / 2 }));
   const anchor = (a: number, r: number): [number, number] => { const d = dir(a, r); return [(P[a * 2]! + P[r * 2]!) / 2 + d[0] * WALL_SURFACE, (P[a * 2 + 1]! + P[r * 2 + 1]!) / 2 + d[1] * WALL_SURFACE]; };
   for (const t of tried) {
     const A = anchor(t.a, t.r), B = anchor(t.b, t.r), mx = (A[0] + B[0]) / 2, my = (A[1] + B[1]) / 2;
-    if (Math.hypot(A[0] - B[0], A[1] - B[1]) > STRING_MAX || mids.some((m) => Math.hypot(m.x - mx, m.y - my) < STRING_GAP)) continue;
+    if (Math.hypot(A[0] - B[0], A[1] - B[1]) > STRING_MAX || mids.some((m) => Math.hypot(m.x - mx, m.y - my) < gap)) continue;
     if (lamps.some((l) => Math.hypot(l.x - A[0], l.y - A[1]) < ANCHOR_LAMP_GAP || Math.hypot(l.x - B[0], l.y - B[1]) < ANCHOR_LAMP_GAP)) continue;
     mids.push({ x: mx, y: my });
     strings.push({ ax: A[0], ay: A[1], bx: B[0], by: B[1], kind: unit(t.h, 2) < 0.5 ? 'lights' : 'bunting', variant: Math.floor(unit(t.h, 3) * 3), seed: 1 + Math.floor(unit(t.h, 4) * 1000) });
   }
-  return { decor, strings };
+  return strings;
 }
