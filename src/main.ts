@@ -35,6 +35,9 @@ import { createSoundscape } from './audio/soundscape';
 import { createWeather } from './render/weather';
 import { createSkyPanel } from './ui/ambience';
 import { Days, weatherAt } from './town/weather';
+// R7 #84 seasons
+import { updateSeason } from './render/season';
+import { seasonAt } from './town/season';
 // R7 #81 beach finds
 import { createBeach } from './beach';
 // R7 #82 ferry
@@ -166,8 +169,15 @@ const sky = createSkyPanel(topRight);
 const days = new Days();
 createGenerateButton(topRight, () => generate());
 createResetButton(topRight, resetMap);
-const sound = createSoundscape({ parent: topRight, camera: view.camera, target: view.controls.target, world: () => w, hour: () => clock.hour, rain: () => weather.now.rain });
+const sound = createSoundscape({ parent: topRight, camera: view.camera, target: view.controls.target, world: () => w, hour: () => clock.hour, rain: () => (seasonAt(sky.picks.season, days.day) === 'winter' ? 0 : weather.now.rain) });
 const photo = createPhoto({ view, clock, parent: topRight, seed: () => w.seed });
+
+// R7 #81 beach finds
+const beachFinds = createBeach({ scene: view.scene, camera: view.camera, dom: view.renderer.domElement, parent: topRight, world: () => w, seaLife, found: () => sound.chime('tree') });
+
+// R7 #82: the ferry to the islets follows the town
+const ferry = createFerry(view.scene, openSea);
+let ferryTown: unknown = null, ferryVersion = -1;
 
 // R7 #80: island codes, and the island menu
 const share = createShare({ world: () => w, reset: resetMap, loaded: () => { view.setTerrain(); w.town.rebuildAll(); refreshProps(); } });
@@ -179,13 +189,6 @@ createMenu(topRight, [
   { label: () => theme().keeps.share.loadItem, run: () => share.openLoad() },
   { label: () => (ideas.off ? theme().keeps.ideas.off : theme().keeps.ideas.on), run: () => { ideas.toggle(); closeSheet(); } },
 ]);
-
-// R7 #81 beach finds
-const beachFinds = createBeach({ scene: view.scene, camera: view.camera, dom: view.renderer.domElement, parent: topRight, world: () => w, seaLife, found: () => sound.chime('tree') });
-
-// R7 #82: the ferry to the islets follows the town
-const ferry = createFerry(view.scene, openSea);
-let ferryTown: unknown = null, ferryVersion = -1;
 
 const ray = new Raycaster();
 const ndc = new Vector2();
@@ -345,8 +348,12 @@ view.renderer.setAnimationLoop((now) => {
   refreshClock();
   view.controls.update();
   view.followCamera();
-  weather.update(weatherAt(sky.picks.weather, w.seed, days.tick(clock.hour), clock.hour), dtMs / 1000, now / 1000, view.camera, view.controls.target, view.weather.fog); // (#85)
-  figures.setRain(weather.now.rain);
+  // (#84) the season colours the town and dresses its people; lying snow turns showers into snowfall
+  const season = seasonAt(sky.picks.season, days.tick(clock.hour));
+  const snow = updateSeason(season, dtMs / 1000);
+  figures.setSeason(season);
+  weather.update(weatherAt(sky.picks.weather, w.seed, days.tick(clock.hour), clock.hour), dtMs / 1000, now / 1000, view.camera, view.controls.target, view.weather.fog, snow); // (#85)
+  figures.setRain(weather.now.rain * (1 - snow));
   w.town.setCamera(view.camera.position.x, view.camera.position.y, view.camera.position.z);
   w.town.update(now);
   if (ringTown !== w.town || ringVersion !== w.town.version) { ringTown = w.town; ringVersion = w.town.version; view.sea.setPosts(w.town.wetPosts()); view.sea.setFoam(w.town.foamLines()); } // foam rings at the stilt posts, after any edit

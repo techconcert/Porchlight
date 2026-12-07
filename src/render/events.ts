@@ -6,6 +6,7 @@ import type { Occupancy } from '../grid/occupancy';
 import { pavePlaza } from '../town/plaza';
 import { theme } from '../theme';
 import { withPools } from './pools';
+import { withSeason } from './season';
 import { Builder } from '../theme/geo';
 import type { TownEvents } from '../town/events';
 import { BOX_STAGES } from '../town/boxes';
@@ -21,7 +22,8 @@ const PAVE_Y = 0.012, JOINT = 0.05;
 
 /** The standing things of the town's occasions, instanced; a mesh with no instance is hidden (no draw call). Grid (x, y) -> world (x, z, -y). */
 export function createEventsView(scene: Scene) {
-  const mat = withPools(new MeshLambertMaterial({ vertexColors: true })), o = new Object3D(); // (lamp light falls on these at night, #92)
+  const mat = withSeason(withPools(new MeshLambertMaterial({ vertexColors: true })), 'snow'), o = new Object3D(); // (lamp light falls on these at night, #92; snow lies on them in winter, #84)
+  const boxMat = withSeason(withPools(new MeshLambertMaterial({ vertexColors: true })), 'prop'); // (the leaves in the window boxes follow the season)
   const glowMat = new MeshBasicMaterial({ vertexColors: true });
   const mk = (b: Builder, cap: number, cast: boolean, material: MeshLambertMaterial | MeshBasicMaterial = mat) => {
     const m = new InstancedMesh(b.geometry(), material, cap);
@@ -30,7 +32,7 @@ export function createEventsView(scene: Scene) {
   };
   const kit = theme().events;
   const stalls = Array.from({ length: kit.stalls }, (_, v) => [0, 1].map((lod) => { const b = new Builder(); kit.stall(b, v, lod); return mk(b, STALL_CAP, true); }));
-  const boxes = Array.from({ length: BOX_STAGES }, (_, s) => Array.from({ length: kit.boxes }, (_, v) => [0, 1].map((lod) => { const b = new Builder(); kit.windowBox(b, s, v, lod); return mk(b, BOX_CAP, false); })));
+  const boxes = Array.from({ length: BOX_STAGES }, (_, s) => Array.from({ length: kit.boxes }, (_, v) => [0, 1].map((lod) => { const b = new Builder(); kit.windowBox(b, s, v, lod); return mk(b, BOX_CAP, false, boxMat); })));
   const show = (m: InstancedMesh, n: number) => { m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; };
   // Squares: warm sand-stone flags on a darker bed, one mesh for all of them.
   const paving = new Mesh(new BufferGeometry(), mat);

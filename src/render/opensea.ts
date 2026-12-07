@@ -1,3 +1,4 @@
+import { withSeason } from './season';
 import {
   AdditiveBlending, BoxGeometry, BufferGeometry, Color, CylinderGeometry, DoubleSide, DynamicDrawUsage, ExtrudeGeometry, Float32BufferAttribute, Group, Material, Matrix4, Mesh, MeshBasicMaterial,
   MeshLambertMaterial, Quaternion, Scene, Shape, SphereGeometry, Vector3,
@@ -459,7 +460,7 @@ function haze<M extends Material>(m: M, near: { value: number }, far: { value: n
 
 export function createOpenSea(scene: Scene): OpenSea {
   const group = new Group(), near = { value: 100 }, far = { value: 500 };
-  const staticMat = haze(new MeshLambertMaterial({ vertexColors: true }), near, far);
+  const staticMat = withSeason(haze(new MeshLambertMaterial({ vertexColors: true }), near, far), 'prop'); // (the islets turn with the island, #84)
   const glassMat = haze(new MeshBasicMaterial({ color: theme().palette.glass, vertexColors: true }), near, far);
   const boatMat = haze(new MeshLambertMaterial({ vertexColors: true }), near, far);
   const haloMat = haze(new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), near, far);

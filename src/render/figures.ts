@@ -5,6 +5,8 @@ import { beam, blob, Builder, col } from '../theme/geo';
 import { theme } from '../theme';
 import { withPools } from './pools';
 import type { CarKind, PersonKind } from '../theme/types';
+import type { Wear } from '../theme/ambience';
+import type { Season } from '../town/season';
 import type { Car } from '../town/traffic';
 import type { Walker } from '../town/walkers';
 import { MAX_OUT, type Outing } from '../town/outdoors';
@@ -27,7 +29,8 @@ const lodOf = (d: number, rings: readonly number[]) => (d < rings[0]! ? 0 : d < 
 const attr = (n: number, size: number) => { const a = new InstancedBufferAttribute(new Float32Array(n * size), size); a.setUsage(35048); return a; };
 
 export function createPeds(scene: Scene, camera: PerspectiveCamera) {
-  const N = MAX_VISIBLE_WALKERS, kinds: PersonKind[] = ['adult', 'kid', 'dress'], o = new Object3D(), coats = theme().props.coats.map((c) => new Color().setRGB(c[0], c[1], c[2]));
+  const N = MAX_VISIBLE_WALKERS, kinds: PersonKind[] = ['adult', 'kid', 'dress'], o = new Object3D(), everyday = theme().props.coats.map((c) => new Color().setRGB(c[0], c[1], c[2]));
+  let coats = everyday;
   const mat = new MeshLambertMaterial({ vertexColors: true });
   mat.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader
@@ -74,11 +77,29 @@ transformed.y += abs(sw) * 0.012;`);
   const umbrella = new InstancedMesh(ub.geometry(), new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }), N), shade = rk.umbrellas.map((c) => new Color(c));
   umbrella.setColorAt(0, shade[0]!); umbrella.frustumCulled = false; umbrella.count = 0; umbrella.castShadow = true; scene.add(umbrella);
   let open = 0;
+  // Dress for the season (R7 #84): other coats, and a straw hat, scarf or woolly hat (one instanced mesh each, near people only).
+  const ak = theme().ambience, worn = Object.fromEntries((Object.keys(ak.wear) as Wear[]).map((key) => {
+    const b = new Builder(); ak.wear[key](b);
+    const m = new InstancedMesh(b.geometry(), new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }), N);
+    m.setColorAt(0, new Color()); m.frustumCulled = false; m.count = 0; scene.add(m);
+    return [key, m];
+  })) as unknown as Record<Wear, InstancedMesh>;
+  let season: Season | null = null, wear: Wear | null = null, wearShade: Color[] = [], nWorn = 0;
+  function setSeason(next: Season): void {
+    if (next === season) return;
+    season = next;
+    const look = ak.seasons[next];
+    coats = look.coats ? look.coats.map((c) => new Color(c)) : everyday;
+    wear = look.wear; wearShade = look.wearColours.map((c) => new Color(c));
+    for (const m of Object.values(worn)) m.count = 0;
+  }
+  setSeason('summer');
   const handle = { count: 0, lanterns: [] as number[] };
   const hand = new Vector3(0.078, 0.052, 0.085);
   /** Draw the walking walkers (first MAX_VISIBLE_WALKERS) and the residents outdoors. Grid (x, y) -> world (x, z, -y). */
   function draw(walkers: Iterable<Figure>, outdoors: readonly Outing[] = [], strolls: readonly Stroller[] = []): number {
     const n = [0, 0, 0].map(() => [0, 0, 0]), cp = camera.position;
+    nWorn = 0;
     let total = 0, nCan = 0, nBook = 0, nDog = 0, nLamp = 0;
     handle.lanterns.length = 0;
     const put = (m: InstancedMesh, i: number) => m.setMatrixAt(i, o.matrix);
@@ -93,6 +114,11 @@ transformed.y += abs(sw) * 0.012;`);
       const mate = (w as Stroller).companion;
       if (mate === 'dog') put(dog, nDog++);
       else if (mate === 'lantern') { lamp.setMatrixAt(nLamp++, o.matrix); const p = hand.clone().applyMatrix4(o.matrix); handle.lanterns.push(p.x, p.y, p.z); }
+      if (wear && lod < 2 && !(wear === 'sunhat' && w.look[2] % 2)) { // (half of them in summer; the child's head sits lower)
+        const m2 = worn[wear], keep = o.scale.clone(); if (v === 1) o.scale.multiplyScalar(0.77); o.updateMatrix();
+        m2.setColorAt(nWorn, wearShade[(w.look[1] + w.look[0] * 3) % wearShade.length]!); m2.setMatrixAt(nWorn++, o.matrix);
+        o.scale.copy(keep); o.updateMatrix();
+      }
       if (open > 0.05) {
         const keep = o.scale.clone(); o.scale.set(sc * open, sc, sc * open); if (v === 1) o.scale.multiplyScalar(0.8); o.updateMatrix();
         umbrella.setColorAt(total, shade[(w.look[0] + w.look[1]) % shade.length]!); umbrella.setMatrixAt(total, o.matrix);
@@ -108,12 +134,13 @@ transformed.y += abs(sw) * 0.012;`);
     }
     can.count = nCan; can.instanceMatrix.needsUpdate = true; book.count = nBook; book.instanceMatrix.needsUpdate = true;
     dog.count = nDog; dog.instanceMatrix.needsUpdate = true; lamp.count = nLamp; lamp.instanceMatrix.needsUpdate = true;
+    if (wear) { const m2 = worn[wear]; m2.count = nWorn; m2.instanceMatrix.needsUpdate = true; m2.instanceColor!.needsUpdate = true; }
     umbrella.count = open > 0.05 ? total : 0; umbrella.instanceMatrix.needsUpdate = true; umbrella.instanceColor!.needsUpdate = true;
     handle.count = total;
     return total;
   }
   const triangles = meshes.flat().map((m) => m.geometry.index!.count / 3);
-  return { mesh: handle, meshes: meshes.flat(), umbrella, draw, triangles, setRain: (r: number) => { open = Math.min(1, r * 1.6); } };
+  return { mesh: handle, meshes: meshes.flat(), umbrella, draw, triangles, setSeason, setRain: (r: number) => { open = Math.min(1, r * 1.6); } };
 }
 
 export function createCars(scene: Scene, camera: PerspectiveCamera) {

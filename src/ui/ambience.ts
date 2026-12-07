@@ -1,5 +1,6 @@
 import { theme } from '../theme';
 import { WEATHER_PICKS, type WeatherPick } from '../town/weather';
+import { SEASON_PICKS, type SeasonPick } from '../town/season';
 
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 const ICON = '<svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 17.5h9a3.7 3.7 0 0 0 .3-7.4A5.4 5.4 0 0 0 7 9.8 3.9 3.9 0 0 0 8 17.5z"/><path d="M9 20l-.6 1.5M13 20l-.6 1.5M17 20l-.6 1.5"/></svg>';
@@ -13,13 +14,13 @@ const CSS = `#sky { display: flex; align-items: center; justify-content: center;
 #skypanel button[aria-pressed="true"] { background: var(--ember); }
 #sky:focus-visible, #skypanel button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }`;
 
-const KEY = 'porchlight.weather';
+const KEY = 'porchlight.weather', SEASON_KEY = 'porchlight.season';
+const stored = <T extends string>(key: string, ids: readonly T[]): T => { const s = localStorage.getItem(key) as T | null; return s && ids.includes(s) ? s : ids[0]!; };
 
-/** One small pill in the top-right row that opens the weather choices; the choice is kept in localStorage (default Auto: mostly clear). */
+/** One small pill in the top-right row that opens the weather and season choices, kept in localStorage (default Auto: mostly clear, starting in summer). */
 export function createSkyPanel(parent: HTMLElement) {
   const a = theme().ambience.text;
-  const saved = localStorage.getItem(KEY) as WeatherPick | null;
-  const picks = { weather: saved && WEATHER_PICKS.includes(saved) ? saved : ('auto' as WeatherPick) };
+  const picks = { weather: stored<WeatherPick>(KEY, WEATHER_PICKS), season: stored<SeasonPick>(SEASON_KEY, SEASON_PICKS) };
   const style = document.createElement('style');
   style.textContent = CSS;
   document.head.appendChild(style);
@@ -42,6 +43,7 @@ export function createSkyPanel(parent: HTMLElement) {
     panel.appendChild(r);
   };
   row(a.weather, WEATHER_PICKS, a.weathers, () => picks.weather, (v) => { picks.weather = v; localStorage.setItem(KEY, v); });
+  row(a.season, SEASON_PICKS, a.seasons, () => picks.season, (v) => { picks.season = v; localStorage.setItem(SEASON_KEY, v); });
   const open = (on: boolean) => {
     panel.hidden = !on; button.setAttribute('aria-expanded', String(on));
     if (on) panel.style.top = `${parent.getBoundingClientRect().bottom + 8}px`;

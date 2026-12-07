@@ -1,4 +1,4 @@
-import { BufferGeometry, Color, Float32BufferAttribute, InstancedBufferAttribute, InstancedBufferGeometry, LineSegments, Mesh, PlaneGeometry, ShaderMaterial, type Fog, type PerspectiveCamera, type Scene, type Vector3 } from 'three';
+import { BufferGeometry, Color, Float32BufferAttribute, InstancedBufferAttribute, InstancedBufferGeometry, LineSegments, Mesh, PlaneGeometry, Points, ShaderMaterial, type Fog, type PerspectiveCamera, type Scene, type Vector3 } from 'three';
 import type { Grid } from '../grid/grid';
 import { LAND } from '../grid/grid';
 import { theme } from '../theme';
@@ -17,6 +17,8 @@ const rand = (i: number, k: number) => { const s = Math.sin(i * 127.1 + k * 311.
  */
 export function createWeather(scene: Scene) {
   const now: Weather = { rain: 0, fog: 0 };
+  /** Snow lying (0..1): showers fall as snow, and nothing gets wet. */
+  let snowy = 0;
   const kit = theme().ambience.weather;
 
   // Rain: each drop is a short line that falls through a box round the camera target and wraps.
@@ -42,6 +44,24 @@ export function createWeather(scene: Scene) {
   }));
   rain.frustumCulled = false; rain.visible = false; rain.renderOrder = 8;
   scene.add(rain);
+
+  // Snowfall (R7 #84): the same drops as soft flakes that drift down slowly.
+  const flakes = new Points(rainGeo, new ShaderMaterial({
+    uniforms: rainU, transparent: true, depthWrite: false,
+    vertexShader: `attribute vec4 seed; uniform float uTime, uBox; uniform vec2 uCenter; varying float vA;
+      void main() {
+        float H = uBox * 0.55, y = fract(seed.y - uTime * (0.55 + 0.4 * seed.z) * 1.4 / H) * H;
+        vec2 xz = uCenter + (fract(vec2(seed.x, seed.z) - uCenter / uBox) - 0.5) * uBox + 0.35 * vec2(sin(uTime * 0.8 + seed.y * 40.0), cos(uTime * 0.6 + seed.x * 40.0));
+        vA = 1.0 - smoothstep(0.75, 1.0, y / H);
+        vec4 mv = viewMatrix * vec4(xz.x, y, xz.y, 1.0);
+        gl_PointSize = clamp(60.0 / -mv.z, 2.0, 7.0);
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `uniform float uAlpha; uniform vec3 uColor; varying float vA;
+      void main() { float d = length(gl_PointCoord - 0.5) * 2.0; gl_FragColor = vec4(uColor, (1.0 - smoothstep(0.4, 1.0, d)) * vA * min(1.0, uAlpha * 1.8)); }`,
+  }));
+  flakes.frustumCulled = false; flakes.visible = false; flakes.renderOrder = 8;
+  scene.add(flakes);
 
   // Fog banks: soft billboards drifting slowly round the coast, low over the water.
   const quad = new PlaneGeometry(1, 1), bankGeo = new InstancedBufferGeometry();
@@ -88,12 +108,13 @@ export function createWeather(scene: Scene) {
       l.hemiI *= 1 - 0.1 * now.rain + 0.08 * now.fog;
     }
     wet.uRainSky.value.copy(l.horizon).lerp(l.top, 0.35);
-    rainU.uColor.value.set(kit.rain).multiplyScalar(0.45 + 0.55 * day);
+    rainU.uColor.value.set(snowy > 0.5 ? theme().ambience.snow : kit.rain).multiplyScalar(0.45 + 0.55 * day);
     bankU.uColor.value.set(kit.fog).multiplyScalar(0.25 + 0.75 * day);
   }
 
   /** Ease towards `want` and draw it. `base` is the scene's clear-weather fog range. */
-  function update(want: Weather, dt: number, seconds: number, camera: PerspectiveCamera, target: Vector3, base: { near: number; far: number }): void {
+  function update(want: Weather, dt: number, seconds: number, camera: PerspectiveCamera, target: Vector3, base: { near: number; far: number }, snow = 0): void {
+    snowy = snow;
     const k = 1 - Math.exp(-dt / 1.5);
     now.rain += (want.rain - now.rain) * k; now.fog += (want.fog - now.fog) * k;
     if (now.rain < 0.002 && !want.rain) now.rain = 0;
@@ -101,14 +122,15 @@ export function createWeather(scene: Scene) {
     const d = camera.position.distanceTo(target), fog = scene.fog as Fog, mix = (a: number, b: number, t: number) => a + (b - a) * t;
     fog.near = mix(mix(base.near, d + 12, now.rain), d * 0.55, now.fog);
     fog.far = mix(mix(base.far, d + 110, now.rain), d + 48, now.fog);
-    rain.visible = now.rain > 0;
-    if (rain.visible) {
+    rain.visible = now.rain > 0 && snow <= 0.5;
+    flakes.visible = now.rain > 0 && snow > 0.5;
+    if (now.rain > 0) {
       rainU.uTime.value = seconds; rainU.uCenter.value = [target.x, target.z]; rainU.uBox.value = Math.min(70, Math.max(14, d * 1.3)); rainU.uAlpha.value = 0.55 * now.rain;
       rainGeo.setDrawRange(0, Math.ceil(DROPS * now.rain) * 2);
     }
     banks.visible = now.fog > 0;
     bankU.uTime.value = seconds; bankU.uAlpha.value = 0.7 * now.fog;
-    wet.uRain.value = now.rain; wet.uRainTime.value = seconds;
+    wet.uRain.value = now.rain * (1 - snow); wet.uRainTime.value = seconds;
   }
   return { now, setGrid, grade, update };
 }

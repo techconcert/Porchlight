@@ -1,6 +1,7 @@
 import type { MeshLambertMaterial, Vector4 } from 'three';
 import { withPools } from '../pools';
 import { withWet } from '../wet';
+import { withSeason } from '../season';
 
 /**
  * River colour from its depth d (vertex colour red, 1 mid-stream, 0 at the bank): shallow warm turquoise near the stone ledge with a pale foam line
@@ -65,6 +66,8 @@ export const OCC_WIDTH = 1024;
 export const WATER_LIT = 100;
 /** `lit` value that marks meadow and sand tops: the fragment shader multiplies them by the ground's night tint (`uGround`, the very Color the scene's plinth and shore plane use), so they match the plinth and the shore plane at every hour. */
 export const GROUND_LIT = 200;
+/** `lit` that marks roof tiles (snow settles on them, render/season.ts). */
+export const ROOF_LIT = 60;
 /** `lit` that marks asphalt and lane lines (wet in the rain, render/wet.ts); like every value above 50 it never glows. */
 export const ROAD_LIT = 70;
 /** `lit` of a bank vertex with no sand in it (stone: no ground tint); the value rises to GROUND_LIT with the sand mix, and the fragment shader scales the tint by it. Above 150, so it never takes the river's branch. */
@@ -90,5 +93,5 @@ export function patchTownMaterial(m: MeshLambertMaterial, glow: Record<string, {
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat kLit = abs(vLit);\nfloat occ = vLit < 0.0 ? 1.0 : texture2D(uOcc, (vec2(mod(floor(vBid + 0.5), uOccN.x), floor(floor(vBid + 0.5) / uOccN.x)) + 0.5) / uOccN).r;\ntotalEmissiveRadiance += (vLit == 0.0 || vLit > 50.0) ? vec3(0.0) : uGlow * occ * smoothstep(kLit - 0.08, kLit, vLit < 0.0 ? uShop : uHome);')
       .replace('#include <opaque_fragment>', '#include <opaque_fragment>\nif (vLit > 90.0 && vLit < 150.0) gl_FragColor.rgb = riverFxV(uWater, vColor.rgb, vWp, uTime);' + (tint ? '\ngl_FragColor.rgb = mix(gl_FragColor.rgb, uTint.rgb, uTint.a);' : ''));
   };
-  withWet(withPools(m, true), true);
+  withSeason(withWet(withPools(m, true), true), 'town');
 }

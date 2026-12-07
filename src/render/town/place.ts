@@ -11,7 +11,7 @@ import { bendField } from '../bend';
 import { fallEdges, fallLift, liftWeight, subdivide } from '../falls';
 import { meadowColor } from '../meadow';
 import { creaseMask, FOUND_SINK, frameOf, KEEP_WHOLE, refineTemplate } from '../slope';
-import { BANK_LIT, GROUND_LIT, ROAD_LIT, WATER_LIT } from './shader';
+import { BANK_LIT, GROUND_LIT, ROAD_LIT, ROOF_LIT, WATER_LIT } from './shader';
 
 /** What mapping a template onto a quad reads of the town. */
 export interface PlaceCtx {
@@ -174,7 +174,7 @@ export function place(ctx: PlaceCtx, key: string, make: () => Template, q: numbe
     // Up-facing ground on a slope (road, kerb and sidewalk tops, lane lines, meadow) takes the plinth's smooth normal from the slope of the ground field, so the pieces it was cut into shade as one surface (and match the plinth). Ground cells with level corners take it too (it is straight up there): a road template's slight camber tilts single triangles by a few degrees, and flat shading shows them as facets at a low sun (R5 #87 follow-up).
     const lie = (fr !== null || slot === 0) && ny > 0.9 && (s === SLOT.ROAD || s === SLOT.SIDEWALK || s === SLOT.CURB || s === SLOT.LINE || s === SLOT.MEADOW);
     const o = g.split && DETAIL_SLOTS.has(s) ? (g.det ??= newGeo()) : g;
-    const lit = s === SLOT.WATER ? WATER_LIT : s === SLOT.ROAD || s === SLOT.LINE ? ROAD_LIT : s === SLOT.MEADOW || s === SLOT.SAND || s === SLOT.BANKMIX || s === SLOT.BANKWET ? GROUND_LIT : s === SLOT.GLASS || s === SLOT.SHOPGLASS ? (s === SLOT.GLASS ? 1 : -1) * (0.1 + 0.9 * ((hash(cell, i >> 1) % 1000) / 1000)) : s === SLOT.LAMP ? 0.04 + 0.1 * ((hash(cell, i >> 1) % 1000) / 1000) : 0;
+    const lit = s === SLOT.WATER ? WATER_LIT : s === SLOT.ROAD || s === SLOT.LINE ? ROAD_LIT : roof ? ROOF_LIT : s === SLOT.MEADOW || s === SLOT.SAND || s === SLOT.BANKMIX || s === SLOT.BANKWET ? GROUND_LIT : s === SLOT.GLASS || s === SLOT.SHOPGLASS ? (s === SLOT.GLASS ? 1 : -1) * (0.1 + 0.9 * ((hash(cell, i >> 1) % 1000) / 1000)) : s === SLOT.LAMP ? 0.04 + 0.1 * ((hash(cell, i >> 1) % 1000) / 1000) : 0;
     const base = s < 4 ? ctx.wallColour(vid[s]!, level) : s >= SLOT.STONEB && s < SLOT.STONEB + 4 ? ctx.stoneRgb(vid[s - SLOT.STONEB]!) : s >= SLOT.AWNINGB && s < SLOT.AWNINGB + 4 ? ctx.awningRgb(vid[s - SLOT.AWNINGB]!) : roof ? ctx.roofRgb(vid[s - 4]!) : skirt ? null : s === SLOT.MEADOW ? null : baked().slots[s]!;
     for (let j = 0; j < 3; j++) {
       // Baked ambient occlusion (warm, not grey): wall bases, the ground beside them; roofs and parts carry their own in `shade`.

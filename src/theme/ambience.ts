@@ -1,4 +1,20 @@
 import type { Builder } from './geo';
+import type { Season, SeasonPick } from '../town/season';
+
+/** What residents put on: a straw hat, nothing, a scarf, or a woolly hat and scarf. */
+export type Wear = 'sunhat' | 'scarf' | 'woolly';
+
+/** One season's look: how far the meadow and the leaves turn to its colours, the share of trees in blossom, the snow, and what people wear (`coats` null: the everyday ones). */
+export interface SeasonLook {
+  grass: number; grassK: number;
+  leaves: readonly [number, number, number]; leafK: number;
+  blossom: number;
+  snow: number;
+  coats: readonly number[] | null;
+  wear: Wear | null;
+  /** Colours of the thing worn, one per resident. */
+  wearColours: readonly number[];
+}
 
 /** Weather and seasons (R7 #85 #84): the colours, the small wearable things and the words. */
 export interface AmbienceKit {
@@ -10,10 +26,17 @@ export interface AmbienceKit {
     /** An umbrella held in the right hand of a person (person frame: feet at the origin, facing +z, 0.33 tall); the canopy white (it takes an umbrella colour). */
     umbrella(b: Builder): void;
   };
+  snow: number;
+  petal: number;
+  seasons: Record<Season, SeasonLook>;
+  /** Each worn thing in the person frame (see `weather.umbrella`), white where it takes the resident's colour. */
+  wear: Record<Wear, (b: Builder) => void>;
   text: {
     /** Tooltip of the top-right pill. */
     button: string;
     weather: string;
     weathers: Record<'auto' | 'clear' | 'rain' | 'fog', string>;
+    season: string;
+    seasons: Record<SeasonPick, string>;
   };
 }

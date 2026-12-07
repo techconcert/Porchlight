@@ -4,6 +4,7 @@ import { ANCHOR_H } from '../town/decor';
 import { theme } from '../theme';
 import { RIVER_TINT } from './town/shader';
 import { withPools } from './pools';
+import { withSeason, type SeasonKind } from './season';
 import { Builder, V } from '../theme/geo';
 import type { TreeKind } from '../theme/types';
 import type { PlacedDecor, PlacedGarden, PlacedLamp, PlacedString, PlacedTree, PropSet } from '../town/props';
@@ -66,17 +67,18 @@ const radial = (): CanvasTexture => {
  * empty ones cost no draw call). `set` takes a new prop set after an edit; `update` re-buckets the detail levels from the camera; `setNight` lights the lamps.
  */
 export function createProps(scene: Scene) {
-  const mat = withPools(new MeshLambertMaterial({ vertexColors: true })), glowMat = new MeshBasicMaterial({ vertexColors: true });
+  const lambert = (kind: SeasonKind) => withSeason(withPools(new MeshLambertMaterial({ vertexColors: true })), kind);
+  const mat = lambert('prop'), treeMats = { round: lambert('leaf'), conifer: lambert('conifer'), blossom: lambert('blossom') }, glowMat = new MeshBasicMaterial({ vertexColors: true });
   const o = new Object3D(), group = new Object3D();
   scene.add(group);
   const mk = (geo: BufferGeometry, cap: number, cast: boolean, material: MeshLambertMaterial | MeshBasicMaterial = mat) => {
     const m = new InstancedMesh(geo, material, cap);
-    m.castShadow = cast; m.receiveShadow = material === mat; m.frustumCulled = false; m.count = 0;
+    m.castShadow = cast; m.receiveShadow = material !== glowMat; m.frustumCulled = false; m.count = 0;
     group.add(m);
     return m;
   };
   // Trees: [kind][lod]
-  const trees = KINDS.map((k) => [0, 1, 2].map((lod) => { const b = new Builder(); theme().props.tree(b, k, 0, 0, 1, lod, 1); return mk(b.geometry(), TREE_CAP, true); }));
+  const trees = KINDS.map((k) => [0, 1, 2].map((lod) => { const b = new Builder(); theme().props.tree(b, k, 0, 0, 1, lod, 1); return mk(b.geometry(), TREE_CAP, true, treeMats[k]); }));
   // Gardens: [kind][lod]
   const gardens = [0, 1, 2].map((k) => [0, 1, 2].map((lod) => mk(garden(k, lod, 3).main.geometry(), GARDEN_CAP, false)));
   // Courtyards: paths, flagstone rounds, ponds and fountains (stone and water meshes; the water carries the river shader: same tint, glints and swell).
