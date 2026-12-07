@@ -227,3 +227,6 @@ Issue #6: eight official Townscaper store screenshots were studied (outside the 
 ## Beach finds (R7 #81)
 - Small things that lie on the sand are drawn about 1.5 times life size with a slow pale ring under them (`theme().finds.glint`), so they can be spotted and tapped without any HUD. Never more than four at once; nothing expires or is scored.
 - Window boxes (R7 #72): under ground-floor home windows on the street, in the wall frame of the street decor; growth is a stage a day (sprouts, leaves, buds, bloom), never wilts, drawn within 20 world units. Gardening hours only change who steps outside first.
+
+## Panels and the island menu (R7 #74 #80 #78 #77)
+- A new feature joins the island menu (`ui/menu.ts`) instead of adding a pill to the top row, and its panel is `ui/sheet.ts`: one rounded paper card at a time, 40 px targets, words in `theme().keeps`. Player text is only ever set as text, never as HTML. Anything the game offers unasked is a small dismissible card that never covers the work.

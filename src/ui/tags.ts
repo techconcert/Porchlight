@@ -34,6 +34,9 @@ export function createTags({ colours, world, hour, changed }: Options) {
   toggle.innerHTML = t.button.icon; // (the theme's own svg)
   toggle.setAttribute('aria-pressed', 'false');
   colours.appendChild(toggle);
+  // The swatch bar (and so this button) stays above the toolbar however many rows it wraps to on a phone.
+  const tools = document.getElementById('tools');
+  if (tools) new ResizeObserver(() => { colours.style.bottom = `${window.innerHeight - tools.getBoundingClientRect().top + 8}px`; }).observe(tools);
   const set = (v: boolean) => { if (on && !v) closeSheet(); on = v; toggle.setAttribute('aria-pressed', String(v)); };
   colours.addEventListener('click', (e) => { if (!toggle.contains(e.target as Node)) set(false); }); // (picking a colour goes back to painting)
   for (const type of ['pointermove', 'pointerdown'] as const) window.addEventListener(type, (e) => { px = e.clientX; py = e.clientY; }, true);
