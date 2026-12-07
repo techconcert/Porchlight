@@ -202,3 +202,11 @@ Issue #6: eight official Townscaper store screenshots were studied (outside the 
 - **Piers, stilts, causeways:** dark `PALETTE.beam` frames and rails, light weathered planks (proposed `PALETTE.plank` 0xdcc08e), stone embankment for causeways (the river bank's blue-grey stone: bullnose coping, wall to a ledge above the water, a step, a darker wet wall to the seabed, a foam line at the foot; road and sidewalks level with land streets); everything follows the rounded-edges rule; deck top equals the sidewalk top (`CURB_H`) so a pier joins a sidewalk flush.
 - **Coast end pieces (v3 #38):** a river that reaches the coast opens into the sea at one level with no wall or step: its banks curve in and round into sand rims, the water runs on as a channel whose sand strip and foam round into the banks, the river tint fades into the shallow turquoise. A road that stops at the shore ends in a turning head (paved roundel with a painted ring) or a stone quay head (the causeway kit, rounded end); houses keep a strip of grass between plinth and sand.
 - **Budget:** v3 additions must fit the existing 150 calls and 300k triangles (about 30 calls and 7k triangles of headroom at the street camera today); see the spec, section 7.
+
+## Residents' life (R6 #67 #68 #69 #75)
+
+- Bubbles over residents (render/bubbles.ts): rounded cream bubble with a small tail, one flat rounded icon in two or three theme palette colours, about 30 px on screen, at most 6 at once, fading between 14 and 24 world units. One bubble per greeting, never two overlapping.
+- A mood must follow what the sim says the resident is doing (`moodOf` in town/life.ts); no mood for an activity the sim does not have.
+- Residents' extra life (chats, strolls, outings) is visual only on top of the schedule: it never changes routes, occupancy or traffic, and ends or is removed when the resident or home changes. Evening strollers are home before 23:00; lanterns use an unlit material plus a soft additive halo that fades in with the night.
+- Words (names, activity sentences) come from the theme text (`text.life`), never from code.
+- The follow card matches the clock pill (cream, blurred, soft shadow), 40 px touch targets; Esc, the close button or a click on empty ground stops following.

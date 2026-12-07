@@ -144,3 +144,11 @@ export interface Theme {
   props: PropKit;
   text: ThemeText;
 }
+  /** The follow card (#67): residents' names and the sentences about them. `{n}` is a number of storeys. */
+  life: {
+    names: readonly string[];
+    families: readonly string[];
+    /** What a resident is doing, by activity (see town/life.ts `Act`). */
+    doing: Readonly<Record<'work-walk' | 'home-walk' | 'work-drive' | 'home-drive' | 'at-work' | 'at-home' | 'water' | 'read' | 'tend' | 'stroll' | 'stroll-home' | 'chat', string>>;
+    home: string; work: string; noWork: string; stop: string;
+  };

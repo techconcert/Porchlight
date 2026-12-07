@@ -8,6 +8,8 @@ interface Options {
   onHover(vertex: number): void;
   onAdd(vertex: number): void;
   onRemove(vertex: number): void;
+  /** A plain click or tap at a screen point, before it is picked: return true to consume it (no tool runs). */
+  tap?(clientX: number, clientY: number): boolean;
 }
 
 /** Pointer-event input: hover, click to add, right-click / long-press to remove. */
@@ -67,6 +69,7 @@ export function attachPointer(o: Options): void {
     if (!d || d.id !== ev.pointerId) return;
     down = null;
     if (cancelled || d.moved || d.handled) return;
+    if (ev.button === 0 && o.tap?.(ev.clientX, ev.clientY)) return;
     const v = o.pick(ev.clientX, ev.clientY);
     if (v < 0) return;
     if (ev.button === 0) o.onAdd(v);

@@ -1,4 +1,4 @@
-import { BufferGeometry, Color, Float32BufferAttribute, InstancedBufferAttribute, InstancedMesh, MeshLambertMaterial, Object3D, type PerspectiveCamera, type Scene } from 'three';
+import { BufferGeometry, Color, MeshBasicMaterial, Vector3, Float32BufferAttribute, InstancedBufferAttribute, InstancedMesh, MeshLambertMaterial, Object3D, type PerspectiveCamera, type Scene } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MAX_CARS, MAX_VISIBLE_WALKERS, PROP_RINGS } from '../config';
 import { beam, blob, Builder, col } from '../theme/geo';
@@ -7,6 +7,7 @@ import type { CarKind, PersonKind } from '../theme/types';
 import type { Car } from '../town/traffic';
 import type { Walker } from '../town/walkers';
 import { MAX_OUT, type Outing } from '../town/outdoors';
+import { MAX_STROLL, type Stroller } from '../town/strolls';
 
 /** What the person meshes read: a walker, or a resident standing outdoors (`squash` below 1 kneels or sits). */
 type Figure = Pick<Walker, 'state' | 'look' | 'x' | 'y' | 'z' | 'dx' | 'dy' | 'sc' | 'phase'> & { squash?: number };
@@ -48,13 +49,32 @@ transformed.y += abs(sw) * 0.012;`);
   const propMesh = (fill: (b: Builder) => void) => { const b = new Builder(); fill(b); const m = new InstancedMesh(b.geometry(), new MeshLambertMaterial({ vertexColors: true }), MAX_OUT); m.frustumCulled = false; m.count = 0; m.castShadow = true; scene.add(m); return m; };
   const can = propMesh((b) => { blob(b, [0.078, 0.07, 0.045], [0.018, 0.016, 0.018], () => tin, { rows: 3, cols: 7 }); beam(b, [0.078, 0.078, 0.06], [0.078, 0.1, 0.095], 0.006, 0.006, 0.002, () => tin); });
   const book = propMesh((b) => { blob(b, [0, 0.12, 0.072], [0.034, 0.006, 0.025], () => cover, { rows: 2, cols: 6 }); });
-  const handle = { count: 0 };
+  // Evening companions (#75), in the person's frame: a dog on a leash ahead of the left hand, a lantern in the right hand (unlit material, so it keeps its colour at dusk; its halo is a sprite, see render/bubbles.ts).
+  const pal = theme().palette, fur = col(pal.timber), furPale = col(pal.trim), ironC = col(pal.iron), lampC = col(pal.lamp), leash = col(pal.awning);
+  const dog = propMesh((b) => {
+    blob(b, [-0.075, 0.048, 0.2], [0.03, 0.028, 0.058], () => fur, { rows: 3, cols: 7 });
+    blob(b, [-0.075, 0.075, 0.27], [0.026, 0.024, 0.027], () => fur, { rows: 3, cols: 7 });
+    blob(b, [-0.075, 0.066, 0.295], [0.012, 0.01, 0.012], () => furPale, { rows: 2, cols: 5 });
+    for (const sg of [-1, 1]) blob(b, [-0.075 + sg * 0.021, 0.09, 0.262], [0.009, 0.016, 0.008], () => ironC, { rows: 2, cols: 5 });
+    for (const [dx, dz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]] as const) blob(b, [-0.075 + dx * 0.016, 0.014, 0.2 + dz * 0.032], [0.01, 0.016, 0.01], () => furPale, { rows: 2, cols: 5 });
+    beam(b, [-0.075, 0.07, 0.145], [-0.075, 0.11, 0.115], 0.008, 0.008, 0.003, () => fur);
+    beam(b, [-0.058, 0.066, 0.01], [-0.075, 0.07, 0.19], 0.0025, 0.0025, 0.001, () => leash);
+  });
+  const lantern = new Builder();
+  beam(lantern, [0.078, 0.07, 0.06], [0.078, 0.08, 0.085], 0.004, 0.004, 0.001, () => ironC);
+  blob(lantern, [0.078, 0.052, 0.085], [0.017, 0.022, 0.017], () => lampC, { rows: 3, cols: 7 });
+  blob(lantern, [0.078, 0.08, 0.085], [0.015, 0.006, 0.015], () => ironC, { rows: 2, cols: 6 });
+  const lamp = new InstancedMesh(lantern.geometry(), new MeshBasicMaterial({ vertexColors: true }), MAX_STROLL);
+  lamp.frustumCulled = false; lamp.count = 0; scene.add(lamp);
+  const handle = { count: 0, lanterns: [] as number[] };
+  const hand = new Vector3(0.078, 0.052, 0.085);
   /** Draw the walking walkers (first MAX_VISIBLE_WALKERS) and the residents outdoors. Grid (x, y) -> world (x, z, -y). */
-  function draw(walkers: Iterable<Figure>, outdoors: readonly Outing[] = []): number {
+  function draw(walkers: Iterable<Figure>, outdoors: readonly Outing[] = [], strolls: readonly Stroller[] = []): number {
     const n = [0, 0, 0].map(() => [0, 0, 0]), cp = camera.position;
-    let total = 0, nCan = 0, nBook = 0;
+    let total = 0, nCan = 0, nBook = 0, nDog = 0, nLamp = 0;
+    handle.lanterns.length = 0;
     const put = (m: InstancedMesh, i: number) => m.setMatrixAt(i, o.matrix);
-    for (const w of [...walkers, ...outdoors] as Figure[]) {
+    for (const w of [...walkers, ...outdoors, ...strolls] as Figure[]) {
       if (w.state === 'rest' || w.state === 'drive') continue;
       if (total === N) break;
       const v = (w.look[1] + w.look[2]) % 3, lod = lodOf(Math.hypot(cp.x - w.x, cp.y - 0.15, cp.z + w.y), RINGS_P), m = meshes[v]![lod]!, i = n[v]![lod]!++;
@@ -62,6 +82,9 @@ transformed.y += abs(sw) * 0.012;`);
       m.setMatrixAt(i, o.matrix);
       const kind = (w as Outing).kind;
       if (kind === 'water') put(can, nCan++); else if (kind === 'read') put(book, nBook++);
+      const mate = (w as Stroller).companion;
+      if (mate === 'dog') put(dog, nDog++);
+      else if (mate === 'lantern') { lamp.setMatrixAt(nLamp++, o.matrix); const p = hand.clone().applyMatrix4(o.matrix); handle.lanterns.push(p.x, p.y, p.z); }
       const g = m.geometry; coats[w.look[0] % coats.length]!.toArray((g.getAttribute('aTint') as InstancedBufferAttribute).array, i * 3);
       g.getAttribute('aPhase').setX(i, w.state === 'fade' ? 0 : w.phase);
       total++;
@@ -71,6 +94,7 @@ transformed.y += abs(sw) * 0.012;`);
       m.count = n[v]![l]!; m.instanceMatrix.needsUpdate = true; (g.getAttribute('aTint') as InstancedBufferAttribute).needsUpdate = true; g.getAttribute('aPhase').needsUpdate = true;
     }
     can.count = nCan; can.instanceMatrix.needsUpdate = true; book.count = nBook; book.instanceMatrix.needsUpdate = true;
+    dog.count = nDog; dog.instanceMatrix.needsUpdate = true; lamp.count = nLamp; lamp.instanceMatrix.needsUpdate = true;
     handle.count = total;
     return total;
   }

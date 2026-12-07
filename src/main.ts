@@ -13,6 +13,9 @@ import { createColourPicker } from './ui/colours';
 import { createPhoto } from './ui/photo';
 import { Clock } from './sim/clock';
 import { createCars, createPeds } from './render/figures';
+import { createBubbles, createGlows } from './render/bubbles';
+import { Bubbles, doingText, residentName } from './town/life';
+import { createFollowCard, followStep } from './ui/follow';
 import { createProps } from './render/props';
 import { createWildlife } from './render/wildlife';
 import { createOpenSea } from './render/opensea';
@@ -49,6 +52,10 @@ view.follow.surface = (x, z) => {
 };
 const figures = createPeds(view.scene, view.camera);
 const carMeshes = createCars(view.scene, view.camera);
+const bubbleView = createBubbles(view.scene, view.camera);
+const glows = createGlows(view.scene, view.camera);
+/** Mood and greeting bubbles (town/life.ts). */
+const bubbles = new Bubbles();
 const props = createProps(view.scene);
 const wild = createWildlife(view.scene, view.camera);
 let nbrs = vertexNeighbors(w.grid);
@@ -58,6 +65,10 @@ const refreshProps = () => {
   prunePlanted(w.planted, set);
   props.set(set);
   w.peds.outdoors.setSpots(buildSpots(w.grid, w.occ, w.data.buildings, set.gardens, (v) => w.town.roofPlan.terrace(v), nbrs));
+  w.peds.waterside = (x, y) => {
+    const q = locateQuad(w.grid, x, y);
+    return q >= 0 && [0, 1, 2, 3].some((i) => { const v = w.grid.quads[q * 4 + i]!; return [v, ...nbrs[v]!].some((u) => w.grid.terrain[u] !== 0 || w.occ.hasRiver(u)); });
+  };
   w.peds.outdoors.router = (home, x, y) => gardenRoute(w.grid, w.occ, w.data.walks, home, x, y);
   w.wildlife.setHabitat(buildHabitat(w.grid, w.occ, nbrs, set, (v) => (w.town.roofPlan.terrace(v) ? null : w.town.roofPlan.roof(v))));
 };
@@ -92,6 +103,8 @@ function resetMap(seed?: number) {
   colours.reset();
   clock.hour = START_HOUR;
   clock.speed = 1;
+  bubbles.clear();
+  stopFollow();
   hovered = -1;
   refreshHover();
   drawBays(w.data);
@@ -194,9 +207,42 @@ const addFloor = (v: number, shop: boolean) => {
   return ok;
 };
 
+/** The resident the camera follows (#67), seconds since it began, and the card. */
+let following = -1, followT = 0;
+const stopFollow = () => { following = -1; followCard.hide(); };
+const followCard = createFollowCard(document.body, stopFollow);
+const startFollow = (key: number) => {
+  const r = w.peds.walkers.get(key);
+  if (!r) return;
+  const L = theme().text.life, floors = (id: number) => w.data.buildings.find((b) => b.id === id)?.floors ?? 1;
+  following = key; followT = 0;
+  followCard.show(residentName(key, r.home), [L.home.replace('{n}', String(floors(r.home))), r.work >= 0 ? L.work.replace('{n}', String(floors(r.work))) : L.noWork]);
+};
+window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && following >= 0) stopFollow(); });
+/** The resident whose figure is within FOLLOW_PICK px of a screen point (nearest on screen), or -1. */
+const FOLLOW_PICK = 30;
+function residentAt(clientX: number, clientY: number): number {
+  const r = view.renderer.domElement.getBoundingClientRect(), p = new Vector3();
+  let best = -1, bd = FOLLOW_PICK;
+  for (const a of w.peds.actors()) {
+    p.set(a.x, 0.07 + a.z + 0.14, -a.y).project(view.camera);
+    if (p.z > 1) continue;
+    const d = Math.hypot(((p.x + 1) / 2) * r.width + r.left - clientX, ((1 - p.y) / 2) * r.height + r.top - clientY);
+    if (d < bd) { bd = d; best = a.key; }
+  }
+  return best;
+}
+
 attachPointer({
   dom: view.renderer.domElement,
   pick,
+  tap(x, y) {
+    const k = residentAt(x, y);
+    if (k >= 0) { startFollow(k); return true; }
+    if (following < 0) return false;
+    stopFollow(); // (clicking empty ground stops following and does not build)
+    return true;
+  },
   onHover(v) {
     if (photo.active) return;
     hovered = v;
@@ -250,7 +296,16 @@ view.renderer.setAnimationLoop((now) => {
   }
   w.peds.update(clock.hour, (dtMs / 1000) * clock.speed);
   w.traffic.update((dtMs / 1000) * clock.speed);
-  figures.draw(w.peds.walkers.values(), w.peds.outdoors.outings);
+  figures.draw(w.peds.walkers.values(), w.peds.outdoors.outings, w.peds.strolls.walkers);
+  glows.set(figures.mesh.lanterns, light.home);
+  for (const e of w.peds.greet.events.splice(0)) { const a = w.peds.actor(e.key); if (a) bubbles.add(a, e.icon, e.dur); }
+  bubbles.update((dtMs / 1000) * clock.speed, clock.hour, (k) => w.peds.actor(k), () => w.peds.actors(), [view.controls.target.x, -view.controls.target.z]);
+  bubbleView.draw(bubbles.list);
+  if (following >= 0) {
+    const p = w.peds.where(following);
+    if (!p) stopFollow();
+    else { followT += dtMs / 1000; followStep(view.controls, view.camera, p.x, -p.y, dtMs / 1000, followT); followCard.setDoing(doingText(p.act)); }
+  }
   carMeshes.draw(w.traffic.cars.values());
   carMeshes.setNight(light.home);
   w.wildlife.update(Math.min(dtMs / 1000, 0.1) * clock.speed, clock.hour);
@@ -270,7 +325,7 @@ const project = (v: number, y = 0): [number, number] => {
 };
 
 if (import.meta.env.DEV) {
-  const handle = { sound, photo, openSea, seaLife, colours, config, wild, ray, V3: Vector3, figures, carMeshes, props, debug, view, toolbar, renderer: view.renderer, project, pick, resetMap, generate, edit: (v: number, mode: 'add' | 'remove', fn: () => boolean) => w.town.edit(v, mode, fn, performance.now()), clock };
+  const handle = { sound, photo, bubbles, follow: { start: startFollow, stop: stopFollow, get key() { return following; }, residentAt }, openSea, seaLife, colours, config, wild, ray, V3: Vector3, figures, carMeshes, props, debug, view, toolbar, renderer: view.renderer, project, pick, resetMap, generate, edit: (v: number, mode: 'add' | 'remove', fn: () => boolean) => w.town.edit(v, mode, fn, performance.now()), clock };
   for (const k of ['grid', 'occ', 'town', 'data', 'peds', 'traffic', 'planted', 'wildlife'] as const) Object.defineProperty(handle, k, { get: () => w[k], enumerable: true });
   Object.assign(window, { porchlight: handle });
 }

@@ -7,6 +7,9 @@ import { assignJobs, placeAt, type Place, type Resident } from './jobs';
 import type { WalkGraph } from './walks';
 import { carDrivers, type Traffic } from './traffic';
 import { Outdoors } from './outdoors';
+import type { Act, Actor } from './life';
+import { Greetings } from './greet';
+import { Strolls, type StrollRoute } from './strolls';
 
 /** Sideways shift of the walking line to the right of travel (the sidewalk strip holds two people side by side; the line runs a quarter of the way in from its middle). */
 const OFFSET = 0.07;
@@ -14,6 +17,8 @@ const OFFSET = 0.07;
 const ROOM_SHARE = 0.25;
 /** Distance over which a walker shrinks into / grows out of a door, and seconds to fade out when stranded. */
 const DOOR = 0.3, FADE_SECONDS = 0.4;
+/** Stroll length (cost units, one way): shortest and longest. */
+const STROLL_MIN = 2, STROLL_MAX = 6.5;
 
 /** `cross[i]`: polyline segment i lies on a street crossing. */
 export interface Route { pts: number[]; cum: number[]; cross?: boolean[]; /** Road surface height at each point (bridges); absent means flat. */ hs?: number[] }
@@ -32,6 +37,8 @@ export interface Walker extends Resident {
   x: number; y: number; z: number; dx: number; dy: number; sc: number; phase: number;
   fade: number;
   cool: number;
+  /** Game seconds left standing in a chat with a neighbour (#69); the walker does not advance while above 0. */
+  pause: number;
   /** Indices into the clothing palettes. */
   look: [number, number, number];
 }
@@ -83,11 +90,17 @@ export class Pedestrians {
   garageHomes = new Set<number>();
   /** Residents on terraces and in gardens (issue #24); pure decoration on top of the schedule. */
   readonly outdoors = new Outdoors();
+  /** Neighbours who wave or stop to chat (#69). */
+  readonly greet = new Greetings();
+  /** Dusk strollers with a dog or a lantern (#75). `waterside(x, y)`: a sidewalk point beside the sea or a river (set by main.ts); strolls head there when they can. */
+  readonly strolls = new Strolls();
+  waterside: ((x: number, y: number) => boolean) | null = null;
 
   constructor(private readonly town: { buildings: Building[]; walks: WalkGraph }, private readonly size: number, readonly traffic?: Traffic) {
     this.occupied = new Uint8Array(size).fill(1);
     this.resident = new Int32Array(size);
     this.present = new Int32Array(size);
+    this.strolls.router = (home, seq) => this.strollRoute(home, seq);
   }
 
   private door(b: number): number | undefined { return this.town.walks.doors.get(b); }
@@ -122,7 +135,9 @@ export class Pedestrians {
   reset(hour: number): void {
     this.traffic?.reset();
     this.outdoors.clear();
-    for (const w of this.walkers.values()) { w.state = 'rest'; w.place = w.work >= 0 ? placeAt(w.schedule, hour) : 'home'; }
+    this.greet.clear();
+    this.strolls.clear();
+    for (const w of this.walkers.values()) { w.pause = 0; w.state = 'rest'; w.place = w.work >= 0 ? placeAt(w.schedule, hour) : 'home'; }
   }
 
   /** Re-assign jobs and re-route after the town changed. Keeps residents (and their jobs) that are still valid. */
@@ -137,7 +152,7 @@ export class Pedestrians {
       let w = this.walkers.get(k);
       if (!w) {
         const h = hash(k, 5);
-        w = { ...r, state: 'rest', place: r.work >= 0 ? placeAt(r.schedule, hour) : 'home', route: { pts: [], cum: [] }, s: 0, seg: 0, fromDoor: true, then: false, speed: WALK_SPEED * (0.9 + 0.2 * ((h >>> 8) % 100) / 100), x: 0, y: 0, z: 0, dx: 0, dy: 1, sc: 1, phase: 0, fade: 0, cool: 0, look: [h % theme().palette.coats.length, (h >>> 4) % theme().palette.pants.length, (h >>> 8) % theme().palette.skin.length] };
+        w = { ...r, state: 'rest', place: r.work >= 0 ? placeAt(r.schedule, hour) : 'home', route: { pts: [], cum: [] }, s: 0, seg: 0, fromDoor: true, then: false, speed: WALK_SPEED * (0.9 + 0.2 * ((h >>> 8) % 100) / 100), x: 0, y: 0, z: 0, dx: 0, dy: 1, sc: 1, phase: 0, fade: 0, cool: 0, pause: 0, look: [h % theme().palette.coats.length, (h >>> 4) % theme().palette.pants.length, (h >>> 8) % theme().palette.skin.length] };
         this.walkers.set(k, w);
         continue;
       }
@@ -225,6 +240,7 @@ export class Pedestrians {
           }
         }
       } else if (w.state === 'walk') {
+        if (w.pause > 0) { w.pause -= dt; if (w.home >= 0) this.resident[w.home]!++; continue; } // (standing in a chat: the route and position are untouched)
         w.s += w.speed * dt;
         if (w.s < w.route.cum[w.route.cum.length - 1]!) {
           this.pose(w);
@@ -240,10 +256,76 @@ export class Pedestrians {
       if (w.home >= 0) { this.resident[w.home]!++; if (w.state === 'rest' && w.place === 'home') this.present[w.home]!++; }
     }
     this.outdoors.update(hour, dt, this.walkers);
+    this.greet.update(dt, this.walkers.values());
+    this.strolls.update(hour, dt, this.walkers, (key, home) => this.outdoors.outings.some((o) => o.key === key || o.home === home));
     for (let b = 0; b < this.size; b++) {
       const v = this.resident[b] === 0 || this.present[b]! > 0 ? 1 : 0;
       if (v !== this.occupied[b]) { this.occupied[b] = v; this.occupiedChanged = true; }
     }
+  }
+
+  /** Out-and-back stroll from the door of `home` over sidewalk nodes only (never a crossing), 2 to 8 length units out, to a spot beside water when there is one. Null: nowhere to go. */
+  private strollRoute(home: number, seq: number): StrollRoute | null {
+    const g = this.town.walks, d = this.door(home);
+    if (d === undefined) return null;
+    const dist = new Map<number, number>([[d, 0]]), prev = new Map<number, number>(), open = [d];
+    while (open.length) {
+      open.sort((a, b) => dist.get(b)! - dist.get(a)!);
+      const a = open.pop()!, da = dist.get(a)!;
+      for (const e of g.adj[a]!) {
+        if (e.cross || e.to >= g.sidewalk || da + e.cost > STROLL_MAX) continue;
+        if (da + e.cost < (dist.get(e.to) ?? Infinity)) { dist.set(e.to, da + e.cost); prev.set(e.to, a); open.push(e.to); }
+      }
+    }
+    const far = [...dist].filter(([n, c]) => n !== d && c >= STROLL_MIN).map(([n]) => n).sort((a, b) => a - b);
+    const wet = far.filter((n) => this.waterside?.(g.x[n]!, g.y[n]!));
+    const pool = wet.length ? wet : far;
+    if (!pool.length) return null;
+    const target = pool[hash(home, seq + 71) % pool.length]!, out = [target];
+    while (out[0] !== d) out.unshift(prev.get(out[0]!)!);
+    const a = smoothRoute(g, out), b = smoothRoute(g, [...out].reverse()), pts = [...a.pts, ...b.pts], cum = [0];
+    for (let i = 2; i < pts.length; i += 2) cum.push(cum[cum.length - 1]! + Math.hypot(pts[i]! - pts[i - 2]!, pts[i + 1]! - pts[i - 1]!));
+    return { pts, cum, hs: g.h ? Array.from({ length: pts.length / 2 }, (_, i) => g.h!(pts[i * 2]!, pts[i * 2 + 1]!)) : undefined };
+  }
+
+  /** What walker `w` is doing now (outings, strolls and chats override the schedule). */
+  act(w: Walker): Act {
+    const out = this.outdoors.outings.find((o) => o.key === w.key);
+    if (out) return out.kind;
+    const st = this.strolls.walkers.find((o) => o.key === w.key);
+    if (st) return Strolls.returning(st) ? 'stroll-home' : 'stroll';
+    if (w.state === 'walk') return w.pause > 0 ? 'chat' : w.place === 'work' ? 'work-walk' : 'home-walk';
+    if (w.state === 'drive') return w.place === 'work' ? 'work-drive' : 'home-drive';
+    return w.place === 'work' ? 'at-work' : 'at-home';
+  }
+
+  /** Residents on screen: those walking, plus those outdoors on a terrace or in a garden. Position as drawn. */
+  actors(): Actor[] {
+    const out: Actor[] = [];
+    for (const w of this.walkers.values()) if (w.state === 'walk') out.push({ key: w.key, x: w.x, y: w.y, z: w.z, act: this.act(w) });
+    for (const o of this.outdoors.outings) out.push({ key: o.key, x: o.x, y: o.y, z: o.z, act: o.kind });
+    for (const o of this.strolls.walkers) out.push({ key: o.key, x: o.x, y: o.y, z: o.z, act: Strolls.returning(o) ? 'stroll-home' : 'stroll' });
+    return out;
+  }
+
+  actor(key: number): Actor | undefined {
+    const o = this.outdoors.outings.find((x) => x.key === key);
+    if (o) return { key, x: o.x, y: o.y, z: o.z, act: o.kind };
+    const st = this.strolls.walkers.find((x) => x.key === key);
+    if (st) return { key, x: st.x, y: st.y, z: st.z, act: Strolls.returning(st) ? 'stroll-home' : 'stroll' };
+    const w = this.walkers.get(key);
+    return w && w.state === 'walk' ? { key, x: w.x, y: w.y, z: w.z, act: this.act(w) } : undefined;
+  }
+
+  /** Where resident `key` is and what they do, for the follow camera and card (#67): as drawn when visible, otherwise at the door of the building they are in (or on the road in a car). Undefined: no such resident. */
+  where(key: number): (Actor & { visible: boolean }) | undefined {
+    const w = this.walkers.get(key);
+    if (!w || w.home < 0) return undefined;
+    const a = this.actor(key);
+    if (a) return { ...a, visible: true };
+    const door = this.town.buildings.find((b) => b.id === (w.place === 'work' ? w.work : w.home))?.door;
+    const at = w.state === 'drive' || !door ? w : door;
+    return { key, x: at.x, y: at.y, z: 0, act: this.act(w), visible: false };
   }
 
   counts() {
