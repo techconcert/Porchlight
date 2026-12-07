@@ -4,7 +4,12 @@ import type { Act } from '../town/life';
 /** What the memory book counts (see town/tally.ts). */
 export type Built = 'homes' | 'shops' | 'roads' | 'rivers' | 'piers' | 'trees' | 'hills';
 
+/** The ideas (see town/ideas.ts). */
+export type Idea = 'grove' | 'bridge' | 'sunset' | 'pier' | 'name' | 'paint' | 'hill' | 'follow' | 'photo';
+
 export interface KeepsText {
+  /** Optional ideas (#77). `on` and `off` are the menu item in each state. */
+  ideas: { on: string; off: string; heading: string; skip: string; never: string; done: string; text: Readonly<Record<Idea, string>> };
   /** The memory book (#78). `{n}` a number, `{island}` the island's name; each count has one and many. */
   book: {
     item: string; title: string; soFar: string; empty: string; older: string; newer: string; movedIn: string; nobody: string; more: string; built: string; quiet: string; named: string;

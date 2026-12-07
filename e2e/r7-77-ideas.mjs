@@ -1,0 +1,32 @@
+// R7 #77: the idea card on a wide window and on a phone-width one, "done", "No more ideas", and the narrow top row with the island menu.
+import { launch, villageTown } from './fixtures.mjs';
+
+const f = await launch({ port: 5322, dsf: 1, frozen: true });
+const { page } = f;
+await f.at(11);
+await f.wait(1500);
+await villageTown(page);
+await f.view([2, 15, 14], [0, 0, 0]);
+await f.wait(5000);
+await page.evaluate(() => window.porchlight.ideas.show('grove'));
+await page.waitForSelector('#idea:not([hidden])', { timeout: 20000 });
+await f.wait(1000);
+await page.screenshot({ path: 'docs/qa/r7-77-card.png' });
+await page.evaluate(() => { const { planted, grid, occ } = window.porchlight; for (let v = 0, n = 0; v < grid.vertexCount && n < 5; v++) if (occ.buildable(v) && occ.ground(v) === 0) { planted.set(v, 0); n++; } });
+await page.waitForFunction(() => document.querySelector('#idea')?.textContent.includes('Lovely'), null, { timeout: 20000 });
+const done = true;
+await page.setViewportSize({ width: 390, height: 780 });
+await page.evaluate(() => window.porchlight.ideas.show('bridge'));
+await f.wait(5000);
+await page.screenshot({ path: 'docs/qa/r7-77-narrow.png' });
+const overlap = await page.evaluate(() => { const a = document.querySelector('#idea').getBoundingClientRect(), b = document.querySelector('#topright').getBoundingClientRect(); return a.top < b.bottom; });
+await page.click('#morebtn');
+await f.wait(500);
+await page.screenshot({ path: 'docs/qa/r7-77-narrow-menu.png' });
+await page.click('#sheet header button');
+await page.click('#idea button:text-is("No more ideas")');
+const hidden = await page.$eval('#idea', (e) => e.hidden);
+await page.reload();
+await page.waitForFunction(() => window.porchlight);
+console.log({ done, overlap, hidden, offAfterReload: await page.evaluate(() => window.porchlight.ideas.off), errors: f.errors });
+await f.close();

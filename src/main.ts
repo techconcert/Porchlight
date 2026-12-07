@@ -43,6 +43,8 @@ import { pruneEntries } from './town/names';
 import { createShare } from './ui/share';
 import { createMenu } from './ui/menu';
 import { createBook } from './ui/book';
+import { createIdeas } from './ui/ideas';
+import { closeSheet } from './ui/sheet';
 
 // The theme is fixed at boot: to use another, call setTheme(...) here, before anything reads it.
 document.title = theme().text.title;
@@ -167,10 +169,12 @@ const photo = createPhoto({ view, clock, parent: topRight, seed: () => w.seed })
 // R7 #80: island codes, and the island menu
 const share = createShare({ world: () => w, reset: resetMap, loaded: () => { view.setTerrain(); w.town.rebuildAll(); refreshProps(); } });
 const book = createBook({ world: () => w, canvas: view.renderer.domElement }); // (#78)
+const ideas = createIdeas({ world: () => w, below: topRight, target: view.controls.target, hour: () => clock.hour, following: () => following >= 0, photo: () => photo.active }); // (#77)
 createMenu(topRight, [
   { label: () => theme().keeps.book.item, run: () => book.open() },
   { label: () => theme().keeps.share.item, run: () => share.openShare() },
   { label: () => theme().keeps.share.loadItem, run: () => share.openLoad() },
+  { label: () => (ideas.off ? theme().keeps.ideas.off : theme().keeps.ideas.on), run: () => { ideas.toggle(); closeSheet(); } },
 ]);
 
 // R7 #81 beach finds
@@ -352,6 +356,7 @@ view.renderer.setAnimationLoop((now) => {
   w.peds.update(clock.hour, (dtMs / 1000) * clock.speed);
   w.traffic.update((dtMs / 1000) * clock.speed);
   book.update((dtMs / 1000) * clock.speed); // (#78)
+  ideas.update(dtMs / 1000); // (#77)
   events.update(clock.hour, (dtMs / 1000) * clock.speed);
   eventsView.update(events, view.camera.position);
   figures.draw([...events.guests, ...w.peds.walkers.values()], w.peds.outdoors.outings, w.peds.strolls.walkers);
@@ -386,7 +391,7 @@ const project = (v: number, y = 0): [number, number] => {
 };
 
 if (import.meta.env.DEV) {
-  const handle = { weather, sky, days, events, eventsView, tags, share, book, sound, photo, bubbles, follow: { start: startFollow, stop: stopFollow, get key() { return following; }, residentAt }, openSea, seaLife, colours, config, wild, ray, V3: Vector3, figures, carMeshes, props, debug, view, toolbar, renderer: view.renderer, project, pick, resetMap, generate, edit: (v: number, mode: 'add' | 'remove', fn: () => boolean) => w.town.edit(v, mode, fn, performance.now()), clock };
+  const handle = { weather, sky, days, events, eventsView, tags, share, book, ideas, sound, photo, bubbles, follow: { start: startFollow, stop: stopFollow, get key() { return following; }, residentAt }, openSea, seaLife, colours, config, wild, ray, V3: Vector3, figures, carMeshes, props, debug, view, toolbar, renderer: view.renderer, project, pick, resetMap, generate, edit: (v: number, mode: 'add' | 'remove', fn: () => boolean) => w.town.edit(v, mode, fn, performance.now()), clock };
   for (const k of ['grid', 'occ', 'town', 'data', 'peds', 'traffic', 'planted', 'wildlife'] as const) Object.defineProperty(handle, k, { get: () => w[k], enumerable: true });
   Object.assign(window, { porchlight: handle });
   Object.assign(handle, { beachFinds }); // (#81)

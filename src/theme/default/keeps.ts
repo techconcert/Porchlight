@@ -3,6 +3,14 @@ import type { KeepsText } from '../keeps';
 const svg = (d: string) => `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 
 export const keeps: KeepsText = {
+  ideas: {
+    on: 'Ideas: on', off: 'Ideas: off', heading: 'An idea, if you like', skip: 'Skip', never: 'No more ideas', done: 'Lovely.',
+    text: {
+      grove: 'Plant a little grove: five trees close together.', bridge: 'Build a bridge: a road across a river.', sunset: 'Watch the sunset from a pier.',
+      pier: 'Run a pier out into the sea.', name: 'Name a house (Paint, then the tag).', paint: 'Give a house a colour of its own.',
+      hill: 'Raise a small hill.', follow: 'Tap someone and follow them for a while.', photo: 'Take a postcard of your favourite corner.',
+    },
+  },
   book: {
     item: 'Memory book', title: 'Week {n} on {island}', soFar: 'This week so far', empty: 'The first page fills as you build.', older: 'Older', newer: 'Newer',
     movedIn: 'Moved in', nobody: 'No new neighbours this week.', more: 'and {n} more', built: 'Built', quiet: 'A quiet week.', named: 'Newly named',
