@@ -65,3 +65,6 @@ export const slew = (cur: number, target: number, dt: number, tau: number) => cu
 
 /** Does a one-shot event with `rate` per second fire in a tick of `dt` seconds? `r` is a uniform random number in [0, 1). */
 export const fires = (rate: number, dt: number, r: number) => r < 1 - Math.exp(-rate * dt);
+
+/** Sound plays only when the player wants it and the tab is visible (R8 #97). */
+export const audible = (on: boolean, visibility: string) => on && visibility !== 'hidden';

@@ -2,7 +2,7 @@ import type { Camera, Vector3 } from 'three';
 import type { Tool } from '../theme/types';
 import { theme } from '../theme';
 import { createEngine, type Engine, type Event } from './engine';
-import { EVENTS, LAYERS, fires, mix, slew, type Mix, type MixInput } from './mix';
+import { EVENTS, LAYERS, audible, fires, mix, slew, type Mix, type MixInput } from './mix';
 import { sense, type Sense, type Sensed } from './sense';
 
 const KEY = 'porchlight.sound';
@@ -41,8 +41,10 @@ export function createSoundscape(opts: { parent: HTMLElement; camera: Camera; ta
   const wake = () => {
     if (!on) return;
     try { engine ??= createEngine(); } catch { on = false; return paint(); } // (no WebAudio: stay silent)
-    engine.setOn(true);
+    if (audible(on, document.visibilityState)) engine.setOn(true);
   };
+  // (R8 #97) silent in a background tab; the saved setting is untouched
+  document.addEventListener('visibilitychange', () => { if (!engine) return; if (audible(on, document.visibilityState)) wake(); else engine.setOn(false); });
   for (const e of ['pointerup', 'keydown', 'touchend']) window.addEventListener(e, () => { if (!engine || engine.ctx.state === 'suspended') wake(); }, { capture: true, passive: true });
   b.addEventListener('click', () => {
     on = !on;
@@ -55,7 +57,7 @@ export function createSoundscape(opts: { parent: HTMLElement; camera: Camera; ta
   return {
     /** Call every frame with the frame time (ms); works four times a second. */
     update(nowMs: number) {
-      if (!engine || !on || nowMs - last < TICK_MS) return;
+      if (!engine || !audible(on, document.visibilityState) || nowMs - last < TICK_MS) return;
       const dt = Math.min((nowMs - last) / 1000, 1);
       last = nowMs;
       if (engine.ctx.state !== 'running') return;

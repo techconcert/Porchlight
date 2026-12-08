@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CLOSE, EVENTS, FAR, LAYERS, crowd, daylight, fires, mix, nearness, slew, type Mix, type MixInput } from './mix';
+import { CLOSE, EVENTS, FAR, audible, LAYERS, crowd, daylight, fires, mix, nearness, slew, type Mix, type MixInput } from './mix';
 
 const base: MixInput = { dist: 100, coast: 0, river: 0, fall: 0, walkers: 0, hour: 12 };
 const m = (o: Partial<MixInput>): Mix => mix({ ...base, ...o }, {} as Mix);
@@ -65,5 +65,13 @@ describe('soundscape mix', () => {
     expect(fires(0, 0.25, 0)).toBe(false);
     expect(fires(1, 0.25, 0.1)).toBe(true);
     expect(fires(1, 0.25, 0.9)).toBe(false);
+  });
+});
+
+describe('background tab (R8 #97)', () => {
+  it('is silent when hidden or switched off', () => {
+    expect(audible(true, 'visible')).toBe(true);
+    expect(audible(true, 'hidden')).toBe(false);
+    expect(audible(false, 'visible')).toBe(false);
   });
 });
