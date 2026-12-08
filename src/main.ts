@@ -190,7 +190,7 @@ createMenu(topRight, [
   { id: 'sky', label: () => theme().ambience.text.button, icon: mk.weather, run: () => sky.toggle() },
   { id: 'generate', label: () => theme().text.generate.label, icon: mk.generate, run: () => generate(), confirm: true },
   { id: 'reset', label: () => theme().text.reset.label, icon: mk.reset, run: () => resetMap(), confirm: true },
-  { id: 'sound', label: () => theme().text.sound[sound.on ? 'on' : 'off'], icon: () => (sound.on ? mk.soundOn : mk.soundOff), run: () => sound.toggle(), keepOpen: true },
+  { id: 'sound', label: () => theme().keeps.menu.sound[sound.on ? 'on' : 'off'], icon: () => (sound.on ? mk.soundOn : mk.soundOff), run: () => sound.toggle(), keepOpen: true },
   { id: 'photo', label: () => theme().text.photo.button.label, icon: theme().text.photo.button.icon, run: () => photo.enter() },
   { id: 'finds', label: () => theme().finds.text.button.hint, icon: theme().finds.text.button.icon, run: () => beachFinds.open() },
   { id: 'book', label: () => theme().keeps.book.item, icon: mk.book, run: () => book.open() },

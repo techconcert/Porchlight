@@ -4,7 +4,7 @@ const svg = (d: string) => `<svg viewBox="0 0 24 24" width="22" height="22" aria
 
 export const keeps: KeepsText = {
   ideas: {
-    on: 'Ideas: on', off: 'Ideas: off', heading: 'An idea, if you like', skip: 'Skip', never: 'No more ideas', done: 'Lovely.',
+    on: 'Ideas: on', off: 'Ideas: off', heading: 'Idea', skip: 'Skip', never: 'No more ideas', done: 'Lovely.',
     text: {
       grove: 'Plant a little grove: five trees close together.', bridge: 'Build a bridge: a road across a river.', sunset: 'Watch the sunset from a pier.',
       pier: 'Run a pier out into the sea.', name: 'Name a house (Paint, then the tag).', paint: 'Give a house a colour of its own.',
@@ -19,7 +19,7 @@ export const keeps: KeepsText = {
       rivers: ['{n} stretch of river', '{n} stretches of river'], piers: ['{n} length of pier', '{n} lengths of pier'], trees: ['{n} planted tree', '{n} planted trees'], hills: ['{n} step of new hillside', '{n} steps of new hillside'],
     },
   },
-  menu: { label: 'Island menu', icon: svg('<path d="M4 7h16M4 12h16M4 17h16"/>'), close: 'Close', icons: {
+  menu: { label: 'Island menu', icon: svg('<path d="M4 7h16M4 12h16M4 17h16"/>'), close: 'Close', sound: { on: 'Sound: on', off: 'Sound: off' }, icons: {
       weather: svg('<path d="M8 17.5h9a3.7 3.7 0 0 0 .3-7.4A5.4 5.4 0 0 0 7 9.8 3.9 3.9 0 0 0 8 17.5z"/><path d="M9 20l-.6 1.5M13 20l-.6 1.5M17 20l-.6 1.5"/>'),
       generate: svg('<path d="M12 4l1.8 4.7L18.5 10.5l-4.7 1.8L12 17l-1.8-4.7L5.5 10.5l4.7-1.8z"/><path d="M18.5 15.5v4M16.5 17.5h4"/>'),
       reset: svg('<path d="M5 12a7 7 0 1 0 2.2-5.1"/><path d="M5 4.5v4h4"/>'),

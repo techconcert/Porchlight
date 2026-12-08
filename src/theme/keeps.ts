@@ -18,7 +18,7 @@ export interface KeepsText {
     counts: Readonly<Record<Built, readonly [string, string]>>;
   };
   /** The one top-right menu button of these features. */
-  menu: { label: string; icon: string; close: string; icons: Record<MenuIcon, string> };
+  menu: { label: string; icon: string; close: string; sound: { on: string; off: string }; icons: Record<MenuIcon, string> };
   /** Island codes (#80). */
   share: {
     item: string; loadItem: string; hint: string; copyLink: string; copyCode: string; copied: string; making: string;
