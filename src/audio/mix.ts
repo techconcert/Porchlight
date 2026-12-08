@@ -68,3 +68,10 @@ export const fires = (rate: number, dt: number, r: number) => r < 1 - Math.exp(-
 
 /** Sound plays only when the player wants it and the tab is visible (R8 #97). */
 export const audible = (on: boolean, visibility: string) => on && visibility !== 'hidden';
+
+/** Default slider position of both volume sliders (R8 #101). */
+export const DEFAULT_VOLUME = 0.7;
+/** Slider position (0..1) to a gain multiplier: a perceptual curve (v squared), scaled so the default position is exactly 1 (the mix as tuned). */
+export const sliderGain = (v: number) => (clamp01(v) / DEFAULT_VOLUME) ** 2;
+/** What a saved slider value reads as: a number in 0..1, else the default. */
+export const parseVolume = (s: string | null) => { const n = s === null || s.trim() === '' ? NaN : Number(s); return Number.isFinite(n) ? clamp01(n) : DEFAULT_VOLUME; };

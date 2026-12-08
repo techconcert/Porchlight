@@ -6,6 +6,10 @@ export type Event = 'bird' | 'gull' | 'door' | 'bell';
 
 /** Master volume when on: gentle. */
 export const VOLUME = 0.3;
+/** Music gain at the default slider (R8 #101): set so the track and the soundscape read equally loud (measured with ebur128, see the commit). */
+export const MUSIC_GAIN = 0.9;
+/** The loop, as webm/opus where the browser plays it, else m4a/aac. */
+export const musicUrl = () => `${import.meta.env.BASE_URL}audio/noon-by-the-bay.${new Audio().canPlayType('audio/webm; codecs="opus"') ? 'webm' : 'm4a'}`;
 /** Chime pitch per tool (Hz): C major pentatonic, so any order of builds sounds pleasant. */
 export const CHIME: Record<Tool, number> = { house: 523.25, shop: 659.25, road: 392, pier: 440, river: 587.33, tree: 783.99, raise: 880, lower: 329.63, paint: 1046.5, demolish: 0 };
 
@@ -33,6 +37,9 @@ export function createEngine() {
   const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5000;
   const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -20; comp.knee.value = 24; comp.ratio.value = 3; comp.attack.value = 0.05; comp.release.value = 0.4;
   const bus = ctx.createGain();
+  const musicBus = ctx.createGain(); // the track's own gain, straight to the output (R8 #101)
+  musicBus.gain.value = 0; musicBus.connect(ctx.destination);
+  let track: HTMLAudioElement | null = null;
   bus.connect(comp); comp.connect(lp); lp.connect(master); master.connect(ctx.destination);
 
   const gain = (v: number, to?: AudioNode) => { const g = ctx.createGain(); g.gain.value = v; if (to) g.connect(to); return g; };
@@ -117,11 +124,25 @@ export function createEngine() {
       const f = CHIME[tool];
       tone(f, t, 0.6, 0.13, 'sine', bus); tone(f * 2, t, 0.35, 0.03, 'triangle', bus);
     },
-    /** Fade the master in or out; fading out suspends the context once silent. */
-    setOn(on: boolean) {
-      master.gain.cancelScheduledValues(ctx.currentTime);
-      master.gain.setTargetAtTime(on ? VOLUME : 0, ctx.currentTime, on ? 0.4 : 0.12);
-      if (on) void ctx.resume(); else window.setTimeout(() => { if (master.gain.value < 0.001) void ctx.suspend(); }, 700);
+    /** Fade the soundscape and the music to the given gains (0 = silent). */
+    setLevels(sound: number, music: number) {
+      const t = ctx.currentTime;
+      for (const [g, v] of [[master.gain, sound], [musicBus.gain, music]] as const) { g.cancelScheduledValues(t); g.setTargetAtTime(v, t, v > 0 ? 0.4 : 0.12); }
+    },
+    /** Start or pause the loop (the file is fetched only the first time it plays). */
+    playMusic(play: boolean) {
+      if (play && !track) {
+        track = new Audio(musicUrl()); track.loop = true; track.preload = 'none';
+        ctx.createMediaElementSource(track).connect(musicBus);
+      }
+      if (!track) return;
+      if (play) { if (track.paused) track.play().catch(() => {}); } else track.pause();
+    },
+    get track() { return track; },
+    get music() { return musicBus.gain; },
+    /** Resume the context, or suspend it once everything has faded out. */
+    run(on: boolean) {
+      if (on) void ctx.resume(); else window.setTimeout(() => { if (master.gain.value < 0.001 && musicBus.gain.value < 0.001) void ctx.suspend(); }, 700);
     },
   };
 }

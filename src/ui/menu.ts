@@ -6,13 +6,21 @@ const css = `
 #morebtn { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--paper) 82%, transparent); backdrop-filter: blur(6px); box-shadow: 0 2px 10px rgb(60 40 20 / 18%); color: var(--ink); cursor: pointer; touch-action: manipulation; }
 #morebtn[aria-expanded="true"] { background: var(--ember); }
 #morebtn svg { display: block; width: 20px; height: 20px; }
-#menu { position: fixed; z-index: 6; display: flex; flex-direction: column; gap: 2px; box-sizing: border-box; min-width: 200px; max-width: calc(100vw - 24px); padding: 6px; border-radius: 22px; background: color-mix(in srgb, var(--paper) 92%, transparent); backdrop-filter: blur(6px); box-shadow: 0 2px 10px rgb(60 40 20 / 18%); color: var(--ink); font: 600 13px/1.2 system-ui, sans-serif; user-select: none; -webkit-user-select: none; transform-origin: top right; opacity: 0; transform: scale(0.9); visibility: hidden; pointer-events: none; transition: opacity .15s ease-out, transform .15s ease-out, visibility 0s .15s; }
+#menu { position: fixed; z-index: 6; display: flex; flex-direction: column; gap: 2px; box-sizing: border-box; min-width: 220px; max-width: calc(100vw - 24px); padding: 6px; border-radius: 22px; background: color-mix(in srgb, var(--paper) 92%, transparent); backdrop-filter: blur(6px); box-shadow: 0 2px 10px rgb(60 40 20 / 18%); color: var(--ink); font: 600 13px/1.2 system-ui, sans-serif; user-select: none; -webkit-user-select: none; transform-origin: top right; opacity: 0; transform: scale(0.9); visibility: hidden; pointer-events: none; transition: opacity .15s ease-out, transform .15s ease-out, visibility 0s .15s; }
 #menu.open { opacity: 1; transform: none; visibility: visible; pointer-events: auto; transition-delay: 0s; }
 #menu button { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 14px 0 12px; border: 0; border-radius: 16px; background: transparent; color: var(--ink); font: inherit; text-align: left; cursor: pointer; touch-action: manipulation; }
 #menu button svg { flex: none; display: block; width: 22px; height: 22px; }
 #menu button:hover { background: color-mix(in srgb, var(--ink) 9%, transparent); }
 #menu button[aria-pressed="true"] { background: var(--danger); color: var(--paper); }
 #morebtn:focus-visible, #menu button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+#menu .vol { display: flex; align-items: center; margin: -4px 14px 2px 46px; }
+#menu .vol.off { opacity: .45; }
+#menu .vol input { flex: 1; min-width: 0; height: 44px; margin: 0; background: transparent; cursor: pointer; touch-action: manipulation; -webkit-appearance: none; appearance: none; accent-color: var(--ember); }
+#menu .vol input::-webkit-slider-runnable-track { height: 8px; border-radius: 999px; background: color-mix(in srgb, var(--ink) 18%, transparent); }
+#menu .vol input::-moz-range-track { height: 8px; border-radius: 999px; background: color-mix(in srgb, var(--ink) 18%, transparent); }
+#menu .vol input::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; margin-top: -7px; border: 2px solid var(--paper); border-radius: 50%; background: var(--ember); box-shadow: 0 1px 4px rgb(60 40 20 / 35%); }
+#menu .vol input::-moz-range-thumb { width: 18px; height: 18px; border: 2px solid var(--paper); border-radius: 50%; background: var(--ember); box-shadow: 0 1px 4px rgb(60 40 20 / 35%); }
+#menu .vol input:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; border-radius: 12px; }
 body.photo #menu { display: none; }
 @media (prefers-reduced-motion: reduce) { #menu { transition: none; transform: none; } }
 `;
@@ -27,6 +35,8 @@ export interface MenuItem {
   run: () => void;
   /** Stay open after the tap (the row repaints), e.g. the sound toggle. */
   keepOpen?: boolean;
+  /** An inline volume slider under the row (R8 #101): 0..1, dimmed while `enabled` is false; moving it never closes the menu. */
+  slider?: { label: () => string; get: () => number; set: (v: number) => void; enabled: () => boolean };
   /** Two-step: the first tap arms the row ("Sure? Tap again"), a second within 3 s runs it. */
   confirm?: boolean;
 }
@@ -57,7 +67,15 @@ export function createMenu(parent: HTMLElement, items: MenuItem[]): void {
       row.innerHTML = typeof it.icon === 'function' ? it.icon() : it.icon;
       row.append(el('span', { textContent: it.label() }));
     }
+    for (const { sl, wrap, input } of sliders) { input.value = String(Math.round(sl.get() * 100)); input.setAttribute('aria-label', sl.label()); wrap.classList.toggle('off', !sl.enabled()); }
   };
+  const sliders = rows.flatMap(({ it }) => {
+    if (!it.slider) return [];
+    const sl = it.slider, wrap = el('div', { className: 'vol' }), input = el('input', { type: 'range', id: `menu-${it.id}-vol`, min: '0', max: '100', step: '1' });
+    input.addEventListener('input', () => sl.set(Number(input.value) / 100));
+    wrap.append(input);
+    return [{ sl, wrap, input }];
+  });
   const disarm = () => {
     if (!armed) return;
     window.clearTimeout(armed.timer);
@@ -98,12 +116,13 @@ export function createMenu(parent: HTMLElement, items: MenuItem[]): void {
       it.run();
     });
   }
-  menu.append(...rows.map((r) => r.row));
+  menu.append(...rows.flatMap((r) => [r.row, ...sliders.filter((s) => s.sl === r.it.slider).map((s) => s.wrap)]));
   b.addEventListener('click', () => set(!isOpen));
   window.addEventListener('pointerdown', (e) => { if (isOpen && !menu.contains(e.target as Node) && !b.contains(e.target as Node)) set(false); }, { capture: true });
   window.addEventListener('keydown', (e) => {
     if (!isOpen) return;
     if (e.key === 'Escape') return set(false, true);
+    if (document.activeElement instanceof HTMLInputElement) return; // (a slider keeps its arrow keys)
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
     e.preventDefault();
     const list = rows.map((r) => r.row), at = list.indexOf(document.activeElement as HTMLButtonElement);
