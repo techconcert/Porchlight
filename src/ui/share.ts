@@ -9,7 +9,7 @@ import type { World } from '../world';
 import { button, closeSheet, el, openSheet } from './sheet';
 
 /** The parts of the live world a code holds. */
-const stateOf = (w: World): IslandState => ({ seed: w.seed, treeSeed: w.treeSeed, grid: w.grid, occ: w.occ, planted: w.planted, names: w.names, signs: w.town.signs });
+const stateOf = (w: World): IslandState => ({ seed: w.seed, gen: w.genSeed, treeSeed: w.treeSeed, grid: w.grid, occ: w.occ, planted: w.planted, names: w.names, signs: w.town.signs });
 
 interface Options {
   world: () => World;
@@ -27,11 +27,12 @@ export function createShare({ world, reset, loaded }: Options) {
     try {
       const u = await unpack(text);
       const grid = buildGrid({ radius: GRID_RADIUS, seed: u.seed, edge: LATTICE_EDGE, relaxIterations: RELAX_ITERATIONS });
-      applyIsland(u, { seed: u.seed, treeSeed: u.seed, grid, occ: new Occupancy(grid, MAX_FLOORS, makeTerrain(grid, u.seed)), planted: new Map(), names: new Map(), signs: new Map() });
+      applyIsland(u, { seed: u.seed, gen: -1, treeSeed: u.seed, grid, occ: new Occupancy(grid, MAX_FLOORS, makeTerrain(grid, u.seed)), planted: new Map(), names: new Map(), signs: new Map() });
       reset(u.seed);
       const w = world(), s = stateOf(w);
       applyIsland(u, s);
       w.treeSeed = s.treeSeed;
+      w.genSeed = s.gen;
       loaded();
       return true;
     } catch {
@@ -82,12 +83,37 @@ export function createShare({ world, reset, loaded }: Options) {
     body.append(box, note, el('div', { className: 'row' }, go));
   }
 
+  // Autosave (R8 #96): the full code in localStorage, written 1.5 s after the last edit and when the tab is hidden. Off until the start-up restore is done, so the fresh map never overwrites the save.
+  const SAVE_KEY = 'porchlight.town';
+  let ready = false, timer = 0, saving = false, again = false;
+  const read = () => { try { return localStorage.getItem(SAVE_KEY) ?? ''; } catch { return ''; } };
+  const write = (c: string | null) => { try { if (c === null) localStorage.removeItem(SAVE_KEY); else localStorage.setItem(SAVE_KEY, c); } catch { /* (full or blocked) */ } };
+  async function save(): Promise<void> {
+    window.clearTimeout(timer);
+    timer = 0;
+    if (saving) { again = true; return; }
+    saving = true;
+    try { write(await code()); } catch { /* (never break the game) */ }
+    saving = false;
+    if (again) { again = false; void save(); }
+  }
+  /** Something the code holds changed: save soon. */
+  const changed = () => { if (!ready) return; window.clearTimeout(timer); timer = window.setTimeout(() => void save(), 1500); };
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && timer) void save(); });
+  window.addEventListener('pagehide', () => { if (timer) void save(); });
+
   const fromHash = () => (location.hash.startsWith('#i=') ? location.hash : '');
   const clearHash = () => history.replaceState(null, '', location.pathname + location.search);
   // A link opened at start loads at once (there is no town to lose); one pasted into a running game asks first.
-  const first = fromHash();
-  if (first) void load(first).then((ok) => { if (!ok) openLoad(first); clearHash(); });
+  const first = fromHash(), saved = read();
+  const start = async () => {
+    if (first) { if (!(await load(first))) openLoad(first); clearHash(); } // (a link wins over the saved town)
+    else if (saved && !(await load(saved))) write(null); // (a corrupt save: fresh start)
+    ready = true;
+    changed();
+  };
+  void start();
   window.addEventListener('hashchange', () => { const h = fromHash(); if (h) { openLoad(h); clearHash(); } });
 
-  return { openShare, openLoad, load, code };
+  return { openShare, openLoad, load, code, changed };
 }

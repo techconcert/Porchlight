@@ -13,7 +13,7 @@ await f.wait(6000);
 await page.evaluate(() => window.porchlight.book.update(7 * window.porchlight.config.DAY_SECONDS));
 await page.waitForFunction(() => window.porchlight.book.pages.length === 1, null, { timeout: 60000 });
 await page.click('#morebtn');
-await page.click('#sheet button:text-is("Memory book")');
+await page.click('#menu-book');
 await f.wait(2500);
 await page.click('#sheet button:text-is("Older")');
 await f.wait(500);

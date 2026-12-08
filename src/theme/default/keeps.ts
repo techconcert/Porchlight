@@ -4,7 +4,7 @@ const svg = (d: string) => `<svg viewBox="0 0 24 24" width="22" height="22" aria
 
 export const keeps: KeepsText = {
   ideas: {
-    on: 'Ideas: on', off: 'Ideas: off', heading: 'An idea, if you like', skip: 'Skip', never: 'No more ideas', done: 'Lovely.',
+    on: 'Ideas: on', off: 'Ideas: off', heading: 'Idea', skip: 'Skip', never: 'No more ideas', done: 'Lovely.',
     text: {
       grove: 'Plant a little grove: five trees close together.', bridge: 'Build a bridge: a road across a river.', sunset: 'Watch the sunset from a pier.',
       pier: 'Run a pier out into the sea.', name: 'Name a house (Paint, then the tag).', paint: 'Give a house a colour of its own.',
@@ -19,7 +19,19 @@ export const keeps: KeepsText = {
       rivers: ['{n} stretch of river', '{n} stretches of river'], piers: ['{n} length of pier', '{n} lengths of pier'], trees: ['{n} planted tree', '{n} planted trees'], hills: ['{n} step of new hillside', '{n} steps of new hillside'],
     },
   },
-  menu: { label: 'Island menu', icon: svg('<path d="M4 7h16M4 12h16M4 17h16"/>'), close: 'Close' },
+  menu: { label: 'Island menu', icon: svg('<path d="M4 7h16M4 12h16M4 17h16"/>'), close: 'Close', sound: { on: 'Sound: on', off: 'Sound: off' }, music: { on: 'Music: on', off: 'Music: off' }, volume: { sound: 'Sound volume', music: 'Music volume' }, icons: {
+      weather: svg('<path d="M8 17.5h9a3.7 3.7 0 0 0 .3-7.4A5.4 5.4 0 0 0 7 9.8 3.9 3.9 0 0 0 8 17.5z"/><path d="M9 20l-.6 1.5M13 20l-.6 1.5M17 20l-.6 1.5"/>'),
+      generate: svg('<path d="M12 4l1.8 4.7L18.5 10.5l-4.7 1.8L12 17l-1.8-4.7L5.5 10.5l4.7-1.8z"/><path d="M18.5 15.5v4M16.5 17.5h4"/>'),
+      reset: svg('<path d="M5 12a7 7 0 1 0 2.2-5.1"/><path d="M5 4.5v4h4"/>'),
+      soundOn: svg('<path d="M4 9.5h3.5L12 5.5v13l-4.5-4h-3z"/><path d="M15.5 9.5a4 4 0 0 1 0 5M18 7a7.5 7.5 0 0 1 0 10"/>'),
+      soundOff: svg('<path d="M4 9.5h3.5L12 5.5v13l-4.5-4h-3z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>'),
+      musicOn: svg('<path d="M9 17.5V6l9-2v11.5"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="15.5" cy="15.5" r="2.5"/>'),
+      musicOff: svg('<path d="M9 17.5V6l9-2v11.5"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="15.5" cy="15.5" r="2.5"/><path d="M3.5 3.5l17 17"/>'),
+      book: svg('<path d="M5 5.5A2 2 0 0 1 7 4h12v14H7a2 2 0 0 0-2 2z"/><path d="M5 5.5V20M9 8h6"/>'),
+      share: svg('<path d="M12 15V4M8 8l4-4 4 4"/><path d="M5 12v7h14v-7"/>'),
+      load: svg('<path d="M12 4v11M8 11l4 4 4-4"/><path d="M5 12v7h14v-7"/>'),
+      ideas: svg('<path d="M9 17.5h6M10 20.5h4"/><path d="M12 3.5a5.5 5.5 0 0 0-3 10.1c.6.5 1 1.1 1 1.9h4c0-.8.4-1.4 1-1.9a5.5 5.5 0 0 0-3-10.1z"/>'),
+    } },
   share: {
     item: 'Share this island', loadItem: 'Load an island', hint: 'Anyone with this link gets a copy of your island as it is now.',
     copyLink: 'Copy link', copyCode: 'Copy code', copied: 'Copied', making: 'Packing the island...',

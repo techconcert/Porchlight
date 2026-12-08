@@ -6,7 +6,7 @@ import { SEA } from './grid/occupancy';
 import { liftTerrain } from './town/raise';
 import { createScene } from './render/scene';
 import { attachPointer } from './input/pointer';
-import { createGenerateButton, createResetButton, createToolbar } from './ui/tools';
+import { createToolbar } from './ui/tools';
 import { clearGenerated, generateTown } from './town/generate';
 import { createClockPanel } from './ui/clock';
 import { createColourPicker } from './ui/colours';
@@ -50,6 +50,7 @@ import { createShare } from './ui/share';
 import { createMenu } from './ui/menu';
 import { createBook } from './ui/book';
 import { createIdeas } from './ui/ideas';
+import { GEN_BITS, newSeed } from './town/islandcode';
 import { closeSheet } from './ui/sheet';
 
 // The theme is fixed at boot: to use another, call setTheme(...) here, before anything reads it.
@@ -87,8 +88,11 @@ let nbrs = vertexNeighbors(w.grid);
 /** Market days and other occasions (town/events.ts), and what they put in the scene. */
 const events = new TownEvents();
 const eventsView = createEventsView(view.scene);
+/** Set once the share panel exists (R8 #96). */
+let autosave = () => {};
 /** Trees, gardens and lamps from the current town (after any edit or reset); planted trees whose vertex got built on are forgotten. */
 const refreshProps = () => {
+  autosave(); // (R8 #96 autosave: every edit, reset, generate and load ends here)
   const set = placeProps(w.grid, w.occ, nbrs, w.data.buildings, w.planted, w.treeSeed);
   prunePlanted(w.planted, set);
   pruneEntries(w.occ, w.names); pruneEntries(w.occ, w.town.signs); // (#74)
@@ -123,12 +127,12 @@ let hovered = -1;
 const colours = createColourPicker(document.body);
 const toolbar = createToolbar(document.body, (t) => { colours.show(t === 'house' || t === 'shop' || t === 'paint'); tags.tool(t === 'paint'); refreshHover(); });
 // R7 #74: names and shop signs
-const tags = createTags({ colours: document.querySelector<HTMLElement>('#colours')!, world: () => w, hour: () => clock.hour, changed: () => sound.chime('paint') });
+const tags = createTags({ colours: document.querySelector<HTMLElement>('#colours')!, world: () => w, hour: () => clock.hour, changed: () => { sound.chime('paint'); share.changed(); } });
 
 /** Clear the whole town: dispose the old world, build a fresh grid with a new seed, reset the clock and overlays. */
 function resetMap(seed?: number) {
   w.dispose();
-  w = createWorld(view.scene, typeof seed === 'number' ? seed : 1 + Math.floor(Math.random() * 0x7fffffff), START_HOUR, undefined, (q, on) => view.setHole(q, on));
+  w = createWorld(view.scene, typeof seed === 'number' ? seed : newSeed(), START_HOUR, undefined, (q, on) => view.setHole(q, on));
   view.setGrid(w.grid); // (rebuilds the plinth on the new world's terrain)
   weather.setGrid(w.grid); days.clear(); // (#85)
   openSea.set(w.seed, w.grid, view.controls.maxDistance);
@@ -152,10 +156,11 @@ function resetMap(seed?: number) {
   refreshProps();
 }
 /** Generate: remove what the generator placed before (if anything) and fill the empty island with a new seeded town around the player's builds. */
-function generate(seed = 1 + Math.floor(Math.random() * 0x7fffffff)) {
+function generate(seed = newSeed(GEN_BITS)) { // (short seeds make short island codes, R8 #99)
   clearGenerated(w.grid, w.occ);
   generateTown(w.grid, w.occ, nbrs, seed);
   w.treeSeed = seed;
+  w.genSeed = seed;
   w.town.rebuildAll();
   refreshProps();
   hovered = -1;
@@ -167,13 +172,11 @@ weather.setGrid(w.grid);
 view.weather.grade = weather.grade;
 const sky = createSkyPanel(topRight);
 const days = new Days();
-createGenerateButton(topRight, () => generate());
-createResetButton(topRight, resetMap);
-const sound = createSoundscape({ parent: topRight, camera: view.camera, target: view.controls.target, world: () => w, hour: () => clock.hour, rain: () => (seasonAt(sky.picks.season, days.day) === 'winter' ? 0 : weather.now.rain) });
-const photo = createPhoto({ view, clock, parent: topRight, seed: () => w.seed });
+const sound = createSoundscape({ camera: view.camera, target: view.controls.target, world: () => w, hour: () => clock.hour, rain: () => (seasonAt(sky.picks.season, days.day) === 'winter' ? 0 : weather.now.rain) });
+const photo = createPhoto({ view, clock, seed: () => w.seed });
 
 // R7 #81 beach finds
-const beachFinds = createBeach({ scene: view.scene, camera: view.camera, dom: view.renderer.domElement, parent: topRight, world: () => w, seaLife, found: () => sound.chime('tree') });
+const beachFinds = createBeach({ scene: view.scene, camera: view.camera, dom: view.renderer.domElement, world: () => w, seaLife, found: () => sound.chime('tree') });
 
 // R7 #82: the ferry to the islets follows the town
 const ferry = createFerry(view.scene, openSea);
@@ -181,13 +184,22 @@ let ferryTown: unknown = null, ferryVersion = -1;
 
 // R7 #80: island codes, and the island menu
 const share = createShare({ world: () => w, reset: resetMap, loaded: () => { view.setTerrain(); w.town.rebuildAll(); refreshProps(); } });
+autosave = share.changed;
 const book = createBook({ world: () => w, canvas: view.renderer.domElement }); // (#78)
 const ideas = createIdeas({ world: () => w, below: topRight, target: view.controls.target, hour: () => clock.hour, following: () => following >= 0, photo: () => photo.active }); // (#77)
+const mk = theme().keeps.menu.icons;
 createMenu(topRight, [
-  { label: () => theme().keeps.book.item, run: () => book.open() },
-  { label: () => theme().keeps.share.item, run: () => share.openShare() },
-  { label: () => theme().keeps.share.loadItem, run: () => share.openLoad() },
-  { label: () => (ideas.off ? theme().keeps.ideas.off : theme().keeps.ideas.on), run: () => { ideas.toggle(); closeSheet(); } },
+  { id: 'sky', label: () => theme().ambience.text.button, icon: mk.weather, run: () => sky.toggle() },
+  { id: 'generate', label: () => theme().text.generate.label, icon: mk.generate, run: () => generate(), confirm: true },
+  { id: 'reset', label: () => theme().text.reset.label, icon: mk.reset, run: () => resetMap(), confirm: true },
+  { id: 'sound', label: () => theme().keeps.menu.sound[sound.on ? 'on' : 'off'], icon: () => (sound.on ? mk.soundOn : mk.soundOff), run: () => sound.toggle(), keepOpen: true, slider: { label: () => theme().keeps.menu.volume.sound, get: () => sound.volume, set: (v) => { sound.volume = v; }, enabled: () => sound.on } },
+  { id: 'music', label: () => theme().keeps.menu.music[sound.musicOn ? 'on' : 'off'], icon: () => (sound.musicOn ? mk.musicOn : mk.musicOff), run: () => sound.toggleMusic(), keepOpen: true, slider: { label: () => theme().keeps.menu.volume.music, get: () => sound.musicVolume, set: (v) => { sound.musicVolume = v; }, enabled: () => sound.musicOn } },
+  { id: 'photo', label: () => theme().text.photo.button.label, icon: theme().text.photo.button.icon, run: () => photo.enter() },
+  { id: 'finds', label: () => theme().finds.text.button.hint, icon: theme().finds.text.button.icon, run: () => beachFinds.open() },
+  { id: 'book', label: () => theme().keeps.book.item, icon: mk.book, run: () => book.open() },
+  { id: 'share', label: () => theme().keeps.share.item, icon: mk.share, run: () => share.openShare() },
+  { id: 'load', label: () => theme().keeps.share.loadItem, icon: mk.load, run: () => share.openLoad() },
+  { id: 'ideas', label: () => (ideas.off ? theme().keeps.ideas.off : theme().keeps.ideas.on), icon: mk.ideas, run: () => { ideas.toggle(); closeSheet(); } },
 ]);
 
 const ray = new Raycaster();
@@ -320,7 +332,7 @@ attachPointer({
     const { occ } = w;
     const tool = toolbar.tool;
     if (tool === 'paint' && tags.active) return tags.edit(v);
-    if (tool === 'paint') { if (occ.floors(v) > 0) { w.town.paintBuilding(v, colours.family); sound.chime('paint'); } return refreshHover(); }
+    if (tool === 'paint') { if (occ.floors(v) > 0) { w.town.paintBuilding(v, colours.family); sound.chime('paint'); share.changed(); } return refreshHover(); }
     if (tool === 'tree') {
       if (treeAt(v)) { w.planted.set(v, nextTree); nextTree = ((nextTree + 1) % 3) as 0 | 1 | 2; refreshProps(); sound.chime('tree'); }
       return refreshHover();

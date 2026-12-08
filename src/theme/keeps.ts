@@ -7,6 +7,8 @@ export type Built = 'homes' | 'shops' | 'roads' | 'rivers' | 'piers' | 'trees' |
 /** The ideas (see town/ideas.ts). */
 export type Idea = 'grove' | 'bridge' | 'sunset' | 'pier' | 'name' | 'paint' | 'hill' | 'follow' | 'photo';
 
+export type MenuIcon = 'weather' | 'generate' | 'reset' | 'soundOn' | 'soundOff' | 'musicOn' | 'musicOff' | 'book' | 'share' | 'load' | 'ideas';
+
 export interface KeepsText {
   /** Optional ideas (#77). `on` and `off` are the menu item in each state. */
   ideas: { on: string; off: string; heading: string; skip: string; never: string; done: string; text: Readonly<Record<Idea, string>> };
@@ -16,7 +18,7 @@ export interface KeepsText {
     counts: Readonly<Record<Built, readonly [string, string]>>;
   };
   /** The one top-right menu button of these features. */
-  menu: { label: string; icon: string; close: string };
+  menu: { label: string; icon: string; close: string; sound: { on: string; off: string }; music: { on: string; off: string }; /** Accessible names of the two volume sliders. */ volume: { sound: string; music: string }; icons: Record<MenuIcon, string> };
   /** Island codes (#80). */
   share: {
     item: string; loadItem: string; hint: string; copyLink: string; copyCode: string; copied: string; making: string;

@@ -35,7 +35,7 @@ const who = (dist, height) => page.evaluate(([dist, height]) => {
   }
   return null;
 }, [dist, height]);
-await page.click('#sky');
+await page.click('#morebtn'); await page.click('#menu-sky');
 await page.click('#skypanel button[data-pick="rain"]');
 await at(11);
 const close = await who(2.2, 1.5);
@@ -44,7 +44,7 @@ await shot('panel', [close.at[0] + 7, 7, close.at[2] + 9], close.at);
 await page.keyboard.press('Escape');
 await shot('rain-street', close.cam, close.at, 3000);
 await shot('rain-mid', [close.at[0] + 6, close.at[1] + 6, close.at[2] + 7], close.at, 3000);
-await page.click('#sky');
+await page.click('#morebtn'); await page.click('#menu-sky');
 await page.click('#skypanel button[data-pick="fog"]');
 await page.keyboard.press('Escape');
 await at(7.2);

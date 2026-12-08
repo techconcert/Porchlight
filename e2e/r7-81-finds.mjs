@@ -36,7 +36,7 @@ console.log('kept', await page.evaluate(() => window.porchlight.beachFinds.colle
 const heron = await page.evaluate(() => { const f = window.porchlight.beachFinds.finds; if (!f.heron()) f.update(1); return f.heron(); });
 await look(heron, 1.3, 0.8);
 await page.screenshot({ path: 'docs/qa/r7-81-heron.png' });
-await page.click('#findsbtn');
+await page.click('#morebtn'); await page.click('#menu-finds');
 await wait(600);
 await page.screenshot({ path: 'docs/qa/r7-81-panel.png' });
 console.log(errors);

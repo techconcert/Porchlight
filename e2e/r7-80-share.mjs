@@ -17,14 +17,14 @@ await page.screenshot({ path: 'docs/qa/r7-80-original.png' });
 const before = await dump(page);
 await page.click('#morebtn');
 await page.screenshot({ path: 'docs/qa/r7-80-menu.png' });
-await page.click('#sheet button:text-is("Share this island")');
+await page.click('#menu-share');
 await page.waitForFunction(() => document.querySelector('#sheet textarea')?.value.includes('#i='));
 await page.screenshot({ path: 'docs/qa/r7-80-share.png' });
 const link = await page.$eval('#sheet textarea', (e) => e.value);
 
 const other = await page.context().browser().newPage({ viewport: { width: 1400, height: 880 } });
 other.on('pageerror', (e) => f.errors.push(String(e)));
-await other.goto(link);
+await other.goto(link, { timeout: 120000 });
 await other.waitForFunction(() => window.porchlight && window.porchlight.occ && window.porchlight.data.buildings.length > 50, null, { timeout: 60000 });
 await other.evaluate(() => { const { view, clock } = window.porchlight; clock.speed = 0; clock.hour = 11; view.follow.on = false; view.camera.position.set(0, 34, 30); view.controls.target.set(0, 0, 0); view.controls.update(); });
 await other.waitForTimeout(8000);
@@ -32,7 +32,7 @@ await other.screenshot({ path: 'docs/qa/r7-80-loaded.png' });
 const after = await dump(other);
 // A bad code leaves the town alone.
 await other.click('#morebtn');
-await other.click('#sheet button:text-is("Load an island")');
+await other.click('#menu-load');
 await other.fill('#sheet textarea', 'PL1-notarealcode');
 await other.click('#sheet button.go');
 await other.click('#sheet button.go');

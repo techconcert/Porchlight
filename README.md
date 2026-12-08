@@ -21,10 +21,10 @@ A small, cozy web town-builder on a hilly island. Click or tap to build, and cor
 - **Beach finds**: shells, driftwood and bottles wash up to be kept with a tap, and the first heron and whale you see are noted. The collection is saved for each island.
 - **Ferry to the islets**: once a pier reaches the water with a clear way out, a ferry runs from it to a distant islet and back, and cottages and a jetty appear there. The islets are scenery: you cannot build on them.
 - **Memory book**: each in-game week becomes a scrapbook page with a snapshot, who moved in, what was built and newly named houses. The last 12 pages are kept.
-- **Island codes**: share your island as a link or code, and load one someone sent you.
+- **Island codes**: share your island as a short code or link (about 6 characters for an empty island, 10 for a generated one, longer as you hand-build), and load one someone sent you. Codes skip look-alike characters (0/O, 1/l/I) and ignore case and spaces. Older long codes still load.
 - **Optional ideas**: at most three small, skippable suggestions each visit, which can be turned off.
 - **Photo mode and postcards**: a tilt-shift view with colour looks, a time-of-day slider and a slow orbit. Save a PNG, plain or framed as a postcard with your caption and the island's name.
-- **Ambient sound**: synthesized wind, sea, rivers, waterfalls, birds, gulls, crickets, rain and street murmur that follow the zoom, the view and the time of day, plus soft chimes as you build.
+- **Ambient sound**: synthesized wind, sea, rivers, waterfalls, birds, gulls, crickets, rain and street murmur that follow the zoom, the view and the time of day, plus soft chimes as you build. A looping background track, "Noon By The Bay", plays alongside, with its own switch and volume. Both go quiet when the tab is in the background.
 - **Nature**: tree groves, home and courtyard gardens, birds, ducks and fish. Out at sea there are dolphins, a whale, gulls, boats, distant islands and a lighthouse.
 - **Day and night**: a short daily cycle with a golden dusk and a cool moonlit night, when lamps, light strings, porches and ground-floor windows throw warm pools of light.
 - **Weather and seasons**: occasional showers with puddles and umbrellas, and morning sea fog. The year turns from summer to autumn, winter (with snow) and spring, and residents dress to match. Both are looks and sound only, and can be set by hand.
@@ -57,19 +57,14 @@ npm run build        # typecheck, then production build to dist/
 | Scroll or pinch | Zoom |
 | Clock (pause, 1x, 4x) | Top right; one game day is 240 s at 1x |
 | G | Toggle the debug overlay (road and sidewalk graphs, parking spots, counts) |
-| Generate | Top right. Tap twice (the first tap arms it) to fill the island; again for a new seed |
-| Reset map | Top right. Tap twice within 3 s to clear the town and roll a new island |
-| Weather button (cloud) | Top right. Weather: Auto, Clear, Rain, Sea fog. Season: Auto, Spring, Summer, Autumn, Winter. Both remembered |
-| Shell button | Top right. The Beach finds collection |
-| Island menu | Top right. Memory book, Share this island, Load an island (tap Load twice), Ideas on or off |
-| Speaker button | Top right. Sound on or off (remembered). Sound starts after your first click or key press |
-| Photo button or P | Photo mode: time pauses. Drag to frame, tap to set the focus, choose a look, orbit, postcard frame and caption, then Save. Esc, P or Done exits |
+| Menu (hamburger) | Top right. Drops down with: Weather and season (Weather: Auto, Clear, Rain / Snow, Sea Fog; Season: Auto, Spring, Summer, Autumn, Winter), Generate (tap twice to fill the island; again for a new seed), Reset map (tap twice to clear and roll a new island), Sound and Music on or off with a volume slider each, Photo, Beach finds, Memory book, Share this island, Load an island, Ideas on or off. Settings are remembered. Sound starts after your first click or key press |
+| Photo (menu) or P | Photo mode: time pauses. Drag to frame, tap to set the focus, choose a look, orbit, postcard frame and caption, then Save. Esc, P or Done exits |
 
 ## How the living world starts
 Place a few houses beside a road, then at least one shop. A house gets a door only on a wall facing a sidewalk. Residents are given the nearest reachable workplace, walk to it in the morning and home in the evening, and one household in three owns a car. Rivers need bridges to be crossed. Nothing ever blocks building: people and cars re-route around your edits.
 
 ## What is saved
-The town is not saved: reloading the page starts again, so use Share this island to keep a copy (island codes have only been checked in Chrome). A code holds the island and what is built on it, including house names and shop signs, but not the time of day or the memory book. Sound, weather, season, the ideas setting, memory book pages and beach finds are remembered in the browser.
+The town is saved in the browser a moment after each change and comes back when you reload the page (a `#i=` link in the address bar wins over the saved town; Reset map starts a fresh save). Use Share this island to keep a copy or send it to someone (island codes have only been checked in Chrome). A code holds the island and what is built on it, including house names and shop signs, but not the time of day or the memory book. Sound, music and their volumes, weather, season, the ideas setting, memory book pages and beach finds are remembered in the browser.
 
 ## Project structure
 ```
@@ -79,7 +74,7 @@ src/
   main.ts     wiring: scene, tools, input, animation loop
   beach.ts    wires up the beach finds
   theme/      palette, building kit, props, trades, events, finds, ferry, weather looks and text for the current world
-  audio/      ambient soundscape and chimes (WebAudio, no sound files)
+  audio/      ambient soundscape and chimes (WebAudio, synthesized) and the background music player (track in public/audio/)
   grid/ modules/ render/ town/ input/ ui/ sim/
 e2e/          browser screenshot scripts and the visual audit harness
 docs/         design guidelines, backlog, specs, QA evidence and screenshots

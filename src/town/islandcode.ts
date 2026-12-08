@@ -1,18 +1,28 @@
-// Island codes (R7 #80, docs/specs/r7-80.md): the map seed plus everything the player (or Generate) put on it, packed, deflated and written as base64url.
+// Island codes (R7 #80, docs/specs/r7-80.md): the map seed plus everything the player (or Generate) put on it.
+// R8 #99: new codes are a bit stream in base32: seed, optional Generate seed, and only what differs from the island those seeds make by themselves. The old 'PL1-' deflate codes still load.
 // A code is untrusted input: sizes are capped, every number is range-checked, names are cleaned, and the contents must pass the building rules (Occupancy.sound).
 import { MAX_FLOORS } from '../config';
-import type { Grid } from '../grid/grid';
-import { Occupancy } from '../grid/occupancy';
+import { vertexNeighbors, type Grid } from '../grid/grid';
+import { Occupancy, type RawCell } from '../grid/occupancy';
 import { makeTerrain } from '../grid/terrain';
 import { theme } from '../theme';
 import { cleanName } from './names';
+import { generateTown } from './generate';
 
 export const PREFIX = 'PL1-';
 /** Caps on a code's text, on what it may inflate to, and on a name's bytes. */
 export const MAX_CODE = 80_000, MAX_BYTES = 120_000, MAX_NAME_BYTES = 96;
 
+/** Bits of a new map seed and of a new Generate seed (a code spends one character per 5 bits). Longer seeds (up to 31 bits) still load. */
+export const SEED_BITS = 25, GEN_BITS = 20;
+export const newSeed = (bits = SEED_BITS) => 1 + Math.floor(Math.random() * (2 ** bits - 1));
+/** Code characters (R8 #99): 2-9 and A-Z without I, L, O, plus 1. Typed I or L read as 1; case and spaces and dashes are ignored. */
+const ALPHA = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789' + '1';
+
 export interface IslandState {
   seed: number;
+  /** The seed of the last Generate (-1: none), so a code can say "this town" in a few characters. */
+  gen: number;
   treeSeed: number;
   grid: Grid;
   occ: Occupancy;
@@ -21,11 +31,17 @@ export interface IslandState {
   signs: Map<number, number>;
 }
 
-/** The code in a pasted text: a bare code or a link holding `#i=`. Null: not a code. */
+/** Spaces, dashes and case do not matter in a new code; I and L are read as 1. */
+const squeeze = (t: string) => t.replace(/[\s-]/g, '').toUpperCase().replace(/[IL]/g, '1');
+
+/** The code in a pasted text: a bare code or a link holding `#i=`. Null: not a code. A new code comes back squeezed (no spaces or dashes, upper case). */
 export function extractCode(text: string): string | null {
   if (text.length > MAX_CODE + 2000) return null;
   const t = text.trim(), i = t.indexOf('#i='), code = i >= 0 ? t.slice(i + 3) : t;
-  return code.length <= MAX_CODE && /^PL1-[A-Za-z0-9_-]+$/.test(code) ? code : null;
+  if (code.length > MAX_CODE) return null;
+  if (/^PL1-/i.test(code)) return /^PL1-[A-Za-z0-9_-]+$/.test(code) ? code : null;
+  const q = squeeze(code);
+  return q.length > 0 && q.length <= MAX_CODE && [...q].every((c) => ALPHA.includes(c)) ? q : null;
 }
 
 async function pipe(bytes: Uint8Array, stream: CompressionStream | DecompressionStream, cap: number): Promise<Uint8Array> {
@@ -43,45 +59,174 @@ async function pipe(bytes: Uint8Array, stream: CompressionStream | Decompression
   return out;
 }
 
-export async function encodeIsland(s: IslandState): Promise<string> {
-  const { grid, occ } = s, V = grid.vertexCount, base = new Occupancy(grid, MAX_FLOORS, makeTerrain(grid, s.seed)), out: number[] = [];
-  const u8 = (n: number) => out.push(n & 255), u16 = (n: number) => { u8(n >> 8); u8(n); }, u32 = (n: number) => { u16(n >>> 16); u16(n); };
-  u8(1); u16(V); u32(s.seed); u32(s.treeSeed);
-  const raw = Array.from({ length: V }, (_, v) => occ.raw(v));
-  for (const c of raw) u8(+c.road | (+c.river << 1) | (+c.pier << 2) | (+c.generated << 3));
-  for (const c of raw) u8(c.floors);
-  raw.forEach((c, v) => u8(c.level - base.level(v)));
-  raw.forEach((c, v) => {
-    if (!c.floors) return;
-    u16(c.shop); u16(c.gap);
-    for (let l = 0; l < c.floors; l++) u8(occ.paint(v, l) + 1);
-  });
-  u16(s.planted.size);
-  for (const [v, k] of s.planted) { u16(v); u8(k); }
-  u16(s.names.size);
-  for (const [v, name] of s.names) { const b = new TextEncoder().encode(name); u16(v); u8(b.length); for (const x of b) u8(x); }
-  u16(s.signs.size);
-  for (const [v, t] of s.signs) { u16(v); u8(t); }
-  const z = await pipe(Uint8Array.from(out), new CompressionStream('deflate-raw'), MAX_BYTES);
-  return PREFIX + btoa(String.fromCharCode(...z)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+/** A code read as far as its header: the seeds say which island to build before the rest can be read. `v1` holds the inflated bytes, `v2` the bits and where the diff starts. */
+export type Unpacked = { v: 1; seed: number; gen: number; treeSeed: number; bytes: Uint8Array } | { v: 2; seed: number; gen: number; treeSeed: number; bits: Uint8Array; at: number; edits: boolean };
+
+class BitWriter {
+  bits: number[] = [];
+  put(n: number, width: number): void { for (let i = width - 1; i >= 0; i--) this.bits.push(Math.floor(n / 2 ** i) & 1); }
+  /** Elias gamma, n >= 1: the length in zeros, then n itself. */
+  gamma(n: number): void { const k = Math.floor(Math.log2(n)); this.put(0, k); this.put(n, k + 1); }
+  /** To a string of code characters, the last one padded with zeros. */
+  text(): string {
+    let out = '';
+    for (let i = 0; i < this.bits.length; i += 5) { let n = 0; for (let j = 0; j < 5; j++) n = (n << 1) | (this.bits[i + j] ?? 0); out += ALPHA[n]; }
+    return out;
+  }
 }
 
-export interface Unpacked { seed: number; treeSeed: number; bytes: Uint8Array }
+class BitReader {
+  at: number;
+  constructor(readonly bits: Uint8Array, at = 0) { this.at = at; }
+  get(width: number): number {
+    if (this.at + width > this.bits.length) throw new Error('cut short');
+    let n = 0;
+    for (let i = 0; i < width; i++) n = n * 2 + this.bits[this.at++]!;
+    return n;
+  }
+  gamma(): number {
+    let k = 0;
+    while (this.get(1) === 0) if (++k > 30) throw new Error('bad value');
+    return 2 ** k + this.get(k);
+  }
+}
 
-/** Inflate a code and read its header (the seed says which island to build before the rest can be read). Throws on anything else than a code. */
+const bitsFor = (n: number) => Math.ceil(Math.log2(n + 1));
+const F = bitsFor(MAX_FLOORS);
+const zig = (d: number) => (d < 0 ? -2 * d : 2 * d + 1), unzig = (z: number) => (z & 1 ? (z - 1) / 2 : -z / 2);
+const sameCell = (a: RawCell, b: RawCell) => a.floors === b.floors && a.road === b.road && a.river === b.river && a.pier === b.pier && a.generated === b.generated && a.level === b.level && a.shop === b.shop && a.gap === b.gap;
+const FLAGS = ['road', 'river', 'pier', 'generated'] as const;
+
+/** The island the seeds alone make: terrain, then (gen >= 0) the Generate on the empty map. */
+function baseline(grid: Grid, seed: number, gen: number): Occupancy {
+  const occ = new Occupancy(grid, MAX_FLOORS, makeTerrain(grid, seed));
+  if (gen >= 0) generateTown(grid, occ, vertexNeighbors(grid), gen);
+  return occ;
+}
+
+/** The code of `s`: written against the island its seed makes and against the one its last Generate seed makes, whichever is shorter wins (both are lossless). */
+export async function encodeIsland(s: IslandState): Promise<string> {
+  const a = encodeAgainst(s, -1);
+  if (s.gen < 0) return pretty(a);
+  const b = encodeAgainst(s, s.gen);
+  return pretty(b.bits.length < a.bits.length ? b : a);
+}
+
+/** Groups of 4 with a dash, for long codes only (reading aloud, line breaks); the dashes mean nothing. */
+const pretty = (w: BitWriter) => { const t = w.text(); return t.length > 12 ? t.replace(/(.{4})(?=.)/g, '$1-') : t; };
+
+function encodeAgainst(s: IslandState, gen: number): BitWriter {
+  const { grid, occ } = s, V = grid.vertexCount, base = baseline(grid, s.seed, gen), w = new BitWriter(), pb = bitsFor(theme().palette.wallFamilies.length);
+  const treeSeed = gen >= 0 ? gen : s.seed;
+  const changed: number[] = [];
+  for (let v = 0; v < V; v++) {
+    const c = occ.raw(v);
+    let paintDiff = false;
+    for (let l = 0; l < c.floors; l++) if (occ.paint(v, l) !== base.paint(v, l)) paintDiff = true;
+    if (paintDiff || !sameCell(c, base.raw(v))) changed.push(v);
+  }
+  const edits = changed.length > 0 || s.planted.size > 0 || s.names.size > 0 || s.signs.size > 0;
+  const wideSeed = s.seed >= 2 ** SEED_BITS, wideGen = gen >= 2 ** GEN_BITS;
+  w.put(+wideSeed, 1); w.put(+(gen >= 0), 1); w.put(+wideGen, 1); w.put(+(s.treeSeed !== treeSeed), 1); w.put(+edits, 1);
+  w.put(s.seed, wideSeed ? 31 : SEED_BITS);
+  if (gen >= 0) w.put(gen, wideGen ? 31 : GEN_BITS);
+  if (s.treeSeed !== treeSeed) w.put(s.treeSeed, 31);
+  if (!edits) return w;
+  w.gamma(changed.length + 1);
+  let prev = -1;
+  for (const v of changed) {
+    const c = occ.raw(v), o = base.raw(v);
+    w.gamma(v - prev); prev = v;
+    for (const f of FLAGS) w.put(+(c[f] !== o[f]), 1);
+    let paint = false;
+    for (let l = 0; l < c.floors; l++) if (occ.paint(v, l) !== base.paint(v, l)) paint = true;
+    const more = [c.floors !== o.floors, c.level !== o.level, c.shop !== o.shop, c.gap !== o.gap, paint];
+    w.put(+more.some(Boolean), 1);
+    if (!more.some(Boolean)) continue;
+    for (const m of more) w.put(+m, 1);
+    if (more[0]) w.put(c.floors, F);
+    if (more[1]) w.gamma(zig(c.level - o.level) + 1);
+    if (more[2]) w.put(c.shop, MAX_FLOORS);
+    if (more[3]) w.put(c.gap, MAX_FLOORS);
+    if (more[4]) for (let l = 0; l < c.floors; l++) { const d = occ.paint(v, l) !== base.paint(v, l); w.put(+d, 1); if (d) w.put(occ.paint(v, l) + 1, pb); }
+  }
+  const list = <T>(map: Map<number, T>, one: (x: T) => void) => {
+    w.gamma(map.size + 1);
+    let p = -1;
+    for (const [v, x] of [...map].sort((a, b) => a[0] - b[0])) { w.gamma(v - p); p = v; one(x); }
+  };
+  list(s.planted, (k) => w.put(k, 2));
+  list(s.names, (name) => { const b = new TextEncoder().encode(name); w.gamma(b.length); for (const x of b) w.put(x, 8); });
+  list(s.signs, (t) => w.put(t, 6));
+  return w;
+}
+
+/** Read a code and its header. Throws on anything else than a code. */
 export async function unpack(text: string): Promise<Unpacked> {
   const code = extractCode(text);
   if (!code) throw new Error('not a code');
-  const bin = atob(code.slice(PREFIX.length).replace(/-/g, '+').replace(/_/g, '/'));
-  const bytes = await pipe(Uint8Array.from(bin, (c) => c.charCodeAt(0)), new DecompressionStream('deflate-raw'), MAX_BYTES);
-  if (bytes.length < 11 || bytes[0] !== 1) throw new Error('unknown version');
-  const d = new DataView(bytes.buffer, bytes.byteOffset), seed = d.getUint32(3), treeSeed = d.getUint32(7);
-  if (seed > 0x7fffffff || treeSeed > 0x7fffffff) throw new Error('bad seed');
-  return { seed, treeSeed, bytes };
+  if (/^PL1-/i.test(code)) {
+    const bin = atob(code.slice(PREFIX.length).replace(/-/g, '+').replace(/_/g, '/'));
+    const bytes = await pipe(Uint8Array.from(bin, (c) => c.charCodeAt(0)), new DecompressionStream('deflate-raw'), MAX_BYTES);
+    if (bytes.length < 11 || bytes[0] !== 1) throw new Error('unknown version');
+    const d = new DataView(bytes.buffer, bytes.byteOffset), seed = d.getUint32(3), treeSeed = d.getUint32(7);
+    if (seed > 0x7fffffff || treeSeed > 0x7fffffff) throw new Error('bad seed');
+    return { v: 1, seed, gen: -1, treeSeed, bytes };
+  }
+  const bits = new Uint8Array(code.length * 5);
+  for (let i = 0; i < code.length; i++) { const n = ALPHA.indexOf(code[i]!); for (let j = 0; j < 5; j++) bits[i * 5 + j] = (n >> (4 - j)) & 1; }
+  const r = new BitReader(bits), wideSeed = r.get(1), hasGen = r.get(1), wideGen = r.get(1), ownTree = r.get(1), edits = r.get(1) === 1;
+  const seed = r.get(wideSeed ? 31 : SEED_BITS), gen = hasGen ? r.get(wideGen ? 31 : GEN_BITS) : -1, treeSeed = ownTree ? r.get(31) : gen >= 0 ? gen : seed;
+  if (!edits && bits.length - r.at >= 5) throw new Error('trailing bits');
+  return { v: 2, seed, gen, treeSeed, bits, at: r.at, edits };
 }
 
 /** Write an unpacked code into `s`, whose grid is the one of its seed and whose occupancy and maps are fresh. Throws on any fault; `s` is then half written and must be thrown away. */
-export function applyIsland({ bytes, treeSeed }: Unpacked, s: IslandState): void {
+export function applyIsland(u: Unpacked, s: IslandState): void {
+  if (u.v === 1) return applyV1(u, s);
+  const { grid, occ } = s, V = grid.vertexCount, r = new BitReader(u.bits, u.at), pb = bitsFor(theme().palette.wallFamilies.length);
+  const check = (ok: boolean) => { if (!ok) throw new Error('bad value'); };
+  if (u.gen >= 0) generateTown(grid, occ, vertexNeighbors(grid), u.gen);
+  if (u.edits) {
+    const n = r.gamma() - 1;
+    check(n <= V);
+    let v = -1;
+    for (let i = 0; i < n; i++) {
+      v += r.gamma();
+      check(v < V);
+      const c = occ.raw(v), flags = FLAGS.map(() => r.get(1)), floors0 = c.floors;
+      FLAGS.forEach((f, k) => { if (flags[k]) c[f] = !c[f]; });
+      const paints: [number, number][] = [];
+      if (r.get(1)) {
+        const more = [0, 1, 2, 3, 4].map(() => r.get(1));
+        if (more[0]) c.floors = r.get(F);
+        if (more[1]) c.level += unzig(r.gamma() - 1);
+        if (more[2]) c.shop = r.get(MAX_FLOORS);
+        if (more[3]) c.gap = r.get(MAX_FLOORS);
+        check(c.floors <= occ.maxFloors && c.level >= 1 && c.level <= 255);
+        if (more[4]) for (let l = 0; l < c.floors; l++) if (r.get(1)) { const p = r.get(pb) - 1; check(p < theme().palette.wallFamilies.length); paints.push([l, p]); }
+      }
+      occ.setRaw(v, c);
+      if (c.floors !== floors0) for (let l = c.floors; l < occ.maxFloors; l++) occ.setPaint(v, l, -1);
+      for (const [l, p] of paints) occ.setPaint(v, l, p);
+    }
+    check(occ.sound());
+    const list = (read: (v: number) => void) => { const n = r.gamma() - 1; check(n <= V); let p = -1; for (let i = 0; i < n; i++) { p += r.gamma(); check(p < V); read(p); } };
+    list((v) => { const k = r.get(2); check(k <= 2); s.planted.set(v, k as 0 | 1 | 2); });
+    list((v) => {
+      const n = r.gamma();
+      check(n <= MAX_NAME_BYTES);
+      const b = Uint8Array.from({ length: n }, () => r.get(8)), name = cleanName(new TextDecoder().decode(b));
+      if (name) s.names.set(v, name);
+    });
+    list((v) => { const t = r.get(6); check(t < theme().trades.trades.length); s.signs.set(v, t); });
+  } else check(occ.sound());
+  check(u.bits.length - r.at < 5 && u.bits.slice(r.at).every((b) => b === 0)); // (only the padding of the last character is left)
+  s.treeSeed = u.treeSeed;
+  s.gen = u.gen;
+}
+
+function applyV1({ bytes, treeSeed }: Extract<Unpacked, { v: 1 }>, s: IslandState): void {
   const { grid, occ } = s, V = grid.vertexCount;
   let at = 1;
   const u8 = () => { if (at >= bytes.length) throw new Error('cut short'); return bytes[at++]!; };
@@ -109,4 +254,5 @@ export function applyIsland({ bytes, treeSeed }: Unpacked, s: IslandState): void
   entries((v) => { const t = u8(); check(t < theme().trades.trades.length); s.signs.set(v, t); });
   check(at === bytes.length);
   s.treeSeed = treeSeed;
+  s.gen = -1;
 }

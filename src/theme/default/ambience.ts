@@ -40,7 +40,7 @@ export const ambience: AmbienceKit = {
   text: {
     button: 'Weather and season',
     weather: 'Weather',
-    weathers: { auto: 'Auto', clear: 'Clear', rain: 'Rain / snow', fog: 'Sea fog' },
+    weathers: { auto: 'Auto', clear: 'Clear', rain: 'Rain / Snow', fog: 'Sea Fog' },
     season: 'Season',
     seasons: { auto: 'Auto', spring: 'Spring', summer: 'Summer', autumn: 'Autumn', winter: 'Winter' },
   },
