@@ -50,6 +50,7 @@ import { createShare } from './ui/share';
 import { createMenu } from './ui/menu';
 import { createBook } from './ui/book';
 import { createIdeas } from './ui/ideas';
+import { GEN_BITS, newSeed } from './town/islandcode';
 import { closeSheet } from './ui/sheet';
 
 // The theme is fixed at boot: to use another, call setTheme(...) here, before anything reads it.
@@ -131,7 +132,7 @@ const tags = createTags({ colours: document.querySelector<HTMLElement>('#colours
 /** Clear the whole town: dispose the old world, build a fresh grid with a new seed, reset the clock and overlays. */
 function resetMap(seed?: number) {
   w.dispose();
-  w = createWorld(view.scene, typeof seed === 'number' ? seed : 1 + Math.floor(Math.random() * 0x7fffffff), START_HOUR, undefined, (q, on) => view.setHole(q, on));
+  w = createWorld(view.scene, typeof seed === 'number' ? seed : newSeed(), START_HOUR, undefined, (q, on) => view.setHole(q, on));
   view.setGrid(w.grid); // (rebuilds the plinth on the new world's terrain)
   weather.setGrid(w.grid); days.clear(); // (#85)
   openSea.set(w.seed, w.grid, view.controls.maxDistance);
@@ -155,10 +156,11 @@ function resetMap(seed?: number) {
   refreshProps();
 }
 /** Generate: remove what the generator placed before (if anything) and fill the empty island with a new seeded town around the player's builds. */
-function generate(seed = 1 + Math.floor(Math.random() * 0x7fffffff)) {
+function generate(seed = newSeed(GEN_BITS)) { // (short seeds make short island codes, R8 #99)
   clearGenerated(w.grid, w.occ);
   generateTown(w.grid, w.occ, nbrs, seed);
   w.treeSeed = seed;
+  w.genSeed = seed;
   w.town.rebuildAll();
   refreshProps();
   hovered = -1;

@@ -10,7 +10,7 @@ import type { Planted } from './town/props';
 import { Wildlife } from './town/wildlife';
 import { GRID_RADIUS, LATTICE_EDGE, MAX_FLOORS, RELAX_ITERATIONS } from './config';
 
-/** `flat` skips the terrain (all level 1; for tests of things that are not about relief). Everything that depends on the grid: grid, occupancy, renderer town, data graphs, cars, walkers, the trees the player planted, the seed of the tree clusters (the map seed, or the last Generate seed) and the wildlife. One per map. */
+/** `flat` skips the terrain (all level 1; for tests of things that are not about relief). Everything that depends on the grid: grid, occupancy, renderer town, data graphs, cars, walkers, the trees the player planted, the seed of the tree clusters (the map seed, or the last Generate seed), the last Generate seed (-1: none; island codes, R8 #99) and the wildlife. One per map. */
 export function createWorld(scene: Scene, seed: number, hour: number, first?: Grid, setHole?: (q: number, on: boolean) => void, flat = false) {
   const grid = first ?? buildGrid({ radius: GRID_RADIUS, seed, edge: LATTICE_EDGE, relaxIterations: RELAX_ITERATIONS });
   const occ = new Occupancy(grid, MAX_FLOORS, flat ? undefined : makeTerrain(grid, seed));
@@ -28,6 +28,6 @@ export function createWorld(scene: Scene, seed: number, hour: number, first?: Gr
   const wildlife = new Wildlife(seed);
   /** House names the player gave, by vertex (#74); shop signs are `town.signs`. */
   const names = new Map<number, string>();
-  return { names, seed, grid, occ, groundAt: makeGroundAt(grid, occ), town, data, traffic, peds, planted, treeSeed: seed, wildlife, dispose: () => town.dispose() };
+  return { names, seed, grid, occ, groundAt: makeGroundAt(grid, occ), town, data, traffic, peds, planted, treeSeed: seed, genSeed: -1 as number, wildlife, dispose: () => town.dispose() };
 }
 export type World = ReturnType<typeof createWorld>;

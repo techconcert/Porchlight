@@ -1,4 +1,4 @@
-// Shared browser fixtures for the e2e scripts: launch, camera helpers, dense town, river town.
+// Shared browser fixtures for the e2e scripts: launch, camera helpers, dense town, river town. `CHROME_PATH=/path/to/chromium` replaces the installed Chrome.
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
 
@@ -6,7 +6,7 @@ import { createServer } from 'vite';
 export async function launch({ port = 5197, dsf = 2, frozen = false } = {}) {
   const server = await createServer({ server: frozen ? { port, watch: null, hmr: false } : { port }, logLevel: 'silent' });
   await server.listen();
-  const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const browser = await chromium.launch({ ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' }), args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const page = await browser.newPage({ viewport: { width: 1400, height: 880 }, deviceScaleFactor: dsf });
   const errors = [];
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));

@@ -9,7 +9,7 @@ import type { World } from '../world';
 import { button, closeSheet, el, openSheet } from './sheet';
 
 /** The parts of the live world a code holds. */
-const stateOf = (w: World): IslandState => ({ seed: w.seed, treeSeed: w.treeSeed, grid: w.grid, occ: w.occ, planted: w.planted, names: w.names, signs: w.town.signs });
+const stateOf = (w: World): IslandState => ({ seed: w.seed, gen: w.genSeed, treeSeed: w.treeSeed, grid: w.grid, occ: w.occ, planted: w.planted, names: w.names, signs: w.town.signs });
 
 interface Options {
   world: () => World;
@@ -27,11 +27,12 @@ export function createShare({ world, reset, loaded }: Options) {
     try {
       const u = await unpack(text);
       const grid = buildGrid({ radius: GRID_RADIUS, seed: u.seed, edge: LATTICE_EDGE, relaxIterations: RELAX_ITERATIONS });
-      applyIsland(u, { seed: u.seed, treeSeed: u.seed, grid, occ: new Occupancy(grid, MAX_FLOORS, makeTerrain(grid, u.seed)), planted: new Map(), names: new Map(), signs: new Map() });
+      applyIsland(u, { seed: u.seed, gen: -1, treeSeed: u.seed, grid, occ: new Occupancy(grid, MAX_FLOORS, makeTerrain(grid, u.seed)), planted: new Map(), names: new Map(), signs: new Map() });
       reset(u.seed);
       const w = world(), s = stateOf(w);
       applyIsland(u, s);
       w.treeSeed = s.treeSeed;
+      w.genSeed = s.gen;
       loaded();
       return true;
     } catch {
