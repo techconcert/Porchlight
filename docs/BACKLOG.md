@@ -10,6 +10,7 @@ Tracked as GitHub issues on techconcert/Porchlight (labels: foundation, visual, 
 #76 soft milestone cards: closed as not planned.
 
 ## Open
+- Release 9 worlds: see docs/specs/r9-requirements.md (issues #104-#173, labels by world, milestones Release 9 and Future worlds).
 - Street perf: triangle count at street level is above budget (docs/status/v3perf.md).
 - River mouth seam: faint seam where a river tile meets its mouth channel.
 - Slipway variant of the coast end pieces (not done in #38).
