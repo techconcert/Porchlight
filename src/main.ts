@@ -6,7 +6,7 @@ import { SEA } from './grid/occupancy';
 import { liftTerrain } from './town/raise';
 import { createScene } from './render/scene';
 import { attachPointer } from './input/pointer';
-import { createGenerateButton, createResetButton, createToolbar } from './ui/tools';
+import { createToolbar } from './ui/tools';
 import { clearGenerated, generateTown } from './town/generate';
 import { createClockPanel } from './ui/clock';
 import { createColourPicker } from './ui/colours';
@@ -170,13 +170,11 @@ weather.setGrid(w.grid);
 view.weather.grade = weather.grade;
 const sky = createSkyPanel(topRight);
 const days = new Days();
-createGenerateButton(topRight, () => generate());
-createResetButton(topRight, resetMap);
-const sound = createSoundscape({ parent: topRight, camera: view.camera, target: view.controls.target, world: () => w, hour: () => clock.hour, rain: () => (seasonAt(sky.picks.season, days.day) === 'winter' ? 0 : weather.now.rain) });
-const photo = createPhoto({ view, clock, parent: topRight, seed: () => w.seed });
+const sound = createSoundscape({ camera: view.camera, target: view.controls.target, world: () => w, hour: () => clock.hour, rain: () => (seasonAt(sky.picks.season, days.day) === 'winter' ? 0 : weather.now.rain) });
+const photo = createPhoto({ view, clock, seed: () => w.seed });
 
 // R7 #81 beach finds
-const beachFinds = createBeach({ scene: view.scene, camera: view.camera, dom: view.renderer.domElement, parent: topRight, world: () => w, seaLife, found: () => sound.chime('tree') });
+const beachFinds = createBeach({ scene: view.scene, camera: view.camera, dom: view.renderer.domElement, world: () => w, seaLife, found: () => sound.chime('tree') });
 
 // R7 #82: the ferry to the islets follows the town
 const ferry = createFerry(view.scene, openSea);
@@ -187,11 +185,18 @@ const share = createShare({ world: () => w, reset: resetMap, loaded: () => { vie
 autosave = share.changed;
 const book = createBook({ world: () => w, canvas: view.renderer.domElement }); // (#78)
 const ideas = createIdeas({ world: () => w, below: topRight, target: view.controls.target, hour: () => clock.hour, following: () => following >= 0, photo: () => photo.active }); // (#77)
+const mk = theme().keeps.menu.icons;
 createMenu(topRight, [
-  { label: () => theme().keeps.book.item, run: () => book.open() },
-  { label: () => theme().keeps.share.item, run: () => share.openShare() },
-  { label: () => theme().keeps.share.loadItem, run: () => share.openLoad() },
-  { label: () => (ideas.off ? theme().keeps.ideas.off : theme().keeps.ideas.on), run: () => { ideas.toggle(); closeSheet(); } },
+  { id: 'sky', label: () => theme().ambience.text.button, icon: mk.weather, run: () => sky.toggle() },
+  { id: 'generate', label: () => theme().text.generate.label, icon: mk.generate, run: () => generate(), confirm: true },
+  { id: 'reset', label: () => theme().text.reset.label, icon: mk.reset, run: () => resetMap(), confirm: true },
+  { id: 'sound', label: () => theme().text.sound[sound.on ? 'on' : 'off'], icon: () => (sound.on ? mk.soundOn : mk.soundOff), run: () => sound.toggle(), keepOpen: true },
+  { id: 'photo', label: () => theme().text.photo.button.label, icon: theme().text.photo.button.icon, run: () => photo.enter() },
+  { id: 'finds', label: () => theme().finds.text.button.hint, icon: theme().finds.text.button.icon, run: () => beachFinds.open() },
+  { id: 'book', label: () => theme().keeps.book.item, icon: mk.book, run: () => book.open() },
+  { id: 'share', label: () => theme().keeps.share.item, icon: mk.share, run: () => share.openShare() },
+  { id: 'load', label: () => theme().keeps.share.loadItem, icon: mk.load, run: () => share.openLoad() },
+  { id: 'ideas', label: () => (ideas.off ? theme().keeps.ideas.off : theme().keeps.ideas.on), icon: mk.ideas, run: () => { ideas.toggle(); closeSheet(); } },
 ]);
 
 const ray = new Raycaster();

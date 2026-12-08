@@ -17,7 +17,7 @@ await page.screenshot({ path: 'docs/qa/r7-80-original.png' });
 const before = await dump(page);
 await page.click('#morebtn');
 await page.screenshot({ path: 'docs/qa/r7-80-menu.png' });
-await page.click('#sheet button:text-is("Share this island")');
+await page.click('#menu button:text-is("Share this island")');
 await page.waitForFunction(() => document.querySelector('#sheet textarea')?.value.includes('#i='));
 await page.screenshot({ path: 'docs/qa/r7-80-share.png' });
 const link = await page.$eval('#sheet textarea', (e) => e.value);
@@ -32,7 +32,7 @@ await other.screenshot({ path: 'docs/qa/r7-80-loaded.png' });
 const after = await dump(other);
 // A bad code leaves the town alone.
 await other.click('#morebtn');
-await other.click('#sheet button:text-is("Load an island")');
+await other.click('#menu button:text-is("Load an island")');
 await other.fill('#sheet textarea', 'PL1-notarealcode');
 await other.click('#sheet button.go');
 await other.click('#sheet button.go');

@@ -18,7 +18,6 @@ const CAPTION_MAX = 60;
 
 const css = `
 body.photo #tools, body.photo #colours, body.photo #topright, body.photo #debug { display: none !important; }
-#photobtn { display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--paper) 82%, transparent); backdrop-filter: blur(6px); box-shadow: 0 2px 10px rgb(60 40 20 / 18%); color: var(--ink); font: 600 13px/1 system-ui, sans-serif; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
 #photobtn svg { display: block; width: 20px; height: 20px; }
 #photobar { position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: none; flex-direction: column; align-items: stretch; gap: 2px; width: max-content; max-width: calc(100vw - 16px); padding: 4px; border-radius: 28px; background: color-mix(in srgb, var(--paper) 82%, transparent); backdrop-filter: blur(6px); box-shadow: 0 2px 10px rgb(60 40 20 / 18%); color: var(--ink); font: 600 13px/1 system-ui, sans-serif; user-select: none; -webkit-user-select: none; }
 body.photo #photobar { display: flex; }
@@ -38,13 +37,13 @@ body.photo #photobar { display: flex; }
 `;
 
 type View = ReturnType<typeof createScene>;
-interface Options { view: View; clock: Clock; parent: HTMLElement; seed: () => number }
+interface Options { view: View; clock: Clock; seed: () => number }
 
 /**
  * Photo mode (docs/specs/r6-79.md): hides the controls, renders through a tilt-shift and grade pass, saves a PNG (optionally on a postcard).
  * Nothing exists until the first entry, and `render()` is a single boolean check outside photo mode.
  */
-export function createPhoto({ view, clock, parent, seed }: Options) {
+export function createPhoto({ view, clock, seed }: Options) {
   const { palette, text } = theme(), words = text.photo;
   const style = document.createElement('style');
   style.textContent = css;
@@ -62,14 +61,6 @@ export function createPhoto({ view, clock, parent, seed }: Options) {
     return b;
   };
   const sep = () => { const i = document.createElement('i'); i.setAttribute('role', 'separator'); return i; };
-
-  // The top-right camera pill.
-  const open = document.createElement('button');
-  open.id = 'photobtn'; open.type = 'button'; open.title = words.button.hint; open.setAttribute('aria-keyshortcuts', 'P');
-  open.innerHTML = `${words.button.icon}<span>${words.button.label}</span>`;
-  vars(open);
-  open.addEventListener('click', () => enter());
-  parent.appendChild(open);
 
   // The photo bar.
   const bar = document.createElement('div');

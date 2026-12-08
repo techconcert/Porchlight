@@ -20,7 +20,7 @@ await page.screenshot({ path: `${out}/r6-79-ui.png` });
 await page.keyboard.press('Escape'); await wait(300);
 console.log('after Esc active', await page.evaluate(() => window.porchlight.photo.active), 'tools', await page.evaluate(() => getComputedStyle(document.querySelector('#tools')).display));
 const hour0 = await hours();
-await page.click('#photobtn'); await wait(300);
+await page.click('#morebtn'); await page.click('#menu-photo'); await wait(300);
 console.log('button enter', await page.evaluate(() => window.porchlight.photo.active));
 
 const save = async (name) => {

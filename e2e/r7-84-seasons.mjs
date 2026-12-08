@@ -43,7 +43,7 @@ await page.evaluate(() => window.porchlight.peds.reset(21.5));
 await shot('winter-night', ...wide, 3000);
 await at(11);
 await season('summer');
-await page.click('#sky');
+await page.click('#morebtn'); await page.click('#menu-sky');
 await shot('summer-panel', ...wide);
 console.log('errors', JSON.stringify(f.errors).slice(0, 900));
 await f.close();

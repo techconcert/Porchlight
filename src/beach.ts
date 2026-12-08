@@ -6,22 +6,23 @@ import type { KeepKind } from './theme/finds';
 import { BeachFinds, loadCollection, saveCollection, type Collection } from './town/finds';
 import { createFindsView, inView } from './render/finds';
 import { WHALE_PERIOD, type SeaLife } from './render/sealife';
-import { createFindsButton, showNote } from './ui/finds';
+import { openFinds, showNote } from './ui/finds';
 import type { World } from './world';
 
 /** How close (world units) the heron and the whale must be to count as seen. */
 const HERON_SEEN = 60, WHALE_SEEN = 260;
 
-export function createBeach(o: { scene: Scene; camera: PerspectiveCamera; dom: HTMLElement; parent: HTMLElement; world: () => World; seaLife: SeaLife; found?: () => void }) {
+export function createBeach(o: { scene: Scene; camera: PerspectiveCamera; dom: HTMLElement; world: () => World; seaLife: SeaLife; found?: () => void }) {
   const view = createFindsView(o.scene);
   const store = (() => { try { return window.localStorage; } catch { return null; } })();
   let finds!: BeachFinds, kept!: Collection;
   const reset = () => { const w = o.world(); finds = new BeachFinds(w.grid, w.occ, w.seed); kept = loadCollection(w.seed, store); };
   const keep = (k: KeepKind) => { kept[k]++; saveCollection(o.world().seed, kept, store); showNote(theme().finds.text.found[k]); o.found?.(); };
   reset();
-  createFindsButton(o.parent, () => kept);
-  return {
+    return {
     reset,
+    /** The collection panel (island menu). */
+    open: () => openFinds(kept),
     /** After an edit: drop what was built over. */
     prune: () => finds.prune(),
     /** `dt` real seconds this frame, `t` the sea life's clock (seconds). */

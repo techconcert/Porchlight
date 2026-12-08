@@ -8,11 +8,11 @@ const fails = [];
 const check = (name, ok, info) => { console.log(ok ? 'ok  ' : 'FAIL', name, info === undefined ? '' : JSON.stringify(info)); if (!ok) fails.push(name); };
 const r = (o) => o && { ...o, master: +o.master.toFixed(3), layers: Object.fromEntries(Object.entries(o.layers).map(([k, v]) => [k, +v.toFixed(3)])) };
 
-const btn = page.locator('#sound');
-check('toggle exists, on by default', (await btn.getAttribute('aria-pressed')) === 'true' && (await btn.count()) === 1);
+// (R8 #98) the speaker is a row of the island menu now
+const soundOn = () => page.evaluate(() => window.porchlight.sound.on);
+const btn = { click: async () => { if (!(await page.locator('#menu.open').count())) await page.click('#morebtn'); await page.click('#menu-sound'); await page.keyboard.press('Escape'); } };
+check('sound on by default, row exists', (await soundOn()) === true && (await page.locator('#menu-sound').count()) === 1);
 check('no audio before first interaction', (await dbg()) === null);
-const box = await btn.boundingBox(), clock = await page.locator('#clock').boundingBox();
-check('toggle in the top-right row, 40px tall', box.height === 40 && Math.abs(box.y - clock.y) < 20, box);
 
 await page.mouse.click(700, 400); // first gesture
 await wait(2500);
@@ -59,13 +59,13 @@ check('tick under 0.1 ms', cost < 0.1, +cost.toFixed(4));
 await btn.click();
 await wait(1500);
 d = await dbg();
-check('off: master 0, suspended, remembered', d.master < 0.001 && d.state === 'suspended' && (await btn.getAttribute('aria-pressed')) === 'false' && (await page.evaluate(() => localStorage.getItem('porchlight.sound'))) === 'off', r(d));
+check('off: master 0, suspended, remembered', d.master < 0.001 && d.state === 'suspended' && (await soundOn()) === false && (await page.evaluate(() => localStorage.getItem('porchlight.sound'))) === 'off', r(d));
 await page.reload(); await page.waitForFunction(() => window.porchlight);
 await page.mouse.click(700, 400); await wait(800);
-check('after reload: still off, no audio on click', (await btn.getAttribute('aria-pressed')) === 'false' && (await dbg()) === null);
+check('after reload: still off, no audio on click', (await soundOn()) === false && (await dbg()) === null);
 await btn.click(); await wait(2000);
 d = await dbg();
-check('toggle on again: running', d.state === 'running' && d.master > 0.2 && (await btn.getAttribute('aria-pressed')) === 'true', r(d));
+check('toggle on again: running', d.state === 'running' && d.master > 0.2 && (await soundOn()) === true, r(d));
 
 await page.screenshot({ path: 'docs/qa/r6-83-toggle.png', clip: { x: 900, y: 0, width: 500, height: 70 } });
 check('no console errors', f.errors.length === 0, f.errors);
