@@ -55,8 +55,9 @@ await wait(1500);
 const cost = await page.evaluate(() => { const s = window.porchlight.sound; let t = 1e6; const t0 = performance.now(); for (let i = 0; i < 2000; i++) s.update(t += 300); return (performance.now() - t0) / 2000; });
 check('tick under 0.1 ms', cost < 0.1, +cost.toFixed(4));
 
-// Toggle off: master to 0, context suspended, remembered
+// Toggle off (sound and music): master to 0, context suspended, remembered
 await btn.click();
+await page.evaluate(() => window.porchlight.sound.toggleMusic()); // (R8 #101) music is its own switch: the context only suspends with both off
 await wait(1500);
 d = await dbg();
 check('off: master 0, suspended, remembered', d.master < 0.001 && d.state === 'suspended' && (await soundOn()) === false && (await page.evaluate(() => localStorage.getItem('porchlight.sound'))) === 'off', r(d));

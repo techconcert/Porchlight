@@ -81,6 +81,8 @@ describe('volume sliders (R8 #101)', () => {
     expect(sliderGain(DEFAULT_VOLUME)).toBeCloseTo(1);
     expect(sliderGain(0)).toBe(0);
     expect(sliderGain(0.35)).toBeCloseTo(0.25);
+    expect(sliderGain(1)).toBeCloseTo(1.45);
+    expect(sliderGain(0.85)).toBeCloseTo(1.225);
     expect(sliderGain(1)).toBeGreaterThan(sliderGain(0.8));
     expect(sliderGain(2)).toBe(sliderGain(1));
   });

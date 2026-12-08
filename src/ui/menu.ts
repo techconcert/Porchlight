@@ -6,16 +6,16 @@ const css = `
 #morebtn { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--paper) 82%, transparent); backdrop-filter: blur(6px); box-shadow: 0 2px 10px rgb(60 40 20 / 18%); color: var(--ink); cursor: pointer; touch-action: manipulation; }
 #morebtn[aria-expanded="true"] { background: var(--ember); }
 #morebtn svg { display: block; width: 20px; height: 20px; }
-#menu { position: fixed; z-index: 6; display: flex; flex-direction: column; gap: 2px; box-sizing: border-box; min-width: 220px; max-width: calc(100vw - 24px); padding: 6px; border-radius: 22px; background: color-mix(in srgb, var(--paper) 92%, transparent); backdrop-filter: blur(6px); box-shadow: 0 2px 10px rgb(60 40 20 / 18%); color: var(--ink); font: 600 13px/1.2 system-ui, sans-serif; user-select: none; -webkit-user-select: none; transform-origin: top right; opacity: 0; transform: scale(0.9); visibility: hidden; pointer-events: none; transition: opacity .15s ease-out, transform .15s ease-out, visibility 0s .15s; }
+#menu { position: fixed; z-index: 6; display: flex; flex-direction: column; gap: 2px; box-sizing: border-box; min-width: 220px; max-width: calc(100vw - 24px); padding: 6px; border-radius: 22px; background: color-mix(in srgb, var(--paper) 92%, transparent); backdrop-filter: blur(6px); box-shadow: 0 2px 10px rgb(60 40 20 / 18%); color: var(--ink); font: 600 13px/1.2 system-ui, sans-serif; user-select: none; -webkit-user-select: none; max-height: calc(100dvh - 64px); overflow-y: auto; overscroll-behavior: contain; transform-origin: top right; opacity: 0; transform: scale(0.9); visibility: hidden; pointer-events: none; transition: opacity .15s ease-out, transform .15s ease-out, visibility 0s .15s; }
 #menu.open { opacity: 1; transform: none; visibility: visible; pointer-events: auto; transition-delay: 0s; }
 #menu button { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 14px 0 12px; border: 0; border-radius: 16px; background: transparent; color: var(--ink); font: inherit; text-align: left; cursor: pointer; touch-action: manipulation; }
 #menu button svg { flex: none; display: block; width: 22px; height: 22px; }
 #menu button:hover { background: color-mix(in srgb, var(--ink) 9%, transparent); }
 #menu button[aria-pressed="true"] { background: var(--danger); color: var(--paper); }
 #morebtn:focus-visible, #menu button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-#menu .vol { display: flex; align-items: center; margin: -4px 14px 2px 46px; }
+#menu .vol { display: flex; align-items: center; height: 30px; margin: -10px 14px 0 46px; }
 #menu .vol.off { opacity: .45; }
-#menu .vol input { flex: 1; min-width: 0; height: 44px; margin: 0; background: transparent; cursor: pointer; touch-action: manipulation; -webkit-appearance: none; appearance: none; accent-color: var(--ember); }
+#menu .vol input { flex: 1; min-width: 0; height: 44px; margin: -7px 0; background: transparent; cursor: pointer; touch-action: manipulation; -webkit-appearance: none; appearance: none; accent-color: var(--ember); }
 #menu .vol input::-webkit-slider-runnable-track { height: 8px; border-radius: 999px; background: color-mix(in srgb, var(--ink) 18%, transparent); }
 #menu .vol input::-moz-range-track { height: 8px; border-radius: 999px; background: color-mix(in srgb, var(--ink) 18%, transparent); }
 #menu .vol input::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; margin-top: -7px; border: 2px solid var(--paper); border-radius: 50%; background: var(--ember); box-shadow: 0 1px 4px rgb(60 40 20 / 35%); }
@@ -92,6 +92,7 @@ export function createMenu(parent: HTMLElement, items: MenuItem[]): void {
       paint();
       const r = b.getBoundingClientRect();
       menu.style.top = `${r.bottom + 8}px`;
+      menu.style.maxHeight = `calc(100dvh - ${r.bottom + 8}px - 16px)`;
       menu.style.right = `${Math.max(12, innerWidth - r.right)}px`;
       rows[0]?.row.focus();
     } else {
