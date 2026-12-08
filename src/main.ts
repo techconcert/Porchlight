@@ -87,8 +87,11 @@ let nbrs = vertexNeighbors(w.grid);
 /** Market days and other occasions (town/events.ts), and what they put in the scene. */
 const events = new TownEvents();
 const eventsView = createEventsView(view.scene);
+/** Set once the share panel exists (R8 #96). */
+let autosave = () => {};
 /** Trees, gardens and lamps from the current town (after any edit or reset); planted trees whose vertex got built on are forgotten. */
 const refreshProps = () => {
+  autosave(); // (R8 #96 autosave: every edit, reset, generate and load ends here)
   const set = placeProps(w.grid, w.occ, nbrs, w.data.buildings, w.planted, w.treeSeed);
   prunePlanted(w.planted, set);
   pruneEntries(w.occ, w.names); pruneEntries(w.occ, w.town.signs); // (#74)
@@ -123,7 +126,7 @@ let hovered = -1;
 const colours = createColourPicker(document.body);
 const toolbar = createToolbar(document.body, (t) => { colours.show(t === 'house' || t === 'shop' || t === 'paint'); tags.tool(t === 'paint'); refreshHover(); });
 // R7 #74: names and shop signs
-const tags = createTags({ colours: document.querySelector<HTMLElement>('#colours')!, world: () => w, hour: () => clock.hour, changed: () => sound.chime('paint') });
+const tags = createTags({ colours: document.querySelector<HTMLElement>('#colours')!, world: () => w, hour: () => clock.hour, changed: () => { sound.chime('paint'); share.changed(); } });
 
 /** Clear the whole town: dispose the old world, build a fresh grid with a new seed, reset the clock and overlays. */
 function resetMap(seed?: number) {
@@ -181,6 +184,7 @@ let ferryTown: unknown = null, ferryVersion = -1;
 
 // R7 #80: island codes, and the island menu
 const share = createShare({ world: () => w, reset: resetMap, loaded: () => { view.setTerrain(); w.town.rebuildAll(); refreshProps(); } });
+autosave = share.changed;
 const book = createBook({ world: () => w, canvas: view.renderer.domElement }); // (#78)
 const ideas = createIdeas({ world: () => w, below: topRight, target: view.controls.target, hour: () => clock.hour, following: () => following >= 0, photo: () => photo.active }); // (#77)
 createMenu(topRight, [
@@ -320,7 +324,7 @@ attachPointer({
     const { occ } = w;
     const tool = toolbar.tool;
     if (tool === 'paint' && tags.active) return tags.edit(v);
-    if (tool === 'paint') { if (occ.floors(v) > 0) { w.town.paintBuilding(v, colours.family); sound.chime('paint'); } return refreshHover(); }
+    if (tool === 'paint') { if (occ.floors(v) > 0) { w.town.paintBuilding(v, colours.family); sound.chime('paint'); share.changed(); } return refreshHover(); }
     if (tool === 'tree') {
       if (treeAt(v)) { w.planted.set(v, nextTree); nextTree = ((nextTree + 1) % 3) as 0 | 1 | 2; refreshProps(); sound.chime('tree'); }
       return refreshHover();

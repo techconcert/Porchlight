@@ -69,7 +69,7 @@ npm run build        # typecheck, then production build to dist/
 Place a few houses beside a road, then at least one shop. A house gets a door only on a wall facing a sidewalk. Residents are given the nearest reachable workplace, walk to it in the morning and home in the evening, and one household in three owns a car. Rivers need bridges to be crossed. Nothing ever blocks building: people and cars re-route around your edits.
 
 ## What is saved
-The town is not saved: reloading the page starts again, so use Share this island to keep a copy (island codes have only been checked in Chrome). A code holds the island and what is built on it, including house names and shop signs, but not the time of day or the memory book. Sound, weather, season, the ideas setting, memory book pages and beach finds are remembered in the browser.
+The town is saved in the browser a moment after each change and comes back when you reload the page (a `#i=` link in the address bar wins over the saved town; Reset map starts a fresh save). Use Share this island to keep a copy or send it to someone (island codes have only been checked in Chrome). A code holds the island and what is built on it, including house names and shop signs, but not the time of day or the memory book. Sound, weather, season, the ideas setting, memory book pages and beach finds are remembered in the browser.
 
 ## Project structure
 ```
