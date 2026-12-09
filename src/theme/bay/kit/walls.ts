@@ -267,6 +267,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
       if (!lod) {
         for (const f of [0.28, 0.72]) K.beam(Pt(am - ri, -DEP + 0.006, zs * f), Pt(am + ri, -DEP + 0.006, zs * f), N3, 0.022, 0.008, SLOT.IRON);
         K.beam(Pt(am + ri * 0.55, -DEP + 0.006, zs * 0.46), Pt(am + ri * 0.55, -DEP + 0.006, zs * 0.56), N3, 0.016, 0.018, SLOT.IRON);
+        if (V) K.quad(Pt(am - 0.022, -DEP + 0.0085, zs * 0.6), Pt(am + 0.022, -DEP + 0.0085, zs * 0.6), Pt(am + 0.022, -DEP + 0.0085, zs * 0.6 + 0.085), Pt(am - 0.022, -DEP + 0.0085, zs * 0.6 + 0.085), SLOT.LAMP, N3, [1, 1, 1, 1]); // firelight through a slit in the door
       }
     } else if (kind === 'garage') {
       const np = 6;
@@ -640,11 +641,17 @@ export function cupola(K: Kit, [x, y, z]: V3, wallSlot: number, seed: number): v
 
 /** Smoke hole (Viking): a low wood-lined opening on the ridge, a dark rounded timber rim round a glowing mouth (the hearth fire below shows at night), instead of a chimney. */
 export function smokeHole(K: Kit, x: number, y: number, z: number, lod: boolean): void {
-  const r = 0.085;
-  if (lod) { K.prism(x, y, r, z - 0.02, z + 0.05, SLOT.DARK, 0.03, 0.8); return; }
-  post(K, x, y, z - 0.03, z + 0.055, r, r * 0.92, SLOT.TIMBER, 0.9, false, true);
-  post(K, x, y, z + 0.05, z + 0.07, r * 1.02, r * 0.78, SLOT.DARK, 0.85, false, true);
-  K.fan(Array.from({ length: 8 }, (_, i): V3 => [x + Math.cos((i / 8) * 6.2832) * r * 0.74, y + Math.sin((i / 8) * 6.2832) * r * 0.74, z + 0.066]), [x, y, z + 0.066], SLOT.LAMP, [0, 0, 1], new Array(8).fill(0.9), 1);
+  const r = 0.12;
+  if (lod) { K.prism(x, y, r, z - 0.02, z + 0.07, SLOT.DARK, 0.03, 0.8); K.prism(x, y, r * 0.5, z + 0.07, z + 0.085, SLOT.LAMP, 0.005, 1); return; }
+  post(K, x, y, z - 0.03, z + 0.07, r, r * 0.9, SLOT.TIMBER, 0.9, false, true);
+  post(K, x, y, z + 0.065, z + 0.09, r * 1.04, r * 0.72, SLOT.DARK, 0.85, false, true);
+  const ring = (rr: number, zz: number) => Array.from({ length: 8 }, (_, i): V3 => [x + Math.cos((i / 8) * 6.2832) * rr, y + Math.sin((i / 8) * 6.2832) * rr, zz]);
+  K.fan(ring(r * 0.7, z + 0.085), [x, y, z + 0.085], SLOT.LAMP, [0, 0, 1], new Array(8).fill(0.9), 1);
+  // glowing slits in the hood's four sides: the smoke hole reads by day and lights up at night
+  for (let k = 0; k < 4; k++) {
+    const a = (k / 4) * 6.2832 + 0.39, q = (da: number, rr: number, zz: number): V3 => [x + Math.cos(a + da) * rr, y + Math.sin(a + da) * rr, zz];
+    K.quad(q(-0.3, r * 0.99, z + 0.0), q(0.3, r * 0.99, z + 0.0), q(0.3, r * 0.95, z + 0.05), q(-0.3, r * 0.95, z + 0.05), SLOT.LAMP, [Math.cos(a), Math.sin(a), 0], [1, 1, 1, 1]);
+  }
 }
 
 /** Stone chimney stack with a terracotta cap: the far copy: a chamfered core. */

@@ -8,6 +8,7 @@ import { LAND, type Grid } from '../grid/grid';
 import { makeSampler } from '../grid/terrain';
 import { theme } from '../theme';
 import { Plinth } from './plinth';
+import { createAurora } from './aurora';
 import { createSurround } from './surround';
 import { withPools } from './pools';
 import { withWet } from './wet';
@@ -69,6 +70,8 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   dome.renderOrder = -1;
   dome.frustumCulled = false;
   scene.add(dome);
+  const aurora = theme().sky.aurora ? createAurora(R) : null;
+  if (aurora) scene.add(aurora.object);
 
   // The surround: the endless sea, the beach and the seabed (render/sea.ts), or a plain (render/surround.ts); the disc is far wider than the fog so its rim is never seen.
   const groundMat = new MeshLambertMaterial({ vertexColors: true }); // shared by the plinth and the terrain (which is the meadow near the shore): one material, so they can never differ
@@ -251,6 +254,7 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
       domeCol.setXYZ(i, c.r, c.g, c.b);
     }
     domeCol.needsUpdate = true;
+    aurora?.setNight(1 - sstep(1.25, 1.45, light.sunI));
     (scene.background as Color).copy(light.horizon);
     scene.fog!.color.copy(light.horizon);
     // Moonlit grass turns blue-grey instead of staying a saturated green.
@@ -312,5 +316,5 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   /** Hover colour: warm while building, red while demolishing. */
   const setHoverColor = (demolish: boolean) => hoverMat.color.set(demolish ? theme().palette.dangerGlow : theme().palette.hover);
 
-  return { renderer, scene, camera, controls, sea, get ground() { return ground; }, setGrid, setHole, setTerrain, setHoverColor, setHover, setTime, weather, shadow, follow, followCamera: () => { followSurface(); dome.position.copy(camera.position); fitShadow(); skyHaze(); } };
+  return { renderer, scene, camera, controls, sea, get ground() { return ground; }, setGrid, setHole, setTerrain, setHoverColor, setHover, setTime, weather, shadow, follow, followCamera: () => { followSurface(); dome.position.copy(camera.position); aurora?.object.position.copy(camera.position); fitShadow(); skyHaze(); } };
 }

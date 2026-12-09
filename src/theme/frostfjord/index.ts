@@ -15,8 +15,8 @@ import { props } from './props';
 import { rules } from '../bay/rules';
 import { frostBuilding, frostGround, PITCH } from './kit/building';
 
-const sky: SkyKit = { kind: 'dome', keys: palette.skyKeys };
-const surround: SurroundKit = { ...bayTheme.surround, water: palette.sea, shore: { sand: palette.sand, wet: palette.wet, bed: palette.bed } };
+const sky: SkyKit = { kind: 'dome', keys: palette.skyKeys, aurora: true };
+const surround: SurroundKit = { ...bayTheme.surround, ice: true, water: palette.sea, shore: { sand: palette.sand, wet: palette.wet, bed: palette.bed } };
 
 export const frostfjordTheme: Theme = {
   ...bayTheme,
