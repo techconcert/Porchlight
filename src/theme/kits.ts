@@ -6,7 +6,9 @@ import type { Mood } from '../town/life';
 /**
  * Sky (R9-TS-05). Engine-owned: the dome, fog, sun and moon objects, the light rig, the hour-to-keyframe blend (render/daylight.ts) and weather tinting.
  * Theme-owned: which kind of sky it is and its keyframes by hour (horizon, zenith, sun, hemisphere light, water tint, exposure).
- * TODO(R9-TS-05): render/daylight.ts and render/scene.ts read `sky` instead of `palette.skyKeys`; `space` and `waterSurface` are stubs until their worlds.
+ * (R9-TS-05 done: render/daylight.ts and render/scene.ts read `sky.keys`; `render/scene.ts` `assertSky` throws on a kind that is not built yet.)
+ * Kinds: `dome` is today's. Stubs, not built: `space` (black-violet dome with stars and a planet, no horizon haze, fog near black, the "sun" a hard white key light and no moon) and
+ * `waterSurface` (a rippling surface seen from below: caustic light on the ground, fog the water tint, the dome replaced by a bright surface plane).
  */
 export interface SkyKit {
   kind: 'dome' | 'space' | 'waterSurface';
@@ -15,8 +17,12 @@ export interface SkyKit {
 
 /**
  * Surround (R9-TS-04): what lies beyond the buildable land. Engine-owned: the coastline mask (grid/shore.ts), the shore distance field, the shallows band, the mesh and shaders of render/sea.ts.
- * Theme-owned: the kind and its colours. Only `sea` is implemented; `plain` (regolith, dunes), `cloudSea` and `seaFloor` are stubs.
- * TODO(R9-TS-04): render/sea.ts, mouth.ts and the water-aware code (piers, river mouths, ferry, finds) branch on `kind`; the colours then leave `palette.sea`, `palette.sand`, `wet` and `bed`.
+ * Theme-owned: the kind and its colours. `sea` (today) and `plain` are implemented; `cloudSea` and `seaFloor` are typed stubs (render/surround.ts throws on them).
+ * `plain`: no water, surf, foam or seabed, one flat colour (`plain`) at ground level round the land; river mouths, foam rings and the shore plane cut-outs are no-ops, and the open sea, sea life,
+ * ferry and beach finds are not built (`hasWater`, src/theme/surround.ts, is what the sound side reads to drop sea sounds).
+ * Stubs: `cloudSea` (sky islands: a soft cloud layer under the land, edges fade into mist, no waterline; the coast field becomes the cloud edge) and `seaFloor` (underwater trench:
+ * the sea is the sky, the surround is a sandy floor falling to a dark trench, shallows become a lit shelf).
+ * The Bay's colours still also sit in `palette.sea`, `sand`, `wet` and `bed` (the baked vertex colours read them); the engine reads these here.
  */
 export interface SurroundKit {
   kind: 'sea' | 'plain' | 'cloudSea' | 'seaFloor';
@@ -24,15 +30,19 @@ export interface SurroundKit {
   water: { shallow: number; mid: number; deep: number; day: number };
   /** Dry beach, wet sand at the water and the seabed (hex). */
   shore: { sand: number; wet: number; bed: number };
+  /** Colour of the flat ground of a `plain` surround (hex); ignored by the other kinds. */
+  plain?: number;
 }
 
 /**
  * Open sea and wildlife (R9-TS-06): lighthouse, islets and their cottages, boats, the ferry route, birds, ducks, fish, whales and the other sea life. Each can be absent.
  * Engine-owned: placement from the map seed, the paths and the animation (render/opensea.ts, wildlife.ts, sealife.ts, the ferry route). Theme-owned: whether each exists, and the builders and words.
- * TODO(R9-TS-06): those renderers read these flags and the builders move here; the ferry (`Theme.ferry`) and wildlife builders move under this kit.
+ * (R9-TS-06 done: the renderers read these flags; a surround without water builds none of them. The builders still live in render/ and the ferry in `Theme.ferry`.)
  */
 export interface OpenSeaKit {
   islets: boolean;
+  /** Cottages standing on the islets (the ferry's village is `ferry`). */
+  cottages: boolean;
   lighthouse: boolean;
   boats: boolean;
   /** Dolphins, whales, fish and gulls over the open sea. */

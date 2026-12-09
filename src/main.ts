@@ -30,6 +30,7 @@ import { createEventsView } from './render/events';
 import * as config from './config';
 import { FLOOR_HEIGHT, GRID_RADIUS, GRID_SEED, LATTICE_EDGE, RELAX_ITERATIONS, START_HOUR } from './config';
 import { theme } from './theme';
+import { hasWater } from './theme/surround';
 import { bootWorld } from './theme/boot';
 import { activeWorld } from './theme/registry';
 import { createSoundscape } from './audio/soundscape';
@@ -198,7 +199,7 @@ createMenu(topRight, [
   { id: 'sound', label: () => theme().keeps.menu.sound[sound.on ? 'on' : 'off'], icon: () => (sound.on ? mk.soundOn : mk.soundOff), run: () => sound.toggle(), keepOpen: true, slider: { label: () => theme().keeps.menu.volume.sound, get: () => sound.volume, set: (v) => { sound.volume = v; }, enabled: () => sound.on } },
   { id: 'music', label: () => theme().keeps.menu.music[sound.musicOn ? 'on' : 'off'], icon: () => (sound.musicOn ? mk.musicOn : mk.musicOff), run: () => sound.toggleMusic(), keepOpen: true, slider: { label: () => theme().keeps.menu.volume.music, get: () => sound.musicVolume, set: (v) => { sound.musicVolume = v; }, enabled: () => sound.musicOn } },
   { id: 'photo', label: () => theme().text.photo.button.label, icon: theme().text.photo.button.icon, run: () => photo.enter() },
-  { id: 'finds', label: () => theme().finds.text.button.hint, icon: theme().finds.text.button.icon, run: () => beachFinds.open() },
+  ...(hasWater() ? [{ id: 'finds', label: () => theme().finds.text.button.hint, icon: theme().finds.text.button.icon, run: () => beachFinds.open() }] : []), // (no beach finds without water)
   { id: 'book', label: () => theme().keeps.book.item, icon: mk.book, run: () => book.open() },
   { id: 'share', label: () => theme().keeps.share.item, icon: mk.share, run: () => share.openShare() },
   { id: 'load', label: () => theme().keeps.share.loadItem, icon: mk.load, run: () => share.openLoad() },

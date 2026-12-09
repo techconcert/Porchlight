@@ -10,7 +10,7 @@ export const surround: SurroundKit = {
   shore: { sand: palette.sand, wet: palette.wet, bed: palette.bed },
 };
 
-export const openSea: OpenSeaKit = { islets: true, lighthouse: true, boats: true, seaLife: true, wildlife: true, ferry: true };
+export const openSea: OpenSeaKit = { islets: true, cottages: true, lighthouse: true, boats: true, seaLife: true, wildlife: true, ferry: true };
 
 /** Today's mix: one car in four is a van (town/traffic.ts). */
 export const mobility: MobilityKit = {

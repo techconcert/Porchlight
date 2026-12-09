@@ -1,0 +1,8 @@
+// What the surround means for code that assumed water (R9-TS-04, R9-TS-06): read these instead of branching on the kind.
+import { theme } from '.';
+import type { OpenSeaKit } from './kits';
+
+/** Is there water beyond the land? False for a `plain` surround: no sea, surf, finds, boats or ferry, and the sound side drops the sea layers. */
+export const hasWater = (): boolean => theme().surround.kind !== 'plain';
+/** Does the scene build this part of the open sea and its life? Needs water and the theme's say. */
+export const hasOpenSea = (part: keyof OpenSeaKit): boolean => hasWater() && theme().openSea[part];

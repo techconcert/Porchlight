@@ -27,7 +27,7 @@ const MOUTH_D_STR = MOUTH_D.toFixed(3);
  */
 export const SEA_TEXTURE = 512;
 /** Beach, wet sand, seabed and grass of the theme palette, as colour objects (copy before changing). */
-export const beach = themed(({ palette: p }) => ({ sand: new Color(p.sand), wet: new Color(p.wet), bed: new Color(p.bed), grass: new Color(p.ground.grass) }));
+export const beach = themed(({ palette: p, surround: u }) => ({ sand: new Color(u.shore.sand), wet: new Color(u.shore.wet), bed: new Color(u.shore.bed), grass: new Color(p.ground.grass) }));
 const DEPTH_MIN = -1, DEPTH_RANGE = 7, S_MIN = -3, S_RANGE = 10, CURV_H = 1.5;
 
 /**
@@ -125,8 +125,8 @@ function depthTexture(grid: Grid): { tex: DataTexture; x0: number; z0: number; s
 export function createSea(scene: Scene, initial: Grid, discRadius: number, bedMat: MeshLambertMaterial) {
   const uniforms = UniformsUtils.merge([UniformsLib.fog, {
     uDepth: { value: null as DataTexture | null }, uOrigin: { value: [0, 0] }, uSize: { value: 1 }, uTime: { value: 0 }, uBuild: { value: BUILD_DEPTH }, uWaterline: { value: WATERLINE },
-    uFoam: { value: new Color(1, 1, 1) }, uShallow: { value: new Color(theme().palette.sea.shallow) }, uMid: { value: new Color(theme().palette.sea.mid) }, uDeep: { value: new Color(theme().palette.sea.deep) },
-    uWater: { value: new Color(theme().palette.sea.day) }, uBedLut: { value: bedLut() },
+    uFoam: { value: new Color(1, 1, 1) }, uShallow: { value: new Color(theme().surround.water.shallow) }, uMid: { value: new Color(theme().surround.water.mid) }, uDeep: { value: new Color(theme().surround.water.deep) },
+    uWater: { value: new Color(theme().surround.water.day) }, uBedLut: { value: bedLut() },
     uMouthN: { value: 0 }, uMouthA: { value: Array.from({ length: MOUTH_MAX }, () => new Vector4()) }, uMouthR: { value: Array.from({ length: MOUTH_MAX }, () => new Vector3()) },
     uMouthM: { value: Array.from({ length: MOUTH_MAX }, () => new Vector4()) }, uMouthL: { value: Array.from({ length: MOUTH_MAX }, () => new Vector4()) },
   }]);
@@ -401,7 +401,7 @@ export function createSea(scene: Scene, initial: Grid, discRadius: number, bedMa
   }
   setGrid(initial);
 
-  const k = new Color(), day = new Color(theme().palette.sea.day);
+  const k = new Color(), day = new Color(theme().surround.water.day);
   return {
     sea,
     get bed() { return bed!; },
@@ -447,9 +447,9 @@ export function createSea(scene: Scene, initial: Grid, discRadius: number, bedMa
     /** Tint the sea for the time of day (`water` is the game's daylight water colour) and advance the ripples. */
     update(water: Color, seconds: number) {
       k.setRGB(water.r / day.r, water.g / day.g, water.b / day.b);
-      uniforms.uShallow!.value.set(theme().palette.sea.shallow).multiply(k);
-      uniforms.uMid!.value.set(theme().palette.sea.mid).multiply(k);
-      uniforms.uDeep!.value.set(theme().palette.sea.deep).multiply(k);
+      uniforms.uShallow!.value.set(theme().surround.water.shallow).multiply(k);
+      uniforms.uMid!.value.set(theme().surround.water.mid).multiply(k);
+      uniforms.uDeep!.value.set(theme().surround.water.deep).multiply(k);
       const f = Math.min(1, ((k.r + k.g + k.b) / 3) * 1.1);
       uniforms.uFoam!.value.setRGB(f, f, f);
       uniforms.uTime!.value = seconds;
