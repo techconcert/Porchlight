@@ -8,7 +8,9 @@ export const VOLUME = 0.3;
 /** Music gain at the default slider (R8 #101): set so the track and the soundscape read equally loud (measured with ebur128, see the commit). */
 export const MUSIC_GAIN = 0.9;
 /** The active world's music track from the registry (its loop, as webm/opus where the browser plays it, else m4a/aac), or null when it has none. */
-export const musicUrl = (): string | null => { const m = activeWorld().music; return m ? `${import.meta.env.BASE_URL}${m.file}.${new Audio().canPlayType('audio/webm; codecs="opus"') ? 'webm' : 'm4a'}` : null; };
+export const musicUrl = (): string | null => { const m = activeWorld().music; return m ? trackUrl(m.file) : null; };
+/** URL of a track file without extension (webm/opus where the browser plays it, else m4a/aac); the picker's preview (R9-WP-07) uses it for any world. */
+export const trackUrl = (file: string): string => `${import.meta.env.BASE_URL}${file}.${new Audio().canPlayType('audio/webm; codecs="opus"') ? 'webm' : 'm4a'}`;
 /** Chime pitch per tool (Hz): C major pentatonic, so any order of builds sounds pleasant. */
 export const CHIME: Record<Tool, number> = { house: 523.25, shop: 659.25, road: 392, pier: 440, river: 587.33, tree: 783.99, raise: 880, lower: 329.63, paint: 1046.5, demolish: 0 };
 
