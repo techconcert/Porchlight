@@ -8,27 +8,44 @@ import { theme } from '../theme';
 import { withPools } from './pools';
 
 /** Waterwheels: at most MILLS per island, MILL_GAP apart (world units); detail within WHEEL_RING, nothing beyond. Cobble patches show within COBBLE_RING of the camera. */
-const MILLS = 3, MILL_GAP = 9, WHEEL_RING = [14, 50] as const, COBBLE_RING = 26, WHEEL_TURN = 0.55, WHEEL_SCALE = 1.45;
+const MILLS = 3, MILL_GAP = 9, WHEEL_RING = [14, 50] as const, COBBLE_RING = 26, WHEEL_TURN = 0.55;
 
 export interface MillSite { /** Grid position of the axle, yaw so that local +z points into the river (grid x, y -> world x, -y), ground height. */ x: number; y: number; z: number; yaw: number }
 
 /** Mill sites: a one-storey house with a river cell beside it (not a bridge), picked by hash, spaced out. Pure function of the town and the seed. */
 export function millSites(grid: Grid, occ: Occupancy, nbrs: number[][], seed: number): MillSite[] {
-  const P = grid.positions, cands: { h: number; r: number }[] = [];
+  const P = grid.positions, cands: { h: number; r: number; straight: number }[] = [];
   for (let h = 0; h < grid.vertexCount; h++) {
     if (occ.floors(h) !== 1 || grid.terrain[h] !== 0) continue;
     const r = nbrs[h]!.find((u) => occ.hasRiver(u) && !occ.hasRoad(u) && occ.floors(u) === 0 && grid.terrain[u] === 0);
-    if (r !== undefined) cands.push({ h, r });
+    if (r === undefined) continue;
+    // a straight wall faces the river when the house continues along it: the corner beside h in each of the two quads on the edge h-r is a house too
+    let straight = 0;
+    for (const q of grid.vertexQuads[h]!) {
+      const k = [0, 1, 2, 3].findIndex((i) => grid.quads[q * 4 + i] === h);
+      const a = grid.quads[q * 4 + (k + 1) % 4]!, b = grid.quads[q * 4 + (k + 3) % 4]!;
+      if (a === r && occ.floors(b) > 0) straight++;
+      else if (b === r && occ.floors(a) > 0) straight++;
+    }
+    cands.push({ h, r, straight });
   }
-  cands.sort((a, b) => hash(a.h, seed + 151) - hash(b.h, seed + 151));
+  cands.sort((a, b) => b.straight - a.straight || hash(a.h, seed + 151) - hash(b.h, seed + 151));
   const out: MillSite[] = [];
   for (const { h, r } of cands) {
     if (out.length >= MILLS) break;
-    const mx = (P[h * 2]! + P[r * 2]!) / 2, my = (P[h * 2 + 1]! + P[r * 2 + 1]!) / 2, dx = P[r * 2]! - P[h * 2]!, dy = P[r * 2 + 1]! - P[h * 2 + 1]!, l = Math.hypot(dx, dy) || 1;
+    const mx = (P[h * 2]! + P[r * 2]!) / 2, my = (P[h * 2 + 1]! + P[r * 2 + 1]!) / 2;
     if (out.some((m) => Math.hypot(m.x - mx, m.y - my) < MILL_GAP)) continue;
-    // the wheel hangs over the river side of the wall; the axle is parallel to the wall (+z into the river: world (dx, -dy))
-    const x = mx + (dx / l) * 0.4, y = my + (dy / l) * 0.4;
-    out.push({ x, y, z: occ.groundY(r), yaw: Math.atan2(dx / l, dy / l) });
+    // The wall facing the river runs through the two quad centres either side of the edge h-r and crosses the edge at its midpoint: the wheel sits at that midpoint, wall tangent from the centres, normal pointing at the river.
+    const qs = grid.vertexQuads[h]!.filter((q) => [0, 1, 2, 3].some((i) => grid.quads[q * 4 + i] === r));
+    let nx = P[r * 2]! - P[h * 2]!, ny = P[r * 2 + 1]! - P[h * 2 + 1]!;
+    if (qs.length === 2) {
+      const cen = qs.map((q) => { let cx = 0, cy = 0; for (let i = 0; i < 4; i++) { cx += P[grid.quads[q * 4 + i]! * 2]! / 4; cy += P[grid.quads[q * 4 + i]! * 2 + 1]! / 4; } return [cx, cy] as const; });
+      const tx = cen[1]![0] - cen[0]![0], ty = cen[1]![1] - cen[0]![1];
+      if (Math.hypot(tx, ty) > 1e-6) { nx = -ty; ny = tx; if (nx * (P[r * 2]! - P[h * 2]!) + ny * (P[r * 2 + 1]! - P[h * 2 + 1]!) < 0) { nx = -nx; ny = -ny; } }
+    }
+    const l = Math.hypot(nx, ny) || 1;
+    // grid (x, y) -> world (x, -y): the local +z (into the river) is the grid normal (nx, ny), so yaw = atan2(nx, -ny)
+    out.push({ x: mx, y: my, z: occ.groundY(r), yaw: Math.atan2(nx / l, -ny / l) });
   }
   return out;
 }
@@ -44,7 +61,7 @@ export function createVillageView(scene: Scene) {
   };
   const wheels = kit ? [mkInst(kit.wheel, 0), mkInst(kit.wheel, 1)] : [], frames = kit ? [mkInst(kit.frame, 0), mkInst(kit.frame, 1)] : [];
   let sites: MillSite[] = [], patches: { mesh: Mesh; x: number; y: number }[] = [];
-  const pose = (m: InstancedMesh, i: number, s: MillSite, spin: number) => { o.position.set(s.x, s.z + kit!.axleY, -s.y); o.rotation.set(0, s.yaw, 0); o.rotateX(spin); o.scale.setScalar(WHEEL_SCALE); o.updateMatrix(); m.setMatrixAt(i, o.matrix); };
+  const pose = (m: InstancedMesh, i: number, s: MillSite, spin: number) => { o.position.set(s.x, s.z + kit!.axleY, -s.y); o.rotation.set(0, s.yaw, 0); o.rotateZ(spin); o.updateMatrix(); m.setMatrixAt(i, o.matrix); };
 
   /** Junction cobbles: irregular six-sided stones (a fan of six triangles, lighter in the middle) in a jittered hex lattice, thinning out towards the rim, on a dark bed. */
   function cobbles(grid: Grid, occ: Occupancy, nbrs: number[][]): void {
