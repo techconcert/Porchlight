@@ -12,7 +12,8 @@ import { ferry } from './ferry';
 import { events } from './events';
 import { keeps } from './keeps';
 import { rules } from './rules';
-import { mobility, openSea, residents, sky, surround, tools } from './parts';
+import { mobility, openSea, residents, sky, surround } from './parts';
+import { tools } from './tools';
 import { sound } from './sound';
 import { COATS, TREE_SIZES, barrel, bench, crate, fence, flowers, fountain, lamp, pathRound, pathStrip, pond, tree, vegBed } from './props';
 

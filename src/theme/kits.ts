@@ -139,13 +139,12 @@ export interface SoundKit {
 }
 
 /**
- * Tool map (R9-TS-10). The ten tool ids, their keys and order stay engine-owned (ui/tools.ts). Theme-owned: what each tool places (words), and which are hidden.
- * Labels and icons are still `ThemeText.tools`. TODO(R9-TS-10): ui/tools.ts skips `hidden` tools and their keys; labels and icons move here.
+ * Tool map (R9-TS-10). The ten tool ids, their keys and order stay engine-owned (ui/tools.ts). Theme-owned: per tool its label, its icon (inline svg on a 24 px grid, drawn in the ink colour) and what it places
+ * (words for hints and docs), and which tools are hidden (Pier, River or Tree in a world without water or trees). A hidden tool has no toolbar button and its key does nothing.
  */
 export interface ToolsKit {
   hidden: readonly Tool[];
-  /** What the tool places, for hints and docs. */
-  places: Readonly<Record<Tool, string>>;
+  tools: Readonly<Record<Tool, { label: string; icon: string; places: string }>>;
 }
 
 /**

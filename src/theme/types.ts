@@ -156,10 +156,8 @@ export interface EventKit {
 
 export type Tool = 'house' | 'road' | 'pier' | 'shop' | 'river' | 'demolish' | 'tree' | 'paint' | 'raise' | 'lower';
 
-/** Names and icons: the tool ids are the engine's, the words and pictures are the theme's. */
+/** Words of the theme (the tool ids and their labels and icons are `Theme.tools`). */
 export interface ThemeText {
-  /** Toolbar label and icon (inline svg on a 24 px grid, drawn in the ink colour). */
-  tools: Record<Tool, { label: string; icon: string }>;
   reset: { label: string; hint: string };
   generate: { label: string; hint: string };
   /** Top-right sound toggle: tooltip when sound is on and when it is off. */
@@ -222,7 +220,7 @@ export interface Theme {
   events: EventKit;
   /** Soundscape layers and events (R9-TS-09). */
   sound: SoundKit;
-  /** What each tool places, and which tools are hidden (R9-TS-10). */
+  /** Toolbar labels, icons and what each tool places, and which tools are hidden (R9-TS-10). */
   tools: ToolsKit;
   /** Words: title, tool labels and icons, photo mode, the follow card. */
   text: ThemeText;
