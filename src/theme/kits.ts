@@ -2,6 +2,7 @@
 // the render, sim and audio code that should read them moves over in phase B (the TODO(R9-TS-xx) markers name the issue). Until then the engine still reads the older fields they mirror.
 import type { PersonKind, Tool, SkyKey } from './types';
 import type { Builder, RGB } from './geo';
+import type { BufferGeometry } from 'three';
 import type { Mood } from '../town/life';
 
 /**
@@ -52,6 +53,21 @@ export interface OpenSeaKit {
   wildlife: boolean;
   /** Is there a ferry to the islets (needs islets)? */
   ferry: boolean;
+  /** Optional builders (R10 sea): absent means the Bay's lighthouse, boats and cottage. Local frames and units as render/opensea.ts documents them. */
+  beacon?: BeaconKit;
+  /** One boat of the plan (kind 0 mid-size, 1 sailing, 2 rowing; colours from the palette), +x bow, waterline y = 0, merged, vertex colours. */
+  boat?(b: SeaBoat): BufferGeometry;
+  /** One islet cottage standing at (x, y, z), long walls along z, w x d footprint and h walls; `glass` takes the lit windows. */
+  cottage?(parts: BufferGeometry[], glass: BufferGeometry[], x: number, y: number, z: number, yaw: number, w: number, d: number, h: number, wall: number, roof: number): void;
+  /** Colour (0..1 rgb) of the shallows' halo round an islet (the Bay's is tropical turquoise). */
+  halo?: [number, number, number];
+}
+export interface SeaBoat { kind: 0 | 1 | 2; hull: number; trim: number; coat: number }
+/** A beacon in place of the lighthouse: built on the plan's rock islet; `lampY` is the flame's height above the foot. A `fire` replaces the glass lantern and the sweeping beam by a flickering flame and a warm glow. */
+export interface BeaconKit {
+  lampY: number;
+  build(parts: BufferGeometry[], glass: BufferGeometry[], x: number, y: number, z: number): void;
+  fire?: { size: number };
 }
 
 /**
