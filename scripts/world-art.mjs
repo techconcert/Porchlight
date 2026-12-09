@@ -186,7 +186,6 @@ function paint(id, label) {
   };
   worlds[id]();
   vignette();
-  title(label);
   const small = document.createElement('canvas'); small.width = 480; small.height = 270;
   const sg = small.getContext('2d'); sg.imageSmoothingQuality = 'high'; sg.drawImage(c, 0, 0, 480, 270);
   return { w2x: c.toDataURL('image/webp', 0.8), w1x: small.toDataURL('image/webp', 0.8) };
