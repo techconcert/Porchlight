@@ -51,9 +51,10 @@ export const WORLDS: readonly World[] = [
     highlights: ['Upturned eaves, moon gates and pagodas', 'Blossom, maples and snow on curved roofs', 'Rickshaws, ox carts and sampans'],
   },
   {
-    id: 'hearthmoor', name: 'Hearthmoor', status: 'comingSoon', art: 'art/worlds/hearthmoor.webp', accent: 0xa8322d,
+    id: 'hearthmoor', name: 'Hearthmoor', status: 'playable', art: 'art/worlds/hearthmoor.webp', accent: 0xa8322d, dev: true,
     pitch: 'A medieval market town of half-timbered houses, thatched roofs and a castle on the hill.',
     highlights: ['Jettied half-timbered houses and stone towers', 'A castle keep that grows with the town', 'Horse carts, fairs and a waterwheel mill'],
+    load: () => import('./hearthmoor').then((m) => m.hearthmoorTheme),
   },
   {
     id: 'oasis', name: 'Palm Oasis', status: 'comingSoon', art: 'art/worlds/oasis.webp', accent: 0x2f6e9e,
