@@ -292,9 +292,9 @@ const followCard = createFollowCard(document.body, stopFollow);
 const startFollow = (key: number) => {
   const r = w.peds.walkers.get(key);
   if (!r) return;
-  const L = theme().text.life, floors = (id: number) => w.data.buildings.find((b) => b.id === id)?.floors ?? 1;
+  const L = theme().text.life, W = theme().residents.words, floors = (id: number) => w.data.buildings.find((b) => b.id === id)?.floors ?? 1;
   following = key; followT = 0;
-  followCard.show(residentName(key, r.home), [L.home.replace('{n}', String(floors(r.home))), r.work >= 0 ? L.work.replace('{n}', String(floors(r.work))) : L.noWork]);
+  followCard.show(residentName(key, r.home), [L.home.replace('{n}', String(floors(r.home))).replace('{place}', W.home), r.work >= 0 ? L.work.replace('{n}', String(floors(r.work))).replace('{place}', W.work) : L.noWork]);
 };
 window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && following >= 0) stopFollow(); });
 /** The resident whose figure is within FOLLOW_PICK px of a screen point (nearest on screen), or -1. */

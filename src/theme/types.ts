@@ -7,6 +7,7 @@ import type { AmbienceKit } from './ambience';
 import type { FindKit } from './finds';
 import type { FerryKit } from './ferry';
 import type { KeepsText } from './keeps';
+import type { CoreAct } from '../town/life';
 import type { BuildRules, MobilityKit, OpenSeaKit, ResidentsKit, SkyKit, SoundKit, SurroundKit, ToolsKit } from './kits';
 
 /**
@@ -93,7 +94,6 @@ export interface Kit {
 
 export type TreeKind = 'round' | 'conifer' | 'blossom';
 export type PersonKind = 'adult' | 'kid' | 'dress';
-export type CarKind = 'hatch' | 'van';
 /** Wall-side street decor (R6 #73): planter (about 0.3 wide) and trough (about 0.5) under windows, benches, door pots, chairs, post boxes, bicycles. */
 export type DecorKind = 'bench' | 'planter' | 'trough' | 'pot' | 'chair' | 'mailbox' | 'bike';
 
@@ -124,9 +124,6 @@ export interface PropKit {
   /** Coat colours of the figures, as linear RGB. */
   coats: readonly RGB[];
   tree(b: Builder, kind: TreeKind, x: number, z: number, s: number, lod: number, seed?: number): void;
-  person(b: Builder, kind: PersonKind, x: number, z: number, yaw: number, lod: number, seed?: number, coatCol?: RGB): void;
-  /** `glow` receives the lights (emissive at night). */
-  car(b: Builder, glow: Builder, kind: CarKind, x: number, z: number, yaw: number, lod: number, seed?: number, bodyCol?: RGB): void;
   /** Returns the halo position. */
   lamp(b: Builder, g: Builder, x: number, z: number): V;
   fence(b: Builder, x0: number, x1: number, z: number, g0: number, g1: number, lod?: number): void;
@@ -182,8 +179,9 @@ export interface ThemeText {
   life: {
     names: readonly string[];
     families: readonly string[];
-    /** What a resident is doing, by activity (see town/life.ts `Act`). */
-    doing: Readonly<Record<'work-walk' | 'home-walk' | 'work-drive' | 'home-drive' | 'at-work' | 'at-home' | 'water' | 'read' | 'tend' | 'stroll' | 'stroll-home' | 'chat', string>>;
+    /** What a resident is doing, by the engine's acts (town/life.ts `CoreAct`); the outdoor acts bring their own sentence (`ActDef.doing`). */
+    doing: Readonly<Record<CoreAct, string>>;
+    /** `{n}` storeys, `{place}` the kit's word for home or work (`Theme.residents.words`). */
     home: string; work: string; noWork: string; stop: string;
   };
 }

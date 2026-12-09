@@ -1,10 +1,13 @@
 import { hash } from '../grid/rng';
 import { WALK_SPEED } from '../config';
+import { theme } from '../theme';
 import type { Walker } from './walkers';
 
-/** Dusk strolls (#75): start window (hours), at most MAX_STROLL at once, one attempt every STROLL_EVERY game seconds, pace relative to the commute, ends of the fade at the door. */
-export const STROLL_FROM = 19.35, STROLL_TO = 20.5, MAX_STROLL = 4, STROLL_EVERY = 3, STROLL_PACE = 0.8, STROLL_DOOR = 0.3;
-export const strollHour = (h: number) => h >= STROLL_FROM && h <= STROLL_TO;
+/** Dusk strolls (#75): the start window is the hours of the theme's `stroll` act (the Bay: 19:21 to 20:30); at most MAX_STROLL at once, one attempt every STROLL_EVERY game seconds, pace relative to the commute, ends of the fade at the door. */
+export const MAX_STROLL = 4, STROLL_EVERY = 3, STROLL_PACE = 0.8, STROLL_DOOR = 0.3;
+/** The start windows of strolls: none if the theme has no `stroll` act. */
+export const strollWindows = (): readonly (readonly [number, number])[] => theme().residents.acts.find((a) => a.id === 'stroll')?.hours ?? [];
+export const strollHour = (h: number) => strollWindows().some(([a, b]) => h >= a && h <= b);
 export type Companion = 'dog' | 'lantern';
 /** An out-and-back walk: flat grid points, cumulative lengths, optional surface heights; the turning point is at `half` along it. */
 export interface StrollRoute { pts: number[]; cum: number[]; hs?: number[] }

@@ -5,7 +5,7 @@ import { DAY_SECONDS, WALK_SPEED, GRID_RADIUS, GRID_SEED, LATTICE_EDGE, RELAX_IT
 import { deriveBuildings } from './buildings';
 import { buildWalkGraph } from './walks';
 import { Pedestrians } from './walkers';
-import { MAX_STROLL, STROLL_FROM, STROLL_PACE, STROLL_TO, Strolls, along, type StrollRoute } from './strolls';
+import { MAX_STROLL, STROLL_PACE, Strolls, along, strollWindows, type StrollRoute } from './strolls';
 
 const grid = buildGrid({ radius: GRID_RADIUS, seed: GRID_SEED, edge: LATTICE_EDGE, relaxIterations: RELAX_ITERATIONS });
 const nbrs = vertexNeighbors(grid);
@@ -59,7 +59,7 @@ describe('evening strolls (#75)', () => {
     expect(maxLen).toBeGreaterThan(2);
     expect(maxLen).toBeLessThan(18);
     // The longest stroll, started at the end of the window, is home before 23:00 (a game hour is DAY_SECONDS / 24 seconds).
-    expect(STROLL_TO + (maxLen / (WALK_SPEED * STROLL_PACE)) / (DAY_SECONDS / 24)).toBeLessThan(23);
+    expect(strollWindows()[0]![1] + (maxLen / (WALK_SPEED * STROLL_PACE)) / (DAY_SECONDS / 24)).toBeLessThan(23);
     expect(p.strolls.walkers.length).toBeLessThanOrEqual(MAX_STROLL);
   });
   it('the route starts at the home door and ends back at it; the walker is gone after the way back', () => {
@@ -75,9 +75,9 @@ describe('evening strolls (#75)', () => {
   });
   it('nobody starts before dusk or after the window; late strollers are home by 23:00 at the latest', () => {
     const { p } = setup();
-    run(p, STROLL_FROM - 0.2, 30);
+    run(p, strollWindows()[0]![0] - 0.2, 30);
     expect(p.strolls.walkers.length).toBe(0);
-    run(p, STROLL_TO + 0.2, 30);
+    run(p, strollWindows()[0]![1] + 0.2, 30);
     expect(p.strolls.walkers.length).toBe(0);
   });
   it('only a resident who is indoors at home strolls: never one still walking home from work', () => {

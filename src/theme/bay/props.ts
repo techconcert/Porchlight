@@ -1,7 +1,9 @@
 // Default theme props: three tree types (round, conifer, blossom) at three sizes, three people, two cars, lamps, fences, garden bits.
 // Every builder takes a level of detail (0 detail, 1 mid, 2 far) so the instancing plan in docs/specs/art-direction.md has per-type counts.
 import { Builder, V, RGB, col, mulc, mixc, rnd, roundRect, circleSec, sweep, blob, dome } from '../geo';
-import type { CarKind, PersonKind, TreeKind } from '../types';
+import type { PersonKind, TreeKind } from '../types';
+
+type CarKind = 'hatch' | 'van';
 
 const G = { dark: col(0x3f8f37), mid: col(0x62b049), light: col(0x8ccd5e), conifer: col(0x2f7a4a), coniferL: col(0x4d9a5c), pink: col(0xf4a3c0), pinkL: col(0xfcd3e0), white: col(0xfff3f6), trunk: col(0x7a5234) };
 

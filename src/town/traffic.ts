@@ -5,6 +5,7 @@ import type { Building } from './buildings';
 import { astar } from './graph';
 import { garageKey, INTERSECTION, type RoadGraph, type Spot } from './roads';
 import type { Route } from './walkers';
+import type { VehicleKind } from '../theme/kits';
 
 /** Calm driving: world units per second at 1x, and units per second squared. */
 const CRUISE = 1.8, TURN = 1.0, UTURN = 0.65, ACCEL = 1.4, BRAKE = 2.6;
@@ -21,7 +22,7 @@ export interface Stop { box: number; line: number; exit: number; wait: number; g
 /** A stretch of route (a junction fillet) with a target speed. */
 interface Zone { s0: number; s1: number; v: number }
 export interface Car extends Pose {
-  id: number; kind: 0 | 1; body: number;
+  id: number; /** Index into `theme().mobility.vehicles`. */ kind: number; body: number;
   /** Home building id (its garage is this car's own parking spot). */
   home: number;
   state: 'parked' | 'drive' | 'fade';
@@ -41,6 +42,14 @@ export interface Car extends Pose {
   dirty: boolean;
 }
 interface Box { occ: Car | null; queue: Car[] }
+
+/** The kind index of a car by hash: shares in percent are reduced by their gcd and the last kind takes the lowest slots (the Bay's 75 and 25 give a van when hash % 4 is 0, as in Release 8). */
+export function pickKind(vehicles: readonly { share: number }[], h: number): number {
+  const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a), g = vehicles.reduce((a, v) => gcd(a, v.share), 0) || 1;
+  let slot = h % (vehicles.reduce((a, v) => a + v.share, 0) / g);
+  for (let i = vehicles.length - 1; i > 0; i--) { slot -= vehicles[i]!.share / g; if (slot < 0) return i; }
+  return 0;
+}
 
 /** Point and heading on a polyline at distance s (seg is a moving hint). */
 export function poseOn(r: Route, s: number, o: Pose): void {
@@ -155,6 +164,9 @@ export class Traffic {
 
   constructor(private readonly town: { roads: RoadGraph; buildings: Building[] }) { this.index(); }
 
+  private vehicle(car: Car): VehicleKind { return theme().mobility.vehicles[car.kind]!; }
+  /** Out of sight: indoors in a garage, or a vehicle that does not park, waiting at its bay. */
+  private hidden(car: Car, spot = car.spot): boolean { return spot < 0 || !this.vehicle(car).parks; }
   private get roads(): RoadGraph { return this.town.roads; }
   private index(): void {
     this.nodeOf = new Map(this.roads.vertex.map((v, i) => [v, i]));
@@ -192,7 +204,7 @@ export class Traffic {
     const own = this.spotBy.get(garageKey(home)), s = own && !this.taken.has(own.key) ? own : this.nearestFree(x, y);
     if (!s) return false;
     this.cars.set(key, {
-      id: key, home, kind: hash(key, 9) % 4 === 0 ? 1 : 0, body: hash(key, 3) % theme().palette.cars.length, state: 'parked', dead: false, relocate: false, leaving: false,
+      id: key, home, kind: pickKind(theme().mobility.vehicles, hash(key, 9)), body: hash(key, 3) % theme().palette.cars.length, state: 'parked', dead: false, relocate: false, leaving: false,
       spot: s.key, pending: null, x: s.x, y: s.y, z: 0, dx: s.dx, dy: s.dy, seg: 0, sc: 0, fade: 0,
       route: { pts: [], cum: [] }, s: 0, v: 0, zones: [], stops: [], si: 0, vf: [], dirty: false,
     });
@@ -223,7 +235,7 @@ export class Traffic {
     if (!car || car.state !== 'parked' || !from || !dest || !nodes) { this.cancel(home); return false; }
     Object.assign(car, buildRoute(this.roads, { x: from.x, y: from.y, spot: from }, [from.a, from.b], nodes, dest));
     this.taken.delete(car.spot);
-    Object.assign(car, { state: 'drive', s: 0, v: 0, si: 0, seg: 0, dirty: false, sc: from.garage ? 0.001 : 1, leaving: !!from.garage });
+    Object.assign(car, { state: 'drive', s: 0, v: 0, si: 0, seg: 0, dirty: false, sc: this.hidden(car, from.key) ? 0.001 : 1, leaving: this.hidden(car, from.key) });
     return true;
   }
 
@@ -255,7 +267,7 @@ export class Traffic {
   private startFade(car: Car, relocate: boolean): void {
     this.leave(car);
     if (car.pending) this.taken.delete(car.pending.dest);
-    Object.assign(car, { state: 'fade', fade: car.spot < 0 ? 0.999 : 0, relocate, dead: !relocate, pending: null });
+    Object.assign(car, { state: 'fade', fade: this.hidden(car) ? 0.999 : 0, relocate, dead: !relocate, pending: null });
   }
 
   private lose(car: Car): void { this.startFade(car, false); }
@@ -335,8 +347,9 @@ export class Traffic {
   private drive(car: Car, h: number): void {
     if (car.dirty) this.replan(car);
     if (car.state !== 'drive') return;
-    let vt = CRUISE;
-    for (const z of car.zones) if (car.s < z.s1) vt = Math.min(vt, Math.sqrt(z.v * z.v + 2 * BRAKE * Math.max(0, z.s0 - car.s)));
+    const k = this.vehicle(car).speed;
+    let vt = CRUISE * k;
+    for (const z of car.zones) if (car.s < z.s1) vt = Math.min(vt, Math.sqrt((z.v * k) ** 2 + 2 * BRAKE * Math.max(0, z.s0 - car.s)));
     let st = car.stops[car.si];
     while (st?.go && car.s >= st.exit) { const b = this.box(st.box); if (b.occ === car) b.occ = null; st = car.stops[++car.si]; }
     if (st && !st.go) {
@@ -351,11 +364,11 @@ export class Traffic {
     if (car.s >= car.route.cum[car.route.cum.length - 1]! - 1e-6) {
       const spot = this.spotBy.get(car.pending!.dest)!;
       this.leave(car);
-      Object.assign(car, { state: 'parked', spot: spot.key, pending: null, x: spot.x, y: spot.y, dx: spot.dx, dy: spot.dy, v: 0, leaving: false, sc: spot.garage ? 0 : 1 });
+      Object.assign(car, { state: 'parked', spot: spot.key, pending: null, x: spot.x, y: spot.y, dx: spot.dx, dy: spot.dy, v: 0, leaving: false, sc: this.hidden(car, spot.key) ? 0 : 1 });
     } else {
       poseOn(car.route, car.s, car);
       // Garages: fade by shrinking into the door on the way in, and growing out of it on the way out.
-      const into = car.pending!.dest < 0 ? (car.route.cum[car.route.cum.length - 1]! - car.s) / CAR_L : 1;
+      const into = this.hidden(car, car.pending!.dest) ? (car.route.cum[car.route.cum.length - 1]! - car.s) / CAR_L : 1;
       if (car.leaving && car.s > CAR_L) car.leaving = false;
       car.sc = Math.max(0.001, Math.min(1, into, car.leaving ? car.s / CAR_L : 1));
     }
@@ -367,7 +380,7 @@ export class Traffic {
     for (let i = 0; i < n; i++) {
       for (const car of this.cars.values()) {
         if (car.state === 'drive') this.drive(car, h);
-        else if (car.state === 'parked') car.sc = car.spot < 0 ? 0 : Math.min(1, car.sc + h / FADE);
+        else if (car.state === 'parked') car.sc = this.hidden(car) ? 0 : Math.min(1, car.sc + h / FADE);
         else if ((car.fade += h / FADE) >= 1) {
           const s = car.relocate ? this.nearestFree(car.x, car.y) : null;
           if (!s) { this.cars.delete(car.id); continue; }

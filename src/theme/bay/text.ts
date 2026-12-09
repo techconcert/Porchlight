@@ -38,8 +38,8 @@ export const text: ThemeText = {
     families: ['Applewick', 'Thistledown', 'Marlow', 'Pennyfeather', 'Larkspur', 'Hobday', 'Brambleby', 'Wetherby', 'Tuppence', 'Fairweather', 'Mossop', 'Dunmore', 'Puddifoot', 'Windlass', 'Honeybourne', 'Ashdown', 'Gooseberry', 'Dapple', 'Yarrow', 'Kettleby', 'Rookwood', 'Peabody', 'Sparrowby', 'Tumble'],
     doing: {
       'work-walk': 'Heading to work', 'home-walk': 'Heading home', 'work-drive': 'Driving to work', 'home-drive': 'Driving home', 'at-work': 'At work', 'at-home': 'At home',
-      water: 'Watering the pots', read: 'Reading outside', tend: 'Tending the garden', stroll: 'Out for an evening stroll', 'stroll-home': 'Strolling home', chat: 'Stopping to chat with a neighbour',
+      'stroll-home': 'Strolling home',
     },
-    home: 'Lives in a {n}-storey house', work: 'Works in a {n}-storey shop', noWork: 'No shop to work in yet', stop: 'Stop following',
+    home: 'Lives in a {n}-storey {place}', work: 'Works in a {n}-storey {place}', noWork: 'No shop to work in yet', stop: 'Stop following',
   },
 };

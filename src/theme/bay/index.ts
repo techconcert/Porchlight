@@ -13,7 +13,7 @@ import { events } from './events';
 import { keeps } from './keeps';
 import { rules } from './rules';
 import { mobility, openSea, residents, sky, sound, surround, tools } from './parts';
-import { COATS, TREE_SIZES, barrel, bench, car, crate, fence, flowers, fountain, lamp, pathRound, pathStrip, person, pond, tree, vegBed } from './props';
+import { COATS, TREE_SIZES, barrel, bench, crate, fence, flowers, fountain, lamp, pathRound, pathStrip, pond, tree, vegBed } from './props';
 
 /** Today's cottage-town content behind the theme interface. */
 export const bayTheme: Theme = {
@@ -27,7 +27,7 @@ export const bayTheme: Theme = {
   residents,
   sound,
   tools,
-  props: { treeSizes: TREE_SIZES, coats: COATS, tree, person, car, lamp, fence, barrel, crate, vegBed, flowers, bench, pathStrip, pathRound, pond, fountain, decor },
+  props: { treeSizes: TREE_SIZES, coats: COATS, tree, lamp, fence, barrel, crate, vegBed, flowers, bench, pathStrip, pathRound, pond, fountain, decor },
   trades: tradeKit,
   ambience,
   finds,
