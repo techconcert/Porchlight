@@ -42,6 +42,8 @@ export function buildingTemplate(c: States, variant: number, o: BuildingOpts = {
   const base = (i: number): Opening => (doorArm === i || (doorMask >> i) & 1 ? 'door' : garageArm === i ? 'garage' : (blind >> i) & 1 ? 'blind' : 'window');
   // Viking boathouse: a ground-floor wall that faces a river (the corner across it is river) opens in a wide boat door
   const kind = (i: number): Opening => (extras().viking && o.ground && base(i) === 'window' && (((o.wet ?? 0) >> (c[i] === 2 ? (i + 1) % 4 : i)) & 1) === 1 ? 'garage' : base(i));
+  // ...and so does one wall of a house on stilts over the sea (one per cell, never the door wall)
+  const kind2 = (i: number): Opening => (extras().viking && o.over && base(i) === 'window' && i === ((seed + 1) & 3) ? 'garage' : kind(i));
   const isWall = (i: number) => { const a = c[i]!, b = c[(i + 1) % 4]!; return (a === 2 && b < 2) || (b === 2 && a < 2); };
   const K = new Kit(T);
   K.mid = !!o.mid;
@@ -59,7 +61,7 @@ export function buildingTemplate(c: States, variant: number, o: BuildingOpts = {
     // Look options (a world's own wall styles; the Bay passes none): a jetty runs on past a convex turn, masonry per owner corner, one timber framing pattern per building.
     const sameTurn = (j: number) => isWall(j) && (c[j] === 2 ? j : (j + 1) % 4) === owner;
     const jet = look.jet && kind(i) !== 'blind' && !((look.stone ?? 0) >> owner & 1) ? look.jet : 0, convex = jet > 0 && (sameTurn((i + 1) % 4) || sameTurn((i + 3) % 4));
-    wallArm(K, { arm: i, owner, other, variant, kind: kind(i), ground, shop: shop(owner), lod, seed, post, flush: next || prev || opp, band: (((o.bands ?? 0) >> owner) & 1) === 1, porch: !!o.porch, wet: (((o.wet ?? 0) >> other) & 1) === 1, cols: (((o.towerWalls ?? 0) >> owner) & 1) === 1 ? rules.towerWindowCols : 0, stair: !!o.stair, found: o.found ?? 0, lift: o.lifts?.[i] ?? 0, jet, ext: convex ? jet : 0, turn: convex && sameTurn((i + 1) % 4) && post === 'full', stone: look.stone ? ((look.stone >> owner) & 1) === 1 : false, frame: look.frame ?? 0, rustic: look.rustic, tier: viking && ((o.upper ?? 0) >> owner & 1) === 1, skirtTaper: viking && ((o.upper ?? 0) >> owner & 1) === 1 && !sameTurn((i + 1) % 4) && !sameTurn((i + 3) % 4) && (next || prev || (opp && !sameTurn((i + 2) % 4))), skirtExt: viking && ((o.upper ?? 0) >> owner & 1) === 1 && post === 'full' && (sameTurn((i + 1) % 4) || sameTurn((i + 3) % 4)) ? 0.32 : 0 });
+    wallArm(K, { arm: i, owner, other, variant, kind: kind2(i), ground, shop: shop(owner), lod, seed, post, flush: next || prev || opp, band: (((o.bands ?? 0) >> owner) & 1) === 1, porch: !!o.porch, wet: (((o.wet ?? 0) >> other) & 1) === 1, cols: (((o.towerWalls ?? 0) >> owner) & 1) === 1 ? rules.towerWindowCols : 0, stair: !!o.stair, found: o.found ?? 0, lift: o.lifts?.[i] ?? 0, jet, ext: convex ? jet : 0, turn: convex && sameTurn((i + 1) % 4) && post === 'full', stone: look.stone ? ((look.stone >> owner) & 1) === 1 : false, frame: look.frame ?? 0, rustic: look.rustic, tier: viking && ((o.upper ?? 0) >> owner & 1) === 1, skirtTaper: viking && ((o.upper ?? 0) >> owner & 1) === 1 && !sameTurn((i + 1) % 4) && !sameTurn((i + 3) % 4) && (next || prev || (opp && !sameTurn((i + 2) % 4))), skirtExt: viking && ((o.upper ?? 0) >> owner & 1) === 1 && post === 'full' && (sameTurn((i + 1) % 4) || sameTurn((i + 3) % 4)) ? 0.3 : 0 });
   }
   const chimMode = o.chimMode ?? 0;
   const chimneyAt = (k: number) => k === chimneyK && c[k] === 1 && !((terr >> k) & 1) && (chimMode > 0 || c[(k + 1) % 4] === 0 || c[(k + 3) % 4] === 0);

@@ -147,6 +147,7 @@ export function cellSpec(ctx: TownCtx, q: number, slot: number, tier = 0): CellS
     }
     const ground = slot === 1;
     const wet = ground ? vid.reduce((m, v, k) => m | (ctx.occ.hasRiver(v) ? 1 << k : 0), 0) : 0;
+    const over = theme().build.tiers && slot === 2 ? vid.reduce((m, v, k) => m | (ctx.occ.stilted(v, 0) && ctx.grid.terrain[v] !== LAND ? 1 << k : 0), 0) : 0; // (a world with tiers: the first storey of a house on stilts over the sea, its kit makes a boathouse)
     const work = vid.reduce((m, v, k) => m | (ctx.shopCell[level * ctx.grid.vertexCount + v] ? 1 << k : 0), 0);
     const blind = blindArms(ctx, vid, pick.canon, level);
     const seed = (h >>> 5) % 16, gable = gableMask(ctx, vid), cap = (v: number) => ctx.occ.isGap(v, level), terr = vid.reduce((m, v, k) => m | (pick.canon[k] === 1 && (cap(v) || ctx.roofs.terrace(v)) ? 1 << k : 0), 0); // a storey with a gap above it is capped by a terrace deck, like any roof beside a taller wall
@@ -196,8 +197,8 @@ export function cellSpec(ctx: TownCtx, q: number, slot: number, tier = 0): CellS
       if (tw | kp) { tall = { tower: tw, keep: kp }; tallKey = `:t${tw}.${kp}`; }
     }
     const upper = theme().build.tiers ? vid.reduce((m, v, k) => m | (pick.canon[k] === 2 && ctx.occ.floors(v) > level + 1 ? 1 << k : 0), 0) : 0; // (a world whose kit roofs each tier of a stacked building)
-    key = `${theme().id}:b${pick.kind}:${variant}:${doorArm}.${doorMask}:${garageArm}:${blind}:${chimney}:${ground ? 1 : 0}:${work}:${seed}:${gable}:${terr}:${valley}:${shoulder}:${tower}:${finial}:${bands}:${towerWalls}:${chimMode}:${chimSide}:${rise.join(',')}:${shingle.join('')}:${prof}:${bell}:${half}:${wide}:${cupola}:${dormerP}:${porch ? 1 : 0}:${gw}:${wet}:${stair ? 1 : 0}:${ft ? ft.found + ':' + ft.lifts.map((l) => Math.round(l * 100)).join(',') : ''}:${tier}${tallKey}${upper ? ':u' + upper : ''}`;
-    make = () => theme().kit.building(pick.canon, variant, { found: ft?.found, lifts: ft?.lifts, doorArm, doorMask, garageArm, blind, chimney, ground, work, seed, gable, terr, valley, shoulder, tower, finial, bands, towerWalls, chimMode, chimSide, rise, shingle, lod: tier === 2, mid: tier === 1, prof, bell, half, wide, cupola, dormerP, porch, gw, wet, stair, tall, upper: upper || undefined });
+    key = `${theme().id}:b${pick.kind}:${variant}:${doorArm}.${doorMask}:${garageArm}:${blind}:${chimney}:${ground ? 1 : 0}:${work}:${seed}:${gable}:${terr}:${valley}:${shoulder}:${tower}:${finial}:${bands}:${towerWalls}:${chimMode}:${chimSide}:${rise.join(',')}:${shingle.join('')}:${prof}:${bell}:${half}:${wide}:${cupola}:${dormerP}:${porch ? 1 : 0}:${gw}:${wet}:${stair ? 1 : 0}${over ? ':o' + over : ''}:${ft ? ft.found + ':' + ft.lifts.map((l) => Math.round(l * 100)).join(',') : ''}:${tier}${tallKey}${upper ? ':u' + upper : ''}`;
+    make = () => theme().kit.building(pick.canon, variant, { found: ft?.found, lifts: ft?.lifts, doorArm, doorMask, garageArm, blind, chimney, ground, work, seed, gable, terr, valley, shoulder, tower, finial, bands, towerWalls, chimMode, chimSide, rise, shingle, lod: tier === 2, mid: tier === 1, prof, bell, half, wide, cupola, dormerP, porch, gw, wet, stair, tall, upper: upper || undefined, over: over || undefined });
   }
   return { key, make, pick, vid };
 }

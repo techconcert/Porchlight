@@ -91,6 +91,8 @@ export interface BuildingOpts {
   seed?: number;
   /** Bit k: canonical corner k is water at ground level (a wall facing it gets no skirt over the bank). */
   wet?: number;
+  /** Bit k: canonical corner k stands on stilts over the sea (first storey of a stilt house; a world may make a boathouse of it). */
+  over?: number;
   /** The door (if any) is above the ground (a stilt house): a short stair runs down from it to the pier beside the wall. */
   stair?: boolean;
   /** Roof gable ends (see `RoofCtx.gable`). */

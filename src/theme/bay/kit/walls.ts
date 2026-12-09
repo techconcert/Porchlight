@@ -273,7 +273,13 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
       const np = 6;
       for (let k = 0; k < np; k++) {
         const xa = a1 + (k * (a2 - a1)) / np, xb = a1 + ((k + 1) * (a2 - a1)) / np, sh = k % 2 ? 0.9 : 1;
-        K.quad(Pt(xa, -DEP, z0), Pt(xb, -DEP, z0), Pt(xb, -DEP, z1), Pt(xa, -DEP, z1), SLOT.GARAGE, N3, [sh * 0.85, sh * 0.85, sh, sh]);
+        K.quad(Pt(xa, -DEP, z0), Pt(xb, -DEP, z0), Pt(xb, -DEP, z1), Pt(xa, -DEP, z1), V ? SLOT.DARK : SLOT.GARAGE, N3, V ? [0.7, 0.7, 0.9, 0.9] : [sh * 0.85, sh * 0.85, sh, sh]); // Viking: a wide open boat door, dark inside
+      }
+      if (V && !lod) { // a faering's bow inside: a rounded stem curling up from the sill, and a gunwale running back into the dark
+        const am = (a1 + a2) / 2, pr = (a2 - a1) * 0.22;
+        swp([Pt(am - pr, -DEP - 0.01, z0 + 0.02), Pt(am - pr * 0.4, -DEP - 0.005, z0 + 0.035), Pt(am, -DEP - 0.002, z0 + 0.09), Pt(am, -DEP + 0.004, z0 + 0.15)], 0.017, SLOT.TIMBER);
+        swp([Pt(am - pr, -DEP - 0.01, z0 + 0.02), Pt(am - pr * 0.4, -DEP + 0.04, z0 + 0.04), Pt(am - pr * 0.2, -DEP + 0.1, z0 + 0.075)], 0.014, SLOT.TIMBER);
+        swp([Pt(am - pr, -DEP - 0.01, z0 + 0.02), Pt(am - pr * 1.6, -DEP + 0.04, z0 + 0.04), Pt(am - pr * 1.8, -DEP + 0.1, z0 + 0.075)], 0.014, SLOT.TIMBER);
       }
     } else if (ovl) {
       K.quad(Pt(a1, 0.006, z0), Pt(a2, 0.006, z0), Pt(a2, 0.006, z1), Pt(a1, 0.006, z1), SLOT.TIMBER, N3);
@@ -472,7 +478,7 @@ function torch(K: Kit, Pt: PtFn, s: number): void {
 /** Tier skirt (Viking): a shingled pent roof round the head of a wall that carries another floor, sloping out and down (stave halls and towers read as stacked roof tiers). Shingle rows alternate in tone.
  * It has body: a thick fascia board along the eave, a dark soffit and carved brackets under it. At a convex corner (`ext`) the two skirts meet in a real hip: the extended end is lowered to the neighbour's slope, so no cut edge shows. */
 function skirt(K: Kit, Pt: PtFn, N3: V3, LM_: number, owner: number, ext: number, lod: boolean, taper: boolean): void {
-  const OUT = 0.32, DROP = 0.2, STEP = 0.02, z0 = FH - 0.012, nR = lod ? 2 : 4, sl = SLOT.ROOF + owner, FAS = 0.05;
+  const OUT = 0.3, DROP = 0.16, STEP = 0.014, z0 = FH - 0.012, nR = lod ? 2 : 4, sl = SLOT.ROOF + owner, FAS = 0.05;
   const nz = OUT / Math.hypot(OUT, DROP + STEP * nR), nh = (DROP + STEP * nR) / Math.hypot(OUT, DROP + STEP * nR), s0 = -ext;
   const nMain = lod || K.mid ? 2 : 4, nExt = ext > 0 ? (lod || K.mid ? 1 : 3) : 0;
   // columns along the wall: the extended end (fine, it is the hip) then the main run
@@ -498,7 +504,7 @@ function skirt(K: Kit, Pt: PtFn, N3: V3, LM_: number, owner: number, ext: number
   const nB = Math.max(2, Math.round((LM_ - s0) / 0.3));
   for (let i = 0; i <= nB; i++) {
     const s = s0 + ((LM_ - s0) * i) / nB;
-    if (s < -0.02 && s > -OUT * 0.5) continue;
+    if (s < -0.02) continue; // the neighbour's skirt carries the corner
     const a = Pt(s, 0.004, z0 - DROP - STEP * nR - 0.1), b = Pt(s, OUT * 0.92, z0 - DROP - STEP * (nR - 1) - FAS - 0.004);
     K.beam(a, b, [0, 0, 1], 0.02, 0.02, SLOT.TIMBER, 0.9, 0.006);
   }
