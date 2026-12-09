@@ -472,8 +472,8 @@ function torch(K: Kit, Pt: PtFn, s: number): void {
 /** Tier skirt (Viking): a shingled pent roof round the head of a wall that carries another floor, sloping out and down (stave halls and towers read as stacked roof tiers). Shingle rows alternate in tone.
  * It has body: a thick fascia board along the eave, a dark soffit and carved brackets under it. At a convex corner (`ext`) the two skirts meet in a real hip: the extended end is lowered to the neighbour's slope, so no cut edge shows. */
 function skirt(K: Kit, Pt: PtFn, N3: V3, LM_: number, owner: number, ext: number, lod: boolean, taper: boolean): void {
-  const OUT = 0.26, DROP = 0.15, z0 = FH - 0.012, nR = lod ? 2 : 3, sl = SLOT.ROOF + owner, FAS = 0.035;
-  const nz = OUT / Math.hypot(OUT, DROP), nh = DROP / Math.hypot(OUT, DROP), s0 = -ext;
+  const OUT = 0.32, DROP = 0.2, STEP = 0.02, z0 = FH - 0.012, nR = lod ? 2 : 4, sl = SLOT.ROOF + owner, FAS = 0.05;
+  const nz = OUT / Math.hypot(OUT, DROP + STEP * nR), nh = (DROP + STEP * nR) / Math.hypot(OUT, DROP + STEP * nR), s0 = -ext;
   const nMain = lod || K.mid ? 2 : 4, nExt = ext > 0 ? (lod || K.mid ? 1 : 3) : 0;
   // columns along the wall: the extended end (fine, it is the hip) then the main run
   const cols: number[] = [];
@@ -482,23 +482,24 @@ function skirt(K: Kit, Pt: PtFn, N3: V3, LM_: number, owner: number, ext: number
   else for (let i = 0; i <= nMain; i++) cols.push((LM_ * i) / nMain);
   const fe = (s: number, f: number) => (s < 0 ? Math.max(f, -s / OUT) : f); // slope fraction at (s, f): the hip follows the neighbour's slope
   const tp = (s: number) => { if (!taper) return 1; const u = Math.min(1, Math.max(0, s / OUT)); return u * u * (3 - 2 * u); }; // concave end: the pent runs out into the other wall
-  const at = (s: number, f: number): V3 => Pt(s, OUT * f * tp(s), z0 - DROP * fe(s, f) ** 1.15 * tp(s));
+  const at = (s: number, f: number, j = 0): V3 => Pt(s, OUT * f * tp(s), z0 - DROP * fe(s, f) ** 1.15 * tp(s) - STEP * j * tp(s) * Math.max(f, 0.3)); // course j sits j steps lower: a butt edge shows between courses
   const nf = (s: number): V3 => (s < 0 ? [N3[0] * nh, N3[1] * nh, nz] : [N3[0] * nh, N3[1] * nh, nz]);
   for (let j = 0; j < nR; j++) for (let i = 0; i + 1 < cols.length; i++) {
     const f0 = j / nR, f1 = (j + 1) / nR, sa = cols[i]!, sb = cols[i + 1]!, t = (i + j) % 2 ? 1.0 : 0.86, lo = 0.78 + 0.22 * (1 - f0), hi = 0.78 + 0.22 * (1 - f1);
-    K.quad(at(sa, f0), at(sb, f0), at(sb, f1), at(sa, f1), sl, nf(sa), [t * lo, t * lo, t * hi, t * hi]);
+    K.quad(at(sa, f0, j), at(sb, f0, j), at(sb, f1, j), at(sa, f1, j), sl, nf(sa), [t * lo, t * lo, t * hi, t * hi]);
+    if (j + 1 < nR) K.quad(at(sa, f1, j), at(sb, f1, j), at(sb, f1, j + 1), at(sa, f1, j + 1), sl, [N3[0], N3[1], 0], [0.5, 0.5, 0.42, 0.42]); // butt edge of the course: a dark shadow line
   }
   // fascia board: a vertical face along the eave, and a dark soffit under the whole skirt (closed underneath, no gaps)
-  const eave = (s: number, d = 0): V3 => { const p = at(s, 1); return [p[0], p[1], p[2] - d]; };
+  const eave = (s: number, d = 0): V3 => { const p = at(s, 1, nR - 1); return [p[0], p[1], p[2] - d]; };
   for (let i = 0; i + 1 < cols.length; i++) K.quad(eave(cols[i]!), eave(cols[i + 1]!), eave(cols[i + 1]!, FAS), eave(cols[i]!, FAS), SLOT.TIMBER, N3, [1.1, 1.1, 0.8, 0.8]);
-  K.quad(eave(cols[0]!, FAS), eave(LM_, FAS), Pt(LM_, 0, z0 - DROP * 0.6), Pt(cols[0]!, 0, z0 - DROP * 0.6), SLOT.DARK, [0, 0, -1], [0.4, 0.4, 0.28, 0.28]);
+  K.quad(eave(cols[0]!, FAS), eave(LM_, FAS), Pt(LM_, 0, z0 - DROP * 0.7), Pt(cols[0]!, 0, z0 - DROP * 0.7), SLOT.DARK, [0, 0, -1], [0.4, 0.4, 0.28, 0.28]);
   if (lod || K.mid) return;
   // carved brackets: a strut from the wall up under the eave every so often
   const nB = Math.max(2, Math.round((LM_ - s0) / 0.3));
   for (let i = 0; i <= nB; i++) {
     const s = s0 + ((LM_ - s0) * i) / nB;
     if (s < -0.02 && s > -OUT * 0.5) continue;
-    const a = Pt(s, 0.004, z0 - DROP - 0.075), b = Pt(s, OUT * 0.9, z0 - DROP - FAS - 0.004);
+    const a = Pt(s, 0.004, z0 - DROP - STEP * nR - 0.1), b = Pt(s, OUT * 0.92, z0 - DROP - STEP * (nR - 1) - FAS - 0.004);
     K.beam(a, b, [0, 0, 1], 0.02, 0.02, SLOT.TIMBER, 0.9, 0.006);
   }
 }
