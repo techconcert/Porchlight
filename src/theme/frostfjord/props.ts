@@ -1,6 +1,6 @@
 // Frostfjord props (R10 #159): the Bay's props with every tree a fir (a tree is a fir whatever the engine asks for; birches come with the terrain features) and the knit coats.
 import type { PropKit } from '../types';
-import { col, sweep, circleSec, blob, roundRect, type V, type Builder } from '../geo';
+import { col, sweep, circleSec, blob, roundRect, mulc, rnd, type V, type Builder } from '../geo';
 import { bayTheme } from '../bay';
 import { palette } from './palette';
 import { decor } from './decor';
@@ -16,10 +16,24 @@ function torch(b: Builder, g: Builder, x: number, z: number): V {
   return [x, 0.54, z];
 }
 
+/** A sled rack in place of a parking bay (the bay frame of render/overlays.ts): two A-frames of crossed poles with a ridge pole, a coil of rope and a spare pair of runners leaning on it. */
+function hitch(b: Builder, seed: number): void {
+  const oak = col(0x5a4632), oakD = col(0x3b2e24), rope = col(0xb8a37c), zs = -0.1;
+  for (const sx of [-0.3, -0.03]) for (const lean of [-1, 1]) {
+    sweep(b, [[sx - lean * 0.045, -0.01, zs + lean * 0.03], [sx, 0.17, zs], [sx + lean * 0.03, 0.27, zs - lean * 0.01]], circleSec(0.017, 6), (t) => mulc(oak, 1 - 0.2 * t), { up: [1, 0, 0], round: 0.4 });
+  }
+  sweep(b, [[-0.34, 0.25, zs], [0.01, 0.25, zs]], circleSec(0.014, 6), () => oakD, { up: [0, 1, 0], round: 0.3 });
+  const flip = rnd(seed, 2) < 0.5 ? 1 : -1, cx = 0.22 * flip;
+  // a coil of rope on the ground and two spare runners leaning on the rack
+  sweep(b, [[cx - 0.05, 0.012, zs + 0.01], [cx + 0.05, 0.012, zs + 0.01]], roundRect(0.05, 0.02, 0.01, 1), () => rope, { up: [0, 1, 0], round: 0.5 });
+  for (const dz of [0, 0.03]) sweep(b, [[-0.2, 0.0, zs + 0.05 + dz], [-0.16, 0.12, zs + 0.04 + dz], [-0.1, 0.24, zs + 0.03 + dz]], roundRect(0.008, 0.012, 0.004, 1), () => oak, { up: [0, 0, 1], round: 0.4 });
+}
+
 export const props: PropKit = {
   ...bay,
   coats: palette.coats.map(col),
   lamp: torch,
+  hitch,
   decor,
   tree: (b, _kind, ...a) => bay.tree(b, 'conifer', ...a),
 };

@@ -125,7 +125,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
     for (let b = Math.floor(a0 / sw + 1e-9); b * sw < a1 - 1e-6; b++) {
       const sa = Math.max(a0, b * sw), sb = Math.min(a1, (b + 1) * sw);
       if (sb - sa < 1e-4) continue;
-      const fa = (sa - b * sw) / sw * 2 - 1, fb = (sb - b * sw) / sw * 2 - 1, tl = 0.55, ga = 0.8 + 0.2 * (1 - Math.abs(fa) ** 3), gb = 0.8 + 0.2 * (1 - Math.abs(fb) ** 3), tone = 0.94 + 0.1 * rnd(seed * 31 + b, owner + 7);
+      const fa = (sa - b * sw) / sw * 2 - 1, fb = (sb - b * sw) / sw * 2 - 1, tl = 0.8, ga = 0.5 + 0.5 * (1 - Math.abs(fa) ** 3), gb = 0.5 + 0.5 * (1 - Math.abs(fb) ** 3), tone = 0.88 + 0.2 * rnd(seed * 31 + b, owner + 7);
       for (let j = 0; j < nv; j++) {
         const za = z0 + ((z1 - z0) * j) / nv, zb2 = z0 + ((z1 - z0) * (j + 1)) / nv;
         const lean = (n: NV, f: number): NV => { const m: NV = norm([n[0] + U3[0] * f * tl, n[1] + U3[1] * f * tl, n[2]]); m.f = n.f; return m; };
@@ -204,7 +204,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
       if (lod) {
         // Light copy (tier 2, 28+ units away, where a stone is sub-pixel): the plinth as one toned quad, the mean of the stones over the mortar.
         K.quad(Pt(x0, PO, 0), Pt(x1, PO, 0), Pt(x1, PO, PL), Pt(x0, PO, PL), SLOT.STONEB + owner, N3, [0.78, 0.78, 1, 1]);
-      } else stoneWall(K, { at: (s, z, o) => Pt(s, PO + o, z), n: N3, u: U3, s0: x0, s1: x1, z0: 0, z1: PL, seed: seed * 211 + arm * 53 + (x0 > 0 ? 1 : 0), row: 0.1, slot: SLOT.STONEB + owner });
+      } else stoneWall(K, { at: (s, z, o) => Pt(s, PO + o, z), n: N3, u: U3, s0: x0, s1: x1, z0: 0, z1: PL, seed: seed * 211 + arm * 53 + (x0 > 0 ? 1 : 0), row: V ? 0.13 : 0.1, len: V ? 1.35 : 1, slot: SLOT.STONEB + owner, rough: V });
     }
     // Hillside: the stone foundation runs from the floor line down into the ground (the template is cut at the ground in `place`: nothing hangs in the air, no gap), and under an opening
     // that the uphill ground lifted, a stone sill fills what the ground leaves open. The stoop of a door reaches the ground by itself (below).
@@ -463,19 +463,36 @@ function torch(K: Kit, Pt: PtFn, s: number): void {
   post(K, p[0], p[1], 0.31, 0.37, 0.026, 0.006, SLOT.LAMP, 1.2, true, true);
 }
 
-/** Tier skirt (Viking): a shingled pent roof round the head of a wall that carries another floor, sloping out and down (stave halls and towers read as stacked roof tiers). Shingle rows alternate in tone. */
+/** Tier skirt (Viking): a shingled pent roof round the head of a wall that carries another floor, sloping out and down (stave halls and towers read as stacked roof tiers). Shingle rows alternate in tone.
+ * It has body: a thick fascia board along the eave, a dark soffit and carved brackets under it. At a convex corner (`ext`) the two skirts meet in a real hip: the extended end is lowered to the neighbour's slope, so no cut edge shows. */
 function skirt(K: Kit, Pt: PtFn, N3: V3, LM_: number, owner: number, ext: number, lod: boolean): void {
-  const OUT = 0.21, DROP = 0.12, z0 = FH - 0.012, nS = lod || K.mid ? 2 : 5, nR = lod ? 2 : 3, sl = SLOT.ROOF + owner;
-  const nz = OUT / Math.hypot(OUT, DROP), nh = DROP / Math.hypot(OUT, DROP);
-  const at = (s: number, f: number): V3 => Pt(s, OUT * f, z0 - DROP * f ** 1.15);
-  const s0 = -ext;
-  for (let j = 0; j < nR; j++) for (let i = 0; i < nS; i++) {
-    const f0 = j / nR, f1 = (j + 1) / nR, sa = s0 + ((LM_ - s0) * i) / nS, sb = s0 + ((LM_ - s0) * (i + 1)) / nS, t = (i + j) % 2 ? 1.0 : 0.88, lo = 0.78 + 0.22 * (1 - f0), hi = 0.78 + 0.22 * (1 - f1);
-    K.quad(at(sa, f0), at(sb, f0), at(sb, f1), at(sa, f1), sl, [N3[0] * nh, N3[1] * nh, nz], [t * lo, t * lo, t * hi, t * hi]);
+  const OUT = 0.26, DROP = 0.15, z0 = FH - 0.012, nR = lod ? 2 : 3, sl = SLOT.ROOF + owner, FAS = 0.035;
+  const nz = OUT / Math.hypot(OUT, DROP), nh = DROP / Math.hypot(OUT, DROP), s0 = -ext;
+  const nMain = lod || K.mid ? 2 : 4, nExt = ext > 0 ? (lod || K.mid ? 1 : 3) : 0;
+  // columns along the wall: the extended end (fine, it is the hip) then the main run
+  const cols: number[] = [];
+  for (let i = 0; i < nExt; i++) cols.push(s0 + (ext * i) / nExt);
+  for (let i = 0; i <= nMain; i++) cols.push((LM_ * i) / nMain);
+  const fe = (s: number, f: number) => (s < 0 ? Math.max(f, -s / OUT) : f); // slope fraction at (s, f): the hip follows the neighbour's slope
+  const at = (s: number, f: number): V3 => Pt(s, OUT * f, z0 - DROP * fe(s, f) ** 1.15);
+  const nf = (s: number): V3 => (s < 0 ? [N3[0] * nh, N3[1] * nh, nz] : [N3[0] * nh, N3[1] * nh, nz]);
+  for (let j = 0; j < nR; j++) for (let i = 0; i + 1 < cols.length; i++) {
+    const f0 = j / nR, f1 = (j + 1) / nR, sa = cols[i]!, sb = cols[i + 1]!, t = (i + j) % 2 ? 1.0 : 0.86, lo = 0.78 + 0.22 * (1 - f0), hi = 0.78 + 0.22 * (1 - f1);
+    K.quad(at(sa, f0), at(sb, f0), at(sb, f1), at(sa, f1), sl, nf(sa), [t * lo, t * lo, t * hi, t * hi]);
   }
-  // soffit (dark) and a rolled lip at the eave
-  K.quad(at(s0, 1), at(LM_, 1), Pt(LM_, 0, z0 - DROP * 0.6), Pt(s0, 0, z0 - DROP * 0.6), SLOT.DARK, [0, 0, -1], [0.45, 0.45, 0.3, 0.3]);
-  if (!lod && !K.mid) roll(K, [at(s0, 1), at((s0 + LM_) / 2, 1), at(LM_, 1)], null, 0.016, -0.1, Math.PI + 0.1, SLOT.TIMBER, (_i, phi) => 0.7 + 0.3 * Math.sin(phi), false, N3, 0);
+  // fascia board: a vertical face along the eave, and a dark soffit under the whole skirt (closed underneath, no gaps)
+  const eave = (s: number, d = 0): V3 => { const p = at(s, 1); return [p[0], p[1], p[2] - d]; };
+  for (let i = 0; i + 1 < cols.length; i++) K.quad(eave(cols[i]!), eave(cols[i + 1]!), eave(cols[i + 1]!, FAS), eave(cols[i]!, FAS), SLOT.TIMBER, N3, [1.1, 1.1, 0.8, 0.8]);
+  K.quad(eave(cols[0]!, FAS), eave(LM_, FAS), Pt(LM_, 0, z0 - DROP * 0.6), Pt(cols[0]!, 0, z0 - DROP * 0.6), SLOT.DARK, [0, 0, -1], [0.4, 0.4, 0.28, 0.28]);
+  if (lod || K.mid) return;
+  // carved brackets: a strut from the wall up under the eave every so often
+  const nB = Math.max(2, Math.round((LM_ - s0) / 0.3));
+  for (let i = 0; i <= nB; i++) {
+    const s = s0 + ((LM_ - s0) * i) / nB;
+    if (s < -0.02 && s > -OUT * 0.5) continue;
+    const a = Pt(s, 0.004, z0 - DROP - 0.075), b = Pt(s, OUT * 0.9, z0 - DROP - FAS - 0.004);
+    K.beam(a, b, [0, 0, 1], 0.02, 0.02, SLOT.TIMBER, 0.9, 0.006);
+  }
 }
 type SwpFn = (pts: V3[], rad: number, sl: number, shade?: number) => void;
 type LnFn = (s0: number, o: number, z0: number, s1: number, z1: number, n?: number) => V3[];

@@ -23,11 +23,11 @@ export const ambience: AmbienceKit = {
   year: ['winter', 'winter', 'spring', 'summer', 'autumn'],
   seasons: {
     // Thaw: patchy snow, the ground greening through it
-    spring: season({ grass: 0x8fae78, grassK: 0.7, snow: 0.55, wear: 'woolly' }),
+    spring: season({ grass: 0x93a67e, grassK: 0.7, snow: 0.55, wear: 'woolly' }),
     // Midnight sun: the snow is gone, a short green summer (a scarf, no hat)
-    summer: season({ grass: 0x86ad58, grassK: 0.95, leaves: [0x4f7a46, 0x45703f, 0x5c8650], leafK: 0.5, snow: 0, wear: 'scarf', wearColours: [0xece0c8, 0xd9a33f, 0xb8403a] }),
+    summer: season({ grass: 0x7f9566, grassK: 0.95, leaves: [0x4f7a46, 0x45703f, 0x5c8650], leafK: 0.5, snow: 0, wear: 'scarf', wearColours: [0xece0c8, 0xd9a33f, 0xb8403a] }),
     // First snow
-    autumn: season({ grass: 0xa09f68, grassK: 0.8, snow: 0.35, wear: 'woolly' }),
+    autumn: season({ grass: 0x9a9670, grassK: 0.8, snow: 0.35, wear: 'woolly' }),
     // Deep winter
     winter: season({}),
   },

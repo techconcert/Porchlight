@@ -3,13 +3,14 @@
 import { mkdirSync } from 'node:fs';
 import { launch } from './fixtures.mjs';
 const world = process.argv[2] ?? 'hearthmoor', port = Number(process.argv[3] ?? 5191), seed = Number(process.argv[4] ?? 7);
-const PFX = world === 'hearthmoor' ? 'hm' : 'ff', OUT = '/mnt/project-files/r10/review/';
+const PFX = world === 'hearthmoor' ? 'hm' : 'ff', OUT = process.env.OUT ?? '/mnt/project-files/r10/review/';
 mkdirSync(OUT, { recursive: true });
 const f = await launch({ port, dsf: 1, frozen: true, query: `?world=${world}&worlds=all` });
 const { page, errors, wait, view, at } = f;
 await page.addStyleTag({ content: 'body > *:not(canvas){display:none !important}' });
 await page.evaluate(() => { window.porchlight.view.controls.maxDistance = 1000; });
-const shot = async (name) => { await page.evaluate(() => window.porchlight.town.flush()); await wait(700); await page.screenshot({ path: `${OUT}${PFX}-${name}.png` }); console.log('shot', name); };
+const ONLY = process.env.ONLY ? process.env.ONLY.split(',') : null;
+const shot = async (name) => { if (ONLY && !ONLY.includes(name)) return; await page.evaluate(() => window.porchlight.town.flush()); await wait(700); await page.screenshot({ path: `${OUT}${PFX}-${name}.png` }); console.log('shot', name); };
 const season = async (id) => { await page.evaluate((id) => { window.porchlight.sky.picks.season = id; }, id); await wait(1500); await page.evaluate(async (id) => { const m = await import('/src/render/season.ts'); for (let i = 0; i < 6; i++) m.updateSeason(id, 20); }, id); await wait(1000); };
 await page.evaluate((s) => window.porchlight.generate(s), seed);
 await wait(2000);

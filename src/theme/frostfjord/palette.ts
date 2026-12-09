@@ -32,14 +32,14 @@ const roofColours: readonly RoofColour[] = [
 const colours = {
   sky: 0xb7cde0, water: 0x5f86a6, hover: 0xffd98a,
   roofs: roofColours.map((r) => r.rgb), timber: 0x3b2e24, beam: 0x3b2e24, plank: 0x8a7a66,
-  stone: 0x8a949c, mortar: 0x6b7078, stones: [0x9aa3aa, 0x707b86, 0xa6a3a0, 0xb4aa98, 0x8c7f70],
+  stone: 0x8c8678, mortar: 0x4a463e, stones: [0x9a9486, 0x7a766c, 0xa39d8e, 0xb0a690, 0x8c8070],
   iron: 0x34333a, rib: 0x5a4632, trim: 0x3b2e24, glass: 0x2a2420, door: 0x4a3626, garage: 0x5a4532, shutter: 0x2e231c, chimney: 0x3a3a40, leaf: 0x2e5240, awning: 0x9c3f2b, bay: 0xb4adb0, lamp: 0xffb060, pool: 0xff9a40,
   // wool in natural dyes: undyed cream and grey, madder red, woad blue, weld yellow, lichen green, brown
   coats: [0xa5442f, 0x3e5a86, 0xd9ccb0, 0xc9a23c, 0x7d6a55, 0x5f7448, 0x8a8f94, 0x4a4036],
   pants: [0x2d3340, 0x4a3f3a, 0x38444f, 0x5a4a3e],
   cars: [0xa63a2e, 0xd29a3a, 0xefeae0, 0x2e5240, 0x35607a, 0x7a5238, 0xc9573a, 0x5d6b7a],
   // trodden snow and earth lanes with darker ruts (the lane line), a raised plank boardwalk with a dark log edge
-  road: 0xd2d0c6, sidewalk: 0x8b6b49, curb: 0x4f3d2c, line: 0x7d7467,
+  road: 0xd6d4cb, sidewalk: 0x8b6b49, curb: 0xdde2e1, line: 0xa39d90,
   sun: 0xffeccc, skyLight: 0xdbe6f5, groundLight: 0xc8d4e0,
 } as const;
 

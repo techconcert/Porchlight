@@ -13,7 +13,7 @@ import { mobility } from './mobility';
 import { residents } from './residents';
 import { props } from './props';
 import { rules } from '../bay/rules';
-import { frostBuilding, PITCH } from './kit/building';
+import { frostBuilding, frostGround, PITCH } from './kit/building';
 
 const sky: SkyKit = { kind: 'dome', keys: palette.skyKeys };
 const surround: SurroundKit = { ...bayTheme.surround, water: palette.sea, shore: { sand: palette.sand, wet: palette.wet, bed: palette.bed } };
@@ -21,10 +21,10 @@ const surround: SurroundKit = { ...bayTheme.surround, water: palette.sea, shore:
 export const frostfjordTheme: Theme = {
   ...bayTheme,
   id: 'frostfjord',
-  kit: { ...bayTheme.kit, building: frostBuilding },
+  kit: { ...bayTheme.kit, building: frostBuilding, ground: frostGround },
   // steeper roofs, no spires, more and bigger chimneys, sod and plank districts (style 0 sod, 1 planks, 2 shakes)
   // no terraces (lean-to roofs), no spires, tiers roofed per floor; a smoke hole (the chimney slot) on most ridges; the roof style follows the roof colour (turf, shingles, thatch)
-  build: { ...rules, roofRise: rules.roofRise * PITCH, spires: false, terraces: false, tiers: true, chimney: { gable: 0.8, hip: 0.6 }, shingle: { weights: [40, 40, 20], cols: [1, 0.8, 0.75] }, roofStyle: (roof) => (roof <= 1 ? 0 : roof <= 3 ? 1 : 3) },
+  build: { ...rules, roofRise: rules.roofRise * PITCH, spires: false, terraces: false, tiers: true, chimney: { gable: 0.8, hip: 0.6 }, shingle: { weights: [40, 40, 20], cols: [1, 0.8, 0.75] }, roofStyle: (roof) => (roof <= 1 ? 0 : roof <= 3 ? 1 : 3), lane: { unpaved: true } },
   // no window boxes (there are no windows to hang them under): the one look draws nothing
   events: { ...bayTheme.events, boxes: 1, windowBox: () => undefined },
   palette, sky, surround, ambience, sound, tools, trades: tradeKit, text, keeps, mobility, residents, props,
