@@ -7,6 +7,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { SEA_Y } from '../config';
 import { theme } from '../theme';
+import { hasOpenSea } from '../theme/surround';
 import { beach } from './sea';
 import { DEEP, type Grid } from '../grid/grid';
 import { bedAt } from '../grid/seabed';
@@ -314,7 +315,7 @@ function buildStatic(plan: Plan, served: number | null = null): Built {
     built += homes.length;
     vegetation(parts, i, taken, rnd, homes);
   });
-  const statics = mergeGeometries(parts, false)!;
+  const statics = parts.length ? mergeGeometries(parts, false)! : new BufferGeometry();
   for (const p of parts) p.dispose();
   const gl = glass.length ? mergeGeometries(glass, false)! : new BufferGeometry();
   for (const g of glass) g.dispose();
@@ -476,11 +477,16 @@ export function createOpenSea(scene: Scene): OpenSea {
     set(seed, grid, maxDistance, quality = OPENSEA_QUALITY[OPENSEA_PROFILE]) {
       clear();
       const plan = planOpenSea(seed, grid, maxDistance, quality);
+      // What the theme leaves out (R9-TS-06): the plan was drawn in full (same random stream), then trimmed.
+      if (!hasOpenSea('islets')) { plan.islets = []; plan.lamp = null; }
+      if (!hasOpenSea('boats')) plan.boats = [];
+      if (!hasOpenSea('lighthouse')) plan.lamp = null;
+      if (!hasOpenSea('cottages')) for (const i of plan.islets) i.cottages = 0;
       api.plan = plan;
       near.value = plan.playRadius * 0.6; far.value = plan.playRadius * 3;
       const built = buildStatic(plan);
       const add = (g: BufferGeometry, m: Material, order = 0) => { const o = new Mesh(g, m); o.renderOrder = order; o.frustumCulled = g === built.statics; group.add(o); meshes.push(o); return o; };
-      statics = add(built.statics, staticMat);
+      statics = built.statics.getAttribute('position') ? add(built.statics, staticMat) : null; // (no islets: nothing static to draw)
       glazing = built.glass.getAttribute('position') ? add(built.glass, glassMat, 1) : null;
       // Boats.
       const sources = plan.boats.map(boatGeometry);

@@ -4,6 +4,7 @@ import {
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BUILD_DEPTH, SEA_Y } from '../config';
 import { themed } from '../theme';
+import { hasOpenSea } from '../theme/surround';
 import type { Grid } from '../grid/grid';
 import { DEEP_LIMIT, ball, bake, boatPose, mulberry, reachOf, sstep, type Plan } from './opensea';
 
@@ -185,7 +186,7 @@ export interface SeaLife {
   group: Group;
   plan: SeaPlan | null;
   /** Build for a map (disposing the previous one); `open` is the open-sea plan (boats and lighthouse for the gulls). */
-  set(seed: number, grid: Grid, open: Plan | null): SeaPlan;
+  set(seed: number, grid: Grid, open: Plan | null): SeaPlan | null;
   /** Advance to time t (seconds); `day` 0..1 (gulls fly by day). */
   update(t: number, day: number, camera?: { x: number; y: number; z: number }): void;
   stats(): { calls: number; triangles: number };
@@ -193,6 +194,8 @@ export interface SeaLife {
 }
 
 export function createSeaLife(scene: Scene): SeaLife {
+  // A theme without sea life (or without water) gets an inert one: nothing planned, nothing drawn.
+  if (!hasOpenSea('seaLife')) return { group: new Group(), plan: null, set: () => null, update() {}, stats: () => ({ calls: 0, triangles: 0 }), dispose() {} };
   const group = new Group();
   const solidMat = new MeshLambertMaterial({ vertexColors: true });
   const softMat = new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
