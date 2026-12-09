@@ -157,3 +157,20 @@ Programs (43) and draw calls (139 to 140) are identical. R9 has one extra listen
 - Measurements: `/tmp/perf/out/` (frames, cpu, gen, parts, leak, soak, load, and build logs). The first R8 frames run (`frames-r8-p0.txt`) was copied by hand from its console output; the other runs were written to files by the harness.
 - Harness: `/tmp/perf/perf.mjs` (copy of `e2e/r7-perf-review.mjs` with the changes listed above).
 - Code cited: `src/render/figures.ts` (crowd and car draw), `src/theme/bay/parts.ts` and `src/theme/registry.ts` (Bay theme chunk).
+
+## Follow-up: per-frame allocation in the resident draw (R9-TS-17, #120)
+
+Cause: `actProps.find((p) => p.id === kind)` in the walker loop of `src/render/figures.ts` created a closure per kinded outing per frame. Fix: a `Map` from act id to prop entry is built once next to `actProps`, and the per-frame resets use indexed loops. Behaviour and visuals are unchanged.
+
+`cpu` mode, one run per tree after the fix (allocated KB/frame):
+
+| Case | R8 | R9 before (mean of 2) | R9 after | After vs R8 |
+|---|---|---|---|---|
+| Summer 8 h | 126.7 | 147.3 | 125.5 | -0.9% |
+| Summer 12 h | 106.8 | 120.1 | 107.4 | +0.6% |
+| Summer 18.5 h | 100.1 | 111.9 | 97.9 | -2.2% |
+| Summer 22 h | 91.8 | 103.2 | 91.4 | -0.4% |
+| Summer rain 12 h | 92.2 | 106.2 | 99.7 | +8.1% |
+| Winter rain 22 h | 86.5 | 100.0 | 85.9 | -0.7% |
+
+Five of six cases are within 3% of R8. Summer rain 12 h is still 7.5 KB above R8 in this single run; it was not attributed (the other allocators match R8 in the profile) and is a candidate for a repeat run to see whether it is noise.

@@ -54,6 +54,7 @@ transformed.y += abs(sw) * 0.012;`);
   // Hand props of residents outdoors (the theme's acts: a watering can, a book), built in the person's local frame and drawn with the person's own transform.
   const propMesh = (fill: (b: Builder) => void) => { const b = new Builder(); fill(b); const m = new InstancedMesh(b.geometry(), new MeshLambertMaterial({ vertexColors: true }), MAX_OUT); m.frustumCulled = false; m.count = 0; m.castShadow = true; scene.add(m); return m; };
   const actProps = theme().residents.acts.filter((a) => a.prop).map((a) => ({ id: a.id, mesh: propMesh(a.prop!), n: 0 }));
+  const propOf = new Map(actProps.map((p) => [p.id as string, p])); // (looked up per outing each frame: no closure, no search)
   // Evening companions (#75), in the person's frame: a dog on a leash ahead of the left hand, a lantern in the right hand (unlit material, so it keeps its colour at dusk; its halo is a sprite, see render/bubbles.ts).
   const pal = theme().palette, fur = col(pal.timber), furPale = col(pal.trim), ironC = col(pal.iron), lampC = col(pal.lamp), leash = col(pal.awning);
   const dog = propMesh((b) => {
@@ -101,7 +102,7 @@ transformed.y += abs(sw) * 0.012;`);
     const n = [0, 0, 0].map(() => [0, 0, 0]), cp = camera.position;
     nWorn = 0;
     let total = 0, nDog = 0, nLamp = 0;
-    for (const p of actProps) p.n = 0;
+    for (let k = 0; k < actProps.length; k++) actProps[k]!.n = 0;
     handle.lanterns.length = 0;
     const put = (m: InstancedMesh, i: number) => m.setMatrixAt(i, o.matrix);
     for (const list of [guests, walkers, outdoors, strolls] as Iterable<Figure>[]) for (const w of list) { // (read in place: no copy of the crowd each frame)
@@ -111,7 +112,7 @@ transformed.y += abs(sw) * 0.012;`);
       o.position.set(w.x, 0.07 + w.z, -w.y); o.rotation.set(0, Math.atan2(w.dx, -w.dy), 0); const sc = Math.max(0.001, w.sc); o.scale.set(sc, sc * (w.squash ?? 1), sc); o.updateMatrix();
       m.setMatrixAt(i, o.matrix);
       const kind = (w as Outing).kind;
-      const held = kind === undefined ? undefined : actProps.find((p) => p.id === kind);
+      const held = kind === undefined ? undefined : propOf.get(kind);
       if (held) put(held.mesh, held.n++);
       const mate = (w as Stroller).companion;
       if (mate === 'dog') put(dog, nDog++);
@@ -134,7 +135,7 @@ transformed.y += abs(sw) * 0.012;`);
       const m = meshes[v]![l]!, g = m.geometry;
       m.count = n[v]![l]!; m.instanceMatrix.needsUpdate = true; (g.getAttribute('aTint') as InstancedBufferAttribute).needsUpdate = true; g.getAttribute('aPhase').needsUpdate = true;
     }
-    for (const p of actProps) { p.mesh.count = p.n; p.mesh.instanceMatrix.needsUpdate = true; }
+    for (let k = 0; k < actProps.length; k++) { const p = actProps[k]!; p.mesh.count = p.n; p.mesh.instanceMatrix.needsUpdate = true; }
     dog.count = nDog; dog.instanceMatrix.needsUpdate = true; lamp.count = nLamp; lamp.instanceMatrix.needsUpdate = true;
     if (wear) { const m2 = worn[wear]; m2.count = nWorn; m2.instanceMatrix.needsUpdate = true; m2.instanceColor!.needsUpdate = true; }
     umbrella.count = open > 0.05 ? total : 0; umbrella.instanceMatrix.needsUpdate = true; umbrella.instanceColor!.needsUpdate = true;
