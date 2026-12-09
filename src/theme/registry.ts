@@ -62,9 +62,10 @@ export const WORLDS: readonly World[] = [
     highlights: ['Adobe houses, wind towers and blue doors', 'Canals, palms and caravans crossing the dunes', 'Camels, donkey carts and shaded arcades'],
   },
   {
-    id: 'frostfjord', name: 'Frostfjord', status: 'comingSoon', art: 'art/worlds/frostfjord.webp', accent: 0x6ee7b7,
+    id: 'frostfjord', name: 'Frostfjord', status: 'playable', dev: true, art: 'art/worlds/frostfjord.webp', accent: 0x6ee7b7,
     pitch: 'A snowy fjord village of tall timber houses and boathouses, under pale gold days and northern lights.',
     highlights: ['Red, ochre and white timber houses under snow', 'A frozen sea with fishing huts that melts in summer', 'Dog sleds, saunas and aurora nights'],
+    load: () => import('./frostfjord').then((m) => m.frostfjordTheme),
   },
   {
     id: 'cloudrest', name: 'Cloudrest', status: 'comingSoon', art: 'art/worlds/cloudrest.webp', accent: 0x9cc9e8,
