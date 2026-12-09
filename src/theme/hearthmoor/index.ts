@@ -15,6 +15,7 @@ import { tradeKit } from './trades';
 import { building, ground } from './kit';
 import { props, events } from './props';
 import { tree } from './trees';
+import { seaParts, seaSkyKeys } from './sea';
 
 /** Generated storeys: thatched cottages (one storey), a lone two-storey tower house now and then, and a few regions (about one in nine of a 4-unit grid) of stacked stone: castle keeps and halls. */
 function floorsAt(n: number, _r: number, x: number, y: number): number {
@@ -23,11 +24,14 @@ function floorsAt(n: number, _r: number, x: number, y: number): number {
   return n < 0.035 ? 2 : 1;
 }
 
-const surround: SurroundKit = { ...bayTheme.surround, water: palette.sea, shore: { sand: palette.sand, wet: palette.wet, bed: palette.bed } };
-const sky: SkyKit = { kind: 'dome', keys: palette.skyKeys };
+const sea = seaParts(bayTheme);
+/** The sea agent's North Sea water (and its shallows tint) with this palette's shingle shore. */
+const surround: SurroundKit = { ...sea.surround, shore: { sand: palette.sand, wet: palette.wet, bed: palette.bed } };
+const sky: SkyKit = { kind: 'dome', keys: seaSkyKeys }; // (the sky keys with a grey-green sea tint)
 
 export const hearthmoorTheme: Theme = {
   ...bayTheme,
+  ...sea,
   id: 'hearthmoor',
   palette, sky, surround, sound, mobility, residents, text, tools, keeps, ambience,
   trades: tradeKit,

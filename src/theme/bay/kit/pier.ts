@@ -2,6 +2,7 @@ import { FLOOR_HEIGHT, QUAD, SIDEWALK_M, STILT_DEPTH } from '../../../config';
 import { Kit, mid, P, rnd, SLOT, Tris, type Template, type V3 } from '../../../modules/kit';
 import { bar, post } from './stilts';
 import type { States } from '../../../modules/select';
+import { theme } from '../../index';
 import { DECK_Z, STAIR_HW, STAIR_RUN, stairFrame, type PierOpts } from '../../../modules/layout';
 
 /**
@@ -29,7 +30,7 @@ function outlines(a: boolean, b: boolean, h: number, c: number, n: number): UT[]
 }
 
 export function pierLayer(T: Tris, s: States, o: PierOpts): { x: number; y: number; z: number; top: number }[] {
-  const K2 = new Tris(), K = new Kit(K2), posts: { x: number; y: number; z: number; top: number }[] = [];
+  const look = theme().piers, K2 = new Tris(), K = new Kit(K2), posts: { x: number; y: number; z: number; top: number }[] = [];
   const sides = o.lod ? 6 : 8, NA = o.lod ? 3 : 8, NB = o.lod ? 2 : BOARDS, PN = o.lod ? 1 : 2; // (a round post has PN + 1 segments per quarter)
   const hT = HQ - BEVEL_U, rf = FILLET, c = HQ + rf;
   for (let k = 0; k < 4; k++) {
@@ -50,9 +51,16 @@ export function pierLayer(T: Tris, s: States, o: PierOpts): { x: number; y: numb
     // ---- Top: boards along every strip, fans for the fillet and the end disc (plank colour); then the underside, closed, at the outer outline.
     const strip = (alongU: boolean, from: number, to: number, h: number) => {
       // Underlay (dark gaps between boards), then the boards.
-      const q = (t0: number, t1: number, z: number, sh: number, sl: number) => alongU ? T.face([pt(from, t0, z), pt(to, t0, z), pt(to, t1, z), pt(from, t1, z)], sl, UP, topShade(sh)) : T.face([pt(t0, from, z), pt(t1, from, z), pt(t1, to, z), pt(t0, to, z)], sl, UP, topShade(sh));
+      const q = (t0: number, t1: number, z: number, sh: number, sl: number, f = from, e = to) => alongU ? T.face([pt(f, t0, z), pt(e, t0, z), pt(e, t1, z), pt(f, t1, z)], sl, UP, topShade(sh)) : T.face([pt(t0, f, z), pt(t1, f, z), pt(t1, e, z), pt(t0, e, z)], sl, UP, topShade(sh));
       q(0, h, DECK_Z - 0.004, 0.45, SLOT.DARK);
-      for (let j = 0; j < NB; j++) { const t0 = (j * h) / NB + GAP_U / 2, t1 = ((j + 1) * h) / NB - GAP_U / 2; q(t0, t1, DECK_Z, tone(j), SLOT.PLANK); }
+      for (let j = 0; j < NB; j++) {
+        const t0 = (j * h) / NB + GAP_U / 2, t1 = ((j + 1) * h) / NB - GAP_U / 2;
+        if (!look?.plain) { q(t0, t1, DECK_Z, tone(j), SLOT.PLANK); continue; }
+        // Rough planks: every board is cut once at a butt joint (its own place along the strip) with a dark seam, and each length has its own tone.
+        const cut = from + (to - from) * (0.28 + 0.44 * rnd(j, 29)), g = 0.012;
+        q(t0, t1, DECK_Z, 0.8 + 0.28 * rnd(j, 31), SLOT.PLANK, from, cut - g);
+        q(t0, t1, DECK_Z, 0.8 + 0.28 * rnd(j, 37), SLOT.PLANK, cut + g, to);
+      }
     };
     const fan = (pts: UT[], apex: UT, z: number, up: boolean, sh: number) => {
       for (let i = 0; i + 1 < pts.length; i++) T.tri(pt(apex[0], apex[1], z), pt(pts[i]![0], pts[i]![1], z), pt(pts[i + 1]![0], pts[i + 1]![1], z), up ? SLOT.PLANK : SLOT.DARK, up ? UP : DOWN, [sh, sh, sh]);
@@ -90,6 +98,10 @@ export function pierLayer(T: Tris, s: States, o: PierOpts): { x: number; y: numb
       }
     });
 
+    // ---- Period extras (only a theme with `piers`): fish-drying racks along an open strip, a faering moored alongside.
+    if (look?.racks && a && !b && rnd(o.seed + k, 41) < 0.4) rack(K, (u, t) => mt(u, t, 0), HQ - 0.07, PN + 1);
+    if (look?.boats && !o.lod && a && !b && rnd(o.seed + k, 43) < 0.3) moored(K, (u, t, z) => mt(u, t, z), HQ + 0.17);
+
     // ---- Rail: a chamfered top rail (and a slim mid rail) along every open edge, on posts that run down to the seabed. The rail line is the outline moved in by RAIL_IN.
     const hr = HQ - RAIL_IN / (QUAD / 2);
     const rail = outlines(a, b, hr, c, NA);
@@ -113,20 +125,24 @@ export function pierLayer(T: Tris, s: States, o: PierOpts): { x: number; y: numb
       for (let i = 0; i + 1 < m.length; i++) {
         if (m[i]![0] === m[i + 1]![0] && m[i]![1] === m[i + 1]![1]) continue;
         if (gap((dense[i]![0] + dense[i + 1]![0]) / 2, (dense[i]![1] + dense[i + 1]![1]) / 2)) continue;
+        if (look?.plain) continue; // (no railings: heavy posts only, below)
         bar(K, rz(m[i]!, DECK_Z + RAIL_H), rz(m[i + 1]!, DECK_Z + RAIL_H), 0.065, 0.058, SLOT.DARK, 1, sides, 0.5);
         if (!o.lod) bar(K, rz(m[i]!, DECK_Z + RAIL_H * 0.5), rz(m[i + 1]!, DECK_Z + RAIL_H * 0.5), 0.036, 0.032, SLOT.DARK, 0.95, 8, 0.5);
       }
       // Posts: halfway along each straight run, the middle of an arc; a newel where a rail ends at a shore joint.
       const at: UT[] = [];
-      if (pts.length === 2) at.push([(pts[0]![0] + pts[1]![0]) / 2, (pts[0]![1] + pts[1]![1]) / 2]);
+      if (pts.length === 2) { at.push([(pts[0]![0] + pts[1]![0]) / 2, (pts[0]![1] + pts[1]![1]) / 2]); }
       else at.push(pts[Math.floor(pts.length / 2)]!);
-      for (const [u, t] of at) {
-        if (gap(u, t)) continue;
+      at.forEach(([u, t], pi) => {
+        if (gap(u, t)) return;
         const p = mt(u, t, 0), pc = pt(u, t, 0);
-        post(K, p[0], p[1], -STILT_DEPTH, DECK_Z + RAIL_H - 0.02, POST_R, 0.03, SLOT.DARK, PN + 1, 2);
-        posts.push({ x: pc[0], y: pc[1], z: -STILT_DEPTH / FH, top: (DECK_Z + RAIL_H) / FH });
-      }
-      if ((isA && stop) || (isB && stopB)) {
+        // Period piers: heavy round piles standing out of the deck edge, every top at its own height and cut on a slant.
+        const top = look?.plain ? DECK_Z + 0.06 + 0.15 * rnd(Math.round(p[0] * 997) + k, Math.round(p[1] * 991) + pi) : DECK_Z + RAIL_H - 0.02;
+        post(K, p[0], p[1], -STILT_DEPTH, top, look?.plain ? POST_R * 1.35 : POST_R, look?.plain ? POST_R * 1.25 : 0.03, SLOT.DARK, PN + 1, 2);
+        if (look?.plain) K.prism(p[0], p[1], POST_R * 1.3, top, top + 0.012, SLOT.TIMBER, 0.02, 1);
+        posts.push({ x: pc[0], y: pc[1], z: -STILT_DEPTH / FH, top: top / FH });
+      });
+      if (!look?.plain && ((isA && stop) || (isB && stopB))) {
         const e = pts[pts.length - 1]!, p = mt(e[0], e[1], 0);
         post(K, p[0], p[1], 0.02, DECK_Z + RAIL_H - 0.02, POST_R * 1.2, POST_R * 1.1, SLOT.DARK, PN + 1, 2);
       }
@@ -135,7 +151,15 @@ export function pierLayer(T: Tris, s: States, o: PierOpts): { x: number; y: numb
     // ---- End detail: a lantern post or a mooring bollard on the vertex itself (drawn by one cell only).
     if ((o.ends >> k) & 1) {
       const p = mt(0, 0, 0);
-      if ((o.endVar >> k) & 1) {
+      if (look?.plain) {
+        // A thick mooring post wrapped in rope, a stub of a second one beside it.
+        post(K, p[0], p[1], DECK_Z, DECK_Z + 0.2, 0.065, 0.055, SLOT.DARK, PN + 1, 2);
+        K.prism(p[0], p[1], 0.07, DECK_Z + 0.08, DECK_Z + 0.12, SLOT.TIMBER, 0.02, 1);
+        if (look.crane && (a || b) && (o.seed + k) % 3 !== 1) {
+          const base = a ? mt(0.38, 0, 0) : mt(0, 0.38, 0), d = a ? dir(-1, 0) : dir(0, -1), l = Math.hypot(d[0], d[1]) || 1;
+          crane(K, base[0], base[1], d[0] / l, d[1] / l, PN + 1);
+        }
+      } else if ((o.endVar >> k) & 1) {
         post(K, p[0], p[1], DECK_Z, DECK_Z + 0.5, 0.034, 0.028, SLOT.DARK, PN + 1, 2);
         K.prism(p[0], p[1], 0.05, DECK_Z + 0.5, DECK_Z + 0.58, SLOT.LAMP, 0.015, 1);
         K.prism(p[0], p[1], 0.062, DECK_Z + 0.58, DECK_Z + 0.6, SLOT.DARK, 0.02, 1);
@@ -158,4 +182,45 @@ export function pierTemplate(s: States, o: PierOpts): Template {
   const t = T.done();
   t.posts = posts;
   return t;
+}
+
+/** A timber jib crane on a deck (HM quays): a mast, a jib leaning out over the water on a brace, a rope with a hook and a hanging crate, a crate and a barrel at its foot. (x, y) the foot, (ox, oy) the unit direction to the water. */
+function crane(K: Kit, x: number, y: number, ox: number, oy: number, n: number): void {
+  const H = DECK_Z + 0.5, sx = -oy, sy = ox;
+  post(K, x, y, DECK_Z, H, 0.045, 0.036, SLOT.TIMBER, n, 2);
+  const jx = x + ox * 0.4, jy = y + oy * 0.4;
+  bar(K, [x, y, H - 0.05], [jx, jy, H + 0.06], 0.045, 0.045, SLOT.TIMBER, 1, 8, 0.4);
+  bar(K, [x, y, DECK_Z + 0.26], [x + ox * 0.24, y + oy * 0.24, H + 0.02], 0.03, 0.03, SLOT.TIMBER, 0.95, 4, 0.2);
+  bar(K, [jx, jy, H + 0.05], [jx, jy, DECK_Z + 0.22], 0.014, 0.014, SLOT.RIB, 1, 4, 0.2);
+  K.prism(jx, jy, 0.04, DECK_Z + 0.12, DECK_Z + 0.22, SLOT.PLANK, 0.012, 1);
+  K.prism(x + ox * 0.12 + sx * 0.13, y + oy * 0.12 + sy * 0.13, 0.05, DECK_Z, DECK_Z + 0.1, SLOT.PLANK, 0.012, 1);
+  post(K, x - ox * 0.06 - sx * 0.13, y - oy * 0.06 - sy * 0.13, DECK_Z, DECK_Z + 0.1, 0.045, 0.04, SLOT.TIMBER, n, 2);
+}
+/** A fish-drying rack (FF): two uprights and two poles along an open strip near its outer edge, split cod hanging in pairs from the top pole. */
+function rack(K: Kit, at: (u: number, t: number) => V3, t: number, n: number): void {
+  const a = at(0.2, t), b = at(0.8, t), top = DECK_Z + 0.34, low = DECK_Z + 0.2;
+  for (const p of [a, b]) post(K, p[0], p[1], DECK_Z, top + 0.03, 0.022, 0.02, SLOT.DARK, n, 2);
+  bar(K, [a[0], a[1], top], [b[0], b[1], top], 0.03, 0.03, SLOT.DARK, 1, 8, 0.4);
+  bar(K, [a[0], a[1], low], [b[0], b[1], low], 0.022, 0.022, SLOT.DARK, 1, 4, 0.3);
+  for (let i = 0; i < 7; i++) { const p = at(0.26 + i * 0.075, t); K.prism(p[0], p[1], 0.012, top - 0.11, top - 0.015, SLOT.PLANK, 0.004, 1.1); K.prism(p[0], p[1], 0.016, low - 0.07, low - 0.01, SLOT.PLANK, 0.005, 1.05); }
+}
+/** A small faering (FF) moored beside the deck: a pointed lens hull in plan, planked outside and inside, a stem post at each end, lying along the strip at t = `t` (quadrant units). */
+function moored(K: Kit, at: (u: number, t: number, z: number) => V3, t: number): void {
+  const ST = 8, RING = 5, rows: V3[][] = [];
+  const wd = (s: number) => 0.09 * Math.pow(Math.sin(Math.PI * (0.04 + 0.92 * s)), 0.75);
+  for (let i = 0; i <= ST; i++) {
+    const s = i / ST, u = 0.18 + 0.6 * s, w = wd(s), rim = -0.005 + 0.03 * Math.pow(2 * s - 1, 2), row: V3[] = [];
+    for (let j = 0; j <= RING; j++) { const a = (j / RING) * Math.PI, c = Math.cos(a), sn = Math.sin(a); row.push(at(u, t + w * c, rim - sn * 0.06)); }
+    rows.push(row);
+  }
+  for (let i = 0; i < ST; i++) for (let j = 0; j < RING; j++) {
+    const A = rows[i]![j]!, B = rows[i + 1]![j]!, C = rows[i + 1]![j + 1]!, D = rows[i]![j + 1]!, c: V3 = [(A[0] + C[0]) / 2, (A[1] + C[1]) / 2, (A[2] + C[2]) / 2];
+    const out: V3 = [c[0] - (rows[i]![0]![0] + rows[i]![RING]![0]) / 2, c[1] - (rows[i]![0]![1] + rows[i]![RING]![1]) / 2, -0.05];
+    K.quad(A, B, C, D, j % 2 ? SLOT.DARK : SLOT.GARAGE, out, [0.9, 0.9, 0.8, 0.8]);
+  }
+  // Inside: a plank floor strip, and curved stem posts.
+  const f0 = at(0.26, t, -0.012), f1 = at(0.7, t, -0.012), g0 = at(0.26, t + 0.03, -0.012), g1 = at(0.7, t + 0.03, -0.012), h0 = at(0.26, t - 0.03, -0.012), h1 = at(0.7, t - 0.03, -0.012);
+  K.quad(h0, h1, g1, g0, SLOT.PLANK, [0, 0, 1]);
+  void f0; void f1;
+  for (const u of [0.17, 0.79]) { const p = at(u, t, 0.0), q = at(u + (u < 0.5 ? -0.02 : 0.02), t, 0.07); bar(K, p, q, 0.022, 0.022, SLOT.GARAGE, 1, 4, 0.2); }
 }

@@ -1,10 +1,9 @@
 import { withSeason } from './season';
 import {
-  AdditiveBlending, BoxGeometry, BufferGeometry, Color, CylinderGeometry, DoubleSide, DynamicDrawUsage, ExtrudeGeometry, Float32BufferAttribute, Group, Material, Matrix4, Mesh, MeshBasicMaterial,
-  MeshLambertMaterial, Quaternion, Scene, Shape, SphereGeometry, Vector3,
+  AdditiveBlending, BoxGeometry, CanvasTexture, BufferGeometry, Color, CylinderGeometry, DoubleSide, DynamicDrawUsage, Float32BufferAttribute, Group, Material, Matrix4, Mesh, MeshBasicMaterial,
+  MeshLambertMaterial, Quaternion, Scene, Sprite, SpriteMaterial, Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { SEA_Y } from '../config';
 import { theme } from '../theme';
 import { hasOpenSea } from '../theme/surround';
@@ -13,6 +12,8 @@ import { DEEP, type Grid } from '../grid/grid';
 import { bedAt } from '../grid/seabed';
 import type { Daylight } from './daylight';
 import { Builder } from '../theme/geo';
+import { ball, bake, hull, lathe, rbox, sstep, tf, tri } from './seageo';
+export { ball, bake, tf };
 import { jettyOf } from '../town/ferry';
 
 /**
@@ -43,7 +44,7 @@ const LOOP_MARGIN = 4;
 /** The sea's mist reaches this high: full below MIST_LO, gone by MIST_HI (world y). */
 const MIST_LO = 1, MIST_HI = 9;
 const TAU = Math.PI * 2;
-export const sstep = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+export { sstep };
 export const mulberry = (a: number) => () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const h2 = (ix: number, iy: number, s: number) => { let h = Math.imul(ix, 374761393) ^ Math.imul(iy, 668265263) ^ Math.imul(s, 2147483647); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 const vnoise = (x: number, y: number, s: number) => {
@@ -147,7 +148,7 @@ export function planOpenSea(seed: number, grid: Grid, maxDistance: number, q: Qu
     boats.push(b);
   }
   const light = islets[0], plan: Plan = { seed, playRadius: play, islets, boats, lamp: null };
-  if (light) { const [x, z] = lighthouseAt(light); plan.lamp = { x, y: isletHeightAt(light, x, z) - 0.3 + LAMP_Y, z }; }
+  if (light) { const [x, z] = lighthouseAt(light); plan.lamp = { x, y: isletHeightAt(light, x, z) - 0.3 + (theme().openSea.beacon?.lampY ?? LAMP_Y), z }; }
   return plan;
 }
 
@@ -162,37 +163,6 @@ const GRASS_A = new Color(0x84b852), GRASS_B = new Color(0x6c9f48), LEAVES = [ne
 const c1 = new Color(), c2 = new Color();
 const UPV = new Vector3(0, 1, 0);
 
-/** A non-indexed part with a normal and one flat colour or a colour per vertex, transformed by `m`. */
-export function bake(g: BufferGeometry, colour: number | ((x: number, y: number, z: number) => Color), m?: Matrix4): BufferGeometry {
-  const out = g.index ? g.toNonIndexed() : g;
-  if (out !== g) g.dispose();
-  if (m) out.applyMatrix4(m);
-  out.deleteAttribute('uv');
-  const p = out.getAttribute('position')!, col = new Float32Array(p.count * 3);
-  for (let i = 0; i < p.count; i++) {
-    const c = typeof colour === 'number' ? c1.setHex(colour) : colour(p.getX(i), p.getY(i), p.getZ(i));
-    col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
-  }
-  out.setAttribute('color', new Float32BufferAttribute(col, 3));
-  return out;
-}
-export const tf = (x: number, y: number, z: number, yaw = 0, sx = 1, sy = 1, sz = 1) => new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromAxisAngle(UPV, yaw), new Vector3(sx, sy, sz));
-/** Rounded box: one bevel segment (108 triangles) for small parts, two (300) where the form is seen (walls, roofs). */
-const rbox = (w: number, h: number, d: number, r: number, seg = 1) => new RoundedBoxGeometry(w, h, d, seg, Math.min(r, w / 2.05, h / 2.05, d / 2.05));
-export const ball = (r = 1) => new SphereGeometry(r, 7, 5);
-
-/** Surface of revolution (rings from the profile [radius, y, colour], `seg` around), smooth normals, wound outward. */
-function lathe(profile: [number, number, Color][], seg: number): BufferGeometry {
-  const pos: number[] = [], col: number[] = [], idx: number[] = [];
-  for (const [r, y, c] of profile) for (let j = 0; j < seg; j++) { const a = (j / seg) * TAU; pos.push(Math.cos(a) * r, y, Math.sin(a) * r); col.push(c.r, c.g, c.b); }
-  for (let i = 0; i + 1 < profile.length; i++) for (let j = 0; j < seg; j++) {
-    const a = i * seg + j, b = a + seg, c = i * seg + (j + 1) % seg, d = c + seg;
-    idx.push(a, b, c, b, d, c);
-  }
-  const g = new BufferGeometry();
-  g.setAttribute('position', new Float32BufferAttribute(pos, 3)); g.setAttribute('color', new Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
-  return g.toNonIndexed();
-}
 
 /** One islet: a polar mesh whose waterline is exactly rho 1, with sand rim, grass and (on a rocky islet) rock by vertex colour. */
 function isletMesh(i: Islet): BufferGeometry {
@@ -254,12 +224,12 @@ function lighthouse(parts: BufferGeometry[], glass: BufferGeometry[], x: number,
 
 /** Trees and bushes of an islet on the grass above the beach, clear of the cottages and the lighthouse. */
 function vegetation(parts: BufferGeometry[], i: Islet, taken: [number, number, number][], rnd: () => number, hide: [number, number, number][] = []): void {
-  const want = Math.round(3 + i.r * 0.35), placed: [number, number][] = [];
+  const want = Math.round(3 + i.r * 0.35), placed: [number, number][] = [], themed = theme().openSea.leaves, leaves = themed ? themed.map((h) => new Color(h)) : LEAVES;
   for (let n = 0; n < 160 && placed.length < want; n++) {
     const t = n * 2.399963 + rnd() * 0.3, rho = 0.12 + Math.sqrt((n + 0.5) / 160) * 0.62, [x, z] = isletPoint(i, t, rho), y = isletY(i, t, rho);
     if (y - SEA_Y < 0.8 || taken.some(([tx, tz, tr]) => Math.hypot(x - tx, z - tz) < tr) || placed.some(([px, pz]) => Math.hypot(x - px, z - pz) < 2.4)) continue;
     placed.push([x, z]);
-    const bush = rnd() < 0.3, s = bush ? 0.45 + rnd() * 0.3 : 0.75 + rnd() * 0.55, leaf = LEAVES[Math.floor(rnd() * LEAVES.length)]!, tint = new Color().copy(leaf).multiplyScalar(bush ? 0.88 : 1);
+    const bush = rnd() < 0.3, s = bush ? 0.45 + rnd() * 0.3 : 0.75 + rnd() * 0.55, leaf = leaves[Math.floor(rnd() * leaves.length)]!, tint = new Color().copy(leaf).multiplyScalar(bush ? 0.88 : 1);
     const yaw = rnd() * TAU;
     if (hide.some(([hx, hz, hr]) => Math.hypot(x - hx, z - hz) < hr)) continue;
     parts.push(bake(ball(), (_px, py) => c2.copy(tint).multiplyScalar(0.84 + 0.2 * sstep(y, y + 2.6 * s, py)), tf(x, y + s * 0.55, z, yaw, s * 1.05, s * (bush ? 0.8 : 1.25), s * 1.05)));
@@ -286,7 +256,7 @@ function village(parts: BufferGeometry[], glass: BufferGeometry[], i: Islet, tak
     const flat = [[1.4, 0], [-1.4, 0], [0, 1.6], [0, -1.6]].every(([dx, dz]) => Math.abs(isletHeightAt(i, x + dx!, z + dz!) - y) < (loose ? 0.8 : 0.45));
     if (y - SEA_Y < 0.8 || !flat || [...taken, ...spots].some(([tx, tz, tr]) => Math.hypot(x - tx, z - tz) < Math.min(tr, 3.5) + 1)) continue;
     const [wf, rf] = COTTAGE_COLOURS[(spots.length + 1) % COTTAGE_COLOURS.length]!;
-    cottage(parts, glass, x, y, z, Math.atan2(j.x - x, j.z - z) - Math.PI / 2, 2.2, 2.9, 1.7, theme().palette.wallFamilies[wf]!.tones[0], theme().palette.roofColours[rf]!.rgb); // (door toward the landing)
+    (theme().openSea.cottage ?? cottage)(parts, glass, x, y, z, Math.atan2(j.x - x, j.z - z) - Math.PI / 2, 2.2, 2.9, 1.7, theme().palette.wallFamilies[wf]!.tones[0], theme().palette.roofColours[rf]!.rgb); // (door toward the landing)
     spots.push([x, z, 3.5]);
   }
   return spots;
@@ -299,14 +269,14 @@ function buildStatic(plan: Plan, served: number | null = null): Built {
   plan.islets.forEach((i, k) => {
     parts.push(isletMesh(i));
     const taken: [number, number, number][] = [];
-    if (k === 0 && plan.lamp) { const [x, z] = lighthouseAt(i); lighthouse(parts, glass, x, isletHeightAt(i, x, z), z); taken.push([x, z, 5]); }
+    if (k === 0 && plan.lamp) { const [x, z] = lighthouseAt(i); (theme().openSea.beacon?.build ?? lighthouse)(parts, glass, x, isletHeightAt(i, x, z), z); taken.push([x, z, 5]); }
     for (let n = 0; n < i.cottages; n++) {
       // A flat spot at the grass level, away from the others and from the tower.
       for (let tries = 0; tries < 60; tries++) {
         const t = rnd() * TAU, rho = 0.3 + rnd() * 0.3, [x, z] = isletPoint(i, t, rho), y = isletY(i, t, rho), flat = [[1.4, 0], [-1.4, 0], [0, 1.6], [0, -1.6]].every(([dx, dz]) => Math.abs(isletHeightAt(i, x + dx!, z + dz!) - y) < 0.45);
         if (y - SEA_Y < 1 || !flat || taken.some(([tx, tz, tr]) => Math.hypot(x - tx, z - tz) < tr + 4)) continue;
         const [wf, rf] = COTTAGE_COLOURS[(k + n) % COTTAGE_COLOURS.length]!;
-        cottage(parts, glass, x, y, z, rnd() * TAU, 2.2, 2.9, 1.7, theme().palette.wallFamilies[wf]!.tones[0], theme().palette.roofColours[rf]!.rgb);
+        (theme().openSea.cottage ?? cottage)(parts, glass, x, y, z, rnd() * TAU, 2.2, 2.9, 1.7, theme().palette.wallFamilies[wf]!.tones[0], theme().palette.roofColours[rf]!.rgb);
         taken.push([x, z, 3.5]);
         break;
       }
@@ -339,51 +309,33 @@ function beamGeometry(): BufferGeometry {
   return g;
 }
 
-// ---------------------------------------------------------------- boats
-
-/** Flip triangles of an indexed surface that face the wrong way round `inside` (outward true: away from it). */
-function windOut(pos: number[], idx: number[], inside: [number, number, number], outward: boolean): void {
-  for (let n = 0; n < idx.length; n += 3) {
-    const a = idx[n]! * 3, b = idx[n + 1]! * 3, c = idx[n + 2]! * 3, ux = pos[b]! - pos[a]!, uy = pos[b + 1]! - pos[a + 1]!, uz = pos[b + 2]! - pos[a + 2]!, vx = pos[c]! - pos[a]!, vy = pos[c + 1]! - pos[a + 1]!, vz = pos[c + 2]! - pos[a + 2]!;
-    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, cx = (pos[a]! + pos[b]! + pos[c]!) / 3 - inside[0], cy = (pos[a + 1]! + pos[b + 1]! + pos[c + 1]!) / 3 - inside[1], cz = (pos[a + 2]! + pos[b + 2]! + pos[c + 2]!) / 3 - inside[2];
-    if ((nx * cx + ny * cy + nz * cz > 0) !== outward) { const t = idx[n + 1]!; idx[n + 1] = idx[n + 2]!; idx[n + 2] = t; }
+/** A beacon's flame (R10): three nested tapering cones (a hot core in a yellow and an orange tongue), unlit, vertex-coloured, base at the origin, `size` tall. */
+function fireGeometry(size: number): BufferGeometry {
+  const parts: BufferGeometry[] = [];
+  // [base radius, height, colour, dx, dz]: a broad orange body, a yellow core and three leaning tongues.
+  for (const [r, h, hex, dx, dz] of [[0.6, 0.9, 0xe4631f, 0, 0], [0.42, 1.25, 0xff9a2e, 0, 0], [0.26, 1.0, 0xffe27a, 0, 0], [0.24, 0.95, 0xff9a2e, 0.28, 0.1], [0.22, 0.8, 0xe4631f, -0.2, 0.26], [0.2, 0.85, 0xff9a2e, -0.12, -0.28]] as const) {
+    const c = new CylinderGeometry(0.01, r * size, h * size, 6, 1);
+    c.translate(dx * size, h * size / 2, dz * size);
+    parts.push(bake(c, hex));
   }
-}
-/** Hull: an open bowl (+x bow, a pointed bow and sheer at both ends), wooden inside, with a gunwale strip. Origin on the rim line at midships. */
-function hull(L: number, W: number, D: number, sheer: number, hullHex: number, trimHex: number, woodHex: number): BufferGeometry {
-  const ROWS = 4, SEG = 14, pts = (inset: number, depth: number, base: number, pos: number[], idx: number[]) => {
-    for (let k = 0; k <= ROWS; k++) {
-      const a = (k / ROWS) * (Math.PI / 2), rad = Math.cos(a) * inset;
-      for (let j = 0; j < SEG; j++) {
-        const p = (j / SEG) * TAU, px = Math.cos(p) * rad, pz = Math.sin(p) * rad, taper = 1 - 0.58 * sstep(0, 1, px) - 0.12 * Math.max(0, -px) ** 2;
-        pos.push(px * L / 2, -Math.sin(a) * depth + sheer * px * px, pz * taper * W / 2);
-      }
-    }
-    for (let k = 0; k < ROWS; k++) for (let j = 0; j < SEG; j++) { const a = base + k * SEG + j, b = base + k * SEG + (j + 1) % SEG; idx.push(a, a + SEG, b, a + SEG, b + SEG, b); }
-  };
-  const gs: BufferGeometry[] = [], mk = (pos: number[], idx: number[], hex: number) => {
-    const g = new BufferGeometry();
-    g.setAttribute('position', new Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
-    gs.push(bake(g, hex));
-  };
-  const op: number[] = [], oi: number[] = [], ip: number[] = [], ii: number[] = [], sp: number[] = [], si: number[] = [];
-  pts(1, D, 0, op, oi); windOut(op, oi, [0, -D * 0.3, 0], true); mk(op, oi, hullHex);
-  pts(0.9, D * 0.82, 0, ip, ii); windOut(ip, ii, [0, -D * 0.3, 0], false); mk(ip, ii, woodHex);
-  for (let j = 0; j < SEG; j++) sp.push(op[j * 3]!, op[j * 3 + 1]!, op[j * 3 + 2]!);
-  for (let j = 0; j < SEG; j++) sp.push(ip[j * 3]!, ip[j * 3 + 1]! + 0.01, ip[j * 3 + 2]!);
-  for (let j = 0; j < SEG; j++) { const b = (j + 1) % SEG; si.push(j, SEG + j, b, SEG + j, SEG + b, b); }
-  windOut(sp, si, [0, -3, 0], true); mk(sp, si, trimHex);
-  const g = mergeGeometries(gs, false)!;
-  for (const p of gs) p.dispose();
+  const g = mergeGeometries(parts, false)!;
+  for (const p of parts) p.dispose();
+  g.deleteAttribute('normal');
   return g;
 }
-const tri = (pts: [number, number][], depth: number, hex: number, m: Matrix4): BufferGeometry => {
-  const s = new Shape(); s.moveTo(pts[0]![0], pts[0]![1]);
-  for (const [x, y] of pts.slice(1)) s.lineTo(x, y);
-  const g = new ExtrudeGeometry(s, { depth, bevelEnabled: true, bevelSize: 0.035, bevelThickness: 0.025, bevelSegments: 2, curveSegments: 6 });
-  g.translate(0, 0, -depth / 2);
-  return bake(g, hex, m);
+/** A soft round glow (white to clear radial gradient) for the beacon's halo sprite: one small canvas texture, made on first use. */
+let glowTex: CanvasTexture | null = null;
+const glowTexture = (): CanvasTexture => {
+  if (glowTex) return glowTex;
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d')!, grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grad.addColorStop(0, 'rgba(255,255,255,1)'); grad.addColorStop(0.25, 'rgba(255,255,255,0.45)'); grad.addColorStop(0.6, 'rgba(255,255,255,0.12)'); grad.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grad; g.fillRect(0, 0, 64, 64);
+  return (glowTex = new CanvasTexture(c));
 };
+
+// ---------------------------------------------------------------- boats
+
 /** A boat of the given kind, built once: local frame +x bow, y up, waterline at y = 0 (rim a little above it), merged with colours. */
 function boatGeometry(b: Boat): BufferGeometry {
   const wood = theme().palette.garage, cream = theme().palette.trim, parts: BufferGeometry[] = [], lift = new Matrix4();
@@ -467,8 +419,10 @@ export function createOpenSea(scene: Scene): OpenSea {
   const haloMat = haze(new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), near, far);
   const beamMat = new MeshBasicMaterial({ vertexColors: true, transparent: true, blending: AdditiveBlending, depthWrite: false, side: DoubleSide, fog: false, opacity: 0 });
   const glassDay = new Color(theme().palette.glass), glassNight = new Color(theme().palette.lamp);
-  const mats: Material[] = [staticMat, glassMat, boatMat, haloMat, beamMat];
-  let meshes: Mesh[] = [], beam: Mesh | null = null, statics: Mesh | null = null, glazing: Mesh | null = null;
+  const fireMat = new MeshBasicMaterial({ vertexColors: true, fog: false });
+  const glowMat = new SpriteMaterial({ map: null, color: 0xff9a3c, blending: AdditiveBlending, transparent: true, depthWrite: false, fog: false, opacity: 0 });
+  const mats: Material[] = [staticMat, glassMat, boatMat, haloMat, beamMat, fireMat, glowMat];
+  let meshes: Mesh[] = [], beam: Mesh | null = null, fire: Mesh | null = null, glow: Sprite | null = null, glowSize = 1, flicker = false, night = 0, statics: Mesh | null = null, glazing: Mesh | null = null;
   // Boats: the source geometry of each (posed every frame into one buffer), and the halo/wake buffer.
   let boatSrc: { pos: Float32Array; nrm: Float32Array; start: number; count: number }[] = [], boatPos: Float32Array | null = null, boatNrm: Float32Array | null = null, boatGeo: BufferGeometry | null = null;
   let haloGeo: BufferGeometry | null = null, haloFixed = 0;
@@ -489,7 +443,7 @@ export function createOpenSea(scene: Scene): OpenSea {
       statics = built.statics.getAttribute('position') ? add(built.statics, staticMat) : null; // (no islets: nothing static to draw)
       glazing = built.glass.getAttribute('position') ? add(built.glass, glassMat, 1) : null;
       // Boats.
-      const sources = plan.boats.map(boatGeometry);
+      const sources = plan.boats.map((b) => theme().openSea.boat?.(b) ?? boatGeometry(b));
       let total = 0;
       boatSrc = sources.map((g) => { const count = g.getAttribute('position')!.count; const s = { pos: Float32Array.from(g.getAttribute('position')!.array), nrm: Float32Array.from(g.getAttribute('normal')!.array), start: total, count }; total += count; return s; });
       if (total) {
@@ -504,10 +458,11 @@ export function createOpenSea(scene: Scene): OpenSea {
       }
       for (const g of sources) g.dispose();
       // Halo (static rows) then wakes (3 vertices a section, rewritten every frame).
-      const hp: number[] = [], hc: number[] = [], hi: number[] = [];
+      const hp: number[] = [], hc: number[] = [], hi: number[] = [], tint = theme().openSea.halo;
+      const haloRows = (tint ? HALO_ROWS.map((row) => (row[0]! > 1.05 ? [row[0], tint[0], tint[1], tint[2], row[4]] : row)) : HALO_ROWS) as [number, number, number, number, number][];
       for (const i of plan.islets) {
         const base = hp.length / 3;
-        for (const [rho, r, g, b, a] of HALO_ROWS as [number, number, number, number, number][]) for (let n = 0; n < HALO_T; n++) { const [x, z] = isletPoint(i, (n / HALO_T) * TAU, rho); hp.push(x, HALO_Y, z); hc.push(r, g, b, a); }
+        for (const [rho, r, g, b, a] of haloRows) for (let n = 0; n < HALO_T; n++) { const [x, z] = isletPoint(i, (n / HALO_T) * TAU, rho); hp.push(x, HALO_Y, z); hc.push(r, g, b, a); }
         for (let k = 0; k + 1 < HALO_ROWS.length; k++) for (let n = 0; n < HALO_T; n++) { const a = base + k * HALO_T + n, c = base + k * HALO_T + (n + 1) % HALO_T, b = a + HALO_T, d = c + HALO_T; hi.push(a, b, c, c, b, d); }
       }
       haloFixed = hp.length / 3;
@@ -524,9 +479,17 @@ export function createOpenSea(scene: Scene): OpenSea {
         add(haloGeo, haloMat, 5);
       }
       if (plan.lamp) {
-        beam = add(beamGeometry(), beamMat, 6);
-        beam.position.set(plan.lamp.x, plan.lamp.y, plan.lamp.z);
-        beam.visible = false;
+        const bf = theme().openSea.beacon?.fire;
+        flicker = !!bf;
+        if (bf) {
+          fire = add(fireGeometry(bf.size), fireMat, 3); fire.position.set(plan.lamp.x, plan.lamp.y, plan.lamp.z);
+          glowMat.map = glowTexture(); glowMat.needsUpdate = true;
+          glow = new Sprite(glowMat); glowSize = bf.size * 11; glow.scale.setScalar(glowSize); glow.position.set(plan.lamp.x, plan.lamp.y + bf.size * 0.7, plan.lamp.z); glow.renderOrder = 6; glow.visible = false; group.add(glow);
+        } else {
+          beam = add(beamGeometry(), beamMat, 6);
+          beam.position.set(plan.lamp.x, plan.lamp.y, plan.lamp.z);
+          beam.visible = false;
+        }
       }
       scene.add(group);
       api.update(0);
@@ -575,12 +538,18 @@ export function createOpenSea(scene: Scene): OpenSea {
         });
         haloGeo.getAttribute('position')!.needsUpdate = true;
       }
-      if (beam) beam.rotation.y = t * 0.52; // about one turn in 12 s
+      if (flicker) {
+        // A beacon fire: no sweep; the flame and its glow breathe on a few incommensurate sines (no allocation).
+        const f = 1 + 0.07 * Math.sin(t * 7.3) + 0.05 * Math.sin(t * 12.9 + 1), g = 1 + 0.18 * Math.sin(t * 9.1) + 0.1 * Math.sin(t * 17.3 + 2);
+        if (fire) { const k = 0.55 + 0.45 * night; fire.scale.set(f * k, g * k, f * k); fire.rotation.y = t * 0.8; }
+        if (glow) glow.scale.setScalar(glowSize * (0.92 + 0.08 * f * g));
+      } else if (beam) beam.rotation.y = t * 0.52; // about one turn in 12 s
     },
     setLight(light) {
-      const night = 1 - sstep(1.3, 2.3, light.sunI);
+      night = 1 - sstep(1.3, 2.3, light.sunI);
       glassMat.color.copy(glassDay).lerp(glassNight, night);
       if (beam) { beamMat.opacity = night; beam.visible = night > 0.01; }
+      if (glow) { glowMat.opacity = 0.85 * (1 - sstep(1.2, 1.8, light.sunI)); glow.visible = glowMat.opacity > 0.01; }
       const day = 1 - night;
       haloMat.color.setRGB(1, 1, 1).multiplyScalar(0.3 + 0.7 * day);
     },
@@ -588,13 +557,14 @@ export function createOpenSea(scene: Scene): OpenSea {
     stats() {
       let triangles = 0;
       for (const m of meshes) { const g = m.geometry; triangles += (g.index ? g.index.count : g.getAttribute('position')!.count) / 3; }
-      return { calls: meshes.length, triangles };
+      return { calls: meshes.length + (glow ? 1 : 0), triangles };
     },
     dispose() { clear(); for (const m of mats) m.dispose(); },
   };
   function clear() {
     for (const m of meshes) { group.remove(m); m.geometry.dispose(); }
-    meshes = []; beam = null; statics = null; glazing = null; boatGeo = null; haloGeo = null; boatPos = null; boatNrm = null; boatSrc = []; api.plan = null;
+    if (glow) group.remove(glow);
+    meshes = []; beam = null; fire = null; glow = null; statics = null; glazing = null; boatGeo = null; haloGeo = null; boatPos = null; boatNrm = null; boatSrc = []; api.plan = null;
     scene.remove(group);
   }
   return api;
