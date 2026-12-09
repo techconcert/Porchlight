@@ -1,6 +1,6 @@
 # Release 9 and the worlds: requirements
 
-Agreed with the user on 2026-12-08. The narrative spec for each world (pitch, tasks, vehicles, buildings, terrain, sound, palette, light, weather) is the Claude Doc "Porchlight Release 9: Worlds spec" (https://claude.ai/artifact/RMXmkhQ4cRUKMKYuGND6Jm); this file is the buildable version, one heading per GitHub issue.
+Agreed with the user on 2026-12-08. The narrative spec for each world (pitch, tasks, vehicles, buildings, terrain, sound, palette, light, weather) is the Claude Doc "Porchlight Release 9: Worlds spec" (https://claude.ai/artifact/RMXmkhQ4cRUKMKYuGND6Jm); this file is the buildable version, one heading per GitHub issue. Real-world references for every world (era, construction, tech, jobs, a never list, sources): docs/specs/world-references.md (added 2026-12-09 at the user's request; it supersedes looks in the Claude Doc where they differ).
 
 ## Decisions
 
@@ -92,6 +92,11 @@ Rewrite docs/specs/themes.md for the new contract: the sub-kits, what is engine-
 The uplift must not slow the Bay.
 - Acceptance: frame time, draw calls, triangle counts at the r5-audit camera positions and memory after 10 minutes are within 3% of Release 8 (method of docs/qa/r7-perf.md); results recorded in docs/qa/.
 
+### R9-TS-18: Work sites and jobs (#176)
+User request (2026-12-09): residents need real work beyond walking into shops. The theme declares work-site kinds (a strip field, a well, a canal gate, a fish rack, a kelp line, a solar array) with a footprint, a placement rule (open land near town, by water, on slopes) and the acts done there (prop, pose, hours, season). The engine places work sites on open land around the town as it grows, gives some residents a job at one instead of a shop, and walks them there on the sidewalk graph; acts at the site use the existing act system (R9-TS-08). No new tool id: the ten tools stay.
+- Acceptance: a theme with two work-site kinds shows residents walking to and working at them during working hours; sites never block building, roads or rivers and are removed when the player builds over them; deterministic for island codes; no frame-time cost above 0.3 ms at 200 residents.
+- Acceptance: the Bay keeps today's behaviour until R9-PB-06 opts it in.
+
 ## World picker
 
 ### R9-WP-01: Intro splash (#121)
@@ -142,152 +147,163 @@ Run the r5 visual audit (e2e/r5-audit.mjs) on Release 8 and on the refactor and 
 Per the release rule, the README becomes a current snapshot: the picker, the Bay as the free world, and the eight coming worlds by working name.
 - Acceptance: README updated in the release PR.
 
+### R9-PB-06: Real jobs for the Bay (#177)
+Opt the Bay into work sites (R9-TS-18) with no change to its look: inshore fishing from the harbour, lobster and crab pots off the pier, net mending on the quay, fish racks and a smokehouse, boat building on a slip, allotments behind cottages, laundry lines, kelp gathering at low tide.
+- Acceptance: Bay buildings, palette and sound unchanged; the r5 audit differs only where residents and work-site props stand.
+
 ## Red Dust Outpost
 
-### R9-RD-01: World data, sky and sound (#133)
-Palette (regolith #C9714A, dust shadow #8E4B3A, habitat white #EDE6DA, panel teal #3E8C8A, porthole glow #FFC86B, sky #1C1A33, planet #F2B8A0); space sky with a ringed planet always on the horizon and stars; short day, night lit by portholes and runway lights; dust storms (rain behaviour, orange haze) and meteor showers on festival nights; orbit-phase seasons with frost on the plain. Sound: air-handler hum instead of wind, radio beeps and airlock hisses as town events, rover whine; no birds or gulls. Tools: Habitat, Lab, Track, Landing pad, Coolant line, Greenhouse.
-- Acceptance: implements the space sky kind and the plain surround kind with a cratered plain fading to haze and a crater-rim beach.
+References for every world in this file: docs/specs/world-references.md (real places, eras, jobs, a "never" list and sources per world). Each world's issues must pass its never list.
 
-### R9-RD-02: Habitat buildings and labs (#134)
-Habitat modules with round portholes and ribbed panels; domes instead of pitched roofs; tall buildings as stacked modules with ladders; all edges rounded. Trades: lab, canteen, greenhouse, spare-parts depot, observatory, mail relay.
-- Acceptance: every footprint size has at least two variants; passes the rounded-edges and facade rules.
+### R9-RD-01: World data, sky and sound (#133)
+A near-future Mars research outpost (NASA CHAPEA / Mars Dune Alpha, MDRS). Palette (printed regolith #B8A58C, regolith #9C6B4E, dust red #7E3F2B, hab white #EDEBE6, aluminium #C9CED3, solar panel #2B3A55, safety orange #C0583A, greenhouse glow #D8E8E0, sky #C9A27E). Mars sky: butterscotch-tan by day, a blue glow around the sun at sunset, near-black night with two tiny moons (Phobos crossing fast, Deimos slow) and stars; small sun. Night lit by viewports, greenhouse glow and pad lights. Dust storms (rain behaviour: orange haze, dimmer light, dust on panels); seasons as Mars seasons with CO2 frost on the plain in winter. Sound: air-handler hum inside, thin wind outside, radio beeps and airlock hisses as town events, rover motor whine; no birds. Tools: Habitat, Lab, Track, Landing pad, Pipeline, Greenhouse.
+- Acceptance: implements the space-style sky kind (Mars variant, no ringed planet) and the plain surround kind with a cratered plain fading to haze.
+
+### R9-RD-02: Regolith habitats and labs (#134)
+Low, bunkered 3D-printed regolith habitats with layered print lines, domes and short cylinders, regolith heaped over them for shielding, few small viewports, deep airlock porches with suit ports. Tall buildings are stacked two-deck cylinders with a comms mast; never a skyline. Trades: lab, canteen, greenhouse, ISRU oxygen plant, rover garage, clinic.
+- Acceptance: every footprint size has at least two variants; rounded-edges and facade rules hold; no big glass domes.
 
 ### R9-RD-03: Terrain features (#135)
-Rivers become glowing coolant channels; piers become landing pads and gantries over crater edges; trees become hydroponic domes and crystal clusters; Raise and Lower make mesas and craters; a supply shuttle lands on a pad a few times a day.
+No open water exists on Mars: the River tool lays an insulated water pipeline on low trestles from the ice pit to the plant; piers become sintered landing pads with blast berms over crater edges; trees become sealed greenhouse pods and solar arrays; Raise and Lower make mesas and craters; a fenced fission reactor sits outside town with a buried cable; a supply lander touches down a few times a year (festival).
 
-### R9-RD-04: Scientists and their tasks (#136)
-Residents in suits walk between airlocks. Acts: take soil samples on the plain, tend hydroponic beds, polish solar panels, launch weather balloons, check the antenna dish at dusk, wave at the shuttle.
+### R9-RD-04: Crew, jobs and work sites (#136)
+Residents wear suits outside and never go out without one. Jobs at work sites (R9-TS-18): EVA geology at the crater rim, brushing dust off solar arrays at dawn and after storms, tending hydroponic racks, running the oxygen and propellant plant, mining water ice and hauling it, printing and bagging regolith on new buildings, rover maintenance, comms at the mast in the evening relay window, reading the weather mast, clinic duty.
 
 ### R9-RD-05: Rovers (#137)
-Six-wheeled rovers (common) and slow cargo crawlers (rare) on regolith tracks, parking in marked bays.
+Unpressurised four- or six-wheeled rovers (common) and slow pressurised crew rovers (rare) on sintered tracks, parking in marked bays at the garage.
 
 ## Kelp Hollow
 
 ### R9-KH-01: World data, sky and sound (#138)
-Palette (deep #0E3A5B, mid water #1F6F8B, sand #E8DCC0, coral #F08A6C, kelp #5E8C4A, shell pink #F5C6C0, glow #9FF2E0); water-surface sky with moving caustic beams by day; deep blue night with glowing jellyfish, anemones and windows; plankton blooms (fog) and storm surges (rain look, darker surface); migrations as seasons (whales in winter, turtles in summer). Sound: muffled deep hum, bubble pops instead of birds, far whale song instead of gulls, tube doors that whoosh. Tools: Shell house, Workshop, Tube, Tube jetty, Vent, Kelp.
-- Acceptance: implements the water-surface sky kind and the sea-floor surround kind (white sand flats, darker trench beyond).
+A shallow reef habitat village (Aquarius Reef Base, Conshelf II), shallow enough for sunlight. Palette (hull pale #E8F4F6, hull teal #2E7D7A, steel #5F6B73, brass #B5893A, coral #E8837A, kelp #4E7D3A, sand #E8DCC0, deep #0B3C5D, bioluminescence #9FF2E0). Water-surface sky with caustics rippling on the sand by day; colours shift blue-green with depth (reds fade first, warm colour only near lamps); night is dark blue with habitat glow, divers' torches and bioluminescent plankton and jellyfish. Plankton blooms (fog) and storm surges (rain look, darker surface); migrations as seasons. Sound: muffled hum, regulator bubbles, far whale song, hatch clunks. Tools: Habitat, Workshop, Tube, Moon pool, Vent, Kelp.
+- Acceptance: implements the water-surface sky kind and the sea-floor surround kind (sand flats, darker trench beyond with no sunlight shafts).
 
-### R9-KH-02: Shell and coral buildings (#139)
-Shell-and-coral homes with round doors, bulb windows and bubble skylights; domed shells and conch spires as roofs; built-in lift shafts for buildings that a tube reaches above level 1. Trades: pearl farm, kelp kitchen, sponge spa, shell smith, map maker, lantern-fish lamp shop.
+### R9-KH-02: Pressure-hull habitats grown over with reef (#139)
+Homes are pressure hulls: short cylinders and spheres on legs or ballast pads, small thick round acrylic viewports, a wet porch with an open moon pool underneath. Corals, sponges and kelp grow on the hulls (artificial-reef look) for the cosy shell-like read. Stacked hulls with internal ladders and lift shafts for buildings that a tube reaches above level 1; a surface buoy mast as the tall piece. Trades: kelp kitchen, pearl and mussel farm shed, dive locker, coral nursery lab, map maker, lamp shop.
+- Acceptance: no single giant glass dome; viewports small; rounded-edges rule holds.
 
 ### R9-KH-03: Multi-level walk network (#140)
 New engine work. The walk graph gains layers, one per storey up to the floor cap, using the level field from R9-TS-14. A tube at level n links the level-n doors of the buildings it touches; lift shafts link a building's levels; A* searches across layers with a small cost per level change.
 - Acceptance: a resident can walk from a level-1 home to a level-3 workplace using a level-3 tube and lifts; paths are deterministic; path cost stays within the sim budget at 200 residents.
 
 ### R9-KH-04: Level-aware Tube tool and tube rendering (#141)
-The Road tool, in this world, lays tubes at a chosen level (a level picker on the toolbar, default 1). Tubes need a building or a support column at each end, clear the buildings beneath, and can cross each other at different levels. Glass tubes with rounded joints, soft caustic shading and residents visible inside.
+The Road tool, in this world, lays tubes at a chosen level (a level picker on the toolbar, default 1). Tubes need a building or a support column at each end, clear the buildings beneath, and can cross each other at different levels. Tubes are acrylic walk-through arches on steel ribs (as in real aquarium tunnels) with rounded joints, soft caustic shading and residents visible inside.
 - Acceptance: tubes at levels 1, 2 and 3 can be placed, removed by Demolish, saved and shared in island codes; no z-fighting where tubes cross or meet walls.
 
-### R9-KH-05: Reef residents and their tasks (#142)
-Acts: farm kelp in rows, harvest pearls from giant clams, feed and herd fish, scrub barnacles off portholes, ride the current lift to the surface buoy, read under a jellyfish lamp. Residents walk inside tubes, never on the open sea floor.
+### R9-KH-05: Reef residents, jobs and work sites (#142)
+Residents walk inside tubes and habitats; outside they are divers in gear. Jobs at work sites (R9-TS-18): kelp longline farming under surface buoys (harvest in spring), mussel and pearl-oyster nets, coral nursery trees (hang and replant fragments), culling urchins to protect the kelp, reef surveys along a transect tape with a slate, hull and viewport scrubbing, moon-pool dock handling, tank refills, dawn fish counts.
 
 ### R9-KH-06: Subs and terrain features (#143)
-Pod subs (common) and cargo subs (rare) glide on the road graph at a travel height above level-1 tubes; sea scooters and seahorse riders for flavour. Rivers become warm vents with rising bubbles; piers become tube jetties to a kelp forest; trees become kelp stalks, sea fans and coral heads; Raise and Lower make reef shelves; raft shadows drift overhead.
+Small submersibles (common) and diver propulsion scooters (rare) glide on the road graph at a travel height above level-1 tubes. Rivers become streams of bubbles from shallow volcanic vents (as at Champagne Reef, Dominica); piers become moon-pool docks and longline buoys; trees become kelp stalks, sea fans and coral heads; Raise and Lower make reef shelves; boat shadows drift overhead.
 
 ## Lantern Valley
 
 ### R9-LV-01: World data, sky and sound (#144)
-Palette (plaster #F1E8D6, dark wood #4A3528, roof tile #3F4B5A, lacquer red #C2412D, pine #3F6B4A, blossom #F4C3CF, lantern #FFB547); golden-hour light, warm lantern pools at night, floating river lanterns on festival nights; rain and river mist; strong seasons (spring blossom, autumn maples, snow on curved roofs). Sound: wind chimes instead of the bell, temple bell at dawn and dusk, frogs and cicadas instead of crickets, wooden clacks for doors. Tools: House, Stall, Lane, Jetty, Stream, Pine.
+Rural China and Japan, about 1600-1850 (Huizhou villages, Jiangnan water towns, Longji terraces, Edo post towns, Shirakawa-go). Palette (plaster #EFEBE0, black tile #2B2F33, grey tile #5C6266, timber #6B4A2E, thatch #C9A86A, lantern red #C84A2E, lacquer #7A2420, pine #3F6B4A, blossom #F4C3CF, water #6B8F94). Golden-hour light, paper lantern and andon pools at night, floating river lanterns on festival nights; rain and river mist; strong seasons (spring blossom, rice green in summer, autumn maples and gold terraces, snow on curved roofs). Sound: wind chimes, the gate-tower drum and a watchman's wooden clappers keep the hours, frogs and cicadas, wooden door clacks; no temple bells. Tools: House, Stall, Lane, Jetty, Canal, Pine.
 
-### R9-LV-02: Curved-roof buildings, the China and Japan blend (#145)
-Timber frames with white plaster or dark wood, upturned eaves on tiled roofs, moon gates, engawa porches, thatched farmhouses, pagodas as tall buildings. Each district leans about 70 to 30 towards Chinese or Japanese motifs; the palette ties them together. Trades: teahouse, silk weaver, paper and fan shop, noodle stall, apothecary, pottery kiln.
-- Acceptance: eave curves stay soft and rounded at every distance tier.
+### R9-LV-02: Huizhou and Edo buildings (#145)
+Chinese-leaning districts: two-storey courtyard houses in white lime plaster with grey-black tile roofs, softly upturned eaves, stepped horse-head fire walls on the gables, small high carved-lattice windows, stone-framed gates. Japanese-leaning districts: dark timber lattice fronts, shoji and noren, tile or stone-weighted shingle roofs; steep thatched gassho farmhouses on the edge. Paper and lattice windows only, never glass. Tall pieces are civic: a castle-style keep on a stone base, a drum or gate tower, a tall gassho farmhouse; no pagodas, temples or torii. Trades: teahouse, silk house, paper maker, noodle stall, apothecary, potter.
+- Acceptance: eave curves and horse-head walls stay soft and rounded at every distance tier; districts lean about 70:30 and share one palette.
 
 ### R9-LV-03: Terrain features (#146)
-Keeps sea, beach and rivers; piers become lantern jetties; bridges become arched stone or red-lacquer bridges; trees become pines, maples, cherry blossom and bamboo groves; stone lanterns and koi ponds in gardens; rice terraces on slopes with houses.
+Keeps sea, beach and rivers; lanes get a stone water channel alongside (Hongcun); the River tool can lay narrow canals with stone banks; piers become lantern jetties; bridges become stone arch bridges; trees become pines, maples, cherry, mulberry and bamboo groves; rice terraces on slopes, flooded in spring, gold in autumn; a water wheel where a canal meets a terrace.
 
-### R9-LV-04: Residents and their tasks (#147)
-Acts: sweep courtyards at dawn, carry water in shoulder buckets, tend tea bushes on terraces, hang lanterns at dusk, tai chi or calligraphy in the square, feed koi.
+### R9-LV-04: Residents, jobs and work sites (#147)
+Jobs at work sites (R9-TS-18): transplanting rice on flooded terraces (early summer), harvest and threshing in the yard (autumn), working a treadle pump or water wheel, picking tea on hillside rows (spring), feeding silkworms mulberry leaves and reeling silk, making paper at a riverside vat (winter), firing a hillside kiln, washing and dyeing cloth at the stream steps, carrying loads on shoulder poles, ferrying, a whole-village re-thatching party. Plus the cosy acts: sweeping courtyards at dawn, hanging lanterns at dusk.
 
-### R9-LV-05: Rickshaws, ox carts and sampans (#148)
-Pulled rickshaws (common) and ox carts (rare) on stone lanes; porters with shoulder poles; sampans on rivers.
+### R9-LV-05: Palanquins, porters and sampans (#148)
+Palanquins (kago) carried by two bearers (common) and porters with shoulder poles on stone lanes; ox carts and Chinese wheelbarrows (rare); sampans and punts on canals and rivers. No rickshaws (invented about 1869) and no bicycles.
 
 ## Hearthmoor
 
-### R9-HM-01: World data, sky and sound (#149)
-Palette (daub #EADBB8, timber #5A3E2B, thatch #C9A45C, stone #9C9486, moss #6E8A4E, banner red #A8322D, torch #FFAA4A); torchlit nights with fewer, warmer light pools; foggy mornings over the fields; harvest festival in autumn. Sound: hooves and cart wheels as traffic, blacksmith's hammer and church bell as town events, geese and roosters instead of gulls. Tools: Cottage, Workshop, Lane, Quay, Mill race, Oak.
+Building in Release 10. Building rules: docs/specs/r10-references.md (wins for this world).
 
-### R9-HM-02: Half-timbered buildings and the castle (#150)
-Jettied half-timbered houses with overhanging upper storeys, thatch and wood-shingle roofs, stone towers for tall buildings, a castle keep when four or more tall cells cluster. Trades: smithy, tavern, baker, weaver, chandler, apothecary; market day becomes a fair with jugglers.
-- Acceptance: reads clearly different from the Bay at mid distance (thatch, jetties, stone towers).
+### R9-HM-01: World data, sky and sound (#149)
+A medieval English village, about 1200-1400. Palette (daub #EADBB8, timber #5A3E2B, thatch #C9A45C, stone #9C9486, moss #6E8A4E, banner red #A8322D, torch #FFAA4A); torchlit nights with firelight leaking from shutters and smoke louvres, no street lamps; foggy mornings over the fields; harvest festival in autumn. Sound: hooves and cart wheels, blacksmith's hammer, the curfew bell, geese and roosters. Tools: Cottage, Workshop, Lane, Quay, Mill race, Oak.
+
+### R9-HM-02: Cottages, stone keeps and the castle (#150)
+One-storey wattle-and-daub cottages under thick steep thatch on a low rubble footing, plank doors, wooden shutters (no glass), a smoke louvre on the ridge (no chimneys), tofts behind wattle hurdles. Anything above one storey is stone: tower house, small keep, castle keep when four or more tall cells cluster. No jetties of stacked timber storeys, no terraces, flat decks or concrete. Trades: smithy, alehouse, bakehouse, weaver, chandler, carpenter; market day becomes a fair.
+- Acceptance: reads clearly different from the Bay at mid distance (thatch, single storeys, stone towers).
 
 ### R9-HM-03: Terrain features (#151)
-Keeps sea, rivers and trees; a waterwheel mill on river bends; piers become timber quays with cranes; trees become oaks and orchards; Raise and Lower make a castle hill. A town wall along the coast is a later option.
+Keeps sea, rivers and trees; a manor watermill on river bends; piers become timber quays with a treadwheel crane; trees become oaks and orchards; open strip fields, a hay meadow and common pasture around the village; Raise and Lower make a castle hill. Lanes are packed earth with ruts; only the market square is cobbled.
 
-### R9-HM-04: Residents and their tasks (#152)
-Acts: draw water at the well, bake bread in a shared oven, herd sheep and geese through the lanes, chop wood, tend strip fields, ring the curfew bell.
+### R9-HM-04: Villagers, jobs and work sites (#152)
+Jobs at work sites (R9-TS-18), by season: ploughing strips with a shared ox team, sowing by hand, haymaking with scythe and rake (June), reaping with sickles (July-August), threshing with flails on the barn floor and winnowing, shepherding and shearing, driving pigs to the woods for acorns (autumn), drawing water at the well, baking at the shared oven, brewing ale, milling, smithing, hedging and hurdle making (winter), re-thatching, skeps of bees, spinning at the door; the curfew bell at dusk.
 
 ### R9-HM-05: Carts and riders (#153)
-Horse carts (common), hay wagons (rare), an occasional mounted rider; packed-earth lanes with cobbled squares; river barges.
+Two-wheeled horse carts and ox carts (common), four-wheeled hay wagons (rare), an occasional mounted rider, packhorses; river barges. Hitching posts and troughs instead of painted parking bays.
 
 ## Palm Oasis
 
 ### R9-PO-01: World data, sky and sound (#154)
-Palette (adobe #D9A36A, adobe shade #B7794A, sand #EBCF98, door blue #2F6E9E, palm #4F7A3E, awning saffron #E8A33D, night indigo #23264A); hard bright noon, long orange sunset, star-filled night with oil-lamp pools; sandstorms (fog behaviour, ochre) and rare rain that makes the dunes bloom; mild winter and date harvest seasons. Sound: dry wind with sand hiss instead of surf, camel bells, a far market call, doves instead of gulls. Tools: House, Stall, Lane, Deck, Canal, Palm.
-- Acceptance: implements the plain surround kind as rolling dunes into heat haze, with a salt-flat beach.
+A North African Saharan oasis town, about 1200-1900 (Ghadames, Siwa's Shali, M'zab, Draa ksour, Aït Benhaddou, Touat foggaras). Palette (whitewash #F2EBDD, mudbrick #C89A6A, earth shadow #8A5A3C, palm wood #B98A4E, palm frond #6F7B4A, salt crust #E4DED0, door blue-green #2F4A5A, sand #EBCF98, night indigo #23264A); hard white noon, long orange evening, star-filled night with oil-lamp glows in doorways; sandstorms (fog behaviour, ochre) and rare rain; date harvest and pollination as seasons. Sound: dry wind with sand hiss, camel grumbles and bells, water trickling in channels, doves, a far market crowd. Tools: House, Stall, Lane, Well, Foggara, Palm.
+- Acceptance: implements the plain surround kind as rolling dunes into heat haze, with a salt-flat edge (Siwa).
 
-### R9-PO-02: Adobe buildings and the souk (#155)
-Rounded adobe with flat roofs, rooftop terraces, wind towers, arched doorways and blue doors; tall buildings as towers with no religious markers. Trades: spice souk, potter, rug weaver, water seller, lamp maker, date stall.
+### R9-PO-02: Mudbrick houses, kasbah and souk (#155)
+Thick rounded mudbrick and rammed-earth houses, whitewashed in the core or earth-ochre in the ksar, 2-4 storeys stepped and joined into one block; flat roofs of palm trunks and fronds under mud, used as terraces with low parapets and linked by rooftop walkways (Ghadames); small deep openings with shutters or carved screens, never glass; heavy palm-wood doors. Tall pieces: a kasbah with tapering crenellated corner towers, town wall and gates, a fortified granary on the hill. No Persian wind towers, no mosques or minarets. Trades: spice souk, potter, weaver, water seller, lamp maker, date stall.
 
-### R9-PO-03: Terrain features (#156)
-Rivers become stone-lined irrigation canals with steps; piers become shaded canal decks; trees become date palms and olive trees, placed only near water; Raise and Lower make mesas; a caravan crosses the dunes at intervals.
+### R9-PO-03: Water, gardens and terrain (#156)
+The River tool lays foggaras: an underground channel shown as a line of round shaft mounds that surfaces into open seguia channels with small gates; the Pier tool becomes shaded channel steps and a well with a shaduf. Date palms only within reach of water, with fruit trees and vegetable plots beneath them (the three-layer oasis garden). Raise and Lower make mesas; a caravan crosses the dunes at intervals.
 
-### R9-PO-04: Residents and their tasks (#157)
-Acts: draw water at the canal steps, weave rugs on rooftops, dry dates on mats, lead camel strings, haggle at the souk, nap under awnings at noon.
+### R9-PO-04: Residents, jobs and work sites (#157)
+Jobs at work sites (R9-TS-18): digging and clearing foggara shafts (windlass and baskets), the water measurer opening channel gates in turn, lifting water with a shaduf or a donkey-drawn well rope, hoeing the three-layer gardens, climbing palms to pollinate (spring) and harvest (autumn), drying dates on the roofs, carrying water jars by donkey, baking at the communal oven, keeping the hilltop granary, replastering walls after rain, loading caravans at the gate, trading in the souk, weaving palm-frond baskets. Plus the noon nap in the shade.
 
-### R9-PO-05: Camels and donkey carts (#158)
-Camels (common) and donkey carts (rare) on sand lanes; shaded arcades for pedestrians.
+### R9-PO-05: Camels and donkeys (#158)
+Camel strings (common) and donkeys with panniers (rare) on narrow earth lanes that are shaded or covered for walkers; no carts as normal traffic.
 
 ## Frostfjord
 
+Building in Release 10. Building rules: docs/specs/r10-references.md (wins for this world).
+
 ### R9-FF-01: World data, sky and sound (#159)
-Palette (barn red #A63A2E, ochre #D29A3A, timber white #EFEAE0, snow #F4F7FA, ice #BFD9E6, fir #2E5240, aurora #6EE7B7); short pale-gold day, long blue twilight, northern lights on clear nights; snow (rain behaviour, flakes) and sea fog; a short midnight-sun summer when the ice melts. Sound: crunchy footsteps, sled bells, wind over snow, cracking ice, ravens instead of gulls. Tools: House, Shop, Lane, Boathouse, Stream, Fir.
+A Viking Age fjord settlement, about 800-1050. Colour from natural materials: tarred brown and silver-grey timber, green turf, grey stone, golden thatch, snow #F4F7FA, ice #BFD9E6, fir #2E5240, aurora #6EE7B7; red ochre, black and yellow only on carvings and shields (falu-red walls are 1700s and are dropped, pending the user's word in the Release 10 thread). Short pale-gold day, long blue twilight, northern lights on clear nights; snow and sea fog; a short summer when the shallows thaw. Sound: crunchy footsteps, wind over snow, cracking ice, ravens, a far horn. Tools: House, Shop, Lane, Boathouse, Stream, Fir.
 
-### R9-FF-02: Timber houses and shops (#160)
-Tall timber houses in red, ochre and white with steep turf or snow-covered roofs and big chimneys; boathouses on stilts. Trades: smokehouse, sauna, knitting shop, ski maker, cardamom bakery, net mender.
-- Acceptance: reads clearly different from the Bay (colour, roof pitch, snow load).
+### R9-FF-02: Longhouses and halls (#160)
+Long, low longhouses with gently bowed plank, wattle or turf walls on a stone footing, buttress posts, huge turf, shingle or thatch roofs with snow caps, smoke holes (no chimneys), crossed dragon-head bargeboards, almost no windows (no glass), carved doors. Stacked floors become a timber great hall or tiered stave hall, never stone. Trades: smokehouse, weaver, smithy, boatwright, ski maker, net mender, bakehouse. No sauna (Finnish) and no knitting or cardamom shops (later than the Viking Age).
+- Acceptance: reads clearly different from the Bay (silhouette, roof mass, no windows or white trim).
 
-### R9-FF-03: Frozen sea band and terrain features (#161)
-The shallow sea band freezes into walkable-looking ice with fishing huts and holes (melts in summer); rivers run with ice at the edges; piers become stilted boathouses and fish racks; trees become firs and birches; Raise and Lower make steep fjord walls.
+### R9-FF-03: Frozen shallows and terrain features (#161)
+The shallow band freezes into ice with fishing holes (melts in summer; a cosy stylisation, since open Norwegian fjords rarely freeze); rivers run with ice at the edges; piers become naust boathouses half dug into the shore with longships drawn up, and fish racks; trees become firs and birches; Raise and Lower make steep fjord walls; a beacon fire on the headland.
 
-### R9-FF-04: Residents and their tasks (#162)
-Acts: ice-fish, hang fish on drying racks, shovel snow off roofs, stack firewood, sauna then roll in the snow, tend reindeer.
+### R9-FF-04: Residents, jobs and work sites (#162)
+Jobs at work sites (R9-TS-18): haymaking in summer for winter fodder, cattle in the longhouse byre in winter, the summer shieling up the valley, fishing and hanging cod on racks for stockfish, tar burning in a forest pit, smelting bog iron and smithing, charcoal burning, building clinker boats on the beach, weaving sail cloth on an upright loom, ice fishing on sheltered water, trading at the harbour in summer. Plus shovelling snow and stacking firewood.
 
-### R9-FF-05: Sleds (#163)
-Dog sleds (common) and reindeer sledges (rare) on snow-packed lanes; kick sleds and skis for pedestrians; small fishing boats in open water.
+### R9-FF-05: Sledges and skis (#163)
+Horse-drawn sledges (common) on snow lanes, with hand sleds and skis for people; longships and small boats in open water. Dog sleds are not Norse; reindeer sledges are Sámi and appear, if at all, only as rare visiting traders.
 
 ## Cloudrest
 
 ### R9-CR-01: World data, sky and sound (#164)
-Palette (canvas #F3EBDD, timber #8A5A3B, sky #9CC9E8, cloud #FFFFFF, sail red #D9533F, brass #C99A45, dusk violet #7C6BA8); bright sky above the clouds, pink cloud sea at sunset, starry nights with lantern pools; cloud banks rolling through town (fog) and rain from above. Sound: high wind, flapping canvas, creaking ropes, swifts instead of gulls, propeller hum. Tools: House, Shop, Walk, Dock, Stream, Pine.
+Sky islands in the airship age, about 1890-1930. Palette (canvas #E9DCC0, timber #7A5230, brass #B5893A, riveted steel #4E5A63, rope #C9A66B, slate #4A5561, cream plaster #F4EEDC, moss #6E8B4E, sky #9CC9E8); crisp high-altitude sun, pink and gold cloud sea at sunset, starry cold nights with oil and gas lamps at the docks; cloud banks rolling through town (fog) and rain. Sound: high wind, flapping canvas, creaking ropes, swifts, engine drone of airships, mast winch clanks. Tools: House, Shop, Walk, Dock, Stream, Pine.
 - Acceptance: implements the cloud-sea surround kind with rocky island undersides and hanging roots at the coast.
 
-### R9-CR-02: Canvas and timber buildings (#165)
-Light timber and canvas houses with sail roofs, round windows and propeller weathervanes; mooring masts as tall buildings. Trades: kite maker, weather station, sailmaker, honey shop, map room, balloon shop.
+### R9-CR-02: Chalets, cliff houses and mooring masts (#165)
+Alpine-style timber chalets on stone bases with steep slate or shingle roofs, deep eaves, small-paned glass windows with shutters (glass is right for this era), canvas awnings and brass fittings, stepping down cliffs on stilts and brackets. Tall pieces: a riveted steel-girder mooring mast with a winch house, a timber windmill or weather tower. Never modern glass towers or terminals. Trades: sail loft, weather station, rope maker, honey shop, map room, balloon shop.
 
 ### R9-CR-03: Terrain features (#166)
-Rivers pour off the island edge in long waterfalls (reuse the waterfall code); piers become airship docks over the edge; trees become wind-bent pines and floating flower vines; rope bridges where a walk crosses a gap; Raise and Lower make hills.
+Rivers pour off the island edge in long waterfalls (reuse the waterfall code); piers become airship docks over the edge; trees become wind-bent pines; plank walks on brackets along cliffs and woven rope bridges where a walk crosses a gap; fog nets on windward ridges; terraced plots on slopes; Raise and Lower make hills.
 
-### R9-CR-04: Residents and their tasks (#167)
-Acts: fly kites to read the wind, catch rainwater in sails, tend rooftop hives, tune the weather vane station, wave off airships at the mast, net clouds.
+### R9-CR-04: Residents, jobs and work sites (#167)
+Jobs at work sites (R9-TS-18): emptying fog-net troughs at dawn, mooring crews hauling an airship to the mast winch, the yearly rope-bridge renewal as a work party, terrace farming, reading the wind at the weather tower, beekeeping, sewing canvas in the sail loft, balloon crews at the launch field, cable-car operators, keeping the rainwater cisterns.
 
 ### R9-CR-05: Airships and gondolas (#168)
-Single-seat airships (common) and cargo gondolas on cables (rare), both on the road graph at a travel height; plank walks for pedestrians.
+Small airships (common) moored at masts and cargo gondolas on cables (rare), both on the road graph at a travel height; hot-air balloons on festival days; plank walks for pedestrians. No planes.
 
 ## Wildwood
 
 ### R9-WW-01: World data, sky and sound (#169)
-Palette (moss #6F8F4E, earth #8A6A4A, rock #9A9488, bark #5C4632, fern #4E7A3C, berry #B8405A, firefly #E8F27A); dawn mist, dappled light, fireflies and moonlight at night with no window pools; weather as today; strong seasons (fawns in spring, red leaves in autumn, snow and tracks in winter, some animals hibernate). Sound: wind in leaves, a running stream, woodpeckers and songbirds by day, owls and crickets at night, rustles and soft hoots as town events; no bells or doors. Tools: Den, Feeding spot, Trail, Dam, Stream, Tree. No lamps, fences or street decor.
+A real northern temperate forest. Palette (moss #6F8F4E, earth #8A6A4A, rock #9A9488, bark #5C4632, fern #4E7A3C, berry #B8405A, firefly #E8F27A); dawn mist, dappled light, fireflies and moonlight at night with no window pools; weather as today; strong seasons (fawns in spring, deer rut in October, red leaves in autumn, snow and tracks in winter, hedgehogs and bears hibernate). Sound: wind in leaves, a running stream, woodpeckers and songbirds by day, owls and crickets at night, a beaver's tail slap, a stag's roar in autumn; no bells or doors. Tools: Den, Feeding spot, Trail, Dam, Stream, Tree. No lamps, fences or street decor.
 
 ### R9-WW-02: Animal figure kit (#170)
-A quadruped and small-animal figure kit for foxes, rabbits, badgers, hedgehogs, squirrels, deer, a moose or bison, a bear and bird flocks: procedural, rounded, three detail levels, own walk cycles and poses, readable at mid and far tiers. Plugs into the residents kit hook (R9-TS-08).
+A quadruped and small-animal figure kit for foxes, rabbits, badgers, hedgehogs, squirrels, beavers, deer, a moose or bison, a bear and bird flocks: procedural, rounded, three detail levels, own walk cycles and poses, readable at mid and far tiers. Plugs into the residents kit hook (R9-TS-08).
 
-### R9-WW-03: Dens, rock outcrops and caves (#171)
-The House tool grows dens: a mossy earth mound with a round burrow door at level 1, a rock outcrop with cave mouths at levels 2 to 3, a cliff or small mountain with stacked caves and ledges at 4 and above, and a giant hollow tree as the tower piece. Corner modules join into ridges so a row of dens reads as one hillside. Burrow mouths face trails (facade rule). Shops become feeding spots: berry patch, beehive tree, mushroom ring, watering hole, nut cache, sunning rock.
+### R9-WW-03: Real animal homes (#171)
+The House tool grows the home each species really builds: a badger sett in a bank with several entrances and spoil heaps, a fox earth, a rabbit warren, a squirrel drey high in a tree, a hedgehog leaf nest under a log pile at level 1; a rock outcrop with crevice dens at levels 2 to 3; a cliff with ledges at 4 and above; a giant hollow tree as the tower piece (a bear den in winter). Beaver lodges of sticks and mud stand in ponds made by the Dam tool. Corner modules join into ridges so a row of dens reads as one hillside. Entrances face trails (facade rule). Shops become feeding spots: berry bushes, an acorn oak, a fishing pool, a beehive tree, a mushroom ring, a sunning rock.
 - Acceptance: passes the rounded-edges rule; no human doors, windows or garages anywhere.
 
-### R9-WW-04: Animal residents and their tasks (#172)
-Residents are animals with a home den and a feeding spot instead of home and work. Acts: forage, bury and dig up nuts, groom and play in clearings, sun on rocks at noon, fish at the river (a bear now and then), patch beaver dams, gather in a burrow at night.
+### R9-WW-04: Animal residents and their work (#172)
+Residents are animals with a home and a feeding spot instead of home and work, each on its real rhythm (badgers, foxes and beavers out at dusk, squirrels by day, hedgehogs at night). Work acts: beavers cut saplings, drag branches and patch the dam at night and stock a winter food pile; badgers dig and drag in bedding; squirrels bury nuts in autumn; hedgehogs feed hard before hibernating; a bear fishes at the river pool; deer graze and bed in thickets.
 
 ### R9-WW-05: Herds on game trails and terrain features (#173)
-Game trails replace roads; deer herds (common) and a moose or bison (rare) follow the trail graph with the same give-way rules and never park; flocks fly overhead. Keeps sea, beach and rivers; piers become beaver dams and fallen logs; bridges become fallen logs; denser forest with ferns and logs; Raise and Lower make hills and cliffs.
+Game trails replace roads; deer herds (common) and a moose or bison (rare) follow the trail graph with the same give-way rules and never park; flocks fly overhead. Keeps sea, beach and rivers; the Pier tool makes beaver dams and ponds; bridges become fallen logs; denser forest with ferns and logs; Raise and Lower make hills and cliffs.
