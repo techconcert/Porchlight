@@ -1,4 +1,5 @@
 import { hash } from '../grid/rng';
+import { theme } from '../theme';
 
 /**
  * Roof plan per vertex (the "shape layer", spec 2.2): a pure function of the heights of the vertex and its ring of
@@ -268,7 +269,7 @@ export function makeRoofs(ring: number[][], floors: (v: number) => number, force
         return { ...PLAIN(rise), kind: 'gable', ends: [at(axis), at(axis + 2)], shoulder: shoulderFor([at(axis), at(axis + 2)]) };
       }
       if (deck.length > 0) return PLAIN(rise);
-      if ((f >= 2 && unit(v, 11) < 1 / 7) || f >= coneFrom) return { ...PLAIN(1.9), kind: 'cone' }; // spire only on a lone vertex (`coneFrom`: a world whose tall vertices are all towers)
+      if ((f >= 2 && theme().build.spires !== false && unit(v, 11) < 1 / 7) || f >= coneFrom) return { ...PLAIN(1.9), kind: 'cone' }; // spire only on a lone vertex (`coneFrom`: a world whose tall vertices are all towers)
       if (unit(v, 5) < 0.2) return PLAIN(rise);
       const axis = unit(v, 6) < 0.5 ? 0 : 1;
       // Steep (1 in 5) and low (1 in 6) gables change the silhouette as much as the type does.

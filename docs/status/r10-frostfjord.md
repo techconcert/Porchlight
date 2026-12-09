@@ -16,3 +16,15 @@ Done:
 Engine facts found: islet cottages index wall families 0..5 and roofs 0..4 (`render/opensea.ts`), so a world needs at least 6 and 5.
 
 Known gaps (later phases): buildings are still the Bay's kit (colour only), no frozen band, no aurora, no birches, no stilted boathouse look, ice-fish spots are terrace/garden only, no footstep sound, sled colour tint comes from the engine's fixed car palette (figures.ts), crossing stripes keep a warm tone.
+
+## Phase 2 (#160 buildings, review fixes), 2026-12-09
+
+Done:
+- Bay kit options, all default off (`src/theme/bay/kit/extras.ts`, a module slot set by `withExtras` around one synchronous build): `clad` lap-board walls (global board grid, tilted normals, soft proud lip, no knee braces), `cover` per shingle style (`sod` lumpy turf, `plank` standing seams, `null` = Bay tiles; `roofcover.ts`), `snow` cap (thick, curls over free eaves and rakes as a rounded bead past the rim, exactly thick on shared borders), `hoist` beam with pulley and hook on a gable end without a window, `stout` chimneys (some white-rendered). Bay parity: `r5-audit --dry` 30 of 30 shots byte-identical.
+- Engine hooks (shared): `SLOT.SNOWCAP` (51), `SNOWCAP_LIT` (place.ts, shader.ts), season.ts town branch (cap drawn in the snow colour, patchy as the snow thins, discarded when no snow: gone in Midnight sun), `BuildRules.spires?: boolean` read in `town/roofs.ts` (false: no tower cones, a tall lone vertex gets a plain or gabled roof).
+- `src/theme/frostfjord/kit/building.ts` wraps the Bay building: roof rise x1.55 (`build.roofRise` matches), cones and tower stone bands stripped, district style 0 sod / 1 planks / 2 shakes (weights 42/38/20), chimney chances 0.85 gable and 0.55 hip.
+- Palette: falu red 42, oxide 10, ochre 24 dominate; timber white 7, fjord grey 4, pale ochre 4; no pale towers. The taupe in the island view was the terrace deck (SLOT.PLANK under the winter shader's 55 percent snow): plank is now pale weathered grey, decks read white in winter. Chimney cap dark iron. Snow colour reads cool white on roofs (cap forced to the snow colour).
+- Sleds: the driver is the village's rounded resident figure (knit coat, hands out to a lowered handlebar); blankets are fixed Nordic textiles (navy on the dog sled, mustard on the reindeer sledge), the engine car tint is ignored.
+- e2e/r10-frostfjord.mjs: `--p2` shoots buildings (street, mid, close; winter, lowsun, Midnight sun, Thaw) to p2-*.png; every shot flushes the distance tiers first (without it close-ups show the far copy); residents-close framing tightened.
+
+Known gaps: far copy (tier 2) has no snow cap geometry, only the shader snow; sod has no grass tufts; wall boards read subtly at mid range; hoist only on windowless gables (about half); Hearthmoor may also want SLOT id 51 (check on merge).

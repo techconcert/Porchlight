@@ -193,4 +193,6 @@ export interface BuildRules {
   tall?: { towerFloors: number; keepFloors: number; keepCells: number; /** Index into `palette.roofColours` of the roof of towers and keeps (slate). */ roof: number };
   /** Roof style (shingle style 0..3 of the kit) from the roof colour family of the building (an index into `palette.roofColours`) and its district's default; absent: the district's. */
   roofStyle?: (roofIndex: number, district: number) => number;
+  /** Does a lone tall vertex ever get a spire (a tower cone)? Default (absent) true; a world without towers sets false and such a vertex gets a plain or gabled roof. */
+  spires?: boolean;
 }

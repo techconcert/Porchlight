@@ -227,6 +227,8 @@ export const SLOT = {
   BANKMIX: 45, BANKWET: 46,
   /** Shop awning stripes: + owner corner (47..50), the colour is the trade of the shop on that corner (render/town.ts `awningRgb`, R6 #70). */
   AWNINGB: 47,
+  /** Snow cap on a roof (R10): drawn white in the snow colour by the season shader, hidden when no snow lies. */
+  SNOWCAP: 51,
 } as const;
 /** The sand mix f (0..1) a vertex of a MEADOW, BANKMIX or BANKWET triangle carries in its baked shade, and the shade that carries it. Linear, so subdividing and refining a template keep it right. */
 export const sandMix = (shade: number): number => Math.min(1, Math.max(0, shade - 1));

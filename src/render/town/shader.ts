@@ -68,6 +68,8 @@ export const WATER_LIT = 100;
 export const GROUND_LIT = 200;
 /** `lit` that marks roof tiles (snow settles on them, render/season.ts). */
 export const ROOF_LIT = 60;
+/** `lit` that marks a snow cap on a roof (R10): drawn in the snow colour, patchy as the snow thins, gone when no snow lies (render/season.ts). */
+export const SNOWCAP_LIT = 62;
 /** `lit` that marks asphalt and lane lines (wet in the rain, render/wet.ts); like every value above 50 it never glows. */
 export const ROAD_LIT = 70;
 /** `lit` of a bank vertex with no sand in it (stone: no ground tint); the value rises to GROUND_LIT with the sand mix, and the fragment shader scales the tint by it. Above 150, so it never takes the river's branch. */

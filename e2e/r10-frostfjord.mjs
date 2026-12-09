@@ -1,16 +1,17 @@
 // R10 phase 1 (#159 #162 #163): boots Frostfjord (?world=frostfjord&worlds=all), generates an island, runs the clock fast for a full game day and checks that sleds drive (both kinds) and the new acts happen,
 // there are no console errors and the Bay stays the default; screenshots day, dusk and night plus close-ups of a sled team, a reindeer sledge and residents.
-// Run: CHROME_PATH=/opt/pw-browsers/chromium node e2e/r10-frostfjord.mjs [port]  -> /mnt/project-files/r10/frostfjord/*.png (software GL, several minutes).
+// Phase 2 (#160): `--p2` skips the game-day run and shoots the buildings only (street, mid and island views; Midnight sun and Deep winter) to p2-*.png.
+// Run: CHROME_PATH=/opt/pw-browsers/chromium node e2e/r10-frostfjord.mjs [port] [--p2]  -> /mnt/project-files/r10/frostfjord/*.png (software GL, several minutes).
 import { mkdirSync, statSync } from 'node:fs';
 import { launch } from './fixtures.mjs';
 const OUT = '/mnt/project-files/r10/frostfjord/';
 mkdirSync(OUT, { recursive: true });
-const port = Number(process.argv[2] ?? 5182), base = `http://localhost:${port}/`;
+const P2 = process.argv.includes('--p2'), port = Number(process.argv.find((a) => /^\d+$/.test(a)) ?? 5182), base = `http://localhost:${port}/`;
 const f = await launch({ port, dsf: 1, frozen: true, query: '?world=frostfjord&worlds=all' });
 const { page, errors, wait, view, at } = f;
 const fails = [];
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) fails.push(msg); };
-const shot = async (name) => { const path = `${OUT}${name}.png`; await page.screenshot({ path }); console.log('shot', path, statSync(path).size, 'bytes'); };
+const shot = async (name) => { await page.evaluate(() => window.porchlight.town.flush()); await wait(700); const path = `${OUT}${name}.png`; await page.screenshot({ path }); console.log('shot', path, statSync(path).size, 'bytes'); };
 const themeId = () => page.evaluate(async () => (await import('/src/theme/index.ts')).theme().id);
 
 check((await themeId()) === 'frostfjord', 'theme is frostfjord');
@@ -19,6 +20,41 @@ await wait(1500);
 const built = await page.evaluate(() => { const { grid, occ } = window.porchlight; let h = 0; for (let v = 0; v < grid.vertexCount; v++) if (occ.floors(v) > 0) h++; return { houses: h, cars: window.porchlight.traffic.cars.size }; });
 console.log('built', built);
 check(built.houses > 10, 'generated island has buildings');
+if (P2) {
+  const season = async (id) => { await page.evaluate((id) => { window.porchlight.sky.picks.season = id; }, id); await wait(4500); };
+  const homes = await page.evaluate(() => {
+    const { grid, occ } = window.porchlight, out = [];
+    for (let v = 0; v < grid.vertexCount; v++) { const f = occ.floors(v); if (f > 0) out.push({ v, f, x: grid.positions[v * 2], z: -grid.positions[v * 2 + 1], g: occ.groundY(v) }); }
+    return out;
+  });
+  const cx = homes.reduce((a, h) => a + h.x, 0) / homes.length, cz = homes.reduce((a, h) => a + h.z, 0) / homes.length;
+  const cg = homes.reduce((a, h) => a + h.g, 0) / homes.length;
+  const near = (h) => Math.hypot(h.x - cx, h.z - cz);
+  const pick = (f) => homes.filter((h) => h.f === f).sort((a, b) => near(a) - near(b))[0] ?? homes[0];
+  const picks = [['low', pick(1)], ['mid', pick(2)], ['tall', homes.filter((h) => h.f >= 3).sort((a, b) => b.f - a.f || near(a) - near(b))[0] ?? pick(2)]];
+  console.log('picks', picks.map(([n, h]) => `${n}:${h.f}@${h.x.toFixed(1)},${h.z.toFixed(1)}`).join(' '));
+  await at(12);
+  await season('winter');
+  for (const [n, h] of picks) {
+    await view([h.x + 0.9, h.g + 0.45 + h.f * 0.2, h.z + 0.9], [h.x, h.g + 0.2 + h.f * 0.18, h.z]); await wait(1200); await shot(`p2-${n}-street`);
+    await view([h.x + 2.4, h.g + 1.2 + h.f * 0.25, h.z + 2.4], [h.x, h.g + 0.3 + h.f * 0.15, h.z]); await wait(1200); await shot(`p2-${n}-mid`);
+  }
+  await view([cx + 4.5, cg + 4, cz + 5.5], [cx, cg + 0.2, cz]); await wait(1500); await shot('p2-town-winter');
+  await view([0, 60, 52], [0, 0, 0]); await wait(1800); await shot('p2-island-winter');
+  const t = picks[2][1];
+  await view([t.x + 1.6, t.g + 0.9, t.z + 1.6], [t.x, t.g + 0.5, t.z]); await wait(1200); await shot('p2-tall-winter-close');
+  await at(10.5); await view([cx + 4.5, cg + 4, cz + 5.5], [cx, cg + 0.2, cz]); await wait(1500); await shot('p2-town-winter-lowsun');
+  await at(12);
+  await season('summer');
+  await view([cx + 4.5, cg + 4, cz + 5.5], [cx, cg + 0.2, cz]); await wait(1500); await shot('p2-town-midnightsun');
+  await view([t.x + 1.6, t.g + 0.9, t.z + 1.6], [t.x, t.g + 0.5, t.z]); await wait(1200); await shot('p2-tall-midnightsun-close');
+  await view([0, 60, 52], [0, 0, 0]); await wait(1800); await shot('p2-island-midnightsun');
+  await season('spring');
+  await view([cx + 4.5, cg + 4, cz + 5.5], [cx, cg + 0.2, cz]); await wait(1500); await shot('p2-town-thaw');
+  check(errors.length === 0, `no console errors${errors.length ? ': ' + errors.slice(0, 5).join(' | ') : ''}`);
+  await f.close();
+  process.exit(fails.length ? 1 : 0);
+}
 await page.evaluate(() => { const { peds, clock } = window.porchlight; peds.reset(7); clock.hour = 7; clock.speed = 60; });
 
 let hours = 0, last = 7, driveSamples = 0, moved = 0;
@@ -67,7 +103,7 @@ await at(10); await page.evaluate(() => { window.porchlight.clock.speed = 30; })
 let spot = null;
 for (let i = 0; i < 120 && !spot; i++) { await wait(300); spot = await page.evaluate(() => { const a = window.porchlight.peds.actors().find((a) => ['icefish', 'shovel', 'sauna', 'dry', 'wood', 'reindeer', 'read'].includes(a.act)); return a ? { x: a.x, z: -a.y, act: a.act } : null; }); }
 await page.evaluate(() => { window.porchlight.clock.speed = 0; });
-if (spot) { console.log('resident act', spot.act); await view([spot.x + 0.7, 0.45, spot.z + 0.7], [spot.x, 0.15, spot.z]); await wait(1200); await shot('residents-close'); await view([spot.x + 2.2, 1.4, spot.z + 2.2], [spot.x, 0.2, spot.z]); await wait(1200); await shot('residents-mid'); }
+if (spot) { console.log('resident act', spot.act); await view([spot.x + 0.5, 0.3, spot.z + 0.5], [spot.x, 0.15, spot.z]); await wait(1200); await shot('residents-close'); await view([spot.x + 1.5, 0.85, spot.z + 1.5], [spot.x, 0.18, spot.z]); await wait(1200); await shot('residents-mid'); }
 await at(12); await view([6, 7, 9], [0, 0, 0]); await wait(1500); await shot('day-street');
 await at(19); await view([6, 7, 9], [0, 0, 0]); await wait(1500); await shot('night-street');
 const tools = await page.evaluate(() => [...document.querySelectorAll('#tools button')].map((b) => b.textContent?.trim()));

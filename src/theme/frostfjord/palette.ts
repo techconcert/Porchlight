@@ -12,12 +12,12 @@ const bp = bayTheme.palette;
 
 // (the engine's islet cottages index wall families 0 to 5 and roofs 0 to 4, so a world keeps at least six and five)
 const wallFamilies: readonly WallFamily[] = [
-  { name: 'Falu red', tones: [0xa63a2e, 0x9a3328, 0xb44636], weight: 36 },
+  { name: 'Falu red', tones: [0xa63a2e, 0x9a3328, 0xb44636], weight: 42 },
   { name: 'Oxide red', tones: [0x8f3a2c, 0x84322a, 0x9c4634], weight: 10 },
-  { name: 'Ochre', tones: [0xd29a3a, 0xc78d2f, 0xdca84c], weight: 20 },
-  { name: 'Timber white', tones: [0xefeae0, 0xe4ded2, 0xf6f2ea], weight: 12, pale: true },
-  { name: 'Fjord grey', tones: [0x7d8fa0, 0x71849a, 0x8d9fb0], weight: 5, cool: true },
-  { name: 'Pale ochre', tones: [0xe6bf72, 0xdcb263, 0xefcc88], weight: 7 },
+  { name: 'Ochre', tones: [0xd29a3a, 0xc78d2f, 0xdca84c], weight: 24 },
+  { name: 'Timber white', tones: [0xefeae0, 0xe4ded2, 0xf6f2ea], weight: 7, pale: true },
+  { name: 'Fjord grey', tones: [0x7d8fa0, 0x71849a, 0x8d9fb0], weight: 4, cool: true },
+  { name: 'Pale ochre', tones: [0xe6bf72, 0xdcb263, 0xefcc88], weight: 4 },
 ];
 const roofColours: readonly RoofColour[] = [
   { name: 'Dark turf', rgb: 0x3d4932, weight: 34 },
@@ -30,9 +30,9 @@ const roofColours: readonly RoofColour[] = [
 // ---- named colour table
 const colours = {
   sky: 0xb7cde0, water: 0x5f86a6, hover: 0xffd98a,
-  roofs: roofColours.map((r) => r.rgb), timber: 0xe9e0cc, beam: 0x4a3224, plank: 0xa98e68,
+  roofs: roofColours.map((r) => r.rgb), timber: 0xe9e0cc, beam: 0x4a3224, plank: 0xc6c3b8,
   stone: 0x8a949c, mortar: 0x6b7078, stones: [0x9aa3aa, 0x707b86, 0xa6a3a0, 0xb4aa98, 0x8c7f70],
-  iron: 0x3a3d45, rib: 0xe7dcc4, trim: 0xf2ede2, glass: 0x9fc3da, door: 0x35607a, garage: 0x7b5238, shutter: 0x2e5240, chimney: 0x7a3a30, leaf: 0x2e5240, awning: 0xd29a3a, bay: 0xb4adb0, lamp: 0xffd98a, pool: 0xffa854,
+  iron: 0x3a3d45, rib: 0xe7dcc4, trim: 0xf2ede2, glass: 0x9fc3da, door: 0x35607a, garage: 0x7b5238, shutter: 0x2e5240, chimney: 0x4a4d55, leaf: 0x2e5240, awning: 0xd29a3a, bay: 0xb4adb0, lamp: 0xffd98a, pool: 0xffa854,
   // knit reds, navy, cream and mustard
   coats: [0xb8403a, 0x2d4272, 0xece0c8, 0xd9a33f, 0x9b3042, 0x3a5f7a, 0xc9573a, 0x5d7a62],
   pants: [0x2d3340, 0x4a3f3a, 0x38444f, 0x5a4a3e],
@@ -79,7 +79,7 @@ const slots = (): Record<number, RGB> => ({
   [SLOT.SHUTTER]: rgb(colours.shutter), [SLOT.TIMBER]: rgb(colours.timber), [SLOT.IRON]: rgb(colours.iron), [SLOT.STEP]: rgb(colours.stone), [SLOT.STONE]: rgb(colours.stone), [SLOT.CHIMNEY]: rgb(colours.chimney), [SLOT.ROAD]: rgb(colours.road),
   [SLOT.GARAGE]: rgb(colours.garage), [SLOT.RIB]: rgb(colours.rib), [SLOT.SIDEWALK]: rgb(colours.sidewalk), [SLOT.CURB]: rgb(colours.curb), [SLOT.LINE]: rgb(colours.line), [SLOT.WATER]: rgb(colours.water), [SLOT.LEAF]: rgb(colours.leaf),
   [SLOT.RAIL]: rgb(colours.beam), [SLOT.DARK]: rgb(colours.beam), [SLOT.PLANK]: rgb(colours.plank), [SLOT.SAND]: rgb(sand),
-  [SLOT.BANKMIX]: rgb(colours.stone), [SLOT.BANKWET]: rgb(colours.stone).map((x) => x * 0.62) as RGB,
+  [SLOT.SNOWCAP]: rgb(0xf2f7ff), [SLOT.BANKMIX]: rgb(colours.stone), [SLOT.BANKWET]: rgb(colours.stone).map((x) => x * 0.62) as RGB,
   [SLOT.STONE1]: rgb(colours.stones[0]!), [SLOT.STONE2]: rgb(colours.stones[1]!), [SLOT.STONE3]: rgb(colours.stones[2]!), [SLOT.STONE4]: rgb(colours.stones[3]!), [SLOT.STONE5]: rgb(colours.stones[4]!), [SLOT.MORTAR]: rgb(colours.mortar),
 });
 
@@ -90,7 +90,7 @@ export const palette: Palette = {
   wallFamilies, roofColours,
   // the dark roofs sit close in luma to the dark red walls: a lower bar than the Bay's 0.1
   colourExclusions: [], roofWallLuma: 0.03,
-  paleChance: { tower: 1, tall: 0.2, other: 0.08 },
+  paleChance: { tower: 0, tall: 0.1, other: 0.05 },
   districtWallShare: [0.62, 0.22],
   skyKeys, ground, sea, sand, wet, bed, grades,
   baked: {
