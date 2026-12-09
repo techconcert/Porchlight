@@ -221,6 +221,8 @@ export interface BuildRules {
   spires?: boolean;
   /** Storeys of a generated building from its noise (0..1), radius (0 centre .. 1 edge) and position; absent: the Bay's mix of 1 to 4. Players stack as they like (Hearthmoor: mostly one storey, a few clustered keeps). */
   floorsAt?: (noise: number, radius: number, x: number, y: number) => number;
+  /** Farmsteads (Frostfjord; absent in the Bay): the generator builds each plot as a row of `minRow` to `maxRow` one-storey cells along a street (or one hall if `floorsAt` gives 2 or more storeys) and keeps the ring around it free as yard; no coverage top-up. */
+  steads?: { minRow: number; maxRow: number };
   /** Flat terrace decks (Bay: true). A world with `false` (Hearthmoor, Frostfjord) roofs every lower part beside a taller wall with a low pitched lean-to, and has no courtyard or bell hubs. */
   terraces?: boolean;
   /** The engine tells the kit which wall corners carry another floor above (`BuildingOpts.upper`), so it can roof each tier. */
