@@ -140,14 +140,14 @@ export const ferry: FerryKit = { boat: punt, jetty, note: 'The ferry punt is cal
 const jade = (hex: number): number => { const c = new Color(hex), l = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b, t = 0.8; return new Color(l * 0.9, l * 1.0, l * 0.98).lerp(c.clone(), 1 - t).multiplyScalar(0.98).getHex(); };
 export const seaSkyKeys: SkyKey[] = palette.skyKeys.map((k) => ({ ...k, water: jade(k.water) }));
 const dayKey = palette.skyKeys.reduce((a, k) => (k.sunI > a.sunI ? k : a));
-const JADE_SEA = { shallow: 0x9ab8ae, mid: 0x6c8e90, deep: 0x3c5c64, day: jade(dayKey.water) };
+const JADE_SEA = { shallow: 0xa6b8a8, mid: 0x728f8a, deep: 0x405e5e, day: jade(dayKey.water) };
 
 export const openSea = (bay: OpenSeaKit): OpenSeaKit => ({
   ...bay,
   beacon: { lampY: TOWER_H - 0.3, build: tower, fire: { size: 1.1 } },
   boat,
   cottage: (parts, glass, x, y, z, yaw, w, d, h) => hut(parts, glass, x, y, z, yaw, w, d, h),
-  halo: [0.62, 0.74, 0.68],
+  halo: [0.64, 0.72, 0.66],
   leaves: [0x4a7a4c, 0x5a8a54, 0x3f6b4a],
 });
 export const seaParts = (bay: Theme): Pick<Theme, 'openSea' | 'ferry' | 'surround' | 'piers'> => ({

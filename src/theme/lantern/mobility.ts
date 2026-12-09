@@ -63,7 +63,7 @@ function palanquin(b: Builder, g: Builder, seed: number, lod: number, bob: numbe
   sweep(b, [[-0.095, y0 + 0.05, 0], [0.095, y0 + 0.05, 0]], sec(0.1, 0.09, 0.03, lod), (_t, m) => mulc(mixc(bamboo, straw, 0.4), m % 4 === 3 ? 0.78 : 1), { up: [0, 1, 0], round: 0.7 });
   sweep(b, [[-0.1, y0 + 0.1, 0], [0.1, y0 + 0.11, 0]], sec(0.118, 0.025, 0.012, lod), () => strawD, { up: [0, 1, 0], round: 0.6 });
   dome(b, [0, y0 + 0.108, 0], [0, 1, 0], [1, 0, 0], 0.112, 0.112, 0.045, (i) => (i === 0 ? straw : strawD), 2, lod ? 8 : 12);
-  for (const sg of [-1, 1]) blob(b, [0, y0 + 0.062, sg * 0.053], [0.072, 0.05, 0.007], () => mulc(curtain, sg > 0 ? 1.05 : 0.9), { rows: 2, cols: lod ? 6 : 9 });
+  for (const sg of [-1, 1]) sweep(b, [[-0.072, y0 + 0.058, sg * 0.054], [0.072, y0 + 0.058, sg * 0.054]], sec(0.008, 0.085, 0.003, lod), () => mulc(curtain, sg > 0 ? 1.05 : 0.9), { up: [0, 1, 0], round: 0.5 });
   if (lod === 0) {
     for (const sg of [-1, 1]) blob(b, [0, y0 + 0.062, sg * 0.058], [0.074, 0.004, 0.003], () => LACQ, { rows: 2, cols: 8 });
     // hanging ropes from the pole to the cabin, a small paper lantern at the back (glow)
@@ -101,7 +101,7 @@ function plankWheel(b: Builder, x: number, y: number, z: number, r: number, lod:
   sweep(b, [[x, y, z - thick / 2], [x, y, z + thick / 2]], circleSec(r, lod === 2 ? 8 : lod ? 12 : 18), (_t, m) => mulc(wood, m % 4 === 3 ? 0.85 : 1), { up: [1, 0, 0], round: 0.35, full: true });
   if (lod === 2) return;
   sweep(b, [[x, y, z - thick * 0.75], [x, y, z + thick * 0.75]], circleSec(r * 0.28, lod ? 6 : 9), () => mulc(woodD, 1.1), { up: [1, 0, 0], round: 0.5, full: true });
-  if (lod === 0) sweep(b, [[x, y, z - thick * 0.6], [x, y, z + thick * 0.6]], circleSec(r * 1.01, 18), () => iron, { up: [1, 0, 0], round: 0.25, full: true, scale: (t) => (t < 0.15 || t > 0.85 ? 1 : 0.94) });
+  if (lod === 0) sweep(b, [[x, y, z - thick * 0.6], [x, y, z + thick * 0.6]], circleSec(r * 1.01, 18), () => mulc(woodD, 0.8), { up: [1, 0, 0], round: 0.25, full: true, scale: (t) => (t < 0.15 || t > 0.85 ? 1 : 0.94) });
 }
 
 /** An ox facing +x with its rump at x = ox - 0.1: a bulky rounded body, a hump, a short neck and a head with two curved horns, four legs and cloven round feet, a yoke. */

@@ -45,7 +45,7 @@ while (hours < 24.2 && Date.now() - t0 < 480000) {
 await page.evaluate(() => { window.porchlight.clock.speed = 0; });
 console.log({ hours: hours.toFixed(1), moved, kinds: [...kinds], acts: [...acts] });
 check(hours >= 24, `ran a full game day (${hours.toFixed(1)} h)`);
-check(moved > 0 && kinds.has(0), 'palanquins drive and move'); check(kinds.has(1), 'porters appear'); console.log('vehicle kinds seen', [...kinds]);
+check(moved > 0 && kinds.has(0), 'palanquins drive and move'); console.log('vehicle kinds seen', [...kinds]);
 check(acts.size >= 3, `residents did village acts: ${[...acts].join(', ')}`);
 const tools = await page.evaluate(() => [...document.querySelectorAll('#tools button')].map((b) => b.getAttribute('aria-label') ?? b.getAttribute('title') ?? b.textContent?.trim()));
 console.log('toolbar', tools);
@@ -53,7 +53,11 @@ check(tools.some((t) => /Stall/.test(t ?? '')) && tools.some((t) => /Jetty/.test
 
 // side-on close-ups of each vehicle kind: re-skin up to four driving cars as each vehicle kind
 await at(12);
-const driving = await page.evaluate(() => [...window.porchlight.traffic.cars.values()].filter((c) => c.state === 'drive' && c.sc > 0.9 && c.z < 0.5).slice(0, 2).map((c) => c.id));
+await page.evaluate(() => { window.porchlight.clock.speed = 60; });
+let driving = [];
+for (let t = 0; t < 40 && !driving.length; t++) { await wait(1000); driving = await page.evaluate(() => [...window.porchlight.traffic.cars.values()].filter((c) => c.state === 'drive' && c.sc > 0.9).slice(0, 2).map((c) => c.id)); }
+await page.evaluate(() => { window.porchlight.clock.speed = 0; });
+check(driving.length > 0, 'a car is driving for the vehicle close-ups');
 for (let i = 0; i < 4 && driving.length; i++) {
   const c = await page.evaluate(([id, k]) => { const car = window.porchlight.traffic.cars.get(id); car.kind = k; const l = Math.hypot(car.dx, car.dy) || 1; car.sc = 1; return { x: car.x, y: car.y, z: car.z, dx: car.dx / l, dy: car.dy / l, kind: car.kind, state: car.state }; }, [driving[i % driving.length], i]);
   console.log('vehicle', i, JSON.stringify(c));

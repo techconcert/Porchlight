@@ -14,4 +14,4 @@ export function building(c: States, variant: number, o: BuildingOpts = {}): Temp
 }
 
 /** Ground cell of an unpaved stone-flag lane: soft verge edges, no paint, no kerbs (the Bay's ground template with `unpaved`). */
-export const ground = (states: States, lines = 0, apron = 0, pier?: PierOpts, head = 0, fall = 0): Template => groundTemplate(states, lines, apron, pier, head, fall, { unpaved: true });
+export const ground = (states: States, lines = 0, apron = 0, pier?: PierOpts, head = 0, fall = 0): Template => groundTemplate(states, lines, apron, pier, head, fall, { unpaved: true, flags: true });

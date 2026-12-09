@@ -26,11 +26,11 @@ export const wallFamilies: readonly WallFamily[] = [
   { name: 'Lacquer red', tones: [0x8c3a2c, 0x7e3226, 0x9a4636], weight: 4 },
 ];
 export const roofColours: readonly RoofColour[] = [
-  { name: 'Black tile', rgb: 0x2f3337, weight: 36 },
+  { name: 'Black tile', rgb: 0x383d42, weight: 36 },
   { name: 'Grey tile', rgb: 0x5c6266, weight: 24 },
   { name: 'Blue-grey tile', rgb: 0x46535c, weight: 12 },
-  { name: 'Golden thatch', rgb: 0xc9a86a, weight: 14 },
-  { name: 'Weathered thatch', rgb: 0xa98d58, weight: 8 },
+  { name: 'Golden thatch', rgb: 0xb89e66, weight: 14 },
+  { name: 'Weathered thatch', rgb: 0x9a8454, weight: 8 },
   { name: 'Cedar shingle', rgb: 0x8a6d4a, weight: 6 },
 ];
 const colourExclusions: readonly (readonly [string, string])[] = [['Black tile', 'Dark cedar'], ['Cedar shingle', 'Weathered timber'], ['Grey tile', 'Grey plaster'], ['Blue-grey tile', 'Dark cedar']];
@@ -47,7 +47,7 @@ const colours = {
   timber: LV.timber, beam: 0x4a3322, plank: 0xb09870, stone: 0x9a9d92, mortar: 0x6e7068, stones,
   iron: 0x3a3a3e, rib: 0x8a6d4a, trim: 0x5a4330, glass: 0x2a241e, door: 0x6b4a2e, garage: 0x7a6040, shutter: 0x5a4330, chimney: 0x5c6266,
   leaf: 0x5a8a54, awning: LV.red, bay: 0xa8a49a, lamp: LV.lantern, pool: LV.lantern,
-  coats, pants, cars, tail: 0xffa060, road: 0xa9a9a0, sidewalk: 0x7c9262, curb: 0x6f8458, line: 0x8e8f86,
+  coats, pants, cars, tail: 0xffa060, road: 0x93948b, sidewalk: 0x7c9262, curb: 0x6f8458, line: 0x8e8f86,
   sun: 0xffe2bc, skyLight: 0xf4dcc6, groundLight: 0xb8a890, ui: 0x5a4330, uiBg: 0xf8f1e2,
 };
 
@@ -70,7 +70,7 @@ const skyKeys: SkyKey[] = [
 
 const ground = { grass: 0x6f9a52, warm: 0x86a656, cool: 0x5c8a4c, gridLine: 0x517e3f };
 /** Grey-jade sea (never tropical turquoise) and a pale grey-sand shore. */
-const sea = { shallow: 0x9ab8ae, mid: 0x6c8e90, deep: 0x3c5c64, day: 0x6b8f94 };
+const sea = { shallow: 0xa6b8a8, mid: 0x728f8a, deep: 0x405e5e, day: 0x6b8f94 };
 const sand = 0xcbc3a8, wet = 0xa09882;
 const lift = 1.1;
 const baked: Baked = {
