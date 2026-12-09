@@ -9,11 +9,11 @@ Branch r11-oasis (worktree /home/user/wt-oasis). Registry entry `oasis` is playa
 - No chimneys (`chimney: 0`), no glass (rustic walls: dark openings with shutters), no kerbs, paint or crossings (`lane.unpaved`).
 
 ## Shared files touched (all gated, additive)
-src/theme/kits.ts (`SurroundKit.dunes`), src/render/surround.ts (dune mesh behind `dunes`), src/theme/bay/kit/extras.ts and terrace.ts (`mud`), src/theme/registry.ts and registry.test.ts.
+src/theme/kits.ts (`SurroundKit.dunes`), src/theme/types.ts (`Palette.contactInk`, optional), src/render/town.ts (contact-shadow ink reads it; default is the Bay's green, unchanged), src/render/surround.ts (dune mesh behind `dunes`), src/theme/bay/kit/extras.ts and terrace.ts (`mud`), src/theme/registry.ts and registry.test.ts.
 
 ## Known gaps (phase 2 and 3)
 - Buildings are the Bay cottage kit in mud (no corner towers, covered lanes, palm-trunk beams, carved screens, agadir): #155. Wall bands and corner posts are a pale earth, still a visible frame.
 - Gardens, foggara shaft lines, seguia gates, shaduf wells and three-layer gardens (#156). The River tool draws the Bay's blue river water (not an earth channel yet).
 - Camel string is two animals (vehicle API has one position). Acts are spot acts like the Bay's; real job sites come with #176.
-- A faint green tint appears at wall bases on the ground (engine meadow AO).
+- Nap act did not show in the 24 h e2e run (its window is 12 to 15, terrace or garden spots only); the other five acts did.
 - Palm placement "only near water" is not enforced by the generator yet; palms follow the Bay's tree placement.
