@@ -1,4 +1,5 @@
 // The idea card (#77): one at a time, at most three a session, skippable, and off for good with one tap.
+import { slot } from '../saves';
 import { theme } from '../theme';
 import type { Idea } from '../theme/keeps';
 import { IDEAS, pickIdeas, type Now } from '../town/ideas';
@@ -6,7 +7,6 @@ import { tally } from '../town/tally';
 import type { World } from '../world';
 import { addCss, button, el, uiVars } from './sheet';
 
-const KEY = 'porchlight.ideas';
 /** Seconds of play before the first idea, between ideas, and that "done" stays; how near the camera target must be to a pier. */
 const FIRST = 40, GAP = 90, DONE = 4, PIER_NEAR = 6;
 
@@ -25,7 +25,7 @@ export function createIdeas({ world, below, target, hour, following, photo }: Op
   addCss(css);
   const t = () => theme().keeps.ideas;
   let off = false;
-  try { off = localStorage.getItem(KEY) === 'off'; } catch { /* (storage blocked) */ }
+  try { off = localStorage.getItem(slot('ideas')) === 'off'; } catch { /* (storage blocked) */ }
   const queue = pickIdeas(Math.random);
   let current: { id: Idea; then: Now; done: number } | null = null, wait = FIRST, tick = 0;
 
@@ -34,7 +34,7 @@ export function createIdeas({ world, below, target, hour, following, photo }: Op
   const close = () => { current = null; wait = GAP; card.hidden = true; };
   const setOff = (v: boolean) => {
     off = v;
-    try { if (v) localStorage.setItem(KEY, 'off'); else localStorage.removeItem(KEY); } catch { /* (storage blocked) */ }
+    try { if (v) localStorage.setItem(slot('ideas'), 'off'); else localStorage.removeItem(slot('ideas')); } catch { /* (storage blocked) */ }
     if (v) close();
   };
   row.append(button(t().skip, close), button(t().never, () => setOff(true)));

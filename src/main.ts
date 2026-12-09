@@ -31,6 +31,7 @@ import * as config from './config';
 import { FLOOR_HEIGHT, GRID_RADIUS, GRID_SEED, LATTICE_EDGE, RELAX_ITERATIONS, START_HOUR } from './config';
 import { theme } from './theme';
 import { bootWorld } from './theme/boot';
+import { migrateLegacy } from './saves';
 import { activeWorld } from './theme/registry';
 import { createSoundscape } from './audio/soundscape';
 // R7 #85 weather
@@ -57,6 +58,7 @@ import { closeSheet } from './ui/sheet';
 
 // The theme is fixed at boot (src/theme/boot.ts): the world's loader is awaited and setTheme called here, before anything reads theme().
 await bootWorld();
+migrateLegacy(); // (R9-TS-13) the Release 8 save, book, finds and ideas move into the Bay's slot
 document.title = activeWorld().name;
 
 const firstGrid = buildGrid({ radius: GRID_RADIUS, seed: GRID_SEED, edge: LATTICE_EDGE, relaxIterations: RELAX_ITERATIONS });

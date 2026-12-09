@@ -33,10 +33,25 @@ export async function bootWorld(): Promise<WorldId> {
   return id;
 }
 
-/** Choose another world: store the id (saved choice and `?world=` in the address) and reload. */
-export function switchWorld(id: WorldId): void {
+/** Choose another world: store the id (saved choice and `?world=` in the address) and reload; `hash` (`#i=<code>`) is kept in the address so the new page opens that island. */
+export function switchWorld(id: WorldId, hash = ''): void {
   try { localStorage.setItem(KEY, id); } catch { /* (private mode: the URL still carries it) */ }
   const u = new URL(location.href);
   u.searchParams.set('world', id);
+  u.hash = hash;
   location.assign(u.toString());
+}
+
+/**
+ * The world detail sheet of the picker (R9 phase C), called for a world the player cannot enter yet (coming soon or locked), e.g. from an island code of that world.
+ * TODO(R9-WP-02): the picker assigns `worldDetail.show`; until then it does nothing.
+ */
+export const worldDetail: { show: (id: WorldId) => void } = { show: () => {} };
+
+/** What an island code for world `id` does when the active world is another one: `switch` (reload into the world with the code in the address) or `detail` (the world is not playable, or this page is already on `?world=id` and fell back). */
+export const routeCode = (id: WorldId, search: string = location.search): 'switch' | 'detail' => (worldAccess(id) === 'playable' && new URLSearchParams(search).get('world') !== id ? 'switch' : 'detail');
+
+/** Open a code of another world (R9-TS-13): reload into the world, or show its detail sheet. */
+export function openCodeInWorld(id: WorldId, code: string): void {
+  if (routeCode(id) === 'switch') switchWorld(id, `#i=${code}`); else worldDetail.show(id);
 }
