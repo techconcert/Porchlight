@@ -91,7 +91,7 @@ describe.each([['hearthmoor', hearthmoorTheme], ['frostfjord', frostfjordTheme]]
     for (const k of theme().sites!.kinds) {
       for (const season of ['spring', 'summer', 'autumn', 'winter'] as const) for (let variant = 0; variant < (k.variants ?? 1); variant++) {
         const tris = ([0, 1, 2] as const).map((lod) => { const b = new Builder(); k.build(b, { lod, season, variant }); return b.triangles; });
-        expect(tris[2]).toBeLessThan(400);
+        expect(tris[2]).toBeLessThan(500);
         expect(tris[1]).toBeLessThanOrEqual(tris[0]!);
         expect(tris[0]).toBeLessThan(8000);
       }

@@ -17,15 +17,16 @@ const slab = (b: Builder, x0: number, x1: number, z: number, w: number, y: numbe
 function field(b: Builder, { lod, season }: SiteBuild): void {
   const L = 3.1, W = 1.5, R = 8, step = W / R;
   slab(b, -L / 2 - 0.06, L / 2 + 0.06, 0, W + 0.18, 0.012, 0.03, season === 'winter' ? mixc(grass, snow, 0.55) : grass);
+  slab(b, -L / 2, L / 2, 0, W, 0.025, 0.03, season === 'winter' ? mixc(col(0x4a3828), snow, 0.5) : col(0x4a3828)); // the furrows between the ridges
   if (lod === 2) { slab(b, -L / 2, L / 2, 0, W, 0.04, 0.03, season === 'summer' ? gold : season === 'spring' ? ridgeC : season === 'autumn' ? stubble : mixc(ridgeC, snow, 0.6)); return; }
   for (let i = 0; i < R; i++) {
     const z = -W / 2 + (i + 0.5) * step, w = step * 0.9, k = 0.9 + 0.2 * rnd(i, 4);
-    let c = ridgeC, h = 0.07;
-    if (season === 'summer') { c = mixc(green, gold, 0.55 + 0.4 * rnd(i, 2)); h = 0.2; }
-    else if (season === 'autumn') { c = stubble; h = 0.07; }
+    let c = ridgeC, h = 0.06;
+    if (season === 'summer') { c = mixc(green, gold, 0.55 + 0.4 * rnd(i, 2)); h = 0.12; }
+    else if (season === 'autumn') { c = stubble; h = 0.05; }
     else if (season === 'winter') c = mixc(ridgeC, snow, 0.65);
     beam(b, [-L / 2, h / 2 + 0.02, z], [L / 2, h / 2 + 0.02, z], w, h, w * 0.4, (t, m) => mulc(mixc(c, grassD, m % 4 === 3 ? 0.15 : 0), k * (0.94 + 0.12 * rnd(Math.round(t * 20), i))), { up: [0, 1, 0] });
-    if (lod === 0 && season === 'summer') for (let x = -L / 2 + 0.12; x < L / 2 - 0.05; x += 0.2) blob(b, [x + 0.05 * rnd(i, Math.round(x * 10)), 0.2, z], [0.05, 0.075, 0.035], () => mulc(gold, 0.9 + 0.2 * rnd(i, Math.round(x * 7))), { rows: 2, cols: 5 });
+    if (lod === 0 && season === 'summer') for (let x = -L / 2 + 0.12; x < L / 2 - 0.05; x += 0.2) blob(b, [x + 0.05 * rnd(i, Math.round(x * 10)), 0.15, z], [0.055, 0.05, 0.04], () => mulc(gold, 0.9 + 0.2 * rnd(i, Math.round(x * 7))), { rows: 2, cols: 5 });
     if (lod === 0 && season === 'spring' && i % 2 === 0) for (let x = -L / 2 + 0.2; x < L / 2 - 0.1; x += 0.3) blob(b, [x, 0.095, z], [0.025, 0.03, 0.02], () => green, { rows: 2, cols: 5 });
   }
   if (season === 'autumn') for (let k = 0; k < (lod ? 3 : 6); k++) { // stooks: sheaves stood in a row to dry
@@ -38,7 +39,7 @@ function field(b: Builder, { lod, season }: SiteBuild): void {
 
 /** The village well: a dry-stone ring, two oak posts with a windlass and a rope and bucket, a little thatched cap, a stone trough and a cobbled apron. */
 function well(b: Builder, { lod }: SiteBuild): void {
-  blob(b, [0, 0.01, 0], [0.62, 0.025, 0.62], () => mulc(stoneB, 0.9), { rows: 2, cols: lod ? 8 : 14 });
+  blob(b, [0, 0.01, 0], [0.62, 0.025, 0.62], () => mulc(stoneB, 0.9), { rows: 2, cols: lod ? 10 : 24 });
   const seg = lod ? 12 : 20, ring: V[] = Array.from({ length: seg + 1 }, (_, i) => { const a = (i / seg) * Math.PI * 2; return [Math.cos(a) * 0.26, 0.1, Math.sin(a) * 0.26] as V; });
   sweep(b, ring, roundRect(0.12, 0.2, 0.04), (t, m) => mulc([stoneA, stoneB, stoneC][Math.floor(t * 9) % 3]!, 0.9 + 0.2 * rnd(Math.floor(t * 18), m)), { up: [0, 1, 0], round: 0.5 });
   blob(b, [0, 0.17, 0], [0.19, 0.012, 0.19], () => water, { rows: 2, cols: 10 });
@@ -50,9 +51,9 @@ function well(b: Builder, { lod }: SiteBuild): void {
   blob(b, [0, 0.19, 0], [0.035, 0.03, 0.035], () => oak, { rows: 3, cols: 7 });
   for (const sg of [-1, 1]) beam(b, [0, 0.6, 0], [0, 0.46, sg * 0.2], 0.78, 0.045, 0.018, (t) => mulc(thatch, 0.85 + 0.2 * t), { up: [0, 0, 1] }); // the cap
   beam(b, [-0.4, 0.6, 0], [0.4, 0.6, 0], 0.05, 0.05, 0.02, () => mulc(thatch, 0.75), { up: [0, 1, 0] });
-  slab(b, -0.3, 0.3, 0.52, 0.15, 0.06, 0.12, stoneC); // trough
-  blob(b, [0, 0.1, 0.52], [0.26, 0.01, 0.055], () => water, { rows: 2, cols: 8 });
-  if (!lod) for (let k = 0; k < 7; k++) rock(b, Math.cos(k * 0.9) * 0.5, 0.03, Math.sin(k * 0.9) * 0.5 + 0.1, 0.05, k + 5);
+  slab(b, -0.78, -0.38, 0.3, 0.14, 0.06, 0.12, stoneC); // trough
+  blob(b, [-0.58, 0.1, 0.3], [0.17, 0.01, 0.045], () => water, { rows: 2, cols: 8 });
+  if (!lod) for (let k = 0; k < 7; k++) rock(b, Math.cos(k * 0.9) * 0.5, 0.03, Math.sin(k * 0.9) * 0.5 + 0.05, 0.05, k + 5);
 }
 
 /** The communal bake oven: a clay dome on a stone base with an arched mouth, under a thatched lean-to on four posts, with a woodstack alongside. */
@@ -64,19 +65,19 @@ function oven(b: Builder, { lod }: SiteBuild): void {
   blob(b, [0, 0.26, 0.255], [0.125, 0.105, 0.04], () => mulc(stoneA, 0.95), { rows: 3, cols: 8 });
   blob(b, [-0.12, 0.56, -0.08], [0.05, 0.06, 0.05], () => mulc(clay, 0.85), { rows: 3, cols: 7 }); // the smoke hole
   if (lod === 2) return;
-  for (const [x, z] of [[-0.62, -0.42], [0.62, -0.42], [-0.62, 0.5], [0.62, 0.5]] as const) post(b, x, z, 0, 0.7, 0.028);
-  for (const sg of [-1, 1]) beam(b, [0, 0.9, -0.05], [0, 0.66, sg * 0.55], 1.5, 0.05, 0.02, (t) => mulc(thatch, 0.85 + 0.2 * t + 0.05 * sg), { up: [0, 0, 1] });
-  beam(b, [-0.72, 0.9, -0.05], [0.72, 0.9, -0.05], 0.06, 0.06, 0.024, () => mulc(thatch, 0.72), { up: [0, 1, 0] });
-  for (let r = 0; r < 3; r++) for (let k = 0; k < 4 - r; k++) { // woodstack
-    const x = 0.72 + 0.13 + (k + r * 0.5) * 0.085, y = 0.05 + r * 0.075;
-    beam(b, [x, y, -0.2], [x, y, 0.12], 0.07, 0.07, 0.03, () => mulc(oak, 0.85 + 0.2 * rnd(r, k)), { up: [1, 0, 0] });
+  for (const [x, z] of [[-0.5, -0.4], [0.5, -0.4], [-0.5, 0.42], [0.5, 0.42]] as const) post(b, x, z, 0, 0.92, 0.028);
+  for (const sg of [-1, 1]) beam(b, [0, 1.12, -0.0], [0, 0.9, sg * 0.5], 1.25, 0.05, 0.02, (t) => mulc(thatch, 0.85 + 0.2 * t + 0.05 * sg), { up: [0, 0, 1] });
+  beam(b, [-0.62, 1.12, 0], [0.62, 1.12, 0], 0.06, 0.06, 0.024, () => mulc(thatch, 0.72), { up: [0, 1, 0] });
+  for (let r = 0; r < 4; r++) for (let k = 0; k < 5 - r; k++) { // woodstack
+    const x = 0.66 + 0.1 + (k + r * 0.5) * 0.065, y = 0.04 + r * 0.058;
+    beam(b, [x, y, -0.2], [x, y, 0.12], 0.055, 0.055, 0.024, () => mulc(oak, 0.85 + 0.2 * rnd(r, k)), { up: [1, 0, 0] });
   }
 }
 
 /** A wattle-hurdle fold: a ring of woven hurdles on stakes with a gap for the gate, straw underfoot and the flock inside (variant 0 sheep, 1 pigs). */
 function fold(b: Builder, { lod, variant }: SiteBuild): void {
   const Rr = 0.62, n = 10;
-  blob(b, [0, 0.012, 0], [Rr + 0.08, 0.03, Rr + 0.08], () => mulc(straw, 0.8), { rows: 2, cols: lod ? 8 : 14 });
+  blob(b, [0, 0.012, 0], [Rr + 0.08, 0.03, Rr + 0.08], () => mulc(straw, 0.8), { rows: 2, cols: lod ? 10 : 24 });
   for (let i = 0; i < n; i++) {
     const a0 = Math.PI / 2 + ((i + 0.25) / n) * Math.PI * 2, a1 = Math.PI / 2 + ((i + 0.85) / n) * Math.PI * 2;
     if (i === 0) continue; // the gate gap faces the front (+z)

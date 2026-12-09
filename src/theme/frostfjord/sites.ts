@@ -3,12 +3,12 @@
 import { Builder, V, col, mulc, mixc, rnd, circleSec, roundRect, sweep, blob, beam } from '../geo';
 import type { SiteAct, SiteKind, SiteBuild, WorkSiteKit } from '../sites';
 
-const wood = col(0x8a6a48), woodD = col(0x4d3b2c), grey = col(0x8e8b81), fresh = col(0xc9a27a), cod = col(0xd8c9a8), codD = col(0x9a8a6a), rope = col(0xb8a070), hay = col(0xc9a65e), hayD = col(0xa88a48), turf = col(0x56743a), snow = col(0xf0f4f8), gravel = col(0x8c8678), steel = col(0xaeb8c0), logEnd = col(0xe0c08a), bark = col(0x6a4a30);
+const wood = col(0x8a6a48), woodD = col(0x4d3b2c), grey = col(0x8e8b81), fresh = col(0xc9a27a), cod = col(0xd8c9a8), codD = col(0x9a8a6a), rope = col(0xb8a070), hay = col(0xc9a65e), hayD = col(0xa88a48), turf = col(0x56743a), gravel = col(0x8c8678), steel = col(0xaeb8c0), logEnd = col(0xe0c08a), bark = col(0x6a4a30);
 const WORK: readonly (readonly [number, number])[] = [[9, 15.5]];
-const ground = (season: SiteBuild['season'], base: ReturnType<typeof col>) => (season === 'winter' ? mixc(base, snow, 0.7) : base);
+const ground = (season: SiteBuild['season'], base: ReturnType<typeof col>) => (season === 'winter' ? mixc(base, col(0xd6dfd8), 0.9) : base);
 const post = (b: Builder, x: number, z: number, y0: number, y1: number, r: number, c = wood) => sweep(b, [[x, y0, z], [x, y1, z]], circleSec(r, 6), (t) => mulc(c, 0.85 + 0.25 * t), { up: [1, 0, 0], round: 0.6 });
 const pole = (b: Builder, a: V, c: V, r: number, col2 = wood) => sweep(b, [a, c], circleSec(r, 6), (t) => mulc(col2, 0.88 + 0.2 * t), { up: [0, 1, 0], round: 0.6 });
-const patch = (b: Builder, rx: number, rz: number, c: ReturnType<typeof col>, lod: number) => blob(b, [0, 0.012, 0], [rx, 0.03, rz], (i) => mulc(c, 0.92 + 0.04 * i), { rows: 2, cols: lod ? 8 : 14 });
+const patch = (b: Builder, rx: number, rz: number, c: ReturnType<typeof col>, lod: number) => blob(b, [0, 0.012, 0], [rx, 0.03, rz], (i) => mulc(c, 0.92 + 0.04 * i), { rows: 2, cols: lod ? 10 : 28 });
 
 /** A stockfish rack (hjell): A-frames of poles carrying long rails, cod hung in pairs over them by the tails in winter and spring, bare in summer and autumn. */
 function rack(b: Builder, { lod, season }: SiteBuild): void {
@@ -44,12 +44,11 @@ function woodpile(b: Builder, { lod, season }: SiteBuild): void {
   if (lod < 2) {
     for (const x of [-0.95, 0.05]) post(b, x, -0.36, 0, 0.5, 0.02, woodD);
     for (const x of [-0.95, 0.05]) post(b, x, 0.16, 0, 0.36, 0.02, woodD);
-    beam(b, [-0.5, 0.52, -0.38], [-0.5, 0.38, 0.2], 1.15, 0.05, 0.02, (t) => mulc(turf, 0.85 + 0.2 * t), { up: [0, 0, 1] });
+    beam(b, [-0.5, 0.52, -0.38], [-0.5, 0.38, 0.2], 1.15, 0.05, 0.02, (t) => mulc(ground(season, turf), 0.85 + 0.2 * t), { up: [0, 0, 1] });
   }
   const bx = 0.5, bz = 0.42; // the chopping block
   sweep(b, [[bx, 0, bz], [bx, 0.13, bz]], circleSec(0.075, lod ? 6 : 9), (t) => mulc(bark, 0.9 + 0.2 * t), { up: [1, 0, 0], round: 0.5, full: true });
   blob(b, [bx, 0.13, bz], [0.072, 0.01, 0.072], () => logEnd, { rows: 2, cols: lod ? 6 : 9 });
-  if (lod === 2) return;
   beam(b, [bx + 0.03, 0.2, bz], [bx + 0.06, 0.1, bz], 0.012, 0.012, 0.005, () => wood); // axe stuck in the block
   blob(b, [bx + 0.03, 0.2, bz], [0.03, 0.022, 0.006], () => steel, { rows: 2, cols: 6 });
   if (!lod) for (let k = 0; k < 9; k++) blob(b, [bx + Math.cos(k * 2.3) * (0.14 + 0.05 * rnd(k, 1)), 0.015, bz + Math.sin(k * 2.3) * (0.14 + 0.05 * rnd(k, 2))], [0.03, 0.008, 0.012], () => logEnd, { rows: 2, cols: 5, rot: k });
@@ -62,7 +61,7 @@ function meadow(b: Builder, { lod, season }: SiteBuild): void {
   patch(b, L / 2 + 0.1, W / 2 + 0.1, ground(season, gr), lod);
   if (lod === 2) return;
   const loaded = season === 'summer' || season === 'autumn', mowed = season === 'autumn';
-  if (season === 'summer' && !lod) for (let i = 0; i < 6; i++) beam(b, [-L / 2 + 0.1, 0.045, -0.5 + i * 0.2], [L / 2 - 0.1, 0.045, -0.5 + i * 0.2], 0.1, 0.07, 0.03, (t) => mulc(mixc(hay, turf, 0.2 + 0.3 * rnd(i, Math.round(t * 9))), 0.95), { up: [0, 1, 0] }); // swaths on the lower half
+  if (season === 'summer' && !lod) for (let i = 0; i < 6; i++) beam(b, [-L / 2 + 0.1, 0.045, -0.5 + i * 0.2], [L / 2 - 0.1, 0.045, -0.5 + i * 0.2], 0.07, 0.05, 0.02, (t) => mulc(mixc(hay, turf, 0.2 + 0.3 * rnd(i, Math.round(t * 9))), 0.95), { up: [0, 1, 0] }); // swaths on the lower half
   for (let r = 0; r < 2; r++) { // two hesje rows: posts with wires, hay hung on the wires
     const zz = r ? 0.55 : -0.45;
     for (let k = 0; k < 4; k++) post(b, -1.2 + k * 0.8, zz, 0, 0.62, 0.018, grey);

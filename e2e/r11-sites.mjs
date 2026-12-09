@@ -63,7 +63,7 @@ for (const world of worlds) {
       const fx = Math.sin(s.a), fz = Math.cos(s.a);
       await view([s.x + fx * 1.6, s.z + 3.6, -s.y + fz * 1.6], [s.x, s.z + 0.05, -s.y]);
       await wait(1100); await shot(`kind${s.kind}-${season}-high`);
-      await view([s.x + fx * 2.2 + Math.cos(s.a) * 1.4, s.z + 1.3, -s.y + fz * 2.2 - Math.sin(s.a) * 1.4], [s.x, s.z + 0.15, -s.y]);
+      await view([s.x + fx * 1.5 + Math.cos(s.a) * 1.3, s.z + 1.7, -s.y + fz * 1.5 - Math.sin(s.a) * 1.3], [s.x, s.z + 0.1, -s.y]);
       await wait(900); await shot(`kind${s.kind}-${season}`);
     }
   }
