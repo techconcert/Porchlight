@@ -66,8 +66,9 @@ await load('?world=proof&worlds=all');
 check((await themeId()) === 'proof', '?world=proof&worlds=all boots the proof world');
 const proofStart = await page.evaluate(() => { const { grid, occ } = window.porchlight; let h = 0; for (let v = 0; v < grid.vertexCount; v++) if (occ.floors(v) > 0) h++; return h; });
 check(proofStart === 0 && bayHouses > 0, `proof starts with its own empty town (bay had ${bayHouses} buildings)`);
-await load('?world=proof'); // no worlds=all: not playable, falls back to the Bay
-check((await themeId()) === 'bay', '?world=proof alone falls back to the Bay');
+await page.goto(base + '?world=proof'); // no worlds=all: not playable, falls back to the picker (R9-TS-02)
+await page.waitForSelector('#worlds', { timeout: 15000 });
+check(await page.evaluate(() => !window.porchlight && !!document.querySelector('#worlds')), '?world=proof alone shows the world picker (no game boots)');
 await load('?world=bay');
 const bayAgain = await page.evaluate(() => { const { grid, occ } = window.porchlight; let h = 0; for (let v = 0; v < grid.vertexCount; v++) if (occ.floors(v) > 0) h++; return h; });
 check(bayAgain === bayHouses, 'the Bay town is restored from its own slot');
