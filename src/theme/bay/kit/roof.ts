@@ -136,6 +136,8 @@ export function roofSurface(c: States, k: number, gable: number, terr = 0, rise:
   // A wide hall (or lean-to) vertex stands at half the ridge height: the ridge at the partner border is the sum of the two halves, and so is the cell centre next to it.
   const rs = wS ? ra + rise[k1]! : lS ? 2 * ra : gA ? ra : (ra + rise[k1]!) / 2, rt = wT ? ra + rise[k3]! : lT ? 2 * ra : gB ? ra : (ra + rise[k3]!) / 2;
   const rc = wS ? ra + rise[k1]! : wT ? ra + rise[k3]! : crown * (ra + rise[k1]! + rise[k2]! + rise[k3]!) / 4;
+  const vkLean = !!extras().viking && lS !== lT;
+  const leanEnd = (x: number) => { const u = clamp((x - 0.35) / 0.65); return 1 - u * u * (3 - 2 * u); };
   const h = (s: number, t: number) => {
     // A hip is a straight-edged pyramid (planar faces, straight hips); everything else a bilinear patch through the corner heights.
     let z: number;
@@ -145,6 +147,8 @@ export function roofSurface(c: States, k: number, gable: number, terr = 0, rise:
     } else if (pf && eaveS !== eaveT) z = eaveT ? RM * G(t) * ((1 - s) * ra + s * fB * rs) : RM * G(s) * ((1 - t) * ra + t * fD * rt);
     else if (pf && !eaveS && !eaveT && fC === 0) z = RM * ((1 - s) * (1 - t) * ra + s * (1 - t) * fB * rs * (nA ? 1 : WG(t)) + (1 - s) * t * fD * rt * (nB ? 1 : WG(s))); // shares its profile with the corner next door (roofgap.test.ts)
     else if (bell) z = RM * ((1 - s) * (1 - t) * ra * (1 - BELL) + s * (1 - t) * fB * rs + s * t * fC * rc + (1 - s) * t * fD * rt + ra * BELL * (1 - s * s) * (1 - t * t)); // dome: the apex stays at ra, rounded; zero extra on the two borders shared with the arms
+    else if (vkLean && lS && eaveT) z = RM * ((1 - s) * (1 - t) * ra + s * rs * leanEnd(t)); // Viking lean-to: one clean pitched plane up to the wall, level along it, hipped down at the open end (no peak at the wall midpoint)
+    else if (vkLean && lT && eaveS) z = RM * ((1 - s) * (1 - t) * ra + t * rt * leanEnd(s));
     else z = RM * ((1 - s) * (1 - t) * ra + s * (1 - t) * fB * rs + s * t * fC * rc + (1 - s) * t * fD * rt);
     // Half-hip: the gable wall stops at HIP_CUT of the ridge and a small hip slopes back from it.
     if (halfS && eaveT) z = smin(z, RM * ra * (HIP_CUT + (1 - HIP_CUT) * ((1 - s) / HIP_LEN)), 0.02);
@@ -467,6 +471,13 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
       const N = 10, line = Array.from({ length: N + 1 }, (_, i) => on(i / N, 0)), tone = sty === 1 ? 1.1 : 1.0;
       roll(K, line, acrossDir, thatch ? THATCH_CAP : sty === 2 ? 0.062 : 0.046, Math.PI / 2, -0.15, capSlot, (i, phi) => tone * (0.86 + 0.3 * rnd(idBase, i >> 1)) * (0.8 + 0.4 * Math.max(0, Math.sin(phi))), thatch);
     }
+  }
+
+  // Viking lean-to: a dark flashing board where the pitched plane meets the taller wall (this quadrant's half of the run; the neighbour adds the rest).
+  if (S.lean && extras().viking && !o.lod && S.upS !== S.upT) {
+    const alongS = S.upS, N = 10, line = Array.from({ length: N + 1 }, (_, i) => (alongS ? S.p3(1, i / N) : S.p3(i / N, 1)));
+    const back: V3 = alongS ? [-Math.sign(mid(k)[0] - P[k]![0]), -Math.sign(mid(k)[1] - P[k]![1]), 0] : [-Math.sign(mid((k + 3) % 4)[0] - P[k]![0]), -Math.sign(mid((k + 3) % 4)[1] - P[k]![1]), 0];
+    roll(K, line, back, 0.034, Math.PI / 2, -0.15, SLOT.TIMBER, (_i, phi) => 0.7 + 0.3 * Math.max(0, Math.sin(phi)), false);
   }
 
   // Hip caps: a rounded roll down the hip, tapering to a soft end at the eave corner (terracotta on slate, a thick roll on shake).

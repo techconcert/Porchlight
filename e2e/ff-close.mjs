@@ -30,6 +30,7 @@ await page.evaluate(() => window.porchlight.town.flush());
 const cam = async (p, d, h, az, lh, name) => { await view([p.x + Math.sin(az) * d, p.y + h, p.z + Math.cos(az) * d], [p.x, p.y + lh, p.z]); await wait(1200); await page.evaluate(() => window.porchlight.town.flush()); await wait(700); await page.screenshot({ path: `${OUT}${name}.png` }); console.log('shot', name); };
 await at(12);
 for (const [i, az] of [0.4, 1.9, 3.4, 5.0].entries()) await cam(S.hall, 6, 3.5, az, 0.8, `hall-${i}`);
+if (process.env.JOIN) for (const [i, az] of [1.5, 1.9, 2.3].entries()) await cam(S.hall, 3.2, 1.6, az, 0.6, `join-${i}`);
 for (const [i, az] of [0.4, 2.4].entries()) await cam(S.two, 4, 2.2, az, 0.5, `two-${i}`);
 console.log('errors', errors);
 await f.close();
