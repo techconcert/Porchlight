@@ -57,3 +57,14 @@ Done 2026-12-09 on branch r10-hearthmoor. Shots: /mnt/project-files/r10/hm-fix/ 
 | #151 mill | not done | |
 
 Shared files touched (gated; Bay parity 30 of 30 byte-identical): bay/kit/roof.ts (thatch only, `extras().rustic`), bay/kit/terrace.ts (`crenel` only), bay/kit/walls.ts (rustic only), bay/kit/build.ts (`unpaved` only), bay/kit/extras.ts, render/figures.ts (`softSwing`), town/generate.ts (`floorsAt`), theme/kits.ts, e2e scripts (OUT env).
+
+# R10 Hearthmoor, village pass (separate cottages, mills, cobbled junctions)
+
+Done 2026-12-09 on branch r10-hearthmoor. Shots: /mnt/project-files/r10/hm-final/ (`OUT=... node e2e/r10-review.mjs hearthmoor 5181 7`, plus hm-mill*, hm-junc*).
+
+- Plots: `BuildRules.plots { max: 2, rare: 0.3 }` (Hearthmoor only). `generate.ts` `fits` refuses a generated house whose connected cluster (cells that share a quad) would exceed `max` cells (one more with chance `rare`), so houses are 1 to 3 cells with a free cell between them; keep cells (floorsAt >= 3) are exempt. Top-up builds only spots that still fit, and spur roads are not laid in the gaps when plots are on. Gardens, hurdles, woodpiles and haystacks come from the existing home-garden props. Player-built cottages still merge. Bay unchanged (rule absent).
+- #151 mill: `Theme.village` (`VillageKit`, hearthmoor/village.ts) and `render/village.ts` (`millSites`, `createVillageView`, wired in main.ts). Up to 3 per island, 9 apart: a one-storey house with a river cell beside it (not a bridge). Oak undershot wheel (two rims, spokes, 14 paddles, hub, axle), bearing posts and a plank, scaled 1.45, turning slowly with wall time, two detail levels, nothing beyond 50 units; instanced, 4 draw calls. The mill house is the ordinary thatched cottage.
+- Cobbled junctions: every lane vertex with 3+ land road arms gets a patch (radius 1.0) of irregular fan-stones in a jittered lattice on a dark bed, one small mesh per junction, shown within 40 units of the camera.
+- D19: sea tint pulled further to grey-green (`greyGreen` t 0.82, shallow 0xa2b8a8). D11: night sky keys desaturated (slate roofs read blue-grey, not navy).
+- Not done: well or market cross at junction centres (would block carts), D18 wattle detail, D20 smoke wisp, D22 more daub colours, islet hut roof; mill house is not stone; wheel sits at the edge midpoint so it can be off the wall centre.
+- Shared files: town/generate.ts (plots, gated), theme/kits.ts, theme/types.ts, main.ts (village view, inert without `Theme.village`).
