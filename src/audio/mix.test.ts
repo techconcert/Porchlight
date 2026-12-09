@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { CLOSE, DEFAULT_VOLUME, parseVolume, sliderGain, EVENTS, FAR, audible, LAYERS, crowd, daylight, fires, mix, nearness, slew, type Mix, type MixInput } from './mix';
+import { theme } from '../theme';
+import { CLOSE, DEFAULT_VOLUME, parseVolume, sliderGain, FAR, audible, crowd, daylight, fires, mix, nearness, slew, type Mix, type MixInput } from './mix';
 
 const base: MixInput = { dist: 100, coast: 0, river: 0, fall: 0, walkers: 0, hour: 12 };
-const m = (o: Partial<MixInput>): Mix => mix({ ...base, ...o }, {} as Mix);
+const LAYERS = ['wind', 'sea', 'surf', 'burble', 'fall', 'murmur', 'crickets', 'rain'] as const;
+const EVENTS = ['birdRate', 'gullRate', 'townRate'] as const;
+/** The Bay's mix under the Release 8 names (layers by id, `bird`, `gull` and `town` rates as `birdRate`, ...). */
+const m = (o: Partial<MixInput>): Record<(typeof LAYERS)[number] | (typeof EVENTS)[number], number> => {
+  const x: Mix = mix({ ...base, ...o }, theme().sound, { layers: {}, rates: {} });
+  return { ...x.layers, birdRate: x.rates.bird, gullRate: x.rates.gull, townRate: x.rates.town } as never;
+};
 
 describe('soundscape mix', () => {
   it('nearness and daylight ramp smoothly', () => {

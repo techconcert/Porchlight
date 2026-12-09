@@ -8,9 +8,12 @@ import { Builder, V, col, mulc, mixc, smooth, rnd, roundPoly, extrudeX, blob, do
 import { cottage, hall, townhouse, Built } from './houses';
 import { ROOFS, LOD } from './parts';
 import { theme } from '../../src/theme';
-import type { TreeKind, PersonKind, CarKind } from '../../src/theme/types';
+import type { TreeKind, PersonKind } from '../../src/theme/types';
 
-const { tree, person, car, lamp, fence, barrel, crate, vegBed, flowers, treeSizes: TREE_SIZES } = theme().props;
+const { tree, lamp, fence, barrel, crate, vegBed, flowers, treeSizes: TREE_SIZES } = theme().props;
+
+const { figure: person } = theme().residents;
+const car = (b: Builder, g: Builder, kind: string, ...a: [number, number, number, number, number?]) => theme().mobility.vehicles.find((v) => v.id === kind)!.build(b, g, ...a);
 
 export interface HeroCtx { scene: Scene; renderer: WebGLRenderer; view: { setTime: (h: number) => unknown }; hide: Object3D[] }
 
@@ -156,7 +159,7 @@ export function mountHero(ctx: HeroCtx) {
     for (let i = 0; i < 4; i++) car(lp, lpG, i % 2 ? 'van' : 'hatch', -4.2 + i * 1.6, 1.0 - l * 1.4, 0.3, l, i);
   }
   for (const k of pk) for (let l = 0; l < 3; l++) { const t = new Builder(); person(t, k, 0, 0, 0, l, 1); lineStats[`person ${k} lod${l}`] = t.triangles; }
-  for (const k of ['hatch', 'van'] as CarKind[]) for (let l = 0; l < 3; l++) { const t = new Builder(), tg = new Builder(); car(t, tg, k, 0, 0, 0, l, 0); lineStats[`car ${k} lod${l}`] = t.triangles + tg.triangles; }
+  for (const k of ['hatch', 'van'] as ('hatch' | 'van')[]) for (let l = 0; l < 3; l++) { const t = new Builder(), tg = new Builder(); car(t, tg, k, 0, 0, 0, l, 0); lineStats[`car ${k} lod${l}`] = t.triangles + tg.triangles; }
 
   for (const [m, g, grp] of [[set, setGlow, setGroup], [lt, ltG, new Group()], [lp, lpG, new Group()]] as [Builder, Builder, Group][]) { if (grp !== setGroup) root.add(grp); addMesh(m, g, grp); }
   void LOD;

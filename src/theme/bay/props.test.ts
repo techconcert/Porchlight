@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Builder, col } from '../geo';
-import type { CarKind, PersonKind, TreeKind } from '../types';
+import type { PersonKind, TreeKind } from '../types';
 import { car, person, tree } from './props';
 
 describe('default props', () => {
@@ -20,7 +20,7 @@ describe('default props markers', () => {
   const marked = (b: Builder) => { let n = 0; for (let i = 0; i < b.colr.length; i += 3) if (b.colr[i + 1]! < 0.01 && Math.abs(b.colr[i]! - b.colr[i + 2]!) < 0.01 && b.colr[i]! > 0.15) n++; return n; };
   for (const lod of [0, 1, 2]) {
     for (const k of ['adult', 'kid', 'dress'] as PersonKind[]) it(`person ${k} lod ${lod} carries the coat marker, finite`, () => { const b = new Builder(); person(b, k, 0, 0, 0, lod, 1, col(0xff00ff)); expect(marked(b)).toBeGreaterThan(0); expect(b.pos.every(Number.isFinite)).toBe(true); });
-    for (const k of ['hatch', 'van'] as CarKind[]) it(`car ${k} lod ${lod} carries the body marker and its lamps`, () => { const b = new Builder(), g = new Builder(); car(b, g, k, 0, 0, 0, lod, 0, col(0xff00ff)); expect(marked(b)).toBeGreaterThan(0); expect(g.triangles).toBeGreaterThan(0); });
+    for (const k of ['hatch', 'van'] as ('hatch' | 'van')[]) it(`car ${k} lod ${lod} carries the body marker and its lamps`, () => { const b = new Builder(), g = new Builder(); car(b, g, k, 0, 0, 0, lod, 0, col(0xff00ff)); expect(marked(b)).toBeGreaterThan(0); expect(g.triangles).toBeGreaterThan(0); });
     for (const k of ['round', 'conifer', 'blossom'] as TreeKind[]) it(`tree ${k} lod ${lod} is finite and stands on the ground`, () => { const b = new Builder(); tree(b, k, 0, 0, 1, lod, 1); expect(b.pos.every(Number.isFinite)).toBe(true); const ys = b.pos.filter((_, i) => i % 3 === 1); expect(Math.min(...ys)).toBeGreaterThan(-0.05); });
   }
 });

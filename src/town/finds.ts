@@ -1,4 +1,5 @@
 // Beach finds (R7 #81, docs/specs/r7-81.md): where things can wash up, what lies there, the heron's visits and the saved collection. No Three.js.
+import { slot } from '../saves';
 import { locateQuad, locateVertex, type Grid } from '../grid/grid';
 import { SEA, type Occupancy } from '../grid/occupancy';
 import { WATERLINE } from '../grid/seabed';
@@ -106,7 +107,7 @@ export class BeachFinds {
 
 export type Collection = Record<KeepKind, number>;
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
-export const collectionKey = (seed: number) => `porchlight.finds.${seed}`;
+export const collectionKey = (seed: number) => slot(`finds.${seed}`);
 
 export function loadCollection(seed: number, store: Store | null): Collection {
   const out = Object.fromEntries(KEEP_KINDS.map((k) => [k, 0])) as Collection;

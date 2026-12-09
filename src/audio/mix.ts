@@ -1,4 +1,5 @@
-/** Pure mixing rules of the ambient soundscape (R6 #83): world readings in, layer gains and event rates out. No audio here. */
+/** Pure mixing rules of the ambient soundscape (R6 #83): world readings in, layer gains and event rates out. No audio here. The gain and rate functions are the theme's (R9-TS-09, `Theme.sound`). */
+import type { Readings, SoundKit } from '../theme/kits';
 
 export interface MixInput {
   /** Camera distance to its target (world units). */
@@ -17,14 +18,8 @@ export interface MixInput {
   rain?: number;
 }
 
-/** Steady layer gains (0..1, before the master) and one-shot event rates (per second). */
-export interface Mix {
-  wind: number; sea: number; surf: number; burble: number; fall: number; murmur: number; crickets: number; rain: number;
-  birdRate: number; gullRate: number; townRate: number;
-}
-
-export const LAYERS = ['wind', 'sea', 'surf', 'burble', 'fall', 'murmur', 'crickets', 'rain'] as const;
-export const EVENTS = ['birdRate', 'gullRate', 'townRate'] as const;
+/** Layer gains (0..1, before the master) and one-shot event rates (per second), by the ids the theme's sound kit declares. */
+export interface Mix { layers: Record<string, number>; rates: Record<string, number> }
 
 /** Camera distances: at or under CLOSE the view is street level (1), at or over FAR it is the whole island (0). */
 export const CLOSE = 8, FAR = 45;
@@ -39,24 +34,23 @@ export const daylight = (hour: number) => smooth(5, 7, hour) * (1 - smooth(19, 2
 /** Walkers to presence: saturates, so a busy street is not much louder than a few people. */
 export const crowd = (walkers: number) => 1 - Math.exp(-walkers / 5);
 
-/** Fills `out` (no allocation) with the target mix for the given readings. */
-export function mix(i: MixInput, out: Mix): Mix {
-  const near = nearness(i.dist), far = 1 - near, day = daylight(i.hour), night = 1 - day;
-  const coast = clamp01(i.coast), river = clamp01(i.river), fall = clamp01(i.fall), town = crowd(i.walkers) * smooth(0.45, 0.8, near);
-  out.wind = 0.1 + 0.4 * far;
-  out.sea = 0.5 * far + 0.12 * coast;
-  out.surf = 0.55 * coast * (0.3 + 0.7 * near);
-  out.burble = 0.4 * river * (0.35 + 0.65 * near) * (1 - 0.5 * fall);
-  out.fall = 0.6 * fall * (0.45 + 0.55 * near);
-  out.murmur = 0.3 * town;
-  out.crickets = 0.22 * night * (0.2 + 0.8 * near);
-  out.birdRate = day * (0.05 + 0.45 * near) * (1 - 0.5 * coast);
-  out.gullRate = day * far * (0.04 + 0.12 * coast);
-  out.townRate = 0.12 * town * (0.3 + 0.7 * day);
-  const wet = clamp01(i.rain ?? 0);
-  out.rain = 0.32 * wet * (0.55 + 0.45 * near);
-  out.crickets *= 1 - wet;
-  out.birdRate *= 1 - wet;
+/** The readings the theme's gain and rate functions work from (R9-TS-09). */
+export function readings(i: MixInput, out: Readings = {} as Readings): Readings {
+  const near = nearness(i.dist), day = daylight(i.hour);
+  out.near = near; out.far = 1 - near; out.day = day; out.night = 1 - day;
+  out.coast = clamp01(i.coast); out.river = clamp01(i.river); out.fall = clamp01(i.fall);
+  out.town = crowd(i.walkers) * smooth(0.45, 0.8, near);
+  out.wet = clamp01(i.rain ?? 0);
+  return out;
+}
+
+const scratch = {} as Readings;
+/** Fills `out` with the target mix of the theme's `sound` kit for the given readings (no allocation after the first call). */
+export function mix(i: MixInput, kit: SoundKit, out: Mix): Mix {
+  const r = readings(i, scratch);
+  out.layers ??= {}; out.rates ??= {};
+  for (const l of kit.layers) out.layers[l.id] = l.gain(r);
+  for (const e of kit.rates) out.rates[e.id] = e.rate(r);
   return out;
 }
 

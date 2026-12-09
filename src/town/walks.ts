@@ -24,7 +24,7 @@ export interface WalkGraph extends Graph {
  * the two quad centres beside it (so at most one zebra per junction approach; legs through all-road quads get none). A building has a door only where a wall faces a sidewalk; it links to the nearest sidewalk node.
  */
 export function buildWalkGraph(grid: Grid, occ: Occupancy, nbrs: number[][], buildings: Building[]): WalkGraph {
-  const g: WalkGraph = { x: [], y: [], adj: [], doors: new Map(), sidewalk: 0, h: makeHeightAt(grid, occ) };
+  const g: WalkGraph = { x: [], y: [], adj: [], doors: new Map(), sidewalk: 0, level: [], h: makeHeightAt(grid, occ) };
   const P = grid.positions, key = new Map<string, number>(), seen = new Set<string>();
   g.room = [];
   /** Node `k` at (x, y); `edge` is the grid edge length it sits on, which sets the width of the sidewalk strip there (a fraction of the quad edge). */

@@ -32,6 +32,7 @@ import { FLOOR_HEIGHT, GRID_RADIUS, GRID_SEED, LATTICE_EDGE, RELAX_ITERATIONS, S
 import { theme } from './theme';
 import { hasWater } from './theme/surround';
 import { bootWorld } from './theme/boot';
+import { migrateLegacy } from './saves';
 import { activeWorld } from './theme/registry';
 import { createSoundscape } from './audio/soundscape';
 // R7 #85 weather
@@ -50,7 +51,7 @@ import { showNote } from './ui/finds';
 import { createTags } from './ui/tags';
 import { pruneEntries } from './town/names';
 import { createShare } from './ui/share';
-import { createMenu } from './ui/menu';
+import { createMenu, type MenuItem } from './ui/menu';
 import { createBook } from './ui/book';
 import { createIdeas } from './ui/ideas';
 import { GEN_BITS, newSeed } from './town/islandcode';
@@ -58,6 +59,7 @@ import { closeSheet } from './ui/sheet';
 
 // The theme is fixed at boot (src/theme/boot.ts): the world's loader is awaited and setTheme called here, before anything reads theme().
 await bootWorld();
+migrateLegacy(); // (R9-TS-13) the Release 8 save, book, finds and ideas move into the Bay's slot
 document.title = activeWorld().name;
 
 const firstGrid = buildGrid({ radius: GRID_RADIUS, seed: GRID_SEED, edge: LATTICE_EDGE, relaxIterations: RELAX_ITERATIONS });
@@ -197,7 +199,7 @@ createMenu(topRight, [
   { id: 'generate', label: () => theme().text.generate.label, icon: mk.generate, run: () => generate(), confirm: true },
   { id: 'reset', label: () => theme().text.reset.label, icon: mk.reset, run: () => resetMap(), confirm: true },
   { id: 'sound', label: () => theme().keeps.menu.sound[sound.on ? 'on' : 'off'], icon: () => (sound.on ? mk.soundOn : mk.soundOff), run: () => sound.toggle(), keepOpen: true, slider: { label: () => theme().keeps.menu.volume.sound, get: () => sound.volume, set: (v) => { sound.volume = v; }, enabled: () => sound.on } },
-  { id: 'music', label: () => theme().keeps.menu.music[sound.musicOn ? 'on' : 'off'], icon: () => (sound.musicOn ? mk.musicOn : mk.musicOff), run: () => sound.toggleMusic(), keepOpen: true, slider: { label: () => theme().keeps.menu.volume.music, get: () => sound.musicVolume, set: (v) => { sound.musicVolume = v; }, enabled: () => sound.musicOn } },
+  ...(sound.hasMusic ? [{ id: 'music', label: () => theme().keeps.menu.music[sound.musicOn ? 'on' : 'off'], icon: () => (sound.musicOn ? mk.musicOn : mk.musicOff), run: () => sound.toggleMusic(), keepOpen: true, slider: { label: () => theme().keeps.menu.volume.music, get: () => sound.musicVolume, set: (v) => { sound.musicVolume = v; }, enabled: () => sound.musicOn } }] as MenuItem[] : []),
   { id: 'photo', label: () => theme().text.photo.button.label, icon: theme().text.photo.button.icon, run: () => photo.enter() },
   ...(hasWater() ? [{ id: 'finds', label: () => theme().finds.text.button.hint, icon: theme().finds.text.button.icon, run: () => beachFinds.open() }] : []), // (no beach finds without water)
   { id: 'book', label: () => theme().keeps.book.item, icon: mk.book, run: () => book.open() },
@@ -293,9 +295,9 @@ const followCard = createFollowCard(document.body, stopFollow);
 const startFollow = (key: number) => {
   const r = w.peds.walkers.get(key);
   if (!r) return;
-  const L = theme().text.life, floors = (id: number) => w.data.buildings.find((b) => b.id === id)?.floors ?? 1;
+  const L = theme().text.life, W = theme().residents.words, floors = (id: number) => w.data.buildings.find((b) => b.id === id)?.floors ?? 1;
   following = key; followT = 0;
-  followCard.show(residentName(key, r.home), [L.home.replace('{n}', String(floors(r.home))), r.work >= 0 ? L.work.replace('{n}', String(floors(r.work))) : L.noWork]);
+  followCard.show(residentName(key, r.home), [L.home.replace('{n}', String(floors(r.home))).replace('{place}', W.home), r.work >= 0 ? L.work.replace('{n}', String(floors(r.work))).replace('{place}', W.work) : L.noWork]);
 };
 window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && following >= 0) stopFollow(); });
 /** The resident whose figure is within FOLLOW_PICK px of a screen point (nearest on screen), or -1. */

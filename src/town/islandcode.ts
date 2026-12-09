@@ -1,11 +1,14 @@
 // Island codes (R7 #80, docs/specs/r7-80.md): the map seed plus everything the player (or Generate) put on it.
 // R8 #99: new codes are a bit stream in base32: seed, optional Generate seed, and only what differs from the island those seeds make by themselves. The old 'PL1-' deflate codes still load.
+// R9-TS-13: a code can name its world. A code for any world but the Bay starts with an escape (the flag bits 00100, which no Release 8 code has: it would mean a wide Generate seed without a Generate seed)
+// and the world's index in the registry list (4 bits; the list only ever grows at the end); a Bay code has no tag, so it stays what it was in Release 8 and old codes load into the Bay.
 // A code is untrusted input: sizes are capped, every number is range-checked, names are cleaned, and the contents must pass the building rules (Occupancy.sound).
 import { MAX_FLOORS } from '../config';
 import { vertexNeighbors, type Grid } from '../grid/grid';
 import { Occupancy, type RawCell } from '../grid/occupancy';
 import { makeTerrain } from '../grid/terrain';
 import { theme } from '../theme';
+import { WORLDS, activeWorld, type WorldId } from '../theme/registry';
 import { cleanName } from './names';
 import { generateTown } from './generate';
 
@@ -20,6 +23,8 @@ export const newSeed = (bits = SEED_BITS) => 1 + Math.floor(Math.random() * (2 *
 const ALPHA = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789' + '1';
 
 export interface IslandState {
+  /** The world of the code (default: the active world). */
+  world?: WorldId;
   seed: number;
   /** The seed of the last Generate (-1: none), so a code can say "this town" in a few characters. */
   gen: number;
@@ -60,7 +65,10 @@ async function pipe(bytes: Uint8Array, stream: CompressionStream | Decompression
 }
 
 /** A code read as far as its header: the seeds say which island to build before the rest can be read. `v1` holds the inflated bytes, `v2` the bits and where the diff starts. */
-export type Unpacked = { v: 1; seed: number; gen: number; treeSeed: number; bytes: Uint8Array } | { v: 2; seed: number; gen: number; treeSeed: number; bits: Uint8Array; at: number; edits: boolean };
+export type Unpacked = { v: 1; world: WorldId; seed: number; gen: number; treeSeed: number; bytes: Uint8Array } | { v: 2; world: WorldId; seed: number; gen: number; treeSeed: number; bits: Uint8Array; at: number; edits: boolean };
+
+/** The escape that precedes a world index. */
+const TAG = 0b00100;
 
 class BitWriter {
   bits: number[] = [];
@@ -126,7 +134,8 @@ function encodeAgainst(s: IslandState, gen: number): BitWriter {
     if (paintDiff || !sameCell(c, base.raw(v))) changed.push(v);
   }
   const edits = changed.length > 0 || s.planted.size > 0 || s.names.size > 0 || s.signs.size > 0;
-  const wideSeed = s.seed >= 2 ** SEED_BITS, wideGen = gen >= 2 ** GEN_BITS;
+  const wideSeed = s.seed >= 2 ** SEED_BITS, wideGen = gen >= 2 ** GEN_BITS, id = s.world ?? activeWorld().id;
+  if (id !== 'bay') { w.put(TAG, 5); w.put(WORLDS.findIndex((x) => x.id === id), 4); }
   w.put(+wideSeed, 1); w.put(+(gen >= 0), 1); w.put(+wideGen, 1); w.put(+(s.treeSeed !== treeSeed), 1); w.put(+edits, 1);
   w.put(s.seed, wideSeed ? 31 : SEED_BITS);
   if (gen >= 0) w.put(gen, wideGen ? 31 : GEN_BITS);
@@ -171,14 +180,17 @@ export async function unpack(text: string): Promise<Unpacked> {
     if (bytes.length < 11 || bytes[0] !== 1) throw new Error('unknown version');
     const d = new DataView(bytes.buffer, bytes.byteOffset), seed = d.getUint32(3), treeSeed = d.getUint32(7);
     if (seed > 0x7fffffff || treeSeed > 0x7fffffff) throw new Error('bad seed');
-    return { v: 1, seed, gen: -1, treeSeed, bytes };
+    return { v: 1, world: 'bay', seed, gen: -1, treeSeed, bytes };
   }
   const bits = new Uint8Array(code.length * 5);
   for (let i = 0; i < code.length; i++) { const n = ALPHA.indexOf(code[i]!); for (let j = 0; j < 5; j++) bits[i * 5 + j] = (n >> (4 - j)) & 1; }
-  const r = new BitReader(bits), wideSeed = r.get(1), hasGen = r.get(1), wideGen = r.get(1), ownTree = r.get(1), edits = r.get(1) === 1;
+  const r = new BitReader(bits);
+  let world: WorldId = 'bay';
+  if (r.get(5) === TAG) { const w = WORLDS[r.get(4)]; if (!w) throw new Error('bad value: unknown world'); world = w.id; } else r.at = 0;
+  const wideSeed = r.get(1), hasGen = r.get(1), wideGen = r.get(1), ownTree = r.get(1), edits = r.get(1) === 1;
   const seed = r.get(wideSeed ? 31 : SEED_BITS), gen = hasGen ? r.get(wideGen ? 31 : GEN_BITS) : -1, treeSeed = ownTree ? r.get(31) : gen >= 0 ? gen : seed;
   if (!edits && bits.length - r.at >= 5) throw new Error('trailing bits');
-  return { v: 2, seed, gen, treeSeed, bits, at: r.at, edits };
+  return { v: 2, world, seed, gen, treeSeed, bits, at: r.at, edits };
 }
 
 /** Write an unpacked code into `s`, whose grid is the one of its seed and whose occupancy and maps are fresh. Throws on any fault; `s` is then half written and must be thrown away. */

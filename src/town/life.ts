@@ -2,7 +2,9 @@ import { hash } from '../grid/rng';
 import { theme } from '../theme';
 
 /** What a resident is doing right now, read off the sim (Pedestrians.act). Moods (#68), the follow card (#67) and greetings (#69) all start from this. */
-export type Act = 'work-walk' | 'home-walk' | 'work-drive' | 'home-drive' | 'at-work' | 'at-home' | 'water' | 'read' | 'tend' | 'stroll' | 'stroll-home' | 'chat';
+export type Act = string;
+/** The acts of the engine's own routine; every other act (watering, reading, a stroll, a chat, ...) comes from the theme's `residents.acts`. */
+export type CoreAct = 'work-walk' | 'home-walk' | 'work-drive' | 'home-drive' | 'at-work' | 'at-home' | 'stroll-home';
 /** A resident the camera can see: key, where, and what they do. */
 export interface Actor { key: number; x: number; y: number; z: number; act: Act }
 
@@ -14,13 +16,8 @@ export function moodOf(act: Act, hour: number): Mood | null {
   switch (act) {
     case 'work-walk': return hour < 9.5 ? 'cup' : null; // coffee on the way to work
     case 'home-walk': return hour >= 16.5 && hour < 20 ? 'bread' : null; // something for supper on the way home
-    case 'water': return 'drop';
-    case 'read': return 'book';
-    case 'tend': return 'flower';
-    case 'stroll': return hour < 21.5 ? 'note' : 'heart'; // humming, or fond of the dog
     case 'stroll-home': return hour >= 21 ? 'zzz' : 'note'; // heading home late: sleepy
-    case 'chat': return 'chat';
-    default: return null;
+    default: return theme().residents.acts.find((a) => a.id === act)?.mood(hour) ?? null;
   }
 }
 
@@ -77,4 +74,4 @@ export function residentName(key: number, home: number): string {
   return `${names[hash(key, 101) % names.length]} ${families[hash(home, 103) % families.length]}`;
 }
 /** The card sentence for an activity. */
-export const doingText = (act: Act): string => theme().text.life.doing[act];
+export const doingText = (act: Act): string => theme().residents.acts.find((a) => a.id === act)?.doing ?? theme().text.life.doing[act as CoreAct];

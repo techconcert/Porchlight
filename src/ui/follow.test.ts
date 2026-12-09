@@ -41,6 +41,6 @@ describe('resident names and activity text (#67)', () => {
     expect(new Set(Array.from({ length: 100 }, (_, k) => residentName(k, k >> 1))).size).toBeGreaterThan(40);
   });
   it('every activity has a sentence', () => {
-    for (const a of Object.keys(L().doing) as (keyof ReturnType<typeof L>['doing'])[]) expect(doingText(a).length).toBeGreaterThan(3);
+    for (const a of [...Object.keys(L().doing), ...theme().residents.acts.map((x) => x.id)]) expect(doingText(a).length).toBeGreaterThan(3);
   });
 });
