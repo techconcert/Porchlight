@@ -9,7 +9,7 @@ Hearthmoor and Frostfjord: the detailed building references are `docs/specs/r10-
 ## Shared rules for every world
 
 - Jobs need places. Each world defines work sites (fields, wells, canals, racks, farms) that the engine places on open land around the town; residents with a job spend their working hours there doing a visible act with a prop, instead of only walking into a shop. See R9-TS-18.
-- No anachronisms: each world below has a "never" list. A reviewer checks it on every screenshot round.
+- It's a game, not a museum (user, 2026-12-09). Accuracy matters most for what the world is built from and how it is built: materials, building forms, roofs, windows, streets and technology (no terraced concrete houses in a medieval village, no glass in a Viking hall). Fun flavour that is only loosely historical is fine: vehicles, trades and resident acts can bend (dog sleds in Frostfjord are fine). Each world's "never" list names the things that would break its look; a reviewer checks it on every screenshot round.
 - Religious buildings stay out (no churches as landmarks, mosques, minarets, temples, pagodas, shrines, torii) unless the user decides otherwise. A bell or a call is fine as a sound. Tall landmark pieces are civic or defensive: towers, keeps, granaries, masts.
 - Performance: new props are instanced and share materials; every new building keeps the three distance tiers; the far-view budget (360k) and the 30 fps target hold.
 
@@ -113,9 +113,9 @@ Sources: https://en.wikipedia.org/wiki/Old_town_of_Ghadames · https://iwh.icesc
 
 Anchor and building rules: see r10-references.md. In short: long, low longhouses with gently bowed plank, wattle or turf walls on a stone footing, buttress posts, huge turf, shingle or thatch roofs, smoke holes (no chimneys), carved dragon-head bargeboards, almost no windows (no glass), plank boardwalks and trodden snow lanes, naust boathouses half dug into the shore, longships on the beach, fish racks, torches and hearth glow, a beacon fire instead of a lighthouse. Tall pieces are timber: a great hall, a tiered stave hall, a watchtower. Colour comes from tarred and silver timber, turf, stone and painted carvings and shields; falu-red walls are 1700s and are dropped (pending the user's word in the Release 10 thread).
 
-Transport (corrections to the earlier spec): horse-drawn sledges are the winter traffic (small Norse horses with spiked shoes; the Oseberg sledges), with hand sleds and skis for people; carts are rare. Dog sleds are not Norse. Reindeer sledges belong to the Sámi, a different people: if kept at all, only as visiting Sámi traders, never as the Norse town's own vehicle. Saunas are Finnish; the Norse equivalent is a small bathhouse or steam room.
+Transport: dog sleds and reindeer sledges stay as cosy game flavour (user, 2026-12-09), even though the Norse mostly used horse-drawn sledges (small horses with spiked shoes; the Oseberg sledges); horse sledges, hand sleds and skis are good additions.
 
-Trades (corrections): smokehouse, weaver (warp-weighted loom), smithy, boatwright, ski maker, net mender, bakehouse (flatbread). Knitting and cardamom buns are later than the Viking Age.
+Trades: smokehouse, sauna, weaver, smithy, boatwright, ski maker, net mender, bakery. Flavour trades may be loosely historical (sauna, knitting); the buildings that house them stay Viking.
 
 Real jobs and work sites: haymaking in summer to feed cattle through the winter (scythe and rake, hay stacks); cattle in the byre end of the longhouse in winter; the summer shieling up the valley (dairy); fishing and hanging cod on drying racks for stockfish (late winter); tar burning in a forest pit (pine, summer); smelting bog iron and smithing; charcoal burning; building clinker boats on the beach (planks, rivets, tar); weaving wool sail cloth on an upright loom; boiling salt on the shore (check); ice fishing on frozen lakes and inner fjords; trading at the harbour in the summer sailing season.
 

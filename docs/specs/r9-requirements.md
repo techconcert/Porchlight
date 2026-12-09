@@ -1,6 +1,6 @@
 # Release 9 and the worlds: requirements
 
-Agreed with the user on 2026-12-08. The narrative spec for each world (pitch, tasks, vehicles, buildings, terrain, sound, palette, light, weather) is the Claude Doc "Porchlight Release 9: Worlds spec" (https://claude.ai/artifact/RMXmkhQ4cRUKMKYuGND6Jm); this file is the buildable version, one heading per GitHub issue. Real-world references for every world (era, construction, tech, jobs, a never list, sources): docs/specs/world-references.md (added 2026-12-09 at the user's request; it supersedes looks in the Claude Doc where they differ).
+Agreed with the user on 2026-12-08. The narrative spec for each world (pitch, tasks, vehicles, buildings, terrain, sound, palette, light, weather) is the Claude Doc "Porchlight Release 9: Worlds spec" (https://claude.ai/artifact/RMXmkhQ4cRUKMKYuGND6Jm); this file is the buildable version, one heading per GitHub issue. Real-world references for every world (era, construction, tech, jobs, a never list, sources): docs/specs/world-references.md (added 2026-12-09 at the user's request; it supersedes looks in the Claude Doc where they differ). It is a game: construction and technology must fit the era, while vehicles, trades and acts may bend for fun.
 
 ## Decisions
 
@@ -260,7 +260,7 @@ Building in Release 10. Building rules: docs/specs/r10-references.md (wins for t
 A Viking Age fjord settlement, about 800-1050. Colour from natural materials: tarred brown and silver-grey timber, green turf, grey stone, golden thatch, snow #F4F7FA, ice #BFD9E6, fir #2E5240, aurora #6EE7B7; red ochre, black and yellow only on carvings and shields (falu-red walls are 1700s and are dropped, pending the user's word in the Release 10 thread). Short pale-gold day, long blue twilight, northern lights on clear nights; snow and sea fog; a short summer when the shallows thaw. Sound: crunchy footsteps, wind over snow, cracking ice, ravens, a far horn. Tools: House, Shop, Lane, Boathouse, Stream, Fir.
 
 ### R9-FF-02: Longhouses and halls (#160)
-Long, low longhouses with gently bowed plank, wattle or turf walls on a stone footing, buttress posts, huge turf, shingle or thatch roofs with snow caps, smoke holes (no chimneys), crossed dragon-head bargeboards, almost no windows (no glass), carved doors. Stacked floors become a timber great hall or tiered stave hall, never stone. Trades: smokehouse, weaver, smithy, boatwright, ski maker, net mender, bakehouse. No sauna (Finnish) and no knitting or cardamom shops (later than the Viking Age).
+Long, low longhouses with gently bowed plank, wattle or turf walls on a stone footing, buttress posts, huge turf, shingle or thatch roofs with snow caps, smoke holes (no chimneys), crossed dragon-head bargeboards, almost no windows (no glass), carved doors. Stacked floors become a timber great hall or tiered stave hall, never stone. Trades: smokehouse, sauna, weaver, smithy, boatwright, ski maker, net mender, bakery (flavour trades may be loosely historical; the buildings stay Viking).
 - Acceptance: reads clearly different from the Bay (silhouette, roof mass, no windows or white trim).
 
 ### R9-FF-03: Frozen shallows and terrain features (#161)
@@ -269,8 +269,8 @@ The shallow band freezes into ice with fishing holes (melts in summer; a cosy st
 ### R9-FF-04: Residents, jobs and work sites (#162)
 Jobs at work sites (R9-TS-18): haymaking in summer for winter fodder, cattle in the longhouse byre in winter, the summer shieling up the valley, fishing and hanging cod on racks for stockfish, tar burning in a forest pit, smelting bog iron and smithing, charcoal burning, building clinker boats on the beach, weaving sail cloth on an upright loom, ice fishing on sheltered water, trading at the harbour in summer. Plus shovelling snow and stacking firewood.
 
-### R9-FF-05: Sledges and skis (#163)
-Horse-drawn sledges (common) on snow lanes, with hand sleds and skis for people; longships and small boats in open water. Dog sleds are not Norse; reindeer sledges are Sámi and appear, if at all, only as rare visiting traders.
+### R9-FF-05: Sleds (#163)
+Dog sleds (common) and reindeer sledges (rare) on snow lanes, as built in Release 10; horse-drawn sledges, kick sleds and skis welcome; longships and small boats in open water.
 
 ## Cloudrest
 
