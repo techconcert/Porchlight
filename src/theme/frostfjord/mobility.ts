@@ -121,20 +121,27 @@ function reindeer(b: Builder, x: number, lod: number): void {
   blob(b, v(0.164, 0.172, 0), [0.0045, 0.0042, 0.0048], () => hoof, { rows: 2, cols: 4 });
   for (const sg of [-1, 1]) blob(b, v(0.117, 0.203, sg * 0.02), [0.007, 0.012, 0.004], () => hideF, { rows: 2, cols: 5 });
   const swing = 0.016;
+  // legs: a rounded thigh and a smooth tapered shin with a slight bend at the knee, ending in a round hoof
   for (const [lx, s0] of [[0.05, 1], [-0.05, -1]] as const) for (const sg of [-1, 1]) {
-    const o = swing * s0 * sg;
-    beam(b, v(lx, 0.08, sg * 0.018), v(lx + o, 0.012, sg * 0.018), 0.015, 0.015, 0.006, (t) => mixc(hide, hideL, t * 0.6), { up: [1, 0, 0] });
-    blob(b, v(lx + o, 0.008, sg * 0.018), [0.011, 0.009, 0.011], () => hoof, { rows: 2, cols: 5 });
+    const o = swing * s0 * sg, z = sg * 0.02;
+    blob(b, v(lx, 0.088, z), [0.021, 0.026, 0.016], (i) => mixc(hide, hideL, Math.min(1, i / rows) * 0.3), { rows: 3, cols: 7 });
+    sweep(b, [v(lx, 0.075, z), v(lx + o * 0.4 - 0.004 * s0, 0.046, z), v(lx + o, 0.012, z)], circleSec(0.0125, lod === 0 ? 8 : 6), (t) => mixc(hide, hideL, t * 0.6), { up: [0, 1, 0], round: 0.5, scale: (t) => 1 - 0.5 * t });
+    blob(b, v(lx + o, 0.008, z), [0.0095, 0.0085, 0.0095], () => hoof, { rows: 2, cols: 6 });
   }
   blob(b, v(-0.085, 0.112, 0), [0.012, 0.014, 0.012], () => cream, { rows: 2, cols: 5 });
   blob(b, v(0.032, 0.11, 0), [0.008, 0.046, 0.038], () => col(0xb8403a), { rows: 2, cols });
   blob(b, v(0.09, 0.14, 0), [0.012, 0.012, 0.012], () => hide, { rows: 2, cols: 5 });
   blob(b, v(0.094, 0.126, 0), [0.0075, 0.0075, 0.0075], () => brass, { rows: 2, cols: 5 });
-  // antlers: a main beam sweeping up and back with two tines each side
+  // antlers: one soft curved beam each side with a short brow tine, every tip a round knob (no spikes)
   for (const sg of [-1, 1]) {
-    const main: V[] = [v(0.12, 0.2, sg * 0.012), v(0.108, 0.236, sg * 0.028), v(0.1, 0.266, sg * 0.04), v(0.114, 0.288, sg * 0.052)];
-    sweep(b, main, circleSec(0.0036, lod === 0 ? 5 : 4), () => bone, { up: [0, 1, 0], round: 0.5, scale: (t) => 1 - 0.4 * t });
-    if (lod === 0) for (const [a, c] of [[1, [0.13, 0.252, sg * 0.03]], [2, [0.082, 0.288, sg * 0.046]]] as const) sweep(b, [main[a]!, v(c[0], c[1], c[2])], circleSec(0.003, 4), () => bone, { up: [0, 1, 0], round: 0.5, scale: (t) => 1 - 0.4 * t });
+    const main: V[] = [v(0.12, 0.2, sg * 0.012), v(0.112, 0.232, sg * 0.026), v(0.102, 0.262, sg * 0.04), v(0.104, 0.284, sg * 0.05), v(0.118, 0.298, sg * 0.058)];
+    sweep(b, main, circleSec(0.0046, lod === 0 ? 6 : 5), () => bone, { up: [0, 1, 0], round: 0.5, scale: (t) => 1 - 0.35 * t });
+    blob(b, main[4]!, [0.0042, 0.0042, 0.0042], () => bone, { rows: 2, cols: 5 });
+    if (lod === 0) {
+      const brow: V[] = [v(0.118, 0.214, sg * 0.018), v(0.134, 0.226, sg * 0.026), v(0.142, 0.24, sg * 0.03)];
+      sweep(b, brow, circleSec(0.0036, 5), () => bone, { up: [0, 1, 0], round: 0.5, scale: (t) => 1 - 0.3 * t });
+      blob(b, brow[2]!, [0.0036, 0.0036, 0.0036], () => bone, { rows: 2, cols: 5 });
+    }
   }
 }
 
@@ -143,6 +150,12 @@ function reindeerSledge(b: Builder, g: Builder, x: number, z: number, yaw: numbe
   inFrame([b, g], [x - 0.02, 0, z], yaw, () => {
     const blanket = TEXTILE[3]!, hull = col(0xb88a5a), seg = lod === 0 ? 1 : 0;
     sweep(b, [[-0.33, 0.072, 0], [-0.27, 0.05, 0], [-0.12, 0.044, 0], [-0.03, 0.058, 0], [0.02, 0.098, 0]], roundRect(0.105, 0.05, 0.022, seg), (t, m) => mulc(hull, 0.9 + 0.12 * (1 - Math.abs(m / 4 - 0.5)) + 0.04 * t), { up: [0, 1, 0], round: 0.6, scale: (t) => 1 - 0.4 * t * t * t });
+    // curled prow: the bow rolls up and back into a round scroll, with a gunwale rail along each side
+    sweep(b, [[0.02, 0.098, 0], [0.05, 0.118, 0], [0.066, 0.15, 0], [0.056, 0.178, 0], [0.036, 0.184, 0]], roundRect(0.08, 0.026, 0.012, seg), (t) => mulc(hull, 1.0 + 0.1 * t), { up: [0, 1, 0], round: 0.6, scale: (t) => 1 - 0.55 * t });
+    blob(b, [0.034, 0.184, 0], [0.016, 0.016, 0.016], () => mulc(hull, 1.12), { rows: lod ? 2 : 3, cols: lod ? 5 : 7 });
+    if (lod < 2) for (const sg of [-1, 1]) {
+      sweep(b, [[-0.33, 0.096, sg * 0.05], [-0.2, 0.093, sg * 0.056], [-0.05, 0.1, sg * 0.05], [0.02, 0.118, sg * 0.03]], roundRect(0.009, 0.011, 0.004, seg), () => mulc(hull, 1.1), { up: [0, 1, 0], round: 0.6 });
+    }
     if (lod < 2) for (const sg of [-1, 1]) {
       sweep(b, [[-0.33, 0.026, sg * 0.04], [-0.2, 0.013, sg * 0.04], [0, 0.013, sg * 0.04], [0.045, 0.034, sg * 0.04], [0.058, 0.066, sg * 0.04]], roundRect(0.011, 0.015, 0.005, seg), (t) => mixc(woodD, steel, t), { up: [0, 1, 0], round: 0.6 });
       for (const sx of [-0.22, -0.07]) beam(b, [sx, 0.016, sg * 0.04], [sx, 0.05, sg * 0.04], 0.008, 0.008, 0.003, () => woodD, { up: [1, 0, 0] });
