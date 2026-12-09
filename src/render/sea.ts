@@ -175,7 +175,7 @@ export function createSea(scene: Scene, initial: Grid, discRadius: number, bedMa
         c = mix(c, uFoam, foam * 0.9);
         a = max(a, foam * 0.92);
         c *= 1.0 + 0.035 * rip * smoothstep(uBuild, uBuild + 2.0, d);
-        // The river's own water, fading into the shallows: at the channel's start the very depth value the river tile ends on (deep in the middle, a pale rim at the banks, 1 - ramp as in modules/ground.ts), which eases to MOUTH_D over 66 percent of the river's half width.
+        // The river's own water, fading into the shallows: at the channel's start the very depth value the river tile ends on (deep in the middle, a pale rim at the banks, 1 - ramp as in theme/bay/kit/ground.ts), which eases to MOUTH_D over 66 percent of the river's half width.
         float prof = 1.0 - clamp((gRel - 0.55) / 0.45, 0.0, 1.0), fresh = inMouth * (1.0 - smoothstep(0.0, 4.5, mo.y - gR0));
         c = mix(c, riverFx(uWater, mix(prof, ${MOUTH_D_STR}, clamp(mo.y / (0.66 * gR0), 0.0, 1.0)), vec3(p.x, 0.0, p.y), uTime), fresh); // (the shader of the river tiles, so the colour is continuous across the cut)
         a = mix(a, 1.0, max(fresh, inMouth * dry)); // over what was land the water is opaque: nothing of the grass or the seabed under it shows through

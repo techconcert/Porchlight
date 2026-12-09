@@ -11,7 +11,7 @@ import { hash } from '../grid/rng';
  * wall steps above the roof edge and carries the chimney; 1 in 5 steep), ridge (interior of a straight run: the ridge follows
  * the run and so bends with the relaxed grid), hip (everything else).
  */
-/** Off by decision (terrace rule, issue #8); the surface code in modules/roof.ts is kept for a later, rule-compatible use. */
+/** Off by decision (terrace rule, issue #8); the surface code in theme/bay/kit/roof.ts is kept for a later, rule-compatible use. */
 const LEAN_TO = false;
 
 export type RoofKind = 'hip' | 'gable' | 'ridge' | 'row' | 'cone' | 'hall' | 'lean';

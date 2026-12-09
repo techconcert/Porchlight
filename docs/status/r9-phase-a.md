@@ -24,3 +24,11 @@ Branch `claude/project-thread-pp5lds`. Baseline first-load bundle (Release 8, `n
 
 ## Open questions
 - (none yet)
+
+## Checks at the end
+- `npx tsc --noEmit` clean; `npx vitest run`: 78 files, 562 tests passed (553 before plus 9 new).
+- Browser smoke (dev server and `vite preview` of the production build): boots with no console errors; `?world=kelp` and `?world=zzz&worlds=all` fall back to the Bay.
+
+## Notes for Opus
+- Visible by design: the tab title is now "Porchlight Bay" (registry name) instead of "Porchlight".
+- Commits: #106, #128, #114 each have their own commit; #104, #105 and #124 share one.

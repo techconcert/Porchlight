@@ -4,7 +4,7 @@ import { DECK_H, DOOR_W, QUAD } from '../config';
 import { mid, P } from './kit';
 import type { States } from './select';
 
-/** Ground corner states: 0 empty, 1 house, 2 road, 3 river, 4 bridge (road over river), 5 sea (water vertex with nothing built), 6 stilt house (a house in the shallows; the ground layer treats it as a house), 7 pier (modules/pier.ts), 8 causeway (a road over the shallows, level with land roads). */
+/** Ground corner states: 0 empty, 1 house, 2 road, 3 river, 4 bridge (road over river), 5 sea (water vertex with nothing built), 6 stilt house (a house in the shallows; the ground layer treats it as a house), 7 pier (theme/bay/kit/pier.ts), 8 causeway (a road over the shallows, level with land roads). */
 export const isRoad = (s: number) => s === 2 || s === 4 || s === 8;
 export const isRiver = (s: number) => s === 3 || s === 4;
 export const isSea = (s: number) => s === 5;
