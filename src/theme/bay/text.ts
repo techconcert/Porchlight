@@ -18,7 +18,6 @@ const icons: Record<Tool, string> = {
 const labels: Record<Tool, string> = { house: 'House', shop: 'Shop', road: 'Road', pier: 'Pier', river: 'River', tree: 'Tree', raise: 'Raise', lower: 'Lower', paint: 'Paint', demolish: 'Demolish' };
 
 export const text: ThemeText = {
-  title: 'Porchlight',
   tools: Object.fromEntries((Object.keys(icons) as Tool[]).map((t) => [t, { label: labels[t], icon: icons[t] }])) as ThemeText['tools'],
   reset: { label: 'Reset map', hint: 'Clear the town and start a new map' },
   generate: { label: 'Generate', hint: 'Fill the island with a random town around your builds; again for a new one (your builds stay)' },

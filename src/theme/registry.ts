@@ -1,0 +1,85 @@
+// The world registry (R9-TS-01): the one list of worlds. Names, pitches, highlights, card art, accent colours and music tracks are data here (renaming a world or adding its track is a one-line change);
+// UI, page title and photo or island-code words read the active world from here, never a literal. Each playable world's `load` is a dynamic import, so every world is its own chunk and the first load
+// only carries the one that is chosen. Access (playable, coming soon, locked) is decided in access.ts, not here.
+import type { Theme } from './types';
+
+export type WorldId = 'bay' | 'reddust' | 'kelp' | 'lantern' | 'hearthmoor' | 'oasis' | 'frostfjord' | 'cloudrest' | 'wildwood';
+
+export interface World {
+  id: WorldId;
+  /** Working name; final names come from the user later. */
+  name: string;
+  pitch: string;
+  highlights: readonly [string, string, string];
+  /** Is the world built? A coming soon world has no `load`. */
+  status: 'playable' | 'comingSoon';
+  /** Picker card art (R9-WP-06), relative to the site root. */
+  art: string;
+  /** A characteristic colour of its palette (hex): the card's accent. */
+  accent: number;
+  /** Optional music track: its title and the file path without extension (public/, `.webm` and `.m4a` beside each other). A world without one plays no music. */
+  music?: { title: string; file: string };
+  /** Lazy loader of the world's `Theme` (a dynamic import, its own chunk). */
+  load?: () => Promise<Theme>;
+  /** An implemented world that is not available to the player (R9-WP-04): no world sets it in Release 9. */
+  locked?: boolean;
+}
+
+export const WORLDS: readonly World[] = [
+  {
+    id: 'bay', name: 'Porchlight Bay', status: 'playable', art: 'art/worlds/bay.webp', accent: 0xffb86b,
+    pitch: 'A cosy island town of cottages, streets and piers, with a sea, rivers and a sunny little life of its own.',
+    highlights: ['Cream cottages with shingled roofs and timber frames', 'A coast with beaches, piers, a lighthouse and a ferry', 'Rivers, hills, seasons, weather and festivals'],
+    music: { title: 'Noon By The Bay', file: 'audio/noon-by-the-bay' },
+    load: () => import('./bay').then((m) => m.bayTheme),
+  },
+  {
+    id: 'reddust', name: 'Red Dust Outpost', status: 'comingSoon', art: 'art/worlds/reddust.webp', accent: 0xc9714a,
+    pitch: 'A research outpost on a red planet: domes, habitats and rovers under a ringed planet on the horizon.',
+    highlights: ['Round-windowed habitat modules and domes', 'Dust storms, meteor showers and a supply shuttle', 'Scientists and six-wheeled rovers on regolith tracks'],
+  },
+  {
+    id: 'kelp', name: 'Kelp Hollow', status: 'comingSoon', art: 'art/worlds/kelp.webp', accent: 0xf08a6c,
+    pitch: 'A town under the sea: shell and coral homes joined by glass tubes, with jellyfish lamps and kelp forests.',
+    highlights: ['Walkable multi-level glass tubes', 'Shell-and-coral buildings and bubble skylights', 'Pod subs, whales and turtles on migration'],
+  },
+  {
+    id: 'lantern', name: 'Lantern Valley', status: 'comingSoon', art: 'art/worlds/lantern.webp', accent: 0xc2412d,
+    pitch: 'A valley village that blends Chinese and Japanese motifs, with curved roofs, stone lanes and floating lanterns.',
+    highlights: ['Upturned eaves, moon gates and pagodas', 'Blossom, maples and snow on curved roofs', 'Rickshaws, ox carts and sampans'],
+  },
+  {
+    id: 'hearthmoor', name: 'Hearthmoor', status: 'comingSoon', art: 'art/worlds/hearthmoor.webp', accent: 0xa8322d,
+    pitch: 'A medieval market town of half-timbered houses, thatched roofs and a castle on the hill.',
+    highlights: ['Jettied half-timbered houses and stone towers', 'A castle keep that grows with the town', 'Horse carts, fairs and a waterwheel mill'],
+  },
+  {
+    id: 'oasis', name: 'Palm Oasis', status: 'comingSoon', art: 'art/worlds/oasis.webp', accent: 0x2f6e9e,
+    pitch: 'A desert town of rounded adobe around irrigation canals and date palms, with a busy souk.',
+    highlights: ['Adobe houses, wind towers and blue doors', 'Canals, palms and caravans crossing the dunes', 'Camels, donkey carts and shaded arcades'],
+  },
+  {
+    id: 'frostfjord', name: 'Frostfjord', status: 'comingSoon', art: 'art/worlds/frostfjord.webp', accent: 0x6ee7b7,
+    pitch: 'A snowy fjord village of tall timber houses and boathouses, under pale gold days and northern lights.',
+    highlights: ['Red, ochre and white timber houses under snow', 'A frozen sea with fishing huts that melts in summer', 'Dog sleds, saunas and aurora nights'],
+  },
+  {
+    id: 'cloudrest', name: 'Cloudrest', status: 'comingSoon', art: 'art/worlds/cloudrest.webp', accent: 0x9cc9e8,
+    pitch: 'A town of sky islands above a sea of clouds, with canvas houses, airships and rope bridges.',
+    highlights: ['Canvas-and-timber houses with sail roofs', 'Waterfalls pouring off the island edge', 'Airships, gondolas and kites'],
+  },
+  {
+    id: 'wildwood', name: 'Wildwood', status: 'comingSoon', art: 'art/worlds/wildwood.webp', accent: 0x6f8f4e,
+    pitch: 'A forest where animals build the town: dens, burrows and game trails instead of houses and roads.',
+    highlights: ['Dens, rock outcrops and a giant hollow tree', 'Foxes, deer, bears and bird flocks as residents', 'Beaver dams, feeding spots and strong seasons'],
+  },
+];
+
+export const isWorldId = (id: unknown): id is WorldId => WORLDS.some((w) => w.id === id);
+/** The world with this id. */
+export const world = (id: WorldId): World => WORLDS.find((w) => w.id === id)!;
+
+/** The world this page runs: fixed at boot (boot.ts), like the theme. */
+let active: WorldId = 'bay';
+export const activeWorld = (): World => world(active);
+export const setActiveWorld = (id: WorldId): void => { active = id; };

@@ -161,8 +161,6 @@ export type Tool = 'house' | 'road' | 'pier' | 'shop' | 'river' | 'demolish' | '
 
 /** Names and icons: the tool ids are the engine's, the words and pictures are the theme's. */
 export interface ThemeText {
-  /** Page title. */
-  title: string;
   /** Toolbar label and icon (inline svg on a 24 px grid, drawn in the ink colour). */
   tools: Record<Tool, { label: string; icon: string }>;
   reset: { label: string; hint: string };

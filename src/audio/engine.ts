@@ -1,5 +1,6 @@
 import type { Tool } from '../theme/types';
 import { LAYERS } from './mix';
+import { activeWorld } from '../theme/registry';
 
 type Layer = (typeof LAYERS)[number];
 export type Event = 'bird' | 'gull' | 'door' | 'bell';
@@ -8,8 +9,8 @@ export type Event = 'bird' | 'gull' | 'door' | 'bell';
 export const VOLUME = 0.3;
 /** Music gain at the default slider (R8 #101): set so the track and the soundscape read equally loud (measured with ebur128, see the commit). */
 export const MUSIC_GAIN = 0.9;
-/** The loop, as webm/opus where the browser plays it, else m4a/aac. */
-export const musicUrl = () => `${import.meta.env.BASE_URL}audio/noon-by-the-bay.${new Audio().canPlayType('audio/webm; codecs="opus"') ? 'webm' : 'm4a'}`;
+/** The active world's music track from the registry (its loop, as webm/opus where the browser plays it, else m4a/aac), or null when it has none. */
+export const musicUrl = (): string | null => { const m = activeWorld().music; return m ? `${import.meta.env.BASE_URL}${m.file}.${new Audio().canPlayType('audio/webm; codecs="opus"') ? 'webm' : 'm4a'}` : null; };
 /** Chime pitch per tool (Hz): C major pentatonic, so any order of builds sounds pleasant. */
 export const CHIME: Record<Tool, number> = { house: 523.25, shop: 659.25, road: 392, pier: 440, river: 587.33, tree: 783.99, raise: 880, lower: 329.63, paint: 1046.5, demolish: 0 };
 
@@ -131,8 +132,9 @@ export function createEngine() {
     },
     /** Start or pause the loop (the file is fetched only the first time it plays). */
     playMusic(play: boolean) {
-      if (play && !track) {
-        track = new Audio(musicUrl()); track.loop = true; track.preload = 'none';
+      const url = musicUrl();
+      if (play && !track && url) {
+        track = new Audio(url); track.loop = true; track.preload = 'none';
         ctx.createMediaElementSource(track).connect(musicBus);
       }
       if (!track) return;

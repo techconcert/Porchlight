@@ -1,6 +1,6 @@
 # World themes (R5 #65)
 
-A theme is one `Theme` object (`src/theme/types.ts`) chosen at boot. There is no plugin system, no runtime loading and no hot swap: call `setTheme(...)` in `src/main.ts` before anything reads `theme()`. The Bay theme (`src/theme/bay/`) is today's cottage town.
+A theme is one `Theme` object (`src/theme/types.ts`) chosen at boot. Worlds are listed in `src/theme/registry.ts` and loaded lazily; `bootWorld` (`src/theme/boot.ts`, awaited in `src/main.ts`) calls `setTheme(...)` before anything reads `theme()`. There is no hot swap: switching worlds reloads the page. The Bay theme (`src/theme/bay/`) is today's cottage town.
 
 ## What a theme provides
 
@@ -33,4 +33,4 @@ Read the theme lazily: never at import time. Use `theme().palette...` inside fun
 - (R9-TS-11 done) Cottage tunables and facade rules are `Theme.build` (`bay/rules.ts`); only `windowsOnOpenWallsOnly` is read by the engine so far.
 - (R9-PB-01 done) The kit modules live in `src/theme/bay/kit/`; the engine keeps `src/modules/kit.ts` (SLOT, Template), `select.ts` and `layout.ts` (cell predicates, option bags, shared geometry). Rewrite of this guide is R9-TS-16.
 - Lighthouse, islet cottages, boats, wildlife and sea life (`render/opensea.ts`, `wildlife.ts`, `sealife.ts`) are default-theme flavour not yet behind `Theme`.
-- `Town`'s template cache key has no theme id: fine while the theme is fixed at boot.
+- (R9-TS-02 done) `Town`'s template cache keys start with the theme id.

@@ -118,7 +118,7 @@ export function groundSpec(ctx: TownCtx, q: number, pick: Pick, vid: number[], t
   // Waterfall edges (render/falls.ts): the code of each canonical edge, base 3.
   let fall = 0;
   if (occ.relief) for (let i = 0; i < 4; i++) fall += fallCode(ctx.grid, occ, vid[i]!, vid[(i + 1) % 4]!) * 3 ** i;
-  return { key: `g${pick.kind}:${lines}:${apron}${pk}${head ? ':h' + head : ''}${fall ? ':f' + fall : ''}`, make: () => theme().kit.ground(pick.canon, lines, apron, pier, head, fall) };
+  return { key: `${theme().id}:g${pick.kind}:${lines}:${apron}${pk}${head ? ':h' + head : ''}${fall ? ':f' + fall : ''}`, make: () => theme().kit.ground(pick.canon, lines, apron, pier, head, fall) };
 }
 
 /** The template key and maker of one cell (`pick`, `vid`: its canonical pick and the vertices in canonical order), or null if the cell is empty. `tier`: 0 full detail, 1 mid, 2 far (the light copy). */
@@ -187,7 +187,7 @@ export function cellSpec(ctx: TownCtx, q: number, slot: number, tier = 0): CellS
     if (chimney >= 0 && chimMode === 1) { const pv = ctx.roofs.roof(vid[chimney]!).party; chimSide = pv.includes(vid[(chimney + 1) % 4]!) ? 0 : 1; }
     if (chimney >= 0 && chimMode === 2) chimSide = (gable >> chimney) & 1 ? 0 : 1;
     const ft = ground ? footingOf(ctx, q, pick, vid, doorArm, garageArm, blind, doorMask) : null; // (a hillside ground floor: foundation depth and raised openings, render/slope.ts)
-    key = `b${pick.kind}:${variant}:${doorArm}.${doorMask}:${garageArm}:${blind}:${chimney}:${ground ? 1 : 0}:${work}:${seed}:${gable}:${terr}:${valley}:${shoulder}:${tower}:${finial}:${bands}:${towerWalls}:${chimMode}:${chimSide}:${rise.join(',')}:${shingle.join('')}:${prof}:${bell}:${half}:${wide}:${cupola}:${dormerP}:${porch ? 1 : 0}:${gw}:${wet}:${stair ? 1 : 0}:${ft ? ft.found + ':' + ft.lifts.map((l) => Math.round(l * 100)).join(',') : ''}:${tier}`;
+    key = `${theme().id}:b${pick.kind}:${variant}:${doorArm}.${doorMask}:${garageArm}:${blind}:${chimney}:${ground ? 1 : 0}:${work}:${seed}:${gable}:${terr}:${valley}:${shoulder}:${tower}:${finial}:${bands}:${towerWalls}:${chimMode}:${chimSide}:${rise.join(',')}:${shingle.join('')}:${prof}:${bell}:${half}:${wide}:${cupola}:${dormerP}:${porch ? 1 : 0}:${gw}:${wet}:${stair ? 1 : 0}:${ft ? ft.found + ':' + ft.lifts.map((l) => Math.round(l * 100)).join(',') : ''}:${tier}`;
     make = () => theme().kit.building(pick.canon, variant, { found: ft?.found, lifts: ft?.lifts, doorArm, doorMask, garageArm, blind, chimney, ground, work, seed, gable, terr, valley, shoulder, tower, finial, bands, towerWalls, chimMode, chimSide, rise, shingle, lod: tier === 2, mid: tier === 1, prof, bell, half, wide, cupola, dormerP, porch, gw, wet, stair });
   }
   return { key, make, pick, vid };
@@ -220,7 +220,7 @@ export function stiltSpecs(ctx: TownCtx, q: number, slot: number, tier: number):
   const lt = Math.min(...[0, 1, 2, 3].filter((k) => (open >> k) & 1).map(carried));
   const up = states(ctx, q, lt + 1).map((x, k) => (((open >> k) & 1) ? 2 : x)) as unknown as States;
   const sink = open & wet;
-  const key = `s${open}:${above}:${posts}:${low.join('')}:${up.join('')}:${foot ? 1 : 0}:${sink}:${tier}`;
+  const key = `${theme().id}:s${open}:${above}:${posts}:${low.join('')}:${up.join('')}:${foot ? 1 : 0}:${sink}:${tier}`;
   out.push({ key, make: () => theme().kit.stilt(open, above, up, low, { ground: foot, lod: tier === 2, mid: tier === 1, posts, sink }), pick: { kind: 0, perm: [0, 1, 2, 3], mirror: false, canon: up }, vid });
   return out;
 }
