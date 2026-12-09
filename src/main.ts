@@ -31,7 +31,9 @@ import * as config from './config';
 import { FLOOR_HEIGHT, GRID_RADIUS, GRID_SEED, LATTICE_EDGE, RELAX_ITERATIONS, START_HOUR } from './config';
 import { theme } from './theme';
 import { hasWater } from './theme/surround';
-import { bootWorld } from './theme/boot';
+import { bootWorld, worldDetail } from './theme/boot';
+import { worldAccess } from './theme/access';
+import { WORLDS_ICON, introFor, pickerUrl } from './ui/worlds-flow';
 import { migrateLegacy } from './saves';
 import { activeWorld } from './theme/registry';
 import { createSoundscape } from './audio/soundscape';
@@ -58,6 +60,12 @@ import { GEN_BITS, newSeed } from './town/islandcode';
 import { closeSheet } from './ui/sheet';
 
 // The theme is fixed at boot (src/theme/boot.ts): the world's loader is awaited and setTheme called here, before anything reads theme().
+// R9-WP-05: a cold load shows the splash and the picker first (skipped for direct `?world=` links, island links and automated browsers, see ui/worlds-flow.ts); the choice is stored and boot goes on in this page.
+const intro = await (async () => {
+  const mode = introFor({ search: location.search, hash: location.hash, webdriver: navigator.webdriver, playable: (id) => worldAccess(id) === 'playable' });
+  return mode === 'none' ? null : (await import('./ui/picker')).runIntro(mode);
+})();
+worldDetail.show = (id) => void import('./ui/picker').then((m) => m.showDetail(id)); // (an island code of a world that cannot be entered yet)
 await bootWorld();
 migrateLegacy(); // (R9-TS-13) the Release 8 save, book, finds and ideas move into the Bay's slot
 document.title = activeWorld().name;
@@ -206,6 +214,8 @@ createMenu(topRight, [
   { id: 'share', label: () => theme().keeps.share.item, icon: mk.share, run: () => share.openShare() },
   { id: 'load', label: () => theme().keeps.share.loadItem, icon: mk.load, run: () => share.openLoad() },
   { id: 'ideas', label: () => (ideas.off ? theme().keeps.ideas.off : theme().keeps.ideas.on), icon: mk.ideas, run: () => { ideas.toggle(); closeSheet(); } },
+  // R9-WP-05: save the town and go back to the picker (a fresh page, so the next world boots clean)
+  { id: 'worlds', label: () => 'Worlds', icon: WORLDS_ICON, run: () => void share.flush().then(() => location.assign(pickerUrl(location.href))) },
 ]);
 
 const ray = new Raycaster();
@@ -431,3 +441,5 @@ if (import.meta.env.DEV) {
   Object.assign(handle, { beachFinds }); // (#81)
   Object.assign(handle, { ferry }); // (#82)
 }
+
+intro?.done(); // (R9-WP-05) the scene is built: the picker fades away

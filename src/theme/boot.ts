@@ -6,6 +6,10 @@ import { isWorldId, setActiveWorld, world, type WorldId } from './registry';
 
 const KEY = 'porchlight.world';
 const read = (): string | null => { try { return localStorage.getItem(KEY); } catch { return null; } };
+/** The world the player chose last (saved by the picker and by `switchWorld`), or null. */
+export const savedWorld = read;
+/** Remember the chosen world (the picker calls it when a card is played). */
+export const saveWorld = (id: WorldId): void => { try { localStorage.setItem(KEY, id); } catch { /* (private mode) */ } };
 
 /** The world asked for: the `?world=` parameter, else the saved choice, else null. */
 export function requestedWorld(search: string = location.search): string | null {
@@ -13,8 +17,8 @@ export function requestedWorld(search: string = location.search): string | null 
 }
 
 /**
- * What to do when the asked-for world is unknown or not playable. Today it is the Bay; the world picker (R9 phase C) replaces this one function to show itself instead.
- * TODO(R9-WP-02): return the picker's choice.
+ * What to do when the asked-for world is unknown or not playable. The picker has already run by now (main.ts shows it before `bootWorld` whenever `?world=` is missing or not playable, see
+ * ui/worlds-flow.ts `introFor`) and stored the player's choice, so this is only the last-resort net for a failed boot: the Bay.
  */
 export function fallbackWorld(_asked: string | null): WorldId { return 'bay'; }
 
@@ -44,7 +48,7 @@ export function switchWorld(id: WorldId, hash = ''): void {
 
 /**
  * The world detail sheet of the picker (R9 phase C), called for a world the player cannot enter yet (coming soon or locked), e.g. from an island code of that world.
- * TODO(R9-WP-02): the picker assigns `worldDetail.show`; until then it does nothing.
+ * main.ts assigns `worldDetail.show` (ui/picker.ts `showDetail`); the default does nothing.
  */
 export const worldDetail: { show: (id: WorldId) => void } = { show: () => {} };
 
