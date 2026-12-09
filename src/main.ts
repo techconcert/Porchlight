@@ -28,6 +28,8 @@ import { createBays, createCrossings, createDebug } from './render/overlays';
 import { TownEvents } from './town/events';
 import { createEventsView } from './render/events';
 import { createVillageView } from './render/village';
+import { createSitesView } from './render/sites';
+import { isSiteJob, jobWords } from './town/sites';
 import * as config from './config';
 import { FLOOR_HEIGHT, GRID_RADIUS, GRID_SEED, LATTICE_EDGE, RELAX_ITERATIONS, START_HOUR } from './config';
 import { theme } from './theme';
@@ -105,12 +107,15 @@ const events = new TownEvents();
 const eventsView = createEventsView(view.scene);
 /** Mills with waterwheels and cobbled junctions (worlds with `Theme.village`). */
 const village = createVillageView(view.scene);
+/** Work sites on open land and the trodden paths to them (worlds with `Theme.sites`). */
+const sitesView = createSitesView(view.scene);
 /** Set once the share panel exists (R8 #96). */
 let autosave = () => {};
 /** Trees, gardens and lamps from the current town (after any edit or reset); planted trees whose vertex got built on are forgotten. */
 const refreshProps = () => {
   autosave(); // (R8 #96 autosave: every edit, reset, generate and load ends here)
-  const set = placeProps(w.grid, w.occ, nbrs, w.data.buildings, w.planted, w.treeSeed);
+  const set = placeProps(w.grid, w.occ, nbrs, w.data.buildings, w.planted, w.treeSeed, w.data.siteVerts);
+  sitesView.set(w.data.sites, w.groundAt);
   prunePlanted(w.planted, set);
   pruneEntries(w.occ, w.names); pruneEntries(w.occ, w.town.signs); // (#74)
   props.set(set);
@@ -128,7 +133,7 @@ const refreshProps = () => {
 };
 /** Kind of the next planted tree: round, conifer, blossom in turn. */
 let nextTree: 0 | 1 | 2 = 0;
-const treeAt = (v: number) => canPlant(w.grid, w.occ, nbrs, props.items, v);
+const treeAt = (v: number) => canPlant(w.grid, w.occ, nbrs, props.items, v, w.data.siteVerts);
 refreshProps();
 // Top right: the time-of-day pill, then Reset map (one row, so the clock follows the reset pill as its label grows).
 const topRight = document.createElement('div');
@@ -311,7 +316,7 @@ const startFollow = (key: number) => {
   if (!r) return;
   const L = theme().text.life, W = theme().residents.words, floors = (id: number) => w.data.buildings.find((b) => b.id === id)?.floors ?? 1;
   following = key; followT = 0;
-  followCard.show(residentName(key, r.home), [L.home.replace('{n}', String(floors(r.home))).replace('{place}', W.home), r.work >= 0 ? L.work.replace('{n}', String(floors(r.work))).replace('{place}', W.work) : L.noWork]);
+  followCard.show(residentName(key, r.home), [L.home.replace('{n}', String(floors(r.home))).replace('{place}', W.home), r.work >= 0 ? (isSiteJob(r.work) ? jobWords(w.data.sites, r.work) : L.work.replace('{n}', String(floors(r.work))).replace('{place}', W.work)) : L.noWork]);
 };
 window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && following >= 0) stopFollow(); });
 /** The resident whose figure is within FOLLOW_PICK px of a screen point (nearest on screen), or -1. */
@@ -400,6 +405,7 @@ view.renderer.setAnimationLoop((now) => {
     refreshProps();
     beachFinds.prune(); // (#81)
   }
+  w.peds.season = season;
   w.peds.update(clock.hour, (dtMs / 1000) * clock.speed);
   w.traffic.update((dtMs / 1000) * clock.speed);
   book.update((dtMs / 1000) * clock.speed); // (#78)
@@ -407,7 +413,8 @@ view.renderer.setAnimationLoop((now) => {
   events.update(clock.hour, (dtMs / 1000) * clock.speed);
   eventsView.update(events, view.camera.position, now / 1000, light.home);
   village.update(view.camera.position, now / 1000, { town: w.town, hour: clock.hour, season });
-  figures.draw(w.peds.walkers.values(), w.peds.outdoors.outings, w.peds.strolls.walkers, events.guests);
+  sitesView.update(view.camera.position, season);
+  figures.draw(w.peds.walkers.values(), w.peds.outdoors.outings, w.peds.strolls.walkers, events.guests, w.peds.crew.workers);
   glows.set(figures.mesh.lanterns, light.home);
   for (const e of w.peds.greet.events.splice(0)) { const a = w.peds.actor(e.key); if (a) bubbles.add(a, e.icon, e.dur); }
   for (const e of events.takeBubbles()) { const a = events.actor(e.key); if (a) bubbles.add(a, e.icon, e.dur); }
@@ -441,7 +448,7 @@ const project = (v: number, y = 0): [number, number] => {
 };
 
 if (import.meta.env.DEV) {
-  const handle = { weather, sky, days, events, eventsView, village, tags, share, book, ideas, sound, photo, bubbles, follow: { start: startFollow, stop: stopFollow, get key() { return following; }, residentAt }, openSea, seaLife, colours, config, wild, ray, V3: Vector3, figures, carMeshes, props, debug, view, toolbar, renderer: view.renderer, project, pick, resetMap, generate, edit: (v: number, mode: 'add' | 'remove', fn: () => boolean) => w.town.edit(v, mode, fn, performance.now()), clock };
+  const handle = { weather, sky, days, events, eventsView, village, sitesView, tags, share, book, ideas, sound, photo, bubbles, follow: { start: startFollow, stop: stopFollow, get key() { return following; }, residentAt }, openSea, seaLife, colours, config, wild, ray, V3: Vector3, figures, carMeshes, props, debug, view, toolbar, renderer: view.renderer, project, pick, resetMap, generate, edit: (v: number, mode: 'add' | 'remove', fn: () => boolean) => w.town.edit(v, mode, fn, performance.now()), clock };
   for (const k of ['grid', 'occ', 'town', 'data', 'peds', 'traffic', 'planted', 'wildlife'] as const) Object.defineProperty(handle, k, { get: () => w[k], enumerable: true });
   Object.assign(window, { porchlight: handle });
   Object.assign(handle, { beachFinds }); // (#81)

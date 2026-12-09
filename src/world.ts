@@ -19,15 +19,18 @@ export function createWorld(scene: Scene, seed: number, hour: number, first?: Gr
   town.onHole = setHole ?? null;
   const sea = scene.userData.sea as { setMouth(q: number, mask: number, edges: [number, number][]): void } | undefined; // (the scene's sea, see render/scene.ts: river mouths open channels in it)
   if (sea) town.onMouth = (q, mask, edges) => sea.setMouth(q, mask, edges);
-  const data = new TownData(grid, occ, town);
+  const planted: Planted = new Map();
+  const ref: { treeSeed: number } = { treeSeed: seed };
+  const data = new TownData(grid, occ, town, () => ref.treeSeed, () => planted);
   const traffic = new Traffic(data);
   const peds = new Pedestrians(data, grid.vertexCount * MAX_FLOORS, traffic);
   peds.rebuild(hour);
   town.setGarages(peds.garageHomes);
-  const planted: Planted = new Map();
   const wildlife = new Wildlife(seed);
   /** House names the player gave, by vertex (#74); shop signs are `town.signs`. */
   const names = new Map<number, string>();
-  return { names, seed, grid, occ, groundAt: makeGroundAt(grid, occ), town, data, traffic, peds, planted, treeSeed: seed, genSeed: -1 as number, wildlife, dispose: () => town.dispose() };
+  const world = { names, seed, grid, occ, groundAt: makeGroundAt(grid, occ), town, data, traffic, peds, planted, treeSeed: seed, genSeed: -1 as number, wildlife, dispose: () => town.dispose() };
+  Object.defineProperty(ref, 'treeSeed', { get: () => world.treeSeed });
+  return world;
 }
 export type World = ReturnType<typeof createWorld>;

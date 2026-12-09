@@ -8,6 +8,7 @@ import type { FindKit } from './finds';
 import type { FerryKit } from './ferry';
 import type { KeepsText } from './keeps';
 import type { CoreAct } from '../town/life';
+import type { WorkSiteKit } from './sites';
 import type { BuildRules, VillageKit, MobilityKit, OpenSeaKit, ResidentsKit, SkyKit, SoundKit, SurroundKit, ToolsKit } from './kits';
 
 /**
@@ -205,6 +206,8 @@ export interface Theme {
   id: string;
   /** Mills with a waterwheel and cobbled junction squares (Hearthmoor); absent in the Bay. */
   village?: VillageKit;
+  /** Work sites and the jobs at them (R9-TS-18, R11); absent in the Bay: no sites, shop jobs only. */
+  sites?: WorkSiteKit;
   /** Piers and quays of a period world; absent: the Bay's railed boardwalk. */
   piers?: PierLook;
   /** Palette and light: named colours, wall and roof families, baked vertex colours, photo grades. Engine-owned: how colours are picked and blended. */

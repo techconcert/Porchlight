@@ -136,6 +136,8 @@ export const treeClear = (grid: Grid, occ: Occupancy, nbrs: number[][], v: numbe
   isFreeMeadow(grid, occ, nbrs, v) && nbrs[v]!.every((n) => occ.floors(n) === 0 && occ.ground(n) === 0);
 
 
+const NONE: ReadonlySet<number> = new Set();
+
 /** Tree kinds the player plants (0 round, 1 conifer, 2 blossom), by vertex. */
 export type Planted = Map<number, 0 | 1 | 2>;
 
@@ -143,8 +145,8 @@ export type Planted = Map<number, 0 | 1 | 2>;
 export const isFreeMeadow = (grid: Grid, occ: Occupancy, nbrs: number[][], v: number) => grid.terrain[v] === LAND && occ.ground(v) === 0 && nbrs[v]!.every((n) => grid.terrain[n] === LAND);
 
 /** May a tree be planted at v? Open meadow with no tree or garden on it already (planted or procedural, per the current prop set). */
-export const canPlant = (grid: Grid, occ: Occupancy, nbrs: number[][], props: PropSet, v: number) =>
-  isFreeMeadow(grid, occ, nbrs, v) && !props.trees.some((t) => t.v === v) && !props.gardens.some((g) => g.v === v) && !props.courtyards.some((c) => c.includes(v));
+export const canPlant = (grid: Grid, occ: Occupancy, nbrs: number[][], props: PropSet, v: number, reserved: ReadonlySet<number> = NONE) =>
+  isFreeMeadow(grid, occ, nbrs, v) && !reserved.has(v) && !props.trees.some((t) => t.v === v) && !props.gardens.some((g) => g.v === v) && !props.courtyards.some((c) => c.includes(v));
 
 /** Forget planted trees that no longer stand (their vertex was built on, paved or flooded): they do not come back when it is cleared. */
 export function prunePlanted(planted: Planted, props: PropSet): void {
@@ -159,12 +161,12 @@ export function prunePlanted(planted: Planted, props: PropSet): void {
  * road, sidewalk (the strip lies on the road side of the cell edge), door (doors face sidewalks) and garage apron. Building or paving the vertex removes it.
  * Lamps stand against house walls that face a sidewalk, away from doors and garages.
  */
-export function placeProps(grid: Grid, occ: Occupancy, nbrs: number[][], buildings: Building[], planted: Planted = new Map(), seed = 0): PropSet {
+export function placeProps(grid: Grid, occ: Occupancy, nbrs: number[][], buildings: Building[], planted: Planted = new Map(), seed = 0, reserved: ReadonlySet<number> = NONE): PropSet {
   const P = grid.positions, out: PropSet = { trees: [], gardens: [], lamps: [], paths: [], features: [], courtyards: findCourtyards(grid, occ, nbrs), plazas: findPlazas(grid, occ), decor: [], strings: [], trades: [] };
   const court = new Set(out.courtyards.flat());
   for (const region of out.courtyards) { const d = dressCourtyard(grid, nbrs, region, planted); out.trees.push(...d.trees); out.gardens.push(...d.gardens); out.paths.push(...d.paths); out.features.push(...d.features); }
   const plaza = new Set(out.plazas.flat());
-  const free = (v: number) => isFreeMeadow(grid, occ, nbrs, v) && !court.has(v);
+  const free = (v: number) => isFreeMeadow(grid, occ, nbrs, v) && !court.has(v) && !reserved.has(v);
   const spots = clusterSpots(grid, nbrs, seed);
   // Homes by ground vertex (a garden belongs to a home).
   const homeAt = new Map<number, Building>();

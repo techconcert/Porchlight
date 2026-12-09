@@ -10,6 +10,8 @@ import { Outdoors } from './outdoors';
 import type { Act, Actor } from './life';
 import { Greetings } from './greet';
 import { Strolls, type StrollRoute } from './strolls';
+import { SiteCrew, isSiteJob, type Site } from './sites';
+import type { Season } from './season';
 
 /** Sideways shift of the walking line to the right of travel (the sidewalk strip holds two people side by side; the line runs a quarter of the way in from its middle). */
 const OFFSET = 0.07;
@@ -33,6 +35,8 @@ export interface Walker extends Resident {
   then: boolean;
   /** True when the route starts at a door (grow out of it) rather than mid-street after a re-path. */
   fromDoor: boolean;
+  /** The route ends in the open (a work site): keep full size to the end instead of shrinking into a door. */
+  open: boolean;
   speed: number;
   x: number; y: number; z: number; dx: number; dy: number; sc: number; phase: number;
   fade: number;
@@ -95,8 +99,12 @@ export class Pedestrians {
   /** Dusk strollers with a dog or a lantern (#75). `waterside(x, y)`: a sidewalk point beside the sea or a river (set by main.ts); strolls head there when they can. */
   readonly strolls = new Strolls();
   waterside: ((x: number, y: number) => boolean) | null = null;
+  /** Residents working at sites in the open (R9-TS-18); empty in a world without sites. */
+  readonly crew = new SiteCrew();
+  /** The season, set by the game loop each frame: it picks the acts at the sites. */
+  season: Season = 'summer';
 
-  constructor(private readonly town: { buildings: Building[]; walks: WalkGraph }, private readonly size: number, readonly traffic?: Traffic) {
+  constructor(private readonly town: { buildings: Building[]; walks: WalkGraph; sites?: readonly Site[] }, private readonly size: number, readonly traffic?: Traffic) {
     this.occupied = new Uint8Array(size).fill(1);
     this.resident = new Int32Array(size);
     this.present = new Int32Array(size);
@@ -125,7 +133,8 @@ export class Pedestrians {
   }
 
   private begin(w: Walker, r: Route, place: Place, fromDoor: boolean, then = false): void {
-    Object.assign(w, { state: 'walk', place, route: r, s: 0, seg: 0, fromDoor, then });
+    const site = isSiteJob(w.work), open = site && place === 'work';
+    Object.assign(w, { state: 'walk', place, route: r, s: 0, seg: 0, fromDoor: fromDoor && !(site && place === 'home'), then, open });
     this.pose(w);
   }
 
@@ -144,7 +153,8 @@ export class Pedestrians {
   rebuild(hour: number): void {
     this.cache.clear();
     const res = assignJobs(this.town, this.walkers);
-    this.drivers = carDrivers(res.values());
+    this.drivers = carDrivers(this.town.sites?.length ? [...res.values()].filter((r) => !isSiteJob(r.work)) : res.values());
+    this.crew.setSites(this.town.sites ?? []);
     this.garageHomes = new Set([...this.drivers].map((k) => res.get(k)!.home));
     this.traffic?.rebuild(this.drivers);
     for (const [k, w] of this.walkers) if (!res.has(k)) { w.home = -1; if (w.state === 'rest') this.walkers.delete(k); else this.strand(w); }
@@ -152,7 +162,7 @@ export class Pedestrians {
       let w = this.walkers.get(k);
       if (!w) {
         const h = hash(k, 5);
-        w = { ...r, state: 'rest', place: r.work >= 0 ? placeAt(r.schedule, hour) : 'home', route: { pts: [], cum: [] }, s: 0, seg: 0, fromDoor: true, then: false, speed: WALK_SPEED * (0.9 + 0.2 * ((h >>> 8) % 100) / 100), x: 0, y: 0, z: 0, dx: 0, dy: 1, sc: 1, phase: 0, fade: 0, cool: 0, pause: 0, look: [h % theme().palette.coats.length, (h >>> 4) % theme().palette.pants.length, (h >>> 8) % theme().palette.skin.length] };
+        w = { ...r, state: 'rest', place: r.work >= 0 ? placeAt(r.schedule, hour) : 'home', route: { pts: [], cum: [] }, s: 0, seg: 0, fromDoor: true, open: false, then: false, speed: WALK_SPEED * (0.9 + 0.2 * ((h >>> 8) % 100) / 100), x: 0, y: 0, z: 0, dx: 0, dy: 1, sc: 1, phase: 0, fade: 0, cool: 0, pause: 0, look: [h % theme().palette.coats.length, (h >>> 4) % theme().palette.pants.length, (h >>> 8) % theme().palette.skin.length] };
         this.walkers.set(k, w);
         continue;
       }
@@ -179,7 +189,7 @@ export class Pedestrians {
     w.z = hs ? hs[i]! + (hs[i + 1]! - hs[i]!) * t : 0;
     if (len > 1e-9) { w.dx = (bx - ax) / len; w.dy = (by - ay) / len; }
     const total = cum[n - 1]!;
-    w.sc = Math.min(1, w.fromDoor ? w.s / DOOR : 1, (total - w.s) / DOOR);
+    w.sc = Math.min(1, w.fromDoor ? w.s / DOOR : 1, w.open ? 1 : (total - w.s) / DOOR);
     w.phase = w.s * 14;
   }
 
@@ -246,7 +256,7 @@ export class Pedestrians {
           this.pose(w);
           if (tr && w.route.cross?.[w.seg]) tr.crossing.push(w.x, w.y);
         } else if (w.then) this.board(w);
-        else w.state = 'rest';
+        else { w.state = 'rest'; if (w.open) this.crew.arrive(w.key); }
       } else if (w.state === 'drive') this.driving(w);
       else if ((w.fade += dt / FADE_SECONDS) >= 1) {
         if (w.home < 0) { this.walkers.delete(k); continue; }
@@ -255,6 +265,7 @@ export class Pedestrians {
       } else w.sc = 1 - w.fade;
       if (w.home >= 0) { this.resident[w.home]!++; if (w.state === 'rest' && w.place === 'home') this.present[w.home]!++; }
     }
+    if (this.crew.active) this.crew.update(hour, dt, this.season, this.walkers);
     this.outdoors.update(hour, dt, this.walkers);
     this.greet.update(dt, this.walkers.values());
     this.strolls.update(hour, dt, this.walkers, (key, home) => this.outdoors.outings.some((o) => o.key === key || o.home === home));
@@ -292,6 +303,8 @@ export class Pedestrians {
   act(w: Walker): Act {
     const out = this.outdoors.outings.find((o) => o.key === w.key);
     if (out) return out.kind;
+    const crew = this.crew.get(w.key);
+    if (crew) return crew.kind;
     const st = this.strolls.walkers.find((o) => o.key === w.key);
     if (st) return Strolls.returning(st) ? 'stroll-home' : 'stroll';
     if (w.state === 'walk') return w.pause > 0 ? 'chat' : w.place === 'work' ? 'work-walk' : 'home-walk';
@@ -304,6 +317,7 @@ export class Pedestrians {
     const out: Actor[] = [];
     for (const w of this.walkers.values()) if (w.state === 'walk') out.push({ key: w.key, x: w.x, y: w.y, z: w.z, act: this.act(w) });
     for (const o of this.outdoors.outings) out.push({ key: o.key, x: o.x, y: o.y, z: o.z, act: o.kind });
+    for (const o of this.crew.workers) out.push({ key: o.key, x: o.x, y: o.y, z: o.z, act: o.kind });
     for (const o of this.strolls.walkers) out.push({ key: o.key, x: o.x, y: o.y, z: o.z, act: Strolls.returning(o) ? 'stroll-home' : 'stroll' });
     return out;
   }
@@ -313,6 +327,8 @@ export class Pedestrians {
     if (o) return { key, x: o.x, y: o.y, z: o.z, act: o.kind };
     const st = this.strolls.walkers.find((x) => x.key === key);
     if (st) return { key, x: st.x, y: st.y, z: st.z, act: Strolls.returning(st) ? 'stroll-home' : 'stroll' };
+    const cw = this.crew.get(key);
+    if (cw) return { key, x: cw.x, y: cw.y, z: cw.z, act: cw.kind };
     const w = this.walkers.get(key);
     return w && w.state === 'walk' ? { key, x: w.x, y: w.y, z: w.z, act: this.act(w) } : undefined;
   }
@@ -323,7 +339,8 @@ export class Pedestrians {
     if (!w || w.home < 0) return undefined;
     const a = this.actor(key);
     if (a) return { ...a, visible: true };
-    const door = this.town.buildings.find((b) => b.id === (w.place === 'work' ? w.work : w.home))?.door;
+    const spot = w.place === 'work' && isSiteJob(w.work) ? this.crew.spotOf(w.work) : undefined;
+    const door = spot ?? this.town.buildings.find((b) => b.id === (w.place === 'work' ? w.work : w.home))?.door;
     const at = w.state === 'drive' || !door ? w : door;
     return { key, x: at.x, y: at.y, z: 0, act: this.act(w), visible: false };
   }

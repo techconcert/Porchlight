@@ -1,5 +1,6 @@
 import { hash } from '../grid/rng';
 import { theme } from '../theme';
+import { allActs } from './sites';
 
 /** What a resident is doing right now, read off the sim (Pedestrians.act). Moods (#68), the follow card (#67) and greetings (#69) all start from this. */
 export type Act = string;
@@ -17,7 +18,7 @@ export function moodOf(act: Act, hour: number): Mood | null {
     case 'work-walk': return hour < 9.5 ? 'cup' : null; // coffee on the way to work
     case 'home-walk': return hour >= 16.5 && hour < 20 ? 'bread' : null; // something for supper on the way home
     case 'stroll-home': return hour >= 21 ? 'zzz' : 'note'; // heading home late: sleepy
-    default: return theme().residents.acts.find((a) => a.id === act)?.mood(hour) ?? null;
+    default: return allActs().find((a) => a.id === act)?.mood(hour) ?? null;
   }
 }
 
@@ -74,4 +75,4 @@ export function residentName(key: number, home: number): string {
   return `${names[hash(key, 101) % names.length]} ${families[hash(home, 103) % families.length]}`;
 }
 /** The card sentence for an activity. */
-export const doingText = (act: Act): string => theme().residents.acts.find((a) => a.id === act)?.doing ?? theme().text.life.doing[act as CoreAct];
+export const doingText = (act: Act): string => allActs().find((a) => a.id === act)?.doing ?? theme().text.life.doing[act as CoreAct];
