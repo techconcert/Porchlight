@@ -5,23 +5,24 @@ import { chooseWorld } from './boot';
 
 describe('registry', () => {
   it('lists the nine worlds, the Bay first, with three highlights each and unique ids', () => {
-    expect(PICKER_WORLDS.map((w) => w.id)).toEqual(['bay', 'reddust', 'kelp', 'lantern', 'hearthmoor', 'oasis', 'frostfjord', 'cloudrest', 'wildwood']);
-    expect(WORLDS.map((w) => w.id)).toEqual([...PICKER_WORLDS.map((w) => w.id), 'proof']); // (the developer world is last: the island-code index order is append-only)
+    expect(WORLDS.filter((w) => w.id !== 'proof').map((w) => w.id)).toEqual(['bay', 'reddust', 'kelp', 'lantern', 'hearthmoor', 'oasis', 'frostfjord', 'cloudrest', 'wildwood']);
+    expect(WORLDS[WORLDS.length - 1]!.id).toBe('proof'); // (the developer world is last: the island-code index order is append-only)
     expect(new Set(WORLDS.map((w) => w.id)).size).toBe(10);
     for (const w of WORLDS) { expect(w.name.length).toBeGreaterThan(2); expect(w.pitch.length).toBeGreaterThan(10); expect(w.highlights).toHaveLength(3); expect(w.accent).toBeGreaterThan(0); }
     expect(world('bay').name).toBe('Porchlight Bay');
     expect(world('bay').music?.title).toBe('Noon By The Bay');
     expect(WORLDS.filter((w) => w.music)).toHaveLength(1);
   });
-  it('the picker lists exactly the nine worlds and no developer world', () => {
-    expect(PICKER_WORLDS).toHaveLength(9);
+  it('the picker lists every world but the developer ones (proof, and Frostfjord until its release)', () => {
+    expect(PICKER_WORLDS).toHaveLength(WORLDS.length - WORLDS.filter((w) => w.dev).length);
     expect(PICKER_WORLDS.some((w) => w.dev)).toBe(false);
     expect(PICKER_WORLDS.map((w) => w.id)).not.toContain('proof');
   });
-  it('only the Bay and the developer proof world have a loader, and each loads a theme with its id', async () => {
-    expect(WORLDS.filter((w) => w.load).map((w) => w.id)).toEqual(['bay', 'proof']);
-    expect(WORLDS.filter((w) => w.dev).map((w) => w.id)).toEqual(['proof']);
+  it('only the built worlds have a loader, and each loads a theme with its id', async () => {
+    expect(WORLDS.filter((w) => w.load).map((w) => w.id)).toEqual(['bay', 'frostfjord', 'proof']);
+    expect(WORLDS.filter((w) => w.dev).map((w) => w.id)).toEqual(['frostfjord', 'proof']);
     expect((await world('bay').load!()).id).toBe('bay');
+    expect((await world('frostfjord').load!()).id).toBe('frostfjord');
     expect((await world('proof').load!()).id).toBe('proof');
     expect(activeWorld().id).toBe('bay');
     expect(isWorldId('bay')).toBe(true);
@@ -40,6 +41,8 @@ describe('worldAccess', () => {
     for (const w of WORLDS.slice(1)) expect(worldAccess(w.id)).toBe('comingSoon');
     expect(worldAccess('proof')).toBe('comingSoon'); // (a developer world needs ?worlds=all)
     expect(worldAccess('proof', { all: true })).toBe('playable');
+    expect(worldAccess('frostfjord')).toBe('comingSoon'); // (dev until its release)
+    expect(worldAccess('frostfjord', { all: true })).toBe('playable');
     expect(worldAccess('unknown')).toBe('comingSoon');
   });
   it('knows the locked state, and nothing is locked in Release 9', () => {

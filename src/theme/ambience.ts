@@ -33,6 +33,8 @@ export interface AmbienceKit {
   };
   snow: number;
   petal: number;
+  /** The seasons of the `auto` year in order, one per `SEASON_DAYS` game days, repeating (absent: summer, autumn, winter, spring). A snowy world lists its winters more often. */
+  year?: readonly Season[];
   seasons: Record<Season, SeasonLook>;
   /** Each worn thing in the person frame (see `weather.umbrella`), white where it takes the resident's colour. */
   wear: Record<Wear, (b: Builder) => void>;
