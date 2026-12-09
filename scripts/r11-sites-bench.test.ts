@@ -1,17 +1,17 @@
-// Frame cost of work sites (R9-TS-18: at most 0.3 ms at 200 residents). Opt in: BENCH=1 npx vitest run src/town/sites.perf.test.ts; prints the numbers to /tmp/ws-bench.json.
+// Frame cost of work sites (R9-TS-18: at most 0.3 ms at 200 residents). Opt in: BENCH=1 npx vitest run --root . scripts/r11-sites-bench.test.ts; prints the numbers to /tmp/ws-bench.json.
 import { writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { buildGrid, vertexNeighbors } from '../grid/grid';
-import { Occupancy } from '../grid/occupancy';
-import { GRID_RADIUS, GRID_SEED, LATTICE_EDGE, MAX_FLOORS, RELAX_ITERATIONS } from '../config';
-import { setTheme } from '../theme';
-import { bayTheme } from '../theme/bay';
-import { hearthmoorTheme } from '../theme/hearthmoor';
-import { deriveBuildings } from './buildings';
-import { generateTown } from './generate';
-import { attachSites, placeSites } from './sites';
-import { buildWalkGraph } from './walks';
-import { Pedestrians } from './walkers';
+import { buildGrid, vertexNeighbors } from '../src/grid/grid';
+import { Occupancy } from '../src/grid/occupancy';
+import { GRID_RADIUS, GRID_SEED, LATTICE_EDGE, MAX_FLOORS, RELAX_ITERATIONS } from '../src/config';
+import { setTheme } from '../src/theme';
+import { bayTheme } from '../src/theme/bay';
+import { hearthmoorTheme } from '../src/theme/hearthmoor';
+import { deriveBuildings } from '../src/town/buildings';
+import { generateTown } from '../src/town/generate';
+import { attachSites, placeSites } from '../src/town/sites';
+import { buildWalkGraph } from '../src/town/walks';
+import { Pedestrians } from '../src/town/walkers';
 
 describe.skipIf(!process.env.BENCH)('work sites frame cost', () => {
   it('crew update and placement at about 200 residents', () => {
