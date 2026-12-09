@@ -61,6 +61,8 @@ export interface OpenSeaKit {
   cottage?(parts: BufferGeometry[], glass: BufferGeometry[], x: number, y: number, z: number, yaw: number, w: number, d: number, h: number, wall: number, roof: number): void;
   /** Colour (0..1 rgb) of the shallows' halo round an islet (the Bay's is tropical turquoise). */
   halo?: [number, number, number];
+  /** Leaf colours (hex) of the trees and bushes on the islets. */
+  leaves?: number[];
 }
 export interface SeaBoat { kind: 0 | 1 | 2; hull: number; trim: number; coat: number }
 /** A beacon in place of the lighthouse: built on the plan's rock islet; `lampY` is the flame's height above the foot. A `fire` replaces the glass lantern and the sweeping beam by a flickering flame and a warm glow. */

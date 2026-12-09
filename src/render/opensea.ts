@@ -224,12 +224,12 @@ function lighthouse(parts: BufferGeometry[], glass: BufferGeometry[], x: number,
 
 /** Trees and bushes of an islet on the grass above the beach, clear of the cottages and the lighthouse. */
 function vegetation(parts: BufferGeometry[], i: Islet, taken: [number, number, number][], rnd: () => number, hide: [number, number, number][] = []): void {
-  const want = Math.round(3 + i.r * 0.35), placed: [number, number][] = [];
+  const want = Math.round(3 + i.r * 0.35), placed: [number, number][] = [], themed = theme().openSea.leaves, leaves = themed ? themed.map((h) => new Color(h)) : LEAVES;
   for (let n = 0; n < 160 && placed.length < want; n++) {
     const t = n * 2.399963 + rnd() * 0.3, rho = 0.12 + Math.sqrt((n + 0.5) / 160) * 0.62, [x, z] = isletPoint(i, t, rho), y = isletY(i, t, rho);
     if (y - SEA_Y < 0.8 || taken.some(([tx, tz, tr]) => Math.hypot(x - tx, z - tz) < tr) || placed.some(([px, pz]) => Math.hypot(x - px, z - pz) < 2.4)) continue;
     placed.push([x, z]);
-    const bush = rnd() < 0.3, s = bush ? 0.45 + rnd() * 0.3 : 0.75 + rnd() * 0.55, leaf = LEAVES[Math.floor(rnd() * LEAVES.length)]!, tint = new Color().copy(leaf).multiplyScalar(bush ? 0.88 : 1);
+    const bush = rnd() < 0.3, s = bush ? 0.45 + rnd() * 0.3 : 0.75 + rnd() * 0.55, leaf = leaves[Math.floor(rnd() * leaves.length)]!, tint = new Color().copy(leaf).multiplyScalar(bush ? 0.88 : 1);
     const yaw = rnd() * TAU;
     if (hide.some(([hx, hz, hr]) => Math.hypot(x - hx, z - hz) < hr)) continue;
     parts.push(bake(ball(), (_px, py) => c2.copy(tint).multiplyScalar(0.84 + 0.2 * sstep(y, y + 2.6 * s, py)), tf(x, y + s * 0.55, z, yaw, s * 1.05, s * (bush ? 0.8 : 1.25), s * 1.05)));
@@ -312,9 +312,10 @@ function beamGeometry(): BufferGeometry {
 /** A beacon's flame (R10): three nested tapering cones (a hot core in a yellow and an orange tongue), unlit, vertex-coloured, base at the origin, `size` tall. */
 function fireGeometry(size: number): BufferGeometry {
   const parts: BufferGeometry[] = [];
-  for (const [r, h, hex, lean] of [[0.62, 1, 0xe4631f, 0], [0.45, 0.82, 0xffa930, 0.08], [0.28, 0.6, 0xffe27a, -0.05], [0.18, 0.78, 0xffa930, 0.2]] as const) {
-    const c = new CylinderGeometry(0.02, r * size, h * size, 7, 2);
-    c.translate(lean * size, h * size / 2, 0);
+  // [base radius, height, colour, dx, dz]: a broad orange body, a yellow core and three leaning tongues.
+  for (const [r, h, hex, dx, dz] of [[0.6, 0.9, 0xe4631f, 0, 0], [0.42, 1.25, 0xff9a2e, 0, 0], [0.26, 1.0, 0xffe27a, 0, 0], [0.24, 0.95, 0xff9a2e, 0.28, 0.1], [0.22, 0.8, 0xe4631f, -0.2, 0.26], [0.2, 0.85, 0xff9a2e, -0.12, -0.28]] as const) {
+    const c = new CylinderGeometry(0.01, r * size, h * size, 6, 1);
+    c.translate(dx * size, h * size / 2, dz * size);
     parts.push(bake(c, hex));
   }
   const g = mergeGeometries(parts, false)!;
@@ -322,14 +323,14 @@ function fireGeometry(size: number): BufferGeometry {
   g.deleteAttribute('normal');
   return g;
 }
-/** The glow of a beacon fire at night: three nested soft shells round the flame, additive, alpha by vertex (rim fading out). */
+/** The glow of a beacon fire at night: six nested soft shells round the flame, additive, alpha by vertex (close steps, so no visible rings). */
 function glowGeometry(size: number): BufferGeometry {
   const shells: BufferGeometry[] = [];
-  for (const [r, alpha] of [[2.4, 0.05], [1.5, 0.08], [0.85, 0.12]] as const) {
-    const sph = new SphereGeometry(r * size, 10, 7), p = sph.getAttribute('position')!, a: number[] = [];
-    for (let n = 0; n < p.count; n++) a.push(1, 0.62, 0.22, alpha);
+  for (let k = 0; k < 6; k++) {
+    const sph = new SphereGeometry((0.7 + k * 0.5) * size, 10, 7), p = sph.getAttribute('position')!, a: number[] = [];
+    for (let n = 0; n < p.count; n++) a.push(1, 0.62, 0.22, 0.03);
     sph.setAttribute('color', new Float32BufferAttribute(a, 4));
-    sph.translate(0, size * 0.5, 0);
+    sph.translate(0, size * 0.55, 0);
     shells.push(sph);
   }
   const g = mergeGeometries(shells, false)!;
@@ -546,7 +547,7 @@ export function createOpenSea(scene: Scene): OpenSea {
     setLight(light) {
       night = 1 - sstep(1.3, 2.3, light.sunI);
       glassMat.color.copy(glassDay).lerp(glassNight, night);
-      if (beam) { beamMat.opacity = night; beam.visible = night > 0.01; }
+      if (beam) { beamMat.opacity = flicker ? 1 - sstep(1.2, 1.8, light.sunI) : night; beam.visible = beamMat.opacity > 0.01; }
       const day = 1 - night;
       haloMat.color.setRGB(1, 1, 1).multiplyScalar(0.3 + 0.7 * day);
     },

@@ -15,8 +15,9 @@ import { tradeKit } from './trades';
 import { building, ground } from './kit';
 import { props, events } from './props';
 import { tree } from './trees';
+import { seaParts, seaSkyKeys } from './sea';
 
-const sky: SkyKit = { kind: 'dome', keys: palette.skyKeys };
+const sky: SkyKit = { kind: 'dome', keys: seaSkyKeys }; // (the sky keys with a grey-green sea tint)
 
 export const hearthmoorTheme: Theme = {
   ...bayTheme,
@@ -37,4 +38,5 @@ export const hearthmoorTheme: Theme = {
     lane: { unpaved: true },
   },
   props: { ...props, coats: coatsRGB, tree },
+  ...seaParts(bayTheme),
 };
