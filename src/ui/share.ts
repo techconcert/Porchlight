@@ -100,6 +100,8 @@ export function createShare({ world, reset, loaded }: Options) {
     saving = false;
     if (again) { again = false; void save(); }
   }
+  /** Save now and resolve once it is written (the Worlds menu entry leaves the page after it). Does nothing before the start-up restore is done. */
+  const flush = async (): Promise<void> => { if (!ready) return; while (saving) await new Promise((r) => setTimeout(r, 20)); await save(); };
   /** Something the code holds changed: save soon. */
   const changed = () => { if (!ready) return; window.clearTimeout(timer); timer = window.setTimeout(() => void save(), 1500); };
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && timer) void save(); });
@@ -118,5 +120,5 @@ export function createShare({ world, reset, loaded }: Options) {
   void start();
   window.addEventListener('hashchange', () => { const h = fromHash(); if (h) { openLoad(h); clearHash(); } });
 
-  return { openShare, openLoad, load, code, changed };
+  return { openShare, openLoad, load, code, changed, flush };
 }
