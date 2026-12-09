@@ -24,6 +24,8 @@ export interface StoneWall {
   mortar?: boolean;
   /** Colour slot of every stone (a building's `SLOT.STONEB + owner`: one family per building, stones vary only by about 8% in value). Without it the stones mix the whole stone palette (banks, cheeks). */
   slot?: number;
+  /** Uncut fieldstone (Viking): rounder, lumpier, bigger stones that stand a little prouder. Default false: the Bay's squared tiles. */
+  rough?: boolean;
 }
 
 const UP: V3 = [0, 0, 1];
@@ -46,7 +48,7 @@ const st = { len: [0.1, 0.26], p: 8, wob: 0.05, wander: 0.007, split: 0.12, shor
  */
 export function stoneWall(K: Kit, w: StoneWall): void {
   const { at, n, u, s0, s1, z0, z1, seed } = w;
-  const mid = K.mid, lenK = (w.len ?? 1) * (mid ? 1.7 : 1), relief = Math.min(w.proud ?? st.relief, 0.006);
+  const mid = K.mid, lenK = (w.len ?? 1) * (mid ? 1.7 : 1), relief = Math.min(w.proud ?? (w.rough ? 0.009 : st.relief), w.rough ? 0.011 : 0.006), pExp = w.rough ? 2.9 : st.p, wobK = w.rough ? 0.2 : st.wob;
   const h = z1 - z0, span = s1 - s0, N = mid ? 5 : st.N;
   if (h < 0.02 || span < 0.03) return;
   const rows = Math.max(1, Math.round(h / ((w.row ?? st.rowH) * (mid ? 1.6 : 1))));
@@ -88,11 +90,11 @@ export function stoneWall(K: Kit, w: StoneWall): void {
         if (hw < 0.012) return;
         const slot = w.slot ?? stoneSlot(rr(3 + pi)), t = w.slot !== undefined ? 0.92 + 0.16 * rr(4 + pi) : 0.8 + 0.35 * rr(4 + pi), ph = relief * (0.7 + 0.6 * rr(5 + pi)), ph0 = 0.0008;
         const th0 = rr(9 + pi) * 0.5, ring: V3[] = [], nrm: V3[] = [], sh: number[] = [];
-        const pw = 2 / (st.p * (0.85 + 0.3 * rr(10 + pi)));
+        const pw = 2 / (pExp * (0.85 + 0.3 * rr(10 + pi)));
         let zsum = 0;
         const xy: [number, number][] = [];
         for (let q = 0; q < N; q++) {
-          const th = th0 + ((q + 0.35 * (rr(20 + q + pi * 9) - 0.5)) * 2 * Math.PI) / N, c = Math.cos(th), sn = Math.sin(th), wob = 1 + st.wob * (rr(40 + q + pi * 9) - 0.5) * 2;
+          const th = th0 + ((q + 0.35 * (rr(20 + q + pi * 9) - 0.5)) * 2 * Math.PI) / N, c = Math.cos(th), sn = Math.sin(th), wob = 1 + wobK * (rr(40 + q + pi * 9) - 0.5) * 2;
           xy.push([Math.sign(c) * Math.abs(c) ** pw * wob, Math.sign(sn) * Math.abs(sn) ** pw * wob]);
         }
         // Rescale the outline to touch all four sides of its cell (stones fill the wall; only a thin joint is left).

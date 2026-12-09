@@ -4,11 +4,12 @@
 import type { States } from '../../../modules/select';
 import type { BuildingOpts } from '../../../modules/layout';
 import type { Template } from '../../../modules/kit';
-import { buildingTemplate } from '../../bay/kit/build';
+import type { PierOpts } from '../../../modules/layout';
+import { buildingTemplate, groundTemplate } from '../../bay/kit/build';
 import { withExtras, type Extras } from '../../bay/kit/extras';
 
 /** How much steeper than the Bay the roofs are (times the Bay's rise per vertex). */
-export const PITCH = 1.55;
+export const PITCH = 1.85;
 /** The engine's plan rises up to 1.55 on a steep gable: after the pitch factor no roof is taller than this many floors of the Bay's rise. */
 const RISE_MAX = 1.35;
 
@@ -24,3 +25,6 @@ export function frostBuilding(c: States, variant: number, o: BuildingOpts = {}):
   const plain: BuildingOpts = { ...o, rise, tower: 0, finial: -1, bands: 0, towerWalls: 0, bell: 0, cupola: -1, dormerP: 0, gw: 0, porch: false };
   return withExtras(extras, () => buildingTemplate(c, variant, plain));
 }
+
+/** Ground cell of a trodden snow lane: no kerb, paint or crossings, soft ruts, boardwalks with a log edge beside the houses. */
+export const frostGround = (states: States, lines = 0, apron = 0, pier?: PierOpts, head = 0, fall = 0): Template => groundTemplate(states, lines, apron, pier, head, fall, { unpaved: true, boards: true });

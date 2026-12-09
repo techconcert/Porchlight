@@ -380,6 +380,7 @@ view.renderer.setAnimationLoop((now) => {
   const season = seasonAt(sky.picks.season, days.tick(clock.hour));
   const snow = updateSeason(season, dtMs / 1000);
   figures.setSeason(season);
+  if (theme().surround.ice) { view.sea.setIce(snow); view.sea.setHuts(snow > 0.8); } // (Frostfjord: the shallows freeze with the snow)
   weather.update(weatherAt(sky.picks.weather, w.seed, days.tick(clock.hour), clock.hour), dtMs / 1000, now / 1000, view.camera, view.controls.target, view.weather.fog, snow); // (#85)
   figures.setRain(weather.now.rain * (1 - snow));
   w.town.setCamera(view.camera.position.x, view.camera.position.y, view.camera.position.z);

@@ -14,6 +14,8 @@ import type { Mood } from '../town/life';
 export interface SkyKit {
   kind: 'dome' | 'space' | 'waterSurface';
   keys: readonly SkyKey[];
+  /** Soft aurora curtains in the night sky of the dome (Frostfjord). Absent: none are built. */
+  aurora?: boolean;
 }
 
 /**
@@ -33,6 +35,8 @@ export interface SurroundKit {
   shore: { sand: number; wet: number; bed: number };
   /** Colour of the flat ground of a `plain` surround (hex); ignored by the other kinds. */
   plain?: number;
+  /** The shallows freeze over with the season's snow (render/sea.ts `setIce`, Frostfjord). Absent: open water all year. */
+  ice?: boolean;
 }
 
 /**

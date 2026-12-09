@@ -334,14 +334,20 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
       if (valley || H < 0.2) return;
       const rake: V3[] = [];
       for (let i = 8; i >= 0; i--) rake.push(W(ds[i]!, zs[i]! + 0.01, 0.014));
-      const sl = Math.max(0.2, (zs[0]! - zs[1]!) / Math.max(1e-4, ds[1]! - ds[0]!)), past = 0.085;
+      const sl = Math.max(0.2, (zs[0]! - zs[1]!) / Math.max(1e-4, ds[1]! - ds[0]!)), past = 0.16;
       rake.push(W(-past, H + 0.01 + sl * past, 0.014));
-      roll(K, rake, null, 0.017, -0.1, Math.PI + 0.1, SLOT.TIMBER, (_i, phi) => 0.7 + 0.3 * Math.sin(phi), false, nn, 0);
-      const tip = W(-past, H + 0.01 + sl * past, 0.016), dl = Math.hypot(1, sl), dx = -ax[0] / dl, dy = -ax[1] / dl, dz = sl / dl;
-      const head: V3 = [tip[0] + dx * 0.04, tip[1] + dy * 0.04, tip[2] + dz * 0.04 + 0.012];
-      K.beam(tip, head, nn, 0.038, 0.024, SLOT.AWNINGB + k, 1, 0.01);
-      K.beam(head, [head[0] + dx * 0.045, head[1] + dy * 0.045, head[2] - 0.022], nn, 0.026, 0.02, SLOT.AWNINGB + k, 1.05, 0.008);
-      K.prism(head[0] - dx * 0.004, head[1] - dy * 0.004, 0.011, head[2] + 0.006, head[2] + 0.03, SLOT.AWNINGB + k, 0.004, 0.9);
+      roll(K, rake, null, 0.024, -0.1, Math.PI + 0.1, SLOT.TIMBER, (_i, phi) => 0.7 + 0.3 * Math.sin(phi), false, nn, 0);
+      // The carved dragon head (about 1.8 times the old one so it reads at mid distance): the board rises in a curved neck, the head has an upturned snout, a lower jaw, a crest and an eye.
+      const tip = W(-past, H + 0.01 + sl * past, 0.018), dl = Math.hypot(1, sl), dx = -ax[0] / dl, dy = -ax[1] / dl, dz = sl / dl;
+      const P1: V3 = [tip[0] + dx * 0.045, tip[1] + dy * 0.045, tip[2] + dz * 0.045 + 0.03];
+      const head: V3 = [P1[0] + dx * 0.05, P1[1] + dy * 0.05, P1[2] + 0.045];
+      const snout: V3 = [head[0] + dx * 0.075, head[1] + dy * 0.075, head[2] + 0.018];
+      K.beam(tip, P1, nn, 0.05, 0.034, SLOT.AWNINGB + k, 1, 0.012);
+      K.beam(P1, head, nn, 0.05, 0.036, SLOT.AWNINGB + k, 1.02, 0.012);
+      K.beam(head, snout, nn, 0.044, 0.03, SLOT.AWNINGB + k, 1.08, 0.01);
+      K.beam([head[0] + dx * 0.01, head[1] + dy * 0.01, head[2] - 0.01], [snout[0] + dx * 0.005, snout[1] + dy * 0.005, snout[2] - 0.05], nn, 0.03, 0.022, SLOT.AWNINGB + k, 0.9, 0.008); // lower jaw
+      K.beam([P1[0], P1[1], P1[2] + 0.01], [P1[0] - dx * 0.03, P1[1] - dy * 0.03, P1[2] + 0.075], nn, 0.02, 0.016, SLOT.AWNINGB + k, 1.1, 0.006); // crest
+      K.prism(head[0] + dx * 0.004, head[1] + dy * 0.004, 0.014, head[2] + 0.014, head[2] + 0.04, SLOT.TIMBER, 0.004, 0.9); // the eye socket, dark
       return;
     }
     const r = Math.min(0.1, 0.22 * H), zw = 0.5 * H;

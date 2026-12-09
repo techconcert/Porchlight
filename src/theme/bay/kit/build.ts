@@ -29,7 +29,7 @@ const UP: V3 = [0, 0, 1];
 export type { Opening } from './walls';
 
 /** Options of the ground template a world may ask for (the Bay passes none). */
-export interface GroundLook { /** Packed-earth lane: soft verge edge, wheel ruts, no paint. */ unpaved?: boolean }
+export interface GroundLook { /** Packed-earth lane: soft verge edge, wheel ruts, no paint. */ unpaved?: boolean; /** Walks are plank boardwalks (visible seams) with a round log edge (Frostfjord). */ boards?: boolean }
 
 
 /** Building cell: walls where a full corner meets a lesser one, roofs over roof-level corners. */
@@ -57,7 +57,7 @@ export function buildingTemplate(c: States, variant: number, o: BuildingOpts = {
     // Look options (a world's own wall styles; the Bay passes none): a jetty runs on past a convex turn, masonry per owner corner, one timber framing pattern per building.
     const sameTurn = (j: number) => isWall(j) && (c[j] === 2 ? j : (j + 1) % 4) === owner;
     const jet = look.jet && kind(i) !== 'blind' && !((look.stone ?? 0) >> owner & 1) ? look.jet : 0, convex = jet > 0 && (sameTurn((i + 1) % 4) || sameTurn((i + 3) % 4));
-    wallArm(K, { arm: i, owner, other, variant, kind: kind(i), ground, shop: shop(owner), lod, seed, post, flush: next || prev || opp, band: (((o.bands ?? 0) >> owner) & 1) === 1, porch: !!o.porch, wet: (((o.wet ?? 0) >> other) & 1) === 1, cols: (((o.towerWalls ?? 0) >> owner) & 1) === 1 ? rules.towerWindowCols : 0, stair: !!o.stair, found: o.found ?? 0, lift: o.lifts?.[i] ?? 0, jet, ext: convex ? jet : 0, turn: convex && sameTurn((i + 1) % 4) && post === 'full', stone: look.stone ? ((look.stone >> owner) & 1) === 1 : false, frame: look.frame ?? 0, rustic: look.rustic, tier: viking && ((o.upper ?? 0) >> owner & 1) === 1, skirtExt: viking && ((o.upper ?? 0) >> owner & 1) === 1 && post === 'full' && (sameTurn((i + 1) % 4) || sameTurn((i + 3) % 4)) ? 0.2 : 0 });
+    wallArm(K, { arm: i, owner, other, variant, kind: kind(i), ground, shop: shop(owner), lod, seed, post, flush: next || prev || opp, band: (((o.bands ?? 0) >> owner) & 1) === 1, porch: !!o.porch, wet: (((o.wet ?? 0) >> other) & 1) === 1, cols: (((o.towerWalls ?? 0) >> owner) & 1) === 1 ? rules.towerWindowCols : 0, stair: !!o.stair, found: o.found ?? 0, lift: o.lifts?.[i] ?? 0, jet, ext: convex ? jet : 0, turn: convex && sameTurn((i + 1) % 4) && post === 'full', stone: look.stone ? ((look.stone >> owner) & 1) === 1 : false, frame: look.frame ?? 0, rustic: look.rustic, tier: viking && ((o.upper ?? 0) >> owner & 1) === 1, skirtExt: viking && ((o.upper ?? 0) >> owner & 1) === 1 && post === 'full' && (sameTurn((i + 1) % 4) || sameTurn((i + 3) % 4)) ? 0.26 : 0 });
   }
   const chimMode = o.chimMode ?? 0;
   const chimneyAt = (k: number) => k === chimneyK && c[k] === 1 && !((terr >> k) & 1) && (chimMode > 0 || c[(k + 1) % 4] === 0 || c[(k + 3) % 4] === 0);
@@ -172,6 +172,8 @@ export function groundTemplate(states: States, lines = 0, apron = 0, pier?: Pier
   const T = new Tris();
   // An unpaved lane (Hearthmoor): the edge of the verge is a soft slope instead of a kerb, no paint on the turning head, wheel ruts instead of the dashed line.
   const unpaved = !!look?.unpaved, BEVEL_W = unpaved ? 0.7 : BEVEL_W0, BEVEL_H = unpaved ? 0.04 : BEVEL_H0;
+  // Boardwalk (Frostfjord): a walk strip beside a house is planks with dark seams and a round log edge on the lane side; the strip beside open ground stays a soft bank.
+  const boards = !!look?.boards, logW = 0.2, logH = 0.034, PLANKS = 9;
   const foam: { x: number; y: number; ox: number; oy: number }[][] = [];
   // A stilt house in the shallows (state 6) is a house to the paving beside it: same sidewalk, same rounded outline. Its own foundation is the building layer's (stilts.ts).
   const s = states.map((x) => (x === 6 ? 1 : x)) as unknown as States;
@@ -279,10 +281,11 @@ export function groundTemplate(states: States, lines = 0, apron = 0, pier?: Pier
         const z0 = zt(i), z1 = zt(i + 1);
         T.tri(pt(0, 0, ROAD_Z), arc(i, 1, ROAD_Z), arc(i + 1, 1, ROAD_Z), SLOT.ROAD, UP);
         // The road-side edge of the strip is bevelled (a 45 degree chamfer, BEVEL high) so the kerb has no sharp top edge.
-        const rb = rin + BEVEL_W * w;
-        T.face([arc(i, 1, z0), arc(i + 1, 1, z1), arc(i + 1, rb, z1), arc(i, rb, z0)], slot, UP);
-        T.face([arc(i, rb, z0), arc(i + 1, rb, z1), arc(i + 1, rin, z1 - BEVEL_H), arc(i, rin, z0 - BEVEL_H)], slot, [-radial(i)[0], -radial(i)[1], 1]);
-        T.face([arc(i, rin, ROAD_Z), arc(i + 1, rin, ROAD_Z), arc(i + 1, rin, z1 - BEVEL_H), arc(i, rin, z0 - BEVEL_H)], slot, neg(radial(i)));
+        const plank = boards && slot === SLOT.SIDEWALK, bw = plank ? logW : BEVEL_W, bh = plank ? logH : BEVEL_H, cs = plank ? SLOT.TIMBER : slot, rb = rin + bw * w;
+        if (plank) { const sh = 0.9 + 0.2 * rnd(i, k * 5 + 7); T.face([arc(i, 1, z0), arc(i + 1, 1, z1), arc(i + 1, rb, z1), arc(i, rb, z0)], slot, UP, [sh, sh, sh, sh]); }
+        else T.face([arc(i, 1, z0), arc(i + 1, 1, z1), arc(i + 1, rb, z1), arc(i, rb, z0)], slot, UP);
+        T.face([arc(i, rb, z0), arc(i + 1, rb, z1), arc(i + 1, rin, z1 - bh), arc(i, rin, z0 - bh)], cs, [-radial(i)[0], -radial(i)[1], 1], plank ? [1.15, 1.15, 0.9, 0.9] : undefined);
+        T.face([arc(i, rin, ROAD_Z), arc(i + 1, rin, ROAD_Z), arc(i + 1, rin, z1 - bh), arc(i, rin, z0 - bh)], cs, neg(radial(i)));
         if (!(bank(nA, edgeA) || bank(nB, edgeB)) && (drops(nA) || drops(nB))) T.face([arc(i, 1, 0), arc(i + 1, 1, 0), arc(i + 1, 1, z1), arc(i, 1, z0)], SLOT.CURB, radial(i));
       }
       if (bank(nA, edgeA) || bank(nB, edgeB)) embank((f, o, zz) => raw((1 + o) * Math.cos((Math.PI / 2) * f), (1 + o) * Math.sin((Math.PI / 2) * f), zz), ARC_N, (f) => zA + (zB - zA) * f, (f) => unit2([dS[0] * Math.cos((Math.PI / 2) * f) + dT[0] * Math.sin((Math.PI / 2) * f), dS[1] * Math.cos((Math.PI / 2) * f) + dT[1] * Math.sin((Math.PI / 2) * f)]), (f) => seamK(f, 0.3), Math.PI / 2, !cause, !cause);
@@ -316,10 +319,19 @@ export function groundTemplate(states: States, lines = 0, apron = 0, pier?: Pier
       const dc = isA ? dT : dS, dd = isA ? dS : dT, d0 = 1 - w, [c0, c1] = (apron >> arm) & 1 ? APRON : [0, 0];
       const flat = (ca: number, cb: number) => {
         if (cb - ca < 1e-6) return;
-        const db = d0 + BEVEL_W * w; // the road-side edge is bevelled, as on the arcs
-        T.face([at(ca, db, st.z), at(cb, db, st.z), at(cb, 1, st.z), at(ca, 1, st.z)], st.slot, UP);
-        T.face([at(ca, db, st.z), at(cb, db, st.z), at(cb, d0, st.z - BEVEL_H), at(ca, d0, st.z - BEVEL_H)], st.slot, [-dd[0], -dd[1], 1]);
-        T.face([at(ca, d0, ROAD_Z), at(cb, d0, ROAD_Z), at(cb, d0, st.z - BEVEL_H), at(ca, d0, st.z - BEVEL_H)], st.slot, neg(dd));
+        const plank = boards && st.slot === SLOT.SIDEWALK, bw = plank ? logW : BEVEL_W, bh = plank ? logH : BEVEL_H, cs = plank ? SLOT.TIMBER : st.slot;
+        const db = d0 + bw * w; // the road-side edge is bevelled, as on the arcs (a round log on a boardwalk)
+        if (plank) {
+          // planks across the walk with a dark seam between them (a dark floor a hair lower shows through the gaps)
+          T.face([at(ca, db, st.z - 0.006), at(cb, db, st.z - 0.006), at(cb, 1, st.z - 0.006), at(ca, 1, st.z - 0.006)], SLOT.TIMBER, UP, [0.5, 0.5, 0.5, 0.5]);
+          const n = Math.max(1, Math.round((cb - ca) * PLANKS));
+          for (let q = 0; q < n; q++) {
+            const c0 = ca + ((cb - ca) * q) / n, c1 = ca + ((cb - ca) * (q + 1)) / n, g = (c1 - c0) * 0.07, sh = 0.9 + 0.2 * rnd(q + arm * 11, k * 5 + 3);
+            T.face([at(c0 + g, db, st.z), at(c1 - g, db, st.z), at(c1 - g, 1, st.z), at(c0 + g, 1, st.z)], st.slot, UP, [sh, sh, sh, sh]);
+          }
+        } else T.face([at(ca, db, st.z), at(cb, db, st.z), at(cb, 1, st.z), at(ca, 1, st.z)], st.slot, UP);
+        T.face([at(ca, db, st.z), at(cb, db, st.z), at(cb, d0, st.z - bh), at(ca, d0, st.z - bh)], cs, [-dd[0], -dd[1], 1], plank ? [1.15, 1.15, 0.9, 0.9] : undefined);
+        T.face([at(ca, d0, ROAD_Z), at(cb, d0, ROAD_Z), at(cb, d0, st.z - bh), at(ca, d0, st.z - bh)], cs, neg(dd));
       };
       if (!c1) flat(0, 1);
       else {

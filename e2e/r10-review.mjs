@@ -9,7 +9,8 @@ const f = await launch({ port, dsf: 1, frozen: true, query: `?world=${world}&wor
 const { page, errors, wait, view, at } = f;
 await page.addStyleTag({ content: 'body > *:not(canvas){display:none !important}' });
 await page.evaluate(() => { window.porchlight.view.controls.maxDistance = 1000; });
-const shot = async (name) => { await page.evaluate(() => window.porchlight.town.flush()); await wait(700); await page.screenshot({ path: `${OUT}${PFX}-${name}.png` }); console.log('shot', name); };
+const ONLY = process.env.ONLY ? process.env.ONLY.split(',') : null;
+const shot = async (name) => { if (ONLY && !ONLY.includes(name)) return; await page.evaluate(() => window.porchlight.town.flush()); await wait(700); await page.screenshot({ path: `${OUT}${PFX}-${name}.png` }); console.log('shot', name); };
 const season = async (id) => { await page.evaluate((id) => { window.porchlight.sky.picks.season = id; }, id); await wait(1500); await page.evaluate(async (id) => { const m = await import('/src/render/season.ts'); for (let i = 0; i < 6; i++) m.updateSeason(id, 20); }, id); await wait(1000); };
 await page.evaluate((s) => window.porchlight.generate(s), seed);
 await wait(2000);
@@ -105,6 +106,18 @@ const pier = F.piers.sort(farC)[0];
 if (pier) { await cam(pier, 3.4, 1.8, 0.8, 0); await settle(); await shot('pier'); await at(22.5); await cam(pier, 3.4, 1.8, 0.8, 0); await settle(); await shot('pier-night'); await at(12); }
 const shore = F.coast.sort(farC)[Math.floor(F.coast.length / 3)] ?? F.coast[0];
 if (shore) { await cam(shore, 3.5, 1.4, 0.5, 0); await settle(); await shot('shore'); await cam(shore, 8, 6, 0.5, -0.2); await settle(); await shot('shallow-sea'); }
+if (world === 'frostfjord' && shore) {
+  // frozen shallows and huts (winter), thawing (Thaw), open (Midnight sun), aurora at night
+  await at(12); await cam(shore, 10, 7, 0.5, -0.2); await settle(); await shot('ice-shallows');
+  await cam(shore, 3.2, 1.2, 0.5, 0); await settle(); await shot('ice-close');
+  await view([shore.x * 0.4, 14, shore.z * 0.4 + 22], [shore.x * 1.3, 0, shore.z * 1.3]); await settle(); await shot('ice-wide');
+  await season('spring'); await cam(shore, 10, 7, 0.5, -0.2); await settle(); await shot('ice-thaw');
+  await season('summer'); await cam(shore, 10, 7, 0.5, -0.2); await settle(); await shot('ice-summer');
+  await season('winter'); await at(23);
+  await view([0, 2.5, 30], [0, 14, -60]); await settle(); await shot('aurora-night');
+  await view([0, 6, 45], [0, 10, -40]); await settle(); await shot('aurora-island');
+  await at(12);
+}
 // trees: clusters away from houses
 const tr = await page.evaluate(() => { const { grid, occ } = window.porchlight; for (let v = 0; v < grid.vertexCount; v++) { if (grid.boundary[v] || grid.terrain[v] !== 0 || occ.floors(v) > 0) continue; } return null; });
 const far = F.coast.sort(nearC)[Math.floor(F.coast.length / 2)] ?? shore;
