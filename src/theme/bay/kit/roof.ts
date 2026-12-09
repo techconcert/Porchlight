@@ -73,6 +73,8 @@ export interface RoofCtx {
   cupola?: boolean;
   /** Probability of a dormer per eligible corner (default 0.4). */
   dormerP?: number;
+  /** Terrace decks of this cell are crenellated (merlons) instead of railed (Hearthmoor keeps). */
+  crenel?: boolean;
 }
 
 /** Footprints (centre and radius, metres in the cell frame) of the things that stand on the roofs of one cell, for the overlap tests. */
@@ -96,7 +98,7 @@ export interface RoofSurf {
 const ONES = [1, 1, 1, 1] as const;
 
 /** `prof` bit k: corner k has the gambrel/mansard profile; `half` as `shoulder`: half-hip on that gable end; `wide` bit k: the s border of corner k is the ridge of a wide hall (bit 4+k: the t border). */
-export interface Mods { valley: number; shoulder: number; tower: number; prof?: number; half?: number; wide?: number; bell?: number }
+export interface Mods { valley: number; shoulder: number; tower: number; prof?: number; half?: number; wide?: number; bell?: number; /** Extra eave overhang in metres (thatch). */ ov?: number }
 const NO_MODS: Mods = { valley: 0, shoulder: 0, tower: 0 };
 /** Gambrel/mansard fall-off: x is the distance from the ridge to the eave (0 to 1), the result the height fraction (shallow upper half, steep lower half). */
 const G = (x: number) => (x < 0.5 ? 1 - 0.56 * x : 0.72 - 1.44 * (x - 0.5));
@@ -152,7 +154,8 @@ export function roofSurface(c: States, k: number, gable: number, terr = 0, rise:
     if (!nB) z -= SAG * t * t * sq(1 - clamp(s));
     return z;
   };
-  return { eaveS, eaveT, gA, gB, nA, nB, sMax: nA && !valS && !shS ? 1 + OV : 1, tMax: nB && !valT && !shT ? 1 + OV : 1, valS, valT, shS, shT, terrace: false, upS: wS || lS, upT: wT || lT, lean: lS || lT, xy, h, p3: (s, t) => [...xy(s, t), h(s, t)] };
+  const ovx = (mods.ov ?? 0) / HALF;
+  return { eaveS, eaveT, gA, gB, nA, nB, sMax: nA && !valS && !shS ? 1 + OV + ovx : 1, tMax: nB && !valT && !shT ? 1 + OV + ovx : 1, valS, valT, shS, shT, terrace: false, upS: wS || lS, upT: wT || lT, lean: lS || lT, xy, h, p3: (s, t) => [...xy(s, t), h(s, t)] };
 }
 
 type Surf3 = (along: number, across: number) => V3;
@@ -165,7 +168,10 @@ const STY = [
   { gap: 0.06, wj: 0.02, bj: 0.02, lb: 0.02, lbj: 0.004, tone: 0.92, toneJ: 0.16, yaw: 0.004 }, // scallop: regular courses of rounded tiles, small variation (R5 #88)
   { gap: 0.025, wj: 0.01, bj: 0.01, lb: 0.016, lbj: 0.004, tone: 0.94, toneJ: 0.12, yaw: 0.002 }, // square slate: tight joints, even
   { gap: 0.09, wj: 0.1, bj: 0.15, lb: 0.026, lbj: 0.01, tone: 0.78, toneJ: 0.3, yaw: 0.012 }, // shake: irregular, thick, uneven tone
+  { gap: 0.05, wj: 0.02, bj: 0.02, lb: 0.02, lbj: 0.004, tone: 0.9, toneJ: 0.08, yaw: 0.004 }, // thatch (Hearthmoor): no tiles, a smooth thick slab; the entry feeds the far copy and the tower cone
 ] as const;
+/** Thatch: shingle style 3. Extra eave overhang (metres) and the radius of its rolled eave lip and ridge. */
+const THATCH_OV = 0.1, THATCH_RIM = 0.07, THATCH_CAP = 0.06;
 
 type Ring = [number, number, number, number][];
 /** Tile outline from the top edge down the right side, round the bottom, and up the left side: [across, along fraction down (0 top .. 1 bottom), lift factor, shade factor]. A round pillow: straight flanks, a full round lower edge (10 points). */
@@ -247,9 +253,10 @@ export interface RoofOut {
 
 /** Everything one roof corner needs: deck, shingles, caps, fascia, gable end, dormer. */
 export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlind: boolean): RoofOut {
-  const S = roofSurface(c, k, o.gable, o.terr, o.rise, { valley: o.valley ?? 0, shoulder: o.shoulder ?? 0, tower: o.tower ?? 0, prof: o.prof ?? 0, half: o.half ?? 0, wide: o.wide ?? 0, bell: o.bell ?? 0 });
+  const thatch = o.shingle?.[k] === 3 && ((o.tower ?? 0) >> k & 1) === 0;
+  const S = roofSurface(c, k, o.gable, o.terr, o.rise, { valley: o.valley ?? 0, shoulder: o.shoulder ?? 0, tower: o.tower ?? 0, prof: o.prof ?? 0, half: o.half ?? 0, wide: o.wide ?? 0, bell: o.bell ?? 0, ov: thatch ? THATCH_OV : 0 });
   if (S.terrace) {
-    terraceCorner(K, S, c, k, o.terr, o.seed, o.lod);
+    terraceCorner(K, S, c, k, o.terr, o.seed, o.lod, o.crenel);
     return { hf: () => 0, xy: S.xy, chimAt: [0.38, 0.38] };
   }
   const slot = SLOT.ROOF + k;
@@ -294,7 +301,8 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
       K.quad(on(0, 0), on(1, 0), on(1, w), on(0, w), sty === 1 ? SLOT.CHIMNEY : slot, up, sty === 1 ? [1, 1, 0.95, 0.95] : [1.25, 1.25, 1.1, 1.1]);
     }
   } else {
-    slab(K, S, NF!, slot, K.mid ? 3 : 4, (p) => (K.mid ? 0.95 : 0.74) * (0.85 + 0.15 * clamp(p[2] / RM + 0.1)) * aoAt(p));
+    if (thatch) slab(K, S, NF!, slot, K.mid ? 4 : 8, (p) => (0.74 + 0.34 * Math.pow(clamp(p[2] / RM + 0.05), 0.7)) * aoAt(p)); // thatch: golden, the weathered lower edge darker (a function of the height alone, so neighbouring cells agree)
+    else slab(K, S, NF!, slot, K.mid ? 3 : 4, (p) => (K.mid ? 0.95 : 0.74) * (0.85 + 0.15 * clamp(p[2] / RM + 0.1)) * aoAt(p));
   }
 
   /** Gable end: king post, collar beam and a strut (half round timber sweeps), and a half diamond or round window (`win` 1 or 2, glows like the others) on the centre line. Each cell draws its half; the two meet at u = 0. */
@@ -386,7 +394,7 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
     }
   } else if (S.eaveS && S.eaveT) {
     // Hip: courses as L-shaped rings round the apex; the two arms of a ring run towards their own eave.
-    for (let i = 0; i * dr < 1 - 1e-6; i++) {
+    for (let i = 0; !thatch && i * dr < 1 - 1e-6; i++) {
       const m = 1 - i * dr;
       const bS = i === 0 ? sMax : m, bT = i === 0 ? tMax : m;
       const ext1 = i === 0 ? tMax : m, cols1 = Math.max(1, Math.round(ext1 * NC * colsF));
@@ -405,7 +413,7 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
     // Wide hall and lean-to (S4): the slope rises from the vertex towards a ridge or wall border, so the courses are flipped: laid from the vertex side up.
     const surf: Surf3 = slopeUp ? (alongT ? (a, x) => S.p3(x, aMax - a) : (a, x) => S.p3(aMax - a, x)) : alongT ? (a, x) => S.p3(x, a) : (a, x) => S.p3(a, x);
     const tvU: Tile = { nf: alongT ? (a, x) => NF!(x, aMax - a) : (a, x) => NF!(aMax - a, x), ao: aoAt };
-    for (let r = 0; aMax - r * dr > 0.05; r++) {
+    for (let r = 0; !thatch && aMax - r * dr > 0.05; r++) {
       const b = aMax - r * dr, top = Math.max(b - dr * 1.45, 0);
       spans(across, cols, r % 2 === 1).forEach(([a0, a1], j) => tile(K, surf, slot, idBase + r * 97 + j, b, top, a0, a1, RM, undefined, r === 0, sty, slopeUp ? tvU : alongT ? tvT : tvS));
     }
@@ -417,7 +425,7 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
       const acrossDir: V3 = alongT ? [sgn * Math.sign(mid((k + 3) % 4)[0] - P[k]![0]), sgn * Math.sign(mid((k + 3) % 4)[1] - P[k]![1]), 0] : [sgn * Math.sign(mid(k)[0] - P[k]![0]), sgn * Math.sign(mid(k)[1] - P[k]![1]), 0];
       // A rounded roll along the ridge (this quadrant's half, from the crest down to its own side; the neighbour adds the other half).
       const N = 10, line = Array.from({ length: N + 1 }, (_, i) => on(i / N, 0)), tone = sty === 1 ? 1.1 : 1.0;
-      roll(K, line, acrossDir, sty === 2 ? 0.062 : 0.046, Math.PI / 2, -0.15, capSlot, (i, phi) => tone * (0.86 + 0.3 * rnd(idBase, i >> 1)) * (0.8 + 0.4 * Math.max(0, Math.sin(phi))));
+      roll(K, line, acrossDir, thatch ? THATCH_CAP : sty === 2 ? 0.062 : 0.046, Math.PI / 2, -0.15, capSlot, (i, phi) => tone * (0.86 + 0.3 * rnd(idBase, i >> 1)) * (0.8 + 0.4 * Math.max(0, Math.sin(phi))), thatch);
     }
   }
 
@@ -425,15 +433,16 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
   if (S.eaveS && S.eaveT && !((o.tower ?? 0) >> k & 1)) { // not on a tower cone: its eight sides have no hips, and the diagonal runs out past the eave
     const capSlot = sty === 1 ? SLOT.CHIMNEY : slot;
     const N = 10, line = Array.from({ length: N + 1 }, (_, i) => S.p3((i / N) * 0.98, (i / N) * 0.98)), tone = sty === 1 ? 1.1 : 1.0;
-    roll(K, line, null, sty === 2 ? 0.062 : 0.046, -0.15, Math.PI + 0.15, capSlot, (i, phi) => tone * (0.86 + 0.3 * rnd(idBase + 77, i >> 1)) * (0.8 + 0.4 * Math.max(0, Math.sin(phi))), true);
+    roll(K, line, null, thatch ? THATCH_CAP : sty === 2 ? 0.062 : 0.046, -0.15, Math.PI + 0.15, capSlot, (i, phi) => tone * (0.86 + 0.3 * rnd(idBase + 77, i >> 1)) * (0.8 + 0.4 * Math.max(0, Math.sin(phi))), true);
   }
 
   // Rolled rim along every free eave.
   {
     const outS: V3 = [Math.sign(mid(k)[0] - P[k]![0]), Math.sign(mid(k)[1] - P[k]![1]), 0], outT: V3 = [Math.sign(mid((k + 3) % 4)[0] - P[k]![0]), Math.sign(mid((k + 3) % 4)[1] - P[k]![1]), 0];
-    const rimShade = (p: V3) => 1.0 * aoAt(p) * (0.88 + 0.12 * clamp(p[2] / RM + 0.2));
-    if ((S.eaveS && !S.valS) || (S.gA && !S.shS)) rim(K, S, NF!, slot, true, outS, rimShade, S.gA || S.eaveT || S.gB);
-    if ((S.eaveT && !S.valT) || (S.gB && !S.shT)) rim(K, S, NF!, slot, false, outT, rimShade, S.gB || S.eaveS || S.gA);
+    const rimShade = (p: V3) => (thatch ? 0.84 : 1.0) * aoAt(p) * (0.88 + 0.12 * clamp(p[2] / RM + 0.2));
+    const rr = thatch ? THATCH_RIM : undefined; // thatch: a fat rolled eave lip
+    if ((S.eaveS && !S.valS) || (S.gA && !S.shS)) rim(K, S, NF!, slot, true, outS, rimShade, S.gA || S.eaveT || S.gB, rr);
+    if ((S.eaveT && !S.valT) || (S.gB && !S.shT)) rim(K, S, NF!, slot, false, outT, rimShade, S.gB || S.eaveS || S.gA, rr);
   }
 
   // Dormer: a small gabled box on a single-slope corner, window facing the open side.

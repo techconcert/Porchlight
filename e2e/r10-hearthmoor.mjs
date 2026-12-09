@@ -3,6 +3,8 @@
 // Run: CHROME_PATH=/opt/pw-browsers/chromium node e2e/r10-hearthmoor.mjs  -> /mnt/project-files/r10/hearthmoor/*.png (software GL, several minutes).
 import { mkdirSync, statSync } from 'node:fs';
 import { launch } from './fixtures.mjs';
+// BUILDINGS=1: only the phase 2 building close-ups (street, mid, island, castle keep, stone tower): e2e/r10-hm-buildings.mjs, shots p2-*.png.
+if (process.env.BUILDINGS) { await import('./r10-hm-buildings.mjs'); process.exit(0); }
 const OUT = '/mnt/project-files/r10/hearthmoor/';
 mkdirSync(OUT, { recursive: true });
 const f = await launch({ port: 5181, dsf: 1, frozen: true, query: '?world=hearthmoor&worlds=all' });

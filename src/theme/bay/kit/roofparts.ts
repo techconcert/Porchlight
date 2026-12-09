@@ -56,8 +56,8 @@ export function slab(K: Kit, S: RoofSurf, NF: (s: number, t: number) => NV, slot
  * slab round the front to the underside, as in the hero roofs. The section depends only on the surface at the border, so cells that share the border meet exactly.
  * `out` is the horizontal direction away from the roof.
  */
-export function rim(K: Kit, S: RoofSurf, NF: (s: number, t: number) => NV, slot: number, alongS: boolean, out: V3, shadeAt: (p: V3) => number, capEnd: boolean): void {
-  const ext = alongS ? S.tMax : S.sMax, edge = alongS ? S.sMax : S.tMax, nU = K.mid ? 2 : 6, nPhi = K.mid ? 2 : 5, r = RIM_R;
+export function rim(K: Kit, S: RoofSurf, NF: (s: number, t: number) => NV, slot: number, alongS: boolean, out: V3, shadeAt: (p: V3) => number, capEnd: boolean, r = RIM_R): void {
+  const ext = alongS ? S.tMax : S.sMax, edge = alongS ? S.sMax : S.tMax, nU = K.mid ? 2 : 6, nPhi = K.mid ? 2 : 5;
   const at = (u: number): [number, number] => (alongS ? [edge, u * ext] : [u * ext, edge]);
   const ring = (u: number, endScale = 1): { p: V3; n: V3 }[] => {
     const [s, t] = at(u), top = S.p3(s, t), nf = NF(s, t), res: { p: V3; n: V3 }[] = [];

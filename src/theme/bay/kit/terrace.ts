@@ -23,7 +23,8 @@ const PROFILE: [number, number, number][] = [
 const MID_PROFILE = [0, 2, 3, 5, 6];
 const sign = (a: number, b: number) => Math.sign(b - a);
 
-export function terraceCorner(K: Kit, S: RoofSurf, c: States, k: number, terr: number, seed: number, lod: boolean): void {
+/** `crenel`: the open borders carry a low stone parapet with rounded-chamfer merlons instead of the coping and iron rail (Hearthmoor keeps). */
+export function terraceCorner(K: Kit, S: RoofSurf, c: States, k: number, terr: number, seed: number, lod: boolean, crenel = false): void {
   const k1 = (k + 1) % 4, k2 = (k + 2) % 4, k3 = (k + 3) % 4;
   const A = P[k]!, Ma = mid(k), Mb = mid(k3);
   const dirS: V3 = [sign(A[0], Ma[0]), sign(A[1], Ma[1]), 0], dirT: V3 = [sign(A[0], Mb[0]), sign(A[1], Mb[1]), 0];
@@ -69,6 +70,14 @@ export function terraceCorner(K: Kit, S: RoofSurf, c: States, k: number, terr: n
     const o = alongS ? dirS : dirT, end = 1 + ext, n = K.mid ? 1 : 2;
     const prof = K.mid ? MID_PROFILE.map((i) => PROFILE[i]!) : PROFILE; // tier 1: a four-segment cap
     const at = (u: number, off: number, z: number): V3 => { const p = line(alongS, u); return [p[0] + o[0] * off, p[1] + o[1] * off, z]; };
+    if (crenel) {
+      // Parapet wall (a low rounded strip along the border) with merlons standing on it, three to a border (the neighbouring cell's half keeps the spacing).
+      const stone = SLOT.STONEB + k, off = 0.0, a = at(0, off, 0), b = at(end, off, 0);
+      K.beam(a, b, up, 0.13, 0.07, stone, 0.95, 0.02);
+      const m = Math.round(3 * end + 0.01);
+      for (let i = 0; i < m; i++) { const p = at((i + 0.5) / 3, off, 0); if ((i + 0.5) / 3 <= end + 0.05) K.prism(p[0], p[1], 0.07, 0.05, 0.145, stone, 0.026, 1); }
+      return;
+    }
     if (lod) {
       const a = TERRACE_COPE_OVER;
       K.quad(at(0, -0.018, TERRACE_COPE_H), at(end, -0.018, TERRACE_COPE_H), at(end, a, TERRACE_COPE_H), at(0, a, TERRACE_COPE_H), slot, up, [1.1, 1.1, 1.1, 1.1]);

@@ -4,50 +4,59 @@ import { Builder, V, RGB, col, mulc, blob, sweep, circleSec, roundRect, beam, do
 import type { MobilityKit, VehicleKind } from '../kits';
 
 const SC = 1.1;
+/** Cart and wagon boards: natural oak and weathered wood, now and then a muted red or blue painted board. The engine's car tint (purple, green) is ignored. */
+const BOARDS = [col(0xb08a58), col(0x9a7448), col(0x8a6a4a), col(0x7a6650), col(0xa88458), col(0x6d5a44), col(0xb08a58), col(0x9a4a3a), col(0x4f6f94), col(0x8a6a4a)];
+const boardsFor = (seed: number): RGB => BOARDS[((seed * 2654435761) >>> 0) % BOARDS.length]!;
 const COATS_H = [col(0x6b4a32), col(0x3b2b24), col(0x9a7a55), col(0xcfc9ba), col(0x8a5a38)];
 const MANE = [col(0x2b1f1a), col(0x14100e), col(0xd8c8a0), col(0x8a8478), col(0x2b1f1a)];
-const wood = col(0x8a6240), woodD = col(0x5a3e2b), iron = col(0x35323a), hay = col(0xd6b04c), hayD = col(0xb8923a), red = col(0xa8322d), leather = col(0x4a3426), lantern = col(0xffbd60);
+const wood = col(0x8a6240), woodD = col(0x5a3e2b), iron = col(0x35323a), hay = col(0xd6b04c), hayD = col(0xb8923a), leather = col(0x4a3426), lantern = col(0xffbd60);
 
 const sec = (w: number, h: number, r: number, lod: number) => roundRect(w, h, r, lod === 0 ? 2 : 1);
 
-/** A horse facing +x with its hind quarters at x = ox - 0.1 and its nose at about ox + 0.15. `harness`: collar and traces; `saddle`: saddle cloth. */
+/**
+ * A horse facing +x with its hind quarters at x = ox - 0.1 and its nose at about ox + 0.2. `harness`: collar and traces; `saddle`: saddle cloth.
+ * Everything is round: ellipsoid chest and rump joined by a rounded barrel, a tapering neck, an egg-shaped head with a soft muzzle, legs as tapering round tubes with a knee and round hooves.
+ */
 function horse(b: Builder, ox: number, coat: RGB, mane: RGB, lod: number, harness: boolean, saddle: boolean): void {
-  const dark = mulc(coat, 0.72);
+  const dark = mulc(coat, 0.7), seg = lod === 0 ? 9 : 6, shade = (t: number) => mulc(coat, 0.92 + 0.12 * t);
+  const bl = (c: V, r: V, colr: RGB, rows = 3, cols = 9, rot = 0) => blob(b, c, r, (i) => mulc(colr, 0.82 + 0.2 * (1 - i / rows)), { rows, cols, rot });
   if (lod === 2) {
-    sweep(b, [[ox - 0.07, 0.115, 0], [ox + 0.07, 0.12, 0]], sec(0.07, 0.09, 0.03, 2), () => coat, { up: [0, 1, 0], round: 0.4 });
-    sweep(b, [[ox + 0.08, 0.14, 0], [ox + 0.15, 0.2, 0]], sec(0.04, 0.05, 0.02, 2), () => coat, { up: [0, 1, 0], round: 0.4 });
-    for (const sx of [-0.06, 0.07]) sweep(b, [[ox + sx, 0.075, 0], [ox + sx, 0.01, 0]], sec(0.05, 0.02, 0.008, 2), () => dark, { up: [1, 0, 0], round: 0.2 });
+    bl([ox - 0.01, 0.125, 0], [0.115, 0.062, 0.05], coat, 2, 7);
+    bl([ox + 0.1, 0.19, 0], [0.04, 0.05, 0.03], coat, 2, 5);
+    for (const sx of [-0.06, 0.07]) sweep(b, [[ox + sx, 0.085, 0], [ox + sx, 0.01, 0]], circleSec(0.014, 5), () => dark, { up: [1, 0, 0], round: 0.2 });
     return;
   }
-  // barrel: one rounded tube from croup to chest, deeper in the middle
-  sweep(b, [[ox - 0.1, 0.12, 0], [ox, 0.118, 0], [ox + 0.1, 0.126, 0]], roundRect(0.092, 0.1, 0.042, lod === 0 ? 2 : 1), (t, m) => mulc(coat, (m % 4 === 3 ? 0.78 : 0.96) + 0.06 * Math.sin(t * 3)), { up: [0, 1, 0], round: 0.5, full: true, scale: (t) => 0.78 + 0.26 * Math.sin(Math.PI * (0.12 + 0.76 * t)) });
-  // neck up and forward, then the head as a tapering tube with a muzzle and ears
-  sweep(b, [[ox + 0.075, 0.13, 0], [ox + 0.115, 0.185, 0], [ox + 0.14, 0.222, 0]], circleSec(0.032, lod === 0 ? 8 : 5), (t) => mulc(coat, 0.92 + 0.1 * t), { up: [1, 0, 0], round: 0.4, scale: (t) => 1 - 0.42 * t });
-  sweep(b, [[ox + 0.14, 0.232, 0], [ox + 0.205, 0.19, 0]], circleSec(0.02, lod === 0 ? 8 : 5), (t) => mulc(coat, 1 - 0.1 * t), { up: [0, 0, 1], round: 0.5, full: true, scale: (t) => 1 - 0.34 * t });
-  blob(b, [ox + 0.205, 0.188, 0], [0.012, 0.012, 0.011], () => dark, { rows: 2, cols: 6 });
+  const rows = lod === 0 ? 7 : 4, cols = lod === 0 ? 20 : 10;
+  // barrel: chest, rump and a belly tube between them
+  bl([ox + 0.055, 0.128, 0], [0.066, 0.068, 0.054], coat, rows, cols);
+  bl([ox - 0.058, 0.13, 0], [0.07, 0.066, 0.058], coat, rows, cols);
+  sweep(b, [[ox - 0.05, 0.126, 0], [ox, 0.12, 0], [ox + 0.05, 0.126, 0]], circleSec(0.056, seg), (t) => mulc(coat, 0.9 + 0.1 * Math.sin(t * 3)), { up: [0, 1, 0], round: 0.5, full: true, scale: (t) => 1 + 0.06 * Math.sin(Math.PI * t) });
+  // neck: a thick round tube rising from the chest, tapering to the poll; head: an egg, a muzzle, ears
+  sweep(b, [[ox + 0.075, 0.15, 0], [ox + 0.115, 0.196, 0], [ox + 0.14, 0.232, 0]], circleSec(0.036, seg), (t) => shade(t), { up: [1, 0, 0], round: 0.5, full: true, scale: (t) => 1 - 0.4 * t });
+  bl([ox + 0.158, 0.236, 0], [0.03, 0.025, 0.021], coat, 3, 8);
+  sweep(b, [[ox + 0.165, 0.228, 0], [ox + 0.205, 0.202, 0]], circleSec(0.018, seg), (t) => shade(1 - 0.2 * t), { up: [0, 0, 1], round: 0.6, full: true, scale: (t) => 1 - 0.28 * t });
+  bl([ox + 0.208, 0.2, 0], [0.013, 0.012, 0.012], dark, 2, 6);
   for (const sg of [-1, 1]) {
-    beam(b, [ox + 0.136, 0.246, sg * 0.011], [ox + 0.13, 0.275, sg * 0.013], 0.012, 0.009, 0.003, () => coat, { scale: (t) => 1 - 0.7 * t });
-    if (lod === 0) blob(b, [ox + 0.172, 0.218, sg * 0.0165], [0.0045, 0.0045, 0.002], () => col(0x1c1614), { rows: 2, cols: 5 });
+    sweep(b, [[ox + 0.146, 0.25, sg * 0.012], [ox + 0.14, 0.282, sg * 0.014]], circleSec(0.0085, 5), () => coat, { up: [1, 0, 0], round: 0.6, full: true, scale: (t) => 1 - 0.75 * t });
+    if (lod === 0) bl([ox + 0.176, 0.24, sg * 0.0195], [0.0045, 0.0045, 0.0025], col(0x1c1614), 2, 5);
   }
-  // mane along the neck, tail
-  sweep(b, [[ox + 0.08, 0.158, 0], [ox + 0.115, 0.215, 0], [ox + 0.138, 0.245, 0]], sec(0.012, 0.016, 0.005, lod), () => mane, { up: [1, 0, 0], round: 0.5 });
-  sweep(b, [[ox - 0.105, 0.14, 0], [ox - 0.125, 0.1, 0], [ox - 0.128, 0.055, 0]], sec(0.016, 0.02, 0.007, lod), (t) => mulc(mane, 1 + 0.2 * t), { up: [1, 0, 0], round: 0.5, scale: (t) => 1 - 0.3 * t });
-  // four legs with hooves
-  for (const [lx, lz] of [[ox + 0.075, 0.02], [ox + 0.075, -0.02], [ox - 0.07, 0.02], [ox - 0.07, -0.02]] as const) {
-    sweep(b, [[lx, 0.1, lz], [lx, 0.026, lz]], sec(0.018, 0.02, 0.008, lod), () => coat, { up: [1, 0, 0], round: 0.3, scale: (t) => 1 - 0.28 * t });
-    blob(b, [lx, 0.014, lz], [0.012, 0.014, 0.011], () => leather, { rows: 2, cols: 5 });
+  // mane along the neck and a tail, both soft round tubes
+  sweep(b, [[ox + 0.082, 0.172, 0], [ox + 0.118, 0.222, 0], [ox + 0.142, 0.256, 0]], circleSec(0.013, 5), () => mane, { up: [1, 0, 0], round: 0.6, full: true });
+  sweep(b, [[ox - 0.118, 0.15, 0], [ox - 0.14, 0.108, 0], [ox - 0.14, 0.05, 0]], circleSec(0.015, 5), (t) => mulc(mane, 1 + 0.2 * t), { up: [1, 0, 0], round: 0.6, full: true, scale: (t) => 1 - 0.35 * t });
+  // four legs: a round thigh, a knee, a slim cannon bone and a round hoof
+  for (const [lx, lz, hind] of [[ox + 0.075, 0.025, 0], [ox + 0.075, -0.025, 0], [ox - 0.07, 0.025, 1], [ox - 0.07, -0.025, 1]] as const) {
+    const kx = lx + (hind ? 0.012 : -0.004);
+    sweep(b, [[lx, 0.115, lz], [kx, 0.062, lz], [lx + (hind ? -0.004 : 0.003), 0.024, lz]], circleSec(0.025, seg), (t) => mulc(coat, 0.9 + 0.1 * (1 - t)), { up: [1, 0, 0], round: 0.5, full: true, scale: (t) => 1 - 0.55 * t });
+    bl([lx + (hind ? -0.004 : 0.003), 0.013, lz], [0.0145, 0.012, 0.0135], leather, 2, 7);
   }
+  if (saddle) bl([ox + 0.0, 0.19, 0], [0.04, 0.012, 0.05], col(0x8a2f2a), 2, 8);
   if (harness) {
-    blob(b, [ox + 0.1, 0.168, 0], [0.016, 0.034, 0.034], () => red, { rows: 2, cols: 8 }); // collar
-    if (lod === 0) blob(b, [ox + 0.012, 0.114, 0], [0.01, 0.052, 0.049], () => leather, { rows: 2, cols: 8 });
-  }
-  if (saddle) {
-    blob(b, [ox + 0.005, 0.162, 0], [0.04, 0.012, 0.046], () => red, { rows: 2, cols: 8 });
-    blob(b, [ox + 0.005, 0.176, 0], [0.026, 0.012, 0.026], () => leather, { rows: 2, cols: 7 });
+    // padded collar round the base of the neck and two leather traces back to the shafts
+    sweep(b, [[ox + 0.088, 0.168, -0.04], [ox + 0.1, 0.19, 0], [ox + 0.088, 0.168, 0.04]], circleSec(0.012, 6), () => leather, { up: [1, 0, 0], round: 0.5 });
+    if (lod === 0) for (const sg of [-1, 1]) beam(b, [ox + 0.07, 0.16, sg * 0.046], [ox - 0.06, 0.145, sg * 0.05], 0.007, 0.006, 0.002, () => leather);
   }
 }
 
-/** A spoked wheel at (x, y) with its axle along z, rim and hub discs on both faces. */
 function wheel(b: Builder, x: number, y: number, z: number, r: number, lod: number): void {
   const half = 0.009, sg = Math.sign(z) || 1;
   sweep(b, [[x, y, z - half], [x, y, z + half]], circleSec(r, lod === 0 ? 14 : 8), () => woodD, { up: [1, 0, 0], round: 0.3 });
@@ -121,14 +130,14 @@ function withFrame(b: Builder, g: Builder, x: number, z: number, yaw: number, fn
 
 const horseCart: VehicleKind = {
   id: 'horsecart', share: 80, speed: 0.7, travelHeight: 0, parks: true,
-  build(b, g, x, z, yaw, lod, seed = 0, bodyCol) {
-    withFrame(b, g, x, z, yaw, () => { horse(b, 0.14, COATS_H[seed % COATS_H.length]!, MANE[seed % MANE.length]!, lod, true, false); cart(b, g, bodyCol ?? wood, lod); });
+  build(b, g, x, z, yaw, lod, seed = 0) {
+    withFrame(b, g, x, z, yaw, () => { horse(b, 0.14, COATS_H[seed % COATS_H.length]!, MANE[seed % MANE.length]!, lod, true, false); cart(b, g, boardsFor(seed), lod); });
   },
 };
 const hayWagon: VehicleKind = {
   id: 'haywagon', share: 15, speed: 0.7, travelHeight: 0, parks: true,
-  build(b, g, x, z, yaw, lod, seed = 0, bodyCol) {
-    withFrame(b, g, x, z, yaw, () => { horse(b, 0.14, COATS_H[(seed + 2) % COATS_H.length]!, MANE[(seed + 2) % MANE.length]!, lod, true, false); wagon(b, g, bodyCol ?? wood, lod); });
+  build(b, g, x, z, yaw, lod, seed = 0) {
+    withFrame(b, g, x, z, yaw, () => { horse(b, 0.14, COATS_H[(seed + 2) % COATS_H.length]!, MANE[(seed + 2) % MANE.length]!, lod, true, false); wagon(b, g, boardsFor(seed + 5), lod); });
   },
 };
 const mounted: VehicleKind = {

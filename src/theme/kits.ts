@@ -186,4 +186,11 @@ export interface BuildRules {
   shingle: { weights: readonly number[]; cols: readonly number[] };
   /** Chance that a gable end, and a building with only hips, carries a chimney. */
   chimney: { gable: number; hip: number };
+  /**
+   * Stone towers and keeps (Hearthmoor; absent in the Bay): a vertex of `towerFloors` or more storeys is a stone tower (a lone one gets the cone roof every time), and a connected cluster of at least
+   * `keepCells` vertices of `keepFloors` or more storeys is a castle keep. The engine finds them (render/town.ts) and passes the corner masks to the kit as `BuildingOpts.tall`.
+   */
+  tall?: { towerFloors: number; keepFloors: number; keepCells: number; /** Index into `palette.roofColours` of the roof of towers and keeps (slate). */ roof: number };
+  /** Roof style (shingle style 0..3 of the kit) from the roof colour family of the building (an index into `palette.roofColours`) and its district's default; absent: the district's. */
+  roofStyle?: (roofIndex: number, district: number) => number;
 }

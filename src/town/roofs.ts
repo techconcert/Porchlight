@@ -73,7 +73,7 @@ const extentOf = (anchor: number) => { const h = unit(anchor, 41); return h < 0.
 const PLAIN = (rise = 1): VRoof => ({ kind: 'hip', ends: [], valleys: [], shoulder: false, rise, party: [], arch: 'A', prof: false, half: false, wide: -1, cupola: false, porch: false, bell: false });
 
 /** `isRoad(v)`: the vertex is a street (shoulders are likelier on gable ends that face one). */
-export function makeRoofs(ring: number[][], floors: (v: number) => number, force?: 0 | 1 | 2, isRoad: (v: number) => boolean = () => false): Roofs {
+export function makeRoofs(ring: number[][], floors: (v: number) => number, force?: 0 | 1 | 2, isRoad: (v: number) => boolean = () => false, coneFrom = Infinity): Roofs {
   const taller = (v: number) => ring[v]!.some((n) => floors(n) > floors(v));
   const decks = new Map<number, boolean>();
   const roofs = new Map<number, VRoof>();
@@ -268,7 +268,7 @@ export function makeRoofs(ring: number[][], floors: (v: number) => number, force
         return { ...PLAIN(rise), kind: 'gable', ends: [at(axis), at(axis + 2)], shoulder: shoulderFor([at(axis), at(axis + 2)]) };
       }
       if (deck.length > 0) return PLAIN(rise);
-      if (f >= 2 && unit(v, 11) < 1 / 7) return { ...PLAIN(1.9), kind: 'cone' }; // spire only on a lone vertex
+      if ((f >= 2 && unit(v, 11) < 1 / 7) || f >= coneFrom) return { ...PLAIN(1.9), kind: 'cone' }; // spire only on a lone vertex (`coneFrom`: a world whose tall vertices are all towers)
       if (unit(v, 5) < 0.2) return PLAIN(rise);
       const axis = unit(v, 6) < 0.5 ? 0 : 1;
       // Steep (1 in 5) and low (1 in 6) gables change the silhouette as much as the type does.

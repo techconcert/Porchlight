@@ -120,6 +120,22 @@ export interface BuildingOpts {
   prof?: number; bell?: number; half?: number; wide?: number; cupola?: number; dormerP?: number; porch?: boolean;
   /** Hillside ground floor (v4 #56): foundation depth below the floor line (metres), and per arm the lowest start of an opening above the floor line (metres, 0 = the usual). */
   found?: number; lifts?: readonly number[];
+  /** A world's own look of a building (Hearthmoor; the Bay passes none): see `BuildLook`. */
+  look?: BuildLook;
+  /** Corner masks the world's kit derives its look from (see `BuildRules.tall`): bit k set when corner k belongs to a stone tower (`tower`) or a castle keep (`keep`). Both 0 in the Bay. */
+  tall?: { tower: number; keep: number };
+}
+
+/** Wall and roof options the kit passes to the Bay's builders; all default to the Bay's look. */
+export interface BuildLook {
+  /** Upper floors stand this far (metres) out over a bressummer, except on blind walls. */
+  jet?: number;
+  /** Corner mask: walls owned by these corners are rough masonry with small arched windows. */
+  stone?: number;
+  /** Timber framing pattern of the building: 1 close studding, 2 rail and braces, 3 cross. */
+  frame?: number;
+  /** Terrace decks of this cell are crenellated. */
+  crenel?: boolean;
 }
 
 /** The sidewalk top: a pier joins a sidewalk flush (the Bay's build.ts SIDEWALK_Z). */

@@ -29,6 +29,8 @@ export interface TownCtx {
   readonly comp: Int32Array;
   readonly headAt: ReadonlySet<number>;
   readonly quayOf: ReadonlyMap<number, number>;
+  /** Per vertex: 0 plain, 1 stone tower, 2 castle keep (only a theme with `build.tall` has any). */
+  readonly tallAt: Uint8Array;
   shingleAt(v: number): number;
 }
 
@@ -187,8 +189,14 @@ export function cellSpec(ctx: TownCtx, q: number, slot: number, tier = 0): CellS
     if (chimney >= 0 && chimMode === 1) { const pv = ctx.roofs.roof(vid[chimney]!).party; chimSide = pv.includes(vid[(chimney + 1) % 4]!) ? 0 : 1; }
     if (chimney >= 0 && chimMode === 2) chimSide = (gable >> chimney) & 1 ? 0 : 1;
     const ft = ground ? footingOf(ctx, q, pick, vid, doorArm, garageArm, blind, doorMask) : null; // (a hillside ground floor: foundation depth and raised openings, render/slope.ts)
-    key = `${theme().id}:b${pick.kind}:${variant}:${doorArm}.${doorMask}:${garageArm}:${blind}:${chimney}:${ground ? 1 : 0}:${work}:${seed}:${gable}:${terr}:${valley}:${shoulder}:${tower}:${finial}:${bands}:${towerWalls}:${chimMode}:${chimSide}:${rise.join(',')}:${shingle.join('')}:${prof}:${bell}:${half}:${wide}:${cupola}:${dormerP}:${porch ? 1 : 0}:${gw}:${wet}:${stair ? 1 : 0}:${ft ? ft.found + ':' + ft.lifts.map((l) => Math.round(l * 100)).join(',') : ''}:${tier}`;
-    make = () => theme().kit.building(pick.canon, variant, { found: ft?.found, lifts: ft?.lifts, doorArm, doorMask, garageArm, blind, chimney, ground, work, seed, gable, terr, valley, shoulder, tower, finial, bands, towerWalls, chimMode, chimSide, rise, shingle, lod: tier === 2, mid: tier === 1, prof, bell, half, wide, cupola, dormerP, porch, gw, wet, stair });
+    // A world with stone towers and keeps (theme.build.tall): the corner masks of the cell, in the key only when set, so the Bay's keys are unchanged.
+    let tall: { tower: number; keep: number } | undefined, tallKey = '';
+    if (theme().build.tall) {
+      const tw = vid.reduce((m, v, k) => m | (ctx.tallAt[v] === 1 ? 1 << k : 0), 0), kp = vid.reduce((m, v, k) => m | (ctx.tallAt[v] === 2 ? 1 << k : 0), 0);
+      if (tw | kp) { tall = { tower: tw, keep: kp }; tallKey = `:t${tw}.${kp}`; }
+    }
+    key = `${theme().id}:b${pick.kind}:${variant}:${doorArm}.${doorMask}:${garageArm}:${blind}:${chimney}:${ground ? 1 : 0}:${work}:${seed}:${gable}:${terr}:${valley}:${shoulder}:${tower}:${finial}:${bands}:${towerWalls}:${chimMode}:${chimSide}:${rise.join(',')}:${shingle.join('')}:${prof}:${bell}:${half}:${wide}:${cupola}:${dormerP}:${porch ? 1 : 0}:${gw}:${wet}:${stair ? 1 : 0}:${ft ? ft.found + ':' + ft.lifts.map((l) => Math.round(l * 100)).join(',') : ''}:${tier}${tallKey}`;
+    make = () => theme().kit.building(pick.canon, variant, { found: ft?.found, lifts: ft?.lifts, doorArm, doorMask, garageArm, blind, chimney, ground, work, seed, gable, terr, valley, shoulder, tower, finial, bands, towerWalls, chimMode, chimSide, rise, shingle, lod: tier === 2, mid: tier === 1, prof, bell, half, wide, cupola, dormerP, porch, gw, wet, stair, tall });
   }
   return { key, make, pick, vid };
 }
