@@ -88,13 +88,18 @@ await at(23); await view(...day); await wait(1500); await shot('night-island');
 
 // close-ups: a sled team (a reindeer sledge when one is out), then residents at their acts
 const focus = async (pick, d, hgt) => {
-  const p = await page.evaluate((pick) => {
-    const c = [...window.porchlight.traffic.cars.values()].filter((c) => c.state === 'drive' && c.sc > 0.5 && c.kind === pick)[0];
-    return c ? { x: c.x, z: -c.y, dx: c.dx, dy: c.dy } : null;
-  }, pick);
-  if (!p) return false;
-  await view([p.x + d * 0.9, hgt, p.z + d * 0.9], [p.x, 0.08, p.z]); await wait(1200);
-  return true;
+  // re-aim a few times: the sled keeps moving, so the camera follows it and looks at it from the side
+  let ok = false;
+  for (let i = 0; i < 4; i++) {
+    const p = await page.evaluate((pick) => {
+      const c = [...window.porchlight.traffic.cars.values()].filter((c) => c.state === 'drive' && c.sc > 0.5 && c.kind === pick)[0];
+      return c ? { x: c.x, z: -c.y, dx: c.dx, dy: c.dy } : null;
+    }, pick);
+    if (!p) return ok;
+    const l = Math.hypot(p.dx, p.dy) || 1, px = p.dy / l, pz = p.dx / l; // sideways of the heading
+    await view([p.x + px * d, hgt, p.z + pz * d], [p.x, 0.08, p.z]); await wait(i === 3 ? 500 : 250); ok = true;
+  }
+  return ok;
 };
 for (const [name, kind, hour] of [['sled-dogs', 0, 11], ['sled-reindeer', 1, 11]]) {
   await page.evaluate((h) => { const { clock } = window.porchlight; clock.hour = h; clock.speed = 20; }, hour);
