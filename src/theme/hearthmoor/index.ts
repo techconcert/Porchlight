@@ -12,7 +12,8 @@ import { tools } from './tools';
 import { keeps } from './keeps';
 import { ambience } from './ambience';
 import { tradeKit } from './trades';
-import { building } from './kit';
+import { building, ground } from './kit';
+import { props, events } from './props';
 import { tree } from './trees';
 
 const sky: SkyKit = { kind: 'dome', keys: palette.skyKeys };
@@ -22,12 +23,18 @@ export const hearthmoorTheme: Theme = {
   id: 'hearthmoor',
   palette, sky, sound, mobility, residents, text, tools, keeps, ambience,
   trades: tradeKit,
-  kit: { ...bayTheme.kit, building },
+  kit: { ...bayTheme.kit, building, ground },
+  events,
   build: {
     ...bayTheme.build,
-    // Thatch families roof in thatch (style 3), the shingle families in wood shake (2), stone slate in slate (1); a tower of 4 or more storeys is stone with a slate cone, a cluster of 4 or more cells of 3 storeys a keep.
-    roofStyle: (roof) => (roof <= 2 ? 3 : roof <= 4 ? 2 : 1),
-    tall: { towerFloors: 4, keepFloors: 3, keepCells: 4, roof: 5 },
+    // Thatch families roof in thatch (style 3), stone slate in slate (1). Every vertex of 2 or more storeys is stone (tower house, hall); a lone one of 4 or more has the cone roof, a cluster of 4 or more cells of 3 storeys is a keep.
+    roofStyle: (roof) => (roof <= 4 ? 3 : 1),
+    tall: { towerFloors: 2, coneFloors: 4, keepFloors: 3, keepCells: 4, roof: 5 },
+    terraces: false,
+    spires: false,
+    roofRise: bayTheme.build.roofRise * 1.22,
+    chimney: { gable: 0.85, hip: 0.5 },
+    lane: { unpaved: true },
   },
-  props: { ...bayTheme.props, coats: coatsRGB, tree },
+  props: { ...props, coats: coatsRGB, tree },
 };

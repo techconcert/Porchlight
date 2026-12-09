@@ -138,6 +138,8 @@ export interface PropKit {
   pond(b: Builder, w: Builder): void;
   fountain(b: Builder, w: Builder): void;
   decor: DecorKit;
+  /** A hitching rail and trough in place of a painted parking bay (worlds with `build.lane`): local frame x along the bay (about 0.6 long), z towards the road, y up; the verge side is -z. */
+  hitch?(b: Builder, seed: number): void;
 }
 
 /** Occasions (R7 #71 #72 #86): things that come and go with the calendar. Stalls are built with +z towards the customers, standing at y = 0. */

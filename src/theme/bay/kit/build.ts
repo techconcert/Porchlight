@@ -9,7 +9,7 @@ import { waterLayer } from './ground';
 import { rules } from '../rules';
 import { FADE_BUILDING, FADE_GROUND, ROUND_R, roundCorner, roundQuadrant } from './round';
 import { pierLayer } from './pier';
-import { chimney, wallArm, type CornerPost, type Opening } from './walls';
+import { chimney, louvre, wallArm, type CornerPost, type Opening } from './walls';
 
 /**
  * Procedural modules, authored in a unit cell: X, Y span the quad (canonical corners
@@ -26,6 +26,9 @@ export type { Template };
 const UP: V3 = [0, 0, 1];
 
 export type { Opening } from './walls';
+
+/** Options of the ground template a world may ask for (the Bay passes none). */
+export interface GroundLook { /** Packed-earth lane: soft verge edge, wheel ruts, no paint. */ unpaved?: boolean }
 
 
 /** Building cell: walls where a full corner meets a lesser one, roofs over roof-level corners. */
@@ -52,7 +55,7 @@ export function buildingTemplate(c: States, variant: number, o: BuildingOpts = {
     // Look options (a world's own wall styles; the Bay passes none): a jetty runs on past a convex turn, masonry per owner corner, one timber framing pattern per building.
     const sameTurn = (j: number) => isWall(j) && (c[j] === 2 ? j : (j + 1) % 4) === owner;
     const jet = look.jet && kind(i) !== 'blind' && !((look.stone ?? 0) >> owner & 1) ? look.jet : 0, convex = jet > 0 && (sameTurn((i + 1) % 4) || sameTurn((i + 3) % 4));
-    wallArm(K, { arm: i, owner, other, variant, kind: kind(i), ground, shop: shop(owner), lod, seed, post, flush: next || prev || opp, band: (((o.bands ?? 0) >> owner) & 1) === 1, porch: !!o.porch, wet: (((o.wet ?? 0) >> other) & 1) === 1, cols: (((o.towerWalls ?? 0) >> owner) & 1) === 1 ? rules.towerWindowCols : 0, stair: !!o.stair, found: o.found ?? 0, lift: o.lifts?.[i] ?? 0, jet, ext: convex ? jet : 0, turn: convex && sameTurn((i + 1) % 4) && post === 'full', stone: look.stone ? ((look.stone >> owner) & 1) === 1 : false, frame: look.frame ?? 0 });
+    wallArm(K, { arm: i, owner, other, variant, kind: kind(i), ground, shop: shop(owner), lod, seed, post, flush: next || prev || opp, band: (((o.bands ?? 0) >> owner) & 1) === 1, porch: !!o.porch, wet: (((o.wet ?? 0) >> other) & 1) === 1, cols: (((o.towerWalls ?? 0) >> owner) & 1) === 1 ? rules.towerWindowCols : 0, stair: !!o.stair, found: o.found ?? 0, lift: o.lifts?.[i] ?? 0, jet, ext: convex ? jet : 0, turn: convex && sameTurn((i + 1) % 4) && post === 'full', stone: look.stone ? ((look.stone >> owner) & 1) === 1 : false, frame: look.frame ?? 0, rustic: look.rustic });
   }
   const chimMode = o.chimMode ?? 0;
   const chimneyAt = (k: number) => k === chimneyK && c[k] === 1 && !((terr >> k) & 1) && (chimMode > 0 || c[(k + 1) % 4] === 0 || c[(k + 3) % 4] === 0);
@@ -66,7 +69,7 @@ export function buildingTemplate(c: States, variant: number, o: BuildingOpts = {
     if (hasChimney) {
       const [x, y] = r.xy(r.chimAt[0], r.chimAt[1]), hz = r.hf(r.chimAt[0], r.chimAt[1]) * FLOOR_HEIGHT;
       cell.chimneys.push({ x, y, r: 0.1 });
-      chimney(K, x, y, hz - 0.14, hz + (chimMode === 1 ? 0.62 : 0.36), lod, k);
+      if (look.rustic) louvre(K, x, y, hz, lod); else chimney(K, x, y, hz - 0.14, hz + (chimMode === 1 ? 0.62 : 0.36), lod, k);
     }
   }
   if (rq >= 0) roundCorner(T, rq, ROUND_R, lod ? 1e9 : o.mid ? 0.4 : 0.2, FADE_BUILDING, false);
@@ -131,7 +134,7 @@ const RING_W = 0.12, RING_OUT = 0.008, CORNER_N = 12;
 /** Inner corner of a concave bend (the curb turning round a corner of empty ground), as a multiple of the strip width: the whole corner square, a full quarter circle. */
 const CONCAVE_R = 1;
 /** Kerb bevel: width as a share of the strip width, and height (metres). */
-const BEVEL_W = 0.12, BEVEL_H = 0.016;
+const BEVEL_W0 = 0.12, BEVEL_H0 = 0.016;
 const ROAD_Z = 0.02, SIDEWALK_Z = 0.07, CURB_Z = 0.06, STRIP_W = SIDEWALK_W;
 /**
  * Causeway embankment (v3 #37), the river bank's look: a rounded coping (bullnose) at the sidewalk edge, a stone wall down to a ledge just above the water, a step out, and a darker wet wall to the foot.
@@ -161,8 +164,10 @@ const APRON: [number, number] = [1 - 2 * (0.25 + cw(GARAGE_W) / 2) - 0.03, 1 - 2
  * `lines` bit i marks canonical edge i (corner i to i+1) as carrying a dashed centre line.
  * `apron` bit i: a garage door on arm i, so the sidewalk strip beside it dips to the asphalt (a dropped curb).
  */
-export function groundTemplate(states: States, lines = 0, apron = 0, pier?: PierOpts, head = 0, fall = 0): Template {
+export function groundTemplate(states: States, lines = 0, apron = 0, pier?: PierOpts, head = 0, fall = 0, look?: GroundLook): Template {
   const T = new Tris();
+  // An unpaved lane (Hearthmoor): the edge of the verge is a soft slope instead of a kerb, no paint on the turning head, wheel ruts instead of the dashed line.
+  const unpaved = !!look?.unpaved, BEVEL_W = unpaved ? 0.7 : BEVEL_W0, BEVEL_H = unpaved ? 0.04 : BEVEL_H0;
   const foam: { x: number; y: number; ox: number; oy: number }[][] = [];
   // A stilt house in the shallows (state 6) is a house to the paving beside it: same sidewalk, same rounded outline. Its own foundation is the building layer's (stilts.ts).
   const s = states.map((x) => (x === 6 ? 1 : x)) as unknown as States;
@@ -188,8 +193,8 @@ export function groundTemplate(states: States, lines = 0, apron = 0, pier?: Pier
     if (((head >> k) & 1) && !bridge && !cause) {
       const ang = (i: number) => (Math.PI / 2) * (i / ARC_N), ring = (r: number, i: number, z: number) => pt(r * Math.cos(ang(i)), r * Math.sin(ang(i)), z);
       for (let i = 0; i < ARC_N; i++) {
-        T.tri(pt(0, 0, ROAD_Z + 0.004), ring(HEAD_R, i, ROAD_Z + 0.004), ring(HEAD_R, i + 1, ROAD_Z + 0.004), SLOT.SIDEWALK, UP);
-        T.face([ring(HEAD_R, i, ROAD_Z + 0.008), ring(HEAD_R, i + 1, ROAD_Z + 0.008), ring(HEAD_R + HEAD_LINE, i + 1, ROAD_Z + 0.008), ring(HEAD_R + HEAD_LINE, i, ROAD_Z + 0.008)], SLOT.LINE, UP);
+        T.tri(pt(0, 0, ROAD_Z + 0.004), ring(HEAD_R, i, ROAD_Z + 0.004), ring(HEAD_R, i + 1, ROAD_Z + 0.004), unpaved ? SLOT.STONE : SLOT.SIDEWALK, UP, unpaved ? [0.9, 0.9, 0.9] : undefined);
+        if (!unpaved) T.face([ring(HEAD_R, i, ROAD_Z + 0.008), ring(HEAD_R, i + 1, ROAD_Z + 0.008), ring(HEAD_R + HEAD_LINE, i + 1, ROAD_Z + 0.008), ring(HEAD_R + HEAD_LINE, i, ROAD_Z + 0.008)], SLOT.LINE, UP);
       }
     }
     const nA = s[(k + 1) % 4]!, nB = s[(k + 3) % 4]!, nD = s[(k + 2) % 4]!;
@@ -387,6 +392,13 @@ export function groundTemplate(states: States, lines = 0, apron = 0, pier?: Pier
     const nx = (C[0] - M[0]) / 0.5, ny = (C[1] - M[1]) / 0.5, hw = 0.02;
     const hv = (n: number) => (n === 4 ? DECK_H : 0), h0 = hv(s[i]!), h1 = hv(s[(i + 1) % 4]!);
     const at = (t: number, o: number): V3 => [A[0] + (B[0] - A[0]) * t + nx * o, A[1] + (B[1] - A[1]) * t + ny * o, ROAD_Z + 0.004 + h0 + (h1 - h0) * t];
+    if (unpaved) {
+      // Cart ruts: two soft darker tracks a wheel gauge from the middle of the lane (this cell draws its side, the neighbour the other), tapering out at both ends, one wobble per edge.
+      const T0 = [0.1, 0.3, 0.5, 0.7, 0.9], gauge = 0.1, rw = [0.0, 0.006, 0.009, 0.006, 0.0];
+      const wob = (t: number) => 0.012 * Math.sin(t * 7 + rnd(i, 17) * 6.28);
+      for (let j = 0; j + 1 < T0.length; j++) T.face([at(T0[j]!, gauge - rw[j]! + wob(T0[j]!)), at(T0[j + 1]!, gauge - rw[j + 1]! + wob(T0[j + 1]!)), at(T0[j + 1]!, gauge + rw[j + 1]! + wob(T0[j + 1]!)), at(T0[j]!, gauge + rw[j]! + wob(T0[j]!))], SLOT.LINE, UP);
+      continue;
+    }
     T.face([at(0.2, 0), at(0.8, 0), at(0.8, hw), at(0.2, hw)], SLOT.LINE, UP);
   }
   if (rounded) roundCorner(T, free[0]!, ROUND_R, 0.35, FADE_GROUND);

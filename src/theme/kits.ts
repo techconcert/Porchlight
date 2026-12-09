@@ -190,9 +190,19 @@ export interface BuildRules {
    * Stone towers and keeps (Hearthmoor; absent in the Bay): a vertex of `towerFloors` or more storeys is a stone tower (a lone one gets the cone roof every time), and a connected cluster of at least
    * `keepCells` vertices of `keepFloors` or more storeys is a castle keep. The engine finds them (render/town.ts) and passes the corner masks to the kit as `BuildingOpts.tall`.
    */
-  tall?: { towerFloors: number; keepFloors: number; keepCells: number; /** Index into `palette.roofColours` of the roof of towers and keeps (slate). */ roof: number };
+  tall?: { /** Storeys from which a lone vertex gets the cone roof (default `towerFloors`). */ coneFloors?: number; towerFloors: number; keepFloors: number; keepCells: number; /** Index into `palette.roofColours` of the roof of towers and keeps (slate). */ roof: number };
   /** Roof style (shingle style 0..3 of the kit) from the roof colour family of the building (an index into `palette.roofColours`) and its district's default; absent: the district's. */
   roofStyle?: (roofIndex: number, district: number) => number;
   /** Does a lone tall vertex ever get a spire (a tower cone)? Default (absent) true; a world without towers sets false and such a vertex gets a plain or gabled roof. */
   spires?: boolean;
+  /** Flat terrace decks (Bay: true). A world with `false` (Hearthmoor) roofs every lower part beside a taller wall with a low pitched lean-to, and has no courtyard or bell hubs. */
+  terraces?: boolean;
+  /** Unpaved lanes (Hearthmoor): no painted crossings or bays (render/overlays.ts); the ground kit draws the rest. Absent: the Bay's asphalt. */
+  lane?: LaneRules;
+}
+
+/** How the Road tool looks in a world (absent: the Bay's asphalt with kerbs, centre dashes, zebra crossings and painted parking bays). */
+export interface LaneRules {
+  /** Kerbs, dashes, crossings and painted bays are not drawn; bays become hitching posts (`props.hitch`). */
+  unpaved: true;
 }

@@ -1,16 +1,16 @@
-// Hearthmoor buildings (R9-HM-02, #150): the Bay's cottage kit with a medieval look, through the `look` hooks of the Bay builders (src/theme/bay/kit; every option defaults to the Bay's output).
-// Upper floors are jettied over a bressummer, plaster walls carry dark timber framing, roofs are thatch (shingle style 3), wood shake or slate by the roof colour family (BuildRules.roofStyle),
-// tall vertices are stone towers with slate cones, and a cluster of tall cells is a castle keep (stone walls, crenellated tops, corner turrets, a banner), found by the engine (BuildRules.tall).
+// Hearthmoor buildings (R9-HM-02, #150; reworked to docs/specs/r10-references.md): the Bay's cottage kit with a medieval look, through the `look` hooks of the Bay builders (src/theme/bay/kit; every option defaults to the Bay's output).
+// One storey is a peasant cottage: hand-plastered wattle and daub (limewash or ochre) in a dark timber frame on a low rubble footing, steep thatch with a smoke louvre on the ridge, no chimney, no glass (small openings
+// with plank shutters, open or closed), plank doors; no jetties and no terraces. Anything of two or more storeys is stone throughout (tower house, small keep: the engine marks it, BuildRules.tall) with slate roofs; a cluster
+// of tall cells is a castle keep (crenellated tops, corner turrets, a banner). A lower roof beside a taller wall is a pitched lean-to (BuildRules.terraces false), never a deck.
 import { FLOOR_HEIGHT, QUAD } from '../../../config';
 import { Kit, P, SLOT, Tris, type Template, type V3 } from '../../../modules/kit';
 import type { BuildingOpts, BuildLook } from '../../../modules/layout';
 import type { States } from '../../../modules/select';
-import { buildingTemplate } from '../../bay/kit/build';
+import { buildingTemplate, groundTemplate } from '../../bay/kit/build';
+import type { PierOpts } from '../../../modules/layout';
 import { roundQuadrant, roundUnit } from '../../bay/kit/round';
 import { post } from '../../bay/kit/walls';
 
-/** How far an upper storey stands out over the one below (metres). */
-export const JETTY = 0.05;
 const TURRET_R = 0.15;
 
 /** One turret level: a smooth stone drum with a belt course at the top. */
@@ -65,14 +65,14 @@ export function building(c: States, variant: number, o: BuildingOpts = {}): Temp
   // The top cell of a keep corner is a crenellated deck.
   const topKeep = [0, 1, 2, 3].reduce((m, k) => m | (c[k] === 1 && (tall.keep >> k) & 1 ? 1 << k : 0), 0);
   const look: BuildLook = {
-    jet: o.ground || stone ? 0 : JETTY,
     stone: stone || undefined,
-    frame: stone ? 0 : o.ground ? [2, 1, 2, 3][seed & 3]! : [1, 3, 1, 2][seed & 3]!,
+    frame: stone ? 0 : [2, 3, 2, 3][seed & 3]!,
     crenel: tall.keep ? true : undefined,
+    rustic: true,
   };
   // Towers and keeps are roofed in slate (the engine passes the slate colour for their roofs; the style follows).
   const shingle = o.shingle?.map((s, k) => ((tall.tower >> k) & 1 ? 1 : s));
-  const t = buildingTemplate(c, variant, { ...o, look, shingle, terr: (o.terr ?? 0) | topKeep });
+  const t = buildingTemplate(c, variant, { ...o, look, shingle, porch: false, dormerP: 0, terr: (o.terr ?? 0) | topKeep });
   if (!tall.keep) return t;
   // Turrets and the banner: a second small triangle soup appended to the cell (they need the rounded corner's final position).
   const T = new Tris();
@@ -85,3 +85,6 @@ export function building(c: States, variant: number, o: BuildingOpts = {}): Temp
   const slot = new Uint8Array(t.slot.length + e.slot.length); slot.set(t.slot, 0); slot.set(e.slot, t.slot.length);
   return { ...t, pos: cat(t.pos, e.pos, 3, n, m), slot, shade: cat(t.shade, e.shade, 1, n, m), nrm, fade };
 }
+
+/** Ground cell of an unpaved lane: packed earth with ruts, soft verge edges, no paint (the Bay's ground template with `unpaved`). */
+export const ground = (states: States, lines = 0, apron = 0, pier?: PierOpts, head = 0, fall = 0): Template => groundTemplate(states, lines, apron, pier, head, fall, { unpaved: true });

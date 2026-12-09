@@ -136,6 +136,8 @@ export interface BuildLook {
   frame?: number;
   /** Terrace decks of this cell are crenellated. */
   crenel?: boolean;
+  /** Medieval peasant building (Hearthmoor): daub walls on a rubble footing, no glass (dark openings, plank shutters), a counter hatch for a shop, a smoke louvre in place of the chimney, no awning or lantern. */
+  rustic?: boolean;
 }
 
 /** The sidewalk top: a pier joins a sidewalk flush (the Bay's build.ts SIDEWALK_Z). */

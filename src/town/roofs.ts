@@ -74,7 +74,7 @@ const extentOf = (anchor: number) => { const h = unit(anchor, 41); return h < 0.
 const PLAIN = (rise = 1): VRoof => ({ kind: 'hip', ends: [], valleys: [], shoulder: false, rise, party: [], arch: 'A', prof: false, half: false, wide: -1, cupola: false, porch: false, bell: false });
 
 /** `isRoad(v)`: the vertex is a street (shoulders are likelier on gable ends that face one). */
-export function makeRoofs(ring: number[][], floors: (v: number) => number, force?: 0 | 1 | 2, isRoad: (v: number) => boolean = () => false, coneFrom = Infinity): Roofs {
+export function makeRoofs(ring: number[][], floors: (v: number) => number, force?: 0 | 1 | 2, isRoad: (v: number) => boolean = () => false, coneFrom = Infinity, noDecks = false): Roofs {
   const taller = (v: number) => ring[v]!.some((n) => floors(n) > floors(v));
   const decks = new Map<number, boolean>();
   const roofs = new Map<number, VRoof>();
@@ -125,7 +125,7 @@ export function makeRoofs(ring: number[][], floors: (v: number) => number, force
    * 3 courtyard (a flat roof garden with a rail, the arms pitched around it), 4 crossing gables (two opposite arms keep the full ridge, the others drop to low wings).
    */
   const isHub = (v: number): boolean => floors(v) > 0 && ring[v]!.length >= 4 && ring[v]!.every((n) => floors(n) === floors(v));
-  const hubVariant = (v: number): number => { if (!isHub(v)) return -1; const h = unit(v, 41); return h < 0.3 ? 0 : h < 0.5 ? 1 : h < 0.65 ? 2 : h < 0.8 ? 3 : 4; };
+  const hubVariant = (v: number): number => { if (noDecks || !isHub(v)) return -1; const h = unit(v, 41); return h < 0.3 ? 0 : h < 0.5 ? 1 : h < 0.65 ? 2 : h < 0.8 ? 3 : 4; };
   /** The two opposite arms of a crossing-gables hub that keep the full ridge. */
   const crossAxis = (hub: number): number[] => { const rg = ring[hub]!, i = Math.floor(unit(hub, 43) * rg.length); return [rg[i]!, rg[(i + Math.round(rg.length / 2)) % rg.length]!]; };
   const hallOf = (v: number): number => { const b = block(v), l = ladderOf(b); return l && unit(b.anchor, 205) < 0.7 ? l.get(v)! : -1; };
@@ -192,7 +192,9 @@ export function makeRoofs(ring: number[][], floors: (v: number) => number, force
     for (const v of [...deck]) if (!dist.has(v)) deck.delete(v); // a deck with no path to the wall is a pit: pitched
     const far = [...deck].filter((v) => !strip.has(v) && full(v).length > 2).sort((a, b) => (dist.get(b) ?? 99) - (dist.get(a) ?? 99) || b - a);
     while (deck.size > DECK_CAP * comp.length && far.length) deck.delete(far.shift()!);
-    for (const v of comp) if (hubVariant(v) === 3) deck.add(v); // courtyard hubs: a flat roof garden in the middle, whatever the rules above decided
+    for (const v of comp) if (!noDecks && hubVariant(v) === 3) deck.add(v); // courtyard hubs: a flat roof garden in the middle, whatever the rules above decided
+    // A world without terraces (`BuildRules.terraces` false, Hearthmoor): what would be a deck is a low pitched lean-to against the taller wall (or a low hip), never a flat roof.
+    if (noDecks) { for (const v of comp) { decks.set(v, false); if (deck.has(v)) leans.add(v); } return; }
     for (const v of comp) decks.set(v, deck.has(v));
     // Lean-to (a lone annex whose roof rises towards ONE taller wall) is OFF: it breaks the terrace rule (issue #8, user): a lower roof meeting a taller wall is a terrace.
     if (LEAN_TO && force === undefined) for (const v of comp) {

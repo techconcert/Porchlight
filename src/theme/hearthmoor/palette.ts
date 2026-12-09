@@ -24,12 +24,12 @@ export const wallFamilies: readonly WallFamily[] = [
 export const roofColours: readonly RoofColour[] = [
   { name: 'Thatch Gold', rgb: 0xc9a45c, weight: 34 },
   { name: 'Straw', rgb: 0xd6b56e, weight: 16 },
-  { name: 'Weathered Thatch', rgb: 0xa8894e, weight: 10 },
-  { name: 'Wood Shingle', rgb: 0x7a5a3e, weight: 18 },
-  { name: 'Dark Oak Shingle', rgb: 0x5f4632, weight: 8 },
-  { name: 'Stone Slate', rgb: 0x7f8088, weight: 14 },
+  { name: 'Weathered Thatch', rgb: 0xa8894e, weight: 14 },
+  { name: 'Mossy Thatch', rgb: 0x8f8a52, weight: 10 },
+  { name: 'Old Thatch', rgb: 0x8a7248, weight: 8 },
+  { name: 'Stone Slate', rgb: 0x7f8088, weight: 6 },
 ];
-const colourExclusions: readonly (readonly [string, string])[] = [['Stone Slate', 'Stone grey'], ['Wood Shingle', 'Pink daub']];
+const colourExclusions: readonly (readonly [string, string])[] = [['Stone Slate', 'Stone grey'], ['Mossy Thatch', 'Sage daub']];
 
 const stones = [0xb3ab9c, 0x827b6e, 0xa59c8c, 0xc9bda2, 0x8f8a7a];
 const coats = [0x8a6240, 0x5f7a45, 0xa8322d, 0xe0d4b8, 0x7a5a3c, 0x4f6a52, 0xb5603f, 0xc9b48a];
@@ -40,9 +40,9 @@ const colours = {
   ...bp,
   sky: 0xd6dcd4, water: 0x9ec4c4, hover: HM.torch, roofs: [0xc9a45c, 0xd6b56e, 0xb89850],
   timber: HM.timber, beam: 0x3b281b, plank: 0xcdb284, stone: HM.stone, mortar: 0x6f6a60, stones,
-  iron: 0x35323a, rib: 0xc9a45c, trim: 0xf1e8d2, glass: 0x9fb8b8, door: 0x6b4a30, garage: 0x8a6a44, shutter: HM.moss, chimney: 0x8f8678,
+  iron: 0x35323a, rib: 0xc9a45c, trim: 0xf1e8d2, glass: 0x9fb8b8, door: 0x6b4a30, garage: 0x8a6a44, shutter: 0x86653f, chimney: 0x8f8678,
   leaf: 0x7a9a52, awning: HM.banner, bay: 0xa8a090, lamp: HM.torch, pool: HM.torch,
-  coats, pants, cars, tail: 0xff7a40, road: 0x77695a, sidewalk: 0xd5c8ac, curb: 0xb4a98f, line: 0xd9c9a0,
+  coats, pants, cars, tail: 0xff7a40, road: 0x8c7a5f, sidewalk: 0x9aa35e, curb: 0x86944f, line: 0x76654b,
   sun: 0xffe6c2, skyLight: 0xf6dcc0, groundLight: 0xb09c80, ui: 0x5a3e2b, uiBg: 0xfbf3e0,
 };
 

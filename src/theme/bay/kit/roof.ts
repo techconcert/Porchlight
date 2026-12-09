@@ -303,7 +303,7 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
       K.quad(on(0, 0), on(1, 0), on(1, w), on(0, w), sty === 1 ? SLOT.CHIMNEY : slot, up, sty === 1 ? [1, 1, 0.95, 0.95] : [1.25, 1.25, 1.1, 1.1]);
     }
   } else {
-    if (thatch) slab(K, S, NF!, slot, K.mid ? 4 : 8, (p) => (0.74 + 0.34 * Math.pow(clamp(p[2] / RM + 0.05), 0.7)) * aoAt(p)); // thatch: golden, the weathered lower edge darker (a function of the height alone, so neighbouring cells agree)
+    if (thatch) slab(K, S, NF!, slot, K.mid ? 4 : 8, (p) => (0.74 + 0.34 * Math.pow(clamp(p[2] / RM + 0.05), 0.7)) * aoAt(p) * (0.95 + 0.05 * Math.sin(p[0] * 53 + p[2] * 9) * Math.sin(p[1] * 47 - p[2] * 7) + 0.03 * Math.sin(p[1] * 19 + p[0] * 5))); // thatch: golden, the weathered lower edge darker (a function of the height alone, so neighbouring cells agree)
     else slab(K, S, NF!, slot, K.mid ? 3 : 4, (p) => (K.mid ? 0.95 : 0.74) * (0.85 + 0.15 * clamp(p[2] / RM + 0.1)) * aoAt(p));
   }
 
