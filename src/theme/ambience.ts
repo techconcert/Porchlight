@@ -21,6 +21,11 @@ export interface AmbienceKit {
   weather: {
     /** Rain streaks, the overcast the sky turns towards (horizon, zenith), morning sea fog and the water under it. */
     rain: number; overcast: number; overcastTop: number; fog: number; water: number;
+    /**
+     * How the engine's rain and fog are drawn (R9-TS-12). Timing, wetness, visibility and the overcast stay engine behaviour. `precip`: `streaks` falls as rain lines (and as snow flakes in a snowy season),
+     * `flakes` always falls as drifting flakes in the `snow` colour and wets nothing (snow, dust). `fog`: `banks` lies as soft banks on the sea round the island, `haze` is the closing-in fog alone.
+     */
+    dress: { precip: 'streaks' | 'flakes'; fog: 'banks' | 'haze' };
     /** Canopy colours of the residents' umbrellas. */
     umbrellas: readonly number[];
     /** An umbrella held in the right hand of a person (person frame: feet at the origin, facing +z, 0.33 tall); the canopy white (it takes an umbrella colour). */

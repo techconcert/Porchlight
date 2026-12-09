@@ -20,6 +20,8 @@ export function createWeather(scene: Scene) {
   /** Snow lying (0..1): showers fall as snow, and nothing gets wet. */
   let snowy = 0;
   const kit = theme().ambience.weather;
+  /** Does precipitation fall as flakes: a snowy season, or a theme that dresses it so (R9-TS-12). */
+  const flakesOn = () => snowy > 0.5 || kit.dress.precip === 'flakes';
 
   // Rain: each drop is a short line that falls through a box round the camera target and wraps.
   const pos = new Float32Array(DROPS * 6), seed = new Float32Array(DROPS * 8);
@@ -108,7 +110,7 @@ export function createWeather(scene: Scene) {
       l.hemiI *= 1 - 0.1 * now.rain + 0.08 * now.fog;
     }
     wet.uRainSky.value.copy(l.horizon).lerp(l.top, 0.35);
-    rainU.uColor.value.set(snowy > 0.5 ? theme().ambience.snow : kit.rain).multiplyScalar(0.45 + 0.55 * day);
+    rainU.uColor.value.set(flakesOn() ? theme().ambience.snow : kit.rain).multiplyScalar(0.45 + 0.55 * day);
     bankU.uColor.value.set(kit.fog).multiplyScalar(0.25 + 0.75 * day);
   }
 
@@ -122,15 +124,15 @@ export function createWeather(scene: Scene) {
     const d = camera.position.distanceTo(target), fog = scene.fog as Fog, mix = (a: number, b: number, t: number) => a + (b - a) * t;
     fog.near = mix(mix(base.near, d + 12, now.rain), d * 0.55, now.fog);
     fog.far = mix(mix(base.far, d + 110, now.rain), d + 48, now.fog);
-    rain.visible = now.rain > 0 && snow <= 0.5;
-    flakes.visible = now.rain > 0 && snow > 0.5;
+    rain.visible = now.rain > 0 && !flakesOn();
+    flakes.visible = now.rain > 0 && flakesOn();
     if (now.rain > 0) {
       rainU.uTime.value = seconds; rainU.uCenter.value = [target.x, target.z]; rainU.uBox.value = Math.min(70, Math.max(14, d * 1.3)); rainU.uAlpha.value = 0.55 * now.rain;
       rainGeo.setDrawRange(0, Math.ceil(DROPS * now.rain) * 2);
     }
-    banks.visible = now.fog > 0;
+    banks.visible = now.fog > 0 && kit.dress.fog === 'banks';
     bankU.uTime.value = seconds; bankU.uAlpha.value = 0.7 * now.fog;
-    wet.uRain.value = now.rain * (1 - snow); wet.uRainTime.value = seconds;
+    wet.uRain.value = now.rain * (kit.dress.precip === 'flakes' ? 0 : 1 - snow); wet.uRainTime.value = seconds;
   }
   return { now, setGrid, grade, update };
 }

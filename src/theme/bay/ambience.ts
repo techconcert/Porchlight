@@ -6,6 +6,7 @@ const white = col(0xffffff), pole = col(0x3c3a48);
 export const ambience: AmbienceKit = {
   weather: {
     rain: 0xdbe8f6, overcast: 0xa9b4c0, overcastTop: 0x7d8a9e, fog: 0xdde5e6, water: 0x7b93a4,
+    dress: { precip: 'streaks', fog: 'banks' },
     umbrellas: [0xd9694f, 0x5b83c7, 0xf0c24a, 0x6fae92, 0xf08aa8, 0x9a6bc0],
     umbrella(b) {
       beam(b, [0.05, 0.1, 0.03], [0.012, 0.37, 0.005], 0.006, 0.006, 0.002, () => pole);
