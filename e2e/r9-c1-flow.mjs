@@ -9,7 +9,7 @@ await server.listen();
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH ?? '/opt/pw-browsers/chromium', args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--use-gl=angle', '--use-angle=swiftshader', '--autoplay-policy=no-user-gesture-required'] });
 const errors = [];
 const log = (...a) => console.log(...a);
-const ctx = await browser.newContext({ viewport: { width: 1400, height: 880 }, deviceScaleFactor: 1 });
+const ctx = await browser.newContext({ viewport: { width: 1400, height: 880 }, deviceScaleFactor: 2 });
 await ctx.addInitScript(() => {
   window.__plays = [];
   const play = HTMLMediaElement.prototype.play, pause = HTMLMediaElement.prototype.pause;

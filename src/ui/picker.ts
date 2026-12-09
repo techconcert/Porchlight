@@ -4,7 +4,7 @@ import { MUSIC_GAIN, trackUrl } from '../audio/engine';
 import { parseVolume, sliderGain } from '../audio/mix';
 import { saveWorld, savedWorld } from '../theme/boot';
 import { worldAccess } from '../theme/access';
-import { WORLDS, type World, type WorldId } from '../theme/registry';
+import { PICKER_WORLDS, WORLDS, type World, type WorldId } from '../theme/registry';
 import { LAMP, showSplash } from './splash';
 import { addCss, el } from './sheet';
 import { SheetHistory, art2x, isReturning, lastWorld } from './worlds-flow';
@@ -16,44 +16,46 @@ const css = `
 .pw { --ink: #6b5b73; --paper: #fff7ea; --ember: #ffb86b; --danger: #c4543f; font: 600 13px/1.35 system-ui, sans-serif; color: var(--ink); -webkit-tap-highlight-color: transparent; }
 #worlds { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; background: radial-gradient(120% 90% at 50% 0%, #fbeedb 0%, #f3e6d3 60%, #ecdcc4 100%); transition: opacity .35s ease-out; user-select: none; -webkit-user-select: none; }
 #worlds.gone { opacity: 0; pointer-events: none; }
-#worlds header { flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 22px 16px 14px; text-align: center; }
-#worlds header .mark { position: relative; display: block; width: 34px; height: 48px; margin-bottom: 2px; }
+#worlds header { flex: none; display: flex; align-items: center; justify-content: center; gap: 14px; padding: 30px 16px 6px; }
+#worlds header .txt { display: flex; flex-direction: column; gap: 2px; text-align: left; }
+#worlds header .mark { position: relative; display: block; width: 30px; height: 42px; }
 #worlds header .mark svg { display: block; width: 100%; height: 100%; overflow: visible; }
-#worlds header .mark::before { content: ""; position: absolute; left: 50%; top: 40%; width: 110px; height: 110px; margin: -55px 0 0 -55px; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 184 107 / 45%), rgb(255 184 107 / 0%)); }
+#worlds header .mark::before { content: ""; position: absolute; left: 50%; top: 40%; width: 84px; height: 84px; margin: -42px 0 0 -42px; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 184 107 / 45%), rgb(255 184 107 / 0%)); }
 #worlds header .mark svg { position: relative; }
-#worlds h1 { margin: 0; font: 700 28px/1.1 ui-rounded, 'SF Pro Rounded', system-ui, sans-serif; letter-spacing: .01em; }
-#worlds header p { margin: 0; font-weight: 500; font-size: 14px; opacity: .75; }
-#worlds main { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 6px 0 24px; scrollbar-width: thin; }
-#worlds ul { list-style: none; margin: 0 auto; padding: 8px 28px 12px; max-width: 1140px; box-sizing: border-box; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+#worlds h1 { margin: 0; font: 700 26px/1.1 ui-rounded, 'SF Pro Rounded', system-ui, sans-serif; letter-spacing: .01em; }
+#worlds header p { margin: 0; font-weight: 500; font-size: 13px; opacity: .75; }
+#worlds main { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; padding: 4px 0 6px; scrollbar-width: thin; }
+#worlds ul { list-style: none; margin: auto; padding: 8px 28px 12px; max-width: 1120px; width: 100%; box-sizing: border-box; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
 #worlds li { display: flex; min-width: 0; }
 #worlds .card { display: flex; flex-direction: column; width: 100%; padding: 0; border: 0; border-radius: 26px; overflow: hidden; background: var(--paper); box-shadow: 0 2px 10px rgb(60 40 20 / 18%); color: var(--ink); font: inherit; text-align: left; cursor: pointer; touch-action: manipulation; transition: transform .18s ease-out, box-shadow .18s ease-out; }
 #worlds .card:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgb(60 40 20 / 22%); }
 #worlds .card[aria-current="true"] { box-shadow: 0 0 0 3px var(--ember), 0 8px 22px rgb(60 40 20 / 24%); transform: translateY(-3px); }
 #worlds .card:focus-visible { outline: 2px solid var(--ink); outline-offset: 5px; }
-.pw .art { position: relative; display: block; aspect-ratio: 16 / 9; background: color-mix(in srgb, var(--ink) 12%, var(--paper)); }
+.pw .art { position: relative; display: block; height: clamp(88px, calc((100vh - 490px) / 3), 200px); background: color-mix(in srgb, var(--ink) 12%, var(--paper)); }
 .pw .art img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.pw .body { display: flex; flex-direction: column; gap: 6px; padding: 12px 18px 16px; flex: 1; }
+.pw .body { display: flex; flex-direction: column; gap: 3px; padding: 9px 16px 13px; flex: 1; }
 .pw .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .pw .name { font-size: 17px; font-weight: 700; line-height: 1.2; }
-.pw .veh { flex: none; display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; background: color-mix(in srgb, var(--ink) 9%, transparent); }
-.pw .veh svg { display: block; width: 20px; height: 20px; }
-.pw .pitch { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font-weight: 500; opacity: .82; }
+.pw .veh { flex: none; display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: color-mix(in srgb, var(--ink) 9%, transparent); }
+.pw .veh svg { display: block; width: 18px; height: 18px; }
+.pw .pitch { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 12.5px; font-weight: 500; opacity: .82; }
 .ribbon { position: absolute; left: 12px; top: 12px; padding: 5px 12px; border-radius: 999px; font: 700 12px/1 system-ui, sans-serif; letter-spacing: .02em; box-shadow: 0 1px 6px rgb(60 40 20 / 22%); }
 .ribbon.free { background: var(--ember); color: #5a4630; }
 .ribbon.soon { background: color-mix(in srgb, var(--paper) 92%, transparent); color: var(--ink); backdrop-filter: blur(4px); }
-#worlds footer { flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 16px max(18px, env(safe-area-inset-bottom)); background: linear-gradient(to bottom, rgb(243 230 211 / 0%), #f3e6d3 30%); }
+#worlds footer { flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 16px max(16px, env(safe-area-inset-bottom)); }
 #worlds .dots { display: none; justify-content: center; }
-#worlds .dots { gap: 10px; padding: 6px 0 12px; }
+#worlds .dots { flex: none; gap: 10px; padding: 0 0 10px; }
 #worlds .dots i { display: block; width: 8px; height: 8px; border-radius: 50%; background: color-mix(in srgb, var(--ink) 30%, transparent); transition: transform .15s, background .15s; }
 #worlds .dots i[aria-current="true"] { background: var(--ink); transform: scale(1.4); }
-.pw .go { min-width: 200px; min-height: 52px; padding: 0 36px; border: 0; border-radius: 999px; background: var(--ink); color: var(--paper); font: 700 16px/1 system-ui, sans-serif; cursor: pointer; touch-action: manipulation; box-shadow: 0 2px 10px rgb(60 40 20 / 28%); transition: transform .12s; }
+.pw .go { min-width: 200px; min-height: 48px; padding: 0 36px; border: 0; border-radius: 999px; background: var(--ink); color: var(--paper); font: 700 16px/1 system-ui, sans-serif; cursor: pointer; touch-action: manipulation; box-shadow: 0 2px 10px rgb(60 40 20 / 28%); transition: transform .12s; }
 .pw .go:hover { transform: translateY(-1px); }
 .pw .go.quiet { background: color-mix(in srgb, var(--ink) 12%, var(--paper)); color: var(--ink); box-shadow: none; }
-.pw .go:focus-visible, #wclose:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.pw .go:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+#wclose:focus-visible { outline: 0; box-shadow: 0 0 0 3px rgb(255 184 107 / 55%), 0 2px 10px rgb(60 40 20 / 20%); }
 #worlds.busy .go { opacity: .6; pointer-events: none; }
 #wdetail { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 12px; box-sizing: border-box; background: rgb(60 40 20 / 38%); backdrop-filter: blur(3px); animation: wd-in .18s ease-out; }
 #wdetail .sheet { position: relative; width: min(460px, 100%); max-height: 100%; overflow-y: auto; border-radius: 26px; background: var(--paper); box-shadow: 0 6px 28px rgb(60 40 20 / 30%); }
-#wdetail .art { aspect-ratio: 16 / 9; }
+#wdetail .art { height: auto; aspect-ratio: 16 / 9; }
 #wdetail .body { padding: 16px 22px 22px; gap: 10px; }
 #wdetail .name { font-size: 22px; }
 
@@ -67,21 +69,21 @@ const css = `
 @keyframes wd-in { from { opacity: 0; } }
 @media (max-width: 960px) { #worlds ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 700px) {
-  #worlds header { padding: 14px 16px 6px; }
+  #worlds header { padding: 24px 16px 4px; gap: 12px; }
   #worlds header .mark { width: 26px; height: 37px; }
+  #worlds header .mark::before { width: 70px; height: 70px; margin: -35px 0 0 -35px; }
   #worlds h1 { font-size: 24px; }
-  #worlds main { display: flex; align-items: center; padding: 0; overflow-y: auto; }
-  #worlds ul { display: flex; gap: 14px; width: 100%; max-width: none; padding: 14px 0 40px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding-inline: calc((100vw - min(86vw, 400px)) / 2); scroll-padding-inline: calc((100vw - min(86vw, 400px)) / 2); }
+  #worlds main { justify-content: center; padding: 0; }
+  #worlds ul { display: flex; flex: none; gap: 14px; margin: 0; max-width: none; padding: 14px 0 30px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding-inline: calc((100vw - min(88vw, 420px)) / 2); scroll-padding-inline: calc((100vw - min(88vw, 420px)) / 2); }
   #worlds ul::-webkit-scrollbar { display: none; }
-  #worlds li { flex: 0 0 min(86vw, 400px); scroll-snap-align: center; scroll-snap-stop: always; }
-  .pw .art { aspect-ratio: 4 / 3; }
-  .pw .body { padding: 14px 18px 18px; }
-  .pw .name { font-size: 19px; }
-  .pw .pitch { font-size: 14px; -webkit-line-clamp: 5; }
+  #worlds li { flex: 0 0 min(88vw, 420px); scroll-snap-align: center; scroll-snap-stop: always; }
+  .pw .art { height: auto; aspect-ratio: 11 / 10; }
+  .pw .body { padding: 14px 18px 18px; gap: 6px; }
+  .pw .name { font-size: 20px; }
+  .pw .pitch { font-size: 14.5px; -webkit-line-clamp: 5; }
   #worlds .card[aria-current="true"] { transform: none; }
-  #worlds .dots { display: flex; }
-  #worlds footer { padding-top: 0; background: none; }
-  .pw .go { width: min(86vw, 400px); }
+  #worlds .dots { display: flex; margin-top: -18px; padding: 0 0 6px; }
+  .pw .go { width: min(88vw, 420px); min-height: 52px; }
 }
 @media (max-height: 640px) and (max-width: 700px) { .pw .art { aspect-ratio: 16 / 9; } #worlds header p { display: none; } }
 @media (prefers-reduced-motion: reduce) { #worlds, #worlds .card, #worlds .dots i, #wdetail { transition: none; animation: none; } #worlds .card:hover, #worlds .card[aria-current="true"] { transform: none; } }
@@ -89,7 +91,8 @@ const css = `
 
 const svg = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 /** The small vehicle icon of each world's card (what drives there). */
-const VEHICLE: Record<WorldId, string> = {
+type PickerId = Exclude<WorldId, 'proof'>;
+const VEHICLE: Record<PickerId, string> = {
   bay: svg('<path d="M3 16v-3.2c0-.7.4-1.2 1-1.4L6.2 7.5h8.3l3.2 3.9 2.4.8c.6.2.9.7.9 1.3V16z"/><circle cx="7.5" cy="16.5" r="2"/><circle cx="16.5" cy="16.5" r="2"/>'),
   reddust: svg('<rect x="5" y="8" width="11" height="5" rx="2"/><path d="M16 9.5l3-3.5"/><path d="M18.5 4.5a2.2 2.2 0 0 1 2.5 2.5"/><circle cx="6.5" cy="16.5" r="2"/><circle cx="11" cy="16.5" r="2"/><circle cx="15.5" cy="16.5" r="2"/>'),
   kelp: svg('<ellipse cx="11.5" cy="14" rx="8" ry="4.5"/><path d="M10 9.6V6h3.5"/><circle cx="9" cy="14" r="1.3"/><path d="M19.5 12l2-1.5M19.5 16l2 1.5"/>'),
@@ -161,7 +164,7 @@ export function showDetail(id: WorldId): void {
   const sheet = el('div', { className: 'sheet' },
     el('span', { className: 'art' }, img(w, true), ribbon(w)),
     el('div', { className: 'body' },
-      el('span', { className: 'row' }, el('span', { className: 'name', textContent: w.name }), el('span', { className: 'veh', innerHTML: VEHICLE[w.id] })),
+      el('span', { className: 'row' }, el('span', { className: 'name', textContent: w.name }), el('span', { className: 'veh', innerHTML: VEHICLE[w.id as PickerId] })),
       el('span', { className: 'pitch full', textContent: w.pitch }),
       el('ul', {}, ...w.highlights.map((h) => el('li', { textContent: h }))),
       el('span', { className: 'soonlabel', textContent: 'Coming soon' }),
@@ -195,41 +198,41 @@ export async function runIntro(mode: 'picker' | 'full'): Promise<IntroResult> {
   const returning = isReturning((() => { try { return localStorage; } catch { return null; } })(), savedWorld());
   const last = lastWorld(savedWorld(), playable);
   const preview = new Preview();
-  const cards = WORLDS.map((w) => {
+  const cards = PICKER_WORLDS.map((w) => {
     const b = el('button', { type: 'button', className: 'card' },
       el('span', { className: 'art' }, img(w), ribbon(w)),
       el('span', { className: 'body' },
-        el('span', { className: 'row' }, el('span', { className: 'name', textContent: w.name }), el('span', { className: 'veh', innerHTML: VEHICLE[w.id], title: '' })),
-        el('span', { className: 'pitch', textContent: w.pitch })));
+        el('span', { className: 'row' }, el('span', { className: 'name', textContent: w.name }), el('span', { className: 'veh', innerHTML: VEHICLE[w.id as PickerId], title: '' })),
+        el('span', { className: 'pitch', textContent: w.pitch, title: w.pitch })));
     return b;
   });
   const list = el('ul', {}, ...cards.map((c) => el('li', {}, c)));
   list.setAttribute('role', 'list');
-  const dots = el('div', { className: 'dots', ariaHidden: 'true' }, ...WORLDS.map(() => el('i'))); // (position indicator only: a swipe or the arrow keys move; a dot is no 44 px target)
+  const dots = el('div', { className: 'dots', ariaHidden: 'true' }, ...PICKER_WORLDS.map(() => el('i'))); // (position indicator only: a swipe or the arrow keys move; a dot is no 44 px target)
   const go = el('button', { type: 'button', className: 'go' });
   const mark = el('span', { className: 'mark' });
   mark.innerHTML = LAMP;
   const root = el('div', { id: 'worlds', className: 'pw' },
-    el('header', {}, mark, el('h1', { textContent: 'Porchlight' }), el('p', { textContent: 'Choose a world' })),
-    el('main', {}, list),
-    el('footer', {}, dots, go));
+    el('header', {}, mark, el('span', { className: 'txt' }, el('h1', { textContent: 'Porchlight' }), el('p', { textContent: 'Choose a world' }))),
+    el('main', {}, list, dots),
+    el('footer', {}, go));
   root.setAttribute('role', 'region');
   root.setAttribute('aria-label', 'Choose a world');
   document.body.appendChild(root);
 
-  let at = Math.max(0, WORLDS.findIndex((w) => w.id === last)), settle = 0;
-  const label = (i: number) => (playable(WORLDS[i]!.id) ? (returning && WORLDS[i]!.id === last ? 'Continue' : 'Play') : 'About this world');
+  let at = Math.max(0, PICKER_WORLDS.findIndex((w) => w.id === last)), settle = 0;
+  const label = (i: number) => (playable(PICKER_WORLDS[i]!.id) ? (returning && PICKER_WORLDS[i]!.id === last ? 'Continue' : 'Play') : 'About this world');
   function select(i: number, o: { focus?: boolean; scroll?: boolean; preview?: boolean } = {}): void {
-    i = Math.max(0, Math.min(WORLDS.length - 1, i));
+    i = Math.max(0, Math.min(PICKER_WORLDS.length - 1, i));
     const changed = i !== at;
     at = i;
     cards.forEach((c, k) => { c.tabIndex = k === i ? 0 : -1; c.setAttribute('aria-current', String(k === i)); });
     [...dots.children].forEach((d, k) => d.setAttribute('aria-current', String(k === i)));
     go.textContent = label(i);
-    go.classList.toggle('quiet', !playable(WORLDS[i]!.id));
+    go.classList.toggle('quiet', !playable(PICKER_WORLDS[i]!.id));
     if (o.focus) cards[i]!.focus();
     if (o.scroll !== false && (o.focus || changed)) cards[i]!.parentElement!.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
-    if (changed && o.preview !== false) preview.queue(WORLDS[i]!);
+    if (changed && o.preview !== false) preview.queue(PICKER_WORLDS[i]!);
   }
   select(at, { preview: false, scroll: false });
   requestAnimationFrame(() => { cards[at]!.parentElement!.scrollIntoView({ inline: 'center', block: 'nearest' }); }); // (phone: the last world starts centred)
@@ -258,7 +261,7 @@ export async function runIntro(mode: 'picker' | 'full'): Promise<IntroResult> {
       // two frames, so "Opening…" is painted before the game's long build blocks the page
       requestAnimationFrame(() => requestAnimationFrame(() => resolve({ id, done: () => { root.classList.add('gone'); window.setTimeout(() => root.remove(), 400); } })));
     };
-    const activate = (i: number) => { const w = WORLDS[i]!; if (playable(w.id)) finish(w.id); else showDetail(w.id); };
+    const activate = (i: number) => { const w = PICKER_WORLDS[i]!; if (playable(w.id)) finish(w.id); else showDetail(w.id); };
     cards.forEach((c, i) => {
       c.addEventListener('focus', () => select(i, { scroll: false }));
       c.addEventListener('click', () => { select(i, { scroll: false, preview: false }); activate(i); });
@@ -269,7 +272,7 @@ export async function runIntro(mode: 'picker' | 'full'): Promise<IntroResult> {
       const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowDown' && cols > 1 ? cols : e.key === 'ArrowUp' && cols > 1 ? -cols : e.key === 'Home' ? -99 : e.key === 'End' ? 99 : 0;
       if (!step) return;
       e.preventDefault();
-      select(Math.abs(step) === 99 ? (step < 0 ? 0 : WORLDS.length - 1) : at + step, { focus: true });
+      select(Math.abs(step) === 99 ? (step < 0 ? 0 : PICKER_WORLDS.length - 1) : at + step, { focus: true });
     });
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') preview.stop(true); });
     if (mode === 'full') void showSplash().then(() => cards[at]!.focus({ preventScroll: true }));

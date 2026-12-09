@@ -26,3 +26,11 @@ Branch `r9-c1` (from the end of phases A and B). The Bay in play is unchanged; t
 - Real art for the eight worlds and the Bay card (the Bay one is blurred at the top by photo mode's tilt-shift; a sharper capture can replace it).
 - Locked state, padlock and unlock sheet are not built (spec only).
 - Detail sheet focus trap is minimal (one focusable control).
+
+## Opus review fixes (2026-12-09)
+- Build break: the picker now lists, indexes and navigates `PICKER_WORLDS` (no dev world); the vehicle icon map is typed over picker worlds only; `showDetail` still looks up in all `WORLDS`. Unit test: the picker list is exactly nine worlds and none is `dev`.
+- Bay card recaptured from the running game with the interface hidden (no photo mode, so no tilt-shift): seed 4242, hour 16.3 (natural late-afternoon light), camera [-16,5,16] to [0,1.5,0]: cottage cluster, trees, blossom, river. Defaults are in `scripts/bay-card.mjs`. The eight placeholders no longer paint the world name (`scripts/world-art.mjs`). Art total 260 kB (limit 600).
+- Layout: header is a compact row (lamp beside the wordmark) with room for the glow (no clipped edge). Desktop: art height follows the window (`clamp(88px, (100vh - 490px) / 3, 200px)`), pitch clamped to 2 lines with the full text as the `title`, so all nine cards fit at 1400x880 and 1920x1080 without scrolling (1280x720 scrolls 30 px). Phone: dots moved into `main` right under the card, card 11:10 art and wider (88vw up to 420), centred; button at the bottom with safe-area padding.
+- Detail sheet Close focus ring: a soft 3 px ember ring at 55 percent alpha instead of the outline.
+- Bundle (vite gzip): index 218.96 + bay 45.99 + ferry 68.68 + sheet 7.26 + picker 6.37 = 347.26 kB (limit 347.31; was 346.96). Very tight.
+- e2e/r9-c1-intro.mjs and r9-c1-flow.mjs now take screenshots at deviceScaleFactor 2 and the intro script adds the 1920 and 1280 pickers; all green, no console errors.

@@ -49,8 +49,16 @@ for (const [w, h, tag] of [[1400, 880, 'desktop'], [360, 780, 'p360'], [390, 844
   await ctx.close();
 }
 // picker, first-time
+for (const [w, h, tag] of [[1920, 1080, '1920'], [1280, 720, '1280'], [1400, 880, 'fit']]) { // all nine cards visible without scrolling at 1400x880 (and 1920x1080)
+  const { ctx, page } = await open(w, h, 2);
+  await page.waitForSelector('#splash'); await page.waitForTimeout(200); await page.keyboard.press('Space'); await page.waitForTimeout(800);
+  const m = await page.evaluate(() => { const main = document.querySelector('#worlds main'), cs = [...document.querySelectorAll('#worlds .card')].map((c) => c.getBoundingClientRect()); return { scroll: main.scrollHeight - main.clientHeight, last: Math.round(cs[8].bottom), footer: Math.round(document.querySelector('#worlds footer').getBoundingClientRect().top) }; });
+  log('picker', tag, JSON.stringify(m));
+  if (tag !== 'fit') await shot(page, `picker-${tag}`);
+  await ctx.close();
+}
 {
-  const { ctx, page } = await open(1400, 880, 1);
+  const { ctx, page } = await open(1400, 880, 2);
   await page.waitForSelector('#splash'); await page.waitForTimeout(200); await page.keyboard.press('Space'); await page.waitForTimeout(800);
   log('cards', await page.locator('#worlds .card').count(), 'go label', await page.locator('#worlds .go').textContent(), 'ribbons', await page.locator('.ribbon').allTextContents());
   await shot(page, 'picker-desktop-first');

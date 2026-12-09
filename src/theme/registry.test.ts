@@ -13,6 +13,11 @@ describe('registry', () => {
     expect(world('bay').music?.title).toBe('Noon By The Bay');
     expect(WORLDS.filter((w) => w.music)).toHaveLength(1);
   });
+  it('the picker lists exactly the nine worlds and no developer world', () => {
+    expect(PICKER_WORLDS).toHaveLength(9);
+    expect(PICKER_WORLDS.some((w) => w.dev)).toBe(false);
+    expect(PICKER_WORLDS.map((w) => w.id)).not.toContain('proof');
+  });
   it('only the Bay and the developer proof world have a loader, and each loads a theme with its id', async () => {
     expect(WORLDS.filter((w) => w.load).map((w) => w.id)).toEqual(['bay', 'proof']);
     expect(WORLDS.filter((w) => w.dev).map((w) => w.id)).toEqual(['proof']);
