@@ -6,7 +6,7 @@ import type { MobilityKit, VehicleKind } from '../kits';
 const SC = 1.1;
 const COATS = [col(0xc9a070), col(0xb08a5c), col(0xd6b886), col(0x9a7650), col(0xc4a47a)];
 const rug = [col(0xb7573a), col(0x2f4a6a), col(0xd6a548), col(0x5f6f4a)];
-const rope = col(0xb09a6c), leather = col(0x4a3426), bundle = col(0xd8c08c), robe = [col(0xf2ebdd), col(0x2f4a6a), col(0xe6dcc4), col(0x8a5a3c)];
+const rope = col(0xb09a6c), bundle = col(0xd8c08c), robe = [col(0xf2ebdd), col(0x2f4a6a), col(0xe6dcc4), col(0x8a5a3c)];
 const skinT = [col(0xc88a60), col(0xa87048), col(0xdfaa84)];
 const DONK = [col(0x8a8478), col(0x6e665a), col(0xa8a090)];
 
@@ -53,19 +53,18 @@ function camel(b: Builder, ox: number, coat: RGB, lod: number, load: number, see
     if (load === 1) {
       const rc = robe[seed % robe.length]!, sk = skinT[seed % skinT.length]!;
       bl([ox - 0.03, 0.385, 0], [0.034, 0.055, 0.032], rc, 3, 8);
-      bl([ox - 0.03, 0.445, 0], [0.021, 0.021, 0.021], sk, 3, 7);
-      bl([ox - 0.03, 0.455, -0.002], [0.026, 0.02, 0.026], mulc(rc, 0.95), 3, 8); // headscarf
+      bl([ox - 0.026, 0.446, 0], [0.026, 0.026, 0.025], sk, 3, 8);
+      bl([ox - 0.03, 0.466, -0.004], [0.028, 0.016, 0.028], mulc(rc, 0.95), 3, 8); // a turban over the brow
       bl([ox - 0.055, 0.36, 0], [0.03, 0.045, 0.04], mulc(rc, 0.85), 2, 7); // robe falling behind
       for (const sg of [-1, 1]) bl([ox - 0.01, 0.34, sg * 0.04], [0.014, 0.034, 0.012], rc, 2, 5); // legs hanging on the sides
     } else {
       for (const sg of [-1, 1]) {
-        bl([ox - 0.03, 0.27, sg * 0.074], [0.044, 0.05, 0.036], bundle, 3, 8);
-        if (lod === 0) bl([ox - 0.03, 0.31, sg * 0.074], [0.046, 0.01, 0.038], rope, 2, 8);
+        bl([ox - 0.03, 0.27, sg * 0.076], [0.05, 0.055, 0.036], bundle, 4, 12);
+        if (lod === 0) bl([ox - 0.03, 0.305, sg * 0.076], [0.052, 0.012, 0.039], rope, 2, 10);
       }
-      bl([ox - 0.03, 0.37, 0], [0.03, 0.03, 0.026], mulc(bundle, 0.92), 2, 7);
+      sweep(b, [[ox - 0.03, 0.352, -0.07], [ox - 0.03, 0.352, 0.07]], circleSec(0.022, lod ? 5 : 8), () => mulc(rug[(seed + 1) % rug.length]!, 0.95), { up: [1, 0, 0], round: 0.5, full: true }); // a rolled mat across the top
     }
   }
-  if (lod === 0) { sweep(b, [[ox + 0.2, 0.34, 0.03], [ox + 0.15, 0.33, 0.03], [ox + 0.12, 0.25, 0.04]], circleSec(0.004, 4), () => leather, { up: [0, 1, 0], round: 0.3 }); } // halter line
 }
 
 /** A donkey: shorter and rounder than a camel, big ears, a tufted tail, a pannier basket slung on each side. */

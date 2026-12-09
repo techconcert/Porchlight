@@ -35,7 +35,7 @@ const cars = [0x8a5a3c, 0xb98a4e, 0xc89a6a, 0xa87852, 0x7a5638, 0xd8c08c, 0x9c6c
 const colours = {
   ...bp,
   sky: 0xf0dcb4, water: 0x5f8f8a, hover: OA.lamp, roofs: [0xb08256, 0xc4986a, 0xb98a4e],
-  timber: OA.palm, beam: 0x6a4a2c, plank: OA.salt, stone: 0xc2a57c, mortar: 0x8a6a48, stones,
+  timber: 0xcfae7e, beam: 0xa88458, plank: OA.salt, stone: 0xc2a57c, mortar: 0x8a6a48, stones,
   iron: 0x4a3a2c, rib: 0xb98a4e, trim: OA.whitewash, glass: 0x2a1c12, door: OA.door, garage: 0x6a4a2c, shutter: 0x2f4a5a, chimney: 0xa88a64,
   leaf: 0x6f7b4a, awning: 0xb7573a, bay: 0xb89a72, lamp: OA.lamp, pool: OA.lamp,
   coats, pants, cars, tail: 0xffa040, road: 0xb89560, sidewalk: 0xc8a876, curb: 0xb09064, line: 0xa88a58,
@@ -44,16 +44,16 @@ const colours = {
 
 /** Sky and light keys: a hard white noon, a low long orange evening, ochre dawn haze and a deep indigo night full of stars (the stars are the engine's). */
 const NIGHT = { horizon: 0x343766, top: 0x161a3e, sun: 0xb8c0e0, sunI: 1.3, hemiSky: 0x8a90c0, hemiGround: 0x5a4a50, hemiI: 1.25, water: 0x28365a, exp: 1.2 };
-const NOON = { horizon: 0xf6e6c4, top: 0x7fa8d8, sun: 0xfffaf0, sunI: 3.2, hemiSky: 0xcfdcee, hemiGround: 0xf0d8aa, hemiI: 1.45, water: 0x6fb0aa, exp: 1.12 };
+const NOON = { horizon: 0xf6e6c4, top: 0x7fa8d8, sun: 0xfffaf0, sunI: 3.2, hemiSky: 0xe8ddc8, hemiGround: 0xf0d8aa, hemiI: 1.45, water: 0x6fb0aa, exp: 1.12 };
 const skyKeys: SkyKey[] = [
   { h: 0, ...NIGHT },
   { h: 4.8, ...NIGHT },
-  { h: 6.2, horizon: 0xf0b88a, top: 0x6a7ab8, sun: 0xffb878, sunI: 1.6, hemiSky: 0xd6c8c8, hemiGround: 0xe0b48a, hemiI: 1.2, water: 0x7a9a9a, exp: 1.1 },
-  { h: 8, horizon: 0xf4dcb4, top: 0x7ba2d6, sun: 0xffe2b8, sunI: 2.5, hemiSky: 0xcddaec, hemiGround: 0xf0d4a4, hemiI: 1.4, water: 0x6fb0aa, exp: 1.1 },
+  { h: 6.2, horizon: 0xf0b88a, top: 0x6a7ab8, sun: 0xffb878, sunI: 1.6, hemiSky: 0xe6cfbc, hemiGround: 0xe0b48a, hemiI: 1.2, water: 0x7a9a9a, exp: 1.1 },
+  { h: 8, horizon: 0xf4dcb4, top: 0x7ba2d6, sun: 0xffe2b8, sunI: 2.5, hemiSky: 0xe8dcc6, hemiGround: 0xf0d4a4, hemiI: 1.4, water: 0x6fb0aa, exp: 1.1 },
   { h: 10.5, ...NOON },
   { h: 14, ...NOON },
-  { h: 16.8, horizon: 0xf8c488, top: 0x7a9ad6, sun: 0xffa458, sunI: 3.0, hemiSky: 0xc4cce4, hemiGround: 0xf0b078, hemiI: 1.45, water: 0x6a9a9c, exp: 1.08 },
-  { h: 18.6, horizon: 0xee8a52, top: 0x6a6ab0, sun: 0xff8a4a, sunI: 2.4, hemiSky: 0xc8b8c8, hemiGround: 0xe0905e, hemiI: 1.4, water: 0x7a7a98, exp: 1.12 },
+  { h: 16.8, horizon: 0xf8c488, top: 0x7a9ad6, sun: 0xffa458, sunI: 3.0, hemiSky: 0xe4d2c2, hemiGround: 0xf0b078, hemiI: 1.45, water: 0x6a9a9c, exp: 1.08 },
+  { h: 18.6, horizon: 0xee8a52, top: 0x6a6ab0, sun: 0xff8a4a, sunI: 2.4, hemiSky: 0xe0c0b0, hemiGround: 0xe0905e, hemiI: 1.4, water: 0x7a7a98, exp: 1.12 },
   { h: 19.8, horizon: 0xb8604a, top: 0x3e3e88, sun: 0xe88a50, sunI: 1.5, hemiSky: 0x8c88b8, hemiGround: 0x8a5a48, hemiI: 1.25, water: 0x4a4a78, exp: 1.18 },
   { h: 20.8, ...NIGHT },
   { h: 24, ...NIGHT },
@@ -70,7 +70,7 @@ const baked: Baked = {
   slots: { ...bp.baked.slots,
     [SLOT.TIMBER]: rgb(colours.timber), [SLOT.RAIL]: rgb(colours.beam), [SLOT.DARK]: rgb(colours.beam), [SLOT.STEP]: rgb(0xb89a72), [SLOT.STONE]: rgb(colours.stone), [SLOT.SHUTTER]: rgb(colours.shutter),
     [SLOT.CHIMNEY]: rgb(colours.chimney), [SLOT.DOOR]: rgb(colours.door), [SLOT.GARAGE]: rgb(colours.garage), [SLOT.AWNING]: rgb(colours.awning), [SLOT.RIB]: rgb(colours.rib), [SLOT.TRIM]: rgb(colours.trim), [SLOT.GLASS]: rgb(colours.glass), [SLOT.SHOPGLASS]: rgb(colours.glass),
-    [SLOT.ROAD]: rgb(colours.road), [SLOT.SIDEWALK]: rgb(colours.sidewalk), [SLOT.CURB]: rgb(colours.curb), [SLOT.LINE]: rgb(colours.line), [SLOT.LEAF]: rgb(colours.leaf), [SLOT.PLANK]: rgb(0xb89a72), [SLOT.SAND]: rgb(SAND), [SLOT.LAMP]: rgb(0xffb868),
+    [SLOT.ROAD]: rgb(colours.road), [SLOT.SIDEWALK]: rgb(colours.sidewalk), [SLOT.CURB]: rgb(colours.curb), [SLOT.LINE]: rgb(colours.line), [SLOT.LEAF]: rgb(colours.leaf), [SLOT.PLANK]: rgb(0xc4a478), [SLOT.SAND]: rgb(SAND), [SLOT.LAMP]: rgb(0xffb868),
     [SLOT.BANKMIX]: rgb(colours.stone), [SLOT.BANKWET]: rgb(colours.stone).map((x) => x * 0.62) as RGB,
     [SLOT.STONE1]: rgb(stones[0]!), [SLOT.STONE2]: rgb(stones[1]!), [SLOT.STONE3]: rgb(stones[2]!), [SLOT.STONE4]: rgb(stones[3]!), [SLOT.STONE5]: rgb(stones[4]!), [SLOT.MORTAR]: rgb(colours.mortar),
   },

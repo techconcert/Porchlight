@@ -42,25 +42,25 @@ function duneGeometry(discRadius: number, grid: Grid, look: NonNullable<ReturnTy
   for (let i = 1; i <= NG; i++) radii.push(RA * Math.pow(discRadius / RA, i / NG));
   const rings = radii.length, pos = new Float32Array(rings * NS * 3), colr = new Float32Array(rings * NS * 3), idx: number[] = [];
   const crest = new Color(look.crest), trough = new Color(look.trough), salt = new Color(look.salt), haze = new Color(look.haze), tmp = new Color();
-  const wl = ext * 0.5, flat = 0.5, rise = ext * 0.32;
+  const wl = ext * 0.6, flat = 0.5, rise = ext * 0.2;
   for (let i = 0; i < rings; i++) for (let j = 0; j < NS; j++) {
     const a = (j / NS) * Math.PI * 2, r = radii[i]!, x = Math.cos(a) * r, z = Math.sin(a) * r, d = landDist(x, -z);
     // wind from one side: dunes are long ridges across it; a warp bends the crest lines
-    const u = x * 0.866 + z * 0.5, v = -x * 0.5 + z * 0.866, wx = vnoise(u / (wl * 2.2) + 7, v / (wl * 2.2)) * 1.6;
-    const n = vnoise(u / wl + wx, v / (wl * 2.4)) * 0.75 + vnoise(u / (wl * 0.45) + 3, v / (wl * 0.9)) * 0.25;
+    const wr = wl * (1 + r / (2.5 * ext)), u = x * 0.866 + z * 0.5, v = -x * 0.5 + z * 0.866, wx = vnoise(u / (wr * 2.2) + 7, v / (wr * 2.2)) * 1.6; // (the dunes widen with distance: the far rings are coarse)
+    const n = vnoise(u / wr + wx, v / (wr * 2.4)) * 0.75 + vnoise(u / (wr * 0.45) + 3, v / (wr * 0.9)) * 0.25;
     const k = sst(flat, flat + ext * 0.3, d) * (0.35 + 0.65 * sst(flat, ext * 1.6, d)); // flat near the land, full dunes beyond
     const ridge = 1 - Math.pow(Math.abs(1 - 2 * n), 1.7); // rounded crests
-    const h = k * (ridge - 0.4) * rise * (1 + 0.5 * sst(ext, ext * 6, r)) - 0.02;
+    const h = k * (ridge - 0.4) * rise * (1 + 0.6 * sst(ext, ext * 5, r)) * (1 - 0.7 * sst(ext * 5, ext * 12, r)) - 0.02;
     pos.set([x, h, z], (i * NS + j) * 3);
     // colour: salt crust at the land's edge, sand dunes (crest lighter than trough), haze with distance
     tmp.copy(trough).lerp(crest, Math.min(1, Math.max(0, ridge)));
-    tmp.lerp(salt, 1 - sst(flat, ext * 0.9, d));
-    tmp.lerp(haze, sst(ext * 2.4, ext * 9, r) * 0.8);
+    tmp.lerp(salt, 1 - sst(flat, ext * 0.5, d));
+    tmp.lerp(haze, sst(ext * 1.6, ext * 6, r) * 0.85);
     colr.set([tmp.r, tmp.g, tmp.b], (i * NS + j) * 3);
   }
   for (let i = 0; i + 1 < rings; i++) for (let j = 0; j < NS; j++) {
     const a = i * NS + j, b = i * NS + ((j + 1) % NS), c = (i + 1) * NS + j, d = (i + 1) * NS + ((j + 1) % NS);
-    idx.push(a, c, b, b, c, d);
+    idx.push(a, b, c, b, d, c); // (counter-clockwise seen from above: normals up)
   }
   const geo = new BufferGeometry();
   geo.setAttribute('position', new BufferAttribute(pos, 3));

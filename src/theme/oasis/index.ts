@@ -16,7 +16,7 @@ import { building, ground } from './kit';
 
 const sky: SkyKit = { kind: 'dome', keys: palette.skyKeys };
 /** Rolling dunes into the heat haze, with a pale salt-flat band round the land (`dunes`, render/surround.ts). No water of any kind beyond the island. */
-const surround: SurroundKit = { ...bayTheme.surround, kind: 'plain', plain: 0xe3c58a, dunes: { crest: 0xefd4a0, trough: 0xd2ad72, salt: 0xe4ded0, haze: 0xf1dcb0 }, water: palette.sea, shore: { sand: palette.sand, wet: palette.wet, bed: palette.bed } };
+const surround: SurroundKit = { ...bayTheme.surround, kind: 'plain', plain: 0xe3c58a, dunes: { crest: 0xf2dcae, trough: 0xdcba80, salt: 0xe6e0d0, haze: 0xf1dfb8 }, water: palette.sea, shore: { sand: palette.sand, wet: palette.wet, bed: palette.bed } };
 const openSea: OpenSeaKit = { islets: false, cottages: false, lighthouse: false, boats: false, seaLife: false, wildlife: false, ferry: false };
 
 /** Storeys: a ksar is 2 to 4 storeys, stepped and joined into one block (a few single-storey outbuildings). */

@@ -44,7 +44,7 @@ export function terraceCorner(K: Kit, S: RoofSurf, c: States, k: number, terr: n
   if (mud) {
     // A trodden-earth roof floor: one plain slab (no flags), a touch darker against a tall wall.
     const z = lod ? -0.012 : -0.006, es = wallS ? WALL_FOOT : 0, et = wallT ? WALL_FOOT : 0;
-    K.quad([...S.xy(0, 0), z], [...S.xy(1 + es, 0), z], [...S.xy(1 + es, 1 + et), z], [...S.xy(0, 1 + et), z], SLOT.STEP, up, [0.95 * ao(0, 0), 0.95 * ao(1, 0), 0.95 * ao(1, 1), 0.95 * ao(0, 1)]);
+    K.quad([...S.xy(0, 0), z], [...S.xy(1 + es, 0), z], [...S.xy(1 + es, 1 + et), z], [...S.xy(0, 1 + et), z], SLOT.PLANK, up, [0.95 * ao(0, 0), 0.95 * ao(1, 0), 0.95 * ao(1, 1), 0.95 * ao(0, 1)]); // (PLANK, not STEP: a strongly twisted far quad drops STEP)
   } else {
     const z = lod ? -0.012 : -0.006, F = lod ? 2 : FLAGS;
     // The mortar bed runs a little under a tall wall (WALL_FOOT, in s / t units): the wall base and the deck edge are cut into arcs separately by the corner rounding, and where the chords differ a hairline let the meadow show through.
