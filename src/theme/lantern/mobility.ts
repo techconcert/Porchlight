@@ -4,7 +4,7 @@ import { Builder, V, RGB, col, mulc, mixc, blob, sweep, circleSec, roundRect, be
 import type { MobilityKit, VehicleKind } from '../kits';
 
 const SC = 1.1;
-const bamboo = col(0xb8a458), bambooD = col(0x8a7a40), wood = col(0x8a6240), woodD = col(0x5a3e2b), rope = col(0xcdbf98), straw = col(0xd8c07a), strawD = col(0xb89c5c), iron = col(0x3a3a3e);
+const bamboo = col(0xb8a458), bambooD = col(0x8a7a40), wood = col(0x8a6240), woodD = col(0x5a3e2b), rope = col(0xcdbf98), straw = col(0xd8c07a), strawD = col(0xb89c5c);
 const SKIN = [col(0xf2c9a5), col(0xdfaa84), col(0xb98060), col(0xf6d6b4)];
 /** Bearers' and porters' clothes: indigo, undyed hemp, brown, with a lacquer red sash now and then. */
 const JACKETS = [col(0x2f4a6e), col(0x3b5a82), col(0xc9bb98), col(0x6a5238), col(0x4a5a68), col(0xd8cfb4)];
