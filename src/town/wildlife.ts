@@ -118,6 +118,7 @@ export class Wildlife {
 
   /** New habitat after an edit: animals that still have what they stand on keep going, the rest are sent off or replaced, populations follow the habitat. */
   setHabitat(h: Habitat): void {
+    if (!theme().openSea.wildlife) return; // (a theme without wildlife (R9-TS-06): the habitat is never used and nothing spawns)
     this.h = h;
     this.drinks = [...h.banks.values()].flat();
     this.keys = new Set([...h.perches, ...this.drinks].map((s) => s.key));
@@ -163,6 +164,7 @@ export class Wildlife {
   }
 
   update(dt: number, hour: number): void {
+    if (!theme().openSea.wildlife) return;
     this.time += dt;
     this.night = isNight(hour);
     for (const b of this.birds) this.stepBird(b, dt);

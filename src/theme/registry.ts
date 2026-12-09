@@ -3,7 +3,7 @@
 // only carries the one that is chosen. Access (playable, coming soon, locked) is decided in access.ts, not here.
 import type { Theme } from './types';
 
-export type WorldId = 'bay' | 'reddust' | 'kelp' | 'lantern' | 'hearthmoor' | 'oasis' | 'frostfjord' | 'cloudrest' | 'wildwood';
+export type WorldId = 'bay' | 'reddust' | 'kelp' | 'lantern' | 'hearthmoor' | 'oasis' | 'frostfjord' | 'cloudrest' | 'wildwood' | 'proof';
 
 export interface World {
   id: WorldId;
@@ -23,6 +23,8 @@ export interface World {
   load?: () => Promise<Theme>;
   /** An implemented world that is not available to the player (R9-WP-04): no world sets it in Release 9. */
   locked?: boolean;
+  /** A developer-only world (the proof theme): playable only with `?worlds=all`, and never listed in the picker (`PICKER_WORLDS`). */
+  dev?: boolean;
 }
 
 export const WORLDS: readonly World[] = [
@@ -73,7 +75,16 @@ export const WORLDS: readonly World[] = [
     pitch: 'A forest where animals build the town: dens, burrows and game trails instead of houses and roads.',
     highlights: ['Dens, rock outcrops and a giant hollow tree', 'Foxes, deer, bears and bird flocks as residents', 'Beaver dams, feeding spots and strong seasons'],
   },
+  {
+    id: 'proof', name: 'Proof world', status: 'playable', art: 'art/worlds/bay.webp', accent: 0x8e7cc3, dev: true,
+    pitch: 'Developer proof of the theme hooks: lilac and teal, a plain surround, a flying drone and a sketching resident.',
+    highlights: ['No water at all', 'Flying drones that never park', 'Sketching residents'],
+    load: () => import('./proof').then((m) => m.proofTheme),
+  },
 ];
+
+/** The worlds the picker lists: everything but the developer-only ones. */
+export const PICKER_WORLDS: readonly World[] = WORLDS.filter((w) => !w.dev);
 
 export const isWorldId = (id: unknown): id is WorldId => WORLDS.some((w) => w.id === id);
 /** The world with this id. */

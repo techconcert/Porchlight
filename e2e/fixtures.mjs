@@ -2,8 +2,8 @@
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
 
-/** `frozen`: no file watching or hot reload (another agent editing the checkout would reload the page under a running script). */
-export async function launch({ port = 5197, dsf = 2, frozen = false } = {}) {
+/** `query`: the URL query (e.g. `?world=proof&worlds=all`). `frozen`: no file watching or hot reload (another agent editing the checkout would reload the page under a running script). */
+export async function launch({ port = 5197, dsf = 2, frozen = false, query = '' } = {}) {
   const server = await createServer({ server: frozen ? { port, watch: null, hmr: false } : { port }, logLevel: 'silent' });
   await server.listen();
   const browser = await chromium.launch({ ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' }), args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -11,7 +11,7 @@ export async function launch({ port = 5197, dsf = 2, frozen = false } = {}) {
   const errors = [];
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   page.on('pageerror', (e) => errors.push(String(e)));
-  await page.goto(`http://localhost:${port}/`);
+  await page.goto(`http://localhost:${port}/${query}`);
   await page.waitForFunction(() => window.porchlight);
   const wait = (ms) => page.waitForTimeout(ms);
   const S = await page.evaluate(() => window.porchlight.config.LATTICE_EDGE / 2);

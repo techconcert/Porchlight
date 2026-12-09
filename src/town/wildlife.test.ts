@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildGrid, vertexNeighbors } from '../grid/grid';
 import { Occupancy } from '../grid/occupancy';
 import { GRID_RADIUS, GRID_SEED, LATTICE_EDGE, RELAX_ITERATIONS } from '../config';
+import { setTheme, theme } from '../theme';
 import { deriveBuildings } from './buildings';
 import { placeProps } from './props';
 import { angularRing, makeRoofs } from './roofs';
@@ -163,5 +164,11 @@ describe('wildlife', () => {
     a.setHabitat(town(false).habitat);
     a.setHabitat({ perches: [], tops: [], adj: new Map(), banks: new Map(), pos: P, gy: [] });
     expect(a.counts).toEqual({ birds: 0, ducks: 0, fish: 0 });
+  });
+  it('does not run when the theme has no wildlife (R9-TS-06)', () => {
+    const { habitat } = town(true), bay = theme(), w = new Wildlife(9);
+    setTheme({ ...bay, openSea: { ...bay.openSea, wildlife: false } });
+    try { w.setHabitat(habitat); run(w, 30); } finally { setTheme(bay); }
+    expect(w.counts).toEqual({ birds: 0, ducks: 0, fish: 0 });
   });
 });
