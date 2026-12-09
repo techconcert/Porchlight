@@ -187,7 +187,17 @@ export function generateTown(grid: Grid, occ: Occupancy, nbrs: number[][], seed:
   const shops = new Set<number>(), placed: number[] = [];
   const landRoadNext = (v: number) => nbrs[v]!.some((n) => occ.isLandRoad(n));
   const served = (v: number) => nbrs[v]!.some((n) => occ.isLandRoad(n) && lvl(n) <= lvl(v)); // a door needs a street on its level or below (no door toward a road above the house)
-  const fits = (v: number) => free(v) && !water.has(v) && !reserved.has(v) && occ.canAdd(v, 'house') && (!landRoadNext(v) || served(v));
+  const fits0 = (v: number) => free(v) && !water.has(v) && !reserved.has(v) && occ.canAdd(v, 'house') && (!landRoadNext(v) || served(v));
+  // Plots (Hearthmoor): a generated house is 1 to `max` cells (rarely one more), kept a free cell away from the next house. "Touching" = sharing a quad (the corner grid merges such houses into one block). Tall (keep) cells are exempt.
+  const plots = theme().build.plots;
+  const touch = (v: number) => grid.vertexQuads[v]!.flatMap((q) => [0, 1, 2, 3].map((i) => grid.quads[q * 4 + i]!)).filter((u) => u !== v);
+  const tallAt = (v: number) => (theme().build.floorsAt?.(noise(v, 5), radius(v), P[v * 2]!, P[v * 2 + 1]!) ?? 1) >= 3;
+  const clusterOk = (v: number) => {
+    const seen = new Set<number>([v]), stack = [v];
+    while (stack.length) for (const u of touch(stack.pop()!)) if (!seen.has(u) && occ.floors(u) > 0) { seen.add(u); stack.push(u); }
+    return seen.size <= plots!.max + (noise(v, 11) < plots!.rare ? 1 : 0);
+  };
+  const fits = (v: number) => fits0(v) && (!plots || tallAt(v) || clusterOk(v));
   const order = Array.from({ length: V }, (_, v) => v).sort((a, b) => hash(a, seed + 3) - hash(b, seed + 3));
   const build = (v: number) => {
     const r = radius(v), shop = served(v) && r < 0.5 && noise(v, 4) < 0.32;
@@ -210,9 +220,9 @@ export function generateTown(grid: Grid, occ: Occupancy, nbrs: number[][], seed:
   for (let it = 0; it < 40 && cover() < COVER_MIN; it++) {
     const need = Math.max(3, Math.ceil((COVER_AIM - cover()) * N * 0.4));
     const spots = order.filter(fits).sort((a, b) => Number(landRoadNext(b)) - Number(landRoadNext(a)));
-    for (const v of spots.slice(0, need)) build(v);
+    if (plots) { let n = 0; for (const v of spots) { if (n >= need) break; if (fits(v)) { build(v); n++; } } } else for (const v of spots.slice(0, need)) build(v);
     // Where the level rules keep houses out (a house on another level shares the quad: R3), a street fills the gap: spurs off the network, thin, along the contours.
-    const spurs = spots.length >= need ? [] : order.filter((v) => !fits(v) && free(v) && !water.has(v) && !reserved.has(v) && occ.canAdd(v, 'road') && nbrs[v]!.some(occ.isLandRoad.bind(occ)) && nbrs[v]!.filter(isRoad).length <= 1 && nbrs[v]!.every((n) => occ.floors(n) === 0 || lvl(n) >= lvl(v)));
+    const spurs = plots || spots.length >= need ? [] : order.filter((v) => !fits0(v) && free(v) && !water.has(v) && !reserved.has(v) && occ.canAdd(v, 'road') && nbrs[v]!.some(occ.isLandRoad.bind(occ)) && nbrs[v]!.filter(isRoad).length <= 1 && nbrs[v]!.every((n) => occ.floors(n) === 0 || lvl(n) >= lvl(v)));
     for (const v of spurs.slice(0, need - spots.length)) if (nbrs[v]!.filter(isRoad).length <= 1) occ.addRoad(v); // (a street never lies above a house: no door could face it)
     if (!spots.length && !spurs.length) { // out of room: give back just enough groves for this round
       if (!groves.length) break;

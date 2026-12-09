@@ -43,6 +43,7 @@ export const hearthmoorTheme: Theme = {
     roofStyle: (roof) => (roof <= 4 ? 3 : 1),
     tall: { towerFloors: 2, coneFloors: 4, keepFloors: 3, keepCells: 4, roof: 5 },
     floorsAt: floorsAt,
+    plots: { max: 2, rare: 0.3 },
     terraces: false,
     spires: false,
     roofRise: bayTheme.build.roofRise * 1.22,
