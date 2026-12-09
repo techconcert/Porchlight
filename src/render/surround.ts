@@ -1,4 +1,4 @@
-import { CircleGeometry, Color, Float32BufferAttribute, Mesh, type MeshLambertMaterial, type Scene } from 'three';
+import { BufferAttribute, BufferGeometry, CircleGeometry, Color, Float32BufferAttribute, Mesh, type MeshLambertMaterial, type Scene } from 'three';
 import type { Grid } from '../grid/grid';
 import { theme } from '../theme';
 import { createSea } from './sea';
@@ -22,20 +22,68 @@ export interface Surround {
   dispose(): void;
 }
 
+// ---- dunes (Palm Oasis): a polar mesh round the island, its height a ridged value noise that fades in beyond a flat salt-flat band at the coast.
+const hash2 = (x: number, y: number): number => { const h = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return h - Math.floor(h); };
+const vnoise = (x: number, y: number): number => {
+  const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy, ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+  return (hash2(ix, iy) * (1 - ux) + hash2(ix + 1, iy) * ux) * (1 - uy) + (hash2(ix, iy + 1) * (1 - ux) + hash2(ix + 1, iy + 1) * ux) * uy;
+};
+const sst = (a: number, b: number, x: number): number => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+function duneGeometry(discRadius: number, grid: Grid, look: NonNullable<ReturnType<typeof theme>['surround']['dunes']>): BufferGeometry {
+  const ext = discRadius / 40, bnd = grid.seabed.bounds, RA = 3.6 * ext, NL = 26, NG = 22, NS = 120;
+  /** Distance from the land (world units): the seabed's field inside its bounds, plus the distance to the bounds outside them. */
+  const landDist = (x: number, y: number): number => {
+    const cx = Math.min(bnd.x1, Math.max(bnd.x0, x)), cy = Math.min(bnd.y1, Math.max(bnd.y0, y));
+    return grid.seabed.dist(cx, cy) + Math.hypot(x - cx, y - cy);
+  };
+  const radii: number[] = [];
+  for (let i = 0; i <= NL; i++) radii.push((RA * i) / NL);
+  for (let i = 1; i <= NG; i++) radii.push(RA * Math.pow(discRadius / RA, i / NG));
+  const rings = radii.length, pos = new Float32Array(rings * NS * 3), colr = new Float32Array(rings * NS * 3), idx: number[] = [];
+  const crest = new Color(look.crest), trough = new Color(look.trough), salt = new Color(look.salt), haze = new Color(look.haze), tmp = new Color();
+  const wl = ext * 0.5, flat = 0.5, rise = ext * 0.32;
+  for (let i = 0; i < rings; i++) for (let j = 0; j < NS; j++) {
+    const a = (j / NS) * Math.PI * 2, r = radii[i]!, x = Math.cos(a) * r, z = Math.sin(a) * r, d = landDist(x, -z);
+    // wind from one side: dunes are long ridges across it; a warp bends the crest lines
+    const u = x * 0.866 + z * 0.5, v = -x * 0.5 + z * 0.866, wx = vnoise(u / (wl * 2.2) + 7, v / (wl * 2.2)) * 1.6;
+    const n = vnoise(u / wl + wx, v / (wl * 2.4)) * 0.75 + vnoise(u / (wl * 0.45) + 3, v / (wl * 0.9)) * 0.25;
+    const k = sst(flat, flat + ext * 0.3, d) * (0.35 + 0.65 * sst(flat, ext * 1.6, d)); // flat near the land, full dunes beyond
+    const ridge = 1 - Math.pow(Math.abs(1 - 2 * n), 1.7); // rounded crests
+    const h = k * (ridge - 0.4) * rise * (1 + 0.5 * sst(ext, ext * 6, r)) - 0.02;
+    pos.set([x, h, z], (i * NS + j) * 3);
+    // colour: salt crust at the land's edge, sand dunes (crest lighter than trough), haze with distance
+    tmp.copy(trough).lerp(crest, Math.min(1, Math.max(0, ridge)));
+    tmp.lerp(salt, 1 - sst(flat, ext * 0.9, d));
+    tmp.lerp(haze, sst(ext * 2.4, ext * 9, r) * 0.8);
+    colr.set([tmp.r, tmp.g, tmp.b], (i * NS + j) * 3);
+  }
+  for (let i = 0; i + 1 < rings; i++) for (let j = 0; j < NS; j++) {
+    const a = i * NS + j, b = i * NS + ((j + 1) % NS), c = (i + 1) * NS + j, d = (i + 1) * NS + ((j + 1) % NS);
+    idx.push(a, c, b, b, c, d);
+  }
+  const geo = new BufferGeometry();
+  geo.setAttribute('position', new BufferAttribute(pos, 3));
+  geo.setAttribute('color', new BufferAttribute(colr, 3));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  return geo;
+}
+
 /**
  * A flat plain (regolith, dunes): one disc of one colour just under ground level. No water, surf, seabed or river mouths, so those calls do nothing; the land stands on it as it would on the shore plane.
  * (Ground colour is in vertex colours so the scene's night tint on `shoreMaterial.color` multiplies it, as on the meadow.)
  */
-function createPlain(scene: Scene, discRadius: number, bedMat: MeshLambertMaterial): Surround {
+function createPlain(scene: Scene, discRadius: number, bedMat: MeshLambertMaterial, grid: Grid): Surround {
   const mat = bedMat.clone();
   mat.vertexColors = true;
   mat.polygonOffset = true; mat.polygonOffsetFactor = 0; mat.polygonOffsetUnits = 4;
-  const geo = new CircleGeometry(discRadius, 64);
-  geo.rotateX(-Math.PI / 2);
-  geo.translate(0, -0.02, 0);
+  const dunes = theme().surround.dunes;
+  const geo = dunes ? duneGeometry(discRadius, grid, dunes) : new CircleGeometry(discRadius, 64);
+  if (!dunes) { geo.rotateX(-Math.PI / 2); geo.translate(0, -0.02, 0); }
   const c = new Color(theme().surround.plain ?? theme().palette.ground.grass), n = geo.getAttribute('position')!.count, col = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3);
-  geo.setAttribute('color', new Float32BufferAttribute(col, 3));
+  if (!dunes) geo.setAttribute('color', new Float32BufferAttribute(col, 3));
   const shore = new Mesh(geo, mat);
   shore.receiveShadow = true;
   scene.add(shore);
@@ -50,6 +98,6 @@ function createPlain(scene: Scene, discRadius: number, bedMat: MeshLambertMateri
 export function createSurround(scene: Scene, grid: Grid, discRadius: number, bedMat: MeshLambertMaterial): Surround {
   const kind = theme().surround.kind;
   if (kind === 'sea') return createSea(scene, grid, discRadius, bedMat);
-  if (kind === 'plain') return createPlain(scene, discRadius, bedMat);
+  if (kind === 'plain') return createPlain(scene, discRadius, bedMat, grid);
   throw new Error(`surround kind '${kind}' is not built yet (R9-TS-04: stubs)`);
 }

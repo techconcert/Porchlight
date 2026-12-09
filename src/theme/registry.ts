@@ -57,9 +57,10 @@ export const WORLDS: readonly World[] = [
     load: () => import('./hearthmoor').then((m) => m.hearthmoorTheme),
   },
   {
-    id: 'oasis', name: 'Palm Oasis', status: 'comingSoon', art: 'art/worlds/oasis.webp', accent: 0x2f6e9e,
-    pitch: 'A desert town of rounded adobe around irrigation canals and date palms, with a busy souk.',
-    highlights: ['Adobe houses, wind towers and blue doors', 'Canals, palms and caravans crossing the dunes', 'Camels, donkey carts and shaded arcades'],
+    id: 'oasis', name: 'Palm Oasis', status: 'playable', art: 'art/worlds/oasis.webp', accent: 0x2f6e9e, dev: true,
+    pitch: 'A Saharan oasis town of whitewashed mudbrick around foggara channels and date palms, with a busy souk.',
+    highlights: ['Flat-roofed mudbrick houses and blue-green doors', 'Date palms, channels and camel strings crossing the dunes', 'Oil-lamp nights under an indigo sky'],
+    load: () => import('./oasis').then((m) => m.oasisTheme),
   },
   {
     id: 'frostfjord', name: 'Frostfjord', status: 'playable', art: 'art/worlds/frostfjord.webp', accent: 0x6ee7b7,

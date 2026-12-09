@@ -3,6 +3,7 @@ import { Frame, Kit, mid, P, rnd, SLOT, type V3 } from '../../../modules/kit';
 import type { RoofSurf } from './roof';
 import type { NV } from '../../../modules/kit';
 import type { States } from '../../../modules/select';
+import { extras } from './extras';
 
 const { copeH: TERRACE_COPE_H, copeOver: TERRACE_COPE_OVER, railH: TERRACE_RAIL_H, propChance: TERRACE_PROP_CHANCE } = rules.terrace;
 
@@ -39,7 +40,12 @@ export function terraceCorner(K: Kit, S: RoofSurf, c: States, k: number, terr: n
   const roofS = c[k1] === 1 && !isTerr(k1), roofT = c[k3] === 1 && !isTerr(k3);
   const ao = (s: number, t: number) => ((wallS && s >= 1) || (wallT && t >= 1) ? 0.7 : (roofS && s >= 1) || (roofT && t >= 1) ? 0.78 : 1);
   // The far copy keeps the pattern too, in 2 x 2 flags (a tall stack is mostly far-copy columns, and a plain slab there read as a bare roof).
-  {
+  const mud = !!extras().mud;
+  if (mud) {
+    // A trodden-earth roof floor: one plain slab (no flags), a touch darker against a tall wall.
+    const z = lod ? -0.012 : -0.006, es = wallS ? WALL_FOOT : 0, et = wallT ? WALL_FOOT : 0;
+    K.quad([...S.xy(0, 0), z], [...S.xy(1 + es, 0), z], [...S.xy(1 + es, 1 + et), z], [...S.xy(0, 1 + et), z], SLOT.STEP, up, [0.95 * ao(0, 0), 0.95 * ao(1, 0), 0.95 * ao(1, 1), 0.95 * ao(0, 1)]);
+  } else {
     const z = lod ? -0.012 : -0.006, F = lod ? 2 : FLAGS;
     // The mortar bed runs a little under a tall wall (WALL_FOOT, in s / t units): the wall base and the deck edge are cut into arcs separately by the corner rounding, and where the chords differ a hairline let the meadow show through.
     const es = wallS ? WALL_FOOT : 0, et = wallT ? WALL_FOOT : 0;
@@ -71,6 +77,12 @@ export function terraceCorner(K: Kit, S: RoofSurf, c: States, k: number, terr: n
     const o = alongS ? dirS : dirT, end = 1 + ext, n = K.mid ? 1 : 2;
     const prof = K.mid ? MID_PROFILE.map((i) => PROFILE[i]!) : PROFILE; // tier 1: a four-segment cap
     const at = (u: number, off: number, z: number): V3 => { const p = line(alongS, u); return [p[0] + o[0] * off, p[1] + o[1] * off, z]; };
+    if (mud) {
+      // A low rounded mud parapet in the wall colour along the open border (no coping, no rail).
+      const a = at(0, 0, 0), b = at(end, 0, 0);
+      K.beam(a, b, up, 0.1, 0.06, SLOT.WALL + k, 1.0, 0.025);
+      return;
+    }
     if (crenel) {
       // Parapet wall (a low rounded strip along the border) with merlons standing on it, three to a border (the neighbouring cell's half keeps the spacing).
       const stone = SLOT.STONEB + k, off = 0.0, a = at(0, off, 0), b = at(end, off, 0);
@@ -123,7 +135,7 @@ export function terraceCorner(K: Kit, S: RoofSurf, c: States, k: number, terr: n
   if (openS) band(true, openT ? TERRACE_COPE_OVER / 0.85 : 0); else if (pitched(k1)) inset(true);
   if (openT) band(false, 0); else if (pitched(k3)) inset(false);
   // Rim corner post at the centre: once per turn, and at the end of a rail against a wall or a roof (not doubled where the rail runs straight on into the next quadrant).
-  if (!lod) {
+  if (!lod && !mud) {
     if (openS && openT) post([1, 1]);
     else if (openS || openT) {
       const other = openS ? k3 : k1;
@@ -134,6 +146,7 @@ export function terraceCorner(K: Kit, S: RoofSurf, c: States, k: number, terr: n
 
   // A keep top has no props: a slate roof (a flared pyramid on every vertex) stands inside the parapet, with a flagged wall-walk round it.
   if (crenel) { keepRoof(K, S, slot, lod, !!K.mid); return; }
+  if (mud) return; // (no deck furniture on a mud roof)
   // Props: about one per quadrant, kept clear of the rail and the wall.
   if (lod || rnd(id, 1) >= TERRACE_PROP_CHANCE) return;
   const ps = 0.28 + 0.34 * rnd(id, 2), pt = 0.28 + 0.34 * rnd(id, 3);

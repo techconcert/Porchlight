@@ -36,6 +36,8 @@ export interface SurroundKit {
   shore: { sand: number; wet: number; bed: number };
   /** Colour of the flat ground of a `plain` surround (hex); ignored by the other kinds. */
   plain?: number;
+  /** A `plain` surround of rolling dunes (Palm Oasis): the plain is a displaced mesh instead of a flat disc: a pale salt-flat band round the land (`salt`), dunes rising beyond it (shaded `trough` to `crest`) and fading into the heat `haze` colour with distance. Absent: the flat disc. */
+  dunes?: { crest: number; trough: number; salt: number; haze: number };
   /** The shallows freeze over with the season's snow (render/sea.ts `setIce`, Frostfjord). Absent: open water all year. */
   ice?: boolean;
 }
