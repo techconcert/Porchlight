@@ -123,7 +123,7 @@ export function placeSites(grid: Grid, occ: Occupancy, nbrs: number[][], walks: 
       const a = Math.atan2(fx, -fy), X: [number, number] = [Math.cos(a), Math.sin(a)], Z: [number, number] = [Math.sin(a), -Math.cos(a)];
       const spots: PlacedSpot[] = k.spots.slice(0, SLOTS).map((s, slot) => {
         const x = cx + X[0] * s.x + Z[0] * s.z, y = cy + X[1] * s.x + Z[1] * s.z, dx = X[0] * s.fx + Z[0] * s.fz, dy = X[1] * s.fx + Z[1] * s.fz, l = Math.hypot(dx, dy) || 1;
-        return { slot, id: slotId(c.cells[0]!, slot), x, y, z: G(x, y), dx: dx / l, dy: dy / l };
+        return { slot, id: slotId(c.cells[0]!, slot), x, y, z: G(x, y) - 0.06, dx: dx / l, dy: dy / l }; // (the figure renderer lifts people 0.07; feet meet the ground)
       });
       const variants = k.variants ?? 1;
       out.push({ id: c.cells[0]!, kind: ki, variant: hash(c.cells[0]!, seed + 77) % variants, x: cx, y: cy, z: G(cx, cy), a, cells: c.cells, approach: an, ax: walks.x[an]!, ay: walks.y[an]!, spots, nodes: [] });
@@ -160,8 +160,8 @@ export function jobWords(sites: readonly Site[], id: number): string {
 }
 
 /** The act a crew does at a kind at an hour and in a season: the first whose windows and seasons fit (a work window of the day is the theme's `hours`; none listed: all day). Undefined: nothing to do in the open now. */
-export function pickAct(k: SiteKind, hour: number, season: Season): SiteAct | undefined {
-  return k.acts.find((a) => (!a.seasons || a.seasons.includes(season)) && (a.hours.length === 0 || a.hours.some(([h0, h1]) => hour >= h0 && hour <= h1)));
+export function pickAct(k: SiteKind, hour: number, season: Season, slot = 0): SiteAct | undefined {
+  return k.acts.find((a) => (!a.spots || a.spots.includes(slot)) && (!a.seasons || a.seasons.includes(season)) && (a.hours.length === 0 || a.hours.some(([h0, h1]) => hour >= h0 && hour <= h1)));
 }
 
 /** A resident at work in the open: shaped like an outing so the figure renderer draws it (a walker standing at, or pacing along, the spot) with the act's hand prop. */
@@ -173,7 +173,7 @@ export interface SiteWorker {
 }
 interface WalkerLike { key: number; home: number; work: number; state: string; place: string; look: [number, number, number] }
 
-const FADE = 0.6, PACE_HZ = 0.35;
+const PACE_HZ = 0.35;
 /**
  * The residents who work at a site, standing at their spot (or pacing along it) while their schedule says "at work" and the kind has an act for the hour and the season. Purely a view of the sim: it reads the walkers and
  * never changes them. Frame cost is one pass over the residents, and nothing at all in a theme without sites.
@@ -182,7 +182,6 @@ export class SiteCrew {
   readonly workers: SiteWorker[] = [];
   private byKey = new Map<number, SiteWorker>();
   private slots = new Map<number, { spot: PlacedSpot; kind: number }>();
-  private arrived = new Set<number>();
   private picks: (SiteAct | undefined)[] = [];
   private sites: readonly Site[] = [];
 
@@ -195,28 +194,25 @@ export class SiteCrew {
     for (const [k, w] of this.byKey) if (!this.slots.has(slotOfKey.get(w) ?? -1)) this.byKey.delete(k);
   }
 
-  clear(): void { this.workers.length = 0; this.byKey.clear(); this.arrived.clear(); }
-  /** A walker has just reached its spot: it appears at full size at once. */
-  arrive(key: number): void { this.arrived.add(key); }
+  clear(): void { this.workers.length = 0; this.byKey.clear(); }
   get(key: number): SiteWorker | undefined { return this.byKey.get(key); }
 
   update(hour: number, dt: number, season: Season, walkers: ReadonlyMap<number, WalkerLike>): void {
     this.workers.length = 0;
     if (!this.slots.size) return;
     const kinds = siteKit()!.kinds;
-    for (let i = 0; i < kinds.length; i++) this.picks[i] = pickAct(kinds[i]!, hour, season);
+    for (let i = 0; i < kinds.length; i++) for (let s = 0; s < SLOTS; s++) this.picks[i * SLOTS + s] = pickAct(kinds[i]!, hour, season, s);
     const step = Math.min(dt, 0.1);
     for (const w of walkers.values()) {
       if (w.state !== 'rest' || w.place !== 'work' || !isSiteJob(w.work)) { if (this.byKey.size && this.byKey.has(w.key)) this.byKey.delete(w.key); continue; }
-      const slot = this.slots.get(w.work), act = slot && this.picks[slot.kind];
+      const slot = this.slots.get(w.work), act = slot && this.picks[slot.kind * SLOTS + slot.spot.slot];
       if (!slot || !act) { this.byKey.delete(w.key); continue; }
       let e = this.byKey.get(w.key);
       if (!e) {
-        e = { key: w.key, home: w.home, kind: act.id, state: 'walk', look: w.look, x: slot.spot.x, y: slot.spot.y, z: slot.spot.z, dx: slot.spot.dx, dy: slot.spot.dy, sc: this.arrived.has(w.key) ? 1 : 0, phase: 0, squash: act.squash, t: (w.key % 97) * 0.37 };
+        e = { key: w.key, home: w.home, kind: act.id, state: 'walk', look: w.look, x: slot.spot.x, y: slot.spot.y, z: slot.spot.z, dx: slot.spot.dx, dy: slot.spot.dy, sc: 1, phase: 0, squash: act.squash, t: (w.key % 97) * 0.37 };
         this.byKey.set(w.key, e); slotOfKey.set(e, w.work);
       }
       e.kind = act.id; e.squash = act.squash; e.look = w.look;
-      if (e.sc < 1) e.sc = Math.min(1, e.sc + step / FADE);
       const sp = slot.spot, pace = act.pace ?? 0;
       if (pace > 0) {
         e.t += step;
@@ -228,7 +224,6 @@ export class SiteCrew {
       e.z = sp.z;
       this.workers.push(e);
     }
-    this.arrived.clear();
   }
 
   /** Where a resident working at slot `id` stands (their spot), or undefined. */

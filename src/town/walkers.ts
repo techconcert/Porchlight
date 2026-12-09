@@ -256,7 +256,7 @@ export class Pedestrians {
           this.pose(w);
           if (tr && w.route.cross?.[w.seg]) tr.crossing.push(w.x, w.y);
         } else if (w.then) this.board(w);
-        else { w.state = 'rest'; if (w.open) this.crew.arrive(w.key); }
+        else w.state = 'rest';
       } else if (w.state === 'drive') this.driving(w);
       else if ((w.fade += dt / FADE_SECONDS) >= 1) {
         if (w.home < 0) { this.walkers.delete(k); continue; }

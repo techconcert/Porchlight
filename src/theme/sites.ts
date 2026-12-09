@@ -30,6 +30,8 @@ export interface SiteSpot { x: number; z: number; fx: number; fz: number }
 export interface SiteAct extends ActDef {
   /** Seasons in which it happens (default all). Hours are game-hour windows (default: the whole working day). */
   seasons?: readonly Season[];
+  /** Only the workers at these spot indices do it (default all): one ploughs while the others sow. */
+  spots?: readonly number[];
   /** Pace to and fro along the facing, this far each way (world units, default 0: stands still). */
   pace?: number;
 }

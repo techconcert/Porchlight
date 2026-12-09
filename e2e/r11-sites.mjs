@@ -1,0 +1,76 @@
+// Release 11 work sites check (#176): per world (hearthmoor, frostfjord) boots, generates a town, checks sites exist on free land, residents walk to them and work there in working hours, each kind shown per season.
+// Run: CHROME_PATH=/opt/pw-browsers/chromium node e2e/r11-sites.mjs [hearthmoor|frostfjord] [--port=5183]  -> /mnt/project-files/r11/sites/*.png (software GL, several minutes per world).
+import { mkdirSync, statSync } from 'node:fs';
+import { launch } from './fixtures.mjs';
+const OUT = '/mnt/project-files/r11/sites/';
+mkdirSync(OUT, { recursive: true });
+const port = Number(process.argv.find((a) => a.startsWith('--port='))?.slice(7) ?? 5183);
+const worlds = process.argv.slice(2).filter((a) => !a.startsWith('--'));
+if (!worlds.length) worlds.push('hearthmoor', 'frostfjord');
+const fails = [];
+const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) fails.push(msg); };
+
+for (const world of worlds) {
+  const f = await launch({ port, dsf: 1, frozen: true, query: `?world=${world}&worlds=all` });
+  const { page, errors, wait, view, at } = f;
+  const shot = async (name) => { const path = `${OUT}${world}-${name}.png`; await page.screenshot({ path }); console.log('shot', path, statSync(path).size, 'bytes'); };
+  check(await page.evaluate(async () => (await import('/src/theme/index.ts')).theme().id) === world, `theme is ${world}`);
+  await page.evaluate(() => { window.porchlight.view.controls.maxDistance = 1000; window.porchlight.generate(7); });
+  await wait(2500);
+  const info = await page.evaluate(() => {
+    const { data, occ, theme } = window.porchlight;
+    return data.sites.map((s) => ({ id: s.id, kind: s.kind, x: s.x, y: s.y, z: s.z, a: s.a, spots: s.spots.length, free: s.cells.every((v) => occ.floors(v) === 0), nodes: s.nodes.length }));
+  });
+  const kinds = new Set(info.map((s) => s.kind));
+  check(info.length >= 3, `sites placed (${info.length}: kinds ${[...kinds].join(',')})`);
+  check(kinds.size >= 2, 'at least two site kinds');
+  check(info.every((s) => s.free && s.nodes === s.spots), 'all sites on free land with linked spots');
+
+  // a game day at speed: residents walk to the sites and work there
+  await page.evaluate(() => { const { peds, clock } = window.porchlight; peds.reset(7); clock.hour = 7; clock.speed = 60; });
+  let hours = 0, last = 7, arrivals = 0, working = 0, maxCrew = 0, nearSpot = 0, samples = 0;
+  const prev = new Map(), t0 = Date.now();
+  while (!process.env.QUICK && hours < 12 && Date.now() - t0 < 300000) {
+    await wait(400);
+    const s = await page.evaluate(async () => {
+      const { isSiteJob } = await import('/src/town/sites.ts');
+      const { clock, peds, data } = window.porchlight;
+      const list = [...peds.walkers.values()].filter((w) => isSiteJob(w.work)).map((w) => ({ key: w.key, state: w.state, place: w.place }));
+      const crew = peds.crew.workers.map((c) => ({ x: c.x, y: c.y, kind: c.kind }));
+      const spots = data.sites.flatMap((s) => s.spots.map((p) => ({ x: p.x, y: p.y })));
+      return { hour: clock.hour, list, crew, near: crew.filter((c) => spots.some((p) => Math.hypot(p.x - c.x, p.y - c.y) < 1.1)).length };
+    });
+    hours += (s.hour - last + 24) % 24; last = s.hour;
+    for (const w of s.list) { const p = prev.get(w.key); if (p && p.state === 'walk' && p.place === 'work' && w.state === 'rest' && w.place === 'work') arrivals++; prev.set(w.key, w); }
+    if (s.hour > 10 && s.hour < 15) { working += s.crew.length > 0 ? 1 : 0; maxCrew = Math.max(maxCrew, s.crew.length); nearSpot += s.near; samples += s.crew.length; }
+  }
+  console.log({ hours: hours.toFixed(1), arrivals, working, maxCrew, nearSpot, samples });
+  if (!process.env.QUICK) check(arrivals > 0, `residents walked to a site and arrived (${arrivals})`);
+  if (!process.env.QUICK) check(maxCrew > 0 && working >= 1, `crews at work in working hours (max ${maxCrew})`);
+  if (!process.env.QUICK) check(samples > 0 && nearSpot === samples, 'workers stand at or pace beside their spots');
+  await page.evaluate(() => { window.porchlight.clock.speed = 0; });
+
+  // each kind, each season, near the front
+  const seen = new Set();
+  const onlyKind = process.env.KIND, seasons = (process.env.SEASONS ?? 'spring,summer,autumn,winter').split(',');
+  if (process.env.QUICK) { await wait(0); }
+  for (const s of info) {
+    if (seen.has(s.kind) || (onlyKind && String(s.kind) !== onlyKind)) continue;
+    seen.add(s.kind);
+    for (const season of seasons) {
+      await page.evaluate((season) => { const { sky, clock, peds } = window.porchlight; sky.picks.season = season; clock.speed = 0; clock.hour = 11; peds.reset(11); }, season);
+      await wait(900);
+      const fx = Math.sin(s.a), fz = Math.cos(s.a);
+      await view([s.x + fx * 1.6, s.z + 3.6, -s.y + fz * 1.6], [s.x, s.z + 0.05, -s.y]);
+      await wait(1100); await shot(`kind${s.kind}-${season}-high`);
+      await view([s.x + fx * 2.2 + Math.cos(s.a) * 1.4, s.z + 1.3, -s.y + fz * 2.2 - Math.sin(s.a) * 1.4], [s.x, s.z + 0.15, -s.y]);
+      await wait(900); await shot(`kind${s.kind}-${season}`);
+    }
+  }
+  await page.evaluate(() => { const { sky, clock, peds } = window.porchlight; sky.picks.season = 'summer'; clock.hour = 11; peds.reset(11); });
+  await at(11); await view([0, 40, 34], [0, 0, 0]); await wait(1500); await shot('overview');
+  check(errors.length === 0, `no console errors${errors.length ? ': ' + errors.slice(0, 5).join(' | ') : ''}`);
+  await f.close();
+}
+console.log(fails.length ? `FAILED: ${fails.length}` : 'ALL OK');
+process.exit(fails.length ? 1 : 0);
