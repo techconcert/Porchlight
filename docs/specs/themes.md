@@ -60,6 +60,22 @@ The Bay's `index.ts` shows the assembly: one object literal naming every field.
 - Island codes (`src/town/islandcode.ts`): Bay codes carry no world tag and are byte-identical to Release 8. A code for any other world starts with an escape (5 bits `00100`) then a 4-bit index of the world in `WORLDS`, then the normal header. Old base32 and `PL1` codes load into the Bay. A code of another world reloads into that world if playable, else opens its detail sheet.
 - **The order of `WORLDS` is a contract: append only.** The index is baked into players' codes. Never reorder or delete an entry; `proof` is last for this reason.
 
+## Work sites
+
+Optional `Theme.sites: WorkSiteKit` (src/theme/sites.ts; R9-TS-18, shipped in R11 for Hearthmoor and Frostfjord; absent in the Bay: no sites, shop jobs only, byte-identical). A site is open-land work that residents walk to and do in the open: strip fields, a well, fish racks, a boat slip, and next the rice terraces, tea rows, foggara shafts, seguia gates and shaduf wells.
+
+Declare per kind (`SiteKind`):
+- `id`, `job` (the follow-card sentence, e.g. "Works the strip fields"), `variants` (looks of the kind, picked per site by hash).
+- `cells` 1 or 2: footprint in grid vertices (a grid cell is about 1.9 units across). 1 centres on a free vertex; 2 on the midpoint of two neighbouring free vertices with local x along the pair.
+- `rule`: `near` ('town', 'road' or 'water'), `ground` ('flat' default, or 'any'), `per` (one site per this many homes, the first at `per` homes), `max`, `gap` (minimum distance between two of the kind), `reach` (default 2.6, the longest trodden path to a sidewalk node).
+- `spots`: where the workers stand, one per job (at most 8), in the site's local frame (x along the long side, z toward the front which faces the sidewalk, origin on the ground, y up; one entry is `{ x, z, fx, fz }`, the last two the facing).
+- `acts`: `SiteAct`s, which are `ActDef`s (id, `hours`, `mood`, `doing` sentence, `squash`, hand `prop` in the person's frame) plus `seasons`, `spots` (only these workers do it, so one ploughs while two sow) and `pace` (walk to and fro along the facing this far each way). At an hour, season and spot the first act that fits is done; with none the worker is indoors (so cover the working day in every season, a unit test checks it).
+- `build(b, { lod, season, variant })`: the site's props, instanced (built once per kind, season, level of detail and variant; never per site). lod 0 near detail, 1 mid, 2 far (a few triangles, flat colour). Seasons change the look (crops, snow). Rounded edges and sitting on the ground (y = 0) as everywhere.
+
+And once per theme (`WorkSiteKit`): `kinds`, `share` (the share of residents, 0..1, who prefer a site job when a slot is free; the rest, and anyone with no slot free, keep shop jobs), `minHomes`, `path` (colour of the trodden path).
+
+Engine rules (town/sites.ts, jobs.ts, walkers.ts, render/sites.ts), nothing for a theme to do: sites are a pure function of the town, the map seed (the tree seed) and the theme, recomputed on every town change and never saved, so island codes reproduce them. They stand only on free land (no building, road, river, pier, planted tree; not a courtyard) with a sidewalk node within `reach` and open ground to it; their vertices keep trees and gardens away and the Tree tool refuses them; building, paving or planting over a site removes it and its workers fall back to a shop job. Each spot is a job slot (`slotId`, ids at or above `SITE_ID`), a node on the sidewalk graph linked to the nearest sidewalk node by a short trodden path (drawn as a ribbon), so residents walk there by A* in working hours and stand at the spot, visible, doing the act (`SiteCrew`, drawn by the figure renderer with the act's prop). Site workers do not drive. `allActs()` (town/sites.ts) is the list that resolves an act id for moods, the card and props.
+
 ## Adding a world, step by step
 
 Start with a recolour (this is what `src/theme/proof/index.ts` does, on top of the Bay).
