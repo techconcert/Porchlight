@@ -32,6 +32,8 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   renderer.toneMapping = NeutralToneMapping;
   canvasParent.appendChild(renderer.domElement);
 
+  const sky = theme().sky.kind;
+  if (sky !== 'dome') throw new Error(`sky kind '${sky}' is not built yet (R9-TS-05: stubs)`);
   const scene = new Scene();
   scene.background = new Color(theme().palette.sky);
   scene.fog = new Fog(theme().palette.sky, extent * 2.2, extent * 5.5);
