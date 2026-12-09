@@ -1,9 +1,7 @@
 import type { Tool } from '../theme/types';
-import { LAYERS } from './mix';
+import type { SoundKit } from '../theme/kits';
 import { activeWorld } from '../theme/registry';
 
-type Layer = (typeof LAYERS)[number];
-export type Event = 'bird' | 'gull' | 'door' | 'bell';
 
 /** Master volume when on: gentle. */
 export const VOLUME = 0.3;
@@ -27,10 +25,10 @@ function noiseBuffer(ctx: AudioContext): AudioBuffer {
 }
 
 /**
- * The WebAudio graph of the ambient soundscape (R6 #83), all synthesized: one shared noise buffer behind seven always-running layers (each ends in a gain the mixer sets), a master chain
+ * The WebAudio graph of the ambient soundscape (R6 #83), all synthesized: one shared noise buffer behind the always-running layers of the theme's sound kit (R9-TS-09: voices, each a source and a chain of filters, wobbles and gains) (each ends in a gain the mixer sets), a master chain
  * (compressor, 5 kHz lowpass, volume) and one-shot events built from two or three nodes that free themselves. Slow LFOs (oscillator into a gain or frequency) give the swell, burble and chirp.
  */
-export function createEngine() {
+export function createEngine(kit: SoundKit) {
   const ctx = new AudioContext();
   const buf = noiseBuffer(ctx);
   const master = ctx.createGain();
@@ -50,32 +48,23 @@ export function createEngine() {
   const lfo = (hz: number, depth: number, param: AudioParam) => { const o = ctx.createOscillator(); o.frequency.value = hz; const g = gain(depth); o.connect(g); g.connect(param); o.start(); };
   /** A noise source (own start offset) into `to`. */
   const noise = (offset: number, to: AudioNode, rate = 1) => { const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true; s.playbackRate.value = rate; s.connect(to); s.start(0, offset); };
-  /** A gain with a slow wobble around `base`: swell, burble, syllables. */
-  const wobble = (base: number, hz: number, depth: number, to: AudioNode) => { const g = gain(base, to); lfo(hz, depth, g.gain); return g; };
 
-  const layers = {} as Record<Layer, GainNode>;
-  for (const k of LAYERS) layers[k] = gain(0, bus);
-  // far: wind (a drifting band) and the open sea (a low swell under a lighter wash)
-  noise(0.4, chain(filter('bandpass', 350, 0.6), filter('lowpass', 900), wobble(0.75, 0.09, 0.25, layers.wind)));
-  { const f = filter('bandpass', 350, 0.6); lfo(0.05, 140, f.frequency); noise(2.1, chain(f, filter('lowpass', 900), wobble(0.7, 0.13, 0.3, layers.wind)), 0.8); }
-  noise(1.2, chain(filter('lowpass', 420), wobble(0.6, 0.11, 0.4, layers.sea)), 0.9);
-  noise(3.0, chain(filter('bandpass', 900, 0.5), filter('lowpass', 1500), wobble(0.5, 0.09, 0.45, layers.sea)));
-  // near the coast: surf breaking and washing back
-  noise(0.9, chain(filter('bandpass', 1400, 0.5), filter('lowpass', 2600), wobble(0.55, 0.13, 0.45, layers.surf)));
-  // rivers: a narrow band whose pitch wanders, and a waterfall: broad steady rush
-  { const f = filter('bandpass', 600, 4); lfo(2.3, 150, f.frequency); lfo(3.7, 220, f.frequency); noise(1.7, chain(f, filter('lowpass', 1800), wobble(0.7, 5.1, 0.3, layers.burble))); }
-  noise(2.6, chain(filter('highpass', 250), filter('lowpass', 2200), layers.fall), 1.1);
-  // town: two soft vowel bands, each with its own syllable rhythm
-  { const out = filter('lowpass', 1800); out.connect(layers.murmur); noise(0.2, chain(filter('bandpass', 450, 1.2), wobble(0.6, 3.1, 0.4, out))); noise(2.8, chain(filter('bandpass', 1100, 1.5), wobble(0.6, 4.3, 0.4, out)), 1.2); }
-  // night: two crickets, a pure tone chirping (fast pulse) in phrases (slow pulse)
-  for (const [hz, pulse, phrase] of [[3100, 13, 0.9], [2800, 11, 0.7]] as const) {
-    const o = ctx.createOscillator(); o.frequency.value = hz; o.start();
-    chain(o, wobble(0.5, pulse, 0.5, wobble(0.5, phrase, 0.5, gain(0.6, layers.crickets))));
+  const layers: Record<string, GainNode> = {};
+  for (const l of kit.layers) {
+    const out = (layers[l.id] = gain(0, bus));
+    // Each voice: source, then its stages in order, ending in the layer's gain.
+    for (const v of l.voices) {
+      const nodes: AudioNode[] = [];
+      for (const st of v.stages) {
+        if ('filter' in st) { const f = filter(st.filter, st.hz, st.q); for (const [hz, depth] of st.sweep ?? []) lfo(hz, depth, f.frequency); nodes.push(f); }
+        else if ('wobble' in st) { const g = gain(st.wobble[0]); lfo(st.wobble[1], st.wobble[2], g.gain); nodes.push(g); }
+        else nodes.push(gain(st.gain));
+      }
+      const first = chain(...nodes, out);
+      if (v.noise) noise(v.noise.offset, first, v.noise.rate);
+      else { const o = ctx.createOscillator(); o.frequency.value = v.osc!; o.connect(first); o.start(); }
+    }
   }
-
-  // rain (R7 #85): a soft high patter over a quieter wash
-  noise(3.3, chain(filter('highpass', 1200), filter('lowpass', 4200), wobble(0.7, 7.3, 0.2, layers.rain)), 1.3);
-  noise(1.9, chain(filter('bandpass', 700, 0.5), gain(0.5, layers.rain)), 0.7);
 
   /** One enveloped tone: attack, then an exponential fall. Frees itself when it stops. */
   const tone = (hz: number, at: number, dur: number, vol: number, type: OscillatorType, to: AudioNode, glide = hz, attack = 0.008) => {
@@ -86,27 +75,33 @@ export function createEngine() {
     o.connect(g); g.connect(to); o.start(at); o.stop(at + dur + 0.05);
   };
   const now = () => ctx.currentTime + 0.02;
-  const events: Record<Event, () => void> = {
-    bird() {
-      let t = now();
-      for (let i = 0, n = 2 + Math.floor(Math.random() * 3), f = rnd(2200, 3400); i < n; i++, t += rnd(0.11, 0.18)) tone(f * rnd(0.85, 1.15), t, 0.1, 0.05, 'sine', bus, f * rnd(0.75, 1.3), 0.012);
-    },
-    gull() {
-      const lpf = filter('lowpass', 1500); lpf.connect(bus);
-      const t = now(), f = rnd(850, 1000);
-      tone(f, t, 0.4, 0.05, 'sawtooth', lpf, f * 0.68, 0.05);
-      tone(f * 0.9, t + 0.5, 0.45, 0.04, 'sawtooth', lpf, f * 0.55, 0.05);
-    },
-    door() {
-      const s = ctx.createBufferSource(), g = ctx.createGain(), t = now();
-      s.buffer = buf; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.18, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
-      s.connect(filter('lowpass', 280)).connect(g); g.connect(bus); s.start(t, Math.random() * 3, 0.2);
-    },
-    bell() {
-      const t = now();
-      tone(784, t, 1.3, 0.035, 'sine', bus); tone(1176, t, 0.9, 0.018, 'sine', bus); tone(1568, t, 0.5, 0.008, 'sine', bus);
-    },
-  };
+  /** The theme's one-shot events, by id (R9-TS-09). */
+  const events: Record<string, () => void> = {};
+  for (const e of kit.events) {
+    const y = e.synth;
+    if ('chirps' in y) {
+      const c = y.chirps;
+      events[e.id] = () => {
+        let t = now();
+        for (let i = 0, n = c.count[0] + Math.floor(Math.random() * (c.count[1] - c.count[0] + 1)), f = rnd(c.pitch[0], c.pitch[1]); i < n; i++, t += rnd(c.gap[0], c.gap[1])) tone(f * rnd(c.spread[0], c.spread[1]), t, c.dur, c.vol, 'sine', bus, f * rnd(c.glide[0], c.glide[1]), c.attack);
+      };
+    } else if ('tones' in y) {
+      const o = y.tones;
+      events[e.id] = () => {
+        let to: AudioNode = bus;
+        if (o.lowpass) { const lpf = filter('lowpass', o.lowpass); lpf.connect(bus); to = lpf; }
+        const t = now(), base = o.pitch ? rnd(o.pitch[0], o.pitch[1]) : 1;
+        for (const n of o.notes) { const hz = n.hz ?? base * n.ratio!; tone(hz, t + n.at, n.dur, n.vol, o.type, to, n.glide === undefined ? hz : n.hz ? n.glide : base * n.glide, o.attack); }
+      };
+    } else {
+      const o = y.burst;
+      events[e.id] = () => {
+        const s = ctx.createBufferSource(), g = ctx.createGain(), t = now();
+        s.buffer = buf; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(o.peak, t + o.attack); g.gain.exponentialRampToValueAtTime(0.0001, t + o.end);
+        s.connect(filter('lowpass', o.lowpass)).connect(g); g.connect(bus); s.start(t, Math.random() * 3, o.length);
+      };
+    }
+  }
 
   let lastChime = -1;
   return {
@@ -114,8 +109,8 @@ export function createEngine() {
     layers,
     master,
     /** Set a layer's gain (smoothed again in the audio thread, so a step in `v` never clicks). */
-    setLayer(k: Layer, v: number) { layers[k].gain.setTargetAtTime(v, ctx.currentTime, 0.25); },
-    fire(e: Event) { events[e](); },
+    setLayer(k: string, v: number) { layers[k]?.gain.setTargetAtTime(v, ctx.currentTime, 0.25); },
+    fire(e: string) { events[e]?.(); },
     /** Soft chime for a placement (pitch per tool), a soft pop for Demolish. */
     chime(tool: Tool) {
       const t = now();
@@ -148,4 +143,6 @@ export function createEngine() {
     },
   };
 }
+/** Is there a music track for the active world? Without one the Music row and slider are hidden and nothing plays. */
+export const hasMusic = (): boolean => !!activeWorld().music;
 export type Engine = ReturnType<typeof createEngine>;

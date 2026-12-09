@@ -49,7 +49,7 @@ import { showNote } from './ui/finds';
 import { createTags } from './ui/tags';
 import { pruneEntries } from './town/names';
 import { createShare } from './ui/share';
-import { createMenu } from './ui/menu';
+import { createMenu, type MenuItem } from './ui/menu';
 import { createBook } from './ui/book';
 import { createIdeas } from './ui/ideas';
 import { GEN_BITS, newSeed } from './town/islandcode';
@@ -196,7 +196,7 @@ createMenu(topRight, [
   { id: 'generate', label: () => theme().text.generate.label, icon: mk.generate, run: () => generate(), confirm: true },
   { id: 'reset', label: () => theme().text.reset.label, icon: mk.reset, run: () => resetMap(), confirm: true },
   { id: 'sound', label: () => theme().keeps.menu.sound[sound.on ? 'on' : 'off'], icon: () => (sound.on ? mk.soundOn : mk.soundOff), run: () => sound.toggle(), keepOpen: true, slider: { label: () => theme().keeps.menu.volume.sound, get: () => sound.volume, set: (v) => { sound.volume = v; }, enabled: () => sound.on } },
-  { id: 'music', label: () => theme().keeps.menu.music[sound.musicOn ? 'on' : 'off'], icon: () => (sound.musicOn ? mk.musicOn : mk.musicOff), run: () => sound.toggleMusic(), keepOpen: true, slider: { label: () => theme().keeps.menu.volume.music, get: () => sound.musicVolume, set: (v) => { sound.musicVolume = v; }, enabled: () => sound.musicOn } },
+  ...(sound.hasMusic ? [{ id: 'music', label: () => theme().keeps.menu.music[sound.musicOn ? 'on' : 'off'], icon: () => (sound.musicOn ? mk.musicOn : mk.musicOff), run: () => sound.toggleMusic(), keepOpen: true, slider: { label: () => theme().keeps.menu.volume.music, get: () => sound.musicVolume, set: (v) => { sound.musicVolume = v; }, enabled: () => sound.musicOn } }] as MenuItem[] : []),
   { id: 'photo', label: () => theme().text.photo.button.label, icon: theme().text.photo.button.icon, run: () => photo.enter() },
   { id: 'finds', label: () => theme().finds.text.button.hint, icon: theme().finds.text.button.icon, run: () => beachFinds.open() },
   { id: 'book', label: () => theme().keeps.book.item, icon: mk.book, run: () => book.open() },

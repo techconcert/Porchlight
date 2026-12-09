@@ -104,14 +104,38 @@ export interface ResidentsKit {
 }
 
 /**
- * Sound recipe (R9-TS-09). Engine-owned: the audio graph, the mix rules (audio/mix.ts), slew, the sliders and mute. Theme-owned: which layers and one-shot events exist and what drives each;
- * the synthesis parameters stay in audio/engine.ts until phase B. Music is not here: it is the registry's optional track for the world.
- * TODO(R9-TS-09): audio/mix.ts and audio/engine.ts read these lists instead of the fixed LAYERS and EVENTS.
+ * What the soundscape senses (R9-TS-09), all 0..1, computed by the engine (audio/mix.ts) from the camera distance, the game hour, the weather and what lies around the view centre.
+ * `near` street level (1) to the whole island (0); `far` is 1 - near; `day` and `night` (1 - day); `coast`, `river`, `fall` water, river and waterfall around the view; `town` people nearby, only near the street; `wet` rain.
  */
-export type SoundDriver = 'always' | 'coast' | 'river' | 'fall' | 'walkers' | 'night' | 'rain' | 'day';
+export interface Readings { near: number; far: number; day: number; night: number; coast: number; river: number; fall: number; town: number; wet: number }
+
+/** One step of a voice's chain: a filter (with slow sweeps of its frequency), a slow wobble of the level around `base`, or a plain gain. */
+export type VoiceStage =
+  | { filter: BiquadFilterType; hz: number; q?: number; sweep?: readonly (readonly [number, number])[] }
+  | { wobble: [base: number, hz: number, depth: number] }
+  | { gain: number };
+/** A looping source through a chain into the layer: a noise buffer from `offset` seconds (at playback `rate`), or an oscillator at `hz`. */
+export interface Voice { noise?: { offset: number; rate?: number }; osc?: number; stages: readonly VoiceStage[] }
+/** A steady layer: its gain (0..1, before the master) from the readings, and the voices that make its sound. */
+export interface SoundLayer { id: string; gain(r: Readings): number; voices: readonly Voice[] }
+/** How often events of a group happen (per second) from the readings; one event of the group is picked at random each time. */
+export interface SoundRate { id: string; rate(r: Readings): number }
+/** One enveloped tone starting `at` seconds in: `hz` absolute, or `ratio` times the event's random base pitch; `glide` is the end pitch in the same terms (default: none). */
+export interface EventNote { at: number; dur: number; vol: number; hz?: number; ratio?: number; glide?: number }
+/** A one-shot event: a run of short rising or falling chirps, a few tones, or a burst of filtered noise. */
+export type EventSynth =
+  | { chirps: { count: readonly [number, number]; pitch: readonly [number, number]; spread: readonly [number, number]; glide: readonly [number, number]; gap: readonly [number, number]; dur: number; vol: number; attack: number } }
+  | { tones: { type: OscillatorType; attack?: number; lowpass?: number; pitch?: readonly [number, number]; notes: readonly EventNote[] } }
+  | { burst: { lowpass: number; peak: number; attack: number; /** Seconds from the start until it has faded out. */ end: number; length: number } };
+export interface SoundEvent { id: string; /** The id of the `SoundRate` that fires it. */ rate: string; synth: EventSynth }
+/**
+ * Sound recipe (R9-TS-09). Engine-owned: the audio graph and master chain, the readings, slew, the sliders and mute (audio/mix.ts, engine.ts, soundscape.ts). Theme-owned: which layers, rates and events exist,
+ * what drives each (the gain and rate functions of the readings) and their synthesis. Music is not here: it is the registry's optional track for the world; with none, the Music slider is hidden and nothing plays.
+ */
 export interface SoundKit {
-  layers: readonly { id: string; drivenBy: SoundDriver }[];
-  events: readonly { id: string; rate: 'bird' | 'gull' | 'town' }[];
+  layers: readonly SoundLayer[];
+  rates: readonly SoundRate[];
+  events: readonly SoundEvent[];
 }
 
 /**
