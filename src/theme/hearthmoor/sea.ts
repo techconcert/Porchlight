@@ -2,7 +2,7 @@
 // the islets, and a grey-green North Sea. Everything builds from the shared geometry helpers (render/seageo.ts); the Bay's lighthouse, sailboats and motor ferry are not used here.
 import { BufferGeometry, Color, CylinderGeometry, Matrix4 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { ball, bake, hull, lathe, rbox, rod, sail, sstep, tf } from '../../render/seageo';
+import { ball, bake, hull, lathe, rbox, rod, sail, sstep, tf, tri } from '../../render/seageo';
 import type { OpenSeaKit, SeaBoat, SurroundKit } from '../kits';
 import type { FerryKit } from '../ferry';
 import type { SkyKey, Theme } from '../types';
@@ -61,16 +61,25 @@ function hut(parts: BufferGeometry[], glass: BufferGeometry[], x: number, y: num
   // Timber frame: four corner posts and a belt rail round the wall, the daub between them.
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) parts.push(bake(rbox(0.12, h + 0.06, 0.12, 0.04), TIMBER, at(sx * w * 0.485, h / 2 - 0.1, sz * d * 0.485)));
   parts.push(bake(rbox(w * 0.99, 0.07, d * 0.99, 0.03), TIMBER, at(0, h * 0.58 - 0.1, 0)));
-  // Thatch: a deep, rounded roof coming low over the walls, straw streaks in the colour, a bound ridge.
-  const hw = w / 2 + 0.3, a = hw / 0.565, sy = 0.9, peak = 0.7071 * a * sy * 0.8;
-  const m = tf(x, y + h + 0.12, z, yaw).multiply(new Matrix4().makeScale(1, sy, 1)).multiply(new Matrix4().makeRotationZ(Math.PI / 4)).multiply(new Matrix4().makeScale(a, a, d + 0.36));
-  const dk = new Color(0xa88748);
-  parts.push(bake(rbox(1, 1, 1, 0.16, 2), (px, py, pz) => c1.setHex(THATCH).lerp(dk, 0.55 * (1 - sstep(y + h + 0.12, y + h + peak * 0.85, py)) + 0.14 * Math.sin(px * 17 + pz * 4)), m));
-  parts.push(bake(new CylinderGeometry(0.11, 0.11, d + 0.55, 7), dk.getHex(), tf(x, y + h + 0.12 + peak * 0.93, z, yaw).multiply(new Matrix4().makeRotationX(Math.PI / 2))));
+  // Thatch: a clear gabled roof, two sloped slabs meeting at a bound ridge, a small overhang all round (ridge along z); daub gable ends framed in timber.
+  const top = h - 0.1, eave = top + 0.02, hw = w / 2 + 0.1, rh = hw * 1.18, sl = Math.hypot(hw, rh), ang = Math.atan2(rh, hw), L = d + 0.16;
+  const dk = new Color(0xa88748), base = y + eave;
+  const thatch = (px: number, py: number, pz: number) => c1.setHex(THATCH).lerp(dk, 0.5 * (1 - sstep(base, base + rh * 0.85, py)) + 0.12 * Math.sin(px * 19 + pz * 5 + py * 9));
+  for (const s of [-1, 1]) parts.push(bake(rbox(sl + 0.12, 0.13, L, 0.055, 2), thatch, at(s * hw / 2, eave + rh / 2 + 0.01, 0).multiply(new Matrix4().makeRotationZ(-s * ang))));
+  parts.push(bake(new CylinderGeometry(0.085, 0.085, L + 0.08, 8), (_px, _py, pz) => c1.setHex(0xb99a52).lerp(dk, 0.3 + 0.2 * Math.sin(pz * 14)), at(0, eave + rh + 0.03, 0).multiply(new Matrix4().makeRotationX(Math.PI / 2))));
+  const gw = w / 2 + 0.02, gh = rh * 0.94;
+  for (const s of [-1, 1]) {
+    const zz = s * d * 0.485;
+    parts.push(tri([[-gw, 0], [gw, 0], [0, gh]], 0.09, DAUB, at(0, top, zz)));
+    for (const e of [-1, 1]) parts.push(rod([e * (gw - 0.02), top + 0.03, zz + s * 0.06], [0, top + gh - 0.04, zz + s * 0.06], 0.032, TIMBER).applyMatrix4(tf(x, y, z, yaw))); // raking bargeboards
+    parts.push(bake(rbox(gw * 2 + 0.06, 0.06, 0.08, 0.025), TIMBER, at(0, top + 0.035, zz + s * 0.04)));          // tie beam
+    parts.push(bake(rbox(0.06, gh * 0.82, 0.08, 0.025), TIMBER, at(0, top + gh * 0.42, zz + s * 0.04)));        // king post
+    parts.push(bake(rbox(0.2, 0.05, 0.05, 0.02), 0x3b2a1e, at(0, top + gh * 0.62, zz + s * 0.07)));            // vent slit
+  }
   // Door on the +x wall, a shuttered window on each long wall (lit at night), a smoke hole in the thatch.
   parts.push(bake(rbox(0.07, 0.78, 0.42, 0.03), 0x6b4a30, at(w * 0.48, 0.3, 0)));
   for (const s of [-1, 1]) glass.push(bake(new CylinderGeometry(0.15, 0.15, 0.05, 8), 0xffffff, at(0, h * 0.5, s * d * 0.485).multiply(new Matrix4().makeRotationX(Math.PI / 2))));
-  parts.push(bake(rbox(0.3, 0.28, 0.3, 0.1), 0x4a3a2a, at(w * 0.1, h + peak * 0.62 - 0.1, d * 0.2)));
+  parts.push(bake(rbox(0.28, 0.22, 0.28, 0.08), 0x4a3a2a, at(0, eave + rh + 0.1, d * 0.2)));
 }
 
 // ------------------------------------------------------------------ boats
