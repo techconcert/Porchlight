@@ -9,7 +9,8 @@ describe('Frostfjord theme data (R10 phase 1)', () => {
     expect(t.id).toBe('frostfjord');
     expect(t.palette.baked.wall).toHaveLength(t.palette.wallFamilies.length);
     expect(t.palette.baked.roof).toHaveLength(t.palette.roofColours.length);
-    expect(t.palette.wallFamilies[0]!.name).toBe('Falu red');
+    expect(t.palette.wallFamilies[0]!.name).toBe('Tarred timber');
+    expect(t.palette.wallFamilies.map((f) => f.name)).not.toContain('Falu red'); // (barn red is 1700s, not Viking)
     expect(t.palette.wallFamilies.length).toBeGreaterThanOrEqual(6); // (the islet cottages index families 0 to 5 and roofs 0 to 4)
     expect(t.palette.roofColours.length).toBeGreaterThanOrEqual(5);
     expect(t.ambience.weather.dress).toEqual({ precip: 'flakes', fog: 'banks' });

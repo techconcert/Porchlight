@@ -21,8 +21,8 @@ const wallFamilies: readonly WallFamily[] = [
   { name: 'Driftwood', tones: [0xa89d86, 0x9a8f79, 0xb5aa92], weight: 3 },
 ];
 const roofColours: readonly RoofColour[] = [
-  { name: 'Green turf', rgb: 0x5c7a3c, weight: 30 },
-  { name: 'Dark turf', rgb: 0x445a35, weight: 16 },
+  { name: 'Green turf', rgb: 0x4d6a36, weight: 30 },
+  { name: 'Dark turf', rgb: 0x3d5130, weight: 16 },
   { name: 'Silver shingle', rgb: 0x7a776d, weight: 22 },
   { name: 'Tarred shingle', rgb: 0x3d3430, weight: 14 },
   { name: 'Golden thatch', rgb: 0xc9a65e, weight: 18 },
