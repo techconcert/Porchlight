@@ -56,3 +56,14 @@ Known gaps: longships, beacon fire and small longhouse islets (open sea still Ba
 | #161 | done | Frozen shallows: `SurroundKit.ice`, `sea.setIce(snow)`; fragment block gated on `uIce > 0.001` (zero cost in the Bay): ice grows from the shore with the season snow, ragged rim, pale blue-white, patchy cracks, snow drifts, dark fishing holes at full freeze; ice-fishing huts (`render/icehuts.ts`, one merged mesh, up to 7, shown when snow > 0.8). Aurora: `SkyKit.aurora`, `render/aurora.ts` (3 ribbon curtains, all motion in shaders, one uniform per frame, visible at night only). |
 | FF-D17 | done | `frostfjord/trees.ts`: flared drooping firs (5 tiers) and white birches with sparse yellow-green crowns (round and blossom kinds). |
 | FF-D18..21 | not done | Props, sea colour, shop hatch, blank walls: time. |
+
+## Phase 5: settlement layout and winter details (Opus review of the merged build), 2026-12-09
+
+Done:
+- Farmsteads: new optional `BuildRules.steads { minRow, maxRow }` (Frostfjord 2..4) read in `town/generate.ts` (small gated block; rows in `town/steads.ts`, no change when absent, Bay generate untouched). Each plot is a straight row of 2 to 4 one-storey street-side cells (a longhouse), or one lone hall; the ring of cells around it stays free as yard (reserved, no coverage top-up in this mode). Storeys come from the existing `BuildRules.floorsAt` (Frostfjord: 93% one storey, 4.5% two, 2% three stave halls). Generated towns have no lean-to annexes any more (halls stand alone in a yard), so the tier skirt and lean-to roof junction artifacts only show in player-built stacks.
+- Ice rims: `uRiverIce` (render/season.ts, snow when `surround.ice`, 0 in the Bay) and a gated block in the river water shader (render/town/shader.ts): pale ragged ice shelves from both banks that widen with the snow and melt away with it (none in Thaw and summer).
+- Boat doors: viking kit ground-floor walls that face a river corner (wet bit) open in a wide boat door (kit `build.ts`, viking only), so river-side houses read as boathouses.
+- Aurora: lower ray frequency, soft foot (no hard band).
+- e2e/ff-close.mjs: hand-built hall and lean-to close-ups (winter).
+
+Not done (gaps): lean-to roof and tier skirt junction geometry in player stacks (the skirt end hangs over a lean-to; the lean-to hip peaks at the taller wall; snow cap there shows a sharp plane); stilted sea boathouses (the kit gets no over-water flag, level 1 of a stilt house is not `ground`); rough-stone snowy river banks; rounder reindeer and better sledge; FF-D18 to D21; thaw patchy snow.
