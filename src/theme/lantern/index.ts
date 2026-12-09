@@ -1,0 +1,47 @@
+// Lantern Valley (R11, issues #144 #148 and the first pass of #147): a rural China and Japan blend, about 1600-1850, on top of the Bay (everything not overridden here is the Bay's).
+// Phase 1: palette and light, sky, sound, tools and words, trades data, palanquins and porters, residents' acts, the open sea, unpaved stone-flag lanes, no terraces, chimneys, glass or street lamps.
+// Phase 2 (buildings #145 and terrain #146): upturned eaves, horse-head walls, paper lattice, noren, gassho farmhouses, canals, stone arch bridges, rice terraces.
+import type { SkyKit, SurroundKit } from '../kits';
+import type { Theme } from '../types';
+import { bayTheme } from '../bay';
+import { palette, coatsRGB } from './palette';
+import { sound } from './sound';
+import { mobility } from './mobility';
+import { residents } from './residents';
+import { text } from './text';
+import { keeps } from './keeps';
+import { tools } from './tools';
+import { ambience } from './ambience';
+import { tradeKit } from './trades';
+import { building, ground } from './kit';
+import { props, events } from './props';
+import { seaParts, seaSkyKeys } from './sea';
+
+/** Generated storeys: mostly one or two (about 28% two, a rare three), as courtyard houses and farmhouses; a few more in the middle of a district. */
+function floorsAt(n: number, r: number): number { return n < 0.04 ? 3 : n < 0.3 - 0.12 * r ? 2 : 1; }
+
+const sea = seaParts(bayTheme);
+const surround: SurroundKit = { ...sea.surround, shore: { sand: palette.sand, wet: palette.wet, bed: palette.bed } };
+const sky: SkyKit = { kind: 'dome', keys: seaSkyKeys };
+
+export const lanternTheme: Theme = {
+  ...bayTheme,
+  ...sea,
+  id: 'lantern',
+  palette, sky, surround, sound, mobility, residents, text, tools, keeps, ambience,
+  trades: tradeKit,
+  kit: { ...bayTheme.kit, building, ground },
+  events,
+  build: {
+    ...bayTheme.build,
+    // tile families (black, grey, blue-grey) roof in tile (style 1), thatch and cedar in thatch (style 3)
+    roofStyle: (roof) => (roof <= 2 ? 1 : 3),
+    floorsAt,
+    plots: { max: 2, rare: 0.3 },
+    terraces: false,
+    spires: false,
+    chimney: { gable: 0, hip: 0 },
+    lane: { unpaved: true },
+  },
+  props: { ...props, coats: coatsRGB },
+};
