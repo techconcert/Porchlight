@@ -68,6 +68,8 @@ export const WATER_LIT = 100;
 export const GROUND_LIT = 200;
 /** `lit` that marks roof tiles (snow settles on them, render/season.ts). */
 export const ROOF_LIT = 60;
+/** `lit` that marks a snow cap on a roof (R10): drawn in the snow colour, patchy as the snow thins, gone when no snow lies (render/season.ts). */
+export const SNOWCAP_LIT = 62;
 /** `lit` that marks asphalt and lane lines (wet in the rain, render/wet.ts); like every value above 50 it never glows. */
 export const ROAD_LIT = 70;
 /** `lit` of a bank vertex with no sand in it (stone: no ground tint); the value rises to GROUND_LIT with the sand mix, and the fragment shader scales the tint by it. Above 150, so it never takes the river's branch. */
@@ -91,7 +93,7 @@ export function patchTownMaterial(m: MeshLambertMaterial, glow: Record<string, {
       .replace('#include <common>', '#include <common>\n' + RIVER_TINT + 'varying float vLit;\nvarying float vBid;\nuniform sampler2D uOcc;\nuniform vec2 uOccN;\nuniform float uHome;\nuniform float uShop;\nuniform vec3 uGlow;\nvarying vec3 vWp;\nuniform float uTime;\nuniform vec3 uWater;\nuniform vec3 uGround;' + (tint ? '\nuniform vec4 uTint;' : ''))
       .replace('#include <color_fragment>', '#include <color_fragment>\nif (vLit > 150.0) diffuseColor.rgb *= mix(vec3(1.0), uGround, clamp((vLit - 150.0) / 50.0, 0.0, 1.0));')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat kLit = abs(vLit);\nfloat occ = vLit < 0.0 ? 1.0 : texture2D(uOcc, (vec2(mod(floor(vBid + 0.5), uOccN.x), floor(floor(vBid + 0.5) / uOccN.x)) + 0.5) / uOccN).r;\ntotalEmissiveRadiance += (vLit == 0.0 || vLit > 50.0) ? vec3(0.0) : uGlow * occ * smoothstep(kLit - 0.08, kLit, vLit < 0.0 ? uShop : uHome);')
-      .replace('#include <opaque_fragment>', '#include <opaque_fragment>\nif (vLit > 90.0 && vLit < 150.0) gl_FragColor.rgb = riverFxV(uWater, vColor.rgb, vWp, uTime);' + (tint ? '\ngl_FragColor.rgb = mix(gl_FragColor.rgb, uTint.rgb, uTint.a);' : ''));
+      .replace('#include <opaque_fragment>', '#include <opaque_fragment>\nif (vLit > 90.0 && vLit < 150.0) gl_FragColor.rgb = riverFxV(uWater, vColor.rgb, vWp, uTime);\nif (vLit > 90.0 && vLit < 150.0 && uRiverIce > 0.001 && vColor.g < 0.001) { float n = 0.5 + 0.5 * sin(vWp.x * 7.0 + sin(vWp.z * 5.0) * 2.0) * sin(vWp.z * 6.0 + vWp.x * 2.3); float w = uRiverIce * (0.16 + 0.24 * n); float rim = 1.0 - smoothstep(w * 0.72, w, vColor.r); float dl = clamp(dot(uWater, vec3(0.3, 0.59, 0.11)) * 2.0 + 0.3, 0.35, 1.0); gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.82, 0.9, 0.95) * dl, rim * 0.92); }' + (tint ? '\ngl_FragColor.rgb = mix(gl_FragColor.rgb, uTint.rgb, uTint.a);' : ''));
   };
   withSeason(withWet(withPools(m, true), true), 'town');
 }

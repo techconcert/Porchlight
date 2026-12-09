@@ -91,6 +91,8 @@ export interface BuildingOpts {
   seed?: number;
   /** Bit k: canonical corner k is water at ground level (a wall facing it gets no skirt over the bank). */
   wet?: number;
+  /** Bit k: canonical corner k stands on stilts over the sea (first storey of a stilt house; a world may make a boathouse of it). */
+  over?: number;
   /** The door (if any) is above the ground (a stilt house): a short stair runs down from it to the pier beside the wall. */
   stair?: boolean;
   /** Roof gable ends (see `RoofCtx.gable`). */
@@ -120,6 +122,26 @@ export interface BuildingOpts {
   prof?: number; bell?: number; half?: number; wide?: number; cupola?: number; dormerP?: number; porch?: boolean;
   /** Hillside ground floor (v4 #56): foundation depth below the floor line (metres), and per arm the lowest start of an opening above the floor line (metres, 0 = the usual). */
   found?: number; lifts?: readonly number[];
+  /** Bit k: canonical corner k stands on a floor with more floors above it (only a theme with `build.tiers` asks; the kit may roof each tier). */
+  upper?: number;
+  /** A world's own look of a building (Hearthmoor; the Bay passes none): see `BuildLook`. */
+  look?: BuildLook;
+  /** Corner masks the world's kit derives its look from (see `BuildRules.tall`): bit k set when corner k belongs to a stone tower (`tower`) or a castle keep (`keep`). Both 0 in the Bay. */
+  tall?: { tower: number; keep: number };
+}
+
+/** Wall and roof options the kit passes to the Bay's builders; all default to the Bay's look. */
+export interface BuildLook {
+  /** Upper floors stand this far (metres) out over a bressummer, except on blind walls. */
+  jet?: number;
+  /** Corner mask: walls owned by these corners are rough masonry with small arched windows. */
+  stone?: number;
+  /** Timber framing pattern of the building: 1 close studding, 2 rail and braces, 3 cross. */
+  frame?: number;
+  /** Terrace decks of this cell are crenellated. */
+  crenel?: boolean;
+  /** Medieval peasant building (Hearthmoor): daub walls on a rubble footing, no glass (dark openings, plank shutters), a counter hatch for a shop, a smoke louvre in place of the chimney, no awning or lantern. */
+  rustic?: boolean;
 }
 
 /** The sidewalk top: a pier joins a sidewalk flush (the Bay's build.ts SIDEWALK_Z). */

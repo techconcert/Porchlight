@@ -1,6 +1,7 @@
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, Line, LineBasicMaterial, LineSegments, Mesh, MeshLambertMaterial, Points, PointsMaterial, type Scene } from 'three';
 import { BAY_L, BAY_W, SIDEWALK_M } from '../config';
 import { theme } from '../theme';
+import { Builder } from '../theme/geo';
 import type { TownData } from '../town/data';
 import { INTERSECTION, DEAD_END } from '../town/roads';
 import type { Graph } from '../town/graph';
@@ -15,8 +16,21 @@ const hAt = (g: Graph, x: number, y: number) => g.h ? g.h(x, y) : 0;
 export function createBays(scene: Scene) {
   const mat = new MeshLambertMaterial({ color: theme().palette.bay, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   let mesh: Mesh | null = null;
+  const hitch = theme().build.lane && theme().props.hitch;
+  const hmat = hitch ? new MeshLambertMaterial({ vertexColors: true }) : null;
   return (data: TownData) => {
     if (mesh) { scene.remove(mesh); mesh.geometry.dispose(); mesh = null; }
+    if (hitch && hmat) {
+      // An unpaved lane (Hearthmoor): a bay is a hitching rail and a trough on the verge side of the lane, built by the theme in a local frame (x along the bay, z towards the road, y up).
+      const b = new Builder(), xf0 = b.xf;
+      for (const s of data.roads.spots) {
+        if (s.garage) continue;
+        b.xf = (p) => { const gx = s.x + s.dx * p[0] - s.nx * p[2], gy = s.y + s.dy * p[0] - s.ny * p[2]; return xf0([gx, p[1] + hAt(data.roads, s.x, s.y), -gy]); };
+        hitch(b, (s.x * 7 + s.y * 13) | 0);
+      }
+      if (b.triangles) { mesh = new Mesh(b.geometry(), hmat); mesh.castShadow = true; mesh.receiveShadow = true; scene.add(mesh); }
+      return;
+    }
     const pos: number[] = [];
     // Grid (x, y) -> world (x, BAY_Y, -y); every rectangle faces up.
     const rect = (cx: number, cy: number, ax: number, ay: number, bx: number, by: number) => {
@@ -44,6 +58,7 @@ export function createBays(scene: Scene) {
 export function createCrossings(scene: Scene) {
   const mat = new MeshLambertMaterial({ color: theme().palette.trim, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   let mesh: Mesh | null = null;
+  if (theme().build.lane) return () => undefined; // unpaved lanes have no painted crossings
   return (data: TownData) => {
     if (mesh) { scene.remove(mesh); mesh.geometry.dispose(); mesh = null; }
     const { walks: g } = data, pos: number[] = [], Y = 0.026, HALF_W = 0.04, HALF_L = 0.2, STEP = 0.16, EDGE = SIDEWALK_M / 2 + 0.03;

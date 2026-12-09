@@ -16,6 +16,9 @@ export interface Surround {
   setPosts(points: { x: number; z: number }[]): void;
   setFoam(lines: { x: number; z: number; ox: number; oz: number }[][]): void;
   update(water: Color, seconds: number): void;
+  /** Frozen shallows (a theme with `surround.ice`): how frozen (0..1), and whether the ice-fishing huts show. */
+  setIce(k: number): void;
+  setHuts(on: boolean): void;
   dispose(): void;
 }
 
@@ -38,7 +41,7 @@ function createPlain(scene: Scene, discRadius: number, bedMat: MeshLambertMateri
   scene.add(shore);
   return {
     shore, shoreMaterial: mat,
-    setGrid() {}, setRiverQuad() {}, setMouth() {}, riverAt: () => false, setPosts() {}, setFoam() {}, update() {},
+    setGrid() {}, setRiverQuad() {}, setMouth() {}, riverAt: () => false, setPosts() {}, setFoam() {}, update() {}, setIce() {}, setHuts() {},
     dispose() { scene.remove(shore); geo.dispose(); mat.dispose(); },
   };
 }

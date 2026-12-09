@@ -51,9 +51,10 @@ export const WORLDS: readonly World[] = [
     highlights: ['Upturned eaves, moon gates and pagodas', 'Blossom, maples and snow on curved roofs', 'Rickshaws, ox carts and sampans'],
   },
   {
-    id: 'hearthmoor', name: 'Hearthmoor', status: 'comingSoon', art: 'art/worlds/hearthmoor.webp', accent: 0xa8322d,
-    pitch: 'A medieval market town of half-timbered houses, thatched roofs and a castle on the hill.',
-    highlights: ['Jettied half-timbered houses and stone towers', 'A castle keep that grows with the town', 'Horse carts, fairs and a waterwheel mill'],
+    id: 'hearthmoor', name: 'Hearthmoor', status: 'playable', art: 'art/worlds/hearthmoor.webp', accent: 0xa8322d,
+    pitch: 'A medieval village of thatched wattle-and-daub cottages on earth lanes, with stone keeps and a castle.',
+    highlights: ['Thatched cottages in their own yards, stone for anything taller', 'Castle keeps, waterwheel mills and cobbled squares', 'Horse carts, cogs at sea and torchlit nights'],
+    load: () => import('./hearthmoor').then((m) => m.hearthmoorTheme),
   },
   {
     id: 'oasis', name: 'Palm Oasis', status: 'comingSoon', art: 'art/worlds/oasis.webp', accent: 0x2f6e9e,
@@ -61,9 +62,10 @@ export const WORLDS: readonly World[] = [
     highlights: ['Adobe houses, wind towers and blue doors', 'Canals, palms and caravans crossing the dunes', 'Camels, donkey carts and shaded arcades'],
   },
   {
-    id: 'frostfjord', name: 'Frostfjord', status: 'comingSoon', art: 'art/worlds/frostfjord.webp', accent: 0x6ee7b7,
-    pitch: 'A snowy fjord village of tall timber houses and boathouses, under pale gold days and northern lights.',
-    highlights: ['Red, ochre and white timber houses under snow', 'A frozen sea with fishing huts that melts in summer', 'Dog sleds, saunas and aurora nights'],
+    id: 'frostfjord', name: 'Frostfjord', status: 'playable', art: 'art/worlds/frostfjord.webp', accent: 0x6ee7b7,
+    pitch: 'A Viking fjord settlement of stave longhouses under turf and snow, with longships and northern lights.',
+    highlights: ['Longhouses with dragon gables and tiered stave halls', 'A frozen sea with fishing huts that melts in summer', 'Dog sleds, longships and aurora nights'],
+    load: () => import('./frostfjord').then((m) => m.frostfjordTheme),
   },
   {
     id: 'cloudrest', name: 'Cloudrest', status: 'comingSoon', art: 'art/worlds/cloudrest.webp', accent: 0x9cc9e8,

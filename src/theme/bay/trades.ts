@@ -114,7 +114,7 @@ function fishmonger(b: Builder, v: number, lod: number): void {
 const SIGN_Z = 0.1, SIGN_Y = 0.405;
 
 /** The pillow board on its iron bracket, `trade`'s icon in relief on the cream face. */
-function sign(b: Builder, trade: number, lod: number): void {
+function sign(b: Builder, trade: number, lod: number, list: readonly TradeDef[] = trades, look: Look = {}): void {
   const w = 0.17, h = 0.13, zf = SIGN_Z + 0.019, yc = SIGN_Y;
   // The bracket: an arm out from the wall at the top of the board, and two short rods the board hangs from.
   rod(b, [0, yc + h / 2 + 0.03, 0], [0, yc + h / 2 + 0.03, SIGN_Z], 0.006, iron);
@@ -124,34 +124,34 @@ function sign(b: Builder, trade: number, lod: number): void {
   }
   sweep(b, [[0, yc, SIGN_Z - 0.004], [0, yc, SIGN_Z + 0.004]], roundRect(w, h, 0.05, lod ? 2 : 4), shade(woodD), { up: [0, 1, 0], round: 0.3 });
   blob(b, [0, yc, zf - 0.002], [w * 0.41, h * 0.4, 0.007], (i) => mulc(cream, 0.95 + 0.05 * (1 - i / 3)), { rows: 3, cols: lod ? 8 : 12 });
-  icon(b, trade, yc, zf + 0.004, lod);
+  icon(b, trade, yc, zf + 0.004, lod, list, look);
 }
 
 /** Icons are made of soft blobs and rounded sweeps no deeper than 0.015 above the face; they fit in about 0.075 x 0.06 around (0, yc). */
-function icon(b: Builder, trade: number, yc: number, z: number, lod: number): void {
-  const T = trades[trade]!, accent = col(T.awning);
-  if (T.id === 'bakery') {
+function icon(b: Builder, trade: number, yc: number, z: number, lod: number, list: readonly TradeDef[] = trades, look: Look = {}): void {
+  const T = list[trade]!, id = look[T.id] ?? T.id, accent = col(T.awning);
+  if (id === 'bakery') {
     lump(b, [0, yc - 0.002, z], [0.036, 0.021, 0.012], crust, lod);
     if (!lod) for (const k of [-1, 0, 1]) sweep(b, [[k * 0.017 - 0.006, yc - 0.01, z + 0.009], [k * 0.017 + 0.006, yc + 0.012, z + 0.009]], circleSec(0.0028, 4), () => cream, { up: [0, 0, 1], round: 0.5 });
-  } else if (T.id === 'cafe') {
+  } else if (id === 'cafe') {
     upright(b, -0.006, z + 0.002, yc - 0.022, yc + 0.014, rr(0.016, 0.04, 0.007), accent, (t) => 0.86 + 0.14 * t);
     lump(b, [-0.006, yc + 0.014, z + 0.002], [0.021, 0.004, 0.009], cream, lod);
     if (!lod) sweep(b, Array.from({ length: 7 }, (_, i) => { const a = -1.3 + (i / 6) * 2.6; return [0.014 + Math.cos(a) * 0.014, yc - 0.004 + Math.sin(a) * 0.014, z + 0.005] as V; }), circleSec(0.0035, 4), () => accent, { up: [0, 0, 1], round: 0.5 });
     for (const x of lod ? [0] : [-0.014, 0.004]) blob(b, [x, yc + 0.028, z + 0.004], [0.004, 0.009, 0.003], () => mulc(cream, 1.05), { rows: 2, cols: 5, rot: x });
-  } else if (T.id === 'grocer') {
+  } else if (id === 'grocer') {
     lump(b, [0, yc - 0.002, z], [0.027, 0.025, 0.014], col(0xd9483b), lod);
     if (!lod) { sweep(b, [[0.001, yc + 0.02, z], [0.003, yc + 0.03, z]], circleSec(0.0025, 4), () => woodD, { up: [0, 0, 1], round: 0.5 }); lump(b, [0.014, yc + 0.026, z + 0.002], [0.011, 0.005, 0.004], green[0]!, 0, -0.5); }
-  } else if (T.id === 'florist') {
+  } else if (id === 'florist') {
     if (!lod) sweep(b, [[0, yc - 0.006, z], [0.003, yc - 0.03, z]], circleSec(0.003, 4), () => green[0]!, { up: [0, 0, 1], round: 0.5 });
     for (let i = 0; i < 5; i++) { const a = (i / 5) * 6.28 + 0.3; lump(b, [Math.cos(a) * 0.019, yc + 0.012 + Math.sin(a) * 0.019, z], [0.0125, 0.0125, 0.007], accent, lod); }
     lump(b, [0, yc + 0.012, z + 0.004], [0.0095, 0.0095, 0.006], col(0xffd54f), lod);
     if (!lod) lump(b, [0.013, yc - 0.019, z], [0.011, 0.005, 0.003], green[1]!, 0, 0.5);
-  } else if (T.id === 'bookshop') {
+  } else if (id === 'bookshop') {
     sweep(b, [[0, yc, z - 0.002], [0, yc, z + 0.006]], rr(0.048, 0.062, 0.01), shade(accent), { up: [0, 1, 0], round: 0.3 });
     sweep(b, [[-0.019, yc, z + 0.003], [-0.019, yc, z + 0.008]], rr(0.009, 0.062, 0.004), shade(mulc(accent, 0.7)), { up: [0, 1, 0], round: 0.3 });
     sweep(b, [[0.026, yc, z - 0.002], [0.026, yc, z + 0.004]], rr(0.006, 0.056, 0.002), shade(cream), { up: [0, 1, 0], round: 0.3 });
     if (!lod) sweep(b, [[0.003, yc + 0.012, z + 0.007], [0.003, yc + 0.012, z + 0.011]], rr(0.026, 0.018, 0.006), shade(cream), { up: [0, 1, 0], round: 0.3 });
-  } else if (T.id === 'fishmonger') {
+  } else if (id === 'fishmonger') {
     lump(b, [-0.006, yc, z], [0.03, 0.016, 0.01], accent, lod, 0);
     blob(b, [0.03, yc, z], [0.012, 0.016, 0.004], () => mulc(accent, 0.85), { rows: 2, cols: 5, rot: 0 });
     if (!lod) ball(b, [-0.026, yc + 0.004, z + 0.008], [0.0035, 0.0035, 0.003], iron, 0, 1);
@@ -161,17 +161,27 @@ function icon(b: Builder, trade: number, yc: number, z: number, lod: number): vo
   }
 }
 
-export const tradeKit: TradeKit = {
-  trades,
-  standVariants: 2,
-  sign,
-  stand(b: Builder, trade: number, variant: number, lod: number): void {
-    const id = trades[trade]?.id;
+/** Another theme's trades drawn with these builders: `look` maps a trade id to the id of the Bay trade whose sign icon and stand it takes (the colours come from `defs`). */
+type Look = Readonly<Record<string, string>>;
+export const tradeKitFor = (defs: readonly TradeDef[], look: Look, standVariants = 2): TradeKit => ({
+  trades: defs, standVariants,
+  sign: (b, trade, lod) => sign(b, trade, lod, defs, look),
+  stand: (b, trade, variant, lod) => stand(b, trade, variant, lod, defs, look),
+});
+
+function stand(b: Builder, trade: number, variant: number, lod: number, list: readonly TradeDef[] = trades, look: Look = {}): void {
+    const T = list[trade], id = T ? look[T.id] ?? T.id : undefined;
     if (id === 'bakery') bakery(b, variant, lod);
     else if (id === 'cafe') cafe(b, variant, lod);
     else if (id === 'grocer') grocer(b, variant, lod);
     else if (id === 'florist') florist(b, variant, lod);
     else if (id === 'bookshop') bookshop(b, variant, lod);
     else if (id === 'fishmonger') fishmonger(b, variant, lod);
-  },
+}
+
+export const tradeKit: TradeKit = {
+  trades,
+  standVariants: 2,
+  sign: (b, trade, lod) => sign(b, trade, lod),
+  stand: (b, trade, variant, lod) => stand(b, trade, variant, lod),
 };

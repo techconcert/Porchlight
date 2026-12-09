@@ -8,7 +8,7 @@ import type { FindKit } from './finds';
 import type { FerryKit } from './ferry';
 import type { KeepsText } from './keeps';
 import type { CoreAct } from '../town/life';
-import type { BuildRules, MobilityKit, OpenSeaKit, ResidentsKit, SkyKit, SoundKit, SurroundKit, ToolsKit } from './kits';
+import type { BuildRules, VillageKit, MobilityKit, OpenSeaKit, ResidentsKit, SkyKit, SoundKit, SurroundKit, ToolsKit } from './kits';
 
 /**
  * A world theme: everything that decides how the town looks and what it is called, on the same engine (grid, module selection, occupancy,
@@ -138,6 +138,8 @@ export interface PropKit {
   pond(b: Builder, w: Builder): void;
   fountain(b: Builder, w: Builder): void;
   decor: DecorKit;
+  /** A hitching rail and trough in place of a painted parking bay (worlds with `build.lane`): local frame x along the bay (about 0.6 long), z towards the road, y up; the verge side is -z. */
+  hitch?(b: Builder, seed: number): void;
 }
 
 /** Occasions (R7 #71 #72 #86): things that come and go with the calendar. Stalls are built with +z towards the customers, standing at y = 0. */
@@ -188,8 +190,23 @@ export interface ThemeText {
  * A world theme: one object per world, chosen at boot (`setTheme`, src/theme/index.ts, from the registry in src/theme/registry.ts). Each field is a typed sub-kit; its doc comment says what is
  * engine-owned and what the theme owns. Sub-kits marked TODO(R9-TS-xx) are filled by the Bay already but the engine code that should read them moves over in phase B.
  */
+/** Period piers and quays (R10 HM-D15, FF-D11): when a theme has one, the pier cells draw no railings; heavy piles with uneven tops, rough planks with butt seams, and the optional extras. */
+export interface PierLook {
+  /** No rails, heavy round piles, rough planks. */
+  plain: true;
+  /** Timber jib cranes with a hanging crate at the ends of piers (Hearthmoor). */
+  crane?: boolean;
+  /** Fish-drying racks along open strips (Frostfjord). */
+  racks?: boolean;
+  /** Small boats moored beside the deck (Frostfjord). */
+  boats?: boolean;
+}
 export interface Theme {
   id: string;
+  /** Mills with a waterwheel and cobbled junction squares (Hearthmoor); absent in the Bay. */
+  village?: VillageKit;
+  /** Piers and quays of a period world; absent: the Bay's railed boardwalk. */
+  piers?: PierLook;
   /** Palette and light: named colours, wall and roof families, baked vertex colours, photo grades. Engine-owned: how colours are picked and blended. */
   palette: Palette;
   /** Sky by hour (R9-TS-05). */

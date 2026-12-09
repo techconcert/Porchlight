@@ -4,6 +4,7 @@ import { stoneDrum, stoneWall } from './stone';
 import { roll } from './roofparts';
 import { DECK_Z, STAIR_HW, STAIR_RUN } from '../../../modules/layout';
 import { bar } from './stilts';
+import { extras } from './extras';
 
 /** What a wall carries: windows, the front door, or a garage door. `blind` walls (facing another building) get no opening at all. */
 export type Opening = 'window' | 'door' | 'garage' | 'blind';
@@ -20,10 +21,11 @@ export type CornerPost = 'none' | 'half' | 'full';
  * theirs, so a straight wall gets a post every 0.85 m).
  */
 const LM = QUAD / 2;
-const PL = WINDOW_SILL;
+const PL0 = WINDOW_SILL;
 const PO = 0.022; // plinth proud of the plaster
 const HEAD_H = 0.055;
 const BULGE = 0.02; // wall swell (metres)
+const BULGE_V = 0.036; // Viking: walls bow out like a ship's hull
 const FB = 0.028; // frame width inside an opening
 const DEP0 = 0.035; // recess of glass and doors in the far copy (the near copies use a deep reveal, 0.05)
 const FH = FLOOR_HEIGHT;
@@ -53,8 +55,11 @@ export function dome(K: Kit, centre: V3, T: V3, N: V3, ra: number, rz: number, h
   for (let i = 0; i < ns; i++) K.tri(ring[i]!, ring[(i + 1) % ns]!, apex, slot, N, sh[i]!, sh[(i + 1) % ns]!, a1, [nr[i]!, nr[(i + 1) % ns]!, N as NV]);
 }
 
-export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; variant: number; kind: Opening; ground: boolean; shop: boolean; lod: boolean; seed: number; post: CornerPost; flush?: boolean; band?: boolean; porch?: boolean; /** The neighbour across this wall is water: no contact-shade skirt (it would hang over the bank). */ wet?: boolean; /** Tower wall: window columns per face (stage 5 places them; 0 = not a tower). */ cols?: number; /** A door above the ground: a stair of plank treads on two dark stringers runs down from its sill to the pier deck. */ stair?: boolean; /** Ground floor on a slope: depth (metres) of the stone foundation below the floor line, down into the ground (the template is cut at the ground in `place`); 0 none. */ found?: number; /** Ground floor on a slope: lowest height (metres above the floor line) the opening may start at, so the uphill ground never buries it (0 = the usual sill). */ lift?: number }): void {
-  const { arm, owner, other, variant, kind, ground, shop, lod, seed, post: corner } = a;
+export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; variant: number; kind: Opening; ground: boolean; shop: boolean; lod: boolean; seed: number; post: CornerPost; flush?: boolean; band?: boolean; porch?: boolean; /** The neighbour across this wall is water: no contact-shade skirt (it would hang over the bank). */ wet?: boolean; /** Tower wall: window columns per face (stage 5 places them; 0 = not a tower). */ cols?: number; /** A door above the ground: a stair of plank treads on two dark stringers runs down from its sill to the pier deck. */ stair?: boolean; /** Ground floor on a slope: depth (metres) of the stone foundation below the floor line, down into the ground (the template is cut at the ground in `place`); 0 none. */ found?: number; /** Ground floor on a slope: lowest height (metres above the floor line) the opening may start at, so the uphill ground never buries it (0 = the usual sill). */ lift?: number; /** Jetty: the whole wall stands this far (metres) out from the wall line, over a moulded bressummer (upper floors of Hearthmoor); 0 = none. */ jet?: number; /** Jetty at a convex corner: the wall runs on this far past the cell centre so the two walls of the turn still meet. */ ext?: number; /** This arm owns the corner post of a convex turn (the post moves out with the jetty). */ turn?: boolean; /** Viking (Frostfjord): this wall carries a floor above, so it gets a tier skirt roof at its head; `skirtExt` runs the skirt on past the cell centre (a convex corner). */ tier?: boolean; skirtExt?: number; /** Viking: the skirt runs into a perpendicular wall of another building at its centre end (a concave notch): it tapers out to nothing there. */ skirtTaper?: boolean; /** Masonry wall: rough stone courses in place of plaster, small arched windows, stone bands (towers and keeps). */ stone?: boolean; /** Timber framing pattern over the plaster: 0 none, 1 close studding, 2 braces, 3 cross. */ frame?: number; /** Medieval peasant look (Hearthmoor): wattle-and-daub with a low rubble footing, no glass anywhere (dark openings with plank shutters, open or closed), a shop is a counter hatch, no awning or lantern. */ rustic?: boolean }): void {
+  const { arm, owner, other, variant, kind, ground, lod, seed, post: corner } = a;
+  const V = !!extras().viking, shop = a.shop && !V, BU = V ? BULGE_V : BULGE;
+  const jet = a.jet ?? 0, ext = jet > 0 ? a.ext ?? 0 : 0, stoneW = !!a.stone, band0 = !!a.band || stoneW;
+  const R = !!a.rustic, D = R && !stoneW, PL = D ? 0.13 : PL0; // D: daub walls on a low rubble footing
   const flush = a.flush ?? corner !== 'none';
   const M = mid(arm);
   const ux = (M[0] - C[0]) / 0.5, uy = (M[1] - C[1]) / 0.5;
@@ -67,27 +72,69 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
   const N3: V3 = [nx, ny, 0], U3: V3 = [ux, uy, 0], UP: V3 = [0, 0, 1];
   // Shell: the wall swells outward by up to BULGE at the middle of the wall edge (this arm is half of it: zero at the corner post, a maximum with zero slope at
   // the edge midpoint, where the neighbouring cell's arm mirrors it) and at mid floor height (zero at every floor line). Every part is placed through Pt, so openings follow.
-  const bulge = (s: number, z: number) => { const t = Math.min(1, Math.max(0, s / LM)); return near ? BULGE * (1 - (1 - t) ** 2) * Math.sin(Math.PI * Math.min(1, Math.max(0, z / FH))) : 0; };
-  const Pt = (s: number, o: number, z: number): V3 => { const b = o + bulge(s, z); return [cx + ux * s + nx * b, cy + uy * s + ny * b, z]; };
+  const bulge = (s: number, z: number) => { const t = Math.min(1, Math.max(0, s / LM)); return near ? BU * (1 - (1 - t) ** 2) * Math.sin(Math.PI * Math.min(1, Math.max(0, z / FH))) : 0; };
+  const Pt = (s: number, o: number, z: number): V3 => { const b = o + bulge(s, z) + jet; return [cx + ux * s + nx * b, cy + uy * s + ny * b, z]; };
   /** Smooth normal of the swollen wall surface at (s, z). */
   const wn = (s: number, z: number): NV => {
     const t = Math.min(1, Math.max(0, s / LM)), sn = Math.sin(Math.PI * Math.min(1, Math.max(0, z / FH))), cs = Math.cos(Math.PI * Math.min(1, Math.max(0, z / FH)));
-    const bs = (BULGE * 2 * (1 - t) / LM) * sn, bz = BULGE * (1 - (1 - t) ** 2) * cs * (Math.PI / FH);
+    const bs = (BU * 2 * (1 - t) / LM) * sn, bz = BU * (1 - (1 - t) ** 2) * cs * (Math.PI / FH);
     const n: NV = norm([nx - bs * ux, ny - bs * uy, -bz]);
     n.f = [-(t * t * (3 - 2 * t)), 0, nx, ny]; // wall marker: the renderer tilts the normal onto the grid edge direction towards the middle of the wall edge (see town.ts)
     return n;
   };
   const shAt = (z: number) => 0.97 - (z > FH - 0.14 ? 0.14 * ((z - (FH - 0.14)) / 0.14) ** 2 : 0);
+  /** Hand-plastered daub: soft patches of lighter and darker limewash and a few stains, a smooth function of the wall point (neighbouring cells and arms agree at the shared edges). */
+  const dn = (s: number, z: number): number => {
+    if (!D) return 1;
+    const wx = cx + ux * s, wy = cy + uy * s;
+    return 0.93 + 0.07 * Math.sin(wx * 31 + z * 19 + wy * 11) + 0.05 * Math.sin(wy * 27 - z * 33 + wx * 13) - 0.07 * Math.max(0, 1 - z / 0.22) * (0.5 + 0.5 * Math.sin(wx * 41 + wy * 37));
+  };
   /** Plaster over (a0..a1, z0..z1): a grid following the swollen wall (rows at most 0.25 m apart), smooth normals, baked occlusion under the eave and the head beam. */
   const plaster = (a0: number, a1: number, z0: number, z1: number) => {
-    const nu = Math.ceil((a1 - a0) / (K.mid ? 0.5 : 0.25)), nv = Math.ceil((z1 - z0) / (K.mid ? 0.45 : 0.15));
+    if (extras().clad) return boards(a0, a1, z0, z1);
+    if (V) return staves(a0, a1, z0, z1);
+    const nu = Math.ceil((a1 - a0) / (K.mid ? 0.5 : D ? 0.16 : 0.25)), nv = Math.ceil((z1 - z0) / (K.mid ? 0.45 : 0.15));
     for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
       const sa = a0 + ((a1 - a0) * i) / nu, sb = a0 + ((a1 - a0) * (i + 1)) / nu, za = z0 + ((z1 - z0) * j) / nv, zb2 = z0 + ((z1 - z0) * (j + 1)) / nv;
-      K.quad(Pt(sa, 0, za), Pt(sb, 0, za), Pt(sb, 0, zb2), Pt(sa, 0, zb2), slot, N3, [shAt(za), shAt(za), shAt(zb2), shAt(zb2)], [wn(sa, za), wn(sb, za), wn(sb, zb2), wn(sa, zb2)]);
+      K.quad(Pt(sa, 0, za), Pt(sb, 0, za), Pt(sb, 0, zb2), Pt(sa, 0, zb2), slot, N3, [shAt(za) * dn(sa, za), shAt(za) * dn(sb, za), shAt(zb2) * dn(sb, zb2), shAt(zb2) * dn(sa, zb2)], [wn(sa, za), wn(sb, za), wn(sb, zb2), wn(sa, zb2)]);
+    }
+  };
+  /** Lap boards (R10, `extras().clad`): horizontal boards, each lapping over the one below with a soft proud lip; the board grid is global in z so neighbouring panels line up. Near copies carry the lip and the dark joint under it. */
+  const boards = (a0: number, a1: number, z0: number, z1: number) => {
+    const bh = K.mid ? 0.12 : 0.075, lip = K.mid ? 0.008 : 0.008, nu = Math.max(1, Math.ceil((a1 - a0) / 0.3));
+    const off = (z: number) => lip * (1 - (z - Math.floor(z / bh + 1e-9) * bh) / bh);
+    for (let b = Math.floor(z0 / bh + 1e-9); b * bh < z1 - 1e-6; b++) {
+      const za = Math.max(z0, b * bh), zb2 = Math.min(z1, (b + 1) * bh);
+      if (zb2 - za < 1e-4) continue;
+      const oa = off(za), ob = zb2 >= (b + 1) * bh - 1e-6 ? 0 : off(zb2);
+      // face of the board, tilted a little (top tucked in, bottom proud): the normal leans up so each board catches its own light
+      const tilt = (lip / bh) * 0.9;
+      for (let i = 0; i < nu; i++) {
+        const sa = a0 + ((a1 - a0) * i) / nu, sb = a0 + ((a1 - a0) * (i + 1)) / nu;
+        const nA = wn(sa, za), nB = wn(sb, za), nC = wn(sb, zb2), nD = wn(sa, zb2);
+        for (const n of [nA, nB, nC, nD]) { n[2] += tilt; const l = Math.hypot(n[0], n[1], n[2]); n[0] /= l; n[1] /= l; n[2] /= l; }
+        K.quad(Pt(sa, oa, za), Pt(sb, oa, za), Pt(sb, ob, zb2), Pt(sa, ob, zb2), slot, N3, [shAt(za) * 1.05, shAt(za) * 1.05, shAt(zb2) * 0.86, shAt(zb2) * 0.86], [nA, nB, nC, nD]);
+      }
+      // the lip's underside above a joint (not at the panel's own bottom edge, where the plinth or sill meets it)
+      if (zb2 >= (b + 1) * bh - 1e-6 && zb2 < z1 - 1e-6) K.quad(Pt(a0, 0, zb2), Pt(a1, 0, zb2), Pt(a1, lip, zb2), Pt(a0, lip, zb2), slot, [0, 0, -1], [0.55, 0.55, 0.55, 0.55]);
+    }
+  };
+  /** Staves (Viking): vertical planks, each a soft round bulge between two grooves (the normal leans across the plank, the groove edge is shaded); the stave grid is global in s so neighbouring panels line up. */
+  const staves = (a0: number, a1: number, z0: number, z1: number) => {
+    const sw = K.mid ? 0.19 : 0.095, nv = Math.max(1, Math.ceil((z1 - z0) / (K.mid ? 0.5 : 0.22)));
+    for (let b = Math.floor(a0 / sw + 1e-9); b * sw < a1 - 1e-6; b++) {
+      const sa = Math.max(a0, b * sw), sb = Math.min(a1, (b + 1) * sw);
+      if (sb - sa < 1e-4) continue;
+      const fa = (sa - b * sw) / sw * 2 - 1, fb = (sb - b * sw) / sw * 2 - 1, tl = 0.8, ga = 0.5 + 0.5 * (1 - Math.abs(fa) ** 3), gb = 0.5 + 0.5 * (1 - Math.abs(fb) ** 3), tone = 0.88 + 0.2 * rnd(seed * 31 + b, owner + 7);
+      for (let j = 0; j < nv; j++) {
+        const za = z0 + ((z1 - z0) * j) / nv, zb2 = z0 + ((z1 - z0) * (j + 1)) / nv;
+        const lean = (n: NV, f: number): NV => { const m: NV = norm([n[0] + U3[0] * f * tl, n[1] + U3[1] * f * tl, n[2]]); m.f = n.f; return m; };
+        K.quad(Pt(sa, 0, za), Pt(sb, 0, za), Pt(sb, 0, zb2), Pt(sa, 0, zb2), slot, N3, [shAt(za) * ga * tone, shAt(za) * gb * tone, shAt(zb2) * gb * tone, shAt(zb2) * ga * tone], [lean(wn(sa, za), fa), lean(wn(sb, za), fb), lean(wn(sb, zb2), fb), lean(wn(sa, zb2), fa)]);
+      }
     }
   };
   const neg = (v: V3): V3 => [-v[0], -v[1], -v[2]];
-  const slot = SLOT.WALL + owner;
+  const slot = stoneW ? SLOT.STONEB + owner : SLOT.WALL + owner;
   const F = new Frame([cx, cy, 0], ux, uy);
   const sg = nx * -uy + ny * ux >= 0 ? 1 : -1; // outward = sg * (frame c axis)
   const bx = (a0: number, a1: number, o0: number, o1: number, z0: number, z1: number, sl: number, shade = 1, skip = 'b') => {
@@ -109,15 +156,19 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
   if (kind === 'door') op = { a1: ac - DOOR_W / 2 - FB, a2: ac + DOOR_W / 2 + FB, z0: lift, z1: DOOR_H + FB };
   else if (kind === 'garage') op = { a1: ac - GARAGE_W / 2, a2: ac + GARAGE_W / 2, z0: lift, z1: GARAGE_H };
   else if (kind === 'window') {
-    if (ground && shop) op = { a1: 0.14, a2: LM - 0.14, z0: Math.max(PL + (near ? 0.04 : 0), lift), z1: DOOR_H };
+    if (ground && shop) op = R ? { a1: 0.17, a2: LM - 0.17, z0: Math.max(0.24, lift), z1: DOOR_H - 0.02 } : { a1: 0.14, a2: LM - 0.14, z0: Math.max(PL + (near ? 0.04 : 0), lift), z1: DOOR_H };
+    else if (D) { const w = variant === 2 ? 0.1 : 0.085, z0 = Math.max(0.17, lift); op = { a1: ac - w, a2: ac + w, z0, z1: z0 + 0.19 }; } // a small opening: no glass, a shutter
+    else if (stoneW) op = { a1: ac - 0.07, a2: ac + 0.07, z0: Math.max(ground ? PL + 0.05 : 0.22, lift), z1: (ground ? PL + 0.05 : 0.22) + 0.33 };
     else {
       const f = variant === 1 ? 0.8 : variant === 2 ? 1.15 : 1, z0 = ground ? PL : 0.24;
       op = { a1: ac - (WINDOW_W * f) / 2, a2: ac + (WINDOW_W * f) / 2, z0: Math.max(z0, lift), z1: z0 + WINDOW_H - (variant === 2 ? 0.02 : 0) };
     }
+    // Viking: one tiny shuttered opening high under the eave, and many walls have none at all.
+    if (V && op && kind === 'window') op = r(11) < 0.55 ? { a1: ac - 0.05, a2: ac + 0.05, z0: FH - 0.31 - (a.tier ? 0.04 : 0), z1: FH - 0.2 - (a.tier ? 0.04 : 0) } : null;
     // Uphill ground over the sill squats the window; too little of it left, and the wall stays blind.
     if (op && op.z1 - op.z0 < MIN_WINDOW_H) op = null;
   }
-  const arch = kind === 'door';
+  const arch = kind === 'door' || (stoneW && kind === 'window'), isDoor = kind === 'door';
   /** Far copy of a window wall: one wall quad with the frame and the glass laid over it (1 and 1.2 cm proud, a recess is invisible at the distances of this copy): 3 quads instead of 9. */
   const ovl = lod && op !== null && kind === 'window';
   const shopWin = near && shop && ground && kind === 'window';
@@ -125,15 +176,23 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
   // Plaster: pillowed panels around the opening.
   const piece = (a0: number, a1: number, z0: number, z1: number) => {
     if (a1 - a0 < 0.004 || z1 - z0 < 0.004) return;
+    if (near && stoneW) return stoneWall(K, { at: (s, z, o) => Pt(s, 0.012 + o, z), n: N3, u: U3, s0: a0, s1: a1, z0, z1, seed: seed * 211 + arm * 53 + Math.round(a0 * 97) + Math.round(z0 * 61) * 7, row: 0.1, len: 1.15, slot: SLOT.STONEB + owner });
     if (near) return plaster(a0, a1, z0, z1);
     const top = z1 >= FH - 0.001 ? 0.84 : 0.95; // far copy: one flat quad, shaded under the eave and the head beam
+    if (stoneW) { // masonry: courses as toned bands (one quad each), so the stone still reads from afar
+      const nb = Math.max(1, Math.round((z1 - z0) / 0.1));
+      for (let j = 0; j < nb; j++) { const za = z0 + ((z1 - z0) * j) / nb, zb2 = z0 + ((z1 - z0) * (j + 1)) / nb, t = (j % 2 ? 0.86 : 1.02) * (z1 >= FH - 0.001 && j === nb - 1 ? 0.88 : 1); K.quad(Pt(a0, 0, za), Pt(a1, 0, za), Pt(a1, 0, zb2), Pt(a0, 0, zb2), slot, N3, [t * 0.9, t * 0.9, t, t]); }
+      return;
+    }
     K.quad(Pt(a0, 0, z0), Pt(a1, 0, z0), Pt(a1, 0, z1), Pt(a0, 0, z1), slot, N3, [0.97, 0.97, top, top]);
   };
+  if (ext > 0) piece(-ext, 0, zb, FH); // a convex jetty corner: the wall runs on past the cell centre to meet the other wall of the turn
   if (!op || ovl) piece(0, LM, zb, FH);
   else {
     piece(0, op.a1, zb, FH);
     piece(op.a2, LM, zb, FH);
     if (!arch) { piece(op.a1, op.a2, zb, op.z0); piece(op.a1, op.a2, op.z1, FH); }
+    else if (!isDoor) piece(op.a1, op.a2, zb, op.z0);
   }
 
   // Plinth: flat stacked stones (stone.ts) on a recessed dark mortar plane, with a ledge on top.
@@ -145,7 +204,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
       if (lod) {
         // Light copy (tier 2, 28+ units away, where a stone is sub-pixel): the plinth as one toned quad, the mean of the stones over the mortar.
         K.quad(Pt(x0, PO, 0), Pt(x1, PO, 0), Pt(x1, PO, PL), Pt(x0, PO, PL), SLOT.STONEB + owner, N3, [0.78, 0.78, 1, 1]);
-      } else stoneWall(K, { at: (s, z, o) => Pt(s, PO + o, z), n: N3, u: U3, s0: x0, s1: x1, z0: 0, z1: PL, seed: seed * 211 + arm * 53 + (x0 > 0 ? 1 : 0), row: 0.1, slot: SLOT.STONEB + owner });
+      } else stoneWall(K, { at: (s, z, o) => Pt(s, PO + o, z), n: N3, u: U3, s0: x0, s1: x1, z0: 0, z1: PL, seed: seed * 211 + arm * 53 + (x0 > 0 ? 1 : 0), row: V ? 0.13 : 0.1, len: V ? 1.35 : 1, slot: SLOT.STONEB + owner, rough: V });
     }
     // Hillside: the stone foundation runs from the floor line down into the ground (the template is cut at the ground in `place`: nothing hangs in the air, no gap), and under an opening
     // that the uphill ground lifted, a stone sill fills what the ground leaves open. The stoop of a door reaches the ground by itself (below).
@@ -164,7 +223,8 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
   // Openings.
   if (op) {
     const { a1, a2, z0, z1 } = op;
-    const glassSlot = kind === 'door' ? SLOT.DOOR : kind === 'garage' ? SLOT.GARAGE : shop ? SLOT.SHOPGLASS : SLOT.GLASS;
+    const glassSlot = kind === 'door' ? SLOT.DOOR : kind === 'garage' ? SLOT.GARAGE : V ? SLOT.SHUTTER : R ? (shop ? SLOT.SHOPGLASS : SLOT.GLASS) : shop ? SLOT.SHOPGLASS : SLOT.GLASS;
+    const gs = R ? 0.5 : 1; // an unglazed opening shows a dark room
     const ra = (a2 - a1) / 2, am = (a1 + a2) / 2, zs = z1 - ra;
     const na = lod ? 2 : ARCH;
     const archPt = (i: number, rad = ra): [number, number] => { const th = Math.PI * (1 - i / na); return [am + rad * Math.cos(th), zs + rad * Math.sin(th)]; };
@@ -207,17 +267,24 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
       if (!lod) {
         for (const f of [0.28, 0.72]) K.beam(Pt(am - ri, -DEP + 0.006, zs * f), Pt(am + ri, -DEP + 0.006, zs * f), N3, 0.022, 0.008, SLOT.IRON);
         K.beam(Pt(am + ri * 0.55, -DEP + 0.006, zs * 0.46), Pt(am + ri * 0.55, -DEP + 0.006, zs * 0.56), N3, 0.016, 0.018, SLOT.IRON);
+        if (V) K.quad(Pt(am - 0.022, -DEP + 0.0085, zs * 0.6), Pt(am + 0.022, -DEP + 0.0085, zs * 0.6), Pt(am + 0.022, -DEP + 0.0085, zs * 0.6 + 0.085), Pt(am - 0.022, -DEP + 0.0085, zs * 0.6 + 0.085), SLOT.LAMP, N3, [1, 1, 1, 1]); // firelight through a slit in the door
       }
     } else if (kind === 'garage') {
       const np = 6;
       for (let k = 0; k < np; k++) {
         const xa = a1 + (k * (a2 - a1)) / np, xb = a1 + ((k + 1) * (a2 - a1)) / np, sh = k % 2 ? 0.9 : 1;
-        K.quad(Pt(xa, -DEP, z0), Pt(xb, -DEP, z0), Pt(xb, -DEP, z1), Pt(xa, -DEP, z1), SLOT.GARAGE, N3, [sh * 0.85, sh * 0.85, sh, sh]);
+        K.quad(Pt(xa, -DEP, z0), Pt(xb, -DEP, z0), Pt(xb, -DEP, z1), Pt(xa, -DEP, z1), V ? SLOT.DARK : SLOT.GARAGE, N3, V ? [0.7, 0.7, 0.9, 0.9] : [sh * 0.85, sh * 0.85, sh, sh]); // Viking: a wide open boat door, dark inside
+      }
+      if (V && !lod) { // a faering's bow inside: a rounded stem curling up from the sill, and a gunwale running back into the dark
+        const am = (a1 + a2) / 2, pr = (a2 - a1) * 0.22;
+        swp([Pt(am - pr, -DEP - 0.01, z0 + 0.02), Pt(am - pr * 0.4, -DEP - 0.005, z0 + 0.035), Pt(am, -DEP - 0.002, z0 + 0.09), Pt(am, -DEP + 0.004, z0 + 0.15)], 0.017, SLOT.TIMBER);
+        swp([Pt(am - pr, -DEP - 0.01, z0 + 0.02), Pt(am - pr * 0.4, -DEP + 0.04, z0 + 0.04), Pt(am - pr * 0.2, -DEP + 0.1, z0 + 0.075)], 0.014, SLOT.TIMBER);
+        swp([Pt(am - pr, -DEP - 0.01, z0 + 0.02), Pt(am - pr * 1.6, -DEP + 0.04, z0 + 0.04), Pt(am - pr * 1.8, -DEP + 0.1, z0 + 0.075)], 0.014, SLOT.TIMBER);
       }
     } else if (ovl) {
       K.quad(Pt(a1, 0.006, z0), Pt(a2, 0.006, z0), Pt(a2, 0.006, z1), Pt(a1, 0.006, z1), SLOT.TIMBER, N3);
-      K.quad(Pt(a1 + FB, 0.012, z0 + FB), Pt(a2 - FB, 0.012, z0 + FB), Pt(a2 - FB, 0.012, z1 - FB), Pt(a1 + FB, 0.012, z1 - FB), glassSlot, N3, [0.9, 0.9, 1, 1]);
-    } else K.quad(Pt(a1, -DEP, z0), Pt(a2, -DEP, z0), Pt(a2, -DEP, z1), Pt(a1, -DEP, z1), glassSlot, N3, [0.9, 0.9, 1, 1]);
+      K.quad(Pt(a1 + FB, 0.012, z0 + FB), Pt(a2 - FB, 0.012, z0 + FB), Pt(a2 - FB, 0.012, z1 - FB), Pt(a1 + FB, 0.012, z1 - FB), glassSlot, N3, [0.9 * gs, 0.9 * gs, gs, gs]);
+    } else K.quad(Pt(a1, -DEP, z0), Pt(a2, -DEP, z0), Pt(a2, -DEP, z1), Pt(a1, -DEP, z1), glassSlot, N3, [0.9 * gs, 0.9 * gs, gs, gs]);
 
     if (!lod) {
       const tb = SLOT.TIMBER, o0 = -0.012;
@@ -228,32 +295,38 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
       if (arch) {
         swp(Array.from({ length: ARCH + 1 }, (_, i) => { const [pa, za] = archPt(i, ra - FB / 2); return Pt(pa, oc, za); }), fr, tb);
         // Stone surround round the arch, then the step.
-        roll(K, Array.from({ length: ARCH + 1 }, (_, i) => { const [pa, za] = archPt(i, ra + 0.012); return Pt(pa, 0, za); }), null, 0.018, -0.1, Math.PI + 0.1, SLOT.STONEB + owner, (_i, phi) => 0.9 + 0.3 * Math.sin(phi), false, N3, 0, true); // fine: a door arch stays round at tier 1
-        bx(a1 - 0.03, a2 + 0.03, 0, 0.055, -fd, 0.092, SLOT.STEP, 0.95);
-        bx(a1 - 0.012, a2 + 0.012, 0, 0.03, 0.092, 0.114, SLOT.STEP, 1.02);
+        roll(K, Array.from({ length: ARCH + 1 }, (_, i) => { const [pa, za] = archPt(i, ra + 0.012); return Pt(pa, 0, za); }), null, V ? 0.024 : 0.018, -0.1, Math.PI + 0.1, V ? SLOT.AWNINGB + owner : SLOT.STONEB + owner, (_i, phi) => 0.9 + 0.3 * Math.sin(phi), false, N3, 0, true); // fine: a door arch stays round at tier 1
+        if (isDoor) bx(a1 - 0.03, a2 + 0.03, 0, 0.055, -fd, 0.092, SLOT.STEP, 0.95);
+        if (isDoor) bx(a1 - 0.012, a2 + 0.012, 0, 0.03, 0.092, 0.114, SLOT.STEP, 1.02);
         // A door above a lower street: more treads, each lower and deeper, stand on the ground (cut at the ground in `place`; the ones below it vanish).
-        for (let i = 1; fd > 0 && i * STOOP_RISE < fd + 0.1 && 0.092 - STOOP_RISE * i > -fd + 0.005; i++) bx(a1 - 0.03 - 0.008 * i, a2 + 0.03 + 0.008 * i, 0, 0.055 + 0.06 * i, -fd, 0.092 - STOOP_RISE * i, SLOT.STEP, 0.95 - 0.02 * i);
+        for (let i = 1; isDoor && fd > 0 && i * STOOP_RISE < fd + 0.1 && 0.092 - STOOP_RISE * i > -fd + 0.005; i++) bx(a1 - 0.03 - 0.008 * i, a2 + 0.03 + 0.008 * i, 0, 0.055 + 0.06 * i, -fd, 0.092 - STOOP_RISE * i, SLOT.STEP, 0.95 - 0.02 * i);
       } else {
         swp(ln(a1 + FB, oc, z1 - fr * 0.8, a2 - FB, z1 - fr * 0.8), fr, tb);
         if (kind === 'window') swp(ln(a1 + FB, oc, z0 + fr * 0.6, a2 - FB, z0 + fr * 0.6), fr * 1.15, tb);
         if (shopWin) K.beam(Pt(a1 - 0.03, 0.0, z0 - 0.034), Pt(a2 + 0.03, 0.0, z0 - 0.034), N3, 0.05, 0.062, SLOT.STONEB + owner, 1.05, 0.018);
       }
-      if (kind === 'window') {
+      if (kind === 'window' && !V) {
         // Mullions (a vertical bar per ~0.14 m, one transom).
         const nm = Math.max(1, Math.round((a2 - a1) / (shopWin ? 0.13 : 0.17)) - 1), mr = shopWin ? 0.011 : 0.009;
-        if (!K.mid) { // tier 1 has no mullions
+        if (!K.mid && !R) { // tier 1 has no mullions (and an unglazed opening has no bars)
           for (let i = 1; i <= nm; i++) { const x = a1 + ((a2 - a1) * i) / (nm + 1); swp(ln(x, -DEP + 0.002, z0 + FB, x, z1 - FB, 2), mr, tb); }
           const zm = shopWin ? z0 + (z1 - z0) * 0.64 : (z0 + z1) / 2;
           swp(ln(a1 + FB, -DEP + 0.002, zm, a2 - FB, zm, 4), mr, tb);
         }
-        if (!shop && variant === 1) {
+        if (D && !shop) {
+          // Plank shutters on iron hinges: both leaves swung open against the wall (a dark room behind), or closed across the opening, a bar over them; one in three is ajar.
+          const st = r(5), open = st < 0.45, ajar = !open && st < 0.65, tl = (r(6) - 0.5) * 0.016, hw = (a2 - a1) / 2;
+          const leaf = (x0: number, x1: number, lean: number) => { for (let q = 0; q < 2; q++) { const xa = x0 + ((x1 - x0) * q) / 2 + (x1 > x0 ? 0.003 : -0.003), xb = x0 + ((x1 - x0) * (q + 1)) / 2 - (x1 > x0 ? 0.003 : -0.003), sh = q ? 0.9 : 1; K.beam(Pt((xa + xb) / 2 + lean, 0.006, z0 - 0.008), Pt((xa + xb) / 2 - lean, 0.006, z1 + 0.008), N3, Math.abs(xb - xa), 0.018, SLOT.SHUTTER, sh, 0.008); } };
+          if (open) { leaf(a1 - 0.002 - 2 * hw * 0.5, a1 - 0.002, tl); leaf(a2 + 0.002, a2 + 0.002 + 2 * hw * 0.5, tl); }
+          else { if (ajar) leaf(a1 - 0.002 - 2 * hw * 0.5, a1 - 0.002, tl); else leaf(a1 + 0.004, am - 0.002, 0); leaf(am + 0.002, a2 - 0.004, 0); if (!ajar) K.beam(Pt(a1 - 0.012, 0.022, (z0 + z1) / 2), Pt(a2 + 0.012, 0.022, (z0 + z1) / 2), N3, 0.022, 0.014, SLOT.TIMBER, 0.95, 0.006); }
+        } else if (!shop && variant === 1 && !stoneW && !R) {
           // Shutters: broad leaves, each a few degrees off true (the right one swings a little out at the top).
           const tl = (r(5) - 0.5) * 0.02, tr = (r(6) - 0.5) * 0.02;
           K.beam(Pt(a1 - 0.045 + tl, 0.004, z0 - 0.01), Pt(a1 - 0.045 - tl, 0.004, z1 + 0.01), N3, 0.062, 0.022, SLOT.SHUTTER, 1, 0.014);
           K.beam(Pt(a2 + 0.045 + tr, 0.004, z0 - 0.01), Pt(a2 + 0.045 - tr, 0.004, z1 + 0.01), N3, 0.062, 0.022, SLOT.SHUTTER, 1, 0.014);
-        } else if (!shop && variant === 2) K.beam(Pt(a1 - 0.02, 0, z0 - 0.014), Pt(a2 + 0.02, 0, z0 - 0.014), N3, 0.028, 0.04, SLOT.STONEB + owner, 1.0);
+        } else if (!shop && variant === 2 && !R) K.beam(Pt(a1 - 0.02, 0, z0 - 0.014), Pt(a2 + 0.02, 0, z0 - 0.014), N3, 0.028, 0.04, SLOT.STONEB + owner, 1.0);
         // Flower box under an upper-floor window: a timber box with domed foliage and a few blooms.
-        if (!ground && !shop && variant !== 2 && r(3) < 0.5) {
+        if (!ground && !shop && variant !== 2 && r(3) < 0.5 && !stoneW && !R) {
           const zc = z0 - 0.045, w0 = a1 - 0.005, w1 = a2 + 0.005;
           K.beam(Pt(w0, 0.0, zc), Pt(w1, 0.0, zc), N3, 0.07, 0.058, SLOT.TIMBER, 0.95, 0.016);
           const nb = Math.max(4, Math.round((w1 - w0) / 0.06));
@@ -278,15 +351,48 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
 
   // Timber frame: head beam and knee braces here; one post per junction (at the cell centre, below).
   const tb = SLOT.TIMBER;
-  if (a.band) {
+  // Jetty: the floor stands out over a moulded bressummer (a rounded beam along the foot of the wall), its soffit boards, and the rounded joist ends under them.
+  if (jet > 0) {
+    const Pr = (s: number, o: number, z: number): V3 => Pt(s, o - jet, z), s0 = a.turn ? -ext : 0;
+    K.quad(Pr(s0, 0, 0), Pr(LM, 0, 0), Pr(LM, jet, 0), Pr(s0, jet, 0), SLOT.TIMBER, [0, 0, -1], [0.55, 0.55, 0.62, 0.62]);
+    if (!lod) {
+      const sh = (_i: number, phi: number) => 0.78 + 0.32 * Math.sin(phi);
+      roll(K, [Pr(-ext, jet, 0.046), Pr(LM / 2, jet, 0.046), Pr(LM, jet, 0.046)], null, 0.044, -0.1, Math.PI + 0.1, tb, sh, false, N3, 0);
+      roll(K, [Pr(-ext, jet, 0.104), Pr(LM / 2, jet, 0.104), Pr(LM, jet, 0.104)], null, 0.017, -0.1, Math.PI + 0.1, tb, sh, false, N3, 0); // the bead above it
+      if (!K.mid) for (const sj of [LM * 0.2, LM * 0.55, LM * 0.9]) roll(K, [Pr(sj, 0.0, -0.004), Pr(sj, jet * 0.55, -0.004), Pr(sj, jet, -0.004)], null, 0.014, -0.1, Math.PI + 0.1, tb, sh, false, [0, 0, -1], 0);
+    }
+  }
+  // Daub on a footing: a dark sill beam along the foot of the wall (broken at a door).
+  if (D && !lod && ground && kind !== 'blind') for (const [x0, x1] of (op && isDoor ? [[0, op.a1 - 0.03], [op.a2 + 0.03, LM]] : [[0, LM]]) as [number, number][]) if (x1 - x0 > 0.02) swp(ln(x0, 0.004, PL + 0.026, x1, PL + 0.026, 3), 0.02, tb);
+  // Timber framing over the plaster (Hearthmoor): thin rounded beams on the wall, kept clear of the opening: close studding, a rail with braces, or a cross.
+  if (a.frame && !stoneW && !lod && !K.mid && kind !== 'blind') {
+    const sh = (_i: number, phi: number) => 0.78 + 0.32 * Math.sin(phi), fz0 = zb + 0.02, fz1 = FH - HEAD_H - 0.03, fr = 0.0105, clear = (x: number) => !op || x < op.a1 - 0.045 || x > op.a2 + 0.045;
+    const stud = (x: number, z0: number, z1: number) => { if (clear(x) && z1 - z0 > 0.05) roll(K, ln(x, 0.004, z0, x, z1, 2), null, fr, -0.1, Math.PI + 0.1, SLOT.TIMBER, sh, false, N3, 0); };
+    const diag = (x0: number, z0: number, x1: number, z1: number) => { if (clear(x0) && clear(x1)) roll(K, ln(x0, 0.004, z0, x1, z1, 4), null, fr * 1.15, -0.1, Math.PI + 0.1, SLOT.TIMBER, sh, false, N3, 0); };
+    const zm = (fz0 + fz1) / 2;
+    // The clear stretches of the wall either side of the opening; braces stay inside one of them, so nothing crosses a window.
+    const spans: [number, number][] = op ? [[0, op.a1 - 0.045], [op.a2 + 0.045, LM]] : [[0, LM]];
+    if (a.frame === 1) { for (let x = 0.07; x < LM - 0.03; x += 0.095) stud(x, fz0, fz1); }
+    else {
+      for (const [x0, x1] of spans) {
+        const w = x1 - x0;
+        if (w < 0.1) continue;
+        if (a.frame === 2) roll(K, ln(Math.max(0.02, x0), 0.004, zm, Math.min(LM - 0.02, x1), zm, 3), null, fr, -0.1, Math.PI + 0.1, SLOT.TIMBER, sh, false, N3, 0);
+        if (a.frame === 2) { diag(x0 + 0.03, zm, x1 - 0.03, fz0 + 0.04); if (w > 0.3) diag(x1 - 0.03, zm, x0 + 0.03, fz1 - 0.03); }
+        else { diag(x0 + 0.03, fz0 + 0.03, x1 - 0.03, fz1 - 0.03); if (w > 0.2) diag(x1 - 0.03, fz0 + 0.03, x0 + 0.03, fz1 - 0.03); }
+      }
+      if (!op) stud(LM * 0.5, fz0, fz1);
+    }
+  }
+  if (band0) {
     // Tower band (every second floor): a thick rounded stone course in place of the timber head beam.
     if (lod) K.quad(Pt(0, 0.004, FH - HEAD_H * 1.4), Pt(LM, 0.004, FH - HEAD_H * 1.4), Pt(LM, 0.004, FH), Pt(0, 0.004, FH), SLOT.STONEB + owner, N3, [1.1, 1.1, 1.1, 1.1]);
-    else stoneWall(K, { at: (s, z, o) => Pt(s, 0.006 + o, z), n: N3, u: U3, s0: 0, s1: LM, z0: FH - HEAD_H * 1.5, z1: FH - 0.004, seed: seed * 313 + arm * 29 + 7, row: HEAD_H * 1.5, len: 1.2, slot: SLOT.STONEB + owner });
+    else stoneWall(K, { at: (s, z, o) => Pt(s, 0.006 + o, z), n: N3, u: U3, s0: -ext, s1: LM, z0: FH - HEAD_H * 1.5, z1: FH - 0.004, seed: seed * 313 + arm * 29 + 7, row: HEAD_H * 1.5, len: 1.2, slot: SLOT.STONEB + owner });
   } else if (!lod) {
     const hz = FH - HEAD_H / 2 - 0.02; // the head beam stays under the roof slab at the eave
-    swp(ln(0, 0, hz, LM, hz, 6), 0.027, tb);
+    swp(ln(-ext, 0, hz, LM, hz, 6), 0.027, tb);
     const wide = op && (kind === 'garage' || (shop && ground && kind === 'window'));
-    if (flush && !wide && r(1) < 0.6 && !K.mid) {
+    if (flush && !wide && r(1) < 0.6 && !K.mid && !extras().clad && !V) {
       const bh = 0.17, zt = FH - HEAD_H;
       swp([Pt(0.062, 0, zt - bh - 0.03), Pt(0.062 + bh, 0, zt - 0.03)], 0.017, tb);
     }
@@ -294,28 +400,43 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
     K.quad(Pt(0, 0.003, FH - HEAD_H), Pt(LM, 0.003, FH - HEAD_H), Pt(LM, 0.003, FH), Pt(0, 0.003, FH), tb, N3);
     if (flush) K.quad(Pt(0, 0.003, zb), Pt(0.06, 0.003, zb), Pt(0.06, 0.003, FH - HEAD_H), Pt(0, 0.003, FH - HEAD_H), tb, N3);
   }
-  if (!a.band && !lod) {
+  if (!band0 && !lod) {
     // Half post at the middle of the wall edge: the neighbouring cell's arm builds the mirrored half, so a straight wall carries a post every arm length.
-    edgePost(K, Pt, N3, U3, LM, zb, FH - 0.03, 0.04, 0.034);
+    edgePost(K, Pt, N3, U3, LM, zb, FH - 0.03, V ? 0.032 : 0.04, V ? 0.026 : 0.034, V && ground ? 0.13 : 0);
     const wide = op && (kind === 'garage' || (shop && ground && kind === 'window'));
-    if (!wide && r(7) < 0.55 && !K.mid) { const bh = 0.17, zt = FH - HEAD_H; swp([Pt(LM - 0.058, 0, zt - bh - 0.03), Pt(LM - 0.058 - bh, 0, zt - 0.03)], 0.017, tb); }
+    if (!wide && r(7) < 0.55 && !K.mid && !extras().clad && !V) { const bh = 0.17, zt = FH - HEAD_H; swp([Pt(LM - 0.058, 0, zt - bh - 0.03), Pt(LM - 0.058 - bh, 0, zt - 0.03)], 0.017, tb); }
   }
   if (corner === 'full') {
     // One corner post (and corner stone) at the cell centre, chamfered all round.
-    if (near) post(K, cx, cy, zb, FH - 0.03, 0.068, 0.058, SLOT.TIMBER, 1, false);
+    const jx = a.turn ? jet * (nx - ux) : 0, jy = a.turn ? jet * (ny - uy) : 0; // a jetty corner post stands at the outer corner of the turn
+    if (near) post(K, cx + jx, cy + jy, zb, FH - 0.03, 0.068, 0.058, stoneW ? SLOT.STONEB + owner : SLOT.TIMBER, stoneW ? 0.95 : 1, false);
     if (ground) { if (near && !K.mid) stoneDrum(K, cx, cy, -fd, PL + 0.008, 0.082, seed * 131 + arm, SLOT.STONEB + owner); else if (near) post(K, cx, cy, -fd, PL + 0.008, 0.082, 0.074, SLOT.STONEB + owner, 0.95, true); else K.prism(cx, cy, 0.082, -fd, PL + 0.008, SLOT.STONEB + owner, 0.034, 0.95); }
   }
 
+  // Masonry of a medieval tower or keep: a battered plinth course at the foot (a soft bevelled stone band that steps out a little, the baked foot shade darkening it into the ground).
+  if (near && R && stoneW && ground) for (const [x0, x1] of (op && isDoor ? [[0, op.a1 - 0.03], [op.a2 + 0.03, LM]] : [[0, LM]]) as [number, number][]) if (x1 - x0 > 0.05) K.beam(Pt(x0, 0.002, 0.045), Pt(x1, 0.002, 0.045), N3, 0.1, 0.032, SLOT.STONEB + owner, 0.9, 0.034);
+
   // Shop awning: a timber lean-to over the shopfront or the door.
-  if (near && ground && shop && op && kind !== 'garage') {
+  if (near && ground && shop && op && kind !== 'garage' && R) {
+    // A counter hatch: the top shutter propped up on two poles as a canopy, the bottom one folded down flat as the counter (the shop's hanging sign is a street prop of its trade).
+    const { a1: h1, a2: h2, z0: hz0, z1: hz1 } = op, up = 0.17, rise = 0.05;
+    K.quad(Pt(h1 - 0.02, 0, hz1 + 0.01), Pt(h2 + 0.02, 0, hz1 + 0.01), Pt(h2 + 0.02, up, hz1 + rise), Pt(h1 - 0.02, up, hz1 + rise), SLOT.PLANK, [nx * 0.3, ny * 0.3, 1], [0.95, 0.95, 1.05, 1.05]);
+    K.quad(Pt(h1 - 0.02, 0, hz1 + 0.01), Pt(h2 + 0.02, 0, hz1 + 0.01), Pt(h2 + 0.02, up, hz1 + rise), Pt(h1 - 0.02, up, hz1 + rise), SLOT.PLANK, [0, 0, -1], [0.45, 0.45, 0.55, 0.55]);
+    for (const x of [h1 - 0.015, h2 + 0.015]) swp([Pt(x, up - 0.012, hz1 + rise - 0.006), Pt(x, up - 0.012, hz0 - 0.01)], 0.008, SLOT.TIMBER);
+    K.quad(Pt(h1 - 0.02, 0.0, hz0 - 0.006), Pt(h2 + 0.02, 0.0, hz0 - 0.006), Pt(h2 + 0.02, 0.11, hz0 - 0.014), Pt(h1 - 0.02, 0.11, hz0 - 0.014), SLOT.PLANK, UP, [1, 1, 1.08, 1.08]);
+    K.quad(Pt(h1 - 0.02, 0.0, hz0 - 0.006), Pt(h2 + 0.02, 0.0, hz0 - 0.006), Pt(h2 + 0.02, 0.11, hz0 - 0.014), Pt(h1 - 0.02, 0.11, hz0 - 0.014), SLOT.PLANK, [0, 0, -1], [0.5, 0.5, 0.5, 0.5]);
+    // Goods on the counter: loaves, a jug and a folded cloth, soft round lumps.
+    if (!lod) { const gs = [SLOT.GARAGE, SLOT.AWNINGB + owner, SLOT.DOOR, SLOT.TRIM], gw = h2 - h1; for (let i = 0; i < 4; i++) { const p = Pt(h1 + gw * (0.16 + 0.22 * i), 0.055 + 0.012 * (i % 2), hz0 - 0.008); K.prism(p[0], p[1], 0.017 + 0.003 * (i % 2), hz0 - 0.01, hz0 + 0.022 + 0.008 * (i % 3), gs[i]!, 0.012, 1); } }
+  } else if (near && ground && shop && op && kind !== 'garage') {
     const a0 = kind === 'door' ? op.a1 - 0.07 : op.a1 - 0.02, a1 = kind === 'door' ? op.a2 + 0.07 : op.a2 + 0.02;
     awning(K, Pt, N3, U3, a0, a1, DOOR_H + 0.11, DOOR_H + 0.03, 0.17, swp, ln, SLOT.AWNINGB + owner); // (the shop's hanging sign is a street prop of its trade, R6 #70)
-  } else if (ground && shop && op && kind !== 'garage' && lod) {
+  } else if (ground && shop && op && kind !== 'garage' && lod && !R) {
     K.quad(Pt(op.a1, -0.006, DOOR_H + 0.115), Pt(op.a2, -0.006, DOOR_H + 0.115), Pt(op.a2, 0.15, DOOR_H + 0.045), Pt(op.a1, 0.15, DOOR_H + 0.045), SLOT.TIMBER, [nx * 0.35, ny * 0.35, 1], [0.9, 0.9, 1, 1]);
   }
 
   // Lantern beside the door (hero lantern): an iron bracket arm, a warm glass body that glows after dusk, a dark iron cap and foot.
-  if (near && kind === 'door' && op) {
+  if (near && V && kind === 'door' && op) torch(K, Pt, op.a2 + 0.12);
+  else if (near && kind === 'door' && op && !R) {
     const sL = op.a2 + 0.09, zc = DOOR_H * 0.82, ob = 0.085;
     swp([Pt(sL, 0, zc + 0.03), Pt(sL, 0.03, zc + 0.052), Pt(sL, 0.062, zc + 0.058), Pt(sL, ob, zc + 0.045)], 0.007, SLOT.IRON);
     swp([Pt(sL, 0, zc - 0.04), Pt(sL, 0.045, zc + 0.045)], 0.005, SLOT.IRON);
@@ -339,19 +460,63 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
     }
     if (!lod) for (const e of [ac - hw + 0.025, ac + hw - 0.025]) bar(K, F.at(e, sg * 0.01, -0.07), F.at(e, sg * (run - 0.04), -drop - 0.03), 0.045, 0.1, SLOT.DARK, 1, 8, 0.45);
   }
+  if (V && a.tier && !a.stair) skirt(K, Pt, N3, LM, owner, a.skirtExt ?? 0, lod, !!a.skirtTaper);
   // Contact shade on the ground beside the wall.
   if (ground && !a.wet) K.quad(Pt(0, 0, 0.03 * FH), Pt(LM, 0, 0.03 * FH), Pt(LM, 0.13 * QUAD, 0.02 * FH), Pt(0, 0.13 * QUAD, 0.02 * FH), SLOT.SKIRT, UP);
 }
 
 type PtFn = (s: number, o: number, z: number) => V3;
+
+/** A torch on a post stuck in the ground beside the door (Viking): a dark post, an iron cup and a warm flame that glows at night. */
+function torch(K: Kit, Pt: PtFn, s: number): void {
+  const p = Pt(s, 0.1, 0);
+  post(K, p[0], p[1], -0.02, 0.3, 0.017, 0.013, SLOT.TIMBER, 1, false, true);
+  post(K, p[0], p[1], 0.27, 0.32, 0.03, 0.036, SLOT.IRON, 0.9, false, true);
+  post(K, p[0], p[1], 0.31, 0.37, 0.026, 0.006, SLOT.LAMP, 1.2, true, true);
+}
+
+/** Tier skirt (Viking): a shingled pent roof round the head of a wall that carries another floor, sloping out and down (stave halls and towers read as stacked roof tiers). Shingle rows alternate in tone.
+ * It has body: a thick fascia board along the eave, a dark soffit and carved brackets under it. At a convex corner (`ext`) the two skirts meet in a real hip: the extended end is lowered to the neighbour's slope, so no cut edge shows. */
+function skirt(K: Kit, Pt: PtFn, N3: V3, LM_: number, owner: number, ext: number, lod: boolean, taper: boolean): void {
+  const OUT = 0.3, DROP = 0.16, STEP = 0.014, z0 = FH - 0.012, nR = lod ? 2 : 4, sl = SLOT.ROOF + owner, FAS = 0.05;
+  const nz = OUT / Math.hypot(OUT, DROP + STEP * nR), nh = (DROP + STEP * nR) / Math.hypot(OUT, DROP + STEP * nR), s0 = -ext;
+  const nMain = lod || K.mid ? 2 : 4, nExt = ext > 0 ? (lod || K.mid ? 1 : 3) : 0;
+  // columns along the wall: the extended end (fine, it is the hip) then the main run
+  const cols: number[] = [];
+  for (let i = 0; i < nExt; i++) cols.push(s0 + (ext * i) / nExt);
+  if (taper) { const nT = lod || K.mid ? 2 : 4; for (let i = 0; i < nT; i++) cols.push((OUT * i) / nT); for (let i = 0; i <= nMain; i++) { const x = (LM_ * i) / nMain; if (x > OUT * 1.05) cols.push(x); } if (!cols.includes(OUT)) cols.splice(cols.findIndex((x) => x > OUT), 0, OUT); }
+  else for (let i = 0; i <= nMain; i++) cols.push((LM_ * i) / nMain);
+  const fe = (s: number, f: number) => (s < 0 ? Math.max(f, -s / OUT) : f); // slope fraction at (s, f): the hip follows the neighbour's slope
+  const tp = (s: number) => { if (!taper) return 1; const u = Math.min(1, Math.max(0, s / OUT)); return u * u * (3 - 2 * u); }; // concave end: the pent runs out into the other wall
+  const at = (s: number, f: number, j = 0): V3 => Pt(s, OUT * f * tp(s), z0 - DROP * fe(s, f) ** 1.15 * tp(s) - STEP * j * tp(s) * Math.max(f, 0.3)); // course j sits j steps lower: a butt edge shows between courses
+  const nf = (s: number): V3 => (s < 0 ? [N3[0] * nh, N3[1] * nh, nz] : [N3[0] * nh, N3[1] * nh, nz]);
+  for (let j = 0; j < nR; j++) for (let i = 0; i + 1 < cols.length; i++) {
+    const f0 = j / nR, f1 = (j + 1) / nR, sa = cols[i]!, sb = cols[i + 1]!, t = (i + j) % 2 ? 1.0 : 0.86, lo = 0.78 + 0.22 * (1 - f0), hi = 0.78 + 0.22 * (1 - f1);
+    K.quad(at(sa, f0, j), at(sb, f0, j), at(sb, f1, j), at(sa, f1, j), sl, nf(sa), [t * lo, t * lo, t * hi, t * hi]);
+    if (j + 1 < nR) K.quad(at(sa, f1, j), at(sb, f1, j), at(sb, f1, j + 1), at(sa, f1, j + 1), sl, [N3[0], N3[1], 0], [0.5, 0.5, 0.42, 0.42]); // butt edge of the course: a dark shadow line
+  }
+  // fascia board: a vertical face along the eave, and a dark soffit under the whole skirt (closed underneath, no gaps)
+  const eave = (s: number, d = 0): V3 => { const p = at(s, 1, nR - 1); return [p[0], p[1], p[2] - d]; };
+  for (let i = 0; i + 1 < cols.length; i++) K.quad(eave(cols[i]!), eave(cols[i + 1]!), eave(cols[i + 1]!, FAS), eave(cols[i]!, FAS), SLOT.TIMBER, N3, [1.1, 1.1, 0.8, 0.8]);
+  K.quad(eave(cols[0]!, FAS), eave(LM_, FAS), Pt(LM_, 0, z0 - DROP * 0.7), Pt(cols[0]!, 0, z0 - DROP * 0.7), SLOT.DARK, [0, 0, -1], [0.4, 0.4, 0.28, 0.28]);
+  if (lod || K.mid) return;
+  // carved brackets: a strut from the wall up under the eave every so often
+  const nB = Math.max(2, Math.round((LM_ - s0) / 0.3));
+  for (let i = 0; i <= nB; i++) {
+    const s = s0 + ((LM_ - s0) * i) / nB;
+    if (s < -0.02) continue; // the neighbour's skirt carries the corner
+    const a = Pt(s, 0.004, z0 - DROP - STEP * nR - 0.1), b = Pt(s, OUT * 0.92, z0 - DROP - STEP * (nR - 1) - FAS - 0.004);
+    K.beam(a, b, [0, 0, 1], 0.02, 0.02, SLOT.TIMBER, 0.9, 0.006);
+  }
+}
 type SwpFn = (pts: V3[], rad: number, sl: number, shade?: number) => void;
 type LnFn = (s0: number, o: number, z0: number, s1: number, z1: number, n?: number) => V3[];
 
 /** half post at wall position `s` (the part towards the arm's own side; the neighbouring cell builds the other half): a quarter round tube, three rows, belly and taper. */
-function edgePost(K: Kit, Pt: PtFn, N3: V3, U3: V3, s: number, z0: number, z1: number, r0: number, r1: number): void {
+function edgePost(K: Kit, Pt: PtFn, N3: V3, U3: V3, s: number, z0: number, z1: number, r0: number, r1: number, lean = 0): void {
   const NS = K.mid ? 2 : 3, rows = K.mid ? 1 : 3, th = (i: number) => Math.PI / 2 + ((Math.PI / 2) * i) / NS;
   const pt = (i: number, j: number): { p: V3; n: NV } => {
-    const f = j / rows, rr = (r0 + (r1 - r0) * f) * (1 + 0.05 * Math.sin(Math.PI * f)), z = z0 + (z1 - z0) * f, c = Pt(s, 0, z), cs = Math.cos(th(i)), sn = Math.sin(th(i));
+    const f = j / rows, rr = (r0 + (r1 - r0) * f) * (1 + 0.05 * Math.sin(Math.PI * f)), z = z0 + (z1 - z0) * f, c = Pt(s, lean * (1 - f), z), cs = Math.cos(th(i)), sn = Math.sin(th(i));
     return { p: [c[0] + (U3[0] * cs + N3[0] * sn) * rr, c[1] + (U3[1] * cs + N3[1] * sn) * rr, z], n: [U3[0] * cs + N3[0] * sn, U3[1] * cs + N3[1] * sn, 0] };
   };
   for (let j = 0; j < rows; j++) for (let i = 0; i < NS; i++) {
@@ -405,7 +570,8 @@ export function post(K: Kit, cx: number, cy: number, z0: number, z1: number, r0:
 
 /** chimney (hero style): a rounded-rectangle tube with a slight taper, flat stacked stones on its faces, a terracotta collar and a round flue pot. */
 function chimneyStack(K: Kit, x: number, y: number, zb: number, zt: number, k0: number): void {
-  const hw = 0.08, hd = 0.066, rc = 0.026, N = 3;
+  const stout = extras().stout, hw = stout ? 0.108 : 0.08, hd = stout ? 0.092 : 0.066, rc = stout ? 0.04 : 0.026, N = stout ? 4 : 3;
+  const white = !!stout?.render && (k0 + Math.round(zt * 50)) % 2 === 0; // white-rendered stack: one cream tube, no stones
   const ring = (grow: number) => {
     const pts: { p: [number, number]; n: [number, number] }[] = [];
     for (let c = 0; c < 4; c++) {
@@ -425,12 +591,12 @@ function chimneyStack(K: Kit, x: number, y: number, zb: number, zt: number, k0: 
       }
     }
   };
-  tube(ring(0), zb, zt, 0.07, 0.07, SLOT.MORTAR, 1, 1); // the dark mortar under the stones
+  tube(ring(0), zb, zt, 0.07, 0.07, white ? SLOT.TIMBER : SLOT.MORTAR, white ? 0.98 : 1, white ? 3 : 1); // the dark mortar under the stones (or the white render)
   // Flat stacked stones in whole courses on each face (the tube tapers, so the strip follows the same scale at its height). Courses alternate which faces run on round the
   // rounded corners, so the corners are interlocked like quoins and the stone covers every face edge to edge.
   const sc = (z: number) => 1 - 0.07 * ((z - zb) / (zt - zb));
   let zc = zb + 0.1, row = 0;
-  while (zt - 0.02 - zc > 0.03) {
+  while (!white && zt - 0.02 - zc > 0.03) {
     const hr = Math.min(0.05 + 0.014 * rnd(41, row), zt - 0.02 - zc), z0 = zc, z1 = z0 + hr;
     zc = z1; row++;
     for (let f = 0; f < 4; f++) {
@@ -487,6 +653,21 @@ export function cupola(K: Kit, [x, y, z]: V3, wallSlot: number, seed: number): v
   post(K, x, y, z + 0.41, z + 0.45, 0.02, 0.016, SLOT.STEP, 1.2, true);
 }
 
+/** Smoke hole (Viking): a low wood-lined opening on the ridge, a dark rounded timber rim round a glowing mouth (the hearth fire below shows at night), instead of a chimney. */
+export function smokeHole(K: Kit, x: number, y: number, z: number, lod: boolean): void {
+  const r = 0.12;
+  if (lod) { K.prism(x, y, r, z - 0.02, z + 0.07, SLOT.DARK, 0.03, 0.8); K.prism(x, y, r * 0.5, z + 0.07, z + 0.085, SLOT.LAMP, 0.005, 1); return; }
+  post(K, x, y, z - 0.03, z + 0.07, r, r * 0.9, SLOT.TIMBER, 0.9, false, true);
+  post(K, x, y, z + 0.065, z + 0.09, r * 1.04, r * 0.72, SLOT.DARK, 0.85, false, true);
+  const ring = (rr: number, zz: number) => Array.from({ length: 8 }, (_, i): V3 => [x + Math.cos((i / 8) * 6.2832) * rr, y + Math.sin((i / 8) * 6.2832) * rr, zz]);
+  K.fan(ring(r * 0.7, z + 0.085), [x, y, z + 0.085], SLOT.LAMP, [0, 0, 1], new Array(8).fill(0.9), 1);
+  // glowing slits in the hood's four sides: the smoke hole reads by day and lights up at night
+  for (let k = 0; k < 4; k++) {
+    const a = (k / 4) * 6.2832 + 0.39, q = (da: number, rr: number, zz: number): V3 => [x + Math.cos(a + da) * rr, y + Math.sin(a + da) * rr, zz];
+    K.quad(q(-0.3, r * 0.99, z + 0.0), q(0.3, r * 0.99, z + 0.0), q(0.3, r * 0.95, z + 0.05), q(-0.3, r * 0.95, z + 0.05), SLOT.LAMP, [Math.cos(a), Math.sin(a), 0], [1, 1, 1, 1]);
+  }
+}
+
 /** Stone chimney stack with a terracotta cap: the far copy: a chamfered core. */
 /** `k`: canonical corner of the roof corner that carries it, whose building gives the stone family (build.ts passes it; default corner 0). */
 export function chimney(K: Kit, x: number, y: number, zBase: number, zTop: number, lod: boolean, k = 0): void {
@@ -494,4 +675,13 @@ export function chimney(K: Kit, x: number, y: number, zBase: number, zTop: numbe
   const hw = 0.075, ch = 0.02;
   K.prism(x, y, hw, zBase, zTop, SLOT.STONEB + k, ch, 0.8);
   K.prism(x, y, hw + 0.022, zTop, zTop + 0.05, SLOT.CHIMNEY, 0.018, 1);
+}
+
+/** Smoke louvre on a ridge (Hearthmoor, in place of the chimney): a little timber hood on four posts with a dark slatted gap, a low pitched cap, soft all round. */
+export function louvre(K: Kit, x: number, y: number, zBase: number, lod: boolean): void {
+  const hw = 0.052, z0 = zBase - 0.02;
+  K.prism(x, y, hw, z0, z0 + 0.06, SLOT.TIMBER, 0.014, 0.82);
+  if (!lod) K.prism(x, y, hw + 0.004, z0 + 0.024, z0 + 0.046, SLOT.DARK, 0.012, 0.55); // the slats: a dark gap the smoke leaves by
+  const c = z0 + 0.06, r = hw + 0.03, ring: V3[] = Array.from({ length: 8 }, (_, i) => [x + r * Math.cos((i / 8) * 2 * Math.PI + 0.39), y + r * Math.sin((i / 8) * 2 * Math.PI + 0.39), c] as V3);
+  K.fan(ring, [x, y, c + 0.045], SLOT.TIMBER, [0, 0, 1], new Array(8).fill(0.95), 1.12);
 }

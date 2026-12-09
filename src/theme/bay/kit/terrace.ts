@@ -1,6 +1,7 @@
 import { rules } from '../rules';
 import { Frame, Kit, mid, P, rnd, SLOT, type V3 } from '../../../modules/kit';
 import type { RoofSurf } from './roof';
+import type { NV } from '../../../modules/kit';
 import type { States } from '../../../modules/select';
 
 const { copeH: TERRACE_COPE_H, copeOver: TERRACE_COPE_OVER, railH: TERRACE_RAIL_H, propChance: TERRACE_PROP_CHANCE } = rules.terrace;
@@ -23,7 +24,8 @@ const PROFILE: [number, number, number][] = [
 const MID_PROFILE = [0, 2, 3, 5, 6];
 const sign = (a: number, b: number) => Math.sign(b - a);
 
-export function terraceCorner(K: Kit, S: RoofSurf, c: States, k: number, terr: number, seed: number, lod: boolean): void {
+/** `crenel`: the open borders carry a low stone parapet with rounded-chamfer merlons instead of the coping and iron rail (Hearthmoor keeps). */
+export function terraceCorner(K: Kit, S: RoofSurf, c: States, k: number, terr: number, seed: number, lod: boolean, crenel = false): void {
   const k1 = (k + 1) % 4, k2 = (k + 2) % 4, k3 = (k + 3) % 4;
   const A = P[k]!, Ma = mid(k), Mb = mid(k3);
   const dirS: V3 = [sign(A[0], Ma[0]), sign(A[1], Ma[1]), 0], dirT: V3 = [sign(A[0], Mb[0]), sign(A[1], Mb[1]), 0];
@@ -41,7 +43,7 @@ export function terraceCorner(K: Kit, S: RoofSurf, c: States, k: number, terr: n
     const z = lod ? -0.012 : -0.006, F = lod ? 2 : FLAGS;
     // The mortar bed runs a little under a tall wall (WALL_FOOT, in s / t units): the wall base and the deck edge are cut into arcs separately by the corner rounding, and where the chords differ a hairline let the meadow show through.
     const es = wallS ? WALL_FOOT : 0, et = wallT ? WALL_FOOT : 0;
-    K.quad([...S.xy(0, 0), z], [...S.xy(1 + es, 0), z], [...S.xy(1 + es, 1 + et), z], [...S.xy(0, 1 + et), z], SLOT.PLANK, up, [0.66, 0.66, 0.66, 0.66]); // mortar bed: the same sand-stone, just a little darker, so the joints stay quiet
+    K.quad([...S.xy(0, 0), z], [...S.xy(1 + es, 0), z], [...S.xy(1 + es, 1 + et), z], [...S.xy(0, 1 + et), z], crenel ? SLOT.STEP : SLOT.PLANK, up, [0.66, 0.66, 0.66, 0.66]); // mortar bed: the same sand-stone, just a little darker, so the joints stay quiet
     // Grid nodes: interior ones are nudged a little (shared by the four flags round them), so the flags are slightly irregular; the quadrant border stays straight so neighbours meet.
     const node = (a: number, b: number): [number, number] => {
       if (a === 0 || b === 0 || a === F || b === F) return [a / F, b / F];
@@ -53,7 +55,7 @@ export function terraceCorner(K: Kit, S: RoofSurf, c: States, k: number, terr: n
       const inw = (c: [number, number]): [number, number] => [c[0] + Math.sign(cx - c[0]) * g, c[1] + Math.sign(cy - c[1]) * g];
       const [[s0, t0], [s1, t1], [s2, t2], [s3, t3]] = cs.map(inw) as [[number, number], [number, number], [number, number], [number, number]];
       // Warm sand-stone paving (R5 #89): one calm tone with a small per-flag variation, never the slate periwinkle.
-      const pave = SLOT.PLANK, tone = 0.94 + 0.1 * rnd(id, i * 7 + j);
+      const pave = crenel ? SLOT.STEP : SLOT.PLANK, tone = 0.94 + 0.1 * rnd(id, i * 7 + j);
       const ring: V3[] = [S.p3(s0, t0), S.p3(s1, t1), S.p3(s2, t2), S.p3(s3, t3)];
       const edge = (a: number, b: number) => 0.9 * ao(a, b);
       const sh = [edge(i / F, j / F) * tone, edge((i + 1) / F, j / F) * tone, edge((i + 1) / F, (j + 1) / F) * tone, edge(i / F, (j + 1) / F) * tone];
@@ -69,6 +71,14 @@ export function terraceCorner(K: Kit, S: RoofSurf, c: States, k: number, terr: n
     const o = alongS ? dirS : dirT, end = 1 + ext, n = K.mid ? 1 : 2;
     const prof = K.mid ? MID_PROFILE.map((i) => PROFILE[i]!) : PROFILE; // tier 1: a four-segment cap
     const at = (u: number, off: number, z: number): V3 => { const p = line(alongS, u); return [p[0] + o[0] * off, p[1] + o[1] * off, z]; };
+    if (crenel) {
+      // Parapet wall (a low rounded strip along the border) with merlons standing on it, three to a border (the neighbouring cell's half keeps the spacing).
+      const stone = SLOT.STONEB + k, off = 0.0, a = at(0, off, 0), b = at(end, off, 0);
+      K.beam(a, b, up, 0.13, 0.07, stone, 0.95, 0.02);
+      const m = Math.round(3 * end + 0.01);
+      for (let i = 0; i < m; i++) { const p = at((i + 0.5) / 3, off, 0); if ((i + 0.5) / 3 <= end + 0.05) K.prism(p[0], p[1], 0.07, 0.05, 0.145, stone, 0.026, 1); }
+      return;
+    }
     if (lod) {
       const a = TERRACE_COPE_OVER;
       K.quad(at(0, -0.018, TERRACE_COPE_H), at(end, -0.018, TERRACE_COPE_H), at(end, a, TERRACE_COPE_H), at(0, a, TERRACE_COPE_H), slot, up, [1.1, 1.1, 1.1, 1.1]);
@@ -122,6 +132,8 @@ export function terraceCorner(K: Kit, S: RoofSurf, c: States, k: number, terr: n
     }
   }
 
+  // A keep top has no props: a slate roof (a flared pyramid on every vertex) stands inside the parapet, with a flagged wall-walk round it.
+  if (crenel) { keepRoof(K, S, slot, lod, !!K.mid); return; }
   // Props: about one per quadrant, kept clear of the rail and the wall.
   if (lod || rnd(id, 1) >= TERRACE_PROP_CHANCE) return;
   const ps = 0.28 + 0.34 * rnd(id, 2), pt = 0.28 + 0.34 * rnd(id, 3);
@@ -170,4 +182,37 @@ function bench(K: Kit, x: number, y: number, dir: V3, id: number): void {
   const F = new Frame([x, y, 0], dir[0], dir[1]), t = 0.9 + 0.2 * rnd(id, 7);
   K.box(F, [-0.11, -0.036, 0.044], [0.11, 0.036, 0.058], SLOT.DOOR, t, 'b');
   for (const e of [-0.088, 0.072]) K.box(F, [e, -0.032, 0], [e + 0.016, 0.032, 0.044], SLOT.TIMBER, 1, 'bt');
+}
+
+/**
+ * Roof of a keep top (Hearthmoor): one quadrant of a slate pyramid whose apex is the vertex (s = t = 0) and whose eave lies at ring EAVE, leaving a flat wall-walk between it and the parapet.
+ * The profile is flared (steep at the top, easing out at the eave), the courses are rings with a darker joint, and the normals follow the height field so the four quadrants shade as one cone.
+ */
+const EAVE = 0.8, PEAK = 0.46;
+function keepRoof(K: Kit, S: RoofSurf, slot: number, lod: boolean, mid: boolean): void {
+  const n = lod ? 2 : mid ? 4 : 7, hAt = (m: number) => PEAK * Math.pow(Math.max(0, 1 - m / EAVE), 1.5);
+  const o = S.p3(0, 0), px = S.p3(1, 0), py = S.p3(0, 1);
+  const lenS = Math.hypot(px[0] - o[0], px[1] - o[1]) || 1, lenT = Math.hypot(py[0] - o[0], py[1] - o[1]) || 1;
+  const pt = (s: number, t: number): V3 => { const p = S.p3(s, t); return [p[0], p[1], p[2] + hAt(Math.max(s, t)) + 0.004]; };
+  // Surface normal at (s, t): the slope is along s in the s >= t half and along t in the other.
+  const nrm = (s: number, t: number): [number, number, number] => {
+    const m = Math.max(s, t), dh = -(PEAK * 1.5 * Math.pow(Math.max(0, 1 - m / EAVE), 0.5)) / EAVE; // dz per unit s (or t)
+    const sd = s >= t, ux = sd ? px[0] - o[0] : py[0] - o[0], uy = sd ? px[1] - o[1] : py[1] - o[1], l = sd ? lenS : lenT, k = -dh / l;
+    return [(ux / l) * k, (uy / l) * k, 1];
+  };
+  const N = (s: number, t: number): NV => { const v = nrm(s, t), l = Math.hypot(...v); const r: NV = [v[0] / l, v[1] / l, v[2] / l]; return r; };
+  for (let i = 0; i < n; i++) {
+    const m0 = (i / n) * EAVE, m1 = ((i + 1) / n) * EAVE, sh0 = 0.78 + 0.2 * (1 - i / n), sh1 = 0.78 + 0.2 * (1 - (i + 1) / n);
+    const lip = i === n - 1 ? 0.6 : 1; // the eave course throws a soft shadow line
+    const sa = [sh0, sh1 * lip, sh1 * lip, sh0] as [number, number, number, number];
+    // s half: ring at s = m, t from 0 to m; t half mirrored.
+    K.quad(pt(m0, 0), pt(m1, 0), pt(m1, m1), pt(m0, m0), slot, [0, 0, 1], sa, [N(m0, 0), N(m1, 0), N(m1, m1), N(m0, m0)]);
+    K.quad(pt(0, m0), pt(m0, m0), pt(m1, m1), pt(0, m1), slot, [0, 0, 1], [sa[0], sa[3], sa[2], sa[1]], [N(0, m0), N(m0, m0), N(m1, m1), N(0, m1)]);
+  }
+  // A rolled ring at the eave (a lead drip edge): a thin dark band all along it.
+  if (!lod && !mid) {
+    const e = EAVE, z = (ss: number, tt: number): V3 => { const p = pt(ss, tt); return [p[0], p[1], p[2] - 0.006]; };
+    K.quad(z(e, 0), z(e, e), pt(e + 0.03, e + 0.03), pt(e + 0.03, 0), SLOT.STEP, [0, 0, 1], [0.7, 0.7, 0.9, 0.9]);
+    K.quad(z(0, e), pt(0, e + 0.03), pt(e + 0.03, e + 0.03), z(e, e), SLOT.STEP, [0, 0, 1], [0.7, 0.9, 0.9, 0.7]);
+  }
 }

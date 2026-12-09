@@ -1,3 +1,4 @@
+import { theme } from '../theme';
 /** Seasons (R7 #84, docs/specs/r7-84.md): looks only. In `auto` the year turns slowly, starting in summer (the town's everyday look). */
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
 export type SeasonPick = 'auto' | Season;
@@ -6,4 +7,8 @@ export const SEASON_PICKS: readonly SeasonPick[] = ['auto', 'spring', 'summer', 
 export const SEASON_DAYS = 4;
 const YEAR: readonly Season[] = ['summer', 'autumn', 'winter', 'spring'];
 
-export const seasonAt = (pick: SeasonPick, day: number): Season => (pick === 'auto' ? YEAR[Math.floor(Math.max(0, day) / SEASON_DAYS) % 4]! : pick);
+export const seasonAt = (pick: SeasonPick, day: number): Season => {
+  if (pick !== 'auto') return pick;
+  const year = theme().ambience.year ?? YEAR; // (a theme may turn the year its own way, R10 Frostfjord)
+  return year[Math.floor(Math.max(0, day) / SEASON_DAYS) % year.length]!;
+};

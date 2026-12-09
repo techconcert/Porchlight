@@ -5,7 +5,9 @@ import { hash, makeRng } from '../grid/rng';
 import { deriveBuildings } from './buildings';
 import { clusterSpots, placeProps, treeClear } from './props';
 import { stairLands } from './stairs';
+import { longhouseRow } from './steads';
 import { hasWater } from '../theme/surround';
+import { theme } from '../theme';
 
 /** Coverage target band (issue #44): the generator tops up until `coverage` is at least COVER_MIN and trims if it is over COVER_MAX; COVER_AIM is the middle it steers to. Park radius (world units) and the number of piers. */
 export const COVER_MIN = 0.85, COVER_MAX = 0.9, COVER_AIM = 0.875;
@@ -186,17 +188,36 @@ export function generateTown(grid: Grid, occ: Occupancy, nbrs: number[][], seed:
   const shops = new Set<number>(), placed: number[] = [];
   const landRoadNext = (v: number) => nbrs[v]!.some((n) => occ.isLandRoad(n));
   const served = (v: number) => nbrs[v]!.some((n) => occ.isLandRoad(n) && lvl(n) <= lvl(v)); // a door needs a street on its level or below (no door toward a road above the house)
-  const fits = (v: number) => free(v) && !water.has(v) && !reserved.has(v) && occ.canAdd(v, 'house') && (!landRoadNext(v) || served(v));
+  const fits0 = (v: number) => free(v) && !water.has(v) && !reserved.has(v) && occ.canAdd(v, 'house') && (!landRoadNext(v) || served(v));
+  // Plots (Hearthmoor): a generated house is 1 to `max` cells (rarely one more), kept a free cell away from the next house. "Touching" = sharing a quad (the corner grid merges such houses into one block). Tall (keep) cells are exempt.
+  const plots = theme().build.plots;
+  const touch = (v: number) => grid.vertexQuads[v]!.flatMap((q) => [0, 1, 2, 3].map((i) => grid.quads[q * 4 + i]!)).filter((u) => u !== v);
+  const tallAt = (v: number) => (theme().build.floorsAt?.(noise(v, 5), radius(v), P[v * 2]!, P[v * 2 + 1]!) ?? 1) >= 3;
+  const clusterOk = (v: number) => {
+    const seen = new Set<number>([v]), stack = [v];
+    while (stack.length) for (const u of touch(stack.pop()!)) if (!seen.has(u) && occ.floors(u) > 0) { seen.add(u); stack.push(u); }
+    return seen.size <= plots!.max + (noise(v, 11) < plots!.rare ? 1 : 0);
+  };
+  const fits = (v: number) => fits0(v) && (!plots || tallAt(v) || clusterOk(v));
   const order = Array.from({ length: V }, (_, v) => v).sort((a, b) => hash(a, seed + 3) - hash(b, seed + 3));
-  const build = (v: number) => {
+  const build = (v: number, rowFloors?: number) => {
     const r = radius(v), shop = served(v) && r < 0.5 && noise(v, 4) < 0.32;
-    const floors = 1 + Math.floor(noise(v, 5) * 2.4) + (r < 0.3 ? 1 : 0);
+    const floors = rowFloors ?? theme().build.floorsAt?.(noise(v, 5), r, P[v * 2]!, P[v * 2 + 1]!) ?? 1 + Math.floor(noise(v, 5) * 2.4) + (r < 0.3 ? 1 : 0);
     for (let i = 0; i < floors; i++) occ.addHouse(v, shop && i === 0);
     if (shop) shops.add(v);
     placed.push(v);
   };
-  for (const v of order) if (fits(v) && landRoadNext(v) && noise(v, 6) < 0.9 - 0.55 * radius(v)) build(v);
-  for (const v of order) if (fits(v) && !landRoadNext(v) && nbrs[v]!.some((n) => placed.includes(n)) && noise(v, 7) < 0.55 - 0.4 * radius(v)) build(v);
+  const steads = theme().build.steads;
+  if (steads) { // farmsteads: halls alone, longhouses in rows of one storey, the ring around each left as yard
+    for (const v of order) {
+      if (!fits(v) || !landRoadNext(v) || noise(v, 6) >= 0.9 - 0.55 * radius(v)) continue;
+      const f = theme().build.floorsAt?.(noise(v, 5), radius(v), P[v * 2]!, P[v * 2 + 1]!) ?? 1;
+      const row = f > 1 ? [v] : longhouseRow(P, nbrs, v, steads.minRow + Math.floor(noise(v, 10) * (steads.maxRow - steads.minRow + 1)), (u) => fits(u) && landRoadNext(u));
+      row.forEach((u, i) => { if (i === 0 || fits(u)) build(u, f); });
+      for (const u of row) for (const n of nbrs[u]!) if (!occ.hasRoad(n) && !row.includes(n)) reserved.add(n);
+    }
+  } else for (const v of order) if (fits(v) && landRoadNext(v) && noise(v, 6) < 0.9 - 0.55 * radius(v)) build(v);
+  if (!steads) for (const v of order) if (fits(v) && !landRoadNext(v) && nbrs[v]!.some((n) => placed.includes(n)) && noise(v, 7) < 0.55 - 0.4 * radius(v)) build(v);
   if (!shops.size) { // a town with no shop has no jobs: turn the ground floor of a street building near the middle into one
     const v = placed.filter(landRoadNext).sort((a, b) => radius(a) - radius(b))[0];
     if (v !== undefined) { const f = occ.floors(v); while (occ.removeTop(v)); for (let i = 0; i < f; i++) occ.addHouse(v, i === 0); }
@@ -206,12 +227,12 @@ export function generateTown(grid: Grid, occ: Occupancy, nbrs: number[][], seed:
   // 4. Top-up: add houses beside the streets (and road spurs to the emptiest corners) until coverage reaches the target band; then trim if it overshot.
   const N = landCount(grid);
   const cover = () => coverage(grid, occ, nbrs, seed);
-  for (let it = 0; it < 40 && cover() < COVER_MIN; it++) {
+  for (let it = 0; it < 40 && !steads && cover() < COVER_MIN; it++) {
     const need = Math.max(3, Math.ceil((COVER_AIM - cover()) * N * 0.4));
     const spots = order.filter(fits).sort((a, b) => Number(landRoadNext(b)) - Number(landRoadNext(a)));
-    for (const v of spots.slice(0, need)) build(v);
+    if (plots) { let n = 0; for (const v of spots) { if (n >= need) break; if (fits(v)) { build(v); n++; } } } else for (const v of spots.slice(0, need)) build(v);
     // Where the level rules keep houses out (a house on another level shares the quad: R3), a street fills the gap: spurs off the network, thin, along the contours.
-    const spurs = spots.length >= need ? [] : order.filter((v) => !fits(v) && free(v) && !water.has(v) && !reserved.has(v) && occ.canAdd(v, 'road') && nbrs[v]!.some(occ.isLandRoad.bind(occ)) && nbrs[v]!.filter(isRoad).length <= 1 && nbrs[v]!.every((n) => occ.floors(n) === 0 || lvl(n) >= lvl(v)));
+    const spurs = plots || spots.length >= need ? [] : order.filter((v) => !fits0(v) && free(v) && !water.has(v) && !reserved.has(v) && occ.canAdd(v, 'road') && nbrs[v]!.some(occ.isLandRoad.bind(occ)) && nbrs[v]!.filter(isRoad).length <= 1 && nbrs[v]!.every((n) => occ.floors(n) === 0 || lvl(n) >= lvl(v)));
     for (const v of spurs.slice(0, need - spots.length)) if (nbrs[v]!.filter(isRoad).length <= 1) occ.addRoad(v); // (a street never lies above a house: no door could face it)
     if (!spots.length && !spurs.length) { // out of room: give back just enough groves for this round
       if (!groves.length) break;

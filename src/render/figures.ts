@@ -33,13 +33,14 @@ export function createPeds(scene: Scene, camera: PerspectiveCamera) {
   const N = MAX_VISIBLE_WALKERS, kinds: PersonKind[] = ['adult', 'kid', 'dress'], o = new Object3D(), everyday = theme().props.coats.map((c) => new Color().setRGB(c[0], c[1], c[2]));
   let coats = everyday;
   const mat = new MeshLambertMaterial({ vertexColors: true });
+  const soft = !!theme().residents.softSwing; // (a skirt or tunic hem that crosses the middle shears smoothly instead of tearing: the Bay keeps its legs-only swing exactly)
   mat.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec3 aTint;\nattribute float aPhase;')
       .replace('#include <color_vertex>', `#include <color_vertex>\n${SWAP}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
 float sw = sin(aPhase);
-if (transformed.y < 0.13) { float a = sw * 0.55 * sign(transformed.x); float yy = transformed.y - 0.13; transformed.y = 0.13 + yy * cos(a); transformed.z += yy * sin(a); }
+if (transformed.y < 0.13) { float a = sw * 0.55 * ${soft ? 'clamp(transformed.x / 0.014, -1.0, 1.0)' : 'sign(transformed.x)'}; float yy = transformed.y - 0.13; transformed.y = 0.13 + yy * cos(a); transformed.z += yy * sin(a); }
 transformed.y += abs(sw) * 0.012;`);
   };
   withPools(mat);

@@ -23,7 +23,7 @@ const init = () => {
   window.__step = (n) => { for (let i = 0; i < n; i++) { window.__now += 1000 / 60; for (const fn of window.__queue.splice(0)) fn(window.__now); } };
 };
 
-const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-precise-memory-info'] });
+const browser = await chromium.launch({ ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' }), args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-precise-memory-info'] });
 const open = async (url) => {
   const page = await browser.newPage({ viewport: { width: 1400, height: 880 }, deviceScaleFactor: 1 });
   const errors = [];
@@ -53,7 +53,8 @@ if (what === 'load') {
 
 const server = await createServer({ root, server: { port: PORT, watch: null, hmr: false }, logLevel: 'silent' });
 await server.listen();
-const { page, errors } = await open(`http://localhost:${PORT}/`);
+// WORLD=<id> measures another world (R10): ?world=<id>&worlds=all
+const { page, errors } = await open(`http://localhost:${PORT}/${process.env.WORLD ? `?world=${process.env.WORLD}&worlds=all` : ''}`);
 await page.waitForFunction(() => window.porchlight);
 const cdp = await page.context().newCDPSession(page);
 const wait = (ms) => page.waitForTimeout(ms);

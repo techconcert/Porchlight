@@ -1,0 +1,28 @@
+/**
+ * Optional looks a world can ask of the cottage kit (R10 Frostfjord). The Bay asks for none, so every default here is today's geometry, byte for byte.
+ * A world wraps `kit.building` in `withExtras` (the build is synchronous, so a module-level slot is safe); walls, roofs and chimneys read `extras()`.
+ */
+export interface Extras {
+  /** Walls clad in horizontal lap boards (soft ridges) instead of pillowed plaster; no knee braces. */
+  clad?: boolean;
+  /** Roof covering per shingle style of the corner: `sod` (lumpy turf), `plank` (standing seams), or `null` for the Bay's tiles. */
+  cover?: (style: number) => 'sod' | 'plank' | null;
+  /** A thick soft snow cap (slot SNOWCAP) over every roof, overhanging the eaves; the season shader hides it when there is no snow. */
+  snow?: boolean;
+  /** A hoist beam with a pulley at the apex of every gable end (wharf houses). */
+  hoist?: boolean;
+  /** Viking Age look (Frostfjord): vertical stave walls bowed outward, slanting buttress posts, tiny shuttered openings under the eave, a carved door frame, torch not lantern, no shop awnings or flower boxes, tier skirt roofs on stacked floors, smoke holes not chimneys, crossed bargeboards ending in dragon heads. */
+  viking?: boolean;
+  /** Medieval peasant and castle look (Hearthmoor): gable ends carry a dark vent slit, never a glazed window; keep tops are pitched slate roofs under the parapet. */
+  rustic?: boolean;
+  /** Stout chimneys; with `render` some are white-rendered instead of stone. */
+  stout?: { render: boolean };
+}
+const NONE: Extras = {};
+let cur: Extras = NONE;
+export const extras = (): Extras => cur;
+export function withExtras<T>(e: Extras, f: () => T): T {
+  const prev = cur;
+  cur = e;
+  try { return f(); } finally { cur = prev; }
+}

@@ -55,6 +55,8 @@ export class Town {
   tradeSeed = 0;
   private trades = new Map<number, number>();
   private colourSig = new Int32Array(0);
+  /** Per vertex: 0 plain, 1 stone tower, 2 castle keep (a theme with `build.tall`; see `refreshTall`). */
+  private tallAt = new Uint8Array(0);
   private readonly vertexNeighbors: number[][];
   /** Neighbours of each vertex in angular order (used to pick a gable axis). */
   private readonly ring: number[][];
@@ -68,6 +70,10 @@ export class Town {
   /** Shop flag and unit id per cell (level * V + vertex), to know which cells to rebuild when an edit changes them. */
   private shopCell = new Uint8Array(0);
   private unit: Int32Array = new Int32Array(0);
+  /** The roof vents of the town (a chimney, or a smoke louvre in a world with `look.rustic`), for smoke: quad, vertex, mode (0 slope, 1 party wall, 2 shoulder) and the roof level; a cone finial is not a vent. Identity of `chimneyMap` changes when they do. */
+  get chimneyMap(): ReadonlyMap<number, number> { return this.chimneys; }
+  get slotCount(): number { return this.slots; }
+
   /** Cell (quad * slots + slot) -> vertex carrying the building's one chimney / edge (owner * V + other) holding its one door. */
   private chimneys = new Map<number, number>();
   /** Cell (quad * slots + slot) -> vertex whose apex carries the building's cupola (archetype D). */
@@ -157,9 +163,10 @@ export class Town {
       this.chunkOf[q] = this.chunks.indexOf(c);
     }
     this.colourSig = new Int32Array(grid.vertexCount);
+    this.tallAt = new Uint8Array(grid.vertexCount);
     this.vertexNeighbors = vertexNeighbors(grid);
     this.ring = angularRing(grid.positions, this.vertexNeighbors);
-    this.roofs_ = makeRoofs(this.ring, (v) => occ.floors(v), undefined, (v) => occ.hasRoad(v));
+    this.roofs_ = makeRoofs(this.ring, (v) => occ.floors(v), undefined, (v) => occ.hasRoad(v), theme().build.tall?.coneFloors ?? theme().build.tall?.towerFloors, theme().build.terraces === false);
     this.shopCell = new Uint8Array(grid.vertexCount * occ.maxFloors);
     this.unit = new Int32Array(grid.vertexCount * occ.maxFloors).fill(-1);
     this.comp = new Int32Array(grid.vertexCount).fill(-1);
@@ -175,8 +182,31 @@ export class Town {
     this.ctx = {
       grid, occ, slots: this.slots, vertexNeighbors: this.vertexNeighbors, roofs: this.roofs_, shingleAt: (v) => this.shingleAt(v),
       get garages() { return t.garages; }, get doors() { return t.doors; }, get chimneys() { return t.chimneys; }, get cupolas() { return t.cupolas; }, get shopCell() { return t.shopCell; },
-      get comp() { return t.comp; }, get headAt() { return t.headAt; }, get quayOf() { return t.quayOf; },
+      get tallAt() { return t.tallAt; }, get comp() { return t.comp; }, get headAt() { return t.headAt; }, get quayOf() { return t.quayOf; },
     };
+  }
+
+  /**
+   * Stone towers and castle keeps (`theme().build.tall`, Hearthmoor): a vertex of `towerFloors` or more storeys is a tower; a connected cluster of `keepCells` or more vertices of `keepFloors` or more storeys
+   * is a keep. The cells of a vertex whose class changed are rebuilt.
+   */
+  private refreshTall(blocks: Map<number, number[]>): void {
+    const tl = theme().build.tall;
+    if (!tl) return;
+    const { grid, occ } = this, next = new Uint8Array(grid.vertexCount);
+    for (const vs of blocks.values()) {
+      const tall = new Set(vs.filter((v) => occ.floors(v) >= tl.keepFloors)), seen = new Set<number>();
+      for (const v0 of tall) {
+        if (seen.has(v0)) continue;
+        const cluster = [v0];
+        seen.add(v0);
+        for (let i = 0; i < cluster.length; i++) for (const n of this.vertexNeighbors[cluster[i]!]!) if (tall.has(n) && !seen.has(n)) { seen.add(n); cluster.push(n); }
+        if (cluster.length >= tl.keepCells) for (const v of cluster) next[v] = 2;
+      }
+      for (const v of vs) if (next[v] === 0 && occ.floors(v) >= tl.towerFloors) next[v] = 1;
+    }
+    for (let v = 0; v < next.length; v++) if (next[v] !== this.tallAt[v]) for (const q of grid.vertexQuads[v]!) this.markDirty(q);
+    this.tallAt = next;
   }
 
   /** Roof plan (kinds, terraces) for tests and the browser scripts. */
@@ -288,6 +318,7 @@ export class Town {
       near.set(anchor, [...around]);
     }
     this.colours = assignColours(infos, (a) => near.get(a) ?? []);
+    this.refreshTall(blocks);
     for (let v = 0; v < V; v++) {
       const c = comp[v]! >= 0 ? this.colours.get(comp[v]!) : undefined, sig = c ? (c.wall + 1) | ((c.upper + 1) << 4) | (c.roof << 8) | (1 << 16) | (this.stoneFamilyOf(comp[v]!) << 17) : 0;
       if (sig !== this.colourSig[v]) { this.colourSig[v] = sig; for (const q of grid.vertexQuads[v]!) this.markDirty(q); }
@@ -380,7 +411,9 @@ export class Town {
   /** Shingle style of the building holding vertex v: by the district of its anchor (lowest vertex id), so a street reads coherently. */
   shingleAt(v: number): number {
     const c = this.comp[v]!;
-    return c < 0 ? 0 : shingleOfDistrict(districtOf(this.grid.positions[c * 2]!, this.grid.positions[c * 2 + 1]!));
+    if (c < 0) return 0;
+    const d = districtOf(this.grid.positions[c * 2]!, this.grid.positions[c * 2 + 1]!), rs = theme().build.roofStyle; // (a world may tie the roof style to the roof colour)
+    return rs ? rs(this.colours.get(c)?.roof ?? 0, d) : shingleOfDistrict(d);
   }
 
   /** Stone family of the building holding vertex v (one family per building, from its anchor): an index into the palette's `baked.stone`. */
@@ -403,7 +436,8 @@ export class Town {
   }
 
   private roofRgb(v: number): [number, number, number] {
-    return baked().roof[this.colours.get(this.comp[v]!)?.roof ?? 0]!;
+    const tl = theme().build.tall;
+    return baked().roof[tl && this.tallAt[v] ? tl.roof : this.colours.get(this.comp[v]!)?.roof ?? 0]!;
   }
 
   /**

@@ -1,21 +1,24 @@
 # Porchlight
 
-A small, cozy web town-builder, played in worlds. Porchlight Bay, a hilly island town, is playable today; eight more worlds are on the way. Click or tap to build, and corner-matching (Wave Function Collapse style) picks the pieces that connect. The town comes alive: homes and shops, cars and pedestrians with daily routines, boats, birds and sea life, with weather, seasons and its own soundscape. Built with TypeScript, Three.js and Vite. Desktop browser first, touch-friendly.
+A small, cozy web town-builder, played in worlds. Three worlds are playable today: Porchlight Bay (a hilly island town), Hearthmoor (a medieval village) and Frostfjord (a Viking fjord settlement); six more are on the way. Click or tap to build, and corner-matching (Wave Function Collapse style) picks the pieces that connect. The town comes alive: homes and shops, cars and pedestrians with daily routines, boats, birds and sea life, with weather, seasons and its own soundscape. Built with TypeScript, Three.js and Vite. Desktop browser first, touch-friendly.
 
 ![A town on a postcard, saved from photo mode](docs/qa/r6-79-postcard-soft.png)
 
 ## Worlds
 The game opens with a short intro splash (a porch lamp warming up), then a world picker with a card for each world: art, name, a one-line pitch and a ribbon saying whether it is playable or coming soon. Pick a card and press Play (or Continue when you have played before). On a coming soon card, About this world shows what to expect. On a phone the picker is one large card you swipe. The Worlds entry in the menu returns to the picker, and your town is saved first. Each world has its own autosave, memory book and beach finds.
 
-**Playable now: Porchlight Bay**, the island town described below.
+**Playable now** (all free, nothing is locked):
+- **Porchlight Bay**: the island town described below.
+- **Hearthmoor**: a medieval village. One-storey wattle-and-daub cottages under thick thatch stand in their own yards along packed-earth lanes with cart ruts; windows are shuttered openings (no glass) and smoke drifts from ridge louvres instead of chimneys. Anything taller than one storey is stone: tower houses, and castle keeps with turrets and banners where tall cells cluster. Waterwheel mills turn on the rivers, junctions get cobbled squares, and torches and braziers light the night. Horse carts, hay wagons and riders on the lanes; clinker boats and a cog at sea, a barge ferry, a stone beacon tower, timber quays with jib cranes. Residents draw water, bake bread, herd geese, chop wood, hoe the strip fields and ring the curfew bell. Tools: Cottage, Workshop, Lane, Quay, Mill race, Oak.
+- **Frostfjord**: a Viking fjord settlement. Long, low stave longhouses with bowed plank walls, big turf, shingle or thatch roofs under thick snow, crossed bargeboards with carved dragon heads and glowing smoke holes; taller buildings are tiered stave halls. Farmsteads sit in open yards with woodpiles and fish-drying racks, lanes are trodden snow with plank boardwalks. The shallow sea freezes into ice with fishing huts and melts in the short midnight-sun summer, rivers get ice rims, and the aurora lights clear nights. Dog sleds and reindeer sledges; longships with striped sails, a knarr ferry and a beacon fire on a stone cairn. Residents ice-fish, hang fish to dry, shovel snow, stack firewood, take a sauna and tend reindeer. Tools: House, Shop, Lane, Boathouse, Stream, Fir.
+
+Each world has its own palette, buildings, vehicles, residents' tasks, sounds (geese, roosters, church bell and blacksmith in Hearthmoor; ravens, sled bells and cracking ice in Frostfjord), weather and season names, and island names.
 
 **Coming soon** (working names):
 - **Red Dust Outpost**: a research outpost on a red planet, with domes, habitats and six-wheeled rovers under a ringed planet.
 - **Kelp Hollow**: a town under the sea, with shell and coral homes joined by glass tubes and jellyfish lamps.
 - **Lantern Valley**: a valley village blending Chinese and Japanese motifs, with curved roofs, stone lanes and floating lanterns.
-- **Hearthmoor**: a medieval market town of half-timbered houses and thatch, with a castle on the hill.
 - **Palm Oasis**: a desert town of rounded adobe around canals and date palms, with a busy souk.
-- **Frostfjord**: a snowy fjord village of tall timber houses and boathouses, under northern lights.
 - **Cloudrest**: sky islands above a sea of clouds, with canvas houses, airships and rope bridges.
 - **Wildwood**: a forest where animals build the town, with dens and burrows instead of houses and roads.
 
@@ -89,7 +92,7 @@ src/
   world.ts    one world per map: grid, occupancy, renderer, graphs, cars, walkers
   main.ts     wiring: scene, tools, input, animation loop
   beach.ts    wires up the beach finds
-  theme/      the world registry and one folder per world (bay/): palette, building kit, props, vehicles, residents, sound, tools and text
+  theme/      the world registry and one folder per world (bay/, hearthmoor/, frostfjord/): palette, building kit, props, vehicles, residents, sound, tools and text
   audio/      ambient soundscape and chimes (WebAudio, synthesized) and the background music player (track in public/audio/)
   grid/ modules/ render/ town/ input/ ui/ sim/   (ui/ holds the splash and world picker)
 e2e/          browser screenshot scripts and the visual audit harness

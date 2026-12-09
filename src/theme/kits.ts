@@ -2,6 +2,7 @@
 // the render, sim and audio code that should read them moves over in phase B (the TODO(R9-TS-xx) markers name the issue). Until then the engine still reads the older fields they mirror.
 import type { PersonKind, Tool, SkyKey } from './types';
 import type { Builder, RGB } from './geo';
+import type { BufferGeometry } from 'three';
 import type { Mood } from '../town/life';
 
 /**
@@ -14,6 +15,8 @@ import type { Mood } from '../town/life';
 export interface SkyKit {
   kind: 'dome' | 'space' | 'waterSurface';
   keys: readonly SkyKey[];
+  /** Soft aurora curtains in the night sky of the dome (Frostfjord). Absent: none are built. */
+  aurora?: boolean;
 }
 
 /**
@@ -33,6 +36,8 @@ export interface SurroundKit {
   shore: { sand: number; wet: number; bed: number };
   /** Colour of the flat ground of a `plain` surround (hex); ignored by the other kinds. */
   plain?: number;
+  /** The shallows freeze over with the season's snow (render/sea.ts `setIce`, Frostfjord). Absent: open water all year. */
+  ice?: boolean;
 }
 
 /**
@@ -52,6 +57,23 @@ export interface OpenSeaKit {
   wildlife: boolean;
   /** Is there a ferry to the islets (needs islets)? */
   ferry: boolean;
+  /** Optional builders (R10 sea): absent means the Bay's lighthouse, boats and cottage. Local frames and units as render/opensea.ts documents them. */
+  beacon?: BeaconKit;
+  /** One boat of the plan (kind 0 mid-size, 1 sailing, 2 rowing; colours from the palette), +x bow, waterline y = 0, merged, vertex colours. */
+  boat?(b: SeaBoat): BufferGeometry;
+  /** One islet cottage standing at (x, y, z), long walls along z, w x d footprint and h walls; `glass` takes the lit windows. */
+  cottage?(parts: BufferGeometry[], glass: BufferGeometry[], x: number, y: number, z: number, yaw: number, w: number, d: number, h: number, wall: number, roof: number): void;
+  /** Colour (0..1 rgb) of the shallows' halo round an islet (the Bay's is tropical turquoise). */
+  halo?: [number, number, number];
+  /** Leaf colours (hex) of the trees and bushes on the islets. */
+  leaves?: number[];
+}
+export interface SeaBoat { kind: 0 | 1 | 2; hull: number; trim: number; coat: number }
+/** A beacon in place of the lighthouse: built on the plan's rock islet; `lampY` is the flame's height above the foot. A `fire` replaces the glass lantern and the sweeping beam by a flickering flame and a warm glow. */
+export interface BeaconKit {
+  lampY: number;
+  build(parts: BufferGeometry[], glass: BufferGeometry[], x: number, y: number, z: number): void;
+  fire?: { size: number };
 }
 
 /**
@@ -111,6 +133,8 @@ export interface ResidentsKit {
   /** Words for where a resident sleeps and where they work (the follow card: "Lives in a 2-storey house"). */
   words: { home: string; work: string };
   day: DayShape;
+  /** Walking sway of the lower body shears smoothly across the middle (long tunics and skirts) instead of splitting at x = 0 (default false: the Bay's legs). */
+  softSwing?: boolean;
 }
 
 /**
@@ -186,4 +210,43 @@ export interface BuildRules {
   shingle: { weights: readonly number[]; cols: readonly number[] };
   /** Chance that a gable end, and a building with only hips, carries a chimney. */
   chimney: { gable: number; hip: number };
+  /**
+   * Stone towers and keeps (Hearthmoor; absent in the Bay): a vertex of `towerFloors` or more storeys is a stone tower (a lone one gets the cone roof every time), and a connected cluster of at least
+   * `keepCells` vertices of `keepFloors` or more storeys is a castle keep. The engine finds them (render/town.ts) and passes the corner masks to the kit as `BuildingOpts.tall`.
+   */
+  tall?: { /** Storeys from which a lone vertex gets the cone roof (default `towerFloors`). */ coneFloors?: number; towerFloors: number; keepFloors: number; keepCells: number; /** Index into `palette.roofColours` of the roof of towers and keeps (slate). */ roof: number };
+  /** Roof style (shingle style 0..3 of the kit) from the roof colour family of the building (an index into `palette.roofColours`) and its district's default; absent: the district's. */
+  roofStyle?: (roofIndex: number, district: number) => number;
+  /** Does a lone tall vertex ever get a spire (a tower cone)? Default (absent) true; a world without towers sets false and such a vertex gets a plain or gabled roof. */
+  spires?: boolean;
+  /** Storeys of a generated building from its noise (0..1), radius (0 centre .. 1 edge) and position; absent: the Bay's mix of 1 to 4. Players stack as they like (Hearthmoor: mostly one storey, a few clustered keeps). */
+  floorsAt?: (noise: number, radius: number, x: number, y: number) => number;
+  /** Generated houses stand on their own plots (Hearthmoor): a house is at most `max` cells (one more with chance `rare`) and a free cell lies between houses; tall keep cells are exempt. Absent: the Bay's blocks. */
+  plots?: { max: number; rare: number };
+  /** Farmsteads (Frostfjord; absent in the Bay): the generator builds each plot as a row of `minRow` to `maxRow` one-storey cells along a street (or one hall if `floorsAt` gives 2 or more storeys) and keeps the ring around it free as yard; no coverage top-up. */
+  steads?: { minRow: number; maxRow: number };
+  /** Flat terrace decks (Bay: true). A world with `false` (Hearthmoor, Frostfjord) roofs every lower part beside a taller wall with a low pitched lean-to, and has no courtyard or bell hubs. */
+  terraces?: boolean;
+  /** The engine tells the kit which wall corners carry another floor above (`BuildingOpts.upper`), so it can roof each tier. */
+  tiers?: boolean;
+  /** Unpaved lanes (Hearthmoor): no painted crossings or bays (render/overlays.ts); the ground kit draws the rest. Absent: the Bay's asphalt. */
+  lane?: LaneRules;
+}
+
+/** How the Road tool looks in a world (absent: the Bay's asphalt with kerbs, centre dashes, zebra crossings and painted parking bays). */
+export interface LaneRules {
+  /** Kerbs, dashes, crossings and painted bays are not drawn; bays become hitching posts (`props.hitch`). */
+  unpaved: true;
+}
+
+/** Village dressing of a period world (Hearthmoor): the undershot waterwheel of a mill (rotating `wheel` and standing `frame` builders; local frame in theme/hearthmoor/village.ts) and the stone tones and radius of cobbled lane junctions. */
+export interface VillageKit {
+  wheel: (b: Builder, lod: number) => void;
+  frame: (b: Builder, lod: number) => void;
+  wheelR: number;
+  axleY: number;
+  cobble: RGB[];
+  cobbleRadius: number;
+  /** Smoke wisps from the roof vents (louvres): colour (warm grey) and base strength 0..1. Absent: none. */
+  smoke?: { color: number; base: number };
 }
