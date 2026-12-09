@@ -19,6 +19,10 @@ export const wallFamilies: readonly WallFamily[] = [
   { name: 'Ochre daub', tones: [0xd9b26a, 0xcfa55a, 0xe4c080], weight: 12 },
   { name: 'Pink daub', tones: [0xe6c3b0, 0xddb6a2, 0xeed0c0], weight: 9 },
   { name: 'Sage daub', tones: [0xc6cfa2, 0xb9c492, 0xd2dab0], weight: 5, cool: true },
+  { name: 'Buff clay', tones: [0xd8c298, 0xcdb68a, 0xe2cfa8], weight: 8 },
+  { name: 'Earth daub', tones: [0xb89c74, 0xab8e66, 0xc4a97f], weight: 6 },
+  { name: 'Rust ochre', tones: [0xc99468, 0xbd8760, 0xd6a47a], weight: 4 },
+  { name: 'Grey lime', tones: [0xcfcab8, 0xc2bdaa, 0xdbd6c5], weight: 4 },
   { name: 'Stone grey', tones: [0xa9a294, 0x9c9486, 0xb6afa2], weight: 5, cool: true, pale: true },
 ];
 export const roofColours: readonly RoofColour[] = [
