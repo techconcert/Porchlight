@@ -13,14 +13,14 @@ describe('registry', () => {
     expect(world('bay').music?.title).toBe('Noon By The Bay');
     expect(WORLDS.filter((w) => w.music)).toHaveLength(1);
   });
-  it('the picker lists every world but the developer ones (proof, and Hearthmoor and Frostfjord until their release)', () => {
+  it('the picker lists every world but the developer ones (proof)', () => {
     expect(PICKER_WORLDS).toHaveLength(WORLDS.length - WORLDS.filter((w) => w.dev).length);
     expect(PICKER_WORLDS.some((w) => w.dev)).toBe(false);
     expect(PICKER_WORLDS.map((w) => w.id)).not.toContain('proof');
   });
   it('only the built worlds have a loader, and each loads a theme with its id', async () => {
     expect(WORLDS.filter((w) => w.load).map((w) => w.id)).toEqual(['bay', 'hearthmoor', 'frostfjord', 'proof']);
-    expect(WORLDS.filter((w) => w.dev).map((w) => w.id)).toEqual(['hearthmoor', 'frostfjord', 'proof']);
+    expect(WORLDS.filter((w) => w.dev).map((w) => w.id)).toEqual(['proof']);
     expect((await world('hearthmoor').load!()).id).toBe('hearthmoor');
     expect((await world('bay').load!()).id).toBe('bay');
     expect((await world('frostfjord').load!()).id).toBe('frostfjord');
@@ -37,14 +37,14 @@ describe('worldAccess', () => {
     { ...world('bay'), id: 'kelp', locked: true },
     { ...world('reddust') },
   ];
-  it('is playable for the Bay and coming soon for the others', () => {
+  it('is playable for the built worlds (Bay, Hearthmoor, Frostfjord) and coming soon for the others', () => {
     expect(worldAccess('bay')).toBe('playable');
-    for (const w of WORLDS.slice(1)) expect(worldAccess(w.id)).toBe('comingSoon');
+    for (const w of WORLDS.slice(1)) expect(worldAccess(w.id)).toBe(w.load && !w.dev ? 'playable' : 'comingSoon');
     expect(worldAccess('proof')).toBe('comingSoon'); // (a developer world needs ?worlds=all)
-    expect(worldAccess('hearthmoor')).toBe('comingSoon');
+    expect(worldAccess('hearthmoor')).toBe('playable');
     expect(worldAccess('hearthmoor', { all: true })).toBe('playable');
     expect(worldAccess('proof', { all: true })).toBe('playable');
-    expect(worldAccess('frostfjord')).toBe('comingSoon'); // (dev until its release)
+    expect(worldAccess('frostfjord')).toBe('playable'); // (released in Release 10)
     expect(worldAccess('frostfjord', { all: true })).toBe('playable');
     expect(worldAccess('unknown')).toBe('comingSoon');
   });
@@ -69,7 +69,8 @@ describe('boot choice', () => {
     expect(chooseWorld('kelp')).toBe('bay');
     expect(chooseWorld('nonsense')).toBe('bay');
     expect(chooseWorld('proof')).toBe('bay');
-    expect(chooseWorld('hearthmoor')).toBe('bay');
+    expect(chooseWorld('hearthmoor')).toBe('hearthmoor');
+    expect(chooseWorld('frostfjord')).toBe('frostfjord');
     expect(chooseWorld(null)).toBe('bay');
   });
 });
