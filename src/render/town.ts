@@ -553,7 +553,7 @@ export class Town {
    */
   private buildContact(): void {
     this.contactDirty = false;
-    const { grid, occ } = this, P = grid.positions, pos: number[] = [], col: number[] = [], F = 0.5, A = 0.55, ink = new Color(0x1c3a14).toArray();
+    const { grid, occ } = this, P = grid.positions, pos: number[] = [], col: number[] = [], F = 0.5, A = 0.55, ink = new Color(theme().palette.contactInk ?? 0x1c3a14).toArray();
     for (let v = 0; v < grid.vertexCount; v++) {
       if (occ.floors(v) === 0) continue;
       const vx = P[v * 2]!, vz = -P[v * 2 + 1]!;
