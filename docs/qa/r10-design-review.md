@@ -64,7 +64,7 @@ Reading order of the verdict: both worlds still read as "Porchlight Bay with a n
 | World | P0 | P1 | P2 | Total |
 |---|---|---|---|---|
 | Hearthmoor | 3 | 12 | 7 | 22 |
-| Frostfjord | 4 | 10 | 7 | 21 |
+| Frostfjord | 4 | 11 | 6 | 21 |
 
 ## Top 10 fixes (highest quality gain per effort)
 
