@@ -11,6 +11,8 @@ export interface Extras {
   snow?: boolean;
   /** A hoist beam with a pulley at the apex of every gable end (wharf houses). */
   hoist?: boolean;
+  /** Viking Age look (Frostfjord): vertical stave walls bowed outward, slanting buttress posts, tiny shuttered openings under the eave, a carved door frame, torch not lantern, no shop awnings or flower boxes, tier skirt roofs on stacked floors, smoke holes not chimneys, crossed bargeboards ending in dragon heads. */
+  viking?: boolean;
   /** Stout chimneys; with `render` some are white-rendered instead of stone. */
   stout?: { render: boolean };
 }

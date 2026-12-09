@@ -1,5 +1,6 @@
-// Frostfjord buildings (R10 #160): the Bay's cottage kit with its options turned on, not a fork. Walls are lap boards (white corner boards and frames come from the timber slot), roofs are
-// steeper, covered in sod, planks or shakes and carry a thick snow cap, chimneys are stout, there are no spires (`build.spires` false: a tall house is a steep gabled wharf house) and a gable end without a window may carry a hoist beam.
+// Frostfjord buildings (R10 #160, reworked as a Viking Age settlement): the Bay's cottage kit with the `viking` option on, not a fork. Walls are vertical staves bowed out like a hull on a stone footing with slanting
+// buttress posts, tiny shuttered openings under the eaves, a carved door and a torch (no glass, trims, chimneys or terraces); roofs are huge and steep, covered in turf, wooden shingles or thatch under a thick snow cap,
+// with a smoke hole on the ridge and crossed bargeboards ending in dragon heads at the gables. A floor with another above it is roofed in a shingled tier skirt (stave halls), so a stack reads as stacked roof tiers.
 import type { States } from '../../../modules/select';
 import type { BuildingOpts } from '../../../modules/layout';
 import type { Template } from '../../../modules/kit';
@@ -12,16 +13,14 @@ export const PITCH = 1.55;
 const RISE_MAX = 1.35;
 
 const extras: Extras = {
-  clad: true,
-  // shingle style of the district: 0 sod, 1 planks, 2 the Bay's rough shakes
+  viking: true,
+  // roof style (BuildRules.roofStyle ties it to the roof colour): 0 turf, 1 wooden shingles, 3 thatch (no cover)
   cover: (style) => (style === 0 ? 'sod' : style === 1 ? 'plank' : null),
   snow: true,
-  hoist: true,
-  stout: { render: true },
 };
 
 export function frostBuilding(c: States, variant: number, o: BuildingOpts = {}): Template {
   const rise = (o.rise ?? [1, 1, 1, 1]).map((r) => Math.min(r, RISE_MAX) * PITCH);
-  const plain: BuildingOpts = { ...o, rise, tower: 0, finial: -1, bands: 0, towerWalls: 0, bell: 0, cupola: -1 };
+  const plain: BuildingOpts = { ...o, rise, tower: 0, finial: -1, bands: 0, towerWalls: 0, bell: 0, cupola: -1, dormerP: 0, gw: 0, porch: false };
   return withExtras(extras, () => buildingTemplate(c, variant, plain));
 }

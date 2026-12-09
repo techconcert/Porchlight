@@ -120,6 +120,8 @@ export interface BuildingOpts {
   prof?: number; bell?: number; half?: number; wide?: number; cupola?: number; dormerP?: number; porch?: boolean;
   /** Hillside ground floor (v4 #56): foundation depth below the floor line (metres), and per arm the lowest start of an opening above the floor line (metres, 0 = the usual). */
   found?: number; lifts?: readonly number[];
+  /** Bit k: canonical corner k stands on a floor with more floors above it (only a theme with `build.tiers` asks; the kit may roof each tier). */
+  upper?: number;
   /** A world's own look of a building (Hearthmoor; the Bay passes none): see `BuildLook`. */
   look?: BuildLook;
   /** Corner masks the world's kit derives its look from (see `BuildRules.tall`): bit k set when corner k belongs to a stone tower (`tower`) or a castle keep (`keep`). Both 0 in the Bay. */

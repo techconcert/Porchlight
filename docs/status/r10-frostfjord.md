@@ -28,3 +28,15 @@ Done:
 - e2e/r10-frostfjord.mjs: `--p2` shoots buildings (street, mid, close; winter, lowsun, Midnight sun, Thaw) to p2-*.png; every shot flushes the distance tiers first (without it close-ups show the far copy); residents-close framing tightened.
 
 Known gaps: far copy (tier 2) has no snow cap geometry, only the shader snow; sod has no grass tufts; wall boards read subtly at mid range; hoist only on windowless gables (about half); Hearthmoor may also want SLOT id 51 (check on merge).
+
+## Phase 3: Viking Age rework (user rejected the Bay-style look), 2026-12-09
+
+User: "more viking feel; pull better references; the technology and construction techniques from Porchlight Bay shouldn't exist". References and engine mapping: docs/specs/r10-references.md.
+
+Done:
+- Kit option `Extras.viking` (src/theme/bay/kit/extras.ts), default off (Bay unchanged). walls.ts: vertical stave walls (round planks between grooves), walls bowed out (0.036 m), slanting buttress posts on the ground floor, one tiny shuttered opening high under the eave (and many walls with none), red-ochre carved door frame (awning slot), torch instead of lantern, no shop windows/awnings/flower boxes/knee braces, tier skirt roof (shingled pent roof) at the head of any wall that carries a floor above (stave hall look for stacked floors). roof.ts: gable end has no window/collar/strut, crossed rake boards run past the ridge and end in red-ochre dragon heads. build.ts: smoke hole (wood-lined rim, glowing mouth) on the ridge in place of every chimney.
+- Shared engine hooks (all gated, Bay output unchanged): `BuildRules.terraces?: false` (src/town/roofs.ts: no decks, lower roofs against a taller wall become lean-tos), `BuildRules.tiers?: true` + `BuildingOpts.upper` (src/render/town/specs.ts computes the mask only when the theme asks, added to the cache key only when set).
+- Frostfjord: palette without falu red (tarred, silver-grey, dark oak, weathered timber, peat; green and dark turf, silver and tarred shingle, golden thatch roofs; boardwalk-brown walks with dark log edge; ruts as lane lines; door, trims, timber dark; coats in natural dyes), `roofStyle` ties covering to roof colour (turf, wooden shingles, thatch), kit wrapper without dormers/gable windows/porches, torch as street lamp, farmstead decor (log bench, woodpile, fish rack, barrel, stool, rune stone, shield rack), no window boxes.
+- e2e/r10-frostfjord.mjs `--p3` writes p3-*.png (the season helper now forces the snow ease, the harness clock is frozen).
+
+Known gaps: longships, beacon fire and small longhouse islets (open sea still Bay boats, ferry, lighthouse); lane has no plank seams and the road paint (crossings, parking brackets) is only recoloured to ruts; turf walls and thick turf roof herringbone not modelled; no smoke wisp; stave halls are tiered skirts on the Bay's roofs (no carved finials); bunting and festival strings unchanged; sled colours; far copy (tier 2) has no tier-skirt detail beyond flat quads.

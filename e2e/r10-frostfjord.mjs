@@ -6,7 +6,7 @@ import { mkdirSync, statSync } from 'node:fs';
 import { launch } from './fixtures.mjs';
 const OUT = '/mnt/project-files/r10/frostfjord/';
 mkdirSync(OUT, { recursive: true });
-const P2 = process.argv.includes('--p2'), port = Number(process.argv.find((a) => /^\d+$/.test(a)) ?? 5182), base = `http://localhost:${port}/`;
+const P3 = process.argv.includes('--p3'), P2 = process.argv.includes('--p2') || P3, PFX = P3 ? 'p3' : 'p2', port = Number(process.argv.find((a) => /^\d+$/.test(a)) ?? 5182), base = `http://localhost:${port}/`;
 const f = await launch({ port, dsf: 1, frozen: true, query: '?world=frostfjord&worlds=all' });
 const { page, errors, wait, view, at } = f;
 const fails = [];
@@ -21,7 +21,7 @@ const built = await page.evaluate(() => { const { grid, occ } = window.porchligh
 console.log('built', built);
 check(built.houses > 10, 'generated island has buildings');
 if (P2) {
-  const season = async (id) => { await page.evaluate((id) => { window.porchlight.sky.picks.season = id; }, id); await wait(4500); };
+  const season = async (id) => { await page.evaluate((id) => { window.porchlight.sky.picks.season = id; }, id); await wait(1500); await page.evaluate(async (id) => { const m = await import('/src/render/season.ts'); for (let i = 0; i < 6; i++) m.updateSeason(id, 20); }, id); await wait(1000); };
   const homes = await page.evaluate(() => {
     const { grid, occ } = window.porchlight, out = [];
     for (let v = 0; v < grid.vertexCount; v++) { const f = occ.floors(v); if (f > 0) out.push({ v, f, x: grid.positions[v * 2], z: -grid.positions[v * 2 + 1], g: occ.groundY(v) }); }
@@ -36,21 +36,25 @@ if (P2) {
   await at(12);
   await season('winter');
   for (const [n, h] of picks) {
-    await view([h.x + 0.9, h.g + 0.45 + h.f * 0.2, h.z + 0.9], [h.x, h.g + 0.2 + h.f * 0.18, h.z]); await wait(1200); await shot(`p2-${n}-street`);
-    await view([h.x + 2.4, h.g + 1.2 + h.f * 0.25, h.z + 2.4], [h.x, h.g + 0.3 + h.f * 0.15, h.z]); await wait(1200); await shot(`p2-${n}-mid`);
+    await view([h.x + 1.7, h.g + 0.7 + h.f * 0.25, h.z + 1.7], [h.x, h.g + 0.25 + h.f * 0.2, h.z]); await wait(1200); await shot(`${PFX}-${n}-street`);
+    await view([h.x + 2.4, h.g + 1.2 + h.f * 0.25, h.z + 2.4], [h.x, h.g + 0.3 + h.f * 0.15, h.z]); await wait(1200); await shot(`${PFX}-${n}-mid`);
   }
-  await view([cx + 4.5, cg + 4, cz + 5.5], [cx, cg + 0.2, cz]); await wait(1500); await shot('p2-town-winter');
-  await view([0, 60, 52], [0, 0, 0]); await wait(1800); await shot('p2-island-winter');
+  await view([cx + 4.5, cg + 4, cz + 5.5], [cx, cg + 0.2, cz]); await wait(1500); await shot(`${PFX}-town-winter`);
+  await view([0, 60, 52], [0, 0, 0]); await wait(1800); await shot(`${PFX}-island-winter`);
   const t = picks[2][1];
-  await view([t.x + 1.6, t.g + 0.9, t.z + 1.6], [t.x, t.g + 0.5, t.z]); await wait(1200); await shot('p2-tall-winter-close');
-  await at(10.5); await view([cx + 4.5, cg + 4, cz + 5.5], [cx, cg + 0.2, cz]); await wait(1500); await shot('p2-town-winter-lowsun');
+  await view([t.x + 1.6, t.g + 0.9, t.z + 1.6], [t.x, t.g + 0.5, t.z]); await wait(1200); await shot(`${PFX}-tall-winter-close`);
+  await at(10.5); await view([cx + 4.5, cg + 4, cz + 5.5], [cx, cg + 0.2, cz]); await wait(1500); await shot(`${PFX}-town-winter-lowsun`);
   await at(12);
   await season('summer');
-  await view([cx + 4.5, cg + 4, cz + 5.5], [cx, cg + 0.2, cz]); await wait(1500); await shot('p2-town-midnightsun');
-  await view([t.x + 1.6, t.g + 0.9, t.z + 1.6], [t.x, t.g + 0.5, t.z]); await wait(1200); await shot('p2-tall-midnightsun-close');
-  await view([0, 60, 52], [0, 0, 0]); await wait(1800); await shot('p2-island-midnightsun');
+  await view([cx + 4.5, cg + 4, cz + 5.5], [cx, cg + 0.2, cz]); await wait(1500); await shot(`${PFX}-town-midnightsun`);
+  await view([t.x + 1.6, t.g + 0.9, t.z + 1.6], [t.x, t.g + 0.5, t.z]); await wait(1200); await shot(`${PFX}-tall-midnightsun-close`);
+  await view([0, 60, 52], [0, 0, 0]); await wait(1800); await shot(`${PFX}-island-midnightsun`);
   await season('spring');
-  await view([cx + 4.5, cg + 4, cz + 5.5], [cx, cg + 0.2, cz]); await wait(1500); await shot('p2-town-thaw');
+  await season('winter');
+  await at(22.5); await view([cx + 3.2, cg + 1.8, cz + 3.8], [cx, cg + 0.2, cz]); await wait(1500); await shot(`${PFX}-night-firelight`);
+  await view([t.x + 1.9, t.g + 1.1, t.z + 1.9], [t.x, t.g + 0.5, t.z]); await wait(1200); await shot(`${PFX}-night-hall`);
+  await at(12); await season('spring');
+  await view([cx + 4.5, cg + 4, cz + 5.5], [cx, cg + 0.2, cz]); await wait(1500); await shot(`${PFX}-town-thaw`);
   check(errors.length === 0, `no console errors${errors.length ? ': ' + errors.slice(0, 5).join(' | ') : ''}`);
   await f.close();
   process.exit(fails.length ? 1 : 0);
