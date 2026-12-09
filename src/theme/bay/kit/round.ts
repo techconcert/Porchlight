@@ -1,6 +1,6 @@
-import { QUAD } from '../config';
-import { P, type Tris } from './kit';
-import type { States } from './select';
+import { QUAD } from '../../../config';
+import { P, type Tris } from '../../../modules/kit';
+import type { States } from '../../../modules/select';
 
 /**
  * Rounded building outlines (issue #28). The plan of a building follows the grid: walls, plinth, eave and roof edge meet at the cell centre in a hard

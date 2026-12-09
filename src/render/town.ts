@@ -1,8 +1,8 @@
 import { BufferGeometry, Color, DataTexture, Float32BufferAttribute, Group, NearestFilter, RedFormat, Mesh, MeshBasicMaterial, MeshLambertMaterial, DoubleSide, Vector2, Vector4, type Scene } from 'three';
 import type { Grid } from '../grid/grid';
 import { SEA, type Occupancy } from '../grid/occupancy';
-import type { Template } from '../modules/build';
-import { mouthCorner } from '../modules/ground';
+import type { Template } from '../modules/kit';
+import { mouthCorner } from '../modules/layout';
 import { SLOT, stoneFamily } from '../modules/kit';
 import { pickGround } from '../modules/select';
 import { hash } from '../grid/rng';

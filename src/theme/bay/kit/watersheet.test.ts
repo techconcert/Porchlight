@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { waterLayer } from './ground';
-import { mid, P, SLOT, Tris } from './kit';
-import type { States } from './select';
+import { mid, P, SLOT, Tris } from '../../../modules/kit';
+import type { States } from '../../../modules/select';
 
 /**
  * #62 water sheet: no T-junctions. Where the ground is lifted (hills, slopes) the water follows it vertex by vertex, so an edge of one triangle with a vertex of another in its middle opens a crack

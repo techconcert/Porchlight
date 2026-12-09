@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { Scene } from 'three';
-import { createWorld } from '../world';
-import type { QGeo } from '../render/tiers';
-import { bendField } from '../render/bend';
+import { createWorld } from '../../../world';
+import type { QGeo } from '../../../render/tiers';
+import { bendField } from '../../../render/bend';
 import { roundQuadrant, roundUnit } from './round';
 
 type Fill = (grid: { vertexCount: number; terrain: Uint8Array }, occ: { addHouse(v: number): boolean; floors(v: number): number }, nbrs: (v: number) => number[]) => void;

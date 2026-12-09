@@ -1,8 +1,8 @@
-import { DOOR_H, DOOR_W, FLOOR_HEIGHT, GARAGE_H, GARAGE_W, QUAD, WINDOW_H, WINDOW_SILL, WINDOW_W } from '../config';
-import { C, Frame, Kit, mid, norm, P, rnd, SLOT, type NV, type V3 } from './kit';
+import { DOOR_H, DOOR_W, FLOOR_HEIGHT, GARAGE_H, GARAGE_W, QUAD, WINDOW_H, WINDOW_SILL, WINDOW_W } from '../../../config';
+import { C, Frame, Kit, mid, norm, P, rnd, SLOT, type NV, type V3 } from '../../../modules/kit';
 import { stoneDrum, stoneWall } from './stone';
 import { roll } from './roofparts';
-import { DECK_Z, STAIR_HW, STAIR_RUN } from './pier';
+import { DECK_Z, STAIR_HW, STAIR_RUN } from '../../../modules/layout';
 import { bar } from './stilts';
 
 /** What a wall carries: windows, the front door, or a garage door. `blind` walls (facing another building) get no opening at all. */

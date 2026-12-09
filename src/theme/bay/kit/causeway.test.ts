@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { Mesh, Scene } from 'three';
-import { createWorld } from '../world';
-import { DEEP, LAND, SHALLOW, type Grid } from '../grid/grid';
-import { CAUSEWAY, JOINT_BED, SEA, type Occupancy } from '../grid/occupancy';
-import { QUAD, ROAD_DEPTH, SEA_Y } from '../config';
-import { CAUSEWAY_FOOT, groundTemplate } from '../modules/build';
-import { SLOT } from '../modules/kit';
-import { astar } from './graph';
-import { generateTown } from './generate';
+import { createWorld } from '../../../world';
+import { DEEP, LAND, SHALLOW, type Grid } from '../../../grid/grid';
+import { CAUSEWAY, JOINT_BED, SEA, type Occupancy } from '../../../grid/occupancy';
+import { QUAD, ROAD_DEPTH, SEA_Y } from '../../../config';
+import { CAUSEWAY_FOOT, groundTemplate } from './build';
+import { SLOT } from '../../../modules/kit';
+import { astar } from '../../../town/graph';
+import { generateTown } from '../../../town/generate';
 
 const nbrsOf = (g: Grid, v: number) => { const o = new Set<number>(); for (const q of g.vertexQuads[v]!) for (let k = 0; k < 4; k++) if (g.quads[q * 4 + k] === v) { o.add(g.quads[q * 4 + (k + 1) % 4]!); o.add(g.quads[q * 4 + (k + 3) % 4]!); } return [...o]; };
 const all = (g: Grid) => Array.from({ length: g.vertexCount }, (_, v) => v);

@@ -1,7 +1,7 @@
 import type { Grid } from '../grid/grid';
 import type { Occupancy } from '../grid/occupancy';
 import { QUAD, SIDEWALK_M } from '../config';
-import { stairFrame, STAIR_HW, STAIR_RUN } from '../modules/pier';
+import { stairFrame, STAIR_HW, STAIR_RUN } from '../modules/layout';
 
 /** How far inside the deck the foot of a stair must lie (metres). */
 export const STAIR_MARGIN = 0.05;

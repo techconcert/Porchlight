@@ -1,16 +1,16 @@
 # World themes (R5 #65)
 
-A theme is one `Theme` object (`src/theme/types.ts`) chosen at boot. There is no plugin system, no runtime loading and no hot swap: call `setTheme(...)` in `src/main.ts` before anything reads `theme()`. The default theme (`src/theme/default/`) is today's cottage town.
+A theme is one `Theme` object (`src/theme/types.ts`) chosen at boot. There is no plugin system, no runtime loading and no hot swap: call `setTheme(...)` in `src/main.ts` before anything reads `theme()`. The Bay theme (`src/theme/bay/`) is today's cottage town.
 
 ## What a theme provides
 
 | Field | What | Default theme file |
 |---|---|---|
-| `palette` | Named colours (`sky`, `roof`, `road`, `coats`, ...), wall families and roof colours with weights, colour exclusions, district shares, sky keys by hour, ground and sea colours, sand and wet sand | `default/palette.ts` |
-| `palette.baked` | The colours baked into the town's vertices: one per fixed slot (`slots`), what a bank or meadow blends to as sand rises (`mixTo`), and the stone, wall and roof family tones | `default/palette.ts` |
-| `kit` | Geometry factories that return the engine's `Template`: `building`, `ground` (roads, sidewalks, bridges, banks, water), `pier`, `stilt` | `modules/build.ts`, `pier.ts`, `stilts.ts` (not yet moved under `theme/`) |
-| `props` | Trees (`treeSizes` is placement data: canopy radius and perch heights derive from it), people, cars, lamps, fences, benches, garden bits, ponds, fountains. Builders add triangles to a `Builder` (`src/theme/geo.ts`) at three levels of detail | `default/props.ts` |
-| `text` | Page title, toolbar label and icon per tool, Reset and Generate labels | `default/text.ts` |
+| `palette` | Named colours (`sky`, `roof`, `road`, `coats`, ...), wall families and roof colours with weights, colour exclusions, district shares, sky keys by hour, ground and sea colours, sand and wet sand | `bay/palette.ts` |
+| `palette.baked` | The colours baked into the town's vertices: one per fixed slot (`slots`), what a bank or meadow blends to as sand rises (`mixTo`), and the stone, wall and roof family tones | `bay/palette.ts` |
+| `kit` | Geometry factories that return the engine's `Template`: `building`, `ground` (roads, sidewalks, bridges, banks, water), `pier`, `stilt` | `bay/kit/build.ts`, `pier.ts`, `stilts.ts` |
+| `props` | Trees (`treeSizes` is placement data: canopy radius and perch heights derive from it), people, cars, lamps, fences, benches, garden bits, ponds, fountains. Builders add triangles to a `Builder` (`src/theme/geo.ts`) at three levels of detail | `bay/props.ts` |
+| `text` | Page title, toolbar label and icon per tool, Reset and Generate labels | `bay/text.ts` |
 
 Read the theme lazily: never at import time. Use `theme().palette...` inside functions, or `themed((t) => ...)` (`src/theme/index.ts`) for derived tables and colour objects, which are rebuilt if the theme changes.
 
@@ -23,7 +23,7 @@ Read the theme lazily: never at import time. Use `theme().palette...` inside fun
 
 ## Adding a theme
 
-1. Start with a recolour: copy `default/palette.ts`, change the colours, tables and `baked`; set it in `main.ts`. This works end to end today.
+1. Start with a recolour: copy `bay/palette.ts`, change the colours, tables and `baked`; set it in `main.ts`. This works end to end today.
 2. Swap props and words: provide a `PropKit` (keep `treeSizes` and the kinds) and a `ThemeText`.
 3. New buildings or ground (tents, trails, curved eaves): provide `kit` factories with the same signatures as `buildingTemplate`, `groundTemplate`, `pierTemplate`, `stiltTemplate`. They get the corner states and options; the engine does the rest. Expect real work per building family.
 4. Check: `npx tsc --noEmit`, `npx vitest run`, and `node e2e/r5-audit.mjs --only <subjects>` against `docs/qa/r5-audit/`.
@@ -31,6 +31,6 @@ Read the theme lazily: never at import time. Use `theme().palette...` inside fun
 ## Known leftovers
 
 - Cottage-specific tunables still live in `config.ts` (`SHINGLE_*`, `CHIMNEY_*`, `ROOF_RISE`, `TERRACE_*`); move them into the theme when a second theme needs different values.
-- The kit modules still sit in `src/modules/`; moving them under `src/theme/default/kit/` is a pure rename.
+- (R9-PB-01 done) The kit modules live in `src/theme/bay/kit/`; the engine keeps `src/modules/kit.ts` (SLOT, Template), `select.ts` and `layout.ts` (cell predicates, option bags, shared geometry). Rewrite of this guide is R9-TS-16.
 - Lighthouse, islet cottages, boats, wildlife and sea life (`render/opensea.ts`, `wildlife.ts`, `sealife.ts`) are default-theme flavour not yet behind `Theme`.
 - `Town`'s template cache key has no theme id: fine while the theme is fixed at boot.

@@ -1,7 +1,8 @@
-import { DOOR_W, FLOOR_HEIGHT, QUAD, SIDEWALK_M, STILT_DEPTH } from '../config';
-import { Kit, mid, P, rnd, SLOT, Tris, type Template, type V3 } from './kit';
+import { FLOOR_HEIGHT, QUAD, SIDEWALK_M, STILT_DEPTH } from '../../../config';
+import { Kit, mid, P, rnd, SLOT, Tris, type Template, type V3 } from '../../../modules/kit';
 import { bar, post } from './stilts';
-import type { States } from './select';
+import type { States } from '../../../modules/select';
+import { DECK_Z, STAIR_HW, STAIR_RUN, stairFrame, type PierOpts } from '../../../modules/layout';
 
 /**
  * Piers (v3 #36): a boardwalk of pedestrian decks over the shallows and onto the shore. A pier vertex is a deck junction; every grid edge between two pier vertices (or between a pier and a land road, the
@@ -11,40 +12,12 @@ import type { States } from './select';
  * Everything is timber in the stilt kit: light weathered planks on a dark frame, a chamfered top rail on posts that run down to the seabed (a foam ring marks each where it meets the sea).
  * Z is in metres here (ground cells author z in metres, unlike the Kit's floor units: the parts are scaled on the way out).
  */
-export const DECK_Z = 0.07; // the sidewalk top (build.ts SIDEWALK_Z): a pier joins a sidewalk flush
 const SLAB = 0.07, BEVEL_Z = 0.02, BEVEL_U = 0.023, GAP_U = 0.013, RAIL_H = 0.22, RAIL_IN = 0.035, POST_R = 0.04, FILLET = 0.24, BOARDS = 4;
 /** Half width of the deck in quadrant units (a quadrant side is half a quad edge). */
 const HQ = SIDEWALK_M / (QUAD / 2);
 const FH = FLOOR_HEIGHT;
 type UT = [number, number];
 
-/** The stair of a stilt house door (walls.ts draws it): run out from the wall and half width, in metres. */
-export const STAIR_RUN = 0.86, STAIR_HW = DOOR_W / 2 + 0.07;
-export interface PierStair { arm: number; owner: number }
-/**
- * Frame of the stair of the door on wall arm `arm` of a cell, owned by corner `owner`, in cell metres: D the foot of the stair at the sill (the door stands halfway along the arm from the centre), `n` the unit direction it runs
- * (straight out from the wall, towards the neighbouring corner), `u` the unit direction along the wall.
- */
-export function stairFrame(arm: number, owner: number): { d: [number, number]; n: [number, number]; u: [number, number] } {
-  const M = mid(arm), C: UT = [0.5, 0.5], ux = (M[0] - C[0]) / 0.5, uy = (M[1] - C[1]) / 0.5, other = owner === arm ? (arm + 1) % 4 : arm;
-  let nx = (P[other]![0] - P[owner]![0]) / 2, ny = (P[other]![1] - P[owner]![1]) / 2;
-  const l = Math.hypot(nx, ny); nx /= l; ny /= l;
-  const ac = (0.5 * QUAD) / 2;
-  return { d: [C[0] * QUAD + ux * ac, C[1] * QUAD + uy * ac], n: [nx, ny], u: [ux, uy] };
-}
-export interface PierOpts {
-  /** Bit i: grid edge i (corner i to i + 1) carries deck (both ends pier, or one end pier and the other a land road). */
-  edges: number;
-  /** Bit k: corner k is the end of a pier and this cell draws its end detail; `endVar` bit k picks the lantern post (1) or the mooring bollard (0). */
-  ends: number;
-  endVar: number;
-  /** Cell seed (board tones). */
-  seed: number;
-  /** The far copy: fewer segments on the arcs, one rail, thinner posts, two boards a strip. */
-  lod?: boolean;
-  /** The stairs of stilt house doors in this cell: the rail leaves a gap exactly where a stair comes down. */
-  stairs?: PierStair[];
-}
 
 /** Deck outline of one quadrant for a half width h (quadrant units): the polylines are the open edges; `fan` the filled shapes besides the strips. */
 function outlines(a: boolean, b: boolean, h: number, c: number, n: number): UT[][] {

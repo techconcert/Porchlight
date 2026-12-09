@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildingTemplate } from './build';
-import { canonicalKinds, statesOf, type States } from './select';
+import { canonicalKinds, statesOf, type States } from '../../../modules/select';
 
 /** No part of a building cell may stray far outside its cell: a bad endpoint draws a long thin sliver across the street (found in S3b). */
 describe('building cell bounds', () => {

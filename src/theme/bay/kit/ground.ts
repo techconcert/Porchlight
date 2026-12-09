@@ -1,24 +1,10 @@
-import { DECK_H, FALL_BAND, FLOOR_HEIGHT, QUAD, WATER_Y } from '../config';
-import { Kit, mid, P, SLOT, type Tris, type V3 } from './kit';
+import { FALL_BAND, FLOOR_HEIGHT, QUAD, WATER_Y } from '../../../config';
+import { Kit, mid, P, SLOT, type Tris, type V3 } from '../../../modules/kit';
 import { stoneWall } from './stone';
-import type { States } from './select';
+import type { States } from '../../../modules/select';
+import { MOUTH_D, isRiver, isSea, mouthCorner } from '../../../modules/layout';
 
-/** Ground corner states: 0 empty, 1 house, 2 road, 3 river, 4 bridge (road over river), 5 sea (water vertex with nothing built), 6 stilt house (a house in the shallows; the ground layer treats it as a house), 7 pier (modules/pier.ts), 8 causeway (a road over the shallows, level with land roads). */
-export const isRoad = (s: number) => s === 2 || s === 4 || s === 8;
-export const isRiver = (s: number) => s === 3 || s === 4;
-export const isSea = (s: number) => s === 5;
 
-/**
- * Rise of the road surface above ground at cell point (x, y): the bilinear weights of the road corners only, renormalised, applied to
- * their heights (DECK_H on bridge corners, 0 on land). It ignores non-road corners, so the surface is level across a road, slopes along
- * it, and the value on any edge depends only on that edge's own road corners (neighbouring cells always agree).
- */
-export function liftAt(s: States, x: number, y: number): number {
-  const w = [(1 - x) * (1 - y), x * (1 - y), x * y, (1 - x) * y];
-  let num = 0, den = 0;
-  for (let k = 0; k < 4; k++) if (isRoad(s[k]!)) { num += w[k]! * (s[k] === 4 ? DECK_H : 0); den += w[k]!; }
-  return den > 1e-9 ? num / den : 0;
-}
 
 const ARC_N = 12, FILLET = 0.4, WALL_BOT = WATER_Y - 0.03;
 /**
@@ -28,13 +14,6 @@ const ARC_N = 12, FILLET = 0.4, WALL_BOT = WATER_Y - 0.03;
  */
 /** Fillet radius (half-edge units) of a land corner with water on both sides: open meadow rounds wide, a road corner keeps its curbs. */
 const filletOf = (state: number) => (state === 0 ? 0.7 : FILLET);
-/** The water shade value the river tiles end on at a mouth (the pale tint of open shallows); the sea's channel starts from the river shader at the same value. */
-export const MOUTH_D = 0.5;
-/**
- * A river corner whose neighbours are the open sea on one side and land on the other: the river's mouth cell (v3 #38). Its ground is plain land that the shore system (render/sea.ts) carves: the channel
- * (render/mouth.ts) starts on the cell's edge to the land neighbour, where the river tile ends, and the shore plane, the beach, the foam and the seabed are all cut by the one shore distance. The cell builds no ground of its own.
- */
-export const mouthCorner = (s: States, k: number): boolean => isRiver(s[k]!) && [1, 3].some((j) => isSea(s[(k + j) % 4]!) && !isRiver(s[(k + 4 - j) % 4]!) && !isSea(s[(k + 4 - j) % 4]!));
 const TAPER = 0.45, SWELL = 0.22, ROUND = 0.34;
 /** Bank: a stone wall down to a ledge just above the water, then a darker wet wall to the bed. Ledge height and width (metres, width in half-edge units of the cell). */
 export const LEDGE_Z = -0.04;

@@ -1,7 +1,7 @@
 import type { Builder, RGB, V } from './geo';
-import type { buildingTemplate, groundTemplate } from '../modules/build';
-import type { pierTemplate } from '../modules/pier';
-import type { stiltTemplate } from '../modules/stilts';
+import type { Template } from '../modules/kit';
+import type { States } from '../modules/select';
+import type { BuildingOpts, PierOpts, StiltOpts } from '../modules/layout';
 import type { TradeKit } from './trades';
 import type { AmbienceKit } from './ambience';
 import type { FindKit } from './finds';
@@ -81,10 +81,14 @@ export interface Palette extends ColourTable {
 
 /** Geometry factories with the engine's `Template` contract, so WFC, tiers, slope refinement and merging stay engine code. */
 export interface Kit {
-  building: typeof buildingTemplate;
-  ground: typeof groundTemplate;
-  pier: typeof pierTemplate;
-  stilt: typeof stiltTemplate;
+  /** A building cell: walls where a full corner meets a lesser one, roofs over roof-level corners. */
+  building(c: States, variant: number, o?: BuildingOpts): Template;
+  /** A ground cell: road, sidewalk, curb, river, banks, bridges, causeways. `lines` and `apron` are edge and arm bit masks, `head` a river-mouth quay head, `fall` the waterfall code of the cell's edges. */
+  ground(states: States, lines?: number, apron?: number, pier?: PierOpts, head?: number, fall?: number): Template;
+  /** A pier cell (deck junctions over the shallows). */
+  pier(s: States, o: PierOpts): Template;
+  /** A stilt frame under a raised floor (`open` and `above` corner masks, `up` and `low` state patterns). */
+  stilt(open: number, above: number, up: States, low: States, o: StiltOpts): Template;
 }
 
 export type TreeKind = 'round' | 'conifer' | 'blossom';

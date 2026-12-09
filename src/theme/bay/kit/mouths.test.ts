@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { WATER_Y } from '../config';
+import { WATER_Y } from '../../../config';
 import { groundTemplate } from './build';
 import { LEDGE_Z, waterLayer } from './ground';
-import { SLOT, Tris } from './kit';
-import type { States } from './select';
+import { SLOT, Tris } from '../../../modules/kit';
+import type { States } from '../../../modules/select';
 
 const hash = (T: Tris) => { let h = 2166136261; for (const a of [T.pos, T.slot, T.shade]) for (const x of a) { h ^= Math.round(x * 1e6) | 0; h = Math.imul(h, 16777619) >>> 0; } return h >>> 0; };
 const WALL_BOT = WATER_Y - 0.03;

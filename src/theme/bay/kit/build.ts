@@ -1,12 +1,13 @@
-import { TOWER_WINDOW_COLS, FLOOR_HEIGHT, GARAGE_W, PARAPET_H, PARAPET_W, DECK_H, QUAD, SIDEWALK_M, SIDEWALK_W, SLAB_T, WATER_Y, ROAD_DEPTH, SEA_Y } from '../config';
+import { TOWER_WINDOW_COLS, FLOOR_HEIGHT, GARAGE_W, PARAPET_H, PARAPET_W, DECK_H, QUAD, SIDEWALK_M, SIDEWALK_W, SLAB_T, WATER_Y, ROAD_DEPTH, SEA_Y } from '../../../config';
 
 const cw = (m: number) => m / QUAD;
-import type { States } from './select';
-import { C, Kit, mid, P, rnd, SLOT, Tris, type Template, type V3 } from './kit';
+import type { States } from '../../../modules/select';
+import { C, Kit, mid, P, rnd, SLOT, Tris, type Template, type V3 } from '../../../modules/kit';
 import { roofCorner, type CellMarks } from './roof';
-import { isRiver, isRoad, liftAt, waterLayer } from './ground';
+import { isRiver, isRoad, liftAt, type BuildingOpts, type PierOpts } from '../../../modules/layout';
+import { waterLayer } from './ground';
 import { FADE_BUILDING, FADE_GROUND, ROUND_R, roundCorner, roundQuadrant } from './round';
-import { pierLayer, type PierOpts } from './pier';
+import { pierLayer } from './pier';
 import { chimney, wallArm, type CornerPost, type Opening } from './walls';
 
 /**
@@ -25,59 +26,6 @@ const UP: V3 = [0, 0, 1];
 
 export type { Opening } from './walls';
 
-export interface BuildingOpts {
-  /** Canonical arm that holds the door, or -1. */
-  doorArm?: number;
-  /** Bit i set: arm i is a door as well (two buildings can have their doors on two arms of one cell). */
-  doorMask?: number;
-  /** Canonical arm that holds the garage door, or -1. */
-  garageArm?: number;
-  /** Bit i set: arm i faces another building closely, so it gets no windows. */
-  blind?: number;
-  /** Canonical roof corner that carries the chimney, or -1. */
-  chimney?: number;
-  /** Ground floor: contact shade at the wall base. */
-  ground?: boolean;
-  /** Bit k set: canonical corner k belongs to a workplace (shop windows; shopfront and awning on the ground floor). */
-  work?: number;
-  /** Detail level: false = shingles, stones and timber; true = simplified slabs with baked colour. */
-  lod?: boolean;
-  /** Tier 1 (see Kit.mid). */
-  mid?: boolean;
-  /** Stable jitter seed (0..15) from the cell position. */
-  seed?: number;
-  /** Bit k: canonical corner k is water at ground level (a wall facing it gets no skirt over the bank). */
-  wet?: number;
-  /** The door (if any) is above the ground (a stilt house): a short stair runs down from it to the pier beside the wall. */
-  stair?: boolean;
-  /** Roof gable ends (see `RoofCtx.gable`). */
-  gable?: number;
-  /** Gable windows (see `RoofCtx.gw`). */
-  gw?: number;
-  /** Bit k: canonical corner k is a terrace (flat deck: the vertex has a taller neighbour). */
-  terr?: number;
-  /** Roof rise multiplier per canonical corner (default 1). */
-  rise?: readonly number[];
-  /** Row-gable valleys, shoulder ends and tower cones (see `RoofCtx`). */
-  valley?: number;
-  shoulder?: number;
-  tower?: number;
-  /** Bit k: canonical corner k is a tower vertex (all levels): the wall builder gets its window-column hook. */
-  towerWalls?: number;
-  /** Bit k: canonical corner k is a tower vertex whose wall gets a stone band at the top of this floor. */
-  bands?: number;
-  /** Canonical corner that draws the cone's finial, or -1. */
-  finial?: number;
-  /** Chimney placement on the roof corner `chimney`: 0 slope, 1 party wall, 2 shoulder; `chimSide` is the border (0 s, 1 t). */
-  chimMode?: number;
-  chimSide?: number;
-  /** Shingle style per canonical corner (0 scallop, 1 square slate, 2 wood shake). */
-  shingle?: readonly number[];
-  /** Roof profile corners (gambrel, mansard), half-hip gable ends, wide-hall ridge borders (see `Mods`), the corner that draws the cupola (-1 none), dormer probability, porch over the door. */
-  prof?: number; bell?: number; half?: number; wide?: number; cupola?: number; dormerP?: number; porch?: boolean;
-  /** Hillside ground floor (v4 #56): foundation depth below the floor line (metres), and per arm the lowest start of an opening above the floor line (metres, 0 = the usual). */
-  found?: number; lifts?: readonly number[];
-}
 
 /** Building cell: walls where a full corner meets a lesser one, roofs over roof-level corners. */
 export function buildingTemplate(c: States, variant: number, o: BuildingOpts = {}): Template {

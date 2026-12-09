@@ -1,4 +1,4 @@
-import { Kit, rnd, SLOT, stoneSlot, type V3 } from './kit';
+import { Kit, rnd, SLOT, stoneSlot, type V3 } from '../../../modules/kit';
 
 /**
  * Painted stone (R4 #47 v2). A strip of wall is laid in wandering courses of irregular rounded stones of mixed shapes and sizes with staggered joints,

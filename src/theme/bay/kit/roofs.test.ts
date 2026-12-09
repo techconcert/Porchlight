@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { buildGrid, vertexNeighbors } from '../grid/grid';
-import { GRID_RADIUS, GRID_SEED, LATTICE_EDGE, RELAX_ITERATIONS } from '../config';
-import { hash } from '../grid/rng';
-import { roofSurface } from '../modules/roof';
-import { angularRing, DECK_CAP, makeRoofs } from './roofs';
+import { buildGrid, vertexNeighbors } from '../../../grid/grid';
+import { GRID_RADIUS, GRID_SEED, LATTICE_EDGE, RELAX_ITERATIONS } from '../../../config';
+import { hash } from '../../../grid/rng';
+import { roofSurface } from './roof';
+import { angularRing, DECK_CAP, makeRoofs } from '../../../town/roofs';
 
 const grid = buildGrid({ radius: GRID_RADIUS, seed: GRID_SEED, edge: LATTICE_EDGE, relaxIterations: RELAX_ITERATIONS });
 const nbrs = vertexNeighbors(grid), P = grid.positions, ring = angularRing(P, nbrs);

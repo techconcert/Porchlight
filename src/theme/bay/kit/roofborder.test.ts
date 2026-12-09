@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 async function borderCheck(fill: (grid: { vertexCount: number; boundary: Uint8Array | boolean[] }, occ: { addHouse(v: number): boolean }, nbrs: (v: number) => number[]) => void) {
   {
     const { Scene, Mesh } = await import('three');
-    const { createWorld } = await import('../world');
+    const { createWorld } = await import('../../../world');
     const w = createWorld(new Scene(), 1, 10);
     const { grid, occ, town } = w;
     fill(grid, occ, (v) => { const out = new Set<number>(); for (const q of grid.vertexQuads[v]!) for (let k = 0; k < 4; k++) if (grid.quads[q * 4 + k] === v) { out.add(grid.quads[q * 4 + (k + 1) % 4]!); out.add(grid.quads[q * 4 + (k + 3) % 4]!); } return [...out]; });

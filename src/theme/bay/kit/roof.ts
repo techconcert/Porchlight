@@ -1,7 +1,7 @@
-import { FLOOR_HEIGHT, QUAD, ROOF_RISE, SHINGLE_COLS } from '../config';
-import { clamp, Frame, Kit, mid, norm, P, rnd, SLOT, sub, type NV, type V3 } from './kit';
+import { FLOOR_HEIGHT, QUAD, ROOF_RISE, SHINGLE_COLS } from '../../../config';
+import { clamp, Frame, Kit, mid, norm, P, rnd, SLOT, sub, type NV, type V3 } from '../../../modules/kit';
 import { cupola } from './walls';
-import type { States } from './select';
+import type { States } from '../../../modules/select';
 import { terraceCorner } from './terrace';
 import { fieldNormal, rim, roll, slab } from './roofparts';
 

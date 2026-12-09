@@ -5,8 +5,10 @@ Branch `claude/project-thread-pp5lds`. Baseline first-load bundle (Release 8, `n
 ## Done
 - R9-TS-03 (#106): `Theme` split into sub-kits (`src/theme/types.ts`, new `src/theme/kits.ts`); the Bay fills them in `src/theme/default/world.ts`. Engine code not migrated; TODO(R9-TS-xx) markers in `kits.ts`.
 
+- R9-PB-01 (#128): `src/theme/default/` renamed `src/theme/bay/` (`bayTheme`, id `bay`; the new sub-kit fills are `bay/parts.ts`). Kit modules (build, ground, pier, stilts, roof, roofparts, round, stone, terrace, walls) and their tests moved to `src/theme/bay/kit/`. Engine keeps `src/modules/kit.ts`, `select.ts` and new `src/modules/layout.ts` (cell predicates, liftAt, mouthCorner, stair frame, DECK_Z, `BuildingOpts`/`PierOpts`/`StiltOpts`). `Kit` in types.ts now has explicit signatures. Tests outside the theme use `src/theme/testing.ts` wrappers; tests of Bay internals (roofs, s4, causeway) moved into `bay/kit/`. `e2e/hero` reads `theme().props`.
+
 ## Next
-- R9-PB-01 (#128), R9-TS-11 (#114), R9-TS-01 (#104), R9-TS-02 (#105), R9-WP-04 (#124).
+- R9-TS-11 (#114), R9-TS-01 (#104), R9-TS-02 (#105), R9-WP-04 (#124).
 
 ## Decisions
 - New sub-kit types live in `src/theme/kits.ts`; older ones keep their own files.

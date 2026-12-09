@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildingTemplate, groundTemplate, SLOT } from './build';
-import { FLOOR_HEIGHT } from '../config';
-import type { States } from './select';
+import { FLOOR_HEIGHT } from '../../../config';
+import type { States } from '../../../modules/select';
 
 type Seg = [number, number, number, number];
 const onSeg = (x: number, y: number, [ax, ay, bx, by]: Seg) => {

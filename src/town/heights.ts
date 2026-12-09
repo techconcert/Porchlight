@@ -1,7 +1,7 @@
 import { locateQuad, quadParams, type Grid } from '../grid/grid';
 import type { Occupancy } from '../grid/occupancy';
 import { makeSurfaceSampler } from '../grid/terrain';
-import { liftAt } from '../modules/ground';
+import { liftAt } from '../modules/layout';
 
 /**
  * Height of the road surface at grid point (x, y): the rendered land under it (the plinth's triangles, `latticeField`, which the road templates ride, render/slope.ts) plus the rise of a bridge deck and its ramps (`liftAt`), the same functions the renderer uses.

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildGrid, vertexNeighbors } from '../grid/grid';
 import { BRIDGE, Occupancy, RIVER } from '../grid/occupancy';
 import { DECK_H, GRID_RADIUS, GRID_SEED, LATTICE_EDGE, MAX_FLOORS, RELAX_ITERATIONS } from '../config';
-import { groundTemplate } from '../modules/build';
+import { groundTemplate } from '../theme/testing';
 import { GROUND_BASE, groundStates, pickGround } from '../modules/select';
 import { deriveBuildings } from './buildings';
 import { astar, components } from './graph';

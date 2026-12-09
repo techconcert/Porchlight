@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { FLOOR_HEIGHT, QUAD } from '../config';
-import { Kit, SLOT, Tris, type V3 } from './kit';
+import { FLOOR_HEIGHT, QUAD } from '../../../config';
+import { Kit, SLOT, Tris, type V3 } from '../../../modules/kit';
 import { stoneWall, type StoneWall } from './stone';
 
 /** R5 #63: the mortar plane behind painted stones must follow a bent wall as the stones do, or its chord cuts through them (straight-edged notches, dark patches). */

@@ -10,7 +10,7 @@ import { theme, themed } from '../theme';
 import { WATERLINE, bedAt, depthAt } from '../grid/seabed';
 import { MOUTH_OVERLAP, mouthChannel, mouthSd, type MouthChannel } from './mouth';
 import { RIVER_TINT } from './town/shader';
-import { MOUTH_D } from '../modules/ground';
+import { MOUTH_D } from '../modules/layout';
 const MOUTH_D_STR = MOUTH_D.toFixed(3);
 
 /**

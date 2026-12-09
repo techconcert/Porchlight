@@ -7,8 +7,10 @@ import {
 import { Builder, V, col, mulc, mixc, smooth, rnd, roundPoly, extrudeX, blob, dome, sweep, roundRect } from '../../src/theme/geo';
 import { cottage, hall, townhouse, Built } from './houses';
 import { ROOFS, LOD } from './parts';
-import { tree, person, car, lamp, fence, barrel, crate, vegBed, flowers, TREE_SIZES } from '../../src/theme/default/props';
+import { theme } from '../../src/theme';
 import type { TreeKind, PersonKind, CarKind } from '../../src/theme/types';
+
+const { tree, person, car, lamp, fence, barrel, crate, vegBed, flowers, treeSizes: TREE_SIZES } = theme().props;
 
 export interface HeroCtx { scene: Scene; renderer: WebGLRenderer; view: { setTime: (h: number) => unknown }; hide: Object3D[] }
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Mesh, Raycaster, Scene, Vector3 } from 'three';
 import { createWorld } from '../world';
 import { FLOOR_HEIGHT } from '../config';
-import { stiltTemplate } from '../modules/stilts';
+import { stiltTemplate } from '../theme/testing';
 
 const FH = FLOOR_HEIGHT;
 /** A road vertex with a free interior neighbour pair: houses go beside the road. */

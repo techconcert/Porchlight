@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { buildingTemplate } from './build';
-import { canonicalKinds, statesOf, type States } from './select';
-import { DISTRICT_SIZE, SHINGLE_WEIGHTS } from '../config';
-import { districtOf, shingleOfDistrict } from '../town/district';
+import { canonicalKinds, statesOf, type States } from '../../../modules/select';
+import { DISTRICT_SIZE, SHINGLE_WEIGHTS } from '../../../config';
+import { districtOf, shingleOfDistrict } from '../../../town/district';
 
 const roofStates = canonicalKinds().map((k) => statesOf(k) as States).filter((s) => s.includes(1));
 
@@ -44,8 +44,8 @@ describe('dormers and chimneys', () => {
 describe('shingle assignment in a town', () => {
   it('is per district and per building: connected vertices share a style, and so do buildings of one district', async () => {
     const { Scene } = await import('three');
-    const { createWorld } = await import('../world');
-    const { vertexNeighbors } = await import('../grid/grid');
+    const { createWorld } = await import('../../../world');
+    const { vertexNeighbors } = await import('../../../grid/grid');
     const w = createWorld(new Scene(), 1, 10);
     const { grid, occ, town } = w;
     for (let v = 0; v < grid.vertexCount; v++) if (v % 3 !== 1) occ.addHouse(v);

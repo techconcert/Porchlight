@@ -1,5 +1,5 @@
-import { QUAD } from '../config';
-import { clamp, cross, dot, Kit, mid, norm, P, sub, type NV, type V3 } from './kit';
+import { QUAD } from '../../../config';
+import { clamp, cross, dot, Kit, mid, norm, P, sub, type NV, type V3 } from '../../../modules/kit';
 import type { RoofSurf } from './roof';
 
 /**

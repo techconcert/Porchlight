@@ -1,7 +1,8 @@
-import { FLOOR_HEIGHT, QUAD, STILT_DEPTH } from '../config';
-import { Kit, P, SLOT, Tris, cross, mid, norm, sub, type NV, type Template, type V3 } from './kit';
+import { FLOOR_HEIGHT, QUAD, STILT_DEPTH } from '../../../config';
+import { Kit, P, SLOT, Tris, cross, mid, norm, sub, type NV, type Template, type V3 } from '../../../modules/kit';
 import { ROUND_R, roundCorner, roundQuadrant } from './round';
-import type { States } from './select';
+import type { States } from '../../../modules/select';
+import { isWall, type StiltOpts } from '../../../modules/layout';
 
 /**
  * Stilts (issue #30): a gap cell is a level whose floor was demolished with floors still standing above it. The raised footprint is held up by a dark timber frame on its
@@ -16,8 +17,6 @@ import type { States } from './select';
  * `up` is the state pattern of the floor above with open corners counted as floor (the outline of what the gap carries), so the frame follows the same rounded outline as its
  * walls (the corner rounding maps posts and beams too); `low` the state pattern at this level.
  */
-/** `posts`: bit k set where open corner k needs a post in this cell (see `ownsOutline`). `sink`: bit k set where corner k stands in water (post runs to the seabed). */
-export interface StiltOpts { ground: boolean; lod: boolean; mid: boolean; posts: number; sink?: number }
 
 const FH = FLOOR_HEIGHT, POST_OFF = 0.3, POST_R = 0.075, FOOT_R = 0.105, FOOT_H = 0.07, GIRDER_W = 0.1, GIRDER_H = 0.12, BRACE_W = 0.06, BRACE_L = 0.42, RIM_H = 0.16, RIM_D = 0.045, SOFFIT_Z = FH - 0.004;
 const DARK = SLOT.DARK, ZG0 = FH - RIM_H - GIRDER_H, ZGC = ZG0 + GIRDER_H / 2;
@@ -52,9 +51,6 @@ export function bar(K: Kit, A: V3, B: V3, w: number, h: number, slot: number, sh
   }
 }
 
-const isWall = (s: States, i: number) => { const a = s[i]!, b = s[(i + 1) % 4]!; return (a === 2 && b < 2) || (b === 2 && a < 2); };
-/** Does corner k own a wall of the floor pattern `up` (an outline arm with the floor on corner k's side)? Then the floor of corner k needs a post here. */
-export const ownsOutline = (up: States, k: number): boolean => [0, 1, 2, 3].some((i) => isWall(up, i) && (up[i] === 2 ? i : (i + 1) % 4) === k);
 
 export function stiltTemplate(open: number, above: number, up: States, low: States, o: StiltOpts): Template {
   const T = new Tris(), K = new Kit(T);

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { groundTemplate } from './build';
 import { LEDGE_Z, waterLayer } from './ground';
-import { SLOT, Tris, type Template } from './kit';
-import type { States } from './select';
+import { SLOT, Tris, type Template } from '../../../modules/kit';
+import type { States } from '../../../modules/select';
 
 /** #62 river banks: one smooth, consistent bank across the pieces and the cells. */
 const CASES: number[][] = [[3, 3, 0, 0], [3, 0, 0, 0], [3, 3, 3, 0], [0, 3, 0, 0], [3, 0, 3, 0], [3, 3, 0, 3]];

@@ -1,6 +1,6 @@
-import { buildingTemplate, groundTemplate } from '../../modules/build';
-import { pierTemplate } from '../../modules/pier';
-import { stiltTemplate } from '../../modules/stilts';
+import { buildingTemplate, groundTemplate } from './kit/build';
+import { pierTemplate } from './kit/pier';
+import { stiltTemplate } from './kit/stilts';
 import type { Theme } from '../types';
 import { palette } from './palette';
 import { text } from './text';
@@ -11,12 +11,12 @@ import { finds } from './finds';
 import { ferry } from './ferry';
 import { events } from './events';
 import { keeps } from './keeps';
-import { mobility, openSea, residents, sky, sound, surround, tools } from './world';
+import { mobility, openSea, residents, sky, sound, surround, tools } from './parts';
 import { COATS, TREE_SIZES, barrel, bench, car, crate, fence, flowers, fountain, lamp, pathRound, pathStrip, person, pond, tree, vegBed } from './props';
 
 /** Today's cottage-town content behind the theme interface. */
-export const defaultTheme: Theme = {
-  id: 'default',
+export const bayTheme: Theme = {
+  id: 'bay',
   palette,
   sky,
   surround,

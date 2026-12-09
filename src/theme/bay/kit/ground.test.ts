@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { groundTemplate } from './build';
-import { P } from './kit';
+import { P } from '../../../modules/kit';
 
 /** Highest up-facing surface of a ground template at the points along cell edge i (corner i to i + 1), or null where nothing covers the point. */
 function edgeProfile(pos: Float32Array, i: number, steps = 24): (number | null)[] {

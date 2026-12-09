@@ -1,7 +1,7 @@
-import { TERRACE_COPE_H, TERRACE_COPE_OVER, TERRACE_PROP_CHANCE, TERRACE_RAIL_H } from '../config';
-import { Frame, Kit, mid, P, rnd, SLOT, type V3 } from './kit';
+import { TERRACE_COPE_H, TERRACE_COPE_OVER, TERRACE_PROP_CHANCE, TERRACE_RAIL_H } from '../../../config';
+import { Frame, Kit, mid, P, rnd, SLOT, type V3 } from '../../../modules/kit';
 import type { RoofSurf } from './roof';
-import type { States } from './select';
+import type { States } from '../../../modules/select';
 
 /**
  * Terrace (step rule, spec 2.3): the top of a lower section that touches a taller one is a flat deck of cobble flags,

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { buildingTemplate, groundTemplate, SLOT } from './build';
 import { roofCorner, roofSurface } from './roof';
-import { Kit, Tris } from './kit';
-import { FLOOR_HEIGHT, TERRACE_MAX_H } from '../config';
-import { canonicalKinds, pickModule, selectBuilding, statesOf, type States } from './select';
+import { Kit, Tris } from '../../../modules/kit';
+import { FLOOR_HEIGHT, TERRACE_MAX_H } from '../../../config';
+import { canonicalKinds, pickModule, selectBuilding, statesOf, type States } from '../../../modules/select';
 
 const all81 = Array.from({ length: 81 }, (_, c) => statesOf(c));
 
