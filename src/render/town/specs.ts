@@ -52,6 +52,7 @@ export function armsOf(ctx: TownCtx, edges: readonly number[] | undefined, vid: 
 /** Bit i set: the wall on arm i faces another building across empty ground within one cell, so it gets no windows (road-facing walls keep them). */
 export function blindArms(ctx: TownCtx, vid: number[], st: States, level: number): number {
   let m = 0;
+  if (!theme().build.facade.windowsOnOpenWallsOnly) return m;
   for (let i = 0; i < 4; i++) {
     const a = st[i]!, b = st[(i + 1) % 4]!;
     if (!((a === 2 && b < 2) || (b === 2 && a < 2))) continue;

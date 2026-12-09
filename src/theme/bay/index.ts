@@ -11,6 +11,7 @@ import { finds } from './finds';
 import { ferry } from './ferry';
 import { events } from './events';
 import { keeps } from './keeps';
+import { rules } from './rules';
 import { mobility, openSea, residents, sky, sound, surround, tools } from './parts';
 import { COATS, TREE_SIZES, barrel, bench, car, crate, fence, flowers, fountain, lamp, pathRound, pathStrip, person, pond, tree, vegBed } from './props';
 
@@ -18,6 +19,7 @@ import { COATS, TREE_SIZES, barrel, bench, car, crate, fence, flowers, fountain,
 export const bayTheme: Theme = {
   id: 'bay',
   palette,
+  build: rules,
   sky,
   surround,
   openSea,

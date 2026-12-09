@@ -1,4 +1,5 @@
-import { FLOOR_HEIGHT, QUAD, ROOF_RISE, SHINGLE_COLS } from '../../../config';
+import { FLOOR_HEIGHT, QUAD } from '../../../config';
+import { rules } from '../rules';
 import { clamp, Frame, Kit, mid, norm, P, rnd, SLOT, sub, type NV, type V3 } from '../../../modules/kit';
 import { cupola } from './walls';
 import type { States } from '../../../modules/select';
@@ -14,7 +15,7 @@ import { fieldNormal, rim, roll, slab } from './roofparts';
  * Detail: individual shingles laid in overlapping courses on a darker deck, ridge and hip caps, fascia boards,
  * gable ends and occasional dormers. `lod` replaces all of it by the bare deck with baked colour variation.
  */
-const RM = ROOF_RISE * FLOOR_HEIGHT; // roof rise in metres
+const RM = rules.roofRise * FLOOR_HEIGHT; // roof rise in metres
 const SHOULDER_H = 0.06; // shoulder step above the roof edge (0.25 P)
 const HALF = QUAD * 0.5; // metres per unit of s or t
 const OV = 0.055 / HALF; // eave overhang in s/t units
@@ -64,7 +65,7 @@ export interface RoofCtx {
   shingle?: readonly number[];
   /** Shared by the corners of one cell: at most one dormer per cell, and none in a cell that holds a chimney. Dormer footprints (metres, cell frame) are recorded here. */
   cell?: CellMarks;
-  /** Per-corner roof rise multiplier (1 = ROOF_RISE); border heights use the mean of the two vertices so neighbours always meet. */
+  /** Per-corner roof rise multiplier (1 = the rules' roofRise); border heights use the mean of the two vertices so neighbours always meet. */
   rise?: readonly number[];
   /** See `Mods`: gambrel/mansard corners, half-hip gable ends, wide-hall ridge borders. */
   prof?: number; half?: number; wide?: number; bell?: number;
@@ -252,7 +253,7 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
     return { hf: () => 0, xy: S.xy, chimAt: [0.38, 0.38] };
   }
   const slot = SLOT.ROOF + k;
-  const sty = o.shingle?.[k] ?? 0, colsF = SHINGLE_COLS[sty]! * COLS_F;
+  const sty = o.shingle?.[k] ?? 0, colsF = rules.shingle.cols[sty]! * COLS_F;
   const id = (o.seed * 131 + k * 17) * 1009;
   const side = o.chimSide ?? 0;
   const out: RoofOut = { hf: (s, t) => S.h(s, t) / FLOOR_HEIGHT, xy: S.xy, chimAt: o.chimMode === 1 ? (side === 0 ? [1, 0.45] : [0.45, 1]) : o.chimMode === 2 ? (side === 0 ? [1, 0.3] : [0.3, 1]) : [0.28, 0.28] };

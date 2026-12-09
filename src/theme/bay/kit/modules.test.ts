@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { buildingTemplate, groundTemplate, SLOT } from './build';
 import { roofCorner, roofSurface } from './roof';
 import { Kit, Tris } from '../../../modules/kit';
-import { FLOOR_HEIGHT, TERRACE_MAX_H } from '../../../config';
+import { FLOOR_HEIGHT } from '../../../config';
+import { rules } from '../rules';
 import { canonicalKinds, pickModule, selectBuilding, statesOf, type States } from '../../../modules/select';
 
 const all81 = Array.from({ length: 81 }, (_, c) => statesOf(c));
@@ -82,7 +83,7 @@ describe('module selection', () => {
           const T = new Tris();
           roofCorner(new Kit(T), s, k, { lod: false, seed, gable: 0, blind: 0, chimney: false, terr }, false);
           expect(T.pos.length).toBeGreaterThan(0);
-          for (let i = 2; i < T.pos.length; i += 3) expect(T.pos[i]! * FLOOR_HEIGHT).toBeLessThanOrEqual(TERRACE_MAX_H + 1e-9);
+          for (let i = 2; i < T.pos.length; i += 3) expect(T.pos[i]! * FLOOR_HEIGHT).toBeLessThanOrEqual(rules.terrace.maxH + 1e-9);
         }
       }
     }

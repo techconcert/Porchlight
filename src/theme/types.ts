@@ -7,7 +7,7 @@ import type { AmbienceKit } from './ambience';
 import type { FindKit } from './finds';
 import type { FerryKit } from './ferry';
 import type { KeepsText } from './keeps';
-import type { MobilityKit, OpenSeaKit, ResidentsKit, SkyKit, SoundKit, SurroundKit, ToolsKit } from './kits';
+import type { BuildRules, MobilityKit, OpenSeaKit, ResidentsKit, SkyKit, SoundKit, SurroundKit, ToolsKit } from './kits';
 
 /**
  * A world theme: everything that decides how the town looks and what it is called, on the same engine (grid, module selection, occupancy,
@@ -208,6 +208,8 @@ export interface Theme {
   kit: Kit;
   /** Trees, figures, vehicles, street furniture and decor. */
   props: PropKit;
+  /** Building tunables and facade rules (R9-TS-11). */
+  build: BuildRules;
   /** Vehicle kinds (R9-TS-07). */
   mobility: MobilityKit;
   /** Outdoor acts and the words for home and work (R9-TS-08). */

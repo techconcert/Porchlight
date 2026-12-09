@@ -1,4 +1,4 @@
-import { TOWER_WINDOW_COLS, FLOOR_HEIGHT, GARAGE_W, PARAPET_H, PARAPET_W, DECK_H, QUAD, SIDEWALK_M, SIDEWALK_W, SLAB_T, WATER_Y, ROAD_DEPTH, SEA_Y } from '../../../config';
+import { FLOOR_HEIGHT, GARAGE_W, PARAPET_H, PARAPET_W, DECK_H, QUAD, SIDEWALK_M, SIDEWALK_W, SLAB_T, WATER_Y, ROAD_DEPTH, SEA_Y } from '../../../config';
 
 const cw = (m: number) => m / QUAD;
 import type { States } from '../../../modules/select';
@@ -6,6 +6,7 @@ import { C, Kit, mid, P, rnd, SLOT, Tris, type Template, type V3 } from '../../.
 import { roofCorner, type CellMarks } from './roof';
 import { isRiver, isRoad, liftAt, type BuildingOpts, type PierOpts } from '../../../modules/layout';
 import { waterLayer } from './ground';
+import { rules } from '../rules';
 import { FADE_BUILDING, FADE_GROUND, ROUND_R, roundCorner, roundQuadrant } from './round';
 import { pierLayer } from './pier';
 import { chimney, wallArm, type CornerPost, type Opening } from './walls';
@@ -47,7 +48,7 @@ export function buildingTemplate(c: States, variant: number, o: BuildingOpts = {
     // One post per junction: a corner post where two walls turn; on a straight run the lower-numbered of the two arms owns it.
     const prev = isWall((i + 3) % 4);
     const post: CornerPost = allWalls ? (i === 0 ? 'full' : 'none') : next ? 'full' : opp && i < 2 ? 'full' : 'none';
-    wallArm(K, { arm: i, owner, other, variant, kind: kind(i), ground, shop: shop(owner), lod, seed, post, flush: next || prev || opp, band: (((o.bands ?? 0) >> owner) & 1) === 1, porch: !!o.porch, wet: (((o.wet ?? 0) >> other) & 1) === 1, cols: (((o.towerWalls ?? 0) >> owner) & 1) === 1 ? TOWER_WINDOW_COLS : 0, stair: !!o.stair, found: o.found ?? 0, lift: o.lifts?.[i] ?? 0 });
+    wallArm(K, { arm: i, owner, other, variant, kind: kind(i), ground, shop: shop(owner), lod, seed, post, flush: next || prev || opp, band: (((o.bands ?? 0) >> owner) & 1) === 1, porch: !!o.porch, wet: (((o.wet ?? 0) >> other) & 1) === 1, cols: (((o.towerWalls ?? 0) >> owner) & 1) === 1 ? rules.towerWindowCols : 0, stair: !!o.stair, found: o.found ?? 0, lift: o.lifts?.[i] ?? 0 });
   }
   const chimMode = o.chimMode ?? 0;
   const chimneyAt = (k: number) => k === chimneyK && c[k] === 1 && !((terr >> k) & 1) && (chimMode > 0 || c[(k + 1) % 4] === 0 || c[(k + 3) % 4] === 0);

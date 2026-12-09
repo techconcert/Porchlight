@@ -106,7 +106,10 @@ export interface ToolsKit {
   places: Readonly<Record<Tool, string>>;
 }
 
-/** Facade rules (R9-TS-11): which wall kinds may face what. Engine-owned: the wall and opening search (town/facade). Theme-owned: the rules, so a world can say burrow mouths face trails. */
+/**
+ * Facade rules (R9-TS-11): which wall kinds may face what. Engine-owned: the door, garage and window search (town/buildings.ts, render/town/specs.ts). Theme-owned: the rules, so a world can say burrow mouths face trails.
+ * Only `windowsOnOpenWallsOnly` is read today (blindArms). TODO(R9-TS-11, a world that needs it): town/buildings.ts reads `doorsFaceSidewalk` and `garagesFaceStreet` when it picks door and garage walls.
+ */
 export interface FacadeRules {
   /** Doors face sidewalks only. */
   doorsFaceSidewalk: boolean;

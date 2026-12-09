@@ -26,7 +26,7 @@ export interface VRoof {
   valleys: number[];
   /** The gable ends have a shoulder: the wall steps up above the roof edge and carries the chimney. */
   shoulder: boolean;
-  /** Roof rise multiplier of this vertex (1 = ROOF_RISE). */
+  /** Roof rise multiplier of this vertex (1 = the theme's roofRise). */
   rise: number;
   /** Row gables: party-wall partners (higher in the run) across which this vertex owns a chimney. */
   party: number[];

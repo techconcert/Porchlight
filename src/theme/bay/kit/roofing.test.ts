@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { buildingTemplate } from './build';
 import { canonicalKinds, statesOf, type States } from '../../../modules/select';
-import { DISTRICT_SIZE, SHINGLE_WEIGHTS } from '../../../config';
+import { DISTRICT_SIZE } from '../../../config';
+import { rules } from '../rules';
 import { districtOf, shingleOfDistrict } from '../../../town/district';
 
 const roofStates = canonicalKinds().map((k) => statesOf(k) as States).filter((s) => s.includes(1));
@@ -20,8 +21,8 @@ describe('shingle styles', () => {
     expect(districtOf(0.1, 0.1)).not.toBe(districtOf(DISTRICT_SIZE * 1.1, 0.1));
     const count = [0, 0, 0], N = 6000;
     for (let i = 0; i < N; i++) count[shingleOfDistrict(i * 7919 + 13)]!++;
-    const total = SHINGLE_WEIGHTS.reduce((a, b) => a + b, 0);
-    SHINGLE_WEIGHTS.forEach((w, i) => expect(Math.abs(count[i]! / N - w / total)).toBeLessThan(0.05));
+    const total = rules.shingle.weights.reduce((a, b) => a + b, 0);
+    rules.shingle.weights.forEach((w, i) => expect(Math.abs(count[i]! / N - w / total)).toBeLessThan(0.05));
   });
 });
 

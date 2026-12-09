@@ -1,7 +1,7 @@
 import type { Grid } from '../grid/grid';
 import type { Occupancy } from '../grid/occupancy';
 import { makeRng } from '../grid/rng';
-import { FLOOR_HEIGHT, ROOF_RISE, WATER_Y, WATERFALL_DROP } from '../config';
+import { FLOOR_HEIGHT, WATER_Y, WATERFALL_DROP } from '../config';
 import { makeGroundAt } from '../grid/terrain';
 import { theme } from '../theme';
 import type { PropSet } from './props';
@@ -51,7 +51,7 @@ export function buildHabitat(grid: Grid, occ: Occupancy, nbrs: number[][], props
   for (let v = 0; v < grid.vertexCount; v++) {
     const f = occ.floors(v);
     if (f === 0) continue;
-    const r = roofOf(v), x = P[v * 2]!, y = P[v * 2 + 1]!, base = gy[v]!, apex = base + (f + ROOF_RISE * (r?.rise ?? 0)) * FLOOR_HEIGHT; // (a building stands on its base vertex's ground)
+    const r = roofOf(v), x = P[v * 2]!, y = P[v * 2 + 1]!, base = gy[v]!, apex = base + (f + theme().build.roofRise * (r?.rise ?? 0)) * FLOOR_HEIGHT; // (a building stands on its base vertex's ground)
     tops.push({ key: '', x, y, z: apex + (r?.kind === 'cone' ? FINIAL : r?.cupola ? CUPOLA : 0) });
     if (!r || r.cupola || nbrs[v]!.some((n) => occ.floors(n) > f)) continue;
     // A bird sits on what the eye reads as the top: the ridge point, the finial of a cone, or the middle of a hall's long ridge.
@@ -59,7 +59,7 @@ export function buildHabitat(grid: Grid, occ: Occupancy, nbrs: number[][], props
     else if (r.kind === 'cone') perches.push({ key: 'r' + v, x, y, z: apex + CONE_SEAT });
     else if (r.kind === 'hall' && r.wide !== undefined && r.wide > v) {
       const w = roofOf(r.wide);
-      if (w) perches.push({ key: 'r' + v, x: (x + P[r.wide * 2]!) / 2, y: (y + P[r.wide * 2 + 1]!) / 2, z: base + (f + ROOF_RISE * (r.rise + w.rise)) * FLOOR_HEIGHT + SEAT });
+      if (w) perches.push({ key: 'r' + v, x: (x + P[r.wide * 2]!) / 2, y: (y + P[r.wide * 2 + 1]!) / 2, z: base + (f + theme().build.roofRise * (r.rise + w.rise)) * FLOOR_HEIGHT + SEAT });
     }
   }
   const water = (v: number) => occ.hasRiver(v) && !occ.isBridge(v) && !grid.boundary[v];

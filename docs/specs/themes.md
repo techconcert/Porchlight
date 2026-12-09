@@ -30,7 +30,7 @@ Read the theme lazily: never at import time. Use `theme().palette...` inside fun
 
 ## Known leftovers
 
-- Cottage-specific tunables still live in `config.ts` (`SHINGLE_*`, `CHIMNEY_*`, `ROOF_RISE`, `TERRACE_*`); move them into the theme when a second theme needs different values.
+- (R9-TS-11 done) Cottage tunables and facade rules are `Theme.build` (`bay/rules.ts`); only `windowsOnOpenWallsOnly` is read by the engine so far.
 - (R9-PB-01 done) The kit modules live in `src/theme/bay/kit/`; the engine keeps `src/modules/kit.ts` (SLOT, Template), `select.ts` and `layout.ts` (cell predicates, option bags, shared geometry). Rewrite of this guide is R9-TS-16.
 - Lighthouse, islet cottages, boats, wildlife and sea life (`render/opensea.ts`, `wildlife.ts`, `sealife.ts`) are default-theme flavour not yet behind `Theme`.
 - `Town`'s template cache key has no theme id: fine while the theme is fixed at boot.

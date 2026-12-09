@@ -10,7 +10,7 @@ import { LAND, vertexNeighbors } from '../grid/grid';
 import { makeGroundAt } from '../grid/terrain';
 import { deriveBuildings, type Building } from '../town/buildings';
 import { assignTrades } from '../town/trades';
-import { CHIMNEY_GABLE_CHANCE, CHIMNEY_HIP_CHANCE, CHUNK_SIZE, FLOOR_HEIGHT, TIERS, TIER_MODE } from '../config';
+import { CHUNK_SIZE, FLOOR_HEIGHT, TIERS, TIER_MODE } from '../config';
 import { theme, themed } from '../theme';
 import { assignTiers, NearMesh, QATTRS, vertsOf, type QGeo } from './tiers';
 import { assignColours, type BuildingInfo, type Colours } from '../town/palette';
@@ -305,7 +305,7 @@ export class Town {
         const r = this.roofs_.roof(v), vq = grid.vertexQuads[v]!;
         for (const w of r.party) { const q = vq.find((x) => [0, 1, 2, 3].some((i) => grid.quads[x * 4 + i] === w)); if (q !== undefined) put(v, q, 1); }
         if (r.kind === 'cone') put(v, vq[0]!, 3);
-        else if (r.ends.length && (r.shoulder || hash(v, 97) % 100 < CHIMNEY_GABLE_CHANCE * 100)) {
+        else if (r.ends.length && (r.shoulder || hash(v, 97) % 100 < theme().build.chimney.gable * 100)) {
           let best = Infinity, bq = -1;
           for (const q of vq) {
             const k = [0, 1, 2, 3].find((i) => grid.quads[q * 4 + i] === v)!;
@@ -318,7 +318,7 @@ export class Town {
       }
       let bestC = Infinity, cellC = -1, vertC = -1;
       // Hip-only buildings get a slope chimney now and then; a gabled building that did not roll a gable-end chimney gets none.
-      if (!special && !gabled && hash(bv[0]!, 98) % 100 < CHIMNEY_HIP_CHANCE * 100) for (const v of bv) {
+      if (!special && !gabled && hash(bv[0]!, 98) % 100 < theme().build.chimney.hip * 100) for (const v of bv) {
         const roofSlot = occ.floors(v) + 1;
         for (const q of grid.vertexQuads[v]!) {
           const k = [0, 1, 2, 3].find((i) => grid.quads[q * 4 + i] === v)!;

@@ -28,7 +28,7 @@ import { createBays, createCrossings, createDebug } from './render/overlays';
 import { TownEvents } from './town/events';
 import { createEventsView } from './render/events';
 import * as config from './config';
-import { FLOOR_HEIGHT, GRID_RADIUS, GRID_SEED, LATTICE_EDGE, RELAX_ITERATIONS, ROOF_RISE, START_HOUR } from './config';
+import { FLOOR_HEIGHT, GRID_RADIUS, GRID_SEED, LATTICE_EDGE, RELAX_ITERATIONS, START_HOUR } from './config';
 import { theme } from './theme';
 import { createSoundscape } from './audio/soundscape';
 // R7 #85 weather
@@ -250,7 +250,7 @@ function refreshHover() {
   const flat = toolbar.tool === 'road' || toolbar.tool === 'river' || toolbar.tool === 'pier' || (toolbar.tool === 'demolish' && f === 0);
   const top = toolbar.tool === 'demolish' ? storey(hovered) + 1 : f + 1;
   if (flat) view.setHover(hovered, 0, 0.12, true);
-  else view.setHover(hovered, g + (top - 1) * FLOOR_HEIGHT, g + (top + (toolbar.tool === 'demolish' && top === f ? ROOF_RISE : 0)) * FLOOR_HEIGHT);
+  else view.setHover(hovered, g + (top - 1) * FLOOR_HEIGHT, g + (top + (toolbar.tool === 'demolish' && top === f ? theme().build.roofRise : 0)) * FLOOR_HEIGHT);
 }
 
 /** Birds near an edit take off. */
