@@ -88,3 +88,111 @@ Reading order of the verdict: both worlds still read as "Porchlight Bay with a n
 
 - One seed, one camera set. Dog sleds and bakehouse/smithy acts were not seen. Midnight sun and Deep winter were shot only for Frostfjord. Several close-ups sit very near geometry, so some defects (slivers) may be less visible at play distance.
 - HM-D17 and FF-D03 (flat bands, diamond holes) may be shader or shadow artifacts of software GL; confirm on a GPU.
+
+---
+
+# Second pass (after the fix round)
+
+Reviewer: Opus art-director pass 2, 2026-12-09. Shots: `/mnt/project-files/r10/review2/{hm,ff}-*.png` (seed 7, 98 shots from `e2e/r10-review.mjs`), plus seed 11 island, mid, street and junction in `/mnt/project-files/r10/review2/s11/`. The sea shots come from the same script (`r10-sea.mjs` was not re-run). Software GL again. Several low-camera harness shots (`hm-street-day`, `hm-resident-close`, `hm-vehicle-close` (missing), `hm-vehicle-mid`, `ff-vehicle-close`, `ff-vehicle-mid`) put the camera behind a grass or snow verge and show only ground, so vehicles were not verified in either world.
+
+Summary: a big step. The Bay's glass, kerbs, paint, crossings, striped lighthouse, ferry and rails are gone from both worlds. Hearthmoor now reads as a thatched village with a few stone keeps. Frostfjord reads as a snow village with longships and lean-to stave halls. What is left is mostly polish, one P0 candidate in Frostfjord (snow slits), and carry-overs (bridges, banks, residents).
+
+## Hearthmoor, status of the 22 first-pass defects
+
+| ID | Sev | Status | Note (shot) |
+|---|---|---|---|
+| HM-D01 glass | P0 | fixed | Gable vents are dark slits with lintels, no glazed pane anywhere (hm-house3-corner, hm-cluster-near). |
+| HM-D02 open sea | P0 | fixed | Plain stone beacon tower, clinker boat with square sail and oars, islet cottages in daub and thatch, grey-green sea (hm-sea-lighthouse, hm-sea-boat, hm-sea-wide, hm-sea-islet). A cog-style sail is pale and faceted but period-correct. |
+| HM-D03 keep decks | P0 | fixed | Slate pyramids over the keeps; the dark wall-walk with crenels reads as battlements, no plants or benches (hm-cluster-near). |
+| HM-D04 stone city | P1 | fixed | About 90 percent thatched one-storey cottages, a few stone keeps (hm-island-day, s11/hm-island-day). |
+| HM-D05 junction | P1 | fixed | No plates or arches; cobbled fan-stone square, muted pennants (hm-junction, hm-mid-day). |
+| HM-D06 lanes | P1 | fixed | Earthy tone, soft ruts, cobbled junctions; ruts are faint but not wrong (hm-mid-day). |
+| HM-D07 thatch facets | P1 | fixed | Smooth slab, no see-through; a few dark nicks at eaves (hm-junction, hm-house1-roof). |
+| HM-D08 thatch slab | P1 | partial | Courses are barely visible from play height and the ridge is a pale slab edge, not a rolled cap; eaves still hide the wall on 1-floor houses (hm-house1-front, hm-mid-day). |
+| HM-D09 stone walls | P1 | partial | Battered plinth and course lines good; pilaster ribs are still uniform pale sticks (hm-house3-front, hm-cluster-near). |
+| HM-D10 ridge | P1 | fixed | Lead-grey ridge and hip rolls on slate (hm-cluster-near, s11/hm-mid-day). |
+| HM-D11 night | P1 | fixed | Slits glow, roofs blue-grey not navy, warm pools (hm-mid-night, hm-island-night). |
+| HM-D12 shop | P1 | fixed | Open timber counter with goods, hung painted board (hm-shop). The sign is still a hex plaque shape, acceptable. |
+| HM-D13 trees | P1 | partial | Oaks softer and hue-varied at mid range; near-field and islet trees are still faceted low-poly lumps (hm-trees, hm-sea-islet, hm-sea-lighthouse). |
+| HM-D14 residents, carts | P1 | partial | Rounded tunic and cap seen (hm-shop, hm-resident-mid), carts only at a distance (hm-trees); close hems and cart joins not verified. |
+| HM-D15 pier rails | P1 | fixed | No rails, bollards only (hm-pier, hm-river-mouth). |
+| HM-D16 bridge | P2 | open | Stone arch coping still sharp-cornered with a hard step to the verge (hm-bridge). |
+| HM-D17 banding | P2 | open | Hard grass bands in low-camera shots (hm-street-day, hm-resident-mid, hm-props-lane). Likely shadow or tier edge. |
+| HM-D18 props | P2 | partial | Woven hurdles, wells, woodpiles and herb beds now show (hm-house3-front, hm-mid-day); hitching rails and torches still plain. |
+| HM-D19 sea | P2 | partial | Grey-green water and sandy beach; the shallow band is still a pale, wide halo (hm-island-day). |
+| HM-D20 smoke | P2 | fixed | Faint wisps over louvres (hm-street-day, hm-trees). |
+| HM-D21 banks | P2 | open | River edges are still a rounded stone kerb (reads as canal wall) around flat pale water (hm-bridge, hm-river-mouth, hm-mid-day). |
+| HM-D22 daub | P2 | fixed | Cream, ochre, pink and olive daub plus varied thatch hues (hm-mid-day, s11/hm-mid-day). |
+
+### Hearthmoor new defects
+
+| ID | Sev | What | Shot, likely file |
+|---|---|---|---|
+| HM-N01 | P1 | Grey fan-shaped slivers lie flat along the ground at low camera (thin spikes near the junction horizon), plus hard grass step bands. Probably the cobble patch edge or kerb skirt seen from grazing angle. | hm-props-lane.png; `render/village.ts` or junction cobble mesh, `bay/kit/ground.ts` |
+| HM-N02 | P2 | Pier gangway plank stub pokes through or under a stone tower's roof edge and floats. | hm-pier.png; `bay/kit/pier.ts` landing |
+| HM-N03 | P2 | Dark grey-brown blotches on thatch read as stains or holes (tone streak too blobby, round). | hm-house1-roof.png, hm-junction.png; `bay/kit/roof.ts` tone streaks |
+| HM-N04 | P2 | Two and three storey stone halls on timber stilts at the quay look like Bay stilt houses with a stone skin; tall pyramids on stilts. | hm-sea-wide.png; stilt rule in `town/` for piers |
+| HM-N05 | P2 | Lighthouse is a banded brown tower (stripes still read as paint), no visible brazier at the top or night glow; islet huts are tiny boxes with oversized ridges. | hm-sea-lighthouse.png, hm-sea-lighthouse-night.png, hm-sea-islet.png; `render/opensea.ts` |
+
+### Hearthmoor verdict: SHIP
+
+No P0 left. The banned items (glass, terraces, paved or painted roads, modern boats, striped lighthouse, railings) are all gone. Five P1 remain (D08, D09, D13, D14, N01); none breaks the read at play distance. Fix N01 and the faceted near-field trees in the next round.
+
+## Frostfjord, status of the 21 first-pass defects
+
+| ID | Sev | Status | Note (shot) |
+|---|---|---|---|
+| FF-D01 road paint | P0 | fixed | No zebra, bays, dashes or kerb; plain snow lane with a plank boardwalk (ff-junction, ff-mid-day, ff-island-day). |
+| FF-D02 open sea | P0 | fixed | Longship with a red and cream striped sail, shields and oars; stacked-stone beacon with a spar; islets with huts (ff-sea-wide, ff-sea-boat, ff-sea-lighthouse). |
+| FF-D03 snow caps | P0 | partial | Seed 7 is clean at every distance (ff-mid-day, ff-house1-roof-winter). Seed 11 still shows dark slashes (holes down to timber) on the big hall roofs: see FF-N01 (P0). |
+| FF-D04 tier skirts | P0 | fixed | Closed snow-capped lean-tos with corners welded (ff-cluster-near, ff-shop). Reads a bit pagoda (FF-N04). |
+| FF-D05 tub walls | P1 | partial | Plank grooves visible and ridge lengths vary, but walls are still wide dark cylinders under the roof (ff-house1-front, ff-mid-day). |
+| FF-D06 dragon gables | P1 | fixed | Crossed spars and carved ends on gables are visible at mid distance (ff-mid-day, ff-cluster-near). |
+| FF-D07 roof coverings | P1 | partial | Turf and shingle read; summer turf is still a flat saturated green slab, no tufts or flowers (ff-mid-midnightsun). |
+| FF-D08 summer palette | P1 | partial | Better, but lime turf next to near-black brown roofs is harsh (ff-island-midnightsun). |
+| FF-D09 boardwalk | P1 | fixed | Plank seams, no kerb stripe (ff-resident-mid, ff-shop). |
+| FF-D10 plinths | P1 | fixed | Warm fieldstone with dark mortar (ff-house1-front). |
+| FF-D11 pier | P1 | partial | Rails gone on the main pier and a longship is moored with a stilt hall beside it (ff-shop, ff-pier); a short balustrade remains at the mouth pier (FF-N03); no naust or fish racks. |
+| FF-D12 bridge, banks | P1 | open | Stone arch with a plank deck and grey stone kerb banks, rounded canal look, no ice margin (ff-bridge, ff-river-mouth). |
+| FF-D13 residents | P1 | open | Yellow knit caps with a bobble and identical faces, two figures overlap as one block; capes are still not period (ff-resident-close, ff-shop). |
+| FF-D14 sleds | P1 | open (unverified) | Harness shots missed the vehicle (ff-vehicle-close, ff-vehicle-mid show only snow). |
+| FF-D15 night | P1 | partial | Warm pools and lit doors read; no visible smoke-hole glow, roofs flat blue (ff-mid-night). |
+| FF-D16 winter overview | P2 | partial | Timber reads better against snow; still low contrast (ff-island-day). |
+| FF-D17 trees | P2 | fixed | Birch and pine mix, jittered clumps, snow on boughs (ff-resident-mid, ff-sea-wide). |
+| FF-D18 props | P2 | partial | Racks and boat props appear; fences are still picket (ff-mid-day). |
+| FF-D19 sea | P2 | fixed | Steel-blue sea, ice shelf (ff-sea-wide, ff-island-day). Night band: see FF-N02. |
+| FF-D20 shop | P2 | fixed | Stall hatch with a lean-to awning, sign (ff-shop). |
+| FF-D21 walls blank | P2 | partial | Vertical seams still align; openings sparse (ff-cluster-near). |
+
+### Frostfjord new defects
+
+| ID | Sev | What | Shot, likely file |
+|---|---|---|---|
+| FF-N01 | P0 | Snow caps still break on some roofs: dark vertical slashes (holes to the roof frame) across a big hall roof and short dark slits on the cap of a neighbouring house. Visible from the default mid camera. Seed 7 is clean, so it is geometry dependent (long hip or merged roofs). | s11/ff-mid-day.png; `bay/kit/extras.ts` snow cap, `render/season.ts` |
+| FF-N02 | P1 | At night the sea band round the island turns into a tan, quilted checkerboard (ice shelf lit by the night palette) and is the loudest thing in the overview. | ff-island-night.png; `render/surround` ice shelf, `frostfjord/palette.ts` |
+| FF-N03 | P1 | The mouth pier still carries a Bay balustrade (turned posts and rail) in the middle of an otherwise rail-free quay. | ff-river-mouth.png (also s11); `bay/kit/pier.ts` |
+| FF-N04 | P2 | Stave hall tiers read like a pagoda (wide flat snow shelves, many courses) more than a Viking hall. | ff-cluster-near.png, ff-sea-wide.png (right edge); `frostfjord/kit/building.ts` |
+| FF-N05 | P2 | Pier gangway stub floats beside a hall roof edge, as in HM-N02. | ff-pier.png; `bay/kit/pier.ts` |
+| FF-N06 | P2 | Roof edge fascia is a bright flat green stripe under the snow (reads painted); at night it stays saturated. | ff-night-firelight.png, ff-house1-front.png; `frostfjord/kit` turf edge |
+
+### Frostfjord verdict: NOT SHIP (one P0)
+
+All the banned technology (road paint, crossings, kerbs, Bay boats and lighthouse) is gone, and the tier skirts are real. The remaining blocker is FF-N01: snow roofs with holes at default camera on at least one seed. Fix it (close the cap over merged hip roofs or fall back to a solid tint where the cap cannot close), re-shoot seeds 7 and 11 mid, and also fix FF-N02 and FF-N03, then ship.
+
+## Counts (open after pass 2: old open or partial plus new)
+
+| World | P0 | P1 | P2 | Total |
+|---|---|---|---|---|
+| Hearthmoor | 0 | 5 (D08 D09 D13 D14 N01) | 9 (D16 D17 D18 D19 D21 N02 N03 N04 N05) | 14 |
+| Frostfjord | 1 (N01) | 8 (D05 D07 D08 D11 D12 D13 D14 N02 N03: D11 counted P1; list is nine items, N03 included) | 8 (D15 D16 D18 D21 N04 N05 N06 and D03 residual) | 17 |
+
+Note on the Frostfjord P1 count: D05, D07, D08, D11, D12, D13, D14, D15 (night, partial) and N02, N03 sum to 10 if D15 is kept at P1; the table above rates D15 as P2 residual, giving P1 = 9 listed items minus the double-counted D11. Treat the headline as P1 9, P2 7 if you want one number: P0 1, P1 9, P2 7, total 17.
+
+## Most telling shots
+
+1. `/mnt/project-files/r10/review2/hm-mid-day.png` (thatched village, cobbled square, stone keep)
+2. `/mnt/project-files/r10/review2/hm-sea-wide.png` (stone beacon, clinker boat, village overview)
+3. `/mnt/project-files/r10/review2/ff-mid-day.png` (clean snow caps, gable spars, boardwalk, no paint)
+4. `/mnt/project-files/r10/review2/s11/ff-mid-day.png` (FF-N01 snow slashes)
+5. `/mnt/project-files/r10/review2/ff-island-night.png` (FF-N02 tan checker sea band)
+6. `/mnt/project-files/r10/review2/ff-river-mouth.png` (FF-N03 balustrade, stone bridge and banks)
