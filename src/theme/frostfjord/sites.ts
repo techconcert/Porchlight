@@ -5,7 +5,7 @@ import type { SiteAct, SiteKind, SiteBuild, WorkSiteKit } from '../sites';
 
 const wood = col(0x8a6a48), woodD = col(0x4d3b2c), grey = col(0x8e8b81), fresh = col(0xc9a27a), cod = col(0xd8c9a8), codD = col(0x9a8a6a), rope = col(0xb8a070), hay = col(0xc9a65e), hayD = col(0xa88a48), turf = col(0x56743a), gravel = col(0x8c8678), steel = col(0xaeb8c0), logEnd = col(0xe0c08a), bark = col(0x6a4a30);
 const WORK: readonly (readonly [number, number])[] = [[9, 15.5]];
-const ground = (season: SiteBuild['season'], base: ReturnType<typeof col>) => (season === 'winter' ? mixc(base, col(0xd6dfd8), 0.9) : base);
+const ground = (season: SiteBuild['season'], base: ReturnType<typeof col>) => (season === 'winter' ? mixc(base, col(0xdde5e0), 0.95) : base);
 const post = (b: Builder, x: number, z: number, y0: number, y1: number, r: number, c = wood) => sweep(b, [[x, y0, z], [x, y1, z]], circleSec(r, 6), (t) => mulc(c, 0.85 + 0.25 * t), { up: [1, 0, 0], round: 0.6 });
 const pole = (b: Builder, a: V, c: V, r: number, col2 = wood) => sweep(b, [a, c], circleSec(r, 6), (t) => mulc(col2, 0.88 + 0.2 * t), { up: [0, 1, 0], round: 0.6 });
 const patch = (b: Builder, rx: number, rz: number, c: ReturnType<typeof col>, lod: number) => blob(b, [0, 0.012, 0], [rx, 0.03, rz], (i) => mulc(c, 0.92 + 0.04 * i), { rows: 2, cols: lod ? 10 : 28 });
