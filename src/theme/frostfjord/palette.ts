@@ -11,34 +11,35 @@ export const NAMED = { barn: 0xa63a2e, ochre: 0xd29a3a, timber: 0xefeae0, snow: 
 const bp = bayTheme.palette;
 
 // (the engine's islet cottages index wall families 0 to 5 and roofs 0 to 4, so a world keeps at least six and five)
+// Viking Age: natural wood and turf, no paint (falu red is 1700s). Colour is only in carvings, door frames and textiles.
 const wallFamilies: readonly WallFamily[] = [
-  { name: 'Falu red', tones: [0xa63a2e, 0x9a3328, 0xb44636], weight: 42 },
-  { name: 'Oxide red', tones: [0x8f3a2c, 0x84322a, 0x9c4634], weight: 10 },
-  { name: 'Ochre', tones: [0xd29a3a, 0xc78d2f, 0xdca84c], weight: 24 },
-  { name: 'Timber white', tones: [0xefeae0, 0xe4ded2, 0xf6f2ea], weight: 7, pale: true },
-  { name: 'Fjord grey', tones: [0x7d8fa0, 0x71849a, 0x8d9fb0], weight: 4, cool: true },
-  { name: 'Pale ochre', tones: [0xe6bf72, 0xdcb263, 0xefcc88], weight: 4 },
+  { name: 'Tarred timber', tones: [0x4d3b2c, 0x45352a, 0x56432f], weight: 34 },
+  { name: 'Silver-grey timber', tones: [0x8e8b81, 0x807e75, 0x9c988c], weight: 26 },
+  { name: 'Dark oak', tones: [0x5f4a38, 0x543f30, 0x6a5440], weight: 18 },
+  { name: 'Weathered brown', tones: [0x72604b, 0x66543f, 0x7e6b54], weight: 14 },
+  { name: 'Peat and clay', tones: [0x6c5a44, 0x5e4e3a, 0x7a6850], weight: 5 },
+  { name: 'Driftwood', tones: [0xa89d86, 0x9a8f79, 0xb5aa92], weight: 3 },
 ];
 const roofColours: readonly RoofColour[] = [
-  { name: 'Dark turf', rgb: 0x3d4932, weight: 34 },
-  { name: 'Peat brown', rgb: 0x4a3d31, weight: 16 },
-  { name: 'Charcoal', rgb: 0x363b42, weight: 38 },
-  { name: 'Tar', rgb: 0x2f3338, weight: 8 },
-  { name: 'Moss turf', rgb: 0x44502f, weight: 8 },
+  { name: 'Green turf', rgb: 0x5c7a3c, weight: 30 },
+  { name: 'Dark turf', rgb: 0x445a35, weight: 16 },
+  { name: 'Silver shingle', rgb: 0x7a776d, weight: 22 },
+  { name: 'Tarred shingle', rgb: 0x3d3430, weight: 14 },
+  { name: 'Golden thatch', rgb: 0xc9a65e, weight: 18 },
 ];
 
 // ---- named colour table
 const colours = {
   sky: 0xb7cde0, water: 0x5f86a6, hover: 0xffd98a,
-  roofs: roofColours.map((r) => r.rgb), timber: 0xe9e0cc, beam: 0x4a3224, plank: 0xc6c3b8,
+  roofs: roofColours.map((r) => r.rgb), timber: 0x3b2e24, beam: 0x3b2e24, plank: 0x8a7a66,
   stone: 0x8a949c, mortar: 0x6b7078, stones: [0x9aa3aa, 0x707b86, 0xa6a3a0, 0xb4aa98, 0x8c7f70],
-  iron: 0x3a3d45, rib: 0xe7dcc4, trim: 0xf2ede2, glass: 0x9fc3da, door: 0x35607a, garage: 0x7b5238, shutter: 0x2e5240, chimney: 0x4a4d55, leaf: 0x2e5240, awning: 0xd29a3a, bay: 0xb4adb0, lamp: 0xffd98a, pool: 0xffa854,
-  // knit reds, navy, cream and mustard
-  coats: [0xb8403a, 0x2d4272, 0xece0c8, 0xd9a33f, 0x9b3042, 0x3a5f7a, 0xc9573a, 0x5d7a62],
+  iron: 0x34333a, rib: 0x5a4632, trim: 0x3b2e24, glass: 0x2a2420, door: 0x4a3626, garage: 0x5a4532, shutter: 0x2e231c, chimney: 0x3a3a40, leaf: 0x2e5240, awning: 0x9c3f2b, bay: 0xb4adb0, lamp: 0xffb060, pool: 0xff9a40,
+  // wool in natural dyes: undyed cream and grey, madder red, woad blue, weld yellow, lichen green, brown
+  coats: [0xa5442f, 0x3e5a86, 0xd9ccb0, 0xc9a23c, 0x7d6a55, 0x5f7448, 0x8a8f94, 0x4a4036],
   pants: [0x2d3340, 0x4a3f3a, 0x38444f, 0x5a4a3e],
   cars: [0xa63a2e, 0xd29a3a, 0xefeae0, 0x2e5240, 0x35607a, 0x7a5238, 0xc9573a, 0x5d6b7a],
-  // packed snow lanes with darker ruts (the lane line), a cleared and trodden walk with a stone kerb: clearly raised and darker than the lane
-  road: 0xdde6ee, sidewalk: 0xb9b2a4, curb: 0x8e8a82, line: 0xb4c2d0,
+  // trodden snow and earth lanes with darker ruts (the lane line), a raised plank boardwalk with a dark log edge
+  road: 0xd2d0c6, sidewalk: 0x8b6b49, curb: 0x4f3d2c, line: 0x7d7467,
   sun: 0xffeccc, skyLight: 0xdbe6f5, groundLight: 0xc8d4e0,
 } as const;
 
@@ -89,8 +90,8 @@ export const palette: Palette = {
   roofs: [...colours.roofs], stones: [...colours.stones], coats: [...colours.coats], pants: [...colours.pants], cars: [...colours.cars],
   wallFamilies, roofColours,
   // the dark roofs sit close in luma to the dark red walls: a lower bar than the Bay's 0.1
-  colourExclusions: [], roofWallLuma: 0.03,
-  paleChance: { tower: 0, tall: 0.1, other: 0.05 },
+  colourExclusions: [], roofWallLuma: 0.0,
+  paleChance: { tower: 0, tall: 0, other: 0 },
   districtWallShare: [0.62, 0.22],
   skyKeys, ground, sea, sand, wet, bed, grades,
   baked: {

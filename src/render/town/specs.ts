@@ -195,8 +195,9 @@ export function cellSpec(ctx: TownCtx, q: number, slot: number, tier = 0): CellS
       const tw = vid.reduce((m, v, k) => m | (ctx.tallAt[v] === 1 ? 1 << k : 0), 0), kp = vid.reduce((m, v, k) => m | (ctx.tallAt[v] === 2 ? 1 << k : 0), 0);
       if (tw | kp) { tall = { tower: tw, keep: kp }; tallKey = `:t${tw}.${kp}`; }
     }
-    key = `${theme().id}:b${pick.kind}:${variant}:${doorArm}.${doorMask}:${garageArm}:${blind}:${chimney}:${ground ? 1 : 0}:${work}:${seed}:${gable}:${terr}:${valley}:${shoulder}:${tower}:${finial}:${bands}:${towerWalls}:${chimMode}:${chimSide}:${rise.join(',')}:${shingle.join('')}:${prof}:${bell}:${half}:${wide}:${cupola}:${dormerP}:${porch ? 1 : 0}:${gw}:${wet}:${stair ? 1 : 0}:${ft ? ft.found + ':' + ft.lifts.map((l) => Math.round(l * 100)).join(',') : ''}:${tier}${tallKey}`;
-    make = () => theme().kit.building(pick.canon, variant, { found: ft?.found, lifts: ft?.lifts, doorArm, doorMask, garageArm, blind, chimney, ground, work, seed, gable, terr, valley, shoulder, tower, finial, bands, towerWalls, chimMode, chimSide, rise, shingle, lod: tier === 2, mid: tier === 1, prof, bell, half, wide, cupola, dormerP, porch, gw, wet, stair, tall });
+    const upper = theme().build.tiers ? vid.reduce((m, v, k) => m | (pick.canon[k] === 2 && ctx.occ.floors(v) > level + 1 ? 1 << k : 0), 0) : 0; // (a world whose kit roofs each tier of a stacked building)
+    key = `${theme().id}:b${pick.kind}:${variant}:${doorArm}.${doorMask}:${garageArm}:${blind}:${chimney}:${ground ? 1 : 0}:${work}:${seed}:${gable}:${terr}:${valley}:${shoulder}:${tower}:${finial}:${bands}:${towerWalls}:${chimMode}:${chimSide}:${rise.join(',')}:${shingle.join('')}:${prof}:${bell}:${half}:${wide}:${cupola}:${dormerP}:${porch ? 1 : 0}:${gw}:${wet}:${stair ? 1 : 0}:${ft ? ft.found + ':' + ft.lifts.map((l) => Math.round(l * 100)).join(',') : ''}:${tier}${tallKey}${upper ? ':u' + upper : ''}`;
+    make = () => theme().kit.building(pick.canon, variant, { found: ft?.found, lifts: ft?.lifts, doorArm, doorMask, garageArm, blind, chimney, ground, work, seed, gable, terr, valley, shoulder, tower, finial, bands, towerWalls, chimMode, chimSide, rise, shingle, lod: tier === 2, mid: tier === 1, prof, bell, half, wide, cupola, dormerP, porch, gw, wet, stair, tall, upper: upper || undefined });
   }
   return { key, make, pick, vid };
 }

@@ -322,6 +322,21 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
     const sw = (pts: V3[], r = 0.013) => roll(K, pts, null, r, -0.1, Math.PI + 0.1, SLOT.TIMBER, (_i, phi) => 0.78 + 0.32 * Math.sin(phi), false, nn, 0);
     sw([W(0, 0.02), W(0, H * 0.5), W(0, H - 0.07)], 0.016); // king post
     if (extras().hoist && win === 0 && !valley && H > 0.5) hoist(K, W(0, H, 0), nn, ax);
+    if (extras().viking) {
+      // Viking gable: no window, a collar or strut; the two rake boards run on past the ridge and cross, each ending in a carved dragon head (red ochre).
+      if (valley || H < 0.2) return;
+      const rake: V3[] = [];
+      for (let i = 8; i >= 0; i--) rake.push(W(ds[i]!, zs[i]! + 0.01, 0.014));
+      const sl = Math.max(0.2, (zs[0]! - zs[1]!) / Math.max(1e-4, ds[1]! - ds[0]!)), past = 0.085;
+      rake.push(W(-past, H + 0.01 + sl * past, 0.014));
+      roll(K, rake, null, 0.017, -0.1, Math.PI + 0.1, SLOT.TIMBER, (_i, phi) => 0.7 + 0.3 * Math.sin(phi), false, nn, 0);
+      const tip = W(-past, H + 0.01 + sl * past, 0.016), dl = Math.hypot(1, sl), dx = -ax[0] / dl, dy = -ax[1] / dl, dz = sl / dl;
+      const head: V3 = [tip[0] + dx * 0.04, tip[1] + dy * 0.04, tip[2] + dz * 0.04 + 0.012];
+      K.beam(tip, head, nn, 0.038, 0.024, SLOT.AWNINGB + k, 1, 0.01);
+      K.beam(head, [head[0] + dx * 0.045, head[1] + dy * 0.045, head[2] - 0.022], nn, 0.026, 0.02, SLOT.AWNINGB + k, 1.05, 0.008);
+      K.prism(head[0] - dx * 0.004, head[1] - dy * 0.004, 0.011, head[2] + 0.006, head[2] + 0.03, SLOT.AWNINGB + k, 0.004, 0.9);
+      return;
+    }
     const r = Math.min(0.1, 0.22 * H), zw = 0.5 * H;
     if (win && !valley && zw + r < H - 0.04 && zAt(r) > zw + 0.02 && r > 0.04) {
       // Window on the post: a half diamond or round (the post is its mullion), glowing like the other windows.

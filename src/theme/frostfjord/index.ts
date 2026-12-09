@@ -23,6 +23,9 @@ export const frostfjordTheme: Theme = {
   id: 'frostfjord',
   kit: { ...bayTheme.kit, building: frostBuilding },
   // steeper roofs, no spires, more and bigger chimneys, sod and plank districts (style 0 sod, 1 planks, 2 shakes)
-  build: { ...rules, roofRise: rules.roofRise * PITCH, spires: false, chimney: { gable: 0.85, hip: 0.55 }, shingle: { weights: [42, 38, 20], cols: [1, 0.8, 0.75] } },
+  // no terraces (lean-to roofs), no spires, tiers roofed per floor; a smoke hole (the chimney slot) on most ridges; the roof style follows the roof colour (turf, shingles, thatch)
+  build: { ...rules, roofRise: rules.roofRise * PITCH, spires: false, terraces: false, tiers: true, chimney: { gable: 0.8, hip: 0.6 }, shingle: { weights: [40, 40, 20], cols: [1, 0.8, 0.75] }, roofStyle: (roof) => (roof <= 1 ? 0 : roof <= 3 ? 1 : 3) },
+  // no window boxes (there are no windows to hang them under): the one look draws nothing
+  events: { ...bayTheme.events, boxes: 1, windowBox: () => undefined },
   palette, sky, surround, ambience, sound, tools, trades: tradeKit, text, keeps, mobility, residents, props,
 };

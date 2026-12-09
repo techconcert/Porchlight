@@ -201,8 +201,9 @@ export function makeRoofs(ring: number[][], floors: (v: number) => number, force
       if (nb.filter((n) => floors(n) > floors(v)).length === 1 && nb.every((n) => floors(n) > floors(v) || floors(n) === 0) && unit(v, 300) < 0.45) { decks.set(v, false); leans.add(v); }
     }
   };
+  const noDecks = theme().build.terraces === false; // a world without terraces (Frostfjord): a lower roof against a taller wall is a pitched lean-to
   const terrace = (v: number): boolean => {
-    if (floors(v) === 0) return false;
+    if (floors(v) === 0 || noDecks) return false;
     if (!decks.has(v)) plan(v);
     return decks.get(v)!;
   };
@@ -219,6 +220,7 @@ export function makeRoofs(ring: number[][], floors: (v: number) => number, force
     const hubUp = hv === 1 ? 3.2 + (BIG_BELL - 3.2) * big : hv === 2 ? 2.2 + (BIG_LANTERN - 2.2) * big : hubArm !== undefined ? 0.55 : 1;
     const rise = (1 + (unit(v, 31) * 0.3 - 0.1 + 0.0) * (1 - big)) * (1 - BIG_EASE * big) * (b2 ? archRise(b2, archOf(b2)) : 1) * hubUp;
     if (f === 0 || terrace(v)) return PLAIN(rise);
+    if (noDecks && f > 0 && r.some((n) => floors(n) > f)) leans.add(v);
     if (leans.has(v)) return { ...PLAIN(0.37), kind: 'lean' };
     const pw = hallOf(v);
     if (pw >= 0) return { ...PLAIN(rise * 0.5), kind: 'hall', wide: pw };

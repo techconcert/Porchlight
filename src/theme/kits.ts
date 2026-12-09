@@ -195,4 +195,8 @@ export interface BuildRules {
   roofStyle?: (roofIndex: number, district: number) => number;
   /** Does a lone tall vertex ever get a spire (a tower cone)? Default (absent) true; a world without towers sets false and such a vertex gets a plain or gabled roof. */
   spires?: boolean;
+  /** A world without terraces (Frostfjord): a lower roof against a taller wall is a pitched lean-to, never a flat deck. Default (absent) true. */
+  terraces?: boolean;
+  /** The engine tells the kit which wall corners carry another floor above (`BuildingOpts.upper`), so it can roof each tier. */
+  tiers?: boolean;
 }
