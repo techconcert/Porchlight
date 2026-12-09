@@ -19,3 +19,16 @@ Done 2026-12-09 on branch r10-hearthmoor.
 - Phase 1 review fixes: horse rebuilt from round ellipsoids and tapering tubes with round hooves; carts and wagons ignore the car tint and take oak and weathered wood tones (an occasional muted red or blue board); oaks and fruit orchard trees (`hearthmoor/trees.ts`), no pink blossom.
 - e2e: `e2e/r10-hm-buildings.mjs` (also `BUILDINGS=1 node e2e/r10-hearthmoor.mjs`): village fixture, castle keep and stone tower, street, mid and island views, shots `p2-*.png`.
 - Known gaps: a jetted wall next to a blind (non-jetted) wall leaves a 5 cm step at the corner; thatch hips meeting dormers still look lumpy close up; keep deck is a bare cobble yard; the far copy of keep and tower walls is banded, not stoned; mill, quays, cranes are phase 3.
+
+# R10 Hearthmoor, phase 3: medieval rework (user rejected the half-timbered look, 2026-12-09)
+
+Reworked to docs/specs/r10-references.md (no glass, no roads, no terraces, one-storey thatched cottages, stone for anything taller).
+
+- Cottages: hand-plastered wattle and daub (`dn` noise in `wallArm`), low rubble footing (0.13), dark sill beam, box-frame braces, plank doors, small unglazed openings with plank shutters (open, closed or ajar; dark room behind), shop = counter hatch (top shutter propped as canopy, bottom folded flat), no awning, no lantern, no porch, no dormers, smoke louvre (`louvre`, build.ts) in place of the chimney, steeper thatch (roofRise x1.22) with streaked tone. Jetty removed from the Hearthmoor look.
+- Stone: `build.tall` towerFloors 2: every vertex of 2+ storeys is stone with slate; lone vertex cone only from 4 storeys (`coneFloors`), `spires: false`; keeps unchanged (crenellated, turrets).
+- No terraces: `BuildRules.terraces: false` makes `makeRoofs(noDecks)` turn every would-be deck into a low pitched lean-to or hip (no hubs); keep tops stay crenellated decks via the kit.
+- Lanes: `BuildRules.lane.unpaved` -> `groundTemplate(look.unpaved)`: sloped verge edge instead of a kerb, wheel ruts instead of dashes, no paint on the turning head; render/overlays.ts draws no crossings and replaces painted bays by hitching rails with a trough (`props.hitch`). Palette: earth road, trodden-grass verge.
+- Props (`hearthmoor/props.ts`): torches (every fifth an iron brazier), wattle hurdles, log benches, stone well, woodpiles, haystacks, cabbage beds, herbs, medieval wall decor (log bench, firewood, trough, jug, stool, bee skep, cart wheel), herb bundles for window boxes, no string lights.
+- Shared files touched (all gated, Bay output unchanged): bay/kit/walls.ts (`rustic`, `louvre`), bay/kit/build.ts (`GroundLook`, `look.rustic`), bay/kit/roof.ts (thatch tone streaks, thatch only), town/roofs.ts (`noDecks`), render/town.ts, render/overlays.ts, theme/kits.ts, theme/types.ts, modules/layout.ts.
+- e2e: `e2e/r10-hm-cottages.mjs` (cottages, lean-to, shop, night; `p3c-*`), `e2e/r10-hm-buildings.mjs hearthmoor p3` (`p3-*`).
+- Known gaps: open sea (beacon tower, cogs, islet huts) not done, still the Bay's lighthouse, sailboats and ferry; no smoke wisp from the louvre; walls are one storey tall (2.6 m, engine constant) so cottages read tall; the second lean-to roof can pinch at inner corners; keep deck is still a bare cobble yard.

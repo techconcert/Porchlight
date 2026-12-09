@@ -236,3 +236,7 @@ Issue #6: eight official Townscaper store screenshots were studied (outside the 
 ## Ferry and islet village (R7 #82)
 - The ferry is double-ended (it never turns round), cream hull with a blue band, red cabin roof and funnel; it waits for boats ahead. Its islet gets a plank jetty and three cottages in the islet cottage style, merged into the open-sea meshes (no new draw calls).
 - Festivals (R7 #86): evenings only, now and then; floating lanterns on open water or bunting and lights over a square or shop street, taken down by 22:00. Halos are soft additive sprites that grow with the night; nothing blinks or flashes.
+
+## Hearthmoor (medieval village, R10)
+
+Real history, not the Bay in brown: one-storey wattle-and-daub cottages (limewash or ochre, hand-plastered, dark box frame, low rubble footing), steep thatch low over the walls with a ridge smoke louvre and no chimney, small unglazed openings with plank shutters (never glass), plank doors. Anything of two or more storeys is stone throughout (tower house, keep, castle cluster) with slate; no timber upper floors, no jetties, no terraces or railings: a lower roof against a taller wall is a pitched lean-to. Lanes are packed earth with ruts and trodden verges (no kerbs, paint, crossings; bays are hitching rails with a trough). Props: torches and braziers, wattle hurdles, log benches, stone well, woodpiles, haystacks. Spec: docs/specs/r10-references.md.
