@@ -77,3 +77,13 @@ Done (all gated on `Extras.viking`, the Bay is untouched):
 - e2e: `e2e/ff-close.mjs` has `JOIN=1` join close-ups (join-0..2) and `e2e/ff-sleds.mjs` (follow-cam sled shots, not yet working: a camera low near the ground does not show the sled in headless runs, a high one does; the sled moves at any clock speed above 0, and at speed 0 the figures are not redrawn). The sled shots were NOT looked at, so the new reindeer and prow are unverified visually.
 
 Not done: stave hall top (steep gable, finials, deeper tier skirts), stilted boathouses (plan: pass `wet` for slot 2 over a stilted gap in `specs.ts` when `theme().build.tiers`, and let the kit's boat-door rule accept `o.wet` without `o.ground`, one door in three by hash), rough-stone river banks, rune stones. The lean-to against a hip still ends in a rounded dome where it meets a taller wall (see hall-2); a gable-ended mono-pitch would be cleaner.
+
+## Phase 7: stave hall tiers and boathouses (Sonnet), 2026-12-09
+
+Done (all gated on `Extras.viking`; Bay parity 30 of 30 identical):
+- Tier skirt (`walls.ts skirt`): stepped shingle pent roof, out 0.30, drop 0.16 plus 4 courses of 0.014 (about 36 degrees), each course has a dark butt edge facing outward (reads through the snow), fascia 0.05, dark soffit, carved brackets (none on the corner extension). `skirtExt` in `build.ts` is 0.30 to match.
+- Top roof: verified a steep gable with crossed dragon bargeboards, no cone (spires:false holds).
+- Boathouses: `BuildingOpts.over` (bit mask of corners on stilts over the sea, set in `render/town/specs.ts` only when `theme().build.tiers`, slot 2; cache key only when set). Kit: one wall per such cell becomes a wide boat door, dark inside, with a small faering bow (`kind2` in `build.ts`, garage branch in `walls.ts`). Viking boat doors (river houses too) are now dark, not the garage brown.
+- e2e/ff-boat.mjs: stilt house close and mid shots.
+
+Gaps: convex-corner hip of two skirts still shows a small sheared patch beside lean-tos at the far right of some boathouse shots; the faering bow is tiny; stilt houses keep the Bay's timber frame (no plank walls beyond staves, no turf-specific roof).
