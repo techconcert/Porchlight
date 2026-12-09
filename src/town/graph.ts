@@ -1,13 +1,20 @@
 /** A navigation graph: nodes with positions (grid space) and weighted directed edges. Used for both roads and sidewalks. */
-export interface Edge { to: number; cost: number; lane?: number; cross?: boolean }
+export interface Edge {
+  to: number; cost: number; lane?: number; cross?: boolean;
+  /** Level of the edge's start node (R9-TS-14); an edge whose end is on another level is a change of level (a lift, a ramp). Always 0 today. */
+  level?: number;
+}
 /** `h` gives the road surface height (ground, bridge ramps and decks) at a grid point; absent means flat. */
 export interface Graph {
   x: number[]; y: number[]; adj: Edge[][]; h?: (x: number, y: number) => number;
   /** Half the width of the walkable strip at a node (absent: wide enough); walkers keep their sideways shift within it. */
   room?: number[];
+  /** Level of each node (R9-TS-14): 0 is the ground; absent means every node is on level 0. Nodes on other levels are for worlds with stacked networks (tubes, bridges); nothing builds them yet. */
+  level?: number[];
 }
 
-export function addNode(g: Graph, x: number, y: number): number {
+export function addNode(g: Graph, x: number, y: number, level = 0): number {
+  g.level?.push(level);
   g.x.push(x);
   g.y.push(y);
   g.adj.push([]);
@@ -25,7 +32,7 @@ const dist = (g: Graph, a: number, b: number) => {
 
 /** Directed edge with Euclidean cost. */
 export function link(g: Graph, a: number, b: number, lane?: number, cross?: boolean): void {
-  g.adj[a]!.push({ to: b, cost: dist(g, a, b) * (cross ? CROSS_COST : 1), lane, cross });
+  g.adj[a]!.push({ to: b, cost: dist(g, a, b) * (cross ? CROSS_COST : 1), lane, cross, level: g.level?.[a] ?? 0 });
 }
 
 /** Connected-component id per node (follows edges both ways; both graphs are built symmetric or nearly). */
@@ -47,8 +54,21 @@ export function components(g: Graph): Int32Array {
   return id;
 }
 
+/** Level of node n (0 when the graph has no levels). */
+export const levelOf = (g: Graph, n: number): number => g.level?.[n] ?? 0;
+
+/** Options of `astar` (R9-TS-14). */
+export interface AstarOpts {
+  /** Cost added for every level an edge climbs or drops (default 0: levels are free to change). */
+  levelCost?: number;
+  /** Search only nodes on these levels (default: all). `from` and `to` must be on one of them. */
+  levels?: readonly number[];
+}
+
 /** A* with a binary min-heap and a Euclidean heuristic. Returns the node path from..to inclusive, or null. */
-export function astar(g: Graph, from: number, to: number): number[] | null {
+export function astar(g: Graph, from: number, to: number, opts: AstarOpts = {}): number[] | null {
+  const { levelCost = 0, levels } = opts;
+  if (levels && !(levels.includes(levelOf(g, from)) && levels.includes(levelOf(g, to)))) return null;
   const n = g.x.length;
   const gScore = new Float64Array(n).fill(Infinity), prev = new Int32Array(n).fill(-1), closed = new Uint8Array(n);
   const heap: [number, number][] = []; // [f, node]
@@ -87,7 +107,8 @@ export function astar(g: Graph, from: number, to: number): number[] | null {
     if (closed[a]) continue;
     closed[a] = 1;
     for (const e of g.adj[a]!) {
-      const t = gScore[a]! + e.cost;
+      if (levels && !levels.includes(levelOf(g, e.to))) continue;
+      const t = gScore[a]! + e.cost + (levelCost ? levelCost * Math.abs(levelOf(g, e.to) - levelOf(g, a)) : 0);
       if (t < gScore[e.to]!) {
         gScore[e.to] = t;
         prev[e.to] = a;

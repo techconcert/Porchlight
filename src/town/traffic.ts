@@ -2,7 +2,7 @@ import { BUILDING_CAPACITY_CAP, CAR_L, CAR_ONE_IN, HOUSEHOLD, MAX_CARS } from '.
 import { theme } from '../theme';
 import { hash } from '../grid/rng';
 import type { Building } from './buildings';
-import { astar } from './graph';
+import { astar, levelOf } from './graph';
 import { garageKey, INTERSECTION, type RoadGraph, type Spot } from './roads';
 import type { Route } from './walkers';
 import type { VehicleKind } from '../theme/kits';
@@ -41,7 +41,8 @@ export interface Car extends Pose {
   vf: number[];
   dirty: boolean;
 }
-interface Box { occ: Car | null; queue: Car[] }
+/** The occupancy of one junction box (R9-TS-14: `level` of the junction, always 0 today). */
+interface Box { occ: Car | null; queue: Car[]; level: number }
 
 /** The kind index of a car by hash: shares in percent are reduced by their gcd and the last kind takes the lowest slots (the Bay's 75 and 25 give a van when hash % 4 is 0, as in Release 8). */
 export function pickKind(vehicles: readonly { share: number }[], h: number): number {
@@ -174,7 +175,7 @@ export class Traffic {
   }
   private box(v: number): Box {
     let b = this.boxes.get(v);
-    if (!b) this.boxes.set(v, b = { occ: null, queue: [] });
+    if (!b) this.boxes.set(v, b = { occ: null, queue: [], level: levelOf(this.roads, this.nodeOf.get(v) ?? -1) });
     return b;
   }
   private leave(car: Car): void {
