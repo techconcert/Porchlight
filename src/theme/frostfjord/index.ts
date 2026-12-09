@@ -19,13 +19,16 @@ import { seaParts } from './sea';
 const sky: SkyKit = { kind: 'dome', keys: palette.skyKeys, aurora: true };
 const surround: SurroundKit = { ...bayTheme.surround, ice: true, water: palette.sea, shore: { sand: palette.sand, wet: palette.wet, bed: palette.bed } };
 
+/** Storeys: about 93% one storey (longhouses); a few stave halls of 2 or 3 storeys stand alone as landmarks. */
+function floorsAt(n: number): number { return n < 0.045 ? 2 : n < 0.065 ? 3 : 1; }
+
 export const frostfjordTheme: Theme = {
   ...bayTheme,
   id: 'frostfjord',
   kit: { ...bayTheme.kit, building: frostBuilding, ground: frostGround },
   // steeper roofs, no spires, more and bigger chimneys, sod and plank districts (style 0 sod, 1 planks, 2 shakes)
   // no terraces (lean-to roofs), no spires, tiers roofed per floor; a smoke hole (the chimney slot) on most ridges; the roof style follows the roof colour (turf, shingles, thatch)
-  build: { ...rules, roofRise: rules.roofRise * PITCH, spires: false, terraces: false, tiers: true, chimney: { gable: 0.8, hip: 0.6 }, shingle: { weights: [40, 40, 20], cols: [1, 0.8, 0.75] }, roofStyle: (roof) => (roof <= 1 ? 0 : roof <= 3 ? 1 : 3), lane: { unpaved: true } },
+  build: { ...rules, roofRise: rules.roofRise * PITCH, spires: false, terraces: false, tiers: true, chimney: { gable: 0.8, hip: 0.6 }, shingle: { weights: [40, 40, 20], cols: [1, 0.8, 0.75] }, roofStyle: (roof) => (roof <= 1 ? 0 : roof <= 3 ? 1 : 3), lane: { unpaved: true }, steads: { minRow: 2, maxRow: 4 }, floorsAt },
   // no window boxes (there are no windows to hang them under): the one look draws nothing
   events: { ...bayTheme.events, boxes: 1, windowBox: () => undefined },
   palette, sky, surround, ambience, sound, tools, trades: tradeKit, text, keeps, mobility, residents, props,

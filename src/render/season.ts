@@ -7,7 +7,7 @@ import type { Season } from '../town/season';
  * No geometry changes; in summer every amount is zero and each pixel is as it was. The change eases over a few seconds.
  */
 const u = {
-  uSeasonSnow: { value: 0 }, uSeasonSnowColor: { value: new Color() },
+  uSeasonSnow: { value: 0 }, uRiverIce: { value: 0 }, uSeasonSnowColor: { value: new Color() },
   uSeasonMeadow: { value: new Color() }, uSeasonMeadowK: { value: 0 },
   uSeasonLeaf0: { value: new Color() }, uSeasonLeaf1: { value: new Color() }, uSeasonLeaf2: { value: new Color() }, uSeasonLeafK: { value: 0 },
   uSeasonPetal: { value: new Color() }, uSeasonBlossom: { value: 0 },
@@ -16,7 +16,7 @@ const u = {
 /** What a material draws, which decides how the season takes to it. */
 export type SeasonKind = 'ground' | 'town' | 'leaf' | 'blossom' | 'conifer' | 'prop' | 'snow';
 
-const PARS = `uniform float uSeasonSnow, uSeasonMeadowK, uSeasonLeafK, uSeasonBlossom; uniform vec3 uSeasonSnowColor, uSeasonMeadow, uSeasonLeaf0, uSeasonLeaf1, uSeasonLeaf2, uSeasonPetal;
+const PARS = `uniform float uRiverIce, uSeasonSnow, uSeasonMeadowK, uSeasonLeafK, uSeasonBlossom; uniform vec3 uSeasonSnowColor, uSeasonMeadow, uSeasonLeaf0, uSeasonLeaf1, uSeasonLeaf2, uSeasonPetal;
 float seasonGreen(vec3 c) { return smoothstep(1.08, 1.35, c.g / max(max(c.r, c.b), 0.001)); }
 vec3 seasonTint(vec3 c, vec3 to, float ref) { return to * clamp(dot(c, vec3(0.3, 0.59, 0.11)) / ref, 0.45, 1.35); }
 `;
@@ -79,7 +79,7 @@ export function updateSeason(season: Season, dt: number): number {
   if (s.grassK > 0) { if (grassNew) u.uSeasonMeadow.value.set(s.grass); else ease(u.uSeasonMeadow.value, s.grass); }
   if (s.leafK > 0) [u.uSeasonLeaf0, u.uSeasonLeaf1, u.uSeasonLeaf2].forEach((c, i) => { if (leafNew) c.value.set(s.leaves[i]!); else ease(c.value, s.leaves[i]!); });
   for (const key of ['snow', 'grassK', 'leafK', 'blossom'] as const) { now[key] += (s[key] - now[key]) * k; if (Math.abs(s[key] - now[key]) < 0.003) now[key] = s[key]; }
-  u.uSeasonSnow.value = now.snow; u.uSeasonMeadowK.value = now.grassK; u.uSeasonLeafK.value = now.leafK; u.uSeasonBlossom.value = now.blossom;
+  u.uSeasonSnow.value = now.snow; u.uRiverIce.value = theme().surround.ice ? now.snow : 0; /* (Frostfjord: ice shelves grow from the river banks with the snow) */ u.uSeasonMeadowK.value = now.grassK; u.uSeasonLeafK.value = now.leafK; u.uSeasonBlossom.value = now.blossom;
   u.uSeasonSnowColor.value.set(theme().ambience.snow); u.uSeasonPetal.value.set(theme().ambience.petal);
   return now.snow;
 }

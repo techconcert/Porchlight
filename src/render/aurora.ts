@@ -17,10 +17,10 @@ void main() {
 const FRAG = `uniform float uT, uInt, uSeed; varying vec2 vUv;
 void main() {
   float x = vUv.x, y = vUv.y;
-  float rays = 0.5 + 0.5 * sin(x * 260.0 + 5.0 * sin(x * 17.0 + uT * 0.3 + uSeed) + uT * 0.25 + y * 6.0 * sin(x * 9.0 + uSeed));
-  rays = mix(0.45, 1.0, rays * rays);
+  float rays = 0.5 + 0.5 * sin(x * 90.0 + 5.0 * sin(x * 17.0 + uT * 0.3 + uSeed) + uT * 0.25 + y * 6.0 * sin(x * 9.0 + uSeed));
+  rays = mix(0.62, 1.0, rays);
   float body = 0.7 + 0.3 * sin(x * 7.0 + uT * 0.12 + uSeed * 3.0);
-  float fade = smoothstep(0.0, 0.05, y) * (0.3 + 0.7 * exp(-y * 3.2)) * pow(1.0 - y, 1.3) * pow(sin(3.14159 * x), 0.6);
+  float fade = smoothstep(0.0, 0.2 + 0.08 * sin(x * 23.0 + uT * 0.2), y) * (0.3 + 0.7 * exp(-y * 3.2)) * pow(1.0 - y, 1.3) * pow(sin(3.14159 * x), 0.6);
   vec3 c = mix(vec3(0.18, 1.0, 0.55), vec3(0.55, 0.28, 0.95), smoothstep(0.3, 0.95, y));
   gl_FragColor = vec4(c * 0.9, fade * rays * body * uInt * 0.55);
 }`;

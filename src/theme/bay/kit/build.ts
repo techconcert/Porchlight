@@ -39,7 +39,9 @@ export function buildingTemplate(c: States, variant: number, o: BuildingOpts = {
   const gable = o.gable ?? 0, terr = o.terr ?? 0, seed = o.seed ?? 0, lod = o.lod ?? false;
   const look = o.look ?? {};
   const shop = (k: number) => ((work >> k) & 1) === 1;
-  const kind = (i: number): Opening => (doorArm === i || (doorMask >> i) & 1 ? 'door' : garageArm === i ? 'garage' : (blind >> i) & 1 ? 'blind' : 'window');
+  const base = (i: number): Opening => (doorArm === i || (doorMask >> i) & 1 ? 'door' : garageArm === i ? 'garage' : (blind >> i) & 1 ? 'blind' : 'window');
+  // Viking boathouse: a ground-floor wall that faces a river (the corner across it is river) opens in a wide boat door
+  const kind = (i: number): Opening => (extras().viking && o.ground && base(i) === 'window' && (((o.wet ?? 0) >> (c[i] === 2 ? (i + 1) % 4 : i)) & 1) === 1 ? 'garage' : base(i));
   const isWall = (i: number) => { const a = c[i]!, b = c[(i + 1) % 4]!; return (a === 2 && b < 2) || (b === 2 && a < 2); };
   const K = new Kit(T);
   K.mid = !!o.mid;

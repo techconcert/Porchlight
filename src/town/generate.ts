@@ -5,6 +5,7 @@ import { hash, makeRng } from '../grid/rng';
 import { deriveBuildings } from './buildings';
 import { clusterSpots, placeProps, treeClear } from './props';
 import { stairLands } from './stairs';
+import { longhouseRow } from './steads';
 import { hasWater } from '../theme/surround';
 import { theme } from '../theme';
 
@@ -199,15 +200,24 @@ export function generateTown(grid: Grid, occ: Occupancy, nbrs: number[][], seed:
   };
   const fits = (v: number) => fits0(v) && (!plots || tallAt(v) || clusterOk(v));
   const order = Array.from({ length: V }, (_, v) => v).sort((a, b) => hash(a, seed + 3) - hash(b, seed + 3));
-  const build = (v: number) => {
+  const build = (v: number, rowFloors?: number) => {
     const r = radius(v), shop = served(v) && r < 0.5 && noise(v, 4) < 0.32;
-    const floors = theme().build.floorsAt?.(noise(v, 5), r, P[v * 2]!, P[v * 2 + 1]!) ?? 1 + Math.floor(noise(v, 5) * 2.4) + (r < 0.3 ? 1 : 0);
+    const floors = rowFloors ?? theme().build.floorsAt?.(noise(v, 5), r, P[v * 2]!, P[v * 2 + 1]!) ?? 1 + Math.floor(noise(v, 5) * 2.4) + (r < 0.3 ? 1 : 0);
     for (let i = 0; i < floors; i++) occ.addHouse(v, shop && i === 0);
     if (shop) shops.add(v);
     placed.push(v);
   };
-  for (const v of order) if (fits(v) && landRoadNext(v) && noise(v, 6) < 0.9 - 0.55 * radius(v)) build(v);
-  for (const v of order) if (fits(v) && !landRoadNext(v) && nbrs[v]!.some((n) => placed.includes(n)) && noise(v, 7) < 0.55 - 0.4 * radius(v)) build(v);
+  const steads = theme().build.steads;
+  if (steads) { // farmsteads: halls alone, longhouses in rows of one storey, the ring around each left as yard
+    for (const v of order) {
+      if (!fits(v) || !landRoadNext(v) || noise(v, 6) >= 0.9 - 0.55 * radius(v)) continue;
+      const f = theme().build.floorsAt?.(noise(v, 5), radius(v), P[v * 2]!, P[v * 2 + 1]!) ?? 1;
+      const row = f > 1 ? [v] : longhouseRow(P, nbrs, v, steads.minRow + Math.floor(noise(v, 10) * (steads.maxRow - steads.minRow + 1)), (u) => fits(u) && landRoadNext(u));
+      row.forEach((u, i) => { if (i === 0 || fits(u)) build(u, f); });
+      for (const u of row) for (const n of nbrs[u]!) if (!occ.hasRoad(n) && !row.includes(n)) reserved.add(n);
+    }
+  } else for (const v of order) if (fits(v) && landRoadNext(v) && noise(v, 6) < 0.9 - 0.55 * radius(v)) build(v);
+  if (!steads) for (const v of order) if (fits(v) && !landRoadNext(v) && nbrs[v]!.some((n) => placed.includes(n)) && noise(v, 7) < 0.55 - 0.4 * radius(v)) build(v);
   if (!shops.size) { // a town with no shop has no jobs: turn the ground floor of a street building near the middle into one
     const v = placed.filter(landRoadNext).sort((a, b) => radius(a) - radius(b))[0];
     if (v !== undefined) { const f = occ.floors(v); while (occ.removeTop(v)); for (let i = 0; i < f; i++) occ.addHouse(v, i === 0); }
@@ -217,7 +227,7 @@ export function generateTown(grid: Grid, occ: Occupancy, nbrs: number[][], seed:
   // 4. Top-up: add houses beside the streets (and road spurs to the emptiest corners) until coverage reaches the target band; then trim if it overshot.
   const N = landCount(grid);
   const cover = () => coverage(grid, occ, nbrs, seed);
-  for (let it = 0; it < 40 && cover() < COVER_MIN; it++) {
+  for (let it = 0; it < 40 && !steads && cover() < COVER_MIN; it++) {
     const need = Math.max(3, Math.ceil((COVER_AIM - cover()) * N * 0.4));
     const spots = order.filter(fits).sort((a, b) => Number(landRoadNext(b)) - Number(landRoadNext(a)));
     if (plots) { let n = 0; for (const v of spots) { if (n >= need) break; if (fits(v)) { build(v); n++; } } } else for (const v of spots.slice(0, need)) build(v);

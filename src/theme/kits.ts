@@ -223,6 +223,8 @@ export interface BuildRules {
   floorsAt?: (noise: number, radius: number, x: number, y: number) => number;
   /** Generated houses stand on their own plots (Hearthmoor): a house is at most `max` cells (one more with chance `rare`) and a free cell lies between houses; tall keep cells are exempt. Absent: the Bay's blocks. */
   plots?: { max: number; rare: number };
+  /** Farmsteads (Frostfjord; absent in the Bay): the generator builds each plot as a row of `minRow` to `maxRow` one-storey cells along a street (or one hall if `floorsAt` gives 2 or more storeys) and keeps the ring around it free as yard; no coverage top-up. */
+  steads?: { minRow: number; maxRow: number };
   /** Flat terrace decks (Bay: true). A world with `false` (Hearthmoor, Frostfjord) roofs every lower part beside a taller wall with a low pitched lean-to, and has no courtyard or bell hubs. */
   terraces?: boolean;
   /** The engine tells the kit which wall corners carry another floor above (`BuildingOpts.upper`), so it can roof each tier. */
