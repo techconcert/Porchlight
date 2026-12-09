@@ -70,6 +70,10 @@ export class Town {
   /** Shop flag and unit id per cell (level * V + vertex), to know which cells to rebuild when an edit changes them. */
   private shopCell = new Uint8Array(0);
   private unit: Int32Array = new Int32Array(0);
+  /** The roof vents of the town (a chimney, or a smoke louvre in a world with `look.rustic`), for smoke: quad, vertex, mode (0 slope, 1 party wall, 2 shoulder) and the roof level; a cone finial is not a vent. Identity of `chimneyMap` changes when they do. */
+  get chimneyMap(): ReadonlyMap<number, number> { return this.chimneys; }
+  get slotCount(): number { return this.slots; }
+
   /** Cell (quad * slots + slot) -> vertex carrying the building's one chimney / edge (owner * V + other) holding its one door. */
   private chimneys = new Map<number, number>();
   /** Cell (quad * slots + slot) -> vertex whose apex carries the building's cupola (archetype D). */

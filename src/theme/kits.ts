@@ -247,4 +247,6 @@ export interface VillageKit {
   axleY: number;
   cobble: RGB[];
   cobbleRadius: number;
+  /** Smoke wisps from the roof vents (louvres): colour (warm grey) and base strength 0..1. Absent: none. */
+  smoke?: { color: number; base: number };
 }

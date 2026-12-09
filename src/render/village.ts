@@ -6,6 +6,8 @@ import { makeGroundAt } from '../grid/terrain';
 import { Builder } from '../theme/geo';
 import { theme } from '../theme';
 import { withPools } from './pools';
+import { createSmoke } from './smoke';
+import type { Season } from '../town/season';
 
 /** Waterwheels: at most MILLS per island, MILL_GAP apart (world units); detail within WHEEL_RING, nothing beyond. Cobble patches show within COBBLE_RING of the camera. */
 const MILLS = 3, MILL_GAP = 9, WHEEL_RING = [14, 50] as const, COBBLE_RING = 26, WHEEL_TURN = 0.55;
@@ -60,7 +62,8 @@ export function createVillageView(scene: Scene) {
     const m = new InstancedMesh(b.geometry(), mat, MILLS); m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; m.count = 0; m.visible = false; scene.add(m); return m;
   };
   const wheels = kit ? [mkInst(kit.wheel, 0), mkInst(kit.wheel, 1)] : [], frames = kit ? [mkInst(kit.frame, 0), mkInst(kit.frame, 1)] : [];
-  let sites: MillSite[] = [], patches: { mesh: Mesh; x: number; y: number }[] = [];
+  const smoke = kit?.smoke ? createSmoke(scene, kit.smoke.color, kit.smoke.base) : null;
+  let sites: MillSite[] = [], patches: { mesh: Mesh; x: number; y: number }[] = [], gridNow: Grid | null = null, occNow: Occupancy | null = null;
   const pose = (m: InstancedMesh, i: number, s: MillSite, spin: number) => { o.position.set(s.x, s.z + kit!.axleY, -s.y); o.rotation.set(0, s.yaw, 0); o.rotateZ(spin); o.updateMatrix(); m.setMatrixAt(i, o.matrix); };
 
   /** Junction cobbles: irregular six-sided stones (a fan of six triangles, lighter in the middle) in a jittered hex lattice, thinning out towards the rim, on a dark bed. */
@@ -105,13 +108,15 @@ export function createVillageView(scene: Scene) {
 
   function set(grid: Grid, occ: Occupancy, nbrs: number[][], seed: number): void {
     if (!kit) return;
+    gridNow = grid; occNow = occ;
     sites = millSites(grid, occ, nbrs, seed);
     cobbles(grid, occ, nbrs);
   }
 
   /** Turn the wheels (a slow turn, `seconds` of wall time) and show what is near the camera. */
-  function update(cam: Vector3, seconds: number): void {
+  function update(cam: Vector3, seconds: number, life?: { town: { chimneyMap: ReadonlyMap<number, number>; slotCount: number; roofPlan: { roof(v: number): { rise: number } } }; hour: number; season: Season }): void {
     if (!kit) return;
+    if (smoke && life && gridNow && occNow) smoke.update(gridNow, occNow, life.town.chimneyMap, life.town.slotCount, (v) => life.town.roofPlan.roof(v).rise, seconds, life.hour, life.season, cam);
     const n = [0, 0];
     sites.forEach((s) => {
       const d = Math.hypot(cam.x - s.x, cam.y - s.z, cam.z + s.y), lod = d < WHEEL_RING[0] ? 0 : d < WHEEL_RING[1] ? 1 : 2;
@@ -122,6 +127,6 @@ export function createVillageView(scene: Scene) {
     [0, 1].forEach((l) => { for (const m of [wheels[l]!, frames[l]!]) { m.count = n[l]!; m.visible = n[l]! > 0; m.instanceMatrix.needsUpdate = true; } });
     for (const p of patches) p.mesh.visible = Math.hypot(cam.x - p.x, cam.z + p.y) < COBBLE_RING + 14;
   }
-  return { set, update, get sites() { return sites; }, get patches() { return patches.length; }, patchList: () => patches.map((p) => ({ x: p.x, y: p.y })) };
+  return { set, update, get sites() { return sites; }, get patches() { return patches.length; }, get vents() { return smoke?.count ?? 0; }, ventList: () => Array.from(smoke?.list ?? []), ventIds: () => smoke?.ids ?? [], patchList: () => patches.map((p) => ({ x: p.x, y: p.y })) };
 }
 export type VillageView = ReturnType<typeof createVillageView>;

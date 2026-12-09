@@ -406,7 +406,7 @@ view.renderer.setAnimationLoop((now) => {
   ideas.update(dtMs / 1000); // (#77)
   events.update(clock.hour, (dtMs / 1000) * clock.speed);
   eventsView.update(events, view.camera.position, now / 1000, light.home);
-  village.update(view.camera.position, now / 1000);
+  village.update(view.camera.position, now / 1000, { town: w.town, hour: clock.hour, season });
   figures.draw(w.peds.walkers.values(), w.peds.outdoors.outings, w.peds.strolls.walkers, events.guests);
   glows.set(figures.mesh.lanterns, light.home);
   for (const e of w.peds.greet.events.splice(0)) { const a = w.peds.actor(e.key); if (a) bubbles.add(a, e.icon, e.dur); }

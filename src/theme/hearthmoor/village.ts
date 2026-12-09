@@ -80,4 +80,5 @@ export const village: VillageKit = {
   wheel, frame, wheelR: R, axleY: -GROUND,
   cobble: [col(0x9a9488), col(0x8a8478), col(0xa8a090), col(0x7d786c), col(0xa39786)],
   cobbleRadius: 1.0,
+  smoke: { color: 0xc2b8a8, base: 0.85 },
 };
