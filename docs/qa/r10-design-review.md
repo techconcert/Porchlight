@@ -184,9 +184,7 @@ All the banned technology (road paint, crossings, kerbs, Bay boats and lighthous
 | World | P0 | P1 | P2 | Total |
 |---|---|---|---|---|
 | Hearthmoor | 0 | 5 (D08 D09 D13 D14 N01) | 9 (D16 D17 D18 D19 D21 N02 N03 N04 N05) | 14 |
-| Frostfjord | 1 (N01) | 8 (D05 D07 D08 D11 D12 D13 D14 N02 N03: D11 counted P1; list is nine items, N03 included) | 8 (D15 D16 D18 D21 N04 N05 N06 and D03 residual) | 17 |
-
-Note on the Frostfjord P1 count: D05, D07, D08, D11, D12, D13, D14, D15 (night, partial) and N02, N03 sum to 10 if D15 is kept at P1; the table above rates D15 as P2 residual, giving P1 = 9 listed items minus the double-counted D11. Treat the headline as P1 9, P2 7 if you want one number: P0 1, P1 9, P2 7, total 17.
+| Frostfjord | 1 (N01, which also covers the D03 residual) | 10 (D05 D07 D08 D11 D12 D13 D14 D15 N02 N03) | 6 (D16 D18 D21 N04 N05 N06) | 17 |
 
 ## Most telling shots
 
