@@ -4,6 +4,7 @@ import { stoneDrum, stoneWall } from './stone';
 import { roll } from './roofparts';
 import { DECK_Z, STAIR_HW, STAIR_RUN } from '../../../modules/layout';
 import { bar } from './stilts';
+import { extras } from './extras';
 
 /** What a wall carries: windows, the front door, or a garage door. `blind` walls (facing another building) get no opening at all. */
 export type Opening = 'window' | 'door' | 'garage' | 'blind';
@@ -80,10 +81,31 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
   const shAt = (z: number) => 0.97 - (z > FH - 0.14 ? 0.14 * ((z - (FH - 0.14)) / 0.14) ** 2 : 0);
   /** Plaster over (a0..a1, z0..z1): a grid following the swollen wall (rows at most 0.25 m apart), smooth normals, baked occlusion under the eave and the head beam. */
   const plaster = (a0: number, a1: number, z0: number, z1: number) => {
+    if (extras().clad) return boards(a0, a1, z0, z1);
     const nu = Math.ceil((a1 - a0) / (K.mid ? 0.5 : 0.25)), nv = Math.ceil((z1 - z0) / (K.mid ? 0.45 : 0.15));
     for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
       const sa = a0 + ((a1 - a0) * i) / nu, sb = a0 + ((a1 - a0) * (i + 1)) / nu, za = z0 + ((z1 - z0) * j) / nv, zb2 = z0 + ((z1 - z0) * (j + 1)) / nv;
       K.quad(Pt(sa, 0, za), Pt(sb, 0, za), Pt(sb, 0, zb2), Pt(sa, 0, zb2), slot, N3, [shAt(za), shAt(za), shAt(zb2), shAt(zb2)], [wn(sa, za), wn(sb, za), wn(sb, zb2), wn(sa, zb2)]);
+    }
+  };
+  /** Lap boards (R10, `extras().clad`): horizontal boards, each lapping over the one below with a soft proud lip; the board grid is global in z so neighbouring panels line up. Near copies carry the lip and the dark joint under it. */
+  const boards = (a0: number, a1: number, z0: number, z1: number) => {
+    const bh = K.mid ? 0.12 : 0.075, lip = K.mid ? 0.008 : 0.008, nu = Math.max(1, Math.ceil((a1 - a0) / 0.3));
+    const off = (z: number) => lip * (1 - (z - Math.floor(z / bh + 1e-9) * bh) / bh);
+    for (let b = Math.floor(z0 / bh + 1e-9); b * bh < z1 - 1e-6; b++) {
+      const za = Math.max(z0, b * bh), zb2 = Math.min(z1, (b + 1) * bh);
+      if (zb2 - za < 1e-4) continue;
+      const oa = off(za), ob = zb2 >= (b + 1) * bh - 1e-6 ? 0 : off(zb2);
+      // face of the board, tilted a little (top tucked in, bottom proud): the normal leans up so each board catches its own light
+      const tilt = (lip / bh) * 0.9;
+      for (let i = 0; i < nu; i++) {
+        const sa = a0 + ((a1 - a0) * i) / nu, sb = a0 + ((a1 - a0) * (i + 1)) / nu;
+        const nA = wn(sa, za), nB = wn(sb, za), nC = wn(sb, zb2), nD = wn(sa, zb2);
+        for (const n of [nA, nB, nC, nD]) { n[2] += tilt; const l = Math.hypot(n[0], n[1], n[2]); n[0] /= l; n[1] /= l; n[2] /= l; }
+        K.quad(Pt(sa, oa, za), Pt(sb, oa, za), Pt(sb, ob, zb2), Pt(sa, ob, zb2), slot, N3, [shAt(za) * 1.05, shAt(za) * 1.05, shAt(zb2) * 0.86, shAt(zb2) * 0.86], [nA, nB, nC, nD]);
+      }
+      // the lip's underside above a joint (not at the panel's own bottom edge, where the plinth or sill meets it)
+      if (zb2 >= (b + 1) * bh - 1e-6 && zb2 < z1 - 1e-6) K.quad(Pt(a0, 0, zb2), Pt(a1, 0, zb2), Pt(a1, lip, zb2), Pt(a0, lip, zb2), slot, [0, 0, -1], [0.55, 0.55, 0.55, 0.55]);
     }
   };
   const neg = (v: V3): V3 => [-v[0], -v[1], -v[2]];
@@ -286,7 +308,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
     const hz = FH - HEAD_H / 2 - 0.02; // the head beam stays under the roof slab at the eave
     swp(ln(0, 0, hz, LM, hz, 6), 0.027, tb);
     const wide = op && (kind === 'garage' || (shop && ground && kind === 'window'));
-    if (flush && !wide && r(1) < 0.6 && !K.mid) {
+    if (flush && !wide && r(1) < 0.6 && !K.mid && !extras().clad) {
       const bh = 0.17, zt = FH - HEAD_H;
       swp([Pt(0.062, 0, zt - bh - 0.03), Pt(0.062 + bh, 0, zt - 0.03)], 0.017, tb);
     }
@@ -298,7 +320,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
     // Half post at the middle of the wall edge: the neighbouring cell's arm builds the mirrored half, so a straight wall carries a post every arm length.
     edgePost(K, Pt, N3, U3, LM, zb, FH - 0.03, 0.04, 0.034);
     const wide = op && (kind === 'garage' || (shop && ground && kind === 'window'));
-    if (!wide && r(7) < 0.55 && !K.mid) { const bh = 0.17, zt = FH - HEAD_H; swp([Pt(LM - 0.058, 0, zt - bh - 0.03), Pt(LM - 0.058 - bh, 0, zt - 0.03)], 0.017, tb); }
+    if (!wide && r(7) < 0.55 && !K.mid && !extras().clad) { const bh = 0.17, zt = FH - HEAD_H; swp([Pt(LM - 0.058, 0, zt - bh - 0.03), Pt(LM - 0.058 - bh, 0, zt - 0.03)], 0.017, tb); }
   }
   if (corner === 'full') {
     // One corner post (and corner stone) at the cell centre, chamfered all round.
@@ -405,7 +427,8 @@ export function post(K: Kit, cx: number, cy: number, z0: number, z1: number, r0:
 
 /** chimney (hero style): a rounded-rectangle tube with a slight taper, flat stacked stones on its faces, a terracotta collar and a round flue pot. */
 function chimneyStack(K: Kit, x: number, y: number, zb: number, zt: number, k0: number): void {
-  const hw = 0.08, hd = 0.066, rc = 0.026, N = 3;
+  const stout = extras().stout, hw = stout ? 0.108 : 0.08, hd = stout ? 0.092 : 0.066, rc = stout ? 0.04 : 0.026, N = stout ? 4 : 3;
+  const white = !!stout?.render && (k0 + Math.round(zt * 50)) % 2 === 0; // white-rendered stack: one cream tube, no stones
   const ring = (grow: number) => {
     const pts: { p: [number, number]; n: [number, number] }[] = [];
     for (let c = 0; c < 4; c++) {
@@ -425,12 +448,12 @@ function chimneyStack(K: Kit, x: number, y: number, zb: number, zt: number, k0: 
       }
     }
   };
-  tube(ring(0), zb, zt, 0.07, 0.07, SLOT.MORTAR, 1, 1); // the dark mortar under the stones
+  tube(ring(0), zb, zt, 0.07, 0.07, white ? SLOT.TIMBER : SLOT.MORTAR, white ? 0.98 : 1, white ? 3 : 1); // the dark mortar under the stones (or the white render)
   // Flat stacked stones in whole courses on each face (the tube tapers, so the strip follows the same scale at its height). Courses alternate which faces run on round the
   // rounded corners, so the corners are interlocked like quoins and the stone covers every face edge to edge.
   const sc = (z: number) => 1 - 0.07 * ((z - zb) / (zt - zb));
   let zc = zb + 0.1, row = 0;
-  while (zt - 0.02 - zc > 0.03) {
+  while (!white && zt - 0.02 - zc > 0.03) {
     const hr = Math.min(0.05 + 0.014 * rnd(41, row), zt - 0.02 - zc), z0 = zc, z1 = z0 + hr;
     zc = z1; row++;
     for (let f = 0; f < 4; f++) {

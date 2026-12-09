@@ -36,6 +36,7 @@ const BODY: Record<SeasonKind, string> = {
   ground: `${MEADOW('1.0')}\n${SNOW(DRIFT('vSeasonW'), '0.55', '0.9')}`,
   // The town: `lit` says what the pixel is (render/town/shader.ts): 60 roofs, 70 asphalt, 90..150 water, above 150 the ground; window glass (up to 1 either way) stays clear.
   town: `if (vLit > 150.0) { ${MEADOW('1.0')} ${SNOW(DRIFT('vWp'), '0.55', '0.9')} }
+else if (vLit > 61.5 && vLit < 62.5) { if (uSeasonSnow < 0.04 || fract(sin(dot(floor(vWp.xz * 9.0), vec2(12.9898, 78.233))) * 43758.5453) > uSeasonSnow * 1.25) discard; diffuseColor.rgb = uSeasonSnowColor; }
 else if (vLit > 55.0 && vLit < 65.0) { ${SNOW('0.93', '0.25', '0.7')} }
 else if (vLit > 65.0 && vLit < 75.0) { ${SNOW('0.16', '0.6', '0.9')} }
 else if (vLit == 0.0) { ${MEADOW('0.7')} ${SNOW('0.55', '0.6', '0.95')} }`,

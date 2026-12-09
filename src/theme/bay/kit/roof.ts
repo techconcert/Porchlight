@@ -5,6 +5,8 @@ import { cupola } from './walls';
 import type { States } from '../../../modules/select';
 import { terraceCorner } from './terrace';
 import { fieldNormal, rim, roll, slab } from './roofparts';
+import { extras } from './extras';
+import { coverRoof, hoist, snowCap } from './roofcover';
 
 /**
  * Roofs. Each roof corner (a vertex's quadrant of the cell) is a height field over (s, t) in 0..1 from the
@@ -311,6 +313,7 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
     const dAt = (z: number) => { for (let i = 1; i <= 8; i++) if (zs[i]! <= z) return ds[i - 1]! + (ds[i]! - ds[i - 1]!) * clamp((zs[i - 1]! - z) / Math.max(1e-6, zs[i - 1]! - zs[i]!)); return ds[8]!; };
     const sw = (pts: V3[], r = 0.013) => roll(K, pts, null, r, -0.1, Math.PI + 0.1, SLOT.TIMBER, (_i, phi) => 0.78 + 0.32 * Math.sin(phi), false, nn, 0);
     sw([W(0, 0.02), W(0, H * 0.5), W(0, H - 0.07)], 0.016); // king post
+    if (extras().hoist && win === 0 && !valley && H > 0.5) hoist(K, W(0, H, 0), nn, ax);
     const r = Math.min(0.1, 0.22 * H), zw = 0.5 * H;
     if (win && !valley && zw + r < H - 0.04 && zAt(r) > zw + 0.02 && r > 0.04) {
       // Window on the post: a half diamond or round (the post is its mullion), glowing like the other windows.
@@ -372,6 +375,8 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
 
   // Shingles.
   const idBase = id, NC = K.mid ? 4 : COURSES, dr = 1 / NC; // tier 1: fewer, larger tiles
+  const cover = extras().cover?.(sty) ?? null; // a world's own covering (sod, planks) in place of the tiles
+  if (cover) coverRoof(K, S, NF!, cover, slot, aoAt, id);
   const coneCorner = ((o.tower ?? 0) >> k & 1) === 1;
   if (coneCorner) {
     // Tower cone: its eight sides have creases that L-shaped courses of tiles cannot follow (they crumple), so the cone is laid in rings of small baked cells on the surface, smooth normals, one tone per course.
@@ -386,7 +391,7 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
     }
   } else if (S.eaveS && S.eaveT) {
     // Hip: courses as L-shaped rings round the apex; the two arms of a ring run towards their own eave.
-    for (let i = 0; i * dr < 1 - 1e-6; i++) {
+    for (let i = 0; !cover && i * dr < 1 - 1e-6; i++) {
       const m = 1 - i * dr;
       const bS = i === 0 ? sMax : m, bT = i === 0 ? tMax : m;
       const ext1 = i === 0 ? tMax : m, cols1 = Math.max(1, Math.round(ext1 * NC * colsF));
@@ -405,7 +410,7 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
     // Wide hall and lean-to (S4): the slope rises from the vertex towards a ridge or wall border, so the courses are flipped: laid from the vertex side up.
     const surf: Surf3 = slopeUp ? (alongT ? (a, x) => S.p3(x, aMax - a) : (a, x) => S.p3(aMax - a, x)) : alongT ? (a, x) => S.p3(x, a) : (a, x) => S.p3(a, x);
     const tvU: Tile = { nf: alongT ? (a, x) => NF!(x, aMax - a) : (a, x) => NF!(aMax - a, x), ao: aoAt };
-    for (let r = 0; aMax - r * dr > 0.05; r++) {
+    for (let r = 0; !cover && aMax - r * dr > 0.05; r++) {
       const b = aMax - r * dr, top = Math.max(b - dr * 1.45, 0);
       spans(across, cols, r % 2 === 1).forEach(([a0, a1], j) => tile(K, surf, slot, idBase + r * 97 + j, b, top, a0, a1, RM, undefined, r === 0, sty, slopeUp ? tvU : alongT ? tvT : tvS));
     }
@@ -434,6 +439,12 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
     const rimShade = (p: V3) => 1.0 * aoAt(p) * (0.88 + 0.12 * clamp(p[2] / RM + 0.2));
     if ((S.eaveS && !S.valS) || (S.gA && !S.shS)) rim(K, S, NF!, slot, true, outS, rimShade, S.gA || S.eaveT || S.gB);
     if ((S.eaveT && !S.valT) || (S.gB && !S.shT)) rim(K, S, NF!, slot, false, outT, rimShade, S.gB || S.eaveS || S.gA);
+  }
+
+  // Snow cap (a world that asks for it): over every roof, curling over the free eaves and rakes.
+  if (extras().snow) {
+    const dirS: V3 = [Math.sign(mid(k)[0] - P[k]![0]), Math.sign(mid(k)[1] - P[k]![1]), 0], dirT: V3 = [Math.sign(mid((k + 3) % 4)[0] - P[k]![0]), Math.sign(mid((k + 3) % 4)[1] - P[k]![1]), 0];
+    snowCap(K, S, NF!, (S.eaveS && !S.valS) || (S.gA && !S.shS), (S.eaveT && !S.valT) || (S.gB && !S.shT), dirS, dirT, aoAt, id);
   }
 
   // Dormer: a small gabled box on a single-slope corner, window facing the open side.

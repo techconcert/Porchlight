@@ -186,4 +186,6 @@ export interface BuildRules {
   shingle: { weights: readonly number[]; cols: readonly number[] };
   /** Chance that a gable end, and a building with only hips, carries a chimney. */
   chimney: { gable: number; hip: number };
+  /** Does a lone tall vertex ever get a spire (a tower cone)? Default (absent) true; a world without towers sets false and such a vertex gets a plain or gabled roof. */
+  spires?: boolean;
 }
