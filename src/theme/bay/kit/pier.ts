@@ -196,13 +196,18 @@ function crane(K: Kit, x: number, y: number, ox: number, oy: number, n: number):
   K.prism(x + ox * 0.12 + sx * 0.13, y + oy * 0.12 + sy * 0.13, 0.05, DECK_Z, DECK_Z + 0.1, SLOT.PLANK, 0.012, 1);
   post(K, x - ox * 0.06 - sx * 0.13, y - oy * 0.06 - sy * 0.13, DECK_Z, DECK_Z + 0.1, 0.045, 0.04, SLOT.TIMBER, n, 2);
 }
-/** A fish-drying rack (FF): two uprights and two poles along an open strip near its outer edge, split cod hanging in pairs from the top pole. */
+/** A fish-drying rack (FF): two A-frames of crossed legs carry one pole, split cod hang in pale pairs from it (reads as a rack, not a balustrade: no vertical bars standing on the deck). */
 function rack(K: Kit, at: (u: number, t: number) => V3, t: number, n: number): void {
-  const a = at(0.2, t), b = at(0.8, t), top = DECK_Z + 0.34, low = DECK_Z + 0.2;
-  for (const p of [a, b]) post(K, p[0], p[1], DECK_Z, top + 0.03, 0.022, 0.02, SLOT.DARK, n, 2);
-  bar(K, [a[0], a[1], top], [b[0], b[1], top], 0.03, 0.03, SLOT.DARK, 1, 8, 0.4);
-  bar(K, [a[0], a[1], low], [b[0], b[1], low], 0.022, 0.022, SLOT.DARK, 1, 4, 0.3);
-  for (let i = 0; i < 7; i++) { const p = at(0.26 + i * 0.075, t); K.prism(p[0], p[1], 0.012, top - 0.11, top - 0.015, SLOT.PLANK, 0.004, 1.1); K.prism(p[0], p[1], 0.016, low - 0.07, low - 0.01, SLOT.PLANK, 0.005, 1.05); }
+  const top = DECK_Z + 0.4, UPV: V3 = [0, 0, 1];
+  for (const u of [0.2, 0.8]) {
+    const m = at(u, t), l = at(u, t - 0.07), r = at(u, t + 0.07);
+    K.beam([l[0], l[1], DECK_Z], [m[0], m[1], top + 0.02], UPV, 0.022, 0.022, SLOT.DARK, 1, 0.004);
+    K.beam([r[0], r[1], DECK_Z], [m[0], m[1], top + 0.02], UPV, 0.022, 0.022, SLOT.DARK, 1, 0.004);
+  }
+  const a = at(0.17, t), b = at(0.83, t);
+  K.beam([a[0], a[1], top], [b[0], b[1], top], UPV, 0.03, 0.03, SLOT.DARK, 1, 0.006);
+  for (let i = 0; i < 5; i++) for (const d of [-0.016, 0.016]) { const p = at(0.28 + i * 0.11, t + d); K.prism(p[0], p[1], 0.02, top - 0.17, top - 0.012, SLOT.TRIM, 0.008, 1.1); }
+  void n;
 }
 /** A small faering (FF) moored beside the deck: a pointed lens hull in plan, planked outside and inside, a stem post at each end, lying along the strip at t = `t` (quadrant units). */
 function moored(K: Kit, at: (u: number, t: number, z: number) => V3, t: number): void {

@@ -187,14 +187,15 @@ export function createSea(scene: Scene, initial: Grid, discRadius: number, bedMa
           float n1 = 0.5 + 0.25 * sin(q.x * 0.31 + 1.3 * sin(q.y * 0.23)) + 0.15 * sin(q.y * 0.47 - q.x * 0.29) + 0.1 * sin((q.x + q.y) * 0.83);
           float thr = uIce * (uBuild + 0.55) + (n1 - 0.5) * 0.8;
           float ice = (1.0 - smoothstep(thr - 0.14, thr + 0.1, d)) * (1.0 - inMouth);
-          vec3 iceCol = vec3(0.7, 0.85, 0.96) * uFoam.r;
-          vec3 ic = iceCol * (0.95 + 0.06 * sin(q.x * 2.3) * sin(q.y * 1.9));
+          float nite = 1.0 - smoothstep(0.3, 0.9, uFoam.r); // night: the pale ice goes a deeper moonlit blue instead of a muddy grey
+          vec3 iceCol = vec3(mix(0.7, 0.4, nite), mix(0.85, 0.66, nite), 0.96) * uFoam.r;
+          vec3 ic = iceCol * (0.96 + 0.08 * n1); // (low-frequency noise: a product of sines here drew a regular checkerboard)
           float cm = smoothstep(0.42, 0.7, 0.5 + 0.3 * sin(q.x * 0.21 - q.y * 0.17 + 2.0) + 0.2 * sin(q.y * 0.39 + q.x * 0.13));
           float cr = 1.0 - smoothstep(0.0, 0.04, abs(sin(dot(q, vec2(0.83, 0.55)) * 0.9 + 1.9 * sin(dot(q, vec2(-0.5, 0.86)) * 0.55))));
           float cr2 = 1.0 - smoothstep(0.0, 0.035, abs(sin(dot(q, vec2(-0.2, 0.98)) * 1.15 + 2.3 * sin(dot(q, vec2(0.9, 0.4)) * 0.43 + 1.0))));
           ic = mix(ic, iceCol * vec3(0.52, 0.68, 0.86), clamp(cr + cr2, 0.0, 1.0) * 0.6 * cm);
           float sn = smoothstep(0.5, 0.74, 0.5 + 0.3 * sin(q.x * 0.52 + sin(q.y * 0.4) * 1.7) + 0.2 * sin(q.y * 0.77 - q.x * 0.31 + 1.0));
-          ic = mix(ic, vec3(0.93, 0.96, 1.0) * uFoam.r, sn * 0.55);
+          ic = mix(ic, iceCol * vec3(1.32, 1.2, 1.04), sn * 0.5); // (drifts: a paler tone of the ice itself; a fixed near-white read as tan blotches against the night blue)
           vec2 hg = q / 11.0, hid = floor(hg), hf = fract(hg);
           vec2 hh = fract(sin(vec2(dot(hid, vec2(12.9898, 78.233)), dot(hid, vec2(39.346, 11.135)))) * 43758.5453);
           float hole = step(0.82, hh.x) * (1.0 - smoothstep(0.2, 0.27, length((hf - 0.2 - 0.6 * hh.y) * 11.0))) * step(0.85, uIce);

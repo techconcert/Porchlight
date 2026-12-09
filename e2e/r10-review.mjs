@@ -10,10 +10,11 @@ const { page, errors, wait, view, at } = f;
 await page.addStyleTag({ content: 'body > *:not(canvas){display:none !important}' });
 await page.evaluate(() => { window.porchlight.view.controls.maxDistance = 1000; });
 const ONLY = process.env.ONLY ? process.env.ONLY.split(',') : null;
-const shot = async (name) => { if (ONLY && !ONLY.includes(name)) return; await page.evaluate(() => window.porchlight.town.flush()); await wait(700); await page.screenshot({ path: `${OUT}${PFX}-${name}.png` }); console.log('shot', name); };
+const shot = async (name) => { if (ONLY && !ONLY.includes(name)) return; await page.evaluate(() => window.porchlight.town.flush()); await wait(700); await page.screenshot({ path: `${OUT}${PFX}-${name}.png` }); console.log('shot', name); if (process.env.STOP === name) { await f.close(); process.exit(0); } };
 const season = async (id) => { await page.evaluate((id) => { window.porchlight.sky.picks.season = id; }, id); await wait(1500); await page.evaluate(async (id) => { const m = await import('/src/render/season.ts'); for (let i = 0; i < 6; i++) m.updateSeason(id, 20); }, id); await wait(1000); };
 await page.evaluate((s) => window.porchlight.generate(s), seed);
 await wait(2000);
+if (world === 'frostfjord') await season('winter'); // the frozen clock never eases the snow in, so pump it to full (otherwise the thaw mask shows as holes)
 // scan the island for features
 const F = await page.evaluate(() => {
   const { grid, occ } = window.porchlight, P = grid.positions, nb = new Map();
