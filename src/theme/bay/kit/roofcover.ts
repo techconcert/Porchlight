@@ -67,7 +67,12 @@ export function snowCap(K: Kit, S: RoofSurf, NF: (s: number, t: number) => NV, f
   const pos = (a: Stn, b: Stn): V3 => {
     const p = S.p3(a.p, b.p), plateau = !a.edge && !b.edge && a.out === 0 && b.out === 0;
     const lump = plateau && a.up === T0 && b.up === T0 ? 1 + 0.28 * Math.sin(Math.PI * (a.p / S.sMax)) * Math.sin(Math.PI * (b.p / S.tMax)) * (0.55 + 0.45 * wob(a.p, b.p, id)) : 1;
-    const up = Math.min(a.up, b.up) * lump;
+    // Steep roof: the tiles lift off the slope along its normal, but the cap is offset straight up, which on a 60 degree pitch is half as thick along the normal, so tile edges poked through as dark slashes (seed 11 halls). Scale the rise so the thickness measured along the normal stays T0.
+    const e = 0.02, p1 = S.p3(Math.min(a.p + e, S.sMax), b.p), p0 = S.p3(Math.max(a.p - e, 0), b.p), q1 = S.p3(a.p, Math.min(b.p + e, S.tMax)), q0 = S.p3(a.p, Math.max(b.p - e, 0));
+    const ts = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]], tt = [q1[0] - q0[0], q1[1] - q0[1], q1[2] - q0[2]];
+    const nx = ts[1]! * tt[2]! - ts[2]! * tt[1]!, ny = ts[2]! * tt[0]! - ts[0]! * tt[2]!, nz = ts[0]! * tt[1]! - ts[1]! * tt[0]!;
+    const cs = Math.abs(nz) / (Math.hypot(nx, ny, nz) || 1), steep = 1 / Math.max(cs, 0.42);
+    const base = Math.min(a.up, b.up) * lump, up = base > 0 ? base * steep : base;
     return [p[0] + outS[0] * a.out + outT[0] * b.out, p[1] + outS[1] * a.out + outT[1] * b.out, p[2] + up];
   };
   const G = as.map((a) => at.map((b) => pos(a, b)));
