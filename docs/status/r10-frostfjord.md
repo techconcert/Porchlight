@@ -67,3 +67,13 @@ Done:
 - e2e/ff-close.mjs: hand-built hall and lean-to close-ups (winter).
 
 Not done (gaps): lean-to roof and tier skirt junction geometry in player stacks (the skirt end hangs over a lean-to; the lean-to hip peaks at the taller wall; snow cap there shows a sharp plane); stilted sea boathouses (the kit gets no over-water flag, level 1 of a stilt house is not `ground`); rough-stone snowy river banks; rounder reindeer and better sledge; FF-D18 to D21; thaw patchy snow.
+
+## Phase 6: player-built joins, reindeer (Sonnet, ~45 min pass), 2026-12-09
+
+Done (all gated on `Extras.viking`, the Bay is untouched):
+- Lean-to roof (`roof.ts roofSurface`, `vkLean`): a roof beside a taller wall is one clean pitched plane that rises to the wall, stays level along it for half a cell either side and hips down only at the open end (the old bilinear patch peaked in a spike at the wall midpoint). A dark flashing board (`roll`, SLOT.TIMBER) runs along the wall line. The snow cap follows the surface, so the blanket is smooth. Hearthmoor is not affected (gate is viking only).
+- Tier skirt (`walls.ts skirt`, `skirtTaper` from `build.ts`): where a skirted wall runs into a wall of another owner at the cell centre (concave notch, or a lower neighbour's wall in line), the pent narrows out and up into the wall along 0.26 m (smoothstep), so no square cut end hangs over the neighbour.
+- Reindeer (`mobility.ts`): rounded thighs and smooth tapered shins with a knee bend, round hooves; antlers are one thicker curved beam plus one brow tine each side with round knob tips (no sharp tines). Sledge: curled prow rolling up into a round scroll, gunwale rails.
+- e2e: `e2e/ff-close.mjs` has `JOIN=1` join close-ups (join-0..2) and `e2e/ff-sleds.mjs` (follow-cam sled shots, not yet working: a camera low near the ground does not show the sled in headless runs, a high one does; the sled moves at any clock speed above 0, and at speed 0 the figures are not redrawn). The sled shots were NOT looked at, so the new reindeer and prow are unverified visually.
+
+Not done: stave hall top (steep gable, finials, deeper tier skirts), stilted boathouses (plan: pass `wet` for slot 2 over a stilted gap in `specs.ts` when `theme().build.tiers`, and let the kit's boat-door rule accept `o.wet` without `o.ground`, one door in three by hash), rough-stone river banks, rune stones. The lean-to against a hip still ends in a rounded dome where it meets a taller wall (see hall-2); a gable-ended mono-pitch would be cleaner.
