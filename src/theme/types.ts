@@ -7,6 +7,7 @@ import type { AmbienceKit } from './ambience';
 import type { FindKit } from './finds';
 import type { FerryKit } from './ferry';
 import type { KeepsText } from './keeps';
+import type { MobilityKit, OpenSeaKit, ResidentsKit, SkyKit, SoundKit, SurroundKit, ToolsKit } from './kits';
 
 /**
  * A world theme: everything that decides how the town looks and what it is called, on the same engine (grid, module selection, occupancy,
@@ -185,21 +186,43 @@ export interface ThemeText {
   };
 }
 
+/**
+ * A world theme: one object per world, chosen at boot (`setTheme`, src/theme/index.ts, from the registry in src/theme/registry.ts). Each field is a typed sub-kit; its doc comment says what is
+ * engine-owned and what the theme owns. Sub-kits marked TODO(R9-TS-xx) are filled by the Bay already but the engine code that should read them moves over in phase B.
+ */
 export interface Theme {
   id: string;
+  /** Palette and light: named colours, wall and roof families, baked vertex colours, photo grades. Engine-owned: how colours are picked and blended. */
   palette: Palette;
+  /** Sky by hour (R9-TS-05). */
+  sky: SkyKit;
+  /** What lies beyond the land (R9-TS-04). */
+  surround: SurroundKit;
+  /** Islets, lighthouse, boats, sea life and wildlife (R9-TS-06). */
+  openSea: OpenSeaKit;
+  /** Building and ground geometry factories with the engine's `Template` contract (WFC, tiers, slope refinement and merging stay engine code). */
   kit: Kit;
+  /** Trees, figures, vehicles, street furniture and decor. */
   props: PropKit;
+  /** Vehicle kinds (R9-TS-07). */
+  mobility: MobilityKit;
+  /** Outdoor acts and the words for home and work (R9-TS-08). */
+  residents: ResidentsKit;
   /** Shop trades (R6 #70): the list, colours and the sign and stand builders. */
   trades: TradeKit;
-  /** Weather and seasons (R7). */
+  /** Weather and seasons dressing (R7; R9-TS-12 moves the menu words and effects under it). */
   ambience: AmbienceKit;
   /** Beach finds and rare sightings (R7 #81). */
   finds: FindKit;
-  /** The ferry to the islets (R7 #82). */
+  /** The ferry to the islets (R7 #82); moves under `openSea` in R9-TS-06. */
   ferry: FerryKit;
-  /** Market stalls and other occasional things (R7). */
+  /** Market stalls, window boxes and festival things (R7). */
   events: EventKit;
+  /** Soundscape layers and events (R9-TS-09). */
+  sound: SoundKit;
+  /** What each tool places, and which tools are hidden (R9-TS-10). */
+  tools: ToolsKit;
+  /** Words: title, tool labels and icons, photo mode, the follow card. */
   text: ThemeText;
   /** Words of the keepsake features (R7 names, island codes, memory book, ideas). */
   keeps: KeepsText;
