@@ -36,7 +36,7 @@ const BODY: Record<SeasonKind, string> = {
   ground: `${MEADOW('1.0')}\n${SNOW(DRIFT('vSeasonW'), '0.55', '0.9')}`,
   // The town: `lit` says what the pixel is (render/town/shader.ts): 60 roofs, 70 asphalt, 90..150 water, above 150 the ground; window glass (up to 1 either way) stays clear.
   town: `if (vLit > 150.0) { ${MEADOW('1.0')} ${SNOW(DRIFT('vWp'), '0.55', '0.9')} }
-else if (vLit > 61.5 && vLit < 62.5) { vec2 q = vWp.xz * 1.7; float nz = 0.5 + 0.25 * sin(q.x * 1.3 + 1.7 * sin(q.y * 0.9)) + 0.15 * sin(q.y * 2.3 - q.x * 1.1) + 0.1 * sin((q.x + q.y) * 3.1); if (uSeasonSnow < 0.04 || nz > uSeasonSnow * 1.7 - 0.12) discard; diffuseColor.rgb = uSeasonSnowColor; }
+else if (vLit > 61.5 && vLit < 62.5) { vec2 q = vWp.xz * 4.2; float nz = 0.5 + 0.25 * sin(q.x * 1.3 + 1.7 * sin(q.y * 0.9)) + 0.15 * sin(q.y * 2.3 - q.x * 1.1) + 0.1 * sin((q.x + q.y) * 3.1); if (uSeasonSnow < 0.04 || nz > uSeasonSnow * 1.7 - 0.12) discard; diffuseColor.rgb = uSeasonSnowColor; }
 else if (vLit > 55.0 && vLit < 65.0) { ${SNOW('0.93', '0.25', '0.7')} }
 else if (vLit > 65.0 && vLit < 75.0) { ${SNOW('0.16', '0.6', '0.9')} }
 else if (vLit == 0.0) { ${MEADOW('0.7')} ${SNOW('0.55', '0.6', '0.95')} }`,
