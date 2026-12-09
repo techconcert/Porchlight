@@ -406,6 +406,9 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
     if (ground) { if (near && !K.mid) stoneDrum(K, cx, cy, -fd, PL + 0.008, 0.082, seed * 131 + arm, SLOT.STONEB + owner); else if (near) post(K, cx, cy, -fd, PL + 0.008, 0.082, 0.074, SLOT.STONEB + owner, 0.95, true); else K.prism(cx, cy, 0.082, -fd, PL + 0.008, SLOT.STONEB + owner, 0.034, 0.95); }
   }
 
+  // Masonry of a medieval tower or keep: a battered plinth course at the foot (a soft bevelled stone band that steps out a little, the baked foot shade darkening it into the ground).
+  if (near && R && stoneW && ground) for (const [x0, x1] of (op && isDoor ? [[0, op.a1 - 0.03], [op.a2 + 0.03, LM]] : [[0, LM]]) as [number, number][]) if (x1 - x0 > 0.05) K.beam(Pt(x0, 0.002, 0.045), Pt(x1, 0.002, 0.045), N3, 0.1, 0.032, SLOT.STONEB + owner, 0.9, 0.034);
+
   // Shop awning: a timber lean-to over the shopfront or the door.
   if (near && ground && shop && op && kind !== 'garage' && R) {
     // A counter hatch: the top shutter propped up on two poles as a canopy, the bottom one folded down flat as the counter (the shop's hanging sign is a street prop of its trade).

@@ -79,7 +79,7 @@ const acts: ActDef[] = [
 ];
 
 export const residents: ResidentsKit = {
-  figure, acts,
+  figure, acts, softSwing: true,
   words: { home: 'cottage', work: 'workshop' },
   day: { leaveHome: [6.5, 8.5], leaveWork: [16.5, 18] },
 };

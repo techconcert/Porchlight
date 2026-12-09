@@ -1,6 +1,6 @@
 // Hearthmoor (R9-HM-01 .. 05, issues #149 #152 #153): a medieval market town on top of the Bay. Phase 1: palette and light, sound, tools and words, trades data, carts and riders, residents' acts.
 // Buildings (jetties, thatch, towers, castle; phase 2, kit/) wrap the Bay's cottage kit; terrain features (mill, quays with cranes) are phase 3.
-import type { SkyKit } from '../kits';
+import type { SkyKit, SurroundKit } from '../kits';
 import type { Theme } from '../types';
 import { bayTheme } from '../bay';
 import { palette, coatsRGB } from './palette';
@@ -23,12 +23,13 @@ function floorsAt(n: number, _r: number, x: number, y: number): number {
   return n < 0.035 ? 2 : 1;
 }
 
+const surround: SurroundKit = { ...bayTheme.surround, water: palette.sea, shore: { sand: palette.sand, wet: palette.wet, bed: palette.bed } };
 const sky: SkyKit = { kind: 'dome', keys: palette.skyKeys };
 
 export const hearthmoorTheme: Theme = {
   ...bayTheme,
   id: 'hearthmoor',
-  palette, sky, sound, mobility, residents, text, tools, keeps, ambience,
+  palette, sky, surround, sound, mobility, residents, text, tools, keeps, ambience,
   trades: tradeKit,
   kit: { ...bayTheme.kit, building, ground },
   events,

@@ -64,7 +64,9 @@ const skyKeys: SkyKey[] = [
 ];
 
 const ground = { grass: 0x70974a, warm: 0x88a352, cool: 0x5d8843, gridLine: 0x527a3a };
-const sand = 0xe6d2a2, wet = 0xc4ad80;
+/** A north-west Europe sea: murky grey-green shallows, a grey-blue deep, and a shingle beach. */
+const sea = { shallow: 0x8db09c, mid: 0x5b8a88, deep: 0x2c5360, day: 0x6c9896 };
+const sand = 0xc9bd9d, wet = 0x9c9078;
 const lift = 1.1;
 const baked: Baked = {
   ...bp.baked,
@@ -84,6 +86,6 @@ const baked: Baked = {
 export const palette: Palette = {
   ...bp,
   ...colours,
-  wallFamilies, roofColours, colourExclusions, skyKeys, ground, sand, wet, bed: 0xdccfa0, baked,
+  wallFamilies, roofColours, colourExclusions, skyKeys, ground, sea, sand, wet, bed: 0xdccfa0, baked,
 };
 export const coatsRGB: RGB[] = coats.map(col);
