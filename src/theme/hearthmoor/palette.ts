@@ -47,7 +47,7 @@ const colours = {
 };
 
 /** Sky and light keys: the Bay's dome, warmer, a foggy mist-tinted dawn and morning, torchlit warm nights. */
-const NIGHT = { horizon: 0x3a3f66, top: 0x1a2142, sun: 0xc4c8e0, sunI: 1.2, hemiSky: 0x929ab6, hemiGround: 0x5e5860, hemiI: 1.25, water: 0x35507a, exp: 1.2 };
+const NIGHT = { horizon: 0x3e4260, top: 0x1c2240, sun: 0xcaccd6, sunI: 1.2, hemiSky: 0xa0a2b0, hemiGround: 0x64605e, hemiI: 1.25, water: 0x35507a, exp: 1.2 };
 const DAY = { horizon: 0xf3e0bf, top: 0x679ede, sun: 0xffdcae, sunI: 2.5, hemiSky: 0xbed0ec, hemiGround: 0xf2d7b4, hemiI: 1.6, water: 0x66b4c0, exp: 1.05 };
 const skyKeys: SkyKey[] = [
   { h: 0, ...NIGHT },

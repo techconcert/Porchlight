@@ -151,10 +151,10 @@ export const ferry: FerryKit = { boat: barge, jetty, note: 'The barge is calling
 
 // ------------------------------------------------------------------ sea colour and the kit
 /** Pull a water tint toward a grey-green North Sea (keeps its light and its time-of-day drift). */
-const greyGreen = (hex: number): number => { const c = new Color(hex), l = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b, t = 0.62; return new Color(l * 0.9, l * 1.0, l * 0.94).lerp(c.clone(), 1 - t).multiplyScalar(0.98).getHex(); };
+const greyGreen = (hex: number): number => { const c = new Color(hex), l = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b, t = 0.82; return new Color(l * 0.9, l * 1.0, l * 0.94).lerp(c.clone(), 1 - t).multiplyScalar(0.98).getHex(); };
 export const seaSkyKeys: SkyKey[] = palette.skyKeys.map((k) => ({ ...k, water: greyGreen(k.water) }));
 const dayKey = palette.skyKeys.reduce((a, k) => (k.sunI > a.sunI ? k : a));
-const NORTH_SEA = { shallow: 0xa9c2b2, mid: 0x8aa89c, deep: 0x668a86, day: greyGreen(dayKey.water) };
+const NORTH_SEA = { shallow: 0xa2b8a8, mid: 0x82988f, deep: 0x5c7a78, day: greyGreen(dayKey.water) };
 
 export const openSea = (bay: OpenSeaKit): OpenSeaKit => ({
   ...bay,
