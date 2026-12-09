@@ -8,7 +8,7 @@ import type { FindKit } from './finds';
 import type { FerryKit } from './ferry';
 import type { KeepsText } from './keeps';
 import type { CoreAct } from '../town/life';
-import type { BuildRules, MobilityKit, OpenSeaKit, ResidentsKit, SkyKit, SoundKit, SurroundKit, ToolsKit } from './kits';
+import type { BuildRules, VillageKit, MobilityKit, OpenSeaKit, ResidentsKit, SkyKit, SoundKit, SurroundKit, ToolsKit } from './kits';
 
 /**
  * A world theme: everything that decides how the town looks and what it is called, on the same engine (grid, module selection, occupancy,
@@ -203,6 +203,8 @@ export interface PierLook {
 }
 export interface Theme {
   id: string;
+  /** Mills with a waterwheel and cobbled junction squares (Hearthmoor); absent in the Bay. */
+  village?: VillageKit;
   /** Piers and quays of a period world; absent: the Bay's railed boardwalk. */
   piers?: PierLook;
   /** Palette and light: named colours, wall and roof families, baked vertex colours, photo grades. Engine-owned: how colours are picked and blended. */

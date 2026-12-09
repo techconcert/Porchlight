@@ -236,3 +236,13 @@ export interface LaneRules {
   /** Kerbs, dashes, crossings and painted bays are not drawn; bays become hitching posts (`props.hitch`). */
   unpaved: true;
 }
+
+/** Village dressing of a period world (Hearthmoor): the undershot waterwheel of a mill (rotating `wheel` and standing `frame` builders; local frame in theme/hearthmoor/village.ts) and the stone tones and radius of cobbled lane junctions. */
+export interface VillageKit {
+  wheel: (b: Builder, lod: number) => void;
+  frame: (b: Builder, lod: number) => void;
+  wheelR: number;
+  axleY: number;
+  cobble: RGB[];
+  cobbleRadius: number;
+}
