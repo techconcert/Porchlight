@@ -195,6 +195,8 @@ export interface BuildRules {
   roofStyle?: (roofIndex: number, district: number) => number;
   /** Does a lone tall vertex ever get a spire (a tower cone)? Default (absent) true; a world without towers sets false and such a vertex gets a plain or gabled roof. */
   spires?: boolean;
+  /** Storeys of a generated building from its noise (0..1), radius (0 centre .. 1 edge) and position; absent: the Bay's mix of 1 to 4. Players stack as they like (Hearthmoor: mostly one storey, a few clustered keeps). */
+  floorsAt?: (noise: number, radius: number, x: number, y: number) => number;
   /** Flat terrace decks (Bay: true). A world with `false` (Hearthmoor, Frostfjord) roofs every lower part beside a taller wall with a low pitched lean-to, and has no courtyard or bell hubs. */
   terraces?: boolean;
   /** The engine tells the kit which wall corners carry another floor above (`BuildingOpts.upper`), so it can roof each tier. */

@@ -53,14 +53,17 @@ function icon(b: Builder, id: string, yc: number, z: number, lod: number): void 
   else { lump(b, [0, yc - 0.01, z], [0.022, 0.02, 0.01], col(HM.moss), lod); upright(b, 0, z, yc + 0.006, yc + 0.03, circleSec(0.007, 5), cream); lump(b, [0, yc + 0.032, z], [0.011, 0.005, 0.006], cream, lod); }
 }
 function sign(b: Builder, trade: number, lod: number): void {
-  const id = trades[trade]?.id ?? '', w = 0.17, h = 0.13, zf = SIGN_Z + 0.019, yc = SIGN_Y;
+  const id = trades[trade]?.id ?? '', w = 0.2, h = 0.15, zf = SIGN_Z + 0.019, yc = SIGN_Y;
   rod(b, [0, yc + h / 2 + 0.03, 0], [0, yc + h / 2 + 0.03, SIGN_Z], 0.006, iron);
   if (!lod) {
     rod(b, [0, yc + h / 2 + 0.03 - 0.045, 0.002], [0, yc + h / 2 + 0.029, SIGN_Z * 0.55], 0.0045, iron);
     for (const sx of [-0.05, 0.05]) rod(b, [sx, yc + h / 2 + 0.03, SIGN_Z], [sx, yc + h / 2 - 0.004, SIGN_Z], 0.003, iron);
   }
-  sweep(b, [[0, yc, SIGN_Z - 0.004], [0, yc, SIGN_Z + 0.004]], roundRect(w, h, 0.05, lod ? 2 : 4), shade(oakD), { up: [0, 1, 0], round: 0.3 });
-  blob(b, [0, yc, zf - 0.002], [w * 0.41, h * 0.4, 0.007], (i) => mulc(cream, 0.95 + 0.05 * (1 - i / 3)), { rows: 3, cols: lod ? 8 : 12 });
+  // the board is painted in the trade's colour inside a dark oak frame, with a pale plate carrying the picture
+  const paint = col(trades[trade]?.awning ?? 0x8a6240);
+  sweep(b, [[0, yc, SIGN_Z - 0.005], [0, yc, SIGN_Z + 0.005]], roundRect(w, h, 0.05, lod ? 2 : 4), shade(oakD), { up: [0, 1, 0], round: 0.3 });
+  blob(b, [0, yc, zf - 0.004], [w * 0.46, h * 0.45, 0.006], (i) => mulc(paint, 0.9 + 0.1 * (1 - i / 3)), { rows: 3, cols: lod ? 8 : 12 });
+  blob(b, [0, yc, zf - 0.002], [w * 0.34, h * 0.33, 0.007], (i) => mulc(cream, 0.95 + 0.05 * (1 - i / 3)), { rows: 3, cols: lod ? 8 : 12 });
   icon(b, id, yc, zf + 0.004, lod);
 }
 

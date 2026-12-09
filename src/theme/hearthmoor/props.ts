@@ -161,6 +161,24 @@ const wheel = (b: Builder, _v: number, lod: number): void => {
   } finally { b.xf = xf; }
 };
 
+/** Festival pennants (plain cloth triangles in muted dyes, madder, woad, weld, undyed linen and green) on a hemp cord that sags between two anchors (the Bay's span). */
+const DYES = [col(0xa4463a), col(0x4f6f8f), col(0xcfae55), col(0xe6dcc0), col(0x6f8a52)];
+function bunting(b: Builder, v: number, lod: number): void {
+  const SPAN = bayDecor.stringSpan, SAG = 0.11, sag = (f: number): V => { const x = (f - 0.5) * SPAN; return [x, -SAG * (1 - (2 * x / SPAN) ** 2), 0]; };
+  const cn = lod ? 5 : 9;
+  sweep(b, Array.from({ length: cn }, (_, i) => sag(i / (cn - 1))), circleSec(0.004, lod ? 3 : 4), () => col(0x8a7a5a), { up: [0, 0, 1], round: 0.3 });
+  const nf = lod ? 6 : 9;
+  for (let i = 0; i < nf; i++) {
+    const p = sag((i + 0.5) / nf), c = DYES[(i + v * 2) % DYES.length]!;
+    sweep(b, [[p[0], p[1] - 0.004, 0], [p[0] + 0.004, p[1] - 0.075, 0]], roundRect(0.034, 0.005, 0.002, 0), (t) => mulc(c, 0.92 + 0.12 * t), { up: [0, 0, 1], round: 0.1, scale: (t) => Math.max(0.04, 1 - 0.96 * t) });
+  }
+}
+/** A festival pole: a plain oak pole on a small stone foot, no knob. */
+function pole(b: Builder, h: number): void {
+  blob(b, [0, 0, 0], [0.05, 0.025, 0.05], () => stoneD, { rows: 2, cols: 8 });
+  sweep(b, [[0, 0, 0], [0, h * 0.5, 0], [0, h + 0.02, 0]], circleSec(0.015, 7), (t) => mulc(oak, 1 - 0.2 * t), { up: [1, 0, 0], round: 0.3, scale: (t) => 1 - 0.2 * t });
+}
+
 export const decor: DecorKit = {
   variants: { bench: 2, planter: 2, trough: 1, pot: 2, chair: 1, mailbox: 1, bike: 1 },
   stringSpan: bayDecor.stringSpan,
@@ -173,7 +191,7 @@ export const decor: DecorKit = {
     else if (kind === 'mailbox') skep(b, variant, lod);
     else wheel(b, variant, lod);
   },
-  bunting: bayDecor.bunting,
+  bunting,
   lights: () => [], // no strings of bulbs in the Middle Ages (the slots stay empty)
 };
 
@@ -183,7 +201,7 @@ function herbBundle(b: Builder, stage: number, variant: number, lod: number): vo
   rod(b, [-0.04, 0.0, z], [0.04, 0.0, z], 0.006, oakD);
   for (let i = 0; i < 3; i++) { const x = (i - 1) * 0.03; sweep(b, [[x, -0.005, z], [x * 1.2, -0.06, z + 0.01]], circleSec(0.011, lod ? 4 : 5), () => mulc(leafG[(i + variant) % 3]!, 0.6 + 0.12 * stage), { up: [0, 0, 1], round: 0.5, scale: (t) => 1 + 0.9 * t }); }
 }
-export const events: EventKit = { ...bayEvents, boxes: 1, windowBox: herbBundle };
+export const events: EventKit = { ...bayEvents, boxes: 1, windowBox: herbBundle, pole };
 
 export const props: PropKit = {
   ...bayProps,

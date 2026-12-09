@@ -59,13 +59,14 @@ function horse(b: Builder, ox: number, coat: RGB, mane: RGB, lod: number, harnes
 
 function wheel(b: Builder, x: number, y: number, z: number, r: number, lod: number): void {
   const half = 0.009, sg = Math.sign(z) || 1;
-  sweep(b, [[x, y, z - half], [x, y, z + half]], circleSec(r, lod === 0 ? 14 : 8), () => woodD, { up: [1, 0, 0], round: 0.3 });
-  if (lod === 2) return;
-  sweep(b, [[x, y, z - half * 0.55], [x, y, z + half * 0.55]], circleSec(r * 0.8, lod === 0 ? 14 : 8), () => mulc(wood, 0.8), { up: [1, 0, 0], round: 0.3 });
-  if (lod === 0) {
-    for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI; sweep(b, [[x - Math.cos(a) * r * 0.78, y - Math.sin(a) * r * 0.78, z + sg * 0.0075], [x + Math.cos(a) * r * 0.78, y + Math.sin(a) * r * 0.78, z + sg * 0.0075]], circleSec(0.0045, 4), () => wood, { up: [0, 0, 1], round: 0.5 }); }
-  }
-  dome(b, [x, y, z + sg * half], [0, 0, sg], [1, 0, 0], r * 0.26, r * 0.26, 0.012, () => iron, 2, lod === 0 ? 8 : 5);
+  if (lod === 2) { sweep(b, [[x, y, z - half], [x, y, z + half]], circleSec(r, 8), () => woodD, { up: [1, 0, 0], round: 0.3 }); return; }
+  // A felloe rim (a smooth ring) with spokes and a turned hub: open between the spokes, no solid disc.
+  const n = lod === 0 ? 24 : 12, rim: [number, number, number][] = Array.from({ length: n + 1 }, (_, i) => [x + Math.cos((i / n) * Math.PI * 2) * r * 0.93, y + Math.sin((i / n) * Math.PI * 2) * r * 0.93, z]);
+  sweep(b, rim, circleSec(r * 0.1, lod === 0 ? 7 : 5), (t) => mulc(woodD, 0.9 + 0.15 * Math.sin(t * 40)), { up: [0, 0, 1], round: 0.5 });
+  const ns = lod === 0 ? 8 : 4;
+  for (let k = 0; k < ns; k++) { const a = (k / ns) * Math.PI * 2 + 0.2; sweep(b, [[x, y, z], [x + Math.cos(a) * r * 0.86, y + Math.sin(a) * r * 0.86, z]], circleSec(lod === 0 ? 0.0048 : 0.0055, 5), () => wood, { up: [0, 0, 1], round: 0.5 }); }
+  sweep(b, [[x, y, z - half * 1.1], [x, y, z + half * 1.1]], circleSec(r * 0.2, lod === 0 ? 8 : 6), () => mulc(wood, 0.85), { up: [1, 0, 0], round: 0.5 });
+  dome(b, [x, y, z + sg * half * 1.1], [0, 0, sg], [1, 0, 0], r * 0.13, r * 0.13, 0.008, () => iron, 2, lod === 0 ? 8 : 5);
 }
 
 /** Two shafts from the cart to the horse's collar. */

@@ -10,6 +10,7 @@ import { buildingTemplate, groundTemplate } from '../../bay/kit/build';
 import type { PierOpts } from '../../../modules/layout';
 import { roundQuadrant, roundUnit } from '../../bay/kit/round';
 import { post } from '../../bay/kit/walls';
+import { withExtras } from '../../bay/kit/extras';
 
 const TURRET_R = 0.15;
 
@@ -72,7 +73,7 @@ export function building(c: States, variant: number, o: BuildingOpts = {}): Temp
   };
   // Towers and keeps are roofed in slate (the engine passes the slate colour for their roofs; the style follows).
   const shingle = o.shingle?.map((s, k) => ((tall.tower >> k) & 1 ? 1 : s));
-  const t = buildingTemplate(c, variant, { ...o, look, shingle, porch: false, dormerP: 0, terr: (o.terr ?? 0) | topKeep });
+  const t = withExtras({ rustic: true }, () => buildingTemplate(c, variant, { ...o, look, shingle, porch: false, dormerP: 0, terr: (o.terr ?? 0) | topKeep }));
   if (!tall.keep) return t;
   // Turrets and the banner: a second small triangle soup appended to the cell (they need the rounded corner's final position).
   const T = new Tris();

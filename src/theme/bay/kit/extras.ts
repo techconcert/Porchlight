@@ -13,6 +13,8 @@ export interface Extras {
   hoist?: boolean;
   /** Viking Age look (Frostfjord): vertical stave walls bowed outward, slanting buttress posts, tiny shuttered openings under the eave, a carved door frame, torch not lantern, no shop awnings or flower boxes, tier skirt roofs on stacked floors, smoke holes not chimneys, crossed bargeboards ending in dragon heads. */
   viking?: boolean;
+  /** Medieval peasant and castle look (Hearthmoor): gable ends carry a dark vent slit, never a glazed window; keep tops are pitched slate roofs under the parapet. */
+  rustic?: boolean;
   /** Stout chimneys; with `render` some are white-rendered instead of stone. */
   stout?: { render: boolean };
 }

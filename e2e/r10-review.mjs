@@ -3,7 +3,7 @@
 import { mkdirSync } from 'node:fs';
 import { launch } from './fixtures.mjs';
 const world = process.argv[2] ?? 'hearthmoor', port = Number(process.argv[3] ?? 5191), seed = Number(process.argv[4] ?? 7);
-const PFX = world === 'hearthmoor' ? 'hm' : 'ff', OUT = '/mnt/project-files/r10/review/';
+const PFX = world === 'hearthmoor' ? 'hm' : 'ff', OUT = process.env.OUT ?? '/mnt/project-files/r10/review/';
 mkdirSync(OUT, { recursive: true });
 const f = await launch({ port, dsf: 1, frozen: true, query: `?world=${world}&worlds=all` });
 const { page, errors, wait, view, at } = f;

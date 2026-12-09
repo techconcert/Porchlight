@@ -40,7 +40,7 @@ const colours = {
   ...bp,
   sky: 0xd6dcd4, water: 0x9ec4c4, hover: HM.torch, roofs: [0xc9a45c, 0xd6b56e, 0xb89850],
   timber: HM.timber, beam: 0x3b281b, plank: 0xcdb284, stone: HM.stone, mortar: 0x6f6a60, stones,
-  iron: 0x35323a, rib: 0xc9a45c, trim: 0xf1e8d2, glass: 0x9fb8b8, door: 0x6b4a30, garage: 0x8a6a44, shutter: 0x86653f, chimney: 0x8f8678,
+  iron: 0x35323a, rib: 0xc9a45c, trim: 0xf1e8d2, glass: 0x2c1e15, door: 0x6b4a30, garage: 0x8a6a44, shutter: 0x86653f, chimney: 0x5d5f68,
   leaf: 0x7a9a52, awning: HM.banner, bay: 0xa8a090, lamp: HM.torch, pool: HM.torch,
   coats, pants, cars, tail: 0xff7a40, road: 0x8c7a5f, sidewalk: 0x9aa35e, curb: 0x86944f, line: 0x76654b,
   sun: 0xffe6c2, skyLight: 0xf6dcc0, groundLight: 0xb09c80, ui: 0x5a3e2b, uiBg: 0xfbf3e0,

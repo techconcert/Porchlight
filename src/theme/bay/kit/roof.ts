@@ -173,7 +173,7 @@ const STY = [
   { gap: 0.05, wj: 0.02, bj: 0.02, lb: 0.02, lbj: 0.004, tone: 0.9, toneJ: 0.08, yaw: 0.004 }, // thatch (Hearthmoor): no tiles, a smooth thick slab; the entry feeds the far copy and the tower cone
 ] as const;
 /** Thatch: shingle style 3. Extra eave overhang (metres) and the radius of its rolled eave lip and ridge. */
-const THATCH_OV = 0.1, THATCH_RIM = 0.07, THATCH_CAP = 0.06;
+const THATCH_OV = 0.05, THATCH_RIM = 0.055, THATCH_CAP = 0.058;
 
 type Ring = [number, number, number, number][];
 /** Tile outline from the top edge down the right side, round the bottom, and up the left side: [across, along fraction down (0 top .. 1 bottom), lift factor, shade factor]. A round pillow: straight flanks, a full round lower edge (10 points). */
@@ -303,7 +303,14 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
       K.quad(on(0, 0), on(1, 0), on(1, w), on(0, w), sty === 1 ? SLOT.CHIMNEY : slot, up, sty === 1 ? [1, 1, 0.95, 0.95] : [1.25, 1.25, 1.1, 1.1]);
     }
   } else {
-    if (thatch) slab(K, S, NF!, slot, K.mid ? 4 : 8, (p) => (0.74 + 0.34 * Math.pow(clamp(p[2] / RM + 0.05), 0.7)) * aoAt(p) * (0.95 + 0.05 * Math.sin(p[0] * 53 + p[2] * 9) * Math.sin(p[1] * 47 - p[2] * 7) + 0.03 * Math.sin(p[1] * 19 + p[0] * 5))); // thatch: golden, the weathered lower edge darker (a function of the height alone, so neighbouring cells agree)
+    if (thatch) {
+      // Thatch: golden, the weathered lower edge darker; straw courses are soft bands of tone along the contours (a function of height) with streaks running down the slope (a function of position): neighbouring cells agree.
+      const tone = (p: V3) => (0.74 + 0.34 * Math.pow(clamp(p[2] / RM + 0.05), 0.7)) * aoAt(p) * (1 + 0.055 * Math.sin(p[2] * 62) + 0.035 * Math.sin((p[0] * 41 + p[1] * 37) + 1.7 * Math.sin(p[0] * 13 - p[1] * 17)) * Math.sin(p[2] * 11 + 2));
+      // An under-layer a little below the slab, darker: nothing can show through a seam.
+      const nu = K.mid ? 2 : 3, U = 0.03, e0 = -0.05, eS = S.sMax + (S.eaveS ? 0 : 0.05), eT = S.tMax + (S.eaveT ? 0 : 0.05), un = (i: number, j: number): V3 => { const q = S.p3(e0 + (i / nu) * (eS - e0), e0 + (j / nu) * (eT - e0)); return [q[0], q[1], q[2] - U]; };
+      for (let i = 0; i < nu; i++) for (let j = 0; j < nu; j++) { const a = un(i, j), b = un(i + 1, j), c2 = un(i + 1, j + 1), d = un(i, j + 1); K.quad(a, b, c2, d, slot, up, [0.55, 0.55, 0.55, 0.55]); K.quad(d, c2, b, a, slot, [0, 0, -1], [0.5, 0.5, 0.5, 0.5]); }
+      slab(K, S, NF!, slot, K.mid ? 5 : 14, tone);
+    }
     else slab(K, S, NF!, slot, K.mid ? 3 : 4, (p) => (K.mid ? 0.95 : 0.74) * (0.85 + 0.15 * clamp(p[2] / RM + 0.1)) * aoAt(p));
   }
 
@@ -338,7 +345,14 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
       return;
     }
     const r = Math.min(0.1, 0.22 * H), zw = 0.5 * H;
-    if (win && !valley && zw + r < H - 0.04 && zAt(r) > zw + 0.02 && r > 0.04) {
+    if (win && extras().rustic && !valley && zw + r < H - 0.04 && zAt(0.03) > zw + 0.1 && r > 0.04) {
+      // Medieval gable (no glass): a narrow dark vent slit on the post (each cell draws its half), with a timber lintel; it glows warm at night like the wall slits.
+      const hs = 0.022, h0 = zw - r * 0.5, h1 = zw + r * 0.6;
+      K.quad(W(0, h0, 0.003), W(hs, h0, 0.003), W(hs, h1, 0.003), W(0, h1, 0.003), SLOT.GLASS, nn, [0.5, 0.5, 0.5, 0.5]);
+      sw([W(hs + 0.008, h0), W(hs + 0.008, h1), W(0, h1 + 0.012)], 0.009);
+      return;
+    }
+    if (win && !extras().rustic && !valley && zw + r < H - 0.04 && zAt(r) > zw + 0.02 && r > 0.04) {
       // Window on the post: a half diamond or round (the post is its mullion), glowing like the other windows.
       const pts: [number, number][] = win === 2 ? Array.from({ length: 7 }, (_, i) => [r * Math.sin((i / 6) * Math.PI), zw + r * Math.cos((i / 6) * Math.PI)] as [number, number]) : [[0, zw + r], [r, zw], [0, zw - r]];
       for (let i = 0; i + 1 < pts.length; i++) K.tri(W(0, zw, 0.003), W(pts[i]![0], pts[i]![1], 0.003), W(pts[i + 1]![0], pts[i + 1]![1], 0.003), SLOT.GLASS, nn, 1, 0.9, 0.9);
@@ -453,7 +467,7 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
   if (S.eaveS && S.eaveT && !((o.tower ?? 0) >> k & 1)) { // not on a tower cone: its eight sides have no hips, and the diagonal runs out past the eave
     const capSlot = sty === 1 ? SLOT.CHIMNEY : slot;
     const N = 10, line = Array.from({ length: N + 1 }, (_, i) => S.p3((i / N) * 0.98, (i / N) * 0.98)), tone = sty === 1 ? 1.1 : 1.0;
-    roll(K, line, null, thatch ? THATCH_CAP : sty === 2 ? 0.062 : 0.046, -0.15, Math.PI + 0.15, capSlot, (i, phi) => tone * (0.86 + 0.3 * rnd(idBase + 77, i >> 1)) * (0.8 + 0.4 * Math.max(0, Math.sin(phi))), true);
+    roll(K, line, null, thatch ? THATCH_CAP * 0.85 : sty === 2 ? 0.062 : 0.046, -0.15, Math.PI + 0.15, capSlot, (i, phi) => tone * (0.86 + 0.3 * rnd(idBase + 77, i >> 1)) * (0.8 + 0.4 * Math.max(0, Math.sin(phi))), !thatch);
   }
 
   // Rolled rim along every free eave.

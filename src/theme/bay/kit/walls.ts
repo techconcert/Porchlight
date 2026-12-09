@@ -223,7 +223,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
   // Openings.
   if (op) {
     const { a1, a2, z0, z1 } = op;
-    const glassSlot = kind === 'door' ? SLOT.DOOR : kind === 'garage' ? SLOT.GARAGE : V ? SLOT.SHUTTER : R ? SLOT.DARK : shop ? SLOT.SHOPGLASS : SLOT.GLASS;
+    const glassSlot = kind === 'door' ? SLOT.DOOR : kind === 'garage' ? SLOT.GARAGE : V ? SLOT.SHUTTER : R ? (shop ? SLOT.SHOPGLASS : SLOT.GLASS) : shop ? SLOT.SHOPGLASS : SLOT.GLASS;
     const gs = R ? 0.5 : 1; // an unglazed opening shows a dark room
     const ra = (a2 - a1) / 2, am = (a1 + a2) / 2, zs = z1 - ra;
     const na = lod ? 2 : ARCH;
@@ -415,6 +415,8 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
     for (const x of [h1 - 0.015, h2 + 0.015]) swp([Pt(x, up - 0.012, hz1 + rise - 0.006), Pt(x, up - 0.012, hz0 - 0.01)], 0.008, SLOT.TIMBER);
     K.quad(Pt(h1 - 0.02, 0.0, hz0 - 0.006), Pt(h2 + 0.02, 0.0, hz0 - 0.006), Pt(h2 + 0.02, 0.11, hz0 - 0.014), Pt(h1 - 0.02, 0.11, hz0 - 0.014), SLOT.PLANK, UP, [1, 1, 1.08, 1.08]);
     K.quad(Pt(h1 - 0.02, 0.0, hz0 - 0.006), Pt(h2 + 0.02, 0.0, hz0 - 0.006), Pt(h2 + 0.02, 0.11, hz0 - 0.014), Pt(h1 - 0.02, 0.11, hz0 - 0.014), SLOT.PLANK, [0, 0, -1], [0.5, 0.5, 0.5, 0.5]);
+    // Goods on the counter: loaves, a jug and a folded cloth, soft round lumps.
+    if (!lod) { const gs = [SLOT.GARAGE, SLOT.AWNINGB + owner, SLOT.DOOR, SLOT.TRIM], gw = h2 - h1; for (let i = 0; i < 4; i++) { const p = Pt(h1 + gw * (0.16 + 0.22 * i), 0.055 + 0.012 * (i % 2), hz0 - 0.008); K.prism(p[0], p[1], 0.017 + 0.003 * (i % 2), hz0 - 0.01, hz0 + 0.022 + 0.008 * (i % 3), gs[i]!, 0.012, 1); } }
   } else if (near && ground && shop && op && kind !== 'garage') {
     const a0 = kind === 'door' ? op.a1 - 0.07 : op.a1 - 0.02, a1 = kind === 'door' ? op.a2 + 0.07 : op.a2 + 0.02;
     awning(K, Pt, N3, U3, a0, a1, DOOR_H + 0.11, DOOR_H + 0.03, 0.17, swp, ln, SLOT.AWNINGB + owner); // (the shop's hanging sign is a street prop of its trade, R6 #70)

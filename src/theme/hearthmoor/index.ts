@@ -16,6 +16,13 @@ import { building, ground } from './kit';
 import { props, events } from './props';
 import { tree } from './trees';
 
+/** Generated storeys: thatched cottages (one storey), a lone two-storey tower house now and then, and a few regions (about one in nine of a 4-unit grid) of stacked stone: castle keeps and halls. */
+function floorsAt(n: number, _r: number, x: number, y: number): number {
+  const h = (Math.imul(Math.floor(x / 4) * 73856093 ^ Math.floor(y / 4) * 19349663, 2654435761) >>> 0) / 4294967296;
+  if (h < 0.11) return n < 0.45 ? 3 : n < 0.85 ? 2 : 4;
+  return n < 0.035 ? 2 : 1;
+}
+
 const sky: SkyKit = { kind: 'dome', keys: palette.skyKeys };
 
 export const hearthmoorTheme: Theme = {
@@ -30,6 +37,7 @@ export const hearthmoorTheme: Theme = {
     // Thatch families roof in thatch (style 3), stone slate in slate (1). Every vertex of 2 or more storeys is stone (tower house, hall); a lone one of 4 or more has the cone roof, a cluster of 4 or more cells of 3 storeys is a keep.
     roofStyle: (roof) => (roof <= 4 ? 3 : 1),
     tall: { towerFloors: 2, coneFloors: 4, keepFloors: 3, keepCells: 4, roof: 5 },
+    floorsAt: floorsAt,
     terraces: false,
     spires: false,
     roofRise: bayTheme.build.roofRise * 1.22,

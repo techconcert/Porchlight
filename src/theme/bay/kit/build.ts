@@ -201,6 +201,17 @@ export function groundTemplate(states: States, lines = 0, apron = 0, pier?: Pier
         if (!unpaved) T.face([ring(HEAD_R, i, ROAD_Z + 0.008), ring(HEAD_R, i + 1, ROAD_Z + 0.008), ring(HEAD_R + HEAD_LINE, i + 1, ROAD_Z + 0.008), ring(HEAD_R + HEAD_LINE, i, ROAD_Z + 0.008)], SLOT.LINE, UP);
       }
     }
+    // Earthy noise on an unpaved lane: a few soft blotches (darker or paler earth fading to the lane colour at their rim) near the road vertex.
+    if (unpaved && !bridge && !cause) {
+      const tone = [0.88, 1.07, 0.92, 1.05];
+      for (let j = 0; j < 3; j++) {
+        const cu = 0.1 + 0.3 * rnd(k * 31 + s.join('').length + (s[0]! * 7 + s[1]! * 13 + s[2]! * 17 + s[3]! * 19), j * 3), ct = 0.1 + 0.3 * rnd(k + 5, j * 3 + 1 + s[0]! * 3), r = 0.1 + 0.07 * rnd(k, j * 3 + 2 + s[1]! * 5), n = 7, c0 = tone[(j + k) % 4]!;
+        for (let q = 0; q < n; q++) {
+          const a0 = (q / n) * 2 * Math.PI, a1 = ((q + 1) / n) * 2 * Math.PI;
+          T.tri(pt(cu, ct, ROAD_Z + 0.002), pt(cu + r * Math.cos(a0), ct + r * Math.sin(a0), ROAD_Z + 0.002), pt(cu + r * Math.cos(a1), ct + r * Math.sin(a1), ROAD_Z + 0.002), SLOT.ROAD, UP, [c0, 1, 1]);
+        }
+      }
+    }
     const nA = s[(k + 1) % 4]!, nB = s[(k + 3) % 4]!, nD = s[(k + 2) % 4]!;
     const sw1 = (n: number) => n === 1 || n === 7; // (a pier beside a road: its sidewalk is the one beside a house, flush with the deck)
     // A strip on a causeway edge is a sidewalk whatever lies beside it, and so is the strip of a land road on an edge that leads to a causeway: the paving is flush where they meet.
@@ -397,10 +408,14 @@ export function groundTemplate(states: States, lines = 0, apron = 0, pier?: Pier
     const hv = (n: number) => (n === 4 ? DECK_H : 0), h0 = hv(s[i]!), h1 = hv(s[(i + 1) % 4]!);
     const at = (t: number, o: number): V3 => [A[0] + (B[0] - A[0]) * t + nx * o, A[1] + (B[1] - A[1]) * t + ny * o, ROAD_Z + 0.004 + h0 + (h1 - h0) * t];
     if (unpaved) {
-      // Cart ruts: two soft darker tracks a wheel gauge from the middle of the lane (this cell draws its side, the neighbour the other), tapering out at both ends, one wobble per edge.
-      const T0 = [0.1, 0.3, 0.5, 0.7, 0.9], gauge = 0.1, rw = [0.0, 0.006, 0.009, 0.006, 0.0];
-      const wob = (t: number) => 0.012 * Math.sin(t * 7 + rnd(i, 17) * 6.28);
-      for (let j = 0; j + 1 < T0.length; j++) T.face([at(T0[j]!, gauge - rw[j]! + wob(T0[j]!)), at(T0[j + 1]!, gauge - rw[j + 1]! + wob(T0[j + 1]!)), at(T0[j + 1]!, gauge + rw[j + 1]! + wob(T0[j + 1]!)), at(T0[j]!, gauge + rw[j]! + wob(T0[j]!))], SLOT.LINE, UP);
+      // Cart ruts: two soft depressions a wheel gauge from the middle of the lane (this cell draws its side, the neighbour the other): earth darkened towards the track's middle and fading to the lane at its sides (no hard outline), running on to both cell borders so they join, with a gentle wobble that is zero at the borders.
+      const T0 = [0, 0.2, 0.4, 0.6, 0.8, 1], gauge = 0.1, wob = (t: number) => 0.014 * Math.sin(t * 6.3) * Math.sin(Math.PI * t) * (rnd(i, 17) - 0.5) * 2;
+      const wpt = (t: number, o: number): V3 => at(t, gauge + wob(t) + o);
+      for (let j = 0; j + 1 < T0.length; j++) {
+        const t0 = T0[j]!, t1 = T0[j + 1]!, hw = 0.036;
+        T.face([wpt(t0, -hw), wpt(t1, -hw), wpt(t1, 0), wpt(t0, 0)], SLOT.ROAD, UP, [1, 1, 0.8, 0.8]);
+        T.face([wpt(t0, 0), wpt(t1, 0), wpt(t1, hw), wpt(t0, hw)], SLOT.ROAD, UP, [0.8, 0.8, 1, 1]);
+      }
       continue;
     }
     T.face([at(0.2, 0), at(0.8, 0), at(0.8, hw), at(0.2, hw)], SLOT.LINE, UP);

@@ -6,6 +6,7 @@ import { deriveBuildings } from './buildings';
 import { clusterSpots, placeProps, treeClear } from './props';
 import { stairLands } from './stairs';
 import { hasWater } from '../theme/surround';
+import { theme } from '../theme';
 
 /** Coverage target band (issue #44): the generator tops up until `coverage` is at least COVER_MIN and trims if it is over COVER_MAX; COVER_AIM is the middle it steers to. Park radius (world units) and the number of piers. */
 export const COVER_MIN = 0.85, COVER_MAX = 0.9, COVER_AIM = 0.875;
@@ -190,7 +191,7 @@ export function generateTown(grid: Grid, occ: Occupancy, nbrs: number[][], seed:
   const order = Array.from({ length: V }, (_, v) => v).sort((a, b) => hash(a, seed + 3) - hash(b, seed + 3));
   const build = (v: number) => {
     const r = radius(v), shop = served(v) && r < 0.5 && noise(v, 4) < 0.32;
-    const floors = 1 + Math.floor(noise(v, 5) * 2.4) + (r < 0.3 ? 1 : 0);
+    const floors = theme().build.floorsAt?.(noise(v, 5), r, P[v * 2]!, P[v * 2 + 1]!) ?? 1 + Math.floor(noise(v, 5) * 2.4) + (r < 0.3 ? 1 : 0);
     for (let i = 0; i < floors; i++) occ.addHouse(v, shop && i === 0);
     if (shop) shops.add(v);
     placed.push(v);
