@@ -4,13 +4,14 @@ import { createWorld } from '../world';
 import { DEEP, SHALLOW, type Grid } from '../grid/grid';
 import { PIER, SEA } from '../grid/occupancy';
 import { FLOOR_HEIGHT, SEA_Y, STILT_DEPTH } from '../config';
-import { DECK_Z, pierTemplate, type PierOpts } from '../modules/pier';
-import { groundTemplate } from '../modules/build';
+import { DECK_Z, type PierOpts } from '../modules/layout';
+import { pierTemplate } from '../theme/testing';
+import { groundTemplate } from '../theme/testing';
 import { SLOT } from '../modules/kit';
 import { components } from './graph';
 import { astar } from './graph';
 import { generateTown } from './generate';
-import { STAIR_HW, STAIR_RUN, stairFrame } from '../modules/pier';
+import { STAIR_HW, STAIR_RUN, stairFrame } from '../modules/layout';
 
 const FH = FLOOR_HEIGHT;
 const nbrsOf = (g: Grid, v: number) => { const o = new Set<number>(); for (const q of g.vertexQuads[v]!) for (let k = 0; k < 4; k++) if (g.quads[q * 4 + k] === v) { o.add(g.quads[q * 4 + (k + 1) % 4]!); o.add(g.quads[q * 4 + (k + 3) % 4]!); } return [...o]; };

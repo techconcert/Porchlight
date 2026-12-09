@@ -28,8 +28,14 @@ import { createBays, createCrossings, createDebug } from './render/overlays';
 import { TownEvents } from './town/events';
 import { createEventsView } from './render/events';
 import * as config from './config';
-import { FLOOR_HEIGHT, GRID_RADIUS, GRID_SEED, LATTICE_EDGE, RELAX_ITERATIONS, ROOF_RISE, START_HOUR } from './config';
+import { FLOOR_HEIGHT, GRID_RADIUS, GRID_SEED, LATTICE_EDGE, RELAX_ITERATIONS, START_HOUR } from './config';
 import { theme } from './theme';
+import { hasWater } from './theme/surround';
+import { bootWorld, worldDetail } from './theme/boot';
+import { worldAccess } from './theme/access';
+import { WORLDS_ICON, introFor, pickerUrl } from './ui/worlds-flow';
+import { migrateLegacy } from './saves';
+import { activeWorld } from './theme/registry';
 import { createSoundscape } from './audio/soundscape';
 // R7 #85 weather
 import { createWeather } from './render/weather';
@@ -47,14 +53,22 @@ import { showNote } from './ui/finds';
 import { createTags } from './ui/tags';
 import { pruneEntries } from './town/names';
 import { createShare } from './ui/share';
-import { createMenu } from './ui/menu';
+import { createMenu, type MenuItem } from './ui/menu';
 import { createBook } from './ui/book';
 import { createIdeas } from './ui/ideas';
 import { GEN_BITS, newSeed } from './town/islandcode';
 import { closeSheet } from './ui/sheet';
 
-// The theme is fixed at boot: to use another, call setTheme(...) here, before anything reads it.
-document.title = theme().text.title;
+// The theme is fixed at boot (src/theme/boot.ts): the world's loader is awaited and setTheme called here, before anything reads theme().
+// R9-WP-05: a cold load shows the splash and the picker first (skipped for direct `?world=` links, island links and automated browsers, see ui/worlds-flow.ts); the choice is stored and boot goes on in this page.
+const intro = await (async () => {
+  const mode = introFor({ search: location.search, hash: location.hash, webdriver: navigator.webdriver, playable: (id) => worldAccess(id) === 'playable' });
+  return mode === 'none' ? null : (await import('./ui/picker')).runIntro(mode);
+})();
+worldDetail.show = (id) => void import('./ui/picker').then((m) => m.showDetail(id)); // (an island code of a world that cannot be entered yet)
+await bootWorld();
+migrateLegacy(); // (R9-TS-13) the Release 8 save, book, finds and ideas move into the Bay's slot
+document.title = activeWorld().name;
 
 const firstGrid = buildGrid({ radius: GRID_RADIUS, seed: GRID_SEED, edge: LATTICE_EDGE, relaxIterations: RELAX_ITERATIONS });
 const view = createScene(document.body, firstGrid);
@@ -106,7 +120,7 @@ const refreshProps = () => {
     return q >= 0 && [0, 1, 2, 3].some((i) => { const v = w.grid.quads[q * 4 + i]!; return [v, ...nbrs[v]!].some((u) => w.grid.terrain[u] !== 0 || w.occ.hasRiver(u)); });
   };
   w.peds.outdoors.router = (home, x, y) => gardenRoute(w.grid, w.occ, w.data.walks, home, x, y);
-  w.wildlife.setHabitat(buildHabitat(w.grid, w.occ, nbrs, set, (v) => (w.town.roofPlan.terrace(v) ? null : w.town.roofPlan.roof(v))));
+  if (theme().openSea.wildlife) w.wildlife.setHabitat(buildHabitat(w.grid, w.occ, nbrs, set, (v) => (w.town.roofPlan.terrace(v) ? null : w.town.roofPlan.roof(v))));
 };
 /** Kind of the next planted tree: round, conifer, blossom in turn. */
 let nextTree: 0 | 1 | 2 = 0;
@@ -193,13 +207,15 @@ createMenu(topRight, [
   { id: 'generate', label: () => theme().text.generate.label, icon: mk.generate, run: () => generate(), confirm: true },
   { id: 'reset', label: () => theme().text.reset.label, icon: mk.reset, run: () => resetMap(), confirm: true },
   { id: 'sound', label: () => theme().keeps.menu.sound[sound.on ? 'on' : 'off'], icon: () => (sound.on ? mk.soundOn : mk.soundOff), run: () => sound.toggle(), keepOpen: true, slider: { label: () => theme().keeps.menu.volume.sound, get: () => sound.volume, set: (v) => { sound.volume = v; }, enabled: () => sound.on } },
-  { id: 'music', label: () => theme().keeps.menu.music[sound.musicOn ? 'on' : 'off'], icon: () => (sound.musicOn ? mk.musicOn : mk.musicOff), run: () => sound.toggleMusic(), keepOpen: true, slider: { label: () => theme().keeps.menu.volume.music, get: () => sound.musicVolume, set: (v) => { sound.musicVolume = v; }, enabled: () => sound.musicOn } },
+  ...(sound.hasMusic ? [{ id: 'music', label: () => theme().keeps.menu.music[sound.musicOn ? 'on' : 'off'], icon: () => (sound.musicOn ? mk.musicOn : mk.musicOff), run: () => sound.toggleMusic(), keepOpen: true, slider: { label: () => theme().keeps.menu.volume.music, get: () => sound.musicVolume, set: (v) => { sound.musicVolume = v; }, enabled: () => sound.musicOn } }] as MenuItem[] : []),
   { id: 'photo', label: () => theme().text.photo.button.label, icon: theme().text.photo.button.icon, run: () => photo.enter() },
-  { id: 'finds', label: () => theme().finds.text.button.hint, icon: theme().finds.text.button.icon, run: () => beachFinds.open() },
+  ...(hasWater() ? [{ id: 'finds', label: () => theme().finds.text.button.hint, icon: theme().finds.text.button.icon, run: () => beachFinds.open() }] : []), // (no beach finds without water)
   { id: 'book', label: () => theme().keeps.book.item, icon: mk.book, run: () => book.open() },
   { id: 'share', label: () => theme().keeps.share.item, icon: mk.share, run: () => share.openShare() },
   { id: 'load', label: () => theme().keeps.share.loadItem, icon: mk.load, run: () => share.openLoad() },
   { id: 'ideas', label: () => (ideas.off ? theme().keeps.ideas.off : theme().keeps.ideas.on), icon: mk.ideas, run: () => { ideas.toggle(); closeSheet(); } },
+  // R9-WP-05: save the town and go back to the picker (a fresh page, so the next world boots clean)
+  { id: 'worlds', label: () => 'Worlds', icon: WORLDS_ICON, run: () => void share.flush().then(() => location.assign(pickerUrl(location.href))) },
 ]);
 
 const ray = new Raycaster();
@@ -250,7 +266,7 @@ function refreshHover() {
   const flat = toolbar.tool === 'road' || toolbar.tool === 'river' || toolbar.tool === 'pier' || (toolbar.tool === 'demolish' && f === 0);
   const top = toolbar.tool === 'demolish' ? storey(hovered) + 1 : f + 1;
   if (flat) view.setHover(hovered, 0, 0.12, true);
-  else view.setHover(hovered, g + (top - 1) * FLOOR_HEIGHT, g + (top + (toolbar.tool === 'demolish' && top === f ? ROOF_RISE : 0)) * FLOOR_HEIGHT);
+  else view.setHover(hovered, g + (top - 1) * FLOOR_HEIGHT, g + (top + (toolbar.tool === 'demolish' && top === f ? theme().build.roofRise : 0)) * FLOOR_HEIGHT);
 }
 
 /** Birds near an edit take off. */
@@ -289,9 +305,9 @@ const followCard = createFollowCard(document.body, stopFollow);
 const startFollow = (key: number) => {
   const r = w.peds.walkers.get(key);
   if (!r) return;
-  const L = theme().text.life, floors = (id: number) => w.data.buildings.find((b) => b.id === id)?.floors ?? 1;
+  const L = theme().text.life, W = theme().residents.words, floors = (id: number) => w.data.buildings.find((b) => b.id === id)?.floors ?? 1;
   following = key; followT = 0;
-  followCard.show(residentName(key, r.home), [L.home.replace('{n}', String(floors(r.home))), r.work >= 0 ? L.work.replace('{n}', String(floors(r.work))) : L.noWork]);
+  followCard.show(residentName(key, r.home), [L.home.replace('{n}', String(floors(r.home))).replace('{place}', W.home), r.work >= 0 ? L.work.replace('{n}', String(floors(r.work))).replace('{place}', W.work) : L.noWork]);
 };
 window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && following >= 0) stopFollow(); });
 /** The resident whose figure is within FOLLOW_PICK px of a screen point (nearest on screen), or -1. */
@@ -425,3 +441,5 @@ if (import.meta.env.DEV) {
   Object.assign(handle, { beachFinds }); // (#81)
   Object.assign(handle, { ferry }); // (#82)
 }
+
+intro?.done(); // (R9-WP-05) the scene is built: the picker fades away

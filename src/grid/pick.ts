@@ -1,4 +1,5 @@
-import { FLOOR_HEIGHT, ROOF_RISE } from '../config';
+import { FLOOR_HEIGHT } from '../config';
+import { theme } from '../theme';
 import { locateQuad, locateVertex, type Grid } from './grid';
 import type { Occupancy } from './occupancy';
 
@@ -14,7 +15,7 @@ export function vertexOfHit(g: Grid, occ: Occupancy, x: number, y: number, h: nu
     if (q >= 0) {
       for (let k = 0; k < 4; k++) {
         const v = g.quads[q * 4 + k]!;
-        if (occ.floors(v) === 0 || h > occ.groundY(v) + occ.floors(v) * FLOOR_HEIGHT + ROOF_RISE + 0.05) continue;
+        if (occ.floors(v) === 0 || h > occ.groundY(v) + occ.floors(v) * FLOOR_HEIGHT + theme().build.roofRise + 0.05) continue;
         const d = Math.hypot(g.positions[v * 2]! - x, g.positions[v * 2 + 1]! - y);
         if (d < bd) { bd = d; best = v; }
       }

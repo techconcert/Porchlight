@@ -17,6 +17,8 @@ const { page, wait, at } = f;
 // Clean frames: hide the HTML UI (toolbar, buttons, clock), keep the canvas.
 await page.addStyleTag({ content: 'body > *:not(canvas){display:none !important}' });
 await page.evaluate(() => { window.porchlight.view.controls.maxDistance = 1000; });
+// Freeze animation time: the render loop gets one fixed timestamp (dt 0 after the first frame), so water, sway, clouds, figures, cars and wildlife do not depend on wall-clock time or frame rate. Same patch in both trees.
+await page.evaluate(() => { const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (cb) => raf(() => cb(50000)); });
 
 const ZOOMS = { street: { d: 3, h: 1.3, t: 0.9 }, near: { d: 5, h: 3.5, t: 0.8 }, mid: { d: 11, h: 7, t: 0.3 }, far: { d: 26, h: 16, t: 0 } };
 const manifest = [];
@@ -92,11 +94,15 @@ const findSubjects = () => page.evaluate(() => {
 
 /** Place the camera and screenshot. */
 async function shot(ctx, name, cam, meta) {
-  await page.evaluate(({ pos, tgt }) => { const { view } = window.porchlight; view.setHover(-1, 0); view.controls.minDistance = 0.3; view.camera.position.set(...pos); view.controls.target.set(...tgt); view.controls.update(); }, cam);
-  await wait(2200);
+  await page.evaluate(({ pos, tgt }) => { const { view } = window.porchlight; view.setHover(-1, 0); view.controls.minDistance = 0.3; view.camera.position.set(...pos); view.controls.target.set(...tgt); view.controls.update(); for (let i = 0; i < 400; i++) view.followCamera(); view.controls.update(); }, cam); // converge the surface-follow ease now (it is per frame, so frame-rate dependent otherwise)
+  await wait(1500);
+  await page.evaluate(() => window.porchlight.town.flush()); // build every distance tier now (the idle budget is per frame, so frame-rate dependent otherwise)
+  await wait(700);
+  const actual = await page.evaluate(() => { const { view, canvasCss } = window.porchlight; const c = view.renderer.domElement; return { pos: view.camera.position.toArray().map((n) => +n.toFixed(3)), tgt: view.controls.target.toArray().map((n) => +n.toFixed(3)), canvas: [c.width, c.height], fov: view.camera.fov, aspect: +view.camera.aspect.toFixed(4) }; });
+  const tiers = await page.evaluate(() => { const { shown, want } = window.porchlight.town.tiers; const n = [0, 0, 0], m = [0, 0, 0]; let h = 0; for (let i = 0; i < shown.length; i++) { n[shown[i]]++; m[want[i]]++; h = (Math.imul(h, 31) + shown[i] * 3 + want[i] + 1) | 0; } return { shown: n, want: m, hash: h }; }); // distance tier of every quad column (shown, wanted)
   const file = `${name}.png`;
   await page.screenshot({ path: `${dir}/${file}` });
-  manifest.push({ file, seed: ctx.seed, scene: ctx.scene, ...meta, hour: ctx.hour, camera: { pos: cam.pos.map((n) => +n.toFixed(2)), target: cam.tgt.map((n) => +n.toFixed(2)) } });
+  manifest.push({ file, seed: ctx.seed, scene: ctx.scene, ...meta, hour: ctx.hour, camera: { pos: cam.pos.map((n) => +n.toFixed(2)), target: cam.tgt.map((n) => +n.toFixed(2)) }, actual, tiers });
   count++;
   if (count % 10 === 0) console.log(`${count} shots, ${((Date.now() - t0) / 60000).toFixed(1)} min`);
 }

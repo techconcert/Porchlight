@@ -8,7 +8,7 @@ import { LAND, type Grid } from '../grid/grid';
 import { makeSampler } from '../grid/terrain';
 import { theme } from '../theme';
 import { Plinth } from './plinth';
-import { createSea } from './sea';
+import { createSurround } from './surround';
 import { withPools } from './pools';
 import { withWet } from './wet';
 import { withSeason } from './season';
@@ -32,6 +32,8 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   renderer.toneMapping = NeutralToneMapping;
   canvasParent.appendChild(renderer.domElement);
 
+  const sky = theme().sky.kind;
+  if (sky !== 'dome') throw new Error(`sky kind '${sky}' is not built yet (R9-TS-05: stubs)`);
   const scene = new Scene();
   scene.background = new Color(theme().palette.sky);
   scene.fog = new Fog(theme().palette.sky, extent * 2.2, extent * 5.5);
@@ -68,10 +70,10 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   dome.frustumCulled = false;
   scene.add(dome);
 
-  // The endless sea, the beach and the seabed (render/sea.ts); the disc is far wider than the fog so its rim is never seen.
+  // The surround: the endless sea, the beach and the seabed (render/sea.ts), or a plain (render/surround.ts); the disc is far wider than the fog so its rim is never seen.
   const groundMat = new MeshLambertMaterial({ vertexColors: true }); // shared by the plinth and the terrain (which is the meadow near the shore): one material, so they can never differ
   scene.userData.groundColor = groundMat.color; // (the Town's meadow tops share it, so their night tint cannot differ from the plinth's and the shore plane's)
-  const sea = createSea(scene, grid, extent * 40, groundMat);
+  const sea = createSurround(scene, grid, extent * 40, groundMat);
   withSeason(withWet(withPools(groundMat)), 'ground'); // (after createSea, which clones it for the shore plane and patches the clone itself)
   scene.userData.sea = sea; // (the world wires river mouths into it, world.ts)
 

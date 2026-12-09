@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { buildGrid, vertexNeighbors } from '../grid/grid';
 import { Occupancy } from '../grid/occupancy';
-import { buildingTemplate, SLOT } from '../modules/build';
+import { buildingTemplate } from '../theme/testing';
+import { SLOT } from '../modules/kit';
 import { CAR_L, CAR_W, DOOR_H, FLOOR_HEIGHT, GRID_RADIUS, GRID_SEED, LANE_W, LATTICE_EDGE, P as UNIT, PERSON_H, RELAX_ITERATIONS, SIDEWALK_M } from '../config';
 import { deriveBuildings, facesBuilding } from './buildings';
 import { buildRoadGraph } from './roads';

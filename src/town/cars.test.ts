@@ -180,7 +180,7 @@ describe('driving', () => {
   });
   it('lets the earliest arrival go when a car is stuck in the box (deadlock breaker)', () => {
     const tr = new Traffic(w), car = trip(w, tr, 1, arms[0]![2]!, arms[2]![2]!);
-    tr.boxes.set(centre, { occ: {} as Car, queue: [] }); // a car that never leaves
+    tr.boxes.set(centre, { occ: {} as Car, queue: [], level: 0 }); // a car that never leaves
     let joined = -1, went = -1;
     run(tr, 30, (t) => {
       const s = car.stops.find((x) => x.box === centre)!;

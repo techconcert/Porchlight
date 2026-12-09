@@ -4,8 +4,8 @@ import { createWorld } from '../world';
 import { DEEP, LAND, SHALLOW, type Grid } from '../grid/grid';
 import { SEA, STILT, type Occupancy } from '../grid/occupancy';
 import { FLOOR_HEIGHT, SEA_Y, STILT_DEPTH } from '../config';
-import { stiltTemplate } from '../modules/stilts';
-import { groundTemplate } from '../modules/build';
+import { stiltTemplate } from '../theme/testing';
+import { groundTemplate } from '../theme/testing';
 import { GROUND_BASE, groundStates, pickGround } from '../modules/select';
 
 const FH = FLOOR_HEIGHT;

@@ -1,36 +1,104 @@
-# World themes (R5 #65)
+# World themes: authoring guide (R5 #65, rewritten R9-TS-16 #119)
 
-A theme is one `Theme` object (`src/theme/types.ts`) chosen at boot. There is no plugin system, no runtime loading and no hot swap: call `setTheme(...)` in `src/main.ts` before anything reads `theme()`. The default theme (`src/theme/default/`) is today's cottage town.
+A world is a registry entry, a theme folder and a lazy chunk. The engine (grid, WFC, sim, render pipeline) is shared; a world supplies data and geometry factories through one `Theme` object. Types are in `src/theme/types.ts` and `src/theme/kits.ts`; this guide says what to do with them.
 
-## What a theme provides
+## What a world is
 
-| Field | What | Default theme file |
-|---|---|---|
-| `palette` | Named colours (`sky`, `roof`, `road`, `coats`, ...), wall families and roof colours with weights, colour exclusions, district shares, sky keys by hour, ground and sea colours, sand and wet sand | `default/palette.ts` |
-| `palette.baked` | The colours baked into the town's vertices: one per fixed slot (`slots`), what a bank or meadow blends to as sand rises (`mixTo`), and the stone, wall and roof family tones | `default/palette.ts` |
-| `kit` | Geometry factories that return the engine's `Template`: `building`, `ground` (roads, sidewalks, bridges, banks, water), `pier`, `stilt` | `modules/build.ts`, `pier.ts`, `stilts.ts` (not yet moved under `theme/`) |
-| `props` | Trees (`treeSizes` is placement data: canopy radius and perch heights derive from it), people, cars, lamps, fences, benches, garden bits, ponds, fountains. Builders add triangles to a `Builder` (`src/theme/geo.ts`) at three levels of detail | `default/props.ts` |
-| `text` | Page title, toolbar label and icon per tool, Reset and Generate labels | `default/text.ts` |
+1. **Registry entry** in `src/theme/registry.ts` (`WORLDS`): `id` (a `WorldId` union member), working `name`, `pitch`, three `highlights`, `status` (`playable` or `comingSoon`), card `art` path, `accent` colour, optional `music: { title, file }`, `load` (a dynamic import returning the `Theme`), and the optional flags `locked` and `dev`. A coming soon world has no `load`. Names, pitches and tracks are data: renaming is a one-line change, nothing else holds a literal.
+2. **Theme folder** `src/theme/<id>/` with an `index.ts` exporting the `Theme`. The Bay is `src/theme/bay/` (`bayTheme`); the developer-only proof world is `src/theme/proof/`.
+3. **Lazy chunk**: `load: () => import('./<id>').then((m) => m.<id>Theme)`. Each world is its own chunk, so the first load carries only the chosen world.
 
-Read the theme lazily: never at import time. Use `theme().palette...` inside functions, or `themed((t) => ...)` (`src/theme/index.ts`) for derived tables and colour objects, which are rebuilt if the theme changes.
+The theme is fixed for a page's lifetime: `bootWorld` calls `setTheme(...)` before anything reads `theme()`, and `theme()` throws if read earlier. Never read it at import time; use `theme().x` inside functions, or `themed((t) => ...)` (`src/theme/index.ts`) for derived tables.
+
+## The sub-kits
+
+| `Theme` field | What it controls | Engine-owned | Theme-owned | Bay file |
+|---|---|---|---|---|
+| `palette` | Named colours, wall and roof families, exclusions, district shares, sky keys, ground, sea and sand colours, photo grades, `baked` vertex colours (per SLOT) | How colours are picked and blended | All the values | `bay/palette.ts` |
+| `sky` | `kind` (`dome`; `space`, `waterSurface` are stubs) and keyframes by hour | Dome, fog, sun and moon, light rig, hour blend (`render/daylight.ts`), weather tint | Kind and keys | `bay/parts.ts` |
+| `surround` | What lies beyond the land: `kind` (`sea`, `plain`; `cloudSea`, `seaFloor` are stubs), water, shore and plain colours | Coastline mask, shore distance field, shallows band, sea mesh and shaders | Kind and colours | `bay/parts.ts` |
+| `openSea` | Flags: islets, cottages, lighthouse, boats, seaLife, wildlife, ferry | Placement from the map seed, paths, animation | Which exist | `bay/parts.ts` |
+| `kit` | `building`, `ground`, `pier`, `stilt` factories returning `Template` | WFC, tiers, slope refinement, merging, placement | The geometry | `bay/kit/` (build, ground, pier, stilts, roof, walls, terrace, stone, round) |
+| `props` | Trees (`treeSizes`, `coats`), lamps, fences, benches, ponds, fountains, garden bits, street `decor` | Placement, levels of detail, instancing | The builders | `bay/props.ts`, `bay/decor.ts` |
+| `build` | Roof rise, terrace, tower window columns, shingle, chimney, facade rules | Door, garage and window search (only `windowsOnOpenWallsOnly` is read so far) | The numbers and rules | `bay/rules.ts` |
+| `mobility` | Vehicle kinds: builder, share, speed, `travelHeight`, `parks` | Road graph, A*, give-way, bays, car cap | The list and looks | `bay/parts.ts` |
+| `residents` | Figure builder, outdoor acts (hours, mood, sentence, spots, prop), day shape, words for home and work | Households, routine timing, A* on the walk graph, bubbles, greetings, follow card | The list and looks | `bay/parts.ts` |
+| `trades` | Shop trades, colours, sign and stand builders | Trade choice by surroundings | The data and builders | `bay/trades.ts` |
+| `ambience` | Weather and season looks and words, `weather.dress` (`precip` `streaks`/`flakes`, `fog` `banks`/`haze`), umbrellas | Timing, wetness, visibility, overcast | Looks and words | `bay/ambience.ts` |
+| `finds` | Beach finds and rare sightings | Washing up, saving | Items | `bay/finds.ts` |
+| `ferry` | The ferry to the islets | Route (needs islets, water and the `ferry` flag) | Looks | `bay/ferry.ts` |
+| `events` | Market stalls, window boxes, festival lanterns and poles | Calendar and placement | Builders | `bay/events.ts` |
+| `sound` | Layers (gain from `Readings`, voices), rates and events | Audio graph, master chain, readings, sliders, mute (`audio/`) | The recipe | `bay/sound.ts` |
+| `tools` | Per tool a label, icon (inline svg, 24 px grid) and `places` words; `hidden` tools | Ids, keys, order (`ui/tools.ts`) | Words and icons | `bay/tools.ts` |
+| `text` | Reset and Generate labels, photo mode words and island names, follow card words | UI layout | Words | `bay/text.ts` |
+| `keeps` | Words of names, island codes, memory book, ideas | The features | Words | `bay/keeps.ts` |
+
+The Bay's `index.ts` shows the assembly: one object literal naming every field.
 
 ## What stays engine-owned
 
-- The `SLOT` enum and the `Template` contract (`src/modules/kit.ts`). A theme needing a new colour slot adds an id to `SLOT` and a colour in its own `palette.baked.slots`; there is no per-theme enum.
-- Scale and grid constants in `src/config.ts`: `QUAD`, `FLOOR_HEIGHT`, `P`, `MAX_FLOORS`, lane width, sidewalk width, bay size, car and door sizes, terrain, tiers and sim numbers. A theme fits them: a trail is a road with another colour and surface at the same width.
-- Module selection (`modules/select.ts`), occupancy, grid, terrain, pathfinding, sim, and the render pipeline (`render/town.ts` and `render/town/*`: cell specs, placement onto quads, slope refinement, tiers, merging).
-- Tool ids and keys (`ui/tools.ts`); the theme only names them.
+- The grid (irregular relaxed quad grid), occupancy, WFC module selection (`modules/select.ts`), terrain and its levels (raise and lower, slopes).
+- A* on the road graph and the walk graph, including the `level` field on nodes, edges and junction boxes (0 today). Traffic rules: drive on the right, all-way stop and yield, park only in marked bays. Walkers use sidewalks and marked crossings.
+- The ten tool ids and keys: House 1, Shop 2, Road 3, Pier 4, River 5, Tree 6, Raise 7, Lower 8, Paint 9, Demolish X. A theme names them, may hide some, never rebinds them.
+- The scale bible and constants in `src/config.ts` (`QUAD`, `FLOOR_HEIGHT`, `P`, `MAX_FLOORS`, lane and sidewalk widths, terrain, tiers, sim numbers). A theme fits them.
+- The rounded-edges rule: no sharp edges on corners, roofs, kerbs or junctions.
+- Procedural geometry only: no model files, no textures. Every part is built in code (`src/theme/geo.ts` helpers).
+- The `SLOT` enum and `Template` contract (`src/modules/kit.ts`). A theme needing a new colour slot adds an id to `SLOT` and a colour in its `palette.baked.slots`; there is no per-theme enum.
+- The render pipeline (`render/town.ts` and `render/town/*`), sim, audio graph, UI shell, photo mode, island code format.
 
-## Adding a theme
+## Boot and switching
 
-1. Start with a recolour: copy `default/palette.ts`, change the colours, tables and `baked`; set it in `main.ts`. This works end to end today.
-2. Swap props and words: provide a `PropKit` (keep `treeSizes` and the kinds) and a `ThemeText`.
-3. New buildings or ground (tents, trails, curved eaves): provide `kit` factories with the same signatures as `buildingTemplate`, `groundTemplate`, `pierTemplate`, `stiltTemplate`. They get the corner states and options; the engine does the rest. Expect real work per building family.
-4. Check: `npx tsc --noEmit`, `npx vitest run`, and `node e2e/r5-audit.mjs --only <subjects>` against `docs/qa/r5-audit/`.
+- `requestedWorld()` reads `?world=<id>`, else localStorage `porchlight.world`. `chooseWorld()` accepts it only if the id is known and `worldAccess(id)` is `playable`; otherwise `fallbackWorld` returns the Bay. `bootWorld()` awaits the loader, calls `setActiveWorld` and `setTheme`; if a non-Bay chunk fails to load it falls back to the Bay.
+- `worldAccess(id, { all, worlds })` (`src/theme/access.ts`) returns `playable`, `comingSoon` or `locked`: no `load` or status `comingSoon` is coming soon; a `dev` world needs `?worlds=all`; a `locked` world is locked unless `?worlds=all`. Nothing sets `locked` in Release 9.
+- The picker runs before boot (`src/ui/worlds-flow.ts` `introFor`): a cold load shows the splash then the picker; a playable `?world=`, a `#i=` link or an automated browser (`navigator.webdriver`) skips it; `?intro=1` forces it, `?picker=1` shows the picker alone (the Worlds menu entry); an unknown or coming soon `?world=` lands on the picker. The picker lists `PICKER_WORLDS` (the registry without `dev` worlds).
+- Switching reloads the page: `switchWorld(id, hash)` stores the id, sets `?world=` and reloads. There is no hot swap.
 
-## Known leftovers
+## Saves, keepsakes and island codes
 
-- Cottage-specific tunables still live in `config.ts` (`SHINGLE_*`, `CHIMNEY_*`, `ROOF_RISE`, `TERRACE_*`); move them into the theme when a second theme needs different values.
-- The kit modules still sit in `src/modules/`; moving them under `src/theme/default/kit/` is a pure rename.
-- Lighthouse, islet cottages, boats, wildlife and sea life (`render/opensea.ts`, `wildlife.ts`, `sealife.ts`) are default-theme flavour not yet behind `Theme`.
-- `Town`'s template cache key has no theme id: fine while the theme is fixed at boot.
+- Per world, in localStorage under `porchlight.<world>.<name>` (`slot(name)` in `src/saves.ts`): `town` (autosave), `book` (memory book), `ideas`, `finds.<seed>`. Global keys stay global: sound, music, volumes, weather, season, and `porchlight.world`.
+- `migrateLegacy()` runs after boot and moves the Release 8 keys (`porchlight.town`, `.book`, `.ideas`, `.finds.<seed>`) into the Bay's slot: copy, read back, then remove the old key; a different existing value leaves the old key alone.
+- Island codes (`src/town/islandcode.ts`): Bay codes carry no world tag and are byte-identical to Release 8. A code for any other world starts with an escape (5 bits `00100`) then a 4-bit index of the world in `WORLDS`, then the normal header. Old base32 and `PL1` codes load into the Bay. A code of another world reloads into that world if playable, else opens its detail sheet.
+- **The order of `WORLDS` is a contract: append only.** The index is baked into players' codes. Never reorder or delete an entry; `proof` is last for this reason.
+
+## Adding a world, step by step
+
+Start with a recolour (this is what `src/theme/proof/index.ts` does, on top of the Bay).
+
+1. **Registry**: add the id to `WorldId`, append an entry to `WORLDS` (fill the data; set `status: 'playable'` and a `load`; add `dev: true` while testing so it needs `?worlds=all` and stays out of the picker). Put card art at `public/art/worlds/<id>.webp` and `<id>@2x.webp`.
+2. **Folder**: create `src/theme/<id>/index.ts` that imports `bayTheme` and exports `{ ...bayTheme, id: '<id>', palette, ... }`. Every field you do not override is the Bay's.
+3. **Recolour**: build a `Palette` from `bayTheme.palette`: new `wallFamilies`, `roofColours` (and `roofs`), `skyKeys` (reflected in `sky: { kind: 'dome', keys }`), `ground`, `cars`, `coats`, and `baked` (`wall` and `roof` arrays must match the family counts; hue-turning the Bay's values looks garish, hand-pick). Set `colourExclusions` to match your names.
+4. **Props and words**: override `props` (keep `treeSizes` and the kinds), `text`, `keeps`, `tools` (labels, icons, `hidden`), `ambience.text`, `trades`. Add a `mobility` list and `residents.acts` with hours, a mood, a sentence and an optional hand prop. Write a `sound` recipe (filter the Bay's layers, add your own).
+5. **Surround and open sea**: choose `surround.kind` (`sea` or `plain`) and set the `openSea` flags. With `plain` (no water) set every flag false; the engine then builds no sea, surf, finds, boats, ferry or piers, and Generate places no piers or stilt houses. Hide Pier in `tools.hidden`.
+6. **Kit factories** (new buildings, ground): provide `kit.building`, `ground`, `pier`, `stilt` with the signatures in `Kit` (`src/theme/types.ts`). They receive corner states and options and return a `Template`; the engine does the rest. Expect real work per building family; keep the rounded-edges rule and the facade rules.
+7. **Sky and surround kinds still stubbed**: `space`, `waterSurface` (sky) and `cloudSea`, `seaFloor` (surround) are typed but not built; `createScene` and `createSurround` throw on them. Implementing one means: add the branch in `render/scene.ts` or `render/surround.ts`, build the mesh and shaders there, keep the interface the engine already calls (for a surround: the water and river-mouth hooks as no-ops or real), update `hasWater`/`hasOpenSea` if it has no waterline, and replace the stub-throw test in `src/render/surround.test.ts`. The design notes are in the doc comments of `SkyKit` and `SurroundKit` in `kits.ts`.
+8. **Keep in mind**: a vehicle with `parks: false` is hidden at its bay and drives like any car; `PropKit.treeSizes` is placement data; template cache keys are prefixed with the theme id, so themes never share cached geometry.
+
+Acceptance for a recolour world: steps 1 to 3 with `?world=<id>&worlds=all` boot and play with no console errors.
+
+## Checks
+
+- `npx tsc --noEmit` and `npx vitest run` (vitest sets the Bay via `src/theme/testsetup.ts`; test a world's data with `src/theme/testing.ts` wrappers or a stub theme as `src/render/surround.test.ts` does). Registry and access tests are in `src/theme/registry.test.ts`.
+- `node e2e/r9-proof.mjs` (needs `CHROME_PATH`; about 3 to 5 minutes at software GL): the pattern for a world smoke test: boots `?world=<id>&worlds=all`, runs a game day at speed, checks vehicles, acts and no console errors, screenshots day and night, then switches worlds and checks each keeps its own town.
+- `node e2e/r5-audit.mjs [tag] [--only=subject/zoom] [--scenes=...] [--hours=...] [--port=N]`: the visual audit. Animation time is frozen (one fixed timestamp per frame), so two runs of the same code give the same shots and a diff is meaningful; compare against the previous tag in `docs/qa/r5-audit/`. Use `--dry` for 10 shots.
+- Performance: compare against the Release 7 method in `docs/qa/r7-perf.md` (frame time, update CPU and allocations, `renderer.info`, heap, load time, Generate time) and the first-load bundle (`npx vite build`, gzip per chunk; the Release 9 limit was 5 percent over Release 8's first load). A world is its own chunk, so it adds nothing to the first load of another.
+
+## Per-world checklist
+
+Copy into the world's milestone and tick each:
+
+- [ ] Registry data: id, name, pitch, three highlights, status, accent, art (1x and 2x), `load`, appended last
+- [ ] Palette and light: wall and roof families, exclusions, ground, `baked`, sky keys by hour, photo grades
+- [ ] Sky kind (`dome`, or implement a stub)
+- [ ] Surround kind (`sea`, `plain`, or implement a stub) and colours
+- [ ] Open sea and wildlife flags (islets, cottages, lighthouse, boats, seaLife, wildlife, ferry)
+- [ ] Buildings: `kit` factories, `build` rules, facade rules, trades
+- [ ] Props: trees, lamps, decor, street furniture, events
+- [ ] Mobility kinds (looks, share, speed, height, parks)
+- [ ] Residents: figure, acts with hours and sentences, day shape, words
+- [ ] Sound recipe (layers, rates, events; no sea layers without water)
+- [ ] Tools map (labels, icons, hidden tools)
+- [ ] Weather and season dressing (`dress`, words, umbrellas)
+- [ ] Music track in the registry (or none)
+- [ ] Words: `text`, `keeps`, island names
+- [ ] Saves and codes: a code round trip, its own autosave slot
+- [ ] Checks: tsc, vitest, a world e2e like `r9-proof.mjs`, audit run compared with the last tag, perf and bundle against the budget

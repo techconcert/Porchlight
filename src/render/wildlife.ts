@@ -1,4 +1,5 @@
 import { BufferGeometry, CanvasTexture, DoubleSide, InstancedBufferAttribute, InstancedMesh, MeshLambertMaterial, Object3D, PlaneGeometry, ShaderMaterial, Color, type Camera, type Scene } from 'three';
+import { theme } from '../theme';
 import { Builder, blob, col, mixc, smooth, type RGB, type V } from '../theme/geo';
 import { MAX_BIRDS, MAX_DUCKS, MAX_FISH, type Wildlife } from '../town/wildlife';
 
@@ -61,6 +62,8 @@ function fishTexture(): CanvasTexture {
  * `draw` writes the instances of the animals within draw distance of the camera each frame.
  */
 export function createWildlife(scene: Scene, camera: Camera) {
+  // A theme without birds, ducks and fish shadows (R9-TS-06) draws none. (The sim in town/wildlife.ts does not run either.)
+  if (!theme().openSea.wildlife) return { draw(_w: Wildlife) {}, drawCalls: () => 0, group: new Object3D(), dispose() {} };
   const mat = new MeshLambertMaterial({ vertexColors: true }), o = new Object3D(), group = new Object3D();
   scene.add(group);
   const mk = (geo: BufferGeometry, cap: number) => {

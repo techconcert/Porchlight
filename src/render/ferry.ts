@@ -3,6 +3,7 @@ import { BufferGeometry, DoubleSide, Float32BufferAttribute, Mesh, MeshBasicMate
 import { SEA_Y } from '../config';
 import { theme } from '../theme';
 import { FERRY_LENGTH } from '../theme/ferry';
+import { hasOpenSea } from '../theme/surround';
 import { Builder } from '../theme/geo';
 import type { Grid } from '../grid/grid';
 import type { Occupancy } from '../grid/occupancy';
@@ -46,7 +47,7 @@ export function createFerry(scene: Scene, openSea: OpenSea) {
     /** After the town or the map changed. True when a ferry starts where there was none. */
     refresh(g: Grid, occ: Occupancy): boolean {
       const plan = openSea.plan;
-      if (!plan) return false;
+      if (!plan || !hasOpenSea('ferry')) return false; // (no ferry in this theme, or no islets or water for one)
       const fresh = g !== grid;
       if (fresh) { grid = g; route = null; }
       const had = route;

@@ -2,6 +2,7 @@
 import type { PerspectiveCamera, Scene } from 'three';
 import { SEA_Y } from './config';
 import { theme } from './theme';
+import { hasWater } from './theme/surround';
 import type { KeepKind } from './theme/finds';
 import { BeachFinds, loadCollection, saveCollection, type Collection } from './town/finds';
 import { createFindsView, inView } from './render/finds';
@@ -24,9 +25,10 @@ export function createBeach(o: { scene: Scene; camera: PerspectiveCamera; dom: H
     /** The collection panel (island menu). */
     open: () => openFinds(kept),
     /** After an edit: drop what was built over. */
-    prune: () => finds.prune(),
+    prune: () => { if (hasWater()) finds.prune(); },
     /** `dt` real seconds this frame, `t` the sea life's clock (seconds). */
     update(dt: number, t: number) {
+      if (!hasWater()) return; // (no beach, no finds: a plain surround)
       finds.update(dt);
       view.update(finds, t);
       const h = finds.heron();
@@ -37,6 +39,7 @@ export function createBeach(o: { scene: Scene; camera: PerspectiveCamera; dom: H
     },
     /** A tap on a find keeps it; true when it did (the tool then does nothing). */
     tap(x: number, y: number): boolean {
+      if (!hasWater()) return false;
       const id = view.pick(finds, o.camera, o.dom.getBoundingClientRect(), x, y);
       const k = id < 0 ? null : finds.take(id);
       if (k) keep(k);

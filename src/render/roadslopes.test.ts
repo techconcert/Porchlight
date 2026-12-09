@@ -3,7 +3,7 @@ import { Scene } from 'three';
 import { createWorld, type World } from '../world';
 import { vertexNeighbors } from '../grid/grid';
 import { generateTown } from '../town/generate';
-import { groundTemplate } from '../modules/build';
+import { groundTemplate } from '../theme/testing';
 import { SLOT, type Template } from '../modules/kit';
 import { PLINTH_SLOT, Plinth } from './plinth';
 import { ALL_LINES, creaseMask, frameOf, KEEP_WHOLE, refineTemplate } from './slope';

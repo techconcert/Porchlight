@@ -1,5 +1,6 @@
 // The memory book panel and its week clock (#78). A page's picture is the player's own view, taken from the canvas right after a frame is drawn.
 import { DAY_SECONDS } from '../config';
+import { slot } from '../saves';
 import { theme } from '../theme';
 import { MAX_PAGES, WEEK_HOURS, pageOf, parsePages, type Moment, type Page } from '../town/book';
 import { residentName } from '../town/life';
@@ -8,7 +9,6 @@ import type { World } from '../world';
 import { islandName } from './photo-logic';
 import { addCss, button, el, openSheet } from './sheet';
 
-const KEY = 'porchlight.book';
 const SNAP_W = 360;
 
 const css = `
@@ -22,7 +22,7 @@ export function createBook({ world, canvas }: { world: () => World; canvas: HTML
   addCss(css);
   const t = () => theme().keeps.book;
   let pages: Page[] = [];
-  try { pages = parsePages(localStorage.getItem(KEY)); } catch { /* (storage blocked: the book lasts as long as the page) */ }
+  try { pages = parsePages(localStorage.getItem(slot('book'))); } catch { /* (storage blocked: the book lasts as long as the page) */ }
   /** How the week began; null until the next frame after a new map. */
   let start: Moment | null = null, hours = 0, week = 1;
   /** Waiting for the next drawn frame. */
@@ -33,7 +33,7 @@ export function createBook({ world, canvas }: { world: () => World; canvas: HTML
     return { tally: tally(w.occ, w.grid.vertexCount, w.planted), residents: [...w.peds.walkers.values()].filter((r) => r.home >= 0).map((r) => r.key), names: [...w.names.values()] };
   };
   const compare = (a: Moment, b: Moment) => pageOf(a, b, week, islandName(world().seed, theme().text.photo.islandNames), (k) => residentName(k, world().peds.walkers.get(k)!.home));
-  const store = () => { try { localStorage.setItem(KEY, JSON.stringify(pages)); } catch { /* (full or blocked) */ } };
+  const store = () => { try { localStorage.setItem(slot('book'), JSON.stringify(pages)); } catch { /* (full or blocked) */ } };
 
   function turnWeek(): void {
     const now = moment(), page = compare(start!, now);

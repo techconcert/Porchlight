@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { palette } from '../theme/default/palette';
-import { text } from '../theme/default/text';
+import { theme } from '../theme';
 import { fitText, gradeParams, islandName, postcardLayout } from './photo-logic';
 
+const { palette, text } = theme();
 const measure = (t: string, size: number) => t.length * size * 0.5;
 
 describe('grades', () => {

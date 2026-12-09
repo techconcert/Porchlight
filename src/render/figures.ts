@@ -4,7 +4,8 @@ import { MAX_CARS, MAX_VISIBLE_WALKERS, PROP_RINGS } from '../config';
 import { beam, blob, Builder, col } from '../theme/geo';
 import { theme } from '../theme';
 import { withPools } from './pools';
-import type { CarKind, PersonKind } from '../theme/types';
+import type { PersonKind } from '../theme/types';
+import type { VehicleKind } from '../theme/kits';
 import type { Wear } from '../theme/ambience';
 import type { Season } from '../town/season';
 import type { Car } from '../town/traffic';
@@ -44,17 +45,16 @@ transformed.y += abs(sw) * 0.012;`);
   withPools(mat);
   // meshes[variant][lod]; each has its own tint and phase attributes
   const meshes = kinds.map((k, v) => [0, 1, 2].map((lod) => {
-    const b = new Builder(); theme().props.person(b, k, 0, 0, 0, lod, v + 1, MARK);
+    const b = new Builder(); theme().residents.figure(b, k, 0, 0, 0, lod, v + 1, MARK);
     const g = b.geometry(); g.setAttribute('aTint', attr(N, 3)); g.setAttribute('aPhase', attr(N, 1));
     const m = new InstancedMesh(g, mat, N);
     m.castShadow = lod < 2; m.frustumCulled = false; m.count = 0; scene.add(m);
     return m;
   }));
-  // Hand props of residents outdoors, built in the person's local frame (watering can in the right hand, a book held in front), drawn with the person's own transform.
-  const tin = col(0x6f8fa8), cover = col(0xc4543f);
+  // Hand props of residents outdoors (the theme's acts: a watering can, a book), built in the person's local frame and drawn with the person's own transform.
   const propMesh = (fill: (b: Builder) => void) => { const b = new Builder(); fill(b); const m = new InstancedMesh(b.geometry(), new MeshLambertMaterial({ vertexColors: true }), MAX_OUT); m.frustumCulled = false; m.count = 0; m.castShadow = true; scene.add(m); return m; };
-  const can = propMesh((b) => { blob(b, [0.078, 0.07, 0.045], [0.018, 0.016, 0.018], () => tin, { rows: 3, cols: 7 }); beam(b, [0.078, 0.078, 0.06], [0.078, 0.1, 0.095], 0.006, 0.006, 0.002, () => tin); });
-  const book = propMesh((b) => { blob(b, [0, 0.12, 0.072], [0.034, 0.006, 0.025], () => cover, { rows: 2, cols: 6 }); });
+  const actProps = theme().residents.acts.filter((a) => a.prop).map((a) => ({ id: a.id, mesh: propMesh(a.prop!), n: 0 }));
+  const propOf = new Map(actProps.map((p) => [p.id as string, p])); // (looked up per outing each frame: no closure, no search)
   // Evening companions (#75), in the person's frame: a dog on a leash ahead of the left hand, a lantern in the right hand (unlit material, so it keeps its colour at dusk; its halo is a sprite, see render/bubbles.ts).
   const pal = theme().palette, fur = col(pal.timber), furPale = col(pal.trim), ironC = col(pal.iron), lampC = col(pal.lamp), leash = col(pal.awning);
   const dog = propMesh((b) => {
@@ -101,7 +101,8 @@ transformed.y += abs(sw) * 0.012;`);
   function draw(walkers: Iterable<Figure>, outdoors: readonly Outing[] = [], strolls: readonly Stroller[] = [], guests: readonly Figure[] = []): number {
     const n = [0, 0, 0].map(() => [0, 0, 0]), cp = camera.position;
     nWorn = 0;
-    let total = 0, nCan = 0, nBook = 0, nDog = 0, nLamp = 0;
+    let total = 0, nDog = 0, nLamp = 0;
+    for (let k = 0; k < actProps.length; k++) actProps[k]!.n = 0;
     handle.lanterns.length = 0;
     const put = (m: InstancedMesh, i: number) => m.setMatrixAt(i, o.matrix);
     for (const list of [guests, walkers, outdoors, strolls] as Iterable<Figure>[]) for (const w of list) { // (read in place: no copy of the crowd each frame)
@@ -111,7 +112,8 @@ transformed.y += abs(sw) * 0.012;`);
       o.position.set(w.x, 0.07 + w.z, -w.y); o.rotation.set(0, Math.atan2(w.dx, -w.dy), 0); const sc = Math.max(0.001, w.sc); o.scale.set(sc, sc * (w.squash ?? 1), sc); o.updateMatrix();
       m.setMatrixAt(i, o.matrix);
       const kind = (w as Outing).kind;
-      if (kind === 'water') put(can, nCan++); else if (kind === 'read') put(book, nBook++);
+      const held = kind === undefined ? undefined : propOf.get(kind);
+      if (held) put(held.mesh, held.n++);
       const mate = (w as Stroller).companion;
       if (mate === 'dog') put(dog, nDog++);
       else if (mate === 'lantern') { lamp.setMatrixAt(nLamp++, o.matrix); const p = at.copy(hand).applyMatrix4(o.matrix); handle.lanterns.push(p.x, p.y, p.z); }
@@ -133,7 +135,7 @@ transformed.y += abs(sw) * 0.012;`);
       const m = meshes[v]![l]!, g = m.geometry;
       m.count = n[v]![l]!; m.instanceMatrix.needsUpdate = true; (g.getAttribute('aTint') as InstancedBufferAttribute).needsUpdate = true; g.getAttribute('aPhase').needsUpdate = true;
     }
-    can.count = nCan; can.instanceMatrix.needsUpdate = true; book.count = nBook; book.instanceMatrix.needsUpdate = true;
+    for (let k = 0; k < actProps.length; k++) { const p = actProps[k]!; p.mesh.count = p.n; p.mesh.instanceMatrix.needsUpdate = true; }
     dog.count = nDog; dog.instanceMatrix.needsUpdate = true; lamp.count = nLamp; lamp.instanceMatrix.needsUpdate = true;
     if (wear) { const m2 = worn[wear]; m2.count = nWorn; m2.instanceMatrix.needsUpdate = true; m2.instanceColor!.needsUpdate = true; }
     umbrella.count = open > 0.05 ? total : 0; umbrella.instanceMatrix.needsUpdate = true; umbrella.instanceColor!.needsUpdate = true;
@@ -146,7 +148,7 @@ transformed.y += abs(sw) * 0.012;`);
 
 export function createCars(scene: Scene, camera: PerspectiveCamera) {
   const o = new Object3D(), night = { value: 0 };
-  const kinds: CarKind[] = ['hatch', 'van'];
+  const kinds = theme().mobility.vehicles;
   const mat = new MeshLambertMaterial({ vertexColors: true });
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uNight = night;
@@ -158,9 +160,9 @@ export function createCars(scene: Scene, camera: PerspectiveCamera) {
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vGlow * uNight * 2.4;');
   };
   withPools(mat);
-  const geo = (kind: CarKind, lod: number): BufferGeometry => {
+  const geo = (kind: VehicleKind, lod: number): BufferGeometry => {
     const b = new Builder(), g = new Builder();
-    theme().props.car(b, g, kind, 0, 0, 0, lod, 0, MARK);
+    kind.build(b, g, 0, 0, 0, lod, 0, MARK);
     const parts = [b.geometry(), g.geometry()];
     parts.forEach((p, i) => p.setAttribute('aGlow', new Float32BufferAttribute(new Float32Array(p.getAttribute('position')!.count).fill(i), 1)));
     const m = mergeGeometries(parts)!;
@@ -176,11 +178,11 @@ export function createCars(scene: Scene, camera: PerspectiveCamera) {
   const palette = [0xdc5a45, 0x5b83c7, 0xf2c24a, 0x6fae92, 0xf2eadc, 0xd98c7a, 0x9a6bc0, 0x7fb86a].map((c) => new Color(c));
   /** Draw every car (parked, driving, fading). Grid (x, y) -> world (x, z, -y). */
   function draw(cars: Iterable<Car>): void {
-    const n = [[0, 0, 0], [0, 0, 0]], cp = camera.position;
+    const n = kinds.map(() => [0, 0, 0]), cp = camera.position;
     for (const c of cars) {
       const lod = lodOf(Math.hypot(cp.x - c.x, cp.y - 0.15, cp.z + c.y), RINGS_C), m = meshes[c.kind]![lod]!, i = n[c.kind]![lod]!++;
       if (i >= MAX_CARS) { n[c.kind]![lod]!--; continue; }
-      o.position.set(c.x, 0.02 + c.z, -c.y); o.rotation.set(0, Math.atan2(c.dx, -c.dy), 0); o.scale.setScalar(Math.max(0.001, c.sc)); o.updateMatrix();
+      o.position.set(c.x, 0.02 + c.z + kinds[c.kind]!.travelHeight, -c.y); o.rotation.set(0, Math.atan2(c.dx, -c.dy), 0); o.scale.setScalar(Math.max(0.001, c.sc)); o.updateMatrix();
       m.setMatrixAt(i, o.matrix);
       palette[c.body % palette.length]!.toArray((m.geometry.getAttribute('aTint') as InstancedBufferAttribute).array, i * 3);
     }

@@ -12,7 +12,7 @@ import { findPlazas, marketPlan, pavePlaza } from './plaza';
 import { inCell, placeProps } from './props';
 import { BOX_STAGES } from './boxes';
 import { FESTIVAL_FIRST, festivalDay, planFestival } from './festival';
-import { GARDEN_WINDOWS, Outdoors, buildSpots, gardenHour, gardenRoute, outHour } from './outdoors';
+import { Outdoors, buildSpots, gardenHour, gardenRoute, gardenWindows, outHour } from './outdoors';
 
 const grid = buildGrid({ radius: GRID_RADIUS, seed: GRID_SEED, edge: LATTICE_EDGE, relaxIterations: RELAX_ITERATIONS });
 const nbrs = vertexNeighbors(grid);
@@ -155,7 +155,7 @@ describe('window boxes and gardeners (#72)', () => {
     expect(gardenHour(10)).toBe(true);
     o.update(10, 0.1, res);
     expect(o.outings.map((x) => [x.home, x.kind])).toEqual([[home, 'water']]);
-    for (const [a, b] of GARDEN_WINDOWS) expect(outHour(a) && outHour(b)).toBe(true);
+    for (const [a, b] of gardenWindows()) expect(outHour(a) && outHour(b)).toBe(true);
   });
 
   it('box art grows and stays small', () => {

@@ -45,7 +45,7 @@ export const garageKey = (building: number) => -(building + 1);
  * building beside it, so bays never move on their own. Garages are spots too (negative keys), one per home that has a garage wall.
  */
 export function buildRoadGraph(grid: Grid, occ: Occupancy, nbrs: number[][], buildings: Building[] = []): RoadGraph {
-  const g: RoadGraph = { x: [], y: [], adj: [], vertex: [], kind: [], lanes: [], spots: [], h: makeHeightAt(grid, occ) };
+  const g: RoadGraph = { x: [], y: [], adj: [], vertex: [], kind: [], lanes: [], spots: [], level: [], h: makeHeightAt(grid, occ) };
   const node = new Map<number, number>();
   const P = grid.positions;
   for (let v = 0; v < grid.vertexCount; v++) if (occ.hasRoad(v)) node.set(v, addNode(g, P[v * 2]!, P[v * 2 + 1]!)), g.vertex.push(v);

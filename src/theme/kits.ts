@@ -1,0 +1,189 @@
+// Sub-kit contracts of a world theme (R9-TS-03). Sky, surround, open sea, mobility, residents, sound, tools and the building rules are defined here so a world can fill them now;
+// the render, sim and audio code that should read them moves over in phase B (the TODO(R9-TS-xx) markers name the issue). Until then the engine still reads the older fields they mirror.
+import type { PersonKind, Tool, SkyKey } from './types';
+import type { Builder, RGB } from './geo';
+import type { Mood } from '../town/life';
+
+/**
+ * Sky (R9-TS-05). Engine-owned: the dome, fog, sun and moon objects, the light rig, the hour-to-keyframe blend (render/daylight.ts) and weather tinting.
+ * Theme-owned: which kind of sky it is and its keyframes by hour (horizon, zenith, sun, hemisphere light, water tint, exposure).
+ * (R9-TS-05 done: render/daylight.ts and render/scene.ts read `sky.keys`; `render/scene.ts` `assertSky` throws on a kind that is not built yet.)
+ * Kinds: `dome` is today's. Stubs, not built: `space` (black-violet dome with stars and a planet, no horizon haze, fog near black, the "sun" a hard white key light and no moon) and
+ * `waterSurface` (a rippling surface seen from below: caustic light on the ground, fog the water tint, the dome replaced by a bright surface plane).
+ */
+export interface SkyKit {
+  kind: 'dome' | 'space' | 'waterSurface';
+  keys: readonly SkyKey[];
+}
+
+/**
+ * Surround (R9-TS-04): what lies beyond the buildable land. Engine-owned: the coastline mask (grid/shore.ts), the shore distance field, the shallows band, the mesh and shaders of render/sea.ts.
+ * Theme-owned: the kind and its colours. `sea` (today) and `plain` are implemented; `cloudSea` and `seaFloor` are typed stubs (render/surround.ts throws on them).
+ * `plain`: no water, surf, foam or seabed, one flat colour (`plain`) at ground level round the land; river mouths, foam rings and the shore plane cut-outs are no-ops, and the open sea, sea life,
+ * ferry and beach finds are not built (`hasWater`, src/theme/surround.ts, is what the sound side reads to drop sea sounds).
+ * Stubs: `cloudSea` (sky islands: a soft cloud layer under the land, edges fade into mist, no waterline; the coast field becomes the cloud edge) and `seaFloor` (underwater trench:
+ * the sea is the sky, the surround is a sandy floor falling to a dark trench, shallows become a lit shelf).
+ * The Bay's colours still also sit in `palette.sea`, `sand`, `wet` and `bed` (the baked vertex colours read them); the engine reads these here.
+ */
+export interface SurroundKit {
+  kind: 'sea' | 'plain' | 'cloudSea' | 'seaFloor';
+  /** Shallow, mid and deep water and the day tone (hex); a `plain` surround ignores them. */
+  water: { shallow: number; mid: number; deep: number; day: number };
+  /** Dry beach, wet sand at the water and the seabed (hex). */
+  shore: { sand: number; wet: number; bed: number };
+  /** Colour of the flat ground of a `plain` surround (hex); ignored by the other kinds. */
+  plain?: number;
+}
+
+/**
+ * Open sea and wildlife (R9-TS-06): lighthouse, islets and their cottages, boats, the ferry route, birds, ducks, fish, whales and the other sea life. Each can be absent.
+ * Engine-owned: placement from the map seed, the paths and the animation (render/opensea.ts, wildlife.ts, sealife.ts, the ferry route). Theme-owned: whether each exists, and the builders and words.
+ * (R9-TS-06 done: the renderers read these flags; a surround without water builds none of them. The builders still live in render/ and the ferry in `Theme.ferry`.)
+ */
+export interface OpenSeaKit {
+  islets: boolean;
+  /** Cottages standing on the islets (the ferry's village is `ferry`). */
+  cottages: boolean;
+  lighthouse: boolean;
+  boats: boolean;
+  /** Dolphins, whales, fish and gulls over the open sea. */
+  seaLife: boolean;
+  /** Ducks, birds and the other animals of the town's habitat (town/wildlife.ts). */
+  wildlife: boolean;
+  /** Is there a ferry to the islets (needs islets)? */
+  ferry: boolean;
+}
+
+/**
+ * One kind of vehicle (R9-TS-07). Engine-owned: the road graph, A*, give-way rules, parking bays, the car cap. Theme-owned: the list, looks, shares and behaviour numbers.
+ * Done (R9-TS-07): town/traffic.ts picks a kind per car by share, scales the cruise speed, and hides a car that does not park while it sits in its bay (like one in a garage); render/figures.ts draws `build` at `travelHeight`.
+ */
+export interface VehicleKind {
+  id: string;
+  /** Adds the vehicle to `b` (`glow` receives the lights, emissive at night), heading along +x, at level of detail `lod` (0 detail, 1 mid, 2 far). */
+  build(b: Builder, glow: Builder, x: number, z: number, yaw: number, lod: number, seed?: number, bodyCol?: RGB): void;
+  /** Share of cars of this kind, in percent (shares sum to 100). */
+  share: number;
+  /** Multiplier on the engine's driving speed. */
+  speed: number;
+  /** Height of the vehicle above the road surface in world units (0 on the ground; airships and subs more). */
+  travelHeight: number;
+  /** Does it park in marked bays? One that does not is out of sight while it waits at its bay (a hangar), and still drives, queues and yields like any car. */
+  parks: boolean;
+}
+export interface MobilityKit { vehicles: readonly VehicleKind[] }
+
+/** Where a resident can stand outdoors: on a terrace deck, beside a garden bed, or at a window box. */
+export type SpotKind = 'terrace' | 'garden' | 'box';
+type Windows = readonly (readonly [number, number])[];
+/**
+ * An outdoor act (R9-TS-08): something a resident does near home or on the street. Engine-owned: scheduling, the spots, the walk to them, strolls and chats as mechanisms, and the follow card.
+ * Theme-owned: the list and what each looks and reads like. A theme may add an act with its own prop and sentence.
+ */
+export interface ActDef {
+  id: string;
+  /** Game-hour windows (inclusive) in which it may start; none for an act the engine starts by other means (a chat while walking). */
+  hours: Windows;
+  /** Thought bubble at an hour, or none. */
+  mood: (hour: number) => Mood | null;
+  /** Follow-card sentence. */
+  doing: string;
+  /** Pose: 1 upright, below 1 kneeling or sitting. */
+  squash: number;
+  /** A spot act: at each spot kind it may happen, a test of the pick hash; the first act of the list whose test passes wins. Absent: not done at a spot (a stroll is a walk, a chat a pause). */
+  at?: Partial<Record<SpotKind, (r: number) => boolean>>;
+  /** Spot acts at plants (garden beds, window boxes) go first, and twice as often, in these windows. */
+  first?: Windows;
+  /** Hand prop, built in the person's local frame (right hand about x 0.078, y 0.07, z 0.06; one instanced mesh per act); none if absent. */
+  prop?: (b: Builder) => void;
+}
+/** Day shape: when a resident leaves home for work and leaves work for home, as hour windows; each resident's time in it is a hash of their key. */
+export interface DayShape { leaveHome: readonly [number, number]; leaveWork: readonly [number, number] }
+/** Builds a resident (a figure of kind adult, kid or dress today; later possibly not human) at level of detail `lod`; `coatCol` is the body-colour marker. */
+export type FigureBuilder = (b: Builder, kind: PersonKind, x: number, z: number, yaw: number, lod: number, seed?: number, coatCol?: RGB) => void;
+/**
+ * Residents (R9-TS-08). Engine-owned: households, daily routine timing, A* on the sidewalk graph, bubbles and greetings. Theme-owned: the figure, the outdoor acts, the day shape, the words for home and work.
+ * Names and the engine acts' sentences (walking, driving, at home) stay in `ThemeText.life`.
+ */
+export interface ResidentsKit {
+  figure: FigureBuilder;
+  acts: readonly ActDef[];
+  /** Words for where a resident sleeps and where they work (the follow card: "Lives in a 2-storey house"). */
+  words: { home: string; work: string };
+  day: DayShape;
+}
+
+/**
+ * What the soundscape senses (R9-TS-09), all 0..1, computed by the engine (audio/mix.ts) from the camera distance, the game hour, the weather and what lies around the view centre.
+ * `near` street level (1) to the whole island (0); `far` is 1 - near; `day` and `night` (1 - day); `coast`, `river`, `fall` water, river and waterfall around the view; `town` people nearby, only near the street; `wet` rain.
+ */
+export interface Readings { near: number; far: number; day: number; night: number; coast: number; river: number; fall: number; town: number; wet: number }
+
+/** One step of a voice's chain: a filter (with slow sweeps of its frequency), a slow wobble of the level around `base`, or a plain gain. */
+export type VoiceStage =
+  | { filter: BiquadFilterType; hz: number; q?: number; sweep?: readonly (readonly [number, number])[] }
+  | { wobble: [base: number, hz: number, depth: number] }
+  | { gain: number };
+/** A looping source through a chain into the layer: a noise buffer from `offset` seconds (at playback `rate`), or an oscillator at `hz`. */
+export interface Voice { noise?: { offset: number; rate?: number }; osc?: number; stages: readonly VoiceStage[] }
+/** A steady layer: its gain (0..1, before the master) from the readings, and the voices that make its sound. */
+export interface SoundLayer { id: string; gain(r: Readings): number; voices: readonly Voice[] }
+/** How often events of a group happen (per second) from the readings; one event of the group is picked at random each time. */
+export interface SoundRate { id: string; rate(r: Readings): number }
+/** One enveloped tone starting `at` seconds in: `hz` absolute, or `ratio` times the event's random base pitch; `glide` is the end pitch in the same terms (default: none). */
+export interface EventNote { at: number; dur: number; vol: number; hz?: number; ratio?: number; glide?: number }
+/** A one-shot event: a run of short rising or falling chirps, a few tones, or a burst of filtered noise. */
+export type EventSynth =
+  | { chirps: { count: readonly [number, number]; pitch: readonly [number, number]; spread: readonly [number, number]; glide: readonly [number, number]; gap: readonly [number, number]; dur: number; vol: number; attack: number } }
+  | { tones: { type: OscillatorType; attack?: number; lowpass?: number; pitch?: readonly [number, number]; notes: readonly EventNote[] } }
+  | { burst: { lowpass: number; peak: number; attack: number; /** Seconds from the start until it has faded out. */ end: number; length: number } };
+export interface SoundEvent { id: string; /** The id of the `SoundRate` that fires it. */ rate: string; synth: EventSynth }
+/**
+ * Sound recipe (R9-TS-09). Engine-owned: the audio graph and master chain, the readings, slew, the sliders and mute (audio/mix.ts, engine.ts, soundscape.ts). Theme-owned: which layers, rates and events exist,
+ * what drives each (the gain and rate functions of the readings) and their synthesis. Music is not here: it is the registry's optional track for the world; with none, the Music slider is hidden and nothing plays.
+ */
+export interface SoundKit {
+  layers: readonly SoundLayer[];
+  rates: readonly SoundRate[];
+  events: readonly SoundEvent[];
+}
+
+/**
+ * Tool map (R9-TS-10). The ten tool ids, their keys and order stay engine-owned (ui/tools.ts). Theme-owned: per tool its label, its icon (inline svg on a 24 px grid, drawn in the ink colour) and what it places
+ * (words for hints and docs), and which tools are hidden (Pier, River or Tree in a world without water or trees). A hidden tool has no toolbar button and its key does nothing.
+ */
+export interface ToolsKit {
+  hidden: readonly Tool[];
+  tools: Readonly<Record<Tool, { label: string; icon: string; places: string }>>;
+}
+
+/**
+ * Facade rules (R9-TS-11): which wall kinds may face what. Engine-owned: the door, garage and window search (town/buildings.ts, render/town/specs.ts). Theme-owned: the rules, so a world can say burrow mouths face trails.
+ * Only `windowsOnOpenWallsOnly` is read today (blindArms). TODO(R9-TS-11, a world that needs it): town/buildings.ts reads `doorsFaceSidewalk` and `garagesFaceStreet` when it picks door and garage walls.
+ */
+export interface FacadeRules {
+  /** Doors face sidewalks only. */
+  doorsFaceSidewalk: boolean;
+  /** Garage entrances face streets only. */
+  garagesFaceStreet: boolean;
+  /** Windows only on walls facing open space (none on walls that face or touch another building). */
+  windowsOnOpenWallsOnly: boolean;
+}
+
+/**
+ * Building tunables and rules of a world (R9-TS-11). Engine-owned: scale, grid, terrain, tiers and sim numbers (src/config.ts). Theme-owned: the numbers that shape its own roofs, terraces and
+ * chimneys, and the facade rules. The Bay's values are today's.
+ */
+export interface BuildRules {
+  facade: FacadeRules;
+  /** Roof rise above the top floor, in floors; shared by every roof piece so neighbours meet. */
+  roofRise: number;
+  /** Terraces: coping height and overhang, rail height, chance of a prop per quadrant, the highest point of anything on a deck (world units). */
+  terrace: { copeH: number; copeOver: number; railH: number; propChance: number; maxH: number };
+  /** Window columns on a tower face. */
+  towerWindowCols: number;
+  /** Shingle style weights per district (percent) and columns per quadrant side. */
+  shingle: { weights: readonly number[]; cols: readonly number[] };
+  /** Chance that a gable end, and a building with only hips, carries a chimney. */
+  chimney: { gable: number; hip: number };
+}

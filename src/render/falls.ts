@@ -58,7 +58,7 @@ export function fallLift(h: readonly number[], e: readonly number[], x: number, 
 }
 
 const STONE_LIKE: ReadonlySet<number> = new Set([...STONE_SLOTS, SLOT.MORTAR]);
-/** Foot and top of a river bank wall in a ground template (modules/ground.ts): its vertices lie between, and take the lift in proportion. */
+/** Foot and top of a river bank wall in a ground template (theme/bay/kit/ground.ts): its vertices lie between, and take the lift in proportion. */
 const WALL_FOOT = WATER_Y - 0.03, WALL_TOP = -0.04;
 /** Width of the easing that takes the bank-class lift from 0 to the water-class lift, and the most it can sit under it (a cubic Hermite: 0 and flat at d = 0, d and slope 1 at d = BANK_EASE; no kink where the ground meets the fall field). */
 export const BANK_EASE = 0.1, BANK_SLACK = 0.15 * BANK_EASE;

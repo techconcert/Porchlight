@@ -1,13 +1,13 @@
 import type { Grid } from '../grid/grid';
 import type { Occupancy } from '../grid/occupancy';
 import { QUAD, SIDEWALK_M } from '../config';
-import { stairFrame, STAIR_HW, STAIR_RUN } from '../modules/pier';
+import { stairFrame, STAIR_HW, STAIR_RUN } from '../modules/layout';
 
 /** How far inside the deck the foot of a stair must lie (metres). */
 export const STAIR_MARGIN = 0.05;
 
 /**
- * Does the stair of a door on the wall between corner `kv` (the stilt house) and corner `kn` of quad q land fully on a pier deck? The stair runs straight out from the wall (modules/pier.ts `stairFrame`): its foot centre
+ * Does the stair of a door on the wall between corner `kv` (the stilt house) and corner `kn` of quad q land fully on a pier deck? The stair runs straight out from the wall (modules/layout.ts `stairFrame`): its foot centre
  * and both foot corners (the bottom tread's width) must lie inside the deck footprint (a disc of a sidewalk width round every pier vertex, a strip along every deck edge of the quad) by STAIR_MARGIN.
  */
 export function stairLands(grid: Grid, occ: Occupancy, q: number, kv: number, kn: number): boolean {

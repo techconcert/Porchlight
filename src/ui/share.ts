@@ -3,8 +3,11 @@ import { GRID_RADIUS, LATTICE_EDGE, MAX_FLOORS, RELAX_ITERATIONS } from '../conf
 import { buildGrid } from '../grid/grid';
 import { Occupancy } from '../grid/occupancy';
 import { makeTerrain } from '../grid/terrain';
+import { slot } from '../saves';
 import { theme } from '../theme';
-import { applyIsland, encodeIsland, unpack, type IslandState } from '../town/islandcode';
+import { applyIsland, encodeIsland, extractCode, unpack, type IslandState } from '../town/islandcode';
+import { openCodeInWorld } from '../theme/boot';
+import { activeWorld } from '../theme/registry';
 import type { World } from '../world';
 import { button, closeSheet, el, openSheet } from './sheet';
 
@@ -26,6 +29,7 @@ export function createShare({ world, reset, loaded }: Options) {
   async function load(text: string): Promise<boolean> {
     try {
       const u = await unpack(text);
+      if (u.world !== activeWorld().id) { openCodeInWorld(u.world, extractCode(text)!); return true; } // (R9-TS-13) a code of another world: open that world, or its detail sheet
       const grid = buildGrid({ radius: GRID_RADIUS, seed: u.seed, edge: LATTICE_EDGE, relaxIterations: RELAX_ITERATIONS });
       applyIsland(u, { seed: u.seed, gen: -1, treeSeed: u.seed, grid, occ: new Occupancy(grid, MAX_FLOORS, makeTerrain(grid, u.seed)), planted: new Map(), names: new Map(), signs: new Map() });
       reset(u.seed);
@@ -84,10 +88,9 @@ export function createShare({ world, reset, loaded }: Options) {
   }
 
   // Autosave (R8 #96): the full code in localStorage, written 1.5 s after the last edit and when the tab is hidden. Off until the start-up restore is done, so the fresh map never overwrites the save.
-  const SAVE_KEY = 'porchlight.town';
   let ready = false, timer = 0, saving = false, again = false;
-  const read = () => { try { return localStorage.getItem(SAVE_KEY) ?? ''; } catch { return ''; } };
-  const write = (c: string | null) => { try { if (c === null) localStorage.removeItem(SAVE_KEY); else localStorage.setItem(SAVE_KEY, c); } catch { /* (full or blocked) */ } };
+  const read = () => { try { return localStorage.getItem(slot('town')) ?? ''; } catch { return ''; } };
+  const write = (c: string | null) => { try { if (c === null) localStorage.removeItem(slot('town')); else localStorage.setItem(slot('town'), c); } catch { /* (full or blocked) */ } };
   async function save(): Promise<void> {
     window.clearTimeout(timer);
     timer = 0;
@@ -97,6 +100,8 @@ export function createShare({ world, reset, loaded }: Options) {
     saving = false;
     if (again) { again = false; void save(); }
   }
+  /** Save now and resolve once it is written (the Worlds menu entry leaves the page after it). Does nothing before the start-up restore is done. */
+  const flush = async (): Promise<void> => { if (!ready) return; while (saving) await new Promise((r) => setTimeout(r, 20)); await save(); };
   /** Something the code holds changed: save soon. */
   const changed = () => { if (!ready) return; window.clearTimeout(timer); timer = window.setTimeout(() => void save(), 1500); };
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && timer) void save(); });
@@ -115,5 +120,5 @@ export function createShare({ world, reset, loaded }: Options) {
   void start();
   window.addEventListener('hashchange', () => { const h = fromHash(); if (h) { openLoad(h); clearHash(); } });
 
-  return { openShare, openLoad, load, code, changed };
+  return { openShare, openLoad, load, code, changed, flush };
 }

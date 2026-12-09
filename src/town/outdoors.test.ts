@@ -3,7 +3,7 @@ import { buildGrid, vertexNeighbors } from '../grid/grid';
 import { Occupancy } from '../grid/occupancy';
 import { GRID_RADIUS, GRID_SEED, LATTICE_EDGE, RELAX_ITERATIONS } from '../config';
 import { deriveBuildings } from './buildings';
-import { buildSpots, gardenRoute, MAX_OUT, OUT_SECONDS, OUT_WINDOWS, Outdoors, outHour, type OutSpot } from './outdoors';
+import { buildSpots, gardenRoute, MAX_OUT, OUT_SECONDS, Outdoors, outHour, outWindows, type OutSpot } from './outdoors';
 import type { PlacedGarden } from './props';
 import { placeProps } from './props';
 import { buildWalkGraph } from './walks';
@@ -19,7 +19,7 @@ const spot = (home: number, i = 0, kind: OutSpot['kind'] = 'terrace'): OutSpot =
 
 describe('residents outdoors', () => {
   it('windows are daytime and keep clear of the commute peaks', () => {
-    for (const [a, b] of OUT_WINDOWS) { expect(a).toBeGreaterThan(9); expect(b).toBeLessThan(19.5); }
+    for (const [a, b] of outWindows()) { expect(a).toBeGreaterThan(9); expect(b).toBeLessThan(19.5); }
     for (const h of [7, 8, 9, 16.5, 17, 18, 22, 3]) expect(outHour(h)).toBe(false);
     for (const h of [10, 12, 15.5, 18.5]) expect(outHour(h)).toBe(true);
   });

@@ -4,7 +4,7 @@ import { FALL_BAND, LEVEL_H, WATERFALL_DROP, WATER_Y } from '../config';
 import { LAND, vertexNeighbors } from '../grid/grid';
 import { groundField, levelY } from '../grid/terrain';
 import { SLOT, type Template } from '../modules/kit';
-import { groundTemplate } from '../modules/build';
+import { groundTemplate } from '../theme/testing';
 import { createWorld, type World } from '../world';
 import { generateTown } from '../town/generate';
 import { createSea } from './sea';

@@ -1,12 +1,14 @@
 import type { Builder, RGB, V } from './geo';
-import type { buildingTemplate, groundTemplate } from '../modules/build';
-import type { pierTemplate } from '../modules/pier';
-import type { stiltTemplate } from '../modules/stilts';
+import type { Template } from '../modules/kit';
+import type { States } from '../modules/select';
+import type { BuildingOpts, PierOpts, StiltOpts } from '../modules/layout';
 import type { TradeKit } from './trades';
 import type { AmbienceKit } from './ambience';
 import type { FindKit } from './finds';
 import type { FerryKit } from './ferry';
 import type { KeepsText } from './keeps';
+import type { CoreAct } from '../town/life';
+import type { BuildRules, MobilityKit, OpenSeaKit, ResidentsKit, SkyKit, SoundKit, SurroundKit, ToolsKit } from './kits';
 
 /**
  * A world theme: everything that decides how the town looks and what it is called, on the same engine (grid, module selection, occupancy,
@@ -80,15 +82,18 @@ export interface Palette extends ColourTable {
 
 /** Geometry factories with the engine's `Template` contract, so WFC, tiers, slope refinement and merging stay engine code. */
 export interface Kit {
-  building: typeof buildingTemplate;
-  ground: typeof groundTemplate;
-  pier: typeof pierTemplate;
-  stilt: typeof stiltTemplate;
+  /** A building cell: walls where a full corner meets a lesser one, roofs over roof-level corners. */
+  building(c: States, variant: number, o?: BuildingOpts): Template;
+  /** A ground cell: road, sidewalk, curb, river, banks, bridges, causeways. `lines` and `apron` are edge and arm bit masks, `head` a river-mouth quay head, `fall` the waterfall code of the cell's edges. */
+  ground(states: States, lines?: number, apron?: number, pier?: PierOpts, head?: number, fall?: number): Template;
+  /** A pier cell (deck junctions over the shallows). */
+  pier(s: States, o: PierOpts): Template;
+  /** A stilt frame under a raised floor (`open` and `above` corner masks, `up` and `low` state patterns). */
+  stilt(open: number, above: number, up: States, low: States, o: StiltOpts): Template;
 }
 
 export type TreeKind = 'round' | 'conifer' | 'blossom';
 export type PersonKind = 'adult' | 'kid' | 'dress';
-export type CarKind = 'hatch' | 'van';
 /** Wall-side street decor (R6 #73): planter (about 0.3 wide) and trough (about 0.5) under windows, benches, door pots, chairs, post boxes, bicycles. */
 export type DecorKind = 'bench' | 'planter' | 'trough' | 'pot' | 'chair' | 'mailbox' | 'bike';
 
@@ -119,9 +124,6 @@ export interface PropKit {
   /** Coat colours of the figures, as linear RGB. */
   coats: readonly RGB[];
   tree(b: Builder, kind: TreeKind, x: number, z: number, s: number, lod: number, seed?: number): void;
-  person(b: Builder, kind: PersonKind, x: number, z: number, yaw: number, lod: number, seed?: number, coatCol?: RGB): void;
-  /** `glow` receives the lights (emissive at night). */
-  car(b: Builder, glow: Builder, kind: CarKind, x: number, z: number, yaw: number, lod: number, seed?: number, bodyCol?: RGB): void;
   /** Returns the halo position. */
   lamp(b: Builder, g: Builder, x: number, z: number): V;
   fence(b: Builder, x0: number, x1: number, z: number, g0: number, g1: number, lod?: number): void;
@@ -154,12 +156,8 @@ export interface EventKit {
 
 export type Tool = 'house' | 'road' | 'pier' | 'shop' | 'river' | 'demolish' | 'tree' | 'paint' | 'raise' | 'lower';
 
-/** Names and icons: the tool ids are the engine's, the words and pictures are the theme's. */
+/** Words of the theme (the tool ids and their labels and icons are `Theme.tools`). */
 export interface ThemeText {
-  /** Page title. */
-  title: string;
-  /** Toolbar label and icon (inline svg on a 24 px grid, drawn in the ink colour). */
-  tools: Record<Tool, { label: string; icon: string }>;
   reset: { label: string; hint: string };
   generate: { label: string; hint: string };
   /** Top-right sound toggle: tooltip when sound is on and when it is off. */
@@ -179,27 +177,52 @@ export interface ThemeText {
   life: {
     names: readonly string[];
     families: readonly string[];
-    /** What a resident is doing, by activity (see town/life.ts `Act`). */
-    doing: Readonly<Record<'work-walk' | 'home-walk' | 'work-drive' | 'home-drive' | 'at-work' | 'at-home' | 'water' | 'read' | 'tend' | 'stroll' | 'stroll-home' | 'chat', string>>;
+    /** What a resident is doing, by the engine's acts (town/life.ts `CoreAct`); the outdoor acts bring their own sentence (`ActDef.doing`). */
+    doing: Readonly<Record<CoreAct, string>>;
+    /** `{n}` storeys, `{place}` the kit's word for home or work (`Theme.residents.words`). */
     home: string; work: string; noWork: string; stop: string;
   };
 }
 
+/**
+ * A world theme: one object per world, chosen at boot (`setTheme`, src/theme/index.ts, from the registry in src/theme/registry.ts). Each field is a typed sub-kit; its doc comment says what is
+ * engine-owned and what the theme owns. Sub-kits marked TODO(R9-TS-xx) are filled by the Bay already but the engine code that should read them moves over in phase B.
+ */
 export interface Theme {
   id: string;
+  /** Palette and light: named colours, wall and roof families, baked vertex colours, photo grades. Engine-owned: how colours are picked and blended. */
   palette: Palette;
+  /** Sky by hour (R9-TS-05). */
+  sky: SkyKit;
+  /** What lies beyond the land (R9-TS-04). */
+  surround: SurroundKit;
+  /** Islets, lighthouse, boats, sea life and wildlife (R9-TS-06). */
+  openSea: OpenSeaKit;
+  /** Building and ground geometry factories with the engine's `Template` contract (WFC, tiers, slope refinement and merging stay engine code). */
   kit: Kit;
+  /** Trees, figures, vehicles, street furniture and decor. */
   props: PropKit;
+  /** Building tunables and facade rules (R9-TS-11). */
+  build: BuildRules;
+  /** Vehicle kinds (R9-TS-07). */
+  mobility: MobilityKit;
+  /** Outdoor acts and the words for home and work (R9-TS-08). */
+  residents: ResidentsKit;
   /** Shop trades (R6 #70): the list, colours and the sign and stand builders. */
   trades: TradeKit;
-  /** Weather and seasons (R7). */
+  /** Weather and seasons dressing (R7; R9-TS-12 moves the menu words and effects under it). */
   ambience: AmbienceKit;
   /** Beach finds and rare sightings (R7 #81). */
   finds: FindKit;
-  /** The ferry to the islets (R7 #82). */
+  /** The ferry to the islets (R7 #82); moves under `openSea` in R9-TS-06. */
   ferry: FerryKit;
-  /** Market stalls and other occasional things (R7). */
+  /** Market stalls, window boxes and festival things (R7). */
   events: EventKit;
+  /** Soundscape layers and events (R9-TS-09). */
+  sound: SoundKit;
+  /** Toolbar labels, icons and what each tool places, and which tools are hidden (R9-TS-10). */
+  tools: ToolsKit;
+  /** Words: title, tool labels and icons, photo mode, the follow card. */
   text: ThemeText;
   /** Words of the keepsake features (R7 names, island codes, memory book, ideas). */
   keeps: KeepsText;

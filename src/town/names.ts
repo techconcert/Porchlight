@@ -3,7 +3,7 @@ import type { Occupancy } from '../grid/occupancy';
 import { theme } from '../theme';
 import type { Building } from './buildings';
 import { placeAt } from './jobs';
-import { residentName } from './life';
+import { doingText, residentName } from './life';
 import type { Pedestrians } from './walkers';
 
 export const NAME_MAX = 24;
@@ -42,5 +42,5 @@ export function storyOf(peds: Pick<Pedestrians, 'walkers' | 'act'>, home: Buildi
   const w = busy ?? all[Math.floor(hour) % all.length]!, act = peds.act(w);
   const out = w.schedule.find((s) => s.place === 'work')?.hour ?? 8, back = w.schedule.find((s) => s.place === 'home')?.hour ?? 17;
   const key = act !== 'at-home' ? act : w.work < 0 ? 'idle' : placeAt(w.schedule, hour) === 'home' && hour < out && hour > 4 ? 'early' : 'at-home';
-  return t.story[key].replace('{who}', residentName(w.key, w.home).split(' ')[0]!).replace('{out}', clockText(out)).replace('{back}', clockText(back));
+  return (t.story[key] ?? `{who}: ${doingText(key)}`).replace('{who}', residentName(w.key, w.home).split(' ')[0]!).replace('{out}', clockText(out)).replace('{back}', clockText(back));
 }

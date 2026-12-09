@@ -6,6 +6,7 @@ import { makeTerrain } from '../grid/terrain';
 import { fallCode } from '../render/falls';
 import { deriveBuildings } from './buildings';
 import { COVER_MAX, COVER_MIN, RIVER_MAX, clearGenerated, coverage, generateTown } from './generate';
+import { setTheme, theme } from '../theme';
 import { stairLands } from './stairs';
 import type { Planted } from './props';
 
@@ -306,5 +307,11 @@ describe('world generator (#31)', () => {
       expect(a.o.hasRiver(a.mine[2]!)).toBe(true);
       expect(Array.from(a.levels)).toEqual(Array.from(makeTerrain(a.g, 3)));
     });
+  });
+  it('builds no piers or stilt houses in a world without water (plain surround)', () => {
+    const bay = theme();
+    const piers = (plain: boolean) => { setTheme(plain ? { ...bay, surround: { ...bay.surround, kind: 'plain' } } : bay); try { const o = new Occupancy(grid, MAX_FLOORS); generateTown(grid, o, nbrs, 5); return Array.from({ length: V }, (_, v) => v).filter((v) => o.hasPier(v)).length; } finally { setTheme(bay); } };
+    expect(piers(false)).toBeGreaterThan(0);
+    expect(piers(true)).toBe(0);
   });
 });

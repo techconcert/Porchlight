@@ -1,5 +1,6 @@
 import { hash } from '../grid/rng';
 import { BUILDING_CAPACITY_CAP } from '../config';
+import { theme } from '../theme';
 import { components } from './graph';
 import type { Building } from './buildings';
 import type { WalkGraph } from './walks';
@@ -25,8 +26,11 @@ export function placeAt(schedule: Stop[], hour: number): Place {
   return p;
 }
 
-/** Leave home 07:00-09:00, leave work 16:30-18:00, staggered by a hash of the resident. */
-const dailySchedule = (key: number): Stop[] => [{ hour: 7 + 2 * frac(key, 1), place: 'work' }, { hour: 16.5 + 1.5 * frac(key, 2), place: 'home' }];
+/** Leave home and leave work inside the theme's day windows (the Bay: 07:00-09:00 and 16:30-18:00), staggered by a hash of the resident. */
+const dailySchedule = (key: number): Stop[] => {
+  const { leaveHome: [h0, h1], leaveWork: [w0, w1] } = theme().residents.day;
+  return [{ hour: h0 + (h1 - h0) * frac(key, 1), place: 'work' }, { hour: w0 + (w1 - w0) * frac(key, 2), place: 'home' }];
+};
 
 /**
  * One resident per unit of home capacity. Each gets the nearest workplace (door distance, then lowest id)

@@ -1,5 +1,4 @@
 // Words for the keepsake features (R7: #74 names and signs, #80 island codes, #78 memory book, #77 ideas). `{...}` are filled in by the UI.
-import type { Act } from '../town/life';
 
 /** What the memory book counts (see town/tally.ts). */
 export type Built = 'homes' | 'shops' | 'roads' | 'rivers' | 'piers' | 'trees' | 'hills';
@@ -29,6 +28,7 @@ export interface KeepsText {
     button: { hint: string; icon: string };
     title: string; sign: string; auto: string; name: string; placeholder: string; save: string; nothing: string;
     nobody: string;
-    story: Readonly<Record<Act | 'early' | 'idle', string>>;
+    /** By act id (the engine's `CoreAct`s, `early` and `idle`, and any act of the theme); an act without a line reads `{who}: ` plus its follow-card sentence. */
+    story: Readonly<Record<string, string>>;
   };
 }

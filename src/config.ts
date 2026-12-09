@@ -77,34 +77,11 @@ export const BEACH_DROP = 0.2;
 
 /** World height of one floor (2.6 P: the 1.9 P door is most of a storey, chunky). */
 export const FLOOR_HEIGHT = 2.6 * P;
-/** Roof rise above the top floor, in floors. Shared by every roof piece so neighbours always meet. */
-export const ROOF_RISE = 1.05;
-/**
- * Terraces (step rule, spec 2.3): where a lower section meets a taller one the lower top is a flat cobble deck, never a slope.
- * Coping band (rounded cap in the roof colour) height and overhang, thin iron rail height, probability of one small prop per deck quadrant,
- * and the highest point of anything on a deck (rail or prop), all in world units.
- */
-export const TERRACE_COPE_H = 0.12 * 0.25;
-export const TERRACE_COPE_OVER = 0.14 * 0.25;
-export const TERRACE_RAIL_H = 0.45 * 0.25;
-export const TERRACE_PROP_CHANCE = 0.8;
-export const TERRACE_MAX_H = 0.2;
-/** Window columns on a tower face (spec R6: 4 to 5); the hook is read by the wall builder, the windows themselves arrive with the openings stage. */
-export const TOWER_WINDOW_COLS = 4;
 /**
  * Districts (low-frequency hash over a coarse square grid of the map): the unit that shingle styles and, in stage 4, palettes are assigned by,
  * so a street reads coherently. Edge in world units (about 5 quads).
  */
 export const DISTRICT_SIZE = 5 * QUAD;
-/**
- * Shingle styles (at most three): 0 rounded scallop, 1 square slate, 2 rough wood shake. Weights per district; columns per quadrant side
- * relative to COURSES (slate tiles are wider); the tile lengths and tones are in roof.ts.
- */
-export const SHINGLE_WEIGHTS = [45, 35, 20] as const;
-export const SHINGLE_COLS = [1, 0.8, 0.75] as const;
-/** Chance that a gable end (not a shoulder) carries a chimney, and that a building with only hips does (about 40 percent of houses overall). */
-export const CHIMNEY_GABLE_CHANCE = 0.5;
-export const CHIMNEY_HIP_CHANCE = 0.25;
 /** Render chunk edge length in world units (one merged mesh per chunk). */
 export const CHUNK_SIZE = 11.8;
 

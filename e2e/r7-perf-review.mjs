@@ -203,8 +203,8 @@ if (what === 'parts') {
     const p = window.porchlight; p.resetMap(5); p.generate(77);
     p.view.camera.position.set(18, 13, 22); p.clock.hour = 12; p.clock.speed = 0;
     for (let i = 0; i < 13; i++) { await new Promise((r) => requestAnimationFrame(r)); p.book.update(240 * 7); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); }
-    const s = localStorage.getItem('porchlight.book') ?? '';
-    const t = performance.now(); localStorage.setItem('porchlight.book', s);
+    const s = localStorage.getItem('porchlight.bay.book') ?? '';
+    const t = performance.now(); localStorage.setItem('porchlight.bay.book', s);
     return { pages: p.book.pages.length, storedKB: Math.round(s.length / 1024), imageKB: p.book.pages.map((x) => Math.round(x.image.length / 1024)).join(' '), writeMs: +(performance.now() - t).toFixed(2) };
   });
   console.log('book', JSON.stringify(book));

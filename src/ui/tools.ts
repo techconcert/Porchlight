@@ -17,9 +17,22 @@ export const TOOLS: { id: Tool; key: string; alt?: string[]; divider?: boolean }
   { id: 'demolish', key: 'X', alt: ['Backspace', 'Delete'] },
 ];
 
+/** The tools a theme shows (R9-TS-10): `hidden` ones removed. A divider that sat before a hidden tool moves to the next visible one; none leads the bar. */
+export function visibleTools(hidden: readonly Tool[]): typeof TOOLS {
+  const out: typeof TOOLS = [];
+  let pending = false;
+  for (const t of TOOLS) {
+    if (hidden.includes(t.id)) { pending ||= !!t.divider; continue; }
+    const lead = out.length === 0, split = !lead && (t.divider || pending);
+    out.push(split ? { ...t, divider: true } : t.divider ? { id: t.id, key: t.key, alt: t.alt } : t);
+    pending = false;
+  }
+  return out;
+}
+
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 
-/** Small bottom-centre tool switch with icons (House, Shop | Road, Pier | River, Tree, Raise, Lower | Paint, Demolish); number keys follow toolbar order, X demolishes. */
+/** Small bottom-centre tool switch (a theme may hide some tools: no button, and their keys do nothing) with icons (House, Shop | Road, Pier | River, Tree, Raise, Lower | Paint, Demolish); number keys follow toolbar order, X demolishes. */
 export function createToolbar(parent: HTMLElement, onChange: (t: Tool) => void) {
   const bar = document.createElement('div');
   bar.id = 'tools';
@@ -27,8 +40,8 @@ export function createToolbar(parent: HTMLElement, onChange: (t: Tool) => void) 
   bar.style.setProperty('--paper', hex(theme().palette.uiBg));
   bar.style.setProperty('--ember', hex(theme().palette.hover));
   bar.style.setProperty('--danger', hex(theme().palette.danger));
-  const buttons = new Map<Tool, HTMLButtonElement>();
-  let current: Tool = 'house';
+  const shown = visibleTools(theme().tools.hidden), buttons = new Map<Tool, HTMLButtonElement>();
+  let current: Tool = shown[0]?.id ?? 'house';
 
   const apply = (t: Tool) => {
     current = t;
@@ -38,9 +51,9 @@ export function createToolbar(parent: HTMLElement, onChange: (t: Tool) => void) 
   let group!: HTMLElement; // (one flex box per toolbar group, so a narrow bar wraps by group)
   const newGroup = () => { group = document.createElement('div'); group.setAttribute('role', 'group'); bar.appendChild(group); };
   newGroup();
-  for (const { id, key, divider } of TOOLS) {
-    const { label, icon } = theme().text.tools[id];
-    if (divider) { const d = document.createElement('i'); d.setAttribute('role', 'separator'); bar.appendChild(d); newGroup(); }
+  for (const { id, key, divider } of shown) {
+    const { label, icon } = theme().tools.tools[id];
+    if (divider && group.childElementCount) { const d = document.createElement('i'); d.setAttribute('role', 'separator'); bar.appendChild(d); newGroup(); }
     const b = document.createElement('button');
     b.type = 'button';
     b.dataset.tool = id;
@@ -51,7 +64,7 @@ export function createToolbar(parent: HTMLElement, onChange: (t: Tool) => void) 
     group.appendChild(b);
   }
   window.addEventListener('keydown', (e) => {
-    const t = TOOLS.find((x) => x.key.toLowerCase() === e.key.toLowerCase() || x.alt?.includes(e.key));
+    const t = shown.find((x) => x.key.toLowerCase() === e.key.toLowerCase() || x.alt?.includes(e.key));
     if (t && !e.metaKey && !e.ctrlKey && !e.altKey) select(t.id);
   });
   parent.appendChild(bar);

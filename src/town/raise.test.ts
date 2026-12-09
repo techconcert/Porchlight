@@ -4,7 +4,8 @@ import { createWorld } from '../world';
 import { vertexNeighbors } from '../grid/grid';
 import { levelOfHit, vertexOfHit } from '../grid/pick';
 import { Plinth } from '../render/plinth';
-import { FLOOR_HEIGHT, ROOF_RISE } from '../config';
+import { FLOOR_HEIGHT } from '../config';
+import { theme } from '../theme';
 import { TOOLS } from '../ui/tools';
 import { liftTerrain } from './raise';
 
@@ -72,7 +73,7 @@ describe('picking on slopes', { timeout: 30000 }, () => {
     expect(occ.level(v)).toBeGreaterThanOrEqual(4);
     occ.addHouse(v); occ.addHouse(v);
     const g = occ.groundY(v), x = grid.positions[v * 2]!, y = grid.positions[v * 2 + 1]!;
-    expect(g + 1.9 * FLOOR_HEIGHT).toBeGreaterThan(2 * FLOOR_HEIGHT + ROOF_RISE + 0.05); // the old absolute height test would reject the upper storey
+    expect(g + 1.9 * FLOOR_HEIGHT).toBeGreaterThan(2 * FLOOR_HEIGHT + theme().build.roofRise + 0.05); // the old absolute height test would reject the upper storey
     for (const floor of [0, 1]) {
       const h = g + (floor + 0.9) * FLOOR_HEIGHT;
       expect(vertexOfHit(grid, occ, x, y, h, true)).toBe(v);
