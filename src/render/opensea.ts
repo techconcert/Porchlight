@@ -1,7 +1,7 @@
 import { withSeason } from './season';
 import {
-  AdditiveBlending, BoxGeometry, BufferGeometry, Color, CylinderGeometry, DoubleSide, DynamicDrawUsage, Float32BufferAttribute, Group, Material, Matrix4, Mesh, MeshBasicMaterial,
-  MeshLambertMaterial, Quaternion, Scene, SphereGeometry, Vector3,
+  AdditiveBlending, BoxGeometry, CanvasTexture, BufferGeometry, Color, CylinderGeometry, DoubleSide, DynamicDrawUsage, Float32BufferAttribute, Group, Material, Matrix4, Mesh, MeshBasicMaterial,
+  MeshLambertMaterial, Quaternion, Scene, Sprite, SpriteMaterial, Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { SEA_Y } from '../config';
@@ -323,21 +323,16 @@ function fireGeometry(size: number): BufferGeometry {
   g.deleteAttribute('normal');
   return g;
 }
-/** The glow of a beacon fire at night: six nested soft shells round the flame, additive, alpha by vertex (close steps, so no visible rings). */
-function glowGeometry(size: number): BufferGeometry {
-  const shells: BufferGeometry[] = [];
-  for (let k = 0; k < 6; k++) {
-    const sph = new SphereGeometry((0.7 + k * 0.5) * size, 10, 7), p = sph.getAttribute('position')!, a: number[] = [];
-    for (let n = 0; n < p.count; n++) a.push(1, 0.62, 0.22, 0.03);
-    sph.setAttribute('color', new Float32BufferAttribute(a, 4));
-    sph.translate(0, size * 0.55, 0);
-    shells.push(sph);
-  }
-  const g = mergeGeometries(shells, false)!;
-  for (const c of shells) c.dispose();
-  g.deleteAttribute('uv'); g.deleteAttribute('normal');
-  return g;
-}
+/** A soft round glow (white to clear radial gradient) for the beacon's halo sprite: one small canvas texture, made on first use. */
+let glowTex: CanvasTexture | null = null;
+const glowTexture = (): CanvasTexture => {
+  if (glowTex) return glowTex;
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d')!, grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grad.addColorStop(0, 'rgba(255,255,255,1)'); grad.addColorStop(0.25, 'rgba(255,255,255,0.45)'); grad.addColorStop(0.6, 'rgba(255,255,255,0.12)'); grad.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grad; g.fillRect(0, 0, 64, 64);
+  return (glowTex = new CanvasTexture(c));
+};
 
 // ---------------------------------------------------------------- boats
 
@@ -425,8 +420,9 @@ export function createOpenSea(scene: Scene): OpenSea {
   const beamMat = new MeshBasicMaterial({ vertexColors: true, transparent: true, blending: AdditiveBlending, depthWrite: false, side: DoubleSide, fog: false, opacity: 0 });
   const glassDay = new Color(theme().palette.glass), glassNight = new Color(theme().palette.lamp);
   const fireMat = new MeshBasicMaterial({ vertexColors: true, fog: false });
-  const mats: Material[] = [staticMat, glassMat, boatMat, haloMat, beamMat, fireMat];
-  let meshes: Mesh[] = [], beam: Mesh | null = null, fire: Mesh | null = null, flicker = false, night = 0, statics: Mesh | null = null, glazing: Mesh | null = null;
+  const glowMat = new SpriteMaterial({ map: null, color: 0xff9a3c, blending: AdditiveBlending, transparent: true, depthWrite: false, fog: false, opacity: 0 });
+  const mats: Material[] = [staticMat, glassMat, boatMat, haloMat, beamMat, fireMat, glowMat];
+  let meshes: Mesh[] = [], beam: Mesh | null = null, fire: Mesh | null = null, glow: Sprite | null = null, glowSize = 1, flicker = false, night = 0, statics: Mesh | null = null, glazing: Mesh | null = null;
   // Boats: the source geometry of each (posed every frame into one buffer), and the halo/wake buffer.
   let boatSrc: { pos: Float32Array; nrm: Float32Array; start: number; count: number }[] = [], boatPos: Float32Array | null = null, boatNrm: Float32Array | null = null, boatGeo: BufferGeometry | null = null;
   let haloGeo: BufferGeometry | null = null, haloFixed = 0;
@@ -485,10 +481,15 @@ export function createOpenSea(scene: Scene): OpenSea {
       if (plan.lamp) {
         const bf = theme().openSea.beacon?.fire;
         flicker = !!bf;
-        beam = add(bf ? glowGeometry(bf.size) : beamGeometry(), beamMat, 6);
-        beam.position.set(plan.lamp.x, plan.lamp.y, plan.lamp.z);
-        beam.visible = false;
-        if (bf) { fire = add(fireGeometry(bf.size), fireMat, 3); fire.position.set(plan.lamp.x, plan.lamp.y, plan.lamp.z); }
+        if (bf) {
+          fire = add(fireGeometry(bf.size), fireMat, 3); fire.position.set(plan.lamp.x, plan.lamp.y, plan.lamp.z);
+          glowMat.map = glowTexture(); glowMat.needsUpdate = true;
+          glow = new Sprite(glowMat); glowSize = bf.size * 11; glow.scale.setScalar(glowSize); glow.position.set(plan.lamp.x, plan.lamp.y + bf.size * 0.7, plan.lamp.z); glow.renderOrder = 6; glow.visible = false; group.add(glow);
+        } else {
+          beam = add(beamGeometry(), beamMat, 6);
+          beam.position.set(plan.lamp.x, plan.lamp.y, plan.lamp.z);
+          beam.visible = false;
+        }
       }
       scene.add(group);
       api.update(0);
@@ -541,13 +542,14 @@ export function createOpenSea(scene: Scene): OpenSea {
         // A beacon fire: no sweep; the flame and its glow breathe on a few incommensurate sines (no allocation).
         const f = 1 + 0.07 * Math.sin(t * 7.3) + 0.05 * Math.sin(t * 12.9 + 1), g = 1 + 0.18 * Math.sin(t * 9.1) + 0.1 * Math.sin(t * 17.3 + 2);
         if (fire) { const k = 0.55 + 0.45 * night; fire.scale.set(f * k, g * k, f * k); fire.rotation.y = t * 0.8; }
-        if (beam) beam.scale.setScalar(0.92 + 0.08 * f * g);
+        if (glow) glow.scale.setScalar(glowSize * (0.92 + 0.08 * f * g));
       } else if (beam) beam.rotation.y = t * 0.52; // about one turn in 12 s
     },
     setLight(light) {
       night = 1 - sstep(1.3, 2.3, light.sunI);
       glassMat.color.copy(glassDay).lerp(glassNight, night);
-      if (beam) { beamMat.opacity = flicker ? 1 - sstep(1.2, 1.8, light.sunI) : night; beam.visible = beamMat.opacity > 0.01; }
+      if (beam) { beamMat.opacity = night; beam.visible = night > 0.01; }
+      if (glow) { glowMat.opacity = 0.85 * (1 - sstep(1.2, 1.8, light.sunI)); glow.visible = glowMat.opacity > 0.01; }
       const day = 1 - night;
       haloMat.color.setRGB(1, 1, 1).multiplyScalar(0.3 + 0.7 * day);
     },
@@ -555,13 +557,14 @@ export function createOpenSea(scene: Scene): OpenSea {
     stats() {
       let triangles = 0;
       for (const m of meshes) { const g = m.geometry; triangles += (g.index ? g.index.count : g.getAttribute('position')!.count) / 3; }
-      return { calls: meshes.length, triangles };
+      return { calls: meshes.length + (glow ? 1 : 0), triangles };
     },
     dispose() { clear(); for (const m of mats) m.dispose(); },
   };
   function clear() {
     for (const m of meshes) { group.remove(m); m.geometry.dispose(); }
-    meshes = []; beam = null; fire = null; statics = null; glazing = null; boatGeo = null; haloGeo = null; boatPos = null; boatNrm = null; boatSrc = []; api.plan = null;
+    if (glow) group.remove(glow);
+    meshes = []; beam = null; fire = null; glow = null; statics = null; glazing = null; boatGeo = null; haloGeo = null; boatPos = null; boatNrm = null; boatSrc = []; api.plan = null;
     scene.remove(group);
   }
   return api;

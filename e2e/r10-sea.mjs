@@ -29,7 +29,7 @@ if (only.includes('sea') && sea) {
   if (vil) {
     await view([vil.x + vil.r * 1.1, 2.4, vil.z + vil.r * 1.3], [vil.x, 0.4, vil.z]); await settle(); await shot('sea-islet');
     const c = await page.evaluate(([x, z, r]) => { const out = []; return null; }, [vil.x, vil.z, vil.r]);
-    await view([vil.x + 6, 3.6, vil.z + 8], [vil.x, 1.4, vil.z]); await settle(); await shot('sea-islet-close');
+    await view([vil.x + vil.r * 0.5, 2.2, vil.z + vil.r * 0.85], [vil.x, 1.3, vil.z]); await settle(); await shot('sea-islet-close');
   }
   for (const [n, b] of sea.boats.entries()) { await view([b.x + 2.2, 1.2, b.z + 2.2], [b.x, 0.5, b.z]); await settle(); await shot(`sea-boat${n}`); }
   await view([0, 14, 70], [0, 0, 20]); await settle(); await shot('sea-wide');

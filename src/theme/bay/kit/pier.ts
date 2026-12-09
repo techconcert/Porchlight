@@ -131,14 +131,14 @@ export function pierLayer(T: Tris, s: States, o: PierOpts): { x: number; y: numb
       }
       // Posts: halfway along each straight run, the middle of an arc; a newel where a rail ends at a shore joint.
       const at: UT[] = [];
-      if (pts.length === 2) { at.push([(pts[0]![0] + pts[1]![0]) / 2, (pts[0]![1] + pts[1]![1]) / 2]); if (look?.plain) at.push([pts[0]![0] + (pts[1]![0] - pts[0]![0]) * 0.12, pts[0]![1] + (pts[1]![1] - pts[0]![1]) * 0.12]); }
+      if (pts.length === 2) { at.push([(pts[0]![0] + pts[1]![0]) / 2, (pts[0]![1] + pts[1]![1]) / 2]); }
       else at.push(pts[Math.floor(pts.length / 2)]!);
       at.forEach(([u, t], pi) => {
         if (gap(u, t)) return;
         const p = mt(u, t, 0), pc = pt(u, t, 0);
         // Period piers: heavy round piles standing out of the deck edge, every top at its own height and cut on a slant.
         const top = look?.plain ? DECK_Z + 0.06 + 0.15 * rnd(Math.round(p[0] * 997) + k, Math.round(p[1] * 991) + pi) : DECK_Z + RAIL_H - 0.02;
-        post(K, p[0], p[1], -STILT_DEPTH, top, look?.plain ? POST_R * 1.55 : POST_R, look?.plain ? POST_R * 1.4 : 0.03, SLOT.DARK, PN + 1, 2);
+        post(K, p[0], p[1], -STILT_DEPTH, top, look?.plain ? POST_R * 1.35 : POST_R, look?.plain ? POST_R * 1.25 : 0.03, SLOT.DARK, PN + 1, 2);
         if (look?.plain) K.prism(p[0], p[1], POST_R * 1.3, top, top + 0.012, SLOT.TIMBER, 0.02, 1);
         posts.push({ x: pc[0], y: pc[1], z: -STILT_DEPTH / FH, top: top / FH });
       });
