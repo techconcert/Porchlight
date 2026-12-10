@@ -17,3 +17,8 @@ src/theme/kits.ts (`SurroundKit.dunes`), src/theme/types.ts (`Palette.contactInk
 - Camel string is two animals (vehicle API has one position). Acts are spot acts like the Bay's; real job sites come with #176.
 - Nap act did not show in the 24 h e2e run (its window is 12 to 15, terrace or garden spots only); the other five acts did.
 - Palm placement "only near water" is not enforced by the generator yet; palms follow the Bay's tree placement.
+
+## Phase 2, round 1 (#155 first pass; look gated behind extras().mud)
+- Done: no timber head band, edge posts, corner posts, knee braces or foot sill on mud walls; palm-trunk beam ends (small stubs) under the roof line; fewer (38% of window walls are blind) and smaller openings; carved-spindle grilles on 40% of windows, the rest plank shutters in door blue-green; palm-wood timber is now dark (oasis palette only); wall families re-weighted to mudbrick/rammed earth/ochre (whitewash 5); roof parapet horns (stepped corner merlons), water spouts, stair huts / upper rooms, drying mats. Shared files touched (all gated by mud): bay/kit/walls.ts, build.ts, terrace.ts, oasis/palette.ts. Bay parity: 30 of 30 shots byte-identical to docs/qa/r5-audit/po-base (r10final absent).
+- Shots: e2e/r11-oasis-p2.mjs -> /mnt/project-files/r11/oasis/p2-*.png.
+- Remaining: wall colour still reads pale beige at noon (family tones do not seem to reach the walls strongly; needs a look at town/palette wall tinting or a mud-specific wall shade/tone), taper/batter of walls, arched doors, corner towers, covered lanes, door lintel; all of #156 (foggara shaft lines, seguia gates, shaduf, three-layer gardens, palms only near water, River tool as earth channel).
