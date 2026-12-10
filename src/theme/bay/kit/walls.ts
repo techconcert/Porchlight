@@ -368,7 +368,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
     }
   }
   // Daub on a footing: a dark sill beam along the foot of the wall (broken at a door).
-  if (D && !lod && ground && kind !== 'blind') for (const [x0, x1] of (op && isDoor ? [[0, op.a1 - 0.03], [op.a2 + 0.03, LM]] : [[0, LM]]) as [number, number][]) if (x1 - x0 > 0.02) swp(ln(x0, 0.004, PL + 0.026, x1, PL + 0.026, 3), 0.02, tb);
+  if (D && !E && !lod && ground && kind !== 'blind') for (const [x0, x1] of (op && isDoor ? [[0, op.a1 - 0.03], [op.a2 + 0.03, LM]] : [[0, LM]]) as [number, number][]) if (x1 - x0 > 0.02) swp(ln(x0, 0.004, PL + 0.026, x1, PL + 0.026, 3), 0.02, tb);
   // Timber framing over the plaster (Hearthmoor): thin rounded beams on the wall, kept clear of the opening: close studding, a rail with braces, or a cross.
   if (a.frame && !stoneW && !lod && !K.mid && kind !== 'blind') {
     const sh = (_i: number, phi: number) => 0.78 + 0.32 * Math.sin(phi), fz0 = zb + 0.02, fz1 = FH - HEAD_H - 0.03, fr = 0.0105, clear = (x: number) => !op || x < op.a1 - 0.045 || x > op.a2 + 0.045;
@@ -395,21 +395,21 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
     else stoneWall(K, { at: (s, z, o) => Pt(s, 0.006 + o, z), n: N3, u: U3, s0: -ext, s1: LM, z0: FH - HEAD_H * 1.5, z1: FH - 0.004, seed: seed * 313 + arm * 29 + 7, row: HEAD_H * 1.5, len: 1.2, slot: SLOT.STONEB + owner });
   } else if (!lod) {
     const hz = FH - HEAD_H / 2 - 0.02; // the head beam stays under the roof slab at the eave
-    swp(ln(-ext, 0, hz, LM, hz, 6), 0.027, tb);
+    if (!E) swp(ln(-ext, 0, hz, LM, hz, 6), 0.027, tb);
     const wide = op && (kind === 'garage' || (shop && ground && kind === 'window'));
-    if (flush && !wide && r(1) < 0.6 && !K.mid && !extras().clad && !V) {
+    if (flush && !wide && r(1) < 0.6 && !K.mid && !extras().clad && !V && !E) {
       const bh = 0.17, zt = FH - HEAD_H;
       swp([Pt(0.062, 0, zt - bh - 0.03), Pt(0.062 + bh, 0, zt - 0.03)], 0.017, tb);
     }
-  } else {
+  } else if (!E) {
     K.quad(Pt(0, 0.003, FH - HEAD_H), Pt(LM, 0.003, FH - HEAD_H), Pt(LM, 0.003, FH), Pt(0, 0.003, FH), tb, N3);
     if (flush) K.quad(Pt(0, 0.003, zb), Pt(0.06, 0.003, zb), Pt(0.06, 0.003, FH - HEAD_H), Pt(0, 0.003, FH - HEAD_H), tb, N3);
   }
   if (!band0 && !lod) {
     // Half post at the middle of the wall edge: the neighbouring cell's arm builds the mirrored half, so a straight wall carries a post every arm length.
-    edgePost(K, Pt, N3, U3, LM, zb, FH - 0.03, V ? 0.032 : 0.04, V ? 0.026 : 0.034, V && ground ? 0.13 : 0);
+    if (!E) edgePost(K, Pt, N3, U3, LM, zb, FH - 0.03, V ? 0.032 : 0.04, V ? 0.026 : 0.034, V && ground ? 0.13 : 0);
     const wide = op && (kind === 'garage' || (shop && ground && kind === 'window'));
-    if (!wide && r(7) < 0.55 && !K.mid && !extras().clad && !V) { const bh = 0.17, zt = FH - HEAD_H; swp([Pt(LM - 0.058, 0, zt - bh - 0.03), Pt(LM - 0.058 - bh, 0, zt - 0.03)], 0.017, tb); }
+    if (!wide && r(7) < 0.55 && !K.mid && !extras().clad && !V && !E) { const bh = 0.17, zt = FH - HEAD_H; swp([Pt(LM - 0.058, 0, zt - bh - 0.03), Pt(LM - 0.058 - bh, 0, zt - 0.03)], 0.017, tb); }
   }
   if (corner === 'full') {
     // One corner post (and corner stone) at the cell centre, chamfered all round.
