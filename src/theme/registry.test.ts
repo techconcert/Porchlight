@@ -19,12 +19,13 @@ describe('registry', () => {
     expect(PICKER_WORLDS.map((w) => w.id)).not.toContain('proof');
   });
   it('only the built worlds have a loader, and each loads a theme with its id', async () => {
-    expect(WORLDS.filter((w) => w.load).map((w) => w.id)).toEqual(['bay', 'lantern', 'hearthmoor', 'frostfjord', 'proof']);
-    expect(WORLDS.filter((w) => w.dev).map((w) => w.id)).toEqual(['lantern', 'proof']);
+    expect(WORLDS.filter((w) => w.load).map((w) => w.id)).toEqual(['bay', 'lantern', 'hearthmoor', 'oasis', 'frostfjord', 'proof']);
+    expect(WORLDS.filter((w) => w.dev).map((w) => w.id)).toEqual(['lantern', 'oasis', 'proof']);
     expect((await world('hearthmoor').load!()).id).toBe('hearthmoor');
     expect((await world('bay').load!()).id).toBe('bay');
     expect((await world('frostfjord').load!()).id).toBe('frostfjord');
     expect((await world('lantern').load!()).id).toBe('lantern');
+    expect((await world('oasis').load!()).id).toBe('oasis');
     expect((await world('proof').load!()).id).toBe('proof');
     expect(activeWorld().id).toBe('bay');
     expect(isWorldId('bay')).toBe(true);
@@ -44,6 +45,8 @@ describe('worldAccess', () => {
     expect(worldAccess('proof')).toBe('comingSoon'); // (a developer world needs ?worlds=all)
     expect(worldAccess('lantern')).toBe('comingSoon'); // (dev until the orchestrator flips it at release)
     expect(worldAccess('lantern', { all: true })).toBe('playable');
+    expect(worldAccess('oasis')).toBe('comingSoon');
+    expect(worldAccess('oasis', { all: true })).toBe('playable');
     expect(worldAccess('hearthmoor')).toBe('playable');
     expect(worldAccess('hearthmoor', { all: true })).toBe('playable');
     expect(worldAccess('proof', { all: true })).toBe('playable');
@@ -73,6 +76,7 @@ describe('boot choice', () => {
     expect(chooseWorld('nonsense')).toBe('bay');
     expect(chooseWorld('proof')).toBe('bay');
     expect(chooseWorld('lantern')).toBe('bay'); // (dev world: needs ?worlds=all)
+    expect(chooseWorld('oasis')).toBe('bay'); // (developer-only for now)
     expect(chooseWorld('hearthmoor')).toBe('hearthmoor');
     expect(chooseWorld('frostfjord')).toBe('frostfjord');
     expect(chooseWorld(null)).toBe('bay');

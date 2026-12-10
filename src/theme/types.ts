@@ -79,6 +79,8 @@ export interface Palette extends ColourTable {
   sand: number; wet: number; bed: number;
   /** Photo mode grade presets. */
   grades: Record<GradeName, Grade>;
+  /** Colour of the soft contact shadows round building footprints (hex); absent: the Bay's deep green (a desert needs a warm earth brown). */
+  contactInk?: number;
 }
 
 /** Geometry factories with the engine's `Template` contract, so WFC, tiers, slope refinement and merging stay engine code. */

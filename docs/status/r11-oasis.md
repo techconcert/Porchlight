@@ -1,0 +1,19 @@
+# Release 11: Palm Oasis, phase 1 (#154 world data, #158 mobility, first pass of #157 acts)
+
+Branch r11-oasis (worktree /home/user/wt-oasis). Registry entry `oasis` is playable with a lazy loader and `dev: true` (needs `?worlds=all`; the orchestrator flips it at release). WORLDS order untouched.
+
+## Done
+- src/theme/oasis/: palette (whitewash, mudbrick, earth, palm, frond, salt, door blue-green, sand, night indigo; warm hemisphere so shadows stay warm), sound (dry wind with sand hiss, channel trickle, far crowd, doves, camel grumble and bell; no sea, no surf, no music), tools (House, Stall, Lane, Foggara, Palm; Pier hidden), text and keeps (invented Saharan/Amazigh/Arabic names), ambience (sandstorm = ochre haze, rare rain, seasons Pollination / Long Heat / Date Harvest / Mild Winter), trades (spice souk, potter, weaver, water seller, lamp maker, date stall: stands and palm-wood hanging boards), mobility (camel with rider or packs, a camel string of two roped nose to tail, donkey with panniers), residents (robed figure with turban, hood or headscarf; acts: nap in the shade at noon, carry a water jar, haggle, weave fronds, dry dates, open a channel gate), props (oil-lamp posts, palm-frond fences, camel rails with troughs in place of painted bays, mud benches, clay jars, stalls with cloth shade, wells, date palms and acacias), kit (flat mud roofs).
+- Surround: `plain` with `dunes` (theme-gated in src/render/surround.ts): a displaced polar mesh, salt-flat band at the coast, ridged dunes widening with distance, heat-haze colour. The Bay's sea path and the flat plain of the proof world are untouched.
+- Flat roofs: the kit forces every roof corner to a terrace; `extras().mud` (src/theme/bay/kit/extras.ts, terrace.ts) draws a plain earth deck with a low rounded parapet in the wall colour; no coping, rail, bushes, barrels or benches.
+- No chimneys (`chimney: 0`), no glass (rustic walls: dark openings with shutters), no kerbs, paint or crossings (`lane.unpaved`).
+
+## Shared files touched (all gated, additive)
+src/theme/kits.ts (`SurroundKit.dunes`), src/theme/types.ts (`Palette.contactInk`, optional), src/render/town.ts (contact-shadow ink reads it; default is the Bay's green, unchanged), src/render/surround.ts (dune mesh behind `dunes`), src/theme/bay/kit/extras.ts and terrace.ts (`mud`), src/theme/registry.ts and registry.test.ts.
+
+## Known gaps (phase 2 and 3)
+- Buildings are the Bay cottage kit in mud (no corner towers, covered lanes, palm-trunk beams, carved screens, agadir): #155. Wall bands and corner posts are a pale earth, still a visible frame.
+- Gardens, foggara shaft lines, seguia gates, shaduf wells and three-layer gardens (#156). The River tool draws the Bay's blue river water (not an earth channel yet).
+- Camel string is two animals (vehicle API has one position). Acts are spot acts like the Bay's; real job sites come with #176.
+- Nap act did not show in the 24 h e2e run (its window is 12 to 15, terrace or garden spots only); the other five acts did.
+- Palm placement "only near water" is not enforced by the generator yet; palms follow the Bay's tree placement.
