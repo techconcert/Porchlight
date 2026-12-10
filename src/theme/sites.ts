@@ -60,6 +60,8 @@ export interface SiteKind {
   job: string;
   variants?: number;
   build(b: Builder, o: SiteBuild): void;
+  /** A boat that rows out from the site over the water behind it, fishes and returns within these game hours (needs open water behind the site; none: no boat). The boat is drawn by `build`, bow toward +x, origin on the waterline, rower included. Deterministic in the hour. */
+  row?: { hours: readonly [number, number]; build(b: Builder, o: { lod: 0 | 1 | 2 }): void };
 }
 
 /** A theme's work sites. */

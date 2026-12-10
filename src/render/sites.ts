@@ -1,4 +1,6 @@
 import { BufferGeometry, Color, Float32BufferAttribute, InstancedMesh, Mesh, MeshLambertMaterial, Object3D, type Scene, type Vector3 } from 'three';
+import { rowPose } from '../town/sites';
+import { SEA_Y } from '../config';
 import { Builder } from '../theme/geo';
 import { theme } from '../theme';
 import { withPools } from './pools';
@@ -29,6 +31,12 @@ export function createSitesView(scene: Scene) {
       slots.push({ mesh: m, kind: ki, lod, variant, geo: new Map(), n: 0 });
     }
   });
+  // The rowing boats (kinds with `row`): one instanced mesh per (kind, lod), matrices written each frame for the few boats afloat.
+  const boats: { mesh: InstancedMesh; kind: number; lod: number }[] = [];
+  kit?.kinds.forEach((k, ki) => { if (k.row) for (let lod = 0; lod < 3; lod++) {
+    const b = new Builder(); k.row.build(b, { lod: lod as 0 | 1 | 2 });
+    const m = new InstancedMesh(b.geometry(), mat, 4); m.frustumCulled = false; m.count = 0; m.visible = false; m.castShadow = lod < 2; scene.add(m); boats.push({ mesh: m, kind: ki, lod });
+  } });
   let sites: readonly Site[] = [], lods: number[] = [], season: Season = 'summer', pathMesh: Mesh | null = null, dirty = true;
   const lodOf = (cam: Vector3, s: Site) => { const d = Math.hypot(cam.x - s.x, cam.y - s.z, cam.z + s.y); return d < RINGS[0] ? 0 : d < RINGS[1] ? 1 : d < FAR ? 2 : -1; };
 
@@ -59,9 +67,25 @@ export function createSitesView(scene: Scene) {
     paths(list, groundAt);
   }
 
+  function rowBoats(cam: Vector3, hour: number): void {
+    for (const bt of boats) bt.mesh.count = 0;
+    for (const s of sites) {
+      const row = kit!.kinds[s.kind]!.row, p = row && rowPose(s, row, hour);
+      if (!row || !p) continue;
+      const d = Math.hypot(cam.x - p.x, cam.y - SEA_Y, cam.z + p.y), lod = d < RINGS[0] ? 0 : d < RINGS[1] ? 1 : d < FAR ? 2 : -1;
+      const bt = boats.find((x) => x.kind === s.kind && x.lod === lod);
+      if (!bt || bt.mesh.count >= 4) continue;
+      const t = hour * 60 + s.id;
+      o.position.set(p.x, SEA_Y + 0.02 + Math.sin(t * 1.3) * 0.012, -p.y); o.rotation.set(Math.sin(t * 0.9) * 0.03, Math.atan2(p.hy, p.hx), Math.sin(t * 1.1) * 0.02); o.scale.setScalar(1); o.updateMatrix();
+      bt.mesh.setMatrixAt(bt.mesh.count++, o.matrix);
+    }
+    for (const bt of boats) { bt.mesh.visible = bt.mesh.count > 0; bt.mesh.instanceMatrix.needsUpdate = true; }
+  }
+
   /** Pick the level of detail of each site by the camera and (re)write the instance matrices when anything changed. */
-  function update(cam: Vector3, now: Season): void {
+  function update(cam: Vector3, now: Season, hour = 12): void {
     if (!kit) return;
+    if (boats.length) rowBoats(cam, hour);
     if (now !== season) { season = now; dirty = true; }
     for (let i = 0; i < sites.length; i++) { const l = lodOf(cam, sites[i]!); if (l !== lods[i]) { lods[i] = l; dirty = true; } }
     if (!dirty) return;

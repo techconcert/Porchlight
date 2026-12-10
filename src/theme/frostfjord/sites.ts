@@ -151,6 +151,25 @@ function faering(b: Builder, { lod, season }: SiteBuild): void {
   blob(b, [0.78, 0.1, 0.45], [0.2, 0.01, 0.17], () => mulc(rope, 0.85), { rows: 2, cols: 12 });
 }
 
+/** The fisher's rowing boat afloat: a clinker faering (bow toward +x, origin on the waterline) with a person on the thwart in a wool cap, a rod over the side with its line, a creel and a pair of oars shipped. */
+function rowBoat(b: Builder, { lod }: { lod: 0 | 1 | 2 }): void {
+  const L = 0.8, half = (u: number, k: number) => (0.07 + 0.03 * k) * Math.pow(Math.max(0, 1 - u * u), 0.55), rise = (u: number, k: number) => 0.02 + 0.03 * k + 0.1 * Math.pow(Math.abs(u), 3);
+  if (lod === 2) { blob(b, [0, 0.05, 0], [L / 2, 0.06, 0.12], () => fresh, { rows: 2, cols: 6 }); blob(b, [0, 0.2, 0], [0.05, 0.1, 0.05], () => linen, { rows: 2, cols: 5 }); return; }
+  for (const sg of [-1, 1]) for (let k = 0; k < (lod ? 2 : 3); k++) {
+    const N = lod ? 8 : 14, path: V[] = Array.from({ length: N + 1 }, (_, i) => { const u = -0.98 + 1.96 * i / N; return [u * L / 2, rise(u, k), sg * half(u, k)] as V; });
+    sweep(b, path, roundRect(0.02, 0.034, 0.008), (t) => mulc(k % 2 ? fresh : mixc(fresh, wood, 0.5), 0.9 + 0.15 * rnd(Math.round(t * 12), k + sg)), { up: [0, 0, 1], round: 0.5 });
+  }
+  blob(b, [0, 0.07, 0], [L / 2 - 0.05, 0.03, 0.09], () => woodD, { rows: 2, cols: lod ? 6 : 10 }); // floorboards
+  blob(b, [-0.02, 0.17, 0], [0.055, 0.075, 0.045], () => col(0x6b7f8e), { rows: 3, cols: lod ? 6 : 9 }); // the fisher: a blue wool tunic
+  blob(b, [-0.02, 0.27, 0], [0.036, 0.04, 0.036], () => col(0xe0b896), { rows: 3, cols: lod ? 6 : 9 });
+  if (lod) return;
+  blob(b, [-0.02, 0.31, 0], [0.04, 0.025, 0.04], () => col(0x9a4a3a), { rows: 2, cols: 8 });
+  pole(b, [0.02, 0.2, 0.0], [0.34, 0.5, 0.2], 0.01, wood); // the rod over the side
+  pole(b, [0.34, 0.5, 0.2], [0.35, 0.02, 0.21], 0.0035, linen);
+  for (const sg of [-1, 1]) pole(b, [-0.1, 0.13, sg * 0.07], [0.12, 0.1, sg * 0.2], 0.008, wood);
+  blob(b, [-0.28, 0.1, 0.03], [0.06, 0.05, 0.06], () => basketC, { rows: 3, cols: 8 });
+}
+
 const act = (id: string, doing: string, mood: SiteAct['mood'], squash: number, prop: SiteAct['prop'], extra: Partial<SiteAct> = {}): SiteAct => ({ id, hours: WORK, mood, doing, squash, prop, ...extra });
 const haft = (b: Builder, to: V, w = 0.01) => beam(b, [0.078, 0.07, 0.06], to, w, w, 0.004, (t) => mulc(wood, 0.85 + 0.2 * t));
 
@@ -237,6 +256,7 @@ const faeringKind: SiteKind = {
   id: 'faering', cells: 2, job: 'Mends nets by the rowing boat', build: faering,
   rule: { near: 'water', ground: 'flat', seaward: true, per: 8, max: 1, gap: 5 },
   spots: [{ x: 0.78, z: 0.8, fx: 0, fz: -1 }, { x: -0.15, z: 0.55, fx: 0, fz: -1 }],
+  row: { hours: [8.5, 15.5], build: rowBoat },
   acts: [act('ff-mend-net', 'Mending the net beside the boat', () => 'note', 0.85, net, { hours: [[8, 16]] })],
 };
 

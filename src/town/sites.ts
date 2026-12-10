@@ -2,6 +2,7 @@ import { LAND, type Grid } from '../grid/grid';
 import type { Occupancy } from '../grid/occupancy';
 import { hash } from '../grid/rng';
 import { makeGroundAt } from '../grid/terrain';
+import { SEA_Y } from '../config';
 import { theme } from '../theme';
 import type { ActDef } from '../theme/kits';
 import type { SiteAct, SiteKind, WorkSiteKit } from '../theme/sites';
@@ -45,6 +46,8 @@ export interface Site {
   mark?: number;
   /** Walk graph node per spot (set by `attachSites`). */
   nodes: number[];
+  /** Kinds with a `row` boat: water (seabed 0.2 under the sea) runs straight out behind the site from this distance (world units) to `wend`; wend is 0 when there is none. */
+  water?: number; wend?: number;
 }
 
 /** Index of the kind the player may lay out (`WorkSiteKit.buildable`), or -1. */
@@ -131,7 +134,12 @@ export function placeSites(grid: Grid, occ: Occupancy, nbrs: number[][], walks: 
         return { slot, id: slotId(c.cells[0]!, slot), x, y, z: G(x, y) - 0.06, dx: dx / l, dy: dy / l }; // (the figure renderer lifts people 0.07; feet meet the ground)
       });
       const variants = k.variants ?? 1;
-      out.push({ id: c.cells[0]!, kind: ki, variant: hash(c.cells[0]!, seed + 77) % variants, x: cx, y: cy, z: G(cx, cy), a, cells: c.cells, approach: an, ax: walks.x[an]!, ay: walks.y[an]!, spots, nodes: [], mark: c.mark });
+      let water: number | undefined, wend: number | undefined;
+      if (k.row) {
+        water = 0; wend = 0;
+        for (let d = 0.6; d <= 7; d += 0.3) { const deep = SEA_Y - grid.seabed.height(cx - Z[0] * d, cy - Z[1] * d) >= 0.2; if (deep) { if (!wend) water = d; wend = d; } else if (wend) break; }
+      }
+      out.push({ water, wend,  id: c.cells[0]!, kind: ki, variant: hash(c.cells[0]!, seed + 77) % variants, x: cx, y: cy, z: G(cx, cy), a, cells: c.cells, approach: an, ax: walks.x[an]!, ay: walks.y[an]!, spots, nodes: [], mark: c.mark });
       for (const v of c.cells) taken.add(v);
       return true;
   };
@@ -262,3 +270,20 @@ export class SiteCrew {
   get siteList(): readonly Site[] { return this.sites; }
 }
 const slotOfKey = new WeakMap<SiteWorker, number>();
+
+/** Where the rowing boat of a site is at a game hour (grid space, heading vector, 0..1 how far out), or undefined when it is ashore. Out in the first eighth of the window, fishing (drifting slowly along the shore), back in the last eighth. */
+export function rowPose(site: Site, row: NonNullable<SiteKind['row']>, hour: number): { x: number; y: number; hx: number; hy: number; out: number } | undefined {
+  const w0 = site.water ?? 0, w1 = site.wend ?? 0;
+  if (w1 - w0 < 1.2) return undefined;
+  const sh = (site.id % 5) * 0.25, h0 = row.hours[0] + sh, h1 = row.hours[1] + sh;
+  if (hour < h0 || hour > h1) return undefined;
+  const u = (hour - h0) / (h1 - h0), X: [number, number] = [Math.cos(site.a), Math.sin(site.a)], Z: [number, number] = [Math.sin(site.a), -Math.cos(site.a)];
+  const D = Math.min(w1 - 0.3, w0 + 3), sm = (t: number) => t * t * (3 - 2 * t);
+  const out = u < 0.125 ? sm(u / 0.125) : u > 0.875 ? sm((1 - u) / 0.125) : 1;
+  const drift = Math.sin(u * 9) * 0.45 * (u > 0.125 && u < 0.875 ? 1 : 0), lx = -0.95 + drift * out, lz = -(w0 + 0.1 + (D - w0 - 0.1) * out);
+  const x = site.x + X[0] * lx + Z[0] * lz, y = site.y + X[1] * lx + Z[1] * lz;
+  const fishing = u > 0.125 && u < 0.875, back = u > 0.875;
+  // heading: seaward (-Z) going out, shoreward coming back, along the shore (+X) while fishing (bow to the left of the drift)
+  const sx = fishing ? X[0] : back ? Z[0] : -Z[0], sy = fishing ? X[1] : back ? Z[1] : -Z[1];
+  return { x, y, hx: sx, hy: sy, out };
+}

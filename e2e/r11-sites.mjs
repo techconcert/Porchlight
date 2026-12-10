@@ -7,9 +7,39 @@ mkdirSync(OUT, { recursive: true });
 const port = Number(process.argv.find((a) => a.startsWith('--port='))?.slice(7) ?? 5183);
 const worlds = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 if (!worlds.length) worlds.push('hearthmoor', 'frostfjord');
-const P2 = process.argv.includes('--p2');
+const P2 = process.argv.includes('--p2'), P3 = process.argv.includes('--p3');
 const fails = [];
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) fails.push(msg); };
+
+/** Part 3 (#183 rowing boat, #177 Bay jobs): screenshots p3-*.png. */
+async function p3(world, f, shot) {
+  const { page, wait, view } = f;
+  const ids = world === 'frostfjord' ? ['faering'] : ['pot-line', 'net-quay', 'smoke-rack', 'allotment', 'laundry', 'kelp'];
+  for (const id of ids) {
+    let s = null;
+    for (const seed of [null, 11, 12, 27, 3, 5, 8, 14]) {
+      if (seed !== null) { await page.evaluate((seed) => window.porchlight.generate(seed), seed); await wait(2000); }
+      await page.evaluate(() => { const { sky, clock, peds } = window.porchlight; sky.picks.season = 'summer'; clock.speed = 0; clock.hour = 11; peds.reset(11); });
+      s = await page.evaluate(async (id) => { const { theme } = await import('/src/theme/index.ts'); const ks = theme().sites.kinds.map((k) => k.id), r = window.porchlight.data.sites.find((x) => ks[x.kind] === id && (id !== 'faering' || x.wend - x.water >= 1.4)); return r && { id, x: r.x, y: r.y, z: r.z, a: r.a }; }, id);
+      if (s) break;
+    }
+    if (!s && id === 'faering') console.log(await page.evaluate(async () => { const { theme } = await import('/src/theme/index.ts'); const ks = theme().sites.kinds.map((k) => k.id), p = window.porchlight, r = p.data.sites.find((x) => ks[x.kind] === 'faering'); if (!r) return 'none'; const out = []; for (let d = 0; d < 6; d += 0.5) out.push((-0.14 - p.grid.seabed.height(r.x - Math.sin(r.a) * d, r.y + Math.cos(r.a) * d)).toFixed(2) + '/' + (-0.14 - p.grid.seabed.height(r.x + Math.sin(r.a) * d, r.y - Math.cos(r.a) * d)).toFixed(2)); return out.join(' '); }));
+    if (!s) console.log(await page.evaluate(async () => { const { theme } = await import('/src/theme/index.ts'); const ks = theme().sites.kinds.map((k) => k.id); return window.porchlight.data.sites.map((x) => ks[x.kind] + ':' + (x.water ?? '-')).join(','); }));
+    check(!!s, `a ${id} site exists`);
+    if (!s) continue;
+    const fx = Math.sin(s.a), fz = Math.cos(s.a);
+    await view([s.x + fx * 1.2, s.z + 3.2, -s.y + fz * 1.2], [s.x, s.z + 0.1, -s.y]);
+    await wait(1400); await shot(`p3-${id}`);
+    if (id === 'faering') for (const h of [8.8, 12, 15.2]) {
+      await page.evaluate((h) => { window.porchlight.clock.hour = h; }, h);
+      const bp = await page.evaluate(async () => { const { rowPose } = await import('/src/town/sites.ts'); const { theme } = await import('/src/theme/index.ts'); const p = window.porchlight, r = p.data.sites.find((x) => x.wend - x.water >= 1.4); return rowPose(r, theme().sites.kinds[r.kind].row, p.clock.hour); });
+      if (!bp) { console.log('ashore at', h); continue; }
+      await view([bp.x + fx * 1.6, 3.2, -bp.y + fz * 1.6 + 0.6], [bp.x, 0, -bp.y]);
+      await wait(1000);
+      await shot(`p3-rowing-${h}`);
+    }
+  }
+}
 
 /** Part 2 (#182 fields laid out by the player, #183 fishing): screenshots p2-*.png. */
 async function p2(world, f, shot) {
@@ -69,6 +99,7 @@ for (const world of worlds) {
   check(await page.evaluate(async () => (await import('/src/theme/index.ts')).theme().id) === world, `theme is ${world}`);
   await page.evaluate(() => { window.porchlight.view.controls.maxDistance = 1000; window.porchlight.generate(7); });
   await wait(2500);
+  if (P3) { await p3(world, f, shot); await f.close(); continue; }
   if (P2) { await p2(world, f, shot); await f.close(); continue; }
   const info = await page.evaluate(() => {
     const { data, occ, theme } = window.porchlight;

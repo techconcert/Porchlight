@@ -10,7 +10,7 @@ import { deriveBuildings } from './buildings';
 import { generateTown } from './generate';
 import { components } from './graph';
 import { assignJobs } from './jobs';
-import { attachSites, isSiteJob, placeSites, pickAct, type Site } from './sites';
+import { attachSites, isSiteJob, placeSites, pickAct, rowPose, type Site } from './sites';
 import { buildWalkGraph } from './walks';
 import { Pedestrians } from './walkers';
 import { Builder } from '../theme/geo';
@@ -127,5 +127,19 @@ describe('fishing sites in Frostfjord (#183)', () => {
     expect(jetty.length + bank.length + boat.length).toBeGreaterThan(0);
     for (const s of jetty) { expect(t.occ.hasPier(s.cells[0]!)).toBe(true); expect(nbrs[s.cells[0]!]!.filter((n) => t.occ.hasPier(n)).length).toBeLessThanOrEqual(1); expect(s.spots.length).toBe(2); }
     for (const s of [...bank, ...boat]) for (const v of s.cells) expect(t.occ.floors(v)).toBe(0);
+  });
+
+  it('a boat rows out in its window and is ashore otherwise; deterministic, always on water, and its builders stay small', () => {
+    const k = theme().sites!.kinds.find((x) => x.id === 'faering')!, row = k.row!;
+    expect(row).toBeTruthy();
+    const fake = { id: 3, a: 0.4, x: 0, y: 0, water: 2.5, wend: 6 } as Site;
+    expect(rowPose(fake, row, row.hours[0] - 1)).toBeUndefined();
+    expect(rowPose(fake, row, 23)).toBeUndefined();
+    const mid = rowPose(fake, row, 12)!;
+    expect(mid).toEqual(rowPose(fake, row, 12));
+    expect(mid.out).toBe(1);
+    expect(Math.hypot(mid.x, mid.y)).toBeGreaterThan(2.5);
+    expect(rowPose({ ...fake, wend: 3 } as Site, row, 12)).toBeUndefined();
+    for (const lod of [0, 1, 2] as const) { const b = new Builder(); row.build(b, { lod }); expect(b.geometry().getAttribute('position').count / 3).toBeLessThan([6000, 2500, 400][lod]!); }
   });
 });
