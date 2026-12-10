@@ -11,6 +11,7 @@ export const TOOLS: { id: Tool; key: string; alt?: string[]; divider?: boolean }
   { id: 'pier', key: '4' },
   { id: 'river', key: '5', divider: true },
   { id: 'tree', key: '6' },
+  { id: 'field', key: '0' },
   { id: 'raise', key: '7' },
   { id: 'lower', key: '8' },
   { id: 'paint', key: '9', divider: true },
@@ -18,11 +19,11 @@ export const TOOLS: { id: Tool; key: string; alt?: string[]; divider?: boolean }
 ];
 
 /** The tools a theme shows (R9-TS-10): `hidden` ones removed. A divider that sat before a hidden tool moves to the next visible one; none leads the bar. */
-export function visibleTools(hidden: readonly Tool[]): typeof TOOLS {
+export function visibleTools(hidden: readonly Tool[], hasField = !!theme().tools.tools.field): typeof TOOLS {
   const out: typeof TOOLS = [];
   let pending = false;
   for (const t of TOOLS) {
-    if (hidden.includes(t.id)) { pending ||= !!t.divider; continue; }
+    if (hidden.includes(t.id) || (t.id === 'field' && !hasField)) { pending ||= !!t.divider; continue; }
     const lead = out.length === 0, split = !lead && (t.divider || pending);
     out.push(split ? { ...t, divider: true } : t.divider ? { id: t.id, key: t.key, alt: t.alt } : t);
     pending = false;
@@ -52,7 +53,7 @@ export function createToolbar(parent: HTMLElement, onChange: (t: Tool) => void) 
   const newGroup = () => { group = document.createElement('div'); group.setAttribute('role', 'group'); bar.appendChild(group); };
   newGroup();
   for (const { id, key, divider } of shown) {
-    const { label, icon } = theme().tools.tools[id];
+    const { label, icon } = theme().tools.tools[id]!;
     if (divider && group.childElementCount) { const d = document.createElement('i'); d.setAttribute('role', 'separator'); bar.appendChild(d); newGroup(); }
     const b = document.createElement('button');
     b.type = 'button';

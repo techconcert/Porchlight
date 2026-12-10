@@ -180,7 +180,7 @@ export interface SoundKit {
  */
 export interface ToolsKit {
   hidden: readonly Tool[];
-  tools: Readonly<Record<Tool, { label: string; icon: string; places: string }>>;
+  tools: Readonly<Record<Exclude<Tool, 'field'>, { label: string; icon: string; places: string }>> & { /** The Field tool (a world with `sites.buildable`). */ field?: { label: string; icon: string; places: string } };
 }
 
 /**

@@ -21,7 +21,8 @@ export function createWorld(scene: Scene, seed: number, hour: number, first?: Gr
   if (sea) town.onMouth = (q, mask, edges) => sea.setMouth(q, mask, edges);
   const planted: Planted = new Map();
   const ref: { treeSeed: number } = { treeSeed: seed };
-  const data = new TownData(grid, occ, town, () => ref.treeSeed, () => planted);
+  const fields = new Set<number>();
+  const data = new TownData(grid, occ, town, () => ref.treeSeed, () => planted, () => fields);
   const traffic = new Traffic(data);
   const peds = new Pedestrians(data, grid.vertexCount * MAX_FLOORS, traffic);
   peds.rebuild(hour);
@@ -29,7 +30,7 @@ export function createWorld(scene: Scene, seed: number, hour: number, first?: Gr
   const wildlife = new Wildlife(seed);
   /** House names the player gave, by vertex (#74); shop signs are `town.signs`. */
   const names = new Map<number, string>();
-  const world = { names, seed, grid, occ, groundAt: makeGroundAt(grid, occ), town, data, traffic, peds, planted, treeSeed: seed, genSeed: -1 as number, wildlife, dispose: () => town.dispose() };
+  const world = { names, seed, grid, occ, groundAt: makeGroundAt(grid, occ), town, data, traffic, peds, planted, fields, treeSeed: seed, genSeed: -1 as number, wildlife, dispose: () => town.dispose() };
   Object.defineProperty(ref, 'treeSeed', { get: () => world.treeSeed });
   return world;
 }

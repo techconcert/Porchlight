@@ -12,7 +12,7 @@ export const musicUrl = (): string | null => { const m = activeWorld().music; re
 /** URL of a track file without extension (webm/opus where the browser plays it, else m4a/aac); the picker's preview (R9-WP-07) uses it for any world. */
 export const trackUrl = (file: string): string => `${import.meta.env.BASE_URL}${file}.${new Audio().canPlayType('audio/webm; codecs="opus"') ? 'webm' : 'm4a'}`;
 /** Chime pitch per tool (Hz): C major pentatonic, so any order of builds sounds pleasant. */
-export const CHIME: Record<Tool, number> = { house: 523.25, shop: 659.25, road: 392, pier: 440, river: 587.33, tree: 783.99, raise: 880, lower: 329.63, paint: 1046.5, demolish: 0 };
+export const CHIME: Record<Tool, number> = { house: 523.25, shop: 659.25, road: 392, pier: 440, river: 587.33, tree: 783.99, raise: 880, lower: 329.63, paint: 1046.5, demolish: 0, field: 493.88 };
 
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 

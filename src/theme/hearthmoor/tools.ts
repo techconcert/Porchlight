@@ -13,6 +13,7 @@ export const tools: ToolsKit = {
     road: { label: 'Lane', places: 'A packed-earth lane', icon: t.road.icon },
     pier: { label: 'Quay', places: 'A timber quay over the shallows', icon: svg('<path d="M3 20h18M7 20V8h8"/><path d="M15 8v4M13 12h4"/><path d="M7 11l4-3"/>') },
     river: { label: 'Mill race', places: 'A mill race', icon: t.river.icon },
+    field: { label: 'Field', places: 'A strip field of the common field', icon: svg('<path d="M3 8c5-2 13-2 18 0M3 12.5c5-2 13-2 18 0M3 17c5-2 13-2 18 0"/><path d="M4 6v13M20 6v13" opacity=".45"/>') },
     tree: { label: 'Oak', places: 'An oak', icon: svg('<circle cx="9" cy="9.5" r="4.2"/><circle cx="15" cy="9.5" r="4.2"/><circle cx="12" cy="6.5" r="3.6"/><path d="M12 12.5v8"/>') },
   },
 };

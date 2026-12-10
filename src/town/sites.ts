@@ -41,9 +41,16 @@ export interface Site {
   /** The sidewalk node the trodden path leaves, and its position. */
   approach: number; ax: number; ay: number;
   spots: PlacedSpot[];
+  /** The vertex the player clicked to lay this site out (a Field tool site); undefined for sites placed by the town. */
+  mark?: number;
   /** Walk graph node per spot (set by `attachSites`). */
   nodes: number[];
 }
+
+/** Index of the kind the player may lay out (`WorkSiteKit.buildable`), or -1. */
+export const fieldKindIndex = (kit: WorkSiteKit | undefined = siteKit()): number => (kit?.buildable ? kit.kinds.findIndex((k) => k.id === kit.buildable) : -1);
+/** The marks (clicked vertices) of the player's fields that cover vertex `v`. */
+export const fieldMarksAt = (sites: readonly Site[], v: number): number[] => sites.filter((s) => s.mark !== undefined && s.cells.includes(v)).map((s) => s.mark!);
 
 /** Sites in the theme, or none. */
 export const siteKit = (): WorkSiteKit | undefined => theme().sites;
@@ -61,11 +68,11 @@ export function allActs(): readonly ActDef[] {
 const REACH = 2.6, MIN_GAP = 2.0;
 
 /** Place the sites of the current town. `avoid`: vertices that must stay clear (planted trees). Deterministic: candidates are taken in hash order of (cells, seed). */
-export function placeSites(grid: Grid, occ: Occupancy, nbrs: number[][], walks: WalkGraph, buildings: Building[], seed: number, avoid?: ReadonlySet<number>): Site[] {
+export function placeSites(grid: Grid, occ: Occupancy, nbrs: number[][], walks: WalkGraph, buildings: Building[], seed: number, avoid?: ReadonlySet<number>, fields?: ReadonlySet<number>): Site[] {
   const kit = siteKit();
   if (!kit) return [];
   const homes = buildings.filter((b) => b.kind === 'home').length;
-  if (homes < kit.minHomes) return [];
+  if (homes < kit.minHomes && !fields?.size) return [];
   const P = grid.positions, G = makeGroundAt(grid, occ), taken = new Set<number>(), out: Site[] = [];
   const wet = (n: number) => grid.terrain[n] !== LAND || occ.hasRiver(n);
   const roadNear = new Uint8Array(grid.vertexCount);
@@ -77,28 +84,17 @@ export function placeSites(grid: Grid, occ: Occupancy, nbrs: number[][], walks: 
     const coast = nbrs[v]!.some(wet);
     return k.rule.near === 'water' ? coast : !coast;
   };
-  kit.kinds.forEach((k, ki) => {
-    const quota = Math.min(k.rule.max, Math.floor(homes / k.rule.per));
-    if (quota <= 0) return;
-    const reach = k.rule.reach ?? REACH;
-    const cands: { cells: number[]; h: number }[] = [];
-    for (let v = 0; v < grid.vertexCount; v++) {
-      if (!open(v, k)) continue;
-      if (k.cells === 1) { if (roadNear[v] || nbrs[v]!.some((n) => roadNear[n])) cands.push({ cells: [v], h: hash(v, seed + 1000 + ki * 131) }); }
-      else for (const u of nbrs[v]!) if (u > v && open(u, k) && (roadNear[v] || roadNear[u])) cands.push({ cells: [v, u], h: hash(v * 65536 + u, seed + 1000 + ki * 131) });
-    }
-    cands.sort((a, b) => a.h - b.h || a.cells[0]! - b.cells[0]!);
-    let n = 0;
-    for (const c of cands) {
-      if (n >= quota) break;
-      if (c.cells.some((v) => taken.has(v))) continue;
+  /** Try one candidate footprint; `forced` (a field the player laid out) skips the per-kind gap. */
+  const tryPlace = (k: SiteKind, ki: number, c: { cells: number[]; mark?: number }, forced: boolean): boolean => {
+      const reach = k.rule.reach ?? REACH;
+      if (c.cells.some((v) => taken.has(v))) return false;
       let cx = 0, cy = 0;
       for (const v of c.cells) { cx += P[v * 2]! / c.cells.length; cy += P[v * 2 + 1]! / c.cells.length; }
-      if (out.some((s) => Math.hypot(s.x - cx, s.y - cy) < (s.kind === ki ? Math.max(k.rule.gap, MIN_GAP) : MIN_GAP))) continue;
-      if ((k.rule.ground ?? 'flat') === 'flat' && c.cells.some((v) => nbrs[v]!.some((n2) => grid.terrain[n2] === LAND && Math.abs(occ.groundY(n2) - occ.groundY(v)) > 1e-6) || Math.abs(occ.groundY(v) - occ.groundY(c.cells[0]!)) > 1e-6)) continue;
+      if (out.some((s) => Math.hypot(s.x - cx, s.y - cy) < (s.kind === ki && !forced ? Math.max(k.rule.gap, MIN_GAP) : MIN_GAP))) return false;
+      if ((k.rule.ground ?? 'flat') === 'flat' && c.cells.some((v) => nbrs[v]!.some((n2) => grid.terrain[n2] === LAND && Math.abs(occ.groundY(n2) - occ.groundY(v)) > 1e-6) || Math.abs(occ.groundY(v) - occ.groundY(c.cells[0]!)) > 1e-6)) return false;
       let an = -1, ad = reach;
       for (const i of sideNodes) { const d = Math.hypot(walks.x[i]! - cx, walks.y[i]! - cy); if (d < ad) { ad = d; an = i; } }
-      if (an < 0) continue;
+      if (an < 0) return false;
       // The trodden path must run over open land: every sample point is nearest to a vertex that is not a building or a river.
       const local = new Set<number>(c.cells);
       for (const v of [...c.cells]) for (const m of nbrs[v]!) { local.add(m); for (const m2 of nbrs[m]!) local.add(m2); }
@@ -109,7 +105,7 @@ export function placeSites(grid: Grid, occ: Occupancy, nbrs: number[][], walks: 
         for (const m of local) { const d = (P[m * 2]! - sx) ** 2 + (P[m * 2 + 1]! - sy) ** 2; if (d < bd) { bd = d; best = m; } }
         blocked = best < 0 || occ.floors(best) > 0 || occ.hasRiver(best);
       }
-      if (blocked) continue;
+      if (blocked) return false;
       // Orientation: the front faces the sidewalk node; a 2-cell site runs its long side along the pair.
       let fx = walks.x[an]! - cx, fy = walks.y[an]! - cy;
       if (c.cells.length === 2) {
@@ -126,9 +122,35 @@ export function placeSites(grid: Grid, occ: Occupancy, nbrs: number[][], walks: 
         return { slot, id: slotId(c.cells[0]!, slot), x, y, z: G(x, y) - 0.06, dx: dx / l, dy: dy / l }; // (the figure renderer lifts people 0.07; feet meet the ground)
       });
       const variants = k.variants ?? 1;
-      out.push({ id: c.cells[0]!, kind: ki, variant: hash(c.cells[0]!, seed + 77) % variants, x: cx, y: cy, z: G(cx, cy), a, cells: c.cells, approach: an, ax: walks.x[an]!, ay: walks.y[an]!, spots, nodes: [] });
+      out.push({ id: c.cells[0]!, kind: ki, variant: hash(c.cells[0]!, seed + 77) % variants, x: cx, y: cy, z: G(cx, cy), a, cells: c.cells, approach: an, ax: walks.x[an]!, ay: walks.y[an]!, spots, nodes: [], mark: c.mark });
       for (const v of c.cells) taken.add(v);
-      n++;
+      return true;
+  };
+  // The player's fields first (each mark takes the first free neighbour in hash order); a mark that cannot stand is simply not placed.
+  const fk = fieldKindIndex(kit);
+  if (fields?.size && fk >= 0) {
+    const k = kit.kinds[fk]!;
+    for (const m of [...fields].sort((a, b) => a - b)) {
+      if (!open(m, k)) continue;
+      const opts = nbrs[m]!.filter((u) => open(u, k)).map((u) => ({ u, h: hash(Math.min(m, u) * 65536 + Math.max(m, u), seed + 1000 + fk * 131) })).sort((a, b) => a.h - b.h || a.u - b.u);
+      for (const { u } of opts) if (tryPlace(k, fk, { cells: [Math.min(m, u), Math.max(m, u)], mark: m }, true)) break;
+    }
+  }
+  if (homes < kit.minHomes) return out;
+  kit.kinds.forEach((k, ki) => {
+    const quota = Math.min(k.rule.max, Math.floor(homes / k.rule.per));
+    if (quota <= 0) return;
+    const cands: { cells: number[]; h: number }[] = [];
+    for (let v = 0; v < grid.vertexCount; v++) {
+      if (!open(v, k)) continue;
+      if (k.cells === 1) { if (roadNear[v] || nbrs[v]!.some((n) => roadNear[n])) cands.push({ cells: [v], h: hash(v, seed + 1000 + ki * 131) }); }
+      else for (const u of nbrs[v]!) if (u > v && open(u, k) && (roadNear[v] || roadNear[u])) cands.push({ cells: [v, u], h: hash(v * 65536 + u, seed + 1000 + ki * 131) });
+    }
+    cands.sort((a, b) => a.h - b.h || a.cells[0]! - b.cells[0]!);
+    let n = 0;
+    for (const c of cands) {
+      if (n >= quota) break;
+      if (tryPlace(k, ki, c, false)) n++;
     }
   });
   return out;

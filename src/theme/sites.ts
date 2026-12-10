@@ -65,6 +65,8 @@ export interface WorkSiteKit {
   share: number;
   /** Sites appear once this many homes stand. */
   minHomes: number;
+  /** Id of a kind the player may lay out with the Field tool (absent: no such tool; the world also needs `tools.tools.field`). */
+  buildable?: string;
   /** Colour (hex) of the trodden path from the sidewalk to the site. */
   path: number;
 }

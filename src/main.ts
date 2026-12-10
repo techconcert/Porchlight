@@ -29,7 +29,7 @@ import { TownEvents } from './town/events';
 import { createEventsView } from './render/events';
 import { createVillageView } from './render/village';
 import { createSitesView } from './render/sites';
-import { isSiteJob, jobWords } from './town/sites';
+import { fieldMarksAt, isSiteJob, jobWords, placeSites } from './town/sites';
 import * as config from './config';
 import { FLOOR_HEIGHT, GRID_RADIUS, GRID_SEED, LATTICE_EDGE, RELAX_ITERATIONS, START_HOUR } from './config';
 import { theme } from './theme';
@@ -134,6 +134,8 @@ const refreshProps = () => {
 /** Kind of the next planted tree: round, conifer, blossom in turn. */
 let nextTree: 0 | 1 | 2 = 0;
 const treeAt = (v: number) => canPlant(w.grid, w.occ, nbrs, props.items, v, w.data.siteVerts);
+/** May the Field tool lay a strip field at v? Run the site placement with the new mark: it stands if the field is among the sites. */
+const fieldAt = (v: number) => !w.fields.has(v) && !!theme().sites?.buildable && placeSites(w.grid, w.occ, nbrs, w.data.walks, w.data.buildings, w.treeSeed, new Set(w.planted.keys()), new Set([...w.fields, v])).some((s) => s.mark === v);
 refreshProps();
 // Top right: the time-of-day pill, then Reset map (one row, so the clock follows the reset pill as its label grows).
 const topRight = document.createElement('div');
@@ -266,8 +268,10 @@ function refreshHover() {
   if (gap >= 0) return view.setHover(hovered, g + gap * FLOOR_HEIGHT, g + (gap + 1) * FLOOR_HEIGHT); // refills the gap under the cursor
   // Build tools glow only where the edit can happen (no glow above a house at the floor cap, on water or on a built road); Demolish shows exactly what will go (top floor, or the road / river tile).
   if (toolbar.tool === 'paint') return f > 0 ? view.setHover(hovered, g, g + f * FLOOR_HEIGHT) : view.setHover(-1, 0); // the whole stack glows: paint takes the building
+  if (toolbar.tool === 'field') return view.setHover(fieldAt(hovered) ? hovered : -1, 0, 0.12, true);
   if (toolbar.tool === 'tree') return view.setHover(treeAt(hovered) ? hovered : -1, 0, 0.12, true); // warm where a tree can go, nothing where it cannot
   if (toolbar.tool === 'raise' || toolbar.tool === 'lower') return view.setHover(toolbar.tool === 'raise' ? (occ.canRaise(hovered) ? hovered : -1) : (occ.canLower(hovered) ? hovered : -1), 0, 0.12, true);
+  if (toolbar.tool === 'demolish' && fieldMarksAt(w.data.sites, hovered).length) return view.setHover(hovered, 0, 0.12, true);
   if (toolbar.tool === 'demolish' && w.planted.has(hovered)) return view.setHover(hovered, 0, 0.12, true);
   if (toolbar.tool !== 'demolish' && !occ.canAdd(hovered, toolbar.tool === 'road' || toolbar.tool === 'river' || toolbar.tool === 'pier' ? toolbar.tool : 'house')) return view.setHover(-1, 0);
   if (toolbar.tool === 'demolish' && f === 0 && (occ.ground(hovered) === 0 || occ.ground(hovered) === SEA)) return view.setHover(-1, 0);
@@ -281,6 +285,8 @@ function refreshHover() {
 /** Birds near an edit take off. */
 const scatter = (v: number) => w.wildlife.scatter(w.grid.positions[v * 2]!, w.grid.positions[v * 2 + 1]!);
 const remove = (v: number) => {
+  const marks = fieldMarksAt(w.data.sites, v);
+  if (marks.length) { for (const m of marks) w.fields.delete(m); w.data.invalidate(); sound.chime('demolish'); refreshProps(); return refreshHover(); } // a field the player laid out goes with one click
   if (w.occ.ground(v) === 0 && w.planted.delete(v)) { sound.chime('demolish'); refreshProps(); return refreshHover(); } // a planted tree goes only when nothing else stands there
   const level = storey(v);
   if (w.town.edit(v, 'remove', () => w.occ.removeAt(v, level), performance.now())) { scatter(v); sound.chime('demolish'); }
@@ -358,6 +364,10 @@ attachPointer({
     const tool = toolbar.tool;
     if (tool === 'paint' && tags.active) return tags.edit(v);
     if (tool === 'paint') { if (occ.floors(v) > 0) { w.town.paintBuilding(v, colours.family); sound.chime('paint'); share.changed(); } return refreshHover(); }
+    if (tool === 'field') {
+      if (fieldAt(v)) { w.fields.add(v); w.data.invalidate(); refreshProps(); sound.chime('field'); }
+      return refreshHover();
+    }
     if (tool === 'tree') {
       if (treeAt(v)) { w.planted.set(v, nextTree); nextTree = ((nextTree + 1) % 3) as 0 | 1 | 2; refreshProps(); sound.chime('tree'); }
       return refreshHover();
@@ -397,6 +407,7 @@ view.renderer.setAnimationLoop((now) => {
   if (ringTown !== w.town || ringVersion !== w.town.version) { ringTown = w.town; ringVersion = w.town.version; view.sea.setPosts(w.town.wetPosts()); view.sea.setFoam(w.town.foamLines()); } // foam rings at the stilt posts, after any edit
   // Graphs rebuild once per frame at most, after any edits.
   if (w.data.update()) {
+    if (w.fields.size) { const live = new Set(w.data.sites.map((s) => s.mark)); for (const m of [...w.fields]) if (!live.has(m)) w.fields.delete(m); } // (a field built over is forgotten, like a planted tree)
     drawBays(w.data);
     drawCrossings(w.data);
     debug.update(w.data);

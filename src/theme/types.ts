@@ -159,7 +159,7 @@ export interface EventKit {
   pole(b: Builder, h: number): void;
 }
 
-export type Tool = 'house' | 'road' | 'pier' | 'shop' | 'river' | 'demolish' | 'tree' | 'paint' | 'raise' | 'lower';
+export type Tool = 'house' | 'road' | 'pier' | 'shop' | 'river' | 'demolish' | 'tree' | 'paint' | 'raise' | 'lower' | 'field';
 
 /** Words of the theme (the tool ids and their labels and icons are `Theme.tools`). */
 export interface ThemeText {

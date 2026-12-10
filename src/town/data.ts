@@ -19,10 +19,13 @@ export class TownData {
   private siteSeed = NaN;
 
   /** `seed`: the seed sites are placed by (the map seed, or the last Generate seed); `planted`: vertices the player planted, which stay clear. */
-  constructor(private readonly grid: Grid, private readonly occ: Occupancy, private readonly source: { buildings: Building[]; version: number }, private readonly seed: () => number = () => 0, private readonly planted: () => ReadonlyMap<number, unknown> = () => new Map()) {
+  constructor(private readonly grid: Grid, private readonly occ: Occupancy, private readonly source: { buildings: Building[]; version: number }, private readonly seed: () => number = () => 0, private readonly planted: () => ReadonlyMap<number, unknown> = () => new Map(), private readonly fields: () => ReadonlySet<number> = () => new Set()) {
     this.nbrs = vertexNeighbors(grid);
     this.update();
   }
+
+  /** The player's fields changed: place the sites again on the next update. */
+  invalidate(): void { this.version = -1; }
 
   get buildings(): Building[] {
     return this.source.buildings;
@@ -38,7 +41,7 @@ export class TownData {
     this.walks = buildWalkGraph(this.grid, this.occ, this.nbrs, this.buildings);
     if (siteKit()) {
       const planted = this.planted();
-      this.sites = placeSites(this.grid, this.occ, this.nbrs, this.walks, this.buildings, seed, new Set(planted.keys()));
+      this.sites = placeSites(this.grid, this.occ, this.nbrs, this.walks, this.buildings, seed, new Set(planted.keys()), this.fields());
       attachSites(this.walks, this.sites);
       this.siteVerts = new Set(this.sites.flatMap((s) => s.cells));
     }

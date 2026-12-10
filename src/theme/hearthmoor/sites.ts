@@ -197,4 +197,4 @@ const foldKind: SiteKind = {
   acts: [act('hm-flock', 'Minding the flock', () => 'note', 1, crook)],
 };
 
-export const sites: WorkSiteKit = { kinds: [fieldKind, wellKind, ovenKind, foldKind], share: 0.4, minHomes: 3, path: 0x8a6e4e };
+export const sites: WorkSiteKit = { kinds: [fieldKind, wellKind, ovenKind, foldKind], share: 0.4, minHomes: 3, buildable: 'strip-field', path: 0x8a6e4e };
