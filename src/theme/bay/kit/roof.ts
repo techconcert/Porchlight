@@ -392,9 +392,9 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
       const a = edge(i / n), b = edge((i + 1) / n);
       K.quad([a[0], a[1], 0], [b[0], b[1], 0], b, a, wallSlot, dirOut, [0.85, 0.85, 1, 1]);
     }
-    if (extras().eastern && !(alongS ? S.valS || S.shS : S.valT || S.shT) && (c[k] ?? 0) >= 2) {
+    if (extras().eastern && !(alongS ? S.valS || S.shS : S.valT || S.shT)) {
       // Horse-head (Huizhou) firewall: the white end wall rises above the roof in three flat steps, each capped with black tile; low houses keep the plain rake.
-      const nb = 3, th = 0.045, ext = alongS ? tMax : sMax, lift = 0.07;
+      const nb = 3, th = 0.05, ext = alongS ? tMax : sMax, lift = 0.1;
       const inward = (p: V3, z: number): V3 => [p[0] - dirOut[0] * th, p[1] - dirOut[1] * th, z];
       for (let i = 0; i < nb; i++) {
         const a = edge(i / nb, ext), b = edge((i + 1) / nb, ext), top = a[2] + lift, d: V3 = [b[0] - a[0], b[1] - a[1], 0];
@@ -427,7 +427,7 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
       }
     }
     if (o.lod) return;
-    if (alongS ? S.shS : S.shT) { gableFrame(edge, dirOut, 0, true); return; }
+    if (alongS ? S.shS : S.shT) { if (!extras().eastern) gableFrame(edge, dirOut, 0, true); return; }
     {
       // A rolled rim in the roof colour finishes the rake (below); under it a timber bargeboard follows the roof edge and curls out at the eave end.
       const ext = alongS ? tMax : sMax, nb = 8, off = 0.026, pts: V3[] = [];

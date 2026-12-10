@@ -294,7 +294,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
     if (!lod) {
       const tb = SLOT.TIMBER, o0 = -0.012;
       // Frame lining the opening: full-height jambs, head and sill between them.
-      const oc = o0 + 0.008, fr = shopWin ? 0.03 : 0.019, jb = shopWin ? fr * 0.8 : FB / 2;
+      const oc = o0 + 0.008, fr = shopWin ? 0.03 : E ? 0.008 : 0.019, jb = shopWin ? fr * 0.8 : FB / 2;
       swp(ln(a1 + jb, oc, z0, a1 + jb, zSide), fr, tb);
       swp(ln(a2 - jb, oc, z0, a2 - jb, zSide), fr, tb);
       if (arch) {
@@ -312,11 +312,12 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
       }
       if (kind === 'window' && !V) {
         // Mullions (a vertical bar per ~0.14 m, one transom).
-        const nm = Math.max(1, Math.round((a2 - a1) / (shopWin ? 0.13 : 0.17)) - 1), mr = shopWin ? 0.011 : 0.009;
+        const nm = E ? 3 : Math.max(1, Math.round((a2 - a1) / (shopWin ? 0.13 : 0.17)) - 1), mr = E ? 0.005 : shopWin ? 0.011 : 0.009;
         if (!K.mid && (!R || E)) { // tier 1 has no mullions (and an unglazed opening has no bars)
           for (let i = 1; i <= nm; i++) { const x = a1 + ((a2 - a1) * i) / (nm + 1); swp(ln(x, -DEP + 0.002, z0 + FB, x, z1 - FB, 2), mr, tb); }
           const zm = shopWin ? z0 + (z1 - z0) * 0.64 : (z0 + z1) / 2;
-          swp(ln(a1 + FB, -DEP + 0.002, zm, a2 - FB, zm, 4), mr, tb);
+          if (E) for (const f of [1 / 3, 2 / 3]) { const zt = z0 + (z1 - z0) * f; swp(ln(a1 + FB, -DEP + 0.002, zt, a2 - FB, zt, 4), mr, tb); } // 4 x 3 lattice
+          else swp(ln(a1 + FB, -DEP + 0.002, zm, a2 - FB, zm, 4), mr, tb);
         }
         if (MUD && !shop && r(5) < 0.4) { // a carved wooden grille: turned spindles across the opening, a dark room behind
           const ns = Math.max(3, Math.round((a2 - a1) / 0.03));
