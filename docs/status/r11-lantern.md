@@ -18,3 +18,27 @@ Branch r11-lantern. `lantern` is playable but `dev: true` (needs `?worlds=all`, 
 - No canals with channels beside lanes, arch bridges, pines/maples/cherry/bamboo trees, rice terraces, water wheel (#146). Tree tool uses the Bay trees.
 - Beacon, islet huts, boats and punt are built but not yet looked at in a close screenshot.
 - Real job sites (#176).
+
+# Phase 2, round 1 (#145 buildings, first pass)
+
+Gated by a new `extras().eastern` flag (set only in src/theme/lantern/kit/index.ts, with `rustic`), so Bay, Hearthmoor, Frostfjord and Oasis are unchanged.
+
+## Done
+- Roofs: tile roofs are now ~85% of houses (palette weights; thatch 14%, cedar 1%). Eaves reach 0.115 m out (Bay 0.055), the eave sweeps up (FLARE 0.05) and curls higher at gable-end and hip corners, the ridge is a fatter roll and its gable ends rise in a small horn.
+- Walls: no timber frame bands, no head beam, no knee braces, no half posts per arm, no sill beam; black corner posts only (timber slot is black-brown in the Lantern palette); whitewash and lime plaster dominate the wall weights.
+- Windows: paper panels (glass slot is cream paper, gs 1, no dark hole), dark lattice mullions and transom, no plank shutters.
+- Horse-head gable: free gable ends of 2+ storey corners get a three-step white firewall with black tile caps above the roof (src/theme/bay/kit/roof.ts, gableWall). NOT YET SEEN in a screenshot (the close-ups faced the long walls): check next round.
+- Other eastern gable ends: plain whitewash (no king post, bargeboard, gable window).
+- Shops (R branch, counter hatch) now also get a noren: rod and four split cloth strips over the door (awning slot colour: red for now).
+- e2e/r11-lantern.mjs: `P2=1` mode writes p2-*.png (day street, island mid, horse-head close-ups, night).
+
+## Remaining (#145)
+- Verify horse-head in a gable-facing close-up; tune step height and cap.
+- Wooden sliding doors (still the Bay plank door), shop open front deeper than the hatch, wooden plaque on the wall, noren in indigo/white not red.
+- Gassho farmhouse: thatch is only the palette minority, not steeper.
+- Roof tile courses are still the Bay's tile styles (style 1); curved ridged tiles not done. Tiled roofs look flat-shaded from far.
+- Plinth is the Bay stone plinth (grey enough); no dark brick band yet.
+- Civic towers, pagoda, gate.
+
+## Remaining (#146, nothing started)
+Arch bridges, rice terraces, stone canal edges, pines/maples/cherry/bamboo trees, water wheel.
