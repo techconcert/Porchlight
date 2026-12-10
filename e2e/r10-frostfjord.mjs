@@ -117,7 +117,7 @@ await at(12); await view([6, 7, 9], [0, 0, 0]); await wait(1500); await shot('da
 await at(19); await view([6, 7, 9], [0, 0, 0]); await wait(1500); await shot('night-street');
 const tools = await page.evaluate(() => [...document.querySelectorAll('#tools button')].map((b) => b.textContent?.trim()));
 console.log('toolbar', tools);
-check(['House', 'Shop', 'Lane', 'Boathouse', 'Stream', 'Fir'].every((l) => tools.some((t) => t?.includes(l))), 'toolbar is House, Shop, Lane, Boathouse, Stream, Fir');
+check(['House', 'Shop', 'Lane', 'Jetty', 'Stream', 'Fir'].every((l) => tools.some((t) => t?.includes(l))), 'toolbar is House, Shop, Lane, Jetty, Stream, Fir');
 check(errors.length === 0, `no console errors${errors.length ? ': ' + errors.slice(0, 5).join(' | ') : ''}`);
 
 // the Bay stays the default and keeps its own look

@@ -20,7 +20,7 @@ describe('Frostfjord theme data (R10 phase 1)', () => {
     expect(t.sound.events.every((e) => t.sound.rates.some((r) => r.id === e.rate))).toBe(true);
   });
   it('names the tools and trades', () => {
-    expect(['house', 'shop', 'road', 'pier', 'river', 'tree'].map((k) => t.tools.tools[k as 'house'].label)).toEqual(['House', 'Shop', 'Lane', 'Boathouse', 'Stream', 'Fir']);
+    expect(['house', 'shop', 'road', 'pier', 'river', 'tree'].map((k) => t.tools.tools[k as 'house'].label)).toEqual(['House', 'Shop', 'Lane', 'Jetty', 'Stream', 'Fir']);
     expect(t.trades.trades.map((x) => x.name)).toEqual(['Smokehouse', 'Sauna', 'Knitting shop', 'Ski maker', 'Cardamom bakery', 'Net mender']);
   });
   it('goes mostly wintry: the auto year is snow for most of it, the summer has none', () => {

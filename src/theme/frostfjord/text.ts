@@ -36,7 +36,7 @@ export const keeps: KeepsText = {
     ...bk.ideas,
     text: {
       ...bk.ideas.text,
-      grove: 'Plant a little fir grove: five trees close together.', pier: 'Build a boathouse out over the shallows.', sunset: 'Watch the low gold light from a boathouse.',
+      grove: 'Plant a little fir grove: five trees close together.', pier: 'Build a timber jetty out over the shallows.', sunset: 'Watch the low gold light from the end of a jetty.',
       hill: 'Raise a steep little ridge.', photo: 'Take a postcard of your favourite snowy corner.',
     },
   },
@@ -44,7 +44,7 @@ export const keeps: KeepsText = {
     ...bk.book,
     counts: {
       ...bk.book.counts,
-      roads: ['{n} stretch of lane', '{n} stretches of lane'], rivers: ['{n} stretch of stream', '{n} stretches of stream'], piers: ['{n} length of boathouse', '{n} lengths of boathouse'],
+      roads: ['{n} stretch of lane', '{n} stretches of lane'], rivers: ['{n} stretch of stream', '{n} stretches of stream'], piers: ['{n} length of jetty', '{n} lengths of jetty'],
       trees: ['{n} planted fir', '{n} planted firs'], hills: ['{n} step of new ridge', '{n} steps of new ridge'],
     },
   },
