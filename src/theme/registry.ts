@@ -46,9 +46,10 @@ export const WORLDS: readonly World[] = [
     highlights: ['Walkable multi-level glass tubes', 'Shell-and-coral buildings and bubble skylights', 'Pod subs, whales and turtles on migration'],
   },
   {
-    id: 'lantern', name: 'Lantern Valley', status: 'comingSoon', art: 'art/worlds/lantern.webp', accent: 0xc2412d,
+    id: 'lantern', name: 'Lantern Valley', status: 'playable', art: 'art/worlds/lantern.webp', accent: 0xc2412d, dev: true,
     pitch: 'A valley village that blends Chinese and Japanese motifs, with curved roofs, stone lanes and floating lanterns.',
-    highlights: ['Upturned eaves, moon gates and pagodas', 'Blossom, maples and snow on curved roofs', 'Rickshaws, ox carts and sampans'],
+    highlights: ['Upturned eaves, horse-head walls and paper lattice', 'Blossom, maples and snow on curved roofs', 'Palanquins, porters, ox carts and sampans'],
+    load: () => import('./lantern').then((m) => m.lanternTheme),
   },
   {
     id: 'hearthmoor', name: 'Hearthmoor', status: 'playable', art: 'art/worlds/hearthmoor.webp', accent: 0xa8322d,
