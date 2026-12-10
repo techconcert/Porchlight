@@ -13,19 +13,19 @@ const bp = bayTheme.palette;
 const rgb = (hex: number) => new Color(hex).toArray() as RGB;
 
 export const wallFamilies: readonly WallFamily[] = [
-  { name: 'Whitewash', tones: [0xf2ebdd, 0xe9e0cf, 0xf8f3e8], weight: 5, pale: true },
-  { name: 'Lime wash', tones: [0xeadfc6, 0xe0d3b6, 0xf1e8d2], weight: 6 },
-  { name: 'Mudbrick', tones: [0xa1683a, 0x976034, 0xaa7544], weight: 26 },
-  { name: 'Rammed earth', tones: [0x9a683e, 0x8f5f37, 0xa47244], weight: 22 },
-  { name: 'Ochre', tones: [0xb07d43, 0xa7753b, 0xb8884d], weight: 16 },
-  { name: 'Salt plaster', tones: [0xe4ded0, 0xd9d2c2, 0xece7db], weight: 4, pale: true },
-  { name: 'Rose clay', tones: [0xa87554, 0x9e6b4b, 0xb27e5d], weight: 8 },
-  { name: 'Blue-wash', tones: [0xc8d2cf, 0xbac6c3, 0xd5ddda], weight: 4, cool: true },
-  { name: 'Dark earth', tones: [0x83522f, 0x78492a, 0x8d5b36], weight: 4 },
+  { name: 'Whitewash', tones: [0xf2ebdd, 0xe9e0cf, 0xf8f3e8], weight: 2, pale: true },
+  { name: 'Sand plaster', tones: [0xd9b27c, 0xcfa670, 0xe0ba86], weight: 6 },
+  { name: 'Mudbrick', tones: [0xb8734a, 0xc07a50, 0xb06c44], weight: 28 },
+  { name: 'Rammed earth', tones: [0xc2804f, 0xb87749, 0xc98a5a], weight: 24 },
+  { name: 'Ochre', tones: [0xc98a5a, 0xc08052, 0xd09a62], weight: 14 },
+  { name: 'Salt plaster', tones: [0xe4ded0, 0xd9d2c2, 0xece7db], weight: 1, pale: true },
+  { name: 'Rose clay', tones: [0xb86f50, 0xae6648, 0xc27a5a], weight: 10 },
+  { name: 'Dark earth', tones: [0xa6613c, 0x9c5836, 0xb06b44], weight: 8 },
+  { name: 'Blue-wash', tones: [0xc8d2cf, 0xbac6c3, 0xd5ddda], weight: 1, cool: true },
 ];
 // (flat roofs have no visible roof colour: these only tint the low roof parts that remain, in earth tones)
 export const roofColours: readonly RoofColour[] = [
-  { name: "Earth", rgb: 0xc4a276, weight: 50 }, { name: "Dry mud", rgb: 0xd0b088, weight: 30 }, { name: "Palm thatch", rgb: 0xc2a070, weight: 20 },
+  { name: "Earth", rgb: 0xd2ae7e, weight: 50 }, { name: "Dry mud", rgb: 0xdcb98c, weight: 30 }, { name: "Palm thatch", rgb: 0xcba878, weight: 20 },
 ];
 const stones = [0xcdb48a, 0xb89a72, 0xd9c49c, 0xa88a64, 0xc2a57c];
 const coats = [0xf2ebdd, 0x2f4a6a, 0xe6dcc4, 0x8a5a3c, 0xc89a6a, 0x3a5a78, 0xb7573a, 0xd8c08c, 0x5f6f4a];
@@ -83,6 +83,6 @@ const baked: Baked = {
 export const palette: Palette = {
   ...bp,
   ...colours,
-  wallFamilies, roofColours, colourExclusions: [], skyKeys, ground, sea, sand: SAND, wet, bed: 0xdcc490, baked, contactInk: 0x5a3a1c,
+  paleChance: { tower: 0, tall: 0.04, other: 0.02 }, wallFamilies, roofColours, colourExclusions: [], skyKeys, ground, sea, sand: SAND, wet, bed: 0xdcc490, baked, contactInk: 0x5a3a1c,
 };
 export const coatsRGB: RGB[] = coats.map(col);
