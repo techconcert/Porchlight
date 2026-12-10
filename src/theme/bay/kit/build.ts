@@ -41,7 +41,8 @@ export function buildingTemplate(c: States, variant: number, o: BuildingOpts = {
   const shop = (k: number) => ((work >> k) & 1) === 1;
   const base = (i: number): Opening => (doorArm === i || (doorMask >> i) & 1 ? 'door' : garageArm === i ? 'garage' : (blind >> i) & 1 ? 'blind' : 'window');
   // Viking boathouse: a ground-floor wall that faces a river (the corner across it is river) opens in a wide boat door
-  const kind = (i: number): Opening => (extras().viking && o.ground && base(i) === 'window' && (((o.wet ?? 0) >> (c[i] === 2 ? (i + 1) % 4 : i)) & 1) === 1 ? 'garage' : base(i));
+  const mudBlind = (i: number) => !!extras().mud && !(ground && work) && base(i) === 'window' && rnd(seed * 31 + i * 7, 91) < 0.38;
+  const kind = (i: number): Opening => (mudBlind(i) ? 'blind' : extras().viking && o.ground && base(i) === 'window' && (((o.wet ?? 0) >> (c[i] === 2 ? (i + 1) % 4 : i)) & 1) === 1 ? 'garage' : base(i));
   // ...and so does one wall of a house on stilts over the sea (one per cell, never the door wall)
   const kind2 = (i: number): Opening => (extras().viking && o.over && base(i) === 'window' && i === ((seed + 1) & 3) ? 'garage' : kind(i));
   const isWall = (i: number) => { const a = c[i]!, b = c[(i + 1) % 4]!; return (a === 2 && b < 2) || (b === 2 && a < 2); };

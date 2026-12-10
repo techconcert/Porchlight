@@ -59,7 +59,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
   const { arm, owner, other, variant, kind, ground, lod, seed, post: corner } = a;
   const E = !!extras().eastern, V = !!extras().viking, shop = a.shop && !V, BU = V ? BULGE_V : BULGE;
   const jet = a.jet ?? 0, ext = jet > 0 ? a.ext ?? 0 : 0, stoneW = !!a.stone, band0 = !!a.band || stoneW;
-  const R = !!a.rustic, D = R && !stoneW, PL = D ? 0.13 : PL0; // D: daub walls on a low rubble footing
+  const MUD = !!extras().mud, R = !!a.rustic, D = R && !stoneW, PL = D ? 0.13 : PL0; // D: daub walls on a low rubble footing
   const flush = a.flush ?? corner !== 'none';
   const M = mid(arm);
   const ux = (M[0] - C[0]) / 0.5, uy = (M[1] - C[1]) / 0.5;
@@ -82,7 +82,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
     n.f = [-(t * t * (3 - 2 * t)), 0, nx, ny]; // wall marker: the renderer tilts the normal onto the grid edge direction towards the middle of the wall edge (see town.ts)
     return n;
   };
-  const shAt = (z: number) => 0.97 - (z > FH - 0.14 ? 0.14 * ((z - (FH - 0.14)) / 0.14) ** 2 : 0);
+  const shAt = (z: number) => (MUD ? 0.86 : 0.97) - (z > FH - 0.14 ? 0.14 * ((z - (FH - 0.14)) / 0.14) ** 2 : 0);
   /** Hand-plastered daub: soft patches of lighter and darker limewash and a few stains, a smooth function of the wall point (neighbouring cells and arms agree at the shared edges). */
   const dn = (s: number, z: number): number => {
     if (!D) return 1;
@@ -157,7 +157,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
   else if (kind === 'garage') op = { a1: ac - GARAGE_W / 2, a2: ac + GARAGE_W / 2, z0: lift, z1: GARAGE_H };
   else if (kind === 'window') {
     if (ground && shop) op = R ? { a1: 0.17, a2: LM - 0.17, z0: Math.max(0.24, lift), z1: DOOR_H - 0.02 } : { a1: 0.14, a2: LM - 0.14, z0: Math.max(PL + (near ? 0.04 : 0), lift), z1: DOOR_H };
-    else if (D) { const w = variant === 2 ? 0.1 : 0.085, z0 = Math.max(0.17, lift); op = { a1: ac - w, a2: ac + w, z0, z1: z0 + 0.19 }; } // a small opening: no glass, a shutter
+    else if (D) { const w = MUD ? (variant === 2 ? 0.075 : 0.062) : variant === 2 ? 0.1 : 0.085, z0 = Math.max(0.17, lift); op = { a1: ac - w, a2: ac + w, z0, z1: z0 + (MUD ? 0.15 : 0.19) }; } // a small opening: no glass, a shutter
     else if (stoneW) op = { a1: ac - 0.07, a2: ac + 0.07, z0: Math.max(ground ? PL + 0.05 : 0.22, lift), z1: (ground ? PL + 0.05 : 0.22) + 0.33 };
     else {
       const f = variant === 1 ? 0.8 : variant === 2 ? 1.15 : 1, z0 = ground ? PL : 0.24;
@@ -318,7 +318,11 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
           const zm = shopWin ? z0 + (z1 - z0) * 0.64 : (z0 + z1) / 2;
           swp(ln(a1 + FB, -DEP + 0.002, zm, a2 - FB, zm, 4), mr, tb);
         }
-        if (D && !shop && !E) {
+        if (MUD && !shop && r(5) < 0.4) { // a carved wooden grille: turned spindles across the opening, a dark room behind
+          const ns = Math.max(3, Math.round((a2 - a1) / 0.03));
+          for (let i = 0; i <= ns; i++) { const x = a1 + ((a2 - a1) * i) / ns; K.beam(Pt(x, 0.004, z0 + 0.004), Pt(x, 0.004, z1 - 0.004), N3, 0.013, 0.02, tb, 0.85, 0.004); }
+          K.beam(Pt(a1, 0.004, (z0 + z1) / 2), Pt(a2, 0.004, (z0 + z1) / 2), N3, 0.014, 0.024, tb, 0.85, 0.004);
+        } else if (D && !shop && !E) {
           // Plank shutters on iron hinges: both leaves swung open against the wall (a dark room behind), or closed across the opening, a bar over them; one in three is ajar.
           const st = r(5), open = st < 0.45, ajar = !open && st < 0.65, tl = (r(6) - 0.5) * 0.016, hw = (a2 - a1) / 2;
           const leaf = (x0: number, x1: number, lean: number) => { for (let q = 0; q < 2; q++) { const xa = x0 + ((x1 - x0) * q) / 2 + (x1 > x0 ? 0.003 : -0.003), xb = x0 + ((x1 - x0) * (q + 1)) / 2 - (x1 > x0 ? 0.003 : -0.003), sh = q ? 0.9 : 1; K.beam(Pt((xa + xb) / 2 + lean, 0.006, z0 - 0.008), Pt((xa + xb) / 2 - lean, 0.006, z1 + 0.008), N3, Math.abs(xb - xa), 0.018, SLOT.SHUTTER, sh, 0.008); } };
@@ -368,7 +372,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
     }
   }
   // Daub on a footing: a dark sill beam along the foot of the wall (broken at a door).
-  if (D && !E && !lod && ground && kind !== 'blind') for (const [x0, x1] of (op && isDoor ? [[0, op.a1 - 0.03], [op.a2 + 0.03, LM]] : [[0, LM]]) as [number, number][]) if (x1 - x0 > 0.02) swp(ln(x0, 0.004, PL + 0.026, x1, PL + 0.026, 3), 0.02, tb);
+  if (D && !E && !MUD && !lod && ground && kind !== 'blind') for (const [x0, x1] of (op && isDoor ? [[0, op.a1 - 0.03], [op.a2 + 0.03, LM]] : [[0, LM]]) as [number, number][]) if (x1 - x0 > 0.02) swp(ln(x0, 0.004, PL + 0.026, x1, PL + 0.026, 3), 0.02, tb);
   // Timber framing over the plaster (Hearthmoor): thin rounded beams on the wall, kept clear of the opening: close studding, a rail with braces, or a cross.
   if (a.frame && !stoneW && !lod && !K.mid && kind !== 'blind') {
     const sh = (_i: number, phi: number) => 0.78 + 0.32 * Math.sin(phi), fz0 = zb + 0.02, fz1 = FH - HEAD_H - 0.03, fr = 0.0105, clear = (x: number) => !op || x < op.a1 - 0.045 || x > op.a2 + 0.045;
@@ -395,26 +399,28 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
     else stoneWall(K, { at: (s, z, o) => Pt(s, 0.006 + o, z), n: N3, u: U3, s0: -ext, s1: LM, z0: FH - HEAD_H * 1.5, z1: FH - 0.004, seed: seed * 313 + arm * 29 + 7, row: HEAD_H * 1.5, len: 1.2, slot: SLOT.STONEB + owner });
   } else if (!lod) {
     const hz = FH - HEAD_H / 2 - 0.02; // the head beam stays under the roof slab at the eave
-    if (!E) swp(ln(-ext, 0, hz, LM, hz, 6), 0.027, tb);
+    if (MUD) { // mudbrick: no timber band; round palm-trunk beam ends stick out under the roof line
+      if (!K.mid) for (let i = 0; i < 4; i++) { const sx = 0.09 + i * 0.2 + (r(20 + i) - 0.5) * 0.03; if (sx < LM - 0.03) K.beam(Pt(sx, 0, hz - 0.017), Pt(sx, 0, hz + 0.017), N3, 0.034, 0.03 + 0.01 * r(30 + i), tb, 0.9, 0.012); }
+    } else if (!E) swp(ln(-ext, 0, hz, LM, hz, 6), 0.027, tb);
     const wide = op && (kind === 'garage' || (shop && ground && kind === 'window'));
-    if (flush && !wide && r(1) < 0.6 && !K.mid && !extras().clad && !V && !E) {
+    if (flush && !wide && r(1) < 0.6 && !K.mid && !extras().clad && !V && !MUD && !E) {
       const bh = 0.17, zt = FH - HEAD_H;
       swp([Pt(0.062, 0, zt - bh - 0.03), Pt(0.062 + bh, 0, zt - 0.03)], 0.017, tb);
     }
-  } else if (!E) {
+  } else if (!MUD && !E) {
     K.quad(Pt(0, 0.003, FH - HEAD_H), Pt(LM, 0.003, FH - HEAD_H), Pt(LM, 0.003, FH), Pt(0, 0.003, FH), tb, N3);
     if (flush) K.quad(Pt(0, 0.003, zb), Pt(0.06, 0.003, zb), Pt(0.06, 0.003, FH - HEAD_H), Pt(0, 0.003, FH - HEAD_H), tb, N3);
   }
   if (!band0 && !lod) {
     // Half post at the middle of the wall edge: the neighbouring cell's arm builds the mirrored half, so a straight wall carries a post every arm length.
-    if (!E) edgePost(K, Pt, N3, U3, LM, zb, FH - 0.03, V ? 0.032 : 0.04, V ? 0.026 : 0.034, V && ground ? 0.13 : 0);
+    if (!MUD && !E) edgePost(K, Pt, N3, U3, LM, zb, FH - 0.03, V ? 0.032 : 0.04, V ? 0.026 : 0.034, V && ground ? 0.13 : 0);
     const wide = op && (kind === 'garage' || (shop && ground && kind === 'window'));
-    if (!wide && r(7) < 0.55 && !K.mid && !extras().clad && !V && !E) { const bh = 0.17, zt = FH - HEAD_H; swp([Pt(LM - 0.058, 0, zt - bh - 0.03), Pt(LM - 0.058 - bh, 0, zt - 0.03)], 0.017, tb); }
+    if (!wide && r(7) < 0.55 && !K.mid && !extras().clad && !V && !MUD && !E) { const bh = 0.17, zt = FH - HEAD_H; swp([Pt(LM - 0.058, 0, zt - bh - 0.03), Pt(LM - 0.058 - bh, 0, zt - 0.03)], 0.017, tb); }
   }
   if (corner === 'full') {
     // One corner post (and corner stone) at the cell centre, chamfered all round.
     const jx = a.turn ? jet * (nx - ux) : 0, jy = a.turn ? jet * (ny - uy) : 0; // a jetty corner post stands at the outer corner of the turn
-    if (near) post(K, cx + jx, cy + jy, zb, FH - 0.03, 0.068, 0.058, stoneW ? SLOT.STONEB + owner : SLOT.TIMBER, stoneW ? 0.95 : 1, false);
+    if (near && !MUD) post(K, cx + jx, cy + jy, zb, FH - 0.03, 0.068, 0.058, stoneW ? SLOT.STONEB + owner : SLOT.TIMBER, stoneW ? 0.95 : 1, false);
     if (ground) { if (near && !K.mid) stoneDrum(K, cx, cy, -fd, PL + 0.008, 0.082, seed * 131 + arm, SLOT.STONEB + owner); else if (near) post(K, cx, cy, -fd, PL + 0.008, 0.082, 0.074, SLOT.STONEB + owner, 0.95, true); else K.prism(cx, cy, 0.082, -fd, PL + 0.008, SLOT.STONEB + owner, 0.034, 0.95); }
   }
 

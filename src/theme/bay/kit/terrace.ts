@@ -81,6 +81,10 @@ export function terraceCorner(K: Kit, S: RoofSurf, c: States, k: number, terr: n
       // A low rounded mud parapet in the wall colour along the open border (no coping, no rail).
       const a = at(0, 0, 0), b = at(end, 0, 0);
       K.beam(a, b, up, 0.1, 0.06, SLOT.WALL + k, 1.0, 0.025);
+      if (!lod && !K.mid && rnd(id, 60 + (alongS ? 1 : 0)) < 0.3) { // a water spout: a short wooden chute through the parapet
+        const sa = at(0.5, -0.03, 0.045), sb = at(0.5, 0.1, 0.03);
+        K.beam(sa, sb, up, 0.034, 0.018, SLOT.TIMBER, 0.9, 0.006);
+      }
       return;
     }
     if (crenel) {
@@ -146,7 +150,25 @@ export function terraceCorner(K: Kit, S: RoofSurf, c: States, k: number, terr: n
 
   // A keep top has no props: a slate roof (a flared pyramid on every vertex) stands inside the parapet, with a flagged wall-walk round it.
   if (crenel) { keepRoof(K, S, slot, lod, !!K.mid); return; }
-  if (mud) return; // (no deck furniture on a mud roof)
+  if (mud) {
+    // Rooftop life, all cheap: the stepped parapet horn at an outer corner, a stair hut or upper room, a drying mat.
+    if (lod) return;
+    const slotW = SLOT.WALL + k;
+    if (openS && openT) { const h = S.p3(1, 1); K.prism(h[0], h[1], 0.065, 0, 0.19 + 0.04 * rnd(id, 61), slotW, 0.03, 1); K.prism(h[0], h[1], 0.045, 0.19, 0.25 + 0.04 * rnd(id, 61), slotW, 0.02, 1.02); }
+    else if ((openS || openT) && rnd(id, 62) < 0.5) { const h = S.p3(openS ? 1 : 0.9, openS ? 0.9 : 1); K.prism(h[0], h[1], 0.05, 0, 0.15, slotW, 0.022, 1); }
+    if (!openS && !openT) return;
+    const r1 = rnd(id, 63), ps = 0.3 + 0.2 * rnd(id, 2), pt = 0.3 + 0.2 * rnd(id, 3), [px, py] = S.xy(ps, pt);
+    if (r1 < 0.16) { // a stair hut or small upper room: a low box with a dark doorway
+      const F = new Frame([px, py, 0], dirS[0], dirS[1]);
+      K.box(F, [-0.09, -0.08, 0], [0.09, 0.08, 0.17], slotW, 1, 'b');
+      K.box(F, [0.09, -0.028, 0], [0.093, 0.028, 0.1], SLOT.DARK, 0.7, 'bk');
+      K.box(F, [-0.1, -0.09, 0.17], [0.1, 0.09, 0.185], slotW, 1.06, 'b');
+    } else if (r1 < 0.36 && !K.mid) { // a mat of dates or laundry drying on the deck
+      const F = new Frame([px, py, 0], dirS[0], dirS[1]), tone = r1 < 0.26 ? SLOT.AWNING : SLOT.DOOR;
+      K.box(F, [-0.07, -0.045, 0], [0.07, 0.045, 0.006], tone, 1, 'b');
+    }
+    return; // (no further deck furniture on a mud roof)
+  }
   // Props: about one per quadrant, kept clear of the rail and the wall.
   if (lod || rnd(id, 1) >= TERRACE_PROP_CHANCE) return;
   const ps = 0.28 + 0.34 * rnd(id, 2), pt = 0.28 + 0.34 * rnd(id, 3);

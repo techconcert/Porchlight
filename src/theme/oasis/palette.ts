@@ -13,15 +13,15 @@ const bp = bayTheme.palette;
 const rgb = (hex: number) => new Color(hex).toArray() as RGB;
 
 export const wallFamilies: readonly WallFamily[] = [
-  { name: 'Whitewash', tones: [0xf2ebdd, 0xe9e0cf, 0xf8f3e8], weight: 22, pale: true },
-  { name: 'Lime wash', tones: [0xeadfc6, 0xe0d3b6, 0xf1e8d2], weight: 12 },
-  { name: 'Mudbrick', tones: [0xc89a6a, 0xbd8f60, 0xd3a878], weight: 20 },
-  { name: 'Rammed earth', tones: [0xb88a5e, 0xab7e54, 0xc49768], weight: 14 },
-  { name: 'Ochre', tones: [0xd2a566, 0xc79a5a, 0xdcb376], weight: 10 },
-  { name: 'Salt plaster', tones: [0xe4ded0, 0xd9d2c2, 0xece7db], weight: 8, pale: true },
-  { name: 'Rose clay', tones: [0xc99a80, 0xbd8d72, 0xd4a78d], weight: 8 },
+  { name: 'Whitewash', tones: [0xf2ebdd, 0xe9e0cf, 0xf8f3e8], weight: 5, pale: true },
+  { name: 'Lime wash', tones: [0xeadfc6, 0xe0d3b6, 0xf1e8d2], weight: 6 },
+  { name: 'Mudbrick', tones: [0xa1683a, 0x976034, 0xaa7544], weight: 26 },
+  { name: 'Rammed earth', tones: [0x9a683e, 0x8f5f37, 0xa47244], weight: 22 },
+  { name: 'Ochre', tones: [0xb07d43, 0xa7753b, 0xb8884d], weight: 16 },
+  { name: 'Salt plaster', tones: [0xe4ded0, 0xd9d2c2, 0xece7db], weight: 4, pale: true },
+  { name: 'Rose clay', tones: [0xa87554, 0x9e6b4b, 0xb27e5d], weight: 8 },
   { name: 'Blue-wash', tones: [0xc8d2cf, 0xbac6c3, 0xd5ddda], weight: 4, cool: true },
-  { name: 'Dark earth', tones: [0x9c6c48, 0x8f6141, 0xa87852], weight: 4 },
+  { name: 'Dark earth', tones: [0x83522f, 0x78492a, 0x8d5b36], weight: 4 },
 ];
 // (flat roofs have no visible roof colour: these only tint the low roof parts that remain, in earth tones)
 export const roofColours: readonly RoofColour[] = [
@@ -35,7 +35,7 @@ const cars = [0x8a5a3c, 0xb98a4e, 0xc89a6a, 0xa87852, 0x7a5638, 0xd8c08c, 0x9c6c
 const colours = {
   ...bp,
   sky: 0xf0dcb4, water: 0x5f8f8a, hover: OA.lamp, roofs: [0xc4a276, 0xd0b088, 0xc2a070],
-  timber: 0xcfae7e, beam: 0xa88458, plank: OA.salt, stone: 0xc2a57c, mortar: 0x8a6a48, stones,
+  timber: 0x6a4a30, beam: 0x5a3e28, plank: OA.salt, stone: 0xc2a57c, mortar: 0x8a6a48, stones,
   iron: 0x4a3a2c, rib: 0xb98a4e, trim: OA.whitewash, glass: 0x2a1c12, door: OA.door, garage: 0x6a4a2c, shutter: 0x2f4a5a, chimney: 0xa88a64,
   leaf: 0x6f7b4a, awning: 0xb7573a, bay: 0xb89a72, lamp: OA.lamp, pool: OA.lamp,
   coats, pants, cars, tail: 0xffa040, road: 0xb89560, sidewalk: 0xc8a876, curb: 0xb09064, line: 0xa88a58,
