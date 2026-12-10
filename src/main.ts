@@ -460,7 +460,7 @@ const project = (v: number, y = 0): [number, number] => {
 
 if (import.meta.env.DEV) {
   const handle = { weather, sky, days, events, eventsView, village, sitesView, tags, share, book, ideas, sound, photo, bubbles, follow: { start: startFollow, stop: stopFollow, get key() { return following; }, residentAt }, openSea, seaLife, colours, config, wild, ray, V3: Vector3, figures, carMeshes, props, debug, view, toolbar, renderer: view.renderer, project, pick, resetMap, generate, edit: (v: number, mode: 'add' | 'remove', fn: () => boolean) => w.town.edit(v, mode, fn, performance.now()), clock };
-  for (const k of ['grid', 'occ', 'town', 'data', 'peds', 'traffic', 'planted', 'wildlife'] as const) Object.defineProperty(handle, k, { get: () => w[k], enumerable: true });
+  for (const k of ['grid', 'occ', 'town', 'data', 'peds', 'traffic', 'planted', 'fields', 'wildlife'] as const) Object.defineProperty(handle, k, { get: () => w[k], enumerable: true });
   Object.assign(window, { porchlight: handle });
   Object.assign(handle, { beachFinds }); // (#81)
   Object.assign(handle, { ferry }); // (#82)

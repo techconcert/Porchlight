@@ -121,7 +121,7 @@ function jettyEnd(b: Builder, { lod, season }: SiteBuild): void {
 
 /** A fishing place on the bank of a stream or the shore: a flat stone to sit on, a forked stick for the rod and a creel; the grass trodden bare. */
 function bankSpot(b: Builder, { lod, season }: SiteBuild): void {
-  patch(b, 0.62, 0.5, ground(season, mixc(turf, gravel, 0.55)), lod);
+  patch(b, 0.42, 0.34, ground(season, mixc(turf, gravel, 0.8)), lod);
   blob(b, [0.2, 0.06, 0.28], [0.15, 0.07, 0.12], (i) => mulc(grey, 0.9 + 0.05 * i), { rows: 3, cols: lod ? 6 : 9, rot: 0.4 });
   if (lod === 2) return;
   for (const sg of [-1, 1]) pole(b, [-0.35 + sg * 0.02, 0.0, -0.1], [-0.35 + sg * 0.07, 0.3, -0.16], 0.012, woodD); // the forked rest
@@ -132,23 +132,23 @@ function bankSpot(b: Builder, { lod, season }: SiteBuild): void {
 
 /** A rowing boat drawn up on the shore (a small clinker faering): both sides planked, a thwart, two oars shipped, with a hand net spread to dry on stakes beside it. */
 function faering(b: Builder, { lod, season }: SiteBuild): void {
-  const L = 1.9;
-  patch(b, L / 2 + 0.3, 0.7, ground(season, gravel), lod);
-  const half = (u: number, k: number) => (0.12 + 0.05 * k) * Math.pow(Math.max(0, 1 - u * u), 0.55);
-  const rise = (u: number, k: number) => 0.1 + 0.05 * k + 0.16 * Math.pow(Math.abs(u), 3);
+  const L = 1.05;
+  patch(b, L / 2 + 0.4, 0.5, ground(season, mixc(gravel, turf, 0.35)), lod);
+  const half = (u: number, k: number) => (0.075 + 0.03 * k) * Math.pow(Math.max(0, 1 - u * u), 0.55);
+  const rise = (u: number, k: number) => 0.06 + 0.03 * k + 0.1 * Math.pow(Math.abs(u), 3);
   if (lod === 2) { blob(b, [0, 0.16, -0.1], [L / 2, 0.12, 0.26], () => fresh, { rows: 3, cols: 8 }); return; }
   const strakes = lod ? 3 : 4;
   for (const sg of [-1, 1]) for (let k = 0; k < strakes; k++) {
     const N = lod ? 10 : 16, path: V[] = Array.from({ length: N + 1 }, (_, i) => { const u = -0.98 + 1.96 * i / N; return [u * L / 2, rise(u, k), -0.1 + sg * half(u, k)] as V; });
-    sweep(b, path, roundRect(0.03, 0.058, 0.012), (t) => mulc(k % 2 ? fresh : mixc(fresh, wood, 0.5), 0.9 + 0.15 * rnd(Math.round(t * 12), k + sg)), { up: [0, 0, 1], round: 0.5 });
+    sweep(b, path, roundRect(0.022, 0.036, 0.008), (t) => mulc(k % 2 ? fresh : mixc(fresh, wood, 0.5), 0.9 + 0.15 * rnd(Math.round(t * 12), k + sg)), { up: [0, 0, 1], round: 0.5 });
   }
-  pole(b, [-L / 2, 0.1, -0.1], [L / 2, 0.1, -0.1], 0.028, woodD);
-  for (const sg of [-1, 1]) sweep(b, [[sg * (L / 2), 0.1, -0.1], [sg * (L / 2 + 0.05), 0.25, -0.1], [sg * (L / 2 - 0.02), 0.42, -0.1]], circleSec(0.022, 6), (t) => mulc(wood, 0.85 + 0.2 * t), { up: [0, 0, 1], round: 0.6 });
+  pole(b, [-L / 2, 0.06, -0.1], [L / 2, 0.06, -0.1], 0.02, woodD);
+  for (const sg of [-1, 1]) sweep(b, [[sg * (L / 2), 0.06, -0.1], [sg * (L / 2 + 0.04), 0.15, -0.1], [sg * (L / 2 - 0.01), 0.25, -0.1]], circleSec(0.015, 6), (t) => mulc(wood, 0.85 + 0.2 * t), { up: [0, 0, 1], round: 0.6 });
   if (lod) return;
-  beam(b, [0.05, 0.22, -0.1 - 0.2], [0.05, 0.22, -0.1 + 0.2], 0.08, 0.025, 0.01, () => fresh, { up: [0, 1, 0] }); // thwart
-  for (const sg of [-1, 1]) pole(b, [-0.5, 0.26, -0.1 + sg * 0.1], [0.55, 0.3, -0.1 + sg * 0.26], 0.012, wood); // oars shipped
-  for (const x of [0.75, 1.15]) for (const z of [0.35, 0.75]) post(b, x, z, 0, 0.14, 0.012, woodD); // the net stakes
-  blob(b, [0.95, 0.14, 0.55], [0.26, 0.012, 0.22], () => mulc(rope, 0.85), { rows: 2, cols: 12 });
+  beam(b, [0.05, 0.13, -0.1 - 0.11], [0.05, 0.13, -0.1 + 0.11], 0.06, 0.018, 0.008, () => fresh, { up: [0, 1, 0] }); // thwart
+  for (const sg of [-1, 1]) pole(b, [-0.3, 0.15, -0.1 + sg * 0.06], [0.3, 0.17, -0.1 + sg * 0.16], 0.008, wood); // oars shipped
+  for (const x of [0.6, 0.95]) for (const z of [0.3, 0.6]) post(b, x, z, 0, 0.1, 0.01, woodD); // the net stakes
+  blob(b, [0.78, 0.1, 0.45], [0.2, 0.01, 0.17], () => mulc(rope, 0.85), { rows: 2, cols: 12 });
 }
 
 const act = (id: string, doing: string, mood: SiteAct['mood'], squash: number, prop: SiteAct['prop'], extra: Partial<SiteAct> = {}): SiteAct => ({ id, hours: WORK, mood, doing, squash, prop, ...extra });
@@ -236,7 +236,7 @@ const bankKind: SiteKind = {
 const faeringKind: SiteKind = {
   id: 'faering', cells: 2, job: 'Mends nets by the rowing boat', build: faering,
   rule: { near: 'water', ground: 'flat', seaward: true, per: 8, max: 1, gap: 5 },
-  spots: [{ x: 0.95, z: 0.98, fx: 0, fz: -1 }, { x: -0.1, z: 0.6, fx: 0, fz: -1 }],
+  spots: [{ x: 0.78, z: 0.8, fx: 0, fz: -1 }, { x: -0.15, z: 0.55, fx: 0, fz: -1 }],
   acts: [act('ff-mend-net', 'Mending the net beside the boat', () => 'note', 0.85, net, { hours: [[8, 16]] })],
 };
 

@@ -124,7 +124,6 @@ describe('fishing sites in Frostfjord (#183)', () => {
     const kinds = new Map(kit.kinds.map((k, i) => [k.id, i]));
     const byId = (id: string) => t.sites.filter((s) => s.kind === kinds.get(id));
     const jetty = byId('jetty-line'), bank = byId('bank-line'), boat = byId('faering');
-    console.log('fishing sites', jetty.length, bank.length, boat.length, t.sites.length);
     expect(jetty.length + bank.length + boat.length).toBeGreaterThan(0);
     for (const s of jetty) { expect(t.occ.hasPier(s.cells[0]!)).toBe(true); expect(nbrs[s.cells[0]!]!.filter((n) => t.occ.hasPier(n)).length).toBeLessThanOrEqual(1); expect(s.spots.length).toBe(2); }
     for (const s of [...bank, ...boat]) for (const v of s.cells) expect(t.occ.floors(v)).toBe(0);

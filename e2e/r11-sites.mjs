@@ -7,8 +7,60 @@ mkdirSync(OUT, { recursive: true });
 const port = Number(process.argv.find((a) => a.startsWith('--port='))?.slice(7) ?? 5183);
 const worlds = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 if (!worlds.length) worlds.push('hearthmoor', 'frostfjord');
+const P2 = process.argv.includes('--p2');
 const fails = [];
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) fails.push(msg); };
+
+/** Part 2 (#182 fields laid out by the player, #183 fishing): screenshots p2-*.png. */
+async function p2(world, f, shot) {
+  const { page, wait, view, at } = f;
+  await page.evaluate(() => { const { sky, clock, peds } = window.porchlight; sky.picks.season = 'summer'; clock.speed = 0; clock.hour = 11; peds.reset(11); });
+  if (world === 'hearthmoor') {
+    const marks = await page.evaluate(async () => {
+      const { placeSites } = await import('/src/town/sites.ts');
+      const { vertexNeighbors } = await import('/src/grid/grid.ts');
+      const p = window.porchlight, nb = vertexNeighbors(p.grid), out = [];
+      for (let v = 0; v < p.grid.vertexCount && out.length < 2; v++) {
+        if (p.fields.has(v) || out.some((m) => Math.hypot(p.grid.positions[m * 2] - p.grid.positions[v * 2], p.grid.positions[m * 2 + 1] - p.grid.positions[v * 2 + 1]) < 5)) continue;
+        const sites = placeSites(p.grid, p.occ, nb, p.data.walks, p.data.buildings, p.treeSeed ?? 7, new Set(p.planted.keys()), new Set([...p.fields, ...out, v]));
+        if (sites.some((s) => s.mark === v)) out.push(v);
+      }
+      for (const v of out) p.fields.add(v);
+      p.data.invalidate();
+      return out;
+    });
+    check(marks.length === 2, `two player fields placed (${marks})`);
+    await wait(1500);
+    const info = await page.evaluate(() => window.porchlight.data.sites.filter((s) => s.mark !== undefined).map((s) => ({ mark: s.mark, x: s.x, y: s.y, z: s.z, a: s.a })));
+    check(info.length === 2, 'player fields are sites');
+    for (const [i, s] of info.entries()) for (const season of ['spring', 'summer', 'autumn']) {
+      await page.evaluate((season) => { window.porchlight.sky.picks.season = season; }, season);
+      const fx = Math.sin(s.a), fz = Math.cos(s.a);
+      await view([s.x + fx * 1.6, s.z + 3.4, -s.y + fz * 1.6], [s.x, s.z + 0.05, -s.y]);
+      await wait(1300); await page.evaluate(() => window.porchlight.town.flush?.()); await shot(`p2-field${i}-${season}`);
+    }
+    await page.evaluate((m) => { const p = window.porchlight; p.fields.delete(m); p.data.invalidate(); }, info[0].mark);
+    await wait(1200);
+    check(await page.evaluate(() => window.porchlight.data.sites.filter((s) => s.mark !== undefined).length) === 1, 'removing a field removes its site');
+  } else {
+    const kinds = await page.evaluate(async () => { const { theme } = await import('/src/theme/index.ts'); const ks = theme().sites.kinds.map((k) => k.id); return window.porchlight.data.sites.map((s) => ({ id: ks[s.kind], x: s.x, y: s.y, z: s.z, a: s.a })); });
+    console.log(kinds.map((k) => k.id).join(','));
+    for (const id of ['jetty-line', 'bank-line', 'faering']) {
+      let s = kinds.find((k) => k.id === id);
+      for (const seed of [11, 12, 27, 3]) { // (a kind needs room on the shore: try other towns)
+        if (s) break;
+        await page.evaluate((seed) => { const p = window.porchlight; p.generate(seed); p.sky.picks.season = 'summer'; p.clock.hour = 11; p.peds.reset(11); }, seed);
+        await wait(2000);
+        s = await page.evaluate(async (id) => { const { theme } = await import('/src/theme/index.ts'); const ks = theme().sites.kinds.map((k) => k.id), r = window.porchlight.data.sites.find((x) => ks[x.kind] === id); return r && { id, x: r.x, y: r.y, z: r.z, a: r.a }; }, id);
+      }
+      check(!!s, `a ${id} site exists`);
+      if (!s) continue;
+      const fx = Math.sin(s.a), fz = Math.cos(s.a);
+      await view([s.x + fx * 0.9 + Math.cos(s.a) * 0.4, s.z + 3.0, -s.y + fz * 0.9 - Math.sin(s.a) * 0.4], [s.x, s.z + 0.1, -s.y]);
+      await wait(1400); await page.evaluate(() => window.porchlight.town.flush?.()); await shot(`p2-${id}`);
+    }
+  }
+}
 
 for (const world of worlds) {
   const f = await launch({ port, dsf: 1, frozen: true, query: `?world=${world}&worlds=all` });
@@ -17,6 +69,7 @@ for (const world of worlds) {
   check(await page.evaluate(async () => (await import('/src/theme/index.ts')).theme().id) === world, `theme is ${world}`);
   await page.evaluate(() => { window.porchlight.view.controls.maxDistance = 1000; window.porchlight.generate(7); });
   await wait(2500);
+  if (P2) { await p2(world, f, shot); await f.close(); continue; }
   const info = await page.evaluate(() => {
     const { data, occ, theme } = window.porchlight;
     return data.sites.map((s) => ({ id: s.id, kind: s.kind, x: s.x, y: s.y, z: s.z, a: s.a, spots: s.spots.length, free: s.cells.every((v) => occ.floors(v) === 0), nodes: s.nodes.length }));
