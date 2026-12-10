@@ -82,7 +82,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
     n.f = [-(t * t * (3 - 2 * t)), 0, nx, ny]; // wall marker: the renderer tilts the normal onto the grid edge direction towards the middle of the wall edge (see town.ts)
     return n;
   };
-  const shAt = (z: number) => 0.97 - (z > FH - 0.14 ? 0.14 * ((z - (FH - 0.14)) / 0.14) ** 2 : 0);
+  const shAt = (z: number) => (MUD ? 0.86 : 0.97) - (z > FH - 0.14 ? 0.14 * ((z - (FH - 0.14)) / 0.14) ** 2 : 0);
   /** Hand-plastered daub: soft patches of lighter and darker limewash and a few stains, a smooth function of the wall point (neighbouring cells and arms agree at the shared edges). */
   const dn = (s: number, z: number): number => {
     if (!D) return 1;
@@ -395,14 +395,14 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
   } else if (!lod) {
     const hz = FH - HEAD_H / 2 - 0.02; // the head beam stays under the roof slab at the eave
     if (MUD) { // mudbrick: no timber band; round palm-trunk beam ends stick out under the roof line
-      if (!K.mid) for (let i = 0; i < 4; i++) { const sx = 0.09 + i * 0.2 + (r(20 + i) - 0.5) * 0.03; if (sx < LM - 0.03) K.beam(Pt(sx, 0, hz - 0.024), Pt(sx, 0, hz + 0.024), N3, 0.05, 0.05 + 0.012 * r(30 + i), tb, 0.9, 0.014); }
+      if (!K.mid) for (let i = 0; i < 4; i++) { const sx = 0.09 + i * 0.2 + (r(20 + i) - 0.5) * 0.03; if (sx < LM - 0.03) K.beam(Pt(sx, 0, hz - 0.017), Pt(sx, 0, hz + 0.017), N3, 0.034, 0.03 + 0.01 * r(30 + i), tb, 0.9, 0.012); }
     } else swp(ln(-ext, 0, hz, LM, hz, 6), 0.027, tb);
     const wide = op && (kind === 'garage' || (shop && ground && kind === 'window'));
     if (flush && !wide && r(1) < 0.6 && !K.mid && !extras().clad && !V && !MUD) {
       const bh = 0.17, zt = FH - HEAD_H;
       swp([Pt(0.062, 0, zt - bh - 0.03), Pt(0.062 + bh, 0, zt - 0.03)], 0.017, tb);
     }
-  } else {
+  } else if (!MUD) {
     K.quad(Pt(0, 0.003, FH - HEAD_H), Pt(LM, 0.003, FH - HEAD_H), Pt(LM, 0.003, FH), Pt(0, 0.003, FH), tb, N3);
     if (flush) K.quad(Pt(0, 0.003, zb), Pt(0.06, 0.003, zb), Pt(0.06, 0.003, FH - HEAD_H), Pt(0, 0.003, FH - HEAD_H), tb, N3);
   }

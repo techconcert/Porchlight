@@ -15,13 +15,13 @@ const rgb = (hex: number) => new Color(hex).toArray() as RGB;
 export const wallFamilies: readonly WallFamily[] = [
   { name: 'Whitewash', tones: [0xf2ebdd, 0xe9e0cf, 0xf8f3e8], weight: 5, pale: true },
   { name: 'Lime wash', tones: [0xeadfc6, 0xe0d3b6, 0xf1e8d2], weight: 6 },
-  { name: 'Mudbrick', tones: [0xc08a58, 0xb47f50, 0xcb9a68], weight: 26 },
-  { name: 'Rammed earth', tones: [0xb88a5e, 0xab7e54, 0xc49768], weight: 22 },
-  { name: 'Ochre', tones: [0xd2a566, 0xc79a5a, 0xdcb376], weight: 16 },
+  { name: 'Mudbrick', tones: [0xa1683a, 0x976034, 0xaa7544], weight: 26 },
+  { name: 'Rammed earth', tones: [0x9a683e, 0x8f5f37, 0xa47244], weight: 22 },
+  { name: 'Ochre', tones: [0xb07d43, 0xa7753b, 0xb8884d], weight: 16 },
   { name: 'Salt plaster', tones: [0xe4ded0, 0xd9d2c2, 0xece7db], weight: 4, pale: true },
-  { name: 'Rose clay', tones: [0xc99a80, 0xbd8d72, 0xd4a78d], weight: 8 },
+  { name: 'Rose clay', tones: [0xa87554, 0x9e6b4b, 0xb27e5d], weight: 8 },
   { name: 'Blue-wash', tones: [0xc8d2cf, 0xbac6c3, 0xd5ddda], weight: 4, cool: true },
-  { name: 'Dark earth', tones: [0x9c6c48, 0x8f6141, 0xa87852], weight: 4 },
+  { name: 'Dark earth', tones: [0x83522f, 0x78492a, 0x8d5b36], weight: 4 },
 ];
 // (flat roofs have no visible roof colour: these only tint the low roof parts that remain, in earth tones)
 export const roofColours: readonly RoofColour[] = [
