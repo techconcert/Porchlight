@@ -38,6 +38,7 @@ export function createSitesView(scene: Scene) {
     if (!kit || !list.length) return;
     const pos: number[] = [], col: number[] = [], c = new Color(kit.path), W = 0.11;
     for (const s of list) {
+      if (kit.kinds[s.kind]?.rule.near === 'pier') continue; // (the deck is the path)
       const tx = s.x - s.ax, ty = s.y - s.ay, l = Math.hypot(tx, ty) || 1, nx = -ty / l * W, ny = tx / l * W, N = Math.max(2, Math.ceil(l / 0.3));
       for (let i = 0; i < N; i++) {
         const a = i / N, b = (i + 1) / N, w0 = Math.sin(Math.PI * Math.min(1, a * 2.2 + 0.15)) * 0.4 + 0.65, w1 = Math.sin(Math.PI * Math.min(1, b * 2.2 + 0.15)) * 0.4 + 0.65;

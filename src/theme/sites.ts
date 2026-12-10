@@ -11,9 +11,11 @@ import type { Season } from '../town/season';
 /** Where a kind may stand. Every kind needs free land (no building, road, river or pier; not planted) with a sidewalk node within `reach` and a clear line to it. */
 export interface SiteRule {
   /** 'town': anywhere with a sidewalk near; 'road': at least one grid neighbour is a road; 'water': at least one neighbour is sea or river (a shore site: it may stand on the beach edge). */
-  near: 'town' | 'road' | 'water';
+  near: 'town' | 'road' | 'water' | 'pier';
   /** 'flat' (default): the ground under the cells is level; 'any': hills are fine (the prop is seated at the mean height of its cells; builders should keep their footing low). */
   ground?: 'flat' | 'any';
+  /** 'water' kinds: the back (-z) of the site faces the nearest water instead of the sidewalk, so a fisher looks out over it. 'pier' kinds (the end of a pier, standing on the deck) always look away from the pier. */
+  seaward?: boolean;
   /** At most one site of this kind per this many homes, and never more than `max`. The first one appears once `per` homes stand. */
   per: number;
   max: number;
@@ -22,6 +24,8 @@ export interface SiteRule {
   /** Largest distance from the site to the sidewalk node it links to (default 2.6). */
   reach?: number;
 }
+
+
 
 /** A place a worker stands, in the site's local frame (x along the long side, z toward the front, the side that faces the sidewalk), and the way they face (a direction in the same frame). */
 export interface SiteSpot { x: number; z: number; fx: number; fz: number }

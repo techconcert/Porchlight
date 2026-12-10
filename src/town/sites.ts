@@ -79,6 +79,7 @@ export function placeSites(grid: Grid, occ: Occupancy, nbrs: number[][], walks: 
   for (let v = 0; v < grid.vertexCount; v++) if (occ.hasRoad(v)) for (const n of nbrs[v]!) roadNear[n] = 1;
   const sideNodes = Array.from({ length: walks.sidewalk }, (_, i) => i).filter((i) => walks.adj[i]!.length > 0);
   const open = (v: number, k: SiteKind): boolean => {
+    if (k.rule.near === 'pier') return occ.hasPier(v) && occ.floors(v) === 0 && !taken.has(v) && !avoid?.has(v) && !grid.boundary[v] && nbrs[v]!.filter((n) => occ.hasPier(n)).length <= 1 && nbrs[v]!.some((n) => grid.terrain[n] !== LAND && !occ.hasPier(n)); // (the end of a pier, open sea beyond)
     if (grid.boundary[v] || grid.terrain[v] !== LAND || occ.ground(v) !== 0 || occ.floors(v) !== 0 || taken.has(v) || avoid?.has(v)) return false;
     if (nbrs[v]!.filter((n) => occ.floors(n) > 0).length >= 3) return false; // (a courtyard)
     const coast = nbrs[v]!.some(wet);
@@ -114,6 +115,14 @@ export function placeSites(grid: Grid, occ: Occupancy, nbrs: number[][], walks: 
         if (px * fx + py * fy < 0) { px = -px; py = -py; }
         fx = px; fy = py;
       }
+      if (k.rule.seaward && k.rule.near === 'water') { // the back faces the nearest water
+        let mx = 0, my = 0, m = 0;
+        for (const v of c.cells) for (const n of nbrs[v]!) if (!c.cells.includes(n) && wet(n)) { mx += P[n * 2]!; my += P[n * 2 + 1]!; m++; }
+        if (m) {
+          const ax = cx - mx / m, ay = cy - my / m;
+          if (c.cells.length === 2) { if (fx * ax + fy * ay < 0) { fx = -fx; fy = -fy; } } else { fx = ax; fy = ay; }
+        }
+      }
       const fl = Math.hypot(fx, fy) || 1;
       fx /= fl; fy /= fl;
       const a = Math.atan2(fx, -fy), X: [number, number] = [Math.cos(a), Math.sin(a)], Z: [number, number] = [Math.sin(a), -Math.cos(a)];
@@ -143,7 +152,7 @@ export function placeSites(grid: Grid, occ: Occupancy, nbrs: number[][], walks: 
     const cands: { cells: number[]; h: number }[] = [];
     for (let v = 0; v < grid.vertexCount; v++) {
       if (!open(v, k)) continue;
-      if (k.cells === 1) { if (roadNear[v] || nbrs[v]!.some((n) => roadNear[n])) cands.push({ cells: [v], h: hash(v, seed + 1000 + ki * 131) }); }
+      if (k.cells === 1) { if (k.rule.near === 'pier' || roadNear[v] || nbrs[v]!.some((n) => roadNear[n])) cands.push({ cells: [v], h: hash(v, seed + 1000 + ki * 131) }); }
       else for (const u of nbrs[v]!) if (u > v && open(u, k) && (roadNear[v] || roadNear[u])) cands.push({ cells: [v, u], h: hash(v * 65536 + u, seed + 1000 + ki * 131) });
     }
     cands.sort((a, b) => a.h - b.h || a.cells[0]! - b.cells[0]!);

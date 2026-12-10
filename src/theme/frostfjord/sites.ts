@@ -3,7 +3,7 @@
 import { Builder, V, col, mulc, mixc, rnd, circleSec, roundRect, sweep, blob, beam } from '../geo';
 import type { SiteAct, SiteKind, SiteBuild, WorkSiteKit } from '../sites';
 
-const wood = col(0x8a6a48), woodD = col(0x4d3b2c), grey = col(0x8e8b81), fresh = col(0xc9a27a), cod = col(0xd8c9a8), codD = col(0x9a8a6a), rope = col(0xb8a070), hay = col(0xc9a65e), hayD = col(0xa88a48), turf = col(0x56743a), gravel = col(0x8c8678), steel = col(0xaeb8c0), logEnd = col(0xe0c08a), bark = col(0x6a4a30);
+const linen = col(0xd8d0bc), basketC = col(0x9a7a4a), wood = col(0x8a6a48), woodD = col(0x4d3b2c), grey = col(0x8e8b81), fresh = col(0xc9a27a), cod = col(0xd8c9a8), codD = col(0x9a8a6a), rope = col(0xb8a070), hay = col(0xc9a65e), hayD = col(0xa88a48), turf = col(0x56743a), gravel = col(0x8c8678), steel = col(0xaeb8c0), logEnd = col(0xe0c08a), bark = col(0x6a4a30);
 const WORK: readonly (readonly [number, number])[] = [[9, 15.5]];
 const ground = (season: SiteBuild['season'], base: ReturnType<typeof col>) => (season === 'winter' ? mixc(base, col(0xdde5e0), 0.95) : base);
 const post = (b: Builder, x: number, z: number, y0: number, y1: number, r: number, c = wood) => sweep(b, [[x, y0, z], [x, y1, z]], circleSec(r, 6), (t) => mulc(c, 0.85 + 0.25 * t), { up: [1, 0, 0], round: 0.6 });
@@ -106,6 +106,51 @@ function slip(b: Builder, { lod, season }: SiteBuild): void {
   for (const sg of [-1, 1]) post(b, 0.9 + sg * 0.0, sg * 0.55, 0, 0.4, 0.015, grey); // a prop pole each side
 }
 
+/** The end of a jetty: a mooring post, a spare rod leaning on it, a wicker creel with the catch and a coil of line; built on the deck (the site stands on the end vertex of a pier). */
+function jettyEnd(b: Builder, { lod, season }: SiteBuild): void {
+  const snow = season === 'winter';
+  post(b, 0.62, -0.2, 0, 0.3, 0.045, woodD);
+  blob(b, [0.62, 0.31, -0.2], [0.06, 0.03, 0.06], () => wood, { rows: 2, cols: 8 });
+  if (lod === 2) return;
+  pole(b, [0.55, 0.0, -0.05], [0.4, 0.55, -0.2], 0.01, woodD); // the spare rod leans on the post
+  blob(b, [-0.62, 0.07, 0.12], [0.1, 0.075, 0.1], () => basketC, { rows: 3, cols: lod ? 7 : 10 }); // creel
+  if (lod === 0) for (let k = 0; k < 3; k++) blob(b, [-0.62 + (k - 1) * 0.04, 0.15, 0.12], [0.05, 0.022, 0.016], (i) => (i < 2 ? codD : cod), { rows: 2, cols: 6, rot: 0.5 * k });
+  blob(b, [-0.2, 0.025, 0.3], [0.1, 0.02, 0.1], () => rope, { rows: 2, cols: lod ? 8 : 12 }); // coiled line
+  if (snow) blob(b, [0.62, 0.34, -0.2], [0.06, 0.02, 0.06], () => col(0xeef3f6), { rows: 2, cols: 6 });
+}
+
+/** A fishing place on the bank of a stream or the shore: a flat stone to sit on, a forked stick for the rod and a creel; the grass trodden bare. */
+function bankSpot(b: Builder, { lod, season }: SiteBuild): void {
+  patch(b, 0.62, 0.5, ground(season, mixc(turf, gravel, 0.55)), lod);
+  blob(b, [0.2, 0.06, 0.28], [0.15, 0.07, 0.12], (i) => mulc(grey, 0.9 + 0.05 * i), { rows: 3, cols: lod ? 6 : 9, rot: 0.4 });
+  if (lod === 2) return;
+  for (const sg of [-1, 1]) pole(b, [-0.35 + sg * 0.02, 0.0, -0.1], [-0.35 + sg * 0.07, 0.3, -0.16], 0.012, woodD); // the forked rest
+  pole(b, [-0.5, 0.2, 0.3], [-0.3, 0.27, -0.55], 0.008, wood); // a rod laid in the fork
+  blob(b, [-0.5, 0.07, 0.25], [0.09, 0.07, 0.09], () => basketC, { rows: 3, cols: lod ? 7 : 10 });
+  if (lod === 0) for (let k = 0; k < 2; k++) blob(b, [-0.52 + k * 0.05, 0.15, 0.25], [0.045, 0.02, 0.015], () => cod, { rows: 2, cols: 6, rot: k });
+}
+
+/** A rowing boat drawn up on the shore (a small clinker faering): both sides planked, a thwart, two oars shipped, with a hand net spread to dry on stakes beside it. */
+function faering(b: Builder, { lod, season }: SiteBuild): void {
+  const L = 1.9;
+  patch(b, L / 2 + 0.3, 0.7, ground(season, gravel), lod);
+  const half = (u: number, k: number) => (0.12 + 0.05 * k) * Math.pow(Math.max(0, 1 - u * u), 0.55);
+  const rise = (u: number, k: number) => 0.1 + 0.05 * k + 0.16 * Math.pow(Math.abs(u), 3);
+  if (lod === 2) { blob(b, [0, 0.16, -0.1], [L / 2, 0.12, 0.26], () => fresh, { rows: 3, cols: 8 }); return; }
+  const strakes = lod ? 3 : 4;
+  for (const sg of [-1, 1]) for (let k = 0; k < strakes; k++) {
+    const N = lod ? 10 : 16, path: V[] = Array.from({ length: N + 1 }, (_, i) => { const u = -0.98 + 1.96 * i / N; return [u * L / 2, rise(u, k), -0.1 + sg * half(u, k)] as V; });
+    sweep(b, path, roundRect(0.03, 0.058, 0.012), (t) => mulc(k % 2 ? fresh : mixc(fresh, wood, 0.5), 0.9 + 0.15 * rnd(Math.round(t * 12), k + sg)), { up: [0, 0, 1], round: 0.5 });
+  }
+  pole(b, [-L / 2, 0.1, -0.1], [L / 2, 0.1, -0.1], 0.028, woodD);
+  for (const sg of [-1, 1]) sweep(b, [[sg * (L / 2), 0.1, -0.1], [sg * (L / 2 + 0.05), 0.25, -0.1], [sg * (L / 2 - 0.02), 0.42, -0.1]], circleSec(0.022, 6), (t) => mulc(wood, 0.85 + 0.2 * t), { up: [0, 0, 1], round: 0.6 });
+  if (lod) return;
+  beam(b, [0.05, 0.22, -0.1 - 0.2], [0.05, 0.22, -0.1 + 0.2], 0.08, 0.025, 0.01, () => fresh, { up: [0, 1, 0] }); // thwart
+  for (const sg of [-1, 1]) pole(b, [-0.5, 0.26, -0.1 + sg * 0.1], [0.55, 0.3, -0.1 + sg * 0.26], 0.012, wood); // oars shipped
+  for (const x of [0.75, 1.15]) for (const z of [0.35, 0.75]) post(b, x, z, 0, 0.14, 0.012, woodD); // the net stakes
+  blob(b, [0.95, 0.14, 0.55], [0.26, 0.012, 0.22], () => mulc(rope, 0.85), { rows: 2, cols: 12 });
+}
+
 const act = (id: string, doing: string, mood: SiteAct['mood'], squash: number, prop: SiteAct['prop'], extra: Partial<SiteAct> = {}): SiteAct => ({ id, hours: WORK, mood, doing, squash, prop, ...extra });
 const haft = (b: Builder, to: V, w = 0.01) => beam(b, [0.078, 0.07, 0.06], to, w, w, 0.004, (t) => mulc(wood, 0.85 + 0.2 * t));
 
@@ -129,6 +174,12 @@ const fork: SiteAct['prop'] = (b) => {
 };
 const adze: SiteAct['prop'] = (b) => { haft(b, [0.1, 0.05, 0.16], 0.012); blob(b, [0.1, 0.05, 0.17], [0.02, 0.012, 0.03], () => steel, { rows: 2, cols: 6 }); };
 const mallet: SiteAct['prop'] = (b) => { haft(b, [0.1, 0.16, 0.1], 0.012); blob(b, [0.1, 0.17, 0.105], [0.026, 0.02, 0.02], () => woodD, { rows: 3, cols: 7 }); };
+
+const rod: SiteAct['prop'] = (b) => { // a long rod held out over the water with its line
+  beam(b, [0.078, 0.07, 0.04], [0.09, 0.2, 0.42], 0.012, 0.012, 0.004, (t) => mulc(wood, 0.85 + 0.2 * t));
+  beam(b, [0.09, 0.2, 0.42], [0.09, 0.02, 0.46], 0.0035, 0.0035, 0.0015, () => linen);
+};
+const net: SiteAct['prop'] = (b) => { beam(b, [-0.05, 0.07, 0.05], [0.1, 0.07, 0.09], 0.09, 0.012, 0.005, () => mulc(rope, 0.9), { up: [0, 1, 0] }); blob(b, [0.12, 0.08, 0.1], [0.03, 0.02, 0.03], () => woodD, { rows: 2, cols: 6 }); };
 
 const front = (x: number, z = 0.6) => ({ x, z, fx: 0, fz: -1 });
 const rackKind: SiteKind = {
@@ -170,4 +221,23 @@ const slipKind: SiteKind = {
   ],
 };
 
-export const sites: WorkSiteKit = { kinds: [rackKind, woodKind, meadowKind, slipKind], share: 0.4, minHomes: 3, path: 0x7a6a56 };
+const jettyKind: SiteKind = {
+  id: 'jetty-line', cells: 1, job: 'Fishes with a hand line from the jetty', build: jettyEnd,
+  rule: { near: 'pier', ground: 'any', per: 5, max: 2, gap: 3.4, reach: 2.4 },
+  spots: [{ x: -0.3, z: 0.05, fx: 0, fz: -1 }, { x: 0.25, z: 0.05, fx: 0, fz: -1 }],
+  acts: [act('ff-jetty-line', 'Fishing from the end of the jetty', () => 'cup', 0.95, rod, { hours: [[8, 16.5]] })],
+};
+const bankKind: SiteKind = {
+  id: 'bank-line', cells: 1, job: 'Fishes the stream bank with a rod', build: bankSpot,
+  rule: { near: 'water', ground: 'flat', seaward: true, per: 6, max: 2, gap: 4 },
+  spots: [{ x: 0, z: 0.1, fx: 0, fz: -1 }],
+  acts: [act('ff-bank-line', 'Fishing from the bank', () => 'cup', 0.9, rod, { hours: [[8, 17]] })],
+};
+const faeringKind: SiteKind = {
+  id: 'faering', cells: 2, job: 'Mends nets by the rowing boat', build: faering,
+  rule: { near: 'water', ground: 'flat', seaward: true, per: 8, max: 1, gap: 5 },
+  spots: [{ x: 0.95, z: 0.98, fx: 0, fz: -1 }, { x: -0.1, z: 0.6, fx: 0, fz: -1 }],
+  acts: [act('ff-mend-net', 'Mending the net beside the boat', () => 'note', 0.85, net, { hours: [[8, 16]] })],
+};
+
+export const sites: WorkSiteKit = { kinds: [rackKind, woodKind, meadowKind, slipKind, jettyKind, bankKind, faeringKind], share: 0.4, minHomes: 3, path: 0x7a6a56 };
