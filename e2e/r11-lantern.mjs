@@ -18,6 +18,20 @@ const built = await page.evaluate(() => { const { grid, occ } = window.porchligh
 check(built > 10, `generated town has buildings (${built})`);
 await page.evaluate(() => { const { peds, clock } = window.porchlight; peds.reset(7); clock.hour = 7; clock.speed = 60; });
 
+// P2=1: only the phase-2 building shots (p2-*.png), no game day
+if (process.env.P2) {
+  const p2 = async (name) => { await page.evaluate(() => window.porchlight.town.flush?.()); const path = `${OUT}p2-${name}.png`; await page.screenshot({ path }); console.log('shot', path, statSync(path).size, 'bytes'); };
+  await at(12);
+  await view([6, 4, 8], [0, 0, 0]); await wait(1500); await p2('day-street');
+  await view([0, 60, 52], [0, 0, 0]); await wait(1500); await p2('island-mid');
+  // a tall (2+ storey) house for the horse-head gable close-up
+  const tall = await page.evaluate(() => { const { grid, occ } = window.porchlight; for (let v = 0; v < grid.vertexCount; v++) if (occ.floors(v) >= 2) return { x: grid.positions[v * 2], y: grid.positions[v * 2 + 1] }; return null; });
+  console.log('tall', tall);
+  if (tall) { await view([tall.x + 1.6, 1.3, -tall.y + 1.8], [tall.x, 0.5, -tall.y]); await wait(1200); await p2('horsehead-close'); await view([tall.x - 1.2, 0.9, -tall.y + 2.2], [tall.x, 0.45, -tall.y]); await wait(1200); await p2('horsehead-close2'); }
+  await at(22); await view([6, 4, 8], [0, 0, 0]); await wait(1500); await p2('night');
+  check(errors.length === 0, `no console errors${errors.length ? ': ' + errors.slice(0, 5).join(' | ') : ''}`);
+  await f.close(); process.exit(fails.length ? 1 : 0);
+}
 const kindShot = new Set(), actShot = new Set();
 let hours = 0, last = 7, moved = 0, kinds = new Set(), acts = new Set(), prev = new Map();
 const t0 = Date.now();
