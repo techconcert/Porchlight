@@ -8,9 +8,8 @@ import { withExtras } from '../../bay/kit/extras';
 
 /** Template of a Lantern Valley building cell. */
 export function building(c: States, variant: number, o: BuildingOpts = {}): Template {
-  const seed = o.seed ?? 0;
-  const look: BuildLook = { frame: [2, 3, 2, 3][seed & 3]!, rustic: true };
-  return withExtras({ rustic: true }, () => buildingTemplate(c, variant, { ...o, look, porch: false, dormerP: 0 }));
+  const look: BuildLook = { frame: 0, rustic: true };
+  return withExtras({ rustic: true, eastern: true }, () => buildingTemplate(c, variant, { ...o, look, porch: false, dormerP: 0 }));
 }
 
 /** Ground cell of an unpaved stone-flag lane: soft verge edges, no paint, no kerbs (the Bay's ground template with `unpaved`). */

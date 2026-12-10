@@ -14,11 +14,11 @@ const rgb = (hex: number) => new Color(hex).toArray() as RGB;
 
 // Chinese district: lime plaster (the lime wash weathers grey at the foot); Japanese district: dark and mid timber, earth plaster. The engine's islet cottages use families 0 to 5 and roofs 0 to 4.
 export const wallFamilies: readonly WallFamily[] = [
-  { name: 'Lime plaster', tones: [0xefebe0, 0xe6e2d4, 0xf6f2e8], weight: 26 },
-  { name: 'Weathered lime', tones: [0xdad6c8, 0xcfcbbb, 0xe4e0d2], weight: 12 },
-  { name: 'Whitewash', tones: [0xf4f1e8, 0xeae6da, 0xfbf8f0], weight: 6, pale: true },
-  { name: 'Dark cedar', tones: [0x5a4330, 0x4e3a29, 0x674d38], weight: 14 },
-  { name: 'Weathered timber', tones: [0x7a6248, 0x6d563e, 0x877054], weight: 12 },
+  { name: 'Lime plaster', tones: [0xefebe0, 0xe6e2d4, 0xf6f2e8], weight: 40 },
+  { name: 'Weathered lime', tones: [0xdad6c8, 0xcfcbbb, 0xe4e0d2], weight: 16 },
+  { name: 'Whitewash', tones: [0xf4f1e8, 0xeae6da, 0xfbf8f0], weight: 14, pale: true },
+  { name: 'Dark cedar', tones: [0x5a4330, 0x4e3a29, 0x674d38], weight: 5 },
+  { name: 'Weathered timber', tones: [0x7a6248, 0x6d563e, 0x877054], weight: 4 },
   { name: 'Earth plaster', tones: [0xc9b48e, 0xbca680, 0xd5c29f], weight: 10 },
   { name: 'Ochre plaster', tones: [0xd2b078, 0xc5a269, 0xdcbe8a], weight: 6 },
   { name: 'Grey plaster', tones: [0xbcb8aa, 0xaeab9c, 0xc8c5b8], weight: 6, cool: true },
@@ -26,12 +26,12 @@ export const wallFamilies: readonly WallFamily[] = [
   { name: 'Lacquer red', tones: [0x8c3a2c, 0x7e3226, 0x9a4636], weight: 4 },
 ];
 export const roofColours: readonly RoofColour[] = [
-  { name: 'Black tile', rgb: 0x383d42, weight: 36 },
-  { name: 'Grey tile', rgb: 0x5c6266, weight: 24 },
-  { name: 'Blue-grey tile', rgb: 0x46535c, weight: 12 },
-  { name: 'Golden thatch', rgb: 0xb89e66, weight: 14 },
-  { name: 'Weathered thatch', rgb: 0x9a8454, weight: 8 },
-  { name: 'Cedar shingle', rgb: 0x8a6d4a, weight: 6 },
+  { name: 'Black tile', rgb: 0x383d42, weight: 48 },
+  { name: 'Grey tile', rgb: 0x5c6266, weight: 26 },
+  { name: 'Blue-grey tile', rgb: 0x46535c, weight: 11 },
+  { name: 'Golden thatch', rgb: 0xb89e66, weight: 9 },
+  { name: 'Weathered thatch', rgb: 0x9a8454, weight: 5 },
+  { name: 'Cedar shingle', rgb: 0x8a6d4a, weight: 1 },
 ];
 const colourExclusions: readonly (readonly [string, string])[] = [['Black tile', 'Dark cedar'], ['Cedar shingle', 'Weathered timber'], ['Grey tile', 'Grey plaster'], ['Blue-grey tile', 'Dark cedar']];
 
@@ -45,7 +45,7 @@ const colours = {
   ...bp,
   sky: 0xd4dcd8, water: 0x9fbfbb, hover: 0xffc078, roofs: roofColours.slice(0, 3).map((r) => r.rgb),
   timber: LV.timber, beam: 0x4a3322, plank: 0xb09870, stone: 0x9a9d92, mortar: 0x6e7068, stones,
-  iron: 0x3a3a3e, rib: 0x8a6d4a, trim: 0x5a4330, glass: 0x2a241e, door: 0x6b4a2e, garage: 0x7a6040, shutter: 0x5a4330, chimney: 0x5c6266,
+  iron: 0x3a3a3e, rib: 0x8a6d4a, trim: 0x5a4330, glass: 0xe9dcb2, door: 0x6b4a2e, garage: 0x7a6040, shutter: 0x5a4330, chimney: 0x5c6266,
   leaf: 0x5a8a54, awning: LV.red, bay: 0xa8a49a, lamp: LV.lantern, pool: LV.lantern,
   coats, pants, cars, tail: 0xffa060, road: 0x93948b, sidewalk: 0x7c9262, curb: 0x6f8458, line: 0x8e8f86,
   sun: 0xffe2bc, skyLight: 0xf4dcc6, groundLight: 0xb8a890, ui: 0x5a4330, uiBg: 0xf8f1e2,
