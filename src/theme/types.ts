@@ -124,6 +124,8 @@ export interface DecorKit {
 export interface PropKit {
   /** Scale of a small, medium and large tree. */
   treeSizes: readonly number[];
+  /** Oasis (R11): date palms and fruit trees stand only within this many vertex hops of a river, which also gets layered groves (palm over fruit trees) along it; conifer-kind trees (acacia) stand anywhere. Absent: the Bay's placement. */
+  waterTrees?: number;
   /** Coat colours of the figures, as linear RGB. */
   coats: readonly RGB[];
   tree(b: Builder, kind: TreeKind, x: number, z: number, s: number, lod: number, seed?: number): void;
