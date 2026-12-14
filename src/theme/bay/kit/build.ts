@@ -81,7 +81,7 @@ export function buildingTemplate(c: States, variant: number, o: BuildingOpts = {
       else chimney(K, x, y, hz - 0.14, hz + (chimMode === 1 ? 0.62 : 0.36), lod, k);
     }
   }
-  if (rq >= 0) roundCorner(T, rq, ROUND_R, lod ? 1e9 : o.mid ? 0.4 : 0.2, FADE_BUILDING, false);
+  if (rq >= 0 && !extras().eastern) roundCorner(T, rq, ROUND_R, lod ? 1e9 : o.mid ? 0.4 : 0.2, FADE_BUILDING, false);
   const t = T.done();
   t.marks = { dormers: cell.dormers, chimneys: cell.chimneys };
   return t;

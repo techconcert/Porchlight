@@ -29,8 +29,8 @@ export const roofColours: readonly RoofColour[] = [
   { name: 'Black tile', rgb: 0x34363a, weight: 52 },
   { name: 'Grey tile', rgb: 0x5a5c5e, weight: 28 },
   { name: 'Charcoal tile', rgb: 0x444648, weight: 12 },
-  { name: 'Golden thatch', rgb: 0xb89e66, weight: 5 },
-  { name: 'Weathered thatch', rgb: 0x9a8454, weight: 3 },
+  { name: 'Golden thatch', rgb: 0xb89e66, weight: 2 },
+  { name: 'Weathered thatch', rgb: 0x9a8454, weight: 1 },
   { name: 'Cedar shingle', rgb: 0x8a6d4a, weight: 1 },
 ];
 const colourExclusions: readonly (readonly [string, string])[] = [['Black tile', 'Dark cedar'], ['Cedar shingle', 'Weathered timber'], ['Grey tile', 'Grey plaster'], ['Charcoal tile', 'Dark cedar']];

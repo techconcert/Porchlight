@@ -27,7 +27,7 @@ const surround: SurroundKit = { ...sea.surround, shore: { sand: palette.sand, we
 const sky: SkyKit = { kind: 'dome', keys: seaSkyKeys };
 
 // stone arch bridges: the ramps onto a bridge swell into a hump (#146); the Bay leaves this at 0
-setBridgeHump(0.09);
+setBridgeHump(0.16);
 // squarer house corners: no drum-shaped towers (the Bay's 0.6 m corner arc reads as a round tower)
 setRoundR(0.3);
 

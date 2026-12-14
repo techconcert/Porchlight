@@ -19,8 +19,8 @@ check(built > 10, `generated town has buildings (${built})`);
 await page.evaluate(() => { const { peds, clock } = window.porchlight; peds.reset(7); clock.hour = 7; clock.speed = 60; });
 
 // P2=1: only the phase-2 building shots (p2-*.png), no game day
-if (process.env.P2 || process.env.P3 || process.env.P4 || process.env.P5) {
-  const PFX = process.env.P5 ? 'p5' : process.env.P4 ? 'p4' : process.env.P3 ? 'p3' : 'p2';
+if (process.env.P2 || process.env.P3 || process.env.P4 || process.env.P6 || process.env.P5) {
+  const PFX = process.env.P6 ? 'p6' : process.env.P5 ? 'p5' : process.env.P4 ? 'p4' : process.env.P3 ? 'p3' : 'p2';
   const p2 = async (name) => { await page.evaluate(() => window.porchlight.town.flush?.()); const path = `${OUT}${PFX}-${name}.png`; await page.screenshot({ path }); console.log('shot', path, statSync(path).size, 'bytes'); };
   await at(12);
   await view([6, 4, 8], [0, 0, 0]); await wait(1500); await p2('day-street');
@@ -29,15 +29,15 @@ if (process.env.P2 || process.env.P3 || process.env.P4 || process.env.P5) {
   const tall = await page.evaluate(() => { const { grid, occ } = window.porchlight; for (let v = 0; v < grid.vertexCount; v++) if (occ.floors(v) >= 2) return { x: grid.positions[v * 2], y: grid.positions[v * 2 + 1] }; return null; });
   console.log('tall', tall);
   if (tall) { await view([tall.x + 1.6, 1.3, -tall.y + 1.8], [tall.x, 0.5, -tall.y]); await wait(1200); await p2('horsehead-close'); await view([tall.x - 1.2, 0.9, -tall.y + 2.2], [tall.x, 0.45, -tall.y]); await wait(1200); await p2('horsehead-close2'); }
-  if (tall && (process.env.P3 || process.env.P4 || process.env.P5)) for (const [i, [dx, dz]] of [[2.8, 0], [-2.8, 0], [0, 2.8], [0, -2.8]].entries()) { await view([tall.x + dx, 1.7, -tall.y + dz], [tall.x, 0.9, -tall.y]); await wait(1000); await p2(`gable-close${i}`); }
-  if (process.env.P4 || process.env.P5) {
+  if (tall && (process.env.P3 || process.env.P4 || process.env.P5 || process.env.P6)) for (const [i, [dx, dz]] of [[2.8, 0], [-2.8, 0], [0, 2.8], [0, -2.8]].entries()) { await view([tall.x + dx, 1.7, -tall.y + dz], [tall.x, 0.9, -tall.y]); await wait(1000); await p2(`gable-close${i}`); }
+  if (process.env.P4 || process.env.P6 || process.env.P5) {
     // trees: plant a row of the three kinds on free meadow, in autumn
     const row = await page.evaluate(() => { const { grid, occ, planted, town } = window.porchlight; const out = []; for (let v = 0; v < grid.vertexCount && out.length < 3; v++) { if (grid.boundary[v] || grid.terrain[v] !== 0 || occ.floors(v) > 0 || occ.hasRiver(v) || occ.hasRoad?.(v)) continue; if (out.length && Math.hypot(grid.positions[v * 2] - out[0].x, grid.positions[v * 2 + 1] - out[0].y) > 12) continue; if (out.some((o) => Math.hypot(grid.positions[v * 2] - o.x, grid.positions[v * 2 + 1] - o.y) < 1.5)) continue; planted.set(v, out.length); out.push({ x: grid.positions[v * 2], y: grid.positions[v * 2 + 1] }); } town.rebuildAll(); return out; });
     console.log('planted', JSON.stringify(row)); await wait(1500);
     if (row.length) { const c = row[Math.floor(row.length / 2)]; await page.evaluate(() => { window.porchlight.sky.picks.season = 'autumn'; }); await wait(2500); await view([c.x + 2.2, 1.2, -c.y + 2.6], [c.x, 0.5, -c.y]); await wait(1500); await p2('trees-autumn'); }
     await page.evaluate(() => { window.porchlight.sky.picks.season = 'summer'; });
   }
-  if (process.env.P5) { // a bridge: a road vertex over the river
+  if (process.env.P6 || process.env.P5) { // a bridge: a road vertex over the river
     const br = await page.evaluate(() => { const { grid, occ } = window.porchlight; for (let v = 0; v < grid.vertexCount; v++) if (occ.isBridge(v)) return { x: grid.positions[v * 2], y: grid.positions[v * 2 + 1] }; return null; });
     console.log('bridge', br);
     if (br) { await view([br.x + 2.2, 1.0, -br.y + 2.6], [br.x, 0.1, -br.y]); await wait(1500); await p2('bridge'); }

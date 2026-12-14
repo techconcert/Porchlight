@@ -78,3 +78,12 @@ Done:
 - e2e: `P5=1 node e2e/r11-lantern.mjs` writes p5-*.png (adds a bridge close-up). Old p1-p4 shots deleted.
 
 Remaining: ashlar canal bank courses, wooden sliding door look, rice terraces, water wheel, civic towers. The hump is mild (ramp swell only; a bridge deck stays level).
+
+# Phase 2, round 6 (release-blocking review of p5)
+
+Done:
+- Corner rounding is skipped for eastern buildings (build.ts: `roundCorner` gated by `!extras().eastern`): the radial map was pulling hip roofs into cones; eastern interiors also lose the 1.1 roof crown (roof.ts). The p6 street still shows a big bulging roof on a bent wall: that one is the relaxed grid's own curved footprint, not the corner map. Not solved.
+- Thatch weights cut (golden 2, weathered 1, cedar 1: about 4%). Not gated to small 1-storey buildings (the roof colour is per building, no size hook).
+- Sliding wooden door (walls.ts, eastern): vertical slats in a dark-brown frame, no planks, straps or ring. Door arch frame still round.
+- Bridge hump 0.09 to 0.16 (reads as an arch in p6-bridge).
+- e2e: `P6=1 node e2e/r11-lantern.mjs` writes p6-*.png. p5 shots deleted. Bay parity: 30 shots byte-identical.

@@ -258,6 +258,17 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
     if (kind === 'door') {
       // Oak planks with dark gaps, iron straps and a ring handle, inside the frame.
       const ri = ra - FB, topIn = (x: number) => zs + Math.sqrt(Math.max(0, ri * ri - (x - am) ** 2));
+      if (E) { // eastern: a sliding wooden door, vertical slats in a dark brown frame (no planks, straps or ring)
+        const zt = z1 - FB * 0.5, ns = 7, d6 = -DEP + 0.006;
+        K.quad(Pt(a1, -DEP, z0), Pt(a2, -DEP, z0), Pt(a2, -DEP, zt), Pt(a1, -DEP, zt), SLOT.DARK, N3, [0.5, 0.5, 0.6, 0.6]);
+        for (let q = 0; q < ns; q++) { const xa = a1 + FB * 0.5 + ((a2 - a1 - FB) * q) / ns + 0.003, xb = a1 + FB * 0.5 + ((a2 - a1 - FB) * (q + 1)) / ns - 0.003, sh = [1, 0.86, 0.95][q % 3]!; K.quad(Pt(xa, d6, z0 + 0.01), Pt(xb, d6, z0 + 0.01), Pt(xb, d6, zt - 0.01), Pt(xa, d6, zt - 0.01), SLOT.DOOR, N3, [sh * 0.8, sh * 0.8, sh, sh]); }
+        if (!lod) {
+          K.beam(Pt(a1 + 0.004, d6 + 0.004, (z0 + zt) / 2), Pt(a2 - 0.004, d6 + 0.004, (z0 + zt) / 2), N3, 0.014, 0.01, SLOT.RAIL);
+          for (const x of [a1 + 0.008, a2 - 0.008]) K.beam(Pt(x, d6 + 0.004, z0 + 0.005), Pt(x, d6 + 0.004, zt - 0.005), N3, 0.014, 0.01, SLOT.RAIL);
+          K.beam(Pt(a1 + 0.004, d6 + 0.004, zt - 0.007), Pt(a2 - 0.004, d6 + 0.004, zt - 0.007), N3, 0.014, 0.01, SLOT.RAIL);
+          K.beam(Pt(a2 - 0.03, d6 + 0.006, (z0 + zt) / 2 - 0.03), Pt(a2 - 0.03, d6 + 0.006, (z0 + zt) / 2 + 0.03), N3, 0.01, 0.012, SLOT.IRON);
+        }
+      } else {
       K.quad(Pt(a1, -DEP, z0), Pt(a2, -DEP, z0), Pt(a2, -DEP, zs), Pt(a1, -DEP, zs), SLOT.DOOR, N3, [0.35, 0.35, 0.45, 0.45]);
       for (let i = 0; i < na; i++) { const [pa, za] = archPt(i), [pb, zb2] = archPt(i + 1); K.tri(Pt(am, -DEP, zs), Pt(pa, -DEP, za), Pt(pb, -DEP, zb2), SLOT.DOOR, N3, 0.45, 0.45, 0.45); }
       for (let k = 0; k < 4; k++) {
@@ -273,6 +284,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
           for (let q = 0; q < nw; q++) { const xa = a1 + ((a2 - a1) * q) / nw + 0.004, xb = a1 + ((a2 - a1) * (q + 1)) / nw - 0.004, sw = (q % 2 ? 0.9 : 1) * 1.1; K.quad(Pt(xa, 0.032, zl), Pt(xb, 0.032, zl), Pt(xb, 0.032, zt), Pt(xa, 0.032, zt), SLOT.AWNING, N3, [sw * 0.85, sw * 0.85, sw, sw]); }
         }
         if (V) K.quad(Pt(am - 0.022, -DEP + 0.0085, zs * 0.6), Pt(am + 0.022, -DEP + 0.0085, zs * 0.6), Pt(am + 0.022, -DEP + 0.0085, zs * 0.6 + 0.085), Pt(am - 0.022, -DEP + 0.0085, zs * 0.6 + 0.085), SLOT.LAMP, N3, [1, 1, 1, 1]); // firelight through a slit in the door
+      }
       }
     } else if (kind === 'garage') {
       const np = 6;
