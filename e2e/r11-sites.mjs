@@ -14,7 +14,7 @@ const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (
 /** Part 3 (#183 rowing boat, #177 Bay jobs): screenshots p3-*.png. */
 async function p3(world, f, shot) {
   const { page, wait, view } = f;
-  const ids = world === 'frostfjord' ? ['faering'] : ['pot-line', 'net-quay', 'smoke-rack', 'allotment', 'laundry', 'kelp'];
+  const ids = world === 'frostfjord' ? ['faering'] : world === 'bay' ? ['pot-line', 'net-quay', 'smokehouse', 'allotment', 'laundry', 'kelp'] : [];
   for (const id of ids) {
     let s = null;
     for (const seed of [null, 11, 12, 27, 3, 5, 8, 14]) {

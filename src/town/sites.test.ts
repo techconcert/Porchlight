@@ -107,11 +107,12 @@ describe.each([['hearthmoor', hearthmoorTheme], ['frostfjord', frostfjordTheme]]
   });
 });
 
-describe('the Bay has no work sites', () => {
-  it('places nothing and gives every job to a shop', () => {
-    const t = town();
-    expect(t.sites).toEqual([]);
-    expect([...assignJobs(t, new Map()).values()].some((r) => isSiteJob(r.work))).toBe(false);
+describe('the Bay has work sites (#177)', () => {
+  it('places real jobs of the Bay kinds on free land; budgets hold', () => {
+    const t = town(), ids = new Set(theme().sites!.kinds.map((k) => k.id));
+    expect(ids.size).toBe(6);
+    for (const s of t.sites) for (const v of s.cells) expect(t.occ.floors(v)).toBe(0);
+    for (const k of theme().sites!.kinds) for (const lod of [0, 1, 2] as const) { const b = new Builder(); k.build(b, { lod, season: 'summer', variant: 0 }); expect(b.geometry().getAttribute('position').count / 3).toBeLessThan([9000, 3500, 600][lod]!); }
   });
 });
 
