@@ -55,3 +55,14 @@ Done (all gated by `extras().eastern` or Lantern files; Bay audit 31/31 byte-ide
 - e2e: `P3=1 node e2e/r11-lantern.mjs` writes p3-*.png (day street, island mid, gable closes from 4 sides, night).
 
 Not started: #146 stone canal edges, humped arch bridges, pine/maple/bamboo trees.
+
+# Phase 2, round 4 (horse-head, theme trees, noren)
+
+Done:
+- Horse-head found: the debug counters showed the eastern firewall code ran only for gable ends WITHOUT a shoulder, and about half the gable ends are shoulders (they took the shoulder code and returned early). Now every eastern gable end that is not a valley border gets the firewall; each of the three steps is flat-topped (max of its two edge heights + 0.13) so it reads as a stair. Seen in p4-day-street and p4-gable-close-a (stepped white walls above the roofs). Round/mansard towers have no gable end, so no firewall there.
+- Trees (src/theme/lantern/trees.ts, hooked in props.ts): conifer = black pine (twisted trunk, side branches, flat cloud pads), round = maple (green lumps, the season turns them gold/red; p4-trees-autumn), every fourth round tree = bamboo clump, blossom = the Bay cherry.
+- Noren: awning slot colour is now indigo (0x2f4a7a), no red.
+- Canal banks already read as pale grey stone kerb in p4-day-street; arch bridges (stone fascia with arch) already exist in the shared kit.
+- e2e/r11-lantern.mjs: `P4=1` writes p4-*.png (adds a tree row in autumn).
+
+Remaining (#146): humped arch bridge (the deck ramp `liftAt` is engine-shared; needs a gated hump), distinct ashlar canal bank courses, rice terraces on slopes (later item), water wheel; sliding wooden door look, civic towers, gassho steepness check.
