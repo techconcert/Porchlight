@@ -66,3 +66,15 @@ Done:
 - e2e/r11-lantern.mjs: `P4=1` writes p4-*.png (adds a tree row in autumn).
 
 Remaining (#146): humped arch bridge (the deck ramp `liftAt` is engine-shared; needs a gated hump), distinct ashlar canal bank courses, rice terraces on slopes (later item), water wheel; sliding wooden door look, civic towers, gassho steepness check.
+
+# Phase 2, round 5 (art director verdict on p4-day-street)
+
+Done:
+- Roofs: eastern roofs ignore the gambrel/mansard profile, the bell dome and the sag (roof.ts, gated by `extras().eastern`): straight hips with the upturned eave corners only. Domes gone in p5-day-street.
+- Round tower look: `ROUND_R` in src/theme/bay/kit/round.ts is now a live binding with `setRoundR`; Lantern sets 0.3 (Bay 0.6, unchanged), ground and buildings share it, so houses are squarer, not drums.
+- Windows: frames and lattice are dark-brown wood (SLOT.RAIL), frame 0.006, lattice 4 x 3 with 0.0035 bars (walls.ts, eastern only).
+- Palette: warmer lime-white walls (heavier weight), plinth/bank stone dark grey (`stones`, `stone`, `mortar`).
+- #146 humped bridge: `setBridgeHump` in src/modules/layout.ts (liftAt adds a convex swell on the ramp between road and deck; 0 by default, Lantern sets 0.09, so heights.ts and the kit agree). Seen in p5-bridge.
+- e2e: `P5=1 node e2e/r11-lantern.mjs` writes p5-*.png (adds a bridge close-up). Old p1-p4 shots deleted.
+
+Remaining: ashlar canal bank courses, wooden sliding door look, rice terraces, water wheel, civic towers. The hump is mild (ramp swell only; a bridge deck stays level).

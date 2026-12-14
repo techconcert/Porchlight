@@ -37,6 +37,11 @@ if (process.env.P2 || process.env.P3 || process.env.P4 || process.env.P5) {
     if (row.length) { const c = row[Math.floor(row.length / 2)]; await page.evaluate(() => { window.porchlight.sky.picks.season = 'autumn'; }); await wait(2500); await view([c.x + 2.2, 1.2, -c.y + 2.6], [c.x, 0.5, -c.y]); await wait(1500); await p2('trees-autumn'); }
     await page.evaluate(() => { window.porchlight.sky.picks.season = 'summer'; });
   }
+  if (process.env.P5) { // a bridge: a road vertex over the river
+    const br = await page.evaluate(() => { const { grid, occ } = window.porchlight; for (let v = 0; v < grid.vertexCount; v++) if (occ.isBridge(v)) return { x: grid.positions[v * 2], y: grid.positions[v * 2 + 1] }; return null; });
+    console.log('bridge', br);
+    if (br) { await view([br.x + 2.2, 1.0, -br.y + 2.6], [br.x, 0.1, -br.y]); await wait(1500); await p2('bridge'); }
+  }
   await at(22); await view([6, 4, 8], [0, 0, 0]); await wait(1500); await p2('night');
   check(errors.length === 0, `no console errors${errors.length ? ': ' + errors.slice(0, 5).join(' | ') : ''}`);
   await f.close(); process.exit(fails.length ? 1 : 0);
