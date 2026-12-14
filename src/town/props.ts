@@ -223,7 +223,7 @@ export function placeProps(grid: Grid, occ: Occupancy, nbrs: number[][], buildin
       const road = nbrs[r]!.find((n) => occ.isLandRoad(n) && !occ.hasRiver(n));
       const other = road !== undefined ? road : rn.length >= 3 ? rn[0]! : -1;
       if (other < 0 || unit(r, 41) > 0.7) continue;
-      const dx = P[other * 2]! - P[r * 2]!, dy = P[other * 2 + 1]! - P[r * 2 + 1]!, l = Math.hypot(dx, dy) || 1, k = road !== undefined ? 0.12 : 0;
+      const fl = rn.length ? rn[0]! : other, dx = P[fl * 2]! - P[r * 2]!, dy = P[fl * 2 + 1]! - P[r * 2 + 1]!, l = Math.hypot(dx, dy) || 1, k = 0; // (stands on the vertex, in mid-channel, its width across the first arm's flow)
       out.features.push({ v: r, x: P[r * 2]! + dx * k, y: P[r * 2 + 1]! + dy * k, kind: 'gate', seed: Math.atan2(dy / l, dx / l) + Math.PI / 2, z: 0 });
     }
   }

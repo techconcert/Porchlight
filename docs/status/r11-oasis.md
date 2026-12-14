@@ -47,3 +47,9 @@ src/theme/kits.ts (`SurroundKit.dunes`), src/theme/types.ts (`Palette.contactInk
 - Stair huts larger (r .125, rim, taller doorway); deck life: mats, rug, jars, palm stack (terrace.ts mud only).
 - Not done: a guaranteed opening on every street-facing home wall (facing logic not cheap). Vitest full run too slow in the time box (tsc clean, Bay audit 30/30 byte-identical to r11m4).
 - Shots: e2e/r11-oasis-p5.mjs -> /mnt/project-files/r11/oasis/p5-*.png (p4 shots removed).
+
+## Phase 6 (release-blocking review of p5)
+- Seguia (bay/kit/ground.ts, narrow only): bends are now an L of two arm bands with a rounded earth fillet (same width as the arms, no wedge), channel ends are a seguia-width quarter disc, land corners beside the channel are plain earth (no fillet/ring water), banks 26 percent darker earth. Bay unchanged (flag off).
+- Mud footing (walls.ts, MUD only): the stone plinth and hillside foundation bands are a darker earthen quad in the wall colour.
+- Sluice gates (town/props.ts): stand on the river vertex, width across the first arm's flow.
+- Not fixed: cream bank slabs at terrain steps of the channel and the pale lower band on some walls (source not found in the time box, not the wall() or plinth quads); opening on every street-facing wall (P1-4); vitest not run. e2e r11-oasis ALL OK. Shots e2e/r11-oasis-p6.mjs -> p6-*.png (p5 and p1 shots removed).

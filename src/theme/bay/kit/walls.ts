@@ -201,7 +201,8 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
     for (const [x0, x1] of spans) {
       if (x1 - x0 < 0.004) continue;
       K.quad(Pt(x0, 0, PL), Pt(x1, 0, PL), Pt(x1, PO + 0.008, PL), Pt(x0, PO + 0.008, PL), SLOT.STONEB + owner, UP, [1, 1, 1.05, 1.05]);
-      if (lod) {
+      if (MUD) K.quad(Pt(x0, PO, 0), Pt(x1, PO, 0), Pt(x1, PO, PL), Pt(x0, PO, PL), SLOT.WALL + owner, N3, [0.66, 0.66, 0.8, 0.8]); // (mudbrick: a darker earthen footing in the wall's own colour, no pale stone band)
+      else if (lod) {
         // Light copy (tier 2, 28+ units away, where a stone is sub-pixel): the plinth as one toned quad, the mean of the stones over the mortar.
         K.quad(Pt(x0, PO, 0), Pt(x1, PO, 0), Pt(x1, PO, PL), Pt(x0, PO, PL), SLOT.STONEB + owner, N3, [0.78, 0.78, 1, 1]);
       } else stoneWall(K, { at: (s, z, o) => Pt(s, PO + o, z), n: N3, u: U3, s0: x0, s1: x1, z0: 0, z1: PL, seed: seed * 211 + arm * 53 + (x0 > 0 ? 1 : 0), row: V ? 0.13 : 0.1, len: V ? 1.35 : 1, slot: SLOT.STONEB + owner, rough: V });
@@ -214,7 +215,8 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
       if (lift > 0 && op && (kind === 'door' || kind === 'garage')) bands.push([op.a1, op.a2, kind === 'door' ? -fd : 0, lift]);
       bands.forEach(([x0, x1, z0, z1], bi) => {
         if (x1 - x0 < 0.004 || z1 - z0 < 0.004) return;
-        if (lod) K.quad(Pt(x0, PO, z0), Pt(x1, PO, z0), Pt(x1, PO, z1), Pt(x0, PO, z1), SLOT.STONEB + owner, N3, [0.78, 0.78, 1, 1]); // (the same toned stone quad as the plinth above: no grey band at distance)
+        if (MUD) K.quad(Pt(x0, PO, z0), Pt(x1, PO, z0), Pt(x1, PO, z1), Pt(x0, PO, z1), SLOT.WALL + owner, N3, [0.66, 0.66, 0.8, 0.8]);
+        else if (lod) K.quad(Pt(x0, PO, z0), Pt(x1, PO, z0), Pt(x1, PO, z1), Pt(x0, PO, z1), SLOT.STONEB + owner, N3, [0.78, 0.78, 1, 1]); // (the same toned stone quad as the plinth above: no grey band at distance)
         else stoneWall(K, { at: (s, z, o) => Pt(s, PO + o, z), n: N3, u: U3, s0: x0, s1: x1, z0, z1, seed: seed * 211 + arm * 53 + 17 + bi, row: 0.1, slot: SLOT.STONEB + owner });
       });
     }
