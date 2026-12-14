@@ -15,6 +15,16 @@ export const isSea = (s: number) => s === 5;
  * it, and the value on any edge depends only on that edge's own road corners (neighbouring cells always agree).
  */
 export function liftAt(s: States, x: number, y: number): number {
+  const base = liftBase(s, x, y);
+  if (BRIDGE_HUMP === 0) return base;
+  // A humped bridge (Lantern Valley): the ramp swells above the straight slope between the road and the deck (a convex arch), zero at both ends of the ramp (depends only on the road corners of an edge, so cells still agree).
+  const f = base / DECK_H;
+  return base + BRIDGE_HUMP * 4 * f * (1 - f) * (f > 0 && f < 1 ? 1 : 0);
+}
+let BRIDGE_HUMP = 0;
+/** A world whose bridges are arched (Lantern Valley) sets the extra height (metres) of the ramp's swell; the Bay leaves it 0. */
+export const setBridgeHump = (h: number): void => { BRIDGE_HUMP = h; };
+function liftBase(s: States, x: number, y: number): number {
   const w = [(1 - x) * (1 - y), x * (1 - y), x * y, (1 - x) * y];
   let num = 0, den = 0;
   for (let k = 0; k < 4; k++) if (isRoad(s[k]!)) { num += w[k]! * (s[k] === 4 ? DECK_H : 0); den += w[k]!; }

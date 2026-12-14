@@ -126,8 +126,8 @@ export function roofSurface(c: States, k: number, gable: number, terr = 0, rise:
   const cone = ((mods.tower >> k) & 1) === 1;
   const nA = low(k1) || valS, nB = low(k3) || valT;
   // Gambrel/mansard profile, half-hip gable ends, wide hall ridge borders, and a lean-to (a roof corner whose neighbour is a taller wall: only a lone annex gets here).
-  const bell = ((mods.bell ?? 0) >> k) & 1,
-    pf = ((mods.prof ?? 0) >> k) & 1, halfS = gA && (((mods.half ?? 0) >> k) & 1) === 1, halfT = gB && (((mods.half ?? 0) >> (4 + k)) & 1) === 1;
+  const bell = extras().eastern ? 0 : ((mods.bell ?? 0) >> k) & 1,
+    pf = extras().eastern ? 0 : ((mods.prof ?? 0) >> k) & 1, halfS = gA && (((mods.half ?? 0) >> k) & 1) === 1, halfT = gB && (((mods.half ?? 0) >> (4 + k)) & 1) === 1;
   const wS = (((mods.wide ?? 0) >> k) & 1) === 1, wT = (((mods.wide ?? 0) >> (4 + k)) & 1) === 1, lS = c[k1] === 2, lT = c[k3] === 2;
   const eaveS = nA && !gA, eaveT = nB && !gB;
   const fB = eaveS ? 0 : 1, fD = eaveT ? 0 : 1, fC = nA || nB || low(k2) ? 0 : 1;
@@ -164,8 +164,8 @@ export function roofSurface(c: States, k: number, gable: number, terr = 0, rise:
       if (eaveT && gA) z += CURL_E * sq(clamp((t - 0.6) / 0.4)) * sq(clamp((s - 0.6) / 0.4));
       if (eaveS && eaveT) z += CURL_E * sq(clamp((s - 0.6) / 0.4)) * sq(clamp((t - 0.6) / 0.4));
     }
-    if (!nA) z -= SAG * s * s * sq(1 - clamp(t));
-    if (!nB) z -= SAG * t * t * sq(1 - clamp(s));
+    if (!E && !nA) z -= SAG * s * s * sq(1 - clamp(t));
+    if (!E && !nB) z -= SAG * t * t * sq(1 - clamp(s));
     return z;
   };
   const ovx = (mods.ov ?? 0) / HALF;

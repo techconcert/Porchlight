@@ -287,14 +287,14 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
         swp([Pt(am - pr, -DEP - 0.01, z0 + 0.02), Pt(am - pr * 1.6, -DEP + 0.04, z0 + 0.04), Pt(am - pr * 1.8, -DEP + 0.1, z0 + 0.075)], 0.014, SLOT.TIMBER);
       }
     } else if (ovl) {
-      K.quad(Pt(a1, 0.006, z0), Pt(a2, 0.006, z0), Pt(a2, 0.006, z1), Pt(a1, 0.006, z1), SLOT.TIMBER, N3);
+      K.quad(Pt(a1, 0.006, z0), Pt(a2, 0.006, z0), Pt(a2, 0.006, z1), Pt(a1, 0.006, z1), E ? SLOT.RAIL : SLOT.TIMBER, N3);
       K.quad(Pt(a1 + FB, 0.012, z0 + FB), Pt(a2 - FB, 0.012, z0 + FB), Pt(a2 - FB, 0.012, z1 - FB), Pt(a1 + FB, 0.012, z1 - FB), glassSlot, N3, [0.9 * gs, 0.9 * gs, gs, gs]);
     } else K.quad(Pt(a1, -DEP, z0), Pt(a2, -DEP, z0), Pt(a2, -DEP, z1), Pt(a1, -DEP, z1), glassSlot, N3, [0.9 * gs, 0.9 * gs, gs, gs]);
 
     if (!lod) {
-      const tb = SLOT.TIMBER, o0 = -0.012;
+      const tb = E ? SLOT.RAIL : SLOT.TIMBER, o0 = -0.012; // eastern: dark-brown wood frames and lattice, not black
       // Frame lining the opening: full-height jambs, head and sill between them.
-      const oc = o0 + 0.008, fr = shopWin ? 0.03 : E ? 0.008 : 0.019, jb = shopWin ? fr * 0.8 : FB / 2;
+      const oc = o0 + 0.008, fr = shopWin ? 0.03 : E ? 0.006 : 0.019, jb = shopWin ? fr * 0.8 : FB / 2;
       swp(ln(a1 + jb, oc, z0, a1 + jb, zSide), fr, tb);
       swp(ln(a2 - jb, oc, z0, a2 - jb, zSide), fr, tb);
       if (arch) {
@@ -312,7 +312,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
       }
       if (kind === 'window' && !V) {
         // Mullions (a vertical bar per ~0.14 m, one transom).
-        const nm = E ? 3 : Math.max(1, Math.round((a2 - a1) / (shopWin ? 0.13 : 0.17)) - 1), mr = E ? 0.005 : shopWin ? 0.011 : 0.009;
+        const nm = E ? 4 : Math.max(1, Math.round((a2 - a1) / (shopWin ? 0.13 : 0.17)) - 1), mr = E ? 0.0035 : shopWin ? 0.011 : 0.009;
         if (!K.mid && (!R || E)) { // tier 1 has no mullions (and an unglazed opening has no bars)
           for (let i = 1; i <= nm; i++) { const x = a1 + ((a2 - a1) * i) / (nm + 1); swp(ln(x, -DEP + 0.002, z0 + FB, x, z1 - FB, 2), mr, tb); }
           const zm = shopWin ? z0 + (z1 - z0) * 0.64 : (z0 + z1) / 2;

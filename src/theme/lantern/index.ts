@@ -14,6 +14,8 @@ import { tools } from './tools';
 import { ambience } from './ambience';
 import { tradeKit } from './trades';
 import { building, ground } from './kit';
+import { setRoundR } from '../bay/kit/round';
+import { setBridgeHump } from '../../modules/layout';
 import { props, events } from './props';
 import { seaParts, seaSkyKeys } from './sea';
 
@@ -23,6 +25,11 @@ function floorsAt(n: number, r: number): number { return n < 0.04 ? 3 : n < 0.3 
 const sea = seaParts(bayTheme);
 const surround: SurroundKit = { ...sea.surround, shore: { sand: palette.sand, wet: palette.wet, bed: palette.bed } };
 const sky: SkyKit = { kind: 'dome', keys: seaSkyKeys };
+
+// stone arch bridges: the ramps onto a bridge swell into a hump (#146); the Bay leaves this at 0
+setBridgeHump(0.09);
+// squarer house corners: no drum-shaped towers (the Bay's 0.6 m corner arc reads as a round tower)
+setRoundR(0.3);
 
 export const lanternTheme: Theme = {
   ...bayTheme,

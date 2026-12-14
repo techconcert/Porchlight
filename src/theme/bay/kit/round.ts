@@ -12,7 +12,8 @@ import type { States } from '../../../modules/select';
  * curve of the outline (plinth, eave, coping) a concentric arc. Everything with x >= r or y >= r stays, so the straight walls and the cell borders keep
  * their place and neighbouring cells meet exactly; a fade keeps the far side of the cell fixed too (it matters at inner corners, where the rest of the cell is building).
  */
-export const ROUND_R = 0.6; // arc radius in metres
+export let ROUND_R = 0.6; // arc radius in metres (live binding: a world with squarer houses sets it once at load)
+export const setRoundR = (r: number): void => { ROUND_R = r; };
 /** The map is full strength up to F0 (metres of ring radius) beyond the arc and gone at F1: a building keeps its far side nearly still, the paving round a corner needs the kerb strip (about 0.35 m) inside it. */
 export type Fade = readonly [number, number];
 export const FADE_BUILDING: Fade = [0.15, 0.5], FADE_GROUND: Fade = [0.4, 0.9];

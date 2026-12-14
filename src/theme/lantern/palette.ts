@@ -14,9 +14,9 @@ const rgb = (hex: number) => new Color(hex).toArray() as RGB;
 
 // Chinese district: lime plaster (the lime wash weathers grey at the foot); Japanese district: dark and mid timber, earth plaster. The engine's islet cottages use families 0 to 5 and roofs 0 to 4.
 export const wallFamilies: readonly WallFamily[] = [
-  { name: 'Lime plaster', tones: [0xefebe0, 0xe6e2d4, 0xf6f2e8], weight: 40 },
-  { name: 'Weathered lime', tones: [0xdad6c8, 0xcfcbbb, 0xe4e0d2], weight: 16 },
-  { name: 'Whitewash', tones: [0xf4f1e8, 0xeae6da, 0xfbf8f0], weight: 14, pale: true },
+  { name: 'Lime plaster', tones: [0xf6f1e4, 0xefeadb, 0xfaf6ea], weight: 46 },
+  { name: 'Weathered lime', tones: [0xe6e1d2, 0xdcd7c7, 0xeee9da], weight: 12 },
+  { name: 'Whitewash', tones: [0xf8f4ea, 0xf0ecdf, 0xfdfaf2], weight: 18, pale: true },
   { name: 'Dark cedar', tones: [0x5a4330, 0x4e3a29, 0x674d38], weight: 5 },
   { name: 'Weathered timber', tones: [0x7a6248, 0x6d563e, 0x877054], weight: 4 },
   { name: 'Earth plaster', tones: [0xc9b48e, 0xbca680, 0xd5c29f], weight: 10 },
@@ -35,7 +35,7 @@ export const roofColours: readonly RoofColour[] = [
 ];
 const colourExclusions: readonly (readonly [string, string])[] = [['Black tile', 'Dark cedar'], ['Cedar shingle', 'Weathered timber'], ['Grey tile', 'Grey plaster'], ['Charcoal tile', 'Dark cedar']];
 
-const stones = [0xa6a79c, 0x7c7e76, 0x969a90, 0xb8b6a6, 0x888b82];
+const stones = [0x7a7c76, 0x62645e, 0x6f726c, 0x84847c, 0x686b65];
 // Indigo, undyed hemp, brown, madder and lacquer red accents.
 const coats = [0x2f4a6e, 0x3b5a82, 0xc9bb98, 0x8a6a48, 0x5a4636, 0xc84a2e, 0x6a7a68, 0x8a8f96];
 const pants = [0x2b3a52, 0x4a3f36, 0x6a6a5a, 0x3a4a5a];
@@ -44,7 +44,7 @@ const cars = [0x6b4a2e, 0x7a2420, 0x8a6240, 0x5a4636, 0x3b5a82, 0xc84a2e, 0x8a7a
 const colours = {
   ...bp,
   sky: 0xd4dcd8, water: 0x9fbfbb, hover: 0xffc078, roofs: roofColours.slice(0, 3).map((r) => r.rgb),
-  timber: 0x2e2a27, beam: 0x4a3322, plank: 0xb09870, stone: 0x9a9d92, mortar: 0x6e7068, stones,
+  timber: 0x2e2a27, beam: 0x4a3322, plank: 0xb09870, stone: 0x72746e, mortar: 0x4e504b, stones,
   iron: 0x3a3a3e, rib: 0x8a6d4a, trim: 0x5a4330, glass: 0xe9dcb2, door: 0x6b4a2e, garage: 0x7a6040, shutter: 0x5a4330, chimney: 0x5c6266,
   leaf: 0x5a8a54, awning: 0x2f4a7a, bay: 0xa8a49a, lamp: LV.lantern, pool: LV.lantern,
   coats, pants, cars, tail: 0xffa060, road: 0x93948b, sidewalk: 0x7c9262, curb: 0x6f8458, line: 0x8e8f86,
