@@ -392,14 +392,15 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
       const a = edge(i / n), b = edge((i + 1) / n);
       K.quad([a[0], a[1], 0], [b[0], b[1], 0], b, a, wallSlot, dirOut, [0.85, 0.85, 1, 1]);
     }
-    if (extras().eastern && !(alongS ? S.valS || S.shS : S.valT || S.shT)) {
+    if (extras().eastern && !(alongS ? S.valS : S.valT)) {
       // Horse-head (Huizhou) firewall: the white end wall rises above the roof in three flat steps, each capped with black tile; low houses keep the plain rake.
-      const nb = 3, th = 0.05, ext = alongS ? tMax : sMax, lift = 0.1;
+      const nb = 3, th = 0.05, ext = alongS ? tMax : sMax, lift = 0.13;
+      const stepTop = (i: number) => Math.max(edge(i / nb, ext)[2]!, edge((i + 1) / nb, ext)[2]!) + lift; // each step is flat-topped, a stair above the slope
       const inward = (p: V3, z: number): V3 => [p[0] - dirOut[0] * th, p[1] - dirOut[1] * th, z];
       for (let i = 0; i < nb; i++) {
-        const a = edge(i / nb, ext), b = edge((i + 1) / nb, ext), top = a[2] + lift, d: V3 = [b[0] - a[0], b[1] - a[1], 0];
+        const a = edge(i / nb, ext), b = edge((i + 1) / nb, ext), top = stepTop(i), d: V3 = [b[0] - a[0], b[1] - a[1], 0];
         K.quad(a, b, [b[0], b[1], top], [a[0], a[1], top], wallSlot, dirOut, [0.95, 0.95, 1, 1]);
-        const nxt = i < nb - 1 ? edge((i + 2) / nb, ext)[2]! + lift : b[2];
+        const nxt = i < nb - 1 ? stepTop(i + 1) : b[2];
         K.quad([b[0], b[1], nxt], [b[0], b[1], top], inward(b, top), inward(b, nxt), wallSlot, d, [0.9, 0.9, 1, 1]); // the step face (down towards the eave)
         if (o.lod) { K.quad([a[0], a[1], top], [b[0], b[1], top], inward(b, top), inward(a, top), SLOT.ROOF + k, up, [0.9, 0.9, 0.9, 0.9]); continue; }
         K.quad(inward(a, a[2]), inward(b, b[2]), inward(b, top), inward(a, top), wallSlot, [-dirOut[0], -dirOut[1], 0], [0.7, 0.7, 0.9, 0.9]);
