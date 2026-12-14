@@ -24,7 +24,7 @@ export interface PlacedLamp { x: number; y: number; z?: number }
 /** A stone path segment between two courtyard vertices (centre x, y, length, yaw), or with len 0 a round of flagstones at x, y. */
 export interface PlacedPath { x: number; y: number; len: number; yaw: number; z?: number }
 /** A pond or fountain at courtyard vertex v. */
-export interface PlacedFeature { v: number; x: number; y: number; kind: 'pond' | 'fountain' | 'shaft'; seed: number; z?: number }
+export interface PlacedFeature { v: number; x: number; y: number; kind: 'pond' | 'fountain' | 'shaft' | 'gate'; seed: number; z?: number }
 /** `courtyards`: the enclosed areas (vertex lists) dressed as gardens (issue #23); their trees and gardens are in `trees` and `gardens` too. */
 /** `decor` and `strings`: wall props and strings across streets (town/decor.ts, issue #73). `trades`: the signs and stands of the shops' trades (town/trades.ts, issue #70). */
 export interface PropSet { trees: PlacedTree[]; gardens: PlacedGarden[]; lamps: PlacedLamp[]; paths: PlacedPath[]; features: PlacedFeature[]; courtyards: number[][]; /** Squares ringed by roads (town/plaza.ts, #71): paved (render/events.ts), no gardens or grove trees. */ plazas: number[][]; decor: PlacedDecor[]; strings: PlacedString[]; trades: PlacedTrade[] }
@@ -213,6 +213,18 @@ export function placeProps(grid: Grid, occ: Occupancy, nbrs: number[][], buildin
       if (best < 0) continue;
       taken.add(best);
       out.features.push({ v: best, x: P[best * 2]!, y: P[best * 2 + 1]!, kind: 'shaft', seed: best });
+    }
+  }
+  // Oasis sluice gates: a small wooden gate where a channel meets a lane (a river vertex beside a land road) and at junctions where it splits.
+  if (theme().props.gate) {
+    for (let r = 0; r < grid.vertexCount; r++) {
+      if (!occ.hasRiver(r)) continue;
+      const rn = nbrs[r]!.filter((n) => occ.hasRiver(n));
+      const road = nbrs[r]!.find((n) => occ.isLandRoad(n) && !occ.hasRiver(n));
+      const other = road !== undefined ? road : rn.length >= 3 ? rn[0]! : -1;
+      if (other < 0 || unit(r, 41) > 0.7) continue;
+      const dx = P[other * 2]! - P[r * 2]!, dy = P[other * 2 + 1]! - P[r * 2 + 1]!, l = Math.hypot(dx, dy) || 1, k = road !== undefined ? 0.12 : 0;
+      out.features.push({ v: r, x: P[r * 2]! + dx * k, y: P[r * 2 + 1]! + dy * k, kind: 'gate', seed: Math.atan2(dy / l, dx / l) + Math.PI / 2, z: 0 });
     }
   }
   // Lamps: candidates on every road edge whose far end is a house (that wall has a sidewalk), in order of a stable hash, kept while far enough from lamps taken and from doors.

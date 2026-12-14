@@ -78,6 +78,13 @@ function basin(b: Builder, w: Builder, r: number, h: number, c = stoneC): void {
   blob(w, [0, h * 0.7, 0], [r - 0.012, 0.012, r - 0.012], () => [0.28, 0.36, 0.34], { rows: 2, cols: 12 });
 }
 const pond = (b: Builder, w: Builder): void => basin(b, w, 0.34, 0.06, mud);
+/** A sluice gate across a channel: unit width along x, flow along z; two mud pillars, a palm-wood beam, a lowered board and a lifting pole. */
+function gate(b: Builder): void {
+  for (const sx of [-0.5, 0.5]) sweep(b, [[sx, -0.14, 0], [sx, 0.14, 0], [sx, 0.3, 0]], roundRect(0.09, 0.09, 0.03, 1), (_t, m) => mulc(mud, m % 4 === 3 ? 0.85 : 1), { up: [1, 0, 0], round: 0.4 });
+  sweep(b, [[-0.56, 0.3, 0], [0.56, 0.3, 0]], circleSec(0.03, 7), () => palmD, { up: [0, 1, 0], round: 0.4 });
+  sweep(b, [[-0.42, 0.04, 0], [0.42, 0.04, 0]], roundRect(0.03, 0.2, 0.008, 1), (_t, m) => mulc(palm, m % 4 === 3 ? 0.85 : 1), { up: [0, 1, 0], round: 0.2 });
+  sweep(b, [[0, 0.1, 0], [0, 0.4, 0]], circleSec(0.018, 6), () => palm, { up: [0, 0, 1], round: 0.3 });
+}
 /** A foggara shaft: a low ring of spoil with a dark hole (a few chunks of earth round the lip). */
 function shaft(b: Builder): void {
   const n = 12, pts: V[] = [];
@@ -200,5 +207,5 @@ export const events: EventKit = { ...bayEvents, stalls: 4, stall, boxes: 1, wind
 export const props: PropKit = {
   ...bayProps,
   coats: coatsRGB, waterTrees: 3,
-  shaft, tree, lamp: lampPost, fence: frondFence, barrel: jar, crate: palmLogs, vegBed: bed, flowers: tufts, bench: mudBench, pond, fountain: well, hitch, decor,
+  shaft, gate, tree, lamp: lampPost, fence: frondFence, barrel: jar, crate: palmLogs, vegBed: bed, flowers: tufts, bench: mudBench, pond, fountain: well, hitch, decor,
 };
