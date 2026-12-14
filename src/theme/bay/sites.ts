@@ -33,8 +33,8 @@ function netQuay(b: Builder, { lod }: SiteBuild): void {
 /** A smokehouse: a small painted timber hut (cream boards, slate roof, brick chimney) with split fish hung on a rack beside it. */
 function smokehouse(b: Builder, { lod }: SiteBuild): void {
   patch(b, 1.6, 0.8, gravel, lod);
-  beam(b, [-0.75, 0.22, -0.15], [-0.75, 0.24, -0.15], 0.56, 0.5, 0.2, () => cream, { up: [0, 1, 0] }); // the hut (rounded)
-  beam(b, [-0.75, 0.52, -0.15], [-0.75, 0.52, -0.15], 0.66, 0.6, 0.05, () => slate, { up: [0, 1, 0] });
+  beam(b, [-0.75, 0.02, -0.15], [-0.75, 0.52, -0.15], 0.56, 0.46, 0.07, (t) => mulc(cream, 0.92 + 0.1 * t), { up: [0, 0, 1] }); // the hut (rounded)
+  beam(b, [-1.08, 0.58, -0.15], [-0.42, 0.58, -0.15], 0.58, 0.1, 0.04, () => slate, { up: [0, 1, 0] });
   if (lod === 2) return;
   blob(b, [-0.62, 0.72, -0.2], [0.06, 0.12, 0.06], () => peach, { rows: 3, cols: lod ? 6 : 9 }); // chimney
   if (!lod) blob(b, [-0.75, 0.14, 0.12], [0.07, 0.14, 0.02], () => seafoam, { rows: 2, cols: 8 }); // the door
@@ -49,10 +49,10 @@ function allotment(b: Builder, { lod }: SiteBuild): void {
   for (const [i, z] of [-0.3, 0.1, 0.5].entries()) {
     beam(b, [-1.0, 0.035, z], [1.0, 0.035, z], 0.26, 0.26, 0.04, () => soil, { up: [0, 1, 0] });
     if (lod === 2) continue;
-    for (let k = 0; k < (lod ? 4 : 9); k++) { const x = -0.9 + k * (lod ? 0.55 : 0.225); blob(b, [x, 0.09, z], [0.065, 0.055, 0.065], (j) => (i === 1 ? mulc(leaf, 0.9 + 0.1 * j / 3) : cabbage), { rows: 3, cols: lod ? 6 : 8 }); }
+    for (let k = 0; k < (lod ? 4 : 9); k++) { const x = -0.9 + k * (lod ? 0.55 : 0.225); blob(b, [x, 0.17, z], [0.07, 0.06, 0.07], (j) => (i === 1 ? mulc(leaf, 0.9 + 0.1 * j / 3) : cabbage), { rows: 3, cols: lod ? 6 : 8 }); }
   }
   if (lod) return;
-  for (const x of [-0.8, -0.4, 0.0]) { pole(b, [x, 0, 0.1 - 0.06], [x + 0.06, 0.4, 0.1], 0.008, woodD); pole(b, [x + 0.14, 0, 0.1 - 0.06], [x + 0.08, 0.4, 0.1], 0.008, woodD); }
+  for (const x of [-0.8, -0.4, 0.0]) { pole(b, [x, 0.1, 0.04], [x + 0.06, 0.45, 0.1], 0.008, woodD); pole(b, [x + 0.14, 0.1, 0.04], [x + 0.08, 0.45, 0.1], 0.008, woodD); }
   blob(b, [0.8, 0.07, 0.72], [0.05, 0.06, 0.05], () => sky, { rows: 3, cols: 8 });
 }
 
@@ -64,7 +64,7 @@ function laundry(b: Builder, { lod }: SiteBuild): void {
   beam(b, [-0.8, 0.6, 0], [0.8, 0.6, 0], 0.012, 0.012, 0.005, () => rope, { up: [0, 1, 0] });
   const cloth = [linen, sky, peach, cream, linen], w = [0.28, 0.2, 0.16, 0.22, 0.26];
   let x = -0.7;
-  for (let k = 0; k < (lod ? 3 : 5); k++) { beam(b, [x + w[k]! / 2, 0.6, 0], [x + w[k]! / 2 + 0.01, 0.6 - (k % 2 ? 0.2 : 0.32), 0.0], w[k]!, w[k]! * 0.95, 0.008, (t) => mulc(cloth[k]!, 0.95 + 0.06 * t), { up: [0, 0, 1] }); x += w[k]! + 0.05; }
+  for (let k = 0; k < (lod ? 3 : 5); k++) { beam(b, [x + w[k]! / 2, 0.6, 0], [x + w[k]! / 2 + 0.01, 0.6 - (k % 2 ? 0.2 : 0.32), 0.0], w[k]!, 0.012, 0.005, (t) => mulc(cloth[k]!, 0.95 + 0.06 * t), { up: [0, 0, 1] }); x += w[k]! + 0.05; }
 }
 
 /** The beach at low tide: heaps of dark kelp, a woven basket and a handcart's worth of wet weed on the sand. */
@@ -88,8 +88,8 @@ const gather: SiteAct['prop'] = (b) => { blob(b, [0.08, 0.04, 0.08], [0.05, 0.03
 const front = (x: number, z = 0.6) => ({ x, z, fx: 0, fz: -1 });
 const kinds: SiteKind[] = [
   { id: 'pot-line', cells: 1, job: 'Hauls the lobster pots', build: pots, rule: { near: 'pier', ground: 'any', per: 5, max: 2, gap: 3.4, reach: 2.4 }, spots: [{ x: -0.1, z: 0.35, fx: 0, fz: -1 }, { x: 0.35, z: 0.25, fx: 0, fz: -1 }], acts: [act('bay-haul-pot', 'Hauling a lobster pot', () => 'cup', 0.9, haulPot)] },
-  { id: 'net-quay', cells: 2, job: 'Mends nets on the quay', build: netQuay, rule: { near: 'water', ground: 'flat', seaward: true, per: 6, max: 2, gap: 5 }, spots: [front(-0.4, 0.55), front(0.45, 0.55)], acts: [act('bay-net', 'Mending a net on the quay', () => 'note', 0.85, needle)] },
-  { id: 'smokehouse', cells: 2, job: 'Smokes and dries the catch', build: smokehouse, rule: { near: 'water', ground: 'flat', per: 8, max: 1, gap: 5 }, spots: [front(0.6, 0.5), front(-0.1, 0.5)], acts: [act('bay-smoke', 'Hanging fish in the smokehouse rack', () => 'bread', 1, hangFish, { spots: [0] }), act('bay-smoke-tend', 'Tending the smokehouse', () => 'heart', 1, undefined, { spots: [1] })] },
+  { id: 'net-quay', cells: 2, job: 'Mends nets on the quay', build: netQuay, rule: { near: 'water', ground: 'flat', per: 4, max: 2, gap: 3.4 }, spots: [front(-0.4, 0.55), front(0.45, 0.55)], acts: [act('bay-net', 'Mending a net on the quay', () => 'note', 0.85, needle)] },
+  { id: 'smokehouse', cells: 2, job: 'Smokes and dries the catch', build: smokehouse, rule: { near: 'road', ground: 'flat', per: 5, max: 1, gap: 3.4 }, spots: [front(0.6, 0.5), front(-0.1, 0.5)], acts: [act('bay-smoke', 'Hanging fish in the smokehouse rack', () => 'bread', 1, hangFish, { spots: [0] }), act('bay-smoke-tend', 'Tending the smokehouse', () => 'heart', 1, undefined, { spots: [1] })] },
   { id: 'allotment', cells: 2, job: 'Tends an allotment', build: allotment, rule: { near: 'town', ground: 'flat', per: 5, max: 2, gap: 4 }, spots: [{ x: -0.5, z: 0.0, fx: 0, fz: -1 }, { x: 0.5, z: 0.4, fx: 0, fz: -1 }], acts: [act('bay-hoe', 'Hoeing the allotment', () => null, 1, hoe, { pace: 0.5 })] },
   { id: 'laundry', cells: 1, job: 'Hangs out the washing', build: laundry, rule: { near: 'town', ground: 'flat', per: 4, max: 2, gap: 3.4 }, spots: [{ x: 0, z: 0.3, fx: 0, fz: -1 }], acts: [act('bay-wash', 'Pegging out the washing', () => 'heart', 1, peg, { hours: [[8, 12]] })] },
   { id: 'kelp', cells: 1, job: 'Gathers kelp on the beach', build: kelp, rule: { near: 'water', ground: 'flat', seaward: true, per: 6, max: 2, gap: 4 }, spots: [{ x: 0.0, z: 0.3, fx: 0, fz: -1 }], acts: [act('bay-kelp', 'Gathering kelp at low tide', () => null, 0.9, gather, { hours: [[6.5, 10]] })] },

@@ -17,7 +17,7 @@ async function p3(world, f, shot) {
   const ids = world === 'frostfjord' ? ['faering'] : world === 'bay' ? ['pot-line', 'net-quay', 'smokehouse', 'allotment', 'laundry', 'kelp'] : [];
   for (const id of ids) {
     let s = null;
-    for (const seed of [null, 11, 12, 27, 3, 5, 8, 14]) {
+    for (const seed of [null, 11, 12, 27, 3, 5, 8, 14, 21, 33, 41, 55]) {
       if (seed !== null) { await page.evaluate((seed) => window.porchlight.generate(seed), seed); await wait(2000); }
       await page.evaluate(() => { const { sky, clock, peds } = window.porchlight; sky.picks.season = 'summer'; clock.speed = 0; clock.hour = 11; peds.reset(11); });
       s = await page.evaluate(async (id) => { const { theme } = await import('/src/theme/index.ts'); const ks = theme().sites.kinds.map((k) => k.id), r = window.porchlight.data.sites.find((x) => ks[x.kind] === id && (id !== 'faering' || x.wend - x.water >= 1.4)); return r && { id, x: r.x, y: r.y, z: r.z, a: r.a }; }, id);
