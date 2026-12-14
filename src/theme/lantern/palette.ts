@@ -46,7 +46,7 @@ const colours = {
   sky: 0xd4dcd8, water: 0x9fbfbb, hover: 0xffc078, roofs: roofColours.slice(0, 3).map((r) => r.rgb),
   timber: 0x2e2a27, beam: 0x4a3322, plank: 0xb09870, stone: 0x9a9d92, mortar: 0x6e7068, stones,
   iron: 0x3a3a3e, rib: 0x8a6d4a, trim: 0x5a4330, glass: 0xe9dcb2, door: 0x6b4a2e, garage: 0x7a6040, shutter: 0x5a4330, chimney: 0x5c6266,
-  leaf: 0x5a8a54, awning: LV.red, bay: 0xa8a49a, lamp: LV.lantern, pool: LV.lantern,
+  leaf: 0x5a8a54, awning: 0x2f4a7a, bay: 0xa8a49a, lamp: LV.lantern, pool: LV.lantern,
   coats, pants, cars, tail: 0xffa060, road: 0x93948b, sidewalk: 0x7c9262, curb: 0x6f8458, line: 0x8e8f86,
   sun: 0xffe2bc, skyLight: 0xf4dcc6, groundLight: 0xb8a890, ui: 0x5a4330, uiBg: 0xf8f1e2,
 };

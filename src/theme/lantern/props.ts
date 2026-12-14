@@ -5,6 +5,7 @@ import type { DecorKind, DecorKit, EventKit, PropKit } from '../types';
 import { events as bayEvents } from '../bay/events';
 import { decor as bayDecor, alongX, upright, rod, rr, shade } from '../bay/decor';
 import { bayTheme } from '../bay';
+import { tree } from './trees';
 
 const bayProps = bayTheme.props;
 const wood = col(0x6b4a2e), woodD = col(0x4a3322), bamboo = col(0x9aa860), bambooD = col(0x7a8a48), cord = col(0x6a5a3e), stone = col(0xa6a79c), stoneD = col(0x7c7e76), clay = col(0x9a5a3a), clayD = col(0x7a4a30);
@@ -199,6 +200,6 @@ export const events: EventKit = { ...bayEvents, boxes: 1, windowBox: herbBundle,
 
 export const props: PropKit = {
   ...bayProps,
-  lamp, fence, barrel: jar, crate, vegBed, flowers, bench, pond, fountain: gardenLantern, hitch, decor,
+  tree, lamp, fence, barrel: jar, crate, vegBed, flowers, bench, pond, fountain: gardenLantern, hitch, decor,
 };
 void shade;
