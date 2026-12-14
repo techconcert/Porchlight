@@ -32,3 +32,9 @@ Branch r11-sites (worktree wt-sites). Engine feature plus theme data; Hearthmoor
 - Not done in #183: boats that row out and back on the fjord with a fisher, and catches carried from the fishers to the drying racks (a crew stays at its spot; this needs a moving act or a boat actor).
 - e2e: `node e2e/r11-sites.mjs hearthmoor frostfjord --p2 --port=5183` places two fields as the player would (marks), checks they are sites and that removing a mark removes the site; shows fishing sites. Shots /mnt/project-files/r11/sites/{hearthmoor,frostfjord}-p2-*.png.
 - Bay parity: e2e/r5-audit.mjs --dry vs docs/qa/r5-audit/ws-base (r10final has no files): see the commit message.
+
+## Phase 3 (branch r11-sites-p4): Bay jobs (#177)
+- Bay opts in: src/theme/bay/sites.ts (share 0.25, minHomes 6). Kinds: pot-line (lobster pots and buoys at the end of a pier, near 'pier'), net-quay (nets drying on poles, shore), smokehouse (painted hut, slate roof, fish rack; by the road because shore land is scarce and competes with the quay), allotment (three raised beds, hoeing), laundry (line with pegged cloth, mornings), kelp (heaps of weed on the beach, early morning). Painted timber, rope, buoys; three LODs; budgets tested in src/town/sites.test.ts.
+- Audit (r5-audit --dry vs r10final): 7 of 30 shots differ by 1 to 1,400 pixels each; only site props and workers (e.g. a kelp patch on the coast); no building or palette change. Island code tests pass (Bay codes unchanged).
+- Not done: boats rowing out for inshore fishing and a boat slip (the Frostfjord rowing-boat actor is not in this branch state).
+- Port 5183 was held by another worktree's server; e2e run with --port=5191. Shots: /mnt/project-files/r11/sites/bay-p3-*.png (`node e2e/r11-sites.mjs bay --p3`).
