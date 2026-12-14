@@ -30,3 +30,11 @@ src/theme/kits.ts (`SurroundKit.dunes`), src/theme/types.ts (`Palette.contactInk
 - Stair huts: rounded prism room with a doorway, palm-wood lintel and an overhanging flat slab, wall colour.
 - Shots: e2e/r11-oasis-p3.mjs -> /mnt/project-files/r11/oasis/p3-*.png. Bay parity 30/30 byte-identical to r10final.
 - Remaining: corner towers, a hard guarantee of an opening on every street-facing home wall, wall batter, arched doors, covered lanes, all of #156 (water as earth channel, foggara, seguia, shaduf, gardens, palms near water). Wall tone may be a touch saturated in shade; tune if the director wants it lighter.
+
+## Phase 4 (#155 finish, #156 first pass)
+- Corner towers (terrace.ts, mud only, 30% of outer roof corners, near and mid tiers): tapered two-stage shaft, overhanging gallery course, ring of crenellation merlons (4 at mid), dark slit windows on four faces. Arched doors already existed; mud doors now carry a palm-wood lintel (walls.ts).
+- Water: oasis river water is muddy green (palette `sea`, `water`, sky-key water); banks stay earthen stone.
+- Palms only near water: new optional `PropKit.waterTrees` (3 hops, oasis) in town/props.ts: palm and fruit-kind trees outside it are dropped (acacias stay anywhere); free vertices 1 to 2 hops from a river get a layered grove (tall palm over two small fruit trees, 40%). Vegetable beds are the existing home gardens.
+- Shaduf (counterweighted pole, mud pillars, bucket) added to the well prop.
+- Shots: e2e/r11-oasis-p4.mjs -> /mnt/project-files/r11/oasis/p4-*.png (street, island-mid, tower, channel, dusk). Old p2/p3 shots and scripts removed. Bay parity 30/30 byte-identical to r10final.
+- Remaining: the water is still full cell width (a narrow seguia needs a ground-kit change in waterLayer); sluice gates at lane crossings; foggara shaft-mound line along the river (not started); vegetable layer under palm groves (beds only by homes); hard "palms only near water" is done for generator and clusters but a player-planted palm is also filtered; covered lanes and wall batter still open.
