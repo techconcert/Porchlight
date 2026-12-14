@@ -59,6 +59,7 @@ export function waterLayer(T: Tris, s: States, fall = 0, narrow = false): void {
     const rA = open(s[(k + 1) % 4]!), rB = open(s[(k + 3) % 4]!), rD = open(s[(k + 2) % 4]!);
     const seaA = isRiver(s[k]!) && isSea(s[(k + 1) % 4]!), seaB = isRiver(s[k]!) && isSea(s[(k + 3) % 4]!);
     /** Bank wall along a polyline of (u, t) points; `toward(i)` is the horizontal direction (cell vector) the wall faces, into the water. */
+    const EK = narrow ? 0.74 : 1; // (seguia: a tall bank face at a drop is a darker earth, not a pale wall)
     const wall = (path: [number, number][], toward: (i: number) => V3, shift: (q: [number, number], w: number) => [number, number], slot: (i: number) => number = () => SLOT.STONE, cheek = -1) => {
       // Outward horizontal unit normal of each segment (perpendicular to it, on the side `toward` faces), and at each path point the average of its two segments': one shared normal per point.
       const segN = path.slice(0, -1).map((q, i): [number, number] => {
@@ -77,7 +78,7 @@ export function waterLayer(T: Tris, s: States, fall = 0, narrow = false): void {
       for (let i = 0; i + 1 < path.length; i++) {
         const [u0, t0] = path[i]!, [u1, t1] = path[i + 1]!;
         const [a0, b0] = shift(path[i]!, LEDGE_W), [a1, b1] = shift(path[i + 1]!, LEDGE_W);
-        T.face([pt(u0, t0, 0), pt(u1, t1, 0), pt(u1, t1, LEDGE_Z), pt(u0, t0, LEDGE_Z)], slot(i), toward(i), [1.2, 1.2, 1.0, 1.0], [nrm(i, N_LIP), nrm(i + 1, N_LIP), nrm(i + 1, N_FOOT), nrm(i, N_FOOT)]); // upper wall, lit coping at the top
+        T.face([pt(u0, t0, 0), pt(u1, t1, 0), pt(u1, t1, LEDGE_Z), pt(u0, t0, LEDGE_Z)], slot(i), toward(i), [1.2 * EK, 1.2 * EK, 1.0 * EK, 1.0 * EK], [nrm(i, N_LIP), nrm(i + 1, N_LIP), nrm(i + 1, N_FOOT), nrm(i, N_FOOT)]); // upper wall, lit coping at the top
         T.face([pt(u0, t0, LEDGE_Z), pt(u1, t1, LEDGE_Z), pt(a1, b1, LEDGE_Z), pt(a0, b0, LEDGE_Z)], slot(i), UP, [1.28, 1.28, 1.28, 1.28], [nrm(i, N_LEDGE_IN), nrm(i + 1, N_LEDGE_IN), nrm(i + 1, N_LEDGE_OUT), nrm(i, N_LEDGE_OUT)]); // the ledge
         if (cheek < 0 || i < cheek) T.face([pt(a0, b0, LEDGE_Z), pt(a1, b1, LEDGE_Z), pt(a1, b1, WALL_BOT), pt(a0, b0, WALL_BOT)], slot(i), toward(i), [0.82, 0.82, 0.5, 0.5], [nrm(i, N_WET_TOP), nrm(i + 1, N_WET_TOP), nrm(i + 1, N_FOOT), nrm(i, N_FOOT)]); // wet wall into the water
       }
@@ -111,13 +112,15 @@ export function waterLayer(T: Tris, s: States, fall = 0, narrow = false): void {
     // The plunge pool: below the band the water is foam (a depth value near the bank's), clearing over PLUNGE_L.
     const pool = (x: number) => (x > 1 - FALL_BAND + 1e-6 ? FOAM_D + (0.5 - FOAM_D) * sstep(0, 1, (x - 1 + FALL_BAND) / (0.6 * FALL_BAND)) : FOAM_D + (1 - FOAM_D) * sstep(0, 1, (1 - FALL_BAND - x) / PLUNGE_L));
     /** Where the stone cheek of a fall wall starts along its stations: from the start on the downstream side (the tall wall), and on the upstream side from just above the band, so the two banks of the drop match. */
-    const cheekAt = (on: boolean, low: boolean) => { if (!on) return -1; if (low) return 0; const st = along(1, true); return st.findIndex((x) => x >= 2 / 3 - 1e-6); };
+    const cheekAt = (on: boolean, low: boolean) => { if (!on || narrow) return -1; /* (seguia: a plain earth bank all along, no stacked-stone cheek at a drop) */ if (low) return 0; const st = along(1, true); return st.findIndex((x) => x >= 2 / 3 - 1e-6); };
     const poolD = (u: number, t: number) => Math.min(uLow ? pool(u) : 1, tLow ? pool(t) : 1);
-    const waterSquare = () => {
+    const waterSquare = (uBand = uF, tBand = tF, tLo = 0, dep?: (u: number, t: number) => number) => {
       const withEnd = (b: number[], e: number) => (e < 1 - 1e-9 && e > 1e-9 ? [...b, e].sort((x, y) => x - y).filter((x, i, a) => i === 0 || x - a[i - 1]! > 1e-9) : b); // (the bank's end on the line to the centre is a vertex of the bend fan or ring beside it)
-      const ub = rB ? breaks(uF) : withEnd(breaks(uF), endB), tb = rA ? breaks(tF) : withEnd(breaks(tF), endA);
+      const ub = rB ? breaks(uBand) : withEnd(breaks(uBand), endB);
+      let tb = rA ? breaks(tBand) : withEnd(breaks(tBand), endA);
+      if (tLo > 0) tb = [tLo, ...tb.filter((x) => x > tLo + 1e-9)];
       for (let i = 0; i + 1 < ub.length; i++) for (let j = 0; j + 1 < tb.length; j++) {
-        const u0 = ub[i]!, u1 = ub[i + 1]!, t0 = tb[j]!, t1 = tb[j + 1]!, d = (u: number, t: number) => Math.min(depth(u, t), poolD(u, t));
+        const u0 = ub[i]!, u1 = ub[i + 1]!, t0 = tb[j]!, t1 = tb[j + 1]!, d = (u: number, t: number) => dep ? dep(u, t) : Math.min(depth(u, t), poolD(u, t));
         T.face([pt(u0, t0, WATER_Y), pt(u1, t0, WATER_Y), pt(u1, t1, WATER_Y), pt(u0, t1, WATER_Y)], SLOT.WATER, UP, [d(u0, t0), d(u1, t0), d(u1, t1), d(u0, t1)]);
       }
     };
@@ -154,11 +157,33 @@ export function waterLayer(T: Tris, s: States, fall = 0, narrow = false): void {
     if (isRiver(s[k]!)) {
       if (!rA && !rB) {
         const arc = arcPts(0, 0, 1, 0, Math.PI / 2);
+        if (narrow) su = sv = SEGUIA; // (a channel end: a quarter disc of the seguia's width, earth round it)
         for (let i = 0; i < ARC_N; i++) {
-          T.tri(pt(1, 1, 0), pt(arc[i]![0], arc[i]![1], 0), pt(arc[i + 1]![0], arc[i + 1]![1], 0), SLOT.MEADOW, UP);
+          if (narrow) { su = sv = 1; T.tri(pt(1, 1, 0), pt(arc[i]![0] * SEGUIA, arc[i]![1] * SEGUIA, 0), pt(arc[i + 1]![0] * SEGUIA, arc[i + 1]![1] * SEGUIA, 0), SLOT.MEADOW, UP); }
+          else T.tri(pt(1, 1, 0), pt(arc[i]![0], arc[i]![1], 0), pt(arc[i + 1]![0], arc[i + 1]![1], 0), SLOT.MEADOW, UP);
+        }
+        if (narrow) {
+          T.tri(pt(1, 1, 0), pt(1, 0, 0), pt(SEGUIA, 0, 0), SLOT.MEADOW, UP); T.tri(pt(1, 1, 0), pt(0, SEGUIA, 0), pt(0, 1, 0), SLOT.MEADOW, UP);
+          su = sv = SEGUIA;
         }
         fan([0, 0], arc, inner(breaks(uF)), inner(breaks(tF)));
         wall(arc, (i) => { const m = vec(-(arc[i]![0] + arc[i + 1]![0]) / 2, -(arc[i]![1] + arc[i + 1]![1]) / 2); return m; }, ([u, t], w) => [u * (1 - w), t * (1 - w)]);
+        su = sv = 1;
+      } else if (narrow && rA && rB && !rD) {
+        // Seguia bend: the channel is the two arms' bands (hugging the edges to the next and previous corner), the earth corner between them rounded by a fillet, so the width is the same all along.
+        const S = SEGUIA, r = 0.16, cu = S + r, ar = arcPts(cu, cu, r, 1.5 * Math.PI, Math.PI);
+        const g = (v: number) => ramp(v / S), dB = (u: number, t: number) => 1 - Math.max(ramp(u / S) * g(t), ramp(t / S) * g(u));
+        su = 1; sv = S; waterSquare(uF, false, 0, (u, t) => dB(u, t * S)); // (arm along u: logical t in 0..1 is real 0..S)
+        su = S; sv = 1; waterSquare(false, tF, S, (u, t) => dB(u * S, t));
+        su = sv = 1;
+        for (let i = 0; i < ARC_N; i++) T.tri(pt(S, S, WATER_Y), pt(ar[i]![0], ar[i]![1], WATER_Y), pt(ar[i + 1]![0], ar[i + 1]![1], WATER_Y), SLOT.WATER, UP, [0, 0, 0]);
+        const ln1 = along(1, uF).filter((x) => x > cu + 1e-9).reverse().map((x): [number, number] => [x, S]), ln2 = along(1, tF).filter((x) => x > cu + 1e-9).map((y): [number, number] => [S, y]);
+        const path: [number, number][] = [...ln1, ...ar, ...ln2];
+        const rad = (q: [number, number], w: number): [number, number] => [cu + (q[0] - cu) * (1 + w / r), cu + (q[1] - cu) * (1 + w / r)];
+        wall(path, (i) => { const a = path[i]!, b = path[i + 1]!, m: [number, number] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; return m[1] <= S + 1e-9 && m[0] >= cu ? vec(0, -1) : m[0] <= S + 1e-9 && m[1] >= cu ? vec(-1, 0) : vec(m[0] - cu, m[1] - cu); },
+          (q, w) => (q[1] <= S + 1e-9 && q[0] >= cu - 1e-9 ? [q[0], q[1] - w] : q[0] <= S + 1e-9 && q[1] >= cu - 1e-9 ? [q[0] - w, q[1]] : rad(q, w)));
+        const pts: [number, number][] = [[1, S], ...ar, [S, 1]];
+        for (let i = 0; i + 1 < pts.length; i++) T.tri(pt(1, 1, 0), pt(pts[i]![0], pts[i]![1], 0), pt(pts[i + 1]![0], pts[i + 1]![1], 0), SLOT.MEADOW, UP);
       } else {
         if (narrow) { // narrow seguia: the channel is a part of the quadrant, earth ground on either side
           if (!rA) su = SEGUIA; if (!rB) sv = SEGUIA;
@@ -172,7 +197,7 @@ export function waterLayer(T: Tris, s: States, fall = 0, narrow = false): void {
           if (b !== 1) T.face([pt(0, b, 0), pt(1, b, 0), pt(1, 1, 0), pt(0, 1, 0)], SLOT.MEADOW, UP);
         }
       }
-    } else if (rA && rB && !rD) {
+    } else if (narrow || (rA && rB && !rD)) {
       square(0, SLOT.MEADOW); // water on two sides only: the centre stays land (no pocket of water inside the cell)
     } else if (rA && rB && s[k] === 1) {
       // House corner in open water: ground and bank wrap round the walls (see SWELL).
