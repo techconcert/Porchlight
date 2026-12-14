@@ -15,6 +15,10 @@ export interface Extras {
   viking?: boolean;
   /** Medieval peasant and castle look (Hearthmoor): gable ends carry a dark vent slit, never a glazed window; keep tops are pitched slate roofs under the parapet. */
   rustic?: boolean;
+  /** Palm Oasis (R11): flat mud roofs: every terrace deck is a plain trodden-earth floor with a low rounded mud parapet in the wall colour (no coping, iron rail, bushes, barrels or benches). */
+  mud?: boolean;
+  /** Lantern Valley (R11): East Asian look: curved tile roofs with upturned eaves, wide overhang and raised ridge ends, stepped horse-head firewalls on tall gables, paper-lattice windows, noren over shop doors. */
+  eastern?: boolean;
   /** Stout chimneys; with `render` some are white-rendered instead of stone. */
   stout?: { render: boolean };
 }

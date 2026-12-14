@@ -29,7 +29,7 @@ const UP: V3 = [0, 0, 1];
 export type { Opening } from './walls';
 
 /** Options of the ground template a world may ask for (the Bay passes none). */
-export interface GroundLook { /** Packed-earth lane: soft verge edge, wheel ruts, no paint. */ unpaved?: boolean; /** Walks are plank boardwalks (visible seams) with a round log edge (Frostfjord). */ boards?: boolean }
+export interface GroundLook { /** Packed-earth lane: soft verge edge, wheel ruts, no paint. */ unpaved?: boolean; /** Walks are plank boardwalks (visible seams) with a round log edge (Frostfjord). */ boards?: boolean; /** An unpaved lane laid with stone flags: rows of slightly different slabs with dark joints instead of earth blotches and ruts (Lantern Valley). */ flags?: boolean; /** Palm Oasis: rivers are a narrow channel with earth either side. */ narrow?: boolean }
 
 
 /** Building cell: walls where a full corner meets a lesser one, roofs over roof-level corners. */
@@ -41,7 +41,8 @@ export function buildingTemplate(c: States, variant: number, o: BuildingOpts = {
   const shop = (k: number) => ((work >> k) & 1) === 1;
   const base = (i: number): Opening => (doorArm === i || (doorMask >> i) & 1 ? 'door' : garageArm === i ? 'garage' : (blind >> i) & 1 ? 'blind' : 'window');
   // Viking boathouse: a ground-floor wall that faces a river (the corner across it is river) opens in a wide boat door
-  const kind = (i: number): Opening => (extras().viking && o.ground && base(i) === 'window' && (((o.wet ?? 0) >> (c[i] === 2 ? (i + 1) % 4 : i)) & 1) === 1 ? 'garage' : base(i));
+  const mudBlind = (i: number) => !!extras().mud && !(ground && work) && base(i) === 'window' && rnd(seed * 31 + i * 7, 91) < 0.1;
+  const kind = (i: number): Opening => (mudBlind(i) ? 'blind' : extras().viking && o.ground && base(i) === 'window' && (((o.wet ?? 0) >> (c[i] === 2 ? (i + 1) % 4 : i)) & 1) === 1 ? 'garage' : base(i));
   // ...and so does one wall of a house on stilts over the sea (one per cell, never the door wall)
   const kind2 = (i: number): Opening => (extras().viking && o.over && base(i) === 'window' && i === ((seed + 1) & 3) ? 'garage' : kind(i));
   const isWall = (i: number) => { const a = c[i]!, b = c[(i + 1) % 4]!; return (a === 2 && b < 2) || (b === 2 && a < 2); };
@@ -80,7 +81,7 @@ export function buildingTemplate(c: States, variant: number, o: BuildingOpts = {
       else chimney(K, x, y, hz - 0.14, hz + (chimMode === 1 ? 0.62 : 0.36), lod, k);
     }
   }
-  if (rq >= 0) roundCorner(T, rq, ROUND_R, lod ? 1e9 : o.mid ? 0.4 : 0.2, FADE_BUILDING, false);
+  if (rq >= 0 && !extras().eastern) roundCorner(T, rq, ROUND_R, lod ? 1e9 : o.mid ? 0.4 : 0.2, FADE_BUILDING, false);
   const t = T.done();
   t.marks = { dormers: cell.dormers, chimneys: cell.chimneys };
   return t;
@@ -186,7 +187,7 @@ export function groundTemplate(states: States, lines = 0, apron = 0, pier?: Pier
   // corner is laid square here and the map turns it into the concentric arc, the sidewalk fills the pocket the rounded wall leaves.
   const free = ([0, 1, 2, 3] as const).filter((k) => !isRoad(s[k]!) && s[k]! < 2);
   const rounded = free.length === 1 && [0, 1, 2, 3].every((k) => k === free[0] || isRoad(s[k]!) || (s[free[0]!] === 1 && isRiver(s[k]!))); // (a house corner in water: the bank wraps its walls)
-  waterLayer(T, s, fall);
+  waterLayer(T, s, fall, !!look?.narrow);
   for (let k = 0; k < 4; k++) {
     if (!isRoad(s[k]!)) continue;
     const bridge = s[k] === 4, cause = s[k] === 8;
@@ -208,7 +209,15 @@ export function groundTemplate(states: States, lines = 0, apron = 0, pier?: Pier
       }
     }
     // Earthy noise on an unpaved lane: a few soft blotches (darker or paler earth fading to the lane colour at their rim) near the road vertex.
-    if (unpaved && !bridge && !cause) {
+    if (look?.flags && unpaved && !bridge && !cause) {
+      // Stone flags: a 3 x 3 field of slabs near the road vertex, each a little different in tone and size, with the mortar tone of the lane showing between them.
+      const G = 3, W = 0.15, g = 0.016;
+      for (let a = 0; a < G; a++) for (let c = 0; c < G; c++) {
+        const u0 = 0.035 + a * W + (rnd(k * 7 + a, c * 3 + 1) - 0.5) * 0.012, t0 = 0.035 + c * W + (rnd(k * 5 + c, a * 3 + 2) - 0.5) * 0.012, u1 = u0 + W - g, t1 = t0 + W - g;
+        const tn = 0.9 + 0.2 * rnd(k * 13 + a * 3 + c, s[0]! + s[2]! * 3), z = ROAD_Z + 0.003;
+        T.face([pt(u0, t0, z), pt(u1, t0, z), pt(u1, t1, z), pt(u0, t1, z)], SLOT.ROAD, UP, [tn, tn, tn * 0.97, tn * 0.97]);
+      }
+    } else if (unpaved && !bridge && !cause) {
       const tone = [0.88, 1.07, 0.92, 1.05];
       for (let j = 0; j < 3; j++) {
         const cu = 0.1 + 0.3 * rnd(k * 31 + s.join('').length + (s[0]! * 7 + s[1]! * 13 + s[2]! * 17 + s[3]! * 19), j * 3), ct = 0.1 + 0.3 * rnd(k + 5, j * 3 + 1 + s[0]! * 3), r = 0.1 + 0.07 * rnd(k, j * 3 + 2 + s[1]! * 5), n = 7, c0 = tone[(j + k) % 4]!;
@@ -423,6 +432,7 @@ export function groundTemplate(states: States, lines = 0, apron = 0, pier?: Pier
     const nx = (C[0] - M[0]) / 0.5, ny = (C[1] - M[1]) / 0.5, hw = 0.02;
     const hv = (n: number) => (n === 4 ? DECK_H : 0), h0 = hv(s[i]!), h1 = hv(s[(i + 1) % 4]!);
     const at = (t: number, o: number): V3 => [A[0] + (B[0] - A[0]) * t + nx * o, A[1] + (B[1] - A[1]) * t + ny * o, ROAD_Z + 0.004 + h0 + (h1 - h0) * t];
+    if (unpaved && look?.flags) continue; // (stone flags have no ruts)
     if (unpaved) {
       // Cart ruts: two soft depressions a wheel gauge from the middle of the lane (this cell draws its side, the neighbour the other): earth darkened towards the track's middle and fading to the lane at its sides (no hard outline), running on to both cell borders so they join, with a gentle wobble that is zero at the borders.
       const T0 = [0, 0.2, 0.4, 0.6, 0.8, 1], gauge = 0.1, wob = (t: number) => 0.014 * Math.sin(t * 6.3) * Math.sin(Math.PI * t) * (rnd(i, 17) - 0.5) * 2;

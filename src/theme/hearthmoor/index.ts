@@ -16,6 +16,7 @@ import { building, ground } from './kit';
 import { props, events } from './props';
 import { tree } from './trees';
 import { village } from './village';
+import { sites } from './sites';
 import { seaParts, seaSkyKeys } from './sea';
 
 /** Generated storeys: thatched cottages (one storey), a lone two-storey tower house now and then, and a few regions (about one in nine of a 4-unit grid) of stacked stone: castle keeps and halls. */
@@ -37,6 +38,7 @@ export const hearthmoorTheme: Theme = {
   palette, sky, surround, sound, mobility, residents, text, tools, keeps, ambience,
   trades: tradeKit,
   village,
+  sites,
   kit: { ...bayTheme.kit, building, ground },
   events,
   build: {

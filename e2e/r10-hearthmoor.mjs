@@ -7,7 +7,7 @@ import { launch } from './fixtures.mjs';
 if (process.env.BUILDINGS) { await import('./r10-hm-buildings.mjs'); process.exit(0); }
 const OUT = '/mnt/project-files/r10/hearthmoor/';
 mkdirSync(OUT, { recursive: true });
-const f = await launch({ port: 5181, dsf: 1, frozen: true, query: '?world=hearthmoor&worlds=all' });
+const f = await launch({ port: Number(process.env.PORT ?? 5181), dsf: 1, frozen: true, query: '?world=hearthmoor&worlds=all' });
 const { page, errors, wait, view, at } = f;
 const fails = [];
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) fails.push(msg); };

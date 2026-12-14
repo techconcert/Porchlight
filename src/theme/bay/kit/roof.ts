@@ -21,6 +21,8 @@ const RM = rules.roofRise * FLOOR_HEIGHT; // roof rise in metres
 const SHOULDER_H = 0.06; // shoulder step above the roof edge (0.25 P)
 const HALF = QUAD * 0.5; // metres per unit of s or t
 const OV = 0.055 / HALF; // eave overhang in s/t units
+const OV_E = 0.115 / HALF; // eastern eaves reach much further out
+const FLARE_E = 0.05, CURL_E = 0.07; // eastern: the eave sweeps up, and the eave corners curl higher still
 /** Depth of the cone skirt below the eave: small, because the wall top is level with the eave and anything deeper shows the plaster and timber above the roof at the shaft corners. */
 const SKIRT = 0.012;
 const FLARE = 0.015, SAG = 0.012; // metres (gentle: the references flare a little, never a pagoda)
@@ -124,18 +126,19 @@ export function roofSurface(c: States, k: number, gable: number, terr = 0, rise:
   const cone = ((mods.tower >> k) & 1) === 1;
   const nA = low(k1) || valS, nB = low(k3) || valT;
   // Gambrel/mansard profile, half-hip gable ends, wide hall ridge borders, and a lean-to (a roof corner whose neighbour is a taller wall: only a lone annex gets here).
-  const bell = ((mods.bell ?? 0) >> k) & 1,
-    pf = ((mods.prof ?? 0) >> k) & 1, halfS = gA && (((mods.half ?? 0) >> k) & 1) === 1, halfT = gB && (((mods.half ?? 0) >> (4 + k)) & 1) === 1;
+  const bell = extras().eastern ? 0 : ((mods.bell ?? 0) >> k) & 1,
+    pf = extras().eastern ? 0 : ((mods.prof ?? 0) >> k) & 1, halfS = gA && (((mods.half ?? 0) >> k) & 1) === 1, halfT = gB && (((mods.half ?? 0) >> (4 + k)) & 1) === 1;
   const wS = (((mods.wide ?? 0) >> k) & 1) === 1, wT = (((mods.wide ?? 0) >> (4 + k)) & 1) === 1, lS = c[k1] === 2, lT = c[k3] === 2;
   const eaveS = nA && !gA, eaveT = nB && !gB;
   const fB = eaveS ? 0 : 1, fD = eaveT ? 0 : 1, fC = nA || nB || low(k2) ? 0 : 1;
   // Border ridge heights are symmetric functions of the two vertices that share the border (mean rise), so cells always meet.
   // Interior of a block (no eave, no gable around the cell centre): crown the centre so a roof is never a flat plateau.
-  const crown = fC === 1 && fB === 1 && fD === 1 && !wS && !wT ? 1.1 : 1;
+  const crown = fC === 1 && fB === 1 && fD === 1 && !wS && !wT && !extras().eastern ? 1.1 : 1;
   const ra = rise[k]!;
   // A wide hall (or lean-to) vertex stands at half the ridge height: the ridge at the partner border is the sum of the two halves, and so is the cell centre next to it.
   const rs = wS ? ra + rise[k1]! : lS ? 2 * ra : gA ? ra : (ra + rise[k1]!) / 2, rt = wT ? ra + rise[k3]! : lT ? 2 * ra : gB ? ra : (ra + rise[k3]!) / 2;
   const rc = wS ? ra + rise[k1]! : wT ? ra + rise[k3]! : crown * (ra + rise[k1]! + rise[k2]! + rise[k3]!) / 4;
+  const E = !!extras().eastern, OVx = E ? OV_E : OV, FL = E ? FLARE_E : FLARE;
   const vkLean = !!extras().viking && lS !== lT;
   const leanEnd = (x: number) => { const u = clamp((x - 0.35) / 0.65); return 1 - u * u * (3 - 2 * u); };
   const h = (s: number, t: number) => {
@@ -154,14 +157,19 @@ export function roofSurface(c: States, k: number, gable: number, terr = 0, rise:
     if (halfS && eaveT) z = smin(z, RM * ra * (HIP_CUT + (1 - HIP_CUT) * ((1 - s) / HIP_LEN)), 0.02);
     if (halfT && eaveS) z = smin(z, RM * ra * (HIP_CUT + (1 - HIP_CUT) * ((1 - t) / HIP_LEN)), 0.02);
     // Flare fades out towards a border shared with another roof corner, which does not know about this eave.
-    if (eaveS) z += FLARE * sq(clamp((s - 0.5) / 0.5)) * (nB ? 1 : 1 - t * t);
-    if (eaveT) z += FLARE * sq(clamp((t - 0.5) / 0.5)) * (nA ? 1 : 1 - s * s);
-    if (!nA) z -= SAG * s * s * sq(1 - clamp(t));
-    if (!nB) z -= SAG * t * t * sq(1 - clamp(s));
+    if (eaveS) z += FL * sq(clamp((s - 0.5) / 0.5)) * (nB ? 1 : 1 - t * t);
+    if (eaveT) z += FL * sq(clamp((t - 0.5) / 0.5)) * (nA ? 1 : 1 - s * s);
+    if (E) { // upturned eave corners: where an eave meets a gable end (or a hip corner) the edge curls up
+      if (eaveS && gB) z += CURL_E * sq(clamp((s - 0.6) / 0.4)) * sq(clamp((t - 0.6) / 0.4));
+      if (eaveT && gA) z += CURL_E * sq(clamp((t - 0.6) / 0.4)) * sq(clamp((s - 0.6) / 0.4));
+      if (eaveS && eaveT) z += CURL_E * sq(clamp((s - 0.6) / 0.4)) * sq(clamp((t - 0.6) / 0.4));
+    }
+    if (!E && !nA) z -= SAG * s * s * sq(1 - clamp(t));
+    if (!E && !nB) z -= SAG * t * t * sq(1 - clamp(s));
     return z;
   };
   const ovx = (mods.ov ?? 0) / HALF;
-  return { eaveS, eaveT, gA, gB, nA, nB, sMax: nA && !valS && !shS ? 1 + OV + ovx : 1, tMax: nB && !valT && !shT ? 1 + OV + ovx : 1, valS, valT, shS, shT, terrace: false, upS: wS || lS, upT: wT || lT, lean: lS || lT, xy, h, p3: (s, t) => [...xy(s, t), h(s, t)] };
+  return { eaveS, eaveT, gA, gB, nA, nB, sMax: nA && !valS && !shS ? 1 + OVx + ovx : 1, tMax: nB && !valT && !shT ? 1 + OVx + ovx : 1, valS, valT, shS, shT, terrace: false, upS: wS || lS, upT: wT || lT, lean: lS || lT, xy, h, p3: (s, t) => [...xy(s, t), h(s, t)] };
 }
 
 type Surf3 = (along: number, across: number) => V3;
@@ -384,6 +392,24 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
       const a = edge(i / n), b = edge((i + 1) / n);
       K.quad([a[0], a[1], 0], [b[0], b[1], 0], b, a, wallSlot, dirOut, [0.85, 0.85, 1, 1]);
     }
+    if (extras().eastern && !(alongS ? S.valS : S.valT)) {
+      // Horse-head (Huizhou) firewall: the white end wall rises above the roof in three flat steps, each capped with black tile; low houses keep the plain rake.
+      const nb = 3, th = 0.05, ext = alongS ? tMax : sMax, lift = 0.13;
+      const stepTop = (i: number) => Math.max(edge(i / nb, ext)[2]!, edge((i + 1) / nb, ext)[2]!) + lift; // each step is flat-topped, a stair above the slope
+      const inward = (p: V3, z: number): V3 => [p[0] - dirOut[0] * th, p[1] - dirOut[1] * th, z];
+      for (let i = 0; i < nb; i++) {
+        const a = edge(i / nb, ext), b = edge((i + 1) / nb, ext), top = stepTop(i), d: V3 = [b[0] - a[0], b[1] - a[1], 0];
+        K.quad(a, b, [b[0], b[1], top], [a[0], a[1], top], wallSlot, dirOut, [0.95, 0.95, 1, 1]);
+        const nxt = i < nb - 1 ? stepTop(i + 1) : b[2];
+        K.quad([b[0], b[1], nxt], [b[0], b[1], top], inward(b, top), inward(b, nxt), wallSlot, d, [0.9, 0.9, 1, 1]); // the step face (down towards the eave)
+        if (o.lod) { K.quad([a[0], a[1], top], [b[0], b[1], top], inward(b, top), inward(a, top), SLOT.ROOF + k, up, [0.9, 0.9, 0.9, 0.9]); continue; }
+        K.quad(inward(a, a[2]), inward(b, b[2]), inward(b, top), inward(a, top), wallSlot, [-dirOut[0], -dirOut[1], 0], [0.7, 0.7, 0.9, 0.9]);
+        const ca: V3 = [a[0] - dirOut[0] * th / 2, a[1] - dirOut[1] * th / 2, top], cb: V3 = [b[0] - dirOut[0] * th / 2, b[1] - dirOut[1] * th / 2, top];
+        K.beam(ca, cb, up, th + 0.03, 0.018, SLOT.ROOF + k, 0.85, 0.014); // black tile cap, a little proud of the wall each side
+      }
+      return;
+    }
+    if (extras().eastern && !(alongS ? S.shS : S.shT)) return; // plain whitewashed gable end: no king post, bargeboard or gable window
     // Shoulder: the end wall steps up above the roof edge (two steps, higher towards the ridge) under a rounded cap in the roof colour.
     if (alongS ? S.shS : S.shT) {
       const nb = 6, th = 0.045, hgt = (i: number) => (i < 2 ? SHOULDER_H * 1.8 : SHOULDER_H);
@@ -402,7 +428,7 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
       }
     }
     if (o.lod) return;
-    if (alongS ? S.shS : S.shT) { gableFrame(edge, dirOut, 0, true); return; }
+    if (alongS ? S.shS : S.shT) { if (!extras().eastern) gableFrame(edge, dirOut, 0, true); return; }
     {
       // A rolled rim in the roof colour finishes the rake (below); under it a timber bargeboard follows the roof edge and curls out at the eave end.
       const ext = alongS ? tMax : sMax, nb = 8, off = 0.026, pts: V3[] = [];
@@ -468,8 +494,11 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
       const sgn = slopeUp ? -1 : 1; // a wide hall ridge is at the far border: this quadrant's half falls back towards the vertex
       const acrossDir: V3 = alongT ? [sgn * Math.sign(mid((k + 3) % 4)[0] - P[k]![0]), sgn * Math.sign(mid((k + 3) % 4)[1] - P[k]![1]), 0] : [sgn * Math.sign(mid(k)[0] - P[k]![0]), sgn * Math.sign(mid(k)[1] - P[k]![1]), 0];
       // A rounded roll along the ridge (this quadrant's half, from the crest down to its own side; the neighbour adds the other half).
-      const N = 10, line = Array.from({ length: N + 1 }, (_, i) => on(i / N, 0)), tone = sty === 1 ? 1.1 : 1.0;
-      roll(K, line, acrossDir, thatch ? THATCH_CAP : sty === 2 ? 0.062 : 0.046, Math.PI / 2, -0.15, capSlot, (i, phi) => tone * (0.86 + 0.3 * rnd(idBase, i >> 1)) * (0.8 + 0.4 * Math.max(0, Math.sin(phi))), thatch);
+      const N = 10, tone = sty === 1 ? 1.1 : 1.0;
+      // Eastern: the ridge is a fat rolled tile cap whose gable end rises in a little horn.
+      const endGable = alongT ? S.gA : S.gB, horn = (u: number) => (extras().eastern && !thatch && endGable ? 0.05 * sq(clamp((u - 0.72) / 0.28)) : 0);
+      const line = Array.from({ length: N + 1 }, (_, i) => { const q = on(i / N, 0); return horn(i / N) ? ([q[0], q[1], q[2] + horn(i / N)] as V3) : q; });
+      roll(K, line, acrossDir, thatch ? THATCH_CAP : extras().eastern ? 0.066 : sty === 2 ? 0.062 : 0.046, Math.PI / 2, -0.15, capSlot, (i, phi) => tone * (0.86 + 0.3 * rnd(idBase, i >> 1)) * (0.8 + 0.4 * Math.max(0, Math.sin(phi))), thatch);
     }
   }
 

@@ -1,4 +1,4 @@
-// Frostfjord tool map (R10 #159): House, Shop, Lane, Boathouse, Stream, Fir. The Bay's line icons, with new ones for the boathouse and the fir.
+// Frostfjord tool map (R10 #159): House, Shop, Lane, Jetty, Stream, Fir. The Bay's line icons, with new ones for the jetty and the fir.
 import type { ToolsKit } from '../kits';
 import type { Tool } from '../types';
 import { bayTheme } from '../bay';
@@ -8,7 +8,7 @@ const bay = bayTheme.tools.tools;
 
 const own: Partial<Record<Tool, { label: string; icon: string; places: string }>> = {
   road: { label: 'Lane', icon: bay.road.icon, places: 'A snow-packed lane for sleds' },
-  pier: { label: 'Boathouse', icon: svg('<path d="M3 20h18"/><path d="M5 20v-6M19 20v-6"/><path d="M4 14l8-8 8 8z"/><path d="M10 20v-4h4v4"/>'), places: 'A boathouse on stilts over the shallows' },
+  pier: { label: 'Jetty', icon: svg('<path d="M2 12h20"/><path d="M6 12v8M12 12v8M18 12v8"/><path d="M2 20h20" opacity=".4"/>'), places: 'A timber jetty out over the shallows' },
   river: { label: 'Stream', icon: bay.river.icon, places: 'A stream' },
   tree: { label: 'Fir', icon: svg('<path d="M12 3l-4.5 6h2.5L6 14.5h3.5L5 20h14l-4.5-5.5H18L14 9h2.5z"/><path d="M12 20v2"/>'), places: 'A fir tree' },
 };

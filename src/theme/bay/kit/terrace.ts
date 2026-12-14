@@ -3,6 +3,7 @@ import { Frame, Kit, mid, P, rnd, SLOT, type V3 } from '../../../modules/kit';
 import type { RoofSurf } from './roof';
 import type { NV } from '../../../modules/kit';
 import type { States } from '../../../modules/select';
+import { extras } from './extras';
 
 const { copeH: TERRACE_COPE_H, copeOver: TERRACE_COPE_OVER, railH: TERRACE_RAIL_H, propChance: TERRACE_PROP_CHANCE } = rules.terrace;
 
@@ -39,7 +40,12 @@ export function terraceCorner(K: Kit, S: RoofSurf, c: States, k: number, terr: n
   const roofS = c[k1] === 1 && !isTerr(k1), roofT = c[k3] === 1 && !isTerr(k3);
   const ao = (s: number, t: number) => ((wallS && s >= 1) || (wallT && t >= 1) ? 0.7 : (roofS && s >= 1) || (roofT && t >= 1) ? 0.78 : 1);
   // The far copy keeps the pattern too, in 2 x 2 flags (a tall stack is mostly far-copy columns, and a plain slab there read as a bare roof).
-  {
+  const mud = !!extras().mud;
+  if (mud) {
+    // A trodden-earth roof floor: one plain slab (no flags), a touch darker against a tall wall.
+    const z = lod ? -0.012 : -0.006, es = wallS ? WALL_FOOT : 0, et = wallT ? WALL_FOOT : 0;
+    K.quad([...S.xy(0, 0), z], [...S.xy(1 + es, 0), z], [...S.xy(1 + es, 1 + et), z], [...S.xy(0, 1 + et), z], slot, up, [0.95 * ao(0, 0), 0.95 * ao(1, 0), 0.95 * ao(1, 1), 0.95 * ao(0, 1)]); // (the roof colour of the corner, an earth tone in Palm Oasis; not STEP, which a strongly twisted far quad drops)
+  } else {
     const z = lod ? -0.012 : -0.006, F = lod ? 2 : FLAGS;
     // The mortar bed runs a little under a tall wall (WALL_FOOT, in s / t units): the wall base and the deck edge are cut into arcs separately by the corner rounding, and where the chords differ a hairline let the meadow show through.
     const es = wallS ? WALL_FOOT : 0, et = wallT ? WALL_FOOT : 0;
@@ -71,6 +77,16 @@ export function terraceCorner(K: Kit, S: RoofSurf, c: States, k: number, terr: n
     const o = alongS ? dirS : dirT, end = 1 + ext, n = K.mid ? 1 : 2;
     const prof = K.mid ? MID_PROFILE.map((i) => PROFILE[i]!) : PROFILE; // tier 1: a four-segment cap
     const at = (u: number, off: number, z: number): V3 => { const p = line(alongS, u); return [p[0] + o[0] * off, p[1] + o[1] * off, z]; };
+    if (mud) {
+      // A low rounded mud parapet in the wall colour along the open border (no coping, no rail).
+      const a = at(0, 0, 0), b = at(end, 0, 0);
+      K.beam(a, b, up, 0.1, 0.06, SLOT.WALL + k, 1.0, 0.025);
+      if (!lod && !K.mid && rnd(id, 60 + (alongS ? 1 : 0)) < 0.3) { // a water spout: a short wooden chute through the parapet
+        const sa = at(0.5, -0.03, 0.045), sb = at(0.5, 0.1, 0.03);
+        K.beam(sa, sb, up, 0.034, 0.018, SLOT.TIMBER, 0.9, 0.006);
+      }
+      return;
+    }
     if (crenel) {
       // Parapet wall (a low rounded strip along the border) with merlons standing on it, three to a border (the neighbouring cell's half keeps the spacing).
       const stone = SLOT.STONEB + k, off = 0.0, a = at(0, off, 0), b = at(end, off, 0);
@@ -123,7 +139,7 @@ export function terraceCorner(K: Kit, S: RoofSurf, c: States, k: number, terr: n
   if (openS) band(true, openT ? TERRACE_COPE_OVER / 0.85 : 0); else if (pitched(k1)) inset(true);
   if (openT) band(false, 0); else if (pitched(k3)) inset(false);
   // Rim corner post at the centre: once per turn, and at the end of a rail against a wall or a roof (not doubled where the rail runs straight on into the next quadrant).
-  if (!lod) {
+  if (!lod && !mud) {
     if (openS && openT) post([1, 1]);
     else if (openS || openT) {
       const other = openS ? k3 : k1;
@@ -134,6 +150,35 @@ export function terraceCorner(K: Kit, S: RoofSurf, c: States, k: number, terr: n
 
   // A keep top has no props: a slate roof (a flared pyramid on every vertex) stands inside the parapet, with a flagged wall-walk round it.
   if (crenel) { keepRoof(K, S, slot, lod, !!K.mid); return; }
+  if (mud) {
+    // Rooftop life, all cheap: the stepped parapet horn at an outer corner, a stair hut or upper room, a drying mat.
+    if (lod) return;
+    const slotW = SLOT.WALL + k;
+    if (openS && openT && rnd(id, 64) < 0.3) { // a corner tower: tapered shaft, crenellated top with a rim of merlons, slit windows
+      const h = S.p3(1, 1), x = h[0], y = h[1];
+      K.prism(x, y, 0.22, 0, 0.4, slotW, 0.08, 0.96); K.prism(x, y, 0.18, 0.4, 0.82, slotW, 0.07, 1);
+      K.prism(x, y, 0.205, 0.8, 0.88, slotW, 0.06, 1.02); // the overhanging gallery course
+      for (const [mx, my] of (K.mid ? [[1, 0], [-1, 0], [0, 1], [0, -1]] : [[1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]]) as [number, number][]) K.prism(x + mx * 0.165, y + my * 0.165, 0.045, 0.88, 1.0, slotW, 0.02, 1.04);
+      for (const [fx, fy, hh] of [[1, 0, 0.48], [0, 1, 0.62], [-1, 0, 0.62], [0, -1, 0.48]] as const) { const F = new Frame([x, y, 0], fx, fy); K.box(F, [0.17, -0.014, hh], [0.19, 0.014, hh + 0.14], SLOT.DARK, 0.6, 'bk'); }
+    } else if (openS && openT) { const h = S.p3(1, 1); K.prism(h[0], h[1], 0.065, 0, 0.19 + 0.04 * rnd(id, 61), slotW, 0.03, 1); K.prism(h[0], h[1], 0.045, 0.19, 0.25 + 0.04 * rnd(id, 61), slotW, 0.02, 1.02); }
+    else if ((openS || openT) && rnd(id, 62) < 0.5) { const h = S.p3(openS ? 1 : 0.9, openS ? 0.9 : 1); K.prism(h[0], h[1], 0.05, 0, 0.15, slotW, 0.022, 1); }
+    if (!openS && !openT) return;
+    const r1 = rnd(id, 63), ps = 0.3 + 0.2 * rnd(id, 2), pt = 0.3 + 0.2 * rnd(id, 3), [px, py] = S.xy(ps, pt);
+    if (r1 < 0.2) { // a stair hut: a bigger rounded room with a tall dark doorway, palm-wood lintel and a parapet-like rim round the flat roof
+      const F = new Frame([px, py, 0], dirS[0], dirS[1]);
+      K.prism(px, py, 0.125, 0, 0.21, slotW, 0.04, 1); // rounded room walls
+      K.box(F, [0.122, -0.04, 0], [0.128, 0.04, 0.15], SLOT.DARK, 0.7, 'bk'); // the doorway
+      K.box(F, [0.12, -0.05, 0.148], [0.134, 0.05, 0.166], SLOT.TIMBER, 0.9, 'bk'); // palm-wood lintel
+      K.prism(px, py, 0.138, 0.205, 0.228, slotW, 0.02, 1.03); // flat roof slab with a small overhang
+      K.prism(px, py, 0.138, 0.228, 0.248, slotW, 0.02, 0.9); // low rim (a parapet like the main roof's)
+    } else if (r1 < 0.5 && !K.mid) { // deck life: a mat or rug, a clay jar, a stack of palm wood
+      const F = new Frame([px, py, 0], dirS[0], dirS[1]), v = Math.floor((r1 - 0.2) / 0.3 * 3);
+      if (v === 0) K.box(F, [-0.07, -0.045, 0], [0.07, 0.045, 0.006], SLOT.AWNING, 1, 'b');
+      else if (v === 1) { K.box(F, [-0.09, -0.06, 0], [0.09, 0.06, 0.005], SLOT.DOOR, 1, 'b'); K.box(F, [-0.06, -0.035, 0.005], [0.06, 0.035, 0.008], SLOT.AWNING, 1, 'b'); }
+      else { K.prism(px, py, 0.026, 0, 0.07, SLOT.CHIMNEY, 0.012, 1.1); K.prism(px + 0.07, py + 0.02, 0.02, 0, 0.05, SLOT.CHIMNEY, 0.01, 1.1); K.box(F, [-0.1, -0.1, 0], [-0.04, -0.06, 0.03], SLOT.TIMBER, 0.9, 'bk'); }
+    }
+    return; // (no further deck furniture on a mud roof)
+  }
   // Props: about one per quadrant, kept clear of the rail and the wall.
   if (lod || rnd(id, 1) >= TERRACE_PROP_CHANCE) return;
   const ps = 0.28 + 0.34 * rnd(id, 2), pt = 0.28 + 0.34 * rnd(id, 3);

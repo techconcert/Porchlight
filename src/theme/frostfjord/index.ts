@@ -15,6 +15,7 @@ import { props } from './props';
 import { rules } from '../bay/rules';
 import { frostBuilding, frostGround, PITCH } from './kit/building';
 import { seaParts } from './sea';
+import { sites } from './sites';
 
 const sky: SkyKit = { kind: 'dome', keys: palette.skyKeys, aurora: true };
 const surround: SurroundKit = { ...bayTheme.surround, ice: true, water: palette.sea, shore: { sand: palette.sand, wet: palette.wet, bed: palette.bed } };
@@ -31,6 +32,6 @@ export const frostfjordTheme: Theme = {
   build: { ...rules, roofRise: rules.roofRise * PITCH, spires: false, terraces: false, tiers: true, chimney: { gable: 0.8, hip: 0.6 }, shingle: { weights: [40, 40, 20], cols: [1, 0.8, 0.75] }, roofStyle: (roof) => (roof <= 1 ? 0 : roof <= 3 ? 1 : 3), lane: { unpaved: true }, steads: { minRow: 2, maxRow: 4 }, floorsAt },
   // no window boxes (there are no windows to hang them under): the one look draws nothing
   events: { ...bayTheme.events, boxes: 1, windowBox: () => undefined },
-  palette, sky, surround, ambience, sound, tools, trades: tradeKit, text, keeps, mobility, residents, props,
+  palette, sky, surround, ambience, sound, tools, trades: tradeKit, text, keeps, mobility, residents, props, sites,
   ...seaParts(bayTheme),
 };

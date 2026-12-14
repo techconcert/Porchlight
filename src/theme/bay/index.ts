@@ -12,6 +12,7 @@ import { ferry } from './ferry';
 import { events } from './events';
 import { keeps } from './keeps';
 import { rules } from './rules';
+import { sites } from './sites';
 import { mobility, openSea, residents, sky, surround } from './parts';
 import { tools } from './tools';
 import { sound } from './sound';
@@ -26,7 +27,7 @@ export const bayTheme: Theme = {
   surround,
   openSea,
   mobility,
-  residents,
+  residents, sites,
   sound,
   tools,
   props: { treeSizes: TREE_SIZES, coats: COATS, tree, lamp, fence, barrel, crate, vegBed, flowers, bench, pathStrip, pathRound, pond, fountain, decor },

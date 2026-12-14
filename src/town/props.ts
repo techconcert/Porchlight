@@ -24,7 +24,7 @@ export interface PlacedLamp { x: number; y: number; z?: number }
 /** A stone path segment between two courtyard vertices (centre x, y, length, yaw), or with len 0 a round of flagstones at x, y. */
 export interface PlacedPath { x: number; y: number; len: number; yaw: number; z?: number }
 /** A pond or fountain at courtyard vertex v. */
-export interface PlacedFeature { v: number; x: number; y: number; kind: 'pond' | 'fountain'; seed: number; z?: number }
+export interface PlacedFeature { v: number; x: number; y: number; kind: 'pond' | 'fountain' | 'shaft' | 'gate'; seed: number; z?: number }
 /** `courtyards`: the enclosed areas (vertex lists) dressed as gardens (issue #23); their trees and gardens are in `trees` and `gardens` too. */
 /** `decor` and `strings`: wall props and strings across streets (town/decor.ts, issue #73). `trades`: the signs and stands of the shops' trades (town/trades.ts, issue #70). */
 export interface PropSet { trees: PlacedTree[]; gardens: PlacedGarden[]; lamps: PlacedLamp[]; paths: PlacedPath[]; features: PlacedFeature[]; courtyards: number[][]; /** Squares ringed by roads (town/plaza.ts, #71): paved (render/events.ts), no gardens or grove trees. */ plazas: number[][]; decor: PlacedDecor[]; strings: PlacedString[]; trades: PlacedTrade[] }
@@ -136,6 +136,8 @@ export const treeClear = (grid: Grid, occ: Occupancy, nbrs: number[][], v: numbe
   isFreeMeadow(grid, occ, nbrs, v) && nbrs[v]!.every((n) => occ.floors(n) === 0 && occ.ground(n) === 0);
 
 
+const NONE: ReadonlySet<number> = new Set();
+
 /** Tree kinds the player plants (0 round, 1 conifer, 2 blossom), by vertex. */
 export type Planted = Map<number, 0 | 1 | 2>;
 
@@ -143,8 +145,8 @@ export type Planted = Map<number, 0 | 1 | 2>;
 export const isFreeMeadow = (grid: Grid, occ: Occupancy, nbrs: number[][], v: number) => grid.terrain[v] === LAND && occ.ground(v) === 0 && nbrs[v]!.every((n) => grid.terrain[n] === LAND);
 
 /** May a tree be planted at v? Open meadow with no tree or garden on it already (planted or procedural, per the current prop set). */
-export const canPlant = (grid: Grid, occ: Occupancy, nbrs: number[][], props: PropSet, v: number) =>
-  isFreeMeadow(grid, occ, nbrs, v) && !props.trees.some((t) => t.v === v) && !props.gardens.some((g) => g.v === v) && !props.courtyards.some((c) => c.includes(v));
+export const canPlant = (grid: Grid, occ: Occupancy, nbrs: number[][], props: PropSet, v: number, reserved: ReadonlySet<number> = NONE) =>
+  isFreeMeadow(grid, occ, nbrs, v) && !reserved.has(v) && !props.trees.some((t) => t.v === v) && !props.gardens.some((g) => g.v === v) && !props.courtyards.some((c) => c.includes(v));
 
 /** Forget planted trees that no longer stand (their vertex was built on, paved or flooded): they do not come back when it is cleared. */
 export function prunePlanted(planted: Planted, props: PropSet): void {
@@ -159,12 +161,12 @@ export function prunePlanted(planted: Planted, props: PropSet): void {
  * road, sidewalk (the strip lies on the road side of the cell edge), door (doors face sidewalks) and garage apron. Building or paving the vertex removes it.
  * Lamps stand against house walls that face a sidewalk, away from doors and garages.
  */
-export function placeProps(grid: Grid, occ: Occupancy, nbrs: number[][], buildings: Building[], planted: Planted = new Map(), seed = 0): PropSet {
+export function placeProps(grid: Grid, occ: Occupancy, nbrs: number[][], buildings: Building[], planted: Planted = new Map(), seed = 0, reserved: ReadonlySet<number> = NONE): PropSet {
   const P = grid.positions, out: PropSet = { trees: [], gardens: [], lamps: [], paths: [], features: [], courtyards: findCourtyards(grid, occ, nbrs), plazas: findPlazas(grid, occ), decor: [], strings: [], trades: [] };
   const court = new Set(out.courtyards.flat());
   for (const region of out.courtyards) { const d = dressCourtyard(grid, nbrs, region, planted); out.trees.push(...d.trees); out.gardens.push(...d.gardens); out.paths.push(...d.paths); out.features.push(...d.features); }
   const plaza = new Set(out.plazas.flat());
-  const free = (v: number) => isFreeMeadow(grid, occ, nbrs, v) && !court.has(v);
+  const free = (v: number) => isFreeMeadow(grid, occ, nbrs, v) && !court.has(v) && !reserved.has(v);
   const spots = clusterSpots(grid, nbrs, seed);
   // Homes by ground vertex (a garden belongs to a home).
   const homeAt = new Map<number, Building>();
@@ -184,6 +186,46 @@ export function placeProps(grid: Grid, occ: Occupancy, nbrs: number[][], buildin
     if (best < 0) continue;
     const dx = P[best * 2]! - x, dy = P[best * 2 + 1]! - y, l = Math.hypot(dx, dy) || 1, k = unit(v, 22);
     out.gardens.push({ home: homeAt.get(best)!.id, v, x, y, dx: dx / l, dy: dy / l, kind: k < 0.4 ? 0 : k < 0.75 ? 1 : 2, seed: 1 + Math.floor(unit(v, 23) * 1000) });
+  }
+  // Oasis: palms only near water, layered groves (tall palm over fruit trees) along the channels (theme().props.waterTrees hops).
+  const wt = theme().props.waterTrees;
+  if (wt) {
+    const dist = new Int8Array(grid.vertexCount).fill(-1), q: number[] = [];
+    for (let v = 0; v < grid.vertexCount; v++) if (occ.hasRiver(v)) { dist[v] = 0; q.push(v); }
+    for (let i = 0; i < q.length; i++) { const v = q[i]!; if (dist[v]! >= wt) continue; for (const n of nbrs[v]!) if (dist[n]! < 0) { dist[n] = dist[v]! + 1; q.push(n); } }
+    out.trees = out.trees.filter((t) => t.kind === 1 || dist[t.v]! >= 0 || planted.has(t.v)); // (only the generator's palms are filtered: a planted one always stays)
+    const have = new Set(out.trees.map((t) => t.v));
+    for (let v = 0; v < grid.vertexCount; v++) {
+      if (dist[v]! < 1 || dist[v]! > 2 || have.has(v) || !free(v) || plaza.has(v) || !treeClear(grid, occ, nbrs, v) || unit(v, 31) >= 0.4) continue;
+      const g = clump(grid, nbrs, v, 93, 0, 3, 0.5);
+      g.forEach((t, i) => { t.kind = i === 0 ? 0 : 2; t.size = i === 0 ? 2 : 0; t.scale = i === 0 ? Math.max(t.scale, 0.9) : t.scale; });
+      for (const t of g) out.trees.push({ v, ...t });
+    }
+  }
+  // Oasis foggara: a line of shaft mounds on the land beside the first river cells downstream of each river's source (a river vertex with one river neighbour).
+  if (theme().props.shaft) {
+    const hop = new Int8Array(grid.vertexCount).fill(-1), q: number[] = [], taken = new Set(out.trees.map((t) => t.v));
+    for (let v = 0; v < grid.vertexCount; v++) if (occ.hasRiver(v) && nbrs[v]!.filter((n) => occ.hasRiver(n)).length === 1) { hop[v] = 0; q.push(v); }
+    for (let i = 0; i < q.length; i++) { const v = q[i]!; if (hop[v]! >= 6) continue; for (const n of nbrs[v]!) if (occ.hasRiver(n) && hop[n]! < 0) { hop[n] = hop[v]! + 1; q.push(n); } }
+    for (const u of q) {
+      let best = -1, bh = Infinity;
+      for (const n of nbrs[u]!) if (!occ.hasRiver(n) && free(n) && !taken.has(n) && !plaza.has(n)) { const h = hash(n, 77); if (h < bh) { bh = h; best = n; } }
+      if (best < 0) continue;
+      taken.add(best);
+      out.features.push({ v: best, x: P[best * 2]!, y: P[best * 2 + 1]!, kind: 'shaft', seed: best });
+    }
+  }
+  // Oasis sluice gates: a small wooden gate where a channel meets a lane (a river vertex beside a land road) and at junctions where it splits.
+  if (theme().props.gate) {
+    for (let r = 0; r < grid.vertexCount; r++) {
+      if (!occ.hasRiver(r)) continue;
+      const rn = nbrs[r]!.filter((n) => occ.hasRiver(n));
+      const road = nbrs[r]!.find((n) => occ.isLandRoad(n) && !occ.hasRiver(n));
+      const other = road !== undefined ? road : rn.length >= 3 ? rn[0]! : -1;
+      if (other < 0 || unit(r, 41) > 0.7) continue;
+      const fl = rn.length ? rn[0]! : other, dx = P[fl * 2]! - P[r * 2]!, dy = P[fl * 2 + 1]! - P[r * 2 + 1]!, l = Math.hypot(dx, dy) || 1, k = 0; // (stands on the vertex, in mid-channel, its width across the first arm's flow)
+      out.features.push({ v: r, x: P[r * 2]! + dx * k, y: P[r * 2 + 1]! + dy * k, kind: 'gate', seed: Math.atan2(dy / l, dx / l) + Math.PI / 2, z: 0 });
+    }
   }
   // Lamps: candidates on every road edge whose far end is a house (that wall has a sidewalk), in order of a stable hash, kept while far enough from lamps taken and from doors.
   const doors: { x: number; y: number }[] = [];

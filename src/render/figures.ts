@@ -11,6 +11,7 @@ import type { Season } from '../town/season';
 import type { Car } from '../town/traffic';
 import type { Walker } from '../town/walkers';
 import { MAX_OUT, type Outing } from '../town/outdoors';
+import { allActs, type SiteWorker } from '../town/sites';
 import { MAX_STROLL, type Stroller } from '../town/strolls';
 import { MAX_GUESTS } from '../town/gathering';
 
@@ -53,8 +54,9 @@ transformed.y += abs(sw) * 0.012;`);
     return m;
   }));
   // Hand props of residents outdoors (the theme's acts: a watering can, a book), built in the person's local frame and drawn with the person's own transform.
-  const propMesh = (fill: (b: Builder) => void) => { const b = new Builder(); fill(b); const m = new InstancedMesh(b.geometry(), new MeshLambertMaterial({ vertexColors: true }), MAX_OUT); m.frustumCulled = false; m.count = 0; m.castShadow = true; scene.add(m); return m; };
-  const actProps = theme().residents.acts.filter((a) => a.prop).map((a) => ({ id: a.id, mesh: propMesh(a.prop!), n: 0 }));
+  const propMesh = (fill: (b: Builder) => void, cap = MAX_OUT) => { const b = new Builder(); fill(b); const m = new InstancedMesh(b.geometry(), new MeshLambertMaterial({ vertexColors: true }), cap); m.frustumCulled = false; m.count = 0; m.castShadow = true; scene.add(m); return m; };
+  const siteCap = theme().sites ? MAX_OUT + 12 : MAX_OUT; // (the crews at work sites hold props too)
+  const actProps = allActs().filter((a) => a.prop).map((a) => ({ id: a.id, mesh: propMesh(a.prop!, siteCap), n: 0, cap: siteCap }));
   const propOf = new Map(actProps.map((p) => [p.id as string, p])); // (looked up per outing each frame: no closure, no search)
   // Evening companions (#75), in the person's frame: a dog on a leash ahead of the left hand, a lantern in the right hand (unlit material, so it keeps its colour at dusk; its halo is a sprite, see render/bubbles.ts).
   const pal = theme().palette, fur = col(pal.timber), furPale = col(pal.trim), ironC = col(pal.iron), lampC = col(pal.lamp), leash = col(pal.awning);
@@ -99,14 +101,14 @@ transformed.y += abs(sw) * 0.012;`);
   const hand = new Vector3(0.078, 0.052, 0.085);
   /** Draw the walking walkers (first MAX_VISIBLE_WALKERS) and the residents outdoors. Grid (x, y) -> world (x, z, -y). */
   const keep = new Vector3(), at = new Vector3();
-  function draw(walkers: Iterable<Figure>, outdoors: readonly Outing[] = [], strolls: readonly Stroller[] = [], guests: readonly Figure[] = []): number {
+  function draw(walkers: Iterable<Figure>, outdoors: readonly Outing[] = [], strolls: readonly Stroller[] = [], guests: readonly Figure[] = [], crew: readonly SiteWorker[] = []): number {
     const n = [0, 0, 0].map(() => [0, 0, 0]), cp = camera.position;
     nWorn = 0;
     let total = 0, nDog = 0, nLamp = 0;
     for (let k = 0; k < actProps.length; k++) actProps[k]!.n = 0;
     handle.lanterns.length = 0;
     const put = (m: InstancedMesh, i: number) => m.setMatrixAt(i, o.matrix);
-    for (const list of [guests, walkers, outdoors, strolls] as Iterable<Figure>[]) for (const w of list) { // (read in place: no copy of the crowd each frame)
+    for (const list of [guests, walkers, outdoors, crew, strolls] as Iterable<Figure>[]) for (const w of list) { // (read in place: no copy of the crowd each frame)
       if (w.state === 'rest' || w.state === 'drive') continue;
       if (total === N) break; // (full: the later lists stop at their first figure too)
       const v = (w.look[1] + w.look[2]) % 3, lod = lodOf(Math.hypot(cp.x - w.x, cp.y - 0.15, cp.z + w.y), RINGS_P), m = meshes[v]![lod]!, i = n[v]![lod]!++;
@@ -114,7 +116,7 @@ transformed.y += abs(sw) * 0.012;`);
       m.setMatrixAt(i, o.matrix);
       const kind = (w as Outing).kind;
       const held = kind === undefined ? undefined : propOf.get(kind);
-      if (held) put(held.mesh, held.n++);
+      if (held && held.n < held.cap) put(held.mesh, held.n++);
       const mate = (w as Stroller).companion;
       if (mate === 'dog') put(dog, nDog++);
       else if (mate === 'lantern') { lamp.setMatrixAt(nLamp++, o.matrix); const p = at.copy(hand).applyMatrix4(o.matrix); handle.lanterns.push(p.x, p.y, p.z); }

@@ -8,6 +8,7 @@ import type { FindKit } from './finds';
 import type { FerryKit } from './ferry';
 import type { KeepsText } from './keeps';
 import type { CoreAct } from '../town/life';
+import type { WorkSiteKit } from './sites';
 import type { BuildRules, VillageKit, MobilityKit, OpenSeaKit, ResidentsKit, SkyKit, SoundKit, SurroundKit, ToolsKit } from './kits';
 
 /**
@@ -78,6 +79,8 @@ export interface Palette extends ColourTable {
   sand: number; wet: number; bed: number;
   /** Photo mode grade presets. */
   grades: Record<GradeName, Grade>;
+  /** Colour of the soft contact shadows round building footprints (hex); absent: the Bay's deep green (a desert needs a warm earth brown). */
+  contactInk?: number;
 }
 
 /** Geometry factories with the engine's `Template` contract, so WFC, tiers, slope refinement and merging stay engine code. */
@@ -121,6 +124,8 @@ export interface DecorKit {
 export interface PropKit {
   /** Scale of a small, medium and large tree. */
   treeSizes: readonly number[];
+  /** Oasis (R11): date palms and fruit trees stand only within this many vertex hops of a river, which also gets layered groves (palm over fruit trees) along it; conifer-kind trees (acacia) stand anywhere. Absent: the Bay's placement. */
+  waterTrees?: number;
   /** Coat colours of the figures, as linear RGB. */
   coats: readonly RGB[];
   tree(b: Builder, kind: TreeKind, x: number, z: number, s: number, lod: number, seed?: number): void;
@@ -136,6 +141,10 @@ export interface PropKit {
   pathRound(b: Builder): void;
   /** `b` the stone rim, `w` the water. */
   pond(b: Builder, w: Builder): void;
+  /** Oasis foggara shaft: a ring of spoil with a dark hole, placed in lines along upstream river cells. Absent: none. */
+  shaft?(b: Builder): void;
+  /** Oasis sluice gate across a channel (unit width along x, flow along z): two pillars, a beam and a lowered board. */
+  gate?(b: Builder): void;
   fountain(b: Builder, w: Builder): void;
   decor: DecorKit;
   /** A hitching rail and trough in place of a painted parking bay (worlds with `build.lane`): local frame x along the bay (about 0.6 long), z towards the road, y up; the verge side is -z. */
@@ -156,7 +165,7 @@ export interface EventKit {
   pole(b: Builder, h: number): void;
 }
 
-export type Tool = 'house' | 'road' | 'pier' | 'shop' | 'river' | 'demolish' | 'tree' | 'paint' | 'raise' | 'lower';
+export type Tool = 'house' | 'road' | 'pier' | 'shop' | 'river' | 'demolish' | 'tree' | 'paint' | 'raise' | 'lower' | 'field';
 
 /** Words of the theme (the tool ids and their labels and icons are `Theme.tools`). */
 export interface ThemeText {
@@ -205,6 +214,8 @@ export interface Theme {
   id: string;
   /** Mills with a waterwheel and cobbled junction squares (Hearthmoor); absent in the Bay. */
   village?: VillageKit;
+  /** Work sites and the jobs at them (R9-TS-18, R11); absent in the Bay: no sites, shop jobs only. */
+  sites?: WorkSiteKit;
   /** Piers and quays of a period world; absent: the Bay's railed boardwalk. */
   piers?: PierLook;
   /** Palette and light: named colours, wall and roof families, baked vertex colours, photo grades. Engine-owned: how colours are picked and blended. */
