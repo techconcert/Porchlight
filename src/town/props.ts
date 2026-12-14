@@ -187,6 +187,21 @@ export function placeProps(grid: Grid, occ: Occupancy, nbrs: number[][], buildin
     const dx = P[best * 2]! - x, dy = P[best * 2 + 1]! - y, l = Math.hypot(dx, dy) || 1, k = unit(v, 22);
     out.gardens.push({ home: homeAt.get(best)!.id, v, x, y, dx: dx / l, dy: dy / l, kind: k < 0.4 ? 0 : k < 0.75 ? 1 : 2, seed: 1 + Math.floor(unit(v, 23) * 1000) });
   }
+  // Oasis: palms only near water, layered groves (tall palm over fruit trees) along the channels (theme().props.waterTrees hops).
+  const wt = theme().props.waterTrees;
+  if (wt) {
+    const dist = new Int8Array(grid.vertexCount).fill(-1), q: number[] = [];
+    for (let v = 0; v < grid.vertexCount; v++) if (occ.hasRiver(v)) { dist[v] = 0; q.push(v); }
+    for (let i = 0; i < q.length; i++) { const v = q[i]!; if (dist[v]! >= wt) continue; for (const n of nbrs[v]!) if (dist[n]! < 0) { dist[n] = dist[v]! + 1; q.push(n); } }
+    out.trees = out.trees.filter((t) => t.kind === 1 || dist[t.v]! >= 0);
+    const have = new Set(out.trees.map((t) => t.v));
+    for (let v = 0; v < grid.vertexCount; v++) {
+      if (dist[v]! < 1 || dist[v]! > 2 || have.has(v) || !free(v) || plaza.has(v) || !treeClear(grid, occ, nbrs, v) || unit(v, 31) >= 0.4) continue;
+      const g = clump(grid, nbrs, v, 93, 0, 3, 0.5);
+      g.forEach((t, i) => { t.kind = i === 0 ? 0 : 2; t.size = i === 0 ? 2 : 0; t.scale = i === 0 ? Math.max(t.scale, 0.9) : t.scale; });
+      for (const t of g) out.trees.push({ v, ...t });
+    }
+  }
   // Lamps: candidates on every road edge whose far end is a house (that wall has a sidewalk), in order of a stable hash, kept while far enough from lamps taken and from doors.
   const doors: { x: number; y: number }[] = [];
   for (const b of buildings) { if (b.door) doors.push(b.door); if (b.garage) doors.push(b.garage); }

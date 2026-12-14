@@ -83,6 +83,12 @@ function well(b: Builder, w: Builder): void {
   basin(b, w, 0.2, 0.12);
   for (const sx of [-1, 1]) sweep(b, [[sx * 0.17, 0.1, 0], [sx * 0.06, 0.34, 0], [0, 0.42, 0]], circleSec(0.017, 6), () => palmD, { up: [0, 0, 1], round: 0.3 });
   sweep(b, [[-0.04, 0.4, 0], [0.04, 0.4, 0]], circleSec(0.014, 6), () => palm, { up: [0, 1, 0], round: 0.3 });
+  // a shaduf beside the curb: two mud pillars, a long counterweighted pole with a hanging bucket on a rope
+  for (const sz of [-0.03, 0.03]) sweep(b, [[0.3, 0, sz], [0.3, 0.2, sz], [0.3, 0.3, sz]], roundRect(0.03, 0.03, 0.012, 1), () => mud, { up: [1, 0, 0], round: 0.4 });
+  sweep(b, [[0.5, 0.2, 0], [0.3, 0.31, 0], [0.04, 0.4, 0], [-0.1, 0.44, 0]], circleSec(0.011, 6), () => palmD, { up: [0, 0, 1], round: 0.3, scale: (t) => 1.3 - 0.6 * t });
+  blob(b, [0.5, 0.18, 0], [0.04, 0.035, 0.04], () => stoneC, { rows: 2, cols: 7 });
+  rod(b, [-0.1, 0.44, 0], [-0.1, 0.3, 0], 0.003, col(0x8a7a5a));
+  blob(b, [-0.1, 0.285, 0], [0.022, 0.02, 0.022], () => col(0x6a4a2c), { rows: 2, cols: 6 });
   rod(b, [0, 0.4, 0], [0, 0.22, 0], 0.003, col(0x8a7a5a));
   blob(b, [0, 0.2, 0], [0.026, 0.024, 0.026], () => col(0x6a4a2c), { rows: 2, cols: 7 });
 }
@@ -186,6 +192,6 @@ export const events: EventKit = { ...bayEvents, stalls: 4, stall, boxes: 1, wind
 
 export const props: PropKit = {
   ...bayProps,
-  coats: coatsRGB,
+  coats: coatsRGB, waterTrees: 3,
   tree, lamp: lampPost, fence: frondFence, barrel: jar, crate: palmLogs, vegBed: bed, flowers: tufts, bench: mudBench, pond, fountain: well, hitch, decor,
 };

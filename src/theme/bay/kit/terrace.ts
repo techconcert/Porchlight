@@ -154,7 +154,13 @@ export function terraceCorner(K: Kit, S: RoofSurf, c: States, k: number, terr: n
     // Rooftop life, all cheap: the stepped parapet horn at an outer corner, a stair hut or upper room, a drying mat.
     if (lod) return;
     const slotW = SLOT.WALL + k;
-    if (openS && openT) { const h = S.p3(1, 1); K.prism(h[0], h[1], 0.065, 0, 0.19 + 0.04 * rnd(id, 61), slotW, 0.03, 1); K.prism(h[0], h[1], 0.045, 0.19, 0.25 + 0.04 * rnd(id, 61), slotW, 0.02, 1.02); }
+    if (openS && openT && rnd(id, 64) < 0.3) { // a corner tower: tapered shaft, crenellated top with a rim of merlons, slit windows
+      const h = S.p3(1, 1), x = h[0], y = h[1];
+      K.prism(x, y, 0.22, 0, 0.4, slotW, 0.08, 0.96); K.prism(x, y, 0.18, 0.4, 0.82, slotW, 0.07, 1);
+      K.prism(x, y, 0.205, 0.8, 0.88, slotW, 0.06, 1.02); // the overhanging gallery course
+      for (const [mx, my] of (K.mid ? [[1, 0], [-1, 0], [0, 1], [0, -1]] : [[1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]]) as [number, number][]) K.prism(x + mx * 0.165, y + my * 0.165, 0.045, 0.88, 1.0, slotW, 0.02, 1.04);
+      for (const [fx, fy, hh] of [[1, 0, 0.48], [0, 1, 0.62], [-1, 0, 0.62], [0, -1, 0.48]] as const) { const F = new Frame([x, y, 0], fx, fy); K.box(F, [0.17, -0.014, hh], [0.19, 0.014, hh + 0.14], SLOT.DARK, 0.6, 'bk'); }
+    } else if (openS && openT) { const h = S.p3(1, 1); K.prism(h[0], h[1], 0.065, 0, 0.19 + 0.04 * rnd(id, 61), slotW, 0.03, 1); K.prism(h[0], h[1], 0.045, 0.19, 0.25 + 0.04 * rnd(id, 61), slotW, 0.02, 1.02); }
     else if ((openS || openT) && rnd(id, 62) < 0.5) { const h = S.p3(openS ? 1 : 0.9, openS ? 0.9 : 1); K.prism(h[0], h[1], 0.05, 0, 0.15, slotW, 0.022, 1); }
     if (!openS && !openT) return;
     const r1 = rnd(id, 63), ps = 0.3 + 0.2 * rnd(id, 2), pt = 0.3 + 0.2 * rnd(id, 3), [px, py] = S.xy(ps, pt);
