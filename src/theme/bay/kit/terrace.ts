@@ -160,9 +160,10 @@ export function terraceCorner(K: Kit, S: RoofSurf, c: States, k: number, terr: n
     const r1 = rnd(id, 63), ps = 0.3 + 0.2 * rnd(id, 2), pt = 0.3 + 0.2 * rnd(id, 3), [px, py] = S.xy(ps, pt);
     if (r1 < 0.16) { // a stair hut or small upper room: a low box with a dark doorway
       const F = new Frame([px, py, 0], dirS[0], dirS[1]);
-      K.box(F, [-0.09, -0.08, 0], [0.09, 0.08, 0.17], slotW, 1, 'b');
-      K.box(F, [0.09, -0.028, 0], [0.093, 0.028, 0.1], SLOT.DARK, 0.7, 'bk');
-      K.box(F, [-0.1, -0.09, 0.17], [0.1, 0.09, 0.185], slotW, 1.06, 'b');
+      K.prism(px, py, 0.09, 0, 0.17, slotW, 0.03, 1); // rounded room walls
+      K.box(F, [0.088, -0.03, 0], [0.093, 0.03, 0.11], SLOT.DARK, 0.7, 'bk'); // the doorway
+      K.box(F, [0.086, -0.036, 0.108], [0.097, 0.036, 0.122], SLOT.TIMBER, 0.9, 'bk'); // palm-wood lintel
+      K.prism(px, py, 0.1, 0.165, 0.188, slotW, 0.016, 1.04); // flat roof slab with a small overhang
     } else if (r1 < 0.36 && !K.mid) { // a mat of dates or laundry drying on the deck
       const F = new Frame([px, py, 0], dirS[0], dirS[1]), tone = r1 < 0.26 ? SLOT.AWNING : SLOT.DOOR;
       K.box(F, [-0.07, -0.045, 0], [0.07, 0.045, 0.006], tone, 1, 'b');
