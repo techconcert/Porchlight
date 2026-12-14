@@ -38,3 +38,12 @@ src/theme/kits.ts (`SurroundKit.dunes`), src/theme/types.ts (`Palette.contactInk
 - Shaduf (counterweighted pole, mud pillars, bucket) added to the well prop.
 - Shots: e2e/r11-oasis-p4.mjs -> /mnt/project-files/r11/oasis/p4-*.png (street, island-mid, tower, channel, dusk). Old p2/p3 shots and scripts removed. Bay parity 30/30 byte-identical to r10final.
 - Remaining: the water is still full cell width (a narrow seguia needs a ground-kit change in waterLayer); sluice gates at lane crossings; foggara shaft-mound line along the river (not started); vegetable layer under palm groves (beds only by homes); hard "palms only near water" is done for generator and clusters but a player-planted palm is also filtered; covered lanes and wall batter still open.
+
+## Phase 5 (art director verdict on p4)
+- Bug fixed: player-planted palms away from water stay (town/props.ts filter only drops the generator's).
+- Narrow seguia: `GroundLook.narrow` (bay/kit/build.ts, ground.ts `waterLayer(..., narrow)`): in oasis the water and banks of a river quadrant sit in the inner 38% (SEGUIA) with meadow earth either side. Bay unchanged (flag off). Known: small notches at some bends and fillets where the narrowed bank does not meet the corner wedge.
+- Foggara: PropKit `shaft?` plus feature kind `shaft`: one spoil ring with a dark hole beside each of the first 6 river vertices downstream of a river's source (town/props.ts, render/props.ts instanced).
+- Sluice gates: PropKit `gate?` plus feature kind `gate` where a river vertex meets a land lane or splits (3+ river neighbours), 70% of them.
+- Stair huts larger (r .125, rim, taller doorway); deck life: mats, rug, jars, palm stack (terrace.ts mud only).
+- Not done: a guaranteed opening on every street-facing home wall (facing logic not cheap). Vitest full run too slow in the time box (tsc clean, Bay audit 30/30 byte-identical to r11m4).
+- Shots: e2e/r11-oasis-p5.mjs -> /mnt/project-files/r11/oasis/p5-*.png (p4 shots removed).

@@ -141,6 +141,10 @@ export interface PropKit {
   pathRound(b: Builder): void;
   /** `b` the stone rim, `w` the water. */
   pond(b: Builder, w: Builder): void;
+  /** Oasis foggara shaft: a ring of spoil with a dark hole, placed in lines along upstream river cells. Absent: none. */
+  shaft?(b: Builder): void;
+  /** Oasis sluice gate across a channel (unit width along x, flow along z): two pillars, a beam and a lowered board. */
+  gate?(b: Builder): void;
   fountain(b: Builder, w: Builder): void;
   decor: DecorKit;
   /** A hitching rail and trough in place of a painted parking bay (worlds with `build.lane`): local frame x along the bay (about 0.6 long), z towards the road, y up; the verge side is -z. */

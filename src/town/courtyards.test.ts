@@ -74,7 +74,7 @@ describe('enclosed courtyards (#23)', () => {
     const all = Array.from({ length: grid.vertexCount }, (_, v) => v).filter((v) => interior(v) && nbrs[v]!.length >= 4 && nbrs[v]!.every(interior));
     for (const c of all.slice(0, 80)) {
       const d = dressCourtyard(grid, nbrs, [c]);
-      if (d.features[0]) kinds[d.features[0].kind]++; else kinds.none++;
+      if (d.features[0]) kinds[d.features[0].kind as 'pond' | 'fountain']++; else kinds.none++;
       for (const t of d.trees) (t.scale ? kinds.bush++ : kinds.tree++);
       kinds.garden += d.gardens.length; kinds.paths += d.paths.length;
     }
