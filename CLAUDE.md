@@ -13,6 +13,7 @@ A small, cozy web town-builder: click/tap to build, Wave Function Collapse (WFC)
 
 - Before any long step (build, test, sim, research), state what runs, why it is slow, an estimate, and when the next update comes. Post an update if it overruns.
 - Do not guess. Prefer simple, concise solutions; no over-engineering.
+- File hygiene (user, 2026-12-10): delete old PNG screenshots and files deprecated by newer versions as you go, in the repo and in project files; do not keep them. Every release includes a file cleanup step (old screenshots, superseded audit folders, dead docs and scripts) before the merge to main. Keep only what the README or a current baseline uses (Bay parity baseline: docs/qa/r5-audit/<latest>, gitignored).
 - Show the plan before writing large amounts of code; get user agreement on stack and milestones first.
 
 ## Decisions (agreed 2026-11-28)
