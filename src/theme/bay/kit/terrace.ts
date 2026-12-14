@@ -164,15 +164,18 @@ export function terraceCorner(K: Kit, S: RoofSurf, c: States, k: number, terr: n
     else if ((openS || openT) && rnd(id, 62) < 0.5) { const h = S.p3(openS ? 1 : 0.9, openS ? 0.9 : 1); K.prism(h[0], h[1], 0.05, 0, 0.15, slotW, 0.022, 1); }
     if (!openS && !openT) return;
     const r1 = rnd(id, 63), ps = 0.3 + 0.2 * rnd(id, 2), pt = 0.3 + 0.2 * rnd(id, 3), [px, py] = S.xy(ps, pt);
-    if (r1 < 0.16) { // a stair hut or small upper room: a low box with a dark doorway
+    if (r1 < 0.2) { // a stair hut: a bigger rounded room with a tall dark doorway, palm-wood lintel and a parapet-like rim round the flat roof
       const F = new Frame([px, py, 0], dirS[0], dirS[1]);
-      K.prism(px, py, 0.09, 0, 0.17, slotW, 0.03, 1); // rounded room walls
-      K.box(F, [0.088, -0.03, 0], [0.093, 0.03, 0.11], SLOT.DARK, 0.7, 'bk'); // the doorway
-      K.box(F, [0.086, -0.036, 0.108], [0.097, 0.036, 0.122], SLOT.TIMBER, 0.9, 'bk'); // palm-wood lintel
-      K.prism(px, py, 0.1, 0.165, 0.188, slotW, 0.016, 1.04); // flat roof slab with a small overhang
-    } else if (r1 < 0.36 && !K.mid) { // a mat of dates or laundry drying on the deck
-      const F = new Frame([px, py, 0], dirS[0], dirS[1]), tone = r1 < 0.26 ? SLOT.AWNING : SLOT.DOOR;
-      K.box(F, [-0.07, -0.045, 0], [0.07, 0.045, 0.006], tone, 1, 'b');
+      K.prism(px, py, 0.125, 0, 0.21, slotW, 0.04, 1); // rounded room walls
+      K.box(F, [0.122, -0.04, 0], [0.128, 0.04, 0.15], SLOT.DARK, 0.7, 'bk'); // the doorway
+      K.box(F, [0.12, -0.05, 0.148], [0.134, 0.05, 0.166], SLOT.TIMBER, 0.9, 'bk'); // palm-wood lintel
+      K.prism(px, py, 0.138, 0.205, 0.228, slotW, 0.02, 1.03); // flat roof slab with a small overhang
+      K.prism(px, py, 0.138, 0.228, 0.248, slotW, 0.02, 0.9); // low rim (a parapet like the main roof's)
+    } else if (r1 < 0.5 && !K.mid) { // deck life: a mat or rug, a clay jar, a stack of palm wood
+      const F = new Frame([px, py, 0], dirS[0], dirS[1]), v = Math.floor((r1 - 0.2) / 0.3 * 3);
+      if (v === 0) K.box(F, [-0.07, -0.045, 0], [0.07, 0.045, 0.006], SLOT.AWNING, 1, 'b');
+      else if (v === 1) { K.box(F, [-0.09, -0.06, 0], [0.09, 0.06, 0.005], SLOT.DOOR, 1, 'b'); K.box(F, [-0.06, -0.035, 0.005], [0.06, 0.035, 0.008], SLOT.AWNING, 1, 'b'); }
+      else { K.prism(px, py, 0.026, 0, 0.07, SLOT.CHIMNEY, 0.012, 1.1); K.prism(px + 0.07, py + 0.02, 0.02, 0, 0.05, SLOT.CHIMNEY, 0.01, 1.1); K.box(F, [-0.1, -0.1, 0], [-0.04, -0.06, 0.03], SLOT.TIMBER, 0.9, 'bk'); }
     }
     return; // (no further deck furniture on a mud roof)
   }
