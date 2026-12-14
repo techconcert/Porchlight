@@ -24,7 +24,7 @@ export interface PlacedLamp { x: number; y: number; z?: number }
 /** A stone path segment between two courtyard vertices (centre x, y, length, yaw), or with len 0 a round of flagstones at x, y. */
 export interface PlacedPath { x: number; y: number; len: number; yaw: number; z?: number }
 /** A pond or fountain at courtyard vertex v. */
-export interface PlacedFeature { v: number; x: number; y: number; kind: 'pond' | 'fountain'; seed: number; z?: number }
+export interface PlacedFeature { v: number; x: number; y: number; kind: 'pond' | 'fountain' | 'shaft'; seed: number; z?: number }
 /** `courtyards`: the enclosed areas (vertex lists) dressed as gardens (issue #23); their trees and gardens are in `trees` and `gardens` too. */
 /** `decor` and `strings`: wall props and strings across streets (town/decor.ts, issue #73). `trades`: the signs and stands of the shops' trades (town/trades.ts, issue #70). */
 export interface PropSet { trees: PlacedTree[]; gardens: PlacedGarden[]; lamps: PlacedLamp[]; paths: PlacedPath[]; features: PlacedFeature[]; courtyards: number[][]; /** Squares ringed by roads (town/plaza.ts, #71): paved (render/events.ts), no gardens or grove trees. */ plazas: number[][]; decor: PlacedDecor[]; strings: PlacedString[]; trades: PlacedTrade[] }
@@ -200,6 +200,19 @@ export function placeProps(grid: Grid, occ: Occupancy, nbrs: number[][], buildin
       const g = clump(grid, nbrs, v, 93, 0, 3, 0.5);
       g.forEach((t, i) => { t.kind = i === 0 ? 0 : 2; t.size = i === 0 ? 2 : 0; t.scale = i === 0 ? Math.max(t.scale, 0.9) : t.scale; });
       for (const t of g) out.trees.push({ v, ...t });
+    }
+  }
+  // Oasis foggara: a line of shaft mounds on the land beside the first river cells downstream of each river's source (a river vertex with one river neighbour).
+  if (theme().props.shaft) {
+    const hop = new Int8Array(grid.vertexCount).fill(-1), q: number[] = [], taken = new Set(out.trees.map((t) => t.v));
+    for (let v = 0; v < grid.vertexCount; v++) if (occ.hasRiver(v) && nbrs[v]!.filter((n) => occ.hasRiver(n)).length === 1) { hop[v] = 0; q.push(v); }
+    for (let i = 0; i < q.length; i++) { const v = q[i]!; if (hop[v]! >= 6) continue; for (const n of nbrs[v]!) if (occ.hasRiver(n) && hop[n]! < 0) { hop[n] = hop[v]! + 1; q.push(n); } }
+    for (const u of q) {
+      let best = -1, bh = Infinity;
+      for (const n of nbrs[u]!) if (!occ.hasRiver(n) && free(n) && !taken.has(n) && !plaza.has(n)) { const h = hash(n, 77); if (h < bh) { bh = h; best = n; } }
+      if (best < 0) continue;
+      taken.add(best);
+      out.features.push({ v: best, x: P[best * 2]!, y: P[best * 2 + 1]!, kind: 'shaft', seed: best });
     }
   }
   // Lamps: candidates on every road edge whose far end is a house (that wall has a sidewalk), in order of a stable hash, kept while far enough from lamps taken and from doors.

@@ -78,6 +78,13 @@ function basin(b: Builder, w: Builder, r: number, h: number, c = stoneC): void {
   blob(w, [0, h * 0.7, 0], [r - 0.012, 0.012, r - 0.012], () => [0.28, 0.36, 0.34], { rows: 2, cols: 12 });
 }
 const pond = (b: Builder, w: Builder): void => basin(b, w, 0.34, 0.06, mud);
+/** A foggara shaft: a low ring of spoil with a dark hole (a few chunks of earth round the lip). */
+function shaft(b: Builder): void {
+  const n = 12, pts: V[] = [];
+  for (let i = 0; i <= n + 1; i++) { const a = (i / n) * Math.PI * 2; pts.push([Math.cos(a) * 0.17, 0.04, Math.sin(a) * 0.17]); }
+  sweep(b, pts, roundRect(0.11, 0.07, 0.035, 1), (t, m) => mulc(mudD, (m % 4 === 3 ? 0.85 : 1) * (0.92 + 0.14 * rnd(Math.round(t * 20), 9))), { up: [0, 1, 0], round: 0.6 });
+  blob(b, [0, 0.062, 0], [0.085, 0.01, 0.085], () => col(0x1c1410), { rows: 2, cols: 10 });
+}
 /** A well: a round mud-and-stone curb with a palm-wood tripod and a rope, a leather bucket (the shaduf is phase 2). */
 function well(b: Builder, w: Builder): void {
   basin(b, w, 0.2, 0.12);
@@ -193,5 +200,5 @@ export const events: EventKit = { ...bayEvents, stalls: 4, stall, boxes: 1, wind
 export const props: PropKit = {
   ...bayProps,
   coats: coatsRGB, waterTrees: 3,
-  tree, lamp: lampPost, fence: frondFence, barrel: jar, crate: palmLogs, vegBed: bed, flowers: tufts, bench: mudBench, pond, fountain: well, hitch, decor,
+  shaft, tree, lamp: lampPost, fence: frondFence, barrel: jar, crate: palmLogs, vegBed: bed, flowers: tufts, bench: mudBench, pond, fountain: well, hitch, decor,
 };

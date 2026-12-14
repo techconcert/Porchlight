@@ -9,7 +9,7 @@ const shot = async (n) => { await page.evaluate(() => window.porchlight.town.flu
 await page.evaluate(() => { window.porchlight.view.controls.maxDistance = 1000; window.porchlight.generate(7); });
 await wait(1500);
 await at(12);
-const views = { 'street': [[6, 7, 9], [0, 0, 0]], 'island-mid': [[0, 30, 26], [0, 0, 0]], 'channel': [[5, 4, 6], [-2, 0, 4]], 'foggara': [[-8, 6, 10], [-6, 0, 2]], 'roof': [[3, 5, 5], [0, 2, 0]] };
+const views = { 'street': [[6, 7, 9], [0, 0, 0]], 'island-mid': [[0, 30, 26], [0, 0, 0]], 'channel': [[5, 4, 6], [-2, 0, 4]], 'foggara': [[3, 5, -6.5], [-0.7, 0.5, -11.5]], 'roof': [[3, 5, 5], [0, 2, 0]] };
 for (const [n, v] of Object.entries(views)) { await view(...v); await wait(1200); await shot(n); }
 await at(19); await view(...views['street']); await wait(1200); await shot('dusk');
 console.log('errors', errors.slice(0, 5));
