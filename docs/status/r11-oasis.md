@@ -53,3 +53,9 @@ src/theme/kits.ts (`SurroundKit.dunes`), src/theme/types.ts (`Palette.contactInk
 - Mud footing (walls.ts, MUD only): the stone plinth and hillside foundation bands are a darker earthen quad in the wall colour.
 - Sluice gates (town/props.ts): stand on the river vertex, width across the first arm's flow.
 - Not fixed: cream bank slabs at terrain steps of the channel and the pale lower band on some walls (source not found in the time box, not the wall() or plinth quads); opening on every street-facing wall (P1-4); vitest not run. e2e r11-oasis ALL OK. Shots e2e/r11-oasis-p6.mjs -> p6-*.png (p5 and p1 shots removed).
+
+## Phase 7 (the two P0 defects)
+- Cause of the pale band: not terrain steps. Oasis inherited the Bay's `roofWallLuma` 0.1 (wall must be lighter than roof by 0.1), which excluded every mud family (darker than the earth roofs), so only the pale families (Whitewash, Salt plaster, Sand plaster) survived the colour repair; and the Bay's 17 percent two-tone put a pale ground floor under an orange upper. Found by painting slots magenta in place.ts (stone, wall level, bank slots), debug reverted.
+- Fix (src/theme/oasis/palette.ts only): `roofWallLuma: -1`, `twoToneChance: 0`, `paleChance` tall/other 0.01.
+- Cream bank slabs: bank ledges and walls use SLOT.STONE, BANKMIX and BANKWET; oasis now sets them to dark earth 0x9a7550 (they feed only banks, caps and the channel mixes in oasis).
+- Checks: tsc clean, vitest (oasis, ground, banks, props, registry) 25 passed, Bay parity r5-audit --dry 30 shots byte-identical to r11m6, e2e r11-oasis ALL OK. Shots e2e/r11-oasis-p7.mjs -> p7-*.png (p6 and p1 shots removed).
