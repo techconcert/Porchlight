@@ -42,3 +42,16 @@ Gated by a new `extras().eastern` flag (set only in src/theme/lantern/kit/index.
 
 ## Remaining (#146, nothing started)
 Arch bridges, rice terraces, stone canal edges, pines/maples/cherry/bamboo trees, water wheel.
+
+# Phase 2, round 2 (art director verdict on p2-day-street)
+
+Done (all gated by `extras().eastern` or Lantern files; Bay audit 31/31 byte-identical vs r10final):
+- Thatch cut to 8% (5 + 3 weights); thatch buildings get roof rise x1.7 in the Lantern kit (steeper gassho A-frame; not yet confirmed in a clean shot, only a few remain).
+- Gable braces gone: the shoulder gable no longer draws king post / strut for eastern (roof.ts, bug was `gableFrame` on shoulder ends).
+- Windows: slimmer dark frames (0.008) and a 4 x 3 lattice (3 mullions, 2 transoms). Round-top and shoji strips NOT done.
+- Roof colours: blue-grey tile replaced by charcoal; all tile families neutral grey-black.
+- Horse-head: its condition `c[k] >= 2` was always false (States are 0/1/2 = empty/house/road, not floors), now removed (all eastern gable ends, lift 0.1). STILL NOT VISIBLE in p3-gable-close0: that gable has a gambrel/curved profile and probably a different path (valley or profile); needs debugging next round.
+- Far tiers: not separately audited; lod gableWall already shares the horse-head code.
+- e2e: `P3=1 node e2e/r11-lantern.mjs` writes p3-*.png (day street, island mid, gable closes from 4 sides, night).
+
+Not started: #146 stone canal edges, humped arch bridges, pine/maple/bamboo trees.
