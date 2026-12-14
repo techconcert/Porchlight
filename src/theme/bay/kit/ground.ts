@@ -14,6 +14,8 @@ const ARC_N = 12, FILLET = 0.4, WALL_BOT = WATER_Y - 0.03;
  */
 /** Fillet radius (half-edge units) of a land corner with water on both sides: open meadow rounds wide, a road corner keeps its curbs. */
 const filletOf = (state: number) => (state === 0 ? 0.7 : FILLET);
+/** Palm Oasis seguia: the channel's share of a river quadrant. */
+const SEGUIA = 0.38;
 const TAPER = 0.45, SWELL = 0.22, ROUND = 0.34;
 /** Bank: a stone wall down to a ledge just above the water, then a darker wet wall to the bed. Ledge height and width (metres, width in half-edge units of the cell). */
 export const LEDGE_Z = -0.04;
@@ -43,14 +45,15 @@ const sstep = (a: number, b: number, x: number) => { const t = Math.min(1, Math.
  * `fall` (v4 #57): the waterfall code of the cell's four edges, base 3 digits (edge e = corners e to e + 1: 0 none, 1 water runs from e to e + 1, 2 the other way). Along a fall edge the sheet and the bank walls
  * are cut finer through the band of the drop (the renderer lifts them, render/falls.ts), and the water at the foot of the drop is the foam of the plunge pool.
  */
-export function waterLayer(T: Tris, s: States, fall = 0): void {
+export function waterLayer(T: Tris, s: States, fall = 0, narrow = false): void {
   if (!s.some(isRiver)) return;
   const mouth = [0, 1, 2, 3].some((k) => mouthCorner(s, k));
   for (let k = 0; k < 4; k++) {
     if (isSea(s[k]!) || (mouth && !isRiver(s[k]!))) continue; // (open sea, and the whole of a mouth cell: the sea and shore planes draw it, the channel (render/mouth.ts) is water from the cell's edge on)
     const A = P[k]!, Ma = mid(k), Mb = mid((k + 3) % 4);
     const du = [Ma[0] - A[0], Ma[1] - A[1]], dt = [Mb[0] - A[0], Mb[1] - A[1]];
-    const pt = (u: number, t: number, z: number): V3 => [A[0] + u * du[0]! + t * dt[0]!, A[1] + u * du[1]! + t * dt[1]!, z];
+    let su = 1, sv = 1; // (Palm Oasis: a narrow seguia, the water and its banks are drawn inside this share of the quadrant)
+    const pt = (u: number, t: number, z: number): V3 => [A[0] + u * su * du[0]! + t * sv * dt[0]!, A[1] + u * su * du[1]! + t * sv * dt[1]!, z];
     // A river corner treats the sea as open water in every direction (a river mouth, v3 #38): no bank wall toward it; the water fades to the shallow tint as it leaves the river.
     const open = (n: number) => isRiver(n) || (isRiver(s[k]!) && isSea(n));
     const rA = open(s[(k + 1) % 4]!), rB = open(s[(k + 3) % 4]!), rD = open(s[(k + 2) % 4]!);
@@ -157,9 +160,17 @@ export function waterLayer(T: Tris, s: States, fall = 0): void {
         fan([0, 0], arc, inner(breaks(uF)), inner(breaks(tF)));
         wall(arc, (i) => { const m = vec(-(arc[i]![0] + arc[i + 1]![0]) / 2, -(arc[i]![1] + arc[i + 1]![1]) / 2); return m; }, ([u, t], w) => [u * (1 - w), t * (1 - w)]);
       } else {
+        if (narrow) { // narrow seguia: the channel is a part of the quadrant, earth ground on either side
+          if (!rA) su = SEGUIA; if (!rB) sv = SEGUIA;
+        }
         waterSquare();
         if (!rA) wall(along(endA, tF).map((t): [number, number] => [1, t]), () => vec(-1, 0), ([u, t], w) => [u - w, t], undefined, cheekAt(tF, tLow));
         if (!rB) wall(along(endB, uF).map((u): [number, number] => [u, 1]), () => vec(0, -1), ([u, t], w) => [u, t - w], undefined, cheekAt(uF, uLow));
+        if (su !== 1 || sv !== 1) { // earth either side of the channel (flush with the meadow)
+          const a = su, b = sv; su = sv = 1;
+          if (a !== 1) T.face([pt(a, 0, 0), pt(1, 0, 0), pt(1, 1, 0), pt(a, 1, 0)], SLOT.MEADOW, UP);
+          if (b !== 1) T.face([pt(0, b, 0), pt(1, b, 0), pt(1, 1, 0), pt(0, 1, 0)], SLOT.MEADOW, UP);
+        }
       }
     } else if (rA && rB && !rD) {
       square(0, SLOT.MEADOW); // water on two sides only: the centre stays land (no pocket of water inside the cell)

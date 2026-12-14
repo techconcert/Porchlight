@@ -193,7 +193,7 @@ export function placeProps(grid: Grid, occ: Occupancy, nbrs: number[][], buildin
     const dist = new Int8Array(grid.vertexCount).fill(-1), q: number[] = [];
     for (let v = 0; v < grid.vertexCount; v++) if (occ.hasRiver(v)) { dist[v] = 0; q.push(v); }
     for (let i = 0; i < q.length; i++) { const v = q[i]!; if (dist[v]! >= wt) continue; for (const n of nbrs[v]!) if (dist[n]! < 0) { dist[n] = dist[v]! + 1; q.push(n); } }
-    out.trees = out.trees.filter((t) => t.kind === 1 || dist[t.v]! >= 0);
+    out.trees = out.trees.filter((t) => t.kind === 1 || dist[t.v]! >= 0 || planted.has(t.v)); // (only the generator's palms are filtered: a planted one always stays)
     const have = new Set(out.trees.map((t) => t.v));
     for (let v = 0; v < grid.vertexCount; v++) {
       if (dist[v]! < 1 || dist[v]! > 2 || have.has(v) || !free(v) || plaza.has(v) || !treeClear(grid, occ, nbrs, v) || unit(v, 31) >= 0.4) continue;
