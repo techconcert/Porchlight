@@ -19,8 +19,8 @@ const free = (w: ReturnType<typeof world>, nbrs: number[][], ok: (v: number) => 
 
 describe('toolbar', () => {
   it('has the spec order, keys and dividers', () => {
-    expect(TOOLS.map((t) => t.id)).toEqual(['house', 'shop', 'road', 'pier', 'river', 'tree', 'raise', 'lower', 'paint', 'demolish']);
-    expect(TOOLS.map((t) => t.key)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', 'X']);
+    expect(TOOLS.map((t) => t.id)).toEqual(['house', 'shop', 'road', 'pier', 'river', 'tree', 'field', 'raise', 'lower', 'paint', 'demolish']);
+    expect(TOOLS.map((t) => t.key)).toEqual(['1', '2', '3', '4', '5', '6', '0', '7', '8', '9', 'X']);
     expect(TOOLS.find((t) => t.id === 'demolish')!.alt).toEqual(['Backspace', 'Delete']);
     expect(TOOLS.filter((t) => t.divider).map((t) => t.id)).toEqual(['road', 'river', 'paint']);
   });

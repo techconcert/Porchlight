@@ -46,7 +46,7 @@ export const WORLDS: readonly World[] = [
     highlights: ['Walkable multi-level glass tubes', 'Shell-and-coral buildings and bubble skylights', 'Pod subs, whales and turtles on migration'],
   },
   {
-    id: 'lantern', name: 'Lantern Valley', status: 'playable', art: 'art/worlds/lantern.webp', accent: 0xc2412d, dev: true,
+    id: 'lantern', name: 'Lantern Valley', status: 'playable', art: 'art/worlds/lantern.webp', accent: 0xc2412d,
     pitch: 'A valley village that blends Chinese and Japanese motifs, with curved roofs, stone lanes and floating lanterns.',
     highlights: ['Upturned eaves, horse-head walls and paper lattice', 'Blossom, maples and snow on curved roofs', 'Palanquins, porters, ox carts and sampans'],
     load: () => import('./lantern').then((m) => m.lanternTheme),
@@ -58,7 +58,7 @@ export const WORLDS: readonly World[] = [
     load: () => import('./hearthmoor').then((m) => m.hearthmoorTheme),
   },
   {
-    id: 'oasis', name: 'Palm Oasis', status: 'playable', art: 'art/worlds/oasis.webp', accent: 0x2f6e9e, dev: true,
+    id: 'oasis', name: 'Palm Oasis', status: 'playable', art: 'art/worlds/oasis.webp', accent: 0x2f6e9e,
     pitch: 'A Saharan oasis town of whitewashed mudbrick around foggara channels and date palms, with a busy souk.',
     highlights: ['Flat-roofed mudbrick houses and blue-green doors', 'Date palms, channels and camel strings crossing the dunes', 'Oil-lamp nights under an indigo sky'],
     load: () => import('./oasis').then((m) => m.oasisTheme),
