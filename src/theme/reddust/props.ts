@@ -107,6 +107,13 @@ function tree(b: Builder, kind: TreeKind, x: number, z: number, s: number, lod: 
   } finally { b.xf = xf; }
 }
 
+/** The pods' night glow: a slightly larger translucent shell over the dome (grow lights within), drawn additively by the engine, faded in at night. */
+function treeGlow(b: Builder, kind: TreeKind, lod: number): boolean {
+  if (kind === 'conifer' || lod === 2) return false;
+  const r = (kind === 'round' ? 0.5 : 0.34) * 1.02, tint = col(0xc070b0);
+  blob(b, [0, 0.1, 0], [r, r * 0.97, r], (i) => mulc(tint, 0.55 + 0.45 * (1 - i / 4)), { rows: lod ? 3 : 5, cols: lod ? 10 : 16 });
+  return true;
+}
 // ---------------------------------------------------------------------------------------------- street decor: wall frame (wall surface z = 0, +z out)
 const ZS = 0.045;
 const stack = (b: Builder, _w: number, lod: number): void => { crate(b, -0.05, 0, ZS, 0.1); crate(b, 0.07, 0, ZS, 0.08); if (!lod) crate(b, 0.0, 0.1, ZS, 0.08); };
@@ -165,5 +172,5 @@ export const events: EventKit = { ...bayEvents, stalls: 4, stall, boxes: 1, wind
 export const props: PropKit = {
   ...bayProps,
   coats: coatsRGB,
-  shaft: vent, gate: valve, tree, lamp: padLight, fence: bermRail, barrel: drum, crate, vegBed: rocks, flowers: pebbles, bench: seat, pond, fountain, hitch: bay, decor,
+  shaft: vent, gate: valve, tree, treeGlow, lamp: padLight, fence: bermRail, barrel: drum, crate, vegBed: rocks, flowers: pebbles, bench: seat, pond, fountain, hitch: bay, decor,
 };

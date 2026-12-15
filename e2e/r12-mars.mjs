@@ -6,7 +6,7 @@ const f = await launch({ port: 5182, dsf: 1, frozen: true, query: '?world=reddus
 const { page, errors, wait, view, at } = f;
 const fails = [];
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) fails.push(msg); };
-const PFX = process.env.P3 ? 'p3' : process.env.P2 ? 'p2' : 'p1';
+const PFX = process.env.P4 ? 'p4' : process.env.P3 ? 'p3' : process.env.P2 ? 'p2' : 'p1';
 const shot = async (name) => { const path = `${OUT}${PFX}-${name}.png`; await page.screenshot({ path }); console.log('shot', path, statSync(path).size, 'bytes'); };
 
 check(await page.evaluate(async () => (await import('/src/theme/index.ts')).theme().id) === 'reddust', 'theme is reddust');
@@ -47,7 +47,7 @@ check(moved > 0 && (kinds.has(0) || kinds.has(1) || kinds.has(2)), 'rovers drive
 check(acts.size >= 3, `suited crew did outpost acts: ${[...acts].join(', ')}`);
 const tools = await page.evaluate(() => [...document.querySelectorAll('#tools button')].map((b) => b.getAttribute('aria-label') ?? b.getAttribute('title') ?? b.textContent?.trim()));
 console.log('toolbar', tools);
-check(tools.some((t) => /Habitat/.test(t ?? '')) && tools.some((t) => /Pipeline/.test(t ?? '')) && tools.some((t) => /Greenhouse/.test(t ?? '')) && !tools.some((t) => /Pier/.test(t ?? '')), 'tools are renamed (Habitat, Pipeline, Greenhouse) and the Pier is hidden');
+check(tools.some((t) => /Habitat/.test(t ?? '')) && tools.some((t) => /Pipeline/.test(t ?? '')) && tools.some((t) => /Greenhouse/.test(t ?? '')) && tools.some((t) => /Landing\s*pad/.test(t ?? '')), 'tools are renamed (Habitat, Pipeline, Greenhouse) and the Pier tool reads Landing pad');
 
 // side-on close-ups of each vehicle kind: re-skin up to three driving cars as cart, wagon and rider
 await at(12);
@@ -72,7 +72,7 @@ await view(...street); await wait(1200); await shot('night-street');
 const site = await page.evaluate(() => { const s = window.porchlight.data.sites[0]; return s ? { x: s.x, y: s.y, id: s.kind } : null; });
 console.log('site', JSON.stringify(site));
 if (site) { await at(9); await view([site.x + 1.6, 1.4, -site.y + 2.2], [site.x, 0.2, -site.y]); await wait(1200); await shot('site'); }
-if (process.env.P2 || process.env.P3) {
+if (process.env.P2 || process.env.P3 || process.env.P4) {
   // #134 habitat close-ups and #135 features: the nearest buildings, the landing pad, the reactor
   const b = await page.evaluate(() => { const { grid, occ } = window.porchlight; let best = null, d = 1e9; for (let v = 0; v < grid.vertexCount; v++) { if (occ.floors(v) !== 1 || grid.boundary[v]) continue; const x = grid.positions[v * 2], y = grid.positions[v * 2 + 1], e = Math.hypot(x, y); if (e < d) { d = e; best = { x, y, f: occ.floors(v) }; } } return best; });
   console.log('hab', JSON.stringify(b), await page.evaluate(() => { const v = window.porchlight.view; return JSON.stringify([v.camera.position.toArray(), window.porchlight.config.LATTICE_EDGE]); }));
@@ -88,6 +88,22 @@ if (process.env.P2 || process.env.P3) {
   }
   const feats = await page.evaluate(() => window.porchlight.data.landmarks ?? null);
   console.log('features', JSON.stringify(feats));
+}
+if (process.env.P4) {
+  // R12 p4: the landing pad from the tool, Raise steps, the pipeline close, night greenhouse glow, a rover at sunset
+  const pad = await page.evaluate(() => { const { grid, occ, edit } = window.porchlight; const c = []; for (let v = 0; v < grid.vertexCount; v++) if (occ.canAdd(v, 'pier')) c.push(v); if (!c.length) return null; const v0 = c[0]; const chain = [v0]; edit(v0, 'add', () => occ.addPier(v0)); for (let i = 0; i < 4; i++) { const last = chain[chain.length - 1]; const n = new Set(); for (let q = 0; q < grid.quadCount; q++) for (let k = 0; k < 4; k++) { const a = grid.quads[q * 4 + k], b = grid.quads[q * 4 + (k + 1) % 4]; if (a === last) n.add(b); if (b === last) n.add(a); } const nx = [...n].find((q) => occ.canAdd(q, 'pier')); if (nx === undefined) break; edit(nx, 'add', () => occ.addPier(nx)); chain.push(nx); } return { n: c.length, chain, x: grid.positions[v0 * 2], y: grid.positions[v0 * 2 + 1] }; });
+  console.log('pad', JSON.stringify(pad));
+  if (pad) { await at(11); await view([pad.x + 2.2, 1.8, -pad.y + 2.6], [pad.x, 0.1, -pad.y]); await wait(1200); await shot('pad'); }
+  const lift = await page.evaluate(() => { const { grid, occ, view } = window.porchlight; let best = null, d = 1e9; for (let v = 0; v < grid.vertexCount; v++) { if (grid.boundary[v] || occ.floors(v) || occ.hasRoad(v) || !occ.canRaise(v)) continue; const e = Math.hypot(grid.positions[v * 2], grid.positions[v * 2 + 1]); if (e < d) { d = e; best = v; } } if (best === null) return null; for (let r = 0; r < 3; r++) occ.raise(best); view.setTerrain(); return { x: grid.positions[best * 2], y: grid.positions[best * 2 + 1] }; });
+  console.log('lift', JSON.stringify(lift));
+  if (lift) { await at(11); await view([lift.x + 2.4, 1.6, -lift.y + 2.8], [lift.x, 0.3, -lift.y]); await wait(1200); await shot('raise'); }
+  const pipe = await page.evaluate(() => { const { grid, occ } = window.porchlight; for (let v = 0; v < grid.vertexCount; v++) if (occ.hasRiver(v)) return { x: grid.positions[v * 2], y: grid.positions[v * 2 + 1] }; return null; });
+  console.log('pipe', JSON.stringify(pipe));
+  if (pipe) { await at(11); await view([pipe.x + 1.6, 1.0, -pipe.y + 1.8], [pipe.x, 0.05, -pipe.y]); await wait(1200); await shot('pipeline-close'); }
+  const gh = await page.evaluate(() => { const t = window.porchlight.props.items.trees.find((q) => q.kind !== 1); return t ? { x: t.x, y: t.y } : null; });
+  console.log('gh', JSON.stringify(gh));
+  if (gh) { await at(23); await view([gh.x + 2.2, 1.5, -gh.y + 2.6], [gh.x, 0.2, -gh.y]); await wait(1500); await shot('night-greenhouse'); }
+  await at(12); await view([0, 90, 70], [0, 0, 0]); await wait(1500); await shot('overview');
 }
 check(errors.length === 0, `no console errors${errors.length ? ': ' + errors.slice(0, 5).join(' | ') : ''}`);
 await f.close();

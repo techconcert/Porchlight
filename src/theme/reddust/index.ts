@@ -33,5 +33,6 @@ export const reddustTheme: Theme = {
   kit: { ...bayTheme.kit, building, ground },
   // flat shielded roofs, no chimneys, no spires, sintered tracks with berm-edged rover bays in place of painted ones
   build: { ...bayTheme.build, spires: false, chimney: { gable: 0, hip: 0 }, floorsAt, plots: { max: 2, rare: 0.3 }, lane: { unpaved: true } },
+  piers: { plain: true, pad: true },
   props,
 };

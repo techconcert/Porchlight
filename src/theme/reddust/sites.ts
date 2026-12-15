@@ -119,7 +119,7 @@ function reactor(b: Builder, s: SiteBuild): void {
   sweep(b, [[-0.15, 0.17, -0.25], [-0.15, 0.2, -0.25]], circleSec(0.47, s.lod ? 8 : 16), () => orange, { up: [1, 0, 0], round: 0.4, full: true }); // the hazard band
   sweep(b, [[0.7, 0, -0.45], [0.7, 0.4, -0.45], [0.7, 0.62, -0.45]], circleSec(0.11, s.lod ? 7 : 10), (t) => (t > 0.9 ? orange : alu), { up: [1, 0, 0], round: 0.5, scale: (t) => 1 - 0.25 * t, full: true }); // the cooling stack
   beam(b, [-0.9, 0.1, 0.2], [-0.5, 0.1, 0.2], 0.2, 0.18, 0.04, () => aluD, { up: [0, 1, 0] }); // the switch yard
-  const trench = [[0.1, 0.012, 0.15], [0.12, 0.012, 0.6], [0.35, 0.012, 1.2], [0.4, 0.012, 2.0]] as [number, number, number][]; // the buried cable: a low rounded mound, marker posts above it
+  const trench = [[0.1, 0.012, 0.15], [0.12, 0.012, 0.6], [0.35, 0.012, 1.2], [0.4, 0.012, 2.0], [0.2, 0.012, 2.9], [0.2, 0.012, 3.8]] as [number, number, number][]; // the buried cable: a low rounded mound, marker posts above it
   sweep(b, trench, roundRect(0.07, 0.03, 0.012, 1), () => mulc(reg, 0.8), { up: [0, 1, 0], round: 0.7 });
   if (s.lod === 2) return;
   for (const [x, , z] of trench.slice(1)) { post(b, x, z, 0.1, 0.01, orange); post(b, x + 0.12, z - 0.02, 0.07, 0.008, orange); }
@@ -176,7 +176,7 @@ const padKind: SiteKind = {
 };
 const reactorKind: SiteKind = {
   id: 'reactor', cells: 2, job: 'Watches the reactor gauges', build: reactor,
-  rule: { near: 'road', ground: 'flat', per: 10, max: 1, gap: 6 },
+  rule: { near: 'town', ground: 'flat', per: 10, max: 1, gap: 6, farFromHomes: 3.6, reach: 7 },
   spots: [{ x: 0.1, z: 1.05, fx: 0, fz: -1 }],
   acts: [act('rd-reactor', 'Reading the reactor gauges', () => 'note', 1, hand.tablet)],
 };
