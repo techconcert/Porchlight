@@ -5,6 +5,7 @@ import type { SiteAct, SiteKind, SiteBuild, WorkSiteKit } from '../sites';
 
 const teaG = col(0x3d6a3a), teaT = col(0x9cbb52), teaD = col(0x2f5230), earth = col(0x6e583c), bund = col(0x8a7650), bamboo = col(0xb4a15a), bambooG = col(0x7f9a4a), straw = col(0xc9a86a), strawD = col(0xa88a4c), timber = col(0x6b4a2e), timberD = col(0x45301f);
 const paper = col(0xf1ecd8), stone = col(0x8a8d88), stoneD = col(0x686b68), snow = col(0xeef3f6), riceG = col(0x6fa04a), riceL = col(0x9cc060), riceGold = col(0xd2a93c), stubble = col(0xb09a5a), leaf = col(0x6b9a3c), cocoon = col(0xf4eed8), black = col(0x24272b), hat = col(0xd4b878), water = col(0x7f9a8c), mud = col(0x8a7a5a);
+const earthC = col(0x5a4630);
 const WORK: readonly (readonly [number, number])[] = [[9, 15.5]];
 const ground = (season: SiteBuild['season'], base: ReturnType<typeof col>, k = 0.9) => (season === 'winter' ? mixc(base, snow, k) : base);
 const post = (b: Builder, x: number, z: number, y0: number, y1: number, r: number, c = timber) => sweep(b, [[x, y0, z], [x, y1, z]], circleSec(r, 6), (t) => mulc(c, 0.85 + 0.25 * t), { up: [1, 0, 0], round: 0.6 });
@@ -21,7 +22,7 @@ function tea(b: Builder, { lod, season }: SiteBuild): void {
   if (lod === 2) { slab(b, -L / 2, L / 2, -W / 2, W / 2, 0.1, season === 'winter' ? mixc(teaG, snow, 0.55) : base, 0.05); return; }
   for (let i = 0; i < rows; i++) {
     const z = -W / 2 + 0.2 + i * (W - 0.4) / (rows - 1), k = 0.92 + 0.12 * rnd(i, 3);
-    beam(b, [-L / 2 + 0.08, 0.075, z], [L / 2 - 0.08, 0.075, z], 0.3, 0.14, 0.07, (t, m) => mulc(mixc(base, teaD, m % 5 === 4 ? 0.3 : 0), k * (0.92 + 0.14 * rnd(Math.round(t * 22), i))), { up: [0, 1, 0], mid: [0, 0.09, z] });
+    beam(b, [-L / 2 + 0.08, 0.075, z], [L / 2 - 0.08, 0.075, z], 0.23, 0.15, 0.075, (t, m) => mulc(mixc(base, teaD, m % 5 === 4 ? 0.3 : 0), k * (0.92 + 0.14 * rnd(Math.round(t * 22), i))), { up: [0, 1, 0], mid: [0, 0.09, z] });
     if (season === 'winter') beam(b, [-L / 2 + 0.2, 0.15, z], [L / 2 - 0.2, 0.15, z], 0.2, 0.025, 0.012, () => snow, { up: [0, 1, 0] });
     else if (!lod && (season === 'spring' || season === 'summer')) for (let x = -L / 2 + 0.15; x < L / 2 - 0.1; x += 0.17) blob(b, [x + 0.04 * rnd(i, Math.round(x * 9)), 0.145, z + 0.05 * (rnd(i, Math.round(x * 5)) - 0.5)], [0.03, 0.016, 0.03], () => (season === 'spring' ? teaT : mixc(teaT, teaG, 0.5)), { rows: 2, cols: 5 });
   }
@@ -35,7 +36,10 @@ function tea(b: Builder, { lod, season }: SiteBuild): void {
 function paddy(b: Builder, { lod, season }: SiteBuild): void {
   const L = 3.1, W = 1.5, iw = 0.1;
   const wc = season === 'spring' ? mixc(water, mud, 0.5) : season === 'summer' ? mixc(water, riceG, 0.35) : season === 'autumn' ? mixc(mud, stubble, 0.3) : mixc(mud, snow, 0.7);
-  slab(b, -L / 2 - 0.08, L / 2 + 0.08, -W / 2 - 0.08, W / 2 + 0.08, 0.05, ground(season, bund, 0.85), 0.04);
+  const bc = ground(season, bund, 0.85); // the bund: four rounded earth banks round the field
+  slab(b, -L / 2 - 0.08, L / 2 + 0.08, -W / 2 - 0.08, -W / 2 + iw, 0.06, bc, 0.04); slab(b, -L / 2 - 0.08, L / 2 + 0.08, W / 2 - iw, W / 2 + 0.08, 0.06, bc, 0.04);
+  slab(b, -L / 2 - 0.08, -L / 2 + iw, -W / 2, W / 2, 0.06, bc, 0.04); slab(b, L / 2 - iw, L / 2 + 0.08, -W / 2, W / 2, 0.06, bc, 0.04);
+  slab(b, -L / 2, L / 2, -W / 2, W / 2, 0.02, mixc(earthC, mud, 0.5), 0.01);
   slab(b, -L / 2 + iw, L / 2 - iw, -W / 2 + iw, W / 2 - iw, season === 'spring' || season === 'summer' ? 0.035 : 0.06, wc, 0.015); // the mud or water, below the bund top
   if (lod === 2) { slab(b, -L / 2 + 0.15, L / 2 - 0.15, -W / 2 + 0.15, W / 2 - 0.15, 0.04, season === 'autumn' ? riceGold : season === 'summer' ? riceG : wc, 0.015); return; }
   const cols = lod ? 9 : 17, rws = lod ? 4 : 6;
@@ -60,8 +64,7 @@ function silk(b: Builder, { lod, season }: SiteBuild): void {
   const roof = ground(season, straw, 0.8);
   if (lod === 2) { blob(b, [0, 0.4, 0], [0.82, 0.3, 0.62], () => roof, { rows: 3, cols: 8 }); return; }
   for (const x of [-0.62, 0.62]) for (const z of [-0.42, 0.42]) post(b, x, z, 0.04, 0.55, 0.035);
-  for (const sg of [-1, 1]) beam(b, [0, 0.54, sg * 0.04], [0, 0.82, sg * 0.04], 1.7, 0.07, 0.03, (t) => mulc(roof, 0.9 + 0.15 * t), { up: [0, 1, 0], mid: [0, 0.7 - 0.0, sg * 0.3] }); // hip-less pitched thatch, both slopes
-  for (const sg of [-1, 1]) beam(b, [0, 0.5, sg * 0.65], [0, 0.6, sg * 0.46], 1.7, 0.06, 0.025, (t) => mulc(strawD, 0.9 + 0.1 * t), { up: [0, 1, 0] }); // the eave overhang
+  for (const sg of [-1, 1]) beam(b, [0, 0.5, sg * 0.56], [0, 0.82, sg * 0.02], 1.5, 0.07, 0.03, (t) => mulc(roof, 0.88 + 0.16 * t), { up: [0, 1, 0] }); // pitched thatch, both slopes with an overhang
   beam(b, [-0.88, 0.84, 0], [0.88, 0.84, 0], 0.07, 0.06, 0.025, () => strawD, { up: [0, 1, 0] }); // ridge roll
   const tiers = lod ? 2 : 3;
   for (const sx of [-0.3, 0.3]) for (let t = 0; t < tiers; t++) { // rack uprights and shelves

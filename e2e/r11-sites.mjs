@@ -1,8 +1,8 @@
 // Release 11 work sites check (#176): per world (hearthmoor, frostfjord) boots, generates a town, checks sites exist on free land, residents walk to them and work there in working hours, each kind shown per season.
-// Run: CHROME_PATH=/opt/pw-browsers/chromium node e2e/r11-sites.mjs [hearthmoor|frostfjord] [--port=5183]  -> /mnt/project-files/r11/sites/*.png (software GL, several minutes per world).
+// Run: CHROME_PATH=/opt/pw-browsers/chromium node e2e/r11-sites.mjs [hearthmoor|frostfjord|lantern|oasis] [--port=5183]  -> /mnt/project-files/r11/sites/*.png (software GL, several minutes per world).
 import { mkdirSync, statSync } from 'node:fs';
 import { launch } from './fixtures.mjs';
-const OUT = '/mnt/project-files/r11/sites/';
+const OUT = process.env.OUT ?? '/mnt/project-files/r11/sites/';
 mkdirSync(OUT, { recursive: true });
 const port = Number(process.argv.find((a) => a.startsWith('--port='))?.slice(7) ?? 5183);
 const worlds = process.argv.slice(2).filter((a) => !a.startsWith('--'));
@@ -108,6 +108,10 @@ for (const world of worlds) {
   const kinds = new Set(info.map((s) => s.kind));
   check(info.length >= 3, `sites placed (${info.length}: kinds ${[...kinds].join(',')})`);
   check(kinds.size >= 2, 'at least two site kinds');
+  const names = await page.evaluate(async () => { const k = (await import('/src/theme/index.ts')).theme().sites.kinds; return { ids: k.map((x) => x.id), acts: k.flatMap((x) => x.acts.map((a) => a.id)) }; });
+  const want = { lantern: ['tea-rows', 'rice-paddy', 'silk-house', 'paper-yard', 'canal-bank'], oasis: ['palm-garden', 'seguia-gate', 'shaduf-well', 'pottery-yard', 'date-mats'] }[world];
+  if (want) check(want.every((id) => names.ids.includes(id)), `${world} defines its kinds`);
+  check(new Set(names.acts).size === names.acts.length && names.acts.every((a) => !a.startsWith(world === 'lantern' ? 'oa-' : 'ln-') || world !== 'lantern' && world !== 'oasis'), 'act ids unique per theme');
   check(info.every((s) => s.free && s.nodes === s.spots), 'all sites on free land with linked spots');
 
   // a game day at speed: residents walk to the sites and work there
