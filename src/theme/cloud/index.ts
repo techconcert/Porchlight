@@ -31,7 +31,7 @@ export const cloudTheme: Theme = {
   palette, sky, surround, openSea, sound, tools, text, keeps, ambience, mobility, residents, props, sites,
   trades: tradeKit,
   kit: { ...bayTheme.kit, building, ground },
-  // steep roofs on lean-to tiers instead of flat terraces; slate and brick tile (style 1), dark and larch shingle (style 2), verdigris scallops (style 0); stone-flag walks
-  build: { ...rules, roofRise: rules.roofRise * 1.25, terraces: false, tiers: true, spires: false, floorsAt, roofStyle: (roof) => [1, 2, 0, 2, 1][roof] ?? 1, lane: { unpaved: true }, plots: { max: 3, rare: 0.4 } },
+  // steep roofs on lean-to tiers instead of flat terraces; slate and brick tile (style 1), dark and larch shingle (style 2), (no verdigris scallops: they read as an olive pyramid, #193); stone-flag walks
+  build: { ...rules, roofRise: rules.roofRise * 1.25, terraces: false, tiers: true, spires: false, floorsAt, roofStyle: (roof) => [1, 2, 1, 2, 1][roof] ?? 1, lane: { unpaved: true }, plots: { max: 3, rare: 0.4 } },
   piers: { plain: true, brackets: true },
 };

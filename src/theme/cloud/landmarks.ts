@@ -37,10 +37,8 @@ function mastAt(b: Builder, lod: number): void {
   // winch house at the foot: whitewashed box, steep slate roof, green door, a coil of rope
   const hx = 0.62, hz = 0.1;
   beam(b, [hx - 0.2, 0.15, hz], [hx + 0.2, 0.15, hz], 0.3, 0.3, 0.04, (_t, m) => mulc(cream, 0.94 + 0.05 * (m % 2)), { up: [0, 0, 1] });
-  beam(b, [hx - 0.25, 0.34, hz], [hx + 0.25, 0.34, hz], 0.4, 0.04, 0.015, () => mulc(slate, 0.95));
-  for (const s of [-1, 1]) beam(b, [hx - 0.26, 0.355, hz + s * 0.02], [hx + 0.26, 0.54, hz + s * 0.0], 0.04, 0.02, 0.008, () => slate, { up: [0, 0, 1] });
-  beam(b, [hx - 0.25, 0.34, hz], [hx + 0.25, 0.34, hz], 0.36, 0.02, 0.01, () => slate);
-  beam(b, [hx - 0.25, 0.4, hz - 0.17], [hx + 0.25, 0.4, hz - 0.17], 0.02, 0.1, 0.008, () => slate);
+  // one smooth rounded gable roof (a prism along the ridge, soft eaves), no crossed slabs
+  sweep(b, [[hx - 0.28, 0.33, hz], [hx + 0.28, 0.33, hz]], [[0.25, 0], [0.235, 0.035], [0.17, 0.1], [0.085, 0.16], [0, 0.185], [-0.085, 0.16], [-0.17, 0.1], [-0.235, 0.035], [-0.25, 0]], (_t, m) => mulc(slate, 1.2 + 0.12 * Math.sin(m)), { up: [0, 1, 0], round: 0.5 });
   // door and winch drum
   beam(b, [hx - 0.04, 0.1, hz + 0.152], [hx - 0.04, 0.2, hz + 0.152], 0.08, 0.02, 0.008, () => door, { up: [0, 0, 1] });
   sweep(b, [[hx + 0.12, 0.1, hz + 0.18], [hx + 0.12, 0.1, hz + 0.26]], circleSec(0.045, 8), () => timber, { up: [0, 1, 0], round: 0.5 });
