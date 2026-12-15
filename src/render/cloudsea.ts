@@ -2,7 +2,7 @@
 // falls into a sea of clouds; hanging rock spurs and roots grow from the cliff, a few small floating islets with their own rocky undersides hang beyond, and a distant airship drifts by.
 // One polar rock mesh (a heightfield of the shore field, vertex colours, rock fading into mist below the cloud top), one cloud layer (a fog-aware noise shader, tinted by the sky key's `water` colour),
 // instanced puffs rising from it, and one merged mesh of spurs, roots and islets: five draw calls, no per-frame geometry work.
-import { BufferAttribute, BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, MeshLambertMaterial, ShaderMaterial, UniformsLib, UniformsUtils, Vector3, type Scene } from 'three';
+import { BufferAttribute, BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, Raycaster, ShaderMaterial, UniformsLib, UniformsUtils, Vector3, type Scene } from 'three';
 import type { Grid } from '../grid/grid';
 import { WATERLINE } from '../grid/seabed';
 import { mouthChannel } from './mouth';
@@ -90,7 +90,7 @@ function spur(b: Builder, x: number, y: number, z: number, r: number, len: numbe
 function root(b: Builder, x: number, y: number, z: number, len: number, seed: number, outward: [number, number]): void {
   const M = 8, P: [number, number, number][][] = [];
   for (let m = 0; m <= M; m++) {
-    const t = m / M, rad = 0.05 * (1 - 0.85 * t), cx = x + outward[0] * 0.5 * t + Math.sin(t * 5 + seed) * 0.12 * t, cy = y - len * t, cz = z + outward[1] * 0.5 * t + Math.cos(t * 4 + seed) * 0.12 * t;
+    const t = m / M, rad = 0.07 * (1 - 0.88 * t), cx = x + outward[0] * 0.5 * t + Math.sin(t * 5 + seed) * 0.3 * t, cy = y - len * t * (1 - 0.1 * Math.sin(t * 6 + seed)), cz = z + outward[1] * 0.5 * t + Math.cos(t * 4 + seed) * 0.3 * t;
     const ring: [number, number, number][] = [];
     for (let k = 0; k <= 4; k++) { const a = (k % 4) / 4 * Math.PI * 2; ring.push([cx + Math.cos(a) * rad, cy, cz + Math.sin(a) * rad]); }
     P.push(ring);
@@ -204,7 +204,7 @@ export function createCloudSea(scene: Scene, grid: Grid, discRadius: number, bed
   edge.forEach((e, i) => {
     const h = hash2(i, 5);
     if (h < 0.2) spur(b, e.x + e.nx * 0.3, -1.8, e.z + e.nz * 0.3, 1.0 + 1.0 * hash2(i, 6), 6 + 9 * hash2(i, 7), i, [e.nx * 0.15, e.nz * 0.15]);
-    else if (h < 0.5) root(b, e.x + e.nx * 0.1, -0.15, e.z + e.nz * 0.1, 2 + 5 * hash2(i, 8), i, [e.nx, e.nz]);
+    else if (h < 0.5) root(b, e.x + e.nx * 0.1, -0.15, e.z + e.nz * 0.1, 1.5 + 2.5 * hash2(i, 8), i, [e.nx, e.nz]);
   });
   // landmarks on rock pillars just past the rim: the mooring mast and the weather mill
   const lm = theme().surround.landmarks;
@@ -286,6 +286,9 @@ export function createCloudSea(scene: Scene, grid: Grid, discRadius: number, bed
   });
   const mouths = new Map<number, [number, number][]>();
   let fallMesh: Mesh | null = null;
+  const rc = new Raycaster(); let rockMesh: Mesh | null = null;
+  let spurMesh: Mesh | null = null; // fresh meshes over the rock and the spurs for casting (the scene ones have no raycast)
+  const rockCast = () => { const m = (rockMesh ??= new Mesh(rockGeo, new MeshBasicMaterial({ side: DoubleSide }))); spurMesh ??= new Mesh(extraGeo, m.material); return [m, spurMesh]; };
   const rebuildFalls = () => {
     if (fallMesh) { group.remove(fallMesh); fallMesh.geometry.dispose(); fallMesh = null; }
     const seen = new Set<string>(), pos: number[] = [], uv: number[] = [], idx: number[] = [], P = grid.positions, N = 22;
@@ -294,9 +297,26 @@ export function createCloudSea(scene: Scene, grid: Grid, discRadius: number, bed
       const vx = P[v * 2]!, vz = -P[v * 2 + 1]!, wx = P[w * 2]!, wz = -P[w * 2 + 1]!, l = Math.hypot(wx - vx, wz - vz), dx = (wx - vx) / l, dz = (wz - vz) / l;
       let t = 0;
       for (; t < l; t += 0.05) if (grid.seabed.dist(Math.min(bnd.x1, Math.max(bnd.x0, vx + dx * t)), Math.min(bnd.y1, Math.max(bnd.y0, -(vz + dz * t)))) - WATERLINE > 0) break;
-      const lx = vx + dx * t, lz = vz + dz * t, half = Math.min(0.42, Math.max(0.22, mouthChannel(grid, v, w).r0 * 0.9)), base = pos.length / 3;
+      const lx = vx + dx * t, lz = vz + dz * t, rocks = rockCast(), half = Math.min(0.42, Math.max(0.22, mouthChannel(grid, v, w).r0 * 0.9));
+      // a shallow channel over the grass shelf from the river's end to the lip, so the stream reaches the edge (laid on the rock top)
+      const cb = pos.length / 3, CN = Math.max(2, Math.ceil(t / 0.15)), cw = half * 0.8;
+      for (let i = 0; i <= CN; i++) {
+        const tt = (i / CN) * t, cx = vx + dx * tt, cz = vz + dz * tt;
+        for (const sgn of [-1, 1]) {
+          const ox = cx - dz * cw * sgn, oz = cz + dx * cw * sgn; rc.set(new Vector3(ox, 3, oz), new Vector3(0, -1, 0));
+          const h = rc.intersectObjects(rocks, false)[0];
+          pos.push(ox, (h ? h.point.y : 0) + 0.03, oz); uv.push(sgn, 0);
+        }
+        if (i > 0) { const a = cb + (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+      }
+      const base = pos.length / 3;
+      let prevOut = 0;
       for (let i = 0; i <= N; i++) {
-        const k = i / N, depth = 0.02 + Math.pow(k, 1.6) * (-CLOUD_Y + 9), out = faceOut(depth) + 0.28 + 0.1 * k, y = -0.1 - depth, wd = half * (1 + 0.5 * k), v1 = Math.min(1, depth / (-CLOUD_Y + 8));
+        const k = i / N, depth = 0.02 + Math.pow(k, 1.6) * (-CLOUD_Y + 9), y = -0.1 - depth, wd = half * (1 + 0.5 * k), v1 = Math.min(1, depth / (-CLOUD_Y + 8));
+        // clear of the real rock: cast inward at this height (centre and both edges) and stand 0.12 off the first hit
+        let out = faceOut(depth) + 0.3;
+        for (const sg of [-1, 0, 1]) { rc.set(new Vector3(lx + dx * 6 - dz * wd * sg, y, lz + dz * 6 + dx * wd * sg), new Vector3(-dx, 0, -dz)); const h = rc.intersectObjects(rocks, false)[0]; if (h) out = Math.max(out, 6 - h.distance + 0.12); }
+        out = prevOut = Math.max(out, prevOut - 0.05);
         for (const sgn of [-1, 1]) { pos.push(lx + dx * out - dz * wd * sgn, y, lz + dz * out + dx * wd * sgn); uv.push(sgn, v1); }
         if (i > 0) { const a = base + (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
       }
@@ -323,6 +343,6 @@ export function createCloudSea(scene: Scene, grid: Grid, discRadius: number, bed
       extras.position.y = Math.sin(seconds * 0.15) * 0.05;
       if (ship) { const a = seconds * 0.012 + 1.2, d = rl * 2.1; ship.position.set(Math.cos(a) * d, 5 + Math.sin(seconds * 0.1) * 0.6, Math.sin(a) * d); ship.rotation.y = -a - Math.PI / 2; }
     },
-    dispose() { scene.remove(group); for (const o of [rockGeo, extraGeo, disc]) o.dispose(); for (const m of [mat, extraMat, cloudMat, puffMat, fallMat]) m.dispose(); fallMesh?.geometry.dispose(); puffs.dispose(); },
+    dispose() { scene.remove(group); for (const o of [rockGeo, extraGeo, disc]) o.dispose(); for (const m of [mat, extraMat, cloudMat, puffMat, fallMat]) m.dispose(); fallMesh?.geometry.dispose(); (rockMesh?.material as MeshBasicMaterial | undefined)?.dispose(); puffs.dispose(); },
   };
 }
