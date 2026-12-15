@@ -14,6 +14,7 @@ import type { Mood } from '../town/life';
  */
 export interface SkyKit {
   kind: 'dome' | 'space' | 'waterSurface';
+  /** (R12) `space` is built as the Mars variant (render/marssky.ts): a small sun with a blue sunset glow, stars and two moons over the dome (no planet); a thin sky, so the keys are butterscotch by day and near black at night. */
   keys: readonly SkyKey[];
   /** Soft aurora curtains in the night sky of the dome (Frostfjord). Absent: none are built. */
   aurora?: boolean;
@@ -37,7 +38,7 @@ export interface SurroundKit {
   /** Colour of the flat ground of a `plain` surround (hex); ignored by the other kinds. */
   plain?: number;
   /** A `plain` surround of rolling dunes (Palm Oasis): the plain is a displaced mesh instead of a flat disc: a pale salt-flat band round the land (`salt`), dunes rising beyond it (shaded `trough` to `crest`) and fading into the heat `haze` colour with distance. Absent: the flat disc. */
-  dunes?: { crest: number; trough: number; salt: number; haze: number };
+  dunes?: { crest: number; trough: number; salt: number; haze: number; /** Red Dust (R12): the plain is cratered regolith instead of dune ridges: this many craters (bowl and raised rim) on gentle swells; `salt` is then the pale printed-regolith band round the land. */ craters?: { count: number } };
   /** `cloudSea` (Cloudrest): a drifting airship far out in the cloud sea, built once at the origin heading +x (about 1 unit long at scale 1; the surround scales and flies it). Absent: none. */
   skyShip?: (b: Builder, lod: number) => void;
   /** The shallows freeze over with the season's snow (render/sea.ts `setIce`, Frostfjord). Absent: open water all year. */

@@ -31,6 +31,14 @@ const vnoise = (x: number, y: number): number => {
 };
 const sst = (a: number, b: number, x: number): number => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
+/** Deterministic craters (R12): positions beyond the flat band round the land, radii of a few cells to a few islands. */
+function craterList(count: number, ext: number, RA: number): { x: number; z: number; r: number; fresh: boolean }[] {
+  return Array.from({ length: count }, (_, i) => {
+    const a = hash2(i, 3.1) * Math.PI * 2, d = ext * (1.6 + 7 * Math.pow(hash2(i, 9.7), 1.3)), r = ext * (0.5 + 1.6 * hash2(i, 5.3) * hash2(i, 1.9));
+    return { x: Math.cos(a) * d, z: Math.sin(a) * d, r: Math.min(r, RA * 0.9), fresh: hash2(i, 7.7) > 0.7 };
+  });
+}
+
 function duneGeometry(discRadius: number, grid: Grid, look: NonNullable<ReturnType<typeof theme>['surround']['dunes']>): BufferGeometry {
   const ext = discRadius / 40, bnd = grid.seabed.bounds, RA = 3.6 * ext, NL = 26, NG = 22, NS = 120;
   /** Distance from the land (world units): the seabed's field inside its bounds, plus the distance to the bounds outside them. */
@@ -43,15 +51,25 @@ function duneGeometry(discRadius: number, grid: Grid, look: NonNullable<ReturnTy
   for (let i = 1; i <= NG; i++) radii.push(RA * Math.pow(discRadius / RA, i / NG));
   const rings = radii.length, pos = new Float32Array(rings * NS * 3), colr = new Float32Array(rings * NS * 3), idx: number[] = [];
   const crest = new Color(look.crest), trough = new Color(look.trough), salt = new Color(look.salt), haze = new Color(look.haze), tmp = new Color();
-  const wl = ext * 0.6, flat = 0.5, rise = ext * 0.2;
+  const wl = ext * 0.6, flat = 0.5, rise = ext * 0.2, craters = look.craters ? craterList(look.craters.count, ext, RA) : null;
   for (let i = 0; i < rings; i++) for (let j = 0; j < NS; j++) {
     const a = (j / NS) * Math.PI * 2, r = radii[i]!, x = Math.cos(a) * r, z = Math.sin(a) * r, d = landDist(x, -z);
     // wind from one side: dunes are long ridges across it; a warp bends the crest lines
     const wr = wl * (1 + r / (2.5 * ext)), u = x * 0.866 + z * 0.5, v = -x * 0.5 + z * 0.866, wx = vnoise(u / (wr * 2.2) + 7, v / (wr * 2.2)) * 1.6; // (the dunes widen with distance: the far rings are coarse)
     const n = vnoise(u / wr + wx, v / (wr * 2.4)) * 0.75 + vnoise(u / (wr * 0.45) + 3, v / (wr * 0.9)) * 0.25;
     const k = sst(flat, flat + ext * 0.3, d) * (0.35 + 0.65 * sst(flat, ext * 1.6, d)); // flat near the land, full dunes beyond
-    const ridge = 1 - Math.pow(Math.abs(1 - 2 * n), 1.7); // rounded crests
-    const h = k * (ridge - 0.4) * rise * (1 + 0.6 * sst(ext, ext * 5, r)) * (1 - 0.7 * sst(ext * 5, ext * 12, r)) - 0.02;
+    let ridge = 1 - Math.pow(Math.abs(1 - 2 * n), 1.7); // rounded crests
+    let h = k * (ridge - 0.4) * rise * (1 + 0.6 * sst(ext, ext * 5, r)) * (1 - 0.7 * sst(ext * 5, ext * 12, r)) - 0.02;
+    if (craters) { // regolith: gentle swells (no ridges), craters with a raised rim and a bowl, no ridges
+      ridge = n;
+      h = k * (n - 0.45) * rise * 0.7;
+      for (const c of craters) {
+        const q = Math.hypot(x - c.x, z - c.z) / c.r;
+        if (q < 1.45) h += k * c.r * 0.22 * (q < 1 ? -(1 - q * q) * 0.9 + 0.12 * q ** 3 : 0.12 * Math.exp(-((q - 1) ** 2) * 14)) * (c.fresh ? 1.4 : 1);
+        if (q < 1) ridge = Math.min(ridge, 0.25 + 0.4 * q);
+      }
+      h -= 0.02;
+    }
     pos.set([x, h, z], (i * NS + j) * 3);
     // colour: salt crust at the land's edge, sand dunes (crest lighter than trough), haze with distance
     tmp.copy(trough).lerp(crest, Math.min(1, Math.max(0, ridge)));
