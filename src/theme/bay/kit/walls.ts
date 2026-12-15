@@ -101,11 +101,12 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
   };
   /** Lap boards (R10, `extras().clad`): horizontal boards, each lapping over the one below with a soft proud lip; the board grid is global in z so neighbouring panels line up. Near copies carry the lip and the dark joint under it. */
   const boards = (a0: number, a1: number, z0: number, z1: number) => {
-    const bh = HAB ? (K.mid ? 0.09 : 0.04) : K.mid ? 0.12 : 0.075, lip = HAB ? 0.007 : 0.008, nu = Math.max(1, Math.ceil((a1 - a0) / 0.3));
+    const bh = HAB ? (K.mid ? 0.12 : 0.06) : K.mid ? 0.12 : 0.075, lip = HAB ? 0.012 : 0.008, nu = Math.max(1, Math.ceil((a1 - a0) / 0.3));
     const off = (z: number) => lip * (1 - (z - Math.floor(z / bh + 1e-9) * bh) / bh);
     for (let b = Math.floor(z0 / bh + 1e-9); b * bh < z1 - 1e-6; b++) {
       const za = Math.max(z0, b * bh), zb2 = Math.min(z1, (b + 1) * bh);
       if (zb2 - za < 1e-4) continue;
+      const band = HAB && (((b % 2) + 2) % 2 === 0) ? 0.93 : 1; // habitat print: alternate layers a shade darker
       const oa = off(za), ob = zb2 >= (b + 1) * bh - 1e-6 ? 0 : off(zb2);
       // face of the board, tilted a little (top tucked in, bottom proud): the normal leans up so each board catches its own light
       const tilt = (lip / bh) * 0.9;
@@ -113,7 +114,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
         const sa = a0 + ((a1 - a0) * i) / nu, sb = a0 + ((a1 - a0) * (i + 1)) / nu;
         const nA = wn(sa, za), nB = wn(sb, za), nC = wn(sb, zb2), nD = wn(sa, zb2);
         for (const n of [nA, nB, nC, nD]) { n[2] += tilt; const l = Math.hypot(n[0], n[1], n[2]); n[0] /= l; n[1] /= l; n[2] /= l; }
-        K.quad(Pt(sa, oa, za), Pt(sb, oa, za), Pt(sb, ob, zb2), Pt(sa, ob, zb2), slot, N3, [shAt(za) * 1.05, shAt(za) * 1.05, shAt(zb2) * 0.86, shAt(zb2) * 0.86], [nA, nB, nC, nD]);
+        K.quad(Pt(sa, oa, za), Pt(sb, oa, za), Pt(sb, ob, zb2), Pt(sa, ob, zb2), slot, N3, [shAt(za) * 1.05 * band, shAt(za) * 1.05 * band, shAt(zb2) * (HAB ? 0.78 : 0.86) * band, shAt(zb2) * (HAB ? 0.78 : 0.86) * band], [nA, nB, nC, nD]);
       }
       // the lip's underside above a joint (not at the panel's own bottom edge, where the plinth or sill meets it)
       if (zb2 >= (b + 1) * bh - 1e-6 && zb2 < z1 - 1e-6) K.quad(Pt(a0, 0, zb2), Pt(a1, 0, zb2), Pt(a1, lip, zb2), Pt(a0, lip, zb2), slot, [0, 0, -1], [0.55, 0.55, 0.55, 0.55]);

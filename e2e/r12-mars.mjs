@@ -6,7 +6,7 @@ const f = await launch({ port: 5182, dsf: 1, frozen: true, query: '?world=reddus
 const { page, errors, wait, view, at } = f;
 const fails = [];
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) fails.push(msg); };
-const PFX = process.env.P2 ? 'p2' : 'p1';
+const PFX = process.env.P3 ? 'p3' : process.env.P2 ? 'p2' : 'p1';
 const shot = async (name) => { const path = `${OUT}${PFX}-${name}.png`; await page.screenshot({ path }); console.log('shot', path, statSync(path).size, 'bytes'); };
 
 check(await page.evaluate(async () => (await import('/src/theme/index.ts')).theme().id) === 'reddust', 'theme is reddust');
@@ -72,7 +72,7 @@ await view(...street); await wait(1200); await shot('night-street');
 const site = await page.evaluate(() => { const s = window.porchlight.data.sites[0]; return s ? { x: s.x, y: s.y, id: s.kind } : null; });
 console.log('site', JSON.stringify(site));
 if (site) { await at(9); await view([site.x + 1.6, 1.4, -site.y + 2.2], [site.x, 0.2, -site.y]); await wait(1200); await shot('site'); }
-if (process.env.P2) {
+if (process.env.P2 || process.env.P3) {
   // #134 habitat close-ups and #135 features: the nearest buildings, the landing pad, the reactor
   const b = await page.evaluate(() => { const { grid, occ } = window.porchlight; let best = null, d = 1e9; for (let v = 0; v < grid.vertexCount; v++) { if (occ.floors(v) !== 1 || grid.boundary[v]) continue; const x = grid.positions[v * 2], y = grid.positions[v * 2 + 1], e = Math.hypot(x, y); if (e < d) { d = e; best = { x, y, f: occ.floors(v) }; } } return best; });
   console.log('hab', JSON.stringify(b), await page.evaluate(() => { const v = window.porchlight.view; return JSON.stringify([v.camera.position.toArray(), window.porchlight.config.LATTICE_EDGE]); }));

@@ -22,8 +22,8 @@ const sky: SkyKit = { kind: 'space', keys: palette.skyKeys };
 const surround: SurroundKit = { ...bayTheme.surround, kind: 'plain', plain: 0x9c6b4e, dunes: { crest: 0xa8765a, trough: 0x8e6046, salt: 0xb8a58c, haze: 0xc9a27e, craters: { count: 16 } }, water: palette.sea, shore: { sand: palette.sand, wet: palette.wet, bed: palette.bed } };
 const openSea: OpenSeaKit = { islets: false, cottages: false, lighthouse: false, boats: false, seaLife: false, wildlife: false, ferry: false };
 
-/** Storeys: low and bunkered: mostly one deck, a few two-deck cylinders and the odd three. */
-function floorsAt(n: number): number { return n < 0.62 ? 1 : n < 0.9 ? 2 : 3; }
+/** Storeys: low and bunkered: one deck, or a two-deck cylinder (capped at 2); Generate builds separate pods of 1 to 3 cells. */
+function floorsAt(n: number): number { return n < 0.78 ? 1 : 2; }
 
 export const reddustTheme: Theme = {
   ...bayTheme,
@@ -32,6 +32,6 @@ export const reddustTheme: Theme = {
   trades: tradeKit,
   kit: { ...bayTheme.kit, building, ground },
   // flat shielded roofs, no chimneys, no spires, sintered tracks with berm-edged rover bays in place of painted ones
-  build: { ...bayTheme.build, spires: false, chimney: { gable: 0, hip: 0 }, floorsAt, lane: { unpaved: true } },
+  build: { ...bayTheme.build, spires: false, chimney: { gable: 0, hip: 0 }, floorsAt, plots: { max: 2, rare: 0.3 }, lane: { unpaved: true } },
   props,
 };
