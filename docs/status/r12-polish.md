@@ -47,3 +47,14 @@ tsc clean; no src changes (Bay parity untouched, dry run skipped). e2e on port 5
 
 ## Checks
 tsc clean; vitest src/theme src/render 201 passed; e2e r11-lantern and r10-frostfjord ALL OK; Bay parity r5-audit --dry 30/30 byte-identical to r12m3 (pl4 deleted); lantern sweep shots refreshed (site, street1, mid).
+
+# R12 bugs5 (branch r12-bugs5, worktree wt-oasis)
+
+## #189 fixed (Lantern wedge through the gable wall)
+- Shadow hypothesis tested first and rejected: with the sun's castShadow off the black wedge is unchanged. It is geometry.
+- Cause (raycast + triangle dump at the wedge): in gableWall (src/theme/bay/kit/roof.ts) the base wall is cut at the horse-head stations `us`, but each horse-head step quad was one straight chord from a to b, while the wall top follows the curved eave line through the intermediate stations. The chord crosses it, leaving a thin widening gap with the dark roof behind (visible black wedge). Fix: the step foot now follows the same stations (sub-quads). Eastern only (`horse` is gated by extras().eastern), so Bay is untouched.
+- The "capped post" is a real closed post (cap tris at y 1.35) seen from 5 cm above its top at a grazing angle; not a defect.
+
+## #188 not fixed (Frostfjord arcs on snow)
+- Shadow-pass proof repeated: hiding all visible casters removes the arcs; invisible casters are irrelevant. Per-mesh bisection (one caster off at a time) pins it to ONE town chunk far-copy mesh (a `tq` attributed chunk Mesh with ~9.9k tris, bbox x -12..1.4, y 0.95..3.5, z -12.8..1.0 around the street camera). Earlier depth-material tries by `lit` class changed nothing, so the caster is a wall-class triangle (lit 0) of the far copy; the arcs are large (radius about 2), not thin acne. Next step: dump that mesh's triangles by lit/slot near the arc's light-space footprint and compare to the near copy (probably far-copy geometry that the near copy lacks, e.g. an eave/ring slot).
+- Grey translucent panel part of #188 also still open (see polish 3).
