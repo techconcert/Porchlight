@@ -24,3 +24,13 @@ Scope: #133 world data, sky and sound; #137 rovers; first pass of #136 crew and 
 - Landing pad (#135), reactor, supply lander festival, mesas and craters through Raise/Lower.
 - Moons and the blue sun glow need a camera aimed at the sky to see; stars show at night. No rover or suit emissive viewports on figures.
 - The full-day e2e (non-QUICK) was not run in this time box.
+
+# Release 12 phase 2: habitats (#134), first pass
+New gated look flag `hab` (src/theme/bay/kit/extras.ts; Bay and every other world never set it, so their geometry is untouched).
+- Walls (walls.ts, gated `HAB`): fine horizontal print lines (lap-board mechanism at 4 cm rows), no timber head beam, posts, lantern or plinth stones; round viewports with an aluminium ring replace cut windows (about 60% of walls); a deep rounded white airlock surround with an orange hatch sill round every door; a regolith berm (slot STEP, lighter than the ground) heaped against ground-floor walls, broken at doors.
+- Roofs: new src/theme/bay/kit/hab.ts, a shallow dome round every vertex (radius half a cell), meeting its neighbours at the eave line: no deck, no parapet. Roof furniture: vent, hatch with orange beacon, comms mast, radiator panel. Domes are flat-shaded: per-vertex normals cracked the surface in the renderer's cell warp.
+- Colour: printed regolith #B8A58C walls (pale print, hab white, aluminium, dark print), dome roofs printed/pale/aluminium, ground darkened to dust red (#8C5338 family), berms and the pipeline's insulated pipe in regolith tones (no white).
+- Floors: floorsAt stays at 1 to 3 in this pass (cap to 2 still to do).
+
+## Not done in this time box (#134 rest, #135)
+- Landing pad (Pier tool), reactor with buried cable, mesas and craters through Raise/Lower (terrain steps still painted stone walls), greenhouse pods glowing at night check, rover close-up review, cap floors at 2, comms-mast two-deck tall piece.
