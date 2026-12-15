@@ -388,11 +388,15 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
     const edge = (u: number, ext = 1): V3 => (alongS ? S.p3(1, u * ext) : S.p3(u * ext, 1));
     const m = alongS ? mid(k) : mid((k + 3) % 4);
     const dirOut: V3 = [Math.sign(m[0] - P[k]![0]), Math.sign(m[1] - P[k]![1]), 0];
-    for (let i = 0; i < n; i++) {
-      const a = edge(i / n), b = edge((i + 1) / n);
+    // Horse-head firewall (eastern): the wall is cut at the same stations as the steps above it (and at the ridge), so no sliver of roof shows between wall top and step foot.
+    const horse = extras().eastern && !(alongS ? S.valS : S.valT), extH = alongS ? tMax : sMax;
+    const us = horse ? [...new Set([...Array.from({ length: n + 1 }, (_, i) => i / n), ...Array.from({ length: 4 }, (_, i) => (i / 3) * extH)])].filter((u) => u <= 1 + 1e-9).sort((x, y) => x - y) : Array.from({ length: n + 1 }, (_, i) => i / n);
+    for (let i = 0; i + 1 < us.length; i++) {
+      const a = edge(us[i]!), b = edge(us[i + 1]!);
+      if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 1e-6) continue;
       K.quad([a[0], a[1], 0], [b[0], b[1], 0], b, a, wallSlot, dirOut, [0.85, 0.85, 1, 1]);
     }
-    if (extras().eastern && !(alongS ? S.valS : S.valT)) {
+    if (horse) {
       // Horse-head (Huizhou) firewall: the white end wall rises above the roof in three flat steps, each capped with black tile; low houses keep the plain rake.
       const nb = 3, th = 0.05, ext = alongS ? tMax : sMax, lift = 0.13;
       const stepTop = (i: number) => Math.max(edge(i / nb, ext)[2]!, edge((i + 1) / nb, ext)[2]!) + lift; // each step is flat-topped, a stair above the slope
