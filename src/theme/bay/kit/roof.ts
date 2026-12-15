@@ -126,8 +126,8 @@ export function roofSurface(c: States, k: number, gable: number, terr = 0, rise:
   const cone = ((mods.tower >> k) & 1) === 1;
   const nA = low(k1) || valS, nB = low(k3) || valT;
   // Gambrel/mansard profile, half-hip gable ends, wide hall ridge borders, and a lean-to (a roof corner whose neighbour is a taller wall: only a lone annex gets here).
-  const bell = extras().eastern ? 0 : ((mods.bell ?? 0) >> k) & 1,
-    pf = extras().eastern ? 0 : ((mods.prof ?? 0) >> k) & 1, halfS = gA && (((mods.half ?? 0) >> k) & 1) === 1, halfT = gB && (((mods.half ?? 0) >> (4 + k)) & 1) === 1;
+  const bell = extras().eastern || extras().alpine ? 0 : ((mods.bell ?? 0) >> k) & 1,
+    pf = extras().eastern || extras().alpine ? 0 : ((mods.prof ?? 0) >> k) & 1, halfS = gA && (((mods.half ?? 0) >> k) & 1) === 1, halfT = gB && (((mods.half ?? 0) >> (4 + k)) & 1) === 1;
   const wS = (((mods.wide ?? 0) >> k) & 1) === 1, wT = (((mods.wide ?? 0) >> (4 + k)) & 1) === 1, lS = c[k1] === 2, lT = c[k3] === 2;
   const eaveS = nA && !gA, eaveT = nB && !gB;
   const fB = eaveS ? 0 : 1, fD = eaveT ? 0 : 1, fC = nA || nB || low(k2) ? 0 : 1;
@@ -268,7 +268,7 @@ export interface RoofOut {
 /** Everything one roof corner needs: deck, shingles, caps, fascia, gable end, dormer. */
 export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlind: boolean): RoofOut {
   const thatch = o.shingle?.[k] === 3 && ((o.tower ?? 0) >> k & 1) === 0;
-  const S = roofSurface(c, k, o.gable, o.terr, o.rise, { valley: o.valley ?? 0, shoulder: o.shoulder ?? 0, tower: o.tower ?? 0, prof: o.prof ?? 0, half: o.half ?? 0, wide: o.wide ?? 0, bell: o.bell ?? 0, ov: thatch ? THATCH_OV : 0 });
+  const S = roofSurface(c, k, o.gable, o.terr, o.rise, { valley: o.valley ?? 0, shoulder: o.shoulder ?? 0, tower: o.tower ?? 0, prof: o.prof ?? 0, half: o.half ?? 0, wide: o.wide ?? 0, bell: o.bell ?? 0, ov: thatch ? THATCH_OV : extras().alpine ? 0.11 : 0 });
   if (S.terrace) {
     terraceCorner(K, S, c, k, o.terr, o.seed, o.lod, o.crenel);
     return { hf: () => 0, xy: S.xy, chimAt: [0.38, 0.38] };
@@ -486,6 +486,11 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
     for (let r = 0; !thatch && !cover && aMax - r * dr > 0.05; r++) {
       const b = aMax - r * dr, top = Math.max(b - dr * 1.45, 0);
       spans(across, cols, r % 2 === 1).forEach(([a0, a1], j) => tile(K, surf, slot, idBase + r * 97 + j, b, top, a0, a1, RM, undefined, r === 0, sty, slopeUp ? tvU : alongT ? tvT : tvS));
+    }
+    // Alpine: rafter ends under the deep eave, one every 0.17 m along the edge
+    if (extras().alpine && !o.lod && !K.mid && !slopeUp && S.eaveS !== S.eaveT) {
+      const n = Math.max(2, Math.round(across * 5));
+      for (let i = 0; i <= n; i++) { const p = surf(aMax, (across * i) / n); K.prism(p[0], p[1], 0.012, p[2] - 0.045, p[2] - 0.006, SLOT.RAIL, 0.01, 0.85); }
     }
     // Ridge half cap along the border opposite the eave (the neighbouring quad adds its own half).
     if (slopeUp ? !S.lean : S.eaveS !== S.eaveT) {

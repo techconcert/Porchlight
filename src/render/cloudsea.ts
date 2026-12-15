@@ -233,10 +233,11 @@ export function createCloudSea(scene: Scene, grid: Grid, discRadius: number, bed
   return {
     shore, shoreMaterial: mat,
     setGrid() {}, setRiverQuad() {}, setMouth() {}, riverAt: () => false, setPosts() {}, setFoam() {}, setIce() {}, setHuts() {},
-    update(water, seconds) {
-      cloudMat.uniforms.uTint!.value.copy(water);
+    update(water, seconds, cloud) {
+      const c = cloud ?? water; // the sky key's `water` is the streams' colour; the cloud sea takes the horizon colour
+      cloudMat.uniforms.uTint!.value.copy(c);
       cloudMat.uniforms.uTime!.value = seconds;
-      tint.copy(water); puffMat.color.copy(tint).multiplyScalar(0.95);
+      tint.copy(c); puffMat.color.copy(tint).multiplyScalar(0.95);
       extras.position.y = Math.sin(seconds * 0.15) * 0.05;
       if (ship) { const a = seconds * 0.012 + 1.2, d = rl * 2.1; ship.position.set(Math.cos(a) * d, 5 + Math.sin(seconds * 0.1) * 0.6, Math.sin(a) * d); ship.rotation.y = -a - Math.PI / 2; }
     },
