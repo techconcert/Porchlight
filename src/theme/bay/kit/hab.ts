@@ -9,13 +9,26 @@ const H = FLOOR_HEIGHT * 0.42; // dome rise
 export function habRoof(K: Kit, S: RoofSurf, _c: States, k: number, seed: number, lod: boolean): void {
   const slot = SLOT.ROOF + k, id = (seed * 131 + k * 17) * 1009 + 77;
   const o = S.xy(0, 0), es = S.xy(1, 0);
-  const f = (s: number, t: number) => Math.max(0, 1 - s * s - t * t); // a dome round the vertex, radius half a cell: it meets its neighbours' domes at the eave line, so a block is a cluster of domes
+  const f = (s: number, t: number) => (1 - s * s) * (1 - t * t); // a smooth cap over the cell quadrant with no clamp or kink (so the normals are clean): it meets its neighbours' domes at the eave line, so a block is a cluster of domes
   const z = (s: number, t: number) => 0.012 + H * f(s, t);
-  const N = lod ? 2 : K.mid ? 3 : 6;
+  const N = lod ? 3 : K.mid ? 4 : 6;
   const pt = (s: number, t: number): V3 => { const [x, y] = S.xy(s, t); return [x, y, z(s, t)]; };
-  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
-    const s0 = i / N, s1 = (i + 1) / N, t0 = j / N, t1 = (j + 1) / N, sh = (s: number, t: number) => 0.9 + 0.12 * f(s, t);
-    K.quad(pt(s0, t0), pt(s1, t0), pt(s1, t1), pt(s0, t1), slot, [0, 0, 1], [sh(s0, t0), sh(s1, t0), sh(s1, t1), sh(s0, t1)]);
+  // Smooth normals from the analytic surface (the same function at every shared point, so neighbouring quads and cells agree), and fine print rings (alternating slight shade bands by height).
+  const nrm = (s: number, t: number): [number, number, number] => {
+    const e = 0.01, a = pt(s + e, t), b = pt(s - e, t), c = pt(s, t + e), d = pt(s, t - e);
+    const u = [a[0] - b[0], a[1] - b[1], a[2] - b[2]], v = [c[0] - d[0], c[1] - d[1], c[2] - d[2]];
+    let n: [number, number, number] = [u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!];
+    if (n[2] < 0) n = [-n[0], -n[1], -n[2]];
+    const l = Math.hypot(...n) || 1; return [n[0] / l, n[1] / l, n[2] / l];
+  };
+  const sh = (s: number, t: number) => { const n = nrm(s, t); return 0.8 + 0.28 * Math.max(0, n[0] * 0.35 - n[1] * 0.3 + n[2] * 0.89); }; // baked soft light on the smooth surface (the engine's own normals stay up: per-vertex lit normals cracked under the cell warp)
+  // An underlay in the roof colour just under the cap: any hairline between cap triangles under the cell warp shows roof, not the ground.
+  K.quad([...S.xy(0, 0), 0.004], [...S.xy(1, 0), 0.004], [...S.xy(1, 1), 0.004], [...S.xy(0, 1), 0.004], slot, [0, 0, 1], [0.86, 0.86, 0.86, 0.86]);
+  const UP: [number, number, number] = [0, 0, 1];
+  const M = N;
+  for (let i = 0; i < M; i++) for (let j = 0; j < M; j++) {
+    const s0 = i / M, s1 = (i + 1) / M, t0 = j / M, t1 = (j + 1) / M;
+    K.quad(pt(s0, t0), pt(s1, t0), pt(s1, t1), pt(s0, t1), slot, [0, 0, 1], [sh(s0, t0), sh(s1, t0), sh(s1, t1), sh(s0, t1)], [UP, UP, UP, UP]);
   }
   if (lod || K.mid) return;
   // Roof furniture, one at most per quadrant (a vent, a hatch with a safety-orange beacon, or a short comms mast), in the white and aluminium of the hab.

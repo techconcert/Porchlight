@@ -34,3 +34,11 @@ New gated look flag `hab` (src/theme/bay/kit/extras.ts; Bay and every other worl
 
 ## Not done in this time box (#134 rest, #135)
 - Landing pad (Pier tool), reactor with buried cable, mesas and craters through Raise/Lower (terrain steps still painted stone walls), greenhouse pods glowing at night check, rover close-up review, cap floors at 2, comms-mast two-deck tall piece.
+
+# Release 12 phase 3: habitats separated, smooth domes, landing pad and reactor
+- Generate: `build.plots {max 2, rare 0.3}` (Hearthmoor rule) so pods of 1 to 3 cells stand apart with regolith between; floorsAt capped at 2 (22% two-deck cylinders).
+- Domes (hab.ts): one smooth cap per quadrant (f = (1-s^2)(1-t^2), no clamp or kink), vertex shades baked from the analytic normal and a fixed light, engine normals left up, an underlay in the roof colour beneath so warp hairlines do not show ground. Per-vertex lit normals and finer grids produced dark slivers under the cell warp (tried, reverted).
+- Print lines: 6 cm layers, proud lip 1.2 cm, alternate layers a shade darker, darker joints (gated HAB; visible in p3-habitat-close).
+- #135 as work sites (src/theme/reddust/sites.ts): landing-pad (sintered disc, painted rings, scorch, blast berm round the back, pad lights, lander on legs) and reactor (fenced compound, containment dome with hazard band, cooling stack, switch yard, buried cable as a marked low strip to the front). Test updated to seven sites.
+- Checks: tsc clean; vitest src/theme 134/135 then reddust test fixed (all pass); full-day e2e ALL OK; Bay parity 30/30 byte-identical vs r12m2.
+- Remaining: Pier tool still hidden (pad is a generated site, not player-placed); reactor is placed near a road, not far outside town; greenhouse night glow needs an emissive channel for trees (not done); Raise/Lower still painted stone walls (sloped regolith not done); tall two-deck piece has no extra comms mast; pad close-up often occluded by neighbours; the habitat dome still shows slight facets on far views.

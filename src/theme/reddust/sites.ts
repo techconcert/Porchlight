@@ -6,6 +6,7 @@ import type { SiteAct, SiteKind, SiteBuild, WorkSiteKit } from '../sites';
 import { props as hand } from './residents';
 
 const reg = col(0x9c6b4e), regD = col(0x7e5238), printed = col(0xb8a58c), printedD = col(0xa08c72), alu = col(0xc9ced3), aluD = col(0x9aa0a8), panel = col(0x2b3a55), panelL = col(0x3a4e72), orange = col(0xc0583a), white = col(0xedebe6);
+const lampL = col(0xffd9a0);
 const iceC = col(0xcfe6f0), iceD = col(0x9cc4d8), rockC = col(0x7a5a46), frost = col(0xece4de), pipe = col(0xe4e2dc), dark = col(0x1c2630), bagC = col(0xd8c8a8);
 const DAY: readonly (readonly [number, number])[] = [[6, 18]];
 
@@ -91,6 +92,42 @@ function craterRim(b: Builder, s: SiteBuild): void {
   for (let k = 0; k < 3; k++) blob(b, [-0.85 + 0.15 * k, 0.17, 0.45], [0.025, 0.03, 0.025], () => bagC, { rows: 2, cols: 5 });
 }
 
+
+/** The landing pad (#135, in place of the Pier): a round pad of sintered regolith with painted rings, a blast berm heaped round the back, pad lights and a lander on legs (flame-scorched plate, hatch, a ladder). */
+function landingPad(b: Builder, s: SiteBuild): void {
+  const seg = s.lod === 2 ? 8 : s.lod ? 14 : 28, ring = (r: number, y: number, a0 = 0, a1 = Math.PI * 2) => Array.from({ length: seg + 1 }, (_, i) => { const a = a0 + ((a1 - a0) * i) / seg; return [Math.cos(a) * r, y, Math.sin(a) * r - 0.1] as [number, number, number]; });
+  const R = 1.25;
+  blob(b, [0, 0.014, -0.1], [R, 0.028, R], (i) => mulc(frosted(s) ? mixc(printedD, frost, 0.4) : printedD, 0.96 + 0.06 * (i % 2)), { rows: s.lod === 2 ? 2 : 3, cols: seg }); // the sintered disc
+  sweep(b, ring(R * 0.82, 0.032), roundRect(0.05, 0.008, 0.003), () => white, { up: [0, 1, 0], round: 0.5 }); // painted rings
+  blob(b, [0, 0.03, -0.1], [0.34, 0.006, 0.34], () => mulc(dark, 3), { rows: 2, cols: 12 }); // scorch under the lander
+  sweep(b, ring(R + 0.22, 0.05, Math.PI * 1.08, Math.PI * 1.92), roundRect(0.3, 0.12, 0.05, 1), (t) => mulc(reg, 0.88 + 0.16 * rnd(Math.round(t * 20), 7)), { up: [0, 1, 0], round: 0.7, scale: (t) => 0.75 + 0.45 * Math.sin(Math.PI * t) }); // the blast berm, round the back
+  if (s.lod === 2) { blob(b, [0, 0.35, -0.1], [0.17, 0.3, 0.17], () => white, { rows: 3, cols: 7 }); return; }
+  const lc = [0.25, 0.25]; // the lander: three legs, a squat body, a cone top, a nozzle
+  for (let k = 0; k < 3; k++) { const a = (k / 3) * Math.PI * 2 + 0.5, x = Math.cos(a) * lc[0]!, z = Math.sin(a) * lc[1]! - 0.1; sweep(b, [[x * 0.45, 0.24, z * 0.45 - 0.045], [x, 0.03, z]], circleSec(0.014, 5), () => aluD, { up: [0, 1, 0], round: 0.4 }); blob(b, [x, 0.02, z], [0.04, 0.012, 0.04], () => alu, { rows: 2, cols: 6 }); }
+  blob(b, [0, 0.33, -0.1], [0.17, 0.12, 0.17], (i) => mulc(alu, 0.92 + 0.1 * (1 - i / 3)), { rows: 4, cols: s.lod ? 8 : 14 });
+  blob(b, [0, 0.5, -0.1], [0.12, 0.15, 0.12], () => white, { rows: 4, cols: s.lod ? 7 : 12 });
+  blob(b, [0, 0.14, -0.1], [0.07, 0.05, 0.07], () => mulc(dark, 2.4), { rows: 2, cols: 8 });
+  blob(b, [0.12, 0.35, 0.02], [0.045, 0.06, 0.012], () => orange, { rows: 2, cols: 6 }); // the hatch
+  for (let k = 0; k < 4; k++) { const a = (k / 4) * Math.PI * 2 + 0.8; blob(b, [Math.cos(a) * (R * 0.95), 0.03, Math.sin(a) * R * 0.95 - 0.1], [0.025, 0.012, 0.025], () => lampL, { rows: 2, cols: 6 }); } // pad lights
+}
+
+/** The fission reactor (#135, outside the town): a fenced compound with a white containment dome, a cooling stack, a hazard band, a switch yard box and the buried cable: a low trenched strip running to the front, marked with posts. */
+function reactor(b: Builder, s: SiteBuild): void {
+  const W = 1.5, D = 1.0;
+  blob(b, [0, 0.012, -0.1], [W, 0.024, D], () => printedD, { rows: 2, cols: s.lod ? 8 : 14 }); // the compound floor
+  blob(b, [-0.15, 0.2, -0.25], [0.46, 0.3, 0.46], (i) => mulc(white, 0.92 + 0.1 * (1 - i / 4)), { rows: 5, cols: s.lod ? 8 : 16 }); // the containment dome
+  sweep(b, [[-0.15, 0.17, -0.25], [-0.15, 0.2, -0.25]], circleSec(0.47, s.lod ? 8 : 16), () => orange, { up: [1, 0, 0], round: 0.4, full: true }); // the hazard band
+  sweep(b, [[0.7, 0, -0.45], [0.7, 0.4, -0.45], [0.7, 0.62, -0.45]], circleSec(0.11, s.lod ? 7 : 10), (t) => (t > 0.9 ? orange : alu), { up: [1, 0, 0], round: 0.5, scale: (t) => 1 - 0.25 * t, full: true }); // the cooling stack
+  beam(b, [-0.9, 0.1, 0.2], [-0.5, 0.1, 0.2], 0.2, 0.18, 0.04, () => aluD, { up: [0, 1, 0] }); // the switch yard
+  const trench = [[0.1, 0.012, 0.15], [0.12, 0.012, 0.6], [0.35, 0.012, 1.2], [0.4, 0.012, 2.0]] as [number, number, number][]; // the buried cable: a low rounded mound, marker posts above it
+  sweep(b, trench, roundRect(0.07, 0.03, 0.012, 1), () => mulc(reg, 0.8), { up: [0, 1, 0], round: 0.7 });
+  if (s.lod === 2) return;
+  for (const [x, , z] of trench.slice(1)) { post(b, x, z, 0.1, 0.01, orange); post(b, x + 0.12, z - 0.02, 0.07, 0.008, orange); }
+  const fence = (x0: number, z0: number, x1: number, z1: number) => { const n = Math.max(2, Math.round(Math.hypot(x1 - x0, z1 - z0) / 0.2)); for (let i = 0; i <= n; i++) post(b, x0 + ((x1 - x0) * i) / n, z0 + ((z1 - z0) * i) / n, 0.17, 0.008, aluD); beam(b, [x0, 0.14, z0], [x1, 0.14, z1], 0.01, 0.01, 0.004, () => alu, { up: [0, 1, 0] }); };
+  fence(-W, -D - 0.1, W, -D - 0.1); fence(-W, -D - 0.1, -W, D - 0.1); fence(W, -D - 0.1, W, D - 0.1); fence(-W, D - 0.1, -0.15, D - 0.1); fence(0.35, D - 0.1, W, D - 0.1); // (a gate gap at the front)
+  blob(b, [0.1, 0.17, D - 0.1], [0.04, 0.04, 0.005], () => orange, { rows: 2, cols: 6 }); // a warning sign
+}
+
 const act = (id: string, doing: string, mood: SiteAct['mood'], squash: number, prop: SiteAct['prop'], extra: Partial<SiteAct> = {}): SiteAct => ({ id, hours: DAY, mood, doing, squash, prop, ...extra });
 const along = (x: number, z: number, f: 1 | -1) => ({ x, z, fx: f, fz: 0 });
 
@@ -131,5 +168,17 @@ const rimKind: SiteKind = {
   acts: [act('rd-hammer', 'Out on EVA, hammering a rock sample', () => 'note', 0.7, hand.hammer, { hours: [[6, 14]] }), act('rd-label', 'Labelling samples', () => 'note', 1, hand.tablet, { hours: [[14, 18]] })],
 };
 
-export const sites: WorkSiteKit = { kinds: [solarKind, iceKind, printKind, mastKind, rimKind], share: 0.45, minHomes: 3, path: 0x9c7a62 };
+const padKind: SiteKind = {
+  id: 'landing-pad', cells: 2, job: 'Looks after the landing pad', build: landingPad,
+  rule: { near: 'town', ground: 'flat', per: 8, max: 1, gap: 6 },
+  spots: [{ x: 1.4, z: 0.9, fx: -1, fz: 0 }, { x: -1.3, z: 0.9, fx: 1, fz: 0 }],
+  acts: [act('rd-pad', 'Checking the lander on the pad', () => 'note', 1, hand.tablet)],
+};
+const reactorKind: SiteKind = {
+  id: 'reactor', cells: 2, job: 'Watches the reactor gauges', build: reactor,
+  rule: { near: 'road', ground: 'flat', per: 10, max: 1, gap: 6 },
+  spots: [{ x: 0.1, z: 1.05, fx: 0, fz: -1 }],
+  acts: [act('rd-reactor', 'Reading the reactor gauges', () => 'note', 1, hand.tablet)],
+};
+export const sites: WorkSiteKit = { kinds: [solarKind, iceKind, printKind, mastKind, rimKind, padKind, reactorKind], share: 0.45, minHomes: 3, path: 0x9c7a62 };
 void pipe;
