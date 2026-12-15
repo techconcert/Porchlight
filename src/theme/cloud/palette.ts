@@ -19,8 +19,8 @@ export const wallFamilies: readonly WallFamily[] = [
   { name: 'Ox-blood', tones: [0x8a4a3c, 0x7c4034, 0x985646], weight: 4 },
 ];
 export const roofColours: readonly RoofColour[] = [
-  { name: 'Slate', rgb: 0x4a5561, weight: 34 }, { name: 'Dark shingle', rgb: 0x5e4630, weight: 28 }, { name: 'Verdigris', rgb: 0x6f9a8a, weight: 10 },
-  { name: 'Larch shingle', rgb: 0x8a6a48, weight: 18 }, { name: 'Brick tile', rgb: 0x9a4a38, weight: 10 },
+  { name: 'Slate', rgb: 0x4a5561, weight: 44 }, { name: 'Dark shingle', rgb: 0x5e4630, weight: 30 }, { name: 'Verdigris', rgb: 0x6f9a8a, weight: 3 },
+  { name: 'Larch shingle', rgb: 0x7a5a3c, weight: 20 }, { name: 'Brick tile', rgb: 0x8a4a38, weight: 3 },
 ];
 const stones = [0xa8a69e, 0x9a9890, 0xb4b2aa, 0x8c8a82, 0xa09c90];
 const coats = [0x7a6a52, 0x4e5a63, 0xc9a66b, 0x8a4a3c, 0x5a6a52, 0xe9dcc0, 0x3a4a6a, 0x6a5a48, 0x9a7a4a];

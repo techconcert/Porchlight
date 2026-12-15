@@ -9,7 +9,7 @@ const f = await launch({ port: 5181, dsf: 1, frozen: true, query: '?world=cloudr
 const { page, errors, wait, view, at } = f;
 const fails = [];
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) fails.push(msg); };
-const shot = async (name) => { const path = `${OUT}p1-${name}.png`; await page.screenshot({ path }); console.log('shot', path, statSync(path).size, 'bytes'); };
+const shot = async (name) => { const path = `${OUT}${process.env.P2 ? 'p2' : 'p1'}-${name}.png`; await page.screenshot({ path }); console.log('shot', path, statSync(path).size, 'bytes'); };
 
 check(await page.evaluate(async () => (await import('/src/theme/index.ts')).theme().id) === 'cloudrest', 'theme is cloudrest');
 await page.evaluate(() => { window.porchlight.view.controls.maxDistance = 1000; window.porchlight.generate(7); });
@@ -19,7 +19,7 @@ check(built > 10, `generated town has buildings (${built})`);
 await page.evaluate(() => { const { peds, clock } = window.porchlight; peds.reset(7); clock.hour = 7; clock.speed = 60; });
 const kinds = new Set(), acts = new Set(), prev = new Map(); let hours = 0, last = 7, moved = 0, siteSeen = null, shipShot = false;
 const t0 = Date.now();
-while (!process.env.QUICK && hours < 24.2 && Date.now() - t0 < 420000) {
+while (!process.env.QUICK && !process.env.P2 && hours < 24.2 && Date.now() - t0 < 420000) {
   await wait(500);
   const s = await page.evaluate(() => {
     const { clock, traffic, peds } = window.porchlight;
@@ -39,7 +39,7 @@ while (!process.env.QUICK && hours < 24.2 && Date.now() - t0 < 420000) {
 }
 await page.evaluate(() => { window.porchlight.clock.speed = 0; });
 console.log({ hours: hours.toFixed(1), moved, kinds: [...kinds], acts: [...acts] });
-if (!process.env.QUICK) {
+if (!process.env.QUICK && !process.env.P2) {
   check(hours >= 24, `ran a full game day (${hours.toFixed(1)} h)`);
   check(moved > 0, 'airships move'); check(acts.size >= 3, `residents did acts: ${[...acts].join(', ')}`);
 }

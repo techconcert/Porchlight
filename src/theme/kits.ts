@@ -41,6 +41,8 @@ export interface SurroundKit {
   dunes?: { crest: number; trough: number; salt: number; haze: number; /** Red Dust (R12): the plain is cratered regolith instead of dune ridges: this many craters (bowl and raised rim) on gentle swells; `salt` is then the pale printed-regolith band round the land. */ craters?: { count: number } };
   /** `cloudSea` (Cloudrest): a drifting airship far out in the cloud sea, built once at the origin heading +x (about 1 unit long at scale 1; the surround scales and flies it). Absent: none. */
   skyShip?: (b: Builder, lod: number) => void;
+  /** Cloudrest landmarks, built in a local frame (foot at the origin, +y up, front +z) and set on the island's rim by render/cloudsea.ts. */
+  landmarks?: { mast: (b: Builder, lod: number) => void; mill: (b: Builder, lod: number) => void };
   /** The shallows freeze over with the season's snow (render/sea.ts `setIce`, Frostfjord). Absent: open water all year. */
   ice?: boolean;
 }

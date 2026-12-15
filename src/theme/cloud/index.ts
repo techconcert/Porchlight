@@ -16,9 +16,10 @@ import { residents } from './residents';
 import { props } from './props';
 import { sites } from './sites';
 import { building, ground } from './kit';
+import { mast, windmill } from './landmarks';
 
 const sky: SkyKit = { kind: 'dome', keys: palette.skyKeys };
-const surround: SurroundKit = { ...bayTheme.surround, kind: 'cloudSea', skyShip, water: palette.sea, shore: { sand: palette.sand, wet: palette.wet, bed: palette.bed } };
+const surround: SurroundKit = { ...bayTheme.surround, kind: 'cloudSea', skyShip, landmarks: { mast, mill: windmill }, water: palette.sea, shore: { sand: palette.sand, wet: palette.wet, bed: palette.bed } };
 const openSea: OpenSeaKit = { islets: false, cottages: false, lighthouse: false, boats: false, seaLife: false, wildlife: false, ferry: false };
 
 /** Storeys: mostly one or two (chalets), a few three. */
