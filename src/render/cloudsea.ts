@@ -215,6 +215,12 @@ export function createCloudSea(scene: Scene, grid: Grid, discRadius: number, bed
       inFrame([b], [ex, -0.04, ez], Math.atan2(e.nx, e.nz) + (n ? 0 : Math.PI / 2), () => (fn as (b: Builder, l: number) => void)(b, 0));
     });
   }
+  if (lm?.net && edge.length > 20) {
+    for (const f of [0.22, 0.31, 0.43, 0.7, 0.85]) { // fog nets on the rim ridges, facing the weather
+      const e = edge[Math.floor(f * (edge.length - 1))]!, ex = e.x - e.nx * 0.5, ez = e.z - e.nz * 0.5;
+      inFrame([b], [ex, 0.02, ez], Math.atan2(e.nx, e.nz), () => lm.net!(b, 0));
+    }
+  }
   const ISLETS = 9;
   for (let i = 0; i < ISLETS; i++) {
     const a = (i / ISLETS) * Math.PI * 2 + hash2(i, 1) * 0.5, d = rl * (1.55 + 1.7 * hash2(i, 2)), r = 3 + 6 * hash2(i, 3);

@@ -69,3 +69,15 @@ function millAt(b: Builder, lod: number): void {
     beam(b, [dx * 0.3 + px * 0.065, hy + dy * 0.3 + py * 0.065, hz + 0.04], [dx * (L - 0.05) + px * 0.065, hy + dy * (L - 0.05) + py * 0.065, hz + 0.04], 0.126, 0.016, 0.004, (t) => mulc(canvas, 0.9 + 0.1 * t), { up: [0, 0, 1] });
   }
 }
+
+/** A fog net (the mountain water harvester): two timber posts, a fine mesh panel stretched between them (a frame, vertical and horizontal cords, a sagging hem) and a trough under it with a spout. About 0.9 wide. */
+export const fogNet = (b: Builder, _lod = 0): void => {
+  const w = 0.9, h = 0.75, y0 = 0.28;
+  for (const x of [-w / 2, w / 2]) sweep(b, [[x, 0, 0], [x, y0 + h + 0.12, 0]], circleSec(0.032, 6), () => timber, { up: [0, 0, 1], round: 0.4 });
+  beam(b, [-w / 2, y0 + h, 0], [w / 2, y0 + h, 0], 0.025, 0.025, 0.004, () => plank);
+  beam(b, [-w / 2, y0, 0], [w / 2, y0 + 0.005, 0], 0.025, 0.025, 0.004, () => plank);
+  for (let i = 1; i < 12; i++) beam(b, [-w / 2 + (w * i) / 12, y0 + h, 0.004], [-w / 2 + (w * i) / 12, y0 + 0.02, 0.004], 0.006, 0.006, 0.004, () => cream);
+  for (let j = 1; j < 9; j++) { const y = y0 + (h * j) / 9; beam(b, [-w / 2, y, -0.004], [w / 2, y - 0.012, -0.004], 0.006, 0.006, 0.004, () => cream); }
+  beam(b, [-w / 2 - 0.02, y0 - 0.07, 0.02], [w / 2 + 0.02, y0 - 0.1, 0.02], 0.1, 0.06, 0.004, () => timber);
+  blob(b, [w / 2 + 0.05, y0 - 0.14, 0.02], [0.03, 0.02, 0.03], () => brass, { rows: 2, cols: 6 });
+};
