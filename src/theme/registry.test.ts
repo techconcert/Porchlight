@@ -19,13 +19,14 @@ describe('registry', () => {
     expect(PICKER_WORLDS.map((w) => w.id)).not.toContain('proof');
   });
   it('only the built worlds have a loader, and each loads a theme with its id', async () => {
-    expect(WORLDS.filter((w) => w.load).map((w) => w.id)).toEqual(['bay', 'lantern', 'hearthmoor', 'oasis', 'frostfjord', 'proof']);
-    expect(WORLDS.filter((w) => w.dev).map((w) => w.id)).toEqual(['proof']);
+    expect(WORLDS.filter((w) => w.load).map((w) => w.id)).toEqual(['bay', 'reddust', 'lantern', 'hearthmoor', 'oasis', 'frostfjord', 'proof']);
+    expect(WORLDS.filter((w) => w.dev).map((w) => w.id)).toEqual(['reddust', 'proof']);
     expect((await world('hearthmoor').load!()).id).toBe('hearthmoor');
     expect((await world('bay').load!()).id).toBe('bay');
     expect((await world('frostfjord').load!()).id).toBe('frostfjord');
     expect((await world('lantern').load!()).id).toBe('lantern');
     expect((await world('oasis').load!()).id).toBe('oasis');
+    expect((await world('reddust').load!()).id).toBe('reddust');
     expect((await world('proof').load!()).id).toBe('proof');
     expect(activeWorld().id).toBe('bay');
     expect(isWorldId('bay')).toBe(true);
@@ -37,7 +38,7 @@ describe('worldAccess', () => {
   const fake: World[] = [
     { ...world('bay'), id: 'bay' },
     { ...world('bay'), id: 'kelp', locked: true },
-    { ...world('reddust') },
+    { ...world('cloudrest') },
   ];
   it('is playable for the built worlds (Bay, Hearthmoor, Frostfjord, Lantern Valley, Palm Oasis) and coming soon for the others', () => {
     expect(worldAccess('bay')).toBe('playable');
@@ -54,7 +55,7 @@ describe('worldAccess', () => {
   });
   it('knows the locked state, and nothing is locked in Release 9', () => {
     expect(worldAccess('kelp', { worlds: fake })).toBe('locked');
-    expect(worldAccess('reddust', { worlds: fake })).toBe('comingSoon');
+    expect(worldAccess('cloudrest', { worlds: fake })).toBe('comingSoon');
     expect(WORLDS.some((w) => w.locked)).toBe(false);
   });
   it('?worlds=all opens every implemented world, and never an unbuilt one', () => {
@@ -62,7 +63,7 @@ describe('worldAccess', () => {
     expect(allWorldsFlag('?worlds=1')).toBe(false);
     expect(allWorldsFlag('')).toBe(false);
     expect(worldAccess('kelp', { worlds: fake, all: true })).toBe('playable');
-    expect(worldAccess('reddust', { worlds: fake, all: true })).toBe('comingSoon');
+    expect(worldAccess('cloudrest', { worlds: fake, all: true })).toBe('comingSoon');
     expect(worldAccess('kelp', { all: true })).toBe('comingSoon');
   });
 });
@@ -73,6 +74,7 @@ describe('boot choice', () => {
     expect(chooseWorld('kelp')).toBe('bay');
     expect(chooseWorld('nonsense')).toBe('bay');
     expect(chooseWorld('proof')).toBe('bay');
+    expect(chooseWorld('reddust')).toBe('bay'); // (a developer world: needs ?worlds=all)
     expect(chooseWorld('lantern')).toBe('lantern');
     expect(chooseWorld('oasis')).toBe('oasis');
     expect(chooseWorld('hearthmoor')).toBe('hearthmoor');
