@@ -47,3 +47,11 @@ tsc clean; no src changes (Bay parity untouched, dry run skipped). e2e on port 5
 
 ## Checks
 tsc clean; vitest src/theme src/render 201 passed; e2e r11-lantern and r10-frostfjord ALL OK; Bay parity r5-audit --dry 30/30 byte-identical to r12m3 (pl4 deleted); lantern sweep shots refreshed (site, street1, mid).
+
+# R12 roofs5 (branch r12-roofs5, worktree wt-sites): #185/#190 analysed, no src change
+
+## Finding: a Z-only roof fix cannot straighten the banana roofs
+- Planned fix (shift roof Z per triangle by gradient x (affine preimage minus cell offset), faded at eave) reasoned through and rejected before coding. Roof Z along any cell border is fixed by the border alone (neighbour cells must agree, and walls and gable steps sit on it), so any shift has to vanish on all four cell borders; the offset of a bilinear warp from its affine fit is proportional to (X-.5)(Y-.5), which peaks at the borders and is at most about 0.06 cell inside the taper. The correction would be a few cm at most: invisible.
+- Close shot (/mnt/project-files/r12/sweep/lantern-banana-evidence.png, camera [-6,9,8] seed 7): the right-hand building's eave line and ridge bow in PLAN (xz), following the relaxed grid's curved footprint and the street bend, and the wall base and plinth curve with it. The banana is the footprint, not the roof height.
+- Real fix options (not done, bigger than a time box): (a) per building unit, straighten the roof's plan (fit a line or a gentle arc through the unit's eave corners and blend roof xz from the true wall top at the eave to the fitted line at the ridge, ridge kept straight), needs unit-level data in place.ts or the town builder; (b) straighten the footprint itself for eastern themes by snapping the building's grid vertices along its long axis (grid relaxation weight), which also straightens walls. (b) is cleaner for crack-freedom.
+- Hearthmoor and Frostfjord not touched. Bay parity untouched (no src change).
