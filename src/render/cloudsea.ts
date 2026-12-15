@@ -217,7 +217,7 @@ export function createCloudSea(scene: Scene, grid: Grid, discRadius: number, bed
   }
   if (lm?.net && edge.length > 20) {
     for (const f of [0.22, 0.31, 0.43, 0.7, 0.85]) { // fog nets on the rim ridges, facing the weather
-      const e = edge[Math.floor(f * (edge.length - 1))]!, ex = e.x - e.nx * 0.5, ez = e.z - e.nz * 0.5;
+      const e = edge[Math.floor(f * (edge.length - 1))]!, ex = e.x - e.nx * 1.1, ez = e.z - e.nz * 1.1;
       inFrame([b], [ex, 0.02, ez], Math.atan2(e.nx, e.nz), () => lm.net!(b, 0));
     }
   }
