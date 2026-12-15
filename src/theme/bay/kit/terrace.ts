@@ -4,6 +4,7 @@ import type { RoofSurf } from './roof';
 import type { NV } from '../../../modules/kit';
 import type { States } from '../../../modules/select';
 import { extras } from './extras';
+import { habRoof } from './hab';
 
 const { copeH: TERRACE_COPE_H, copeOver: TERRACE_COPE_OVER, railH: TERRACE_RAIL_H, propChance: TERRACE_PROP_CHANCE } = rules.terrace;
 
@@ -35,6 +36,7 @@ export function terraceCorner(K: Kit, S: RoofSurf, c: States, k: number, terr: n
   const id = (seed * 131 + k * 17) * 1009 + 77;
   const up: V3 = [0, 0, 1];
   const slot = SLOT.ROOF + k;
+  if (extras().hab) return habRoof(K, S, c, k, seed, lod); // (Red Dust: a printed dome, no deck or parapet)
   // Deck: tier 2 = 2 x 2 flat flags, tier 1 = 4 x 4 flags as single quads, tier 0 = pillowed cobble flags, all on a dark mortar bed. Darker against a tall wall.
   // A courtyard deck (pitched roofs of its own height round it, a light well) darkens a little towards those roofs, so it reads as sunk between them.
   const roofS = c[k1] === 1 && !isTerr(k1), roofT = c[k3] === 1 && !isTerr(k3);

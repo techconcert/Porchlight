@@ -19,6 +19,8 @@ export interface Extras {
   mud?: boolean;
   /** Lantern Valley (R11): East Asian look: curved tile roofs with upturned eaves, wide overhang and raised ridge ends, stepped horse-head firewalls on tall gables, paper-lattice windows, noren over shop doors. */
   eastern?: boolean;
+  /** Red Dust Outpost (R12): 3D-printed regolith habitats: layered print lines on the walls, shallow domes over every roof cell (no deck, no parapet), a regolith berm heaped on the lower walls, round viewports with a metal ring, a deep airlock surround round every door. */
+  hab?: boolean;
   /** Stout chimneys; with `render` some are white-rendered instead of stone. */
   stout?: { render: boolean };
 }

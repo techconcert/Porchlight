@@ -14,15 +14,14 @@ const rgb = (hex: number) => new Color(hex).toArray() as RGB;
 
 /** Habitats are printed regolith (most), white fabric modules, aluminium hulls, and the odd dust-red or orange-banded one. */
 export const wallFamilies: readonly WallFamily[] = [
-  { name: 'Printed regolith', tones: [0xb8a58c, 0xae9b82, 0xc2b098], weight: 34 },
-  { name: 'Regolith', tones: [0x9c6b4e, 0x946448, 0xa5745a], weight: 22 },
-  { name: 'Hab white', tones: [0xedebe6, 0xe2e0da, 0xf4f2ee], weight: 12, pale: true },
+  { name: 'Printed regolith', tones: [0xb8a58c, 0xae9b82, 0xc2b098], weight: 52 },
+  { name: 'Pale print', tones: [0xc9b9a2, 0xc0af97, 0xd0c1ab], weight: 16 },
+  { name: 'Hab white', tones: [0xe6e3dc, 0xdcd9d2, 0xeeebe5], weight: 12, pale: true },
   { name: 'Aluminium', tones: [0xc9ced3, 0xbec3c9, 0xd3d8dc], weight: 12, cool: true },
-  { name: 'Dust red', tones: [0x8f4a34, 0x84432e, 0x9a5339], weight: 10 },
-  { name: 'Pale dust', tones: [0xc9b49c, 0xbfa990, 0xd2bea6], weight: 10 },
+  { name: 'Dark print', tones: [0xa08c74, 0x978369, 0xa99681], weight: 8 },
 ];
 export const roofColours: readonly RoofColour[] = [
-  { name: 'Shield regolith', rgb: 0x8e6046, weight: 50 }, { name: 'Printed cap', rgb: 0xa89478, weight: 30 }, { name: 'Dust', rgb: 0x7e4a36, weight: 20 },
+  { name: 'Printed dome', rgb: 0xb4a188, weight: 50 }, { name: 'Pale dome', rgb: 0xc6b69e, weight: 30 }, { name: 'Aluminium dome', rgb: 0xc4c9ce, weight: 20 },
 ];
 const stones = [0x9c7a62, 0x8a6650, 0xa88670, 0x7e5c48, 0x947058];
 const coats = [0xedebe6, 0xc0583a, 0xc9ced3, 0xe8d8b8, 0xd8a050, 0xedebe6, 0x9fb0c0];
@@ -31,7 +30,7 @@ const cars = [0xedebe6, 0xc0583a, 0xc9ced3, 0xd8a050];
 
 const colours = {
   ...bp,
-  sky: RD.sky, water: 0x6a6a62, hover: RD.lamp, roofs: [0x8e6046, 0xa89478, 0x7e4a36],
+  sky: RD.sky, water: 0x6a6a62, hover: RD.lamp, roofs: [0xb4a188, 0xc6b69e, 0xc4c9ce],
   timber: 0x6a6e74, beam: 0x4a4e54, plank: 0xb8a58c, stone: 0x9c7a62, mortar: 0x6a5240, stones,
   iron: 0x3a3e44, rib: 0xc9ced3, trim: RD.white, glass: 0x1c2630, door: RD.orange, garage: 0xc9ced3, shutter: 0x4a4e54, chimney: 0xc9ced3,
   leaf: RD.glow, awning: RD.orange, bay: 0xb8a58c, lamp: RD.lamp, pool: RD.lamp,
@@ -55,14 +54,14 @@ const skyKeys: SkyKey[] = [
   { h: 24, ...NIGHT },
 ];
 
-const ground = { grass: 0x9c6b4e, warm: 0xa8765a, cool: 0x8e6046, gridLine: 0x7e5238 };
+const ground = { grass: 0x8c5338, warm: 0x965c40, cool: 0x7e4630, gridLine: 0x6e3c28 };
 /** No water on Mars (plain surround); these only feed the baked bank mixes. */
 const sea = { shallow: 0x8a6a52, mid: 0x7a5a44, deep: 0x6a4c3a, day: 0x7a5a44 };
 const wet = 0x7a5a44, SAND = 0xb8a58c;
 const baked: Baked = {
   ...bp.baked,
   slots: { ...bp.baked.slots,
-    [SLOT.TIMBER]: rgb(colours.timber), [SLOT.RAIL]: rgb(colours.beam), [SLOT.DARK]: rgb(colours.beam), [SLOT.STEP]: rgb(0xa88670), [SLOT.STONE]: rgb(0x9c7a62), [SLOT.SHUTTER]: rgb(colours.shutter),
+    [SLOT.TIMBER]: rgb(colours.timber), [SLOT.RAIL]: rgb(colours.beam), [SLOT.DARK]: rgb(colours.beam), [SLOT.STEP]: rgb(0x9f6a4c), [SLOT.STONE]: rgb(0x9c7a62), [SLOT.SHUTTER]: rgb(colours.shutter),
     [SLOT.CHIMNEY]: rgb(colours.chimney), [SLOT.DOOR]: rgb(colours.door), [SLOT.GARAGE]: rgb(colours.garage), [SLOT.AWNING]: rgb(colours.awning), [SLOT.RIB]: rgb(colours.rib), [SLOT.TRIM]: rgb(colours.trim), [SLOT.GLASS]: rgb(colours.glass), [SLOT.SHOPGLASS]: rgb(colours.glass),
     [SLOT.ROAD]: rgb(colours.road), [SLOT.SIDEWALK]: rgb(colours.sidewalk), [SLOT.CURB]: rgb(colours.curb), [SLOT.LINE]: rgb(colours.line), [SLOT.LEAF]: rgb(colours.leaf), [SLOT.PLANK]: rgb(0xb8a58c), [SLOT.SAND]: rgb(0x8a5a40), [SLOT.LAMP]: rgb(0xffc27a),
     [SLOT.BANKMIX]: rgb(0x9c7a62), [SLOT.BANKWET]: rgb(0x9c7a62).map((x) => x * 0.7) as RGB,
