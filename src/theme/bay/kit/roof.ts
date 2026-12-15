@@ -403,7 +403,10 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
       const inward = (p: V3, z: number): V3 => [p[0] - dirOut[0] * th, p[1] - dirOut[1] * th, z];
       for (let i = 0; i < nb; i++) {
         const a = edge(i / nb, ext), b = edge((i + 1) / nb, ext), top = stepTop(i), d: V3 = [b[0] - a[0], b[1] - a[1], 0];
-        K.quad(a, b, [b[0], b[1], top], [a[0], a[1], top], wallSlot, dirOut, [0.95, 0.95, 1, 1]);
+        // The step foot follows the same stations as the wall strips below (a straight chord a-b crosses the curved eave line and opens a thin gap with the dark roof behind it).
+        const inStep = us.filter((u) => u > (i / nb) * ext + 1e-6 && u < ((i + 1) / nb) * ext - 1e-6);
+        let pa = a;
+        for (const pb of [...inStep.map((u) => edge(u)), b]) { K.quad(pa, pb, [pb[0], pb[1], top], [pa[0], pa[1], top], wallSlot, dirOut, [0.95, 0.95, 1, 1]); pa = pb; }
         const nxt = i < nb - 1 ? stepTop(i + 1) : b[2];
         K.quad([b[0], b[1], nxt], [b[0], b[1], top], inward(b, top), inward(b, nxt), wallSlot, d, [0.9, 0.9, 1, 1]); // the step face (down towards the eave)
         if (o.lod) { K.quad([a[0], a[1], top], [b[0], b[1], top], inward(b, top), inward(a, top), SLOT.ROOF + k, up, [0.9, 0.9, 0.9, 0.9]); continue; }
