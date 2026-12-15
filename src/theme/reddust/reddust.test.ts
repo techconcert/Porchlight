@@ -80,7 +80,7 @@ describe('Red Dust theme data (R12 phase 1)', () => {
       const g = t.kit.ground(s, 0, 0);
       const slots = new Set(g.slot);
       expect(slots.has(SLOT.WATER)).toBe(false);
-      expect(slots.has(SLOT.TRIM)).toBe(true);
+      expect(slots.has(SLOT.PLANK)).toBe(true);
       expect(slots.has(SLOT.MEADOW)).toBe(true);
     }
     expect(new Set(groundTemplate([3, 3, 0, 0] as unknown as States).slot).has(SLOT.WATER)).toBe(true); // (the Bay's rivers are unchanged)

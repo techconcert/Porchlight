@@ -6,7 +6,8 @@ const f = await launch({ port: 5182, dsf: 1, frozen: true, query: '?world=reddus
 const { page, errors, wait, view, at } = f;
 const fails = [];
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) fails.push(msg); };
-const shot = async (name) => { const path = `${OUT}p1-${name}.png`; await page.screenshot({ path }); console.log('shot', path, statSync(path).size, 'bytes'); };
+const PFX = process.env.P2 ? 'p2' : 'p1';
+const shot = async (name) => { const path = `${OUT}${PFX}-${name}.png`; await page.screenshot({ path }); console.log('shot', path, statSync(path).size, 'bytes'); };
 
 check(await page.evaluate(async () => (await import('/src/theme/index.ts')).theme().id) === 'reddust', 'theme is reddust');
 await page.evaluate(() => { window.porchlight.view.controls.maxDistance = 1000; window.porchlight.generate(7); });
@@ -71,6 +72,18 @@ await view(...street); await wait(1200); await shot('night-street');
 const site = await page.evaluate(() => { const s = window.porchlight.data.sites[0]; return s ? { x: s.x, y: s.y, id: s.kind } : null; });
 console.log('site', JSON.stringify(site));
 if (site) { await at(9); await view([site.x + 1.6, 1.4, -site.y + 2.2], [site.x, 0.2, -site.y]); await wait(1200); await shot('site'); }
+if (process.env.P2) {
+  // #134 habitat close-ups and #135 features: the nearest buildings, the landing pad, the reactor
+  const b = await page.evaluate(() => { const { grid, occ } = window.porchlight; let best = null, d = 1e9; for (let v = 0; v < grid.vertexCount; v++) { if (occ.floors(v) !== 1 || grid.boundary[v]) continue; const x = grid.positions[v * 2], y = grid.positions[v * 2 + 1], e = Math.hypot(x, y); if (e < d) { d = e; best = { x, y, f: occ.floors(v) }; } } return best; });
+  console.log('hab', JSON.stringify(b), await page.evaluate(() => { const v = window.porchlight.view; return JSON.stringify([v.camera.position.toArray(), window.porchlight.config.LATTICE_EDGE]); }));
+  if (b) {
+    await at(11); await view([b.x + 6.5, 5.2, -b.y + 7.0], [b.x, 0.8, -b.y]); await wait(1200); await shot('habitat');
+    await view([b.x + 3.4, 2.4, -b.y + 3.9], [b.x, 0.6, -b.y]); await wait(1200); await shot('habitat-close');
+    await view([b.x - 5.5, 3.2, -b.y - 6.0], [b.x, 0.6, -b.y]); await wait(1200); await shot('habitat-back');
+  }
+  const feats = await page.evaluate(() => window.porchlight.data.landmarks ?? null);
+  console.log('features', JSON.stringify(feats));
+}
 check(errors.length === 0, `no console errors${errors.length ? ': ' + errors.slice(0, 5).join(' | ') : ''}`);
 await f.close();
 console.log(fails.length ? `FAILED: ${fails.length}` : 'ALL OK');

@@ -21,6 +21,8 @@ export interface Extras {
   eastern?: boolean;
   /** Cloudrest (R12): Alpine chalets: a whitewashed ground storey on the rubble plinth, dark horizontal-board upper storeys, shuttered windows, some carved balconies, deep eaves with rafter ends, plain stone stacks, no round towers or domes. */
   alpine?: boolean;
+  /** Red Dust Outpost (R12): 3D-printed regolith habitats: layered print lines on the walls, shallow domes over every roof cell (no deck, no parapet), a regolith berm heaped on the lower walls, round viewports with a metal ring, a deep airlock surround round every door. */
+  hab?: boolean;
   /** Stout chimneys; with `render` some are white-rendered instead of stone. */
   stout?: { render: boolean };
 }

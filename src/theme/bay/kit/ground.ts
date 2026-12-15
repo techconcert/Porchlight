@@ -258,9 +258,9 @@ export function pipelineLayer(T: Tris, s: States): void {
       const ring = (p: V3, i: number): V3 => { const th = (i / SEG) * Math.PI * 2; return [p[0] + n[0]! * Math.cos(th) * RXY, p[1] + n[1]! * Math.cos(th) * RXY, p[2] + Math.sin(th) * PIPE_R]; };
       for (let i = 0; i < SEG; i++) {
         const mid_ = (i + 0.5) / SEG * Math.PI * 2, dir: V3 = [n[0]! * Math.cos(mid_), n[1]! * Math.cos(mid_), Math.sin(mid_)];
-        T.face([ring(a, i), ring(b, i), ring(b, i + 1), ring(a, i + 1)], SLOT.TRIM, dir, [1.05, 1.05, 1.05, 1.05]);
+        T.face([ring(a, i), ring(b, i), ring(b, i + 1), ring(a, i + 1)], SLOT.PLANK, dir, [1.05, 1.05, 1.05, 1.05]);
       }
-      if (t === 0 && u === 0.45) for (let i = 0; i < SEG; i++) T.tri(b, ring(b, i), ring(b, i + 1), SLOT.TRIM, [d[0]! / l, d[1]! / l, 0]);
+      if (t === 0 && u === 0.45) for (let i = 0; i < SEG; i++) T.tri(b, ring(b, i), ring(b, i + 1), SLOT.PLANK, [d[0]! / l, d[1]! / l, 0]);
       // an orange flange band at the corner and a trestle midway along the arm
       const m = pt(u / 2, t / 2, PIPE_Y);
       if (Math.hypot(u, t) > 0.6) post(m, PIPE_Y - PIPE_R);

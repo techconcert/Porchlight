@@ -8,9 +8,9 @@ import { withExtras } from '../../bay/kit/extras';
 
 /** Template of a habitat cell: every roof-level corner becomes a flat shielded roof (a terrace deck with a rounded parapet). */
 export function building(c: States, variant: number, o: BuildingOpts = {}): Template {
-  const look: BuildLook = { rustic: true, frame: 0 };
+  const look: BuildLook = { frame: 0 };
   const roofs = [0, 1, 2, 3].reduce((m, k) => m | (c[k] === 1 ? 1 << k : 0), 0);
-  return withExtras({ rustic: true, mud: true }, () => buildingTemplate(c, variant, { ...o, look, porch: false, dormerP: 0, terr: (o.terr ?? 0) | roofs }));
+  return withExtras({ hab: true }, () => buildingTemplate(c, variant, { ...o, look, porch: false, dormerP: 0, terr: (o.terr ?? 0) | roofs }));
 }
 
 /** Ground cell: a sintered track with soft berm edges and no paint; a river cell is the pipeline's dry trench. */
