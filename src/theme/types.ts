@@ -209,6 +209,8 @@ export interface PierLook {
   racks?: boolean;
   /** Small boats moored beside the deck (Frostfjord). */
   boats?: boolean;
+  /** Cloudrest: posts run long (down the cliff) and a knee bracket under the deck leans on every post. */
+  brackets?: boolean;
 }
 export interface Theme {
   id: string;

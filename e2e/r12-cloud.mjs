@@ -9,7 +9,7 @@ const f = await launch({ port: 5181, dsf: 1, frozen: true, query: '?world=cloudr
 const { page, errors, wait, view, at } = f;
 const fails = [];
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) fails.push(msg); };
-const shot = async (name) => { const path = `${OUT}${process.env.P2 ? 'p2' : 'p1'}-${name}.png`; await page.screenshot({ path }); console.log('shot', path, statSync(path).size, 'bytes'); };
+const shot = async (name) => { const path = `${OUT}${process.env.P3 ? 'p3' : process.env.P2 ? 'p2' : 'p1'}-${name}.png`; await page.screenshot({ path }); console.log('shot', path, statSync(path).size, 'bytes'); };
 
 check(await page.evaluate(async () => (await import('/src/theme/index.ts')).theme().id) === 'cloudrest', 'theme is cloudrest');
 await page.evaluate(() => { window.porchlight.view.controls.maxDistance = 1000; window.porchlight.generate(7); });
@@ -19,7 +19,7 @@ check(built > 10, `generated town has buildings (${built})`);
 await page.evaluate(() => { const { peds, clock } = window.porchlight; peds.reset(7); clock.hour = 7; clock.speed = 60; });
 const kinds = new Set(), acts = new Set(), prev = new Map(); let hours = 0, last = 7, moved = 0, siteSeen = null, shipShot = false;
 const t0 = Date.now();
-while (!process.env.QUICK && !process.env.P2 && hours < 24.2 && Date.now() - t0 < 420000) {
+while (!process.env.QUICK && !process.env.P2 && !process.env.P3 && hours < 24.2 && Date.now() - t0 < 420000) {
   await wait(500);
   const s = await page.evaluate(() => {
     const { clock, traffic, peds } = window.porchlight;
@@ -39,7 +39,7 @@ while (!process.env.QUICK && !process.env.P2 && hours < 24.2 && Date.now() - t0 
 }
 await page.evaluate(() => { window.porchlight.clock.speed = 0; });
 console.log({ hours: hours.toFixed(1), moved, kinds: [...kinds], acts: [...acts] });
-if (!process.env.QUICK && !process.env.P2) {
+if (!process.env.QUICK && !process.env.P2 && !process.env.P3) {
   check(hours >= 24, `ran a full game day (${hours.toFixed(1)} h)`);
   check(moved > 0, 'airships move'); check(acts.size >= 3, `residents did acts: ${[...acts].join(', ')}`);
 }
@@ -49,6 +49,30 @@ const day = [[0, 70, 62], [0, 0, 0]], low = [[0, 5, 100], [0, -7, 0]], street = 
 await at(12); await view(...day); await wait(1500); await shot('island-overview');
 await view(...low); await wait(1500); await shot('island-underside');
 await view(...street); await wait(1200); await shot('day-street');
+if (process.env.P3) {
+  // a stream to the edge, a lane across it (rope bridge), a dock over the edge
+  const info = await page.evaluate(async () => {
+    const { grid, occ } = window.porchlight, { LAND } = await import('/src/grid/grid.ts'), adj = new Map();
+    for (let q = 0; q < grid.quadCount; q++) for (let k = 0; k < 4; k++) { const a = grid.quads[q * 4 + k], b = grid.quads[q * 4 + (k + 1) % 4]; (adj.get(a) ?? adj.set(a, new Set()).get(a)).add(b); (adj.get(b) ?? adj.set(b, new Set()).get(b)).add(a); }
+    const land = (v) => grid.terrain[v] === LAND;
+    let best = null;
+    for (const [e, ns] of adj) { if (!land(e) || occ.floors(e) > 0 || occ.hasRoad(e)) continue; const w = [...ns].find((n) => !land(n)); if (w === undefined) continue; const path = [e], seen = new Set([e, w]); let cur = e; while (path.length < 7) { const nx = [...adj.get(cur)].filter((n) => land(n) && !seen.has(n) && occ.floors(n) === 0 && !occ.hasRoad(n)).sort((a, b) => Math.hypot(grid.positions[a * 2], grid.positions[a * 2 + 1]) - Math.hypot(grid.positions[b * 2], grid.positions[b * 2 + 1]))[0]; if (nx === undefined) break; path.push(nx); seen.add(nx); cur = nx; } if (path.length >= 6 && occ.addRivers(path)) { best = { e, w, path }; break; } }
+    if (!best) return null;
+    const out = { ok: true, path: best.path.length, bridge: false, pier: false };
+    const r = best.path[3], side = [...adj.get(r)].filter((n) => land(n) && !best.path.includes(n) && occ.floors(n) === 0);
+    if (side.length >= 2) out.bridge = occ.addRoad(side[0]) && occ.addRoad(r) && occ.addRoad(side[1]);
+    const P = (v) => [grid.positions[v * 2], -grid.positions[v * 2 + 1]];
+    return { ...out, e: P(best.e), w: P(best.w), r: P(r), mid: P(best.path[3]) };
+  });
+  console.log('p3 scene', JSON.stringify(info));
+  await wait(2500);
+  if (info) {
+    const [ex, ez] = info.e, [wx, wz] = info.w, dx = wx - ex, dz = wz - ez, l = Math.hypot(dx, dz) || 1, nx = dx / l, nz = dz / l;
+    await view([ex + nx * 9 + nz * 5, -4, ez + nz * 9 - nx * 5], [ex + nx * 1.2, -6, ez + nz * 1.2]); await wait(1500); await shot('waterfall-edge');
+    await view([ex + nx * 6 + nz * 3, 2.5, ez + nz * 6 - nx * 3], [ex + nx * 1, -0.5, ez + nz * 1]); await wait(1200); await shot('waterfall-lip');
+    const [rx, rz] = info.r; await view([rx + 2.2, 1.6, rz + 2.2], [rx, 0.1, rz]); await wait(1500); await shot('rope-bridge');
+  }
+}
 if (process.env.P2) {
   // the mast and the windmill stand on the rim at fractions 0.12 and 0.58 of the lip points (render/cloudsea.ts)
   const lm = await page.evaluate(async () => {

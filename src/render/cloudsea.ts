@@ -5,6 +5,7 @@
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, MeshLambertMaterial, ShaderMaterial, UniformsLib, UniformsUtils, Vector3, type Scene } from 'three';
 import type { Grid } from '../grid/grid';
 import { WATERLINE } from '../grid/seabed';
+import { mouthChannel } from './mouth';
 import { theme } from '../theme';
 import { Builder, inFrame } from '../theme/geo';
 import type { Surround } from './surround';
@@ -144,6 +145,40 @@ void main() {
   #include <fog_fragment>
 }`;
 
+
+const FALL_VS = `
+#include <common>
+#include <fog_pars_vertex>
+attribute vec2 aUV;
+varying vec2 vUV;
+void main() {
+  vUV = aUV;
+  vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+  gl_Position = projectionMatrix * mvPosition;
+  #include <fog_vertex>
+}`;
+const FALL_FS = `
+#include <common>
+#include <fog_pars_fragment>
+uniform vec3 uTint, uMist; uniform float uTime;
+varying vec2 vUV;
+float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
+void main() {
+  float streak = vn(vec2(vUV.x * 9.0, vUV.y * 0.9 + uTime * 2.6)) * 0.6 + vn(vec2(vUV.x * 23.0 + 4.0, vUV.y * 1.7 + uTime * 3.4)) * 0.4;
+  float edge = 1.0 - smoothstep(0.55, 1.0, abs(vUV.x));
+  float fade = 1.0 - smoothstep(0.35, 1.0, vUV.y); // vUV.y 0 at the lip .. 1 deep in the mist
+  vec3 col = mix(uTint * 0.9, vec3(1.0), 0.25 + 0.55 * streak);
+  col = mix(col, uMist, smoothstep(0.3, 1.0, vUV.y));
+  float a = (0.5 + 0.4 * streak) * edge * fade * smoothstep(0.0, 0.03, vUV.y + 0.02);
+  gl_FragColor = vec4(col, a);
+  #include <fog_fragment>
+}`;
+
+/** Depth of the cliff face under a point `d` outward from the lip (matches rockGeometry's mean profile), and the inverse: how far out the face is at depth `y`. */
+const FACE_W = 1.9, FACE_D = 16;
+const faceOut = (depth: number): number => { let lo = 0, hi = 1; for (let i = 0; i < 14; i++) { const m = (lo + hi) / 2; (sst(0, 1, m) * 0.9 + 0.1 * Math.min(1, m * 2)) * FACE_D < depth ? (lo = m) : (hi = m); } return depth >= FACE_D * 0.99 ? FACE_W + (depth - FACE_D) * 0.06 : lo * FACE_W; };
+
 export function createCloudSea(scene: Scene, grid: Grid, discRadius: number, bedMat: MeshLambertMaterial): Surround {
   const group = new Group();
   const rockGeo = rockGeometry(grid, discRadius);
@@ -179,6 +214,12 @@ export function createCloudSea(scene: Scene, grid: Grid, discRadius: number, bed
       spur(b, ex, -0.1, ez, 0.75, 9, 500 + n, [e.nx * 0.12, e.nz * 0.12]);
       inFrame([b], [ex, -0.04, ez], Math.atan2(e.nx, e.nz) + (n ? 0 : Math.PI / 2), () => (fn as (b: Builder, l: number) => void)(b, 0));
     });
+  }
+  if (lm?.net && edge.length > 20) {
+    for (const f of [0.22, 0.31, 0.43, 0.7, 0.85]) { // fog nets on the rim ridges, facing the weather
+      const e = edge[Math.floor(f * (edge.length - 1))]!, ex = e.x - e.nx * 1.1, ez = e.z - e.nz * 1.1;
+      inFrame([b], [ex, 0.02, ez], Math.atan2(e.nx, e.nz), () => lm.net!(b, 0));
+    }
   }
   const ISLETS = 9;
   for (let i = 0; i < ISLETS; i++) {
@@ -238,18 +279,50 @@ export function createCloudSea(scene: Scene, grid: Grid, discRadius: number, bed
   group.traverse((o) => { o.raycast = () => {}; });
   scene.add(group);
 
+  // waterfalls: a stream that reaches the island edge pours over it, down the cliff and on into the mist under the clouds (rebuilt whenever a mouth changes)
+  const fallMat = new ShaderMaterial({
+    vertexShader: FALL_VS, fragmentShader: FALL_FS, fog: true, transparent: true, depthWrite: false, side: DoubleSide,
+    uniforms: UniformsUtils.merge([UniformsLib.fog, { uTint: { value: new Color(0xcfe8f0) }, uMist: { value: new Color(0xffffff) }, uTime: { value: 0 } }]),
+  });
+  const mouths = new Map<number, [number, number][]>();
+  let fallMesh: Mesh | null = null;
+  const rebuildFalls = () => {
+    if (fallMesh) { group.remove(fallMesh); fallMesh.geometry.dispose(); fallMesh = null; }
+    const seen = new Set<string>(), pos: number[] = [], uv: number[] = [], idx: number[] = [], P = grid.positions, N = 22;
+    for (const es of mouths.values()) for (const [v, w] of es) {
+      if (seen.has(v + ':' + w)) continue; seen.add(v + ':' + w);
+      const vx = P[v * 2]!, vz = -P[v * 2 + 1]!, wx = P[w * 2]!, wz = -P[w * 2 + 1]!, l = Math.hypot(wx - vx, wz - vz), dx = (wx - vx) / l, dz = (wz - vz) / l;
+      let t = 0;
+      for (; t < l; t += 0.05) if (grid.seabed.dist(Math.min(bnd.x1, Math.max(bnd.x0, vx + dx * t)), Math.min(bnd.y1, Math.max(bnd.y0, -(vz + dz * t)))) - WATERLINE > 0) break;
+      const lx = vx + dx * t, lz = vz + dz * t, half = Math.min(0.42, Math.max(0.22, mouthChannel(grid, v, w).r0 * 0.9)), base = pos.length / 3;
+      for (let i = 0; i <= N; i++) {
+        const k = i / N, depth = 0.02 + Math.pow(k, 1.6) * (-CLOUD_Y + 9), out = faceOut(depth) + 0.28 + 0.1 * k, y = -0.1 - depth, wd = half * (1 + 0.5 * k), v1 = Math.min(1, depth / (-CLOUD_Y + 8));
+        for (const sgn of [-1, 1]) { pos.push(lx + dx * out - dz * wd * sgn, y, lz + dz * out + dx * wd * sgn); uv.push(sgn, v1); }
+        if (i > 0) { const a = base + (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+      }
+    }
+    if (!pos.length) return;
+    const g = new BufferGeometry();
+    g.setAttribute('position', new Float32BufferAttribute(pos, 3)); g.setAttribute('aUV', new Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+    fallMesh = new Mesh(g, fallMat); fallMesh.renderOrder = 4; fallMesh.frustumCulled = false; fallMesh.raycast = () => {};
+    group.add(fallMesh);
+  };
+
   const tint = new Color();
   return {
     shore, shoreMaterial: mat,
-    setGrid() {}, setRiverQuad() {}, setMouth() {}, riverAt: () => false, setPosts() {}, setFoam() {}, setIce() {}, setHuts() {},
+    setGrid() {}, setRiverQuad() {},
+    setMouth(q, _mask, edges) { if (edges.length) mouths.set(q, edges); else if (!mouths.delete(q)) return; rebuildFalls(); },
+    riverAt: () => false, setPosts() {}, setFoam() {}, setIce() {}, setHuts() {},
     update(water, seconds, cloud) {
       const c = cloud ?? water; // the sky key's `water` is the streams' colour; the cloud sea takes the horizon colour
       cloudMat.uniforms.uTint!.value.copy(c);
       cloudMat.uniforms.uTime!.value = seconds;
+      fallMat.uniforms.uTint!.value.copy(water); fallMat.uniforms.uMist!.value.copy(c); fallMat.uniforms.uTime!.value = seconds;
       tint.copy(c); puffMat.color.copy(tint).multiplyScalar(0.95);
       extras.position.y = Math.sin(seconds * 0.15) * 0.05;
       if (ship) { const a = seconds * 0.012 + 1.2, d = rl * 2.1; ship.position.set(Math.cos(a) * d, 5 + Math.sin(seconds * 0.1) * 0.6, Math.sin(a) * d); ship.rotation.y = -a - Math.PI / 2; }
     },
-    dispose() { scene.remove(group); for (const o of [rockGeo, extraGeo, disc]) o.dispose(); for (const m of [mat, extraMat, cloudMat, puffMat]) m.dispose(); puffs.dispose(); },
+    dispose() { scene.remove(group); for (const o of [rockGeo, extraGeo, disc]) o.dispose(); for (const m of [mat, extraMat, cloudMat, puffMat, fallMat]) m.dispose(); fallMesh?.geometry.dispose(); puffs.dispose(); },
   };
 }

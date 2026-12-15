@@ -19,8 +19,7 @@ export const wallFamilies: readonly WallFamily[] = [
   { name: 'Ox-blood', tones: [0x8a4a3c, 0x7c4034, 0x985646], weight: 4 },
 ];
 export const roofColours: readonly RoofColour[] = [
-  { name: 'Slate', rgb: 0x4a5561, weight: 44 }, { name: 'Dark shingle', rgb: 0x5e4630, weight: 30 }, { name: 'Verdigris', rgb: 0x6f9a8a, weight: 3 },
-  { name: 'Larch shingle', rgb: 0x7a5a3c, weight: 20 }, { name: 'Brick tile', rgb: 0x8a4a38, weight: 3 },
+  { name: 'Slate', rgb: 0x4a5561, weight: 46 }, { name: 'Dark shingle', rgb: 0x5e4630, weight: 34 }, { name: 'Weathered silver', rgb: 0x8a9096, weight: 20 },
 ];
 const stones = [0xa8a69e, 0x9a9890, 0xb4b2aa, 0x8c8a82, 0xa09c90];
 const coats = [0x7a6a52, 0x4e5a63, 0xc9a66b, 0x8a4a3c, 0x5a6a52, 0xe9dcc0, 0x3a4a6a, 0x6a5a48, 0x9a7a4a];
@@ -71,6 +70,6 @@ const baked: Baked = {
 export const palette: Palette = {
   ...bp, ...colours,
   paleChance: { tower: 0.2, tall: 0.1, other: 0.08 }, twoToneChance: 0.35, roofWallLuma: 0.06, wallFamilies, roofColours,
-  colourExclusions: [['Brick tile', 'Ox-blood'], ['Verdigris', 'Sky wash']], skyKeys, ground, sea, sand: SAND, wet, bed: 0x8a8880, baked,
+  colourExclusions: [], skyKeys, ground, sea, sand: SAND, wet, bed: 0x8a8880, baked,
 };
 export const coatsRGB: RGB[] = coats.map(col);

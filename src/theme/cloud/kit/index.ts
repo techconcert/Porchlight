@@ -11,4 +11,4 @@ export function building(c: States, variant: number, o: BuildingOpts = {}): Temp
   // Alpine chalet (#165): no round towers, domes or bells; a plain stone stack
   return withExtras({ alpine: true, stout: { render: false } }, () => buildingTemplate(c, variant, { ...o, look, tower: 0, towerWalls: 0, bell: 0, prof: 0, cupola: -1, finial: -1 }));
 }
-export const ground = (states: States, lines = 0, apron = 0, pier?: PierOpts, head = 0, fall = 0): Template => groundTemplate(states, lines, apron, pier, head, fall, { unpaved: true, flags: true });
+export const ground = (states: States, lines = 0, apron = 0, pier?: PierOpts, head = 0, fall = 0): Template => groundTemplate(states, lines, apron, pier, head, fall, { unpaved: true, flags: true, rope: true });

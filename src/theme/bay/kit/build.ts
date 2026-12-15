@@ -29,7 +29,7 @@ const UP: V3 = [0, 0, 1];
 export type { Opening } from './walls';
 
 /** Options of the ground template a world may ask for (the Bay passes none). */
-export interface GroundLook { /** Packed-earth lane: soft verge edge, wheel ruts, no paint. */ unpaved?: boolean; /** Walks are plank boardwalks (visible seams) with a round log edge (Frostfjord). */ boards?: boolean; /** An unpaved lane laid with stone flags: rows of slightly different slabs with dark joints instead of earth blotches and ruts (Lantern Valley). */ flags?: boolean; /** Palm Oasis: rivers are a narrow channel with earth either side. */ narrow?: boolean; /** Red Dust (R12): a river cell is a dry trench of regolith with an insulated water pipe on low trestles along the river path (no water surface, no banks). */ pipeline?: boolean }
+export interface GroundLook { /** Rope bridge (Cloudrest): rope handrails on posts, a plank deck, no stone parapet or arch. */ rope?: boolean; /** Packed-earth lane: soft verge edge, wheel ruts, no paint. */ unpaved?: boolean; /** Walks are plank boardwalks (visible seams) with a round log edge (Frostfjord). */ boards?: boolean; /** An unpaved lane laid with stone flags: rows of slightly different slabs with dark joints instead of earth blotches and ruts (Lantern Valley). */ flags?: boolean; /** Palm Oasis: rivers are a narrow channel with earth either side. */ narrow?: boolean; /** Red Dust (R12): a river cell is a dry trench of regolith with an insulated water pipe on low trestles along the river path (no water surface, no banks). */ pipeline?: boolean }
 
 
 /** Building cell: walls where a full corner meets a lesser one, roofs over roof-level corners. */
@@ -278,7 +278,7 @@ export function groundTemplate(states: States, lines = 0, apron = 0, pier?: Pier
     if (bridge) {
       // Deck underside: flat slab bottom under the whole quadrant.
       const zb = ROAD_Z - SLAB_T, lo = (u: number, t: number): V3 => { const [x, y] = xy(u, t); return [x, y, zb + lift(u, t)]; };
-      T.face([lo(0, 0), lo(1, 0), lo(1, 1), lo(0, 1)], SLOT.STONE, [0, 0, -1], [0.6, 0.6, 0.6, 0.6]);
+      T.face([lo(0, 0), lo(1, 0), lo(1, 1), lo(0, 1)], look?.rope ? SLOT.TIMBER : SLOT.STONE, [0, 0, -1], [0.6, 0.6, 0.6, 0.6]);
     }
     if (a && b) {
       // Outer side of a bend (or a dead end): the curb and sidewalk follow a quarter circle round the road vertex,
@@ -302,8 +302,8 @@ export function groundTemplate(states: States, lines = 0, apron = 0, pier?: Pier
         if (!(bank(nA, edgeA) || bank(nB, edgeB)) && (drops(nA) || drops(nB))) T.face([arc(i, 1, 0), arc(i + 1, 1, 0), arc(i + 1, 1, z1), arc(i, 1, z0)], SLOT.CURB, radial(i));
       }
       if (bank(nA, edgeA) || bank(nB, edgeB)) embank((f, o, zz) => raw((1 + o) * Math.cos((Math.PI / 2) * f), (1 + o) * Math.sin((Math.PI / 2) * f), zz), ARC_N, (f) => zA + (zB - zA) * f, (f) => unit2([dS[0] * Math.cos((Math.PI / 2) * f) + dT[0] * Math.sin((Math.PI / 2) * f), dS[1] * Math.cos((Math.PI / 2) * f) + dT[1] * Math.sin((Math.PI / 2) * f)]), (f) => seamK(f, 0.3), Math.PI / 2, !cause, !cause);
-      if (bridge) parapetSweep(T, ARC_N, (i, u, h) => arc(i, rp + u * pw, zt(i) + h * PARAPET_H), (i) => radial(Math.min(i, ARC_N - 1)), pw * QUAD);
-      if (bridge) {
+      if (bridge && !look?.rope) parapetSweep(T, ARC_N, (i, u, h) => arc(i, rp + u * pw, zt(i) + h * PARAPET_H), (i) => radial(Math.min(i, ARC_N - 1)), pw * QUAD);
+      if (bridge && !look?.rope) {
         // Arch under a bend or a dead end: one arch over the whole quarter circle (springing at the water at both ends, where the straight arches of the
         // neighbouring cells end too), a voussoir ring on the outer face and a conical soffit up to the vertex.
         const zs = WATER_Y - 0.03, jp = (PIER / (Math.PI / 2)) * CORNER_N; // the pier at each end, in segments
@@ -358,7 +358,14 @@ export function groundTemplate(states: States, lines = 0, apron = 0, pier?: Pier
       const kk = isA ? (k + 3) % 4 : (k + 1) % 4, far = s[(k + 2) % 4]!, cont = isRoad(s[kk]!) && (far === 5 || far === 7 || (isRoad(far) && n === 5));
       if (bank(n, onCause)) embank((f, o, zz) => (isA ? raw(1 + o, f, zz) : raw(f, 1 + o, zz)), 1, () => st.z, () => unit2(dd), (f) => seamK(f, 0.5, true), 1, !cause, !cont);
       else if (drops(n)) T.face(isA ? [pt(1, 0, 0), pt(1, 1, 0), pt(1, 1, st.z), pt(1, 0, st.z)] : [pt(0, 1, 0), pt(1, 1, 0), pt(1, 1, st.z), pt(0, 1, st.z)], SLOT.CURB, dd);
-      if (bridge) {
+      if (bridge && look?.rope) {
+        // Rope bridge (Cloudrest): a plank deck, a post at the end of every run with two ropes hung between them (a handrail that sags, a lower one), no stone parapet or arch.
+        const RK = new Kit(T), N = 6, rz = (c: number, h: number): V3 => at(c, 0.97, st.z + h - 0.035 * Math.sin(Math.PI * c));
+        const p0 = at(0, 0.97, st.z);
+        RK.prism(p0[0], p0[1], 0.026, st.z - 0.02, st.z + 0.27, SLOT.TIMBER, 0.006, 0.9);
+        for (let i = 0; i < N; i++) for (const h of [0.24, 0.1]) RK.beam(rz(i / N, h), rz((i + 1) / N, h), [0, 0, 1], 0.016, 0.016, SLOT.PLANK, 0.95, 0.004);
+        for (let i = 1; i < N; i++) { const a = rz(i / N, 0.24), b = rz(i / N, 0.1); RK.beam(a, b, dd, 0.008, 0.008, SLOT.PLANK, 0.9, 0.002); }
+      } else if (bridge) {
         // Low parapet along the outer edge, and below it the fascia: a stone wall with an arch (crown at c = 0 over the vertex, springing at the water at c = 1).
         const pw = w * (PARAPET_W / SIDEWALK_M);
         parapetSweep(T, 1, (i, u, h) => at(i, 1 - pw + u * pw, st.z + h * PARAPET_H), () => dd, pw * QUAD, true);
