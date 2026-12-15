@@ -12,6 +12,7 @@ import { tradeKit } from './trades';
 import { mobility } from './mobility';
 import { residents } from './residents';
 import { props, events } from './props';
+import { sites } from './sites';
 import { building, ground } from './kit';
 
 const sky: SkyKit = { kind: 'dome', keys: palette.skyKeys };
@@ -31,4 +32,5 @@ export const oasisTheme: Theme = {
   // flat mud roofs (the kit makes every roof a terrace), no chimneys, no spires, packed-earth lanes with camel rails in place of painted bays
   build: { ...bayTheme.build, spires: false, chimney: { gable: 0, hip: 0 }, floorsAt, lane: { unpaved: true } },
   props,
+  sites,
 };
