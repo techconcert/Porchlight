@@ -203,9 +203,10 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
     const spans: [number, number][] = op && (kind === 'door' || kind === 'garage') ? [[0, op.a1], [op.a2, LM]] : [[0, LM]];
     for (const [x0, x1] of spans) {
       if (x1 - x0 < 0.004) continue;
-      if (HAB) { // regolith heaped against the lower wall: a rounded slope (lighter than the ground) from the wall to the soil
+      if (HAB) { // regolith heaped against the lower wall: a rounded slope (lighter than the ground) from the wall to the soil; the slab runs 0.1 past each cell edge so neighbouring slabs overlap into one continuous berm ring (no wedge gaps at the joins)
+        const e0 = x0 === 0 && ext <= 0 ? -0.1 : 0, e1 = x1 === LM ? 0.1 : 0, xa = x0 + e0, xb = x1 + e1;
         const pf: [number, number][] = [[-0.01, 0.17], [0.03, 0.135], [0.075, 0.075], [0.125, 0.025], [0.15, 0]];
-        for (let q = 0; q + 1 < pf.length; q++) { const [o0, h0] = pf[q]!, [o1, h1] = pf[q + 1]!, nn: V3 = [N3[0] * (h0 - h1), N3[1] * (h0 - h1), o1 - o0]; K.quad(Pt(x0, o0, h0), Pt(x1, o0, h0), Pt(x1, o1, h1), Pt(x0, o1, h1), SLOT.STEP, nn, [0.95 + 0.1 * q / 4, 0.95 + 0.1 * q / 4, 0.95 + 0.1 * (q + 1) / 4, 0.95 + 0.1 * (q + 1) / 4].map((v) => v * (0.9 + 0.1 * rnd(seed * 17 + arm, q))) as [number, number, number, number]); }
+        for (let q = 0; q + 1 < pf.length; q++) { const [o0, h0] = pf[q]!, [o1, h1] = pf[q + 1]!, nn: V3 = [N3[0] * (h0 - h1), N3[1] * (h0 - h1), o1 - o0]; K.quad(Pt(xa, o0, h0), Pt(xb, o0, h0), Pt(xb, o1, h1), Pt(xa, o1, h1), SLOT.STEP, nn, [0.95 + 0.1 * q / 4, 0.95 + 0.1 * q / 4, 0.95 + 0.1 * (q + 1) / 4, 0.95 + 0.1 * (q + 1) / 4] as [number, number, number, number]); }
         continue;
       }
       K.quad(Pt(x0, 0, PL), Pt(x1, 0, PL), Pt(x1, PO + 0.008, PL), Pt(x0, PO + 0.008, PL), SLOT.STONEB + owner, UP, [1, 1, 1.05, 1.05]);
