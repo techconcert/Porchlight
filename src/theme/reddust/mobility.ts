@@ -63,7 +63,7 @@ function crewRover(b: Builder, g: Builder, lod: number, body: RGB): void {
 
 function withFrame(b: Builder, g: Builder, x: number, z: number, yaw: number, fn: () => void): void {
   const xf = b.xf, gxf = g.xf, cs = Math.cos(yaw), sn = Math.sin(yaw);
-  const m = (p: V): V => [(p[0] * cs + p[2] * sn) * SC + x, p[1] * SC, (-p[0] * sn + p[2] * cs) * SC + z];
+  const m = (p: V): V => { const lz = p[2] * 0.78; return [(p[0] * cs + lz * sn) * SC + x, p[1] * SC, (-p[0] * sn + lz * cs) * SC + z]; }; // (a slimmer car-sized body: local z is squeezed)
   b.xf = (p) => xf(m(p)); g.xf = (p) => gxf(m(p));
   try { fn(); } finally { b.xf = xf; g.xf = gxf; }
 }

@@ -50,9 +50,9 @@ function icePit(b: Builder, s: SiteBuild): void {
 /** The print yard: a gantry over a half-built wall of printed regolith (visible print layers), a hopper and bagged-regolith stacks. */
 function printYard(b: Builder, s: SiteBuild): void {
   pad(b, 3.1, 1.5, s);
-  const layers = s.lod === 2 ? 3 : 9;
+  const layers = s.lod === 2 ? 2 : 9;
   for (let i = 0; i < layers; i++) { // a curved printed wall, built up layer by layer (each a slightly proud ring segment)
-    const a0 = -0.9, a1 = 0.9, n = s.lod ? 7 : 12, pts = Array.from({ length: n + 1 }, (_, k) => { const a = a0 + ((a1 - a0) * k) / n; return [Math.sin(a) * 0.62, 0.035 + i * 0.026, -0.2 + 0.2 * (1 - Math.cos(a))] as [number, number, number]; });
+    const a0 = -0.9, a1 = 0.9, n = s.lod === 2 ? 4 : s.lod ? 7 : 12, pts = Array.from({ length: n + 1 }, (_, k) => { const a = a0 + ((a1 - a0) * k) / n; return [Math.sin(a) * 0.62, 0.035 + i * 0.026, -0.2 + 0.2 * (1 - Math.cos(a))] as [number, number, number]; });
     sweep(b, pts, roundRect(0.04, 0.026, 0.01), (t) => mulc(i % 2 ? printed : printedD, 0.92 + 0.1 * rnd(i, Math.round(t * 9))), { up: [0, 1, 0], round: 0.7 });
   }
   if (s.lod === 2) return;
