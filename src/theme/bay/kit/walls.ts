@@ -438,6 +438,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
     else stoneWall(K, { at: (s, z, o) => Pt(s, 0.006 + o, z), n: N3, u: U3, s0: -ext, s1: LM, z0: FH - HEAD_H * 1.5, z1: FH - 0.004, seed: seed * 313 + arm * 29 + 7, row: HEAD_H * 1.5, len: 1.2, slot: SLOT.STONEB + owner });
   } else if (!lod) {
     const hz = FH - HEAD_H / 2 - 0.02; // the head beam stays under the roof slab at the eave
+    if (HAB) swp(ln(-ext, 0, FH - 0.03, LM, FH - 0.03, 6), 0.016, SLOT.RIB, 1.05); // habitat: a thin aluminium ring where the dome meets the wall
     if (MUD || HAB) { // mudbrick: no timber band; round palm-trunk beam ends stick out under the roof line
       if (MUD && !K.mid) for (let i = 0; i < 4; i++) { const sx = 0.09 + i * 0.2 + (r(20 + i) - 0.5) * 0.03; if (sx < LM - 0.03) K.beam(Pt(sx, 0, hz - 0.017), Pt(sx, 0, hz + 0.017), N3, 0.034, 0.03 + 0.01 * r(30 + i), tb, 0.9, 0.012); }
       if (MUD && !K.mid && isDoor && op) K.beam(Pt(op.a1 - 0.05, 0.004, op.z1 + 0.012), Pt(op.a2 + 0.05, 0.004, op.z1 + 0.012), N3, 0.034, 0.03, tb, 0.9, 0.012); // palm-wood lintel over the arched door

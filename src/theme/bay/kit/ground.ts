@@ -233,7 +233,7 @@ export function waterLayer(T: Tris, s: States, fall = 0, narrow = false): void {
  * A lone river corner (a pond or the end) is a short stub on a trestle with a capped end.
  */
 export function pipelineLayer(T: Tris, s: States): void {
-  const PIPE_R = 0.034, PIPE_Y = 0.2, SEG = 6, RXY = PIPE_R / QUAD; // (x and y of a template are in cell units, z in metres)
+  const PIPE_R = 0.062, PIPE_Y = 0.098, SEG = 8, RXY = PIPE_R / QUAD; // (x and y of a template are in cell units, z in metres)
   for (let k = 0; k < 4; k++) {
     if (isSea(s[k]!)) continue;
     const A = P[k]!, Ma = mid(k), Mb = mid((k + 3) % 4);
@@ -245,13 +245,13 @@ export function pipelineLayer(T: Tris, s: States): void {
     if (isRiver(s[(k + 3) % 4]!)) ends.push([0, 1]);
     if (!ends.length) ends.push([0.45, 0]); // a lone corner: a short stub
     const a = pt(0, 0, PIPE_Y);
-    // trestle under the corner: a rounded post on a foot
+    // squat trestle under the pipe: a dark saddle block on a wide sintered foot
     const post = (p: V3, h: number) => {
-      const w = 0.026 / QUAD;
-      T.box([p[0] - w, p[1] - w, 0], [p[0] + w, p[1] + w, h], SLOT.RAIL);
-      T.box([p[0] - w * 2.2, p[1] - w * 2.2, 0], [p[0] + w * 2.2, p[1] + w * 2.2, 0.025], SLOT.STONE);
+      const w = 0.05 / QUAD;
+      T.box([p[0] - w, p[1] - w, 0], [p[0] + w, p[1] + w, h + 0.012], SLOT.RAIL);
+      T.box([p[0] - w * 1.8, p[1] - w * 1.8, 0], [p[0] + w * 1.8, p[1] + w * 1.8, 0.016], SLOT.STONE);
     };
-    post(a, PIPE_Y - PIPE_R);
+    post(a, PIPE_Y - PIPE_R * 0.7);
     for (const [u, t] of ends) {
       const b = pt(u, t, PIPE_Y);
       const d = [b[0] - a[0], b[1] - a[1]], l = Math.hypot(d[0]!, d[1]!) || 1, n = [-d[1]! / l, d[0]! / l];
@@ -261,9 +261,16 @@ export function pipelineLayer(T: Tris, s: States): void {
         T.face([ring(a, i), ring(b, i), ring(b, i + 1), ring(a, i + 1)], SLOT.PLANK, dir, [1.05, 1.05, 1.05, 1.05]);
       }
       if (t === 0 && u === 0.45) for (let i = 0; i < SEG; i++) T.tri(b, ring(b, i), ring(b, i + 1), SLOT.PLANK, [d[0]! / l, d[1]! / l, 0]);
-      // an orange flange band at the corner and a trestle midway along the arm
+      // insulation bands: short pale-white collars (a touch fatter than the pipe) every 0.12 m along the arm
+      const bring = (p: V3, i: number, f: number): V3 => { const th = (i / SEG) * Math.PI * 2; return [p[0] + n[0]! * Math.cos(th) * RXY * f, p[1] + n[1]! * Math.cos(th) * RXY * f, p[2] + Math.sin(th) * PIPE_R * f]; };
+      const arm = l * QUAD, nb = Math.max(1, Math.floor(arm / 0.12));
+      for (let j = 0; j < nb; j++) {
+        const f0 = (j + 0.5) / nb - 0.12 / arm / 2, f1 = f0 + 0.03 / arm, c0: V3 = [a[0] + d[0]! * f0, a[1] + d[1]! * f0, PIPE_Y], c1: V3 = [a[0] + d[0]! * f1, a[1] + d[1]! * f1, PIPE_Y];
+        for (let i = 0; i < SEG; i++) { const mid_ = (i + 0.5) / SEG * Math.PI * 2, dir: V3 = [n[0]! * Math.cos(mid_), n[1]! * Math.cos(mid_), Math.sin(mid_)]; T.face([bring(c0, i, 1.12), bring(c1, i, 1.12), bring(c1, i + 1, 1.12), bring(c0, i + 1, 1.12)], SLOT.TRIM, dir, [1.1, 1.1, 1.1, 1.1]); }
+      }
+      // (a trestle midway along the arm)
       const m = pt(u / 2, t / 2, PIPE_Y);
-      if (Math.hypot(u, t) > 0.6) post(m, PIPE_Y - PIPE_R);
+      if (Math.hypot(u, t) > 0.6) post(m, PIPE_Y - PIPE_R * 0.7);
     }
   }
 }
