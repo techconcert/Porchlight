@@ -23,3 +23,6 @@ tsc clean; vitest src/town/sites.test.ts + src/theme 159 passed; Bay parity r5-a
 ## Not done
 - #185 stays open. Finding: the hip planes in roof.ts are straight in the cell frame; the bulge comes from the relaxed quad's bilinear warp plus the street bend (src/render/bend.ts, src/render/town/place.ts), which move roof points as much as walls (bend is at most about 9 cm, so the real cause is the quad skew). Needs roof z built after the warp, not a roof.ts change.
 - Possible but unconfirmed: dark floating slivers around the camera in one Oasis lane view (camera probably inside a wall). Oasis night ground shows blotchy grey patches; not filed.
+
+## Checks (polish 2)
+tsc clean; no src changes (Bay parity untouched, dry run skipped). e2e on port 5183: r10-hearthmoor ALL OK, r10-frostfjord ALL OK (its picker check was stale: `?world=` now boots straight in, the picker is `?picker=1`; test fixed), r11-lantern ALL OK, r11-oasis ALL OK, r11-sites bay hearthmoor frostfjord lantern oasis ALL OK.
