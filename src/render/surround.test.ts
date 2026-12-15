@@ -62,8 +62,8 @@ describe('surround kinds and absent open sea (R9-TS-04, R9-TS-06)', () => {
   });
 
   it('stub kinds fail loudly', () => {
-    setTheme({ ...bay, surround: { ...bay.surround, kind: 'cloudSea' } });
+    setTheme({ ...bay, surround: { ...bay.surround, kind: 'seaFloor' } });
     expect(() => createSurround(new Scene(), createWorld(new Scene(), 1, 10).grid, 500, new MeshLambertMaterial())).toThrow(/not built/);
-    expect(theme().surround.kind).toBe('cloudSea');
+    expect(theme().surround.kind).toBe('seaFloor');
   });
 });
