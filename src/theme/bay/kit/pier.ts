@@ -32,7 +32,7 @@ function outlines(a: boolean, b: boolean, h: number, c: number, n: number): UT[]
 export function pierLayer(T: Tris, s: States, o: PierOpts): { x: number; y: number; z: number; top: number }[] {
   const look = theme().piers, K2 = new Tris(), K = new Kit(K2), posts: { x: number; y: number; z: number; top: number }[] = [];
   const sides = o.lod ? 6 : 8, NA = o.lod ? 3 : 8, NB = o.lod ? 2 : BOARDS, PN = o.lod ? 1 : 2; // (a round post has PN + 1 segments per quarter)
-  const hT = HQ - BEVEL_U, rf = FILLET, c = HQ + rf;
+  const hT = HQ - BEVEL_U, rf = FILLET, c = HQ + rf, PAD = !!look?.pad, TOP = PAD ? SLOT.SIDEWALK : SLOT.PLANK;
   for (let k = 0; k < 4; k++) {
     if (s[k] !== 7) continue;
     const a = ((o.edges >> k) & 1) === 1, b = ((o.edges >> ((k + 3) % 4)) & 1) === 1;
@@ -52,6 +52,7 @@ export function pierLayer(T: Tris, s: States, o: PierOpts): { x: number; y: numb
     const strip = (alongU: boolean, from: number, to: number, h: number) => {
       // Underlay (dark gaps between boards), then the boards.
       const q = (t0: number, t1: number, z: number, sh: number, sl: number, f = from, e = to) => alongU ? T.face([pt(f, t0, z), pt(e, t0, z), pt(e, t1, z), pt(f, t1, z)], sl, UP, topShade(sh)) : T.face([pt(t0, f, z), pt(t1, f, z), pt(t1, e, z), pt(t0, e, z)], sl, UP, topShade(sh));
+      if (PAD) { q(0, h, DECK_Z, 1, TOP); return; }
       q(0, h, DECK_Z - 0.004, 0.45, SLOT.DARK);
       for (let j = 0; j < NB; j++) {
         const t0 = (j * h) / NB + GAP_U / 2, t1 = ((j + 1) * h) / NB - GAP_U / 2;
@@ -63,7 +64,7 @@ export function pierLayer(T: Tris, s: States, o: PierOpts): { x: number; y: numb
       }
     };
     const fan = (pts: UT[], apex: UT, z: number, up: boolean, sh: number) => {
-      for (let i = 0; i + 1 < pts.length; i++) T.tri(pt(apex[0], apex[1], z), pt(pts[i]![0], pts[i]![1], z), pt(pts[i + 1]![0], pts[i + 1]![1], z), up ? SLOT.PLANK : SLOT.DARK, up ? UP : DOWN, [sh, sh, sh]);
+      for (let i = 0; i + 1 < pts.length; i++) T.tri(pt(apex[0], apex[1], z), pt(pts[i]![0], pts[i]![1], z), pt(pts[i + 1]![0], pts[i + 1]![1], z), up ? TOP : SLOT.DARK, up ? UP : DOWN, [sh, sh, sh]);
     };
     const arcPts = (cx: number, cy: number, r: number, t0: number, t1: number, n = NA): UT[] => Array.from({ length: n + 1 }, (_, i) => { const th = t0 + ((t1 - t0) * i) / n; return [cx + r * Math.cos(th), cy + r * Math.sin(th)] as UT; });
     const shape = (h: number, z: number, up: boolean) => {
@@ -93,10 +94,29 @@ export function pierLayer(T: Tris, s: States, o: PierOpts): { x: number; y: numb
       for (let i = 0; i + 1 < line.length; i++) {
         const o0 = line[i]!, o1 = line[i + 1]!, t0 = tl[i]!, t1 = tl[i + 1]!, om: UT = [(o0[0] + o1[0]) / 2, (o0[1] + o1[1]) / 2], tm: UT = [(t0[0] + t1[0]) / 2, (t0[1] + t1[1]) / 2];
         const out = dir(om[0] - tm[0], om[1] - tm[1]), bz = DECK_Z - BEVEL_Z;
-        T.face([pt(t0[0], t0[1], DECK_Z), pt(t1[0], t1[1], DECK_Z), pt(o1[0], o1[1], bz), pt(o0[0], o0[1], bz)], SLOT.PLANK, dir(om[0] - tm[0], om[1] - tm[1], 0.8), [1.05, 1.05, 0.9, 0.9]);
-        T.face([pt(o0[0], o0[1], bz), pt(o1[0], o1[1], bz), pt(o1[0], o1[1], DECK_Z - SLAB), pt(o0[0], o0[1], DECK_Z - SLAB)], SLOT.DARK, out, [0.85, 0.85, 0.6, 0.6]);
+        T.face([pt(t0[0], t0[1], DECK_Z), pt(t1[0], t1[1], DECK_Z), pt(o1[0], o1[1], bz), pt(o0[0], o0[1], bz)], TOP, dir(om[0] - tm[0], om[1] - tm[1], 0.8), [1.05, 1.05, 0.9, 0.9]);
+        const zb = PAD ? -STILT_DEPTH : DECK_Z - SLAB; // (a pad stands on a solid sintered footing down to the bed)
+        T.face([pt(o0[0], o0[1], bz), pt(o1[0], o1[1], bz), pt(o1[0], o1[1], zb), pt(o0[0], o0[1], zb)], PAD ? SLOT.STEP : SLOT.DARK, out, [0.85, 0.85, 0.6, 0.6]);
       }
     });
+
+    // ---- Landing pad: a blast berm (a low rounded ridge, sloped both sides) along the open edges, set in from the rim.
+    if (PAD) {
+      const at = (m: number) => outlines(a, b, HQ - m / (QUAD / 2), c, NA);
+      const lo = at(0.05), hi = at(0.14), ri = at(0.26);
+      lo.forEach((l0, li) => {
+        for (let i = 0; i + 1 < l0.length; i++) {
+          const rows = [lo, hi, ri].map((ln) => [ln[li]![i]!, ln[li]![i + 1]!]);
+          const zs = [DECK_Z, DECK_Z + 0.075, DECK_Z], sh = [0.9, 1.08, 0.95];
+          for (let r = 0; r < 2; r++) {
+            const A0 = rows[r]![0]!, A1 = rows[r]![1]!, B0 = rows[r + 1]![0]!, B1 = rows[r + 1]![1]!;
+            const nn = dir((B0[0] + B1[0] - A0[0] - A1[0]) / 2, (B0[1] + B1[1] - A0[1] - A1[1]) / 2, 0);
+            const flip = r === 0 ? -1 : 1, nz = r === 0 ? 0.9 : -0.9;
+            T.face([pt(A0[0], A0[1], zs[r]!), pt(A1[0], A1[1], zs[r]!), pt(B1[0], B1[1], zs[r + 1]!), pt(B0[0], B0[1], zs[r + 1]!)], SLOT.STEP, [nn[0] * flip * 0.8, nn[1] * flip * 0.8, nz > 0 ? 0.9 : 0.9], [sh[r]!, sh[r]!, sh[r + 1]!, sh[r + 1]!]);
+          }
+        }
+      });
+    }
 
     // ---- Period extras (only a theme with `piers`): fish-drying racks along an open strip, a faering moored alongside.
     if (look?.racks && a && !b && rnd(o.seed + k, 41) < 0.4) rack(K, (u, t) => mt(u, t, 0), HQ - 0.07, PN + 1);
@@ -125,7 +145,7 @@ export function pierLayer(T: Tris, s: States, o: PierOpts): { x: number; y: numb
       for (let i = 0; i + 1 < m.length; i++) {
         if (m[i]![0] === m[i + 1]![0] && m[i]![1] === m[i + 1]![1]) continue;
         if (gap((dense[i]![0] + dense[i + 1]![0]) / 2, (dense[i]![1] + dense[i + 1]![1]) / 2)) continue;
-        if (look?.plain) continue; // (no railings: heavy posts only, below)
+        if (look?.plain || PAD) continue; // (no railings: heavy posts only, below)
         bar(K, rz(m[i]!, DECK_Z + RAIL_H), rz(m[i + 1]!, DECK_Z + RAIL_H), 0.065, 0.058, SLOT.DARK, 1, sides, 0.5);
         if (!o.lod) bar(K, rz(m[i]!, DECK_Z + RAIL_H * 0.5), rz(m[i + 1]!, DECK_Z + RAIL_H * 0.5), 0.036, 0.032, SLOT.DARK, 0.95, 8, 0.5);
       }
@@ -134,7 +154,7 @@ export function pierLayer(T: Tris, s: States, o: PierOpts): { x: number; y: numb
       if (pts.length === 2) { at.push([(pts[0]![0] + pts[1]![0]) / 2, (pts[0]![1] + pts[1]![1]) / 2]); }
       else at.push(pts[Math.floor(pts.length / 2)]!);
       at.forEach(([u, t], pi) => {
-        if (gap(u, t)) return;
+        if (PAD || gap(u, t)) return;
         const p = mt(u, t, 0), pc = pt(u, t, 0);
         // Period piers: heavy round piles standing out of the deck edge, every top at its own height and cut on a slant.
         const top = look?.plain ? DECK_Z + 0.06 + 0.15 * rnd(Math.round(p[0] * 997) + k, Math.round(p[1] * 991) + pi) : DECK_Z + RAIL_H - 0.02;
@@ -147,7 +167,7 @@ export function pierLayer(T: Tris, s: States, o: PierOpts): { x: number; y: numb
         }
         posts.push({ x: pc[0], y: pc[1], z: (look?.brackets ? -1.5 : -STILT_DEPTH) / FH, top: top / FH });
       });
-      if (!look?.plain && ((isA && stop) || (isB && stopB))) {
+      if (!PAD && !look?.plain && ((isA && stop) || (isB && stopB))) {
         const e = pts[pts.length - 1]!, p = mt(e[0], e[1], 0);
         post(K, p[0], p[1], 0.02, DECK_Z + RAIL_H - 0.02, POST_R * 1.2, POST_R * 1.1, SLOT.DARK, PN + 1, 2);
       }
@@ -156,7 +176,11 @@ export function pierLayer(T: Tris, s: States, o: PierOpts): { x: number; y: numb
     // ---- End detail: a lantern post or a mooring bollard on the vertex itself (drawn by one cell only).
     if ((o.ends >> k) & 1) {
       const p = mt(0, 0, 0);
-      if (look?.plain) {
+      if (PAD) {
+        // A pad light: a low dark stub with a warm lamp (the Red Dust pad lights).
+        post(K, p[0], p[1], DECK_Z, DECK_Z + 0.07, 0.05, 0.045, SLOT.DARK, PN + 1, 2);
+        K.prism(p[0], p[1], 0.05, DECK_Z + 0.07, DECK_Z + 0.1, SLOT.LAMP, 0.015, 1);
+      } else if (look?.plain) {
         // A thick mooring post wrapped in rope, a stub of a second one beside it.
         post(K, p[0], p[1], DECK_Z, DECK_Z + 0.2, 0.065, 0.055, SLOT.DARK, PN + 1, 2);
         K.prism(p[0], p[1], 0.07, DECK_Z + 0.08, DECK_Z + 0.12, SLOT.TIMBER, 0.02, 1);

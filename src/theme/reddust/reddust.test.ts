@@ -8,13 +8,13 @@ import { groundTemplate } from '../bay/kit/build';
 import type { States } from '../../modules/select';
 
 describe('Red Dust theme data (R12 phase 1)', () => {
-  it('is Mars: space sky, cratered plain, no water, no wildlife, no pier tool, mission words', () => {
+  it('is Mars: space sky, cratered plain, no water, no wildlife, landing pad tool, mission words', () => {
     expect(t.id).toBe('reddust');
     expect(t.sky.kind).toBe('space');
     expect(t.surround.kind).toBe('plain');
     expect(t.surround.dunes?.craters?.count).toBeGreaterThan(5);
     expect(t.openSea).toMatchObject({ islets: false, boats: false, seaLife: false, wildlife: false, ferry: false, lighthouse: false });
-    expect(t.tools.hidden).toContain('pier');
+    expect(t.tools.hidden).not.toContain('pier');
     expect(['house', 'shop', 'road', 'river', 'tree'].map((k) => t.tools.tools[k as 'house'].label)).toEqual(['Habitat', 'Lab', 'Track', 'Pipeline', 'Greenhouse']);
     expect(t.trades.trades.map((x) => x.name)).toEqual(['Lab', 'Canteen', 'Greenhouse', 'Oxygen plant', 'Rover garage', 'Clinic']);
     expect(t.palette.baked.wall).toHaveLength(t.palette.wallFamilies.length);

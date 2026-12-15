@@ -211,6 +211,8 @@ export interface PierLook {
   boats?: boolean;
   /** Cloudrest: posts run long (down the cliff) and a knee bracket under the deck leans on every post. */
   brackets?: boolean;
+  /** Red Dust: a sintered landing pad on a solid footing, a blast berm round its open edges, pad lights; no planks, rails or piles. */
+  pad?: boolean;
 }
 export interface Theme {
   id: string;
