@@ -190,7 +190,7 @@ export function groundTemplate(states: States, lines = 0, apron = 0, pier?: Pier
   if (look?.pipeline) pipelineLayer(T, s); else waterLayer(T, s, fall, !!look?.narrow);
   for (let k = 0; k < 4; k++) {
     if (!isRoad(s[k]!)) continue;
-    const bridge = s[k] === 4, cause = s[k] === 8;
+    const bridge = s[k] === 4, cause = s[k] === 8, deckPlank = bridge && !!look?.rope, ROADSLOT = deckPlank ? SLOT.PLANK : SLOT.ROAD; // (a rope bridge is laid with planks end to end)
     const A = P[k]!, Ma = mid(k), Mb = mid((k + 3) % 4);
     const xy = (u: number, t: number) => [A[0] + u * (Ma[0] - A[0]) + t * (Mb[0] - A[0]), A[1] + u * (Ma[1] - A[1]) + t * (Mb[1] - A[1])] as const;
     // Heights above ground are lifted by the road's bilinear rise (bridge ramps); z = 0 stays on the ground (curb feet).
@@ -232,7 +232,7 @@ export function groundTemplate(states: States, lines = 0, apron = 0, pier?: Pier
     // A strip on a causeway edge is a sidewalk whatever lies beside it, and so is the strip of a land road on an edge that leads to a causeway: the paving is flush where they meet.
     // The strip beside nA runs along the road edge toward corner k + 3, the strip beside nB along the edge toward corner k + 1.
     const edgeA = cause || s[(k + 3) % 4] === 8, edgeB = cause || s[(k + 1) % 4] === 8;
-    const strip = (n: number, c = false) => ({ z: sw1(n) || bridge || c ? SIDEWALK_Z : CURB_Z, slot: sw1(n) || bridge || c ? SLOT.SIDEWALK : SLOT.CURB });
+    const strip = (n: number, c = false) => ({ z: sw1(n) || bridge || c ? SIDEWALK_Z : CURB_Z, slot: deckPlank ? SLOT.PLANK : sw1(n) || bridge || c ? SLOT.SIDEWALK : SLOT.CURB });
     const a = !isRoad(nA) ? strip(nA, edgeA) : null, b = !isRoad(nB) ? strip(nB, edgeB) : null;
     // Land curb beside empty ground or water drops to the ground; a bridge has its own parapet and fascia instead.
     const drops = (n: number) => !bridge && (n === 0 || n === 3 || n === 5 || n === 7);
@@ -283,7 +283,7 @@ export function groundTemplate(states: States, lines = 0, apron = 0, pier?: Pier
     if (a && b) {
       // Outer side of a bend (or a dead end): the curb and sidewalk follow a quarter circle round the road vertex,
       // radius = half an edge (tangent to the straight curbs of the neighbouring quads at both edge midpoints).
-      const sw = sw1(nA) || sw1(nB) || bridge || cause, z = sw ? SIDEWALK_Z : CURB_Z, slot = sw ? SLOT.SIDEWALK : SLOT.CURB;
+      const sw = sw1(nA) || sw1(nB) || bridge || cause, z = sw ? SIDEWALK_Z : CURB_Z, slot = deckPlank ? SLOT.PLANK : sw ? SLOT.SIDEWALK : SLOT.CURB;
       const rin = 1 - w, arc = (i: number, r: number, zz: number) => { const th = (Math.PI / 2) * (i / ARC_N); return pt(r * Math.cos(th), r * Math.sin(th), zz); };
       const radial = (i: number): V3 => { const th = (Math.PI / 2) * ((i + 0.5) / ARC_N); return [dS[0] * Math.cos(th) + dT[0] * Math.sin(th), dS[1] * Math.cos(th) + dT[1] * Math.sin(th), 0]; };
       // The strip beside each straight neighbour keeps its own height (sidewalk beside a house, curb beside empty ground or water), so the arc tapers from one to the other:
@@ -292,7 +292,7 @@ export function groundTemplate(states: States, lines = 0, apron = 0, pier?: Pier
       const pw = w * (PARAPET_W / SIDEWALK_M), rp = 1 - pw;
       for (let i = 0; i < ARC_N; i++) {
         const z0 = zt(i), z1 = zt(i + 1);
-        T.tri(pt(0, 0, ROAD_Z), arc(i, 1, ROAD_Z), arc(i + 1, 1, ROAD_Z), SLOT.ROAD, UP);
+        T.tri(pt(0, 0, ROAD_Z), arc(i, 1, ROAD_Z), arc(i + 1, 1, ROAD_Z), ROADSLOT, UP);
         // The road-side edge of the strip is bevelled (a 45 degree chamfer, BEVEL high) so the kerb has no sharp top edge.
         const plank = boards && slot === SLOT.SIDEWALK, bw = plank ? logW : BEVEL_W, bh = plank ? logH : BEVEL_H, cs = plank ? SLOT.TIMBER : slot, rb = rin + bw * w;
         if (plank) { const sh = 0.9 + 0.2 * rnd(i, k * 5 + 7); T.face([arc(i, 1, z0), arc(i + 1, 1, z1), arc(i + 1, rb, z1), arc(i, rb, z0)], slot, UP, [sh, sh, sh, sh]); }
@@ -325,7 +325,7 @@ export function groundTemplate(states: States, lines = 0, apron = 0, pier?: Pier
       }
       continue;
     }
-    T.face([pt(0, 0, ROAD_Z), pt(1, 0, ROAD_Z), pt(1, 1, ROAD_Z), pt(0, 1, ROAD_Z)], SLOT.ROAD, UP);
+    T.face([pt(0, 0, ROAD_Z), pt(1, 0, ROAD_Z), pt(1, 1, ROAD_Z), pt(0, 1, ROAD_Z)], ROADSLOT, UP);
     // One strip beside the arm `arm` of this corner. c runs along the wall (0 at the edge midpoint), d across the strip (1 at the wall).
     const side = (isA: boolean, st: { z: number; slot: number }, n: number, arm: number, onCause: boolean) => {
       const at = (c: number, d: number, z: number) => (isA ? pt(d, c, z) : pt(c, d, z));
