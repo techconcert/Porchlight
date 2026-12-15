@@ -2,6 +2,7 @@ import { BufferAttribute, BufferGeometry, CircleGeometry, Color, Float32BufferAt
 import type { Grid } from '../grid/grid';
 import { theme } from '../theme';
 import { createSea } from './sea';
+import { createCloudSea } from './cloudsea';
 
 /** What the scene and the world call on the land's surround (R9-TS-04): the sea (render/sea.ts) or a flat plain. A kind without water makes every water call a no-op. */
 export interface Surround {
@@ -94,10 +95,11 @@ function createPlain(scene: Scene, discRadius: number, bedMat: MeshLambertMateri
   };
 }
 
-/** Build the theme's surround. `sea` and `plain` exist; `cloudSea` and `seaFloor` are typed stubs (see SurroundKit). */
+/** Build the theme's surround. `sea`, `plain` and `cloudSea` exist; `seaFloor` are typed stubs (see SurroundKit). */
 export function createSurround(scene: Scene, grid: Grid, discRadius: number, bedMat: MeshLambertMaterial): Surround {
   const kind = theme().surround.kind;
   if (kind === 'sea') return createSea(scene, grid, discRadius, bedMat);
   if (kind === 'plain') return createPlain(scene, discRadius, bedMat, grid);
+  if (kind === 'cloudSea') return createCloudSea(scene, grid, discRadius, bedMat);
   throw new Error(`surround kind '${kind}' is not built yet (R9-TS-04: stubs)`);
 }

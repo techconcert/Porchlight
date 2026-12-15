@@ -70,9 +70,10 @@ export const WORLDS: readonly World[] = [
     load: () => import('./frostfjord').then((m) => m.frostfjordTheme),
   },
   {
-    id: 'cloudrest', name: 'Cloudrest', status: 'comingSoon', art: 'art/worlds/cloudrest.webp', accent: 0x9cc9e8,
+    id: 'cloudrest', name: 'Cloudrest', status: 'playable', art: 'art/worlds/cloudrest.webp', accent: 0x9cc9e8, dev: true,
     pitch: 'A town of sky islands above a sea of clouds, with canvas houses, airships and rope bridges.',
     highlights: ['Canvas-and-timber houses with sail roofs', 'Waterfalls pouring off the island edge', 'Airships, gondolas and kites'],
+    load: () => import('./cloud').then((m) => m.cloudTheme),
   },
   {
     id: 'wildwood', name: 'Wildwood', status: 'comingSoon', art: 'art/worlds/wildwood.webp', accent: 0x6f8f4e,
