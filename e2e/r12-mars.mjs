@@ -47,7 +47,7 @@ check(moved > 0 && (kinds.has(0) || kinds.has(1) || kinds.has(2)), 'rovers drive
 check(acts.size >= 3, `suited crew did outpost acts: ${[...acts].join(', ')}`);
 const tools = await page.evaluate(() => [...document.querySelectorAll('#tools button')].map((b) => b.getAttribute('aria-label') ?? b.getAttribute('title') ?? b.textContent?.trim()));
 console.log('toolbar', tools);
-check(tools.some((t) => /Habitat/.test(t ?? '')) && tools.some((t) => /Pipeline/.test(t ?? '')) && tools.some((t) => /Greenhouse/.test(t ?? '')) && tools.some((t) => /Landing pad/.test(t ?? '')), 'tools are renamed (Habitat, Pipeline, Greenhouse) and the Pier tool reads Landing pad');
+check(tools.some((t) => /Habitat/.test(t ?? '')) && tools.some((t) => /Pipeline/.test(t ?? '')) && tools.some((t) => /Greenhouse/.test(t ?? '')) && tools.some((t) => /Landing\s*pad/.test(t ?? '')), 'tools are renamed (Habitat, Pipeline, Greenhouse) and the Pier tool reads Landing pad');
 
 // side-on close-ups of each vehicle kind: re-skin up to three driving cars as cart, wagon and rider
 await at(12);
