@@ -81,6 +81,11 @@ if (process.env.P2 || process.env.P3) {
     await view([b.x + 3.4, 2.4, -b.y + 3.9], [b.x, 0.6, -b.y]); await wait(1200); await shot('habitat-close');
     await view([b.x - 5.5, 3.2, -b.y - 6.0], [b.x, 0.6, -b.y]); await wait(1200); await shot('habitat-back');
   }
+  for (const [k, name] of [[5, 'pad'], [6, 'reactor']]) {
+    const st = await page.evaluate((k) => { const s = window.porchlight.data.sites.find((q) => q.kind === k); return s ? { x: s.x, y: s.y } : null; }, k);
+    console.log(name, JSON.stringify(st));
+    if (st) { await at(11); await view([st.x + 0.8, 2.6, -st.y + 4.2], [st.x, 0.1, -st.y]); await wait(1200); await shot(`landing-${name}`); if (name === 'reactor') { await at(23); await wait(900); await shot('reactor-night'); } }
+  }
   const feats = await page.evaluate(() => window.porchlight.data.landmarks ?? null);
   console.log('features', JSON.stringify(feats));
 }
