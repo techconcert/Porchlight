@@ -33,3 +33,17 @@ tsc clean; no src changes (Bay parity untouched, dry run skipped). e2e on port 5
 - #188 Frostfjord grey panel: NOT the hanging shop sign (a trial `noSigns` kit flag removed the sign props and the panel stayed; reverted), NOT shadow-related (panel stays with sun castShadow off), NOT a SNOWCAP (lit 62) or any bright vertex-coloured triangle within 4 units of the panel in the town meshes, and no instanced prop there. The dashed marks and broken dark strokes on the snow ARE shadow-map output (they vanish with the sun's castShadow off): something casts shadows that is not drawn, most likely far-copy (tier-clipped) columns or season-hidden snow caps, whose triangles are collapsed in the vertex shader of the colour pass but not in the depth pass. Next step: give the shadow depth material the same tier clip (render/town/shader.ts) or set castShadow false on the far copy, and test on Frostfjord only.
 - #189 Lantern wedge: at the site view a ray at the wedge hits a plain cream wall triangle at 1.0 and, behind it at 1.5, dark roof triangles (lit 60), so the black reads as roof seen through a gap or sliver in the gable wall strip (roof.ts gableWall: n=4 wall quads on edge(u) versus the horse-head steps cut at ext tMax/sMax). Not confirmed. The capped post end is a separate piece, not located.
 - #185/#190: not attempted (no time left). Plan stands: after the warp in src/render/town/place.ts, for roof slots (s in 4..7) of an eastern theme, rebuild y from the planar roof gradient of the triangle in the cell frame with the affine-corrected coordinates; blend to zero at the eave so walls and eaves still meet; gate on a theme flag.
+
+# R12 polish 4 (branch r12-polish4, worktree wt-sites)
+
+## Done
+- #189 (partial): gableWall in src/theme/bay/kit/roof.ts cuts the base wall at the horse-head step stations and the ridge (eastern only). The black diagonal sliver on the Lantern site shot is still there (slightly changed), so the cause is elsewhere; issue stays open. Capped post end not located.
+
+## Tried, reverted
+- #188: a shadow depth material (customDepthMaterial) that discards hidden snow caps (and a tier clip) changed no pixel of the Frostfjord winter street shot. Probe: with the sun's castShadow off per mesh, the arcs come from one town chunk mesh (about 19k px) but discarding by `lit` class in the depth pass changed nothing, so the caster is not a roof, road, cap, ground or window triangle by `lit`; still unexplained. Note the far copy is the shadow caster everywhere (near meshes do not cast in texture tier mode), so a tier clip in the depth pass would remove legit shadows. Reverted; nothing committed.
+
+## Not done
+- #185/#190 (planar roofs): not attempted, out of time. Finding: place.ts takes roof y from the cell-frame Z while xz are bilinearly warped, so a plane in cell space is a ruled surface in the world. Plan: per roof triangle, shift Z by the template triangle's own gradient times the (affine-preimage minus cell) offset, faded to zero at the eave.
+
+## Checks
+tsc clean; vitest src/theme src/render 201 passed; e2e r11-lantern and r10-frostfjord ALL OK; Bay parity r5-audit --dry 30/30 byte-identical to r12m3 (pl4 deleted); lantern sweep shots refreshed (site, street1, mid).
