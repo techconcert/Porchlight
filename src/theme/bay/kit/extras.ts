@@ -19,6 +19,8 @@ export interface Extras {
   mud?: boolean;
   /** Lantern Valley (R11): East Asian look: curved tile roofs with upturned eaves, wide overhang and raised ridge ends, stepped horse-head firewalls on tall gables, paper-lattice windows, noren over shop doors. */
   eastern?: boolean;
+  /** Cloudrest (R12): Alpine chalets: a whitewashed ground storey on the rubble plinth, dark horizontal-board upper storeys, shuttered windows, some carved balconies, deep eaves with rafter ends, plain stone stacks, no round towers or domes. */
+  alpine?: boolean;
   /** Stout chimneys; with `render` some are white-rendered instead of stone. */
   stout?: { render: boolean };
 }

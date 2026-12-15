@@ -91,7 +91,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
   };
   /** Plaster over (a0..a1, z0..z1): a grid following the swollen wall (rows at most 0.25 m apart), smooth normals, baked occlusion under the eave and the head beam. */
   const plaster = (a0: number, a1: number, z0: number, z1: number) => {
-    if (extras().clad) return boards(a0, a1, z0, z1);
+    if (extras().clad || board) return boards(a0, a1, z0, z1);
     if (V) return staves(a0, a1, z0, z1);
     const nu = Math.ceil((a1 - a0) / (K.mid ? 0.5 : D ? 0.16 : 0.25)), nv = Math.ceil((z1 - z0) / (K.mid ? 0.45 : 0.15));
     for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
@@ -134,7 +134,8 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
     }
   };
   const neg = (v: V3): V3 => [-v[0], -v[1], -v[2]];
-  const slot = stoneW ? SLOT.STONEB + owner : SLOT.WALL + owner;
+  const AL = !!extras().alpine, board = AL && !ground && !stoneW;
+  const slot = stoneW ? SLOT.STONEB + owner : board ? SLOT.TIMBER : SLOT.WALL + owner;
   const F = new Frame([cx, cy, 0], ux, uy);
   const sg = nx * -uy + ny * ux >= 0 ? 1 : -1; // outward = sg * (frame c axis)
   const bx = (a0: number, a1: number, o0: number, o1: number, z0: number, z1: number, sl: number, shade = 1, skip = 'b') => {
@@ -436,6 +437,21 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
   if (corner === 'full') {
     // One corner post (and corner stone) at the cell centre, chamfered all round.
     const jx = a.turn ? jet * (nx - ux) : 0, jy = a.turn ? jet * (ny - uy) : 0; // a jetty corner post stands at the outer corner of the turn
+    if (AL && near && !K.mid && op && kind === 'window') {
+      // Alpine: green plank shutters either side of the window; on an upper floor often a carved balcony (slab, balusters, rail, a flower box) under it, else a flower box on the sill
+      for (const [s0, s1] of [[op.a1 - 0.062, op.a1 - 0.008], [op.a2 + 0.008, op.a2 + 0.062]] as [number, number][]) bx(s0, s1, 0, 0.022, op.z0 - 0.01, op.z1 + 0.01, SLOT.SHUTTER, 1, 'b');
+      const bal = !ground && r(5) < 0.42;
+      if (bal) {
+        const x0 = op.a1 - 0.03, x1 = op.a2 + 0.03, zs = op.z0 - 0.035;
+        bx(x0, x1, 0, 0.14, zs, zs + 0.022, SLOT.RAIL, 1, 'b');
+        for (let i = 0; i <= 6; i++) { const s = x0 + ((x1 - x0) * i) / 6; bx(s - 0.006, s + 0.006, 0.122, 0.134, zs + 0.02, zs + 0.105, SLOT.RAIL, 1, 'b'); }
+        bx(x0, x1, 0.118, 0.138, zs + 0.1, zs + 0.118, SLOT.TIMBER, 1.1, 'b');
+        for (const s of [x0, x1 - 0.012]) bx(s, s + 0.012, 0.0, 0.138, zs + 0.02, zs + 0.118, SLOT.RAIL, 1, 'b');
+      } else if (r(6) < 0.7) {
+        bx(op.a1 - 0.01, op.a2 + 0.01, 0, 0.05, op.z0 - 0.04, op.z0 - 0.002, SLOT.TIMBER, 0.9, 'b');
+        bx(op.a1, op.a2, 0.005, 0.045, op.z0 - 0.004, op.z0 + 0.03, SLOT.LEAF, 1.05, 'b');
+      }
+    }
     if (near && !MUD) post(K, cx + jx, cy + jy, zb, FH - 0.03, 0.068, 0.058, stoneW ? SLOT.STONEB + owner : SLOT.TIMBER, stoneW ? 0.95 : 1, false);
     if (ground) { if (near && !K.mid) stoneDrum(K, cx, cy, -fd, PL + 0.008, 0.082, seed * 131 + arm, SLOT.STONEB + owner); else if (near) post(K, cx, cy, -fd, PL + 0.008, 0.082, 0.074, SLOT.STONEB + owner, 0.95, true); else K.prism(cx, cy, 0.082, -fd, PL + 0.008, SLOT.STONEB + owner, 0.034, 0.95); }
   }
@@ -633,7 +649,7 @@ function chimneyStack(K: Kit, x: number, y: number, zb: number, zt: number, k0: 
   }
   tube(ring(0.02), zt - 0.004, zt + 0.045, 0, 0, SLOT.CHIMNEY, 1, 2);
   K.fan(ring(0.02).map((q): V3 => [x + q.p[0], y + q.p[1], zt + 0.045]), [x, y, zt + 0.05], SLOT.CHIMNEY, [0, 0, 1], new Array(16).fill(1.05), 1.1);
-  post(K, x, y, zt + 0.04, zt + 0.13, 0.034, 0.03, SLOT.CHIMNEY, 0.85, true);
+  if (!extras().alpine) post(K, x, y, zt + 0.04, zt + 0.13, 0.034, 0.03, SLOT.CHIMNEY, 0.85, true);
 }
 
 /** gabled porch over a front door: two round posts, a beam, knee braces and a small shingled gable roof with rolled rims (the hero townhouse porch). */

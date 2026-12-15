@@ -6,7 +6,7 @@ import { BufferAttribute, BufferGeometry, Color, DoubleSide, Float32BufferAttrib
 import type { Grid } from '../grid/grid';
 import { WATERLINE } from '../grid/seabed';
 import { theme } from '../theme';
-import { Builder } from '../theme/geo';
+import { Builder, inFrame } from '../theme/geo';
 import type { Surround } from './surround';
 
 const hash2 = (x: number, y: number): number => { const h = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return h - Math.floor(h); };
@@ -171,6 +171,15 @@ export function createCloudSea(scene: Scene, grid: Grid, discRadius: number, bed
     if (h < 0.2) spur(b, e.x + e.nx * 0.3, -1.8, e.z + e.nz * 0.3, 1.0 + 1.0 * hash2(i, 6), 6 + 9 * hash2(i, 7), i, [e.nx * 0.15, e.nz * 0.15]);
     else if (h < 0.5) root(b, e.x + e.nx * 0.1, -0.15, e.z + e.nz * 0.1, 2 + 5 * hash2(i, 8), i, [e.nx, e.nz]);
   });
+  // landmarks on rock pillars just past the rim: the mooring mast and the weather mill
+  const lm = theme().surround.landmarks;
+  if (lm && edge.length > 20) {
+    [[0.12, lm.mast], [0.58, lm.mill]].forEach(([f, fn], n) => {
+      const e = edge[Math.floor((f as number) * (edge.length - 1))]!, ex = e.x + e.nx * 0.9, ez = e.z + e.nz * 0.9;
+      spur(b, ex, -0.1, ez, 0.75, 9, 500 + n, [e.nx * 0.12, e.nz * 0.12]);
+      inFrame([b], [ex, -0.04, ez], Math.atan2(e.nx, e.nz) + (n ? 0 : Math.PI / 2), () => (fn as (b: Builder, l: number) => void)(b, 0));
+    });
+  }
   const ISLETS = 9;
   for (let i = 0; i < ISLETS; i++) {
     const a = (i / ISLETS) * Math.PI * 2 + hash2(i, 1) * 0.5, d = rl * (1.55 + 1.7 * hash2(i, 2)), r = 3 + 6 * hash2(i, 3);
@@ -233,10 +242,11 @@ export function createCloudSea(scene: Scene, grid: Grid, discRadius: number, bed
   return {
     shore, shoreMaterial: mat,
     setGrid() {}, setRiverQuad() {}, setMouth() {}, riverAt: () => false, setPosts() {}, setFoam() {}, setIce() {}, setHuts() {},
-    update(water, seconds) {
-      cloudMat.uniforms.uTint!.value.copy(water);
+    update(water, seconds, cloud) {
+      const c = cloud ?? water; // the sky key's `water` is the streams' colour; the cloud sea takes the horizon colour
+      cloudMat.uniforms.uTint!.value.copy(c);
       cloudMat.uniforms.uTime!.value = seconds;
-      tint.copy(water); puffMat.color.copy(tint).multiplyScalar(0.95);
+      tint.copy(c); puffMat.color.copy(tint).multiplyScalar(0.95);
       extras.position.y = Math.sin(seconds * 0.15) * 0.05;
       if (ship) { const a = seconds * 0.012 + 1.2, d = rl * 2.1; ship.position.set(Math.cos(a) * d, 5 + Math.sin(seconds * 0.1) * 0.6, Math.sin(a) * d); ship.rotation.y = -a - Math.PI / 2; }
     },
