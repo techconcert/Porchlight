@@ -61,9 +61,9 @@ describe('Red Dust theme data (R12 phase 1)', () => {
     expect(ids).toEqual(expect.arrayContaining(['dust', 'geo', 'ice', 'tablet', 'stroll', 'chat']));
     for (const a of t.residents.acts.filter((x) => x.prop)) { const b = new Builder(); a.prop!(b); expect(b.triangles).toBeGreaterThan(0); }
   });
-  it('has five work sites covering the working day in every season, within triangle budgets', () => {
+  it('has seven work sites covering the working day in every season, within triangle budgets', () => {
     const kit = t.sites!;
-    expect(kit.kinds.map((k) => k.id)).toEqual(['solar', 'ice-pit', 'print-yard', 'weather-mast', 'crater-rim']);
+    expect(kit.kinds.map((k) => k.id)).toEqual(['solar', 'ice-pit', 'print-yard', 'weather-mast', 'crater-rim', 'landing-pad', 'reactor']);
     for (const k of kit.kinds) {
       for (const season of ['spring', 'summer', 'autumn', 'winter'] as const) {
         expect(k.spots.some((_, i) => pickAct(k, 11, season, i))).toBe(true);

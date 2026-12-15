@@ -95,9 +95,9 @@ function craterRim(b: Builder, s: SiteBuild): void {
 
 /** The landing pad (#135, in place of the Pier): a round pad of sintered regolith with painted rings, a blast berm heaped round the back, pad lights and a lander on legs (flame-scorched plate, hatch, a ladder). */
 function landingPad(b: Builder, s: SiteBuild): void {
-  const seg = s.lod ? 14 : 28, ring = (r: number, y: number, a0 = 0, a1 = Math.PI * 2) => Array.from({ length: seg + 1 }, (_, i) => { const a = a0 + ((a1 - a0) * i) / seg; return [Math.cos(a) * r, y, Math.sin(a) * r - 0.1] as [number, number, number]; });
+  const seg = s.lod === 2 ? 8 : s.lod ? 14 : 28, ring = (r: number, y: number, a0 = 0, a1 = Math.PI * 2) => Array.from({ length: seg + 1 }, (_, i) => { const a = a0 + ((a1 - a0) * i) / seg; return [Math.cos(a) * r, y, Math.sin(a) * r - 0.1] as [number, number, number]; });
   const R = 1.25;
-  blob(b, [0, 0.014, -0.1], [R, 0.028, R], (i) => mulc(frosted(s) ? mixc(printedD, frost, 0.4) : printedD, 0.96 + 0.06 * (i % 2)), { rows: 3, cols: seg }); // the sintered disc
+  blob(b, [0, 0.014, -0.1], [R, 0.028, R], (i) => mulc(frosted(s) ? mixc(printedD, frost, 0.4) : printedD, 0.96 + 0.06 * (i % 2)), { rows: s.lod === 2 ? 2 : 3, cols: seg }); // the sintered disc
   sweep(b, ring(R * 0.82, 0.032), roundRect(0.05, 0.008, 0.003), () => white, { up: [0, 1, 0], round: 0.5 }); // painted rings
   blob(b, [0, 0.03, -0.1], [0.34, 0.006, 0.34], () => mulc(dark, 3), { rows: 2, cols: 12 }); // scorch under the lander
   sweep(b, ring(R + 0.22, 0.05, Math.PI * 1.08, Math.PI * 1.92), roundRect(0.3, 0.12, 0.05, 1), (t) => mulc(reg, 0.88 + 0.16 * rnd(Math.round(t * 20), 7)), { up: [0, 1, 0], round: 0.7, scale: (t) => 0.75 + 0.45 * Math.sin(Math.PI * t) }); // the blast berm, round the back
