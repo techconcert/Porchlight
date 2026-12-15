@@ -78,6 +78,7 @@ export function placeSites(grid: Grid, occ: Occupancy, nbrs: number[][], walks: 
   if (homes < kit.minHomes && !fields?.size) return [];
   const P = grid.positions, G = makeGroundAt(grid, occ), taken = new Set<number>(), out: Site[] = [];
   const wet = (n: number) => grid.terrain[n] !== LAND || occ.hasRiver(n);
+  const homeAt = kit.kinds.some((k) => k.rule.farFromHomes) ? buildings.filter((b) => b.kind === 'home').map((b) => { let x = 0, y = 0; for (const v of b.vertices) { x += P[v * 2]! / b.vertices.length; y += P[v * 2 + 1]! / b.vertices.length; } return [x, y] as const; }) : [];
   const roadNear = new Uint8Array(grid.vertexCount);
   for (let v = 0; v < grid.vertexCount; v++) if (occ.hasRoad(v)) for (const n of nbrs[v]!) roadNear[n] = 1;
   const sideNodes = Array.from({ length: walks.sidewalk }, (_, i) => i).filter((i) => walks.adj[i]!.length > 0);
@@ -94,6 +95,7 @@ export function placeSites(grid: Grid, occ: Occupancy, nbrs: number[][], walks: 
       if (c.cells.some((v) => taken.has(v))) return false;
       let cx = 0, cy = 0;
       for (const v of c.cells) { cx += P[v * 2]! / c.cells.length; cy += P[v * 2 + 1]! / c.cells.length; }
+      if (k.rule.farFromHomes && homeAt.some(([hx, hy]) => Math.hypot(hx - cx, hy - cy) < k.rule.farFromHomes!)) return false;
       if (out.some((s) => Math.hypot(s.x - cx, s.y - cy) < (s.kind === ki && !forced ? Math.max(k.rule.gap, MIN_GAP) : MIN_GAP))) return false;
       if ((k.rule.ground ?? 'flat') === 'flat' && c.cells.some((v) => nbrs[v]!.some((n2) => grid.terrain[n2] === LAND && Math.abs(occ.groundY(n2) - occ.groundY(v)) > 1e-6) || Math.abs(occ.groundY(v) - occ.groundY(c.cells[0]!)) > 1e-6)) return false;
       let an = -1, ad = reach;

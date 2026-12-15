@@ -23,6 +23,8 @@ export interface SiteRule {
   gap: number;
   /** Largest distance from the site to the sidewalk node it links to (default 2.6). */
   reach?: number;
+  /** Red Dust reactor: no home may stand within this distance (world units) of the site; pair with a larger `reach` so a track still links to it. */
+  farFromHomes?: number;
 }
 
 
