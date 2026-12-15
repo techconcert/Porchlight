@@ -49,6 +49,15 @@ const day = [[0, 70, 62], [0, 0, 0]], low = [[0, 5, 100], [0, -7, 0]], street = 
 await at(12); await view(...day); await wait(1500); await shot('island-overview');
 await view(...low); await wait(1500); await shot('island-underside');
 await view(...street); await wait(1200); await shot('day-street');
+if (process.env.P2) {
+  // the mast and the windmill stand on the rim at fractions 0.12 and 0.58 of the lip points (render/cloudsea.ts)
+  const lm = await page.evaluate(async () => {
+    const { WATERLINE } = await import('/src/grid/seabed.ts'); const { grid } = window.porchlight, b = grid.seabed.bounds, rl = Math.hypot(b.x1 - b.x0, b.y1 - b.y0) / 2, pts = [];
+    for (let k = 0; k < 360; k++) { const a = (k / 360) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); for (let r = rl * 0.4; r < rl * 1.3; r += 0.2) if (grid.seabed.dist(Math.min(b.x1, Math.max(b.x0, c * r)), Math.min(b.y1, Math.max(b.y0, -s * r))) - WATERLINE > 0) { pts.push([c * r, s * r, c, s]); break; } }
+    return [0.12, 0.58].map((f) => pts[Math.floor(f * (pts.length - 1))]);
+  });
+  for (const [name, [x, z, nx, nz]] of [['mast-closeup', lm[0]], ['mill-closeup', lm[1]]]) { await view([x + nx * 4.5 - nz * 3, 3.2, z + nz * 4.5 + nx * 3], [x + nx * 0.9, 2.6, z + nz * 0.9]); await wait(1200); await shot(name); }
+}
 await at(18.7); await view(...low); await wait(1500); await shot('sunset-underside');
 await view(...street); await wait(1200); await shot('sunset-street');
 await at(23); await view(...day); await wait(1500); await shot('night-island');

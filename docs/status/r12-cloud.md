@@ -7,3 +7,8 @@ Checks: tsc clean; vitest theme + sites + surround green; Bay parity (r5-audit -
 Shots: /mnt/project-files/r12/cloud/p1-*.png.
 
 Known gaps: buildings are still the Bay's cottages (phase 2 #165); no mast, windmill, rope bridges or waterfalls (#166); the cliff is a steep skirt, not a true inverted cone; no airship close-up or site shot yet (the e2e targets the wrong car); work sites unverified visually; Dock tool placement over the edge untested; sea features off (no boats, ferry, finds, lighthouse).
+
+## Phase 2 (branch r12-cloud2)
+Done: stream colour fix (sky keys' `water` is now clear mountain blue-green; the cloud sea takes the horizon colour via an optional third `update(water, seconds, cloud)` arg, main.ts passes `light.horizon`); new `alpine` look flag (bay/kit/extras.ts) used by walls, roof and build: whitewash ground storey on the rubble plinth, dark horizontal-board upper storeys, green plank shutters, carved balconies (about 40% of upper windows) or sill flower boxes, deep eaves (+0.11) with rafter ends, no bell/gambrel/round-corner towers, plain stone stack without the pot; calmer roof and wall palette; landmarks (theme/cloud/landmarks.ts, `SurroundKit.landmarks`): riveted steel mooring mast with brass cup, winch house at its foot, and a timber windmill, on rock spurs at the rim (render/cloudsea.ts).
+Checks: tsc clean; Bay parity 30/30 byte-identical vs r12m1. Shots: /mnt/project-files/r12/cloud/p2-*.png (e2e/r12-cloud.mjs with P2=1).
+Remaining (#166): waterfalls off the edge, Dock tool over the edge, plank walks and rope bridges, fog nets, airship close-up and waterfall/bridge shots; winch house roof is rough; shutters rarely visible; wall frame beams still read as thick logs.
