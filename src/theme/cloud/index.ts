@@ -33,5 +33,5 @@ export const cloudTheme: Theme = {
   kit: { ...bayTheme.kit, building, ground },
   // steep roofs on lean-to tiers instead of flat terraces; slate and brick tile (style 1), dark and larch shingle (style 2), verdigris scallops (style 0); stone-flag walks
   build: { ...rules, roofRise: rules.roofRise * 1.25, terraces: false, tiers: true, spires: false, floorsAt, roofStyle: (roof) => [1, 2, 0, 2, 1][roof] ?? 1, lane: { unpaved: true }, plots: { max: 3, rare: 0.4 } },
-  piers: { plain: true },
+  piers: { plain: true, brackets: true },
 };
