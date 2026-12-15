@@ -138,14 +138,14 @@ export function pierLayer(T: Tris, s: States, o: PierOpts): { x: number; y: numb
         const p = mt(u, t, 0), pc = pt(u, t, 0);
         // Period piers: heavy round piles standing out of the deck edge, every top at its own height and cut on a slant.
         const top = look?.plain ? DECK_Z + 0.06 + 0.15 * rnd(Math.round(p[0] * 997) + k, Math.round(p[1] * 991) + pi) : DECK_Z + RAIL_H - 0.02;
-        post(K, p[0], p[1], look?.brackets ? -1.5 : -STILT_DEPTH, top, look?.plain ? POST_R * 1.35 : POST_R, look?.plain ? POST_R * 1.25 : 0.03, SLOT.DARK, PN + 1, 2);
+        post(K, p[0], p[1], look?.brackets ? -9.5 : -STILT_DEPTH, top, look?.plain ? POST_R * 1.35 : POST_R, look?.plain ? POST_R * 1.25 : 0.03, SLOT.DARK, PN + 1, 2);
         if (look?.plain) K.prism(p[0], p[1], POST_R * 1.3, top, top + 0.012, SLOT.TIMBER, 0.02, 1);
         if (look?.brackets && !o.lod) { // knee brackets under the deck: a diagonal from low on the post back in to the underside, and a cross tie down the post
           const l = Math.hypot(p[0], p[1]) || 1, ix = -p[0] / l, iy = -p[1] / l;
           K.beam([p[0], p[1], -0.62], [p[0] + ix * 0.42, p[1] + iy * 0.42, DECK_Z - 0.04], [0, 0, 1], 0.07, 0.05, SLOT.TIMBER, 0.9, 0.012);
           K.beam([p[0], p[1], -1.05], [p[0] + ix * 0.3, p[1] + iy * 0.3, -0.55], [0, 0, 1], 0.06, 0.04, SLOT.TIMBER, 0.85, 0.01);
         }
-        posts.push({ x: pc[0], y: pc[1], z: (look?.brackets ? -1.5 : -STILT_DEPTH) / FH, top: top / FH });
+        posts.push({ x: pc[0], y: pc[1], z: (look?.brackets ? -9.5 : -STILT_DEPTH) / FH, top: top / FH });
       });
       if (!look?.plain && ((isA && stop) || (isB && stopB))) {
         const e = pts[pts.length - 1]!, p = mt(e[0], e[1], 0);
