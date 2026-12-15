@@ -26,3 +26,10 @@ tsc clean; vitest src/town/sites.test.ts + src/theme 159 passed; Bay parity r5-a
 
 ## Checks (polish 2)
 tsc clean; no src changes (Bay parity untouched, dry run skipped). e2e on port 5183: r10-hearthmoor ALL OK, r10-frostfjord ALL OK (its picker check was stale: `?world=` now boots straight in, the picker is `?picker=1`; test fixed), r11-lantern ALL OK, r11-oasis ALL OK, r11-sites bay hearthmoor frostfjord lantern oasis ALL OK.
+
+# R12 polish 3 (branch r12-polish3, worktree wt-sites): investigation only, no src changes
+
+## Findings (nothing fixed in this pass)
+- #188 Frostfjord grey panel: NOT the hanging shop sign (a trial `noSigns` kit flag removed the sign props and the panel stayed; reverted), NOT shadow-related (panel stays with sun castShadow off), NOT a SNOWCAP (lit 62) or any bright vertex-coloured triangle within 4 units of the panel in the town meshes, and no instanced prop there. The dashed marks and broken dark strokes on the snow ARE shadow-map output (they vanish with the sun's castShadow off): something casts shadows that is not drawn, most likely far-copy (tier-clipped) columns or season-hidden snow caps, whose triangles are collapsed in the vertex shader of the colour pass but not in the depth pass. Next step: give the shadow depth material the same tier clip (render/town/shader.ts) or set castShadow false on the far copy, and test on Frostfjord only.
+- #189 Lantern wedge: at the site view a ray at the wedge hits a plain cream wall triangle at 1.0 and, behind it at 1.5, dark roof triangles (lit 60), so the black reads as roof seen through a gap or sliver in the gable wall strip (roof.ts gableWall: n=4 wall quads on edge(u) versus the horse-head steps cut at ext tMax/sMax). Not confirmed. The capped post end is a separate piece, not located.
+- #185/#190: not attempted (no time left). Plan stands: after the warp in src/render/town/place.ts, for roof slots (s in 4..7) of an eastern theme, rebuild y from the planar roof gradient of the triangle in the cell frame with the affine-corrected coordinates; blend to zero at the eave so walls and eaves still meet; gate on a theme flag.
