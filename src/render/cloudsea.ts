@@ -19,7 +19,7 @@ const lerpC = (a: number[], b: number[], t: number): number[] => [a[0]! + (b[0]!
 const rgb = (hex: number): number[] => { const c = new Color(hex); return [c.r, c.g, c.b]; };
 
 /** Height of the cloud tops under the island (world units; the island's ground is 0). */
-export const CLOUD_Y = -13;
+export const CLOUD_Y = -10;
 const ROCK = [rgb(0x7c7166), rgb(0x95866f), rgb(0x655c55), rgb(0xa39379)], ROCK_DARK = rgb(0x4a423d), MOSS = rgb(0x6e8b4e), MOSS_D = rgb(0x587640), MIST = rgb(0xc9d6e4), ROOT = rgb(0x6a4a30), GRASS = rgb(0x7da35a);
 
 /** The rock under and around the island as a polar heightfield of the shore field: ground at the island, a rounded lip, a steep face down to the cloud and beyond it. */
@@ -40,12 +40,12 @@ function rockGeometry(grid: Grid, discRadius: number): BufferGeometry {
     // how far the cliff has dropped at this distance beyond the lip: a rounded top, a steep rough face, then it keeps falling out of sight beneath the clouds
     const rough = vnoise(a * 15 + s * 1.3, s * 2.1) * 0.5 + vnoise(a * 41, s * 5) * 0.25;
     const u = s <= 0 ? 0 : s / (W * (0.7 + 0.8 * vnoise(a * 5, 3)));
-    const D = (16 + 10 * vnoise(a * 4.3, 9) + 6 * rough) * 1.0;
+    const D = 13 + 6 * vnoise(a * 4.3, 9) + 3 * rough;
     let y: number;
     if (s <= 0) y = -0.02;
     else if (u < 1) y = -0.02 - D * (sst(0, 1, u) * 0.9 + 0.1 * Math.min(1, u * 2)) * (1 + 0.08 * rough);
-    else y = -0.02 - D * 1.0 - (u - 1) * 6;
-    y = Math.max(y, -70);
+    else y = -0.02 - D * 1.0 - Math.min(8, (u - 1) * 2);
+    y = Math.max(y, -40);
     pos.set([x, y, z], (i * NS + j) * 3);
     // colour: a moss and grass lip, strata of warm grey rock down the face, darker in the crevices, mist below the cloud top
     let c: number[];
@@ -168,8 +168,8 @@ export function createCloudSea(scene: Scene, grid: Grid, discRadius: number, bed
   void posA;
   edge.forEach((e, i) => {
     const h = hash2(i, 5);
-    if (h < 0.1) spur(b, e.x + e.nx * 0.3, -1.8, e.z + e.nz * 0.3, 0.9 + 0.9 * hash2(i, 6), 5 + 7 * hash2(i, 7), i, [e.nx * 0.15, e.nz * 0.15]);
-    else if (h < 0.3) root(b, e.x + e.nx * 0.1, -0.15, e.z + e.nz * 0.1, 2 + 5 * hash2(i, 8), i, [e.nx, e.nz]);
+    if (h < 0.2) spur(b, e.x + e.nx * 0.3, -1.8, e.z + e.nz * 0.3, 1.0 + 1.0 * hash2(i, 6), 6 + 9 * hash2(i, 7), i, [e.nx * 0.15, e.nz * 0.15]);
+    else if (h < 0.5) root(b, e.x + e.nx * 0.1, -0.15, e.z + e.nz * 0.1, 2 + 5 * hash2(i, 8), i, [e.nx, e.nz]);
   });
   const ISLETS = 9;
   for (let i = 0; i < ISLETS; i++) {
@@ -206,7 +206,7 @@ export function createCloudSea(scene: Scene, grid: Grid, discRadius: number, bed
 
   // puffs: squashed icospheres standing on the cloud top, beyond the island's cliff (instanced, tinted per frame)
   const puffMat = new MeshLambertMaterial({ color: 0xffffff, flatShading: false });
-  const PUFFS = 150, puffs = new InstancedMesh(new IcosahedronGeometry(1, 1), puffMat, PUFFS), m4 = new Matrix4(), v3 = new Vector3();
+  const PUFFS = 150, puffs = new InstancedMesh(new IcosahedronGeometry(1, 2), puffMat, PUFFS), m4 = new Matrix4(), v3 = new Vector3();
   for (let i = 0; i < PUFFS; i++) {
     const a = hash2(i, 11) * 6.2832, d = rl * (1.25 + 5 * Math.pow(hash2(i, 12), 0.8)), s = 3.5 + 9 * hash2(i, 13);
     m4.makeScale(s * 1.5, s * 0.55, s * 1.5).setPosition(v3.set(Math.cos(a) * d, CLOUD_Y + 1 + 2 * hash2(i, 14), Math.sin(a) * d));
