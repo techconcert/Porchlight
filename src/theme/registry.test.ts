@@ -20,7 +20,7 @@ describe('registry', () => {
   });
   it('only the built worlds have a loader, and each loads a theme with its id', async () => {
     expect(WORLDS.filter((w) => w.load).map((w) => w.id)).toEqual(['bay', 'reddust', 'kelp', 'lantern', 'hearthmoor', 'oasis', 'frostfjord', 'cloudrest', 'wildwood', 'proof']);
-    expect(WORLDS.filter((w) => w.dev).map((w) => w.id)).toEqual(['kelp', 'wildwood', 'proof']);
+    expect(WORLDS.filter((w) => w.dev).map((w) => w.id)).toEqual(['proof']);
     expect((await world('cloudrest').load!()).id).toBe('cloudrest');
     expect((await world('reddust').load!()).id).toBe('reddust');
     expect((await world('hearthmoor').load!()).id).toBe('hearthmoor');
@@ -42,7 +42,7 @@ describe('worldAccess', () => {
   const fake: World[] = [
     { ...world('bay'), id: 'bay' },
     { ...world('bay'), id: 'kelp', locked: true },
-    { ...world('wildwood') },
+    { ...world('proof') },
   ];
   it('is playable for the built worlds (Bay, Hearthmoor, Frostfjord, Lantern Valley, Palm Oasis) and coming soon for the others', () => {
     expect(worldAccess('bay')).toBe('playable');
@@ -62,7 +62,7 @@ describe('worldAccess', () => {
   });
   it('knows the locked state, and nothing is locked in Release 9', () => {
     expect(worldAccess('kelp', { worlds: fake })).toBe('locked');
-    expect(worldAccess('wildwood', { worlds: fake })).toBe('comingSoon');
+    expect(worldAccess('proof', { worlds: fake })).toBe('comingSoon'); // (a developer world)
     expect(WORLDS.some((w) => w.locked)).toBe(false);
   });
   it('?worlds=all opens every implemented world, and never an unbuilt one', () => {
@@ -71,15 +71,18 @@ describe('worldAccess', () => {
     expect(allWorldsFlag('')).toBe(false);
     expect(worldAccess('kelp', { worlds: fake, all: true })).toBe('playable');
     expect(worldAccess('kelp', { all: true })).toBe('playable');
-    expect(worldAccess('kelp', {})).toBe('comingSoon'); // (a developer world: hidden without ?worlds=all)
+    expect(worldAccess('proof', {})).toBe('comingSoon'); // (a developer world: hidden without ?worlds=all)
     expect(worldAccess('wildwood', { all: true })).toBe('playable');
+    expect(worldAccess('wildwood')).toBe('playable'); // (released in Release 13)
+    expect(worldAccess('kelp')).toBe('playable');
   });
 });
 
 describe('boot choice', () => {
   it('uses a playable id, and falls back to the Bay for unknown, coming soon or missing ids', () => {
     expect(chooseWorld('bay')).toBe('bay');
-    expect(chooseWorld('kelp')).toBe('bay'); // (dev-only until released)
+    expect(chooseWorld('kelp')).toBe('kelp'); // (released in Release 13)
+    expect(chooseWorld('wildwood')).toBe('wildwood');
     expect(chooseWorld('nonsense')).toBe('bay');
     expect(chooseWorld('proof')).toBe('bay');
     expect(chooseWorld('reddust')).toBe('reddust');

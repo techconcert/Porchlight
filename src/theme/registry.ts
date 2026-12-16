@@ -37,20 +37,20 @@ export const WORLDS: readonly World[] = [
   },
   {
     id: 'reddust', name: 'Red Dust Outpost', status: 'playable', art: 'art/worlds/reddust.webp', accent: 0xc9714a,
-    pitch: 'A research outpost on a red planet: bunkered regolith habitats, greenhouses and rovers under a butterscotch sky with two tiny moons.',
-    highlights: ['Round-windowed habitat modules under regolith', 'Dust storms, blue sunsets and two tiny moons', 'Suited scientists and six-wheeled rovers on regolith tracks'],
+    pitch: 'A metallic research outpost on a red planet: bunkered regolith habitats, greenhouses and rovers under a butterscotch sky with two tiny moons, tended by astronauts in suits.',
+    highlights: ['Brushed-metal habitat modules with round windows, half-buried in regolith', 'Dust storms, blue sunsets and two tiny moons', 'Astronauts in suits and six-wheeled rovers on regolith tracks'],
     load: () => import('./reddust').then((m) => m.reddustTheme),
   },
   {
-    id: 'kelp', name: 'Kelp Hollow', status: 'playable', art: 'art/worlds/kelp.webp', accent: 0xf08a6c, dev: true,
-    pitch: 'A reef habitat village under the sea: pressure-hull homes grown over with coral, joined by walk-through tubes, with kelp forests and bubble vents.',
-    highlights: ['Pressure-hull habitats with brass-ringed viewports and reef growing on them', 'Rippling light from the surface, caustics on the sand and glowing plankton at night', 'Pod subs, divers, jellyfish, rays and turtles'],
+    id: 'kelp', name: 'Kelp Hollow', status: 'playable', art: 'art/worlds/kelp.webp', accent: 0xf08a6c,
+    pitch: 'A reef village under the sea: glass-bubble habitats grown over with coral, joined by multi-level walk-through tubes, with moon pools, kelp forests and bubble vents.',
+    highlights: ['Glass-bubble habitats and multi-level walk-through tubes', 'Moon pools, pod subs and divers, with reef work sites for kelp, nets and coral', 'Rippling surface light, glowing plankton at night, jellyfish, rays and turtles'],
     load: () => import('./kelp').then((m) => m.kelpTheme),
   },
   {
     id: 'lantern', name: 'Lantern Valley', status: 'playable', art: 'art/worlds/lantern.webp', accent: 0xc2412d,
-    pitch: 'A valley village that blends Chinese and Japanese motifs, with curved roofs, stone lanes and floating lanterns.',
-    highlights: ['Upturned eaves, horse-head walls and paper lattice', 'Blossom, maples and snow on curved roofs', 'Palanquins, porters, ox carts and sampans'],
+    pitch: 'An Edo and Qing era valley village of timber houses under curved tile roofs, with pagodas, stone lanes and floating lanterns.',
+    highlights: ['Curved tile roofs with upturned eaves on timber frames, and pagodas', 'Blossom, maples and snow on the roofs', 'Palanquins, porters, ox carts and sampans'],
     load: () => import('./lantern').then((m) => m.lanternTheme),
   },
   {
@@ -78,9 +78,9 @@ export const WORLDS: readonly World[] = [
     load: () => import('./cloud').then((m) => m.cloudTheme),
   },
   {
-    id: 'wildwood', name: 'Wildwood', status: 'playable', art: 'art/worlds/wildwood.webp', accent: 0x6f8f4e, dev: true,
-    pitch: 'A forest where animals build the town: dens, burrows and game trails instead of houses and roads.',
-    highlights: ['Dens, rock outcrops and a giant hollow tree', 'Foxes, deer, bears and bird flocks as residents', 'Beaver dams, feeding spots and strong seasons'],
+    id: 'wildwood', name: 'Wildwood', status: 'playable', art: 'art/worlds/wildwood.webp', accent: 0x6f8f4e,
+    pitch: 'A forest with no humans: twelve animal species live their days, each with its own kind of den, along game trails and streams.',
+    highlights: ['Twelve species with their own dens, burrows, lodges and nests', 'Game trails, streams, beaver dams and feeding spots', 'Strong seasons, fireflies at night and a giant hollow tree'],
     load: () => import('./wildwood').then((m) => m.wildwoodTheme),
   },
   {
