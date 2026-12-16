@@ -123,7 +123,7 @@ if (scene.tower) {
   const dl = Math.hypot(t.x2 - t.x, t.y2 - t.y), px = -(t.y2 - t.y) / dl, py = (t.x2 - t.x) / dl; side = async (name, d, h, dy, sg) => { if (ONLY && !ONLY.test(name)) return; await view([mx + px * d * sg, t.z + h, -(my + py * d * sg)], [mx, t.z + dy, -my]); await wait(1100); await shot(name); };
   await side('tubes-levels', 6.0, 4.6, 1.2, 1);
   await side('tubes-levels-b', 6.0, 4.6, 1.2, -1);
-  await side('tubes-close', 3.6, 3.0, 1.3, 1);
+  await side('tubes-close', 2.8, 4.4, 1.5, 1);
   await side('tubes-low', 4.5, 1.5, 1.3, -1);
   await ring('hull-tower-top', t.x, t.y, t.z, 5.0, 5.2, 2.2, 0.4);
   await ring('hull-tower-mid', t.x, t.y, t.z, 3.6, 3.2, 1.8, 2.4);
