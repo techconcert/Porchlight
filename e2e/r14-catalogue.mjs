@@ -43,13 +43,13 @@ const INSTALL = () => {
   C.walk = (v, th, n, okf = C.ok) => { const out = [v]; for (let i = 0; i < n; i++) { const u = C.step(out[out.length - 1], th, okf); if (u === null || out.includes(u)) break; out.push(u); } return out; };
   C.deg = (d) => d * Math.PI / 180;
   /** Land anchor with a wide flat land region around it, nearest the origin. */
-  C.anchor = (rings = 6) => {
+  C.anchor = (rings = 6, low = false) => {
     let best = -1, bd = 1e9;
     for (let v = 0; v < C.N; v++) {
       if (!C.ok(v) || C.grid.terrain[v] !== 0) continue;
-      const d = Math.hypot(C.X(v), C.Y(v)); if (d >= bd) continue;
+      const d = Math.hypot(C.X(v), C.Y(v)) + (low ? 40 * C.occ.level(v) : 0); if (d >= bd) continue; // low: the lowest flat land (terrain cases need room to raise: the island centre is already at the top level)
       let seen = new Set([v]), fr = [v], good = true;
-      for (let r = 0; r < rings && good; r++) { const nx = []; for (const a of fr) for (const b of C.adj[a]) if (!seen.has(b)) { seen.add(b); nx.push(b); if (!C.ok(b) || C.grid.terrain[b] !== 0) good = false; } fr = nx; }
+      for (let r = 0; r < rings && good; r++) { const nx = []; for (const a of fr) for (const b of C.adj[a]) if (!seen.has(b)) { seen.add(b); nx.push(b); if (!C.ok(b) || C.grid.terrain[b] !== 0 || (low && C.occ.level(b) !== C.occ.level(v))) good = false; } fr = nx; }
       if (good) { best = v; bd = d; }
     }
     return best;
@@ -102,6 +102,10 @@ const INSTALL = () => {
       if (!C.avail.has(o.t)) { noop.push(`${o.t}@${o.v}:tool-hidden`); continue; }
       if (o.level && o.level !== curLevel) { for (let i = 0; i < 12; i++) key('['); for (let i = 1; i < o.level; i++) key(']'); curLevel = o.level; }
       if (!o.level && curLevel !== 1 && o.t === 'road') { for (let i = 0; i < 12; i++) key('['); curLevel = 1; }
+      if (o.t === 'raise' || o.t === 'lower') { // terrain edits go through the town directly (the click path needs a rendered frame between hover and press)
+        for (let k = 0; k < o.n; k++) { if (P.town.edit(o.v, 'add', () => (o.t === 'raise' ? C.occ.raise(o.v) : C.occ.lower(o.v)), performance.now())) applied++; else { noop.push(`${o.t}#${k + 1}@${o.v}`); break; } }
+        continue;
+      }
       key(KEYS[o.t]);
       for (let k = 0; k < o.n; k++) {
         const before = C.sig(o.v);
@@ -304,15 +308,15 @@ for (const [id, group, , wantNight, body] of list) {
   await page.evaluate(() => window.porchlight.resetMap(1)); await wait(900);
   await page.evaluate(() => { window.porchlight.sky.picks.weather = 'clear'; window.porchlight.sky.picks.season = 'summer'; });
   await day();
-  const res = await page.evaluate(({ body }) => {
+  const res = await page.evaluate(({ body, group }) => {
     const C = window.__cat; C.setup(); C.hide();
-    const A = C.anchor(), K = C.coast();
+    const A = C.anchor(group === 'terrain' ? 4 : 6, group === 'terrain'), K = C.coast();
     const fn = (0, eval)(body);
     try { fn(C, A, K); } catch (e) { return { err: String(e) }; }
     if (!C.ops.length) return { err: 'no ops (anchor ' + A + ' coast ' + K.v + ')' };
     const r = C.apply(); window.porchlight.town.flush();
     return { ...r, anchor: A, coast: K.v };
-  }, { body });
+  }, { body, group });
   const rec = { id, group, ...(res.err ? { err: res.err } : { ops: res.applied, noop: res.noop }) };
   if (res.err) { console.log(`${id}: ERROR ${res.err}`); report.cases.push(rec); continue; }
   await freeze(Number(arg('anim', 4000)));
