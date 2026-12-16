@@ -8,7 +8,7 @@ import { bayTheme } from '../bay';
 import { tree } from './trees';
 
 const bayProps = bayTheme.props;
-const wood = col(0x6b4a2e), woodD = col(0x4a3322), bamboo = col(0x9aa860), bambooD = col(0x7a8a48), cord = col(0x6a5a3e), stone = col(0xa6a79c), stoneD = col(0x7c7e76), clay = col(0x9a5a3a), clayD = col(0x7a4a30);
+const wood = col(0x6b4a2e), woodD = col(0x4a3322), bamboo = col(0x9aa860), bambooD = col(0x7a8a48), cord = col(0xa88a58), stone = col(0xa6a79c), stoneD = col(0x7c7e76), clay = col(0x9a5a3a), clayD = col(0x7a4a30);
 const red = col(0xc84a2e), paper = col(0xf2e6c8), leafG = [col(0x5a8a54), col(0x78a05e), col(0x4a7a4c)];
 const lump = (b: Builder, c: V, r: V, base: [number, number, number], lod: number, k = 0): void => blob(b, c, r, (i) => mulc(base, 0.78 + 0.28 * (1 - i / (lod ? 2 : 3)) + 0.04 * rnd(k, 3)), { rows: lod ? 2 : 3, cols: lod ? 6 : 9 });
 
@@ -148,22 +148,22 @@ const DYES = [col(0xc84a2e), col(0x35557a), col(0xd6a24a), col(0xe6dcc0), col(0x
 function bunting(b: Builder, v: number, lod: number): void {
   const SPAN = bayDecor.stringSpan, SAG = 0.11, sag = (f: number): V => { const x = (f - 0.5) * SPAN; return [x, -SAG * (1 - (2 * x / SPAN) ** 2), 0]; };
   const cn = lod ? 5 : 9;
-  sweep(b, Array.from({ length: cn }, (_, i) => sag(i / (cn - 1))), circleSec(0.004, lod ? 3 : 4), () => cord, { up: [0, 0, 1], round: 0.3 });
+  sweep(b, Array.from({ length: cn }, (_, i) => sag(i / (cn - 1))), circleSec(0.006, lod ? 3 : 4), () => cord, { up: [0, 0, 1], round: 0.3 });
   const nf = lod ? 6 : 9;
   for (let i = 0; i < nf; i++) {
     const p = sag((i + 0.5) / nf), c = DYES[(i + v * 2) % DYES.length]!;
-    sweep(b, [[p[0], p[1] - 0.004, 0], [p[0] + 0.004, p[1] - 0.085, 0]], roundRect(0.026, 0.005, 0.002, 0), (t) => mulc(c, 0.92 + 0.12 * t), { up: [0, 0, 1], round: 0.1, scale: (t) => 1 - 0.3 * t });
+    sweep(b, [[p[0], p[1] - 0.004, 0], [p[0] + 0.004, p[1] - 0.12, 0]], roundRect(0.046, 0.006, 0.002, 0), (t) => mulc(c, 0.92 + 0.12 * t), { up: [0, 0, 1], round: 0.1, scale: (t) => 1 - 0.3 * t });
   }
 }
 /** A string of paper lanterns: round red and cream lanterns hanging from a cord (the glow builder takes the lanterns). */
 function lights(b: Builder, g: Builder, lod: number): V[] {
   const SPAN = bayDecor.stringSpan, SAG = 0.11, sag = (f: number): V => { const x = (f - 0.5) * SPAN; return [x, -SAG * (1 - (2 * x / SPAN) ** 2), 0]; };
   const cn = lod ? 5 : 9;
-  sweep(b, Array.from({ length: cn }, (_, i) => sag(i / (cn - 1))), circleSec(0.004, lod ? 3 : 4), () => cord, { up: [0, 0, 1], round: 0.3 });
+  sweep(b, Array.from({ length: cn }, (_, i) => sag(i / (cn - 1))), circleSec(0.006, lod ? 3 : 4), () => cord, { up: [0, 0, 1], round: 0.3 });
   const nb = lod ? 5 : 8, out: V[] = [];
   for (let i = 0; i < nb; i++) {
-    const p = sag((i + 0.5) / nb), c: V = [p[0], p[1] - 0.03, 0];
-    blob(g, c, [0.022, 0.026, 0.022], (r) => mulc(i % 3 === 1 ? col(0xf2e0b8) : red, r === 0 ? 1.1 : 0.95), { rows: lod ? 2 : 3, cols: lod ? 5 : 7 });
+    const p = sag((i + 0.5) / nb), c: V = [p[0], p[1] - 0.045, 0];
+    blob(g, c, [0.034, 0.04, 0.034], (r) => mulc(i % 3 === 1 ? col(0xf2e0b8) : red, r === 0 ? 1.1 : 0.95), { rows: lod ? 2 : 3, cols: lod ? 5 : 7 });
     out.push(c);
   }
   return out;
