@@ -38,7 +38,7 @@ const easeOutBack = (t: number) => 1 + 2.70158 * (t - 1) ** 3 + 1.70158 * (t - 1
  * changes animate as a small separate mesh (pop-in / pop-out) and merge back afterwards.
  */
 /** Lambert everywhere; Red Dust's metal shells get a soft specular sheen (Phong with a dim specular colour). */
-function townMaterial(): MeshLambertMaterial | MeshPhongMaterial { return theme().id === 'reddust' ? new MeshPhongMaterial({ vertexColors: true, specular: 0x2c3036, shininess: 40 }) : new MeshLambertMaterial({ vertexColors: true }); }
+function townMaterial(): MeshLambertMaterial | MeshPhongMaterial { return theme().id === 'reddust' ? new MeshPhongMaterial({ vertexColors: true, specular: 0x7a828c, shininess: 60 }) : new MeshLambertMaterial({ vertexColors: true }); }
 
 export class Town {
   readonly group = new Group();
