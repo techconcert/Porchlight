@@ -243,9 +243,9 @@ export function placeProps(grid: Grid, occ: Occupancy, nbrs: number[][], buildin
   for (const c of cands) {
     if (doors.some((d) => Math.hypot(d.x - c.x, d.y - c.y) < LAMP_DOOR_GAP)) continue;
     if (out.lamps.some((l) => Math.hypot(l.x - c.x, l.y - c.y) < LAMP_GAP)) continue;
-    out.lamps.push({ x: c.x, y: c.y });
+    if (!theme().props.wild) out.lamps.push({ x: c.x, y: c.y });
   }
-  Object.assign(out, placeDecor(grid, occ, nbrs, buildings, out.lamps, seed));
+  if (!theme().props.wild) Object.assign(out, placeDecor(grid, occ, nbrs, buildings, out.lamps, seed));
   out.trades = placeTrades(grid, occ, buildings, seed);
   // Everything stands on the ground (render/props.ts re-seats the instances after every edit).
   const G = makeGroundAt(grid, occ);

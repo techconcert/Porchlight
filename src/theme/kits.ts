@@ -142,6 +142,21 @@ export interface ResidentsKit {
   day: DayShape;
   /** Walking sway of the lower body shears smoothly across the middle (long tunics and skirts) instead of splitting at x = 0 (default false: the Bay's legs). */
   softSwing?: boolean;
+  /** Animals (Wildwood, R13): residents are creatures, one species per household. Absent: people (the Bay). */
+  species?: SpeciesKit;
+}
+/**
+ * Species of a world of animal residents. Engine-owned: households, schedules, A* on the walk graph, the instanced meshes (one per species and level of detail). Theme-owned: how many species there are, which one a home
+ * keeps (`of`, a function of the home's building id), the day shape of each, and where the legs swing from: the figure builder draws species `seed - 1` (0 .. count - 1); everything below `hip[s]` in its frame (the legs,
+ * kept short of the belly) swings, diagonal pairs together (a trot), and the whole body bobs.
+ */
+export interface SpeciesKit {
+  count: number;
+  of(home: number): number;
+  /** Day shape per species (hours to leave home for the feeding spot and to leave it for home); night animals leave in the evening and come back by dawn (the windows may wrap past 24). */
+  day: readonly DayShape[];
+  /** Height of the hips per species in the figure's frame (legs are below it). */
+  hip: readonly number[];
 }
 
 /**

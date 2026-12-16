@@ -81,6 +81,8 @@ export interface Palette extends ColourTable {
   grades: Record<GradeName, Grade>;
   /** Colour of the soft contact shadows round building footprints (hex); absent: the Bay's deep green (a desert needs a warm earth brown). */
   contactInk?: number;
+  /** Wildwood: no pools of window or lamp light at night (the engine paints none). */
+  noPools?: boolean;
 }
 
 /** Geometry factories with the engine's `Template` contract, so WFC, tiers, slope refinement and merging stay engine code. */
@@ -149,6 +151,8 @@ export interface PropKit {
   gate?(b: Builder): void;
   fountain(b: Builder, w: Builder): void;
   decor: DecorKit;
+  /** Wildwood (R13): no human street dressing at all: the engine places no lamps, wall decor, strings, market stalls or window boxes. */
+  wild?: boolean;
   /** A hitching rail and trough in place of a painted parking bay (worlds with `build.lane`): local frame x along the bay (about 0.6 long), z towards the road, y up; the verge side is -z. */
   hitch?(b: Builder, seed: number): void;
 }

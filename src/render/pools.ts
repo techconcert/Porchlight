@@ -118,6 +118,7 @@ export function createPools() {
     touch() { dirty = true; },
     update(home: number, shop: number) {
       uniforms.uPoolK.value.set(home, home, shop);
+      if (theme().palette.noPools) return;
       if (!dirty || !src || (home <= 0.01 && shop <= 0.01)) return;
       dirty = false;
       let r = 1;
