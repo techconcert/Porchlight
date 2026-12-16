@@ -121,6 +121,8 @@ export interface ActDef {
   squash: number;
   /** A spot act: at each spot kind it may happen, a test of the pick hash; the first act of the list whose test passes wins. Absent: not done at a spot (a stroll is a walk, a chat a pause). */
   at?: Partial<Record<SpotKind, (r: number) => boolean>>;
+  /** Wildwood: only residents of this species (an index into the species kit) do it; absent: anyone. */
+  species?: number;
   /** Spot acts at plants (garden beds, window boxes) go first, and twice as often, in these windows. */
   first?: Windows;
   /** Hand prop, built in the person's local frame (right hand about x 0.078, y 0.07, z 0.06; one instanced mesh per act); none if absent. */
