@@ -259,7 +259,12 @@ export interface BuildRules {
   lane?: LaneRules;
   /** Stacked walkways (R13; Kelp Hollow): the Road tool lays tubes at a chosen level instead of roads. Absent: the Bay's roads. */
   tubes?: TubeRules;
+  /** Glass bubble roofs (R13; Kelp Hollow): render/domes.ts draws see-through acrylic domes, pods on legs and bubble clusters over every hull, with a furnished interior. Absent: none. */
+  domes?: DomeRules;
 }
+
+/** Colours (hex) of the bubble roofs: acrylic tint, steel ribs and legs, warm lamp. */
+export interface DomeRules { glass: number; steel: number; lamp: number }
 
 /** Level-aware tubes. Levels run 1 (the ground storey) to `maxLevel` (at most MAX_FLOORS; the Bay has none). Colours are hex: acrylic panel, steel ribs and columns. */
 export interface TubeRules {
