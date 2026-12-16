@@ -161,6 +161,14 @@ export class Checker {
       if ([0.25, 0.5, 0.75].every((f) => this.embedded([e.a[0]! + (e.b[0]! - e.a[0]!) * f, e.a[1]! + (e.b[1]! - e.a[1]!) * f, e.a[2]! + (e.b[2]! - e.a[2]!) * f], e.i))) return; // buried in another surface or solid: a stone or beam sunk into a wall
       const d = sub(e.b, e.a), L = Math.hypot(d[0]!, d[1]!, d[2]!); if (L < 1e-6) return;
       const u = [d[0]! / L, d[1]! / L, d[2]! / L];
+      { // beyond the edge, in the surface's plane: if that point is inside a solid or on another surface, the edge is closed from the outside (a wall meeting a neighbour's rounded edge, a roof tucked into a wall)
+        const tt = this.tri[e.i]!, nn = this.nrm[e.i]!, cen = [0, 1, 2].map((a) => (tt[0]![a]! + tt[1]![a]! + tt[2]![a]!) / 3);
+        let w = cross(nn, u); if (dot(w, sub(cen, mid)) > 0) w = [-w[0]!, -w[1]!, -w[2]!];
+        const wl = Math.hypot(w[0]!, w[1]!, w[2]!); if (wl > 1e-6) {
+          const hid = [0.25, 0.5, 0.75].every((f) => { const b = [e.a[0]! + d[0]! * f, e.a[1]! + d[1]! * f, e.a[2]! + d[2]! * f]; return [0.0015, 0.006].some((o) => this.embedded([b[0]! + w[0]! / wl * o, b[1]! + w[1]! / wl * o, b[2]! + w[2]! / wl * o], e.i)); });
+          if (hid) return;
+        }
+      }
       let cover: [number, number][] = [], gap = Infinity, gapOverlap = 0;
       const bx = Math.floor(mid[0]! / HB), bz = Math.floor(mid[2]! / HB), R = Math.ceil((L / 2 + 0.2) / HB) + 0;
       for (let ix = bx - R; ix <= bx + R; ix++) for (let iz = bz - R; iz <= bz + R; iz++) for (const m of hash.get(ix * 100003 + iz) ?? []) {
