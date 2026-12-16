@@ -47,6 +47,19 @@ function apron(K: Kit, x: number, y: number, fz: (x: number, y: number) => numbe
     K.quad(r1[i]!, r2[i]!, r2[j]!, r1[j]!, SLOT.PLANK, [0, 0, 1], [0.95, 0.9, 0.9, 0.95], [up, up, up, up]);
   }
 }
+/** A soft clump of reeds: slim blades of varied height, each a gently bent strip tapering to a leaning tip, darker at the root, with now and then a taller blade or a cattail. */
+function reedClump(K: Kit, x: number, y: number, z: number, id: number, size = 1): void {
+  const nb = (K.mid ? 6 : 9) + Math.floor(rnd(id, 40) * 3);
+  for (let b = 0; b < nb; b++) {
+    const a = rnd(id, b) * 6.2832, r = (0.01 + 0.05 * Math.sqrt(rnd(id, b + 9))) * size, bx = x + Math.cos(a) * r, by = y + Math.sin(a) * r, tall = rnd(id, b + 50) < 0.2 ? 1.5 : 1;
+    const h = (0.14 + 0.2 * rnd(id, b + 3)) * tall * size, w = (0.011 + 0.006 * rnd(id, b + 60)) * size, lean = (0.03 + 0.05 * rnd(id, b + 70)) * size, la = a + (rnd(id, b + 80) - 0.5) * 1.6, ca = Math.cos(la), sa = Math.sin(la);
+    const tx = Math.cos(la + 1.57) * w, ty = Math.sin(la + 1.57) * w, tone = 0.9 + 0.25 * rnd(id, b + 90), dir: V3 = [ca * 0.5, sa * 0.5, 0.5];
+    const p1: V3 = [bx + ca * lean * 0.25, by + sa * lean * 0.25, z + h * 0.5], p2: V3 = [bx + ca * lean, by + sa * lean, z + h];
+    const f0: V3 = [bx - tx, by - ty, z], f1: V3 = [bx + tx, by + ty, z], m0: V3 = [p1[0] - tx * 0.62, p1[1] - ty * 0.62, p1[2]], m1: V3 = [p1[0] + tx * 0.62, p1[1] + ty * 0.62, p1[2]];
+    K.tri(f0, f1, m1, SLOT.LEAF, dir, 0.6 * tone, 0.6 * tone, 0.95 * tone); K.tri(f0, m1, m0, SLOT.LEAF, dir, 0.6 * tone, 0.95 * tone, 0.95 * tone); K.tri(m0, m1, p2, SLOT.LEAF, dir, 0.95 * tone, 0.95 * tone, 1.2 * tone);
+    if (b === 2 && rnd(id, 41) < 0.5 && !K.mid) { K.tri([p2[0] - 0.011, p2[1], p2[2] - 0.05], [p2[0] + 0.011, p2[1], p2[2] - 0.05], [p2[0], p2[1], p2[2] + 0.03], SLOT.TIMBER, [0, 1, 0], 0.8, 0.8, 1); K.tri([p2[0], p2[1] - 0.011, p2[2] - 0.05], [p2[0], p2[1] + 0.011, p2[2] - 0.05], [p2[0], p2[1], p2[2] + 0.03], SLOT.TIMBER, [1, 0, 0], 0.8, 0.8, 1); }
+  }
+}
 /** A round tube from A to B (radius r0 to r1, n sides, rounded cap at B): roots, limbs and sticks. */
 function tube(K: Kit, A: V3, B: V3, r0: number, r1: number, slot: number, n = 6, shade = 1): void {
   const d = norm(sub(B, A)), s0 = norm(cross(d, Math.abs(d[2]) > 0.9 ? [1, 0, 0] : [0, 0, 1])), s1 = cross(d, s0);
@@ -226,7 +239,7 @@ function feature(K: Kit, c: States, k: number, home: number, seed: number, xy: (
     H(p[0], p[1], p[2] - 0.02, 0.17, dd, id + 5, false, SLOT.PLANK, 0.9);
     apron(K, p[0] + dd[0] * 0.55, p[1] + dd[1] * 0.55, fz, 0.42, id + 9);
     for (let i = 0; i < 6; i++) { const a = 0.4 + 0.45 * i + r(i), q = at(0.3 + 0.4 * r(20 + i), 0.2 + 0.6 * r(24 + i)); ball(K, q[0] + side[0] * 0.25, q[1] + side[1] * 0.25, q[2] + 0.02, 0.06 + 0.04 * r(8 + i), 0.05 + 0.04 * r(9 + i), 0.04, i % 2 ? SLOT.STONE1 : SLOT.STONE, 0.95, 2, 7, 0.1, id + i); void a; }
-    for (let i = 0; i < 5; i++) { const q = at(0.15 + 0.7 * r(40 + i), 0.1 + 0.15 * r(44 + i)), h = 0.2 + 0.12 * r(48 + i); T(K, [q[0], q[1], q[2] - 0.01], [q[0] + 0.03, q[1] + 0.02, q[2] + h], 0.018, 0.006, SLOT.LEAF, 4, 0.95); }
+    for (let i = 0; i < 3; i++) { const q = at(0.15 + 0.7 * r(40 + i), 0.1 + 0.15 * r(44 + i)); reedClump(K, q[0], q[1], q[2] - 0.01, id + 20 + i); }
   } else if (home === 8) { // molehills: a scatter of small earth heaps joined by a low ridge of a tunnel, each with a dark dot
     const n = 5, c0 = at(0.5, 0.5);
     for (let i = 0; i < n; i++) {
@@ -269,7 +282,7 @@ function feature(K: Kit, c: States, k: number, home: number, seed: number, xy: (
     const p = at(0.5, 0.5);
     dome(K, p[0], p[1], p[2] + 0.008, 0.46, 0.34, 0.02, SLOT.WATER, 1, 2, 14, 0, id, r(2) * 3);
     for (let i = 0; i < (K.mid ? 7 : 10); i++) { const a = (i / (K.mid ? 7 : 10)) * 6.2832 + 0.2 * r(i), rr = 0.5 + 0.06 * r(10 + i), x = p[0] + Math.cos(a) * rr, y = p[1] + Math.sin(a) * rr * 0.75; dome(K, x, y, fz(x, y) - 0.005, 0.07 + 0.05 * r(20 + i), 0.065 + 0.04 * r(30 + i), 0.06, i % 2 ? SLOT.STONE1 : SLOT.STONE2, 0.95, 2, 8, 0.1, id + i); }
-    for (let i = 0; i < 4; i++) { const a = 1.2 + 0.5 * i, x = p[0] + Math.cos(a) * 0.5, y = p[1] + Math.sin(a) * 0.38; T(K, [x, y, p[2]], [x + 0.03, y, p[2] + 0.22 + 0.1 * r(i)], 0.018, 0.006, SLOT.LEAF, 4, 0.95); }
+    for (let i = 0; i < 4; i++) { const a = 1.2 + 0.5 * i, x = p[0] + Math.cos(a) * 0.5, y = p[1] + Math.sin(a) * 0.38; reedClump(K, x, y, p[2], id + 30 + i, 1.2); }
   } else if (home === 15) { // beehive tree: a thick old trunk with a hanging honeycomb and a dark opening in the bark
     const p = at(0.5, 0.5), z1 = p[2] + 1.3, dd = downAt(p, 0.2);
     gnarl(K, p[0], p[1], p[2] - 0.05, z1, 0.22, 0.14, 9, id, 0.04, SLOT.TIMBER);

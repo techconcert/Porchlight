@@ -5,7 +5,7 @@ import { Builder, V, RGB, col, mulc, blob, sweep, beam, circleSec } from '../geo
 import type { MobilityKit, VehicleKind } from '../kits';
 
 const SC = 1.15;
-const HULL = col(0xe8f4f6), TEAL = col(0x2e7d7a), STEEL = col(0x5f6b73), BRASS = col(0x7fbfb2), DOME = col(0x6ab8c8), LAMP = col(0xfff0d0), RED = col(0xff4a3a), CREW = col(0xe8883a), CREWB = col(0x2f6fa8), YEL = col(0xf2c94a), MASK = col(0x9fd8e8);
+const HULL = col(0xe8f4f6), TEAL = col(0x2e7d7a), STEEL = col(0x5f6b73), BRASS = col(0x7fbfb2), DOME = col(0x8fd0e0), LAMP = col(0xfff0d0), RED = col(0xff4a3a), CREWB = col(0x2f6fa8), YEL = col(0xf2c94a), MASK = col(0x9fd8e8);
 const BODIES = [HULL, col(0xf0a070), col(0xe8837a), col(0x6aa89a)];
 
 function sub(b: Builder, g: Builder, lod: number, body: RGB): void {
@@ -28,22 +28,22 @@ function sub(b: Builder, g: Builder, lod: number, body: RGB): void {
     blob(b, [-0.33, 0.17, 0], [0.022, 0.05, 0.05], () => TEAL, { rows: 4, cols: 12 }); // the thruster shroud
     blob(b, [-0.345, 0.17, 0], [0.012, 0.026, 0.026], () => STEEL, { rows: 2, cols: 8 }); // the prop hub
     blob(b, [-0.05, 0.268, 0], [0.012, 0.016, 0.012], () => RED, { rows: 2, cols: 5 }); // marker
-    for (const [sz, cc] of [[0.035, CREW], [-0.035, CREWB]] as const) { blob(b, [0.06, 0.215, sz], [0.03, 0.03, 0.026], () => cc, { rows: 3, cols: 8 }); blob(b, [0.075, 0.255, sz], [0.02, 0.02, 0.02], () => mulc(cc, 1.15), { rows: 3, cols: 8 }); } // two crew in the bubble
+    // (the crew bubble is opaque canopy colour: no figures inside)
   }
   blob(g, [0.235, 0.17, 0.055], [0.016, 0.016, 0.016], () => LAMP, { rows: 2, cols: 5 }); blob(g, [0.235, 0.17, -0.055], [0.016, 0.016, 0.016], () => LAMP, { rows: 2, cols: 5 });
   blob(g, [-0.05, 0.27, 0], [0.01, 0.012, 0.01], () => LAMP, { rows: 2, cols: 5 }); // the nav light
 }
 function scooter(b: Builder, g: Builder, lod: number, body: RGB): void {
   blob(b, [0, 0.16, 0], [0.16, 0.045, 0.045], (i) => mulc(body, 0.9 + 0.1 * (1 - i / 3)), { rows: lod ? 2 : 7, cols: lod ? 7 : 18 });
-  if (lod === 2) { blob(b, [-0.02, 0.2, 0], [0.04, 0.05, 0.04], () => CREW, { rows: 2, cols: 5 }); return; }
+  if (lod === 2) { blob(b, [-0.02, 0.2, 0], [0.04, 0.05, 0.04], () => CREWB, { rows: 2, cols: 5 }); return; }
   sweep(b, [[-0.16, 0.16, 0], [-0.19, 0.16, 0]], circleSec(0.05, lod ? 9 : 16), () => BRASS, { up: [1, 0, 0], round: 0.6, full: true }); // the ring prop
   for (const sz of [-0.05, 0.05]) sweep(b, [[0.02, 0.16, sz], [0.08, 0.2, sz * 1.3]], circleSec(0.007, 4), () => STEEL, { up: [1, 0, 0], round: 0.4 }); // handles
   // the diver lying along the scooter: torso, head with a mask, fins trailing
-  blob(b, [-0.04, 0.215, 0], [0.085, 0.036, 0.046], () => CREW, { rows: lod ? 2 : 5, cols: lod ? 5 : 12 });
+  blob(b, [-0.04, 0.215, 0], [0.085, 0.036, 0.046], () => CREWB, { rows: lod ? 2 : 5, cols: lod ? 5 : 12 });
   if (lod === 0) blob(b, [-0.05, 0.245, 0], [0.04, 0.02, 0.032], () => YEL, { rows: 3, cols: 8 }); // the tank on his back
-  blob(b, [0.06, 0.228, 0], [0.032, 0.032, 0.032], () => mulc(CREW, 1.15), { rows: lod ? 2 : 5, cols: lod ? 6 : 12 });
+  blob(b, [0.06, 0.228, 0], [0.032, 0.032, 0.032], () => mulc(CREWB, 1.25), { rows: lod ? 2 : 5, cols: lod ? 6 : 12 });
   blob(b, [0.082, 0.232, 0], [0.016, 0.02, 0.026], () => MASK, { rows: lod ? 2 : 3, cols: lod ? 5 : 8 });
-  if (lod === 0) for (const sz of [-0.016, 0.016]) blob(b, [-0.17, 0.2, sz], [0.055, 0.006, 0.026], () => TEAL, { rows: 3, cols: 7 });
+  if (lod === 0) for (const sz of [-0.016, 0.016]) blob(b, [-0.17, 0.2, sz], [0.055, 0.006, 0.026], () => YEL, { rows: 3, cols: 7 });
   blob(g, [0.165, 0.16, 0], [0.014, 0.014, 0.014], () => LAMP, { rows: 2, cols: 5 });
 }
 function withFrame(b: Builder, g: Builder, x: number, z: number, yaw: number, fn: () => void): void {

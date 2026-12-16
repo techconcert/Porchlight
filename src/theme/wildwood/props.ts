@@ -10,12 +10,12 @@ const fernA = col(0x4e7a3c), fernB = col(0x5f8f46), bark = col(0x5c4632), moss =
 
 /** A fern: arching fronds from one root, each a row of leaf blobs. */
 function fern(b: Builder, x: number, z: number, s: number, seed: number, lod: number): void {
-  const n = lod >= 2 ? 3 : 5 + (seed % 2);
+  const n = lod >= 2 ? 2 : lod ? 3 : 5 + (seed % 2);
   for (let k = 0; k < n; k++) {
     const a = (k / n) * Math.PI * 2 + rnd(seed, k) * 0.6, len = (0.1 + 0.05 * rnd(seed, k, 1)) * s, pts: V[] = [];
     for (let i = 0; i <= 3; i++) { const t = i / 3; pts.push([x + Math.cos(a) * len * t, 0.01 + Math.sin(Math.PI * Math.min(1, t * 0.9)) * len * 0.45 * (1 - 0.25 * t), z + Math.sin(a) * len * t]); }
     sweep(b, pts, circleSec(0.012 * s, lod ? 4 : 5), (t) => mulc(k % 2 ? fernA : fernB, 0.85 + 0.25 * t), { up: [0, 1, 0], round: 0.7, scale: (t) => 1.6 - 1.3 * t });
-    if (lod < 2) for (let i = 1; i <= 3; i++) blob(b, pts[i]!, [0.02 * s, 0.006 * s, 0.02 * s], () => mulc(k % 2 ? fernB : fernA, 0.9 + 0.2 * rnd(seed, k, i)), { rows: 2, cols: 5 });
+    if (lod < 2) for (let i = lod ? 3 : 1; i <= 3; i++) blob(b, pts[i]!, [0.02 * s, 0.006 * s, 0.02 * s], () => mulc(k % 2 ? fernB : fernA, 0.9 + 0.2 * rnd(seed, k, i)), { rows: 2, cols: 5 });
   }
 }
 /** A mossy log lying along x. */
