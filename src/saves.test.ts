@@ -85,7 +85,8 @@ describe('saves per world (R9-TS-13)', () => {
     migrateLegacy(null);
   });
   it('a code of another world: a playable one reloads into it, anything else opens its detail sheet', () => {
-    expect(routeCode('kelp', '')).toBe('detail'); // (coming soon)
+    expect(routeCode('proof', '')).toBe('detail'); // (a developer world is not playable without ?worlds=all)
+    expect(routeCode('kelp', '')).toBe('switch'); // (released in Release 13)
     expect(routeCode('bay', '')).toBe('switch');
     expect(routeCode('bay', '?world=bay')).toBe('detail'); // (this page is on that world already: never loop)
     const shown: string[] = [];
