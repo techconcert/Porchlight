@@ -34,7 +34,7 @@ while (hours < 24.2 && Date.now() - t0 < 480000) {
   const target = c ? { name: `closeup-sub-kind${c.kind}`, x: c.x, y: c.y, z: c.z, d: 0.9, mark: () => kindShot.add(c.kind) } : a ? { name: `closeup-act-${a.act}`, x: a.x, y: a.y, z: a.z, d: 0.55, mark: () => actShot.add(a.act) } : null;
   if (target && kindShot.size + actShot.size < 8) {
     await page.evaluate(() => { window.porchlight.clock.speed = 0; });
-    await view([target.x + target.d, 0.38 + target.z, -target.y + target.d * 1.1], [target.x, 0.1 + target.z, -target.y]);
+    await view([target.x + target.d, 0.38 + target.z + (c ? 0.35 : 0), -target.y + target.d * 1.1], [target.x, 0.1 + target.z + (c ? 0.35 : 0), -target.y]);
     await wait(900); await shot(target.name); target.mark();
     await page.evaluate(() => { window.porchlight.clock.speed = 60; });
   }
@@ -57,7 +57,7 @@ for (let i = 0; i < 2 && driving.length; i++) {
   const c = await page.evaluate(([id, k]) => { const car = window.porchlight.traffic.cars.get(id); car.kind = k; const l = Math.hypot(car.dx, car.dy) || 1; car.sc = 1; return { x: car.x, y: car.y, z: car.z, dx: car.dx / l, dy: car.dy / l, kind: car.kind }; }, [driving[i % driving.length], i]);
   console.log('vehicle', i, JSON.stringify(c));
   for (const [name, d, h] of [['side', 1.3, 0.35], ['near', 0.8, 0.3]]) {
-    await view([c.x + c.dy * d, h + c.z, -c.y + c.dx * d], [c.x, 0.15 + c.z, -c.y]);
+    await view([c.x + c.dy * d, h + c.z + 0.35, -c.y + c.dx * d], [c.x, 0.1 + c.z + 0.35, -c.y]); // (subs glide 0.35 above the road)
     await wait(900); await shot(`closeup-vehicle${i}-${name}`);
   }
 }
