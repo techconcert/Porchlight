@@ -80,6 +80,7 @@ export function buildingTemplate(c: States, variant: number, o: BuildingOpts = {
       cell.chimneys.push({ x, y, r: 0.1 });
       if (viking) smokeHole(K, x, y, hz, lod);
       else if (look.rustic) louvre(K, x, y, hz, lod);
+      else if (extras().eastern) louvre(K, x, y, hz, lod); // a small timber smoke hood on the ridge, no chimney box
       else chimney(K, x, y, hz - 0.14, hz + (chimMode === 1 ? 0.62 : 0.36), lod, k);
     }
   }

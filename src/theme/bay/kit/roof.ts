@@ -22,7 +22,7 @@ const SHOULDER_H = 0.06; // shoulder step above the roof edge (0.25 P)
 const HALF = QUAD * 0.5; // metres per unit of s or t
 const OV = 0.055 / HALF; // eave overhang in s/t units
 const OV_E = 0.15 / HALF; // eastern eaves reach much further out
-const FLARE_E = 0.085, CURL_E = 0.055; // eastern: the eave sweeps up, and the eave corners curl higher still
+const FLARE_E = 0.06, CURL_E = 0.03; // eastern: the eave sweeps up, and the eave corners curl higher still
 /** Eastern: the pitch is concave (a sagging curve from the ridge to the eave): heights below the standard ridge height follow z^CONC, so the roof is steep under the ridge and flattens towards the eave before the flare lifts the tip. A function of z alone, so neighbouring corners agree on shared borders. */
 const CONC = 1.7;
 const concave = (z: number, rm: number): number => (z <= 0 ? z : z < rm ? Math.pow(z / rm, CONC) * rm : z);
@@ -163,11 +163,11 @@ export function roofSurface(c: States, k: number, gable: number, terr = 0, rise:
     if (halfS && eaveT) z = smin(z, RM * ra * (HIP_CUT + (1 - HIP_CUT) * ((1 - s) / HIP_LEN)), 0.02);
     if (halfT && eaveS) z = smin(z, RM * ra * (HIP_CUT + (1 - HIP_CUT) * ((1 - t) / HIP_LEN)), 0.02);
     // Flare fades out towards a border shared with another roof corner, which does not know about this eave.
-    const fl = (x: number) => (E ? sq(clamp((x - 0.45) / 0.55, 0, 1.6)) : sq(clamp((x - 0.5) / 0.5))); // eastern: the sweep goes on past the wall line, over the deep overhang
+    const fl = (x: number) => (E ? sq(clamp((x - 0.45) / 0.55, 0, 1.3)) : sq(clamp((x - 0.5) / 0.5))); // eastern: the sweep goes on past the wall line, over the deep overhang
     if (eaveS) z += FL * fl(s) * (nB ? 1 : 1 - t * t);
     if (eaveT) z += FL * fl(t) * (nA ? 1 : 1 - s * s);
     if (E) { // upturned eave corners: where an eave meets a gable end (or a hip corner) the edge curls up
-      const cu = (x: number) => sq(clamp((x - 0.62) / 0.4, 0, 1.3));
+      const cu = (x: number) => sq(clamp((x - 0.62) / 0.4, 0, 1)); // a gentle, rounded upturn (no hooks)
       if (eaveS && gB) z += CURL_E * cu(s) * cu(t);
       if (eaveT && gA) z += CURL_E * cu(t) * cu(s);
       if (eaveS && eaveT) z += CURL_E * cu(s) * cu(t);
@@ -331,7 +331,7 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
       for (let i = 0; i < nu; i++) for (let j = 0; j < nu; j++) { const a = un(i, j), b = un(i + 1, j), c2 = un(i + 1, j + 1), d = un(i, j + 1); K.quad(a, b, c2, d, slot, up, [0.55, 0.55, 0.55, 0.55]); K.quad(d, c2, b, a, slot, [0, 0, -1], [0.5, 0.5, 0.5, 0.5]); }
       slab(K, S, NF!, slot, K.mid ? 5 : 14, tone);
     }
-    else slab(K, S, NF!, slot, K.mid ? 3 : 4, (p) => (K.mid ? 0.95 : 0.74) * (0.85 + 0.15 * clamp(p[2] / RM + 0.1)) * aoAt(p));
+    else slab(K, S, NF!, slot, K.mid ? (extras().eastern ? 4 : 3) : extras().eastern ? 6 : 4, (p) => (K.mid ? 0.95 : 0.74) * (0.85 + 0.15 * clamp(p[2] / RM + 0.1)) * aoAt(p));
   }
 
   /** Gable end: king post, collar beam and a strut (half round timber sweeps), and a half diamond or round window (`win` 1 or 2, glows like the others) on the centre line. Each cell draws its half; the two meet at u = 0. */
@@ -392,7 +392,7 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
   };
   const gableWall = (alongS: boolean) => {
     // Vertical gable end on the dual border s = 1 (or t = 1): plaster up to the roof edge, with a rake board under the overhanging shingles.
-    const n = 4, wallSlot = SLOT.WALL + k;
+    const n = 4, wallSlot = extras().eastern ? SLOT.TRIM : SLOT.WALL + k; // (eastern: a dark timber gable end)
     const edge = (u: number, ext = 1): V3 => (alongS ? S.p3(1, u * ext) : S.p3(u * ext, 1));
     const m = alongS ? mid(k) : mid((k + 3) % 4);
     const dirOut: V3 = [Math.sign(m[0] - P[k]![0]), Math.sign(m[1] - P[k]![1]), 0];
@@ -533,8 +533,8 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
   // Hip caps: a rounded roll down the hip, tapering to a soft end at the eave corner (terracotta on slate, a thick roll on shake).
   if (S.eaveS && S.eaveT && (!((o.tower ?? 0) >> k & 1) || extras().eastern)) { // not on a tower cone: its eight sides have no hips, and the diagonal runs out past the eave
     const capSlot = sty === 1 ? SLOT.CHIMNEY : slot;
-    const N = 10, line = Array.from({ length: N + 1 }, (_, i) => S.p3((i / N) * (extras().eastern ? Math.min(sMax, tMax) - 0.02 : 0.98), (i / N) * (extras().eastern ? Math.min(sMax, tMax) - 0.02 : 0.98))), tone = sty === 1 ? 1.1 : 1.0;
-    roll(K, line, null, thatch ? THATCH_CAP * 0.85 : sty === 2 ? 0.062 : 0.046, -0.15, Math.PI + 0.15, capSlot, (i, phi) => tone * (0.86 + 0.3 * rnd(idBase + 77, i >> 1)) * (0.8 + 0.4 * Math.max(0, Math.sin(phi))), !thatch);
+    const N = 10, line = Array.from({ length: N + 1 }, (_, i) => S.p3((i / N) * (extras().eastern ? Math.min(sMax, tMax) * 0.9 : 0.98), (i / N) * (extras().eastern ? Math.min(sMax, tMax) * 0.9 : 0.98))), tone = sty === 1 ? 1.1 : 1.0;
+    roll(K, line, null, thatch ? THATCH_CAP * 0.85 : sty === 2 ? 0.062 : extras().eastern ? 0.038 : 0.046, -0.15, Math.PI + 0.15, capSlot, (i, phi) => tone * (0.86 + 0.3 * rnd(idBase + 77, i >> 1)) * (0.8 + 0.4 * Math.max(0, Math.sin(phi))), !thatch);
   }
 
   // Rolled rim along every free eave.

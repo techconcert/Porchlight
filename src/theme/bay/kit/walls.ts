@@ -96,7 +96,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
   const plaster = (a0: number, a1: number, z0: number, z1: number) => {
     if (MET) return panels(a0, a1, z0, z1);
     if (E && near && z0 < EZ - 1e-6) { // eastern: dark planks below the rail, plaster above
-      boards(a0, a1, z0, Math.min(z1, EZ), SLOT.RIB);
+      boards(a0, a1, z0, Math.min(z1, EZ), SLOT.TRIM);
       if (z1 > EZ + 1e-6) plaster(a0, a1, EZ, z1);
       return;
     }
@@ -163,7 +163,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
     }
   };
   const neg = (v: V3): V3 => [-v[0], -v[1], -v[2]];
-  const EZ = 0.2; // eastern: height of the plank skirt on the walls
+  const EZ = 0.3; // eastern: height of the plank skirt on the walls
   const AL = !!extras().alpine, board = AL && !ground && !stoneW;
   const slot = stoneW ? SLOT.STONEB + owner : board ? SLOT.TIMBER : SLOT.WALL + owner;
   const F = new Frame([cx, cy, 0], ux, uy);
@@ -201,7 +201,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
     // Uphill ground over the sill squats the window; too little of it left, and the wall stays blind.
     if (op && op.z1 - op.z0 < MIN_WINDOW_H) op = null;
   }
-  const arch = (kind === 'door' && !MET) || (stoneW && kind === 'window'), isDoor = kind === 'door';
+  const arch = (kind === 'door' && !MET && !E) || (stoneW && kind === 'window'), isDoor = kind === 'door';
   /** Far copy of a window wall: one wall quad with the frame and the glass laid over it (1 and 1.2 cm proud, a recess is invisible at the distances of this copy): 3 quads instead of 9. */
   const ovl = lod && op !== null && kind === 'window';
   const shopWin = near && shop && ground && kind === 'window' && !AL;
@@ -440,6 +440,10 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
         for (let i = 1; isDoor && fd > 0 && i * STOOP_RISE < fd + 0.1 && 0.092 - STOOP_RISE * i > -fd + 0.005; i++) bx(a1 - 0.03 - 0.008 * i, a2 + 0.03 + 0.008 * i, 0, 0.055 + 0.06 * i, -fd, 0.092 - STOOP_RISE * i, SLOT.STEP, 0.95 - 0.02 * i);
       } else {
         swp(ln(a1 + FB, oc, z1 - fr * 0.8, a2 - FB, z1 - fr * 0.8), fr, tb);
+        if (E && isDoor) { // eastern sliding door: a stone step and a heavy dark lintel over the square frame
+          bx(a1 - 0.03, a2 + 0.03, 0, 0.055, -fd, 0.092, SLOT.STEP, 0.95);
+          K.beam(Pt(a1 - 0.02, 0.004, z1 + 0.012), Pt(a2 + 0.02, 0.004, z1 + 0.012), N3, 0.034, 0.03, tb, 0.9, 0.012);
+        }
         if (kind === 'window') swp(ln(a1 + FB, oc, z0 + fr * 0.6, a2 - FB, z0 + fr * 0.6), fr * 1.15, tb);
         if (shopWin) K.beam(Pt(a1 - 0.03, 0.0, z0 - 0.034), Pt(a2 + 0.03, 0.0, z0 - 0.034), N3, 0.05, 0.062, MET ? SLOT.RIB : SLOT.STONEB + owner, MET ? 0.7 : 1.05, 0.018);
       }
@@ -616,6 +620,15 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
   if (E && near && !lod && !WILD) {
     const clearOf = op && (kind === 'door' || kind === 'garage' || (shop && ground && kind === 'window')) ? [[0, op.a1 - 0.03], [op.a2 + 0.03, LM]] as [number, number][] : [[0, LM]] as [number, number][];
     for (const [x0, x1] of clearOf) if (x1 - x0 > 0.03) swp(ln(x0, 0.004, EZ + 0.008, x1, EZ + 0.008, 3), 0.012, tb);
+    // Plaster is an infill between timbers: slim studs every ~0.16 m above the skirt (not across an opening), and a second rail under the eave.
+    if (!K.mid) {
+      const hi = FH - 0.12, gap: [number, number] | null = op && kind !== 'blind' ? [op.a1 - 0.02, op.a2 + 0.02] : null;
+      for (const [x0, x1] of clearOf) {
+        if (x1 - x0 < 0.03) continue;
+        swp(ln(x0, 0.004, hi, x1, hi, 3), 0.01, tb);
+        for (let x = 0.12; x < LM - 0.04; x += 0.16) if (x > x0 && x < x1 && !(gap && x > gap[0] && x < gap[1])) swp(ln(x, 0.004, EZ + 0.01, x, hi, 2), 0.008, tb);
+      }
+    }
     if (!K.mid && !band0) {
       const bracket = (s0: number) => {
         const a = Pt(s0, 0, FH - 0.075), b = Pt(s0, 0.085, FH - 0.07), c2 = Pt(s0, 0, FH - 0.042), d = Pt(s0, 0.15, FH - 0.036);
@@ -735,7 +748,7 @@ function torch(K: Kit, Pt: PtFn, s: number): void {
 /** Tier skirt (Viking): a shingled pent roof round the head of a wall that carries another floor, sloping out and down (stave halls and towers read as stacked roof tiers). Shingle rows alternate in tone.
  * It has body: a thick fascia board along the eave, a dark soffit and carved brackets under it. At a convex corner (`ext`) the two skirts meet in a real hip: the extended end is lowered to the neighbour's slope, so no cut edge shows. */
 function skirt(K: Kit, Pt: PtFn, N3: V3, LM_: number, owner: number, ext: number, lod: boolean, taper: boolean): void {
-  const EA = !!extras().eastern, OUT = EA ? 0.36 : 0.3, DROP = EA ? 0.2 : 0.16, LIFT = 0.25, STEP = 0.014, z0 = FH - 0.012, nR = lod ? 2 : 4, sl = SLOT.ROOF + owner, FAS = EA ? 0.04 : 0.05; // eastern: the pent roof sags, then its tip sweeps up
+  const EA = !!extras().eastern, OUT = EA ? 0.42 : 0.3, DROP = EA ? 0.2 : 0.16, LIFT = 0.25, STEP = 0.014, z0 = FH - 0.012, nR = lod ? 2 : EA ? 5 : 4, sl = SLOT.ROOF + owner, FAS = EA ? 0.026 : 0.05; // eastern: the pent roof sags, then its tip sweeps up
   const nz = OUT / Math.hypot(OUT, DROP + STEP * nR), nh = (DROP + STEP * nR) / Math.hypot(OUT, DROP + STEP * nR), s0 = -ext;
   const nMain = lod || K.mid ? 2 : 4, nExt = ext > 0 ? (lod || K.mid ? 1 : 3) : 0;
   // columns along the wall: the extended end (fine, it is the hip) then the main run
