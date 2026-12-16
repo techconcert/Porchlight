@@ -46,11 +46,11 @@ const frame = async (q, dist, lift, tries = 8) => {
 const NAMES = ['fox', 'rabbit', 'badger', 'hedgehog', 'squirrel', 'beaver', 'deer', 'otter', 'owl', 'mole', 'boar', 'bear'];
 
 check(await page.evaluate(async () => (await import('/src/theme/index.ts')).theme().id) === 'wildwood', 'theme is wildwood');
-await page.evaluate(() => { window.porchlight.view.controls.maxDistance = 1000; window.porchlight.generate(7); });
+await page.evaluate((sd) => { window.porchlight.view.controls.maxDistance = 1000; window.porchlight.generate(sd); }, +(process.env.SEED ?? 7));
 await wait(1500);
 const built = await page.evaluate(() => { const { grid, occ } = window.porchlight; let h = 0; for (let v = 0; v < grid.vertexCount; v++) if (occ.floors(v) > 0) h++; return h; });
 check(built > 10, `generated wood has dens (${built})`);
-await page.evaluate(([h, sp]) => { const { peds, clock } = window.porchlight; peds.reset(7); clock.hour = h; clock.speed = sp; }, [process.env.QUICK ? 8 : 5, +(process.env.SPEED ?? 60)]);
+await page.evaluate(([h, sp]) => { const { peds, clock } = window.porchlight; peds.reset(7); clock.hour = h; clock.speed = sp; }, [+(process.env.HOUR ?? (process.env.QUICK ? 8 : 5)), +(process.env.SPEED ?? 60)]);
 const kinds = new Set(), acts = new Set(), species = new Set(), prev = new Map(), shotOf = new Set(); let hours = 0, last = 5, moved = 0;
 const t0 = Date.now();
 while (!process.env.HOMES && (process.env.QUICK || process.env.ANIMALS || hours < 24.2) && Date.now() - t0 < (process.env.QUICK ? 330000 : 420000) && !((process.env.QUICK || process.env.ANIMALS) && shotOf.size >= (process.env.ONLY ? process.env.ONLY.split(',').length : NAMES.length + 1))) {
@@ -67,7 +67,7 @@ while (!process.env.HOMES && (process.env.QUICK || process.env.ANIMALS || hours 
   hours += (s.hour - last + 24) % 24; last = s.hour;
   for (const c of s.cars) { kinds.add(c.kind); const p = prev.get(c.id); if (p && Math.hypot(p.x - c.x, p.y - c.y) > 0.01) moved++; prev.set(c.id, c); }
   for (const a of s.actors) acts.add(a.act);
-  if (!(shotOf.has('deer') && shotOf.has('stag')) && s.hour >= 8 && s.hour < 16) { // deer are herd vehicles: aim at the live one
+  if (!process.env.ONLY && !(shotOf.has('deer') && shotOf.has('stag')) && s.hour >= 8 && s.hour < 16) { // deer are herd vehicles: aim at the live one
     await page.evaluate(() => { window.porchlight.clock.speed = 0; }); await wait(300);
     for (const [kind, name] of [[0, 'deer'], [2, 'stag']]) {
       if (shotOf.has(name)) continue;
