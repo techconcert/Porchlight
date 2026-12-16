@@ -299,6 +299,7 @@ export function pipelineLayer(T: Tris, s: States): void {
  * cells). The streams of rising bubbles are drawn by the surround (render/seafloor.ts).
  */
 export function ventLayer(T: Tris, s: States): void {
+  if (!s.some(isRiver)) return; // (no vent here: the plinth or the terrain mesh is the ground, a template patch showed as a pale slab around a pier far from the island)
   const W = 0.045 / QUAD;
   for (let k = 0; k < 4; k++) {
     if (isSea(s[k]!)) continue;
