@@ -207,7 +207,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
     for (const [x0, x1] of spans) {
       if (x1 - x0 < 0.004) continue;
       if (HULL) { // ballast pad: a rounded steel skirt round the foot of the hull, with reef growing on it (coral heads, sponges, a kelp tuft); runs 0.1 past each cell edge like the berm so pads join
-        const e0 = x0 === 0 && ext <= 0 ? -0.1 : 0, e1 = x1 === LM ? 0.1 : 0, xa = x0 + e0, xb = x1 + e1;
+        const e0 = x0 === 0 && ext <= 0 ? -0.1 : 0, e1 = x1 === LM ? (a.bend === -1 ? 0.03 : 0.1) : 0, xa = x0 + e0, xb = x1 + e1;
         // a flared base: the wall sweeps out into a rounded skirt (smooth normals along the curve), a steel foot ring on the sand
         const pf: [number, number][] = lod ? [[-0.01, 0.16], [0.05, 0.05], [0.11, 0]] : [[-0.01, 0.24], [0.01, 0.18], [0.035, 0.12], [0.065, 0.07], [0.095, 0.03], [0.125, 0]];
         const pn = pf.map((_p, q): NV => { const a0 = pf[Math.max(0, q - 1)]!, a1 = pf[Math.min(pf.length - 1, q + 1)]!, dO = a1[0] - a0[0], dH = a1[1] - a0[1], l = Math.hypot(dO, dH) || 1, no = -dH / l, nu = dO / l; return norm([N3[0] * no, N3[1] * no, nu]); });
@@ -270,11 +270,15 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
 
   /** Kelp hull: a round porthole at (sc, zc), glass radius pr, on the plane offset o0: a convex warm glass, a thick rounded brass rim (inner lip, crown, outer slope, smooth normals round the ring) and bolts on the crown. */
   const portal = (sc: number, zc: number, pr: number, o0: number) => {
-    const nseg = lod ? 8 : K.mid ? 12 : 16, ang = (i: number) => (i / nseg) * Math.PI * 2;
+    const nseg = lod ? 8 : K.mid ? 12 : 28, ang = (i: number) => (i / nseg) * Math.PI * 2;
     const ring = (rad: number, o: number): V3[] => Array.from({ length: nseg }, (_, i) => Pt(sc + rad * Math.cos(ang(i)), o0 + o, zc + rad * Math.sin(ang(i))));
     const radial = (nr: number, no: number): NV[] => Array.from({ length: nseg }, (_, i): NV => norm([N3[0] * no + U3[0] * Math.cos(ang(i)) * nr, N3[1] * no + U3[1] * Math.cos(ang(i)) * nr, Math.sin(ang(i)) * nr]));
     const gl = ring(pr, 0.008);
-    K.fan(gl, Pt(sc, o0 + 0.022, zc), SLOT.GLASS, N3, gl.map(() => 1), 1.25);
+    if (lod || K.mid) K.fan(gl, Pt(sc, o0 + 0.022, zc), SLOT.GLASS, N3, gl.map(() => 1), 1.25);
+    else { // convex glass: smooth domed normals (leaning out toward the rim), no flat star of facets
+      const ap = Pt(sc, o0 + 0.022, zc), nA: NV = norm([N3[0], N3[1], 0.0001]), rim = radial(0.55, 1);
+      for (let i = 0; i < nseg; i++) { const j = (i + 1) % nseg; K.tri(gl[i]!, gl[j]!, ap, SLOT.GLASS, N3, 1, 1, 1.25, [rim[i]!, rim[j]!, nA]); }
+    }
     const prof: [number, number][] = [[1.0, 0.008], [1.12, 0.03], [1.3, 0.034], [1.5, 0.01]]; // (radius factor, offset)
     if (lod) { const a = ring(pr, 0.008), b = ring(pr * 1.5, 0.014); for (let i = 0; i < nseg; i++) { const j = (i + 1) % nseg; K.quad(a[i]!, a[j]!, b[j]!, b[i]!, SLOT.RIB, N3, [1.1, 1.1, 1.0, 1.0]); } return; }
     for (let q = 0; q + 1 < prof.length; q++) {
@@ -345,7 +349,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
       }
       if (HULL) { // a steel pressure hatch: a hatch wheel (brass rim, three spokes, hub) low on the leaf and a small round viewport above it; near copies only
         if (!lod) {
-          const wz = z0 + (zs - z0) * 0.5, wr = 0.07, wo = -DEP + 0.014, wn2 = K.mid ? 8 : 14, wp = (rad: number, th: number): V3 => Pt(am + rad * Math.cos(th), wo, wz + rad * Math.sin(th));
+          const wz = z0 + (zs - z0) * 0.5, wr = 0.07, wo = -DEP + 0.014, wn2 = K.mid ? 8 : 24, wp = (rad: number, th: number): V3 => Pt(am + rad * Math.cos(th), wo, wz + rad * Math.sin(th));
           for (let i = 0; i < wn2; i++) { const t0 = (i / wn2) * Math.PI * 2, t1 = ((i + 1) / wn2) * Math.PI * 2; K.quad(wp(wr * 0.78, t0), wp(wr * 0.78, t1), wp(wr, t1), wp(wr, t0), SLOT.RIB, N3, [1.1, 1.1, 1.0, 1.0]) }
           if (!K.mid) { for (let i = 0; i < 3; i++) { const th = (i / 3) * Math.PI + 0.5; K.beam(wp(wr * 0.78, th), wp(wr * 0.78, th + Math.PI), N3, 0.014, 0.014, SLOT.RIB, 1.05, 0.004); } const hb = wp(0, 0); K.prism(hb[0], hb[1], 0.016, hb[2] - 0.006, hb[2] + 0.014, SLOT.RIB, 0.007, 1.05); }
           portal(am, wz + (zs - z0) * 0.5 + 0.03, 0.04, -DEP + 0.008);

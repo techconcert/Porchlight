@@ -55,3 +55,11 @@ Round 6 (branch r13-oasis-6, Opus review: flat-faceted octagonal tanks, dot port
 - e2e/r13-kelp.mjs: shots p6-*, new door-close and door-wide.
 - Perf (WORLD=kelp QUICK=1): far 882k/899k tris, 136/127 calls; mid 862k/868k, 130/120; street 593k. Parity r13k6 vs r13m5 30/30 identical. tsc clean; vitest theme 141, render 67 (one timeout under load, passes alone), town+grid 401.
 Gaps: faint star shading on cap tops under grazing sun remains (shadow map); porthole rims show 12 to 16 facets at close range; the mid band has dashes where the pinched sweep segments; Red Dust before/after shots differ byte-wise (live residents) so unchanged-ness is by code audit (every change is under HULL or bend != 0).
+
+Round 7 (branch r13-oasis-7, Opus review of p6-street; shots p7-*):
+- The "black trench" was the Vent tool's cracked seam (fissure plus loose stone lip, bay/kit/ground.ts `ventLayer`, Kelp only). Now a deck of pale blue-grey rounded plates (bevelled, 0.3 m long with seams, 0.3 m wide, 2.6 cm raised) with a lit amber edge strip each side (LAMP slot, glows after dusk).
+- Porthole rims and door viewport rim: 28 segments at near tier (mid 12, far 8 unchanged); hatch wheel rim 24; glass is a domed fan with smooth normals at near tier (no flat star of facets). Door shot shows no faceting now.
+- Hull base flare: the 0.1 m overhang past the cell end is 0.03 m at a convex corner (was the pointed spike on silhouettes).
+- Rock patch (garden bed prop): darker sand patch instead of grey regolith, lighter rocks. The grey slab with pink sticks left of the street is actually road surface (asphalt blue-grey) with sponge tubes and rocks at its verge; left as a reef verge.
+- Not fixed: yellow/dark leaf slivers on hull walls seen at grazing angles are portholes viewed edge-on (real geometry); star shading on cap tops is the sun shadow map terminator (scene.ts bias is global, so a change would touch Bay); both remain.
+- Perf (WORLD=kelp QUICK=1): max 136 calls, 899k tris. Parity r13k7 vs r13m6 30/30 identical. tsc clean; vitest per folder green (timeouts under load pass alone).
