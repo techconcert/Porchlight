@@ -122,7 +122,7 @@ function reactor(b: Builder, s: SiteBuild): void {
   const trench = [[0.1, 0.012, 0.15], [0.12, 0.012, 0.6], [0.35, 0.012, 1.2], [0.4, 0.012, 2.0], [0.2, 0.012, 2.9], [0.2, 0.012, 3.8]] as [number, number, number][]; // the buried cable: a low rounded mound, marker posts above it
   sweep(b, trench, roundRect(0.07, 0.03, 0.012, 1), () => mulc(reg, 0.8), { up: [0, 1, 0], round: 0.7 });
   if (s.lod === 2) return;
-  for (const [x, , z] of trench.slice(1)) { post(b, x, z, 0.1, 0.01, orange); post(b, x + 0.12, z - 0.02, 0.07, 0.008, orange); }
+  for (const [x, , z] of trench.slice(1)) { post(b, x, z, 0.1, 0.01, aluD); blob(b, [x, 0.108, z], [0.014, 0.012, 0.014], () => orange, { rows: 2, cols: 5 }); post(b, x + 0.12, z - 0.02, 0.07, 0.008, aluD); blob(b, [x + 0.12, 0.076, z - 0.02], [0.011, 0.01, 0.011], () => orange, { rows: 2, cols: 5 }); } // metal marker beacons
   const fence = (x0: number, z0: number, x1: number, z1: number) => { const n = Math.max(2, Math.round(Math.hypot(x1 - x0, z1 - z0) / 0.2)); for (let i = 0; i <= n; i++) post(b, x0 + ((x1 - x0) * i) / n, z0 + ((z1 - z0) * i) / n, 0.17, 0.008, aluD); beam(b, [x0, 0.14, z0], [x1, 0.14, z1], 0.01, 0.01, 0.004, () => alu, { up: [0, 1, 0] }); };
   fence(-W, -D - 0.1, W, -D - 0.1); fence(-W, -D - 0.1, -W, D - 0.1); fence(W, -D - 0.1, W, D - 0.1); fence(-W, D - 0.1, -0.15, D - 0.1); fence(0.35, D - 0.1, W, D - 0.1); // (a gate gap at the front)
   blob(b, [0.1, 0.17, D - 0.1], [0.04, 0.04, 0.005], () => orange, { rows: 2, cols: 6 }); // a warning sign
