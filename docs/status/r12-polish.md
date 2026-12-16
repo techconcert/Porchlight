@@ -69,8 +69,3 @@ tsc clean; vitest src/theme src/render 201 passed; e2e r11-lantern and r10-frost
 ## Verdict on 5e1ad46 (straight Lantern roofs): reverted
 - tsc clean; Bay parity 30/30 byte-identical vs r12m4. But sweep/lantern-mid-straight-before.png vs lantern-mid-straight-after.png show no visible straightening: bowed eaves and ridges (for example the black roof at screen 630,430) remain. The bow comes from the relaxed footprint, not the street bend. No gaps seen either way (street1 plinth meets ground cleanly), but with no gain the change is dropped.
 - Real fix remains option (b) above: straighten the footprint for eastern themes. #185/#190 stay open.
-## #188 arcs (branch r12-shadow6, worktree wt-oasis)
-- Cause: the far-copy chunk meshes cast shadows with three's default depth material, which does not run the colour shader's tier collapse (`tq` into the tier texture), so triangles of columns shown at a finer tier still cast: thick dark arcs on snow. Fix: `townDepthMaterial` (src/render/town/shader.ts) as `customDepthMaterial` on chunk lods (same clip test, BackSide because three does not flip a custom depth material's side).
-- Result: thick arcs gone (shots /mnt/project-files/r12/sweep/frostfjord-arcs-before.png and -after.png). Thin dotted/long fine arcs remain (lod ground self-shadow at the low winter sun; only lod meshes cast them, not collapsed tris); not chased.
-- Bay parity: 17 of 30 r5-audit shots differ from r12m4 (baseline reproduces 30/30 without the change). Inspected dense_pier_mid in detail: differences are fine shadow-edge shifts on window trim (dark spurious frames lighter) and subtle water shading; others not individually viewed.
-- Grey translucent shop-front panel not investigated (time box).
