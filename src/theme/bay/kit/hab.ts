@@ -34,7 +34,7 @@ export function habRoof(K: Kit, S: RoofSurf, _c: States, k: number, seed: number
       const nm = (s: number, t: number): NV => { const e = 0.01, g = (u: number, v: number) => z(u, v), gx = (g(s + e, t) - g(s - e, t)) / (2 * e * QUAD), gy = (g(s, t + e) - g(s, t - e)) / (2 * e * QUAD); const [ax, ay] = S.xy(1, 0), [bx, by] = S.xy(0, 1), dx = ax - o[0], dy = ay - o[1], ex = bx - o[0], ey = by - o[1], det = dx * ey - dy * ex || 1e-9; const px = (gx * ey - gy * dy) / det, py = (-gx * ex + gy * dx) / det; return norm([-px, -py, 1]); }; // (g/s, g/t chain rule onto x and y of the cell frame)
       const tn = (s: number, t: number) => 0.94 + 0.08 * nm(s, t)[2];
       K.quad(pt(s0, t0), pt(s1, t0), pt(s1, t1), pt(s0, t1), slot, [0, 0, 1], [tn(s0, t0), tn(s1, t0), tn(s1, t1), tn(s0, t1)], [nm(s0, t0), nm(s1, t0), nm(s1, t1), nm(s0, t1)]);
-    } else K.quad(pt(s0, t0), pt(s1, t0), pt(s1, t1), pt(s0, t1), slot, [0, 0, 1], [sh(s0, t0), sh(s1, t0), sh(s1, t1), sh(s0, t1)], [UP, UP, UP, UP]);
+    } else { const pb = ((i + j) % 2 ? 0.93 : 1) * (j === 0 || i === 0 ? 0.97 : 1); K.quad(pt(s0, t0), pt(s1, t0), pt(s1, t1), pt(s0, t1), slot, [0, 0, 1], [sh(s0, t0) * pb, sh(s1, t0) * pb, sh(s1, t1) * pb, sh(s0, t1) * pb], [UP, UP, UP, UP]); } // (Red Dust: shell panels, a checker of slight tones)
   }
   if (hull && (((extras().mast ?? 0) >> k) & 1)) { // a surface buoy mast on the tallest hulls: a steel mast from the cap, a brass collar, a coral-orange buoy and a cool lamp on top (every quadrant of the vertex draws the same mast)
     const [mx, my, mz] = pt(0, 0), top = mz + 0.62;
@@ -54,8 +54,28 @@ export function habRoof(K: Kit, S: RoofSurf, _c: States, k: number, seed: number
     return;
   }
   const r = rnd(id, 61), p = pt(0.42, 0.42), [px, py, pz] = p, dl = Math.hypot(es[0] - o[0], es[1] - o[1]) || 1, F = new Frame([px, py, pz], (es[0] - o[0]) / dl, (es[1] - o[1]) / dl);
-  if (r < 0.2) { K.prism(px, py, 0.045, pz - 0.01, pz + 0.05, SLOT.TRIM, 0.02, 1); K.prism(px, py, 0.03, pz + 0.05, pz + 0.075, SLOT.RIB, 0.012, 1.05); }
-  else if (r < 0.34) { K.prism(px, py, 0.06, pz - 0.01, pz + 0.035, SLOT.TRIM, 0.025, 1); K.prism(px, py, 0.035, pz + 0.035, pz + 0.05, SLOT.GLASS, 0.015, 1); K.prism(px + 0.05, py, 0.01, pz + 0.035, pz + 0.07, SLOT.DOOR, 0.004, 1.1); }
-  else if (r < 0.44) { K.prism(px, py, 0.012, pz - 0.01, pz + 0.38, SLOT.RIB, 0.004, 1); K.box(F, [-0.07, -0.004, pz + 0.27], [0.07, 0.004, pz + 0.3], SLOT.RIB, 1, 'b'); K.prism(px, py, 0.016, pz + 0.38, pz + 0.41, SLOT.DOOR, 0.006, 1.1); }
-  else if (r < 0.5) { K.box(F, [-0.1, -0.06, -0.01], [0.1, 0.06, 0.045], SLOT.PLANK, 1, 'b'); K.box(F, [-0.09, -0.05, 0.045], [0.09, 0.05, 0.052], SLOT.IRON, 0.8, 'b'); } // a solar blanket / radiator panel
+  const ux = (es[0] - o[0]) / dl, uy = (es[1] - o[1]) / dl, vx = -uy, vy = ux;
+  if (r < 0.1) { K.prism(px, py, 0.045, pz - 0.01, pz + 0.05, SLOT.TRIM, 0.02, 1); K.prism(px, py, 0.03, pz + 0.05, pz + 0.075, SLOT.RIB, 0.012, 1.05); }
+  else if (r < 0.2) { K.prism(px, py, 0.06, pz - 0.01, pz + 0.035, SLOT.TRIM, 0.025, 1); K.prism(px, py, 0.035, pz + 0.035, pz + 0.05, SLOT.GLASS, 0.015, 1); K.prism(px + 0.05, py, 0.01, pz + 0.035, pz + 0.07, SLOT.AWNING, 0.004, 1.1); }
+  else if (r < 0.3) { K.prism(px, py, 0.012, pz - 0.01, pz + 0.38, SLOT.RIB, 0.004, 1); K.box(F, [-0.07, -0.004, pz + 0.27], [0.07, 0.004, pz + 0.3], SLOT.RIB, 1, 'b'); K.prism(px, py, 0.016, pz + 0.38, pz + 0.41, SLOT.AWNING, 0.006, 1.1); } // a comms mast with a beacon
+  else if (r < 0.48) { // a solar array: two tilted blue panels on a frame (a pale frame quad under each, so the cell panel reads with a border)
+    const tl = 0.05, hw = 0.115, hd = 0.075;
+    K.prism(px - ux * 0.07, py - uy * 0.07, 0.008, pz - 0.01, pz + 0.05, SLOT.RIB, 0.003, 1); K.prism(px + ux * 0.07, py + uy * 0.07, 0.008, pz - 0.01, pz + 0.05, SLOT.RIB, 0.003, 1);
+    const nn: V3 = norm([-vx * 0.3, -vy * 0.3, 0.95]);
+    for (const [sx, oz] of [[-1, 0], [1, 0]] as const) {
+      const cx = px + ux * sx * (hw + 0.012), cy = py + uy * sx * (hw + 0.012), z0 = pz + 0.05 + oz;
+      const c = (a: number, b: number, e: number): V3 => [cx + ux * a * hw + vx * b * hd, cy + uy * a * hw + vy * b * hd, z0 + tl * (b + 1) / 2 + e];
+      K.quad(c(-1, -1, 0), c(1, -1, 0), c(1, 1, 0), c(-1, 1, 0), SLOT.RIB, nn, [1.05, 1.05, 1.05, 1.05]);
+      K.quad(c(-0.9, -0.85, 0.003), c(0.9, -0.85, 0.003), c(0.9, 0.85, 0.003), c(-0.9, 0.85, 0.003), SLOT.GLASS, nn, [0.8, 0.8, 1, 1]);
+      K.quad(c(-0.02, -0.85, 0.005), c(0.02, -0.85, 0.005), c(0.02, 0.85, 0.005), c(-0.02, 0.85, 0.005), SLOT.RIB, nn, [1, 1, 1, 1]); // the centre cell line
+    }
+  }
+  else if (r < 0.6) { for (let i = 0; i < 5; i++) K.box(F, [-0.1 + i * 0.045, -0.05, -0.01], [-0.1 + i * 0.045 + 0.012, 0.05, 0.1], SLOT.RIB, 1, 'b'); K.box(F, [-0.11, -0.06, -0.01], [0.11, 0.06, 0.025], SLOT.AWNING, 1, 'b'); } // radiator fins on an orange base
+  else if (r < 0.72) { // a dish antenna: a short mast and a shallow white bowl on an arm, with a feed
+    K.prism(px, py, 0.012, pz - 0.01, pz + 0.12, SLOT.RIB, 0.004, 1);
+    const R = 0.085, nb = 12, rim = Array.from({ length: nb }, (_, i) => [px + ux * Math.cos((i / nb) * Math.PI * 2) * R * 0.95 - vx * Math.sin((i / nb) * Math.PI * 2) * R * 0.3 + vx * 0.0, py + uy * Math.cos((i / nb) * Math.PI * 2) * R * 0.95 + vy * Math.sin((i / nb) * Math.PI * 2) * R * 0.95 * 0.3, pz + 0.17 + Math.sin((i / nb) * Math.PI * 2) * R * 0.6] as V3);
+    K.fan(rim, [px - ux * 0.0, py, pz + 0.14], SLOT.TRIM, [0.3, 0.3, 0.9], rim.map(() => 1), 1.05);
+    K.prism(px + vx * 0.03, py + vy * 0.03, 0.006, pz + 0.15, pz + 0.215, SLOT.RAIL, 0.003, 1);
+  }
+  else if (r < 0.8) { K.box(F, [-0.1, -0.06, -0.01], [0.1, 0.06, 0.045], SLOT.RIB, 1, 'b'); K.box(F, [-0.09, -0.05, 0.045], [0.09, 0.05, 0.052], SLOT.IRON, 0.8, 'b'); } // a service module
 }

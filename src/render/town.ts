@@ -1,4 +1,4 @@
-import { BufferGeometry, Color, DataTexture, Float32BufferAttribute, Group, NearestFilter, RedFormat, Mesh, MeshBasicMaterial, MeshLambertMaterial, DoubleSide, Vector2, Vector4, type Scene } from 'three';
+import { BufferGeometry, Color, DataTexture, Float32BufferAttribute, Group, NearestFilter, RedFormat, Mesh, MeshBasicMaterial, MeshLambertMaterial, MeshPhongMaterial, DoubleSide, Vector2, Vector4, type Scene } from 'three';
 import type { Grid } from '../grid/grid';
 import { SEA, type Occupancy } from '../grid/occupancy';
 import type { Template } from '../modules/kit';
@@ -37,6 +37,9 @@ const easeOutBack = (t: number) => 1 + 2.70158 * (t - 1) ** 3 + 1.70158 * (t - 1
  * merged into one mesh; only chunks touched by an edit are rebuilt. The cells an edit
  * changes animate as a small separate mesh (pop-in / pop-out) and merge back afterwards.
  */
+/** Lambert everywhere; Red Dust's metal shells get a soft specular sheen (Phong with a dim specular colour). */
+function townMaterial(): MeshLambertMaterial | MeshPhongMaterial { return theme().id === 'reddust' ? new MeshPhongMaterial({ vertexColors: true, specular: 0x2c3036, shininess: 40 }) : new MeshLambertMaterial({ vertexColors: true }); }
+
 export class Town {
   readonly group = new Group();
   private readonly chunks: Chunk[] = [];
@@ -85,7 +88,7 @@ export class Town {
   private garages = new Map<number, number>();
   private garageHomes = new Set<number>();
   /** Lambert in both looks: MeshStandardMaterial (roughness 0.85) cost 0.7 ms more per frame at the street camera (docs/status/rollout-s1.md) for no visible gain on matte vertex-coloured plaster. */
-  private readonly material = new MeshLambertMaterial({ vertexColors: true });
+  private readonly material = townMaterial();
   private readonly glow = { uHome: { value: 0 }, uShop: { value: 0 }, uGlow: { value: new Color(theme().palette.lamp).multiplyScalar(1.5) }, uOcc: { value: null as unknown as DataTexture }, uOccN: { value: new Vector2(1, 1) }, uTier: { value: null as unknown as DataTexture }, uTierN: { value: 1 }, uTime: { value: 0 }, uWater: { value: new Color(theme().palette.water) }, uGround: { value: new Color(1, 1, 1) } };
   private readonly occTex: DataTexture;
   /** Contact shadows: one soft dark ring on the grass around every building footprint (alpha vertex colours, one draw call). */
@@ -601,14 +604,14 @@ export class Town {
     this.glow.uTier.value = this.tierTex;
     this.glow.uTierN.value = Q + 1;
     this.tints = [0, 1, 2].map(() => ({ value: new Vector4(0, 0, 0, 0) }));
-    const tex = TIER_MODE === 'texture', mat = (clip: number | null, tint: { value: Vector4 }) => { const m = new MeshLambertMaterial({ vertexColors: true }); patchTownMaterial(m, this.glow, clip, tint); return m; };
+    const tex = TIER_MODE === 'texture', mat = (clip: number | null, tint: { value: Vector4 }) => { const m = townMaterial(); patchTownMaterial(m, this.glow, clip, tint); return m; };
     const m0 = mat(null, this.tints[0]!), m1 = mat(null, this.tints[1]!);
     this.chunkMat = mat(tex ? 0.25 : null, this.tints[2]!);
     // Shadows come from the far copy (cheapest geometry, a whole silhouette) everywhere; only in chunk mode, where a finer chunk hides its far copy, do the near meshes cast.
     this.near = [new NearMesh(m0, !tex), new NearMesh(m1, !tex)];
     this.group.add(this.near[0].mesh, this.near[1].mesh);
   }
-  private chunkMat!: MeshLambertMaterial;
+  private chunkMat!: MeshLambertMaterial | MeshPhongMaterial;
 
   private toQ(g: Geo): QGeo {
     const d = g.det, cat = <K extends keyof Geo & ('pos' | 'nor' | 'col' | 'lit' | 'bid' | 'sm')>(k: K) => Float32Array.from(d ? [...g[k], ...d[k]] : g[k]);

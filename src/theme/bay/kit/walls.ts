@@ -60,6 +60,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
   const E = !!extras().eastern, V = !!extras().viking, shop = a.shop && !V, BU = V ? BULGE_V : BULGE;
   const jet = a.jet ?? 0, ext = jet > 0 ? a.ext ?? 0 : 0, stoneW = !!a.stone, band0 = !!a.band || stoneW;
   const WILD = !!extras().wild, MUD = !!(extras().mud || WILD), HULL = !!extras().hull, HAB = !!extras().hab || HULL, R = !!a.rustic, D = R && !stoneW, PL = HAB ? 0 : D ? 0.13 : PL0; // D: daub walls on a low rubble footing
+  const MET = HAB && !HULL; // Red Dust (R13): metallic composite and aluminium panels, not printed regolith (Kelp's hull keeps its own look)
   const flush = a.flush ?? corner !== 'none';
   const M = mid(arm);
   const ux = (M[0] - C[0]) / 0.5, uy = (M[1] - C[1]) / 0.5;
@@ -93,12 +94,32 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
   };
   /** Plaster over (a0..a1, z0..z1): a grid following the swollen wall (rows at most 0.25 m apart), smooth normals, baked occlusion under the eave and the head beam. */
   const plaster = (a0: number, a1: number, z0: number, z1: number) => {
+    if (MET) return panels(a0, a1, z0, z1);
     if (extras().clad || board || HAB) return boards(a0, a1, z0, z1);
     if (V) return staves(a0, a1, z0, z1);
     const nu = Math.ceil((a1 - a0) / (K.mid ? 0.5 : D ? 0.16 : 0.25)), nv = Math.ceil((z1 - z0) / (K.mid ? 0.45 : 0.15));
     for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
       const sa = a0 + ((a1 - a0) * i) / nu, sb = a0 + ((a1 - a0) * (i + 1)) / nu, za = z0 + ((z1 - z0) * j) / nv, zb2 = z0 + ((z1 - z0) * (j + 1)) / nv;
       K.quad(Pt(sa, 0, za), Pt(sb, 0, za), Pt(sb, 0, zb2), Pt(sa, 0, zb2), slot, N3, [shAt(za) * dn(sa, za), shAt(za) * dn(sb, za), shAt(zb2) * dn(sb, zb2), shAt(zb2) * dn(sa, zb2)], [wn(sa, za), wn(sb, za), wn(sb, zb2), wn(sa, zb2)]);
+    }
+  };
+  /** Metal panels (Red Dust): flat composite panels in a global grid (so neighbouring walls line up), a recessed dark seam between them, and rivets along every other seam; a faint vertical sheen so the shell reads brushed. */
+  const panels = (a0: number, a1: number, z0: number, z1: number) => {
+    const rh = K.mid ? 0.52 : 0.26, nu = Math.max(1, Math.ceil((a1 - a0) / (K.mid ? 0.7 : 0.42))), sw = 0.0045;
+    for (let b = Math.floor(z0 / rh + 1e-9); b * rh < z1 - 1e-6; b++) {
+      const za = Math.max(z0, b * rh), zb2 = Math.min(z1, (b + 1) * rh);
+      if (zb2 - za < 1e-4) continue;
+      for (let i = 0; i < nu; i++) {
+        const sa = a0 + ((a1 - a0) * i) / nu, sb = a0 + ((a1 - a0) * (i + 1)) / nu, v = 0.97 + 0.05 * rnd(seed * 31 + arm * 7 + b * 5 + i, 44);
+        const g = (s: number, z: number) => shAt(z) * v * (0.96 + 0.08 * Math.sin((s / LM) * Math.PI)); // sheen: brighter mid-panel
+        K.quad(Pt(sa, 0, za), Pt(sb, 0, za), Pt(sb, 0, zb2), Pt(sa, 0, zb2), slot, N3, [g((sa + sb) / 2, za), g((sa + sb) / 2, za), g((sa + sb) / 2, zb2), g((sa + sb) / 2, zb2)], [wn(sa, za), wn(sb, za), wn(sb, zb2), wn(sa, zb2)]);
+        if (!K.mid && !lod && i > 0 && sa > a0 + 0.01) K.quad(Pt(sa - sw, 0.003, za), Pt(sa + sw, 0.003, za), Pt(sa + sw, 0.003, zb2), Pt(sa - sw, 0.003, zb2), SLOT.RIB, N3, [0.6, 0.6, 0.6, 0.6], [wn(sa, za), wn(sa, za), wn(sa, zb2), wn(sa, zb2)]); // vertical seam
+      }
+      if (b * rh > z0 + 0.01 && b * rh < z1 - 0.01 && !lod) { // horizontal seam at the panel row line, a rivet row on every other one
+        const zz = b * rh, ns = Math.max(1, Math.ceil((a1 - a0) / 0.3));
+        for (let i = 0; i < ns; i++) { const sa = a0 + ((a1 - a0) * i) / ns, sb = a0 + ((a1 - a0) * (i + 1)) / ns; K.quad(Pt(sa, 0.003, zz - sw), Pt(sb, 0.003, zz - sw), Pt(sb, 0.003, zz + sw), Pt(sa, 0.003, zz + sw), SLOT.RIB, N3, [0.6, 0.6, 0.6, 0.6]); }
+        if (!K.mid && ((b % 2) + 2) % 2 === 0) for (let sx = a0 + 0.05; sx < a1 - 0.03; sx += 0.1) { const pl = 0.007; K.quad(Pt(sx - pl, 0.006, zz + 0.016 - pl), Pt(sx + pl, 0.006, zz + 0.016 - pl), Pt(sx + pl, 0.006, zz + 0.016 + pl), Pt(sx - pl, 0.006, zz + 0.016 + pl), SLOT.RIB, N3, [0.8, 0.8, 0.8, 0.8]); }
+      }
     }
   };
   /** Lap boards (R10, `extras().clad`): horizontal boards, each lapping over the one below with a soft proud lip; the board grid is global in z so neighbouring panels line up. Near copies carry the lip and the dark joint under it. */
@@ -169,12 +190,12 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
     }
     // Viking: one tiny shuttered opening high under the eave, and many walls have none at all.
     if (V && op && kind === 'window') op = r(11) < 0.55 ? { a1: ac - 0.05, a2: ac + 0.05, z0: FH - 0.31 - (a.tier ? 0.04 : 0), z1: FH - 0.2 - (a.tier ? 0.04 : 0) } : null;
-    if ((HAB || WILD) && kind === 'window') op = null; // habitat: no cut window, a round viewport is laid on the wall below (a wild den has none at all)
+    if ((HAB && !(MET && shop && ground)) || WILD) op = null; // habitat: no cut window, a round viewport is laid on the wall below (a wild den has none at all)
     // (habitat comment continues): no cut window, a round viewport is laid on the wall below
     // Uphill ground over the sill squats the window; too little of it left, and the wall stays blind.
     if (op && op.z1 - op.z0 < MIN_WINDOW_H) op = null;
   }
-  const arch = kind === 'door' || (stoneW && kind === 'window'), isDoor = kind === 'door';
+  const arch = (kind === 'door' && !MET) || (stoneW && kind === 'window'), isDoor = kind === 'door';
   /** Far copy of a window wall: one wall quad with the frame and the glass laid over it (1 and 1.2 cm proud, a recess is invisible at the distances of this copy): 3 quads instead of 9. */
   const ovl = lod && op !== null && kind === 'window';
   const shopWin = near && shop && ground && kind === 'window' && !AL;
@@ -327,7 +348,20 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
     if (kind === 'door') {
       // Oak planks with dark gaps, iron straps and a ring handle, inside the frame.
       const ri = ra - FB, topIn = (x: number) => zs + Math.sqrt(Math.max(0, ri * ri - (x - am) ** 2));
-      if (WILD) { // a den mouth: a plain dark opening (no planks, straps, frame or handle)
+      if (MET) { // airlock hatch: a flat steel leaf in the steel frame, with an inset rounded plate, a round viewport and a hatch wheel; near copies only carry the plate
+        K.quad(Pt(a1, -DEP, z0), Pt(a2, -DEP, z0), Pt(a2, -DEP, z1), Pt(a1, -DEP, z1), SLOT.DOOR, N3, [0.85, 0.85, 1, 1]);
+        if (!lod) {
+          const m = 0.05, o = -DEP + 0.006, hc = (z0 + z1) / 2;
+          K.beam(Pt(a1 + m, o, z0 + 0.035), Pt(a2 - m, o, z0 + 0.035), N3, 0.014, 0.01, SLOT.RIB, 1.0, 0.004); K.beam(Pt(a1 + m, o, z1 - 0.045), Pt(a2 - m, o, z1 - 0.045), N3, 0.014, 0.01, SLOT.RIB, 1.0, 0.004);
+          for (const x of [a1 + m, a2 - m]) K.beam(Pt(x, o, z0 + 0.035), Pt(x, o, z1 - 0.045), N3, 0.014, 0.01, SLOT.RIB, 1.0, 0.004);
+          const wr = 0.036, wz = hc + 0.02, nw = K.mid ? 8 : 14; // viewport
+          const vg = Array.from({ length: nw }, (_, i) => Pt(am + wr * Math.cos((i / nw) * Math.PI * 2), o + 0.002, wz + wr * Math.sin((i / nw) * Math.PI * 2)));
+          K.fan(vg, Pt(am, o + 0.002, wz), SLOT.GLASS, N3, vg.map(() => 1), 1.1);
+          const rg = Array.from({ length: nw }, (_, i) => Pt(am + wr * 1.35 * Math.cos((i / nw) * Math.PI * 2), o + 0.004, wz + wr * 1.35 * Math.sin((i / nw) * Math.PI * 2)));
+          for (let i = 0; i < nw; i++) { const j = (i + 1) % nw; K.quad(vg[i]!, vg[j]!, rg[j]!, rg[i]!, SLOT.RIB, N3, [1, 1, 0.9, 0.9]); }
+          if (!K.mid) { const hw = Pt(am, o + 0.01, hc - 0.1); K.prism(hw[0], hw[1], 0.034, hw[2] - 0.03, hw[2] + 0.03, SLOT.RIB, 0.012, 1); K.prism(hw[0], hw[1], 0.012, hw[2] - 0.04, hw[2] + 0.04, SLOT.RAIL, 0.004, 1.2); } // the hatch wheel
+        }
+      } else if (WILD) { // a den mouth: a plain dark opening (no planks, straps, frame or handle)
         K.quad(Pt(a1, -DEP, z0), Pt(a2, -DEP, z0), Pt(a2, -DEP, zs), Pt(a1, -DEP, zs), SLOT.DARK, N3, [0.25, 0.25, 0.3, 0.3]);
         for (let i = 0; i < na; i++) { const [pa, za] = archPt(i), [pb, zb2] = archPt(i + 1); K.tri(Pt(am, -DEP, zs), Pt(pa, -DEP, za), Pt(pb, -DEP, zb2), SLOT.DARK, N3, 0.3, 0.3, 0.3); }
       } else if (E) { // eastern: a sliding wooden door, vertical slats in a dark brown frame (no planks, straps or ring)
@@ -401,7 +435,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
       } else {
         swp(ln(a1 + FB, oc, z1 - fr * 0.8, a2 - FB, z1 - fr * 0.8), fr, tb);
         if (kind === 'window') swp(ln(a1 + FB, oc, z0 + fr * 0.6, a2 - FB, z0 + fr * 0.6), fr * 1.15, tb);
-        if (shopWin) K.beam(Pt(a1 - 0.03, 0.0, z0 - 0.034), Pt(a2 + 0.03, 0.0, z0 - 0.034), N3, 0.05, 0.062, SLOT.STONEB + owner, 1.05, 0.018);
+        if (shopWin) K.beam(Pt(a1 - 0.03, 0.0, z0 - 0.034), Pt(a2 + 0.03, 0.0, z0 - 0.034), N3, 0.05, 0.062, MET ? SLOT.RIB : SLOT.STONEB + owner, MET ? 0.7 : 1.05, 0.018);
       }
       if (kind === 'window' && !V) {
         // Mullions (a vertical bar per ~0.14 m, one transom).
@@ -455,11 +489,11 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
 
   // Habitat (R12): a round viewport with a metal ring on some walls, and a deep rounded airlock surround round the door (white frame, orange hatch inside).
   if (HULL && kind === 'window' && r(12) < 0.9) portal(ac, FH * 0.56, 0.11, 0);
-  else if (HAB && !HULL && kind === 'window' && r(12) < 0.62) {
-    const pr = HULL ? 0.05 : shop && ground ? 0.062 : 0.048, zc = FH * 0.56, nseg = HULL ? (lod ? 6 : K.mid ? 8 : 12) : lod ? 6 : 12, ring = (rad: number, o: number): V3[] => Array.from({ length: nseg }, (_, i) => Pt(ac + rad * Math.cos((i / nseg) * Math.PI * 2), o, zc + rad * Math.sin((i / nseg) * Math.PI * 2)));
+  else if (MET && kind === 'window' && !(shop && ground) && r(12) < 0.7) {
+    const pr = HULL ? 0.05 : shop && ground ? 0.062 : 0.048, zc = FH * 0.56, nseg = HULL ? (lod ? 6 : K.mid ? 8 : 12) : lod ? 6 : 12, ring = (rad: number, o: number): V3[] => Array.from({ length: nseg }, (_, i) => { const th = (i / nseg) * Math.PI * 2, c = Math.cos(th), sn = Math.sin(th), q = HULL ? 1 : 1 / (c ** 4 + sn ** 4) ** 0.25; return Pt(ac + rad * c * q * 0.9, o, zc + rad * sn * q * 0.9); }); // (Red Dust: a rounded-square window)
     const inner = ring(pr, 0.008), outer = ring(pr * (HULL ? 1.62 : 1.42), HULL ? 0.02 : 0.014), c0 = Pt(ac, 0.006, zc);
     K.fan(inner, c0, SLOT.GLASS, N3, inner.map(() => 1), 1);
-    if (!(HULL && lod)) for (let i = 0; i < nseg; i++) { const j = (i + 1) % nseg; K.quad(inner[i]!, inner[j]!, outer[j]!, outer[i]!, SLOT.RIB, N3, [1.1, 1.1, 1.0, 1.0]); }
+    if (!(HULL && lod)) for (let i = 0; i < nseg; i++) { const j = (i + 1) % nseg; K.quad(inner[i]!, inner[j]!, outer[j]!, outer[i]!, SLOT.RIB, N3, HULL ? [1.1, 1.1, 1.0, 1.0] : [0.62, 0.62, 0.55, 0.55]); }
     if (HULL && !lod && !K.mid) for (let i = 0; i < 5; i++) { const a2 = (i / 5) * Math.PI * 2 + 0.2, pb = Pt(ac + pr * 1.42 * Math.cos(a2), 0.024, zc + pr * 1.42 * Math.sin(a2)); K.prism(pb[0], pb[1], 0.006, pb[2] - 0.004, pb[2] + 0.004, SLOT.RIB, 0.002, 0.8); } // bolts round the ring
   }
   if (HULL && near && isDoor && op && !K.mid) { // the airlock: a rounded steel surround following the arch, a grab rail, a name plate and a lamp on a bracket
@@ -479,12 +513,28 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
     post(K, lp[0], lp[1], lz - 0.03, lz + 0.03, 0.026, 0.024, SLOT.LAMP, 1.2, true, true);
     K.prism(lp[0], lp[1], 0.032, lz - 0.045, lz - 0.03, SLOT.RAIL, 0.012, 0.9);
   }
-  if (HAB && !HULL && near && isDoor && op) {
-    const { a1: h1, a2: h2, z1: hz1 } = op, w = 0.065, dp = 0.12;
-    K.beam(Pt(h1 - 0.02, 0, 0), Pt(h1 - 0.02, 0, hz1 + 0.02), N3, w, dp, SLOT.TRIM, 1, 0.026);
-    K.beam(Pt(h2 + 0.02, 0, 0), Pt(h2 + 0.02, 0, hz1 + 0.02), N3, w, dp, SLOT.TRIM, 1, 0.026);
-    K.beam(Pt(h1 - 0.05, 0, hz1 + 0.012), Pt(h2 + 0.05, 0, hz1 + 0.012), N3, w * 1.2, dp, SLOT.TRIM, 1.05, 0.03);
-    K.beam(Pt(h1 - 0.02, 0.006, 0.02), Pt(h2 + 0.02, 0.006, 0.02), N3, 0.03, dp * 0.6, SLOT.DOOR, 1, 0.012); // safety-orange sill ramp
+  if (MET && near && isDoor && op) { // airlock surround: a steel frame, a warning-stripe lintel, a keypad with a status light, an orange sill
+    const { a1: h1, a2: h2, z1: hz1 } = op, w = 0.05, dp = 0.07;
+    K.beam(Pt(h1 - 0.02, 0, 0), Pt(h1 - 0.02, 0, hz1 + 0.02), N3, w, dp, SLOT.RIB, 1.0, 0.022);
+    K.beam(Pt(h2 + 0.02, 0, 0), Pt(h2 + 0.02, 0, hz1 + 0.02), N3, w, dp, SLOT.RIB, 1.0, 0.022);
+    K.beam(Pt(h1 - 0.045, 0, hz1 + 0.03), Pt(h2 + 0.045, 0, hz1 + 0.03), N3, 0.07, dp, SLOT.RIB, 1.0, 0.024);
+    if (!lod) { const ns = 7, x0 = h1 - 0.03, x1 = h2 + 0.03, sw = (x1 - x0) / ns, zs0 = hz1 + 0.008, zs1 = hz1 + 0.053; // hazard stripes along the lintel face (leaning bars, orange and dark)
+      for (let i = 0; i < ns; i += 1) { const xa = x0 + i * sw; K.quad(Pt(xa, dp / 2 + 0.003, zs0), Pt(xa + sw * 0.55, dp / 2 + 0.003, zs0), Pt(xa + sw * 0.55 + 0.02, dp / 2 + 0.003, zs1), Pt(xa + 0.02, dp / 2 + 0.003, zs1), SLOT.AWNING, N3, [1.1, 1.1, 1.1, 1.1]); } }
+    if (!lod) { const kx = h2 + 0.11, kz = hz1 * 0.5; // keypad plate and a status light
+      K.beam(Pt(kx, 0.0, kz - 0.03), Pt(kx, 0.0, kz + 0.03), N3, 0.05, 0.02, SLOT.RIB, 0.55, 0.008);
+      for (let q = 0; q < 3; q++) K.beam(Pt(kx - 0.012, 0.012, kz - 0.016 + q * 0.014), Pt(kx + 0.012, 0.012, kz - 0.016 + q * 0.014), N3, 0.008, 0.006, SLOT.RIB, 1.0, 0.002);
+      const lp = Pt(kx, 0.014, kz + 0.044); K.prism(lp[0], lp[1], 0.009, lp[2] - 0.006, lp[2] + 0.006, SLOT.LAMP, 0.004, 1.4);
+    }
+    K.beam(Pt(h1 - 0.03, 0.006, 0.02), Pt(h2 + 0.03, 0.006, 0.02), N3, 0.03, dp * 0.8, SLOT.AWNING, 1, 0.012); // orange sill ramp
+  }
+  if (MET && near && !K.mid && shop && ground && kind === 'window') { // lab frontage: a tidy conduit pair (steel and orange) along the head of the glazing, on brackets
+    const cz = FH - 0.11;
+    swp(ln(0.02, 0.03, cz, LM - 0.02, cz, 5), 0.016, SLOT.RIB, 1.0); swp(ln(0.02, 0.03, cz - 0.04, LM - 0.02, cz - 0.04, 5), 0.011, SLOT.AWNING, 1.0);
+    for (const q of [0.1, LM / 2, LM - 0.1]) K.beam(Pt(q, 0.0, cz - 0.05), Pt(q, 0.0, cz + 0.02), N3, 0.02, 0.03, SLOT.RIB, 0.6, 0.006);
+  }
+  if (MET && near && !K.mid && kind !== 'door' && kind !== 'garage' && !(shop && ground)) { // wall bands: a dark or orange accent stripe a third of the way up (the colour is the building's)
+    const dark = rnd(seed * 7, 40) < 0.4, bz = ground ? 0.3 : 0.28;
+    for (let i = 0; i < 3; i++) { const sa = (-ext) + ((LM + ext) * i) / 3, sb = (-ext) + ((LM + ext) * (i + 1)) / 3; K.quad(Pt(sa, 0.005, bz), Pt(sb, 0.005, bz), Pt(sb, 0.005, bz + 0.045), Pt(sa, 0.005, bz + 0.045), dark ? SLOT.RIB : SLOT.AWNING, N3, [dark ? 0.55 : 1.05, dark ? 0.55 : 1.05, dark ? 0.55 : 1.05, dark ? 0.55 : 1.05]); }
   }
 
   // Timber frame: head beam and knee braces here; one post per junction (at the cell centre, below).
@@ -595,7 +645,8 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
     if (!lod) { const gs = [SLOT.GARAGE, SLOT.AWNINGB + owner, SLOT.DOOR, SLOT.TRIM], gw = h2 - h1; for (let i = 0; i < 4; i++) { const p = Pt(h1 + gw * (0.16 + 0.22 * i), 0.055 + 0.012 * (i % 2), hz0 - 0.008); K.prism(p[0], p[1], 0.017 + 0.003 * (i % 2), hz0 - 0.01, hz0 + 0.022 + 0.008 * (i % 3), gs[i]!, 0.012, 1); } }
   } else if (near && ground && shop && op && kind !== 'garage') {
     const a0 = kind === 'door' ? op.a1 - 0.07 : op.a1 - 0.02, a1 = kind === 'door' ? op.a2 + 0.07 : op.a2 + 0.02;
-    awning(K, Pt, N3, U3, a0, a1, DOOR_H + 0.11, DOOR_H + 0.03, 0.17, swp, ln, SLOT.AWNINGB + owner); // (the shop's hanging sign is a street prop of its trade, R6 #70)
+    if (MET) { K.beam(Pt(a0, 0.09, DOOR_H + 0.11), Pt(a1, 0.09, DOOR_H + 0.11), N3, 0.16, 0.02, SLOT.RIB, 0.95, 0.008); K.beam(Pt(a0, 0.165, DOOR_H + 0.1), Pt(a1, 0.165, DOOR_H + 0.1), N3, 0.014, 0.024, SLOT.AWNING, 1.05, 0.006); } // (Red Dust: a flat steel canopy with an orange lip)
+    else awning(K, Pt, N3, U3, a0, a1, DOOR_H + 0.11, DOOR_H + 0.03, 0.17, swp, ln, SLOT.AWNINGB + owner); // (the shop's hanging sign is a street prop of its trade, R6 #70)
   } else if (ground && shop && op && kind !== 'garage' && lod && !R) {
     K.quad(Pt(op.a1, -0.006, DOOR_H + 0.115), Pt(op.a2, -0.006, DOOR_H + 0.115), Pt(op.a2, 0.15, DOOR_H + 0.045), Pt(op.a1, 0.15, DOOR_H + 0.045), SLOT.TIMBER, [nx * 0.35, ny * 0.35, 1], [0.9, 0.9, 1, 1]);
   }
