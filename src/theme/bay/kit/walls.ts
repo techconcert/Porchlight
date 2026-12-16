@@ -422,6 +422,11 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
     } else if (ovl) {
       K.quad(Pt(a1, 0.006, z0), Pt(a2, 0.006, z0), Pt(a2, 0.006, z1), Pt(a1, 0.006, z1), E ? SLOT.RAIL : AL ? SLOT.TRIM : SLOT.TIMBER, N3);
       K.quad(Pt(a1 + FB, 0.012, z0 + FB), Pt(a2 - FB, 0.012, z0 + FB), Pt(a2 - FB, 0.012, z1 - FB), Pt(a1 + FB, 0.012, z1 - FB), glassSlot, N3, [0.9 * gs, 0.9 * gs, gs, gs]);
+      if (E) { // far lattice: three vertical bars and two rails over the paper
+        const bw = 0.012;
+        for (let i = 1; i <= 3; i++) { const x = a1 + ((a2 - a1) * i) / 4; K.quad(Pt(x - bw, 0.016, z0 + FB), Pt(x + bw, 0.016, z0 + FB), Pt(x + bw, 0.016, z1 - FB), Pt(x - bw, 0.016, z1 - FB), SLOT.RAIL, N3); }
+        for (const f of [1 / 3, 2 / 3]) { const zt = z0 + (z1 - z0) * f; K.quad(Pt(a1 + FB, 0.016, zt - bw), Pt(a2 - FB, 0.016, zt - bw), Pt(a2 - FB, 0.016, zt + bw), Pt(a1 + FB, 0.016, zt + bw), SLOT.RAIL, N3); }
+      }
     } else K.quad(Pt(a1, -DEP, z0), Pt(a2, -DEP, z0), Pt(a2, -DEP, z1), Pt(a1, -DEP, z1), glassSlot, N3, [0.9 * gs, 0.9 * gs, gs, gs]);
 
     if (!lod && !WILD) {
@@ -450,6 +455,11 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
       if (kind === 'window' && !V) {
         // Mullions (a vertical bar per ~0.14 m, one transom).
         const nm = E ? Math.max(3, Math.round((a2 - a1) / 0.07)) : AL ? 1 : Math.max(1, Math.round((a2 - a1) / (shopWin ? 0.13 : 0.17)) - 1), mr = E ? 0.0035 : shopWin ? 0.011 : AL ? 0.006 : 0.009;
+        if (K.mid && E) { // mid tier: the lattice as flat bars (two vertical, two rails)
+          const bw = 0.007;
+          for (let i = 1; i <= 2; i++) { const x = a1 + ((a2 - a1) * i) / 3; K.quad(Pt(x - bw, -DEP + 0.004, z0 + FB), Pt(x + bw, -DEP + 0.004, z0 + FB), Pt(x + bw, -DEP + 0.004, z1 - FB), Pt(x - bw, -DEP + 0.004, z1 - FB), tb, N3); }
+          for (const f of [1 / 3, 2 / 3]) { const zt = z0 + (z1 - z0) * f; K.quad(Pt(a1 + FB, -DEP + 0.004, zt - bw), Pt(a2 - FB, -DEP + 0.004, zt - bw), Pt(a2 - FB, -DEP + 0.004, zt + bw), Pt(a1 + FB, -DEP + 0.004, zt + bw), tb, N3); }
+        }
         if (!K.mid && (!R || E)) { // tier 1 has no mullions (and an unglazed opening has no bars)
           for (let i = 1; i <= nm; i++) { const x = a1 + ((a2 - a1) * i) / (nm + 1); swp(ln(x, -DEP + 0.002, z0 + FB, x, z1 - FB, 2), mr, tb); }
           const zm = shopWin ? z0 + (z1 - z0) * 0.64 : (z0 + z1) / 2;
@@ -609,6 +619,12 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
       const bh = 0.17, zt = FH - HEAD_H;
       swp([Pt(0.062, 0, zt - bh - 0.03), Pt(0.062 + bh, 0, zt - 0.03)], 0.017, tb);
     }
+  } else if (E && !WILD) { // eastern far copy: the timber read in flat quads (dark eave beam, two edge posts, a plank skirt that skips the door), so the walls are not plain cream at overview distance
+    const d = SLOT.RAIL, sk = op && (kind === 'door' || kind === 'garage') ? [[0, op.a1], [op.a2, LM]] as [number, number][] : [[0, LM]] as [number, number][];
+    K.quad(Pt(0, 0.004, FH - HEAD_H * 1.1), Pt(LM, 0.004, FH - HEAD_H * 1.1), Pt(LM, 0.004, FH), Pt(0, 0.004, FH), d, N3, [0.85, 0.85, 0.8, 0.8]);
+    for (const [x0, x1] of [[-ext, 0.03], [LM - 0.03, LM]] as [number, number][]) K.quad(Pt(x0, 0.004, zb), Pt(x1, 0.004, zb), Pt(x1, 0.004, FH), Pt(x0, 0.004, FH), d, N3, [0.9, 0.9, 0.85, 0.85]);
+    if (ground) for (const [x0, x1] of sk) if (x1 - x0 > 0.02) K.quad(Pt(x0, 0.004, zb), Pt(x1, 0.004, zb), Pt(x1, 0.004, EZ), Pt(x0, 0.004, EZ), SLOT.TRIM, N3, [0.8, 0.8, 0.9, 0.9]);
+    if (!ground || kind !== 'door') K.quad(Pt(0, 0.004, EZ), Pt(LM, 0.004, EZ), Pt(LM, 0.004, EZ + 0.02), Pt(0, 0.004, EZ + 0.02), d, N3, [0.9, 0.9, 0.9, 0.9]);
   } else if (!MUD && !HAB && !E) {
     K.quad(Pt(0, 0.003, FH - HEAD_H), Pt(LM, 0.003, FH - HEAD_H), Pt(LM, 0.003, FH), Pt(0, 0.003, FH), tb, N3);
     if (flush) K.quad(Pt(0, 0.003, zb), Pt(0.06, 0.003, zb), Pt(0.06, 0.003, FH - HEAD_H), Pt(0, 0.003, FH - HEAD_H), tb, N3);
@@ -624,6 +640,10 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
     const clearOf = op && (kind === 'door' || kind === 'garage' || (shop && ground && kind === 'window')) ? [[0, op.a1 - 0.03], [op.a2 + 0.03, LM]] as [number, number][] : [[0, LM]] as [number, number][];
     for (const [x0, x1] of clearOf) if (x1 - x0 > 0.03) swp(ln(x0, 0.004, EZ + 0.008, x1, EZ + 0.008, 3), 0.012, tb);
     // Plaster is an infill between timbers: slim studs every ~0.16 m above the skirt (not across an opening), and a second rail under the eave.
+    if (K.mid) { // mid tier: studs as flat bars every ~0.4 m (the post-and-infill grid still reads)
+      const hi = FH - 0.12, gap: [number, number] | null = op && kind !== 'blind' ? [op.a1 - 0.02, op.a2 + 0.02] : null;
+      for (const [x0, x1] of clearOf) if (x1 - x0 >= 0.03) for (let x = 0.2; x < LM - 0.05; x += 0.4) if (x > x0 && x < x1 && !(gap && x > gap[0] && x < gap[1])) K.quad(Pt(x - 0.008, 0.005, EZ + 0.01), Pt(x + 0.008, 0.005, EZ + 0.01), Pt(x + 0.008, 0.005, hi), Pt(x - 0.008, 0.005, hi), tb, N3, [0.95, 0.95, 0.9, 0.9]);
+    }
     if (!K.mid) {
       const hi = FH - 0.12, gap: [number, number] | null = op && kind !== 'blind' ? [op.a1 - 0.02, op.a2 + 0.02] : null;
       for (const [x0, x1] of clearOf) {
