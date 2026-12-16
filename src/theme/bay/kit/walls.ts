@@ -273,10 +273,10 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
     const nseg = lod ? 8 : K.mid ? 12 : 16, ang = (i: number) => (i / nseg) * Math.PI * 2;
     const ring = (rad: number, o: number): V3[] => Array.from({ length: nseg }, (_, i) => Pt(sc + rad * Math.cos(ang(i)), o0 + o, zc + rad * Math.sin(ang(i))));
     const radial = (nr: number, no: number): NV[] => Array.from({ length: nseg }, (_, i): NV => norm([N3[0] * no + U3[0] * Math.cos(ang(i)) * nr, N3[1] * no + U3[1] * Math.cos(ang(i)) * nr, Math.sin(ang(i)) * nr]));
-    const gl = ring(pr, -0.004);
-    K.fan(gl, Pt(sc, o0 + 0.012, zc), SLOT.GLASS, N3, gl.map(() => 0.9), 1.1);
-    const prof: [number, number][] = [[1.0, 0.0], [1.12, 0.022], [1.3, 0.026], [1.5, 0.004]]; // (radius factor, offset)
-    if (lod) { const a = ring(pr, 0), b = ring(pr * 1.7, 0.01); for (let i = 0; i < nseg; i++) { const j = (i + 1) % nseg; K.quad(a[i]!, a[j]!, b[j]!, b[i]!, SLOT.RIB, N3, [1.1, 1.1, 1.0, 1.0]); } return; }
+    const gl = ring(pr, 0.008);
+    K.fan(gl, Pt(sc, o0 + 0.022, zc), SLOT.GLASS, N3, gl.map(() => 1), 1.25);
+    const prof: [number, number][] = [[1.0, 0.008], [1.12, 0.03], [1.3, 0.034], [1.5, 0.01]]; // (radius factor, offset)
+    if (lod) { const a = ring(pr, 0.008), b = ring(pr * 1.5, 0.014); for (let i = 0; i < nseg; i++) { const j = (i + 1) % nseg; K.quad(a[i]!, a[j]!, b[j]!, b[i]!, SLOT.RIB, N3, [1.1, 1.1, 1.0, 1.0]); } return; }
     for (let q = 0; q + 1 < prof.length; q++) {
       const [r0, o0q] = prof[q]!, [r1, o1q] = prof[q + 1]!, a = ring(pr * r0, o0q), b = ring(pr * r1, o1q);
       const dn = (nq: number): NV[] => radial(-(o1q - o0q) * nq, (r1 - r0) * pr * nq); // (the band's own normal; the slope tilts it across the ring)
@@ -518,7 +518,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
       if (!op) stud(LM * 0.5, fz0, fz1);
     }
   }
-  if (band0) {
+  if (band0 && !HULL) {
     // Tower band (every second floor): a thick rounded stone course in place of the timber head beam.
     if (lod) K.quad(Pt(0, 0.004, FH - HEAD_H * 1.4), Pt(LM, 0.004, FH - HEAD_H * 1.4), Pt(LM, 0.004, FH), Pt(0, 0.004, FH), SLOT.STONEB + owner, N3, [1.1, 1.1, 1.1, 1.1]);
     else stoneWall(K, { at: (s, z, o) => Pt(s, 0.006 + o, z), n: N3, u: U3, s0: -ext, s1: LM, z0: FH - HEAD_H * 1.5, z1: FH - 0.004, seed: seed * 313 + arm * 29 + 7, row: HEAD_H * 1.5, len: 1.2, slot: SLOT.STONEB + owner });
@@ -526,8 +526,11 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
     const hz = FH - HEAD_H / 2 - 0.02; // the head beam stays under the roof slab at the eave
     if (HULL) { // raised weld bands in the plate colour (lit on top, shaded under): one under the cap, one at mid height and, on the ground floor, one above the flare; a row of rivets along the mid band
       swp(ln(-ext, 0, FH - 0.03, LM, FH - 0.03, 6), 0.017, slot, 1.12);
-      if (!K.mid) { const pw = kind === 'window' ? 0.2 : 0; if (pw > 0) { swp(ln(-ext, 0, FH * 0.5, ac - pw, FH * 0.5, 3), 0.013, slot, 1.1); swp(ln(ac + pw, 0, FH * 0.5, LM, FH * 0.5, 3), 0.013, slot, 1.1); } else swp(ln(-ext, 0, FH * 0.5, LM, FH * 0.5, 6), 0.013, slot, 1.1);
-        if (ground) swp(ln(0, 0, 0.27, LM, 0.27, 6), 0.012, slot, 1.1);
+      const gap = kind === 'window' ? 0.2 : kind === 'door' ? 0.25 : 0; // (no band across a porthole or the airlock)
+      const band = (z: number, rad: number, s0 = 0) => { if (gap > 0) { if (ac - gap > s0 + 0.05) swp(ln(s0, 0, z, ac - gap, z, 3), rad, slot, 1.1); swp(ln(ac + gap, 0, z, LM, z, 3), rad, slot, 1.1); } else swp(ln(s0, 0, z, LM, z, 6), rad, slot, 1.1); };
+      if (band0) swp(ln(-ext, 0, FH - 0.1, LM, FH - 0.1, 6), 0.02, slot, 1.12); // (a tower storey: a second, heavier plate band under the cap)
+      if (!K.mid) { band(FH * 0.5, 0.013, -ext);
+        if (ground) band(0.27, 0.012);
         for (let i = 0; i * 0.13 < LM - 0.04; i++) { const pb = Pt(0.04 + i * 0.13, 0.012, FH * 0.5 + 0.022); K.prism(pb[0], pb[1], 0.005, pb[2] - 0.003, pb[2] + 0.003, SLOT.RIB, 0.002, 0.9); } }
     } else if (HAB) swp(ln(-ext, 0, FH - 0.03, LM, FH - 0.03, 6), 0.016, SLOT.RIB, 1.05); // habitat: a thin aluminium ring where the dome meets the wall
     if (MUD || HAB) { // mudbrick: no timber band; round palm-trunk beam ends stick out under the roof line

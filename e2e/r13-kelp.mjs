@@ -74,6 +74,10 @@ if (b) {
   await view([b.x + 5.5, 3.6, -b.y + 6.0], [b.x, 0.8, -b.y]); await wait(1200); await shot('habitat');
   await aim([b.x + 4.0, 3.4, -b.y + 4.6], [b.x, 0.8, -b.y]); await wait(1200); await shot('habitat-close');
 }
+// an airlock door seen from the sidewalk (the first door node; the camera stands on the sidewalk node linked to it)
+const dr = await page.evaluate(() => { const g = window.porchlight.data.walks; for (const [, d] of g.doors) { const n = g.adj[d]?.[0]; const nn = typeof n === 'number' ? n : n?.to ?? n?.[0]; if (nn !== undefined) return { x: g.x[d], y: g.y[d], sx: g.x[nn], sy: g.y[nn] }; } return null; });
+console.log('door', JSON.stringify(dr));
+if (dr) { const l = Math.hypot(dr.sx - dr.x, dr.sy - dr.y) || 1, ex = (dr.sx - dr.x) / l, ey = (dr.sy - dr.y) / l; await aim([dr.x + ex * 0.8, 0.45, -(dr.y + ey * 0.8)], [dr.x, 0.3, -dr.y]); await wait(1200); await shot('door-close'); await aim([dr.x + ex * 1.6 + ey * 0.7, 0.6, -(dr.y + ey * 1.6 - ex * 0.7)], [dr.x, 0.3, -dr.y]); await wait(1200); await shot('door-wide'); }
 // looking up at the surface
 await page.evaluate(() => { const c = window.porchlight.view.controls; c.maxPolarAngle = Math.PI; c.minPolarAngle = 0; c.enableDamping = false; c.minDistance = 0; });
 await view([0, 0.9, 9], [0, 11, 0]); await page.evaluate(() => { const f = window.porchlight.view.follow; f.on = true; f.surface = () => 11; }); await wait(1200); // (the follow ease would pull the target back to the ground)
