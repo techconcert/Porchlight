@@ -23,3 +23,10 @@ Method: e2e/r12-sweep.mjs plus the P4 modes of r12-cloud.mjs and r12-mars.mjs. N
 - NEVER lists: no glass towers, planes or plastic in Cloudrest; no blue day sky, water, grass, trees or unsuited people in Red Dust (greenhouse pods are the only plants).
 - No Bay boats, lighthouse, ferry, street lamps, kerbs or crossings seen in either world.
 - Dusk and night read warm and cozy in both worlds (porch pools, lit windows); no magenta or black faces.
+
+## p1fix6 verification (#191 #192 #193)
+
+- tsc clean; Bay parity 30/30 byte-identical vs r12m4; vitest src/theme src/render 201/201; r12-cloud (P4, and P2 mast) and r12-mars (P4 and full) ALL OK.
+- #191 Red Dust habitat berm (review/reddust-street2.png, mars/p4-habitat*.png): continuous ring, no wedge gaps; small ragged slab ends remain at some outer corners (minor).
+- #193 Cloudrest (review/cloudrest-overview.png, street1, cloud/p2-mast-closeup.png): roofs brown/slate/grey, no olive; winch house roof smooth; beams slimmer.
+- Not visually confirmed: #192 trade stand close-up and #193 airship close-up (airship flies well above the traffic z, framing missed).
