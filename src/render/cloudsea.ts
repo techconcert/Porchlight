@@ -41,7 +41,8 @@ function rockGeometry(grid: Grid, discRadius: number): BufferGeometry {
     // how far the cliff has dropped at this distance beyond the lip: a rounded top, a steep rough face, then it keeps falling out of sight beneath the clouds
     const rough = vnoise(a * 15 + s * 1.3, s * 2.1) * 0.5 + vnoise(a * 41, s * 5) * 0.25;
     const u = s <= 0 ? 0 : s / (W * (0.7 + 0.8 * vnoise(a * 5, 3)));
-    const D = 13 + 6 * vnoise(a * 4.3, 9) + 3 * rough;
+    const far = u <= 1 ? 0 : sst(1, 3, u); // beyond the cliff foot the rock is only a smooth mist floor under the clouds (its angular noise showed as radial fur, R13 #196)
+    const D = 13 + 6 * vnoise(a * 4.3, 9) * (1 - 0.8 * far) + 3 * rough * (1 - far);
     let y: number;
     if (s <= 0) y = -0.02;
     else if (u < 1) y = -0.02 - D * (sst(0, 1, u) * 0.9 + 0.1 * Math.min(1, u * 2)) * (1 + 0.08 * rough);
@@ -58,7 +59,7 @@ function rockGeometry(grid: Grid, discRadius: number): BufferGeometry {
       c = lerpC(MOSS, c, sst(0.0, 0.7, -y - 0.1 * rough)); // moss over the lip and in streaks down the face
       c = lerpC(c, MOSS_D, 0.35 * (1 - sst(0.4, 3, -y)) * vnoise(a * 30, 2));
     }
-    c = lerpC(c, MIST, sst(CLOUD_Y + 2, CLOUD_Y - 10, y));
+    c = lerpC(c, MIST, Math.max(sst(CLOUD_Y + 2, CLOUD_Y - 10, y), far));
     colr.set(c, (i * NS + j) * 3);
   }
   for (let i = 0; i + 1 < rings; i++) for (let j = 0; j < NS; j++) {
@@ -132,14 +133,17 @@ uniform vec3 uTint; uniform float uTime, uHole;
 varying vec2 vXZ;
 float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
-float fbm(vec2 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 5; i++) { s += a * vn(p); p = p * 2.03 + vec2(17.0, 9.0); a *= 0.5; } return s; }
+// octaves fade out as their wavelength nears a pixel (w: the pixel footprint in noise units), so the far cloud sea does not alias into radial streaks (R13 #196)
+float fW;
+float fbm(vec2 p) { float a = 0.5, s = 0.0, f = 1.0, t = 0.0; for (int i = 0; i < 5; i++) { float k = 1.0 - smoothstep(0.15, 0.5, fW * f); s += a * k * vn(p); t += a * k; p = p * 2.03 + vec2(17.0, 9.0); f *= 2.03; a *= 0.5; } return t > 0.0 ? s / t * 0.484 : 0.484; }
 void main() {
   vec2 p = vXZ * 0.045 + vec2(uTime * 0.012, uTime * 0.006);
+  fW = length(fwidth(p));
   float n = fbm(p), n2 = fbm(p * 2.2 + vec2(uTime * 0.02, 0.0));
   float lit = clamp(0.62 + (n - fbm(p + vec2(0.06, 0.04))) * 7.0 + (n2 - 0.5) * 0.35, 0.0, 1.2);
   vec3 col = mix(uTint * vec3(0.66, 0.72, 0.86), uTint * vec3(1.12, 1.08, 1.04), lit);
   float r = length(vXZ);
-  float a = smoothstep(0.28, 0.62, n + 0.18 * n2) * 0.55 + 0.45; // thinner patches here and there
+  float a = smoothstep(0.28, 0.62, n + 0.18 * n2) * 0.3 + 0.7; // thinner patches here and there
   a = mix(a, 0.78, smoothstep(0.0, 1.0, uHole)) ;
   gl_FragColor = vec4(col, a);
   #include <fog_fragment>
@@ -235,7 +239,7 @@ export function createCloudSea(scene: Scene, grid: Grid, discRadius: number, bed
 
   // the cloud layer
   const cloudMat = new ShaderMaterial({
-    vertexShader: CLOUD_VS, fragmentShader: CLOUD_FS, fog: true, transparent: true, depthWrite: false,
+    vertexShader: CLOUD_VS, fragmentShader: CLOUD_FS, fog: true, transparent: true, depthWrite: false, side: DoubleSide, // (the disc's triangles face down: seen from above it was culled and the streaky rock showed through as the sea, R13 #196)
     uniforms: UniformsUtils.merge([UniformsLib.fog, { uTint: { value: new Color(0xffffff) }, uTime: { value: 0 }, uHole: { value: 0 } }]),
   });
   const disc = new BufferGeometry();
