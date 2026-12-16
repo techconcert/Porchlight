@@ -9,6 +9,7 @@ function frame(b: Builder, g: Builder, x: number, z: number, yaw: number, fn: ()
   b.xf = (p) => xf(m(p)); g.xf = (p) => gxf(m(p));
   try { fn(); } finally { b.xf = xf; g.xf = gxf; }
 }
-const deer: VehicleKind = { id: 'deer', share: 80, speed: 0.55, travelHeight: 0, parks: false, hip: HIP[6]! * 1.9, build(b, g, x, z, yaw, lod) { frame(b, g, x, z, yaw, () => animalAlongX(b, 6, lod, 1.9)); } };
+const deer: VehicleKind = { id: 'deer', share: 60, speed: 0.55, travelHeight: 0, parks: false, hip: HIP[6]! * 1.9, build(b, g, x, z, yaw, lod) { frame(b, g, x, z, yaw, () => animalAlongX(b, 6, lod, 1.9)); } };
 const fox: VehicleKind = { id: 'fox', share: 20, speed: 0.9, travelHeight: 0, parks: false, hip: HIP[0]! * 2.6, build(b, g, x, z, yaw, lod) { frame(b, g, x, z, yaw, () => animalAlongX(b, 0, lod, 2.6)); } };
-export const mobility: MobilityKit = { vehicles: [deer, fox] };
+const stag: VehicleKind = { id: 'stag', share: 20, speed: 0.5, travelHeight: 0, parks: false, hip: HIP[6]! * 1.9, build(b, g, x, z, yaw, lod) { frame(b, g, x, z, yaw, () => animalAlongX(b, 6, lod, 1.9, true)); } };
+export const mobility: MobilityKit = { vehicles: [deer, fox, stag] };
