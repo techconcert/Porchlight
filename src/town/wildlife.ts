@@ -196,8 +196,16 @@ export class Wildlife {
     }
     return best;
   }
+  private flockTo: Spot | null = null;
+  /** The free perch nearest to `at` (not its own). */
+  private near(at: Spot, b: Bird): Spot | null {
+    let best: Spot | null = null, bd = Infinity;
+    for (const q of this.h.perches) { if (q.key === b.spot?.key || !this.free(q.key)) continue; const d = Math.hypot(q.x - at.x, q.y - at.y); if (d < bd) { bd = d; best = q; } }
+    return best;
+  }
   private takeoff(b: Bird): void {
-    const to = this.choose(b, b.fast);
+    const wild = theme().props.wild, to = wild && b.flock && this.flockTo ? this.near(this.flockTo, b) ?? this.choose(b, b.fast) : this.choose(b, b.fast); // (Wildwood: a follower lands beside its leader: the flock moves as one group)
+    if (wild && !b.flock && to) this.flockTo = to;
     if (!to) { b.timer = 4 + this.rng() * 6; b.fast = false; return; }
     const d = Math.hypot(to.x - b.x, to.y - b.y);
     b.from = { key: '', x: b.x, y: b.y, z: b.z }; b.to = to; b.flying = true; b.t = 0;

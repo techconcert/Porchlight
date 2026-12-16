@@ -1,6 +1,6 @@
 // Release 13 Wildwood phase 1 check (#169 #170, first pass of #172): boots ?world=wildwood&worlds=all, generates a wood, runs a game day at speed, checks animals of several species walk, deer herds move on the trails,
 // the species acts appear and there are no console errors; screenshots the island, a trail with animals, each species close-up, dusk, night (fireflies) and autumn.
-// Run: CHROME_PATH=/opt/pw-browsers/chromium node e2e/r13-wild.mjs  -> /mnt/project-files/r13/wild/p3-*.png (software GL, several minutes). QUICK=1 skips the game day.
+// Run: CHROME_PATH=/opt/pw-browsers/chromium node e2e/r13-wild.mjs  -> /mnt/project-files/r13/wild/p4-*.png (software GL, several minutes). QUICK=1 skips the game day.
 import { mkdirSync, statSync } from 'node:fs';
 import { launch } from './fixtures.mjs';
 const OUT = '/mnt/project-files/r13/wild/';
@@ -9,7 +9,9 @@ const f = await launch({ port: 5181, dsf: 1, frozen: true, query: '?world=wildwo
 const { page, errors, wait, view, at } = f;
 const fails = [];
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) fails.push(msg); };
-const shot = async (name) => { const path = `${OUT}p3-${name}.png`; await page.screenshot({ path }); console.log('shot', path, statSync(path).size, 'bytes'); };
+const shot = async (name) => { const path = `${OUT}p4-${name}.png`; await page.screenshot({ path }); console.log('shot', path, statSync(path).size, 'bytes'); };
+// Close-up camera: the engine eases the orbit target to the surface height under it (render/scene.ts followSurface), so `view()` (follow off) drifts the target down to y = 0 on a hill and misses the subject. Here the surface is pinned to the target's height.
+const aim = (cam, tgt) => page.evaluate(([c, t]) => { const { view } = window.porchlight; view.follow.on = true; view.follow.surface = () => t[1]; view.setHover(-1, 0); view.controls.minDistance = 0.2; view.camera.position.set(...c); view.controls.target.set(...t); view.controls.update(); }, [cam, tgt]);
 const NAMES = ['fox', 'rabbit', 'badger', 'hedgehog', 'squirrel', 'beaver', 'deer'];
 
 check(await page.evaluate(async () => (await import('/src/theme/index.ts')).theme().id) === 'wildwood', 'theme is wildwood');
@@ -17,10 +19,10 @@ await page.evaluate(() => { window.porchlight.view.controls.maxDistance = 1000; 
 await wait(1500);
 const built = await page.evaluate(() => { const { grid, occ } = window.porchlight; let h = 0; for (let v = 0; v < grid.vertexCount; v++) if (occ.floors(v) > 0) h++; return h; });
 check(built > 10, `generated wood has dens (${built})`);
-await page.evaluate(() => { const { peds, clock } = window.porchlight; peds.reset(7); clock.hour = 5; clock.speed = 60; });
+await page.evaluate((h) => { const { peds, clock } = window.porchlight; peds.reset(7); clock.hour = h; clock.speed = 60; }, process.env.QUICK ? 8 : 5);
 const kinds = new Set(), acts = new Set(), species = new Set(), prev = new Map(), shotOf = new Set(); let hours = 0, last = 5, moved = 0;
 const t0 = Date.now();
-while (!process.env.HOMES && hours < 24.2 && Date.now() - t0 < (process.env.QUICK ? 150000 : 420000) && !(process.env.QUICK && shotOf.size >= NAMES.length)) {
+while (!process.env.HOMES && (process.env.QUICK || hours < 24.2) && Date.now() - t0 < (process.env.QUICK ? 330000 : 420000) && !(process.env.QUICK && shotOf.size >= NAMES.length)) {
   await wait(500);
   const s = await page.evaluate(() => {
     const { clock, traffic, peds } = window.porchlight;
@@ -34,6 +36,12 @@ while (!process.env.HOMES && hours < 24.2 && Date.now() - t0 < (process.env.QUIC
   hours += (s.hour - last + 24) % 24; last = s.hour;
   for (const c of s.cars) { kinds.add(c.kind); const p = prev.get(c.id); if (p && Math.hypot(p.x - c.x, p.y - c.y) > 0.01) moved++; prev.set(c.id, c); }
   for (const a of s.actors) acts.add(a.act);
+  if (!shotOf.has('6') && s.hour >= 8 && s.hour < 16) { // deer are herd vehicles: aim at the live one
+    await page.evaluate(() => { window.porchlight.clock.speed = 0; }); await wait(300);
+    const d = await page.evaluate(() => { const c = [...window.porchlight.traffic.cars.values()].find((q) => q.kind === 0 && q.state === 'drive' && q.sc > 0.9); return c && { x: c.x, y: c.y, z: c.z, dx: c.dx, dy: c.dy }; });
+    if (d) { shotOf.add('6'); const l = Math.hypot(d.dx, d.dy) || 1, nx = d.dy / l, nz = d.dx / l, ty = 0.02 + d.z + 0.25; await aim([d.x + nx * 1.1, ty + 0.2, -d.y + nz * 1.3], [d.x, ty, -d.y]); await wait(900); await shot('animal-deer-day'); }
+    await page.evaluate(() => { window.porchlight.clock.speed = 60; });
+  }
   for (const w of s.walk) {
     species.add(w.sp);
     const phase = s.hour >= 8 && s.hour < 16 ? 'day' : process.env.QUICK ? '' : s.hour >= 21 || s.hour < 4.5 ? 'night' : '', tag = process.env.QUICK ? String(w.sp) : w.sp + phase;
@@ -44,7 +52,7 @@ while (!process.env.HOMES && hours < 24.2 && Date.now() - t0 < (process.env.QUIC
       const w2 = await page.evaluate((sp) => { const a = [...window.porchlight.peds.walkers.values()].find((q) => q.look[1] === sp && q.state === 'walk'); return a && { x: a.x, y: a.y, z: a.z, dx: a.dx, dy: a.dy }; }, w.sp);
       if (w2) Object.assign(w, w2);
       const l = Math.hypot(w.dx, w.dy) || 1, nx = w.dy / l, nz = w.dx / l;
-      await view([w.x + nx * 0.7, 0.55 + w.z, -w.y + nz * 0.7], [w.x, 0.08 + w.z, -w.y]); await wait(700); await shot(`animal-${NAMES[w.sp]}-${phase}`);
+      await aim([w.x + nx * 0.55, 0.07 + w.z + 0.3, -w.y + nz * 0.55], [w.x, 0.07 + w.z + 0.08, -w.y]); await wait(900); await shot(`animal-${NAMES[w.sp]}-${phase}`);
       await page.evaluate(() => { window.porchlight.clock.speed = 60; });
     }
   }
@@ -84,9 +92,15 @@ for (const [hour, tag] of [[12, 'day'], [23, 'night']]) {
       }
       return best;
     }, [c]);
-    await view([cam.px, c.z + 1.7, -cam.py], [c.x, c.z + 0.1, -c.y]); await wait(900); await shot(`home-${HN[k]}-${tag}`);
+    const R = HN[k] === 'sett' ? 0.45 : 1; // (a sett: the mouths are on the flanks of the mound, so a close low view from several sides)
+    if (HN[k] === 'sett') { for (const [i, a] of [0, 1.57, 3.14, 4.71].entries()) { await aim([c.x + Math.cos(a) * 1.5, c.z + 0.45, -c.y + Math.sin(a) * 1.5], [c.x, c.z + 0.12, -c.y]); await wait(700); await shot(`home-sett-${tag}-${i}`); } continue; }
+    await aim([c.x + (cam.px - c.x) * R, c.z + 1.7, -(c.y + (cam.py - c.y) * R)], [c.x, c.z + 0.1, -c.y]); await wait(900); await shot(`home-${HN[k]}-${tag}`);
   }
 }
+// a fallen-log bridge where a trail crosses a stream (two views)
+const br = await page.evaluate(() => { const { grid, occ } = window.porchlight; const out = []; for (let v = 0; v < grid.vertexCount; v++) if (occ.isBridge(v)) out.push({ x: grid.positions[v * 2], y: grid.positions[v * 2 + 1], z: occ.groundY(v) }); return out; });
+console.log('bridges', br.length);
+if (br.length) { await at(12); const b = br[0]; for (const [i, a] of [[0, 0.8], [1, 3.9]]) { await aim([b.x + Math.cos(a) * 2.2, b.z + 1.0, -b.y + Math.sin(a) * 2.2], [b.x, b.z, -b.y]); await wait(900); await shot(`bridge-${i}`); } }
 const day = [[0, 70, 62], [0, 0, 0]], street = [[6, 4, 8], [0, 0, 0]];
 await at(12); await view(...day); await wait(1500); await shot('overview');
 await view(...street); await wait(1200); await shot('trail');

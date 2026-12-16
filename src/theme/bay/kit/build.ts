@@ -191,7 +191,7 @@ export function groundTemplate(states: States, lines = 0, apron = 0, pier?: Pier
   if (look?.pipeline) pipelineLayer(T, s); else if (look?.vent) ventLayer(T, s); else waterLayer(T, s, fall, !!look?.narrow, !!look?.earth);
   for (let k = 0; k < 4; k++) {
     if (!isRoad(s[k]!)) continue;
-    const bridge = s[k] === 4, cause = s[k] === 8, deckPlank = bridge && !!look?.rope, ROADSLOT = deckPlank ? SLOT.PLANK : SLOT.ROAD; // (a rope bridge is laid with planks end to end)
+    const bridge = s[k] === 4, cause = s[k] === 8, logBridge = !!look?.earth && !look?.rope, deckPlank = bridge && (!!look?.rope || logBridge), ROADSLOT = deckPlank ? SLOT.PLANK : SLOT.ROAD; // (a rope bridge is laid with planks end to end)
     const A = P[k]!, Ma = mid(k), Mb = mid((k + 3) % 4);
     const xy = (u: number, t: number) => [A[0] + u * (Ma[0] - A[0]) + t * (Mb[0] - A[0]), A[1] + u * (Ma[1] - A[1]) + t * (Mb[1] - A[1])] as const;
     // Heights above ground are lifted by the road's bilinear rise (bridge ramps); z = 0 stays on the ground (curb feet).
@@ -279,7 +279,7 @@ export function groundTemplate(states: States, lines = 0, apron = 0, pier?: Pier
     if (bridge) {
       // Deck underside: flat slab bottom under the whole quadrant.
       const zb = ROAD_Z - SLAB_T, lo = (u: number, t: number): V3 => { const [x, y] = xy(u, t); return [x, y, zb + lift(u, t)]; };
-      T.face([lo(0, 0), lo(1, 0), lo(1, 1), lo(0, 1)], look?.rope ? SLOT.TIMBER : SLOT.STONE, [0, 0, -1], [0.6, 0.6, 0.6, 0.6]);
+      T.face([lo(0, 0), lo(1, 0), lo(1, 1), lo(0, 1)], look?.rope || logBridge ? SLOT.TIMBER : SLOT.STONE, [0, 0, -1], [0.6, 0.6, 0.6, 0.6]);
     }
     if (a && b) {
       // Outer side of a bend (or a dead end): the curb and sidewalk follow a quarter circle round the road vertex,
@@ -303,8 +303,13 @@ export function groundTemplate(states: States, lines = 0, apron = 0, pier?: Pier
         if (!(bank(nA, edgeA) || bank(nB, edgeB)) && (drops(nA) || drops(nB))) T.face([arc(i, 1, 0), arc(i + 1, 1, 0), arc(i + 1, 1, z1), arc(i, 1, z0)], SLOT.CURB, radial(i));
       }
       if (bank(nA, edgeA) || bank(nB, edgeB)) embank((f, o, zz) => raw((1 + o) * Math.cos((Math.PI / 2) * f), (1 + o) * Math.sin((Math.PI / 2) * f), zz), ARC_N, (f) => zA + (zB - zA) * f, (f) => unit2([dS[0] * Math.cos((Math.PI / 2) * f) + dT[0] * Math.sin((Math.PI / 2) * f), dS[1] * Math.cos((Math.PI / 2) * f) + dT[1] * Math.sin((Math.PI / 2) * f)]), (f) => seamK(f, 0.3), Math.PI / 2, !cause, !cause);
-      if (bridge && !look?.rope) parapetSweep(T, ARC_N, (i, u, h) => arc(i, rp + u * pw, zt(i) + h * PARAPET_H), (i) => radial(Math.min(i, ARC_N - 1)), pw * QUAD);
-      if (bridge && !look?.rope) {
+      if (bridge && logBridge) { // Wildwood fallen-log bridge: no parapet or arch, a log along the outer edge of the bend and the deck's side in timber
+        const zb = ROAD_Z - SLAB_T, RK = new Kit(T);
+        for (let i = 0; i < ARC_N; i++) T.face([arc(i, 1, zt(i)), arc(i + 1, 1, zt(i + 1)), arc(i + 1, 1, zb), arc(i, 1, zb)], SLOT.TIMBER, radial(i), [1, 1, 0.7, 0.7]);
+        for (let i = 0; i < ARC_N; i += 2) { const a0 = arc(i, 0.93, zt(i) + 0.03), a1 = arc(Math.min(ARC_N, i + 2), 0.93, zt(Math.min(ARC_N, i + 2)) + 0.03); RK.beam(a0, a1, [0, 0, 1], 0.05, 0.05, SLOT.TIMBER, 0.9 + 0.1 * (i % 4), 0.02); }
+      }
+      if (bridge && !look?.rope && !logBridge) parapetSweep(T, ARC_N, (i, u, h) => arc(i, rp + u * pw, zt(i) + h * PARAPET_H), (i) => radial(Math.min(i, ARC_N - 1)), pw * QUAD);
+      if (bridge && !look?.rope && !logBridge) {
         // Arch under a bend or a dead end: one arch over the whole quarter circle (springing at the water at both ends, where the straight arches of the
         // neighbouring cells end too), a voussoir ring on the outer face and a conical soffit up to the vertex.
         const zs = WATER_Y - 0.03, jp = (PIER / (Math.PI / 2)) * CORNER_N; // the pier at each end, in segments
@@ -366,6 +371,11 @@ export function groundTemplate(states: States, lines = 0, apron = 0, pier?: Pier
         RK.prism(p0[0], p0[1], 0.026, st.z - 0.02, st.z + 0.27, SLOT.TIMBER, 0.006, 0.9);
         for (let i = 0; i < N; i++) for (const h of [0.24, 0.1]) RK.beam(rz(i / N, h), rz((i + 1) / N, h), [0, 0, 1], 0.016, 0.016, SLOT.PLANK, 0.95, 0.004);
         for (let i = 1; i < N; i++) { const a = rz(i / N, 0.24), b = rz(i / N, 0.1); RK.beam(a, b, dd, 0.008, 0.008, SLOT.PLANK, 0.9, 0.002); }
+      } else if (bridge && logBridge) {
+        // Wildwood fallen-log bridge: the deck is laid logs (planks end to end); a thick round log lies along each outer edge and the deck's side is timber. No parapet, no stone arch.
+        const LK = new Kit(T), zb = ROAD_Z - SLAB_T;
+        T.face([at(0, 1, st.z), at(1, 1, st.z), at(1, 1, zb), at(0, 1, zb)], SLOT.TIMBER, dd, [1, 1, 0.7, 0.7]);
+        LK.beam(at(0, 0.92, st.z + 0.035), at(1, 0.92, st.z + 0.035), [0, 0, 1], 0.055, 0.055, SLOT.TIMBER, 0.95, 0.025);
       } else if (bridge) {
         // Low parapet along the outer edge, and below it the fascia: a stone wall with an arch (crown at c = 0 over the vertex, springing at the water at c = 1).
         const pw = w * (PARAPET_W / SIDEWALK_M);

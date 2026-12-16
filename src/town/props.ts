@@ -191,7 +191,7 @@ export function placeProps(grid: Grid, occ: Occupancy, nbrs: number[][], buildin
   if (theme().props.wild) {
     const have = new Set(out.trees.map((t) => t.v)), gard = new Set(out.gardens.map((g) => g.v));
     for (let v = 0; v < grid.vertexCount; v++) {
-      if (have.has(v) || gard.has(v) || !free(v) || plaza.has(v) || !treeClear(grid, occ, nbrs, v) || unit(v, 61) >= 0.6) continue;
+      if (have.has(v) || gard.has(v) || !free(v) || plaza.has(v) || !nbrs[v]!.every((n) => occ.floors(n) > 0 || occ.ground(n) === 0) || unit(v, 61) >= 0.85) continue; // (a den is a low mound: trees may stand right beside one, never beside a trail or stream)
       for (const t of clump(grid, nbrs, v, 95, Math.floor(unit(v, 67) * 3) as 0 | 1 | 2, 3 + Math.floor(unit(v, 62) * 4), 0.5)) out.trees.push({ v, ...t });
     }
     // ...and wild undergrowth (ferns, logs, stumps, boulders, mushrooms) on free vertices that hold nothing else.
