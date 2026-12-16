@@ -1,0 +1,66 @@
+// Release 13 Wildwood phase 1 check (#169 #170, first pass of #172): boots ?world=wildwood&worlds=all, generates a wood, runs a game day at speed, checks animals of several species walk, deer herds move on the trails,
+// the species acts appear and there are no console errors; screenshots the island, a trail with animals, each species close-up, dusk, night (fireflies) and autumn.
+// Run: CHROME_PATH=/opt/pw-browsers/chromium node e2e/r13-wild.mjs  -> /mnt/project-files/r13/wild/p1-*.png (software GL, several minutes). QUICK=1 skips the game day.
+import { mkdirSync, statSync } from 'node:fs';
+import { launch } from './fixtures.mjs';
+const OUT = '/mnt/project-files/r13/wild/';
+mkdirSync(OUT, { recursive: true });
+const f = await launch({ port: 5181, dsf: 1, frozen: true, query: '?world=wildwood&worlds=all' });
+const { page, errors, wait, view, at } = f;
+const fails = [];
+const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) fails.push(msg); };
+const shot = async (name) => { const path = `${OUT}p1-${name}.png`; await page.screenshot({ path }); console.log('shot', path, statSync(path).size, 'bytes'); };
+const NAMES = ['fox', 'rabbit', 'badger', 'hedgehog', 'squirrel', 'beaver', 'deer'];
+
+check(await page.evaluate(async () => (await import('/src/theme/index.ts')).theme().id) === 'wildwood', 'theme is wildwood');
+await page.evaluate(() => { window.porchlight.view.controls.maxDistance = 1000; window.porchlight.generate(7); });
+await wait(1500);
+const built = await page.evaluate(() => { const { grid, occ } = window.porchlight; let h = 0; for (let v = 0; v < grid.vertexCount; v++) if (occ.floors(v) > 0) h++; return h; });
+check(built > 10, `generated wood has dens (${built})`);
+await page.evaluate(() => { const { peds, clock } = window.porchlight; peds.reset(7); clock.hour = 5; clock.speed = 60; });
+const kinds = new Set(), acts = new Set(), species = new Set(), prev = new Map(), shotOf = new Set(); let hours = 0, last = 5, moved = 0;
+const t0 = Date.now();
+while (!process.env.QUICK && hours < 24.2 && Date.now() - t0 < 420000) {
+  await wait(500);
+  const s = await page.evaluate(() => {
+    const { clock, traffic, peds } = window.porchlight;
+    return {
+      hour: clock.hour,
+      cars: [...traffic.cars.values()].filter((c) => c.state === 'drive' && c.sc > 0.9).map((c) => ({ id: c.id, kind: c.kind, x: c.x, y: c.y })),
+      walk: [...peds.walkers.values()].filter((w) => w.state === 'walk' && w.sc > 0.9).map((w) => ({ sp: w.look[1], x: w.x, y: w.y, z: w.z, dx: w.dx, dy: w.dy })),
+      actors: peds.actors().map((a) => ({ act: a.act })),
+    };
+  });
+  hours += (s.hour - last + 24) % 24; last = s.hour;
+  for (const c of s.cars) { kinds.add(c.kind); const p = prev.get(c.id); if (p && Math.hypot(p.x - c.x, p.y - c.y) > 0.01) moved++; prev.set(c.id, c); }
+  for (const a of s.actors) acts.add(a.act);
+  for (const w of s.walk) {
+    species.add(w.sp);
+    if (!shotOf.has(w.sp) && shotOf.size < 7) {
+      shotOf.add(w.sp);
+      await page.evaluate(() => { window.porchlight.clock.speed = 0; });
+      const l = Math.hypot(w.dx, w.dy) || 1, nx = w.dy / l, nz = w.dx / l;
+      await view([w.x + nx * 0.7, 0.35 + w.z, -w.y + nz * 0.7], [w.x, 0.1 + w.z, -w.y]); await wait(700); await shot(`animal-${NAMES[w.sp]}`);
+      await page.evaluate(() => { window.porchlight.clock.speed = 60; });
+    }
+  }
+}
+await page.evaluate(() => { window.porchlight.clock.speed = 0; });
+console.log({ hours: hours.toFixed(1), moved, kinds: [...kinds], acts: [...acts], species: [...species].map((i) => NAMES[i]) });
+if (!process.env.QUICK) {
+  check(hours >= 24, `ran a full game day (${hours.toFixed(1)} h)`);
+  check(species.size >= 3, `several species walked: ${[...species].map((i) => NAMES[i]).join(', ')}`);
+  check(moved > 0, 'deer and foxes move on the trails'); check(acts.size >= 2, `residents did acts: ${[...acts].join(', ')}`);
+}
+const day = [[0, 70, 62], [0, 0, 0]], street = [[6, 4, 8], [0, 0, 0]];
+await at(12); await view(...day); await wait(1500); await shot('overview');
+await view(...street); await wait(1200); await shot('trail');
+await at(18.9); await view(...street); await wait(1200); await shot('dusk');
+await at(23); await view(...street); await wait(1200); await shot('night');
+await view(...day); await wait(1200); await shot('night-overview');
+await page.evaluate(() => { window.porchlight.sky.picks.season = 'autumn'; });
+await at(12); await view(...day); await wait(1500); await shot('autumn');
+check(errors.length === 0, `no console errors${errors.length ? ': ' + errors.slice(0, 5).join(' | ') : ''}`);
+await f.close();
+console.log(fails.length ? `FAILED: ${fails.length}` : 'ALL OK');
+process.exit(fails.length ? 1 : 0);

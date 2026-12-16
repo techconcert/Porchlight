@@ -77,9 +77,10 @@ export const WORLDS: readonly World[] = [
     load: () => import('./cloud').then((m) => m.cloudTheme),
   },
   {
-    id: 'wildwood', name: 'Wildwood', status: 'comingSoon', art: 'art/worlds/wildwood.webp', accent: 0x6f8f4e,
+    id: 'wildwood', name: 'Wildwood', status: 'playable', art: 'art/worlds/wildwood.webp', accent: 0x6f8f4e, dev: true,
     pitch: 'A forest where animals build the town: dens, burrows and game trails instead of houses and roads.',
     highlights: ['Dens, rock outcrops and a giant hollow tree', 'Foxes, deer, bears and bird flocks as residents', 'Beaver dams, feeding spots and strong seasons'],
+    load: () => import('./wildwood').then((m) => m.wildwoodTheme),
   },
   {
     id: 'proof', name: 'Proof world', status: 'playable', art: 'art/worlds/bay.webp', accent: 0x8e7cc3, dev: true,
