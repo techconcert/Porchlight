@@ -84,7 +84,8 @@ const sound: SoundKit = {
   ],
 };
 
-const tools: ToolsKit = { ...bayTheme.tools, hidden: ['pier'] };
+const tubes = typeof location !== 'undefined' && /[?&]tubes=1/.test(location.search);
+const tools: ToolsKit = { ...bayTheme.tools, hidden: ['pier'], ...(tubes ? { tools: { ...bayTheme.tools.tools, road: { ...bayTheme.tools.tools.road, label: 'Tube', places: 'A walk-through tube at the chosen level' } } } : {}) };
 
 const ambience: AmbienceKit = {
   ...bayTheme.ambience,
@@ -97,7 +98,6 @@ const ambience: AmbienceKit = {
 };
 
 /** `?tubes=1` (developer only): the proof world lays tubes at three levels instead of roads (R13 e2e and unit tests). */
-const tubes = typeof location !== 'undefined' && /[?&]tubes=1/.test(location.search);
 export const proofTheme: Theme = {
   ...bayTheme,
   id: 'proof',

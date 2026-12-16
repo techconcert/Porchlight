@@ -279,8 +279,8 @@ function refreshHover() {
   if (toolbar.tool === 'raise' || toolbar.tool === 'lower') return view.setHover(toolbar.tool === 'raise' ? (occ.canRaise(hovered) ? hovered : -1) : (occ.canLower(hovered) ? hovered : -1), 0, 0.12, true);
   if (toolbar.tool === 'demolish' && fieldMarksAt(w.data.sites, hovered).length) return view.setHover(hovered, 0, 0.12, true);
   if (toolbar.tool === 'demolish' && w.planted.has(hovered)) return view.setHover(hovered, 0, 0.12, true);
-  if (tubeRules && toolbar.tool === 'road') return view.setHover(occ.canAddTube(hovered, levels.level - 1, tubeRules.maxLevel) ? hovered : -1, g + (levels.level - 1) * FLOOR_HEIGHT, g + (levels.level - 1) * FLOOR_HEIGHT + 0.12, true);
-  if (tubeRules && toolbar.tool === 'demolish' && occ.tubeMask(hovered)) return view.setHover(hovered, g + (31 - Math.clz32(occ.tubeMask(hovered))) * FLOOR_HEIGHT, g + (31 - Math.clz32(occ.tubeMask(hovered))) * FLOOR_HEIGHT + 0.12, true);
+  if (tubeRules && toolbar.tool === 'road') return view.setHover(occ.canAddTube(hovered, levels.level - 1, tubeRules.maxLevel) ? hovered : -1, (levels.level - 1) * FLOOR_HEIGHT, (levels.level - 1) * FLOOR_HEIGHT + 0.12, true);
+  if (tubeRules && toolbar.tool === 'demolish' && occ.tubeMask(hovered)) return view.setHover(hovered, (31 - Math.clz32(occ.tubeMask(hovered))) * FLOOR_HEIGHT, (31 - Math.clz32(occ.tubeMask(hovered))) * FLOOR_HEIGHT + 0.12, true);
   if (toolbar.tool !== 'demolish' && !occ.canAdd(hovered, toolbar.tool === 'road' || toolbar.tool === 'river' || toolbar.tool === 'pier' ? toolbar.tool : 'house')) return view.setHover(-1, 0);
   if (toolbar.tool === 'demolish' && f === 0 && (occ.ground(hovered) === 0 || occ.ground(hovered) === SEA)) return view.setHover(-1, 0);
   // The floor (with its roof) that will change: the one a build adds, the storey under the cursor for a demolish (with the roof if it is the top one); a flat tile for roads, rivers and ground.
