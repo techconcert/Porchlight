@@ -300,21 +300,21 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
     const nseg = lod ? 8 : K.mid ? 12 : 28, ang = (i: number) => (i / nseg) * Math.PI * 2;
     const ring = (rad: number, o: number): V3[] => Array.from({ length: nseg }, (_, i) => Pt(sc + rad * Math.cos(ang(i)), o0 + o, zc + rad * Math.sin(ang(i))));
     const radial = (nr: number, no: number): NV[] => Array.from({ length: nseg }, (_, i): NV => norm([N3[0] * no + U3[0] * Math.cos(ang(i)) * nr, N3[1] * no + U3[1] * Math.cos(ang(i)) * nr, Math.sin(ang(i)) * nr]));
-    const gl = ring(pr, 0.008);
-    if (lod || K.mid) K.fan(gl, Pt(sc, o0 + 0.022, zc), SLOT.GLASS, N3, gl.map(() => 1), 1.25);
+    const gl = ring(pr, 0.004);
+    if (lod || K.mid) K.fan(gl, Pt(sc, o0 + 0.012, zc), SLOT.GLASS, N3, gl.map(() => 1), 1.25);
     else { // convex glass: smooth domed normals (leaning out toward the rim), no flat star of facets
-      const ap = Pt(sc, o0 + 0.022, zc), nA: NV = norm([N3[0], N3[1], 0.0001]), rim = radial(0.55, 1);
+      const ap = Pt(sc, o0 + 0.012, zc), nA: NV = norm([N3[0], N3[1], 0.0001]), rim = radial(0.55, 1);
       for (let i = 0; i < nseg; i++) { const j = (i + 1) % nseg; K.tri(gl[i]!, gl[j]!, ap, SLOT.GLASS, N3, 1, 1, 1.25, [rim[i]!, rim[j]!, nA]); }
     }
-    const prof: [number, number][] = [[1.0, 0.008], [1.12, 0.03], [1.3, 0.034], [1.5, 0.01]]; // (radius factor, offset)
-    if (lod) { const a = ring(pr, 0.008), b = ring(pr * 1.5, 0.014); for (let i = 0; i < nseg; i++) { const j = (i + 1) % nseg; K.quad(a[i]!, a[j]!, b[j]!, b[i]!, SLOT.RIB, N3, [1.1, 1.1, 1.0, 1.0]); } return; }
+    const prof: [number, number][] = [[1.0, 0.004], [1.1, 0.015], [1.26, 0.017], [1.42, 0.003]]; // (low rim: a thick one shows as a sliver edge-on at a silhouette) // (radius factor, offset)
+    if (lod) { const a = ring(pr, 0.004), b = ring(pr * 1.42, 0.008); for (let i = 0; i < nseg; i++) { const j = (i + 1) % nseg; K.quad(a[i]!, a[j]!, b[j]!, b[i]!, SLOT.RIB, N3, [1.1, 1.1, 1.0, 1.0]); } return; }
     for (let q = 0; q + 1 < prof.length; q++) {
       const [r0, o0q] = prof[q]!, [r1, o1q] = prof[q + 1]!, a = ring(pr * r0, o0q), b = ring(pr * r1, o1q);
       const dn = (nq: number): NV[] => radial(-(o1q - o0q) * nq, (r1 - r0) * pr * nq); // (the band's own normal; the slope tilts it across the ring)
       const na = dn(1), nb = na;
       for (let i = 0; i < nseg; i++) { const j = (i + 1) % nseg; K.quad(a[i]!, a[j]!, b[j]!, b[i]!, SLOT.RIB, N3, [1.12 - 0.1 * q * 0.5, 1.12 - 0.1 * q * 0.5, 1.05 - 0.1 * q * 0.5, 1.05 - 0.1 * q * 0.5], [na[i]!, na[j]!, nb[j]!, nb[i]!]); }
     }
-    if (!K.mid) for (let i = 0; i < 8; i++) { const pb = Pt(sc + pr * 1.21 * Math.cos(ang(i) + 0.2), o0 + 0.028, zc + pr * 1.21 * Math.sin(ang(i) + 0.2)); K.prism(pb[0], pb[1], 0.008, pb[2] - 0.006, pb[2] + 0.006, SLOT.RAIL, 0.003, 1); }
+    if (!K.mid) for (let i = 0; i < 8; i++) { const pb = Pt(sc + pr * 1.18 * Math.cos(ang(i) + 0.2), o0 + 0.016, zc + pr * 1.21 * Math.sin(ang(i) + 0.2)); K.prism(pb[0], pb[1], 0.006, pb[2] - 0.005, pb[2] + 0.005, SLOT.RAIL, 0.002, 1); }
   };
   // Openings.
   if (op) {

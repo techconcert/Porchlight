@@ -24,9 +24,9 @@ void main() {
   vec3 v = normalize(vV), n = normalize(vN); if (dot(n, v) < 0.0) n = -n;
   float f = pow(1.0 - dot(n, v), 2.2), inner = 1.0 - f;
   vec3 L = normalize(vec3(-0.35, 0.8, 0.5)); float spec = pow(max(dot(reflect(-L, n), v), 0.0), 26.0);
-  vec3 c = mix(uColor * uLight * 0.85, vec3(1.0), f * 0.6 * uLight) + vec3(spec * 0.7 * uLight);
+  vec3 c = mix(uColor * uLight * 0.9, vec3(1.0), min(1.0, f * 0.95) * uLight) + vec3(spec * 0.7 * uLight);
   c = mix(c, vec3(1.0, 0.72, 0.36), uNight * 0.8 * inner);
-  float a = 0.13 + 0.5 * f + spec * 0.5 + uNight * 0.3 * inner;
+  float a = 0.15 + 0.68 * f + spec * 0.5 + uNight * 0.3 * inner;
   float rib = 1.0 - smoothstep(0.005, 0.009, min(vRib.x, vRib.y));
   c = mix(c, uSteel * (0.5 + 0.5 * uLight), rib); a = mix(a, 0.96, rib);
   gl_FragColor = vec4(c, a);
@@ -100,28 +100,29 @@ export function createDomeView(scene: Scene) {
         quads.push({ Q: (s, t) => [(1 - s) * (1 - t) * vx + s * (1 - t) * ax + s * t * cx + (1 - s) * t * bx, (1 - s) * (1 - t) * vy + s * (1 - t) * ay + s * t * cy + (1 - s) * t * by], base });
       }
       if (!quads.length) continue;
-      const vx = P[v * 2]!, vz = -P[v * 2 + 1]!, base = bsum / quads.length + 0.012, tall = f >= 3, r = hash(v, 1), kind = r < 0.42 ? 0 : r < 0.72 ? 1 : 2, id = v * 7 + 3;
+      const vx = P[v * 2]!, vz = -P[v * 2 + 1]!, base = bsum / quads.length + 0.012, tall = f >= 3, r = hash(v, 1), kind = r < 0.5 ? 0 : r < 0.78 ? 1 : 2, id = v * 7 + 3;
       let topY = base;
       if (kind === 0) { // a dome over the whole footprint: a round profile (sin / cos spacing) so the rim meets the collar upright
-        const H = 0.78 * dmin, N = 6, ang = (i: number) => (i / N) * (Math.PI / 2);
+        const H = 0.8 * dmin, N = 6, ang = (i: number) => (i / N) * (Math.PI / 2);
         topY = base + H;
         quads.forEach(({ Q, base: b0 }, qi) => {
-          const y0 = b0 + 0.012;
-          const pos = (s: number, t: number): Vector3 => { const [x, y] = Q(s, t); return new Vector3(x, y0 + H * Math.sqrt(Math.max(0, (1 - s * s) * (1 - t * t))), -y); };
+          const y0 = b0 + 0.012, yf = y0 + 0.07; // (the floor and furniture stand a hand above the deck: the steel deck and its collar are drawn by the kit and hid a floor at 2 cm)
+          // (square-to-disc map: the rim is a circle through the edge midpoints, round all the way, no pointed corner flares)
+          const pos = (s: number, t: number): Vector3 => { const m = Math.max(s, t), l = Math.hypot(s, t), k = l > 1e-6 ? m / l : 0, [x, y] = Q(s * k, t * k); return new Vector3(x, y0 + H * Math.sqrt(Math.max(0, 1 - m * m)), -y); };
           const nrm = (s: number, t: number): Vector3 => { const e = 0.02, a = pos(Math.min(1, s + e), t).sub(pos(Math.max(0, s - e), t)), b = pos(s, Math.min(1, t + e)).sub(pos(s, Math.max(0, t - e))), n = a.cross(b).normalize(); return n.y < 0 ? n.negate() : n; };
           const pa: number[] = [], na: number[] = [], ra: number[] = [];
           const vert = (i: number, j: number) => { const s = Math.sin(ang(i)), t = Math.sin(ang(j)), p = pos(s, t), n = nrm(s, t); pa.push(p.x, p.y, p.z); na.push(n.x, n.y, n.z); ra.push(Math.min(s, t) * dmin, Math.abs(Math.max(s, t) - 0.62) * dmin); };
           for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { for (const [a, b] of [[i, j], [i + 1, j], [i + 1, j + 1], [i, j], [i + 1, j + 1], [i, j + 1]] as const) vert(a, b); }
           const g = new BufferGeometry(); g.setAttribute('position', new Float32BufferAttribute(pa, 3)); g.setAttribute('normal', new Float32BufferAttribute(na, 3)); g.setAttribute('aRib', new Float32BufferAttribute(ra, 2)); G.push(g);
           // floor and furniture: a pale floor plate, a couch or plant per quadrant
-          const fl = [Q(0, 0), Q(0.92, 0), Q(0.92, 0.92), Q(0, 0.92)].map(([x, y]) => new Vector3(x, y0 + 0.02, -y)), fg = new BufferGeometry();
-          fg.setAttribute('position', new Float32BufferAttribute([...fl[0]!.toArray(), ...fl[2]!.toArray(), ...fl[1]!.toArray(), ...fl[0]!.toArray(), ...fl[3]!.toArray(), ...fl[2]!.toArray()], 3));
-          fg.setAttribute('normal', new Float32BufferAttribute(new Array(6).fill([0, 1, 0]).flat(), 3)); S.push(paint(fg, PALE));
-          const [fx, fy] = Q(0.42, 0.4); furnish(fx, y0 + 0.02, -fy, dmin * 0.75, id * 4 + qi, 1, false);
+          const fp: number[] = [], fn: number[] = [], FS = 6, fq = (i: number) => { const a = (i / FS) * (Math.PI / 2), [x, y] = Q(0.94 * Math.cos(a), 0.94 * Math.sin(a)); return [x, yf, -y]; }, c0 = Q(0, 0), fc = [c0[0], yf, -c0[1]];
+          for (let i = 0; i < FS; i++) { fp.push(...fc, ...fq(i), ...fq(i + 1)); fn.push(0, 1, 0, 0, 1, 0, 0, 1, 0); }
+          const fg = new BufferGeometry(); fg.setAttribute('position', new Float32BufferAttribute(fp, 3)); fg.setAttribute("normal", new Float32BufferAttribute(fn, 3)); S.push(paint(fg, PALE));
+          const [fx, fy] = Q(0.4, 0.38); furnish(fx, yf, -fy, dmin * 0.75, id * 4 + qi, 1, false);
         });
         furnish(vx, base + 0.02, vz, dmin * 0.75, id, 0, true);
       } else if (kind === 1) { // a round pod raised on four legs over the deck
-        const R = 0.4 * dmin, cy = base + 0.1 + R, fy = cy - 0.3 * R, fr = Math.sqrt(1 - 0.09) * R;
+        const R = 0.5 * dmin, cy = base + 0.1 + R, fy = cy - 0.3 * R, fr = Math.sqrt(1 - 0.09) * R;
         topY = cy + R;
         glassSphere(vx, cy, vz, R, 16, 10);
         solidPart(new CylinderGeometry(fr, fr * 0.96, 0.02, 20, 1), PALE, at(vx, fy - 0.01, vz));
@@ -129,7 +130,7 @@ export function createDomeView(scene: Scene) {
         for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + (i * Math.PI) / 2, ca = Math.cos(a), sa = Math.sin(a), lat = -0.85; strut(new Vector3(vx + ca * R * 1.0, base, vz + sa * R * 1.0), new Vector3(vx + ca * R * Math.cos(lat), cy + R * Math.sin(lat), vz + sa * R * Math.cos(lat)), 0.017, 0x6f8790); solidPart(new CylinderGeometry(0.045, 0.05, 0.02, 8, 1), 0x6f8790, at(vx + ca * R, base + 0.008, vz + sa * R)); }
         furnish(vx, fy + 0.01, vz, R * 0.95, id, 2, true);
       } else { // a big bubble with a few small ones round it on the deck
-        const Rm = 0.33 * dmin, cy = base + 0.8 * Rm;
+        const Rm = 0.42 * dmin, cy = base + 0.8 * Rm;
         topY = cy + Rm;
         glassSphere(vx, cy, vz, Rm, 14, 8);
         const ringR = (r: number) => 0.6 * r;
@@ -138,7 +139,7 @@ export function createDomeView(scene: Scene) {
         furnish(vx, base + 0.02, vz, Rm * 0.9, id, 1, true);
         const n = 2 + Math.floor(hash(v, 3) * 2), a0 = hash(v, 4) * 6.283;
         for (let i = 0; i < n; i++) {
-          const rs = (0.15 + 0.04 * hash(v, 5 + i)) * dmin, a = a0 + (i * 6.283) / n + (hash(v, 9 + i) - 0.5) * 0.4, d = Rm + rs * 0.55, sx = vx + Math.cos(a) * d, sz = vz + Math.sin(a) * d, sy = base + 0.8 * rs;
+          const rs = (0.17 + 0.04 * hash(v, 5 + i)) * dmin, a = a0 + (i * 6.283) / n + (hash(v, 9 + i) - 0.5) * 0.4, d = Rm + rs * 0.55, sx = vx + Math.cos(a) * d, sz = vz + Math.sin(a) * d, sy = base + 0.8 * rs;
           glassSphere(sx, sy, sz, rs, 10, 6);
           solidPart(new TorusGeometry(ringR(rs), 0.013, 5, 12), 0x6f8790, at(sx, base + 0.004, sz).multiply(new Matrix4().makeRotationX(Math.PI / 2)));
           solidPart(new CylinderGeometry(ringR(rs) * 0.95, ringR(rs) * 0.95, 0.02, 12, 1), PALE, at(sx, base + 0.012, sz));
