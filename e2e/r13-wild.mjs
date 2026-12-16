@@ -40,7 +40,7 @@ while (!process.env.QUICK && hours < 24.2 && Date.now() - t0 < 420000) {
       shotOf.add(w.sp);
       await page.evaluate(() => { window.porchlight.clock.speed = 0; });
       const l = Math.hypot(w.dx, w.dy) || 1, nx = w.dy / l, nz = w.dx / l;
-      await view([w.x + nx * 0.7, 0.35 + w.z, -w.y + nz * 0.7], [w.x, 0.1 + w.z, -w.y]); await wait(700); await shot(`animal-${NAMES[w.sp]}`);
+      await view([w.x + nx * 1.1, 0.7 + w.z, -w.y + nz * 1.1], [w.x, 0.12 + w.z, -w.y]); await wait(700); await shot(`animal-${NAMES[w.sp]}`);
       await page.evaluate(() => { window.porchlight.clock.speed = 60; });
     }
   }
