@@ -37,7 +37,7 @@ export const WORLDS: readonly World[] = [
   },
   {
     id: 'reddust', name: 'Red Dust Outpost', status: 'playable', art: 'art/worlds/reddust.webp', accent: 0xc9714a,
-    pitch: 'A metallic research outpost on a red planet: bunkered regolith habitats, greenhouses and rovers under a butterscotch sky with two tiny moons, tended by astronauts in suits.',
+    pitch: 'A metallic research outpost on a red planet: panelled aluminium habitat modules, greenhouses and rovers under a butterscotch sky with two tiny moons, tended by astronauts in suits.',
     highlights: ['Brushed-metal habitat modules with round windows, half-buried in regolith', 'Dust storms, blue sunsets and two tiny moons', 'Astronauts in suits and six-wheeled rovers on regolith tracks'],
     load: () => import('./reddust').then((m) => m.reddustTheme),
   },
