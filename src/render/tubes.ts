@@ -6,7 +6,7 @@ import { FLOOR_HEIGHT } from '../config';
 import { theme } from '../theme';
 
 /** Tube size (world units): glass radius, rib radius and spacing, floor width; the person is 0.325 tall, a storey 0.65. The axis rises CENTRE above the floor, so the circle dips just under the floor plate. */
-export const TUBE = { R: 0.27, centre: 0.18, rib: 0.014, ribGap: 0.34, floorW: 0.4, floorT: 0.03, column: 0.032, foot: 0.002 };
+export const TUBE = { R: 0.27, centre: 0.18, rib: 0.014, ribGap: 0.34, floorW: 0.35, floorT: 0.03, column: 0.032, foot: 0.002 };
 /** Walkers stand this far above the storey line (the sidewalk height the figures are drawn at). */
 const STAND = 0.07;
 

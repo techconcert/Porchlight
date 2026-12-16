@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { GRID_RADIUS, GRID_SEED, LATTICE_EDGE, MAX_FLOORS, RELAX_ITERATIONS } from '../config';
+import { FLOOR_HEIGHT, GRID_RADIUS, GRID_SEED, LATTICE_EDGE, MAX_FLOORS, RELAX_ITERATIONS } from '../config';
 import { buildGrid, vertexNeighbors, type Grid } from '../grid/grid';
 import { Occupancy } from '../grid/occupancy';
 import { makeTerrain } from '../grid/terrain';
@@ -125,5 +125,19 @@ describe('tube layers (R13, #140)', () => {
     console.log(`tubes bench: ${doors.length} doors, ${g.x.length} nodes, ${occ.tubeList().length} tube vertices, graph ${tBuild.toFixed(1)} ms, 200 routes ${(per * 200).toFixed(0)} ms (${per.toFixed(2)} ms each), found ${found}`);
     expect(found).toBeGreaterThan(0);
     expect(per).toBeLessThan(8);
+  });
+});
+
+import { smoothRoute } from './walkers';
+describe('tube routes', () => {
+  it('a route over the level-3 tube stands at the level-3 storey line and returns to the ground', () => {
+    const { occ, h, w } = scene(), { buildings, g } = graph(occ);
+    const a = g.doors.get(buildings.find((b) => b.vertices.includes(h))!.id)!, b = g.doors.get(buildings.find((x) => x.vertices.includes(w))!.id)!;
+    const r = smoothRoute(g, astar(g, a, b, { levelCost: g.levelCost })!);
+    const top = Math.max(...r.hs!);
+    expect(top).toBeCloseTo(2 * FLOOR_HEIGHT, 5);
+    expect(r.hs![0]).toBeCloseTo(0, 5);
+    expect(r.hs![r.hs!.length - 1]).toBeCloseTo(0, 5);
+    expect(r.hs!.length).toBe(r.pts.length / 2);
   });
 });
