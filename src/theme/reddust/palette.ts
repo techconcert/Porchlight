@@ -21,16 +21,16 @@ export const wallFamilies: readonly WallFamily[] = [
   { name: 'Dust-red panel', tones: [0xb8644a, 0xad5a42, 0xc06c52], weight: 6 },
 ];
 export const roofColours: readonly RoofColour[] = [
-  { name: 'White shell', rgb: 0xe0ecfc, weight: 50 }, { name: 'Aluminium shell', rgb: 0xa8b8cc, weight: 35 }, { name: 'Light composite', rgb: 0xd0dcec, weight: 15 },
+  { name: 'White shell', rgb: 0xc6d8f2, weight: 50 }, { name: 'Aluminium shell', rgb: 0xa8b8cc, weight: 35 }, { name: 'Light composite', rgb: 0xb8c8de, weight: 15 },
 ];
 const stones = [0x9c7a62, 0x8a6650, 0xa88670, 0x7e5c48, 0x947058];
-const coats = [0xf4f6f8, 0xc0583a, 0xdde2e8, 0xf4f6f8, 0xe07a3c, 0xf4f6f8, 0x9fb8cc];
+const coats = [0xd6e4fa, 0xc0583a, 0xbccadc, 0xd6e4fa, 0xe07a3c, 0xd6e4fa, 0x9fb8cc];
 const pants = [0xc9ced3, 0xedebe6, 0x8a8f96];
 const cars = [0xedebe6, 0xc0583a, 0xc9ced3, 0xd8a050];
 
 const colours = {
   ...bp,
-  sky: RD.sky, water: 0x6a6a62, hover: RD.lamp, roofs: [0xe0ecfc, 0xa8b8cc, 0xd0dcec],
+  sky: RD.sky, water: 0x6a6a62, hover: RD.lamp, roofs: [0xc6d8f2, 0xa8b8cc, 0xb8c8de],
   timber: 0x9aa1a9, beam: 0x2c3036, plank: 0xdde2e8, stone: 0x9c7a62, mortar: 0x6a5240, stones,
   iron: 0x3a3e44, rib: 0xb4c0ce, trim: RD.white, glass: 0x3a82c4, door: 0xd4dae1, garage: 0xc9ced3, shutter: 0x4a4e54, chimney: 0xc9ced3,
   leaf: RD.glow, awning: RD.orange, bay: 0xb8a58c, lamp: 0xa8d8ff, pool: 0xd6e4ee,

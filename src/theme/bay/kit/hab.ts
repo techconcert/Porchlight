@@ -42,7 +42,7 @@ export function habRoof(K: Kit, S: RoofSurf, _c: States, k: number, seed: number
   const M = N;
   for (let i = 0; i < M; i++) for (let j = 0; j < M; j++) {
     const s0 = i / M, s1 = (i + 1) / M, t0 = j / M, t1 = (j + 1) / M;
-    const pb = ((i + j) % 2 ? 0.93 : 1) * (j === 0 || i === 0 ? 0.97 : 1); K.quad(pt(s0, t0), pt(s1, t0), pt(s1, t1), pt(s0, t1), slot, [0, 0, 1], [sh(s0, t0) * pb, sh(s1, t0) * pb, sh(s1, t1) * pb, sh(s0, t1) * pb], [nrm(s0, t0), nrm(s1, t0), nrm(s1, t1), nrm(s0, t1)]); // (Red Dust: shell panels, a checker of slight tones)
+    const pb = ((i + j) % 2 ? 0.965 : 1) * (j === 0 || i === 0 ? 0.97 : 1); K.quad(pt(s0, t0), pt(s1, t0), pt(s1, t1), pt(s0, t1), slot, [0, 0, 1], [sh(s0, t0) * pb, sh(s1, t0) * pb, sh(s1, t1) * pb, sh(s0, t1) * pb], [nrm(s0, t0), nrm(s1, t0), nrm(s1, t1), nrm(s0, t1)]); // (Red Dust: shell panels, a checker of slight tones)
   }
   if (lod || K.mid) return;
   // Roof furniture, one at most per quadrant (a vent, a hatch with a safety-orange beacon, or a short comms mast), in the white and aluminium of the hab.
