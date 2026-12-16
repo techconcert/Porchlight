@@ -193,6 +193,8 @@ const STY = [
   { gap: 0.05, wj: 0.02, bj: 0.02, lb: 0.02, lbj: 0.004, tone: 0.9, toneJ: 0.08, yaw: 0.004 }, // thatch (Hearthmoor): no tiles, a smooth thick slab; the entry feeds the far copy and the tower cone
 ] as const;
 /** Thatch: shingle style 3. Extra eave overhang (metres) and the radius of its rolled eave lip and ridge. */
+/** Tiled roofs: radius of the bead along every free eave and rake, and how far it rides above the roof surface (above the lifted tile edges). */
+const BEAD_R = 0.05, BEAD_LIFT = 0.03;
 const THATCH_OV = 0.05, THATCH_RIM = 0.055, THATCH_CAP = 0.058;
 
 type Ring = [number, number, number, number][];
@@ -327,7 +329,7 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
     if (sty > 0 && S.eaveS !== S.eaveT) {
       const on = (u: number, off: number): V3 => { const p = alongT ? S.p3(u * sMax, off) : S.p3(off, u * tMax); return [p[0], p[1], p[2] + 0.02]; };
       const w = sty === 1 ? 0.05 : 0.08;
-      K.quad(on(0, 0), on(1, 0), on(1, w), on(0, w), sty === 1 ? SLOT.CHIMNEY : slot, up, sty === 1 ? [1, 1, 0.95, 0.95] : [1.25, 1.25, 1.1, 1.1]);
+      K.quad(on(0, 0), on(1, 0), on(1, w), on(0, w), sty === 1 && extras().eastern ? SLOT.CHIMNEY : slot, up, sty === 1 ? [1, 1, 0.95, 0.95] : [1.25, 1.25, 1.1, 1.1]);
     }
   } else {
     if (thatch) {
@@ -517,7 +519,7 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
     // Ridge half cap along the border opposite the eave (the neighbouring quad adds its own half).
     if (slopeUp ? !S.lean : S.eaveS !== S.eaveT) {
       const on = (u: number, off: number): V3 => (slopeUp ? (alongT ? S.p3(u * sMax, 1 - off) : S.p3(1 - off, u * tMax)) : alongT ? S.p3(u * sMax, off) : S.p3(off, u * tMax));
-      const capSlot = sty === 1 ? SLOT.CHIMNEY : slot; // slate: segmented terracotta cap; shake: a thick rolled ridge
+      const capSlot = sty === 1 && extras().eastern ? SLOT.CHIMNEY : slot; // (R14: caps are in the roof colour: a terracotta cap on grey slate read as a stray orange stick) a thick rolled ridge
       const sgn = slopeUp ? -1 : 1; // a wide hall ridge is at the far border: this quadrant's half falls back towards the vertex
       const acrossDir: V3 = alongT ? [sgn * Math.sign(mid((k + 3) % 4)[0] - P[k]![0]), sgn * Math.sign(mid((k + 3) % 4)[1] - P[k]![1]), 0] : [sgn * Math.sign(mid(k)[0] - P[k]![0]), sgn * Math.sign(mid(k)[1] - P[k]![1]), 0];
       // A rounded roll along the ridge (this quadrant's half, from the crest down to its own side; the neighbour adds the other half).
@@ -539,7 +541,7 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
 
   // Hip caps: a rounded roll down the hip, tapering to a soft end at the eave corner (terracotta on slate, a thick roll on shake).
   if (S.eaveS && S.eaveT && (!((o.tower ?? 0) >> k & 1) || extras().eastern)) { // not on a tower cone: its eight sides have no hips, and the diagonal runs out past the eave
-    const capSlot = sty === 1 ? SLOT.CHIMNEY : slot;
+    const capSlot = sty === 1 && extras().eastern ? SLOT.CHIMNEY : slot;
     const N = 10, line = Array.from({ length: N + 1 }, (_, i) => S.p3((i / N) * (extras().eastern ? Math.min(sMax, tMax) * 0.9 : 0.98), (i / N) * (extras().eastern ? Math.min(sMax, tMax) * 0.9 : 0.98))), tone = sty === 1 ? 1.1 : 1.0;
     roll(K, line, null, thatch ? THATCH_CAP * 0.85 : sty === 2 ? 0.062 : extras().eastern ? 0.038 : 0.046, -0.15, Math.PI + 0.15, capSlot, (i, phi) => tone * (0.86 + 0.3 * rnd(idBase + 77, i >> 1)) * (0.8 + 0.4 * Math.max(0, Math.sin(phi))), !thatch);
   }
@@ -547,10 +549,11 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
   // Rolled rim along every free eave.
   {
     const outS: V3 = [Math.sign(mid(k)[0] - P[k]![0]), Math.sign(mid(k)[1] - P[k]![1]), 0], outT: V3 = [Math.sign(mid((k + 3) % 4)[0] - P[k]![0]), Math.sign(mid((k + 3) % 4)[1] - P[k]![1]), 0];
-    const rimShade = (p: V3) => (thatch ? 0.84 : 1.0) * aoAt(p) * (0.88 + 0.12 * clamp(p[2] / RM + 0.2));
-    const rr = thatch ? THATCH_RIM : undefined; // thatch: a fat rolled eave lip
-    if ((S.eaveS && !S.valS) || (S.gA && !S.shS)) rim(K, S, NF!, slot, true, outS, rimShade, S.gA || S.eaveT || S.gB, rr);
-    if ((S.eaveT && !S.valT) || (S.gB && !S.shT)) rim(K, S, NF!, slot, false, outT, rimShade, S.gB || S.eaveS || S.gA, rr);
+    const rimShade = (p: V3) => (thatch ? 0.84 : 0.92) * aoAt(p) * (0.88 + 0.12 * clamp(p[2] / RM + 0.2));
+    const rr = thatch ? THATCH_RIM : cover ? undefined : BEAD_R; // thatch: a fat rolled eave lip
+    const bl = thatch || cover ? 0 : BEAD_LIFT, bi = thatch || cover ? 0 : BEAD_R * 0.3; // tiled roofs: a bead above the tile tops, covering the course ends
+    if ((S.eaveS && !S.valS) || (S.gA && !S.shS)) rim(K, S, NF!, slot, true, outS, rimShade, S.gA || S.eaveT || S.gB, rr, bl, bi);
+    if ((S.eaveT && !S.valT) || (S.gB && !S.shT)) rim(K, S, NF!, slot, false, outT, rimShade, S.gB || S.eaveS || S.gA, rr, bl, bi);
   }
 
   // Snow cap (a world that asks for it): over every roof, curling over the free eaves and rakes.
