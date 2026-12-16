@@ -84,7 +84,10 @@ export function buildingTemplate(c: States, variant: number, o: BuildingOpts = {
       else chimney(K, x, y, hz - 0.14, hz + (chimMode === 1 ? 0.62 : 0.36), lod, k);
     }
   }
-  if (rq >= 0 && !extras().eastern && !extras().alpine) roundCorner(T, rq, ROUND_R, lod ? 1e9 : o.mid ? 0.4 : 0.2, FADE_BUILDING, false);
+  if (rq >= 0 && !extras().eastern && !extras().alpine) {
+    const met = !!extras().hab && !extras().hull; // Red Dust: a capsule plan at every distance (the far copy gets a true arc, the mid copy a fine one)
+    roundCorner(T, rq, ROUND_R, lod ? (met ? 0 : 1e9) : o.mid ? (met ? 0.22 : 0.4) : 0.2, FADE_BUILDING, lod && met);
+  }
   const t = T.done();
   t.marks = { dormers: cell.dormers, chimneys: cell.chimneys };
   return t;

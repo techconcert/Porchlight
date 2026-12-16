@@ -26,7 +26,7 @@ export function habRoof(K: Kit, S: RoofSurf, _c: States, k: number, seed: number
   const o = S.xy(0, 0), es = S.xy(1, 0);
   const f = (s: number, t: number) => (1 - s * s) * (1 - t * t); // a smooth cap over the cell quadrant with no clamp or kink (so the normals are clean): it meets its neighbours' domes at the eave line, so a block is a cluster of domes
   const z = (s: number, t: number) => 0.012 + H * f(s, t);
-  const N = lod ? 2 : K.mid ? 3 : 5; // (Red Dust shell: fewer rings since R13's triangle trim)
+  const N = lod ? 3 : K.mid ? 4 : 5; // (Red Dust shell: fewer rings since R13's triangle trim)
   const pt = (s: number, t: number): V3 => { const [x, y] = S.xy(s, t); return [x, y, z(s, t)]; };
   // Smooth normals from the analytic surface (the same function at every shared point, so neighbouring quads and cells agree), and fine print rings (alternating slight shade bands by height).
   const nrm = (s: number, t: number): [number, number, number] => {
@@ -36,7 +36,7 @@ export function habRoof(K: Kit, S: RoofSurf, _c: States, k: number, seed: number
     if (n[2] < 0) n = [-n[0], -n[1], -n[2]];
     const l = Math.hypot(...n) || 1; return [n[0] / l, n[1] / l, n[2] / l];
   };
-  const sh = (s: number, t: number) => { const n = nrm(s, t); return 0.8 + 0.28 * Math.max(0, n[0] * 0.35 - n[1] * 0.3 + n[2] * 0.89); }; // baked soft light on the smooth surface (the engine's own normals stay up: per-vertex lit normals cracked under the cell warp)
+  const sh = (s: number, t: number) => { const n = nrm(s, t); return 0.86 + 0.2 * Math.max(0, n[0] * 0.35 - n[1] * 0.3 + n[2] * 0.89); }; // baked soft light on the smooth surface (the engine's own normals stay up: per-vertex lit normals cracked under the cell warp)
   // An underlay in the roof colour just under the cap: any hairline between cap triangles under the cell warp shows roof, not the ground.
   K.quad([...S.xy(0, 0), 0.004], [...S.xy(1, 0), 0.004], [...S.xy(1, 1), 0.004], [...S.xy(0, 1), 0.004], slot, [0, 0, 1], [0.86, 0.86, 0.86, 0.86]);
   const M = N;

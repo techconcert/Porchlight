@@ -1,10 +1,11 @@
 // Red Dust looks (R13): generated town, then overview, street, habitat, door, lab (shop), greenhouse, astronaut and night close-ups into /mnt/project-files/r13/reddust/ (PFX env names the pass).
 import { mkdirSync, statSync } from 'node:fs';
 import { launch } from './fixtures.mjs';
-const OUT = '/mnt/project-files/r13/reddust/';
+const OUT = process.env.OUT ?? '/mnt/project-files/r13/reddust/';
+const port = Number(process.argv.find((a) => a.startsWith('--port='))?.slice(7) ?? 5183);
 mkdirSync(OUT, { recursive: true });
 const PFX = process.env.PFX ?? 'a';
-const f = await launch({ port: 5183, dsf: 1, frozen: true, query: '?world=reddust&worlds=all' });
+const f = await launch({ port, dsf: 1, frozen: true, query: '?world=reddust&worlds=all' });
 const { page, errors, wait, view, at } = f;
 const shot = async (name) => { const path = `${OUT}${PFX}-${name}.png`; await page.screenshot({ path }); console.log('shot', path, statSync(path).size); };
 const aim = (cam, tgt) => page.evaluate(([c, t]) => { const { view } = window.porchlight; view.follow.on = true; view.follow.surface = () => t[1]; view.setHover(-1, 0); view.controls.minDistance = 0.2; view.camera.position.set(...c); view.controls.target.set(...t); view.controls.update(); }, [cam, tgt]);
