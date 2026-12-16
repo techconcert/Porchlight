@@ -6,7 +6,9 @@ const f = await launch({ port: 5182, dsf: 1, frozen: true, query: '?world=kelp&w
 const { page, errors, wait, view, at } = f;
 const fails = [];
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) fails.push(msg); };
-const PFX = 'p4';
+const PFX = 'p5';
+// Close-up camera: the engine eases the orbit target to the surface height under it (render/scene.ts followSurface), so `view()` (follow off) drifts the target to the ground. aim() pins the surface to the target's height (as in r13-wild.mjs).
+const aim = (cam, tgt) => page.evaluate(([c, t]) => { const { view } = window.porchlight; view.follow.on = true; view.follow.surface = () => t[1]; view.setHover(-1, 0); view.controls.minDistance = 0.2; view.camera.position.set(...c); view.controls.target.set(...t); view.controls.update(); }, [cam, tgt]);
 const shot = async (name) => { const path = `${OUT}${PFX}-${name}.png`; await page.screenshot({ path }); console.log('shot', path, statSync(path).size, 'bytes'); };
 
 check(await page.evaluate(async () => (await import('/src/theme/index.ts')).theme().id) === 'kelp', 'theme is kelp');
@@ -35,7 +37,8 @@ while (!process.env.ONLY && hours < 24.2 && Date.now() - t0 < 480000) {
   if (target && kindShot.size + actShot.size < 8) {
     await page.evaluate(() => { window.porchlight.clock.speed = 0; });
     const th = target.name.startsWith('closeup-sub') ? 0.66 : 0; // (a sub or scooter hovers 0.62 to 0.66 over the route height)
-    await view([target.x + target.d, 0.3 + th + target.z, -target.y + target.d * 1.1], [target.x, 0.12 + th + target.z, -target.y]);
+    if (c) { const l = await page.evaluate((id) => { const k = window.porchlight.traffic.cars.get(id); return k ? { x: k.x, y: k.y, z: k.z } : null; }, c.id); if (l) Object.assign(target, l); }
+    await aim([target.x + target.d, 0.3 + th + target.z, -target.y + target.d * 1.1], [target.x, 0.2 + th + target.z, -target.y]);
     await wait(900); await shot(target.name); target.mark();
     await page.evaluate(() => { window.porchlight.clock.speed = 60; });
   }
@@ -60,7 +63,7 @@ for (let i = 0; i < 2 && driving.length; i++) {
   const c = await page.evaluate(([id, k]) => { const car = window.porchlight.traffic.cars.get(id); car.kind = k; const l = Math.hypot(car.dx, car.dy) || 1; car.sc = 1; return { x: car.x, y: car.y, z: car.z, dx: car.dx / l, dy: car.dy / l, kind: car.kind }; }, [driving[i % driving.length], i]);
   console.log('vehicle', i, JSON.stringify(c));
   for (const [name, d, h] of [['side', 1.3, 0.3], ['near', 0.8, 0.22]]) {
-    await view([c.x + c.dy * d, h + 0.66 + c.z, -c.y + c.dx * d], [c.x, 0.22 + 0.66 + c.z, -c.y]); // (z is the route height; the sub hovers 0.62 to 0.66 above it)
+    await aim([c.x + c.dy * d, h + 0.66 + c.z, -c.y + c.dx * d], [c.x, 0.2 + 0.66 + c.z, -c.y]); // (z is the route height; the sub hovers 0.62 to 0.66 above it)
     await wait(900); await shot(`closeup-vehicle${i}-${name}`);
   }
 }
@@ -73,7 +76,7 @@ if (b) {
 }
 // looking up at the surface
 await page.evaluate(() => { const c = window.porchlight.view.controls; c.maxPolarAngle = Math.PI; c.minPolarAngle = 0; c.enableDamping = false; c.minDistance = 0; });
-await view([0, 0.9, 9], [0, 11, 0]); await page.evaluate(() => { const f = window.porchlight.view.follow; f.on = true; f.surface = () => 11; }); // (the follow ease would pull the target back to the ground) await wait(1200);
+await view([0, 0.9, 9], [0, 11, 0]); await page.evaluate(() => { const f = window.porchlight.view.follow; f.on = true; f.surface = () => 11; }); await wait(1200); // (the follow ease would pull the target back to the ground)
 console.log('surface cam', JSON.stringify(await page.evaluate(() => { const c = window.porchlight.view.camera; return [c.position.toArray(), c.rotation.toArray().slice(0, 3)]; })));
 await shot('surface');
 // vents
