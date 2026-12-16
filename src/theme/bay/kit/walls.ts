@@ -76,7 +76,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
   const bulge = (s: number, z: number) => { const t = Math.min(1, Math.max(0, s / LM)); return near && !MUD ? BU * (1 - (1 - t) ** 2) * Math.sin(Math.PI * Math.min(1, Math.max(0, z / FH))) : 0; };
   const Pt = (s: number, o: number, z: number): V3 => { const b = o + bulge(s, z) + jet; return [cx + ux * s + nx * b, cy + uy * s + ny * b, z]; };
   /** Smooth normal of the swollen wall surface at (s, z). */
-  const BEND = HULL && near ? a.bend ?? 0 : 0; // (the hull wall leans its normals round the turn at its centre end, over the first 0.45 m, so a corner shades as a curve)
+  const BEND = (HULL || MET) && near ? a.bend ?? 0 : 0; // (the hull wall leans its normals round the turn at its centre end, over the first 0.45 m, so a corner shades as a curve)
   const wn = (s: number, z: number): NV => {
     const t = Math.min(1, Math.max(0, s / LM)), sn = Math.sin(Math.PI * Math.min(1, Math.max(0, z / FH))), cs = Math.cos(Math.PI * Math.min(1, Math.max(0, z / FH)));
     const bs = (BU * 2 * (1 - t) / LM) * sn, bz = BU * (1 - (1 - t) ** 2) * cs * (Math.PI / FH);
@@ -495,12 +495,11 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
 
   // Habitat (R12): a round viewport with a metal ring on some walls, and a deep rounded airlock surround round the door (white frame, orange hatch inside).
   if (HULL && kind === 'window' && r(12) < 0.9) portal(ac, FH * 0.56, 0.11, 0);
-  else if (MET && kind === 'window' && !(shop && ground) && r(12) < 0.7) {
-    const pr = HULL ? 0.05 : shop && ground ? 0.062 : 0.048, zc = FH * 0.56, nseg = HULL ? (lod ? 6 : K.mid ? 8 : 12) : lod ? 6 : 12, ring = (rad: number, o: number): V3[] => Array.from({ length: nseg }, (_, i) => { const th = (i / nseg) * Math.PI * 2, c = Math.cos(th), sn = Math.sin(th), q = HULL ? 1 : 1 / (c ** 4 + sn ** 4) ** 0.25; return Pt(ac + rad * c * q * 0.9, o, zc + rad * sn * q * 0.9); }); // (Red Dust: a rounded-square window)
-    const inner = ring(pr, 0.008), outer = ring(pr * (HULL ? 1.62 : 1.42), HULL ? 0.02 : 0.014), c0 = Pt(ac, 0.006, zc);
-    K.fan(inner, c0, SLOT.GLASS, N3, inner.map(() => 1), 1);
-    if (!(HULL && lod)) for (let i = 0; i < nseg; i++) { const j = (i + 1) % nseg; K.quad(inner[i]!, inner[j]!, outer[j]!, outer[i]!, SLOT.RIB, N3, HULL ? [1.1, 1.1, 1.0, 1.0] : [0.62, 0.62, 0.55, 0.55]); }
-    if (HULL && !lod && !K.mid) for (let i = 0; i < 5; i++) { const a2 = (i / 5) * Math.PI * 2 + 0.2, pb = Pt(ac + pr * 1.42 * Math.cos(a2), 0.024, zc + pr * 1.42 * Math.sin(a2)); K.prism(pb[0], pb[1], 0.006, pb[2] - 0.004, pb[2] + 0.004, SLOT.RIB, 0.002, 0.8); } // bolts round the ring
+  else if (MET && kind === 'window' && !(shop && ground) && r(12) < 0.8) { // Red Dust: a lit strip window, a dark steel frame round a wide band of cool blue glass with a centre mullion
+    const zc = FH * 0.56, hw = 0.15, hh = 0.04, o1 = 0.006;
+    K.quad(Pt(ac - hw - 0.02, 0.004, zc - hh - 0.02), Pt(ac + hw + 0.02, 0.004, zc - hh - 0.02), Pt(ac + hw + 0.02, 0.004, zc + hh + 0.02), Pt(ac - hw - 0.02, 0.004, zc + hh + 0.02), SLOT.DARK, N3, [0.8, 0.8, 0.8, 0.8]);
+    K.quad(Pt(ac - hw, o1, zc - hh), Pt(ac + hw, o1, zc - hh), Pt(ac + hw, o1, zc + hh), Pt(ac - hw, o1, zc + hh), SLOT.GLASS, N3, [1.25, 1.25, 1.4, 1.4]);
+    if (!lod) K.quad(Pt(ac - 0.006, 0.008, zc - hh), Pt(ac + 0.006, 0.008, zc - hh), Pt(ac + 0.006, 0.008, zc + hh), Pt(ac - 0.006, 0.008, zc + hh), SLOT.DARK, N3, [0.8, 0.8, 0.8, 0.8]);
   }
   if (HULL && near && isDoor && op && !K.mid) { // the airlock: a rounded steel surround following the arch, a grab rail, a name plate and a lamp on a bracket
     const { a1: h1, a2: h2, z1: hz1 } = op, hra = (h2 - h1) / 2 + 0.03, hm = (h1 + h2) / 2, hzs = hz1 - (h2 - h1) / 2, na2 = 10;
@@ -537,6 +536,9 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
     const cz = FH - 0.11;
     swp(ln(0.02, 0.03, cz, LM - 0.02, cz, 5), 0.016, SLOT.RIB, 1.0); swp(ln(0.02, 0.03, cz - 0.04, LM - 0.02, cz - 0.04, 5), 0.011, SLOT.AWNING, 1.0);
     for (const q of [0.1, LM / 2, LM - 0.1]) K.beam(Pt(q, 0.0, cz - 0.05), Pt(q, 0.0, cz + 0.02), N3, 0.02, 0.03, SLOT.RIB, 0.6, 0.006);
+  }
+  if (MET && near && !K.mid && kind !== 'garage' && rnd(seed * 5 + owner, 41) < 0.4) { // external ribs: a truss frame of aluminium ribs up the wall (on some modules)
+    for (const sx of [0.12, LM - 0.1]) if (!op || sx < op.a1 - 0.05 || sx > op.a2 + 0.05) K.beam(Pt(sx, 0.02, zb + 0.02), Pt(sx, 0.02, FH - 0.06), N3, 0.03, 0.03, SLOT.RIB, 1.08, 0.012);
   }
   if (MET && near && !K.mid && kind !== 'door' && kind !== 'garage' && !(shop && ground)) { // wall bands: a dark or orange accent stripe a third of the way up (the colour is the building's)
     const dark = rnd(seed * 7, 40) < 0.4, bz = ground ? 0.3 : 0.28;
@@ -592,6 +594,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
       if (!K.mid) { band(FH * 0.5, 0.013, -ext);
         if (ground) band(0.27, 0.012);
         for (let i = 0; i * 0.13 < LM - 0.04; i++) { const pb = Pt(0.04 + i * 0.13, 0.012, FH * 0.5 + 0.022); K.prism(pb[0], pb[1], 0.005, pb[2] - 0.003, pb[2] + 0.003, SLOT.RIB, 0.002, 0.9); } }
+    } else if (MET) { swp(ln(-ext, 0, FH - 0.03, LM, FH - 0.03, 6), 0.03, SLOT.RIB, 1.12); if (!K.mid) swp(ln(-ext, 0, FH - 0.085, LM, FH - 0.085, 6), 0.014, SLOT.DARK, 0.9); // Red Dust: a thick aluminium rim ring under the lid with a graphite groove below
     } else if (HAB) swp(ln(-ext, 0, FH - 0.03, LM, FH - 0.03, 6), 0.016, SLOT.RIB, 1.05); // habitat: a thin aluminium ring where the dome meets the wall
     if (MUD || HAB) { // mudbrick: no timber band; round palm-trunk beam ends stick out under the roof line
       if (MUD && !WILD && !K.mid) for (let i = 0; i < 4; i++) { const sx = 0.09 + i * 0.2 + (r(20 + i) - 0.5) * 0.03; if (sx < LM - 0.03) K.beam(Pt(sx, 0, hz - 0.017), Pt(sx, 0, hz + 0.017), N3, 0.034, 0.03 + 0.01 * r(30 + i), tb, 0.9, 0.012); }
@@ -652,7 +655,8 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
       }
     }
     if (near && !MUD && !HAB) post(K, cx + jx, cy + jy, zb, FH - 0.03, AL ? 0.046 : 0.068, AL ? 0.04 : 0.058, stoneW ? SLOT.STONEB + owner : SLOT.TIMBER, stoneW ? 0.95 : 1, false);
-    if (HULL && near && a.bend === -1) post(K, cx + 0.021 * (ux - nx), cy + 0.021 * (uy - ny), zb, FH - 0.012, 0.064, 0.064, slot, 1.02, true); // a rounded corner pillar over the convex edge of the hull (the shell reads as curved, not as a faceted tank)
+    if (MET && near && a.bend === -1) { post(K, cx + 0.03 * (ux - nx), cy + 0.03 * (uy - ny), zb, FH - 0.012, 0.075, 0.075, SLOT.RIB, 1.08, true); if (!K.mid) for (const zz of [FH * 0.34, FH * 0.7]) post(K, cx + 0.03 * (ux - nx), cy + 0.03 * (uy - ny), zz - 0.012, zz + 0.012, 0.086, 0.086, SLOT.DARK, 0.9, false); } // Red Dust: an aluminium corner pillar with graphite collars (the module reads as a capsule, not a box)
+    else if (HULL && near && a.bend === -1) post(K, cx + 0.021 * (ux - nx), cy + 0.021 * (uy - ny), zb, FH - 0.012, 0.064, 0.064, slot, 1.02, true); // a rounded corner pillar over the convex edge of the hull (the shell reads as curved, not as a faceted tank)
     if (ground && !WILD && !HULL) { if (near && !K.mid) stoneDrum(K, cx, cy, -fd, PL + 0.008, 0.082, seed * 131 + arm, SLOT.STONEB + owner); else if (near) post(K, cx, cy, -fd, PL + 0.008, 0.082, 0.074, SLOT.STONEB + owner, 0.95, true); else K.prism(cx, cy, 0.082, -fd, PL + 0.008, SLOT.STONEB + owner, 0.034, 0.95); }
   }
 

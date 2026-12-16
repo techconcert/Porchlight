@@ -6,7 +6,7 @@ import type { States } from '../../../modules/select';
 import type { RoofSurf } from './roof';
 import { extras } from './extras';
 
-const H0 = FLOOR_HEIGHT * 0.42; // dome rise
+const H0 = FLOOR_HEIGHT * 0.3; // dome rise
 /** Kelp hull roof corner: a flat steel deck in the cap colour and a low rounded collar ring along the two outer edges of the quadrant (the glass bubble over it is drawn by render/domes.ts; no reef growth, it would sit on the glass). */
 function hullDeck(K: Kit, S: RoofSurf, k: number, lod: boolean): void {
   const slot = SLOT.ROOF + k, z = 0.012, up: V3 = [0, 0, 1];
@@ -39,11 +39,10 @@ export function habRoof(K: Kit, S: RoofSurf, _c: States, k: number, seed: number
   const sh = (s: number, t: number) => { const n = nrm(s, t); return 0.8 + 0.28 * Math.max(0, n[0] * 0.35 - n[1] * 0.3 + n[2] * 0.89); }; // baked soft light on the smooth surface (the engine's own normals stay up: per-vertex lit normals cracked under the cell warp)
   // An underlay in the roof colour just under the cap: any hairline between cap triangles under the cell warp shows roof, not the ground.
   K.quad([...S.xy(0, 0), 0.004], [...S.xy(1, 0), 0.004], [...S.xy(1, 1), 0.004], [...S.xy(0, 1), 0.004], slot, [0, 0, 1], [0.86, 0.86, 0.86, 0.86]);
-  const UP: [number, number, number] = [0, 0, 1];
   const M = N;
   for (let i = 0; i < M; i++) for (let j = 0; j < M; j++) {
     const s0 = i / M, s1 = (i + 1) / M, t0 = j / M, t1 = (j + 1) / M;
-    const pb = ((i + j) % 2 ? 0.93 : 1) * (j === 0 || i === 0 ? 0.97 : 1); K.quad(pt(s0, t0), pt(s1, t0), pt(s1, t1), pt(s0, t1), slot, [0, 0, 1], [sh(s0, t0) * pb, sh(s1, t0) * pb, sh(s1, t1) * pb, sh(s0, t1) * pb], [UP, UP, UP, UP]); // (Red Dust: shell panels, a checker of slight tones)
+    const pb = ((i + j) % 2 ? 0.93 : 1) * (j === 0 || i === 0 ? 0.97 : 1); K.quad(pt(s0, t0), pt(s1, t0), pt(s1, t1), pt(s0, t1), slot, [0, 0, 1], [sh(s0, t0) * pb, sh(s1, t0) * pb, sh(s1, t1) * pb, sh(s0, t1) * pb], [nrm(s0, t0), nrm(s1, t0), nrm(s1, t1), nrm(s0, t1)]); // (Red Dust: shell panels, a checker of slight tones)
   }
   if (lod || K.mid) return;
   // Roof furniture, one at most per quadrant (a vent, a hatch with a safety-orange beacon, or a short comms mast), in the white and aluminium of the hab.
