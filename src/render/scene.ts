@@ -224,7 +224,8 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
       shadow.last = half;
       cam.left = cam.bottom = -half; cam.right = cam.top = half; cam.near = 5; cam.far = 130;
       cam.updateProjectionMatrix();
-      sh.normalBias = (2 * half) / sh.mapSize.x * 1.5;
+      sh.normalBias = (2 * half) / sh.mapSize.x * (under ? 3.2 : 1.5); // (Kelp's flat steel decks show a faint star-shaped terminator under grazing sun: a wider normal offset clears it)
+      sh.bias = under ? -0.0009 : -0.0004;
       // The PCF blur is a noisy (dithered) disc: keep it as small as the texel size allows. Street-level texels (about 4 mm) need none, the overview (3 cm) needs the full blur.
       sh.radius = clamp(((2 * half) / sh.mapSize.x) * 160, 1, 5);
     }
