@@ -1,0 +1,184 @@
+// Wildwood dens (R13 round 3): a den is NOT a house. Each den cell is a low, rounded earth and grass mound (a cosine dome over the vertex, well under one storey) that blends into the ground, with the home's own parts at ground
+// level on its flanks: sett mouths with spoil heaps, warren holes, a beaver lodge (stick dome), a hollow tree (thick gnarled trunk with roots and a dark opening), a squirrel drey in a real tree crown, a rock outcrop with a cave.
+// Stacked floors never make walls: the top cell carries one taller grassy hill that reaches down to the ground. Everything is a smooth rounded surface (no sharp edges, no gables, no timber).
+import { FLOOR_HEIGHT as FH, QUAD } from '../../../config';
+import { Kit, Tris, SLOT, P, mid, rnd, sub, norm, cross, type NV, type Template, type V3 } from '../../../modules/kit';
+import type { BuildingOpts } from '../../../modules/layout';
+import type { States } from '../../../modules/select';
+
+/** Height of a mound (metres) and the radius over which it falls to the ground at a lesser neighbour. */
+const H0 = 0.46 * FH, FALL = 0.5 * QUAD;
+
+/** A buried ellipsoid dome (upper half) at (cx, cy), centre height cz, with jitter and soft top shading; `tone` scales the shade. */
+function dome(K: Kit, cx: number, cy: number, cz: number, rx: number, ry: number, rz: number, slot: number, tone = 1, rows = 3, cols = 9, jit = 0, id = 0, rot = 0): void {
+  const co = Math.cos(rot), si = Math.sin(rot);
+  const pt = (i: number, j: number): V3 => {
+    const th = (i / rows) * (Math.PI / 2), ph = (j / cols) * Math.PI * 2, r = jit ? 1 + (rnd(id, i * 31 + (j % cols)) - 0.5) * jit : 1;
+    const lx = Math.cos(th) * Math.cos(ph) * rx * r, ly = Math.cos(th) * Math.sin(ph) * ry * r;
+    return [cx + lx * co - ly * si, cy + lx * si + ly * co, cz + Math.sin(th) * rz * r];
+  };
+  const sh = (i: number) => tone * (0.74 + 0.34 * (i / rows));
+  for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) {
+    const a = pt(i, j), b = pt(i, j + 1), c = pt(i + 1, j + 1), d = pt(i + 1, j), dir: V3 = [(a[0] + b[0] + c[0] + d[0]) / 4 - cx, (a[1] + b[1] + c[1] + d[1]) / 4 - cy, (i + 0.5) * (rx + ry) * 0.25];
+    if (i === rows - 1) K.tri(a, b, [cx, cy, cz + rz], slot, dir, sh(i), sh(i), sh(rows));
+    else K.quad(a, b, c, d, slot, dir, [sh(i), sh(i), sh(i + 1), sh(i + 1)]);
+  }
+}
+/** A round tube from A to B (radius r0 to r1, n sides, rounded cap at B): roots, limbs and sticks. */
+function tube(K: Kit, A: V3, B: V3, r0: number, r1: number, slot: number, n = 6, shade = 1): void {
+  const d = norm(sub(B, A)), s0 = norm(cross(d, Math.abs(d[2]) > 0.9 ? [1, 0, 0] : [0, 0, 1])), s1 = cross(d, s0);
+  const ring = (p: V3, r: number) => Array.from({ length: n }, (_, i): V3 => { const a = (i / n) * 6.2832; return [p[0] + (s0[0] * Math.cos(a) + s1[0] * Math.sin(a)) * r, p[1] + (s0[1] * Math.cos(a) + s1[1] * Math.sin(a)) * r, p[2] + (s0[2] * Math.cos(a) + s1[2] * Math.sin(a)) * r]; });
+  const a = ring(A, r0), b = ring(B, r1);
+  for (let i = 0; i < n; i++) { const j = (i + 1) % n; K.quad(a[i]!, a[j]!, b[j]!, b[i]!, slot, [(a[i]![0] + a[j]![0]) / 2 - A[0], (a[i]![1] + a[j]![1]) / 2 - A[1], (a[i]![2] + a[j]![2]) / 2 - A[2]], [shade * 0.8, shade * 0.8, shade, shade]); }
+  const cap: V3 = [B[0] + d[0] * r1 * 0.6, B[1] + d[1] * r1 * 0.6, B[2] + d[2] * r1 * 0.6];
+  for (let i = 0; i < n; i++) K.tri(b[i]!, b[(i + 1) % n]!, cap, slot, d, shade, shade, shade * 1.05);
+}
+
+export function mound(c: States, o: BuildingOpts = {}): Template {
+  const T = new Tris(), K = new Kit(T);
+  const lod = !!o.lod, mid1 = !!o.mid, seed = o.seed ?? 0, L = o.level ?? 0;
+  // a stacked den is one taller hill: the top cell's dome starts at the ground, L floors below its own floor line, and rises (0.45 floor per floor) to a grassy knoll
+  const base = -L * FH, peak = H0 + 0.45 * L * FH;
+  K.mid = mid1;
+  const lesserArms: [V3, V3][] = []; // dome boundary: arms between a roof (1) corner and an empty (0) one
+  for (let j = 0; j < 4; j++) {
+    const a = c[j]!, b = c[(j + 1) % 4]!;
+    if ((a === 1 && b === 0) || (b === 1 && a === 0)) { const m = mid(j); lesserArms.push([[0.5 * QUAD, 0.5 * QUAD, 0], [m[0] * QUAD, m[1] * QUAD, 0]]); }
+  }
+  const dseg = (x: number, y: number, [a, b]: [V3, V3]) => { const dx = b[0] - a[0], dy = b[1] - a[1], u = Math.min(1, Math.max(0, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy))); return Math.hypot(x - a[0] - u * dx, y - a[1] - u * dy); };
+  /** The mound surface of this cell (metres) at (x, y): a cosine dome over each roof corner, falling to the ground over FALL metres at every lesser arm. */
+  const field = (x: number, y: number, k: number): number => {
+    let f = 1;
+    for (const seg of lesserArms) f *= 0.5 * (1 - Math.cos(Math.PI * Math.min(1, dseg(x, y, seg) / FALL)));
+    const dv = Math.hypot(x - P[k]![0] * QUAD, y - P[k]![1] * QUAD);
+    f = f * (2 - f); // a rounder crown
+    return base + peak * f * (0.88 + 0.12 * Math.cos(Math.PI * Math.min(1, dv / (0.9 * QUAD))));
+  };
+  const xy = (k: number, s: number, t: number): [number, number] => {
+    const A = P[k]!, Ma = mid(k), Mb = mid((k + 3) % 4);
+    return [(A[0] + s * (Ma[0] - A[0]) + t * (Mb[0] - A[0])) * QUAD, (A[1] + s * (Ma[1] - A[1]) + t * (Mb[1] - A[1])) * QUAD];
+  };
+  const nrmAt = (k: number, x: number, y: number): NV => { const e = 0.02; return norm([-(field(x + e, y, k) - field(x - e, y, k)) / (2 * e), -(field(x, y + e, k) - field(x, y - e, k)) / (2 * e), 1]) as NV; };
+
+  for (let k = 0; k < 4; k++) {
+    if (c[k] !== 1) continue;
+    const n = lod ? 2 : mid1 ? 4 : L ? 10 : 7, slot = SLOT.ROOF + k;
+    const vt = (i: number, j: number) => { const [x, y] = xy(k, i / n, j / n); return { p: [x, y, field(x, y, k) - 0.003] as V3, n: nrmAt(k, x, y), sh: 0.8 + 0.3 * ((field(x, y, k) - base) / peak) + 0.05 * (rnd(seed * 7 + k, i * 16 + j) - 0.5) }; };
+    const g = Array.from({ length: n + 1 }, (_, i) => Array.from({ length: n + 1 }, (_, j) => vt(i, j)));
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      const a = g[i]![j]!, b = g[i + 1]![j]!, cc = g[i + 1]![j + 1]!, d = g[i]![j + 1]!;
+      K.quad(a.p, b.p, cc.p, d.p, slot, [0, 0, 1], [a.sh, b.sh, cc.sh, d.sh], [a.n, b.n, cc.n, d.n]);
+    }
+    // snow: a soft cap over the crown (the season shader hides it when no snow lies)
+    if (!lod) {
+      const m = 3;
+      for (let i = 0; i < m; i++) for (let j = 0; j < m; j++) {
+        const pts = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]].map(([a, b]) => { const [x, y] = xy(k, (a! / m) * 0.8, (b! / m) * 0.8); return { p: [x, y, field(x, y, k) + 0.012] as V3, n: nrmAt(k, x, y) }; });
+        if (pts.every((q) => q.p[2] - base > peak * 0.7)) K.quad(pts[0]!.p, pts[1]!.p, pts[2]!.p, pts[3]!.p, SLOT.SNOWCAP, [0, 0, 1], [1, 1, 1, 1], [pts[0]!.n, pts[1]!.n, pts[2]!.n, pts[3]!.n]);
+      }
+    }
+    if (!lod) feature(K, c, k, ((o.home ?? 0x7fff) >> (3 * k)) & 7, o.seed ?? 0, (s, t) => xy(k, s, t), (x, y) => field(x, y, k), mid1);
+  }
+
+  return T.done();
+}
+
+/** An earth bump with a dark arched opening and a spoil heap in front: the half dome stands behind a vertical cut face (earth) holding the dark arch. `hood`: slot of the bump, `down`: the horizontal direction the opening faces. */
+function hole(K: Kit, x: number, y: number, z: number, r: number, down: [number, number], id: number, heap = true, hood: number = SLOT.PLANK, hoodTone = 1): void {
+  const R = r * 1.45, RZ = r * 1.25, up = [-down[1], down[0]] as const, n = K.mid ? 5 : 8, rows = K.mid ? 2 : 3;
+  const P3 = (e: number, l: number, zz: number): V3 => [x + down[0] * e + up[0] * l, y + down[1] * e + up[1] * l, z + zz];
+  // half dome behind the cut plane (e <= 0 is inward)
+  const q = (i: number, j: number): V3 => { const th = (i / rows) * (Math.PI / 2), ph = -Math.PI / 2 + (j / n) * Math.PI; return P3(-Math.cos(th) * Math.cos(ph) * R, Math.cos(th) * Math.sin(ph) * R, Math.sin(th) * RZ - 0.01); };
+  const sh = (i: number) => hoodTone * (0.78 + 0.3 * (i / rows));
+  for (let i = 0; i < rows; i++) for (let j = 0; j < n; j++) {
+    const a = q(i, j), b = q(i, j + 1), c = q(i + 1, j + 1), d = q(i + 1, j), dir: V3 = [(a[0] + b[0] + c[0] + d[0]) / 4 - x, (a[1] + b[1] + c[1] + d[1]) / 4 - y, 0.5];
+    if (i === rows - 1) K.tri(a, b, P3(0, 0, RZ - 0.01), hood, dir, sh(i), sh(i), sh(rows)); else K.quad(a, b, c, d, hood, dir, [sh(i), sh(i), sh(i + 1), sh(i + 1)]);
+  }
+  // the cut face: an earth half-disc, then the dark arch in front of it
+  const face = (rr: number, rz: number, off: number, slot: number, shd: number) => {
+    const m = K.mid ? 6 : 10, ring = Array.from({ length: m + 1 }, (_, i): V3 => { const a = (i / m) * Math.PI; return P3(off, Math.cos(a) * rr, Math.sin(a) * rz - 0.01); });
+    for (let i = 0; i < m; i++) K.tri(ring[i]!, ring[i + 1]!, P3(off, 0, -0.012), slot, [down[0], down[1], 0], shd * (0.9 + 0.1 * (i % 2)), shd * (0.9 + 0.1 * ((i + 1) % 2)), shd * 0.8);
+  };
+  face(R, RZ, 0.002, hood, hoodTone * 0.9);
+  face(r, r * 0.95, 0.012, SLOT.DARK, 0.55);
+  if (heap) dome(K, x + down[0] * r * 2.1, y + down[1] * r * 2.1, z - r * 0.55, r * 1.6, r * 1.2, r * 0.6, SLOT.PLANK, 0.98, 2, 9, 0.3, id + 7);
+}
+
+/** A thick, gnarled, tapering trunk with root flares and a dark opening (hollow tree), or a tall plain trunk (drey). Radii in metres. */
+function gnarl(K: Kit, x: number, y: number, z0: number, z1: number, r0: number, r1: number, n: number, id: number, lean: number, slot: number): void {
+  const L = 6, rings: V3[][] = [];
+  for (let l = 0; l <= L; l++) {
+    const t = l / L, z = z0 + (z1 - z0) * t, taper = r0 + (r1 - r0) * t, flare = 1 + 0.7 * Math.exp(-7 * t), off = lean * t * t + 0.03 * Math.sin(t * 5 + id);
+    rings.push(Array.from({ length: n }, (_, i): V3 => { const a = (i / n) * 6.2832, w = 1 + 0.16 * Math.sin(3 * a + t * 3 + id) + 0.1 * (rnd(id, l * 17 + i) - 0.5); return [x + off + Math.cos(a) * taper * flare * w, y + Math.sin(a) * taper * flare * w, z]; }));
+  }
+  for (let l = 0; l < L; l++) for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n, a = rings[l]![i]!, b = rings[l]![j]!, c = rings[l + 1]![j]!, d = rings[l + 1]![i]!, s0 = 0.7 + 0.3 * (l / L);
+    K.quad(a, b, c, d, slot, [a[0] + b[0] - 2 * x, a[1] + b[1] - 2 * y, 0], [s0 * (0.88 + 0.12 * (i % 2)), s0 * (0.88 + 0.12 * (j % 2)), s0 + 0.05, s0 + 0.05]);
+  }
+  const top = rings[L]!, cx = top.reduce((s, p) => s + p[0], 0) / n, cy = top.reduce((s, p) => s + p[1], 0) / n;
+  for (let i = 0; i < n; i++) K.tri(top[i]!, top[(i + 1) % n]!, [cx, cy, z1 + r1 * 0.45], slot, [0, 0, 1], 1, 1, 1.1);
+}
+
+/** The home's parts on the mound of corner k (one quadrant; each vertex shows up to four of them). */
+function feature(K: Kit, c: States, k: number, home: number, seed: number, xy: (s: number, t: number) => [number, number], fz: (x: number, y: number) => number, mid1: boolean): void {
+  if (home > 5) return;
+  const id = (seed * 131 + k * 17) * 1009 + 5, r = (i: number) => rnd(id, i), slot = SLOT.ROOF + k;
+  const at = (s: number, t: number): V3 => { const [x, y] = xy(s, t); return [x, y, fz(x, y)]; };
+  const downAt = (p: V3, ang = 0): [number, number] => { // downhill (towards the lesser arms), else away from the vertex
+    const e = 0.03; let gx = -(fz(p[0] + e, p[1]) - fz(p[0] - e, p[1])), gy = -(fz(p[0], p[1] + e) - fz(p[0], p[1] - e)); let l = Math.hypot(gx, gy);
+    if (l < 1e-4) { const v = P[k]!; gx = p[0] - v[0] * QUAD; gy = p[1] - v[1] * QUAD; l = Math.hypot(gx, gy) || 1; }
+    const a = Math.atan2(gy, gx) + ang; return [Math.cos(a), Math.sin(a)];
+  };
+  void c;
+  if (home === 0) { // sett: one or two big mouths with spoil heaps, on the slope
+    for (let i = 0; i < (r(1) < 0.4 ? 2 : 1); i++) { const p = at(0.45 + 0.3 * r(2 + i), 0.35 + 0.4 * r(5 + i) + 0.2 * i); hole(K, p[0], p[1], p[2], 0.13 + 0.03 * r(8 + i), downAt(p, 0.3 * (r(9 + i) - 0.5)), id + i * 3); }
+  } else if (home === 1) { // warren: little hummocks and several small holes
+    for (let i = 0; i < 3; i++) {
+      const p = at(0.3 + 0.5 * r(1 + i), 0.2 + 0.6 * r(4 + i));
+      if (i === 0) dome(K, p[0], p[1], p[2] - 0.04, 0.28, 0.22, 0.1, slot, 1.05, 2, 9, 0.2, id + i, r(7) * 3);
+      hole(K, p[0], p[1], p[2], 0.065, downAt(p, 0.4 * (r(10 + i) - 0.5)), id + 11 + i, i !== 1);
+    }
+  } else if (home === 2) { // squirrel drey: a real tree, the twig ball high in the fork under a leafy crown
+    if (r(1) < 0.6) {
+      const p = at(0.5, 0.5), z1 = p[2] + 1.0 + 0.2 * r(2), lean = 0.12 * (r(3) - 0.5);
+      gnarl(K, p[0], p[1], p[2] - 0.05, z1, 0.085, 0.05, 8, id, lean, SLOT.TIMBER);
+      tube(K, [p[0] + lean, p[1], z1 - 0.15], [p[0] + lean + 0.2, p[1] + 0.12, z1 + 0.18], 0.035, 0.02, SLOT.TIMBER, 5);
+      tube(K, [p[0] + lean, p[1], z1 - 0.1], [p[0] + lean - 0.18, p[1] - 0.1, z1 + 0.2], 0.03, 0.018, SLOT.TIMBER, 5);
+      dome(K, p[0] + lean + 0.02, p[1] + 0.02, z1 - 0.2, 0.15, 0.15, 0.13, SLOT.TIMBER, 0.8, 3, 9, 0.4, id + 3);
+      for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.2832 + r(30 + i); tube(K, [p[0] + lean + Math.cos(a) * 0.1, p[1] + Math.sin(a) * 0.1, z1 - 0.15], [p[0] + lean + Math.cos(a) * 0.2, p[1] + Math.sin(a) * 0.2, z1 - 0.08 + 0.1 * r(40 + i)], 0.012, 0.008, SLOT.TIMBER, 4, 0.9); }
+      hole(K, p[0] + lean + 0.1, p[1] - 0.05, z1 - 0.2, 0.035, [0.9, -0.4], id + 4, false, SLOT.TIMBER, 0.8);
+      const lc = mid1 ? 2 : 3;
+      for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.2832; dome(K, p[0] + lean + (i < 5 ? Math.cos(a) * 0.22 : 0), p[1] + (i < 5 ? Math.sin(a) * 0.22 : 0), z1 + 0.02 + 0.09 * (i % 3) + (i === 5 ? 0.12 : 0), 0.3, 0.28, 0.2, SLOT.LEAF, 0.78 + 0.1 * (i % 3), lc, 9, 0.35, id + 20 + i); }
+    } else { const p = at(0.45, 0.45); dome(K, p[0], p[1], p[2] - 0.03, 0.14, 0.11, 0.06, SLOT.LEAF, 0.85, 2, 8, 0.3, id); const q = at(0.7, 0.4); hole(K, q[0], q[1], q[2], 0.05, downAt(q), id + 2, true); }
+  } else if (home === 3) { // beaver lodge: a mud dome piled with crossing sticks, a dark entrance
+    if (r(1) < 0.65) {
+      const p = at(0.5, 0.5), R = 0.4, RZ = 0.28;
+      dome(K, p[0], p[1], p[2] - 0.05, R, R * 0.92, RZ, SLOT.PLANK, 0.8, 3, 12, 0.14, id);
+      for (let i = 0; i < 14; i++) {
+        const a = r(10 + i) * 6.2832, e0 = 0.1 + 0.9 * r(20 + i), a1 = a + 0.7 * (r(30 + i) - 0.3), e1 = Math.min(1, e0 + 0.3 * (r(40 + i) - 0.4));
+        const sp = (aa: number, ee: number, k2: number): V3 => { const q = Math.cos(ee * 1.45) * (1 + 0.05 * k2); return [p[0] + Math.cos(aa) * R * q, p[1] + Math.sin(aa) * R * 0.92 * q, p[2] - 0.05 + Math.sin(ee * 1.45) * RZ * (1 + 0.05 * k2)]; };
+        tube(K, sp(a, e0, 1), sp(a1, e1, 1.8), 0.02, 0.014, SLOT.TIMBER, 5, 0.85 + 0.25 * r(50 + i));
+      }
+      const dd = downAt(p); hole(K, p[0] + dd[0] * 0.3, p[1] + dd[1] * 0.3, p[2] - 0.03, 0.06, dd, id + 2, false, SLOT.PLANK, 0.8);
+    } else { const p = at(0.45, 0.5); dome(K, p[0], p[1], p[2] - 0.03, 0.22, 0.18, 0.07, SLOT.PLANK, 0.85, 2, 9, 0.3, id); for (let i = 0; i < 5; i++) { const a = r(1 + i) * 3.1416; tube(K, [p[0] + Math.cos(a) * 0.15, p[1] + Math.sin(a) * 0.12, p[2] + 0.03], [p[0] - Math.cos(a) * 0.15 + 0.02, p[1] - Math.sin(a) * 0.12, p[2] + 0.06], 0.02, 0.014, SLOT.TIMBER, 5); } }
+  } else if (home === 4) { // hollow tree: a thick gnarled trunk with root flares, a dark opening, a broken crown
+    if (r(1) < 0.6) {
+      const p = at(0.5, 0.5), z1 = p[2] + 1.1 + 0.3 * r(2), lean = 0.1 * (r(3) - 0.5), dd = downAt(p, 0.2);
+      gnarl(K, p[0], p[1], p[2] - 0.06, z1, 0.3, 0.2, 10, id, lean, SLOT.TIMBER);
+      for (let i = 0; i < 5; i++) { const a = (i / 5) * 6.2832 + r(4 + i), len = 0.4 + 0.2 * r(9 + i); tube(K, [p[0] + Math.cos(a) * 0.2, p[1] + Math.sin(a) * 0.2, p[2] + 0.14], [p[0] + Math.cos(a) * len, p[1] + Math.sin(a) * len, p[2] - 0.01], 0.09, 0.035, SLOT.TIMBER, 6, 0.85); }
+      tube(K, [p[0] + lean * 0.8, p[1], z1 - 0.2], [p[0] + lean + 0.3, p[1] + 0.2, z1 + 0.1], 0.06, 0.03, SLOT.TIMBER, 6);
+      tube(K, [p[0] + lean * 0.8, p[1], z1 - 0.1], [p[0] + lean - 0.24, p[1] - 0.22, z1 + 0.16], 0.05, 0.025, SLOT.TIMBER, 6);
+      hole(K, p[0] + dd[0] * 0.3, p[1] + dd[1] * 0.3, p[2] + 0.14, 0.11, dd, id + 5, false, SLOT.TIMBER, 0.75);
+      for (let i = 0; i < 3; i++) dome(K, p[0] + lean + (r(5 + i) - 0.5) * 0.4, p[1] + (r(9 + i) - 0.5) * 0.4, z1 - 0.02 + 0.05 * (i % 2), 0.22, 0.2, 0.14, SLOT.LEAF, 0.8 + 0.08 * i, 2, 8, 0.3, id + 30 + i);
+    } else { const p = at(0.5, 0.5); gnarl(K, p[0], p[1], p[2] - 0.04, p[2] + 0.16, 0.14, 0.11, 8, id, 0, SLOT.TIMBER); const dd = downAt(p); hole(K, p[0] + dd[0] * 0.14, p[1] + dd[1] * 0.14, p[2] + 0.04, 0.045, dd, id + 5, false, SLOT.TIMBER, 0.75); }
+  } else { // rock outcrop: stacked rounded boulders with a cave, moss on top
+    const p = at(0.5, 0.5), dd = downAt(p);
+    const b1: V3 = [p[0], p[1], p[2] - 0.06];
+    dome(K, b1[0], b1[1], b1[2], 0.34, 0.28, 0.3, SLOT.STONE, 0.92, 4, 11, 0.18, id);
+    dome(K, p[0] + 0.26, p[1] + 0.22, p[2] - 0.05, 0.22, 0.2, 0.2, SLOT.STONE1, 1.0, 3, 10, 0.2, id + 1);
+    dome(K, p[0] - 0.12, p[1] - 0.05, p[2] + 0.18, 0.2, 0.18, 0.16, SLOT.STONE2, 1.05, 3, 10, 0.2, id + 2);
+    dome(K, p[0] - 0.18, p[1] + 0.3, p[2] - 0.05, 0.14, 0.12, 0.1, SLOT.STONE1, 0.95, 2, 9, 0.2, id + 3);
+    dome(K, p[0] - 0.1, p[1] - 0.05, p[2] + 0.31, 0.14, 0.12, 0.05, slot, 1.0, 2, 9, 0.2, id + 4);
+    hole(K, p[0] + dd[0] * 0.3, p[1] + dd[1] * 0.3, p[2] - 0.02, 0.1, dd, id + 6, false, SLOT.STONE, 0.85);
+  }
+}

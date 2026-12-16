@@ -25,8 +25,6 @@ export interface Extras {
   hab?: boolean;
   /** Wildwood (R13): an animal den, not a house: earth and rock walls with no window, door frame, step, timber or beam ends; every opening is a blind wall except the door, which is a plain dark den mouth. */
   wild?: boolean;
-  /** Wildwood (R13 #171): the home type of this den cell (0 sett, 1 warren, 2 drey, 3 lodge, 4 hollow tree, 5 rock outcrop); chosen per building vertex by the engine. */
-  home?: number;
   /** Kelp Hollow (R13): pressure-hull habitats: painted steel plate walls with weld seams and rivet rows, small round viewports with thick brass rings, rounded hull caps for roofs (no decks), a ballast pad at the base, a wet-porch hatch, and reef growth (coral heads, sponges, kelp tufts) on the pad and the roof. Implies the `hab` wall paths. */
   hull?: boolean;
   /** Kelp Hollow: corner mask (canonical corners) of the tall hulls (three storeys or more): each carries a surface buoy mast on its cap. */

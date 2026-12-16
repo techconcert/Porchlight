@@ -5,7 +5,6 @@ import { cupola } from './walls';
 import type { States } from '../../../modules/select';
 import { terraceCorner } from './terrace';
 import { fieldNormal, rim, roll, slab } from './roofparts';
-import { wildHome } from './wild';
 import { extras } from './extras';
 import { coverRoof, hoist, snowCap } from './roofcover';
 
@@ -546,7 +545,6 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
 
   // Dormer: a small gabled box on a single-slope corner, window facing the open side.
   if (wantDormer) dormer(K, S, o, k, S.eaveT, idBase, sty);
-  if (extras().home !== undefined && !o.lod && !K.mid) wildHome(K, S, extras().home!, o.seed, k); // (Wildwood: the home type's own parts)
   return out;
 }
 
