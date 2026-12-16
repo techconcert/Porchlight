@@ -19,7 +19,7 @@ export const wallFamilies: readonly WallFamily[] = [
   { name: 'Clay', tones: [0xa57e5a, 0x9a7452, 0xb08864], weight: 4 },
 ];
 export const roofColours: readonly RoofColour[] = [
-  { name: 'Moss', rgb: 0x6f8f4e, weight: 46 }, { name: 'Fern', rgb: 0x4e7a3c, weight: 30 }, { name: 'Dry grass', rgb: 0x9a8c5a, weight: 24 },
+  { name: 'Moss', rgb: 0x6f8f4e, weight: 46 }, { name: 'Fern', rgb: 0x4e7a3c, weight: 30 }, { name: 'Lichen moss', rgb: 0x7a8a4a, weight: 24 },
 ];
 const stones = [0x9a9488, 0x8c867a, 0xa6a094, 0x7e796e, 0xb0aa9c];
 const coats = [0xb8742e, 0x8a6a4a, 0x7a6a58, 0x6a5a48, 0xa87a48, 0x5c4632, 0x9a8a70];

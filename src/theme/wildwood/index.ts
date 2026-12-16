@@ -29,6 +29,6 @@ export const wildwoodTheme: Theme = {
   palette, sky, surround, openSea, sound, tools, text, keeps, ambience, mobility, residents, props,
   trades: tradeKit,
   kit: { ...bayTheme.kit, building, ground },
-  build: { ...bayTheme.build, spires: false, chimney: { gable: 0, hip: 0 }, floorsAt, plots: { max: 2, rare: 0.3 }, lane: { unpaved: true }, terraces: false, tiers: true },
+  build: { ...bayTheme.build, roofRise: bayTheme.build.roofRise * 0.6, spires: false, chimney: { gable: 0, hip: 0 }, floorsAt, plots: { max: 2, rare: 0.3 }, lane: { unpaved: true }, terraces: false, tiers: true },
   piers: { plain: true },
 };
