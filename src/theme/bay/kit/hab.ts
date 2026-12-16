@@ -45,7 +45,7 @@ export function habRoof(K: Kit, S: RoofSurf, _c: States, k: number, seed: number
     const q = rnd(id, 61), pc = pt(0.3 + 0.3 * rnd(id, 62), 0.3 + 0.3 * rnd(id, 63));
     if (q < 0.3) { K.prism(pc[0], pc[1], 0.05, pc[2] - 0.01, pc[2] + 0.07, SLOT.AWNING, 0.03, 1.05); K.prism(pc[0], pc[1], 0.028, pc[2] + 0.07, pc[2] + 0.11, SLOT.AWNING, 0.02, 1.12); }
     else if (q < 0.5) K.prism(pc[0], pc[1], 0.04, pc[2] - 0.01, pc[2] + 0.05, SLOT.PLANK, 0.03, 1);
-    else if (q < 0.7) for (let i = 0; i < 3; i++) K.prism(pc[0] + (i - 1) * 0.03, pc[1] + 0.01 * i, 0.008, pc[2] - 0.01, pc[2] + 0.18 + 0.06 * i, SLOT.LEAF, 0.005, 0.9 + 0.1 * i);
+    else if (q < 0.7) for (let i = 0; i < 3; i++) K.prism(pc[0] + (i - 1) * 0.03, pc[1] + 0.01 * i, 0.012, pc[2] - 0.01, pc[2] + 0.08 + 0.03 * i, SLOT.LEAF, 0.009, 1);
     else if (q < 0.8) { K.prism(pc[0], pc[1], 0.06, pc[2] - 0.01, pc[2] + 0.03, SLOT.TRIM, 0.02, 1); K.prism(pc[0], pc[1], 0.04, pc[2] + 0.03, pc[2] + 0.045, SLOT.RIB, 0.015, 1.05); }
     return;
   }

@@ -69,7 +69,7 @@ await view(...street); await wait(1200); await shot('street');
 const b = await page.evaluate(() => { const { grid, occ } = window.porchlight; let best = null, d = 1e9; for (let v = 0; v < grid.vertexCount; v++) { if (occ.floors(v) < 1 || grid.boundary[v]) continue; const x = grid.positions[v * 2], y = grid.positions[v * 2 + 1], e = Math.hypot(x, y); if (e < d) { d = e; best = { x, y, f: occ.floors(v) }; } } return best; });
 if (b) {
   await view([b.x + 5.5, 3.6, -b.y + 6.0], [b.x, 0.8, -b.y]); await wait(1200); await shot('habitat');
-  await view([b.x + 2.9, 1.6, -b.y + 3.4], [b.x, 0.6, -b.y]); await wait(1200); await shot('habitat-close');
+  await aim([b.x + 3.0, 2.3, -b.y + 3.6], [b.x, 0.95, -b.y]); await wait(1200); await shot('habitat-close');
 }
 // looking up at the surface
 await page.evaluate(() => { const c = window.porchlight.view.controls; c.maxPolarAngle = Math.PI; c.minPolarAngle = 0; c.enableDamping = false; c.minDistance = 0; });
@@ -112,6 +112,10 @@ const scene = await page.evaluate(() => {
     if (!occ.canAdd(v, 'pier')) continue;
     for (const n of adj[v]) if (occ.canAdd(n, 'pier')) { if (town.edit(v, 'add', () => occ.addPier(v), performance.now()) && town.edit(n, 'add', () => occ.addPier(n), performance.now())) { out.pool = { x: grid.positions[n * 2], y: grid.positions[n * 2 + 1], z: occ.groundY(n), x2: grid.positions[v * 2], y2: grid.positions[v * 2 + 1] }; break; } }
   }
+  // a level-2 tube (storey 1) alone on free ground, for a sub to rise over
+  { const used = new Set(out.tower ? [] : []); let done = false;
+    for (let a = 0; a < grid.vertexCount && !done; a++) { if (!free(a) || ctr(a) > 12 || ctr(a) < 3) continue; for (const b of adj[a]) { if (!free(b) || [...adj[a]].some((n) => occ.hasTube(n, 0) || occ.hasTube(n, 1) || occ.hasTube(n, 2)) || [...adj[b]].some((n) => occ.hasTube(n, 0) || occ.hasTube(n, 1) || occ.hasTube(n, 2))) continue;
+      if (town.edit(a, 'add', () => occ.addTube(a, 1, 3), performance.now()) && town.edit(b, 'add', () => occ.addTube(b, 1, 3), performance.now())) { out.subTube = { x: (grid.positions[a * 2] + grid.positions[b * 2]) / 2, y: (grid.positions[a * 2 + 1] + grid.positions[b * 2 + 1]) / 2, z: occ.groundY(a), dx: grid.positions[b * 2] - grid.positions[a * 2], dy: grid.positions[b * 2 + 1] - grid.positions[a * 2 + 1] }; done = true; break; } } } }
   town.rebuildAll();
   return out;
 });
@@ -131,6 +135,16 @@ if (scene.tower) {
   await ring('hull-tower-legs', t.x, t.y, t.z, 3.2, 0.9, 0.3, 1.1);
   await ring('hull-tower-legs2', t.x, t.y, t.z, 3.2, 0.9, 0.3, 3.6);
   await ring('hull-tower-ladder', t.x, t.y, t.z, 4.2, 1.6, 0.9, 5.2);
+}
+if (scene.subTube) { // a sub gliding over a level-2 tube: park a driving car (a sub) on it, side-on and from above
+  const t = scene.subTube, l = Math.hypot(t.dx, t.dy), nx = -t.dy / l, ny = t.dx / l;
+  await at(8); await page.evaluate(() => { window.porchlight.clock.speed = 0; });
+  await wait(500);
+  const ok = await page.evaluate(([x, y]) => { const c = [...window.porchlight.traffic.cars.values()].find((c) => c.state === 'drive'); if (!c) return false; c.x = x; c.y = y; c.kind = 0; c.sc = 1; return true; }, [t.x, t.y]);
+  console.log('sub over tube', ok);
+  await wait(900); // (the figures draw lifts it over the tube: top = ground + 0.65 + 0.07 + 0.18 + 0.28)
+  await aim([t.x + nx * 2.2, t.z + 1.5, -(t.y + ny * 2.2)], [t.x, t.z + 1.1, -t.y]); await wait(900); await shot('sub-over-tube');
+  await aim([t.x + nx * 1.4, t.z + 2.4, -(t.y + ny * 1.4)], [t.x, t.z + 1.0, -t.y]); await wait(900); await shot('sub-over-tube-high');
 }
 if (scene.pool) {
   const q = scene.pool;

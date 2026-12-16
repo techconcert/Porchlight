@@ -1,7 +1,7 @@
 // Kelp Hollow subs (R13 #143 first pass): the small submersible (common: a rounded two-seat hull with an acrylic bubble forward, a stern thruster with a ring, a nav light and skids) and the diver propulsion scooter (rare:
 // a torpedo body with a ring prop, two handles and a lamp, a diver holding on), both gliding at a travel height above the road graph (the Tube, for now a plain road). Procedural, rounded, three levels of detail,
 // a car-sized footprint, heading +x. No wheels, no tail lights but a small red marker. They park in the marked bays of the Tube (hidden while parked: `parks: false` drives them like any car).
-import { Builder, V, RGB, col, mulc, blob, sweep, circleSec } from '../geo';
+import { Builder, V, RGB, col, mulc, blob, sweep, beam, circleSec } from '../geo';
 import type { MobilityKit, VehicleKind } from '../kits';
 
 const SC = 1.15;
@@ -10,20 +10,28 @@ const BODIES = [HULL, col(0xf0a070), col(0xe8837a), col(0x6aa89a)];
 
 function sub(b: Builder, g: Builder, lod: number, body: RGB): void {
   const cols = lod ? 8 : 14, rows = lod ? 3 : 5;
-  blob(b, [0, 0.17, 0], [0.24, 0.1, 0.13], (i) => mulc(body, 0.9 + 0.1 * (1 - i / 4)), { rows, cols });
+  blob(b, [0, 0.17, 0], [0.25, 0.1, 0.125], (i) => mulc(body, 0.9 + 0.1 * (1 - i / 4)), { rows, cols }); // the pressure hull, a rounded egg
+  blob(b, [-0.2, 0.165, 0], [0.12, 0.06, 0.06], (i) => mulc(body, 0.85 + 0.1 * (1 - i / 3)), { rows: lod ? 2 : 3, cols: lod ? 6 : 10 }); // a tapered tail cone
   if (lod === 2) return;
-  blob(b, [0, 0.145, 0], [0.242, 0.014, 0.132], () => TEAL, { rows: 2, cols }); // a teal belt
-  blob(b, [0.12, 0.215, 0], [0.09, 0.075, 0.1], () => DOME, { rows: lod ? 3 : 4, cols: lod ? 7 : 10 }); // the acrylic crew bubble (small: a two-seater)
-  blob(b, [0.2, 0.2, 0], [0.012, 0.012, 0.012], () => BRASS, { rows: 2, cols: 5 });
+  blob(b, [0, 0.145, 0], [0.252, 0.014, 0.127], () => TEAL, { rows: 2, cols }); // a teal belt
+  blob(b, [0.115, 0.225, 0], [0.105, 0.085, 0.105], () => DOME, { rows: lod ? 3 : 4, cols: lod ? 7 : 12 }); // the acrylic crew bubble, big and forward
+  blob(b, [0.17, 0.12, 0], [0.04, 0.03, 0.07], () => mulc(TEAL, 0.9), { rows: 2, cols: lod ? 6 : 8 }); // a nose bumper under the bubble
   for (const sz of [-0.07, 0.07]) sweep(b, [[-0.16, 0.06, sz], [0.16, 0.06, sz]], circleSec(0.012, lod ? 4 : 6), () => STEEL, { up: [0, 1, 0], round: 0.5, full: true }); // skids
+  beam(b, [-0.27, 0.19, 0], [-0.33, 0.31, 0], 0.016, 0.05, 0.006, () => TEAL, { up: [0, 0, 1], round: 0.5 }); // the tail fin
   if (lod === 0) {
     for (const sx of [-0.1, 0.1]) for (const sz of [-0.07, 0.07]) sweep(b, [[sx, 0.06, sz], [sx, 0.12, sz * 0.8]], circleSec(0.007, 4), () => STEEL, { up: [1, 0, 0], round: 0.3 });
-    sweep(b, [[-0.27, 0.17, 0], [-0.3, 0.17, 0]], circleSec(0.05, 10), () => BRASS, { up: [1, 0, 0], round: 0.6, full: true }); // the thruster ring
-    blob(b, [-0.285, 0.17, 0], [0.012, 0.035, 0.035], () => STEEL, { rows: 2, cols: 6 });
+    for (const sz of [-1, 1]) {
+      beam(b, [-0.22, 0.16, sz * 0.045], [-0.3, 0.16, sz * 0.15], 0.05, 0.012, 0.005, () => TEAL, { up: [0, 1, 0], round: 0.5 }); // tail planes
+      blob(b, [-0.02, 0.13, sz * 0.135], [0.06, 0.028, 0.028], () => STEEL, { rows: 3, cols: 8 }); // side thruster pods
+      blob(b, [0.12, 0.2, sz * 0.095], [0.02, 0.012, 0.012], () => LAMP, { rows: 2, cols: 5 });
+    }
+    blob(b, [-0.33, 0.17, 0], [0.022, 0.05, 0.05], () => TEAL, { rows: 4, cols: 12 }); // the thruster shroud
+    blob(b, [-0.345, 0.17, 0], [0.012, 0.026, 0.026], () => STEEL, { rows: 2, cols: 8 }); // the prop hub
     blob(b, [-0.05, 0.268, 0], [0.012, 0.016, 0.012], () => RED, { rows: 2, cols: 5 }); // marker
-    blob(b, [0.02, 0.2, 0.035], [0.025, 0.03, 0.02], () => SUIT, { rows: 2, cols: 6 }); blob(b, [0.02, 0.2, -0.035], [0.025, 0.03, 0.02], () => SUIT, { rows: 2, cols: 6 });
+    blob(b, [0.06, 0.225, 0.035], [0.03, 0.035, 0.025], () => SUIT, { rows: 2, cols: 6 }); blob(b, [0.06, 0.225, -0.035], [0.03, 0.035, 0.025], () => SUIT, { rows: 2, cols: 6 }); // two crew in the bubble
   }
-  blob(g, [0.235, 0.17, 0.055], [0.014, 0.014, 0.014], () => LAMP, { rows: 2, cols: 5 }); blob(g, [0.235, 0.17, -0.055], [0.014, 0.014, 0.014], () => LAMP, { rows: 2, cols: 5 });
+  blob(g, [0.235, 0.17, 0.055], [0.016, 0.016, 0.016], () => LAMP, { rows: 2, cols: 5 }); blob(g, [0.235, 0.17, -0.055], [0.016, 0.016, 0.016], () => LAMP, { rows: 2, cols: 5 });
+  blob(g, [-0.05, 0.27, 0], [0.01, 0.012, 0.01], () => LAMP, { rows: 2, cols: 5 }); // the nav light
 }
 function scooter(b: Builder, g: Builder, lod: number, body: RGB): void {
   blob(b, [0, 0.16, 0], [0.16, 0.045, 0.045], (i) => mulc(body, 0.9 + 0.1 * (1 - i / 3)), { rows: lod ? 2 : 4, cols: lod ? 7 : 12 });

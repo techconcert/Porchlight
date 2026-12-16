@@ -253,7 +253,7 @@ export function waterLayer(T: Tris, s: States, fall = 0, narrow = false, earth =
 export function pipelineLayer(T: Tris, s: States): void {
   const PIPE_R = 0.062, PIPE_Y = 0.098, SEG = 8, RXY = PIPE_R / QUAD; // (x and y of a template are in cell units, z in metres)
   for (let k = 0; k < 4; k++) {
-    if (isSea(s[k]!)) continue;
+    if (isSea(s[k]!) || s[k] === 7) continue; // (open sea, and a pier corner: the terrain mesh is the ground there, a template sand patch showed as a pale slab under a moon pool)
     const A = P[k]!, Ma = mid(k), Mb = mid((k + 3) % 4);
     const pt = (u: number, t: number, z: number): V3 => [A[0] + u * (Ma[0] - A[0]) + t * (Mb[0] - A[0]), A[1] + u * (Ma[1] - A[1]) + t * (Mb[1] - A[1]), z];
     T.face([pt(0, 0, 0), pt(1, 0, 0), pt(1, 1, 0), pt(0, 1, 0)], SLOT.MEADOW, UP);
