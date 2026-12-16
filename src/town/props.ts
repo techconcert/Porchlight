@@ -261,7 +261,7 @@ export function placeProps(grid: Grid, occ: Occupancy, nbrs: number[][], buildin
     if (!theme().props.wild) out.lamps.push({ x: c.x, y: c.y });
   }
   if (!theme().props.wild) Object.assign(out, placeDecor(grid, occ, nbrs, buildings, out.lamps, seed));
-  out.trades = placeTrades(grid, occ, buildings, seed);
+  if (!theme().props.wild) out.trades = placeTrades(grid, occ, buildings, seed); // (Wildwood: a feeding spot is drawn as nature on its mound, no signs or stands)
   // Everything stands on the ground (render/props.ts re-seats the instances after every edit).
   const G = makeGroundAt(grid, occ);
   for (const list of [out.trees, out.gardens, out.lamps, out.paths, out.features, out.decor, out.trades] as { x: number; y: number; z?: number }[][]) for (const p of list) p.z = G(p.x, p.y);

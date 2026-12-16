@@ -161,6 +161,8 @@ export interface SpeciesKit {
   day: readonly DayShape[];
   /** Height of the hips per species in the figure's frame (legs are below it). */
   hip: readonly number[];
+  /** Home type (a den feature of the theme's building kit) of each species: a household's den matches who lives in it. */
+  den?: readonly number[];
 }
 
 /**

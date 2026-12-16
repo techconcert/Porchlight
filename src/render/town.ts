@@ -184,7 +184,7 @@ export class Town {
     };
     this.ctx = {
       grid, occ, slots: this.slots, vertexNeighbors: this.vertexNeighbors, roofs: this.roofs_, shingleAt: (v) => this.shingleAt(v),
-      get garages() { return t.garages; }, get doors() { return t.doors; }, get chimneys() { return t.chimneys; }, get cupolas() { return t.cupolas; }, get shopCell() { return t.shopCell; },
+      get garages() { return t.garages; }, get doors() { return t.doors; }, get chimneys() { return t.chimneys; }, get cupolas() { return t.cupolas; }, get shopCell() { return t.shopCell; }, get unit() { return t.unit; }, tradeOf: (u) => this.trades.get(u),
       get tallAt() { return t.tallAt; }, get comp() { return t.comp; }, get headAt() { return t.headAt; }, get quayOf() { return t.quayOf; },
     };
   }

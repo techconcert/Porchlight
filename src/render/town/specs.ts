@@ -26,6 +26,9 @@ export interface TownCtx {
   readonly chimneys: ReadonlyMap<number, number>;
   readonly cupolas: ReadonlyMap<number, number>;
   readonly shopCell: Uint8Array;
+  /** Building (unit) id per cell (level * V + vertex), -1 none; and the trade of a shop unit (undefined for a home). */
+  readonly unit: Int32Array;
+  tradeOf(unit: number): number | undefined;
   readonly comp: Int32Array;
   readonly headAt: ReadonlySet<number>;
   readonly quayOf: ReadonlyMap<number, number>;
@@ -123,12 +126,18 @@ export function groundSpec(ctx: TownCtx, q: number, pick: Pick, vid: number[], t
   return { key: `${theme().id}:g${pick.kind}:${lines}:${apron}${pk}${head ? ':h' + head : ''}${fall ? ':f' + fall : ''}`, make: () => theme().kit.ground(pick.canon, lines, apron, pier, head, fall) };
 }
 
-/** Wildwood: the home type of the den standing on the lowest-numbered of these vertices (0 sett, 1 warren, 2 drey, 3 lodge, 4 hollow tree, 5 rock outcrop): a lodge beside water, else a hash of the vertex. */
+/** Wildwood: the home type of the den standing on the lowest-numbered of these vertices, 5 bits per corner (see homeBits): the den type of the species that lives in its building (`SpeciesKit.den`, one household species per building,
+ *  so the resident and the den always match), or 12 + trade for a feeding spot (nature only: bush, oak, pool, beehive tree, mushroom ring, rock); undefined when no building stands there. */
 export function homeOf(ctx: TownCtx, vs: number[]): number | undefined {
   if (!vs.length) return undefined;
-  const v = Math.min(...vs), h = hash(v, 171) % 100;
-  if (ctx.vertexNeighbors[v]!.some((n) => ctx.occ.hasRiver(n)) && h < 80) return 3;
-  return h < 30 ? 0 : h < 50 ? 1 : h < 65 ? 2 : h < 80 ? 4 : 5;
+  const v = Math.min(...vs), V = ctx.grid.vertexCount;
+  let id = -1;
+  for (let l = 0; l < ctx.occ.maxFloors && id < 0; l++) id = ctx.unit[l * V + v] ?? -1;
+  if (id < 0) return undefined;
+  const t = ctx.tradeOf(id);
+  if (t !== undefined) return 12 + t;
+  const sp = theme().residents.species;
+  return sp?.den ? sp.den[sp.of(id)] : 0;
 }
 
 /** The template key and maker of one cell (`pick`, `vid`: its canonical pick and the vertices in canonical order), or null if the cell is empty. `tier`: 0 full detail, 1 mid, 2 far (the light copy). */
@@ -205,7 +214,7 @@ export function cellSpec(ctx: TownCtx, q: number, slot: number, tier = 0): CellS
       if (tw | kp) { tall = { tower: tw, keep: kp }; tallKey = `:t${tw}.${kp}`; }
     }
     const upper = theme().build.tiers ? vid.reduce((m, v, k) => m | (pick.canon[k] === 2 && ctx.occ.floors(v) > level + 1 ? 1 << k : 0), 0) : 0; // (a world whose kit roofs each tier of a stacked building)
-    const hs = theme().props.wild ? vid.map((v, k) => (pick.canon[k] === 1 ? homeOf(ctx, [v])! : 7)) : [], home = hs.some((h) => h < 7) ? hs.reduce((m, h, k) => m | (h << (3 * k)), 0) : undefined; // (Wildwood: the home type of each den vertex, 3 bits per corner, 7 = none)
+    const hs = theme().props.wild ? vid.map((v, k) => (pick.canon[k] === 1 ? homeOf(ctx, [v]) ?? 31 : 31)) : [], home = hs.some((h) => h < 31) ? hs.reduce((m, h, k) => m | (h << (5 * k)), 0) : undefined; // (Wildwood: the home type of each den vertex, 5 bits per corner, 31 = none)
     key = `${theme().id}:b${pick.kind}:${variant}:${doorArm}.${doorMask}:${garageArm}:${blind}:${chimney}:${ground ? 1 : 0}:${work}:${seed}:${gable}:${terr}:${valley}:${shoulder}:${tower}:${finial}:${bands}:${towerWalls}:${chimMode}:${chimSide}:${rise.join(',')}:${shingle.join('')}:${prof}:${bell}:${half}:${wide}:${cupola}:${dormerP}:${porch ? 1 : 0}:${gw}:${wet}:${stair ? 1 : 0}${over ? ':o' + over : ''}:${ft ? ft.found + ':' + ft.lifts.map((l) => Math.round(l * 100)).join(',') : ''}:${tier}${tallKey}${upper ? ':u' + upper : ''}${home !== undefined ? ':H' + home + 'L' + level : ''}`;
     make = () => theme().kit.building(pick.canon, variant, { found: ft?.found, lifts: ft?.lifts, home, level: home !== undefined ? level : undefined, doorArm, doorMask, garageArm, blind, chimney, ground, work, seed, gable, terr, valley, shoulder, tower, finial, bands, towerWalls, chimMode, chimSide, rise, shingle, lod: tier === 2, mid: tier === 1, prof, bell, half, wide, cupola, dormerP, porch, gw, wet, stair, tall, upper: upper || undefined, over: over || undefined });
   }
