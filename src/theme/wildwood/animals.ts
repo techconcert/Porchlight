@@ -140,8 +140,8 @@ function animal(b: Builder, s: number, lod: number, stag = false): void {
       ball([sx * hr * 0.5, oy - hr * 0.05, oz + hr * 0.7], [hr * 0.52, hr * 0.5, hr * 0.28], flat(mulc(white, 0.97)), Math.max(4, R - 3), Math.max(7, C - 6));
       if (lod < 2) ball([sx * hr * 0.5, oy, oz + hr * 0.92], [hr * 0.24, hr * 0.24, hr * 0.12], flat(col(0xf0c030)), 4, 8);
       if (lod < 1) ball([sx * hr * 0.5, oy, oz + hr * 1.0], [hr * 0.11, hr * 0.11, hr * 0.06], flat(dark), 4, 6);
-      if (near) ear([sx * hr * 0.55, oy + hr * 0.8, oz], [sx * hr * 0.7, oy + hr * 1.5, oz - hr * 0.1], hr * 0.2, hr * 0.15, mulc(L.fur, 0.85));
-      ball([sx * w * 0.9, by - h * 0.05, -len * 0.25], [w * 0.28, h * 0.72, len * 0.8], (p) => mixc(mulc(L.fur, 0.78), mulc(L.fur, 1.12), smooth(by - h * 0.5, by + h * 0.4, p[1]) * (0.5 + 0.5 * Math.sin(p[1] * 400))), Math.max(4, R - 2), Math.max(7, C - 5));
+      if (near) ear([sx * hr * 0.55, oy + hr * 0.8, oz], [sx * hr * 0.75, oy + hr * 1.05, oz - hr * 0.15], hr * 0.22, hr * 0.17, mulc(L.fur, 0.85));
+      ball([sx * w * 0.92, by - h * 0.0, -len * 0.3], [w * 0.2, h * 0.85, len * 0.5], (p) => mixc(mulc(L.fur, 0.78), mulc(L.fur, 1.12), smooth(by - h * 0.5, by + h * 0.4, p[1]) * (0.5 + 0.5 * Math.sin(p[1] * 400))), Math.max(4, R - 2), Math.max(7, C - 5));
     }
     ball([0, oy - hr * 0.35, oz + hr * 0.95], [hr * 0.17, hr * 0.2, hr * 0.28], flat(col(0xd8a850)), 4, 6);
     ball([0, by - h * 0.55, -len * 0.95], [w * 0.5, h * 0.2, len * 0.55], flat(mulc(L.fur, 0.75)), 4, 7);

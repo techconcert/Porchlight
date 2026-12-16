@@ -16,7 +16,7 @@ const aim = (cam, tgt) => page.evaluate(([c, t]) => { const { view } = window.po
 // (normalised -1..1, the toolbar covers the bottom) and re-aim until it is inside the middle of the picture. Returns the final screen position (null if the subject is gone).
 const subject = (q) => page.evaluate(({ sp, kind }) => {
   const { peds, traffic, view } = window.porchlight;
-  const a = sp !== undefined ? [...peds.walkers.values()].find((e) => e.look[1] === sp && e.state === 'walk' && e.sc > 0.9) : [...traffic.cars.values()].find((e) => e.kind === kind && e.state === 'drive' && e.sc > 0.9);
+  const a = sp !== undefined ? [...peds.walkers.values(), ...peds.outdoors.outings].find((e) => e.look[1] === sp && (e.state === 'walk' || e.kind) && e.sc > 0.9) : [...traffic.cars.values()].find((e) => e.kind === kind && e.state === 'drive' && e.sc > 0.9);
   if (!a) return null;
   const y = (sp !== undefined ? 0.07 : 0.02) + a.z, l = Math.hypot(a.dx, a.dy) || 1;
   return { x: a.x, y, z: -a.y, nx: a.dy / l, nz: a.dx / l, id: a.id };
@@ -50,17 +50,17 @@ await page.evaluate(() => { window.porchlight.view.controls.maxDistance = 1000; 
 await wait(1500);
 const built = await page.evaluate(() => { const { grid, occ } = window.porchlight; let h = 0; for (let v = 0; v < grid.vertexCount; v++) if (occ.floors(v) > 0) h++; return h; });
 check(built > 10, `generated wood has dens (${built})`);
-await page.evaluate((h) => { const { peds, clock } = window.porchlight; peds.reset(7); clock.hour = h; clock.speed = 60; }, process.env.QUICK ? 8 : 5);
+await page.evaluate(([h, sp]) => { const { peds, clock } = window.porchlight; peds.reset(7); clock.hour = h; clock.speed = sp; }, [process.env.QUICK ? 8 : 5, +(process.env.SPEED ?? 60)]);
 const kinds = new Set(), acts = new Set(), species = new Set(), prev = new Map(), shotOf = new Set(); let hours = 0, last = 5, moved = 0;
 const t0 = Date.now();
-while (!process.env.HOMES && (process.env.QUICK || process.env.ANIMALS || hours < 24.2) && Date.now() - t0 < (process.env.QUICK ? 330000 : 420000) && !((process.env.QUICK || process.env.ANIMALS) && shotOf.size >= NAMES.length + 1)) {
+while (!process.env.HOMES && (process.env.QUICK || process.env.ANIMALS || hours < 24.2) && Date.now() - t0 < (process.env.QUICK ? 330000 : 420000) && !((process.env.QUICK || process.env.ANIMALS) && shotOf.size >= (process.env.ONLY ? process.env.ONLY.split(',').length : NAMES.length + 1))) {
   await wait(500);
   const s = await page.evaluate(() => {
     const { clock, traffic, peds } = window.porchlight;
     return {
       hour: clock.hour,
       cars: [...traffic.cars.values()].filter((c) => c.state === 'drive' && c.sc > 0.9).map((c) => ({ id: c.id, kind: c.kind, x: c.x, y: c.y })),
-      walk: [...peds.walkers.values()].filter((w) => w.state === 'walk' && w.sc > 0.9).map((w) => ({ sp: w.look[1], x: w.x, y: w.y, z: w.z, dx: w.dx, dy: w.dy })),
+      walk: [...peds.walkers.values(), ...peds.outdoors.outings].filter((w) => (w.state === 'walk' || w.kind) && w.sc > 0.9).map((w) => ({ sp: w.look[1], x: w.x, y: w.y, z: w.z, dx: w.dx, dy: w.dy })),
       actors: peds.actors().map((a) => ({ act: a.act })),
     };
   });
@@ -74,10 +74,11 @@ while (!process.env.HOMES && (process.env.QUICK || process.env.ANIMALS || hours 
       const ndc = await frame({ kind }, 1.3, 0.2); // (a deer is about 0.35 tall)
       if (ndc) { shotOf.add(name); await shot(`animal-${name}-day`); }
     }
-    await page.evaluate(() => { window.porchlight.clock.speed = 60; });
+    await page.evaluate((sp) => { window.porchlight.clock.speed = sp; }, +(process.env.SPEED ?? 60));
   }
   for (const w of s.walk) {
     species.add(w.sp);
+    if (process.env.ONLY && !process.env.ONLY.split(',').includes(String(w.sp))) continue;
     const phase = process.env.ANIMALS ? 'day' : s.hour >= 8 && s.hour < 16 ? 'day' : process.env.QUICK ? '' : s.hour >= 21 || s.hour < 4.5 ? 'night' : '', tag = process.env.QUICK || process.env.ANIMALS ? String(w.sp) : w.sp + phase;
     if (phase && !shotOf.has(tag)) {
       shotOf.add(tag);
@@ -85,7 +86,7 @@ while (!process.env.HOMES && (process.env.QUICK || process.env.ANIMALS || hours 
       await wait(300);
       const hr = s.hour, ndc = await frame({ sp: w.sp }, w.sp === 4 ? 0.8 : w.sp === 6 ? 1.2 : w.sp === 11 ? 1.1 : w.sp === 10 ? 0.9 : 0.6, w.sp === 6 ? 0.2 : w.sp === 8 ? 0.1 : 0.06);
       if (ndc) { if (process.env.ANIMALS) { await at(12); await wait(600); } await shot(`animal-${NAMES[w.sp]}${w.sp === 6 ? '-resident' : ''}-${phase}`); if (process.env.ANIMALS) await at(hr); } else shotOf.delete(tag);
-      await page.evaluate(() => { window.porchlight.clock.speed = 60; });
+      await page.evaluate((sp) => { window.porchlight.clock.speed = sp; }, +(process.env.SPEED ?? 60));
     }
   }
 }
@@ -99,7 +100,7 @@ if (!process.env.QUICK && !process.env.HOMES) {
 }
 // each home type close up (the engine's own pick per building vertex), day and night
 const HN = ['sett', 'warren', 'drey', 'lodge', 'owl', 'bearcave', 'fox', 'otter', 'mole', 'boar', 'hedgehog', 'deerbed', 'berries', 'acorns', 'pool', 'hive', 'mushrooms', 'rock'];
-const homes = await page.evaluate(async () => {
+const findHomes = () => page.evaluate(async () => {
   const { grid, occ, data } = window.porchlight, { theme } = await import('/src/theme/index.ts'), sp = theme().residents.species, out = {};
   for (const b of data.buildings) {
     const code = b.kind === 'workplace' ? (b.trade === undefined ? undefined : 12 + b.trade) : sp.den[sp.of(b.id)];
@@ -110,9 +111,11 @@ const homes = await page.evaluate(async () => {
   }
   return out;
 });
+const homes = await findHomes();
 console.log('homes found', Object.keys(homes).map((k) => HN[k]).join(','));
 check(Object.keys(homes).length >= 10, `several home types present (${Object.keys(homes).length})`);
-for (const [hour, tag] of [[12, 'day'], [23, 'night']]) {
+const shootHomes = async (homes, list) => {
+for (const [hour, tag] of list) {
   await at(hour);
   for (const [k, c] of Object.entries(homes)) {
     // the clearest of eight angles: fewest trees (and the biggest crowns) between the camera and the mound, a low close view
@@ -125,11 +128,22 @@ for (const [hour, tag] of [[12, 'day'], [23, 'night']]) {
       }
       return best;
     }, [c]);
-    const R = HN[k] === 'sett' ? 0.45 : ['mole', 'deerbed', 'mushrooms', 'berries', 'pool'].includes(HN[k]) ? 0.55 : 1, up = HN[k] === 'owl' ? 1.9 : 1.7, ty = HN[k] === 'owl' ? 0.8 : 0.1; // (a sett: the mouths are on the flanks of the mound, so a close low view from several sides)
+    const R = HN[k] === 'owl' ? 1.5 : 0.95, up = HN[k] === 'owl' ? 2.4 : 2.1, ty = HN[k] === 'owl' ? 0.8 : 0.1; // (a close view from above the nearest trees: neighbouring dens and trunks stand in the way of a low one)
     if (HN[k] === 'sett') { for (const [i, a] of [0, 1.57, 3.14, 4.71].entries()) { await aim([c.x + Math.cos(a) * 1.5, c.z + 0.45, -c.y + Math.sin(a) * 1.5], [c.x, c.z + 0.12, -c.y]); await wait(700); await shot(`home-sett-${tag}-${i}`); } continue; }
-    await aim([c.x + (cam.px - c.x) * R, c.z + up * (R < 1 ? 0.7 : 1), -(c.y + (cam.py - c.y) * R)], [c.x, c.z + ty, -c.y]); await wait(900); await shot(`home-${HN[k]}-${tag}`);
+    await aim([c.x + (cam.px - c.x) * R, c.z + up, -(c.y + (cam.py - c.y) * R)], [c.x, c.z + ty, -c.y]); await wait(900); await shot(`home-${HN[k]}-${tag}`);
   }
 }
+};
+await shootHomes(homes, process.env.NIGHT ? [[12, 'day'], [23, 'night']] : [[12, 'day']]);
+// feeding spots missing from this island (a few trades per seed): other seeds, just those
+for (const seed of [3, 12, 21, 30]) {
+  const want = [12, 13, 14, 15, 16, 17].filter((c) => !homes[c]); if (!want.length) break;
+  await page.evaluate((s) => window.porchlight.generate(s), seed); await wait(1500);
+  const more = await findHomes(), pick = Object.fromEntries(Object.entries(more).filter(([k]) => want.includes(+k)));
+  Object.assign(homes, pick); if (Object.keys(pick).length) await shootHomes(pick, [[12, 'day']]);
+}
+check(Object.keys(homes).length >= 16, `den types and feeding spots shot (${Object.keys(homes).length} of 18)`);
+await page.evaluate(() => window.porchlight.generate(7)); await wait(1500);
 // a fallen-log bridge where a trail crosses a stream (two views)
 const br = await page.evaluate(() => { const { grid, occ } = window.porchlight; const out = []; for (let v = 0; v < grid.vertexCount; v++) if (occ.isBridge(v)) out.push({ x: grid.positions[v * 2], y: grid.positions[v * 2 + 1], z: occ.groundY(v) }); return out; });
 console.log('bridges', br.length);
