@@ -45,7 +45,7 @@ const sstep = (a: number, b: number, x: number) => { const t = Math.min(1, Math.
  * `fall` (v4 #57): the waterfall code of the cell's four edges, base 3 digits (edge e = corners e to e + 1: 0 none, 1 water runs from e to e + 1, 2 the other way). Along a fall edge the sheet and the bank walls
  * are cut finer through the band of the drop (the renderer lifts them, render/falls.ts), and the water at the foot of the drop is the foam of the plunge pool.
  */
-export function waterLayer(T: Tris, s: States, fall = 0, narrow = false): void {
+export function waterLayer(T: Tris, s: States, fall = 0, narrow = false, earth = false): void {
   if (!s.some(isRiver)) return;
   const mouth = [0, 1, 2, 3].some((k) => mouthCorner(s, k));
   for (let k = 0; k < 4; k++) {
@@ -59,8 +59,8 @@ export function waterLayer(T: Tris, s: States, fall = 0, narrow = false): void {
     const rA = open(s[(k + 1) % 4]!), rB = open(s[(k + 3) % 4]!), rD = open(s[(k + 2) % 4]!);
     const seaA = isRiver(s[k]!) && isSea(s[(k + 1) % 4]!), seaB = isRiver(s[k]!) && isSea(s[(k + 3) % 4]!);
     /** Bank wall along a polyline of (u, t) points; `toward(i)` is the horizontal direction (cell vector) the wall faces, into the water. */
-    const EK = narrow ? 0.74 : 1; // (seguia: a tall bank face at a drop is a darker earth, not a pale wall)
-    const wall = (path: [number, number][], toward: (i: number) => V3, shift: (q: [number, number], w: number) => [number, number], slot: (i: number) => number = () => SLOT.STONE, cheek = -1) => {
+    const EK = narrow ? 0.74 : earth ? 0.9 : 1; // (seguia: a tall bank face at a drop is a darker earth, not a pale wall)
+    const wall = (path: [number, number][], toward: (i: number) => V3, shift: (q: [number, number], w: number) => [number, number], slot: (i: number) => number = () => (earth ? SLOT.PLANK : SLOT.STONE), cheek = -1) => {
       // Outward horizontal unit normal of each segment (perpendicular to it, on the side `toward` faces), and at each path point the average of its two segments': one shared normal per point.
       const segN = path.slice(0, -1).map((q, i): [number, number] => {
         const a = pt(q[0], q[1], 0), b = pt(path[i + 1]![0], path[i + 1]![1], 0), tw = toward(i), tl = Math.hypot(b[0] - a[0], b[1] - a[1]);

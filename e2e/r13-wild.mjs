@@ -1,6 +1,6 @@
 // Release 13 Wildwood phase 1 check (#169 #170, first pass of #172): boots ?world=wildwood&worlds=all, generates a wood, runs a game day at speed, checks animals of several species walk, deer herds move on the trails,
 // the species acts appear and there are no console errors; screenshots the island, a trail with animals, each species close-up, dusk, night (fireflies) and autumn.
-// Run: CHROME_PATH=/opt/pw-browsers/chromium node e2e/r13-wild.mjs  -> /mnt/project-files/r13/wild/p1-*.png (software GL, several minutes). QUICK=1 skips the game day.
+// Run: CHROME_PATH=/opt/pw-browsers/chromium node e2e/r13-wild.mjs  -> /mnt/project-files/r13/wild/p2-*.png (software GL, several minutes). QUICK=1 skips the game day.
 import { mkdirSync, statSync } from 'node:fs';
 import { launch } from './fixtures.mjs';
 const OUT = '/mnt/project-files/r13/wild/';
@@ -9,7 +9,7 @@ const f = await launch({ port: 5181, dsf: 1, frozen: true, query: '?world=wildwo
 const { page, errors, wait, view, at } = f;
 const fails = [];
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) fails.push(msg); };
-const shot = async (name) => { const path = `${OUT}p1-${name}.png`; await page.screenshot({ path }); console.log('shot', path, statSync(path).size, 'bytes'); };
+const shot = async (name) => { const path = `${OUT}p2-${name}.png`; await page.screenshot({ path }); console.log('shot', path, statSync(path).size, 'bytes'); };
 const NAMES = ['fox', 'rabbit', 'badger', 'hedgehog', 'squirrel', 'beaver', 'deer'];
 
 check(await page.evaluate(async () => (await import('/src/theme/index.ts')).theme().id) === 'wildwood', 'theme is wildwood');
@@ -36,11 +36,12 @@ while (!process.env.QUICK && hours < 24.2 && Date.now() - t0 < 420000) {
   for (const a of s.actors) acts.add(a.act);
   for (const w of s.walk) {
     species.add(w.sp);
-    if (!shotOf.has(w.sp) && shotOf.size < 7) {
-      shotOf.add(w.sp);
+    const phase = s.hour >= 7 && s.hour < 17 ? 'day' : s.hour >= 21 || s.hour < 4.5 ? 'night' : '', tag = w.sp + phase;
+    if (phase && !shotOf.has(tag)) {
+      shotOf.add(tag);
       await page.evaluate(() => { window.porchlight.clock.speed = 0; });
       const l = Math.hypot(w.dx, w.dy) || 1, nx = w.dy / l, nz = w.dx / l;
-      await view([w.x + nx * 1.1, 0.7 + w.z, -w.y + nz * 1.1], [w.x, 0.12 + w.z, -w.y]); await wait(700); await shot(`animal-${NAMES[w.sp]}`);
+      await view([w.x + nx * 1.1, 0.7 + w.z, -w.y + nz * 1.1], [w.x, 0.12 + w.z, -w.y]); await wait(700); await shot(`animal-${NAMES[w.sp]}-${phase}`);
       await page.evaluate(() => { window.porchlight.clock.speed = 60; });
     }
   }
@@ -51,6 +52,25 @@ if (!process.env.QUICK) {
   check(hours >= 24, `ran a full game day (${hours.toFixed(1)} h)`);
   check(species.size >= 3, `several species walked: ${[...species].map((i) => NAMES[i]).join(', ')}`);
   check(moved > 0, 'deer and foxes move on the trails'); check(acts.size >= 2, `residents did acts: ${[...acts].join(', ')}`);
+}
+// each home type close up (the engine's own pick per building vertex), day and night
+const homes = await page.evaluate(async () => {
+  const { grid, occ, data } = window.porchlight, { homeOf } = await import('/src/render/town/specs.ts'), out = {};
+  const ctx = { vertexNeighbors: data.nbrs, occ };
+  for (let v = 0; v < grid.vertexCount; v++) {
+    if (occ.floors(v) < 1 || grid.boundary[v]) continue;
+    const h = homeOf(ctx, [v]);
+    if (h === undefined || (out[h] && Math.hypot(grid.positions[v * 2], grid.positions[v * 2 + 1]) > Math.hypot(out[h].x, out[h].y))) continue;
+    out[h] = { x: grid.positions[v * 2], y: grid.positions[v * 2 + 1], z: occ.groundY(v) };
+  }
+  return out;
+});
+const HN = ['sett', 'warren', 'drey', 'lodge', 'hollow', 'rock'];
+console.log('homes found', Object.keys(homes).map((k) => HN[k]).join(','));
+check(Object.keys(homes).length >= 4, `several home types present (${Object.keys(homes).length})`);
+for (const [hour, tag] of [[12, 'day'], [23, 'night']]) {
+  await at(hour);
+  for (const [k, c] of Object.entries(homes)) { await view([c.x + 5, c.z + 5, -c.y + 6.2], [c.x, c.z + 0.5, -c.y]); await wait(900); await shot(`home-${HN[k]}-${tag}`); }
 }
 const day = [[0, 70, 62], [0, 0, 0]], street = [[6, 4, 8], [0, 0, 0]];
 await at(12); await view(...day); await wait(1500); await shot('overview');

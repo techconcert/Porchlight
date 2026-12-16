@@ -223,7 +223,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
         for (let q = 0; q + 1 < pf.length; q++) { const [o0, h0] = pf[q]!, [o1, h1] = pf[q + 1]!, nn: V3 = [N3[0] * (h0 - h1), N3[1] * (h0 - h1), o1 - o0]; K.quad(Pt(xa, o0, h0), Pt(xb, o0, h0), Pt(xb, o1, h1), Pt(xa, o1, h1), SLOT.STEP, nn, [0.95 + 0.1 * q / 4, 0.95 + 0.1 * q / 4, 0.95 + 0.1 * (q + 1) / 4, 0.95 + 0.1 * (q + 1) / 4] as [number, number, number, number]); }
         continue;
       }
-      K.quad(Pt(x0, 0, PL), Pt(x1, 0, PL), Pt(x1, PO + 0.008, PL), Pt(x0, PO + 0.008, PL), SLOT.STONEB + owner, UP, [1, 1, 1.05, 1.05]);
+      K.quad(Pt(x0, 0, PL), Pt(x1, 0, PL), Pt(x1, PO + 0.008, PL), Pt(x0, PO + 0.008, PL), WILD ? SLOT.WALL + owner : SLOT.STONEB + owner, UP, WILD ? [0.8, 0.8, 0.8, 0.8] : [1, 1, 1.05, 1.05]); // (a den's ledge is earth, in the wall's colour)
       if (MUD) K.quad(Pt(x0, PO, 0), Pt(x1, PO, 0), Pt(x1, PO, PL), Pt(x0, PO, PL), SLOT.WALL + owner, N3, [0.66, 0.66, 0.8, 0.8]); // (mudbrick: a darker earthen footing in the wall's own colour, no pale stone band)
       else if (lod) {
         // Light copy (tier 2, 28+ units away, where a stone is sub-pixel): the plinth as one toned quad, the mean of the stones over the mortar.
@@ -500,7 +500,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
       }
     }
     if (near && !MUD && !HAB) post(K, cx + jx, cy + jy, zb, FH - 0.03, AL ? 0.046 : 0.068, AL ? 0.04 : 0.058, stoneW ? SLOT.STONEB + owner : SLOT.TIMBER, stoneW ? 0.95 : 1, false);
-    if (ground) { if (near && !K.mid) stoneDrum(K, cx, cy, -fd, PL + 0.008, 0.082, seed * 131 + arm, SLOT.STONEB + owner); else if (near) post(K, cx, cy, -fd, PL + 0.008, 0.082, 0.074, SLOT.STONEB + owner, 0.95, true); else K.prism(cx, cy, 0.082, -fd, PL + 0.008, SLOT.STONEB + owner, 0.034, 0.95); }
+    if (ground && !WILD) { if (near && !K.mid) stoneDrum(K, cx, cy, -fd, PL + 0.008, 0.082, seed * 131 + arm, SLOT.STONEB + owner); else if (near) post(K, cx, cy, -fd, PL + 0.008, 0.082, 0.074, SLOT.STONEB + owner, 0.95, true); else K.prism(cx, cy, 0.082, -fd, PL + 0.008, SLOT.STONEB + owner, 0.034, 0.95); }
   }
 
   // Masonry of a medieval tower or keep: a battered plinth course at the foot (a soft bevelled stone band that steps out a little, the baked foot shade darkening it into the ground).

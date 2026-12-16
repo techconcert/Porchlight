@@ -99,6 +99,8 @@ export interface BuildingOpts {
   mid?: boolean;
   /** Stable jitter seed (0..15) from the cell position. */
   seed?: number;
+  /** Wildwood: the home type of the den (see `Extras.home`), chosen per building vertex; absent in every other world. */
+  home?: number;
   /** Bit k: canonical corner k is water at ground level (a wall facing it gets no skirt over the bank). */
   wet?: number;
   /** Bit k: canonical corner k stands on stilts over the sea (first storey of a stilt house; a world may make a boathouse of it). */

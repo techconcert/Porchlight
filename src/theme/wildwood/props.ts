@@ -39,8 +39,8 @@ function tree(b: Builder, kind: TreeKind, x: number, z: number, s: number, lod: 
 /** Fireflies: a few soft glowing dots drifting round the crown (an additive shell the engine fades in at night). */
 function treeGlow(b: Builder, kind: TreeKind, lod: number): boolean {
   if (lod === 2) return false;
-  const n = kind === 'conifer' ? 5 : 7, R = kind === 'conifer' ? 0.32 : 0.46;
-  for (let k = 0; k < n; k++) { const a = rnd(k, 1) * 6.28, r = R * (0.5 + 0.6 * rnd(k, 2)); blob(b, [Math.cos(a) * r, 0.12 + 0.35 * rnd(k, 3), Math.sin(a) * r], [0.012, 0.012, 0.012], () => (k % 2 ? firefly : fireflyC), { rows: 2, cols: 5 }); }
+  const n = kind === 'conifer' ? 8 : 12, R = kind === 'conifer' ? 0.32 : 0.46;
+  for (let k = 0; k < n; k++) { const a = rnd(k, 1) * 6.28, r = R * (0.5 + 0.6 * rnd(k, 2)); blob(b, [Math.cos(a) * r, 0.12 + 0.35 * rnd(k, 3), Math.sin(a) * r], [0.03, 0.03, 0.03], () => (k % 2 ? firefly : fireflyC), { rows: 2, cols: 5 }); }
   return true;
 }
 const none = (): void => {};

@@ -123,6 +123,14 @@ export function groundSpec(ctx: TownCtx, q: number, pick: Pick, vid: number[], t
   return { key: `${theme().id}:g${pick.kind}:${lines}:${apron}${pk}${head ? ':h' + head : ''}${fall ? ':f' + fall : ''}`, make: () => theme().kit.ground(pick.canon, lines, apron, pier, head, fall) };
 }
 
+/** Wildwood: the home type of the den standing on the lowest-numbered of these vertices (0 sett, 1 warren, 2 drey, 3 lodge, 4 hollow tree, 5 rock outcrop): a lodge beside water, else a hash of the vertex. */
+export function homeOf(ctx: TownCtx, vs: number[]): number | undefined {
+  if (!vs.length) return undefined;
+  const v = Math.min(...vs), h = hash(v, 171) % 100;
+  if (ctx.vertexNeighbors[v]!.some((n) => ctx.occ.hasRiver(n)) && h < 80) return 3;
+  return h < 30 ? 0 : h < 50 ? 1 : h < 65 ? 2 : h < 80 ? 4 : 5;
+}
+
 /** The template key and maker of one cell (`pick`, `vid`: its canonical pick and the vertices in canonical order), or null if the cell is empty. `tier`: 0 full detail, 1 mid, 2 far (the light copy). */
 export function cellSpec(ctx: TownCtx, q: number, slot: number, tier = 0): CellSpec | null {
   const st = states(ctx, q, slot);
@@ -197,8 +205,9 @@ export function cellSpec(ctx: TownCtx, q: number, slot: number, tier = 0): CellS
       if (tw | kp) { tall = { tower: tw, keep: kp }; tallKey = `:t${tw}.${kp}`; }
     }
     const upper = theme().build.tiers ? vid.reduce((m, v, k) => m | (pick.canon[k] === 2 && ctx.occ.floors(v) > level + 1 ? 1 << k : 0), 0) : 0; // (a world whose kit roofs each tier of a stacked building)
-    key = `${theme().id}:b${pick.kind}:${variant}:${doorArm}.${doorMask}:${garageArm}:${blind}:${chimney}:${ground ? 1 : 0}:${work}:${seed}:${gable}:${terr}:${valley}:${shoulder}:${tower}:${finial}:${bands}:${towerWalls}:${chimMode}:${chimSide}:${rise.join(',')}:${shingle.join('')}:${prof}:${bell}:${half}:${wide}:${cupola}:${dormerP}:${porch ? 1 : 0}:${gw}:${wet}:${stair ? 1 : 0}${over ? ':o' + over : ''}:${ft ? ft.found + ':' + ft.lifts.map((l) => Math.round(l * 100)).join(',') : ''}:${tier}${tallKey}${upper ? ':u' + upper : ''}`;
-    make = () => theme().kit.building(pick.canon, variant, { found: ft?.found, lifts: ft?.lifts, doorArm, doorMask, garageArm, blind, chimney, ground, work, seed, gable, terr, valley, shoulder, tower, finial, bands, towerWalls, chimMode, chimSide, rise, shingle, lod: tier === 2, mid: tier === 1, prof, bell, half, wide, cupola, dormerP, porch, gw, wet, stair, tall, upper: upper || undefined, over: over || undefined });
+    const home = theme().props.wild ? homeOf(ctx, vid.filter((_, k) => pick.canon[k] === 1)) : undefined; // (Wildwood: the home type of the den, per building vertex)
+    key = `${theme().id}:b${pick.kind}:${variant}:${doorArm}.${doorMask}:${garageArm}:${blind}:${chimney}:${ground ? 1 : 0}:${work}:${seed}:${gable}:${terr}:${valley}:${shoulder}:${tower}:${finial}:${bands}:${towerWalls}:${chimMode}:${chimSide}:${rise.join(',')}:${shingle.join('')}:${prof}:${bell}:${half}:${wide}:${cupola}:${dormerP}:${porch ? 1 : 0}:${gw}:${wet}:${stair ? 1 : 0}${over ? ':o' + over : ''}:${ft ? ft.found + ':' + ft.lifts.map((l) => Math.round(l * 100)).join(',') : ''}:${tier}${tallKey}${upper ? ':u' + upper : ''}${home !== undefined ? ':H' + home : ''}`;
+    make = () => theme().kit.building(pick.canon, variant, { found: ft?.found, lifts: ft?.lifts, home, doorArm, doorMask, garageArm, blind, chimney, ground, work, seed, gable, terr, valley, shoulder, tower, finial, bands, towerWalls, chimMode, chimSide, rise, shingle, lod: tier === 2, mid: tier === 1, prof, bell, half, wide, cupola, dormerP, porch, gw, wet, stair, tall, upper: upper || undefined, over: over || undefined });
   }
   return { key, make, pick, vid };
 }
