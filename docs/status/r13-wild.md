@@ -23,10 +23,16 @@ src/theme/kits.ts (SpeciesKit, ActDef.species), src/theme/types.ts (Palette.noPo
 - #173: deer and fox swing their legs (VehicleKind.hip, per-kind leg material, phase from distance travelled; rigid vehicles keep the shared material); birds live in flocks of five and take off together, twice as many perches used.
 - e2e/r13-wild.mjs: home close-ups pick the clearest of eight angles; animal close-ups re-read the live walker.
 
+## Round 4 (Opus review of round 3)
+- Dens: `mound.ts` now builds a round dome per den vertex (cosine ramp, zero slope at crest and ground, over half an edge from the vertex and from ridge segments towards neighbouring den vertices), in the meadow colour so it blends into the ground; coarse tiers 3 and 5 segments per quadrant, no cell-aligned plateaus or peaks. (The big faceted hills in the shots are the engine terrain levels, unchanged.)
+- Stream banks (Wildwood only, `GroundLook.earth`): a rounded grassy slope into the water instead of a vertical wall, with reed clumps and small stones (`bay/kit/ground.ts`).
+- Forest: trees may stand beside dens (never beside a trail or stream), 85 percent of such vertices, clumps of 3 to 6 with a random main kind (broadleaf, conifer, blossom): 120 -> about 970 trees on seed 7.
+- No piers in Wildwood (`generate.ts`): the dark fence-like structure on the far shore was a generated pier with stilt houses.
+- Fallen-log bridges: a bridge cell is a laid-log deck with a thick log along each outer edge, no parapet or stone arch (`bay/kit/build.ts`, `logBridge`).
+- Flocks: followers land on the free perch nearest their leader's destination, so the five fly together as a moving group.
+- e2e/r13-wild.mjs: close-ups failed because `view.follow` eases the orbit target down to y = 0 (SURFACE ease in render/scene.ts); `aim()` pins `follow.surface` to the target height. Deer are herd vehicles and are aimed at via the traffic car. Setts: four low views round the mound. Shots are p4-*.
+
 ## Remaining gaps
-- Fallen-log bridges over streams not done; moose and bear not done; hollow tree and drey sometimes pick the small stump variant.
-- Home type is per building vertex, not per household species (a template cannot know the resident); no dam pieces for the Dam tool yet; hollow and drey trunks are thin and the dens' timber X braces on gables still show.
-- Herds still slide (no leg swing in the vehicle shader); no bird flocks, fallen-log bridges, denser forest or extra logs and ferns; moose and bear (#173).
-- Animal close-up shots frame badly (camera lands on the trail, animals tiny); rabbit and deer were not caught in the scan.
+- The log bridge reads as a timber deck with side logs, not yet a single fallen trunk; moose and bear not done; dam pieces for the Dam tool; hollow and drey trunks thin.
+- Engine terrain (levels) is still faceted at ridges (shared with every world).
 - Outdoor acts run in the day window only; squirrel nut burying is not season gated.
-- Perf run for Wildwood not repeated this round.
