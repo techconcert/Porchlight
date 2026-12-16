@@ -81,7 +81,7 @@ export function place(ctx: PlaceCtx, key: string, make: () => Template, q: numbe
   // A ground floor on a slope: the part of its template below the floor line (the foundation, the lower treads of a stoop) is cut at the plinth surface under it, and the contact shade rides that surface (`bfr`, `bhq`).
   const bfr = hc === null && relief && slot === 1 ? frameOf(pick.perm) : null, bhq = bfr ? [0, 1, 2, 3].map((c) => ctx.occ.groundY(ctx.grid.quads[q * 4 + c]!)) : null, onSlope = bhq !== null && !bhq.every((h) => h === baseY);
   const gx = vid.map((v) => gp[v * 2]!), gy = vid.map((v) => gp[v * 2 + 1]!);
-  const bend = slot > 0 && theme().build.straight ? null : bendField(ctx.grid, q, vid, gx, gy), dq = [0, 0];
+  const bend = bendField(ctx.grid, q, vid, gx, gy), dq = [0, 0];
   // Quads with a strong bilinear twist would pull wall details off the wall: drop the loose ones (shutters, trim, ribs, steps); timber and iron stay so frames, posts, awnings and lanterns survive.
   const mean = (Math.hypot(gx[1]! - gx[0]!, gy[1]! - gy[0]!) + Math.hypot(gx[2]! - gx[1]!, gy[2]! - gy[1]!) + Math.hypot(gx[3]! - gx[2]!, gy[3]! - gy[2]!) + Math.hypot(gx[0]! - gx[3]!, gy[0]! - gy[3]!)) / 4;
   const twisted = Math.hypot(gx[0]! - gx[1]! + gx[2]! - gx[3]!, gy[0]! - gy[1]! + gy[2]! - gy[3]!) > TWIST_LIMIT * mean;

@@ -48,7 +48,6 @@ export const lanternTheme: Theme = {
     plots: { max: 2, rare: 0.3 },
     terraces: false,
     spires: false,
-    straight: true,
     chimney: { gable: 0, hip: 0 },
     lane: { unpaved: true },
   },

@@ -226,8 +226,6 @@ export interface BuildRules {
   roofStyle?: (roofIndex: number, district: number) => number;
   /** Does a lone tall vertex ever get a spire (a tower cone)? Default (absent) true; a world without towers sets false and such a vertex gets a plain or gabled roof. */
   spires?: boolean;
-  /** Building cells (above ground level) skip the street bend of render/bend.ts, so eaves and ridges stay straight in plan (Lantern; absent: bent like the street). */
-  straight?: boolean;
   /** Storeys of a generated building from its noise (0..1), radius (0 centre .. 1 edge) and position; absent: the Bay's mix of 1 to 4. Players stack as they like (Hearthmoor: mostly one storey, a few clustered keeps). */
   floorsAt?: (noise: number, radius: number, x: number, y: number) => number;
   /** Generated houses stand on their own plots (Hearthmoor): a house is at most `max` cells (one more with chance `rare`) and a free cell lies between houses; tall keep cells are exempt. Absent: the Bay's blocks. */

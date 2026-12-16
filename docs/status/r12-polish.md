@@ -65,8 +65,3 @@ tsc clean; vitest src/theme src/render 201 passed; e2e r11-lantern and r10-frost
 - Close shot (/mnt/project-files/r12/sweep/lantern-banana-evidence.png, camera [-6,9,8] seed 7): the right-hand building's eave line and ridge bow in PLAN (xz), following the relaxed grid's curved footprint and the street bend, and the wall base and plinth curve with it. The banana is the footprint, not the roof height.
 - Real fix options (not done, bigger than a time box): (a) per building unit, straighten the roof's plan (fit a line or a gentle arc through the unit's eave corners and blend roof xz from the true wall top at the eave to the fitted line at the ridge, ridge kept straight), needs unit-level data in place.ts or the town builder; (b) straighten the footprint itself for eastern themes by snapping the building's grid vertices along its long axis (grid relaxation weight), which also straightens walls. (b) is cleaner for crack-freedom.
 - Hearthmoor and Frostfjord not touched. Bay parity untouched (no src change).
-
-# R12 #185/#190 straight Lantern roofs (branch r12-foot6)
-- Cause: render/bend.ts (street bend, #28) moves the vertices near each cell's centre lines sideways; applied to building cells it bows ridges and eaves in plan (bilinear edges themselves are straight).
-- Fix: `BuildRules.straight` (Lantern only); place.ts skips the bend for slot > 0 (building cells). Ground, roads and water keep it; bend is zero at cell edges so walls, plinths and neighbours still meet. Shots: sweep/lantern-mid-straight-{before,after}.png.
-- Tests: tsc clean, r11-lantern ALL OK (and P6), vitest src/render src/theme 201 passed. Shared files: place.ts, kits.ts (opt-in flag); Bay unaffected.
