@@ -21,7 +21,7 @@ import { sites } from './sites';
 import { seaParts, seaSkyKeys } from './sea';
 
 /** Generated storeys: mostly one or two (about 28% two, a rare three), as courtyard houses and farmhouses; a few more in the middle of a district. */
-function floorsAt(n: number, r: number): number { return n < 0.006 ? 5 : n < 0.035 ? 3 : n < 0.3 - 0.12 * r ? 2 : 1; }
+function floorsAt(n: number, r: number): number { return n < 0.004 ? 5 : n < 0.022 ? 3 : n < 0.3 - 0.12 * r ? 2 : 1; }
 
 const sea = seaParts(bayTheme);
 const surround: SurroundKit = { ...sea.surround, shore: { sand: palette.sand, wet: palette.wet, bed: palette.bed } };

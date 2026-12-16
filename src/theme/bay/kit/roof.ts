@@ -22,7 +22,7 @@ const SHOULDER_H = 0.06; // shoulder step above the roof edge (0.25 P)
 const HALF = QUAD * 0.5; // metres per unit of s or t
 const OV = 0.055 / HALF; // eave overhang in s/t units
 const OV_E = 0.15 / HALF; // eastern eaves reach much further out
-const FLARE_E = 0.085, CURL_E = 0.15; // eastern: the eave sweeps up, and the eave corners curl higher still
+const FLARE_E = 0.085, CURL_E = 0.055; // eastern: the eave sweeps up, and the eave corners curl higher still
 /** Eastern: the pitch is concave (a sagging curve from the ridge to the eave): heights below the standard ridge height follow z^CONC, so the roof is steep under the ridge and flattens towards the eave before the flare lifts the tip. A function of z alone, so neighbouring corners agree on shared borders. */
 const CONC = 1.7;
 const concave = (z: number, rm: number): number => (z <= 0 ? z : z < rm ? Math.pow(z / rm, CONC) * rm : z);
@@ -167,7 +167,7 @@ export function roofSurface(c: States, k: number, gable: number, terr = 0, rise:
     if (eaveS) z += FL * fl(s) * (nB ? 1 : 1 - t * t);
     if (eaveT) z += FL * fl(t) * (nA ? 1 : 1 - s * s);
     if (E) { // upturned eave corners: where an eave meets a gable end (or a hip corner) the edge curls up
-      const cu = (x: number) => sq(clamp((x - 0.62) / 0.4, 0, 1.5));
+      const cu = (x: number) => sq(clamp((x - 0.62) / 0.4, 0, 1.3));
       if (eaveS && gB) z += CURL_E * cu(s) * cu(t);
       if (eaveT && gA) z += CURL_E * cu(t) * cu(s);
       if (eaveS && eaveT) z += CURL_E * cu(s) * cu(t);
