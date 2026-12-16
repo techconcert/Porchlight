@@ -187,6 +187,21 @@ export function placeProps(grid: Grid, occ: Occupancy, nbrs: number[][], buildin
     const dx = P[best * 2]! - x, dy = P[best * 2 + 1]! - y, l = Math.hypot(dx, dy) || 1, k = unit(v, 22);
     out.gardens.push({ home: homeAt.get(best)!.id, v, x, y, dx: dx / l, dy: dy / l, kind: k < 0.4 ? 0 : k < 0.75 ? 1 : 2, seed: 1 + Math.floor(unit(v, 23) * 1000) });
   }
+  // Wildwood: a denser forest, extra clumps of 2 to 4 trees of mixed size on free meadow (never on a plaza or where trees already stand).
+  if (theme().props.wild) {
+    const have = new Set(out.trees.map((t) => t.v)), gard = new Set(out.gardens.map((g) => g.v));
+    for (let v = 0; v < grid.vertexCount; v++) {
+      if (have.has(v) || gard.has(v) || !free(v) || plaza.has(v) || !treeClear(grid, occ, nbrs, v) || unit(v, 61) >= 0.34) continue;
+      for (const t of clump(grid, nbrs, v, 95, 0, 2 + Math.floor(unit(v, 62) * 3), 0.5)) out.trees.push({ v, ...t });
+    }
+    // ...and wild undergrowth (ferns, logs, stumps, boulders, mushrooms) on free vertices that hold nothing else.
+    const used = new Set(out.trees.map((t) => t.v));
+    for (let v = 0; v < grid.vertexCount; v++) {
+      if (used.has(v) || gard.has(v) || !free(v) || plaza.has(v) || unit(v, 63) >= 0.5) continue;
+      const a = unit(v, 64) * 6.2832, k = unit(v, 65);
+      out.gardens.push({ home: -1, v, x: P[v * 2]!, y: P[v * 2 + 1]!, dx: Math.cos(a), dy: Math.sin(a), kind: k < 0.4 ? 0 : k < 0.75 ? 1 : 2, seed: 1 + Math.floor(unit(v, 66) * 1000) });
+    }
+  }
   // Oasis: palms only near water, layered groves (tall palm over fruit trees) along the channels (theme().props.waterTrees hops).
   const wt = theme().props.waterTrees;
   if (wt) {

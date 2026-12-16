@@ -17,7 +17,14 @@ src/theme/kits.ts (SpeciesKit, ActDef.species), src/theme/types.ts (Palette.noPo
 - Stone kerb and corner posts removed on dens (earth ledge in the wall colour); stream banks and wall bases are earth (`GroundLook.earth`).
 - Fireflies bigger and more numerous. e2e/r13-wild.mjs takes p2 close-ups of each home type (day, night) and of walking species.
 
+## Round 3 (Opus review: houses with grass roofs -> mounds)
+- Dens are no longer houses. `src/theme/wildwood/kit/mound.ts` builds each den cell as a low (0.46 storey) cosine dome of earth and grass that falls to the ground at lesser neighbours (neighbouring mounds merge into rolling ground); no walls, gables, braces, plinth or ridge. Stacked floors make one taller knoll drawn by the top cell (`BuildingOpts.level`). Home features sit at ground level on the mound: sett mouths with spoil heaps, warren holes, beaver stick dome by water, gnarled hollow trunk with roots, drey in a leafy crown, rock outcrop with a cave. `bay/kit/wild.ts` and `Extras.home` removed; Bay code paths untouched.
+- Denser forest: extra tree clumps and undergrowth (ferns, logs, stumps, boulders, mushrooms; home -1 gardens) on free meadow, Wildwood only (`placeProps`).
+- #173: deer and fox swing their legs (VehicleKind.hip, per-kind leg material, phase from distance travelled; rigid vehicles keep the shared material); birds live in flocks of five and take off together, twice as many perches used.
+- e2e/r13-wild.mjs: home close-ups pick the clearest of eight angles; animal close-ups re-read the live walker.
+
 ## Remaining gaps
+- Fallen-log bridges over streams not done; moose and bear not done; hollow tree and drey sometimes pick the small stump variant.
 - Home type is per building vertex, not per household species (a template cannot know the resident); no dam pieces for the Dam tool yet; hollow and drey trunks are thin and the dens' timber X braces on gables still show.
 - Herds still slide (no leg swing in the vehicle shader); no bird flocks, fallen-log bridges, denser forest or extra logs and ferns; moose and bear (#173).
 - Animal close-up shots frame badly (camera lands on the trail, animals tiny); rabbit and deer were not caught in the scan.
