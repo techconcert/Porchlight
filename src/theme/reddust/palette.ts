@@ -33,7 +33,7 @@ const colours = {
   sky: RD.sky, water: 0x6a6a62, hover: RD.lamp, roofs: [0xb4a188, 0xc6b69e, 0xc4c9ce],
   timber: 0x6a6e74, beam: 0x4a4e54, plank: 0xb8a58c, stone: 0x9c7a62, mortar: 0x6a5240, stones,
   iron: 0x3a3e44, rib: 0xc9ced3, trim: RD.white, glass: 0x1c2630, door: RD.orange, garage: 0xc9ced3, shutter: 0x4a4e54, chimney: 0xc9ced3,
-  leaf: RD.glow, awning: RD.orange, bay: 0xb8a58c, lamp: RD.lamp, pool: RD.lamp,
+  leaf: RD.glow, awning: RD.orange, bay: 0xb8a58c, lamp: RD.lamp, pool: 0xd6e4ee,
   coats, pants, cars, tail: 0xff5a3a, road: 0x8a6048, sidewalk: 0xa88670, curb: 0x7e5a44, line: 0xb8a58c, sun: 0xfff0dc, skyLight: 0xe8c8a0, groundLight: 0xa86a48, ui: 0x4a3028, uiBg: 0xf2e6d6,
 };
 
@@ -76,6 +76,6 @@ const baked: Baked = {
 export const palette: Palette = {
   ...bp,
   ...colours,
-  paleChance: { tower: 0.4, tall: 0.1, other: 0.04 }, twoToneChance: 0, roofWallLuma: -1, wallFamilies, roofColours, colourExclusions: [], skyKeys, ground, sea, sand: SAND, wet, bed: 0x7a5a44, baked, contactInk: 0x3a1e12,
+  paleChance: { tower: 0.4, tall: 0.1, other: 0.04 }, twoToneChance: 0, roofWallLuma: -1, wallFamilies, roofColours, colourExclusions: [], skyKeys, ground, sea, sand: SAND, wet, bed: 0x7a5a44, baked, contactInk: 0x3a1e12, poolGain: 0.85, poolScale: 0.7,
 };
 export const coatsRGB: RGB[] = coats.map(col);

@@ -87,6 +87,8 @@ export interface Palette extends ColourTable {
   noPools?: boolean;
   /** Kelp Hollow: more night light (a gain on the strength of every pool, default 1) so windows and lamps read from the overview. */
   poolGain?: number;
+  /** Scale on the radius of every light pool (default 1; Red Dust: smaller, so neighbouring pools do not merge into blotches). */
+  poolScale?: number;
 }
 
 /** Geometry factories with the engine's `Template` contract, so WFC, tiers, slope refinement and merging stay engine code. */

@@ -70,7 +70,7 @@ vPoolW = (modelMatrix * pw).xyz; }`);
 
 /** Where the light comes from: lamps and strings (channel 0), the porch and ground-floor window walls of occupied homes (1) and of shops (2); a stilt house over water throws a fainter pool on the water. */
 export function poolSources(grid: Grid, occ: Occupancy, nbrs: number[][], buildings: Building[], props: PropSet, occupied: ArrayLike<number>): PoolSource[] {
-  const P = grid.positions, ground = makeGroundAt(grid, occ), out: PoolSource[] = [];
+  const P = grid.positions, ground = makeGroundAt(grid, occ), out: PoolSource[] = [], rs = theme().palette.poolScale ?? 1;
   for (const l of props.lamps) out.push({ x: l.x, y: l.y, z: l.z ?? 0, r: 1.7, k: 1, ch: 0 });
   for (const s of props.strings) if (s.kind === 'lights') for (const t of [0.25, 0.5, 0.75]) out.push({ x: s.ax + (s.bx - s.ax) * t, y: s.ay + (s.by - s.ay) * t, z: (s.z ?? 0) + ANCHOR_H - 0.6, r: 1, k: 0.4, ch: 0 });
   for (const b of buildings) {
@@ -88,6 +88,7 @@ export function poolSources(grid: Grid, occ: Occupancy, nbrs: number[][], buildi
       }
     }
   }
+  if (rs !== 1) for (const o of out) o.r *= rs;
   return out;
 }
 

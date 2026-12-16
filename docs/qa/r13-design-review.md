@@ -22,3 +22,8 @@ No glass, asphalt, concrete or terraces in Hearthmoor, Frostfjord, Lantern or Oa
 
 ## Issues filed (milestone Release 13)
 #195 Red Dust night pools, #196 Cloudrest cloud sea streaks, #197 Lantern roof colour.
+
+## Fixes (r13-sites-7)
+- #195 Red Dust: pool colour now a cool white (0xd6e4ee) with poolGain 0.85 and a new palette option poolScale 0.7 (pool radius), so pools no longer merge into orange blotches. Warm-only-near-lamps was not done: the pool colour is one uniform for all channels, and a per-channel tint would touch the shared shader (Bay parity risk). Re-shot reddust-night.png.
+- #196 Cloudrest: root cause was not noise stretching. The cloud disc's triangles faced down, so from above it was back-face culled and the rock mesh (angular noise, radial fur) showed as the sea. The cloud layer is now double-sided, the rock beyond the cliff foot is a smooth mist floor, the cloud's minimum alpha is 0.7, and noise octaves fade with pixel footprint. Re-shot cloudrest-overview.png: soft cloud, no streaks. (The sea now reads a little bluer and more cloud-like than before.)
+- #197 Lantern: tile roofs lifted to grey-blue fired tile (black 0x4c545e, grey 0x6e767e, charcoal 0x5a626c); form and hip lines read at mid distance. Re-shot lantern-mid, lantern-night, lantern-site. Not fixed: the small dark panel beside the tea rows and the dashed hairline on the cream wall in lantern-site.png. They are building geometry (a timber post cut by a wall, a wall seam), not site geometry; left open for a building-kit pass.

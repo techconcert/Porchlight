@@ -26,9 +26,9 @@ export const wallFamilies: readonly WallFamily[] = [
   { name: 'Lacquer red', tones: [0x8c3a2c, 0x7e3226, 0x9a4636], weight: 4 },
 ];
 export const roofColours: readonly RoofColour[] = [
-  { name: 'Black tile', rgb: 0x34363a, weight: 52 },
-  { name: 'Grey tile', rgb: 0x5a5c5e, weight: 28 },
-  { name: 'Charcoal tile', rgb: 0x444648, weight: 12 },
+  { name: 'Black tile', rgb: 0x4c545e, weight: 52 },
+  { name: 'Grey tile', rgb: 0x6e767e, weight: 28 },
+  { name: 'Charcoal tile', rgb: 0x5a626c, weight: 12 },
   { name: 'Golden thatch', rgb: 0xb89e66, weight: 2 },
   { name: 'Weathered thatch', rgb: 0x9a8454, weight: 1 },
   { name: 'Cedar shingle', rgb: 0x8a6d4a, weight: 1 },
