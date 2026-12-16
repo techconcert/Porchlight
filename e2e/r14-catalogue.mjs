@@ -86,7 +86,7 @@ const INSTALL = () => {
   C.sides = (set, okf = C.ok) => { const s = new Set(set), out = new Set(); for (const v of set) for (const u of C.adj[v]) if (!s.has(u) && okf(u)) out.add(u); return [...out].sort((a, b) => a - b); };
   C.hashFloors = (v) => 1 + ((v * 2654435761 >>> 0) % 3);
   // ----- applying -----
-  C.sig = (v) => JSON.stringify(C.occ.raw(v)) + C.occ.tubeMask(v) + (P.planted?.has?.(v) ? 't' : '') + (P.fields?.has?.(v) ? 'f' : '');
+  C.sig = (v) => C.grid.terrain[v] + ':' + JSON.stringify(C.occ.raw(v)) + C.occ.tubeMask(v) + (P.planted?.has?.(v) ? 't' : '') + (P.fields?.has?.(v) ? 'f' : '');
   C.apply = (cam) => {
     const view = P.view, cam0 = view.camera, dom = view.renderer.domElement;
     const vs = [...new Set(C.ops.map((o) => o.v))];
@@ -175,6 +175,7 @@ const CASES = [
   ['house-ring-floors-mixed', 'house', 0, 0, `(C,A)=>{C.house(C.adj[A],(v,i)=>1+(i%4))}`],
   ['house-heights-ramp', 'house', 1, 0, `(C,A)=>{const a=C.walk(A,0,5);C.house(a,(v,i)=>[1,2,3,5,3,1][i])}`],
   ['house-heights-mixed-block', 'house', 0, 0, `(C,A)=>{C.house([A,...C.adj[A],...C.ring(A,2)],(v)=>C.hashFloors(v)+(v%5===0?3:0))}`],
+  ['house-floors-1-to-max', 'house', 0, 0, `(C,A)=>{const a=C.walk(A,0,C.occ.maxFloors-1);C.house(a,(v,i)=>i+1)}`],
   ['house-tower-among-low', 'house', 1, 0, `(C,A)=>{C.house(C.adj[A],1);C.house([A],C.occ.maxFloors)}`],
   // shops
   ['shop-1f', 'shop', 1, 0, `(C,A)=>{C.shop([A],1)}`],
@@ -281,7 +282,9 @@ const f = await launch({ port, dsf: 1, frozen: true, query: `?world=${world}&wor
 const { page, wait } = f;
 await page.setViewportSize({ width: 1280, height: 720 });
 await page.addStyleTag({ content: 'body > *:not(canvas){display:none !important}' });
-await page.evaluate(() => { const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (cb) => raf(() => cb(50000)); });
+await page.evaluate(() => { const raf = window.requestAnimationFrame.bind(window); window.__live = true; window.__tfix = 50000; window.requestAnimationFrame = (cb) => raf(() => cb(window.__live ? 50000 + performance.now() : window.__tfix)); });
+// Build-in animations (floors rising, placement flash) need real time to finish: run live for a few seconds after a scene is built, then freeze at the last timestamp.
+const freeze = async (ms) => { await page.evaluate(() => { window.__live = true; }); await wait(ms); await page.evaluate(() => { window.__tfix = 50000 + performance.now(); window.__live = false; }); };
 await page.evaluate(INSTALL);
 const day = async () => page.evaluate(() => { const { clock } = window.porchlight; clock.speed = 0; clock.hour = 12; });
 const night = async () => page.evaluate(() => { const { clock } = window.porchlight; clock.speed = 0; clock.hour = 23; });
@@ -312,6 +315,7 @@ for (const [id, group, , wantNight, body] of list) {
   }, { body });
   const rec = { id, group, ...(res.err ? { err: res.err } : { ops: res.applied, noop: res.noop }) };
   if (res.err) { console.log(`${id}: ERROR ${res.err}`); report.cases.push(rec); continue; }
+  await freeze(Number(arg('anim', 4000)));
   const sc = { focus: res.focus, ext: res.ext, cx: res.cx, cz: res.cz };
   const cov = await page.evaluate(() => window.__cat.coverage());
   cov.ground.forEach((k) => report.kinds.ground.add(k)); cov.bld.forEach((k) => report.kinds.bld.add(k)); cov.keys.forEach((k) => report.kinds.keys.add(k));
