@@ -51,6 +51,10 @@ export class Occupancy {
   private readonly nbrs_: number[][];
   /** How many vertices are above level 1. */
   private raised_ = 0;
+  /** Bit s: a tube runs through the vertex at storey s (R13 tubes; level n of the picker is storey n - 1). Empty in every world without `Theme.build.tubes`. */
+  private readonly tubes_: Uint16Array;
+  /** Counts tube edits, so the renderer knows when to rebuild. */
+  tubeVersion = 0;
 
   /** `levels` (optional) are the initial terrain levels; pinned vertices are forced to 1. Default: all 1 (flat). */
   constructor(
@@ -68,6 +72,7 @@ export class Occupancy {
     this.coastal_ = new Uint8Array(grid.vertexCount);
     this.tip_ = new Uint8Array(grid.vertexCount);
     this.pier_ = new Uint8Array(grid.vertexCount);
+    this.tubes_ = new Uint16Array(grid.vertexCount);
     for (let q = 0; q < grid.quadCount; q++) {
       const land = [0, 1, 2, 3].filter((k) => grid.terrain[grid.quads[q * 4 + k]!] === LAND);
       if (land.length < 4) for (let k = 0; k < 4; k++) this.coastal_[grid.quads[q * 4 + k]!] = 1;
@@ -359,6 +364,7 @@ export class Occupancy {
 
   /** Would adding `kind` at v succeed? (The hover glow shows only for edits that can happen.) */
   canAdd(v: number, kind: 'house' | 'road' | 'river' | 'pier'): boolean {
+    if (kind !== 'house' && this.tubeOnGround(v)) return false;
     if (kind === 'pier') return this.pierSite(v);
     if (kind === 'road' && !this.buildable(v)) return this.causewaySite(v);
     if (kind === 'house') return this.houseSite(v) && !this.river_[v] && this.floors_[v]! < this.maxFloors && this.levelOkWith(v, this.floors_);
@@ -368,6 +374,7 @@ export class Occupancy {
   }
 
   addRoad(v: number): boolean {
+    if (this.tubeOnGround(v)) return false;
     if (!this.buildable(v) && this.causewaySite(v)) {
       this.road_[v] = 1;
       this.mark(v);
@@ -381,6 +388,7 @@ export class Occupancy {
 
   /** Water on an empty or road vertex (a road becomes a bridge). Never under a house. */
   addRiver(v: number): boolean {
+    if (this.tubeOnGround(v)) return false;
     if (!this.riverSite(v) || this.floors_[v]! > 0 || this.river_[v] || this.pier_[v] || !this.levelOkWith(v, this.river_)) return false;
     this.river_[v] = 1;
     this.mark(v);
@@ -400,6 +408,7 @@ export class Occupancy {
   }
 
   addPier(v: number): boolean {
+    if (this.tubeOnGround(v)) return false;
     if (!this.pierSite(v)) return false;
     this.pier_[v] = 1;
     this.mark(v);
@@ -430,6 +439,59 @@ export class Occupancy {
     this.gap_[v]! |= 1 << level;
     this.clearLevel(v, level);
     this.mark(v);
+    return true;
+  }
+
+  // ---- tubes (R13): level-aware walkways. Storey s of a tube is the storey of the buildings it touches (0 = ground floor); nothing about them touches the rules of roads, houses or the Bay.
+  /** Bit mask of the storeys with a tube at v. */
+  tubeMask(v: number): number { return this.tubes_[v]!; }
+  hasTube(v: number, storey: number): boolean { return ((this.tubes_[v]! >> storey) & 1) === 1; }
+  /** Does any vertex hold a tube? */
+  get hasTubes(): boolean { for (let v = 0; v < this.tubes_.length; v++) if (this.tubes_[v]) return true; return false; }
+  /** A ground-storey tube stands on empty ground: no road, river or pier may be added there. */
+  private tubeOnGround(v: number): boolean { return (this.tubes_[v]! & 1) === 1 && this.floors_[v] === 0; }
+  /** May a tube at storey `s` (below `max`) pass through v? Ground and shallows; the ground storey needs free ground, a higher one may pass over anything short and touches a building that reaches it (never a gap). */
+  canAddTube(v: number, s: number, max: number): boolean {
+    if (s < 0 || s >= max || s >= this.maxFloors || this.hasTube(v, s) || (!this.buildable(v) && !this.shallow(v))) return false;
+    const n = this.floors_[v]!;
+    if (s === 0) return n === 0 && !this.road_[v] && !this.river_[v] && !this.pier_[v];
+    return !(n > s && !this.solid(v, s));
+  }
+  addTube(v: number, s: number, max: number): boolean {
+    if (!this.canAddTube(v, s, max)) return false;
+    this.tubes_[v]! |= 1 << s;
+    this.tubeVersion++;
+    return true;
+  }
+  /** Remove the highest tube at v. */
+  removeTube(v: number): boolean {
+    const m = this.tubes_[v]!;
+    if (!m) return false;
+    this.tubes_[v]! &= ~(1 << (31 - Math.clz32(m)));
+    this.tubeVersion++;
+    return true;
+  }
+  /** Every vertex with a tube, as [vertex, storey mask], by vertex. */
+  tubeList(): [number, number][] {
+    const out: [number, number][] = [];
+    for (let v = 0; v < this.tubes_.length; v++) if (this.tubes_[v]) out.push([v, this.tubes_[v]!]);
+    return out;
+  }
+  /** Write the tubes of v with no rules applied (island codes); check `tubesSound` afterwards. */
+  setTubes(v: number, mask: number): void { this.tubes_[v] = mask; this.tubeVersion++; }
+  /** Do all stored tubes satisfy the rules? */
+  tubesSound(max: number): boolean {
+    for (let v = 0; v < this.tubes_.length; v++) {
+      const m = this.tubes_[v]!;
+      if (!m) continue;
+      if (m >> max || (!this.buildable(v) && !this.shallow(v))) return false;
+      for (let s = 0; s < max; s++) if (this.hasTube(v, s)) {
+        this.tubes_[v]! &= ~(1 << s);
+        const ok = this.canAddTube(v, s, max);
+        this.tubes_[v]! |= 1 << s;
+        if (!ok) return false;
+      }
+    }
     return true;
   }
 

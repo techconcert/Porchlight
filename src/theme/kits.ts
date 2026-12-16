@@ -238,6 +238,17 @@ export interface BuildRules {
   tiers?: boolean;
   /** Unpaved lanes (Hearthmoor): no painted crossings or bays (render/overlays.ts); the ground kit draws the rest. Absent: the Bay's asphalt. */
   lane?: LaneRules;
+  /** Stacked walkways (R13; Kelp Hollow): the Road tool lays tubes at a chosen level instead of roads. Absent: the Bay's roads. */
+  tubes?: TubeRules;
+}
+
+/** Level-aware tubes. Levels run 1 (the ground storey) to `maxLevel` (at most MAX_FLOORS; the Bay has none). Colours are hex: acrylic panel, steel ribs and columns. */
+export interface TubeRules {
+  maxLevel: number;
+  acrylic: number;
+  steel: number;
+  /** Label of the level picker ("Level"). */
+  levelLabel?: string;
 }
 
 /** How the Road tool looks in a world (absent: the Bay's asphalt with kerbs, centre dashes, zebra crossings and painted parking bays). */

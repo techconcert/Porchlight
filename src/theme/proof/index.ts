@@ -96,9 +96,12 @@ const ambience: AmbienceKit = {
   },
 };
 
+/** `?tubes=1` (developer only): the proof world lays tubes at three levels instead of roads (R13 e2e and unit tests). */
+const tubes = typeof location !== 'undefined' && /[?&]tubes=1/.test(location.search);
 export const proofTheme: Theme = {
   ...bayTheme,
   id: 'proof',
+  ...(tubes ? { build: { ...bayTheme.build, tubes: { maxLevel: 3, acrylic: 0xbfe9f0, steel: 0x5f6b73 } } } : {}),
   palette, sky, surround, openSea, mobility, residents, sound, tools, ambience,
   text: { ...bayTheme.text, photo: { ...bayTheme.text.photo, islandNames: { first: ['Lilac', 'Teal', 'Hush', 'Mauve'], last: ['Flat', 'Plain', 'Field'] } } },
 };

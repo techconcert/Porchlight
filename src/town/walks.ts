@@ -1,7 +1,7 @@
 import type { Grid } from '../grid/grid';
 import { edgeQuads } from '../grid/grid';
 import type { Occupancy } from '../grid/occupancy';
-import { SIDEWALK_W } from '../config';
+import { FLOOR_HEIGHT, SIDEWALK_W } from '../config';
 import { addNode, link, type Graph } from './graph';
 import type { Building } from './buildings';
 import { makeHeightAt } from './heights';
@@ -14,7 +14,12 @@ export interface WalkGraph extends Graph {
   doors: Map<number, number>;
   /** Nodes below this index are sidewalk and pier nodes; the rest are doors. */
   sidewalk: number;
+  /** Cost of one level change in `astar` (lifts and ramps); set only when the town has tubes. */
+  levelCost?: number;
 }
+
+/** What a level change costs a walker, in sidewalk length units (R13). */
+export const LEVEL_COST = 0.4;
 
 /**
  * Pedestrians. The renderer lays a sidewalk strip along every "arm" from a quad centre to the
@@ -99,5 +104,62 @@ export function buildWalkGraph(grid: Grid, occ: Occupancy, nbrs: number[][], bui
     both(d, best);
     g.doors.set(b.id, d);
   }
+  if (occ.hasTubes) addTubes(g, grid, occ, nbrs, buildings);
   return g;
+}
+
+/**
+ * Tubes (R13, docs/specs/themes.md "Tubes and levels"): a node per (tube vertex, storey) at level = storey, an edge per grid edge with a tube at the same storey at both ends. A building that a tube touches
+ * (a solid cell at the tube vertex and storey) gets a lift shaft: a lobby node on level 0 beside its door (made, with a door, when the building has none on a sidewalk), a landing node per touched storey and a lift edge between each pair of
+ * neighbouring levels. The tube node links to the landing of that storey. Level changes cost `LEVEL_COST` each in A*. Deterministic: vertices, storeys and buildings are visited in index order.
+ */
+function addTubes(g: WalkGraph, grid: Grid, occ: Occupancy, nbrs: number[][], buildings: Building[]): void {
+  const P = grid.positions, V = grid.vertexCount, list = occ.tubeList();
+  g.lift = g.x.map(() => 0);
+  g.levelCost = LEVEL_COST;
+  const node = new Map<number, number>(), owner = new Map<number, Building>();
+  for (const b of buildings) for (const c of b.cellIds ?? []) owner.set(c, b);
+  const tube = (v: number, s: number) => {
+    const k = s * V + v;
+    let id = node.get(k);
+    if (id === undefined) { id = addNode(g, P[v * 2]!, P[v * 2 + 1]!, s); g.lift![id] = s * FLOOR_HEIGHT; node.set(k, id); }
+    return id;
+  };
+  const shaft = new Map<number, { x: number; y: number; at: Map<number, number> }>();
+  const landing = (b: Building, v: number, s: number) => {
+    let sh = shaft.get(b.id);
+    if (!sh) {
+      sh = { x: P[v * 2]!, y: P[v * 2 + 1]!, at: new Map() };
+      shaft.set(b.id, sh);
+      const lobby = addNode(g, sh.x, sh.y, 0);
+      g.lift![lobby] = 0;
+      sh.at.set(0, lobby);
+      const door = g.doors.get(b.id);
+      if (door !== undefined) both(g, lobby, door); else g.doors.set(b.id, lobby);
+    }
+    let n = sh.at.get(s);
+    if (n === undefined) {
+      n = addNode(g, sh.x, sh.y, s);
+      g.lift![n] = s * FLOOR_HEIGHT;
+      sh.at.set(s, n);
+      const below = [...sh.at.keys()].filter((l) => l < s).sort((a, c) => c - a)[0]!; // (chain lifts level to level: the lobby is always there)
+      both(g, n, sh.at.get(below)!);
+    }
+    return n;
+  };
+  for (const [v, mask] of list) for (let s = 0; mask >> s; s++) {
+    if (!((mask >> s) & 1)) continue;
+    const t = tube(v, s);
+    for (const w of nbrs[v]!) if (w > v && occ.hasTube(w, s)) both(g, t, tube(w, s));
+  }
+  // Link in a second pass so a landing's lift chain is built from the lowest storey up whatever the visiting order.
+  const touches: [number, number, Building][] = [];
+  for (const [v, mask] of list) for (let s = 0; mask >> s; s++) if (((mask >> s) & 1) && occ.solid(v, s)) { const b = owner.get(s * V + v); if (b) touches.push([v, s, b]); }
+  touches.sort((a, c) => a[1] - c[1] || a[0] - c[0]);
+  for (const [v, s, b] of touches) both(g, tube(v, s), landing(b, v, s));
+}
+
+function both(g: Graph, a: number, b: number): void {
+  link(g, a, b);
+  link(g, b, a);
 }
