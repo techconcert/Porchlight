@@ -72,7 +72,7 @@ await view(...street); await wait(1200); await shot('street');
 const b = await page.evaluate(() => { const { grid, occ } = window.porchlight; let best = null, d = 1e9; for (let v = 0; v < grid.vertexCount; v++) { if (occ.floors(v) < 1 || grid.boundary[v]) continue; const x = grid.positions[v * 2], y = grid.positions[v * 2 + 1], e = Math.hypot(x, y); if (e < d) { d = e; best = { x, y, f: occ.floors(v) }; } } return best; });
 if (b) {
   await view([b.x + 5.5, 3.6, -b.y + 6.0], [b.x, 0.8, -b.y]); await wait(1200); await shot('habitat');
-  await aim([b.x + 3.0, 2.3, -b.y + 3.6], [b.x, 0.95, -b.y]); await wait(1200); await shot('habitat-close');
+  await aim([b.x + 4.0, 3.4, -b.y + 4.6], [b.x, 0.8, -b.y]); await wait(1200); await shot('habitat-close');
 }
 // looking up at the surface
 await page.evaluate(() => { const c = window.porchlight.view.controls; c.maxPolarAngle = Math.PI; c.minPolarAngle = 0; c.enableDamping = false; c.minDistance = 0; });
@@ -135,31 +135,6 @@ if (scene.tower) {
   await ring('hull-tower-legs2', t.x, t.y, t.z, 3.2, 0.9, 0.3, 3.6);
   await ring('hull-tower-ladder', t.x, t.y, t.z, 4.2, 1.6, 0.9, 5.2);
 }
-{ // a sub gliding over a level-2 tube: stop a driving sub, then stand a one-storey-up tube on free ground right beside it (its blend range of 0.75 lifts the sub)
-  await at(8); await page.evaluate(() => { window.porchlight.clock.speed = 30; });
-  for (let i = 0; i < 40 && !(await page.evaluate(() => [...window.porchlight.traffic.cars.values()].some((c) => c.state === 'drive' && c.sc > 0.9))); i++) await wait(500);
-  await page.evaluate(() => { const { clock, traffic } = window.porchlight; clock.speed = 0; for (const c of traffic.cars.values()) if (c.state === 'drive' && c.sc > 0.9) { c.kind = 0; break; } });
-  const t = await page.evaluate(() => {
-    const { grid, occ, town, traffic } = window.porchlight, c = [...traffic.cars.values()].find((c) => c.state === 'drive' && c.sc > 0.9); if (!c) return null;
-    const adj = Array.from({ length: grid.vertexCount }, () => new Set());
-    for (let q = 0; q < grid.quadCount; q++) for (let k = 0; k < 4; k++) { const a = grid.quads[q * 4 + k], b = grid.quads[q * 4 + (k + 1) % 4]; adj[a].add(b); adj[b].add(a); }
-    const free = (v) => !grid.boundary[v] && occ.floors(v) === 0 && !occ.hasRoad(v) && !occ.hasRiver(v) && !occ.hasPier(v) && occ.buildable(v) && !occ.tubeMask(v);
-    const P = grid.positions, dist = (a, b) => { const ax = P[a * 2], ay = P[a * 2 + 1], dx = P[b * 2] - ax, dy = P[b * 2 + 1] - ay, l2 = dx * dx + dy * dy, u = Math.max(0, Math.min(1, ((c.x - ax) * dx + (c.y - ay) * dy) / l2)); return Math.hypot(c.x - ax - dx * u, c.y - ay - dy * u); };
-    let best = null;
-    for (let a = 0; a < grid.vertexCount; a++) { if (!free(a) || Math.hypot(P[a * 2] - c.x, P[a * 2 + 1] - c.y) > 2.5) continue; for (const b of adj[a]) if (b > a && free(b)) { const d = dist(a, b); if (!best || d < best.d) best = { a, b, d }; } }
-    if (!best) return null;
-    const ok = town.edit(best.a, 'add', () => occ.addTube(best.a, 1, 3), performance.now()) && town.edit(best.b, 'add', () => occ.addTube(best.b, 1, 3), performance.now());
-    town.rebuildAll();
-    const dx = P[best.b * 2] - P[best.a * 2], dy = P[best.b * 2 + 1] - P[best.a * 2 + 1], l = Math.hypot(dx, dy);
-    return { ok, d: best.d, x: c.x, y: c.y, z: c.z, nx: -dy / l, ny: dx / l, gz: occ.groundY(best.a) };
-  });
-  console.log('sub over tube', JSON.stringify(t));
-  if (t) {
-    await wait(1500);
-    await aim([t.x + t.nx * 2.0, t.gz + 1.7, -(t.y + t.ny * 2.0)], [t.x, t.gz + 1.3, -t.y]); await wait(900); await shot('sub-over-tube');
-    await aim([t.x + t.nx * 1.2, t.gz + 2.3, -(t.y + t.ny * 1.2)], [t.x, t.gz + 1.2, -t.y]); await wait(900); await shot('sub-over-tube-high');
-  }
-}
 if (scene.pool) {
   const q = scene.pool;
   await ring('moonpool', q.x, q.y, q.z, 0.9, 0.55, 0.05, 0.5);
@@ -172,7 +147,7 @@ console.log('sites', sites.length, 'kinds', [...kindsSeen]);
 check(sites.length > 0, `work sites placed (${sites.length}, kinds ${[...kindsSeen].join(',')})`);
 for (const k of kindsSeen) {
   const st = sites.find((s) => s.kind === k);
-  await view([st.x + Math.sin(st.a) * 2.3, st.z + 1.3, -(st.y - Math.cos(st.a) * 2.3)], [st.x, st.z + 0.3, -st.y]); await wait(1100); await shot(`site-${k}`);
+  await aim([st.x + Math.sin(st.a) * 2.6, st.z + 1.9, -(st.y - Math.cos(st.a) * 2.6)], [st.x, st.z + 0.3, -st.y]); await wait(1100); await shot(`site-${k}`);
 }
 // a worker at a site: stand a camera next to one
 await at(10.5); await page.evaluate(() => { const { clock, peds } = window.porchlight; clock.speed = 60; });
@@ -188,6 +163,38 @@ if (scene.tower) { const t = scene.tower, mx = (t.x + t.x2) / 2, my = (t.y + t.y
 if (scene.pool) await ring('night-moonpool', scene.pool.x, scene.pool.y, scene.pool.z, 0.9, 0.55, 0.05, 0.5);
 await at(23); await view(...day); await wait(1500); await shot('night-island');
 await view(...street); await wait(1200); await shot('night-street');
+// (last: it stops the frame loop to draw the sub by hand)
+{ // a sub gliding over a level-2 tube: stop a driving sub, then stand a one-storey-up tube on free ground right beside it (its blend range of 0.75 lifts the sub)
+  await at(8); await page.evaluate(() => { window.porchlight.clock.speed = 30; });
+  for (let i = 0; i < 40 && !(await page.evaluate(() => [...window.porchlight.traffic.cars.values()].some((c) => c.state === 'drive' && c.sc > 0.9))); i++) await wait(500);
+  await page.evaluate(() => { const { clock, traffic } = window.porchlight; clock.speed = 0; for (const c of traffic.cars.values()) if (c.state === 'drive' && c.sc > 0.9) { c.kind = 0; break; } });
+  const t = await page.evaluate(() => {
+    const { grid, occ, town, traffic } = window.porchlight, c = [...traffic.cars.values()].find((c) => c.state === 'drive' && c.sc > 0.9); if (!c) return null;
+    const adj = Array.from({ length: grid.vertexCount }, () => new Set());
+    for (let q = 0; q < grid.quadCount; q++) for (let k = 0; k < 4; k++) { const a = grid.quads[q * 4 + k], b = grid.quads[q * 4 + (k + 1) % 4]; adj[a].add(b); adj[b].add(a); }
+    const free = (v) => !grid.boundary[v] && occ.floors(v) === 0 && !occ.hasRoad(v) && !occ.hasRiver(v) && !occ.hasPier(v) && occ.buildable(v) && !occ.tubeMask(v);
+    const P = grid.positions, dist = (a, b) => { const ax = P[a * 2], ay = P[a * 2 + 1], dx = P[b * 2] - ax, dy = P[b * 2 + 1] - ay, l2 = dx * dx + dy * dy, u = Math.max(0, Math.min(1, ((c.x - ax) * dx + (c.y - ay) * dy) / l2)); return Math.hypot(c.x - ax - dx * u, c.y - ay - dy * u); };
+    let best = null;
+    for (let a = 0; a < grid.vertexCount; a++) { if (!free(a) || Math.hypot(P[a * 2] - c.x, P[a * 2 + 1] - c.y) > 5) continue; for (const b of adj[a]) if (b > a && free(b)) { const d = dist(a, b); if (!best || d < best.d) best = { a, b, d }; } }
+    if (!best) return null;
+    const ok = town.edit(best.a, 'add', () => occ.addTube(best.a, 1, 3), performance.now()) && town.edit(best.b, 'add', () => occ.addTube(best.b, 1, 3), performance.now());
+    town.rebuildAll();
+    const dx = P[best.b * 2] - P[best.a * 2], dy = P[best.b * 2 + 1] - P[best.a * 2 + 1], l = Math.hypot(dx, dy);
+    return { ok, d: best.d, x: (P[best.a * 2] + P[best.b * 2]) / 2, y: (P[best.a * 2 + 1] + P[best.b * 2 + 1]) / 2, z: c.z, nx: -dy / l, ny: dx / l, gz: occ.groundY(best.a), cid: c.id };
+  });
+  console.log('sub over tube', JSON.stringify(t));
+  if (t) {
+    await wait(1500);
+    // (no road runs within the blend range of a free-standing tube, so place the sub by hand: stop the frame loop, draw a copy of the car at the tube's middle with the clearance the game uses, render once)
+    await page.evaluate(async (t) => {
+      const { createTubeClearance } = await import('/src/render/tubes.ts'), pl = window.porchlight, car = pl.traffic.cars.get(t.cid);
+      window.requestAnimationFrame = () => 0; await new Promise((r) => setTimeout(r, 100));
+      const fake = { ...car, x: t.x, y: t.y, z: t.gz, dx: t.ny, dy: -t.nx, sc: 1 };
+      window.__redraw = () => { pl.carMeshes.draw([fake], createTubeClearance(pl.grid, pl.occ)); pl.renderer.render(pl.view.scene, pl.view.camera); };
+    }, t);
+    for (const [name, sg, h, d] of [['sub-over-tube', 1, 1.9, 1.7], ['sub-over-tube-b', -1, 1.9, 1.7], ['sub-over-tube-high', 1, 3.2, 1.0]]) { await aim([t.x + sg * t.nx * d, t.gz + h, -(t.y + sg * t.ny * d)], [t.x, t.gz + 1.25, -t.y]); await page.evaluate(() => window.__redraw()); await wait(300); await page.evaluate(() => window.__redraw()); await shot(name); }
+  }
+}
 await page.evaluate(() => { window.porchlight.view.controls.maxPolarAngle = Math.PI / 2 - 0.14; });
 check(errors.length === 0, `no console errors${errors.length ? ': ' + errors.slice(0, 5).join(' | ') : ''}`);
 await f.close();
