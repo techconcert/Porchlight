@@ -106,7 +106,7 @@ export function createDomeView(scene: Scene) {
         const H = 0.8 * dmin, N = 8, ang = (i: number) => (i / N) * (Math.PI / 2);
         topY = base + H;
         quads.forEach(({ Q, base: b0 }, qi) => {
-          const y0 = b0 + 0.012;
+          const y0 = b0 + 0.012, yf = y0 + 0.07; // (the floor and furniture stand a hand above the deck: the steel deck and its collar are drawn by the kit and hid a floor at 2 cm)
           // (square-to-disc map: the rim is a circle through the edge midpoints, round all the way, no pointed corner flares)
           const pos = (s: number, t: number): Vector3 => { const m = Math.max(s, t), l = Math.hypot(s, t), k = l > 1e-6 ? m / l : 0, [x, y] = Q(s * k, t * k); return new Vector3(x, y0 + H * Math.sqrt(Math.max(0, 1 - m * m)), -y); };
           const nrm = (s: number, t: number): Vector3 => { const e = 0.02, a = pos(Math.min(1, s + e), t).sub(pos(Math.max(0, s - e), t)), b = pos(s, Math.min(1, t + e)).sub(pos(s, Math.max(0, t - e))), n = a.cross(b).normalize(); return n.y < 0 ? n.negate() : n; };
@@ -115,10 +115,10 @@ export function createDomeView(scene: Scene) {
           for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { for (const [a, b] of [[i, j], [i + 1, j], [i + 1, j + 1], [i, j], [i + 1, j + 1], [i, j + 1]] as const) vert(a, b); }
           const g = new BufferGeometry(); g.setAttribute('position', new Float32BufferAttribute(pa, 3)); g.setAttribute('normal', new Float32BufferAttribute(na, 3)); g.setAttribute('aRib', new Float32BufferAttribute(ra, 2)); G.push(g);
           // floor and furniture: a pale floor plate, a couch or plant per quadrant
-          const fp: number[] = [], fn: number[] = [], FS = 6, fq = (i: number) => { const a = (i / FS) * (Math.PI / 2), [x, y] = Q(0.94 * Math.cos(a), 0.94 * Math.sin(a)); return [x, y0 + 0.02, -y]; }, c0 = Q(0, 0), fc = [c0[0], y0 + 0.02, -c0[1]];
-          for (let i = 0; i < FS; i++) { fp.push(...fc, ...fq(i + 1), ...fq(i)); fn.push(0, 1, 0, 0, 1, 0, 0, 1, 0); }
-          const fg = new BufferGeometry(); fg.setAttribute('position', new Float32BufferAttribute(fp, 3)); fg.setAttribute('normal', new Float32BufferAttribute(fn, 3)); S.push(paint(fg, PALE));
-          const [fx, fy] = Q(0.4, 0.38); furnish(fx, y0 + 0.02, -fy, dmin * 0.75, id * 4 + qi, 1, false);
+          const fp: number[] = [], fn: number[] = [], FS = 6, fq = (i: number) => { const a = (i / FS) * (Math.PI / 2), [x, y] = Q(0.94 * Math.cos(a), 0.94 * Math.sin(a)); return [x, yf, -y]; }, c0 = Q(0, 0), fc = [c0[0], yf, -c0[1]];
+          for (let i = 0; i < FS; i++) { fp.push(...fc, ...fq(i), ...fq(i + 1)); fn.push(0, 1, 0, 0, 1, 0, 0, 1, 0); }
+          const fg = new BufferGeometry(); fg.setAttribute('position', new Float32BufferAttribute(fp, 3)); fg.setAttribute("normal", new Float32BufferAttribute(fn, 3)); S.push(paint(fg, PALE));
+          const [fx, fy] = Q(0.4, 0.38); furnish(fx, yf, -fy, dmin * 0.75, id * 4 + qi, 1, false);
         });
         furnish(vx, base + 0.02, vz, dmin * 0.75, id, 0, true);
       } else if (kind === 1) { // a round pod raised on four legs over the deck
