@@ -1,4 +1,5 @@
-import type { MeshLambertMaterial, Vector4 } from 'three';
+import { DoubleSide, type MeshLambertMaterial, type MeshPhongMaterial, type Vector4 } from 'three';
+import { theme } from '../../theme';
 import { withPools } from '../pools';
 import { withWet } from '../wet';
 import { withSeason } from '../season';
@@ -80,7 +81,9 @@ export const BANK_LIT = 151;
  * above which a column is not drawn: its triangles are collapsed in the vertex shader (tier texture, indexed by the `tq` attribute), so no fragment ever discards.
  * `tint` (debug) replaces the colour by (rgb, mix amount).
  */
-export function patchTownMaterial(m: MeshLambertMaterial, glow: Record<string, { value: unknown }>, clip: number | null, tint: { value: Vector4 } | null): void {
+export function patchTownMaterial(m: MeshLambertMaterial | MeshPhongMaterial, glow: Record<string, { value: unknown }>, clip: number | null, tint: { value: Vector4 } | null): void {
+  // Frostfjord (#188): snow roofs and eaves have no closed underside, so the default back-face shadow pass left only a ring outline with a lit middle; render both faces there (other worlds keep the default, Bay stays byte-identical).
+  Object.defineProperty(m, 'shadowSide', { get: () => (theme().id === 'frostfjord' ? DoubleSide : null), set: () => {}, configurable: true });
   m.customProgramCacheKey = () => `town${clip ?? 'x'}${tint ? 't' : ''}`;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, glow);

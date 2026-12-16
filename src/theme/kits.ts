@@ -99,6 +99,8 @@ export interface VehicleKind {
   travelHeight: number;
   /** Does it park in marked bays? One that does not is out of sight while it waits at its bay (a hangar), and still drives, queues and yields like any car. */
   parks: boolean;
+  /** Walking animals (Wildwood herds): the height of the hips in the built model (world units); everything below it swings in diagonal pairs as it travels. Absent: a rigid vehicle. */
+  hip?: number;
 }
 export interface MobilityKit { vehicles: readonly VehicleKind[] }
 
@@ -121,6 +123,8 @@ export interface ActDef {
   squash: number;
   /** A spot act: at each spot kind it may happen, a test of the pick hash; the first act of the list whose test passes wins. Absent: not done at a spot (a stroll is a walk, a chat a pause). */
   at?: Partial<Record<SpotKind, (r: number) => boolean>>;
+  /** Wildwood: only residents of this species (an index into the species kit) do it; absent: anyone. */
+  species?: number;
   /** Spot acts at plants (garden beds, window boxes) go first, and twice as often, in these windows. */
   first?: Windows;
   /** Hand prop, built in the person's local frame (right hand about x 0.078, y 0.07, z 0.06; one instanced mesh per act); none if absent. */
@@ -142,6 +146,23 @@ export interface ResidentsKit {
   day: DayShape;
   /** Walking sway of the lower body shears smoothly across the middle (long tunics and skirts) instead of splitting at x = 0 (default false: the Bay's legs). */
   softSwing?: boolean;
+  /** Animals (Wildwood, R13): residents are creatures, one species per household. Absent: people (the Bay). */
+  species?: SpeciesKit;
+}
+/**
+ * Species of a world of animal residents. Engine-owned: households, schedules, A* on the walk graph, the instanced meshes (one per species and level of detail). Theme-owned: how many species there are, which one a home
+ * keeps (`of`, a function of the home's building id), the day shape of each, and where the legs swing from: the figure builder draws species `seed - 1` (0 .. count - 1); everything below `hip[s]` in its frame (the legs,
+ * kept short of the belly) swings, diagonal pairs together (a trot), and the whole body bobs.
+ */
+export interface SpeciesKit {
+  count: number;
+  of(home: number): number;
+  /** Day shape per species (hours to leave home for the feeding spot and to leave it for home); night animals leave in the evening and come back by dawn (the windows may wrap past 24). */
+  day: readonly DayShape[];
+  /** Height of the hips per species in the figure's frame (legs are below it). */
+  hip: readonly number[];
+  /** Home type (a den feature of the theme's building kit) of each species: a household's den matches who lives in it. */
+  den?: readonly number[];
 }
 
 /**
@@ -238,6 +259,26 @@ export interface BuildRules {
   tiers?: boolean;
   /** Unpaved lanes (Hearthmoor): no painted crossings or bays (render/overlays.ts); the ground kit draws the rest. Absent: the Bay's asphalt. */
   lane?: LaneRules;
+  /** Stacked walkways (R13; Kelp Hollow): the Road tool lays tubes at a chosen level instead of roads. Absent: the Bay's roads. */
+  tubes?: TubeRules;
+  /** Glass bubble roofs (R13; Kelp Hollow): render/domes.ts draws see-through acrylic domes, pods on legs and bubble clusters over every hull, with a furnished interior. Absent: none. */
+  domes?: DomeRules;
+}
+
+/** Colours (hex) of the bubble roofs: acrylic tint, steel ribs and legs, warm lamp. */
+export interface DomeRules { glass: number; steel: number; lamp: number }
+
+/** Level-aware tubes. Levels run 1 (the ground storey) to `maxLevel` (at most MAX_FLOORS; the Bay has none). Colours are hex: acrylic panel, steel ribs and columns. */
+export interface TubeRules {
+  maxLevel: number;
+  acrylic: number;
+  steel: number;
+  /** Walkway plate colour (default a pale steel grey). */
+  plate?: number;
+  /** Bolder look that reads from the overview: a bright rim and thicker ribs (default off: the Red Dust and proof look). */
+  bold?: boolean;
+  /** Label of the level picker ("Level"). */
+  levelLabel?: string;
 }
 
 /** How the Road tool looks in a world (absent: the Bay's asphalt with kerbs, centre dashes, zebra crossings and painted parking bays). */

@@ -5,7 +5,7 @@ import { Builder, col, mulc, mixc, rnd, circleSec, roundRect, sweep, blob, beam 
 import type { SiteAct, SiteKind, SiteBuild, WorkSiteKit } from '../sites';
 import { props as hand } from './residents';
 
-const reg = col(0x9c6b4e), regD = col(0x7e5238), printed = col(0xb8a58c), printedD = col(0xa08c72), alu = col(0xc9ced3), aluD = col(0x9aa0a8), panel = col(0x2b3a55), panelL = col(0x3a4e72), orange = col(0xc0583a), white = col(0xedebe6);
+const reg = col(0x9c6b4e), regD = col(0x7e5238), printed = col(0xb8a58c), printedD = col(0xa08c72), alu = col(0xc9ced3), aluD = col(0x9aa0a8), panel = col(0x1c3f7c), panelL = col(0x6a84b8), orange = col(0xc0583a), white = col(0xedebe6);
 const lampL = col(0xffd9a0);
 const iceC = col(0xcfe6f0), iceD = col(0x9cc4d8), rockC = col(0x7a5a46), frost = col(0xece4de), pipe = col(0xe4e2dc), dark = col(0x1c2630), bagC = col(0xd8c8a8);
 const DAY: readonly (readonly [number, number])[] = [[6, 18]];
@@ -26,8 +26,9 @@ function solar(b: Builder, s: SiteBuild): void {
   for (let r = 0; r < rows; r++) {
     const z = -W / 2 + 0.28 + r * (W - 0.5) / Math.max(1, rows - 1), n = s.lod === 2 ? 3 : 6;
     for (let k = 0; k < n; k++) {
-      const x = -L / 2 + 0.25 + k * (L - 0.5) / (n - 1), tint = mixc(panel, reg, 0.12 + 0.18 * rnd(r, k));
-      beam(b, [x - 0.2, 0.3, z + 0.1], [x + 0.2, 0.3, z + 0.1], 0.4, 0.03, 0.012, (_t, m) => (m % 4 === 0 ? aluD : tint), { up: [0, 0.35, 0.94] }); // the tilted panel
+      const x = -L / 2 + 0.25 + k * (L - 0.5) / (n - 1), tint = mixc(panel, panelL, 0.1 * rnd(r, k));
+      beam(b, [x - 0.21, 0.296, z + 0.1], [x + 0.21, 0.296, z + 0.1], 0.43, 0.03, 0.012, () => alu, { up: [0, 0.35, 0.94] }); // the silver frame
+      beam(b, [x - 0.18, 0.31, z + 0.1], [x + 0.18, 0.31, z + 0.1], 0.37, 0.03, 0.012, () => tint, { up: [0, 0.35, 0.94] }); // the tilted blue cells
       if (s.lod < 2) { post(b, x - 0.15, z, 0.26); post(b, x + 0.15, z, 0.26); }
       if (s.lod === 0) for (let q = -1; q <= 1; q += 2) beam(b, [x + q * 0.07, 0.31, z + 0.1], [x + q * 0.07, 0.32, z + 0.1], 0.005, 0.4, 0.002, () => panelL, { up: [0, 1, 0] }); // cell lines
     }
@@ -122,7 +123,7 @@ function reactor(b: Builder, s: SiteBuild): void {
   const trench = [[0.1, 0.012, 0.15], [0.12, 0.012, 0.6], [0.35, 0.012, 1.2], [0.4, 0.012, 2.0], [0.2, 0.012, 2.9], [0.2, 0.012, 3.8]] as [number, number, number][]; // the buried cable: a low rounded mound, marker posts above it
   sweep(b, trench, roundRect(0.07, 0.03, 0.012, 1), () => mulc(reg, 0.8), { up: [0, 1, 0], round: 0.7 });
   if (s.lod === 2) return;
-  for (const [x, , z] of trench.slice(1)) { post(b, x, z, 0.1, 0.01, orange); post(b, x + 0.12, z - 0.02, 0.07, 0.008, orange); }
+  for (const [x, , z] of trench.slice(1)) { post(b, x, z, 0.1, 0.01, aluD); blob(b, [x, 0.108, z], [0.014, 0.012, 0.014], () => orange, { rows: 2, cols: 5 }); post(b, x + 0.12, z - 0.02, 0.07, 0.008, aluD); blob(b, [x + 0.12, 0.076, z - 0.02], [0.011, 0.01, 0.011], () => orange, { rows: 2, cols: 5 }); } // metal marker beacons
   const fence = (x0: number, z0: number, x1: number, z1: number) => { const n = Math.max(2, Math.round(Math.hypot(x1 - x0, z1 - z0) / 0.2)); for (let i = 0; i <= n; i++) post(b, x0 + ((x1 - x0) * i) / n, z0 + ((z1 - z0) * i) / n, 0.17, 0.008, aluD); beam(b, [x0, 0.14, z0], [x1, 0.14, z1], 0.01, 0.01, 0.004, () => alu, { up: [0, 1, 0] }); };
   fence(-W, -D - 0.1, W, -D - 0.1); fence(-W, -D - 0.1, -W, D - 0.1); fence(W, -D - 0.1, W, D - 0.1); fence(-W, D - 0.1, -0.15, D - 0.1); fence(0.35, D - 0.1, W, D - 0.1); // (a gate gap at the front)
   blob(b, [0.1, 0.17, D - 0.1], [0.04, 0.04, 0.005], () => orange, { rows: 2, cols: 6 }); // a warning sign

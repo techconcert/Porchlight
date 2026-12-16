@@ -48,6 +48,8 @@ export interface Building {
   garage: Garage | null;
   /** Workplaces: the shop's trade, an index into the theme's trades (town/trades.ts `assignTrades`, set by the renderer's town after every edit); -1 or unset until then. */
   trade?: number;
+  /** Cell indices (level * vertexCount + vertex) of the unit: only filled in a world with tubes (R13), which link walkways to cells. */
+  cellIds?: number[];
 }
 
 /**
@@ -65,6 +67,7 @@ export function deriveBuildings(grid: Grid, occ: Occupancy, nbrs: number[][]): {
     for (let i = 0; i < list.length; i++) for (const n of nbrs[list[i]!]!) if (occ.floors(n) > 0 && id[n]! < 0) { id[n] = s; list.push(n); }
   }
   const P = grid.positions, byId = new Map<number, Building>(), members = new Map<number, number[]>();
+  const tubed = occ.hasTubes;
   const shop = (c: number) => occ.isShopCell(c % V, Math.floor(c / V));
   for (let c0 = 0; c0 < unit.length; c0++) {
     const v0 = c0 % V, l0 = Math.floor(c0 / V);
@@ -121,6 +124,7 @@ export function deriveBuildings(grid: Grid, occ: Occupancy, nbrs: number[][]): {
       garage = { ...spot(c), from: x, to: c.n, ox: ox / ol, oy: oy / ol };
     }
     const b: Building = { id: c0, kind: home ? 'home' : 'workplace', vertices: list, floors: Math.max(...cells.map((c) => Math.floor(c / V))) + 1, cells: cells.length, capacity: Math.min(cells.length, BUILDING_CAPACITY_CAP), door, garage };
+    if (tubed) b.cellIds = cells;
     buildings.push(b);
     byId.set(c0, b);
     members.set(c0, cells);

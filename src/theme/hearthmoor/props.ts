@@ -37,9 +37,9 @@ function hurdle(b: Builder, x0: number, x1: number, z: number, g0: number, g1: n
     const n = Math.max(2, Math.round((c - a) / 0.2));
     if (lod < 2) for (let k = 0; k <= n; k++) { const px = a + ((c - a) * k) / n; sweep(b, [[px, -0.005, z], [px, 0.23 + 0.015 * rnd(k, Math.round(a * 10)), z]], circleSec(0.013, 5), () => hazelD, { up: [1, 0, 0], round: 0.3 }); }
     // Woven hazel: rows touching one another, each row passing in front of one stake and behind the next, the next row the other way round (HM-D18)
-    const sp = (c - a) / n, bands = lod >= 2 ? [0.06, 0.115, 0.17] : lod ? [0.045, 0.1, 0.155] : [0.034, 0.068, 0.102, 0.136, 0.17, 0.204];
+    const sp = (c - a) / n, bands = lod >= 2 ? [0.07, 0.15] : lod ? [0.045, 0.1, 0.155] : [0.034, 0.068, 0.102, 0.136, 0.17, 0.204];
     bands.forEach((y, j) => {
-      const m = Math.max(lod ? 8 : 12, n * (lod ? 3 : 5)), r = lod ? 0.024 : 0.0175, pts: V[] = Array.from({ length: m + 1 }, (_, i) => [a + ((c - a) * i) / m, y, z + 0.012 * Math.cos((Math.PI * ((c - a) * i) / m) / sp + j * Math.PI)] as V);
+      const m = lod >= 2 ? Math.max(2, n) : Math.max(lod ? 8 : 12, n * (lod ? 3 : 5)), r = lod ? 0.024 : 0.0175, pts: V[] = Array.from({ length: m + 1 }, (_, i) => [a + ((c - a) * i) / m, y, z + 0.012 * Math.cos((Math.PI * ((c - a) * i) / m) / sp + j * Math.PI)] as V);
       sweep(b, pts, circleSec(r, lod ? 4 : 6), (t) => mixc(hazel, hazelD, 0.35 * rnd(j, Math.round(t * 20))), { up: [0, 1, 0], round: 0.3 });
     });
   }

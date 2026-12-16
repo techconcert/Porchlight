@@ -1,17 +1,32 @@
 // Red Dust Outpost (R12 #134): the roof of a habitat cell corner, a shallow printed-regolith dome. Authored per roof corner like the terrace deck it replaces.
 // (Flat-shaded facets: per-vertex normals cracked the surface in the renderer's cell warp.) The dome peaks over the vertex (s = t = 0) and falls to the eave line at radius 1 (the cell's inner lines), so a lone vertex is a dome and a wide hab a cluster of domes.
 import { FLOOR_HEIGHT } from '../../../config';
-import { Frame, Kit, SLOT, rnd, type V3 } from '../../../modules/kit';
+import { Frame, Kit, SLOT, norm, rnd, type V3 } from '../../../modules/kit';
 import type { States } from '../../../modules/select';
 import type { RoofSurf } from './roof';
+import { extras } from './extras';
 
-const H = FLOOR_HEIGHT * 0.42; // dome rise
+const H0 = FLOOR_HEIGHT * 0.3; // dome rise
+/** Kelp hull roof corner: a flat steel deck in the cap colour and a low rounded collar ring along the two outer edges of the quadrant (the glass bubble over it is drawn by render/domes.ts; no reef growth, it would sit on the glass). */
+function hullDeck(K: Kit, S: RoofSurf, k: number, lod: boolean): void {
+  const slot = SLOT.ROOF + k, z = 0.012, up: V3 = [0, 0, 1];
+  K.quad([...S.xy(0, 0), z], [...S.xy(1, 0), z], [...S.xy(1, 1), z], [...S.xy(0, 1), z], slot, up, [1.05, 1.05, 1.05, 1.05]);
+  if (lod) return;
+  const r = 0.9; // collar: a sloped inner face and a flat top, along s = 1 and t = 1
+  for (const [x0, x1] of [[r, 0.965], [0.965, 1.015]] as const) {
+    const z0 = x0 === r ? z : 0.05, z1 = 0.05;
+    K.quad([...S.xy(x0, 0), z0], [...S.xy(x1, 0), z1], [...S.xy(x1, 1.015), z1], [...S.xy(x0, 1.015), z0], slot, up, [1, 1.08, 1.08, 1]);
+    K.quad([...S.xy(0, x0), z0], [...S.xy(0, x1), z1], [...S.xy(1.015, x1), z1], [...S.xy(1.015, x0), z0], slot, up, [1, 1.08, 1.08, 1]);
+  }
+}
 export function habRoof(K: Kit, S: RoofSurf, _c: States, k: number, seed: number, lod: boolean): void {
+  const H = H0;
+  if (extras().hull) return hullDeck(K, S, k, lod); // (Kelp Hollow: the roof is a glass bubble drawn by render/domes.ts; the kit leaves a steel deck with a collar ring)
   const slot = SLOT.ROOF + k, id = (seed * 131 + k * 17) * 1009 + 77;
   const o = S.xy(0, 0), es = S.xy(1, 0);
   const f = (s: number, t: number) => (1 - s * s) * (1 - t * t); // a smooth cap over the cell quadrant with no clamp or kink (so the normals are clean): it meets its neighbours' domes at the eave line, so a block is a cluster of domes
   const z = (s: number, t: number) => 0.012 + H * f(s, t);
-  const N = lod ? 3 : K.mid ? 4 : 8;
+  const N = lod ? 2 : K.mid ? 3 : 5; // (Red Dust shell: fewer rings since R13's triangle trim)
   const pt = (s: number, t: number): V3 => { const [x, y] = S.xy(s, t); return [x, y, z(s, t)]; };
   // Smooth normals from the analytic surface (the same function at every shared point, so neighbouring quads and cells agree), and fine print rings (alternating slight shade bands by height).
   const nrm = (s: number, t: number): [number, number, number] => {
@@ -24,17 +39,36 @@ export function habRoof(K: Kit, S: RoofSurf, _c: States, k: number, seed: number
   const sh = (s: number, t: number) => { const n = nrm(s, t); return 0.8 + 0.28 * Math.max(0, n[0] * 0.35 - n[1] * 0.3 + n[2] * 0.89); }; // baked soft light on the smooth surface (the engine's own normals stay up: per-vertex lit normals cracked under the cell warp)
   // An underlay in the roof colour just under the cap: any hairline between cap triangles under the cell warp shows roof, not the ground.
   K.quad([...S.xy(0, 0), 0.004], [...S.xy(1, 0), 0.004], [...S.xy(1, 1), 0.004], [...S.xy(0, 1), 0.004], slot, [0, 0, 1], [0.86, 0.86, 0.86, 0.86]);
-  const UP: [number, number, number] = [0, 0, 1];
   const M = N;
   for (let i = 0; i < M; i++) for (let j = 0; j < M; j++) {
     const s0 = i / M, s1 = (i + 1) / M, t0 = j / M, t1 = (j + 1) / M;
-    K.quad(pt(s0, t0), pt(s1, t0), pt(s1, t1), pt(s0, t1), slot, [0, 0, 1], [sh(s0, t0), sh(s1, t0), sh(s1, t1), sh(s0, t1)], [UP, UP, UP, UP]);
+    const pb = ((i + j) % 2 ? 0.965 : 1) * (j === 0 || i === 0 ? 0.97 : 1); K.quad(pt(s0, t0), pt(s1, t0), pt(s1, t1), pt(s0, t1), slot, [0, 0, 1], [sh(s0, t0) * pb, sh(s1, t0) * pb, sh(s1, t1) * pb, sh(s0, t1) * pb], [nrm(s0, t0), nrm(s1, t0), nrm(s1, t1), nrm(s0, t1)]); // (Red Dust: shell panels, a checker of slight tones)
   }
   if (lod || K.mid) return;
   // Roof furniture, one at most per quadrant (a vent, a hatch with a safety-orange beacon, or a short comms mast), in the white and aluminium of the hab.
   const r = rnd(id, 61), p = pt(0.42, 0.42), [px, py, pz] = p, dl = Math.hypot(es[0] - o[0], es[1] - o[1]) || 1, F = new Frame([px, py, pz], (es[0] - o[0]) / dl, (es[1] - o[1]) / dl);
-  if (r < 0.2) { K.prism(px, py, 0.045, pz - 0.01, pz + 0.05, SLOT.TRIM, 0.02, 1); K.prism(px, py, 0.03, pz + 0.05, pz + 0.075, SLOT.RIB, 0.012, 1.05); }
-  else if (r < 0.34) { K.prism(px, py, 0.06, pz - 0.01, pz + 0.035, SLOT.TRIM, 0.025, 1); K.prism(px, py, 0.035, pz + 0.035, pz + 0.05, SLOT.GLASS, 0.015, 1); K.prism(px + 0.05, py, 0.01, pz + 0.035, pz + 0.07, SLOT.DOOR, 0.004, 1.1); }
-  else if (r < 0.44) { K.prism(px, py, 0.012, pz - 0.01, pz + 0.38, SLOT.RIB, 0.004, 1); K.box(F, [-0.07, -0.004, pz + 0.27], [0.07, 0.004, pz + 0.3], SLOT.RIB, 1, 'b'); K.prism(px, py, 0.016, pz + 0.38, pz + 0.41, SLOT.DOOR, 0.006, 1.1); }
-  else if (r < 0.5) { K.box(F, [-0.1, -0.06, -0.01], [0.1, 0.06, 0.045], SLOT.PLANK, 1, 'b'); K.box(F, [-0.09, -0.05, 0.045], [0.09, 0.05, 0.052], SLOT.IRON, 0.8, 'b'); } // a solar blanket / radiator panel
+  const ux = (es[0] - o[0]) / dl, uy = (es[1] - o[1]) / dl, vx = -uy, vy = ux;
+  if (r < 0.1) { K.prism(px, py, 0.045, pz - 0.01, pz + 0.05, SLOT.TRIM, 0.02, 1); K.prism(px, py, 0.03, pz + 0.05, pz + 0.075, SLOT.RIB, 0.012, 1.05); }
+  else if (r < 0.2) { K.prism(px, py, 0.06, pz - 0.01, pz + 0.035, SLOT.TRIM, 0.025, 1); K.prism(px, py, 0.035, pz + 0.035, pz + 0.05, SLOT.GLASS, 0.015, 1); K.prism(px + 0.05, py, 0.01, pz + 0.035, pz + 0.07, SLOT.AWNING, 0.004, 1.1); }
+  else if (r < 0.3) { K.prism(px, py, 0.012, pz - 0.01, pz + 0.38, SLOT.RIB, 0.004, 1); K.box(F, [-0.07, -0.004, pz + 0.27], [0.07, 0.004, pz + 0.3], SLOT.RIB, 1, 'b'); K.prism(px, py, 0.016, pz + 0.38, pz + 0.41, SLOT.AWNING, 0.006, 1.1); } // a comms mast with a beacon
+  else if (r < 0.48) { // a solar array: two tilted blue panels on a frame (a pale frame quad under each, so the cell panel reads with a border)
+    const tl = 0.05, hw = 0.115, hd = 0.075;
+    K.prism(px - ux * 0.07, py - uy * 0.07, 0.008, pz - 0.01, pz + 0.05, SLOT.RIB, 0.003, 1); K.prism(px + ux * 0.07, py + uy * 0.07, 0.008, pz - 0.01, pz + 0.05, SLOT.RIB, 0.003, 1);
+    const nn: V3 = norm([-vx * 0.3, -vy * 0.3, 0.95]);
+    for (const [sx, oz] of [[-1, 0], [1, 0]] as const) {
+      const cx = px + ux * sx * (hw + 0.012), cy = py + uy * sx * (hw + 0.012), z0 = pz + 0.05 + oz;
+      const c = (a: number, b: number, e: number): V3 => [cx + ux * a * hw + vx * b * hd, cy + uy * a * hw + vy * b * hd, z0 + tl * (b + 1) / 2 + e];
+      K.quad(c(-1, -1, 0), c(1, -1, 0), c(1, 1, 0), c(-1, 1, 0), SLOT.RIB, nn, [1.05, 1.05, 1.05, 1.05]);
+      K.quad(c(-0.9, -0.85, 0.003), c(0.9, -0.85, 0.003), c(0.9, 0.85, 0.003), c(-0.9, 0.85, 0.003), SLOT.GLASS, nn, [0.8, 0.8, 1, 1]);
+      K.quad(c(-0.02, -0.85, 0.005), c(0.02, -0.85, 0.005), c(0.02, 0.85, 0.005), c(-0.02, 0.85, 0.005), SLOT.RIB, nn, [1, 1, 1, 1]); // the centre cell line
+    }
+  }
+  else if (r < 0.6) { for (let i = 0; i < 5; i++) K.box(F, [-0.1 + i * 0.045, -0.05, -0.01], [-0.1 + i * 0.045 + 0.012, 0.05, 0.1], SLOT.RIB, 1, 'b'); K.box(F, [-0.11, -0.06, -0.01], [0.11, 0.06, 0.025], SLOT.AWNING, 1, 'b'); } // radiator fins on an orange base
+  else if (r < 0.72) { // a dish antenna: a short mast and a shallow white bowl on an arm, with a feed
+    K.prism(px, py, 0.012, pz - 0.01, pz + 0.12, SLOT.RIB, 0.004, 1);
+    const R = 0.085, nb = 12, rim = Array.from({ length: nb }, (_, i) => [px + ux * Math.cos((i / nb) * Math.PI * 2) * R * 0.95 - vx * Math.sin((i / nb) * Math.PI * 2) * R * 0.3 + vx * 0.0, py + uy * Math.cos((i / nb) * Math.PI * 2) * R * 0.95 + vy * Math.sin((i / nb) * Math.PI * 2) * R * 0.95 * 0.3, pz + 0.17 + Math.sin((i / nb) * Math.PI * 2) * R * 0.6] as V3);
+    K.fan(rim, [px - ux * 0.0, py, pz + 0.14], SLOT.TRIM, [0.3, 0.3, 0.9], rim.map(() => 1), 1.05);
+    K.prism(px + vx * 0.03, py + vy * 0.03, 0.006, pz + 0.15, pz + 0.215, SLOT.RAIL, 0.003, 1);
+  }
+  else if (r < 0.8) { K.box(F, [-0.1, -0.06, -0.01], [0.1, 0.06, 0.045], SLOT.RIB, 1, 'b'); K.box(F, [-0.09, -0.05, 0.045], [0.09, 0.05, 0.052], SLOT.IRON, 0.8, 'b'); } // a service module
 }

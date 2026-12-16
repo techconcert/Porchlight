@@ -1,5 +1,5 @@
 import { FALL_BAND, FLOOR_HEIGHT, QUAD, WATER_Y } from '../../../config';
-import { Kit, mid, P, SLOT, type Tris, type V3 } from '../../../modules/kit';
+import { Kit, mid, P, SLOT, rnd, type Tris, type V3 } from '../../../modules/kit';
 import { stoneWall } from './stone';
 import type { States } from '../../../modules/select';
 import { MOUTH_D, isRiver, isSea, mouthCorner } from '../../../modules/layout';
@@ -19,7 +19,16 @@ const SEGUIA = 0.38;
 const TAPER = 0.45, SWELL = 0.22, ROUND = 0.34;
 /** Bank: a stone wall down to a ledge just above the water, then a darker wet wall to the bed. Ledge height and width (metres, width in half-edge units of the cell). */
 export const LEDGE_Z = -0.04;
-const LEDGE_W = 0.05, WATER_N = 6;
+const LEDGE_W = 0.05, WATER_N = 6, BANK_W = 0.28;
+/** Wildwood bank dressing: a clump of reeds (thin green blades) and a stone or two at a bank point (q in cell units, in the water edge). */
+function reeds(T: Tris, pt: (u: number, t: number, z: number) => V3, q: [number, number], id: number): void {
+  const c = pt(q[0], q[1], WALL_BOT * 0.55);
+  for (let b = 0; b < 6; b++) {
+    const a = rnd(id, b) * 6.2832, r = 0.03 + 0.06 * rnd(id, b + 9), x = c[0] + Math.cos(a) * r, y = c[1] + Math.sin(a) * r, h = 0.22 + 0.18 * rnd(id, b + 3), lx = Math.cos(a + 1.57) * 0.012, ly = Math.sin(a + 1.57) * 0.012;
+    T.tri([x - lx, y - ly, c[2]], [x + lx, y + ly, c[2]], [x + Math.cos(a) * 0.03, y + Math.sin(a) * 0.03, c[2] + h], SLOT.LEAF, [Math.cos(a), Math.sin(a), 0.3], [0.8, 0.8, 1.15]);
+  }
+  if (rnd(id, 20) < 0.6) { const x = c[0] + 0.1, y = c[1] - 0.06; for (let j = 0; j < 4; j++) { const a0 = (j / 4) * 6.2832, a1 = ((j + 1) / 4) * 6.2832; T.tri([x + Math.cos(a0) * 0.05, y + Math.sin(a0) * 0.05, c[2] - 0.01], [x + Math.cos(a1) * 0.05, y + Math.sin(a1) * 0.05, c[2] - 0.01], [x, y, c[2] + 0.045], SLOT.STONE, [Math.cos(a0 + 0.8), Math.sin(a0 + 0.8), 0.6], [0.9, 0.9, 1.1]); } }
+}
 /** A fall edge: segments through the band (one quadrant holds half of it), how far down the stream the plunge pool's foam reaches (quadrant units), and the depth value of its foam. */
 const BAND_N = 12, PRE_N = 10, PLUNGE_L = 0.8, FOAM_D = 0.03, CHEEK_ROWS = 5;
 const UP: V3 = [0, 0, 1];
@@ -45,7 +54,7 @@ const sstep = (a: number, b: number, x: number) => { const t = Math.min(1, Math.
  * `fall` (v4 #57): the waterfall code of the cell's four edges, base 3 digits (edge e = corners e to e + 1: 0 none, 1 water runs from e to e + 1, 2 the other way). Along a fall edge the sheet and the bank walls
  * are cut finer through the band of the drop (the renderer lifts them, render/falls.ts), and the water at the foot of the drop is the foam of the plunge pool.
  */
-export function waterLayer(T: Tris, s: States, fall = 0, narrow = false): void {
+export function waterLayer(T: Tris, s: States, fall = 0, narrow = false, earth = false): void {
   if (!s.some(isRiver)) return;
   const mouth = [0, 1, 2, 3].some((k) => mouthCorner(s, k));
   for (let k = 0; k < 4; k++) {
@@ -59,8 +68,8 @@ export function waterLayer(T: Tris, s: States, fall = 0, narrow = false): void {
     const rA = open(s[(k + 1) % 4]!), rB = open(s[(k + 3) % 4]!), rD = open(s[(k + 2) % 4]!);
     const seaA = isRiver(s[k]!) && isSea(s[(k + 1) % 4]!), seaB = isRiver(s[k]!) && isSea(s[(k + 3) % 4]!);
     /** Bank wall along a polyline of (u, t) points; `toward(i)` is the horizontal direction (cell vector) the wall faces, into the water. */
-    const EK = narrow ? 0.74 : 1; // (seguia: a tall bank face at a drop is a darker earth, not a pale wall)
-    const wall = (path: [number, number][], toward: (i: number) => V3, shift: (q: [number, number], w: number) => [number, number], slot: (i: number) => number = () => SLOT.STONE, cheek = -1) => {
+    const EK = narrow ? 0.74 : earth ? 0.9 : 1; // (seguia: a tall bank face at a drop is a darker earth, not a pale wall)
+    const wall = (path: [number, number][], toward: (i: number) => V3, shift: (q: [number, number], w: number) => [number, number], slot: (i: number) => number = () => (earth ? SLOT.PLANK : SLOT.STONE), cheek = -1) => {
       // Outward horizontal unit normal of each segment (perpendicular to it, on the side `toward` faces), and at each path point the average of its two segments': one shared normal per point.
       const segN = path.slice(0, -1).map((q, i): [number, number] => {
         const a = pt(q[0], q[1], 0), b = pt(path[i + 1]![0], path[i + 1]![1], 0), tw = toward(i), tl = Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -77,6 +86,15 @@ export function waterLayer(T: Tris, s: States, fall = 0, narrow = false): void {
       const nrm = (i: number, p: readonly [number, number]) => bn(nAt(i), p[0], p[1]);
       for (let i = 0; i + 1 < path.length; i++) {
         const [u0, t0] = path[i]!, [u1, t1] = path[i + 1]!;
+        if (earth && !narrow && cheek < 0) { // Wildwood: a soft grassy bank sloping down into the water (rounded shading, no vertical wall, no ledge)
+          const rows: [number, number, number, number, number][] = [[0, 0, SLOT.LEAF, 0.3, 1], [BANK_W * 0.35, LEDGE_Z * 0.9, SLOT.LEAF, 0.75, 0.7], [BANK_W * 0.7, WALL_BOT * 0.55, SLOT.PLANK, 0.95, 0.4], [BANK_W, WALL_BOT, SLOT.PLANK, 1, 0.2]];
+          for (let r = 0; r + 1 < rows.length; r++) {
+            const [w0, z0, s0] = rows[r]!, [w1, z1, s1] = rows[r + 1]!, q0a = shift(path[i]!, w0), q0b = shift(path[i + 1]!, w0), q1a = shift(path[i]!, w1), q1b = shift(path[i + 1]!, w1);
+            T.face([pt(q0a[0], q0a[1], z0), pt(q0b[0], q0b[1], z0), pt(q1b[0], q1b[1], z1), pt(q1a[0], q1a[1], z1)], s1 === s0 ? s0 : s1, toward(i), [1.15 - 0.1 * r, 1.15 - 0.1 * r, 1.05 - 0.1 * r, 1.05 - 0.1 * r], [bn(nAt(i), rows[r]![3], rows[r]![4]), bn(nAt(i + 1), rows[r]![3], rows[r]![4]), bn(nAt(i + 1), rows[r + 1]![3], rows[r + 1]![4]), bn(nAt(i), rows[r + 1]![3], rows[r + 1]![4])]);
+          }
+          if (i % 3 === 1 && rnd(k * 29 + i, 3) < 0.7) reeds(T, pt, shift(path[i]!, BANK_W * 0.8), 5 * k + i);
+          continue;
+        }
         const [a0, b0] = shift(path[i]!, LEDGE_W), [a1, b1] = shift(path[i + 1]!, LEDGE_W);
         T.face([pt(u0, t0, 0), pt(u1, t1, 0), pt(u1, t1, LEDGE_Z), pt(u0, t0, LEDGE_Z)], slot(i), toward(i), [1.2 * EK, 1.2 * EK, 1.0 * EK, 1.0 * EK], [nrm(i, N_LIP), nrm(i + 1, N_LIP), nrm(i + 1, N_FOOT), nrm(i, N_FOOT)]); // upper wall, lit coping at the top
         T.face([pt(u0, t0, LEDGE_Z), pt(u1, t1, LEDGE_Z), pt(a1, b1, LEDGE_Z), pt(a0, b0, LEDGE_Z)], slot(i), UP, [1.28, 1.28, 1.28, 1.28], [nrm(i, N_LEDGE_IN), nrm(i + 1, N_LEDGE_IN), nrm(i + 1, N_LEDGE_OUT), nrm(i, N_LEDGE_OUT)]); // the ledge
@@ -235,7 +253,7 @@ export function waterLayer(T: Tris, s: States, fall = 0, narrow = false): void {
 export function pipelineLayer(T: Tris, s: States): void {
   const PIPE_R = 0.062, PIPE_Y = 0.098, SEG = 8, RXY = PIPE_R / QUAD; // (x and y of a template are in cell units, z in metres)
   for (let k = 0; k < 4; k++) {
-    if (isSea(s[k]!)) continue;
+    if (isSea(s[k]!) || s[k] === 7) continue; // (open sea, and a pier corner: the terrain mesh is the ground there, a template sand patch showed as a pale slab under a moon pool)
     const A = P[k]!, Ma = mid(k), Mb = mid((k + 3) % 4);
     const pt = (u: number, t: number, z: number): V3 => [A[0] + u * (Ma[0] - A[0]) + t * (Mb[0] - A[0]), A[1] + u * (Ma[1] - A[1]) + t * (Mb[1] - A[1]), z];
     T.face([pt(0, 0, 0), pt(1, 0, 0), pt(1, 1, 0), pt(0, 1, 0)], SLOT.MEADOW, UP);
@@ -271,6 +289,45 @@ export function pipelineLayer(T: Tris, s: States): void {
       // (a trestle midway along the arm)
       const m = pt(u / 2, t / 2, PIPE_Y);
       if (Math.hypot(u, t) > 0.6) post(m, PIPE_Y - PIPE_R * 0.7);
+    }
+  }
+}
+
+/**
+ * Kelp Hollow (R13 #143): the River tool is a bubble vent line. No water surface, banks or falls: every corner of a river cell is bare sand at ground level (the plinth is cut out under these cells, so the template draws its own
+ * ground), and along the river path runs a deck of rounded pale plates with a lit edge strip (from each river corner to the midpoint of each edge shared with a river neighbour, so the seam is one line across
+ * cells). The streams of rising bubbles are drawn by the surround (render/seafloor.ts).
+ */
+export function ventLayer(T: Tris, s: States): void {
+  if (!s.some(isRiver)) return; // (no vent here: the plinth or the terrain mesh is the ground, a template patch showed as a pale slab around a pier far from the island)
+  for (let k = 0; k < 4; k++) {
+    if (isSea(s[k]!)) continue;
+    const A = P[k]!, Ma = mid(k), Mb = mid((k + 3) % 4);
+    const pt = (u: number, t: number, z: number): V3 => [A[0] + u * (Ma[0] - A[0]) + t * (Mb[0] - A[0]), A[1] + u * (Ma[1] - A[1]) + t * (Mb[1] - A[1]), z];
+    T.face([pt(0, 0, 0), pt(1, 0, 0), pt(1, 1, 0), pt(0, 1, 0)], SLOT.MEADOW, UP);
+    if (!isRiver(s[k]!)) continue;
+    const ends: [number, number][] = [];
+    if (isRiver(s[(k + 1) % 4]!)) ends.push([1, 0]);
+    if (isRiver(s[(k + 3) % 4]!)) ends.push([0, 1]);
+    if (!ends.length) ends.push([0.4, 0]);
+    const a = pt(0, 0, 0.004);
+    for (const [u, t] of ends) {
+      const b = pt(u, t, 0), d = [b[0] - a[0], b[1] - a[1]], l = Math.hypot(d[0]!, d[1]!) || 1, e = [d[0]! / l, d[1]! / l], n = [-e[1]!, e[0]!];
+      const M = 1 / QUAD, wd = 0.15 * M, c = 0.03 * M, z0 = 0.002, z1 = 0.026, nst = Math.max(1, Math.round(l * QUAD / 0.3)), gap = 0.012 * M, len = l / nst;
+      const at = (s_: number, o: number, z: number): V3 => [a[0] + e[0]! * s_ + n[0]! * o, a[1] + e[1]! * s_ + n[1]! * o, z];
+      const nrm = (x: number, y: number): V3 => { const q = Math.hypot(x, y, 0.7); return [x / q, y / q, 0.7 / q]; };
+      for (let i = 0; i < nst; i++) { // a deck of rounded pale plates
+        const s0 = i * len + gap / 2, s1 = (i + 1) * len - gap / 2, wt = wd - c;
+        T.face([at(s0 + c, -wt, z1), at(s1 - c, -wt, z1), at(s1 - c, wt, z1), at(s0 + c, wt, z1)], SLOT.SIDEWALK, UP);
+        T.face([at(s0, -wd, z0), at(s1, -wd, z0), at(s1 - c, -wt, z1), at(s0 + c, -wt, z1)], SLOT.SIDEWALK, nrm(-n[0]! * 0.7, -n[1]! * 0.7));
+        T.face([at(s1, wd, z0), at(s0, wd, z0), at(s0 + c, wt, z1), at(s1 - c, wt, z1)], SLOT.SIDEWALK, nrm(n[0]! * 0.7, n[1]! * 0.7));
+        T.face([at(s1, -wd, z0), at(s1, wd, z0), at(s1 - c, wt, z1), at(s1 - c, -wt, z1)], SLOT.SIDEWALK, nrm(e[0]! * 0.7, e[1]! * 0.7));
+        T.face([at(s0, wd, z0), at(s0, -wd, z0), at(s0 + c, -wt, z1), at(s0 + c, wt, z1)], SLOT.SIDEWALK, nrm(-e[0]! * 0.7, -e[1]! * 0.7));
+      }
+      for (const sg of [-1, 1]) { // a lit edge strip along the deck
+        const o0 = sg * (wd - c - 0.014 * M), o1 = sg * (wd - c - 0.002 * M);
+        T.face([at(0, o0, z1 + 0.003), at(l, o0, z1 + 0.003), at(l, o1, z1 + 0.003), at(0, o1, z1 + 0.003)], SLOT.LAMP, UP);
+      }
     }
   }
 }

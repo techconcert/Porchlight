@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { MeshLambertMaterial, PerspectiveCamera, Scene } from 'three';
-import { theme, setTheme } from '../theme';
+import { setTheme } from '../theme';
 import { bayTheme } from '../theme/bay';
 import { hasOpenSea, hasWater } from '../theme/surround';
 import { createWorld } from '../world';
@@ -62,8 +62,7 @@ describe('surround kinds and absent open sea (R9-TS-04, R9-TS-06)', () => {
   });
 
   it('stub kinds fail loudly', () => {
-    setTheme({ ...bay, surround: { ...bay.surround, kind: 'seaFloor' } });
+    setTheme({ ...bay, surround: { ...bay.surround, kind: 'nowhere' as never } });
     expect(() => createSurround(new Scene(), createWorld(new Scene(), 1, 10).grid, 500, new MeshLambertMaterial())).toThrow(/not built/);
-    expect(theme().surround.kind).toBe('seaFloor');
   });
 });

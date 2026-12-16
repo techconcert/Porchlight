@@ -11,10 +11,13 @@ export interface Graph {
   room?: number[];
   /** Level of each node (R9-TS-14): 0 is the ground; absent means every node is on level 0. Nodes on other levels are for worlds with stacked networks (tubes, bridges); nothing builds them yet. */
   level?: number[];
+  /** Height of each node above the ground surface (R13 tubes: storeys up); absent: every node on the surface. */
+  lift?: number[];
 }
 
 export function addNode(g: Graph, x: number, y: number, level = 0): number {
   g.level?.push(level);
+  g.lift?.push(0);
   g.x.push(x);
   g.y.push(y);
   g.adj.push([]);

@@ -5,7 +5,7 @@ import type { States } from '../../../modules/select';
 import { C, Kit, mid, P, rnd, SLOT, Tris, type Template, type V3 } from '../../../modules/kit';
 import { roofCorner, type CellMarks } from './roof';
 import { isRiver, isRoad, liftAt, type BuildingOpts, type PierOpts } from '../../../modules/layout';
-import { pipelineLayer, waterLayer } from './ground';
+import { pipelineLayer, ventLayer, waterLayer } from './ground';
 import { rules } from '../rules';
 import { extras } from './extras';
 import { FADE_BUILDING, FADE_GROUND, ROUND_R, roundCorner, roundQuadrant } from './round';
@@ -29,7 +29,7 @@ const UP: V3 = [0, 0, 1];
 export type { Opening } from './walls';
 
 /** Options of the ground template a world may ask for (the Bay passes none). */
-export interface GroundLook { /** Rope bridge (Cloudrest): rope handrails on posts, a plank deck, no stone parapet or arch. */ rope?: boolean; /** Packed-earth lane: soft verge edge, wheel ruts, no paint. */ unpaved?: boolean; /** Walks are plank boardwalks (visible seams) with a round log edge (Frostfjord). */ boards?: boolean; /** An unpaved lane laid with stone flags: rows of slightly different slabs with dark joints instead of earth blotches and ruts (Lantern Valley). */ flags?: boolean; /** Palm Oasis: rivers are a narrow channel with earth either side. */ narrow?: boolean; /** Red Dust (R12): a river cell is a dry trench of regolith with an insulated water pipe on low trestles along the river path (no water surface, no banks). */ pipeline?: boolean }
+export interface GroundLook { /** Rope bridge (Cloudrest): rope handrails on posts, a plank deck, no stone parapet or arch. */ rope?: boolean; /** Packed-earth lane: soft verge edge, wheel ruts, no paint. */ unpaved?: boolean; /** Walks are plank boardwalks (visible seams) with a round log edge (Frostfjord). */ boards?: boolean; /** An unpaved lane laid with stone flags: rows of slightly different slabs with dark joints instead of earth blotches and ruts (Lantern Valley). */ flags?: boolean; /** Wildwood (R13): river banks are plain trodden earth, not a stone kerb. */ earth?: boolean; /** Palm Oasis: rivers are a narrow channel with earth either side. */ narrow?: boolean; /** Red Dust (R12): a river cell is a dry trench of regolith with an insulated water pipe on low trestles along the river path (no water surface, no banks). */ pipeline?: boolean; /** Kelp Hollow (R13): a river cell is bare sand with a cracked vent seam (no water surface, no banks); the bubbles are the surround's. */ vent?: boolean }
 
 
 /** Building cell: walls where a full corner meets a lesser one, roofs over roof-level corners. */
@@ -42,7 +42,8 @@ export function buildingTemplate(c: States, variant: number, o: BuildingOpts = {
   const base = (i: number): Opening => (doorArm === i || (doorMask >> i) & 1 ? 'door' : garageArm === i ? 'garage' : (blind >> i) & 1 ? 'blind' : 'window');
   // Viking boathouse: a ground-floor wall that faces a river (the corner across it is river) opens in a wide boat door
   const mudBlind = (i: number) => !!extras().mud && !(ground && work) && base(i) === 'window' && rnd(seed * 31 + i * 7, 91) < 0.1 && [0, 1, 2, 3].some((j) => j !== i && base(j) !== 'blind'); // (#187: never blank the last open wall of a cell)
-  const kind = (i: number): Opening => (mudBlind(i) ? 'blind' : extras().viking && o.ground && base(i) === 'window' && (((o.wet ?? 0) >> (c[i] === 2 ? (i + 1) % 4 : i)) & 1) === 1 ? 'garage' : base(i));
+  const wildBlind = (i: number) => !!extras().wild && base(i) !== 'door'; // (a den has a mouth and no windows or garages)
+  const kind = (i: number): Opening => (wildBlind(i) ? 'blind' : mudBlind(i) ? 'blind' : extras().viking && o.ground && base(i) === 'window' && (((o.wet ?? 0) >> (c[i] === 2 ? (i + 1) % 4 : i)) & 1) === 1 ? 'garage' : base(i));
   // ...and so does one wall of a house on stilts over the sea (one per cell, never the door wall)
   const kind2 = (i: number): Opening => (extras().viking && o.over && base(i) === 'window' && i === ((seed + 1) & 3) ? 'garage' : kind(i));
   const isWall = (i: number) => { const a = c[i]!, b = c[(i + 1) % 4]!; return (a === 2 && b < 2) || (b === 2 && a < 2); };
@@ -51,6 +52,7 @@ export function buildingTemplate(c: States, variant: number, o: BuildingOpts = {
   const rq = roundQuadrant(c);
   const allWalls = [0, 1, 2, 3].every(isWall);
   const viking = !!extras().viking;
+  const skirted = viking || !!extras().eastern; // worlds that roof each storey of a stack in a pent skirt
   for (let i = 0; i < 4; i++) {
     if (!isWall(i)) continue;
     const a = c[i]!, owner = a === 2 ? i : (i + 1) % 4, other = a === 2 ? (i + 1) % 4 : i;
@@ -62,7 +64,7 @@ export function buildingTemplate(c: States, variant: number, o: BuildingOpts = {
     // Look options (a world's own wall styles; the Bay passes none): a jetty runs on past a convex turn, masonry per owner corner, one timber framing pattern per building.
     const sameTurn = (j: number) => isWall(j) && (c[j] === 2 ? j : (j + 1) % 4) === owner;
     const jet = look.jet && kind(i) !== 'blind' && !((look.stone ?? 0) >> owner & 1) ? look.jet : 0, convex = jet > 0 && (sameTurn((i + 1) % 4) || sameTurn((i + 3) % 4));
-    wallArm(K, { arm: i, owner, other, variant, kind: kind2(i), ground, shop: shop(owner), lod, seed, post, flush: next || prev || opp, band: (((o.bands ?? 0) >> owner) & 1) === 1, porch: !!o.porch, wet: (((o.wet ?? 0) >> other) & 1) === 1, cols: (((o.towerWalls ?? 0) >> owner) & 1) === 1 ? rules.towerWindowCols : 0, stair: !!o.stair, found: o.found ?? 0, lift: o.lifts?.[i] ?? 0, jet, ext: convex ? jet : 0, turn: convex && sameTurn((i + 1) % 4) && post === 'full', stone: look.stone ? ((look.stone >> owner) & 1) === 1 : false, frame: look.frame ?? 0, rustic: look.rustic, tier: viking && ((o.upper ?? 0) >> owner & 1) === 1, skirtTaper: viking && ((o.upper ?? 0) >> owner & 1) === 1 && !sameTurn((i + 1) % 4) && !sameTurn((i + 3) % 4) && (next || prev || (opp && !sameTurn((i + 2) % 4))), skirtExt: viking && ((o.upper ?? 0) >> owner & 1) === 1 && post === 'full' && (sameTurn((i + 1) % 4) || sameTurn((i + 3) % 4)) ? 0.3 : 0 });
+    wallArm(K, { arm: i, owner, other, variant, kind: kind2(i), ground, shop: shop(owner), lod, seed, post, flush: next || prev || opp, band: (((o.bands ?? 0) >> owner) & 1) === 1, porch: !!o.porch, wet: (((o.wet ?? 0) >> other) & 1) === 1, cols: (((o.towerWalls ?? 0) >> owner) & 1) === 1 ? rules.towerWindowCols : 0, stair: !!o.stair, found: o.found ?? 0, lift: o.lifts?.[i] ?? 0, jet, ext: convex ? jet : 0, turn: convex && sameTurn((i + 1) % 4) && post === 'full', stone: look.stone ? ((look.stone >> owner) & 1) === 1 : false, frame: look.frame ?? 0, rustic: look.rustic, bend: extras().hull || extras().hab ? (next ? (sameTurn((i + 1) % 4) ? -1 : 1) : prev ? (sameTurn((i + 3) % 4) ? -1 : 1) : 0) : 0, tier: skirted && ((o.upper ?? 0) >> owner & 1) === 1, skirtTaper: skirted && ((o.upper ?? 0) >> owner & 1) === 1 && !sameTurn((i + 1) % 4) && !sameTurn((i + 3) % 4) && (next || prev || (opp && !sameTurn((i + 2) % 4))), skirtExt: skirted && ((o.upper ?? 0) >> owner & 1) === 1 && post === 'full' && (sameTurn((i + 1) % 4) || sameTurn((i + 3) % 4)) ? 0.3 : 0 });
   }
   const chimMode = o.chimMode ?? 0;
   const chimneyAt = (k: number) => k === chimneyK && c[k] === 1 && !((terr >> k) & 1) && (chimMode > 0 || c[(k + 1) % 4] === 0 || c[(k + 3) % 4] === 0);
@@ -78,6 +80,7 @@ export function buildingTemplate(c: States, variant: number, o: BuildingOpts = {
       cell.chimneys.push({ x, y, r: 0.1 });
       if (viking) smokeHole(K, x, y, hz, lod);
       else if (look.rustic) louvre(K, x, y, hz, lod);
+      else if (extras().eastern) louvre(K, x, y, hz, lod); // a small timber smoke hood on the ridge, no chimney box
       else chimney(K, x, y, hz - 0.14, hz + (chimMode === 1 ? 0.62 : 0.36), lod, k);
     }
   }
@@ -187,10 +190,10 @@ export function groundTemplate(states: States, lines = 0, apron = 0, pier?: Pier
   // corner is laid square here and the map turns it into the concentric arc, the sidewalk fills the pocket the rounded wall leaves.
   const free = ([0, 1, 2, 3] as const).filter((k) => !isRoad(s[k]!) && s[k]! < 2);
   const rounded = free.length === 1 && [0, 1, 2, 3].every((k) => k === free[0] || isRoad(s[k]!) || (s[free[0]!] === 1 && isRiver(s[k]!))); // (a house corner in water: the bank wraps its walls)
-  if (look?.pipeline) pipelineLayer(T, s); else waterLayer(T, s, fall, !!look?.narrow);
+  if (look?.pipeline) pipelineLayer(T, s); else if (look?.vent) ventLayer(T, s); else waterLayer(T, s, fall, !!look?.narrow, !!look?.earth);
   for (let k = 0; k < 4; k++) {
     if (!isRoad(s[k]!)) continue;
-    const bridge = s[k] === 4, cause = s[k] === 8, deckPlank = bridge && !!look?.rope, ROADSLOT = deckPlank ? SLOT.PLANK : SLOT.ROAD; // (a rope bridge is laid with planks end to end)
+    const bridge = s[k] === 4, cause = s[k] === 8, logBridge = !!look?.earth && !look?.rope, deckPlank = bridge && (!!look?.rope || logBridge), ROADSLOT = deckPlank ? SLOT.PLANK : SLOT.ROAD; // (a rope bridge is laid with planks end to end)
     const A = P[k]!, Ma = mid(k), Mb = mid((k + 3) % 4);
     const xy = (u: number, t: number) => [A[0] + u * (Ma[0] - A[0]) + t * (Mb[0] - A[0]), A[1] + u * (Ma[1] - A[1]) + t * (Mb[1] - A[1])] as const;
     // Heights above ground are lifted by the road's bilinear rise (bridge ramps); z = 0 stays on the ground (curb feet).
@@ -278,7 +281,7 @@ export function groundTemplate(states: States, lines = 0, apron = 0, pier?: Pier
     if (bridge) {
       // Deck underside: flat slab bottom under the whole quadrant.
       const zb = ROAD_Z - SLAB_T, lo = (u: number, t: number): V3 => { const [x, y] = xy(u, t); return [x, y, zb + lift(u, t)]; };
-      T.face([lo(0, 0), lo(1, 0), lo(1, 1), lo(0, 1)], look?.rope ? SLOT.TIMBER : SLOT.STONE, [0, 0, -1], [0.6, 0.6, 0.6, 0.6]);
+      T.face([lo(0, 0), lo(1, 0), lo(1, 1), lo(0, 1)], look?.rope || logBridge ? SLOT.TIMBER : SLOT.STONE, [0, 0, -1], [0.6, 0.6, 0.6, 0.6]);
     }
     if (a && b) {
       // Outer side of a bend (or a dead end): the curb and sidewalk follow a quarter circle round the road vertex,
@@ -302,8 +305,13 @@ export function groundTemplate(states: States, lines = 0, apron = 0, pier?: Pier
         if (!(bank(nA, edgeA) || bank(nB, edgeB)) && (drops(nA) || drops(nB))) T.face([arc(i, 1, 0), arc(i + 1, 1, 0), arc(i + 1, 1, z1), arc(i, 1, z0)], SLOT.CURB, radial(i));
       }
       if (bank(nA, edgeA) || bank(nB, edgeB)) embank((f, o, zz) => raw((1 + o) * Math.cos((Math.PI / 2) * f), (1 + o) * Math.sin((Math.PI / 2) * f), zz), ARC_N, (f) => zA + (zB - zA) * f, (f) => unit2([dS[0] * Math.cos((Math.PI / 2) * f) + dT[0] * Math.sin((Math.PI / 2) * f), dS[1] * Math.cos((Math.PI / 2) * f) + dT[1] * Math.sin((Math.PI / 2) * f)]), (f) => seamK(f, 0.3), Math.PI / 2, !cause, !cause);
-      if (bridge && !look?.rope) parapetSweep(T, ARC_N, (i, u, h) => arc(i, rp + u * pw, zt(i) + h * PARAPET_H), (i) => radial(Math.min(i, ARC_N - 1)), pw * QUAD);
-      if (bridge && !look?.rope) {
+      if (bridge && logBridge) { // Wildwood fallen-log bridge: no parapet or arch, a log along the outer edge of the bend and the deck's side in timber
+        const zb = ROAD_Z - SLAB_T, RK = new Kit(T);
+        for (let i = 0; i < ARC_N; i++) T.face([arc(i, 1, zt(i)), arc(i + 1, 1, zt(i + 1)), arc(i + 1, 1, zb), arc(i, 1, zb)], SLOT.TIMBER, radial(i), [1, 1, 0.7, 0.7]);
+        for (let i = 0; i < ARC_N; i += 2) { const a0 = arc(i, 0.93, zt(i) + 0.03), a1 = arc(Math.min(ARC_N, i + 2), 0.93, zt(Math.min(ARC_N, i + 2)) + 0.03); RK.beam(a0, a1, [0, 0, 1], 0.05, 0.05, SLOT.TIMBER, 0.9 + 0.1 * (i % 4), 0.02); }
+      }
+      if (bridge && !look?.rope && !logBridge) parapetSweep(T, ARC_N, (i, u, h) => arc(i, rp + u * pw, zt(i) + h * PARAPET_H), (i) => radial(Math.min(i, ARC_N - 1)), pw * QUAD);
+      if (bridge && !look?.rope && !logBridge) {
         // Arch under a bend or a dead end: one arch over the whole quarter circle (springing at the water at both ends, where the straight arches of the
         // neighbouring cells end too), a voussoir ring on the outer face and a conical soffit up to the vertex.
         const zs = WATER_Y - 0.03, jp = (PIER / (Math.PI / 2)) * CORNER_N; // the pier at each end, in segments
@@ -365,6 +373,11 @@ export function groundTemplate(states: States, lines = 0, apron = 0, pier?: Pier
         RK.prism(p0[0], p0[1], 0.026, st.z - 0.02, st.z + 0.27, SLOT.TIMBER, 0.006, 0.9);
         for (let i = 0; i < N; i++) for (const h of [0.24, 0.1]) RK.beam(rz(i / N, h), rz((i + 1) / N, h), [0, 0, 1], 0.016, 0.016, SLOT.PLANK, 0.95, 0.004);
         for (let i = 1; i < N; i++) { const a = rz(i / N, 0.24), b = rz(i / N, 0.1); RK.beam(a, b, dd, 0.008, 0.008, SLOT.PLANK, 0.9, 0.002); }
+      } else if (bridge && logBridge) {
+        // Wildwood fallen-log bridge: the deck is laid logs (planks end to end); a thick round log lies along each outer edge and the deck's side is timber. No parapet, no stone arch.
+        const LK = new Kit(T), zb = ROAD_Z - SLAB_T;
+        T.face([at(0, 1, st.z), at(1, 1, st.z), at(1, 1, zb), at(0, 1, zb)], SLOT.TIMBER, dd, [1, 1, 0.7, 0.7]);
+        LK.beam(at(0, 0.92, st.z + 0.035), at(1, 0.92, st.z + 0.035), [0, 0, 1], 0.055, 0.055, SLOT.TIMBER, 0.95, 0.025);
       } else if (bridge) {
         // Low parapet along the outer edge, and below it the fascia: a stone wall with an arch (crown at c = 0 over the vertex, springing at the water at c = 1).
         const pw = w * (PARAPET_W / SIDEWALK_M);

@@ -176,7 +176,33 @@ export function pierLayer(T: Tris, s: States, o: PierOpts): { x: number; y: numb
     // ---- End detail: a lantern post or a mooring bollard on the vertex itself (drawn by one cell only).
     if ((o.ends >> k) & 1) {
       const p = mt(0, 0, 0);
-      if (PAD) {
+      if (PAD && look?.moon) {
+        // Kelp Hollow moon pool: a round open pool at the end of the pad, a raised rounded steel rim with a lit inner ring, a small sub docked in it. A full circle drawn from this one cell about the vertex (u and t run on past 0).
+        const NR = 28, RP = 0.2, RR = 0.31, ZR = DECK_Z + 0.055, ZW = DECK_Z + 0.012, ring = (r: number, z: number, i: number): V3 => { const th = (i / NR) * Math.PI * 2; return pt(r * Math.cos(th), r * Math.sin(th), z); };
+        for (let i = 0; i < NR; i++) {
+          const j = i + 1, sh = 0.9 + 0.15 * Math.cos((i / NR) * Math.PI * 2 - 0.8);
+          T.face([ring(RP, ZW, i), ring(RP, ZW, j), ring(0.0001, ZW, j), ring(0.0001, ZW, i)], SLOT.LAMP, UP, [0.85, 0.85, 1, 1]); // the water, lit from below
+          T.face([ring(RR - 0.025, ZR, i), ring(RR - 0.025, ZR, j), ring(RP + 0.02, ZR, j), ring(RP + 0.02, ZR, i)], SLOT.RIB, UP, [sh, sh, sh, sh]); // the rim top (a brass band, so the ring reads against the deck)
+          T.face([ring(RR, DECK_Z, i), ring(RR, DECK_Z, j), ring(RR - 0.025, ZR - 0.005, j), ring(RR - 0.025, ZR - 0.005, i)], SLOT.RAIL, dir(Math.cos((i + 0.5) / NR * Math.PI * 2), Math.sin((i + 0.5) / NR * Math.PI * 2), 0.7), [0.8, 0.8, sh, sh]); // the outer rounded flank
+          T.face([ring(RP + 0.02, ZR, i), ring(RP + 0.02, ZR, j), ring(RP, ZW + 0.03, j), ring(RP, ZW + 0.03, i)], SLOT.LAMP, UP, [1.1, 1.1, 0.9, 0.9]); // the lit inner lip
+          T.face([ring(RP, ZW + 0.03, i), ring(RP, ZW + 0.03, j), ring(RP, ZW, j), ring(RP, ZW, i)], SLOT.LAMP, UP, [0.9, 0.9, 0.8, 0.8]);
+        }
+        { // the docked sub: a rounded hull peeking above the water with an acrylic bubble and a nav lamp (a half ellipsoid by rings)
+          const dome = (rx: number, ry: number, h: number, z0: number, slot: number, rows: number) => {
+            for (let rr = 0; rr < rows; rr++) {
+              const a0 = (rr / rows) * (Math.PI / 2), a1 = ((rr + 1) / rows) * (Math.PI / 2);
+              for (let i = 0; i < 16; i++) {
+                const th0 = (i / 16) * Math.PI * 2, th1 = ((i + 1) / 16) * Math.PI * 2, q = (a: number, th: number): V3 => pt(rx * Math.cos(a) * Math.cos(th), ry * Math.cos(a) * Math.sin(th), z0 + h * Math.sin(a));
+                const nm = dir(Math.cos((th0 + th1) / 2), Math.sin((th0 + th1) / 2), 0.6), lit = 0.85 + 0.2 * Math.sin(a1);
+                T.face([q(a0, th0), q(a0, th1), q(a1, th1), q(a1, th0)], slot, nm, [0.9, 0.9, lit, lit]);
+              }
+            }
+          };
+          dome(0.11, 0.08, 0.05, ZW, SLOT.TRIM, 2); // the hull
+          dome(0.055, 0.05, 0.045, ZW + 0.035, SLOT.GLASS, 2); // the bubble
+          K.prism(p[0] + 0.08, p[1] + 0.02, 0.016, (ZW + 0.04) / FH, (ZW + 0.075) / FH, SLOT.LAMP, 0.008, 1);
+        }
+      } else if (PAD) {
         // A pad light: a low dark stub with a warm lamp (the Red Dust pad lights).
         post(K, p[0], p[1], DECK_Z, DECK_Z + 0.07, 0.05, 0.045, SLOT.DARK, PN + 1, 2);
         K.prism(p[0], p[1], 0.05, DECK_Z + 0.07, DECK_Z + 0.1, SLOT.LAMP, 0.015, 1);

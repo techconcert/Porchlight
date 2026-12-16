@@ -10,7 +10,7 @@ Hearthmoor and Frostfjord: the detailed building references are `docs/specs/r10-
 
 - Jobs need places. Each world defines work sites (fields, wells, canals, racks, farms) that the engine places on open land around the town; residents with a job spend their working hours there doing a visible act with a prop, instead of only walking into a shop. See R9-TS-18.
 - It's a game, not a museum (user, 2026-12-09). Accuracy matters most for what the world is built from and how it is built: materials, building forms, roofs, windows, streets and technology (no terraced concrete houses in a medieval village, no glass in a Viking hall). Fun flavour that is only loosely historical is fine: vehicles, trades and resident acts can bend (dog sleds in Frostfjord are fine). Each world's "never" list names the things that would break its look; a reviewer checks it on every screenshot round.
-- Religious buildings stay out (no churches as landmarks, mosques, minarets, temples, pagodas, shrines, torii) unless the user decides otherwise. A bell or a call is fine as a sound. Tall landmark pieces are civic or defensive: towers, keeps, granaries, masts.
+- Religious buildings stay out (no churches as landmarks, mosques, minarets, temples, shrines, torii; pagodas are allowed in Lantern Valley only, user 2026-12-16) unless the user decides otherwise. A bell or a call is fine as a sound. Tall landmark pieces are civic or defensive: towers, keeps, granaries, masts.
 - Performance: new props are instanced and share materials; every new building keeps the three distance tiers; the far-view budget (360k) and the 30 fps target hold.
 
 ## Porchlight Bay (shipped, look unchanged)
@@ -66,10 +66,10 @@ Look:
 - Japanese district: dark timber post towns with lattice fronts, paper shoji and noren curtains, tiled or shingle roofs weighted with stones; on the edge, steep thatched gassho farmhouses (3-4 floors inside the roof).
 - Windows are paper and wooden lattice, never glass. Light at night is paper lanterns, andon lamps and stone garden lanterns.
 - Lanes: stone flags with a water channel running alongside; stone arch bridges; stepping stones.
-- Tall pieces: civic only: a Japanese castle-style keep on a stone base, a drum or gate tower, a tall gassho farmhouse. No pagodas, temples or torii (religious).
+- Tall pieces: civic only: a Japanese castle-style keep on a stone base, a drum or gate tower, a tall gassho farmhouse, and pagodas (allowed in Lantern Valley by the user, 2026-12-16; a pagoda is a tall civic landmark with stacked curved eaves). No temples or torii.
 - Palette: plaster #EFEBE0, black tile #2B2F33, grey tile #5C6266, timber #6B4A2E, thatch #C9A86A, lantern red #C84A2E, lacquer #7A2420, pine #3F6B4A, blossom #F4C3CF, water #6B8F94.
 
-Never: rickshaws (invented about 1869, after this era), bicycles, glass windows, pagodas, temple bells as a town landmark (a watchman's wooden clappers or the gate-tower drum keep the hour instead), pitched European roofs, brick chimneys.
+Never: rickshaws (invented about 1869, after this era), bicycles, glass windows, temple bells as a town landmark (a watchman's wooden clappers or the gate-tower drum keep the hour instead), pitched European roofs, brick chimneys.
 
 Transport: palanquins (kago) carried by two bearers and porters with shoulder poles are the common traffic (wheeled traffic was rare in Edo Japan); ox carts and Chinese wheelbarrows rarely; sampans and punts on canals.
 

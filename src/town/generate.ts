@@ -250,7 +250,7 @@ export function generateTown(grid: Grid, occ: Occupancy, nbrs: number[][], seed:
     return [(k + 1) % 4, (k + 3) % 4].some((kn) => occ.hasPier(grid.quads[q * 4 + kn]!) && stairLands(grid, occ, q, k, kn));
   });
   const joints = Array.from({ length: V }, (_, v) => v).filter((v) => grid.terrain[v] === SHALLOW && nbrs[v]!.some((n) => occ.isLandRoad(n)) && occ.canAdd(v, 'pier')).sort((a, b) => hash(a, seed + 40) - hash(b, seed + 40));
-  const chains = hasWater() ? PIER_CHAINS[0]! + Math.floor(rng() * (PIER_CHAINS[1]! - PIER_CHAINS[0]! + 1)) : 0; // (no water, no piers; Bay unchanged)
+  const chains = hasWater() && !theme().props.wild ?  PIER_CHAINS[0]! + Math.floor(rng() * (PIER_CHAINS[1]! - PIER_CHAINS[0]! + 1)) : 0; // (no water, no piers; Bay unchanged; Wildwood has no human structures)
   let made = 0;
   for (const j of joints) {
     if (made >= chains) break;

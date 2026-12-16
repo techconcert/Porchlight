@@ -77,7 +77,7 @@ export function buildHabitat(grid: Grid, occ: Occupancy, nbrs: number[][], props
   return { perches, tops, adj, banks, pos: P, gy };
 }
 
-export interface Bird { id: number; x: number; y: number; z: number; yaw: number; flying: boolean; flap: number; spot: Spot | null; to: Spot | null; from: Spot | null; t: number; dur: number; arc: number; top: number; obst: Spot[]; timer: number; delay: number; fast: boolean }
+export interface Bird { id: number; x: number; y: number; z: number; yaw: number; flying: boolean; flap: number; spot: Spot | null; to: Spot | null; from: Spot | null; t: number; dur: number; arc: number; top: number; obst: Spot[]; timer: number; delay: number; fast: boolean; flock?: boolean }
 export interface Duck { id: number; x: number; y: number; z: number; yaw: number; ashore: boolean; lag: number; off: number }
 interface Group { trail: number[]; s: number; speed: number; mode: 'swim' | 'toBank' | 'bank' | 'back'; timer: number; nextBank: number; bank: Spot | null; ducks: Duck[] }
 export interface Fish { x: number; y: number; /** Water surface under it. */ z: number; yaw: number; size: number; alpha: number; a: number; b: number; t: number; speed: number; off: number; age: number; life: number; id: number }
@@ -137,7 +137,7 @@ export class Wildlife {
       if (t) b.to = t;
     }
     for (const b of this.birds) if (b.spot && !b.flying && !this.keys.has(b.spot.key) && b.delay <= 0) { b.delay = 0.1 + this.rng() * 0.5; b.fast = true; }
-    const want = h.perches.length ? Math.min(MAX_BIRDS, Math.max(Math.min(3, h.perches.length), Math.floor(h.perches.length / 5))) : 0;
+    const want = h.perches.length ? Math.min(MAX_BIRDS, Math.max(Math.min(3, h.perches.length), Math.floor(h.perches.length / (theme().props.wild ? 3 : 5)))) : 0;
     while (this.birds.length > want) this.birds.pop();
     while (this.birds.length < want) this.spawnBird();
     // Ducks: groups whose trail is still water keep swimming; groups whose water or bank is gone are dropped; then each water body gets its share.
@@ -178,6 +178,10 @@ export class Wildlife {
     const { perches } = this.h, id = this.serial++;
     let s = perches[Math.floor(this.rng() * perches.length)]!;
     for (let k = 0; k < 6 && !this.free(s.key); k++) s = perches[Math.floor(this.rng() * perches.length)]!;
+    if (theme().props.wild && this.birds.length % 5 !== 0) { // (Wildwood: birds live in flocks of five: each joins the nearest free perch to the flock's first bird)
+      const lead = this.birds[this.birds.length - (this.birds.length % 5)]!;
+      let bd = Infinity; for (const q of perches) { const d = Math.hypot(q.x - lead.x, q.y - lead.y); if (d < bd && this.free(q.key)) { bd = d; s = q; } }
+    }
     this.birds.push({ id, x: s.x, y: s.y, z: s.z, yaw: this.rng() * Math.PI * 2, flying: false, flap: this.rng() * 6, spot: s, to: null, from: null, t: 0, dur: 1, arc: 0, top: 0, obst: [], timer: 1 + this.rng() * 12, delay: 0, fast: false });
   }
   private choose(b: Bird, far: boolean): Spot | null {
@@ -192,13 +196,23 @@ export class Wildlife {
     }
     return best;
   }
+  private flockTo: Spot | null = null;
+  /** The free perch nearest to `at` (not its own). */
+  private near(at: Spot, b: Bird): Spot | null {
+    let best: Spot | null = null, bd = Infinity;
+    for (const q of this.h.perches) { if (q.key === b.spot?.key || !this.free(q.key)) continue; const d = Math.hypot(q.x - at.x, q.y - at.y); if (d < bd) { bd = d; best = q; } }
+    return best;
+  }
   private takeoff(b: Bird): void {
-    const to = this.choose(b, b.fast);
+    const wild = theme().props.wild, to = wild && b.flock && this.flockTo ? this.near(this.flockTo, b) ?? this.choose(b, b.fast) : this.choose(b, b.fast); // (Wildwood: a follower lands beside its leader: the flock moves as one group)
+    if (wild && !b.flock && to) this.flockTo = to;
     if (!to) { b.timer = 4 + this.rng() * 6; b.fast = false; return; }
     const d = Math.hypot(to.x - b.x, to.y - b.y);
     b.from = { key: '', x: b.x, y: b.y, z: b.z }; b.to = to; b.flying = true; b.t = 0;
     b.dur = Math.max(0.8, d / (b.fast ? 3.4 : 2)); b.arc = 0.35 + 0.06 * d; b.yaw = Math.atan2(to.y - b.y, to.x - b.x);
     b.top = Math.max(b.z, to.z) + b.arc; b.obst = this.obstacles(b.from, to);
+    if (theme().props.wild && !b.flock) for (const o of this.birds) if (o !== b && !o.flying && o.delay <= 0 && o.spot && Math.hypot(o.x - b.x, o.y - b.y) < 3.5) { o.flock = true; o.delay = 0.05 + this.rng() * 0.4; o.fast = b.fast; }
+    b.flock = false;
   }
   /** The roof apexes and tree tops a flight from `from` to `to` passes close to (not those at its own two ends): the bird rises over each. */
   private obstacles(from: Spot, to: Spot): Spot[] {

@@ -99,6 +99,10 @@ export interface BuildingOpts {
   mid?: boolean;
   /** Stable jitter seed (0..15) from the cell position. */
   seed?: number;
+  /** Wildwood: the floor index of this cell (0 = ground floor); a den stack is one hill drawn by its top cell. */
+  level?: number;
+  /** Wildwood: the home type of each roof corner of the den, 5 bits per canonical corner (0 sett, 1 warren, 2 drey, 3 lodge, 4 hollow tree, 5 rock cave, 6 fox earth, 7 otter holt, 8 molehills, 9 boar wallow, 10 hedgehog nest, 11 deer bed, 12 to 17 feeding spots by trade, 31 none); absent in every other world. */
+  home?: number;
   /** Bit k: canonical corner k is water at ground level (a wall facing it gets no skirt over the bank). */
   wet?: number;
   /** Bit k: canonical corner k stands on stilts over the sea (first storey of a stilt house; a world may make a boathouse of it). */

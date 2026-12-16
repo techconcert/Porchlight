@@ -81,6 +81,14 @@ export interface Palette extends ColourTable {
   grades: Record<GradeName, Grade>;
   /** Colour of the soft contact shadows round building footprints (hex); absent: the Bay's deep green (a desert needs a warm earth brown). */
   contactInk?: number;
+  /** No contact shadow rings round dens (Wildwood: a mound has no walls, the ring read as a lattice of cell outlines). */
+  noContact?: boolean;
+  /** Wildwood: no pools of window or lamp light at night (the engine paints none). */
+  noPools?: boolean;
+  /** Kelp Hollow: more night light (a gain on the strength of every pool, default 1) so windows and lamps read from the overview. */
+  poolGain?: number;
+  /** Scale on the radius of every light pool (default 1; Red Dust: smaller, so neighbouring pools do not merge into blotches). */
+  poolScale?: number;
 }
 
 /** Geometry factories with the engine's `Template` contract, so WFC, tiers, slope refinement and merging stay engine code. */
@@ -128,6 +136,8 @@ export interface PropKit {
   waterTrees?: number;
   /** Coat colours of the figures, as linear RGB. */
   coats: readonly RGB[];
+  /** Kelp Hollow (R13): the trees sway with the water (a vertex shader wave along their height; render/underwater.ts `withSway`). Absent: still. */
+  sway?: boolean;
   tree(b: Builder, kind: TreeKind, x: number, z: number, s: number, lod: number, seed?: number): void;
   /** Optional night glow of a tree kind (Red Dust greenhouse pods): a thin shell drawn additively, faded in with the night; absent: no glow, no extra meshes. Returns false when the kind has none. */
   treeGlow?(b: Builder, kind: TreeKind, lod: number): boolean;
@@ -149,6 +159,8 @@ export interface PropKit {
   gate?(b: Builder): void;
   fountain(b: Builder, w: Builder): void;
   decor: DecorKit;
+  /** Wildwood (R13): no human street dressing at all: the engine places no lamps, wall decor, strings, market stalls or window boxes. */
+  wild?: boolean;
   /** A hitching rail and trough in place of a painted parking bay (worlds with `build.lane`): local frame x along the bay (about 0.6 long), z towards the road, y up; the verge side is -z. */
   hitch?(b: Builder, seed: number): void;
 }
@@ -215,6 +227,8 @@ export interface PierLook {
   brackets?: boolean;
   /** Red Dust: a sintered landing pad on a solid footing, a blast berm round its open edges, pad lights; no planks, rails or piles. */
   pad?: boolean;
+  /** Kelp Hollow: a moon pool at the end of a pad pier: a round open pool with a raised steel rim and a lit inner ring, a small sub docked in it (needs `pad`). */
+  moon?: boolean;
 }
 export interface Theme {
   id: string;

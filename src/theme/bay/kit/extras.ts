@@ -23,6 +23,12 @@ export interface Extras {
   alpine?: boolean;
   /** Red Dust Outpost (R12): 3D-printed regolith habitats: layered print lines on the walls, shallow domes over every roof cell (no deck, no parapet), a regolith berm heaped on the lower walls, round viewports with a metal ring, a deep airlock surround round every door. */
   hab?: boolean;
+  /** Wildwood (R13): an animal den, not a house: earth and rock walls with no window, door frame, step, timber or beam ends; every opening is a blind wall except the door, which is a plain dark den mouth. */
+  wild?: boolean;
+  /** Kelp Hollow (R13): pressure-hull habitats: painted steel plate walls with weld seams and rivet rows, small round viewports with thick brass rings, rounded hull caps for roofs (no decks), a ballast pad at the base, a wet-porch hatch, and reef growth (coral heads, sponges, kelp tufts) on the pad and the roof. Implies the `hab` wall paths. */
+  hull?: boolean;
+  /** Kelp Hollow: corner mask (canonical corners) of the tall hulls (three storeys or more): each carries a surface buoy mast on its cap. */
+  mast?: number;
   /** Stout chimneys; with `render` some are white-rendered instead of stone. */
   stout?: { render: boolean };
 }

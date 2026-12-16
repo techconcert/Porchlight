@@ -9,22 +9,26 @@ import { bayTheme } from '../bay';
 import { coatsRGB } from './palette';
 
 const bayProps = bayTheme.props;
-const reg = col(0x9c6b4e), regD = col(0x7e5238), printedD = col(0xa08c72), alu = col(0xc9ced3), aluD = col(0x9aa0a8), white = col(0xedebe6), orange = col(0xc0583a), panel = col(0x2b3a55), glow = col(0xd8e8e0), glowD = col(0xb8d0c0), rockC = col(0x7a5a46), dark = col(0x1c2630), lampC = col(0xffc27a);
+const leafG = col(0x5f9a5a), growL = col(0xd070c0), reg = col(0x9c6b4e), regD = col(0x7e5238), printedD = col(0xa08c72), alu = col(0xc9ced3), aluD = col(0x9aa0a8), white = col(0xedebe6), orange = col(0xc0583a), panel = col(0x2b3a55), glow = col(0xd8e8e0), rockC = col(0x7a5a46), dark = col(0x1c2630), lampC = col(0xffc27a);
 
 /** A pad light on a short mast (about 0.4 high): a white cylinder base, an aluminium stem, a flat round lamp head; the glow is warm. Returns the halo position. */
 function padLight(b: Builder, g: Builder, x: number, z: number): V {
-  blob(b, [x, 0.0, z], [0.05, 0.025, 0.05], () => printedD, { rows: 2, cols: 8 });
-  sweep(b, [[x, 0, z], [x, 0.2, z], [x, 0.34, z]], circleSec(0.014, 7), () => alu, { up: [1, 0, 0], round: 0.4 });
-  blob(b, [x, 0.36, z], [0.05, 0.016, 0.05], () => white, { rows: 2, cols: 8 });
-  blob(g, [x, 0.348, z], [0.034, 0.008, 0.034], () => lampC, { rows: 2, cols: 7 });
+  blob(b, [x, 0.0, z], [0.05, 0.025, 0.05], () => printedD, { rows: 1, cols: 6 });
+  sweep(b, [[x, 0, z], [x, 0.34, z]], circleSec(0.014, 5), () => alu, { up: [1, 0, 0], round: 0.4 });
+  blob(b, [x, 0.36, z], [0.05, 0.016, 0.05], () => white, { rows: 2, cols: 6 });
+  blob(g, [x, 0.348, z], [0.034, 0.008, 0.034], () => lampC, { rows: 1, cols: 6 });
   return [x, 0.34, z];
 }
-/** A low berm rail along x from x0 to x1 at depth z with a gap: a heaped mound of regolith with a marker post now and then (about 0.1 high). */
+/** A low marker rail along x from x0 to x1 at depth z with a gap: steel bollards on a round foot, a thin aluminium tube between them, and a safety-orange beacon cap on each post (about 0.12 high). */
 function bermRail(b: Builder, x0: number, x1: number, z: number, g0: number, g1: number, lod = 0): void {
   for (const [a, c] of [[x0, g0], [g1, x1]] as [number, number][]) {
     if (c - a < 0.1) continue;
-    sweep(b, [[a, 0.0, z], [(a + c) / 2, 0.045, z], [c, 0.0, z]], roundRect(0.1, 0.07, 0.03, 1), (t, m) => mulc(reg, (m % 4 === 3 ? 0.85 : 1) * (0.92 + 0.14 * rnd(Math.round(t * 12), 6))), { up: [0, 1, 0], round: 0.7, scale: (t) => 0.7 + 0.5 * Math.sin(Math.PI * t) });
-    if (lod < 2) for (const px of [a + 0.03, c - 0.03]) { sweep(b, [[px, 0.03, z], [px, 0.14, z]], circleSec(0.007, 4), () => orange, { up: [1, 0, 0], round: 0.3 }); }
+    const n = Math.max(1, Math.round((c - a) / 0.4)), xs = Array.from({ length: n + 1 }, (_, i) => a + 0.03 + ((c - a - 0.06) * i) / n);
+    if (lod < 1) sweep(b, [[xs[0]!, 0.085, z], [xs[n]!, 0.085, z]], circleSec(0.005, 3), () => aluD, { up: [0, 1, 0], round: 0.3 });
+    for (const px of xs) {
+      sweep(b, [[px, 0, z], [px, 0.11, z]], circleSec(0.012, lod ? 3 : 5), (t) => mulc(alu, 0.9 + 0.12 * t), { up: [1, 0, 0], round: 0.4, full: true });
+      if (lod < 1) blob(b, [px, 0.118, z], [0.014, 0.012, 0.014], () => orange, { rows: 2, cols: 4 });
+    }
   }
 }
 /** A fuel drum: a rounded alu cylinder with two bands. */
@@ -93,17 +97,20 @@ function tree(b: Builder, kind: TreeKind, x: number, z: number, s: number, lod: 
       return;
     }
     const big = kind === 'round', r = big ? 0.5 : 0.34, seg = lod ? 10 : 16;
-    sweep(b, [[0, 0, 0], [0, 0.05, 0], [0, 0.1, 0]], circleSec(r * 1.06, seg), () => white, { up: [1, 0, 0], round: 0.6, full: true }); // the ring base
-    blob(b, [0, 0.1, 0], [r, r * 0.95, r], (i) => mulc(glow, 0.9 + 0.12 * (1 - i / 4)), { rows: lod ? 3 : 5, cols: lod ? 10 : 16 }); // the sealed dome
-    if (lod === 2) return;
-    for (let k = 0; k < (lod ? 3 : 5); k++) { // ribs
-      const a = (k / (lod ? 3 : 5)) * Math.PI;
-      sweep(b, Array.from({ length: 7 }, (_, i) => { const t = (i / 6) * Math.PI; return [Math.cos(a) * Math.cos(t) * r * 1.01, 0.1 + Math.sin(t) * r * 0.96, Math.sin(a) * Math.cos(t) * r * 1.01] as V; }), circleSec(0.008, 4), () => alu, { up: [0, 1, 0], round: 0.3 });
+    sweep(b, [[0, 0, 0], [0, 0.05, 0], [0, 0.1, 0]], circleSec(r * 1.06, seg), () => white, { up: [1, 0, 0], round: 0.1, full: true }); // the ring base
+    if (lod >= 1) { blob(b, [0, 0.1, 0], [r, r * 0.95, r], (i) => mulc(glow, 0.9 + 0.12 * (1 - i / 4)), { rows: 3, cols: 10 }); if (lod === 1) for (let k = 0; k < 3; k++) { const a = (k / 3) * Math.PI; sweep(b, Array.from({ length: 5 }, (_, i) => { const t = (i / 4) * Math.PI; return [Math.cos(a) * Math.cos(t) * r * 1.01, 0.1 + Math.sin(t) * r * 0.96, Math.sin(a) * Math.cos(t) * r * 1.01] as V; }), circleSec(0.009, 3), () => alu, { up: [0, 1, 0], round: 0.3 }); } return; }
+    // a see-through glass dome: a frame of ribs and rings round the beds and the grow lights (plants, soil and magenta light bars are visible inside)
+    blob(b, [0, 0.1, 0], [r * 0.93, 0.03, r * 0.93], () => regD, { rows: 2, cols: lod ? 8 : 12 });
+    for (let k = 0; k < 4; k++) { const a = rnd(seed, k, 11) * Math.PI * 2, d = r * 0.5 * Math.sqrt(rnd(seed, k, 12)), h = 0.05 + 0.07 * rnd(seed, k, 13); blob(b, [Math.cos(a) * d, 0.11 + h * 0.5, Math.sin(a) * d], [0.07 + 0.03 * rnd(seed, k, 14), h, 0.07 + 0.03 * rnd(seed, k, 14)], () => mulc(leafG, 0.8 + 0.3 * rnd(seed, k, 15)), { rows: 2, cols: 6 }); }
+    for (const sg of [-1, 1]) beam(b, [-r * 0.6, 0.1 + r * 0.62, sg * r * 0.28], [r * 0.6, 0.1 + r * 0.62, sg * r * 0.28], 0.025, 0.012, 0.005, () => growL, { up: [0, 1, 0] }); // grow lights
+    for (const lat of [0.3, 0.65]) sweep(b, Array.from({ length: lod ? 9 : 13 }, (_, i) => { const t = (i / (lod ? 8 : 12)) * Math.PI * 2, rr2 = r * Math.cos(lat * Math.PI / 2) * 1.01; return [Math.cos(t) * rr2, 0.1 + r * 0.96 * Math.sin(lat * Math.PI / 2), Math.sin(t) * rr2] as V; }), circleSec(0.007, 4), () => alu, { up: [0, 1, 0], round: 0.3 });
+    for (let k = 0; k < 5; k++) { // ribs
+      const a = (k / 5) * Math.PI;
+      sweep(b, Array.from({ length: 9 }, (_, i) => { const t = (i / 8) * Math.PI; return [Math.cos(a) * Math.cos(t) * r * 1.01, 0.1 + Math.sin(t) * r * 0.96, Math.sin(a) * Math.cos(t) * r * 1.01] as V; }), circleSec(0.009, 4), () => alu, { up: [0, 1, 0], round: 0.3 });
     }
     blob(b, [r * 0.6, 0.18, r * 0.5], [r * 0.3, r * 0.22, r * 0.2], () => white, { rows: 3, cols: lod ? 6 : 8 }); // the airlock
     blob(b, [r * 0.66, 0.18, r * 0.62], [r * 0.14, r * 0.14, 0.012], () => dark, { rows: 2, cols: 6 });
     sweep(b, [[-r * 0.9, 0.02, -r * 0.2], [-r * 1.3, 0.03, -r * 0.3]], circleSec(0.02, 5), () => white, { up: [0, 1, 0], round: 0.4 }); // a pipe out
-    if (!lod) blob(b, [0, 0.1 + r * 0.55, 0], [r * 0.5, r * 0.18, r * 0.5], () => glowD, { rows: 2, cols: 8 }); // racks glimpsed within
   } finally { b.xf = xf; }
 }
 
@@ -111,7 +118,7 @@ function tree(b: Builder, kind: TreeKind, x: number, z: number, s: number, lod: 
 function treeGlow(b: Builder, kind: TreeKind, lod: number): boolean {
   if (kind === 'conifer' || lod === 2) return false;
   const r = (kind === 'round' ? 0.5 : 0.34) * 1.02, tint = col(0xc070b0);
-  blob(b, [0, 0.1, 0], [r, r * 0.97, r], (i) => mulc(tint, 0.55 + 0.45 * (1 - i / 4)), { rows: lod ? 3 : 5, cols: lod ? 10 : 16 });
+  blob(b, [0, 0.1, 0], [r, r * 0.97, r], (i) => mulc(tint, 0.55 + 0.45 * (1 - i / 4)), { rows: lod ? 2 : 4, cols: lod ? 8 : 14 });
   return true;
 }
 // ---------------------------------------------------------------------------------------------- street decor: wall frame (wall surface z = 0, +z out)

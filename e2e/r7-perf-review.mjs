@@ -5,7 +5,7 @@ import { build, createServer, preview } from 'vite';
 import path from 'node:path';
 
 const [what = 'frames', root = process.cwd(), shotDir = 'shots'] = process.argv.slice(2);
-const PORT = 5340;
+const PORT = +(process.env.PORT ?? 5340);
 
 // Seeded Math.random, and a requestAnimationFrame that times each game frame and can be stepped by hand (for repeatable screenshots).
 const init = () => {

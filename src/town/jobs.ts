@@ -29,8 +29,8 @@ export function placeAt(schedule: Stop[], hour: number): Place {
 
 /** Leave home and leave work inside the theme's day windows (the Bay: 07:00-09:00 and 16:30-18:00), staggered by a hash of the resident. */
 const dailySchedule = (key: number): Stop[] => {
-  const { leaveHome: [h0, h1], leaveWork: [w0, w1] } = theme().residents.day;
-  return [{ hour: h0 + (h1 - h0) * frac(key, 1), place: 'work' }, { hour: w0 + (w1 - w0) * frac(key, 2), place: 'home' }];
+  const sp = theme().residents.species, { leaveHome: [h0, h1], leaveWork: [w0, w1] } = sp ? sp.day[sp.of(Math.floor(key / BUILDING_CAPACITY_CAP))]! : theme().residents.day;
+  return [{ hour: h0 + (h1 - h0) * frac(key, 1), place: 'work' as Place }, { hour: w0 + (w1 - w0) * frac(key, 2), place: 'home' as Place }].sort((a, b) => a.hour - b.hour); // (sorted: a night animal returns before dawn and leaves at dusk)
 };
 
 /**

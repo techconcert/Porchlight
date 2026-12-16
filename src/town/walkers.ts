@@ -74,7 +74,16 @@ export function smoothRoute(g: Graph, nodes: number[], from?: [number, number], 
     const a = nodes[i - off], b = nodes[i - off + 1], c = a !== undefined && b !== undefined && !!g.adj[a]!.find((e) => e.to === b)?.cross;
     for (let k = 2 * i; k <= 2 * i + 2; k++) cross[k] = c || cross[k] === true;
   }
-  const hs = g.h ? Array.from({ length: pts.length / 2 }, (_, i) => g.h!(pts[i * 2]!, pts[i * 2 + 1]!)) : undefined;
+  let hs = g.h ? Array.from({ length: pts.length / 2 }, (_, i) => g.h!(pts[i * 2]!, pts[i * 2 + 1]!)) : undefined;
+  if (g.lift && nodes.some((n) => g.lift![n]!)) {
+    // Tubes and lifts (R13): the point at fraction t of the leg from node a to node b stands at the lifted height between them. Points are: the start, two per leg (a quarter and three quarters), the end.
+    const m = pts.length / 2, up = (j: number) => {
+      const i = Math.min(Math.max(Math.floor((j - 1) / 2), 0), m / 2 - 2), t = j === 0 ? 0 : j === m - 1 ? 1 : (j - 1) % 2 ? 0.75 : 0.25, c = (k: number) => Math.min(Math.max(k, 0), nodes.length - 1);
+      const l0 = g.lift![nodes[c(i - (from ? 1 : 0))]!]!, l1 = g.lift![nodes[c(i + 1 - (from ? 1 : 0))]!]!;
+      return l0 + (l1 - l0) * t;
+    };
+    hs = Array.from({ length: m }, (_, j) => (hs?.[j] ?? 0) + up(j));
+  }
   return { pts, cum, cross, hs };
 }
 
@@ -126,7 +135,7 @@ export class Pedestrians {
     if (a === undefined || b === undefined) return null;
     const key = typeof from === 'number' && typeof to === 'number' ? `${from}>${to}` : '';
     if (key && this.cache.has(key)) return this.cache.get(key)!;
-    const nodes = astar(g, a, b);
+    const nodes = astar(g, a, b, g.levelCost ? { levelCost: g.levelCost } : {});
     const r = nodes ? smoothRoute(g, nodes, typeof from === 'number' ? undefined : from, typeof to === 'number' ? undefined : to) : null;
     if (key) this.cache.set(key, r);
     return r;
@@ -162,7 +171,7 @@ export class Pedestrians {
       let w = this.walkers.get(k);
       if (!w) {
         const h = hash(k, 5);
-        w = { ...r, state: 'rest', place: r.work >= 0 ? placeAt(r.schedule, hour) : 'home', route: { pts: [], cum: [] }, s: 0, seg: 0, fromDoor: true, open: false, then: false, speed: WALK_SPEED * (0.9 + 0.2 * ((h >>> 8) % 100) / 100), x: 0, y: 0, z: 0, dx: 0, dy: 1, sc: 1, phase: 0, fade: 0, cool: 0, pause: 0, look: [h % theme().palette.coats.length, (h >>> 4) % theme().palette.pants.length, (h >>> 8) % theme().palette.skin.length] };
+        w = { ...r, state: 'rest', place: r.work >= 0 ? placeAt(r.schedule, hour) : 'home', route: { pts: [], cum: [] }, s: 0, seg: 0, fromDoor: true, open: false, then: false, speed: WALK_SPEED * (0.9 + 0.2 * ((h >>> 8) % 100) / 100), x: 0, y: 0, z: 0, dx: 0, dy: 1, sc: 1, phase: 0, fade: 0, cool: 0, pause: 0, look: [h % theme().palette.coats.length, theme().residents.species ? theme().residents.species!.of(r.home) : (h >>> 4) % theme().palette.pants.length, (h >>> 8) % theme().palette.skin.length] };
         this.walkers.set(k, w);
         continue;
       }

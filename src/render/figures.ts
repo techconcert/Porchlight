@@ -31,25 +31,31 @@ const lodOf = (d: number, rings: readonly number[]) => (d < rings[0]! ? 0 : d < 
 const attr = (n: number, size: number) => { const a = new InstancedBufferAttribute(new Float32Array(n * size), size); a.setUsage(35048); return a; };
 
 export function createPeds(scene: Scene, camera: PerspectiveCamera) {
-  const N = MAX_VISIBLE_WALKERS, kinds: PersonKind[] = ['adult', 'kid', 'dress'], o = new Object3D(), everyday = theme().props.coats.map((c) => new Color().setRGB(c[0], c[1], c[2]));
+  const N = MAX_VISIBLE_WALKERS, species = theme().residents.species, nv = species?.count ?? 3, kinds: PersonKind[] = Array.from({ length: nv }, (_, i) => (['adult', 'kid', 'dress'] as const)[i % 3]!), o = new Object3D(), everyday = theme().props.coats.map((c) => new Color().setRGB(c[0], c[1], c[2]));
   let coats = everyday;
-  const mat = new MeshLambertMaterial({ vertexColors: true });
   const soft = !!theme().residents.softSwing; // (a skirt or tunic hem that crosses the middle shears smoothly instead of tearing: the Bay keeps its legs-only swing exactly)
-  mat.onBeforeCompile = (sh) => {
-    sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec3 aTint;\nattribute float aPhase;')
-      .replace('#include <color_vertex>', `#include <color_vertex>\n${SWAP}`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>
+  // One material per species when the theme has animals (each swings its legs from its own hip height, diagonal pairs together: a trot); people share one.
+  const pedMat = (hip: number | null) => {
+    const m = new MeshLambertMaterial({ vertexColors: true }), H = hip === null ? '0.13' : hip.toFixed(4);
+    m.onBeforeCompile = (sh) => {
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute vec3 aTint;\nattribute float aPhase;')
+        .replace('#include <color_vertex>', `#include <color_vertex>\n${SWAP}`)
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
 float sw = sin(aPhase);
-if (transformed.y < 0.13) { float a = sw * 0.55 * ${soft ? 'clamp(transformed.x / 0.014, -1.0, 1.0)' : 'sign(transformed.x)'}; float yy = transformed.y - 0.13; transformed.y = 0.13 + yy * cos(a); transformed.z += yy * sin(a); }
-transformed.y += abs(sw) * 0.012;`);
+if (transformed.y < ${H}) { float a = sw * 0.55 * ${hip !== null ? 'sign(transformed.x * transformed.z)' : soft ? 'clamp(transformed.x / 0.014, -1.0, 1.0)' : 'sign(transformed.x)'}; float yy = transformed.y - ${H}; transformed.y = ${H} + yy * cos(a); transformed.z += yy * sin(a); }
+transformed.y += abs(sw) * ${hip !== null ? '0.006' : '0.012'};`);
+    };
+    withPools(m);
+    if (hip !== null) { const key = m.customProgramCacheKey.bind(m); m.customProgramCacheKey = () => key() + 'hip' + H; }
+    return m;
   };
-  withPools(mat);
+  const mats = species ? species.hip.map((h) => pedMat(h)) : [pedMat(null)];
   // meshes[variant][lod]; each has its own tint and phase attributes
   const meshes = kinds.map((k, v) => [0, 1, 2].map((lod) => {
     const b = new Builder(); theme().residents.figure(b, k, 0, 0, 0, lod, v + 1, MARK);
     const g = b.geometry(); g.setAttribute('aTint', attr(N, 3)); g.setAttribute('aPhase', attr(N, 1));
-    const m = new InstancedMesh(g, mat, N);
+    const m = new InstancedMesh(g, mats[species ? v : 0]!, N);
     m.castShadow = lod < 2; m.frustumCulled = false; m.count = 0; scene.add(m);
     return m;
   }));
@@ -102,7 +108,7 @@ transformed.y += abs(sw) * 0.012;`);
   /** Draw the walking walkers (first MAX_VISIBLE_WALKERS) and the residents outdoors. Grid (x, y) -> world (x, z, -y). */
   const keep = new Vector3(), at = new Vector3();
   function draw(walkers: Iterable<Figure>, outdoors: readonly Outing[] = [], strolls: readonly Stroller[] = [], guests: readonly Figure[] = [], crew: readonly SiteWorker[] = []): number {
-    const n = [0, 0, 0].map(() => [0, 0, 0]), cp = camera.position;
+    const n = Array.from({ length: nv }, () => [0, 0, 0]), cp = camera.position;
     nWorn = 0;
     let total = 0, nDog = 0, nLamp = 0;
     for (let k = 0; k < actProps.length; k++) actProps[k]!.n = 0;
@@ -111,7 +117,7 @@ transformed.y += abs(sw) * 0.012;`);
     for (const list of [guests, walkers, outdoors, crew, strolls] as Iterable<Figure>[]) for (const w of list) { // (read in place: no copy of the crowd each frame)
       if (w.state === 'rest' || w.state === 'drive') continue;
       if (total === N) break; // (full: the later lists stop at their first figure too)
-      const v = (w.look[1] + w.look[2]) % 3, lod = lodOf(Math.hypot(cp.x - w.x, cp.y - 0.15, cp.z + w.y), RINGS_P), m = meshes[v]![lod]!, i = n[v]![lod]!++;
+      const v = species ? w.look[1] % nv : (w.look[1] + w.look[2]) % 3, lod = lodOf(Math.hypot(cp.x - w.x, cp.y - 0.15, cp.z + w.y), RINGS_P), m = meshes[v]![lod]!, i = n[v]![lod]!++;
       o.position.set(w.x, 0.07 + w.z, -w.y); o.rotation.set(0, Math.atan2(w.dx, -w.dy), 0); const sc = Math.max(0.001, w.sc); o.scale.set(sc, sc * (w.squash ?? 1), sc); o.updateMatrix();
       m.setMatrixAt(i, o.matrix);
       const kind = (w as Outing).kind;
@@ -134,7 +140,7 @@ transformed.y += abs(sw) * 0.012;`);
       g.getAttribute('aPhase').setX(i, w.state === 'fade' ? 0 : w.phase);
       total++;
     }
-    for (let v = 0; v < 3; v++) for (let l = 0; l < 3; l++) {
+    for (let v = 0; v < nv; v++) for (let l = 0; l < 3; l++) {
       const m = meshes[v]![l]!, g = m.geometry;
       m.count = n[v]![l]!; m.instanceMatrix.needsUpdate = true; (g.getAttribute('aTint') as InstancedBufferAttribute).needsUpdate = true; g.getAttribute('aPhase').needsUpdate = true;
     }
@@ -173,23 +179,39 @@ export function createCars(scene: Scene, camera: PerspectiveCamera) {
     m.setAttribute('aTint', attr(MAX_CARS, 3));
     return m;
   };
-  const meshes = kinds.map((k) => [0, 1, 2].map((lod) => {
-    const m = new InstancedMesh(geo(k, lod), mat, MAX_CARS);
+  // Walking animals (a kit vehicle with `hip`): their own material swings the legs below the hip in diagonal pairs from a per-instance phase (distance travelled along the heading); rigid vehicles share `mat`.
+  const legMat = (hip: number) => {
+    const m = mat.clone(); m.onBeforeCompile = (sh, r) => {
+      mat.onBeforeCompile(sh, r);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aPhase;').replace('#include <begin_vertex>', `#include <begin_vertex>
+float sw = sin(aPhase);
+if (transformed.y < ${hip.toFixed(4)}) { float a = sw * 0.55 * sign(transformed.x * transformed.z); float yy = transformed.y - ${hip.toFixed(4)}; transformed.y = ${hip.toFixed(4)} + yy * cos(a); transformed.z += yy * sin(a); }
+transformed.y += abs(sw) * ${(hip * 0.05).toFixed(4)};`);
+    };
+    const key = m.customProgramCacheKey.bind(m); m.customProgramCacheKey = () => key() + 'leg' + hip.toFixed(4);
+    return m;
+  };
+  const kmat = kinds.map((k) => (k.hip !== undefined ? legMat(k.hip) : mat));
+  const meshes = kinds.map((k, ki) => [0, 1, 2].map((lod) => {
+    const g = geo(k, lod); if (k.hip !== undefined) g.setAttribute('aPhase', attr(MAX_CARS, 1));
+    const m = new InstancedMesh(g, kmat[ki]!, MAX_CARS);
     m.castShadow = lod < 2; m.frustumCulled = false; m.count = 0; scene.add(m);
     return m;
   }));
   const palette = [0xdc5a45, 0x5b83c7, 0xf2c24a, 0x6fae92, 0xf2eadc, 0xd98c7a, 0x9a6bc0, 0x7fb86a].map((c) => new Color(c));
   /** Draw every car (parked, driving, fading). Grid (x, y) -> world (x, z, -y). */
-  function draw(cars: Iterable<Car>): void {
+  function draw(cars: Iterable<Car>, clear?: (x: number, y: number) => number): void {
     const n = kinds.map(() => [0, 0, 0]), cp = camera.position;
     for (const c of cars) {
       const lod = lodOf(Math.hypot(cp.x - c.x, cp.y - 0.15, cp.z + c.y), RINGS_C), m = meshes[c.kind]![lod]!, i = n[c.kind]![lod]!++;
       if (i >= MAX_CARS) { n[c.kind]![lod]!--; continue; }
-      o.position.set(c.x, 0.02 + c.z + kinds[c.kind]!.travelHeight, -c.y); o.rotation.set(0, Math.atan2(c.dx, -c.dy), 0); o.scale.setScalar(Math.max(0.001, c.sc)); o.updateMatrix();
+      const th = kinds[c.kind]!.travelHeight, up = clear && th > 0 ? clear(c.x, c.y) : 0; // (a hovering vehicle rises over a tube that spans its road)
+      o.position.set(c.x, 0.02 + c.z + Math.max(th, up > 0 ? up + 0.08 - c.z : 0), -c.y); o.rotation.set(0, Math.atan2(c.dx, -c.dy), 0); o.scale.setScalar(Math.max(0.001, c.sc)); o.updateMatrix();
       m.setMatrixAt(i, o.matrix);
       palette[c.body % palette.length]!.toArray((m.geometry.getAttribute('aTint') as InstancedBufferAttribute).array, i * 3);
+      if (kinds[c.kind]!.hip !== undefined) (m.geometry.getAttribute('aPhase') as InstancedBufferAttribute).array[i] = (c.x * c.dx + c.y * c.dy) * 14;
     }
-    kinds.forEach((_, k) => [0, 1, 2].forEach((l) => { const m = meshes[k]![l]!; m.count = n[k]![l]!; m.instanceMatrix.needsUpdate = true; (m.geometry.getAttribute('aTint') as InstancedBufferAttribute).needsUpdate = true; }));
+    kinds.forEach((_, k) => [0, 1, 2].forEach((l) => { const m = meshes[k]![l]!; m.count = n[k]![l]!; m.instanceMatrix.needsUpdate = true; (m.geometry.getAttribute('aTint') as InstancedBufferAttribute).needsUpdate = true; const ph = m.geometry.getAttribute('aPhase') as InstancedBufferAttribute | undefined; if (ph) ph.needsUpdate = true; }));
   }
   const triangles = meshes.map((row) => row.map((m) => m.geometry.index!.count / 3));
   return { draw, setNight: (v: number) => { night.value = v; }, triangles, meshes: meshes.flat() };

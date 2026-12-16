@@ -6,7 +6,7 @@ import type { ActDef, FigureBuilder, ResidentsKit } from '../kits';
 import type { PersonKind } from '../types';
 import { bayTheme } from '../bay';
 
-const VISOR = col(0x1c2630), GLINT = col(0x6a86a8), PACK = col(0xc9ced3), BOOT = col(0x4a4e54);
+const VISOR = col(0x5a8cc4), GLINT = col(0xe8d8a0), PACK = col(0xc9ced3), BOOT = col(0x4a4e54);
 const STRIPES = [col(0xc0583a), col(0xd8a050), col(0x5a8aa8), col(0xc0583a)];
 const ice = col(0xcfe6f0), iceD = col(0x9cc4d8), rock = col(0x7a5a46), rockD = col(0x5a4234), bag = col(0xd8c8a8), steel = col(0x9aa0a8), haft = col(0x4a4e54), tablet = col(0x1c2630), screen = col(0x7ac0e0), blower = col(0xc0583a), dust = col(0xb8845a);
 
@@ -38,7 +38,7 @@ const figure: FigureBuilder = (b: Builder, kind: PersonKind, x: number, z: numbe
     }
     blob(b, [0, 0.168, 0], [0.03, 0.012, 0.03], () => mulc(suit, 0.8), { rows: 2, cols: 8 }); // the neck ring
     blob(b, [0, headY, 0], [hr, hr * 1.02, hr], () => mulc(suit, 1.06), { rows: 5, cols: 10 }); // the helmet
-    blob(b, [0, headY - 0.002, hr * 0.42], [hr * 0.78, hr * 0.62, hr * 0.62], () => VISOR, { rows: 4, cols: 9 }); // the visor
+    blob(b, [0, headY - 0.002, hr * 0.5], [hr * 0.84, hr * 0.64, hr * 0.62], () => VISOR, { rows: 5, cols: 10 }); // the visor: a gold-blue reflective shield
     blob(b, [hr * 0.22, headY + hr * 0.2, hr * 0.8], [hr * 0.2, hr * 0.12, hr * 0.1], () => GLINT, { rows: 2, cols: 5 }); // its glint
   } finally { b.xf = xf; }
 };
