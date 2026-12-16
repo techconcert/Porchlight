@@ -16,7 +16,7 @@ const vnoise = (x: number, y: number): number => {
 };
 const sst = (a: number, b: number, x: number): number => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-const SAND = new Color(0xe8d4b0), SAND_D = new Color(0xc8b48c), GREEN = new Color(0x6a8a70), TRENCH = new Color(0x0b3c5d), ABYSS = new Color(0x041a2a);
+const SAND = new Color(0xc8dcd6), SAND_D = new Color(0xa0bcb8), GREEN = new Color(0x4a8a84), TRENCH = new Color(0x0b3c5d), ABYSS = new Color(0x041a2a);
 
 /** The floor: ground level inside the shore field, flat rippled sand to a band beyond the land, then falling into the trench. */
 function floorGeometry(grid: Grid, discRadius: number): BufferGeometry {
@@ -55,7 +55,7 @@ function floorGeometry(grid: Grid, discRadius: number): BufferGeometry {
   return geo;
 }
 
-const rock = [col(0x7a8a86), col(0x6a7a78), col(0x8a9a94)], coral = [col(0xff8f80), col(0x9a8ae0), col(0xf08ab8), col(0x80d8d0)], grass = col(0x5e9a4e), grassL = col(0x7ab85a), fan = col(0xe8837a);
+const rock = [col(0x7a8a86), col(0x6a7a78), col(0x8a9a94)], coral = [col(0xff8f80), col(0x9a8ae0), col(0xf08ab8), col(0x80d8d0)], grass = col(0x2f8a68), grassL = col(0x3fae80), fan = col(0xe8837a);
 /** Rocks, coral heads, sea grass and a few kelp-like tufts scattered on the flats (deterministic from the map seed's grid extent), merged into one mesh. */
 function decorGeometry(grid: Grid, discRadius: number): BufferGeometry {
   const b = new Builder(), ext = discRadius / 40, bnd = grid.seabed.bounds;
@@ -80,10 +80,10 @@ function decorGeometry(grid: Grid, discRadius: number): BufferGeometry {
 }
 
 // ---- animals (one InstancedMesh per kind; matrices written per frame)
-function fishGeo(): BufferGeometry { const b = new Builder(); const c = col(0xd8a050); blob(b, [0, 0, 0], [0.09, 0.035, 0.02], (i) => mulc(c, 0.85 + 0.25 * (1 - i / 2)), { rows: 3, cols: 7 }); blob(b, [-0.1, 0, 0], [0.035, 0.03, 0.006], () => mulc(c, 0.9), { rows: 2, cols: 5 }); return b.geometry(); }
+function fishGeo(): BufferGeometry { const b = new Builder(); const c = col(0xe89070); blob(b, [0, 0, 0], [0.09, 0.035, 0.02], (i) => mulc(c, 0.85 + 0.25 * (1 - i / 2)), { rows: 3, cols: 7 }); blob(b, [-0.1, 0, 0], [0.035, 0.03, 0.006], () => mulc(c, 0.9), { rows: 2, cols: 5 }); return b.geometry(); }
 function rayGeo(): BufferGeometry { const b = new Builder(); const c = col(0x6a8a98); blob(b, [0, 0, 0], [0.32, 0.03, 0.34], (i) => mulc(c, 0.8 + 0.3 * (1 - i / 2)), { rows: 3, cols: 10 }); sweep(b, [[-0.28, 0, 0], [-0.6, 0, 0]], circleSec(0.012, 4), () => c, { up: [0, 1, 0], round: 0.3 }); return b.geometry(); }
 function turtleGeo(): BufferGeometry {
-  const b = new Builder(), shell = col(0x6a8a4a), skin = col(0x8aa870);
+  const b = new Builder(), shell = col(0x3a7a6a), skin = col(0x78a898);
   blob(b, [0, 0, 0], [0.16, 0.06, 0.12], (i) => mulc(shell, 0.8 + 0.3 * (1 - i / 3)), { rows: 3, cols: 9 });
   blob(b, [0.17, 0, 0], [0.05, 0.035, 0.035], () => skin, { rows: 2, cols: 6 });
   for (const sz of [-1, 1]) { blob(b, [0.06, -0.01, sz * 0.15], [0.09, 0.012, 0.035], () => skin, { rows: 2, cols: 6 }); blob(b, [-0.11, -0.01, sz * 0.08], [0.04, 0.01, 0.025], () => skin, { rows: 2, cols: 5 }); }

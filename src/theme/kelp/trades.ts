@@ -8,7 +8,7 @@ import { alongX, upright, rod, rr, shade } from '../bay/decor';
 const trades: readonly TradeDef[] = [
   { id: 'kitchen', name: 'Kelp kitchen', awning: 0x4e7d3a, weight: 1.2, near: { corner: 1.2 } },
   { id: 'pearl', name: 'Pearl and mussel shed', awning: 0xe8f4f6, weight: 1, near: {} },
-  { id: 'locker', name: 'Dive locker', awning: 0xd8a050, weight: 1, near: { corner: 0.6 } },
+  { id: 'locker', name: 'Dive locker', awning: 0xf0a070, weight: 1, near: { corner: 0.6 } },
   { id: 'nursery', name: 'Coral nursery lab', awning: 0xe8837a, weight: 0.8, near: { green: 1.4 } },
   { id: 'maps', name: 'Map maker', awning: 0x4a80c0, weight: 0.7, near: {} },
   { id: 'lamps', name: 'Lamp shop', awning: 0xffd9a0, weight: 0.7, near: { corner: 0.8 } },

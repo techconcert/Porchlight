@@ -6,7 +6,7 @@ import { col, type RGB } from '../geo';
 import type { Baked, Palette, RoofColour, SkyKey, WallFamily } from '../types';
 import { bayTheme } from '../bay';
 
-export const KH = { hull: 0xe8f4f6, teal: 0x2e7d7a, steel: 0x5f6b73, brass: 0xb5893a, coral: 0xe8837a, kelp: 0x4e7d3a, sand: 0xe8dcc0, deep: 0x0b3c5d, glow: 0x9ff2e0, lamp: 0xffd9a0 } as const;
+export const KH = { hull: 0xe8f4f6, teal: 0x2e7d7a, steel: 0x5f6b73, brass: 0x7fbfb2, coral: 0xf0709a, kelp: 0x2f8a68, sand: 0xcfe2da, deep: 0x0b3c5d, glow: 0x9ff2e0, lamp: 0xffd9a0 } as const;
 
 const bp = bayTheme.palette;
 const rgb = (hex: number) => new Color(hex).toArray() as RGB;
@@ -34,7 +34,7 @@ const colours = {
   iron: 0x2e3a42, rib: KH.brass, trim: KH.hull, glass: 0x15485a, door: 0x1f5f66, garage: 0x2e7d7a, shutter: 0x3e4a52, chimney: KH.steel,
   leaf: KH.kelp, awning: KH.coral, bay: KH.sand, lamp: 0xbff5ea, // (habitat windows glow cool: warm light only from the lamp pods themselves)
   pool: 0x7fe0d0,
-  coats, pants, cars, tail: 0xff5a3a, road: 0xc8bc9c, sidewalk: 0xd6caa8, curb: 0xb8ac8c, line: 0xe8dcc0, sun: 0xd8fff0, skyLight: 0x9fe0e0, groundLight: 0x6aa8a0, ui: 0x0b3c5d, uiBg: 0xe4f2f2,
+  coats, pants, cars, tail: 0xff5a3a, road: 0xb4ccc4, sidewalk: 0xc4d8d0, curb: 0xa0b8b4, line: 0xdcece8, sun: 0xd8fff0, skyLight: 0x9fe0e0, groundLight: 0x6aa8a0, ui: 0x0b3c5d, uiBg: 0xe4f2f2,
 };
 
 const NIGHT = { horizon: 0x061a2a, top: 0x030e18, sun: 0x6aa0c8, sunI: 0.8, hemiSky: 0x2a5878, hemiGround: 0x142a3a, hemiI: 1.15, water: 0x082030, exp: 1.2 };
@@ -53,17 +53,17 @@ const skyKeys: SkyKey[] = [
   { h: 24, ...NIGHT },
 ];
 
-const ground = { grass: 0xdcc8a4, warm: 0xe4d0ac, cool: 0xc8b890, gridLine: 0xa89c7c };
+const ground = { grass: 0xbcd8d0, warm: 0xc6e0d6, cool: 0xa8c8c4, gridLine: 0x88a8a4 };
 /** No waterline: the whole world is under water (the sea-floor surround); these only feed the baked bank mixes. */
 const sea = { shallow: 0x2a8aa0, mid: 0x1c6478, deep: 0x0b3c5d, day: 0x1c6478 };
-const wet = 0xb8ac8c, SAND = KH.sand;
+const wet = 0xa0b8b4, SAND = KH.sand;
 const baked: Baked = {
   ...bp.baked,
   slots: { ...bp.baked.slots,
-    [SLOT.TIMBER]: rgb(colours.timber), [SLOT.RAIL]: rgb(0x6a7c84), [SLOT.DARK]: rgb(0x33424a), [SLOT.STEP]: rgb(0xc8bc9c), [SLOT.STONE]: rgb(0x7a8a86), [SLOT.SHUTTER]: rgb(colours.shutter),
+    [SLOT.TIMBER]: rgb(colours.timber), [SLOT.RAIL]: rgb(0x6a7c84), [SLOT.DARK]: rgb(0x33424a), [SLOT.STEP]: rgb(0xb4ccc4), [SLOT.STONE]: rgb(0x7a8a86), [SLOT.SHUTTER]: rgb(colours.shutter),
     [SLOT.CHIMNEY]: rgb(colours.chimney), [SLOT.DOOR]: rgb(colours.door), [SLOT.GARAGE]: rgb(colours.garage), [SLOT.AWNING]: rgb(KH.coral), [SLOT.RIB]: rgb(KH.brass), [SLOT.TRIM]: rgb(colours.trim), [SLOT.GLASS]: rgb(colours.glass), [SLOT.SHOPGLASS]: rgb(colours.glass),
-    [SLOT.ROAD]: rgb(colours.road), [SLOT.SIDEWALK]: rgb(colours.sidewalk), [SLOT.CURB]: rgb(colours.curb), [SLOT.LINE]: rgb(colours.line), [SLOT.LEAF]: rgb(colours.leaf), [SLOT.PLANK]: rgb(0xa86a98), [SLOT.SAND]: rgb(SAND), [SLOT.LAMP]: rgb(0xbff5ea),
-    [SLOT.BANKMIX]: rgb(0xb8ac8c), [SLOT.BANKWET]: rgb(0xb8ac8c).map((x) => x * 0.7) as RGB,
+    [SLOT.ROAD]: rgb(colours.road), [SLOT.SIDEWALK]: rgb(colours.sidewalk), [SLOT.CURB]: rgb(colours.curb), [SLOT.LINE]: rgb(colours.line), [SLOT.LEAF]: rgb(colours.leaf), [SLOT.PLANK]: rgb(0xb070d0), [SLOT.SAND]: rgb(SAND), [SLOT.LAMP]: rgb(0xbff5ea),
+    [SLOT.BANKMIX]: rgb(0xa0b8b4), [SLOT.BANKWET]: rgb(0xa0b8b4).map((x) => x * 0.7) as RGB,
     [SLOT.STONE1]: rgb(stones[0]!), [SLOT.STONE2]: rgb(stones[1]!), [SLOT.STONE3]: rgb(stones[2]!), [SLOT.STONE4]: rgb(stones[3]!), [SLOT.STONE5]: rgb(stones[4]!), [SLOT.MORTAR]: rgb(colours.mortar),
   },
   mixTo: { [SLOT.MEADOW]: rgb(SAND), [SLOT.BANKMIX]: rgb(SAND), [SLOT.BANKWET]: rgb(wet) },
@@ -75,7 +75,7 @@ const baked: Baked = {
 export const palette: Palette = {
   ...bp,
   ...colours,
-  paleChance: { tower: 0.4, tall: 0.3, other: 0.3 }, twoToneChance: 0, roofWallLuma: -1, wallFamilies, roofColours, colourExclusions: [], skyKeys, ground, sea, sand: SAND, wet, bed: 0xb8ac8c, baked, contactInk: 0x0e2a34,
+  paleChance: { tower: 0.4, tall: 0.3, other: 0.3 }, twoToneChance: 0, roofWallLuma: -1, wallFamilies, roofColours, colourExclusions: [], skyKeys, ground, sea, sand: SAND, wet, bed: 0xa0b8b4, baked, contactInk: 0x0e2a34,
 };
 export const coatsRGB: RGB[] = coats.map(col);
 void pants; void cars;

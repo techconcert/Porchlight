@@ -27,6 +27,8 @@ export interface Extras {
   wild?: boolean;
   /** Kelp Hollow (R13): pressure-hull habitats: painted steel plate walls with weld seams and rivet rows, small round viewports with thick brass rings, rounded hull caps for roofs (no decks), a ballast pad at the base, a wet-porch hatch, and reef growth (coral heads, sponges, kelp tufts) on the pad and the roof. Implies the `hab` wall paths. */
   hull?: boolean;
+  /** Kelp Hollow: corner mask (canonical corners) of the tall hulls (three storeys or more): each carries a surface buoy mast on its cap. */
+  mast?: number;
   /** Stout chimneys; with `render` some are white-rendered instead of stone. */
   stout?: { render: boolean };
 }

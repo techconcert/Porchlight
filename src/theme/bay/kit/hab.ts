@@ -32,6 +32,13 @@ export function habRoof(K: Kit, S: RoofSurf, _c: States, k: number, seed: number
     const s0 = i / M, s1 = (i + 1) / M, t0 = j / M, t1 = (j + 1) / M;
     K.quad(pt(s0, t0), pt(s1, t0), pt(s1, t1), pt(s0, t1), slot, [0, 0, 1], [sh(s0, t0), sh(s1, t0), sh(s1, t1), sh(s0, t1)], [UP, UP, UP, UP]);
   }
+  if (hull && (((extras().mast ?? 0) >> k) & 1)) { // a surface buoy mast on the tallest hulls: a steel mast from the cap, a brass collar, a coral-orange buoy and a cool lamp on top (every quadrant of the vertex draws the same mast)
+    const [mx, my, mz] = pt(0, 0), top = mz + 0.62;
+    if (!lod) { K.prism(mx, my, 0.032, mz - 0.01, mz + 0.04, SLOT.RAIL, 0.016, 1); K.prism(mx, my, 0.013, mz + 0.03, top, SLOT.RAIL, 0.006, 1); }
+    else K.prism(mx, my, 0.014, mz - 0.01, top, SLOT.RAIL, 0.005, 1);
+    K.prism(mx, my, 0.055, top - 0.1, top + 0.01, SLOT.AWNING, 0.03, 1.02);
+    if (!lod) { K.prism(mx, my, 0.016, top - 0.05, top - 0.02, SLOT.RIB, 0.006, 1.05); K.prism(mx, my, 0.03, top + 0.01, top + 0.05, SLOT.LAMP, 0.015, 1); }
+  }
   if (lod || K.mid) return;
   // Roof furniture, one at most per quadrant (a vent, a hatch with a safety-orange beacon, or a short comms mast), in the white and aluminium of the hab.
   if (hull) { // reef growth on the cap in place of furniture: coral heads, a sponge, a kelp tuft (and a brass hatch ring now and then)

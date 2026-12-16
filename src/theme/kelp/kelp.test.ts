@@ -10,7 +10,8 @@ describe('Kelp Hollow theme data (R13 phase 1)', () => {
     expect(t.openSea).toMatchObject({ islets: false, boats: false, seaLife: false, wildlife: false, ferry: false, lighthouse: false });
     expect(['house', 'shop', 'road', 'pier', 'river', 'tree'].map((k) => t.tools.tools[k as 'house'].label)).toEqual(['Habitat', 'Workshop', 'Tube', 'Moon pool', 'Vent', 'Kelp']);
     expect(t.trades.trades.map((x) => x.name)).toEqual(['Kelp kitchen', 'Pearl and mussel shed', 'Dive locker', 'Coral nursery lab', 'Map maker', 'Lamp shop']);
-    expect(t.sites).toBeUndefined();
+    expect(t.sites?.kinds.map((k) => k.id)).toEqual(['kelp-longline', 'mussel-ropes', 'coral-nursery', 'dive-locker']);
+    expect(t.build.tubes?.maxLevel).toBe(3);
   });
   it('has no gulls, surf, wind or music in its sound; hum, rumble, bubbles, whale song and hatch clunks', () => {
     expect(t.sound.layers.map((l) => l.id)).toEqual(['deep', 'hum']);

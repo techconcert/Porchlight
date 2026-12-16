@@ -221,6 +221,8 @@ export interface PierLook {
   brackets?: boolean;
   /** Red Dust: a sintered landing pad on a solid footing, a blast berm round its open edges, pad lights; no planks, rails or piles. */
   pad?: boolean;
+  /** Kelp Hollow: a moon pool at the end of a pad pier: a round open pool with a raised steel rim and a lit inner ring, a small sub docked in it (needs `pad`). */
+  moon?: boolean;
 }
 export interface Theme {
   id: string;

@@ -15,6 +15,7 @@ import { mobility } from './mobility';
 import { residents } from './residents';
 import { props, events } from './props';
 import { building, ground } from './kit';
+import { sites } from './sites';
 
 const sky: SkyKit = { kind: 'waterSurface', keys: palette.skyKeys };
 /** Sand flats round the village falling into a dark trench; no waterline, no sea. */
@@ -28,11 +29,11 @@ export const kelpTheme: Theme = {
   ...bayTheme,
   id: 'kelp',
   palette, sky, surround, openSea, sound, tools, text, keeps, ambience, mobility, residents, events,
-  sites: undefined, // (no work sites yet: the Bay's smokehouse, allotments and laundry must not appear on a reef)
+  sites,
   trades: tradeKit,
   kit: { ...bayTheme.kit, building, ground },
   // rounded hull caps (no gables, spires or chimneys), sand streets with no paint
-  build: { ...bayTheme.build, spires: false, chimney: { gable: 0, hip: 0 }, floorsAt, plots: { max: 2, rare: 0.3 }, lane: { unpaved: true } },
-  piers: { plain: true, pad: true },
+  build: { ...bayTheme.build, spires: false, chimney: { gable: 0, hip: 0 }, floorsAt, plots: { max: 2, rare: 0.3 }, lane: { unpaved: true }, tall: { towerFloors: 3, keepFloors: 99, keepCells: 99, roof: 2 }, tubes: { maxLevel: 3, acrylic: 0x9fe6e8, steel: 0x5f6b73, levelLabel: 'Deck' } },
+  piers: { plain: true, pad: true, moon: true },
   props,
 };
