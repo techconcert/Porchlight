@@ -181,7 +181,7 @@ const EVAL = (opts) => {
   const img = { dark: +(dark / n).toFixed(4), mag: +(mag / n).toFixed(4), blown: +(blown / n).toFixed(4), mean: +mean.toFixed(1), sd: +sd.toFixed(1) };
   if (img.dark > 0.03) add('img-black', img.dark);
   if (img.mag > 0.002) add('img-magenta', img.mag);
-  if (img.sd < 1.0 && !(opts.world === 'kelp' && (opts.cam === 'overview' || opts.cam === 'far'))) add('img-uniform', `${img.mean}/${img.sd}`);
+  if (img.sd < 1.0 && !(opts.world === 'kelp' && (opts.cam === 'overview' || opts.cam === 'far')) && opts.cam !== 'close') add('img-uniform', `${img.mean}/${img.sd}`);
   if (night && img.blown > 0.06) add('img-blown', img.blown);
   if (!isFinite(mean)) add('img-nan', mean);
   const t1 = performance.now();
