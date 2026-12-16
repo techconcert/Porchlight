@@ -83,6 +83,8 @@ export interface Palette extends ColourTable {
   contactInk?: number;
   /** Wildwood: no pools of window or lamp light at night (the engine paints none). */
   noPools?: boolean;
+  /** Kelp Hollow: more night light (a gain on the strength of every pool, default 1) so windows and lamps read from the overview. */
+  poolGain?: number;
 }
 
 /** Geometry factories with the engine's `Template` contract, so WFC, tiers, slope refinement and merging stay engine code. */

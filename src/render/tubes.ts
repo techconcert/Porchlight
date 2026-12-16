@@ -13,6 +13,36 @@ const STAND = 0.07;
 /** World height of the floor of a tube at storey s over vertex v. */
 export const tubeBase = (occ: Occupancy, v: number, s: number) => occ.groundY(v) + s * FLOOR_HEIGHT + STAND;
 
+/**
+ * Vehicles that travel above the road (the subs): the height of the highest tube standing over (x, y), blended in over 0.4 of distance so a sub rises over a tube that spans its road and eases back down.
+ * Returns the absolute top (0 = none). Rebuilt only when the tubes change. Storey 0 tubes stand on free ground (never a road), so only storeys 1 and up count.
+ */
+export function createTubeClearance(grid: Grid, occ: Occupancy) {
+  let ver = -1, segs: number[] = [];
+  const P = grid.positions;
+  const build = () => {
+    segs = [];
+    for (const [v, mask] of occ.tubeList()) for (let s = 1; mask >> s; s++) {
+      if (!((mask >> s) & 1)) continue;
+      const top = tubeBase(occ, v, s) + TUBE.centre + TUBE.R * 1.05, nb = new Set<number>();
+      for (const q of grid.vertexQuads[v]!) { const i = [0, 1, 2, 3].find((c) => grid.quads[q * 4 + c] === v)!; nb.add(grid.quads[q * 4 + (i + 1) % 4]!); nb.add(grid.quads[q * 4 + (i + 3) % 4]!); }
+      segs.push(P[v * 2]!, P[v * 2 + 1]!, P[v * 2]!, P[v * 2 + 1]!, top);
+      for (const w of nb) if (w > v && occ.hasTube(w, s)) segs.push(P[v * 2]!, P[v * 2 + 1]!, P[w * 2]!, P[w * 2 + 1]!, top);
+    }
+  };
+  return (x: number, y: number): number => {
+    if (ver !== occ.tubeVersion) { ver = occ.tubeVersion; build(); }
+    let best = 0;
+    for (let i = 0; i < segs.length; i += 5) {
+      const ax = segs[i]!, ay = segs[i + 1]!, dx = segs[i + 2]! - ax, dy = segs[i + 3]! - ay, l2 = dx * dx + dy * dy;
+      const t = l2 > 1e-9 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2)) : 0, d = Math.hypot(x - ax - dx * t, y - ay - dy * t);
+      const w = Math.max(0, Math.min(1, (0.75 - d) / 0.4));
+      if (w > 0) best = Math.max(best, segs[i + 4]! * w * w * (3 - 2 * w));
+    }
+    return best;
+  };
+}
+
 const GLASS_VERT = `varying vec3 vN; varying vec3 vV;
 void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`;
 /** Soft translucent acrylic: nearly clear face-on, a pale rim at the silhouette (cheap fresnel), a faint warm inner glow at night. */

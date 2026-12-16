@@ -13,15 +13,15 @@ const rgb = (hex: number) => new Color(hex).toArray() as RGB;
 
 /** Hulls: mostly pale, many teal, some steel grey, the odd faded sea-green or sand-yellow one. */
 export const wallFamilies: readonly WallFamily[] = [
-  { name: 'Ochre', tones: [0xf2a826, 0xe89c1e, 0xf8b83c], weight: 24 },
-  { name: 'Coral red', tones: [0xe8503c, 0xdc4634, 0xf06048], weight: 22 },
-  { name: 'Teal', tones: [0x1f9a9a, 0x2aa59e, 0x188c90], weight: 22 },
-  { name: 'Cream', tones: [0xfaf0d6, 0xf4e8c8, 0xfff6e0], weight: 16, pale: true },
-  { name: 'Deep blue', tones: [0x2f6fc0, 0x387acc, 0x2862b0], weight: 8 },
+  { name: 'Ochre', tones: [0xf4a02c, 0xec9424, 0xf8b040], weight: 30 },
+  { name: 'Coral red', tones: [0xe8503c, 0xdc4634, 0xf06048], weight: 28 },
+  { name: 'Teal', tones: [0x1f9a9a, 0x2aa59e, 0x188c90], weight: 12 },
+  { name: 'Cream', tones: [0xfaf0d6, 0xf4e8c8, 0xfff6e0], weight: 20, pale: true },
+  { name: 'Deep blue', tones: [0x2f6fc0, 0x387acc, 0x2862b0], weight: 5 },
   { name: 'Sea lilac', tones: [0xa890c8, 0x9c84c0, 0xb49cd0], weight: 4 },
 ];
 export const roofColours: readonly RoofColour[] = [
-  { name: 'Dark steel cap', rgb: 0x34424c, weight: 40 }, { name: 'Deep teal cap', rgb: 0x1c5c62, weight: 30 }, { name: 'Rust cap', rgb: 0xa84c36, weight: 30 },
+  { name: 'Dark steel cap', rgb: 0x34424c, weight: 22 }, { name: 'Deep teal cap', rgb: 0x1c5c62, weight: 14 }, { name: 'Rust cap', rgb: 0xa84c36, weight: 38 }, { name: 'Sand-gold cap', rgb: 0xc89a4a, weight: 26 },
 ];
 const stones = [0x7a8a86, 0x6a7a78, 0x8a9a94, 0x5e6e6c, 0x7e8a80];
 const coats = [0xff8f80, 0xf0c060, 0x2e7d7a, 0xe8f4f6, 0x4a80c0, 0xb85a8a, 0x5f6b73];
@@ -34,13 +34,13 @@ const colours = {
   timber: KH.steel, beam: 0x2e3a42, plank: 0x8a9a94, stone: 0x6a7a78, mortar: 0x2e3a42, stones,
   iron: 0x2e3a42, rib: KH.brass, trim: 0x34424c, glass: 0xf0a640, door: 0x1f5f66, garage: 0x2e7d7a, shutter: 0x3e4a52, chimney: KH.steel,
   leaf: KH.kelp, awning: KH.coral, bay: KH.sand, lamp: 0xffc468, // (portholes glow warm amber: day softly, night strongly)
-  pool: 0x7fe0d0,
+  pool: 0xffd8a4,
   coats, pants, cars, tail: 0xff5a3a, road: 0x5e7e8c, sidewalk: 0x7898a4, curb: 0x3e5662, line: 0xb8d0d4, sun: 0xfff0cc, skyLight: 0x9fd8e8, groundLight: 0x3a6a80, ui: 0x0b3c5d, uiBg: 0xe4f2f2,
 };
 
-const NIGHT = { horizon: 0x051624, top: 0x030c16, sun: 0x6aa0c8, sunI: 0.7, hemiSky: 0x2a5070, hemiGround: 0x12263a, hemiI: 1.05, water: 0x061c2c, exp: 1.2 };
+const NIGHT = { horizon: 0x051624, top: 0x030c16, sun: 0x6aa0c8, sunI: 0.7, hemiSky: 0x3a6488, hemiGround: 0x1a3450, hemiI: 1.15, water: 0x061c2c, exp: 1.2 };
 // (day: a warm-white sun through the surface, a deep blue-teal fill, so painted hulls keep their colour and the far water falls to a dark blue-teal)
-const NOON = { horizon: 0x145a78, top: 0x0f4a6c, sun: 0xfff0cc, sunI: 2.5, hemiSky: 0xa4d4e4, hemiGround: 0x2a5a78, hemiI: 1.15, water: 0x1a7a98, exp: 1.08 };
+const NOON = { horizon: 0x145a78, top: 0x0f4a6c, sun: 0xfff0cc, sunI: 2.5, hemiSky: 0xa4d4e4, hemiGround: 0x3a6478, hemiI: 1.15, water: 0x1a7a98, exp: 1.08 };
 const skyKeys: SkyKey[] = [
   { h: 0, ...NIGHT },
   { h: 4.8, ...NIGHT },
@@ -77,7 +77,7 @@ const baked: Baked = {
 export const palette: Palette = {
   ...bp,
   ...colours,
-  paleChance: { tower: 0.15, tall: 0.1, other: 0.1 }, twoToneChance: 0, roofWallLuma: -1, wallFamilies, roofColours, colourExclusions: [], skyKeys, ground, sea, sand: SAND, wet, bed: 0xc8b48a, baked, contactInk: 0x0e2a34,
+  paleChance: { tower: 0.15, tall: 0.1, other: 0.1 }, twoToneChance: 0, roofWallLuma: -1, wallFamilies, roofColours, colourExclusions: [], skyKeys, ground, sea, sand: SAND, wet, bed: 0xc8b48a, baked, contactInk: 0x0e2a34, poolGain: 1.7,
 };
 export const coatsRGB: RGB[] = coats.map(col);
 void pants; void cars;

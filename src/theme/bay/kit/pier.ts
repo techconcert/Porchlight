@@ -182,7 +182,7 @@ export function pierLayer(T: Tris, s: States, o: PierOpts): { x: number; y: numb
         for (let i = 0; i < NR; i++) {
           const j = i + 1, sh = 0.9 + 0.15 * Math.cos((i / NR) * Math.PI * 2 - 0.8);
           T.face([ring(RP, ZW, i), ring(RP, ZW, j), ring(0.0001, ZW, j), ring(0.0001, ZW, i)], SLOT.LAMP, UP, [0.85, 0.85, 1, 1]); // the water, lit from below
-          T.face([ring(RR - 0.025, ZR, i), ring(RR - 0.025, ZR, j), ring(RP + 0.02, ZR, j), ring(RP + 0.02, ZR, i)], SLOT.RAIL, UP, [sh, sh, sh, sh]); // the rim top
+          T.face([ring(RR - 0.025, ZR, i), ring(RR - 0.025, ZR, j), ring(RP + 0.02, ZR, j), ring(RP + 0.02, ZR, i)], SLOT.RIB, UP, [sh, sh, sh, sh]); // the rim top (a brass band, so the ring reads against the deck)
           T.face([ring(RR, DECK_Z, i), ring(RR, DECK_Z, j), ring(RR - 0.025, ZR - 0.005, j), ring(RR - 0.025, ZR - 0.005, i)], SLOT.RAIL, dir(Math.cos((i + 0.5) / NR * Math.PI * 2), Math.sin((i + 0.5) / NR * Math.PI * 2), 0.7), [0.8, 0.8, sh, sh]); // the outer rounded flank
           T.face([ring(RP + 0.02, ZR, i), ring(RP + 0.02, ZR, j), ring(RP, ZW + 0.03, j), ring(RP, ZW + 0.03, i)], SLOT.LAMP, UP, [1.1, 1.1, 0.9, 0.9]); // the lit inner lip
           T.face([ring(RP, ZW + 0.03, i), ring(RP, ZW + 0.03, j), ring(RP, ZW, j), ring(RP, ZW, i)], SLOT.LAMP, UP, [0.9, 0.9, 0.8, 0.8]);
