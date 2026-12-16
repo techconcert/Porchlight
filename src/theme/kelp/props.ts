@@ -9,7 +9,7 @@ import { bayTheme } from '../bay';
 import { coatsRGB } from './palette';
 
 const bayProps = bayTheme.props;
-const reg = col(0x7a8a86), regD = col(0x5e6e6c), printedD = col(0x8a9a94), alu = col(0xe8f4f6), aluD = col(0x5f6b73), white = col(0xe8f4f6), orange = col(0xff7aa8), panel = col(0x2e7d7a), rockC = col(0x6a7a78), lampC = col(0xffd9a0);
+const reg = col(0x7a8a86), regD = col(0x5e6e6c), printedD = col(0x8a9a94), alu = col(0xe8f4f6), aluD = col(0x5f6b73), white = col(0xe8f4f6), orange = col(0xff7aa8), panel = col(0x2e7d7a), rockC = col(0x7e8c86), lampC = col(0xffd9a0);
 
 /** A glow lamp on a short steel stalk (about 0.4 high): a ballast stone, a thin stalk, a rounded translucent pod; the glow is warm (the only warm light in the water). Returns the halo position. */
 function padLight(b: Builder, g: Builder, x: number, z: number): V {
@@ -72,10 +72,11 @@ function clam(b: Builder, x: number, y: number, z: number, s: number, lod = 0, s
   } finally { b.xf = xf; }
 }
 /** A rock patch in place of a garden bed: a handful of rocks half sunk in a dust-darkened patch of regolith. */
+const wetSand = col(0xc4b07e); // (a darker patch of the seabed itself, not a grey slab)
 function rocks(b: Builder, x: number, z: number, w: number, d: number, lod = 0): void {
-  blob(b, [x, 0.008, z], [w / 2, 0.012, d / 2], () => regD, { rows: 2, cols: lod ? 6 : 10 });
+  blob(b, [x, 0.008, z], [w / 2, 0.012, d / 2], () => wetSand, { rows: 2, cols: lod ? 6 : 10 });
   const n = lod >= 2 ? 2 : Math.min(lod ? 4 : 6, Math.max(3, Math.round((w * d) / 0.02)));
-  for (let k = 0; k < n; k++) { const r = 0.025 + 0.04 * rnd(k, 3); blob(b, [x + (rnd(k, 1) - 0.5) * w * 0.8, r * 0.3, z + (rnd(k, 2) - 0.5) * d * 0.8], [r, r * 0.7, r * 0.85], () => mulc(rockC, 0.8 + 0.35 * rnd(k, 5)), { rows: 2, cols: lod ? 5 : 6, rot: rnd(k, 4) * 3 }); }
+  for (let k = 0; k < n; k++) { const r = 0.025 + 0.04 * rnd(k, 3); blob(b, [x + (rnd(k, 1) - 0.5) * w * 0.8, r * 0.3, z + (rnd(k, 2) - 0.5) * d * 0.8], [r, r * 0.7, r * 0.85], () => mulc(rockC, 0.9 + 0.4 * rnd(k, 5)), { rows: 2, cols: lod ? 5 : 6, rot: rnd(k, 4) * 3 }); }
 }
 /** Pebbles in place of flowers. */
 function pebbles(b: Builder, x: number, z: number, n: number, seed: number, spread = 0.35, far = false): void {
