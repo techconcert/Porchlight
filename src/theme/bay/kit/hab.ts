@@ -1,7 +1,7 @@
 // Red Dust Outpost (R12 #134): the roof of a habitat cell corner, a shallow printed-regolith dome. Authored per roof corner like the terrace deck it replaces.
 // (Flat-shaded facets: per-vertex normals cracked the surface in the renderer's cell warp.) The dome peaks over the vertex (s = t = 0) and falls to the eave line at radius 1 (the cell's inner lines), so a lone vertex is a dome and a wide hab a cluster of domes.
-import { FLOOR_HEIGHT } from '../../../config';
-import { Frame, Kit, SLOT, rnd, type V3 } from '../../../modules/kit';
+import { FLOOR_HEIGHT, QUAD } from '../../../config';
+import { Frame, Kit, SLOT, norm, rnd, type NV, type V3 } from '../../../modules/kit';
 import type { States } from '../../../modules/select';
 import type { RoofSurf } from './roof';
 import { extras } from './extras';
@@ -12,8 +12,8 @@ export function habRoof(K: Kit, S: RoofSurf, _c: States, k: number, seed: number
   const slot = SLOT.ROOF + k, id = (seed * 131 + k * 17) * 1009 + 77;
   const o = S.xy(0, 0), es = S.xy(1, 0);
   const f = (s: number, t: number) => (1 - s * s) * (1 - t * t); // a smooth cap over the cell quadrant with no clamp or kink (so the normals are clean): it meets its neighbours' domes at the eave line, so a block is a cluster of domes
-  const z = (s: number, t: number) => 0.012 + H * f(s, t);
-  const N = lod ? (hull ? 2 : 3) : K.mid ? (hull ? 3 : 4) : hull ? 6 : 8; // (the Kelp hull cap: fewer rings, its normals are analytic and smooth)
+  const z = (s: number, t: number) => hull ? 0.012 * f(s, t) + H * f(s, t) - 0.035 * (1 - f(s, t)) ** 3 : 0.012 + H * f(s, t); // (Kelp hull: the cap rim sinks a little under the wall top, so no dark roof lip shows at the join of stacked storeys)
+  const N = lod ? (hull ? 2 : 3) : K.mid ? (hull ? 4 : 4) : hull ? 9 : 8; // (the Kelp hull cap: fewer rings, its normals are analytic and smooth)
   const pt = (s: number, t: number): V3 => { const [x, y] = S.xy(s, t); return [x, y, z(s, t)]; };
   // Smooth normals from the analytic surface (the same function at every shared point, so neighbouring quads and cells agree), and fine print rings (alternating slight shade bands by height).
   const nrm = (s: number, t: number): [number, number, number] => {
@@ -30,7 +30,11 @@ export function habRoof(K: Kit, S: RoofSurf, _c: States, k: number, seed: number
   const M = N;
   for (let i = 0; i < M; i++) for (let j = 0; j < M; j++) {
     const s0 = i / M, s1 = (i + 1) / M, t0 = j / M, t1 = (j + 1) / M;
-    K.quad(pt(s0, t0), pt(s1, t0), pt(s1, t1), pt(s0, t1), slot, [0, 0, 1], [sh(s0, t0), sh(s1, t0), sh(s1, t1), sh(s0, t1)], [UP, UP, UP, UP]);
+    if (hull) { // Kelp hull cap: the analytic surface normal at every vertex (in the metric cell frame, the engine warps it), so the dome shades as one smooth curve; a gentle baked tone only
+      const nm = (s: number, t: number): NV => { const e = 0.01, g = (u: number, v: number) => z(u, v), gx = (g(s + e, t) - g(s - e, t)) / (2 * e * QUAD), gy = (g(s, t + e) - g(s, t - e)) / (2 * e * QUAD); const [ax, ay] = S.xy(1, 0), [bx, by] = S.xy(0, 1), dx = ax - o[0], dy = ay - o[1], ex = bx - o[0], ey = by - o[1], det = dx * ey - dy * ex || 1e-9; const px = (gx * ey - gy * dy) / det, py = (-gx * ex + gy * dx) / det; return norm([-px, -py, 1]); }; // (g/s, g/t chain rule onto x and y of the cell frame)
+      const tn = (s: number, t: number) => 0.94 + 0.08 * nm(s, t)[2];
+      K.quad(pt(s0, t0), pt(s1, t0), pt(s1, t1), pt(s0, t1), slot, [0, 0, 1], [tn(s0, t0), tn(s1, t0), tn(s1, t1), tn(s0, t1)], [nm(s0, t0), nm(s1, t0), nm(s1, t1), nm(s0, t1)]);
+    } else K.quad(pt(s0, t0), pt(s1, t0), pt(s1, t1), pt(s0, t1), slot, [0, 0, 1], [sh(s0, t0), sh(s1, t0), sh(s1, t1), sh(s0, t1)], [UP, UP, UP, UP]);
   }
   if (hull && (((extras().mast ?? 0) >> k) & 1)) { // a surface buoy mast on the tallest hulls: a steel mast from the cap, a brass collar, a coral-orange buoy and a cool lamp on top (every quadrant of the vertex draws the same mast)
     const [mx, my, mz] = pt(0, 0), top = mz + 0.62;
