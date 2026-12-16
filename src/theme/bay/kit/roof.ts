@@ -552,8 +552,9 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
     const rimShade = (p: V3) => (thatch ? 0.84 : 0.92) * aoAt(p) * (0.88 + 0.12 * clamp(p[2] / RM + 0.2));
     const rr = thatch ? THATCH_RIM : cover ? undefined : BEAD_R; // thatch: a fat rolled eave lip
     const bl = thatch || cover ? 0 : BEAD_LIFT, bi = thatch || cover ? 0 : BEAD_R * 0.3; // tiled roofs: a bead above the tile tops, covering the course ends
-    if ((S.eaveS && !S.valS) || (S.gA && !S.shS)) rim(K, S, NF!, slot, true, outS, rimShade, S.gA || S.eaveT || S.gB, rr, bl, bi);
-    if ((S.eaveT && !S.valT) || (S.gB && !S.shT)) rim(K, S, NF!, slot, false, outT, rimShade, S.gB || S.eaveS || S.gA, rr, bl, bi);
+    const tS = (o.terr >> ((k + 1) % 4) & 1) === 1, tT = (o.terr >> ((k + 3) % 4) & 1) === 1; // a valley border against a terrace deck has no roof to meet: it ends in a free eave like any other
+    if ((S.eaveS && (!S.valS || tS)) || (S.gA && !S.shS)) rim(K, S, NF!, slot, true, outS, rimShade, S.gA || S.eaveT || S.gB, rr, bl, bi);
+    if ((S.eaveT && (!S.valT || tT)) || (S.gB && !S.shT)) rim(K, S, NF!, slot, false, outT, rimShade, S.gB || S.eaveS || S.gA, rr, bl, bi);
   }
 
   // Snow cap (a world that asks for it): over every roof, curling over the free eaves and rakes.
