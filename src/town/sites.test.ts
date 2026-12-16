@@ -6,6 +6,8 @@ import { setTheme, theme } from '../theme';
 import { bayTheme } from '../theme/bay';
 import { hearthmoorTheme } from '../theme/hearthmoor';
 import { frostfjordTheme } from '../theme/frostfjord';
+import { lanternTheme } from '../theme/lantern';
+import { oasisTheme } from '../theme/oasis';
 import { deriveBuildings } from './buildings';
 import { generateTown } from './generate';
 import { components } from './graph';
@@ -32,7 +34,7 @@ function town(seed = 7) {
   return Object.assign(t, { refresh });
 }
 
-describe.each([['hearthmoor', hearthmoorTheme], ['frostfjord', frostfjordTheme]] as const)('work sites in %s', (_name, th) => {
+describe.each([['hearthmoor', hearthmoorTheme], ['frostfjord', frostfjordTheme], ['lantern', lanternTheme], ['oasis', oasisTheme]] as const)('work sites in %s', (_name, th) => {
   beforeAll(() => setTheme(th));
   afterAll(() => setTheme(bayTheme));
 

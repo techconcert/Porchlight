@@ -17,6 +17,7 @@ import { building, ground } from './kit';
 import { setRoundR } from '../bay/kit/round';
 import { setBridgeHump } from '../../modules/layout';
 import { props, events } from './props';
+import { sites } from './sites';
 import { seaParts, seaSkyKeys } from './sea';
 
 /** Generated storeys: mostly one or two (about 28% two, a rare three), as courtyard houses and farmhouses; a few more in the middle of a district. */
@@ -51,4 +52,5 @@ export const lanternTheme: Theme = {
     lane: { unpaved: true },
   },
   props: { ...props, coats: coatsRGB },
+  sites,
 };

@@ -1,0 +1,27 @@
+// Cloudrest residents (#167 first pass): the Bay's figure in Edwardian working clothes (the palette's tweed, canvas, flight-jacket and scarf coats) and six acts: empty a fog-net trough (a bucket), haul a mooring line,
+// read the wind (a notebook), tend bees (a smoker), sew canvas, carry a rope coil. Stroll and chat stay from the Bay.
+import { Builder, col, beam, blob, mulc } from '../geo';
+import type { ActDef, ResidentsKit } from '../kits';
+import { bayTheme } from '../bay';
+
+const bay = bayTheme.residents;
+const steel = col(0x4e5a63), rope = col(0xc9a66b), wood = col(0x7a5230), paper = col(0xf0e6c8), canvas = col(0xe9dcc0), brass = col(0xb5893a), smoke = col(0xd8d8d8);
+const bucket = (b: Builder): void => { blob(b, [0.078, 0.04, 0.07], [0.022, 0.026, 0.022], () => steel, { rows: 3, cols: 8 }); beam(b, [0.056, 0.07, 0.07], [0.1, 0.07, 0.07], 0.003, 0.003, 0.0015, () => rope, { up: [0, 1, 0] }); };
+const line = (b: Builder): void => { beam(b, [0.078, 0.07, 0.05], [0.09, 0.03, 0.16], 0.007, 0.007, 0.003, () => rope); beam(b, [0.09, 0.03, 0.16], [0.1, 0.02, 0.24], 0.007, 0.007, 0.003, () => mulc(rope, 0.85)); };
+const notebook = (b: Builder): void => { blob(b, [0.078, 0.085, 0.075], [0.022, 0.003, 0.028], () => paper, { rows: 2, cols: 6, tilt: [0.5, 0, 0] }); beam(b, [0.09, 0.09, 0.09], [0.11, 0.1, 0.11], 0.003, 0.003, 0.0015, () => steel); };
+const smokerP = (b: Builder): void => { blob(b, [0.078, 0.07, 0.07], [0.016, 0.026, 0.016], () => steel, { rows: 3, cols: 7 }); blob(b, [0.078, 0.108, 0.07], [0.01, 0.014, 0.01], () => brass, { rows: 2, cols: 6 }); blob(b, [0.078, 0.14, 0.07], [0.02, 0.016, 0.02], () => smoke, { rows: 2, cols: 6 }); };
+const needle = (b: Builder): void => { blob(b, [0.078, 0.05, 0.075], [0.04, 0.012, 0.03], () => canvas, { rows: 2, cols: 8 }); beam(b, [0.1, 0.07, 0.08], [0.13, 0.09, 0.1], 0.003, 0.003, 0.0015, () => steel); };
+const coil = (b: Builder): void => { for (let i = 0; i < 3; i++) blob(b, [0.078, 0.065 + i * 0.012, 0.07], [0.03 - i * 0.004, 0.008, 0.03 - i * 0.004], () => rope, { rows: 2, cols: 9 }); };
+void wood;
+const act = (id: string, doing: string, hours: ActDef['hours'], at: ActDef['at'], squash: number, prop: ActDef['prop'], mood: ActDef['mood'] = () => 'note', extra: Partial<ActDef> = {}): ActDef => ({ id, hours, doing, squash, at, prop, mood, ...extra });
+const DAY = [[9, 16]] as const;
+const acts: ActDef[] = [
+  act('fognet', 'Emptying a fog-net trough', [[5.5, 9]], { garden: (r) => r % 3 === 0, box: () => true }, 1, bucket, () => 'drop', { first: [[5.5, 9]] }),
+  act('mooring', 'Hauling a mooring line', [[8, 17]], { terrace: (r) => r % 3 === 0 }, 0.95, line, () => 'cup'),
+  act('wind', 'Reading the wind', DAY, { terrace: (r) => r % 3 === 1 }, 1, notebook),
+  act('bees', 'Tending the bees', [[10, 16]], { garden: (r) => r % 3 === 1 }, 0.85, smokerP, () => 'flower', { first: [[10, 14]] }),
+  act('canvas', 'Sewing canvas', [[9, 17]], { terrace: (r) => r % 3 === 2, box: (r) => r % 2 === 0 }, 0.7, needle),
+  act('coil', 'Carrying a rope coil', [[8, 12]], { garden: (r) => r % 3 === 2 }, 1, coil, () => 'heart'),
+  ...bay.acts.filter((a) => a.id === 'stroll' || a.id === 'chat'),
+];
+export const residents: ResidentsKit = { ...bay, acts, words: { home: 'chalet', work: 'workshop' }, day: { leaveHome: [6.5, 8.5], leaveWork: [16, 18] } };

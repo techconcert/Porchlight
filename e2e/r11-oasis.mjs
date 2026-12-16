@@ -5,7 +5,7 @@ import { mkdirSync, statSync } from 'node:fs';
 import { launch } from './fixtures.mjs';
 const OUT = '/mnt/project-files/r11/oasis/';
 mkdirSync(OUT, { recursive: true });
-const f = await launch({ port: 5182, dsf: 1, frozen: true, query: '?world=oasis&worlds=all' });
+const f = await launch({ port: Number(process.argv.find((a) => a.startsWith('--port='))?.slice(7) ?? 5182), dsf: 1, frozen: true, query: '?world=oasis&worlds=all' });
 const { page, errors, wait, view, at } = f;
 const fails = [];
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) fails.push(msg); };

@@ -1,0 +1,40 @@
+// Red Dust Outpost (R12 #134): the roof of a habitat cell corner, a shallow printed-regolith dome. Authored per roof corner like the terrace deck it replaces.
+// (Flat-shaded facets: per-vertex normals cracked the surface in the renderer's cell warp.) The dome peaks over the vertex (s = t = 0) and falls to the eave line at radius 1 (the cell's inner lines), so a lone vertex is a dome and a wide hab a cluster of domes.
+import { FLOOR_HEIGHT } from '../../../config';
+import { Frame, Kit, SLOT, rnd, type V3 } from '../../../modules/kit';
+import type { States } from '../../../modules/select';
+import type { RoofSurf } from './roof';
+
+const H = FLOOR_HEIGHT * 0.42; // dome rise
+export function habRoof(K: Kit, S: RoofSurf, _c: States, k: number, seed: number, lod: boolean): void {
+  const slot = SLOT.ROOF + k, id = (seed * 131 + k * 17) * 1009 + 77;
+  const o = S.xy(0, 0), es = S.xy(1, 0);
+  const f = (s: number, t: number) => (1 - s * s) * (1 - t * t); // a smooth cap over the cell quadrant with no clamp or kink (so the normals are clean): it meets its neighbours' domes at the eave line, so a block is a cluster of domes
+  const z = (s: number, t: number) => 0.012 + H * f(s, t);
+  const N = lod ? 3 : K.mid ? 4 : 8;
+  const pt = (s: number, t: number): V3 => { const [x, y] = S.xy(s, t); return [x, y, z(s, t)]; };
+  // Smooth normals from the analytic surface (the same function at every shared point, so neighbouring quads and cells agree), and fine print rings (alternating slight shade bands by height).
+  const nrm = (s: number, t: number): [number, number, number] => {
+    const e = 0.01, a = pt(s + e, t), b = pt(s - e, t), c = pt(s, t + e), d = pt(s, t - e);
+    const u = [a[0] - b[0], a[1] - b[1], a[2] - b[2]], v = [c[0] - d[0], c[1] - d[1], c[2] - d[2]];
+    let n: [number, number, number] = [u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!];
+    if (n[2] < 0) n = [-n[0], -n[1], -n[2]];
+    const l = Math.hypot(...n) || 1; return [n[0] / l, n[1] / l, n[2] / l];
+  };
+  const sh = (s: number, t: number) => { const n = nrm(s, t); return 0.8 + 0.28 * Math.max(0, n[0] * 0.35 - n[1] * 0.3 + n[2] * 0.89); }; // baked soft light on the smooth surface (the engine's own normals stay up: per-vertex lit normals cracked under the cell warp)
+  // An underlay in the roof colour just under the cap: any hairline between cap triangles under the cell warp shows roof, not the ground.
+  K.quad([...S.xy(0, 0), 0.004], [...S.xy(1, 0), 0.004], [...S.xy(1, 1), 0.004], [...S.xy(0, 1), 0.004], slot, [0, 0, 1], [0.86, 0.86, 0.86, 0.86]);
+  const UP: [number, number, number] = [0, 0, 1];
+  const M = N;
+  for (let i = 0; i < M; i++) for (let j = 0; j < M; j++) {
+    const s0 = i / M, s1 = (i + 1) / M, t0 = j / M, t1 = (j + 1) / M;
+    K.quad(pt(s0, t0), pt(s1, t0), pt(s1, t1), pt(s0, t1), slot, [0, 0, 1], [sh(s0, t0), sh(s1, t0), sh(s1, t1), sh(s0, t1)], [UP, UP, UP, UP]);
+  }
+  if (lod || K.mid) return;
+  // Roof furniture, one at most per quadrant (a vent, a hatch with a safety-orange beacon, or a short comms mast), in the white and aluminium of the hab.
+  const r = rnd(id, 61), p = pt(0.42, 0.42), [px, py, pz] = p, dl = Math.hypot(es[0] - o[0], es[1] - o[1]) || 1, F = new Frame([px, py, pz], (es[0] - o[0]) / dl, (es[1] - o[1]) / dl);
+  if (r < 0.2) { K.prism(px, py, 0.045, pz - 0.01, pz + 0.05, SLOT.TRIM, 0.02, 1); K.prism(px, py, 0.03, pz + 0.05, pz + 0.075, SLOT.RIB, 0.012, 1.05); }
+  else if (r < 0.34) { K.prism(px, py, 0.06, pz - 0.01, pz + 0.035, SLOT.TRIM, 0.025, 1); K.prism(px, py, 0.035, pz + 0.035, pz + 0.05, SLOT.GLASS, 0.015, 1); K.prism(px + 0.05, py, 0.01, pz + 0.035, pz + 0.07, SLOT.DOOR, 0.004, 1.1); }
+  else if (r < 0.44) { K.prism(px, py, 0.012, pz - 0.01, pz + 0.38, SLOT.RIB, 0.004, 1); K.box(F, [-0.07, -0.004, pz + 0.27], [0.07, 0.004, pz + 0.3], SLOT.RIB, 1, 'b'); K.prism(px, py, 0.016, pz + 0.38, pz + 0.41, SLOT.DOOR, 0.006, 1.1); }
+  else if (r < 0.5) { K.box(F, [-0.1, -0.06, -0.01], [0.1, 0.06, 0.045], SLOT.PLANK, 1, 'b'); K.box(F, [-0.09, -0.05, 0.045], [0.09, 0.05, 0.052], SLOT.IRON, 0.8, 'b'); } // a solar blanket / radiator panel
+}

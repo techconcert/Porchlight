@@ -124,8 +124,8 @@ check(errors.length === 0, `no console errors${errors.length ? ': ' + errors.sli
 await page.evaluate(() => localStorage.clear());
 await page.goto(base + '?world=bay'); await page.waitForFunction(() => window.porchlight);
 check((await themeId()) === 'bay', '?world=bay boots the Bay');
-await page.goto(base + '?world=frostfjord'); await page.waitForSelector('#worlds', { timeout: 15000 });
-check(await page.evaluate(() => !window.porchlight && !!document.querySelector('#worlds')), '?world=frostfjord alone (no worlds=all) shows the picker, not the game');
+await page.goto(base + '?picker=1'); await page.waitForSelector('#worlds', { timeout: 15000 });
+check(await page.evaluate(() => !window.porchlight && !!document.querySelector('#worlds')), '?picker=1 shows the picker, not the game');
 check(errors.length === 0, `no console errors after switching${errors.length ? ': ' + errors.slice(0, 5).join(' | ') : ''}`);
 await f.close();
 console.log(fails.length ? `FAILED: ${fails.length}` : 'ALL OK');

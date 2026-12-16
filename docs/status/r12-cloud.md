@@ -1,0 +1,25 @@
+# R12 Cloudrest, phase 1 (branch r12-cloud)
+
+Done: registry entry `cloudrest` playable, lazy load, `dev: true` (needs ?worlds=all; hidden from the picker); src/theme/cloud/* (palette, sky keys, sound, tools, text and keeps, trades, ambience, mobility, residents, props, sites, kit);
+`cloudSea` surround implemented in src/render/cloudsea.ts (rock cliff heightfield with moss lip, strata, spurs and hanging roots, two cloud layers tinted by the sky key's water colour, instanced puffs, 9 floating islets with undersides, a drifting airship via `SurroundKit.skyShip`).
+Engine touches (shared): `hasWater()` now `kind === 'sea'`; `SurroundKit.skyShip`; render/surround.ts branch; surround.test.ts stub test now uses `seaFloor`.
+Checks: tsc clean; vitest theme + sites + surround green; Bay parity (r5-audit --dry) 30/30 byte-identical vs r11m6; e2e/r12-cloud.mjs full game day ok, airships move, acts happen (fognet, bees, canvas, coil, cl-hoe, cl-twist), no console errors.
+Shots: /mnt/project-files/r12/cloud/p1-*.png.
+
+Known gaps: buildings are still the Bay's cottages (phase 2 #165); no mast, windmill, rope bridges or waterfalls (#166); the cliff is a steep skirt, not a true inverted cone; no airship close-up or site shot yet (the e2e targets the wrong car); work sites unverified visually; Dock tool placement over the edge untested; sea features off (no boats, ferry, finds, lighthouse).
+
+## Phase 2 (branch r12-cloud2)
+Done: stream colour fix (sky keys' `water` is now clear mountain blue-green; the cloud sea takes the horizon colour via an optional third `update(water, seconds, cloud)` arg, main.ts passes `light.horizon`); new `alpine` look flag (bay/kit/extras.ts) used by walls, roof and build: whitewash ground storey on the rubble plinth, dark horizontal-board upper storeys, green plank shutters, carved balconies (about 40% of upper windows) or sill flower boxes, deep eaves (+0.11) with rafter ends, no bell/gambrel/round-corner towers, plain stone stack without the pot; calmer roof and wall palette; landmarks (theme/cloud/landmarks.ts, `SurroundKit.landmarks`): riveted steel mooring mast with brass cup, winch house at its foot, and a timber windmill, on rock spurs at the rim (render/cloudsea.ts).
+Checks: tsc clean; Bay parity 30/30 byte-identical vs r12m1. Shots: /mnt/project-files/r12/cloud/p2-*.png (e2e/r12-cloud.mjs with P2=1).
+Remaining (#166): waterfalls off the edge, Dock tool over the edge, plank walks and rope bridges, fog nets, airship close-up and waterfall/bridge shots; winch house roof is rough; shutters rarely visible; wall frame beams still read as thick logs.
+
+## Phase 3 (branch r12-cloud3)
+Done (code, tsc clean, Bay parity 30/30 byte-identical vs r12m2): no green roof (slate, dark shingle, weathered silver only); alpine windows: slim white painted frames, 2x3 panes (one mullion, two transoms), smaller ground-floor windows, no wide shop picture windows (walls.ts, `AL` only); edge waterfalls (render/cloudsea.ts `setMouth`: a mist-fading streaked ribbon from the lip down the cliff face to below the cloud, built from the river mouth edges); Dock brackets (`PierLook.brackets`: long posts, knee brackets under the deck); rope bridges (`GroundLook.rope`: rope handrails on posts, no stone parapet or arch); fog nets (`landmarks.net`, five on the rim).
+Shots: /mnt/project-files/r12/cloud/p3-*.png (e2e/r12-cloud.mjs with P3=1; QUICK=1 skips the game day).
+NOT verified visually / remaining: the waterfall, rope bridge, fog net and dock were never framed in a shot (the P3 scene builder's cameras miss them; the p3 waterfall/bridge shots show cliff roots and a roof, not the features); rope deck sag and plank walks on brackets not done; a mint/olive roof still seen in one street shot (source unknown); airship close-up and site shots not produced; full-day e2e not run in P3 (P3 is QUICK-style); the winch house roof is still rough.
+
+## Phase 4 (branch r12-cloud4): verify and fix
+e2e/r12-cloud.mjs `P4=1` builds a deterministic scene (stream to the rim, a bridge cell on it, a two-vertex dock over the edge, edits routed through `edit()` then `town.flush()`; cameras from the real data: fall top rows read from the mesh, rim fog net, traffic airship, site) -> p4-*.png.
+Fixed: the waterfall ribbon is now cast against the real rock and spur meshes (clear of the cliff, no longer hidden behind bulges) and a shallow channel runs over the shelf from the stream end to the lip; dock posts run down into the mist (no floating posts); hanging roots are shorter, wavier and thicker (no pole look).
+Verified visually: waterfall, dock (deck, posts), rope handrails on a bridge, fog net, site, street.
+Remaining: the channel over the shelf is faint and not joined to the pond; rope bridge deck still reads as pale stone and the bridge was a dead-end (corner) case only; airship close-up missed the ship (only a distant one seen); one olive/mint pyramid roof in p4-street still unexplained (roof colours come only from roofColours, so look at tower/hub roof variants); winch house roof rough; dock sits mostly on the rim shelf.

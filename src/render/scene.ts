@@ -9,6 +9,7 @@ import { makeSampler } from '../grid/terrain';
 import { theme } from '../theme';
 import { Plinth } from './plinth';
 import { createAurora } from './aurora';
+import { createMarsSky } from './marssky';
 import { createSurround } from './surround';
 import { withPools } from './pools';
 import { withWet } from './wet';
@@ -34,7 +35,7 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   canvasParent.appendChild(renderer.domElement);
 
   const sky = theme().sky.kind;
-  if (sky !== 'dome') throw new Error(`sky kind '${sky}' is not built yet (R9-TS-05: stubs)`);
+  if (sky !== 'dome' && sky !== 'space') throw new Error(`sky kind '${sky}' is not built yet (R9-TS-05: stubs)`);
   const scene = new Scene();
   scene.background = new Color(theme().palette.sky);
   scene.fog = new Fog(theme().palette.sky, extent * 2.2, extent * 5.5);
@@ -72,6 +73,8 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   scene.add(dome);
   const aurora = theme().sky.aurora ? createAurora(R) : null;
   if (aurora) scene.add(aurora.object);
+  const mars = sky === 'space' ? createMarsSky(R) : null; // (Red Dust: sun disc with its blue sunset glow, stars and the two moons)
+  if (mars) scene.add(mars.object);
 
   // The surround: the endless sea, the beach and the seabed (render/sea.ts), or a plain (render/surround.ts); the disc is far wider than the fog so its rim is never seen.
   const groundMat = new MeshLambertMaterial({ vertexColors: true }); // shared by the plinth and the terrain (which is the meadow near the shore): one material, so they can never differ
@@ -255,6 +258,7 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
     }
     domeCol.needsUpdate = true;
     aurora?.setNight(1 - sstep(1.25, 1.45, light.sunI));
+    mars?.update(hour, light.sunI);
     (scene.background as Color).copy(light.horizon);
     scene.fog!.color.copy(light.horizon);
     // Moonlit grass turns blue-grey instead of staying a saturated green.
@@ -316,5 +320,5 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   /** Hover colour: warm while building, red while demolishing. */
   const setHoverColor = (demolish: boolean) => hoverMat.color.set(demolish ? theme().palette.dangerGlow : theme().palette.hover);
 
-  return { renderer, scene, camera, controls, sea, get ground() { return ground; }, setGrid, setHole, setTerrain, setHoverColor, setHover, setTime, weather, shadow, follow, followCamera: () => { followSurface(); dome.position.copy(camera.position); aurora?.object.position.copy(camera.position); fitShadow(); skyHaze(); } };
+  return { renderer, scene, camera, controls, sea, get ground() { return ground; }, setGrid, setHole, setTerrain, setHoverColor, setHover, setTime, weather, shadow, follow, followCamera: () => { followSurface(); dome.position.copy(camera.position); aurora?.object.position.copy(camera.position); mars?.object.position.copy(camera.position); fitShadow(); skyHaze(); } };
 }

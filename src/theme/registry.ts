@@ -36,9 +36,10 @@ export const WORLDS: readonly World[] = [
     load: () => import('./bay').then((m) => m.bayTheme),
   },
   {
-    id: 'reddust', name: 'Red Dust Outpost', status: 'comingSoon', art: 'art/worlds/reddust.webp', accent: 0xc9714a,
-    pitch: 'A research outpost on a red planet: domes, habitats and rovers under a ringed planet on the horizon.',
-    highlights: ['Round-windowed habitat modules and domes', 'Dust storms, meteor showers and a supply shuttle', 'Scientists and six-wheeled rovers on regolith tracks'],
+    id: 'reddust', name: 'Red Dust Outpost', status: 'playable', art: 'art/worlds/reddust.webp', accent: 0xc9714a,
+    pitch: 'A research outpost on a red planet: bunkered regolith habitats, greenhouses and rovers under a butterscotch sky with two tiny moons.',
+    highlights: ['Round-windowed habitat modules under regolith', 'Dust storms, blue sunsets and two tiny moons', 'Suited scientists and six-wheeled rovers on regolith tracks'],
+    load: () => import('./reddust').then((m) => m.reddustTheme),
   },
   {
     id: 'kelp', name: 'Kelp Hollow', status: 'comingSoon', art: 'art/worlds/kelp.webp', accent: 0xf08a6c,
@@ -70,9 +71,10 @@ export const WORLDS: readonly World[] = [
     load: () => import('./frostfjord').then((m) => m.frostfjordTheme),
   },
   {
-    id: 'cloudrest', name: 'Cloudrest', status: 'comingSoon', art: 'art/worlds/cloudrest.webp', accent: 0x9cc9e8,
+    id: 'cloudrest', name: 'Cloudrest', status: 'playable', art: 'art/worlds/cloudrest.webp', accent: 0x9cc9e8,
     pitch: 'A town of sky islands above a sea of clouds, with canvas houses, airships and rope bridges.',
     highlights: ['Canvas-and-timber houses with sail roofs', 'Waterfalls pouring off the island edge', 'Airships, gondolas and kites'],
+    load: () => import('./cloud').then((m) => m.cloudTheme),
   },
   {
     id: 'wildwood', name: 'Wildwood', status: 'comingSoon', art: 'art/worlds/wildwood.webp', accent: 0x6f8f4e,
