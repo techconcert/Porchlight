@@ -1,4 +1,4 @@
-import type { MeshLambertMaterial, Vector4 } from 'three';
+import { BackSide, MeshDepthMaterial, RGBADepthPacking, type MeshLambertMaterial, type Vector4 } from 'three';
 import { withPools } from '../pools';
 import { withWet } from '../wet';
 import { withSeason } from '../season';
@@ -96,4 +96,20 @@ export function patchTownMaterial(m: MeshLambertMaterial, glow: Record<string, {
       .replace('#include <opaque_fragment>', '#include <opaque_fragment>\nif (vLit > 90.0 && vLit < 150.0) gl_FragColor.rgb = riverFxV(uWater, vColor.rgb, vWp, uTime);\nif (vLit > 90.0 && vLit < 150.0 && uRiverIce > 0.001 && vColor.g < 0.001) { float n = 0.5 + 0.5 * sin(vWp.x * 7.0 + sin(vWp.z * 5.0) * 2.0) * sin(vWp.z * 6.0 + vWp.x * 2.3); float w = uRiverIce * (0.16 + 0.24 * n); float rim = 1.0 - smoothstep(w * 0.72, w, vColor.r); float dl = clamp(dot(uWater, vec3(0.3, 0.59, 0.11)) * 2.0 + 0.3, 0.35, 1.0); gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.82, 0.9, 0.95) * dl, rim * 0.92); }' + (tint ? '\ngl_FragColor.rgb = mix(gl_FragColor.rgb, uTint.rgb, uTint.a);' : ''));
   };
   withSeason(withWet(withPools(m, true), true), 'town');
+}
+
+/**
+ * Depth material for the shadow pass of the far copy: the colour shader collapses the triangles of columns shown at a finer tier (`tq` into the tier texture), and the default depth
+ * material would not, so those columns' far-tier triangles cast shadows over the near buildings (large dark arcs on the ground). Same clip test, same texture.
+ */
+export function townDepthMaterial(glow: Record<string, { value: unknown }>, clip: number): MeshDepthMaterial {
+  const m = new MeshDepthMaterial({ depthPacking: RGBADepthPacking, side: BackSide }); // the default shadow side for a front-sided material (a custom depth material is not flipped by three)
+  m.customProgramCacheKey = () => `towndepth${clip}`;
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uTier = glow.uTier!; sh.uniforms.uTierN = glow.uTierN!;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float tq;\nuniform sampler2D uTier;\nuniform float uTierN;')
+      .replace('#include <project_vertex>', `#include <project_vertex>\nif (texture2D(uTier, vec2((floor(tq + 0.5) + 0.5) / uTierN, 0.5)).r > ${clip.toFixed(2)}) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);`);
+  };
+  return m;
 }

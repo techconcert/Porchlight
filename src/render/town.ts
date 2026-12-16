@@ -1,4 +1,4 @@
-import { BufferGeometry, Color, DataTexture, Float32BufferAttribute, Group, NearestFilter, RedFormat, Mesh, MeshBasicMaterial, MeshLambertMaterial, DoubleSide, Vector2, Vector4, type Scene } from 'three';
+import { BufferGeometry, Color, DataTexture, Float32BufferAttribute, Group, NearestFilter, RedFormat, Mesh, MeshBasicMaterial, MeshDepthMaterial, MeshLambertMaterial, DoubleSide, Vector2, Vector4, type Scene } from 'three';
 import type { Grid } from '../grid/grid';
 import { SEA, type Occupancy } from '../grid/occupancy';
 import type { Template } from '../modules/kit';
@@ -17,7 +17,7 @@ import { assignColours, type BuildingInfo, type Colours } from '../town/palette'
 import { districtOf, shingleOfDistrict } from '../town/district';
 import { angularRing, makeRoofs, type Roofs } from '../town/roofs';
 import { newGeo, place, type Geo, type PlaceCtx } from './town/place';
-import { OCC_WIDTH, patchTownMaterial } from './town/shader';
+import { OCC_WIDTH, patchTownMaterial, townDepthMaterial } from './town/shader';
 import { cellSpec, codes, groundSpec, postSpecs, states, stiltSpecs, type TownCtx } from './town/specs';
 
 /** A chunk of quads: `lod` is its far copy (ground and tier 2, merged from the per-quad parts); `merge` marks it for re-merging. */
@@ -603,11 +603,13 @@ export class Town {
     const tex = TIER_MODE === 'texture', mat = (clip: number | null, tint: { value: Vector4 }) => { const m = new MeshLambertMaterial({ vertexColors: true }); patchTownMaterial(m, this.glow, clip, tint); return m; };
     const m0 = mat(null, this.tints[0]!), m1 = mat(null, this.tints[1]!);
     this.chunkMat = mat(tex ? 0.25 : null, this.tints[2]!);
+    if (tex) this.chunkDepth = townDepthMaterial(this.glow, 0.25);
     // Shadows come from the far copy (cheapest geometry, a whole silhouette) everywhere; only in chunk mode, where a finer chunk hides its far copy, do the near meshes cast.
     this.near = [new NearMesh(m0, !tex), new NearMesh(m1, !tex)];
     this.group.add(this.near[0].mesh, this.near[1].mesh);
   }
   private chunkMat!: MeshLambertMaterial;
+  private chunkDepth: MeshDepthMaterial | null = null;
 
   private toQ(g: Geo): QGeo {
     const d = g.det, cat = <K extends keyof Geo & ('pos' | 'nor' | 'col' | 'lit' | 'bid' | 'sm')>(k: K) => Float32Array.from(d ? [...g[k], ...d[k]] : g[k]);
@@ -681,6 +683,7 @@ export class Town {
     c.full = undefined;
     if (c.lod) {
       c.lod.castShadow = c.lod.receiveShadow = true;
+      if (this.chunkDepth) c.lod.customDepthMaterial = this.chunkDepth;
       this.group.add(c.lod);
     } else geo.dispose();
   }
