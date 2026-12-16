@@ -1,6 +1,6 @@
 import { FLOOR_HEIGHT, QUAD } from '../../../config';
 import { rules } from '../rules';
-import { clamp, Frame, Kit, mid, norm, P, rnd, SLOT, sub, type NV, type V3 } from '../../../modules/kit';
+import { clamp, cross, Frame, Kit, mid, norm, P, rnd, SLOT, sub, type NV, type V3 } from '../../../modules/kit';
 import { cupola } from './walls';
 import type { States } from '../../../modules/select';
 import { terraceCorner } from './terrace';
@@ -601,6 +601,17 @@ function dormer(K: Kit, S: RoofSurf, o: RoofCtx, k: number, alongT: boolean, id:
   for (const sgn of [-1, 1]) {
     const S3: Surf3 = (along, across) => wp(ef + across * (er - ef), sgn * cr * along, zt + Rd - (Rd + 0.02) * along);
     plane(K, S3, SLOT.ROOF + k, id + 40000 + (sgn > 0 ? 500 : 0), 3, style === 1 ? 4 : 5, style);
+    // Real shingle courses over the baked underlay (a bare flat plane reads as an untextured slab close up). Courses run from the ridge (along 0) down to the eave (along 1).
+    const NR = 4, NCc = style === 1 ? 4 : 5, e = 0.02;
+    const pa = S3(0.5, 0.5), pu = S3(0.5 + e, 0.5), pv = S3(0.5, 0.5 + e);
+    const tu: V3 = sub(pu, pa), tv2: V3 = sub(pv, pa);
+    let nrm = norm(cross(tu, tv2)); if (nrm[2] < 0) nrm = [-nrm[0], -nrm[1], -nrm[2]];
+    const nfD = (): NV => [nrm[0], nrm[1], nrm[2]];
+    const tvD: Tile = { nf: nfD, ao: () => 1 };
+    for (let r = 0; r < NR; r++) {
+      const b = 1 - r / NR, top = Math.max(b - (1 / NR) * 1.45, 0);
+      spans(1, NCc, r % 2 === 1).forEach(([a0, a1], j) => tile(K, S3, SLOT.ROOF + k, id + 41000 + r * 53 + j + (sgn > 0 ? 700 : 0), b, top, a0, a1, 1.5, undefined, r === 0, style, tvD));
+    }
     // Bargeboard along the eave edge of the plane: a rolled rim in the roof colour.
     roll(K, [wp(ef, sgn * cr, zt - 0.02), wp((ef + er) / 2, sgn * cr, zt - 0.02), wp(er, sgn * cr, zt - 0.02)], null, 0.012, -0.1, Math.PI + 0.1, SLOT.ROOF + k, (_i, phi) => 0.9 + 0.3 * Math.sin(phi), false, wd(0, sgn, 0), 0);
   }
