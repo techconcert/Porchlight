@@ -10,6 +10,7 @@ import { theme } from '../theme';
 import { Plinth } from './plinth';
 import { createAurora } from './aurora';
 import { createMarsSky } from './marssky';
+import { createWaterSky, uw, withCaustics } from './underwater';
 import { createSurround } from './surround';
 import { withPools } from './pools';
 import { withWet } from './wet';
@@ -35,10 +36,12 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   canvasParent.appendChild(renderer.domElement);
 
   const sky = theme().sky.kind;
-  if (sky !== 'dome' && sky !== 'space') throw new Error(`sky kind '${sky}' is not built yet (R9-TS-05: stubs)`);
+  if (sky !== 'dome' && sky !== 'space' && sky !== 'waterSurface') throw new Error(`sky kind '${sky}' is not built yet (R9-TS-05: stubs)`);
   const scene = new Scene();
   scene.background = new Color(theme().palette.sky);
-  scene.fog = new Fog(theme().palette.sky, extent * 2.2, extent * 5.5);
+  const under = sky === 'waterSurface'; // (Kelp Hollow: the whole world is under water: strong blue-green distance fog)
+  const fogK = under ? [0.7, 3.2] as const : [2.2, 5.5] as const;
+  scene.fog = new Fog(theme().palette.sky, extent * fogK[0], extent * fogK[1]);
 
   const hemi = new HemisphereLight(theme().palette.skyLight, theme().palette.groundLight, 1.3);
   scene.add(hemi);
@@ -75,9 +78,11 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   if (aurora) scene.add(aurora.object);
   const mars = sky === 'space' ? createMarsSky(R) : null; // (Red Dust: sun disc with its blue sunset glow, stars and the two moons)
   if (mars) scene.add(mars.object);
+  const wsky = under ? createWaterSky(R, extent * 1.3) : null; // (the rippling surface overhead and the sun as a bright patch)
+  if (wsky) scene.add(wsky.object);
 
   // The surround: the endless sea, the beach and the seabed (render/sea.ts), or a plain (render/surround.ts); the disc is far wider than the fog so its rim is never seen.
-  const groundMat = new MeshLambertMaterial({ vertexColors: true }); // shared by the plinth and the terrain (which is the meadow near the shore): one material, so they can never differ
+  const groundMat = new MeshLambertMaterial({ vertexColors: true }); if (under) withCaustics(groundMat); // shared by the plinth and the terrain (which is the meadow near the shore): one material, so they can never differ
   scene.userData.groundColor = groundMat.color; // (the Town's meadow tops share it, so their night tint cannot differ from the plinth's and the shore plane's)
   const sea = createSurround(scene, grid, extent * 40, groundMat);
   withSeason(withWet(withPools(groundMat)), 'ground'); // (after createSea, which clones it for the shore plane and patches the clone itself)
@@ -235,7 +240,7 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   }
 
   /** The weather's say on the light (R7 #85, render/weather.ts), and the fog range of a clear day. */
-  const weather = { grade: null as ((l: Daylight) => void) | null, get fog() { return { near: extent * 2.2, far: extent * 5.5 }; } };
+  const weather = { grade: null as ((l: Daylight) => void) | null, get fog() { return { near: extent * fogK[0], far: extent * fogK[1] }; } };
   const light = newDaylight(), skyMid = new Color();
   /** Set the time of day (hour 0..24): sun or moon, hemisphere, sky dome, fog and water. Returns the window light levels. */
   function setTime(hour: number) {
@@ -259,6 +264,7 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
     domeCol.needsUpdate = true;
     aurora?.setNight(1 - sstep(1.25, 1.45, light.sunI));
     mars?.update(hour, light.sunI);
+    if (wsky) { uw.uNight.value = 1 - sstep(0.6, 1.6, light.sunI); uw.uCaK.value = 1.6 * (1 - uw.uNight.value) * (1 - 0.7 * uw.uStorm.value); wsky.update(hour, light.sunI, light.horizon, light.top, camera.position); }
     (scene.background as Color).copy(light.horizon);
     scene.fog!.color.copy(light.horizon);
     // Moonlit grass turns blue-grey instead of staying a saturated green.
@@ -293,7 +299,7 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   function setGrid(g: Grid) {
     grid = g;
     extent = extentOf(g);
-    const fog = scene.fog as Fog; fog.near = extent * 2.2; fog.far = extent * 5.5;
+    const fog = scene.fog as Fog; fog.near = extent * fogK[0]; fog.far = extent * fogK[1];
     camera.far = extent * 12; camera.updateProjectionMatrix();
     controls.maxDistance = extent * 3;
     measure();
@@ -320,5 +326,5 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   /** Hover colour: warm while building, red while demolishing. */
   const setHoverColor = (demolish: boolean) => hoverMat.color.set(demolish ? theme().palette.dangerGlow : theme().palette.hover);
 
-  return { renderer, scene, camera, controls, sea, get ground() { return ground; }, setGrid, setHole, setTerrain, setHoverColor, setHover, setTime, weather, shadow, follow, followCamera: () => { followSurface(); dome.position.copy(camera.position); aurora?.object.position.copy(camera.position); mars?.object.position.copy(camera.position); fitShadow(); skyHaze(); } };
+  return { renderer, scene, camera, controls, sea, get ground() { return ground; }, setGrid, setHole, setTerrain, setHoverColor, setHover, setTime, weather, shadow, follow, followCamera: () => { followSurface(); dome.position.copy(camera.position); aurora?.object.position.copy(camera.position); mars?.object.position.copy(camera.position); wsky?.object.position.set(camera.position.x, 0, camera.position.z); fitShadow(); skyHaze(); } };
 }

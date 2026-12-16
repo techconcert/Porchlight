@@ -5,6 +5,7 @@ import { theme } from '../theme';
 import { RIVER_TINT } from './town/shader';
 import { withPools } from './pools';
 import { withSeason, type SeasonKind } from './season';
+import { withSway } from './underwater';
 import { Builder, V } from '../theme/geo';
 import type { TreeKind } from '../theme/types';
 import type { PlacedDecor, PlacedGarden, PlacedLamp, PlacedString, PlacedTree, PropSet } from '../town/props';
@@ -68,6 +69,7 @@ const radial = (): CanvasTexture => {
  */
 export function createProps(scene: Scene) {
   const lambert = (kind: SeasonKind) => withSeason(withPools(new MeshLambertMaterial({ vertexColors: true })), kind);
+  const sway = !!theme().props.sway; // (Kelp Hollow: the stalks and fans sway)
   const mat = lambert('prop'), treeMats = { round: lambert('leaf'), conifer: lambert('conifer'), blossom: lambert('blossom') }, glowMat = new MeshBasicMaterial({ vertexColors: true });
   const o = new Object3D(), group = new Object3D();
   scene.add(group);
@@ -78,6 +80,7 @@ export function createProps(scene: Scene) {
     return m;
   };
   // Trees: [kind][lod]
+  if (sway) { withSway(treeMats.conifer); withSway(treeMats.blossom); }
   const trees = KINDS.map((k) => [0, 1, 2].map((lod) => { const b = new Builder(); theme().props.tree(b, k, 0, 0, 1, lod, 1); return mk(b.geometry(), TREE_CAP, true, treeMats[k]); }));
   // Night glow shells of a theme's trees (Red Dust pods): additive, opacity follows the night; the same placement as the trees.
   const glowTreeMat = new MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false, fog: false });

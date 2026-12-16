@@ -5,7 +5,7 @@ import type { States } from '../../../modules/select';
 import { C, Kit, mid, P, rnd, SLOT, Tris, type Template, type V3 } from '../../../modules/kit';
 import { roofCorner, type CellMarks } from './roof';
 import { isRiver, isRoad, liftAt, type BuildingOpts, type PierOpts } from '../../../modules/layout';
-import { pipelineLayer, waterLayer } from './ground';
+import { pipelineLayer, ventLayer, waterLayer } from './ground';
 import { rules } from '../rules';
 import { extras } from './extras';
 import { FADE_BUILDING, FADE_GROUND, ROUND_R, roundCorner, roundQuadrant } from './round';
@@ -29,7 +29,7 @@ const UP: V3 = [0, 0, 1];
 export type { Opening } from './walls';
 
 /** Options of the ground template a world may ask for (the Bay passes none). */
-export interface GroundLook { /** Rope bridge (Cloudrest): rope handrails on posts, a plank deck, no stone parapet or arch. */ rope?: boolean; /** Packed-earth lane: soft verge edge, wheel ruts, no paint. */ unpaved?: boolean; /** Walks are plank boardwalks (visible seams) with a round log edge (Frostfjord). */ boards?: boolean; /** An unpaved lane laid with stone flags: rows of slightly different slabs with dark joints instead of earth blotches and ruts (Lantern Valley). */ flags?: boolean; /** Palm Oasis: rivers are a narrow channel with earth either side. */ narrow?: boolean; /** Red Dust (R12): a river cell is a dry trench of regolith with an insulated water pipe on low trestles along the river path (no water surface, no banks). */ pipeline?: boolean }
+export interface GroundLook { /** Rope bridge (Cloudrest): rope handrails on posts, a plank deck, no stone parapet or arch. */ rope?: boolean; /** Packed-earth lane: soft verge edge, wheel ruts, no paint. */ unpaved?: boolean; /** Walks are plank boardwalks (visible seams) with a round log edge (Frostfjord). */ boards?: boolean; /** An unpaved lane laid with stone flags: rows of slightly different slabs with dark joints instead of earth blotches and ruts (Lantern Valley). */ flags?: boolean; /** Palm Oasis: rivers are a narrow channel with earth either side. */ narrow?: boolean; /** Red Dust (R12): a river cell is a dry trench of regolith with an insulated water pipe on low trestles along the river path (no water surface, no banks). */ pipeline?: boolean; /** Kelp Hollow (R13): a river cell is bare sand with a cracked vent seam (no water surface, no banks); the bubbles are the surround's. */ vent?: boolean }
 
 
 /** Building cell: walls where a full corner meets a lesser one, roofs over roof-level corners. */
@@ -188,7 +188,7 @@ export function groundTemplate(states: States, lines = 0, apron = 0, pier?: Pier
   // corner is laid square here and the map turns it into the concentric arc, the sidewalk fills the pocket the rounded wall leaves.
   const free = ([0, 1, 2, 3] as const).filter((k) => !isRoad(s[k]!) && s[k]! < 2);
   const rounded = free.length === 1 && [0, 1, 2, 3].every((k) => k === free[0] || isRoad(s[k]!) || (s[free[0]!] === 1 && isRiver(s[k]!))); // (a house corner in water: the bank wraps its walls)
-  if (look?.pipeline) pipelineLayer(T, s); else waterLayer(T, s, fall, !!look?.narrow);
+  if (look?.pipeline) pipelineLayer(T, s); else if (look?.vent) ventLayer(T, s); else waterLayer(T, s, fall, !!look?.narrow);
   for (let k = 0; k < 4; k++) {
     if (!isRoad(s[k]!)) continue;
     const bridge = s[k] === 4, cause = s[k] === 8, deckPlank = bridge && !!look?.rope, ROADSLOT = deckPlank ? SLOT.PLANK : SLOT.ROAD; // (a rope bridge is laid with planks end to end)

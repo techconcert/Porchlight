@@ -42,9 +42,10 @@ export const WORLDS: readonly World[] = [
     load: () => import('./reddust').then((m) => m.reddustTheme),
   },
   {
-    id: 'kelp', name: 'Kelp Hollow', status: 'comingSoon', art: 'art/worlds/kelp.webp', accent: 0xf08a6c,
-    pitch: 'A town under the sea: shell and coral homes joined by glass tubes, with jellyfish lamps and kelp forests.',
-    highlights: ['Walkable multi-level glass tubes', 'Shell-and-coral buildings and bubble skylights', 'Pod subs, whales and turtles on migration'],
+    id: 'kelp', name: 'Kelp Hollow', status: 'playable', art: 'art/worlds/kelp.webp', accent: 0xf08a6c, dev: true,
+    pitch: 'A reef habitat village under the sea: pressure-hull homes grown over with coral, joined by walk-through tubes, with kelp forests and bubble vents.',
+    highlights: ['Pressure-hull habitats with brass-ringed viewports and reef growing on them', 'Rippling light from the surface, caustics on the sand and glowing plankton at night', 'Pod subs, divers, jellyfish, rays and turtles'],
+    load: () => import('./kelp').then((m) => m.kelpTheme),
   },
   {
     id: 'lantern', name: 'Lantern Valley', status: 'playable', art: 'art/worlds/lantern.webp', accent: 0xc2412d,
