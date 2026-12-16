@@ -23,9 +23,17 @@ const LEDGE_W = 0.05, WATER_N = 6, BANK_W = 0.28;
 /** Wildwood bank dressing: a clump of reeds (thin green blades) and a stone or two at a bank point (q in cell units, in the water edge). */
 function reeds(T: Tris, pt: (u: number, t: number, z: number) => V3, q: [number, number], id: number): void {
   const c = pt(q[0], q[1], WALL_BOT * 0.55);
-  for (let b = 0; b < 6; b++) {
-    const a = rnd(id, b) * 6.2832, r = 0.03 + 0.06 * rnd(id, b + 9), x = c[0] + Math.cos(a) * r, y = c[1] + Math.sin(a) * r, h = 0.22 + 0.18 * rnd(id, b + 3), lx = Math.cos(a + 1.57) * 0.012, ly = Math.sin(a + 1.57) * 0.012;
-    T.tri([x - lx, y - ly, c[2]], [x + lx, y + ly, c[2]], [x + Math.cos(a) * 0.03, y + Math.sin(a) * 0.03, c[2] + h], SLOT.LEAF, [Math.cos(a), Math.sin(a), 0.3], [0.8, 0.8, 1.15]);
+  // a soft clump: ten to thirteen slim blades of varied height, each a gently bent three-part strip (wide at the foot, tapering to a leaning tip), darker at the root; a couple of taller blades and one cattail head
+  const nb = 10 + Math.floor(rnd(id, 40) * 4);
+  for (let b = 0; b < nb; b++) {
+    const a = rnd(id, b) * 6.2832, r = 0.015 + 0.065 * Math.sqrt(rnd(id, b + 9)), x = c[0] + Math.cos(a) * r, y = c[1] + Math.sin(a) * r, tall = rnd(id, b + 50) < 0.2 ? 1.5 : 1;
+    const h = (0.12 + 0.2 * rnd(id, b + 3)) * tall, w = 0.011 + 0.006 * rnd(id, b + 60), lean = 0.025 + 0.05 * rnd(id, b + 70), la = a + (rnd(id, b + 80) - 0.5) * 1.6, ca = Math.cos(la), sa = Math.sin(la);
+    const tx = Math.cos(la + 1.57) * w, ty = Math.sin(la + 1.57) * w, nrm: V3 = [ca * 0.5, sa * 0.5, 0.5], tone = 0.9 + 0.25 * rnd(id, b + 90);
+    const p0: V3 = [x, y, c[2]], p1: V3 = [x + ca * lean * 0.25, y + sa * lean * 0.25, c[2] + h * 0.5], p2: V3 = [x + ca * lean, y + sa * lean, c[2] + h];
+    const f0: V3 = [p0[0] - tx, p0[1] - ty, p0[2]], f1: V3 = [p0[0] + tx, p0[1] + ty, p0[2]], m1: V3 = [p1[0] + tx * 0.62, p1[1] + ty * 0.62, p1[2]], m0: V3 = [p1[0] - tx * 0.62, p1[1] - ty * 0.62, p1[2]];
+    T.tri(f0, f1, m1, SLOT.LEAF, nrm, [0.6 * tone, 0.6 * tone, 0.95 * tone]); T.tri(f0, m1, m0, SLOT.LEAF, nrm, [0.6 * tone, 0.95 * tone, 0.95 * tone]);
+    T.tri([p1[0] - tx * 0.62, p1[1] - ty * 0.62, p1[2]], [p1[0] + tx * 0.62, p1[1] + ty * 0.62, p1[2]], p2, SLOT.LEAF, nrm, [0.95 * tone, 0.95 * tone, 1.2 * tone]);
+    if (b === 2 && rnd(id, 41) < 0.5) { const hx = p2[0], hy = p2[1], hz = p2[2]; T.tri([hx - 0.011, hy, hz - 0.045], [hx + 0.011, hy, hz - 0.045], [hx, hy, hz + 0.03], SLOT.TIMBER, [0, 1, 0], [0.8, 0.8, 1]); T.tri([hx, hy - 0.011, hz - 0.045], [hx, hy + 0.011, hz - 0.045], [hx, hy, hz + 0.03], SLOT.TIMBER, [1, 0, 0], [0.8, 0.8, 1]); }
   }
   if (rnd(id, 20) < 0.6) { const x = c[0] + 0.1, y = c[1] - 0.06; for (let j = 0; j < 4; j++) { const a0 = (j / 4) * 6.2832, a1 = ((j + 1) / 4) * 6.2832; T.tri([x + Math.cos(a0) * 0.05, y + Math.sin(a0) * 0.05, c[2] - 0.01], [x + Math.cos(a1) * 0.05, y + Math.sin(a1) * 0.05, c[2] - 0.01], [x, y, c[2] + 0.045], SLOT.STONE, [Math.cos(a0 + 0.8), Math.sin(a0 + 0.8), 0.6], [0.9, 0.9, 1.1]); } }
 }

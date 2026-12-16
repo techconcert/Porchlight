@@ -6,7 +6,7 @@ const trades: readonly TradeDef[] = [
   { id: 'berries', name: 'Berry bushes', awning: 0xb8405a, weight: 1.3, near: { green: 1.4 } },
   { id: 'acorns', name: 'Acorn oak', awning: 0x8a5a2a, weight: 1, near: { green: 1.6 } },
   { id: 'pool', name: 'Fishing pool', awning: 0x4c8f86, weight: 0.9, near: { water: 2 } },
-  { id: 'hive', name: 'Beehive tree', awning: 0xe8b23f, weight: 0.6, near: {} },
+  { id: 'hive', name: 'Beehive tree', awning: 0xe8b23f, weight: 1.5, near: { green: 0.6 } },
   { id: 'mushrooms', name: 'Mushroom ring', awning: 0xc8a070, weight: 0.8, near: { green: 1 } },
   { id: 'rock', name: 'Sunning rock', awning: 0x9a9488, weight: 0.7, near: { corner: 0.6 } },
 ];

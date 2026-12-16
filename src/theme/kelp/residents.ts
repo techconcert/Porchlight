@@ -15,7 +15,7 @@ const figure: FigureBuilder = (b: Builder, kind: PersonKind, x: number, z: numbe
   const xf = b.xf, cs = Math.cos(yaw), sn = Math.sin(yaw), k = (kind === 'kid' ? 0.74 : 1) * 1.3;
   b.xf = (p) => xf([(p[0] * cs + p[2] * sn) * k + x, p[1] * k, (-p[0] * sn + p[2] * cs) * k + z]);
   const suit = coatCol ?? col(0x2e7d7a), trim = TRIMS[seed % TRIMS.length]!;
-  const headY = kind === 'kid' ? 0.205 : 0.198, hr = kind === 'kid' ? 0.05 : 0.046, sides = lod ? 6 : 9;
+  const headY = kind === 'kid' ? 0.205 : 0.198, hr = kind === 'kid' ? 0.05 : 0.046, sides = lod ? 6 : 12;
   try {
     if (lod === 2) {
       blob(b, [0, 0.085, 0], [0.045, 0.095, 0.04], () => suit, { rows: 2, cols: 5 });
@@ -37,8 +37,8 @@ const figure: FigureBuilder = (b: Builder, kind: PersonKind, x: number, z: numbe
       blob(b, [sg * 0.066, 0.068, 0.012], [0.015, 0.015, 0.015], () => SUITD, { rows: 2, cols: 6 });
     }
     blob(b, [0.066, 0.092, 0.01], [0.012, 0.008, 0.012], () => GLINT, { rows: 2, cols: 5 }); // the wrist gauge
-    blob(b, [0, headY, 0], [hr, hr * 1.02, hr], () => mulc(suit, 0.8), { rows: 5, cols: 10 }); // the hood
-    blob(b, [0, headY - 0.002, hr * 0.5], [hr * 0.8, hr * 0.55, hr * 0.5], () => LENS, { rows: 4, cols: 9 }); // the mask lens
+    blob(b, [0, headY, 0], [hr, hr * 1.02, hr], () => mulc(suit, 0.8), { rows: 7, cols: 16 }); // the hood
+    blob(b, [0, headY - 0.002, hr * 0.5], [hr * 0.8, hr * 0.55, hr * 0.5], () => LENS, { rows: 5, cols: 12 }); // the mask lens
     sweep(b, [[-hr * 0.8, headY, hr * 0.2], [0, headY + 0.001, hr * 0.95], [hr * 0.8, headY, hr * 0.2]], circleSec(0.006, 4), () => BRASS, { up: [0, 1, 0], round: 0.3 }); // mask frame
     blob(b, [hr * 0.2, headY + hr * 0.1, hr * 0.9], [hr * 0.18, hr * 0.12, hr * 0.1], () => GLINT, { rows: 2, cols: 5 });
   } finally { b.xf = xf; }

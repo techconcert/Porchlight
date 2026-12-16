@@ -257,18 +257,18 @@ function feature(K: Kit, c: States, k: number, home: number, seed: number, xy: (
     for (let i = 0; i < nb; i++) {
       const q = at(0.25 + 0.5 * r(2 + i), 0.25 + 0.5 * r(6 + i)), R = 0.2 + 0.08 * r(10 + i), RZ = R * 0.85, z0 = q[2] - 0.02;
       dome(K, q[0], q[1], z0, R, R, RZ, SLOT.LEAF, 0.85 + 0.1 * (i % 2), 4, 12, 0.1, id + i);
-      for (let j = 0; j < 9; j++) { const a = r(30 + i * 9 + j) * 6.2832, rr = R * (0.2 + 0.7 * r(50 + i * 9 + j)), zz = z0 + RZ * Math.sqrt(Math.max(0, 1 - (rr / R) ** 2)) * 0.97; ball(K, q[0] + Math.cos(a) * rr, q[1] + Math.sin(a) * rr, zz + 0.012, 0.028, 0.028, 0.028, SLOT.AWNINGB + k, 1, 2, 6); }
+      for (let j = 0; j < (K.mid ? 6 : 9); j++) { const a = r(30 + i * 9 + j) * 6.2832, rr = R * (0.2 + 0.7 * r(50 + i * 9 + j)), zz = z0 + RZ * Math.sqrt(Math.max(0, 1 - (rr / R) ** 2)) * 0.97; dome(K, q[0] + Math.cos(a) * rr, q[1] + Math.sin(a) * rr, zz + 0.002, 0.028, 0.028, 0.03, SLOT.AWNINGB + k, 1, 2, 6); } // (berries sit in the bush: only the top half shows)
     }
   } else if (home === 13) { // acorn oak: a sturdy oak with a round crown, acorns lying round its foot
     const p = at(0.5, 0.5), z1 = p[2] + 0.95 + 0.15 * r(2);
     gnarl(K, p[0], p[1], p[2] - 0.05, z1, 0.12, 0.08, 8, id, 0.04 * (r(3) - 0.5), SLOT.TIMBER);
     for (let i = 0; i < 4; i++) { const a = (i / 4) * 6.2832 + r(i); dome(K, p[0] + Math.cos(a) * 0.2, p[1] + Math.sin(a) * 0.2, z1 - 0.08 + 0.06 * (i % 2), 0.34, 0.3, 0.26, SLOT.LEAF, 0.8 + 0.08 * i, 2, 9, 0.3, id + 10 + i); }
     dome(K, p[0], p[1], z1 + 0.1, 0.36, 0.32, 0.3, SLOT.LEAF, 1.0, 3, 10, 0.3, id + 20);
-    for (let i = 0; i < 7; i++) { const a = r(30 + i) * 6.2832, rr = 0.15 + 0.35 * r(40 + i), q = at(0.5 + Math.cos(a) * rr, 0.5 + Math.sin(a) * rr); ball(K, q[0], q[1], q[2] + 0.015, 0.022, 0.022, 0.03, SLOT.AWNINGB + k, 1, 2, 6); }
+    for (let i = 0; i < (K.mid ? 4 : 7); i++) { const a = r(30 + i) * 6.2832, rr = 0.15 + 0.35 * r(40 + i), q = at(0.5 + Math.cos(a) * rr, 0.5 + Math.sin(a) * rr); dome(K, q[0], q[1], q[2] + 0.004, 0.022, 0.022, 0.03, SLOT.AWNINGB + k, 1, 2, 6); }
   } else if (home === 14) { // fishing pool: a still pool in a ring of stones with reeds
     const p = at(0.5, 0.5);
     dome(K, p[0], p[1], p[2] + 0.008, 0.46, 0.34, 0.02, SLOT.WATER, 1, 2, 14, 0, id, r(2) * 3);
-    for (let i = 0; i < 10; i++) { const a = (i / 10) * 6.2832 + 0.2 * r(i), rr = 0.5 + 0.06 * r(10 + i), x = p[0] + Math.cos(a) * rr, y = p[1] + Math.sin(a) * rr * 0.75; ball(K, x, y, fz(x, y) + 0.01, 0.07 + 0.05 * r(20 + i), 0.065 + 0.04 * r(30 + i), 0.05, i % 2 ? SLOT.STONE1 : SLOT.STONE2, 0.95, 2, 8, 0.1, id + i); }
+    for (let i = 0; i < (K.mid ? 7 : 10); i++) { const a = (i / (K.mid ? 7 : 10)) * 6.2832 + 0.2 * r(i), rr = 0.5 + 0.06 * r(10 + i), x = p[0] + Math.cos(a) * rr, y = p[1] + Math.sin(a) * rr * 0.75; dome(K, x, y, fz(x, y) - 0.005, 0.07 + 0.05 * r(20 + i), 0.065 + 0.04 * r(30 + i), 0.06, i % 2 ? SLOT.STONE1 : SLOT.STONE2, 0.95, 2, 8, 0.1, id + i); }
     for (let i = 0; i < 4; i++) { const a = 1.2 + 0.5 * i, x = p[0] + Math.cos(a) * 0.5, y = p[1] + Math.sin(a) * 0.38; T(K, [x, y, p[2]], [x + 0.03, y, p[2] + 0.22 + 0.1 * r(i)], 0.018, 0.006, SLOT.LEAF, 4, 0.95); }
   } else if (home === 15) { // beehive tree: a thick old trunk with a hanging honeycomb and a dark opening in the bark
     const p = at(0.5, 0.5), z1 = p[2] + 1.3, dd = downAt(p, 0.2);
@@ -284,8 +284,8 @@ function feature(K: Kit, c: States, k: number, home: number, seed: number, xy: (
     const p = at(0.5, 0.5);
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * 6.2832 + 0.25 * r(i), rr = 0.4 + 0.06 * r(10 + i), x = p[0] + Math.cos(a) * rr, y = p[1] + Math.sin(a) * rr * 0.85, z = fz(x, y), cap = 0.065 + 0.04 * r(20 + i), hh = 0.07 + 0.06 * r(30 + i);
-      T(K, [x, y, z - 0.01], [x, y, z + hh], 0.022, 0.018, SLOT.TRIM, 6, 1.05);
-      dome(K, x, y, z + hh - 0.01, cap, cap, cap * 0.6, SLOT.AWNINGB + k, 1.0, 3, 10, 0, id + i);
+      T(K, [x, y, z - 0.01], [x, y, z + hh], 0.022, 0.018, SLOT.TRIM, K.mid ? 4 : 6, 1.05);
+      dome(K, x, y, z + hh - 0.01, cap, cap, cap * 0.6, SLOT.AWNINGB + k, 1.0, K.mid ? 2 : 3, K.mid ? 8 : 10, 0, id + i);
     }
   } else if (home === 17) { // sunning rock: a broad flat boulder warm in the sun, moss on top
     const p = at(0.5, 0.5);

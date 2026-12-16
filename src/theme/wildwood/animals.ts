@@ -141,7 +141,13 @@ function animal(b: Builder, s: number, lod: number, stag = false): void {
       if (lod < 2) ball([sx * hr * 0.5, oy, oz + hr * 0.92], [hr * 0.24, hr * 0.24, hr * 0.12], flat(col(0xf0c030)), 4, 8);
       if (lod < 1) ball([sx * hr * 0.5, oy, oz + hr * 1.0], [hr * 0.11, hr * 0.11, hr * 0.06], flat(dark), 4, 6);
       if (near) ear([sx * hr * 0.55, oy + hr * 0.8, oz], [sx * hr * 0.75, oy + hr * 1.05, oz - hr * 0.15], hr * 0.22, hr * 0.17, mulc(L.fur, 0.85));
-      ball([sx * w * 0.92, by - h * 0.0, -len * 0.3], [w * 0.2, h * 0.85, len * 0.5], (p) => mixc(mulc(L.fur, 0.78), mulc(L.fur, 1.12), smooth(by - h * 0.5, by + h * 0.4, p[1]) * (0.5 + 0.5 * Math.sin(p[1] * 400))), Math.max(4, R - 2), Math.max(7, C - 5));
+      if (lod > 1) ball([sx * w * 0.92, by - h * 0.0, -len * 0.3], [w * 0.2, h * 0.85, len * 0.5], () => mulc(L.fur, 0.85), 3, 6);
+      else { // a folded wing: a broad leaf hugging the flank from the shoulder back to a pointed tip over the tail, covert feathers over longer darker flight feathers
+        const leaf = (a: V, c: V, rw: number, rt: number, color: RGB): void => sweep(b, [a, [(a[0] + c[0]) / 2 + sx * 0.0015, (a[1] + c[1]) / 2, (a[2] + c[2]) / 2], c], [[1, 0], [0.7, 0.7], [0, 1], [-0.7, 0.7], [-1, 0], [-0.7, -0.7], [0, -1], [0.7, -0.7]].map(([u, v]) => [u! * rw, v! * rt] as [number, number]), () => color, { up: [1, 0, 0], round: 0.9, scale: (t) => 0.55 + 0.45 * Math.sin(Math.PI * (0.25 + 0.6 * t)) - 0.25 * t * t });
+        leaf([sx * w * 0.8, by - h * 0.15, -len * 0.45], [sx * w * 0.5, by - h * 0.85, -len * 1.35], len * 0.34, w * 0.13, mulc(L.fur, 0.7)); // flight feathers (dark, long)
+        leaf([sx * w * 0.9, by + h * 0.35, len * 0.05], [sx * w * 0.66, by - h * 0.5, -len * 0.85], len * 0.4, w * 0.15, mulc(L.fur, 1.0)); // the wing proper
+        if (!lod) leaf([sx * w * 0.9, by + h * 0.05, -len * 0.05], [sx * w * 0.74, by - h * 0.28, -len * 0.55], len * 0.3, w * 0.12, mulc(L.fur, 1.18)); // covert feathers
+      }
     }
     ball([0, oy - hr * 0.35, oz + hr * 0.95], [hr * 0.17, hr * 0.2, hr * 0.28], flat(col(0xd8a850)), 4, 6);
     ball([0, by - h * 0.55, -len * 0.95], [w * 0.5, h * 0.2, len * 0.55], flat(mulc(L.fur, 0.75)), 4, 7);
