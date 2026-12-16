@@ -16,6 +16,9 @@ import { residents } from './residents';
 import { props, events } from './props';
 import { sites } from './sites';
 import { building, ground } from './kit';
+import { setRoundR } from '../bay/kit/round';
+
+setRoundR(0.9); // rounder module plans (capsules, not octagons)
 
 const sky: SkyKit = { kind: 'space', keys: palette.skyKeys };
 /** A cratered rusty plain: pale printed-regolith band round the land, gentle swells with craters, fading into the dusty haze. No water of any kind. */
