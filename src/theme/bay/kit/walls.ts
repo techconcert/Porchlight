@@ -118,7 +118,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
       if (b * rh > z0 + 0.01 && b * rh < z1 - 0.01 && !lod) { // horizontal seam at the panel row line, a rivet row on every other one
         const zz = b * rh, ns = Math.max(1, Math.ceil((a1 - a0) / 0.3));
         for (let i = 0; i < ns; i++) { const sa = a0 + ((a1 - a0) * i) / ns, sb = a0 + ((a1 - a0) * (i + 1)) / ns; K.quad(Pt(sa, 0.003, zz - sw), Pt(sb, 0.003, zz - sw), Pt(sb, 0.003, zz + sw), Pt(sa, 0.003, zz + sw), SLOT.RIB, N3, [0.6, 0.6, 0.6, 0.6]); }
-        if (!K.mid && ((b % 2) + 2) % 2 === 0) for (let sx = a0 + 0.05; sx < a1 - 0.03; sx += 0.1) { const pl = 0.007; K.quad(Pt(sx - pl, 0.006, zz + 0.016 - pl), Pt(sx + pl, 0.006, zz + 0.016 - pl), Pt(sx + pl, 0.006, zz + 0.016 + pl), Pt(sx - pl, 0.006, zz + 0.016 + pl), SLOT.RIB, N3, [0.8, 0.8, 0.8, 0.8]); }
+        if (!K.mid && ((b % 2) + 2) % 2 === 0) for (let sx = a0 + 0.05; sx < a1 - 0.03; sx += 0.2) { const pl = 0.008; K.quad(Pt(sx - pl, 0.006, zz + 0.016 - pl), Pt(sx + pl, 0.006, zz + 0.016 - pl), Pt(sx + pl, 0.006, zz + 0.016 + pl), Pt(sx - pl, 0.006, zz + 0.016 + pl), SLOT.RIB, N3, [0.8, 0.8, 0.8, 0.8]); }
       }
     }
   };
@@ -249,8 +249,8 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
       }
       if (HAB) { // regolith heaped against the lower wall: a rounded slope (lighter than the ground) from the wall to the soil; the slab runs 0.1 past each cell edge so neighbouring slabs overlap into one continuous berm ring (no wedge gaps at the joins)
         const e0 = x0 === 0 && ext <= 0 ? -0.1 : 0, e1 = x1 === LM ? 0.1 : 0, xa = x0 + e0, xb = x1 + e1;
-        const pf: [number, number][] = [[-0.01, 0.17], [0.03, 0.135], [0.075, 0.075], [0.125, 0.025], [0.15, 0]];
-        for (let q = 0; q + 1 < pf.length; q++) { const [o0, h0] = pf[q]!, [o1, h1] = pf[q + 1]!, nn: V3 = [N3[0] * (h0 - h1), N3[1] * (h0 - h1), o1 - o0]; K.quad(Pt(xa, o0, h0), Pt(xb, o0, h0), Pt(xb, o1, h1), Pt(xa, o1, h1), SLOT.STEP, nn, [0.95 + 0.1 * q / 4, 0.95 + 0.1 * q / 4, 0.95 + 0.1 * (q + 1) / 4, 0.95 + 0.1 * (q + 1) / 4] as [number, number, number, number]); }
+        const pf: [number, number][] = MET ? (lod || K.mid ? [[-0.01, 0.15], [0.08, 0.06], [0.15, 0]] : [[-0.01, 0.15], [0.05, 0.1], [0.11, 0.03], [0.15, 0]]) : [[-0.01, 0.17], [0.03, 0.135], [0.075, 0.075], [0.125, 0.025], [0.15, 0]];
+        for (let q = 0; q + 1 < pf.length; q++) { const [o0, h0] = pf[q]!, [o1, h1] = pf[q + 1]!, nn: V3 = [N3[0] * (h0 - h1), N3[1] * (h0 - h1), o1 - o0]; K.quad(Pt(xa, o0, h0), Pt(xb, o0, h0), Pt(xb, o1, h1), Pt(xa, o1, h1), SLOT.STEP, nn, [0.95 + 0.1 * q / (pf.length - 1), 0.95 + 0.1 * q / (pf.length - 1), 0.95 + 0.1 * (q + 1) / (pf.length - 1), 0.95 + 0.1 * (q + 1) / (pf.length - 1)] as [number, number, number, number]); }
         continue;
       }
       K.quad(Pt(x0, 0, PL), Pt(x1, 0, PL), Pt(x1, PO + 0.008, PL), Pt(x0, PO + 0.008, PL), WILD ? SLOT.WALL + owner : SLOT.STONEB + owner, UP, WILD ? [0.8, 0.8, 0.8, 0.8] : [1, 1, 1.05, 1.05]); // (a den's ledge is earth, in the wall's colour)
