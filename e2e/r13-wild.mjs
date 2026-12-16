@@ -1,6 +1,6 @@
 // Release 13 Wildwood phase 1 check (#169 #170, first pass of #172): boots ?world=wildwood&worlds=all, generates a wood, runs a game day at speed, checks animals of several species walk, deer herds move on the trails,
 // the species acts appear and there are no console errors; screenshots the island, a trail with animals, each species close-up, dusk, night (fireflies) and autumn.
-// Run: CHROME_PATH=/opt/pw-browsers/chromium node e2e/r13-wild.mjs  -> /mnt/project-files/r13/wild/p5-*.png (software GL, several minutes). QUICK=1 skips the game day.
+// Run: CHROME_PATH=/opt/pw-browsers/chromium node e2e/r13-wild.mjs  -> /mnt/project-files/r13/wild/p6-*.png (software GL, several minutes). QUICK=1 skips the game day.
 import { mkdirSync, statSync } from 'node:fs';
 import { launch } from './fixtures.mjs';
 const OUT = '/mnt/project-files/r13/wild/';
@@ -9,9 +9,40 @@ const f = await launch({ port: 5181, dsf: 1, frozen: true, query: '?world=wildwo
 const { page, errors, wait, view, at } = f;
 const fails = [];
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) fails.push(msg); };
-const shot = async (name) => { const path = `${OUT}p5-${name}.png`; await page.screenshot({ path }); console.log('shot', path, statSync(path).size, 'bytes'); };
+const shot = async (name) => { const path = `${OUT}p6-${name}.png`; await page.screenshot({ path }); console.log('shot', path, statSync(path).size, 'bytes'); };
 // Close-up camera: the engine eases the orbit target to the surface height under it (render/scene.ts followSurface), so `view()` (follow off) drifts the target down to y = 0 on a hill and misses the subject. Here the surface is pinned to the target's height.
 const aim = (cam, tgt) => page.evaluate(([c, t]) => { const { view } = window.porchlight; view.follow.on = true; view.follow.surface = () => t[1]; view.setHover(-1, 0); view.controls.minDistance = 0.2; view.camera.position.set(...c); view.controls.target.set(...t); view.controls.update(); }, [cam, tgt]);
+// Frame a subject (a walker of species `sp`, or the herd vehicle of kind `kind`): read its live position, aim at it from the side it is heading towards, then check where the live subject lands on the screen
+// (normalised -1..1, the toolbar covers the bottom) and re-aim until it is inside the middle of the picture. Returns the final screen position (null if the subject is gone).
+const subject = (q) => page.evaluate(({ sp, kind }) => {
+  const { peds, traffic, view } = window.porchlight;
+  const a = sp !== undefined ? [...peds.walkers.values()].find((e) => e.look[1] === sp && e.state === 'walk' && e.sc > 0.9) : [...traffic.cars.values()].find((e) => e.kind === kind && e.state === 'drive' && e.sc > 0.9);
+  if (!a) return null;
+  const y = (sp !== undefined ? 0.07 : 0.02) + a.z, l = Math.hypot(a.dx, a.dy) || 1;
+  return { x: a.x, y, z: -a.y, nx: a.dy / l, nz: a.dx / l, id: a.id };
+}, q);
+const frame = async (q, dist, lift, tries = 8) => {
+  let ndc = null, rot = 0;
+  for (let i = 0; i < tries; i++) {
+    const a = await subject(q); if (!a) return null;
+    const ty = a.y + lift;
+    const cs = Math.cos(rot), sn = Math.sin(rot), ux = a.nx * cs - a.nz * sn, uz = a.nx * sn + a.nz * cs;
+    await aim([a.x + ux * dist, ty + dist * 0.6, a.z + uz * dist], [a.x, ty, a.z]); await wait(500);
+    await page.evaluate(([x, y, z]) => { const v = window.porchlight.view; v.controls.target.set(x, y, z); v.controls.update(); }, [a.x, ty, a.z]);
+    const b = await subject(q);
+    ndc = b && await page.evaluate(([x, y, z]) => { const { view } = window.porchlight, p = view.camera.position.clone().set(x, y, z).project(view.camera); return [p.x, p.y]; }, [b.x, b.y + lift, b.z]);
+    // something solid (a hill, a trunk) between the camera and the animal? then look from another side
+    const hidden = b && await page.evaluate(async ([x, y, z, tol]) => {
+      const T = await import('/node_modules/three/build/three.module.js'), { view } = window.porchlight, from = view.camera.position, to = new T.Vector3(x, y, z), d = to.clone().sub(from), dist = d.length();
+      const rc = new T.Raycaster(from, d.normalize(), 0, dist); rc.camera = view.camera; const hits = rc.intersectObjects(view.scene.children, true).filter((h) => h.object.visible && h.distance < dist - tol);
+      return hits.length > 0;
+    }, [b.x, b.y + lift, b.z, lift + 0.12]);
+    if (hidden) { rot += 1.0; ndc = null; continue; }
+    if (ndc && Math.abs(ndc[0]) < 0.12 && Math.abs(ndc[1]) < 0.15) break;
+  }
+  console.log(`framed ${JSON.stringify(q)} at ndc ${ndc ? ndc.map((n) => n.toFixed(2)).join(', ') : 'none'}`);
+  return ndc;
+};
 const NAMES = ['fox', 'rabbit', 'badger', 'hedgehog', 'squirrel', 'beaver', 'deer'];
 
 check(await page.evaluate(async () => (await import('/src/theme/index.ts')).theme().id) === 'wildwood', 'theme is wildwood');
@@ -22,7 +53,7 @@ check(built > 10, `generated wood has dens (${built})`);
 await page.evaluate((h) => { const { peds, clock } = window.porchlight; peds.reset(7); clock.hour = h; clock.speed = 60; }, process.env.QUICK ? 8 : 5);
 const kinds = new Set(), acts = new Set(), species = new Set(), prev = new Map(), shotOf = new Set(); let hours = 0, last = 5, moved = 0;
 const t0 = Date.now();
-while (!process.env.HOMES && (process.env.QUICK || hours < 24.2) && Date.now() - t0 < (process.env.QUICK ? 330000 : 420000) && !(process.env.QUICK && shotOf.size >= NAMES.length)) {
+while (!process.env.HOMES && (process.env.QUICK || hours < 24.2) && Date.now() - t0 < (process.env.QUICK ? 330000 : 420000) && !(process.env.QUICK && shotOf.size >= NAMES.length + 2)) {
   await wait(500);
   const s = await page.evaluate(() => {
     const { clock, traffic, peds } = window.porchlight;
@@ -36,10 +67,13 @@ while (!process.env.HOMES && (process.env.QUICK || hours < 24.2) && Date.now() -
   hours += (s.hour - last + 24) % 24; last = s.hour;
   for (const c of s.cars) { kinds.add(c.kind); const p = prev.get(c.id); if (p && Math.hypot(p.x - c.x, p.y - c.y) > 0.01) moved++; prev.set(c.id, c); }
   for (const a of s.actors) acts.add(a.act);
-  if (!shotOf.has('6') && s.hour >= 8 && s.hour < 16) { // deer are herd vehicles: aim at the live one
+  if (!(shotOf.has('deer') && shotOf.has('stag')) && s.hour >= 8 && s.hour < 16) { // deer are herd vehicles: aim at the live one
     await page.evaluate(() => { window.porchlight.clock.speed = 0; }); await wait(300);
-    const d = await page.evaluate(() => { const c = [...window.porchlight.traffic.cars.values()].find((q) => q.kind === 0 && q.state === 'drive' && q.sc > 0.9); return c && { x: c.x, y: c.y, z: c.z, dx: c.dx, dy: c.dy }; });
-    if (d) { shotOf.add('6'); const l = Math.hypot(d.dx, d.dy) || 1, nx = d.dy / l, nz = d.dx / l, ty = 0.02 + d.z + 0.25; await aim([d.x + nx * 1.1, ty + 0.2, -d.y + nz * 1.3], [d.x, ty, -d.y]); await wait(900); await shot('animal-deer-day'); }
+    for (const [kind, name] of [[0, 'deer'], [2, 'stag']]) {
+      if (shotOf.has(name)) continue;
+      const ndc = await frame({ kind }, 1.3, 0.2); // (a deer is about 0.35 tall)
+      if (ndc) { shotOf.add(name); await shot(`animal-${name}-day`); }
+    }
     await page.evaluate(() => { window.porchlight.clock.speed = 60; });
   }
   for (const w of s.walk) {
@@ -49,17 +83,15 @@ while (!process.env.HOMES && (process.env.QUICK || hours < 24.2) && Date.now() -
       shotOf.add(tag);
       await page.evaluate(() => { window.porchlight.clock.speed = 0; });
       await wait(300);
-      const w2 = await page.evaluate((sp) => { const a = [...window.porchlight.peds.walkers.values()].find((q) => q.look[1] === sp && q.state === 'walk'); return a && { x: a.x, y: a.y, z: a.z, dx: a.dx, dy: a.dy }; }, w.sp);
-      if (w2) Object.assign(w, w2);
-      const l = Math.hypot(w.dx, w.dy) || 1, nx = w.dy / l, nz = w.dx / l;
-      const sq = w.sp === 4, D = sq ? 1.5 : 0.55; await aim([w.x + nx * D, 0.07 + w.z + (sq ? 1.3 : 0.3), -w.y + nz * D], [w.x, 0.07 + w.z + 0.1, -w.y]); await wait(500); await page.evaluate(([x, y, z]) => { const v = window.porchlight.view; v.controls.target.set(x, y, z); v.controls.update(); }, [w.x, 0.07 + w.z + 0.1, -w.y]); // (re-pin: the first aim can be eased away) // (squirrel: a wider, higher view, it is small and its live position includes the trail height)
-       await wait(900); await shot(`animal-${NAMES[w.sp]}-${phase}`);
+      const ndc = await frame({ sp: w.sp }, w.sp === 4 ? 0.8 : w.sp === 6 ? 1.2 : 0.6, w.sp === 6 ? 0.2 : 0.06);
+      if (ndc) await shot(`animal-${NAMES[w.sp]}${w.sp === 6 ? '-resident' : ''}-${phase}`); else shotOf.delete(tag);
       await page.evaluate(() => { window.porchlight.clock.speed = 60; });
     }
   }
 }
 await page.evaluate(() => { window.porchlight.clock.speed = 0; });
 console.log({ hours: hours.toFixed(1), moved, kinds: [...kinds], acts: [...acts], species: [...species].map((i) => NAMES[i]) });
+if (process.env.ANIMALS) { await f.close(); process.exit(0); } // (ANIMALS=1: only the species close-ups)
 if (!process.env.QUICK && !process.env.HOMES) {
   check(hours >= 24, `ran a full game day (${hours.toFixed(1)} h)`);
   check(species.size >= 3, `several species walked: ${[...species].map((i) => NAMES[i]).join(', ')}`);
