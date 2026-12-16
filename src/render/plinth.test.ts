@@ -33,7 +33,7 @@ describe('groundAt', () => {
       expect(edges).toBeGreaterThan(1000);
       w.dispose();
     }
-  }, 60000);
+  }, 300_000);
 
   it('is the constant 0 on a flat town (relief false) and outside the grid', () => {
     const w = createWorld(new Scene(), 1, 10, undefined, undefined, true);

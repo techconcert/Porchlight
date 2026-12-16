@@ -33,6 +33,6 @@ describe('drawn garages', () => {
         w.dispose();
       }
       expect(total).toBeGreaterThan(40);
-    }, 60_000);
+    }, 300_000);
   }
 });

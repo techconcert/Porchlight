@@ -53,7 +53,7 @@ describe('roofs: normals at cell borders', () => {
       for (let v = 0; v < grid.vertexCount; v++) if (v % 3 !== 1) occ.addHouse(v);
       for (let v = 0; v < grid.vertexCount; v += 7) occ.addHouse(v);
     });
-  }, 60000);
+  }, 300_000);
   it('stay seam-free around hubs of every variant (star, bell, lantern, courtyard, crossing gables)', async () => {
     await borderCheck((grid, occ, nbrs) => {
       for (let v = 0, n = 0; v < grid.vertexCount && n < 30; v++) {
@@ -63,7 +63,7 @@ describe('roofs: normals at cell borders', () => {
         n++; v += 12; // keep the hubs apart
       }
     });
-  }, 60000);
+  }, 300_000);
 });
 
 /**

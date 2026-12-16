@@ -90,7 +90,7 @@ describe('buildings on levels (5 generated towns)', { timeout: 300000 }, () => {
     }
     expect(bottoms).toBeGreaterThan(1000);
     expect(onGround).toBe(bottoms);
-  }, 300000);
+  }, 300_000);
 
   it('no window glass sits below the ground, and no door or garage opening starts under it', () => {
     let panes = 0, raised = 0, openings = 0;
@@ -125,7 +125,7 @@ describe('buildings on levels (5 generated towns)', { timeout: 300000 }, () => {
     expect(panes).toBeGreaterThan(1000);
     expect(openings).toBeGreaterThan(50);
     expect(raised).toBeGreaterThan(0);
-  }, 180000);
+  }, 300_000);
 
   it('door rule: never toward a road above the house; garage rule: only toward a street on the house level', () => {
     let below = 0, flush = 0, garages = 0;

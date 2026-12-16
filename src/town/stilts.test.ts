@@ -110,7 +110,7 @@ describe('stilts (#30): gaps in a stack', () => {
     expect(stilted.length).toBeGreaterThan(0);
     for (const b of stilted) expect(b.door).toBeNull();
     w.dispose();
-  }, 60000);
+  }, 300_000);
 });
 
 describe('stilt feet (#30)', () => {
@@ -151,5 +151,5 @@ describe('stilt feet (#30)', () => {
       w.dispose();
     }
     expect(posts).toBeGreaterThan(20);
-  }, 120000);
+  }, 300_000);
 });

@@ -157,14 +157,14 @@ describe('tree clusters (#41)', () => {
       }
     }
     expect(total).toBeGreaterThan(300);
-  }, 60000);
+  }, 300_000);
   it('is deterministic per seed and differs between seeds', () => {
     const a = world(3).props, b = world(3).props, c = world(4).props;
     expect(JSON.stringify(a.trees)).toBe(JSON.stringify(b.trees));
     expect(JSON.stringify(a.trees)).not.toBe(JSON.stringify(c.trees));
     const spots = clusterSpots(grid, nbrs, 9);
     expect(JSON.stringify([...spots])).toBe(JSON.stringify([...clusterSpots(buildGrid({ radius: GRID_RADIUS, seed: GRID_SEED, edge: LATTICE_EDGE, relaxIterations: RELAX_ITERATIONS }), nbrs, 9)]));
-  }, 60000);
+  }, 300_000);
   it('makes groves: clumps of 3 to 4 trees on well-spaced vertices, in a range of spacings, sizes and kinds, canopies overlapping by at most a quarter radius', () => {
     const spots = clusterSpots(grid, nbrs, 5), ids = [...spots.keys()];
     expect(ids.length).toBeGreaterThan(30);

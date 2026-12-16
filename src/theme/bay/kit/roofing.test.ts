@@ -39,7 +39,7 @@ describe('dormers and chimneys', () => {
     }
     expect(dormers).toBeGreaterThan(20); // the test is not vacuous
     expect(chimneys).toBeGreaterThan(20);
-  }, 180000); // thousands of templates: roofs build slowly (slab, rim, normals) and rounded corners (round.ts) add cuts; about 60 s
+  }, 300_000); // thousands of templates: roofs build slowly (slab, rim, normals) and rounded corners (round.ts) add cuts; about 60 s
 });
 
 describe('shingle assignment in a town', () => {

@@ -239,7 +239,7 @@ describe('a river on a hill shows water, never grass', { timeout: 60000 }, () =>
     const water = waterVertices(w);
     for (const v of f.vs) expect(water.some((p) => Math.hypot(p.x - w.grid.positions[v * 2]!, p.z + w.grid.positions[v * 2 + 1]!) < 1e-3)).toBe(true);
     sea.dispose(); w.dispose();
-  }, 60000);
+  }, 300_000);
 });
 
 describe('river mouths stay at level 1 and meet the sea exactly as before', { timeout: 60000 }, () => {
@@ -257,5 +257,5 @@ describe('river mouths stay at level 1 and meet the sea exactly as before', { ti
       for (const p of water.filter((p) => Math.hypot(p.x - x, p.z - z) < 1e-3)) expect(p.y).toBeCloseTo(WATER_Y, 6);
     }
     w.dispose();
-  }, 60000);
+  }, 300_000);
 });

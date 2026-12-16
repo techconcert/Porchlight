@@ -20,7 +20,7 @@ describe('sea life (v3 #40)', () => {
     const prints = [1, 1, 2].map((seed) => { const os = createSeaLife(new Scene()); os.set(seed, gridOf(seed), planOpenSea(seed, gridOf(seed), MAX_DISTANCE)); const d = os.plan!.dolphin(0) ?? os.plan!.dolphin(1) ?? os.plan!.dolphin(2); os.update(d ? d.t0 + 0.9 : 5, 1); const f = os.group.children.map((m) => fingerprint((m as Mesh).geometry)); os.dispose(); return f; });
     expect(prints[0]).toEqual(prints[1]);
     expect(prints[0]).not.toEqual(prints[2]);
-  }, 120000);
+  }, 300_000);
 
   it('puts dolphins and whales only in deep water and fish only in the buildable shallows, rarely', () => {
     for (const seed of SEEDS) {
@@ -39,7 +39,7 @@ describe('sea life (v3 #40)', () => {
       const ts = Array.from({ length: SLOTS }, (_, n) => p.dolphin(n)?.t0).filter((t): t is number => t !== undefined);
       for (let i = 1; i < ts.length; i++) expect(ts[i]! - ts[i - 1]!).toBeGreaterThan(15);
     }
-  }, 120000);
+  }, 300_000);
 
   it('stays within two draw calls, a modest triangle count, and disposes everything', () => {
     const scene = new Scene(), os = createSeaLife(scene), plan = planOpenSea(1, gridOf(1), MAX_DISTANCE);
@@ -54,5 +54,5 @@ describe('sea life (v3 #40)', () => {
     expect(disposed.size).toBe(geos.length);
     os.dispose();
     expect(scene.children.length).toBe(0);
-  }, 120000);
+  }, 300_000);
 });

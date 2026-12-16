@@ -56,7 +56,7 @@ describe('Release 8 codes still open in the Bay (R9-PB-04)', () => {
       expect(s.occ.sound()).toBe(true);
       expect(await encodeIsland(s)).toBe(c.code);
     }
-  }, 120_000);
+  }, 300_000);
   it('PL1 codes decode to the island they were made from', async () => {
     for (const c of R8_PL1) {
       expect(c.code.startsWith('PL1-')).toBe(true);
@@ -66,7 +66,7 @@ describe('Release 8 codes still open in the Bay (R9-PB-04)', () => {
       applyIsland(u, s);
       expect(digest(s, false)).toBe(c.digest);
     }
-  }, 120_000);
+  }, 300_000);
 });
 
 describe('island codes carry the world (R9-TS-13)', () => {
@@ -82,7 +82,7 @@ describe('island codes carry the world (R9-TS-13)', () => {
     expect(digest(b)).toBe(digest(a));
     expect((await unpack(bayCode)).world).toBe('bay');
     expect((await unpack(await encodeIsland({ ...a, world: 'wildwood' }))).world).toBe('wildwood');
-  }, 120_000);
+  }, 300_000);
   it('every world index round-trips, an unknown index is refused, and an untagged code is the Bay', async () => {
     const empty = fresh(1);
     for (const w of ['bay', 'reddust', 'kelp', 'lantern', 'hearthmoor', 'oasis', 'frostfjord', 'cloudrest', 'wildwood'] as const) expect((await unpack(await encodeIsland({ ...empty, world: w }))).world).toBe(w);

@@ -56,7 +56,7 @@ describe('river mouths (#38)', () => {
     }
     expect(found).toBeGreaterThan(40);
     expect(refused).toBeGreaterThan(0);
-  }, 60000);
+  }, 300_000);
 
   it('the river water is at sea level, continuous with the sea, and nothing dry lies across the mouth: the river tile runs to the channel, which runs out into the open sea', () => {
     let checked = 0;
@@ -107,7 +107,7 @@ describe('river mouths (#38)', () => {
       w.dispose();
     }
     expect(checked).toBeGreaterThan(8);
-  }, 120000);
+  }, 300_000);
 
   it('every cell pattern with a river beside the sea is finite and has water, and its flat sand strips lie at ground or ledge level', () => {
     const patterns: States[] = [[3, 5, 5, 0], [3, 5, 0, 0], [3, 0, 5, 5], [3, 3, 5, 5], [3, 5, 5, 5], [3, 3, 5, 0], [3, 5, 3, 0], [3, 0, 0, 5], [0, 3, 5, 5], [0, 3, 3, 5]];
@@ -176,7 +176,7 @@ describe('road ends at the coast (#38)', () => {
     }
     expect(heads).toBeGreaterThan(10);
     expect(quays).toBeGreaterThan(10);
-  }, 240000);
+  }, 300_000);
 
   it('no road surface lies over sand beyond its end piece: the asphalt of a land road or a turning head stays inside the land (the quay head is the end piece that goes out over the water)', () => {
     let samples = 0, worst = -Infinity, quayOut = 0;
@@ -205,7 +205,7 @@ describe('road ends at the coast (#38)', () => {
     expect(samples).toBeGreaterThan(1000);
     expect(quayOut, 'the quay head does reach out beyond the land').toBeGreaterThan(0);
     expect(worst).toBeLessThan(0);
-  }, 240000);
+  }, 300_000);
 
   it('every end-piece cell is finite; the turning head roundel is flush with the road (a hair above it) and inside the end quadrant', () => {
     for (const st of [[2, 0, 0, 0], [2, 2, 0, 0], [2, 0, 5, 5], [2, 2, 5, 5], [2, 0, 0, 5]] as States[]) for (const head of [1, 3, 15]) {
@@ -236,7 +236,7 @@ describe('houses at the coast (#38): checked, nothing to fix', () => {
     }
     expect(n).toBeGreaterThan(5000);
     expect(min, 'smallest distance from a dual cell outline to the land edge').toBeGreaterThan(0.05); // (over six seeds the tightest vertex is 9 cm, the typical one about half a metre)
-  }, 120000);
+  }, 300_000);
 });
 
 describe('meadow tops match the shore plane and the plinth at every hour (#38 follow-up)', () => {

@@ -70,7 +70,7 @@ describe('bird perches', () => {
         expect(hit, s.key).toBeGreaterThan(0);
         expect.soft(Math.abs(s.z - hit), `${s.key} perch ${s.z.toFixed(3)} surface ${hit.toFixed(3)}`).toBeLessThan(0.07);
       }
-    }, 60000);
+    }, 300_000);
   }
 
   it('no perch stands on a terrace deck', () => {

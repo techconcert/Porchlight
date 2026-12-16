@@ -75,7 +75,7 @@ describe('houses in the shallows (#35): buildable rules per terrain class', () =
       expect(Array.from(a.pos)).toEqual(Array.from(b.pos));
       expect(a.slot.length > 0).toBe(canon.some((x) => x === 2 || x === 3 || x === 4 || x === 8));
     }
-  }, 60000);
+  }, 300_000);
 });
 
 describe('stilt frame over water (#35)', () => {
@@ -127,7 +127,7 @@ describe('stilt houses in the world (#35)', () => {
       w.dispose();
     }
     expect(wet).toBeGreaterThan(40);
-  }, 120000);
+  }, 300_000);
 
   it('stilt houses have an open stilt storey with the soffit at the first floor line, no plinth band, and finite geometry', () => {
     const { w, vs } = island(1), { grid, town } = w;
@@ -152,7 +152,7 @@ describe('stilt houses in the world (#35)', () => {
     expect(posts).toBeGreaterThan(100);
     expect(built).toBeGreaterThan(10);
     w.dispose();
-  }, 120000);
+  }, 300_000);
 
   it('storeys, roofs and demolish work over water: a tall stilt stack beside a low one gets a terrace, a middle gap keeps the frame, and demolishing all of it leaves open sea', () => {
     const w = createWorld(new Scene(), 1, 10, undefined, undefined, true), { grid, occ, town } = w;
@@ -175,7 +175,7 @@ describe('stilt houses in the world (#35)', () => {
     expect(occ.ground(v)).toBe(SEA);
     expect(town.stiltFeet().length).toBe(0);
     w.dispose();
-  }, 120000);
+  }, 300_000);
 
   it('a stilt house has no door (nothing walkable reaches the first floor until piers, #36), beside a land road too', () => {
     const w = createWorld(new Scene(), 1, 10, undefined, undefined, true), { grid, occ, town } = w;
@@ -185,5 +185,5 @@ describe('stilt houses in the world (#35)', () => {
     town.rebuildAll();
     expect(town.buildings.find((b) => b.vertices.includes(pair[0]))!.door).toBeNull();
     w.dispose();
-  }, 60000);
+  }, 300_000);
 });

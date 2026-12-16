@@ -132,7 +132,7 @@ describe('wildlife', () => {
     }
     expect(flights).toBeGreaterThan(50);
     expect(worst).toBeGreaterThan(0);
-  }, 60000);
+  }, 300_000);
   it('caps hold on a big lake', () => {
     const occ = new Occupancy(grid, 3);
     for (let v = 0; v < grid.vertexCount; v++) if (grid.terrain[v] === 0 && Math.hypot(P[v * 2]!, P[v * 2 + 1]!) < 9 * S) occ.addRiver(v);

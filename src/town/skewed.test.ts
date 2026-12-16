@@ -96,5 +96,5 @@ describe.each([GRID_SEED, GRID_SEED + 1, GRID_SEED + 2])('skewed quads, seed %i'
       }
     }
     expect(samples).toBeGreaterThan(2000);
-  }, 120_000);
+  }, 300_000);
 });

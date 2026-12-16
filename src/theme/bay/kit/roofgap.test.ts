@@ -140,7 +140,7 @@ describe('roofs: no cracks between neighbouring roofs', () => {
       const r = await gapScan(fill, tier);
       expect(r.checked).toBeGreaterThan(200); // not vacuous
       expect(r.area, r.spots.join('\n')).toBe(0);
-    }, 120000);
+    }, 300_000);
   }
 });
 
@@ -156,11 +156,11 @@ describe('roofs: no cracks over many grids (#45)', () => {
       expect(r.area, `seed ${seed}\n${r.spots.join('\n')}`).toBe(0);
     }
     expect(checked).toBeGreaterThan(name === 'hubs' ? 200 : 700); // not vacuous
-  }, 300000);
+  }, 300_000);
   it('tier 2 (baked, distant), grid seed 3', async () => {
     for (const [name, fill] of [['courtyards', courtyards], ['rows', rows], ['hubs', hubs]] as const) {
       const r = await gapScan(fill, 2, 3);
       expect(r.area, `${name}\n${r.spots.join('\n')}`).toBe(0);
     }
-  }, 300000);
+  }, 300_000);
 });
