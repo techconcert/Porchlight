@@ -156,7 +156,7 @@ export class Outdoors {
     const gardeners = gardening ? cands.filter((w) => plants(w.home).length > 0) : [];
     if (gardeners.length) cands = gardeners;
     const n = this.seq++, w = cands[hash(n, 77) % cands.length]!, list = gardeners.length ? plants(w.home) : this.spots.get(w.home)!, s = list[hash(w.key, n + 3) % list.length]!;
-    const r = hash(w.key, n + 9), act = spotActs().find((a) => inWindows(a.hours, hour) && a.at![s.kind]?.(r));
+    const r = hash(w.key, n + 9), act = spotActs().find((a) => (a.species === undefined || a.species === w.look[1]) && inWindows(a.hours, hour) && a.at![s.kind]?.(r));
     if (!act) return;
     const kind: OutKind = act.id;
     const stay = OUT_SECONDS[0] + ((r >>> 4) % 1000) / 1000 * (OUT_SECONDS[1] - OUT_SECONDS[0]), pts = s.walk ? this.router?.(s.home, s.x, s.y) ?? undefined : undefined;

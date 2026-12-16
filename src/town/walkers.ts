@@ -171,7 +171,7 @@ export class Pedestrians {
       let w = this.walkers.get(k);
       if (!w) {
         const h = hash(k, 5);
-        w = { ...r, state: 'rest', place: r.work >= 0 ? placeAt(r.schedule, hour) : 'home', route: { pts: [], cum: [] }, s: 0, seg: 0, fromDoor: true, open: false, then: false, speed: WALK_SPEED * (0.9 + 0.2 * ((h >>> 8) % 100) / 100), x: 0, y: 0, z: 0, dx: 0, dy: 1, sc: 1, phase: 0, fade: 0, cool: 0, pause: 0, look: [h % theme().palette.coats.length, (h >>> 4) % theme().palette.pants.length, (h >>> 8) % theme().palette.skin.length] };
+        w = { ...r, state: 'rest', place: r.work >= 0 ? placeAt(r.schedule, hour) : 'home', route: { pts: [], cum: [] }, s: 0, seg: 0, fromDoor: true, open: false, then: false, speed: WALK_SPEED * (0.9 + 0.2 * ((h >>> 8) % 100) / 100), x: 0, y: 0, z: 0, dx: 0, dy: 1, sc: 1, phase: 0, fade: 0, cool: 0, pause: 0, look: [h % theme().palette.coats.length, theme().residents.species ? theme().residents.species!.of(r.home) : (h >>> 4) % theme().palette.pants.length, (h >>> 8) % theme().palette.skin.length] };
         this.walkers.set(k, w);
         continue;
       }

@@ -81,12 +81,12 @@ export class TownEvents {
     const edited = this.planned !== '';
     this.planned = edited ? 'edited' : '';
     const G = makeGroundAt(town.grid, town.occ), stalls: Stall[] = [], spots: GuestSpot[] = [];
-    for (const region of findPlazas(town.grid, town.occ).slice(0, MARKETS)) {
+    for (const region of theme().props.wild ? [] : findPlazas(town.grid, town.occ).slice(0, MARKETS)) {
       const p = marketPlan(town.grid, town.nbrs, region, town.planted, theme().events.stalls);
       stalls.push(...p.stalls); spots.push(...p.spots);
     }
     const before = this.boxes;
-    this.boxes = placeBoxes(town.grid, town.occ, town.buildings, town.decor ?? [], town.seed ?? 0, theme().events.boxes).map((b) => ({ ...b, z: G(b.x, b.y), stage: before.find((o) => o.id === b.id)?.stage ?? 0 }));
+    this.boxes = theme().props.wild ? [] : placeBoxes(town.grid, town.occ, town.buildings, town.decor ?? [], town.seed ?? 0, theme().events.boxes).map((b) => ({ ...b, z: G(b.x, b.y), stage: before.find((o) => o.id === b.id)?.stage ?? 0 }));
     this.fresh = true; // (growth is dated at the next update, which knows the hour)
     this.version++;
     for (const s of stalls) s.z = G(s.x, s.y);
@@ -120,7 +120,7 @@ export class TownEvents {
   /** Put up or take down the festival. */
   private celebrate(hour: number): void {
     const want = this.force.festival;
-    const on = want !== undefined ? want !== null : festivalDay(this.day) && festivalHour(hour);
+    const on = theme().props.wild ? false : want !== undefined ? want !== null : festivalDay(this.day) && festivalHour(hour);
     const key = on && this.town ? `${this.day}:${want ?? ''}` : '';
     if (key === this.planned) return;
     const edited = this.planned === 'edited';
