@@ -274,3 +274,37 @@ export function pipelineLayer(T: Tris, s: States): void {
     }
   }
 }
+
+/**
+ * Kelp Hollow (R13 #143): the River tool is a bubble vent line. No water surface, banks or falls: every corner of a river cell is bare sand at ground level (the plinth is cut out under these cells, so the template draws its own
+ * ground), and along the river path runs a cracked seam: a dark fissure with a lip of rounded stones either side (from each river corner to the midpoint of each edge shared with a river neighbour, so the seam is one line across
+ * cells). The streams of rising bubbles are drawn by the surround (render/seafloor.ts).
+ */
+export function ventLayer(T: Tris, s: States): void {
+  const W = 0.045 / QUAD;
+  for (let k = 0; k < 4; k++) {
+    if (isSea(s[k]!)) continue;
+    const A = P[k]!, Ma = mid(k), Mb = mid((k + 3) % 4);
+    const pt = (u: number, t: number, z: number): V3 => [A[0] + u * (Ma[0] - A[0]) + t * (Mb[0] - A[0]), A[1] + u * (Ma[1] - A[1]) + t * (Mb[1] - A[1]), z];
+    T.face([pt(0, 0, 0), pt(1, 0, 0), pt(1, 1, 0), pt(0, 1, 0)], SLOT.MEADOW, UP);
+    if (!isRiver(s[k]!)) continue;
+    const ends: [number, number][] = [];
+    if (isRiver(s[(k + 1) % 4]!)) ends.push([1, 0]);
+    if (isRiver(s[(k + 3) % 4]!)) ends.push([0, 1]);
+    if (!ends.length) ends.push([0.4, 0]);
+    const a = pt(0, 0, 0.004);
+    for (const [u, t] of ends) {
+      const b = pt(u, t, 0.004), d = [b[0] - a[0], b[1] - a[1]], l = Math.hypot(d[0]!, d[1]!) || 1, n = [-d[1]! / l, d[0]! / l];
+      const off = (p: V3, f: number, z: number): V3 => [p[0] + n[0]! * W * f, p[1] + n[1]! * W * f, z];
+      T.face([off(a, -1, 0.006), off(b, -1, 0.006), off(b, 1, 0.006), off(a, 1, 0.006)], SLOT.DARK, UP, [0.8, 0.8, 0.8, 0.8]); // the fissure
+      for (const sg of [-1, 1]) { // a lip of rounded stones either side
+        const nst = Math.max(2, Math.floor(l * QUAD / 0.09));
+        for (let i = 0; i < nst; i++) {
+          const f = (i + 0.5) / nst, jit = 0.7 + 0.6 * Math.abs(Math.sin((i + 1) * 12.9 + k * 3.1 + sg)), w = 0.026 / QUAD * jit;
+          const c: V3 = [a[0] + d[0]! * f + n[0]! * W * 1.9 * sg, a[1] + d[1]! * f + n[1]! * W * 1.9 * sg, 0];
+          T.box([c[0] - w, c[1] - w, 0], [c[0] + w, c[1] + w, 0.025 * jit], SLOT.STONE1 + (i % 4));
+        }
+      }
+    }
+  }
+}

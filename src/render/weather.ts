@@ -5,6 +5,7 @@ import { theme } from '../theme';
 import type { Daylight } from './daylight';
 import type { Weather } from '../town/weather';
 import { wet } from './wet';
+import { uw } from './underwater';
 
 /** Rain drops at full strength, and the soft banks of the sea fog. */
 const DROPS = 1600, BANKS = 44;
@@ -121,6 +122,7 @@ export function createWeather(scene: Scene) {
     now.rain += (want.rain - now.rain) * k; now.fog += (want.fog - now.fog) * k;
     if (now.rain < 0.002 && !want.rain) now.rain = 0;
     if (now.fog < 0.002 && !want.fog) now.fog = 0;
+    uw.uStorm.value = now.rain; // (Kelp Hollow: a storm surge darkens the surface overhead; nothing else reads it)
     const d = camera.position.distanceTo(target), fog = scene.fog as Fog, mix = (a: number, b: number, t: number) => a + (b - a) * t;
     fog.near = mix(mix(base.near, d + 12, now.rain), d * 0.55, now.fog);
     fog.far = mix(mix(base.far, d + 110, now.rain), d + 48, now.fog);

@@ -128,6 +128,8 @@ export interface PropKit {
   waterTrees?: number;
   /** Coat colours of the figures, as linear RGB. */
   coats: readonly RGB[];
+  /** Kelp Hollow (R13): the trees sway with the water (a vertex shader wave along their height; render/underwater.ts `withSway`). Absent: still. */
+  sway?: boolean;
   tree(b: Builder, kind: TreeKind, x: number, z: number, s: number, lod: number, seed?: number): void;
   /** Optional night glow of a tree kind (Red Dust greenhouse pods): a thin shell drawn additively, faded in with the night; absent: no glow, no extra meshes. Returns false when the kind has none. */
   treeGlow?(b: Builder, kind: TreeKind, lod: number): boolean;

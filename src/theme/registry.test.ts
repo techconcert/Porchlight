@@ -19,8 +19,8 @@ describe('registry', () => {
     expect(PICKER_WORLDS.map((w) => w.id)).not.toContain('proof');
   });
   it('only the built worlds have a loader, and each loads a theme with its id', async () => {
-    expect(WORLDS.filter((w) => w.load).map((w) => w.id)).toEqual(['bay', 'reddust', 'lantern', 'hearthmoor', 'oasis', 'frostfjord', 'cloudrest', 'proof']);
-    expect(WORLDS.filter((w) => w.dev).map((w) => w.id)).toEqual(['proof']);
+    expect(WORLDS.filter((w) => w.load).map((w) => w.id)).toEqual(['bay', 'reddust', 'kelp', 'lantern', 'hearthmoor', 'oasis', 'frostfjord', 'cloudrest', 'proof']);
+    expect(WORLDS.filter((w) => w.dev).map((w) => w.id)).toEqual(['kelp', 'proof']);
     expect((await world('cloudrest').load!()).id).toBe('cloudrest');
     expect((await world('reddust').load!()).id).toBe('reddust');
     expect((await world('hearthmoor').load!()).id).toBe('hearthmoor');
@@ -29,6 +29,7 @@ describe('registry', () => {
     expect((await world('lantern').load!()).id).toBe('lantern');
     expect((await world('oasis').load!()).id).toBe('oasis');
     expect((await world('reddust').load!()).id).toBe('reddust');
+    expect((await world('kelp').load!()).id).toBe('kelp');
     expect((await world('proof').load!()).id).toBe('proof');
     expect(activeWorld().id).toBe('bay');
     expect(isWorldId('bay')).toBe(true);
@@ -69,14 +70,15 @@ describe('worldAccess', () => {
     expect(allWorldsFlag('')).toBe(false);
     expect(worldAccess('kelp', { worlds: fake, all: true })).toBe('playable');
     expect(worldAccess('wildwood', { worlds: fake, all: true })).toBe('comingSoon');
-    expect(worldAccess('kelp', { all: true })).toBe('comingSoon');
+    expect(worldAccess('kelp', { all: true })).toBe('playable');
+    expect(worldAccess('kelp', {})).toBe('comingSoon'); // (a developer world: hidden without ?worlds=all)
   });
 });
 
 describe('boot choice', () => {
   it('uses a playable id, and falls back to the Bay for unknown, coming soon or missing ids', () => {
     expect(chooseWorld('bay')).toBe('bay');
-    expect(chooseWorld('kelp')).toBe('bay');
+    expect(chooseWorld('kelp')).toBe('bay'); // (dev-only until released)
     expect(chooseWorld('nonsense')).toBe('bay');
     expect(chooseWorld('proof')).toBe('bay');
     expect(chooseWorld('reddust')).toBe('reddust');

@@ -4,9 +4,11 @@ import { FLOOR_HEIGHT } from '../../../config';
 import { Frame, Kit, SLOT, rnd, type V3 } from '../../../modules/kit';
 import type { States } from '../../../modules/select';
 import type { RoofSurf } from './roof';
+import { extras } from './extras';
 
-const H = FLOOR_HEIGHT * 0.42; // dome rise
+const H0 = FLOOR_HEIGHT * 0.42; // dome rise
 export function habRoof(K: Kit, S: RoofSurf, _c: States, k: number, seed: number, lod: boolean): void {
+  const hull = !!extras().hull, H = hull ? H0 * 1.5 : H0; // (Kelp Hollow: a rounder, taller hull cap)
   const slot = SLOT.ROOF + k, id = (seed * 131 + k * 17) * 1009 + 77;
   const o = S.xy(0, 0), es = S.xy(1, 0);
   const f = (s: number, t: number) => (1 - s * s) * (1 - t * t); // a smooth cap over the cell quadrant with no clamp or kink (so the normals are clean): it meets its neighbours' domes at the eave line, so a block is a cluster of domes
@@ -32,6 +34,14 @@ export function habRoof(K: Kit, S: RoofSurf, _c: States, k: number, seed: number
   }
   if (lod || K.mid) return;
   // Roof furniture, one at most per quadrant (a vent, a hatch with a safety-orange beacon, or a short comms mast), in the white and aluminium of the hab.
+  if (hull) { // reef growth on the cap in place of furniture: coral heads, a sponge, a kelp tuft (and a brass hatch ring now and then)
+    const q = rnd(id, 61), pc = pt(0.3 + 0.3 * rnd(id, 62), 0.3 + 0.3 * rnd(id, 63));
+    if (q < 0.3) { K.prism(pc[0], pc[1], 0.05, pc[2] - 0.01, pc[2] + 0.07, SLOT.AWNING, 0.03, 1.05); K.prism(pc[0], pc[1], 0.028, pc[2] + 0.07, pc[2] + 0.11, SLOT.AWNING, 0.02, 1.12); }
+    else if (q < 0.5) K.prism(pc[0], pc[1], 0.04, pc[2] - 0.01, pc[2] + 0.05, SLOT.PLANK, 0.03, 1);
+    else if (q < 0.7) for (let i = 0; i < 3; i++) K.prism(pc[0] + (i - 1) * 0.03, pc[1] + 0.01 * i, 0.008, pc[2] - 0.01, pc[2] + 0.18 + 0.06 * i, SLOT.LEAF, 0.005, 0.9 + 0.1 * i);
+    else if (q < 0.8) { K.prism(pc[0], pc[1], 0.06, pc[2] - 0.01, pc[2] + 0.03, SLOT.TRIM, 0.02, 1); K.prism(pc[0], pc[1], 0.04, pc[2] + 0.03, pc[2] + 0.045, SLOT.RIB, 0.015, 1.05); }
+    return;
+  }
   const r = rnd(id, 61), p = pt(0.42, 0.42), [px, py, pz] = p, dl = Math.hypot(es[0] - o[0], es[1] - o[1]) || 1, F = new Frame([px, py, pz], (es[0] - o[0]) / dl, (es[1] - o[1]) / dl);
   if (r < 0.2) { K.prism(px, py, 0.045, pz - 0.01, pz + 0.05, SLOT.TRIM, 0.02, 1); K.prism(px, py, 0.03, pz + 0.05, pz + 0.075, SLOT.RIB, 0.012, 1.05); }
   else if (r < 0.34) { K.prism(px, py, 0.06, pz - 0.01, pz + 0.035, SLOT.TRIM, 0.025, 1); K.prism(px, py, 0.035, pz + 0.035, pz + 0.05, SLOT.GLASS, 0.015, 1); K.prism(px + 0.05, py, 0.01, pz + 0.035, pz + 0.07, SLOT.DOOR, 0.004, 1.1); }
