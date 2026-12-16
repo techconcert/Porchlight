@@ -32,7 +32,14 @@ src/theme/kits.ts (SpeciesKit, ActDef.species), src/theme/types.ts (Palette.noPo
 - Flocks: followers land on the free perch nearest their leader's destination, so the five fly together as a moving group.
 - e2e/r13-wild.mjs: close-ups failed because `view.follow` eases the orbit target down to y = 0 (SURFACE ease in render/scene.ts); `aim()` pins `follow.surface` to the target height. Deer are herd vehicles and are aimed at via the traffic car. Setts: four low views round the mound. Shots are p4-*.
 
+## Round 5 (Opus review of round 4)
+- Overview lattice: cause was the contact-shadow rings (`town.ts buildContact`, ink alpha 0.55 round the dual cell of every built vertex), drawn for mounds that have no walls, so every den cell got a dark outline. New palette flag `noContact` (Wildwood only); Bay unchanged. This also removed most of the faceted look on hills in the trail shot (the dark ring edges), so no separate smooth-normal gate was needed (the plinth normals were already smooth).
+- Dens read from the overview: features are now built in the far tier too (thinned: no sticks or roots, halved dome rings and segments), a worn earth apron (lobed disc on the ground) at every entrance, bigger sett mouths, lodge, rock outcrop and hollow trunk.
+- Lodges: smooth ellipsoid dome with smooth normals and six neat staggered courses of tangential sticks (no random crossing sticks); spoil heaps are smooth domes (no jitter). All domes and hole hoods now carry analytic smooth normals.
+- Perf (WORLD=wildwood QUICK=1 frames): 859k to 938k triangles, 89 to 118 calls.
+- e2e: shots are p5-* (new p5-mid), squirrel uses a wider higher view with a re-pin; the squirrel close-up still lands off-centre in some runs (the walker is at the bottom edge behind the toolbar): unresolved.
+
 ## Remaining gaps
 - The log bridge reads as a timber deck with side logs, not yet a single fallen trunk; moose and bear not done; dam pieces for the Dam tool; hollow and drey trunks thin.
-- Engine terrain (levels) is still faceted at ridges (shared with every world).
+- Engine terrain (levels) can still look faceted at steep ridges (shared with every world); much milder now the contact rings are gone.
 - Outdoor acts run in the day window only; squirrel nut burying is not season gated.

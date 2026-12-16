@@ -68,6 +68,6 @@ const baked: Baked = {
 export const palette: Palette = {
   ...bp, ...colours,
   paleChance: { tower: 0, tall: 0, other: 0 }, twoToneChance: 0.2, roofWallLuma: 0, wallFamilies, roofColours,
-  colourExclusions: [], skyKeys, ground, sea, sand: SAND, wet, bed: 0x6a6048, baked, noPools: true, contactInk: 0x2a3a1c,
+  colourExclusions: [], skyKeys, ground, sea, sand: SAND, wet, bed: 0x6a6048, baked, noPools: true, contactInk: 0x2a3a1c, noContact: true,
 };
 export const coatsRGB: RGB[] = coats.map(col);
