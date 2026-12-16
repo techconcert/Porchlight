@@ -17,7 +17,7 @@ function dome(K: Kit, cx: number, cy: number, cz: number, rx: number, ry: number
     const lx = Math.cos(th) * Math.cos(ph) * rx * r, ly = Math.cos(th) * Math.sin(ph) * ry * r;
     return [cx + lx * co - ly * si, cy + lx * si + ly * co, cz + Math.sin(th) * rz * r];
   };
-  const sh = (i: number) => tone * (0.74 + 0.34 * (i / rows));
+  const sh = (i: number) => (slot === SLOT.MEADOW ? 1 : tone * (0.74 + 0.34 * (i / rows))); // (a meadow-coloured dome carries no shade: the shade of a MEADOW triangle is its sand mix)
   for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) {
     const a = pt(i, j), b = pt(i, j + 1), c = pt(i + 1, j + 1), d = pt(i + 1, j), dir: V3 = [(a[0] + b[0] + c[0] + d[0]) / 4 - cx, (a[1] + b[1] + c[1] + d[1]) / 4 - cy, (i + 0.5) * (rx + ry) * 0.25];
     if (i === rows - 1) K.tri(a, b, [cx, cy, cz + rz], slot, dir, sh(i), sh(i), sh(rows));
@@ -36,23 +36,24 @@ function tube(K: Kit, A: V3, B: V3, r0: number, r1: number, slot: number, n = 6,
 
 export function mound(c: States, o: BuildingOpts = {}): Template {
   const T = new Tris(), K = new Kit(T);
-  const lod = !!o.lod, mid1 = !!o.mid, seed = o.seed ?? 0, L = o.level ?? 0;
+  const lod = !!o.lod, mid1 = !!o.mid, L = o.level ?? 0;
   // a stacked den is one taller hill: the top cell's dome starts at the ground, L floors below its own floor line, and rises (0.45 floor per floor) to a grassy knoll
-  const base = -L * FH, peak = H0 + 0.45 * L * FH;
+  const base = -L * FH, peak = H0 + 0.15 * L * FH;
   K.mid = mid1;
-  const lesserArms: [V3, V3][] = []; // dome boundary: arms between a roof (1) corner and an empty (0) one
-  for (let j = 0; j < 4; j++) {
-    const a = c[j]!, b = c[(j + 1) % 4]!;
-    if ((a === 1 && b === 0) || (b === 1 && a === 0)) { const m = mid(j); lesserArms.push([[0.5 * QUAD, 0.5 * QUAD, 0], [m[0] * QUAD, m[1] * QUAD, 0]]); }
-  }
-  const dseg = (x: number, y: number, [a, b]: [V3, V3]) => { const dx = b[0] - a[0], dy = b[1] - a[1], u = Math.min(1, Math.max(0, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy))); return Math.hypot(x - a[0] - u * dx, y - a[1] - u * dy); };
-  /** The mound surface of this cell (metres) at (x, y): a cosine dome over each roof corner, falling to the ground over FALL metres at every lesser arm. */
+  // The mound of corner k is a round dome over its vertex: height falls from the crest to the ground by a cosine ramp (zero slope at the crest and at the ground) over the distance FALL from the vertex and from the "ridge" segments that run along
+  // the cell's edges towards a neighbouring den vertex (so two dens merge into one long soft ridge; across a cell edge both sides see the same distance, so the surface is continuous). Nothing is cut along a cell line, no plateau, no peak.
+  const skeleton = (k: number): [V3, V3][] => {
+    const A: V3 = [P[k]![0] * QUAD, P[k]![1] * QUAD, 0], segs: [V3, V3][] = [[A, A]];
+    for (const [nb, m] of [[(k + 1) % 4, mid(k)], [(k + 3) % 4, mid((k + 3) % 4)]] as const) if (c[nb] === 1) segs.push([A, [m[0] * QUAD, m[1] * QUAD, 0]]);
+    return segs;
+  };
+  const skel = [0, 1, 2, 3].map(skeleton);
+  const dseg = (x: number, y: number, [a, b]: [V3, V3]) => { const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy, u = l2 < 1e-12 ? 0 : Math.min(1, Math.max(0, ((x - a[0]) * dx + (y - a[1]) * dy) / l2)); return Math.hypot(x - a[0] - u * dx, y - a[1] - u * dy); };
+  /** The mound surface of corner k (metres) at (x, y). */
   const field = (x: number, y: number, k: number): number => {
-    let f = 1;
-    for (const seg of lesserArms) f *= 0.5 * (1 - Math.cos(Math.PI * Math.min(1, dseg(x, y, seg) / FALL)));
-    const dv = Math.hypot(x - P[k]![0] * QUAD, y - P[k]![1] * QUAD);
-    f = f * (2 - f); // a rounder crown
-    return base + peak * f * (0.88 + 0.12 * Math.cos(Math.PI * Math.min(1, dv / (0.9 * QUAD))));
+    let d = 1e9;
+    for (const seg of skel[k]!) d = Math.min(d, dseg(x, y, seg));
+    return base + peak * 0.5 * (1 + Math.cos(Math.PI * Math.min(1, d / FALL)));
   };
   const xy = (k: number, s: number, t: number): [number, number] => {
     const A = P[k]!, Ma = mid(k), Mb = mid((k + 3) % 4);
@@ -62,8 +63,8 @@ export function mound(c: States, o: BuildingOpts = {}): Template {
 
   for (let k = 0; k < 4; k++) {
     if (c[k] !== 1) continue;
-    const n = lod ? 2 : mid1 ? 4 : L ? 10 : 7, slot = SLOT.ROOF + k;
-    const vt = (i: number, j: number) => { const [x, y] = xy(k, i / n, j / n); return { p: [x, y, field(x, y, k) - 0.003] as V3, n: nrmAt(k, x, y), sh: 0.8 + 0.3 * ((field(x, y, k) - base) / peak) + 0.05 * (rnd(seed * 7 + k, i * 16 + j) - 0.5) }; };
+    const n = lod ? 3 : mid1 ? 5 : L ? 9 : 7, slot = SLOT.MEADOW; // (meadow colour: the mound is the ground itself, raised, and blends into it)
+    const vt = (i: number, j: number) => { const [x, y] = xy(k, i / n, j / n); return { p: [x, y, field(x, y, k) - 0.004] as V3, n: nrmAt(k, x, y), sh: 1 }; };
     const g = Array.from({ length: n + 1 }, (_, i) => Array.from({ length: n + 1 }, (_, j) => vt(i, j)));
     for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
       const a = g[i]![j]!, b = g[i + 1]![j]!, cc = g[i + 1]![j + 1]!, d = g[i]![j + 1]!;
@@ -122,7 +123,7 @@ function gnarl(K: Kit, x: number, y: number, z0: number, z1: number, r0: number,
 /** The home's parts on the mound of corner k (one quadrant; each vertex shows up to four of them). */
 function feature(K: Kit, c: States, k: number, home: number, seed: number, xy: (s: number, t: number) => [number, number], fz: (x: number, y: number) => number, mid1: boolean): void {
   if (home > 5) return;
-  const id = (seed * 131 + k * 17) * 1009 + 5, r = (i: number) => rnd(id, i), slot = SLOT.ROOF + k;
+  const id = (seed * 131 + k * 17) * 1009 + 5, r = (i: number) => rnd(id, i), slot = SLOT.MEADOW;
   const at = (s: number, t: number): V3 => { const [x, y] = xy(s, t); return [x, y, fz(x, y)]; };
   const downAt = (p: V3, ang = 0): [number, number] => { // downhill (towards the lesser arms), else away from the vertex
     const e = 0.03; let gx = -(fz(p[0] + e, p[1]) - fz(p[0] - e, p[1])), gy = -(fz(p[0], p[1] + e) - fz(p[0], p[1] - e)); let l = Math.hypot(gx, gy);

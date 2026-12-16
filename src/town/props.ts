@@ -191,8 +191,8 @@ export function placeProps(grid: Grid, occ: Occupancy, nbrs: number[][], buildin
   if (theme().props.wild) {
     const have = new Set(out.trees.map((t) => t.v)), gard = new Set(out.gardens.map((g) => g.v));
     for (let v = 0; v < grid.vertexCount; v++) {
-      if (have.has(v) || gard.has(v) || !free(v) || plaza.has(v) || !treeClear(grid, occ, nbrs, v) || unit(v, 61) >= 0.34) continue;
-      for (const t of clump(grid, nbrs, v, 95, 0, 2 + Math.floor(unit(v, 62) * 3), 0.5)) out.trees.push({ v, ...t });
+      if (have.has(v) || gard.has(v) || !free(v) || plaza.has(v) || !treeClear(grid, occ, nbrs, v) || unit(v, 61) >= 0.6) continue;
+      for (const t of clump(grid, nbrs, v, 95, Math.floor(unit(v, 67) * 3) as 0 | 1 | 2, 3 + Math.floor(unit(v, 62) * 4), 0.5)) out.trees.push({ v, ...t });
     }
     // ...and wild undergrowth (ferns, logs, stumps, boulders, mushrooms) on free vertices that hold nothing else.
     const used = new Set(out.trees.map((t) => t.v));

@@ -1,5 +1,5 @@
 import { FALL_BAND, FLOOR_HEIGHT, QUAD, WATER_Y } from '../../../config';
-import { Kit, mid, P, SLOT, type Tris, type V3 } from '../../../modules/kit';
+import { Kit, mid, P, SLOT, rnd, type Tris, type V3 } from '../../../modules/kit';
 import { stoneWall } from './stone';
 import type { States } from '../../../modules/select';
 import { MOUTH_D, isRiver, isSea, mouthCorner } from '../../../modules/layout';
@@ -19,7 +19,16 @@ const SEGUIA = 0.38;
 const TAPER = 0.45, SWELL = 0.22, ROUND = 0.34;
 /** Bank: a stone wall down to a ledge just above the water, then a darker wet wall to the bed. Ledge height and width (metres, width in half-edge units of the cell). */
 export const LEDGE_Z = -0.04;
-const LEDGE_W = 0.05, WATER_N = 6;
+const LEDGE_W = 0.05, WATER_N = 6, BANK_W = 0.28;
+/** Wildwood bank dressing: a clump of reeds (thin green blades) and a stone or two at a bank point (q in cell units, in the water edge). */
+function reeds(T: Tris, pt: (u: number, t: number, z: number) => V3, q: [number, number], id: number): void {
+  const c = pt(q[0], q[1], WALL_BOT * 0.55);
+  for (let b = 0; b < 6; b++) {
+    const a = rnd(id, b) * 6.2832, r = 0.03 + 0.06 * rnd(id, b + 9), x = c[0] + Math.cos(a) * r, y = c[1] + Math.sin(a) * r, h = 0.22 + 0.18 * rnd(id, b + 3), lx = Math.cos(a + 1.57) * 0.012, ly = Math.sin(a + 1.57) * 0.012;
+    T.tri([x - lx, y - ly, c[2]], [x + lx, y + ly, c[2]], [x + Math.cos(a) * 0.03, y + Math.sin(a) * 0.03, c[2] + h], SLOT.LEAF, [Math.cos(a), Math.sin(a), 0.3], [0.8, 0.8, 1.15]);
+  }
+  if (rnd(id, 20) < 0.6) { const x = c[0] + 0.1, y = c[1] - 0.06; for (let j = 0; j < 4; j++) { const a0 = (j / 4) * 6.2832, a1 = ((j + 1) / 4) * 6.2832; T.tri([x + Math.cos(a0) * 0.05, y + Math.sin(a0) * 0.05, c[2] - 0.01], [x + Math.cos(a1) * 0.05, y + Math.sin(a1) * 0.05, c[2] - 0.01], [x, y, c[2] + 0.045], SLOT.STONE, [Math.cos(a0 + 0.8), Math.sin(a0 + 0.8), 0.6], [0.9, 0.9, 1.1]); } }
+}
 /** A fall edge: segments through the band (one quadrant holds half of it), how far down the stream the plunge pool's foam reaches (quadrant units), and the depth value of its foam. */
 const BAND_N = 12, PRE_N = 10, PLUNGE_L = 0.8, FOAM_D = 0.03, CHEEK_ROWS = 5;
 const UP: V3 = [0, 0, 1];
@@ -77,6 +86,15 @@ export function waterLayer(T: Tris, s: States, fall = 0, narrow = false, earth =
       const nrm = (i: number, p: readonly [number, number]) => bn(nAt(i), p[0], p[1]);
       for (let i = 0; i + 1 < path.length; i++) {
         const [u0, t0] = path[i]!, [u1, t1] = path[i + 1]!;
+        if (earth && !narrow && cheek < 0) { // Wildwood: a soft grassy bank sloping down into the water (rounded shading, no vertical wall, no ledge)
+          const rows: [number, number, number, number, number][] = [[0, 0, SLOT.LEAF, 0.3, 1], [BANK_W * 0.35, LEDGE_Z * 0.9, SLOT.LEAF, 0.75, 0.7], [BANK_W * 0.7, WALL_BOT * 0.55, SLOT.PLANK, 0.95, 0.4], [BANK_W, WALL_BOT, SLOT.PLANK, 1, 0.2]];
+          for (let r = 0; r + 1 < rows.length; r++) {
+            const [w0, z0, s0] = rows[r]!, [w1, z1, s1] = rows[r + 1]!, q0a = shift(path[i]!, w0), q0b = shift(path[i + 1]!, w0), q1a = shift(path[i]!, w1), q1b = shift(path[i + 1]!, w1);
+            T.face([pt(q0a[0], q0a[1], z0), pt(q0b[0], q0b[1], z0), pt(q1b[0], q1b[1], z1), pt(q1a[0], q1a[1], z1)], s1 === s0 ? s0 : s1, toward(i), [1.15 - 0.1 * r, 1.15 - 0.1 * r, 1.05 - 0.1 * r, 1.05 - 0.1 * r], [bn(nAt(i), rows[r]![3], rows[r]![4]), bn(nAt(i + 1), rows[r]![3], rows[r]![4]), bn(nAt(i + 1), rows[r + 1]![3], rows[r + 1]![4]), bn(nAt(i), rows[r + 1]![3], rows[r + 1]![4])]);
+          }
+          if (i % 3 === 1 && rnd(k * 29 + i, 3) < 0.7) reeds(T, pt, shift(path[i]!, BANK_W * 0.8), 5 * k + i);
+          continue;
+        }
         const [a0, b0] = shift(path[i]!, LEDGE_W), [a1, b1] = shift(path[i + 1]!, LEDGE_W);
         T.face([pt(u0, t0, 0), pt(u1, t1, 0), pt(u1, t1, LEDGE_Z), pt(u0, t0, LEDGE_Z)], slot(i), toward(i), [1.2 * EK, 1.2 * EK, 1.0 * EK, 1.0 * EK], [nrm(i, N_LIP), nrm(i + 1, N_LIP), nrm(i + 1, N_FOOT), nrm(i, N_FOOT)]); // upper wall, lit coping at the top
         T.face([pt(u0, t0, LEDGE_Z), pt(u1, t1, LEDGE_Z), pt(a1, b1, LEDGE_Z), pt(a0, b0, LEDGE_Z)], slot(i), UP, [1.28, 1.28, 1.28, 1.28], [nrm(i, N_LEDGE_IN), nrm(i + 1, N_LEDGE_IN), nrm(i + 1, N_LEDGE_OUT), nrm(i, N_LEDGE_OUT)]); // the ledge
