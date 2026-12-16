@@ -398,7 +398,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
 
   // Habitat (R12): a round viewport with a metal ring on some walls, and a deep rounded airlock surround round the door (white frame, orange hatch inside).
   if (HAB && kind === 'window' && r(12) < 0.62) {
-    const pr = HULL ? 0.05 : shop && ground ? 0.062 : 0.048, zc = FH * 0.56, nseg = lod ? 6 : 12, ring = (rad: number, o: number): V3[] => Array.from({ length: nseg }, (_, i) => Pt(ac + rad * Math.cos((i / nseg) * Math.PI * 2), o, zc + rad * Math.sin((i / nseg) * Math.PI * 2)));
+    const pr = HULL ? 0.05 : shop && ground ? 0.062 : 0.048, zc = FH * 0.56, nseg = HULL ? (lod ? 10 : 16) : lod ? 6 : 12, ring = (rad: number, o: number): V3[] => Array.from({ length: nseg }, (_, i) => Pt(ac + rad * Math.cos((i / nseg) * Math.PI * 2), o, zc + rad * Math.sin((i / nseg) * Math.PI * 2)));
     const inner = ring(pr, 0.008), outer = ring(pr * (HULL ? 1.62 : 1.42), HULL ? 0.02 : 0.014), c0 = Pt(ac, 0.006, zc);
     K.fan(inner, c0, SLOT.GLASS, N3, inner.map(() => 1), 1);
     for (let i = 0; i < nseg; i++) { const j = (i + 1) % nseg; K.quad(inner[i]!, inner[j]!, outer[j]!, outer[i]!, SLOT.RIB, N3, [1.1, 1.1, 1.0, 1.0]); }
@@ -454,7 +454,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
   } else if (!lod) {
     const hz = FH - HEAD_H / 2 - 0.02; // the head beam stays under the roof slab at the eave
     if (HULL) { // weld seam under the cap, a seam at mid height and a row of rivets along it
-      swp(ln(-ext, 0, FH - 0.03, LM, FH - 0.03, 6), 0.014, SLOT.DARK, 1.05);
+      swp(ln(-ext, 0, FH - 0.03, LM, FH - 0.03, 6), 0.009, SLOT.DARK, 1.05);
       if (!K.mid) { swp(ln(-ext, 0, FH * 0.5, LM, FH * 0.5, 6), 0.008, SLOT.DARK, 1);
         for (let i = 0; i * 0.07 < LM - 0.04; i++) { const pb = Pt(0.04 + i * 0.07, 0.006, FH * 0.5 + 0.02); K.prism(pb[0], pb[1], 0.005, pb[2] - 0.003, pb[2] + 0.003, SLOT.RIB, 0.002, 0.9); } }
     } else if (HAB) swp(ln(-ext, 0, FH - 0.03, LM, FH - 0.03, 6), 0.016, SLOT.RIB, 1.05); // habitat: a thin aluminium ring where the dome meets the wall

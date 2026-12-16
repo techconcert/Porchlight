@@ -98,7 +98,7 @@ function jellyGeo(): BufferGeometry {
 
 const BUB_V = `attribute float aPh; attribute float aSp; uniform float uT; uniform float uH; varying float vA;
 void main() { float f = fract(uT * aSp + aPh); vec3 p = position; p.y += f * uH; p.x += sin(uT * 1.7 + aPh * 40.0) * 0.05 * f; p.z += cos(uT * 1.3 + aPh * 33.0) * 0.05 * f; vA = sin(f * 3.14159);
-  vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_PointSize = (6.0 + 8.0 * aPh) * (60.0 / max(8.0, -mv.z)); gl_Position = projectionMatrix * mv; }`;
+  vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_PointSize = min(18.0, (2.5 + 3.5 * aPh) * (40.0 / max(6.0, -mv.z))); gl_Position = projectionMatrix * mv; }`;
 const BUB_F = `varying float vA; void main() { vec2 q = gl_PointCoord - 0.5; float d = length(q); if (d > 0.5) discard; float rim = smoothstep(0.3, 0.48, d); gl_FragColor = vec4(mix(vec3(0.7, 0.95, 1.0), vec3(1.0), rim), (0.25 + 0.5 * rim) * vA); }`;
 const SPARK_V = `attribute float aPh; uniform float uT; uniform float uN; varying float vA;
 void main() { vec3 p = position; p.y += mod(uT * (0.05 + 0.08 * aPh) + aPh * 7.0, 2.0) - 1.0; p.x += sin(uT * 0.3 + aPh * 50.0) * 0.4; p.z += cos(uT * 0.25 + aPh * 37.0) * 0.4;
@@ -139,7 +139,7 @@ export function createSeaFloor(scene: Scene, grid: Grid, discRadius: number, bed
   function rebuildBubbles() {
     if (bub) { group.remove(bub); bub.geometry.dispose(); bub = null; }
     if (!vents.size) return;
-    const per = 18, pos = new Float32Array(vents.size * per * 3), ph = new Float32Array(vents.size * per), sp = new Float32Array(vents.size * per);
+    const per = 12, pos = new Float32Array(vents.size * per * 3), ph = new Float32Array(vents.size * per), sp = new Float32Array(vents.size * per);
     let n = 0;
     for (const q of vents) {
       let cx = 0, cy = 0; for (let k = 0; k < 4; k++) { const v = cur.quads[q * 4 + k]!; cx += cur.positions[v * 2]! / 4; cy += cur.positions[v * 2 + 1]! / 4; }
@@ -162,15 +162,15 @@ export function createSeaFloor(scene: Scene, grid: Grid, discRadius: number, bed
       for (let i = 0; i < FISH; i++) { // schools: seven schools of eight, each circling its own loop
         const s = i >> 3, ph = s * 1.9, [x, z, dx, dz] = ellipse(t * 0.08, ext * (0.9 + 0.35 * (s % 4)), ext * (0.8 + 0.3 * ((s + 1) % 4)), ph, s % 2 ? -1 : 1);
         const w = (i & 7) / 8 * 6.28, ox = Math.cos(w + t * 0.4) * 0.5 + Math.sin(w * 3) * 0.25, oz = Math.sin(w * 1.3 + t * 0.3) * 0.5;
-        o.position.set(x + ox, 1.0 + (s % 3) * 0.9 + 0.2 * Math.sin(t * 0.5 + w), z + oz); o.rotation.set(0, Math.atan2(-dz, dx) + 0.2 * Math.sin(t * 3 + w), 0); o.scale.setScalar(1); o.updateMatrix(); fish.setMatrixAt(i, o.matrix);
+        o.position.set(x + ox, 1.0 + (s % 3) * 0.9 + 0.2 * Math.sin(t * 0.5 + w), z + oz); o.rotation.set(0, Math.atan2(-dz, dx) + 0.2 * Math.sin(t * 3 + w), 0); o.scale.setScalar(1.8); o.updateMatrix(); fish.setMatrixAt(i, o.matrix);
       }
       fish.instanceMatrix.needsUpdate = true;
-      for (let i = 0; i < 3; i++) { const [x, z, dx, dz] = ellipse(t * 0.05, ext * (1.2 + 0.3 * i), ext * (1.0 + 0.25 * i), i * 2.3, i % 2 ? -1 : 1); o.position.set(x, 0.5 + 0.1 * Math.sin(t * 0.8 + i), z); o.rotation.set(0, Math.atan2(-dz, dx), 0.12 * Math.sin(t * 0.9 + i)); o.scale.setScalar(1.2); o.updateMatrix(); rays.setMatrixAt(i, o.matrix); }
+      for (let i = 0; i < 3; i++) { const [x, z, dx, dz] = ellipse(t * 0.05, ext * (1.2 + 0.3 * i), ext * (1.0 + 0.25 * i), i * 2.3, i % 2 ? -1 : 1); o.position.set(x, 0.5 + 0.1 * Math.sin(t * 0.8 + i), z); o.rotation.set(0, Math.atan2(-dz, dx), 0.12 * Math.sin(t * 0.9 + i)); o.scale.setScalar(2); o.updateMatrix(); rays.setMatrixAt(i, o.matrix); }
       rays.instanceMatrix.needsUpdate = true;
-      { const [x, z, dx, dz] = ellipse(t * 0.035, ext * 1.5, ext * 1.3, 0.7, -1); o.position.set(x, 1.6 + 0.4 * Math.sin(t * 0.3), z); o.rotation.set(0, Math.atan2(-dz, dx), 0.08 * Math.sin(t * 1.1)); o.scale.setScalar(1.5); o.updateMatrix(); turtle.setMatrixAt(0, o.matrix); turtle.instanceMatrix.needsUpdate = true; }
-      for (let i = 0; i < JELLY; i++) { const a = hash2(i, 5) * 6.28, r = ext * (0.4 + 1.5 * hash2(i, 6)); o.position.set(Math.cos(a) * r + Math.sin(t * 0.15 + i) * 0.6, 2.2 + 1.6 * hash2(i, 7) + 0.4 * Math.sin(t * 0.4 + i * 2), Math.sin(a) * r + Math.cos(t * 0.13 + i) * 0.6); o.rotation.set(0, 0, 0); o.scale.set(1 + 0.12 * Math.sin(t * 1.6 + i), 1 - 0.12 * Math.sin(t * 1.6 + i), 1 + 0.12 * Math.sin(t * 1.6 + i)); o.scale.multiplyScalar(1.1); o.updateMatrix(); jelly.setMatrixAt(i, o.matrix); }
+      { const [x, z, dx, dz] = ellipse(t * 0.035, ext * 1.5, ext * 1.3, 0.7, -1); o.position.set(x, 1.6 + 0.4 * Math.sin(t * 0.3), z); o.rotation.set(0, Math.atan2(-dz, dx), 0.08 * Math.sin(t * 1.1)); o.scale.setScalar(2.4); o.updateMatrix(); turtle.setMatrixAt(0, o.matrix); turtle.instanceMatrix.needsUpdate = true; }
+      for (let i = 0; i < JELLY; i++) { const a = hash2(i, 5) * 6.28, r = ext * (0.4 + 1.5 * hash2(i, 6)); o.position.set(Math.cos(a) * r + Math.sin(t * 0.15 + i) * 0.6, 2.2 + 1.6 * hash2(i, 7) + 0.4 * Math.sin(t * 0.4 + i * 2), Math.sin(a) * r + Math.cos(t * 0.13 + i) * 0.6); o.rotation.set(0, 0, 0); o.scale.set(1 + 0.12 * Math.sin(t * 1.6 + i), 1 - 0.12 * Math.sin(t * 1.6 + i), 1 + 0.12 * Math.sin(t * 1.6 + i)); o.scale.multiplyScalar(2.2); o.updateMatrix(); jelly.setMatrixAt(i, o.matrix); }
       jelly.instanceMatrix.needsUpdate = true;
-      jellyMat.opacity = 0.3 + 0.55 * uw.uNight.value;
+      jellyMat.opacity = 0.4 + 0.5 * uw.uNight.value;
     },
     dispose() { scene.remove(floor); scene.remove(group); floor.geometry.dispose(); decor.geometry.dispose(); mat.dispose(); decorMat.dispose(); fish.geometry.dispose(); rays.geometry.dispose(); turtle.geometry.dispose(); jelly.geometry.dispose(); pg.dispose(); if (bub) bub.geometry.dispose(); },
   };

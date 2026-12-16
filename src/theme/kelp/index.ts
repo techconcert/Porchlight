@@ -28,6 +28,7 @@ export const kelpTheme: Theme = {
   ...bayTheme,
   id: 'kelp',
   palette, sky, surround, openSea, sound, tools, text, keeps, ambience, mobility, residents, events,
+  sites: undefined, // (no work sites yet: the Bay's smokehouse, allotments and laundry must not appear on a reef)
   trades: tradeKit,
   kit: { ...bayTheme.kit, building, ground },
   // rounded hull caps (no gables, spires or chimneys), sand streets with no paint

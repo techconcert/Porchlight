@@ -17,7 +17,7 @@ export const wallFamilies: readonly WallFamily[] = [
   { name: 'Teal hull', tones: [0x2e7d7a, 0x378a86, 0x276f6c], weight: 30 },
   { name: 'Steel', tones: [0x7e8d95, 0x748189, 0x8a979e], weight: 16, cool: true },
   { name: 'Sea green', tones: [0x6aa89a, 0x5f9d8f, 0x76b3a5], weight: 12 },
-  { name: 'Survey yellow', tones: [0xd8c070, 0xcdb566, 0xe0c97c], weight: 8 },
+  { name: 'Sea lilac', tones: [0xb8a8d8, 0xaea0d0, 0xc4b6e0], weight: 8 },
 ];
 export const roofColours: readonly RoofColour[] = [
   { name: 'Pale cap', rgb: 0xdcecef, weight: 40 }, { name: 'Teal cap', rgb: 0x2e7d7a, weight: 40 }, { name: 'Steel cap', rgb: 0x7e8d95, weight: 20 },
@@ -32,7 +32,8 @@ const colours = {
   sky: 0x3a8fa0, water: 0x2a7a8a, hover: KH.glow, roofs: [0xdcecef, 0x2e7d7a, 0x7e8d95],
   timber: KH.steel, beam: 0x3e4a52, plank: 0x8a9a94, stone: 0x7a8a86, mortar: 0x3e4a52, stones,
   iron: 0x2e3a42, rib: KH.brass, trim: KH.hull, glass: 0x15485a, door: 0x1f5f66, garage: 0x2e7d7a, shutter: 0x3e4a52, chimney: KH.steel,
-  leaf: KH.kelp, awning: KH.coral, bay: KH.sand, lamp: KH.lamp, pool: KH.lamp,
+  leaf: KH.kelp, awning: KH.coral, bay: KH.sand, lamp: 0xbff5ea, // (habitat windows glow cool: warm light only from the lamp pods themselves)
+  pool: 0x7fe0d0,
   coats, pants, cars, tail: 0xff5a3a, road: 0xc8bc9c, sidewalk: 0xd6caa8, curb: 0xb8ac8c, line: 0xe8dcc0, sun: 0xd8fff0, skyLight: 0x9fe0e0, groundLight: 0x6aa8a0, ui: 0x0b3c5d, uiBg: 0xe4f2f2,
 };
 
@@ -59,9 +60,9 @@ const wet = 0xb8ac8c, SAND = KH.sand;
 const baked: Baked = {
   ...bp.baked,
   slots: { ...bp.baked.slots,
-    [SLOT.TIMBER]: rgb(colours.timber), [SLOT.RAIL]: rgb(0x4a5860), [SLOT.DARK]: rgb(0x33424a), [SLOT.STEP]: rgb(0xc8bc9c), [SLOT.STONE]: rgb(0x7a8a86), [SLOT.SHUTTER]: rgb(colours.shutter),
+    [SLOT.TIMBER]: rgb(colours.timber), [SLOT.RAIL]: rgb(0x6a7c84), [SLOT.DARK]: rgb(0x33424a), [SLOT.STEP]: rgb(0xc8bc9c), [SLOT.STONE]: rgb(0x7a8a86), [SLOT.SHUTTER]: rgb(colours.shutter),
     [SLOT.CHIMNEY]: rgb(colours.chimney), [SLOT.DOOR]: rgb(colours.door), [SLOT.GARAGE]: rgb(colours.garage), [SLOT.AWNING]: rgb(KH.coral), [SLOT.RIB]: rgb(KH.brass), [SLOT.TRIM]: rgb(colours.trim), [SLOT.GLASS]: rgb(colours.glass), [SLOT.SHOPGLASS]: rgb(colours.glass),
-    [SLOT.ROAD]: rgb(colours.road), [SLOT.SIDEWALK]: rgb(colours.sidewalk), [SLOT.CURB]: rgb(colours.curb), [SLOT.LINE]: rgb(colours.line), [SLOT.LEAF]: rgb(colours.leaf), [SLOT.PLANK]: rgb(0xa86a98), [SLOT.SAND]: rgb(SAND), [SLOT.LAMP]: rgb(KH.lamp),
+    [SLOT.ROAD]: rgb(colours.road), [SLOT.SIDEWALK]: rgb(colours.sidewalk), [SLOT.CURB]: rgb(colours.curb), [SLOT.LINE]: rgb(colours.line), [SLOT.LEAF]: rgb(colours.leaf), [SLOT.PLANK]: rgb(0xa86a98), [SLOT.SAND]: rgb(SAND), [SLOT.LAMP]: rgb(0xbff5ea),
     [SLOT.BANKMIX]: rgb(0xb8ac8c), [SLOT.BANKWET]: rgb(0xb8ac8c).map((x) => x * 0.7) as RGB,
     [SLOT.STONE1]: rgb(stones[0]!), [SLOT.STONE2]: rgb(stones[1]!), [SLOT.STONE3]: rgb(stones[2]!), [SLOT.STONE4]: rgb(stones[3]!), [SLOT.STONE5]: rgb(stones[4]!), [SLOT.MORTAR]: rgb(colours.mortar),
   },
