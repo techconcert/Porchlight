@@ -103,7 +103,7 @@ export function createDomeView(scene: Scene) {
       const vx = P[v * 2]!, vz = -P[v * 2 + 1]!, base = bsum / quads.length + 0.012, tall = f >= 3, r = hash(v, 1), kind = r < 0.5 ? 0 : r < 0.78 ? 1 : 2, id = v * 7 + 3;
       let topY = base;
       if (kind === 0) { // a dome over the whole footprint: a round profile (sin / cos spacing) so the rim meets the collar upright
-        const H = 0.8 * dmin, N = 8, ang = (i: number) => (i / N) * (Math.PI / 2);
+        const H = 0.8 * dmin, N = 6, ang = (i: number) => (i / N) * (Math.PI / 2);
         topY = base + H;
         quads.forEach(({ Q, base: b0 }, qi) => {
           const y0 = b0 + 0.012, yf = y0 + 0.07; // (the floor and furniture stand a hand above the deck: the steel deck and its collar are drawn by the kit and hid a floor at 2 cm)
