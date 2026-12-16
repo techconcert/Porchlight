@@ -61,6 +61,15 @@ npm run build        # typecheck, then production build to dist/
 ```
 `npm run typecheck` runs the type check alone.
 
+## Testing
+- `npm test` (`npx vitest run`) runs the unit tests (about 90 files, the slow Bay suites build whole towns, so a full run takes several minutes). `npm run typecheck` runs `tsc --noEmit`.
+- Browser scripts in `e2e/` drive the running game through playwright-core. Set `CHROME_PATH` to a Chromium (software GL, so each takes minutes) and see the header of each script for its arguments and output folder (under `/mnt/project-files/`). Shared helpers are in `e2e/fixtures.mjs`.
+  - `r5-audit.mjs <tag> [--dry] [--port=N]`: the visual audit matrix (Bay parity baseline) into `docs/qa/r5-audit/<tag>/`; `contact-sheet.py <tag>` makes contact sheets. Method and findings: [docs/qa/r5-audit.md](docs/qa/r5-audit.md). The `docs/qa/r5-audit/` folder is gitignored.
+  - `r7-perf-review.mjs <frames|cpu|gen|parts|leak|load|shots>`: the performance and memory method; results in [docs/qa/r12-perf.md](docs/qa/r12-perf.md) and [docs/qa/r13-perf.md](docs/qa/r13-perf.md), method in [docs/qa/r7-perf.md](docs/qa/r7-perf.md).
+  - World checks: `r10-hearthmoor.mjs`, `r10-frostfjord.mjs`, `r10-sea.mjs`, `r10-review.mjs`, `r11-oasis.mjs`, `r11-sites.mjs`, `r12-cloud.mjs`, `r12-mars.mjs`, `r12-sweep.mjs`, `r13-kelp.mjs`, `r13-lantern.mjs`, `r13-reddust.mjs`, `r13-tubes.mjs`, `r13-wild.mjs`, and `r9-proof.mjs` (the developer-only proof world).
+- `scripts/` holds the picker card art generators (`bay-card.mjs`, `world-card.mjs`, `world-art.mjs`).
+- Latest design review: [docs/qa/r13-design-review.md](docs/qa/r13-design-review.md).
+
 ## Controls
 | Input | Action |
 |---|---|
@@ -96,8 +105,8 @@ src/
   theme/      the world registry and one folder per world (bay/, hearthmoor/, frostfjord/, lantern/, oasis/, cloud/, reddust/, kelp/, wildwood/): palette, building kit, props, vehicles, residents, sound, tools and text
   audio/      ambient soundscape and chimes (WebAudio, synthesized) and the background music player (track in public/audio/)
   grid/ modules/ render/ town/ input/ ui/ sim/   (ui/ holds the splash and world picker)
-e2e/          browser screenshot scripts and the visual audit harness
-docs/         design guidelines, backlog, specs, QA evidence and screenshots
+e2e/          browser check scripts and the visual audit harness (see Testing)
+docs/         design guidelines, backlog, specs, QA evidence and style references
 ```
 
 ## Art and design
