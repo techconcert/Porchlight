@@ -6,21 +6,22 @@ import { col, type RGB } from '../geo';
 import type { Baked, Palette, RoofColour, SkyKey, WallFamily } from '../types';
 import { bayTheme } from '../bay';
 
-export const KH = { hull: 0xe8f4f6, teal: 0x2e7d7a, steel: 0x5f6b73, brass: 0x7fbfb2, coral: 0xf0709a, kelp: 0x2f8a68, sand: 0xcfe2da, deep: 0x0b3c5d, glow: 0x9ff2e0, lamp: 0xffd9a0 } as const;
+export const KH = { hull: 0xf0e6c8, teal: 0x2a8a8a, steel: 0x4a5862, brass: 0xc99a52, coral: 0xe0705a, kelp: 0x2f8a68, sand: 0xe8d6a8, deep: 0x0b3c5d, glow: 0x9ff2e0, lamp: 0xffc468 } as const;
 
 const bp = bayTheme.palette;
 const rgb = (hex: number) => new Color(hex).toArray() as RGB;
 
 /** Hulls: mostly pale, many teal, some steel grey, the odd faded sea-green or sand-yellow one. */
 export const wallFamilies: readonly WallFamily[] = [
-  { name: 'Pale hull', tones: [0xe8f4f6, 0xdcecef, 0xf0f8f9], weight: 34, pale: true },
-  { name: 'Teal hull', tones: [0x2e7d7a, 0x378a86, 0x276f6c], weight: 30 },
-  { name: 'Steel', tones: [0x7e8d95, 0x748189, 0x8a979e], weight: 16, cool: true },
-  { name: 'Sea green', tones: [0x6aa89a, 0x5f9d8f, 0x76b3a5], weight: 12 },
-  { name: 'Sea lilac', tones: [0xb8a8d8, 0xaea0d0, 0xc4b6e0], weight: 8 },
+  { name: 'Ochre', tones: [0xf2a826, 0xe89c1e, 0xf8b83c], weight: 24 },
+  { name: 'Coral red', tones: [0xe8503c, 0xdc4634, 0xf06048], weight: 22 },
+  { name: 'Teal', tones: [0x1f9a9a, 0x2aa59e, 0x188c90], weight: 22 },
+  { name: 'Cream', tones: [0xfaf0d6, 0xf4e8c8, 0xfff6e0], weight: 16, pale: true },
+  { name: 'Deep blue', tones: [0x2f6fc0, 0x387acc, 0x2862b0], weight: 8 },
+  { name: 'Sea lilac', tones: [0xa890c8, 0x9c84c0, 0xb49cd0], weight: 4 },
 ];
 export const roofColours: readonly RoofColour[] = [
-  { name: 'Pale cap', rgb: 0xdcecef, weight: 40 }, { name: 'Teal cap', rgb: 0x2e7d7a, weight: 40 }, { name: 'Steel cap', rgb: 0x7e8d95, weight: 20 },
+  { name: 'Dark steel cap', rgb: 0x34424c, weight: 40 }, { name: 'Deep teal cap', rgb: 0x1c5c62, weight: 30 }, { name: 'Rust cap', rgb: 0xa84c36, weight: 30 },
 ];
 const stones = [0x7a8a86, 0x6a7a78, 0x8a9a94, 0x5e6e6c, 0x7e8a80];
 const coats = [0xff8f80, 0xf0c060, 0x2e7d7a, 0xe8f4f6, 0x4a80c0, 0xb85a8a, 0x5f6b73];
@@ -29,41 +30,42 @@ const cars = [0xe8f4f6, 0xd8a050, 0x2e7d7a, 0xe8837a];
 
 const colours = {
   ...bp,
-  sky: 0x3a8fa0, water: 0x2a7a8a, hover: KH.glow, roofs: [0xdcecef, 0x2e7d7a, 0x7e8d95],
-  timber: KH.steel, beam: 0x3e4a52, plank: 0x8a9a94, stone: 0x7a8a86, mortar: 0x3e4a52, stones,
-  iron: 0x2e3a42, rib: KH.brass, trim: KH.hull, glass: 0x15485a, door: 0x1f5f66, garage: 0x2e7d7a, shutter: 0x3e4a52, chimney: KH.steel,
-  leaf: KH.kelp, awning: KH.coral, bay: KH.sand, lamp: 0xbff5ea, // (habitat windows glow cool: warm light only from the lamp pods themselves)
+  sky: 0x3a8fa0, water: 0x2a7a8a, hover: KH.glow, roofs: [0x34424c, 0x1c5c62, 0x8a4a38],
+  timber: KH.steel, beam: 0x2e3a42, plank: 0x8a9a94, stone: 0x6a7a78, mortar: 0x2e3a42, stones,
+  iron: 0x2e3a42, rib: KH.brass, trim: 0x34424c, glass: 0xf0a640, door: 0x1f5f66, garage: 0x2e7d7a, shutter: 0x3e4a52, chimney: KH.steel,
+  leaf: KH.kelp, awning: KH.coral, bay: KH.sand, lamp: 0xffc468, // (portholes glow warm amber: day softly, night strongly)
   pool: 0x7fe0d0,
-  coats, pants, cars, tail: 0xff5a3a, road: 0xb4ccc4, sidewalk: 0xc4d8d0, curb: 0xa0b8b4, line: 0xdcece8, sun: 0xd8fff0, skyLight: 0x9fe0e0, groundLight: 0x6aa8a0, ui: 0x0b3c5d, uiBg: 0xe4f2f2,
+  coats, pants, cars, tail: 0xff5a3a, road: 0x5e7e8c, sidewalk: 0x7898a4, curb: 0x3e5662, line: 0xb8d0d4, sun: 0xfff0cc, skyLight: 0x9fd8e8, groundLight: 0x3a6a80, ui: 0x0b3c5d, uiBg: 0xe4f2f2,
 };
 
-const NIGHT = { horizon: 0x061a2a, top: 0x030e18, sun: 0x6aa0c8, sunI: 0.8, hemiSky: 0x2a5878, hemiGround: 0x142a3a, hemiI: 1.15, water: 0x082030, exp: 1.2 };
-const NOON = { horizon: 0x2f93a0, top: 0x1f7a96, sun: 0xd8fff0, sunI: 2.1, hemiSky: 0x8ee0e0, hemiGround: 0x4a9a98, hemiI: 1.45, water: 0x2a8aa0, exp: 1.08 };
+const NIGHT = { horizon: 0x051624, top: 0x030c16, sun: 0x6aa0c8, sunI: 0.7, hemiSky: 0x2a5070, hemiGround: 0x12263a, hemiI: 1.05, water: 0x061c2c, exp: 1.2 };
+// (day: a warm-white sun through the surface, a deep blue-teal fill, so painted hulls keep their colour and the far water falls to a dark blue-teal)
+const NOON = { horizon: 0x145a78, top: 0x0f4a6c, sun: 0xfff0cc, sunI: 2.5, hemiSky: 0xa4d4e4, hemiGround: 0x2a5a78, hemiI: 1.15, water: 0x1a7a98, exp: 1.08 };
 const skyKeys: SkyKey[] = [
   { h: 0, ...NIGHT },
   { h: 4.8, ...NIGHT },
-  { h: 6.2, horizon: 0x1c6478, top: 0x124a68, sun: 0xa8e8e8, sunI: 1.3, hemiSky: 0x5aa8b8, hemiGround: 0x2e6a78, hemiI: 1.2, water: 0x1c6478, exp: 1.12 },
-  { h: 8, horizon: 0x2a8898, top: 0x1c7090, sun: 0xc8f8ec, sunI: 1.8, hemiSky: 0x78c8d4, hemiGround: 0x3e8a8c, hemiI: 1.35, water: 0x24809a, exp: 1.08 },
+  { h: 6.2, horizon: 0x104a68, top: 0x0c3c5c, sun: 0xffd8a8, sunI: 1.4, hemiSky: 0x6a9cb4, hemiGround: 0x244a64, hemiI: 1.05, water: 0x145a78, exp: 1.12 },
+  { h: 8, horizon: 0x125478, top: 0x0e4468, sun: 0xffe8c0, sunI: 2.0, hemiSky: 0x90c4d8, hemiGround: 0x285672, hemiI: 1.1, water: 0x186c8c, exp: 1.08 },
   { h: 10.5, ...NOON },
   { h: 14, ...NOON },
-  { h: 16.8, horizon: 0x2a8898, top: 0x1c7090, sun: 0xc8f0e0, sunI: 1.8, hemiSky: 0x78c8d4, hemiGround: 0x3e8a8c, hemiI: 1.35, water: 0x24809a, exp: 1.08 },
-  { h: 18.4, horizon: 0x1c5a78, top: 0x103e60, sun: 0x98d0e8, sunI: 1.3, hemiSky: 0x5090b0, hemiGround: 0x285870, hemiI: 1.2, water: 0x1c5a78, exp: 1.14 },
-  { h: 19.6, horizon: 0x0c3050, top: 0x072038, sun: 0x78a8d0, sunI: 1.0, hemiSky: 0x386888, hemiGround: 0x1c3c52, hemiI: 1.1, water: 0x0e3048, exp: 1.18 },
+  { h: 16.8, horizon: 0x125478, top: 0x0e4468, sun: 0xffe0b0, sunI: 2.0, hemiSky: 0x90c4d8, hemiGround: 0x285672, hemiI: 1.1, water: 0x186c8c, exp: 1.08 },
+  { h: 18.4, horizon: 0x0e3e5e, top: 0x0a3050, sun: 0xe8b890, sunI: 1.3, hemiSky: 0x5088a8, hemiGround: 0x204860, hemiI: 1.0, water: 0x104a68, exp: 1.14 },
+  { h: 19.6, horizon: 0x082a46, top: 0x061c30, sun: 0x78a8d0, sunI: 0.95, hemiSky: 0x386888, hemiGround: 0x1a3248, hemiI: 1.0, water: 0x0a2c44, exp: 1.18 },
   { h: 20.8, ...NIGHT },
   { h: 24, ...NIGHT },
 ];
 
-const ground = { grass: 0xbcd8d0, warm: 0xc6e0d6, cool: 0xa8c8c4, gridLine: 0x88a8a4 };
+const ground = { grass: 0xe6d2a4, warm: 0xecd9ac, cool: 0xd8c496, gridLine: 0xb8a47a };
 /** No waterline: the whole world is under water (the sea-floor surround); these only feed the baked bank mixes. */
 const sea = { shallow: 0x2a8aa0, mid: 0x1c6478, deep: 0x0b3c5d, day: 0x1c6478 };
-const wet = 0xa0b8b4, SAND = KH.sand;
+const wet = 0xb8a47a, SAND = KH.sand;
 const baked: Baked = {
   ...bp.baked,
   slots: { ...bp.baked.slots,
-    [SLOT.TIMBER]: rgb(colours.timber), [SLOT.RAIL]: rgb(0x6a7c84), [SLOT.DARK]: rgb(0x33424a), [SLOT.STEP]: rgb(0xb4ccc4), [SLOT.STONE]: rgb(0x7a8a86), [SLOT.SHUTTER]: rgb(colours.shutter),
+    [SLOT.TIMBER]: rgb(colours.timber), [SLOT.RAIL]: rgb(0x34424c), [SLOT.DARK]: rgb(0x242e36), [SLOT.STEP]: rgb(0x7898a4), [SLOT.STONE]: rgb(0x7a8a86), [SLOT.SHUTTER]: rgb(colours.shutter),
     [SLOT.CHIMNEY]: rgb(colours.chimney), [SLOT.DOOR]: rgb(colours.door), [SLOT.GARAGE]: rgb(colours.garage), [SLOT.AWNING]: rgb(KH.coral), [SLOT.RIB]: rgb(KH.brass), [SLOT.TRIM]: rgb(colours.trim), [SLOT.GLASS]: rgb(colours.glass), [SLOT.SHOPGLASS]: rgb(colours.glass),
-    [SLOT.ROAD]: rgb(colours.road), [SLOT.SIDEWALK]: rgb(colours.sidewalk), [SLOT.CURB]: rgb(colours.curb), [SLOT.LINE]: rgb(colours.line), [SLOT.LEAF]: rgb(colours.leaf), [SLOT.PLANK]: rgb(0xb070d0), [SLOT.SAND]: rgb(SAND), [SLOT.LAMP]: rgb(0xbff5ea),
-    [SLOT.BANKMIX]: rgb(0xa0b8b4), [SLOT.BANKWET]: rgb(0xa0b8b4).map((x) => x * 0.7) as RGB,
+    [SLOT.ROAD]: rgb(colours.road), [SLOT.SIDEWALK]: rgb(colours.sidewalk), [SLOT.CURB]: rgb(colours.curb), [SLOT.LINE]: rgb(colours.line), [SLOT.LEAF]: rgb(colours.leaf), [SLOT.PLANK]: rgb(0xb070d0), [SLOT.SAND]: rgb(SAND), [SLOT.LAMP]: rgb(0xffc468),
+    [SLOT.BANKMIX]: rgb(0xc8b48a), [SLOT.BANKWET]: rgb(0xc8b48a).map((x) => x * 0.7) as RGB,
     [SLOT.STONE1]: rgb(stones[0]!), [SLOT.STONE2]: rgb(stones[1]!), [SLOT.STONE3]: rgb(stones[2]!), [SLOT.STONE4]: rgb(stones[3]!), [SLOT.STONE5]: rgb(stones[4]!), [SLOT.MORTAR]: rgb(colours.mortar),
   },
   mixTo: { [SLOT.MEADOW]: rgb(SAND), [SLOT.BANKMIX]: rgb(SAND), [SLOT.BANKWET]: rgb(wet) },
@@ -75,7 +77,7 @@ const baked: Baked = {
 export const palette: Palette = {
   ...bp,
   ...colours,
-  paleChance: { tower: 0.4, tall: 0.3, other: 0.3 }, twoToneChance: 0, roofWallLuma: -1, wallFamilies, roofColours, colourExclusions: [], skyKeys, ground, sea, sand: SAND, wet, bed: 0xa0b8b4, baked, contactInk: 0x0e2a34,
+  paleChance: { tower: 0.15, tall: 0.1, other: 0.1 }, twoToneChance: 0, roofWallLuma: -1, wallFamilies, roofColours, colourExclusions: [], skyKeys, ground, sea, sand: SAND, wet, bed: 0xc8b48a, baked, contactInk: 0x0e2a34,
 };
 export const coatsRGB: RGB[] = coats.map(col);
 void pants; void cars;

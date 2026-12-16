@@ -13,7 +13,7 @@ export function habRoof(K: Kit, S: RoofSurf, _c: States, k: number, seed: number
   const o = S.xy(0, 0), es = S.xy(1, 0);
   const f = (s: number, t: number) => (1 - s * s) * (1 - t * t); // a smooth cap over the cell quadrant with no clamp or kink (so the normals are clean): it meets its neighbours' domes at the eave line, so a block is a cluster of domes
   const z = (s: number, t: number) => 0.012 + H * f(s, t);
-  const N = lod ? 3 : K.mid ? 4 : 8;
+  const N = lod ? (hull ? 2 : 3) : K.mid ? (hull ? 3 : 4) : hull ? 6 : 8; // (the Kelp hull cap: fewer rings, its normals are analytic and smooth)
   const pt = (s: number, t: number): V3 => { const [x, y] = S.xy(s, t); return [x, y, z(s, t)]; };
   // Smooth normals from the analytic surface (the same function at every shared point, so neighbouring quads and cells agree), and fine print rings (alternating slight shade bands by height).
   const nrm = (s: number, t: number): [number, number, number] => {

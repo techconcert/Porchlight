@@ -40,7 +40,7 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   const scene = new Scene();
   scene.background = new Color(theme().palette.sky);
   const under = sky === 'waterSurface'; // (Kelp Hollow: the whole world is under water: strong blue-green distance fog)
-  const fogK = under ? [0.7, 3.2] as const : [2.2, 5.5] as const;
+  const fogK = under ? [0.4, 2.3] as const : [2.2, 5.5] as const;
   scene.fog = new Fog(theme().palette.sky, extent * fogK[0], extent * fogK[1]);
 
   const hemi = new HemisphereLight(theme().palette.skyLight, theme().palette.groundLight, 1.3);

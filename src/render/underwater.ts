@@ -25,7 +25,7 @@ export function withCaustics<M extends Material>(m: M): M {
     const up = 'clamp(dot(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)), 0.0, 1.0)';
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vCaW;\nuniform float uCaT, uCaK;\n${CAUSTIC}`)
-      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ndiffuseColor.rgb *= 1.0 + uCaK * ${up} * (0.55 * caustic(vCaW.xz * 0.9, uCaT) + 0.3 * caustic(vCaW.xz * 1.7 + 4.0, uCaT * 1.3)) * (1.0 - smoothstep(0.2, 3.0, vCaW.y));`);
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ndiffuseColor.rgb *= 1.0 + uCaK * ${up} * (0.55 * caustic(vCaW.xz * 0.9, uCaT) + 0.3 * caustic(vCaW.xz * 1.7 + 4.0, uCaT * 1.3)) * (1.0 - smoothstep(0.2, 3.0, vCaW.y));\ndiffuseColor.rgb *= 1.0 + uCaK * ${up} * 0.22 * (0.15 + pow(0.5 + 0.5 * sin(dot(vCaW.xz, vec2(0.24, 0.15)) + uCaT * 0.12 + 1.6 * sin(vCaW.x * 0.06 + vCaW.z * 0.04)), 3.0)); // soft light shafts: broad slow bands from above`);
   };
   return m;
 }

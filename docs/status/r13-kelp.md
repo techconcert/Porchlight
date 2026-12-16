@@ -21,3 +21,11 @@ Round 2 (branch r13-oasis-2):
 - e2e/r13-kelp.mjs: p2 shots (tubes, hull legs/ladder/mast, moon pool, one per site kind, a worker, day and night); `ONLY=regex` runs just matching shots.
 
 Remaining gaps: subs still cross level-2 tubes that stand over a road (the road graph is not tube-aware); framing of tube shots depends on the scene (some p2 tube shots are blocked by hulls); moon pool sub is a simple dome; sites near water rules unused (no water); the Map maker sign still reuses a cross icon; no glow colours per trade; fish and jellyfish are simple blobs; caustics not on shop signs or props.
+
+Round 3 (branch r13-oasis-3, Opus review: washed out and flat):
+- Depth: day light is a warm-white sun with a deep blue-teal fill; fog starts at 0.4 extents (to 2.3); sea floor is warm pale sand ripples in the town, falling to a deep blue-teal vignette, trench and abyss beyond; broad slow light shafts added to the caustics shader.
+- Colour: hulls in ochre, coral red, teal, cream, deep blue and a little lilac (per-cell tones); dark steel, deep teal and rust caps; steel trim; portholes glow warm amber (soft by day, strong at night); warm sand ground; blue-grey walkways and roads distinct from the sand.
+- Tubes: `TubeRules.plate` and `bold` (Kelp only): brighter acrylic rim, thicker and denser cream steel ribs, amber floor plates; they read from the overview.
+- Triangles: hull cap rings, porthole segments and bolts, rivets, ladder rungs, berm rails (far tier), pad reef growth, sponge segments, sea-floor props (260 to 140) trimmed. Perf (WORLD=kelp QUICK=1, summer clear 12/22): far 966k/975k tris, 139/130 calls; mid 916k/923k, 132/124 calls; street 607k/644k (was 1.12 to 1.15M far/mid).
+- Parity: r5-audit --dry vs r13m2, 30/30 identical. tsc clean; vitest theme/render/town/grid pass (src/town/generate.test.ts timed out once under load, passes alone).
+- Shots: /mnt/project-files/r13/kelp/p3-*.png (p2 deleted). Gap: p3-tubes-close is still blocked by hull caps (use p3-tubes-levels and -levels-b); night overview shows little window glow at distance.

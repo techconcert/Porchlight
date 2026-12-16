@@ -23,6 +23,7 @@ function padLight(b: Builder, g: Builder, x: number, z: number): V {
 function bermRail(b: Builder, x0: number, x1: number, z: number, g0: number, g1: number, lod = 0): void {
   for (const [a, c] of [[x0, g0], [g1, x1]] as [number, number][]) {
     if (c - a < 0.1) continue;
+    if (lod) { sweep(b, [[a, 0.015, z], [c, 0.015, z]], roundRect(0.1, 0.05, 0.02, 0), (_t, m) => mulc(reg, m % 4 === 3 ? 0.85 : 1), { up: [0, 1, 0], round: 0.5 }); continue; } // (distant: a plain low bar)
     sweep(b, [[a, 0.0, z], [(a + c) / 2, 0.045, z], [c, 0.0, z]], roundRect(0.1, 0.07, 0.03, 1), (t, m) => mulc(reg, (m % 4 === 3 ? 0.85 : 1) * (0.92 + 0.14 * rnd(Math.round(t * 12), 6))), { up: [0, 1, 0], round: 0.7, scale: (t) => 0.7 + 0.5 * Math.sin(Math.PI * t) });
     if (lod < 2) for (const px of [a + 0.03, c - 0.03]) { sweep(b, [[px, 0.03, z], [px, 0.14, z]], circleSec(0.007, 4), () => orange, { up: [1, 0, 0], round: 0.3 }); }
   }
@@ -39,10 +40,10 @@ function crate(b: Builder, x: number, y: number, z: number, s: number): void { b
 const spongeA = col(0xb85a8a), spongeB = col(0xe8a0c0), spongeC = col(0x9a8ae0), clamShell = col(0x7a9a98), clamMantle = col(0x3a6ac8), clamMantle2 = col(0x2fc0b0), tentacle = [col(0x5fd8c8), col(0xe8837a), col(0xc8a0f0)];
 /** A tube sponge cluster: three to five rounded open-topped tubes of different heights in magenta, pink or lilac (about 0.2 high at scale 1). */
 function sponge(b: Builder, x: number, z: number, s: number, lod: number, seed = 0): void {
-  const c = [spongeA, spongeB, spongeC][seed % 3]!, n = lod >= 2 ? 2 : lod ? 3 : 5;
+  const c = [spongeA, spongeB, spongeC][seed % 3]!, n = lod >= 2 ? 2 : lod ? 3 : 4;
   for (let k = 0; k < n; k++) {
     const a = k * 2.4 + seed, d = k ? 0.05 * s : 0, h = (0.2 - 0.03 * k) * s, r = (0.032 - 0.003 * k) * s, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d;
-    sweep(b, [[px, 0, pz], [px, h * 0.5, pz], [px, h, pz]], circleSec(r, lod ? 5 : 8), (t) => mulc(c, 0.85 + 0.25 * t), { up: [1, 0, 0], round: 0.7, full: true, scale: (t) => 0.8 + 0.35 * t });
+    sweep(b, [[px, 0, pz], [px, h * 0.5, pz], [px, h, pz]], circleSec(r, lod ? 5 : 6), (t) => mulc(c, 0.85 + 0.25 * t), { up: [1, 0, 0], round: 0.7, full: true, scale: (t) => 0.8 + 0.35 * t });
     if (lod < 2) blob(b, [px, h, pz], [r * 0.8, r * 0.25, r * 0.8], () => mulc(c, 0.4), { rows: 2, cols: lod ? 5 : 7 }); // the dark mouth
   }
 }
@@ -50,7 +51,7 @@ function sponge(b: Builder, x: number, z: number, s: number, lod: number, seed =
 function anemone(b: Builder, x: number, z: number, s: number, lod: number, seed = 0): void {
   const c = tentacle[seed % 3]!, foot = mulc(spongeC, 0.9);
   blob(b, [x, 0.035 * s, z], [0.06 * s, 0.04 * s, 0.06 * s], () => foot, { rows: 2, cols: lod ? 6 : 9 });
-  const n = lod >= 2 ? 4 : lod ? 6 : 10;
+  const n = lod >= 2 ? 3 : lod ? 5 : 7;
   for (let k = 0; k < n; k++) {
     const a = (k / n) * Math.PI * 2 + seed, r1 = 0.035 * s, r2 = (0.07 + 0.015 * rnd(seed, k)) * s, h = (0.12 + 0.03 * rnd(seed, k, 1)) * s;
     sweep(b, [[x + Math.cos(a) * r1, 0.06 * s, z + Math.sin(a) * r1], [x + Math.cos(a) * r2, 0.1 * s, z + Math.sin(a) * r2], [x + Math.cos(a) * r2 * 1.1, h + 0.04 * s, z + Math.sin(a) * r2 * 1.1]], circleSec(0.008 * s, lod ? 3 : 5), (t) => mulc(c, 0.85 + 0.3 * t), { up: [0, 1, 0], round: 0.5, scale: (t) => 1 - 0.5 * t });
@@ -73,12 +74,12 @@ function clam(b: Builder, x: number, y: number, z: number, s: number, lod = 0, s
 /** A rock patch in place of a garden bed: a handful of rocks half sunk in a dust-darkened patch of regolith. */
 function rocks(b: Builder, x: number, z: number, w: number, d: number, lod = 0): void {
   blob(b, [x, 0.008, z], [w / 2, 0.012, d / 2], () => regD, { rows: 2, cols: lod ? 6 : 10 });
-  const n = lod >= 2 ? 3 : Math.max(4, Math.round((w * d) / 0.02));
-  for (let k = 0; k < n; k++) { const r = 0.025 + 0.04 * rnd(k, 3); blob(b, [x + (rnd(k, 1) - 0.5) * w * 0.8, r * 0.3, z + (rnd(k, 2) - 0.5) * d * 0.8], [r, r * 0.7, r * 0.85], () => mulc(rockC, 0.8 + 0.35 * rnd(k, 5)), { rows: lod ? 2 : 3, cols: lod ? 5 : 7, rot: rnd(k, 4) * 3 }); }
+  const n = lod >= 2 ? 2 : Math.min(lod ? 4 : 6, Math.max(3, Math.round((w * d) / 0.02)));
+  for (let k = 0; k < n; k++) { const r = 0.025 + 0.04 * rnd(k, 3); blob(b, [x + (rnd(k, 1) - 0.5) * w * 0.8, r * 0.3, z + (rnd(k, 2) - 0.5) * d * 0.8], [r, r * 0.7, r * 0.85], () => mulc(rockC, 0.8 + 0.35 * rnd(k, 5)), { rows: 2, cols: lod ? 5 : 6, rot: rnd(k, 4) * 3 }); }
 }
 /** Pebbles in place of flowers. */
 function pebbles(b: Builder, x: number, z: number, n: number, seed: number, spread = 0.35, far = false): void {
-  for (let k = 0; k < n; k++) { const a = rnd(seed, k) * Math.PI * 2, r = Math.sqrt(rnd(seed, k, 1)) * spread, s = 0.014 + 0.016 * rnd(seed, k, 2); blob(b, [x + Math.cos(a) * r, s * 0.4, z + Math.sin(a) * r], [s, s * 0.7, s], () => mulc(rockC, 0.75 + 0.4 * rnd(seed, k, 3)), { rows: far ? 1 : 2, cols: far ? 4 : 5 }); }
+  for (let k = 0; k < n; k++) { const a = rnd(seed, k) * Math.PI * 2, r = Math.sqrt(rnd(seed, k, 1)) * spread, s = 0.014 + 0.016 * rnd(seed, k, 2); blob(b, [x + Math.cos(a) * r, s * 0.4, z + Math.sin(a) * r], [s, s * 0.7, s], () => mulc(rockC, 0.75 + 0.4 * rnd(seed, k, 3)), { rows: far ? 1 : 2, cols: far ? 4 : 4 }); }
 }
 function seat(b: Builder, x: number, z: number, lod = 0): void {
   sweep(b, [[x - 0.17, 0.08, z], [x + 0.17, 0.08, z]], roundRect(0.08, 0.04, 0.018, 1), () => alu, { up: [0, 1, 0], round: 0.4 });
@@ -111,7 +112,7 @@ function tree(b: Builder, kind: TreeKind, x: number, z: number, s: number, lod: 
   b.xf = (p) => xf([p[0] * s + x, p[1] * s, p[2] * s + z]);
   try {
     if (kind === 'conifer') {
-      const blades = lod === 2 ? 2 : lod ? 3 : 5;
+      const blades = lod === 2 ? 2 : lod ? 3 : 4;
       blob(b, [0, 0.02, 0], [0.06, 0.03, 0.06], () => regD, { rows: 2, cols: lod ? 5 : 7 }); // the holdfast
       sweep(b, [[0, 0.02, 0], [0.02, 0.4, 0.01], [0, 0.8, 0]], circleSec(0.014, lod ? 4 : 6), (t) => mulc(kelpA, 0.85 + 0.2 * t), { up: [1, 0, 0], round: 0.4, scale: (t) => 1 - 0.55 * t });
       for (let k = 0; k < blades; k++) { // long wavy blades along the stipe, with a bladder float at the base of each
@@ -128,11 +129,11 @@ function tree(b: Builder, kind: TreeKind, x: number, z: number, s: number, lod: 
       if (lod === 0) for (let k = -2; k <= 2; k++) sweep(b, [[0, 0.1, 0], [k * 0.07 * ca, 0.28, k * 0.07 * sa], [k * 0.1 * ca, 0.4, k * 0.1 * sa]], circleSec(0.004, 4), () => mulc(col2, 1.15), { up: [0, 1, 0], round: 0.3 });
       return;
     }
-    const cc = [coralA, coralB, coralC][seed % 3]!, n = lod === 2 ? 2 : lod ? 4 : 7; // a coral head: a cluster of lumpy lobes
+    const cc = [coralA, coralB, coralC][seed % 3]!, n = lod === 2 ? 2 : lod ? 3 : 5; // a coral head: a cluster of lumpy lobes
     blob(b, [0, 0.01, 0], [0.34, 0.03, 0.34], () => regD, { rows: 2, cols: lod ? 6 : 10 });
     for (let k = 0; k < n; k++) {
       const a = (k / n) * Math.PI * 2 + rnd(seed, k), d = k ? 0.17 * (0.6 + 0.4 * rnd(seed, k, 2)) : 0, r = (k ? 0.12 : 0.2) * (0.8 + 0.4 * rnd(seed, k, 3));
-      blob(b, [Math.cos(a) * d, 0.06 + r * 0.7, Math.sin(a) * d], [r, r * 0.85, r], (i) => mulc(cc, 0.82 + 0.28 * (1 - i / 3)), { rows: lod ? 2 : 4, cols: lod ? 6 : 10 });
+      blob(b, [Math.cos(a) * d, 0.06 + r * 0.7, Math.sin(a) * d], [r, r * 0.85, r], (i) => mulc(cc, 0.82 + 0.28 * (1 - i / 3)), { rows: lod ? 2 : 3, cols: lod ? 6 : 9 });
     }
   } finally { b.xf = xf; }
 }
