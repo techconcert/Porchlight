@@ -188,7 +188,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
   else if (kind === 'garage') op = { a1: ac - GARAGE_W / 2, a2: ac + GARAGE_W / 2, z0: lift, z1: GARAGE_H };
   else if (kind === 'window') {
     if (ground && shop && !AL) op = R ? { a1: 0.17, a2: LM - 0.17, z0: Math.max(0.24, lift), z1: DOOR_H - 0.02 } : { a1: 0.14, a2: LM - 0.14, z0: Math.max(PL + (near ? 0.04 : 0), lift), z1: DOOR_H };
-    else if (D && !E) { const w = MUD ? (variant === 2 ? 0.075 : 0.062) : variant === 2 ? 0.1 : 0.085, z0 = Math.max(0.17, lift); op = { a1: ac - w, a2: ac + w, z0, z1: z0 + (MUD ? 0.15 : 0.19) }; } // a small opening: no glass, a shutter
+    else if (D && !E) { const w = MUD ? (variant === 2 ? 0.085 : 0.07) : variant === 2 ? 0.1 : 0.085, z0 = Math.max(MUD ? 0.22 : 0.17, lift); op = { a1: ac - w, a2: ac + w, z0, z1: z0 + (MUD ? 0.2 : 0.19) }; } // a small opening: no glass, a shutter (mudbrick: 0.15 tall fell under MIN_WINDOW_H, so no ksar wall ever got a window: R14)
     else if (stoneW) op = { a1: ac - 0.07, a2: ac + 0.07, z0: Math.max(ground ? PL + 0.05 : 0.22, lift), z1: (ground ? PL + 0.05 : 0.22) + 0.33 };
     else {
       const f = AL ? (ground ? 0.78 : 0.88) : E ? (variant === 1 ? 1.25 : 1.6) : variant === 1 ? 0.8 : variant === 2 ? 1.15 : 1, z0 = ground ? PL : 0.24;
@@ -466,6 +466,11 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
           if (E) for (const f of [1 / 3, 2 / 3]) { const zt = z0 + (z1 - z0) * f; swp(ln(a1 + FB, -DEP + 0.002, zt, a2 - FB, zt, 4), mr, tb); } // 4 x 3 lattice
           else if (AL) for (const f of [1 / 3, 2 / 3]) { const zt = z0 + (z1 - z0) * f; swp(ln(a1 + FB, -DEP + 0.002, zt, a2 - FB, zt, 4), mr, tb); } // 2 x 3 small panes
           else swp(ln(a1 + FB, -DEP + 0.002, zm, a2 - FB, zm, 4), mr, tb);
+        }
+        if (MUD && !shop && !lod && !K.mid) { // a whitewashed lime surround (jambs, lintel and a sill) round the dark opening
+          const fw = 0.026, so = 0.004, sl = SLOT.STONEB + owner;
+          K.beam(Pt(a1 - fw * 0.5, so, z0 - 0.01), Pt(a1 - fw * 0.5, so, z1 + fw * 0.5), N3, fw, 0.02, sl, 1, 0.008); K.beam(Pt(a2 + fw * 0.5, so, z0 - 0.01), Pt(a2 + fw * 0.5, so, z1 + fw * 0.5), N3, fw, 0.02, sl, 1, 0.008);
+          K.beam(Pt(a1 - fw, so, z1 + fw * 0.5), Pt(a2 + fw, so, z1 + fw * 0.5), N3, fw, 0.02, sl, 1, 0.008); K.beam(Pt(a1 - fw, so, z0 - 0.012), Pt(a2 + fw, so, z0 - 0.012), N3, 0.02, 0.03, sl, 1, 0.008);
         }
         if (MUD && !shop && r(5) < 0.4) { // a carved wooden grille: turned spindles across the opening, a dark room behind
           const ns = Math.max(3, Math.round((a2 - a1) / 0.03));
