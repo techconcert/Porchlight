@@ -20,7 +20,7 @@ describe('registry', () => {
   });
   it('only the built worlds have a loader, and each loads a theme with its id', async () => {
     expect(WORLDS.filter((w) => w.load).map((w) => w.id)).toEqual(['bay', 'reddust', 'lantern', 'hearthmoor', 'oasis', 'frostfjord', 'cloudrest', 'proof']);
-    expect(WORLDS.filter((w) => w.dev).map((w) => w.id)).toEqual(['reddust', 'cloudrest', 'proof']);
+    expect(WORLDS.filter((w) => w.dev).map((w) => w.id)).toEqual(['proof']);
     expect((await world('cloudrest').load!()).id).toBe('cloudrest');
     expect((await world('reddust').load!()).id).toBe('reddust');
     expect((await world('hearthmoor').load!()).id).toBe('hearthmoor');
@@ -51,7 +51,8 @@ describe('worldAccess', () => {
     expect(worldAccess('hearthmoor')).toBe('playable');
     expect(worldAccess('hearthmoor', { all: true })).toBe('playable');
     expect(worldAccess('proof', { all: true })).toBe('playable');
-    expect(worldAccess('cloudrest')).toBe('comingSoon'); // (dev flag: needs ?worlds=all)
+    expect(worldAccess('cloudrest')).toBe('playable'); // (released in Release 12)
+    expect(worldAccess('reddust')).toBe('playable');
     expect(worldAccess('cloudrest', { all: true })).toBe('playable');
     expect(worldAccess('frostfjord')).toBe('playable'); // (released in Release 10)
     expect(worldAccess('frostfjord', { all: true })).toBe('playable');
@@ -78,7 +79,8 @@ describe('boot choice', () => {
     expect(chooseWorld('kelp')).toBe('bay');
     expect(chooseWorld('nonsense')).toBe('bay');
     expect(chooseWorld('proof')).toBe('bay');
-    expect(chooseWorld('reddust')).toBe('bay'); // (a developer world: needs ?worlds=all)
+    expect(chooseWorld('reddust')).toBe('reddust');
+    expect(chooseWorld('cloudrest')).toBe('cloudrest');
     expect(chooseWorld('lantern')).toBe('lantern');
     expect(chooseWorld('oasis')).toBe('oasis');
     expect(chooseWorld('hearthmoor')).toBe('hearthmoor');

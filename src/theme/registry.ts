@@ -36,7 +36,7 @@ export const WORLDS: readonly World[] = [
     load: () => import('./bay').then((m) => m.bayTheme),
   },
   {
-    id: 'reddust', name: 'Red Dust Outpost', status: 'playable', art: 'art/worlds/reddust.webp', accent: 0xc9714a, dev: true,
+    id: 'reddust', name: 'Red Dust Outpost', status: 'playable', art: 'art/worlds/reddust.webp', accent: 0xc9714a,
     pitch: 'A research outpost on a red planet: bunkered regolith habitats, greenhouses and rovers under a butterscotch sky with two tiny moons.',
     highlights: ['Round-windowed habitat modules under regolith', 'Dust storms, blue sunsets and two tiny moons', 'Suited scientists and six-wheeled rovers on regolith tracks'],
     load: () => import('./reddust').then((m) => m.reddustTheme),
@@ -71,7 +71,7 @@ export const WORLDS: readonly World[] = [
     load: () => import('./frostfjord').then((m) => m.frostfjordTheme),
   },
   {
-    id: 'cloudrest', name: 'Cloudrest', status: 'playable', art: 'art/worlds/cloudrest.webp', accent: 0x9cc9e8, dev: true,
+    id: 'cloudrest', name: 'Cloudrest', status: 'playable', art: 'art/worlds/cloudrest.webp', accent: 0x9cc9e8,
     pitch: 'A town of sky islands above a sea of clouds, with canvas houses, airships and rope bridges.',
     highlights: ['Canvas-and-timber houses with sail roofs', 'Waterfalls pouring off the island edge', 'Airships, gondolas and kites'],
     load: () => import('./cloud').then((m) => m.cloudTheme),
