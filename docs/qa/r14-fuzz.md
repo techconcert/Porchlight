@@ -12,6 +12,7 @@ Generated 2026-12-16 by e2e/r14-fuzz.mjs (reports and shots in /mnt/project-file
 | lantern | 25 | 0 | 4.0 |
 | oasis | 25 | 1 | 5.2 |
 | reddust | 25 | 0 | 5.4 |
+| wildwood | 10 | 1 | 4.4 |
 
 ## bay
 
@@ -50,3 +51,9 @@ No flags.
 ## reddust
 
 No flags.
+
+## wildwood
+
+| flag | builds | examples (index, detail, shot) |
+|---|---|---|
+| perf-tris | 1 | 1: 1032388 wildwood-1-perf-tris.png |
