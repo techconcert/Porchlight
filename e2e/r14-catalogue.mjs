@@ -100,7 +100,7 @@ const INSTALL = () => {
     const r = dom.getBoundingClientRect();
     for (const o of C.ops) {
       if (!C.avail.has(o.t)) { noop.push(`${o.t}@${o.v}:tool-hidden`); continue; }
-      if (o.level && o.level !== curLevel) { for (let i = 0; i < 12; i++) key('['); for (let i = 1; i < o.level; i++) key(']'); curLevel = o.level; }
+      if (o.level && o.level !== curLevel) { key(KEYS[o.t]); for (let i = 0; i < 12; i++) key('['); for (let i = 1; i < o.level; i++) key(']'); curLevel = o.level; }
       if (!o.level && curLevel !== 1 && o.t === 'road') { for (let i = 0; i < 12; i++) key('['); curLevel = 1; }
       if (o.t === 'raise' || o.t === 'lower') { // terrain edits go through the town directly (the click path needs a rendered frame between hover and press)
         for (let k = 0; k < o.n; k++) { if (P.town.edit(o.v, 'add', () => (o.t === 'raise' ? C.occ.raise(o.v) : C.occ.lower(o.v)), performance.now())) applied++; else { noop.push(`${o.t}#${k + 1}@${o.v}`); break; } }
