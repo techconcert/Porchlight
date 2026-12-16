@@ -178,7 +178,7 @@ export function pierLayer(T: Tris, s: States, o: PierOpts): { x: number; y: numb
       const p = mt(0, 0, 0);
       if (PAD && look?.moon) {
         // Kelp Hollow moon pool: a round open pool at the end of the pad, a raised rounded steel rim with a lit inner ring, a small sub docked in it. A full circle drawn from this one cell about the vertex (u and t run on past 0).
-        const NR = 16, RP = 0.2, RR = 0.31, ZR = DECK_Z + 0.055, ZW = DECK_Z + 0.012, ring = (r: number, z: number, i: number): V3 => { const th = (i / NR) * Math.PI * 2; return pt(r * Math.cos(th), r * Math.sin(th), z); };
+        const NR = 28, RP = 0.2, RR = 0.31, ZR = DECK_Z + 0.055, ZW = DECK_Z + 0.012, ring = (r: number, z: number, i: number): V3 => { const th = (i / NR) * Math.PI * 2; return pt(r * Math.cos(th), r * Math.sin(th), z); };
         for (let i = 0; i < NR; i++) {
           const j = i + 1, sh = 0.9 + 0.15 * Math.cos((i / NR) * Math.PI * 2 - 0.8);
           T.face([ring(RP, ZW, i), ring(RP, ZW, j), ring(0.0001, ZW, j), ring(0.0001, ZW, i)], SLOT.LAMP, UP, [0.85, 0.85, 1, 1]); // the water, lit from below
@@ -191,8 +191,8 @@ export function pierLayer(T: Tris, s: States, o: PierOpts): { x: number; y: numb
           const dome = (rx: number, ry: number, h: number, z0: number, slot: number, rows: number) => {
             for (let rr = 0; rr < rows; rr++) {
               const a0 = (rr / rows) * (Math.PI / 2), a1 = ((rr + 1) / rows) * (Math.PI / 2);
-              for (let i = 0; i < 12; i++) {
-                const th0 = (i / 12) * Math.PI * 2, th1 = ((i + 1) / 12) * Math.PI * 2, q = (a: number, th: number): V3 => pt(rx * Math.cos(a) * Math.cos(th), ry * Math.cos(a) * Math.sin(th), z0 + h * Math.sin(a));
+              for (let i = 0; i < 16; i++) {
+                const th0 = (i / 16) * Math.PI * 2, th1 = ((i + 1) / 16) * Math.PI * 2, q = (a: number, th: number): V3 => pt(rx * Math.cos(a) * Math.cos(th), ry * Math.cos(a) * Math.sin(th), z0 + h * Math.sin(a));
                 const nm = dir(Math.cos((th0 + th1) / 2), Math.sin((th0 + th1) / 2), 0.6), lit = 0.85 + 0.2 * Math.sin(a1);
                 T.face([q(a0, th0), q(a0, th1), q(a1, th1), q(a1, th0)], slot, nm, [0.9, 0.9, lit, lit]);
               }

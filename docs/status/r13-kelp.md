@@ -37,3 +37,12 @@ Round 4 (branch r13-oasis-4):
 - Moon pool rim top is now a brass band (SLOT.RIB), so the ring reads against the deck instead of looking broken.
 - e2e: shots p4-*; tubes-close now looks into the gap between the tower hulls from the open side (the +1 side is blocked); QUICK loop no longer breaks before recording; vehicle close-ups lifted by the travel height.
 Gaps: sub close-ups (p4-closeup-*) still do not frame the sub well (camera/target logic in the e2e, not the sub); a lighter rectangular sand slab shows under the moon pool pier (not traced); roof facets show faint shading seams on the hull caps; moon pool circle is 16-sided and the docked sub a simple dome.
+
+Round 5 (branch r13-oasis-5):
+- e2e: close-ups use an `aim()` helper (pins follow.surface to the target height, as in r13-wild.mjs) and re-read the car pose at shot time, so the sub and scooter now frame properly. Shots are p5-*. New shots: p5-sub-over-tube (+ -b, -high): a sub drawn by hand (frame loop stopped, last step of the script) with the game's tube clearance over a level-2 tube; it clears the glass. (A free-standing tube is never within the 0.75 blend range of a road, so the lift only shows where a road runs close to a tube.)
+- Sub model: bigger forward bubble, tapered tail cone, tail fin and planes, side thruster pods, thruster shroud with hub, nose bumper, two crew, nav light (src/theme/kelp/mobility.ts).
+- Pale slab under the moon pool pier: `ventLayer` drew a template sand patch for every non-sea corner of every cell, even cells with no vent; far from the island those corners are plain state 0, so the patch showed over the seabed. It now draws only in cells with a river (vent) corner and skips pier corners (bay/kit/ground.ts; Kelp only).
+- Moon pool ring 28 segments (was 16), docked-sub dome 16 (bay/kit/pier.ts, only under `look.moon`).
+- Hull cap reef tufts are short thick stubs, not tall thin dark blades that read as seams (bay/kit/hab.ts, hull branch only). habitat-close and site shots reframed.
+- Tests green (theme 141, render 67, town+grid 401; run per folder with a long timeout). Bay parity 30/30, perf kelp 136 calls max, 899k tris max.
+Gaps: faint star-shaped shading on the hull caps under grazing light (shadow-map terminator, not geometry) remains; vents shot looks at a street bank.

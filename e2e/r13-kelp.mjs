@@ -6,7 +6,9 @@ const f = await launch({ port: 5182, dsf: 1, frozen: true, query: '?world=kelp&w
 const { page, errors, wait, view, at } = f;
 const fails = [];
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) fails.push(msg); };
-const PFX = 'p4';
+const PFX = 'p5';
+// Close-up camera: the engine eases the orbit target to the surface height under it (render/scene.ts followSurface), so `view()` (follow off) drifts the target to the ground. aim() pins the surface to the target's height (as in r13-wild.mjs).
+const aim = (cam, tgt) => page.evaluate(([c, t]) => { const { view } = window.porchlight; view.follow.on = true; view.follow.surface = () => t[1]; view.setHover(-1, 0); view.controls.minDistance = 0.2; view.camera.position.set(...c); view.controls.target.set(...t); view.controls.update(); }, [cam, tgt]);
 const shot = async (name) => { const path = `${OUT}${PFX}-${name}.png`; await page.screenshot({ path }); console.log('shot', path, statSync(path).size, 'bytes'); };
 
 check(await page.evaluate(async () => (await import('/src/theme/index.ts')).theme().id) === 'kelp', 'theme is kelp');
@@ -35,7 +37,8 @@ while (!process.env.ONLY && hours < 24.2 && Date.now() - t0 < 480000) {
   if (target && kindShot.size + actShot.size < 8) {
     await page.evaluate(() => { window.porchlight.clock.speed = 0; });
     const th = target.name.startsWith('closeup-sub') ? 0.66 : 0; // (a sub or scooter hovers 0.62 to 0.66 over the route height)
-    await view([target.x + target.d, 0.3 + th + target.z, -target.y + target.d * 1.1], [target.x, 0.12 + th + target.z, -target.y]);
+    if (c) { const l = await page.evaluate((id) => { const k = window.porchlight.traffic.cars.get(id); return k ? { x: k.x, y: k.y, z: k.z } : null; }, c.id); if (l) Object.assign(target, l); }
+    await aim([target.x + target.d, 0.3 + th + target.z, -target.y + target.d * 1.1], [target.x, 0.2 + th + target.z, -target.y]);
     await wait(900); await shot(target.name); target.mark();
     await page.evaluate(() => { window.porchlight.clock.speed = 60; });
   }
@@ -60,7 +63,7 @@ for (let i = 0; i < 2 && driving.length; i++) {
   const c = await page.evaluate(([id, k]) => { const car = window.porchlight.traffic.cars.get(id); car.kind = k; const l = Math.hypot(car.dx, car.dy) || 1; car.sc = 1; return { x: car.x, y: car.y, z: car.z, dx: car.dx / l, dy: car.dy / l, kind: car.kind }; }, [driving[i % driving.length], i]);
   console.log('vehicle', i, JSON.stringify(c));
   for (const [name, d, h] of [['side', 1.3, 0.3], ['near', 0.8, 0.22]]) {
-    await view([c.x + c.dy * d, h + 0.66 + c.z, -c.y + c.dx * d], [c.x, 0.22 + 0.66 + c.z, -c.y]); // (z is the route height; the sub hovers 0.62 to 0.66 above it)
+    await aim([c.x + c.dy * d, h + 0.66 + c.z, -c.y + c.dx * d], [c.x, 0.2 + 0.66 + c.z, -c.y]); // (z is the route height; the sub hovers 0.62 to 0.66 above it)
     await wait(900); await shot(`closeup-vehicle${i}-${name}`);
   }
 }
@@ -69,11 +72,11 @@ await view(...street); await wait(1200); await shot('street');
 const b = await page.evaluate(() => { const { grid, occ } = window.porchlight; let best = null, d = 1e9; for (let v = 0; v < grid.vertexCount; v++) { if (occ.floors(v) < 1 || grid.boundary[v]) continue; const x = grid.positions[v * 2], y = grid.positions[v * 2 + 1], e = Math.hypot(x, y); if (e < d) { d = e; best = { x, y, f: occ.floors(v) }; } } return best; });
 if (b) {
   await view([b.x + 5.5, 3.6, -b.y + 6.0], [b.x, 0.8, -b.y]); await wait(1200); await shot('habitat');
-  await view([b.x + 2.9, 1.6, -b.y + 3.4], [b.x, 0.6, -b.y]); await wait(1200); await shot('habitat-close');
+  await aim([b.x + 4.0, 3.4, -b.y + 4.6], [b.x, 0.8, -b.y]); await wait(1200); await shot('habitat-close');
 }
 // looking up at the surface
 await page.evaluate(() => { const c = window.porchlight.view.controls; c.maxPolarAngle = Math.PI; c.minPolarAngle = 0; c.enableDamping = false; c.minDistance = 0; });
-await view([0, 0.9, 9], [0, 11, 0]); await page.evaluate(() => { const f = window.porchlight.view.follow; f.on = true; f.surface = () => 11; }); // (the follow ease would pull the target back to the ground) await wait(1200);
+await view([0, 0.9, 9], [0, 11, 0]); await page.evaluate(() => { const f = window.porchlight.view.follow; f.on = true; f.surface = () => 11; }); await wait(1200); // (the follow ease would pull the target back to the ground)
 console.log('surface cam', JSON.stringify(await page.evaluate(() => { const c = window.porchlight.view.camera; return [c.position.toArray(), c.rotation.toArray().slice(0, 3)]; })));
 await shot('surface');
 // vents
@@ -144,7 +147,7 @@ console.log('sites', sites.length, 'kinds', [...kindsSeen]);
 check(sites.length > 0, `work sites placed (${sites.length}, kinds ${[...kindsSeen].join(',')})`);
 for (const k of kindsSeen) {
   const st = sites.find((s) => s.kind === k);
-  await view([st.x + Math.sin(st.a) * 2.3, st.z + 1.3, -(st.y - Math.cos(st.a) * 2.3)], [st.x, st.z + 0.3, -st.y]); await wait(1100); await shot(`site-${k}`);
+  await aim([st.x + Math.sin(st.a) * 2.6, st.z + 1.9, -(st.y - Math.cos(st.a) * 2.6)], [st.x, st.z + 0.3, -st.y]); await wait(1100); await shot(`site-${k}`);
 }
 // a worker at a site: stand a camera next to one
 await at(10.5); await page.evaluate(() => { const { clock, peds } = window.porchlight; clock.speed = 60; });
@@ -160,6 +163,38 @@ if (scene.tower) { const t = scene.tower, mx = (t.x + t.x2) / 2, my = (t.y + t.y
 if (scene.pool) await ring('night-moonpool', scene.pool.x, scene.pool.y, scene.pool.z, 0.9, 0.55, 0.05, 0.5);
 await at(23); await view(...day); await wait(1500); await shot('night-island');
 await view(...street); await wait(1200); await shot('night-street');
+// (last: it stops the frame loop to draw the sub by hand)
+{ // a sub gliding over a level-2 tube: stop a driving sub, then stand a one-storey-up tube on free ground right beside it (its blend range of 0.75 lifts the sub)
+  await at(8); await page.evaluate(() => { window.porchlight.clock.speed = 30; });
+  for (let i = 0; i < 40 && !(await page.evaluate(() => [...window.porchlight.traffic.cars.values()].some((c) => c.state === 'drive' && c.sc > 0.9))); i++) await wait(500);
+  await page.evaluate(() => { const { clock, traffic } = window.porchlight; clock.speed = 0; for (const c of traffic.cars.values()) if (c.state === 'drive' && c.sc > 0.9) { c.kind = 0; break; } });
+  const t = await page.evaluate(() => {
+    const { grid, occ, town, traffic } = window.porchlight, c = [...traffic.cars.values()].find((c) => c.state === 'drive' && c.sc > 0.9); if (!c) return null;
+    const adj = Array.from({ length: grid.vertexCount }, () => new Set());
+    for (let q = 0; q < grid.quadCount; q++) for (let k = 0; k < 4; k++) { const a = grid.quads[q * 4 + k], b = grid.quads[q * 4 + (k + 1) % 4]; adj[a].add(b); adj[b].add(a); }
+    const free = (v) => !grid.boundary[v] && occ.floors(v) === 0 && !occ.hasRoad(v) && !occ.hasRiver(v) && !occ.hasPier(v) && occ.buildable(v) && !occ.tubeMask(v);
+    const P = grid.positions, dist = (a, b) => { const ax = P[a * 2], ay = P[a * 2 + 1], dx = P[b * 2] - ax, dy = P[b * 2 + 1] - ay, l2 = dx * dx + dy * dy, u = Math.max(0, Math.min(1, ((c.x - ax) * dx + (c.y - ay) * dy) / l2)); return Math.hypot(c.x - ax - dx * u, c.y - ay - dy * u); };
+    let best = null;
+    for (let a = 0; a < grid.vertexCount; a++) { if (!free(a) || Math.hypot(P[a * 2] - c.x, P[a * 2 + 1] - c.y) > 5) continue; for (const b of adj[a]) if (b > a && free(b)) { const d = dist(a, b); if (!best || d < best.d) best = { a, b, d }; } }
+    if (!best) return null;
+    const ok = town.edit(best.a, 'add', () => occ.addTube(best.a, 1, 3), performance.now()) && town.edit(best.b, 'add', () => occ.addTube(best.b, 1, 3), performance.now());
+    town.rebuildAll();
+    const dx = P[best.b * 2] - P[best.a * 2], dy = P[best.b * 2 + 1] - P[best.a * 2 + 1], l = Math.hypot(dx, dy);
+    return { ok, d: best.d, x: (P[best.a * 2] + P[best.b * 2]) / 2, y: (P[best.a * 2 + 1] + P[best.b * 2 + 1]) / 2, z: c.z, nx: -dy / l, ny: dx / l, gz: occ.groundY(best.a), cid: c.id };
+  });
+  console.log('sub over tube', JSON.stringify(t));
+  if (t) {
+    await wait(1500);
+    // (no road runs within the blend range of a free-standing tube, so place the sub by hand: stop the frame loop, draw a copy of the car at the tube's middle with the clearance the game uses, render once)
+    await page.evaluate(async (t) => {
+      const { createTubeClearance } = await import('/src/render/tubes.ts'), pl = window.porchlight, car = pl.traffic.cars.get(t.cid);
+      window.requestAnimationFrame = () => 0; await new Promise((r) => setTimeout(r, 100));
+      const fake = { ...car, x: t.x, y: t.y, z: t.gz, dx: t.ny, dy: -t.nx, sc: 1 };
+      window.__redraw = () => { pl.carMeshes.draw([fake], createTubeClearance(pl.grid, pl.occ)); pl.renderer.render(pl.view.scene, pl.view.camera); };
+    }, t);
+    for (const [name, sg, h, d] of [['sub-over-tube', 1, 1.9, 1.7], ['sub-over-tube-b', -1, 1.9, 1.7], ['sub-over-tube-high', 1, 3.2, 1.0]]) { await aim([t.x + sg * t.nx * d, t.gz + h, -(t.y + sg * t.ny * d)], [t.x, t.gz + 1.25, -t.y]); await page.evaluate(() => window.__redraw()); await wait(300); await page.evaluate(() => window.__redraw()); await shot(name); }
+  }
+}
 await page.evaluate(() => { window.porchlight.view.controls.maxPolarAngle = Math.PI / 2 - 0.14; });
 check(errors.length === 0, `no console errors${errors.length ? ': ' + errors.slice(0, 5).join(' | ') : ''}`);
 await f.close();
