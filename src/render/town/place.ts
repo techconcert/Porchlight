@@ -34,7 +34,7 @@ const baked = () => theme().palette.baked;
 const tmp = new Color();
 /** `lit` per vertex: 0 for most surfaces; window glass carries a switch-on threshold (negative for workplaces). */
 /** `bid`: building id of the cell (index into the home-occupied texture). */
-export interface Geo { pos: number[]; nor: number[]; col: number[]; lit: number[]; bid: number[]; sm: number[]; /** Set while building tier 2 buildings: small parts go to `det`. */ split?: boolean; /** Tier 2 buildings: the triangles of the small parts (DETAIL_SLOTS) go here and follow the rest in the far copy, which stops short of them at a distance. */ det?: Geo }
+export interface Geo { pos: number[]; nor: number[]; col: number[]; lit: number[]; bid: number[]; sm: number[]; /** QA only (src/qa/meshcheck.ts): when set, the colour slot of every triangle is recorded here; rendering never reads it. */ tag?: number[]; /** Set while building tier 2 buildings: small parts go to `det`. */ split?: boolean; /** Tier 2 buildings: the triangles of the small parts (DETAIL_SLOTS) go here and follow the rest in the far copy, which stops short of them at a distance. */ det?: Geo }
 export const newGeo = (): Geo => ({ pos: [], nor: [], col: [], lit: [], bid: [], sm: [] });
 /** Parts too small to see from afar (timber, rails, shutters, iron, steps, lanterns, blooms, foliage): the far copy of a chunk draws them only within TIERS.detail of the camera. */
 export const DETAIL_SLOTS = new Set<number>([SLOT.TRIM, SLOT.SHUTTER, SLOT.LINE, SLOT.RIB, SLOT.TIMBER, SLOT.IRON, SLOT.STEP, SLOT.LEAF, SLOT.RAIL, SLOT.BLOOM, SLOT.LAMP]);
@@ -196,6 +196,7 @@ export function place(ctx: PlaceCtx, key: string, make: () => Template, q: numbe
       else { o.nor.push(nx, ny, nz); o.sm.push(0); }
       o.lit.push(s === SLOT.BANKMIX || s === SLOT.BANKWET ? BANK_LIT + (GROUND_LIT - BANK_LIT) * mix : lit); // (a bank takes the ground's night tint only as far as it has turned to sand: its stone part is lit like every other stone)
       o.bid.push(bid);
+      if (j === 0 && g.tag) g.tag.push(s);
       if (s === SLOT.WATER) {
         // River depth in red. Green and blue (see RIVER_TINT): on a waterfall quad the direction the water runs (world x, z); elsewhere green is 0 and blue the slope of the land the water follows (the rapids' foam).
         let cg = 0, cb = 0;
