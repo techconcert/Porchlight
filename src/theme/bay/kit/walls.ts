@@ -205,7 +205,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
       if (x1 - x0 < 0.004) continue;
       if (HULL) { // ballast pad: a rounded steel skirt round the foot of the hull, with reef growing on it (coral heads, sponges, a kelp tuft); runs 0.1 past each cell edge like the berm so pads join
         const e0 = x0 === 0 && ext <= 0 ? -0.1 : 0, e1 = x1 === LM ? 0.1 : 0, xa = x0 + e0, xb = x1 + e1;
-        const pf: [number, number][] = [[-0.01, 0.14], [0.02, 0.15], [0.06, 0.13], [0.09, 0.06], [0.1, 0]];
+        const pf: [number, number][] = [[-0.01, 0.09], [0.02, 0.1], [0.05, 0.085], [0.075, 0.04], [0.09, 0]];
         for (let q = 0; q + 1 < pf.length; q++) { const [o0, h0] = pf[q]!, [o1, h1] = pf[q + 1]!, nn: V3 = [N3[0] * (h0 - h1), N3[1] * (h0 - h1), o1 - o0]; K.quad(Pt(xa, o0, h0), Pt(xb, o0, h0), Pt(xb, o1, h1), Pt(xa, o1, h1), SLOT.RAIL, nn, [0.95 + 0.1 * q / 4, 0.95 + 0.1 * q / 4, 0.95 + 0.1 * (q + 1) / 4, 0.95 + 0.1 * (q + 1) / 4] as [number, number, number, number]); }
         if (!lod && !K.mid) for (let g = 0; g < 3; g++) { // reef growth on the pad
           const rr = r(60 + g + arm * 3); if (rr > 0.55) continue;

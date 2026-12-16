@@ -48,6 +48,19 @@ const tools = await page.evaluate(() => [...document.querySelectorAll('#tools bu
 console.log('toolbar', tools);
 check(['Habitat', 'Workshop', 'Tube', 'Moon\\s*pool', 'Vent', 'Kelp'].every((n) => tools.some((t) => new RegExp(n).test(t ?? ''))), 'tools are Habitat, Workshop, Tube, Moon pool, Vent, Kelp');
 
+// side-on close-ups of each sub kind: re-skin up to two driving cars as submersible and scooter
+await at(8); await page.evaluate(() => { window.porchlight.clock.speed = 30; });
+for (let i = 0; i < 30 && !(await page.evaluate(() => [...window.porchlight.traffic.cars.values()].some((c) => c.state === 'drive' && c.sc > 0.9))); i++) await wait(500);
+await page.evaluate(() => { window.porchlight.clock.speed = 0; });
+const driving = await page.evaluate(() => [...window.porchlight.traffic.cars.values()].filter((c) => c.state === 'drive' && c.sc > 0.9).slice(0, 2).map((c) => c.id));
+for (let i = 0; i < 2 && driving.length; i++) {
+  const c = await page.evaluate(([id, k]) => { const car = window.porchlight.traffic.cars.get(id); car.kind = k; const l = Math.hypot(car.dx, car.dy) || 1; car.sc = 1; return { x: car.x, y: car.y, z: car.z, dx: car.dx / l, dy: car.dy / l, kind: car.kind }; }, [driving[i % driving.length], i]);
+  console.log('vehicle', i, JSON.stringify(c));
+  for (const [name, d, h] of [['side', 1.3, 0.35], ['near', 0.8, 0.3]]) {
+    await view([c.x + c.dy * d, h + c.z, -c.y + c.dx * d], [c.x, 0.15 + c.z, -c.y]);
+    await wait(900); await shot(`closeup-vehicle${i}-${name}`);
+  }
+}
 const day = [[0, 60, 52], [0, 0, 0]], street = [[6, 3, 8], [0, 0, 0]];
 await at(12); await view(...day); await wait(1500); await shot('island');
 await view(...street); await wait(1200); await shot('street');

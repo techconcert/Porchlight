@@ -16,7 +16,7 @@ const vnoise = (x: number, y: number): number => {
 };
 const sst = (a: number, b: number, x: number): number => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-const SAND = new Color(0xd8cca8), SAND_D = new Color(0xb8ac88), GREEN = new Color(0x6a8a70), TRENCH = new Color(0x0b3c5d), ABYSS = new Color(0x041a2a);
+const SAND = new Color(0xe8d4b0), SAND_D = new Color(0xc8b48c), GREEN = new Color(0x6a8a70), TRENCH = new Color(0x0b3c5d), ABYSS = new Color(0x041a2a);
 
 /** The floor: ground level inside the shore field, flat rippled sand to a band beyond the land, then falling into the trench. */
 function floorGeometry(grid: Grid, discRadius: number): BufferGeometry {
@@ -55,7 +55,7 @@ function floorGeometry(grid: Grid, discRadius: number): BufferGeometry {
   return geo;
 }
 
-const rock = [col(0x7a8a86), col(0x6a7a78), col(0x8a9a94)], coral = [col(0xe8837a), col(0xd8a050), col(0xb85a8a), col(0xe8a0b0)], grass = col(0x5e9a4e), grassL = col(0x7ab85a), fan = col(0xe8837a);
+const rock = [col(0x7a8a86), col(0x6a7a78), col(0x8a9a94)], coral = [col(0xff8f80), col(0x9a8ae0), col(0xf08ab8), col(0x80d8d0)], grass = col(0x5e9a4e), grassL = col(0x7ab85a), fan = col(0xe8837a);
 /** Rocks, coral heads, sea grass and a few kelp-like tufts scattered on the flats (deterministic from the map seed's grid extent), merged into one mesh. */
 function decorGeometry(grid: Grid, discRadius: number): BufferGeometry {
   const b = new Builder(), ext = discRadius / 40, bnd = grid.seabed.bounds;

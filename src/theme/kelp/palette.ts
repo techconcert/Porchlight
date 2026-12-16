@@ -23,7 +23,7 @@ export const roofColours: readonly RoofColour[] = [
   { name: 'Pale cap', rgb: 0xdcecef, weight: 40 }, { name: 'Teal cap', rgb: 0x2e7d7a, weight: 40 }, { name: 'Steel cap', rgb: 0x7e8d95, weight: 20 },
 ];
 const stones = [0x7a8a86, 0x6a7a78, 0x8a9a94, 0x5e6e6c, 0x7e8a80];
-const coats = [0xe8837a, 0xd8a050, 0x2e7d7a, 0xe8f4f6, 0x4a80c0, 0xb85a8a, 0x5f6b73];
+const coats = [0xff8f80, 0xf0c060, 0x2e7d7a, 0xe8f4f6, 0x4a80c0, 0xb85a8a, 0x5f6b73];
 const pants = [0x1c2630, 0x2a3844, 0x1c3a4a];
 const cars = [0xe8f4f6, 0xd8a050, 0x2e7d7a, 0xe8837a];
 
@@ -53,7 +53,7 @@ const skyKeys: SkyKey[] = [
   { h: 24, ...NIGHT },
 ];
 
-const ground = { grass: 0xcfc4a2, warm: 0xd8cca8, cool: 0xbcb494, gridLine: 0xa89c7c };
+const ground = { grass: 0xdcc8a4, warm: 0xe4d0ac, cool: 0xc8b890, gridLine: 0xa89c7c };
 /** No waterline: the whole world is under water (the sea-floor surround); these only feed the baked bank mixes. */
 const sea = { shallow: 0x2a8aa0, mid: 0x1c6478, deep: 0x0b3c5d, day: 0x1c6478 };
 const wet = 0xb8ac8c, SAND = KH.sand;

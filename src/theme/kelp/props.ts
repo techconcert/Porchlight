@@ -9,7 +9,7 @@ import { bayTheme } from '../bay';
 import { coatsRGB } from './palette';
 
 const bayProps = bayTheme.props;
-const reg = col(0x7a8a86), regD = col(0x5e6e6c), printedD = col(0x8a9a94), alu = col(0xe8f4f6), aluD = col(0x5f6b73), white = col(0xe8f4f6), orange = col(0xe8837a), panel = col(0x2e7d7a), rockC = col(0x6a7a78), lampC = col(0xffd9a0);
+const reg = col(0x7a8a86), regD = col(0x5e6e6c), printedD = col(0x8a9a94), alu = col(0xe8f4f6), aluD = col(0x5f6b73), white = col(0xe8f4f6), orange = col(0xff9a8a), panel = col(0x2e7d7a), rockC = col(0x6a7a78), lampC = col(0xffd9a0);
 
 /** A glow lamp on a short steel stalk (about 0.4 high): a ballast stone, a thin stalk, a rounded translucent pod; the glow is warm (the only warm light in the water). Returns the halo position. */
 function padLight(b: Builder, g: Builder, x: number, z: number): V {
@@ -67,7 +67,7 @@ function bay(b: Builder, seed: number): void {
 }
 
 // ---------------------------------------------------------------------------------------------- trees: kelp, sea fans and coral heads
-const kelpA = col(0x4e7d3a), kelpB = col(0x6a9a3c), fanA = col(0xe8837a), fanB = col(0xb85a8a), coralA = col(0xe8837a), coralB = col(0xd8a050), coralC = col(0xb85a8a);
+const kelpA = col(0x4e7d3a), kelpB = col(0x6a9a3c), fanA = col(0xe8837a), fanB = col(0xb85a8a), coralA = col(0xff8f80), coralB = col(0x9a8ae0), coralC = col(0xf08ab8);
 /** The engine's tree kinds: conifer is a kelp stalk (a tall tapering stipe with long wavy blades; the engine sways it), round is a coral head (a lumpy dome of branching heads in coral, amber or magenta), blossom is a sea fan (a flat lace fan on a short stalk). */
 function tree(b: Builder, kind: TreeKind, x: number, z: number, s: number, lod: number, seed = 1): void {
   const xf = b.xf;
