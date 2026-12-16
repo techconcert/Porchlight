@@ -12,4 +12,12 @@ Shared files touched: render/scene.ts, render/surround.ts (+ test), render/weath
 
 Checks: tsc clean; vitest src/theme src/render; e2e/r13-kelp.mjs (QUICK=1 for a short run; full day without it); shots /mnt/project-files/r13/kelp/p1-*.png.
 
-Known gaps: Tube is a plain road (multi-level tubes are #140 #141); no stacked-hull ladders, buoy mast or real moon pool geometry under the porch (the door has an airlock surround only); legs are a ballast pad ring, not discrete legs; no work sites (the Bay's are switched off); Moon pool tool is the plain pad pier; the Map maker sign reuses a cross icon; vehicle close-up shots frame a sub badly (see e2e); caustics are not on shop-sign or prop materials; no hull portholes glow colours by trade; fish and jellyfish are simple blobs.
+Round 2 (branch r13-oasis-2):
+- Tubes wired: `build.tubes` (maxLevel 3, pale acrylic, steel, level label "Deck"), Tube tool relabelled, level picker and cross-level routing from the engine; `build.tall` (3 storeys) marks tall hulls. Tubes at levels 2 and 3 with a column and a ground tube verified in e2e (p2-tubes-*).
+- #139: discrete splayed steel legs with foot plates on a lower ballast ring, steel ladders on hashed wall arms (the same arm every storey of a cell), a surface buoy mast (steel mast, pink buoy, lamp) on every tall hull cap, a moon pool at pier ends (`PierLook.moon`: round open pool with a raised steel rim, lit inner lip, a small sub docked in it). All gated on `hull` / `piers.moon`.
+- #142: work sites (src/theme/kelp/sites.ts): kelp longline (cut in spring, seed otherwise), mussel ropes, coral nursery tree, dive locker; act ids `kh-*`.
+- Colours: sand, roads, ground, seasons, sea floor, kelp, brass (now verdigris), coral (pink) all cool; warm only at lamp pods. Reef props replace the drums and crates: tube sponges, anemones, giant clams, barrel sponges.
+- #143: subs travel at 0.62 and scooters 0.66, above a level-1 tube (top 0.52). e2e vehicle framing fixed.
+- e2e/r13-kelp.mjs: p2 shots (tubes, hull legs/ladder/mast, moon pool, one per site kind, a worker, day and night); `ONLY=regex` runs just matching shots.
+
+Remaining gaps: subs still cross level-2 tubes that stand over a road (the road graph is not tube-aware); framing of tube shots depends on the scene (some p2 tube shots are blocked by hulls); moon pool sub is a simple dome; sites near water rules unused (no water); the Map maker sign still reuses a cross icon; no glow colours per trade; fish and jellyfish are simple blobs; caustics not on shop signs or props.

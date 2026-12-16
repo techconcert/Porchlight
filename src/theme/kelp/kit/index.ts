@@ -11,7 +11,7 @@ import { withExtras } from '../../bay/kit/extras';
 export function building(c: States, variant: number, o: BuildingOpts = {}): Template {
   const look: BuildLook = { frame: 0 };
   const roofs = [0, 1, 2, 3].reduce((m, k) => m | (c[k] === 1 ? 1 << k : 0), 0);
-  return withExtras({ hull: true }, () => buildingTemplate(c, variant, { ...o, look, porch: false, dormerP: 0, terr: (o.terr ?? 0) | roofs }));
+  return withExtras({ hull: true, mast: o.tall?.tower ?? 0 }, () => buildingTemplate(c, variant, { ...o, look, porch: false, dormerP: 0, terr: (o.terr ?? 0) | roofs }));
 }
 
 /** Ground cell: a sand street with no kerb paint; a river cell is the vent seam. */

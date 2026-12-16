@@ -6,9 +6,9 @@ import type { ActDef, FigureBuilder, ResidentsKit } from '../kits';
 import type { PersonKind } from '../types';
 import { bayTheme } from '../bay';
 
-const LENS = col(0x15485a), GLINT = col(0x9fd8e8), TANK = col(0xc9d6da), BRASS = col(0xb5893a), FIN = col(0x1c2630), SUITD = col(0x1c2630);
-const TRIMS = [col(0xe8837a), col(0xd8a050), col(0x9fd8e8), col(0xe8f4f6)];
-const bag = col(0xc8a870), mussel = col(0x2a2e3a), brushHaft = col(0x8a9a94), bristle = col(0xd8c070), slateC = col(0x2e7d7a), chalk = col(0xe8f4f6);
+const LENS = col(0x15485a), GLINT = col(0x9fd8e8), TANK = col(0xc9d6da), BRASS = col(0x7fbfb2), FIN = col(0x1c2630), SUITD = col(0x1c2630);
+const TRIMS = [col(0xf0709a), col(0xf0a070), col(0x9fd8e8), col(0xe8f4f6)];
+const bag = col(0x9ac8c0), mussel = col(0x2a2e3a), brushHaft = col(0x8aa4a8), bristle = col(0xe8f0a8), slateC = col(0x2e7d7a), chalk = col(0xe8f4f6);
 
 /** A diver: the wetsuit colour is the resident's body colour; trims on the shoulders. Rounded forms only. */
 const figure: FigureBuilder = (b: Builder, kind: PersonKind, x: number, z: number, yaw: number, lod: number, seed = 1, coatCol?: RGB) => {

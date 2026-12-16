@@ -5,8 +5,8 @@ import { Builder, V, RGB, col, mulc, blob, sweep, circleSec } from '../geo';
 import type { MobilityKit, VehicleKind } from '../kits';
 
 const SC = 1.15;
-const HULL = col(0xe8f4f6), TEAL = col(0x2e7d7a), STEEL = col(0x5f6b73), BRASS = col(0xb5893a), DOME = col(0x6ab8c8), LAMP = col(0xfff0d0), RED = col(0xff4a3a), SUIT = col(0x1c2630), MASK = col(0x9fd8e8);
-const BODIES = [HULL, col(0xd8a050), col(0xe8837a), col(0x6aa89a)];
+const HULL = col(0xe8f4f6), TEAL = col(0x2e7d7a), STEEL = col(0x5f6b73), BRASS = col(0x7fbfb2), DOME = col(0x6ab8c8), LAMP = col(0xfff0d0), RED = col(0xff4a3a), SUIT = col(0x1c2630), MASK = col(0x9fd8e8);
+const BODIES = [HULL, col(0xf0a070), col(0xe8837a), col(0x6aa89a)];
 
 function sub(b: Builder, g: Builder, lod: number, body: RGB): void {
   const cols = lod ? 8 : 14, rows = lod ? 3 : 5;
@@ -43,8 +43,8 @@ function withFrame(b: Builder, g: Builder, x: number, z: number, yaw: number, fn
   b.xf = (p) => xf(m(p)); g.xf = (p) => gxf(m(p));
   try { fn(); } finally { b.xf = xf; g.xf = gxf; }
 }
-// they glide above the road line (a travel height of 0.35 clears the walkers and the corridor roofs)
-const submersible: VehicleKind = { id: 'sub', share: 85, speed: 0.8, travelHeight: 0.35, parks: false, build(b, g, x, z, yaw, lod, seed = 0) { withFrame(b, g, x, z, yaw, () => sub(b, g, lod, BODIES[seed % BODIES.length]!)); } };
-const dpv: VehicleKind = { id: 'scooter', share: 15, speed: 1.1, travelHeight: 0.45, parks: false, build(b, g, x, z, yaw, lod, seed = 0) { withFrame(b, g, x, z, yaw, () => scooter(b, g, lod, BODIES[(seed + 1) % BODIES.length]!)); } };
+// they glide above the road line (a travel height of 0.62 clears the top of a level-1 tube, 0.52 above the ground)
+const submersible: VehicleKind = { id: 'sub', share: 85, speed: 0.8, travelHeight: 0.62, parks: false, build(b, g, x, z, yaw, lod, seed = 0) { withFrame(b, g, x, z, yaw, () => sub(b, g, lod, BODIES[seed % BODIES.length]!)); } };
+const dpv: VehicleKind = { id: 'scooter', share: 15, speed: 1.1, travelHeight: 0.66, parks: false, build(b, g, x, z, yaw, lod, seed = 0) { withFrame(b, g, x, z, yaw, () => scooter(b, g, lod, BODIES[(seed + 1) % BODIES.length]!)); } };
 
 export const mobility: MobilityKit = { vehicles: [submersible, dpv] };

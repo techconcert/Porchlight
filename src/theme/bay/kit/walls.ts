@@ -206,7 +206,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
       if (x1 - x0 < 0.004) continue;
       if (HULL) { // ballast pad: a rounded steel skirt round the foot of the hull, with reef growing on it (coral heads, sponges, a kelp tuft); runs 0.1 past each cell edge like the berm so pads join
         const e0 = x0 === 0 && ext <= 0 ? -0.1 : 0, e1 = x1 === LM ? 0.1 : 0, xa = x0 + e0, xb = x1 + e1;
-        const pf: [number, number][] = [[-0.01, 0.09], [0.02, 0.1], [0.05, 0.085], [0.075, 0.04], [0.09, 0]];
+        const pf: [number, number][] = [[-0.01, 0.06], [0.02, 0.07], [0.04, 0.06], [0.06, 0.03], [0.075, 0]]; // (a low ring: the legs below carry the hull)
         for (let q = 0; q + 1 < pf.length; q++) { const [o0, h0] = pf[q]!, [o1, h1] = pf[q + 1]!, nn: V3 = [N3[0] * (h0 - h1), N3[1] * (h0 - h1), o1 - o0]; K.quad(Pt(xa, o0, h0), Pt(xb, o0, h0), Pt(xb, o1, h1), Pt(xa, o1, h1), SLOT.RAIL, nn, [0.95 + 0.1 * q / 4, 0.95 + 0.1 * q / 4, 0.95 + 0.1 * (q + 1) / 4, 0.95 + 0.1 * (q + 1) / 4] as [number, number, number, number]); }
         if (!lod && !K.mid) for (let g = 0; g < 3; g++) { // reef growth on the pad
           const rr = r(60 + g + arm * 3); if (rr > 0.55) continue;
@@ -214,6 +214,10 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
           if (kind3 === 0) { K.prism(pp[0], pp[1], 0.03, pp[2], pp[2] + 0.07, SLOT.AWNING, 0.02, 1.05); K.prism(pp[0], pp[1], 0.016, pp[2] + 0.07, pp[2] + 0.1, SLOT.AWNING, 0.012, 1.12); }
           else if (kind3 === 1) K.prism(pp[0], pp[1], 0.026, pp[2], pp[2] + 0.06, SLOT.PLANK, 0.02, 1);
           else { K.prism(pp[0], pp[1], 0.007, pp[2], pp[2] + 0.2, SLOT.LEAF, 0.004, 1); K.prism(pp[0] + 0.02, pp[1], 0.006, pp[2], pp[2] + 0.15, SLOT.LEAF, 0.004, 0.9); }
+        }
+        if (!lod && !K.mid && x1 - x0 > 0.2) for (const lx of [x0 + 0.1 * (x1 - x0) + 0.02, x1 - 0.1 * (x1 - x0) - 0.02]) { // two splayed steel legs with round foot plates (the hull stands on legs, not just a ring)
+          K.beam(Pt(lx, 0.0, 0.2), Pt(lx, 0.14, 0.02), N3, 0.05, 0.045, SLOT.RAIL, 1, 0.012);
+          const fp = Pt(lx, 0.15, 0.0); K.prism(fp[0], fp[1], 0.06, 0, 0.022, SLOT.RAIL, 0.02, 0.9);
         }
         continue;
       }
@@ -243,6 +247,13 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
         else stoneWall(K, { at: (s, z, o) => Pt(s, PO + o, z), n: N3, u: U3, s0: x0, s1: x1, z0, z1, seed: seed * 211 + arm * 53 + 17 + bi, row: 0.1, slot: SLOT.STONEB + owner });
       });
     }
+  }
+
+  // Kelp Hollow: a steel ladder up the outside of a hull wall (rails and rungs), the same arm on every storey of a cell so stacked hulls share one ladder; none on a door, garage or blind wall.
+  if (HULL && !lod && !K.mid && kind !== 'door' && kind !== 'garage' && kind !== 'blind' && rnd(seed * 17 + arm, 91) < 0.34) {
+    const ls = LM * 0.82;
+    for (const sg of [-1, 1]) K.beam(Pt(ls + sg * 0.035, 0.02, 0.02), Pt(ls + sg * 0.035, 0.02, FH - 0.02), N3, 0.014, 0.03, SLOT.RAIL, 1, 0.004);
+    for (let q = 0; q < 6; q++) { const z = 0.1 + q * 0.1; K.beam(Pt(ls - 0.035, 0.02, z), Pt(ls + 0.035, 0.02, z), N3, 0.012, 0.026, SLOT.RAIL, 1.05, 0.003); }
   }
 
   // Openings.
