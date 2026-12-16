@@ -9,6 +9,7 @@ import { attachPointer } from './input/pointer';
 import { createToolbar } from './ui/tools';
 import { createLevelPicker } from './ui/levels';
 import { createTubeClearance, createTubeView } from './render/tubes';
+import { createDomeView } from './render/domes';
 import { clearGenerated, generateTown } from './town/generate';
 import { createClockPanel } from './ui/clock';
 import { createColourPicker } from './ui/colours';
@@ -156,6 +157,8 @@ const colours = createColourPicker(document.body);
 const tubeRules = theme().build.tubes;
 /** Tubes (R13; worlds with `Theme.build.tubes`): the Road tool lays them at the level picked here. */
 const tubesView = createTubeView(view.scene);
+/** Glass bubble roofs (R13; worlds with `Theme.build.domes`). */
+const domesView = theme().build.domes ? createDomeView(view.scene) : null;
 const levels = createLevelPicker(document.body);
 const toolbar = createToolbar(document.body, (t) => { levels.show(!!tubeRules && t === 'road'); colours.show(t === 'house' || t === 'shop' || t === 'paint'); tags.tool(t === 'paint'); refreshHover(); });
 // R7 #74: names and shop signs
@@ -439,6 +442,7 @@ view.renderer.setAnimationLoop((now) => {
   eventsView.update(events, view.camera.position, now / 1000, light.home);
   tubesView.sync(w.grid, w.occ, w.town.version);
   tubesView.setLight(light.sunI);
+  if (domesView) { domesView.sync(w.grid, w.occ, w.town.version); domesView.setLight(light.sunI); }
   village.update(view.camera.position, now / 1000, { town: w.town, hour: clock.hour, season });
   sitesView.update(view.camera.position, season, clock.hour);
   figures.draw(w.peds.walkers.values(), w.peds.outdoors.outings, w.peds.strolls.walkers, events.guests, w.peds.crew.workers);

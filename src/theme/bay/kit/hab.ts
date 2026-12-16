@@ -1,19 +1,32 @@
 // Red Dust Outpost (R12 #134): the roof of a habitat cell corner, a shallow printed-regolith dome. Authored per roof corner like the terrace deck it replaces.
 // (Flat-shaded facets: per-vertex normals cracked the surface in the renderer's cell warp.) The dome peaks over the vertex (s = t = 0) and falls to the eave line at radius 1 (the cell's inner lines), so a lone vertex is a dome and a wide hab a cluster of domes.
-import { FLOOR_HEIGHT, QUAD } from '../../../config';
-import { Frame, Kit, SLOT, norm, rnd, type NV, type V3 } from '../../../modules/kit';
+import { FLOOR_HEIGHT } from '../../../config';
+import { Frame, Kit, SLOT, rnd, type V3 } from '../../../modules/kit';
 import type { States } from '../../../modules/select';
 import type { RoofSurf } from './roof';
 import { extras } from './extras';
 
 const H0 = FLOOR_HEIGHT * 0.42; // dome rise
+/** Kelp hull roof corner: a flat steel deck in the cap colour and a low rounded collar ring along the two outer edges of the quadrant (the glass bubble over it is drawn by render/domes.ts; no reef growth, it would sit on the glass). */
+function hullDeck(K: Kit, S: RoofSurf, k: number, lod: boolean): void {
+  const slot = SLOT.ROOF + k, z = 0.012, up: V3 = [0, 0, 1];
+  K.quad([...S.xy(0, 0), z], [...S.xy(1, 0), z], [...S.xy(1, 1), z], [...S.xy(0, 1), z], slot, up, [1.05, 1.05, 1.05, 1.05]);
+  if (lod) return;
+  const r = 0.9; // collar: a sloped inner face and a flat top, along s = 1 and t = 1
+  for (const [x0, x1] of [[r, 0.965], [0.965, 1.015]] as const) {
+    const z0 = x0 === r ? z : 0.05, z1 = 0.05;
+    K.quad([...S.xy(x0, 0), z0], [...S.xy(x1, 0), z1], [...S.xy(x1, 1.015), z1], [...S.xy(x0, 1.015), z0], slot, up, [1, 1.08, 1.08, 1]);
+    K.quad([...S.xy(0, x0), z0], [...S.xy(0, x1), z1], [...S.xy(1.015, x1), z1], [...S.xy(1.015, x0), z0], slot, up, [1, 1.08, 1.08, 1]);
+  }
+}
 export function habRoof(K: Kit, S: RoofSurf, _c: States, k: number, seed: number, lod: boolean): void {
-  const hull = !!extras().hull, H = hull ? H0 * 1.5 : H0; // (Kelp Hollow: a rounder, taller hull cap)
+  const H = H0;
+  if (extras().hull) return hullDeck(K, S, k, lod); // (Kelp Hollow: the roof is a glass bubble drawn by render/domes.ts; the kit leaves a steel deck with a collar ring)
   const slot = SLOT.ROOF + k, id = (seed * 131 + k * 17) * 1009 + 77;
   const o = S.xy(0, 0), es = S.xy(1, 0);
   const f = (s: number, t: number) => (1 - s * s) * (1 - t * t); // a smooth cap over the cell quadrant with no clamp or kink (so the normals are clean): it meets its neighbours' domes at the eave line, so a block is a cluster of domes
-  const z = (s: number, t: number) => hull ? 0.012 * f(s, t) + H * f(s, t) - 0.035 * (1 - f(s, t)) ** 3 : 0.012 + H * f(s, t); // (Kelp hull: the cap rim sinks a little under the wall top, so no dark roof lip shows at the join of stacked storeys)
-  const N = lod ? (hull ? 2 : 3) : K.mid ? (hull ? 4 : 4) : hull ? 9 : 8; // (the Kelp hull cap: fewer rings, its normals are analytic and smooth)
+  const z = (s: number, t: number) => 0.012 + H * f(s, t);
+  const N = lod ? 3 : K.mid ? 4 : 8;
   const pt = (s: number, t: number): V3 => { const [x, y] = S.xy(s, t); return [x, y, z(s, t)]; };
   // Smooth normals from the analytic surface (the same function at every shared point, so neighbouring quads and cells agree), and fine print rings (alternating slight shade bands by height).
   const nrm = (s: number, t: number): [number, number, number] => {
@@ -30,29 +43,10 @@ export function habRoof(K: Kit, S: RoofSurf, _c: States, k: number, seed: number
   const M = N;
   for (let i = 0; i < M; i++) for (let j = 0; j < M; j++) {
     const s0 = i / M, s1 = (i + 1) / M, t0 = j / M, t1 = (j + 1) / M;
-    if (hull) { // Kelp hull cap: the analytic surface normal at every vertex (in the metric cell frame, the engine warps it), so the dome shades as one smooth curve; a gentle baked tone only
-      const nm = (s: number, t: number): NV => { const e = 0.01, g = (u: number, v: number) => z(u, v), gx = (g(s + e, t) - g(s - e, t)) / (2 * e * QUAD), gy = (g(s, t + e) - g(s, t - e)) / (2 * e * QUAD); const [ax, ay] = S.xy(1, 0), [bx, by] = S.xy(0, 1), dx = ax - o[0], dy = ay - o[1], ex = bx - o[0], ey = by - o[1], det = dx * ey - dy * ex || 1e-9; const px = (gx * ey - gy * dy) / det, py = (-gx * ex + gy * dx) / det; return norm([-px, -py, 1]); }; // (g/s, g/t chain rule onto x and y of the cell frame)
-      const tn = (s: number, t: number) => 0.94 + 0.08 * nm(s, t)[2];
-      K.quad(pt(s0, t0), pt(s1, t0), pt(s1, t1), pt(s0, t1), slot, [0, 0, 1], [tn(s0, t0), tn(s1, t0), tn(s1, t1), tn(s0, t1)], [nm(s0, t0), nm(s1, t0), nm(s1, t1), nm(s0, t1)]);
-    } else K.quad(pt(s0, t0), pt(s1, t0), pt(s1, t1), pt(s0, t1), slot, [0, 0, 1], [sh(s0, t0), sh(s1, t0), sh(s1, t1), sh(s0, t1)], [UP, UP, UP, UP]);
-  }
-  if (hull && (((extras().mast ?? 0) >> k) & 1)) { // a surface buoy mast on the tallest hulls: a steel mast from the cap, a brass collar, a coral-orange buoy and a cool lamp on top (every quadrant of the vertex draws the same mast)
-    const [mx, my, mz] = pt(0, 0), top = mz + 0.62;
-    if (!lod) { K.prism(mx, my, 0.032, mz - 0.01, mz + 0.04, SLOT.RAIL, 0.016, 1); K.prism(mx, my, 0.013, mz + 0.03, top, SLOT.RAIL, 0.006, 1); }
-    else K.prism(mx, my, 0.014, mz - 0.01, top, SLOT.RAIL, 0.005, 1);
-    K.prism(mx, my, 0.055, top - 0.1, top + 0.01, SLOT.AWNING, 0.03, 1.02);
-    if (!lod) { K.prism(mx, my, 0.016, top - 0.05, top - 0.02, SLOT.RIB, 0.006, 1.05); K.prism(mx, my, 0.03, top + 0.01, top + 0.05, SLOT.LAMP, 0.015, 1); }
+    K.quad(pt(s0, t0), pt(s1, t0), pt(s1, t1), pt(s0, t1), slot, [0, 0, 1], [sh(s0, t0), sh(s1, t0), sh(s1, t1), sh(s0, t1)], [UP, UP, UP, UP]);
   }
   if (lod || K.mid) return;
   // Roof furniture, one at most per quadrant (a vent, a hatch with a safety-orange beacon, or a short comms mast), in the white and aluminium of the hab.
-  if (hull) { // reef growth on the cap in place of furniture: coral heads, a sponge, a kelp tuft (and a brass hatch ring now and then)
-    const q = rnd(id, 61), pc = pt(0.3 + 0.3 * rnd(id, 62), 0.3 + 0.3 * rnd(id, 63));
-    if (q < 0.3) { K.prism(pc[0], pc[1], 0.05, pc[2] - 0.01, pc[2] + 0.07, SLOT.AWNING, 0.03, 1.05); K.prism(pc[0], pc[1], 0.028, pc[2] + 0.07, pc[2] + 0.11, SLOT.AWNING, 0.02, 1.12); }
-    else if (q < 0.5) K.prism(pc[0], pc[1], 0.04, pc[2] - 0.01, pc[2] + 0.05, SLOT.PLANK, 0.03, 1);
-    else if (q < 0.7) for (let i = 0; i < 3; i++) K.prism(pc[0] + (i - 1) * 0.03, pc[1] + 0.01 * i, 0.012, pc[2] - 0.01, pc[2] + 0.08 + 0.03 * i, SLOT.LEAF, 0.009, 1);
-    else if (q < 0.8) { K.prism(pc[0], pc[1], 0.06, pc[2] - 0.01, pc[2] + 0.03, SLOT.TRIM, 0.02, 1); K.prism(pc[0], pc[1], 0.04, pc[2] + 0.03, pc[2] + 0.045, SLOT.RIB, 0.015, 1.05); }
-    return;
-  }
   const r = rnd(id, 61), p = pt(0.42, 0.42), [px, py, pz] = p, dl = Math.hypot(es[0] - o[0], es[1] - o[1]) || 1, F = new Frame([px, py, pz], (es[0] - o[0]) / dl, (es[1] - o[1]) / dl);
   if (r < 0.2) { K.prism(px, py, 0.045, pz - 0.01, pz + 0.05, SLOT.TRIM, 0.02, 1); K.prism(px, py, 0.03, pz + 0.05, pz + 0.075, SLOT.RIB, 0.012, 1.05); }
   else if (r < 0.34) { K.prism(px, py, 0.06, pz - 0.01, pz + 0.035, SLOT.TRIM, 0.025, 1); K.prism(px, py, 0.035, pz + 0.035, pz + 0.05, SLOT.GLASS, 0.015, 1); K.prism(px + 0.05, py, 0.01, pz + 0.035, pz + 0.07, SLOT.DOOR, 0.004, 1.1); }

@@ -33,7 +33,7 @@ export const kelpTheme: Theme = {
   trades: tradeKit,
   kit: { ...bayTheme.kit, building, ground },
   // rounded hull caps (no gables, spires or chimneys), sand streets with no paint
-  build: { ...bayTheme.build, spires: false, chimney: { gable: 0, hip: 0 }, floorsAt, plots: { max: 2, rare: 0.3 }, lane: { unpaved: true }, tall: { towerFloors: 3, keepFloors: 99, keepCells: 99, roof: 2 }, tubes: { maxLevel: 3, acrylic: 0xa8eef0, steel: 0xe8e4d4, plate: 0xc98a4e, bold: true, levelLabel: 'Deck' } },
+  build: { ...bayTheme.build, spires: false, chimney: { gable: 0, hip: 0 }, floorsAt, plots: { max: 2, rare: 0.3 }, lane: { unpaved: true }, tall: { towerFloors: 3, keepFloors: 99, keepCells: 99, roof: 2 }, tubes: { maxLevel: 3, acrylic: 0xa8eef0, steel: 0xe8e4d4, plate: 0xc98a4e, bold: true, levelLabel: 'Deck' }, domes: { glass: 0x9fd8ee, steel: 0x6f8790, lamp: 0xffc468 } },
   piers: { plain: true, pad: true, moon: true },
   props,
 };
