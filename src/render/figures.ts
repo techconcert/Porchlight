@@ -179,8 +179,22 @@ export function createCars(scene: Scene, camera: PerspectiveCamera) {
     m.setAttribute('aTint', attr(MAX_CARS, 3));
     return m;
   };
-  const meshes = kinds.map((k) => [0, 1, 2].map((lod) => {
-    const m = new InstancedMesh(geo(k, lod), mat, MAX_CARS);
+  // Walking animals (a kit vehicle with `hip`): their own material swings the legs below the hip in diagonal pairs from a per-instance phase (distance travelled along the heading); rigid vehicles share `mat`.
+  const legMat = (hip: number) => {
+    const m = mat.clone(); m.onBeforeCompile = (sh, r) => {
+      mat.onBeforeCompile(sh, r);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aPhase;').replace('#include <begin_vertex>', `#include <begin_vertex>
+float sw = sin(aPhase);
+if (transformed.y < ${hip.toFixed(4)}) { float a = sw * 0.55 * sign(transformed.x * transformed.z); float yy = transformed.y - ${hip.toFixed(4)}; transformed.y = ${hip.toFixed(4)} + yy * cos(a); transformed.z += yy * sin(a); }
+transformed.y += abs(sw) * ${(hip * 0.05).toFixed(4)};`);
+    };
+    const key = m.customProgramCacheKey.bind(m); m.customProgramCacheKey = () => key() + 'leg' + hip.toFixed(4);
+    return m;
+  };
+  const kmat = kinds.map((k) => (k.hip !== undefined ? legMat(k.hip) : mat));
+  const meshes = kinds.map((k, ki) => [0, 1, 2].map((lod) => {
+    const g = geo(k, lod); if (k.hip !== undefined) g.setAttribute('aPhase', attr(MAX_CARS, 1));
+    const m = new InstancedMesh(g, kmat[ki]!, MAX_CARS);
     m.castShadow = lod < 2; m.frustumCulled = false; m.count = 0; scene.add(m);
     return m;
   }));
@@ -194,8 +208,9 @@ export function createCars(scene: Scene, camera: PerspectiveCamera) {
       o.position.set(c.x, 0.02 + c.z + kinds[c.kind]!.travelHeight, -c.y); o.rotation.set(0, Math.atan2(c.dx, -c.dy), 0); o.scale.setScalar(Math.max(0.001, c.sc)); o.updateMatrix();
       m.setMatrixAt(i, o.matrix);
       palette[c.body % palette.length]!.toArray((m.geometry.getAttribute('aTint') as InstancedBufferAttribute).array, i * 3);
+      if (kinds[c.kind]!.hip !== undefined) (m.geometry.getAttribute('aPhase') as InstancedBufferAttribute).array[i] = (c.x * c.dx + c.y * c.dy) * 14;
     }
-    kinds.forEach((_, k) => [0, 1, 2].forEach((l) => { const m = meshes[k]![l]!; m.count = n[k]![l]!; m.instanceMatrix.needsUpdate = true; (m.geometry.getAttribute('aTint') as InstancedBufferAttribute).needsUpdate = true; }));
+    kinds.forEach((_, k) => [0, 1, 2].forEach((l) => { const m = meshes[k]![l]!; m.count = n[k]![l]!; m.instanceMatrix.needsUpdate = true; (m.geometry.getAttribute('aTint') as InstancedBufferAttribute).needsUpdate = true; const ph = m.geometry.getAttribute('aPhase') as InstancedBufferAttribute | undefined; if (ph) ph.needsUpdate = true; }));
   }
   const triangles = meshes.map((row) => row.map((m) => m.geometry.index!.count / 3));
   return { draw, setNight: (v: number) => { night.value = v; }, triangles, meshes: meshes.flat() };

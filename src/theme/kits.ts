@@ -99,6 +99,8 @@ export interface VehicleKind {
   travelHeight: number;
   /** Does it park in marked bays? One that does not is out of sight while it waits at its bay (a hangar), and still drives, queues and yields like any car. */
   parks: boolean;
+  /** Walking animals (Wildwood herds): the height of the hips in the built model (world units); everything below it swings in diagonal pairs as it travels. Absent: a rigid vehicle. */
+  hip?: number;
 }
 export interface MobilityKit { vehicles: readonly VehicleKind[] }
 

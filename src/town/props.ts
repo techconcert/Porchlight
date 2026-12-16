@@ -194,6 +194,13 @@ export function placeProps(grid: Grid, occ: Occupancy, nbrs: number[][], buildin
       if (have.has(v) || gard.has(v) || !free(v) || plaza.has(v) || !treeClear(grid, occ, nbrs, v) || unit(v, 61) >= 0.34) continue;
       for (const t of clump(grid, nbrs, v, 95, 0, 2 + Math.floor(unit(v, 62) * 3), 0.5)) out.trees.push({ v, ...t });
     }
+    // ...and wild undergrowth (ferns, logs, stumps, boulders, mushrooms) on free vertices that hold nothing else.
+    const used = new Set(out.trees.map((t) => t.v));
+    for (let v = 0; v < grid.vertexCount; v++) {
+      if (used.has(v) || gard.has(v) || !free(v) || plaza.has(v) || unit(v, 63) >= 0.5) continue;
+      const a = unit(v, 64) * 6.2832, k = unit(v, 65);
+      out.gardens.push({ home: -1, v, x: P[v * 2]!, y: P[v * 2 + 1]!, dx: Math.cos(a), dy: Math.sin(a), kind: k < 0.4 ? 0 : k < 0.75 ? 1 : 2, seed: 1 + Math.floor(unit(v, 66) * 1000) });
+    }
   }
   // Oasis: palms only near water, layered groves (tall palm over fruit trees) along the channels (theme().props.waterTrees hops).
   const wt = theme().props.waterTrees;

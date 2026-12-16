@@ -40,8 +40,11 @@ while (!process.env.HOMES && hours < 24.2 && Date.now() - t0 < (process.env.QUIC
     if (phase && !shotOf.has(tag)) {
       shotOf.add(tag);
       await page.evaluate(() => { window.porchlight.clock.speed = 0; });
+      await wait(300);
+      const w2 = await page.evaluate((sp) => { const a = [...window.porchlight.peds.walkers.values()].find((q) => q.look[1] === sp && q.state === 'walk'); return a && { x: a.x, y: a.y, z: a.z, dx: a.dx, dy: a.dy }; }, w.sp);
+      if (w2) Object.assign(w, w2);
       const l = Math.hypot(w.dx, w.dy) || 1, nx = w.dy / l, nz = w.dx / l;
-      await view([w.x + nx * 0.55, 0.32 + w.z, -w.y + nz * 0.55], [w.x, 0.1 + w.z, -w.y]); await wait(700); await shot(`animal-${NAMES[w.sp]}-${phase}`);
+      await view([w.x + nx * 0.7, 0.55 + w.z, -w.y + nz * 0.7], [w.x, 0.08 + w.z, -w.y]); await wait(700); await shot(`animal-${NAMES[w.sp]}-${phase}`);
       await page.evaluate(() => { window.porchlight.clock.speed = 60; });
     }
   }
@@ -70,7 +73,19 @@ console.log('homes found', Object.keys(homes).map((k) => HN[k]).join(','));
 check(Object.keys(homes).length >= 4, `several home types present (${Object.keys(homes).length})`);
 for (const [hour, tag] of [[12, 'day'], [23, 'night']]) {
   await at(hour);
-  for (const [k, c] of Object.entries(homes)) { await view([c.x + 1.6, c.z + 3.2, -c.y + 2.6], [c.x, c.z + 0.2, -c.y]); await wait(900); await shot(`home-${HN[k]}-${tag}`); }
+  for (const [k, c] of Object.entries(homes)) {
+    // the clearest of eight angles: fewest trees (and the biggest crowns) between the camera and the mound, a low close view
+    const cam = await page.evaluate(([c]) => {
+      const trees = window.porchlight.props.items.trees; let best = null;
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * 6.2832, px = c.x + Math.cos(a) * 3.2, py = c.y + Math.sin(a) * 3.2; let block = 0;
+        for (const t of trees) { const dx = c.x - px, dy = c.y - py, l2 = dx * dx + dy * dy, u = Math.max(0, Math.min(1, ((t.x - px) * dx + (t.y - py) * dy) / l2)); if (Math.hypot(t.x - px - dx * u, t.y - py - dy * u) < 0.5) block++; }
+        if (!best || block < best.block) best = { block, px, py };
+      }
+      return best;
+    }, [c]);
+    await view([cam.px, c.z + 1.7, -cam.py], [c.x, c.z + 0.1, -c.y]); await wait(900); await shot(`home-${HN[k]}-${tag}`);
+  }
 }
 const day = [[0, 70, 62], [0, 0, 0]], street = [[6, 4, 8], [0, 0, 0]];
 await at(12); await view(...day); await wait(1500); await shot('overview');
