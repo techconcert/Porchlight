@@ -43,7 +43,7 @@ function rockGeometry(grid: Grid, discRadius: number): BufferGeometry {
   };
   const radii: number[] = [];
   for (let r = 0; r < rl * 0.5; r += 2.4) radii.push(r);
-  for (let r = rl * 0.5; r < rl * 1.1; r += 0.1) radii.push(r);
+  for (let r = rl * 0.5; r < rl * 1.1; r += 0.16) radii.push(r);
   for (let r = rl * 1.1; r < rl * 1.6; r += 1.2) radii.push(r);
   for (let i = 0; i <= 14; i++) radii.push(rl * 1.6 * Math.pow(discRadius / (rl * 1.6), i / 14));
   const rings = radii.length, pos = new Float32Array(rings * NS * 3), colr = new Float32Array(rings * NS * 3), idx: number[] = [];
