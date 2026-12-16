@@ -26,9 +26,9 @@ export const wallFamilies: readonly WallFamily[] = [
   { name: 'Lacquer red', tones: [0x8c3a2c, 0x7e3226, 0x9a4636], weight: 4 },
 ];
 export const roofColours: readonly RoofColour[] = [
-  { name: 'Black tile', rgb: 0x4c545e, weight: 52 },
-  { name: 'Grey tile', rgb: 0x6e767e, weight: 28 },
-  { name: 'Charcoal tile', rgb: 0x5a626c, weight: 12 },
+  { name: 'Black tile', rgb: 0x566a7c, weight: 52 },
+  { name: 'Grey tile', rgb: 0x7a8c9a, weight: 28 },
+  { name: 'Charcoal tile', rgb: 0x62768a, weight: 12 },
   { name: 'Golden thatch', rgb: 0xb89e66, weight: 2 },
   { name: 'Weathered thatch', rgb: 0x9a8454, weight: 1 },
   { name: 'Cedar shingle', rgb: 0x8a6d4a, weight: 1 },
@@ -44,7 +44,7 @@ const cars = [0x6b4a2e, 0x7a2420, 0x8a6240, 0x5a4636, 0x3b5a82, 0xc84a2e, 0x8a7a
 const colours = {
   ...bp,
   sky: 0xd4dcd8, water: 0x9fbfbb, hover: 0xffc078, roofs: roofColours.slice(0, 3).map((r) => r.rgb),
-  timber: 0x2e2a27, beam: 0x4a3322, plank: 0xb09870, stone: 0x72746e, mortar: 0x4e504b, stones,
+  timber: 0x3f2b1c, beam: 0x4a3322, plank: 0xb09870, stone: 0x72746e, mortar: 0x4e504b, stones,
   iron: 0x3a3a3e, rib: 0x8a6d4a, trim: 0x5a4330, glass: 0xe9dcb2, door: 0x6b4a2e, garage: 0x7a6040, shutter: 0x5a4330, chimney: 0x5c6266,
   leaf: 0x5a8a54, awning: 0x2f4a7a, bay: 0xa8a49a, lamp: LV.lantern, pool: LV.lantern,
   coats, pants, cars, tail: 0xffa060, road: 0x93948b, sidewalk: 0x7c9262, curb: 0x6f8458, line: 0x8e8f86,

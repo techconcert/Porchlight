@@ -21,7 +21,7 @@ import { sites } from './sites';
 import { seaParts, seaSkyKeys } from './sea';
 
 /** Generated storeys: mostly one or two (about 28% two, a rare three), as courtyard houses and farmhouses; a few more in the middle of a district. */
-function floorsAt(n: number, r: number): number { return n < 0.04 ? 3 : n < 0.3 - 0.12 * r ? 2 : 1; }
+function floorsAt(n: number, r: number): number { return n < 0.006 ? 5 : n < 0.035 ? 3 : n < 0.3 - 0.12 * r ? 2 : 1; }
 
 const sea = seaParts(bayTheme);
 const surround: SurroundKit = { ...sea.surround, shore: { sand: palette.sand, wet: palette.wet, bed: palette.bed } };
@@ -47,6 +47,9 @@ export const lanternTheme: Theme = {
     floorsAt,
     plots: { max: 2, rare: 0.3 },
     terraces: false,
+    // every storey of a stack gets a curved pent roof, and a lone vertex of three or more storeys is a pagoda: tiered, with a curled hip roof and a finial (R13)
+    tiers: true,
+    tall: { towerFloors: 3, keepFloors: 99, keepCells: 99, roof: 2 },
     spires: false,
     chimney: { gable: 0, hip: 0 },
     lane: { unpaved: true },

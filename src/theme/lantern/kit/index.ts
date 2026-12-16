@@ -10,7 +10,8 @@ import { withExtras } from '../../bay/kit/extras';
 export function building(c: States, variant: number, o: BuildingOpts = {}): Template {
   const look: BuildLook = { frame: 0, rustic: true };
   // gassho farmhouse: a thatch roof stands much steeper (a tall thick A-frame); tile roofs keep the shared pitch
-  const rise = o.shingle?.some((s) => s === 3) ? (o.rise ?? [1, 1, 1, 1]).map((r) => r * 1.7) : o.rise;
+  const tw = o.tower ?? 0;
+  const rise = o.shingle?.some((s) => s === 3) ? (o.rise ?? [1, 1, 1, 1]).map((r) => r * 1.7) : tw ? (o.rise ?? [1, 1, 1, 1]).map((r, k) => ((tw >> k) & 1 ? r * 0.62 : r)) : o.rise; // a pagoda roof is a hip, not the tall spire the engine plans
   return withExtras({ rustic: true, eastern: true }, () => buildingTemplate(c, variant, { ...o, rise, look, porch: false, dormerP: 0 }));
 }
 

@@ -21,8 +21,13 @@ const RM = rules.roofRise * FLOOR_HEIGHT; // roof rise in metres
 const SHOULDER_H = 0.06; // shoulder step above the roof edge (0.25 P)
 const HALF = QUAD * 0.5; // metres per unit of s or t
 const OV = 0.055 / HALF; // eave overhang in s/t units
-const OV_E = 0.115 / HALF; // eastern eaves reach much further out
-const FLARE_E = 0.05, CURL_E = 0.07; // eastern: the eave sweeps up, and the eave corners curl higher still
+const OV_E = 0.15 / HALF; // eastern eaves reach much further out
+const FLARE_E = 0.085, CURL_E = 0.15; // eastern: the eave sweeps up, and the eave corners curl higher still
+/** Eastern: the pitch is concave (a sagging curve from the ridge to the eave): heights below the standard ridge height follow z^CONC, so the roof is steep under the ridge and flattens towards the eave before the flare lifts the tip. A function of z alone, so neighbouring corners agree on shared borders. */
+const CONC = 1.7;
+const concave = (z: number, rm: number): number => (z <= 0 ? z : z < rm ? Math.pow(z / rm, CONC) * rm : z);
+/** Tile style of the eastern roofs: pan tiles in long narrow rows that run down the slope, with dark joints between them. */
+const STY_E = { gap: 0.16, wj: 0.02, bj: 0.01, lb: 0.024, lbj: 0.004, tone: 0.98, toneJ: 0.1, yaw: 0.002 };
 /** Depth of the cone skirt below the eave: small, because the wall top is level with the eave and anything deeper shows the plaster and timber above the roof at the shaft corners. */
 const SKIRT = 0.012;
 const FLARE = 0.015, SAG = 0.012; // metres (gentle: the references flare a little, never a pagoda)
@@ -123,7 +128,7 @@ export function roofSurface(c: States, k: number, gable: number, terr = 0, rise:
   const low = (j: number) => c[j] === 0 || ((terr >> j) & 1) === 1;
   const valS = ((mods.valley >> k) & 1) === 1, valT = ((mods.valley >> (4 + k)) & 1) === 1;
   const shS = gA && ((mods.shoulder >> k) & 1) === 1, shT = gB && ((mods.shoulder >> (4 + k)) & 1) === 1;
-  const cone = ((mods.tower >> k) & 1) === 1;
+  const cone = ((mods.tower >> k) & 1) === 1 && !extras().eastern; // (eastern: a pagoda is a steep hip with curled eaves, not a cone)
   const nA = low(k1) || valS, nB = low(k3) || valT;
   // Gambrel/mansard profile, half-hip gable ends, wide hall ridge borders, and a lean-to (a roof corner whose neighbour is a taller wall: only a lone annex gets here).
   const bell = extras().eastern || extras().alpine ? 0 : ((mods.bell ?? 0) >> k) & 1,
@@ -153,16 +158,19 @@ export function roofSurface(c: States, k: number, gable: number, terr = 0, rise:
     else if (vkLean && lS && eaveT) z = RM * ((1 - s) * (1 - t) * ra + s * rs * leanEnd(t)); // Viking lean-to: one clean pitched plane up to the wall, level along it, hipped down at the open end (no peak at the wall midpoint)
     else if (vkLean && lT && eaveS) z = RM * ((1 - s) * (1 - t) * ra + t * rt * leanEnd(s));
     else z = RM * ((1 - s) * (1 - t) * ra + s * (1 - t) * fB * rs + s * t * fC * rc + (1 - s) * t * fD * rt);
+    if (E) z = concave(z, RM);
     // Half-hip: the gable wall stops at HIP_CUT of the ridge and a small hip slopes back from it.
     if (halfS && eaveT) z = smin(z, RM * ra * (HIP_CUT + (1 - HIP_CUT) * ((1 - s) / HIP_LEN)), 0.02);
     if (halfT && eaveS) z = smin(z, RM * ra * (HIP_CUT + (1 - HIP_CUT) * ((1 - t) / HIP_LEN)), 0.02);
     // Flare fades out towards a border shared with another roof corner, which does not know about this eave.
-    if (eaveS) z += FL * sq(clamp((s - 0.5) / 0.5)) * (nB ? 1 : 1 - t * t);
-    if (eaveT) z += FL * sq(clamp((t - 0.5) / 0.5)) * (nA ? 1 : 1 - s * s);
+    const fl = (x: number) => (E ? sq(clamp((x - 0.45) / 0.55, 0, 1.6)) : sq(clamp((x - 0.5) / 0.5))); // eastern: the sweep goes on past the wall line, over the deep overhang
+    if (eaveS) z += FL * fl(s) * (nB ? 1 : 1 - t * t);
+    if (eaveT) z += FL * fl(t) * (nA ? 1 : 1 - s * s);
     if (E) { // upturned eave corners: where an eave meets a gable end (or a hip corner) the edge curls up
-      if (eaveS && gB) z += CURL_E * sq(clamp((s - 0.6) / 0.4)) * sq(clamp((t - 0.6) / 0.4));
-      if (eaveT && gA) z += CURL_E * sq(clamp((t - 0.6) / 0.4)) * sq(clamp((s - 0.6) / 0.4));
-      if (eaveS && eaveT) z += CURL_E * sq(clamp((s - 0.6) / 0.4)) * sq(clamp((t - 0.6) / 0.4));
+      const cu = (x: number) => sq(clamp((x - 0.62) / 0.4, 0, 1.5));
+      if (eaveS && gB) z += CURL_E * cu(s) * cu(t);
+      if (eaveT && gA) z += CURL_E * cu(t) * cu(s);
+      if (eaveS && eaveT) z += CURL_E * cu(s) * cu(t);
     }
     if (!E && !nA) z -= SAG * s * s * sq(1 - clamp(t));
     if (!E && !nB) z -= SAG * t * t * sq(1 - clamp(s));
@@ -209,7 +217,7 @@ const addN = (n: NV, d: V3, k: number): NV => { const v: NV = [n[0] + d[0] * k, 
 const scaleN = (n: NV, k: number): NV => { const v: NV = [n[0] * k, n[1] * k, n[2] * k]; v.f = n.f; return v; };
 
 function tile(K: Kit, S3: Surf3, slot: number, id: number, bot: number, top: number, a0: number, a1: number, zRef: number, lim: ((along: number) => number) | undefined, even: boolean, style: number, tv: Tile): void {
-  const r = (n: number) => rnd(id, n), st = STY[style]!;
+  const r = (n: number) => rnd(id, n), st = extras().eastern && style === 1 ? STY_E : STY[style]!;
   const w = a1 - a0, g = st.gap * w;
   const x0 = a0 + g + (r(1) - 0.5) * st.wj * w, x1 = a1 - g + (r(2) - 0.5) * st.wj * w;
   const bb = even ? bot : bot + (r(3) - 0.5) * st.bj * (bot - top), len = bb - top;
@@ -274,7 +282,7 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
     return { hf: () => 0, xy: S.xy, chimAt: [0.38, 0.38] };
   }
   const slot = SLOT.ROOF + k;
-  const sty = o.shingle?.[k] ?? 0, colsF = rules.shingle.cols[sty]! * COLS_F;
+  const sty = o.shingle?.[k] ?? 0, colsF = rules.shingle.cols[sty]! * COLS_F * (extras().eastern && sty === 1 ? 2 : 1);
   const id = (o.seed * 131 + k * 17) * 1009;
   const side = o.chimSide ?? 0;
   const out: RoofOut = { hf: (s, t) => S.h(s, t) / FLOOR_HEIGHT, xy: S.xy, chimAt: o.chimMode === 1 ? (side === 0 ? [1, 0.45] : [0.45, 1]) : o.chimMode === 2 ? (side === 0 ? [1, 0.3] : [0.3, 1]) : [0.28, 0.28] };
@@ -454,7 +462,7 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
   if (o.cupola) cupola(K, S.p3(0, 0), SLOT.WALL + k, o.seed * 31 + k);
 
   // Shingles.
-  const idBase = id, NC = K.mid ? 4 : COURSES, dr = 1 / NC; // tier 1: fewer, larger tiles
+  const EAST = !!extras().eastern && sty === 1, idBase = id, NC = EAST ? (K.mid ? 3 : 6) : K.mid ? 4 : COURSES, dr = 1 / NC; // tier 1: fewer, larger tiles (eastern: long courses, many columns, so the pan tiles run down the slope)
   const cover = extras().cover?.(sty) ?? null; // a world's own covering (sod, planks) in place of the tiles
   if (cover) coverRoof(K, S, NF!, cover, slot, aoAt, id);
   const coneCorner = ((o.tower ?? 0) >> k & 1) === 1;
@@ -508,9 +516,10 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
       // A rounded roll along the ridge (this quadrant's half, from the crest down to its own side; the neighbour adds the other half).
       const N = 10, tone = sty === 1 ? 1.1 : 1.0;
       // Eastern: the ridge is a fat rolled tile cap whose gable end rises in a little horn.
-      const endGable = alongT ? S.gA : S.gB, horn = (u: number) => (extras().eastern && !thatch && endGable ? 0.05 * sq(clamp((u - 0.72) / 0.28)) : 0);
+      const endGable = alongT ? S.gA : S.gB, horn = (u: number) => (extras().eastern && !thatch && endGable ? 0.13 * sq(clamp((u - 0.6) / 0.4)) : 0);
       const line = Array.from({ length: N + 1 }, (_, i) => { const q = on(i / N, 0); return horn(i / N) ? ([q[0], q[1], q[2] + horn(i / N)] as V3) : q; });
-      roll(K, line, acrossDir, thatch ? THATCH_CAP : extras().eastern ? 0.066 : sty === 2 ? 0.062 : 0.046, Math.PI / 2, -0.15, capSlot, (i, phi) => tone * (0.86 + 0.3 * rnd(idBase, i >> 1)) * (0.8 + 0.4 * Math.max(0, Math.sin(phi))), thatch);
+      roll(K, line, acrossDir, thatch ? THATCH_CAP : extras().eastern ? 0.075 : sty === 2 ? 0.062 : 0.046, Math.PI / 2, -0.15, capSlot, (i, phi) => tone * (0.86 + 0.3 * rnd(idBase, i >> 1)) * (0.8 + 0.4 * Math.max(0, Math.sin(phi))), thatch);
+      if (extras().eastern && !thatch && endGable) { const q = line[N]!; K.prism(q[0], q[1], 0.034, q[2] - 0.01, q[2] + 0.075, capSlot, 0.014, 1.1); K.prism(q[0], q[1], 0.02, q[2] + 0.075, q[2] + 0.12, SLOT.LAMP, 0.01, 1.1); } // the ridge-end ornament: a fat tile cap with a pale knob (shibi)
     }
   }
 
@@ -522,9 +531,9 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
   }
 
   // Hip caps: a rounded roll down the hip, tapering to a soft end at the eave corner (terracotta on slate, a thick roll on shake).
-  if (S.eaveS && S.eaveT && !((o.tower ?? 0) >> k & 1)) { // not on a tower cone: its eight sides have no hips, and the diagonal runs out past the eave
+  if (S.eaveS && S.eaveT && (!((o.tower ?? 0) >> k & 1) || extras().eastern)) { // not on a tower cone: its eight sides have no hips, and the diagonal runs out past the eave
     const capSlot = sty === 1 ? SLOT.CHIMNEY : slot;
-    const N = 10, line = Array.from({ length: N + 1 }, (_, i) => S.p3((i / N) * 0.98, (i / N) * 0.98)), tone = sty === 1 ? 1.1 : 1.0;
+    const N = 10, line = Array.from({ length: N + 1 }, (_, i) => S.p3((i / N) * (extras().eastern ? Math.min(sMax, tMax) - 0.02 : 0.98), (i / N) * (extras().eastern ? Math.min(sMax, tMax) - 0.02 : 0.98))), tone = sty === 1 ? 1.1 : 1.0;
     roll(K, line, null, thatch ? THATCH_CAP * 0.85 : sty === 2 ? 0.062 : 0.046, -0.15, Math.PI + 0.15, capSlot, (i, phi) => tone * (0.86 + 0.3 * rnd(idBase + 77, i >> 1)) * (0.8 + 0.4 * Math.max(0, Math.sin(phi))), !thatch);
   }
 
@@ -602,6 +611,13 @@ function dormer(K: Kit, S: RoofSurf, o: RoofCtx, k: number, alongT: boolean, id:
 
 /** Finial on a tower cone: a turned post, a bead and a tip (terracotta), chamfered like everything else. */
 function finial(K: Kit, [x, y, z]: V3): void {
+  if (extras().eastern) { // pagoda sōrin: a pole through nine stacked rings, a water flame and a jewel
+    K.prism(x, y, 0.014, z - 0.03, z + 0.4, SLOT.TIMBER, 0.005, 1);
+    for (let i = 0; i < 7; i++) K.prism(x, y, 0.05 - i * 0.004, z + 0.07 + i * 0.045, z + 0.095 + i * 0.045, SLOT.CHIMNEY, 0.012, 1.05);
+    K.prism(x, y, 0.03, z + 0.04, z + 0.07, SLOT.CHIMNEY, 0.012, 0.95);
+    K.prism(x, y, 0.02, z + 0.4, z + 0.47, SLOT.LAMP, 0.01, 1.2);
+    return;
+  }
   K.prism(x, y, 0.016, z - 0.03, z + 0.11, SLOT.TIMBER, 0.006, 1);
   K.prism(x, y, 0.034, z + 0.11, z + 0.16, SLOT.CHIMNEY, 0.012, 1);
   K.prism(x, y, 0.014, z + 0.16, z + 0.23, SLOT.TIMBER, 0.005, 1);
