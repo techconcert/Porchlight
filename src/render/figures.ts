@@ -200,12 +200,13 @@ transformed.y += abs(sw) * ${(hip * 0.05).toFixed(4)};`);
   }));
   const palette = [0xdc5a45, 0x5b83c7, 0xf2c24a, 0x6fae92, 0xf2eadc, 0xd98c7a, 0x9a6bc0, 0x7fb86a].map((c) => new Color(c));
   /** Draw every car (parked, driving, fading). Grid (x, y) -> world (x, z, -y). */
-  function draw(cars: Iterable<Car>): void {
+  function draw(cars: Iterable<Car>, clear?: (x: number, y: number) => number): void {
     const n = kinds.map(() => [0, 0, 0]), cp = camera.position;
     for (const c of cars) {
       const lod = lodOf(Math.hypot(cp.x - c.x, cp.y - 0.15, cp.z + c.y), RINGS_C), m = meshes[c.kind]![lod]!, i = n[c.kind]![lod]!++;
       if (i >= MAX_CARS) { n[c.kind]![lod]!--; continue; }
-      o.position.set(c.x, 0.02 + c.z + kinds[c.kind]!.travelHeight, -c.y); o.rotation.set(0, Math.atan2(c.dx, -c.dy), 0); o.scale.setScalar(Math.max(0.001, c.sc)); o.updateMatrix();
+      const th = kinds[c.kind]!.travelHeight, up = clear && th > 0 ? clear(c.x, c.y) : 0; // (a hovering vehicle rises over a tube that spans its road)
+      o.position.set(c.x, 0.02 + c.z + Math.max(th, up > 0 ? up + 0.08 - c.z : 0), -c.y); o.rotation.set(0, Math.atan2(c.dx, -c.dy), 0); o.scale.setScalar(Math.max(0.001, c.sc)); o.updateMatrix();
       m.setMatrixAt(i, o.matrix);
       palette[c.body % palette.length]!.toArray((m.geometry.getAttribute('aTint') as InstancedBufferAttribute).array, i * 3);
       if (kinds[c.kind]!.hip !== undefined) (m.geometry.getAttribute('aPhase') as InstancedBufferAttribute).array[i] = (c.x * c.dx + c.y * c.dy) * 14;

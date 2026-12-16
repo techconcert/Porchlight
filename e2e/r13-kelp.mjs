@@ -6,7 +6,7 @@ const f = await launch({ port: 5182, dsf: 1, frozen: true, query: '?world=kelp&w
 const { page, errors, wait, view, at } = f;
 const fails = [];
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) fails.push(msg); };
-const PFX = 'p3';
+const PFX = 'p4';
 const shot = async (name) => { const path = `${OUT}${PFX}-${name}.png`; await page.screenshot({ path }); console.log('shot', path, statSync(path).size, 'bytes'); };
 
 check(await page.evaluate(async () => (await import('/src/theme/index.ts')).theme().id) === 'kelp', 'theme is kelp');
@@ -25,16 +25,17 @@ while (!process.env.ONLY && hours < 24.2 && Date.now() - t0 < 480000) {
     const { clock, traffic, peds } = window.porchlight;
     return { hour: clock.hour, cars: [...traffic.cars.values()].filter((c) => c.state === 'drive' && c.sc > 0.9).map((c) => ({ id: c.id, kind: c.kind, x: c.x, y: c.y, z: c.z })), actors: peds.actors().filter((a) => a.act !== 'work-walk' && a.act !== 'home-walk' && a.act !== 'stroll' && a.act !== 'stroll-home').map((a) => ({ act: a.act, x: a.x, y: a.y, z: a.z })) };
   });
-  if (process.env.QUICK && s.cars.length >= 2) break;
   hours += (s.hour - last + 24) % 24; last = s.hour;
   for (const c of s.cars) { kinds.add(c.kind); const p = prev.get(c.id); if (p && Math.hypot(p.x - c.x, p.y - c.y) > 0.01) moved++; prev.set(c.id, c); }
   for (const a of s.actors) acts.add(a.act);
+  if (process.env.QUICK && moved > 0 && acts.size >= 1 && s.cars.length >= 1) break;
   const c = s.cars.find((c) => !kindShot.has(c.kind));
   const a = s.actors.find((a) => !actShot.has(a.act) && a.act !== 'chat');
   const target = c ? { name: `closeup-sub-kind${c.kind}`, x: c.x, y: c.y, z: c.z, d: 0.9, mark: () => kindShot.add(c.kind) } : a ? { name: `closeup-act-${a.act}`, x: a.x, y: a.y, z: a.z, d: 0.55, mark: () => actShot.add(a.act) } : null;
   if (target && kindShot.size + actShot.size < 8) {
     await page.evaluate(() => { window.porchlight.clock.speed = 0; });
-    await view([target.x + target.d, 0.3 + target.z, -target.y + target.d * 1.1], [target.x, 0.12 + target.z, -target.y]); // (a car's z already holds the travel height)
+    const th = target.name.startsWith('closeup-sub') ? 0.66 : 0; // (a sub or scooter hovers 0.62 to 0.66 over the route height)
+    await view([target.x + target.d, 0.3 + th + target.z, -target.y + target.d * 1.1], [target.x, 0.12 + th + target.z, -target.y]);
     await wait(900); await shot(target.name); target.mark();
     await page.evaluate(() => { window.porchlight.clock.speed = 60; });
   }
@@ -59,7 +60,7 @@ for (let i = 0; i < 2 && driving.length; i++) {
   const c = await page.evaluate(([id, k]) => { const car = window.porchlight.traffic.cars.get(id); car.kind = k; const l = Math.hypot(car.dx, car.dy) || 1; car.sc = 1; return { x: car.x, y: car.y, z: car.z, dx: car.dx / l, dy: car.dy / l, kind: car.kind }; }, [driving[i % driving.length], i]);
   console.log('vehicle', i, JSON.stringify(c));
   for (const [name, d, h] of [['side', 1.3, 0.3], ['near', 0.8, 0.22]]) {
-    await view([c.x + c.dy * d, h + c.z, -c.y + c.dx * d], [c.x, 0.22 + c.z, -c.y]); // (z already holds the travel height)
+    await view([c.x + c.dy * d, h + 0.66 + c.z, -c.y + c.dx * d], [c.x, 0.22 + 0.66 + c.z, -c.y]); // (z is the route height; the sub hovers 0.62 to 0.66 above it)
     await wait(900); await shot(`closeup-vehicle${i}-${name}`);
   }
 }
@@ -123,7 +124,7 @@ if (scene.tower) {
   const dl = Math.hypot(t.x2 - t.x, t.y2 - t.y), px = -(t.y2 - t.y) / dl, py = (t.x2 - t.x) / dl; side = async (name, d, h, dy, sg) => { if (ONLY && !ONLY.test(name)) return; await view([mx + px * d * sg, t.z + h, -(my + py * d * sg)], [mx, t.z + dy, -my]); await wait(1100); await shot(name); };
   await side('tubes-levels', 6.0, 4.6, 1.2, 1);
   await side('tubes-levels-b', 6.0, 4.6, 1.2, -1);
-  await side('tubes-close', 2.8, 4.4, 1.5, 1);
+  await side('tubes-close', 3.6, 3.4, 1.3, -1); // (the +1 side is blocked by the hull pair; the -1 side looks into the gap between them)
   await side('tubes-low', 4.5, 1.5, 1.3, -1);
   await ring('hull-tower-top', t.x, t.y, t.z, 5.0, 5.2, 2.2, 0.4);
   await ring('hull-tower-mid', t.x, t.y, t.z, 3.6, 3.2, 1.8, 2.4);

@@ -8,7 +8,7 @@ import { createScene } from './render/scene';
 import { attachPointer } from './input/pointer';
 import { createToolbar } from './ui/tools';
 import { createLevelPicker } from './ui/levels';
-import { createTubeView } from './render/tubes';
+import { createTubeClearance, createTubeView } from './render/tubes';
 import { clearGenerated, generateTown } from './town/generate';
 import { createClockPanel } from './ui/clock';
 import { createColourPicker } from './ui/colours';
@@ -95,6 +95,7 @@ view.follow.surface = (x, z) => {
 };
 const figures = createPeds(view.scene, view.camera);
 const carMeshes = createCars(view.scene, view.camera);
+let clearW: typeof w | null = null, clear: ReturnType<typeof createTubeClearance> | undefined;
 const bubbleView = createBubbles(view.scene, view.camera);
 const glows = createGlows(view.scene, view.camera);
 /** Mood and greeting bubbles (town/life.ts). */
@@ -451,7 +452,7 @@ view.renderer.setAnimationLoop((now) => {
     if (!p) stopFollow();
     else { followT += dtMs / 1000; followStep(view.controls, view.camera, p.x, -p.y, dtMs / 1000, followT); followCard.setDoing(doingText(p.act)); }
   }
-  carMeshes.draw(w.traffic.cars.values());
+  carMeshes.draw(w.traffic.cars.values(), tubeRules ? (clearW === w ? clear! : (clearW = w, clear = createTubeClearance(w.grid, w.occ))) : undefined);
   carMeshes.setNight(light.home);
   w.wildlife.update(Math.min(dtMs / 1000, 0.1) * clock.speed, clock.hour);
   wild.draw(w.wildlife);

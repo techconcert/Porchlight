@@ -29,3 +29,11 @@ Round 3 (branch r13-oasis-3, Opus review: washed out and flat):
 - Triangles: hull cap rings, porthole segments and bolts, rivets, ladder rungs, berm rails (far tier), pad reef growth, sponge segments, sea-floor props (260 to 140) trimmed. Perf (WORLD=kelp QUICK=1, summer clear 12/22): far 966k/975k tris, 139/130 calls; mid 916k/923k, 132/124 calls; street 607k/644k (was 1.12 to 1.15M far/mid).
 - Parity: r5-audit --dry vs r13m2, 30/30 identical. tsc clean; vitest theme/render/town/grid pass (src/town/generate.test.ts timed out once under load, passes alone).
 - Shots: /mnt/project-files/r13/kelp/p3-*.png (p2 deleted). Gap: p3-tubes-close is still blocked by hull caps (use p3-tubes-levels and -levels-b); night overview shows little window glow at distance.
+
+Round 4 (branch r13-oasis-4):
+- Night: `Palette.poolGain` (Kelp 1.7; default 1, Bay untouched) scales every night light pool, pool colour is now a pale warm amber (0xffd8a4), night hemisphere a little brighter. Window and lamp pools now scatter across the town at overview distance and still read well on the street.
+- Tubes vs subs: `createTubeClearance` (render/tubes.ts, test in render/tubeclear.test.ts) gives the top of the highest storey>=1 tube near (x, y), blended over 0.4; `figures.draw(cars, clear)` lifts hovering vehicles (travelHeight > 0) over it. Main passes it only where `build.tubes` exists. Level-1 tubes stand on free ground, never over a road, so they need no lift.
+- Colours: hull weights ochre 30, coral 28, cream 20, teal 12, deep blue 5, lilac 4 (was teal 22, blue 8); ochre tones more orange; caps rust 38, sand-gold 26 (new), dark steel 22, deep teal 14; noon ground fill less saturated blue so shaded ochre reads orange, not olive.
+- Moon pool rim top is now a brass band (SLOT.RIB), so the ring reads against the deck instead of looking broken.
+- e2e: shots p4-*; tubes-close now looks into the gap between the tower hulls from the open side (the +1 side is blocked); QUICK loop no longer breaks before recording; vehicle close-ups lifted by the travel height.
+Gaps: sub close-ups (p4-closeup-*) still do not frame the sub well (camera/target logic in the e2e, not the sub); a lighter rectangular sand slab shows under the moon pool pier (not traced); roof facets show faint shading seams on the hull caps; moon pool circle is 16-sided and the docked sub a simple dome.
