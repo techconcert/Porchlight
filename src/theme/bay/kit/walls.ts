@@ -519,6 +519,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
     K.quad(Pt(ac - hw - 0.02, 0.004, zc - hh - 0.02), Pt(ac + hw + 0.02, 0.004, zc - hh - 0.02), Pt(ac + hw + 0.02, 0.004, zc + hh + 0.02), Pt(ac - hw - 0.02, 0.004, zc + hh + 0.02), SLOT.DARK, N3, [0.8, 0.8, 0.8, 0.8]);
     K.quad(Pt(ac - hw, o1, zc - hh), Pt(ac + hw, o1, zc - hh), Pt(ac + hw, o1, zc + hh), Pt(ac - hw, o1, zc + hh), SLOT.GLASS, N3, [1.25, 1.25, 1.4, 1.4]);
     if (!lod) K.quad(Pt(ac - 0.006, 0.008, zc - hh), Pt(ac + 0.006, 0.008, zc - hh), Pt(ac + 0.006, 0.008, zc + hh), Pt(ac - 0.006, 0.008, zc + hh), SLOT.DARK, N3, [0.8, 0.8, 0.8, 0.8]);
+    if (!lod) for (const [x0, w] of [[-0.09, 0.03], [-0.03, 0.012]] as const) K.quad(Pt(ac + x0, o1 + 0.002, zc - hh), Pt(ac + x0 + w, o1 + 0.002, zc - hh), Pt(ac + x0 + w + 0.05, o1 + 0.002, zc + hh), Pt(ac + x0 + 0.05, o1 + 0.002, zc + hh), SLOT.TRIM, N3, [0.75, 0.75, 0.9, 0.9]); // reflection streaks on the glass
   }
   if (HULL && near && isDoor && op && !K.mid) { // the airlock: a rounded steel surround following the arch, a grab rail, a name plate and a lamp on a bracket
     const { a1: h1, a2: h2, z1: hz1 } = op, hra = (h2 - h1) / 2 + 0.03, hm = (h1 + h2) / 2, hzs = hz1 - (h2 - h1) / 2, na2 = 10;
