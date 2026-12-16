@@ -1,5 +1,6 @@
 // R14 intersection catalogue: builds deterministic small scenes, each isolating one corner/neighbour case, and shoots them at near, mid and far
 // from several azimuths (day) plus night for the glass/transparent ones. Output: <OUT>/<world>/<case>-<view>.png and one contact sheet per case.
+// --season=winter|summer (default summer; snow worlds: winter) picks the season.
 // Run: CHROME_PATH=/opt/pw-browsers/chromium-1243/chrome-linux64/chrome node e2e/r14-catalogue.mjs [world] [--core] [--only=case,case] [--port=5182] [--out=DIR] [--list]
 //   --shard=i/n runs every n-th case (parallel processes on ports 5182 and 5186; the _report.json is then _report-i.json).
 //   full set (default, Bay): near x4 azimuths, mid x4, far x2, plan, night x3.  --core: the core cases only and 4 shots each (other worlds).
@@ -306,7 +307,7 @@ let shots = 0;
 for (const [id, group, , wantNight, body] of list) {
   const tc = Date.now();
   await page.evaluate(() => window.porchlight.resetMap(1)); await wait(900);
-  await page.evaluate(() => { window.porchlight.sky.picks.weather = 'clear'; window.porchlight.sky.picks.season = 'summer'; });
+  await page.evaluate((s) => { window.porchlight.sky.picks.weather = 'clear'; window.porchlight.sky.picks.season = s; }, arg('season', 'summer'));
   await day();
   const res = await page.evaluate(({ body, group }) => {
     const C = window.__cat; C.setup(); C.hide();
@@ -319,7 +320,7 @@ for (const [id, group, , wantNight, body] of list) {
   }, { body, group });
   const rec = { id, group, ...(res.err ? { err: res.err } : { ops: res.applied, noop: res.noop }) };
   if (res.err) { console.log(`${id}: ERROR ${res.err}`); report.cases.push(rec); continue; }
-  await freeze(Number(arg('anim', 4000)));
+  await freeze(Number(arg('anim', 4000)) + (arg('season', 'summer') === 'winter' ? 6000 : 0)); // (the season eases in over ~2 s steps)
   const sc = { focus: res.focus, ext: res.ext, cx: res.cx, cz: res.cz };
   const cov = await page.evaluate(() => window.__cat.coverage());
   cov.ground.forEach((k) => report.kinds.ground.add(k)); cov.bld.forEach((k) => report.kinds.bld.add(k)); cov.keys.forEach((k) => report.kinds.keys.add(k));

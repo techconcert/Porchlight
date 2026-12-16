@@ -1,4 +1,4 @@
-import { Color, type Material } from 'three';
+import { Color, MeshDepthMaterial, RGBADepthPacking, type Material } from 'three';
 import { theme } from '../theme';
 import type { Season } from '../town/season';
 
@@ -12,6 +12,20 @@ const u = {
   uSeasonLeaf0: { value: new Color() }, uSeasonLeaf1: { value: new Color() }, uSeasonLeaf2: { value: new Color() }, uSeasonLeafK: { value: 0 },
   uSeasonPetal: { value: new Color() }, uSeasonBlossom: { value: 0 },
 };
+
+const CAP_SINK = 'if (lit > 61.5 && lit < 62.5) { float mn = 0.5 + 0.25 * sin(transformed.x * 5.3 + 1.7 * sin(transformed.z * 3.1)) + 0.15 * sin(transformed.z * 7.1 - transformed.x * 4.3) + 0.1 * sin((transformed.x + transformed.z) * 9.7); transformed -= normalize(normal) * (1.0 - uSeasonSnow) * 0.13 * (0.5 + mn); if (uSeasonSnow < 0.04) transformed = vec3(0.0); }';
+let capDepth: MeshDepthMaterial | null = null;
+/** Shadow-pass twin of the Frostfjord snow cap (sunk into the roof as the snow melts, gone when no snow lies), so the cap casts no ghost shadow on the bare roof. */
+export function capDepthMaterial(): MeshDepthMaterial {
+  if (capDepth) return capDepth;
+  const m = capDepth = new MeshDepthMaterial({ depthPacking: RGBADepthPacking });
+  m.customProgramCacheKey = () => 'capdepth';
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uSeasonSnow = u.uSeasonSnow;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float lit;\nuniform float uSeasonSnow;').replace('#include <begin_vertex>', `#include <begin_vertex>\n${CAP_SINK}`);
+  };
+  return m;
+}
 
 /** What a material draws, which decides how the season takes to it. */
 export type SeasonKind = 'ground' | 'town' | 'leaf' | 'blossom' | 'conifer' | 'prop' | 'snow';
@@ -36,7 +50,7 @@ const BODY: Record<SeasonKind, string> = {
   ground: `${MEADOW('1.0')}\n${SNOW(DRIFT('vSeasonW'), '0.55', '0.9')}`,
   // The town: `lit` says what the pixel is (render/town/shader.ts): 60 roofs, 70 asphalt, 90..150 water, above 150 the ground; window glass (up to 1 either way) stays clear.
   town: `if (vLit > 150.0) { ${MEADOW('1.0')} ${SNOW(DRIFT('vWp'), '0.55', '0.9')} }
-else if (vLit > 61.5 && vLit < 62.5) { vec2 q = vWp.xz * 4.2; float nz = 0.5 + 0.25 * sin(q.x * 1.3 + 1.7 * sin(q.y * 0.9)) + 0.15 * sin(q.y * 2.3 - q.x * 1.1) + 0.1 * sin((q.x + q.y) * 3.1); if (uSeasonSnow < 0.04 || nz > uSeasonSnow * 1.7 - 0.12) discard; diffuseColor.rgb = uSeasonSnowColor; }
+else if (vLit > 61.5 && vLit < 62.5) { if (uSeasonSnow < 0.04) discard; float shade = smoothstep(0.3, 0.85, sUp); diffuseColor.rgb = uSeasonSnowColor * mix(vec3(0.74, 0.82, 0.97), vec3(1.0), shade); }
 else if (vLit > 55.0 && vLit < 65.0) { ${SNOW('0.93', '0.25', '0.7')} }
 else if (vLit > 65.0 && vLit < 75.0) { ${SNOW('0.16', '0.6', '0.9')} }
 else if (vLit == 0.0) { ${MEADOW('0.7')} ${SNOW('0.55', '0.6', '0.95')} }`,
@@ -50,20 +64,26 @@ else if (vLit == 0.0) { ${MEADOW('0.7')} ${SNOW('0.55', '0.6', '0.95')} }`,
 /** Add the season to a lit material, keeping its patches (call after them). */
 export function withSeason<M extends Material>(m: M, kind: SeasonKind): M {
   const before = m.onBeforeCompile, key = m.customProgramCacheKey();
-  m.customProgramCacheKey = () => key + 'season-' + kind;
+  m.customProgramCacheKey = () => key + 'season-' + kind + (kind === 'town' && theme().id === 'frostfjord' ? 'f' : '');
   m.onBeforeCompile = (sh, r) => {
     before.call(m, sh, r);
     Object.assign(sh.uniforms, u);
     const tree = kind === 'leaf' || kind === 'blossom', ground = kind === 'ground';
+    // Frostfjord: the snow cap sinks into the roof as the snow melts (thin, ragged at the rim, no paint blobs) and the roof under it keeps its own colour.
+    const cap = kind === 'town' && theme().id === 'frostfjord';
+    if (cap) sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float uSeasonSnow;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n${CAP_SINK}`);
     if (tree) sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying float vSeason;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\nvSeason = fract(sin(dot(instanceMatrix[3].xz, vec2(12.9898, 78.233))) * 43758.5453);\n#else\nvSeason = 0.0;\n#endif');
     if (ground) sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vSeasonW;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSeasonW = (modelMatrix * vec4(position, 1.0)).xyz;');
+    const body = cap ? BODY[kind].replace('smoothstep(0.25, 0.7, sUp) * 0.93', 'smoothstep(0.25, 0.7, sUp) * 0.2') : BODY[kind];
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>\n${tree ? 'varying float vSeason;\n' : ''}${ground ? 'varying vec3 vSeasonW;\n' : ''}${PARS}`)
-      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n{ ${UP}\n${BODY[kind]} }`);
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n{ ${UP}\n${body} }`);
   };
   return m;
 }

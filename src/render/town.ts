@@ -18,6 +18,7 @@ import { districtOf, shingleOfDistrict } from '../town/district';
 import { angularRing, makeRoofs, type Roofs } from '../town/roofs';
 import { newGeo, place, type Geo, type PlaceCtx } from './town/place';
 import { OCC_WIDTH, patchTownMaterial } from './town/shader';
+import { capDepthMaterial } from './season';
 import { cellSpec, codes, groundSpec, postSpecs, states, stiltSpecs, type TownCtx } from './town/specs';
 
 /** A chunk of quads: `lod` is its far copy (ground and tier 2, merged from the per-quad parts); `merge` marks it for re-merging. */
@@ -546,6 +547,7 @@ export class Town {
     geo.computeBoundingSphere();
     const mesh = new Mesh(geo, this.material);
     mesh.castShadow = mesh.receiveShadow = true;
+    if (theme().id === 'frostfjord') mesh.customDepthMaterial = capDepthMaterial();
     mesh.position.set(ox, oy, oz);
     return mesh;
   }
