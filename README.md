@@ -59,7 +59,7 @@ npm test             # Vitest unit tests
                      # ?world=<id> opens a world directly, skipping the intro
 npm run build        # typecheck, then production build to dist/
 ```
-`npm run typecheck` runs the type check alone. `npm run shots` writes screenshots to `docs/screenshots/`; it also needs Google Chrome installed (driven through playwright-core).
+`npm run typecheck` runs the type check alone.
 
 ## Controls
 | Input | Action |

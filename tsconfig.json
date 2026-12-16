@@ -12,5 +12,5 @@
     "noEmit": true,
     "types": ["vite/client"]
   },
-  "include": ["src", "e2e/hero"]
+  "include": ["src"]
 }
