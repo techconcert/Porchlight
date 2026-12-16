@@ -208,7 +208,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
         const e0 = x0 === 0 && ext <= 0 ? -0.1 : 0, e1 = x1 === LM ? 0.1 : 0, xa = x0 + e0, xb = x1 + e1;
         const pf: [number, number][] = [[-0.01, 0.06], [0.02, 0.07], [0.04, 0.06], [0.06, 0.03], [0.075, 0]]; // (a low ring: the legs below carry the hull)
         for (let q = 0; q + 1 < pf.length; q++) { const [o0, h0] = pf[q]!, [o1, h1] = pf[q + 1]!, nn: V3 = [N3[0] * (h0 - h1), N3[1] * (h0 - h1), o1 - o0]; K.quad(Pt(xa, o0, h0), Pt(xb, o0, h0), Pt(xb, o1, h1), Pt(xa, o1, h1), SLOT.RAIL, nn, [0.95 + 0.1 * q / 4, 0.95 + 0.1 * q / 4, 0.95 + 0.1 * (q + 1) / 4, 0.95 + 0.1 * (q + 1) / 4] as [number, number, number, number]); }
-        if (!lod && !K.mid) for (let g = 0; g < 3; g++) { // reef growth on the pad
+        if (!lod && !K.mid) for (let g = 0; g < 2; g++) { // reef growth on the pad
           const rr = r(60 + g + arm * 3); if (rr > 0.55) continue;
           const sx = x0 + (x1 - x0) * (0.12 + 0.76 * r(70 + g)), pp = Pt(sx, 0.07, 0.1), kind3 = Math.floor(r(80 + g) * 3);
           if (kind3 === 0) { K.prism(pp[0], pp[1], 0.03, pp[2], pp[2] + 0.07, SLOT.AWNING, 0.02, 1.05); K.prism(pp[0], pp[1], 0.016, pp[2] + 0.07, pp[2] + 0.1, SLOT.AWNING, 0.012, 1.12); }
@@ -253,7 +253,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
   if (HULL && !lod && !K.mid && kind !== 'door' && kind !== 'garage' && kind !== 'blind' && rnd(seed * 17 + arm, 91) < 0.34) {
     const ls = LM * 0.82;
     for (const sg of [-1, 1]) K.beam(Pt(ls + sg * 0.035, 0.02, 0.02), Pt(ls + sg * 0.035, 0.02, FH - 0.02), N3, 0.014, 0.03, SLOT.RAIL, 1, 0.004);
-    for (let q = 0; q < 6; q++) { const z = 0.1 + q * 0.1; K.beam(Pt(ls - 0.035, 0.02, z), Pt(ls + 0.035, 0.02, z), N3, 0.012, 0.026, SLOT.RAIL, 1.05, 0.003); }
+    for (let q = 0; q < 4; q++) { const z = 0.12 + q * 0.16; K.beam(Pt(ls - 0.035, 0.02, z), Pt(ls + 0.035, 0.02, z), N3, 0.012, 0.026, SLOT.RAIL, 1.05, 0.003); }
   }
 
   // Openings.
@@ -413,11 +413,11 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
 
   // Habitat (R12): a round viewport with a metal ring on some walls, and a deep rounded airlock surround round the door (white frame, orange hatch inside).
   if (HAB && kind === 'window' && r(12) < 0.62) {
-    const pr = HULL ? 0.05 : shop && ground ? 0.062 : 0.048, zc = FH * 0.56, nseg = HULL ? (lod ? 10 : 16) : lod ? 6 : 12, ring = (rad: number, o: number): V3[] => Array.from({ length: nseg }, (_, i) => Pt(ac + rad * Math.cos((i / nseg) * Math.PI * 2), o, zc + rad * Math.sin((i / nseg) * Math.PI * 2)));
+    const pr = HULL ? 0.05 : shop && ground ? 0.062 : 0.048, zc = FH * 0.56, nseg = HULL ? (lod ? 6 : K.mid ? 8 : 12) : lod ? 6 : 12, ring = (rad: number, o: number): V3[] => Array.from({ length: nseg }, (_, i) => Pt(ac + rad * Math.cos((i / nseg) * Math.PI * 2), o, zc + rad * Math.sin((i / nseg) * Math.PI * 2)));
     const inner = ring(pr, 0.008), outer = ring(pr * (HULL ? 1.62 : 1.42), HULL ? 0.02 : 0.014), c0 = Pt(ac, 0.006, zc);
     K.fan(inner, c0, SLOT.GLASS, N3, inner.map(() => 1), 1);
-    for (let i = 0; i < nseg; i++) { const j = (i + 1) % nseg; K.quad(inner[i]!, inner[j]!, outer[j]!, outer[i]!, SLOT.RIB, N3, [1.1, 1.1, 1.0, 1.0]); }
-    if (HULL && !lod && !K.mid) for (let i = 0; i < 8; i++) { const a2 = (i / 8) * Math.PI * 2 + 0.2, pb = Pt(ac + pr * 1.42 * Math.cos(a2), 0.024, zc + pr * 1.42 * Math.sin(a2)); K.prism(pb[0], pb[1], 0.006, pb[2] - 0.004, pb[2] + 0.004, SLOT.RIB, 0.002, 0.8); } // bolts round the ring
+    if (!(HULL && lod)) for (let i = 0; i < nseg; i++) { const j = (i + 1) % nseg; K.quad(inner[i]!, inner[j]!, outer[j]!, outer[i]!, SLOT.RIB, N3, [1.1, 1.1, 1.0, 1.0]); }
+    if (HULL && !lod && !K.mid) for (let i = 0; i < 5; i++) { const a2 = (i / 5) * Math.PI * 2 + 0.2, pb = Pt(ac + pr * 1.42 * Math.cos(a2), 0.024, zc + pr * 1.42 * Math.sin(a2)); K.prism(pb[0], pb[1], 0.006, pb[2] - 0.004, pb[2] + 0.004, SLOT.RIB, 0.002, 0.8); } // bolts round the ring
   }
   if (HAB && near && isDoor && op) {
     const { a1: h1, a2: h2, z1: hz1 } = op, w = 0.065, dp = 0.12;
@@ -471,7 +471,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
     if (HULL) { // weld seam under the cap, a seam at mid height and a row of rivets along it
       swp(ln(-ext, 0, FH - 0.03, LM, FH - 0.03, 6), 0.009, SLOT.DARK, 1.05);
       if (!K.mid) { swp(ln(-ext, 0, FH * 0.5, LM, FH * 0.5, 6), 0.008, SLOT.DARK, 1);
-        for (let i = 0; i * 0.07 < LM - 0.04; i++) { const pb = Pt(0.04 + i * 0.07, 0.006, FH * 0.5 + 0.02); K.prism(pb[0], pb[1], 0.005, pb[2] - 0.003, pb[2] + 0.003, SLOT.RIB, 0.002, 0.9); } }
+        for (let i = 0; i * 0.13 < LM - 0.04; i++) { const pb = Pt(0.04 + i * 0.13, 0.006, FH * 0.5 + 0.02); K.prism(pb[0], pb[1], 0.005, pb[2] - 0.003, pb[2] + 0.003, SLOT.RIB, 0.002, 0.9); } }
     } else if (HAB) swp(ln(-ext, 0, FH - 0.03, LM, FH - 0.03, 6), 0.016, SLOT.RIB, 1.05); // habitat: a thin aluminium ring where the dome meets the wall
     if (MUD || HAB) { // mudbrick: no timber band; round palm-trunk beam ends stick out under the roof line
       if (MUD && !WILD && !K.mid) for (let i = 0; i < 4; i++) { const sx = 0.09 + i * 0.2 + (r(20 + i) - 0.5) * 0.03; if (sx < LM - 0.03) K.beam(Pt(sx, 0, hz - 0.017), Pt(sx, 0, hz + 0.017), N3, 0.034, 0.03 + 0.01 * r(30 + i), tb, 0.9, 0.012); }

@@ -6,7 +6,7 @@ const f = await launch({ port: 5182, dsf: 1, frozen: true, query: '?world=kelp&w
 const { page, errors, wait, view, at } = f;
 const fails = [];
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) fails.push(msg); };
-const PFX = 'p2';
+const PFX = 'p3';
 const shot = async (name) => { const path = `${OUT}${PFX}-${name}.png`; await page.screenshot({ path }); console.log('shot', path, statSync(path).size, 'bytes'); };
 
 check(await page.evaluate(async () => (await import('/src/theme/index.ts')).theme().id) === 'kelp', 'theme is kelp');

@@ -16,15 +16,15 @@ export const tubeBase = (occ: Occupancy, v: number, s: number) => occ.groundY(v)
 const GLASS_VERT = `varying vec3 vN; varying vec3 vV;
 void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`;
 /** Soft translucent acrylic: nearly clear face-on, a pale rim at the silhouette (cheap fresnel), a faint warm inner glow at night. */
-const GLASS_FRAG = `uniform vec3 uColor; uniform float uLight; uniform float uNight; varying vec3 vN; varying vec3 vV;
-void main() { float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.2); vec3 c = mix(uColor * uLight, vec3(1.0, 0.86, 0.6) * 0.55, uNight * 0.5); gl_FragColor = vec4(mix(c, vec3(1.0), f * 0.35 * uLight), 0.1 + 0.5 * f + 0.04 * uNight); }`;
+const GLASS_FRAG = `uniform vec3 uColor; uniform float uLight; uniform float uNight; uniform float uBold; varying vec3 vN; varying vec3 vV;
+void main() { float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), mix(2.2, 1.6, uBold)); vec3 c = mix(uColor * uLight, vec3(1.0, 0.86, 0.6) * 0.55, uNight * 0.5); gl_FragColor = vec4(mix(c, vec3(1.0), f * (0.35 + 0.5 * uBold) * uLight), 0.1 + 0.5 * f + 0.04 * uNight + uBold * (0.12 + 0.35 * f)); }`;
 
 /** Acrylic walk-through tubes on steel ribs (R13). Three draw calls: glass, steel, floor plates. `sync` rebuilds from the occupancy; `setLight` dims the glass at night. */
 export function createTubeView(scene: Scene) {
   const group = new Group();
   group.name = 'tubes';
   scene.add(group);
-  const glass = new ShaderMaterial({ vertexShader: GLASS_VERT, fragmentShader: GLASS_FRAG, uniforms: { uColor: { value: new Color(0xbfe9f0) }, uLight: { value: 1 }, uNight: { value: 0 } }, transparent: true, depthWrite: false, side: DoubleSide });
+  const glass = new ShaderMaterial({ vertexShader: GLASS_VERT, fragmentShader: GLASS_FRAG, uniforms: { uColor: { value: new Color(0xbfe9f0) }, uLight: { value: 1 }, uNight: { value: 0 }, uBold: { value: 0 } }, transparent: true, depthWrite: false, side: DoubleSide });
   const steel = new MeshLambertMaterial({ color: 0x5f6b73 }), plate = new MeshLambertMaterial({ color: 0x8a9399 });
   let key = '', meshes: Mesh[] = [], lastOcc: Occupancy | null = null;
   const dispose = () => { for (const m of meshes) { group.remove(m); m.geometry.dispose(); } meshes = []; };
@@ -43,6 +43,9 @@ export function createTubeView(scene: Scene) {
     dispose();
     glass.uniforms.uColor!.value.set(rules.acrylic);
     steel.color.set(rules.steel);
+    plate.color.set(rules.plate ?? 0x8a9399);
+    glass.uniforms.uBold!.value = rules.bold ? 1 : 0;
+    const rb = rules.bold ? 1.8 : 1, rg = rules.bold ? 0.8 : 1; // (bold: thicker ribs, more of them)
     const G: BufferGeometry[] = [], S: BufferGeometry[] = [], F: BufferGeometry[] = [], P = grid.positions, list = occ.tubeList();
     const at = (v: number, s: number) => new Vector3(P[v * 2]!, tubeBase(occ, v, s) + TUBE.centre, -P[v * 2 + 1]!);
     const put = (g: BufferGeometry, m: Matrix4, into: BufferGeometry[]) => { into.push(g.applyMatrix4(m)); };
@@ -58,11 +61,11 @@ export function createTubeView(scene: Scene) {
         const b = at(w, s), d = b.clone().sub(a), len = d.length(), f = d.clone().divideScalar(len), mid = a.clone().add(b).multiplyScalar(0.5), M = frame(mid, f);
         put(new CylinderGeometry(TUBE.R, TUBE.R, len, 16, 1, true), M, G);
         put(new BoxGeometry(TUBE.floorW, len, TUBE.floorT).translate(0, 0, -TUBE.centre - TUBE.floorT / 2 + 0.0), M, F);
-        const n = Math.max(1, Math.round(len / TUBE.ribGap));
-        for (let i = 1; i < n; i++) put(new TorusGeometry(TUBE.R * 1.005, TUBE.rib, 5, 16).rotateX(Math.PI / 2).translate(0, -len / 2 + (len * i) / n, 0), M, S);
+        const n = Math.max(1, Math.round(len / (TUBE.ribGap * rg)));
+        for (let i = 1; i < n; i++) put(new TorusGeometry(TUBE.R * 1.005, TUBE.rib * rb, 5, 16).rotateX(Math.PI / 2).translate(0, -len / 2 + (len * i) / n, 0), M, S);
       }
       // A steel ring at the joint itself.
-      put(new TorusGeometry(TUBE.R * 1.02, TUBE.rib * 1.4, 5, 16).rotateX(Math.PI / 2), new Matrix4().setPosition(a), S);
+      put(new TorusGeometry(TUBE.R * 1.02, TUBE.rib * 1.4 * rb, 5, 16).rotateX(Math.PI / 2), new Matrix4().setPosition(a), S);
       // Support: an end or a corner with no building to land on (storey 0 lies on the ground and needs none): a steel column down to the ground, a building roof or the tube beneath.
       if (s > 0 && !occ.solid(v, s)) {
         let top = tubeBase(occ, v, 0) - STAND + occ.floors(v) * FLOOR_HEIGHT;

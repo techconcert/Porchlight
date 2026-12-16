@@ -16,7 +16,7 @@ const vnoise = (x: number, y: number): number => {
 };
 const sst = (a: number, b: number, x: number): number => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-const SAND = new Color(0xc8dcd6), SAND_D = new Color(0xa0bcb8), GREEN = new Color(0x4a8a84), TRENCH = new Color(0x0b3c5d), ABYSS = new Color(0x041a2a);
+const SAND = new Color(0xf0dcae), SAND_D = new Color(0xc4a878), GREEN = new Color(0x4a8a6a), FAR = new Color(0x1a5a74), TRENCH = new Color(0x0a3550), ABYSS = new Color(0x031420);
 
 /** The floor: ground level inside the shore field, flat rippled sand to a band beyond the land, then falling into the trench. */
 function floorGeometry(grid: Grid, discRadius: number): BufferGeometry {
@@ -37,9 +37,11 @@ function floorGeometry(grid: Grid, discRadius: number): BufferGeometry {
     const drop = sst(band, band + ext * 1.6, d); // the shelf edge: the floor falls away
     const y = -0.02 + ripple + swell - drop * ext * 3.2 - sst(band + ext * 1.6, band + ext * 6, d) * ext * 6;
     pos.set([x, y, z], (i * NS + j) * 3);
-    tmp.copy(SAND).lerp(SAND_D, 0.5 + 0.5 * Math.sin(x * 4.1 + z * 1.3 + vnoise(x, z) * 3) * 0.6);
-    tmp.lerp(GREEN, 0.45 * sst(ext * 0.3, band, d) * vnoise(x * 0.6 + 9, z * 0.6)); // sea-grass stain
-    tmp.lerp(TRENCH, sst(band * 0.9, band + ext * 1.5, d) * 0.85);
+    const rip = 0.5 + 0.5 * Math.sin((x * 2.6 + z * 0.9 + vnoise(x * 0.5, z * 0.5) * 5) * 1.6); // wide sand ripples, pale crests and warm troughs
+    tmp.copy(SAND).lerp(SAND_D, 0.15 + 0.6 * rip * (0.4 + vnoise(x * 0.3 + 5, z * 0.3)));
+    tmp.lerp(GREEN, 0.4 * sst(ext * 0.3, band, d) * vnoise(x * 0.6 + 9, z * 0.6)); // sea-grass stain
+    tmp.lerp(FAR, sst(1.5, band * 0.85, d) * 0.6); // the light falls off with distance from the town: a deep blue-teal vignette round it
+    tmp.lerp(TRENCH, sst(band * 0.6, band + ext * 1.5, d) * 0.85);
     tmp.lerp(ABYSS, sst(band + ext * 1.5, band + ext * 5, d));
     colr.set([tmp.r, tmp.g, tmp.b], (i * NS + j) * 3);
   }
@@ -64,7 +66,7 @@ function decorGeometry(grid: Grid, discRadius: number): BufferGeometry {
     return grid.seabed.dist(cx, cy) + Math.hypot(x - cx, y - cy);
   };
   const R = ext * 5, band = ext * 1.4;
-  for (let n = 0, placed = 0; n < 4000 && placed < 260; n++) {
+  for (let n = 0, placed = 0; n < 1500 && placed < 140; n++) {
     const a = hash2(n, 1.7) * Math.PI * 2, rr = R * Math.sqrt(hash2(n, 4.1)), x = Math.cos(a) * rr, z = Math.sin(a) * rr, d = landDist(x, -z) - WATERLINE;
     if (d < 0.5 || d > band * 1.1) continue; // only on the flats, never in the village
     placed++;

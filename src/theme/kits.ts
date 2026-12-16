@@ -264,6 +264,10 @@ export interface TubeRules {
   maxLevel: number;
   acrylic: number;
   steel: number;
+  /** Walkway plate colour (default a pale steel grey). */
+  plate?: number;
+  /** Bolder look that reads from the overview: a bright rim and thicker ribs (default off: the Red Dust and proof look). */
+  bold?: boolean;
   /** Label of the level picker ("Level"). */
   levelLabel?: string;
 }
