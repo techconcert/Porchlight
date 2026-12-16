@@ -1,0 +1,97 @@
+import { BoxGeometry, BufferGeometry, CylinderGeometry, Group, Matrix4, Mesh, MeshLambertMaterial, ShaderMaterial, SphereGeometry, TorusGeometry, Vector3, Color, DoubleSide, type Scene } from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import type { Grid } from '../grid/grid';
+import type { Occupancy } from '../grid/occupancy';
+import { FLOOR_HEIGHT } from '../config';
+import { theme } from '../theme';
+
+/** Tube size (world units): glass radius, rib radius and spacing, floor width; the person is 0.325 tall, a storey 0.65. The axis rises CENTRE above the floor, so the circle dips just under the floor plate. */
+export const TUBE = { R: 0.27, centre: 0.18, rib: 0.014, ribGap: 0.34, floorW: 0.4, floorT: 0.03, column: 0.032, foot: 0.002 };
+/** Walkers stand this far above the storey line (the sidewalk height the figures are drawn at). */
+const STAND = 0.07;
+
+/** World height of the floor of a tube at storey s over vertex v. */
+export const tubeBase = (occ: Occupancy, v: number, s: number) => occ.groundY(v) + s * FLOOR_HEIGHT + STAND;
+
+const GLASS_VERT = `varying vec3 vN; varying vec3 vV;
+void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`;
+/** Soft translucent acrylic: nearly clear face-on, a pale rim at the silhouette (cheap fresnel), a faint warm inner glow at night. */
+const GLASS_FRAG = `uniform vec3 uColor; uniform float uLight; uniform float uNight; varying vec3 vN; varying vec3 vV;
+void main() { float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.2); vec3 c = mix(uColor * uLight, vec3(1.0, 0.86, 0.6) * 0.55, uNight * 0.5); gl_FragColor = vec4(mix(c, vec3(1.0), f * 0.35 * uLight), 0.1 + 0.5 * f + 0.04 * uNight); }`;
+
+/** Acrylic walk-through tubes on steel ribs (R13). Three draw calls: glass, steel, floor plates. `sync` rebuilds from the occupancy; `setLight` dims the glass at night. */
+export function createTubeView(scene: Scene) {
+  const group = new Group();
+  group.name = 'tubes';
+  scene.add(group);
+  const glass = new ShaderMaterial({ vertexShader: GLASS_VERT, fragmentShader: GLASS_FRAG, uniforms: { uColor: { value: new Color(0xbfe9f0) }, uLight: { value: 1 }, uNight: { value: 0 } }, transparent: true, depthWrite: false, side: DoubleSide });
+  const steel = new MeshLambertMaterial({ color: 0x5f6b73 }), plate = new MeshLambertMaterial({ color: 0x8a9399 });
+  let key = '', meshes: Mesh[] = [], lastOcc: Occupancy | null = null;
+  const dispose = () => { for (const m of meshes) { group.remove(m); m.geometry.dispose(); } meshes = []; };
+
+  /** A frame with local Y along `f`, local Z up, local X to the right, origin at `o`. */
+  const frame = (o: Vector3, f: Vector3) => {
+    const up = new Vector3(0, 1, 0).addScaledVector(f, -f.y).normalize(), r = new Vector3().crossVectors(f, up);
+    return new Matrix4().makeBasis(r, f, up).setPosition(o);
+  };
+
+  function sync(grid: Grid, occ: Occupancy, version: number): void {
+    const rules = theme().build.tubes, k = `${version}:${occ.tubeVersion}`;
+    if (!rules || (k === key && occ === lastOcc)) return;
+    key = k;
+    lastOcc = occ;
+    dispose();
+    glass.uniforms.uColor!.value.set(rules.acrylic);
+    steel.color.set(rules.steel);
+    const G: BufferGeometry[] = [], S: BufferGeometry[] = [], F: BufferGeometry[] = [], P = grid.positions, list = occ.tubeList();
+    const at = (v: number, s: number) => new Vector3(P[v * 2]!, tubeBase(occ, v, s) + TUBE.centre, -P[v * 2 + 1]!);
+    const put = (g: BufferGeometry, m: Matrix4, into: BufferGeometry[]) => { into.push(g.applyMatrix4(m)); };
+    const adjacent = (v: number) => { const set = new Set<number>(); for (const q of grid.vertexQuads[v]!) { const i = [0, 1, 2, 3].find((c) => grid.quads[q * 4 + c] === v)!; set.add(grid.quads[q * 4 + (i + 1) % 4]!); set.add(grid.quads[q * 4 + (i + 3) % 4]!); } return [...set]; };
+    for (const [v, mask] of list) for (let s = 0; mask >> s; s++) {
+      if (!((mask >> s) & 1)) continue;
+      const a = at(v, s);
+      // Joint: a slightly larger acrylic sphere hides the meeting of the cylinders (rounded joints) and a steel collar ring marks it.
+      put(new SphereGeometry(TUBE.R * 1.05, 14, 10), new Matrix4().setPosition(a), G);
+      for (const w of adjacent(v)) {
+        if (!occ.hasTube(w, s)) continue;
+        if (w < v) continue;
+        const b = at(w, s), d = b.clone().sub(a), len = d.length(), f = d.clone().divideScalar(len), mid = a.clone().add(b).multiplyScalar(0.5), M = frame(mid, f);
+        put(new CylinderGeometry(TUBE.R, TUBE.R, len, 16, 1, true), M, G);
+        put(new BoxGeometry(TUBE.floorW, len, TUBE.floorT).translate(0, 0, -TUBE.centre - TUBE.floorT / 2 + 0.0), M, F);
+        const n = Math.max(1, Math.round(len / TUBE.ribGap));
+        for (let i = 1; i < n; i++) put(new TorusGeometry(TUBE.R * 1.005, TUBE.rib, 5, 16).rotateX(Math.PI / 2).translate(0, -len / 2 + (len * i) / n, 0), M, S);
+      }
+      // A steel ring at the joint itself.
+      put(new TorusGeometry(TUBE.R * 1.02, TUBE.rib * 1.4, 5, 16).rotateX(Math.PI / 2), new Matrix4().setPosition(a), S);
+      // Support: an end or a corner with no building to land on (storey 0 lies on the ground and needs none): a steel column down to the ground, a building roof or the tube beneath.
+      if (s > 0 && !occ.solid(v, s)) {
+        let top = tubeBase(occ, v, 0) - STAND + occ.floors(v) * FLOOR_HEIGHT;
+        for (let l = s - 1; l >= 0; l--) if (occ.hasTube(v, l)) { top = Math.max(top, tubeBase(occ, v, l) + TUBE.centre + TUBE.R * 1.05); break; }
+        top = Math.max(top, occ.groundY(v));
+        const y0 = top, y1 = a.y - TUBE.R * 0.9;
+        if (y1 > y0 + 0.02) {
+          put(new CylinderGeometry(TUBE.column, TUBE.column * 1.15, y1 - y0, 8, 1), new Matrix4().setPosition(a.x, (y0 + y1) / 2, a.z), S);
+          if (y0 <= occ.groundY(v) + 0.001) put(new CylinderGeometry(TUBE.column * 2.6, TUBE.column * 3.2, 0.05, 10), new Matrix4().setPosition(a.x, y0 + 0.025, a.z), S);
+        }
+      }
+    }
+    const make = (parts: BufferGeometry[], mat: ShaderMaterial | MeshLambertMaterial, order: number) => {
+      if (!parts.length) return;
+      const g = mergeGeometries(parts, false);
+      for (const p of parts) p.dispose();
+      const m = new Mesh(g, mat);
+      m.renderOrder = order;
+      m.frustumCulled = false;
+      group.add(m);
+      meshes.push(m);
+    };
+    make(S, steel, 0); make(F, plate, 0); make(G, glass, 5);
+  }
+
+  return {
+    group, sync, dispose,
+    /** `day` 0..1 (the sun's strength) dims the glass tint toward dusk and fades in the warm inner glow at night. */
+    setLight(day: number) { glass.uniforms.uLight!.value = 0.45 + 0.55 * Math.min(1, day); glass.uniforms.uNight!.value = 1 - Math.min(1, day); },
+    get count() { return meshes.length; },
+  };
+}

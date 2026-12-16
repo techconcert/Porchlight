@@ -135,7 +135,8 @@ function encodeAgainst(s: IslandState, gen: number): BitWriter {
     for (let l = 0; l < c.floors; l++) if (occ.paint(v, l) !== base.paint(v, l)) paintDiff = true;
     if (paintDiff || !sameCell(c, base.raw(v))) changed.push(v);
   }
-  const edits = changed.length > 0 || s.planted.size > 0 || !!s.fields?.size || s.names.size > 0 || s.signs.size > 0;
+  const tubes = theme().build.tubes ? occ.tubeList() : [];
+  const edits = changed.length > 0 || s.planted.size > 0 || !!s.fields?.size || s.names.size > 0 || s.signs.size > 0 || tubes.length > 0;
   const wideSeed = s.seed >= 2 ** SEED_BITS, wideGen = gen >= 2 ** GEN_BITS, id = s.world ?? activeWorld().id;
   if (id !== 'bay') { w.put(TAG, 5); w.put(WORLDS.findIndex((x) => x.id === id), 4); }
   w.put(+wideSeed, 1); w.put(+(gen >= 0), 1); w.put(+wideGen, 1); w.put(+(s.treeSeed !== treeSeed), 1); w.put(+edits, 1);
@@ -169,7 +170,8 @@ function encodeAgainst(s: IslandState, gen: number): BitWriter {
   list(s.planted, (k) => w.put(k, 2));
   list(s.names, (name) => { const b = new TextEncoder().encode(name); w.gamma(b.length); for (const x of b) w.put(x, 8); });
   list(s.signs, (t) => w.put(t, 6));
-  if (s.fields?.size) list(new Map([...s.fields].map((v) => [v, 0] as const)), () => {}); // (a fifth list only when there are fields: every other code is unchanged)
+  if (s.fields?.size || (tubes.length && theme().sites?.buildable)) list(new Map([...(s.fields ?? [])].map((v) => [v, 0] as const)), () => {}); // (a fifth list only when there are fields: every other code is unchanged; with tubes it is there, maybe empty, so the reader knows where they start)
+  if (tubes.length) list(new Map(tubes), (m) => w.put(m, theme().build.tubes!.maxLevel)); // (R13: a sixth list only in a world with tubes, only when there are some)
   return w;
 }
 
@@ -236,6 +238,11 @@ export function applyIsland(u: Unpacked, s: IslandState): void {
     });
     list((v) => { const t = r.get(6); check(t < theme().trades.trades.length); s.signs.set(v, t); });
     if (theme().sites?.buildable && u.bits.slice(r.at).some((b) => b === 1)) list((v) => { (s.fields ??= new Set()).add(v); }); // (older codes end after the signs: only padding zeros are left; a gamma code always holds a 1)
+    const tubes = theme().build.tubes;
+    if (tubes && u.bits.slice(r.at).some((b) => b === 1)) {
+      list((v) => { const m = r.get(tubes.maxLevel); check(m > 0); occ.setTubes(v, m); });
+      check(occ.tubesSound(tubes.maxLevel));
+    }
   } else check(occ.sound());
   check(u.bits.length - r.at < 5 && u.bits.slice(r.at).every((b) => b === 0)); // (only the padding of the last character is left)
   s.treeSeed = u.treeSeed;

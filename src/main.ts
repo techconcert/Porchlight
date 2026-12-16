@@ -7,6 +7,8 @@ import { liftTerrain } from './town/raise';
 import { createScene } from './render/scene';
 import { attachPointer } from './input/pointer';
 import { createToolbar } from './ui/tools';
+import { createLevelPicker } from './ui/levels';
+import { createTubeView } from './render/tubes';
 import { clearGenerated, generateTown } from './town/generate';
 import { createClockPanel } from './ui/clock';
 import { createColourPicker } from './ui/colours';
@@ -150,7 +152,11 @@ window.addEventListener('keydown', (e) => {
 });
 let hovered = -1;
 const colours = createColourPicker(document.body);
-const toolbar = createToolbar(document.body, (t) => { colours.show(t === 'house' || t === 'shop' || t === 'paint'); tags.tool(t === 'paint'); refreshHover(); });
+const tubeRules = theme().build.tubes;
+/** Tubes (R13; worlds with `Theme.build.tubes`): the Road tool lays them at the level picked here. */
+const tubesView = createTubeView(view.scene);
+const levels = createLevelPicker(document.body);
+const toolbar = createToolbar(document.body, (t) => { levels.show(!!tubeRules && t === 'road'); colours.show(t === 'house' || t === 'shop' || t === 'paint'); tags.tool(t === 'paint'); refreshHover(); });
 // R7 #74: names and shop signs
 const tags = createTags({ colours: document.querySelector<HTMLElement>('#colours')!, world: () => w, hour: () => clock.hour, changed: () => { sound.chime('paint'); share.changed(); } });
 
@@ -273,6 +279,8 @@ function refreshHover() {
   if (toolbar.tool === 'raise' || toolbar.tool === 'lower') return view.setHover(toolbar.tool === 'raise' ? (occ.canRaise(hovered) ? hovered : -1) : (occ.canLower(hovered) ? hovered : -1), 0, 0.12, true);
   if (toolbar.tool === 'demolish' && fieldMarksAt(w.data.sites, hovered).length) return view.setHover(hovered, 0, 0.12, true);
   if (toolbar.tool === 'demolish' && w.planted.has(hovered)) return view.setHover(hovered, 0, 0.12, true);
+  if (tubeRules && toolbar.tool === 'road') return view.setHover(occ.canAddTube(hovered, levels.level - 1, tubeRules.maxLevel) ? hovered : -1, g + (levels.level - 1) * FLOOR_HEIGHT, g + (levels.level - 1) * FLOOR_HEIGHT + 0.12, true);
+  if (tubeRules && toolbar.tool === 'demolish' && occ.tubeMask(hovered)) return view.setHover(hovered, g + (31 - Math.clz32(occ.tubeMask(hovered))) * FLOOR_HEIGHT, g + (31 - Math.clz32(occ.tubeMask(hovered))) * FLOOR_HEIGHT + 0.12, true);
   if (toolbar.tool !== 'demolish' && !occ.canAdd(hovered, toolbar.tool === 'road' || toolbar.tool === 'river' || toolbar.tool === 'pier' ? toolbar.tool : 'house')) return view.setHover(-1, 0);
   if (toolbar.tool === 'demolish' && f === 0 && (occ.ground(hovered) === 0 || occ.ground(hovered) === SEA)) return view.setHover(-1, 0);
   // The floor (with its roof) that will change: the one a build adds, the storey under the cursor for a demolish (with the roof if it is the top one); a flat tile for roads, rivers and ground.
@@ -288,6 +296,7 @@ const remove = (v: number) => {
   const marks = fieldMarksAt(w.data.sites, v);
   if (marks.length) { for (const m of marks) w.fields.delete(m); w.data.invalidate(); sound.chime('demolish'); refreshProps(); return refreshHover(); } // a field the player laid out goes with one click
   if (w.occ.ground(v) === 0 && w.planted.delete(v)) { sound.chime('demolish'); refreshProps(); return refreshHover(); } // a planted tree goes only when nothing else stands there
+  if (tubeRules && w.occ.tubeMask(v)) { if (w.town.edit(v, 'remove', () => w.occ.removeTube(v), performance.now())) { sound.chime('demolish'); share.changed(); } return refreshHover(); } // (a tube goes before what stands under it)
   const level = storey(v);
   if (w.town.edit(v, 'remove', () => w.occ.removeAt(v, level), performance.now())) { scatter(v); sound.chime('demolish'); }
   refreshHover();
@@ -372,6 +381,10 @@ attachPointer({
       if (treeAt(v)) { w.planted.set(v, nextTree); nextTree = ((nextTree + 1) % 3) as 0 | 1 | 2; refreshProps(); sound.chime('tree'); }
       return refreshHover();
     }
+    if (tubeRules && tool === 'road') {
+      if (w.town.edit(v, 'add', () => occ.addTube(v, levels.level - 1, tubeRules.maxLevel), performance.now())) { sound.chime('road'); share.changed(); }
+      return refreshHover();
+    }
     if (w.town.edit(v, 'add', () => (tool === 'road' ? occ.addRoad(v) : tool === 'river' ? occ.addRiver(v) : tool === 'pier' ? occ.addPier(v) : addFloor(v, tool === 'shop')), performance.now())) { scatter(v); sound.chime(tool); }
     refreshHover();
   },
@@ -423,6 +436,8 @@ view.renderer.setAnimationLoop((now) => {
   ideas.update(dtMs / 1000); // (#77)
   events.update(clock.hour, (dtMs / 1000) * clock.speed);
   eventsView.update(events, view.camera.position, now / 1000, light.home);
+  tubesView.sync(w.grid, w.occ, w.town.version);
+  tubesView.setLight(light.sunI);
   village.update(view.camera.position, now / 1000, { town: w.town, hour: clock.hour, season });
   sitesView.update(view.camera.position, season, clock.hour);
   figures.draw(w.peds.walkers.values(), w.peds.outdoors.outings, w.peds.strolls.walkers, events.guests, w.peds.crew.workers);
