@@ -4,7 +4,7 @@ import { launch } from './fixtures.mjs';
 const tag = process.argv[2] ?? 'x', OUT = '/mnt/project-files/r13/bugs/';
 mkdirSync(OUT, { recursive: true });
 const port = Number(process.argv.find((a) => a.startsWith('--port='))?.slice(7) ?? 5183);
-for (const world of ['frostfjord', 'bay']) {
+for (const world of (process.env.WORLDS ?? 'frostfjord,bay').split(',')) {
   const f = await launch({ port, dsf: 1, frozen: true, query: `?world=${world}&worlds=all` });
   const { page, errors, wait, view, at } = f;
   const shot = async (n) => { await page.evaluate(() => window.porchlight.town.flush?.()); await wait(700); await page.screenshot({ path: `${OUT}${tag}-${world}-${n}.png` }); };
