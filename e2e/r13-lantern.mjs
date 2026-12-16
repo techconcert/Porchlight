@@ -30,7 +30,7 @@ await close('house', h, 1.8, 0.9, 2.2, 0.35);
 await close('house2', h, -2.0, 1.2, -1.8, 0.4);
 await close('shop', s, 1.7, 0.7, 2.0, 0.25);
 await close('shop2', s, -1.8, 0.8, -1.6, 0.25);
-await close('pagoda', pg, 3.2, 1.6, 3.6, 0.8);
+await close('pagoda', pg, 5.0, 2.6, 5.6, 1.0);
 await close('pagoda-low', pg, 1.8, 0.5, 2.2, 0.7);
 await at(22); await view([0, 22, 20], [0, 0, 0]); await wait(1500); await shot('night');
 await close('night-close', s ?? h, 1.7, 0.7, 2.0, 0.25);
