@@ -111,6 +111,30 @@ export class Checker {
     return !!h && this.nrm[h[1]!]![1]! > 0.02;
   }
 
+  /** Camera view directions (travel direction of a view ray): 8 yaws, two pitches above the horizon looking down. */
+  private readonly views: number[][] = (() => { const o: number[][] = []; for (const pit of [28, 58]) for (let k = 0; k < 8; k++) { const p = pit * Math.PI / 180, y = k * Math.PI / 4 + 0.2; o.push([Math.cos(p) * Math.sin(y), -Math.sin(p), Math.cos(p) * Math.cos(y)]); } return o; })();
+  /** Can a camera see through the surface at p (a point in the gap, in the open surface's plane, normal n)? A view ray enters at p from the front side with nothing in front of it (back faces are culled by the game, so they do not block), and the first thing behind p is the back of a surface (the inside of a part) or nothing, not a painted front face. */
+  private seeThrough(p: number[], n: number[]): boolean {
+    for (const v of this.views) {
+      if (dot(n, v) > -0.15) continue;
+      const h = this.firstHit(p, v, 3, () => false, 2e-4);
+      if (!h || dot(this.nrm[h[1]]!, v) < 1e-6) continue; // ground or a front face behind: painted
+      const nv = [-v[0]!, -v[1]!, -v[2]!];
+      if (this.firstHit(p, nv, 4, (j) => dot(this.nrm[j]!, v) >= -1e-6, 2e-4)) continue; // something in front hides it
+      return true;
+    }
+    return false;
+  }
+  /** Is p inside a solid? Majority of 5 rays (up and four horizontal): the first solid triangle each meets is a back face. */
+  private insideVote(p: number[], skip: (i: number) => boolean): boolean {
+    let yes = 0;
+    for (const d of [[0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]]) {
+      const h = this.firstHit(p, d, 3, (i) => skip(i) || !SOLID(this.s.slot[i]!) || this.s.cells[this.s.cell[i]!]!.kind === 'ground', 1e-4);
+      if (h && dot(this.nrm[h[1]!]!, d) > 0.02) yes++;
+    }
+    return yes >= 3;
+  }
+
   // ---- 5: degenerate, NaN
   degenerate() {
     const { s } = this;
@@ -169,7 +193,7 @@ export class Checker {
           if (hid) return;
         }
       }
-      let cover: [number, number][] = [], gap = Infinity, gapOverlap = 0;
+      let cover: [number, number][] = [], gap = Infinity, gapOverlap = 0, gapMid = mid;
       const bx = Math.floor(mid[0]! / HB), bz = Math.floor(mid[2]! / HB), R = Math.ceil((L / 2 + 0.2) / HB) + 0;
       for (let ix = bx - R; ix <= bx + R; ix++) for (let iz = bz - R; iz <= bz + R; iz++) for (const m of hash.get(ix * 100003 + iz) ?? []) {
         if (m === k) continue; const f = open[m]!;
@@ -181,13 +205,19 @@ export class Checker {
         if (hi - lo <= 0) continue;
         if (da < E_MM * 1.5 && db < E_MM * 1.5) cover.push([lo, hi]); // collinear partner: the two meet along a line without sharing vertices (a T-junction)
         else if (Math.abs(ta - tb) > 1e-6 && Math.abs(da - db) / Math.abs(ta - tb) < 0.15 && Math.max(da, db) < 0.006 && hi - lo > 0.3 * Math.min(L, Math.abs(ta - tb))) { // near-parallel partner at a distance: a gap
-          const dm = (da + db) / 2; if (dm < gap) { gap = dm; gapOverlap = hi - lo; }
+          const dm = (da + db) / 2; if (dm < gap) { gap = dm; gapOverlap = hi - lo; gapMid = [mid[0]! + (pa[0]! + pb[0]!) / 4, mid[1]! + (pa[1]! + pb[1]!) / 4, mid[2]! + (pa[2]! + pb[2]!) / 4]; }
         }
       }
       cover.sort((x, y) => x[0] - y[0]); let reach = 0; for (const [lo, hi] of cover) if (lo <= reach + E_MM) reach = Math.max(reach, hi);
       if (reach >= L - E_MM * 2) this.push('crack', 'tjunction', e.i, mid, L);
-      else if (gap < Infinity && gap > E_MM * 1.5 && gapOverlap > 0.3 * L) this.push('crack', gap > 0.001 ? 'gap-wide' : 'gap-thin', e.i, mid, gap, `width ${(gap / PERSON * 1.7 * 1000).toFixed(1)} mm`);
-      else this.push('hole', this.nrm[e.i]![1]! < -0.5 ? 'open-edge-facing-down' : 'open-edge', e.i, mid, L);
+      else if (gap < Infinity && gap > E_MM * 1.5 && gapOverlap > 0.3 * L) { // two surfaces end a measured `gap` apart: a crack only if a camera can look through it and it is wide enough to cover a pixel at the near tier (2 mm of world is about 1 px)
+        const see = gap >= 0.002 && this.seeThrough(gapMid, this.nrm[e.i]!);
+        this.push('crack', see ? 'gap-seethrough' : gap < 0.002 ? 'gap-subpixel' : 'gap-hidden', e.i, gapMid, gap, `width ${(gap / PERSON * 1.7 * 1000).toFixed(1)} mm`);
+      } else {
+        const nn = this.nrm[e.i]!, tt = this.tri[e.i]!; let w = cross(nn, u); const cen = [0, 1, 2].map((a) => (tt[0]![a]! + tt[1]![a]! + tt[2]![a]!) / 3); if (dot(w, sub(cen, mid)) > 0) w = [-w[0]!, -w[1]!, -w[2]!];
+        const wl = Math.hypot(w[0]!, w[1]!, w[2]!) || 1, pb = [mid[0]! + w[0]! / wl * 0.003, mid[1]! + w[1]! / wl * 0.003, mid[2]! + w[2]! / wl * 0.003];
+        this.push('hole', this.seeThrough(pb, nn) ? 'seethrough' : 'hidden', e.i, mid, L);
+      }
     });
   }
 
@@ -280,7 +310,7 @@ export class Checker {
       if (!this.inner(c[0]!, c[2]!)) continue;
       const o = [c[0]! + n[0]! * 0.004, c[1]! + n[1]! * 0.004, c[2]! + n[2]! * 0.004];
       const h = this.firstHit(o, n, 0.6, (j) => j === i || s.cell[j] !== s.cell[i] || !SOLID(s.slot[j]!));
-      if (h && s.cell[h[1]!] === s.cell[i] && dot(this.nrm[h[1]!]!, n) > 0.2) this.push('inverted', 'outer-face-into-solid', i, c, h[0], `meets back of ${this.part(h[1])}`);
+      if (h && s.cell[h[1]!] === s.cell[i] && dot(this.nrm[h[1]!]!, n) > 0.2 && this.insideVote(o, (j) => j === i) && !this.insideVote([c[0]! - n[0]! * 0.004, c[1]! - n[1]! * 0.004, c[2]! - n[2]! * 0.004], (j) => j === i)) this.push('inverted', 'outer-face-into-solid', i, c, h[0], `meets back of ${this.part(h[1])}`);
     }
   }
   /** Milliseconds per check of the last `all()` (speed report). */

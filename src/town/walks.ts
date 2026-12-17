@@ -151,6 +151,7 @@ function addTubes(g: WalkGraph, grid: Grid, occ: Occupancy, nbrs: number[][], bu
     if (!((mask >> s) & 1)) continue;
     const t = tube(v, s);
     for (const w of nbrs[v]!) if (w > v && occ.hasTube(w, s)) both(g, t, tube(w, s));
+    for (let u = s + 1; mask >> u; u++) if ((mask >> u) & 1) { both(g, t, tube(v, u)); break; } // a lift shaft joins stacked tubes at one vertex (drawn in render/tubes.ts)
   }
   // Link in a second pass so a landing's lift chain is built from the lowest storey up whatever the visiting order.
   const touches: [number, number, Building][] = [];
