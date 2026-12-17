@@ -24,7 +24,7 @@ const roofColours: readonly RoofColour[] = [
   { name: 'Green turf', rgb: 0x4d6a36, weight: 30 },
   { name: 'Dark turf', rgb: 0x3d5130, weight: 16 },
   { name: 'Silver shingle', rgb: 0x7a776d, weight: 22 },
-  { name: 'Tarred shingle', rgb: 0x3d3430, weight: 14 },
+  { name: 'Tarred shingle', rgb: 0x5c4e44, weight: 14 },
   { name: 'Golden thatch', rgb: 0xc9a65e, weight: 18 },
 ];
 

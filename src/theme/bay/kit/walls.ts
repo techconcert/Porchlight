@@ -188,7 +188,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
   else if (kind === 'garage') op = { a1: ac - GARAGE_W / 2, a2: ac + GARAGE_W / 2, z0: lift, z1: GARAGE_H };
   else if (kind === 'window') {
     if (ground && shop && !AL) op = R ? { a1: 0.17, a2: LM - 0.17, z0: Math.max(0.24, lift), z1: DOOR_H - 0.02 } : { a1: 0.14, a2: LM - 0.14, z0: Math.max(PL + (near ? 0.04 : 0), lift), z1: DOOR_H };
-    else if (D && !E) { const w = MUD ? (variant === 2 ? 0.075 : 0.062) : variant === 2 ? 0.1 : 0.085, z0 = Math.max(0.17, lift); op = { a1: ac - w, a2: ac + w, z0, z1: z0 + (MUD ? 0.15 : 0.19) }; } // a small opening: no glass, a shutter
+    else if (D && !E) { const w = MUD ? (variant === 2 ? 0.085 : 0.07) : variant === 2 ? 0.1 : 0.085, z0 = Math.max(MUD ? 0.22 : 0.17, lift); op = { a1: ac - w, a2: ac + w, z0, z1: z0 + (MUD ? 0.2 : 0.19) }; } // a small opening: no glass, a shutter (mudbrick: 0.15 tall fell under MIN_WINDOW_H, so no ksar wall ever got a window: R14)
     else if (stoneW) op = { a1: ac - 0.07, a2: ac + 0.07, z0: Math.max(ground ? PL + 0.05 : 0.22, lift), z1: (ground ? PL + 0.05 : 0.22) + 0.33 };
     else {
       const f = AL ? (ground ? 0.78 : 0.88) : E ? (variant === 1 ? 1.25 : 1.6) : variant === 1 ? 0.8 : variant === 2 ? 1.15 : 1, z0 = ground ? PL : 0.24;
@@ -467,6 +467,11 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
           else if (AL) for (const f of [1 / 3, 2 / 3]) { const zt = z0 + (z1 - z0) * f; swp(ln(a1 + FB, -DEP + 0.002, zt, a2 - FB, zt, 4), mr, tb); } // 2 x 3 small panes
           else swp(ln(a1 + FB, -DEP + 0.002, zm, a2 - FB, zm, 4), mr, tb);
         }
+        if (MUD && !shop && !lod && !K.mid) { // a whitewashed lime surround (jambs, lintel and a sill) round the dark opening
+          const fw = 0.026, so = 0.004, sl = SLOT.STONEB + owner;
+          K.beam(Pt(a1 - fw * 0.5, so, z0 - 0.01), Pt(a1 - fw * 0.5, so, z1 + fw * 0.5), N3, fw, 0.02, sl, 1, 0.008); K.beam(Pt(a2 + fw * 0.5, so, z0 - 0.01), Pt(a2 + fw * 0.5, so, z1 + fw * 0.5), N3, fw, 0.02, sl, 1, 0.008);
+          K.beam(Pt(a1 - fw, so, z1 + fw * 0.5), Pt(a2 + fw, so, z1 + fw * 0.5), N3, fw, 0.02, sl, 1, 0.008); K.beam(Pt(a1 - fw, so, z0 - 0.012), Pt(a2 + fw, so, z0 - 0.012), N3, 0.02, 0.03, sl, 1, 0.008);
+        }
         if (MUD && !shop && r(5) < 0.4) { // a carved wooden grille: turned spindles across the opening, a dark room behind
           const ns = Math.max(3, Math.round((a2 - a1) / 0.03));
           for (let i = 0; i <= ns; i++) { const x = a1 + ((a2 - a1) * i) / ns; K.beam(Pt(x, 0.004, z0 + 0.004), Pt(x, 0.004, z1 - 0.004), N3, 0.013, 0.02, tb, 0.85, 0.004); }
@@ -514,6 +519,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
     K.quad(Pt(ac - hw - 0.02, 0.004, zc - hh - 0.02), Pt(ac + hw + 0.02, 0.004, zc - hh - 0.02), Pt(ac + hw + 0.02, 0.004, zc + hh + 0.02), Pt(ac - hw - 0.02, 0.004, zc + hh + 0.02), SLOT.DARK, N3, [0.8, 0.8, 0.8, 0.8]);
     K.quad(Pt(ac - hw, o1, zc - hh), Pt(ac + hw, o1, zc - hh), Pt(ac + hw, o1, zc + hh), Pt(ac - hw, o1, zc + hh), SLOT.GLASS, N3, [1.25, 1.25, 1.4, 1.4]);
     if (!lod) K.quad(Pt(ac - 0.006, 0.008, zc - hh), Pt(ac + 0.006, 0.008, zc - hh), Pt(ac + 0.006, 0.008, zc + hh), Pt(ac - 0.006, 0.008, zc + hh), SLOT.DARK, N3, [0.8, 0.8, 0.8, 0.8]);
+    if (!lod) for (const [x0, w] of [[-0.09, 0.03], [-0.03, 0.012]] as const) K.quad(Pt(ac + x0, o1 + 0.002, zc - hh), Pt(ac + x0 + w, o1 + 0.002, zc - hh), Pt(ac + x0 + w + 0.05, o1 + 0.002, zc + hh), Pt(ac + x0 + 0.05, o1 + 0.002, zc + hh), SLOT.TRIM, N3, [0.75, 0.75, 0.9, 0.9]); // reflection streaks on the glass
   }
   if (HULL && near && isDoor && op && !K.mid) { // the airlock: a rounded steel surround following the arch, a grab rail, a name plate and a lamp on a bracket
     const { a1: h1, a2: h2, z1: hz1 } = op, hra = (h2 - h1) / 2 + 0.03, hm = (h1 + h2) / 2, hzs = hz1 - (h2 - h1) / 2, na2 = 10;

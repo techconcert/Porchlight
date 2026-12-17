@@ -23,6 +23,17 @@ const rgb = (hex: number): number[] => { const c = new Color(hex); return [c.r, 
 export const CLOUD_Y = -10;
 const ROCK = [rgb(0x7c7166), rgb(0x95866f), rgb(0x655c55), rgb(0xa39379)], ROCK_DARK = rgb(0x4a423d), MOSS = rgb(0x6e8b4e), MOSS_D = rgb(0x587640), MIST = rgb(0xc9d6e4), ROOT = rgb(0x6a4a30), GRASS = rgb(0x7da35a);
 
+/** Layered rock strata down the cliff face: height fraction 0..1 at face position u (0 lip .. 1 foot) as a few rounded ledges (smooth risers, flat ledge tops, centres jittered per angle), and the layer index. */
+const LAYERS = 7;
+function strata(u: number, a: number, _t: number): { h: number; layer: number } {
+  let h = 0, layer = 0;
+  for (let k = 0; k < LAYERS; k++) {
+    const c = 0.2 + 0.1 * k + 0.03 * (vnoise(a * 6 + k * 3.1, k * 1.7) - 0.5), v = sst(c - 0.02, c + 0.02, u);
+    h += v / LAYERS; if (v > 0.5) layer = k + 1;
+  }
+  return { h, layer };
+}
+
 /** The rock under and around the island as a polar heightfield of the shore field: ground at the island, a rounded lip, a steep face down to the cloud and beyond it. */
 function rockGeometry(grid: Grid, discRadius: number): BufferGeometry {
   const bnd = grid.seabed.bounds, rl = Math.hypot(bnd.x1 - bnd.x0, bnd.y1 - bnd.y0) / 2, NS = 420, W = 1.7;
@@ -32,7 +43,7 @@ function rockGeometry(grid: Grid, discRadius: number): BufferGeometry {
   };
   const radii: number[] = [];
   for (let r = 0; r < rl * 0.5; r += 2.4) radii.push(r);
-  for (let r = rl * 0.5; r < rl * 1.1; r += 0.3) radii.push(r);
+  for (let r = rl * 0.5; r < rl * 1.1; r += 0.16) radii.push(r);
   for (let r = rl * 1.1; r < rl * 1.6; r += 1.2) radii.push(r);
   for (let i = 0; i <= 14; i++) radii.push(rl * 1.6 * Math.pow(discRadius / (rl * 1.6), i / 14));
   const rings = radii.length, pos = new Float32Array(rings * NS * 3), colr = new Float32Array(rings * NS * 3), idx: number[] = [];
@@ -45,7 +56,7 @@ function rockGeometry(grid: Grid, discRadius: number): BufferGeometry {
     const D = 13 + 6 * vnoise(a * 4.3, 9) * (1 - 0.8 * far) + 3 * rough * (1 - far);
     let y: number;
     if (s <= 0) y = -0.02;
-    else if (u < 1) y = -0.02 - D * (sst(0, 1, u) * 0.9 + 0.1 * Math.min(1, u * 2)) * (1 + 0.08 * rough);
+    else if (u < 1) y = -0.02 - D * (0.4 * (sst(0, 1, u) * 0.9 + 0.1 * Math.min(1, u * 2)) + 0.6 * strata(u, a, 0).h) * (1 + 0.05 * rough);
     else y = -0.02 - D * 1.0 - Math.min(8, (u - 1) * 2);
     y = Math.max(y, -40);
     pos.set([x, y, z], (i * NS + j) * 3);
@@ -53,11 +64,14 @@ function rockGeometry(grid: Grid, discRadius: number): BufferGeometry {
     let c: number[];
     if (s <= 0) c = lerpC(rgb(theme().palette.ground.grass), GRASS, 0.2);
     else {
-      const strata = 0.5 + 0.5 * Math.sin(y * 1.7 + vnoise(a * 9, y * 0.5) * 3), k = vnoise(a * 23, y * 0.8);
-      c = lerpC(ROCK[Math.floor(k * 3.99)]!, ROCK[(Math.floor(k * 3.99) + 1) % 4]!, strata);
-      c = lerpC(c, ROCK_DARK, 0.5 * Math.pow(rough, 1.5) + 0.25 * sst(2, 14, -y));
-      c = lerpC(MOSS, c, sst(0.0, 0.7, -y - 0.1 * rough)); // moss over the lip and in streaks down the face
-      c = lerpC(c, MOSS_D, 0.35 * (1 - sst(0.4, 3, -y)) * vnoise(a * 30, 2));
+      // one warm tone per rock layer, a darker band under each ledge, moss on the ledge tops and a soft grass lip
+      const st = strata(Math.min(u, 1), a, 0), k = hash2(st.layer * 7 + 1, Math.round(a * 3));
+      c = lerpC(ROCK[st.layer % 4]!, ROCK[Math.floor(k * 3.99)]!, 0.4 + 0.2 * vnoise(a * 17, st.layer));
+      const riser = u < 1 ? Math.sin(Math.PI * ((st.h * LAYERS) % 1)) : 0;
+      c = c.map((x) => x * (st.layer % 2 ? 0.8 : 1.06)); // alternating hard and soft layers
+      c = lerpC(c, ROCK_DARK, 0.3 * riser + 0.12 * rough * rough + 0.25 * sst(2, 14, -y));
+      c = lerpC(c, MOSS_D, 0.45 * (1 - riser) * sst(0.3, 0.8, vnoise(a * 12 + st.layer * 5, st.layer)) * (1 - sst(3, 9, -y)));
+      c = lerpC(GRASS, c, sst(0.0, 0.55, -y - 0.1 * rough)); // a soft grass lip over the rounded top
     }
     c = lerpC(c, MIST, Math.max(sst(CLOUD_Y + 2, CLOUD_Y - 10, y), far));
     colr.set(c, (i * NS + j) * 3);
@@ -205,10 +219,8 @@ export function createCloudSea(scene: Scene, grid: Grid, discRadius: number, bed
     if (last > 0) edge.push({ x: c * last, z: s * last, nx: c, nz: s });
   }
   void posA;
-  edge.forEach((e, i) => {
-    const h = hash2(i, 5);
-    if (h < 0.2) spur(b, e.x + e.nx * 0.3, -1.8, e.z + e.nz * 0.3, 1.0 + 1.0 * hash2(i, 6), 6 + 9 * hash2(i, 7), i, [e.nx * 0.15, e.nz * 0.15]);
-    else if (h < 0.5) root(b, e.x + e.nx * 0.1, -0.15, e.z + e.nz * 0.1, 1.5 + 2.5 * hash2(i, 8), i, [e.nx, e.nz]);
+  edge.forEach((e) => {
+    void e; // (R14: no hanging spurs or roots on the cliff face: the layered strata are the rock, nothing pokes out of it)
   });
   // landmarks on rock pillars just past the rim: the mooring mast and the weather mill
   const lm = theme().surround.landmarks;

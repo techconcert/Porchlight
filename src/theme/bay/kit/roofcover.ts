@@ -32,7 +32,7 @@ export function coverRoof(K: Kit, S: RoofSurf, NF: (s: number, t: number) => NV,
     } else {
       const f = (uOf(s, t) * HALF) / ((uMax * HALF) / planks), tri = 1 - Math.abs(2 * (f - Math.floor(f)) - 1); // 0 on a seam, 1 mid plank
       lift = 0.006 + 0.004 * tri;
-      sh = (0.62 + 0.4 * sstep(0, 0.7, tri)) * (0.97 + 0.05 * wob(Math.floor(f) * 1.3, 0, id));
+      sh = (0.74 + 0.34 * sstep(0, 0.7, tri)) * (0.97 + 0.05 * wob(Math.floor(f) * 1.3, 0, id));
     }
     const q: V3 = [p[0], p[1], p[2] + lift];
     return { p: q, n: NF(s, t), sh: sh * aoAt(q) * (0.85 + 0.15 * clamp(p[2] / 1.2 + 0.2)) };
