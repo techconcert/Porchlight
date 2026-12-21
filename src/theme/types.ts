@@ -143,6 +143,8 @@ export interface PropKit {
   treeGlow?(b: Builder, kind: TreeKind, lod: number): boolean;
   /** Mesh variants per tree species (`tree` is called with seed 1..n); default 1. */
   treeVariants?: number;
+  /** Soft contact shade on the ground under every tree and garden (Wildwood): its ink (hex). */
+  groundShade?: number;
   /** Returns the halo position. */
   lamp(b: Builder, g: Builder, x: number, z: number): V;
   fence(b: Builder, x0: number, x1: number, z: number, g0: number, g1: number, lod?: number): void;

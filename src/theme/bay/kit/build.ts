@@ -30,8 +30,47 @@ const UP: V3 = [0, 0, 1];
 export type { Opening } from './walls';
 
 /** Options of the ground template a world may ask for (the Bay passes none). */
-export interface GroundLook { /** Rope bridge (Cloudrest): rope handrails on posts, a plank deck, no stone parapet or arch. */ rope?: boolean; /** Packed-earth lane: soft verge edge, wheel ruts, no paint. */ unpaved?: boolean; /** Walks are plank boardwalks (visible seams) with a round log edge (Frostfjord). */ boards?: boolean; /** An unpaved lane laid with stone flags: rows of slightly different slabs with dark joints instead of earth blotches and ruts (Lantern Valley). */ flags?: boolean; /** Wildwood (R13): river banks are plain trodden earth, not a stone kerb. */ earth?: boolean; /** Palm Oasis: rivers are a narrow channel with earth either side. */ narrow?: boolean; /** Red Dust (R12): a river cell is a dry trench of regolith with an insulated water pipe on low trestles along the river path (no water surface, no banks). */ pipeline?: boolean; /** Kelp Hollow (R13): a river cell is bare sand with a cracked vent seam (no water surface, no banks); the bubbles are the surround's. */ vent?: boolean }
+export interface GroundLook { /** Wildwood: a land road is a narrow worn earth path feathered into the grass (`trailPatch`): no kerbs, strips or ruts. */ trail?: boolean; /** Rope bridge (Cloudrest): rope handrails on posts, a plank deck, no stone parapet or arch. */ rope?: boolean; /** Packed-earth lane: soft verge edge, wheel ruts, no paint. */ unpaved?: boolean; /** Walks are plank boardwalks (visible seams) with a round log edge (Frostfjord). */ boards?: boolean; /** An unpaved lane laid with stone flags: rows of slightly different slabs with dark joints instead of earth blotches and ruts (Lantern Valley). */ flags?: boolean; /** Wildwood (R13): river banks are plain trodden earth, not a stone kerb. */ earth?: boolean; /** Palm Oasis: rivers are a narrow channel with earth either side. */ narrow?: boolean; /** Red Dust (R12): a river cell is a dry trench of regolith with an insulated water pipe on low trestles along the river path (no water surface, no banks). */ pipeline?: boolean; /** Kelp Hollow (R13): a river cell is bare sand with a cracked vent seam (no water surface, no banks); the bubbles are the surround's. */ vent?: boolean }
 
+
+/** Grid lines of a trail quadrant (quadrant units), denser where the edge fades. */
+const TRAIL_G = [0, 0.3, 0.5, 0.7, 1];
+/**
+ * A worn earth path over one road quadrant (Wildwood): the path follows the road vertex and its arms (u towards the next corner, t towards the previous), its colour is the meadow-to-earth mix per vertex (SLOT.MEADOW, so it
+ * feathers into the grass with no edge), its width wavers inside the quadrant (never on a border, where the neighbour must agree). Pebbles, leaf litter and grass tufts break up the edges.
+ */
+function trailPatch(T: Tris, pt: (u: number, t: number, z: number) => V3, armU: boolean, armT: boolean, seed: number): void {
+  const dist = (u: number, t: number) => {
+    const a = armU ? t : Math.hypot(u, t), b = armT ? u : Math.hypot(u, t), K = 0.34, h = Math.max(0, K - Math.abs(a - b)) / K;
+    return armU && armT ? Math.min(a, b) - h * h * K * 0.25 : Math.min(a, b);
+  };
+  const G = TRAIL_G, n = G.length - 1;
+  const f = G.map((u, i) => G.map((t, j) => {
+    const inner = i > 0 && j > 0 && i < n && j < n, d = dist(u, t) + (inner ? (rnd(seed, i * 11 + j) - 0.5) * 0.2 : 0), x = Math.min(1, Math.max(0, (0.62 - d) / 0.36));
+    return x * x * (3 - 2 * x) * (inner ? 0.8 + 0.2 * rnd(seed + 3, i * 7 + j) : 0.93);
+  }));
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+    const a = f[i]![j]!, b = f[i + 1]![j]!, c = f[i + 1]![j + 1]!, d = f[i]![j + 1]!;
+    if (a + b + c + d < 0.01) continue; // (plain grass: the plinth below is already there)
+    T.face([pt(G[i]!, G[j]!, 0.008), pt(G[i + 1]!, G[j]!, 0.008), pt(G[i + 1]!, G[j + 1]!, 0.008), pt(G[i]!, G[j + 1]!, 0.008)], SLOT.MEADOW, UP, [1 + a, 1 + b, 1 + c, 1 + d]);
+  }
+  const arms = [armU, armT].filter(Boolean).length;
+  for (let k = 0; k < 1 + arms; k++) { // pebbles (mostly near the edge) and fallen leaves
+    const along = 0.08 + 0.84 * rnd(seed, k * 100 + 31), off = 0.12 + 0.45 * rnd(seed, k * 100 + 32), onU = armU && (!armT || k % 2 === 0);
+    const u = onU ? along : armT ? off : off * Math.cos(along * 1.57), t = onU ? off : armT ? along : off * Math.sin(along * 1.57), r = 0.016 + 0.022 * rnd(seed, k * 100 + 33), a0 = rnd(seed, k * 100 + 34) * 6.28;
+    const at = (a: number, rr: number, z: number) => pt(u + Math.cos(a) * rr, t + Math.sin(a) * rr, z);
+    if (k % 2) { const slot = [SLOT.STONE1, SLOT.STONE2, SLOT.STONE][k % 3]!; for (let q = 0; q < 4; q++) T.tri(at(a0 + q * 1.5708, r, 0.008), at(a0 + (q + 1) * 1.5708, r, 0.008), pt(u, t, 0.022), slot, UP, [0.85, 0.85, 1.1]); }
+    else { const slot = [SLOT.PLANK, SLOT.TIMBER, SLOT.PLANK][k % 3]!; T.face([at(a0, r * 1.7, 0.012), at(a0 + 1.57, r * 0.7, 0.013), at(a0 + 3.14, r * 1.7, 0.012), at(a0 + 4.71, r * 0.7, 0.013)], slot, UP, [1.1, 1, 0.9, 1]); }
+  }
+  for (let k = 0; k < arms + (arms ? 0 : 1); k++) { // grass tufts leaning over the edge
+    const along = 0.12 + 0.76 * rnd(seed, k * 100 + 41), off = 0.5 + 0.12 * rnd(seed, k * 100 + 42), onU = armU && (!armT || k % 2 === 0);
+    const u = onU ? along : armT ? off : off * Math.cos(along * 1.57), t = onU ? off : armT ? along : off * Math.sin(along * 1.57);
+    for (let q = 0; q < 3; q++) {
+      const a = q * 2.09 + rnd(seed, k * 100 + q) * 0.9, l = 0.035 + 0.02 * rnd(seed, q * 100 + 43), w = 0.012, h = 0.05 + 0.045 * rnd(seed, (q + k) * 100 + 44), bu = u + Math.cos(a) * 0.012, bt = t + Math.sin(a) * 0.012;
+      T.tri(pt(bu - Math.sin(a) * w, bt + Math.cos(a) * w, 0.004), pt(bu + Math.sin(a) * w, bt - Math.cos(a) * w, 0.004), pt(bu + Math.cos(a) * l, bt + Math.sin(a) * l, h), SLOT.LEAF, [Math.cos(a) * 0.3, Math.sin(a) * 0.3, 1], [1.05, 1.05, 1.35]);
+    }
+  }
+}
 
 /** Building cell: walls where a full corner meets a lesser one, roofs over roof-level corners. */
 export function buildingTemplate(c: States, variant: number, o: BuildingOpts = {}): Template {
@@ -208,7 +247,7 @@ export function groundTemplate(states: States, lines = 0, apron = 0, pier?: Pier
     const neg = (v: V3): V3 => [-v[0], -v[1], -v[2]];
 
     // Turning head (v3 #38): the end of a road at the coast has a paved roundel (a quarter of it in each quadrant of the end vertex), flush with the road, with a painted ring at its edge.
-    if (((head >> k) & 1) && !bridge && !cause) {
+    if (((head >> k) & 1) && !bridge && !cause && !look?.trail) {
       const ang = (i: number) => (Math.PI / 2) * (i / ARC_N), ring = (r: number, i: number, z: number) => pt(r * Math.cos(ang(i)), r * Math.sin(ang(i)), z);
       for (let i = 0; i < ARC_N; i++) {
         T.tri(pt(0, 0, ROAD_Z + 0.004), ring(HEAD_R, i, ROAD_Z + 0.004), ring(HEAD_R, i + 1, ROAD_Z + 0.004), unpaved ? SLOT.STONE : SLOT.SIDEWALK, UP, unpaved ? [0.9, 0.9, 0.9] : undefined);
@@ -216,7 +255,7 @@ export function groundTemplate(states: States, lines = 0, apron = 0, pier?: Pier
       }
     }
     // Earthy noise on an unpaved lane: a few soft blotches (darker or paler earth fading to the lane colour at their rim) near the road vertex.
-    if (look?.flags && unpaved && !bridge && !cause) {
+    if (look?.trail) { /* (the trail draws its own surface below) */ } else if (look?.flags && unpaved && !bridge && !cause) {
       // Stone flags: a 3 x 3 field of slabs near the road vertex, each a little different in tone and size, with the mortar tone of the lane showing between them.
       const G = 3, W = 0.15, g = 0.016;
       for (let a = 0; a < G; a++) for (let c = 0; c < G; c++) {
@@ -235,6 +274,7 @@ export function groundTemplate(states: States, lines = 0, apron = 0, pier?: Pier
       }
     }
     const nA = s[(k + 1) % 4]!, nB = s[(k + 3) % 4]!, nD = s[(k + 2) % 4]!;
+    if (look?.trail && !bridge && !cause) { trailPatch(T, (u, t, z) => pt(u, t, z), isRoad(nA), isRoad(nB), s.reduce((h, x) => h * 9 + x, 0) * 4 + k); continue; }
     const sw1 = (n: number) => n === 1 || n === 7; // (a pier beside a road: its sidewalk is the one beside a house, flush with the deck)
     // A strip on a causeway edge is a sidewalk whatever lies beside it, and so is the strip of a land road on an edge that leads to a causeway: the paving is flush where they meet.
     // The strip beside nA runs along the road edge toward corner k + 3, the strip beside nB along the edge toward corner k + 1.
@@ -456,7 +496,7 @@ export function groundTemplate(states: States, lines = 0, apron = 0, pier?: Pier
     const nx = (C[0] - M[0]) / 0.5, ny = (C[1] - M[1]) / 0.5, hw = 0.02;
     const hv = (n: number) => (n === 4 ? DECK_H : 0), h0 = hv(s[i]!), h1 = hv(s[(i + 1) % 4]!);
     const at = (t: number, o: number): V3 => [A[0] + (B[0] - A[0]) * t + nx * o, A[1] + (B[1] - A[1]) * t + ny * o, ROAD_Z + 0.004 + h0 + (h1 - h0) * t];
-    if (unpaved && look?.flags) continue; // (stone flags have no ruts)
+    if (look?.trail || (unpaved && look?.flags)) continue; // (stone flags have no ruts)
     if (unpaved) {
       // Cart ruts: two soft depressions a wheel gauge from the middle of the lane (this cell draws its side, the neighbour the other): earth darkened towards the track's middle and fading to the lane at its sides (no hard outline), running on to both cell borders so they join, with a gentle wobble that is zero at the borders.
       const T0 = [0, 0.2, 0.4, 0.6, 0.8, 1], gauge = 0.1, wob = (t: number) => 0.014 * Math.sin(t * 6.3) * Math.sin(Math.PI * t) * (rnd(i, 17) - 0.5) * 2;

@@ -11,15 +11,16 @@ const H0 = 0.46 * FH, FALL = 0.5 * QUAD;
 
 /** A buried ellipsoid dome (upper half) at (cx, cy), centre height cz, with jitter and soft top shading; `tone` scales the shade. */
 let thin = false; // far tier: halve every dome's rings and segments
-function dome(K: Kit, cx: number, cy: number, cz: number, rx: number, ry: number, rz: number, slot: number, tone = 1, rows = 3, cols = 9, jit = 0, id = 0, rot = 0, low = false, capRow = 99): void {
+function dome(K: Kit, cx: number, cy: number, cz: number, rx: number, ry: number, rz: number, slot: number, tone = 1, rows = 3, cols = 9, jit = 0, id = 0, rot = 0, low = false, capRow = 0.55): void {
   if (thin) { rows = Math.max(2, Math.ceil(rows / 2)); cols = Math.max(6, Math.ceil(cols / 2)); }
   const co = Math.cos(rot), si = Math.sin(rot);
   const pt = (i: number, j: number): V3 => {
-    const th = (i / rows) * (Math.PI / 2), ph = (j / cols) * Math.PI * 2, r = jit ? 1 + (rnd(id, i * 31 + (j % cols)) - 0.5) * jit : 1;
+    const th = (i / rows) * (Math.PI / 2), ph = (j / cols) * Math.PI * 2, r = jit ? 1 + (rnd(id, i * 31 + (j % cols)) - 0.5) * jit * 0.45 + jit * 0.6 * Math.sin(3 * ph + id) * Math.sin(2 * th + id * 0.7) : 1;
     const lx = Math.cos(th) * Math.cos(ph) * rx * r, ly = Math.cos(th) * Math.sin(ph) * ry * r;
     return [cx + lx * co - ly * si, cy + lx * si + ly * co, cz + (low ? -1 : 1) * Math.sin(th) * rz * r];
   };
   const sh = (i: number) => (slot === SLOT.MEADOW ? Math.max(1, tone) : tone * (0.66 + 0.42 * Math.sin((i / rows) * 1.5708))); // (a meadow-coloured dome carries no shade: the shade of a MEADOW triangle is its sand mix, so tone above 1 is soft earth)
+  const vs = (i: number, j: number) => { if (slot !== SLOT.MOSSMIX) return sh(i); const t = i / rows, ph = (j / cols) * Math.PI * 2, m = Math.min(1, Math.max(0, (t - capRow + 0.22 * Math.sin(2 * ph + id) + 0.12 * Math.sin(5 * ph + id * 3) + 0.2 * (rnd(id + 9, i * 37 + (j % cols)) - 0.5)) / 0.32)); return m > 0.02 ? 1 + m : 0.8 + 0.2 * Math.min(1, t * 2.5); };
   // smooth ellipsoid normals (no facets): the gradient of the (unjittered) ellipsoid at each vertex
   const nv = (i: number, j: number): NV => {
     const th = (i / rows) * (Math.PI / 2), ph = (j / cols) * Math.PI * 2, nx = Math.cos(th) * Math.cos(ph) / rx, ny = Math.cos(th) * Math.sin(ph) / ry, nz = (low ? -1 : 1) * Math.sin(th) / rz;
@@ -27,29 +28,32 @@ function dome(K: Kit, cx: number, cy: number, cz: number, rx: number, ry: number
   };
   for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) {
     const a = pt(i, j), b = pt(i, j + 1), c = pt(i + 1, j + 1), d = pt(i + 1, j), dir: V3 = [(a[0] + b[0] + c[0] + d[0]) / 4 - cx, (a[1] + b[1] + c[1] + d[1]) / 4 - cy, (i + 0.5) * (rx + ry) * 0.25];
-    const up = [0, 0, low ? -1 : 1] as unknown as NV, sl = i >= capRow ? SLOT.LEAF : slot; // (rows from capRow up are moss)
-    if (i === rows - 1) { if (low) K.tri(b, a, [cx, cy, cz - rz], sl, dir, sh(i), sh(i), sh(rows), [nv(i, j + 1), nv(i, j), up]); else K.tri(a, b, [cx, cy, cz + rz], sl, dir, sh(i), sh(i), sh(rows), [nv(i, j), nv(i, j + 1), up]); }
-    else if (low) K.quad(d, c, b, a, sl, dir, [sh(i + 1), sh(i + 1), sh(i), sh(i)], [nv(i + 1, j), nv(i + 1, j + 1), nv(i, j + 1), nv(i, j)]);
-    else K.quad(a, b, c, d, sl, dir, [sh(i), sh(i), sh(i + 1), sh(i + 1)], [nv(i, j), nv(i, j + 1), nv(i + 1, j + 1), nv(i + 1, j)]);
+    const up = [0, 0, low ? -1 : 1] as unknown as NV;
+    if (i === rows - 1) { if (low) K.tri(b, a, [cx, cy, cz - rz], slot, dir, vs(i, j + 1), vs(i, j), vs(rows, j), [nv(i, j + 1), nv(i, j), up]); else K.tri(a, b, [cx, cy, cz + rz], slot, dir, vs(i, j), vs(i, j + 1), vs(rows, j), [nv(i, j), nv(i, j + 1), up]); }
+    else if (low) K.quad(d, c, b, a, slot, dir, [vs(i + 1, j), vs(i + 1, j + 1), vs(i, j + 1), vs(i, j)], [nv(i + 1, j), nv(i + 1, j + 1), nv(i, j + 1), nv(i, j)]);
+    else K.quad(a, b, c, d, slot, dir, [vs(i, j), vs(i, j + 1), vs(i + 1, j + 1), vs(i + 1, j)], [nv(i, j), nv(i, j + 1), nv(i + 1, j + 1), nv(i + 1, j)]);
   }
 }
 /** A full ellipsoid (two domes) centred at (cx, cy, cz). */
 function ball(K: Kit, cx: number, cy: number, cz: number, rx: number, ry: number, rz: number, slot: number, tone = 1, rows = 3, cols = 9, jit = 0, id = 0): void {
   dome(K, cx, cy, cz, rx, ry, rz, slot, tone, rows, cols, jit, id); dome(K, cx, cy, cz, rx, ry, rz, slot, tone * 0.85, rows, cols, jit, id, 0, true);
 }
-/** A worn earth patch (soft lobed disc, two rings) lying on the ground at (x, y): reads from the overview as the den's doorstep. */
+/** A worn earth patch (soft lobed disc) lying on the ground at (x, y): reads from the overview as the den's doorstep. */
 function apron(K: Kit, x: number, y: number, fz: (x: number, y: number) => number, rad: number, id: number): void {
-  const n = thin ? 7 : 12, ring = (k: number): V3[] => Array.from({ length: n }, (_, i): V3 => { const a = (i / n) * 6.2832, r = rad * k * (1 + 0.18 * Math.sin(3 * a + id) + 0.1 * (rnd(id, i) - 0.5)), px = x + Math.cos(a) * r * 1.15, py = y + Math.sin(a) * r; return [px, py, fz(px, py) + 0.014 - 0.006 * k]; });
-  const r1 = ring(0.5), r2 = ring(1.15), c: V3 = [x, y, fz(x, y) + 0.016], up: NV = [0, 0, 1] as unknown as NV;
+  const n = thin ? 7 : 10, radii = [0.55, 1.15], mixes = [1.5, 1];
+  // (the patch hugs the ground: rings close enough to follow the mound, and its normals are the ground's own, so only its colour shows)
+  const vert = (px: number, py: number): { p: V3; n: NV } => ({ p: [px, py, fz(px, py) + 0.012], n: norm([-(fz(px + 0.02, py) - fz(px - 0.02, py)) / 0.04, -(fz(px, py + 0.02) - fz(px, py - 0.02)) / 0.04, 1]) as NV });
+  const rings = radii.map((k) => Array.from({ length: n }, (_, i) => { const a = (i / n) * 6.2832, r = rad * k * (1 + 0.18 * Math.sin(3 * a + id) + 0.1 * (rnd(id, i) - 0.5)); return vert(x + Math.cos(a) * r * 1.15, y + Math.sin(a) * r); }));
+  const c = vert(x, y), r0 = rings[0]!;
   for (let i = 0; i < n; i++) { // (MEADOW: the shade is the earth mix, so the patch fades into the grass with no hard edge)
     const j = (i + 1) % n;
-    K.tri(r1[i]!, r1[j]!, c, SLOT.MEADOW, [0, 0, 1], 1.25, 1.25, 1.35, [up, up, up]);
-    K.quad(r1[i]!, r2[i]!, r2[j]!, r1[j]!, SLOT.MEADOW, [0, 0, 1], [1.25, 1, 1, 1.25], [up, up, up, up]);
+    K.tri(r0[i]!.p, r0[j]!.p, c.p, SLOT.MEADOW, [0, 0, 1], mixes[0]!, mixes[0]!, 1.7, [r0[i]!.n, r0[j]!.n, c.n]);
+    for (let k = 0; k + 1 < rings.length; k++) { const a = rings[k]![i]!, b = rings[k + 1]![i]!, d = rings[k + 1]![j]!, e = rings[k]![j]!; K.quad(a.p, b.p, d.p, e.p, SLOT.MEADOW, [0, 0, 1], [mixes[k]!, mixes[k + 1]!, mixes[k + 1]!, mixes[k]!], [a.n, b.n, d.n, e.n]); }
   }
 }
 /** A boulder: a smooth lumpy stone dark at the foot, with a moss cap that hugs its crown. */
 function rock(K: Kit, x: number, y: number, z: number, rx: number, ry: number, rz: number, slot: number, id: number, moss = true): void {
-  dome(K, x, y, z, rx, ry, rz, slot, 1.02, K.mid ? 3 : 5, K.mid ? 9 : 14, 0.1, id, 0, false, moss && !thin ? (K.mid ? 2 : 3) : 99);
+  dome(K, x, y, z, rx, ry, rz, moss ? SLOT.MOSSMIX : slot, 1.0, K.mid ? 3 : 6, K.mid ? 10 : 15, 0.14, id, rnd(id, 5) * 3, false, 0.5);
 }
 /** A soft clump of reeds: slim blades of varied height, each a gently bent strip tapering to a leaning tip, darker at the root, with now and then a taller blade or a cattail. */
 function reedClump(K: Kit, x: number, y: number, z: number, id: number, size = 1): void {
@@ -112,7 +116,7 @@ export function mound(c: States, o: BuildingOpts = {}): Template {
 
   for (let k = 0; k < 4; k++) {
     if (c[k] !== 1) continue;
-    const n = lod ? 3 : mid1 ? 4 : L ? 8 : 6, slot = SLOT.MEADOW; // (meadow colour: the mound is the ground itself, raised, and blends into it)
+    const n = lod ? 3 : mid1 ? 4 : L ? 7 : 5, slot = SLOT.MEADOW; // (meadow colour: the mound is the ground itself, raised, and blends into it)
     const vt = (i: number, j: number) => { const [x, y] = xy(k, i / n, j / n); return { p: [x, y, field(x, y, k) - 0.004] as V3, n: nrmAt(k, x, y), sh: 1 }; };
     const g = Array.from({ length: n + 1 }, (_, i) => Array.from({ length: n + 1 }, (_, j) => vt(i, j)));
     for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
@@ -121,7 +125,7 @@ export function mound(c: States, o: BuildingOpts = {}): Template {
     }
     // snow: a soft cap over the crown (the season shader hides it when no snow lies)
     if (!lod) {
-      const m = 3;
+      const m = 2;
       for (let i = 0; i < m; i++) for (let j = 0; j < m; j++) {
         const pts = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]].map(([a, b]) => { const [x, y] = xy(k, (a! / m) * 0.8, (b! / m) * 0.8); return { p: [x, y, field(x, y, k) + 0.012] as V3, n: nrmAt(k, x, y) }; });
         if (pts.every((q) => q.p[2] - base > peak * 0.7)) K.quad(pts[0]!.p, pts[1]!.p, pts[2]!.p, pts[3]!.p, SLOT.SNOWCAP, [0, 0, 1], [1, 1, 1, 1], [pts[0]!.n, pts[1]!.n, pts[2]!.n, pts[3]!.n]);
@@ -162,6 +166,36 @@ function hole(K: Kit, x: number, y: number, z: number, r: number, down: [number,
   if (heap) dome(K, x + down[0] * r * 2.1, y + down[1] * r * 2.1, z - r * 0.6, r * 1.6, r * 1.25, r * 0.5, SLOT.PLANK, 1.1, 2, 10, 0.18, id + 7);
 }
 
+/**
+ * A burrow mouth lying on the slope: a dark opening sunk in a soft rounded earth lip that is highest on the uphill side (a brow) and fades into the grass; a few pebbles and soil crumbs spill downhill. Every vertex
+ * sits on the mound surface, so nothing stands out of it like a fin.
+ */
+function mouth(K: Kit, x: number, y: number, r: number, down: [number, number], fz: (x: number, y: number) => number, id: number, slot: number = SLOT.MEADOW): void {
+  const n = thin ? 6 : K.mid ? 9 : 12, up = [-down[1], down[0]] as const;
+  // rings: (radius factor, height above ground, earth mix, up-tilt of the normal)
+  const all: [number, number, number][] = [[0.36, 0.044, 0], [0.68, 0.043, 0], [0.98, 0.042, 0], [1.22, 0.062, 0.5], [1.55, 0.046, 0.4], [2.1, 0.006, 0]];
+  const rings = thin ? [all[2]!, all[3]!, all[5]!] : all, orig = thin ? [2, 3, 5] : [0, 1, 2, 3, 4, 5]; // (far tier: dark opening, lip, foot)
+  const at = (ri: number, i: number): { p: V3; s: number; n: NV } => {
+    const o = orig[ri]!, a = (i / n) * 6.2832, [k, h] = rings[ri]!, brow = Math.max(0, -Math.cos(a)), e = Math.cos(a) * r * k * 0.95, l = Math.sin(a) * r * k * 1.15;
+    const px = x + down[0] * e + up[0] * l, py = y + down[1] * e + up[1] * l, z = fz(px, py) + (o >= 3 ? 0.038 + (h - 0.038) * (0.2 + 1.6 * brow) * (r / 0.17) : h);
+    const tilt = o === 2 ? -0.4 : o === 4 ? 0.45 : 0, nx = (down[0] * Math.cos(a) + up[0] * Math.sin(a)) * tilt, ny = (down[1] * Math.cos(a) + up[1] * Math.sin(a)) * tilt;
+    return { p: [px, py, ri === rings.length - 1 ? fz(px, py) + 0.004 : z], s: rings[ri]![2], n: norm([nx, ny, 1]) as NV };
+  };
+  const G = rings.map((_, ri) => Array.from({ length: n }, (_, i) => at(ri, i)));
+  const c: V3 = [x - down[0] * r * 0.1, y - down[1] * r * 0.1, fz(x, y) + 0.046], cn: NV = [0, 0, 1] as unknown as NV;
+  for (let i = 0; i < n; i++) K.tri(G[0]![i]!.p, G[0]![(i + 1) % n]!.p, c, SLOT.DARK, [0, 0, 1], 0.5, 0.5, 0.2, [cn, cn, cn]);
+  for (let ri = 0; ri + 1 < rings.length; ri++) for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n, a = G[ri]![i]!, b = G[ri + 1]![i]!, cc = G[ri + 1]![j]!, d = G[ri]![j]!;
+    const q = orig[ri]!, sl = q < 2 ? SLOT.DARK : q === 2 ? SLOT.PLANK : slot, sh = (v: typeof a, inner: boolean): number => (q < 2 ? (q === 0 ? 0.5 : inner ? 0.6 : 1) : q === 2 ? (inner ? 0.55 : 0.95) : sl === SLOT.MEADOW ? 1 + v.s : inner ? 1.05 : 0.9);
+    K.quad(a.p, b.p, cc.p, d.p, sl, [0, 0, 1], [sh(a, true), sh(b, false), sh(cc, false), sh(d, true)], [a.n, b.n, cc.n, d.n]);
+  }
+  if (thin) return;
+  for (let k = 0; k < (K.mid ? 2 : 4); k++) { // pebbles and crumbs on the doorstep
+    const e = r * (1.35 + 1.1 * rnd(id, k + 1)), l = r * 2.4 * (rnd(id, k + 11) - 0.5), px = x + down[0] * e + up[0] * l, py = y + down[1] * e + up[1] * l, rr = r * (0.09 + 0.12 * rnd(id, k + 21));
+    dome(K, px, py, fz(px, py) - 0.003, rr, rr * 0.85, rr * 0.7, k % 2 ? SLOT.PLANK : SLOT.STONE1, 1.0, 2, 7, 0.1, id + k);
+  }
+}
+
 /** A thick trunk, smooth shaded: bark ridges and furrows, buttress roots running into the ground, moss at the foot, a couple of branch stubs. Radii in metres. */
 function gnarl(K: Kit, x: number, y: number, z0: number, z1: number, r0: number, r1: number, sides: number, id: number, lean: number, slot: number): void {
   const L = thin ? 4 : K.mid ? 6 : 9, n = thin ? 8 : K.mid ? 12 : sides + 12 - ((sides + 12) % 2), roots = 5, H = z1 - z0;
@@ -189,7 +223,7 @@ function gnarl(K: Kit, x: number, y: number, z0: number, z1: number, r0: number,
 function feature(K: Kit, c: States, k: number, home: number, seed: number, xy: (s: number, t: number) => [number, number], fz: (x: number, y: number) => number, mid1: boolean, lod = false): void {
   if (home > 17) return;
   K.mid = mid1; thin = lod;
-  const id = (seed * 131 + k * 17) * 1009 + 5, r = (i: number) => rnd(id, i), slot = SLOT.MEADOW;
+  const id = (seed * 131 + k * 17) * 1009 + 5, r = (i: number) => rnd(id, i);
   const at = (s: number, t: number): V3 => { const [x, y] = xy(s, t); return [x, y, fz(x, y)]; };
   const downAt = (p: V3, ang = 0): [number, number] => { // downhill (towards the lesser arms), else away from the vertex
     const e = 0.03; let gx = -(fz(p[0] + e, p[1]) - fz(p[0] - e, p[1])), gy = -(fz(p[0], p[1] + e) - fz(p[0], p[1] - e)); let l = Math.hypot(gx, gy);
@@ -198,13 +232,12 @@ function feature(K: Kit, c: States, k: number, home: number, seed: number, xy: (
   };
   void c;
   const T = lod ? () => {} : tube; // (no thin sticks and roots in the far tier)
-  const H = (x: number, y: number, z: number, rr: number, down: [number, number], hid: number, heap = true, hood: number = SLOT.MEADOW, tone = 1) => { apron(K, x + down[0] * rr * 1.6, y + down[1] * rr * 1.6, fz, rr * 2.8, hid); hole(K, x, y, z, rr, down, hid, heap, hood, tone); };
+  const H = (x: number, y: number, z: number, rr: number, down: [number, number], hid: number, heap = true, hood: number = SLOT.MEADOW, tone = 1) => { if (hood === SLOT.MEADOW) { apron(K, x + down[0] * rr * 1.8, y + down[1] * rr * 1.8, fz, rr * (heap ? 3 : 2.4), hid); mouth(K, x, y, rr, down, fz, hid); } else if (hood === SLOT.PLANK) mouth(K, x, y, rr, down, (px, py) => fz(px, py) + 0.02, hid, SLOT.PLANK); else { apron(K, x + down[0] * rr * 1.6, y + down[1] * rr * 1.6, fz, rr * 2.8, hid); hole(K, x, y, z, rr, down, hid, heap, hood, tone); } };
   if (home === 0) { // sett: one or two big mouths with spoil heaps, on the slope
-    for (let i = 0; i < (r(1) < 0.4 ? 2 : 1); i++) { const p = at(0.45 + 0.3 * r(2 + i), 0.35 + 0.4 * r(5 + i) + 0.2 * i); H(p[0], p[1], p[2], 0.19 + 0.04 * r(8 + i), downAt(p, 0.3 * (r(9 + i) - 0.5)), id + i * 3); }
+    for (let i = 0; i < (r(1) < 0.4 ? 2 : 1); i++) { const p = at(0.3 + 0.2 * r(2 + i) + 0.4 * i, 0.3 + 0.2 * r(5 + i) + 0.4 * i); H(p[0], p[1], p[2], 0.15 + 0.04 * r(8 + i), downAt(p, 0.3 * (r(9 + i) - 0.5)), id + i * 3); }
   } else if (home === 1) { // warren: little hummocks and several small holes
     for (let i = 0; i < 3; i++) {
       const p = at(0.3 + 0.5 * r(1 + i), 0.2 + 0.6 * r(4 + i));
-      if (i === 0) dome(K, p[0], p[1], p[2] - 0.04, 0.4, 0.32, 0.14, slot, 1.05, 3, 12, 0.1, id + i, r(7) * 3);
       H(p[0], p[1], p[2], 0.09, downAt(p, 0.4 * (r(10 + i) - 0.5)), id + 11 + i, i !== 1);
     }
   } else if (home === 2) { // squirrel drey: a real tree, the twig ball high in the fork under a leafy crown
@@ -222,13 +255,14 @@ function feature(K: Kit, c: States, k: number, home: number, seed: number, xy: (
   } else if (home === 3) { // beaver lodge: a mud dome piled with crossing sticks, a dark entrance
     if (r(1) < 0.65) {
       const p = at(0.5, 0.5), R = 0.55, RZ = 0.4, z0 = p[2] - 0.05;
-      dome(K, p[0], p[1], z0, R, R * 0.92, RZ, SLOT.PLANK, 0.8, 5, 18, 0.07, id, 0, false, 4); // (mossy crown)
+      dome(K, p[0], p[1], z0, R, R * 0.92, RZ, SLOT.PLANK, 0.85, 5, 18, 0.07, id); // (mud)
       // sticks woven over the mud at all angles, each bent to the dome
       for (let i = 0; i < (lod ? 0 : 48); i++) {
         const a0 = r(50 + i) * 6.2832, th = 0.08 + r(120 + i) * 1.05, da = (r(190 + i) - 0.5) * 1.2, dt = (r(260 + i) - 0.5) * 0.55;
-        const sp = (aa: number, tt: number): V3 => [p[0] + Math.cos(aa) * R * Math.cos(tt) * 1.08, p[1] + Math.sin(aa) * R * 0.92 * Math.cos(tt) * 1.08, z0 + Math.sin(tt) * RZ * 1.1];
+        const sp = (aa: number, tt: number): V3 => [p[0] + Math.cos(aa) * R * Math.cos(tt) * 1.035, p[1] + Math.sin(aa) * R * 0.92 * Math.cos(tt) * 1.035, z0 + Math.sin(tt) * RZ * 1.05];
         T(K, sp(a0 - da / 2, th - dt / 2), sp(a0 + da / 2, th + dt / 2), 0.028, 0.018, SLOT.TIMBER, 5, 0.85 + 0.4 * r(330 + i));
       }
+      for (let i = 0; i < (lod ? 10 : 0); i++) { const a = (i / 10) * 6.2832 + r(i), t0 = 0.1 + 0.5 * r(20 + i), sp = (aa: number, tt: number): V3 => [p[0] + Math.cos(aa) * R * Math.cos(tt) * 1.1, p[1] + Math.sin(aa) * R * 0.92 * Math.cos(tt) * 1.1, z0 + Math.sin(tt) * RZ * 1.12]; tube(K, sp(a - 0.5, t0), sp(a + 0.4, t0 + 0.35), 0.03, 0.02, SLOT.TIMBER, 3, 1.1); }
       const dd = downAt(p); H(p[0] + dd[0] * 0.42, p[1] + dd[1] * 0.42, p[2] - 0.03, 0.09, dd, id + 2, false, SLOT.PLANK, 0.8);
     } else { const p = at(0.45, 0.5); dome(K, p[0], p[1], p[2] - 0.03, 0.22, 0.18, 0.07, SLOT.PLANK, 0.85, 2, 9, 0.3, id); for (let i = 0; i < 5; i++) { const a = r(1 + i) * 3.1416; T(K, [p[0] + Math.cos(a) * 0.15, p[1] + Math.sin(a) * 0.12, p[2] + 0.03], [p[0] - Math.cos(a) * 0.15 + 0.02, p[1] - Math.sin(a) * 0.12, p[2] + 0.06], 0.02, 0.014, SLOT.TIMBER, 5); } }
   } else if (home === 4) { // owl tree: a tall, thick, gnarled trunk, the round hole high up, a perch branch below it, a broken leafy crown
@@ -264,13 +298,13 @@ function feature(K: Kit, c: States, k: number, home: number, seed: number, xy: (
     for (let i = 0; i < 6; i++) { const a = 0.4 + 0.45 * i + r(i), q = at(0.3 + 0.4 * r(20 + i), 0.2 + 0.6 * r(24 + i)); ball(K, q[0] + side[0] * 0.25, q[1] + side[1] * 0.25, q[2] + 0.02, 0.06 + 0.04 * r(8 + i), 0.05 + 0.04 * r(9 + i), 0.04, i % 2 ? SLOT.STONE1 : SLOT.STONE, 0.95, 2, 7, 0.1, id + i); void a; }
     for (let i = 0; i < 3; i++) { const q = at(0.15 + 0.7 * r(40 + i), 0.1 + 0.15 * r(44 + i)); reedClump(K, q[0], q[1], q[2] - 0.01, id + 20 + i); }
   } else if (home === 8) { // molehills: a scatter of small earth heaps joined by a low ridge of a tunnel, each with a dark dot
-    const n = 5, c0 = at(0.5, 0.5);
-    for (let i = 0; i < n; i++) {
+    for (let i = 0; i < 5; i++) {
       const q = at(0.15 + 0.7 * r(1 + i), 0.15 + 0.7 * r(7 + i)), rr = 0.11 + 0.08 * r(13 + i);
-      dome(K, q[0], q[1], q[2] - 0.02, rr, rr * 0.92, rr * 0.4, SLOT.PLANK, 1.08, 2, 10, 0.2, id + i);
-      dome(K, q[0] + 0.02, q[1], q[2] + rr * 0.6 - 0.02, rr * 0.28, rr * 0.28, rr * 0.1, SLOT.DARK, 0.7, 2, 7, 0, id + i);
+      apron(K, q[0], q[1], fz, rr * 1.7, id + i);
+      dome(K, q[0], q[1], q[2] - 0.015, rr, rr * 0.92, rr * 0.55, SLOT.PLANK, 1.0, K.mid ? 3 : 4, K.mid ? 9 : 12, 0.25, id + i);
+      dome(K, q[0] + rr * 0.1, q[1], q[2] + rr * 0.5 - 0.02, rr * 0.3, rr * 0.28, rr * 0.07, SLOT.DARK, 0.7, 2, 8, 0, id + i);
+      for (let j = 0; j < (thin ? 0 : 9); j++) { const a = r(40 + i * 9 + j) * 6.2832, d = rr * (0.5 + 0.8 * r(90 + i * 9 + j)), x = q[0] + Math.cos(a) * d, y = q[1] + Math.sin(a) * d, cr = rr * (0.09 + 0.1 * r(140 + i * 9 + j)); dome(K, x, y, fz(x, y) + rr * 0.5 * Math.max(0, 1 - (d / rr) ** 2) - 0.012, cr, cr, cr * 0.8, j % 3 ? SLOT.PLANK : SLOT.TIMBER, 1.05, 2, 6, 0.2, id + j); }
     }
-    void c0;
   } else if (home === 9) { // boar: a muddy wallow ringed with trampled earth, and a nest of piled branches and dry grass
     const w = at(0.3, 0.35), nst = at(0.7, 0.68), dd = downAt(w);
     apron(K, w[0], w[1], fz, 0.5, id + 3);

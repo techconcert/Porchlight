@@ -9,7 +9,7 @@ const bayProps = bayTheme.props;
 const rock = col(0x9a9488), earth = col(0x7a5c3c);
 
 import { tree, treeGlow, TREE_VARIANTS, fern, bush, boulder, log, stump, floorBit, mushrooms } from './flora';
-const ferns = (b: Builder, x: number, z: number, n: number, seed: number, spread = 0.35, far = false): void => { for (let k = 0; k < (n <= 4 ? 1 : Math.ceil(n / 3)); k++) floorBit(b, x + (rnd(seed, k, 3) - 0.5) * spread * 2, z + (rnd(seed, k, 4) - 0.5) * spread * 2, seed + k * 7 + 1, far ? 2 : 0); };
+const ferns = (b: Builder, x: number, z: number, n: number, seed: number, spread = 0.35, far = false): void => { for (let k = 0; k < (n <= 4 ? 1 : 2); k++) floorBit(b, x + (rnd(seed, k, 3) - 0.5) * spread * 2, z + (rnd(seed, k, 4) - 0.5) * spread * 2, seed + k * 7 + 1, far ? 2 : 0); };
 const forestFloor = (b: Builder, x: number, z: number, w: number, d: number, lod = 0): void => { bush(b, x - w * 0.2, z, 0.17, 3, lod, 1); if (!lod) bush(b, x + w * 0.28, z + d * 0.2, 0.12, 5, lod, 2); fern(b, x + w * 0.05, z - d * 0.3, 1, 5, lod); if (!lod) mushrooms(b, x, z - d * 0.2, 3, 7); };
 const none = (): void => {};
 const rockPool = (b: Builder, w: Builder): void => { blob(b, [0, 0.012, 0], [0.34, 0.02, 0.3], () => rock, { rows: 2, cols: 12 }); blob(w, [0, 0.026, 0], [0.26, 0.004, 0.22], () => col(0x6a9a90), { rows: 2, cols: 12 }); boulder(b, 0.3, 0.1, 0.07, 0, 3); boulder(b, -0.26, -0.16, 0.06, 0, 5); };
@@ -19,6 +19,7 @@ const pathRound = (b: Builder): void => { blob(b, [0, 0.003, 0], [0.22, 0.01, 0.
 export const props: PropKit = {
   ...bayProps,
   wild: true,
+  groundShade: 0x14240c,
   coats: coatsRGB,
   tree, treeGlow, treeVariants: TREE_VARIANTS, lamp: (_b, _g, x, z) => [x, 0, z], fence: none, barrel: (b, x, z, lod = 0) => stump(b, x, z, lod, Math.round(x * 50)), crate: (b, x, _y, z, s) => boulder(b, x, z, s * 0.4, 0, Math.round(x * 30)), vegBed: forestFloor, flowers: ferns,
   bench: (b, x, z, lod = 0) => log(b, x, z, 0.4, lod, 2), pathStrip, pathRound, pond: rockPool, fountain: rockPool, hitch: none,

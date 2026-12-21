@@ -183,9 +183,10 @@ export function place(ctx: PlaceCtx, key: string, make: () => Template, q: numbe
       let occl = 0;
       let c = base ?? meadowColor(p[j * 3]!, p[j * 3 + 2]!, tmp).toArray(); // (meadow tops take the ground field at every vertex, as the shore plane does per pixel: no corner blend that could differ from it)
       if (skirt) occl = 0.7 * Math.min(1, Math.max(0, (zs[j]! - 0.02) / 0.01));
-      else if (slot === 1 && s !== SLOT.ROAD && !roof) occl = 0.85 * Math.max(0, 1 - Math.max(0, zs[j]!) / AO_Z);
+      else if (slot === 1 && s !== SLOT.ROAD && !roof && !(s === SLOT.MEADOW && theme().id === 'wildwood')) occl = 0.85 * Math.max(0, 1 - Math.max(0, zs[j]!) / AO_Z);
       let sh = tpl.shade[i * 3 + (j === 0 ? 0 : pick.mirror ? 3 - j : j)]!, mix = 0;
-      if (s === SLOT.MEADOW || s === SLOT.BANKMIX || s === SLOT.BANKWET) { mix = sandMix(sh); sh = 1; } // (the shade of these carries the sand mix of a river bank easing into the beach)
+      if (s === SLOT.MEADOW || s === SLOT.BANKMIX || s === SLOT.BANKWET) { mix = sandMix(sh); sh = 1; }
+      else if (s === SLOT.MOSSMIX) { mix = sandMix(sh); sh = Math.min(1, sh); } // (the shade of these carries the sand mix of a river bank easing into the beach)
       occl += Math.max(0, 1 - sh);
       const lighter = Math.max(1, sh);
       if (mix > 0) { const to = baked().mixTo[s]!; c = [c[0]! + (to[0] - c[0]!) * mix, c[1]! + (to[1] - c[1]!) * mix, c[2]! + (to[2] - c[2]!) * mix]; }
