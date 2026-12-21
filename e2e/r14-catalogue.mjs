@@ -136,10 +136,11 @@ const INSTALL = () => {
   };
   /** Kit v2 close-ups: world centres (x, y, z) of the first dormer and first chimney collar of the scene's roofs (kit2 only). */
   C.sites = async () => {
-    const R = await import('/src/theme/bay/kit/roof2.ts'), PL = await import('/src/render/town/place.ts'), T = P.town, out = { dormer: null, chimney: null };
+    const R = await import('/src/theme/bay/kit/roof2.ts'), PL = await import('/src/render/town/place.ts'), T = P.town, out = { dormer: null, chimney: null, shake: null, slate: null };
     if (!T.roofIdx) return out;
     for (const g of T.roofIdx.groups) {
       const warps = g.cells.map((c) => PL.cellWarp(T.pctx, c.q, c.slot, c.vid)), sf = R.weldSurface(g.cells, warps, 0);
+      for (const [sty, nm] of [[2, 'shake'], [1, 'slate']]) if (!out[nm]) { let sx = 0, sy = 0, sz = 0, n = 0; sf.tris.forEach((t, i) => { if (sf.style[i] !== sty) return; for (const v of t) { sx += sf.pos[v][0]; sy += sf.pos[v][1]; sz += sf.pos[v][2]; n++; } }); if (n > 30) out[nm] = [sx / n, sy / n, sz / n]; }
       for (const h of sf.holes) {
         let y = -1e9; for (const [a, b, c] of sf.tris) for (const v of [a, b, c]) { const p = sf.pos[v]; if (Math.hypot(p[0] - h.c[0], p[2] - h.c[1]) < 0.3) y = Math.max(y, p[1]); }
         const k = h.ring ? 'chimney' : 'dormer'; if (!out[k] && y > -1e8) out[k] = [h.c[0], y, h.c[1]];
@@ -147,10 +148,10 @@ const INSTALL = () => {
     }
     return out;
   };
-  C.closeCam = (p, az, d) => {
-    const view = P.view, c = view.camera, a = az * Math.PI / 180, el = 28 * Math.PI / 180;
+  C.closeCam = (p, az, d, el0, ty = 0.1) => {
+    const view = P.view, c = view.camera, a = az * Math.PI / 180, el = (el0 ?? 28) * Math.PI / 180;
     view.follow.on = false; view.setHover(-1, 0); view.controls.minDistance = 0.2; view.controls.maxDistance = 3000;
-    c.position.set(p[0] + Math.cos(a) * Math.cos(el) * d, p[1] + Math.sin(el) * d, p[2] + Math.sin(a) * Math.cos(el) * d); view.controls.target.set(p[0], p[1] + 0.1, p[2]); view.controls.update();
+    c.position.set(p[0] + Math.cos(a) * Math.cos(el) * d, p[1] + Math.sin(el) * d, p[2] + Math.sin(a) * Math.cos(el) * d); view.controls.target.set(p[0], p[1] + ty, p[2]); view.controls.update();
   };
   /** Distinct canonical kinds and template keys on the map (ground slot and building cells). */
   C.coverage = async () => {
@@ -350,11 +351,11 @@ for (const [id, group, , wantNight, body] of list) {
     if (has('stats')) console.log(`  ${id} ${tag} a${az} tris ${(await page.evaluate(() => window.__cat.sceneStats())).tris}`);
     shots++;
   };
-  for (const [kind, az] of views) await shoot(kind, az, kind);
+  if (!has('closeonly')) for (const [kind, az] of views) await shoot(kind, az, kind);
   if (has('kit2') && has('close')) {
     const sites = await page.evaluate(() => window.__cat.sites());
-    for (const [k, d] of [['dormer', 2.6], ['chimney', 2.4]]) if (sites[k]) for (const az of [30, 210]) {
-      await page.evaluate(({ p, az, d }) => window.__cat.closeCam(p, az, d), { p: sites[k], az, d }); await settle();
+    for (const [k, d, el, ty] of [['dormer', 2.6, 28, 0.7], ['chimney', 2.3, 30, 1.25], ['shake', 2.2, 38, 0], ['slate', 2.2, 38, 0]]) if (sites[k]) for (const az of [30, 120, 210, 300]) {
+      await page.evaluate(({ p, az, d, el, ty }) => window.__cat.closeCam(p, az, d, el, ty), { p: sites[k], az, d, el, ty }); await settle();
       await page.screenshot({ path: `${OUT}${id}-close-${k}-a${az}.png` }); shots++;
     }
   }

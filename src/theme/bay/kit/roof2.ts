@@ -22,9 +22,9 @@ const RM = rules.roofRise * FLOOR_HEIGHT;
 const GRID_N = [6, 4, 3]; // samples per quadrant side at tier 0, 1, 2
 const SLAB_DROP = 0.012, SOFFIT = 0.05;
 const STYLE = [
-  { w: 0.18, tt: 0.034, gap: 0.09, tone: 0.95, tj: 0.22 }, // scallop
-  { w: 0.15, tt: 0.03, gap: 0.07, tone: 0.95, tj: 0.18 }, // square slate
-  { w: 0.24, tt: 0.04, gap: 0.09, tone: 0.8, tj: 0.26 }, // shake
+  { w: 0.18, tt: 0.034, gap: 0.09, tone: 0.95, tj: 0.22, cs: 1, ej: 0.2, tl: 0.03, lj: 0.5 }, // scallop
+  { w: 0.15, tt: 0.03, gap: 0.07, tone: 0.95, tj: 0.18, cs: 1, ej: 0.15, tl: 0.035, lj: 0.5 }, // square slate
+  { w: 0.17, tt: 0.05, gap: 0.16, tone: 0.8, tj: 0.4, cs: 0.72, ej: 0.7, tl: 0.07, lj: 1 }, // shake: short, narrow-ish irregular boards with open joints
 ] as const;
 const COURSE = 0.14; // metres along the slope
 const CAP_R = 0.045;
@@ -291,7 +291,7 @@ export function buildRoof(cells: readonly RoofCellInfo[], warps: readonly Warp[]
 
   // Shingles: courses are bands of the height field (straight, parallel to the eave on every face), columns run along the contours of each roof plane. Every triangle is clipped exactly; each tile is a polygon with a thickness step on its tile edges and chamfered (rounded) lower corners.
   const { reg, uv } = regions(surf, fn), kV = Math.hypot(RM, QUAD * 0.5) / RM; // metres along the slope per metre of height, for the typical pitch
-  const mid = tier === 1, mul = mid ? 2 : 1;
+  const mid = tier === 1, mul = mid ? 1.6 : 1;
   // Holes in the tile layer (chimney footprints): a convex piece of tile minus a convex quad is up to four convex pieces, one per outside half-plane (exact cuts).
   const cutHoles = (f0: Poly, ownHole: number): Poly[] => {
     let frags: Poly[] = [f0];
@@ -316,31 +316,32 @@ export function buildRoof(cells: readonly RoofCellInfo[], warps: readonly Warp[]
   };
   surf.tris.forEach((t, i) => {
     const r = reg[i]!; if (r < 0) return;
-    const st = STYLE[surf.style[i]!]!, dH = (COURSE * mul) / kV, w = st.w * mul, gh = fn[i]!, U = uv[r]!;
+    const st = STYLE[surf.style[i]!]!, dH = (COURSE * st.cs * mul) / kV, w = st.w * mul, gh = fn[i]!, U = uv[r]!;
     const poly0: Poly = { v: t.map((v, k) => [surf.pos[v]![0], surf.pos[v]![1], surf.pos[v]![2], U.get(v)!, surf.hl[v]!, ...cn[i]![k]!, 0, 0, 0, 0, 0, 0]), e: [0, 0, 0] };
     const hs = poly0.v.map((p) => p[4]!), c0 = Math.floor(Math.min(...hs) / dH), c1 = Math.floor(Math.max(...hs) / dH);
     for (let c = c0; c <= c1; c++) {
       const band = clip(clip(poly0, 4, c * dH, true, 1), 4, (c + 1) * dH, false, 0);
       if (band.v.length < 3) continue;
-      const off = (((c % 2) + 2) % 2) * 0.5 * w, us = band.v.map((p) => p[3]!), j0 = Math.floor((Math.min(...us) - off) / w), j1 = Math.floor((Math.max(...us) - off) / w);
+      const off = (((c % 2) + 2) % 2) * 0.5 * w, us = band.v.map((p) => p[3]!), j0 = Math.floor((Math.min(...us) - off) / w) - 1, j1 = Math.floor((Math.max(...us) - off) / w) + 1;
+      const edge = (j: number) => j * w + off + (hash2(c * 7919 + seed, j * 31 + r * 13) - 0.5) * st.ej * w; // irregular tile edges (shared by neighbours)
       for (let j = j0; j <= j1; j++) {
-        const u0 = j * w + off, g = st.gap * w * 0.5, uL = u0 + g, uR = u0 + w - g;
+        const u0 = edge(j), u1 = edge(j + 1), g = st.gap * w * 0.5, uL = u0 + g, uR = u1 - g;
+        if (uR - uL < 0.02) continue;
         const frag0 = clip(clip(band, 3, uL, true, 1), 3, uR, false, 1);
         if (frag0.v.length < 3) continue;
         for (let frag of cutHoles(frag0, surf.own[i]!)) {
-        if (!mid) { // rounded lower corners: two chamfer cuts, linear in (u, v) so they are exact on the triangle
-          const ch = Math.min(0.045, 0.3 * (uR - uL)), vB = c * COURSE;
+        { // rounded lower corners: two chamfer cuts, linear in (u, v) so they are exact on the triangle
+          const ch = Math.min(0.045 * mul, 0.3 * (uR - uL)), vB = c * COURSE * st.cs * mul;
           for (const p of frag.v) { const vv = p[4]! * kV - vB; p[8] = p[3]! - uL + vv; p[9] = uR - p[3]! + vv; }
           frag = clip(clip(frag, 8, ch, true, 1), 9, ch, true, 1);
           if (frag.v.length < 3) continue;
         }
-        const hr = hash2(r * 977 + c * 31 + seed, j + 4001), hq = hash2(c * 131 + seed, j * 17 + r), tone = st.tone * (1 + (hr - 0.5) * st.tj * (mid ? 1.7 : 1)), lift = st.tt * (0.75 + 0.5 * hq), tilt = (hash2(j * 53 + seed, c + r * 7) - 0.5) * 0.016;
+        const hr = hash2(r * 977 + c * 31 + seed, j + 4001), hq = hash2(c * 131 + seed, j * 17 + r), tone = st.tone * (1 + (hr - 0.5) * st.tj * (mid ? 1.7 : 1)), lift = st.tt * (1 - 0.5 * st.lj + st.lj * hq), tilt = (hash2(j * 53 + seed, c + r * 7) - 0.5) * st.tl;
         const top = (c + 1) * dH, vs = frag.v.map((p) => {
           const f = Math.min(1, Math.max(0, (top - p[4]!) / dH)), uu = Math.min(1, Math.max(0, (p[3]! - uL) / (uR - uL))), L = Math.max(0.003, 0.003 + (lift - 0.003) * Math.pow(f, 1.3) + tilt * (uu - 0.5) * f), n = unit([p[5]!, p[6]!, p[7]!]), ramp = Math.min(1, f / 0.45);
           return { L, v: rv([p[0]! + n[0] * L, p[1]! + n[1] * L, p[2]! + n[2] * L], n, tone * (0.42 + 0.72 * ramp * (2 - ramp)) * zr(p[4]!)), p, n };
         });
         for (let k = 1; k + 1 < vs.length; k++) push(vs[0]!.v, vs[k]!.v, vs[k + 1]!.v, gh);
-        if (mid) continue;
         // step faces: every tile edge drops from the tile top to the level of the course below
         for (let k = 0; k < vs.length; k++) {
           if (frag.e[(k + 1) % vs.length] !== 1) continue;
@@ -358,13 +359,14 @@ export function buildRoof(cells: readonly RoofCellInfo[], warps: readonly Warp[]
   const prof = fasciaProfile(mid ? 1 : 3), fTone = 0.88;
   for (const L of loops) {
     const n = L.length, P = L.map((v) => surf.pos[v]!), on: V3[] = P.map((a, i) => { const b = P[(i + 1) % n]!, e = sub(b, a), l = Math.hypot(e[0], e[2]) || 1; return [-e[2] / l, 0, e[0] / l]; });
+    const shr = L.map((v) => (surf.bur.has(v) ? 0.2 : 1)); // the dormer fascia pinches into the main roof at its back
     const keep = L.map((v, i) => !(surf.bur.has(v) && surf.bur.has(L[(i + 1) % n]!))); // (edges buried in the main roof carry no fascia)
     if (!keep.some((x) => x)) continue;
     const ring = P.map((p, i) => {
       const kp = keep[(i + n - 1) % n]!, kn = keep[i]!;
       if (!kp && !kn) return null;
       const n1 = kp ? on[(i + n - 1) % n]! : on[i]!, n2 = kn ? on[i]! : on[(i + n - 1) % n]!, k = 1 + n1[0] * n2[0] + n1[2] * n2[2], mx = (n1[0] + n2[0]) / Math.max(0.4, k), mz = (n1[2] + n2[2]) / Math.max(0.4, k), ml = Math.hypot(mx, mz) || 1, cl = Math.min(1, 2.2 / ml), mu: V3 = [mx / ml, 0, mz / ml];
-      return prof.map((q) => rv([p[0] + mx * cl * q.a, p[1] + q.b, p[2] + mz * cl * q.a], unit([mu[0] * q.na, q.nb, mu[2] * q.na]), fTone * (0.72 + 0.4 * (q.nb * 0.5 + 0.5))));
+      const sh = shr[i]!; return prof.map((q) => rv([p[0] + mx * cl * q.a * sh, p[1] + q.b * sh, p[2] + mz * cl * q.a * sh], unit([mu[0] * q.na, q.nb, mu[2] * q.na]), fTone * (0.72 + 0.4 * (q.nb * 0.5 + 0.5))));
     });
     for (let i = 0; i < n; i++) {
       if (!keep[i]) continue;

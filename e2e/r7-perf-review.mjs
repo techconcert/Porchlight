@@ -54,7 +54,7 @@ if (what === 'load') {
 const server = await createServer({ root, server: { port: PORT, watch: null, hmr: false }, logLevel: 'silent' });
 await server.listen();
 // WORLD=<id> measures another world (R10): ?world=<id>&worlds=all
-const { page, errors } = await open(`http://localhost:${PORT}/${process.env.WORLD ? `?world=${process.env.WORLD}&worlds=all` : ''}`);
+const { page, errors } = await open(`http://localhost:${PORT}/${process.env.WORLD ? `?world=${process.env.WORLD}&worlds=all${process.env.KIT2 ? "&kit2=1" : ""}` : (process.env.KIT2 ? "?kit2=1" : "")}`);
 await page.waitForFunction(() => window.porchlight);
 const cdp = await page.context().newCDPSession(page);
 const wait = (ms) => page.waitForTimeout(ms);
