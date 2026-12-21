@@ -271,6 +271,9 @@ const EXTRA = {
     ['tube-cross-levels', 'kelp', 1, 1, `(C,A)=>{const a=C.walk(C.walk(A,Math.PI,3).pop(),0,6),b=C.walk(C.walk(A,C.deg(270),3).pop(),C.deg(90),6);C.tube(a,1);C.tube(b,2)}`],
     ['tube-stack-3-levels', 'kelp', 0, 1, `(C,A)=>{C.tube(C.walk(A,0,5),1);C.tube(C.walk(A,0,5),2);C.tube(C.walk(A,0,5),3)}`],
     ['tube-over-house', 'kelp', 0, 1, `(C,A)=>{C.house([A],1);C.tube(C.walk(A,0,4),3)}`],
+    ['glass-block-mixed', 'kelp', 1, 1, `(C,A)=>{C.house([A,...C.adj[A],...C.ring(A,2)],(v)=>C.hashFloors(v)+(v%5===0?3:0))}`],
+    ['glass-ring-courtyard', 'kelp', 0, 1, `(C,A)=>{C.house(C.adj[A],2)}`],
+    ['glass-pair-low', 'kelp', 0, 1, `(C,A)=>{C.house(C.walk(A,0,3),1)}`],
     ['tube-and-road', 'kelp', 0, 1, `(C,A)=>{const a=C.walk(A,0,5);C.road(a);C.tube(a,2);C.house(C.sides(a),1)}`],
   ],
   hearthmoor: [
