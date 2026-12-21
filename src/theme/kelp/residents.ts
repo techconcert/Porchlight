@@ -1,7 +1,7 @@
 // Kelp Hollow divers (R13 #142 first pass): everyone outdoors is a diver: a wetsuit (the resident's body colour), a round mask with a dark lens and a snorkel loop, a twin-hose tank on the back with a brass valve, fins and a
 // wrist gauge; never a bare face. The Bay's figure frame (facing +z, feet at y = 0, 0.26 tall before the scale). Spot acts near the habitats with hand props: scrub a viewport (a long brush), carry a mesh bag of mussels,
 // hold a survey slate. Stroll and chat stay from the Bay.
-import { Builder, col, mulc, blob, beam, sweep, circleSec, roundRect } from '../geo';
+import { Builder, col, blob, beam, sweep, roundRect } from '../geo';
 import type { ActDef, FigureBuilder, ResidentsKit } from '../kits';
 import { bayTheme } from '../bay';
 import { buildPerson, type Outfit } from '../people';
@@ -12,20 +12,19 @@ const bag = col(0x9ac8c0), mussel = col(0x2a2e3a), brushHaft = col(0x8aa4a8), br
 
 /** A diver: the wetsuit is the resident's body colour; a hood, a round mask with a dark lens, a twin tank on the back, flippers and a wrist gauge; trims on the shoulders. */
 const diver: Outfit = {
-  lower: 'trousers', faceless: true, hairMode: () => 'none', pants: () => SUITD, shoes: () => FIN, sleeve: (c) => c.coat(0.97),
+  lower: 'trousers', hairMode: () => 'none', pants: () => SUITD, shoes: () => FIN, sleeve: (c) => c.coat(0.95), hands: () => SUITD,
   dress: (c) => {
     const hr = c.hr, hy = c.headY, trim = TRIMS[c.seed % TRIMS.length]!;
-    c.ell([0, hy, 0], [hr * 1.03, hr * 1.04, hr * 1.03], () => mulc(c.coat(), 0.8), 1.3); // the hood
-    c.ell([0, hy - 0.002, hr * 0.5], [hr * 0.8, hr * 0.55, hr * 0.5], () => LENS, 1); // the mask lens
-    if (c.lod === 2) { c.ell([0, 0.11, -0.055], [0.035, 0.07, 0.03], () => TANK, 0.4); return; }
-    c.ell([hr * 0.2, hy + hr * 0.1, hr * 0.9], [hr * 0.18, hr * 0.12, hr * 0.1], () => GLINT, 0.4);
-    c.ell([0, 0.12, -0.058], [0.036, 0.07, 0.03], (i) => mulc(TANK, 0.9 + 0.1 * (1 - i / 6)), 0.8); // the tank
-    c.ell([0, 0.152, 0.036], [0.05, 0.008, 0.012], () => trim, 0.7); // a chest trim
-    if (c.lod === 0) {
-      c.ell([0, 0.19, -0.06], [0.014, 0.014, 0.014], () => BRASS, 0.5); // the valve
-      sweep(c.b, [[-hr * 0.8, hy, hr * 0.2], [0, hy + 0.001, hr * 0.95], [hr * 0.8, hy, hr * 0.2]], circleSec(0.006, 4), () => BRASS, { up: [0, 1, 0], round: 0.3 }); // mask frame
-      for (const sg of [-1, 1]) c.ell([sg * 0.063, 0.074, 0.012], [0.0165, 0.017, 0.0165], () => SUITD, 0.6); // gloves
+    c.shell(1.14, { front: 0.55, side: -0.75, back: -0.95 }, c.coat(0.78)); // the hood
+    if (c.lod < 2) { // the dive mask pushed up on the forehead
+      for (const sg of [-1, 1]) { c.patch(sg * 0.3, 0.7, 0.3, 0.2, BRASS, 1.15); c.patch(sg * 0.3, 0.7, 0.22, 0.14, LENS, 1.18); }
+      if (c.lod === 0) c.patch(-0.36, 0.75, 0.07, 0.04, GLINT, 1.21);
     }
+    c.ell([0, 0.12, -0.056], [0.03, 0.058, 0.026], TANK); // the tank
+    if (c.lod === 2) return;
+    c.band(0.135, 0.005, trim);
+    c.band(0.098, 0.006, BRASS);
+    if (c.lod === 0) c.ell([0, hy - hr * 1.02, -0.058], [0.012, 0.012, 0.012], BRASS, 0.6); // the valve
   },
 };
 const figure: FigureBuilder = (b, kind, x, z, yaw, lod, seed = 1, coatCol) => buildPerson(b, kind, x, z, yaw, lod, seed, coatCol ?? col(0x2e7d7a), diver);

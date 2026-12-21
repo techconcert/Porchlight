@@ -1,7 +1,7 @@
 // Lantern Valley residents (R9-LV-04, #147 first pass): the Bay's figure scale with village dress (a wrap jacket or a long robe with a sash, indigo, undyed hemp, brown with lacquer red accents; a wide conical
 // straw hat or a hair knot; the coats palette carries the cloth) and six outdoor acts with hand props: sweep the courtyard at dawn, hang lanterns at dusk, carry a load on a shoulder pole, wash cloth at the stream
 // steps, pick tea (basket), feed silkworms (leaf tray). Read, stroll and chat stay from the Bay. Real job sites (#176) come later; for now the acts use the existing spots.
-import { col, mulc, blob, beam, dome } from '../geo';
+import { col, mulc, blob, beam } from '../geo';
 import type { ActDef, FigureBuilder, ResidentsKit } from '../kits';
 import { bayTheme } from '../bay';
 import { buildPerson, type Outfit } from '../people';
@@ -12,15 +12,15 @@ const SASH = [col(0xc84a2e), col(0x7a2420), col(0xd6a24a), col(0x35557a)];
 
 /** A villager: a wrap jacket with a sash and trousers, a long robe with an obi for women, cloth shoes, a conical straw hat (half of them) or a hair knot with a pin. */
 const lanternOutfit: Outfit = {
-  pants: (s) => PANTS[s % PANTS.length]!, shoes: () => col(0x2a2a30),
+  pants: (s) => PANTS[s % PANTS.length]!, shoes: () => col(0x34303a),
   hairMode: (c) => (c.seed % 2 === 0 || c.child ? 'cap' : 'show'),
   dress: (c) => {
     const hat = c.seed % 2 === 0 || c.child, hr = c.hr, hy = c.headY, sash = SASH[c.seed % SASH.length]!;
-    if (hat) dome(c.b, [0, hy + hr * 0.5, 0], [0, 1, 0], [1, 0, 0], hr * 2.1, hr * 2.1, hr * 0.95, (i) => (i === 0 ? straw : strawD), c.lod ? 2 : 3, c.lod === 2 ? 8 : 14);
-    else if (c.lod === 0) { c.ell([0, hy + hr * 1.05, -hr * 0.25], [hr * 0.34, hr * 0.3, hr * 0.34], () => c.hair(0.95), 0.6); beam(c.b, [-hr * 0.4, hy + hr * 1.1, -hr * 0.25], [hr * 0.4, hy + hr * 1.2, -hr * 0.25], 0.004, 0.004, 0.0015, () => red); }
+    if (hat) c.lathe([[hy + hr * 0.62, hr * 1.1, hr * 1.1], [hy + hr * 0.45, hr * 2.0, hr * 2.0], [hy + hr * 0.56, hr * 2.02, hr * 2.02], [hy + hr * 1.12, hr * 1.02, hr * 1.02], [hy + hr * 1.5, hr * 0.16, hr * 0.16]], (i) => (i < 2 ? strawD : straw), 1.2);
+    else { c.ell([0, hy + hr * 1.16, -hr * 0.22], [hr * 0.4, hr * 0.34, hr * 0.4], c.hair(0.95)); if (c.lod === 0) beam(c.b, [-hr * 0.6, hy + hr * 1.12, -hr * 0.22], [hr * 0.6, hy + hr * 1.3, -hr * 0.22], 0.004, 0.004, 0.0015, () => red); }
     if (c.lod === 2) return;
-    c.ell([0, c.woman ? 0.098 : 0.088, 0], [0.052, c.woman ? 0.02 : 0.012, 0.043], () => (c.woman ? sash : mulc(c.coat(), 0.6)), 0.9);
-    c.ell([0, 0.152, 0.012], [0.034, 0.016, 0.03], () => c.coat(0.72), 0.7); // the crossed collar
+    c.band(c.woman ? 0.108 : 0.102, c.woman ? 0.012 : 0.007, sash);
+    c.band(0.162, 0.006, cloth, 0.006); // the collar
   },
 };
 const figure: FigureBuilder = (b, kind, x, z, yaw, lod, seed = 1, coatCol) => buildPerson(b, kind, x, z, yaw, lod, seed, coatCol ?? col(0x2f4a6e), { ...lanternOutfit, lower: kind === 'dress' ? 'robe' : 'trousers', hem: 0.025 });
@@ -50,7 +50,7 @@ const acts: ActDef[] = [
 void woodD;
 
 export const residents: ResidentsKit = {
-  figure, acts, softSwing: true, hairs: [0x1f1c22, 0x2b2530, 0x3a2a22, 0x4a3426],
+  figure, acts, softSwing: true, ownHats: true, hairs: [0x1f1c22, 0x2b2530, 0x3a2a22, 0x4a3426],
   words: { home: 'house', work: 'shop' },
   day: { leaveHome: [6.5, 8.5], leaveWork: [16.5, 18] },
 };

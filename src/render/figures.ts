@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { MAX_CARS, MAX_VISIBLE_WALKERS, PROP_RINGS } from '../config';
 import { beam, blob, Builder, col } from '../theme/geo';
 import { theme } from '../theme';
-import { HAIRS } from '../theme/people';
+import { BLUSH, HAIRS } from '../theme/people';
 import { withPools } from './pools';
 import type { PersonKind } from '../theme/types';
 import type { VehicleKind } from '../theme/kits';
@@ -28,7 +28,10 @@ const MARK = col(0xff00ff);
 const SWAP = `{ float k = vColor.r; if (vColor.g < 0.01 && abs(vColor.r - vColor.b) < 0.01 && k > 0.15) vColor.rgb = aTint * k; }`;
 const SWAP_P = `{ float k = vColor.r; if (vColor.g < 0.01 && abs(vColor.r - vColor.b) < 0.01 && k > 0.15) vColor.rgb = aTint * k;
   else if (vColor.r < 0.01 && abs(vColor.g - vColor.b) < 0.01 && vColor.g > 0.15) vColor.rgb = aSkin * vColor.g;
-  else if (vColor.b < 0.01 && abs(vColor.r - vColor.g) < 0.01 && vColor.r > 0.15) vColor.rgb = aHair * vColor.r; }`;
+  else if (vColor.b < 0.01 && abs(vColor.r - vColor.g) < 0.01 && vColor.r > 0.15) vColor.rgb = aHair * vColor.r;
+  else if (vColor.r < 0.01 && vColor.b < 0.01 && vColor.g > 0.15) vColor.rgb = aSkin * vec3(${BLUSH.map((v) => v.toFixed(2)).join(', ')}) * vColor.g; }`;
+/** Work motion of the arms while at a job: 1 a sharp beat (hammer, chop, hoe), 2 a slow two-handed rhythm (sweep, wash, weave). */
+const WORK_MOTION: Record<string, number> = { chop: 1, hoe: 1, mooring: 1, dust: 1, scrub: 1, geo: 1, sweep: 2, wash: 2, weave: 2, canvas: 2, gate: 2, shovel: 2, bake: 2 };
 const RINGS_P = PROP_RINGS.person, RINGS_C = PROP_RINGS.car;
 const lodOf = (d: number, rings: readonly number[]) => (d < rings[0]! ? 0 : d < rings[1]! ? 1 : 2);
 
@@ -37,6 +40,7 @@ const attr = (n: number, size: number) => { const a = new InstancedBufferAttribu
 export function createPeds(scene: Scene, camera: PerspectiveCamera) {
   const N = MAX_VISIBLE_WALKERS, species = theme().residents.species, nv = species?.count ?? 6, kinds: PersonKind[] = Array.from({ length: nv }, (_, i) => (['adult', 'kid', 'dress', 'adult', 'dress', 'adult'] as const)[i % 6]!), o = new Object3D(), everyday = theme().props.coats.map((c) => new Color().setRGB(c[0], c[1], c[2]));
   let coats = everyday;
+  const idle = { value: 0 };
   const skins = theme().palette.skin.map((c) => new Color(c)), hairs = (theme().residents.hairs ?? HAIRS).map((c) => new Color(c));
     // One material per species when the theme has animals (each swings its legs from its own hip height, diagonal pairs together: a trot); people share one.
   const pedMat = (hip: number | null) => {
@@ -44,13 +48,23 @@ export function createPeds(scene: Scene, camera: PerspectiveCamera) {
     m.onBeforeCompile = (sh) => {
       if (hip === null) { // people: rigged parts (legs swing from the hip, arms against them, the right arm lifts to hold a prop); the body dips as the legs spread so the feet stay planted
         sh.vertexShader = sh.vertexShader
-          .replace('#include <common>', '#include <common>\nattribute vec3 aTint;\nattribute vec3 aSkin;\nattribute vec3 aHair;\nattribute float aPhase;\nattribute float aHold;\nattribute vec4 aRig;')
+          .replace('#include <common>', '#include <common>\nattribute vec3 aTint;\nattribute vec3 aSkin;\nattribute vec3 aHair;\nattribute float aPhase;\nattribute float aHold;\nattribute vec4 aRig;\nuniform float uIdle;')
           .replace('#include <color_vertex>', `#include <color_vertex>\n${SWAP_P}`)
           .replace('#include <begin_vertex>', `#include <begin_vertex>
 float sw = sin(aPhase), amax = asin(min(0.9, 1.0 / (14.0 * max(aRig.w, 0.05))));
-float ang = aRig.x * amax * sw * (1.0 - aHold * aRig.z) - 0.75 * aHold * aRig.z;
+float mode = floor(aHold / 2.0 + 0.01), hold = aHold - 2.0 * mode; // (aHold packs the work motion, 0 to 2, over how far the right arm lifts)
+float still = aPhase == 0.0 ? 1.0 : 0.0, off = instanceMatrix[3].x * 7.0 + instanceMatrix[3].z * 13.0;
+float ang = aRig.x * amax * sw * (1.0 - hold * aRig.z) - 0.75 * hold * aRig.z;
+float arm = abs(abs(aRig.x) - 0.78) < 0.01 ? still * min(mode, 1.0) : 0.0;
+if (arm > 0.0) {
+  float beat = mode > 1.5 ? sin(uIdle * 2.6 + off) : pow(max(0.0, sin(uIdle * 4.5 + off)), 3.0);
+  ang += aRig.z > 0.0 ? -0.14 * beat : (mode > 1.5 ? -0.55 - 0.22 * beat : -0.2 * beat);
+}
 if (aRig.x != 0.0 || aRig.z != 0.0) { float yy = transformed.y - aRig.y; transformed.y = aRig.y + yy * cos(ang); transformed.z += yy * sin(ang); }
-transformed.y -= aRig.w * (1.0 - cos(amax * sw));`);
+transformed.y -= aRig.w * (1.0 - cos(amax * sw));
+transformed.y += still * 0.0022 * sin(uIdle * 2.1 + off) * smoothstep(0.1, 0.2, transformed.y); // breathing
+transformed.x += still * 0.004 * sin(uIdle * 0.7 + off) * clamp(transformed.y / 0.3, 0.0, 1.0); // a slow weight shift`);
+        sh.uniforms.uIdle = idle;
         return;
       }
       sh.vertexShader = sh.vertexShader
@@ -125,10 +139,12 @@ transformed.y += abs(sw) * 0.006;`);
   function draw(walkers: Iterable<Figure>, outdoors: readonly Outing[] = [], strolls: readonly Stroller[] = [], guests: readonly Figure[] = [], crew: readonly SiteWorker[] = []): number {
     const n = Array.from({ length: nv }, () => [0, 0, 0]), cp = camera.position;
     nWorn = 0;
+    idle.value = (performance.now() / 1000) % 1000;
     let total = 0, nDog = 0, nLamp = 0;
     for (let k = 0; k < actProps.length; k++) actProps[k]!.n = 0;
     handle.lanterns.length = 0;
     const put = (m: InstancedMesh, i: number) => m.setMatrixAt(i, o.matrix);
+    const on: Wear | null = theme().residents.ownHats ? (wear === 'sunhat' ? null : wear && 'scarf') : wear; // (worlds whose outfits carry headgear add no seasonal hat)
     for (const list of [guests, walkers, outdoors, crew, strolls] as Iterable<Figure>[]) for (const w of list) { // (read in place: no copy of the crowd each frame)
       if (w.state === 'rest' || w.state === 'drive') continue;
       if (total === N) break; // (full: the later lists stop at their first figure too)
@@ -142,8 +158,8 @@ transformed.y += abs(sw) * 0.006;`);
       const mate = (w as Stroller).companion;
       if (mate === 'dog') put(dog, nDog++);
       else if (mate === 'lantern') { lamp.setMatrixAt(nLamp++, o.matrix); const p = at.copy(hand).applyMatrix4(o.matrix); handle.lanterns.push(p.x, p.y, p.z); }
-      if (wear && lod < 2 && !(wear === 'sunhat' && w.look[2] % 2)) { // (half of them in summer; the child's head sits lower)
-        const m2 = worn[wear], y0 = o.position.y; keep.copy(o.scale); if (v === 1) o.scale.multiplyScalar(0.77); o.position.y += 0.02 * o.scale.y; o.updateMatrix();
+      if (on && lod < 2 && !(on === 'sunhat' && w.look[2] % 2)) { // (half of them in summer; the child's head sits lower)
+        const m2 = worn[on], y0 = o.position.y; keep.copy(o.scale); if (v === 1) o.scale.multiplyScalar(0.77); o.position.y += 0.01 * o.scale.y; o.updateMatrix();
         m2.setColorAt(nWorn, wearShade[(w.look[1] + w.look[0] * 3) % wearShade.length]!); m2.setMatrixAt(nWorn++, o.matrix);
         o.scale.copy(keep); o.position.y = y0; o.updateMatrix();
       }
@@ -156,7 +172,7 @@ transformed.y += abs(sw) * 0.006;`);
       if (!species) {
         skins[w.look[2] % skins.length]!.toArray((g.getAttribute('aSkin') as InstancedBufferAttribute).array, i * 3);
         hairs[(w.look[0] * 5 + w.look[1] * 3 + w.look[2]) % hairs.length]!.toArray((g.getAttribute('aHair') as InstancedBufferAttribute).array, i * 3);
-        (g.getAttribute('aHold') as InstancedBufferAttribute).array[i] = held ? 1 : mate === 'lantern' ? 0.7 : 0;
+        (g.getAttribute('aHold') as InstancedBufferAttribute).array[i] = held ? 1 + 2 * (WORK_MOTION[kind!] ?? 0) : mate === 'lantern' ? 0.7 : 0;
       }
       g.getAttribute('aPhase').setX(i, w.state === 'fade' ? 0 : w.phase);
       total++;
@@ -168,7 +184,7 @@ transformed.y += abs(sw) * 0.006;`);
     }
     for (let k = 0; k < actProps.length; k++) { const p = actProps[k]!; p.mesh.count = p.n; p.mesh.instanceMatrix.needsUpdate = true; }
     dog.count = nDog; dog.instanceMatrix.needsUpdate = true; lamp.count = nLamp; lamp.instanceMatrix.needsUpdate = true;
-    if (wear) { const m2 = worn[wear]; m2.count = nWorn; m2.instanceMatrix.needsUpdate = true; m2.instanceColor!.needsUpdate = true; }
+    if (on) { const m2 = worn[on]; m2.count = nWorn; m2.instanceMatrix.needsUpdate = true; m2.instanceColor!.needsUpdate = true; }
     umbrella.count = open > 0.05 ? total : 0; umbrella.instanceMatrix.needsUpdate = true; umbrella.instanceColor!.needsUpdate = true;
     handle.count = total;
     return total;

@@ -12,16 +12,20 @@ const clay = col(0xc0714a), clayD = col(0x9a553a), palm = col(0xb98a4e), palmD =
 
 /** A robed oasis dweller: a long closed robe flaring to the ankle with a sash, wide sleeves, a turban or hood (men, boys) or a headscarf (women); sandals. */
 const oasis: Outfit = {
-  shoes: () => col(0x6a4a2c), girth: [0.052, 0.042], sleeve: (c) => c.coat(1),
+  shoes: () => col(0x8a5a34), girth: 1.04, sleeve: (c) => c.coat(0.92),
   hairMode: () => 'none',
   dress: (c) => {
     const hr = c.hr, hy = c.headY, scarf = SCARVES[c.seed % SCARVES.length]!, wrap = WRAPS[c.seed % WRAPS.length]!;
-    if (c.woman) { c.ell([0, hy + hr * 0.3, -0.008], [hr * 1.16, hr * 0.84, hr * 1.12], () => scarf, 1); if (c.lod < 2) c.ell([0, hy - hr * 0.7, -hr * 0.5], [hr * 1.1, hr * 0.7, hr * 0.7], () => mulc(scarf, 0.85), 0.8); }
-    else if (c.seed % 3 === 0) { c.ell([0, hy + hr * 0.3, -0.008], [hr * 1.18, hr * 0.84, hr * 1.14], () => c.coat(0.9), 1); if (c.lod < 2) c.ell([0, hy - hr * 0.8, -hr * 0.4], [hr * 1.15, hr * 0.5, hr * 0.7], () => c.coat(0.82), 0.7); }
-    else { c.ell([0, hy + hr * 0.42, 0], [hr * 1.14, hr * 0.5, hr * 1.12], () => wrap, 0.9); c.ell([0, hy + hr * 0.82, -0.002], [hr * 0.86, hr * 0.42, hr * 0.84], () => mulc(wrap, 0.94), 0.8); if (c.lod === 0) c.ell([0, hy - hr * 0.05, -hr * 1.0], [hr * 0.28, hr * 0.6, hr * 0.2], () => mulc(wrap, 0.88), 0.5); }
+    if (c.woman) c.shell(1.17, { front: 0.5, side: -0.8, back: -1.25, flare: 0.18 }, scarf); // a headscarf
+    else if (c.seed % 3 === 0) c.shell(1.2, { front: 0.56, side: -0.75, back: -1.0, flare: 0.12 }, c.coat(0.82)); // a hood
+    else { // a turban: a wound cap, a fat roll and a tail
+      c.shell(1.18, { front: 0.55, side: 0.1, back: -0.3 }, wrap);
+      c.lathe([[hy + hr * 0.5, hr * 1.14, hr * 1.14], [hy + hr * 0.68, hr * 1.3, hr * 1.28], [hy + hr * 0.92, hr * 1.14, hr * 1.12], [hy + hr * 1.3, hr * 0.62, hr * 0.62]], mulc(wrap, 0.9));
+      if (c.lod < 2) c.ell([hr * 0.5, hy - hr * 0.35, -hr * 1.02], [hr * 0.26, hr * 0.75, hr * 0.16], mulc(wrap, 0.85));
+    }
     if (c.lod === 2) return;
-    c.ell([0, 0.088, 0], [0.052, 0.011, 0.044], () => (c.woman ? mulc(scarf, 0.9) : c.coat(0.7)), 0.8); // a sash
-    if (c.lod === 0) for (const sg of [-1, 1]) c.ell([sg * 0.058, 0.128, 0.004], [0.022, 0.026, 0.024], () => c.coat(), 0.6); // wide sleeves at the shoulder
+    c.band(0.104, 0.008, c.woman ? mulc(scarf, 0.9) : col(0xb7573a)); // a sash
+    c.band(0.162, 0.006, scarf, 0.006);
   },
 };
 const figure: FigureBuilder = (b, kind, x, z, yaw, lod, seed = 1, coatCol) => buildPerson(b, kind, x, z, yaw, lod, seed, coatCol ?? col(0xf2ebdd), { ...oasis, lower: 'robe', hem: 0.02 });
@@ -49,7 +53,7 @@ const acts: ActDef[] = [
 ];
 
 export const residents: ResidentsKit = {
-  figure, acts, softSwing: true, hairs: [0x1f1c22, 0x2b2530, 0x3a2a22, 0x4a3426],
+  figure, acts, softSwing: true, ownHats: true, hairs: [0x1f1c22, 0x2b2530, 0x3a2a22, 0x4a3426],
   words: { home: 'house', work: 'stall' },
   day: { leaveHome: [6.5, 8.5], leaveWork: [16, 18] },
 };

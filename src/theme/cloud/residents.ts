@@ -31,17 +31,22 @@ const sky: Outfit = {
   pants: (s) => TWEED[s % TWEED.length]!, shoes: () => LEATHER,
   hairMode: (c) => (c.woman ? 'show' : 'cap'),
   dress: (c) => {
-    const hr = c.hr, hy = c.headY, scarf = col(0xc9a66b);
+    const hr = c.hr, hy = c.headY, scarf = col(0xe8b04a);
     if (!c.woman) {
       const cap = c.seed % 2 === 0 ? TWEED[c.seed % 3]! : LEATHER;
-      c.ell([0, hy + hr * 0.6, -0.004], [hr * 1.1, hr * 0.5, hr * 1.1], () => cap, 0.9);
-      if (c.seed % 2 === 0) c.ell([0, hy + hr * 0.5, hr * 0.85], [hr * 0.7, hr * 0.1, hr * 0.5], () => mulc(cap, 0.85), 0.6); // the peak
-      else if (c.lod === 0) for (const sg of [-1, 1]) c.ell([sg * hr * 0.4, hy + hr * 0.62, hr * 0.8], [hr * 0.3, hr * 0.28, hr * 0.2], () => GOGGLE, 0.6); // goggles on the cap
+      if (c.seed % 2 === 0) { // a flat cap with a peak
+        c.shell(1.18, { front: 0.54, side: 0.25, back: -0.1 }, cap);
+        c.ell([0, hy + hr * 0.6, hr * 1.02], [hr * 0.62, hr * 0.1, hr * 0.42], mulc(cap, 0.82));
+      } else { // a flying helmet with goggles pushed up
+        c.shell(1.18, { front: 0.55, side: -0.6, back: -0.4 }, cap);
+        for (const sg of [-1, 1]) { c.patch(sg * 0.36, 0.78, 0.26, 0.2, col(0xb5893a), 1.2); if (c.lod === 0) c.patch(sg * 0.36, 0.78, 0.18, 0.13, GOGGLE, 1.23); }
+      }
     }
     if (c.lod === 2) return;
-    c.ell([0, 0.158, 0.006], [0.042, 0.016, 0.04], () => scarf, 0.9); // a scarf
-    if (c.lod === 0) { c.ell([0.016, 0.13, 0.04], [0.012, 0.03, 0.006], () => mulc(scarf, 0.9), 0.5); c.ell([0, 0.088, 0], [0.052, 0.009, 0.043], () => LEATHER, 0.7); }
+    c.band(0.161, 0.01, scarf, 0.01); // a scarf
+    c.band(0.098, 0.005, LEATHER);
+    if (c.lod === 0) c.ell([0.018, 0.138, c.girthAt(0.138)[1] + 0.003], [0.01, 0.026, 0.005], mulc(scarf, 0.9), 0.6);
   },
 };
 const figure: FigureBuilder = (b, kind, x, z, yaw, lod, seed = 1, coatCol) => buildPerson(b, kind, x, z, yaw, lod, seed, coatCol ?? col(0x7a6a52), { ...sky, lower: kind === 'dress' ? 'skirt' : 'trousers' });
-export const residents: ResidentsKit = { ...bay, figure, acts, words: { home: 'chalet', work: 'workshop' }, day: { leaveHome: [6.5, 8.5], leaveWork: [16, 18] } };
+export const residents: ResidentsKit = { ...bay, figure, acts, ownHats: true, words: { home: 'chalet', work: 'workshop' }, day: { leaveHome: [6.5, 8.5], leaveWork: [16, 18] } };

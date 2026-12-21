@@ -13,23 +13,23 @@ const HOSE = [col(0x4a3f33), col(0x5a4a3e), col(0x4b5d4a), col(0x6b5b4a)];
 /** A villager in medieval dress: a belted tunic over hose and leather shoes (men, boys), a long gown with a linen kerchief (women); hoods, soft caps and coifs. */
 const hearth: Outfit = {
   pants: (s) => HOSE[s % HOSE.length]!, shoes: () => leather,
-  hairMode: (c) => (c.woman || c.seed % 3 === 0 ? 'none' : 'cap'),
+  hairMode: (c) => (c.woman || c.seed % 3 === 0 ? 'none' : c.seed % 3 === 1 ? 'cap' : 'show'),
   dress: (c) => {
-    const hr = c.hr, hy = c.headY;
-    if (c.lod === 2) { if (c.woman) c.ell([0, hy + hr * 0.3, -0.006], [hr * 1.12, hr * 0.8, hr * 1.1], () => linen, 0.4); return; }
+    const hr = c.hr, hy = c.headY, capC = CAPS[c.seed % CAPS.length]!;
     if (c.woman) {
-      c.ell([0, hy + hr * 0.34, -0.006], [hr * 1.12, hr * 0.8, hr * 1.1], () => linen, 1); // kerchief
-      c.ell([0, hy + hr * 0.1, -hr * 1.05], [hr * 0.3, hr * 0.34, hr * 0.28], () => mulc(linen, 0.92), 0.5);
-      c.ell([0, 0.085, 0], [0.05, 0.011, 0.042], () => mulc(c.coat(0.7), 1), 0.8); // girdle
+      c.shell(1.17, { front: 0.5, side: -0.75, back: -1.2, flare: 0.14 }, linen); // a linen kerchief
+      if (c.lod < 2) { c.band(0.1, 0.006, leather); c.band(0.162, 0.008, linen, 0.008); }
       return;
     }
-    c.tube([[0, 0.05, 0], [0, 0.08, 0], [0, 0.11, 0]], 0.055, (t) => c.coat(0.8 + 0.2 * t), (t) => 1.15 - 0.3 * t, { ring: c.lod ? 8 : 14 }); // tunic skirt
-    c.ell([0, 0.092, 0], [0.052, 0.011, 0.043], () => leather, 0.8); // belt
-    if (c.seed % 3 === 0) { // hood
-      c.ell([0, hy + hr * 0.3, -0.008], [hr * 1.16, hr * 0.84, hr * 1.12], () => mulc(c.coat(), 0.85), 1);
-      c.ell([0, hy - hr * 0.8, -hr * 0.4], [hr * 1.15, hr * 0.5, hr * 0.7], () => mulc(c.coat(), 0.8), 0.7);
-      for (const sg of [-1, 1]) if (c.lod === 0) c.ell([sg * hr * 0.38, hy + hr * 0.02, hr * 0.88], [hr * 0.115, hr * 0.15, hr * 0.07], () => leather, 0.4);
-    } else c.ell([0, hy + hr * 0.62, -0.002], [hr * 1.1, hr * 0.48, hr * 1.08], () => CAPS[c.seed % CAPS.length]!, 0.9); // a soft cap
+    if (c.lod < 2) { c.skirt(0.062, 1.22, c.coat(0.84)); c.band(0.103, 0.006, leather); } // tunic skirt and belt
+    if (c.seed % 3 === 0) { // a hood with its shoulder cape
+      c.shell(1.2, { front: 0.55, side: -0.7, back: -0.95, flare: 0.1 }, c.coat(0.72));
+      c.lathe([[0.138, 0.058, 0.048], [0.15, 0.05, 0.042], [0.168, 0.022, 0.022]], c.coat(0.72));
+    } else if (c.seed % 3 === 1) { // a soft brimmed cap
+      c.shell(1.19, { front: 0.55, side: 0.35, back: 0.15 }, capC);
+      c.ell([0, hy + hr * 0.52, 0], [hr * 1.34, hr * 0.11, hr * 1.34], mulc(capC, 0.85));
+      c.ell([hr * 0.25, hy + hr * 1.2, -hr * 0.2], [hr * 0.32, hr * 0.2, hr * 0.32], capC, 0.6);
+    }
   },
 };
 const figure: FigureBuilder = (b, kind, x, z, yaw, lod, seed = 1, coatCol) => buildPerson(b, kind, x, z, yaw, lod, seed, coatCol ?? col(0x8a6240), { ...hearth, lower: kind === 'dress' ? 'robe' : 'trousers', hem: 0.02 });
@@ -56,7 +56,7 @@ const acts: ActDef[] = [
 ];
 
 export const residents: ResidentsKit = {
-  figure, acts, softSwing: true,
+  figure, acts, softSwing: true, ownHats: true,
   words: { home: 'cottage', work: 'workshop' },
   day: { leaveHome: [6.5, 8.5], leaveWork: [16.5, 18] },
 };

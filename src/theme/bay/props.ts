@@ -48,15 +48,16 @@ export function tree(b: Builder, kind: TreeKind, x: number, z: number, s: number
 
 export const COATS = [col(0xd9694f), col(0x5b83c7), col(0xf0c24a), col(0x7fb86a), col(0x9a6bc0), col(0xf08aa8)];
 
-/** The Bay's outfit: a cosy jacket with a soft collar and hem band, trousers, a skirt for the dress kind, a small rucksack on some. */
+/** The Bay's outfit: a cosy jacket with a soft collar, a leather belt, trousers (a skirt for the dress kind), a small rucksack on some. */
 export const bayOutfit: Outfit = {
-  lower: undefined,
   dress: (c) => {
     if (c.lod === 2) return;
-    c.ell([0, 0.158, 0.004], [0.036, 0.013, 0.034], () => c.coat(0.7), 0.8); // collar
+    c.band(0.162, 0.006, col(0xfaf0dc), 0.006); // collar
+    if (c.woman) return;
+    c.band(0.095, 0.005, col(0x6e442c)); // belt
     if (c.lod === 0) {
-      c.ell([0, 0.098, 0.036], [0.012, 0.045, 0.012], () => c.coat(0.72), 0.5); // the placket
-      if (c.seed % 3 === 0 && !c.woman) c.ell([0, 0.1, -0.052], [0.04, 0.05, 0.022], () => c.coat(0.65), 0.8); // a rucksack
+      c.ell([0, 0.095, c.girthAt(0.095)[1] + 0.003], [0.007, 0.006, 0.003], col(0xf2c24a), 0.5);
+      if (c.seed % 3 === 0) c.ell([0, 0.125, -0.048], [0.034, 0.038, 0.022], col(0x9a5a34)); // a rucksack
     }
   },
 };
