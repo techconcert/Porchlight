@@ -4,6 +4,7 @@ const cw = (m: number) => m / QUAD;
 import type { States } from '../../../modules/select';
 import { C, Kit, mid, P, rnd, SLOT, Tris, type Template, type V3 } from '../../../modules/kit';
 import { roofCorner, type CellMarks } from './roof';
+import { kit2On } from './roof2';
 import { isRiver, isRoad, liftAt, type BuildingOpts, type PierOpts } from '../../../modules/layout';
 import { pipelineLayer, ventLayer, waterLayer } from './ground';
 import { rules } from '../rules';
@@ -74,7 +75,7 @@ export function buildingTemplate(c: States, variant: number, o: BuildingOpts = {
     if (c[k] !== 1) continue;
     const eaveS = c[(k + 1) % 4] === 0 && !((gable >> k) & 1), arm = eaveS ? k : (k + 3) % 4;
     const hasChimney = chimneyAt(k);
-    const r = roofCorner(K, c, k, { lod, seed, gable, blind, chimney: hasChimney, terr, rise: o.rise, valley: o.valley, shoulder: o.shoulder, tower: o.tower, finial: o.finial === k, chimMode, chimSide: o.chimSide, shingle: o.shingle, cell, prof: o.prof, bell: o.bell, half: o.half, wide: o.wide, cupola: o.cupola === k, dormerP: o.dormerP, gw: o.gw, crenel: look.crenel }, ((blind >> arm) & 1) === 1);
+    const r = roofCorner(K, c, k, { lod, seed, gable, blind, chimney: hasChimney, terr, rise: o.rise, valley: o.valley, shoulder: o.shoulder, tower: o.tower, finial: o.finial === k, chimMode, chimSide: o.chimSide, shingle: o.shingle, cell, prof: o.prof, bell: o.bell, half: o.half, wide: o.wide, cupola: o.cupola === k, dormerP: o.dormerP, gw: o.gw, crenel: look.crenel, kit2: kit2On() }, ((blind >> arm) & 1) === 1);
     if (hasChimney) {
       const [x, y] = r.xy(r.chimAt[0], r.chimAt[1]), hz = r.hf(r.chimAt[0], r.chimAt[1]) * FLOOR_HEIGHT;
       cell.chimneys.push({ x, y, r: 0.1 });

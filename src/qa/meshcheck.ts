@@ -6,6 +6,7 @@ import { SLOT } from '../modules/kit';
 import { vertexNeighbors } from '../grid/grid';
 import { createWorld, type World } from '../world';
 import { newGeo, type Geo } from '../render/town/place';
+import { kit2On } from '../theme/bay/kit/roof2';
 
 export const SLOT_NAME: Record<number, string> = {};
 for (const [k, v] of Object.entries(SLOT)) SLOT_NAME[v] = k;
@@ -32,7 +33,7 @@ export function windowOf(w: World, c: number): number[] {
 
 /** Build the window's triangle soup at `tier`, cell by cell (ground slot 0, building slots, stilts), keeping which cell each triangle came from. */
 export function buildSoup(w: World, quads: number[], tier: number): Soup {
-  const town = w.town as unknown as { appendCell(q: number, s: number, g: Geo, tier: number): boolean; appendStilts(q: number, s: number, g: Geo, tier: number): boolean; excluded: Set<number>; slots: number };
+  const town = w.town as unknown as { appendCell(q: number, s: number, g: Geo, tier: number): boolean; appendStilts(q: number, s: number, g: Geo, tier: number): boolean; appendRoofGroup(gi: number, g: Geo, tier: number): boolean; excluded: Set<number>; slots: number };
   const { grid, occ } = w, pos: number[] = [], nor: number[] = [], col: number[] = [], slot: number[] = [], cell: number[] = [], cells: Soup['cells'] = [];
   const add = (q: number, s: number, kind: string, f: (g: Geo) => boolean) => {
     const g = newGeo(); g.tag = [];
@@ -53,6 +54,7 @@ export function buildSoup(w: World, quads: number[], tier: number): Soup {
       if (s > 0) add(q, s, 'stilt', (g) => town.appendStilts(q, s, g, tier));
     }
   }
+  if (kit2On()) for (const gi of (w.town as unknown as { roofGroupsOf(q: number[]): number[] }).roofGroupsOf(quads)) add(quads[0]!, 1, 'roof2', (g) => town.appendRoofGroup(gi, g, tier));
   return { n: slot.length, pos: Float32Array.from(pos), nor: Float32Array.from(nor), col: Float32Array.from(col), slot: Uint8Array.from(slot), cell: Int32Array.from(cell), cells };
 }
 

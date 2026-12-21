@@ -16,7 +16,9 @@ import { assignTiers, NearMesh, QATTRS, vertsOf, type QGeo } from './tiers';
 import { assignColours, type BuildingInfo, type Colours } from '../town/palette';
 import { districtOf, shingleOfDistrict } from '../town/district';
 import { angularRing, makeRoofs, type Roofs } from '../town/roofs';
-import { newGeo, place, type Geo, type PlaceCtx } from './town/place';
+import { appendRoof, cellBid, cellWarp, newGeo, place, type Geo, type PlaceCtx } from './town/place';
+import { kit2On, buildRoof } from '../theme/bay/kit/roof2';
+import type { RoofCellInfo } from '../modules/shell/roofinfo';
 import { OCC_WIDTH, patchTownMaterial } from './town/shader';
 import { capDepthMaterial } from './season';
 import { cellSpec, codes, groundSpec, postSpecs, states, stiltSpecs, type TownCtx } from './town/specs';
@@ -259,6 +261,64 @@ export class Town {
 
   private markDirty(q: number): void {
     this.qDirty.add(q);
+    this.roofDirty.add(q);
+  }
+
+  // ---- Kit v2 roofs (docs/specs/kit-v2.md M1): one roof per building, drawn with the geometry of its anchor quad column (the lowest quad id of the roof).
+  private roofDirty = new Set<number>();
+  private roofCells = new Map<number, RoofCellInfo>();
+  private roofIdx: { groups: { anchor: number; cells: RoofCellInfo[] }[]; byAnchor: Map<number, number[]>; ofQuad: Map<number, number[]> } | null = null;
+
+  private anchorsOf(q: number, out: Set<number>): void {
+    const idx = this.roofIdx; if (!idx) return;
+    for (const gi of idx.ofQuad.get(q) ?? []) out.add(idx.groups[gi]!.anchor);
+  }
+
+  /** Re-read the roof plan of the dirty quads (all of them the first time), regroup the roofs by connectivity and dirty the anchors of every roof the edit touched (before and after). */
+  private refreshRoofs(): void {
+    const { grid, slots } = this, V = grid.vertexCount, hit = new Set<number>();
+    const all = this.roofIdx === null, qs = all ? Array.from({ length: grid.quadCount }, (_, i) => i) : [...this.roofDirty];
+    for (const q of qs) { this.anchorsOf(q, hit); for (let s = 1; s < slots; s++) { const sp = cellSpec(this.ctx, q, s, 0); if (sp?.roof) this.roofCells.set(q * slots + s, sp.roof); else this.roofCells.delete(q * slots + s); } }
+    // regroup: union the roof corners of a cell that touch along a border, and every corner standing on the same vertex
+    const parent = new Map<number, number>(), find = (a: number): number => { let r = a; while ((parent.get(r) ?? r) !== r) r = parent.get(r)!; parent.set(a, r); return r; }, uni = (a: number, b: number) => { const ra = find(a), rb = find(b); if (ra !== rb) parent.set(ra, rb); };
+    for (const c of this.roofCells.values()) {
+      const act = [0, 1, 2, 3].filter((k) => c.canon[k] === 1 && !((c.terr >> k) & 1));
+      for (const k of act) { parent.has(c.slot * V + c.vid[k]!) || parent.set(c.slot * V + c.vid[k]!, c.slot * V + c.vid[k]!); if (act.includes((k + 1) % 4)) uni(c.slot * V + c.vid[k]!, c.slot * V + c.vid[(k + 1) % 4]!); }
+    }
+    const groups: { anchor: number; cells: RoofCellInfo[] }[] = [], byRoot = new Map<number, Map<number, RoofCellInfo>>(), rootOf = new Map<number, number>();
+    for (const c of this.roofCells.values()) {
+      const roots = new Map<number, number>();
+      for (const k of [0, 1, 2, 3]) if (c.canon[k] === 1 && !((c.terr >> k) & 1)) { const r = find(c.slot * V + c.vid[k]!); roots.set(r, (roots.get(r) ?? 0) | (1 << k)); }
+      for (const [r, use] of roots) { const m = byRoot.get(r) ?? byRoot.set(r, new Map()).get(r)!; m.set(c.q * slots + c.slot, { ...c, use }); }
+    }
+    void rootOf;
+    const byAnchor = new Map<number, number[]>(), ofQuad = new Map<number, number[]>();
+    for (const m of byRoot.values()) {
+      const cells = [...m.values()].sort((a, b) => a.q - b.q || a.slot - b.slot), gi = groups.length, anchor = cells[0]!.q;
+      groups.push({ anchor, cells });
+      (byAnchor.get(anchor) ?? byAnchor.set(anchor, []).get(anchor)!).push(gi);
+      for (const c of cells) (ofQuad.get(c.q) ?? ofQuad.set(c.q, []).get(c.q)!).push(gi);
+    }
+    this.roofIdx = { groups, byAnchor, ofQuad };
+    for (const q of qs) this.anchorsOf(q, hit);
+    for (const a of hit) this.qDirty.add(a);
+    this.roofDirty.clear();
+  }
+
+  /** The geometry of one roof group (kit v2), without the cells that are animating. */
+  private appendRoofGroup(gi: number, g: Geo, tier: number): boolean {
+    const grp = this.roofIdx?.groups[gi]; if (!grp) return false;
+    const cells = grp.cells.filter((c) => !this.excluded.has(c.q * this.slots + c.slot));
+    if (!cells.length) return false;
+    const warps = cells.map((c) => cellWarp(this.pctx, c.q, c.slot, c.vid)), c0 = cells[0]!, k0 = [0, 1, 2, 3].find((k) => ((c0.use ?? 15) >> k) & 1 && c0.canon[k] === 1)!;
+    appendRoof(g, buildRoof(cells, warps, tier, grp.anchor), this.roofRgb(c0.vid[k0]!), cellBid(this.pctx, c0.slot, c0.vid));
+    return true;
+  }
+
+  /** Mesh checker: the roof groups that have a cell in `quads`, as ids for `appendRoofGroup`. */
+  roofGroupsOf(quads: number[]): number[] {
+    if (!this.roofIdx) this.refreshRoofs();
+    return [...new Set(quads.flatMap((q) => this.roofIdx!.ofQuad.get(q) ?? []))];
   }
 
   /**
@@ -633,6 +693,7 @@ export class Town {
       any ||= this.occ.ground(v) !== 0;
     }
     if (any) for (let s = ground ? 0 : 1; s <= (ground ? 0 : maxH + 1); s++) if (!this.excluded.has(q * this.slots + s)) { this.appendCell(q, s, g, tier); if (s > 0) this.appendStilts(q, s, g, tier); }
+    if (!ground && kit2On() && this.roofIdx) for (const gi of this.roofIdx.byAnchor.get(q) ?? []) this.appendRoofGroup(gi, g, tier);
     return this.toQ(g);
   }
 
@@ -651,6 +712,7 @@ export class Town {
   }
 
   private processDirty(): void {
+    if (kit2On() && (this.roofIdx === null || this.roofDirty.size)) this.refreshRoofs();
     for (const q of this.qDirty) this.computeQuad(q);
     this.qDirty.clear();
     this.assignDirty = this.nearDirty = true;

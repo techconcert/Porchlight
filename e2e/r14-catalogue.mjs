@@ -283,7 +283,7 @@ if (has('list')) { for (const c of [...CASES, ...Object.values(EXTRA).flat()]) c
 
 // ---------- driver ----------
 const t0 = Date.now();
-const f = await launch({ port, dsf: 1, frozen: true, query: `?world=${world}&worlds=all` });
+const f = await launch({ port, dsf: 1, frozen: true, query: `?world=${world}&worlds=all${has("kit2") ? "&kit2=1" : ""}` });
 const { page, wait } = f;
 await page.setViewportSize({ width: 1280, height: 720 });
 await page.addStyleTag({ content: 'body > *:not(canvas){display:none !important}' });

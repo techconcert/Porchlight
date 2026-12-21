@@ -1,4 +1,5 @@
 import { Color } from 'three';
+import type { Warp } from '../../modules/shell/roofinfo';
 import type { Grid } from '../../grid/grid';
 import type { Occupancy } from '../../grid/occupancy';
 import { hash } from '../../grid/rng';
@@ -233,4 +234,36 @@ function liftGrad(ctx: PlaceCtx, h: readonly number[], fe: readonly number[], q:
 /** Meadow colour at world (x, z), as the plinth draws it. */
 function plinthColor(x: number, z: number): number[] {
   return meadowColor(x, z).toArray();
+}
+
+/** Kit v2: the world position of a canonical point of building cell (q, slot): the same map `place` applies (bilinear warp, street bend, base height of the level). */
+export function cellWarp(ctx: PlaceCtx, q: number, slot: number, vid: number[]): Warp {
+  const gp = ctx.grid.positions, level = slot - 1, sv = vid.find((v) => ctx.occ.solid(v, level)), fv = vid.find((v) => ctx.occ.floors(v) > 0);
+  const baseY = ctx.occ.relief && slot > 0 ? ctx.occ.groundY(sv ?? fv ?? vid[0]!) : 0;
+  const gx = vid.map((v) => gp[v * 2]!), gy = vid.map((v) => gp[v * 2 + 1]!), bend = theme().id === 'lantern' ? null : bendField(ctx.grid, q, vid, gx, gy), dq = [0, 0];
+  return (X, Y, Z, out) => {
+    const w0 = (1 - X) * (1 - Y), w1 = X * (1 - Y), w2 = X * Y, w3 = (1 - X) * Y;
+    let x = w0 * gx[0]! + w1 * gx[1]! + w2 * gx[2]! + w3 * gx[3]!, z = -(w0 * gy[0]! + w1 * gy[1]! + w2 * gy[2]! + w3 * gy[3]!);
+    if (bend) { bend(X, Y, dq); x += dq[0]!; z -= dq[1]!; }
+    out[0] = x; out[1] = baseY + (level + Z) * FLOOR_HEIGHT; out[2] = z;
+  };
+}
+
+/** Building id (index into the home-occupied texture) of cell (q, slot), as `place` finds it. */
+export function cellBid(ctx: PlaceCtx, slot: number, vid: number[]): number {
+  const level = slot - 1, V = ctx.grid.vertexCount, sv = vid.find((v) => ctx.occ.solid(v, level)), fv = vid.find((v) => ctx.occ.floors(v) > 0);
+  return slot === 0 ? 0 : sv !== undefined ? Math.max(0, ctx.unit[level * V + sv]!) : fv === undefined ? 0 : Math.max(0, ctx.unit[(ctx.occ.floors(fv) - 1) * V + fv]!);
+}
+
+/** Kit v2: append a roof built by theme/bay/kit/roof2.ts to a geometry. `base` is the roof colour; shade acts as in `place` (below 1 darkens a little, above 1 lightens). */
+export function appendRoof(g: Geo, roof: { tris: readonly (readonly { p: number[]; n: number[]; s: number }[])[] }, base: [number, number, number], bid: number): void {
+  for (const tri of roof.tris) {
+    for (const v of tri) {
+      const occl = Math.max(0, 1 - v.s), lighter = Math.max(1, v.s);
+      g.pos.push(v.p[0]!, v.p[1]!, v.p[2]!); g.nor.push(v.n[0]!, v.n[1]!, v.n[2]!);
+      g.col.push(Math.min(1, base[0] * lighter) * (1 - 0.2 * occl), Math.min(1, base[1] * lighter) * (1 - 0.27 * occl), Math.min(1, base[2] * lighter) * (1 - 0.34 * occl));
+      g.lit.push(ROOF_LIT); g.bid.push(bid); g.sm.push(0);
+    }
+    g.tag?.push(SLOT.ROOF);
+  }
 }

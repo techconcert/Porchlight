@@ -80,6 +80,8 @@ export interface RoofCtx {
   prof?: number; half?: number; wide?: number; bell?: number;
   /** This cell draws the cupola at the apex of this corner. */
   cupola?: boolean;
+  /** Kit v2 (docs/specs/kit-v2.md): the roof surface, tiles, caps and rims are built per building (roof2.ts); this corner draws only gable ends, finials and cupolas. */
+  kit2?: boolean;
   /** Probability of a dormer per eligible corner (default 0.4). */
   dormerP?: number;
   /** Terrace decks of this cell are crenellated (merlons) instead of railed (Hearthmoor keeps). */
@@ -320,7 +322,7 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
   const aoAt = (p: V3): number => { let a = 1; for (const sp of spots) { const t = clamp((Math.hypot(p[0] - sp.x, p[1] - sp.y) - sp.r * 0.45) / (sp.r * 0.55)); a = Math.min(a, 0.55 + 0.45 * t * t * (3 - 2 * t)); } return a; };
   const tvS: Tile = { nf: (a, x) => NF!(a, x), ao: aoAt }, tvT: Tile = { nf: (a, x) => NF!(x, a), ao: aoAt };
 
-  if (o.lod) {
+  if (o.kit2) { /* per-building roof: no deck here */ } else if (o.lod) {
     // Light copy: one flat quad per shingle cell with baked tone and a darker top edge, so the courses still read from afar.
     // Each style keeps its character: slate is finer and even, shake is coarse with strong course contrast and a rolled ridge, scallop is the default.
     const cells = sty === 1 ? 4 : LOD_CELLS, st = STY[sty]!;
@@ -477,6 +479,7 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
   if (o.finial) finial(K, S.p3(0, 0)); // also in the far copy: a bird perches on its bead
   if (o.lod) return out;
   if (o.cupola) cupola(K, S.p3(0, 0), SLOT.WALL + k, o.seed * 31 + k);
+  if (o.kit2) return out;
 
   // Shingles.
   const EAST = !!extras().eastern && sty === 1, idBase = id, NC = EAST ? (K.mid ? 3 : 6) : K.mid ? 4 : COURSES, dr = 1 / NC; // tier 1: fewer, larger tiles (eastern: long courses, many columns, so the pan tiles run down the slope)
