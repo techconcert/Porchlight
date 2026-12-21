@@ -60,6 +60,12 @@ function reedClump(K: Kit, x: number, y: number, z: number, id: number, size = 1
     if (b === 2 && rnd(id, 41) < 0.5 && !K.mid) { K.tri([p2[0] - 0.011, p2[1], p2[2] - 0.05], [p2[0] + 0.011, p2[1], p2[2] - 0.05], [p2[0], p2[1], p2[2] + 0.03], SLOT.TIMBER, [0, 1, 0], 0.8, 0.8, 1); K.tri([p2[0], p2[1] - 0.011, p2[2] - 0.05], [p2[0], p2[1] + 0.011, p2[2] - 0.05], [p2[0], p2[1], p2[2] + 0.03], SLOT.TIMBER, [1, 0, 0], 0.8, 0.8, 1); }
   }
 }
+/** A lumpy foliage cluster: a main dome with satellites around it (low ones darker, upper ones brighter), so a bush or crown reads as layered puffs and not one ball. */
+function puffs(K: Kit, cx: number, cy: number, cz: number, R: number, id: number, n = 5, flat = 0.8): void {
+  dome(K, cx, cy, cz, R * 0.85, R * 0.82, R * flat, SLOT.LEAF, 0.8, K.mid ? 3 : 4, K.mid ? 9 : 12, 0.14, id); if (!K.mid) dome(K, cx, cy, cz, R * 0.8, R * 0.78, R * flat * 0.55, SLOT.LEAF, 0.6, 2, 12, 0.14, id + 7, 0, true);
+  for (let i = 0; i < n; i++) { const a = (i / n) * 6.2832 + rnd(id, i) * 0.8, d = R * (0.55 + 0.2 * rnd(id, i + 9)), rr = R * (0.45 + 0.2 * rnd(id, i + 19)); dome(K, cx + Math.cos(a) * d, cy + Math.sin(a) * d, cz - R * 0.1 + rr * 0.15 * (i % 2), rr, rr * 0.95, rr * flat, SLOT.LEAF, 0.72 + 0.16 * (i % 3), K.mid ? 2 : 3, K.mid ? 8 : 10, 0.16, id + 30 + i); }
+  for (let i = 0; i < Math.ceil(n / 2); i++) { const a = rnd(id, i + 40) * 6.2832, d = R * 0.3 * rnd(id, i + 50); dome(K, cx + Math.cos(a) * d, cy + Math.sin(a) * d, cz + R * flat * 0.45, R * 0.4, R * 0.38, R * 0.3, SLOT.LEAF, 1.12, 3, 9, 0.16, id + 60 + i); }
+}
 /** A round tube from A to B (radius r0 to r1, n sides, rounded cap at B): roots, limbs and sticks. */
 function tube(K: Kit, A: V3, B: V3, r0: number, r1: number, slot: number, n = 6, shade = 1): void {
   const d = norm(sub(B, A)), s0 = norm(cross(d, Math.abs(d[2]) > 0.9 ? [1, 0, 0] : [0, 0, 1])), s1 = cross(d, s0);
@@ -269,25 +275,29 @@ function feature(K: Kit, c: States, k: number, home: number, seed: number, xy: (
     const nb = 3 + (r(1) < 0.5 ? 1 : 0);
     for (let i = 0; i < nb; i++) {
       const q = at(0.25 + 0.5 * r(2 + i), 0.25 + 0.5 * r(6 + i)), R = 0.2 + 0.08 * r(10 + i), RZ = R * 0.85, z0 = q[2] - 0.02;
-      dome(K, q[0], q[1], z0, R, R, RZ, SLOT.LEAF, 0.85 + 0.1 * (i % 2), 4, 12, 0.1, id + i);
-      for (let j = 0; j < (K.mid ? 6 : 9); j++) { const a = r(30 + i * 9 + j) * 6.2832, rr = R * (0.2 + 0.7 * r(50 + i * 9 + j)), zz = z0 + RZ * Math.sqrt(Math.max(0, 1 - (rr / R) ** 2)) * 0.97; dome(K, q[0] + Math.cos(a) * rr, q[1] + Math.sin(a) * rr, zz + 0.002, 0.028, 0.028, 0.03, SLOT.AWNINGB + k, 1, 2, 6); } // (berries sit in the bush: only the top half shows)
+      puffs(K, q[0], q[1], z0, R, id + i * 70, K.mid ? 3 : 5, 0.8);
+      for (let j = 0; j < (K.mid ? 4 : 10); j++) { const a = r(30 + i * 9 + j) * 6.2832, rr = R * (0.15 + 0.75 * r(50 + i * 9 + j)), zz = z0 + RZ * Math.sqrt(Math.max(0, 1 - (rr / R) ** 2)) * 0.9; for (let g = 0; g < (K.mid ? 1 : 2); g++) dome(K, q[0] + Math.cos(a) * rr + g * 0.02, q[1] + Math.sin(a) * rr + g * 0.012, zz + 0.004, 0.016, 0.016, 0.02, SLOT.AWNINGB + k, 1, K.mid ? 2 : 3, K.mid ? 6 : 8); } // (berries in pairs, sitting in the leaves)
+      if (!lod) for (let j = 0; j < 4; j++) { const a = (j / 4) * 6.2832 + r(i + 80), x = q[0] + Math.cos(a) * R * 0.95, y = q[1] + Math.sin(a) * R * 0.95; dome(K, x, y, fz(x, y) - 0.01, 0.07, 0.05, 0.05, SLOT.LEAF, 1.15, 2, 6, 0.2, id + 90 + j); }
     }
   } else if (home === 13) { // acorn oak: a sturdy oak with a round crown, acorns lying round its foot
     const p = at(0.5, 0.5), z1 = p[2] + 0.95 + 0.15 * r(2);
     gnarl(K, p[0], p[1], p[2] - 0.05, z1, 0.12, 0.08, 8, id, 0.04 * (r(3) - 0.5), SLOT.TIMBER);
-    for (let i = 0; i < 4; i++) { const a = (i / 4) * 6.2832 + r(i); dome(K, p[0] + Math.cos(a) * 0.2, p[1] + Math.sin(a) * 0.2, z1 - 0.08 + 0.06 * (i % 2), 0.34, 0.3, 0.26, SLOT.LEAF, 0.8 + 0.08 * i, 2, 9, 0.3, id + 10 + i); }
-    dome(K, p[0], p[1], z1 + 0.1, 0.36, 0.32, 0.3, SLOT.LEAF, 1.0, 3, 10, 0.3, id + 20);
+    T(K, [p[0], p[1], z1 - 0.2], [p[0] + 0.2, p[1] + 0.05, z1 + 0.05], 0.05, 0.025, SLOT.TIMBER, 6, 0.9); T(K, [p[0], p[1], z1 - 0.2], [p[0] - 0.18, p[1] - 0.08, z1 + 0.02], 0.045, 0.022, SLOT.TIMBER, 6, 0.9);
+    for (let i = 0; i < 4; i++) { const a = (i / 4) * 6.2832 + r(i); puffs(K, p[0] + Math.cos(a) * 0.26, p[1] + Math.sin(a) * 0.26, z1 - 0.1 + 0.05 * (i % 2), 0.26, id + 100 + i * 80, 3, 0.7); }
+    puffs(K, p[0], p[1], z1 + 0.12, 0.3, id + 500, 4, 0.8);
+    for (let i = 0; i < 3; i++) { const a = (i / 3) * 6.2832 + 0.4; const x = p[0] + Math.cos(a) * 0.3, y = p[1] + Math.sin(a) * 0.3; T(K, [x, y, fz(x, y) - 0.01], [x + 0.03, y, fz(x, y) + 0.05], 0.05, 0.03, SLOT.TIMBER, 5, 0.85); }
     for (let i = 0; i < (K.mid ? 4 : 7); i++) { const a = r(30 + i) * 6.2832, rr = 0.15 + 0.35 * r(40 + i), q = at(0.5 + Math.cos(a) * rr, 0.5 + Math.sin(a) * rr); dome(K, q[0], q[1], q[2] + 0.004, 0.022, 0.022, 0.03, SLOT.AWNINGB + k, 1, 2, 6); }
   } else if (home === 14) { // fishing pool: a still pool in a ring of stones with reeds
     const p = at(0.5, 0.5);
     dome(K, p[0], p[1], p[2] + 0.008, 0.46, 0.34, 0.02, SLOT.WATER, 1, 2, 14, 0, id, r(2) * 3);
     for (let i = 0; i < (K.mid ? 7 : 10); i++) { const a = (i / (K.mid ? 7 : 10)) * 6.2832 + 0.2 * r(i), rr = 0.5 + 0.06 * r(10 + i), x = p[0] + Math.cos(a) * rr, y = p[1] + Math.sin(a) * rr * 0.75; dome(K, x, y, fz(x, y) - 0.005, 0.07 + 0.05 * r(20 + i), 0.065 + 0.04 * r(30 + i), 0.06, i % 2 ? SLOT.STONE1 : SLOT.STONE2, 0.95, 2, 8, 0.1, id + i); }
+    for (let i = 0; i < (K.mid ? 2 : 4); i++) { const a = 0.4 + 1.5 * i, x = p[0] + Math.cos(a) * 0.2, y = p[1] + Math.sin(a) * 0.14; dome(K, x, y, p[2] + 0.014, 0.07, 0.065, 0.012, SLOT.LEAF, 1.0, 2, 8, 0.05, id + 200 + i); } // (lily pads)
     for (let i = 0; i < 4; i++) { const a = 1.2 + 0.5 * i, x = p[0] + Math.cos(a) * 0.5, y = p[1] + Math.sin(a) * 0.38; reedClump(K, x, y, p[2], id + 30 + i, 1.2); }
   } else if (home === 15) { // beehive tree: a thick old trunk with a hanging honeycomb and a dark opening in the bark
     const p = at(0.5, 0.5), z1 = p[2] + 1.3, dd = downAt(p, 0.2);
     gnarl(K, p[0], p[1], p[2] - 0.05, z1, 0.22, 0.14, 9, id, 0.04, SLOT.TIMBER);
     for (let i = 0; i < 4; i++) { const a = (i / 4) * 6.2832 + r(i); T(K, [p[0] + Math.cos(a) * 0.1, p[1] + Math.sin(a) * 0.1, p[2] + 0.1], [p[0] + Math.cos(a) * 0.3, p[1] + Math.sin(a) * 0.3, p[2] - 0.01], 0.06, 0.025, SLOT.TIMBER, 6, 0.85); }
-    dome(K, p[0], p[1], z1 - 0.08, 0.3, 0.27, 0.22, SLOT.LEAF, 0.82, 2, 9, 0.3, id + 3); dome(K, p[0] + 0.1, p[1] + 0.05, z1 + 0.05, 0.24, 0.22, 0.2, SLOT.LEAF, 0.95, 2, 9, 0.3, id + 4);
+    puffs(K, p[0], p[1], z1 - 0.05, 0.28, id + 300, 4, 0.75);
     const hx = p[0] + dd[0] * 0.18, hy = p[1] + dd[1] * 0.18, hz = p[2] + 0.75;
     T(K, [p[0] + dd[0] * 0.1, p[1] + dd[1] * 0.1, hz + 0.1], [hx + dd[0] * 0.1, hy + dd[1] * 0.1, hz + 0.1], 0.02, 0.018, SLOT.TIMBER, 5);
     ball(K, hx + dd[0] * 0.08, hy + dd[1] * 0.08, hz - 0.02, 0.1, 0.1, 0.15, SLOT.AWNINGB + k, 1.05, 3, 10, 0.08, id + 5);
