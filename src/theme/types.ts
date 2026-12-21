@@ -141,6 +141,8 @@ export interface PropKit {
   tree(b: Builder, kind: TreeKind, x: number, z: number, s: number, lod: number, seed?: number): void;
   /** Optional night glow of a tree kind (Red Dust greenhouse pods): a thin shell drawn additively, faded in with the night; absent: no glow, no extra meshes. Returns false when the kind has none. */
   treeGlow?(b: Builder, kind: TreeKind, lod: number): boolean;
+  /** Mesh variants per tree species (`tree` is called with seed 1..n); default 1. */
+  treeVariants?: number;
   /** Returns the halo position. */
   lamp(b: Builder, g: Builder, x: number, z: number): V;
   fence(b: Builder, x0: number, x1: number, z: number, g0: number, g1: number, lod?: number): void;

@@ -8,7 +8,7 @@ import { coatsRGB } from './palette';
 const bayProps = bayTheme.props;
 const rock = col(0x9a9488), earth = col(0x7a5c3c);
 
-import { tree, treeGlow, fern, bush, boulder, log, stump, floorBit, mushrooms } from './flora';
+import { tree, treeGlow, TREE_VARIANTS, fern, bush, boulder, log, stump, floorBit, mushrooms } from './flora';
 const ferns = (b: Builder, x: number, z: number, n: number, seed: number, spread = 0.35, far = false): void => { for (let k = 0; k < (n <= 4 ? 1 : Math.ceil(n / 3)); k++) floorBit(b, x + (rnd(seed, k, 3) - 0.5) * spread * 2, z + (rnd(seed, k, 4) - 0.5) * spread * 2, seed + k * 7 + 1, far ? 2 : 0); };
 const forestFloor = (b: Builder, x: number, z: number, w: number, d: number, lod = 0): void => { bush(b, x - w * 0.2, z, 0.17, 3, lod, 1); if (!lod) bush(b, x + w * 0.28, z + d * 0.2, 0.12, 5, lod, 2); fern(b, x + w * 0.05, z - d * 0.3, 1, 5, lod); if (!lod) mushrooms(b, x, z - d * 0.2, 3, 7); };
 const none = (): void => {};
@@ -20,6 +20,6 @@ export const props: PropKit = {
   ...bayProps,
   wild: true,
   coats: coatsRGB,
-  tree, treeGlow, lamp: (_b, _g, x, z) => [x, 0, z], fence: none, barrel: (b, x, z, lod = 0) => stump(b, x, z, lod, Math.round(x * 50)), crate: (b, x, _y, z, s) => boulder(b, x, z, s * 0.4, 0, Math.round(x * 30)), vegBed: forestFloor, flowers: ferns,
+  tree, treeGlow, treeVariants: TREE_VARIANTS, lamp: (_b, _g, x, z) => [x, 0, z], fence: none, barrel: (b, x, z, lod = 0) => stump(b, x, z, lod, Math.round(x * 50)), crate: (b, x, _y, z, s) => boulder(b, x, z, s * 0.4, 0, Math.round(x * 30)), vegBed: forestFloor, flowers: ferns,
   bench: (b, x, z, lod = 0) => log(b, x, z, 0.4, lod, 2), pathStrip, pathRound, pond: rockPool, fountain: rockPool, hitch: none,
 };
