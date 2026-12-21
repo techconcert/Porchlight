@@ -143,7 +143,7 @@ export class Checker {
       const c = this.tri[i]![0]!;
       if (bad) this.push('degenerate', 'nan', i, c, 0);
       else if (this.area[i]! < 1e-9) this.push('degenerate', 'zero-area', i, c, this.area[i]!);
-      else if (this.area[i]! > 0) { // stored normal against the triangle: a smooth normal that points into the solid
+      else if (this.area[i]! > 5e-6) { // (a sliver smaller than float32 noise at 20 m from the origin has no reliable face normal) stored normal against the triangle: a smooth normal that points into the solid
         let d = 0; for (let j = 0; j < 3; j++) d += s.nor[i * 9 + j * 3]! * this.nrm[i]![0]! + s.nor[i * 9 + j * 3 + 1]! * this.nrm[i]![1]! + s.nor[i * 9 + j * 3 + 2]! * this.nrm[i]![2]!;
         if (d / 3 < -0.2) this.push('degenerate', 'normal-flipped-vs-winding', i, c, d / 3);
       }

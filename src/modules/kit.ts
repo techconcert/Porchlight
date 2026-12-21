@@ -137,7 +137,7 @@ export class Kit {
    */
   beam(A: V3, B: V3, out: V3, w: number, depth: number, slot: number, shade = 1, cham = 0.01): void {
     const d = norm(sub(B, A)), sd = norm(cross(d, out)), hw = w / 2, hf = Math.max(hw - cham, 0.002);
-    const base = (p: V3, k: number): V3 => add(p, mul(sd, k * hw));
+    const base = (p: V3, k: number): V3 => add(add(p, mul(sd, k * hw)), mul(out, -0.004)); // (sunk 4 mm: on a curved or warped surface the chord of the beam never lifts its side off the surface, so no light hairline shows along it)
     const front = (p: V3, k: number): V3 => add(add(p, mul(sd, k * hf)), mul(out, depth));
     const ao = shade * 0.7;
     this.quad(front(A, -1), front(A, 1), front(B, 1), front(B, -1), slot, out, [shade, shade, shade, shade]);
