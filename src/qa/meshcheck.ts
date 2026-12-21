@@ -182,7 +182,10 @@ export class Checker {
     inn.forEach((k, ord) => {
       if (ord % stride) return;
       const e = open[k]!, mid = [(e.a[0]! + e.b[0]!) / 2, (e.a[1]! + e.b[1]!) / 2, (e.a[2]! + e.b[2]!) / 2];
-      if ([0.25, 0.5, 0.75].every((f) => this.embedded([e.a[0]! + (e.b[0]! - e.a[0]!) * f, e.a[1]! + (e.b[1]! - e.a[1]!) * f, e.a[2]! + (e.b[2]! - e.a[2]!) * f], e.i))) return; // buried in another surface or solid: a stone or beam sunk into a wall
+      if ([0.25, 0.5, 0.75].every((f) => this.embedded([e.a[0]! + (e.b[0]! - e.a[0]!) * f, e.a[1]! + (e.b[1]! - e.a[1]!) * f, e.a[2]! + (e.b[2]! - e.a[2]!) * f], e.i))) { // buried in another surface or solid: a stone or beam sunk into a wall
+        if (!STRUCT(s.slot[e.i]!)) this.push('embedded', 'in-shell', e.i, mid, Math.hypot(e.b[0]! - e.a[0]!, e.b[1]! - e.a[1]!, e.b[2]! - e.a[2]!)); // (kit v2: relief may have open edges only when embedded; counted, not a defect)
+        return;
+      }
       const d = sub(e.b, e.a), L = Math.hypot(d[0]!, d[1]!, d[2]!); if (L < 1e-6) return;
       const u = [d[0]! / L, d[1]! / L, d[2]! / L];
       { // beyond the edge, in the surface's plane: if that point is inside a solid or on another surface, the edge is closed from the outside (a wall meeting a neighbour's rounded edge, a roof tucked into a wall)
@@ -219,6 +222,21 @@ export class Checker {
         this.push('hole', this.seeThrough(pb, nn) ? 'seethrough' : 'hidden', e.i, mid, L);
       }
     });
+  }
+
+  /**
+   * Kit v2 shared-edge rule: two vertices of different triangles that lie within 1 mm of each other must be bit-identical (a shared edge is computed once and both sides take its vertices). Positions are compared as stored (float32).
+   * Off in `all()` unless `strictEdges` is set (today's warped kit fails it by design). Vertices are bucketed on a 1 mm grid, so pairs that straddle a bucket border are not seen.
+   */
+  strictEdges = false;
+  bitIdentity() {
+    const { s } = this, first = new Map<string, number>(); let seen = 0;
+    for (let i = 0; i < s.n; i++) for (let j = 0; j < 3; j++) {
+      const o = i * 9 + j * 3, x = s.pos[o]!, y = s.pos[o + 1]!, z = s.pos[o + 2]!, key = `${Math.round(x / E_MM)},${Math.round(y / E_MM)},${Math.round(z / E_MM)}`, f = first.get(key);
+      if (f === undefined) { first.set(key, o); continue; }
+      if (s.pos[f] !== x || s.pos[f + 1] !== y || s.pos[f + 2] !== z) { seen++; this.push('shared-edge', 'not-bit-identical', i, [x, y, z], Math.hypot(s.pos[f]! - x, s.pos[f + 1]! - y, s.pos[f + 2]! - z)); }
+    }
+    return seen;
   }
 
   // ---- 3: z-fighting
@@ -316,7 +334,7 @@ export class Checker {
   /** Milliseconds per check of the last `all()` (speed report). */
   readonly ms: Record<string, number> = {};
   all() {
-    for (const [k, f] of [['degenerate', () => this.degenerate()], ['edges', () => this.edges()], ['zfight', () => this.zfight()], ['poke', () => this.poke()], ['floating', () => this.floating()], ['inverted', () => this.inverted()]] as const) { const t = performance.now(); f(); this.ms[k] = performance.now() - t; }
+    for (const [k, f] of [['degenerate', () => this.degenerate()], ['edges', () => this.edges()], ['zfight', () => this.zfight()], ['poke', () => this.poke()], ['floating', () => this.floating()], ['inverted', () => this.inverted()], ...(this.strictEdges ? [['bitIdentity', () => this.bitIdentity()] as const] : [])] as const) { const t = performance.now(); f(); this.ms[k] = performance.now() - t; }
     return this.out;
   }
 }
