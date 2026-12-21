@@ -82,10 +82,21 @@ export function createProps(scene: Scene) {
   // Trees: [kind][lod]
   if (sway) { withSway(treeMats.conifer); withSway(treeMats.blossom); }
   const NV = theme().props.treeVariants ?? 1; // (mesh variants per species: a tree takes one by its seed)
-  const trees = KINDS.map((k) => [0, 1, 2].map((lod) => Array.from({ length: NV }, (_, v) => { const b = new Builder(); theme().props.tree(b, k, 0, 0, 1, lod, 1 + v); return mk(b.geometry(), TREE_CAP, true, treeMats[k]); })));
+  const trees = KINDS.map((k) => [0, 1, 2].map((lod) => Array.from({ length: NV }, (_, v) => { const b = new Builder(); theme().props.tree(b, k, 0, 0, 1, lod, 1 + v); return mk(b.geometry(), TREE_CAP, lod < 2 || theme().props.groundShade === undefined, treeMats[k]); }))); // (with a contact shade under them, far trees need no shadow pass)
   // Night glow shells of a theme's trees (Red Dust pods): additive, opacity follows the night; the same placement as the trees.
   const glowTreeMat = new MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false, fog: false });
   const treeGlows = theme().props.treeGlow ? KINDS.map((k) => [0, 1, 2].map((lod) => Array.from({ length: NV }, () => { const b = new Builder(); if (!theme().props.treeGlow!(b, k, lod)) return null; const m = mk(b.geometry(), TREE_CAP, false, glowTreeMat); m.receiveShadow = false; m.visible = false; return m; }))) : null;
+  // Soft contact shade under trees and gardens: one instanced disc whose alpha fades to the rim.
+  const ink = theme().props.groundShade;
+  const shade = ink === undefined ? null : (() => {
+    const N = 8, c = new Color(ink).toArray(), pos: number[] = [], rgba: number[] = [];
+    const v = (r: number, i: number, a: number) => { const t = (i / N) * Math.PI * 2; pos.push(Math.cos(t) * r, 0.012, -Math.sin(t) * r); rgba.push(c[0]!, c[1]!, c[2]!, a); };
+    for (let i = 0; i < N; i++) { v(0, i, 0.55); v(1, i, 0); v(1, i + 1, 0); }
+    const g = new BufferGeometry(); g.setAttribute('position', new Float32BufferAttribute(pos, 3)); g.setAttribute('color', new Float32BufferAttribute(rgba, 4));
+    const m = new InstancedMesh(g, new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), TREE_CAP + GARDEN_CAP);
+    m.frustumCulled = false; m.count = 0; m.renderOrder = 1; group.add(m);
+    return m;
+  })();
   // Gardens: [kind][lod]
   const gardens = [0, 1, 2].map((k) => [0, 1, 2].map((lod) => mk(garden(k, lod, 3).main.geometry(), GARDEN_CAP, false)));
   // Courtyards: paths, flagstone rounds, ponds and fountains (stone and water meshes; the water carries the river shader: same tint, glints and swell).
@@ -180,6 +191,12 @@ export function createProps(scene: Scene) {
       if (c < GARDEN_CAP) place(gardens[p.kind]![lod]!, c, p.x, p.y, Math.atan2(p.dx, -p.dy), 1, 1, p.z);
     });
     [0, 1, 2].forEach((k) => [0, 1, 2].forEach((l) => { const m = gardens[k]![l]!; m.count = Math.min(GARDEN_CAP, g[k]![l]!); m.instanceMatrix.needsUpdate = true; }));
+    if (shade) {
+      let k = 0;
+      for (const t of set_.trees.slice(0, TREE_CAP)) place(shade, k++, t.x, t.y, 0, jit(t).sx * (KINDS[t.kind] === 'conifer' ? 0.58 : 0.5), 1, t.z);
+      for (const p of set_.gardens.slice(0, GARDEN_CAP)) place(shade, k++, p.x, p.y, 0, 0.55, 1, p.z);
+      shade.count = k; shade.instanceMatrix.needsUpdate = true;
+    }
     // Street decor: wall props in two detail levels and nothing beyond; strings the same with their own rings.
     const dn = DECOR_KINDS.map((k) => Array.from({ length: dk.variants[k] }, () => [0, 0]));
     set_.decor.forEach((p, i) => {

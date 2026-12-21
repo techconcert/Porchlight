@@ -149,7 +149,7 @@ transformed.y += abs(sw) * 0.006;`);
       if (w.state === 'rest' || w.state === 'drive') continue;
       if (total === N) break; // (full: the later lists stop at their first figure too)
       const v = species ? w.look[1] % nv : (w.look[1] + w.look[2]) % nv, lod = lodOf(Math.hypot(cp.x - w.x, cp.y - 0.15, cp.z + w.y), RINGS_P), m = meshes[v]![lod]!, i = n[v]![lod]!++;
-      o.position.set(w.x, 0.07 + w.z, -w.y); o.rotation.set(0, Math.atan2(w.dx, -w.dy), 0); const sc = Math.max(0.001, w.sc), tall = species ? 1 : 0.95 + 0.1 * (((w.look[0] * 7 + w.look[2] * 3) % 11) / 10), wide = species ? 1 : 0.93 + 0.14 * (((w.look[1] * 5 + w.look[0]) % 7) / 6); // (each resident a little taller or broader)
+      o.position.set(w.x, (theme().id === 'wildwood' ? 0.012 : 0.07) + w.z, -w.y); o.rotation.set(0, Math.atan2(w.dx, -w.dy), 0); const sc = Math.max(0.001, w.sc), tall = species ? 1 : 0.95 + 0.1 * (((w.look[0] * 7 + w.look[2] * 3) % 11) / 10), wide = species ? 1 : 0.93 + 0.14 * (((w.look[1] * 5 + w.look[0]) % 7) / 6); // (each resident a little taller or broader)
       o.scale.set(sc * wide, sc * tall * (w.squash ?? 1), sc * wide); o.updateMatrix();
       m.setMatrixAt(i, o.matrix);
       const kind = (w as Outing).kind;

@@ -229,6 +229,8 @@ export const SLOT = {
   AWNINGB: 47,
   /** Snow cap on a roof (R10): drawn white in the snow colour by the season shader, hidden when no snow lies. */
   SNOWCAP: 51,
+  /** Wildwood: stone or mud easing into moss; the mix is carried in the vertex shade as 1 + f (as MEADOW), a shade below 1 darkens as usual. */
+  MOSSMIX: 52,
 } as const;
 /** The sand mix f (0..1) a vertex of a MEADOW, BANKMIX or BANKWET triangle carries in its baked shade, and the shade that carries it. Linear, so subdividing and refining a template keep it right. */
 export const sandMix = (shade: number): number => Math.min(1, Math.max(0, shade - 1));

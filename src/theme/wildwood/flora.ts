@@ -27,10 +27,10 @@ export function placed(b: Builder, x: number, z: number, s: number, fn: () => vo
 }
 
 // ---------------------------------------------------------------------------------------------- lobes
-interface LumpOpts { seed: number; amp?: number; rows?: number; cols?: number; hi?: RGB; lo?: RGB; ao?: number; tone?: number; moss?: number; rot?: number }
+interface LumpOpts { seed: number; amp?: number; rows?: number; cols?: number; hi?: RGB; lo?: RGB; ao?: number; tone?: number; moss?: number; rot?: number; /** Number of small pointed leaves standing out of the surface: they break the round outline. */ leaves?: number; /** Crown centre: normals lean away from it, so a canopy shades as one soft mass and not as separate balls. */ soft?: V }
 /** A lumpy lobe: ellipsoid centred at c with radii r, surface displaced by `amp`, colour from `lo` (underside) to the base `col` to `hi` (top), darker near the trunk axis below `ao`. */
 export function lump(b: Builder, c: V, r: V, base: RGB, o: LumpOpts): void {
-  const R = o.rows ?? 6, Cn = o.cols ?? 12, amp = o.amp ?? 0.1, hi = o.hi ?? mixc(base, [1, 1, 0.55], 0.28), lo = o.lo ?? mixc(mulc(base, 0.5), [0.02, 0.08, 0.16], 0.25), rot = o.rot ?? 0;
+  const R = o.rows ?? 6, Cn = o.cols ?? 12, amp = o.amp ?? 0.1, hi = o.hi ?? mixc(base, [1, 1, 0.55], 0.28), lo = o.lo ?? mixc(mulc(base, 0.66), [0.02, 0.08, 0.16], 0.16), rot = o.rot ?? 0;
   const P: V[][] = [];
   for (let i = 0; i <= R; i++) {
     const th = (i / R) * Math.PI, row: V[] = [];
@@ -40,6 +40,7 @@ export function lump(b: Builder, c: V, r: V, base: RGB, o: LumpOpts): void {
     }
     P.push(row);
   }
+  const from = b.pos.length / 3;
   b.add(P, (i, j, p) => {
     const ny = clamp((p[1] - c[1]) / r[1], -1, 1), t = smooth(-0.85, 0.9, ny);
     let k = t < 0.5 ? mixc(lo, base, t * 2) : mixc(base, hi, (t - 0.5) * 2);
@@ -47,6 +48,22 @@ export function lump(b: Builder, c: V, r: V, base: RGB, o: LumpOpts): void {
     if (o.moss) { const m = smooth(0.3, 0.7, ny + (rnd(o.seed + 5, i, j) - 0.5) * 0.7) * o.moss; k = mixc(k, mulc(C.moss, 0.85 + 0.3 * ny), m); }
     return mulc(k, (o.tone ?? 1) * (0.98 + 0.04 * rnd(o.seed + 9, i, j)));
   }, { wrapJ: true, inside: c, group: 'leaf' }); // (welded: no pinched shading at the poles)
+  for (let k = 0; k < (o.leaves ?? 0); k++) {
+    // a pointed leaf fixed near the surface, sticking out and drooping a little
+    const y = 1 - 2 * ((k + 0.5) / o.leaves!), h = Math.sqrt(1 - y * y), ph = k * 2.39996 + o.seed, n: V = [h * Math.cos(ph), y, h * Math.sin(ph)];
+    const at: V = [c[0] + r[0] * n[0] * 0.93, c[1] + r[1] * n[1] * 0.93, c[2] + r[2] * n[2] * 0.93], L = 0.052 + 0.034 * rnd(o.seed + 3, k), a = rnd(o.seed + 4, k) * 6.28;
+    const u: V = [-Math.sin(ph) * Math.cos(a) - y * Math.cos(ph) * Math.sin(a), h * Math.sin(a), Math.cos(ph) * Math.cos(a) - y * Math.sin(ph) * Math.sin(a)];
+    const v: V = [n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0]];
+    const p = (du: number, dv: number, dn: number): V => [at[0] + u[0] * du + v[0] * dv + n[0] * dn, at[1] + u[1] * du + v[1] * dv + n[1] * dn - dn * 0.3, at[2] + u[2] * du + v[2] * dv + n[2] * dn];
+    const t = smooth(-0.85, 0.9, y), k0 = mulc(t < 0.5 ? mixc(lo, base, t * 2) : mixc(base, hi, (t - 0.5) * 2), (o.tone ?? 1) * (0.9 + 0.25 * rnd(o.seed + 6, k)));
+    b.add([[p(-L * 0.15, 0, 0), p(-L * 0.15, 0, 0)], [p(L * 0.3, -L * 0.45, L * 0.55), p(L * 0.3, L * 0.45, L * 0.55)], [p(L, 0, L * 0.8), p(L, 0, L * 0.8)]], () => k0, { out: n, group: 'leaf' });
+  }
+  if (!o.soft) return;
+  const q = b.xf(o.soft);
+  for (let v = from * 3; v < b.pos.length; v += 3) {
+    const l = Math.hypot(b.nor[v]!, b.nor[v + 1]!, b.nor[v + 2]!) || 1, dx = b.pos[v]! - q[0], dy = b.pos[v + 1]! - q[1], dz = b.pos[v + 2]! - q[2], m = Math.hypot(dx, dy, dz) || 1;
+    b.nor[v] = b.nor[v]! / l * 0.45 + dx / m * 0.55; b.nor[v + 1] = b.nor[v + 1]! / l * 0.45 + dy / m * 0.55; b.nor[v + 2] = b.nor[v + 2]! / l * 0.45 + dz / m * 0.55;
+  }
 }
 
 /** A tapering limb from A to B bent through a control point (a fork), radius r0 to r1. */
@@ -66,8 +83,8 @@ function oak(b: Builder, lod: number, seed: number): void {
   const j = (i: number, a = 1) => (rnd(seed, i) - 0.5) * 2 * a;
   if (lod === 2) {
     sweep(b, [[0, -0.02, 0], [0, 0.55, 0]], circleSec(0.075, 5), () => C.bark, { up: [0, 0, 1], round: 0.3, scale: (t) => 1.5 - 0.7 * t });
-    lump(b, [0, 1.0, 0], [0.62, 0.5, 0.58], C.oakM, { seed, rows: 3, cols: 9, amp: 0.1, ao: 0.4 });
-    lump(b, [0.05, 1.34, 0.02], [0.3, 0.2, 0.28], C.oakM, { seed: seed + 1, rows: 3, cols: 8, amp: 0.1, tone: 1.1 });
+    lump(b, [0, 1.0, 0], [0.62, 0.5, 0.58], C.oakM, { seed, rows: 3, cols: 11, amp: 0.2, ao: 0.4 });
+    lump(b, [0.05, 1.34, 0.02], [0.3, 0.2, 0.28], C.oakM, { seed: seed + 1, rows: 3, cols: 9, amp: 0.2, tone: 1.1 });
     return;
   }
   trunk(b, 0.62, 0.075, C.bark, lod, seed);
@@ -75,15 +92,15 @@ function oak(b: Builder, lod: number, seed: number): void {
   limb(b, [0.01, 0.5, 0], [0.12, 0.62, 0.02], [0.3, 0.86, 0.1], 0.034, 0.014, C.bark, lod);
   limb(b, [0.01, 0.52, 0], [-0.1, 0.66, -0.06], [-0.28, 0.92, -0.14], 0.032, 0.014, C.bark, lod);
   if (!lod) limb(b, [0.0, 0.55, 0], [0.0, 0.7, 0.12], [-0.04, 0.9, 0.3], 0.028, 0.012, C.bark, lod);
-  const rows = lod ? 3 : 5, cols = lod ? 8 : 11, f = 1;
+  const rows = lod ? 4 : 6, cols = lod ? 9 : 13, f = 1, soft: V = [0, 0.98, 0];
   // lower ring, middle ring, crown, and the dark under-fill that hides the fork tops
   lump(b, [0, 0.82, 0], [0.34, 0.2, 0.34], C.oakD, { seed: seed + 20, rows: 3, cols, amp: 0.1, ao: 0.3, tone: 0.9 });
   const ring1 = lod ? 3 : 5;
-  for (let k = 0; k < ring1; k++) { const a = (k / ring1) * Math.PI * 2 + j(k, 0.35), d = 0.36 + 0.04 * j(k + 9), r = 0.29 + 0.07 * rnd(seed, k + 3); lump(b, [Math.cos(a) * d * f, 0.86 + 0.08 * j(k + 4), Math.sin(a) * d * f], [r, r * 0.78, r * 0.95], [C.oakD, C.oakM, C.oakM][k % 3]!, { seed: seed + k, rows, cols, amp: 0.12, ao: 0.25, tone: 0.94 + 0.08 * (k % 2) }); }
+  for (let k = 0; k < ring1; k++) { const a = (k / ring1) * Math.PI * 2 + j(k, 0.35), d = 0.36 + 0.04 * j(k + 9), r = 0.29 + 0.07 * rnd(seed, k + 3); lump(b, [Math.cos(a) * d * f, 0.86 + 0.08 * j(k + 4), Math.sin(a) * d * f], [r, r * 0.78, r * 0.95], [C.oakD, C.oakM, C.oakM][k % 3]!, { seed: seed + k, rows, cols, amp: 0.2, soft, leaves: lod ? 0 : 34, ao: 0.25, tone: 0.94 + 0.08 * (k % 2) }); }
   const ring2 = lod ? 2 : 4;
-  for (let k = 0; k < ring2; k++) { const a = (k / ring2) * Math.PI * 2 + 0.6 + j(k + 12, 0.4), d = 0.2 + 0.05 * j(k + 14), r = 0.27 + 0.05 * rnd(seed, k + 16); lump(b, [Math.cos(a) * d, 1.1 + 0.06 * j(k + 18), Math.sin(a) * d], [r, r * 0.8, r], [C.oakM, C.oakL, C.oakM][k % 3]!, { seed: seed + 30 + k, rows, cols, amp: 0.12, tone: 1.0 }); }
-  lump(b, [0.03 * j(40), 1.34, 0.03 * j(41)], [0.31, 0.24, 0.3], C.oakL, { seed: seed + 50, rows, cols, amp: 0.13, tone: 1.02 });
-  if (!lod) for (let k = 0; k < 9; k++) { const a = rnd(seed, k + 60) * Math.PI * 2, el = -0.1 + rnd(seed, k + 70) * 1.3, R = 0.4 + 0.22 * Math.cos(el) * 0.6, y = 0.98 + 0.42 * Math.sin(el) - 0.1; lump(b, [Math.cos(a) * Math.cos(el) * R, y, Math.sin(a) * Math.cos(el) * R], [0.11, 0.085, 0.11], k % 3 ? C.oakL : C.oakM, { seed: seed + 80 + k, rows: 3, cols: 7, amp: 0.25, hi: C.oakT, tone: 1.05 }); }
+  for (let k = 0; k < ring2; k++) { const a = (k / ring2) * Math.PI * 2 + 0.6 + j(k + 12, 0.4), d = 0.2 + 0.05 * j(k + 14), r = 0.27 + 0.05 * rnd(seed, k + 16); lump(b, [Math.cos(a) * d, 1.1 + 0.06 * j(k + 18), Math.sin(a) * d], [r, r * 0.8, r], [C.oakM, C.oakL, C.oakM][k % 3]!, { seed: seed + 30 + k, rows, cols, amp: 0.2, soft, leaves: lod ? 0 : 34, tone: 1.0 }); }
+  lump(b, [0.03 * j(40), 1.34, 0.03 * j(41)], [0.31, 0.24, 0.3], C.oakL, { seed: seed + 50, rows, cols, amp: 0.2, soft, leaves: lod ? 0 : 44, tone: 1.02 });
+  if (!lod) for (let k = 0; k < 9; k++) { const a = rnd(seed, k + 60) * Math.PI * 2, el = -0.1 + rnd(seed, k + 70) * 1.3, R = 0.4 + 0.22 * Math.cos(el) * 0.6, y = 0.98 + 0.42 * Math.sin(el) - 0.1; lump(b, [Math.cos(a) * Math.cos(el) * R, y, Math.sin(a) * Math.cos(el) * R], [0.11, 0.085, 0.11], k % 3 ? C.oakL : C.oakM, { seed: seed + 80 + k, rows: 3, cols: 7, soft, leaves: 9, amp: 0.3, hi: C.oakT, tone: 1.05 }); }
 }
 
 /** One drooping bough tier of a spruce at height y: a soft cone that sags to scalloped bough ends which turn up at the tip, and a dark underside tucking back to the trunk. */
@@ -112,7 +129,7 @@ function birch(b: Builder, lod: number, seed: number): void {
   const j = (i: number, a = 1) => (rnd(seed, i) - 0.5) * 2 * a;
   if (lod === 2) {
     sweep(b, [[0, -0.02, 0], [0, 0.8, 0]], circleSec(0.045, 5), () => C.birchBark, { up: [0, 0, 1], round: 0.3, scale: (t) => 1.3 - 0.6 * t });
-    lump(b, [0, 1.15, 0], [0.4, 0.45, 0.38], C.biM, { seed, rows: 4, cols: 8, amp: 0.1, ao: 0.3 });
+    lump(b, [0, 1.15, 0], [0.4, 0.45, 0.38], C.biM, { seed, rows: 4, cols: 10, amp: 0.22, ao: 0.3 });
     return;
   }
   const path: V[] = [[0, -0.03, 0], [0.02, 0.3, 0.01], [-0.015, 0.62, -0.01], [0.01, 0.95, 0.005]];
@@ -120,11 +137,11 @@ function birch(b: Builder, lod: number, seed: number): void {
   if (!lod) for (let k = 0; k < 11; k++) { const y = 0.12 + 0.085 * k, a = k * 2.4 + rnd(seed, k) * 2, rr = 0.044 * (1 - 0.4 * y) * 0.95; blob(b, [Math.cos(a) * rr + 0.01 * Math.sin(y * 6), y, Math.sin(a) * rr], [0.014 + 0.01 * rnd(seed, k + 8), 0.006, 0.014], () => C.birchD, { rows: 2, cols: 5, rot: -a }); }
   limb(b, [0.01, 0.72, 0], [0.12, 0.86, 0.04], [0.26, 1.1, 0.08], 0.022, 0.01, C.birchBark, lod);
   limb(b, [0.01, 0.76, 0], [-0.1, 0.92, -0.04], [-0.22, 1.18, -0.1], 0.02, 0.009, C.birchBark, lod);
-  const rows = lod ? 4 : 5, cols = lod ? 8 : 9, ring = lod ? 3 : 6;
-  for (let k = 0; k < ring; k++) { const a = (k / ring) * Math.PI * 2 + j(k, 0.4), d = 0.2 + 0.05 * j(k + 3), y = 0.98 + 0.1 * (k % 3) + 0.05 * j(k + 7), r = 0.19 + 0.05 * rnd(seed, k + 11); lump(b, [Math.cos(a) * d, y, Math.sin(a) * d], [r, r * 1.05, r], [C.biD, C.biM, C.biL][k % 3]!, { seed: seed + k, rows, cols, amp: 0.14, ao: 0.2, tone: 0.95 + 0.08 * (k % 2) }); }
-  lump(b, [0.02, 1.34, 0], [0.22, 0.26, 0.2], C.biL, { seed: seed + 40, rows, cols, amp: 0.14, tone: 1.04 });
+  const rows = lod ? 4 : 6, cols = lod ? 9 : 12, ring = lod ? 3 : 6, soft: V = [0, 1.12, 0];
+  for (let k = 0; k < ring; k++) { const a = (k / ring) * Math.PI * 2 + j(k, 0.4), d = 0.2 + 0.05 * j(k + 3), y = 0.98 + 0.1 * (k % 3) + 0.05 * j(k + 7), r = 0.19 + 0.05 * rnd(seed, k + 11); lump(b, [Math.cos(a) * d, y, Math.sin(a) * d], [r, r * 1.05, r], [C.biD, C.biM, C.biL][k % 3]!, { seed: seed + k, rows, cols, amp: 0.22, soft, leaves: lod ? 0 : 26, ao: 0.2, tone: 0.95 + 0.08 * (k % 2) }); }
+  lump(b, [0.02, 1.34, 0], [0.22, 0.26, 0.2], C.biL, { seed: seed + 40, rows, cols, amp: 0.22, soft, leaves: lod ? 0 : 30, tone: 1.04 });
   lump(b, [0, 1.1, 0], [0.26, 0.3, 0.26], C.biD, { seed: seed + 41, rows: 3, cols, amp: 0.1, ao: 0.3, tone: 0.9 });
-  if (!lod) for (let k = 0; k < 6; k++) { const a = rnd(seed, k + 50) * Math.PI * 2, y = 1.0 + 0.4 * rnd(seed, k + 55); lump(b, [Math.cos(a) * 0.3, y, Math.sin(a) * 0.3], [0.085, 0.075, 0.085], C.biL, { seed: seed + 60 + k, rows: 3, cols: 6, amp: 0.15, hi: [0.8, 0.9, 0.35], tone: 1.05 }); }
+  if (!lod) for (let k = 0; k < 6; k++) { const a = rnd(seed, k + 50) * Math.PI * 2, y = 1.0 + 0.4 * rnd(seed, k + 55); lump(b, [Math.cos(a) * 0.3, y, Math.sin(a) * 0.3], [0.085, 0.075, 0.085], C.biL, { seed: seed + 60 + k, rows: 3, cols: 6, soft, leaves: 8, amp: 0.3, hi: [0.8, 0.9, 0.35], tone: 1.05 }); }
 }
 
 export const TREE_VARIANTS = 3;
@@ -158,7 +175,7 @@ function leaf(b: Builder, x: number, z: number, a: number, len: number, wid: num
 }
 /** A fern: arching fronds from one root. */
 export function fern(b: Builder, x: number, z: number, s: number, seed: number, lod: number): void {
-  const n = lod >= 2 ? 3 : lod ? 5 : 10;
+  const n = lod >= 2 ? 3 : lod ? 5 : 8;
   for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2 + rnd(seed, k) * 0.5, L = (0.2 + 0.08 * rnd(seed, k, 1)) * s; leaf(b, x, z, a, L, 0.03 * s, 0.055 * s * (0.7 + 0.5 * rnd(seed, k, 2)), C.fernD, C.fernL, lod < 1, lod); }
 }
 /** A tuft of grass: blades bending out from a point, dark at the root, bright at the tip. */
