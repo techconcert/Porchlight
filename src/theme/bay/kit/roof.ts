@@ -269,7 +269,7 @@ function plane(K: Kit, S3: Surf3, slot: number, id0: number, rows: number, cols:
   const up: V3 = [0, 0, 1];
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
     const a0 = r / rows, a1 = (r + 1) / rows, x0 = c / cols, x1 = (c + 1) / cols, base = STY[style]!.tone + STY[style]!.toneJ * 0.95 * rnd(id0 + r * 31, c);
-    const top = base * 0.88, bot = base * 1.02;
+    const top = base * 0.7, bot = base * 0.84;
     K.quad(S3(a0, x0), S3(a0, x1), S3(a1, x1), S3(a1, x0), slot, up, [top, top, bot, bot]);
   }
 }
@@ -280,6 +280,16 @@ export interface RoofOut {
   /** Roof height (floors) at the point (s, t) of this corner, for things that stand on the roof. */
   hf: (s: number, t: number) => number;
   xy: (s: number, t: number) => [number, number];
+}
+
+/** Dark double-sided under-layer a little below the slab, reaching 5 cm past every border shared with another roof (not eaves or gables): nothing can show through a seam between slabs, rims or shingle runs. */
+function underlay(K: Kit, S: RoofSurf, slot: number): void {
+  const nu = K.mid ? 2 : 3, U = 0.03, e0 = -0.05, eS = S.sMax + (S.eaveS || S.gA ? 0 : 0.05), eT = S.tMax + (S.eaveT || S.gB ? 0 : 0.05);
+  const un = (i: number, j: number): V3 => { const q = S.p3(e0 + (i / nu) * (eS - e0), e0 + (j / nu) * (eT - e0)); return [q[0], q[1], q[2] - U]; };
+  for (let i = 0; i < nu; i++) for (let j = 0; j < nu; j++) {
+    const a = un(i, j), b = un(i + 1, j), c = un(i + 1, j + 1), d = un(i, j + 1);
+    K.quad(a, b, c, d, slot, [0, 0, 1], [0.55, 0.55, 0.55, 0.55]); K.quad(d, c, b, a, slot, [0, 0, -1], [0.5, 0.5, 0.5, 0.5]);
+  }
 }
 
 /** Everything one roof corner needs: deck, shingles, caps, fascia, gable end, dormer. */
@@ -332,12 +342,10 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
       K.quad(on(0, 0), on(1, 0), on(1, w), on(0, w), sty === 1 && extras().eastern ? SLOT.CHIMNEY : slot, up, sty === 1 ? [1, 1, 0.95, 0.95] : [1.25, 1.25, 1.1, 1.1]);
     }
   } else {
+    underlay(K, S, slot);
     if (thatch) {
       // Thatch: golden, the weathered lower edge darker; straw courses are soft bands of tone along the contours (a function of height) with streaks running down the slope (a function of position): neighbouring cells agree.
       const tone = (p: V3) => (0.74 + 0.34 * Math.pow(clamp(p[2] / RM + 0.05), 0.7)) * aoAt(p) * (1 + 0.055 * Math.sin(p[2] * 62) + 0.035 * Math.sin((p[0] * 41 + p[1] * 37) + 1.7 * Math.sin(p[0] * 13 - p[1] * 17)) * Math.sin(p[2] * 11 + 2));
-      // An under-layer a little below the slab, darker: nothing can show through a seam.
-      const nu = K.mid ? 2 : 3, U = 0.03, e0 = -0.05, eS = S.sMax + (S.eaveS ? 0 : 0.05), eT = S.tMax + (S.eaveT ? 0 : 0.05), un = (i: number, j: number): V3 => { const q = S.p3(e0 + (i / nu) * (eS - e0), e0 + (j / nu) * (eT - e0)); return [q[0], q[1], q[2] - U]; };
-      for (let i = 0; i < nu; i++) for (let j = 0; j < nu; j++) { const a = un(i, j), b = un(i + 1, j), c2 = un(i + 1, j + 1), d = un(i, j + 1); K.quad(a, b, c2, d, slot, up, [0.55, 0.55, 0.55, 0.55]); K.quad(d, c2, b, a, slot, [0, 0, -1], [0.5, 0.5, 0.5, 0.5]); }
       slab(K, S, NF!, slot, K.mid ? 5 : 14, tone);
     }
     else slab(K, S, NF!, slot, K.mid ? (extras().eastern ? 4 : 3) : extras().eastern ? 6 : 4, (p) => (K.mid ? 0.95 : 0.74) * (0.85 + 0.15 * clamp(p[2] / RM + 0.1)) * aoAt(p));
@@ -580,7 +588,7 @@ function dormer(K: Kit, S: RoofSurf, o: RoofCtx, k: number, alongT: boolean, id:
   o.cell?.dormers.push({ x: base[0], y: base[1], r: 0.28 });
   const dirv: V3 = alongT ? [Math.sign(mid((k + 3) % 4)[0] - P[k]![0]), Math.sign(mid((k + 3) % 4)[1] - P[k]![1]), 0] : [Math.sign(mid(k)[0] - P[k]![0]), Math.sign(mid(k)[1] - P[k]![1]), 0];
   const F = new Frame(base, dirv[0], dirv[1]);
-  const W = 0.46, Hd = 0.27, Rd = 0.14, z0 = 0;
+  const W = 0.46, Hd = 0.27, Rd = 0.2, z0 = 0;
   const zt = z0 + Hd, wallSlot = SLOT.WALL + k;
   const ridgeDist = a0 * HALF - 0.13; // do not poke through the ridge behind
   const eb = Math.max(-(Hd + 0.03) / g, -ridgeDist), er = Math.max(-(Hd + Rd) / g - 0.03, -ridgeDist);
