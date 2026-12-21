@@ -81,10 +81,11 @@ export function createProps(scene: Scene) {
   };
   // Trees: [kind][lod]
   if (sway) { withSway(treeMats.conifer); withSway(treeMats.blossom); }
-  const trees = KINDS.map((k) => [0, 1, 2].map((lod) => { const b = new Builder(); theme().props.tree(b, k, 0, 0, 1, lod, 1); return mk(b.geometry(), TREE_CAP, true, treeMats[k]); }));
+  const NV = theme().props.treeVariants ?? 1; // (mesh variants per species: a tree takes one by its seed)
+  const trees = KINDS.map((k) => [0, 1, 2].map((lod) => Array.from({ length: NV }, (_, v) => { const b = new Builder(); theme().props.tree(b, k, 0, 0, 1, lod, 1 + v); return mk(b.geometry(), TREE_CAP, true, treeMats[k]); })));
   // Night glow shells of a theme's trees (Red Dust pods): additive, opacity follows the night; the same placement as the trees.
   const glowTreeMat = new MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false, fog: false });
-  const treeGlows = theme().props.treeGlow ? KINDS.map((k) => [0, 1, 2].map((lod) => { const b = new Builder(); if (!theme().props.treeGlow!(b, k, lod)) return null; const m = mk(b.geometry(), TREE_CAP, false, glowTreeMat); m.receiveShadow = false; m.visible = false; return m; })) : null;
+  const treeGlows = theme().props.treeGlow ? KINDS.map((k) => [0, 1, 2].map((lod) => Array.from({ length: NV }, () => { const b = new Builder(); if (!theme().props.treeGlow!(b, k, lod)) return null; const m = mk(b.geometry(), TREE_CAP, false, glowTreeMat); m.receiveShadow = false; m.visible = false; return m; }))) : null;
   // Gardens: [kind][lod]
   const gardens = [0, 1, 2].map((k) => [0, 1, 2].map((lod) => mk(garden(k, lod, 3).main.geometry(), GARDEN_CAP, false)));
   // Courtyards: paths, flagstone rounds, ponds and fountains (stone and water meshes; the water carries the river shader: same tint, glints and swell).
@@ -159,17 +160,17 @@ export function createProps(scene: Scene) {
   function update(cx: number, cy: number, cz: number) {
     if (!dirty && Math.hypot(cx - lastCam[0], cy - lastCam[1], cz - lastCam[2]) < 0.3) return;
     dirty = false; lastCam = [cx, cy, cz];
-    const n = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], d = (x: number, y: number, hh: number) => Math.hypot(cx - x, cy - hh, cz + y);
+    const n = KINDS.map(() => [0, 1, 2].map(() => new Array<number>(NV).fill(0))), d = (x: number, y: number, hh: number) => Math.hypot(cx - x, cy - hh, cz + y);
     set_.trees.forEach((t, i) => {
       const dist = d(t.x, t.y, 0.7 * theme().props.treeSizes[t.size]! * (t.scale ?? 1) + (t.z ?? 0)) / (t.scale ?? 1), prev = treeLod[i]!; // a small tree (clump member) drops detail sooner: its rings shrink with its scale
       let lod = dist < TREE_LOD[0]! ? 0 : dist < TREE_LOD[1]! ? 1 : 2;
       if (prev !== 255 && lod !== prev) { const edge = TREE_LOD[Math.min(lod, prev)]!; if (Math.abs(dist - edge) < HYST) lod = prev; } // hysteresis at the ring edge
       treeLod[i] = lod;
-      const m = trees[t.kind]![lod]!, c = n[t.kind]![lod]!++, j = jit(t);
-      if (c < TREE_CAP) { place(m, c, t.x, t.y, j.yaw, j.sx, j.sy, t.z); const gm = treeGlows?.[t.kind]![lod]; if (gm) { gm.instanceMatrix.array.set(m.instanceMatrix.array.subarray(c * 16, c * 16 + 16), c * 16); } }
+      const v = Math.abs(t.seed) % NV, m = trees[t.kind]![lod]![v]!, c = n[t.kind]![lod]![v]!++, j = jit(t);
+      if (c < TREE_CAP) { place(m, c, t.x, t.y, j.yaw, j.sx, j.sy, t.z); const gm = treeGlows?.[t.kind]![lod]![v]; if (gm) { gm.instanceMatrix.array.set(m.instanceMatrix.array.subarray(c * 16, c * 16 + 16), c * 16); } }
     });
-    if (treeGlows) KINDS.forEach((_, k) => [0, 1, 2].forEach((l) => { const gm = treeGlows[k]![l]; if (gm) { gm.count = Math.min(TREE_CAP, n[k]![l]!); gm.instanceMatrix.needsUpdate = true; } }));
-    KINDS.forEach((_, k) => [0, 1, 2].forEach((l) => { const m = trees[k]![l]!; m.count = Math.min(TREE_CAP, n[k]![l]!); m.instanceMatrix.needsUpdate = true; }));
+    if (treeGlows) treeGlows.forEach((ls, k) => ls.forEach((vs, l) => vs.forEach((gm, v) => { if (gm) { gm.count = Math.min(TREE_CAP, n[k]![l]![v]!); gm.instanceMatrix.needsUpdate = true; } })));
+    trees.forEach((ls, k) => ls.forEach((vs, l) => vs.forEach((m, v) => { m.count = Math.min(TREE_CAP, n[k]![l]![v]!); m.instanceMatrix.needsUpdate = true; })));
     const g = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
     set_.gardens.forEach((p, i) => {
       const dg = d(p.x, p.y, 0.1 + (p.z ?? 0)), prev = gardenLod[i]!;
@@ -244,7 +245,7 @@ export function createProps(scene: Scene) {
     (halo.material as PointsMaterial).opacity = 0.9 * v;
     (stringHalo.material as PointsMaterial).opacity = 0.8 * v;
     glowMat.color.setScalar(0.55 + 0.45 * v);
-    if (treeGlows) { glowTreeMat.opacity = 0.5 * v; for (const l of treeGlows) for (const gm of l) if (gm) gm.visible = v > 0.02; }
+    if (treeGlows) { glowTreeMat.opacity = 0.5 * v; for (const gm of treeGlows.flat(2)) if (gm) gm.visible = v > 0.02; }
   }
   const meshes = () => group.children.filter((c): c is InstancedMesh => (c as InstancedMesh).isInstancedMesh);
   const triangles = () => meshes().reduce((s, m) => s + (m.geometry.index ? m.geometry.index.count / 3 : 0) * m.count, 0);

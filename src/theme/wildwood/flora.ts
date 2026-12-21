@@ -30,12 +30,12 @@ export function placed(b: Builder, x: number, z: number, s: number, fn: () => vo
 interface LumpOpts { seed: number; amp?: number; rows?: number; cols?: number; hi?: RGB; lo?: RGB; ao?: number; tone?: number; moss?: number; rot?: number }
 /** A lumpy lobe: ellipsoid centred at c with radii r, surface displaced by `amp`, colour from `lo` (underside) to the base `col` to `hi` (top), darker near the trunk axis below `ao`. */
 export function lump(b: Builder, c: V, r: V, base: RGB, o: LumpOpts): void {
-  const R = o.rows ?? 5, Cn = o.cols ?? 10, amp = o.amp ?? 0.1, hi = o.hi ?? mixc(base, [1, 1, 0.55], 0.28), lo = o.lo ?? mixc(mulc(base, 0.5), [0.02, 0.08, 0.16], 0.25), rot = o.rot ?? 0;
+  const R = o.rows ?? 6, Cn = o.cols ?? 12, amp = o.amp ?? 0.1, hi = o.hi ?? mixc(base, [1, 1, 0.55], 0.28), lo = o.lo ?? mixc(mulc(base, 0.5), [0.02, 0.08, 0.16], 0.25), rot = o.rot ?? 0;
   const P: V[][] = [];
   for (let i = 0; i <= R; i++) {
     const th = (i / R) * Math.PI, row: V[] = [];
     for (let j = 0; j < Cn; j++) {
-      const ph = (j / Cn) * Math.PI * 2 + rot, env = Math.sin(th), k = 1 + amp * env * ((rnd(o.seed, i, j) - 0.5) * 1.3 + 0.7 * Math.sin(3 * ph + o.seed * 1.7) * Math.cos(2 * th + o.seed));
+      const ph = (j / Cn) * Math.PI * 2 + rot, env = Math.sin(th), k = 1 + amp * env * ((rnd(o.seed, i, j) - 0.5) * 1.3 + 0.55 * Math.sin(3 * ph + o.seed * 1.7) * Math.cos(2 * th + o.seed) + (R >= 5 ? 0.55 * Math.sin(6 * ph + o.seed) * Math.sin(5 * th + o.seed * 2.3) : 0));
       row.push([c[0] + r[0] * Math.sin(th) * Math.cos(ph) * k, c[1] + r[1] * Math.cos(th) * (1 + (k - 1) * 0.5), c[2] + r[2] * Math.sin(th) * Math.sin(ph) * k]);
     }
     P.push(row);
@@ -45,8 +45,8 @@ export function lump(b: Builder, c: V, r: V, base: RGB, o: LumpOpts): void {
     let k = t < 0.5 ? mixc(lo, base, t * 2) : mixc(base, hi, (t - 0.5) * 2);
     if (o.ao && p[1] < c[1] + r[1] * 0.2) k = mulc(k, 1 - o.ao * (1 - smooth(0, 0.34, Math.hypot(p[0], p[2]))));
     if (o.moss) { const m = smooth(0.3, 0.7, ny + (rnd(o.seed + 5, i, j) - 0.5) * 0.7) * o.moss; k = mixc(k, mulc(C.moss, 0.85 + 0.3 * ny), m); }
-    return mulc(k, (o.tone ?? 1) * (0.94 + 0.12 * rnd(o.seed + 9, i, j)));
-  }, { wrapJ: true, inside: c });
+    return mulc(k, (o.tone ?? 1) * (0.98 + 0.04 * rnd(o.seed + 9, i, j)));
+  }, { wrapJ: true, inside: c, group: 'leaf' }); // (welded: no pinched shading at the poles)
 }
 
 /** A tapering limb from A to B bent through a control point (a fork), radius r0 to r1. */
@@ -56,7 +56,8 @@ function limb(b: Builder, A: V, M: V, B: V, r0: number, r1: number, color: RGB, 
 /** A trunk with root flare, a soft S-curve and bark ridges; root fingers dive into the ground. */
 function trunk(b: Builder, h: number, r: number, bark: RGB, lod: number, seed: number, roots = 3): void {
   const path: V[] = [[0, -0.04, 0], [0.012, h * 0.3, 0.008], [-0.01, h * 0.65, -0.006], [0.008, h, 0.004]];
-  sweep(b, path, circleSec(r, lod ? 6 : 10), (t, m) => mulc(bark, (0.78 + 0.22 * t) * (0.84 + 0.16 * ((m + (seed % 3)) % 3 === 0 ? 0.6 : 1))), { up: [0, 0, 1], round: 0.5, scale: (t) => (1 + 1.0 * Math.exp(-8 * t)) * (1 - 0.35 * t) });
+  const sec = lod ? circleSec(r, 6) : circleSec(r, 14).map(([u, v], m): [number, number] => (m % 2 ? [u * 0.84, v * 0.84] : [u * 1.08, v * 1.08]));
+  sweep(b, path, sec, (t, m) => mulc(mixc(C.moss, bark, smooth(0.02, 0.3, t + 0.08 * (m % 3))), (0.85 + 0.3 * t) * (lod || m % 2 === 0 ? 1.1 : 0.8)), { up: [0, 0, 1], round: 0.5, scale: (t) => (1 + 1.0 * Math.exp(-8 * t)) * (1 - 0.35 * t) });
   if (!lod) for (let k = 0; k < roots; k++) { const a = (k / roots) * Math.PI * 2 + rnd(seed, k) * 1.2, l = r * 3.2; limb(b, [Math.cos(a) * r * 0.6, 0.07, Math.sin(a) * r * 0.6], [Math.cos(a) * l * 0.55, 0.045, Math.sin(a) * l * 0.55], [Math.cos(a) * l, -0.012, Math.sin(a) * l], r * 0.55, r * 0.2, bark, 1); }
 }
 
@@ -74,7 +75,7 @@ function oak(b: Builder, lod: number, seed: number): void {
   limb(b, [0.01, 0.5, 0], [0.12, 0.62, 0.02], [0.3, 0.86, 0.1], 0.034, 0.014, C.bark, lod);
   limb(b, [0.01, 0.52, 0], [-0.1, 0.66, -0.06], [-0.28, 0.92, -0.14], 0.032, 0.014, C.bark, lod);
   if (!lod) limb(b, [0.0, 0.55, 0], [0.0, 0.7, 0.12], [-0.04, 0.9, 0.3], 0.028, 0.012, C.bark, lod);
-  const rows = lod ? 3 : 5, cols = lod ? 8 : 10, f = 1;
+  const rows = lod ? 3 : 5, cols = lod ? 8 : 11, f = 1;
   // lower ring, middle ring, crown, and the dark under-fill that hides the fork tops
   lump(b, [0, 0.82, 0], [0.34, 0.2, 0.34], C.oakD, { seed: seed + 20, rows: 3, cols, amp: 0.1, ao: 0.3, tone: 0.9 });
   const ring1 = lod ? 3 : 5;
@@ -82,38 +83,36 @@ function oak(b: Builder, lod: number, seed: number): void {
   const ring2 = lod ? 2 : 4;
   for (let k = 0; k < ring2; k++) { const a = (k / ring2) * Math.PI * 2 + 0.6 + j(k + 12, 0.4), d = 0.2 + 0.05 * j(k + 14), r = 0.27 + 0.05 * rnd(seed, k + 16); lump(b, [Math.cos(a) * d, 1.1 + 0.06 * j(k + 18), Math.sin(a) * d], [r, r * 0.8, r], [C.oakM, C.oakL, C.oakM][k % 3]!, { seed: seed + 30 + k, rows, cols, amp: 0.12, tone: 1.0 }); }
   lump(b, [0.03 * j(40), 1.34, 0.03 * j(41)], [0.31, 0.24, 0.3], C.oakL, { seed: seed + 50, rows, cols, amp: 0.13, tone: 1.02 });
-  if (!lod) for (let k = 0; k < 6; k++) { const a = rnd(seed, k + 60) * Math.PI * 2, el = 0.35 + rnd(seed, k + 70) * 0.9, R = 0.36 + 0.28 * Math.cos(el) * 0.6, y = 0.98 + 0.42 * Math.sin(el) - 0.1; lump(b, [Math.cos(a) * Math.cos(el) * R, y, Math.sin(a) * Math.cos(el) * R], [0.12, 0.1, 0.12], C.oakL, { seed: seed + 80 + k, rows: 3, cols: 7, amp: 0.15, hi: C.oakT, tone: 1.05 }); }
+  if (!lod) for (let k = 0; k < 9; k++) { const a = rnd(seed, k + 60) * Math.PI * 2, el = -0.1 + rnd(seed, k + 70) * 1.3, R = 0.4 + 0.22 * Math.cos(el) * 0.6, y = 0.98 + 0.42 * Math.sin(el) - 0.1; lump(b, [Math.cos(a) * Math.cos(el) * R, y, Math.sin(a) * Math.cos(el) * R], [0.11, 0.085, 0.11], k % 3 ? C.oakL : C.oakM, { seed: seed + 80 + k, rows: 3, cols: 7, amp: 0.25, hi: C.oakT, tone: 1.05 }); }
 }
 
-/** One scalloped, drooping bough skirt of a spruce at height y: apex up, a scalloped drooping rim, and a dark underside that tucks back to the trunk. */
+/** One drooping bough tier of a spruce at height y: a soft cone that sags to scalloped bough ends which turn up at the tip, and a dark underside tucking back to the trunk. */
 function skirt(b: Builder, y: number, r: number, h: number, seed: number, lod: number, tone: number): void {
-  const Cn = lod ? 8 : 13, lobes = 5 + (seed % 3), ph = rnd(seed, 3) * 6.28, rows: { r: number; y: number; c: RGB; sc: number }[] = [
-    { r: 0, y: y + h, c: mixc(C.spL, C.spT, 0.7), sc: 0 },
-    { r: r * 0.42, y: y + h * 0.62, c: mixc(C.spL, C.spT, 0.4), sc: 0 },
-    { r: r * 0.8, y: y + h * 0.3, c: C.spL, sc: 0.45 },
-    { r: r, y: y - 0.01, c: C.spM, sc: 1 },
-    { r: r * 0.9, y: y - h * 0.18, c: mulc(C.spD, 0.9), sc: 1 },
-    { r: r * 0.5, y: y - h * 0.04, c: mulc(C.spD, 0.55), sc: 0.4 },
-    { r: r * 0.08, y: y + h * 0.04, c: mulc(C.spD, 0.4), sc: 0 },
-  ];
-  const P = rows.map((row) => Array.from({ length: Cn }, (_, j): V => { const a = (j / Cn) * Math.PI * 2, sc = 1 + row.sc * (0.17 * Math.sin(lobes * a + ph) + 0.06 * (rnd(seed, j, 5) - 0.5)); return [Math.cos(a) * row.r * sc, row.y - (row.sc > 0.9 ? 0.03 * (0.5 + 0.5 * Math.sin(lobes * a + ph)) : 0), Math.sin(a) * row.r * sc]; }));
-  b.add(P, (i, j) => mulc(rows[i]!.c, tone * (0.93 + 0.14 * rnd(seed, i, j + 30))), { wrapJ: true, inside: [0, y + h * 0.2, 0] });
+  const Cn = lod === 2 ? 6 : lod ? 10 : 18, lobes = 6 + (seed % 3), ph = rnd(seed, 3) * 6.28;
+  const all: { r: number; y: number; c: RGB; sc: number; tip: number }[] = [
+    { r: 0, y: h, c: mixc(C.spL, C.spT, 0.5), sc: 0, tip: 0 },
+    { r: 0.24, y: h * 0.74, c: C.spL, sc: 0.1, tip: 0 },
+    { r: 0.52, y: h * 0.42, c: C.spM, sc: 0.4, tip: 0 },
+    { r: 0.8, y: h * 0.12, c: C.spM, sc: 0.8, tip: -0.03 },
+    { r: 1, y: 0, c: mixc(C.spL, C.spT, 0.6), sc: 1, tip: 0.045 },
+    { r: 0.84, y: -h * 0.1, c: mulc(C.spD, 0.8), sc: 0.9, tip: 0 },
+    { r: 0.4, y: h * 0.02, c: mulc(C.spD, 0.5), sc: 0.3, tip: 0 },
+    { r: 0.06, y: h * 0.12, c: mulc(C.spD, 0.4), sc: 0, tip: 0 },
+  ], rows = lod === 2 ? [all[0]!, all[4]!, all[6]!] : lod ? [all[0]!, all[2]!, all[4]!, all[5]!, all[7]!] : [all[0]!, all[2]!, all[3]!, all[4]!, all[5]!, all[6]!, all[7]!];
+  const P = rows.map((row) => Array.from({ length: Cn }, (_, j): V => { const a = (j / Cn) * Math.PI * 2, w = Math.sin(lobes * a + ph), sc = 1 + row.sc * 0.16 * w, rr = row.r * r * sc; return [Math.cos(a) * rr, y + row.y + row.tip * Math.max(0, w) - 0.035 * row.sc * (1 - w) * 0.5, Math.sin(a) * rr]; }));
+  b.add(P, (i, j) => mulc(rows[i]!.c, tone * (1 + (rows[i]!.sc > 0.3 ? 0.14 * Math.sin(lobes * (j / Cn) * Math.PI * 2 + ph) : 0))), { wrapJ: true, inside: [0, y + h * 0.25, 0], group: 'leaf' });
 }
 function spruce(b: Builder, lod: number, seed: number): void {
-  if (lod === 2) {
-    sweep(b, [[0, 0.04, 0], [0, 1.75, 0]], circleSec(0.34, 7), (t) => mixc(C.spD, C.spL, 0.15 + 0.7 * t), { up: [1, 0, 0], round: 0.1, scale: (t) => Math.max(0.05, Math.pow(1 - t, 0.9)) * (1 + 0.1 * Math.sin(t * 22)) });
-    return;
-  }
-  sweep(b, [[0, -0.03, 0], [0, 0.35, 0]], circleSec(0.05, lod ? 5 : 7), (t) => mulc(C.bark, 0.7 + 0.3 * t), { up: [1, 0, 0], round: 0.4, scale: (t) => 1.7 - 0.7 * t });
-  const tiers = lod ? 3 : 6;
-  for (let k = 0; k < tiers; k++) { const t = k / (tiers - 1); skirt(b, 0.24 + t * (lod ? 1.02 : 1.12), 0.5 - 0.37 * t + 0.02 * rnd(seed, k), (lod ? 0.52 : 0.34) + 0.06 * (1 - t), seed + k * 5, lod, 0.78 + 0.28 * t); }
+  if (lod < 2) sweep(b, [[0, -0.03, 0], [0, 0.35, 0]], circleSec(0.05, lod ? 5 : 9), (t) => mulc(C.bark, 0.8 + 0.3 * t), { up: [1, 0, 0], round: 0.4, scale: (t) => 1.9 - 0.9 * t });
+  const tiers = lod === 2 ? 3 : lod ? 4 : 6;
+  for (let k = 0; k < tiers; k++) { const t = k / (tiers - 1); skirt(b, (lod === 2 ? 0.14 : 0.24) + t * 1.18, 0.55 - 0.4 * t + 0.03 * rnd(seed, k), [0.3, 0.4, 0.55][lod]! + 0.08 * (1 - t), seed + k * 5, lod, 0.82 + 0.3 * t); }
 }
 
 function birch(b: Builder, lod: number, seed: number): void {
   const j = (i: number, a = 1) => (rnd(seed, i) - 0.5) * 2 * a;
   if (lod === 2) {
     sweep(b, [[0, -0.02, 0], [0, 0.8, 0]], circleSec(0.045, 5), () => C.birchBark, { up: [0, 0, 1], round: 0.3, scale: (t) => 1.3 - 0.6 * t });
-    lump(b, [0, 1.15, 0], [0.4, 0.5, 0.38], C.biM, { seed, rows: 3, cols: 8, amp: 0.1, ao: 0.3 });
+    lump(b, [0, 1.15, 0], [0.4, 0.45, 0.38], C.biM, { seed, rows: 4, cols: 8, amp: 0.1, ao: 0.3 });
     return;
   }
   const path: V[] = [[0, -0.03, 0], [0.02, 0.3, 0.01], [-0.015, 0.62, -0.01], [0.01, 0.95, 0.005]];
@@ -121,16 +120,23 @@ function birch(b: Builder, lod: number, seed: number): void {
   if (!lod) for (let k = 0; k < 11; k++) { const y = 0.12 + 0.085 * k, a = k * 2.4 + rnd(seed, k) * 2, rr = 0.044 * (1 - 0.4 * y) * 0.95; blob(b, [Math.cos(a) * rr + 0.01 * Math.sin(y * 6), y, Math.sin(a) * rr], [0.014 + 0.01 * rnd(seed, k + 8), 0.006, 0.014], () => C.birchD, { rows: 2, cols: 5, rot: -a }); }
   limb(b, [0.01, 0.72, 0], [0.12, 0.86, 0.04], [0.26, 1.1, 0.08], 0.022, 0.01, C.birchBark, lod);
   limb(b, [0.01, 0.76, 0], [-0.1, 0.92, -0.04], [-0.22, 1.18, -0.1], 0.02, 0.009, C.birchBark, lod);
-  const rows = lod ? 3 : 4, cols = lod ? 7 : 9, ring = lod ? 3 : 6;
+  const rows = lod ? 4 : 5, cols = lod ? 8 : 9, ring = lod ? 3 : 6;
   for (let k = 0; k < ring; k++) { const a = (k / ring) * Math.PI * 2 + j(k, 0.4), d = 0.2 + 0.05 * j(k + 3), y = 0.98 + 0.1 * (k % 3) + 0.05 * j(k + 7), r = 0.19 + 0.05 * rnd(seed, k + 11); lump(b, [Math.cos(a) * d, y, Math.sin(a) * d], [r, r * 1.05, r], [C.biD, C.biM, C.biL][k % 3]!, { seed: seed + k, rows, cols, amp: 0.14, ao: 0.2, tone: 0.95 + 0.08 * (k % 2) }); }
   lump(b, [0.02, 1.34, 0], [0.22, 0.26, 0.2], C.biL, { seed: seed + 40, rows, cols, amp: 0.14, tone: 1.04 });
   lump(b, [0, 1.1, 0], [0.26, 0.3, 0.26], C.biD, { seed: seed + 41, rows: 3, cols, amp: 0.1, ao: 0.3, tone: 0.9 });
   if (!lod) for (let k = 0; k < 6; k++) { const a = rnd(seed, k + 50) * Math.PI * 2, y = 1.0 + 0.4 * rnd(seed, k + 55); lump(b, [Math.cos(a) * 0.3, y, Math.sin(a) * 0.3], [0.085, 0.075, 0.085], C.biL, { seed: seed + 60 + k, rows: 3, cols: 6, amp: 0.15, hi: [0.8, 0.9, 0.35], tone: 1.05 }); }
 }
 
+export const TREE_VARIANTS = 3;
 /** A tree of the given kind at (x, z), scale s: round = oak, conifer = spruce, blossom = birch (the seed varies the lobes; the engine yaws and scales each instance). */
 export function tree(b: Builder, kind: TreeKind, x: number, z: number, s: number, lod: number, seed = 1): void {
-  placed(b, x, z, s, () => (kind === 'conifer' ? spruce(b, lod, seed) : kind === 'blossom' ? birch(b, lod, seed) : oak(b, lod, seed)));
+  const v = (seed - 1) % TREE_VARIANTS, lean = [0, 0.05, -0.045][v]!, wide = [1, 1.14, 0.86][v]!, tall = [1, 0.92, 1.08][v]!, tone = [1, 1.08, 0.9][v]!;
+  placed(b, x, z, s, () => {
+    const xf = b.xf, start = b.colr.length;
+    b.xf = (p) => { const up = clamp((p[1] - 0.3) / 0.5), w = 1 + (wide - 1) * up; return xf([p[0] * w + lean * p[1] * p[1], p[1] * tall, p[2] * w]); };
+    try { if (kind === 'conifer') spruce(b, lod, seed); else if (kind === 'blossom') birch(b, lod, seed); else oak(b, lod, seed); } finally { b.xf = xf; }
+    for (let i = start; i < b.colr.length; i += 3) { b.colr[i] = b.colr[i]! * (v === 1 ? 1.14 : tone); b.colr[i + 1] = b.colr[i + 1]! * tone; } // (tone: variant 1 warmer, variant 2 darker)
+  });
 }
 /** Fireflies drift round the crown (night glow shell). */
 export function treeGlow(b: Builder, kind: TreeKind, lod: number): boolean {

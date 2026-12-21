@@ -19,8 +19,8 @@ const targets = await page.evaluate(async () => {
 const D = { mid: 14, far: 55 }, only = process.env.ONLY?.split(',');
 for (const [k, c] of Object.entries(targets)) {
   if (only && !only.includes(k)) continue;
-  const d = D[k] ?? (k.startsWith('tree') ? 2.4 : k.startsWith('den') ? 1.8 : k === 'feed13' || k === 'feed15' ? 2.6 : 1.5), elev = D[k] ? (k === 'far' ? 0.8 : 0.6) : 0.38, yaw = +(process.env.YAW ?? 0.7);
-  await page.evaluate(([c, d, yaw, elev]) => { const { view } = window.porchlight; view.follow.on = true; view.follow.surface = () => c.z + 0.3; view.setHover(-1, 0); view.controls.minDistance = 0.2; view.controls.maxDistance = 1000; const r = Math.cos(elev) * d, ty = c.z + (d < 5 ? 0.25 : 0.1); view.camera.position.set(c.x + Math.sin(yaw) * r, ty + Math.sin(elev) * d, -c.y + Math.cos(yaw) * r); view.controls.target.set(c.x, ty, -c.y); view.controls.update(); }, [c, d, yaw, elev]);
+  const d = D[k] ?? (k === 'den4' ? 4.6 : k.startsWith('tree') ? 2.4 : k.startsWith('den') ? 1.8 : k === 'feed13' || k === 'feed15' ? 2.6 : 1.5), elev = D[k] ? (k === 'far' ? 0.8 : 0.6) : 0.38, yaw = +(process.env.YAW ?? 0.7);
+  await page.evaluate(([c, d, yaw, elev]) => { const { view } = window.porchlight; view.follow.on = true; view.follow.surface = () => c.z + 0.3; view.setHover(-1, 0); view.controls.minDistance = 0.2; view.controls.maxDistance = 1000; const r = Math.cos(elev) * d, ty = c.z + (d > 4 && d < 5 ? 0.9 : d < 5 ? 0.25 : 0.1); view.camera.position.set(c.x + Math.sin(yaw) * r, ty + Math.sin(elev) * d, -c.y + Math.cos(yaw) * r); view.controls.target.set(c.x, ty, -c.y); view.controls.update(); }, [c, d, yaw, elev]);
   await wait(1100); await page.screenshot({ path: `${OUT}${k}.png` }); console.log('shot', k, c.e.toFixed(1), JSON.stringify(await f.stats()));
 }
 await f.close(); process.exit(0);
