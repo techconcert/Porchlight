@@ -19,20 +19,31 @@ export interface RoofGeo { tris: [RV, RV, RV][] }
 
 const RM = rules.roofRise * FLOOR_HEIGHT;
 const GRID_N = [6, 4, 3]; // samples per quadrant side at tier 0, 1, 2
-const SLAB_DROP = 0.012, SOFFIT = 0.03;
+const SLAB_DROP = 0.012, SOFFIT = 0.05;
 const STYLE = [
-  { w: 0.14, tt: 0.02, gap: 0.08, tone: 0.95, tj: 0.16 }, // scallop
-  { w: 0.11, tt: 0.016, gap: 0.06, tone: 0.95, tj: 0.12 }, // square slate
-  { w: 0.19, tt: 0.022, gap: 0.08, tone: 0.8, tj: 0.2 }, // shake
+  { w: 0.15, tt: 0.03, gap: 0.09, tone: 0.95, tj: 0.22 }, // scallop
+  { w: 0.125, tt: 0.026, gap: 0.07, tone: 0.95, tj: 0.18 }, // square slate
+  { w: 0.2, tt: 0.036, gap: 0.09, tone: 0.8, tj: 0.26 }, // shake
 ] as const;
-const COURSE = 0.1; // metres along the slope
-const BEAD_R = 0.045, BEAD_LIFT = 0.025, CAP_R = 0.045;
+const COURSE = 0.115; // metres along the slope
+const CAP_R = 0.045;
+// Eave and verge: one rounded fascia section (outward a, up b from the surface edge) swept along every boundary loop. Radius 0.04 = the spec's small radius; it sticks 0.04 past the clip line, so with the 0.055 surface overhang the eave reaches about 0.095.
+const FA = [-0.04, 0.04], FB = [-0.065, 0.04], FR = 0.04;
 
 const hash2 = (a: number, b: number): number => { let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x7f4a7c15, 0xc2b2ae35); h ^= h >>> 13; h = Math.imul(h, 0x27d4eb2f); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
 const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const unit = (a: V3): V3 => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+
+/** Rounded-rectangle section of the fascia: points (a outward, b up) with their section normals, counter-clockwise when seen along the loop direction. */
+function fasciaProfile(seg: number): { a: number; b: number; na: number; nb: number }[] {
+  const out: { a: number; b: number; na: number; nb: number }[] = [];
+  // corners in order: outer-top, inner-top, inner-bottom, outer-bottom (a: out is +, b: up is +)
+  const C: [number, number, number, number][] = [[FA[1]! - FR, FB[1]! - FR, 0, 90], [FA[0]! + FR, FB[1]! - FR, 90, 180], [FA[0]! + FR, FB[0]! + FR, 180, 270], [FA[1]! - FR, FB[0]! + FR, 270, 360]];
+  for (const [ca, cb, d0, d1] of C) for (let k = 0; k <= seg; k++) { const t = ((d0 + ((d1 - d0) * k) / seg) * Math.PI) / 180; out.push({ a: ca + Math.cos(t) * FR, b: cb + Math.sin(t) * FR, na: Math.cos(t), nb: Math.sin(t) }); }
+  return out;
+}
 
 /** The welded surface of one building. */
 export interface Surf { pos: V3[]; hl: number[]; tris: [number, number, number][]; style: number[]; }
@@ -81,15 +92,20 @@ function cornerNormals(s: Surf): { fn: V3[]; cn: V3[][] } {
 /** Flat vertices of a clipped tile polygon: x y z u hl nx ny nz. */
 type TV = number[];
 const lerpV = (a: TV, b: TV, t: number): TV => a.map((x, i) => x + (b[i]! - x) * t);
-/** Keep the part of the convex polygon with field `f` >= val (ge) or <= val. Exact cut: the new vertices lie on the line. */
-function clip(poly: TV[], f: number, val: number, ge: boolean): TV[] {
-  const out: TV[] = [], inside = (v: TV) => (ge ? v[f]! >= val : v[f]! <= val);
-  for (let i = 0; i < poly.length; i++) {
-    const p = poly[i]!, q = poly[(i + 1) % poly.length]!, pi = inside(p), qi = inside(q);
-    if (pi && qi) out.push(q);
-    else if (pi !== qi) { const x = lerpV(p, q, (val - p[f]!) / (q[f]! - p[f]!)); x[f] = val; out.push(x); if (qi) out.push(q); }
+/** A convex tile polygon; `e[k]` flags the edge arriving at vertex k: 0 = mesh or hidden edge, 1 = tile edge (gets a step face). */
+interface Poly { v: TV[]; e: number[] }
+/** Keep the part of the convex polygon with field `f` >= val (ge) or <= val. Exact cut: the new vertices lie on the line; the cut edge carries `flag`. */
+function clip(P: Poly, f: number, val: number, ge: boolean, flag: number): Poly {
+  const v: TV[] = [], e: number[] = [], n = P.v.length, inside = (x: TV) => (ge ? x[f]! >= val : x[f]! <= val);
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n, p = P.v[i]!, q = P.v[j]!, pi = inside(p), qi = inside(q), fq = P.e[j]!;
+    if (pi && qi) { v.push(q); e.push(fq); }
+    else if (pi !== qi) {
+      const x = lerpV(p, q, (val - p[f]!) / (q[f]! - p[f]!)); x[f] = val;
+      if (qi) { v.push(x); e.push(flag); v.push(q); e.push(fq); } else { v.push(x); e.push(fq); }
+    }
   }
-  return out;
+  return { v, e };
 }
 
 /** Roof planes: triangles grouped by the direction of their contour lines (flood fill; a neighbour joins when its contour direction is within 10 degrees of the seed's). */
@@ -195,7 +211,7 @@ export function buildRoof(cells: readonly RoofCellInfo[], warps: readonly Warp[]
 
   // Slab: top a little under the tiles, soffit under the overhang, edge wall along every boundary loop (shared vertices: no seam).
   surf.tris.forEach((t, i) => {
-    push(...(t.map((v, k) => rv([surf.pos[v]![0], surf.pos[v]![1] - SLAB_DROP, surf.pos[v]![2]], cn[i]![k]!, 0.3 * zr(surf.hl[v]!))) as [RV, RV, RV]), [0, 1, 0]);
+    push(...(t.map((v, k) => rv([surf.pos[v]![0], surf.pos[v]![1] - SLAB_DROP, surf.pos[v]![2]], cn[i]![k]!, 0.3 * zr(surf.hl[v]!))) as [RV, RV, RV]), fn[i]!);
     push(...(t.map((v) => rv([surf.pos[v]![0], surf.pos[v]![1] - SOFFIT, surf.pos[v]![2]], [0, -1, 0], 0.5)) as [RV, RV, RV]), [0, -1, 0]);
   });
   const loops = boundaryLoops(surf);
@@ -205,58 +221,68 @@ export function buildRoof(cells: readonly RoofCellInfo[], warps: readonly Warp[]
     push(A, B, C, o); push(A, C, D, o);
   }
 
-  // Shingles: courses are bands of the height field, columns run along the contours of each roof plane; every triangle is clipped to its cell exactly.
+  // Shingles: courses are bands of the height field (straight, parallel to the eave on every face), columns run along the contours of each roof plane. Every triangle is clipped exactly; each tile is a polygon with a thickness step on its tile edges and chamfered (rounded) lower corners.
   const { reg, dir } = regions(surf), kV = Math.hypot(RM, QUAD * 0.5) / RM; // metres along the slope per metre of height, for the typical pitch
   const mid = tier === 1, mul = mid ? 2 : 1;
   const org = dir.map((d, r) => { let m = Infinity; surf.tris.forEach((t, i) => { if (reg[i] === r) for (const v of t) m = Math.min(m, surf.pos[v]![0] * d[0] + surf.pos[v]![2] * d[1]); }); return m; });
   surf.tris.forEach((t, i) => {
     const r = reg[i]!; if (r < 0) return;
-    const st = STYLE[surf.style[i]!]!, d = dir[r]!, dH = (COURSE * mul) / kV, w = st.w * mul;
-    const poly0: TV[] = t.map((v, k) => [surf.pos[v]![0], surf.pos[v]![1], surf.pos[v]![2], surf.pos[v]![0] * d[0] + surf.pos[v]![2] * d[1] - org[r]!, surf.hl[v]!, ...cn[i]![k]!]);
-    const hs = poly0.map((p) => p[4]!), c0 = Math.floor(Math.min(...hs) / dH), c1 = Math.floor(Math.max(...hs) / dH);
+    const st = STYLE[surf.style[i]!]!, d = dir[r]!, dH = (COURSE * mul) / kV, w = st.w * mul, gh = fn[i]!;
+    const poly0: Poly = { v: t.map((v, k) => [surf.pos[v]![0], surf.pos[v]![1], surf.pos[v]![2], surf.pos[v]![0] * d[0] + surf.pos[v]![2] * d[1] - org[r]!, surf.hl[v]!, ...cn[i]![k]!, 0, 0]), e: [0, 0, 0] };
+    const hs = poly0.v.map((p) => p[4]!), c0 = Math.floor(Math.min(...hs) / dH), c1 = Math.floor(Math.max(...hs) / dH);
     for (let c = c0; c <= c1; c++) {
-      let band = clip(clip(poly0, 4, c * dH, true), 4, (c + 1) * dH, false);
-      if (band.length < 3) continue;
-      const off = (((c % 2) + 2) % 2) * 0.5 * w, us = band.map((p) => p[3]!), j0 = Math.floor((Math.min(...us) - off) / w), j1 = Math.floor((Math.max(...us) - off) / w);
+      const band = clip(clip(poly0, 4, c * dH, true, 1), 4, (c + 1) * dH, false, 0);
+      if (band.v.length < 3) continue;
+      const off = (((c % 2) + 2) % 2) * 0.5 * w, us = band.v.map((p) => p[3]!), j0 = Math.floor((Math.min(...us) - off) / w), j1 = Math.floor((Math.max(...us) - off) / w);
       for (let j = j0; j <= j1; j++) {
-        const u0 = j * w + off, g = st.gap * w * 0.5;
-        const frag = clip(clip(band, 3, u0 + g, true), 3, u0 + w - g, false);
-        if (frag.length < 3) continue;
-        const hr = hash2(r * 977 + c * 31 + seed, j + 4001), tone = st.tone * (1 + (hr - 0.5) * st.tj), lift = st.tt * (0.8 + 0.4 * hash2(c + seed, j * 7 + r));
-        const top = (c + 1) * dH, vs = frag.map((p) => { const f = Math.min(1, Math.max(0, (top - p[4]!) / dH)), L = 0.003 + (lift - 0.003) * Math.pow(f, 1.3), n = unit([p[5]!, p[6]!, p[7]!]);
-          return { f, v: rv([p[0]! + n[0] * L, p[1]! + n[1] * L, p[2]! + n[2] * L], n, tone * (0.58 + 0.5 * f * f) * zr(p[4]!)), p, n };
+        const u0 = j * w + off, g = st.gap * w * 0.5, uL = u0 + g, uR = u0 + w - g;
+        let frag = clip(clip(band, 3, uL, true, 1), 3, uR, false, 1);
+        if (frag.v.length < 3) continue;
+        if (!mid) { // rounded lower corners: two chamfer cuts, linear in (u, v) so they are exact on the triangle
+          const ch = Math.min(0.045, 0.3 * (uR - uL)), vB = c * COURSE;
+          for (const p of frag.v) { const vv = p[4]! * kV - vB; p[8] = p[3]! - uL + vv; p[9] = uR - p[3]! + vv; }
+          frag = clip(clip(frag, 8, ch, true, 1), 9, ch, true, 1);
+          if (frag.v.length < 3) continue;
+        }
+        const hr = hash2(r * 977 + c * 31 + seed, j + 4001), hq = hash2(c * 131 + seed, j * 17 + r), tone = st.tone * (1 + (hr - 0.5) * st.tj), lift = st.tt * (0.75 + 0.5 * hq), tilt = (hash2(j * 53 + seed, c + r * 7) - 0.5) * 0.016;
+        const top = (c + 1) * dH, vs = frag.v.map((p) => {
+          const f = Math.min(1, Math.max(0, (top - p[4]!) / dH)), uu = Math.min(1, Math.max(0, (p[3]! - uL) / (uR - uL))), L = Math.max(0.003, 0.003 + (lift - 0.003) * Math.pow(f, 1.3) + tilt * (uu - 0.5) * f), n = unit([p[5]!, p[6]!, p[7]!]), ramp = Math.min(1, f / 0.45);
+          return { L, v: rv([p[0]! + n[0] * L, p[1]! + n[1] * L, p[2]! + n[2] * L], n, tone * (0.42 + 0.72 * ramp * (2 - ramp)) * zr(p[4]!)), p, n };
         });
-        for (let k = 1; k + 1 < vs.length; k++) push(vs[0]!.v, vs[k]!.v, vs[k + 1]!.v, [0, 1, 0]);
+        for (let k = 1; k + 1 < vs.length; k++) push(vs[0]!.v, vs[k]!.v, vs[k + 1]!.v, gh);
         if (mid) continue;
-        // front edge: the polygon edges that lie on the course's lower line step down to the course below
+        // step faces: every tile edge drops from the tile top to the level of the course below
         for (let k = 0; k < vs.length; k++) {
-          const a = vs[k]!, b = vs[(k + 1) % vs.length]!;
-          if (a.p[4]! > c * dH + 1e-7 || b.p[4]! > c * dH + 1e-7) continue;
-          const dn = unit([-d[1], 0, d[0]]), down: V3 = dn[1] === 0 && (dn[0] * 0) === 0 ? dn : dn; // placeholder, replaced below
-          const o = unit(cross(sub(b.v.p, a.v.p), a.n)), nrm: V3 = o; void down;
-          const lo = (q: typeof a): RV => rv([q.p[0]! + q.n[0] * 0.003, q.p[1]! + q.n[1] * 0.003, q.p[2]! + q.n[2] * 0.003], q.n, tone * 0.8);
-          const hint: V3 = unit([-fn[i]![0], 0, -fn[i]![2]]);
-          push(a.v, b.v, lo(b), hint); push(a.v, lo(b), lo(a), hint); void nrm;
+          if (frag.e[(k + 1) % vs.length] !== 1) continue;
+          const a = vs[k]!, b = vs[(k + 1) % vs.length]!, o = unit(cross(sub(b.v.p, a.v.p), gh));
+          const lo = (q: typeof a): RV => rv([q.p[0]! + q.n[0] * 0.003, q.p[1]! + q.n[1] * 0.003, q.p[2]! + q.n[2] * 0.003], o, tone * 0.4);
+          const ta = rv(a.v.p, o, tone * 0.55), tb = rv(b.v.p, o, tone * 0.55);
+          push(ta, tb, lo(b), o); push(ta, lo(b), lo(a), o);
         }
       }
     }
   });
 
-  // Rim bead: one swept tube along every boundary loop, centred on the clip line.
-  const sides = mid ? 5 : 8;
+  // Eave and verge: one fascia swept along every boundary loop (the rake of a gable is the same loop as the eave, so the bargeboard is continuous with the eave rim).
+  const prof = fasciaProfile(mid ? 1 : 3), fTone = 0.88;
   for (const L of loops) {
-    const path = L.map((v) => [surf.pos[v]![0], surf.pos[v]![1] + BEAD_LIFT, surf.pos[v]![2]] as V3);
-    const m = tubeSweep(path, BEAD_R, sides, true), nv = meshVerts(m);
-    for (let i = 0; i < m.idx.length; i += 3) { const [a, b, c] = [m.idx[i]!, m.idx[i + 1]!, m.idx[i + 2]!].map((j) => rv([m.pos[j * 3]!, m.pos[j * 3 + 1]!, m.pos[j * 3 + 2]!], nv[j]!, 0.88 * (0.9 + 0.2 * Math.max(0, nv[j]![1])))) as [RV, RV, RV]; tris.push([a, b, c]); }
+    const n = L.length, P = L.map((v) => surf.pos[v]!), on: V3[] = P.map((a, i) => { const b = P[(i + 1) % n]!, e = sub(b, a), l = Math.hypot(e[0], e[2]) || 1; return [-e[2] / l, 0, e[0] / l]; });
+    const ring = P.map((p, i) => {
+      const n1 = on[(i + n - 1) % n]!, n2 = on[i]!, k = 1 + n1[0] * n2[0] + n1[2] * n2[2], mx = (n1[0] + n2[0]) / Math.max(0.4, k), mz = (n1[2] + n2[2]) / Math.max(0.4, k), ml = Math.hypot(mx, mz) || 1, cl = Math.min(1, 2.2 / ml), mu: V3 = [mx / ml, 0, mz / ml];
+      return prof.map((q) => rv([p[0] + mx * cl * q.a, p[1] + q.b, p[2] + mz * cl * q.a], unit([mu[0] * q.na, q.nb, mu[2] * q.na]), fTone * (0.72 + 0.4 * (q.nb * 0.5 + 0.5))));
+    });
+    for (let i = 0; i < n; i++) for (let j = 0; j < prof.length; j++) {
+      const i2 = (i + 1) % n, j2 = (j + 1) % prof.length, a = ring[i]![j]!, b = ring[i2]![j]!, c = ring[i2]![j2]!, d = ring[i]![j2]!, h: V3 = [a.n[0] + c.n[0], a.n[1] + c.n[1], a.n[2] + c.n[2]];
+      push(a, b, c, h); push(a, c, d, h);
+    }
   }
 
   // Ridge and hip caps along the crease chains, a hub where three or more meet.
   const { chains, hubs } = creaseChains(surf, fn);
-  const capMesh = (m: Mesh, tone: number) => { const nv = meshVerts(m); for (let i = 0; i < m.idx.length; i += 3) { const [a, b, c] = [m.idx[i]!, m.idx[i + 1]!, m.idx[i + 2]!].map((j) => rv([m.pos[j * 3]!, m.pos[j * 3 + 1]!, m.pos[j * 3 + 2]!], nv[j]!, tone * (0.86 + 0.3 * Math.max(0, nv[j]![1])))) as [RV, RV, RV]; tris.push([a, b, c]); } };
+  const capMesh = (m: Mesh, tone: number) => { const nv = meshVerts(m); for (let i = 0; i < m.idx.length; i += 3) { const [a, b, c] = [m.idx[i]!, m.idx[i + 1]!, m.idx[i + 2]!].map((j) => rv([m.pos[j * 3]!, m.pos[j * 3 + 1]!, m.pos[j * 3 + 2]!], nv[j]!, tone * (0.86 + 0.3 * Math.max(0, nv[j]![1])))) as [RV, RV, RV]; push(a, b, c, [a.n[0] + b.n[0] + c.n[0], a.n[1] + b.n[1] + c.n[1], a.n[2] + b.n[2] + c.n[2]]); } };
   for (const ch of chains) if (ch.length >= 2) capMesh(tubeSweep(ch.map((v) => [surf.pos[v]![0], surf.pos[v]![1] + 0.012, surf.pos[v]![2]] as V3), CAP_R, mid ? 5 : 8, false), 0.95);
   for (const v of hubs) { // a small ball hides the flat ends of the three tubes
-    const p = surf.pos[v]!, ring: V3[] = [];
-    for (let k = 0; k < 12; k++) ring.push([p[0], p[1] + 0.012 + Math.sin(k * 0.2) * 0, p[2]]);
+    const p = surf.pos[v]!;
     capMesh(tubeSweep([[p[0], p[1] + 0.004, p[2]], [p[0], p[1] + 0.03, p[2]]], CAP_R * 1.35, mid ? 5 : 8, false), 0.95);
   }
   return { tris };

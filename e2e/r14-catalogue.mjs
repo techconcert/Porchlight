@@ -329,6 +329,7 @@ for (const [id, group, , wantNight, body] of list) {
     await page.evaluate(({ sc, kind, az }) => window.__cat.cam(sc, kind, az), { sc, kind, az });
     await settle();
     await page.screenshot({ path: `${OUT}${id}-${tag}${kind === 'plan' ? '' : '-a' + az}.png` });
+    if (has('stats')) console.log(`  ${id} ${tag} a${az} tris ${(await page.evaluate(() => window.__cat.sceneStats())).tris}`);
     shots++;
   };
   for (const [kind, az] of views) await shoot(kind, az, kind);
