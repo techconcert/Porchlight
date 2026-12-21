@@ -54,6 +54,10 @@ export function pierLayer(T: Tris, s: States, o: PierOpts): { x: number; y: numb
       const q = (t0: number, t1: number, z: number, sh: number, sl: number, f = from, e = to) => alongU ? T.face([pt(f, t0, z), pt(e, t0, z), pt(e, t1, z), pt(f, t1, z)], sl, UP, topShade(sh)) : T.face([pt(t0, f, z), pt(t1, f, z), pt(t1, e, z), pt(t0, e, z)], sl, UP, topShade(sh));
       if (PAD) { q(0, h, DECK_Z, 1, TOP); return; }
       q(0, h, DECK_Z - 0.004, 0.45, SLOT.DARK);
+      // The underlay's rim edge sits 4 mm below the bevel or fan that continues the deck there: close the step with a thin wall so no sea shows through the slit.
+      const lo = alongU && b ? h : 0;
+      if (alongU) { if (lo < 1) T.face([pt(lo, h, DECK_Z - 0.004), pt(to, h, DECK_Z - 0.004), pt(to, h, DECK_Z), pt(lo, h, DECK_Z)], SLOT.DARK, dir(0, 1), [0.45, 0.45, 0.45, 0.45]); }
+      else T.face([pt(h, from, DECK_Z - 0.004), pt(h, to, DECK_Z - 0.004), pt(h, to, DECK_Z), pt(h, from, DECK_Z)], SLOT.DARK, dir(1, 0), [0.45, 0.45, 0.45, 0.45]);
       for (let j = 0; j < NB; j++) {
         const t0 = (j * h) / NB + GAP_U / 2, t1 = ((j + 1) * h) / NB - GAP_U / 2;
         if (!look?.plain) { q(t0, t1, DECK_Z, tone(j), SLOT.PLANK); continue; }
