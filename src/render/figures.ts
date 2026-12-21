@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { MAX_CARS, MAX_VISIBLE_WALKERS, PROP_RINGS } from '../config';
 import { beam, blob, Builder, col } from '../theme/geo';
 import { theme } from '../theme';
+import { HAIRS } from '../theme/people';
 import { withPools } from './pools';
 import type { PersonKind } from '../theme/types';
 import type { VehicleKind } from '../theme/kits';
@@ -25,26 +26,40 @@ type Figure = Pick<Walker, 'state' | 'look' | 'x' | 'y' | 'z' | 'dx' | 'dy' | 's
  */
 const MARK = col(0xff00ff);
 const SWAP = `{ float k = vColor.r; if (vColor.g < 0.01 && abs(vColor.r - vColor.b) < 0.01 && k > 0.15) vColor.rgb = aTint * k; }`;
+const SWAP_P = `{ float k = vColor.r; if (vColor.g < 0.01 && abs(vColor.r - vColor.b) < 0.01 && k > 0.15) vColor.rgb = aTint * k;
+  else if (vColor.r < 0.01 && abs(vColor.g - vColor.b) < 0.01 && vColor.g > 0.15) vColor.rgb = aSkin * vColor.g;
+  else if (vColor.b < 0.01 && abs(vColor.r - vColor.g) < 0.01 && vColor.r > 0.15) vColor.rgb = aHair * vColor.r; }`;
 const RINGS_P = PROP_RINGS.person, RINGS_C = PROP_RINGS.car;
 const lodOf = (d: number, rings: readonly number[]) => (d < rings[0]! ? 0 : d < rings[1]! ? 1 : 2);
 
 const attr = (n: number, size: number) => { const a = new InstancedBufferAttribute(new Float32Array(n * size), size); a.setUsage(35048); return a; };
 
 export function createPeds(scene: Scene, camera: PerspectiveCamera) {
-  const N = MAX_VISIBLE_WALKERS, species = theme().residents.species, nv = species?.count ?? 3, kinds: PersonKind[] = Array.from({ length: nv }, (_, i) => (['adult', 'kid', 'dress'] as const)[i % 3]!), o = new Object3D(), everyday = theme().props.coats.map((c) => new Color().setRGB(c[0], c[1], c[2]));
+  const N = MAX_VISIBLE_WALKERS, species = theme().residents.species, nv = species?.count ?? 6, kinds: PersonKind[] = Array.from({ length: nv }, (_, i) => (['adult', 'kid', 'dress', 'adult', 'dress', 'adult'] as const)[i % 6]!), o = new Object3D(), everyday = theme().props.coats.map((c) => new Color().setRGB(c[0], c[1], c[2]));
   let coats = everyday;
-  const soft = !!theme().residents.softSwing; // (a skirt or tunic hem that crosses the middle shears smoothly instead of tearing: the Bay keeps its legs-only swing exactly)
-  // One material per species when the theme has animals (each swings its legs from its own hip height, diagonal pairs together: a trot); people share one.
+  const skins = theme().palette.skin.map((c) => new Color(c)), hairs = (theme().residents.hairs ?? HAIRS).map((c) => new Color(c));
+    // One material per species when the theme has animals (each swings its legs from its own hip height, diagonal pairs together: a trot); people share one.
   const pedMat = (hip: number | null) => {
     const m = new MeshLambertMaterial({ vertexColors: true }), H = hip === null ? '0.13' : hip.toFixed(4);
     m.onBeforeCompile = (sh) => {
+      if (hip === null) { // people: rigged parts (legs swing from the hip, arms against them, the right arm lifts to hold a prop); the body dips as the legs spread so the feet stay planted
+        sh.vertexShader = sh.vertexShader
+          .replace('#include <common>', '#include <common>\nattribute vec3 aTint;\nattribute vec3 aSkin;\nattribute vec3 aHair;\nattribute float aPhase;\nattribute float aHold;\nattribute vec4 aRig;')
+          .replace('#include <color_vertex>', `#include <color_vertex>\n${SWAP_P}`)
+          .replace('#include <begin_vertex>', `#include <begin_vertex>
+float sw = sin(aPhase), amax = asin(min(0.9, 1.0 / (14.0 * max(aRig.w, 0.05))));
+float ang = aRig.x * amax * sw * (1.0 - aHold * aRig.z) - 0.75 * aHold * aRig.z;
+if (aRig.x != 0.0 || aRig.z != 0.0) { float yy = transformed.y - aRig.y; transformed.y = aRig.y + yy * cos(ang); transformed.z += yy * sin(ang); }
+transformed.y -= aRig.w * (1.0 - cos(amax * sw));`);
+        return;
+      }
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', '#include <common>\nattribute vec3 aTint;\nattribute float aPhase;')
         .replace('#include <color_vertex>', `#include <color_vertex>\n${SWAP}`)
         .replace('#include <begin_vertex>', `#include <begin_vertex>
 float sw = sin(aPhase);
-if (transformed.y < ${H}) { float a = sw * 0.55 * ${hip !== null ? 'sign(transformed.x * transformed.z)' : soft ? 'clamp(transformed.x / 0.014, -1.0, 1.0)' : 'sign(transformed.x)'}; float yy = transformed.y - ${H}; transformed.y = ${H} + yy * cos(a); transformed.z += yy * sin(a); }
-transformed.y += abs(sw) * ${hip !== null ? '0.006' : '0.012'};`);
+if (transformed.y < ${H}) { float a = sw * 0.55 * sign(transformed.x * transformed.z); float yy = transformed.y - ${H}; transformed.y = ${H} + yy * cos(a); transformed.z += yy * sin(a); }
+transformed.y += abs(sw) * 0.006;`);
     };
     withPools(m);
     if (hip !== null) { const key = m.customProgramCacheKey.bind(m); m.customProgramCacheKey = () => key() + 'hip' + H; }
@@ -54,7 +69,7 @@ transformed.y += abs(sw) * ${hip !== null ? '0.006' : '0.012'};`);
   // meshes[variant][lod]; each has its own tint and phase attributes
   const meshes = kinds.map((k, v) => [0, 1, 2].map((lod) => {
     const b = new Builder(); theme().residents.figure(b, k, 0, 0, 0, lod, v + 1, MARK);
-    const g = b.geometry(); g.setAttribute('aTint', attr(N, 3)); g.setAttribute('aPhase', attr(N, 1));
+    const g = b.geometry(); g.setAttribute('aTint', attr(N, 3)); g.setAttribute('aPhase', attr(N, 1)); if (!species) { g.setAttribute('aSkin', attr(N, 3)); g.setAttribute('aHair', attr(N, 3)); g.setAttribute('aHold', attr(N, 1)); if (!g.getAttribute('aRig')) g.setAttribute('aRig', new Float32BufferAttribute(new Float32Array(g.getAttribute('position')!.count * 4).fill(0), 4)); }
     const m = new InstancedMesh(g, mats[species ? v : 0]!, N);
     m.castShadow = lod < 2; m.frustumCulled = false; m.count = 0; scene.add(m);
     return m;
@@ -117,8 +132,9 @@ transformed.y += abs(sw) * ${hip !== null ? '0.006' : '0.012'};`);
     for (const list of [guests, walkers, outdoors, crew, strolls] as Iterable<Figure>[]) for (const w of list) { // (read in place: no copy of the crowd each frame)
       if (w.state === 'rest' || w.state === 'drive') continue;
       if (total === N) break; // (full: the later lists stop at their first figure too)
-      const v = species ? w.look[1] % nv : (w.look[1] + w.look[2]) % 3, lod = lodOf(Math.hypot(cp.x - w.x, cp.y - 0.15, cp.z + w.y), RINGS_P), m = meshes[v]![lod]!, i = n[v]![lod]!++;
-      o.position.set(w.x, 0.07 + w.z, -w.y); o.rotation.set(0, Math.atan2(w.dx, -w.dy), 0); const sc = Math.max(0.001, w.sc); o.scale.set(sc, sc * (w.squash ?? 1), sc); o.updateMatrix();
+      const v = species ? w.look[1] % nv : (w.look[1] + w.look[2]) % nv, lod = lodOf(Math.hypot(cp.x - w.x, cp.y - 0.15, cp.z + w.y), RINGS_P), m = meshes[v]![lod]!, i = n[v]![lod]!++;
+      o.position.set(w.x, 0.07 + w.z, -w.y); o.rotation.set(0, Math.atan2(w.dx, -w.dy), 0); const sc = Math.max(0.001, w.sc), tall = species ? 1 : 0.95 + 0.1 * (((w.look[0] * 7 + w.look[2] * 3) % 11) / 10), wide = species ? 1 : 0.93 + 0.14 * (((w.look[1] * 5 + w.look[0]) % 7) / 6); // (each resident a little taller or broader)
+      o.scale.set(sc * wide, sc * tall * (w.squash ?? 1), sc * wide); o.updateMatrix();
       m.setMatrixAt(i, o.matrix);
       const kind = (w as Outing).kind;
       const held = kind === undefined ? undefined : propOf.get(kind);
@@ -127,9 +143,9 @@ transformed.y += abs(sw) * ${hip !== null ? '0.006' : '0.012'};`);
       if (mate === 'dog') put(dog, nDog++);
       else if (mate === 'lantern') { lamp.setMatrixAt(nLamp++, o.matrix); const p = at.copy(hand).applyMatrix4(o.matrix); handle.lanterns.push(p.x, p.y, p.z); }
       if (wear && lod < 2 && !(wear === 'sunhat' && w.look[2] % 2)) { // (half of them in summer; the child's head sits lower)
-        const m2 = worn[wear]; keep.copy(o.scale); if (v === 1) o.scale.multiplyScalar(0.77); o.updateMatrix();
+        const m2 = worn[wear], y0 = o.position.y; keep.copy(o.scale); if (v === 1) o.scale.multiplyScalar(0.77); o.position.y += 0.02 * o.scale.y; o.updateMatrix();
         m2.setColorAt(nWorn, wearShade[(w.look[1] + w.look[0] * 3) % wearShade.length]!); m2.setMatrixAt(nWorn++, o.matrix);
-        o.scale.copy(keep); o.updateMatrix();
+        o.scale.copy(keep); o.position.y = y0; o.updateMatrix();
       }
       if (open > 0.05) {
         keep.copy(o.scale); o.scale.set(sc * open, sc, sc * open); if (v === 1) o.scale.multiplyScalar(0.8); o.updateMatrix();
@@ -137,12 +153,18 @@ transformed.y += abs(sw) * ${hip !== null ? '0.006' : '0.012'};`);
         o.scale.copy(keep); o.updateMatrix();
       }
       const g = m.geometry; coats[w.look[0] % coats.length]!.toArray((g.getAttribute('aTint') as InstancedBufferAttribute).array, i * 3);
+      if (!species) {
+        skins[w.look[2] % skins.length]!.toArray((g.getAttribute('aSkin') as InstancedBufferAttribute).array, i * 3);
+        hairs[(w.look[0] * 5 + w.look[1] * 3 + w.look[2]) % hairs.length]!.toArray((g.getAttribute('aHair') as InstancedBufferAttribute).array, i * 3);
+        (g.getAttribute('aHold') as InstancedBufferAttribute).array[i] = held ? 1 : mate === 'lantern' ? 0.7 : 0;
+      }
       g.getAttribute('aPhase').setX(i, w.state === 'fade' ? 0 : w.phase);
       total++;
     }
     for (let v = 0; v < nv; v++) for (let l = 0; l < 3; l++) {
       const m = meshes[v]![l]!, g = m.geometry;
-      m.count = n[v]![l]!; m.instanceMatrix.needsUpdate = true; (g.getAttribute('aTint') as InstancedBufferAttribute).needsUpdate = true; g.getAttribute('aPhase').needsUpdate = true;
+      m.count = n[v]![l]!; m.instanceMatrix.needsUpdate = true; (g.getAttribute('aTint') as InstancedBufferAttribute).needsUpdate = true;
+      if (!species) for (const a of ['aSkin', 'aHair', 'aHold']) (g.getAttribute(a) as InstancedBufferAttribute).needsUpdate = true; g.getAttribute('aPhase').needsUpdate = true;
     }
     for (let k = 0; k < actProps.length; k++) { const p = actProps[k]!; p.mesh.count = p.n; p.mesh.instanceMatrix.needsUpdate = true; }
     dog.count = nDog; dog.instanceMatrix.needsUpdate = true; lamp.count = nLamp; lamp.instanceMatrix.needsUpdate = true;

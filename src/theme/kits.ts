@@ -146,6 +146,8 @@ export interface ResidentsKit {
   day: DayShape;
   /** Walking sway of the lower body shears smoothly across the middle (long tunics and skirts) instead of splitting at x = 0 (default false: the Bay's legs). */
   softSwing?: boolean;
+  /** Hair colours (hex) of the residents; default: black to blond and grey (src/theme/people.ts). */
+  hairs?: readonly number[];
   /** Animals (Wildwood, R13): residents are creatures, one species per household. Absent: people (the Bay). */
   species?: SpeciesKit;
 }

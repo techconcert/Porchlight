@@ -45,6 +45,9 @@ export class Builder {
   idx: number[] = [];
   /** Local-to-world map (warp, rotation, offset), applied to positions before normals are computed. */
   xf: (p: V) => V = (p) => p;
+  /** Rig weights of the vertices added next: (swing amplitude in walk-angle units, pivot height, hold weight, hip height). Set by the people builder; the figure shader reads it as `aRig`. */
+  rig: [number, number, number, number] | null = null;
+  private rigOf: number[] = [];
   private groupOf: number[] = [];
   private groups = new Map<string, number>();
 
@@ -88,6 +91,7 @@ export class Builder {
       const c = colorAt(Math.floor(k / C), k % C, P[Math.floor(k / C)]![k % C]!);
       this.colr.push(c[0], c[1], c[2]);
       this.groupOf.push(gid);
+      if (this.rig) this.rigOf.push(this.rig[0], this.rig[1], this.rig[2], this.rig[3]);
     }
     for (let t = 0; t < tris.length; t += 3) {
       if (flip) this.idx.push(base + tris[t]!, base + tris[t + 2]!, base + tris[t + 1]!);
@@ -118,6 +122,7 @@ export class Builder {
     g.setAttribute('normal', new Float32BufferAttribute(out, 3));
     g.setAttribute('color', new Float32BufferAttribute(this.colr, 3));
     g.setIndex(this.idx);
+    if (this.rigOf.length && this.rigOf.length === n * 4) g.setAttribute('aRig', new Float32BufferAttribute(this.rigOf, 4));
     return g;
   }
 }

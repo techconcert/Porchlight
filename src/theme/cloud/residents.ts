@@ -1,7 +1,8 @@
 // Cloudrest residents (#167 first pass): the Bay's figure in Edwardian working clothes (the palette's tweed, canvas, flight-jacket and scarf coats) and six acts: empty a fog-net trough (a bucket), haul a mooring line,
 // read the wind (a notebook), tend bees (a smoker), sew canvas, carry a rope coil. Stroll and chat stay from the Bay.
 import { Builder, col, beam, blob, mulc } from '../geo';
-import type { ActDef, ResidentsKit } from '../kits';
+import type { ActDef, FigureBuilder, ResidentsKit } from '../kits';
+import { buildPerson, type Outfit } from '../people';
 import { bayTheme } from '../bay';
 
 const bay = bayTheme.residents;
@@ -24,4 +25,23 @@ const acts: ActDef[] = [
   act('coil', 'Carrying a rope coil', [[8, 12]], { garden: (r) => r % 3 === 2 }, 1, coil, () => 'heart'),
   ...bay.acts.filter((a) => a.id === 'stroll' || a.id === 'chat'),
 ];
-export const residents: ResidentsKit = { ...bay, acts, words: { home: 'chalet', work: 'workshop' }, day: { leaveHome: [6.5, 8.5], leaveWork: [16, 18] } };
+const LEATHER = col(0x5a3e2b), GOGGLE = col(0x9fc8d8), TWEED = [col(0x7a6a52), col(0x4e5a63), col(0x8a4a3c)];
+/** A sky-town worker in Edwardian flying kit: a jacket with a fleece collar, a scarf with a tail, a flat tweed cap or a leather flying cap with goggles pushed up; women in long skirts. */
+const sky: Outfit = {
+  pants: (s) => TWEED[s % TWEED.length]!, shoes: () => LEATHER,
+  hairMode: (c) => (c.woman ? 'show' : 'cap'),
+  dress: (c) => {
+    const hr = c.hr, hy = c.headY, scarf = col(0xc9a66b);
+    if (!c.woman) {
+      const cap = c.seed % 2 === 0 ? TWEED[c.seed % 3]! : LEATHER;
+      c.ell([0, hy + hr * 0.6, -0.004], [hr * 1.1, hr * 0.5, hr * 1.1], () => cap, 0.9);
+      if (c.seed % 2 === 0) c.ell([0, hy + hr * 0.5, hr * 0.85], [hr * 0.7, hr * 0.1, hr * 0.5], () => mulc(cap, 0.85), 0.6); // the peak
+      else if (c.lod === 0) for (const sg of [-1, 1]) c.ell([sg * hr * 0.4, hy + hr * 0.62, hr * 0.8], [hr * 0.3, hr * 0.28, hr * 0.2], () => GOGGLE, 0.6); // goggles on the cap
+    }
+    if (c.lod === 2) return;
+    c.ell([0, 0.158, 0.006], [0.042, 0.016, 0.04], () => scarf, 0.9); // a scarf
+    if (c.lod === 0) { c.ell([0.016, 0.13, 0.04], [0.012, 0.03, 0.006], () => mulc(scarf, 0.9), 0.5); c.ell([0, 0.088, 0], [0.052, 0.009, 0.043], () => LEATHER, 0.7); }
+  },
+};
+const figure: FigureBuilder = (b, kind, x, z, yaw, lod, seed = 1, coatCol) => buildPerson(b, kind, x, z, yaw, lod, seed, coatCol ?? col(0x7a6a52), { ...sky, lower: kind === 'dress' ? 'skirt' : 'trousers' });
+export const residents: ResidentsKit = { ...bay, figure, acts, words: { home: 'chalet', work: 'workshop' }, day: { leaveHome: [6.5, 8.5], leaveWork: [16, 18] } };

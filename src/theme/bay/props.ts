@@ -2,6 +2,7 @@
 // Every builder takes a level of detail (0 detail, 1 mid, 2 far) so the instancing plan in docs/specs/art-direction.md has per-type counts.
 import { Builder, V, RGB, col, mulc, mixc, rnd, roundRect, circleSec, sweep, blob, dome } from '../geo';
 import type { PersonKind, TreeKind } from '../types';
+import { buildPerson, type Outfit } from '../people';
 
 type CarKind = 'hatch' | 'van';
 
@@ -45,42 +46,22 @@ export function tree(b: Builder, kind: TreeKind, x: number, z: number, s: number
 
 // ---------------------------------------------------------------------------------------------- people (about 0.26 tall, 1 P)
 
-const SKIN = [col(0xf3c6a0), col(0xd9a073), col(0x9a6a46)];
 export const COATS = [col(0xd9694f), col(0x5b83c7), col(0xf0c24a), col(0x7fb86a), col(0x9a6bc0), col(0xf08aa8)];
 
-/** A person standing at (x, z) facing +z (rotated by yaw), level of detail lod. Feet at y = 0. */
+/** The Bay's outfit: a cosy jacket with a soft collar and hem band, trousers, a skirt for the dress kind, a small rucksack on some. */
+export const bayOutfit: Outfit = {
+  lower: undefined,
+  dress: (c) => {
+    if (c.lod === 2) return;
+    c.ell([0, 0.158, 0.004], [0.036, 0.013, 0.034], () => c.coat(0.7), 0.8); // collar
+    if (c.lod === 0) {
+      c.ell([0, 0.098, 0.036], [0.012, 0.045, 0.012], () => c.coat(0.72), 0.5); // the placket
+      if (c.seed % 3 === 0 && !c.woman) c.ell([0, 0.1, -0.052], [0.04, 0.05, 0.022], () => c.coat(0.65), 0.8); // a rucksack
+    }
+  },
+};
 export function person(b: Builder, kind: PersonKind, x: number, z: number, yaw: number, lod: number, seed = 1, coatCol?: RGB): void {
-  const xf = b.xf, cs = Math.cos(yaw), sn = Math.sin(yaw), k = (kind === 'kid' ? 0.74 : 1) * 1.3;
-  b.xf = (p) => xf([(p[0] * cs + p[2] * sn) * k + x, p[1] * k, (-p[0] * sn + p[2] * cs) * k + z]);
-  const coat = coatCol ?? COATS[seed % COATS.length]!, skin = SKIN[seed % SKIN.length]!, pants = [col(0x3f4a6b), col(0x5a4a3e), col(0x4b5d4a)][seed % 3]!, hair = [col(0x4a3426), col(0xd9a441), col(0x2b2b33), col(0xb8532e)][seed % 4]!;
-  try {
-    const headY = kind === 'kid' ? 0.215 : 0.205, hr = kind === 'kid' ? 0.05 : 0.044;
-    if (lod === 2) {
-      blob(b, [0, 0.09, 0], [0.05, 0.1, 0.04], () => coat, { rows: 2, cols: 5 });
-      blob(b, [0, headY, 0], [hr, hr, hr], () => skin, { rows: 2, cols: 5 });
-      return;
-    }
-    if (lod === 1) {
-      blob(b, [0, 0.1, 0], [0.052, 0.085, 0.042], (i) => mulc(coat, 0.85 + 0.15 * (1 - i / 3)), { rows: 3, cols: 6 });
-      for (const sg of [-1, 1]) blob(b, [sg * 0.02, 0.025, 0], [0.018, 0.03, 0.02], () => pants, { rows: 2, cols: 5 });
-      blob(b, [0, headY, 0], [hr, hr, hr], (i) => (i < 2 ? hair : skin), { rows: 4, cols: 7 });
-      return;
-    }
-    if (kind === 'dress') sweep(b, [[0, 0.03, 0], [0, 0.14, 0]], circleSec(0.06, 9), (t) => mulc(coat, 0.8 + 0.25 * t), { up: [1, 0, 0], round: 0.3, full: true, scale: (t) => 1 - 0.55 * t });
-    else for (const sg of [-1, 1]) sweep(b, [[sg * 0.021, 0.014, 0], [sg * 0.021, 0.08, 0]], circleSec(0.017, 6), () => pants, { up: [1, 0, 0], round: 0.3 });
-    for (const sg of [-1, 1]) blob(b, [sg * 0.021, 0.012, 0.008], [0.02, 0.014, 0.03], () => col(0x3a2e2a), { rows: 2, cols: 6 });
-    blob(b, [0, 0.115, 0], [0.05, 0.062, 0.041], (i) => mulc(coat, 0.8 + 0.25 * (1 - i / 4)), { rows: 4, cols: 8 });
-    for (const sg of [-1, 1]) {
-      blob(b, [sg * 0.056, 0.108, 0], [0.015, 0.042, 0.017], () => coat, { rows: 3, cols: 6 });
-      blob(b, [sg * 0.058, 0.066, 0.004], [0.014, 0.014, 0.014], () => skin, { rows: 2, cols: 6 });
-    }
-    blob(b, [0, headY, 0], [hr, hr * 1.02, hr], (i) => (i < 1 ? mulc(skin, 0.95) : skin), { rows: 5, cols: 9 });
-    blob(b, [0, headY + hr * 0.45, -0.004], [hr * 1.06, hr * 0.62, hr * 1.04], () => hair, { rows: 3, cols: 8 });
-    if (kind === 'adult') blob(b, [0, headY + hr * 0.78, 0], [hr * 1.15, hr * 0.28, hr * 1.15], () => mulc(coat, 0.7), { rows: 2, cols: 8 });
-    if (kind === 'dress') blob(b, [0, headY + hr * 0.95, -0.02], [hr * 0.45, hr * 0.4, hr * 0.45], () => hair, { rows: 2, cols: 6 });
-    blob(b, [0, headY - 0.004, hr * 0.98], [0.008, 0.008, 0.008], () => mulc(skin, 0.85), { rows: 2, cols: 5 });
-    for (const sg of [-1, 1]) blob(b, [sg * hr * 0.38, headY + 0.006, hr * 0.9], [0.006, 0.008, 0.005], () => col(0x2b2530), { rows: 2, cols: 5 });
-  } finally { b.xf = xf; }
+  buildPerson(b, kind, x, z, yaw, lod, seed, coatCol ?? COATS[seed % COATS.length]!, { ...bayOutfit, lower: kind === 'dress' ? 'skirt' : 'trousers' });
 }
 
 // ---------------------------------------------------------------------------------------------- cars (hatchback 2 P long, van 2.3 P)

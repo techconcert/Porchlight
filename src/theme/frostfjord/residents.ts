@@ -1,7 +1,8 @@
 // Frostfjord residents (R10 #162): the Bay's figure in winter clothes (the palette's knit coats: reds, navy, cream, mustard) and the acts of a fishing village: ice-fish, hang fish to dry, shovel snow, stack firewood,
 // sauna then a roll in the snow, tend reindeer. The Bay's read, chat and stroll stay. Spot kinds are terrace, garden and window box for now (a quay, shore and ice spot come with the frozen band).
 import { beam, blob, col, mixc, type Builder } from '../geo';
-import type { ActDef, ResidentsKit } from '../kits';
+import type { ActDef, FigureBuilder, ResidentsKit } from '../kits';
+import { buildPerson, type Outfit } from '../people';
 import { bayTheme } from '../bay';
 
 const bay = bayTheme.residents;
@@ -52,4 +53,24 @@ const acts: readonly ActDef[] = [
   ...bay.acts.filter((a) => a.id === 'stroll' || a.id === 'chat'),
 ];
 
-export const residents: ResidentsKit = { ...bay, acts };
+const FUR = col(0xe6dccb), LEATHER = col(0x4a3426), IRON = col(0x8a8f94), CAPS = [col(0xb8403a), col(0x2d4272), col(0xd9ccb0), col(0x5f7448)];
+/** A Norse villager: a knee-length wool tunic with a fur collar and a belt with a buckle, wrapped leggings and leather boots; men bearded with a knit cap or bare headed, women in an apron dress with oval brooches, a headband and long hair. */
+const norse: Outfit = {
+  pants: (s) => [col(0x5a4a3e), col(0x6b6a60), col(0x4a4036)][s % 3]!, shoes: () => LEATHER,
+  hairMode: (c) => (!c.woman && !c.child && c.seed % 2 === 0 ? 'cap' : 'show'),
+  dress: (c) => {
+    if (c.lod === 2) return;
+    const hr = c.hr, hy = c.headY;
+    c.ell([0, 0.158, 0.004], [0.04, 0.017, 0.037], () => FUR, 0.9); // a fur collar
+    if (!c.woman) c.tube([[0, 0.05, 0], [0, 0.08, 0], [0, 0.112, 0]], 0.055, (t) => c.coat(0.8 + 0.2 * t), (t) => 1.12 - 0.25 * t, { ring: c.lod ? 8 : 14 }); // tunic skirt
+    c.ell([0, 0.088, 0], [0.052, 0.01, 0.043], () => LEATHER, 0.8); // belt
+    if (c.lod === 0) {
+      if (c.woman) for (const sg of [-1, 1]) c.ell([sg * 0.024, 0.13, 0.04], [0.009, 0.007, 0.004], () => IRON, 0.4); // brooches
+      else c.ell([0, 0.088, 0.044], [0.011, 0.009, 0.004], () => IRON, 0.4); // buckle
+    }
+    if (!c.woman && !c.child && c.seed % 2 === 0) c.ell([0, hy + hr * 0.6, -0.002], [hr * 1.1, hr * 0.5, hr * 1.08], () => CAPS[c.seed % CAPS.length]!, 0.9); // a knit cap
+    if (c.woman) c.ell([0, hy + hr * 0.4, 0], [hr * 1.08, hr * 0.12, hr * 1.06], () => CAPS[c.seed % CAPS.length]!, 0.7); // a headband
+  },
+};
+const figure: FigureBuilder = (b, kind, x, z, yaw, lod, seed = 1, coatCol) => buildPerson(b, kind, x, z, yaw, lod, seed, coatCol ?? col(0xa5442f), { ...norse, lower: kind === 'dress' ? 'robe' : 'trousers', hem: 0.025 });
+export const residents: ResidentsKit = { ...bay, acts, figure };
