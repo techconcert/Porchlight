@@ -7,22 +7,9 @@ import type { RoofSurf } from './roof';
 import { extras } from './extras';
 
 const H0 = FLOOR_HEIGHT * 0.3; // dome rise
-/** Kelp hull roof corner: a flat steel deck in the cap colour and a low rounded collar ring along the two outer edges of the quadrant (the glass bubble over it is drawn by render/domes.ts; no reef growth, it would sit on the glass). */
-function hullDeck(K: Kit, S: RoofSurf, c: States, k: number, lod: boolean): void {
-  const slot = SLOT.ROOF + k, z = 0.012, up: V3 = [0, 0, 1];
-  K.quad([...S.xy(0, 0), z], [...S.xy(1, 0), z], [...S.xy(1, 1), z], [...S.xy(0, 1), z], slot, up, [1.05, 1.05, 1.05, 1.05]);
-  if (lod) return;
-  const r = 0.9; // collar: a sloped inner face and a flat top, along s = 1 and t = 1
-  const sideS = c[(k + 1) % 4] !== 1, sideT = c[(k + 3) % 4] !== 1; // (no collar along a seam to the next roof corner of the same building: a joined roof is one flat deck under one glass vault)
-  for (const [x0, x1] of [[r, 0.965], [0.965, 1.015]] as const) {
-    const z0 = x0 === r ? z : 0.05, z1 = 0.05;
-    if (sideS) K.quad([...S.xy(x0, 0), z0], [...S.xy(x1, 0), z1], [...S.xy(x1, 1.015), z1], [...S.xy(x0, 1.015), z0], slot, up, [1, 1.08, 1.08, 1]);
-    if (sideT) K.quad([...S.xy(0, x0), z0], [...S.xy(0, x1), z1], [...S.xy(1.015, x1), z1], [...S.xy(1.015, x0), z0], slot, up, [1, 1.08, 1.08, 1]);
-  }
-}
 export function habRoof(K: Kit, S: RoofSurf, _c: States, k: number, seed: number, lod: boolean): void {
   const H = H0;
-  if (extras().hull) return hullDeck(K, S, _c, k, lod); // (Kelp Hollow: the roof is a glass bubble drawn by render/domes.ts; the kit leaves a steel deck with a collar ring)
+  if (extras().hull) return; // (Kelp Hollow: render/domes.ts draws the whole hull, floor and glass)
   const slot = SLOT.ROOF + k, id = (seed * 131 + k * 17) * 1009 + 77;
   const o = S.xy(0, 0), es = S.xy(1, 0);
   const f = (s: number, t: number) => (1 - s * s) * (1 - t * t); // a smooth cap over the cell quadrant with no clamp or kink (so the normals are clean): it meets its neighbours' domes at the eave line, so a block is a cluster of domes
