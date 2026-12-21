@@ -294,6 +294,32 @@ function underlay(K: Kit, S: RoofSurf, slot: number): void {
   }
 }
 
+/** Does corner k of a cell carry a dormer? (the per-corner roof and the kit v2 building roof ask the same question). `chimCell`: the cell has a chimney. */
+export function dormerWanted(S: RoofSurf, canon: readonly number[], k: number, o: { gable: number; blind: number; seed: number; dormerP?: number; chimCell: boolean }): boolean {
+  const slopeUp = S.upS || S.upT, eaveS = canon[(k + 1) % 4] === 0 && !((o.gable >> k) & 1), arm = eaveS ? k : (k + 3) % 4;
+  return S.eaveS !== S.eaveT && !slopeUp && !S.valS && !S.valT && !S.shS && !S.shT && !o.chimCell && ((o.blind >> arm) & 1) !== 1 && rnd(o.seed, k + 50) < (o.dormerP ?? 0.4);
+}
+
+/** Where a dormer stands on a roof corner: canonical base point on the surface, outward axis (unit, plan), and the rise per metre going up the slope (null: too flat for a dormer). */
+export function dormerSite(S: RoofSurf, k: number, alongT: boolean): { base: V3; dir: [number, number]; g: number } | null {
+  const sd = 0.86, td = 0.5, surf = (a: number, x: number) => (alongT ? S.p3(x, a) : S.p3(a, x)), base = alongT ? S.p3(td, sd) : S.p3(sd, td), eps = 0.05;
+  const g = (surf(sd - eps, 0.5)[2] - surf(sd + eps, 0.5)[2]) / (2 * eps * HALF);
+  if (g < 0.2) return null;
+  const dirv: V3 = alongT ? [Math.sign(mid((k + 3) % 4)[0] - P[k]![0]), Math.sign(mid((k + 3) % 4)[1] - P[k]![1]), 0] : [Math.sign(mid(k)[0] - P[k]![0]), Math.sign(mid(k)[1] - P[k]![1]), 0];
+  return { base, dir: [dirv[0], dirv[1]], g };
+}
+/** Kit v2 dormer measures (metres): half width of the roof incl. overhang, wall height, roof rise, front overhang, and where the ridge and the eave line meet the main roof (negative e = up the slope). */
+export function dormerRoofSpec(g: number, ridgeDist: number): { hw: number; cr: number; zt: number; Rd: number; ef: number; eb: number; er: number } {
+  const hw = 0.23, Hd = 0.27, Rd = 0.2;
+  return { hw, cr: hw + 0.035, zt: Hd, Rd, ef: 0.05, eb: Math.max(-(Hd - 0.02) / g - 0.02, -ridgeDist), er: Math.max(-(Hd + Rd) / g - 0.02, -ridgeDist) };
+}
+
+/** Where the chimney of a roof corner stands in the corner's (s, t) coordinates. Kit v2: a stack on a party wall or gable end is moved in so it stands wholly on the roof surface (a flashing collar round it) instead of half over the wall top. */
+export function chimAtFor(mode: number, side: number, kit2: boolean): [number, number] {
+  const d = kit2 ? 0.17 / HALF : 0;
+  return mode === 1 ? (side === 0 ? [1 - d, 0.45] : [0.45, 1 - d]) : mode === 2 ? (side === 0 ? [1 - d, 0.3] : [0.3, 1 - d]) : [0.28, 0.28];
+}
+
 /** Everything one roof corner needs: deck, shingles, caps, fascia, gable end, dormer. */
 export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlind: boolean): RoofOut {
   const thatch = o.shingle?.[k] === 3 && ((o.tower ?? 0) >> k & 1) === 0;
@@ -306,7 +332,7 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
   const sty = o.shingle?.[k] ?? 0, colsF = rules.shingle.cols[sty]! * COLS_F * (extras().eastern && sty === 1 ? 2 : 1);
   const id = (o.seed * 131 + k * 17) * 1009;
   const side = o.chimSide ?? 0;
-  const out: RoofOut = { hf: (s, t) => S.h(s, t) / FLOOR_HEIGHT, xy: S.xy, chimAt: o.chimMode === 1 ? (side === 0 ? [1, 0.45] : [0.45, 1]) : o.chimMode === 2 ? (side === 0 ? [1, 0.3] : [0.3, 1]) : [0.28, 0.28] };
+  const out: RoofOut = { hf: (s, t) => S.h(s, t) / FLOOR_HEIGHT, xy: S.xy, chimAt: chimAtFor(o.chimMode ?? 0, side, !!o.kit2) };
   const { sMax, tMax } = S;
   const up: V3 = [0, 0, 1];
   // Smooth normals from the height field (near copies only), occlusion spots (chimney, dormer) and the tile extras.
@@ -421,7 +447,8 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
     for (let i = 0; i + 1 < us.length; i++) {
       const a = edge(us[i]!), b = edge(us[i + 1]!);
       if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 1e-6) continue;
-      K.quad([a[0], a[1], 0], [b[0], b[1], 0], b, a, wallSlot, dirOut, [0.85, 0.85, 1, 1]);
+      const lw = o.kit2 && !horse ? 0.035 : 0; // kit v2: the wall stops under the rake fascia and the roof slab (no strip of wall above the rake)
+      K.quad([a[0], a[1], 0], [b[0], b[1], 0], [b[0], b[1], b[2] - lw], [a[0], a[1], a[2] - lw], wallSlot, dirOut, [0.85, 0.85, 1, 1]);
     }
     if (horse) {
       // Horse-head (Huizhou) firewall: the white end wall rises above the roof in three flat steps, each capped with black tile; low houses keep the plain rake.
@@ -445,7 +472,7 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
     }
     if (extras().eastern && !(alongS ? S.shS : S.shT)) return; // plain whitewashed gable end: no king post, bargeboard or gable window
     // Shoulder: the end wall steps up above the roof edge (two steps, higher towards the ridge) under a rounded cap in the roof colour.
-    if (alongS ? S.shS : S.shT) {
+    if ((alongS ? S.shS : S.shT) && !o.kit2) { // (kit v2: the verge fascia is the rake, no wall steps above it)
       const nb = 6, th = 0.045, hgt = (i: number) => (i < 2 ? SHOULDER_H * 1.8 : SHOULDER_H);
       const inward = (p: V3, z: number): V3 => [p[0] - dirOut[0] * th, p[1] - dirOut[1] * th, z];
       const lift = (p: V3, z: number): V3 => [p[0], p[1], p[2] + z];
@@ -479,7 +506,7 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
   if (o.finial) finial(K, S.p3(0, 0)); // also in the far copy: a bird perches on its bead
   if (o.lod) return out;
   if (o.cupola) cupola(K, S.p3(0, 0), SLOT.WALL + k, o.seed * 31 + k);
-  if (o.kit2) return out;
+  if (o.kit2) { if (wantDormer) dormer(K, S, o, k, S.eaveT, id, sty); return out; }
 
   // Shingles.
   const EAST = !!extras().eastern && sty === 1, idBase = id, NC = EAST ? (K.mid ? 3 : 6) : K.mid ? 4 : COURSES, dr = 1 / NC; // tier 1: fewer, larger tiles (eastern: long courses, many columns, so the pan tiles run down the slope)
@@ -581,16 +608,11 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
 
 /** Small gabled dormer: plaster cheeks and front, timber-framed mullioned window, shingled roof. */
 function dormer(K: Kit, S: RoofSurf, o: RoofCtx, k: number, alongT: boolean, id: number, style: number): void {
-  const sd = 0.86, td = 0.5;
-  const a0 = sd; // dormer position along the slope axis (s or t)
-  const surf = (a: number, x: number) => (alongT ? S.p3(x, a) : S.p3(a, x));
-  const base = alongT ? S.p3(td, sd) : S.p3(sd, td);
-  const eps = 0.05;
-  const g = (surf(a0 - eps, 0.5)[2] - surf(a0 + eps, 0.5)[2]) / (2 * eps * HALF); // rise per metre going up the slope
-  if (g < 0.2) return;
+  const site = dormerSite(S, k, alongT);
+  if (!site) return;
+  const sd = 0.86, a0 = sd, { base, g } = site;
   o.cell?.dormers.push({ x: base[0], y: base[1], r: 0.28 });
-  const dirv: V3 = alongT ? [Math.sign(mid((k + 3) % 4)[0] - P[k]![0]), Math.sign(mid((k + 3) % 4)[1] - P[k]![1]), 0] : [Math.sign(mid(k)[0] - P[k]![0]), Math.sign(mid(k)[1] - P[k]![1]), 0];
-  const F = new Frame(base, dirv[0], dirv[1]);
+  const F = new Frame(base, site.dir[0], site.dir[1]);
   const W = 0.46, Hd = 0.27, Rd = 0.2, z0 = 0;
   const zt = z0 + Hd, wallSlot = SLOT.WALL + k;
   const ridgeDist = a0 * HALF - 0.13; // do not poke through the ridge behind
@@ -618,6 +640,7 @@ function dormer(K: Kit, S: RoofSurf, o: RoofCtx, k: number, alongT: boolean, id:
   sw([wp(0.012, wx0 - 0.026, wz0 - 0.014), wp(0.012, 0, wz0 - 0.014), wp(0.012, wx1 + 0.026, wz0 - 0.014)], 0.021);
   sw([wp(-0.012, 0, wz0), wp(-0.012, 0, wz1)], 0.008);
   sw([wp(-0.012, wx0, (wz0 + wz1) / 2), wp(-0.012, wx1, (wz0 + wz1) / 2)], 0.008);
+  if (o.kit2) return; // kit v2: the dormer roof (tiles, fascia, ridge cap) is part of the building roof surface (roof2.ts)
   // Gabled roof: two shingled planes meeting at a ridge, with a small overhang at the front.
   const ef = 0.05, cr = hw + 0.035;
   for (const sgn of [-1, 1]) {

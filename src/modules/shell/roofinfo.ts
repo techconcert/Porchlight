@@ -9,6 +9,10 @@ export interface RoofCellInfo {
   /** Bit k: corner k belongs to this building's roof (a cell can hold corners of two roofs). Absent: all roof corners. */
   use?: number;
   rise: number[]; shingle: number[]; seed: number;
+  /** The chimney of this cell (corner k, placement mode 1 party wall / 2 gable end / 0 ridge, side), when the cell has one. */
+  chim?: { k: number; mode: number; side: number };
+  /** Dormer chance of the roof archetype and the blind arm mask (as the per-corner kit reads them). */
+  dormerP?: number; blind?: number;
 }
 /** Canonical cell coordinates (X, Y in 0..1 over the quad, Z in floors) to a world point (x, y up, z); writes into `out`. */
 export type Warp = (X: number, Y: number, Z: number, out: number[]) => void;

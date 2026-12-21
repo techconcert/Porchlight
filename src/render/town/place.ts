@@ -261,7 +261,7 @@ export function appendRoof(g: Geo, roof: { tris: readonly (readonly { p: number[
     for (const v of tri) {
       const occl = Math.max(0, 1 - v.s), lighter = Math.max(1, v.s);
       g.pos.push(v.p[0]!, v.p[1]!, v.p[2]!); g.nor.push(v.n[0]!, v.n[1]!, v.n[2]!);
-      g.col.push(Math.min(1, base[0] * lighter) * (1 - 0.2 * occl), Math.min(1, base[1] * lighter) * (1 - 0.27 * occl), Math.min(1, base[2] * lighter) * (1 - 0.34 * occl));
+      g.col.push(Math.min(1, base[0] * lighter) * (1 - 0.42 * occl), Math.min(1, base[1] * lighter) * (1 - 0.48 * occl), Math.min(1, base[2] * lighter) * (1 - 0.54 * occl)); // (kit v2: stronger course shadow so pale roofs read too)
       g.lit.push(ROOF_LIT); g.bid.push(bid); g.sm.push(0);
     }
     g.tag?.push(SLOT.ROOF);
