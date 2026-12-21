@@ -20,3 +20,9 @@ All changed shots differ only in small roof-edge pixel areas (48 to 4500 px); co
 - Verdicts (20 of 30 dry shots changed, 10 empty-scene identical): dense_centre_roofs and dense_centre_near: clean continuous roof borders and uniform-colour ridges, better. dense_crossroads_near: grey roof stick gone, red roof borders and ridge caps better. Hearthmoor, Frostfjord, Lantern, Oasis mid shots checked: no regressions.
 - Perf (QUICK frames): bay max 145 calls / 759k tris, hearthmoor 145 / 852k.
 - OPEN: along the long roof-meets-terrace edge in dense_crossroads_near the tile teeth with cream terrace showing between them remain (cause not found: the rim is drawn for every terrace-adjacent corner, yet a 0.15 radius test bead did not show on that edge; suspect the edge belongs to a different cell piece). Also flat grey slab flaps at gable ends of grey roofs (dense_centre_roofs, left roof) look like misplaced dormer roofs.
+
+## r14l4 roof pass (kit fix 1 and 2)
+
+- Underlay: every tiled roof corner now gets a dark double-sided under-layer 3 cm below the slab, reaching 5 cm past each border shared with another roof (thatch already had one; now shared code). Checker per-window ROOF0 hole/seethrough examples did not drop (11.1 per window at 300 windows before, 13.1 at 200 after; examples are capped per window, and the underlay adds its own hidden open edges), and focus shots of sampled ROOF0 hits show no visible sliver. Not proven closed.
+- Dormers: pitch 0.14 to 0.20 and the baked plane darkened to match the main roof (r14l4 dense_centre_roofs_h12: dormers read as roofed boxes, no longer pale slabs). Still shallow flat-looking from straight above.
+- Roof-meets-terrace teeth (dense_crossroads_near): not fixed. Instrumented valley eaves: 32 cases in a 1/3-filled town, all legitimate shared valleys inside a cell (neighbour a real roof), so the missing-rim-on-valley theory is ruled out. Cause open.
