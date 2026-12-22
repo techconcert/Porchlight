@@ -145,6 +145,8 @@ export interface ResidentsKit {
   /** Words for where a resident sleeps and where they work (the follow card: "Lives in a 2-storey house"). */
   words: { home: string; work: string };
   day: DayShape;
+  /** People to be seen outside from 8 to 21.30 h: when fewer are about, some at home go for a walk (town/strolls.ts). Absent: none are sent. */
+  street?: number;
   /** Hair colours (hex) of the residents; default: black to blond and grey (src/theme/people.ts). */
   hairs?: readonly number[];
   /** Animals (Wildwood, R13): residents are creatures, one species per household. Absent: people (the Bay). */

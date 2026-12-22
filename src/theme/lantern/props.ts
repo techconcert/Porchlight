@@ -10,7 +10,7 @@ import { tree, YARDS } from './trees';
 const bayProps = bayTheme.props;
 const wood = col(0x6b4a2e), woodD = col(0x4a3322), bamboo = col(0x9aa860), bambooD = col(0x7a8a48), cord = col(0xa88a58), stone = col(0xa6a79c), stoneD = col(0x7c7e76), clay = col(0x9a5a3a), clayD = col(0x7a4a30);
 const red = col(0xc84a2e), paper = col(0xf2e6c8), leafG = [col(0x5a8a54), col(0x78a05e), col(0x4a7a4c)];
-const lump = (b: Builder, c: V, r: V, base: [number, number, number], lod: number, k = 0): void => blob(b, c, r, (i) => mulc(base, 0.78 + 0.28 * (1 - i / (lod ? 2 : 3)) + 0.04 * rnd(k, 3)), { rows: lod ? 2 : 3, cols: lod ? 6 : 9 });
+const lump = (b: Builder, c: V, r: V, base: [number, number, number], lod: number, k = 0): void => blob(b, c, r, (i) => mulc(base, 0.78 + 0.28 * (1 - i / (lod ? 2 : 3)) + 0.04 * rnd(k, 3)), { rows: lod ? 2 : 3, cols: lod ? 5 : 9 });
 
 /** A paper lantern on a post (about 0.5 high): a dark wood post with an arm, a red paper lantern (the glow builder) with black caps. Every third is white paper. Returns the halo position. */
 function lamp(b: Builder, g: Builder, x: number, z: number): V {
@@ -30,7 +30,7 @@ function fence(b: Builder, x0: number, x1: number, z: number, g0: number, g1: nu
   for (const [a, c] of [[x0, g0], [g1, x1]] as [number, number][]) {
     if (c - a < 0.16) continue;
     const n = Math.max(2, Math.round((c - a) / 0.07));
-    if (lod < 2) for (let k = 0; k <= n; k++) { const px = a + ((c - a) * k) / n; sweep(b, [[px, -0.005, z], [px, 0.2 + 0.03 * rnd(k, Math.round(a * 10)), z]], circleSec(0.012, 5), () => mixc(bamboo, bambooD, rnd(k, 5)), { up: [1, 0, 0], round: 0.5 }); }
+    if (lod < 2) for (let k = 0; k <= n; k++) { const px = a + ((c - a) * k) / n; sweep(b, [[px, -0.005, z], [px, 0.2 + 0.03 * rnd(k, Math.round(a * 10)), z]], circleSec(0.012, lod ? 4 : 5), () => mixc(bamboo, bambooD, rnd(k, 5)), { up: [1, 0, 0], round: 0.5 }); }
     for (const y of lod >= 2 ? [0.12] : [0.07, 0.15]) sweep(b, [[a, y, z + 0.014], [c, y, z + 0.014]], circleSec(lod ? 0.014 : 0.01, lod ? 4 : 5), () => bambooD, { up: [0, 1, 0], round: 0.4 });
   }
 }

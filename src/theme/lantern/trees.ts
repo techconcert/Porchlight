@@ -85,7 +85,7 @@ export function tree(b: Builder, kind: TreeKind, x: number, z: number, s: number
     const pads: [number, number, number, number][] = [[-0.34, 0.56, 0.1, 0.33], [0.36, 0.74, -0.08, 0.34], [0.0, 0.9, 0.3, 0.27], [lean, top, 0, 0.42]];
     pads.forEach(([dx, y, dz, r], k) => {
       if (lod < 2 && k < 3) sweep(b, [[lean * y / top, y - 0.16, 0], [dx * 0.6 + lean * y / top, y - 0.08, dz * 0.6], [dx, y - 0.02, dz]], circleSec(0.028, 5), () => BARK, { up: [0, 0, 1], scale: (t) => 1 - 0.4 * t });
-      crown(b, [dx, y, dz], [r, r * 0.34, r * 0.86], { seed: seed * 7 + k, lod, tones: PINE[v]!, lobes: 8, tufts: 36 });
+      crown(b, [dx, y, dz], [r, r * 0.34, r * 0.86], { seed: seed * 7 + k, lod, tones: PINE[v]!, lobes: 8, tufts: lod ? 28 : 36 });
     });
   } finally { b.xf = xf; }
 }

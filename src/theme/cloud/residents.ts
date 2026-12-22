@@ -57,4 +57,4 @@ const sky: Outfit = {
   },
 };
 const figure: FigureBuilder = (b, kind, x, z, yaw, lod, seed = 1, coatCol, sit) => buildPerson(b, kind, x, z, yaw, lod, seed, coatCol ?? col(0x7a6a52), { ...sky, lower: kind === 'dress' ? 'skirt' : 'trousers' }, sit);
-export const residents: ResidentsKit = { ...bay, figure, acts, words: { home: 'chalet', work: 'workshop' }, day: { leaveHome: [6.5, 8.5], leaveWork: [16, 18] } };
+export const residents: ResidentsKit = { ...bay, figure, acts, words: { home: 'chalet', work: 'workshop' }, street: 34, day: { leaveHome: [6.5, 8.5], leaveWork: [16, 18] } };

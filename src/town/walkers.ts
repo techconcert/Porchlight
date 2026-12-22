@@ -294,7 +294,11 @@ export class Pedestrians {
     this.greet.update(dt, this.walkers.values());
     const species = theme().residents.species;
     if (species?.around) this.around.update(hour, dt, this.walkers, species, (key) => this.outdoors.outings.some((o) => o.key === key) || this.strolls.walkers.some((o) => o.key === key));
-    this.strolls.update(hour, dt, this.walkers, (key, home) => this.outdoors.outings.some((o) => o.key === key || o.home === home));
+    // (#216) streets the theme wants lively are topped up with people out for a walk
+    const street = theme().residents.street ?? 0;
+    let lack = 0;
+    if (street) { let seen = this.outdoors.outings.length + this.crew.workers.length; for (const w of this.walkers.values()) if (w.state === 'walk') seen++; lack = Math.max(0, street - seen); }
+    this.strolls.update(hour, dt, this.walkers, (key, home) => this.outdoors.outings.some((o) => o.key === key || o.home === home), lack);
     for (let b = 0; b < this.size; b++) {
       const v = this.resident[b] === 0 || this.present[b]! > 0 ? 1 : 0;
       if (v !== this.occupied[b]) { this.occupied[b] = v; this.occupiedChanged = true; }

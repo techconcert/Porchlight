@@ -69,5 +69,5 @@ const acts: ActDef[] = [
 export const residents: ResidentsKit = {
   figure, acts, hairs: [0x1f1c22, 0x2b2530, 0x3a2a22, 0x4a3426],
   words: { home: 'house', work: 'shop' },
-  day: { leaveHome: [6.5, 8.5], leaveWork: [16.5, 18] },
+  street: 24, day: { leaveHome: [6.5, 8.5], leaveWork: [16.5, 18] },
 };
