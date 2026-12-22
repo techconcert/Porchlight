@@ -172,7 +172,7 @@ const fieldKind: SiteKind = {
 const wellKind: SiteKind = {
   id: 'well', cells: 1, job: 'Draws water at the village well', build: well,
   rule: { near: 'road', ground: 'flat', per: 6, max: 2, gap: 5 },
-  spots: [{ x: 0, z: 0.58, fx: 0, fz: -1 }],
+  spots: [{ x: 0, z: 0.7, fx: 0, fz: -1 }],
   acts: [act('hm-well', 'Drawing water at the well', () => 'drop', 1, draw)],
 };
 const ovenKind: SiteKind = {
