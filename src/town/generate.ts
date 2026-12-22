@@ -26,7 +26,7 @@ const landCount = (grid: Grid) => { let n = 0; for (let v = 0; v < grid.vertexCo
  * The shallows are not counted (a small seeded share of stilt houses and piers goes there).
  */
 export function coverage(grid: Grid, occ: Occupancy, nbrs: number[][], seed: number): number {
-  const { buildings } = deriveBuildings(grid, occ, nbrs), props = placeProps(grid, occ, nbrs, buildings, new Map(), seed), used = new Set<number>();
+  const { buildings } = deriveBuildings(grid, occ, nbrs), props = placeProps(grid, occ, nbrs, buildings, new Map(), seed, undefined, false), used = new Set<number>();
   for (let v = 0; v < grid.vertexCount; v++) if (grid.terrain[v] === LAND && !grid.boundary[v] && (occ.floors(v) > 0 || occ.ground(v) !== 0)) used.add(v);
   for (const t of props.trees) used.add(t.v);
   for (const g of props.gardens) used.add(g.v);

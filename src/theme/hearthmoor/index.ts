@@ -14,7 +14,7 @@ import { ambience } from './ambience';
 import { tradeKit } from './trades';
 import { building, ground } from './kit';
 import { props, events } from './props';
-import { tree } from './trees';
+import { tree, YARDS } from './trees';
 import { village } from './village';
 import { sites } from './sites';
 import { seaParts, seaSkyKeys } from './sea';
@@ -55,5 +55,5 @@ export const hearthmoorTheme: Theme = {
     chimney: { gable: 0.85, hip: 0.5 },
     lane: { unpaved: true },
   },
-  props: { ...props, coats: coatsRGB, tree },
+  props: { ...props, coats: coatsRGB, tree, yard: YARDS },
 };

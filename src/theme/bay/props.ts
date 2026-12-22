@@ -1,46 +1,31 @@
 // Default theme props: three tree types (round, conifer, blossom) at three sizes, three people, two cars, lamps, fences, garden bits.
 // Every builder takes a level of detail (0 detail, 1 mid, 2 far) so the instancing plan in docs/visual-guide.md has per-type counts.
 import { Builder, V, RGB, col, mulc, mixc, rnd, roundRect, circleSec, sweep, blob, dome } from '../geo';
+import { broadleaf, conifer, tones } from '../foliage';
+import type { YardStyle } from '../yard';
 import type { PersonKind, TreeKind } from '../types';
 import { buildPerson, type Outfit } from '../people';
 
 type CarKind = 'hatch' | 'van';
 
-const G = { dark: col(0x3f8f37), mid: col(0x62b049), light: col(0x8ccd5e), conifer: col(0x2f7a4a), coniferL: col(0x4d9a5c), pink: col(0xf4a3c0), pinkL: col(0xfcd3e0), white: col(0xfff3f6), trunk: col(0x7a5234) };
+const BARK = col(0x86603e);
+/** Three tones per species, one with each shape. */
+const LEAVES = [tones(0x27563f, 0x55933c, 0xa9cf52), tones(0x2b5a37, 0x6a9a3a, 0xc2cf58), tones(0x1f4f45, 0x41834a, 0x86bd5a)];
+const PINK = [tones(0xa8577c, 0xe58fb0, 0xffd3df), tones(0x9c6a8e, 0xd9a6c4, 0xfae6ee), tones(0xa84e68, 0xe47a92, 0xfdc0c8)];
+const FIRS = [tones(0x173b33, 0x2f6b45, 0x74a854), tones(0x16383a, 0x2a6450, 0x5f9a68), tones(0x233f2c, 0x44703c, 0x93aa4e)];
 
 export const TREE_SIZES = [0.8, 1.0, 1.3];
+//                                  bush flowers tuft hedge fence store bed stones rock
+export const YARDS: YardStyle = { greens: LEAVES, blooms: [0xf4739c, 0xffd23f, 0xfff4e4, 0xe8503c, 0xa98be0], rock: 0xb4b0a6, home: [22, 20, 16, 12, 9, 7, 8, 5, 1], open: [20, 20, 45, 0, 0, 0, 0, 0, 15], groves: 0.18 };
 
-/** A tree at (x, z) with scale s, level of detail lod. Local units: about 1.5 tall at s = 1. */
+/** A tree at (x, z) with scale s, level of detail lod. The seed picks one of three shapes. Local units: about 1.5 tall at s = 1. */
 export function tree(b: Builder, kind: TreeKind, x: number, z: number, s: number, lod: number, seed = 1): void {
-  const xf = b.xf;
+  const xf = b.xf, v = Math.max(0, seed - 1) % 3;
   b.xf = (p) => xf([p[0] * s + x, p[1] * s, p[2] * s + z]);
   try {
-    const trunk = (h: number, r: number) => sweep(b, [[0, -0.02, 0], [0.02, h * 0.5, 0.01], [0, h, 0]], circleSec(r, lod ? 5 : 8), (t) => mulc(G.trunk, 1 - 0.25 * t), { up: [1, 0, 0], round: 0.3, scale: (t) => 1 - 0.35 * t, full: lod === 0 });
-    if (kind === 'conifer') {
-      if (lod === 2) { sweep(b, [[0, 0.1, 0], [0, 1.6, 0]], circleSec(0.3, 6), (t) => mixc(G.conifer, G.coniferL, t), { up: [1, 0, 0], round: 0.1, scale: (t) => Math.max(0.04, 1 - t) }); return; }
-      trunk(0.3, 0.06);
-      const tiers = lod ? 3 : 4;
-      for (let k = 0; k < tiers; k++) {
-        const y0 = 0.22 + k * (lod ? 0.4 : 0.31), r = (0.46 - k * (lod ? 0.12 : 0.09)), hgt = lod ? 0.55 : 0.46;
-        sweep(b, [[0, y0, 0], [0, y0 + hgt, 0]], circleSec(r, lod ? 7 : 11), (t) => mulc(mixc(G.conifer, G.coniferL, 0.2 + 0.6 * t + 0.1 * rnd(seed, k)), 0.75 + 0.3 * t), { up: [1, 0, 0], round: 0.4, full: lod === 0, scale: (t) => Math.max(0.06, Math.pow(1 - t, 0.85)) });
-      }
-      return;
-    }
-    const lumpsAll: [number, number, number, number][] = [[0, 0.95, 0, 0.5], [-0.34, 0.85, 0.12, 0.36], [0.36, 0.9, -0.08, 0.38], [0.04, 1.32, 0.04, 0.4], [0.08, 0.88, 0.38, 0.34], [-0.1, 1.05, -0.36, 0.36], [0.3, 1.22, 0.22, 0.28]];
-    const pal = kind === 'round' ? [G.dark, G.mid, G.light] : [G.pink, G.pinkL, G.white];
-    if (lod === 2) { trunk(0.25, 0.06); blob(b, [0, 1.0, 0], [0.62, 0.52, 0.6], (i) => mulc(pal[1]!, 0.8 + 0.25 * (1 - i / 4)), { rows: 4, cols: 12 }); return; }
-    trunk(0.55, 0.07);
-    const lumps = lod ? lumpsAll.slice(0, 5) : lumpsAll;
-    lumps.forEach(([dx, dy, dz, r], k) => blob(b, [dx, dy, dz], [r, r * 0.86, r], (i) => mulc(mixc(pal[k % 3]!, pal[(k + 1) % 3]!, 0.3), 0.7 + 0.4 * (1 - i / (lod ? 6 : 8)) + 0.05 * rnd(seed, k)), { rows: lod ? 6 : 8, cols: lod ? 12 : 16 }));
-    if (!lod) {
-      for (let k = 0; k < 14; k++) {
-        const a = rnd(seed, k, 1) * Math.PI * 2, el = 0.2 + rnd(seed, k, 2) * 1.2, L = lumps[k % lumps.length]!, rr = L[3] * 0.98;
-        const n: V = [Math.cos(a) * Math.cos(el), Math.sin(el), Math.sin(a) * Math.cos(el)];
-        const tangent: V = [-n[2], 0, n[0]];
-        const c = kind === 'blossom' ? (rnd(seed, k, 3) > 0.5 ? G.white : G.pinkL) : G.light;
-        dome(b, [L[0] + n[0] * rr, L[1] + n[1] * rr * 0.86, L[2] + n[2] * rr], n, tangent, 0.11, 0.1, 0.05, (i) => mulc(c, i === 0 ? 1.1 : 0.85), 2, 6);
-      }
-    }
+    if (kind === 'conifer') conifer(b, { seed: 3 + v, lod, tones: FIRS[v]!, bark: BARK, h: [1.62, 1.8, 1.42][v]!, r: [0.48, 0.42, 0.56][v]!, tiers: [5, 6, 4][v]! });
+    else if (kind === 'round') broadleaf(b, { variant: v, lod, tones: LEAVES[v]!, bark: BARK });
+    else broadleaf(b, { variant: v, lod, tones: PINK[v]!, bark: col(0x6e4a3c), fleck: col(0xfff0f4) });
   } finally { b.xf = xf; }
 }
 
@@ -146,12 +131,12 @@ export function crate(b: Builder, x: number, y: number, z: number, s: number): v
 
 /** Vegetable bed: soil with rows of leafy blobs. */
 export function vegBed(b: Builder, x: number, z: number, w: number, d: number, lod = 0): void {
-  sweep(b, [[x - w / 2, 0.015, z], [x + w / 2, 0.015, z]], roundRect(d, 0.04, 0.015, 1), (_t, m) => mulc(col(0x5b4030), m % 4 ? 1 : 0.8), { up: [0, 1, 0], round: 0.2 });
+  sweep(b, [[x - w / 2, 0.015, z], [x + w / 2, 0.015, z]], roundRect(d, 0.04, 0.015, 1), (_t, m) => mulc(col(0x8a6444), m % 4 ? 1 : 0.82), { up: [0, 1, 0], round: 0.2 });
   const rows = Math.max(2, Math.round(d / (lod >= 2 ? 0.3 : lod ? 0.2 : 0.12))), cols = Math.round(w / (lod >= 2 ? 0.3 : lod ? 0.2 : 0.13));
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
     const px = x - w / 2 + 0.07 + c * ((w - 0.14) / Math.max(1, cols - 1)), pz = z - d / 2 + 0.07 + r * ((d - 0.14) / Math.max(1, rows - 1));
     const lc = [col(0x4f9a3f), col(0x7cc45a), col(0xd24b3c), col(0xe8b43a)][(r + c) % 4]!;
-    blob(b, [px, 0.055, pz], [0.045, 0.04, 0.045], (i) => mulc(lc, 0.75 + 0.3 * (1 - i / 3)), lod >= 2 ? { rows: 2, cols: 4 } : lod ? { rows: 2, cols: 5 } : { rows: 3, cols: 7 });
+    blob(b, [px, 0.065, pz], [0.07, 0.058, 0.07], (i) => mulc(lc, 0.75 + 0.3 * (1 - i / 3)), lod >= 2 ? { rows: 2, cols: 4 } : lod ? { rows: 2, cols: 5 } : { rows: 3, cols: 7 });
   }
 }
 

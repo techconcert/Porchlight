@@ -23,7 +23,7 @@ const wallFamilies: readonly WallFamily[] = [
 ];
 /** Roof families (docs/visual-guide.md 7): `rgb` is the mid tile tone; `weight` is the share target in percent. */
 const roofColours: readonly RoofColour[] = [
-  { name: 'Slate Blue', rgb: 0x6f82ae, weight: 25 },
+  { name: 'Slate Blue', rgb: 0x74829e, weight: 25 },
   { name: 'Terracotta', rgb: 0xb0745f, weight: 20 },
   { name: 'Brick Red', rgb: 0x94605a, weight: 10 },
   { name: 'Moss Green', rgb: 0x768a62, weight: 10 },
@@ -52,11 +52,11 @@ const colours = {
   beam: 0x4a3224,
   /** Weathered deck planks (piers, v3 #36). */
   plank: 0xdcc08e,
-  stone: 0x94adda,
+  stone: 0xa7abb3,
   /** Stone palette tones 1 to 5 beside `stone` (tone 0): pale grey, deep slate, lilac grey, warm buff, ochre (R4 #47). */
   /** Mortar between wall stones. */
   mortar: 0x75737f,
-  stones: [0xa9b9d0, 0x7e93c0, 0xb0b4c4, 0xc9bda2, 0xbc9f7a] as number[],
+  stones: [0xbbbfc4, 0x8e949e, 0xb0afb4, 0xc9bda2, 0xbc9f7a] as number[],
   iron: 0x3c3a48,
   rib: 0xc7a276,
   trim: 0xf6ecd9,
@@ -126,7 +126,7 @@ const sea = { shallow: 0x68ddd0, mid: 0x3fb4cf, deep: 0x1c5fae, day: 0x66bfd0 };
 
 const rgb = (hex: number) => new Color(hex).toArray() as RGB;
 const sand = 0xf1dcaa, wet = 0xcfb888;
-/** Roof colours are lifted (slate blue also towards the periwinkle of the style target); the baked tile tone then varies around 1. */
+/** Roof colours are lifted; the baked tile tone then varies around 1. */
 const ROOF_LIFT = 1.16;
 
 /** The colours the town bakes into its vertices (linear RGB): one per fixed slot, the family tones of walls, roofs and stone, and what the sand mix of a river bank and the meadow blends toward. */
@@ -141,7 +141,7 @@ const baked: Baked = {
   mixTo: { [SLOT.MEADOW]: rgb(sand), [SLOT.BANKMIX]: rgb(sand), [SLOT.BANKWET]: rgb(wet) },
   stone: [colours.stone, ...colours.stones].map(rgb),
   wall: wallFamilies.map((f) => f.tones.map(rgb)),
-  roof: roofColours.map((r, k) => rgb(r.rgb).map((x, i) => Math.min(1, x * ROOF_LIFT) * (k === 0 ? 0.8 : 1) + (k === 0 ? [0.68, 0.8, 0.99][i]! * 0.2 : 0)) as RGB),
+  roof: roofColours.map((r) => rgb(r.rgb).map((x) => Math.min(1, x * ROOF_LIFT)) as RGB),
 };
 
 export const palette: Palette = {

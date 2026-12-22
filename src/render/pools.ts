@@ -59,6 +59,9 @@ export function withPools<M extends Material>(m: M, water = false): M {
 #ifdef USE_INSTANCING
 pw = instanceMatrix * pw;
 #endif
+#ifdef USE_BATCHING
+pw = batchingMatrix * pw;
+#endif
 vPoolW = (modelMatrix * pw).xyz; }`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vPoolW;\n${POOL_PARS}`)

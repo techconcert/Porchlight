@@ -49,6 +49,9 @@ export class Builder {
   rig: [number, number, number, number] | null = null;
   private rigOf: number[] = [];
   private groupOf: number[] = [];
+  /** 1 while adding foliage: the leaf shader (render/foliage.ts) reads it as `aLeaf`. */
+  leaf = 0;
+  private leafOf: number[] = [];
   private groups = new Map<string, number>();
 
   get triangles() { return this.idx.length / 3; }
@@ -91,6 +94,7 @@ export class Builder {
       const c = colorAt(Math.floor(k / C), k % C, P[Math.floor(k / C)]![k % C]!);
       this.colr.push(c[0], c[1], c[2]);
       this.groupOf.push(gid);
+      this.leafOf.push(this.leaf);
       if (this.rig) this.rigOf.push(this.rig[0], this.rig[1], this.rig[2], this.rig[3]);
     }
     for (let t = 0; t < tris.length; t += 3) {
@@ -122,6 +126,7 @@ export class Builder {
     g.setAttribute('normal', new Float32BufferAttribute(out, 3));
     g.setAttribute('color', new Float32BufferAttribute(this.colr, 3));
     g.setIndex(this.idx);
+    if (this.leafOf.includes(1)) g.setAttribute('aLeaf', new Float32BufferAttribute(this.leafOf, 1));
     if (this.rigOf.length && this.rigOf.length === n * 4) g.setAttribute('aRig', new Float32BufferAttribute(this.rigOf, 4));
     return g;
   }

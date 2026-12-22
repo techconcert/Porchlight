@@ -6,7 +6,7 @@ import { events as bayEvents } from '../bay/events';
 import { decor as bayDecor, alongX, upright, rod, rr } from '../bay/decor';
 import { bayTheme } from '../bay';
 import { coatsRGB } from './palette';
-import { tree } from './trees';
+import { tree, YARDS } from './trees';
 
 const bayProps = bayTheme.props;
 const mud = col(0xc89a6a), mudD = col(0xa87c52), palm = col(0xb98a4e), palmD = col(0x8a5a3c), frondG = col(0x6f7b4a), clay = col(0xc0714a), clayD = col(0x9a553a), straw = col(0xd8c08c), stoneC = col(0xcdb48a);
@@ -59,7 +59,7 @@ function bed(b: Builder, x: number, z: number, w: number, d: number, lod = 0): v
   const rows = Math.max(2, Math.round(d / (lod >= 2 ? 0.3 : lod ? 0.2 : 0.12))), cols = Math.round(w / (lod >= 2 ? 0.3 : lod ? 0.2 : 0.13)), greens = [col(0x7a9a52), col(0x5f8a47), col(0x9aaa5a)];
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
     const px = x - w / 2 + 0.07 + c * ((w - 0.14) / Math.max(1, cols - 1)), pz = z - d / 2 + 0.07 + r * ((d - 0.14) / Math.max(1, rows - 1));
-    blob(b, [px, 0.05, pz], [0.04, 0.035, 0.04], (i) => mulc(greens[(r + c) % 3]!, 0.8 + 0.28 * (1 - i / 3)), { rows: lod ? 2 : 3, cols: lod ? 5 : 8 });
+    blob(b, [px, 0.06, pz], [0.066, 0.055, 0.066], (i) => mulc(greens[(r + c) % 3]!, 0.8 + 0.28 * (1 - i / 3)), { rows: lod ? 2 : 3, cols: lod ? 5 : 8 });
   }
 }
 /** Dry tufts and the odd wild flower in desert colours (retama, yellow bloom, pale grass). */
@@ -207,5 +207,5 @@ export const events: EventKit = { ...bayEvents, stalls: 4, stall, boxes: 1, wind
 export const props: PropKit = {
   ...bayProps,
   coats: coatsRGB, waterTrees: 3,
-  shaft, gate, tree, lamp: lampPost, fence: frondFence, barrel: jar, crate: palmLogs, vegBed: bed, flowers: tufts, bench: mudBench, pond, fountain: well, hitch, decor,
+  shaft, gate, tree, yard: YARDS, lamp: lampPost, fence: frondFence, barrel: jar, crate: palmLogs, vegBed: bed, flowers: tufts, bench: mudBench, pond, fountain: well, hitch, decor,
 };

@@ -4,7 +4,7 @@ import { col, sweep, circleSec, blob, roundRect, mulc, rnd, type V, type Builder
 import { bayTheme } from '../bay';
 import { palette } from './palette';
 import { decor } from './decor';
-import { tree } from './trees';
+import { tree, YARDS } from './trees';
 
 const bay = bayTheme.props;
 
@@ -37,4 +37,5 @@ export const props: PropKit = {
   hitch,
   decor,
   tree,
+  yard: YARDS,
 };
