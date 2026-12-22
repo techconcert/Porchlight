@@ -4,7 +4,7 @@ const cw = (m: number) => m / QUAD;
 import type { States } from '../../../modules/select';
 import { C, Kit, mid, P, rnd, SLOT, Tris, type Template, type V3 } from '../../../modules/kit';
 import { roofCorner, type CellMarks } from './roof';
-import { kit2On } from './roof2';
+import { shellOn } from './roof2';
 import { isRiver, isRoad, liftAt, type BuildingOpts, type PierOpts } from '../../../modules/layout';
 import { pipelineLayer, ventLayer, waterLayer } from './ground';
 import { rules } from '../rules';
@@ -105,8 +105,8 @@ export function buildingTemplate(c: States, variant: number, o: BuildingOpts = {
     const sameTurn = (j: number) => isWall(j) && (c[j] === 2 ? j : (j + 1) % 4) === owner;
     const jet = look.jet && kind(i) !== 'blind' && !((look.stone ?? 0) >> owner & 1) ? look.jet : 0, convex = jet > 0 && (sameTurn((i + 1) % 4) || sameTurn((i + 3) % 4));
     // Kit v2: the mitre of this arm's offset courses at the cell centre (a turn with its pair on the same owner is convex).
-    const kit2 = kit2On() ? { turn: (isWall((i + 1) % 4) && sameTurn((i + 1) % 4)) || (isWall((i + 3) % 4) && sameTurn((i + 3) % 4)) ? (next || prev ? -1 : 0) : next || prev ? 1 : 0 } : undefined;
-    wallArm(K, { kit2, arm: i, owner, other, variant, kind: kind2(i), ground, shop: shop(owner), lod, seed, post, flush: next || prev || opp, band: (((o.bands ?? 0) >> owner) & 1) === 1, porch: !!o.porch, wet: (((o.wet ?? 0) >> other) & 1) === 1, cols: (((o.towerWalls ?? 0) >> owner) & 1) === 1 ? rules.towerWindowCols : 0, stair: !!o.stair, found: o.found ?? 0, lift: o.lifts?.[i] ?? 0, jet, ext: convex ? jet : 0, turn: convex && sameTurn((i + 1) % 4) && post === 'full', stone: look.stone ? ((look.stone >> owner) & 1) === 1 : false, frame: look.frame ?? 0, rustic: look.rustic, bend: extras().hull || extras().hab ? (next ? (sameTurn((i + 1) % 4) ? -1 : 1) : prev ? (sameTurn((i + 3) % 4) ? -1 : 1) : 0) : 0, tier: skirted && ((o.upper ?? 0) >> owner & 1) === 1, skirtTaper: skirted && ((o.upper ?? 0) >> owner & 1) === 1 && !sameTurn((i + 1) % 4) && !sameTurn((i + 3) % 4) && (next || prev || (opp && !sameTurn((i + 2) % 4))), skirtExt: skirted && ((o.upper ?? 0) >> owner & 1) === 1 && post === 'full' && (sameTurn((i + 1) % 4) || sameTurn((i + 3) % 4)) ? 0.3 : 0 });
+    const shell = shellOn() ? { turn: (isWall((i + 1) % 4) && sameTurn((i + 1) % 4)) || (isWall((i + 3) % 4) && sameTurn((i + 3) % 4)) ? (next || prev ? -1 : 0) : next || prev ? 1 : 0 } : undefined;
+    wallArm(K, { shell, arm: i, owner, other, variant, kind: kind2(i), ground, shop: shop(owner), lod, seed, post, flush: next || prev || opp, band: (((o.bands ?? 0) >> owner) & 1) === 1, porch: !!o.porch, wet: (((o.wet ?? 0) >> other) & 1) === 1, cols: (((o.towerWalls ?? 0) >> owner) & 1) === 1 ? rules.towerWindowCols : 0, stair: !!o.stair, found: o.found ?? 0, lift: o.lifts?.[i] ?? 0, jet, ext: convex ? jet : 0, turn: convex && sameTurn((i + 1) % 4) && post === 'full', stone: look.stone ? ((look.stone >> owner) & 1) === 1 : false, frame: look.frame ?? 0, rustic: look.rustic, bend: extras().hull || extras().hab ? (next ? (sameTurn((i + 1) % 4) ? -1 : 1) : prev ? (sameTurn((i + 3) % 4) ? -1 : 1) : 0) : 0, tier: skirted && ((o.upper ?? 0) >> owner & 1) === 1, skirtTaper: skirted && ((o.upper ?? 0) >> owner & 1) === 1 && !sameTurn((i + 1) % 4) && !sameTurn((i + 3) % 4) && (next || prev || (opp && !sameTurn((i + 2) % 4))), skirtExt: skirted && ((o.upper ?? 0) >> owner & 1) === 1 && post === 'full' && (sameTurn((i + 1) % 4) || sameTurn((i + 3) % 4)) ? 0.3 : 0 });
   }
   const chimMode = o.chimMode ?? 0;
   const chimneyAt = (k: number) => k === chimneyK && c[k] === 1 && !((terr >> k) & 1) && (chimMode > 0 || c[(k + 1) % 4] === 0 || c[(k + 3) % 4] === 0);
@@ -116,7 +116,7 @@ export function buildingTemplate(c: States, variant: number, o: BuildingOpts = {
     if (c[k] !== 1) continue;
     const eaveS = c[(k + 1) % 4] === 0 && !((gable >> k) & 1), arm = eaveS ? k : (k + 3) % 4;
     const hasChimney = chimneyAt(k);
-    const r = roofCorner(K, c, k, { lod, seed, gable, blind, chimney: hasChimney, terr, rise: o.rise, valley: o.valley, shoulder: o.shoulder, tower: o.tower, finial: o.finial === k, chimMode, chimSide: o.chimSide, shingle: o.shingle, cell, prof: o.prof, bell: o.bell, half: o.half, wide: o.wide, cupola: o.cupola === k, dormerP: o.dormerP, gw: o.gw, crenel: look.crenel, kit2: kit2On() }, ((blind >> arm) & 1) === 1);
+    const r = roofCorner(K, c, k, { lod, seed, gable, blind, chimney: hasChimney, terr, rise: o.rise, valley: o.valley, shoulder: o.shoulder, tower: o.tower, finial: o.finial === k, chimMode, chimSide: o.chimSide, shingle: o.shingle, cell, prof: o.prof, bell: o.bell, half: o.half, wide: o.wide, cupola: o.cupola === k, dormerP: o.dormerP, gw: o.gw, crenel: look.crenel, shell: shellOn() }, ((blind >> arm) & 1) === 1);
     if (hasChimney) {
       const [x, y] = r.xy(r.chimAt[0], r.chimAt[1]), hz = r.hf(r.chimAt[0], r.chimAt[1]) * FLOOR_HEIGHT;
       cell.chimneys.push({ x, y, r: 0.1 });
@@ -126,7 +126,7 @@ export function buildingTemplate(c: States, variant: number, o: BuildingOpts = {
       else chimney(K, x, y, hz - 0.14, hz + (chimMode === 1 ? 0.62 : 0.36), lod, k);
     }
   }
-  if (rq >= 0 && !extras().eastern && !extras().alpine) {
+  if (rq >= 0 && !extras().eastern && !extras().alpine && !(lod && shellOn())) {
     const met = !!extras().hab && !extras().hull; // Red Dust: a capsule plan at every distance (the far copy gets a true arc, the mid copy a fine one)
     roundCorner(T, rq, ROUND_R, lod ? (met ? 0 : 1e9) : o.mid ? (met ? 0.22 : 0.4) : 0.2, FADE_BUILDING, lod && met);
   }

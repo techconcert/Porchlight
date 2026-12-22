@@ -4,6 +4,9 @@ import { createWorld } from '../../../world';
 import type { QGeo } from '../../../render/tiers';
 import { bendField } from '../../../render/bend';
 import { roundQuadrant, roundUnit } from './round';
+import { setShells } from './roof2';
+
+setShells(false); // (these check the per-cell templates the other worlds draw)
 
 type Fill = (grid: { vertexCount: number; terrain: Uint8Array }, occ: { addHouse(v: number): boolean; floors(v: number): number }, nbrs: (v: number) => number[]) => void;
 

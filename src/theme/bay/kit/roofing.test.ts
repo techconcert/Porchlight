@@ -4,6 +4,9 @@ import { canonicalKinds, statesOf, type States } from '../../../modules/select';
 import { DISTRICT_SIZE } from '../../../config';
 import { rules } from '../rules';
 import { districtOf, shingleOfDistrict } from '../../../town/district';
+import { setShells } from './roof2';
+
+setShells(false); // (these check the per-cell templates the other worlds draw)
 
 const roofStates = canonicalKinds().map((k) => statesOf(k) as States).filter((s) => s.includes(1));
 

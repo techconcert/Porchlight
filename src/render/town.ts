@@ -19,12 +19,14 @@ import { assignColours, type BuildingInfo, type Colours } from '../town/palette'
 import { districtOf, shingleOfDistrict } from '../town/district';
 import { angularRing, makeRoofs, type Roofs } from '../town/roofs';
 import { appendRoof, cellBid, cellWarp, newGeo, place, type Geo, type PlaceCtx } from './town/place';
-import { kit2On, buildRoof } from '../theme/bay/kit/roof2';
+import { shellOn, buildRoof, TILE_W } from '../theme/bay/kit/roof2';
 import type { RoofCellInfo } from '../modules/shell/roofinfo';
 import { OCC_WIDTH, patchTownMaterial } from './town/shader';
 import { capDepthMaterial } from './season';
 import { cellSpec, codes, groundSpec, postSpecs, states, stiltSpecs, type TownCtx } from './town/specs';
 
+/** The Bay's roofs: steeper, and a flat deck only on this share of the lower parts that lean on a taller wall. */
+const BAY_ROOFS = { deckShare: 0.55, rise: 1.25 };
 /** A chunk of quads: `lod` is its far copy (ground and tier 2, merged from the per-quad parts); `merge` marks it for re-merging. */
 interface Chunk { quads: number[]; lod: Mesh | null; merge?: boolean; /** The far copy draws its small parts (all of it) now; see `updateDetail`. */ full?: boolean }
 interface Anim { mesh: Mesh; t0: number; dur: number; add: boolean; cells: number[] }
@@ -170,7 +172,7 @@ export class Town {
     this.tallAt = new Uint8Array(grid.vertexCount);
     this.vertexNeighbors = vertexNeighbors(grid);
     this.ring = angularRing(grid.positions, this.vertexNeighbors);
-    this.roofs_ = makeRoofs(this.ring, (v) => occ.floors(v), undefined, (v) => occ.hasRoad(v), theme().build.tall?.coneFloors ?? theme().build.tall?.towerFloors, theme().build.terraces === false);
+    this.roofs_ = makeRoofs(this.ring, (v) => occ.floors(v), undefined, (v) => occ.hasRoad(v), theme().build.tall?.coneFloors ?? theme().build.tall?.towerFloors, theme().build.terraces === false, theme().id === 'bay' ? BAY_ROOFS : undefined);
     this.shopCell = new Uint8Array(grid.vertexCount * occ.maxFloors);
     this.unit = new Int32Array(grid.vertexCount * occ.maxFloors).fill(-1);
     this.comp = new Int32Array(grid.vertexCount).fill(-1);
@@ -309,7 +311,8 @@ export class Town {
     const cells = grp.cells.filter((c) => !this.excluded.has(c.q * this.slots + c.slot));
     if (!cells.length) return false;
     const warps = cells.map((c) => cellWarp(this.pctx, c.q, c.slot, c.vid)), c0 = cells[0]!, k0 = [0, 1, 2, 3].find((k) => ((c0.use ?? 15) >> k) & 1 && c0.canon[k] === 1)!;
-    appendRoof(g, buildRoof(cells, warps, tier), this.roofRgb(c0.vid[k0]!), cellBid(this.pctx, c0.slot, c0.vid), MAT[theme().surfaces.roof[this.shingleAt(c0.vid[k0]!)] ?? 'scallop']);
+    const mat = theme().surfaces.roof[this.shingleAt(c0.vid[k0]!)] ?? 'scallop';
+    appendRoof(g, buildRoof(cells, warps, tier, TILE_W[mat] ?? 0.16), this.roofRgb(c0.vid[k0]!), cellBid(this.pctx, c0.slot, c0.vid), MAT[mat]);
     return true;
   }
 
@@ -602,6 +605,7 @@ export class Town {
     geo.setAttribute('bid', new Float32BufferAttribute(g.bid, 1));
     geo.setAttribute('sm', new Float32BufferAttribute(g.sm, 1)); // 1 on vertices with a smooth (analytic) normal: roofs; the border test reads it
     geo.setAttribute('srf', new Float32BufferAttribute(g.srf, 1));
+    geo.setAttribute('suv', new Float32BufferAttribute(g.suv, 2));
     geo.computeBoundingSphere();
     const mesh = new Mesh(geo, this.material);
     mesh.castShadow = mesh.receiveShadow = true;
@@ -640,8 +644,8 @@ export class Town {
   private chunkMat!: MeshLambertMaterial | MeshPhongMaterial;
 
   private toQ(g: Geo): QGeo {
-    const d = g.det, cat = <K extends keyof Geo & ('pos' | 'nor' | 'col' | 'lit' | 'bid' | 'sm' | 'srf')>(k: K) => Float32Array.from(d ? [...g[k], ...d[k]] : g[k]);
-    return { pos: cat('pos'), nor: cat('nor'), col: cat('col'), lit: cat('lit'), bid: cat('bid'), sm: cat('sm'), srf: cat('srf'), core: d ? g.pos.length / 3 : undefined };
+    const d = g.det, cat = <K extends keyof Geo & ('pos' | 'nor' | 'col' | 'lit' | 'bid' | 'sm' | 'srf' | 'suv')>(k: K) => Float32Array.from(d ? [...g[k], ...d[k]] : g[k]);
+    return { pos: cat('pos'), nor: cat('nor'), col: cat('col'), lit: cat('lit'), bid: cat('bid'), sm: cat('sm'), srf: cat('srf'), suv: cat('suv'), core: d ? g.pos.length / 3 : undefined };
   }
 
   /** Geometry of quad column q: its ground slot (`ground`) or its building cells at `tier`. Cells that are animating are left out. */
@@ -657,7 +661,7 @@ export class Town {
       any ||= this.occ.ground(v) !== 0;
     }
     if (any) for (let s = ground ? 0 : 1; s <= (ground ? 0 : maxH + 1); s++) if (!this.excluded.has(q * this.slots + s)) { this.appendCell(q, s, g, tier); if (s > 0) this.appendStilts(q, s, g, tier); }
-    if (!ground && kit2On() && this.roofIdx) for (const gi of this.roofIdx.byAnchor.get(q) ?? []) this.appendRoofGroup(gi, g, tier);
+    if (!ground && shellOn() && this.roofIdx) for (const gi of this.roofIdx.byAnchor.get(q) ?? []) this.appendRoofGroup(gi, g, tier);
     const out = this.toQ(g);
     if (tier === 1 && !ground) smoothNormals(out.pos, out.nor, out.srf); // (tier 2 is smoothed over the whole chunk in `mergeFar`)
     return out;
@@ -678,7 +682,7 @@ export class Town {
   }
 
   private processDirty(): void {
-    if (kit2On() && (this.roofIdx === null || this.roofDirty.size)) this.refreshRoofs();
+    if (shellOn() && (this.roofIdx === null || this.roofDirty.size)) this.refreshRoofs();
     for (const q of this.qDirty) this.computeQuad(q);
     this.qDirty.clear();
     this.assignDirty = this.nearDirty = true;
@@ -871,7 +875,7 @@ export class Town {
         if (mode === 'add') this.appendCell(q, s, anim, animTier);
         else {
           const og = oldCells![i]![s];
-          if (og) { anim.pos.push(...og.pos); anim.nor.push(...og.nor); anim.col.push(...og.col); anim.lit.push(...og.lit); anim.bid.push(...og.bid); anim.sm.push(...og.sm); anim.srf.push(...og.srf); }
+          if (og) { anim.pos.push(...og.pos); anim.nor.push(...og.nor); anim.col.push(...og.col); anim.lit.push(...og.lit); anim.bid.push(...og.bid); anim.sm.push(...og.sm); anim.srf.push(...og.srf); anim.suv.push(...og.suv); }
         }
       }
     });

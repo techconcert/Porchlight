@@ -88,7 +88,7 @@ function hatch(K: Kit, Pt: (s: number, o: number, z: number) => V3, N3: V3, U3: 
   for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI + 0.4; K.beam(Pt(am - 0.046 * Math.cos(a), door + 0.008, 0.15 - 0.046 * Math.sin(a)), Pt(am + 0.046 * Math.cos(a), door + 0.008, 0.15 + 0.046 * Math.sin(a)), N3, 0.011, 0.008, SLOT.RIB, 1, 0.004); }
 }
 
-export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; variant: number; kind: Opening; ground: boolean; shop: boolean; lod: boolean; seed: number; post: CornerPost; flush?: boolean; band?: boolean; porch?: boolean; /** The neighbour across this wall is water: no contact-shade skirt (it would hang over the bank). */ wet?: boolean; /** Tower wall: window columns per face (stage 5 places them; 0 = not a tower). */ cols?: number; /** A door above the ground: a stair of plank treads on two dark stringers runs down from its sill to the pier deck. */ stair?: boolean; /** Ground floor on a slope: depth (metres) of the stone foundation below the floor line, down into the ground (the template is cut at the ground in `place`); 0 none. */ found?: number; /** Ground floor on a slope: lowest height (metres above the floor line) the opening may start at, so the uphill ground never buries it (0 = the usual sill). */ lift?: number; /** Jetty: the whole wall stands this far (metres) out from the wall line, over a moulded bressummer (upper floors of Hearthmoor); 0 = none. */ jet?: number; /** Jetty at a convex corner: the wall runs on this far past the cell centre so the two walls of the turn still meet. */ ext?: number; /** This arm owns the corner post of a convex turn (the post moves out with the jetty). */ turn?: boolean; /** Viking (Frostfjord): this wall carries a floor above, so it gets a tier skirt roof at its head; `skirtExt` runs the skirt on past the cell centre (a convex corner). */ tier?: boolean; skirtExt?: number; /** Viking: the skirt runs into a perpendicular wall of another building at its centre end (a concave notch): it tapers out to nothing there. */ skirtTaper?: boolean; /** Masonry wall: rough stone courses in place of plaster, small arched windows, stone bands (towers and keeps). */ stone?: boolean; /** Timber framing pattern over the plaster: 0 none, 1 close studding, 2 braces, 3 cross. */ frame?: number; /** Medieval peasant look (Hearthmoor): wattle-and-daub with a low rubble footing, no glass anywhere (dark openings with plank shutters, open or closed), a shop is a counter hatch, no awning or lantern. */ rustic?: boolean; /** Kelp hull: how the wall turns at its centre end (-1 convex corner, 1 concave, 0 straight or none); the normals lean round the turn so the hull reads as one curved shell. */ bend?: number; /** Kit v2 (docs/visual-guide.md M2): continuous wall shell and plinth (walls2.ts); the mitre of this arm at the cell centre. */ kit2?: { turn: number } }): void {
+export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; variant: number; kind: Opening; ground: boolean; shop: boolean; lod: boolean; seed: number; post: CornerPost; flush?: boolean; band?: boolean; porch?: boolean; /** The neighbour across this wall is water: no contact-shade skirt (it would hang over the bank). */ wet?: boolean; /** Tower wall: window columns per face (stage 5 places them; 0 = not a tower). */ cols?: number; /** A door above the ground: a stair of plank treads on two dark stringers runs down from its sill to the pier deck. */ stair?: boolean; /** Ground floor on a slope: depth (metres) of the stone foundation below the floor line, down into the ground (the template is cut at the ground in `place`); 0 none. */ found?: number; /** Ground floor on a slope: lowest height (metres above the floor line) the opening may start at, so the uphill ground never buries it (0 = the usual sill). */ lift?: number; /** Jetty: the whole wall stands this far (metres) out from the wall line, over a moulded bressummer (upper floors of Hearthmoor); 0 = none. */ jet?: number; /** Jetty at a convex corner: the wall runs on this far past the cell centre so the two walls of the turn still meet. */ ext?: number; /** This arm owns the corner post of a convex turn (the post moves out with the jetty). */ turn?: boolean; /** Viking (Frostfjord): this wall carries a floor above, so it gets a tier skirt roof at its head; `skirtExt` runs the skirt on past the cell centre (a convex corner). */ tier?: boolean; skirtExt?: number; /** Viking: the skirt runs into a perpendicular wall of another building at its centre end (a concave notch): it tapers out to nothing there. */ skirtTaper?: boolean; /** Masonry wall: rough stone courses in place of plaster, small arched windows, stone bands (towers and keeps). */ stone?: boolean; /** Timber framing pattern over the plaster: 0 none, 1 close studding, 2 braces, 3 cross. */ frame?: number; /** Medieval peasant look (Hearthmoor): wattle-and-daub with a low rubble footing, no glass anywhere (dark openings with plank shutters, open or closed), a shop is a counter hatch, no awning or lantern. */ rustic?: boolean; /** Kelp hull: how the wall turns at its centre end (-1 convex corner, 1 concave, 0 straight or none); the normals lean round the turn so the hull reads as one curved shell. */ bend?: number; /** Kit v2 (docs/visual-guide.md M2): continuous wall shell and plinth (walls2.ts); the mitre of this arm at the cell centre. */ shell?: { turn: number } }): void {
   const { arm, owner, other, variant, kind, ground, lod, seed, post: corner } = a;
   const E = !!extras().eastern, V = !!extras().viking, shop = a.shop && !V, BU = V ? BULGE_V : BULGE;
   const jet = a.jet ?? 0, ext = jet > 0 ? a.ext ?? 0 : 0, stoneW = !!a.stone, band0 = (!!a.band && !E) || stoneW; // (eastern: no stone band on a tall storey)
@@ -258,7 +258,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
     K.quad(Pt(a0, 0, z0), Pt(a1, 0, z0), Pt(a1, 0, z1), Pt(a0, 0, z1), slot, N3, [0.97, 0.97, top, top]);
   };
   if (ext > 0) piece(-ext, 0, zb, FH); // a convex jetty corner: the wall runs on past the cell centre to meet the other wall of the turn
-  const k2: ArmFrame | null = a.kit2 && !stoneW ? { Pt, wn, LM, turn: a.kit2.turn, U3, N3 } : null;
+  const k2: ArmFrame | null = a.shell && !stoneW ? { Pt, wn, LM, turn: a.shell.turn, U3, N3 } : null;
   if (k2) {
     const h = op && !ovl ? op : null, hra = h ? (h.a2 - h.a1) / 2 : 0, ham = h ? (h.a1 + h.a2) / 2 : 0, na = lod ? 2 : ARCH;
     wallShell(K, k2, {
@@ -424,7 +424,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
     if (!lod && !WILD) {
       const tb = E ? SLOT.RAIL : AL ? SLOT.TRIM : SLOT.TIMBER, o0 = -0.012; // eastern: dark-brown wood frames and lattice, not black
       // Frame lining the opening: full-height jambs, head and sill between them.
-      const oc = o0 + 0.008, fr = shopWin ? 0.03 : E ? 0.006 : AL ? 0.009 : 0.019, jb = shopWin ? fr * 0.8 : FB / 2;
+      const oc = o0 + 0.008, fr = shopWin ? 0.036 : E ? 0.006 : AL ? 0.009 : 0.026, jb = shopWin ? fr * 0.8 : FB / 2;
       swp(ln(a1 + jb, oc, z0, a1 + jb, zSide), fr, tb);
       swp(ln(a2 - jb, oc, z0, a2 - jb, zSide), fr, tb);
       if (arch) {
@@ -475,14 +475,14 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
           const leaf = (x0: number, x1: number, lean: number) => { for (let q = 0; q < 2; q++) { const xa = x0 + ((x1 - x0) * q) / 2 + (x1 > x0 ? 0.003 : -0.003), xb = x0 + ((x1 - x0) * (q + 1)) / 2 - (x1 > x0 ? 0.003 : -0.003), sh = q ? 0.9 : 1; K.beam(Pt((xa + xb) / 2 + lean, 0.006, z0 - 0.008), Pt((xa + xb) / 2 - lean, 0.006, z1 + 0.008), N3, Math.abs(xb - xa), 0.018, SLOT.SHUTTER, sh, 0.008); } };
           if (open) { leaf(a1 - 0.002 - 2 * hw * 0.5, a1 - 0.002, tl); leaf(a2 + 0.002, a2 + 0.002 + 2 * hw * 0.5, tl); }
           else { if (ajar) leaf(a1 - 0.002 - 2 * hw * 0.5, a1 - 0.002, tl); else leaf(a1 + 0.004, am - 0.002, 0); leaf(am + 0.002, a2 - 0.004, 0); if (!ajar) K.beam(Pt(a1 - 0.012, 0.022, (z0 + z1) / 2), Pt(a2 + 0.012, 0.022, (z0 + z1) / 2), N3, 0.022, 0.014, SLOT.TIMBER, 0.95, 0.006); }
-        } else if (!shop && variant === 1 && !stoneW && !R) {
+        } else if (!shop && variant === 1 && !stoneW && !R && !a.shell) {
           // Shutters: broad leaves, each a few degrees off true (the right one swings a little out at the top).
           const tl = (r(5) - 0.5) * 0.02, tr = (r(6) - 0.5) * 0.02;
           K.beam(Pt(a1 - 0.045 + tl, 0.004, z0 - 0.01), Pt(a1 - 0.045 - tl, 0.004, z1 + 0.01), N3, 0.062, 0.022, SLOT.SHUTTER, 1, 0.014);
           K.beam(Pt(a2 + 0.045 + tr, 0.004, z0 - 0.01), Pt(a2 + 0.045 - tr, 0.004, z1 + 0.01), N3, 0.062, 0.022, SLOT.SHUTTER, 1, 0.014);
         } else if (!shop && variant === 2 && !R && !(k2 && ground)) K.beam(Pt(a1 - 0.02, 0, z0 - 0.014), Pt(a2 + 0.02, 0, z0 - 0.014), N3, 0.028, 0.04, SLOT.STONEB + owner, 1.0);
         // Flower box under an upper-floor window: a timber box with domed foliage and a few blooms.
-        if (!ground && !shop && variant !== 2 && r(3) < 0.5 && !stoneW && !R) {
+        if (!ground && !shop && variant !== 2 && r(3) < 0.5 && !stoneW && !R && !a.shell) {
           const zc = z0 - 0.045, w0 = a1 - 0.005, w1 = a2 + 0.005;
           K.beam(Pt(w0, 0.0, zc), Pt(w1, 0.0, zc), N3, 0.07, 0.058, SLOT.TIMBER, 0.95, 0.016);
           const nb = Math.max(4, Math.round((w1 - w0) / 0.06));
@@ -603,6 +603,26 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
   } else if (!MUD && !HAB && !E) {
     K.quad(Pt(0, 0.003, FH - HEAD_H), Pt(LM, 0.003, FH - HEAD_H), Pt(LM, 0.003, FH), Pt(0, 0.003, FH), tb, N3);
     if (flush) K.quad(Pt(0, 0.003, zb), Pt(0.06, 0.003, zb), Pt(0.06, 0.003, FH - HEAD_H), Pt(0, 0.003, FH - HEAD_H), tb, N3);
+  }
+  // The Bay's life at the wall: shutters, a flower box or a little awning at a window, a hood over a door. Bold boxes, the same at every distance.
+  const cosy = !!a.shell && !R && !V && !AL && !E && !MUD && !HAB && !WILD && !MET;
+  if (cosy && op && !ovl && !shop && kind === 'window') {
+    const pick = r(3), { a1, a2, z0, z1 } = op;
+    if (pick < 0.3 && a1 > 0.08 && a2 < LM - 0.08) for (const [s0, s1] of [[a1 - 0.085, a1 - 0.012], [a2 + 0.012, a2 + 0.085]] as [number, number][]) bx(s0, s1, 0, 0.032, z0 - 0.012, z1 + 0.012, SLOT.SHUTTER, 1, 'b');
+    else if (pick < 0.62) {
+      bx(a1 - 0.015, a2 + 0.015, 0, 0.085, z0 - 0.085, z0 - 0.015, SLOT.TIMBER, 0.95, '');
+      bx(a1, a2, 0.01, 0.08, z0 - 0.02, z0 + 0.035, SLOT.LEAF, 1.05, 'b');
+      if (!lod) for (const f of [0.2, 0.55, 0.85]) bx(a1 + (a2 - a1) * f - 0.022, a1 + (a2 - a1) * f + 0.022, 0.04, 0.095, z0 + 0.005, z0 + 0.055, SLOT.BLOOM, 1.1, 'b');
+    } else if (pick < 0.8) K.quad(Pt(a1 - 0.03, -0.006, z1 + 0.075), Pt(a2 + 0.03, -0.006, z1 + 0.075), Pt(a2 + 0.03, 0.13, z1 + 0.005), Pt(a1 - 0.03, 0.13, z1 + 0.005), SLOT.AWNINGB + owner, [nx * 0.5, ny * 0.5, 1], [1, 1, 1.08, 1.08]);
+    bx(a1 - 0.025, a2 + 0.025, 0, 0.045, z0 - 0.022, z0 + 0.004, SLOT.STONEB + owner, 1.1, 'b'); // a chunky sill
+  }
+  if (cosy && op && !shop && kind === 'door' && !a.porch) {
+    const x0 = op.a1 - 0.07, x1 = op.a2 + 0.07, zb0 = DOOR_H + 0.07, zt0 = DOOR_H + 0.17, o1 = 0.19;
+    const roof: [V3, V3, V3, V3] = [Pt(x0, -0.006, zt0), Pt(x1, -0.006, zt0), Pt(x1, o1, zb0), Pt(x0, o1, zb0)];
+    K.quad(...roof, SLOT.ROOF + owner, [nx * 0.5, ny * 0.5, 1], [0.9, 0.9, 1.05, 1.05]);
+    K.quad(...roof, SLOT.TIMBER, [-nx * 0.5, -ny * 0.5, -1], [0.55, 0.55, 0.65, 0.65]);
+    bx(x0, x1, o1 - 0.03, o1, zb0 - 0.03, zb0, SLOT.TIMBER, 1, '');
+    if (!lod) for (const s of [x0 + 0.02, x1 - 0.045]) K.beam(Pt(s + 0.012, 0.0, DOOR_H - 0.07), Pt(s + 0.012, o1 - 0.025, zb0 - 0.02), U3, 0.028, 0.026, SLOT.TIMBER, 0.9, 0.001);
   }
   if (!band0 && !lod) {
     // Half post at the middle of the wall edge: the neighbouring cell's arm builds the mirrored half, so a straight wall carries a post every arm length.
@@ -730,7 +750,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
   }
   if ((V || E) && a.tier && !a.stair) skirt(K, Pt, N3, LM, owner, a.skirtExt ?? 0, lod, !!a.skirtTaper);
   // Contact shade on the ground beside the wall.
-  if (ground && !a.wet && !a.kit2) K.quad(Pt(0, 0, 0.03 * FH), Pt(LM, 0, 0.03 * FH), Pt(LM, 0.13 * QUAD, 0.02 * FH), Pt(0, 0.13 * QUAD, 0.02 * FH), SLOT.SKIRT, UP);
+  if (ground && !a.wet && !a.shell) K.quad(Pt(0, 0, 0.03 * FH), Pt(LM, 0, 0.03 * FH), Pt(LM, 0.13 * QUAD, 0.02 * FH), Pt(0, 0.13 * QUAD, 0.02 * FH), SLOT.SKIRT, UP);
 }
 
 type PtFn = (s: number, o: number, z: number) => V3;

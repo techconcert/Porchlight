@@ -1,3 +1,4 @@
+import { UV_CODE } from '../../theme/surfaces';
 import { Color } from 'three';
 import type { Warp } from '../../modules/shell/roofinfo';
 import type { Grid } from '../../grid/grid';
@@ -38,8 +39,8 @@ const baked = () => theme().palette.baked;
 const tmp = new Color();
 /** `lit` per vertex: 0 for most surfaces; window glass carries a switch-on threshold (negative for workplaces). */
 /** `bid`: building id of the cell (index into the home-occupied texture). */
-export interface Geo { pos: number[]; nor: number[]; col: number[]; lit: number[]; bid: number[]; sm: number[]; srf: number[]; /** QA only (src/qa/meshcheck.ts): when set, the colour slot of every triangle is recorded here; rendering never reads it. */ tag?: number[]; /** Set while building tier 2 buildings: small parts go to `det`. */ split?: boolean; /** Tier 2 buildings: the triangles of the small parts (DETAIL_SLOTS) go here and follow the rest in the far copy, which stops short of them at a distance. */ det?: Geo }
-export const newGeo = (): Geo => ({ pos: [], nor: [], col: [], lit: [], bid: [], sm: [], srf: [] });
+export interface Geo { pos: number[]; nor: number[]; col: number[]; lit: number[]; bid: number[]; sm: number[]; srf: number[]; /** Surface coordinates (metres along the course, up the slope) of vertices whose material code is raised by `UV_CODE`; else 0, 0. */ suv: number[]; /** QA only (src/qa/meshcheck.ts): when set, the colour slot of every triangle is recorded here; rendering never reads it. */ tag?: number[]; /** Set while building tier 2 buildings: small parts go to `det`. */ split?: boolean; /** Tier 2 buildings: the triangles of the small parts (DETAIL_SLOTS) go here and follow the rest in the far copy, which stops short of them at a distance. */ det?: Geo }
+export const newGeo = (): Geo => ({ pos: [], nor: [], col: [], lit: [], bid: [], sm: [], srf: [], suv: [] });
 /** Parts too small to see from afar (timber, rails, shutters, iron, steps, lanterns, blooms, foliage): the far copy of a chunk draws them only within TIERS.detail of the camera. */
 export const DETAIL_SLOTS = new Set<number>([SLOT.TRIM, SLOT.SHUTTER, SLOT.LINE, SLOT.RIB, SLOT.TIMBER, SLOT.IRON, SLOT.STEP, SLOT.LEAF, SLOT.RAIL, SLOT.BLOOM, SLOT.LAMP]);
 /** The slots of a waterfall quad that are cut finer (the meadow beside the fall). */
@@ -214,7 +215,7 @@ export function place(ctx: PlaceCtx, key: string, make: () => Template, q: numbe
       else if (lie) { const sx = p[j * 3]!, sy = -p[j * 3 + 2]!, gX = (ctx.groundAt(sx + 0.02, sy) - ctx.groundAt(sx - 0.02, sy)) / 0.04, gZ = (ctx.groundAt(sx, sy - 0.02) - ctx.groundAt(sx, sy + 0.02)) / 0.04, gl = Math.hypot(gX, 1, gZ); o.nor.push(-gX / gl, 1 / gl, -gZ / gl); o.sm.push(0); }
       else { o.nor.push(nx, ny, nz); o.sm.push(0); }
       o.lit.push(s === SLOT.BANKMIX || s === SLOT.BANKWET ? BANK_LIT + (GROUND_LIT - BANK_LIT) * mix : lit); // (a bank takes the ground's night tint only as far as it has turned to sand: its stone part is lit like every other stone)
-      o.bid.push(bid); o.srf.push(srf);
+      o.bid.push(bid); o.srf.push(srf); o.suv.push(0, 0);
       if (j === 0 && g.tag) g.tag.push(s);
       if (s === SLOT.WATER) {
         // River depth in red. Green and blue (see RIVER_TINT): on a waterfall quad the direction the water runs (world x, z); elsewhere green is 0 and blue the slope of the land the water follows (the rapids' foam).
@@ -273,14 +274,14 @@ export function cellBid(ctx: PlaceCtx, slot: number, vid: number[]): number {
   return slot === 0 ? 0 : sv !== undefined ? Math.max(0, ctx.unit[level * V + sv]!) : fv === undefined ? 0 : Math.max(0, ctx.unit[(ctx.occ.floors(fv) - 1) * V + fv]!);
 }
 
-/** Kit v2: append a roof built by theme/bay/kit/roof2.ts to a geometry. `base` is the roof colour; shade acts as in `place` (below 1 darkens a little, above 1 lightens). */
-export function appendRoof(g: Geo, roof: { tris: readonly (readonly { p: number[]; n: number[]; s: number }[])[] }, base: [number, number, number], bid: number, srf: number): void {
+/** Append a roof built by theme/bay/kit/roof2.ts to a geometry. `base` is the roof colour; shade acts as in `place` (below 1 darkens a little, above 1 lightens). */
+export function appendRoof(g: Geo, roof: { tris: readonly (readonly { p: number[]; n: number[]; s: number; uv?: readonly [number, number] }[])[] }, base: [number, number, number], bid: number, srf: number): void {
   for (const tri of roof.tris) {
     for (const v of tri) {
       const occl = Math.max(0, 1 - v.s), lighter = Math.max(1, v.s);
       g.pos.push(v.p[0]!, v.p[1]!, v.p[2]!); g.nor.push(v.n[0]!, v.n[1]!, v.n[2]!);
       g.col.push(Math.min(1, base[0] * lighter) * (1 - 0.42 * occl), Math.min(1, base[1] * lighter) * (1 - 0.48 * occl), Math.min(1, base[2] * lighter) * (1 - 0.54 * occl)); // (kit v2: stronger course shadow so pale roofs read too)
-      g.lit.push(ROOF_LIT); g.bid.push(bid); g.sm.push(0); g.srf.push(srf);
+      g.lit.push(ROOF_LIT); g.bid.push(bid); g.sm.push(0); g.srf.push(v.uv ? srf + UV_CODE : srf); g.suv.push(v.uv?.[0] ?? 0, v.uv?.[1] ?? 0);
     }
     g.tag?.push(SLOT.ROOF);
   }

@@ -2,9 +2,9 @@
 // Each vertex carries `srf`, its material code (theme/surfaces.ts). The two coordinates come from the world position and the face: `v` is the height (courses are level, parallel to the eave, and continuous over
 // a whole roof), `u` runs horizontally along the face. A feature that shrinks towards 2 pixels fades to its own average tone, so nothing shimmers; course shadows last longest.
 import type { Material } from 'three';
-import { MAT, type Mat } from '../theme/surfaces';
+import { MAT, UV_CODE, type Mat } from '../theme/surfaces';
 
-const PARS = `varying vec3 vSw; varying float vSrf;
+const PARS = `varying vec3 vSw; varying float vSrf; varying vec2 vSuv;
 float sh1(vec2 p) { vec3 q = fract(p.xyx * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float sn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(sh1(i), sh1(i + vec2(1.0, 0.0)), f.x), mix(sh1(i + vec2(0.0, 1.0)), sh1(i + 1.0), f.x), f.y); }
 /* 1 while a feature of size s is several pixels wide (f: metres per pixel), 0 as it nears 'lo' pixels */
@@ -136,17 +136,24 @@ const BODY = `if (vSrf > 0.5) {
   float ang = flat_ ? 0.0 : floor(atan(wn.x, -wn.z) * 2.5465 + 0.5) / 2.5465;
   vec2 t = vec2(cos(ang), sin(ang));
   int k = int(vSrf + 0.5);
+  bool own = k >= ${UV_CODE}; /* the roof brings its own coordinates: rows parallel to the eave, one tile size */
+  if (own) { k -= ${UV_CODE}; flat_ = false; }
   bool roof = k <= ${MAT.pan};
   float kv = roof ? 1.45 : 1.0; /* metres up a roof slope per metre of height */
   vec2 p = flat_ ? vSw.xz : vec2(dot(vSw.xz, t), vSw.y * kv);
   vec2 f = flat_ ? abs(dx.xz) + abs(dy.xz) : vec2(abs(dot(dx.xz, t)) + abs(dot(dy.xz, t)), (abs(dx.y) + abs(dy.y)) * kv);
+  vec2 du = dFdx(vSuv), dv = dFdy(vSuv);
+  if (own) { p = vSuv; f = abs(du) + abs(dv); }
   vec3 s = surfaceAt(k, p, f, vSw, flat_);
   if (k == ${MAT.grass}) s = mix(vec3(1.0, 0.0, 0.0), s, smoothstep(1.0, 1.2, diffuseColor.g / max(max(diffuseColor.r, diffuseColor.b), 0.001))); /* the beach and bare stone keep still */
   diffuseColor.rgb *= max(s.x, 0.3);
   vec3 tu = mat3(viewMatrix) * (flat_ ? vec3(1.0, 0.0, 0.0) : vec3(t.x, 0.0, t.y));
+  vec3 up_ = flat_ ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
+  float det = du.x * dv.y - dv.x * du.y;
+  if (own && abs(det) > 1e-12) { tu = mat3(viewMatrix) * ((dx * dv.y - dy * du.y) / det); up_ = (dy * du.x - dx * dv.x) / det; }
   tu = normalize(tu - normal * dot(tu, normal));
   vec3 tv = cross(normal, tu);
-  if (dot(tv, mat3(viewMatrix) * (flat_ ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0))) < 0.0) tv = -tv;
+  if (dot(tv, mat3(viewMatrix) * up_) < 0.0) tv = -tv;
   normal = normalize(normal + (tu * s.y + tv * s.z) * 0.6);
 }`;
 
@@ -157,8 +164,8 @@ export function withSurface<M extends Material>(m: M, all?: Mat): M {
   m.onBeforeCompile = (sh, r) => {
     before.call(m, sh, r);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', `#include <common>\n${one ? '' : 'attribute float srf;\n'}varying vec3 vSw;\nvarying float vSrf;`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvSrf = ${one ?? 'srf'};\nvSw = (modelMatrix * vec4(position, 1.0)).xyz;`);
+      .replace('#include <common>', `#include <common>\n${one ? '' : 'attribute float srf;\nattribute vec2 suv;\n'}varying vec3 vSw;\nvarying float vSrf;\nvarying vec2 vSuv;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvSrf = ${one ?? 'srf'};\nvSuv = ${one ? 'vec2(0.0)' : 'suv'};\nvSw = (modelMatrix * vec4(position, 1.0)).xyz;`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>\n${PARS}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${BODY}`);

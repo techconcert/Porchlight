@@ -1,12 +1,12 @@
 // The fixed views of docs/visual-guide.md section 13 for one world: play (34 units), street (12), close (4), far (whole island) at noon, golden hour and night at 12 and 34, a phone portrait play view,
 // and the play view right after opening, before the near detail has streamed in. Writes JPGs, a contact sheet and the noon play view's saturation and value (mean and 90th percentile).
 // Run: WORLD=bay CHROME_PATH=/opt/pw-browsers/chromium PORT=5181 node e2e/views.mjs  -> /mnt/project-files/r14/views/<world>/ (override with OUT=dir/)
-// ENV: SEED=7 YAW=0.7 (camera yaw, radians) SHOTS=play,night12 (a subset) KIT2=1
+// ENV: SEED=7 YAW=0.7 (camera yaw, radians) SHOTS=play,night12 (a subset)
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { launch } from './fixtures.mjs';
 const world = process.env.WORLD ?? 'bay', OUT = process.env.OUT ?? `/mnt/project-files/r14/views/${world}/`;
 mkdirSync(OUT, { recursive: true });
-const f = await launch({ port: +(process.env.PORT ?? 5181), dsf: 1, frozen: true, query: `?world=${world}&worlds=all${process.env.KIT2 ? '&kit2=1' : ''}` });
+const f = await launch({ port: +(process.env.PORT ?? 5181), dsf: 1, frozen: true, query: `?world=${world}&worlds=all` });
 const { page, errors, wait, at } = f;
 await page.evaluate((sd) => { const { view, generate } = window.porchlight; view.controls.maxDistance = 1000; generate(sd); }, +(process.env.SEED ?? 7));
 await wait(2500);

@@ -5,6 +5,9 @@ import { Kit, Tris } from '../../../modules/kit';
 import { FLOOR_HEIGHT } from '../../../config';
 import { rules } from '../rules';
 import { canonicalKinds, pickModule, selectBuilding, statesOf, type States } from '../../../modules/select';
+import { setShells } from './roof2';
+
+setShells(false); // (these check the per-cell templates the other worlds draw)
 
 const all81 = Array.from({ length: 81 }, (_, c) => statesOf(c));
 
@@ -69,7 +72,7 @@ describe('module selection', () => {
 
   // Terrace mask of a cell as the renderer derives it for an isolated stack: a roof corner next to a taller (state 2) corner.
   const terrOf = (s: States) => s.reduce((m, v, k) => m | (v === 1 && (s[(k + 1) % 4] === 2 || s[(k + 3) % 4] === 2) ? 1 << k : 0), 0);
-  it('a lower section beside a taller one is a flat deck: no roof geometry above the deck, rail and props', () => {
+  it('a lower section beside a taller one is a flat deck: no roof geometry above the deck, parapet and roof furniture', () => {
     let terraces = 0;
     for (const s of all81) {
       const terr = terrOf(s);
@@ -89,12 +92,11 @@ describe('module selection', () => {
     }
     expect(terraces).toBeGreaterThan(10);
   });
-  it('a deck has a coping band and a rail on its open sides, and no rail against the taller wall', () => {
+  it('a deck has a capped parapet on its open sides, and none against the taller wall', () => {
     const slots = (c: States, k: number) => { const T = new Tris(); roofCorner(new Kit(T), c, k, { lod: false, seed: 3, gable: 0, blind: 0, chimney: false, terr: 1 << k }, false); return new Set(T.slot); };
     const open = slots([1, 0, 0, 0], 0), walled = slots([1, 2, 2, 2], 0);
-    expect(open.has(SLOT.RAIL)).toBe(true); // rail on the open sides
-    expect(open.has(SLOT.ROOF)).toBe(true); // coping in the roof colour
-    expect(walled.has(SLOT.RAIL)).toBe(false); // every side is the taller wall
+    expect(open.has(SLOT.STONE)).toBe(true); // the parapet cap on the open sides
+    expect(walled.has(SLOT.STONE)).toBe(false); // every side is the taller wall
   });
   it('roofs next to a terrace end in an eave at its height, never in a ridge', () => {
     for (const s of all81) {

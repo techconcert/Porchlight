@@ -12,7 +12,7 @@ import type { Footing } from './slope';
 
 /** R4.9 (#56): buildings on levels. Foundation down into the ground, openings never buried by the uphill ground, door and garage rules. */
 const SEEDS = [1, 2, 3, 4, 5];
-interface Geo { pos: number[]; nor: number[]; col: number[]; lit: number[]; bid: number[]; sm: number[]; srf: number[] }
+interface Geo { pos: number[]; nor: number[]; col: number[]; lit: number[]; bid: number[]; sm: number[]; srf: number[]; suv: number[] }
 type Priv = { appendCell(q: number, slot: number, g: Geo, tier: number): boolean };
 
 function town(seed: number): World {
@@ -29,7 +29,7 @@ function cells(w: World): Cell[] {
   for (let q = 0; q < grid.quadCount; q++) {
     const vs = [0, 1, 2, 3].map((k) => grid.quads[q * 4 + k]!);
     if (!vs.some((v) => occ.solid(v, 0))) continue;
-    const geo: Geo = { pos: [], nor: [], col: [], lit: [], bid: [], sm: [], srf: [] };
+    const geo: Geo = { pos: [], nor: [], col: [], lit: [], bid: [], sm: [], srf: [], suv: [] };
     if (!T.appendCell(q, 1, geo, 0)) continue;
     const sv = vs.find((v) => occ.solid(v, 0))!;
     out.push({ q, level: occ.level(sv), baseY: occ.groundY(sv), geo, ft: null });

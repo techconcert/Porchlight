@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { setShells } from './roof2';
+
+setShells(false); // (these check the per-cell templates the other worlds draw)
 
 /**
  * Roofs are seam-free: where two cells share a roof border, the vertices on it (slab nodes, rim top) sit at the same world point and carry the same
