@@ -24,7 +24,7 @@ export const TILE_W: Partial<Record<string, number>> = { scallop: 0.16, slate: 0
 export interface RoofGeo { tris: [RV, RV, RV][] }
 
 const RM = rules.roofRise * FLOOR_HEIGHT;
-const GRID_N = [6, 4, 3]; // samples per quadrant side at tier 0, 1, 2
+const GRID_N = [6, 4, 2]; // samples per quadrant side at tier 0, 1, 2
 const SOFFIT = 0.075;
 const CAP_R = 0.06;
 // Eave and verge: one rounded fascia section (outward a, up b from the surface edge) swept along every boundary loop. Radius 0.04 = the spec's small radius; it sticks 0.04 past the clip line, so with the 0.055 surface overhang the eave reaches about 0.095.

@@ -141,7 +141,7 @@ type Dress = (K: Kit, x: number, y: number, dir: V3, k: number, id: number) => v
 
 /** A striped parasol over a round table with two stools. */
 const parasol: Dress = (K, x, y, dir, k, id) => {
-  K.prism(x, y, 0.012, 0, 0.32, SLOT.TIMBER, 0.003, 1);
+  K.prism(x, y, 0.012, 0, 0.32, SLOT.DOOR, 0.003, 1);
   K.prism(x, y, 0.085, 0.085, 0.105, SLOT.PLANK, 0.008, 1.1);
   for (const e of [-0.14, 0.14]) K.prism(x + dir[0] * e, y + dir[1] * e, 0.035, 0, 0.06, SLOT.DOOR, 0.012, 1);
   const n = 8, R = 0.21, apex: V3 = [x, y, 0.39], at = (i: number): V3 => [x + R * Math.cos((i / n) * 2 * Math.PI + id), y + R * Math.sin((i / n) * 2 * Math.PI + id), 0.29];
@@ -155,7 +155,7 @@ const parasol: Dress = (K, x, y, dir, k, id) => {
 /** A timber pergola with a leafy vine over the slats. */
 const pergola: Dress = (K, x, y, dir, _k, id) => {
   const F = new Frame([x, y, 0], dir[0], dir[1]), w = 0.2, d = 0.15;
-  for (const [a, b] of [[-w, -d], [w, -d], [-w, d], [w, d]] as const) K.box(F, [a - 0.014, b - 0.014, 0], [a + 0.014, b + 0.014, 0.3], SLOT.TIMBER, 1, 'b');
+  for (const [a, b] of [[-w, -d], [w, -d], [-w, d], [w, d]] as const) K.box(F, [a - 0.014, b - 0.014, 0], [a + 0.014, b + 0.014, 0.3], SLOT.DOOR, 1, 'b');
   for (let i = 0; i < 5; i++) { const a = -w + (i * w) / 2; K.box(F, [a - 0.016, -d - 0.04, 0.3], [a + 0.016, d + 0.04, 0.325], SLOT.DOOR, 1.05, 'b'); }
   for (let i = 0; i < 3; i++) { const p = F.at(-w + rnd(id, 70 + i) * 2 * w, (rnd(id, 80 + i) - 0.5) * d, 0); K.prism(p[0], p[1], 0.07, 0.315, 0.37, SLOT.LEAF, 0.03, 1 + 0.1 * i); }
 };
@@ -163,7 +163,7 @@ const pergola: Dress = (K, x, y, dir, _k, id) => {
 /** A long planter box with round shrubs and blooms. */
 const planter: Dress = (K, x, y, dir, _k, id) => {
   const F = new Frame([x, y, 0], dir[0], dir[1]);
-  K.box(F, [-0.19, -0.065, 0], [0.19, 0.065, 0.09], SLOT.TIMBER, 1, 'b');
+  K.box(F, [-0.19, -0.065, 0], [0.19, 0.065, 0.09], SLOT.DOOR, 1, 'b');
   for (let i = 0; i < 3; i++) {
     const p = F.at(-0.12 + i * 0.12, 0, 0), r = 0.06 + 0.025 * rnd(id, 60 + i);
     K.prism(p[0], p[1], r, 0.08, 0.1 + r * 1.5, SLOT.LEAF, r * 0.45, 0.95 + 0.1 * i);
@@ -174,7 +174,7 @@ const planter: Dress = (K, x, y, dir, _k, id) => {
 /** Washing on a line between two posts. */
 const washing: Dress = (K, x, y, dir, k, id) => {
   const F = new Frame([x, y, 0], dir[0], dir[1]), w = 0.23;
-  for (const a of [-w, w]) K.box(F, [a - 0.012, -0.012, 0], [a + 0.012, 0.012, 0.28], SLOT.TIMBER, 1, 'b');
+  for (const a of [-w, w]) K.box(F, [a - 0.012, -0.012, 0], [a + 0.012, 0.012, 0.28], SLOT.DOOR, 1, 'b');
   K.box(F, [-w, -0.004, 0.262], [w, 0.004, 0.27], SLOT.RAIL, 1, '');
   const cols = [SLOT.AWNING, SLOT.RIB, SLOT.AWNINGB + k];
   for (let i = 0; i < 3; i++) {
@@ -200,7 +200,7 @@ const rug: Dress = (K, x, y, dir, k, id) => {
 function bench(K: Kit, x: number, y: number, dir: V3, id: number): void {
   const F = new Frame([x, y, 0], dir[0], dir[1]), t = 0.9 + 0.2 * rnd(id, 7);
   K.box(F, [-0.11, -0.036, 0.044], [0.11, 0.036, 0.058], SLOT.DOOR, t, 'b');
-  for (const e of [-0.088, 0.072]) K.box(F, [e, -0.032, 0], [e + 0.016, 0.032, 0.044], SLOT.TIMBER, 1, 'bt');
+  for (const e of [-0.088, 0.072]) K.box(F, [e, -0.032, 0], [e + 0.016, 0.032, 0.044], SLOT.DOOR, 1, 'bt');
 }
 
 /**

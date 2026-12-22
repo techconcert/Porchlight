@@ -457,7 +457,7 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
   };
   const gableWall = (alongS: boolean) => {
     // Vertical gable end on the dual border s = 1 (or t = 1): plaster up to the roof edge, with a rake board under the overhanging shingles.
-    const n = 4, wallSlot = extras().eastern ? SLOT.TRIM : SLOT.WALL + k; // (eastern: a dark timber gable end)
+    const n = o.shell && o.lod ? 2 : 4, wallSlot = extras().eastern ? SLOT.TRIM : SLOT.WALL + k; // (eastern: a dark timber gable end)
     const edge = (u: number, ext = 1): V3 => (alongS ? S.p3(1, u * ext) : S.p3(u * ext, 1));
     const m = alongS ? mid(k) : mid((k + 3) % 4);
     const dirOut: V3 = [Math.sign(m[0] - P[k]![0]), Math.sign(m[1] - P[k]![1]), 0];
