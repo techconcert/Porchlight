@@ -204,5 +204,6 @@ export const events: EventKit = { ...bayEvents, stalls: 4, stall, boxes: 1, wind
 export const props: PropKit = {
   ...bayProps,
   coats: coatsRGB,
+  yard: undefined, treeVariants: 1,
   sway: true, tree, treeGlow, lamp: padLight, fence: bermRail, barrel: drum, crate: (b: Builder, x: number, y: number, z: number, sz: number) => clam(b, x, y, z, sz * 9, 0, Math.round((x + z) * 100)), vegBed: rocks, flowers: pebbles, bench: seat, pond, fountain, hitch: bay, decor,
 };

@@ -25,6 +25,6 @@ export const props: PropKit = {
   treeSizes: [0.9, 1.25, 1.75],
   groundShade: 0x14240c,
   coats: coatsRGB,
-  tree, treeGlow, treeVariants: TREE_VARIANTS, lamp: (_b, _g, x, z) => [x, 0, z], fence: none, barrel: (b, x, z, lod = 0) => stump(b, x, z, lod, Math.round(x * 50)), crate: (b, x, _y, z, s) => boulder(b, x, z, s * 0.4, 0, Math.round(x * 30)), vegBed: forestFloor, flowers: ferns,
+  tree, treeGlow, treeVariants: TREE_VARIANTS, lamp: (_b, _g, x, z) => [x, 0, z], fence: none, barrel: (b, x, z, lod = 0) => stump(b, x, z, lod, Math.abs(Math.round(x * 50))), crate: (b, x, _y, z, s) => boulder(b, x, z, s * 0.4, 0, Math.abs(Math.round(x * 30))), vegBed: forestFloor, flowers: ferns,
   bench: (b, x, z, lod = 0) => log(b, x, z, 0.4, lod, 2), pathStrip, pathRound, pond: rockPool, fountain: rockPool, hitch: none,
 };
