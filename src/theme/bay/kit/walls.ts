@@ -730,6 +730,23 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
     }
   }
 
+  // A hall's entrance (Frostfjord): carved jambs, two crossing gable boards over the door and a painted shield either side; the same at every distance, fewer sides far off.
+  if (V && kind === 'door' && op) {
+    const n = lod ? 6 : 10, face = (s: number, o: number, z: number) => Pt(s, o, z);
+    for (const s of [op.a1 - 0.035, op.a2 + 0.035]) K.beam(face(s, 0.02, 0), face(s, 0.02, DOOR_H + 0.05), N3, 0.05, 0.04, SLOT.DOOR, 1.15, lod ? 0.001 : 0.014);
+    for (const [from, to] of [[op.a1 - 0.11, ac + 0.05], [op.a2 + 0.11, ac - 0.05]] as const) K.beam(face(from, 0.045, DOOR_H + 0.015), face(to, 0.045, DOOR_H + 0.2), N3, 0.035, 0.045, SLOT.DOOR, 1.3, lod ? 0.001 : 0.012);
+    for (const [s, sl] of [[op.a1 - 0.14, SLOT.AWNING], [op.a2 + 0.27, SLOT.SNOWCAP]] as const) {
+      if (s < 0.1 || s > LM - 0.1 || (a.shop && sl === SLOT.AWNING)) continue; // (a shop hangs its sign there)
+      const zc = 0.21, rim = (r: number, i: number, o: number) => face(s + r * Math.cos((i / n) * 6.2832), o, zc + r * Math.sin((i / n) * 6.2832));
+      for (let i = 0; i < n; i++) {
+        const quarter = Math.floor((i * 4) / n) % 2 ? sl : sl === SLOT.AWNING ? SLOT.SNOWCAP : SLOT.AWNING;
+        K.tri(face(s, 0.062, zc), rim(0.105, i, 0.05), rim(0.105, i + 1, 0.05), quarter, N3, 1.05, 1, 1);
+        K.quad(rim(0.105, i, 0.05), rim(0.125, i, 0.04), rim(0.125, i + 1, 0.04), rim(0.105, i + 1, 0.05), SLOT.TIMBER, N3, [0.9, 0.8, 0.8, 0.9]);
+        K.tri(face(s, 0.09, zc), rim(0.028, i, 0.06), rim(0.028, i + 1, 0.06), SLOT.IRON, N3, 1.4, 1, 1);
+      }
+    }
+  }
+
   // Lantern beside the door (hero lantern): an iron bracket arm, a warm glass body that glows after dusk, a dark iron cap and foot.
   if (near && V && kind === 'door' && op) torch(K, Pt, op.a2 + 0.12);
   else if (near && kind === 'door' && op && !R && !HAB && !WILD) {

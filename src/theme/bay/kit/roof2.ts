@@ -285,7 +285,7 @@ export function buildRoof(cells: readonly RoofCellInfo[], warps: readonly Warp[]
 
   // The roof surface is the same at every tier; the tiles are drawn on it by the surface shader (render/surface.ts).
   const top = norse ? surf.hl.reduce((a, h) => Math.max(a, h), 0.3) : 1;
-  surf.tris.forEach((t, i) => push(...(t.map((v, k) => { const o = rv(surf.pos[v]!, cn[i]![k]!, 0.95 * zr(surf.hl[v]!), surf.uv[i]![k]!); if (norse) o.snow = drift(o.p, o.n, surf.hl[v]! / top); o.o = surf.own[i]; return o; }) as [RV, RV, RV]), [0, 1, 0]));
+  surf.tris.forEach((t, i) => push(...(t.map((v, k) => { const o = rv(surf.pos[v]!, cn[i]![k]!, 0.95 * zr(surf.hl[v]!), surf.uv[i]![k]!); if (norse) o.snow = drift(o.p, o.n, surf.hl[v]! / top); o.o = surf.own[i]; if (dress.turf) { const p = o.p, v2 = Math.sin(p[0] * 7.1 + p[2] * 3.7) * Math.sin(p[2] * 8.3 - p[0] * 4.9) + 0.6 * Math.sin(p[0] * 17 - p[2] * 13); o.s *= 1 + 0.13 * v2; o.snow = Math.max(o.snow ?? 0, Math.max(0, v2 - 0.75) * 0.5); } return o; }) as [RV, RV, RV]), [0, 1, 0]));
   const far = tier === 2;
   // Near and mid: a soffit under the overhang and an edge wall along every boundary loop (shared vertices: no seam).
   if (!far) surf.tris.forEach((t, i) => push(...(t.map((v) => ({ ...rv([surf.pos[v]![0], surf.pos[v]![1] - SOFFIT, surf.pos[v]![2]], [0, -1, 0], 0.5), o: surf.own[i] })) as [RV, RV, RV]), [0, -1, 0]));
@@ -333,6 +333,23 @@ export function buildRoof(cells: readonly RoofCellInfo[], warps: readonly Warp[]
     }
   }
 
+  // Turf: tufts of grass standing out of the sod, near only (hashed from the triangle, so they never move).
+  if (dress.turf && !far) surf.tris.forEach((t, i) => {
+    const [A, B, C] = t.map((v) => surf.pos[v]!) as [V3, V3, V3], nn = cross(sub(B, A), sub(C, A)), area = Math.hypot(nn[0], nn[1], nn[2]) / 2;
+    const dice = Math.sin(A[0] * 57.3 + B[2] * 91.1 + C[1] * 13.7) * 43758.5453; // (a share of a tuft per small triangle)
+    for (let k = 0, n = Math.floor(area * (mid ? 9 : 30) + dice - Math.floor(dice)); k < n; k++) {
+      const h = (j: number) => { const x = Math.sin(A[0] * 127.1 + B[2] * 311.7 + k * 74.7 + j * 19.3) * 43758.5453; return x - Math.floor(x); };
+      let u = h(1), w = h(2);
+      if (u + w > 1) { u = 1 - u; w = 1 - w; }
+      const x = A[0] + (B[0] - A[0]) * u + (C[0] - A[0]) * w, y = A[1] + (B[1] - A[1]) * u + (C[1] - A[1]) * w, z = A[2] + (B[2] - A[2]) * u + (C[2] - A[2]) * w, r = (mid ? 0.05 : 0.028) + 0.02 * h(3), a = h(4) * 6.2832, tone = 0.8 + 0.5 * h(5);
+      for (const turn of [0, 1.57]) {
+        const dx = Math.cos(a + turn) * r, dz = Math.sin(a + turn) * r, face: V3 = [-Math.sin(a + turn), 0.6, Math.cos(a + turn)];
+        const a0 = { ...rv([x - dx, y - 0.005, z - dz], [0, 1, 0], tone * 0.9), o: surf.own[i] }, a1 = { ...rv([x + dx, y - 0.005, z + dz], [0, 1, 0], tone * 0.9), o: surf.own[i] }, tip = { ...rv([x + dz * 0.5, y + 0.05 + 0.05 * h(6), z - dx * 0.5], [0, 1, 0], tone * 1.3), o: surf.own[i] };
+        push(a0, a1, tip, face); push(a0, a1, tip, [-face[0], -face[1], -face[2]]); // (both sides: a blade is seen from anywhere)
+      }
+    }
+  });
+
   // Ridge and hip caps along the crease chains, a hub where three or more meet.
   const { chains, hubs } = creaseChains(surf, fn);
   const capMesh = (m: Mesh, tone: number, mark?: { wood?: boolean; snow?: number; o?: number }) => { const nv = meshVerts(m); for (let i = 0; i < m.idx.length; i += 3) { const [a, b, c] = [m.idx[i]!, m.idx[i + 1]!, m.idx[i + 2]!].map((j) => rv([m.pos[j * 3]!, m.pos[j * 3 + 1]!, m.pos[j * 3 + 2]!], nv[j]!, tone * (0.86 + 0.3 * Math.max(0, nv[j]![1])))).map((o) => ({ ...o, ...mark })) as [RV, RV, RV]; push(a, b, c, [a.n[0] + b.n[0] + c.n[0], a.n[1] + b.n[1] + c.n[1], a.n[2] + b.n[2] + c.n[2]]); } };
@@ -350,6 +367,30 @@ export function buildRoof(cells: readonly RoofCellInfo[], warps: readonly Warp[]
       done -= len;
     }
   };
+  const surfY = (x: number, z: number): number | null => {
+    for (const [a, b, c] of surf.tris) {
+      const A = surf.pos[a]!, B = surf.pos[b]!, C = surf.pos[c]!, d = (B[2] - C[2]) * (A[0] - C[0]) + (C[0] - B[0]) * (A[2] - C[2]);
+      if (Math.abs(d) < 1e-12) continue;
+      const l1 = ((B[2] - C[2]) * (x - C[0]) + (C[0] - B[0]) * (z - C[2])) / d, l2 = ((C[2] - A[2]) * (x - C[0]) + (A[0] - C[0]) * (z - C[2])) / d, l3 = 1 - l1 - l2;
+      if (l1 >= -1e-6 && l2 >= -1e-6 && l3 >= -1e-6) return l1 * A[1] + l2 * B[1] + l3 * C[1];
+    }
+    return null;
+  };
+  /** Drifted snow along a level ridge: an uneven band lying on both slopes, heavier here, thin there and dying out at the ends (a swept tube read as a white pipe). */
+  const drifts = (path: readonly V3[], who: number | undefined): void => {
+    const step = far ? 0.5 : mid ? 0.25 : 0.12, pts: V3[] = [path[0]!];
+    for (let i = 0; i + 1 < path.length; i++) { const a = path[i]!, b = path[i + 1]!, n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[2] - a[2]) / step)); for (let k = 1; k <= n; k++) pts.push([a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n, a[2] + ((b[2] - a[2]) * k) / n]); }
+    const cross3 = pts.map((p, i): RV[] => {
+      const d = sub(pts[Math.min(pts.length - 1, i + 1)]!, pts[Math.max(0, i - 1)]!), l = Math.hypot(d[0], d[2]) || 1, sx = -d[2] / l, sz = d[0] / l;
+      const wave = (f: number) => 0.5 + 0.5 * Math.sin(p[0] * f + p[2] * f * 0.73) * Math.sin(p[2] * f * 0.61 - p[0] * f * 0.37 + 1.3), end = Math.min(1, Math.min(i, pts.length - 1 - i) / 2 + 0.25);
+      return [-1, 0, 1].map((side) => {
+        const w = side * end * (0.07 + 0.2 * wave(side < 0 ? 7.3 : 9.1)), x = p[0] + sx * w, z = p[2] + sz * w;
+        const y = side ? (surfY(x, z) ?? p[1] - 0.12) + 0.008 : p[1] + 0.052 + 0.045 * end * wave(5.2); // (over the ridge log)
+        return { ...rv([x, y, z], unit([sx * side * 0.6, 1, sz * side * 0.6]), side ? 0.96 : 1.04), o: who, snow: side ? 0.8 : 1 };
+      });
+    });
+    for (let i = 0; i + 1 < cross3.length; i++) for (const j of [0, 1]) { const a = cross3[i]![j]!, b = cross3[i + 1]![j]!, c = cross3[i + 1]![j + 1]!, d = cross3[i]![j + 1]!; push(a, b, c, [0, 1, 0]); push(a, c, d, [0, 1, 0]); }
+  };
   for (const ch of chains) if (ch.length >= 2) {
     const path = ch.map((v) => [surf.pos[v]![0], surf.pos[v]![1] + 0.012, surf.pos[v]![2]] as V3), who = vown[ch[ch.length >> 1]!];
     // A cap that runs out to the eave stops inside the rim (its round end stood proud of the corner).
@@ -362,14 +403,15 @@ export function buildRoof(cells: readonly RoofCellInfo[], warps: readonly Warp[]
     const level = !!norse && Math.abs(path[path.length - 1]![1] - path[0]![1]) < 0.35 * Math.hypot(path[path.length - 1]![0] - path[0]![0], path[path.length - 1]![2] - path[0]![2]);
     // (thatch: only the level ridge gets its pegged roll; rolls down the hips drew a U round every fold)
     if (thatch && Math.abs(path[path.length - 1]![1] - path[0]![1]) > 0.3 * Math.hypot(path[path.length - 1]![0] - path[0]![0], path[path.length - 1]![2] - path[0]![2])) continue;
-    if (!far) { capMesh(tubeSweep(path, level ? capR * 1.4 : capR, mid ? 5 : 8, false), level ? 1 : capTone, { o: who, ...(norse && (level ? { snow: 1 } : { wood: true })) }); if (thatch && !mid) spars(path, 0.19); continue; } // (the pegs are under a pixel beyond the near tier)
+    if (norse && level) { drifts(path, who); if (!far) capMesh(tubeSweep(path, capR * 0.8, mid ? 4 : 6, false), capTone, { wood: true, o: who }); continue; }
+    if (!far) { capMesh(tubeSweep(path, capR, mid ? 5 : 8, false), capTone, { o: who, ...(norse && { wood: true }) }); if (thatch && !mid) spars(path, 0.19); continue; } // (the pegs are under a pixel beyond the near tier)
     // Far: a low tent of two faces along the thinned chain.
     const P = thin(path, false).map((i) => path[i]!), side = P.map((p, i): [V3, V3, V3] => { const d = sub(P[Math.min(P.length - 1, i + 1)]!, P[Math.max(0, i - 1)]!), l = Math.hypot(d[0], d[2]) || 1, ox = (-d[2] / l) * capR, oz = (d[0] / l) * capR; return [[p[0] + ox, p[1] - 0.03, p[2] + oz], [p[0], p[1] + capR * 0.8, p[2]], [p[0] - ox, p[1] - 0.03, p[2] - oz]]; });
     for (let i = 0; i + 1 < side.length; i++) for (const j of [0, 1]) {
       const n: V3 = unit([side[i]![j * 2]![0] - P[i]![0], 0.05, side[i]![j * 2]![2] - P[i]![2]]), up: V3 = [0, 1, 0];
       const k = capTone / 0.95, lo = (j ? 1.1 : 0.85) * k, hi = (j ? 0.85 : 1.1) * k, a = rv(side[i]![j]!, j ? up : n, lo), b = rv(side[i + 1]![j]!, j ? up : n, lo), c = rv(side[i + 1]![j + 1]!, j ? n : up, hi), d = rv(side[i]![j + 1]!, j ? n : up, hi), h: V3 = [n[0], 1, n[2]];
       push(a, b, c, h); push(a, c, d, h);
-      for (const o of [a, b, c, d]) { o.o = who; if (level) o.snow = 1; }
+      for (const o of [a, b, c, d]) o.o = who;
     }
   }
   // Halls: the two rake boards run on past the gable peak and cross; on a great hall each ends in a dragon head.
@@ -391,15 +433,6 @@ export function buildRoof(cells: readonly RoofCellInfo[], warps: readonly Warp[]
     capMesh(tubeSweep([[p[0], p[1] + 0.004, p[2]], [p[0], p[1] + 0.03, p[2]]], capR * 1.2, mid ? 5 : 8, false), capTone, { o: vown[v] });
   }
   // Chimney flashing: a rounded collar swept round the stack where it crosses the roof (the tile field is cut around it).
-  const surfY = (x: number, z: number): number | null => {
-    for (const [a, b, c] of surf.tris) {
-      const A = surf.pos[a]!, B = surf.pos[b]!, C = surf.pos[c]!, d = (B[2] - C[2]) * (A[0] - C[0]) + (C[0] - B[0]) * (A[2] - C[2]);
-      if (Math.abs(d) < 1e-12) continue;
-      const l1 = ((B[2] - C[2]) * (x - C[0]) + (C[0] - B[0]) * (z - C[2])) / d, l2 = ((C[2] - A[2]) * (x - C[0]) + (A[0] - C[0]) * (z - C[2])) / d, l3 = 1 - l1 - l2;
-      if (l1 >= -1e-6 && l2 >= -1e-6 && l3 >= -1e-6) return l1 * A[1] + l2 * B[1] + l3 * C[1];
-    }
-    return null;
-  };
   for (const h of surf.holes) {
     const lift = (pts: [number, number][]) => pts.map(([x, z]) => [x, (surfY(x, z) ?? surfY(h.c[0], h.c[1]) ?? 0) + 0.012, z] as V3);
     if (h.ring) capMesh(tubeSweep(lift(h.ring), 0.03, mid ? 4 : 6, true), 0.74);

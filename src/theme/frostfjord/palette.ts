@@ -66,8 +66,8 @@ const skyKeys: SkyKey[] = [
   { h: 21.2, ...NIGHT }, { h: 24, ...NIGHT },
 ];
 
-/** Ground: a pale grey-green under the snow (the winter shader lays the white over it, thin where the drifts are). */
-const ground = { grass: 0x9ab494, warm: 0xa8bb9a, cool: 0x8aa890, gridLine: 0x7e9a86 };
+/** Ground: a clean blue-grey under the snow (the winter shader lays the white over it, thin where the drifts are). */
+const ground = { grass: 0xa9bacb, warm: 0xb6c4d2, cool: 0x9aadc2, gridLine: 0x8a9eb4 };
 /** A cold steel sea. */
 const sea = { shallow: 0x86a9bd, mid: 0x4a6f8c, deep: 0x27486a, day: 0x5f86a6 };
 /** A pale shingle beach with frost. */
