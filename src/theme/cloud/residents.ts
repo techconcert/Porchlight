@@ -25,27 +25,35 @@ const acts: ActDef[] = [
   act('coil', 'Carrying a rope coil', [[8, 12]], { garden: (r) => r % 3 === 2 }, 1, coil, () => 'heart'),
   ...bay.acts.filter((a) => a.id === 'stroll' || a.id === 'chat'),
 ];
-const LEATHER = col(0x5a3e2b), GOGGLE = col(0x9fc8d8), TWEED = [col(0x7a6a52), col(0x4e5a63), col(0x8a4a3c)];
-/** A sky-town worker in Edwardian flying kit: a jacket with a fleece collar, a scarf with a tail, a flat tweed cap or a leather flying cap with goggles pushed up; women in long skirts. */
+const LEATHER = col(0x5a3e2b), GOGGLE = col(0x9fd4ec), BRASS = col(0xd9a441), FLEECE = col(0xf6eeda), TWEED = [col(0x5a4a38), col(0x3a4652), col(0x7a3c30)];
+const SCARF = [col(0xe0462e), col(0xf0b030), col(0x2e8a82), col(0xf6eeda)];
+/** A sky-town worker in Edwardian flying kit: a jacket with a fleece collar, a long bright scarf, a short cape on some, a flat cap or a leather flying cap with goggles pushed up; women in long skirts. */
 const sky: Outfit = {
-  pants: (s) => TWEED[s % TWEED.length]!, shoes: () => LEATHER,
-  hairMode: (c) => (c.woman ? 'show' : 'cap'),
+  pants: (c) => TWEED[c.seed % 3]!, shoes: () => LEATHER,
+  hem: (c) => (c.woman ? 0.04 : 0.072),
+  flare: 1.2,
+  hair: (c) => (c.woman && c.seed % 2 ? 'show' : 'under'),
+  legBands: () => [[1.25, 2, LEATHER]],
+  armBands: () => [[1.75, 2, LEATHER]],
+  trims: (c) => [[c.hem, c.hem + 0.009, c.coat(0.68), 0.0018], [0.095, 0.105, LEATHER, 0.0026]],
   dress: (c) => {
-    const hr = c.hr, hy = c.headY, scarf = col(0xe8b04a);
-    if (!c.woman) {
-      const cap = c.seed % 2 === 0 ? TWEED[c.seed % 3]! : LEATHER;
-      if (c.seed % 2 === 0) { // a flat cap with a peak
-        c.shell(1.18, { front: 0.54, side: 0.25, back: -0.1 }, cap);
-        c.ell([0, hy + hr * 0.6, hr * 1.02], [hr * 0.62, hr * 0.1, hr * 0.42], mulc(cap, 0.82));
-      } else { // a flying helmet with goggles pushed up
-        c.shell(1.18, { front: 0.55, side: -0.6, back: -0.4 }, cap);
-        for (const sg of [-1, 1]) { c.patch(sg * 0.36, 0.78, 0.26, 0.2, col(0xb5893a), 1.2); if (c.lod === 0) c.patch(sg * 0.36, 0.78, 0.18, 0.13, GOGGLE, 1.23); }
-      }
+    const hr = c.hr, hy = c.headY, scarf = SCARF[c.seed % SCARF.length]!;
+    if (c.seed % 3 === 0) c.cape(0.085, SCARF[(c.seed + 1) % 3]!, 1.55);
+    c.roll(0.163, 0.01, 0.006, scarf, 0.029, 0.027); // the scarf and its tail
+    c.tube([[0.02, 0.163, 0.026], [0.027, 0.14, 0.037], [0.03, 0.108, 0.04]], [0.0085, 0.008, 0.007], [scarf, scarf, scarf]);
+    if (!c.woman && c.lod < 2) c.roll(0.15, 0.007, 0.003, FLEECE);
+    if (c.woman && c.seed % 2) return;
+    if (c.seed % 2 === 0) { // a leather flying cap with goggles pushed up
+      const tan = col(0xb07c46);
+      c.shell(1.18, { front: 0.55, side: -0.35, back: -0.5, lift: 0.04 }, tan);
+      for (const sg of [-1, 1]) c.tube([[sg * hr * 1.12, hy - hr * 0.2, hr * 0.1], [sg * hr * 1.14, hy - hr * 0.72, hr * 0.16], [sg * hr * 0.98, hy - hr * 1.02, hr * 0.24]], [hr * 0.24, hr * 0.19, hr * 0.08], [tan, tan, LEATHER]); // the ear flaps
+      c.roll(hy + hr * 0.52, hr * 0.09, hr * 0.06, LEATHER, hr * 1.06, hr * 1.02); // the goggle strap
+      for (const sg of [-1, 1]) { c.disc(sg * 0.34, 0.72, 0.28, 0.21, BRASS, 1.2); c.disc(sg * 0.34, 0.72, 0.2, 0.14, GOGGLE, 1.25); }
+    } else { // a flat cap with a peak
+      const cap = TWEED[(c.seed >> 1) % 3]!;
+      c.shell(1.18, { front: 0.56, side: 0.25, back: -0.1 }, cap);
+      c.ell([0, hy + hr * 0.62, hr * 1.06], [hr * 0.64, hr * 0.1, hr * 0.46], mulc(cap, 0.82));
     }
-    if (c.lod === 2) return;
-    c.band(0.161, 0.01, scarf, 0.01); // a scarf
-    c.band(0.098, 0.005, LEATHER);
-    if (c.lod === 0) c.ell([0.018, 0.138, c.girthAt(0.138)[1] + 0.003], [0.01, 0.026, 0.005], mulc(scarf, 0.9), 0.6);
   },
 };
 const figure: FigureBuilder = (b, kind, x, z, yaw, lod, seed = 1, coatCol) => buildPerson(b, kind, x, z, yaw, lod, seed, coatCol ?? col(0x7a6a52), { ...sky, lower: kind === 'dress' ? 'skirt' : 'trousers' });

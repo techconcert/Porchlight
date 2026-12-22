@@ -6,28 +6,38 @@ import type { ActDef, FigureBuilder, ResidentsKit } from '../kits';
 import { bayTheme } from '../bay';
 import { buildPerson, type Outfit } from '../people';
 
-const LENS = col(0x15485a), GLINT = col(0x9fd8e8), TANK = col(0xc9d6da), BRASS = col(0x7fbfb2), FIN = col(0x1c2630), SUITD = col(0x1c2630);
+const LENS = col(0x1c6074), GLINT = col(0xe2fbff), TANK = col(0xf0d050), BRASS = col(0xe2aa3c), FIN = col(0xf08a3c), SUITD = col(0x1c2a36);
 const TRIMS = [col(0xf0709a), col(0xf0a070), col(0x9fd8e8), col(0xe8f4f6)];
 const bag = col(0x9ac8c0), mussel = col(0x2a2e3a), brushHaft = col(0x8aa4a8), bristle = col(0xe8f0a8), slateC = col(0x2e7d7a), chalk = col(0xe8f4f6);
 
-/** A diver: the wetsuit is the resident's body colour; a hood, a round mask with a dark lens, a twin tank on the back, flippers and a wrist gauge; trims on the shoulders. */
+/** A diver outside: the wetsuit is the resident's body colour with a pale side stripe; a hood, a round brass mask, a yellow tank on the back, long flippers and a weight belt. */
 const diver: Outfit = {
-  lower: 'trousers', hairMode: () => 'none', pants: () => SUITD, shoes: () => FIN, sleeve: (c) => c.coat(0.95), hands: () => SUITD,
+  hair: () => 'none', pants: () => SUITD, shoes: () => FIN, shoeLen: 1.75, hands: () => SUITD,
+  hem: () => 0.082,
+  trims: (c) => [[0.094, 0.104, BRASS, 0.0026], [0.136, 0.146, TRIMS[c.seed % 4]!, 0.0012]],
+  armBands: (c) => [[0.5, 0.7, TRIMS[c.seed % 4]!], [1.75, 2, SUITD]],
+  legBands: (c) => [[1.6, 1.82, TRIMS[c.seed % 4]!]],
   dress: (c) => {
-    const hr = c.hr, hy = c.headY, trim = TRIMS[c.seed % TRIMS.length]!;
-    c.shell(1.14, { front: 0.55, side: -0.75, back: -0.95 }, c.coat(0.78)); // the hood
-    if (c.lod < 2) { // the dive mask pushed up on the forehead
-      for (const sg of [-1, 1]) { c.patch(sg * 0.3, 0.7, 0.3, 0.2, BRASS, 1.15); c.patch(sg * 0.3, 0.7, 0.22, 0.14, LENS, 1.18); }
-      if (c.lod === 0) c.patch(-0.36, 0.75, 0.07, 0.04, GLINT, 1.21);
+    const hr = c.hr, hy = c.headY;
+    c.shell(1.15, { front: 0.55, side: -0.8, back: -1.0 }, c.coat(0.76)); // the hood
+    c.disc(0, -0.02, 0.66, 0.34, BRASS, 1.1); // the mask
+    c.disc(0, -0.02, 0.56, 0.25, LENS, 1.15);
+    if (c.lod < 2) {
+      c.disc(-0.24, 0.07, 0.13, 0.06, GLINT, 1.22);
+      c.tube([[hr * 1.05, hy - hr * 0.4, hr * 0.45], [hr * 1.3, hy + hr * 0.1, hr * 0.3], [hr * 1.22, hy + hr * 1.3, 0]], [0.0038, 0.0038, 0.0038], [TRIMS[c.seed % 4]!, TRIMS[c.seed % 4]!, TRIMS[c.seed % 4]!]); // the snorkel
     }
-    c.ell([0, 0.12, -0.056], [0.03, 0.058, 0.026], TANK); // the tank
-    if (c.lod === 2) return;
-    c.band(0.135, 0.005, trim);
-    c.band(0.098, 0.006, BRASS);
-    if (c.lod === 0) c.ell([0, hy - hr * 1.02, -0.058], [0.012, 0.012, 0.012], BRASS, 0.6); // the valve
+    c.ell([0, 0.126, -0.05], [0.026, 0.048, 0.022], TANK, 1, 0.7); // the tank
+    if (c.lod === 0) c.ell([0, 0.178, -0.05], [0.009, 0.009, 0.009], BRASS, 0.6); // the valve
   },
 };
 const figure: FigureBuilder = (b, kind, x, z, yaw, lod, seed = 1, coatCol) => buildPerson(b, kind, x, z, yaw, lod, seed, coatCol ?? col(0x2e7d7a), diver);
+
+/** A diver at home, inside a habitat (render/domes.ts): short sleeves and a soft suit with the same trims, bare head. */
+export const offDuty: Outfit = {
+  pants: () => col(0x2c4858), shoes: () => col(0xe8f4f6), short: () => true,
+  hem: () => 0.076,
+  trims: (c) => [[0.076, 0.084, c.coat(0.7), 0.002], [0.134, 0.144, TRIMS[c.seed % 4]!, 0.001], [0.16, 0.169, TRIMS[c.seed % 4]!, 0.002]],
+};
 
 const act = (id: string, doing: string, hours: ActDef['hours'], mood: ActDef['mood'], at: ActDef['at'], squash: number, prop?: ActDef['prop'], extra: Partial<ActDef> = {}): ActDef => ({ id, hours, doing, squash, at, prop, mood, ...extra });
 const DAY = [[8, 16]] as const;

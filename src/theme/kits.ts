@@ -145,8 +145,6 @@ export interface ResidentsKit {
   /** Words for where a resident sleeps and where they work (the follow card: "Lives in a 2-storey house"). */
   words: { home: string; work: string };
   day: DayShape;
-  /** Walking sway of the lower body shears smoothly across the middle (long tunics and skirts) instead of splitting at x = 0 (default false: the Bay's legs). */
-  softSwing?: boolean;
   /** The outfit has its own headgear: seasons add no hats (a woolly season gives a scarf only). */
   ownHats?: boolean;
   /** Hair colours (hex) of the residents; default: black to blond and grey (src/theme/people.ts). */

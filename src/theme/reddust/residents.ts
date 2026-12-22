@@ -6,26 +6,30 @@ import type { ActDef, FigureBuilder, ResidentsKit } from '../kits';
 import { bayTheme } from '../bay';
 import { buildPerson, type Outfit } from '../people';
 
-const VISOR = col(0x5a8cc4), GLINT = col(0xe8d8a0), PACK = col(0xc9ced3), BOOT = col(0x4a4e54);
-const STRIPES = [col(0xc0583a), col(0xd8a050), col(0x5a8aa8), col(0xc0583a)];
+const VISOR = col(0x24486e), GLINT = col(0xcfe8ff), PACK = col(0xb9c0c8), BOOT = col(0x454a52), SHELL = col(0xf4f2ec), JOINT = col(0x8a9098);
+const STRIPES = [col(0xe0622e), col(0xf0ac30), col(0x3a86b8), col(0xc83c3c)];
 const ice = col(0xcfe6f0), iceD = col(0x9cc4d8), rock = col(0x7a5a46), rockD = col(0x5a4234), bag = col(0xd8c8a8), steel = col(0x9aa0a8), haft = col(0x4a4e54), tablet = col(0x1c2630), screen = col(0x7ac0e0), blower = col(0xc0583a), dust = col(0xb8845a);
 
-/** A suited crew member: the suit is the resident's body colour; a round helmet with a reflective visor, a life-support pack, boots and gloves, a coloured stripe. */
+/** A suited crew member: the suit is the resident's body colour; a white helmet with a big round visor, a life-support pack, thick boots and gloves, a coloured stripe on the arms, legs and chest. */
 const suitOutfit: Outfit = {
-  lower: 'trousers', hairMode: () => 'cap', girth: 1.14, pants: () => col(0xdedbd4), shoes: () => BOOT, sleeve: (c) => c.coat(0.95), hands: (c) => c.coat(0.7),
+  hair: () => 'none', noFace: true, girth: 1.18, pants: (c) => c.coat(0.93), shoes: () => BOOT, hands: () => JOINT, cuffWidth: 1.3,
+  hem: () => 0.08,
+  trims: (c) => [[0.094, 0.104, JOINT, 0.003], [0.13, 0.14, STRIPES[c.seed % 4]!, 0.0016]],
+  armBands: (c) => [[0.4, 0.62, STRIPES[c.seed % 4]!], [1.7, 1.86, JOINT]],
+  legBands: (c) => [[0.45, 0.66, STRIPES[c.seed % 4]!], [1.35, 2, BOOT]],
   dress: (c) => {
-    const hr = c.hr, hy = c.headY, stripe = STRIPES[c.seed % STRIPES.length]!;
-    c.shell(1.3, { front: 0.62, side: -0.55, back: -0.85 }, col(0xeeeae2)); // the helmet, open at the face
+    const hr = c.hr, hy = c.headY, stripe = STRIPES[c.seed % STRIPES.length]!, R = 1.36;
+    c.ell([0, hy + hr * 0.05, -hr * 0.04], [hr * R, hr * R, hr * R], SHELL); // the helmet
+    c.disc(0, -0.02, 0.82, 0.66, JOINT, R + 0.02); // the visor's ring
+    c.disc(0, -0.02, 0.72, 0.56, VISOR, R + 0.07);
     if (c.lod < 2) {
-      for (const sg of [-1, 1]) c.ell([sg * hr * 1.32, hy - hr * 0.05, 0], [hr * 0.14, hr * 0.34, hr * 0.34], stripe, 0.7); // ear pods
-      c.patch(0, 0.8, 0.5, 0.2, VISOR, 1.31); // the visor pushed up
-      if (c.lod === 0) c.patch(0.2, 0.84, 0.12, 0.05, GLINT, 1.34);
+      c.disc(-0.26, 0.2, 0.2, 0.11, GLINT, R + 0.14);
+      for (const sg of [-1, 1]) c.ell([sg * hr * 1.36, hy, -hr * 0.05], [hr * 0.16, hr * 0.38, hr * 0.38], stripe, 0.7); // ear pods
+      c.ell([0, 0.128, c.girthAt(0.128)[1] + 0.004], [0.017, 0.013, 0.007], PACK, 0.8, 0.5); // the chest box
+      c.ell([0.006, 0.13, c.girthAt(0.13)[1] + 0.011], [0.004, 0.004, 0.003], stripe, 0.5);
     }
-    c.ell([0, 0.125, -0.055], [0.044, 0.05, 0.028], PACK); // life support
-    if (c.lod === 2) return;
-    c.band(0.161, 0.008, stripe, 0.011); // neck ring
-    c.band(0.098, 0.006, col(0x6a6e78));
-    c.ell([0, 0.128, c.girthAt(0.128)[1] + 0.001], [0.018, 0.013, 0.006], stripe, 0.7); // chest panel
+    c.roll(0.166, 0.008, 0.006, stripe, 0.032, 0.03); // the neck ring
+    c.ell([0, 0.128, -0.052], [0.036, 0.046, 0.024], PACK, 1, 0.55); // life support
   },
 };
 const figure: FigureBuilder = (b, kind, x, z, yaw, lod, seed = 1, coatCol) => buildPerson(b, kind, x, z, yaw, lod, seed, coatCol ?? col(0xedebe6), suitOutfit);
