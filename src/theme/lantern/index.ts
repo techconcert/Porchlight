@@ -36,7 +36,7 @@ export const lanternTheme: Theme = {
   ...bayTheme,
   ...sea,
   id: 'lantern',
-  surfaces: { roof: ['pan', 'pan', 'pan', 'thatch'], wall: 'plaster', stone: 'ashlar', plank: 'planks', walk: 'paving', road: 'paving' },
+  surfaces: { roof: ['pan', 'pan', 'pan', 'thatch'], wall: 'plaster', stone: 'ashlar', plank: 'planks', walk: 'paving', road: 'paving', ground: 'grass' },
   palette, sky, surround, sound, mobility, residents, text, tools, keeps, ambience,
   trades: tradeKit,
   kit: { ...bayTheme.kit, building, ground },

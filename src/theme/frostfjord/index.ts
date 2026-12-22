@@ -26,7 +26,7 @@ function floorsAt(n: number): number { return n < 0.045 ? 2 : n < 0.065 ? 3 : 1;
 export const frostfjordTheme: Theme = {
   ...bayTheme,
   id: 'frostfjord',
-  surfaces: { roof: ['turf', 'shake', 'shake', 'thatch'], wall: 'planks', stone: 'rubble', plank: 'planks', walk: 'planks', road: 'earth' },
+  surfaces: { roof: ['turf', 'shake', 'shake', 'thatch'], wall: 'planks', stone: 'rubble', plank: 'planks', walk: 'planks', road: 'earth', ground: 'snow' },
   kit: { ...bayTheme.kit, building: frostBuilding, ground: frostGround },
   // steeper roofs, no spires, more and bigger chimneys, sod and plank districts (style 0 sod, 1 planks, 2 shakes)
   // no terraces (lean-to roofs), no spires, tiers roofed per floor; a smoke hole (the chimney slot) on most ridges; the roof style follows the roof colour (turf, shingles, thatch)

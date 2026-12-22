@@ -56,6 +56,7 @@ function surfaceOf(ctx: PlaceCtx, slot: number, v: number): number {
   if (slot === SLOT.PLANK) return MAT[k.plank];
   if (slot === SLOT.SIDEWALK || slot === SLOT.CURB) return MAT[k.walk];
   if (slot === SLOT.ROAD) return MAT[k.road];
+  if (slot === SLOT.MEADOW) return MAT[k.ground];
   return 0;
 }
 

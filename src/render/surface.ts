@@ -2,7 +2,7 @@
 // Each vertex carries `srf`, its material code (theme/surfaces.ts). The two coordinates come from the world position and the face: `v` is the height (courses are level, parallel to the eave, and continuous over
 // a whole roof), `u` runs horizontally along the face. A feature that shrinks towards 2 pixels fades to its own average tone, so nothing shimmers; course shadows last longest.
 import type { Material } from 'three';
-import { MAT } from '../theme/surfaces';
+import { MAT, type Mat } from '../theme/surfaces';
 
 const PARS = `varying vec3 vSw; varying float vSrf;
 float sh1(vec2 p) { vec3 q = fract(p.xyx * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -11,6 +11,8 @@ float sn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
 float vis(float s, float f, float lo) { return smoothstep(lo, lo * 2.2, s / max(f, 1e-5)); }
 /* soft-edged band: 1 where x < e, filtered over f */
 float below(float x, float e, float f) { return 1.0 - smoothstep(e - f, e + f, x); }
+/* small round spots in a share (1 - th) of the cells of g: flowers, pebbles, flecks */
+float dots(vec2 g, float th) { return step(th, sh1(floor(g))) * (1.0 - smoothstep(0.2, 0.42, length(fract(g) - 0.5))); }
 /* One tiled course: m.x tile width, m.y course height, round = how round the lower edge is, ragged = how uneven. Returns tone (mean 1) and the normal bend. */
 vec3 tiles(vec2 p, vec2 f, vec2 m, float round_, float ragged, float vary) {
   float row = floor(p.y / m.y), cols = vis(m.x, f.x, 1.8), rows = vis(m.y, f.y, 1.3);
@@ -69,24 +71,26 @@ vec3 surfaceAt(int k, vec2 p, vec2 f, vec3 w, bool flat_) {
     vec2 g = flat_ ? w.xz : p;
     float a = sn(g * 9.0) - 0.5, b = sn(g * 24.0 + 7.0) - 0.5, c = sn(g * 2.2 + 3.0) - 0.5;
     float fa = vis(0.11, max(f.x, f.y), 1.3), fb = vis(0.045, max(f.x, f.y), 1.3);
-    r = vec3(1.0 + a * 0.42 * fa + b * 0.34 * fb + c * 0.24, a * 1.1 * fa, (sn(g * 9.0 + 31.0) - 0.5) * 1.1 * fa);
-    float bloom = step(0.955, sh1(floor(g * 16.0))) * vis(0.06, max(f.x, f.y), 1.2);
+    r = vec3(1.0 + a * 0.3 * fa + b * 0.26 * fb + c * 0.2, a * 0.8 * fa, (sn(g * 9.0 + 31.0) - 0.5) * 0.8 * fa);
+    float bloom = dots(g * 12.0, 0.94) * vis(0.06, max(f.x, f.y), 1.2);
     r.x += bloom * 0.6;
   } else if (k == ${MAT.pan}) {
     const float W = 0.13, H = 0.15;
     float x = p.x / W, fx = fract(x) - 0.5, row = floor(p.y / H), fy = p.y / H - row, cols = vis(W, f.x, 1.6), rows = vis(H, f.y, 1.3);
     float pipe = cos(fx * 6.2832); /* round barrel at the middle, gutter at the edges */
     float line = below(fy, 0.18, f.y / H);
-    r = vec3(1.0 + pipe * 0.24 * cols + (0.12 - line * 0.4 - fy * 0.08) * rows + (sh1(vec2(floor(x), row)) - 0.5) * 0.14 * cols * rows, sin(fx * 6.2832) * -0.8 * cols, (0.4 - fy) * 0.35 * rows);
+    r = vec3(1.0 + pipe * 0.2 * cols + (0.12 - line * 0.4 - fy * 0.08) * rows + (sh1(vec2(floor(x), row)) - 0.5) * 0.14 * cols * rows, sin(fx * 6.2832) * -0.8 * cols, (0.4 - fy) * 0.35 * rows);
   } else if (k == ${MAT.plaster}) {
     float a = sn(p * 2.6) - 0.5, b = sn(p * 8.0 + 11.0) - 0.5;
     float fb = vis(0.12, max(f.x, f.y), 1.5);
     r = vec3(1.0 + a * 0.13 + b * 0.09 * fb + (sn(p * 40.0) - 0.5) * 0.07 * vis(0.025, f.x, 1.5), a * 0.25 + b * 0.3 * fb, (sn(p * 6.0 + 5.0) - 0.5) * 0.3 * fb);
   } else if (k == ${MAT.mudbrick}) {
+    /* sun-dried bricks smoothed over by hand: soft wavy joints, patches and straw flecks */
     vec2 g = flat_ ? w.xz : p;
-    vec3 br = flat_ ? vec3(1.0, 0.0, 0.0) : stones(g, f, vec2(0.26, 0.12), 0.05, 0.1, 0.16);
     float a = sn(g * 2.0) - 0.5, b = sn(g * 7.0) - 0.5, fb = vis(0.14, max(f.x, f.y), 1.4);
-    r = vec3(br.x + a * 0.14 + b * 0.1 * fb + step(0.93, sh1(floor(g * vec2(30.0, 70.0)))) * 0.2 * vis(0.03, max(f.x, f.y), 1.2), br.y * 0.5 + b * 0.35 * fb, br.z * 0.5 + (sn(g * 7.0 + 13.0) - 0.5) * 0.35 * fb);
+    vec3 br = flat_ ? vec3(1.0, 0.0, 0.0) : stones(g, f, vec2(0.23, 0.12), 0.05, 0.16, 0.2);
+    float fleck = dots(g * vec2(20.0, 45.0), 0.9) * 0.2 * vis(0.03, max(f.x, f.y), 1.2);
+    r = vec3(br.x + a * (flat_ ? 0.24 : 0.14) + b * 0.11 * fb + fleck, br.y * 0.35 + b * 0.4 * fb, br.z * 0.35 + (sn(g * 7.0 + 13.0) - 0.5) * 0.4 * fb);
   } else if (k == ${MAT.rubble}) r = stones(p, f, vec2(0.19, 0.125), 0.07, 0.34, 0.45);
   else if (k == ${MAT.ashlar}) r = stones(p, f, vec2(0.3, 0.14), 0.012, 0.2, 0.34);
   else if (k == ${MAT.planks}) r = flat_ ? boards(w.xz, f) : boards(p, f);
@@ -97,13 +101,27 @@ vec3 surfaceAt(int k, vec2 p, vec2 f, vec3 w, bool flat_) {
     float fade = vis(0.12, max(f.x, f.y), 1.4);
     float seam = max(below(0.5 - abs(d.x), 0.025, f.x / m.x), below(0.5 - abs(d.y), 0.035, f.y / m.y));
     float rivet = below(length((abs(d) - vec2(0.42, 0.36)) * m), 0.018, f.x) * vis(0.036, f.x, 1.0);
-    r = vec3(1.0 + (0.03 - seam * 0.3 + d.y * 0.1 + (sh1(floor(q)) - 0.5) * 0.14 - rivet * 0.25) * fade + (sn(g * 1.7) - 0.5) * 0.08, d.x * smoothstep(0.35, 0.5, abs(d.x)) * 2.0 * fade, d.y * smoothstep(0.3, 0.5, abs(d.y)) * 2.0 * fade);
+    r = vec3(1.0 + (0.03 - seam * 0.3 + d.y * 0.1 + (sh1(floor(q)) - 0.5) * 0.14 - rivet * 0.25) * fade + (sn(g * 1.7) - 0.5) * 0.08, d.x * smoothstep(0.35, 0.5, abs(d.x)) * fade, d.y * smoothstep(0.3, 0.5, abs(d.y)) * fade);
   } else if (k == ${MAT.paving}) r = stones(flat_ ? w.xz : p, f, vec2(0.16, 0.13), 0.05, 0.26, 0.34);
   else if (k == ${MAT.earth}) {
     vec2 g = flat_ ? w.xz : p;
     float a = sn(g * 1.6) - 0.5, b = sn(g * 6.0 + 4.0) - 0.5, fb = vis(0.16, max(f.x, f.y), 1.4);
-    float peb = step(0.9, sh1(floor(g * 17.0))) * vis(0.06, max(f.x, f.y), 1.2);
-    r = vec3(1.0 + a * 0.2 + b * 0.16 * fb + peb * (sh1(floor(g * 17.0) + 3.0) - 0.45) * 0.45, b * 0.4 * fb, (sn(g * 6.0 + 23.0) - 0.5) * 0.4 * fb);
+    float peb = dots(g * 13.0, 0.88) * vis(0.06, max(f.x, f.y), 1.2);
+    r = vec3(1.0 + a * 0.2 + b * 0.16 * fb + peb * (sh1(floor(g * 13.0) + 3.0) - 0.45) * 0.45, b * 0.4 * fb, (sn(g * 6.0 + 23.0) - 0.5) * 0.4 * fb);
+  }
+  else if (k == ${MAT.grass}) {
+    float patch_ = sn(w.xz * 0.9 + 4.0) - 0.5, a = sn(w.xz * 6.0) - 0.5, b = sn(w.xz * 17.0) - 0.5;
+    float fa = vis(0.16, max(f.x, f.y), 1.3), fb = vis(0.06, max(f.x, f.y), 1.3);
+    float daisy = dots(w.xz * 10.0, 0.975) * step(0.1, patch_) * vis(0.075, max(f.x, f.y), 1.2);
+    r = vec3(1.0 + patch_ * 0.22 + a * 0.2 * fa + b * 0.26 * fb + daisy * 0.6, a * 0.5 * fa, (sn(w.xz * 6.0 + 21.0) - 0.5) * 0.5 * fa);
+  } else if (k == ${MAT.snow}) {
+    float a = sn(w.xz * 0.8 + 2.0) - 0.5, b = sn(w.xz * 3.5) - 0.5, fb = vis(0.3, max(f.x, f.y), 1.5);
+    r = vec3(1.0 + a * 0.07 + b * 0.04 * fb + dots(w.xz * 18.0, 0.975) * 0.12 * vis(0.05, max(f.x, f.y), 1.2), (sn(w.xz * 2.2) - 0.5) * 0.45, (sn(w.xz * 2.2 + 8.0) - 0.5) * 0.45);
+  } else if (k == ${MAT.sand}) {
+    float a = sn(w.xz * 0.7) - 0.5, ph = dot(w.xz, vec2(11.0, 6.0)) + sn(w.xz * 1.3) * 9.0;
+    float fr = vis(0.5, max(f.x, f.y), 2.0), peb = dots(w.xz * 10.0, 0.95) * vis(0.08, max(f.x, f.y), 1.2);
+    float rip = sin(ph) * fr * smoothstep(0.35, 0.65, sn(w.xz * 0.45 + 17.0));
+    r = vec3(1.0 + a * 0.16 + (sn(w.xz * 3.0) - 0.5) * 0.08 + rip * 0.06 - peb * 0.25, rip * 0.3, rip * 0.2);
   }
   r.x *= 1.0 + slow;
   return r;
@@ -123,6 +141,7 @@ const BODY = `if (vSrf > 0.5) {
   vec2 p = flat_ ? vSw.xz : vec2(dot(vSw.xz, t), vSw.y * kv);
   vec2 f = flat_ ? abs(dx.xz) + abs(dy.xz) : vec2(abs(dot(dx.xz, t)) + abs(dot(dy.xz, t)), (abs(dx.y) + abs(dy.y)) * kv);
   vec3 s = surfaceAt(k, p, f, vSw, flat_);
+  if (k == ${MAT.grass}) s = mix(vec3(1.0, 0.0, 0.0), s, smoothstep(1.0, 1.2, diffuseColor.g / max(max(diffuseColor.r, diffuseColor.b), 0.001))); /* the beach and bare stone keep still */
   diffuseColor.rgb *= max(s.x, 0.3);
   vec3 tu = mat3(viewMatrix) * (flat_ ? vec3(1.0, 0.0, 0.0) : vec3(t.x, 0.0, t.y));
   tu = normalize(tu - normal * dot(tu, normal));
@@ -131,15 +150,15 @@ const BODY = `if (vSrf > 0.5) {
   normal = normalize(normal + (tu * s.y + tv * s.z) * 0.6);
 }`;
 
-/** Draw the materials on a lit material whose geometry has `srf`; keeps the patches it already has. */
-export function withSurface<M extends Material>(m: M): M {
-  const before = m.onBeforeCompile, key = m.customProgramCacheKey();
-  m.customProgramCacheKey = () => key + 'srf';
+/** Draw the materials on a lit material whose geometry has `srf`, or one material (`all`, the open ground) over the whole of it; keeps the patches it already has. */
+export function withSurface<M extends Material>(m: M, all?: Mat): M {
+  const before = m.onBeforeCompile, key = m.customProgramCacheKey(), one = all === undefined ? null : `${MAT[all]}.0`;
+  m.customProgramCacheKey = () => key + 'srf' + (one ?? '');
   m.onBeforeCompile = (sh, r) => {
     before.call(m, sh, r);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float srf;\nvarying vec3 vSw;\nvarying float vSrf;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSrf = srf;\nvSw = (modelMatrix * vec4(position, 1.0)).xyz;');
+      .replace('#include <common>', `#include <common>\n${one ? '' : 'attribute float srf;\n'}varying vec3 vSw;\nvarying float vSrf;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvSrf = ${one ?? 'srf'};\nvSw = (modelMatrix * vec4(position, 1.0)).xyz;`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>\n${PARS}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${BODY}`);
