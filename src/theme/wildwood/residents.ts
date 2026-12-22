@@ -2,7 +2,7 @@
 // hedgehogs at night, rabbits at dawn and dusk, deer all day. A resident's job is a feeding spot. Outdoor acts by species: a beaver drags a branch, a squirrel buries a nut, a badger drags in bedding, a deer
 // grazes, a hedgehog forages. Stroll and chat stay from the Bay.
 import { Builder, col, mulc, blob, beam } from '../geo';
-import type { ActDef, ResidentsKit, SpeciesKit } from '../kits';
+import type { ActDef, AroundKit, ResidentsKit, SpeciesKit } from '../kits';
 import { bayTheme } from '../bay';
 import { figure, SPECIES } from './animals';
 
@@ -21,6 +21,8 @@ const P = {
 };
 const act = (id: string, doing: string, hours: ActDef['hours'], species: number, prop: ActDef['prop'], mood: ActDef['mood'] = () => 'note'): ActDef =>
   ({ id, hours, doing, squash: 1, species, at: { garden: () => true, terrace: () => true, box: () => true }, prop, mood });
+/** A sentence for an animal out in the open (town/around.ts picks it); never a spot act. */
+const out = (id: string, doing: string, mood: ActDef['mood'] = () => 'note'): ActDef => ({ id, hours: [], doing, squash: 1, mood });
 const sp = (name: (typeof SPECIES)[number]) => SPECIES.indexOf(name);
 const acts: ActDef[] = [
   act('branch', 'Dragging a branch to the dam', [[5, 22]], sp('beaver'), P.branch),
@@ -34,6 +36,12 @@ const acts: ActDef[] = [
   act('wallow', 'Rolling in the mud', [[9, 17]], sp('boar'), P.wallow),
   act('scratch', 'Scratching its back on a trunk', [[16, 23], [5, 9]], sp('bear'), P.scratch),
   ...bayTheme.residents.acts.filter((a) => a.id === 'stroll' || a.id === 'chat'),
+  out('glade', 'Out in a glade with the family', () => 'flower'),
+  out('nibble', 'Nibbling in the grass', () => 'flower'),
+  out('drink', 'Drinking at the water', () => 'drop'),
+  out('nuts', 'Hunting for nuts under the trees'),
+  out('gnaw', 'Gnawing branches at the dam'),
+  out('prowl', 'Out in the night', () => null),
 ];
 
 // Day shapes: [leave home for the feeding spot], [leave the feeding spot for home] (game hours; the Bay's are 7-9 and 16.5-18); night animals leave at dusk and are home by dawn (the schedule wraps).
@@ -56,5 +64,28 @@ const DAY_SHAPES: SpeciesKit['day'] = [
 const WEIGHT = [2, 3, 2, 2, 3, 1, 2, 1, 2, 3, 2, 1]; // fox rabbit badger hedgehog squirrel beaver deer otter owl mole boar bear
 const BAG = WEIGHT.flatMap((w, i) => Array<number>(w).fill(i));
 export const DEN = [6, 1, 0, 10, 2, 3, 11, 7, 4, 8, 9, 5] as const; // fox: earth under roots, rabbit: warren, badger: sett, hedgehog: leaf nest, squirrel: drey, beaver: lodge, deer: bed in a thicket, otter: holt, owl: hollow tree, mole: molehills, boar: wallow and nest, bear: cave
-export const species: SpeciesKit = { count: SPECIES.length, of: (home) => BAG[(Math.imul(home + 7, 2654435761) >>> 0) % BAG.length]!, day: DAY_SHAPES, den: DEN };
+// Who is out in the open, and when (#216): day animals from early morning to dusk, night animals from dusk to dawn.
+const DAY: readonly [number, number] = [6, 20.5], NIGHT: readonly [number, number] = [19.5, 5.5];
+type Habit = AroundKit['habits'][number];
+const habit = (hours: readonly [number, number], likes: Habit['likes'], acts: Habit['acts']): Habit => ({ hours, likes, acts });
+const grazer = habit(DAY, ['glade', 'water', 'tree'], { glade: 'nibble', water: 'drink', tree: 'nibble' });
+const around: AroundKit = {
+  share: 0.66,
+  graze: ['nibble', 'drink', 'nuts', 'gnaw'],
+  habits: [
+    habit(NIGHT, ['glade', 'tree'], { glade: 'prowl', tree: 'prowl' }),           // fox
+    grazer,                                                                       // rabbit
+    habit(NIGHT, ['glade', 'tree'], { glade: 'prowl', tree: 'prowl' }),           // badger
+    habit(NIGHT, ['glade', 'tree'], { glade: 'nibble', tree: 'nibble' }),         // hedgehog
+    habit(DAY, ['tree', 'glade'], { tree: 'nuts', glade: 'nuts' }),               // squirrel
+    habit([6, 22], ['dam', 'water'], { dam: 'gnaw', water: 'gnaw', glade: 'glade' }), // beaver
+    grazer,                                                                       // deer
+    habit(DAY, ['water', 'dam', 'glade'], { water: 'drink', dam: 'drink', glade: 'glade' }), // otter
+    habit(NIGHT, ['tree', 'glade'], { tree: 'prowl', glade: 'prowl' }),           // owl
+    habit(DAY, ['glade', 'tree'], { glade: 'nibble', tree: 'nibble' }),           // mole
+    habit(NIGHT, ['water', 'glade'], { water: 'drink', glade: 'nibble' }),        // boar
+    habit(DAY, ['water', 'glade', 'tree'], { water: 'drink', glade: 'glade', tree: 'glade' }), // bear
+  ],
+};
+export const species: SpeciesKit = { around, count: SPECIES.length, of: (home) => BAG[(Math.imul(home + 7, 2654435761) >>> 0) % BAG.length]!, day: DAY_SHAPES, den: DEN };
 export const residents: ResidentsKit = { figure, acts, words: { home: 'den', work: 'feeding spot' }, day: { leaveHome: [7, 9], leaveWork: [16.5, 18.5] }, species };

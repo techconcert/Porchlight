@@ -1,6 +1,6 @@
 import { BufferGeometry, Color, DoubleSide, FrontSide, MeshBasicMaterial, Vector3, Float32BufferAttribute, InstancedBufferAttribute, InstancedMesh, MeshLambertMaterial, Object3D, type PerspectiveCamera, type Scene } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { MAX_CARS, MAX_VISIBLE_WALKERS, PROP_RINGS } from '../config';
+import { MAX_CARS, MAX_VISIBLE_ANIMALS, MAX_VISIBLE_WALKERS, PROP_RINGS } from '../config';
 import { beam, blob, Builder, col } from '../theme/geo';
 import { theme } from '../theme';
 import { BLUSH, FIGURE_SCALE, HAIRS, HIP, KID_SCALE, PART, VARIANTS } from '../theme/people';
@@ -15,6 +15,7 @@ import type { Walker } from '../town/walkers';
 import { MAX_OUT, type Outing } from '../town/outdoors';
 import { allActs, type SiteWorker } from '../town/sites';
 import { MAX_STROLL, type Stroller } from '../town/strolls';
+import type { Roamer } from '../town/around';
 import { MAX_GUESTS } from '../town/gathering';
 import { withSkyOcc } from './skyocc';
 import { lieDrop, rigAttributes, tickRig, withRig } from './rig';
@@ -101,13 +102,15 @@ const POSE = `posed = position;
   if (part != ${PART.STILL}.0) posed.y -= drop;
   if (part == ${PART.SKIRT}.0) posed.y = max(posed.y, 0.004);
 }`;
+/** The size of a young animal beside a grown one. */
+const YOUNG = 0.58;
 const RINGS_P = PROP_RINGS.person, RINGS_C = PROP_RINGS.car;
 const lodOf = (d: number, rings: readonly number[]) => (d < rings[0]! ? 0 : d < rings[1]! ? 1 : 2);
 
 const attr = (n: number, size: number) => { const a = new InstancedBufferAttribute(new Float32Array(n * size), size); a.setUsage(35048); return a; };
 
 export function createPeds(scene: Scene, camera: PerspectiveCamera) {
-  const N = MAX_VISIBLE_WALKERS, species = theme().residents.species, nv = species?.count ?? VARIANTS.length, kinds: PersonKind[] = Array.from({ length: nv }, (_, i) => VARIANTS[i % VARIANTS.length]!.kind), o = new Object3D(), everyday = theme().props.coats.map((c) => new Color().setRGB(c[0], c[1], c[2]));
+  const species = theme().residents.species, N = species ? MAX_VISIBLE_ANIMALS : MAX_VISIBLE_WALKERS, nv = species?.count ?? VARIANTS.length, kinds: PersonKind[] = Array.from({ length: nv }, (_, i) => VARIANTS[i % VARIANTS.length]!.kind), o = new Object3D(), everyday = theme().props.coats.map((c) => new Color().setRGB(c[0], c[1], c[2]));
   let coats = everyday;
   const idle = { value: 0 };
   const skins = theme().palette.skin.map((c) => new Color(c)), hairs = (theme().residents.hairs ?? HAIRS).map((c) => new Color(c));
@@ -213,6 +216,7 @@ export function createPeds(scene: Scene, camera: PerspectiveCamera) {
   function putAnimal(m: InstancedMesh, i: number, w: Figure, v: number, phase: number, kind: string | undefined, young = false): void {
     const still = phase === 0, t = idle.value + (w.look[0] * 7 + v * 3 + w.look[2]) * 4.1;
     const grazing = kind === 'graze' || kind === 'forage' || kind === 'nut';
+
     const rest = still && !grazing && kind !== 'chat' ? Math.max(0, Math.min(1, Math.sin(t * 0.14) * 5 - 3)) : 0;
     const graze = still && !rest ? (grazing ? Math.max(0, Math.min(1, Math.sin(t * 0.6) * 3 + 0.8)) : Math.max(0, Math.min(1, Math.sin(t * 0.23) * 4 - 3))) : 0;
     const g = m.geometry;
@@ -227,7 +231,7 @@ export function createPeds(scene: Scene, camera: PerspectiveCamera) {
   // turns are eased: the heading a figure is drawn with follows the one it has
   const facing = new WeakMap<Figure, number>();
   let last = performance.now(), ease = 1;
-  function draw(walkers: Iterable<Figure>, outdoors: readonly Outing[] = [], strolls: readonly Stroller[] = [], guests: readonly Figure[] = [], crew: readonly SiteWorker[] = []): number {
+  function draw(walkers: Iterable<Figure>, outdoors: readonly Outing[] = [], strolls: readonly Stroller[] = [], guests: readonly Figure[] = [], crew: readonly SiteWorker[] = [], around: readonly Roamer[] = []): number {
     const n = Array.from({ length: nv }, () => [0, 0, 0]), cp = camera.position;
     nWorn = 0;
     const now = performance.now();
@@ -239,10 +243,10 @@ export function createPeds(scene: Scene, camera: PerspectiveCamera) {
     handle.lanterns.length = 0;
     const put = (m: InstancedMesh, i: number) => m.setMatrixAt(i, o.matrix);
     const on: Wear | null = wear;
-    for (const list of [guests, walkers, outdoors, crew, strolls] as Iterable<Figure>[]) for (const w of list) { // (read in place: no copy of the crowd each frame)
+    for (const list of [guests, walkers, outdoors, crew, around, strolls] as Iterable<Figure>[]) for (const w of list) { // (read in place: no copy of the crowd each frame)
       if (w.state === 'rest' || w.state === 'drive') continue;
       if (total === N) break; // (full: the later lists stop at their first figure too)
-      const kind = (w as Outing).kind;
+      const kind = (w as Outing).kind, roam = species ? (w as Roamer) : undefined;
       let v = species ? w.look[1] % nv : (w.look[1] * 3 + w.look[2] + w.look[0]) % nv;
       if (!species && kind !== undefined && kinds[v] === 'kid') v = 0; // (children do not work)
       const lod = lodOf(Math.hypot(cp.x - w.x, cp.y - 0.15, cp.z + w.y), RINGS_P), m = meshes[v]![lod]!, i = n[v]![lod]!++;
@@ -251,7 +255,7 @@ export function createPeds(scene: Scene, camera: PerspectiveCamera) {
       if (was !== undefined) heading = was + Math.atan2(Math.sin(heading - was), Math.cos(heading - was)) * ease;
       facing.set(w, heading);
       o.position.set(w.x, (theme().id === 'wildwood' ? 0.012 : 0.07) + w.z, -w.y); o.rotation.set(0, heading, 0); const sc = Math.max(0.001, w.sc), tall = species ? 1 : 0.95 + 0.1 * (((w.look[0] * 7 + w.look[2] * 3) % 11) / 10), wide = species ? 1 : 0.95 + 0.1 * (((w.look[1] * 5 + w.look[0]) % 7) / 6); // (each resident a little taller or broader)
-      o.scale.set(sc * wide, sc * tall, sc * wide); o.updateMatrix();
+      o.scale.set(sc * wide, sc * tall, sc * wide); if (roam?.young) o.scale.multiplyScalar(YOUNG); o.updateMatrix();
       m.setMatrixAt(i, o.matrix);
       const held = kind === undefined ? undefined : propOf.get(kind);
       const phase = w.state === 'fade' || ((w as Walker).pause ?? 0) > 0 ? 0 : w.phase;
@@ -264,12 +268,12 @@ export function createPeds(scene: Scene, camera: PerspectiveCamera) {
       if (mate === 'dog') { dog.geometry.getAttribute('aPhase').setX(nDog, phase); put(dog, nDog++); }
       else if (mate === 'lantern') { lamp.setMatrixAt(nLamp++, o.matrix); const p = at.copy(hand).applyMatrix4(o.matrix); handle.lanterns.push(p.x, p.y, p.z); }
       if (species) {
-        putAnimal(m, i, w, v, phase, kind);
+        putAnimal(m, i, w, v, phase, kind ?? roam!.rig, roam!.young);
         // one household member in three has a young one at its heels
         const key = (w as Walker).key ?? 0;
-        if (kind === undefined && key % 3 === 0 && sc > 0.5) {
+        if (kind === undefined && roam!.rig === undefined && key % 3 === 0 && sc > 0.5) {
           const dx = Math.sin(heading), dz = Math.cos(heading), j = n[v]![lod]!++;
-          o.position.x -= dx * 0.36 * sc + dz * 0.07; o.position.z -= dz * 0.36 * sc - dx * 0.07; o.scale.setScalar(sc * 0.58); o.updateMatrix();
+          o.position.x -= dx * 0.36 * sc + dz * 0.07; o.position.z -= dz * 0.36 * sc - dx * 0.07; o.scale.setScalar(sc * YOUNG); o.updateMatrix();
           m.setMatrixAt(j, o.matrix);
           putAnimal(m, j, w, v, phase, kind, true);
         }
