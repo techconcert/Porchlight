@@ -312,10 +312,10 @@ function roofOf(cells: readonly RoofCellInfo[], warps: readonly Warp[], tier: nu
 
   // Eave and verge: one fascia swept along every boundary loop (the rake of a gable is the same loop as the eave, so the bargeboard is continuous with the eave rim).
   const k = st.eave ?? 1, E = thatch ? THATCH_EAVE : { out: k, up: k, down: k }, fTone = thatch ? 0.96 : st.airy ? 1.14 : 0.88; // (airy: a thick rounded eave, paler than the slope)
-  const prof = (far ? FAR_PROFILE : fasciaProfile(mid ? 1 : 3)).map((q) => ({ ...q, a: q.a * E.out, b: q.b * (q.b > 0 ? E.up : E.down) }));
+  const prof = (far ? FAR_PROFILE : fasciaProfile(mid ? (st.eastern ? 0 : 1) : 3)).map((q) => ({ ...q, a: q.a * E.out, b: q.b * (q.b > 0 ? E.up : E.down) }));
   for (const full of loops) {
     // (the mid and far copies thin the loop along straight runs, but keep the vertices a dormer is buried along)
-    const L = tier > 0 && !full.some((v) => surf.bur.has(v) || surf.small.has(v)) ? thin(full.map((v) => surf.pos[v]!), true, far ? FAR_SLACK : 0.008).map((i) => full[i]!) : full;
+    const L = tier > 0 && !full.some((v) => surf.bur.has(v) || surf.small.has(v)) ? thin(full.map((v) => surf.pos[v]!), true, far ? FAR_SLACK : st.eastern ? 0.02 : 0.008).map((i) => full[i]!) : full;
     const n = L.length, P = L.map((v) => surf.pos[v]!), on: V3[] = P.map((a, i) => { const b = P[(i + 1) % n]!, e = sub(b, a), l = Math.hypot(e[0], e[2]) || 1; return [-e[2] / l, 0, e[0] / l]; });
     const shr = L.map((v) => (surf.bur.has(v) ? 0.2 : surf.small.has(v) ? 0.6 : 1)); // the dormer fascia pinches into the main roof at its back
     const keep = L.map((v, i) => !(surf.bur.has(v) && surf.bur.has(L[(i + 1) % n]!))); // (edges buried in the main roof carry no fascia)
@@ -421,7 +421,7 @@ function roofOf(cells: readonly RoofCellInfo[], warps: readonly Warp[], tier: nu
     // (thatch: only the level ridge gets its pegged roll; rolls down the hips drew a U round every fold)
     if (thatch && Math.abs(path[path.length - 1]![1] - path[0]![1]) > 0.3 * Math.hypot(path[path.length - 1]![0] - path[0]![0], path[path.length - 1]![2] - path[0]![2])) continue;
     if (norse && level) { drifts(path, who); if (!far) capMesh(tubeSweep(path, capR * 0.8, mid ? 4 : 6, false), capTone, { wood: true, o: who }); continue; }
-    if (!far) { capMesh(tubeSweep(path, capR, mid ? 5 : 8, false), capTone, { o: who, ...(norse && { wood: true }) }); if (thatch && !mid) spars(path, 0.19); continue; } // (the pegs are under a pixel beyond the near tier)
+    if (!far) { capMesh(tubeSweep(path, capR, mid ? (st.eastern ? 4 : 5) : 8, false), capTone, { o: who, ...(norse && { wood: true }) }); if (thatch && !mid) spars(path, 0.19); continue; } // (the pegs are under a pixel beyond the near tier)
     // Far: a low tent of two faces along the thinned chain.
     const P = thin(path, false).map((i) => path[i]!), side = P.map((p, i): [V3, V3, V3] => { const d = sub(P[Math.min(P.length - 1, i + 1)]!, P[Math.max(0, i - 1)]!), l = Math.hypot(d[0], d[2]) || 1, ox = (-d[2] / l) * capR, oz = (d[0] / l) * capR; return [[p[0] + ox, p[1] - 0.03, p[2] + oz], [p[0], p[1] + capR * 0.8, p[2]], [p[0] - ox, p[1] - 0.03, p[2] - oz]]; });
     for (let i = 0; i + 1 < side.length; i++) for (const j of [0, 1]) {
@@ -474,7 +474,7 @@ function roofOf(cells: readonly RoofCellInfo[], warps: readonly Warp[], tier: nu
   }
   for (const v of hubs) { // a small ball hides the flat ends of the three tubes
     const p = surf.pos[v]!;
-    capMesh(tubeSweep([[p[0], p[1] + 0.004, p[2]], [p[0], p[1] + 0.03, p[2]]], capR * (st.ornaments ? 1.35 : 1.2), mid ? 5 : 8, false), capTone, { o: vown[v] });
+    capMesh(tubeSweep([[p[0], p[1] + 0.004, p[2]], [p[0], p[1] + 0.03, p[2]]], capR * (st.ornaments ? 1.35 : 1.2), mid ? (st.eastern ? 4 : 5) : 8, false), capTone, { o: vown[v] });
   }
   // Chimney flashing: a rounded collar swept round the stack where it crosses the roof (the tile field is cut around it).
   for (const h of surf.holes) {
