@@ -302,7 +302,7 @@ function underlay(K: Kit, S: RoofSurf, slot: number): void {
 /** Does corner k of a cell carry a dormer? (the per-corner roof and the kit v2 building roof ask the same question). `chimCell`: the cell has a chimney. */
 export function dormerWanted(S: RoofSurf, canon: readonly number[], k: number, o: { gable: number; blind: number; seed: number; dormerP?: number; chimCell: boolean }): boolean {
   const slopeUp = S.upS || S.upT, eaveS = canon[(k + 1) % 4] === 0 && !((o.gable >> k) & 1), arm = eaveS ? k : (k + 3) % 4;
-  return !extras().viking && !extras().rustic && S.eaveS !== S.eaveT && !slopeUp && !S.valS && !S.valT && !S.shS && !S.shT && !o.chimCell && ((o.blind >> arm) & 1) !== 1 && rnd(o.seed, k + 50) < (o.dormerP ?? 0.4) + 0.2;
+  return !extras().viking && !extras().rustic && S.eaveS !== S.eaveT && !slopeUp && !S.valS && !S.valT && !S.shS && !S.shT && !o.chimCell && ((o.blind >> arm) & 1) !== 1 && rnd(o.seed, k + 50) < (o.dormerP ?? 0.4) + 0.05;
 }
 
 /** Where a dormer stands on a roof corner: canonical base point on the surface, outward axis (unit, plan), and the rise per metre going up the slope (null: too flat for a dormer). */
@@ -315,7 +315,7 @@ export function dormerSite(S: RoofSurf, k: number, alongT: boolean): { base: V3;
 }
 /** Kit v2 dormer measures (metres): half width of the roof incl. overhang, wall height, roof rise, front overhang, and where the ridge and the eave line meet the main roof (negative e = up the slope). */
 export function dormerRoofSpec(g: number, ridgeDist: number): { hw: number; cr: number; zt: number; Rd: number; ef: number; eb: number; er: number } {
-  const hw = 0.27, Hd = 0.31, Rd = 0.23;
+  const hw = 0.205, Hd = 0.25, Rd = 0.22;
   return { hw, cr: hw + 0.035, zt: Hd, Rd, ef: 0.05, eb: Math.max(-(Hd - 0.02) / g - 0.02, -ridgeDist), er: Math.max(-(Hd + Rd) / g - 0.02, -ridgeDist) };
 }
 
@@ -343,7 +343,7 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
   // Smooth normals from the height field (near copies only), occlusion spots (chimney, dormer) and the tile extras.
   const NF = o.lod ? null : fieldNormal(S, k);
   const cellD = o.cell;
-  const slopeUp = S.upS || S.upT, dp = (o.dormerP ?? 0.4) + (o.shell ? 0.2 : 0);
+  const slopeUp = S.upS || S.upT, dp = (o.dormerP ?? 0.4) + (o.shell ? 0.05 : 0);
   const wantDormer = !extras().viking && !extras().rustic && S.eaveS !== S.eaveT && !slopeUp && !S.valS && !S.valT && !S.shS && !S.shT && !o.chimney && !cellD?.chimney && !cellD?.dormers.length && !eaveArmBlind && rnd(o.seed, k + 50) < dp;
   const spots: { x: number; y: number; r: number }[] = [];
   if (!o.lod) {
@@ -640,7 +640,7 @@ function dormer(K: Kit, S: RoofSurf, o: RoofCtx, k: number, alongT: boolean, id:
   const sd = 0.86, a0 = sd, { base, g } = site;
   o.cell?.dormers.push({ x: base[0], y: base[1], r: 0.28 });
   const F = new Frame(base, site.dir[0], site.dir[1]);
-  const W = o.shell ? 0.54 : 0.46, Hd = o.shell ? 0.31 : 0.27, Rd = o.shell ? 0.23 : 0.2, z0 = 0;
+  const W = o.shell ? 0.41 : 0.46, Hd = o.shell ? 0.25 : 0.27, Rd = o.shell ? 0.22 : 0.2, z0 = 0;
   const zt = z0 + Hd, wallSlot = SLOT.WALL + k;
   const ridgeDist = a0 * HALF - 0.13; // do not poke through the ridge behind
   const eb = Math.max(-(Hd + 0.03) / g, -ridgeDist), er = Math.max(-(Hd + Rd) / g - 0.03, -ridgeDist);
@@ -650,7 +650,7 @@ function dormer(K: Kit, S: RoofSurf, o: RoofCtx, k: number, alongT: boolean, id:
   for (const sgn of [-1, 1]) K.tri(wp(0, sgn * hw, z0 - 0.04), wp(0, sgn * hw, zt), wp(eb, sgn * hw, zt), wallSlot, wd(0, sgn, 0), 0.8, 0.95, 0.95);
   K.tri(wp(0, -hw, zt), wp(0, hw, zt), wp(0, 0, zt + Rd), wallSlot, wd(1, 0, 0), 0.95, 0.95, 1);
   // Front wall with the window opening: sill block, lintel block and two jambs.
-  const wx0 = -0.12, wx1 = 0.12, wz0 = z0 + 0.05, wz1 = wz0 + 0.17;
+  const wx0 = -0.1, wx1 = 0.1, wz0 = z0 + 0.045, wz1 = wz0 + 0.145;
   const front = (c0: number, c1: number, za: number, zb: number) => K.quad(wp(0, c0, za), wp(0, c1, za), wp(0, c1, zb), wp(0, c0, zb), wallSlot, wd(1, 0, 0), [0.8, 0.8, 1, 1]);
   front(-hw, wx0, z0 - 0.04, zt); front(wx1, hw, z0 - 0.04, zt);
   front(wx0, wx1, z0 - 0.04, wz0); front(wx0, wx1, wz1, zt);

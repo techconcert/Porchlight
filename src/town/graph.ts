@@ -1,6 +1,8 @@
 /** A navigation graph: nodes with positions (grid space) and weighted directed edges. Used for both roads and sidewalks. */
 export interface Edge {
   to: number; cost: number; lane?: number; cross?: boolean;
+  /** A crossing: the unit direction of the road it crosses. */
+  axis?: [number, number];
   /** Level of the edge's start node (R9-TS-14); an edge whose end is on another level is a change of level (a lift, a ramp). Always 0 today. */
   level?: number;
 }

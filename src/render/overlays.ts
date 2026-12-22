@@ -62,14 +62,16 @@ export function createCrossings(scene: Scene) {
   if (theme().build.lane) return () => undefined; // unpaved lanes have no painted crossings
   return (data: TownData) => {
     if (mesh) { scene.remove(mesh); mesh.geometry.dispose(); mesh = null; }
-    const { walks: g } = data, pos: number[] = [], Y = 0.026, HALF_W = 0.04, HALF_L = 0.2, STEP = 0.16, EDGE = SIDEWALK_M / 2 + 0.03;
+    const { walks: g } = data, pos: number[] = [], Y = 0.026, HALF_W = 0.04, HALF_L = 0.17, STEP = 0.16, EDGE = SIDEWALK_M / 2 + 0.03;
     g.adj.forEach((es, a) => es.forEach((e) => {
-      if (!e.cross || e.to < a) return;
-      const dx = g.x[e.to]! - g.x[a]!, dy = g.y[e.to]! - g.y[a]!, len = Math.hypot(dx, dy), ux = dx / len, uy = dy / len;
+      if (!e.cross || !e.axis || e.to < a) return;
+      // Stripes lie exactly along the road (not across the walking line, which is skew on the relaxed grid, so they fanned out at corners).
+      const dx = g.x[e.to]! - g.x[a]!, dy = g.y[e.to]! - g.y[a]!, [rx, ry] = e.axis, side = dx * -ry + dy * rx < 0 ? -1 : 1, px = -ry * side, py = rx * side, len = dx * px + dy * py;
       const n = Math.floor((len - 2 * EDGE) / STEP);
       for (let i = 0; i <= n; i++) {
-        const t = (len - n * STEP) / 2 + i * STEP, cx = g.x[a]! + ux * t, cy = g.y[a]! + uy * t;
-        const p = [[cx - ux * HALF_W - uy * HALF_L, cy - uy * HALF_W + ux * HALF_L], [cx + ux * HALF_W - uy * HALF_L, cy + uy * HALF_W + ux * HALF_L], [cx + ux * HALF_W + uy * HALF_L, cy + uy * HALF_W - ux * HALF_L], [cx - ux * HALF_W + uy * HALF_L, cy - uy * HALF_W - ux * HALF_L]] as const;
+        const t = (len - n * STEP) / 2 + i * STEP, cx = g.x[a]! + (dx * t) / len, cy = g.y[a]! + (dy * t) / len;
+        const at = (w: number, l: number) => [cx + px * w + rx * l, cy + py * w + ry * l] as const;
+        const p = [at(-HALF_W, -HALF_L), at(-HALF_W, HALF_L), at(HALF_W, HALF_L), at(HALF_W, -HALF_L)];
         for (const k of [0, 1, 2, 0, 2, 3]) pos.push(p[k]![0], Y + hAt(g, p[k]![0], p[k]![1]), -p[k]![1]);
       }
     }));

@@ -79,7 +79,11 @@ export function buildWalkGraph(grid: Grid, occ: Occupancy, nbrs: number[][], bui
     for (const w of nbrs[v]!) {
       if (!occ.hasRoad(w) || occ.isBridge(v) || occ.isBridge(w) || occ.isCauseway(v) || occ.isCauseway(w)) continue; // no zebra on a deck or its ramp leg, nor on a causeway
       const [q1, q2] = edgeQuads(grid, v, w);
-      if (q2 !== undefined && key.has(`c${q1}`) && key.has(`c${q2}`)) both(centre(q1!), centre(q2), true);
+      if (q2 !== undefined && key.has(`c${q1}`) && key.has(`c${q2}`)) {
+        const a = centre(q1!), b = centre(q2), l = Math.hypot(P[w * 2]! - P[v * 2]!, P[w * 2 + 1]! - P[v * 2 + 1]!) || 1, axis: [number, number] = [(P[w * 2]! - P[v * 2]!) / l, (P[w * 2 + 1]! - P[v * 2 + 1]!) / l];
+        both(a, b, true);
+        for (const [from, to] of [[a, b], [b, a]] as const) { const e = g.adj[from]!.find((x) => x.to === to); if (e) e.axis ??= axis; }
+      }
     }
   }
   // Piers (v3 #36): one node per pier vertex, an edge per pier-to-pier grid edge, and a link to the sidewalk node of the edge toward every land road beside a pier (the shore joint, deck flush with the sidewalk).

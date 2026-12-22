@@ -28,7 +28,7 @@ const roofColours: readonly RoofColour[] = [
   { name: 'Brick Red', rgb: 0x94605a, weight: 10 },
   { name: 'Moss Green', rgb: 0x768a62, weight: 10 },
   { name: 'Teal', rgb: 0x5e8199, weight: 12 },
-  { name: 'Warm Brown', rgb: 0x8a6c4e, weight: 13 },
+  { name: 'Warm Brown', rgb: 0x8a6c4e, weight: 8 },
   { name: 'Grey Slate', rgb: 0x838894, weight: 10 },
 ];
 /** Hard hue pairings that never occur: [roof name, wall name]. Pairs with a luma difference under ROOF_WALL_LUMA are excluded as well (town/palette.ts). */
@@ -40,7 +40,7 @@ const roofWallLuma = 0.1;
 const paleChance = { tower: 1, tall: 0.35, other: 0.15 } as const;
 const twoToneChance = 0.17;
 const districtWallShare = [0.45, 0.3] as const;
-const districtRoofShare = 0.5;
+const districtRoofShare = 0.2;
 
 const colours = {
   sky: 0xc4dde0,

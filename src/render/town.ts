@@ -15,7 +15,7 @@ import { theme, themed } from '../theme';
 import { MAT } from '../theme/surfaces';
 import { smoothNormals } from './surface';
 import { assignTiers, NearMesh, QATTRS, vertsOf, type QGeo } from './tiers';
-import { assignColours, type BuildingInfo, type Colours } from '../town/palette';
+import { assignColours, parcelColours, type BuildingInfo, type Colours } from '../town/palette';
 import { districtOf, shingleOfDistrict } from '../town/district';
 import { angularRing, makeRoofs, type Roofs } from '../town/roofs';
 import { appendRoof, cellBid, cellWarp, newGeo, place, type Geo, type PlaceCtx } from './town/place';
@@ -26,7 +26,7 @@ import { capDepthMaterial } from './season';
 import { cellSpec, codes, groundSpec, postSpecs, states, stiltSpecs, type TownCtx } from './town/specs';
 
 /** The Bay's roofs: steeper, and a flat deck only on this share of the lower parts that lean on a taller wall. */
-const BAY_ROOFS = { deckShare: 0.55, rise: 1.25 };
+const BAY_ROOFS = { deckShare: 0.3, rise: 1.25 };
 /** A chunk of quads: `lod` is its far copy (ground and tier 2, merged from the per-quad parts); `merge` marks it for re-merging. */
 interface Chunk { quads: number[]; lod: Mesh | null; merge?: boolean; /** The far copy draws its small parts (all of it) now; see `updateDetail`. */ full?: boolean }
 interface Anim { mesh: Mesh; t0: number; dur: number; add: boolean; cells: number[] }
@@ -313,7 +313,7 @@ export class Town {
     const warps = cells.map((c) => cellWarp(this.pctx, c.q, c.slot, c.vid)), c0 = cells[0]!, k0 = [0, 1, 2, 3].find((k) => ((c0.use ?? 15) >> k) & 1 && c0.canon[k] === 1)!;
     const v0 = c0.vid[k0]!, mat = theme().surfaces.roof[this.tallAt[v0] ? 1 : this.shingleAt(v0)] ?? 'scallop'; // (stone towers and keeps are slated, as their cell templates are)
     const norse = theme().build.bowed ? { great: this.occ.floors(v0) > 1 } : undefined; // (bowed halls: snow, turf tufts and crossed gable boards; dragon heads on the great halls)
-    appendRoof(g, buildRoof(cells, warps, tier, TILE_W[mat] ?? 0.16, { thatch: mat === 'thatch', turf: mat === 'turf', norse }), this.roofRgb(c0.vid[k0]!), cellBid(this.pctx, c0.slot, c0.vid), MAT[mat]);
+    appendRoof(g, buildRoof(cells, warps, tier, TILE_W[mat] ?? 0.16, { thatch: mat === 'thatch', turf: mat === 'turf', norse }), (v) => this.roofRgb(v ?? c0.vid[k0]!), cellBid(this.pctx, c0.slot, c0.vid), MAT[mat]);
     return true;
   }
 
@@ -386,7 +386,7 @@ export class Town {
     this.colours = assignColours(infos, (a) => near.get(a) ?? []);
     this.refreshTall(blocks);
     for (let v = 0; v < V; v++) {
-      const c = comp[v]! >= 0 ? this.colours.get(comp[v]!) : undefined, sig = c ? (c.wall + 1) | ((c.upper + 1) << 4) | (c.roof << 8) | (1 << 16) | (this.stoneFamilyOf(comp[v]!) << 17) : 0;
+      const c = comp[v]! >= 0 ? this.coloursOf(comp[v]!, v) : undefined, sig = c ? (c.wall + 1) | ((c.upper + 1) << 4) | (c.roof << 8) | (1 << 16) | (this.stoneFamilyOf(comp[v]!) << 17) : 0;
       if (sig !== this.colourSig[v]) { this.colourSig[v] = sig; for (const q of grid.vertexQuads[v]!) this.markDirty(q); }
     }
     const shopCell = new Uint8Array(V * occ.maxFloors);
@@ -502,7 +502,7 @@ export class Town {
 
   private roofRgb(v: number): [number, number, number] {
     const tl = theme().build.tall;
-    return baked().roof[tl && this.tallAt[v] ? tl.roof : this.colours.get(this.comp[v]!)?.roof ?? 0]!;
+    return baked().roof[tl && this.tallAt[v] ? tl.roof : this.coloursOf(this.comp[v]!, v)?.roof ?? 0]!;
   }
 
   /**
@@ -524,12 +524,18 @@ export class Town {
 
   /** Colours chosen for the building holding vertex v (tests and the browser scripts). */
   colourAt(v: number): Colours | undefined {
-    return this.colours.get(this.comp[v]!);
+    return this.coloursOf(this.comp[v]!, v);
+  }
+
+  /** The colours of vertex v in the block anchored at `block`: the block's own, except in a world with parcels, where a large block reads as several houses. */
+  private coloursOf(block: number, v: number): Colours | undefined {
+    const c = this.colours.get(block);
+    return c && theme().build.parcels ? parcelColours(c, this.grid.positions[v * 2]!, this.grid.positions[v * 2 + 1]!, this.grid.positions[block * 2]!, this.grid.positions[block * 2 + 1]!) : c;
   }
 
   /** Wall colour of vertex v at a level: its building's family (the upper family from the second floor up on two-tone buildings), one of three tones by vertex hash. */
   wallColour(v: number, level: number): [number, number, number] {
-    const c = this.colours.get(this.comp[v]!), painted = this.occ.paint(v, level);
+    const c = this.coloursOf(this.comp[v]!, v), painted = this.occ.paint(v, level);
     const fam = painted >= 0 ? painted : c ? (level >= 1 && c.upper >= 0 ? c.upper : c.wall) : 0;
     return baked().wall[fam]![hash(v, 1) % 3]!;
   }
