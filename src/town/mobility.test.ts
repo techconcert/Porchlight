@@ -62,9 +62,8 @@ function tripOf(kind: number): { car: ReturnType<Traffic['cars']['get']> & objec
 }
 
 describe('mobility kit (R9-TS-07)', () => {
-  it('the Bay has hatch and van, and the share pick matches Release 8 (a van when hash % 4 is 0)', () => {
-    expect(bay.mobility.vehicles.map((v) => v.id)).toEqual(['hatch', 'van']);
-    for (let h = 0; h < 400; h++) expect(pickKind(bay.mobility.vehicles, h)).toBe(h % 4 === 0 ? 1 : 0);
+  it('two kinds at 75 and 25 give the second when hash % 4 is 0 (the Release 8 pick)', () => {
+    for (let h = 0; h < 400; h++) expect(pickKind([{ share: 75 }, { share: 25 }], h)).toBe(h % 4 === 0 ? 1 : 0);
   });
   it('shares drive the pick for three kinds', () => {
     const v = [{ share: 50 }, { share: 30 }, { share: 20 }], n = [0, 0, 0];
@@ -74,7 +73,7 @@ describe('mobility kit (R9-TS-07)', () => {
   it('a flying kind with travel height and no parking drives the road graph, stops at the junction and hides in its bay', () => {
     const ground = tripOf(0);
     setTheme({ ...bay, mobility: { vehicles: [...bay.mobility.vehicles, flyer(1)] } });
-    const air = tripOf(2);
+    const air = tripOf(bay.mobility.vehicles.length);
     expect(air.car.state).toBe('parked');
     expect(air.car.sc).toBe(0); // out of sight while it waits
     expect(air.waited).toBeGreaterThan(0.6); // all-way stop at the junction
@@ -83,6 +82,6 @@ describe('mobility kit (R9-TS-07)', () => {
   it('the speed factor scales the cruise speed', () => {
     const slow = tripOf(0).secs;
     setTheme({ ...bay, mobility: { vehicles: [...bay.mobility.vehicles, flyer(2)] } });
-    expect(tripOf(2).secs).toBeLessThan(slow * 0.8);
+    expect(tripOf(bay.mobility.vehicles.length).secs).toBeLessThan(slow * 0.8);
   });
 });

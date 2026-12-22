@@ -1,4 +1,4 @@
-import { BufferGeometry, Color, DoubleSide, FrontSide, MeshBasicMaterial, Vector3, Float32BufferAttribute, InstancedBufferAttribute, InstancedMesh, MeshLambertMaterial, Object3D, type PerspectiveCamera, type Scene } from 'three';
+import { BatchedMesh, BufferGeometry, Color, DataTexture, DoubleSide, FloatType, RGBAFormat, FrontSide, MeshBasicMaterial, Vector3, Float32BufferAttribute, InstancedBufferAttribute, InstancedMesh, MeshLambertMaterial, Object3D, type PerspectiveCamera, type Scene } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MAX_CARS, MAX_VISIBLE_WALKERS, PROP_RINGS } from '../config';
 import { beam, blob, Builder, col } from '../theme/geo';
@@ -313,49 +313,80 @@ export function createPeds(scene: Scene, camera: PerspectiveCamera) {
 export function createCars(scene: Scene, camera: PerspectiveCamera) {
   const o = new Object3D(), night = { value: 0 };
   const kinds = theme().mobility.vehicles;
-  const mat = new MeshLambertMaterial({ vertexColors: true });
-  mat.onBeforeCompile = (sh) => {
-    sh.uniforms.uNight = night;
-    sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec3 aTint;\nattribute float aGlow;\nvarying vec3 vGlow;')
-      .replace('#include <color_vertex>', `#include <color_vertex>\n${SWAP}\nvGlow = aGlow > 0.5 ? vColor.rgb : vec3(0.0);`);
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vGlow;\nuniform float uNight;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vGlow * uNight * 2.4;');
-  };
-  withSkyOcc(withPools(withRig(mat)));
   const geo = (kind: VehicleKind, lod: number): BufferGeometry => {
     const b = new Builder(), g = new Builder();
     b.rig = g.rig = () => [0, 0, 0, 0]; // (still, unless a wheel, a leg or a head says otherwise)
     kind.build(b, g, 0, 0, 0, lod, 0, MARK);
-    const parts = [b.geometry(), g.geometry()];
-    parts.forEach((p, i) => {
-      const n = p.getAttribute('position')!.count;
+    const parts = [b, g].map((x, i) => {
+      const p = x.geometry(), n = p.getAttribute('position')!.count;
       if (!p.getAttribute('aRig')) p.setAttribute('aRig', new Float32BufferAttribute(new Float32Array(n * 4), 4));
       p.setAttribute('aGlow', new Float32BufferAttribute(new Float32Array(n).fill(i), 1));
+      return p;
     });
-    const m = mergeGeometries(parts)!;
-    m.rotateY(-Math.PI / 2); // theme cars head along +x; the game's face +z
-    m.setAttribute('aTint', attr(MAX_CARS, 3));
-    return rigAttributes(m, MAX_CARS);
-  };
-  const meshes = kinds.map((k) => [0, 1, 2].map((lod) => {
-    const m = new InstancedMesh(geo(k, lod), mat, MAX_CARS);
-    m.castShadow = lod < 2; m.frustumCulled = false; m.count = 0; scene.add(m);
+    const m = mergeGeometries(parts.filter((p) => p.getAttribute('position')!.count))!;
+    m.rotateY(-Math.PI / 2); // theme vehicles head along +x; the game's face +z
     return m;
-  }));
+  };
+  const models = kinds.map((k) => [0, 1, 2].map((lod) => geo(k, lod)));
+  // Every kind at every level of detail in one batch per shadow rule (near and mid cast, far does not): the draw calls stay at three however many kinds a world has, and cars out of view are not drawn.
+  // What an instanced mesh would keep in attributes (roll distance, stopped or parked, body colour) sits in a small texture, one column per instance.
+  const batch = (lods: number[], cast: boolean) => {
+    const data = new DataTexture(new Float32Array(MAX_CARS * 8), MAX_CARS, 2, RGBAFormat, FloatType), mat = new MeshLambertMaterial({ vertexColors: true });
+    mat.onBeforeCompile = (sh) => {
+      sh.uniforms.uNight = night;
+      sh.uniforms.uCar = { value: data };
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nuniform highp sampler2D uCar;\nattribute float aGlow;\nvarying vec3 vGlow;')
+        .replace('#include <uv_vertex>', `#include <uv_vertex>
+int carId = int(getIndirectIndex(gl_DrawID));
+float aPhase = texelFetch(uCar, ivec2(carId, 0), 0).x;
+vec4 aPose = vec4(0.0, 0.0, 0.0, texelFetch(uCar, ivec2(carId, 0), 0).y);
+vec3 aTint = texelFetch(uCar, ivec2(carId, 1), 0).rgb;`)
+        .replace('#include <color_vertex>', `#include <color_vertex>\n${SWAP}\nvGlow = aGlow > 0.5 ? vColor.rgb : vec3(0.0);`)
+        .replace('#include <batching_vertex>', '#include <batching_vertex>\nmat4 instanceMatrix = batchingMatrix;');
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vGlow;\nuniform float uNight;')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vGlow * uNight * 2.4;');
+    };
+    mat.customProgramCacheKey = () => 'car';
+    withSkyOcc(withPools(withRig(mat, true)));
+    const geos = models.flatMap((m) => lods.map((l) => m[l]!));
+    const mesh = new BatchedMesh(MAX_CARS, geos.reduce((n, g) => n + g.getAttribute('position')!.count, 0), geos.reduce((n, g) => n + g.index!.count, 0), mat);
+    const ids = geos.map((g) => mesh.addGeometry(g));
+    mesh.sortObjects = false; mesh.frustumCulled = false; mesh.castShadow = cast; mesh.visible = false; mesh.raycast = () => {};
+    scene.add(mesh);
+    let n = 0, made = 0;
+    return {
+      mesh,
+      begin() { n = 0; },
+      put(kind: number, lod: number, matrix: Object3D['matrix'], phase: number, stopped: number, tint: Color) {
+        if (n >= MAX_CARS) return;
+        const id = ids[kind * lods.length + lods.indexOf(lod)]!;
+        if (n === made) { mesh.addInstance(id); made++; }
+        mesh.setGeometryIdAt(n, id);
+        mesh.setMatrixAt(n, matrix);
+        mesh.setVisibleAt(n, true);
+        const d = data.image.data as Float32Array;
+        d[n * 4] = phase; d[n * 4 + 1] = stopped;
+        tint.toArray(d, (MAX_CARS + n) * 4);
+        n++;
+      },
+      end() { for (let i = n; i < made; i++) mesh.setVisibleAt(i, false); mesh.visible = n > 0; data.needsUpdate = true; },
+    };
+  };
+  const batches = [batch([0, 1], true), batch([2], false)];
   const palette = [0xdc5a45, 0x5b83c7, 0xf2c24a, 0x6fae92, 0xf2eadc, 0xd98c7a, 0x9a6bc0, 0x7fb86a].map((c) => new Color(c));
   // How far each car has rolled (wheels and legs) and how it leans in a bend.
   const state = new WeakMap<Car, { x: number; y: number; heading: number; dist: number; lean: number; still: number }>();
   let last = performance.now();
   /** Draw every car (parked, driving, fading). Grid (x, y) -> world (x, z, -y). */
   function draw(cars: Iterable<Car>, clear?: (x: number, y: number) => number): void {
-    const n = kinds.map(() => [0, 0, 0]), cp = camera.position, now = performance.now(), dt = Math.min(0.1, (now - last) / 1000);
+    const cp = camera.position, now = performance.now(), dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     tickRig();
+    for (const b of batches) b.begin();
     for (const c of cars) {
-      const lod = lodOf(Math.hypot(cp.x - c.x, cp.y - 0.15, cp.z + c.y), RINGS_C), m = meshes[c.kind]![lod]!, i = n[c.kind]![lod]!++;
-      if (i >= MAX_CARS) { n[c.kind]![lod]!--; continue; }
+      const lod = lodOf(Math.hypot(cp.x - c.x, cp.y - 0.15, cp.z + c.y), RINGS_C);
       const th = kinds[c.kind]!.travelHeight, up = clear && th > 0 ? clear(c.x, c.y) : 0; // (a hovering vehicle rises over a tube that spans its road)
       const heading = Math.atan2(c.dx, -c.dy);
       let s = state.get(c);
@@ -369,14 +400,10 @@ export function createCars(scene: Scene, camera: PerspectiveCamera) {
       }
       s.x = c.x; s.y = c.y; s.heading = heading;
       o.position.set(c.x, 0.02 + c.z + Math.max(th, up > 0 ? up + 0.08 - c.z : 0), -c.y); o.rotation.set(0, heading, s.lean, 'YXZ'); o.scale.setScalar(Math.max(0.001, c.sc)); o.updateMatrix();
-      m.setMatrixAt(i, o.matrix);
-      const g = m.geometry;
-      palette[c.body % palette.length]!.toArray((g.getAttribute('aTint') as InstancedBufferAttribute).array, i * 3);
-      g.getAttribute('aPhase').setX(i, s.dist * 14);
-      (g.getAttribute('aPose') as InstancedBufferAttribute).setXYZW(i, 0, 0, 0, s.still);
+      batches[lod === 2 ? 1 : 0]!.put(c.kind, lod, o.matrix, s.dist * 14, c.state === 'parked' ? 2 : s.still, palette[c.body % palette.length]!);
     }
-    kinds.forEach((_, k) => [0, 1, 2].forEach((l) => { const m = meshes[k]![l]!, g = m.geometry; m.count = n[k]![l]!; m.instanceMatrix.needsUpdate = true; for (const a of ['aTint', 'aPhase', 'aPose']) (g.getAttribute(a) as InstancedBufferAttribute).needsUpdate = true; }));
+    for (const b of batches) b.end();
   }
-  const triangles = meshes.map((row) => row.map((m) => m.geometry.index!.count / 3));
-  return { draw, setNight: (v: number) => { night.value = v; }, triangles, meshes: meshes.flat() };
+  const triangles = models.map((row) => row.map((m) => m.index!.count / 3));
+  return { draw, setNight: (v: number) => { night.value = v; }, triangles, meshes: batches.map((b) => b.mesh) };
 }

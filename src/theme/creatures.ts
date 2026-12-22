@@ -15,6 +15,10 @@ export const RIG = {
   WING: 13,
   /** (WHEEL, axleZ, radius, axleY): turns about an axle along x with the distance travelled. */
   WHEEL: 14,
+  /** (PROP, a, axis, b): turns by itself while the vehicle is out: axis 0 about the forward axis through (side a, height b), 1 about the upright axis through (side b, forward a). */
+  PROP: 15,
+  /** (RIDER): a driver or passenger; gone while the vehicle is parked. */
+  RIDER: 16,
 } as const;
 
 /** Where the builder frame's forward axis points: 2 for an animal mesh (+z), 0 inside a vehicle (+x, turned to +z after building). */

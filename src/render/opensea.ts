@@ -338,7 +338,7 @@ const glowTexture = (): CanvasTexture => {
 // ---------------------------------------------------------------- boats
 
 /** A boat of the given kind, built once: local frame +x bow, y up, waterline at y = 0 (rim a little above it), merged with colours. */
-function boatGeometry(b: Boat): BufferGeometry {
+export function boatGeometry(b: Boat): BufferGeometry {
   const wood = theme().palette.garage, cream = theme().palette.trim, parts: BufferGeometry[] = [], lift = new Matrix4();
   if (b.kind === 2) {
     parts.push(hull(1.5, 0.62, 0.2, 0.1, b.hull, cream, wood));
