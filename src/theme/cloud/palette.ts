@@ -19,7 +19,7 @@ export const wallFamilies: readonly WallFamily[] = [
   { name: 'Sage wash', tones: [0xd3dcc0, 0xc8d2b4, 0xdee5ce], weight: 8 },
 ];
 export const roofColours: readonly RoofColour[] = [
-  { name: 'Sky blue', rgb: 0x7898b8, weight: 40 }, { name: 'Coral', rgb: 0xc77d6b, weight: 34 }, { name: 'Cream', rgb: 0xd8ba82, weight: 26 },
+  { name: 'Sky blue', rgb: 0x93a6b6, weight: 40 }, { name: 'Coral', rgb: 0xc77d6b, weight: 34 }, { name: 'Cream', rgb: 0xd8ba82, weight: 26 },
 ];
 const stones = [0xa8a69e, 0x9a9890, 0xb4b2aa, 0x8c8a82, 0xa09c90];
 const coats = [0x7a6a52, 0x4e5a63, 0xc9a66b, 0x8a4a3c, 0x5a6a52, 0xe9dcc0, 0x3a4a6a, 0x6a5a48, 0x9a7a4a];
@@ -30,7 +30,7 @@ const colours = {
   ...bp,
   sky: CL.sky, water: 0x6cc0cc, hover: CL.lamp, roofs: roofColours.map((r) => r.rgb),
   timber: 0xc9b193, beam: 0x967a5c, plank: 0xb89868, stone: 0xa8a69e, mortar: 0x7a7870, stones: stones,
-  iron: CL.steel, rib: CL.brass, trim: CL.cream, glass: 0x9cc0d8, door: 0x56809e, garage: 0x9a7a56, shutter: 0x6a94b4, chimney: 0x8a8880,
+  iron: CL.steel, rib: CL.brass, trim: CL.cream, glass: 0x9cc0d8, door: 0x67828f, garage: 0x9a7a56, shutter: 0x8097a6, chimney: 0x8a8880,
   leaf: 0x4f7a50, awning: 0xe9dcc0, bay: CL.brass, lamp: CL.lamp, pool: CL.lamp,
   coats, pants, skin: bp.skin, cars, tail: 0xff8a50, road: 0xa8a090, sidewalk: 0xb8b0a0, curb: 0xa09888, line: 0x98907e,
   sun: 0xfff4de, skyLight: 0xdceaf6, groundLight: 0xb8c4a0, ui: 0x4e5a63, uiBg: 0xf4eedc,

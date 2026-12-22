@@ -36,7 +36,7 @@ function tree(b: Builder, kind: TreeKind, x: number, z: number, s: number, lod: 
   } finally { b.xf = xf; }
 }
 
-const CANVAS = [col(0xd27a66), col(0xf2e8d0), col(0x6f97c2), col(0xe9c46a)], ROPE = col(0xb89a6a);
+const CANVAS = [col(0xd27a66), col(0xf2e8d0), col(0x8ca2b6), col(0xe9c46a)], ROPE = col(0xb89a6a);
 /** A tethered balloon on its mooring. */
 function balloon(b: Builder, v: number, lod: number): void {
   const y = 1.15 + 0.25 * v, r = 0.32, stripe = (j: number) => CANVAS[j % 2 ? 1 : v * 2]!;
