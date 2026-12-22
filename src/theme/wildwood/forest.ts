@@ -30,8 +30,9 @@ function placeAt(grid: Grid, occ: Occupancy, nbrs: number[][], v: number): Place
   const around = nbrs[v]!, open = !grid.boundary[v] && grid.terrain[v] === LAND && occ.ground(v) === 0 && around.every((n) => grid.terrain[n] === LAND);
   const water = around.some((n) => occ.hasRiver(n)), trail = around.some((n) => occ.isLandRoad(n)), den = around.some((n) => occ.floors(n) > 0), glade = open && isGlade(grid, v);
   // (the heart of a glade: the lowest hash among the glade vertices two steps round)
-  const heart = glade && !water && !den && around.every((n) => [n, ...nbrs[n]!].every((m) => m === v || !isGlade(grid, m) || rnd(m, 17) > rnd(v, 17)));
-  return { open, water, trail, den, glade, feature: heart ? Math.floor(rnd(v, 19) * 3) : -1 };
+  // (one close to a den still gets its heart, but only ever a meadow: nothing tall beside a den)
+  const heart = glade && !water && around.every((n) => [n, ...nbrs[n]!].every((m) => m === v || !isGlade(grid, m) || rnd(m, 17) > rnd(v, 17)));
+  return { open, water, trail, den, glade, feature: heart ? (den ? 0 : Math.floor(rnd(v, 19) * 3)) : -1 };
 }
 
 export function forest(grid: Grid, occ: Occupancy, nbrs: number[][], trees: PlacedTree[], keep: (v: number) => boolean): PlacedTree[] {
@@ -82,10 +83,12 @@ export function undergrowth(grid: Grid, occ: Occupancy, nbrs: number[][]): Place
     };
     if (p.glade) {
       // the meadow or thicket fills its heart and spills onto the glade round it
-      const heart = p.feature === 0 || p.feature === 1 ? v : nbrs[v]!.find((n) => at[n]!.feature === 0 || at[n]!.feature === 1);
+      const has = (n: number) => at[n]!.feature === 0 || at[n]!.feature === 1;
+      const near = has(v) ? v : nbrs[v]!.find(has), heart = near ?? nbrs[v]!.flatMap((n) => nbrs[n]!).find(has);
       if (heart === undefined) continue;
-      const meadow = at[heart]!.feature === 0, many = heart === v ? 5 : 2;
-      for (let k = 0; k < many; k++) add(meadow ? YARD.bed : YARD.bush, k, 0.1, 0.85, meadow ? 1.5 : 1.7, meadow ? k & 1 : 1);
+      // (a meadow is wide enough to be seen as one from the play view; its outer ring is thinner)
+      const meadow = at[heart]!.feature === 0, many = near === undefined ? (meadow ? 3 : 0) : heart === v ? 8 : 4;
+      for (let k = 0; k < many; k++) add(meadow ? YARD.bed : YARD.bush, k, 0.1, 0.85, meadow ? 2 : 1.7, meadow ? k & 1 : 1);
       continue;
     }
     // (a bank carries ferns and stones; under the deep wood two or three things, round a den one)
