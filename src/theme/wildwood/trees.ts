@@ -29,7 +29,7 @@ function canopy(b: Builder, list: readonly Clump[], far: number, lod: number, t:
     for (let i = 0; i <= rows; i++) {
       const th = (i / rows) * Math.PI, row: V[] = [];
       for (let j = 0; j < cols; j++) {
-        const ph = ((j + (i % 2) * 0.5) / cols) * Math.PI * 2 + k, bumpy = 1 + Math.sin(th) * ((rnd(seed + k, i, j) - 0.5) * (lod >= 2 ? 0.24 : 0.13) + (lod ? 0 : 0.09 * Math.sin(5 * ph + k) * Math.sin(4 * th)));
+        const ph = ((j + (i % 2) * 0.5) / cols) * Math.PI * 2 + k, bumpy = 1 + Math.sin(th) * ((rnd(seed + k, i, j) - 0.5) * (lod >= 2 ? 0.2 : 0.07) + (lod ? 0 : 0.07 * Math.sin(5 * ph + k) * Math.sin(4 * th)));
         row.push([x + r * Math.sin(th) * Math.cos(ph) * bumpy, y + r * squash * Math.cos(th) * (Math.cos(th) < 0 ? 0.8 : 1), z + r * Math.sin(th) * Math.sin(ph) * bumpy]);
       }
       P.push(row);
@@ -43,14 +43,14 @@ function canopy(b: Builder, list: readonly Clump[], far: number, lod: number, t:
     const q = b.xf(mid);
     for (let v = from; v < b.pos.length; v += 3) {
       const l = Math.hypot(b.nor[v]!, b.nor[v + 1]!, b.nor[v + 2]!) || 1, dx = b.pos[v]! - q[0], dy = b.pos[v + 1]! - q[1], dz = b.pos[v + 2]! - q[2], m = Math.hypot(dx, dy, dz) || 1;
-      b.nor[v] = (b.nor[v]! / l) * 0.45 + (dx / m) * 0.55; b.nor[v + 1] = (b.nor[v + 1]! / l) * 0.45 + (dy / m) * 0.55; b.nor[v + 2] = (b.nor[v + 2]! / l) * 0.45 + (dz / m) * 0.55;
+      b.nor[v] = (b.nor[v]! / l) * 0.3 + (dx / m) * 0.7; b.nor[v + 1] = (b.nor[v + 1]! / l) * 0.3 + (dy / m) * 0.7; b.nor[v + 2] = (b.nor[v + 2]! / l) * 0.3 + (dz / m) * 0.7;
     }
     // leaf points standing out of each clump, so the outline is leafy close up
     b.leaf = 1;
     const leaves = lod >= 2 ? 0 : lod ? 6 : 30;
     for (let i = 0; i < leaves; i++) {
-      const h = 1 - (1.5 * (i + 0.5)) / leaves, a = i * 2.39996 + k, s = Math.sqrt(1 - h * h), d: V = [s * Math.cos(a), h, s * Math.sin(a)], p: V = [x + d[0] * r * 0.94, y + d[1] * r * squash * 0.94, z + d[2] * r * 0.94];
-      leafTip(b, p, d, (lod ? 0.1 : 0.08) * (0.8 + 0.5 * rnd(seed, k, i)), mulc(at(p), 1 + 0.2 * rnd(seed + 1, k, i)));
+      const h = 1 - (1.5 * (i + 0.5)) / leaves, a = i * 2.39996 + k, s = Math.sqrt(1 - h * h), d: V = [s * Math.cos(a), h, s * Math.sin(a)], p: V = [x + d[0] * r * 0.92, y + d[1] * r * squash * 0.92, z + d[2] * r * 0.92];
+      leafTip(b, p, d, (lod ? 0.07 : 0.055) * (0.85 + 0.3 * rnd(seed, k, i)), mulc(at(p), 1 + 0.08 * rnd(seed + 1, k, i))); // (small and close to the clump: a soft leafy edge, not torn)
     }
     b.leaf = 0.45;
   }

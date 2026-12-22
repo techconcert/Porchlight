@@ -37,13 +37,16 @@ function reeds(T: Tris, pt: (u: number, t: number, z: number) => V3, q: [number,
   }
   if (rnd(id, 20) < 0.6) { const x = c[0] + 0.1, y = c[1] - 0.06; for (let j = 0; j < 4; j++) { const a0 = (j / 4) * 6.2832, a1 = ((j + 1) / 4) * 6.2832; T.tri([x + Math.cos(a0) * 0.05, y + Math.sin(a0) * 0.05, c[2] - 0.01], [x + Math.cos(a1) * 0.05, y + Math.sin(a1) * 0.05, c[2] - 0.01], [x, y, c[2] + 0.045], SLOT.STONE, [Math.cos(a0 + 0.8), Math.sin(a0 + 0.8), 0.6], [0.9, 0.9, 1.1]); } }
 }
-/** A fern on the top of a Wildwood bank: a rosette of arching fronds. */
+/** A fern on the top of a Wildwood bank: a rosette of fronds that arch up and droop at the tip. */
 function frond(T: Tris, pt: (u: number, t: number, z: number) => V3, q: [number, number], id: number): void {
   const c = pt(q[0], q[1], 0.004);
-  for (let k = 0; k < 7; k++) {
-    const a = (k / 7) * 6.2832 + rnd(id, k), L = 0.06 + 0.05 * rnd(id, k + 7), ca = Math.cos(a), sa = Math.sin(a), tone = 0.85 + 0.35 * rnd(id, k + 14);
-    const mx = c[0] + ca * L * 0.55, my = c[1] + sa * L * 0.55, w = 0.017, tip: V3 = [c[0] + ca * L, c[1] + sa * L, c[2] + 0.035], l: V3 = [mx - sa * w, my + ca * w, c[2] + 0.085], r: V3 = [mx + sa * w, my - ca * w, c[2] + 0.085];
-    T.tri(c, r, l, SLOT.LEAF, [0, 0, 1], [0.7 * tone, tone, tone]); T.tri(l, r, tip, SLOT.LEAF, [ca * 0.3, sa * 0.3, 1], [tone, tone, 1.25 * tone]);
+  for (let k = 0; k < 6; k++) {
+    const a = (k / 6) * 6.2832 + rnd(id, k), L = 0.07 + 0.05 * rnd(id, k + 7), ca = Math.cos(a), sa = Math.sin(a), tone = 0.85 + 0.35 * rnd(id, k + 14);
+    const at = (d: number, w: number, z: number): V3 => [c[0] + ca * L * d - sa * w, c[1] + sa * L * d + ca * w, c[2] + z];
+    const l = at(0.35, 0.016, 0.062), r = at(0.35, -0.016, 0.062), l2 = at(0.72, 0.014, 0.074), r2 = at(0.72, -0.014, 0.074), tip = at(1.05, 0, 0.035), n: V3 = [ca * 0.25, sa * 0.25, 1];
+    T.tri(c, r, l, SLOT.LEAF, [0, 0, 1], [0.7 * tone, tone, tone]);
+    T.tri(l, r, r2, SLOT.LEAF, n, [tone, tone, 1.15 * tone]); T.tri(l, r2, l2, SLOT.LEAF, n, [tone, 1.15 * tone, 1.15 * tone]);
+    T.tri(l2, r2, tip, SLOT.LEAF, n, [1.15 * tone, 1.15 * tone, 1.3 * tone]);
   }
 }
 /** A fall edge: segments through the band (one quadrant holds half of it), how far down the stream the plunge pool's foam reaches (quadrant units), and the depth value of its foam. */
