@@ -29,9 +29,9 @@ export const roofColours: readonly RoofColour[] = [
   { name: 'Black tile', rgb: 0x4f5862, weight: 40 },
   { name: 'Grey tile', rgb: 0x6c767e, weight: 22 },
   { name: 'Brown-grey tile', rgb: 0x7d6e62, weight: 27 },
-  { name: 'Golden thatch', rgb: 0xa8915f, weight: 1 },
-  { name: 'Weathered thatch', rgb: 0x9a8454, weight: 1 },
-  { name: 'Cedar shingle', rgb: 0x8a6d4a, weight: 1 },
+  { name: 'Golden thatch', rgb: 0x8b8274, weight: 1 },
+  { name: 'Weathered thatch', rgb: 0x736a5c, weight: 1 },
+  { name: 'Cedar shingle', rgb: 0x776451, weight: 1 },
   { name: 'Green glaze', rgb: 0x5d7a6c, weight: 7 }, // (deep grey celadon, mostly on pagodas)
   { name: 'Terracotta tile', rgb: 0xa47262, weight: 3 },
 ];

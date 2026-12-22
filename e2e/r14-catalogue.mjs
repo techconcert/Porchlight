@@ -193,6 +193,9 @@ const CASES = [
   ['house-plus', 'house', 0, 0, `(C,A)=>{C.house([A,...[0,90,180,270].map(d=>C.step(A,C.deg(d))).filter(v=>v!==null)],2)}`],
   ['house-diagonal', 'house', 0, 0, `(C,A)=>{const q=C.grid.vertexQuads[A][0],k=[0,1,2,3].find(i=>C.grid.quads[q*4+i]===A),o=C.grid.quads[q*4+(k+2)%4];C.house([A,o],2)}`],
   ['house-gap1', 'house', 0, 0, `(C,A)=>{const a=C.walk(A,0,2);C.house([a[0],a[2]],2)}`],
+  ['house-U', 'house', 1, 0, `(C,A)=>{const a=C.walk(A,0,3),l=C.walk(a[0],C.deg(90),2),r=C.walk(a[3],C.deg(90),2);C.house([...a,...l.slice(1),...r.slice(1)],2)}`],
+  ['house-row-bent', 'house', 1, 0, `(C,A)=>{const a=C.walk(A,C.deg(20),2),b=C.walk(a.at(-1),C.deg(65),2),c=C.walk(b.at(-1),C.deg(110),2);C.house([...a,...b.slice(1),...c.slice(1)],(v,i)=>1+(i>3?1:0))}`],
+  ['house-levels-123', 'house', 1, 0, `(C,A)=>{const q=C.grid.vertexQuads[A][0],v=[0,1,2,3].map(k=>C.grid.quads[q*4+k]);C.house(v,(u,i)=>[1,2,3,2][i]);C.house(C.walk(v[0],Math.PI,2).slice(1),1)}`],
   ['house-ring-courtyard', 'house', 1, 0, `(C,A)=>{C.house(C.adj[A],2)}`],
   ['house-ring-tree', 'house', 0, 0, `(C,A)=>{C.house(C.adj[A],2);C.tree([A])}`],
   ['house-ring2-courtyard', 'house', 0, 0, `(C,A)=>{C.house(C.ring(A,2),2)}`],
@@ -319,10 +322,10 @@ const settle = async () => { await wait(250); await page.evaluate(() => window.p
 
 const SH = (arg('shard') ?? '0/1').split('/').map(Number);
 const list = [...CASES, ...(EXTRA[world] ?? [])].filter((c) => (!CORE || c[2]) && (!ONLY || ONLY.includes(c[0]))).filter((_, i) => i % SH[1] === SH[0]);
-const views = CORE
+const views = arg('views') ? arg('views').split(',').map((v) => { const [k, a] = v.split(':'); return [k, Number(a)]; }) : CORE
   ? [['near', 30], ['near', 210], ['mid', 120], ['far', 30]]
   : [['near', 30], ['near', 120], ['near', 210], ['near', 300], ['mid', 30], ['mid', 120], ['mid', 210], ['mid', 300], ['far', 30], ['far', 210], ['plan', 0]];
-const nightViews = CORE ? [['near', 30]] : [['near', 30], ['near', 210], ['mid', 120]];
+const nightViews = arg('views') ? [] : CORE ? [['near', 30]] : [['near', 30], ['near', 210], ['mid', 120]];
 const report = { world, cases: [], kinds: { ground: new Set(), bld: new Set(), keys: new Set() } };
 const tot = await page.evaluate(() => window.__cat.totals());
 let shots = 0;
