@@ -27,6 +27,8 @@ import { cellSpec, codes, groundSpec, postSpecs, states, stiltSpecs, type TownCt
 
 /** The Bay's roofs: steeper, and a flat deck only on this share of the lower parts that lean on a taller wall. */
 const BAY_ROOFS = { deckShare: 0.3, rise: 1.25 };
+/** The Bay: a large merged block takes several roof and wall colours, one per parcel (town/palette.ts). (By id, as other worlds spread the Bay's build rules.) */
+const parcels = () => theme().id === 'bay';
 /** A chunk of quads: `lod` is its far copy (ground and tier 2, merged from the per-quad parts); `merge` marks it for re-merging. */
 interface Chunk { quads: number[]; lod: Mesh | null; merge?: boolean; /** The far copy draws its small parts (all of it) now; see `updateDetail`. */ full?: boolean }
 interface Anim { mesh: Mesh; t0: number; dur: number; add: boolean; cells: number[] }
@@ -172,7 +174,7 @@ export class Town {
     this.tallAt = new Uint8Array(grid.vertexCount);
     this.vertexNeighbors = vertexNeighbors(grid);
     this.ring = angularRing(grid.positions, this.vertexNeighbors);
-    this.roofs_ = makeRoofs(this.ring, (v) => occ.floors(v), undefined, (v) => occ.hasRoad(v), theme().build.tall?.coneFloors ?? theme().build.tall?.towerFloors, theme().build.terraces === false, theme().id === 'bay' ? BAY_ROOFS : { bowed: theme().build.bowed });
+    this.roofs_ = makeRoofs(this.ring, (v) => occ.floors(v), undefined, (v) => occ.hasRoad(v), theme().build.tall?.coneFloors ?? theme().build.tall?.towerFloors, theme().build.terraces === false, theme().id === 'bay' ? BAY_ROOFS : { bowed: theme().build.bowed, straight: theme().id === 'hearthmoor' });
     this.shopCell = new Uint8Array(grid.vertexCount * occ.maxFloors);
     this.unit = new Int32Array(grid.vertexCount * occ.maxFloors).fill(-1);
     this.comp = new Int32Array(grid.vertexCount).fill(-1);
@@ -531,8 +533,8 @@ export class Town {
   private coloursOf(block: number, v: number): Colours | undefined {
     const c = this.colours.get(block);
     // (a lean-to takes the colour of the taller house it leans on: one slope never changes colour half way down)
-    const at = c && theme().build.parcels && this.roofs_.roof(v).kind === 'lean' ? this.vertexNeighbors[v]!.reduce((a, n) => (this.occ.floors(n) > this.occ.floors(a) ? n : a), v) : v;
-    return c && theme().build.parcels ? parcelColours(c, this.grid.positions[at * 2]!, this.grid.positions[at * 2 + 1]!, this.grid.positions[block * 2]!, this.grid.positions[block * 2 + 1]!) : c;
+    const at = c && parcels() && this.roofs_.roof(v).kind === 'lean' ? this.vertexNeighbors[v]!.reduce((a, n) => (this.occ.floors(n) > this.occ.floors(a) ? n : a), v) : v;
+    return c && parcels() ? parcelColours(c, this.grid.positions[at * 2]!, this.grid.positions[at * 2 + 1]!, this.grid.positions[block * 2]!, this.grid.positions[block * 2 + 1]!) : c;
   }
 
   /** Wall colour of vertex v at a level: its building's family (the upper family from the second floor up on two-tone buildings), one of three tones by vertex hash. */

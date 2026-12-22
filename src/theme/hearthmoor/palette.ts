@@ -26,12 +26,12 @@ export const wallFamilies: readonly WallFamily[] = [
   { name: 'Stone grey', tones: [0xa9a294, 0x9c9486, 0xb6afa2], weight: 5, cool: true, pale: true },
 ];
 export const roofColours: readonly RoofColour[] = [
-  { name: 'Thatch Gold', rgb: 0xbda272, weight: 34 },
-  { name: 'Straw', rgb: 0xcab583, weight: 16 },
-  { name: 'Weathered Thatch', rgb: 0x9f8a62, weight: 14 },
-  { name: 'Mossy Thatch', rgb: 0x8f8a52, weight: 10 },
-  { name: 'Old Thatch', rgb: 0x8a7248, weight: 8 },
-  { name: 'Stone Slate', rgb: 0x7f8088, weight: 6 },
+  { name: 'Thatch Gold', rgb: 0xd6b876, weight: 34 },
+  { name: 'Straw', rgb: 0xdfca90, weight: 16 },
+  { name: 'Weathered Thatch', rgb: 0xbdae88, weight: 14 },
+  { name: 'Mossy Thatch', rgb: 0xaaa766, weight: 10 },
+  { name: 'Old Thatch', rgb: 0xb39a68, weight: 8 },
+  { name: 'Stone Slate', rgb: 0x7f8088, weight: 0 },
 ];
 const colourExclusions: readonly (readonly [string, string])[] = [['Stone Slate', 'Stone grey'], ['Mossy Thatch', 'Sage daub']];
 
@@ -42,7 +42,7 @@ const cars = [0x8a6240, 0x7a5636, 0x9a7448, 0x6d4d34, 0xa8322d, 0x5f7a45, 0xb08a
 
 const colours = {
   ...bp,
-  sky: 0xd6dcd4, water: 0x9ec4c4, hover: HM.torch, roofs: [0xbda272, 0xcab583, 0xab9462],
+  sky: 0xd6dcd4, water: 0x9ec4c4, hover: HM.torch, roofs: [0xd6b876, 0xdfca90, 0xc2a870],
   timber: HM.timber, beam: 0x3b281b, plank: 0xcdb284, stone: HM.stone, mortar: 0x6f6a60, stones,
   iron: 0x35323a, rib: 0xc9a45c, trim: 0xf1e8d2, glass: 0x2c1e15, door: 0x6b4a30, garage: 0x8a6a44, shutter: 0x86653f, chimney: 0x5d5f68,
   leaf: 0x7a9a52, awning: HM.banner, bay: 0xa8a090, lamp: HM.torch, pool: HM.torch,
@@ -91,5 +91,6 @@ export const palette: Palette = {
   ...bp,
   ...colours,
   wallFamilies, roofColours, colourExclusions, skyKeys, ground, sea, sand, wet, bed: 0xdccfa0, baked, poolGain: 0.75,
+  roofWallLuma: 0, // (straw thatch is as light as limewash: the Bay rule would leave only the pale walls)
 };
 export const coatsRGB: RGB[] = coats.map(col);

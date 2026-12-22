@@ -72,7 +72,7 @@ export function createVillageView(scene: Scene) {
     for (const p of patches) { scene.remove(p.mesh); p.mesh.geometry.dispose(); }
     patches = [];
     if (!kit) return;
-    const P = grid.positions, G = makeGroundAt(grid, occ), tones = kit.cobble.map((c) => new Color(c[0], c[1], c[2]));
+    const P = grid.positions, G = makeGroundAt(grid, occ), road = new Color(theme().palette.road), tones = kit.cobble.map((c) => new Color(c[0], c[1], c[2]));
     for (let v = 0; v < grid.vertexCount; v++) {
       if (grid.terrain[v] !== 0 || grid.boundary[v] || !occ.hasRoad(v) || occ.hasRiver(v) || occ.isBridge(v) || nbrs[v]!.filter((u) => occ.isLandRoad(u) && grid.terrain[u] === 0).length < 3) continue;
       const cx = P[v * 2]!, cy = P[v * 2 + 1]!, Rr = kit.cobbleRadius, pos: number[] = [], col: number[] = [], rnd = (a: number, b: number) => (hash(a * 131 + b, v + 7) % 10000) / 10000;
@@ -82,7 +82,7 @@ export function createVillageView(scene: Scene) {
         const px = cx + (i + (j & 1) * 0.5) * step + (rnd(i, j) - 0.5) * 0.04, py = cy + j * step * 0.87 + (rnd(j, i + 50) - 0.5) * 0.04, d = Math.hypot(px - cx, py - cy);
         if (d > Rr * (0.9 + 0.2 * rnd(i + 20, j))) continue;
         if (d > Rr * 0.7 && rnd(i, j + 99) < (d / Rr - 0.75) * 2) continue; // the rim frays
-        const y = G(px, py) + 0.026, sr = 0.088 + 0.014 * rnd(i, j + 7), t = tones[Math.floor(rnd(j + 3, i) * tones.length)]!, tone = 0.88 + 0.22 * rnd(i + 9, j + 9);
+        const y = G(px, py) + 0.026, sr = 0.088 + 0.014 * rnd(i, j + 7), t = tones[Math.floor(rnd(j + 3, i) * tones.length)]!.clone().lerp(road, Math.min(1, 0.25 + 0.75 * (d / Rr) ** 2)), tone = 0.88 + 0.22 * rnd(i + 9, j + 9);
         for (let a = 0; a < 6; a++) {
           const a0 = (a / 6) * Math.PI * 2 + rnd(i, j) * 6, a1 = ((a + 1) / 6) * Math.PI * 2 + rnd(i, j) * 6, r0 = sr * (0.85 + 0.3 * rnd(a, i + j)), r1 = sr * (0.85 + 0.3 * rnd(a + 1, i + j));
           pos.push(px, y + 0.014, -py, px + Math.cos(a0) * r0, y, -(py + Math.sin(a0) * r0), px + Math.cos(a1) * r1, y, -(py + Math.sin(a1) * r1));
@@ -90,11 +90,11 @@ export function createVillageView(scene: Scene) {
         }
         k++;
       }
-      // the bed: a dark soft disc under the stones
-      const by = G(cx, cy) + 0.02, bed = new Color(0x4d4033), segs = 18;
+      // the bed: the lane's own earth under the stones, so the patch fades into the lane (a dark disc read as a hole)
+      const by = G(cx, cy) + 0.02, bed = road.clone().multiplyScalar(0.97), segs = 18;
       for (let a = 0; a < segs; a++) {
         const a0 = (a / segs) * Math.PI * 2, a1 = ((a + 1) / segs) * Math.PI * 2;
-        pos.push(cx, by, -cy, cx + Math.cos(a0) * Rr * 0.95, by, -(cy + Math.sin(a0) * Rr * 0.95), cx + Math.cos(a1) * Rr * 0.95, by, -(cy + Math.sin(a1) * Rr * 0.95));
+        pos.push(cx, by, -cy, cx + Math.cos(a0) * Rr * 0.6, by, -(cy + Math.sin(a0) * Rr * 0.6), cx + Math.cos(a1) * Rr * 0.6, by, -(cy + Math.sin(a1) * Rr * 0.6));
         for (let q = 0; q < 3; q++) col.push(bed.r, bed.g, bed.b);
       }
       if (!k) continue;

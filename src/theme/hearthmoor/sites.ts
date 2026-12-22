@@ -15,7 +15,7 @@ const slab = (b: Builder, x0: number, x1: number, z: number, w: number, y: numbe
 
 /** The ridge-and-furrow strip field: long ridges (the ploughed lands) across the width with the headland balks of grass at the ends and mere stones at the corners; the crop follows the year. */
 function field(b: Builder, { lod, season }: SiteBuild): void {
-  const L = 3.1, W = 1.5, R = 8, step = W / R;
+  const L = 3.5, W = 1.8, R = 10, step = W / R;
   slab(b, -L / 2 - 0.06, L / 2 + 0.06, 0, W + 0.18, 0.012, 0.03, season === 'winter' ? mixc(grass, snow, 0.55) : grass);
   slab(b, -L / 2, L / 2, 0, W, 0.025, 0.03, season === 'winter' ? mixc(col(0x4a3828), snow, 0.5) : col(0x4a3828)); // the furrows between the ridges
   if (lod === 2) { slab(b, -L / 2, L / 2, 0, W, 0.04, 0.03, season === 'summer' ? gold : season === 'spring' ? ridgeC : season === 'autumn' ? stubble : mixc(ridgeC, snow, 0.6)); return; }

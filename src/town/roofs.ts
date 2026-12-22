@@ -74,7 +74,7 @@ const extentOf = (anchor: number) => { const h = unit(anchor, 41); return h < 0.
 const PLAIN = (rise = 1): VRoof => ({ kind: 'hip', ends: [], valleys: [], shoulder: false, rise, party: [], arch: 'A', prof: false, half: false, wide: -1, cupola: false, porch: false, bell: false });
 
 /** `isRoad(v)`: the vertex is a street (shoulders are likelier on gable ends that face one). */
-export function makeRoofs(ring: number[][], floors: (v: number) => number, force?: 0 | 1 | 2, isRoad: (v: number) => boolean = () => false, coneFrom = Infinity, noDecks = false, bay?: { deckShare?: number; rise?: number; bowed?: boolean }): Roofs {
+export function makeRoofs(ring: number[][], floors: (v: number) => number, force?: 0 | 1 | 2, isRoad: (v: number) => boolean = () => false, coneFrom = Infinity, noDecks = false, bay?: { deckShare?: number; rise?: number; bowed?: boolean; /** No gambrel or mansard profile and no dome: the eaves run straight (curved lower bands read as wings on stone halls). */ straight?: boolean }): Roofs {
   const deckShare = bay?.deckShare;
   const taller = (v: number) => ring[v]!.some((n) => floors(n) > floors(v));
   const decks = new Map<number, boolean>();
@@ -324,10 +324,11 @@ export function makeRoofs(ring: number[][], floors: (v: number) => number, force
       blockFlags.set(b, fl);
     }
     r.prof = (r.kind === 'gable' || r.kind === 'ridge' || r.kind === 'hip') && fl.plain && unit(b.anchor, 202) < (arch === 'D' ? 0 : fl.allHip ? 0.5 : arch === 'A' ? 0.25 : 0.35);
+    if (bay?.straight) r.prof = false;
     r.half = r.kind === 'gable' && !r.shoulder && unit(b.anchor, 203) < (arch === 'D' ? 0.7 : arch === 'A' ? 0.3 : 0);
     const hv = hubVariant(v);
     if (hv > 0 || b.vs.some((x) => hubVariant(x) > 0)) r.prof = false; // a profile (mansard) next to a hub that has none would leave a step on their shared border
-    r.bell = hv === 1;
+    r.bell = hv === 1 && !bay?.straight;
     if (hv === 2) r.cupola = true;
     else if (hv < 0 && b.vs.some((x) => hubVariant(x) === 2)) r.cupola = false; // the lantern hub owns the block's cupola
     else if (arch === 'D' && unit(b.anchor, 204) < 0.75) {

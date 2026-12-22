@@ -231,8 +231,6 @@ export interface FacadeRules {
  * chimneys, and the facade rules. The Bay's values are today's.
  */
 export interface BuildRules {
-  /** A large merged block takes several roof and wall colours, one per parcel (town/palette.ts). */
-  parcels?: boolean;
   facade: FacadeRules;
   /** Roof rise above the top floor, in floors; shared by every roof piece so neighbours meet. */
   roofRise: number;

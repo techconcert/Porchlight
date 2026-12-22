@@ -175,11 +175,11 @@ export function weldSurface(cells: readonly RoofCellInfo[], warps: readonly Warp
 }
 
 /** Smooth normal per triangle corner: face normals of the triangles around a vertex that are within 40 degrees of this face are averaged (creases at ridges and hips stay sharp). */
-function cornerNormals(s: Surf): { fn: V3[]; cn: V3[][] } {
+function cornerNormals(s: Surf, crease = 0.766): { fn: V3[]; cn: V3[][] } {
   const fn = s.tris.map(([a, b, c]) => unit(cross(sub(s.pos[b]!, s.pos[a]!), sub(s.pos[c]!, s.pos[a]!))));
   const around: number[][] = s.pos.map(() => []);
   s.tris.forEach((t, i) => { for (const v of t) around[v]!.push(i); });
-  const cn = s.tris.map((t, i) => t.map((v) => { let x = 0, y = 0, z = 0; for (const j of around[v]!) if (dot(fn[i]!, fn[j]!) > 0.766) { x += fn[j]![0]; y += fn[j]![1]; z += fn[j]![2]; } return unit([x, y, z]); }));
+  const cn = s.tris.map((t, i) => t.map((v) => { let x = 0, y = 0, z = 0; for (const j of around[v]!) if (dot(fn[i]!, fn[j]!) > crease) { x += fn[j]![0]; y += fn[j]![1]; z += fn[j]![2]; } return unit([x, y, z]); }));
   return { fn, cn };
 }
 
@@ -244,7 +244,7 @@ function meshVerts(m: Mesh): V3[] {
 }
 
 /** Thatch: how much thicker and further out the eave roll is than a tiled roof's, and the radius of the ridge roll. */
-const THATCH_EAVE = { out: 1.35, down: 1.9 }, THATCH_RIDGE = 0.105;
+const THATCH_EAVE = { out: 1.55, down: 1.9 }, THATCH_RIDGE = 0.105;
 
 export interface RoofDress { thatch?: boolean; /** grass tufts hang over the eaves */ turf?: boolean; /** Frostfjord halls: drifted snow, crossed gable boards, and dragon heads on a great hall */ norse?: { great: boolean } }
 
@@ -278,7 +278,7 @@ export function buildRoof(cells: readonly RoofCellInfo[], warps: readonly Warp[]
   const thatch = !!dress.thatch, norse = dress.norse;
   const surf = weldSurface(cells, warps, tier, tw), tris: [RV, RV, RV][] = [];
   if (!surf.tris.length) return { tris };
-  const { fn, cn } = cornerNormals(surf);
+  const { fn, cn } = cornerNormals(surf, thatch ? 0.35 : undefined); // (thatch is one soft cushion: hips and folds shade round)
   const zr = (h: number) => 0.8 + 0.2 * Math.pow(Math.min(1, Math.max(0, h / RM)), 0.6);
   const rv = (p: V3, n: V3, s: number, uv?: [number, number]): RV => ({ p, n, s, uv });
   const push = (a: RV, b: RV, c: RV, hint: V3) => { const g = cross(sub(b.p, a.p), sub(c.p, a.p)); if (g[0] * g[0] + g[1] * g[1] + g[2] * g[2] < 1e-14) return; tris.push(dot(g, hint) >= 0 ? [a, b, c] : [a, c, b]); };
@@ -360,6 +360,8 @@ export function buildRoof(cells: readonly RoofCellInfo[], warps: readonly Warp[]
     }
     // (on a hall the level ridge carries a drift of snow, the hips stay bare timber)
     const level = !!norse && Math.abs(path[path.length - 1]![1] - path[0]![1]) < 0.35 * Math.hypot(path[path.length - 1]![0] - path[0]![0], path[path.length - 1]![2] - path[0]![2]);
+    // (thatch: only the level ridge gets its pegged roll; rolls down the hips drew a U round every fold)
+    if (thatch && Math.abs(path[path.length - 1]![1] - path[0]![1]) > 0.3 * Math.hypot(path[path.length - 1]![0] - path[0]![0], path[path.length - 1]![2] - path[0]![2])) continue;
     if (!far) { capMesh(tubeSweep(path, level ? capR * 1.4 : capR, mid ? 5 : 8, false), level ? 1 : capTone, { o: who, ...(norse && (level ? { snow: 1 } : { wood: true })) }); if (thatch && !mid) spars(path, 0.19); continue; } // (the pegs are under a pixel beyond the near tier)
     // Far: a low tent of two faces along the thinned chain.
     const P = thin(path, false).map((i) => path[i]!), side = P.map((p, i): [V3, V3, V3] => { const d = sub(P[Math.min(P.length - 1, i + 1)]!, P[Math.max(0, i - 1)]!), l = Math.hypot(d[0], d[2]) || 1, ox = (-d[2] / l) * capR, oz = (d[0] / l) * capR; return [[p[0] + ox, p[1] - 0.03, p[2] + oz], [p[0], p[1] + capR * 0.8, p[2]], [p[0] - ox, p[1] - 0.03, p[2] - oz]]; });
