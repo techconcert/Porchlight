@@ -741,3 +741,10 @@ export function placeCreature(b: Builder, c: Creature, lod: number, o: { x?: num
   b.xf = (p: V) => xf([(p[0] * cs + p[2] * sn) * k + x, p[1] * k + y, (-p[0] * sn + p[2] * cs) * k + z]);
   try { buildCreature(b, c, lod, o.fwd ?? 2); } finally { b.xf = xf; }
 }
+
+/** Turn what `fn` adds about the lateral axle through (x, y, z) as the vehicle drives (radius r, all in the builder's local units; the vehicle heads +x). */
+export function spin(b: Builder, x: number, y: number, z: number, r: number, fn: () => void): void {
+  const prev = b.rig, c = b.xf([x, y, z]), t = b.xf([x, y + r, z]);
+  b.rig = () => [RIG.WHEEL, c[0], Math.abs(t[1] - c[1]), c[1]];
+  try { fn(); } finally { b.rig = prev; }
+}

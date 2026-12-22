@@ -1,6 +1,6 @@
 // Hearthmoor mobility (R9-HM-05, #153): horse carts (common), hay wagons (rare) and the occasional mounted rider. Procedural, rounded, low-poly, three levels of detail, car-sized footprint (about 0.6 long,
 // 0.22 wide before the 1.1 scale, heading +x). The horse leads (+x), the cart or wagon trails behind (-x) on two shafts; a rider does not park. A night lantern hangs from the cart (glow builder).
-import { BEASTS, placeCreature } from '../creatures';
+import { BEASTS, placeCreature, spin } from '../creatures';
 import { residents } from './residents';
 import { placeFigure } from '../people';
 import { Builder, V, RGB, col, mulc, blob, sweep, circleSec, roundRect, beam, dome } from '../geo';
@@ -23,6 +23,9 @@ function horse(b: Builder, ox: number, coat: RGB, mane: RGB, lod: number, harnes
 }
 
 function wheel(b: Builder, x: number, y: number, z: number, r: number, lod: number): void {
+  spin(b, x, y, 0, r, () => rim(b, x, y, z, r, lod));
+}
+function rim(b: Builder, x: number, y: number, z: number, r: number, lod: number): void {
   const half = 0.009, sg = Math.sign(z) || 1;
   if (lod === 2) { sweep(b, [[x, y, z - half], [x, y, z + half]], circleSec(r, 8), () => woodD, { up: [1, 0, 0], round: 0.3 }); return; }
   // A felloe rim (a smooth ring) with spokes and a turned hub: open between the spokes, no solid disc.
@@ -40,6 +43,11 @@ function shafts(b: Builder, x0: number, x1: number, y0: number, y1: number, lod:
   for (const sg of [-1, 1]) beam(b, [x0, y0, sg * 0.052], [x1, y1, sg * 0.038], 0.012, 0.012, 0.005, () => wood);
 }
 
+/** A carter on the front board. */
+function driver(b: Builder, x: number, y: number, lod: number, seed: number): void {
+  placeFigure(residents.figure, b, { x, y, z: 0, yaw: Math.PI / 2, s: 0.7, seed, coat: [col(0x4f6a52), col(0xa8322d)][seed % 4 ? 1 : 0]!, lod, sit: 'sit' });
+}
+
 /** The cart: a low bed with side boards, a driver's bench and two big wheels. */
 function cart(b: Builder, g: Builder, body: RGB, lod: number): void {
   const bed = (x0: number, x1: number, y: number, w: number) => sweep(b, [[x0, y, 0], [x1, y, 0]], sec(w, 0.018, 0.007, lod), (_t, m) => mulc(body, m % 4 === 3 ? 0.78 : 1), { up: [0, 1, 0], round: 0.4 });
@@ -54,7 +62,8 @@ function cart(b: Builder, g: Builder, body: RGB, lod: number): void {
     blob(b, [-0.255, 0.145, -0.025], [0.026, 0.025, 0.026], () => col(0xc9b48a), { rows: 3, cols: 8 });
     sweep(b, [[-0.1, 0.148, -0.05], [-0.1, 0.148, 0.05]], sec(0.024, 0.014, 0.006, 0), () => woodD, { up: [0, 1, 0], round: 0.4 });
   } else if (lod === 1) blob(b, [-0.2, 0.15, 0.02], [0.04, 0.03, 0.04], () => col(0xd9c9a0), { rows: 2, cols: 6 });
-  for (const sg of [-1, 1]) wheel(b, -0.14, 0.062, sg * 0.1, 0.062, lod);
+  for (const sg of [-1, 1]) wheel(b, -0.14, 0.072, sg * 0.104, 0.072, lod);
+  if (lod < 2) driver(b, -0.1, 0.16, lod, 2);
   shafts(b, -0.1, 0.1, 0.092, 0.145, lod);
   if (lod < 2) { // night lantern at the back
     beam(b, [-0.3, 0.12, 0.08], [-0.3, 0.2, 0.08], 0.008, 0.008, 0.003, () => woodD);
@@ -69,7 +78,8 @@ function wagon(b: Builder, g: Builder, body: RGB, lod: number): void {
   const r = lod === 2 ? 2 : lod === 1 ? 3 : 4, c = lod === 2 ? 7 : lod === 1 ? 9 : 12;
   blob(b, [-0.175, 0.15, 0], [0.145, 0.085, 0.092], (i) => mulc(i < 2 ? hay : hayD, 0.9 + 0.12 * (1 - i / r)), { rows: r, cols: c });
   if (lod === 0) for (let k = 0; k < 5; k++) blob(b, [-0.27 + k * 0.055, 0.214 - 0.012 * Math.sin((k / 4) * Math.PI), (k % 2 ? 1 : -1) * 0.025], [0.032, 0.014, 0.03], () => hay, { rows: 2, cols: 6, rot: k });
-  for (const sg of [-1, 1]) { wheel(b, -0.075, 0.056, sg * 0.1, 0.056, lod); wheel(b, -0.245, 0.056, sg * 0.1, 0.056, lod); }
+  for (const sg of [-1, 1]) { wheel(b, -0.075, 0.064, sg * 0.104, 0.064, lod); wheel(b, -0.245, 0.064, sg * 0.104, 0.064, lod); }
+  if (lod < 2) driver(b, -0.06, 0.15, lod, 4);
   shafts(b, -0.1, 0.1, 0.092, 0.145, lod);
   if (lod < 2) { beam(b, [-0.31, 0.12, 0.085], [-0.31, 0.19, 0.085], 0.008, 0.008, 0.003, () => woodD); blob(g, [-0.31, 0.19, 0.085], [0.013, 0.016, 0.013], () => lantern, { rows: 2, cols: 6 }); }
 }

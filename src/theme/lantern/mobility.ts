@@ -1,6 +1,6 @@
 // Lantern Valley mobility (R9-LV-05, #148): palanquins (kago) carried by two bearers and porters with shoulder poles are the common traffic; ox carts and Chinese wheelbarrows are rare. No rickshaws, no bicycles.
 // Procedural, rounded, low-poly, three levels of detail, car-sized footprint (about 0.6 long, 0.22 wide before the 1.1 scale), heading +x. A palanquin and an ox cart park (at a rest); a porter and a wheelbarrow do not.
-import { BEASTS, placeCreature } from '../creatures';
+import { BEASTS, placeCreature, spin } from '../creatures';
 import { residents } from './residents';
 import { placeFigure } from '../people';
 import { Builder, V, RGB, col, mulc, mixc, blob, sweep, circleSec, roundRect, beam, dome } from '../geo';
@@ -82,8 +82,13 @@ function porter(b: Builder, seed: number, lod: number): void {
 
 /** A solid plank wheel (Chinese carts have heavy plank wheels with a rim and a hub): a rounded disc, an iron-bound rim, a bulging hub. */
 function plankWheel(b: Builder, x: number, y: number, z: number, r: number, lod: number, thick = 0.016): void {
+  spin(b, x, y, z, r, () => planks(b, x, y, z, r, lod, thick));
+}
+function planks(b: Builder, x: number, y: number, z: number, r: number, lod: number, thick: number): void {
   sweep(b, [[x, y, z - thick / 2], [x, y, z + thick / 2]], circleSec(r, lod === 2 ? 8 : lod ? 12 : 18), (_t, m) => mulc(wood, m % 4 === 3 ? 0.85 : 1), { up: [1, 0, 0], round: 0.35, full: true });
   if (lod === 2) return;
+  // cross battens and iron studs on both faces: the turning reads from the street
+  for (const sg of [-1, 1]) for (const a of [0.4, 0.4 + Math.PI / 2]) sweep(b, [[x - Math.cos(a) * r * 0.82, y - Math.sin(a) * r * 0.82, z + sg * thick * 0.52], [x + Math.cos(a) * r * 0.82, y + Math.sin(a) * r * 0.82, z + sg * thick * 0.52]], circleSec(r * 0.08, lod ? 4 : 5), () => woodD, { up: [0, 0, 1], round: 0.5 });
   sweep(b, [[x, y, z - thick * 0.75], [x, y, z + thick * 0.75]], circleSec(r * 0.28, lod ? 6 : 9), () => mulc(woodD, 1.1), { up: [1, 0, 0], round: 0.5, full: true });
   if (lod === 0) sweep(b, [[x, y, z - thick * 0.6], [x, y, z + thick * 0.6]], circleSec(r * 1.01, 18), () => mulc(woodD, 0.8), { up: [1, 0, 0], round: 0.25, full: true, scale: (t) => (t < 0.15 || t > 0.85 ? 1 : 0.94) });
 }
@@ -106,6 +111,7 @@ function oxcart(b: Builder, g: Builder, seed: number, lod: number): void {
     if (lod === 0) { blob(b, [-0.09, 0.14, 0.02], [0.03, 0.03, 0.03], () => col(0xd9c9a0), { rows: 3, cols: 8 }); }
   }
   for (const sg of [-1, 1]) plankWheel(b, -0.14, 0.066, sg * 0.1, 0.066, lod);
+  if (lod < 2) placeFigure(residents.figure, b, { x: -0.065, y: 0.125, z: 0, yaw: Math.PI / 2, s: 0.68, seed: seed + 5, coat: seedPick(JACKETS, seed), lod, sit: 'sit' });
   if (lod < 2) for (const sg of [-1, 1]) beam(b, [-0.1, 0.09, sg * 0.05], [0.1, 0.17, sg * 0.036], 0.012, 0.012, 0.005, () => wood);
   if (lod < 2) { // night lantern at the back
     beam(b, [-0.3, 0.12, 0.08], [-0.3, 0.2, 0.08], 0.006, 0.006, 0.002, () => woodD);
