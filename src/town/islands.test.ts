@@ -135,3 +135,15 @@ describe('floating islands (#203)', () => {
     for (let v = 0; v < g.vertexCount; v++) expect(occ2.raw(v)).toEqual(occ.raw(v));
   });
 });
+
+describe('island heights after edits (#203)', () => {
+  it('any ground that joins up stands at one height, so no slope or floating sliver appears', () => {
+    const g = makeWorldGrid(7);
+    // fill the gap between the islands a patch at a time
+    for (let v = 0; v < g.vertexCount; v += 9) raiseIsland(g, v);
+    for (let q = 0; q < g.quadCount; q++) {
+      const hs = new Set([0, 1, 2, 3].map((k) => g.quads[q * 4 + k]!).filter((v) => g.terrain[v] === 0).map((v) => g.lift![v]));
+      expect(hs.size).toBeLessThan(2);
+    }
+  });
+});

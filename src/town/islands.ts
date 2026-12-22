@@ -24,8 +24,25 @@ function spread(grid: Grid, land: Uint8Array, step: Int8Array): void {
 const around = (grid: Grid, v: number): number[] => [...new Set(grid.vertexQuads[v]!.flatMap((q) => [0, 1, 2, 3].map((k) => grid.quads[q * 4 + k]!)))];
 const inside = (grid: Grid, v: number) => !grid.boundary[v];
 
+/** One height for every island: land that shares a quad is one ground (two can meet where the smooth shore fills a narrow gap), at the height most of it stood at. */
+function level(grid: Grid, land: Uint8Array, step: Int8Array): void {
+  const seen = new Uint8Array(grid.vertexCount);
+  for (let s = 0; s < grid.vertexCount; s++) {
+    if (seen[s] || !land[s]) continue;
+    const isle = [s], tally = new Map<number, number>();
+    seen[s] = 1;
+    for (let i = 0; i < isle.length; i++) {
+      const v = isle[i]!;
+      tally.set(step[v]!, (tally.get(step[v]!) ?? 0) + 1);
+      for (const u of around(grid, v)) if (land[u] && !seen[u]) { seen[u] = 1; isle.push(u); }
+    }
+    if (tally.size > 1) { const h = [...tally].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]![0]; for (const v of isle) step[v] = h; }
+  }
+}
+
 /** Set the land and the land's heights; the open sea takes the height of the nearest land. */
 export function setLandKeeping(grid: Grid, land: Uint8Array, step: Int8Array, seabed?: Seabed): void {
+  level(grid, land, step);
   spread(grid, land, step);
   setLand(grid, land, step, seabed);
 }

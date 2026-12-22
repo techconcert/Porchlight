@@ -2,7 +2,7 @@
 // falls into a sea of clouds; hanging rock spurs and roots grow from the cliff, a few small floating islets with their own rocky undersides hang beyond, and a distant airship drifts by.
 // One polar rock mesh (a heightfield of the shore field, vertex colours, rock fading into mist below the cloud top), one cloud layer (a fog-aware noise shader, tinted by the sky key's `water` colour),
 // instanced puffs rising from it, and one merged mesh of spurs, roots and islets: five draw calls, no per-frame geometry work.
-import { BufferAttribute, BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshLambertMaterial, ShaderMaterial, UniformsLib, UniformsUtils, Vector3, type Scene } from 'three';
+import { BufferAttribute, BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshLambertMaterial, ShaderMaterial, ShapeUtils, UniformsLib, UniformsUtils, Vector2, Vector3, type Scene } from 'three';
 import { locateQuad, locateVertex, type Grid } from '../grid/grid';
 import { meadowColor } from './meadow';
 import { WATERLINE } from '../grid/seabed';
@@ -34,7 +34,14 @@ function survey(grid: Grid, top?: number[]): Outline[] {
   const dist = (x: number, y: number) => grid.seabed.dist(Math.min(bnd.x1, Math.max(bnd.x0, x)), Math.min(bnd.y1, Math.max(bnd.y0, y))) - WATERLINE;
   const F = new Float32Array(W * H);
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) F[j * W + i] = i === 0 || j === 0 || i === W - 1 || j === H - 1 ? 1 : dist(x0 + i * CELL, y0 + j * CELL) || 1e-5;
-  const liftAt = (x: number, y: number) => { const v = locateVertex(grid, x, y); return v < 0 ? 0 : grid.lift?.[v] ?? 0; };
+  // the height of the island a point belongs to: that of the nearest land corner of its quad (an open-sea vertex between two islands carries only one of their heights)
+  const liftAt = (x: number, y: number) => {
+    const q = locateQuad(grid, x, y), P = grid.positions;
+    let v = -1, bd = Infinity;
+    if (q >= 0) for (let k = 0; k < 4; k++) { const u = grid.quads[q * 4 + k]!, d = Math.hypot(P[u * 2]! - x, P[u * 2 + 1]! - y); if (grid.terrain[u] === 0 && d < bd) { bd = d; v = u; } }
+    if (v < 0) v = locateVertex(grid, x, y);
+    return v < 0 ? 0 : grid.lift?.[v] ?? 0;
+  };
   const coastal = (x: number, y: number) => { const q = locateQuad(grid, x, y); return q < 0 || [0, 1, 2, 3].some((k) => grid.terrain[grid.quads[q * 4 + k]!] !== 0); };
   const pts = new Map<number, [number, number]>(), next = new Map<number, number>();
   // a crossing on a lattice edge, keyed by the edge (even: the edge to the right of (i, j), odd: the edge above it)
@@ -145,11 +152,15 @@ function rockGeometry(outlines: Outline[]): BufferGeometry {
       vert(x + nx * 0.24, o.y - 0.12 - len, z + nz * 0.24, MOSS_D);
     }
     for (let i = 0; i < n * 2; i++) { const a = skirt + i * 2, b = skirt + ((i + 1) % (n * 2)) * 2; idx.push(a, b, a + 1, b, b + 1, a + 1); }
-    if (!hole) { // the root: a fan to a point under the middle
-      const [cx, cz] = middle(o), tip = pos.length / 3;
-      vert(cx, Math.max(CLOUD_Y - 1, o.y - D * 1.45), cz, ROCK_DARK);
-      const last = base + (ROWS.length - 1) * n;
-      for (let i = 0; i < n; i++) idx.push(last + i, last + ((i + 1) % n), tip);
+    if (!hole) { // the root
+      const [cx, cz] = middle(o), last = base + (ROWS.length - 1) * n;
+      const ring = Array.from({ length: n }, (_, i) => new Vector2(pos[(last + i) * 3]!, pos[(last + i) * 3 + 2]!));
+      // a fan to a point under the middle where the whole rim can see it; else (a bent or joined island) the fan would hang outside the island, so the rim itself is closed
+      if (ring.every((p, i) => { const q = ring[(i + 1) % n]!; return (p.x - cx) * (q.y - cz) - (p.y - cz) * (q.x - cx) > -0.05; }) || ring.every((p, i) => { const q = ring[(i + 1) % n]!; return (p.x - cx) * (q.y - cz) - (p.y - cz) * (q.x - cx) < 0.05; })) {
+        const tip = pos.length / 3;
+        vert(cx, Math.max(CLOUD_Y - 1, o.y - D * 1.45), cz, ROCK_DARK);
+        for (let i = 0; i < n; i++) idx.push(last + i, last + ((i + 1) % n), tip);
+      } else for (const [a, b, c] of ShapeUtils.triangulateShape(ring, [])) idx.push(last + a!, last + b!, last + c!);
     }
   });
   const geo = new BufferGeometry();
@@ -166,15 +177,16 @@ const middle = (o: Outline): [number, number] => o.pts.reduce((m, p) => [m[0] + 
 /** What hangs under an island: roots from the lip and from the ledges, and a few stone teeth under the belly. */
 function hangings(b: Builder, o: Outline, li: number): void {
   if (o.area < 0) return;
-  const n = o.pts.length, D = depthOf(o), [cx, cz] = middle(o);
+  const n = o.pts.length, D = depthOf(o);
   for (let i = 0; i < n; i += 3) {
     const k = hash2(li * 31 + i, 5), [x, z] = o.pts[i]!, [nx, nz] = o.nrm[i]!;
     if (k < 0.45) root(b, x + nx * 0.14, o.y - 0.15, z + nz * 0.14, 0.6 + 3.2 * hash2(i, li) * k, i + li * 7, [nx * 0.5, nz * 0.5]);
     else if (k > 0.82) { const s = o.room[i]! * 0.3; root(b, x - nx * s, o.y - D * 0.4, z - nz * s, 1 + 2.4 * hash2(li, i), i * 3 + li, [nx, nz]); }
   }
+  // (set in from the rim by its own room, so a tooth never hangs in open air under a bay or a neck)
   for (let t = 0; t < Math.min(9, 3 + Math.sqrt(o.area) / 3); t++) {
-    const [x, z] = o.pts[Math.floor(hash2(li, t * 3 + 1) * n)]!, f = 0.25 + 0.4 * hash2(t, li + 2), r = 0.4 + 0.08 * D * (0.5 + hash2(li + t, 9));
-    spur(b, cx + (x - cx) * f, o.y - D * (0.55 + 0.25 * f), cz + (z - cz) * f, r, D * (0.35 + 0.5 * hash2(t, li)), li * 17 + t, [0, 0]);
+    const i = Math.floor(hash2(li, t * 3 + 1) * n), [x, z] = o.pts[i]!, [nx, nz] = o.nrm[i]!, f = 0.25 + 0.4 * hash2(t, li + 2), inward = o.room[i]! * (0.6 + 0.4 * f), r = Math.min(0.4 + 0.08 * D * (0.5 + hash2(li + t, 9)), 0.3 + o.room[i]! * 0.3);
+    spur(b, x - nx * inward, o.y - D * (0.4 + 0.2 * f), z - nz * inward, r, D * (0.5 + 0.5 * hash2(t, li)), li * 17 + t, [0, 0]);
   }
 }
 
@@ -276,6 +288,8 @@ function withStrata(m: MeshLambertMaterial): MeshLambertMaterial {
     float y = vRock.y * 1.5 + 0.35 * sin(vRock.x * 0.8 + vRock.z * 0.5) + 0.18 * sin(vRock.x * 2.3 - vRock.z * 1.9);
     float band = fract(sin(floor(y) * 91.7) * 4375.85), w = fwidth(y), keep = 1.0 - smoothstep(0.25, 0.6, w);
     float rock = step(diffuseColor.g, diffuseColor.r * 1.04);
+    float clear = smoothstep(${(CLOUD_Y + 1).toFixed(1)}, ${(CLOUD_Y + 4).toFixed(1)}, vRock.y); // (no bands in the mist: on the near-level rock down there they read as marbled slabs)
+    rock *= clear;
     vec3 tone = mix(vec3(0.74, 0.7, 0.72), vec3(1.22, 1.12, 0.96), band);
     tone *= 1.0 - 0.34 * keep * (1.0 - smoothstep(0.08, 0.08 + max(w, 0.08), fract(y)));
     tone *= 0.93 + 0.14 * fract(sin(dot(floor(vRock * 11.0), vec3(12.9, 78.2, 37.7))) * 437.5) * keep + 0.07 * (1.0 - keep);
