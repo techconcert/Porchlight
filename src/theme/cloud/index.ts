@@ -1,6 +1,6 @@
 // Cloudrest (R12, issues #164 #167 #168 first pass): sky islands in the airship age (about 1890-1930), on top of the Bay (everything not overridden here is the Bay's).
 // Phase 1: palette and light, the cloud-sea surround with a rocky underside, sound, tools and words, trades data, airships and cargo gondolas, residents' acts, work sites, stone-flag walks, gas lamps, pines.
-// Phase 2 (buildings #165 and terrain #166): chalet forms, cliff stilts, the mooring mast, windmill, waterfalls off the edge, rope bridges.
+// Phase 2 (buildings #165 and terrain #166): chalet forms, cliff stilts, the balloon mooring, windmill, waterfalls off the edge, rope bridges.
 import type { Theme } from '../types';
 import type { OpenSeaKit, SkyKit, SurroundKit } from '../kits';
 import { bayTheme } from '../bay';
@@ -16,10 +16,10 @@ import { residents } from './residents';
 import { props } from './props';
 import { sites } from './sites';
 import { building, ground } from './kit';
-import { mast, windmill, fogNet } from './landmarks';
+import { mooring, windmill, fogNet } from './landmarks';
 
 const sky: SkyKit = { kind: 'dome', keys: palette.skyKeys };
-const surround: SurroundKit = { ...bayTheme.surround, kind: 'cloudSea', skyShip, landmarks: { mast, mill: windmill, net: fogNet }, water: palette.sea, shore: { sand: palette.sand, wet: palette.wet, bed: palette.bed } };
+const surround: SurroundKit = { ...bayTheme.surround, kind: 'cloudSea', skyShip, landmarks: { mooring, mill: windmill, net: fogNet }, water: palette.sea, shore: { sand: palette.sand, wet: palette.wet, bed: palette.bed } };
 const openSea: OpenSeaKit = { islets: false, cottages: false, lighthouse: false, boats: false, seaLife: false, wildlife: false, ferry: false };
 
 /** Storeys: mostly one or two (chalets), a few three. */

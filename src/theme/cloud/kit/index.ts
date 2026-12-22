@@ -1,5 +1,5 @@
 // Cloudrest buildings, phase 1 (#165 comes next): the Bay's cottage kit as an Alpine chalet for now: timber framing, shuttered small-paned windows (glass is right for this era), steep roofs, lean-tos instead of flat terraces.
-// The ground is a stone-flag walk (no asphalt, kerbs or paint). Phase 2 brings chalet forms, cliff stilts, the mooring mast and the weather tower.
+// The ground is a stone-flag walk (no asphalt, kerbs or paint). Phase 2 brings chalet forms, cliff stilts, the balloon mooring and the weather tower.
 import type { Template } from '../../../modules/kit';
 import type { BuildingOpts, BuildLook, PierOpts } from '../../../modules/layout';
 import type { States } from '../../../modules/select';

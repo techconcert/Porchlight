@@ -43,7 +43,7 @@ export interface SurroundKit {
   /** `cloudSea` (Cloudrest): a drifting airship far out in the cloud sea, built once at the origin heading +x (about 1 unit long at scale 1; the surround scales and flies it). Absent: none. */
   skyShip?: (b: Builder, lod: number) => void;
   /** Cloudrest landmarks, built in a local frame (foot at the origin, +y up, front +z) and set on the island's rim by render/cloudsea.ts. */
-  landmarks?: { mast: (b: Builder, lod: number) => void; mill: (b: Builder, lod: number) => void; /** A fog net on two posts with a trough (a prop on high rim ridges). */ net?: (b: Builder, lod: number) => void };
+  landmarks?: { mooring: (b: Builder, lod: number) => void; mill: (b: Builder, lod: number) => void; /** A fog net on two posts with a trough (a prop on high rim ridges). */ net?: (b: Builder, lod: number) => void };
   /** The shallows freeze over with the season's snow (render/sea.ts `setIce`, Frostfjord). Absent: open water all year. */
   ice?: boolean;
 }

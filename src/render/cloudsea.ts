@@ -378,7 +378,7 @@ export function createCloudSea(scene: Scene, first: Grid, discRadius: number, be
     outlines.forEach((o, li) => hangings(b, o, li));
     if (lm && main && main.pts.length > 20) {
       const rim = (f: number) => { const i = Math.floor(f * (main.pts.length - 1)); return { x: main.pts[i]![0], z: main.pts[i]![1], nx: main.nrm[i]![0], nz: main.nrm[i]![1] }; };
-      [[0.12, lm.mast], [0.58, lm.mill]].forEach(([f, fn], n) => {
+      [[0.12, lm.mooring], [0.58, lm.mill]].forEach(([f, fn], n) => {
         const e = rim(f as number), ex = e.x + e.nx * 0.9, ez = e.z + e.nz * 0.9;
         posts.push({ x: ex, y: main.y - 0.3, z: ez, r: 0.85, len: 4.5 + n });
         inFrame([b], [ex, main.y - 0.04, ez], Math.atan2(e.nx, e.nz) + (n ? 0 : Math.PI / 2), () => (fn as (b: Builder, l: number) => void)(b, 0));
