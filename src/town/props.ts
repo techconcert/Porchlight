@@ -195,7 +195,7 @@ export function placeProps(grid: Grid, occ: Occupancy, nbrs: number[][], buildin
     const have = new Set([...out.trees.map((t) => t.v), ...out.gardens.map((g) => g.v)]);
     for (let v = 0; v < grid.vertexCount; v++) {
       if (have.has(v) || plaza.has(v) || unit(v, 71) >= yard.groves || !free(v)) continue; // (a clump stays inside its vertex's own cell, so it may stand right beside a house or a lane)
-      for (const t of clump(grid, nbrs, v, 97, theme().props.waterTrees ? (unit(v, 72) < 0.5 ? 0 : 1) : (Math.floor(unit(v, 72) * 2.4) % 3) as 0 | 1 | 2, treeClear(grid, occ, nbrs, v) ? 2 + Math.floor(unit(v, 73) * 3) : 1, 0.55)) out.trees.push({ v, ...t });
+      for (const t of clump(grid, nbrs, v, 97, theme().props.waterTrees ? (unit(v, 72) < 0.5 ? 0 : 1) : yard.snow ? 1 : (Math.floor(unit(v, 72) * 2.4) % 3) as 0 | 1 | 2, treeClear(grid, occ, nbrs, v) ? 2 + Math.floor(unit(v, 73) * 3) : 1, 0.55)) out.trees.push({ v, ...t });
     }
   }
   // Wildwood: a denser forest, extra clumps of 2 to 4 trees of mixed size on free meadow (never on a plaza or where trees already stand).
@@ -282,6 +282,7 @@ export function placeProps(grid: Grid, occ: Occupancy, nbrs: number[][], buildin
   return out;
 }
 
+const yardCache = new WeakMap<Grid, { seed: number; style: object; at: Map<number, { key: string; items: PlacedYard[] }> }>();
 /** How much room each yard kind takes (radius), in YARD order. */
 const YARD_R = [0.2, 0.19, 0.08, 0.34, 0.34, 0.19, 0.32, 0.3, 0.17];
 
@@ -298,10 +299,15 @@ function placeYard(grid: Grid, occ: Occupancy, nbrs: number[][], homeAt: Readonl
     return Math.hypot(x - p.x - dx * t, y - p.y - dy * t) < (p.len ? 0.3 : 0.45);
   }) || set.features.some((f) => Math.hypot(f.x - x, f.y - y) < 0.6);
   const court = new Set(set.courtyards.flat());
+  // (kept per vertex while nothing it depends on changed, so an edit only re-scatters where it happened)
+  let cache = yardCache.get(grid);
+  if (cache?.seed !== seed || cache.style !== st) yardCache.set(grid, (cache = { seed, style: st, at: new Map() }));
   for (let v = 0; v < grid.vertexCount; v++) {
     if (grid.boundary[v] || plaza.has(v) || !isFreeMeadow(grid, occ, nbrs, v)) continue;
     const vx = P[v * 2]!, vy = P[v * 2 + 1]!, rng = makeRng(hash(v, seed + 131));
     const home = nbrs[v]!.find((n) => homeAt.has(n)) ?? nbrs[v]!.find((n) => occ.floors(n) > 0);
+    const key = `${home ?? ''}|${garden.has(v)}|${trunks.get(v)?.map((t) => t.seed).join() ?? ''}|${court.has(v)}`, hit = cache.at.get(v);
+    if (hit?.key === key && !court.has(v)) { out.push(...hit.items); continue; }
     const weights = home === undefined ? st.open : st.home, sum = weights.reduce((a, b) => a + b, 0);
     const reach = 0.62 * Math.min(...nbrs[v]!.map((u) => Math.hypot(P[u * 2]! - vx, P[u * 2 + 1]! - vy)));
     const facing = home === undefined ? rng() * 6.2832 : Math.atan2(P[home * 2 + 1]! - vy, P[home * 2]! - vx);
@@ -319,6 +325,7 @@ function placeYard(grid: Grid, occ: Occupancy, nbrs: number[][], homeAt: Readonl
       if (court.has(v) && nearPath(x, y)) continue;
       mine.push({ v, x, y, kind, yaw, s, variant });
     }
+    cache.at.set(v, { key, items: mine });
     out.push(...mine);
   }
   return out;
