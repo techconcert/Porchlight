@@ -14,7 +14,8 @@ export interface ReefParts {
 }
 
 const kelpDeep = col(0x2b6e4c), kelpMid = col(0x4c9456), kelpTip = col(0x93bc5c), grassD = col(0x2f8a70), grassL = col(0x82c890);
-const pink = col(0xe4708c), peach = col(0xf0a46c), lilac = col(0x9a82c8), stone = col(0x7c8c88), moss = col(0x5c8470), shellC = col(0xf4e4cc), star = col(0xee8a5c);
+// (one coral family: rose, blush and cream; the greens of the weed are the other)
+const pink = col(0xd9707a), peach = col(0xeeb4a0), lilac = col(0xe79492), stone = col(0x7c8c88), moss = col(0x5c8470), shellC = col(0xf4e4cc), star = col(0xee8a5c);
 
 /** A stipe with its blades: leans and ripples along its height; the engine's sway moves it. */
 function stipe(b: Builder, x: number, z: number, h: number, seed: number, lod: number): void {
@@ -28,13 +29,13 @@ function stipe(b: Builder, x: number, z: number, h: number, seed: number, lod: n
       (u) => mixc(mixc(kelpDeep, kelpMid, t0 + 0.2), kelpTip, u * t0), { up: [ca, -0.4, sa], round: 0.4, scale: (u) => 0.35 + 1.3 * u * (1 - u) + 0.1 });
   }
 }
-/** A branching coral: a fan of rounded, tapering fingers that fork once. */
+/** A branching coral: slender fingers that curve up and out and fork near the top. */
 function staghorn(b: Builder, x: number, z: number, s: number, c: ReturnType<typeof col>, seed: number, lod: number): void {
-  const n = lod ? 4 : 7, sec = circleSec(0.032 * s, lod ? 3 : 6);
+  const n = lod ? 4 : 7, sec = circleSec(0.024 * s, lod ? 3 : 6);
   const finger = (from: V, to: V, r: number) => sweep(b, [from, [(from[0] + to[0]) / 2 + (to[0] - from[0]) * 0.12, (from[1] + to[1]) / 2 - 0.02 * s, (from[2] + to[2]) / 2 + (to[2] - from[2]) * 0.12], to], sec, (t) => mixc(mulc(c, 0.72), mixc(c, shellC, 0.35), t), { up: [1, 0, 0], round: 0.9, scale: (t) => r * (1 - 0.4 * t) });
   for (let k = 0; k < n; k++) {
     const a = k * 2.4 + seed, d = (k ? 0.12 + 0.08 * rnd(seed, k) : 0) * s, h = (0.26 - 0.12 * (d / (0.2 * s)) * 0.5 + 0.06 * rnd(seed, k, 1)) * s;
-    const tip: V = [x + Math.cos(a) * d, h, z + Math.sin(a) * d];
+    const tip: V = [x + Math.cos(a) * d * 1.25, h * 1.25, z + Math.sin(a) * d * 1.25];
     finger([x + Math.cos(a) * d * 0.2, 0, z + Math.sin(a) * d * 0.2], tip, 1);
     if (!lod) finger([x + Math.cos(a) * d * 0.6, h * 0.55, z + Math.sin(a) * d * 0.6], [x + Math.cos(a + 0.9) * (d + 0.07 * s), h * 0.9, z + Math.sin(a + 0.9) * (d + 0.07 * s)], 0.7);
   }
