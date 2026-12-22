@@ -1,62 +1,102 @@
-// Kelp Hollow subs (R13 #143 first pass): the small submersible (common: a rounded two-seat hull with an acrylic bubble forward, a stern thruster with a ring, a nav light and skids) and the diver propulsion scooter (rare:
-// a torpedo body with a ring prop, two handles and a lamp, a diver holding on), both gliding at a travel height above the road graph (the Tube, for now a plain road). Procedural, rounded, three levels of detail,
-// a car-sized footprint, heading +x. No wheels, no tail lights but a small red marker. They park in the marked bays of the Tube (hidden while parked: `parks: false` drives them like any car).
-import { Builder, V, RGB, col, mulc, blob, sweep, beam, circleSec } from '../geo';
-import { placeFigure } from '../people';
+// Kelp Hollow's craft (#207, R13 #143): a two-seat submersible (common), a diver on a propulsion scooter, a cargo sub trailing a net of goods and a manta-shaped glider with slow beating wings. They glide above the
+// road line (the Tube, for now a plain road), heading +x, rounded and toy-like, with spinning screws and lamps. No wheels. They never stand on a bay: parked, they wait out of sight.
+import { RIG } from '../creatures';
+import { Builder, V, RGB, col, mulc, mixc, sweep, circleSec } from '../geo';
+import { LAMP, aboard, hullBox, lamp, pod, ride, rod, rotor } from '../rides';
 import { residents } from './residents';
 import type { MobilityKit, VehicleKind } from '../kits';
 
-const SC = 1.15;
-const HULL = col(0xe8f4f6), TEAL = col(0x2e7d7a), STEEL = col(0x5f6b73), BRASS = col(0x7fbfb2), DOME = col(0x8fd0e0), LAMP = col(0xfff0d0), RED = col(0xff4a3a), CREWB = col(0x2f6fa8), YEL = col(0xf2c94a);
+const HULL = col(0xe8f4f6), TEAL = col(0x2e7d7a), STEEL = col(0x5f6b73), BRASS = col(0xd9a84e), DOME = col(0x8fd0e0), RED = col(0xff4a3a), CREWB = col(0x2f6fa8), YEL = col(0xf2c94a), NET = col(0xd8c8a0);
 const BODIES = [HULL, col(0xf0a070), col(0xe8837a), col(0x6aa89a)];
+const diver = (coat: RGB = CREWB) => ({ coat, helmet: DOME });
+const pilot = (b: Builder, x: number, y: number, seed: number, lod: number, sit: 'sit' | 'astride' = 'sit', s = 0.55): void => aboard(b, residents.figure, { x, y, s, seed, sit }, diver(), lod);
+/** A screw in its guard ring at the stern, pushing along the axis. */
+function screw(b: Builder, x: number, y: number, z: number, r: number, lod: number): void {
+  const n = [20, 12, 8][lod]!;
+  sweep(b, Array.from({ length: n + 1 }, (_, i): V => [x, y + Math.sin((i / n) * Math.PI * 2) * r, z + Math.cos((i / n) * Math.PI * 2) * r]), circleSec(r * 0.14, lod === 0 ? 6 : 3), () => BRASS, { up: [1, 0, 0], round: 0.3 });
+  rotor(b, x, y, z, r * 0.85, STEEL, lod);
+}
+/** An open bubble: two brass hoops over the cockpit and its rim. */
+function bubble(b: Builder, x: number, y: number, r: number, lod: number): void {
+  const n = [12, 8, 5][lod]!;
+  for (const turn of [0.1, Math.PI / 2]) rod(b, Array.from({ length: n + 1 }, (_, i): V => { const a = (i / n) * Math.PI; return [x + Math.cos(a) * r * Math.cos(turn), y + Math.sin(a) * r * 1.3, Math.cos(a) * r * Math.sin(turn)]; }), 0.0065, DOME, lod);
+}
 
-function sub(b: Builder, g: Builder, lod: number, body: RGB): void {
-  const cols = lod ? 8 : 22, rows = lod ? 3 : 9;
-  blob(b, [0, 0.17, 0], [0.25, 0.1, 0.125], (i) => mulc(body, 0.9 + 0.1 * (1 - i / 4)), { rows, cols }); // the pressure hull, a rounded egg
-  blob(b, [-0.2, 0.165, 0], [0.12, 0.06, 0.06], (i) => mulc(body, 0.85 + 0.1 * (1 - i / 3)), { rows: lod ? 2 : 5, cols: lod ? 6 : 14 }); // a tapered tail cone
-  if (lod === 2) { blob(b, [0.1, 0.28, 0], [0.045, 0.055, 0.045], () => CREWB, { rows: 2, cols: 5 }); return; }
-  blob(b, [0, 0.145, 0], [0.252, 0.014, 0.127], () => TEAL, { rows: 2, cols: lod ? cols : 28 }); // a teal belt
-  // the crew bubble: an open acrylic dome drawn as its brass hoops, the pilot inside
-  blob(b, [0.11, 0.232, 0], [0.085, 0.022, 0.085], () => mulc(DOME, 0.7), { rows: 2, cols: lod ? 8 : 16 }); // the coaming
-  const hoop = (turn: number) => sweep(b, Array.from({ length: lod ? 6 : 12 }, (_, i, a_ = lod ? 5 : 11): V => { const a = (i / a_) * Math.PI; return [0.11 + Math.cos(a) * 0.092 * Math.cos(turn), 0.235 + Math.sin(a) * 0.12, Math.cos(a) * 0.092 * Math.sin(turn)]; }), circleSec(0.0065, lod ? 4 : 6), () => DOME, { up: [-Math.sin(turn), 0, Math.cos(turn)], round: 0.5 });
-  hoop(0.05); hoop(Math.PI / 2);
-  placeFigure(residents.figure, b, { x: 0.095, y: 0.215, z: 0, yaw: Math.PI / 2, s: 0.55, seed: 3, lod, sit: 'sit' });
-  blob(b, [0.17, 0.12, 0], [0.04, 0.03, 0.07], () => mulc(TEAL, 0.9), { rows: 2, cols: lod ? 6 : 8 }); // a nose bumper under the bubble
-  for (const sz of [-0.07, 0.07]) sweep(b, [[-0.16, 0.06, sz], [0.16, 0.06, sz]], circleSec(0.012, lod ? 4 : 6), () => STEEL, { up: [0, 1, 0], round: 0.5, full: true }); // skids
-  beam(b, [-0.27, 0.19, 0], [-0.33, 0.31, 0], 0.016, 0.05, 0.006, () => TEAL, { up: [0, 0, 1], round: 0.5 }); // the tail fin
-  if (lod === 0) {
-    for (const sx of [-0.1, 0.1]) for (const sz of [-0.07, 0.07]) sweep(b, [[sx, 0.06, sz], [sx, 0.12, sz * 0.8]], circleSec(0.007, 4), () => STEEL, { up: [1, 0, 0], round: 0.3 });
-    for (const sz of [-1, 1]) {
-      beam(b, [-0.22, 0.16, sz * 0.045], [-0.3, 0.16, sz * 0.15], 0.05, 0.012, 0.005, () => TEAL, { up: [0, 1, 0], round: 0.5 }); // tail planes
-      blob(b, [-0.02, 0.13, sz * 0.135], [0.06, 0.028, 0.028], () => STEEL, { rows: 3, cols: 8 }); // side thruster pods
-      blob(b, [0.12, 0.2, sz * 0.095], [0.02, 0.012, 0.012], () => LAMP, { rows: 2, cols: 5 });
-    }
-    blob(b, [-0.33, 0.17, 0], [0.022, 0.05, 0.05], () => TEAL, { rows: 4, cols: 12 }); // the thruster shroud
-    blob(b, [-0.345, 0.17, 0], [0.012, 0.026, 0.026], () => STEEL, { rows: 2, cols: 8 }); // the prop hub
-    blob(b, [-0.05, 0.268, 0], [0.012, 0.016, 0.012], () => RED, { rows: 2, cols: 5 }); // marker
-    // (the crew bubble is opaque canopy colour: no figures inside)
+function sub(b: Builder, g: Builder, lod: number, seed: number): void {
+  const body = BODIES[seed % BODIES.length]!;
+  pod(b, [0, 0.17, 0], [0.24, 0.1, 0.125], body, lod);
+  if (lod < 2) pod(b, [0, 0.15, 0], [0.244, 0.018, 0.129], TEAL, lod);
+  pod(b, [-0.2, 0.17, 0], [0.11, 0.055, 0.058], body, lod); // the tail cone
+  if (lod < 2) pod(b, [0.1, 0.25, 0], [0.09, 0.024, 0.085], TEAL, lod); // the coaming
+  pilot(b, 0.095, 0.25, 3 + seed, lod);
+  bubble(b, 0.1, 0.255, 0.092, lod);
+  rod(b, [[-0.2, 0.2, 0], [-0.29, 0.32, 0]], 0.018, TEAL, lod); // the fin
+  screw(b, -0.33, 0.17, 0, 0.055, lod);
+  if (lod < 2) for (const sg of [-1, 1]) {
+    rod(b, [[-0.14, 0.055, sg * 0.075], [0.14, 0.055, sg * 0.075], [0.18, 0.08, sg * 0.075]], 0.012, STEEL, lod);
+    for (const x of [-0.08, 0.09]) rod(b, [[x, 0.055, sg * 0.075], [x, 0.11, sg * 0.06]], 0.008, STEEL, lod);
   }
-  blob(g, [0.235, 0.17, 0.055], [0.016, 0.016, 0.016], () => LAMP, { rows: 2, cols: 5 }); blob(g, [0.235, 0.17, -0.055], [0.016, 0.016, 0.016], () => LAMP, { rows: 2, cols: 5 });
-  blob(g, [-0.05, 0.27, 0], [0.01, 0.012, 0.01], () => LAMP, { rows: 2, cols: 5 }); // the nav light
+  for (const sg of [-1, 1]) lamp(g, [0.228, 0.165, sg * 0.055], 0.018, LAMP, lod);
+  lamp(g, [-0.29, 0.335, 0], 0.012, RED, lod);
 }
-function scooter(b: Builder, g: Builder, lod: number, body: RGB): void {
-  blob(b, [0, 0.16, 0], [0.16, 0.045, 0.045], (i) => mulc(body, 0.9 + 0.1 * (1 - i / 3)), { rows: lod ? 2 : 7, cols: lod ? 7 : 18 });
-  if (lod === 2) { blob(b, [-0.02, 0.2, 0], [0.04, 0.05, 0.04], () => CREWB, { rows: 2, cols: 5 }); return; }
-  sweep(b, [[-0.16, 0.16, 0], [-0.19, 0.16, 0]], circleSec(0.05, lod ? 9 : 16), () => BRASS, { up: [1, 0, 0], round: 0.6, full: true }); // the ring prop
-  for (const sz of [-0.05, 0.05]) sweep(b, [[0.02, 0.16, sz], [0.08, 0.2, sz * 1.3]], circleSec(0.007, 4), () => STEEL, { up: [1, 0, 0], round: 0.4 }); // handles
-  // the diver astride the scooter
-  placeFigure(residents.figure, b, { x: -0.035, y: 0.198, z: 0, yaw: Math.PI / 2, s: 0.66, seed: 5, coat: CREWB, lod, sit: 'astride' });
-  blob(b, [-0.085, 0.26, 0], [0.026, 0.042, 0.034], () => YEL, { rows: lod ? 2 : 4, cols: lod ? 6 : 10 }); // the tank on the diver's back
-  blob(g, [0.165, 0.16, 0], [0.014, 0.014, 0.014], () => LAMP, { rows: 2, cols: 5 });
+function scooter(b: Builder, g: Builder, lod: number, seed: number): void {
+  const body = BODIES[(seed + 1) % BODIES.length]!;
+  pod(b, [0, 0.16, 0], [0.165, 0.05, 0.05], body, lod);
+  screw(b, -0.19, 0.16, 0, 0.055, lod);
+  if (lod < 2) for (const sg of [-1, 1]) rod(b, [[0.02, 0.17, sg * 0.04], [0.09, 0.22, sg * 0.072]], 0.008, STEEL, lod);
+  pilot(b, -0.04, 0.205, 5 + seed, lod, 'astride', 0.66);
+  pod(b, [-0.09, 0.265, 0], [0.027, 0.045, 0.036], YEL, lod); // the air tank
+  lamp(g, [0.17, 0.16, 0], 0.018, LAMP, lod);
 }
-function withFrame(b: Builder, g: Builder, x: number, z: number, yaw: number, fn: () => void): void {
-  const xf = b.xf, gxf = g.xf, cs = Math.cos(yaw), sn = Math.sin(yaw);
-  const m = (p: V): V => { const lz = p[2] * 0.8; return [(p[0] * cs + lz * sn) * SC + x, p[1] * SC, (-p[0] * sn + lz * cs) * SC + z]; };
-  b.xf = (p) => xf(m(p)); g.xf = (p) => gxf(m(p));
-  try { fn(); } finally { b.xf = xf; g.xf = gxf; }
+/** The cargo sub: a stubby tug towing a bulging net of crates and jars under a float. */
+function cargo(b: Builder, g: Builder, lod: number, seed: number): void {
+  pod(b, [0.13, 0.17, 0], [0.13, 0.085, 0.1], YEL, lod);
+  if (lod < 2) pod(b, [0.19, 0.2, 0], [0.072, 0.05, 0.07], DOME, lod);
+  else pod(b, [0.2, 0.22, 0], [0.05, 0.038, 0.055], DOME, lod);
+  pilot(b, 0.09, 0.235, seed + 2, lod, 'sit', 0.5);
+  screw(b, -0.01, 0.17, 0.11, 0.042, lod); screw(b, -0.01, 0.17, -0.11, 0.042, lod);
+  lamp(g, [0.262, 0.16, 0], 0.018, LAMP, lod);
+  rod(b, [[0.02, 0.17, 0], [-0.1, 0.19, 0]], 0.008, STEEL, lod); // the tow bar
+  // the net and its goods
+  for (const [x, y, z, c] of [[-0.19, 0.11, 0.035, 0xc98a4e], [-0.25, 0.12, -0.04, 0x6aa89a], [-0.15, 0.13, -0.035, 0xe8837a]] as const) pod(b, [x, y, z], [0.058, 0.052, 0.055], col(c), lod);
+  const hoop = (turn: number): void => { const n = [10, 7, 4][lod]!; rod(b, Array.from({ length: n + 1 }, (_, i): V => { const a = Math.PI + (i / n) * Math.PI; return [-0.2 + Math.cos(a) * 0.11 * Math.cos(turn), 0.17 + Math.sin(a) * 0.125, Math.cos(a) * 0.11 * Math.sin(turn)]; }), 0.005, NET, lod); };
+  hoop(0.25); hoop(Math.PI / 2 + 0.25);
+  if (lod < 2) { hoop(-0.55); hoop(Math.PI / 2 - 0.55); }
+  pod(b, [-0.2, 0.27, 0], [0.085, 0.042, 0.072], HULL, lod); // the float the net hangs from
+  lamp(g, [-0.29, 0.27, 0], 0.012, RED, lod);
 }
-// they glide above the road line (a travel height of 0.62 clears the top of a level-1 tube, 0.52 above the ground)
-const submersible: VehicleKind = { id: 'sub', share: 85, speed: 0.8, travelHeight: 0.62, parks: false, build(b, g, x, z, yaw, lod, seed = 0) { withFrame(b, g, x, z, yaw, () => sub(b, g, lod, BODIES[seed % BODIES.length]!)); } };
-const dpv: VehicleKind = { id: 'scooter', share: 15, speed: 1.1, travelHeight: 0.66, parks: false, build(b, g, x, z, yaw, lod, seed = 0) { withFrame(b, g, x, z, yaw, () => scooter(b, g, lod, BODIES[(seed + 1) % BODIES.length]!)); } };
+/** The manta glider: a flat rounded body with two broad wings that beat slowly, a long tail and the pilot lying in its back. */
+function manta(b: Builder, g: Builder, lod: number, seed: number): void {
+  const back = [col(0x3d5f8a), col(0x2e7d7a), col(0x6a5a8a)][seed % 3]!, belly = col(0xd8ecec);
+  pod(b, [0, 0.17, 0], [0.19, 0.055, 0.1], back, lod);
+  if (lod < 2) pod(b, [0.01, 0.142, 0], [0.175, 0.03, 0.09], belly, lod);
+  const n = [8, 6, 4][lod]!;
+  for (const sg of [-1, 1]) {
+    const prev = b.rig, root = b.xf([0, 0.17, sg * 0.07]);
+    b.rig = () => [RIG.WING, sg * -0.42, -root[2], root[1]];
+    const row = (u: number): V[] => {
+      // from the leading edge (top and under side) back to the trailing edge, narrowing to the tip
+      const z = sg * (0.07 + 0.22 * u), lead = 0.13 - 0.2 * u * u, trail = -0.13 + 0.03 * u, mid = (lead + trail) / 2, t = 0.022 * (1 - u) + 0.003;
+      return [[lead, 0.17, z], [mid, 0.17 + t, z], [trail, 0.17, z], [mid, 0.17 - t, z]];
+    };
+    b.add(Array.from({ length: n + 1 }, (_, i) => row(i / n)), (i, j) => (j === 3 ? belly : mulc(mixc(back, DOME, (i / n) * 0.45), j === 1 ? 1.08 : 0.9)), { wrapJ: true, inside: [-0.03, 0.17, sg * 0.14], group: `wing${sg}` });
+    b.rig = prev;
+    rod(b, [[0.16, 0.175, sg * 0.05], [0.23, 0.18, sg * 0.07], [0.25, 0.165, sg * 0.05]], 0.016, back, lod); // the head fins
+    lamp(g, [0.185, 0.185, sg * 0.06], 0.014, LAMP, lod);
+  }
+  rod(b, [[-0.17, 0.17, 0], [-0.3, 0.18, 0], [-0.4, 0.21, 0]], 0.012, back, lod);
+  lamp(g, [-0.41, 0.213, 0], 0.012, RED, lod);
+  pilot(b, 0.03, 0.212, seed + 4, lod, 'astride', 0.6);
+  hullBox(b, 0.09, 0.115, 0.232, 0.085, 0.03, 0.012, DOME, lod); // the windshield
+}
 
-export const mobility: MobilityKit = { vehicles: [submersible, dpv] };
+const kind = (id: string, share: number, speed: number, travelHeight: number, fn: (b: Builder, g: Builder, lod: number, seed: number) => void): VehicleKind => ({
+  id, share, speed, travelHeight, parks: false,
+  build(b, g, x, z, yaw, lod, seed = 0) { ride(b, g, x, z, yaw, 1.12, () => fn(b, g, lod, seed)); },
+});
+export const mobility: MobilityKit = { vehicles: [
+  kind('sub', 40, 0.8, 0.62, sub),
+  kind('divescooter', 25, 1.1, 0.66, scooter),
+  kind('cargosub', 20, 0.6, 0.62, cargo),
+  kind('manta', 15, 0.9, 0.7, manta),
+] };

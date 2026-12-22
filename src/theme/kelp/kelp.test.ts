@@ -25,9 +25,9 @@ describe('Kelp Hollow theme data (R13 phase 1)', () => {
     expect(t.palette.baked.wall).toHaveLength(t.palette.wallFamilies.length);
     expect(t.palette.baked.roof).toHaveLength(t.palette.roofColours.length);
   });
-  it('subs glide above the road: a common submersible and a rare scooter, three levels of detail each', () => {
+  it('subs glide above the road: a submersible, a diver scooter, a cargo sub and a manta glider, three levels of detail each', () => {
     const v = t.mobility.vehicles;
-    expect(v.map((x) => x.id)).toEqual(['sub', 'scooter']);
+    expect(v.map((x) => x.id)).toEqual(['sub', 'divescooter', 'cargosub', 'manta']);
     expect(v.reduce((s, x) => s + x.share, 0)).toBe(100);
     expect(v.every((x) => x.travelHeight > 0)).toBe(true);
     for (const k of v) { const tri = [0, 1, 2].map((lod) => { const b = new Builder(), g = new Builder(); k.build(b, g, 0, 0, 0, lod, 0); return b.triangles; }); expect(tri[0]!).toBeGreaterThan(tri[1]!); expect(tri[1]!).toBeGreaterThan(tri[2]!); }

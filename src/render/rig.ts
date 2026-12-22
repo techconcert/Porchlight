@@ -57,7 +57,8 @@ const POSE = `posed = position;
       turn2(q.x, q.z, sway); turn2(objectNormal.x, objectNormal.z, sway);
       posed = q + vec3(0.0, aRig.w, aRig.y);
     } else if (part == ${RIG.WING}.0) {
-      float ang = aRig.y * (sin(uRigTime * 17.0 + off) * 0.75 + 0.15);
+      // (a side under 0.5 is a slow, soft flap that grows towards the tip: the Kelp manta glider)
+      float ang = abs(aRig.y) < 0.5 ? aRig.y * sin(uRigTime * 2.4 + off) * min(1.0, abs(posed.x - aRig.z) * 8.0) : aRig.y * (sin(uRigTime * 17.0 + off) * 0.75 + 0.15);
       vec2 q = vec2(posed.x - aRig.z, posed.y - aRig.w);
       turn2(q.x, q.y, ang); turn2(objectNormal.x, objectNormal.y, ang);
       posed.x = aRig.z + q.x; posed.y = aRig.w + q.y;
