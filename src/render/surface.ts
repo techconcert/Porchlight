@@ -77,12 +77,12 @@ vec3 surfaceAt(int k, vec2 p, vec2 f, vec3 w, bool flat_) {
     float bloom = dots(g * 12.0, 0.94) * vis(0.06, max(f.x, f.y), 1.2);
     r.x += bloom * 0.6;
   } else if (k == ${MAT.pan}) {
-    const float W = 0.13, H = 0.15;
-    float x = p.x / W, fx = fract(x) - 0.5, row = floor(p.y / H), fy = p.y / H - row, cols = vis(W, f.x, 1.6), rows = vis(H, f.y, 1.3);
-    float pipe = cos(fx * 6.2832); /* round barrel at the middle, gutter at the edges */
-    float line = below(fy, 0.18, f.y / H);
-    /* the barrel columns lead; the courses are only a faint lap, or the roof reads as plaid */
-    r = vec3(1.0 + pipe * 0.27 * cols + (0.03 - line * 0.14 - fy * 0.02) * rows + (sh1(vec2(floor(x), row)) - 0.5) * 0.07 * cols * rows, sin(fx * 6.2832) * -1.0 * cols, (0.4 - fy) * 0.1 * rows);
+    /* Rounded tile columns running down the slope, a dark gutter between them. No courses and no tile-by-tile tones: with either, the roof read as stripes along the eave or as plaid. */
+    const float W = 0.18;
+    float x = p.x / W, fx = fract(x) - 0.5, cols = vis(W, f.x, 1.4);
+    float pipe = sqrt(max(0.0, 1.0 - fx * fx * 5.2)); /* a round barrel over most of the width */
+    float gutter = smoothstep(0.34, 0.46, abs(fx));
+    r = vec3(1.0 + (pipe * 0.42 - gutter * 0.34 - 0.2) * cols, sin(fx * 3.1416) * -1.5 * (1.0 - gutter) * cols, 0.0);
   } else if (k == ${MAT.plaster}) {
     float a = sn(p * 2.6) - 0.5, b = sn(p * 8.0 + 11.0) - 0.5;
     float fb = vis(0.12, max(f.x, f.y), 1.5);

@@ -22,7 +22,7 @@ type V3 = [number, number, number];
 /** One output vertex: position, normal, shade (the `sh` of a template vertex: below 1 darkens a little, above 1 lightens). */
 export interface RV { p: V3; n: V3; s: number; /** grid vertex whose building colour this takes */ o?: number; uv?: [number, number]; /** bare timber instead of the roof's own covering */ wood?: boolean; /** 0..1: how deep drifted snow lies here */ snow?: number }
 /** Width of one tile (metres) per roof material: a half cell of eave holds a whole number of them, so tiles cut cleanly at every cell border and hip. */
-export const TILE_W: Partial<Record<string, number>> = { scallop: 0.16, slate: 0.17, shake: 0.13, pan: 0.13 };
+export const TILE_W: Partial<Record<string, number>> = { scallop: 0.16, slate: 0.17, shake: 0.13, pan: 0.18 };
 export interface RoofGeo { tris: [RV, RV, RV][] }
 
 const RM = rules.roofRise * FLOOR_HEIGHT;
