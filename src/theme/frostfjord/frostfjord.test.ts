@@ -30,12 +30,12 @@ describe('Frostfjord theme data (R10 phase 1)', () => {
     expect(t.ambience.seasons.winter.snow).toBe(1);
     expect(bayTheme.ambience.year).toBeUndefined(); // (the Bay keeps its own year)
   });
-  it('has a common dog sled and a rare reindeer sledge that build at every level of detail', () => {
+  it('has a common dog sled among four sledges that build at every level of detail', () => {
     const v = t.mobility.vehicles;
-    expect(v.map((k) => k.id)).toEqual(['dogsled', 'reindeer']);
+    expect(v.map((k) => k.id)).toEqual(['dogsled', 'reindeer', 'logsledge', 'kicksled']);
     expect(v.reduce((a, k) => a + k.share, 0)).toBe(100);
     const kinds = Array.from({ length: 100 }, (_, h) => pickKind(v, h));
-    expect(kinds.filter((k) => k === 1).length).toBe(20);
+    expect(kinds.filter((k) => k === 0).length).toBe(45);
     for (const k of v) {
       const tris: number[] = [];
       for (const lod of [0, 1, 2]) {
