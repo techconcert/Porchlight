@@ -95,10 +95,10 @@ export function waterLayer(T: Tris, s: States, fall = 0, narrow = false, earth =
       for (let i = 0; i + 1 < path.length; i++) {
         const [u0, t0] = path[i]!, [u1, t1] = path[i + 1]!;
         if (earth && !narrow && cheek < 0) { // Wildwood: a soft grassy bank sloping down into the water (rounded shading, no vertical wall, no ledge)
-          const rows: [number, number, number, number, number][] = [[0, 0, SLOT.LEAF, 0.3, 1], [BANK_W * 0.35, LEDGE_Z * 0.9, SLOT.LEAF, 0.75, 0.7], [BANK_W * 0.7, WALL_BOT * 0.55, SLOT.PLANK, 0.95, 0.4], [BANK_W, WALL_BOT, SLOT.PLANK, 1, 0.2]];
+          const rows: [number, number, number, number, number][] = [[0, 0, SLOT.MEADOW, 0.1, 1], [BANK_W * 0.35, LEDGE_Z * 0.45, SLOT.MEADOW, 0.5, 0.85], [BANK_W * 0.7, WALL_BOT * 0.42, SLOT.MEADOW, 0.8, 0.6], [BANK_W, WALL_BOT, SLOT.PLANK, 1, 0.2]];
           for (let r = 0; r + 1 < rows.length; r++) {
             const [w0, z0, s0] = rows[r]!, [w1, z1, s1] = rows[r + 1]!, q0a = shift(path[i]!, w0), q0b = shift(path[i + 1]!, w0), q1a = shift(path[i]!, w1), q1b = shift(path[i + 1]!, w1);
-            T.face([pt(q0a[0], q0a[1], z0), pt(q0b[0], q0b[1], z0), pt(q1b[0], q1b[1], z1), pt(q1a[0], q1a[1], z1)], s1 === s0 ? s0 : s1, toward(i), [1.15 - 0.1 * r, 1.15 - 0.1 * r, 1.05 - 0.1 * r, 1.05 - 0.1 * r], [bn(nAt(i), rows[r]![3], rows[r]![4]), bn(nAt(i + 1), rows[r]![3], rows[r]![4]), bn(nAt(i + 1), rows[r + 1]![3], rows[r + 1]![4]), bn(nAt(i), rows[r + 1]![3], rows[r + 1]![4])]);
+            T.face([pt(q0a[0], q0a[1], z0), pt(q0b[0], q0b[1], z0), pt(q1b[0], q1b[1], z1), pt(q1a[0], q1a[1], z1)], s1 === s0 ? s0 : s1, toward(i), s1 === SLOT.MEADOW ? [1 + 0.5 * r, 1 + 0.5 * r, 1.5 + 0.5 * r, 1.5 + 0.5 * r] : [0.95, 0.95, 0.8, 0.8], [bn(nAt(i), rows[r]![3], rows[r]![4]), bn(nAt(i + 1), rows[r]![3], rows[r]![4]), bn(nAt(i + 1), rows[r + 1]![3], rows[r + 1]![4]), bn(nAt(i), rows[r + 1]![3], rows[r + 1]![4])]);
           }
           if (i % 3 === 1 && rnd(k * 29 + i, 3) < 0.7) reeds(T, pt, shift(path[i]!, BANK_W * 0.8), 5 * k + i);
           continue;
