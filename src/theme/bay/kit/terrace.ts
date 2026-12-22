@@ -45,7 +45,7 @@ export function terraceCorner(K: Kit, S: RoofSurf, c: States, k: number, terr: n
     const z = lod ? -0.012 : -0.006, F = lod ? 2 : FLAGS;
     // The mortar bed runs a little under a tall wall (WALL_FOOT, in s / t units): the wall base and the deck edge are cut into arcs separately by the corner rounding, and where the chords differ a hairline let the meadow show through.
     const es = wallS ? WALL_FOOT : 0, et = wallT ? WALL_FOOT : 0;
-    K.quad([...S.xy(0, 0), z], [...S.xy(1 + es, 0), z], [...S.xy(1 + es, 1 + et), z], [...S.xy(0, 1 + et), z], crenel ? SLOT.STEP : SLOT.PLANK, up, [0.66, 0.66, 0.66, 0.66]); // mortar bed: the same sand-stone, just a little darker, so the joints stay quiet
+    K.quad([...S.xy(0, 0), z], [...S.xy(1 + es, 0), z], [...S.xy(1 + es, 1 + et), z], [...S.xy(0, 1 + et), z], crenel ? SLOT.STEP : SLOT.PLANK, up, [0.66, 0.66, 0.66, 0.66]); // mortar bed, a little darker, so the joints stay quiet
     // Grid nodes: interior ones are nudged a little (shared by the four flags round them), so the flags are slightly irregular; the quadrant border stays straight so neighbours meet.
     const node = (a: number, b: number): [number, number] => {
       if (a === 0 || b === 0 || a === F || b === F) return [a / F, b / F];
@@ -57,7 +57,7 @@ export function terraceCorner(K: Kit, S: RoofSurf, c: States, k: number, terr: n
       const inw = (c: [number, number]): [number, number] => [c[0] + Math.sign(cx - c[0]) * g, c[1] + Math.sign(cy - c[1]) * g];
       const [[s0, t0], [s1, t1], [s2, t2], [s3, t3]] = cs.map(inw) as [[number, number], [number, number], [number, number], [number, number]];
       // Warm sand-stone paving (R5 #89): one calm tone with a small per-flag variation, never the slate periwinkle.
-      const pave = crenel ? SLOT.STEP : SLOT.PLANK, tone = 0.94 + 0.1 * rnd(id, i * 7 + j);
+      const pave = crenel ? SLOT.STEP : SLOT.SIDEWALK, tone = 0.94 + 0.1 * rnd(id, i * 7 + j);
       const ring: V3[] = [S.p3(s0, t0), S.p3(s1, t1), S.p3(s2, t2), S.p3(s3, t3)];
       const edge = (a: number, b: number) => 0.9 * ao(a, b);
       const sh = [edge(i / F, j / F) * tone, edge((i + 1) / F, j / F) * tone, edge((i + 1) / F, (j + 1) / F) * tone, edge(i / F, (j + 1) / F) * tone];
@@ -92,8 +92,13 @@ export function terraceCorner(K: Kit, S: RoofSurf, c: States, k: number, terr: n
     }
     // A chunky rounded parapet in the wall colour under a light stone cap, the same at every tier; it stands over the wall head, so nothing shows between deck and wall.
     const bev = lod || K.mid ? 0.001 : 0.03;
-    K.beam(at(0, 0, 0.038), at(end, 0, 0.038), up, 0.085, 0.13, SLOT.WALL + k, 1.0, bev);
-    K.beam(at(0, 0, 0.115), at(end, 0, 0.115), up, 0.12, 0.04, SLOT.STONE, 1.08, lod || K.mid ? 0.001 : 0.018);
+    K.beam(at(0, 0, 0.05), at(end, 0, 0.05), up, 0.085, 0.16, SLOT.WALL + k, 1.0, bev);
+    K.beam(at(0, 0, 0.145), at(end, 0, 0.145), up, 0.12, 0.04, SLOT.STONE, 1.08, lod || K.mid ? 0.001 : 0.018);
+    // a planter with round shrubs along the inside of most parapets (at every tier: decks are seen from the play view)
+    if (rnd(id, alongS ? 110 : 111) < 0.65) {
+      K.beam(at(0.14, -0.13, 0.04), at(0.86, -0.13, 0.04), up, 0.11, 0.09, SLOT.DOOR, 1, lod || K.mid ? 0.001 : 0.012);
+      for (let i = 0; i < 3; i++) { const p = at(0.26 + i * 0.24, -0.13, 0), r = 0.065 + 0.02 * rnd(id, 112 + i); K.prism(p[0], p[1], r, 0.07, 0.08 + r * 1.5, SLOT.LEAF, lod || K.mid ? 0.001 : r * 0.6, 0.9 + 0.12 * i); if (!lod && rnd(id, 115 + i) < 0.6) K.prism(p[0] + 0.02, p[1], 0.024, 0.08 + r * 1.4, 0.11 + r * 1.5, SLOT.BLOOM, 0.01, 1.1); }
+    }
   };
   if (openS) band(true, openT ? TERRACE_COPE_OVER / 0.85 : 0);
   if (openT) band(false, 0);
@@ -134,7 +139,7 @@ export function terraceCorner(K: Kit, S: RoofSurf, c: States, k: number, terr: n
   // Rooftop life, big enough to read from the play view and the same at every tier: a parasol table, a pergola, planters, washing, a rug with a bench.
   if (rnd(id, 1) >= TERRACE_PROP_CHANCE) return;
   const [px, py] = S.xy(0.36 + 0.16 * rnd(id, 2), 0.36 + 0.16 * rnd(id, 3));
-  const dress = [parasol, parasol, pergola, planter, planter, washing, rug][Math.floor(rnd(id, 4) * 7)]!;
+  const dress = [parasol, pergola, pergola, pergola, planter, planter, washing, rug][Math.floor(rnd(id, 4) * 8)]!;
   dress(K, px, py, rnd(id, 5) < 0.5 ? dirS : dirT, k, id);
 }
 
@@ -155,10 +160,11 @@ const parasol: Dress = (K, x, y, dir, k, id) => {
 
 /** A timber pergola with a leafy vine over the slats. */
 const pergola: Dress = (K, x, y, dir, _k, id) => {
-  const F = new Frame([x, y, 0], dir[0], dir[1]), w = 0.2, d = 0.15;
+  const F = new Frame([x, y, 0], dir[0], dir[1]), w = 0.23, d = 0.18;
   for (const [a, b] of [[-w, -d], [w, -d], [-w, d], [w, d]] as const) K.box(F, [a - 0.014, b - 0.014, 0], [a + 0.014, b + 0.014, 0.3], SLOT.DOOR, 1, 'b');
   for (let i = 0; i < 5; i++) { const a = -w + (i * w) / 2; K.box(F, [a - 0.016, -d - 0.04, 0.3], [a + 0.016, d + 0.04, 0.325], SLOT.DOOR, 1.05, 'b'); }
-  for (let i = 0; i < 3; i++) { const p = F.at(-w + rnd(id, 70 + i) * 2 * w, (rnd(id, 80 + i) - 0.5) * d, 0); K.prism(p[0], p[1], 0.07, 0.315, 0.37, SLOT.LEAF, 0.03, 1 + 0.1 * i); }
+  // the vine has taken one side: round clumps of unequal size, a few blooms, the slats still showing on the other
+  for (let i = 0; i < 7; i++) { const p = F.at(-w + rnd(id, 70 + i) * w * 1.3, (rnd(id, 80 + i) - 0.5) * 2 * d, 0), r = 0.04 + 0.03 * rnd(id, 84 + i); K.prism(p[0], p[1], r, 0.31, 0.32 + r, SLOT.LEAF, r * 0.7, 0.85 + 0.06 * i); if (i < 3) K.prism(p[0] + 0.02, p[1], 0.022, 0.31 + r, 0.335 + r, SLOT.BLOOM, 0.01, 1.1); }
 };
 
 /** A long planter box with round shrubs and blooms. */
