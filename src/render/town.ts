@@ -1,4 +1,4 @@
-import { BufferGeometry, Color, DataTexture, Float32BufferAttribute, Group, NearestFilter, RedFormat, Mesh, MeshLambertMaterial, MeshPhongMaterial, Vector2, Vector4, type Scene } from 'three';
+import { BufferGeometry, Color, DataTexture, Float32BufferAttribute, Group, NearestFilter, RedFormat, Mesh, MeshLambertMaterial, Vector2, Vector4, type Scene } from 'three';
 import type { Grid } from '../grid/grid';
 import { SEA, type Occupancy } from '../grid/occupancy';
 import type { Template } from '../modules/kit';
@@ -45,7 +45,6 @@ const easeOutBack = (t: number) => 1 + 2.70158 * (t - 1) ** 3 + 1.70158 * (t - 1
  * changes animate as a small separate mesh (pop-in / pop-out) and merge back afterwards.
  */
 /** Lambert everywhere; Red Dust's metal shells get a soft specular sheen (Phong with a dim specular colour). */
-function townMaterial(): MeshLambertMaterial | MeshPhongMaterial { return theme().id === 'reddust' ? new MeshPhongMaterial({ vertexColors: true, specular: 0x7a828c, shininess: 60 }) : new MeshLambertMaterial({ vertexColors: true }); }
 
 export class Town {
   readonly group = new Group();
@@ -95,7 +94,7 @@ export class Town {
   private garages = new Map<number, number>();
   private garageHomes = new Set<number>();
   /** Lambert in both looks: MeshStandardMaterial (roughness 0.85) cost 0.7 ms more per frame at the street camera (docs/engine-notes.md) for no visible gain on matte vertex-coloured plaster. */
-  private readonly material = townMaterial();
+  private readonly material = new MeshLambertMaterial({ vertexColors: true });
   private readonly glow = { uHome: { value: 0 }, uShop: { value: 0 }, uGlow: { value: new Color(theme().palette.lamp).multiplyScalar(1.5) }, uOcc: { value: null as unknown as DataTexture }, uOccN: { value: new Vector2(1, 1) }, uTier: { value: null as unknown as DataTexture }, uTierN: { value: 1 }, uTime: { value: 0 }, uWater: { value: new Color(theme().palette.water) }, uGround: { value: new Color(1, 1, 1) } };
   private readonly occTex: DataTexture;
 
@@ -533,6 +532,23 @@ export class Town {
     return baked().wall[fam]![hash(v, 1) % 3]!;
   }
 
+  /** The doors and garage mouths of the town for shell buildings (render/shells.ts): the middle of the wall half they stand on, and the way they face. */
+  doorSpots(): { x: number; z: number; nx: number; nz: number; v: number; level: number; garage: boolean }[] {
+    const out: { x: number; z: number; nx: number; nz: number; v: number; level: number; garage: boolean }[] = [], V = this.grid.vertexCount, P = this.grid.positions, Q = this.grid.quads;
+    const add = (key: number, edge: number, garage: boolean) => {
+      const q = Math.floor(key / this.slots), v = Math.floor(edge / V), n = edge % V, level = garage ? 0 : (key % this.slots) - 1;
+      let cx = 0, cy = 0;
+      for (let k = 0; k < 4; k++) { cx += P[Q[q * 4 + k]! * 2]! / 4; cy += P[Q[q * 4 + k]! * 2 + 1]! / 4; }
+      const mx = (P[v * 2]! + P[n * 2]!) / 2, my = (P[v * 2 + 1]! + P[n * 2 + 1]!) / 2, dx = cx - mx, dy = cy - my, l = Math.hypot(dx, dy) || 1;
+      let ox = -dy / l, oy = dx / l;
+      if (ox * (P[n * 2]! - P[v * 2]!) + oy * (P[n * 2 + 1]! - P[v * 2 + 1]!) < 0) { ox = -ox; oy = -oy; }
+      out.push({ x: (mx + cx) / 2, z: -(my + cy) / 2, nx: ox, nz: -oy, v, level, garage });
+    };
+    for (const [key, edges] of this.doors) for (const e of edges) add(key, e, false);
+    for (const [key, edge] of this.garages) add(key, edge, true);
+    return out;
+  }
+
   /** Append the geometry of one cell. Returns false if the cell is empty. */
   private appendCell(q: number, slot: number, g: Geo, tier = 0): boolean {
     const s = cellSpec(this.ctx, q, slot, tier);
@@ -634,14 +650,14 @@ export class Town {
     this.glow.uTier.value = this.tierTex;
     this.glow.uTierN.value = Q + 1;
     this.tints = [0, 1, 2].map(() => ({ value: new Vector4(0, 0, 0, 0) }));
-    const tex = TIER_MODE === 'texture', mat = (clip: number | null, tint: { value: Vector4 }) => { const m = townMaterial(); patchTownMaterial(m, this.glow, clip, tint); return m; };
+    const tex = TIER_MODE === 'texture', mat = (clip: number | null, tint: { value: Vector4 }) => { const m = new MeshLambertMaterial({ vertexColors: true }); patchTownMaterial(m, this.glow, clip, tint); return m; };
     const m0 = mat(null, this.tints[0]!), m1 = mat(null, this.tints[1]!);
     this.chunkMat = mat(tex ? 0.25 : null, this.tints[2]!);
     // Shadows come from the far copy (cheapest geometry, a whole silhouette) everywhere; only in chunk mode, where a finer chunk hides its far copy, do the near meshes cast.
     this.near = [new NearMesh(m0, !tex), new NearMesh(m1, !tex)];
     this.group.add(this.near[0].mesh, this.near[1].mesh);
   }
-  private chunkMat!: MeshLambertMaterial | MeshPhongMaterial;
+  private chunkMat!: MeshLambertMaterial;
 
   private toQ(g: Geo): QGeo {
     const d = g.det, cat = <K extends keyof Geo & ('pos' | 'nor' | 'col' | 'lit' | 'bid' | 'sm' | 'srf' | 'suv')>(k: K) => Float32Array.from(d ? [...g[k], ...d[k]] : g[k]);

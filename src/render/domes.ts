@@ -4,6 +4,7 @@ import type { Occupancy } from '../grid/occupancy';
 import { FLOOR_HEIGHT } from '../config';
 import { theme } from '../theme';
 import { uw } from './underwater';
+import { GLASS_FRAG, GLASS_VERT } from './glass';
 import { vaultHeight } from './vault';
 import { planRegion, roofRegions, select, selectable, SEG_EPS, SP, type Levels, type Loop, type LoopPoint, type PV, type Region, type Sel } from './region';
 interface Built { solid: Map<string, Levels>; glass: Levels }
@@ -14,29 +15,6 @@ interface Built { solid: Map<string, Levels>; glass: Levels }
  * outline, as smooth closed loops, carries the hull wall (skirt, plate courses, rim band, portholes; the kit only adds the hatches). Under the glass: rooms with their own floors and rugs, furniture, plants, lamps and residents,
  * some pacing about (animated in the vertex shader). Solid and glass are one mesh each, holding three levels of detail side by side; the index buffer is rewritten with the level each unit (a hull, or a square of one hull's interior) needs for its distance, and only the units in view.
  */
-const GLASS_VERT = `attribute float aRib; varying float vRib; varying vec3 vW; varying vec3 vNW; varying vec3 vN; varying vec3 vV;
-#include <fog_pars_vertex>
-void main() { vRib = aRib; vec4 mvPosition = modelViewMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vNW = normal; vW = position; vV = -mvPosition.xyz; gl_Position = projectionMatrix * mvPosition;
-#include <fog_vertex>
-}`;
-/** Clear acrylic: almost invisible face on, a bright fresnel edge, a sharp and a broad glint, thin ribs on a world lattice (width kept constant on the curved skin), a warm glow from inside at night. */
-const GLASS_FRAG = `uniform vec3 uColor; uniform vec3 uSteel; uniform float uLight; uniform float uNight; varying vec3 vW; varying vec3 vNW; varying vec3 vN; varying vec3 vV; varying float vRib;
-#include <fog_pars_fragment>
-void main() {
-  vec3 v = normalize(vV), n = normalize(vN);
-  float f = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 3.0);
-  vec3 L = normalize(vec3(-0.35, 0.8, 0.5)); float rd = max(dot(reflect(-L, n), v), 0.0), spec = pow(rd, 70.0) * 0.8 + pow(rd, 12.0) * 0.1;
-  vec3 c = mix(uColor, vec3(1.0), min(1.0, f * 1.2)) * (0.35 + 0.65 * uLight);
-  c = mix(c, vec3(1.0, 0.74, 0.4), uNight * 0.35);
-  float a = 0.08 + 0.5 * f + uNight * 0.03;
-  c = mix(c, vec3(1.0), min(1.0, spec) * uLight); a = min(0.9, a + spec * uLight);
-  vec3 nw = normalize(vNW); vec2 q = abs(fract(vW.xz / 0.72 + 0.5) - 0.5) * 0.72;
-  vec2 fw = fwidth(vW.xz) + 1e-5; vec2 w = 0.0065 * max(vec2(0.25), sqrt(max(vec2(0.0), 1.0 - nw.xz * nw.xz)));
-  vec2 r = 1.0 - smoothstep(w, w + fw, q); float rib = max(r.x, r.y) * vRib;
-  c = mix(c, uSteel * (0.45 + 0.55 * uLight), rib); a = mix(a, 0.6, rib);
-  gl_FragColor = vec4(c, a);
-#include <fog_fragment>
-}`;
 /** Furniture, floor and residents share one material: pacing residents move in the vertex shader (aAnchor, aPace = walk vector, phase, limb swing), and at night every surface glows its own colour, more near a lamp (aGlow). */
 const SOLID_PARS = `attribute vec3 aAnchor; attribute vec4 aPace; attribute float aGlow; uniform float uT; varying float vGlow;
 float paceTurn() { float l = length(aPace.xy) * 8.0, t = uT * 0.11 / l + aPace.z * 8.0; return atan(aPace.x, aPace.y) + (1.0 - clamp(cos(t) * 6.0, -1.0, 1.0)) * 1.5707963; }`;

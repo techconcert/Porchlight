@@ -14,6 +14,7 @@ import { createToolbar } from './ui/tools';
 import { createLevelPicker } from './ui/levels';
 import { createTubeClearance, createTubeView } from './render/tubes';
 import { createDomeView } from './render/domes';
+import { createShellView } from './render/shells';
 import { clearGenerated, generateTown } from './town/generate';
 import { createClockPanel } from './ui/clock';
 import { createColourPicker } from './ui/colours';
@@ -167,6 +168,8 @@ const tubeRules = theme().build.tubes;
 const tubesView = createTubeView(view.scene);
 /** Glass bubble roofs (R13; worlds with `Theme.build.domes`). */
 const domesView = theme().build.domes ? createDomeView(view.scene) : null;
+/** Shell buildings (R14; worlds with `Theme.build.shells`). */
+const shellsView = theme().build.shells ? createShellView(view.scene, () => w.town) : null;
 const levels = createLevelPicker(document.body);
 const toolbar = createToolbar(document.body, (t) => { bridgeFrom = -1; levels.show(!!tubeRules && t === 'road'); colours.show(t === 'house' || t === 'shop' || t === 'paint'); tags.tool(t === 'paint'); refreshHover(); });
 // R7 #74: names and shop signs
@@ -336,7 +339,7 @@ function pick(clientX: number, clientY: number): number {
   ray.setFromCamera(ndc, view.camera);
   const { grid, occ } = w;
   if (toolbar.tool === 'demolish') { const br = bridgeAt(clientX, clientY); if (br >= 0) return br; } // (a tap on a bridge's deck takes the bridge down)
-  const hit = ray.intersectObjects([view.ground, view.sea.shore, w.town.group], true)[0];
+  const hit = ray.intersectObjects([view.ground, view.sea.shore, w.town.group, ...(shellsView ? [shellsView.pickMesh] : [])], true)[0];
   if (w.grid.islands && (toolbar.tool === 'raise' || (!hit && (toolbar.tool === 'bridge' || toolbar.tool === 'lower' || toolbar.tool === 'house' || toolbar.tool === 'shop' || toolbar.tool === 'pier')))) {
     // open sky: the point where the ray crosses the height of the island nearest to it
     let y = 0, v = -1;
@@ -545,6 +548,7 @@ view.renderer.setAnimationLoop((now) => {
   skyBridges.sync(w.grid, w.occ, w.town.version);
   skyBridges.setNight(light.home);
   if (domesView) { domesView.sync(w.grid, w.occ, w.town.version); domesView.update(view.camera); }
+  if (shellsView) { shellsView.sync(w.grid, w.occ); shellsView.update(view.camera, light.home); }
   village.update(view.camera.position, now / 1000, { town: w.town, hour: clock.hour, season });
   sitesView.update(view.camera.position, season, clock.hour);
   figures.draw(w.peds.walkers.values(), w.peds.outdoors.outings, w.peds.strolls.walkers, events.guests, w.peds.crew.workers);

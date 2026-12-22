@@ -131,7 +131,7 @@ export type PV = { x: number; z: number; d: number; on: number };
 export type Plan = ReturnType<typeof planRegion>;
 
 /** The plan of one region, in (x, z) with z = -grid y. The outline lies `inset` inside an open wall line and on the line itself against a taller neighbour. */
-export function planRegion(grid: Grid, reg: Region, inset: number) {
+export function planRegion(grid: Grid, reg: Region, inset: number, blur = BLUR) {
   const inReg = new Set(reg.cells), P = grid.positions;
   // ---- outline: quadrant polygons (vertex, edge mid, centre, edge mid) of every cell, and the wall segments (mid to centre) where the neighbour is not in the region
   const quads: number[][] = [], segs: number[][] = [];
@@ -176,7 +176,7 @@ export function planRegion(grid: Grid, reg: Region, inset: number) {
   const MARGIN = 6, i0 = Math.floor(minX / SP) - MARGIN, j0 = Math.floor(minZ / SP) - MARGIN, W = (Math.ceil((Math.ceil(maxX / SP) + MARGIN - i0) / 4)) * 4 + 1, Hh = (Math.ceil((Math.ceil(maxZ / SP) + MARGIN - j0) / 4)) * 4 + 1;
   const nodeSd = new Float32Array(W * Hh), tmp = new Float32Array(W * Hh);
   for (let j = 0; j < Hh; j++) for (let i = 0; i < W; i++) nodeSd[j * W + i] = Math.max(-0.3, sd((i0 + i) * SP, (j0 + j) * SP));
-  for (let pass = 0; pass < BLUR; pass++) {
+  for (let pass = 0; pass < blur; pass++) {
     for (let j = 0; j < Hh; j++) for (let i = 0; i < W; i++) { const k = j * W + i; tmp[k] = (nodeSd[j * W + Math.max(0, i - 1)]! + 2 * nodeSd[k]! + nodeSd[j * W + Math.min(W - 1, i + 1)]!) / 4; }
     for (let j = 0; j < Hh; j++) for (let i = 0; i < W; i++) { const k = j * W + i; nodeSd[k] = (tmp[Math.max(0, j - 1) * W + i]! + 2 * tmp[k]! + tmp[Math.min(Hh - 1, j + 1) * W + i]!) / 4; }
   }

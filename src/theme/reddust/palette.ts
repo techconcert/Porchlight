@@ -34,7 +34,7 @@ const colours = {
   timber: 0x9aa1a9, beam: 0x2c3036, plank: 0xdde2e8, stone: 0x9c7a62, mortar: 0x6a5240, stones,
   iron: 0x3a3e44, rib: 0xb4c0ce, trim: RD.white, glass: 0x3a82c4, door: 0xd4dae1, garage: 0xc9ced3, shutter: 0x4a4e54, chimney: 0xc9ced3,
   leaf: RD.glow, awning: RD.orange, bay: 0xb8a58c, lamp: 0xa8d8ff, pool: 0xd6e4ee,
-  coats, pants, cars, tail: 0xff5a3a, road: 0x7e6458, sidewalk: 0xa28a7a, curb: 0x776054, line: 0xb8a58c, sun: 0xfff0dc, skyLight: 0xe8c8a0, groundLight: 0xa86a48, ui: 0x4a3028, uiBg: 0xf2e6d6,
+  coats, pants, cars, tail: 0xff5a3a, road: 0x6c5c5a, sidewalk: 0xb7aaa0, curb: 0x5a5254, line: 0xe0d2bc, sun: 0xfff0dc, skyLight: 0xe8c8a0, groundLight: 0xa86a48, ui: 0x4a3028, uiBg: 0xf2e6d6,
 };
 
 /** Light keys: a thin butterscotch noon with a small sun, the blue-grey dusk of fine dust, a near-black night. (hemisphere light stays warm and low: nothing blue by day.) */
