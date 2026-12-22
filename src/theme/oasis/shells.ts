@@ -240,6 +240,21 @@ function paint(c: ShellCtx): void {
     draw();
     for (let i = from; i < p.length; i += 3) { p[i] = x + (p[i]! - x) * k; p[i + 1] = y + (p[i + 1]! - y) * k; p[i + 2] = z + (p[i + 2]! - z) * k; }
   };
+  // a wide roof was one bare floor: it is many households' roofs, so most cells get an upper room or a terrace a step up, each at its own height, before anything else takes the space
+  const wall = body.clone().multiplyScalar(0.84), step = floor.clone().multiplyScalar(0.82), rim = white ? wall : new Color(LIME).lerp(body, 0.35), m = { mat: SMAT.mud };
+  if (c.reg.cells.length >= 3) c.reg.cells.forEach((v, i) => {
+    const x = c.grid.positions[v * 2]!, z = -c.grid.positions[v * 2 + 1]!, k = id + i * 29, h = hash(k, 50), a = turn + (hash(k, 51) < 0.5 ? 0 : Math.PI / 2);
+    if (hash(k, 52) < 0.3 || sdB(x, z) < 0.55 || spots.some(([px, pz]) => Math.hypot(x - px, z - pz) < 0.85)) return;
+    spots.push([x, z, 0.5]);
+    if (h < 0.5) { // an upper room: a limewashed rim and a dark doorway
+      const tall = 0.36 + 0.16 * hash(k, 53);
+      P.box(x, y + tall / 2 - 0.01, z, 0.86, tall, 0.7, a, body, m); P.box(x, y + tall, z, 0.93, 0.06, 0.77, a, rim, m); P.box(x, y + tall + 0.032, z, 0.8, 0.01, 0.64, a, floor, m);
+      P.box(x + Math.sin(a) * 0.352, y + 0.12, z + Math.cos(a) * 0.352, 0.16, 0.24, 0.008, a, DARK);
+    } else { // a neighbour's terrace, a step up, with a parting wall along one side
+      P.box(x, y + 0.065, z, 1.1, 0.14, 0.92, a, h < 0.8 ? step : body, m);
+      P.box(x + Math.sin(a) * 0.43, y + 0.23, z + Math.cos(a) * 0.43, 1.1, 0.19, 0.09, a, wall, m); P.box(x + Math.sin(a) * 0.43, y + 0.335, z + Math.cos(a) * 0.43, 1.12, 0.025, 0.11, a, rim, m);
+    }
+  });
   // the big things first: one to each three cells of the block
   const bigs = Math.ceil(c.reg.cells.length / 3);
   for (let i = 0; i < bigs; i++) {
@@ -267,6 +282,20 @@ function paint(c: ShellCtx): void {
     else if (h < 0.9) grown(1.65, x, z, () => jars(c, P, x, y, z, id + i));
     else dome(c, P, x, y, z, 0.12, new Color(LIME));
   }
+  // the things above keep near the cell centres: towards the parapets and between the houses, parting walls, mats, shades and little domes (cheap shapes: the town is near its triangle budget)
+  if (c.reg.cells.length >= 2) c.reg.cells.forEach((v, i) => {
+    for (let q = 0, placed = 0; q < 4 && placed < 3; q++) {
+      const out = turn + (q * Math.PI) / 2 + Math.PI / 4, x = c.grid.positions[v * 2]! + Math.cos(out) * 0.45, z = -c.grid.positions[v * 2 + 1]! + Math.sin(out) * 0.45;
+      if (sdB(x, z) < 0.22 || spots.some(([px, pz, pr]) => Math.hypot(x - px, z - pz) < 0.1 + pr)) continue;
+      spots.push([x, z, 0.18]);
+      placed++;
+      const k = id + i * 29 + q * 7, h = hash(k, 50), a = turn + (hash(k, 51) < 0.5 ? 0 : Math.PI / 2);
+      if (h < 0.45) P.box(x, y + 0.075, z, 0.6, 0.17, 0.085, a, wall, m);
+      else if (h < 0.75) { P.box(x, y + 0.008, z, 0.42, 0.012, 0.32, a, STRAW); P.box(x, y + 0.016, z, 0.3, 0.008, 0.2, a, RUGS[k % RUGS.length]!); }
+      else if (h < 0.9 || lod === 2) shade(c, P, x, y, z, a, 0.46, 0.38, CLOTHS[k % CLOTHS.length]!);
+      else dome(c, P, x, y, z, 0.16, white ? floor : new Color(LIME));
+    }
+  });
   // an oil lamp glows on some terraces
   if (hash(id, 40) < 0.4) { const s = spot(0.04, 41); if (s) { P.cyl(s[0], y, s[1], 0.012, 0.11, WOOD); P.ball(s[0], y + 0.13, s[1], 0.022, 0.028, 0.022, LAMP, { glow: 2 }); } }
 }
