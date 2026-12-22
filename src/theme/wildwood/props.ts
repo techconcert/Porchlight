@@ -22,7 +22,6 @@ export const props: PropKit = {
   wild: true,
   //                       bush flowers tuft hedge fence store bed stones rock
   yard: { greens: [tones(0x1f3f2a, 0x44702f, 0x86a846), tones(0x2c3c24, 0x5c6e30, 0x9ca84a)], blooms: [0xc03a52, 0xf4eaf0, 0x9c88dc], rock: 0x8e8a7e, home: [34, 8, 50, 0, 0, 0, 0, 0, 8], open: [34, 8, 50, 0, 0, 0, 0, 0, 8], groves: 0 },
-  treeSizes: [0.9, 1.25, 1.75],
   groundShade: 0x14240c,
   coats: coatsRGB,
   tree, treeGlow, treeVariants: TREE_VARIANTS, lamp: (_b, _g, x, z) => [x, 0, z], fence: none, barrel: (b, x, z, lod = 0) => stump(b, x, z, lod, Math.abs(Math.round(x * 50))), crate: (b, x, _y, z, s) => boulder(b, x, z, s * 0.4, 0, Math.abs(Math.round(x * 30))), vegBed: forestFloor, flowers: ferns,

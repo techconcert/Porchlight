@@ -19,7 +19,7 @@ export interface CrownOpts { seed: number; lod: number; tones: Tones; /** Number
 /** One lumpy crown centred at c with radii r. */
 export function crown(b: Builder, c: V, r: V, o: CrownOpts): void {
   const L = dirs(o.lobes ?? 11, o.seed), bump = o.bump ?? 0.3, [under, mid, top] = o.tones;
-  const small = r[0] < 0.36, R = o.lod >= 2 ? (small ? 4 : 6) : o.lod ? (small ? 8 : 11) : small ? 12 : 17, C = o.lod >= 2 ? (small ? 7 : 10) : o.lod ? (small ? 12 : 17) : small ? 18 : 27;
+  const small = r[0] < 0.36, R = o.lod >= 2 ? (small ? 4 : 6) : o.lod ? (small ? 6 : 10) : small ? 9 : 15, C = o.lod >= 2 ? (small ? 7 : 10) : o.lod ? (small ? 10 : 15) : small ? 14 : 23;
   /** Radius factor in direction d, and which bump owns it. */
   const shape = (d: V): [number, number, number] => {
     let h = 0, who = 0;

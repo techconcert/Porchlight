@@ -77,7 +77,7 @@ export const TREE_VARIANTS = 3;
 /** A tree of the given kind at (x, z), scale s: round = oak, conifer = spruce, blossom = birch (the seed varies the lobes; the engine yaws and scales each instance). */
 export function tree(b: Builder, kind: TreeKind, x: number, z: number, s: number, lod: number, seed = 1): void {
   const v = (seed - 1) % TREE_VARIANTS;
-  placed(b, x, z, s, () => {
+  placed(b, x, z, s * 1.15, () => { // (old forest: a little bigger than its placement spot; the spots themselves stay as released codes expect them)
     if (kind === 'conifer') conifer(b, { seed: 8 + v, lod, tones: SPRUCES[v]!, bark: C.bark, h: [1.85, 2.05, 1.6][v]!, r: [0.54, 0.46, 0.6][v]!, tiers: [6, 7, 5][v]! });
     else if (kind === 'round') broadleaf(b, { variant: [2, 0, 1][v]!, lod, tones: OAKS[v]!, bark: C.bark, thick: 2, wide: 1.15 });
     else birch(b, { variant: v, lod, tones: BIRCHES[v]! });

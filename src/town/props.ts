@@ -161,9 +161,10 @@ export function prunePlanted(planted: Planted, props: PropSet): void {
  * Procedural trees come in clusters (`clusterSpots`) and stand only where `treeClear` holds.
  * A tree or garden stands only on a free meadow vertex (no building, road or river) that is not on or beside the island rim; its dual cell holds it clear of every
  * road, sidewalk (the strip lies on the road side of the cell edge), door (doors face sidewalks) and garage apron. Building or paving the vertex removes it.
+ * `dressed: false` leaves out the yards and the extra groves: the generator counts what `placeProps` puts on the land, and island codes are differences from what it generated, so it must never see them.
  * Lamps stand against house walls that face a sidewalk, away from doors and garages.
  */
-export function placeProps(grid: Grid, occ: Occupancy, nbrs: number[][], buildings: Building[], planted: Planted = new Map(), seed = 0, reserved: ReadonlySet<number> = NONE): PropSet {
+export function placeProps(grid: Grid, occ: Occupancy, nbrs: number[][], buildings: Building[], planted: Planted = new Map(), seed = 0, reserved: ReadonlySet<number> = NONE, dressed = true): PropSet {
   const P = grid.positions, out: PropSet = { trees: [], gardens: [], lamps: [], paths: [], features: [], courtyards: findCourtyards(grid, occ, nbrs), plazas: findPlazas(grid, occ), decor: [], strings: [], trades: [], yard: [] };
   const court = new Set(out.courtyards.flat());
   for (const region of out.courtyards) { const d = dressCourtyard(grid, nbrs, region, planted); out.trees.push(...d.trees); out.gardens.push(...d.gardens); out.paths.push(...d.paths); out.features.push(...d.features); }
@@ -189,15 +190,6 @@ export function placeProps(grid: Grid, occ: Occupancy, nbrs: number[][], buildin
     const dx = P[best * 2]! - x, dy = P[best * 2 + 1]! - y, l = Math.hypot(dx, dy) || 1, k = unit(v, 22);
     out.gardens.push({ home: homeAt.get(best)!.id, v, x, y, dx: dx / l, dy: dy / l, kind: k < 0.4 ? 0 : k < 0.75 ? 1 : 2, seed: 1 + Math.floor(unit(v, 23) * 1000) });
   }
-  // Worlds with yards: extra trees in groves and yards, so no meadow is treeless (the desert's far from water are acacias).
-  const yard = theme().props.yard;
-  if (yard) {
-    const have = new Set([...out.trees.map((t) => t.v), ...out.gardens.map((g) => g.v)]);
-    for (let v = 0; v < grid.vertexCount; v++) {
-      if (have.has(v) || plaza.has(v) || unit(v, 71) >= yard.groves || !free(v)) continue; // (a clump stays inside its vertex's own cell, so it may stand right beside a house or a lane)
-      for (const t of clump(grid, nbrs, v, 97, theme().props.waterTrees ? (unit(v, 72) < 0.5 ? 0 : 1) : yard.snow ? 1 : (Math.floor(unit(v, 72) * 2.4) % 3) as 0 | 1 | 2, treeClear(grid, occ, nbrs, v) ? 2 + Math.floor(unit(v, 73) * 3) : 1, 0.55)) out.trees.push({ v, ...t });
-    }
-  }
   // Wildwood: a denser forest, extra clumps of 2 to 4 trees of mixed size on free meadow (never on a plaza or where trees already stand).
   if (theme().props.wild) {
     const have = new Set(out.trees.map((t) => t.v)), gard = new Set(out.gardens.map((g) => g.v));
@@ -214,18 +206,32 @@ export function placeProps(grid: Grid, occ: Occupancy, nbrs: number[][], buildin
     }
   }
   // Oasis: palms only near water, layered groves (tall palm over fruit trees) along the channels (theme().props.waterTrees hops).
-  const wt = theme().props.waterTrees;
+  const wt = theme().props.waterTrees, dist = new Int8Array(wt ? grid.vertexCount : 0).fill(-1);
   if (wt) {
-    const dist = new Int8Array(grid.vertexCount).fill(-1), q: number[] = [];
+    const q: number[] = [];
     for (let v = 0; v < grid.vertexCount; v++) if (occ.hasRiver(v)) { dist[v] = 0; q.push(v); }
     for (let i = 0; i < q.length; i++) { const v = q[i]!; if (dist[v]! >= wt) continue; for (const n of nbrs[v]!) if (dist[n]! < 0) { dist[n] = dist[v]! + 1; q.push(n); } }
     out.trees = out.trees.filter((t) => t.kind === 1 || dist[t.v]! >= 0 || planted.has(t.v)); // (only the generator's palms are filtered: a planted one always stays)
     const have = new Set(out.trees.map((t) => t.v));
     for (let v = 0; v < grid.vertexCount; v++) {
-      if (dist[v]! < 1 || dist[v]! > 2 || have.has(v) || !free(v) || plaza.has(v) || unit(v, 31) >= 0.75) continue;
+      if (dist[v]! < 1 || dist[v]! > 2 || have.has(v) || !free(v) || plaza.has(v) || !treeClear(grid, occ, nbrs, v) || unit(v, 31) >= 0.4) continue;
       const g = clump(grid, nbrs, v, 93, 0, 3, 0.5);
       g.forEach((t, i) => { t.kind = i === 0 ? 0 : 2; t.size = i === 0 ? 2 : 0; t.scale = i === 0 ? Math.max(t.scale, 0.9) : t.scale; });
       for (const t of g) out.trees.push({ v, ...t });
+    }
+  }
+  // Worlds with yards: extra trees in groves and yards, so no meadow is treeless, and more palm groves along the channels.
+  const yard = dressed ? theme().props.yard : undefined;
+  if (yard) {
+    const have = new Set([...out.trees.map((t) => t.v), ...out.gardens.map((g) => g.v)]);
+    for (let v = 0; v < grid.vertexCount; v++) {
+      if (have.has(v) || plaza.has(v) || !free(v)) continue; // (a clump stays inside its vertex's own cell, so it may stand right beside a house or a lane)
+      if (wt && dist[v]! >= 1 && dist[v]! <= 2 && unit(v, 32) < 0.6) {
+        clump(grid, nbrs, v, 93, 0, 3, 0.5).forEach((t, i) => out.trees.push({ v, ...t, kind: i ? 2 : 0, size: i ? 0 : 2, scale: i ? t.scale : Math.max(t.scale, 0.9) }));
+      } else if (unit(v, 71) < yard.groves) {
+        const main = wt || yard.snow ? 1 : (Math.floor(unit(v, 72) * 2.4) % 3) as 0 | 1 | 2; // (the desert's far from water are acacias, the north's are firs)
+        for (const t of clump(grid, nbrs, v, 97, main, treeClear(grid, occ, nbrs, v) ? 2 + Math.floor(unit(v, 73) * 3) : 1, 0.55)) out.trees.push({ v, ...t, kind: wt ? 1 : t.kind });
+      }
     }
   }
   // Oasis foggara: a line of shaft mounds on the land beside the first river cells downstream of each river's source (a river vertex with one river neighbour).
