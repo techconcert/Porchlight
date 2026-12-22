@@ -3,6 +3,8 @@ import { theme } from '../../theme';
 import { withPools } from '../pools';
 import { withWet } from '../wet';
 import { withSeason } from '../season';
+import { withSurface } from '../surface';
+import { withSkyOcc } from '../skyocc';
 
 /**
  * River colour from its depth d (vertex colour red, 1 mid-stream, 0 at the bank): shallow warm turquoise near the stone ledge with a pale foam line
@@ -100,5 +102,5 @@ export function patchTownMaterial(m: MeshLambertMaterial | MeshPhongMaterial, gl
     // Red Dust: a cool fresnel rim on the sloped metal (not flat ground or flat tops), so the shells read as metal under the warm Mars light.
     if (theme().id === 'reddust') sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', 'if (vLit < 90.0 && abs(vLit - 70.0) > 1.0) { vec3 wn = inverseTransformDirection(normal, viewMatrix); float sl = 1.0 - smoothstep(0.72, 0.97, wn.z); float rm = pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 2.5); outgoingLight += vec3(0.10, 0.17, 0.30) * rm * sl * 1.4; }\n#include <opaque_fragment>');
   };
-  withSeason(withWet(withPools(m, true), true), 'town');
+  withSkyOcc(withSeason(withWet(withPools(withSurface(m), true), true), 'town'), true);
 }

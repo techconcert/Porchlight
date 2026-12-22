@@ -24,6 +24,7 @@ How the shared engine behaves, for anyone changing it. What things should look l
 - The town is merged per chunk with vertex colours and one material. Three detail levels by camera distance (`TIERS`, `src/render/tiers.ts`). Props, people, animals and vehicles are instanced. One sun shadow map follows the camera.
 - `lit` marks what a vertex is (window glow, water, ground, roof, road, snow). Rain, snow and lamp pools are shader terms shared through `withWet`, `withSeason` and `withPools`.
 - Lamp pools are one top-down map of the island (`src/render/pools.ts`), not real lights.
+- Occlusion is one top-down height map of the island (`src/render/skyocc.ts`): ground, eave heights and tree crowns, repainted where an edit changed it. Lit materials darken their indirect light by it. The light rig every world shares (sun path, shadow fill, blue night) is in `daylight.ts`; the keys per world only colour it.
 - Near detail loads over several frames after the camera moves. Wait for it before judging a screenshot.
 
 ## Interaction

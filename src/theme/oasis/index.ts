@@ -26,6 +26,7 @@ function floorsAt(n: number): number { return n < 0.08 ? 1 : n < 0.38 ? 2 : n < 
 export const oasisTheme: Theme = {
   ...bayTheme,
   id: 'oasis',
+  surfaces: { roof: ['mudbrick', 'mudbrick', 'mudbrick', 'mudbrick'], wall: 'mudbrick', stone: 'mudbrick', plank: 'planks', walk: 'earth', road: 'earth', ground: 'sand' },
   palette, sky, surround, openSea, sound, tools, text, keeps, ambience, mobility, residents, events,
   trades: tradeKit,
   kit: { ...bayTheme.kit, building, ground },

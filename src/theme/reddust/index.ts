@@ -31,6 +31,7 @@ function floorsAt(n: number): number { return n < 0.78 ? 1 : 2; }
 export const reddustTheme: Theme = {
   ...bayTheme,
   id: 'reddust',
+  surfaces: { roof: ['metal', 'metal', 'metal', 'metal'], wall: 'metal', stone: 'rubble', plank: 'metal', walk: 'earth', road: 'earth', ground: 'sand' },
   palette, sky, surround, openSea, sound, tools, text, keeps, ambience, mobility, residents, events, sites,
   trades: tradeKit,
   kit: { ...bayTheme.kit, building, ground },

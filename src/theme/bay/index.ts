@@ -21,6 +21,7 @@ import { COATS, TREE_SIZES, barrel, bench, crate, fence, flowers, fountain, lamp
 /** Today's cottage-town content behind the theme interface. */
 export const bayTheme: Theme = {
   id: 'bay',
+  surfaces: { roof: ['scallop', 'slate', 'shake', 'thatch'], wall: 'plaster', stone: 'rubble', plank: 'planks', walk: 'paving', road: 'none', ground: 'grass' },
   palette,
   build: rules,
   sky,

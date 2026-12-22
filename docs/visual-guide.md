@@ -23,6 +23,15 @@ A stranger who sees any screenshot, at any zoom, in any world, should think: han
 | 6 | **Empty in between.** Ground is one flat colour. Paths are flat bands. Few gardens, bushes, barrels or fences show from the play view. | every world |
 | 7 | **Broken pieces.** Slits in thatch, floating planks, lids that miss the wall below, stepped gables with jagged ends. | Hearthmoor, Lantern, Red Dust |
 
+### The bar inside our own game: Kelp Hollow (user, 2026-12-21)
+
+The user named Kelp's current look as close to the level they want. Every world's models must reach it or better. Why it works, and what the others must copy:
+- **One shell per building**, swept along its real outline, with rounded corners, a flared foot and a thick rolled rim. No loose panels, so nothing can gap.
+- **The same model near and far.** The play view shows the close-up model with fewer segments, never a stand-in.
+- **A story in every building** that reads from the play view: people, furniture, plants, lamps.
+- **Few, bold parts** (rim, bands, portholes, hatch) in clear contrast to the shell.
+- **A small, related palette** with one warm accent.
+
 ## 3. Ten rules
 
 1. **Judge the play view first.** The order of importance is play view, street view, far view, close-up. A change that only helps a close-up comes last.

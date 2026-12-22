@@ -29,6 +29,7 @@ export const cloudTheme: Theme = {
   ...bayTheme,
   id: 'cloudrest',
   islands: true,
+  surfaces: { roof: ['shake', 'shake', 'slate', 'shake'], wall: 'plaster', stone: 'ashlar', plank: 'planks', walk: 'planks', road: 'earth', ground: 'grass' },
   palette, sky, surround, openSea, sound, tools, text, keeps, ambience, mobility, residents, props, sites,
   trades: tradeKit,
   kit: { ...bayTheme.kit, building, ground },

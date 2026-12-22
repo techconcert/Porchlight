@@ -16,7 +16,7 @@ export const wallFamilies: readonly WallFamily[] = [
   { name: 'Limewash', tones: [0xeadbb8, 0xe0d0a8, 0xf1e5c8], weight: 18 },
   { name: 'Warm limewash', tones: [0xf0e2c0, 0xe6d6b0, 0xf6ebd0], weight: 10 },
   { name: 'Whitewash', tones: [0xf3eedc, 0xe8e2cd, 0xfaf6e8], weight: 6, pale: true },
-  { name: 'Ochre daub', tones: [0xd9b26a, 0xcfa55a, 0xe4c080], weight: 12 },
+  { name: 'Ochre daub', tones: [0xd2b585, 0xc7a977, 0xdcc295], weight: 12 },
   { name: 'Pink daub', tones: [0xe6c3b0, 0xddb6a2, 0xeed0c0], weight: 9 },
   { name: 'Sage daub', tones: [0xc6cfa2, 0xb9c492, 0xd2dab0], weight: 5, cool: true },
   { name: 'Buff clay', tones: [0xd8c298, 0xcdb68a, 0xe2cfa8], weight: 8 },
@@ -26,9 +26,9 @@ export const wallFamilies: readonly WallFamily[] = [
   { name: 'Stone grey', tones: [0xa9a294, 0x9c9486, 0xb6afa2], weight: 5, cool: true, pale: true },
 ];
 export const roofColours: readonly RoofColour[] = [
-  { name: 'Thatch Gold', rgb: 0xc9a45c, weight: 34 },
-  { name: 'Straw', rgb: 0xd6b56e, weight: 16 },
-  { name: 'Weathered Thatch', rgb: 0xa8894e, weight: 14 },
+  { name: 'Thatch Gold', rgb: 0xbda272, weight: 34 },
+  { name: 'Straw', rgb: 0xcab583, weight: 16 },
+  { name: 'Weathered Thatch', rgb: 0x9f8a62, weight: 14 },
   { name: 'Mossy Thatch', rgb: 0x8f8a52, weight: 10 },
   { name: 'Old Thatch', rgb: 0x8a7248, weight: 8 },
   { name: 'Stone Slate', rgb: 0x7f8088, weight: 6 },
@@ -42,11 +42,11 @@ const cars = [0x8a6240, 0x7a5636, 0x9a7448, 0x6d4d34, 0xa8322d, 0x5f7a45, 0xb08a
 
 const colours = {
   ...bp,
-  sky: 0xd6dcd4, water: 0x9ec4c4, hover: HM.torch, roofs: [0xc9a45c, 0xd6b56e, 0xb89850],
+  sky: 0xd6dcd4, water: 0x9ec4c4, hover: HM.torch, roofs: [0xbda272, 0xcab583, 0xab9462],
   timber: HM.timber, beam: 0x3b281b, plank: 0xcdb284, stone: HM.stone, mortar: 0x6f6a60, stones,
   iron: 0x35323a, rib: 0xc9a45c, trim: 0xf1e8d2, glass: 0x2c1e15, door: 0x6b4a30, garage: 0x8a6a44, shutter: 0x86653f, chimney: 0x5d5f68,
   leaf: 0x7a9a52, awning: HM.banner, bay: 0xa8a090, lamp: HM.torch, pool: HM.torch,
-  coats, pants, cars, tail: 0xff7a40, road: 0x8c7a5f, sidewalk: 0x9aa35e, curb: 0x86944f, line: 0x76654b,
+  coats, pants, cars, tail: 0xff7a40, road: 0x8c7a5f, sidewalk: 0x969f6c, curb: 0x848e5e, line: 0x76654b,
   sun: 0xffe6c2, skyLight: 0xf6dcc0, groundLight: 0xb09c80, ui: 0x5a3e2b, uiBg: 0xfbf3e0,
 };
 
@@ -67,7 +67,7 @@ const skyKeys: SkyKey[] = [
   { h: 24, ...NIGHT },
 ];
 
-const ground = { grass: 0x70974a, warm: 0x88a352, cool: 0x5d8843, gridLine: 0x527a3a };
+const ground = { grass: 0x849858, warm: 0x95a562, cool: 0x728850, gridLine: 0x527a3a };
 /** A north-west Europe sea: murky grey-green shallows, a grey-blue deep, and a shingle beach. */
 const sea = { shallow: 0x8db09c, mid: 0x5b8a88, deep: 0x2c5360, day: 0x6c9896 };
 const sand = 0xc9bd9d, wet = 0x9c9078;
@@ -90,6 +90,6 @@ const baked: Baked = {
 export const palette: Palette = {
   ...bp,
   ...colours,
-  wallFamilies, roofColours, colourExclusions, skyKeys, ground, sea, sand, wet, bed: 0xdccfa0, baked,
+  wallFamilies, roofColours, colourExclusions, skyKeys, ground, sea, sand, wet, bed: 0xdccfa0, baked, poolGain: 0.75,
 };
 export const coatsRGB: RGB[] = coats.map(col);

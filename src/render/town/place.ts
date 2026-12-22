@@ -4,10 +4,11 @@ import type { Grid } from '../../grid/grid';
 import type { Occupancy } from '../../grid/occupancy';
 import { hash } from '../../grid/rng';
 import { latticeField } from '../../grid/terrain';
-import { SLOT, sandMix, type Template } from '../../modules/kit';
+import { SLOT, STONE_SLOTS, sandMix, type Template } from '../../modules/kit';
 import type { Pick } from '../../modules/select';
 import { FLOOR_HEIGHT, QUAD } from '../../config';
 import { theme } from '../../theme';
+import { MAT } from '../../theme/surfaces';
 import { bendField } from '../bend';
 import { fallEdges, fallLift, liftWeight, subdivide } from '../falls';
 import { meadowColor } from '../meadow';
@@ -27,6 +28,8 @@ export interface PlaceCtx {
   wallColour(v: number, level: number): [number, number, number];
   stoneRgb(v: number): [number, number, number];
   roofRgb(v: number): [number, number, number];
+  /** Shingle style (0..3) of the building on vertex v. */
+  shingleAt(v: number): number;
   /** Awning stripe colour of the shop on vertex v (R6 #70). */
   awningRgb(v: number): [number, number, number];
 }
@@ -35,14 +38,27 @@ const baked = () => theme().palette.baked;
 const tmp = new Color();
 /** `lit` per vertex: 0 for most surfaces; window glass carries a switch-on threshold (negative for workplaces). */
 /** `bid`: building id of the cell (index into the home-occupied texture). */
-export interface Geo { pos: number[]; nor: number[]; col: number[]; lit: number[]; bid: number[]; sm: number[]; /** QA only (src/qa/meshcheck.ts): when set, the colour slot of every triangle is recorded here; rendering never reads it. */ tag?: number[]; /** Set while building tier 2 buildings: small parts go to `det`. */ split?: boolean; /** Tier 2 buildings: the triangles of the small parts (DETAIL_SLOTS) go here and follow the rest in the far copy, which stops short of them at a distance. */ det?: Geo }
-export const newGeo = (): Geo => ({ pos: [], nor: [], col: [], lit: [], bid: [], sm: [] });
+export interface Geo { pos: number[]; nor: number[]; col: number[]; lit: number[]; bid: number[]; sm: number[]; srf: number[]; /** QA only (src/qa/meshcheck.ts): when set, the colour slot of every triangle is recorded here; rendering never reads it. */ tag?: number[]; /** Set while building tier 2 buildings: small parts go to `det`. */ split?: boolean; /** Tier 2 buildings: the triangles of the small parts (DETAIL_SLOTS) go here and follow the rest in the far copy, which stops short of them at a distance. */ det?: Geo }
+export const newGeo = (): Geo => ({ pos: [], nor: [], col: [], lit: [], bid: [], sm: [], srf: [] });
 /** Parts too small to see from afar (timber, rails, shutters, iron, steps, lanterns, blooms, foliage): the far copy of a chunk draws them only within TIERS.detail of the camera. */
 export const DETAIL_SLOTS = new Set<number>([SLOT.TRIM, SLOT.SHUTTER, SLOT.LINE, SLOT.RIB, SLOT.TIMBER, SLOT.IRON, SLOT.STEP, SLOT.LEAF, SLOT.RAIL, SLOT.BLOOM, SLOT.LAMP]);
 /** The slots of a waterfall quad that are cut finer (the meadow beside the fall). */
 const FALL_MEADOW: ReadonlySet<number> = new Set([SLOT.MEADOW]);
 const TWIST_LIMIT = 0.65;
 const AO_Z = 0.2;
+
+/** Surface material (theme `surfaces`, render/surface.ts) of a triangle of `slot`; `v` is the vertex that owns it (roofs). */
+function surfaceOf(ctx: PlaceCtx, slot: number, v: number): number {
+  const k = theme().surfaces;
+  if (slot < 4) return MAT[k.wall];
+  if (slot < 8) return MAT[k.roof[ctx.shingleAt(v)] ?? k.roof[0]];
+  if (slot === SLOT.CHIMNEY || (STONE_SLOTS as number[]).includes(slot) || (slot >= SLOT.STONEB && slot < SLOT.STONEB + 4)) return MAT[k.stone];
+  if (slot === SLOT.PLANK) return MAT[k.plank];
+  if (slot === SLOT.SIDEWALK || slot === SLOT.CURB) return MAT[k.walk];
+  if (slot === SLOT.ROAD) return MAT[k.road];
+  if (slot === SLOT.MEADOW) return MAT[k.ground];
+  return 0;
+}
 
 /** Map the template of `key` (built by `make` the first time) onto quad q at `slot`; the corners of the template sit on quad vertices vid[pick.perm]. */
 export function place(ctx: PlaceCtx, key: string, make: () => Template, q: number, slot: number, pick: Pick, vid: number[], g: Geo): boolean {
@@ -178,6 +194,7 @@ export function place(ctx: PlaceCtx, key: string, make: () => Template, q: numbe
     const o = g.split && DETAIL_SLOTS.has(s) ? (g.det ??= newGeo()) : g;
     const lit = s === SLOT.WATER ? WATER_LIT : s === SLOT.ROAD || s === SLOT.LINE ? ROAD_LIT : s === SLOT.SNOWCAP ? SNOWCAP_LIT : roof ? ROOF_LIT : s === SLOT.MEADOW || s === SLOT.SAND || s === SLOT.BANKMIX || s === SLOT.BANKWET ? GROUND_LIT : s === SLOT.GLASS || s === SLOT.SHOPGLASS ? (s === SLOT.GLASS ? 1 : -1) * (0.1 + 0.9 * ((hash(cell, i >> 1) % 1000) / 1000)) : s === SLOT.LAMP ? 0.04 + 0.1 * ((hash(cell, i >> 1) % 1000) / 1000) : 0;
     const base = s < 4 ? ctx.wallColour(vid[s]!, level) : s >= SLOT.STONEB && s < SLOT.STONEB + 4 ? ctx.stoneRgb(vid[s - SLOT.STONEB]!) : s >= SLOT.AWNINGB && s < SLOT.AWNINGB + 4 ? ctx.awningRgb(vid[s - SLOT.AWNINGB]!) : roof ? ctx.roofRgb(vid[s - 4]!) : skirt ? null : s === SLOT.MEADOW ? null : baked().slots[s]!;
+    const srf = surfaceOf(ctx, s, s >= 4 && s < 8 ? vid[s - 4]! : vid[0]!);
     for (let j = 0; j < 3; j++) {
       // Baked ambient occlusion (warm, not grey): wall bases, the ground beside them; roofs and parts carry their own in `shade`.
       let occl = 0;
@@ -197,7 +214,7 @@ export function place(ctx: PlaceCtx, key: string, make: () => Template, q: numbe
       else if (lie) { const sx = p[j * 3]!, sy = -p[j * 3 + 2]!, gX = (ctx.groundAt(sx + 0.02, sy) - ctx.groundAt(sx - 0.02, sy)) / 0.04, gZ = (ctx.groundAt(sx, sy - 0.02) - ctx.groundAt(sx, sy + 0.02)) / 0.04, gl = Math.hypot(gX, 1, gZ); o.nor.push(-gX / gl, 1 / gl, -gZ / gl); o.sm.push(0); }
       else { o.nor.push(nx, ny, nz); o.sm.push(0); }
       o.lit.push(s === SLOT.BANKMIX || s === SLOT.BANKWET ? BANK_LIT + (GROUND_LIT - BANK_LIT) * mix : lit); // (a bank takes the ground's night tint only as far as it has turned to sand: its stone part is lit like every other stone)
-      o.bid.push(bid);
+      o.bid.push(bid); o.srf.push(srf);
       if (j === 0 && g.tag) g.tag.push(s);
       if (s === SLOT.WATER) {
         // River depth in red. Green and blue (see RIVER_TINT): on a waterfall quad the direction the water runs (world x, z); elsewhere green is 0 and blue the slope of the land the water follows (the rapids' foam).
@@ -257,13 +274,13 @@ export function cellBid(ctx: PlaceCtx, slot: number, vid: number[]): number {
 }
 
 /** Kit v2: append a roof built by theme/bay/kit/roof2.ts to a geometry. `base` is the roof colour; shade acts as in `place` (below 1 darkens a little, above 1 lightens). */
-export function appendRoof(g: Geo, roof: { tris: readonly (readonly { p: number[]; n: number[]; s: number }[])[] }, base: [number, number, number], bid: number): void {
+export function appendRoof(g: Geo, roof: { tris: readonly (readonly { p: number[]; n: number[]; s: number }[])[] }, base: [number, number, number], bid: number, srf: number): void {
   for (const tri of roof.tris) {
     for (const v of tri) {
       const occl = Math.max(0, 1 - v.s), lighter = Math.max(1, v.s);
       g.pos.push(v.p[0]!, v.p[1]!, v.p[2]!); g.nor.push(v.n[0]!, v.n[1]!, v.n[2]!);
       g.col.push(Math.min(1, base[0] * lighter) * (1 - 0.42 * occl), Math.min(1, base[1] * lighter) * (1 - 0.48 * occl), Math.min(1, base[2] * lighter) * (1 - 0.54 * occl)); // (kit v2: stronger course shadow so pale roofs read too)
-      g.lit.push(ROOF_LIT); g.bid.push(bid); g.sm.push(0);
+      g.lit.push(ROOF_LIT); g.bid.push(bid); g.sm.push(0); g.srf.push(srf);
     }
     g.tag?.push(SLOT.ROOF);
   }

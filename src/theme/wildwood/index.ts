@@ -26,6 +26,7 @@ function floorsAt(n: number): number { return n < 0.12 ? 2 : 1; }
 export const wildwoodTheme: Theme = {
   ...bayTheme,
   id: 'wildwood',
+  surfaces: { roof: ['turf', 'turf', 'turf', 'thatch'], wall: 'earth', stone: 'rubble', plank: 'planks', walk: 'earth', road: 'earth', ground: 'grass' },
   sites: undefined, // (the Bay's pots, nets, smokehouse and allotments are human work: no sites until the animals' own jobs)
   palette, sky, surround, openSea, sound, tools, text, keeps, ambience, mobility, residents, props,
   trades: tradeKit,

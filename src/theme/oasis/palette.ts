@@ -13,19 +13,19 @@ const bp = bayTheme.palette;
 const rgb = (hex: number) => new Color(hex).toArray() as RGB;
 
 export const wallFamilies: readonly WallFamily[] = [
-  { name: 'Whitewash', tones: [0xf2ebdd, 0xe9e0cf, 0xf8f3e8], weight: 2, pale: true },
-  { name: 'Sand plaster', tones: [0xd9b27c, 0xcfa670, 0xe0ba86], weight: 6 },
-  { name: 'Mudbrick', tones: [0xb8734a, 0xc07a50, 0xb06c44], weight: 28 },
-  { name: 'Rammed earth', tones: [0xc2804f, 0xb87749, 0xc98a5a], weight: 24 },
-  { name: 'Ochre', tones: [0xc98a5a, 0xc08052, 0xd09a62], weight: 14 },
-  { name: 'Salt plaster', tones: [0xe4ded0, 0xd9d2c2, 0xece7db], weight: 1, pale: true },
-  { name: 'Rose clay', tones: [0xb86f50, 0xae6648, 0xc27a5a], weight: 10 },
-  { name: 'Dark earth', tones: [0xa6613c, 0x9c5836, 0xb06b44], weight: 8 },
+  { name: 'Whitewash', tones: [0xede5d6, 0xe4dccb, 0xf2ebde], weight: 14, pale: true },
+  { name: 'Sand plaster', tones: [0xd6b48c, 0xccaa83, 0xdebf99], weight: 18 },
+  { name: 'Mudbrick', tones: [0xb88a68, 0xc09372, 0xae8060], weight: 28 },
+  { name: 'Rammed earth', tones: [0xc59c78, 0xbb926f, 0xcda784], weight: 24 },
+  { name: 'Ochre', tones: [0xc7a174, 0xbd976c, 0xd0ac81], weight: 14 },
+  { name: 'Salt plaster', tones: [0xe4ded0, 0xd9d2c2, 0xece7db], weight: 7, pale: true },
+  { name: 'Rose clay', tones: [0xb48678, 0xaa7d70, 0xbe9284], weight: 10 },
+  { name: 'Dark earth', tones: [0x9e7660, 0x946d58, 0xa8806a], weight: 8 },
   { name: 'Blue-wash', tones: [0xc8d2cf, 0xbac6c3, 0xd5ddda], weight: 1, cool: true },
 ];
 // (flat roofs have no visible roof colour: these only tint the low roof parts that remain, in earth tones)
 export const roofColours: readonly RoofColour[] = [
-  { name: "Earth", rgb: 0xd2ae7e, weight: 50 }, { name: "Dry mud", rgb: 0xdcb98c, weight: 30 }, { name: "Palm thatch", rgb: 0xcba878, weight: 20 },
+  { name: "Earth", rgb: 0xc2a684, weight: 50 }, { name: "Dry mud", rgb: 0xd8c2a0, weight: 30 }, { name: "Palm thatch", rgb: 0xaa9270, weight: 20 },
 ];
 const stones = [0xcdb48a, 0xb89a72, 0xd9c49c, 0xa88a64, 0xc2a57c];
 const coats = [0xf2ebdd, 0x2f4a6a, 0xe6dcc4, 0x8a5a3c, 0xc89a6a, 0x3a5a78, 0xb7573a, 0xd8c08c, 0x5f6f4a];
@@ -38,7 +38,7 @@ const colours = {
   timber: 0x6a4a30, beam: 0x5a3e28, plank: OA.salt, stone: 0xc2a57c, mortar: 0x8a6a48, stones,
   iron: 0x4a3a2c, rib: 0xb98a4e, trim: OA.whitewash, glass: 0x2a1c12, door: OA.door, garage: 0x6a4a2c, shutter: 0x2f4a5a, chimney: 0xa88a64,
   leaf: 0x6f7b4a, awning: 0xb7573a, bay: 0xb89a72, lamp: OA.lamp, pool: OA.lamp,
-  coats, pants, cars, tail: 0xffa040, road: 0xb89560, sidewalk: 0xc8a876, curb: 0xb09064, line: 0xa88a58,
+  coats, pants, cars, tail: 0xffa040, road: 0xa68e70, sidewalk: 0xbda88a, curb: 0xa28c70, line: 0xa88a58,
   sun: 0xfff3da, skyLight: 0xffeccc, groundLight: 0xd8b888, ui: 0x6a4a2c, uiBg: 0xfaf1dc,
 };
 
@@ -60,7 +60,7 @@ const skyKeys: SkyKey[] = [
 ];
 
 const SAND = OA.sand;
-const ground = { grass: 0xe6c88e, warm: 0xecd29c, cool: 0xdcbc82, gridLine: 0xcfae74 };
+const ground = { grass: 0xccb993, warm: 0xd4c29e, cool: 0xc0ad89, gridLine: 0xb4a07c };
 /** No water beyond the land (plain surround); these only feed the baked bank and beach mixes and the River tool's channel tint. */
 const sea = { shallow: 0x98a063, mid: 0x6f7f45, deep: 0x56633a, day: 0x78884c };
 const wet = 0xb89a68;
@@ -83,6 +83,6 @@ const baked: Baked = {
 export const palette: Palette = {
   ...bp,
   ...colours,
-  paleChance: { tower: 0, tall: 0.01, other: 0.01 }, twoToneChance: 0, roofWallLuma: -1, /* Phase 7: the Bay rule (wall lighter than roof by 0.1) excluded every mud wall, leaving only the pale families, and a two-tone ground floor read as a cream band; walls are free of the roof, one tone top to bottom */ wallFamilies, roofColours, colourExclusions: [], skyKeys, ground, sea, sand: SAND, wet, bed: 0xdcc490, baked, contactInk: 0x5a3a1c,
+  paleChance: { tower: 0, tall: 0.01, other: 0.01 }, twoToneChance: 0, roofWallLuma: -1, /* Phase 7: the Bay rule (wall lighter than roof by 0.1) excluded every mud wall, leaving only the pale families, and a two-tone ground floor read as a cream band; walls are free of the roof, one tone top to bottom */ wallFamilies, roofColours, colourExclusions: [], skyKeys, ground, sea, sand: SAND, wet, bed: 0xdcc490, baked,
 };
 export const coatsRGB: RGB[] = coats.map(col);

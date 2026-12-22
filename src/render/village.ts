@@ -8,6 +8,7 @@ import { theme } from '../theme';
 import { withPools } from './pools';
 import { createSmoke } from './smoke';
 import type { Season } from '../town/season';
+import { withSkyOcc } from './skyocc';
 
 /** Waterwheels: at most MILLS per island, MILL_GAP apart (world units); detail within WHEEL_RING, nothing beyond. Cobble patches show within COBBLE_RING of the camera. */
 const MILLS = 3, MILL_GAP = 9, WHEEL_RING = [14, 50] as const, COBBLE_RING = 26, WHEEL_TURN = 0.55;
@@ -56,7 +57,7 @@ export function millSites(grid: Grid, occ: Occupancy, nbrs: number[][], seed: nu
 export function createVillageView(scene: Scene) {
   const kit = theme().village;
   const o = new Object3D();
-  const mat = withPools(new MeshLambertMaterial({ vertexColors: true }));
+  const mat = withSkyOcc(withPools(new MeshLambertMaterial({ vertexColors: true })));
   const mkInst = (fn: (b: Builder, lod: number) => void, lod: number) => {
     const b = new Builder(); fn(b, lod);
     const m = new InstancedMesh(b.geometry(), mat, MILLS); m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; m.count = 0; m.visible = false; scene.add(m); return m;
