@@ -120,10 +120,10 @@ function airlock(c: ShellCtx, p: Ring, garage: boolean): void {
 
 /** The wall of one outline: foot, panelled wall, livery stripe, deck rings, rim; ports and airlocks. */
 function walls(c: ShellCtx, ring: Ring[], li: number, body: Color, stripe: number, frame: number): void {
-  const L = c.loops[li]!, G = c.ground, T = c.deck, lod = c.lod, gores = Math.max(4, Math.round(L.len / 0.36));
+  const L = c.loops[li]!, G = c.ground, T = c.deck, under = c.stilts ? 0.03 : 0.3, lod = c.lod, gores = Math.max(4, Math.round(L.len / 0.36));
   const panel = (p: Ring, y: number): Surf => ({ mat: SMAT.metal, gores, phase: p.s / L.len, q: (y - G - 0.09) / 0.23 + 0.001 });
   const sweep = (rows: Row[], col: Tint, metal = false) => band(c, ring, rows, col, metal ? (p, k) => panel(p, rows[k]![1]) : undefined);
-  sweep(lod === 2 ? [[0.08, G - 0.3], [0.06, G + 0.05], [0, G + 0.09]] : [[0.08, G - 0.3], [0.076, G + 0.03], [0.052, G + 0.07], [0.006, G + 0.09]], GRAPHITE);
+  sweep(lod === 2 ? [[0.08, G - under], [0.06, G + 0.05], [0, G + 0.09]] : [[0.08, G - under], [0.076, G + 0.03], [0.052, G + 0.07], [0.006, G + 0.09]], GRAPHITE);
   sweep(lod === 2 ? [[0, G + 0.09], [0, T - 0.06]] : [[0, G + 0.09], [0.014, G + 0.16], [0.016, (G + T) / 2], [0.014, T - 0.16], [0, T - 0.07]], body, true);
   const sy = T - 0.19;
   sweep(lod === 2 ? [[0.03, sy + 0.006], [0.03, sy + 0.082]] : [[0.008, sy], [0.032, sy + 0.012], [0.032, sy + 0.076], [0.008, sy + 0.088]], stripe);

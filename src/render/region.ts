@@ -97,8 +97,8 @@ export function select(s: Sel, eye: Vector3, frustum: Frustum, near: number, mid
   ix.clearUpdateRanges(); ix.addUpdateRange(0, n); ix.needsUpdate = true;
 }
 
-/** Roof regions: touching cells of the same storey count and deck height. */
-export function roofRegions(grid: Grid, occ: Occupancy): Region[] {
+/** Roof regions: touching cells of the same storey count and deck height. `byStilts`: houses on stilts over the water are regions of their own (their walls start a storey up). */
+export function roofRegions(grid: Grid, occ: Occupancy, byStilts = false): Region[] {
     // ---- roof regions: touching cells of the same storey count and deck height
     const base = new Map<number, number>(), reg = new Map<number, number>();
     for (let v = 0; v < grid.vertexCount; v++) {
@@ -112,7 +112,7 @@ export function roofRegions(grid: Grid, occ: Occupancy): Region[] {
       if (n) base.set(v, bsum / n);
     }
     const nb = (v: number) => { const out: number[] = []; for (const q of grid.vertexQuads[v]!) { const i = [0, 1, 2, 3].find((j) => grid.quads[q * 4 + j] === v)!; out.push(grid.quads[q * 4 + (i + 1) % 4]!, grid.quads[q * 4 + (i + 3) % 4]!); } return out; };
-    const same = (a: number, b: number) => base.has(b) && occ.floors(a) === occ.floors(b) && Math.abs(base.get(a)! - base.get(b)!) < 0.02;
+    const same = (a: number, b: number) => base.has(b) && occ.floors(a) === occ.floors(b) && (!byStilts || occ.stilted(a, 0) === occ.stilted(b, 0)) && Math.abs(base.get(a)! - base.get(b)!) < 0.02;
   const regions: Region[] = [];
     for (const v of base.keys()) {
       if (reg.has(v)) continue;

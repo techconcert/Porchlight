@@ -120,7 +120,7 @@ const INSTALL = () => {
     }
     if (curLevel !== 1) for (let i = 0; i < 12; i++) key('[');
     key('1');
-    P.town.rebuildAll();
+    if (!C.batch) P.town.rebuildAll();
     return { applied, noop, focus: vs, ext, cx, cz };
   };
   /** Camera for a view of the current scene: {cx, cz, ext}, azimuth degrees, kind near/mid/far/plan. */
@@ -329,6 +329,51 @@ const nightViews = arg('views') ? [] : CORE ? [['near', 30]] : [['near', 30], ['
 const report = { world, cases: [], kinds: { ground: new Set(), bld: new Set(), keys: new Set() } };
 const tot = await page.evaluate(() => window.__cat.totals());
 let shots = 0;
+/** --batch: many scenes on one map, built first and shot together (a few seconds a scene instead of twenty); one view each, no night shots and no coverage. */
+if (has('batch')) {
+  const queue = [...list];
+  for (let round = 0; queue.length; round++) {
+    await page.evaluate(() => window.porchlight.resetMap(1)); await wait(900);
+    await page.evaluate((s) => { window.porchlight.sky.picks.weather = 'clear'; window.porchlight.sky.picks.season = s; }, arg('season', 'summer'));
+    await day();
+    await page.evaluate(() => {
+      const C = window.__cat; C.setup(); C.hide(); C.batch = true;
+      const used = [], far = (v) => used.every((u) => Math.hypot(C.X(u) - C.X(v), C.Y(u) - C.Y(v)) > 11 * C.edge);
+      const flat = (v, rings, low) => { if (!C.ok(v) || C.grid.terrain[v] !== 0) return false; let seen = new Set([v]), fr = [v]; for (let r = 0; r < rings; r++) { const nx = []; for (const a of fr) for (const b of C.adj[a]) if (!seen.has(b)) { seen.add(b); nx.push(b); if (!C.ok(b) || C.grid.terrain[b] !== 0 || (low && C.occ.level(b) !== C.occ.level(v))) return false; } fr = nx; } return true; };
+      const order = [...Array(C.N).keys()].sort((a, b) => Math.hypot(C.X(a), C.Y(a)) - Math.hypot(C.X(b), C.Y(b)));
+      C.anchor = (rings = 6, low = false) => { rings = Math.min(rings, 4); const v = order.find((v) => far(v) && flat(v, rings, low)); if (v === undefined) return -1; used.push(v); return v; };
+      const coast = C.coast;
+      C.coast = () => { const ok = C.ok; C.ok = (v) => ok(v) && far(v); const k = coast(); C.ok = ok; return k; };
+      C.used = used;
+    });
+    const built = [];
+    while (queue.length) {
+      const [id, group, , , body] = queue[0];
+      const res = await page.evaluate(({ body, group }) => {
+        const C = window.__cat; C.ops = [];
+        const wet = group === 'coast' || group === 'pier';
+        const K = wet ? C.coast() : { v: -1, th: 0 }, A = wet ? K.v : C.anchor(group === 'terrain' ? 4 : 6, group === 'terrain');
+        if (A < 0) return null;
+        if (wet) C.used.push(K.v);
+        try { (0, eval)(body)(C, A, K); } catch (e) { return { err: String(e) }; }
+        return C.ops.length ? C.apply() : { err: 'no ops' };
+      }, { body, group });
+      if (!res && built.length) break; // (the map is full: shoot these and start a fresh one)
+      queue.shift();
+      if (!res || res.err) console.log(`${id}: ERROR ${res?.err ?? 'no room'}`); else { built.push({ id, sc: res }); if (res.noop.length) console.log(`${id}: noop ${res.noop.length} ${res.noop.slice(0, 4).join(' ')}`); }
+    }
+    await page.evaluate(() => window.porchlight.town.rebuildAll());
+    await freeze(Number(arg('anim', 4000)));
+    for (const { id, sc } of built) for (const [kind, az] of views) {
+      await page.evaluate(({ sc, kind, az }) => window.__cat.cam(sc, kind, az), { sc, kind, az });
+      await settle();
+      await page.screenshot({ path: `${OUT}${id}-${kind}-a${az}.png` });
+    }
+    console.log(`round ${round}: ${built.length} scenes, ${((Date.now() - t0) / 60000).toFixed(1)} min`);
+  }
+  console.log(f.errors.length ? 'ERRORS ' + f.errors.slice(0, 5).join(' | ') : 'no console errors');
+  await f.close(); process.exit(0);
+}
 for (const [id, group, , wantNight, body] of list) {
   const tc = Date.now();
   await page.evaluate(() => window.porchlight.resetMap(1)); await wait(900);

@@ -84,6 +84,8 @@ export interface ShellCtx {
   lod: 0 | 1 | 2;
   /** Height of the foot of the walls and of the roof deck, and the height between. */
   ground: number; deck: number; height: number;
+  /** The house stands on stilts over the water: the walls end at its floor. */
+  stilts?: boolean;
   /** The wall colour of the building (palette family, or the player's paint). */
   colour: RGB3;
   doors: DoorSpot[];
@@ -235,7 +237,7 @@ export function createShellView(scene: Scene, town: () => { wallColour: (v: numb
     key = k; lastOcc = occ;
     dispose();
     if (cacheGrid !== grid) { dropCache(); cacheGrid = grid; }
-    const P = grid.positions, regions = roofRegions(grid, occ), spots = t.doorSpots();
+    const P = grid.positions, regions = roofRegions(grid, occ, true), spots = t.doorSpots();
     const byCell = new Map<number, typeof spots>();
     for (const d of spots) (byCell.get(d.v) ?? byCell.set(d.v, []).get(d.v)!).push(d);
     // the storeys standing over a point (for "does this window face open space")
@@ -252,19 +254,19 @@ export function createShellView(scene: Scene, town: () => { wallColour: (v: numb
     for (const r of regions) {
       const colour = t.wallColour(r.cells[0]!, 0), doors = r.cells.flatMap((v) => byCell.get(v) ?? []);
       const near = r.cells.flatMap((v) => [...(buckets.get(`${Math.floor(P[v * 2]!)},${Math.floor(P[v * 2 + 1]!)}`) ?? [])]).length;
-      const sig = `${r.f}|${r.base.toFixed(3)}|${r.cells.join(',')}|${[...r.tall].sort((a, c) => a - c).join(',')}|${colour.join(',')}|${doors.map((d) => `${d.x.toFixed(2)},${d.z.toFixed(2)},${d.level}`).join(';')}|${near}`;
+      const sig = `${occ.stilted(r.cells[0]!, 0) ? 's' : ''}${r.f}|${r.base.toFixed(3)}|${r.cells.join(',')}|${[...r.tall].sort((a, c) => a - c).join(',')}|${colour.join(',')}|${doors.map((d) => `${d.x.toFixed(2)},${d.z.toFixed(2)},${d.level}`).join(';')}|${near}`;
       let b = cache.get(sig);
       if (!b) {
         const plan = planRegion(grid, r, kit.inset, kit.blur);
         if (plan.uMax <= 0.004) continue;
-        const loops = plan.loops(), height = r.f * FLOOR_HEIGHT;
+        const stilts = occ.stilted(r.cells[0]!, 0), loops = plan.loops(), height = (r.f - (stilts ? 1 : 0)) * FLOOR_HEIGHT; // (over water the lowest storey is the open stilts)
         const snapped: DoorSpot[] = [];
         for (const d of doors) {
           let best = 0.3, li = -1, s = 0;
           loops.forEach((L, i) => { for (let a = 0; a < L.len; a += 0.02) { const p = L.at(a), e = Math.hypot(p.x - d.x, p.z - d.z); if (e < best && p.nx * d.nx + p.nz * d.nz > 0.3) { best = e; li = i; s = a; } } });
           if (li >= 0) snapped.push({ loop: li, s, garage: d.garage, level: d.level });
         }
-        b = build({ grid, reg: r, plan, loops, id: r.cells[0]!, ground: r.base - height, deck: r.base, height, colour, doors: snapped, open });
+        b = build({ grid, reg: stilts ? { ...r, f: r.f - 1 } : r, plan, loops, id: r.cells[0]!, ground: r.base - height, deck: r.base, height, stilts, colour, doors: snapped, open });
         cache.set(sig, b);
       }
       used.add(sig);

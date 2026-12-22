@@ -24,7 +24,7 @@ function lamp(b: Builder, g: Builder, x: number, z: number): V {
 const LARCH = [tones(0x4a5a2c, 0x86983c, 0xd6cc5c), tones(0x5c522a, 0xa4863a, 0xe8bc54), tones(0x3a5434, 0x6a8c46, 0xb4c862)];
 const PINE = [tones(0x163832, 0x2f6446, 0x72a058), tones(0x183434, 0x2c5c50, 0x5e9070), tones(0x253a28, 0x46683a, 0x8ca24e)];
 //                                  bush flowers tuft hedge fence store bed stones rock
-const YARDS: YardStyle = { greens: PINE, blooms: [0xf4f0e4, 0xf2c84a, 0x9c8ce0, 0xe86a5c], rock: 0xa8a69e, home: [18, 26, 20, 7, 8, 9, 6, 4, 4], open: [18, 34, 40, 0, 0, 0, 0, 0, 8], groves: 0.22, single: [3, 5], own: { [YARD.store]: balloon, [YARD.hedge]: sailMill } };
+const YARDS: YardStyle = { greens: PINE, blooms: [0xf4f0e4, 0xf2c84a, 0x9c8ce0, 0xe86a5c], rock: 0xa8a69e, home: [18, 26, 20, 7, 8, 0, 6, 4, 4], open: [18, 34, 40, 0, 0, 3, 0, 0, 8], groves: 0.22, single: [3, 5], own: { [YARD.store]: balloon, [YARD.hedge]: sailMill } };
 /** Wind-blown mountain trees, leaning along +x with height: the conifer kind a pine of three rounded cloud-pads, the others round larches in their spring-to-autumn tones. */
 function tree(b: Builder, kind: TreeKind, x: number, z: number, s: number, lod: number, seed = 1): void {
   const xf = b.xf, v = Math.max(0, seed - 1) % 3, lean = 0.12 + 0.06 * v;

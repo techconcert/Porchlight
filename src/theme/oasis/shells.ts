@@ -154,12 +154,12 @@ function door(c: ShellCtx, p: Ring, k: number, garage: boolean): void {
 
 /** The wall of one outline: earthen foot, tapered mud wall, limewashed carved band, beam ends, parapet and corner points, openings. */
 function walls(c: ShellCtx, ring: Ring[], li: number, body: Color): void {
-  const L = c.loops[li]!, G = c.ground, T = c.deck, lod = c.lod, id = c.id, P = parts(c), mud = (): Surf => ({ mat: SMAT.mud });
+  const L = c.loops[li]!, G = c.ground, T = c.deck, under = c.stilts ? 0.03 : 0.3, lod = c.lod, id = c.id, P = parts(c), mud = (): Surf => ({ mat: SMAT.mud });
   const foot = body.clone().multiplyScalar(0.72), top = body.clone().lerp(new Color(LIME), 0.14);
   // the taper: out at the foot, in toward the head
   const out = (y: number) => 0.045 - 0.055 * Math.min(1, Math.max(0, (y - G) / (c.height + 0.1)));
   const sweep = (rows: Row[], col: Tint) => band(c, ring, rows, col, mud);
-  sweep(lod ? [[0.085, G - 0.3], [out(G + 0.12), G + 0.12]] : [[0.085, G - 0.3], [0.08, G + 0.05], [0.066, G + 0.1], [out(G + 0.13), G + 0.13]], foot);
+  sweep(lod ? [[0.085, G - under], [out(G + 0.12), G + 0.12]] : [[0.085, G - under], [0.08, G + 0.05], [0.066, G + 0.1], [out(G + 0.13), G + 0.13]], foot);
   const mid = (G + T) / 2;
   sweep(lod === 2 ? [[out(G + 0.12), G + 0.12], [out(T - 0.12), T - 0.12]] : [[out(G + 0.12), G + 0.12], [out(mid), mid], [out(T - 0.12), T - 0.12]], body);
   // the limewashed band under the roof, with its row of carved points
