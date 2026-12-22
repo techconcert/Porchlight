@@ -111,10 +111,8 @@ function oxcart(b: Builder, g: Builder, seed: number, lod: number): void {
   aboard(b, residents.figure, { x: -0.065, y: 0.125, s: 0.68, seed: seed + 5 }, { coat: seedPick(JACKETS, seed), hat: straw }, lod);
   if (lod === 2) pod(b, [-0.19, 0.17, 0], [0.11, 0.065, 0.09], strawD, lod);
   if (lod < 2) for (const sg of [-1, 1]) beam(b, [-0.1, 0.09, sg * 0.05], [0.1, 0.17, sg * 0.036], 0.012, 0.012, 0.005, () => wood);
-  if (lod < 2) { // night lantern at the back
-    beam(b, [-0.3, 0.12, 0.08], [-0.3, 0.2, 0.08], 0.006, 0.006, 0.002, () => woodD);
-    blob(g, [-0.3, 0.2, 0.08], [0.015, 0.019, 0.015], () => col(0xff9a50), { rows: 2, cols: 6 });
-  }
+  if (lod < 2) rod(b, [[-0.3, 0.11, 0.08], [-0.3, 0.2, 0.08]], 0.005, woodD, lod); // the night lantern at the back
+  lamp(g, [-0.3, 0.205, 0.08], 0.017, col(0xff9a50), lod);
 }
 
 /** A Chinese wheelbarrow: one big central wheel with a wooden frame (a guard over it) and two long handles; a man pushes it behind, loaded with sacks. */
@@ -166,9 +164,9 @@ const kind = (id: string, share: number, speed: number, parks: boolean, fn: (b: 
   build(b, g, x, z, yaw, lod, seed = 0) { ride(b, g, x, z, yaw, 1.1, () => fn(b, g, lod, seed)); },
 });
 export const mobility: MobilityKit = { vehicles: [
-  kind('kago', 35, 0.6, true, (b, g, lod, seed) => palanquin(b, g, seed, lod, 0)),
-  kind('porter', 28, 0.6, false, (b, _g, lod, seed) => porter(b, seed, lod)),
+  kind('kago', 35, 0.6, true, (b, g, lod, seed) => { palanquin(b, g, seed, lod, 0); lamp(g, [-0.32, 0.15, 0], 0.018, LANTERN, lod); }),
+  kind('porter', 28, 0.6, false, (b, g, lod, seed) => { porter(b, seed, lod); lamp(g, [0.0, 0.15, 0.165], 0.016, LANTERN, lod); }),
   kind('oxcart', 12, 0.5, true, (b, g, lod, seed) => oxcart(b, g, seed, lod)),
-  kind('wheelbarrow', 12, 0.6, false, (b, _g, lod, seed) => wheelbarrow(b, seed, lod)),
+  kind('wheelbarrow', 12, 0.6, false, (b, g, lod, seed) => { wheelbarrow(b, seed, lod); lamp(g, [0.12, 0.2, 0.066], 0.014, LANTERN, lod); }),
   kind('festival', 13, 0.45, true, (b, g, lod, seed) => festival(b, g, seed, lod)),
 ] };

@@ -98,6 +98,6 @@ export const mobility: MobilityKit = { vehicles: [
   kind('horsecart', 40, 0.7, true, (b, g, lod, seed) => { horse(b, 0.14, seed, lod, true); cart(b, g, boardsFor(seed), lod, seed); }),
   kind('haywagon', 20, 0.65, true, (b, g, lod, seed) => { horse(b, 0.14, seed + 2, lod, true); wagon(b, g, boardsFor(seed + 5), lod, seed); }),
   kind('merchant', 15, 0.65, true, (b, g, lod, seed) => { horse(b, 0.14, seed + 3, lod, true); covered(b, g, boardsFor(seed + 2), lod, seed); }),
-  kind('rider', 10, 0.85, false, (b, _g, lod, seed) => rider(b, seed, lod)),
+  kind('rider', 10, 0.85, false, (b, g, lod, seed) => { rider(b, seed, lod); lamp(g, [-0.11, 0.21, 0.075], 0.014, LANTERN, lod); }),
   kind('barrow', 15, 0.5, true, (b, g, lod, seed) => barrow(b, g, boardsFor(seed + 1), lod, seed)),
 ] };
