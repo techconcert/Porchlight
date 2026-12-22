@@ -8,7 +8,7 @@ import { residents } from './residents';
 import type { MobilityKit, VehicleKind } from '../kits';
 
 const SC = 1.1;
-const WHITE = col(0xedebe6), ALU = col(0xc9ced3), ALU_D = col(0x9aa0a8), ORANGE = col(0xc0583a), TYRE = col(0x2e3034), HUB = col(0x8a9098), SEAT = col(0x4a4e54), PANEL = col(0x2b3a55), DUST = col(0x9c6b4e), LAMP = col(0xfff0d0), RED = col(0xff4a3a), VIS = col(0x1c2630);
+const WHITE = col(0xedebe6), ALU = col(0xc9ced3), ALU_D = col(0x9aa0a8), ORANGE = col(0xc0583a), TYRE = col(0x2e3034), HUB = col(0x8a9098), SEAT = col(0x4a4e54), PANEL = col(0x2b3a55), DUST = col(0x9c6b4e), LAMP = col(0xfff0d0), RED = col(0xff4a3a);
 const GLASS = col(0x3f6f8c);
 const BODIES = [WHITE, ALU, col(0xe8d8b8), col(0xd8a050)];
 
@@ -34,7 +34,7 @@ function tray(b: Builder, lod: number, six: boolean, body: RGB): void {
   if (lod === 2) return;
   beam(b, [-L, 0.118, 0], [-L * 0.45, 0.118, 0], W * 1.7, 0.07, 0.02, () => mulc(ORANGE, 0.95), { up: [0, 1, 0], round: 0.5 }); // the battery box
   // seats and a roll frame
-  for (const sz of [-0.06, 0.06]) blob(b, [0.02, 0.15, sz], [0.04, 0.045, 0.04], () => SEAT, { rows: 2, cols: lod ? 5 : 7 });
+  for (const sz of [-0.06, 0.06]) blob(b, [0.0, 0.14, sz], [0.042, 0.028, 0.042], () => SEAT, { rows: 2, cols: lod ? 5 : 7 });
   for (const sx of [-0.05, 0.1]) for (const sz of [-0.105, 0.105]) sweep(b, [[sx, 0.1, sz], [sx, 0.26, sz]], circleSec(0.007, 4), () => ALU_D, { up: [1, 0, 0], round: 0.3 });
   for (const sz of [-0.105, 0.105]) sweep(b, [[-0.05, 0.26, sz], [0.1, 0.26, sz]], circleSec(0.007, 4), () => ALU_D, { up: [0, 1, 0], round: 0.3 });
   if (lod === 0) {
@@ -48,7 +48,7 @@ function openRover(b: Builder, g: Builder, six: boolean, lod: number, body: RGB,
   for (const x of six ? [-L + 0.03, 0, L - 0.03] : [-L + 0.03, L - 0.03]) for (const z of [-0.13, 0.13]) wheel(b, x, z, r, lod);
   tray(b, lod, six, body);
   if (lod === 2) for (const sz of [-0.056, 0.056]) blob(b, [0.02, 0.205, sz], [0.038, 0.075, 0.042], () => WHITE, { rows: 2, cols: 5 }); // the crew from afar
-  if (lod < 2) for (const [i, sz] of (lod ? [-0.05] : [-0.056, 0.056]).entries()) crewman(b, 0.02, 0.125, sz, lod, seed + i * 3 + 1);
+  if (lod < 2) for (const [i, sz] of (lod ? [-0.05] : [-0.056, 0.056]).entries()) crewman(b, 0.025, 0.165, sz, lod, seed + i * 3 + 1);
   if (lod < 2) { blob(g, [L + 0.005, 0.12, 0.07], [0.012, 0.012, 0.012], () => LAMP, { rows: 2, cols: 5 }); blob(g, [L + 0.005, 0.12, -0.07], [0.012, 0.012, 0.012], () => LAMP, { rows: 2, cols: 5 }); }
 }
 function crewRover(b: Builder, g: Builder, lod: number, body: RGB): void {
