@@ -12,6 +12,8 @@ export interface YardStyle {
   /** Relative shares of the kinds (YARD order) beside homes and in open land. */
   home: readonly number[];
   open: readonly number[];
+  /** Kinds of which a yard holds at most one in all: a composed garden, not a scatter of them. */
+  single?: readonly number[];
   /** Share of free open vertices that get a few extra trees. */
   groves: number;
   /** A world's own model in place of a kind (Lantern's gravel gardens, koi ponds and garden walls); false: draw the shared one. */

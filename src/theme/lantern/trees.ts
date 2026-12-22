@@ -12,9 +12,9 @@ const MAPLE = [tones(0x6e2a26, 0xb4432e, 0xee8244), tones(0x34582e, 0x679240, 0x
 
 //                                  bush flowers tuft hedge fence store bed stones rock
 //                                                                       bush flowers pond wall fence store bed stones gravel
-export const YARDS: YardStyle = { greens: PINE, blooms: [0xf6b8cc, 0xfff0f2, 0xe86a7c], rock: 0x86887e, home: [22, 12, 7, 18, 6, 6, 8, 9, 12], open: [40, 12, 14, 0, 0, 0, 0, 6, 16], groves: 0.3, own: yardThing };
+export const YARDS: YardStyle = { greens: PINE, blooms: [0xf6b8cc, 0xfff0f2, 0xe86a7c], rock: 0x86887e, home: [26, 14, 9, 16, 7, 6, 8, 9, 6], open: [50, 18, 22, 0, 0, 0, 0, 10, 0], single: [2, 8], groves: 0.3, own: yardThing };
 
-const GRAVEL = col(0xd9d3c0), RAKE = col(0xb4ad9a), ROCK = col(0x7b7d74), MOSS = col(0x6f8a48), POOL = col(0x3f6f72), KOI = [col(0xee7a2c), col(0xf4ead8), col(0xd8432c)], WALL = col(0xeee8da), TILE = col(0x4c5660);
+const GRAVEL = col(0xbab29c), RAKE = col(0x9d967f), ROCK = col(0x7b7d74), MOSS = col(0x6f8a48), POOL = col(0x3f6f72), KOI = [col(0xee7a2c), col(0xf4ead8), col(0xd8432c)], WALL = col(0xeee8da), TILE = col(0x4c5660);
 /** A flat band between two radii (an ellipse squashed to `sq` across). */
 function band(b: Builder, r0: number, r1: number, y: number, c: RGB, n: number, sq: number): void {
   const at = (r: number): V[] => Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2; return [Math.cos(a) * r, y, Math.sin(a) * r * sq]; });

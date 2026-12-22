@@ -26,16 +26,16 @@ export const wallFamilies: readonly WallFamily[] = [
   { name: 'Lacquer red', tones: [0xae4a38, 0xa04232, 0xb85642], weight: 9 },
 ];
 export const roofColours: readonly RoofColour[] = [
-  { name: 'Black tile', rgb: 0x56616c, weight: 44 },
-  { name: 'Grey tile', rgb: 0x7b8993, weight: 21 },
-  { name: 'Charcoal tile', rgb: 0x67727e, weight: 8 },
-  { name: 'Golden thatch', rgb: 0xb89e66, weight: 2 },
+  { name: 'Black tile', rgb: 0x4f5862, weight: 40 },
+  { name: 'Grey tile', rgb: 0x6c767e, weight: 22 },
+  { name: 'Brown-grey tile', rgb: 0x7d6e62, weight: 27 },
+  { name: 'Golden thatch', rgb: 0xa8915f, weight: 1 },
   { name: 'Weathered thatch', rgb: 0x9a8454, weight: 1 },
   { name: 'Cedar shingle', rgb: 0x8a6d4a, weight: 1 },
-  { name: 'Green glaze', rgb: 0x57937a, weight: 11 },
-  { name: 'Terracotta tile', rgb: 0xb07560, weight: 11 },
+  { name: 'Green glaze', rgb: 0x5d7a6c, weight: 7 }, // (deep grey celadon, mostly on pagodas)
+  { name: 'Terracotta tile', rgb: 0xa47262, weight: 3 },
 ];
-const colourExclusions: readonly (readonly [string, string])[] = [['Black tile', 'Dark cedar'], ['Cedar shingle', 'Weathered timber'], ['Grey tile', 'Grey plaster'], ['Charcoal tile', 'Dark cedar']];
+const colourExclusions: readonly (readonly [string, string])[] = [['Black tile', 'Dark cedar'], ['Cedar shingle', 'Weathered timber'], ['Grey tile', 'Grey plaster'], ['Brown-grey tile', 'Weathered timber']];
 
 const stones = [0x7a7c76, 0x62645e, 0x6f726c, 0x84847c, 0x686b65];
 // Indigo, undyed hemp, brown, madder and lacquer red accents.
