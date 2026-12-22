@@ -5,6 +5,7 @@ import { FLOOR_HEIGHT as FH, QUAD } from '../../../config';
 import { Kit, Tris, SLOT, P, mid, rnd, sub, norm, cross, type NV, type Template, type V3 } from '../../../modules/kit';
 import type { BuildingOpts } from '../../../modules/layout';
 import type { States } from '../../../modules/select';
+import { unionRadius, type Ball } from '../union';
 
 /** Height of a mound (metres) and the radius over which it falls to the ground at a lesser neighbour. */
 const H0 = 0.46 * FH, FALL = 0.5 * QUAD;
@@ -68,12 +69,35 @@ function reedClump(K: Kit, x: number, y: number, z: number, id: number, size = 1
     if (b === 2 && rnd(id, 41) < 0.5 && !K.mid) { K.tri([p2[0] - 0.011, p2[1], p2[2] - 0.05], [p2[0] + 0.011, p2[1], p2[2] - 0.05], [p2[0], p2[1], p2[2] + 0.03], SLOT.TIMBER, [0, 1, 0], 0.8, 0.8, 1); K.tri([p2[0], p2[1] - 0.011, p2[2] - 0.05], [p2[0], p2[1] + 0.011, p2[2] - 0.05], [p2[0], p2[1], p2[2] + 0.03], SLOT.TIMBER, [1, 0, 0], 0.8, 0.8, 1); }
   }
 }
-/** A lumpy foliage cluster: a main dome with satellites around it (low ones darker, upper ones brighter), so a bush or crown reads as layered puffs and not one ball. */
+/** A foliage mass for a bush or crown: one merged soft surface over a main ball and `n` satellites (see `unionRadius`), smooth normals, leaf-clump bumps, dark underneath and bright on top. */
 function puffs(K: Kit, cx: number, cy: number, cz: number, R: number, id: number, n = 5, flat = 0.8): void {
-  dome(K, cx, cy, cz, R * 0.85, R * 0.82, R * flat, SLOT.LEAF, 0.8, K.mid ? 3 : 4, K.mid ? 9 : 12, 0.14, id); if (!K.mid) dome(K, cx, cy, cz, R * 0.8, R * 0.78, R * flat * 0.55, SLOT.LEAF, 0.6, 2, 12, 0.14, id + 7, 0, true);
-  for (let i = 0; i < n; i++) { const a = (i / n) * 6.2832 + rnd(id, i) * 0.8, d = R * (0.55 + 0.2 * rnd(id, i + 9)), rr = R * (0.45 + 0.2 * rnd(id, i + 19)); dome(K, cx + Math.cos(a) * d, cy + Math.sin(a) * d, cz - R * 0.1 + rr * 0.15 * (i % 2), rr, rr * 0.95, rr * flat, SLOT.LEAF, 0.72 + 0.16 * (i % 3), K.mid ? 2 : 3, K.mid ? 8 : 10, 0.16, id + 30 + i); }
-  for (let i = 0; i < Math.ceil(n / 2); i++) { const a = rnd(id, i + 40) * 6.2832, d = R * 0.3 * rnd(id, i + 50); dome(K, cx + Math.cos(a) * d, cy + Math.sin(a) * d, cz + R * flat * 0.45, R * 0.4, R * 0.38, R * 0.3, SLOT.LEAF, 1.12, 3, 9, 0.16, id + 60 + i); }
-  if (!K.mid && !thin) for (let i = 0; i < n; i++) { const a = (i / n) * 6.2832 + rnd(id, i + 70), el = 0.2 + 0.9 * rnd(id, i + 80), rr = R * 0.2; dome(K, cx + Math.cos(a) * Math.cos(el) * R * 0.95, cy + Math.sin(a) * Math.cos(el) * R * 0.95, cz + Math.sin(el) * R * flat * 0.9 - rr * 0.3, rr, rr, rr * 0.8, SLOT.LEAF, 0.95 + 0.25 * rnd(id, i + 90), 2, 6, 0.3, id + 90 + i); }
+  const balls: Ball[] = [[0, 0, 0.1 * R, R * 0.82]];
+  for (let i = 0; i < n; i++) { const a = (i / n) * 6.2832 + rnd(id, i) * 0.8, d = R * (0.55 + 0.2 * rnd(id, i + 9)); balls.push([Math.cos(a) * d, Math.sin(a) * d, R * 0.25 * (i % 2), R * (0.45 + 0.15 * rnd(id, i + 19))]); }
+  const clumps = thin || K.mid ? 8 : 18;
+  for (let i = 0; i < clumps; i++) { const h = 0.95 - 1.2 * ((i + 0.5) / clumps), a = i * 2.39996 + id, q = Math.sqrt(1 - h * h); balls.push([Math.cos(a) * q * R * 0.82, Math.sin(a) * q * R * 0.82, h * R * 0.85, R * (0.24 + 0.08 * rnd(id, i + 29))]); }
+  const rows = thin ? 4 : K.mid ? 7 : 12, cols = thin ? 8 : K.mid ? 12 : 20;
+  const G = Array.from({ length: rows + 1 }, (_, i) => Array.from({ length: cols }, (_, j): V3 => {
+    const th = (i / rows) * Math.PI, ph = (j / cols) * 6.2832, u: V3 = [Math.sin(th) * Math.cos(ph), Math.sin(th) * Math.sin(ph), -Math.cos(th)];
+    const k = unionRadius(balls, u, R * 0.5) * (1 + (i > 0 && i < rows ? 0.13 * (rnd(id, i * 31 + j) - 0.5) : 0));
+    return [cx + u[0] * k, cy + u[1] * k, cz + u[2] * k * (u[2] < 0 ? flat * 0.6 : flat)];
+  }));
+  const N = G.map((row, i) => row.map((p, j): NV => {
+    const v = i === 0 || i === rows ? ([0, 0, i ? 1 : -1] as V3) : norm(cross(sub(row[(j + 1) % cols]!, row[(j + cols - 1) % cols]!), sub(G[i + 1]![j]!, G[i - 1]![j]!)));
+    const w = norm([p[0] - cx, p[1] - cy, p[2] - cz]);
+    return norm([v[0] * 0.6 + w[0] * 0.4, v[1] * 0.6 + w[1] * 0.4, v[2] * 0.6 + w[2] * 0.4]) as unknown as NV;
+  }));
+  const sh = (i: number, j: number) => 0.68 + 0.72 * Math.min(1, Math.max(0, (G[i]![j]![2] - cz) / (R * flat * 1.1) * 0.7 + 0.4)) + 0.16 * (rnd(id + 5, i * 13 + j) - 0.5);
+  for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) {
+    const l = (j + 1) % cols, d: V3 = [G[i]![j]![0] + G[i + 1]![l]![0] - 2 * cx, G[i]![j]![1] + G[i + 1]![l]![1] - 2 * cy, G[i]![j]![2] + G[i + 1]![l]![2] - 2 * cz];
+    K.quad(G[i]![j]!, G[i]![l]!, G[i + 1]![l]!, G[i + 1]![j]!, SLOT.LEAF, d, [sh(i, j), sh(i, l), sh(i + 1, l), sh(i + 1, j)], [N[i]![j]!, N[i]![l]!, N[i + 1]![l]!, N[i + 1]![j]!]);
+  }
+  if (thin) return;
+  const leaves = K.mid ? 34 : 90;
+  for (let k = 0; k < leaves; k++) { // leaf tips standing out of the mass
+    const i = 1 + Math.floor(rnd(id, k + 200) * (rows - 1) * 0.999), j = Math.floor(rnd(id, k + 400) * cols), p = G[i]![j]!, v = N[i]![j]!, t = norm(cross(v as unknown as V3, [0.3, 0.5, 0.81])), b = cross(v as unknown as V3, t), a = rnd(id, k + 600) * 6.28, L = R * (K.mid ? 0.22 : 0.17);
+    const d: V3 = [t[0] * Math.cos(a) + b[0] * Math.sin(a), t[1] * Math.cos(a) + b[1] * Math.sin(a), t[2] * Math.cos(a) + b[2] * Math.sin(a)], e = cross(v as unknown as V3, d), s0 = sh(i, j) * 1.08;
+    K.tri([p[0] + e[0] * L * 0.4, p[1] + e[1] * L * 0.4, p[2] + e[2] * L * 0.4], [p[0] - e[0] * L * 0.4, p[1] - e[1] * L * 0.4, p[2] - e[2] * L * 0.4], [p[0] + d[0] * L + v[0] * L * 0.55, p[1] + d[1] * L + v[1] * L * 0.55, p[2] + d[2] * L + v[2] * L * 0.55], SLOT.LEAF, v as unknown as V3, s0, s0, s0 * 1.12, [v, v, v]);
+  }
 }
 /** A round tube from A to B (radius r0 to r1, n sides, rounded cap at B): roots, limbs and sticks. */
 function tube(K: Kit, A: V3, B: V3, r0: number, r1: number, slot: number, n = 6, shade = 1): void {
@@ -94,7 +118,7 @@ export function mound(c: States, o: BuildingOpts = {}): Template {
   K.mid = mid1;
   // The mound of corner k is a round dome over its vertex: height falls from the crest to the ground by a cosine ramp (zero slope at the crest and at the ground) over the distance FALL from the vertex and from the "ridge" segments that run along
   // the cell's edges towards a neighbouring den vertex (so two dens merge into one long soft ridge; across a cell edge both sides see the same distance, so the surface is continuous). Nothing is cut along a cell line, no plateau, no peak.
-  const code = (k: number) => ((o.home ?? -1) >> (5 * k)) & 31, spot = (k: number) => code(k) >= 12 && code(k) < 31; // (a feeding spot lies on a low swell of its own: no ridge joins it to a den)
+  const code = (k: number) => ((o.home ?? -1) >> (5 * k)) & 31, spot = (k: number) => code(k) >= 12 && code(k) < 18; // (a feeding spot lies on a low swell of its own: no ridge joins it to a den)
   const skeleton = (k: number): [V3, V3][] => {
     const A: V3 = [P[k]![0] * QUAD, P[k]![1] * QUAD, 0], segs: [V3, V3][] = [[A, A]];
     for (const [nb, m] of [[(k + 1) % 4, mid(k)], [(k + 3) % 4, mid((k + 3) % 4)]] as const) if (c[nb] === 1 && spot(nb) === spot(k)) segs.push([A, [m[0] * QUAD, m[1] * QUAD, 0]]);
@@ -167,32 +191,44 @@ function hole(K: Kit, x: number, y: number, z: number, r: number, down: [number,
 }
 
 /**
- * A burrow mouth lying on the slope: a dark opening sunk in a soft rounded earth lip that is highest on the uphill side (a brow) and fades into the grass; a few pebbles and soil crumbs spill downhill. Every vertex
- * sits on the mound surface, so nothing stands out of it like a fin.
+ * A burrow entrance: a small earth mound of its own with a recessed tunnel mouth. One continuous surface swept over the arch: the back of the hummock rising from the grass, a rounded lip of soil, then the tunnel walls
+ * receding into darkness; a soil floor closes it (no grass inside), with pebbles, a root and a few grass blades on top. Feet follow the ground `fz`.
  */
-function mouth(K: Kit, x: number, y: number, r: number, down: [number, number], fz: (x: number, y: number) => number, id: number, slot: number = SLOT.MEADOW): void {
-  const n = thin ? 6 : K.mid ? 9 : 12, up = [-down[1], down[0]] as const;
-  // rings: (radius factor, height above ground, earth mix, up-tilt of the normal)
-  const all: [number, number, number][] = [[0.36, 0.044, 0], [0.68, 0.043, 0], [0.98, 0.042, 0], [1.22, 0.062, 0.5], [1.55, 0.046, 0.4], [2.1, 0.006, 0]];
-  const rings = thin ? [all[2]!, all[3]!, all[5]!] : all, orig = thin ? [2, 3, 5] : [0, 1, 2, 3, 4, 5]; // (far tier: dark opening, lip, foot)
-  const at = (ri: number, i: number): { p: V3; s: number; n: NV } => {
-    const o = orig[ri]!, a = (i / n) * 6.2832, [k, h] = rings[ri]!, brow = Math.max(0, -Math.cos(a)), e = Math.cos(a) * r * k * 0.95, l = Math.sin(a) * r * k * 1.15;
-    const px = x + down[0] * e + up[0] * l, py = y + down[1] * e + up[1] * l, z = fz(px, py) + (o >= 3 ? 0.038 + (h - 0.038) * (0.2 + 1.6 * brow) * (r / 0.17) : h);
-    const tilt = o === 2 ? -0.4 : o === 4 ? 0.45 : 0, nx = (down[0] * Math.cos(a) + up[0] * Math.sin(a)) * tilt, ny = (down[1] * Math.cos(a) + up[1] * Math.sin(a)) * tilt;
-    return { p: [px, py, ri === rings.length - 1 ? fz(px, py) + 0.004 : z], s: rings[ri]![2], n: norm([nx, ny, 1]) as NV };
+function burrow(K: Kit, x: number, y: number, r: number, down: [number, number], fz: (x: number, y: number) => number, id: number, grass = true): void {
+  const up = [-down[1], down[0]] as const, m = thin ? 6 : K.mid ? 8 : 12, body = grass ? SLOT.MEADOW : SLOT.PLANK;
+  // profile: (radius, distance forward, slot, shade) in mouth radii; a MEADOW shade is 1 + the share of earth
+  const all: [number, number, number, number][] = [[0.02, -3.3, body, 1], [1.0, -2.6, body, grass ? 1.0 : 0.9], [1.45, -1.45, body, grass ? 1.05 : 1], [1.72, -0.35, body, grass ? 1.5 : 1.05], [1.5, 0.08, SLOT.PLANK, 1.25], [1.25, 0.12, SLOT.PLANK, 1.0], [1.12, -0.08, SLOT.PLANK, 0.45], [0.92, -0.5, SLOT.DARK, 0.95], [0.55, -0.95, SLOT.DARK, 0.4], [0.02, -1.15, SLOT.DARK, 0.12]];
+  const prof = thin ? [0, 2, 3, 4, 6, 7, 9].map((i) => all[i]!) : all, n = prof.length;
+  const at = (rad: number, e: number, a: number): V3 => {
+    const back = Math.min(1, Math.max(0, (-e - 0.35) / 2.3)), lean = e > -1 ? 0.55 * Math.max(0, Math.sin(a)) : 0, tall = 1 + 0.45 * (1 - back), l = Math.cos(a) * rad * r * 1.15 * (1 + 1.1 * back * (rad > 0.5 ? 1 : 0)), f = (e - lean) * r, px = x + down[0] * f + up[0] * l, py = y + down[1] * f + up[1] * l, wob = 1 + 0.14 * (rnd(id, Math.round(a * 40) + Math.round(e * 17)) - 0.5) * (rad > 0.9 ? 1.7 : 0.3);
+    return [px, py, fz(px, py) - 0.008 + Math.sin(a) * rad * r * 0.82 * wob * (1 - 0.65 * back) * tall];
   };
-  const G = rings.map((_, ri) => Array.from({ length: n }, (_, i) => at(ri, i)));
-  const c: V3 = [x - down[0] * r * 0.1, y - down[1] * r * 0.1, fz(x, y) + 0.046], cn: NV = [0, 0, 1] as unknown as NV;
-  for (let i = 0; i < n; i++) K.tri(G[0]![i]!.p, G[0]![(i + 1) % n]!.p, c, SLOT.DARK, [0, 0, 1], 0.5, 0.5, 0.2, [cn, cn, cn]);
-  for (let ri = 0; ri + 1 < rings.length; ri++) for (let i = 0; i < n; i++) {
-    const j = (i + 1) % n, a = G[ri]![i]!, b = G[ri + 1]![i]!, cc = G[ri + 1]![j]!, d = G[ri]![j]!;
-    const q = orig[ri]!, sl = q < 2 ? SLOT.DARK : q === 2 ? SLOT.PLANK : slot, sh = (v: typeof a, inner: boolean): number => (q < 2 ? (q === 0 ? 0.5 : inner ? 0.6 : 1) : q === 2 ? (inner ? 0.55 : 0.95) : sl === SLOT.MEADOW ? 1 + v.s : inner ? 1.05 : 0.9);
-    K.quad(a.p, b.p, cc.p, d.p, sl, [0, 0, 1], [sh(a, true), sh(b, false), sh(cc, false), sh(d, true)], [a.n, b.n, cc.n, d.n]);
+  const G = prof.map(([rad, e]) => Array.from({ length: m + 1 }, (_, j) => at(rad, e, -0.14 + (j / m) * (Math.PI + 0.28))));
+  const raw = G.map((row, i) => row.map((_, j): V3 => cross(sub(row[Math.min(m, j + 1)]!, row[Math.max(0, j - 1)]!), sub(G[Math.min(n - 1, i + 1)]![j]!, G[Math.max(0, i - 1)]![j]!))));
+  const flip = raw[2]![Math.round(m / 2)]![2] < 0 ? -1 : 1;
+  const N = raw.map((row) => row.map((v): NV => { const u = norm([v[0] * flip, v[1] * flip, v[2] * flip]); return (Math.hypot(u[0], u[1], u[2]) > 0.5 ? u : [0, 0, 1]) as unknown as NV; }));
+  for (let i = 0; i + 1 < n; i++) for (let j = 0; j < m; j++) {
+    const s0 = prof[i]!, s1 = prof[i + 1]!, slot = s1[2], sa = s0[2] === slot ? s0[3] : slot === SLOT.DARK ? 1.3 : slot === SLOT.PLANK ? 1 : s1[3], sb = s1[3];
+    const d = N[i]![j]!, e = N[i + 1]![j + 1]!, dir: V3 = [d[0] + e[0], d[1] + e[1], d[2] + e[2]];
+    K.quad(G[i]![j]!, G[i]![j + 1]!, G[i + 1]![j + 1]!, G[i + 1]![j]!, slot, dir, [sa, sa, sb, sb], [N[i]![j]!, N[i]![j + 1]!, N[i + 1]![j + 1]!, N[i + 1]![j]!]);
   }
+  // the floor of the tunnel and the trodden soil on its doorstep
+  const floor: [number, number, number, number][] = [[1.6, 0.6, SLOT.PLANK, 1.05], [1.2, 0.1, SLOT.PLANK, 0.7], [1.0, -0.3, SLOT.DARK, 1.2], [0.75, -0.8, SLOT.DARK, 0.3], [0.05, -1.2, SLOT.DARK, 0.1]];
+  const F = floor.map(([w, e]) => [-1, 0, 1].map((s): V3 => { const l = s * w * r * 1.1, px = x + down[0] * e * r + up[0] * l, py = y + down[1] * e * r + up[1] * l; return [px, py, fz(px, py) + (e > 0.3 ? 0.002 : 0.007)]; }));
+  for (let i = 0; i + 1 < floor.length; i++) for (let j = 0; j < 2; j++) K.quad(F[i]![j]!, F[i]![j + 1]!, F[i + 1]![j + 1]!, F[i + 1]![j]!, floor[i + 1]![2], [0, 0, 1], [floor[i]![3], floor[i]![3], floor[i + 1]![3], floor[i + 1]![3]]);
   if (thin) return;
-  for (let k = 0; k < (K.mid ? 2 : 4); k++) { // pebbles and crumbs on the doorstep
-    const e = r * (1.35 + 1.1 * rnd(id, k + 1)), l = r * 2.4 * (rnd(id, k + 11) - 0.5), px = x + down[0] * e + up[0] * l, py = y + down[1] * e + up[1] * l, rr = r * (0.09 + 0.12 * rnd(id, k + 21));
-    dome(K, px, py, fz(px, py) - 0.003, rr, rr * 0.85, rr * 0.7, k % 2 ? SLOT.PLANK : SLOT.STONE1, 1.0, 2, 7, 0.1, id + k);
+  const P2 = (e: number, l: number): [number, number] => [x + down[0] * e * r + up[0] * l * r, y + down[1] * e * r + up[1] * l * r];
+  for (let k = 0; k < (K.mid ? 3 : 6); k++) { // pebbles and crumbs spilled downhill
+    const [px, py] = P2(0.5 + 1.3 * rnd(id, k + 1), 3 * (rnd(id, k + 11) - 0.5)), rr = r * (0.1 + 0.13 * rnd(id, k + 21));
+    dome(K, px, py, fz(px, py) - 0.004, rr, rr * 0.85, rr * 0.75, k % 3 === 0 ? SLOT.STONE1 : k % 3 === 1 ? SLOT.PLANK : SLOT.STONE2, 1.05, 2, 6, 0.15, id + k);
+  }
+  for (let k = 0; k < (K.mid ? 2 : 3); k++) { // root ends hanging from the soil of the lip
+    const a = 0.8 + 0.75 * k + 0.4 * (rnd(id, k + 31) - 0.5), p = at(1.22, 0.14, a), h = r * (0.3 + 0.35 * rnd(id, k + 35));
+    tube(K, p, [p[0] + down[0] * r * 0.08, p[1] + down[1] * r * 0.08, p[2] - h], r * 0.055, r * 0.02, SLOT.TIMBER, 4, 1.1);
+  }
+  if (grass) for (let k = 0; k < (K.mid ? 5 : 11); k++) { // grass on the crown of the hummock
+    const a = 0.45 + 2.25 * rnd(id, k + 51), e = -0.5 - 1.3 * rnd(id, k + 61), b = at(1.55, e, a), h = r * (0.35 + 0.35 * rnd(id, k + 71)), t = rnd(id, k + 81) * 6.28, w = r * 0.09, dx = Math.cos(t), dy = Math.sin(t);
+    K.tri([b[0] - dy * w, b[1] + dx * w, b[2] - 0.01], [b[0] + dy * w, b[1] - dx * w, b[2] - 0.01], [b[0] + dx * h * 0.5, b[1] + dy * h * 0.5, b[2] + h], SLOT.LEAF, [dx, dy, 0.6], 1.15, 1.15, 1.5);
   }
 }
 
@@ -219,6 +255,22 @@ function gnarl(K: Kit, x: number, y: number, z0: number, z1: number, r0: number,
   if (H > 0.9) for (let k = 0; k < 2; k++) { const a = id * 0.7 + k * 2.6, z = z0 + H * (0.45 + 0.22 * k), R = (r0 + (r1 - r0) * 0.55) * 0.8; tube(K, [x + Math.cos(a) * R, y + Math.sin(a) * R, z], [x + Math.cos(a) * (R + r0 * 0.7), y + Math.sin(a) * (R + r0 * 0.7), z + r0 * 0.5], r1 * 0.34, r1 * 0.2, slot, 7, 0.9); }
 }
 
+/** A fallen log: a round ridged trunk with moss along its back and pale cut ends with rings. */
+function roundLog(K: Kit, A: V3, B: V3, r: number, id: number): void {
+  const d = norm(sub(B, A)), s0 = norm(cross(d, [0, 0, 1])), s1 = cross(s0, d), n = thin ? 7 : K.mid ? 10 : 16, L = thin ? 2 : 5;
+  const out = (a: number): V3 => [s0[0] * Math.cos(a) + s1[0] * Math.sin(a), s0[1] * Math.cos(a) + s1[1] * Math.sin(a), s0[2] * Math.cos(a) + s1[2] * Math.sin(a)];
+  const at = (l: number, i: number, k = 1): V3 => { const t = l / L, o = out((i / n) * 6.2832), rr = r * k * (1.06 - 0.14 * t) * (i % 2 ? 0.94 : 1.04); return [A[0] + (B[0] - A[0]) * t + o[0] * rr, A[1] + (B[1] - A[1]) * t + o[1] * rr, A[2] + (B[2] - A[2]) * t + o[2] * rr]; };
+  for (let l = 0; l < L; l++) for (let i = 0; i < n; i++) {
+    const a = (i / n) * 6.2832, b = ((i + 1) / n) * 6.2832, moss = Math.sin(a + Math.PI / n) > 0.55 && rnd(id, l * 17 + i) < 0.75;
+    K.quad(at(l, i), at(l, i + 1), at(l + 1, i + 1), at(l + 1, i), moss ? SLOT.LEAF : SLOT.TIMBER, out((a + b) / 2), moss ? [1.05, 1.05, 1.05, 1.05] : [i % 2 ? 0.7 : 1.15, i % 2 ? 1.15 : 0.7, i % 2 ? 1.15 : 0.7, i % 2 ? 0.7 : 1.15], [out(a), out(b), out(b), out(a)] as unknown as [NV, NV, NV, NV]);
+  }
+  for (const [l, sg] of [[0, -1], [L, 1]] as const) {
+    const c: V3 = l ? B : A, dir: V3 = [d[0] * sg, d[1] * sg, d[2] * sg], ring = (i: number, k: number): V3 => { const p = at(l, i, k); return [p[0] + dir[0] * 0.003 * (1 - k), p[1] + dir[1] * 0.003 * (1 - k), p[2]]; };
+    const ks = [1, 0.8, 0.55, 0.3], tones = [0.55, 1.45, 1.05, 1.4];
+    for (let q = 0; q < ks.length; q++) for (let i = 0; i < n; i++) { if (q + 1 < ks.length) K.quad(ring(i, ks[q]!), ring(i + 1, ks[q]!), ring(i + 1, ks[q + 1]!), ring(i, ks[q + 1]!), SLOT.PLANK, dir, [tones[q]!, tones[q]!, tones[q]!, tones[q]!]); else K.tri(ring(i, ks[q]!), ring(i + 1, ks[q]!), [c[0] + dir[0] * 0.003, c[1] + dir[1] * 0.003, c[2]], SLOT.PLANK, dir, tones[q]!); }
+  }
+}
+
 /** The home's parts on the mound of corner k (one quadrant; each vertex shows up to four of them). */
 function feature(K: Kit, c: States, k: number, home: number, seed: number, xy: (s: number, t: number) => [number, number], fz: (x: number, y: number) => number, mid1: boolean, lod = false): void {
   if (home > 17) return;
@@ -232,14 +284,17 @@ function feature(K: Kit, c: States, k: number, home: number, seed: number, xy: (
   };
   void c;
   const T = lod ? () => {} : tube; // (no thin sticks and roots in the far tier)
-  const H = (x: number, y: number, z: number, rr: number, down: [number, number], hid: number, heap = true, hood: number = SLOT.MEADOW, tone = 1) => { if (hood === SLOT.MEADOW) { apron(K, x + down[0] * rr * 1.8, y + down[1] * rr * 1.8, fz, rr * (heap ? 3 : 2.4), hid); mouth(K, x, y, rr, down, fz, hid); } else if (hood === SLOT.PLANK) mouth(K, x, y, rr, down, (px, py) => fz(px, py) + 0.02, hid, SLOT.PLANK); else { apron(K, x + down[0] * rr * 1.6, y + down[1] * rr * 1.6, fz, rr * 2.8, hid); hole(K, x, y, z, rr, down, hid, heap, hood, tone); } };
-  if (home === 0) { // sett: one or two big mouths with spoil heaps, on the slope
-    for (let i = 0; i < (r(1) < 0.4 ? 2 : 1); i++) { const p = at(0.3 + 0.2 * r(2 + i) + 0.4 * i, 0.3 + 0.2 * r(5 + i) + 0.4 * i); H(p[0], p[1], p[2], 0.15 + 0.04 * r(8 + i), downAt(p, 0.3 * (r(9 + i) - 0.5)), id + i * 3); }
-  } else if (home === 1) { // warren: little hummocks and several small holes
-    for (let i = 0; i < 3; i++) {
-      const p = at(0.3 + 0.5 * r(1 + i), 0.2 + 0.6 * r(4 + i));
-      H(p[0], p[1], p[2], 0.09, downAt(p, 0.4 * (r(10 + i) - 0.5)), id + 11 + i, i !== 1);
-    }
+  const H = (x: number, y: number, z: number, rr: number, down: [number, number], hid: number, heap = true, hood: number = SLOT.MEADOW, tone = 1) => { if (hood === SLOT.MEADOW) { apron(K, x + down[0] * rr * 1.9, y + down[1] * rr * 1.9, fz, rr * (heap ? 2.3 : 1.8), hid); burrow(K, x, y, rr, down, fz, hid); } else if (hood === SLOT.PLANK) burrow(K, x, y, rr, down, (px, py) => fz(px, py) + 0.015, hid, false); else { apron(K, x + down[0] * rr * 1.6, y + down[1] * rr * 1.6, fz, rr * 2.8, hid); hole(K, x, y, z, rr, down, hid, heap, hood, tone); } };
+  /** A burrow at (s, t) of the quadrant, its mouth facing away from the den's middle. */
+  const entry = (s: number, t: number, rr: number, hid: number, heap = true) => { const p = at(s, t), v = P[k]!, a = Math.atan2(p[1] - v[1] * QUAD, p[0] - v[0] * QUAD) + 0.3 * (rnd(hid, 3) - 0.5); H(p[0], p[1], p[2], rr, [Math.cos(a), Math.sin(a)], hid, heap); };
+  if (home === 0) { // sett: two or three entrances round the hummock, well apart, with spoil in front
+    entry(0.74, 0.08, 0.115 + 0.015 * r(8), id);
+    entry(0.08, 0.74, 0.108 + 0.015 * r(9), id + 3);
+    if (r(1) < 0.4) entry(0.88, 0.88, 0.1, id + 6, false);
+  } else if (home === 1) { // warren: three small holes, spread out
+    entry(0.68, 0.06, 0.082, id + 11);
+    entry(0.62, 0.66, 0.075, id + 12, false);
+    entry(0.06, 0.68, 0.082, id + 13);
   } else if (home === 2) { // squirrel drey: a real tree, the twig ball high in the fork under a leafy crown
     if (r(1) < 0.6) {
       const p = at(0.5, 0.5), z1 = p[2] + 1.0 + 0.2 * r(2), lean = 0.12 * (r(3) - 0.5);
@@ -253,17 +308,20 @@ function feature(K: Kit, c: States, k: number, home: number, seed: number, xy: (
       for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.2832; dome(K, p[0] + lean + (i < 5 ? Math.cos(a) * 0.22 : 0), p[1] + (i < 5 ? Math.sin(a) * 0.22 : 0), z1 + 0.02 + 0.09 * (i % 3) + (i === 5 ? 0.12 : 0), 0.3, 0.28, 0.2, SLOT.LEAF, 0.78 + 0.1 * (i % 3), lc, 9, 0.35, id + 20 + i); }
     } else { const p = at(0.45, 0.45); dome(K, p[0], p[1], p[2] - 0.03, 0.14, 0.11, 0.06, SLOT.LEAF, 0.85, 2, 8, 0.3, id); const q = at(0.7, 0.4); H(q[0], q[1], q[2], 0.05, downAt(q), id + 2, true); }
   } else if (home === 3) { // beaver lodge: a mud dome piled with crossing sticks, a dark entrance
-    if (r(1) < 0.65) {
-      const p = at(0.5, 0.5), R = 0.55, RZ = 0.4, z0 = p[2] - 0.05;
-      dome(K, p[0], p[1], z0, R, R * 0.92, RZ, SLOT.PLANK, 0.85, 5, 18, 0.07, id); // (mud)
-      // sticks woven over the mud at all angles, each bent to the dome
-      for (let i = 0; i < (lod ? 0 : 48); i++) {
-        const a0 = r(50 + i) * 6.2832, th = 0.08 + r(120 + i) * 1.05, da = (r(190 + i) - 0.5) * 1.2, dt = (r(260 + i) - 0.5) * 0.55;
-        const sp = (aa: number, tt: number): V3 => [p[0] + Math.cos(aa) * R * Math.cos(tt) * 1.035, p[1] + Math.sin(aa) * R * 0.92 * Math.cos(tt) * 1.035, z0 + Math.sin(tt) * RZ * 1.05];
-        T(K, sp(a0 - da / 2, th - dt / 2), sp(a0 + da / 2, th + dt / 2), 0.028, 0.018, SLOT.TIMBER, 5, 0.85 + 0.4 * r(330 + i));
+    if (r(1) < 0.8) {
+      const p = at(0.25, 0.25), R = 0.52, RZ = 0.36, z0 = p[2] - 0.05;
+      apron(K, p[0], p[1], fz, R * 1.05, id + 1);
+      dome(K, p[0], p[1], z0, R, R * 0.92, RZ, SLOT.PLANK, 0.8, 6, 20, 0.05, id); // (mud, smooth between the sticks)
+      // short sticks woven over the mud: they lean one way and the other in turn, hugging the dome, thick at the foot
+      const n = lod ? 34 : mid1 ? 130 : 230;
+      for (let i = 0; i < n; i++) {
+        const th = 0.05 + 1.3 * Math.pow((i + 0.5) / n, 1.15), a0 = i * 2.39996 + 0.5 * r(50 + i), o = (i % 2 ? 0.55 : -0.55) + 0.6 * (r(190 + i) - 0.5), len = 0.14 + 0.12 * r(260 + i);
+        const da = (Math.cos(o) * len) / (R * Math.max(0.3, Math.cos(th))), dt = (Math.sin(o) * len) / R;
+        const sp = (aa: number, tt: number, lift: number): V3 => [p[0] + Math.cos(aa) * R * Math.cos(tt) * lift, p[1] + Math.sin(aa) * R * 0.92 * Math.cos(tt) * lift, z0 + Math.sin(tt) * RZ * lift];
+        const w = (0.012 + 0.008 * r(120 + i)) * (lod ? 2 : 1);
+        tube(K, sp(a0 - da / 2, th - dt / 2, 1.015), sp(a0 + da / 2, th + dt / 2, 1.07), w, w * 0.55, i % 5 === 0 ? SLOT.PLANK : SLOT.TIMBER, 3, 0.7 + 0.75 * r(330 + i));
       }
-      for (let i = 0; i < (lod ? 10 : 0); i++) { const a = (i / 10) * 6.2832 + r(i), t0 = 0.1 + 0.5 * r(20 + i), sp = (aa: number, tt: number): V3 => [p[0] + Math.cos(aa) * R * Math.cos(tt) * 1.1, p[1] + Math.sin(aa) * R * 0.92 * Math.cos(tt) * 1.1, z0 + Math.sin(tt) * RZ * 1.12]; tube(K, sp(a - 0.5, t0), sp(a + 0.4, t0 + 0.35), 0.03, 0.02, SLOT.TIMBER, 3, 1.1); }
-      const dd = downAt(p); H(p[0] + dd[0] * 0.42, p[1] + dd[1] * 0.42, p[2] - 0.03, 0.09, dd, id + 2, false, SLOT.PLANK, 0.8);
+      const dd = downAt(p); H(p[0] + dd[0] * 0.48, p[1] + dd[1] * 0.48, p[2] - 0.02, 0.085, dd, id + 2, false, SLOT.PLANK, 0.8);
     } else { const p = at(0.45, 0.5); dome(K, p[0], p[1], p[2] - 0.03, 0.22, 0.18, 0.07, SLOT.PLANK, 0.85, 2, 9, 0.3, id); for (let i = 0; i < 5; i++) { const a = r(1 + i) * 3.1416; T(K, [p[0] + Math.cos(a) * 0.15, p[1] + Math.sin(a) * 0.12, p[2] + 0.03], [p[0] - Math.cos(a) * 0.15 + 0.02, p[1] - Math.sin(a) * 0.12, p[2] + 0.06], 0.02, 0.014, SLOT.TIMBER, 5); } }
   } else if (home === 4) { // owl tree: a tall, thick, gnarled trunk, the round hole high up, a perch branch below it, a broken leafy crown
     const p = at(0.5, 0.5), z1 = p[2] + 1.8 + 0.3 * r(2), lean = 0.1 * (r(3) - 0.5), dd = downAt(p, 0.2), zh = p[2] + 1.25;
@@ -298,11 +356,11 @@ function feature(K: Kit, c: States, k: number, home: number, seed: number, xy: (
     for (let i = 0; i < 6; i++) { const a = 0.4 + 0.45 * i + r(i), q = at(0.3 + 0.4 * r(20 + i), 0.2 + 0.6 * r(24 + i)); ball(K, q[0] + side[0] * 0.25, q[1] + side[1] * 0.25, q[2] + 0.02, 0.06 + 0.04 * r(8 + i), 0.05 + 0.04 * r(9 + i), 0.04, i % 2 ? SLOT.STONE1 : SLOT.STONE, 0.95, 2, 7, 0.1, id + i); void a; }
     for (let i = 0; i < 3; i++) { const q = at(0.15 + 0.7 * r(40 + i), 0.1 + 0.15 * r(44 + i)); reedClump(K, q[0], q[1], q[2] - 0.01, id + 20 + i); }
   } else if (home === 8) { // molehills: a scatter of small earth heaps joined by a low ridge of a tunnel, each with a dark dot
-    for (let i = 0; i < 5; i++) {
-      const q = at(0.15 + 0.7 * r(1 + i), 0.15 + 0.7 * r(7 + i)), rr = 0.11 + 0.08 * r(13 + i);
+    for (let i = 0; i < 3; i++) {
+      const q = at([0.7, 0.25, 0.75][i]! + 0.1 * (r(1 + i) - 0.5), [0.2, 0.7, 0.75][i]! + 0.1 * (r(7 + i) - 0.5)), rr = 0.1 + 0.05 * r(13 + i);
       apron(K, q[0], q[1], fz, rr * 1.7, id + i);
       dome(K, q[0], q[1], q[2] - 0.015, rr, rr * 0.92, rr * 0.55, SLOT.PLANK, 1.0, K.mid ? 3 : 4, K.mid ? 9 : 12, 0.25, id + i);
-      dome(K, q[0] + rr * 0.1, q[1], q[2] + rr * 0.5 - 0.02, rr * 0.3, rr * 0.28, rr * 0.07, SLOT.DARK, 0.7, 2, 8, 0, id + i);
+      dome(K, q[0], q[1], q[2] + rr * 0.42 - 0.012, rr * 0.5, rr * 0.46, rr * 0.22, SLOT.PLANK, 0.85, 2, 9, 0.5, id + i + 7); // (loose soil on the crown, no black dot)
       for (let j = 0; j < (thin ? 0 : 9); j++) { const a = r(40 + i * 9 + j) * 6.2832, d = rr * (0.5 + 0.8 * r(90 + i * 9 + j)), x = q[0] + Math.cos(a) * d, y = q[1] + Math.sin(a) * d, cr = rr * (0.09 + 0.1 * r(140 + i * 9 + j)); dome(K, x, y, fz(x, y) + rr * 0.5 * Math.max(0, 1 - (d / rr) ** 2) - 0.012, cr, cr, cr * 0.8, j % 3 ? SLOT.PLANK : SLOT.TIMBER, 1.05, 2, 6, 0.2, id + j); }
     }
   } else if (home === 9) { // boar: a muddy wallow ringed with trampled earth, and a nest of piled branches and dry grass
@@ -316,7 +374,7 @@ function feature(K: Kit, c: States, k: number, home: number, seed: number, xy: (
     const p = at(0.5, 0.5), a = r(1) * 3.1416, ux = Math.cos(a), uy = Math.sin(a);
     dome(K, p[0], p[1], p[2] - 0.03, 0.34, 0.28, 0.16, SLOT.PLANK, 1.1, 3, 12, 0.3, id);
     dome(K, p[0] + 0.14, p[1] - 0.08, p[2] - 0.02, 0.2, 0.18, 0.1, SLOT.LEAF, 0.95, 2, 9, 0.3, id + 1);
-    T(K, [p[0] - ux * 0.5 + uy * 0.3, p[1] - uy * 0.5 - ux * 0.3, p[2] + 0.06], [p[0] + ux * 0.45 + uy * 0.3, p[1] + uy * 0.45 - ux * 0.3, p[2] + 0.07], 0.06, 0.05, SLOT.TIMBER, 9);
+    roundLog(K, [p[0] - ux * 0.45 + uy * 0.3, p[1] - uy * 0.45 - ux * 0.3, p[2] + 0.07], [p[0] + ux * 0.4 + uy * 0.3, p[1] + uy * 0.4 - ux * 0.3, p[2] + 0.075], 0.085, id + 5);
     
   } else if (home === 11) { // deer bed: a flattened oval of pressed grass ringed by ferns and bramble
     const p = at(0.5, 0.5);

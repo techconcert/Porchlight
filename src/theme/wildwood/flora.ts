@@ -4,6 +4,7 @@
 // mushrooms, mossy rocks, logs and stumps. Every builder takes a level of detail (0 detail, 1 mid, 2 far) so the far tier is the same shape reduced.
 import { Builder, V, RGB, col, mulc, mixc, rnd, circleSec, sweep, blob, smooth, clamp } from '../geo';
 import type { TreeKind } from '../types';
+import { unionRadius, type Ball } from './union';
 
 // ---------------------------------------------------------------------------------------------- palette
 export const C = {
@@ -66,6 +67,41 @@ export function lump(b: Builder, c: V, r: V, base: RGB, o: LumpOpts): void {
   }
 }
 
+/** A crown as one merged soft mass over `balls` (positions from `c`): leaf-clump bumps, each clump lit from above, dark underneath, smooth normals, and `leaves` pointed tips standing out of it. */
+function crown(b: Builder, c: V, balls: Ball[], core: number, o: { seed: number; rows: number; cols: number; lo: RGB; mid: RGB; hi: RGB; leaves?: number; clumps?: number }): void {
+  const all = [...balls];
+  for (let i = 0; i < (o.clumps ?? 0); i++) { // small bumps over the surface
+    const h = 0.95 - 1.5 * ((i + 0.5) / o.clumps!), a = i * 2.39996 + o.seed, q = Math.sqrt(1 - h * h), u: V = [Math.cos(a) * q, h, Math.sin(a) * q], k = unionRadius(balls, u, core) * 0.88;
+    all.push([u[0] * k, u[1] * k, u[2] * k, k * (0.24 + 0.1 * rnd(o.seed, i, 4))]);
+  }
+  const at = (u: V, j = 0): V => { const k = unionRadius(all, u, core) * (1 + j); return [c[0] + u[0] * k, c[1] + u[1] * k * (u[1] < 0 ? 0.8 : 1), c[2] + u[2] * k]; };
+  const P = Array.from({ length: o.rows + 1 }, (_, i) => Array.from({ length: o.cols }, (_, j): V => { const th = (i / o.rows) * Math.PI, ph = (j / o.cols) * Math.PI * 2; return at([Math.sin(th) * Math.cos(ph), Math.cos(th), Math.sin(th) * Math.sin(ph)], i > 0 && i < o.rows ? (rnd(o.seed, i, j) - 0.5) * 0.13 : 0); }));
+  let y0 = 1e9, y1 = -1e9;
+  for (const row of P) for (const p of row) { y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }
+  const tint = (p: V, n: number): RGB => {
+    const x = p[0] - c[0], y = p[1] - c[1], z = p[2] - c[2], l = Math.hypot(x, y, z) || 1;
+    let best = -1, lift = 0; // which ball this point belongs to: each clump is lighter on its own top
+    for (const [bx, by, bz, r] of all) { const d = 1 - Math.abs(Math.hypot(x - bx, y - by, z - bz) - r) / r; if (d > best) { best = d; lift = (y - by) / r; } }
+    const t = clamp(((p[1] - y0) / (y1 - y0)) * 0.75 + 0.14 + 0.26 * clamp(lift, -1, 1) + 0.1 * (n - 0.5));
+    return mulc(t < 0.5 ? mixc(o.lo, o.mid, t * 2) : mixc(o.mid, o.hi, (t - 0.5) * 2), 0.9 + 0.1 * clamp(l / (core * 1.8)));
+  };
+  const from = b.pos.length / 3;
+  b.add(P, (i, j, p) => tint(p, rnd(o.seed + 9, i, j)), { wrapJ: true, inside: c, group: 'leaf' });
+  const q = b.xf(c);
+  for (let v = from * 3; v < b.pos.length; v += 3) {
+    const l = Math.hypot(b.nor[v]!, b.nor[v + 1]!, b.nor[v + 2]!) || 1, dx = b.pos[v]! - q[0], dy = b.pos[v + 1]! - q[1], dz = b.pos[v + 2]! - q[2], m = Math.hypot(dx, dy, dz) || 1;
+    b.nor[v] = b.nor[v]! / l * 0.55 + dx / m * 0.45; b.nor[v + 1] = b.nor[v + 1]! / l * 0.55 + dy / m * 0.45; b.nor[v + 2] = b.nor[v + 2]! / l * 0.55 + dz / m * 0.45;
+  }
+  for (let k = 0; k < (o.leaves ?? 0); k++) {
+    const h = 1 - 2 * ((k + 0.5) / o.leaves!), a = k * 2.39996 + o.seed, s = Math.sqrt(1 - h * h), n: V = [Math.cos(a) * s, h, Math.sin(a) * s], p = at(n, -0.03), L = 0.05 + 0.035 * rnd(o.seed + 3, k), w = rnd(o.seed + 4, k) * 6.28;
+    const u: V = [-Math.sin(a) * Math.cos(w) - h * Math.cos(a) * Math.sin(w), s * Math.sin(w), Math.cos(a) * Math.cos(w) - h * Math.sin(a) * Math.sin(w)];
+    const v: V = [n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0]];
+    const pt = (du: number, dv: number, dn: number): V => [p[0] + u[0] * du + v[0] * dv + n[0] * dn, p[1] + u[1] * du + v[1] * dv + n[1] * dn - dn * 0.25, p[2] + u[2] * du + v[2] * dv + n[2] * dn];
+    const k0 = mulc(tint(p, rnd(o.seed + 6, k)), 1.04 + 0.16 * rnd(o.seed + 7, k)), tip = pt(L, 0, L * 0.75);
+    b.add([[pt(-L * 0.1, 0, 0), pt(-L * 0.1, 0, 0)], [pt(L * 0.3, -L * 0.5, L * 0.55), pt(L * 0.3, L * 0.5, L * 0.55)], [tip, tip]], () => k0, { out: n, group: 'leaf' });
+  }
+}
+
 /** A tapering limb from A to B bent through a control point (a fork), radius r0 to r1. */
 function limb(b: Builder, A: V, M: V, B: V, r0: number, r1: number, color: RGB, lod: number): void {
   sweep(b, [A, M, B], circleSec(r0, lod ? 5 : 7), (t, m) => mulc(color, (0.85 + 0.15 * ((m % 3) / 2)) * (0.9 + 0.15 * t)), { up: [0, 1, 0], round: 0.7, scale: (t) => 1 - (1 - r1 / r0) * t });
@@ -83,8 +119,7 @@ function oak(b: Builder, lod: number, seed: number): void {
   const j = (i: number, a = 1) => (rnd(seed, i) - 0.5) * 2 * a;
   if (lod === 2) {
     sweep(b, [[0, -0.02, 0], [0, 0.55, 0]], circleSec(0.075, 5), () => C.bark, { up: [0, 0, 1], round: 0.3, scale: (t) => 1.5 - 0.7 * t });
-    lump(b, [0, 1.0, 0], [0.62, 0.5, 0.58], C.oakM, { seed, rows: 3, cols: 11, amp: 0.2, ao: 0.4 });
-    lump(b, [0.05, 1.34, 0.02], [0.3, 0.2, 0.28], C.oakM, { seed: seed + 1, rows: 3, cols: 9, amp: 0.2, tone: 1.1 });
+    crown(b, [0, 1.02, 0], [[0, 0, 0, 0.45], [0.3, -0.12, 0.05, 0.3], [-0.28, -0.08, -0.12, 0.3], [0, -0.1, 0.3, 0.28], [0.03, 0.3, 0, 0.27]], 0.3, { seed, rows: 5, cols: 10, lo: mulc(C.oakD, 0.85), mid: C.oakM, hi: C.oakT, clumps: 7 });
     return;
   }
   trunk(b, 0.62, 0.075, C.bark, lod, seed);
@@ -92,15 +127,11 @@ function oak(b: Builder, lod: number, seed: number): void {
   limb(b, [0.01, 0.5, 0], [0.12, 0.62, 0.02], [0.3, 0.86, 0.1], 0.034, 0.014, C.bark, lod);
   limb(b, [0.01, 0.52, 0], [-0.1, 0.66, -0.06], [-0.28, 0.92, -0.14], 0.032, 0.014, C.bark, lod);
   if (!lod) limb(b, [0.0, 0.55, 0], [0.0, 0.7, 0.12], [-0.04, 0.9, 0.3], 0.028, 0.012, C.bark, lod);
-  const rows = lod ? 4 : 6, cols = lod ? 9 : 13, f = 1, soft: V = [0, 0.98, 0];
-  // lower ring, middle ring, crown, and the dark under-fill that hides the fork tops
-  lump(b, [0, 0.82, 0], [0.34, 0.2, 0.34], C.oakD, { seed: seed + 20, rows: 3, cols, amp: 0.1, ao: 0.3, tone: 0.9 });
-  const ring1 = lod ? 3 : 5;
-  for (let k = 0; k < ring1; k++) { const a = (k / ring1) * Math.PI * 2 + j(k, 0.35), d = 0.36 + 0.04 * j(k + 9), r = 0.29 + 0.07 * rnd(seed, k + 3); lump(b, [Math.cos(a) * d * f, 0.86 + 0.08 * j(k + 4), Math.sin(a) * d * f], [r, r * 0.78, r * 0.95], [C.oakD, C.oakM, C.oakM][k % 3]!, { seed: seed + k, rows, cols, amp: 0.2, soft, leaves: lod ? 0 : 34, ao: 0.25, tone: 0.94 + 0.08 * (k % 2) }); }
-  const ring2 = lod ? 2 : 4;
-  for (let k = 0; k < ring2; k++) { const a = (k / ring2) * Math.PI * 2 + 0.6 + j(k + 12, 0.4), d = 0.2 + 0.05 * j(k + 14), r = 0.27 + 0.05 * rnd(seed, k + 16); lump(b, [Math.cos(a) * d, 1.1 + 0.06 * j(k + 18), Math.sin(a) * d], [r, r * 0.8, r], [C.oakM, C.oakL, C.oakM][k % 3]!, { seed: seed + 30 + k, rows, cols, amp: 0.2, soft, leaves: lod ? 0 : 34, tone: 1.0 }); }
-  lump(b, [0.03 * j(40), 1.34, 0.03 * j(41)], [0.31, 0.24, 0.3], C.oakL, { seed: seed + 50, rows, cols, amp: 0.2, soft, leaves: lod ? 0 : 44, tone: 1.02 });
-  if (!lod) for (let k = 0; k < 9; k++) { const a = rnd(seed, k + 60) * Math.PI * 2, el = -0.1 + rnd(seed, k + 70) * 1.3, R = 0.4 + 0.22 * Math.cos(el) * 0.6, y = 0.98 + 0.42 * Math.sin(el) - 0.1; lump(b, [Math.cos(a) * Math.cos(el) * R, y, Math.sin(a) * Math.cos(el) * R], [0.11, 0.085, 0.11], k % 3 ? C.oakL : C.oakM, { seed: seed + 80 + k, rows: 3, cols: 7, soft, leaves: 9, amp: 0.3, hi: C.oakT, tone: 1.05 }); }
+  const balls: Ball[] = [[0, 0.02, 0, 0.4]];
+  for (let k = 0; k < 5; k++) { const a = (k / 5) * Math.PI * 2 + j(k, 0.35), d = 0.34 + 0.05 * j(k + 9); balls.push([Math.cos(a) * d, -0.14 + 0.09 * j(k + 4), Math.sin(a) * d, 0.25 + 0.07 * rnd(seed, k + 3)]); }
+  for (let k = 0; k < 3; k++) { const a = (k / 3) * Math.PI * 2 + 0.6 + j(k + 12, 0.4); balls.push([Math.cos(a) * 0.23, 0.17 + 0.07 * j(k + 18), Math.sin(a) * 0.23, 0.25 + 0.05 * rnd(seed, k + 16)]); }
+  balls.push([0.04 * j(40), 0.36, 0.04 * j(41), 0.24]);
+  crown(b, [0, 1.02, 0], balls, 0.25, { seed, rows: lod ? 9 : 15, cols: lod ? 13 : 22, lo: mulc(C.oakD, 0.8), mid: C.oakM, hi: C.oakT, leaves: lod ? 120 : 250, clumps: lod ? 12 : 24 });
 }
 
 /** One drooping bough tier of a spruce at height y: a soft cone that sags to scalloped bough ends which turn up at the tip, and a dark underside tucking back to the trunk. */
@@ -137,11 +168,14 @@ function birch(b: Builder, lod: number, seed: number): void {
   if (!lod) for (let k = 0; k < 11; k++) { const y = 0.12 + 0.085 * k, a = k * 2.4 + rnd(seed, k) * 2, rr = 0.044 * (1 - 0.4 * y) * 0.95; blob(b, [Math.cos(a) * rr + 0.01 * Math.sin(y * 6), y, Math.sin(a) * rr], [0.014 + 0.01 * rnd(seed, k + 8), 0.006, 0.014], () => C.birchD, { rows: 2, cols: 5, rot: -a }); }
   limb(b, [0.01, 0.72, 0], [0.12, 0.86, 0.04], [0.26, 1.1, 0.08], 0.022, 0.01, C.birchBark, lod);
   limb(b, [0.01, 0.76, 0], [-0.1, 0.92, -0.04], [-0.22, 1.18, -0.1], 0.02, 0.009, C.birchBark, lod);
-  const rows = lod ? 4 : 6, cols = lod ? 9 : 12, ring = lod ? 3 : 6, soft: V = [0, 1.12, 0];
-  for (let k = 0; k < ring; k++) { const a = (k / ring) * Math.PI * 2 + j(k, 0.4), d = 0.2 + 0.05 * j(k + 3), y = 0.98 + 0.1 * (k % 3) + 0.05 * j(k + 7), r = 0.19 + 0.05 * rnd(seed, k + 11); lump(b, [Math.cos(a) * d, y, Math.sin(a) * d], [r, r * 1.05, r], [C.biD, C.biM, C.biL][k % 3]!, { seed: seed + k, rows, cols, amp: 0.22, soft, leaves: lod ? 0 : 26, ao: 0.2, tone: 0.95 + 0.08 * (k % 2) }); }
-  lump(b, [0.02, 1.34, 0], [0.22, 0.26, 0.2], C.biL, { seed: seed + 40, rows, cols, amp: 0.22, soft, leaves: lod ? 0 : 30, tone: 1.04 });
-  lump(b, [0, 1.1, 0], [0.26, 0.3, 0.26], C.biD, { seed: seed + 41, rows: 3, cols, amp: 0.1, ao: 0.3, tone: 0.9 });
-  if (!lod) for (let k = 0; k < 6; k++) { const a = rnd(seed, k + 50) * Math.PI * 2, y = 1.0 + 0.4 * rnd(seed, k + 55); lump(b, [Math.cos(a) * 0.3, y, Math.sin(a) * 0.3], [0.085, 0.075, 0.085], C.biL, { seed: seed + 60 + k, rows: 3, cols: 6, soft, leaves: 8, amp: 0.3, hi: [0.8, 0.9, 0.35], tone: 1.05 }); }
+  limb(b, [0.0, 0.66, 0], [-0.04, 0.8, 0.12], [-0.06, 0.96, 0.26], 0.016, 0.008, C.birchBark, lod);
+  // light and airy: small separate sprays on the branch ends, with sky and pale bark between them
+  const sprays: [number, number, number, number][] = [[0.27, 1.11, 0.09, 0.17], [-0.24, 1.19, -0.11, 0.16], [-0.07, 0.97, 0.27, 0.14], [0.02, 1.43, 0.0, 0.18], [0.05, 1.08, -0.24, 0.13], [0.15, 1.3, 0.12, 0.13], [-0.14, 1.34, 0.08, 0.12]];
+  sprays.forEach(([x, y, z, r], k) => {
+    const balls: Ball[] = [[0, 0, 0, r * 0.8]];
+    for (let q = 0; q < 4; q++) { const a = q * 1.7 + k + rnd(seed, k, q) * 1.2; balls.push([Math.cos(a) * r * 0.65, (rnd(seed, k, q + 9) - 0.6) * r, Math.sin(a) * r * 0.65, r * 0.5]); }
+    crown(b, [x + 0.03 * j(k), y + 0.04 * j(k + 7), z + 0.03 * j(k + 3)], balls, r * 0.55, { seed: seed + k * 11, rows: lod ? 5 : 7, cols: lod ? 7 : 11, lo: C.biD, mid: C.biM, hi: k % 2 ? C.biL : mixc(C.biL, [0.9, 0.95, 0.4], 0.3), leaves: lod ? 14 : 54, clumps: lod ? 0 : 7 });
+  });
 }
 
 export const TREE_VARIANTS = 3;
@@ -225,13 +259,13 @@ export function boulder(b: Builder, x: number, z: number, r: number, lod: number
   if (lod < 2) lump(b, [x + r * 0.7, r * 0.22, z + r * 0.35], [r * 0.5, r * 0.4, r * 0.45], C.rock, { seed: seed + 4, rows: 3, cols: 7, amp: 0.15, hi: C.rockL, lo: C.rockD, moss: 0.6 });
   if (!lod) { lump(b, [x - r * 0.75, r * 0.12, z + r * 0.5], [r * 0.3, r * 0.22, r * 0.28], C.rockL, { seed: seed + 6, rows: 3, cols: 6, amp: 0.12, lo: C.rockD }); tuft(b, x - r * 0.3, z - r * 0.8, r * 4, seed, 1); }
 }
-/** A fallen mossy log along x: bark ridges, a flared root-end with a pale cut ring at the other, a branch stub and bracket fungi. */
+/** A fallen mossy log along x: a fat round trunk with bark ridges, moss along its back, pale cut ends with rings, a branch stub and bracket fungi. */
 export function log(b: Builder, x: number, z: number, len: number, lod: number, seed = 1): void {
-  const r = 0.034, n = lod ? 6 : 9;
-  sweep(b, [[x - len / 2, r * 0.85, z], [x, r * 0.95, z + 0.004], [x + len / 2, r * 0.85, z]], circleSec(r, n), (t, m) => mulc(mixc(C.bark, C.moss, smooth(0.3, 0.9, (0.5 + 0.5 * Math.sin(t * 9 + seed + m * 0.9)) * (m < n / 2 ? 1 : 0.4))), 0.85 + 0.2 * ((m % 3) / 2)), { up: [0, 1, 0], round: 0.5, scale: (t) => 1 + 0.25 * Math.exp(-14 * (1 - t)) });
-  blob(b, [x + len / 2 + 0.004, r * 0.85, z], [0.006, r * 0.96, r * 0.96], (i) => (i % 2 ? C.wood : C.woodD), { rows: 3, cols: 8 });
-  if (lod < 2) { sweep(b, [[x - len * 0.1, r * 1.5, z + 0.01], [x - len * 0.12, r * 2.6, z + 0.03]], circleSec(0.011, 5), () => C.barkD, { up: [1, 0, 0], round: 0.6 }); }
-  if (!lod) for (let k = 0; k < 2; k++) blob(b, [x - len * (0.2 - 0.3 * k), r * 1.55, z - r * 0.7], [0.022, 0.007, 0.016], (i) => (i < 2 ? C.capTan : C.cream), { rows: 2, cols: 6 });
+  const r = 0.052, n = lod ? 8 : 16, sec = circleSec(r, n).map(([u, v], m): [number, number] => (lod || m % 2 === 0 ? [u * 1.05, v * 1.05] : [u * 0.9, v * 0.9]));
+  sweep(b, [[x - len / 2, r * 0.82, z], [x, r * 0.9, z + 0.004], [x + len / 2, r * 0.82, z]], sec, (t, m) => mulc(mixc(C.bark, C.moss, smooth(0.35, 0.8, (0.55 + 0.45 * Math.sin(t * 11 + seed + m * 1.3)) * (m < n / 2 ? 1.15 : 0.25))), lod || m % 2 === 0 ? 1.18 : 0.72), { up: [0, 1, 0], round: 0.35, scale: (t) => 1.08 - 0.12 * t });
+  for (const sg of [-1, 1]) for (const [k, c, d] of [[1, C.barkD, 0], [0.82, C.wood, 0.002], [0.56, C.woodD, 0.004], [0.3, C.wood, 0.006]] as const) { const rr = r * k * (sg < 0 ? 1.08 : 0.96); blob(b, [x + sg * (len / 2 + d), r * 0.82, z], [0.004, rr, rr], () => c, { rows: 2, cols: lod ? 8 : 14 }); }
+  if (lod < 2) sweep(b, [[x - len * 0.1, r * 1.5, z + 0.01], [x - len * 0.14, r * 2.5, z + 0.04]], circleSec(0.015, 6), () => C.bark, { up: [1, 0, 0], round: 0.6 });
+  if (!lod) { for (let k = 0; k < 2; k++) blob(b, [x - len * (0.2 - 0.3 * k), r * 1.4, z - r * 0.95], [0.026, 0.008, 0.02], (i) => (i < 2 ? C.capTan : C.cream), { rows: 2, cols: 6 }); tuft(b, x + len * 0.28, z + r * 1.2, 0.8, seed, 1); }
 }
 /** A stump: flared roots, pale cut top with rings, moss on one side. */
 export function stump(b: Builder, x: number, z: number, lod: number, seed = 1): void {
