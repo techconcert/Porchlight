@@ -29,14 +29,14 @@ function camel(b: Builder, g: Builder, ox: number, lod: number, load: number, se
   }
   if (load === 3) {
     hullBox(b, ox - 0.085, ox + 0.07, 0.336, 0.17, 0.03, 0.012, palmW, lod);
-    for (const sg of [-1, 1]) for (const x of [-0.075, 0.06]) rod(b, [[ox + x, 0.34, sg * 0.074], [ox + x, 0.47, sg * 0.068]], 0.007, palmD, lod);
+    for (const sg of [-1, 1]) for (const x of [-0.075, 0.06]) rod(b, [[ox + x, 0.34, sg * 0.074], [ox + x, 0.5, sg * 0.072]], 0.007, palmD, lod);
     aboard(b, residents.figure, { x: ox - 0.015, y: 0.355, s: 0.7, seed: seed + 4, leaves: false }, folk(seed + 1), lod);
     // the striped canopy
     const n = [8, 6, 4][lod]!, arc = (x: number, r: number): V[] => Array.from({ length: n + 1 }, (_, i): V => [x, 0.465 + Math.sin((i / n) * Math.PI) * r, -Math.cos((i / n) * Math.PI) * 0.095]);
     const xs = [-0.105, -0.06, -0.015, 0.03, 0.085];
     for (let k = 0; k + 1 < xs.length; k++) b.add([arc(ox + xs[k]!, 0.055 + 0.012 * (k % 2)), arc(ox + xs[k + 1]!, 0.067 - 0.012 * (k % 2))], () => (k % 2 ? cream : cloth), { inside: [ox, 0.4, 0] });
-    lamp(g, [ox + 0.085, 0.45, 0.085], 0.015, LANTERN, lod);
-  } else lamp(g, [ox - 0.09, 0.27, 0.082], 0.012, LANTERN, lod);
+    lamp(g, [ox + 0.06, 0.45, 0.082], 0.015, LANTERN, lod);
+  } else lamp(g, [ox - 0.055, 0.272, 0.072], 0.013, LANTERN, lod);
 }
 
 function donkey(b: Builder, ox: number, lod: number, seed: number): void {
@@ -51,13 +51,14 @@ function panniers(b: Builder, g: Builder, lod: number, seed: number): void {
     pod(b, [0.09, 0.196, sg * 0.082], [0.042, 0.022, 0.03], sg > 0 ? date : col(0x6a8a4a), lod);
   }
   aboard(b, residents.figure, { x: -0.16, y: 0, s: 0.9, seed: seed + 2, sit: 'stride', leaves: false }, folk(seed), lod);
-  rod(b, [[-0.13, 0.19, 0.04], [-0.02, 0.2, 0.02]], 0.004, palmD, lod); // the switch
-  lamp(g, [0.04, 0.2, 0.108], 0.011, LANTERN, lod);
+  rod(b, [[-0.15, 0.2, 0.035], [-0.07, 0.19, 0.02], [0.005, 0.16, 0]], 0.0055, palmD, lod); // the lead rope
+  lamp(g, [0.09, 0.2, 0.11], 0.012, LANTERN, lod);
 }
 /** Two tall wheels, a palm-wood bed heaped with baskets of dates, a donkey in the shafts. */
 function dateCart(b: Builder, g: Builder, lod: number, seed: number): void {
   const st = { tyre: palmD, hub: col(0x45424a), spokes: 8, width: 0.028 };
   hullBox(b, -0.29, -0.05, 0.12, 0.165, 0.028, 0.012, palmW, lod);
+  rod(b, [[-0.18, 0.092, -0.11], [-0.18, 0.092, 0.11]], 0.011, palmD, lod); // the axle
   for (const sg of [-1, 1]) {
     hullBox(b, -0.29, -0.05, 0.155, 0.022, 0.045, 0.009, palmW, lod, { z: sg * 0.078 });
     wheel(b, -0.18, sg * 0.11, 0.092, st, lod);
@@ -67,12 +68,13 @@ function dateCart(b: Builder, g: Builder, lod: number, seed: number): void {
     pod(b, [x, 0.165, z], [0.042, 0.034, 0.042], basket, lod);
     pod(b, [x, 0.195, z], [0.036, 0.026, 0.036], date, lod);
   }
+  hullBox(b, -0.11, -0.055, 0.152, 0.14, 0.045, 0.012, palmD, lod); // the driver's bench
   aboard(b, residents.figure, { x: -0.08, y: 0.17, s: 0.7, seed: seed + 1 }, folk(seed + 2), lod);
   donkey(b, 0.16, lod, seed + 1);
-  lamp(g, [-0.295, 0.2, 0.085], 0.015, LANTERN, lod);
+  lamp(g, [-0.29, 0.182, 0.08], 0.015, LANTERN, lod);
 }
 /** A rope from the follower's nose to the tail ahead. */
-const lead = (b: Builder, x0: number, x1: number, lod: number): void => rod(b, [[x0, 0.36, 0], [x1, 0.26, 0]], 0.004, rope, lod);
+const lead = (b: Builder, x0: number, x1: number, lod: number): void => rod(b, [[x0, 0.36, 0], [(x0 + x1) / 2, 0.25, 0], [x1, 0.2, 0]], lod === 2 ? 0.006 : 0.0045, rope, lod);
 
 const kind = (id: string, share: number, speed: number, parks: boolean, fn: (b: Builder, g: Builder, lod: number, seed: number) => void): VehicleKind => ({
   id, share, speed, travelHeight: 0, parks,
@@ -80,7 +82,7 @@ const kind = (id: string, share: number, speed: number, parks: boolean, fn: (b: 
 });
 export const mobility: MobilityKit = { vehicles: [
   kind('camel', 30, 0.6, true, (b, g, lod, seed) => camel(b, g, 0.04, lod, 1, seed)),
-  kind('camelstring', 15, 0.55, false, (b, g, lod, seed) => { camel(b, g, 0.2, lod, 1, seed + 1); camel(b, g, -0.35, lod, 2, seed + 3); if (lod < 2) lead(b, -0.08, 0.05, lod); }),
+  kind('camelstring', 15, 0.55, false, (b, g, lod, seed) => { camel(b, g, 0.2, lod, 1, seed + 1); camel(b, g, -0.35, lod, 2, seed + 3); lead(b, -0.07, 0.08, lod); }),
   kind('donkey', 20, 0.6, true, panniers),
   kind('datecart', 20, 0.55, true, dateCart),
   kind('litter', 15, 0.5, true, (b, g, lod, seed) => camel(b, g, 0.04, lod, 3, seed + 2)),

@@ -58,9 +58,14 @@ function balloon(b: Builder, g: Builder, lod: number, seed: number): void {
   envelope(b, (t, a) => { const th = t * Math.PI * 0.84, r = 0.17 * Math.sin(th) + 0.045 * t * t, y = mid + 0.17 * Math.cos(th) - 0.035 * t * t * t; return [Math.cos(a) * r, y, Math.sin(a) * r]; }, [0, mid, 0], lod, env, band, (t) => (t > 0.34 && t < 0.56) || t < 0.08);
   basket(b, 0.02, 0.1, 0.078, lod);
   rider(b, -0.015, 0.07, -0.022, seed + 1, lod, 'sit', 0.55); rider(b, 0.028, 0.07, 0.03, seed + 4, lod, 'sit', 0.5, true);
-  for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2 + Math.PI / 4; rod(b, [[Math.cos(a) * 0.075, 0.1, Math.sin(a) * 0.075], [Math.cos(a) * 0.075, 0.29, Math.sin(a) * 0.075]], 0.0048, rope, lod); }
+  for (let i = 0; i < 4; i++) { // the ropes up to the mouth of the envelope, and the burner's frame between them
+    const a = (i / 4) * Math.PI * 2 + Math.PI / 4, c = Math.cos(a), s = Math.sin(a);
+    rod(b, [[c * 0.075, 0.1, s * 0.075], [c * 0.122, 0.272, s * 0.122]], 0.0055, rope, lod);
+    rod(b, [[c * 0.11, 0.245, s * 0.11], [0, 0.245, 0]], 0.0055, steel, lod);
+  }
   lamp(g, [0, 0.265, 0], 0.024, col(0xffa848), lod);
   lamp(g, [0.085, 0.085, 0], 0.012, LANTERN, lod);
+  rod(b, [[-0.06, 0.06, 0], [-0.1, 0.06, 0]], 0.008, steel, lod);
   rotor(b, -0.1, 0.06, 0, 0.048, brass, lod); // the little push screw that steers it
 }
 

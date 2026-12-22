@@ -343,7 +343,8 @@ export function boatGeometry(b: Boat): BufferGeometry {
   if (b.kind === 2) {
     parts.push(hull(1.5, 0.62, 0.2, 0.1, b.hull, cream, wood));
     parts.push(bake(rbox(0.12, 0.05, 0.52, 0.02), wood, new Matrix4().makeTranslation(0.0, -0.02, 0)));
-    for (const s of [-1, 1]) parts.push(bake(rbox(0.9, 0.03, 0.05, 0.015), wood, tf(0.05, 0.1, s * 0.4, s * 0.42)));
+    for (const s of [-1, 1]) parts.push( // the oars: handles by the rower, blades out over the water
+      bake(rbox(0.9, 0.035, 0.05, 0.015), wood, tf(-0.1, 0.13, s * 0.48, s * 1.2)), bake(rbox(0.22, 0.02, 0.11, 0.01), wood, tf(-0.27, 0.13, s * 0.92, s * 1.2)));
     parts.push(figureGeometry(theme().residents.figure, { x: -0.08, y: 0.085, z: 0, yaw: -1.57, s: 1.35, seed: 0, coat: col(b.coat), sit: 'sit' }));
   } else if (b.kind === 1) {
     parts.push(hull(2.6, 0.95, 0.34, 0.14, b.hull, cream, wood));

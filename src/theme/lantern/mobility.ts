@@ -26,12 +26,13 @@ const pole = (b: Builder, a: V, c: V, r: number): void => { sweep(b, [a, [(a[0] 
 function palanquin(b: Builder, g: Builder, seed: number, lod: number, bob: number): void {
   const curtain = seedPick(CURTAINS, seed), jy = 0.19;
   const bx = 0.215, coat1 = seedPick(JACKETS, seed), coat2 = seedPick(JACKETS, seed, 3);
-  bearer(b, -bx, 0.058, lod, coat2, seed);
-  bearer(b, bx, 0.058, lod, coat1, seed + 1);
+  bearer(b, -bx, lod === 2 ? 0.03 : 0.058, lod, coat2, seed);
+  bearer(b, bx, lod === 2 ? 0.03 : 0.058, lod, coat1, seed + 1);
   if (lod === 2) {
     sweep(b, [[-0.095, 0.125, 0], [0.095, 0.125, 0]], sec(0.1, 0.09, 0.03, lod), () => curtain, { up: [0, 1, 0], round: 0.7 });
     dome(b, [0, 0.182, 0], [0, 1, 0], [1, 0, 0], 0.115, 0.1, 0.05, () => straw, 1, 6);
     pole(b, [-0.33, jy, 0], [0.33, jy, 0], 0.011);
+    for (const sx of [-0.07, 0.07]) rod(b, [[sx, jy, 0], [sx, 0.17, 0]], 0.005, rope, lod);
     return;
   }
   pole(b, [-0.34, jy + 0.005, 0], [0.34, jy + 0.005, 0], 0.012);
@@ -57,7 +58,7 @@ function porter(b: Builder, seed: number, lod: number): void {
   bearer(b, 0.05, 0, lod, coat, seed);
   if (lod === 2) {
     pole(b, [0, py, -half - 0.04], [0, py, half + 0.04], 0.01);
-    for (const sg of [-1, 1]) pod(b, [0, 0.07, sg * half], [0.044, 0.042, 0.044], kind === 0 ? straw : kind === 1 ? wood : strawD, lod);
+    for (const sg of [-1, 1]) { rod(b, [[0, py, sg * half], [0, 0.09, sg * half]], 0.005, rope, lod); pod(b, [0, 0.07, sg * half], [0.044, 0.042, 0.044], kind === 0 ? straw : kind === 1 ? wood : strawD, lod); }
     return;
   }
   sweep(b, [[0, py, -half - 0.05], [0, py + 0.012, 0], [0, py, half + 0.05]], circleSec(0.011, 5), (t) => mixc(bamboo, bambooD, 0.4 * t), { up: [1, 0, 0], round: 0.5, full: true });
@@ -110,8 +111,8 @@ function oxcart(b: Builder, g: Builder, seed: number, lod: number): void {
   for (const sg of [-1, 1]) plankWheel(b, -0.14, 0.066, sg * 0.1, 0.066, lod);
   aboard(b, residents.figure, { x: -0.065, y: 0.125, s: 0.68, seed: seed + 5 }, { coat: seedPick(JACKETS, seed), hat: straw }, lod);
   if (lod === 2) pod(b, [-0.19, 0.17, 0], [0.11, 0.065, 0.09], strawD, lod);
-  if (lod < 2) for (const sg of [-1, 1]) beam(b, [-0.1, 0.09, sg * 0.05], [0.1, 0.17, sg * 0.036], 0.012, 0.012, 0.005, () => wood);
-  if (lod < 2) rod(b, [[-0.3, 0.11, 0.08], [-0.3, 0.2, 0.08]], 0.005, woodD, lod); // the night lantern at the back
+  for (const sg of [-1, 1]) beam(b, [-0.1, 0.09, sg * 0.05], [0.12, 0.17, sg * 0.036], 0.012, 0.012, 0.005, () => wood);
+  rod(b, [[-0.3, 0.11, 0.08], [-0.3, 0.2, 0.08]], 0.005, woodD, lod); // the night lantern at the back
   lamp(g, [-0.3, 0.205, 0.08], 0.017, col(0xff9a50), lod);
 }
 
@@ -121,15 +122,17 @@ function wheelbarrow(b: Builder, seed: number, lod: number): void {
   plankWheel(b, cx, r, 0, r, lod, 0.02);
   if (lod === 2) {
     pod(b, [cx, 0.23, 0], [0.1, 0.048, 0.07], col(0xd9c9a0), lod);
-    for (const sg of [-1, 1]) rod(b, [[0.12, 0.17, sg * 0.062], [-0.16, 0.12, sg * 0.05]], 0.011, wood, lod);
+    for (const sg of [-1, 1]) rod(b, [[0.12, 0.17, sg * 0.062], [-0.19, 0.12, sg * 0.05]], 0.011, wood, lod);
+    for (const sg of [-1, 1]) rod(b, [[cx, 0.215, sg * 0.05], [cx, r, sg * 0.022]], 0.008, woodD, lod);
     bearer(b, -0.2, 0, lod, seedPick(JACKETS, seed), seed);
     return;
   }
   for (const sg of [-1, 1]) {
     // handle: from the front of the frame past the wheel back to the pusher's hands
-    sweep(b, [[0.12, 0.15, sg * 0.065], [cx, 0.17, sg * 0.065], [-0.16, 0.115, sg * 0.05]], circleSec(0.011, 5), () => wood, { up: [0, 0, 1], round: 0.5, full: true });
+    sweep(b, [[0.12, 0.15, sg * 0.065], [cx, 0.17, sg * 0.065], [-0.19, 0.125, sg * 0.05]], circleSec(0.011, 5), () => wood, { up: [0, 0, 1], round: 0.5, full: true });
     sweep(b, [[cx, 0.17, sg * 0.065], [cx, r, sg * 0.04]], circleSec(0.007, 4), () => woodD, { up: [0, 0, 1], round: 0.5 }); // wheel support
   }
+  for (const sg of [-1, 1]) for (const dx of [-0.06, 0.06]) rod(b, [[cx + dx, 0.215, sg * 0.055], [cx + dx, 0.155, sg * 0.062]], 0.007, woodD, lod); // the posts under the load
   sweep(b, [[cx - 0.085, 0.215, 0], [cx + 0.085, 0.215, 0]], sec(0.13, 0.02, 0.008, lod), () => bamboo, { up: [0, 1, 0], round: 0.5 }); // load platform
   const cols = [col(0xd9c9a0), col(0xc9b48a), col(0xe0d4b8)];
   for (let i = 0; i < 3; i++) blob(b, [cx - 0.05 + i * 0.05, 0.245 + 0.012 * (i % 2), (i - 1) * 0.03], [0.034, 0.03, 0.034], (k) => mulc(cols[i]!, 0.8 + 0.2 * (1 - k / 3)), { rows: 3, cols: lod ? 6 : 8 });
@@ -149,6 +152,8 @@ function festival(b: Builder, g: Builder, seed: number, lod: number): void {
   const n = [8, 6, 4][lod]!, eave = (x: number, y: number, w: number): V[] => Array.from({ length: n + 1 }, (_, k): V => { const u = (k / n) * 2 - 1; return [x, y - 0.045 * Math.abs(u) + 0.03 * u * u * u * u, u * w]; });
   b.add([eave(-0.3, 0.355, 0.115), eave(-0.23, 0.375, 0.09), eave(-0.14, 0.385, 0.082), eave(-0.05, 0.375, 0.09), eave(0.02, 0.355, 0.115)], (i, j) => mulc(tile, (j % 2 ? 1.12 : 0.95) * (i === 0 || i === 4 ? 0.85 : 1)), { inside: [-0.14, 0.2, 0], group: 'roof' });
   hullBox(b, -0.27, -0.01, 0.308, 0.19, 0.02, 0.008, mulc(LACQ, 0.85), lod);
+  for (const x of [-0.25, -0.03]) rod(b, [[x, 0.3, 0], [x, 0.375, 0]], 0.009, LACQ, lod);
+  for (const sg of [-1, 1]) for (const x of lod === 2 ? [-0.27, -0.01] : [-0.27, -0.14, -0.01]) rod(b, [[x, 0.27, sg * 0.108], [x === -0.14 ? x : x * 0.93 - 0.01, 0.35, sg * 0.085]], 0.004, woodD, lod); // the lanterns' cords
   rod(b, [[-0.25, 0.385, 0], [-0.03, 0.385, 0]], 0.012, mulc(tile, 0.7), lod);
   pod(b, [-0.14, 0.405, 0], [0.022, 0.026, 0.022], gold, lod);
   for (const sg of [-1, 1]) for (const x of lod === 2 ? [-0.27, -0.01] : [-0.27, -0.14, -0.01]) pod(g, [x, 0.26, sg * 0.108], [0.022, 0.03, 0.022], col(0xff8a4a), lod === 0 ? 1 : 2);
@@ -156,7 +161,7 @@ function festival(b: Builder, g: Builder, seed: number, lod: number): void {
   if (lod < 2) sweep(b, [[-0.085, 0.17, 0], [-0.04, 0.17, 0]], circleSec(0.032, lod ? 6 : 10), () => col(0xc9552f), { up: [0, 1, 0], round: 0.3, full: true }); // the drum
   for (const sg of [-1, 1]) rod(b, [[-0.02, 0.11, sg * 0.05], [0.17, 0.14, sg * 0.05]], 0.008, woodD, lod);
   aboard(b, residents.figure, { x: 0.18, y: 0, s: 0.86, seed: seed + 5, sit: 'stride', leaves: false }, { coat: seedPick(JACKETS, seed), hat: straw }, lod);
-  lamp(g, [0.02, 0.12, 0], 0.012, LANTERN, lod);
+  lamp(g, [0.0, 0.118, 0.05], 0.014, LANTERN, lod);
 }
 
 const kind = (id: string, share: number, speed: number, parks: boolean, fn: (b: Builder, g: Builder, lod: number, seed: number) => void): VehicleKind => ({
@@ -164,9 +169,9 @@ const kind = (id: string, share: number, speed: number, parks: boolean, fn: (b: 
   build(b, g, x, z, yaw, lod, seed = 0) { ride(b, g, x, z, yaw, 1.1, () => fn(b, g, lod, seed)); },
 });
 export const mobility: MobilityKit = { vehicles: [
-  kind('kago', 35, 0.6, true, (b, g, lod, seed) => { palanquin(b, g, seed, lod, 0); lamp(g, [-0.32, 0.15, 0], 0.018, LANTERN, lod); }),
-  kind('porter', 28, 0.6, false, (b, g, lod, seed) => { porter(b, seed, lod); lamp(g, [0.0, 0.15, 0.165], 0.016, LANTERN, lod); }),
+  kind('kago', 35, 0.6, true, (b, g, lod, seed) => { palanquin(b, g, seed, lod, 0); rod(b, [[-0.32, 0.195, 0], [-0.32, 0.16, 0]], 0.004, woodD, lod); lamp(g, [-0.32, 0.15, 0], 0.018, LANTERN, lod); }),
+  kind('porter', 28, 0.6, false, (b, g, lod, seed) => { porter(b, seed, lod); rod(b, [[0, 0.192, 0.16], [0, 0.158, 0.165]], 0.004, woodD, lod); lamp(g, [0.0, 0.15, 0.165], 0.016, LANTERN, lod); }),
   kind('oxcart', 12, 0.5, true, (b, g, lod, seed) => oxcart(b, g, seed, lod)),
-  kind('wheelbarrow', 12, 0.6, false, (b, g, lod, seed) => { wheelbarrow(b, seed, lod); lamp(g, [0.12, 0.2, 0.066], 0.014, LANTERN, lod); }),
+  kind('wheelbarrow', 12, 0.6, false, (b, g, lod, seed) => { wheelbarrow(b, seed, lod); lamp(g, [0.12, 0.165, 0.066], 0.014, LANTERN, lod); }),
   kind('festival', 13, 0.45, true, (b, g, lod, seed) => festival(b, g, seed, lod)),
 ] };

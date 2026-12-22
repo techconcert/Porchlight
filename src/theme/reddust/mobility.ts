@@ -21,7 +21,8 @@ function openRover(b: Builder, g: Builder, lod: number, seed: number): void {
   hullBox(b, -0.215, -0.1, 0.158, 0.165, 0.07, 0.028, ORANGE, lod); // the battery box
   hullBox(b, 0.12, 0.215, 0.14, 0.17, 0.04, 0.019, body, lod); // the nose
   for (const sg of [-1, 1]) {
-    if (lod < 2) pod(b, [0.01, 0.145, sg * 0.046], [0.045, 0.024, 0.038], SEAT, lod);
+    pod(b, [0.01, 0.145, sg * 0.046], [0.045, 0.024, 0.038], SEAT, lod);
+    hullBox(b, -0.062, -0.036, 0.195, 0.066, 0.1, 0.013, SEAT, lod, { z: sg * 0.046 }); // the seat back
     rod(b, [[-0.075, 0.13, sg * 0.092], [-0.06, 0.31, sg * 0.09]], 0.008, ALU, lod);
     rod(b, [[-0.06, 0.31, sg * 0.09], [0.075, 0.3, sg * 0.09], [0.12, 0.15, sg * 0.092]], 0.008, ALU, lod);
   }
@@ -35,7 +36,11 @@ function openRover(b: Builder, g: Builder, lod: number, seed: number): void {
 /** The pressurised crew rover: a rounded hull with a wide viewport on six wheels. */
 function crewRover(b: Builder, g: Builder, lod: number, seed: number): void {
   const body = BODIES[seed % 2]!;
-  for (const x of [-0.19, 0, 0.19]) for (const sg of [-1, 1]) wheel(b, x, sg * 0.126, 0.058, W, lod);
+  for (const x of [-0.19, 0, 0.19]) {
+    rod(b, [[x, 0.058, -0.126], [x, 0.058, 0.126]], 0.012, ALU_D, lod); // the axle and its strut up into the hull
+    rod(b, [[x, 0.058, 0], [x, 0.13, 0]], 0.016, ALU_D, lod);
+    for (const sg of [-1, 1]) wheel(b, x, sg * 0.126, 0.058, W, lod);
+  }
   hullBox(b, -0.25, 0.22, 0.18, 0.21, 0.16, 0.076, body, lod);
   hullBox(b, -0.256, 0.226, 0.155, 0.218, 0.03, 0.013, ORANGE, lod);
   pod(b, [0.21, 0.2, 0], [0.068, 0.056, 0.084], GLASS, lod);
@@ -43,8 +48,8 @@ function crewRover(b: Builder, g: Builder, lod: number, seed: number): void {
   for (const x of [-0.12, -0.02, 0.08]) for (const sg of [-1, 1]) if (lod < 2 || x === -0.02) lamp(g, [x, 0.21, sg * 0.103], 0.017, col(0xf0d8a8), lod);
   if (lod < 2) { hullBox(b, -0.15, 0.04, 0.266, 0.13, 0.018, 0.008, PANEL, lod); rod(b, [[-0.2, 0.25, 0.05], [-0.2, 0.37, 0.05]], 0.005, ALU, lod); }
   pod(b, [0.09, 0.275, 0], [0.034, 0.018, 0.034], ALU, lod);
-  lamp(g, [-0.262, 0.215, 0.05], 0.011, RED, lod);
-  headlamps(g, 0.228, 0.115, 0.08, lod);
+  lamp(g, [lod === 2 ? -0.255 : -0.296, 0.215, 0.05], 0.012, RED, lod);
+  headlamps(g, 0.212, 0.13, 0.07, lod);
 }
 /** The cargo crawler: two tracks, a flat deck of canisters and crates, a driver's bubble forward. */
 function crawler(b: Builder, g: Builder, lod: number, seed: number): void {
@@ -55,9 +60,9 @@ function crawler(b: Builder, g: Builder, lod: number, seed: number): void {
       if (lod < 2) for (const a of [0, Math.PI / 2]) rod(b, [[x - Math.cos(a) * 0.03, 0.06 - Math.sin(a) * 0.03, sg * 0.153], [x + Math.cos(a) * 0.03, 0.06 + Math.sin(a) * 0.03, sg * 0.153]], 0.006, ALU_D, lod);
     });
   }
-  hullBox(b, -0.25, 0.22, 0.14, 0.2, 0.042, 0.018, ORANGE, lod);
-  for (const [x, z, c] of [[-0.18, -0.045, WHITE], [-0.18, 0.05, ALU]] as const) sweep(b, [[x, 0.155, z], [x, 0.265, z]], circleSec(0.043, lod === 2 ? 6 : lod ? 8 : 14), () => c, { up: [1, 0, 0], round: 0.5, full: true });
-  hullBox(b, -0.11, 0.015, 0.2, 0.15, 0.082, 0.018, seed % 2 ? GOLD : ALU, lod);
+  hullBox(b, -0.25, 0.22, 0.128, 0.21, 0.042, 0.018, ORANGE, lod);
+  for (const [x, z, c] of [[-0.18, -0.045, WHITE], [-0.18, 0.05, ALU]] as const) sweep(b, [[x, 0.143, z], [x, 0.265, z]], circleSec(0.043, lod === 2 ? 6 : lod ? 8 : 14), () => c, { up: [1, 0, 0], round: 0.5, full: true });
+  hullBox(b, -0.11, 0.015, 0.188, 0.15, 0.082, 0.018, seed % 2 ? GOLD : ALU, lod);
   pod(b, [0.145, 0.17, 0], [0.08, 0.035, 0.088], WHITE, lod);
   crewman(b, 0.135, 0.2, 0, seed + 2, lod);
   if (lod < 2) for (const sg of [-1, 1]) rod(b, [[0.19, 0.18, sg * 0.07], [0.19, 0.31, sg * 0.065], [0.09, 0.32, sg * 0.065]], 0.007, ALU, lod);

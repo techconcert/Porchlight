@@ -32,18 +32,24 @@ function shafts(b: Builder, x0: number, x1: number, y0: number, y1: number, lod:
   for (const sg of [-1, 1]) rod(b, [[x0, y0, sg * 0.06], [x1, y1, sg * 0.046]], 0.009, wood, lod);
 }
 function lanternOn(b: Builder, g: Builder, x: number, y: number, z: number, lod: number): void {
-  if (lod < 2) rod(b, [[x, y - 0.09, z], [x, y + 0.012, z]], 0.006, woodD, lod);
+  rod(b, [[x, y - 0.105, z], [x, y + 0.012, z]], 0.006, woodD, lod);
   lamp(g, [x, y, z], 0.017, LANTERN, lod);
 }
 const carter = (b: Builder, x: number, y: number, seed: number, lod: number): void => aboard(b, residents.figure, { x, y, s: 0.7, seed }, folk(seed), lod);
 
+/** A pair of wheels on their axle. */
+function pair(b: Builder, x: number, z: number, r: number, lod: number): void {
+  rod(b, [[x, r, -z], [x, r, z]], 0.011, woodD, lod);
+  rod(b, [[x, r, 0], [x, 0.11, 0]], 0.014, woodD, lod); // the bolster up to the bed
+  for (const sg of [-1, 1]) wheel(b, x, sg * z, r, W, lod);
+}
 /** The cart: a low bed with side boards, sacks and a barrel, two big wheels. */
 function cart(b: Builder, g: Builder, body: RGB, lod: number, seed: number): void {
   bed(b, -0.3, -0.04, 0.105, 0.17, 0.05, body, lod);
   pod(b, [-0.235, 0.155, 0.03], [0.042, 0.04, 0.04], sack, lod);
   pod(b, [-0.175, 0.15, -0.025], [0.038, 0.034, 0.036], mulc(sack, 0.86), lod);
   if (lod < 2) { sweep(b, [[-0.255, 0.12, -0.04], [-0.255, 0.19, -0.04]], roundRect(0.055, 0.055, 0.027, lod ? 1 : 2), () => wood, { up: [1, 0, 0], round: 0.3 }); }
-  for (const sg of [-1, 1]) wheel(b, -0.16, sg * 0.112, 0.082, W, lod);
+  pair(b, -0.16, 0.112, 0.082, lod);
   carter(b, -0.085, 0.17, seed + 2, lod);
   shafts(b, -0.08, 0.12, 0.1, 0.148, lod);
   lanternOn(b, g, -0.305, 0.225, 0.082, lod);
@@ -54,7 +60,7 @@ function wagon(b: Builder, g: Builder, body: RGB, lod: number, seed: number): vo
   pod(b, [-0.2, 0.175, 0], [0.135, 0.082, 0.1], hay, lod, { rows: [6, 4, 3][lod]!, cols: [14, 10, 7][lod]! });
   pod(b, [-0.175, 0.235, 0.01], [0.075, 0.05, 0.062], mixc(hay, hayD, 0.35), lod);
   if (lod === 0) for (let k = 0; k < 9; k++) { const a = k * 2.4; rod(b, [[-0.2 + Math.cos(a) * 0.1, 0.19, Math.sin(a) * 0.07], [-0.2 + Math.cos(a) * 0.16, 0.18 + 0.02 * (k % 2), Math.sin(a) * 0.125]], 0.004, hayD, lod); }
-  for (const sg of [-1, 1]) { wheel(b, -0.07, sg * 0.112, 0.064, W, lod); wheel(b, -0.265, sg * 0.114, 0.078, W, lod); }
+  pair(b, -0.07, 0.112, 0.064, lod); pair(b, -0.265, 0.114, 0.078, lod);
   carter(b, -0.045, 0.165, seed + 4, lod);
   shafts(b, -0.05, 0.12, 0.092, 0.148, lod);
   lanternOn(b, g, -0.325, 0.22, 0.086, lod);
@@ -67,7 +73,7 @@ function covered(b: Builder, g: Builder, body: RGB, lod: number, seed: number): 
   b.add(stations.map(([x, r]) => arc(x, r)), (i, j) => mulc(canvas, (0.86 + 0.18 * Math.sin((j / n) * Math.PI)) * (i === 0 || i === 4 ? 0.82 : 1)), { inside: [-0.19, 0.17, 0], group: 'tilt' });
   if (lod < 2) { for (const [x, r] of [stations[0]!, stations[2]!, stations[4]!]) rod(b, arc(x, r + 0.004), 0.007, woodD, lod); }
   pod(b, [-0.3, 0.19, 0], [0.02, 0.05, 0.06], mulc(sack, 0.6), lod); // the goods under the tilt
-  for (const sg of [-1, 1]) { wheel(b, -0.07, sg * 0.114, 0.07, W, lod); wheel(b, -0.26, sg * 0.116, 0.082, W, lod); }
+  pair(b, -0.07, 0.114, 0.07, lod); pair(b, -0.26, 0.116, 0.082, lod);
   carter(b, -0.022, 0.172, seed + 1, lod);
   shafts(b, -0.05, 0.12, 0.092, 0.148, lod);
   lanternOn(b, g, -0.015, 0.27, 0.085, lod);
@@ -75,14 +81,15 @@ function covered(b: Builder, g: Builder, body: RGB, lod: number, seed: number): 
 /** A rider astride, a staff and a saddle roll. */
 function rider(b: Builder, seed: number, lod: number): void {
   horse(b, 0, seed + 1, lod, false);
-  aboard(b, residents.figure, { x: 0, y: 0.215, s: 0.8, seed: seed * 3, sit: 'astride', leaves: false }, folk(seed), lod);
-  pod(b, [-0.085, 0.235, 0], [0.028, 0.028, 0.07], sack, lod);
+  const seat = lod === 2 ? 0.02 : 0; // (the far rider sits down onto the far horse)
+  aboard(b, residents.figure, { x: 0, y: 0.215 - seat, s: 0.8, seed: seed * 3, sit: 'astride', leaves: false }, folk(seed), lod);
+  pod(b, [-0.085, 0.235 - seat, 0], [0.028, 0.028, 0.07], sack, lod);
   if (lod < 2) rod(b, [[0.05, 0.19, -0.07], [0.02, 0.42, -0.07]], 0.006, woodD, lod);
 }
 /** A hand barrow: one wheel at the front, a basket of turnips and cabbages, somebody walking behind it. */
 function barrow(b: Builder, g: Builder, body: RGB, lod: number, seed: number): void {
   wheel(b, 0.14, 0, 0.07, { ...W, width: 0.034 }, lod);
-  for (const sg of [-1, 1]) rod(b, [[0.14, 0.072, sg * 0.03], [-0.02, 0.12, sg * 0.065], [-0.13, 0.15, sg * 0.062]], 0.009, woodD, lod);
+  for (const sg of [-1, 1]) rod(b, [[0.14, 0.072, sg * 0.03], [-0.02, 0.12, sg * 0.065], [-0.17, 0.165, sg * 0.052]], 0.009, woodD, lod);
   hullBox(b, -0.04, 0.1, 0.14, 0.14, 0.06, 0.022, body, lod, { taper: (t) => 1 - 0.3 * t });
   for (const [x, z, c] of [[0.0, 0.025, 0x7fa05a], [0.055, -0.02, 0xc98a6a], [0.02, -0.035, 0x7fa05a], [0.07, 0.025, 0xe0d0b0]] as const) pod(b, [x, 0.185, z], [0.032, 0.03, 0.032], col(c), lod);
   if (lod < 2) for (const sg of [-1, 1]) rod(b, [[-0.02, 0.115, sg * 0.06], [-0.035, 0, sg * 0.075]], 0.007, woodD, lod);
@@ -98,6 +105,6 @@ export const mobility: MobilityKit = { vehicles: [
   kind('horsecart', 40, 0.7, true, (b, g, lod, seed) => { horse(b, 0.14, seed, lod, true); cart(b, g, boardsFor(seed), lod, seed); }),
   kind('haywagon', 20, 0.65, true, (b, g, lod, seed) => { horse(b, 0.14, seed + 2, lod, true); wagon(b, g, boardsFor(seed + 5), lod, seed); }),
   kind('merchant', 15, 0.65, true, (b, g, lod, seed) => { horse(b, 0.14, seed + 3, lod, true); covered(b, g, boardsFor(seed + 2), lod, seed); }),
-  kind('rider', 10, 0.85, false, (b, g, lod, seed) => { rider(b, seed, lod); lamp(g, [-0.11, 0.21, 0.075], 0.014, LANTERN, lod); }),
+  kind('rider', 10, 0.85, false, (b, g, lod, seed) => { rider(b, seed, lod); lamp(g, [-0.085, 0.205, 0.064], 0.014, LANTERN, lod); }),
   kind('barrow', 15, 0.5, true, (b, g, lod, seed) => barrow(b, g, boardsFor(seed + 1), lod, seed)),
 ] };

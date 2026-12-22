@@ -29,9 +29,8 @@ function team(b: Builder, x0: number, lod: number): void {
   const xs = [x0, x0 + 0.14];
   let k = 0;
   xs.forEach((x, p) => { for (const sg of [-1, 1]) { dog(b, x, sg * 0.04, lod, FUR[(k + p) % FUR.length]!, HARNESS[k % HARNESS.length]!); k++; } });
-  if (lod === 2) return;
-  beam(b, [0.05, 0.05, 0], [xs[1]! - 0.012, 0.05, 0], 0.004, 0.004, 0.0015, () => rope, { up: [0, 1, 0] });
-  if (lod === 0) for (const x of xs) for (const sg of [-1, 1]) beam(b, [x - 0.04, 0.05, 0], [x + 0.004, 0.058, sg * 0.03], 0.003, 0.003, 0.001, () => rope, { up: [0, 1, 0] });
+  beam(b, [0.0, 0.06, 0], [xs[1]! + 0.02, 0.06, 0], 0.008, 0.008, 0.003, () => rope, { up: [0, 1, 0] }); // the gang line, from the sled to the leaders
+  if (lod !== 1) for (const x of xs) for (const sg of [-1, 1]) beam(b, [x - 0.04, 0.06, 0], [x + 0.004, 0.062, sg * 0.032], 0.005, 0.005, 0.002, () => rope, { up: [0, 1, 0] });
 }
 
 /** Blanket and wrap colours of the sleds: Nordic textiles (red, cream, navy, mustard). The engine's car tint (`bodyCol`) is ignored: it is a Bay palette and read as purple here. */
@@ -110,11 +109,10 @@ function reindeerSledge(b: Builder, g: Builder, x: number, z: number, yaw: numbe
       for (const sx of [-0.22, -0.07]) beam(b, [sx, 0.016, sg * 0.04], [sx, 0.05, sg * 0.04], 0.008, 0.008, 0.003, () => woodD, { up: [1, 0, 0] });
     }
     blob(b, [-0.17, 0.084, 0], [0.1, 0.012, 0.038], () => mulc(hull, 0.55), { rows: 2, cols: 7 }); // the hollow
-    blob(b, [-0.15, 0.092, 0], [0.07, 0.022, 0.04], (i) => mulc(blanket, 0.82 + 0.2 * (1 - i / 3)), { rows: 3, cols: lod ? 6 : 9 });
-    aboard(b, residents.figure, { x: -0.2, y: 0.11, s: 0.82, seed: 2 }, { coat: col(0x2d4272), hat: col(0xb8403a) }, lod);
-    if (lod < 2) {
-      for (const sg of [-1, 1]) beam(b, [0.2, 0.108, sg * 0.032], [0.0, 0.07, sg * 0.036], 0.004, 0.004, 0.0015, () => rope, { up: [0, 1, 0] }); // traces to the sledge
-    }
+    blob(b, [-0.15, lod === 2 ? 0.084 : 0.092, 0], [0.07, 0.022, 0.04], (i) => mulc(blanket, 0.82 + 0.2 * (1 - i / 3)), { rows: 3, cols: lod ? 6 : 9 });
+    if (lod === 2) blob(b, [-0.18, 0.07, 0], [0.042, 0.032, 0.036], () => mulc(hull, 0.8), { rows: 3, cols: 6 }); // the rider's seat
+    aboard(b, residents.figure, { x: -0.18, y: lod === 2 ? 0.09 : 0.11, s: 0.82, seed: 2 }, { coat: col(0x2d4272), hat: col(0xb8403a) }, lod);
+    for (const sg of [-1, 1]) beam(b, [0.2, 0.108, sg * 0.032], [0.0, 0.07, sg * 0.036], 0.006, 0.006, 0.002, () => rope, { up: [0, 1, 0] }); // traces to the sledge
     if (lod === 0) {
       beam(b, [-0.18, 0.15, 0.03], [0.2, 0.128, 0.0], 0.0025, 0.0025, 0.001, () => rope, { up: [0, 1, 0] }); // the reins
     }

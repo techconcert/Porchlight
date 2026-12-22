@@ -32,10 +32,10 @@ function hatch(b: Builder, g: Builder, lod: number, seed: number, body: RGB): vo
   hullBox(b, -0.205, 0.2, 0.112, 0.21, 0.108, 0.05, body, lod);
   pod(b, [0.185, 0.108, 0], [0.062, 0.05, 0.103], body, lod); // the round nose
   hullBox(b, -0.2, -0.13, 0.172, 0.2, 0.05, 0.022, body, lod); // the hatch
-  cab(b, -0.175, 0.085, 0.05, 0.155, 0.272, 0.196, body, CREAM, lod);
+  cab(b, -0.175, 0.085, 0.05, 0.155, 0.296, 0.196, body, CREAM, lod);
   axles(b, -0.135, 0.14, 0.112, 0.058, mulc(body, 0.72), lod);
-  aboard(b, person, { x: -0.015, y: 0.15, s: 0.55, seed: 1 + seed }, folk(seed), lod);
-  if (lod < 2) { rod(b, [[0.07, 0.17, -0.035], [0.07, 0.17, 0.035]], 0.008, DARK, lod); rod(b, [[-0.16, 0.284, 0.05], [-0.05, 0.284, 0.05]], 0.008, CHROME, lod); }
+  aboard(b, person, { x: -0.015, y: 0.105, s: 0.5, seed: 1 + seed }, folk(seed), lod);
+  if (lod < 2) { rod(b, [[0.07, 0.17, -0.035], [0.07, 0.17, 0.035]], 0.008, DARK, lod); rod(b, [[-0.16, 0.308, 0.05], [-0.05, 0.308, 0.05]], 0.008, CHROME, lod); }
   if (lod === 0) for (const sg of [-1, 1]) pod(b, [0.1, 0.178, sg * 0.118], [0.012, 0.016, 0.02], body, lod); // mirrors
   ends(b, g, -0.222, 0.238, 0.118, 0.064, lod);
 }
@@ -54,9 +54,9 @@ function awning(b: Builder, x0: number, x1: number, y: number, z: number, a: RGB
 function van(b: Builder, g: Builder, lod: number, seed: number, body: RGB): void {
   hullBox(b, -0.25, 0.245, 0.11, 0.215, 0.096, 0.042, mulc(body, 0.85), lod);
   hullBox(b, -0.255, 0.04, 0.232, 0.212, 0.175, 0.03, body, lod); // the load box
-  cab(b, 0.06, 0.2, 0.04, 0.155, 0.29, 0.198, body, body, lod);
+  cab(b, 0.06, 0.2, 0.04, 0.155, 0.306, 0.198, body, body, lod);
   axles(b, -0.16, 0.165, 0.114, 0.058, DARK, lod);
-  aboard(b, person, { x: 0.11, y: 0.158, s: 0.55, seed: 3 + seed }, folk(seed + 2), lod);
+  aboard(b, person, { x: 0.11, y: 0.115, s: 0.5, seed: 3 + seed }, folk(seed + 2), lod);
   awning(b, -0.21, 0.01, 0.3, 0.11, RED, lod);
   if (lod < 2) {
     for (const sg of [-1, 1]) hullBox(b, -0.2, 0.0, 0.212, 0.006, 0.07, 0.003, CREAM, lod, { z: sg * 0.108 }); // the sign panel
@@ -75,14 +75,14 @@ function shuttle(b: Builder, g: Builder, lod: number, seed: number): void {
   }
   hullBox(b, -0.292, -0.27, 0.215, 0.215, 0.085, 0.01, CREAM, lod); // the back
   hullBox(b, 0.18, 0.285, 0.2, 0.215, 0.07, 0.035, paint, lod); // the bonnet
-  cab(b, 0.14, 0.235, 0.03, 0.2, 0.33, 0.2, paint, CREAM, lod);
+  cab(b, 0.14, 0.235, 0.03, 0.2, 0.356, 0.2, paint, CREAM, lod);
   axles(b, -0.19, 0.19, 0.12, 0.062, mulc(paint, 0.7), lod);
   for (const [i, x] of [-0.21, -0.09, 0.03].entries()) {
     if (lod < 2) hullBox(b, x - 0.045, x - 0.02, 0.215, 0.17, 0.075, 0.012, WOOD, lod); // a bench back
     aboard(b, person, { x, y: 0.19, z: i % 2 ? -0.035 : 0.035, s: 0.55, seed: seed + 4 * i, light: true }, folk(seed + i), lod);
   }
-  aboard(b, person, { x: 0.165, y: 0.195, s: 0.55, seed: seed + 9 }, { coat: col(0x2f4a6e), hat: col(0x2f4a6e) }, lod);
-  ends(b, g, -0.308, 0.298, 0.125, 0.07, lod);
+  aboard(b, person, { x: 0.165, y: 0.165, s: 0.5, seed: seed + 9 }, { coat: col(0x2f4a6e), hat: col(0x2f4a6e) }, lod);
+  ends(b, g, -0.286, 0.298, 0.125, 0.07, lod);
 }
 
 /** The ice-cream truck: a mint and cream van with a serving hatch under a pink awning and a great cone on the roof. */
@@ -90,9 +90,9 @@ function icecream(b: Builder, g: Builder, lod: number, seed: number): void {
   const mint = col(0x9fd6c4);
   hullBox(b, -0.25, 0.245, 0.118, 0.22, 0.11, 0.046, mint, lod);
   hullBox(b, -0.245, 0.05, 0.25, 0.214, 0.17, 0.038, CREAM, lod);
-  cab(b, 0.07, 0.205, 0.04, 0.17, 0.3, 0.2, mint, mint, lod);
+  cab(b, 0.07, 0.205, 0.04, 0.17, 0.316, 0.2, mint, mint, lod);
   axles(b, -0.16, 0.165, 0.116, 0.058, PINK, lod);
-  aboard(b, person, { x: 0.12, y: 0.17, s: 0.55, seed: 2 + seed }, { coat: CREAM, hat: PINK }, lod);
+  aboard(b, person, { x: 0.12, y: 0.125, s: 0.5, seed: 2 + seed }, { coat: CREAM, hat: PINK }, lod);
   for (const sg of [-1, 1]) hullBox(b, -0.185, -0.025, 0.245, 0.008, 0.08, 0.004, DARK, lod, { z: sg * 0.107 }); // the hatch
   awning(b, -0.2, -0.01, 0.318, 0.11, PINK, lod);
   // the cone: waffle, two scoops and a cherry
