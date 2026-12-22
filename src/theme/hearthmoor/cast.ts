@@ -140,7 +140,7 @@ const lady: Character = {
     c.on('body', () => c.tube([surf(c, 0.11, 0, 0.005), surf(c, 0.07, 0, 0.006), surf(c, 0.028, 0, 0.007)], [0.0036, 0.0032, 0.0032], GOLD)); // the girdle's fall
     c.roll(hy + hr * 0.6, hr * 0.08, hr * 0.08, GOLD, hr * 1.08, hr * 1.04); // a circlet
     for (const az of [0, 0.55, -0.55]) c.knot(c.headPt(az, 0.78, 1.17), [hr * 0.13, hr * 0.24, hr * 0.13], GOLD, 0.5);
-    c.on('head', () => c.slab([[-hr * 0.7, hy + hr * 0.8, -hr * 0.8], [hr * 0.7, hy + hr * 0.8, -hr * 0.8], [hr * 1.5, hy - hr * 1.6, -hr * 1.55], [0, hy - hr * 2.3, -hr * 1.75], [-hr * 1.5, hy - hr * 1.6, -hr * 1.55]], [0, hy - hr * 0.5, -hr * 1.62], [0, hy - hr * 0.5, -hr * 1.2], col(0xeae2f2))); // a veil down the back
+    c.shell(1.24, { front: 0.74, side: -0.7, back: -1.5, flare: -0.16, lift: 0.02 }, col(0xeae2f2)); // a veil over the hair, down to the shoulders
   },
 };
 const minstrel: Character = {
@@ -154,7 +154,7 @@ const minstrel: Character = {
     const hr = c.hr, y = c.headY + hr * 0.56;
     // a soft cap tipped to one side with a long feather
     c.loft([[y - hr * 0.06, hr * 1.08, hr * 1.06, mulc(BLUE, 0.8)], [y + hr * 0.1, hr * 1.5, hr * 1.44, BLUE], [y + hr * 0.48, hr * 1.1, hr * 1.06, BLUE], [y + hr * 0.62, 0, 0, BLUE]]);
-    c.on('head', () => c.tube([[hr * 1.1, y + hr * 0.16, hr * 0.3], [hr * 1.55, y + hr * 0.9, -hr * 0.1], [hr * 1.62, y + hr * 1.55, -hr * 0.8], [hr * 1.4, y + hr * 1.75, -hr * 1.7]], [hr * 0.09, hr * 0.22, hr * 0.18, hr * 0.04], FLOUR));
+    c.on('head', () => c.tube([[hr * 1.05, y + hr * 0.14, hr * 0.5], [hr * 1.26, y + hr * 0.55, -hr * 0.1], [hr * 1.12, y + hr * 0.82, -hr * 0.8], [hr * 0.86, y + hr * 0.8, -hr * 1.4]], [hr * 0.14, hr * 0.28, hr * 0.24, hr * 0.08], FLOUR));
     strap(c, [[-0.028, 0.162], [0.022, 0.112]], LEATHER, 0.004);
     // a lute across the front
     c.on('body', () => {

@@ -127,6 +127,7 @@ export function createPeds(scene: Scene, camera: PerspectiveCamera, siteOf: (key
   };
   const mat = pedMat();
   const kid = cast.map((m) => m.kind === 'kid'), shifts = cast.map((m) => new Matrix4().makeTranslation(...handShift(m))), necks = cast.map(neckScale);
+  const grown = cast.flatMap((_, v) => (kid[v] ? [] : [v]));
   const jobs = new Map<string, number[]>();
   cast.forEach((m, v) => m.jobs?.forEach((job) => jobs.set(job, [...(jobs.get(job) ?? []), v])));
   const moved = new Matrix4();
@@ -249,9 +250,9 @@ export function createPeds(scene: Scene, camera: PerspectiveCamera, siteOf: (key
       const kind = (w as Outing).kind;
       let v = species ? w.look[1] % nv : (w.look[1] * 3 + w.look[2] + w.look[0]) % nv;
       if (!species) {
-        const site = jobs.size ? siteOf((w as Walker).key) : undefined, crewOf = site === undefined ? undefined : jobs.get(site);
+        const site = siteOf((w as Walker).key), crewOf = site === undefined ? undefined : jobs.get(site);
         if (crewOf) v = crewOf[w.look[0] % crewOf.length]!;
-        else if (kind !== undefined && kid[v]) v = 0; // (children do not work)
+        else if (site !== undefined && kid[v]) v = grown[w.look[0] % grown.length]!; // (children hold no site job; at play or on a chore outdoors they keep their own look)
       }
       const lod = lodOf(Math.hypot(cp.x - w.x, cp.y - 0.15, cp.z + w.y), RINGS_P), m = meshes[v]![lod]!, i = n[v]![lod]!++;
       let heading = Math.atan2(w.dx, -w.dy);

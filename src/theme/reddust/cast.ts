@@ -1,4 +1,4 @@
-// Red Dust's cast (R14, #206): a crew on Mars, in metallic suits. Commander, young cadet, botanist, miner, medic, rover driver, cook (indoors gear, no helmet) and a small round helper robot.
+// Red Dust's cast (R14, #206): a crew on Mars, in metallic suits. Commander, young cadet, botanist, miner, medic, rover driver, cook (in an apron) and a small round helper robot.
 import { col, mulc, type V } from '../geo';
 import type { Character, PersonCtx } from '../people';
 import { add, buttons, held, hoop, rod, strap, surf } from '../castkit';
@@ -139,13 +139,12 @@ const cook: Character = {
   build: { width: 1.14, belly: 0.024, leg: 0.93 }, face: { beard: 'moustache', beardColour: col(0x2a2024), brows: 'thick', ears: true }, hairColour: col(0x2a2024),
   top: () => CREAM, pants: () => DARK, shoes: () => RED, hem: () => 0.078, short: () => true,
   trims: () => [[0.156, 0.169, RED, 0.003]],
-  hair: hair.fringe,
+  hair: hair.under,
   dress: (c) => {
-    const hr = c.hr, y = c.headY + hr * 0.5;
     c.apron(0.046, 0.142, RED);
     for (const s of [-1, 1]) strap(c, [[s * 0.018, 0.14], [s * 0.022, 0.166]], RED, 0.004);
-    c.loft([[y, hr * 1.06, hr * 1.04, RED], [y + hr * 0.24, hr * 1.1, hr * 1.08, CREAM], [y + hr * 0.46, hr * 1.0, hr * 0.98, RED], [y + hr * 0.74, hr * 0.74, hr * 0.72, RED], [y + hr * 0.92, 0, 0, RED]]); // a tied cap
-    for (const s of [-1, 1]) c.on('head', () => c.tube([[0, y + hr * 0.2, -hr * 1.06], [s * hr * 0.5, y - hr * 0.4, -hr * 1.3]], [hr * 0.17, hr * 0.07], RED));
+    clearHelmet(c, CREAM, RED); // (every resident out of doors is under glass)
+    lifePack(c, CREAM, [0.03, 0.036, 0.02]);
     held(c, -1, (h) => { // a frying pan
       rod(c, h, add(h, -0.004, 0.004, 0.035), 0.004, DARK);
       const at = add(h, -0.006, 0.006, 0.062);

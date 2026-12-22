@@ -5,7 +5,7 @@ import { add, buttons, held, hoop, oval, rod, strap, surf } from '../castkit';
 import * as hair from '../hairkit';
 
 const FUR = col(0xf2ece0), FURB = col(0x8a6a4c), FURD = col(0x5e4a3a), LEATHER = col(0x4a3426), HIDE = col(0x8a5e38), BRONZE = col(0xd9a441), GOLD = col(0xf0c250), IRON = col(0x8a929a), IROND = col(0x5a626c);
-const LINEN = col(0xe8dfc8), MADDER = col(0xa8362c), WOAD = col(0x2e4a78), MOSS = col(0x55703e), WELD = col(0xcf9a2e), WOOD = col(0x8a6040), WOODD = col(0x5e3e28), COD = col(0xc8c4b0), CODD = col(0x9a9480);
+const BLUEWOOL = col(0x48688a), LINEN = col(0xe8dfc8), MADDER = col(0xa8362c), WOAD = col(0x2e4a78), MOSS = col(0x55703e), WELD = col(0xcf9a2e), WOOD = col(0x8a6040), WOODD = col(0x5e3e28), COD = col(0xc8c4b0), CODD = col(0x9a9480);
 
 /** A ragged fur roll round the shoulders: a ring with tufts. */
 function mantle(c: PersonCtx, y: number, rx: number, rz: number, h: number, colour: ReturnType<typeof col>): void {
@@ -36,20 +36,21 @@ const jarl: Character = {
   },
 };
 const child: Character = {
-  name: 'child', kind: 'kid', face: { freckles: true }, hairColour: col(0xf0d084), tall: 0.05,
+  name: 'child', kind: 'kid', face: { freckles: true }, hairColour: col(0xf0d084), tall: 0.03,
   build: { width: 1.24, belly: 0.014, leg: 0.88, head: 1.04 },
-  top: (c) => c.coat(), pants: () => FURD, shoes: () => FURB, shoeLen: 1.25, hands: () => MADDER, hem: () => 0.066, flare: 1.34, cuffWidth: 1.3,
-  legBands: () => [[1.2, 1.45, FUR], [1.45, 2, FURB]],
-  armBands: () => [[1.76, 2, FUR]],
-  trims: () => [[0.066, 0.082, FUR, 0.004], [0.096, 0.107, LEATHER, 0.003]],
+  top: () => BLUEWOOL, pants: () => FURD, shoes: () => FURB, shoeLen: 1.25, hands: () => MADDER, hem: () => 0.066, flare: 1.34, cuffWidth: 1.3,
+  legBands: () => [[1.2, 1.45, FURB], [1.45, 2, LEATHER]],
+  armBands: () => [[1.76, 2, FURB]],
+  trims: () => [[0.066, 0.082, FURB, 0.004], [0.096, 0.107, LEATHER, 0.003]],
   hair: hair.under,
   dress: (c) => {
-    const hr = c.hr, hy = c.headY, y = hy + hr * 0.48;
+    const hr = c.hr, hy = c.headY;
     c.roll(0.166, 0.012, 0.009, WELD, 0.031, 0.029); // a thick scarf
     if (c.lod < 2) c.tube([[0.018, 0.162, 0.034], [0.022, 0.135, 0.044], [0.024, 0.112, 0.046]], [0.0085, 0.008, 0.007], WELD);
-    // a tall pointed knitted cap with a turned band and a pompom
-    c.loft([[y - hr * 0.1, hr * 1.1, hr * 1.08, mulc(MADDER, 0.85)], [y + hr * 0.24, hr * 1.14, hr * 1.12, FUR], [y + hr * 0.3, hr * 1.0, hr * 0.98, MADDER], [y + hr * 0.85, hr * 0.68, hr * 0.66, MADDER], [y + hr * 1.5, hr * 0.26, hr * 0.26, MADDER], [y + hr * 1.6, 0, 0, MADDER]]);
-    c.knot([0, y + hr * 1.7, 0], [hr * 0.3, hr * 0.3, hr * 0.3], FUR, 0.8);
+    buttons(c, [0.14, 0.122], WOODD, 0, 0.0042); // toggles down the wool coat
+    // a round brown hood with a fur lining round the face
+    c.shell(1.24, { front: 0.62, side: -0.92, back: -1.0, flare: -0.18, lift: 0.08 }, HIDE);
+    c.on('head', () => hoop(c, [0, hy - hr * 0.1, hr * 0.76], hr * 1.0, hr * 0.97, 2, hr * 0.19, FURB, 16));
   },
 };
 const shieldBearer: Character = {

@@ -98,17 +98,16 @@ const glider: Character = {
   trims: () => [[0.094, 0.106, LEATHER, 0.003], [0.155, 0.168, WHITE, 0.0024]],
   hair: hair.under,
   dress: (c) => {
-    const hr = c.hr, hy = c.headY;
-    c.shell(1.17, { front: 0.62, side: 0.1, back: -0.4 }, NAVY); // a close leather helmet with little wings
-    for (const s of [-1, 1]) c.on('head', () => c.slab([[s * hr * 1.12, hy + hr * 0.1, hr * 0.2], [s * hr * 1.75, hy + hr * 1.05, -hr * 0.55], [s * hr * 1.5, hy + hr * 0.4, -hr * 0.45], [s * hr * 1.7, hy + hr * 0.25, -hr * 0.8], [s * hr * 1.12, hy - hr * 0.15, -hr * 0.4]], [s * hr * 1.45, hy + hr * 0.35, -hr * 0.2], [s * hr * 1.0, hy + hr * 0.25, -hr * 0.2], WHITE));
+    c.shell(1.17, { front: 0.62, side: 0.1, back: -0.4 }, NAVY); // a close leather helmet
+    for (const s of [-1, 1]) c.disc(s * 0.2, 0.8, 0.19, 0.055, WHITE, 1.2); // a flyer's winged badge on the brow
     for (const s of [-1, 1]) strap(c, [[s * 0.022, 0.1], [s * 0.028, 0.14], [s * 0.022, 0.163]], LEATHER, 0.0042);
     if (c.placed) return;
-    c.on('body', () => { // the folded wings on the back
+    c.on('body', () => { // the folded wings, slung low on the back below the shoulders
       for (const s of [-1, 1]) {
-        c.slab([[s * 0.008, 0.158, -0.038], [s * 0.05, 0.3, -0.052], [s * 0.07, 0.236, -0.056], [s * 0.066, 0.14, -0.052], [s * 0.052, 0.07, -0.05], [s * 0.012, 0.09, -0.04]], [s * 0.038, 0.17, -0.064], [s * 0.038, 0.17, -0.036], (j) => (j === 2 || j === 3 ? RED : CANVAS));
-        rod(c, [s * 0.006, 0.12, -0.038], [s * 0.05, 0.296, -0.056], 0.0042, WOOD);
+        c.slab([[s * 0.006, 0.152, -0.04], [s * 0.04, 0.148, -0.046], [s * 0.056, 0.11, -0.05], [s * 0.048, 0.066, -0.05], [s * 0.028, 0.038, -0.048], [s * 0.01, 0.07, -0.042]], [s * 0.03, 0.1, -0.064], [s * 0.03, 0.1, -0.034], (j) => (j === 3 || j === 4 ? RED : CANVAS));
+        rod(c, [s * 0.006, 0.15, -0.042], [s * 0.046, 0.07, -0.056], 0.0042, WOOD);
       }
-      c.ell([0, 0.12, -0.046], [0.024, 0.036, 0.018], LEATHER, 0.8, 0.6); // the mail bag
+      c.ell([0, 0.112, -0.052], [0.022, 0.03, 0.017], LEATHER, 0.8, 0.6); // the mail bag
     });
   },
 };
