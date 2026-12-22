@@ -1,17 +1,12 @@
 // Wildwood flora (R14): hand-made looking procedural trees and undergrowth in the shared Builder (smooth normals, rounded forms, no sharp edges).
 // Foliage is built from lumpy lobes (`lump`): a displaced ellipsoid shaded dark underneath, bright on top, darker where it nears the trunk (soft AO in the vertex colours), so a canopy reads as layered clusters and not as balls.
-// The trees are the shared oak, spruce and birch (theme/foliage.ts). Undergrowth: ferns, grass tufts, flowers, bushes (plain, berry, blossom),
+// The trees are in trees.ts. Undergrowth: ferns, grass tufts, flowers, bushes (plain, berry, blossom),
 // mushrooms, mossy rocks, logs and stumps. Every builder takes a level of detail (0 detail, 1 mid, 2 far) so the far tier is the same shape reduced.
 import { Builder, V, RGB, col, mulc, mixc, rnd, circleSec, sweep, blob, smooth, clamp } from '../geo';
-import type { TreeKind } from '../types';
-import { birch, broadleaf, conifer, tones } from '../foliage';
 
 // ---------------------------------------------------------------------------------------------- palette
 export const C = {
-  oakD: col(0x2c6234), oakM: col(0x4a8c3a), oakL: col(0x86be4c), oakT: col(0xb2d75a),
-  spD: col(0x1c5238), spM: col(0x2c7648), spL: col(0x4a9658), spT: col(0x78b46c),
-  biD: col(0x5a9c3e), biM: col(0x86c04e), biL: col(0xb4dc62),
-  bark: col(0x5c4632), barkD: col(0x3e2e20), barkL: col(0x7a5e42), birchBark: col(0x8e8676), birchD: col(0x2e2a26),
+  bark: col(0x5c4632), barkD: col(0x3e2e20),
   moss: col(0x5f8a42), mossL: col(0x86ac52), rock: col(0x9a9488), rockL: col(0xb4aea0), rockD: col(0x6e695f),
   fernD: col(0x3a6a34), fernL: col(0x6ea848), grass: col(0x5a9440), grassL: col(0x8cc454),
   bushD: col(0x2e6a38), bushM: col(0x48863c), bushL: col(0x7cb44c),
@@ -67,34 +62,10 @@ export function lump(b: Builder, c: V, r: V, base: RGB, o: LumpOpts): void {
   }
 }
 
-// ---------------------------------------------------------------------------------------------- trees
-// The trees are the shared leafy ones (theme/foliage.ts) in an old forest's deep greens: broad thick-boled oaks, tall spruces and birches.
-const OAKS = [tones(0x1d3a2a, 0x3f6a30, 0x84a046), tones(0x233626, 0x4e6a2e, 0x97a048), tones(0x17342c, 0x335c34, 0x6c9050)];
-const SPRUCES = [tones(0x10302a, 0x245038, 0x528050), tones(0x0f2a30, 0x1f4640, 0x436e5a), tones(0x18321e, 0x33532e, 0x67803c)];
-const BIRCHES = [tones(0x3e5e2e, 0x739440, 0xb4c660), tones(0x4c5a2a, 0x8a903a, 0xc8bc58), tones(0x34583a, 0x5f8a48, 0x9cbc68)];
-
-export const TREE_VARIANTS = 3;
-/** A tree of the given kind at (x, z), scale s: round = oak, conifer = spruce, blossom = birch (the seed varies the lobes; the engine yaws and scales each instance). */
-export function tree(b: Builder, kind: TreeKind, x: number, z: number, s: number, lod: number, seed = 1): void {
-  const v = (seed - 1) % TREE_VARIANTS;
-  placed(b, x, z, s * 1.15, () => { // (old forest: a little bigger than its placement spot; the spots themselves stay as released codes expect them)
-    if (kind === 'conifer') conifer(b, { seed: 8 + v, lod, tones: SPRUCES[v]!, bark: C.bark, h: [1.85, 2.05, 1.6][v]!, r: [0.54, 0.46, 0.6][v]!, tiers: [6, 7, 5][v]! });
-    else if (kind === 'round') broadleaf(b, { variant: [2, 0, 1][v]!, lod, tones: OAKS[v]!, bark: C.bark, thick: 2, wide: 1.15 });
-    else birch(b, { variant: v, lod, tones: BIRCHES[v]! });
-  });
-}
-/** Fireflies drift round the crown (night glow shell). */
-export function treeGlow(b: Builder, kind: TreeKind, lod: number): boolean {
-  if (lod === 2) return false;
-  const n = kind === 'conifer' ? 8 : 12, R = kind === 'conifer' ? 0.36 : 0.5;
-  for (let k = 0; k < n; k++) { const a = rnd(k, 1) * 6.28, r = R * (0.5 + 0.6 * rnd(k, 2)); blob(b, [Math.cos(a) * r, 0.2 + 0.9 * rnd(k, 3), Math.sin(a) * r], [0.03, 0.03, 0.03], () => (k % 2 ? col(0xe8f27a) : col(0xfaffc0)), { rows: 2, cols: 5 }); }
-  return true;
-}
-
 // ---------------------------------------------------------------------------------------------- undergrowth
 /** A flat, pointed leaf along direction angle a from (x, z): arches up then over, widest at a third, tip drooping; `serr` gives the fern's leaflet zigzag. */
 function leaf(b: Builder, x: number, z: number, a: number, len: number, wid: number, lift: number, c0: RGB, c1: RGB, serr: boolean, lod: number): void {
-  const n = lod ? 3 : 5, ca = Math.cos(a), sa = Math.sin(a), P: V[][] = [];
+  const n = serr ? 8 : lod ? 3 : 5, ca = Math.cos(a), sa = Math.sin(a), P: V[][] = [];
   for (let i = 0; i <= n; i++) {
     const t = i / n, w = wid * Math.sin(Math.PI * Math.pow(t, 0.7)) * (serr && i % 2 ? 0.62 : 1), d = len * t, h = 0.008 + lift * Math.sin(Math.PI * Math.min(1, t * 0.78)) * (1 - 0.2 * t);
     P.push([-1, 0, 1].map((s): V => [x + ca * d - sa * w * s, h + (s === 0 ? 0.006 : 0), z + sa * d + ca * w * s]));
@@ -103,8 +74,8 @@ function leaf(b: Builder, x: number, z: number, a: number, len: number, wid: num
 }
 /** A fern: arching fronds from one root. */
 export function fern(b: Builder, x: number, z: number, s: number, seed: number, lod: number): void {
-  const n = lod >= 2 ? 3 : lod ? 5 : 8;
-  for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2 + rnd(seed, k) * 0.5, L = (0.2 + 0.08 * rnd(seed, k, 1)) * s; leaf(b, x, z, a, L, 0.03 * s, 0.055 * s * (0.7 + 0.5 * rnd(seed, k, 2)), C.fernD, C.fernL, lod < 1, lod); }
+  const n = lod >= 2 ? 5 : lod ? 6 : 10;
+  for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2 + rnd(seed, k) * 0.5, L = (0.19 + 0.09 * rnd(seed, k, 1)) * s; leaf(b, x, z, a, L, (lod ? 0.03 : 0.024) * s, 0.085 * s * (0.6 + 0.7 * rnd(seed, k, 2)), C.fernD, C.fernL, lod < 1, lod); }
 }
 /** A tuft of grass: blades bending out from a point, dark at the root, bright at the tip. */
 export function tuft(b: Builder, x: number, z: number, s: number, seed: number, lod: number): void {

@@ -402,6 +402,8 @@ export function groundTemplate(states: States, lines = 0, apron = 0, pier?: Pier
         // Wildwood fallen-log bridge: the deck is laid logs (planks end to end); a thick round log lies along each outer edge and the deck's side is timber. No parapet, no stone arch.
         const LK = new Kit(T), zb = ROAD_Z - SLAB_T;
         T.face([at(0, 1, st.z), at(1, 1, st.z), at(1, 1, zb), at(0, 1, zb)], SLOT.TIMBER, dd, [1, 1, 0.7, 0.7]);
+        // (round cross logs laid side by side across the path, their ends ragged)
+        for (let i = 0; i < 6; i++) { const c = (i + 0.5) / 6, over = 0.03 * rnd(i + 11 * k, 47), tn = 0.7 + 0.55 * rnd(i + 3 * k, 48), z = st.z + 0.006; LK.beam(at(c, 0.02, z), at(c, 0.95 + over, z), [0, 0, 1], 0.058, 0.04, i % 3 === 1 ? SLOT.PLANK : SLOT.TIMBER, tn, 0.019); }
         LK.beam(at(0, 0.92, st.z + 0.035), at(1, 0.92, st.z + 0.035), [0, 0, 1], 0.055, 0.055, SLOT.TIMBER, 0.95, 0.025);
       } else if (bridge) {
         // Low parapet along the outer edge, and below it the fascia: a stone wall with an arch (crown at c = 0 over the vertex, springing at the water at c = 1).
