@@ -1,3 +1,4 @@
+import { gableShell, gableSwell, gableTop, GABLE_TUCK } from './walls2';
 import { FLOOR_HEIGHT, QUAD } from '../../../config';
 import { rules } from '../rules';
 import { clamp, cross, Frame, Kit, mid, norm, P, rnd, SLOT, sub, type NV, type V3 } from '../../../modules/kit';
@@ -380,17 +381,34 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
   }
 
   /** Gable end: king post, collar beam and a strut (half round timber sweeps), and a half diamond or round window (`win` 1 or 2, glows like the others) on the centre line. Each cell draws its half; the two meet at u = 0. */
-  const gableFrame = (edge: (u: number, ext?: number) => V3, dirOut: V3, win: number, valley: boolean) => {
+  const gableFrame = (edge: (u: number, ext?: number) => V3, dirOut: V3, win: number, valley: boolean, shell = false) => {
     const e0 = edge(0), e1 = edge(1), hw = Math.hypot(e1[0] - e0[0], e1[1] - e0[1]), H = e0[2];
     if (hw < 0.2 || H < 0.2) return;
     const ax: V3 = [(e1[0] - e0[0]) / hw, (e1[1] - e0[1]) / hw, 0];
     let nn: V3 = [ax[1], -ax[0], 0]; if (nn[0] * dirOut[0] + nn[1] * dirOut[1] < 0) nn = [-nn[0], -nn[1], 0];
-    const W = (d: number, z: number, off = 0.006): V3 => [e0[0] + ax[0] * d + nn[0] * off, e0[1] + ax[1] * d + nn[1] * off, z];
+    const W = (d: number, z: number, off = 0.006): V3 => { const b = off + (shell ? gableSwell(d / hw, z / Math.max(1e-6, gableTop(zAt(d)))) : 0); return [e0[0] + ax[0] * d + nn[0] * b, e0[1] + ax[1] * d + nn[1] * b, z]; }; // (on the swelling shell)
     // Height of the roof edge above the wall at distance d from the centre line (sampled: it is not always straight).
     const ds: number[] = [], zs: number[] = [];
     for (let i = 0; i <= 8; i++) { const p = edge(i / 8); ds.push(Math.hypot(p[0] - e0[0], p[1] - e0[1])); zs.push(p[2]); }
     const zAt = (d: number) => { for (let i = 1; i <= 8; i++) if (d <= ds[i]!) return zs[i - 1]! + (zs[i]! - zs[i - 1]!) * clamp((d - ds[i - 1]!) / Math.max(1e-6, ds[i]! - ds[i - 1]!)); return zs[8]!; };
     const dAt = (z: number) => { for (let i = 1; i <= 8; i++) if (zs[i]! <= z) return ds[i - 1]! + (ds[i]! - ds[i - 1]!) * clamp((zs[i - 1]! - z) / Math.max(1e-6, zs[i - 1]! - zs[i]!)); return ds[8]!; };
+    if (shell) {
+      // Kit v2 layout: king post on the centre line, a collar at half height, one upright from the floor line to the rake, the window (if any) under the collar on the post.
+      const tim = (pts: V3[], r: number) => roll(K, pts, null, r, -0.1, Math.PI + 0.1, SLOT.TIMBER, (_i, phi) => 0.78 + 0.32 * Math.sin(phi), false, nn, 0);
+      const run = (d0: number, z0: number, d1: number, z1: number, r: number) => tim(Array.from({ length: 5 }, (_, i) => W(d0 + ((d1 - d0) * i) / 4, z0 + ((z1 - z0) * i) / 4, 0.002)), r);
+      const top = gableTop(H), r = Math.min(0.095, 0.2 * H), zw = 0.36 * H, glass = win > 0 && !valley && r > 0.05 && H > 0.34;
+      if (glass) {
+        const pts: [number, number][] = win === 2 ? Array.from({ length: 9 }, (_, i) => [r * Math.sin((i / 8) * Math.PI), zw + r * Math.cos((i / 8) * Math.PI)] as [number, number]) : [[0, zw + r], [r, zw], [0, zw - r]];
+        for (let i = 0; i + 1 < pts.length; i++) K.tri(W(0, zw, 0.006), W(pts[i]![0], pts[i]![1], 0.006), W(pts[i + 1]![0], pts[i + 1]![1], 0.006), SLOT.GLASS, nn, 1, 0.9, 0.9);
+        tim(pts.map(([d, z]) => W(d, z, 0.008)), 0.017);
+        run(0, 0.01, 0, zw - r, 0.022); run(0, zw + r, 0, top - 0.01, 0.022);
+      } else run(0, 0.01, 0, top - 0.01, 0.022);
+      const zc = Math.max(0.6 * H, glass ? zw + r + 0.045 : 0);
+      if (zc < top - 0.07) run(0, zc, Math.max(0, dAt(zc + GABLE_TUCK) - 0.012), zc, 0.019);
+      const dq = dAt(0.4 * H + GABLE_TUCK);
+      if (dq > (glass ? r + 0.05 : 0.11) && !valley) run(dq, 0.01, dq, gableTop(zAt(dq)) - 0.008, 0.018);
+      return;
+    }
     const sw = (pts: V3[], r = 0.013) => roll(K, pts, null, r, -0.1, Math.PI + 0.1, SLOT.TIMBER, (_i, phi) => 0.78 + 0.32 * Math.sin(phi), false, nn, 0);
     sw([W(0, 0.02), W(0, H * 0.5), W(0, H - 0.07)], 0.016); // king post
     if (extras().hoist && win === 0 && !valley && H > 0.5) hoist(K, W(0, H, 0), nn, ax);
@@ -442,9 +460,11 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
     const m = alongS ? mid(k) : mid((k + 3) % 4);
     const dirOut: V3 = [Math.sign(m[0] - P[k]![0]), Math.sign(m[1] - P[k]![1]), 0];
     // Horse-head firewall (eastern): the wall is cut at the same stations as the steps above it (and at the ridge), so no sliver of roof shows between wall top and step foot.
+    const shell = !!o.kit2 && !extras().eastern && !o.lod; // kit v2: the gable is a part of the wall shell
     const horse = extras().eastern && !(alongS ? S.valS : S.valT), extH = alongS ? tMax : sMax;
     const us = horse ? [...new Set([...Array.from({ length: n + 1 }, (_, i) => i / n), ...Array.from({ length: 4 }, (_, i) => (i / 3) * extH)])].filter((u) => u <= 1 + 1e-9).sort((x, y) => x - y) : Array.from({ length: n + 1 }, (_, i) => i / n);
-    for (let i = 0; i + 1 < us.length; i++) {
+    if (shell) { let nn: V3 = [edge(1)[1] - edge(0)[1], edge(0)[0] - edge(1)[0], 0]; const l = Math.hypot(nn[0], nn[1]) || 1, sn = nn[0] * dirOut[0] + nn[1] * dirOut[1] < 0 ? -1 : 1; nn = [(nn[0] / l) * sn, (nn[1] / l) * sn, 0]; gableShell(K, (u) => edge(u), nn, wallSlot, K.mid ? 3 : 6, K.mid ? 3 : 6); }
+    else for (let i = 0; i + 1 < us.length; i++) {
       const a = edge(us[i]!), b = edge(us[i + 1]!);
       if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 1e-6) continue;
       const lw = o.kit2 && !horse ? 0.035 : 0; // kit v2: the wall stops under the rake fascia and the roof slab (no strip of wall above the rake)
@@ -489,15 +509,18 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
       }
     }
     if (o.lod) return;
-    if (alongS ? S.shS : S.shT) { if (!extras().eastern) gableFrame(edge, dirOut, 0, true); return; }
+    if (alongS ? S.shS : S.shT) { if (!extras().eastern) gableFrame(edge, dirOut, 0, true, shell); return; }
     {
       // A rolled rim in the roof colour finishes the rake (below); under it a timber bargeboard follows the roof edge and curls out at the eave end.
       const ext = alongS ? tMax : sMax, nb = 8, off = 0.026, pts: V3[] = [];
       for (let i = 0; i <= nb; i++) { const p = edge(i / nb, ext); pts.push([p[0] + dirOut[0] * off, p[1] + dirOut[1] * off, p[2] - 0.052]); }
       const e = pts[nb]!, d = norm(sub(e, pts[nb - 1]!));
       pts.push([e[0] + d[0] * 0.02 + dirOut[0] * 0.03, e[1] + d[1] * 0.02 + dirOut[1] * 0.03, e[2] + d[2] * 0.02 - 0.004], [e[0] + d[0] * 0.025 + dirOut[0] * 0.055, e[1] + d[1] * 0.025 + dirOut[1] * 0.055, e[2] + 0.018]);
-      roll(K, pts, null, 0.013, -0.1, Math.PI + 0.1, SLOT.TIMBER, (_i, phi) => 0.78 + 0.32 * Math.sin(phi), false, dirOut, 0);
-      gableFrame(edge, dirOut, ((o.gw ?? 0) >> (2 * (alongS ? k : 4 + k))) & 3, alongS ? S.valS : S.valT);
+      if (shell) { // the rake board lies on the shell, tucked up under the roof fascia (no curl: nothing stands off the wall)
+        const rake = Array.from({ length: nb + 1 }, (_, i) => edge(i / nb)).filter((p) => p[2] > GABLE_TUCK + 0.01).map((p): V3 => [p[0] + dirOut[0] * 0.006, p[1] + dirOut[1] * 0.006, gableTop(p[2]) - 0.008]);
+        if (rake.length > 1) roll(K, rake, null, 0.022, -0.1, Math.PI + 0.1, SLOT.TIMBER, (_i, phi) => 0.78 + 0.32 * Math.sin(phi), false, dirOut, 0);
+      } else roll(K, pts, null, 0.013, -0.1, Math.PI + 0.1, SLOT.TIMBER, (_i, phi) => 0.78 + 0.32 * Math.sin(phi), false, dirOut, 0);
+      gableFrame(edge, dirOut, ((o.gw ?? 0) >> (2 * (alongS ? k : 4 + k))) & 3, alongS ? S.valS : S.valT, shell);
       return;
     }
   };

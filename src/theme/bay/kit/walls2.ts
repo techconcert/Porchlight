@@ -20,7 +20,7 @@ const uniq = (v: number[]): number[] => v.sort((a, b) => a - b).filter((x, i, a)
 const span = (a: number, b: number, step: number): number[] => { const n = Math.max(1, Math.ceil((b - a) / step - 1e-6)); return Array.from({ length: n + 1 }, (_, i) => (i === n ? b : a + ((b - a) * i) / n)); };
 
 /** Plaster shell of the arm from zb to zt, with at most one hole and its reveals down to -depth. */
-export function wallShell(K: Kit, f: ArmFrame, o: { zb: number; zt: number; hole: ShellHole | null; depth: number; slot: number; shade: (z: number) => number; sStep: number; zStep: number }): void {
+export function wallShell(K: Kit, f: ArmFrame, o: { zb: number; zt: number; hole: ShellHole | null; depth: number; slot: number; /** slot of the reveal lining (default: the wall's) */ lining?: number; shade: (z: number) => number; sStep: number; zStep: number }): void {
   const { Pt, wn, LM } = f, h = o.hole, rows = span(o.zb, o.zt, o.zStep);
   const ss = h ? [...span(0, h.a1, o.sStep), ...h.cuts, h.a1, h.a2, ...span(h.a2, LM, o.sStep)] : span(0, LM, o.sStep);
   const S = uniq(ss);
@@ -50,7 +50,7 @@ export function wallShell(K: Kit, f: ArmFrame, o: { zb: number; zt: number; hole
   }
   if (!h) return;
   const z0 = Math.max(o.zb, h.z0), D = -o.depth;
-  const rev = (p: [number, number], q: [number, number], dir: V3, sh: number) => K.quad(V(p[0], p[1]), V(q[0], q[1]), V(q[0], q[1], D), V(p[0], p[1], D), o.slot, dir, [sh, sh, sh * 0.85, sh * 0.85]);
+  const rev = (p: [number, number], q: [number, number], dir: V3, sh: number) => K.quad(V(p[0], p[1]), V(q[0], q[1]), V(q[0], q[1], D), V(p[0], p[1], D), o.lining ?? o.slot, dir, [sh, sh, sh * 0.85, sh * 0.85]);
   for (const [s, sg] of [[h.a1, 1], [h.a2, -1]] as const) {
     const c = col(s).filter((z) => z >= z0 - E && z <= h.top(s) + E);
     for (let i = 0; i + 1 < c.length; i++) rev([s, c[i]!], [s, c[i + 1]!], [f.U3[0] * sg, f.U3[1] * sg, 0], 0.6);
@@ -60,6 +60,39 @@ export function wallShell(K: Kit, f: ArmFrame, o: { zb: number; zt: number; hole
     const a = R[i]!, b = R[i + 1]!;
     rev([a, h.top(a)], [b, h.top(b)], [0, 0, -1], 0.52);
     if (h.z0 > E) rev([a, z0], [b, z0], [0, 0, 1], 0.55); // (also on the plinth line: a ground window's sill)
+  }
+}
+
+export const GABLE_TUCK = 0.035; // the gable's head stops this far under the roof surface (inside the slab, behind the rake fascia)
+export const GABLE_SWELL = 0.02; // as the wall below (BULGE)
+
+/** Head height of the gable wall under a roof edge at height z: never below the floor line (a gable that dipped under it poked into the storey below). */
+export const gableTop = (z: number): number => Math.max(0, z - GABLE_TUCK);
+
+/** Pillow of the gable: zero on the floor line and under the rake (so it meets the wall below and the roof), flat across the centre line (the other half mirrors it) and zero at the eave end. */
+export const gableSwell = (u: number, v: number): number => GABLE_SWELL * Math.max(0, 1 - u * u) * Math.sin(Math.PI * Math.min(1, Math.max(0, v)));
+
+/**
+ * One half of a gable end as part of the wall shell: a smooth surface from the floor line up to the roof edge. u runs from the centre line (0) to the eave end (1),
+ * `edge(u)` is the roof surface over it, `out` the horizontal unit normal of the wall.
+ */
+export function gableShell(K: Kit, edge: (u: number) => V3, out: V3, slot: number, nu: number, nv: number): void {
+  const at = (u: number, v: number): V3 => { const e = edge(u), b = gableSwell(u, v); return [e[0] + out[0] * b, e[1] + out[1] * b, gableTop(e[2]) * v]; };
+  const nrm = (u: number, v: number): NV => {
+    // slope of the swell across the wall and up it (the head is the roof edge, so height varies with u)
+    const h = gableTop(edge(u)[2]), dv = h > 0.02 ? (gableSwell(u, v + 0.02) - gableSwell(u, v - 0.02)) / (0.04 * h) : 0;
+    const e0 = edge(Math.max(0, u - 0.05)), e1 = edge(Math.min(1, u + 0.05)), len = Math.hypot(e1[0] - e0[0], e1[1] - e0[1]) || 1;
+    const du = (gableSwell(Math.min(1, u + 0.05), v) - gableSwell(Math.max(0, u - 0.05), v)) / len, ax = (e1[0] - e0[0]) / len, ay = (e1[1] - e0[1]) / len;
+    const n: NV = norm([out[0] - ax * du, out[1] - ay * du, -dv]), t = 1 - u;
+    n.f = [-(t * t * (3 - 2 * t)), 0, out[0], out[1]]; // the wall marker of walls.ts: the same tilt towards the grid edge as the wall below
+    return n;
+  };
+  for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
+    const u0 = i / nu, u1 = (i + 1) / nu, v0 = j / nv, v1 = (j + 1) / nv;
+    const p = [at(u0, v0), at(u1, v0), at(u1, v1), at(u0, v1)] as const;
+    if (p[2][2] - p[1][2] < 1e-4 && p[3][2] - p[0][2] < 1e-4) continue;
+    const sh = (v: number) => 0.97 - 0.14 * v ** 4; // shaded under the rake, as walls are under the eave
+    K.quad(p[0], p[1], p[2], p[3], slot, out, [sh(v0), sh(v0), sh(v1), sh(v1)], [nrm(u0, v0), nrm(u1, v0), nrm(u1, v1), nrm(u0, v1)]);
   }
 }
 
@@ -97,8 +130,8 @@ export function band(K: Kit, f: ArmFrame, s0: number, s1: number, z: number, out
 export function plinth2(K: Kit, f: ArmFrame, o: { s0: number; s1: number; top: number; proud: number; slot: number; seed: number; mid: boolean; lod: boolean }): void {
   const { s0, s1, top, proud, slot } = o;
   if (o.lod) { ribbon(K, f, span(s0, s1, 0.5), () => [[proud, 0], [proud, top], [-0.006, top]], slot, (j) => (j ? 1 : 0.78)); return; }
-  const MORTAR = 0.006, courses = o.mid ? 1 : 2, ch = (top - 0.008) / courses, g = 0.006;
-  ribbon(K, f, span(s0, s1, 0.24), () => [[MORTAR, 0], [MORTAR, top]], slot, () => 0.5);
+  const MORTAR = 0.002, courses = o.mid ? 1 : 2, ch = (top - 0.008) / courses, g = 0.008;
+  ribbon(K, f, span(s0, s1, 0.24), () => [[MORTAR, 0], [MORTAR, top]], slot, () => 0.38);
   for (let c = 0; c < courses; c++) {
     let s = s0, i = 0;
     while (s < s1 - 0.01) {
@@ -108,14 +141,14 @@ export function plinth2(K: Kit, f: ArmFrame, o: { s0: number; s1: number; top: n
       const a = s, b = s + w, open = a < E, k = i === 0 ? 0 : i * 7 + Math.round(f.N3[0] * 9);
       // each stone's own head and foot: the joint between the courses wanders like laid cobbles, not ashlar
       const za = c * ch + (c > 0 ? (rnd(o.seed + k, 21) - 0.5) * 0.016 : 0), zz = (c + 1) * ch - g + (c < courses - 1 ? (rnd(o.seed + k, 22) - 0.5) * 0.016 : 0), tone = 0.74 + 0.46 * rnd(o.seed + c * 31 + k, 5);
-      const bulge = proud + (rnd(o.seed + c * 13 + k, 9) - 0.5) * 0.012, e = Math.min(0.034, w * 0.3), h = zz - za;
+      const bulge = proud + (rnd(o.seed + c * 13 + k, 9) - 0.5) * 0.012, e = Math.min(0.05, w * 0.42), h = zz - za;
       const ea = open ? a : a + g / 2, eb = b - g / 2;
       const S = uniq([ea, ...(open ? [] : [ea + e * 0.3, ea + e]), (ea + eb) / 2, eb - e, eb - e * 0.3, eb]);
       ribbon(K, f, S, (x) => {
         // the stone's end profile: a rounded fall into the mortar over the last `e`
         const t = Math.min(1, Math.max(0, Math.min(open ? e : x - ea, eb - x) / e)), p = MORTAR + (bulge - MORTAR) * Math.sqrt(t * (2 - t));
         const q = (v: number) => MORTAR + (p - MORTAR) * v, lift = (1 - t) * 0.012;
-        return o.mid ? [[MORTAR, za], [p, za + 0.02], [p, zz - 0.02], [MORTAR, zz]] : [[MORTAR, za + lift], [q(0.7), za + lift + h * 0.07], [p, za + h * 0.32], [p, zz - h * 0.32], [q(0.7), zz - lift - h * 0.07], [MORTAR, zz - lift]];
+        return o.mid ? [[MORTAR, za], [p, za + 0.02], [p, zz - 0.02], [MORTAR, zz]] : [[MORTAR, za + lift], [q(0.72), za + lift + h * 0.09], [p, za + h * 0.4], [p, zz - h * 0.4], [q(0.72), zz - lift - h * 0.09], [MORTAR, zz - lift]];
       }, slot, (j) => tone * (j === 0 ? 0.62 : j < 2 ? 0.86 : 1.08));
       s = b; i++;
     }

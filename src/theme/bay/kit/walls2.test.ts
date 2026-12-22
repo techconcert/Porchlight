@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Kit, Tris, type NV, type V3 } from '../../../modules/kit';
 import { FLOOR_HEIGHT, QUAD } from '../../../config';
-import { wallShell, type ArmFrame, type ShellHole } from './walls2';
+import { gableShell, gableTop, GABLE_TUCK, wallShell, type ArmFrame, type ShellHole } from './walls2';
 
 const LM = QUAD / 2, ZT = FLOOR_HEIGHT, DEPTH = 0.054;
 /** Kit stores cell units: back to metres. */
@@ -47,5 +47,16 @@ describe('kit v2 wall shell', () => {
     expect(stray).toEqual([]);
     // a window has a sill, even on the plinth line (without it one looks into the building)
     if (hole && hole.z0 > 0) expect(open.some((e) => on(e, (p) => near(p[2], hole.z0) && p[1] < -0.02))).toBe(true);
+  });
+});
+
+describe('kit v2 gable', () => {
+  it('stands on the floor line, stops under the roof and never dips into the storey below', () => {
+    const T = new Tris(), H = 0.5;
+    gableShell(new Kit(T), (u) => [u * LM, 0, H * (1 - u)], [0, 1, 0], 0, 6, 6); // (the eave end has height 0)
+    const z = Array.from({ length: T.pos.length / 3 }, (_, i) => metres(T.pos.slice(i * 3, i * 3 + 3))[2]);
+    expect(Math.min(...z)).toBeGreaterThanOrEqual(-1e-6);
+    expect(Math.max(...z)).toBeCloseTo(H - GABLE_TUCK, 5);
+    expect(gableTop(0)).toBe(0);
   });
 });

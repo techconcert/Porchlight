@@ -257,7 +257,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
   if (k2) {
     const h = op && !ovl ? op : null, hra = h ? (h.a2 - h.a1) / 2 : 0, ham = h ? (h.a1 + h.a2) / 2 : 0, na = lod ? 2 : ARCH;
     wallShell(K, k2, {
-      zb, zt: FH, slot, shade: shAt, sStep: lod ? 9 : K.mid ? 0.4 : 0.2, zStep: lod ? 9 : K.mid ? 0.25 : 0.14, depth: DEP + 0.018, // (the reveals run on past the glass, so no chord or round-corner sag opens a slit beside it)
+      zb, zt: FH, slot, lining: AL ? SLOT.TRIM : SLOT.TIMBER, shade: shAt, sStep: lod ? 9 : K.mid ? 0.4 : 0.2, zStep: lod ? 9 : K.mid ? 0.25 : 0.14, depth: DEP + 0.018, // (the reveals run on past the glass, so no chord or round-corner sag opens a slit beside it)
      
       hole: h ? {
         a1: h.a1, a2: h.a2, z0: h.z0,
@@ -582,7 +582,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
       if (MUD && !WILD && !K.mid) for (let i = 0; i < 4; i++) { const sx = 0.09 + i * 0.2 + (r(20 + i) - 0.5) * 0.03; if (sx < LM - 0.03) K.beam(Pt(sx, 0, hz - 0.017), Pt(sx, 0, hz + 0.017), N3, 0.034, 0.03 + 0.01 * r(30 + i), tb, 0.9, 0.012); }
       if (MUD && !WILD && !K.mid && isDoor && op) K.beam(Pt(op.a1 - 0.05, 0.004, op.z1 + 0.012), Pt(op.a2 + 0.05, 0.004, op.z1 + 0.012), N3, 0.034, 0.03, tb, 0.9, 0.012); // palm-wood lintel over the arched door
     } else if (k2) { // one head beam per storey (the storey band), mitred round turns
-      band(K, k2, 0, LM, FH - 0.028, 0.027, 0.031, tb, 1, K.mid ? 3 : 6); // (reaches the floor line: no sliver of plaster above the beam)
+      band(K, k2, 0, LM, FH - 0.031, 0.027, 0.031, tb, 1, K.mid ? 3 : 6); // (ends on the floor line: no sliver of plaster above it, and nothing poking into the storey above)
     } else swp(ln(-ext, 0, hz, LM, hz, 6), E ? 0.024 : AL ? 0.016 : 0.027, tb); // (alpine: a slim head beam, not a log; eastern: the eave beam, kamoi)
     const wide = op && (kind === 'garage' || (shop && ground && kind === 'window'));
     if (flush && !wide && r(1) < 0.6 && !K.mid && !extras().clad && !V && !MUD && !HAB && !E) {
@@ -657,7 +657,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
         bx(op.a1, op.a2, 0.005, 0.045, op.z0 - 0.004, op.z0 + 0.03, SLOT.LEAF, 1.05, 'b');
       }
     }
-    if (near && !MUD && !HAB) post(K, cx + jx, cy + jy, zb, FH - 0.03, AL ? 0.046 : 0.068, AL ? 0.04 : 0.058, stoneW ? SLOT.STONEB + owner : SLOT.TIMBER, stoneW ? 0.95 : 1, false);
+    if (near && !MUD && !HAB) post(K, cx + jx, cy + jy, zb, k2 ? FH : FH - 0.03, AL ? 0.046 : 0.068, AL ? 0.04 : 0.058, stoneW ? SLOT.STONEB + owner : SLOT.TIMBER, stoneW ? 0.95 : 1, false);
     if (MET && near && a.bend === -1) { post(K, cx + 0.03 * (ux - nx), cy + 0.03 * (uy - ny), zb, FH - 0.012, 0.075, 0.075, SLOT.RIB, 1.08, true); if (!K.mid) for (const zz of [FH * 0.34, FH * 0.7]) post(K, cx + 0.03 * (ux - nx), cy + 0.03 * (uy - ny), zz - 0.012, zz + 0.012, 0.086, 0.086, SLOT.DARK, 0.9, false); } // Red Dust: an aluminium corner pillar with graphite collars (the module reads as a capsule, not a box)
     if (ground && !WILD && !k2) { if (near && !K.mid) stoneDrum(K, cx, cy, -fd, PL + 0.008, 0.082, seed * 131 + arm, SLOT.STONEB + owner); else if (near) post(K, cx, cy, -fd, PL + 0.008, 0.082, 0.074, SLOT.STONEB + owner, 0.95, true); else K.prism(cx, cy, 0.082, -fd, PL + 0.008, SLOT.STONEB + owner, 0.034, 0.95); }
   }
@@ -725,7 +725,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
   }
   if ((V || E) && a.tier && !a.stair) skirt(K, Pt, N3, LM, owner, a.skirtExt ?? 0, lod, !!a.skirtTaper);
   // Contact shade on the ground beside the wall.
-  if (ground && !a.wet) K.quad(Pt(0, 0, 0.03 * FH), Pt(LM, 0, 0.03 * FH), Pt(LM, 0.13 * QUAD, 0.02 * FH), Pt(0, 0.13 * QUAD, 0.02 * FH), SLOT.SKIRT, UP);
+  if (ground && !a.wet && !a.kit2) K.quad(Pt(0, 0, 0.03 * FH), Pt(LM, 0, 0.03 * FH), Pt(LM, 0.13 * QUAD, 0.02 * FH), Pt(0, 0.13 * QUAD, 0.02 * FH), SLOT.SKIRT, UP);
 }
 
 type PtFn = (s: number, o: number, z: number) => V3;

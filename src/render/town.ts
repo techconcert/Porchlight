@@ -1,3 +1,4 @@
+import { ROUND_R } from '../theme/bay/kit/round';
 import { BufferGeometry, Color, DataTexture, Float32BufferAttribute, Group, NearestFilter, RedFormat, Mesh, MeshBasicMaterial, MeshLambertMaterial, MeshPhongMaterial, DoubleSide, Vector2, Vector4, type Scene } from 'three';
 import type { Grid } from '../grid/grid';
 import { SEA, type Occupancy } from '../grid/occupancy';
@@ -10,7 +11,7 @@ import { LAND, vertexNeighbors } from '../grid/grid';
 import { makeGroundAt } from '../grid/terrain';
 import { deriveBuildings, type Building } from '../town/buildings';
 import { assignTrades } from '../town/trades';
-import { CHUNK_SIZE, FLOOR_HEIGHT, TIERS, TIER_MODE } from '../config';
+import { CHUNK_SIZE, FLOOR_HEIGHT, QUAD, TIERS, TIER_MODE } from '../config';
 import { theme, themed } from '../theme';
 import { assignTiers, NearMesh, QATTRS, vertsOf, type QGeo } from './tiers';
 import { assignColours, type BuildingInfo, type Colours } from '../town/palette';
@@ -620,7 +621,8 @@ export class Town {
     this.contactDirty = false;
     if (theme().palette.noContact) { if (this.contact) { this.group.remove(this.contact); this.contact.geometry.dispose(); this.contact = null; } return; }
     const { grid, occ } = this, P = grid.positions, pos: number[] = [], col: number[] = [], F = 0.5, A = 0.55, ink = new Color(theme().palette.contactInk ?? 0x1c3a14).toArray();
-    for (let v = 0; v < grid.vertexCount; v++) {
+    if (kit2On()) this.contactField(pos, col, ink);
+    else for (let v = 0; v < grid.vertexCount; v++) {
       if (occ.floors(v) === 0) continue;
       const vx = P[v * 2]!, vz = -P[v * 2 + 1]!;
       for (const q of grid.vertexQuads[v]!) {
@@ -644,6 +646,30 @@ export class Town {
     this.contact.raycast = () => {};
     this.contact.renderOrder = 1;
     this.group.add(this.contact);
+  }
+
+  /** Kit v2 contact shade: one soft field per quad, fading with the distance from the rounded building outline, so it has no edges and no overlapping layers. */
+  private contactField(pos: number[], col: number[], ink: number[]): void {
+    const { grid, occ } = this, P = grid.positions, N = 6, A = 0.5, W = 0.32, R = ROUND_R / QUAD, C = [[0, 0], [1, 0], [1, 1], [0, 1]] as const;
+    for (let q = 0; q < grid.quadCount; q++) {
+      const v = [0, 1, 2, 3].map((k) => grid.quads[q * 4 + k]!), on = [0, 1, 2, 3].filter((k) => occ.floors(v[k]!) > 0);
+      if (!on.length || v.some((i) => occ.hasRiver(i) || grid.terrain[i] !== LAND)) continue;
+      /** Distance in cell units from (s, t) to the built quarters of the quad (rounded at the cell centre where the building turns a lone corner). */
+      const dist = (s: number, t: number): number => Math.min(...on.map((k) => {
+        const x = Math.abs(s - C[k]![0]), y = Math.abs(t - C[k]![1]), r = on.length === 1 ? R : 0, qx = x - 0.5 + r, qy = y - 0.5 + r;
+        return Math.hypot(Math.max(0, qx), Math.max(0, qy)) + Math.min(0, Math.max(qx, qy)) - r;
+      }));
+      const at = (s: number, t: number) => {
+        const w = [(1 - s) * (1 - t), s * (1 - t), s * t, (1 - s) * t], x = w.reduce((a, c, k) => a + c * P[v[k]! * 2]!, 0), y = w.reduce((a, c, k) => a + c * P[v[k]! * 2 + 1]!, 0), d = dist(s, t), f = Math.min(1, Math.max(0, d / W));
+        return { x, y, d, al: A * (1 - f) * (1 - f) };
+      };
+      const g = Array.from({ length: N + 1 }, (_, i) => Array.from({ length: N + 1 }, (_, j) => at(i / N, j / N)));
+      for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+        const a = g[i]![j]!, b = g[i + 1]![j]!, c = g[i + 1]![j + 1]!, d = g[i]![j + 1]!;
+        if (a.al + b.al + c.al + d.al < 1e-3 || Math.max(a.d, b.d, c.d, d.d) < -0.15) continue; // (clear of the building, or wholly under it)
+        for (const p of [a, b, c, a, c, d]) { pos.push(p.x, this.groundAt(p.x, p.y) + 0.004, -p.y); col.push(ink[0]!, ink[1]!, ink[2]!, p.al); }
+      }
+    }
   }
 
   /** Camera position, for the distance tiers. */
