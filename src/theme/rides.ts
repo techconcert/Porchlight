@@ -85,7 +85,8 @@ export function aboard(b: Builder, figure: FigureBuilder, at: Aboard, look: Folk
   const from = b.vertices, z = at.z ?? 0, s = at.s ?? 0.7, sit = at.sit ?? 'sit';
   if (lod < 2) placeFigure(figure, b, { x: at.x, y: at.y, z, yaw: at.yaw ?? Math.PI / 2, s, seed: at.seed, coat: look.coat, lod: at.light ? 2 : lod + 1, ...(sit ? { sit } : {}) });
   else {
-    const y = at.y + (sit && sit !== 'stride' ? 0 : 0.1 * s), skin = look.skin ?? col(0xd8a888);
+    const stands = !sit || sit === 'stride', y = at.y + (stands ? 0.1 * s : 0), skin = look.skin ?? col(0xd8a888);
+    if (stands) for (const sg of [-1, 1]) sweep(b, [[at.x + (sit ? sg * 0.022 * s : 0), at.y + 0.012 * s, z + sg * 0.028 * s], [at.x, at.y + 0.13 * s, z + sg * 0.024 * s]], circleSec(0.024 * s, 4), () => mulc(look.coat, 0.6), { up: [1, 0, 0], round: 0.4 });
     blob(b, [at.x, y + 0.075 * s, z], [0.05 * s, 0.085 * s, 0.062 * s], () => look.coat, { rows: 3, cols: 6 });
     blob(b, [at.x + 0.006, y + 0.2 * s, z], [0.062 * s, 0.062 * s, 0.062 * s], () => (look.helmet ?? skin), { rows: 3, cols: 6 });
     if (look.helmet) blob(b, [at.x + 0.04 * s, y + 0.2 * s, z], [0.03 * s, 0.038 * s, 0.046 * s], () => col(0x35506a), { rows: 2, cols: 5 });

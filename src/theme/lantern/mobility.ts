@@ -1,12 +1,11 @@
-// Lantern Valley mobility (R9-LV-05, #148): palanquins (kago) carried by two bearers and porters with shoulder poles are the common traffic; ox carts and Chinese wheelbarrows are rare. No rickshaws, no bicycles.
+// Lantern Valley's vehicles (#207, R9-LV-05): palanquins (kago) carried by two bearers and porters with shoulder poles are the common traffic; ox carts, single-wheel barrows and a festival cart hung with lanterns. No rickshaws, no bicycles.
 // Procedural, rounded, low-poly, three levels of detail, car-sized footprint (about 0.6 long, 0.22 wide before the 1.1 scale), heading +x. A palanquin and an ox cart park (at a rest); a porter and a wheelbarrow do not.
 import { BEASTS, placeCreature, spin } from '../creatures';
 import { residents } from './residents';
-import { placeFigure } from '../people';
+import { LANTERN, aboard, hullBox, lamp, pod, ride, rod } from '../rides';
 import { Builder, V, RGB, col, mulc, mixc, blob, sweep, circleSec, roundRect, beam, dome } from '../geo';
 import type { MobilityKit, VehicleKind } from '../kits';
 
-const SC = 1.1;
 const bamboo = col(0xb8a458), bambooD = col(0x8a7a40), wood = col(0x8a6240), woodD = col(0x5a3e2b), rope = col(0xcdbf98), straw = col(0xd8c07a), strawD = col(0xb89c5c);
 /** Bearers' and porters' clothes: indigo, undyed hemp, brown, with a lacquer red sash now and then. */
 const JACKETS = [col(0x2f4a6e), col(0x3b5a82), col(0xc9bb98), col(0x6a5238), col(0x4a5a68), col(0xd8cfb4)];
@@ -16,16 +15,9 @@ const CURTAINS = [col(0x2f4a6e), col(0xa8483a), col(0xd8cfb4), col(0x4a6a58)];
 const seedPick = <T>(a: readonly T[], seed: number, k = 0): T => a[(((seed + k) * 2654435761) >>> 0) % a.length]!;
 const sec = (w: number, h: number, r: number, lod: number) => roundRect(w, h, r, lod === 0 ? 2 : 1);
 
-function withFrame(b: Builder, g: Builder, x: number, z: number, yaw: number, fn: () => void): void {
-  const xf = b.xf, gxf = g.xf, cs = Math.cos(yaw), sn = Math.sin(yaw);
-  const m = (p: V): V => [(p[0] * cs + p[2] * sn) * SC + x, p[1] * SC, (-p[0] * sn + p[2] * cs) * SC + z];
-  b.xf = (p) => xf(m(p)); g.xf = (p) => gxf(m(p));
-  try { fn(); } finally { b.xf = xf; g.xf = gxf; }
-}
-
 /** A walking man facing +x at (x, z) in the village's own clothes, caught mid-step; a porter's load rests on his shoulder. */
 function bearer(b: Builder, x: number, z: number, lod: number, coat: RGB, seed: number): void {
-  placeFigure(residents.figure, b, { x, y: 0, z, yaw: Math.PI / 2, s: 0.86, seed: 3 + 3 * (seed % 2), coat, lod, sit: 'stride' });
+  aboard(b, residents.figure, { x, y: 0, z, s: 0.86, seed: 3 + 3 * (seed % 2), sit: 'stride', leaves: false }, { coat, hat: straw }, lod);
 }
 
 const pole = (b: Builder, a: V, c: V, r: number): void => { sweep(b, [a, [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2 + 0.006, (a[2] + c[2]) / 2], c], circleSec(r, 5), (t) => mixc(bamboo, bambooD, 0.4 * t), { up: [0, 0, 1], round: 0.5, full: true }); };
@@ -37,7 +29,8 @@ function palanquin(b: Builder, g: Builder, seed: number, lod: number, bob: numbe
   bearer(b, -bx, 0.058, lod, coat2, seed);
   bearer(b, bx, 0.058, lod, coat1, seed + 1);
   if (lod === 2) {
-    blob(b, [0, 0.12, 0], [0.1, 0.06, 0.07], () => mulc(curtain, 1), { rows: 2, cols: 6 });
+    sweep(b, [[-0.095, 0.125, 0], [0.095, 0.125, 0]], sec(0.1, 0.09, 0.03, lod), () => curtain, { up: [0, 1, 0], round: 0.7 });
+    dome(b, [0, 0.182, 0], [0, 1, 0], [1, 0, 0], 0.115, 0.1, 0.05, () => straw, 1, 6);
     pole(b, [-0.33, jy, 0], [0.33, jy, 0], 0.011);
     return;
   }
@@ -62,7 +55,11 @@ function palanquin(b: Builder, g: Builder, seed: number, lod: number, bob: numbe
 function porter(b: Builder, seed: number, lod: number): void {
   const kind = seed % 3, coat = seedPick(JACKETS, seed), py = 0.19, half = 0.115;
   bearer(b, 0.05, 0, lod, coat, seed);
-  if (lod === 2) { for (const sg of [-1, 1]) blob(b, [0, 0.1, sg * half], [0.04, 0.03, 0.04], () => (kind === 0 ? straw : kind === 1 ? wood : strawD), { rows: 2, cols: 5 }); return; }
+  if (lod === 2) {
+    pole(b, [0, py, -half - 0.04], [0, py, half + 0.04], 0.01);
+    for (const sg of [-1, 1]) pod(b, [0, 0.07, sg * half], [0.044, 0.042, 0.044], kind === 0 ? straw : kind === 1 ? wood : strawD, lod);
+    return;
+  }
   sweep(b, [[0, py, -half - 0.05], [0, py + 0.012, 0], [0, py, half + 0.05]], circleSec(0.011, 5), (t) => mixc(bamboo, bambooD, 0.4 * t), { up: [1, 0, 0], round: 0.5, full: true });
   for (const sg of [-1, 1]) {
     const z = sg * half;
@@ -111,8 +108,8 @@ function oxcart(b: Builder, g: Builder, seed: number, lod: number): void {
     if (lod === 0) { blob(b, [-0.09, 0.14, 0.02], [0.03, 0.03, 0.03], () => col(0xd9c9a0), { rows: 3, cols: 8 }); }
   }
   for (const sg of [-1, 1]) plankWheel(b, -0.14, 0.066, sg * 0.1, 0.066, lod);
-  if (lod === 1) { blob(b, [-0.065, 0.165, 0], [0.028, 0.05, 0.034], () => seedPick(JACKETS, seed), { rows: 2, cols: 5 }); blob(b, [-0.06, 0.24, 0], [0.05, 0.016, 0.05], () => straw, { rows: 2, cols: 6 }); } // the carter from further off
-  if (lod === 0) placeFigure(residents.figure, b, { x: -0.065, y: 0.125, z: 0, yaw: Math.PI / 2, s: 0.68, seed: seed + 5, coat: seedPick(JACKETS, seed), lod: 2, sit: 'sit' });
+  aboard(b, residents.figure, { x: -0.065, y: 0.125, s: 0.68, seed: seed + 5 }, { coat: seedPick(JACKETS, seed), hat: straw }, lod);
+  if (lod === 2) pod(b, [-0.19, 0.17, 0], [0.11, 0.065, 0.09], strawD, lod);
   if (lod < 2) for (const sg of [-1, 1]) beam(b, [-0.1, 0.09, sg * 0.05], [0.1, 0.17, sg * 0.036], 0.012, 0.012, 0.005, () => wood);
   if (lod < 2) { // night lantern at the back
     beam(b, [-0.3, 0.12, 0.08], [-0.3, 0.2, 0.08], 0.006, 0.006, 0.002, () => woodD);
@@ -124,7 +121,12 @@ function oxcart(b: Builder, g: Builder, seed: number, lod: number): void {
 function wheelbarrow(b: Builder, seed: number, lod: number): void {
   const cx = 0.03, r = 0.085;
   plankWheel(b, cx, r, 0, r, lod, 0.02);
-  if (lod === 2) { blob(b, [cx, 0.19, 0], [0.09, 0.05, 0.07], () => straw, { rows: 2, cols: 6 }); blob(b, [-0.18, 0.13, 0], [0.03, 0.08, 0.03], () => seedPick(JACKETS, seed), { rows: 2, cols: 5 }); return; }
+  if (lod === 2) {
+    pod(b, [cx, 0.23, 0], [0.1, 0.048, 0.07], col(0xd9c9a0), lod);
+    for (const sg of [-1, 1]) rod(b, [[0.12, 0.17, sg * 0.062], [-0.16, 0.12, sg * 0.05]], 0.011, wood, lod);
+    bearer(b, -0.2, 0, lod, seedPick(JACKETS, seed), seed);
+    return;
+  }
   for (const sg of [-1, 1]) {
     // handle: from the front of the frame past the wheel back to the pusher's hands
     sweep(b, [[0.12, 0.15, sg * 0.065], [cx, 0.17, sg * 0.065], [-0.16, 0.115, sg * 0.05]], circleSec(0.011, 5), () => wood, { up: [0, 0, 1], round: 0.5, full: true });
@@ -138,21 +140,35 @@ function wheelbarrow(b: Builder, seed: number, lod: number): void {
   if (lod === 0) for (const sg of [-1, 1]) sweep(b, [[-0.2, 0.17, sg * 0.036], [-0.185, 0.125, sg * 0.05]], circleSec(0.011, 4), () => seedPick(JACKETS, seed), { up: [0, 0, 1], round: 0.6, full: true });
 }
 
-const kago: VehicleKind = {
-  id: 'kago', share: 50, speed: 0.6, travelHeight: 0, parks: true,
-  build(b, g, x, z, yaw, lod, seed = 0) { withFrame(b, g, x, z, yaw, () => palanquin(b, g, seed, lod, 0)); },
-};
-const porterKind: VehicleKind = {
-  id: 'porter', share: 36, speed: 0.6, travelHeight: 0, parks: false,
-  build(b, g, x, z, yaw, lod, seed = 0) { withFrame(b, g, x, z, yaw, () => porter(b, seed, lod)); },
-};
-const oxCart: VehicleKind = {
-  id: 'oxcart', share: 8, speed: 0.5, travelHeight: 0, parks: true,
-  build(b, g, x, z, yaw, lod, seed = 0) { withFrame(b, g, x, z, yaw, () => oxcart(b, g, seed, lod)); },
-};
-const barrow: VehicleKind = {
-  id: 'wheelbarrow', share: 6, speed: 0.6, travelHeight: 0, parks: false,
-  build(b, g, x, z, yaw, lod, seed = 0) { withFrame(b, g, x, z, yaw, () => wheelbarrow(b, seed, lod)); },
-};
+/** A festival cart: a red lacquer deck on solid wheels, a little pavilion with a swept tile roof hung with paper lanterns, a drummer under it and a man drawing it by two shafts. */
+function festival(b: Builder, g: Builder, seed: number, lod: number): void {
+  const cloth = seedPick(CURTAINS, seed), tile = col(0x565e66), gold = col(0xd9a84e);
+  hullBox(b, -0.27, -0.01, 0.105, 0.17, 0.052, 0.018, LACQ, lod);
+  if (lod < 2) hullBox(b, -0.265, -0.015, 0.136, 0.178, 0.014, 0.006, gold, lod);
+  for (const sg of [-1, 1]) for (const x of [-0.215, -0.065]) plankWheel(b, x, 0.064, sg * 0.102, 0.064, lod);
+  for (const sg of [-1, 1]) for (const x of [-0.25, -0.03]) rod(b, [[x, 0.13, sg * 0.072], [x, 0.3, sg * 0.072]], 0.01, LACQ, lod);
+  // the roof: a swept hip with lifted eaves and a gold finial
+  const n = [8, 6, 4][lod]!, eave = (x: number, y: number, w: number): V[] => Array.from({ length: n + 1 }, (_, k): V => { const u = (k / n) * 2 - 1; return [x, y - 0.045 * Math.abs(u) + 0.03 * u * u * u * u, u * w]; });
+  b.add([eave(-0.3, 0.355, 0.115), eave(-0.23, 0.375, 0.09), eave(-0.14, 0.385, 0.082), eave(-0.05, 0.375, 0.09), eave(0.02, 0.355, 0.115)], (i, j) => mulc(tile, (j % 2 ? 1.12 : 0.95) * (i === 0 || i === 4 ? 0.85 : 1)), { inside: [-0.14, 0.2, 0], group: 'roof' });
+  hullBox(b, -0.27, -0.01, 0.308, 0.19, 0.02, 0.008, mulc(LACQ, 0.85), lod);
+  rod(b, [[-0.25, 0.385, 0], [-0.03, 0.385, 0]], 0.012, mulc(tile, 0.7), lod);
+  pod(b, [-0.14, 0.405, 0], [0.022, 0.026, 0.022], gold, lod);
+  for (const sg of [-1, 1]) for (const x of lod === 2 ? [-0.27, -0.01] : [-0.27, -0.14, -0.01]) pod(g, [x, 0.26, sg * 0.108], [0.022, 0.03, 0.022], col(0xff8a4a), lod === 0 ? 1 : 2);
+  aboard(b, residents.figure, { x: -0.15, y: 0.165, s: 0.68, seed: seed + 2 }, { coat: cloth, hat: col(0xb8352c) }, lod);
+  if (lod < 2) sweep(b, [[-0.085, 0.17, 0], [-0.04, 0.17, 0]], circleSec(0.032, lod ? 6 : 10), () => col(0xc9552f), { up: [0, 1, 0], round: 0.3, full: true }); // the drum
+  for (const sg of [-1, 1]) rod(b, [[-0.02, 0.11, sg * 0.05], [0.17, 0.14, sg * 0.05]], 0.008, woodD, lod);
+  aboard(b, residents.figure, { x: 0.18, y: 0, s: 0.86, seed: seed + 5, sit: 'stride', leaves: false }, { coat: seedPick(JACKETS, seed), hat: straw }, lod);
+  lamp(g, [0.02, 0.12, 0], 0.012, LANTERN, lod);
+}
 
-export const mobility: MobilityKit = { vehicles: [kago, porterKind, oxCart, barrow] };
+const kind = (id: string, share: number, speed: number, parks: boolean, fn: (b: Builder, g: Builder, lod: number, seed: number) => void): VehicleKind => ({
+  id, share, speed, travelHeight: 0, parks,
+  build(b, g, x, z, yaw, lod, seed = 0) { ride(b, g, x, z, yaw, 1.1, () => fn(b, g, lod, seed)); },
+});
+export const mobility: MobilityKit = { vehicles: [
+  kind('kago', 35, 0.6, true, (b, g, lod, seed) => palanquin(b, g, seed, lod, 0)),
+  kind('porter', 28, 0.6, false, (b, _g, lod, seed) => porter(b, seed, lod)),
+  kind('oxcart', 12, 0.5, true, (b, g, lod, seed) => oxcart(b, g, seed, lod)),
+  kind('wheelbarrow', 12, 0.6, false, (b, _g, lod, seed) => wheelbarrow(b, seed, lod)),
+  kind('festival', 13, 0.45, true, (b, g, lod, seed) => festival(b, g, seed, lod)),
+] };
