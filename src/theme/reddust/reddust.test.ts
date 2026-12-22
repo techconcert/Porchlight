@@ -35,11 +35,11 @@ describe('Red Dust theme data (R12 phase 1)', () => {
     const night = t.sky.keys[0]!;
     expect(((night.top >> 16) & 255) + ((night.top >> 8) & 255) + (night.top & 255)).toBeLessThan(60);
   });
-  it('has common unpressurised rovers and a rare pressurised crew rover, three levels of detail, car sized', () => {
+  it('has five machines of its own, three levels of detail, car sized', () => {
     const v = t.mobility.vehicles;
-    expect(v.map((k) => k.id)).toEqual(['rover4', 'rover6', 'crew']);
+    expect(v.map((k) => k.id)).toEqual(['rover4', 'crew', 'crawler', 'hopper', 'lander']);
     expect(v.reduce((a, k) => a + k.share, 0)).toBe(100);
-    expect(Array.from({ length: 100 }, (_, h) => pickKind(v, h)).filter((k) => k === 2).length).toBe(15);
+    expect(Array.from({ length: 100 }, (_, h) => pickKind(v, h)).filter((k) => k === 0).length).toBe(35);
     for (const k of v) {
       const tris: number[] = [];
       for (const lod of [0, 1, 2]) {
