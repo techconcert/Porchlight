@@ -87,6 +87,8 @@ export interface RoofCtx {
   shell?: boolean;
   /** Probability of a dormer per eligible corner (default 0.4). */
   dormerP?: number;
+  /** Bit k: corner k stands on a stone building, so its gable end is masonry too (only stone is multi-storey in Hearthmoor). */
+  stone?: number;
   /** Terrace decks of this cell are crenellated (merlons) instead of railed (Hearthmoor keeps). */
   crenel?: boolean;
 }
@@ -457,7 +459,7 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
   };
   const gableWall = (alongS: boolean) => {
     // Vertical gable end on the dual border s = 1 (or t = 1): plaster up to the roof edge, with a rake board under the overhanging shingles.
-    const n = o.shell && o.lod ? 2 : 4, wallSlot = extras().eastern ? SLOT.TRIM : SLOT.WALL + k; // (eastern: a dark timber gable end)
+    const n = o.shell && o.lod ? 2 : 4, wallSlot = extras().eastern ? SLOT.TRIM : ((o.stone ?? 0) >> k) & 1 ? SLOT.STONEB + k : SLOT.WALL + k; // (eastern: a dark timber gable end)
     const edge = (u: number, ext = 1): V3 => (alongS ? S.p3(1, u * ext) : S.p3(u * ext, 1));
     const m = alongS ? mid(k) : mid((k + 3) % 4);
     const dirOut: V3 = [Math.sign(m[0] - P[k]![0]), Math.sign(m[1] - P[k]![1]), 0];
@@ -521,7 +523,7 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
         const rake = Array.from({ length: nb + 1 }, (_, i) => edge(i / nb)).filter((p) => p[2] > GABLE_TUCK + 0.01).map((p): V3 => [p[0] + dirOut[0] * 0.006, p[1] + dirOut[1] * 0.006, gableTop(p[2]) - 0.008]);
         if (rake.length > 1) roll(K, rake, null, 0.022, -0.1, Math.PI + 0.1, SLOT.TIMBER, (_i, phi) => 0.78 + 0.32 * Math.sin(phi), false, dirOut, 0);
       } else roll(K, pts, null, 0.013, -0.1, Math.PI + 0.1, SLOT.TIMBER, (_i, phi) => 0.78 + 0.32 * Math.sin(phi), false, dirOut, 0);
-      gableFrame(edge, dirOut, ((o.gw ?? 0) >> (2 * (alongS ? k : 4 + k))) & 3, alongS ? S.valS : S.valT, inShell);
+      if (!(((o.stone ?? 0) >> k) & 1)) gableFrame(edge, dirOut, ((o.gw ?? 0) >> (2 * (alongS ? k : 4 + k))) & 3, alongS ? S.valS : S.valT, inShell);
       return;
     }
   };

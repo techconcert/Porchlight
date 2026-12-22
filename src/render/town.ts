@@ -311,8 +311,8 @@ export class Town {
     const cells = grp.cells.filter((c) => !this.excluded.has(c.q * this.slots + c.slot));
     if (!cells.length) return false;
     const warps = cells.map((c) => cellWarp(this.pctx, c.q, c.slot, c.vid)), c0 = cells[0]!, k0 = [0, 1, 2, 3].find((k) => ((c0.use ?? 15) >> k) & 1 && c0.canon[k] === 1)!;
-    const mat = theme().surfaces.roof[this.shingleAt(c0.vid[k0]!)] ?? 'scallop';
-    appendRoof(g, buildRoof(cells, warps, tier, TILE_W[mat] ?? 0.16), this.roofRgb(c0.vid[k0]!), cellBid(this.pctx, c0.slot, c0.vid), MAT[mat]);
+    const v0 = c0.vid[k0]!, mat = theme().surfaces.roof[this.tallAt[v0] ? 1 : this.shingleAt(v0)] ?? 'scallop'; // (stone towers and keeps are slated, as their cell templates are)
+    appendRoof(g, buildRoof(cells, warps, tier, TILE_W[mat] ?? 0.16, mat === 'thatch'), this.roofRgb(c0.vid[k0]!), cellBid(this.pctx, c0.slot, c0.vid), MAT[mat]);
     return true;
   }
 

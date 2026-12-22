@@ -947,12 +947,10 @@ export function cupola(K: Kit, [x, y, z]: V3, wallSlot: number, seed: number): v
 
 /** Smoke hole (Viking): a low wood-lined opening on the ridge, a dark rounded timber rim round a glowing mouth (the hearth fire below shows at night), instead of a chimney. */
 export function smokeHole(K: Kit, x: number, y: number, z: number, lod: boolean): void {
-  const r = 0.12;
-  if (lod) { K.prism(x, y, r, z - 0.02, z + 0.07, SLOT.DARK, 0.03, 0.8); K.prism(x, y, r * 0.5, z + 0.07, z + 0.085, SLOT.LAMP, 0.005, 1); return; }
+  const r = 0.085;
+  if (lod) { K.prism(x, y, r, z - 0.02, z + 0.07, SLOT.DARK, 0.03, 0.8); return; }
   post(K, x, y, z - 0.03, z + 0.07, r, r * 0.9, SLOT.TIMBER, 0.9, false, true);
   post(K, x, y, z + 0.065, z + 0.09, r * 1.04, r * 0.72, SLOT.DARK, 0.85, false, true);
-  const ring = (rr: number, zz: number) => Array.from({ length: 8 }, (_, i): V3 => [x + Math.cos((i / 8) * 6.2832) * rr, y + Math.sin((i / 8) * 6.2832) * rr, zz]);
-  K.fan(ring(r * 0.7, z + 0.085), [x, y, z + 0.085], SLOT.LAMP, [0, 0, 1], new Array(8).fill(0.9), 1);
   // glowing slits in the hood's four sides: the smoke hole reads by day and lights up at night
   for (let k = 0; k < 4; k++) {
     const a = (k / 4) * 6.2832 + 0.39, q = (da: number, rr: number, zz: number): V3 => [x + Math.cos(a + da) * rr, y + Math.sin(a + da) * rr, zz];
@@ -971,8 +969,8 @@ export function chimney(K: Kit, x: number, y: number, zBase: number, zTop: numbe
 
 /** Smoke louvre on a ridge (Hearthmoor, in place of the chimney): a little timber hood on four posts with a dark slatted gap, a low pitched cap, soft all round. */
 export function louvre(K: Kit, x: number, y: number, zBase: number, lod: boolean): void {
-  const hw = 0.052, z0 = zBase - 0.02;
-  K.prism(x, y, hw, z0, z0 + 0.06, SLOT.TIMBER, 0.014, 0.82);
+  const hw = 0.052, z0 = zBase + 0.03; // stands proud of a thick thatch; the stack runs on down into the roof
+  K.prism(x, y, hw, z0 - 0.14, z0 + 0.06, SLOT.TIMBER, 0.014, 0.82);
   if (!lod) K.prism(x, y, hw + 0.004, z0 + 0.024, z0 + 0.046, SLOT.DARK, 0.012, 0.55); // the slats: a dark gap the smoke leaves by
   const c = z0 + 0.06, r = hw + 0.03, ring: V3[] = Array.from({ length: 8 }, (_, i) => [x + r * Math.cos((i / 8) * 2 * Math.PI + 0.39), y + r * Math.sin((i / 8) * 2 * Math.PI + 0.39), c] as V3);
   K.fan(ring, [x, y, c + 0.045], SLOT.TIMBER, [0, 0, 1], new Array(8).fill(0.95), 1.12);

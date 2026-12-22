@@ -60,13 +60,14 @@ vec3 surfaceAt(int k, vec2 p, vec2 f, vec3 w, bool flat_) {
     r = tiles(p + vec2((sn(vec2(p.x * 6.0, floor(p.y / 0.15))) - 0.5) * 0.09, 0.0), f, vec2(0.13, 0.15), 0.15, 0.8, 0.26);
     r.x += (sn(vec2(p.x * 55.0, p.y * 6.0)) - 0.5) * 0.18 * vis(0.025, f.x, 1.5);
   } else if (k == ${MAT.thatch}) {
-    float v = p.y + (sn(vec2(p.x * 7.0, p.y * 1.5)) - 0.5) * 0.09 + (sn(vec2(p.x * 24.0, 3.0)) - 0.5) * 0.04;
-    float fy = fract(v / 0.22), rows = vis(0.22, f.y, 1.4), ff = f.y / 0.22;
-    float lip = below(fy, 0.2, ff); /* shade under the cut ends of the layer above */
-    float tone = 1.0 + (0.13 - lip * 0.34 - fy * 0.14 + below(abs(fy - 0.3), 0.09, ff) * 0.12) * rows;
-    float clump = sn(vec2(p.x * 16.0, v * 3.5)) - 0.5, strand = sn(vec2(p.x * 75.0, v * 9.0)) - 0.5;
-    tone += clump * 0.3 * vis(0.07, f.x, 1.4) + strand * 0.3 * vis(0.018, f.x, 1.2);
-    r = vec3(tone, clump * 0.9 * vis(0.07, f.x, 1.6), (0.4 - fy) * 0.5 * rows);
+    /* shaggy: each bundle of straw ends at its own height, so the layer edges are ragged teeth, not waves */
+    float bundle = sn(vec2(p.x * 22.0, floor(p.y / 0.24) * 7.0)) - 0.5, v = p.y + bundle * 0.11 + (sn(vec2(p.x * 60.0, 9.0)) - 0.5) * 0.05;
+    float fy = fract(v / 0.24), rows = vis(0.24, f.y, 1.4), ff = f.y / 0.24;
+    float lip = below(fy, 0.16, ff); /* deep shade under the cut ends of the layer above */
+    float tone = 1.0 + (0.14 - lip * 0.36 - fy * 0.2 + below(abs(fy - 0.25), 0.08, ff) * 0.14) * rows;
+    float clump = sn(vec2(p.x * 20.0, v * 2.0)) - 0.5, strand = sn(vec2(p.x * 80.0, v * 5.0)) - 0.5;
+    tone += clump * 0.34 * vis(0.05, f.x, 1.4) + strand * 0.36 * vis(0.018, f.x, 1.2) + bundle * 0.18 * rows;
+    r = vec3(tone, (clump + strand * 0.6) * 0.9 * vis(0.05, f.x, 1.6), (0.4 - fy) * 0.6 * rows);
   } else if (k == ${MAT.turf}) {
     vec2 g = flat_ ? w.xz : p;
     float a = sn(g * 9.0) - 0.5, b = sn(g * 24.0 + 7.0) - 0.5, c = sn(g * 2.2 + 3.0) - 0.5;

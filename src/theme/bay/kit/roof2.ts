@@ -61,17 +61,20 @@ export function thin(P: readonly V3[], closed: boolean, slack = FAR_SLACK): numb
 
 /** The welded surface of one building. */
 export interface Hole { q: [number, number][]; box: [number, number, number, number]; /** the flashing collar loop (chimney): world xz points */ ring?: [number, number][]; /** the valley line where a dormer roof meets the main roof (flashing) */ valley?: [number, number][]; /** centre */ c: [number, number] }
-export interface Surf { pos: V3[]; hl: number[]; tris: [number, number, number][]; holes: Hole[]; /** surface coordinates of each triangle's corners (see `TILE_W`) */ uv: [number, number][][]; /** vertices buried in the main roof (the back of a dormer roof): no fascia on edges between two of them */ bur: Set<number>; /** the dormer roofs' own vertices: their fascia is slimmer */ small: Set<number>; }
+export interface Surf { pos: V3[]; hl: number[]; tris: [number, number, number][]; holes: Hole[]; /** surface coordinates of each triangle's corners (see `TILE_W`) */ uv: [number, number][][]; /** vertices buried in the main roof (the back of a dormer roof): no fascia on edges between two of them */ bur: Set<number>; /** the dormer roofs' own vertices: their fascia is slimmer */ small: Set<number>; /** vertices of tower cones: their facets are no ridges */ cone: Set<number>; }
+
+/** Only the Bay's cell templates draw dormer walls and brick stacks (the others have neither: theme/bay/kit/roof.ts `dormerWanted`, smoke louvres), so only its roofs carry dormer roofs and flashing. */
+const hasDormers = () => theme().id === 'bay';
 
 /** Sample every roof corner of the building and weld the patches into one indexed surface (triangles face up). */
 export function weldSurface(cells: readonly RoofCellInfo[], warps: readonly Warp[], tier: number, tw = 0.16): Surf {
   // The far copy samples a building once per quadrant side when none of its roofs curves (tower cone, bell, gambrel, half-hip); the same count all over the building, so nothing tears.
   const curved = cells.some((c) => c.tower || c.bell || c.prof || c.half);
-  const pos: V3[] = [], hl: number[] = [], uv: [number, number][][] = [], tris: [number, number, number][] = [], holes: Hole[] = [], bur = new Set<number>(), small = new Set<number>(), key = new Map<string, number>(), out = [0, 0, 0], N = tier === 2 && !curved ? 1 : GRID_N[tier]!;
+  const pos: V3[] = [], hl: number[] = [], uv: [number, number][][] = [], tris: [number, number, number][] = [], holes: Hole[] = [], bur = new Set<number>(), small = new Set<number>(), coneV = new Set<number>(), key = new Map<string, number>(), out = [0, 0, 0], N = tier === 2 && !curved ? 1 : GRID_N[tier]!;
   cells.forEach((c, ci) => {
     // The cell's dormer (the first corner the per-corner kit would give one; its walls, window and frame are in the cell template).
     let win = -1, wsite: ReturnType<typeof dormerSite> = null, wS: ReturnType<typeof roofSurface> | null = null;
-    for (let k = 0; k < 4 && win < 0; k++) {
+    for (let k = 0; k < 4 && win < 0 && hasDormers(); k++) {
       if (c.canon[k] !== 1 || ((c.terr >> k) & 1)) continue;
       const S = roofSurface(c.canon as never, k, c.gable, c.terr, c.rise, { valley: c.valley, shoulder: c.shoulder, tower: c.tower, prof: c.prof, half: c.half, wide: c.wide, bell: c.bell, ov: SHELL_OV });
       if (S.terrace || !dormerWanted(S, c.canon, k, { gable: c.gable, blind: c.blind ?? 0, seed: c.seed, dormerP: c.dormerP, chimCell: !!c.chim })) continue;
@@ -81,7 +84,7 @@ export function weldSurface(cells: readonly RoofCellInfo[], warps: readonly Warp
     for (let k = 0; k < 4; k++) {
       if (c.canon[k] !== 1 || ((c.terr >> k) & 1) || (c.use !== undefined && !((c.use >> k) & 1))) continue;
       const S = roofSurface(c.canon as never, k, c.gable, c.terr, c.rise, { valley: c.valley, shoulder: c.shoulder, tower: c.tower, prof: c.prof, half: c.half, wide: c.wide, bell: c.bell, ov: SHELL_OV });
-      if (c.chim && c.chim.k === k) {
+      if (c.chim && c.chim.k === k && hasDormers()) {
         const [cs, ct] = chimAtFor(c.chim.mode, c.chim.side, true), [cx, cy] = S.xy(cs, ct), hh = S.h(cs, ct) / FLOOR_HEIGHT, wp = (gx: number, gy: number): [number, number] => { warps[ci]!((cx + gx) / QUAD, (cy + gy) / QUAD, hh, out); return [out[0]!, out[2]!]; };
         const hx = 0.08 + 0.036, hy = 0.066 + 0.036, q = [wp(hx, hy), wp(-hx, hy), wp(-hx, -hy), wp(hx, -hy)] as [number, number][];
         const ar = q.reduce((a, p, i) => a + (p[0] * q[(i + 1) % 4]![1] - q[(i + 1) % 4]![0] * p[1]), 0);
@@ -122,6 +125,7 @@ export function weldSurface(cells: readonly RoofCellInfo[], warps: readonly Warp
       const add = (n: [number, number][]) => {
         const [p, q, r] = n.map(([a, b]) => id[a]![b]!) as [number, number, number];
         if (p === q || q === r || p === r) return;
+        if (cone) coneV.add(p).add(q).add(r);
         const A = pos[p]!, B = pos[q]!, C = pos[r]!, nn = cross(sub(B, A), sub(C, A));
         if (Math.hypot(nn[0], nn[1], nn[2]) < 1e-9) return;
         const alongS = fallsS((n[0]![0] + n[1]![0] + n[2]![0]) / 3 / nS * S.sMax, (n[0]![1] + n[1]![1] + n[2]![1]) / 3 / nT * S.tMax), w = n.map(([a, b]) => coord(a, b, alongS));
@@ -165,7 +169,7 @@ export function weldSurface(cells: readonly RoofCellInfo[], warps: readonly Warp
       }
     }
   });
-  return { pos, hl, tris, holes, bur, uv, small };
+  return { pos, hl, tris, holes, bur, uv, small, cone: coneV };
 }
 
 /** Smooth normal per triangle corner: face normals of the triangles around a vertex that are within 40 degrees of this face are averaged (creases at ridges and hips stay sharp). */
@@ -201,7 +205,9 @@ function creaseChains(s: Surf, fn: V3[]): { chains: number[][]; hubs: number[] }
   const adj = new Map<number, number[]>();
   for (const [e, f] of faces) {
     if (f.length !== 2 || dot(fn[f[0]!]!, fn[f[1]!]!) > 0.94) continue;
-    const a = Math.floor(e / V), b = e % V, t2 = s.tris[f[1]!]!, opp = t2.find((v) => v !== a && v !== b)!;
+    const a = Math.floor(e / V), b = e % V;
+    if (s.cone.has(a) && s.cone.has(b)) continue; // (the facets of a tower cone are not ridges: caps along them stood out as spikes)
+    const t2 = s.tris[f[1]!]!, opp = t2.find((v) => v !== a && v !== b)!;
     if (dot(fn[f[0]!]!, sub(s.pos[opp]!, s.pos[a]!)) > -1e-6) continue; // concave: a valley, no cap
     (adj.get(a) ?? adj.set(a, []).get(a)!).push(b); (adj.get(b) ?? adj.set(b, []).get(b)!).push(a);
   }
@@ -235,11 +241,14 @@ function meshVerts(m: Mesh): V3[] {
   return n.map(unit);
 }
 
+/** Thatch: how much thicker and further out the eave roll is than a tiled roof's, and the radius of the ridge roll. */
+const THATCH_EAVE = { out: 1.35, down: 1.9 }, THATCH_RIDGE = 0.105;
+
 /**
  * The roof of one building at a tier (0 full, 1 mid, 2 far).
  * `warps[i]` maps the canonical points of cell i into the world.
  */
-export function buildRoof(cells: readonly RoofCellInfo[], warps: readonly Warp[], tier: number, tw = 0.16): RoofGeo {
+export function buildRoof(cells: readonly RoofCellInfo[], warps: readonly Warp[], tier: number, tw = 0.16, thatch = false): RoofGeo {
   const surf = weldSurface(cells, warps, tier, tw), tris: [RV, RV, RV][] = [];
   if (!surf.tris.length) return { tris };
   const { fn, cn } = cornerNormals(surf);
@@ -260,7 +269,7 @@ export function buildRoof(cells: readonly RoofCellInfo[], warps: readonly Warp[]
   }
 
   // Eave and verge: one fascia swept along every boundary loop (the rake of a gable is the same loop as the eave, so the bargeboard is continuous with the eave rim).
-  const prof = far ? FAR_PROFILE : fasciaProfile(mid ? 1 : 3), fTone = 0.88;
+  const E = thatch ? THATCH_EAVE : { out: 1, down: 1 }, prof = (far ? FAR_PROFILE : fasciaProfile(mid ? 1 : 3)).map((q) => ({ ...q, a: q.a * E.out, b: q.b > 0 ? q.b : q.b * E.down })), fTone = thatch ? 0.96 : 0.88;
   for (const full of loops) {
     // (the far copy thins the loop, but keeps the vertices a dormer is buried along)
     const L = far && !full.some((v) => surf.bur.has(v) || surf.small.has(v)) ? thin(full.map((v) => surf.pos[v]!), true).map((i) => full[i]!) : full;
@@ -286,21 +295,34 @@ export function buildRoof(cells: readonly RoofCellInfo[], warps: readonly Warp[]
   // Ridge and hip caps along the crease chains, a hub where three or more meet.
   const { chains, hubs } = creaseChains(surf, fn);
   const capMesh = (m: Mesh, tone: number) => { const nv = meshVerts(m); for (let i = 0; i < m.idx.length; i += 3) { const [a, b, c] = [m.idx[i]!, m.idx[i + 1]!, m.idx[i + 2]!].map((j) => rv([m.pos[j * 3]!, m.pos[j * 3 + 1]!, m.pos[j * 3 + 2]!], nv[j]!, tone * (0.86 + 0.3 * Math.max(0, nv[j]![1])))) as [RV, RV, RV]; push(a, b, c, [a.n[0] + b.n[0] + c.n[0], a.n[1] + b.n[1] + c.n[1], a.n[2] + b.n[2] + c.n[2]]); } };
+  const capR = thatch ? THATCH_RIDGE : CAP_R, capTone = thatch ? 0.72 : 0.95;
+  /** A thatcher's decoration along a ridge roll: crossed hazel spars pegged over it, every `step` metres. */
+  const spars = (path: readonly V3[], step: number): void => {
+    let done = step / 2;
+    for (let i = 0; i + 1 < path.length; i++) {
+      const a = path[i]!, b = path[i + 1]!, d = sub(b, a), len = Math.hypot(d[0], d[1], d[2]), flat = Math.hypot(d[0], d[2]) || 1, u = unit(d), sx = -d[2] / flat, sz = d[0] / flat, r = THATCH_RIDGE;
+      for (; done < len; done += step) {
+        const at = (along: number, side: number, up: number): V3 => [a[0] + u[0] * (done + along) + sx * side, a[1] + u[1] * (done + along) + up, a[2] + u[2] * (done + along) + sz * side];
+        for (const g of [-1, 1]) capMesh(tubeSweep([at(-g * step * 0.42, -r, r * 0.25), at(0, 0, r * 1.12), at(g * step * 0.42, r, r * 0.25)], 0.011, 3, false), 0.5);
+      }
+      done -= len;
+    }
+  };
   for (const ch of chains) if (ch.length >= 2) {
     const path = ch.map((v) => [surf.pos[v]![0], surf.pos[v]![1] + 0.012, surf.pos[v]![2]] as V3);
-    if (!far) { capMesh(tubeSweep(path, CAP_R, mid ? 5 : 8, false), 0.95); continue; }
+    if (!far) { capMesh(tubeSweep(path, capR, mid ? 5 : 8, false), capTone); if (thatch) spars(path, mid ? 0.34 : 0.19); continue; }
     // Far: a low tent of two faces along the thinned chain.
-    const P = thin(path, false).map((i) => path[i]!), side = P.map((p, i): [V3, V3, V3] => { const d = sub(P[Math.min(P.length - 1, i + 1)]!, P[Math.max(0, i - 1)]!), l = Math.hypot(d[0], d[2]) || 1, ox = (-d[2] / l) * CAP_R, oz = (d[0] / l) * CAP_R; return [[p[0] + ox, p[1] - 0.03, p[2] + oz], [p[0], p[1] + CAP_R * 0.8, p[2]], [p[0] - ox, p[1] - 0.03, p[2] - oz]]; });
+    const P = thin(path, false).map((i) => path[i]!), side = P.map((p, i): [V3, V3, V3] => { const d = sub(P[Math.min(P.length - 1, i + 1)]!, P[Math.max(0, i - 1)]!), l = Math.hypot(d[0], d[2]) || 1, ox = (-d[2] / l) * capR, oz = (d[0] / l) * capR; return [[p[0] + ox, p[1] - 0.03, p[2] + oz], [p[0], p[1] + capR * 0.8, p[2]], [p[0] - ox, p[1] - 0.03, p[2] - oz]]; });
     for (let i = 0; i + 1 < side.length; i++) for (const j of [0, 1]) {
       const n: V3 = unit([side[i]![j * 2]![0] - P[i]![0], 0.05, side[i]![j * 2]![2] - P[i]![2]]), up: V3 = [0, 1, 0];
-      const a = rv(side[i]![j]!, j ? up : n, j ? 1.1 : 0.85), b = rv(side[i + 1]![j]!, j ? up : n, j ? 1.1 : 0.85), c = rv(side[i + 1]![j + 1]!, j ? n : up, j ? 0.85 : 1.1), d = rv(side[i]![j + 1]!, j ? n : up, j ? 0.85 : 1.1), h: V3 = [n[0], 1, n[2]];
+      const k = capTone / 0.95, lo = (j ? 1.1 : 0.85) * k, hi = (j ? 0.85 : 1.1) * k, a = rv(side[i]![j]!, j ? up : n, lo), b = rv(side[i + 1]![j]!, j ? up : n, lo), c = rv(side[i + 1]![j + 1]!, j ? n : up, hi), d = rv(side[i]![j + 1]!, j ? n : up, hi), h: V3 = [n[0], 1, n[2]];
       push(a, b, c, h); push(a, c, d, h);
     }
   }
   if (far) return { tris };
   for (const v of hubs) { // a small ball hides the flat ends of the three tubes
     const p = surf.pos[v]!;
-    capMesh(tubeSweep([[p[0], p[1] + 0.004, p[2]], [p[0], p[1] + 0.03, p[2]]], CAP_R * 1.35, mid ? 5 : 8, false), 0.95);
+    capMesh(tubeSweep([[p[0], p[1] + 0.004, p[2]], [p[0], p[1] + 0.03, p[2]]], capR * 1.2, mid ? 5 : 8, false), capTone);
   }
   // Chimney flashing: a rounded collar swept round the stack where it crosses the roof (the tile field is cut around it).
   const surfY = (x: number, z: number): number | null => {
