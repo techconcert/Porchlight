@@ -35,6 +35,7 @@ export const hearthmoorTheme: Theme = {
   ...bayTheme,
   ...sea,
   id: 'hearthmoor',
+  surfaces: { roof: ['thatch', 'slate', 'thatch', 'thatch'], wall: 'plaster', stone: 'rubble', plank: 'planks', walk: 'earth', road: 'earth' },
   palette, sky, surround, sound, mobility, residents, text, tools, keeps, ambience,
   trades: tradeKit,
   village,

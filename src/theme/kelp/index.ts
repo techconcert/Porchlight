@@ -28,6 +28,7 @@ function floorsAt(n: number): number { return n < 0.1 ? 3 : n < 0.55 ? 2 : 1; }
 export const kelpTheme: Theme = {
   ...bayTheme,
   id: 'kelp',
+  surfaces: { roof: ['metal', 'metal', 'metal', 'metal'], wall: 'metal', stone: 'rubble', plank: 'planks', walk: 'paving', road: 'earth' },
   palette, sky, surround, openSea, sound, tools, text, keeps, ambience, mobility, residents, events,
   sites,
   trades: tradeKit,

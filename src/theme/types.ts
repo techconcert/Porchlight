@@ -1,3 +1,4 @@
+import type { SurfaceKit } from './surfaces';
 import type { Builder, RGB, V } from './geo';
 import type { Template } from '../modules/kit';
 import type { States } from '../modules/select';
@@ -242,6 +243,8 @@ export interface Theme {
   sites?: WorkSiteKit;
   /** Piers and quays of a period world; absent: the Bay's railed boardwalk. */
   piers?: PierLook;
+  /** What roofs, walls, stone, planks and streets are made of (render/surface.ts draws them). */
+  surfaces: SurfaceKit;
   /** Palette and light: named colours, wall and roof families, baked vertex colours, photo grades. Engine-owned: how colours are picked and blended. */
   palette: Palette;
   /** Sky by hour (R9-TS-05). */

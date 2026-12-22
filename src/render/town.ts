@@ -13,6 +13,8 @@ import { deriveBuildings, type Building } from '../town/buildings';
 import { assignTrades } from '../town/trades';
 import { CHUNK_SIZE, FLOOR_HEIGHT, QUAD, TIERS, TIER_MODE } from '../config';
 import { theme, themed } from '../theme';
+import { MAT } from '../theme/surfaces';
+import { smoothNormals } from './surface';
 import { assignTiers, NearMesh, QATTRS, vertsOf, type QGeo } from './tiers';
 import { assignColours, type BuildingInfo, type Colours } from '../town/palette';
 import { districtOf, shingleOfDistrict } from '../town/district';
@@ -183,7 +185,7 @@ export class Town {
     for (let q = 0; q < grid.quadCount; q++) if ([0, 1, 2, 3].some((k) => grid.terrain[grid.quads[q * 4 + k]!] !== LAND)) this.qDirty.add(q);
     const t = this;
     this.pctx = {
-      grid, occ, slots: this.slots, cache: this.cache, groundAt: this.groundAt, wallColour: (v, l) => this.wallColour(v, l), stoneRgb: (v) => this.stoneRgb(v), roofRgb: (v) => this.roofRgb(v), awningRgb: (v) => this.awningRgb(v),
+      grid, occ, slots: this.slots, cache: this.cache, groundAt: this.groundAt, wallColour: (v, l) => this.wallColour(v, l), stoneRgb: (v) => this.stoneRgb(v), roofRgb: (v) => this.roofRgb(v), shingleAt: (v) => this.shingleAt(v), awningRgb: (v) => this.awningRgb(v),
       get unit() { return t.unit; },
     };
     this.ctx = {
@@ -312,7 +314,7 @@ export class Town {
     const cells = grp.cells.filter((c) => !this.excluded.has(c.q * this.slots + c.slot));
     if (!cells.length) return false;
     const warps = cells.map((c) => cellWarp(this.pctx, c.q, c.slot, c.vid)), c0 = cells[0]!, k0 = [0, 1, 2, 3].find((k) => ((c0.use ?? 15) >> k) & 1 && c0.canon[k] === 1)!;
-    appendRoof(g, buildRoof(cells, warps, tier, grp.anchor), this.roofRgb(c0.vid[k0]!), cellBid(this.pctx, c0.slot, c0.vid));
+    appendRoof(g, buildRoof(cells, warps, tier, grp.anchor), this.roofRgb(c0.vid[k0]!), cellBid(this.pctx, c0.slot, c0.vid), MAT[theme().surfaces.roof[this.shingleAt(c0.vid[k0]!)] ?? 'scallop']);
     return true;
   }
 
@@ -605,6 +607,7 @@ export class Town {
     geo.setAttribute('lit', new Float32BufferAttribute(g.lit, 1));
     geo.setAttribute('bid', new Float32BufferAttribute(g.bid, 1));
     geo.setAttribute('sm', new Float32BufferAttribute(g.sm, 1)); // 1 on vertices with a smooth (analytic) normal: roofs; the border test reads it
+    geo.setAttribute('srf', new Float32BufferAttribute(g.srf, 1));
     geo.computeBoundingSphere();
     const mesh = new Mesh(geo, this.material);
     mesh.castShadow = mesh.receiveShadow = true;
@@ -702,8 +705,8 @@ export class Town {
   private chunkMat!: MeshLambertMaterial | MeshPhongMaterial;
 
   private toQ(g: Geo): QGeo {
-    const d = g.det, cat = <K extends keyof Geo & ('pos' | 'nor' | 'col' | 'lit' | 'bid' | 'sm')>(k: K) => Float32Array.from(d ? [...g[k], ...d[k]] : g[k]);
-    return { pos: cat('pos'), nor: cat('nor'), col: cat('col'), lit: cat('lit'), bid: cat('bid'), sm: cat('sm'), core: d ? g.pos.length / 3 : undefined };
+    const d = g.det, cat = <K extends keyof Geo & ('pos' | 'nor' | 'col' | 'lit' | 'bid' | 'sm' | 'srf')>(k: K) => Float32Array.from(d ? [...g[k], ...d[k]] : g[k]);
+    return { pos: cat('pos'), nor: cat('nor'), col: cat('col'), lit: cat('lit'), bid: cat('bid'), sm: cat('sm'), srf: cat('srf'), core: d ? g.pos.length / 3 : undefined };
   }
 
   /** Geometry of quad column q: its ground slot (`ground`) or its building cells at `tier`. Cells that are animating are left out. */
@@ -720,7 +723,9 @@ export class Town {
     }
     if (any) for (let s = ground ? 0 : 1; s <= (ground ? 0 : maxH + 1); s++) if (!this.excluded.has(q * this.slots + s)) { this.appendCell(q, s, g, tier); if (s > 0) this.appendStilts(q, s, g, tier); }
     if (!ground && kit2On() && this.roofIdx) for (const gi of this.roofIdx.byAnchor.get(q) ?? []) this.appendRoofGroup(gi, g, tier);
-    return this.toQ(g);
+    const out = this.toQ(g);
+    if (tier === 1 && !ground) smoothNormals(out.pos, out.nor, out.srf); // (tier 2 is smoothed over the whole chunk in `mergeFar`)
+    return out;
   }
 
   /** (Re)build what quad q shows at tier 2 (ground and far buildings, cheap) and flag its near geometry stale. */
@@ -770,6 +775,7 @@ export class Town {
       geo.setAttribute('tq', new Float32BufferAttribute(tq, 1));
     }
     geo.userData.core = core;
+    smoothNormals(geo.getAttribute('position').array, geo.getAttribute('normal').array, geo.getAttribute('srf').array);
     geo.computeBoundingSphere();
     c.lod = n ? new Mesh(geo, this.chunkMat) : null;
     c.full = undefined;
@@ -930,7 +936,7 @@ export class Town {
         if (mode === 'add') this.appendCell(q, s, anim, animTier);
         else {
           const og = oldCells![i]![s];
-          if (og) { anim.pos.push(...og.pos); anim.nor.push(...og.nor); anim.col.push(...og.col); anim.lit.push(...og.lit); anim.bid.push(...og.bid); anim.sm.push(...og.sm); }
+          if (og) { anim.pos.push(...og.pos); anim.nor.push(...og.nor); anim.col.push(...og.col); anim.lit.push(...og.lit); anim.bid.push(...og.bid); anim.sm.push(...og.sm); anim.srf.push(...og.srf); }
         }
       }
     });

@@ -1,0 +1,177 @@
+// The surface shader (docs/visual-guide.md section 5): tiles, thatch, turf, plaster, stone, planks, metal and paving drawn per pixel on the town, so they are there at every distance and cannot open gaps.
+// Each vertex carries `srf`, its material code (theme/surfaces.ts). The two coordinates come from the world position and the face: `v` is the height (courses are level, parallel to the eave, and continuous over
+// a whole roof), `u` runs horizontally along the face. A feature that shrinks towards 2 pixels fades to its own average tone, so nothing shimmers; course shadows last longest.
+import type { Material } from 'three';
+import { MAT } from '../theme/surfaces';
+
+const PARS = `varying vec3 vSw; varying float vSrf;
+float sh1(vec2 p) { vec3 q = fract(p.xyx * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float sn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(sh1(i), sh1(i + vec2(1.0, 0.0)), f.x), mix(sh1(i + vec2(0.0, 1.0)), sh1(i + 1.0), f.x), f.y); }
+/* 1 while a feature of size s is several pixels wide (f: metres per pixel), 0 as it nears 'lo' pixels */
+float vis(float s, float f, float lo) { return smoothstep(lo, lo * 2.2, s / max(f, 1e-5)); }
+/* soft-edged band: 1 where x < e, filtered over f */
+float below(float x, float e, float f) { return 1.0 - smoothstep(e - f, e + f, x); }
+/* One tiled course: m.x tile width, m.y course height, round = how round the lower edge is, ragged = how uneven. Returns tone (mean 1) and the normal bend. */
+vec3 tiles(vec2 p, vec2 f, vec2 m, float round_, float ragged, float vary) {
+  float row = floor(p.y / m.y), cols = vis(m.x, f.x, 1.8), rows = vis(m.y, f.y, 1.3);
+  float x = p.x / m.x + 0.5 * mod(row, 2.0) + (sh1(vec2(row, 7.0)) - 0.5) * ragged, c = floor(x), fx = x - c - 0.5, fy = p.y / m.y - row;
+  float h = sh1(vec2(c, row));
+  float edge = round_ * fx * fx * 1.5 + (h - 0.5) * ragged * 0.4; /* where this tile ends, going down */
+  float y = fy - edge, ff = f.y / m.y;
+  float lap = below(fy, edge + 0.04, ff * 0.7);       /* the corner under the round edge: the tile below, in shade */
+  float line = max(below(y, 0.2, ff), lap);           /* shadow under the lip */
+  float joint = below(0.5 - abs(fx), 0.06, f.x / m.x);
+  float tone = 1.0 + (0.22 - line * 0.55 - fy * 0.22 + 0.1) * rows;
+  tone -= (joint * (1.0 - line) * 0.22 - 0.025) * cols * rows;
+  tone *= 1.0 + (h - 0.5) * vary * cols * rows + (sh1(vec2(row, 3.0)) - 0.5) * 0.1 * rows;
+  return vec3(tone, fx * 0.7 * cols * rows, (0.45 - fy) * 0.55 * rows);
+}
+/* Pillow stones (or bricks, setts) in courses: tone, bend. */
+vec3 stones(vec2 p, vec2 f, vec2 m, float wob, float vary, float joint) {
+  p += (vec2(sn(p * 7.0), sn(p * 7.0 + 19.0)) - 0.5) * wob;
+  float row = floor(p.y / m.y), x = p.x / m.x + sh1(vec2(row, 5.0));
+  float c = floor(x), h = sh1(vec2(c, row));
+  vec2 d = vec2(x - c - 0.5, p.y / m.y - row - 0.5);
+  float fade = vis(min(m.x, m.y), max(f.x, f.y), 1.6);
+  vec2 q = d * d * 4.0;
+  float r = q.x * q.x + q.y * q.y;                    /* rounded rectangle: 1 at the rim */
+  float gap = smoothstep(0.62, 1.05, r + f.y / m.y);
+  float tone = 1.0 + (0.1 - gap * joint - d.y * -0.08 + (h - 0.5) * vary) * fade;
+  return vec3(tone, d.x * q.x * 1.2 * fade, d.y * q.y * 1.4 * fade);
+}
+/* Boards across p.x: grain, dark gaps, a tone each. */
+vec3 boards(vec2 p, vec2 f) {
+  const float W = 0.1;
+  float x = p.x / W, c = floor(x), fx = x - c - 0.5, h = sh1(vec2(c, 2.0)), fade = vis(W, f.x, 1.7);
+  float gap = below(0.5 - abs(fx), 0.09, f.x / W);
+  float grain = (sn(vec2(p.x * 70.0, p.y * 5.0 + h * 9.0)) - 0.5) * 0.14 * vis(0.02, f.x, 1.5);
+  float end = below(fract(p.y / 0.9 + h), 0.02, f.y / 0.9) * vis(0.03, f.y, 1.0);
+  return vec3(1.0 + (0.07 - gap * 0.4 + (h - 0.5) * 0.22 - end * 0.3) * fade + grain, fx * 0.5 * fade, 0.0);
+}
+/* kind, (u, v) in metres, metres per pixel of each, world position */
+vec3 surfaceAt(int k, vec2 p, vec2 f, vec3 w, bool flat_) {
+  vec3 r = vec3(1.0, 0.0, 0.0);
+  float slow = (sn(w.xz * 0.55 + w.y * 0.3) - 0.5) * 0.1; /* drift over 2 to 4 metres */
+  if (k == ${MAT.scallop}) r = tiles(p, f, vec2(0.16, 0.125), 1.0, 0.1, 0.2);
+  else if (k == ${MAT.slate}) r = tiles(p, f, vec2(0.17, 0.13), 0.25, 0.25, 0.22);
+  else if (k == ${MAT.shake}) {
+    r = tiles(p + vec2((sn(vec2(p.x * 6.0, floor(p.y / 0.15))) - 0.5) * 0.09, 0.0), f, vec2(0.13, 0.15), 0.15, 0.8, 0.26);
+    r.x += (sn(vec2(p.x * 55.0, p.y * 6.0)) - 0.5) * 0.18 * vis(0.025, f.x, 1.5);
+  } else if (k == ${MAT.thatch}) {
+    float v = p.y + (sn(vec2(p.x * 7.0, p.y * 1.5)) - 0.5) * 0.09 + (sn(vec2(p.x * 24.0, 3.0)) - 0.5) * 0.04;
+    float fy = fract(v / 0.22), rows = vis(0.22, f.y, 1.4), ff = f.y / 0.22;
+    float lip = below(fy, 0.2, ff); /* shade under the cut ends of the layer above */
+    float tone = 1.0 + (0.13 - lip * 0.34 - fy * 0.14 + below(abs(fy - 0.3), 0.09, ff) * 0.12) * rows;
+    float clump = sn(vec2(p.x * 16.0, v * 3.5)) - 0.5, strand = sn(vec2(p.x * 75.0, v * 9.0)) - 0.5;
+    tone += clump * 0.3 * vis(0.07, f.x, 1.4) + strand * 0.3 * vis(0.018, f.x, 1.2);
+    r = vec3(tone, clump * 0.9 * vis(0.07, f.x, 1.6), (0.4 - fy) * 0.5 * rows);
+  } else if (k == ${MAT.turf}) {
+    vec2 g = flat_ ? w.xz : p;
+    float a = sn(g * 9.0) - 0.5, b = sn(g * 24.0 + 7.0) - 0.5, c = sn(g * 2.2 + 3.0) - 0.5;
+    float fa = vis(0.11, max(f.x, f.y), 1.3), fb = vis(0.045, max(f.x, f.y), 1.3);
+    r = vec3(1.0 + a * 0.42 * fa + b * 0.34 * fb + c * 0.24, a * 1.1 * fa, (sn(g * 9.0 + 31.0) - 0.5) * 1.1 * fa);
+    float bloom = step(0.955, sh1(floor(g * 16.0))) * vis(0.06, max(f.x, f.y), 1.2);
+    r.x += bloom * 0.6;
+  } else if (k == ${MAT.pan}) {
+    const float W = 0.13, H = 0.15;
+    float x = p.x / W, fx = fract(x) - 0.5, row = floor(p.y / H), fy = p.y / H - row, cols = vis(W, f.x, 1.6), rows = vis(H, f.y, 1.3);
+    float pipe = cos(fx * 6.2832); /* round barrel at the middle, gutter at the edges */
+    float line = below(fy, 0.18, f.y / H);
+    r = vec3(1.0 + pipe * 0.24 * cols + (0.12 - line * 0.4 - fy * 0.08) * rows + (sh1(vec2(floor(x), row)) - 0.5) * 0.14 * cols * rows, sin(fx * 6.2832) * -0.8 * cols, (0.4 - fy) * 0.35 * rows);
+  } else if (k == ${MAT.plaster}) {
+    float a = sn(p * 2.6) - 0.5, b = sn(p * 8.0 + 11.0) - 0.5;
+    float fb = vis(0.12, max(f.x, f.y), 1.5);
+    r = vec3(1.0 + a * 0.13 + b * 0.09 * fb + (sn(p * 40.0) - 0.5) * 0.07 * vis(0.025, f.x, 1.5), a * 0.25 + b * 0.3 * fb, (sn(p * 6.0 + 5.0) - 0.5) * 0.3 * fb);
+  } else if (k == ${MAT.mudbrick}) {
+    vec2 g = flat_ ? w.xz : p;
+    vec3 br = flat_ ? vec3(1.0, 0.0, 0.0) : stones(g, f, vec2(0.26, 0.12), 0.05, 0.1, 0.16);
+    float a = sn(g * 2.0) - 0.5, b = sn(g * 7.0) - 0.5, fb = vis(0.14, max(f.x, f.y), 1.4);
+    r = vec3(br.x + a * 0.14 + b * 0.1 * fb + step(0.93, sh1(floor(g * vec2(30.0, 70.0)))) * 0.2 * vis(0.03, max(f.x, f.y), 1.2), br.y * 0.5 + b * 0.35 * fb, br.z * 0.5 + (sn(g * 7.0 + 13.0) - 0.5) * 0.35 * fb);
+  } else if (k == ${MAT.rubble}) r = stones(p, f, vec2(0.19, 0.125), 0.07, 0.34, 0.45);
+  else if (k == ${MAT.ashlar}) r = stones(p, f, vec2(0.3, 0.14), 0.012, 0.2, 0.34);
+  else if (k == ${MAT.planks}) r = flat_ ? boards(w.xz, f) : boards(p, f);
+  else if (k == ${MAT.metal}) {
+    vec2 g = flat_ ? w.xz : p;
+    vec2 m = vec2(0.45, 0.3), q = g / m; q.x += 0.5 * mod(floor(q.y), 2.0);
+    vec2 d = fract(q) - 0.5;
+    float fade = vis(0.12, max(f.x, f.y), 1.4);
+    float seam = max(below(0.5 - abs(d.x), 0.025, f.x / m.x), below(0.5 - abs(d.y), 0.035, f.y / m.y));
+    float rivet = below(length((abs(d) - vec2(0.42, 0.36)) * m), 0.018, f.x) * vis(0.036, f.x, 1.0);
+    r = vec3(1.0 + (0.03 - seam * 0.3 + d.y * 0.1 + (sh1(floor(q)) - 0.5) * 0.14 - rivet * 0.25) * fade + (sn(g * 1.7) - 0.5) * 0.08, d.x * smoothstep(0.35, 0.5, abs(d.x)) * 2.0 * fade, d.y * smoothstep(0.3, 0.5, abs(d.y)) * 2.0 * fade);
+  } else if (k == ${MAT.paving}) r = stones(flat_ ? w.xz : p, f, vec2(0.16, 0.13), 0.05, 0.26, 0.34);
+  else if (k == ${MAT.earth}) {
+    vec2 g = flat_ ? w.xz : p;
+    float a = sn(g * 1.6) - 0.5, b = sn(g * 6.0 + 4.0) - 0.5, fb = vis(0.16, max(f.x, f.y), 1.4);
+    float peb = step(0.9, sh1(floor(g * 17.0))) * vis(0.06, max(f.x, f.y), 1.2);
+    r = vec3(1.0 + a * 0.2 + b * 0.16 * fb + peb * (sh1(floor(g * 17.0) + 3.0) - 0.45) * 0.45, b * 0.4 * fb, (sn(g * 6.0 + 23.0) - 0.5) * 0.4 * fb);
+  }
+  r.x *= 1.0 + slow;
+  return r;
+}
+`;
+
+/* Runs before the lighting: tone on the colour, bend on the view-space normal. */
+const BODY = `if (vSrf > 0.5) {
+  vec3 dx = dFdx(vSw), dy = dFdy(vSw), wn = normalize(cross(dx, dy));
+  bool flat_ = abs(wn.y) > 0.96;
+  /* u runs along the face, in one of 16 directions so that it does not swim over a warped or curved surface */
+  float ang = flat_ ? 0.0 : floor(atan(wn.x, -wn.z) * 2.5465 + 0.5) / 2.5465;
+  vec2 t = vec2(cos(ang), sin(ang));
+  int k = int(vSrf + 0.5);
+  bool roof = k <= ${MAT.pan};
+  float kv = roof ? 1.45 : 1.0; /* metres up a roof slope per metre of height */
+  vec2 p = flat_ ? vSw.xz : vec2(dot(vSw.xz, t), vSw.y * kv);
+  vec2 f = flat_ ? abs(dx.xz) + abs(dy.xz) : vec2(abs(dot(dx.xz, t)) + abs(dot(dy.xz, t)), (abs(dx.y) + abs(dy.y)) * kv);
+  vec3 s = surfaceAt(k, p, f, vSw, flat_);
+  diffuseColor.rgb *= max(s.x, 0.3);
+  vec3 tu = mat3(viewMatrix) * (flat_ ? vec3(1.0, 0.0, 0.0) : vec3(t.x, 0.0, t.y));
+  tu = normalize(tu - normal * dot(tu, normal));
+  vec3 tv = cross(normal, tu);
+  if (dot(tv, mat3(viewMatrix) * (flat_ ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0))) < 0.0) tv = -tv;
+  normal = normalize(normal + (tu * s.y + tv * s.z) * 0.6);
+}`;
+
+/** Draw the materials on a lit material whose geometry has `srf`; keeps the patches it already has. */
+export function withSurface<M extends Material>(m: M): M {
+  const before = m.onBeforeCompile, key = m.customProgramCacheKey();
+  m.customProgramCacheKey = () => key + 'srf';
+  m.onBeforeCompile = (sh, r) => {
+    before.call(m, sh, r);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float srf;\nvarying vec3 vSw;\nvarying float vSrf;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSrf = srf;\nvSw = (modelMatrix * vec4(position, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>\n${PARS}`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${BODY}`);
+  };
+  return m;
+}
+
+/** Faces closer than this are one curved surface (cosine of 44 degrees): ridges, eaves and wall corners stay sharp. */
+const CREASE = 0.72;
+
+/** Smooth the normals of curved roofs, domes and round walls: vertices of surfaced triangles at one point average the normals of the faces that nearly agree with their own. In place. */
+export function smoothNormals(pos: ArrayLike<number>, nor: { [i: number]: number; length: number }, srf: ArrayLike<number>): void {
+  const n = srf.length, at = new Map<number, number[]>(), from = Float32Array.from(nor as ArrayLike<number>);
+  const keys = new Array<number>(n);
+  for (let i = 0; i < n; i++) {
+    if (!srf[i]) continue;
+    const k = (Math.round(pos[i * 3]! * 500) + 50000) + 100003 * ((Math.round(pos[i * 3 + 2]! * 500) + 50000) + 100003 * (Math.round(pos[i * 3 + 1]! * 500) + 2000));
+    keys[i] = k;
+    const l = at.get(k);
+    if (l) l.push(i); else at.set(k, [i]);
+  }
+  for (let i = 0; i < n; i++) {
+    if (!srf[i]) continue;
+    const l = at.get(keys[i]!)!;
+    if (l.length < 2) continue;
+    const ax = from[i * 3]!, ay = from[i * 3 + 1]!, az = from[i * 3 + 2]!;
+    let x = 0, y = 0, z = 0;
+    for (const j of l) {
+      const bx = from[j * 3]!, by = from[j * 3 + 1]!, bz = from[j * 3 + 2]!;
+      if (srf[j] === srf[i] && ax * bx + ay * by + az * bz > CREASE) { x += bx; y += by; z += bz; }
+    }
+    const len = Math.hypot(x, y, z);
+    if (len > 1e-6) { nor[i * 3] = x / len; nor[i * 3 + 1] = y / len; nor[i * 3 + 2] = z / len; }
+  }
+}
