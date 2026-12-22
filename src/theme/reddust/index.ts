@@ -16,6 +16,7 @@ import { residents } from './residents';
 import { props, events } from './props';
 import { sites } from './sites';
 import { building, ground } from './kit';
+import { shells } from './shells';
 import { setRoundR } from '../bay/kit/round';
 
 setRoundR(0.9); // rounder module plans (capsules, not octagons)
@@ -31,12 +32,12 @@ function floorsAt(n: number): number { return n < 0.78 ? 1 : 2; }
 export const reddustTheme: Theme = {
   ...bayTheme,
   id: 'reddust',
-  surfaces: { roof: ['metal', 'metal', 'metal', 'metal'], wall: 'metal', stone: 'rubble', plank: 'metal', walk: 'earth', road: 'earth', ground: 'sand' },
+  surfaces: { roof: ['metal', 'metal', 'metal', 'metal'], wall: 'metal', stone: 'rubble', plank: 'metal', walk: 'metal', road: 'none', ground: 'sand' },
   palette, sky, surround, openSea, sound, tools, text, keeps, ambience, mobility, residents, events, sites,
   trades: tradeKit,
   kit: { ...bayTheme.kit, building, ground },
   // flat shielded roofs, no chimneys, no spires, sintered tracks with berm-edged rover bays in place of painted ones
-  build: { ...bayTheme.build, spires: false, chimney: { gable: 0, hip: 0 }, floorsAt, plots: { max: 2, rare: 0.3 }, lane: { unpaved: true } },
+  build: { ...bayTheme.build, spires: false, chimney: { gable: 0, hip: 0 }, floorsAt, plots: { max: 2, rare: 0.3 }, lane: { unpaved: true }, shells },
   piers: { plain: true, pad: true },
   props,
 };

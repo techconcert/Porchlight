@@ -1,5 +1,6 @@
 // Sub-kit contracts of a world theme (R9-TS-03). Sky, surround, open sea, mobility, residents, sound, tools and the building rules are defined here so a world can fill them now;
 // the render, sim and audio code that should read them moves over in phase B (the TODO(R9-TS-xx) markers name the issue). Until then the engine still reads the older fields they mirror.
+import type { ShellKit } from '../render/shells';
 import type { PersonKind, Tool, SkyKey } from './types';
 import type { Builder, RGB } from './geo';
 import type { BufferGeometry } from 'three';
@@ -269,6 +270,8 @@ export interface BuildRules {
   tubes?: TubeRules;
   /** Glass bubble roofs (R13; Kelp Hollow): render/domes.ts draws see-through acrylic domes, pods on legs and bubble clusters over every hull, with a furnished interior. Absent: none. */
   domes?: DomeRules;
+  /** Shell buildings (R14; Red Dust, Palm Oasis): render/shells.ts draws one swept shell per block over the kit's cells, which then draw no walls or roofs. Absent: the kit draws the buildings. */
+  shells?: ShellKit;
 }
 
 /** Colours (hex) of the bubble roofs: acrylic tint, steel ribs and legs, warm lamp. */

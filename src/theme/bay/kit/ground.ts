@@ -197,7 +197,7 @@ export function waterLayer(T: Tris, s: States, fall = 0, narrow = false, earth =
         su = sv = 1;
       } else if (narrow && rA && rB && !rD) {
         // Seguia bend: the channel is the two arms' bands (hugging the edges to the next and previous corner), the earth corner between them rounded by a fillet, so the width is the same all along.
-        const S = SEGUIA, r = 0.16, cu = S + r, ar = arcPts(cu, cu, r, 1.5 * Math.PI, Math.PI);
+        const S = SEGUIA, r = 0.55, cu = S + r, ar = arcPts(cu, cu, r, 1.5 * Math.PI, Math.PI);
         const g = (v: number) => ramp(v / S), dB = (u: number, t: number) => 1 - Math.max(ramp(u / S) * g(t), ramp(t / S) * g(u));
         su = 1; sv = S; waterSquare(uF, false, 0, (u, t) => dB(u, t * S)); // (arm along u: logical t in 0..1 is real 0..S)
         su = S; sv = 1; waterSquare(false, tF, S, (u, t) => dB(u * S, t));
@@ -255,11 +255,11 @@ export function waterLayer(T: Tris, s: States, fall = 0, narrow = false, earth =
 
 /**
  * Red Dust (R12 #135): the River tool is a water pipeline. No water, banks or falls: every corner of a river cell is bare regolith at ground level (the plinth is cut out under these cells, so the template draws its own ground),
- * and along the river path runs an insulated pipe (a rounded six-sided tube of hab white) on low trestles: from each river corner to the midpoint of each edge shared with a river neighbour, so the pipe is one line across cells.
- * A lone river corner (a pond or the end) is a short stub on a trestle with a capped end.
+ * and along the river path runs one smooth white pipe on saddle trestles, from each river corner to the midpoint of each edge shared with a river neighbour. A round valve hub covers every corner the arms meet at, so the
+ * pipe has no broken joints, and a flange ring marks each length.
  */
 export function pipelineLayer(T: Tris, s: States): void {
-  const PIPE_R = 0.062, PIPE_Y = 0.098, SEG = 8, RXY = PIPE_R / QUAD; // (x and y of a template are in cell units, z in metres)
+  const PIPE_R = 0.066, PIPE_Y = 0.115, SEG = 10, M = 1 / QUAD; // (x and y of a template are in cell units, z in metres)
   for (let k = 0; k < 4; k++) {
     if (isSea(s[k]!) || s[k] === 7) continue; // (open sea, and a pier corner: the terrain mesh is the ground there, a template sand patch showed as a pale slab under a moon pool)
     const A = P[k]!, Ma = mid(k), Mb = mid((k + 3) % 4);
@@ -269,35 +269,45 @@ export function pipelineLayer(T: Tris, s: States): void {
     const ends: [number, number][] = [];
     if (isRiver(s[(k + 1) % 4]!)) ends.push([1, 0]);
     if (isRiver(s[(k + 3) % 4]!)) ends.push([0, 1]);
-    if (!ends.length) ends.push([0.45, 0]); // a lone corner: a short stub
+    const lone = !ends.length;
+    if (lone) ends.push([0.45, 0]); // a lone corner: a short stub
     const a = pt(0, 0, PIPE_Y);
-    // squat trestle under the pipe: a dark saddle block on a wide sintered foot
-    const post = (p: V3, h: number) => {
-      const w = 0.05 / QUAD;
-      T.box([p[0] - w, p[1] - w, 0], [p[0] + w, p[1] + w, h + 0.012], SLOT.RAIL);
-      T.box([p[0] - w * 1.8, p[1] - w * 1.8, 0], [p[0] + w * 1.8, p[1] + w * 1.8, 0.016], SLOT.STONE);
-    };
-    post(a, PIPE_Y - PIPE_R * 0.7);
-    for (const [u, t] of ends) {
-      const b = pt(u, t, PIPE_Y);
-      const d = [b[0] - a[0], b[1] - a[1]], l = Math.hypot(d[0]!, d[1]!) || 1, n = [-d[1]! / l, d[0]! / l];
-      const ring = (p: V3, i: number): V3 => { const th = (i / SEG) * Math.PI * 2; return [p[0] + n[0]! * Math.cos(th) * RXY, p[1] + n[1]! * Math.cos(th) * RXY, p[2] + Math.sin(th) * PIPE_R]; };
+    /** A ring of the round section of radius r about `p`, across the horizontal direction n; `from`..`to` sweeps along the run. */
+    const sleeve = (from: V3, to: V3, n: [number, number], r: number, slot: number) => {
+      const ring = (p: V3, i: number): [V3, V3] => { const th = (i / SEG) * Math.PI * 2, c = Math.cos(th), h = Math.sin(th); return [[p[0] + n[0] * c * r * M, p[1] + n[1] * c * r * M, p[2] + h * r], [n[0] * c, n[1] * c, h]]; };
       for (let i = 0; i < SEG; i++) {
-        const mid_ = (i + 0.5) / SEG * Math.PI * 2, dir: V3 = [n[0]! * Math.cos(mid_), n[1]! * Math.cos(mid_), Math.sin(mid_)];
-        T.face([ring(a, i), ring(b, i), ring(b, i + 1), ring(a, i + 1)], SLOT.PLANK, dir, [1.05, 1.05, 1.05, 1.05]);
+        const a0 = ring(from, i), b0 = ring(to, i), b1 = ring(to, i + 1), a1 = ring(from, i + 1), m = (i + 0.5) / SEG * Math.PI * 2;
+        T.face([a0[0], b0[0], b1[0], a1[0]], slot, [n[0] * Math.cos(m), n[1] * Math.cos(m), Math.sin(m)], undefined, [a0[1], b0[1], b1[1], a1[1]]);
       }
-      if (t === 0 && u === 0.45) for (let i = 0; i < SEG; i++) T.tri(b, ring(b, i), ring(b, i + 1), SLOT.PLANK, [d[0]! / l, d[1]! / l, 0]);
-      // insulation bands: short pale-white collars (a touch fatter than the pipe) every 0.12 m along the arm
-      const bring = (p: V3, i: number, f: number): V3 => { const th = (i / SEG) * Math.PI * 2; return [p[0] + n[0]! * Math.cos(th) * RXY * f, p[1] + n[1]! * Math.cos(th) * RXY * f, p[2] + Math.sin(th) * PIPE_R * f]; };
-      const arm = l * QUAD, nb = Math.max(1, Math.floor(arm / 0.12));
-      for (let j = 0; j < nb; j++) {
-        const f0 = (j + 0.5) / nb - 0.12 / arm / 2, f1 = f0 + 0.03 / arm, c0: V3 = [a[0] + d[0]! * f0, a[1] + d[1]! * f0, PIPE_Y], c1: V3 = [a[0] + d[0]! * f1, a[1] + d[1]! * f1, PIPE_Y];
-        for (let i = 0; i < SEG; i++) { const mid_ = (i + 0.5) / SEG * Math.PI * 2, dir: V3 = [n[0]! * Math.cos(mid_), n[1]! * Math.cos(mid_), Math.sin(mid_)]; T.face([bring(c0, i, 1.12), bring(c1, i, 1.12), bring(c1, i + 1, 1.12), bring(c0, i + 1, 1.12)], SLOT.TRIM, dir, [1.1, 1.1, 1.1, 1.1]); }
-      }
-      // (a trestle midway along the arm)
-      const m = pt(u / 2, t / 2, PIPE_Y);
-      if (Math.hypot(u, t) > 0.6) post(m, PIPE_Y - PIPE_R * 0.7);
+    };
+    /** A flat disc closing a sleeve's end, facing `dir`. */
+    const lid = (p: V3, n: [number, number], r: number, dir: V3, slot: number) => {
+      for (let i = 0; i < SEG; i++) { const v = (j: number): V3 => { const th = (j / SEG) * Math.PI * 2; return [p[0] + n[0] * Math.cos(th) * r * M, p[1] + n[1] * Math.cos(th) * r * M, p[2] + Math.sin(th) * r]; }; T.tri(p, v(i), v(i + 1), slot, dir); }
+    };
+    const post = (p: V3) => {
+      const w = 0.042 * M;
+      T.box([p[0] - w, p[1] - w, 0], [p[0] + w, p[1] + w, PIPE_Y - PIPE_R * 0.6], SLOT.RAIL);
+      T.box([p[0] - w * 2, p[1] - w * 2, 0], [p[0] + w * 2, p[1] + w * 2, 0.022], SLOT.TRIM);
+    };
+    for (const [u, t] of ends) {
+      const b = pt(u, t, PIPE_Y), d = [b[0] - a[0], b[1] - a[1]], l = Math.hypot(d[0]!, d[1]!) || 1, e: [number, number] = [d[0]! / l, d[1]! / l], n: [number, number] = [-e[1], e[0]];
+      const along = (m: number): V3 => [a[0] + e[0] * m * M, a[1] + e[1] * m * M, PIPE_Y], len = l * QUAD;
+      sleeve(a, b, n, PIPE_R, SLOT.PLANK);
+      // a flange ring halfway, on its trestle
+      const f = len * 0.55;
+      sleeve(along(f - 0.02), along(f + 0.02), n, PIPE_R * 1.28, SLOT.AWNING);
+      for (const [m, s_] of [[f - 0.02, -1], [f + 0.02, 1]] as const) lid(along(m), n, PIPE_R * 1.28, [e[0] * s_, e[1] * s_, 0], SLOT.AWNING);
+      if (len > 0.22) post(along(f));
+      if (lone) { sleeve(along(len - 0.03), along(len), n, PIPE_R * 1.3, SLOT.AWNING); lid(b, n, PIPE_R * 1.3, [e[0], e[1], 0], SLOT.AWNING); }
     }
+    // the hub: a round valve body with a dome cap, over the joint
+    const R = PIPE_R * 1.45, at = (i: number, r: number, z: number): V3 => [a[0] + Math.cos((i / SEG) * Math.PI * 2) * r * M, a[1] + Math.sin((i / SEG) * Math.PI * 2) * r * M, z];
+    const profile: [number, number, number, number][] = [[R * 0.9, PIPE_Y - PIPE_R, 0.8, -0.6], [R, PIPE_Y - PIPE_R * 0.5, 1, 0], [R, PIPE_Y + PIPE_R * 0.6, 1, 0.1], [R * 0.72, PIPE_Y + PIPE_R * 1.25, 0.6, 0.8], [R * 0.25, PIPE_Y + PIPE_R * 1.45, 0.15, 1]];
+    for (let j = 0; j + 1 < profile.length; j++) for (let i = 0; i < SEG; i++) {
+      const [r0, z0, x0, y0] = profile[j]!, [r1, z1, x1, y1] = profile[j + 1]!, nr = (q: number, x: number, y: number): V3 => [Math.cos((q / SEG) * Math.PI * 2) * x, Math.sin((q / SEG) * Math.PI * 2) * x, y];
+      T.face([at(i, r0, z0), at(i + 1, r0, z0), at(i + 1, r1, z1), at(i, r1, z1)], j === 2 ? SLOT.AWNING : SLOT.PLANK, nr(i + 0.5, (x0 + x1) / 2, (y0 + y1) / 2), undefined, [nr(i, x0, y0), nr(i + 1, x0, y0), nr(i + 1, x1, y1), nr(i, x1, y1)]);
+    }
+    post(a);
   }
 }
 

@@ -1,4 +1,4 @@
-import { DoubleSide, type MeshLambertMaterial, type MeshPhongMaterial, type Vector4 } from 'three';
+import { DoubleSide, type MeshLambertMaterial, type Vector4 } from 'three';
 import { theme } from '../../theme';
 import { withPools } from '../pools';
 import { withWet } from '../wet';
@@ -83,10 +83,10 @@ export const BANK_LIT = 151;
  * above which a column is not drawn: its triangles are collapsed in the vertex shader (tier texture, indexed by the `tq` attribute), so no fragment ever discards.
  * `tint` (debug) replaces the colour by (rgb, mix amount).
  */
-export function patchTownMaterial(m: MeshLambertMaterial | MeshPhongMaterial, glow: Record<string, { value: unknown }>, clip: number | null, tint: { value: Vector4 } | null): void {
+export function patchTownMaterial(m: MeshLambertMaterial, glow: Record<string, { value: unknown }>, clip: number | null, tint: { value: Vector4 } | null): void {
   // Frostfjord (#188): snow roofs and eaves have no closed underside, so the default back-face shadow pass left only a ring outline with a lit middle; render both faces there (other worlds keep the default, Bay stays byte-identical).
   Object.defineProperty(m, 'shadowSide', { get: () => (theme().id === 'frostfjord' ? DoubleSide : null), set: () => {}, configurable: true });
-  m.customProgramCacheKey = () => `town${clip ?? 'x'}${tint ? 't' : ''}${theme().id === 'reddust' ? 'r' : ''}`;
+  m.customProgramCacheKey = () => `town${clip ?? 'x'}${tint ? 't' : ''}`;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, glow);
     if (tint) sh.uniforms.uTint = tint;
@@ -99,8 +99,6 @@ export function patchTownMaterial(m: MeshLambertMaterial | MeshPhongMaterial, gl
       .replace('#include <color_fragment>', '#include <color_fragment>\nif (vLit > 150.0) diffuseColor.rgb *= mix(vec3(1.0), uGround, clamp((vLit - 150.0) / 50.0, 0.0, 1.0));')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat kLit = abs(vLit);\nfloat occ = vLit < 0.0 ? 1.0 : texture2D(uOcc, (vec2(mod(floor(vBid + 0.5), uOccN.x), floor(floor(vBid + 0.5) / uOccN.x)) + 0.5) / uOccN).r;\ntotalEmissiveRadiance += (vLit == 0.0 || vLit > 50.0) ? vec3(0.0) : uGlow * occ * smoothstep(kLit - 0.08, kLit, vLit < 0.0 ? uShop : uHome);')
       .replace('#include <opaque_fragment>', '#include <opaque_fragment>\nif (vLit > 90.0 && vLit < 150.0) gl_FragColor.rgb = riverFxV(uWater, vColor.rgb, vWp, uTime);\nif (vLit > 90.0 && vLit < 150.0 && uRiverIce > 0.001 && vColor.g < 0.001) { float n = 0.5 + 0.5 * sin(vWp.x * 7.0 + sin(vWp.z * 5.0) * 2.0) * sin(vWp.z * 6.0 + vWp.x * 2.3); float w = uRiverIce * (0.16 + 0.24 * n); float rim = 1.0 - smoothstep(w * 0.72, w, vColor.r); float dl = clamp(dot(uWater, vec3(0.3, 0.59, 0.11)) * 2.0 + 0.3, 0.35, 1.0); gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.82, 0.9, 0.95) * dl, rim * 0.92); }' + (tint ? '\ngl_FragColor.rgb = mix(gl_FragColor.rgb, uTint.rgb, uTint.a);' : ''));
-    // Red Dust: a cool fresnel rim on the sloped metal (not flat ground or flat tops), so the shells read as metal under the warm Mars light.
-    if (theme().id === 'reddust') sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', 'if (vLit < 90.0 && abs(vLit - 70.0) > 1.0) { vec3 wn = inverseTransformDirection(normal, viewMatrix); float sl = 1.0 - smoothstep(0.72, 0.97, wn.z); float rm = pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 2.5); outgoingLight += vec3(0.10, 0.17, 0.30) * rm * sl * 1.4; }\n#include <opaque_fragment>');
   };
   withSkyOcc(withSeason(withWet(withPools(withSurface(m), true), true), 'town'), true);
 }

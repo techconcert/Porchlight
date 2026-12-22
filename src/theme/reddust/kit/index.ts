@@ -6,11 +6,11 @@ import type { States } from '../../../modules/select';
 import { buildingTemplate, groundTemplate } from '../../bay/kit/build';
 import { withExtras } from '../../bay/kit/extras';
 
-/** Template of a habitat cell: every roof-level corner becomes a flat shielded roof (a terrace deck with a rounded parapet). */
+/** Template of a habitat cell: render/shells.ts draws it (../shells.ts); the cell keeps only its footings and stairs. */
 export function building(c: States, variant: number, o: BuildingOpts = {}): Template {
   const look: BuildLook = { frame: 0 };
   const roofs = [0, 1, 2, 3].reduce((m, k) => m | (c[k] === 1 ? 1 << k : 0), 0);
-  return withExtras({ hab: true }, () => buildingTemplate(c, variant, { ...o, look, porch: false, dormerP: 0, terr: (o.terr ?? 0) | roofs }));
+  return withExtras({ hab: true, shell: true }, () => buildingTemplate(c, variant, { ...o, look, porch: false, dormerP: 0, terr: (o.terr ?? 0) | roofs }));
 }
 
 /** Ground cell: a sintered track with soft berm edges and no paint; a river cell is the pipeline's dry trench. */

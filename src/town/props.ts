@@ -226,11 +226,31 @@ export function placeProps(grid: Grid, occ: Occupancy, nbrs: number[][], buildin
     const have = new Set([...out.trees.map((t) => t.v), ...out.gardens.map((g) => g.v)]);
     for (let v = 0; v < grid.vertexCount; v++) {
       if (have.has(v) || plaza.has(v) || !free(v)) continue; // (a clump stays inside its vertex's own cell, so it may stand right beside a house or a lane)
-      if (wt && dist[v]! >= 1 && dist[v]! <= 2 && unit(v, 32) < 0.6) {
-        clump(grid, nbrs, v, 93, 0, 3, 0.5).forEach((t, i) => out.trees.push({ v, ...t, kind: i ? 2 : 0, size: i ? 0 : 2, scale: i ? t.scale : Math.max(t.scale, 0.9) }));
+      if (wt && dist[v]! >= 1 && unit(v, 32) < 0.9) {
+        clump(grid, nbrs, v, 93, 0, 3, 0.5).forEach((t, i) => out.trees.push({ v, ...t, kind: i === 2 ? 2 : 0, size: i ? 0 : 2, scale: i ? t.scale : Math.max(t.scale, 0.9) }));
       } else if (unit(v, 71) < yard.groves) {
         const main = wt || yard.snow ? 1 : (Math.floor(unit(v, 72) * 2.4) % 3) as 0 | 1 | 2; // (the desert's far from water are acacias, the north's are firs)
         for (const t of clump(grid, nbrs, v, 97, main, treeClear(grid, occ, nbrs, v) ? 2 + Math.floor(unit(v, 73) * 3) : 1, 0.55)) out.trees.push({ v, ...t, kind: wt ? 1 : t.kind });
+      }
+    }
+  }
+  // Oasis: the channel is narrow, so its river cells have broad earth banks: date palms stand on them, with garden plots and pools between (dressed only, as the yards).
+  if (yard && theme().props.banks) {
+    for (let v = 0; v < grid.vertexCount; v++) {
+      if (!occ.hasRiver(v) || grid.boundary[v]) continue;
+      const vx = P[v * 2]!, vy = P[v * 2 + 1]!, arms = nbrs[v]!.filter((n) => occ.hasRiver(n));
+      /** Distance from (x, y) to the water along the arms. */
+      const dry = (x: number, y: number) => arms.every((n) => {
+        const ax = P[n * 2]! - vx, ay = P[n * 2 + 1]! - vy, t = Math.max(0, Math.min(1, ((x - vx) * ax + (y - vy) * ay) / (ax * ax + ay * ay)));
+        return Math.hypot(x - vx - ax * t, y - vy - ay * t) > 0.34;
+      });
+      for (const u of nbrs[v]!) {
+        if (occ.hasRiver(u) || occ.ground(u) !== 0 || occ.floors(u) > 0 || grid.terrain[u] !== LAND) continue;
+        const x = vx + (P[u * 2]! - vx) * 0.45, y = vy + (P[u * 2 + 1]! - vy) * 0.45, h = unit(v * 31 + u, 81);
+        if (!dry(x, y)) continue;
+        if (h < 0.55) out.trees.push({ v, x, y, kind: 0, size: 2, scale: 0.7 + 0.3 * unit(u, 82), seed: 1 + Math.floor(unit(u, 83) * 1000) });
+        const kind = h < 0.2 ? 0 : h < 0.55 ? 1 : h < 0.85 ? 6 : 3; // (bush, flowers, bed, pool)
+        out.yard.push({ v, x: x + (h - 0.5) * 0.12, y: y + (0.5 - h) * 0.12, kind, yaw: Math.atan2(P[u * 2 + 1]! - vy, P[u * 2]! - vx) + Math.PI / 2, s: kind === 3 || kind === 6 ? 0.75 : 0.9, variant: h * 100 % 2 < 1 ? 0 : 1 });
       }
     }
   }
@@ -279,7 +299,7 @@ export function placeProps(grid: Grid, occ: Occupancy, nbrs: number[][], buildin
   }
   if (!theme().props.wild) Object.assign(out, placeDecor(grid, occ, nbrs, buildings, out.lamps, seed));
   if (!theme().props.wild) out.trades = placeTrades(grid, occ, buildings, seed); // (Wildwood: a feeding spot is drawn as nature on its mound, no signs or stands)
-  if (yard) out.yard = placeYard(grid, occ, nbrs, homeAt, out, seed);
+  if (yard) out.yard.push(...placeYard(grid, occ, nbrs, homeAt, out, seed));
   // Everything stands on the ground (render/props.ts re-seats the instances after every edit).
   const G = makeGroundAt(grid, occ);
   for (const list of [out.trees, out.gardens, out.lamps, out.paths, out.features, out.decor, out.trades, out.yard] as { x: number; y: number; z?: number }[][]) for (const p of list) p.z = G(p.x, p.y);

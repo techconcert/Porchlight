@@ -9,7 +9,7 @@ const TRUNK = col(0x9a7650), TRUNK_D = col(0x6a4a2c), FROND = [col(0x4f7c3a), co
 const ACACIA = [tones(0x42542c, 0x748840, 0xb8bc62), tones(0x4c5428, 0x86863a, 0xc8b860), tones(0x34502e, 0x5e8240, 0x9cb85c)];
 
 //                                  bush flowers tuft hedge fence store bed stones rock
-export const YARDS: YardStyle = { greens: ACACIA, blooms: [0xd8487c, 0xf08a3c, 0xf8e8c8], rock: 0xc2a57c, home: [22, 14, 16, 6, 10, 14, 8, 4, 6], open: [24, 4, 36, 0, 0, 0, 0, 0, 36], groves: 0.2 };
+export const YARDS: YardStyle = { greens: ACACIA, blooms: [0xd8487c, 0xf08a3c, 0xf8e8c8], rock: 0xc2a57c, home: [22, 14, 14, 10, 8, 12, 22, 4, 4], open: [24, 6, 30, 4, 0, 0, 14, 0, 24], groves: 0.2 };
 
 /** A frond: a flat blade arching out from the crown at angle `a`, drooping at the tip; its cross-section is a thin round-edged strip so it reads as a leaf, not a stick. */
 function frond(b: Builder, base: V, a: number, len: number, rise: number, c: [number, number, number], lod: number): void {
@@ -18,7 +18,7 @@ function frond(b: Builder, base: V, a: number, len: number, rise: number, c: [nu
     return [base[0] + Math.cos(a) * r, base[1] + rise * Math.sin(Math.PI * 0.62 * t) * 1 - len * 0.34 * t * t, base[2] + Math.sin(a) * r] as V;
   });
   const was = b.leaf; b.leaf = 1;
-  sweep(b, pts, roundRect(0.3 * len * 0.6, 0.014, 0.006, 1), (t) => mulc(c, 0.85 + 0.4 * t), { up: [0, 1, 0], round: 0.3, scale: (t) => Math.max(0.08, Math.sin(Math.PI * (0.12 + 0.86 * t))) * (lod < 2 && Math.round(t * n) % 2 ? 0.55 : 1) }); // (a serrated blade)
+  sweep(b, pts, roundRect(0.34 * len * 0.6, 0.014, 0.006, 1), (t) => mulc(c, 0.85 + 0.4 * t), { up: [0, 1, 0], round: 0.3, scale: (t) => Math.max(0.08, Math.sin(Math.PI * (0.12 + 0.86 * t))) * (lod < 2 && Math.round(t * n) % 2 ? 0.55 : 1) }); // (a serrated blade)
   b.leaf = was;
 }
 
@@ -43,11 +43,12 @@ export function tree(b: Builder, kind: TreeKind, x: number, z: number, s: number
     sweep(b, path, circleSec(0.062, sides), (t) => mulc(mixc(TRUNK, TRUNK_D, 0.4 * t), Math.floor(t * rings) % 2 ? 0.88 : 1.04), { up: [1, 0, 0], round: 0.5, scale: (t) => 1.35 - 0.55 * t, full: lod === 0 });
     const top: V = [lean, h, 0.04 * Math.sin(2.2 + seed)];
     // crown: fronds in two rings (the upper ones stand up, the lower droop), a boss of leaf bases, a hanging bunch of dates
-    const nf = lod >= 2 ? 8 : lod ? 10 : big ? 13 : 10, len = big ? 0.92 : 0.66;
+    const nf = lod >= 2 ? 9 : lod ? 13 : big ? 19 : 14, len = big ? 0.92 : 0.66;
     blob(b, [top[0], top[1] + 0.02, top[2]], [0.09, 0.07, 0.09], () => FROND_D, { rows: 2, cols: 7 });
     for (let i = 0; i < nf; i++) {
-      const a = (i / nf) * Math.PI * 2 + rnd(seed, i) * 0.4, up = i % 2 === 0;
-      frond(b, [top[0], top[1] + (up ? 0.05 : 0.0), top[2]], a, len * (up ? 0.9 : 1), up ? 0.3 : 0.14, FROND[(i + seed) % 3]!, lod);
+      // (three tiers: upright young fronds, the spread ones, and the old ones hanging)
+      const a = i * 2.39996 + rnd(seed, i) * 0.4, tier = i % 3;
+      frond(b, [top[0], top[1] + [0.07, 0.02, -0.01][tier]!, top[2]], a, len * [0.72, 1, 0.9][tier]!, [0.46, 0.26, 0.08][tier]!, FROND[tier === 0 ? 2 : (i + seed) % 2]!, lod);
     }
     if (!lod) for (let k = 0; k < 2; k++) {
       const a = 1.2 + k * 2.6 + rnd(seed, 9) * 2;

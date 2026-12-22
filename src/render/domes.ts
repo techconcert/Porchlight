@@ -1,11 +1,13 @@
-import { Box3, BoxGeometry, BufferAttribute, BufferGeometry, CapsuleGeometry, CircleGeometry, Color, CylinderGeometry, DynamicDrawUsage, Float32BufferAttribute, Frustum, Int16BufferAttribute, Int8BufferAttribute, LatheGeometry, Uint16BufferAttribute, Uint32BufferAttribute, Uint8BufferAttribute, Vector2, type Camera, FrontSide, DoubleSide, Group, Matrix4, Mesh, MeshLambertMaterial, ShaderMaterial, SphereGeometry, UniformsLib, UniformsUtils, Vector3, type Scene } from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { BoxGeometry, BufferGeometry, CapsuleGeometry, CircleGeometry, Color, CylinderGeometry, Float32BufferAttribute, Frustum, Int16BufferAttribute, Int8BufferAttribute, LatheGeometry, Uint16BufferAttribute, Uint8BufferAttribute, Vector2, type Camera, FrontSide, DoubleSide, Group, Matrix4, MeshLambertMaterial, ShaderMaterial, SphereGeometry, UniformsLib, UniformsUtils, Vector3, type Scene } from 'three';
 import type { Grid } from '../grid/grid';
 import type { Occupancy } from '../grid/occupancy';
 import { FLOOR_HEIGHT } from '../config';
 import { theme } from '../theme';
 import { uw } from './underwater';
-import { solveVault, vaultHeight } from './vault';
+import { GLASS_FRAG, GLASS_VERT } from './glass';
+import { vaultHeight } from './vault';
+import { planRegion, roofRegions, select, selectable, SEG_EPS, SP, type Levels, type Loop, type LoopPoint, type PV, type Region, type Sel } from './region';
+interface Built { solid: Map<string, Levels>; glass: Levels }
 
 /**
  * Glass vault habitats (R14; Kelp Hollow): every habitat is one smooth pressure hull capped by clear acrylic. Hulls of the same height that touch share ONE hull and ONE vault over the whole roof region. The vault's shape is
@@ -13,29 +15,6 @@ import { solveVault, vaultHeight } from './vault';
  * outline, as smooth closed loops, carries the hull wall (skirt, plate courses, rim band, portholes; the kit only adds the hatches). Under the glass: rooms with their own floors and rugs, furniture, plants, lamps and residents,
  * some pacing about (animated in the vertex shader). Solid and glass are one mesh each, holding three levels of detail side by side; the index buffer is rewritten with the level each unit (a hull, or a square of one hull's interior) needs for its distance, and only the units in view.
  */
-const GLASS_VERT = `attribute float aRib; varying float vRib; varying vec3 vW; varying vec3 vNW; varying vec3 vN; varying vec3 vV;
-#include <fog_pars_vertex>
-void main() { vRib = aRib; vec4 mvPosition = modelViewMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vNW = normal; vW = position; vV = -mvPosition.xyz; gl_Position = projectionMatrix * mvPosition;
-#include <fog_vertex>
-}`;
-/** Clear acrylic: almost invisible face on, a bright fresnel edge, a sharp and a broad glint, thin ribs on a world lattice (width kept constant on the curved skin), a warm glow from inside at night. */
-const GLASS_FRAG = `uniform vec3 uColor; uniform vec3 uSteel; uniform float uLight; uniform float uNight; varying vec3 vW; varying vec3 vNW; varying vec3 vN; varying vec3 vV; varying float vRib;
-#include <fog_pars_fragment>
-void main() {
-  vec3 v = normalize(vV), n = normalize(vN);
-  float f = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 3.0);
-  vec3 L = normalize(vec3(-0.35, 0.8, 0.5)); float rd = max(dot(reflect(-L, n), v), 0.0), spec = pow(rd, 70.0) * 0.8 + pow(rd, 12.0) * 0.1;
-  vec3 c = mix(uColor, vec3(1.0), min(1.0, f * 1.2)) * (0.35 + 0.65 * uLight);
-  c = mix(c, vec3(1.0, 0.74, 0.4), uNight * 0.35);
-  float a = 0.08 + 0.5 * f + uNight * 0.03;
-  c = mix(c, vec3(1.0), min(1.0, spec) * uLight); a = min(0.9, a + spec * uLight);
-  vec3 nw = normalize(vNW); vec2 q = abs(fract(vW.xz / 0.72 + 0.5) - 0.5) * 0.72;
-  vec2 fw = fwidth(vW.xz) + 1e-5; vec2 w = 0.0065 * max(vec2(0.25), sqrt(max(vec2(0.0), 1.0 - nw.xz * nw.xz)));
-  vec2 r = 1.0 - smoothstep(w, w + fw, q); float rib = max(r.x, r.y) * vRib;
-  c = mix(c, uSteel * (0.45 + 0.55 * uLight), rib); a = mix(a, 0.6, rib);
-  gl_FragColor = vec4(c, a);
-#include <fog_fragment>
-}`;
 /** Furniture, floor and residents share one material: pacing residents move in the vertex shader (aAnchor, aPace = walk vector, phase, limb swing), and at night every surface glows its own colour, more near a lamp (aGlow). */
 const SOLID_PARS = `attribute vec3 aAnchor; attribute vec4 aPace; attribute float aGlow; uniform float uT; varying float vGlow;
 float paceTurn() { float l = length(aPace.xy) * 8.0, t = uT * 0.11 / l + aPace.z * 8.0; return atan(aPace.x, aPace.y) + (1.0 - clamp(cos(t) * 6.0, -1.0, 1.0)) * 1.5707963; }`;
@@ -50,7 +29,7 @@ const hash = (a: number, b: number) => { let x = (Math.imul(a + 1, 374761393) + 
 const COUCH = [0xe0705a, 0x3f9aa0, 0xd9a24a, 0x8d7bc4], LEAF = [0x2f8a68, 0x4aa56a, 0x3b7f5a], SKIN = [0xe8b690, 0xc98a62, 0x8f5d3e, 0xf0c8a0], SHIRT = [0xe0705a, 0x3f9aa0, 0xd9a24a, 0x8d7bc4, 0xf0e6c8, 0x5a7fc4];
 
 /** The vault's plan: the rim sits INSET inside an open wall line and on the line itself against a taller neighbour; SP is the sample lattice; BANDS are extra contour cuts near the rim, where the glass is steep. */
-const BLUR = 6, SP = 0.06, INSET = 0.045, DMAX = 0.6, BK = 0.9, FLOOR_UP = 0.05, SEG_EPS = 1e-9, CHUNK = 5, NEAR = 10, MID = 40;
+const INSET = 0.045, FLOOR_UP = 0.05, CHUNK = 5, NEAR = 10, MID = 40;
 const RUG = [0xc96a58, 0x3d8890, 0xd3a24c, 0x8676ac, 0x689a66, 0xcf8794, 0x4f6f9e];
 /** Floor materials, one per room: warm planks, pale deck boards, slate tile, cork, sea-green lino. */
 const FLOOR = [{ hex: 0xc4946a, planks: true }, { hex: 0xd9bf94, planks: true }, { hex: 0x8fa3a8, planks: false }, { hex: 0xb98d6c, planks: false }, { hex: 0x93b3a2, planks: false }];
@@ -78,31 +57,6 @@ function padGeo(w: number, h: number, p: number): BufferGeometry {
     P.setXYZ(i, pw(x, p), pw(y, p), pw(z, p)); N.setXYZ(i, n[0]! / l, n[1]! / l, n[2]! / l);
   }
   return g;
-}
-
-interface LoopPoint { x: number; z: number; nx: number; nz: number }
-interface Loop { len: number; at: (s: number) => LoopPoint }
-/** A closed outline as a smooth curve by arc length, with outward normals that turn continuously. */
-function makeLoop(ring: [number, number][], outward: (x: number, z: number) => [number, number]): Loop {
-  const n = ring.length;
-  let p = ring;
-  for (let pass = 0; pass < 3; pass++) p = p.map((q, i): [number, number] => [(p[(i + n - 1) % n]![0] + 2 * q[0] + p[(i + 1) % n]![0]) / 4, (p[(i + n - 1) % n]![1] + 2 * q[1] + p[(i + 1) % n]![1]) / 4]);
-  // (normals: the chord across two points each side, turned to point out of the footprint)
-  let flips = 0;
-  const nr = p.map((q, i): [number, number] => { const a = p[(i + n - 2) % n]!, b = p[(i + 2) % n]!, dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1, o = outward(q[0], q[1]); flips += (dz / l) * o[0] - (dx / l) * o[1]; return [dz / l, -dx / l]; });
-  const sign = flips < 0 ? -1 : 1, cum = [0];
-  for (let i = 0; i < n; i++) cum.push(cum[i]! + Math.hypot(p[(i + 1) % n]![0] - p[i]![0], p[(i + 1) % n]![1] - p[i]![1]));
-  const len = cum[n]!;
-  return {
-    len,
-    at(s: number): LoopPoint {
-      s = ((s % len) + len) % len;
-      let lo = 0, hi = n;
-      while (hi - lo > 1) { const m = (lo + hi) >> 1; if (cum[m]! <= s) lo = m; else hi = m; }
-      const j = (lo + 1) % n, t = (s - cum[lo]!) / (cum[lo + 1]! - cum[lo]! || 1), nx = (nr[lo]![0] * (1 - t) + nr[j]![0] * t) * sign, nz = (nr[lo]![1] * (1 - t) + nr[j]![1] * t) * sign, l = Math.hypot(nx, nz) || 1;
-      return { x: p[lo]![0] + (p[j]![0] - p[lo]![0]) * t, z: p[lo]![1] + (p[j]![1] - p[lo]![1]) * t, nx: nx / l, nz: nz / l };
-    },
-  };
 }
 
 /** The attributes of the solid material in small types: the town holds millions of vertices (anchor / 64, pace / 8, glow / 2, all normalised). */
@@ -144,69 +98,6 @@ class Sink {
   }
 }
 
-interface Region { cells: number[]; f: number; base: number; tall: Set<number> }
-/** Everything is built three times (full, mid, far) and kept by unit: a region's hull and glass as one, its interior in squares of the plan. */
-type Levels = [BufferGeometry[], BufferGeometry[], BufferGeometry[]];
-interface Built { solid: Map<string, Levels>; glass: Levels }
-/** A unit of the merged mesh: its index range at each level, its bounds and the level shown (-1 out of view). */
-interface Unit { start: number[]; count: number[]; box: Box3; tier: number; show: number }
-interface Sel { mesh: Mesh; units: Unit[]; all: Uint32Array }
-
-/** One mesh over all units: the vertices of every level, and an index rewritten with the levels in use. */
-function selectable(units: Levels[], mat: ShaderMaterial | MeshLambertMaterial, order: number): Sel {
-  const parts: BufferGeometry[] = [], out: Unit[] = [];
-  let at = 0, max = 0;
-  for (const l of units) {
-    const u: Unit = { start: [], count: [], box: new Box3(), tier: 1, show: -2 }, v = new Vector3();
-    for (const lv of l) {
-      u.start.push(at);
-      for (const g of lv) {
-        parts.push(g); at += g.index!.count;
-        const p = g.getAttribute('position'), a = g.getAttribute('aAnchor') as BufferAttribute | undefined;
-        for (let i = 0; i < p.count; i += 3) { v.fromBufferAttribute(p as BufferAttribute, i); if (a) { v.x += a.getX(i) * 64; v.y += a.getY(i) * 64; v.z += a.getZ(i) * 64; } u.box.expandByPoint(v); }
-      }
-      u.count.push(at - u.start[u.start.length - 1]!);
-    }
-    u.box.expandByScalar(0.4);
-    max += Math.max(...u.count);
-    out.push(u);
-  }
-  const g = mergeGeometries(parts, false);
-  // The cached parts now read their vertices out of the merged buffers, so the town is held once, not twice.
-  let base = 0;
-  for (const part of parts) {
-    const n = part.getAttribute('position').count;
-    for (const [name, a] of Object.entries(part.attributes) as [string, BufferAttribute][]) a.array = (g.getAttribute(name).array as Float32Array).subarray(base * a.itemSize, (base + n) * a.itemSize);
-    base += n;
-  }
-  const all = Uint32Array.from(g.index!.array), ix = new Uint32BufferAttribute(new Uint32Array(max), 1);
-  ix.setUsage(DynamicDrawUsage);
-  g.setIndex(ix);
-  g.computeBoundingSphere();
-  g.boundingSphere!.radius += 1; // (walking residents are stored round their own anchor)
-  const m = new Mesh(g, mat);
-  m.renderOrder = order; m.frustumCulled = false; m.raycast = () => {};
-  g.setDrawRange(0, 0);
-  return { mesh: m, units: out, all };
-}
-
-/** Pick each unit's level from the camera distance (with a little hysteresis) and the view, and rewrite the index when a choice changed. */
-function select(s: Sel, eye: Vector3, frustum: Frustum): void {
-  let changed = false;
-  for (const u of s.units) {
-    const d = u.box.distanceToPoint(eye), h = (t: number) => (u.tier <= t ? 1.05 : 0.95);
-    u.tier = d < NEAR * h(0) ? 0 : d < MID * h(1) ? 1 : 2;
-    const show = frustum.intersectsBox(u.box) ? u.tier : -1;
-    if (show !== u.show) { u.show = show; changed = true; }
-  }
-  if (!changed) return;
-  const ix = s.mesh.geometry.index!, arr = ix.array as Uint32Array;
-  let n = 0;
-  for (const u of s.units) if (u.show >= 0) { arr.set(s.all.subarray(u.start[u.show]!, u.start[u.show]! + u.count[u.show]!), n); n += u.count[u.show]!; }
-  s.mesh.geometry.setDrawRange(0, n);
-  ix.clearUpdateRanges(); ix.addUpdateRange(0, n); ix.needsUpdate = true;
-}
-
 export function createDomeView(scene: Scene) {
   const group = new Group();
   group.name = 'domes';
@@ -245,61 +136,7 @@ export function createDomeView(scene: Scene) {
     };
     const lamps: [number, number][] = [];
     let SCL = 1, AX = 0, AZ = 0; // (props are drawn round their own anchor, then scaled up by SCL so they read from above)
-    // ---- outline: quadrant polygons (vertex, edge mid, centre, edge mid) of every cell, and the wall segments (mid to centre) where the neighbour is not in the region
-    const quads: number[][] = [], segs: number[][] = [];
-    let minX = 1e9, maxX = -1e9, minZ = 1e9, maxZ = -1e9;
-    for (const v of reg.cells) {
-      const vx = P[v * 2]!, vz = -P[v * 2 + 1]!;
-      for (const q of grid.vertexQuads[v]!) {
-        const c = [0, 1, 2, 3].map((j) => grid.quads[q * 4 + j]!), i = c.indexOf(v), u1 = c[(i + 1) % 4]!, u2 = c[(i + 2) % 4]!, u3 = c[(i + 3) % 4]!;
-        const X = (u: number) => P[u * 2]!, Z = (u: number) => -P[u * 2 + 1]!;
-        const ax = (vx + X(u1)) / 2, az = (vz + Z(u1)) / 2, bx = (vx + X(u3)) / 2, bz = (vz + Z(u3)) / 2, cx = (vx + X(u1) + X(u2) + X(u3)) / 4, cz = (vz + Z(u1) + Z(u2) + Z(u3)) / 4;
-        quads.push([vx, vz, ax, az, cx, cz, bx, bz]);
-        if (!inReg.has(u1)) segs.push([ax, az, cx, cz, reg.tall.has(u1) || reg.tall.has(u2) ? 0 : INSET]);
-        if (!inReg.has(u3)) segs.push([cx, cz, bx, bz, reg.tall.has(u3) || reg.tall.has(u2) ? 0 : INSET]);
-        for (const [x, z] of [[vx, vz], [ax, az], [cx, cz], [bx, bz]] as const) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z); }
-      }
-    }
-    // ---- buckets
-    const bq = new Map<number, number[]>(), bs = new Map<number, number[]>(), bk = (x: number, z: number) => Math.floor(x / BK) * 8192 + Math.floor(z / BK);
-    const put = (m: Map<number, number[]>, i: number, x0: number, z0: number, x1: number, z1: number, pad: number) => {
-      for (let bx = Math.floor((x0 - pad) / BK); bx <= Math.floor((x1 + pad) / BK); bx++) for (let bz = Math.floor((z0 - pad) / BK); bz <= Math.floor((z1 + pad) / BK); bz++) { const k = bx * 8192 + bz, a = m.get(k); if (a) a.push(i); else m.set(k, [i]); }
-    };
-    quads.forEach((q, i) => put(bq, i, Math.min(q[0]!, q[2]!, q[4]!, q[6]!), Math.min(q[1]!, q[3]!, q[5]!, q[7]!), Math.max(q[0]!, q[2]!, q[4]!, q[6]!), Math.max(q[1]!, q[3]!, q[5]!, q[7]!), 0));
-    segs.forEach((s, i) => put(bs, i, Math.min(s[0]!, s[2]!), Math.min(s[1]!, s[3]!), Math.max(s[0]!, s[2]!), Math.max(s[1]!, s[3]!), DMAX));
-    const inTri = (px: number, pz: number, ax: number, az: number, bx: number, bz: number, cx: number, cz: number) => {
-      const d1 = (px - bx) * (az - bz) - (ax - bx) * (pz - bz), d2 = (px - cx) * (bz - cz) - (bx - cx) * (pz - cz), d3 = (px - ax) * (cz - az) - (cx - ax) * (pz - az);
-      return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0));
-    };
-    /** Signed distance to the rim line (positive inside), capped at DMAX. */
-    const sd = (x: number, z: number): number => {
-      const k = bk(x, z), ql = bq.get(k), sl = bs.get(k);
-      let inside = false;
-      if (ql) for (const i of ql) { const q = quads[i]!; if (inTri(x, z, q[0]!, q[1]!, q[2]!, q[3]!, q[4]!, q[5]!) || inTri(x, z, q[0]!, q[1]!, q[4]!, q[5]!, q[6]!, q[7]!)) { inside = true; break; } }
-      let d = DMAX;
-      if (sl) for (const i of sl) {
-        const s = segs[i]!, dx = s[2]! - s[0]!, dz = s[3]! - s[1]!, l2 = dx * dx + dz * dz + SEG_EPS, t = Math.max(0, Math.min(1, ((x - s[0]!) * dx + (z - s[1]!) * dz) / l2));
-        const e = Math.hypot(x - s[0]! - dx * t, z - s[1]! - dz * t);
-        d = Math.min(d, inside ? e - s[4]! : e + s[4]!);
-      }
-      return inside ? d : -d;
-    };
-    // ---- lattice of samples: the signed distance, blurred so that corners round off like the hull's, then the membrane solved over it
-    const MARGIN = 6, i0 = Math.floor(minX / SP) - MARGIN, j0 = Math.floor(minZ / SP) - MARGIN, W = (Math.ceil((Math.ceil(maxX / SP) + MARGIN - i0) / 4)) * 4 + 1, Hh = (Math.ceil((Math.ceil(maxZ / SP) + MARGIN - j0) / 4)) * 4 + 1;
-    const nodeSd = new Float32Array(W * Hh), tmp = new Float32Array(W * Hh);
-    for (let j = 0; j < Hh; j++) for (let i = 0; i < W; i++) nodeSd[j * W + i] = Math.max(-0.3, sd((i0 + i) * SP, (j0 + j) * SP));
-    for (let pass = 0; pass < BLUR; pass++) {
-      for (let j = 0; j < Hh; j++) for (let i = 0; i < W; i++) { const k = j * W + i; tmp[k] = (nodeSd[j * W + Math.max(0, i - 1)]! + 2 * nodeSd[k]! + nodeSd[j * W + Math.min(W - 1, i + 1)]!) / 4; }
-      for (let j = 0; j < Hh; j++) for (let i = 0; i < W; i++) { const k = j * W + i; nodeSd[k] = (tmp[Math.max(0, j - 1) * W + i]! + 2 * tmp[k]! + tmp[Math.min(Hh - 1, j + 1) * W + i]!) / 4; }
-    }
-    const nodeU = solveVault(nodeSd, W, Hh, SP);
-    const read = (a: Float32Array, x: number, z: number): number => {
-      const fx = x / SP - i0, fz = z / SP - j0, i = Math.max(0, Math.min(W - 2, Math.floor(fx))), j = Math.max(0, Math.min(Hh - 2, Math.floor(fz))), tx = Math.max(0, Math.min(1, fx - i)), tz = Math.max(0, Math.min(1, fz - j));
-      return (a[j * W + i]! * (1 - tx) + a[j * W + i + 1]! * tx) * (1 - tz) + (a[(j + 1) * W + i]! * (1 - tx) + a[(j + 1) * W + i + 1]! * tx) * tz;
-    };
-    const sdB = (x: number, z: number) => read(nodeSd, x, z);
-    let uMax = 0, mx = 0, mz = 0;
-    for (let j = 0; j < Hh; j++) for (let i = 0; i < W; i++) { const u = nodeU[j * W + i]!; if (u > uMax) { uMax = u; mx = (i0 + i) * SP; mz = (j0 + j) * SP; } }
+    const plan = planRegion(grid, reg, INSET), { segs, read, sdB, nodeU, uMax, mx, mz, bands } = plan;
     if (uMax <= 0.004) return built;
     const zMax = Math.sqrt(2 * uMax), y0 = reg.base + 0.012, yf = y0 + FLOOR_UP;
     const hf = (x: number, z: number) => vaultHeight(Math.sqrt(Math.max(0, 2 * read(nodeU, x, z))), zMax)[0];
@@ -307,40 +144,6 @@ export function createDomeView(scene: Scene) {
       const e = SP, ux = (read(nodeU, x + e, z) - read(nodeU, x - e, z)) / (2 * e), uz = (read(nodeU, x, z + e) - read(nodeU, x, z - e)) / (2 * e);
       const q = rim ? 0 : Math.sqrt(Math.max(0, 2 * read(nodeU, x, z))), dh = vaultHeight(q, zMax)[1], nx = -dh * ux, ny = Math.max(q, 0.012), nz = -dh * uz, l = Math.hypot(nx, ny, nz) || 1;
       return [nx / l, ny / l, nz / l];
-    };
-    const outward = (x: number, z: number): [number, number] => {
-      const e = SP, gx = sdB(x + e, z) - sdB(x - e, z), gz = sdB(x, z + e) - sdB(x, z - e), l = Math.hypot(gx, gz) || 1; return [-gx / l, -gz / l];
-    };
-    /** The part of each lattice triangle with lo <= d <= hi (exact crossings, so the rim and band lines are clean polylines). `edge` receives the segments lying on d = lo. */
-    type PV = { x: number; z: number; d: number; on: number };
-    const bands = (sp: number, levels: number[], tri: (p: PV, q: PV, r: PV) => void, edge?: (p: PV, q: PV) => void) => {
-      const ci0 = Math.floor(minX / sp) - 1, ci1 = Math.ceil(maxX / sp) + 1, cj0 = Math.floor(minZ / sp) - 1, cj1 = Math.ceil(maxZ / sp) + 1, CW = ci1 - ci0 + 1, CH = cj1 - cj0 + 1, nodes: PV[] = [];
-      for (let j = 0; j < CH; j++) for (let i = 0; i < CW; i++) { const x = (ci0 + i) * sp, z = (cj0 + j) * sp; nodes.push({ x, z, d: sdB(x, z), on: -1 }); }
-      const cut = (poly: PV[], lvl: number, sign: number, on: number): PV[] => {
-        const out: PV[] = [];
-        for (let e = 0; e < poly.length; e++) {
-          const a = poly[e]!, b = poly[(e + 1) % poly.length]!, ia = (a.d - lvl) * sign >= 0, ib = (b.d - lvl) * sign >= 0;
-          if (ia) out.push(a);
-          if (ia !== ib) { const u = (lvl - a.d) / (b.d - a.d); out.push({ x: a.x + (b.x - a.x) * u, z: a.z + (b.z - a.z) * u, d: lvl, on }); }
-        }
-        return out;
-      };
-      const stops = [0, ...levels, 99];
-      const clip = (t: PV[]) => {
-        const lo = Math.min(t[0]!.d, t[1]!.d, t[2]!.d), hi = Math.max(t[0]!.d, t[1]!.d, t[2]!.d);
-        for (let b = 0; b < stops.length - 1; b++) {
-          if (hi <= stops[b]! || lo >= stops[b + 1]!) continue;
-          let poly = lo >= stops[b]! ? t : cut(t, stops[b]!, 1, b);
-          if (hi > stops[b + 1]!) poly = cut(poly, stops[b + 1]!, -1, -1);
-          for (let q = 1; q < poly.length - 1; q++) tri(poly[0]!, poly[q]!, poly[q + 1]!);
-          if (b === 0 && edge) for (let e = 0; e < poly.length; e++) { const p = poly[e]!, q = poly[(e + 1) % poly.length]!; if (p.on === 0 && q.on === 0) edge(p, q); }
-        }
-      };
-      for (let j = 0; j < CH - 1; j++) for (let i = 0; i < CW - 1; i++) {
-        const a = nodes[j * CW + i]!, b = nodes[j * CW + i + 1]!, c = nodes[(j + 1) * CW + i + 1]!, d = nodes[(j + 1) * CW + i]!;
-        if (a.d <= 0 && b.d <= 0 && c.d <= 0 && d.d <= 0) continue;
-        clip([a, c, b]); clip([a, d, c]);
-      }
     };
     const geo = (pos: number[], nrm: number[]) => { const g = new BufferGeometry(); g.setAttribute('position', new Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new Float32BufferAttribute(nrm, 3)); return g; };
     /** Vertex colours plus the walk and glow attributes of the solid material (the night glow is strongest in a pool round each lamp). */
@@ -393,25 +196,7 @@ export function createDomeView(scene: Scene) {
         built.glass[level]!.push(g);
       });
     }
-    // ---- the outline as closed smooth loops: the hull wall, its rim and the floor lip are all swept along these
-    const loops: Loop[] = [];
-    {
-      const key = (p: { x: number; z: number }) => `${Math.round(p.x * 1e4)},${Math.round(p.z * 1e4)}`;
-      const pt = new Map<string, [number, number]>(), link = new Map<string, string[]>();
-      bands(0.11, [], () => {}, (p, q) => {
-        const a = key(p), b = key(q);
-        if (a === b) return;
-        pt.set(a, [p.x, p.z]); pt.set(b, [q.x, q.z]);
-        for (const [m, n] of [[a, b], [b, a]] as const) { const l = link.get(m); if (l) l.push(n); else link.set(m, [n]); }
-      });
-      const seen = new Set<string>();
-      for (const start of link.keys()) {
-        if (seen.has(start)) continue;
-        const ring: [number, number][] = [];
-        for (let k: string | undefined = start; k; k = link.get(k)!.find((n) => !seen.has(n))) { seen.add(k); ring.push(pt.get(k)!); }
-        if (ring.length >= 6) loops.push(makeLoop(ring, outward));
-      }
-    }
+    const loops = plan.loops();
     const tallSegs = segs.filter((q) => q[4] === 0);
     const nearTall = (x: number, z: number) => tallSegs.some((q) => { const dx = q[2]! - q[0]!, dz = q[3]! - q[1]!, t = Math.max(0, Math.min(1, ((x - q[0]!) * dx + (z - q[1]!) * dz) / (dx * dx + dz * dz + SEG_EPS))); return Math.hypot(x - q[0]! - dx * t, z - q[1]! - dz * t) < 0.09; });
     // ---- furniture: the glass above a point must clear the prop with a hand to spare
@@ -762,30 +547,7 @@ export function createDomeView(scene: Scene) {
     key = k; lastOcc = occ;
     dispose();
     if (cacheGrid !== grid) { dropCache(); cacheGrid = grid; }
-    // ---- roof regions: touching cells of the same storey count and deck height
-    const base = new Map<number, number>(), reg = new Map<number, number>();
-    for (let v = 0; v < grid.vertexCount; v++) {
-      const f = occ.floors(v);
-      if (f < 1 || grid.boundary[v]) continue;
-      let bsum = 0, n = 0;
-      for (const q of grid.vertexQuads[v]!) {
-        const c = [0, 1, 2, 3].map((j) => grid.quads[q * 4 + j]!), sv = c.find((u) => occ.solid(u, f)), fv = c.find((u) => occ.floors(u) > 0);
-        bsum += f * FLOOR_HEIGHT + (occ.relief ? occ.groundY(sv ?? fv ?? c[0]!) : 0); n++;
-      }
-      if (n) base.set(v, bsum / n);
-    }
-    const nb = (v: number) => { const out: number[] = []; for (const q of grid.vertexQuads[v]!) { const i = [0, 1, 2, 3].find((j) => grid.quads[q * 4 + j] === v)!; out.push(grid.quads[q * 4 + (i + 1) % 4]!, grid.quads[q * 4 + (i + 3) % 4]!); } return out; };
-    const same = (a: number, b: number) => base.has(b) && occ.floors(a) === occ.floors(b) && Math.abs(base.get(a)! - base.get(b)!) < 0.02;
-    const regions: Region[] = [];
-    for (const v of base.keys()) {
-      if (reg.has(v)) continue;
-      const cells = [v], id = regions.length; reg.set(v, id);
-      for (let i = 0; i < cells.length; i++) for (const u of nb(cells[i]!)) if (!reg.has(u) && same(cells[i]!, u)) { reg.set(u, id); cells.push(u); }
-      let b = 0; for (const c of cells) b += base.get(c)!;
-      const tall = new Set<number>(), hb = b / cells.length;
-      for (const c of cells) for (const u of nb(c)) if (base.has(u) && base.get(u)! > hb + 0.1) tall.add(u);
-      regions.push({ cells: cells.sort((a, c) => a - c), f: occ.floors(v), base: hb, tall });
-    }
+    const regions = roofRegions(grid, occ);
     const units = new Map<string, Levels>(), glassUnits: Levels[] = [], used = new Set<string>();
     for (const r of regions) {
       const sig = `${r.f}|${r.base.toFixed(3)}|${r.cells.join(',')}|${[...r.tall].sort((a, c) => a - c).join(',')}`;
@@ -811,7 +573,7 @@ export function createDomeView(scene: Scene) {
       camera.updateMatrixWorld();
       frustum.setFromProjectionMatrix(proj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorld.clone().invert()));
       eye.setFromMatrixPosition(camera.matrixWorld);
-      for (const s of meshes) select(s, eye, frustum);
+      for (const s of meshes) select(s, eye, frustum, NEAR, MID);
     },
     get count() { return meshes.length; },
   };

@@ -29,6 +29,8 @@ export interface Extras {
   hull?: boolean;
   /** Kelp Hollow: corner mask (canonical corners) of the tall hulls (three storeys or more): each carries a surface buoy mast on its cap. */
   mast?: number;
+  /** Shell worlds (R14; Red Dust, Palm Oasis): render/shells.ts draws walls, openings, doors and roofs; the kit cell draws none of them. */
+  shell?: boolean;
   /** Stout chimneys; with `render` some are white-rendered instead of stone. */
   stout?: { render: boolean };
 }

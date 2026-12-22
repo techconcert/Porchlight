@@ -14,6 +14,7 @@ import { residents } from './residents';
 import { props, events } from './props';
 import { sites } from './sites';
 import { building, ground } from './kit';
+import { shells } from './shells';
 
 const sky: SkyKit = { kind: 'dome', keys: palette.skyKeys };
 /** Rolling dunes into the heat haze, with a pale salt-flat band round the land (`dunes`, render/surround.ts). No water of any kind beyond the island. */
@@ -31,7 +32,7 @@ export const oasisTheme: Theme = {
   trades: tradeKit,
   kit: { ...bayTheme.kit, building, ground },
   // flat mud roofs (the kit makes every roof a terrace), no chimneys, no spires, packed-earth lanes with camel rails in place of painted bays
-  build: { ...bayTheme.build, spires: false, chimney: { gable: 0, hip: 0 }, floorsAt, lane: { unpaved: true } },
+  build: { ...bayTheme.build, spires: false, chimney: { gable: 0, hip: 0 }, floorsAt, lane: { unpaved: true }, shells },
   props,
   sites,
 };

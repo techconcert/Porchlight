@@ -7,6 +7,7 @@ import { decor as bayDecor, alongX, upright, rod, rr } from '../bay/decor';
 import { bayTheme } from '../bay';
 import { coatsRGB } from './palette';
 import { tree, YARDS } from './trees';
+import { YARD } from '../yard';
 
 const bayProps = bayTheme.props;
 const mud = col(0xc89a6a), mudD = col(0xa87c52), palm = col(0xb98a4e), palmD = col(0x8a5a3c), frondG = col(0x6f7b4a), clay = col(0xc0714a), clayD = col(0x9a553a), straw = col(0xd8c08c), stoneC = col(0xcdb48a);
@@ -76,6 +77,14 @@ function basin(b: Builder, w: Builder, r: number, h: number, c = stoneC): void {
   for (let i = 0; i <= n + 1; i++) { const a = (i / n) * Math.PI * 2; pts.push([Math.cos(a) * r, h * 0.5, Math.sin(a) * r]); }
   sweep(b, pts, roundRect(0.08, h, 0.03, 1), (t, m) => mulc(c, (m % 4 === 3 ? 0.84 : 1) * (0.9 + 0.12 * rnd(Math.round(t * 28), 5))), { up: [0, 1, 0], round: 0.4 });
   blob(w, [0, h * 0.7, 0], [r - 0.012, 0.012, r - 0.012], () => [0.28, 0.36, 0.34], { rows: 2, cols: 12 });
+}
+/** A garden pool in the plot (the yard's hedge slot: no hedges in the desert): a rounded mud rim, green water, a few reeds. */
+function gardenPool(b: Builder, v: number, lod: number): void {
+  const n = lod ? 8 : 16, rx = 0.3, rz = 0.2;
+  sweep(b, Array.from({ length: n + 2 }, (_, i) => { const a = (i / n) * Math.PI * 2; return [Math.cos(a) * rx, 0.025, Math.sin(a) * rz] as V; }), roundRect(0.07, 0.06, 0.028, 1), () => mud, { up: [0, 1, 0], round: 0.5 });
+  blob(b, [0, 0.028, 0], [rx - 0.02, 0.012, rz - 0.02], (i) => col(i ? 0x3f7f78 : 0x67a89c), { rows: 2, cols: n });
+  if (lod) return;
+  for (let k = 0; k < 7; k++) { const x = (v ? 1 : -1) * (0.2 + 0.04 * rnd(v, k)), z = -0.1 + 0.035 * k; rod(b, [x, 0.02, z], [x + 0.02 * rnd(k, 2), 0.13 + 0.05 * rnd(k, 3), z], 0.006, col(0x6a9444)); }
 }
 const pond = (b: Builder, w: Builder): void => basin(b, w, 0.34, 0.06, mud);
 /** A sluice gate across a channel: unit width along x, flow along z; two mud pillars, a palm-wood beam, a lowered board and a lifting pole. */
@@ -206,6 +215,6 @@ export const events: EventKit = { ...bayEvents, stalls: 4, stall, boxes: 1, wind
 
 export const props: PropKit = {
   ...bayProps,
-  coats: coatsRGB, waterTrees: 3,
-  shaft, gate, tree, yard: YARDS, lamp: lampPost, fence: frondFence, barrel: jar, crate: palmLogs, vegBed: bed, flowers: tufts, bench: mudBench, pond, fountain: well, hitch, decor,
+  coats: coatsRGB, waterTrees: 3, banks: true,
+  shaft, gate, tree, yard: { ...YARDS, own: { [YARD.hedge]: gardenPool } }, lamp: lampPost, fence: frondFence, barrel: jar, crate: palmLogs, vegBed: bed, flowers: tufts, bench: mudBench, pond, fountain: well, hitch, decor,
 };

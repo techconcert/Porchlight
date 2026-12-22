@@ -108,6 +108,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
   // the edge midpoint, where the neighbouring cell's arm mirrors it) and at mid floor height (zero at every floor line). Every part is placed through Pt, so openings follow.
   const bulge = (s: number, z: number) => { const t = Math.min(1, Math.max(0, s / LM)); return near && !MUD ? BU * (1 - (1 - t) ** 2) * Math.sin(Math.PI * Math.min(1, Math.max(0, z / FH))) : 0; };
   const Pt = (s: number, o: number, z: number): V3 => { const b = o + bulge(s, z) + jet; return [cx + ux * s + nx * b, cy + uy * s + ny * b, z]; };
+  if (extras().shell) return; // (render/shells.ts draws the whole wall, its openings and doors)
   if (HULL) { // Kelp Hollow: render/domes.ts sweeps the whole hull; the kit adds only the hatch, set into it (no wall swell)
     const flatPt = (s: number, o: number, z: number): V3 => [cx + ux * s + nx * (o + jet), cy + uy * s + ny * (o + jet), z];
     if (ground && (kind === 'door' || kind === 'garage')) hatch(K, flatPt, N3, U3, kind === 'door' ? 0.125 : 0.165, lod);
