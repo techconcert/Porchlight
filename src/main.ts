@@ -2,7 +2,7 @@ import { Raycaster, Vector2, Vector3 } from 'three';
 import { locateQuad, locateVertex, quadParams, vertexNeighbors, type Grid } from './grid/grid';
 import { makeWorldGrid } from './grid/worldgrid';
 import { breakIsland, raiseIsland } from './town/islands';
-import { canBridge, islandsOf, snapLanding, tieBridge } from './town/bridges';
+import { bridgeShape, canBridge, gapOf, islandsOf, snapLanding, tieBridge } from './town/bridges';
 import { createSkyBridges } from './render/skybridge';
 import { createWorld } from './world';
 import { levelOfHit, vertexOfHit } from './grid/pick';
@@ -164,7 +164,7 @@ const tubesView = createTubeView(view.scene);
 /** Glass bubble roofs (R13; worlds with `Theme.build.domes`). */
 const domesView = theme().build.domes ? createDomeView(view.scene) : null;
 const levels = createLevelPicker(document.body);
-const toolbar = createToolbar(document.body, (t) => { levels.show(!!tubeRules && t === 'road'); colours.show(t === 'house' || t === 'shop' || t === 'paint'); tags.tool(t === 'paint'); refreshHover(); });
+const toolbar = createToolbar(document.body, (t) => { bridgeFrom = -1; levels.show(!!tubeRules && t === 'road'); colours.show(t === 'house' || t === 'shop' || t === 'paint'); tags.tool(t === 'paint'); refreshHover(); });
 // R7 #74: names and shop signs
 const tags = createTags({ colours: document.querySelector<HTMLElement>('#colours')!, world: () => w, hour: () => clock.hour, changed: () => { sound.chime('paint'); share.changed(); } });
 
@@ -205,7 +205,7 @@ function reland(v: number, up: boolean) {
   next.occ.prune();
   // a bridge whose landing fell, or whose two ends are now one island, comes down
   const isle = islandsOf(next.grid);
-  next.occ.removeBridges((b) => isle[b.a] === -1 || isle[b.b] === -1 || isle[b.a] === isle[b.b] || !next.occ.hasRoad(b.a) || !next.occ.hasRoad(b.b));
+  next.occ.removeBridges((b) => isle[b.a] === -1 || isle[b.b] === -1 || isle[b.a] === isle[b.b] || !gapOf(next.grid, b.a, b.b) || !next.occ.hasRoad(b.a) || !next.occ.hasRoad(b.b));
   for (const [k, x] of old.planted) if (next.grid.terrain[k] === 0) next.planted.set(k, x);
   for (const [k, x] of old.names) next.names.set(k, x);
   for (const [k, x] of old.town.signs) next.town.signs.set(k, x);
@@ -226,9 +226,17 @@ function reland(v: number, up: boolean) {
 /** The first landing picked with the Bridge tool (-1: none). */
 let bridgeFrom = -1;
 const skyBridges = createSkyBridges(view.scene);
+/** The bridge that would hang from the picked landing to the pointer. */
+function previewBridge() {
+  if (toolbar.tool !== 'bridge' || bridgeFrom < 0 || !w.grid.islands) return skyBridges.preview(w.grid, w.occ, -1, -1, false);
+  const isle = islandsOf(w.grid), over = hovered >= 0 && isle[hovered]! >= 0 && isle[hovered] !== isle[bridgeFrom];
+  const to = over ? snapLanding(w.grid, w.occ, isle, hovered, bridgeFrom) : -1;
+  skyBridges.preview(w.grid, w.occ, bridgeFrom, over ? (to >= 0 ? to : hovered) : -1, to >= 0);
+}
 /** A tap with the Bridge tool: pick one island's edge, then another's. */
 function bridgeTap(v: number) {
   const isle = islandsOf(w.grid);
+  if (bridgeFrom >= w.grid.vertexCount || (bridgeFrom >= 0 && isle[bridgeFrom]! < 0)) bridgeFrom = -1;
   if (bridgeFrom >= 0 && isle[v]! >= 0 && isle[v] !== isle[bridgeFrom]) {
     const to = snapLanding(w.grid, w.occ, isle, v, bridgeFrom);
     if (to >= 0 && canBridge(w.grid, w.occ, isle, bridgeFrom, to) && tieBridge(w.occ, nbrs, bridgeFrom, to)) {
@@ -241,6 +249,7 @@ function bridgeTap(v: number) {
     return refreshHover();
   }
   bridgeFrom = snapLanding(w.grid, w.occ, isle, v);
+  hovered = v;
   if (bridgeFrom >= 0) sound.chime('paint');
   refreshHover();
 }
@@ -306,11 +315,22 @@ const gapPicked = (v: number) => (w.occ.isGap(v, pickedLevel) && !w.occ.stilted(
 const storey = (v: number) => w.occ.storeyAt(v, Math.floor(pickedY / FLOOR_HEIGHT));
 
 /** Vertex under a screen point: raycast the ground and town. Building hits map to the stack that owns the face; ground hits to the dual cell. */
+/** A landing of the sky bridge drawn within 16 px of the pointer, else -1. */
+function bridgeAt(clientX: number, clientY: number): number {
+  const p = new Vector3();
+  for (const br of w.occ.bridges) for (const q of bridgeShape(w.grid, w.occ, br.a, br.b).pts) {
+    if (!q.deck) continue;
+    p.set(q.x, q.h, -q.y).project(view.camera);
+    if (p.z < 1 && Math.hypot(((p.x + 1) / 2) * window.innerWidth - clientX, ((1 - p.y) / 2) * window.innerHeight - clientY) < 16) return br.a;
+  }
+  return -1;
+}
 function pick(clientX: number, clientY: number): number {
   const r = view.renderer.domElement.getBoundingClientRect();
   ndc.set(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
   ray.setFromCamera(ndc, view.camera);
   const { grid, occ } = w;
+  if (toolbar.tool === 'demolish') { const br = bridgeAt(clientX, clientY); if (br >= 0) return br; } // (a tap on a bridge's deck takes the bridge down)
   const hit = ray.intersectObjects([view.ground, view.sea.shore, w.town.group], true)[0];
   if (w.grid.islands && (toolbar.tool === 'raise' || (!hit && (toolbar.tool === 'bridge' || toolbar.tool === 'lower' || toolbar.tool === 'house' || toolbar.tool === 'shop' || toolbar.tool === 'pier')))) {
     // open sky: the point where the ray crosses the height of the island nearest to it
@@ -337,6 +357,7 @@ function pick(clientX: number, clientY: number): number {
 }
 
 function refreshHover() {
+  previewBridge();
   const { occ } = w;
   view.setHoverColor(toolbar.tool === 'demolish');
   if (hovered < 0) return view.setHover(-1, 0);

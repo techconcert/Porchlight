@@ -175,7 +175,7 @@ export function generateTown(grid: Grid, occ: Occupancy, nbrs: number[][], seed:
   hubs.forEach((h) => {
     if (!hasNet()) { occ.addRoad(h); return; }
     if (isRoad(h)) return;
-    if (!lay(path(nbrs, h, isRoad, roadCost)) || (grid.islands && !isRoad(h) && !nbrs[h]!.some(isRoad))) { if (grid.islands) occ.addRoad(h); } // (an island with no way there starts its own walk)
+    if (!lay(path(nbrs, h, isRoad, roadCost)) && grid.islands) occ.addRoad(h); // (an island with no way there starts its own walk)
   });
   if (grid.islands) {
     autoBridges(grid, occ);

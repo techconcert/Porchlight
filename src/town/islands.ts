@@ -22,7 +22,6 @@ function spread(grid: Grid, land: Uint8Array, step: Int8Array): void {
 }
 
 const around = (grid: Grid, v: number): number[] => [...new Set(grid.vertexQuads[v]!.flatMap((q) => [0, 1, 2, 3].map((k) => grid.quads[q * 4 + k]!)))];
-const beside = (grid: Grid, v: number): number[] => [...new Set(grid.vertexQuads[v]!.flatMap((q) => { const k = [0, 1, 2, 3].find((i) => grid.quads[q * 4 + i] === v)!; return [grid.quads[q * 4 + (k + 1) % 4]!, grid.quads[q * 4 + (k + 3) % 4]!]; }))];
 const inside = (grid: Grid, v: number) => !grid.boundary[v];
 
 /** Set the land and the land's heights; the open sea takes the height of the nearest land. */
@@ -31,8 +30,24 @@ export function setLandKeeping(grid: Grid, land: Uint8Array, step: Int8Array): v
   setLand(grid, land, step);
 }
 
+/** The player's last edits of each grid with the land as it was before, so the opposite tool on the same spot undoes one exactly (smoothing may have filled more than the patch). Not saved. */
+const history = new WeakMap<Grid, { v: number; up: boolean; land: Uint8Array; step: Int8Array }[]>();
+function undo(grid: Grid, v: number, up: boolean): boolean {
+  const list = history.get(grid), top = list?.[list.length - 1];
+  if (!top || top.v !== v || top.up === up || top.land[v] !== +up) return false; // (only when it still does what the tool says at v)
+  list!.pop();
+  setLandKeeping(grid, top.land, top.step);
+  return true;
+}
+function remember(grid: Grid, v: number, up: boolean, was: { land: Uint8Array; step: Int8Array }): void {
+  const list = history.get(grid) ?? [];
+  history.set(grid, [...list.slice(-15), { v, up, ...was }]);
+}
+
 /** Raise land at v: v and every vertex sharing a quad with it. False when there is nothing to raise. */
 export function raiseIsland(grid: Grid, v: number): boolean {
+  if (undo(grid, v, true)) return true;
+  const was = landOf(grid);
   const { land, step } = landOf(grid), add = around(grid, v).filter((u) => inside(grid, u) && !land[u]);
   if (!add.length) return false;
   const old = land.slice(), isle = islandsOf(grid);
@@ -52,14 +67,18 @@ export function raiseIsland(grid: Grid, v: number): boolean {
   growLand(grid, land);
   for (let u = 0; u < grid.vertexCount; u++) if (land[u] && !old[u]) step[u] = h;
   setLandKeeping(grid, land, step);
+  remember(grid, v, true, was);
   return true;
 }
 
-/** Break land away at v: v and its four neighbours fall into the cloud. False when there is no land there. */
+/** Break land away at v: the same patch `raiseIsland` raises there (so one undoes the other) falls into the cloud. False when there is no land there. */
 export function breakIsland(grid: Grid, v: number): boolean {
-  const { land, step } = landOf(grid), drop = [v, ...beside(grid, v)].filter((u) => land[u]);
+  if (undo(grid, v, false)) return true;
+  const was = landOf(grid);
+  const { land, step } = landOf(grid), drop = around(grid, v).filter((u) => land[u]);
   if (!drop.length) return false;
   for (const u of drop) land[u] = 0;
   setLandKeeping(grid, land, step);
+  remember(grid, v, false, was);
   return true;
 }

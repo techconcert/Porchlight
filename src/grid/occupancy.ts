@@ -260,6 +260,7 @@ export class Occupancy {
   }
   /** A causeway (v3 #37) goes where a pier could, and only where the seabed itself is high: at most ROAD_DEPTH under the sea. Nothing else may stand there. */
   private causewaySite(v: number): boolean {
+    if (this.grid.islands) return false; // (#203: no stone causeways over the clouds; bridges span them)
     return !this.pier_[v] && this.floors_[v] === 0 && !this.road_[v] && !this.river_[v] && this.grid.bed[v]! >= SEA_Y - ROAD_DEPTH && this.shoreSite(v) && !this.riverNear(v);
   }
   /** Is v a road over the shallows? */
@@ -554,7 +555,7 @@ export class Occupancy {
     if (n > 0 && (road || river || pier || (!land && (n < 2 || (gap & 1) === 0 || this.riverNear(v))))) return false;
     if (pier && (road || river || !this.shoreSite(v) || this.riverNear(v))) return false;
     if (river && !this.riverSite(v)) return false;
-    if (road && !land && (this.grid.bed[v]! < SEA_Y - ROAD_DEPTH || !this.shoreSite(v) || this.riverNear(v))) return false;
+    if (road && !land && (this.grid.islands || this.grid.bed[v]! < SEA_Y - ROAD_DEPTH || !this.shoreSite(v) || this.riverNear(v))) return false;
     return this.levelsOk(v);
   }
 

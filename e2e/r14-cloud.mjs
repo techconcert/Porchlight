@@ -1,113 +1,185 @@
-// R14 Cloudrest archipelago (#203): generate, islands overview, a bridge close-up, residents crossing, build/break/connect (before/after), night, save code round trip.
-// Run: PORT=5182 CHROME_PATH=/opt/pw-browsers/chromium node e2e/r14-cloud.mjs  -> /mnt/project-files/r14/cloudrest/*.png
+// R14 Cloudrest floating islands (#203): a player's session driven by real pointer events: make an island, grow it, split one, tie a bridge (with its preview), watch residents cross, demolish, save and
+// reload, island code round trip, portrait by touch. Run: PORT=5182 CHROME_PATH=/opt/pw-browsers/chromium node e2e/r14-cloud.mjs -> OUT (default /tmp/cloud/session/)
+import { mkdirSync } from 'node:fs';
 import { launch } from './fixtures.mjs';
-const OUT = '/mnt/project-files/r14/cloudrest/';
+const OUT = process.env.OUT ?? '/tmp/cloud/session/';
+mkdirSync(OUT, { recursive: true });
+const t0 = Date.now(), log = (...a) => console.log(`[${((Date.now() - t0) / 1000).toFixed(0)}s]`, ...a);
 const f = await launch({ port: Number(process.env.PORT ?? 5182), dsf: 1, frozen: true, query: '?world=cloudrest&worlds=all' });
 const { page, errors, wait, view, at } = f;
-const only = process.env.ONLY?.split(',');
-const t0 = Date.now(), log = (...a) => console.log(`[${((Date.now() - t0) / 1000).toFixed(0)}s]`, ...a);
-const shot = async (name) => { if (only && !only.some((o) => name.includes(o))) return; await page.screenshot({ path: `${OUT}${name}.png` }); log('shot', name); };
 page.setDefaultTimeout(400000);
-log('booted');
-await page.evaluate(() => { window.porchlight.view.controls.maxDistance = 1000; window.porchlight.generate(7); });
-await wait(2500);
-log('generated');
-const info = () => page.evaluate(() => {
-  const { grid, occ, data, peds } = window.porchlight; let h = 0; for (let v = 0; v < grid.vertexCount; v++) if (occ.floors(v) > 0) h++;
-  return { houses: h, bridges: occ.bridges.length, walkers: peds.walkers.size, jobs: [...peds.walkers.values()].filter((w) => w.work >= 0).length };
+const fails = [];
+const check = (ok, msg) => { log(ok ? 'ok  ' : 'FAIL', msg); if (!ok) fails.push(msg); };
+const shot = async (name) => { await page.evaluate(() => window.porchlight.town.flush?.()); await wait(700); await page.screenshot({ path: `${OUT}${name}.png` }); log('shot', name); };
+const state = () => page.evaluate(async () => {
+  const { islandsOf } = await import('/src/town/bridges.ts'); const { grid, occ, peds } = window.porchlight;
+  let houses = 0, land = 0, roads = 0; for (let v = 0; v < grid.vertexCount; v++) { if (occ.floors(v)) houses++; if (occ.hasRoad(v)) roads++; if (grid.terrain[v] === 0) land++; }
+  return { islands: new Set([...islandsOf(grid)].filter((i) => i >= 0)).size, land, houses, roads, bridges: occ.bridges.length, walkers: peds.walkers.size, sound: occ.sound() };
 });
-log(JSON.stringify(await info()));
+const screen = (p) => page.evaluate(([x, y, z]) => { const { view } = window.porchlight; view.camera.updateMatrixWorld(); const v = view.camera.position.clone().set(x, y, z).project(view.camera); return [((v.x + 1) / 2) * innerWidth, ((1 - v.y) / 2) * innerHeight]; }, p);
+const move = async (p) => { const [x, y] = await screen(p); await page.mouse.move(x, y); await wait(250); };
+const click = async (p, button = 'left') => { await move(p); const t = Date.now(); await page.mouse.down({ button }); await page.mouse.up({ button }); await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => r()))); await wait(350); return Date.now() - t; };
+const tool = async (id) => { await page.click(`#tools button[data-tool="${id}"]`); await wait(200); };
+const above = async (p, d = 24) => { await view([p[0] + 0.5, p[1] + d, p[2] + d * 0.6], p); await wait(800); };
+
 await at(11);
-await view([8, 62, 66], [0, -4, 4]); await wait(2000); await shot('after-overview');
-await view([50, 5, 62], [0, -3, 0]); await wait(1500); await shot('after-underside');
-// the lowest-slung view of one bridge: the longest span
-const br = await page.evaluate(() => {
-  const { grid, occ } = window.porchlight, P = (v) => [grid.positions[v * 2], -grid.positions[v * 2 + 1], occ.groundY(v)];
-  const l = occ.bridges.map((b) => ({ a: P(b.a), b: P(b.b) })).sort((p, q) => Math.hypot(q.a[0] - q.b[0], q.a[1] - q.b[1]) - Math.hypot(p.a[0] - p.b[0], p.a[1] - p.b[1]));
-  return l[0];
-});
-const mid = [(br.a[0] + br.b[0]) / 2, (br.a[2] + br.b[2]) / 2 - 0.3, (br.a[1] + br.b[1]) / 2], L = Math.hypot(br.b[0] - br.a[0], br.b[1] - br.a[1]);
-const ux = (br.b[0] - br.a[0]) / L, uz = (br.b[1] - br.a[1]) / L;
-await view([mid[0] - uz * L * 0.75 - ux * 2, mid[1] + 3.2, mid[2] + ux * L * 0.75 - uz * 2], mid); await wait(2000); await shot('after-bridge');
-await view([br.a[0] - ux * 2.2 - uz * 1.1, br.a[2] + 1.3, br.a[1] - uz * 2.2 + ux * 1.1], [br.a[0] + ux * 2.4, br.a[2], br.a[1] + uz * 2.4]); await wait(1500); await shot('after-bridge-end');
-// residents crossing: run the morning commute until somebody is over a gap
-await page.evaluate(() => { const { peds, clock } = window.porchlight; peds.reset(6.8); clock.hour = 6.9; clock.speed = 3; });
-let cross = null;
-for (let i = 0; i < 80 && !cross; i++) {
-  await wait(1200);
-  cross = await page.evaluate(async () => {
-    const { WATERLINE } = await import('/src/grid/seabed.ts'); const { grid, peds, clock } = window.porchlight;
-    const over = [...peds.walkers.values()].filter((w) => w.state === 'walk' && grid.seabed.dist(w.x, w.y) - WATERLINE > 1);
-    if (!over.length) return null;
-    clock.speed = 0;
-    const w = over[0];
-    return { x: w.x, y: w.z, z: -w.y, dx: w.dx, dz: -w.dy, n: over.length, hour: clock.hour };
-  });
-}
-log('crossing', JSON.stringify(cross));
-if (cross) { await view([cross.x - cross.dz * 1.9 - cross.dx * 0.9, cross.y + 1.0, cross.z + cross.dx * 1.9 - cross.dz * 0.9], [cross.x, cross.y + 0.1, cross.z]); await wait(1500); await shot('after-crossing'); }
-// build, break, connect through the real tools
-await page.evaluate(() => { window.porchlight.clock.speed = 0; });
-await at(11);
-const project = (p) => page.evaluate(([x, y, z]) => { const { view } = window.porchlight; const v = view.camera.position.clone().set(x, y, z).project(view.camera); return [(v.x + 1) * 700, (1 - v.y) * 440]; }, p);
-const click = async (p) => { const [x, y] = await project(p); await page.mouse.move(x, y); await wait(150); await page.mouse.down(); await page.mouse.up(); await wait(700); };
-const key = async (k) => { await page.keyboard.press(k); await wait(200); };
-// a spot of open sky between the main island and the edge of the map
-const spot = await page.evaluate(async () => {
-  const { grid, occ } = window.porchlight; let best = null;
-  for (let v = 0; v < grid.vertexCount; v++) {
-    if (grid.boundary[v]) continue;
-    const x = grid.positions[v * 2], y = grid.positions[v * 2 + 1], d = grid.seabed.dist(x, y);
-    if (d > 4.5 && d < 7 && y < -12 && (!best || d > best.d)) best = { x, z: -y, y: occ.groundY(v), d };
-  }
+let s = await state();
+check(s.islands >= 5 && s.islands <= 9, `a new Cloudrest has ${s.islands} islands`);
+await view([6, 58, 58], [0, -2, 3]); await shot('s0-new');
+
+// --- make an island in open cloud, then grow it (the open-sea spot farthest from land, near the middle)
+const spot = await page.evaluate(() => {
+  const { grid, occ } = window.porchlight; let best = null, score = -1e9;
+  for (let v = 0; v < grid.vertexCount; v++) { if (grid.boundary[v]) continue; const x = grid.positions[v * 2], y = grid.positions[v * 2 + 1], d = grid.seabed.dist(x, y), k = Math.min(d, 6) - Math.hypot(x, y) * 0.1; if (d > 4 && k > score) { score = k; best = [x, occ.groundY(v), -y]; } }
   return best;
 });
-log('spot', JSON.stringify(spot));
-const near = [[spot.x * 1.1 + 6, 26, spot.z + 22], [spot.x * 0.75, -1, spot.z * 0.75]];
-await view(...near); await wait(1800); await shot('tool-0-before');
-await key('7');
-await click([spot.x, spot.y, spot.z]); await click([spot.x + 2.6, spot.y, spot.z]); await click([spot.x - 2.4, spot.y, spot.z + 0.6]);
-log('built'); await wait(1500); await shot('tool-1-built');
-// connect the new island to the nearest old one with the Bridge tool
-await key('0');
-const ends = await page.evaluate(async ([sx, sz]) => {
+log('spot', spot.map((v) => v.toFixed(1)).join());
+await above(spot, 26); await shot('s1-open-cloud');
+await tool('raise');
+let ms = await click(spot);
+let s1 = await state();
+check(s1.islands === s.islands + 1, `Island tool started a new island (${s1.islands}, ${ms} ms)`);
+const newY = await page.evaluate(([x, , z]) => { const { grid, occ } = window.porchlight; let b = 0, d = 1e9; for (let v = 0; v < grid.vertexCount; v++) { const e = Math.hypot(grid.positions[v * 2] - x, grid.positions[v * 2 + 1] + z); if (e < d) { d = e; b = v; } } return occ.groundY(b); }, spot);
+spot[1] = newY;
+for (const [dx, dz] of [[2.2, 0], [-2.2, 0.4], [0.3, 2.2], [0, -2.2], [2, 1.8]]) ms = await click([spot[0] + dx, spot[1], spot[2] + dz]);
+s1 = await state();
+check(s1.islands <= s.islands + 2 && s1.land > s.land + 15, `grown: ${s1.land - s.land} new land cells, ${s1.islands} islands, ${ms} ms a tap`);
+await shot('s2-island-made');
+// undo by the opposite tool
+const gap = await page.evaluate(() => { const { grid, occ } = window.porchlight; for (let v = 0; v < grid.vertexCount; v++) { const x = grid.positions[v * 2], y = grid.positions[v * 2 + 1]; if (!grid.boundary[v] && grid.seabed.dist(x, y) > 3.5) return [x, occ.groundY(v), -y]; } return null; });
+await above(gap, 24);
+const before = (await state()).land;
+await tool('raise'); await click(gap); const grown = (await state()).land;
+await tool('lower'); await click(gap); const after = (await state()).land;
+check(grown > before && after === before, `Break takes away what Island raised (${before} -> ${grown} -> ${after})`);
+
+// --- houses on the new island, a shop on the nearest old one, then tie them
+const ends = await page.evaluate(async ([sx, , sz]) => {
   const { islandsOf, canBridge, landingOk } = await import('/src/town/bridges.ts'); const { grid, occ } = window.porchlight, isle = islandsOf(grid), P = (v) => [grid.positions[v * 2], occ.groundY(v), -grid.positions[v * 2 + 1]];
   let mine = -1, md = 1e9; for (let v = 0; v < grid.vertexCount; v++) if (isle[v] >= 0) { const d = Math.hypot(P(v)[0] - sx, P(v)[2] - sz); if (d < md) { md = d; mine = isle[v]; } }
   let best = null;
   for (let a = 0; a < grid.vertexCount; a++) if (isle[a] === mine && landingOk(grid, occ, a)) for (let b = 0; b < grid.vertexCount; b++) if (isle[b] >= 0 && isle[b] !== mine) {
     const d = Math.hypot(P(a)[0] - P(b)[0], P(a)[2] - P(b)[2]);
-    if (d > 4 && (!best || d < best.d) && d < 19 && canBridge(grid, occ, isle, a, b)) best = { a: P(a), b: P(b), d };
+    if (d > 4 && (!best || d < best.d) && d < 19 && canBridge(grid, occ, isle, a, b)) best = { a: P(a), b: P(b), va: a, vb: b, d };
   }
   return best;
-}, [spot.x, spot.z]);
-log('ends', JSON.stringify(ends));
-const n0 = (await info()).bridges;
-if (ends) { await click(ends.a); await click(ends.b); }
-log('bridges', n0, '->', (await info()).bridges);
-await key('1'); await click([spot.x, spot.y, spot.z]); await click([spot.x + 2, spot.y, spot.z]); await click([spot.x + 2, spot.y, spot.z]);
-await wait(2500); await shot('tool-2-connected');
-// break the new island in two
-await key('8');
-await click([spot.x + 0.9, spot.y, spot.z]); await click([spot.x + 0.9, spot.y, spot.z + 1.9]); await click([spot.x + 0.9, spot.y, spot.z - 1.9]);
-await wait(2000); await shot('tool-3-broken');
-const islands = await page.evaluate(async () => { const { islandsOf } = await import('/src/town/bridges.ts'); return new Set(islandsOf(window.porchlight.grid)).size - 1; });
-log('islands', islands, JSON.stringify(await info()));
-// the save code carries land, heights and bridges
-const trip = await page.evaluate(async () => {
-  const { encodeIsland, unpack, applyLand, applyIsland } = await import('/src/town/islandcode.ts');
-  const { makeWorldGrid, levelsFor } = await import('/src/grid/worldgrid.ts');
-  const { Occupancy } = await import('/src/grid/occupancy.ts');
-  const p = window.porchlight;
-  const s = { seed: p.seed, gen: p.genSeed, treeSeed: p.treeSeed, grid: p.grid, occ: p.occ, planted: p.planted, names: p.names, signs: p.town.signs };
-  const code = await encodeIsland(s), u = await unpack(code), grid = makeWorldGrid(u.seed, !u.arch);
-  applyLand(u, grid);
-  const t = { seed: u.seed, gen: -1, treeSeed: u.seed, grid, occ: new Occupancy(grid, 10, levelsFor(grid, u.seed)), planted: new Map(), names: new Map(), signs: new Map() };
-  applyIsland(u, t);
-  let diff = 0; for (let v = 0; v < grid.vertexCount; v++) if (grid.terrain[v] !== p.grid.terrain[v] || t.occ.floors(v) !== p.occ.floors(v) || t.occ.hasRoad(v) !== p.occ.hasRoad(v) || Math.abs(t.occ.groundY(v) - p.occ.groundY(v)) > 1e-4) diff++;
-  return { chars: code.length, diff, bridges: [t.occ.bridges.length, p.occ.bridges.length] };
+}, spot);
+check(!!ends, `a bridge can be tied from the new island (${ends?.d.toFixed(1)} units)`);
+const mid = [(ends.a[0] + ends.b[0]) / 2, (ends.a[1] + ends.b[1]) / 2, (ends.a[2] + ends.b[2]) / 2];
+await above(mid, 24);
+await tool('bridge');
+await click(ends.a);
+await move(ends.b); await shot('s3-bridge-preview');
+await click(ends.b);
+s = await state();
+check(s.bridges === 1, `bridge tied (${s.bridges})`);
+await shot('s4-bridged');
+// houses round one landing, shops round the other, so people cross to work
+const spots = (v, n) => page.evaluate(([v, n]) => {
+  const { grid, occ } = window.porchlight; const nb = (u) => [...new Set(grid.vertexQuads[u].flatMap((q) => [0, 1, 2, 3].map((k) => grid.quads[q * 4 + k])))];
+  const out = [], seen = new Set([v]), q = [v];
+  for (let i = 0; i < q.length && out.length < n; i++) for (const u of nb(q[i])) { if (seen.has(u) || grid.terrain[u] !== 0) continue; seen.add(u); q.push(u); if (occ.buildable(u) && !occ.hasRoad(u) && !occ.floors(u) && nb(u).some((r) => occ.hasRoad(r))) out.push([grid.positions[u * 2], occ.groundY(u), -grid.positions[u * 2 + 1]]); }
+  return out;
+}, [v, n]);
+await tool('house'); await above(ends.a, 16); for (const p of await spots(ends.va, 4)) await click(p);
+await tool('shop'); await above(ends.b, 16); for (const p of await spots(ends.vb, 4)) await click(p);
+s = await state();
+check(s.houses >= 4, `built on both sides (${s.houses} houses and shops, ${s.walkers} residents)`);
+await above(mid, 20); await shot('s5-village');
+// (the simulation is stepped from here, so the check does not depend on how fast this machine draws)
+const cross = await page.evaluate(async () => {
+  const { WATERLINE } = await import('/src/grid/seabed.ts'); const { grid, peds, clock, traffic } = window.porchlight;
+  clock.speed = 0; peds.reset(6.5);
+  for (let i = 0, h = 6.5; i < 9000; i++, h += 0.002) {
+    peds.update(h % 24, 0.1); traffic.update(0.1);
+    const w = [...peds.walkers.values()].find((w) => w.state === 'walk' && grid.seabed.dist(w.x, w.y) - WATERLINE > 0.25);
+    if (w) { clock.hour = h % 24; return { p: [w.x, w.z, -w.y], hour: h.toFixed(1) }; }
+  }
+  return { miss: [...peds.walkers.values()].map((w) => [w.state, w.place, w.home, w.work, w.route.pts.length]) };
 });
-log('code', JSON.stringify(trip));
-await at(23); await view([8, 50, 56], [0, -4, 4]); await wait(2000); await shot('after-night');
-await view([mid[0] - uz * L * 0.6 - ux * 2, mid[1] + 2.4, mid[2] + ux * L * 0.6 - uz * 2], mid); await wait(1500); await shot('after-night-bridge');
-log('errors', errors.slice(0, 8).join(' | ') || 'none');
+if (cross.miss) log('walkers', JSON.stringify(cross.miss));
+check(!cross.miss, `a resident walks over the bridge (${JSON.stringify(cross)})`);
+if (!cross.miss) {
+  const lo = Math.min(ends.a[1], ends.b[1]) - 1.3;
+  check(cross.p[1] > lo, `at the deck's height (${cross.p[1].toFixed(2)}, ends ${ends.a[1].toFixed(2)} ${ends.b[1].toFixed(2)})`);
+  const dx = ends.b[0] - ends.a[0], dz = ends.b[2] - ends.a[2], l = Math.hypot(dx, dz);
+  await view([cross.p[0] - (dz / l) * 2.6 - (dx / l) * 1.2, cross.p[1] + 1.2, cross.p[2] + (dx / l) * 2.6 - (dz / l) * 1.2], cross.p); await shot('s6-crossing');
+}
+await page.evaluate(() => { window.porchlight.clock.speed = 0; });
+await at(11);
+
+// --- demolish: a tap on the deck takes the bridge down, the tool ties it again; breaking the ground under an end removes it
+await page.evaluate(() => window.porchlight.peds.reset(3)); // (everyone home: a tap on a resident follows them instead)
+const deck = await page.evaluate(async () => { const { bridgeShape } = await import('/src/town/bridges.ts'); const { grid, occ } = window.porchlight, b = occ.bridges[0], pts = bridgeShape(grid, occ, b.a, b.b).pts, p = pts[Math.floor(pts.length / 2)]; return [p.x, p.h, -p.y]; });
+await above(mid, 22);
+await tool('demolish'); await click(deck);
+check((await state()).bridges === 0, 'Demolish on the deck removes the bridge');
+await tool('bridge'); await click(ends.a); await click(ends.b);
+check((await state()).bridges === 1, 'tied again');
+await tool('lower'); await click(ends.a);
+s = await state();
+check(s.bridges === 0 && s.sound, `breaking the land under an end removes the bridge (${s.bridges}), town stays sound`);
+await shot('s7-end-broken');
+await tool('raise'); await click(ends.a); await tool('bridge'); await click(ends.a); await click(ends.b);
+
+// --- generate, then split an island in two
+await page.evaluate(() => { window.porchlight.generate(7); });
+await wait(1000);
+s = await state();
+check(s.bridges >= s.islands - 2 && s.sound, `Generate filled ${s.islands} islands with ${s.houses} buildings and ${s.bridges} bridges`);
+const cut = await page.evaluate(async () => {
+  // the smallest generated island with a house: a line of taps straight across it
+  const { islandsOf } = await import('/src/town/bridges.ts'); const { grid, occ } = window.porchlight, isle = islandsOf(grid), by = new Map();
+  for (let v = 0; v < grid.vertexCount; v++) if (isle[v] >= 0) (by.get(isle[v]) ?? by.set(isle[v], []).get(isle[v])).push(v);
+  const list = [...by.values()].filter((l) => l.length > 40).sort((a, b) => a.length - b.length), l = list[0];
+  const c = [0, 1].map((k) => l.reduce((s, v) => s + grid.positions[v * 2 + k] / l.length, 0)), y = occ.groundY(l[0]);
+  const r = Math.max(...l.map((v) => Math.hypot(grid.positions[v * 2] - c[0], grid.positions[v * 2 + 1] - c[1])));
+  return { c: [c[0], y, -c[1]], r };
+});
+await above(cut.c, 26); await shot('s8-before-split');
+const n0 = (await state()).islands;
+await tool('lower');
+for (let d = -cut.r - 1; d <= cut.r + 1; d += 1.3) await click([cut.c[0], cut.c[1], cut.c[2] + d]);
+s = await state();
+check(s.islands > n0 && s.sound, `Break split an island (${n0} -> ${s.islands}), ${s.houses} buildings left, sound`);
+await above(cut.c, 26); await shot('s9-after-split');
+
+// --- save and reload
+const snap = () => page.evaluate(() => { const { grid, occ } = window.porchlight; return JSON.stringify({ t: [...grid.terrain], h: Array.from({ length: grid.vertexCount }, (_, v) => +occ.groundY(v).toFixed(3)), c: Array.from({ length: grid.vertexCount }, (_, v) => occ.raw(v)), b: occ.bridges }); });
+await wait(2500);
+const saved = await snap();
+await page.reload();
+await page.waitForFunction(() => window.porchlight);
+await wait(3000); await at(11);
+check((await snap()) === saved, 'reload restores land, heights, town and bridges');
+// --- island code round trip through a link
+const code = await page.evaluate(async () => { const p = window.porchlight; const { encodeIsland } = await import('/src/town/islandcode.ts'); return encodeIsland({ seed: p.seed, gen: p.genSeed, treeSeed: p.treeSeed, grid: p.grid, occ: p.occ, planted: p.planted, names: p.names, signs: p.town.signs }); });
+log('code', code.length, 'chars');
+const url = page.url().split('#')[0];
+await page.goto('about:blank');
+await page.goto(`${url}#i=${code}`);
+await page.waitForFunction(() => window.porchlight);
+await wait(5000);
+check((await snap()) === saved, `island code restores the same islands (${code.length} chars)`);
+await view([6, 58, 58], [0, -2, 3]); await shot('s10-from-code');
+
+// --- phone portrait by touch: tap the Island tool and open cloud
+await page.setViewportSize({ width: 390, height: 844 });
+const cdp = await page.context().newCDPSession(page);
+await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+const tap = async (x, y) => { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await wait(60); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await wait(600); };
+await wait(800);
+const box = await page.locator('#tools button[data-tool="raise"]').boundingBox();
+check(box.x >= 0 && box.x + box.width <= 390, 'the Island tool is on screen in portrait');
+await tap(box.x + box.width / 2, box.y + box.height / 2);
+const open = await page.evaluate(() => { const { grid, occ } = window.porchlight; let best = null, score = -1e9; for (let v = 0; v < grid.vertexCount; v++) { if (grid.boundary[v]) continue; const x = grid.positions[v * 2], y = grid.positions[v * 2 + 1], d = grid.seabed.dist(x, y), k = Math.min(d, 5) - Math.hypot(x, y) * 0.2; if (d > 3.5 && k > score) { score = k; best = [x, occ.groundY(v), -y]; } } return best; });
+await above(open, 40);
+const l0 = (await state()).land;
+const [tx, ty] = await screen(open); log('tap at', tx.toFixed(0), ty.toFixed(0)); await tap(tx, ty);
+check((await state()).land > l0, 'a touch tap raises land in portrait');
+await shot('s11-portrait');
+
+log('errors', errors.join(' | ') || 'none');
+log('FAILS', fails.length, fails.join('; '));
 await f.close();
+process.exit(0);

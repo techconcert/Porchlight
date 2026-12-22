@@ -1,0 +1,14 @@
+import { launch } from './fixtures.mjs';
+const world = process.env.WORLD ?? 'cloudrest';
+let t = Date.now(); const lap = (m) => { console.log(m, ((Date.now() - t) / 1000).toFixed(1), 's'); t = Date.now(); };
+const f = await launch({ port: 5182, dsf: 1, frozen: true, query: `?world=${world}&worlds=all` });
+const { page, wait } = f; page.setDefaultTimeout(500000);
+lap('launch');
+const fps = () => page.evaluate(() => new Promise((r) => { let n = 0; const t0 = performance.now(); const f = () => { n++; const gl = window.porchlight.renderer.getContext(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); if (performance.now() - t0 < 4000) requestAnimationFrame(f); else r([n, ((performance.now() - t0) / n).toFixed(0) + 'ms', window.porchlight.renderer.info.render.calls, window.porchlight.renderer.info.render.triangles]); }; requestAnimationFrame(f); }));
+await page.screenshot({ path: '/tmp/cloud/boot.png' }); lap('first shot');
+console.log(await fps()); lap('fps');
+await page.evaluate(() => window.porchlight.generate(7)); lap('generate');
+await page.screenshot({ path: '/tmp/cloud/gen.png' }); lap('shot');
+console.log(await fps()); lap('fps');
+console.log('errors', f.errors.slice(0, 5));
+await f.close();

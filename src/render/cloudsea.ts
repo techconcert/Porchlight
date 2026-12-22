@@ -22,7 +22,7 @@ const rgb = (hex: number): number[] => { const c = new Color(hex); return [c.r, 
 
 /** Height of the cloud tops under the islands (world units; the usual ground is 0). */
 export const CLOUD_Y = -10;
-const ROCK = [rgb(0x978a7d), rgb(0xb3a288), rgb(0x857a70), rgb(0xc0ae92)], ROCK_DARK = rgb(0x4a423d), MOSS = rgb(0x6e8b4e), MOSS_D = rgb(0x587640), MIST = rgb(0xc9d6e4), ROOT = rgb(0x6a4a30), GRASS = rgb(0x7da35a);
+const ROCK = [rgb(0xa08c7a), rgb(0xbfa688), rgb(0x8d7b70), rgb(0xcdb394)], ROCK_DARK = rgb(0x55474a), MOSS = rgb(0x6e8b4e), MOSS_D = rgb(0x587640), MIST = rgb(0xdde2ea), CREAM = new Color(0xf3eee8), MOON = new Color(0x55679c), ROOT = rgb(0x6a4a30), GRASS = rgb(0x7da35a);
 
 /** One closed outline of an island (or of a hole in it): points on the cloud line in world (x, z), outward normals, the height the island stands at, and how far inward the rock may step there. */
 export interface Outline { pts: [number, number][]; nrm: [number, number][]; y: number; room: number[]; area: number }
@@ -96,52 +96,59 @@ function survey(grid: Grid, top?: number[]): Outline[] {
   return out.sort((a, b) => b.area - a.area);
 }
 
-/** The cliff profile: [depth as a share of the island's depth, step inward as a share of the room there, outward bulge]. A grass lip, then ledges of strata stepping in, down to a rough root. */
+/** The cliff profile: [depth as a share of the island's depth, step inward as a share of the room there, outward bulge]. A grass lip, then ledges of rock stepping in, down to a rough root. */
 const PROFILE: [number, number, number][] = [
-  [0, 0, 0], [0.012, 0, 0.14], [0.05, 0.02, 0.16], [0.085, 0.06, 0.02],
-  [0.17, 0.07, 0.12], [0.2, 0.17, 0.0], [0.31, 0.19, 0.13], [0.35, 0.33, 0.0],
-  [0.46, 0.36, 0.12], [0.5, 0.52, 0], [0.63, 0.57, 0.1], [0.68, 0.71, 0], [0.82, 0.77, 0.06], [0.92, 0.9, 0], [1, 0.97, 0],
+  [0, 0, 0], [0.012, 0, 0.14], [0.05, 0.02, 0.16], [0.085, 0.07, 0],
+  [0.17, 0.05, 0.2], [0.24, 0.2, -0.04], [0.33, 0.17, 0.24], [0.4, 0.38, -0.02],
+  [0.48, 0.34, 0.2], [0.56, 0.56, -0.02], [0.66, 0.55, 0.16], [0.74, 0.74, 0], [0.84, 0.76, 0.1], [0.93, 0.9, 0], [1, 0.97, 0],
 ];
+/** The profile with a row between every pair, so the noise has points to shape round boulders with. */
+const ROWS = PROFILE.flatMap((r, i) => (i < 3 || i + 1 === PROFILE.length ? [r] : [r, r.map((v, k) => (v + PROFILE[i + 1]![k]!) / 2) as [number, number, number]]));
 
-/** The rock under every island: the outline lofted down through the profile, each ledge a warm band of stone, mossy on top and fading into mist near the clouds; closed with a rough tip. */
+/**
+ * The rock under every island: the outline lofted down through the profile and lumped into round boulders, a mossy fringe dripping over the lip; closed with a rough tip. (The strata lines are drawn by the
+ * rock material.) Fades into mist near the clouds.
+ */
 function rockGeometry(outlines: Outline[]): BufferGeometry {
   const pos: number[] = [], colr: number[] = [], idx: number[] = [];
   const grass = rgb(theme().palette.ground.grass);
+  const vert = (x: number, y: number, z: number, c: number[]) => { const m = lerpC(c, MIST, sst(CLOUD_Y + 4, CLOUD_Y - 0.5, y)); pos.push(x, y, z); colr.push(m[0]!, m[1]!, m[2]!); };
   outlines.forEach((o, li) => {
-    const n = o.pts.length, hole = o.area < 0, size = Math.sqrt(Math.abs(o.area));
-    const D = hole ? 2.4 : Math.min(8.2, 2.2 + 0.36 * size), base = pos.length / 3;
-    PROFILE.forEach(([u, inset, bulge], m) => {
+    const n = o.pts.length, hole = o.area < 0, D = depthOf(o), base = pos.length / 3, size = Math.sqrt(Math.abs(o.area));
+    ROWS.forEach(([u, inset, bulge], m) => {
       for (let i = 0; i < n; i++) {
-        const [x, z] = o.pts[i]!, [nx, nz] = o.nrm[i]!, a = i / n;
-        const rough = vnoise(a * n * 0.14 + li * 7, m * 0.9) - 0.5, big = vnoise(a * n * 0.045 + li, 3.7);
-        const step = o.room[i]! * Math.min(0.97, inset * (0.8 + 0.45 * big)), out = bulge * (0.6 + 1.1 * vnoise(a * n * 0.3, m * 2.3)) + (m > 3 ? rough * 0.55 * Math.min(1, size / 6) : 0) - step;
-        const y = o.y - 0.02 - D * u * (0.78 + 0.5 * big) - (m > 3 ? 0.25 * rough : 0);
-        pos.push(x + nx * out, y, z + nz * out);
-        const layer = Math.floor((m - 2) / 2), ledge = m >= 4 && m % 2 === 0;
+        const [x, z] = o.pts[i]!, [nx, nz] = o.nrm[i]!, big = vnoise(x * 0.3 + li, z * 0.3);
+        let y = o.y - 0.02 - D * u * (0.78 + 0.5 * big);
+        const free = sst(0.07, 0.2, u), lump = (vnoise(x * 0.8 + y * 0.45, z * 0.8 - y * 0.6) - 0.45) * 1.25 + (vnoise(x * 2.1 - y * 1.2, z * 2.1 + y * 1.5) - 0.5) * 0.35;
+        const step = o.room[i]! * Math.min(0.97, inset * (0.75 + 0.55 * big)), out = bulge * (0.6 + 1.3 * vnoise(x * 1.3, z * 1.3 + m * 0.4)) + free * lump * Math.min(1, size / 5) - step;
+        y += free * (vnoise(x * 1.1, z * 1.1 + u * 9) - 0.5) * 0.4;
         let c: number[];
-        if (m < 2) c = lerpC(grass, GRASS, 0.25);
-        else if (m === 2) c = lerpC(GRASS, MOSS_D, 0.55);
+        if (u < 0.02) c = lerpC(grass, GRASS, 0.25);
+        else if (u < 0.07) c = lerpC(GRASS, MOSS_D, 0.55);
         else {
-          c = lerpC(ROCK[(layer + li) % 4]!, ROCK[Math.floor(hash2(layer * 7 + li, Math.round(a * n * 0.06)) * 3.99)]!, 0.35).map((v) => v * (layer % 2 ? 0.84 : 1.07));
-          c = lerpC(c, ROCK_DARK, (ledge ? 0 : 0.28) + 0.3 * sst(0.55, 1, u) + 0.1 * Math.max(0, -rough));
-          if (ledge) c = lerpC(c, MOSS, 0.6 * sst(0.45, 0.75, vnoise(a * n * 0.2, layer * 5 + li)) * (1 - sst(0.4, 0.8, u)));
+          c = lerpC(ROCK[Math.floor(vnoise(x * 0.5 + y * 1.4, z * 0.5) * 3.99)]!, ROCK_DARK, 0.45 * sst(0.45, 1, u) + 0.35 * sst(0.1, -0.35, lump) + 0.3 * sst(0.16, 0.08, u));
+          c = lerpC(c, MOSS, 0.8 * sst(0.52, 0.7, vnoise(x * 0.55 + 7, z * 0.55 + y * 0.8)) * (1 - sst(0.3, 0.6, u)));
         }
-        c = lerpC(c, MIST, sst(CLOUD_Y + 3.5, CLOUD_Y - 0.5, y));
-        colr.push(c[0]!, c[1]!, c[2]!);
+        vert(x + nx * out, y, z + nz * out, c);
       }
     });
-    for (let m = 0; m + 1 < PROFILE.length; m++) for (let i = 0; i < n; i++) {
+    for (let m = 0; m + 1 < ROWS.length; m++) for (let i = 0; i < n; i++) {
       const a = base + m * n + i, b = base + m * n + ((i + 1) % n), c = a + n, d = b + n;
       idx.push(a, b, c, b, d, c);
     }
+    // the moss that drips over the lip: a ragged skirt, longer here and there
+    const skirt = pos.length / 3;
+    for (let i = 0; i < n * 2; i++) {
+      const k = i >> 1, [x0, z0] = o.pts[k]!, [x1, z1] = o.pts[(k + (i & 1)) % n]!, [nx, nz] = o.nrm[k]!, x = (x0 + x1) / 2, z = (z0 + z1) / 2;
+      const len = 0.08 + (i & 1 ? 0.1 : 0.85 * sst(0.3, 0.8, vnoise(x * 1.7, z * 1.7)) + 0.12);
+      vert(x + nx * 0.2, o.y - 0.09, z + nz * 0.2, lerpC(MOSS, GRASS, 0.35));
+      vert(x + nx * 0.24, o.y - 0.12 - len, z + nz * 0.24, MOSS_D);
+    }
+    for (let i = 0; i < n * 2; i++) { const a = skirt + i * 2, b = skirt + ((i + 1) % (n * 2)) * 2; idx.push(a, b, a + 1, b, b + 1, a + 1); }
     if (!hole) { // the root: a fan to a point under the middle
-      let cx = 0, cz = 0;
-      for (const [x, z] of o.pts) { cx += x / n; cz += z / n; }
-      const tip = pos.length / 3, y = Math.max(CLOUD_Y - 1, o.y - D * 1.45);
-      pos.push(cx, y, cz);
-      const c = lerpC(ROCK_DARK, MIST, sst(CLOUD_Y + 3.5, CLOUD_Y - 0.5, y));
-      colr.push(c[0]!, c[1]!, c[2]!);
-      const last = base + (PROFILE.length - 1) * n;
+      const [cx, cz] = middle(o), tip = pos.length / 3;
+      vert(cx, Math.max(CLOUD_Y - 1, o.y - D * 1.45), cz, ROCK_DARK);
+      const last = base + (ROWS.length - 1) * n;
       for (let i = 0; i < n; i++) idx.push(last + i, last + ((i + 1) % n), tip);
     }
   });
@@ -151,6 +158,41 @@ function rockGeometry(outlines: Outline[]): BufferGeometry {
   geo.setIndex(idx);
   geo.computeVertexNormals();
   return geo;
+}
+
+const depthOf = (o: Outline): number => (o.area < 0 ? 2.4 : Math.min(8.2, 2.2 + 0.36 * Math.sqrt(o.area)));
+const middle = (o: Outline): [number, number] => o.pts.reduce((m, p) => [m[0] + p[0] / o.pts.length, m[1] + p[1] / o.pts.length] as [number, number], [0, 0] as [number, number]);
+
+/** What hangs under an island: roots from the lip and from the ledges, and a few stone teeth under the belly. */
+function hangings(b: Builder, o: Outline, li: number): void {
+  if (o.area < 0) return;
+  const n = o.pts.length, D = depthOf(o), [cx, cz] = middle(o);
+  for (let i = 0; i < n; i += 3) {
+    const k = hash2(li * 31 + i, 5), [x, z] = o.pts[i]!, [nx, nz] = o.nrm[i]!;
+    if (k < 0.45) root(b, x + nx * 0.14, o.y - 0.15, z + nz * 0.14, 0.6 + 3.2 * hash2(i, li) * k, i + li * 7, [nx * 0.5, nz * 0.5]);
+    else if (k > 0.82) { const s = o.room[i]! * 0.3; root(b, x - nx * s, o.y - D * 0.4, z - nz * s, 1 + 2.4 * hash2(li, i), i * 3 + li, [nx, nz]); }
+  }
+  for (let t = 0; t < Math.min(9, 3 + Math.sqrt(o.area) / 3); t++) {
+    const [x, z] = o.pts[Math.floor(hash2(li, t * 3 + 1) * n)]!, f = 0.25 + 0.4 * hash2(t, li + 2), r = 0.4 + 0.08 * D * (0.5 + hash2(li + t, 9));
+    spur(b, cx + (x - cx) * f, o.y - D * (0.55 + 0.25 * f), cz + (z - cz) * f, r, D * (0.35 + 0.5 * hash2(t, li)), li * 17 + t, [0, 0]);
+  }
+}
+
+/** A small island far off: the same rock as the near ones under a round top, with a few pines on it. */
+function islet(b: Builder, x: number, y: number, z: number, r: number, seed: number): Outline {
+  const N = 40, pts: [number, number][] = [], nrm: [number, number][] = [];
+  for (let k = 0; k < N; k++) {
+    const a = (k / N) * Math.PI * 2, rr = r * (0.8 + 0.4 * vnoise(Math.cos(a) * 1.6 + seed, Math.sin(a) * 1.6));
+    pts.push([x + Math.cos(a) * rr, z + Math.sin(a) * rr]);
+    nrm.push([Math.cos(a), Math.sin(a)]);
+  }
+  const grass = rgb(theme().palette.ground.grass) as [number, number, number];
+  b.add([pts.map(() => [x, y + 0.2, z] as [number, number, number]), pts.map((p) => [p[0], y - 0.02, p[1]] as [number, number, number])], () => grass, { wrapJ: true, inside: [x, y - 3, z] });
+  for (let k = 0; k < 2 + r; k++) {
+    const a = hash2(seed, k) * 6.283, d = r * 0.65 * Math.sqrt(hash2(k, seed)), h = 0.9 + 0.8 * hash2(k, seed + 3);
+    spur(b, x + Math.cos(a) * d, y, z + Math.sin(a) * d, 0.3 * h, -h, seed + k, [0, 0], MOSS_D);
+  }
+  return { pts, nrm, y, room: pts.map(() => r * 0.85), area: Math.PI * r * r };
 }
 
 /** The ground just inside each outline (the plinth is cut out under the coast cells), in the meadow's own colours. */
@@ -169,7 +211,7 @@ function topGeometry(tris: number[]): BufferGeometry {
 }
 
 /** An inverted rock cone (stalactite) at (x, y, z): its top at y, tip at y - len, noisy sides. Added to a Builder as a closed lathe of 7 rings by 9 sides. */
-function spur(b: Builder, x: number, y: number, z: number, r: number, len: number, seed: number, lean: [number, number]): void {
+function spur(b: Builder, x: number, y: number, z: number, r: number, len: number, seed: number, lean: [number, number], paint?: number[]): void {
   const N = 9, M = 7, P: [number, number, number][][] = [];
   for (let m = 0; m <= M; m++) {
     const t = m / M, rad = r * Math.pow(1 - t, 0.85) * (0.82 + 0.3 * hash2(seed, m)), ring: [number, number, number][] = [];
@@ -179,37 +221,19 @@ function spur(b: Builder, x: number, y: number, z: number, r: number, len: numbe
     }
     P.push(ring);
   }
-  b.add(P, (i, _j, p) => { const k = hash2(seed, Math.round(p[0] * 7)); const c = lerpC(ROCK[Math.floor(k * 3.99)]!, ROCK_DARK, 0.15 + 0.5 * (i / M)); return lerpC(c, MIST, sst(CLOUD_Y + 3, CLOUD_Y - 8, p[1])) as [number, number, number]; }, { inside: [x, y - len * 0.4, z], wrapJ: false });
+  b.add(P, (i, _j, p) => { if (paint) return lerpC(paint, MOSS, hash2(seed, i)) as [number, number, number]; const k = hash2(seed, Math.round(p[0] * 7)); const c = lerpC(ROCK[Math.floor(k * 3.99)]!, ROCK_DARK, 0.15 + 0.5 * (i / M)); return lerpC(c, MIST, sst(CLOUD_Y + 3, CLOUD_Y - 8, p[1])) as [number, number, number]; }, { inside: [x, y - len * 0.4, z], wrapJ: false });
 }
 /** A hanging root: a thin tapering curve that droops from (x, y, z) and sways outward, 4-sided. */
 function root(b: Builder, x: number, y: number, z: number, len: number, seed: number, outward: [number, number]): void {
   const M = 8, P: [number, number, number][][] = [];
   for (let m = 0; m <= M; m++) {
-    const t = m / M, rad = 0.07 * (1 - 0.88 * t), cx = x + outward[0] * 0.5 * t + Math.sin(t * 5 + seed) * 0.3 * t, cy = y - len * t * (1 - 0.1 * Math.sin(t * 6 + seed)), cz = z + outward[1] * 0.5 * t + Math.cos(t * 4 + seed) * 0.3 * t;
+    const t = m / M, rad = 0.1 * (1 - 0.85 * t), cx = x + outward[0] * 0.5 * t + Math.sin(t * 5 + seed) * 0.3 * t, cy = y - len * t * (1 - 0.1 * Math.sin(t * 6 + seed)), cz = z + outward[1] * 0.5 * t + Math.cos(t * 4 + seed) * 0.3 * t;
     const ring: [number, number, number][] = [];
     for (let k = 0; k <= 4; k++) { const a = (k % 4) / 4 * Math.PI * 2; ring.push([cx + Math.cos(a) * rad, cy, cz + Math.sin(a) * rad]); }
     P.push(ring);
   }
   b.add(P, (i) => lerpC(ROOT, rgb(0x8a6a44), 0.2 + 0.5 * (i / M)) as [number, number, number], { inside: [x, y - len * 0.5, z] });
 }
-/** A small floating islet: a flattened grassy top, a thin rim of rock and an inverted rocky cone under it, with a few roots. */
-function islet(b: Builder, x: number, y: number, z: number, r: number, seed: number): void {
-  const R = 8, N = 12, P: [number, number, number][][] = [];
-  // body of revolution: top centre, top rim, shoulder, then down to the tip
-  const prof: [number, number, number][] = [[0, 0.16, 0], [0.75, 0.13, 0], [1, 0, 0], [0.9, -0.25, 0], [0.62, -0.7, 0], [0.4, -1.35, 0], [0.18, -2.1, 0], [0.02, -2.9, 0]];
-  void R;
-  for (const [pr, py] of prof) {
-    const ring: [number, number, number][] = [];
-    for (let k = 0; k <= N; k++) { const a = (k % N) / N * Math.PI * 2, w = 0.82 + 0.3 * hash2(seed + k * 1.3, py * 3); ring.push([x + Math.cos(a) * r * pr * w, y + py * r, z + Math.sin(a) * r * pr * w]); }
-    P.push(ring);
-  }
-  b.add(P, (i, _j, p) => {
-    if (i < 2) return lerpC(GRASS, MOSS, 0.5 * hash2(Math.round(p[0] * 5), Math.round(p[2] * 5))) as [number, number, number];
-    const c = lerpC(ROCK[i % 4]!, ROCK_DARK, 0.12 * i); return lerpC(c, MIST, sst(CLOUD_Y + 4, CLOUD_Y - 8, p[1])) as [number, number, number];
-  }, { inside: [x, y - r, z] });
-  for (let k = 0; k < 3; k++) { const a = hash2(seed, k) * 6.28; root(b, x + Math.cos(a) * r * 0.7, y - r * 0.2, z + Math.sin(a) * r * 0.7, r * (0.5 + 0.5 * hash2(k, seed)), seed + k, [Math.cos(a), Math.sin(a)]); }
-}
-
 const CLOUD_VS = `
 #include <common>
 #include <fog_pars_vertex>
@@ -227,21 +251,40 @@ uniform vec3 uTint; uniform float uTime, uHole;
 varying vec2 vXZ;
 float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
-// octaves fade out as their wavelength nears a pixel (w: the pixel footprint in noise units), so the far cloud sea does not alias into radial streaks (R13 #196)
+// Billows (round tops, creased between); octaves fade out as their wavelength nears a pixel (fW: the pixel footprint in noise units), so the far cloud sea does not alias into radial streaks (R13 #196)
 float fW;
-float fbm(vec2 p) { float a = 0.5, s = 0.0, f = 1.0, t = 0.0; for (int i = 0; i < 5; i++) { float k = 1.0 - smoothstep(0.15, 0.5, fW * f); s += a * k * vn(p); t += a * k; p = p * 2.03 + vec2(17.0, 9.0); f *= 2.03; a *= 0.5; } return t > 0.0 ? s / t * 0.484 : 0.484; }
+float billows(vec2 p) { float a = 0.55, s = 0.0, f = 1.0, t = 0.0; for (int i = 0; i < 4; i++) { float k = 1.0 - smoothstep(0.15, 0.5, fW * f); s += a * k * abs(vn(p) * 2.0 - 1.0) + a * (1.0 - k) * 0.4; t += a; p = p * 2.1 + vec2(17.0, 9.0); f *= 2.1; a *= 0.45; } return s / t; }
 void main() {
-  vec2 p = vXZ * 0.045 + vec2(uTime * 0.012, uTime * 0.006);
+  vec2 p = vXZ * 0.07 + vec2(uTime * 0.012, uTime * 0.006);
   fW = length(fwidth(p));
-  float n = fbm(p), n2 = fbm(p * 2.2 + vec2(uTime * 0.02, 0.0));
-  float lit = clamp(0.62 + (n - fbm(p + vec2(0.06, 0.04))) * 7.0 + (n2 - 0.5) * 0.35, 0.0, 1.2);
-  vec3 col = mix(uTint * vec3(0.66, 0.72, 0.86), uTint * vec3(1.12, 1.08, 1.04), lit);
-  float r = length(vXZ);
-  float a = smoothstep(0.28, 0.62, n + 0.18 * n2) * 0.3 + 0.7; // thinner patches here and there
-  a = mix(a, 0.78, smoothstep(0.0, 1.0, uHole)) ;
-  gl_FragColor = vec4(col, a);
+  p += vec2(vn(p * 0.7), vn(p * 0.7 + 31.0)) * 0.9;
+  float n = billows(p), big = vn(p * 0.31 + 5.0);
+  float lit = clamp(0.25 + n * 1.1 + (n - billows(p + vec2(0.09, 0.06))) * 1.6 + (big - 0.5) * 0.6, 0.0, 1.0);
+  vec3 col = mix(uTint * vec3(0.66, 0.73, 0.88), uTint * vec3(1.0, 0.99, 0.97), lit);
+  gl_FragColor = vec4(col, mix(1.0, 0.8, smoothstep(0.0, 1.0, uHole)));
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
   #include <fog_fragment>
 }`;
+
+/** Strata on the rock: warm and cool bands of uneven height with a dark seam under each, and a fine grain. Grass and moss (greener than red) are left alone. */
+function withStrata(m: MeshLambertMaterial): MeshLambertMaterial {
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = 'varying vec3 vRock;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vRock = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = 'varying vec3 vRock;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+  {
+    float y = vRock.y * 1.5 + 0.35 * sin(vRock.x * 0.8 + vRock.z * 0.5) + 0.18 * sin(vRock.x * 2.3 - vRock.z * 1.9);
+    float band = fract(sin(floor(y) * 91.7) * 4375.85), w = fwidth(y), keep = 1.0 - smoothstep(0.25, 0.6, w);
+    float rock = step(diffuseColor.g, diffuseColor.r * 1.04);
+    vec3 tone = mix(vec3(0.74, 0.7, 0.72), vec3(1.22, 1.12, 0.96), band);
+    tone *= 1.0 - 0.34 * keep * (1.0 - smoothstep(0.08, 0.08 + max(w, 0.08), fract(y)));
+    tone *= 0.93 + 0.14 * fract(sin(dot(floor(vRock * 11.0), vec3(12.9, 78.2, 37.7))) * 437.5) * keep + 0.07 * (1.0 - keep);
+    diffuseColor.rgb *= mix(vec3(1.0), tone, rock);
+  }`);
+  };
+  m.customProgramCacheKey = () => 'cloud-strata';
+  return m;
+}
 
 
 const FALL_VS = `
@@ -270,6 +313,8 @@ void main() {
   col = mix(col, uMist, smoothstep(0.3, 1.0, vUV.y));
   float a = (0.5 + 0.4 * streak) * edge * fade * smoothstep(0.0, 0.03, vUV.y + 0.02);
   gl_FragColor = vec4(col, a);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
   #include <fog_fragment>
 }`;
 
@@ -281,9 +326,7 @@ export function createCloudSea(scene: Scene, first: Grid, discRadius: number, be
   const shore = new Mesh(new BufferGeometry(), mat); // the ground at the edges: taps land on it
   shore.receiveShadow = true;
   group.add(shore);
-  const cliffMat = bedMat.clone();
-  cliffMat.vertexColors = true;
-  cliffMat.side = DoubleSide;
+  const cliffMat = withStrata(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }));
   const extraMat = bedMat.clone();
   extraMat.vertexColors = true;
   const cliffs = new Mesh(new BufferGeometry(), cliffMat), marks = new Mesh(new BufferGeometry(), extraMat);
@@ -299,6 +342,7 @@ export function createCloudSea(scene: Scene, first: Grid, discRadius: number, be
     shore.geometry = topGeometry(top);
     cliffs.geometry = rockGeometry(outlines);
     const b = new Builder(), lm = theme().surround.landmarks, main = outlines[0];
+    outlines.forEach((o, li) => hangings(b, o, li));
     if (lm && main && main.pts.length > 20) {
       const rim = (f: number) => { const i = Math.floor(f * (main.pts.length - 1)); return { x: main.pts[i]![0], z: main.pts[i]![1], nx: main.nrm[i]![0], nz: main.nrm[i]![1] }; };
       [[0.12, lm.mast], [0.58, lm.mill]].forEach(([f, fn], n) => {
@@ -316,15 +360,16 @@ export function createCloudSea(scene: Scene, first: Grid, discRadius: number, be
   let grid = first;
   buildIslands();
 
-  // distant islets (one merged mesh)
+  // distant islets (one merged mesh of tops and pines, one of rock)
   const bnd = grid.seabed.bounds, rl = Math.hypot(bnd.x1 - bnd.x0, bnd.y1 - bnd.y0) / 2, b = new Builder();
-  const ISLETS = 9;
+  const ISLETS = 9, far: Outline[] = [];
   for (let i = 0; i < ISLETS; i++) {
-    const a = (i / ISLETS) * Math.PI * 2 + hash2(i, 1) * 0.5, d = rl * (1.55 + 1.7 * hash2(i, 2)), r = 3 + 6 * hash2(i, 3);
-    islet(b, Math.cos(a) * d, -1 + 7 * (hash2(i, 4) - 0.35), Math.sin(a) * d, r, i * 7 + 1);
+    const a = (i / ISLETS) * Math.PI * 2 + hash2(i, 1) * 0.5, d = rl * (1.55 + 1.7 * hash2(i, 2)), r = 2 + 4 * hash2(i, 3);
+    far.push(islet(b, Math.cos(a) * d, -1 + 7 * (hash2(i, 4) - 0.35), Math.sin(a) * d, r, i * 7 + 1));
   }
-  const extraGeo = b.geometry();
-  const extras = new Mesh(extraGeo, extraMat);
+  const extraGeo = b.geometry(), farGeo = rockGeometry(far);
+  const extras = new Group();
+  extras.add(new Mesh(extraGeo, extraMat), new Mesh(farGeo, cliffMat));
   group.add(extras);
 
   // the cloud layer
@@ -343,15 +388,15 @@ export function createCloudSea(scene: Scene, first: Grid, discRadius: number, be
   cloud.frustumCulled = false;
   cloud.raycast = () => {};
   group.add(cloud);
-  // puffs: little cumulus (a cluster of rounded lobes, flat beneath) standing on the cloud top, beyond the islands' cliffs (instanced, tinted per frame)
-  const puffMat = new MeshLambertMaterial({ color: 0xffffff, emissive: 0x404a58 });
+  // cloud heaps: clusters of round lobes. Low ones crowd the cloud top round and under the islands (the sea has relief to fall into); a few ride higher, far off
+  const puffMat = new MeshLambertMaterial({ vertexColors: true });
   const cumulus = new Builder();
-  ([[0, 0, 0, 1], [0.85, -0.05, 0.2, 0.68], [-0.8, -0.1, -0.15, 0.72], [0.3, 0.35, -0.3, 0.7], [-0.35, 0.3, 0.3, 0.62], [1.45, -0.2, -0.1, 0.42], [-1.4, -0.22, 0.25, 0.45], [0.2, -0.15, 0.75, 0.55], [-0.2, -0.15, -0.8, 0.55]] as const)
-    .forEach(([x, y, z, r]) => blob(cumulus, [x, y, z], [r, r * 0.72, r], () => [1, 1, 1], { rows: 7, cols: 12 }));
-  const PUFFS = 90, puffs = new InstancedMesh(cumulus.geometry(), puffMat, PUFFS), m4 = new Matrix4(), v3 = new Vector3();
+  ([[0, 0, 0, 1], [0.85, -0.12, 0.2, 0.66], [-0.8, -0.14, -0.15, 0.7], [0.3, 0.3, -0.3, 0.66], [-0.35, 0.24, 0.3, 0.6], [1.4, -0.28, -0.1, 0.42], [-1.4, -0.28, 0.25, 0.45], [0.2, -0.2, 0.75, 0.55], [-0.2, -0.2, -0.8, 0.55]] as const)
+    .forEach(([x, y, z, r]) => blob(cumulus, [x, y, z], [r, r * 0.8, r], (_i, _j, p) => lerpC([0.72, 0.8, 0.94], [1, 1, 1], sst(-0.1, 0.75, p[1])) as [number, number, number], { rows: 6, cols: 10 }));
+  const PUFFS = 130, NEAR = 100, puffs = new InstancedMesh(cumulus.geometry(), puffMat, PUFFS), m4 = new Matrix4(), v3 = new Vector3();
   for (let i = 0; i < PUFFS; i++) {
-    const a = hash2(i, 11) * 6.2832, d = rl * (1.3 + 5 * Math.pow(hash2(i, 12), 0.8)), s = 2.5 + 6 * hash2(i, 13);
-    m4.makeRotationY(hash2(i, 15) * 6.2832).scale(v3.set(s, s * 0.6, s)).setPosition(v3.set(Math.cos(a) * d, CLOUD_Y + 0.4 + 1.6 * hash2(i, 14), Math.sin(a) * d));
+    const low = i < NEAR, a = low ? i * 2.4 : hash2(i, 11) * 6.2832, d = rl * (low ? 2.1 * Math.sqrt((i + 0.5) / NEAR) : 2 + 4 * hash2(i, 12)), s = (low ? 2.2 + 3 * hash2(i, 13) : 4 + 6 * hash2(i, 13));
+    m4.makeRotationY(hash2(i, 15) * 6.2832).scale(v3.set(s, s * (low ? 0.55 : 0.6), s)).setPosition(v3.set(Math.cos(a) * d, CLOUD_Y + (low ? -1.3 + 0.8 * hash2(i, 14) : 1.5 + 4 * hash2(i, 14)), Math.sin(a) * d));
     puffs.setMatrixAt(i, m4);
   }
   puffs.frustumCulled = false; puffs.raycast = () => {};
@@ -410,7 +455,6 @@ export function createCloudSea(scene: Scene, first: Grid, discRadius: number, be
     group.add(fallMesh);
   };
 
-  const tint = new Color();
   return {
     shore, shoreMaterial: mat,
     setGrid(g) { grid = g; mouths.clear(); stale = true; buildIslands(); }, setRiverQuad() {},
@@ -418,14 +462,15 @@ export function createCloudSea(scene: Scene, first: Grid, discRadius: number, be
     riverAt: () => false, setPosts() {}, setFoam() {}, setIce() {}, setHuts() {},
     update(water, seconds, cloud) {
       if (stale) rebuildFalls(); // (once a frame, however many mouths changed)
-      const c = cloud ?? water; // the sky key's `water` is the streams' colour; the cloud sea takes the horizon colour
-      cloudMat.uniforms.uTint!.value.copy(c);
+      const c = cloud ?? water; // the sky key's `water` is the streams' colour; the cloud sea takes the horizon colour, warmed towards cloud white by day
+      const day = Math.min(1, Math.max(0, (c.g - 0.05) * 1.6));
+      cloudMat.uniforms.uTint!.value.copy(c).lerp(CREAM, 0.75 * day).lerp(MOON, 0.45 * (1 - day));
       cloudMat.uniforms.uTime!.value = seconds;
       fallMat.uniforms.uTint!.value.copy(water); fallMat.uniforms.uMist!.value.copy(c); fallMat.uniforms.uTime!.value = seconds;
-      tint.copy(c); puffMat.color.copy(tint).multiplyScalar(0.95);
+      puffMat.emissive.copy(cloudMat.uniforms.uTint!.value).multiplyScalar(0.72); puffMat.color.copy(cloudMat.uniforms.uTint!.value).multiplyScalar(0.2); // (mostly their own glow, so a heap is the same white as the sea it rises from)
       extras.position.y = Math.sin(seconds * 0.15) * 0.05;
       if (ship) { const a = seconds * 0.012 + 1.2, d = rl * 2.1; ship.position.set(Math.cos(a) * d, 5 + Math.sin(seconds * 0.1) * 0.6, Math.sin(a) * d); ship.rotation.y = -a - Math.PI / 2; }
     },
-    dispose() { scene.remove(group); for (const o of [shore.geometry, cliffs.geometry, marks.geometry, extraGeo, disc]) o.dispose(); for (const m of [mat, cliffMat, extraMat, cloudMat, puffMat, fallMat]) m.dispose(); fallMesh?.geometry.dispose(); puffs.dispose(); },
+    dispose() { scene.remove(group); for (const o of [shore.geometry, cliffs.geometry, marks.geometry, extraGeo, farGeo, disc]) o.dispose(); for (const m of [mat, cliffMat, extraMat, cloudMat, puffMat, fallMat]) m.dispose(); fallMesh?.geometry.dispose(); puffs.dispose(); },
   };
 }

@@ -62,6 +62,13 @@ describe('floating islands (#203)', () => {
     expect(count(cut)).toBeGreaterThan(m);
   });
 
+  it('the opposite tool on the same spot undoes an edit exactly', () => {
+    const g = makeWorldGrid(7), v = openSea(g), was = [...g.terrain];
+    raiseIsland(g, v);
+    breakIsland(g, v);
+    expect([...g.terrain]).toEqual(was);
+  });
+
   it('generates a town on every island, tied by bridges that residents can walk', () => {
     const g = makeWorldGrid(7), occ = fresh(g), nb = vertexNeighbors(g);
     generateTown(g, occ, nb, 7);
@@ -101,6 +108,7 @@ describe('floating islands (#203)', () => {
     breakIsland(g, occ.bridges[0]!.a);
     occ = relanded(g, occ);
     expect(occ.sound()).toBe(true);
+    for (let v = 0; v < g.vertexCount; v++) if (occ.hasRoad(v)) expect(g.terrain[v]).toBe(0); // (no walk is left hanging over the clouds)
     // a stilt house out from an island's edge, then break the ground beside it: nothing unsound may stay
     for (let v = 0; v < g.vertexCount; v++) if (occ.shallow(v) && occ.addHouse(v) && v % 7 === 0) break;
     for (let v = 0, n = 0; v < g.vertexCount && n < 6; v++) if (g.terrain[v] === 0 && v % 23 === 0) { breakIsland(g, v); occ = relanded(g, occ); n++; }

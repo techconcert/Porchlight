@@ -67,7 +67,27 @@ function bridge(b: Builder, g: Builder, grid: Grid, occ: Occupancy, a: number, z
 export function createSkyBridges(scene: Scene) {
   const mat = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }), lamp = new MeshBasicMaterial({ vertexColors: true });
   let mesh: Mesh | null = null, lamps: Mesh | null = null, key: unknown = null, version = '';
+  const ghostMat = new MeshBasicMaterial({ transparent: true, opacity: 0.85, depthWrite: false, side: DoubleSide });
+  let ghost: Mesh | null = null, shown = '';
   return {
+    /** The Bridge tool's preview: a marker on the first landing `a` and, towards `z`, the bridge as it would hang, green when it can be tied and red when not. a < 0 clears it. */
+    preview(grid: Grid, occ: Occupancy, a: number, z: number, ok: boolean) {
+      const k = a < 0 ? '' : `${a}:${z}:${ok}`;
+      if (k === shown) return;
+      shown = k;
+      if (ghost) { scene.remove(ghost); ghost.geometry.dispose(); ghost = null; }
+      if (a < 0) return;
+      const b = new Builder();
+      const x = grid.positions[a * 2]!, y = -grid.positions[a * 2 + 1]!, h = occ.groundY(a);
+      beam(b, [x, h, y], [x, h + 0.9, y], 0.07, 0.07, 0.03, () => canvas, { up: [1, 0, 0] });
+      blob(b, [x, h + 1.05, y], [0.17, 0.17, 0.17], () => canvas, { rows: 6, cols: 10 });
+      if (z >= 0 && z !== a) bridge(b, b, grid, occ, a, z, 1);
+      ghostMat.color.setHex(z < 0 || z === a ? 0xffc46a : ok ? 0xfff0a0 : 0xe8503c);
+      ghost = new Mesh(b.geometry(), ghostMat);
+      ghost.raycast = () => {};
+      ghost.renderOrder = 5;
+      scene.add(ghost);
+    },
     sync(grid: Grid, occ: Occupancy, townVersion: number) {
       const v = `${occ.bridgeVersion}:${occ.bridges.length ? townVersion : 0}`;
       if (key === occ && version === v) return;
@@ -76,7 +96,7 @@ export function createSkyBridges(scene: Scene) {
       mesh = lamps = null;
       if (!occ.bridges.length) return;
       const b = new Builder(), g = new Builder();
-      occ.bridges.forEach((br, i) => bridge(b, g, grid, occ, br.a, br.b, br.a * 31 + br.b + i * 0));
+      for (const br of occ.bridges) bridge(b, g, grid, occ, br.a, br.b, br.a * 31 + br.b);
       mesh = new Mesh(b.geometry(), mat);
       mesh.castShadow = mesh.receiveShadow = true;
       lamps = new Mesh(g.geometry(), lamp);
