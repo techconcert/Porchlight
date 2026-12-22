@@ -4,7 +4,7 @@
 import { Builder, col, mulc, blob, beam } from '../geo';
 import type { ActDef, ResidentsKit, SpeciesKit } from '../kits';
 import { bayTheme } from '../bay';
-import { figure, HIP, SPECIES } from './animals';
+import { figure, SPECIES } from './animals';
 
 const stick = col(0x6a4a2c), leafG = col(0x5e8a3c), nut = col(0x8a5a2a), dirt = col(0x5a4630), hay = col(0xc8b070), grass = col(0x6a9a40), beetle = col(0x3a3028), water = col(0x6a9a90), silver = col(0xc8d4d4), pelletC = col(0x8a8478), mud = col(0x4a3828), berry = col(0xb8405a);
 const P = {
@@ -56,5 +56,5 @@ const DAY_SHAPES: SpeciesKit['day'] = [
 const WEIGHT = [2, 3, 2, 2, 3, 1, 2, 1, 2, 3, 2, 1]; // fox rabbit badger hedgehog squirrel beaver deer otter owl mole boar bear
 const BAG = WEIGHT.flatMap((w, i) => Array<number>(w).fill(i));
 export const DEN = [6, 1, 0, 10, 2, 3, 11, 7, 4, 8, 9, 5] as const; // fox: earth under roots, rabbit: warren, badger: sett, hedgehog: leaf nest, squirrel: drey, beaver: lodge, deer: bed in a thicket, otter: holt, owl: hollow tree, mole: molehills, boar: wallow and nest, bear: cave
-export const species: SpeciesKit = { count: SPECIES.length, of: (home) => BAG[(Math.imul(home + 7, 2654435761) >>> 0) % BAG.length]!, day: DAY_SHAPES, hip: HIP, den: DEN };
+export const species: SpeciesKit = { count: SPECIES.length, of: (home) => BAG[(Math.imul(home + 7, 2654435761) >>> 0) % BAG.length]!, day: DAY_SHAPES, den: DEN };
 export const residents: ResidentsKit = { figure, acts, words: { home: 'den', work: 'feeding spot' }, day: { leaveHome: [7, 9], leaveWork: [16.5, 18.5] }, species };

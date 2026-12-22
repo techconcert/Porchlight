@@ -1,13 +1,16 @@
-// R14 people (#206): one turnaround sheet per world, drawn with the game's own instanced meshes and shader: the eight variants from the front, side and back, then walking, at work (with the tool) and sitting.
-// Run: WORLD=bay|hearthmoor|frostfjord|lantern|oasis|cloudrest|reddust|kelp CHROME_PATH=/opt/pw-browsers/chromium PORT=5181 node e2e/r14-people.mjs  -> $OUT<world>.jpg (default /tmp/people/)
+// R14 people (#206) and animals and vehicles (#207): one turnaround sheet per world, drawn with the game's own instanced meshes and shaders.
+// People (default): the eight variants from the front, side and back, then walking, at work (with the tool) and sitting.
+// SHEET=animals: every animal and vehicle of the world from four sides-ish: three quarter, side, walking/rolling, and far (the light version); Wildwood's species also lying down, grazing and with a young one.
+// Run: WORLD=bay|hearthmoor|frostfjord|lantern|oasis|cloudrest|reddust|kelp|wildwood CHROME_PATH=/opt/pw-browsers/chromium PORT=5181 [SHEET=animals] node e2e/r14-people.mjs  -> $OUT<world>.jpg (default /tmp/people/ or /tmp/animals/)
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { launch } from './fixtures.mjs';
-const world = process.env.WORLD ?? 'bay', OUT = process.env.OUT ?? '/tmp/people/';
+const world = process.env.WORLD ?? 'bay', sheet = process.env.SHEET ?? 'people', OUT = process.env.OUT ?? `/tmp/${sheet}/`;
 mkdirSync(OUT, { recursive: true });
 let f;
 for (let i = 0; !f; i++) f = await launch({ port: +(process.env.PORT ?? 5181), dsf: 1, frozen: true, query: `?world=${world}&worlds=all` }).catch((e) => { if (i > 2) throw e; });
 const { page, errors } = f;
-const data = await page.evaluate(async () => {
+
+const people = async () => {
   const THREE = await import('/@id/three');
   const { createPeds } = await import('/src/render/figures.ts');
   const { theme } = await import('/src/theme/index.ts');
@@ -38,7 +41,70 @@ const data = await page.evaluate(async () => {
   const g = cv.getContext('2d'); g.drawImage(r.domElement, 0, 0); g.fillStyle = '#23302a'; g.font = 'bold 22px sans-serif';
   g.fillText(`${theme().id}: front, side, back, walking, working (${act.id}), sitting`, 12, 26);
   return cv.toDataURL('image/jpeg', 0.9);
-});
+};
+
+/** One cell per entry and view: each drawn alone, so it gets the camera distance (level of detail) and frame it needs. */
+const animals = async () => {
+  const THREE = await import('/@id/three');
+  const { createPeds, createCars } = await import('/src/render/figures.ts');
+  const { createWildlife } = await import('/src/render/wildlife.ts');
+  const { theme } = await import('/src/theme/index.ts');
+  const t = theme(), entries = [];
+  const sc = new THREE.Scene();
+  sc.add(new THREE.HemisphereLight(0xdfeaff, 0x8a7a60, 1.7));
+  const sun = new THREE.DirectionalLight(0xfff0d8, 1.9); sun.position.set(-1, 1.4, 2); sc.add(sun);
+  const near = new THREE.PerspectiveCamera();
+  const V = 4, peds = createPeds(sc, near), cars = createCars(sc, near), wild = createWildlife(sc, near);
+  const none = () => { peds.draw([]); cars.draw([]); wild.draw({ birds: [], ducks: [], fish: [] }); };
+  const fig = (v, o = {}) => ({ state: 'walk', look: [0, v, 0], key: 1, x: 0, y: 0, z: -0.012, dx: 0, dy: -1, sc: 1, phase: 0, ...o });
+  const face = (yaw) => ({ dx: Math.sin(yaw), dy: -Math.cos(yaw) });
+  if (t.residents.species) {
+    const NAMES = ['fox', 'rabbit', 'badger', 'hedgehog', 'squirrel', 'beaver', 'deer', 'otter', 'owl', 'mole', 'boar', 'bear'];
+    for (let v = 0; v < t.residents.species.count; v++) entries.push({ name: NAMES[v], size: v === 6 || v === 11 || v === 10 ? 1.0 : 0.62, views: [
+      () => peds.draw([fig(v, face(0.6))]), () => peds.draw([fig(v, face(1.5708))]), () => peds.draw([fig(v, { ...face(1.2), phase: 0.9 + v, key: 3 })]), () => peds.draw([fig(v, face(-2.3))]),
+    ] });
+  }
+  t.mobility.vehicles.forEach((k, ki) => {
+    const car = (yaw, far = 0, dist = 0) => () => { near.position.set(0, 0.2, far ? 30 : 1.5); const c = { id: dist, kind: ki, body: ki, x: 0, y: 0, z: -0.02 - k.travelHeight, sc: 1, ...face(yaw) }; cars.draw([c]); };
+    entries.push({ name: k.id, size: 1.3, views: [car(0.6), car(1.5708), car(-2.3), car(0.6, 1)] });
+  });
+  if (t.openSea.wildlife) {
+    const bird = (yaw, flying) => () => wild.draw({ birds: [{ id: 0, x: 0, y: 0, z: 0, yaw: yaw - Math.PI / 2, flying, flap: 1 }], ducks: [], fish: [] });
+    const duck = (yaw, id, young) => () => wild.draw({ birds: [], fish: [], ducks: [{ id, x: 0, y: 0, z: 0, yaw: yaw - Math.PI / 2, ashore: true, young }] });
+    entries.push({ name: 'bird', size: 0.5, views: [bird(0.6, false), bird(1.5708, false), bird(0.9, true), bird(-2.3, false)] });
+    entries.push({ name: 'drake', size: 0.55, views: [duck(0.6, 0), duck(1.5708, 0), duck(-2.3, 0), duck(0.6, 0, true)] });
+    entries.push({ name: 'duck', size: 0.55, views: [duck(0.6, 1), duck(1.5708, 1), duck(-2.3, 1), duck(1.5708, 1, true)] });
+  }
+  const statics = (await import('/src/theme/statics.ts').catch(() => null))?.statics?.(t.id) ?? [];
+  for (const s of statics) {
+    const b = new (await import('/src/theme/geo.ts')).Builder(), b2 = new b.constructor();
+    s.build(b); s.build(b2);
+    const mesh = new THREE.Mesh(b.geometry(), new THREE.MeshLambertMaterial({ vertexColors: true }));
+    mesh.visible = false; sc.add(mesh);
+    entries.push({ name: s.name, size: s.size, views: [0.6, 1.5708, -2.3, -0.9].map((yaw) => () => { mesh.visible = true; mesh.rotation.y = yaw; }), hide: () => { mesh.visible = false; } });
+  }
+  const per = entries.length > 7 ? 2 : 1, cw = Math.floor(1400 / (V * per)), ch = Math.floor(cw * 0.82), rows = Math.ceil(entries.length / per);
+  const W = cw * V * per, H = ch * rows, r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  r.setSize(W, H); r.setClearColor(0xd3e2d4); r.autoClear = false; r.clear(); r.setScissorTest(true);
+  for (let e = 0; e < entries.length; e++) {
+    const en = entries[e], s = en.size;
+    const cam = new THREE.OrthographicCamera(-s / 2, s / 2, s * 0.41, -s * 0.41, 0.1, 20);
+    cam.position.set(0, 2, 4); cam.lookAt(0, 0, 0); cam.position.y += s * 0.2; 
+    for (let v = 0; v < V; v++) {
+      none(); for (const o of entries) o.hide?.();
+      near.position.set(0, 0.2, 1.5);
+      en.views[v]();
+      const x = ((e % per) * V + v) * cw, y = H - (Math.floor(e / per) + 1) * ch;
+      r.setViewport(x, y, cw, ch); r.setScissor(x, y, cw, ch); r.clear(); r.render(sc, cam);
+    }
+  }
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d'); g.drawImage(r.domElement, 0, 0); g.fillStyle = '#23302a'; g.font = 'bold 15px sans-serif';
+  entries.forEach((en, e) => g.fillText(en.name, (e % per) * V * cw + 6, Math.floor(e / per) * ch + 16));
+  return cv.toDataURL('image/jpeg', 0.9);
+};
+
+const data = await page.evaluate(sheet === 'animals' ? animals : people);
 writeFileSync(`${OUT}${world}.jpg`, Buffer.from(data.split(',')[1], 'base64'));
 console.log(world, errors.length ? 'ERRORS ' + errors.slice(0, 3).join(' | ') : 'no console errors');
 await f.close();
