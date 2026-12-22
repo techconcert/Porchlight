@@ -6,7 +6,7 @@ import { createWorld } from '../world';
 import { TERRAIN_SEG } from '../config';
 import { EDGE_SLOT, PLINTH_SLOT, Plinth } from './plinth';
 
-/** R4.4 terrain rendering: groundAt, the subdivided plinth and its cut-outs (docs/specs/v4-heights.md 2.3, 7). */
+/** R4.4 terrain rendering: groundAt, the subdivided plinth and its cut-outs (docs/engine-notes.md 2.3, 7). */
 describe('groundAt', () => {
   it('equals the vertex ground height at vertices and agrees on both sides of every shared edge (3 seeds)', () => {
     for (const seed of [1, 2, 3]) {

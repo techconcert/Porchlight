@@ -1,4 +1,4 @@
-// The memory book (#78, docs/specs/r7-78.md): one page per in-game week, made by comparing the town with how the week began. Pure; the UI is ui/book.ts.
+// The memory book (#78, docs/engine-notes.md): one page per in-game week, made by comparing the town with how the week began. Pure; the UI is ui/book.ts.
 import type { Built } from '../theme/keeps';
 import type { Tally } from './tally';
 

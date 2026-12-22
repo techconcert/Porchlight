@@ -10,7 +10,7 @@ import { generateTown } from '../town/generate';
 import { createSea } from './sea';
 import { BANK_EASE, BANK_SLACK, fallCode, fallEase, fallEdges, fallLift, liftWeight, subdivide } from './falls';
 
-/** R4.10 rivers on levels (#57): rapids and waterfalls (docs/specs/v4-heights.md section 4). */
+/** R4.10 rivers on levels (#57): rapids and waterfalls (docs/engine-notes.md section 4). */
 const WATER_LIT = 100;
 interface Chain { vs: number[]; w: World; nbrs: number[][] }
 

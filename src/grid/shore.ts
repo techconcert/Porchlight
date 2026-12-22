@@ -2,7 +2,7 @@ import { ISLAND_SCALE, LEGACY_RIM, QUAD } from '../config';
 import { makeRng } from './rng';
 
 /**
- * The coastline (docs/specs/v3-infinity-island.md 1): one seeded scalar field, negative on land, zero at the waterline, growing seaward (distance-like, not an exact distance).
+ * The coastline (docs/engine-notes.md 1): one seeded scalar field, negative on land, zero at the waterline, growing seaward (distance-like, not an exact distance).
  * It is the smooth minimum of the v2 disc (r - LEGACY_RIM) and a noise coastline (lobes and bays outside the disc, plus a curved spit), and a smooth minimum is never above its inputs,
  * so noise can only add land: the island is never smaller than the old disc. Pure: no Three.js, no grid.
  */

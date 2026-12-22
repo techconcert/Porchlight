@@ -1,4 +1,4 @@
-// House names and chosen shop signs (R7 #74, docs/specs/r7-74.md). Both are kept per vertex, so they survive edits that change a building's id; pure functions.
+// House names and chosen shop signs (R7 #74, docs/engine-notes.md). Both are kept per vertex, so they survive edits that change a building's id; pure functions.
 import type { Occupancy } from '../grid/occupancy';
 import { theme } from '../theme';
 import type { Building } from './buildings';

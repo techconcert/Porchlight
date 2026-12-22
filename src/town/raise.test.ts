@@ -9,7 +9,7 @@ import { theme } from '../theme';
 import { TOOLS } from '../ui/tools';
 import { liftTerrain } from './raise';
 
-/** R4.5 Raise and Lower tools, and R4.6 picking on slopes (docs/specs/v4-heights.md 8, 10). */
+/** R4.5 Raise and Lower tools, and R4.6 picking on slopes (docs/engine-notes.md 8, 10). */
 const world = (seed = 1) => createWorld(new Scene(), seed, 10);
 /** First buildable vertex (by index) with nothing on it and every neighbour free, that satisfies `ok`. */
 const free = (w: ReturnType<typeof world>, nbrs: number[][], ok: (v: number) => boolean) => {

@@ -15,7 +15,7 @@ import { MOUTH_D } from '../modules/layout';
 const MOUTH_D_STR = MOUTH_D.toFixed(3);
 
 /**
- * The sea, the beach and the seabed (docs/specs/v3-infinity-island.md 6 and 7): global pieces, three draw calls.
+ * The sea, the beach and the seabed (docs/engine-notes.md 6 and 7): global pieces, three draw calls.
  *  - Shore plane: a flat plane at meadow height (y = 0) that is the grass, the beach and the edge of the land, drawn per pixel from the same smooth distance texture as the sea: grass up to the smooth land edge,
  *    a thin sand strip, then it is discarded at the waterline, so the visible edge of the land is one smooth curve however coarse any mesh is. It uses the plinth's material, so lighting, shadows and the night tint match.
  *  - Seabed: one vertex-coloured polar mesh around the island (fine rings through the shallows, coarse beyond), heights and colours from `grid.seabed` (meadow fading to sand at the shore,

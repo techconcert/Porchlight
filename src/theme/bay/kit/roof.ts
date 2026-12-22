@@ -81,7 +81,7 @@ export interface RoofCtx {
   prof?: number; half?: number; wide?: number; bell?: number;
   /** This cell draws the cupola at the apex of this corner. */
   cupola?: boolean;
-  /** Kit v2 (docs/specs/kit-v2.md): the roof surface, tiles, caps and rims are built per building (roof2.ts); this corner draws only gable ends, finials and cupolas. */
+  /** Kit v2 (docs/visual-guide.md): the roof surface, tiles, caps and rims are built per building (roof2.ts); this corner draws only gable ends, finials and cupolas. */
   kit2?: boolean;
   /** Probability of a dormer per eligible corner (default 0.4). */
   dormerP?: number;

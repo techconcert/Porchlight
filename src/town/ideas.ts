@@ -1,4 +1,4 @@
-// Optional ideas (#77, docs/specs/r7-77.md): which three a session gets, and how each one is noticed as done. Pure; the card is ui/ideas.ts.
+// Optional ideas (#77, docs/engine-notes.md): which three a session gets, and how each one is noticed as done. Pure; the card is ui/ideas.ts.
 import type { Idea } from '../theme/keeps';
 import type { Tally } from './tally';
 

@@ -6,7 +6,7 @@ import { launch } from './fixtures.mjs';
 const world = process.env.WORLD ?? 'kelp', dir = world === 'kelp' ? 'kelp' : 'wild';
 const OUT = process.env.OUT ?? `/mnt/project-files/r14/${dir}/`;
 mkdirSync(OUT, { recursive: true });
-const f = await launch({ port: +(process.env.PORT ?? 5184), dsf: 1, frozen: true, query: `?world=${world}&worlds=all` });
+const f = await launch({ port: +(process.env.PORT ?? 5184), dsf: 1, frozen: true, query: `?world=${world}&worlds=all${process.env.KIT2 ? "&kit2=1" : ""}` });
 const { page, errors, wait, at } = f;
 await page.evaluate((sd) => { window.porchlight.view.controls.maxDistance = 1000; window.porchlight.generate(sd); }, +(process.env.SEED ?? 7));
 await wait(2500);

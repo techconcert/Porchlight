@@ -2,14 +2,14 @@
 export const MAX_FLOORS = 10;
 
 /**
- * Scale bible (docs/design-guidelines.md, "Scale"). One person's height P is the unit; every size below is a ratio of it.
+ * Scale bible (docs/visual-guide.md, "Scale"). One person's height P is the unit; every size below is a ratio of it.
  * The street cross-section (two lanes, two sidewalks, a curbside bay) fixes how wide a quad must be, so the grid is
  * scaled to fit the people and cars rather than the other way round.
  */
 export const P = 0.25;
 /** Scale bible (spec art-direction section 9): person 1.3 P, door 1.9 P, hatchback 2.3 P (cars and vans 1.15x the old size). */
 export const PERSON_H = 1.3 * P;
-/** Terrain levels (v4 heights, docs/specs/v4-heights.md section 2.2): the highest level, the height of one level (one person), the river drop in levels that makes a waterfall, the largest level step between connected road vertices. */
+/** Terrain levels (v4 heights, docs/engine-notes.md section 2.2): the highest level, the height of one level (one person), the river drop in levels that makes a waterfall, the largest level step between connected road vertices. */
 export const MAX_LEVEL = 5;
 /** Largest level step between a terrain vertex and its downhill parent in `makeTerrain` (a 3-step cliff can carry a waterfall, never more). */
 export const STEP_MAX = 3;
@@ -59,7 +59,7 @@ export const GRID_SEED = 1;
 export const LATTICE_EDGE = QUAD / 0.453;
 export const RELAX_ITERATIONS = 200;
 /**
- * v3 coastline (docs/specs/v3-infinity-island.md 1 and 2). LEGACY_RIM: the largest radius of the v2 round island (hex radius 7 pulled toward a circle by 0.85), the land never gets smaller than this disc.
+ * v3 coastline (docs/engine-notes.md 1 and 2). LEGACY_RIM: the largest radius of the v2 round island (hex radius 7 pulled toward a circle by 0.85), the land never gets smaller than this disc.
  * SHALLOW_QUADS: width of the buildable shallows in quads. BUILD_DEPTH: seabed depth below the sea at the limit of the shallows (houses, piers, stilts); ROAD_DEPTH: causeways (v3 #37).
  * LAND_BED: seabed height at the land edge (the terrain mesh is the meadow there: same height, same colour, so the cells' raw outline never shows); BEACH_DROP: how far the beach falls from there to the waterline and a little beyond.
  */
@@ -86,7 +86,7 @@ export const DISTRICT_SIZE = 5 * QUAD;
 export const CHUNK_SIZE = 11.8;
 
 /**
- * Distance tiers per quad column (docs/specs/art-rollout.md 5.2): ring radii in world units from the camera, hysteresis (fraction of the radius),
+ * Distance tiers per quad column (docs/visual-guide.md 5.2): ring radii in world units from the camera, hysteresis (fraction of the radius),
  * caps in building cells (quad x floor) shown at tier 0 and tier 1 at once, and the idle build budget per frame in ms. `detail`: distance (world units) beyond which a far copy leaves out its small parts (timber, rails, shutters).
  */
 /** Detail rings of the props (world units from the camera): trees, gardens, people, cars; same camera distance rule and hysteresis idea as the buildings. */

@@ -1,5 +1,5 @@
 import { theme } from '../theme';
-/** Seasons (R7 #84, docs/specs/r7-84.md): looks only. In `auto` the year turns slowly, starting in summer (the town's everyday look). */
+/** Seasons (R7 #84, docs/engine-notes.md): looks only. In `auto` the year turns slowly, starting in summer (the town's everyday look). */
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
 export type SeasonPick = 'auto' | Season;
 export const SEASON_PICKS: readonly SeasonPick[] = ['auto', 'spring', 'summer', 'autumn', 'winter'];

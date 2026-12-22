@@ -57,7 +57,7 @@ export function wallSlots(grid: Grid, occ: Occupancy, corners = false): Map<stri
 /**
  * Street decor, a pure function of the town and the map seed: every choice is a hash of the slot (quad, vertex, vertex) and the seed, so a rebuild changes nothing and an edit only changes the slots it touches.
  * Wall props stand on the sidewalk strip against straight ground-floor walls facing a road (never on asphalt, never toward another building, never on a slope, never at a garage); a door's own slot gets a
- * pot, chair or post box beside the door. Strings (bunting or lights) cross a few short straight streets with a shop on a side. See docs/specs/r6-73.md.
+ * pot, chair or post box beside the door. Strings (bunting or lights) cross a few short straight streets with a shop on a side. See docs/engine-notes.md.
  */
 export function placeDecor(grid: Grid, occ: Occupancy, nbrs: number[][], buildings: Building[], lamps: { x: number; y: number }[], seed = 0): { decor: PlacedDecor[]; strings: PlacedString[] } {
   const kit = theme().props.decor, slots = wallSlots(grid, occ);

@@ -4,7 +4,7 @@ import {
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import type { gradeParams } from '../ui/photo-logic';
 
-/** Photo mode only: tilt-shift depth of field and colour grade (docs/specs/r6-79.md). Built on first entry; normal play never touches it. */
+/** Photo mode only: tilt-shift depth of field and colour grade (docs/engine-notes.md). Built on first entry; normal play never touches it. */
 export interface PassParams {
   /** View-space distance that is sharp. */
   focus: number;

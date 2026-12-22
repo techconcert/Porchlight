@@ -8,7 +8,7 @@ import { WALL_SURFACE, key, wallSlots } from './decor';
 import { entryOf } from './names';
 
 /**
- * Shop trades (R6 #70, docs/specs/r6-70.md). A shop's trade is a pure function of its id, its surroundings and the map seed: every trade of the theme scores
+ * Shop trades (R6 #70, docs/engine-notes.md). A shop's trade is a pure function of its id, its surroundings and the map seed: every trade of the theme scores
  * `weight * (1 + sum(near[k] * fact[k])) * (0.6 + 0.8 * hash)` and the best wins, with a 6 percent score for a trade a shop within NEIGHBOUR_R already has (shops are taken in id order).
  * The theme owns the trades, their weights and what they favour; this owns the facts and the rules.
  */
