@@ -1,4 +1,4 @@
-import { BufferGeometry, Color, DoubleSide, MeshBasicMaterial, Vector3, Float32BufferAttribute, InstancedBufferAttribute, InstancedMesh, MeshLambertMaterial, Object3D, type PerspectiveCamera, type Scene } from 'three';
+import { BufferGeometry, Color, DoubleSide, FrontSide, MeshBasicMaterial, Vector3, Float32BufferAttribute, InstancedBufferAttribute, InstancedMesh, MeshLambertMaterial, Object3D, type PerspectiveCamera, type Scene } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MAX_CARS, MAX_VISIBLE_WALKERS, PROP_RINGS } from '../config';
 import { beam, blob, Builder, col } from '../theme/geo';
@@ -111,7 +111,7 @@ export function createPeds(scene: Scene, camera: PerspectiveCamera) {
   const skins = theme().palette.skin.map((c) => new Color(c)), hairs = (theme().residents.hairs ?? HAIRS).map((c) => new Color(c));
     // One material per species when the theme has animals (each swings its legs from its own hip height, diagonal pairs together: a trot); people share one.
   const pedMat = (hip: number | null) => {
-    const m = new MeshLambertMaterial({ vertexColors: true }), H = hip === null ? '0.13' : hip.toFixed(4);
+    const m = new MeshLambertMaterial({ vertexColors: true, side: hip === null ? DoubleSide : FrontSide }), H = hip === null ? '0.13' : hip.toFixed(4);
     m.onBeforeCompile = (sh) => {
       if (hip === null) { // people: colours per resident, and the pose (theme/people.ts `aRig`)
         sh.vertexShader = sh.vertexShader

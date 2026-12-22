@@ -27,8 +27,8 @@ const data = await page.evaluate(async () => {
   rows.forEach(([name, yaw], row) => {
     for (let i = 0; i < 8; i++) {
       const x = (i - 3.5) * 0.43, y = 1.1 - row * 0.52;
-      const fig = { state: 'walk', look: [i % 8, 0, 0], x, y: 0, z: y - 0.07, dx: Math.sin(yaw), dy: -Math.cos(yaw), sc: 1, phase: name === 'walking' ? 1.1 + i * 0.35 : 0, squash: name === 'sitting' ? 0.45 : name === 'working' && act.id === 'hoe' ? 0.9 : 1 };
-      fig.look[2] = (i + 8 - fig.look[0]) % 8;
+      const skin = (i * 3) % theme().palette.skin.length; // (the game hashes a tone per resident: show the spread)
+      const fig = { state: 'walk', look: [(i - skin + 16) % 8, 0, skin], x, y: 0, z: y - 0.07, dx: Math.sin(yaw), dy: -Math.cos(yaw), sc: 1, phase: name === 'walking' ? 1.1 + i * 0.35 : 0, squash: name === 'sitting' ? 0.45 : name === 'working' && act.id === 'hoe' ? 0.9 : 1 };
       (name === 'working' ? work : walk).push(name === 'working' ? { ...fig, kind: act.id } : fig);
     }
   });

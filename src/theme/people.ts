@@ -133,8 +133,8 @@ export function buildPerson(b: Builder, kind: PersonKind, x: number, z: number, 
   const blush: RGB = live ? BLUSH_MARK : [sk[0] * BLUSH[0], sk[1] * BLUSH[1], sk[2] * BLUSH[2]];
   const hr = child ? 0.058 : 0.052, headY = child ? 0.214 : 0.218;
   const lower = o.lower ?? 'trousers', H = HIP * k;
-  // an elder stoops a little; a seated figure has its thighs forward and its hips down on the seat
-  b.xf = (p) => { const zz = p[2] + (elder ? Math.max(0, p[1] - 0.1) * 0.2 : 0); return xf([(p[0] * cs + zz * sn) * k + x, p[1] * k, (-p[0] * sn + zz * cs) * k + z]); };
+  // an elder's shoulders and head come forward a little (the back rounds; the legs stay upright); a seated figure has its thighs forward and its hips down on the seat
+  b.xf = (p) => { const zz = p[2] + (elder ? smooth01(0.12, 0.215, p[1]) * 0.013 : 0); return xf([(p[0] * cs + zz * sn) * k + x, p[1] * k, (-p[0] * sn + zz * cs) * k + z]); };
   const prevRig = b.rig;
   const n = (full: number) => Math.max(4, Math.round(full * [1, 0.62, 0.42][lod]!));
   let part = 0;
@@ -347,7 +347,7 @@ export function buildPerson(b: Builder, kind: PersonKind, x: number, z: number, 
           }
         }
         if (c.style !== STYLE.BALD) patch(0, -0.47, 0.14, 0.032, MOUTH, 1, 0.075); // a smile
-        if (lod === 0) { rigged(PART.HEAD, 0, none); ell(headPt(0, -0.24, 0.99), [hr * 0.1, hr * 0.085, hr * 0.09], c.skin(0.93), 0.55); } // a button nose
+        if (lod === 0) { rigged(PART.HEAD, 0, none); ell(headPt(0, -0.24, 1.02), [hr * 0.13, hr * 0.11, hr * 0.15], c.skin(0.95), 0.6); } // a button nose
       } else for (const sg of [-1, 1]) patch(sg * 0.37, -0.07, 0.13, 0.18, EYE);
     }
     // ---- beard

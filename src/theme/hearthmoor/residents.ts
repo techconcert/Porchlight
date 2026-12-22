@@ -26,14 +26,16 @@ const hearth: Outfit = {
     if (c.woman) {
       c.apron(0.03, 0.106, linen);
       if (c.seed % 8 === 4) { c.shell(1.16, { front: 0.62, side: 0.2, back: -0.3, lift: 0.06 }, capC); return; } // a kerchief over the braid
-      c.shell(1.18, { front: 0.6, side: -0.85, back: -1.35, flare: 0.14, lift: 0.04 }, linen); // a wimple and veil
+      c.shell(1.15, { front: 0.6, side: -0.8, back: -1.0, flare: -0.24, lift: 0.04 }, linen); // a wimple and veil, close round the head and in at the nape
+      // its drape: in to the nape, out over the shoulders, open in front
+      c.loft([[0.137, 0.054, 0.041, mulc(linen, 0.86)], [0.15, 0.049, 0.037, linen], [0.163, 0.034, 0.032, linen], [0.178, 0.033, 0.039, linen]], 1, Math.PI * 0.42, Math.PI * 1.58);
       if (c.lod < 2) c.roll(0.164, 0.008, 0.004, linen, 0.026, 0.026);
       return;
     }
     if (c.lod < 2) c.ell([0.026, 0.1, c.girthAt(0.1)[1] + 0.002], [0.011, 0.013, 0.008], leather, 0.6); // a belt pouch
     if (c.seed % 3 === 0) { // a hood with its shoulder cape
       const hood = CAPS[(c.seed >> 1) % 2 ? 1 : 3]!;
-      c.shell(1.24, { front: 0.6, side: -0.9, back: -1.1, flare: 0.1, lift: 0.08 }, hood);
+      c.shell(1.19, { front: 0.6, side: -0.9, back: -1.0, flare: -0.18, lift: 0.08 }, hood);
       c.loft([[0.13, 0.062, 0.045, mulc(hood, 0.8)], [0.137, 0.061, 0.045, hood], [0.155, 0.047, 0.036, hood], [0.168, 0.024, 0.023, hood]]);
       c.tube([[0, hy + hr * 0.2, -hr * 1.18], [0, hy - hr * 0.5, -hr * 1.42], [0, hy - hr * 1.15, -hr * 1.3]], [hr * 0.3, hr * 0.18, hr * 0.05], [hood, hood, hood]);
     } else if (c.seed % 3 === 1) c.hat(1.14, 0.6, 1.56, 0.5, capC, leather);
