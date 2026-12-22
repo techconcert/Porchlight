@@ -262,7 +262,7 @@ function damQuadrant(K: Kit, at: (u: number, t: number, z: number) => V3, a: boo
   const n = lod ? 14 : 58; // (a heap of sticks and mud: they stick out on every side)
   for (const [ai, arm] of arms.entries()) for (let i = 0; i < n; i++) {
     const h = (j: number) => rnd(id + ai * 997, i * 13 + j), l = h(1), crest = i % 5 === 0, c = (crest ? (h(2) - 0.5) * 0.7 : (h(2) - 0.5) * 2.3) * W, z = crest ? TOP - 0.005 : TOP - 0.02 - 0.22 * Math.abs(c / W) ** 2 * h(3);
-    const along = 0.14 + 0.16 * h(4), turn = (i % 2 ? 1 : -1) * (crest ? 0.3 + 0.5 * h(5) : 0.6 + 1.0 * h(5)), dl = (Math.cos(turn) * along) / 2, dc = (Math.sin(turn) * along) / 2, w = (crest ? 0.05 : 0.022 + 0.02 * h(6)) * (lod ? 1.5 : 1);
+    const along = 0.2 + 0.2 * h(4), turn = (i % 2 ? 1 : -1) * (crest ? 0.3 + 0.5 * h(5) : 0.6 + 1.0 * h(5)), dl = (Math.cos(turn) * along) / 2, dc = (Math.sin(turn) * along) / 2, w = (crest ? 0.045 : 0.018 + 0.016 * h(6)) * (lod ? 1.5 : 1);
     const A = arm(Math.max(0, l - dl), c - dc * 1.5, z - 0.035 * h(7)), B = arm(Math.min(1, l + dl), c + dc * 1.5, z + 0.075 * h(8));
     K.beam(A, B, [0, 0, 1], w, w, i % 6 === 1 ? SLOT.PLANK : SLOT.TIMBER, 0.75 + 0.7 * h(9), w * 0.45);
   }

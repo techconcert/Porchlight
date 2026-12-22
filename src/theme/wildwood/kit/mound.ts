@@ -218,7 +218,7 @@ function pond(K: Kit, segs: [V3, V3][], xy: (s: number, t: number) => [number, n
     const G = Array.from({ length: n + 1 }, (_, i) => Array.from({ length: n + 1 }, (_, j) => { const [x, y, d] = clip(...xy(i / n, j / n), r); return { p: [x, y, z] as V3, sh: shade(Math.min(d, r) / r) }; }));
     for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const a = G[i]![j]!, b = G[i + 1]![j]!, c = G[i + 1]![j + 1]!, d = G[i]![j + 1]!; K.quad(a.p, b.p, c.p, d.p, slot, [0, 0, 1], [a.sh, b.sh, c.sh, d.sh], ns); }
   };
-  sheet(POND + 0.11, 0.008, SLOT.PLANK, (t) => 1.05 - 0.45 * t * t);
+  sheet(POND + 0.11, 0.008, SLOT.MEADOW, (t) => 1.1 + 0.65 * t * t); // (a muddy edge fading into the grass)
   sheet(POND, 0.016, SLOT.WATER, (t) => Math.max(0.15, 1 - t * t));
   const V0 = segs[0]![0], rnd2 = (i: number, j: number) => rnd(id + 77, i * 13 + j);
   // the shore: points on the outline, round the directions this quadrant covers
