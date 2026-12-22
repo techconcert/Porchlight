@@ -290,7 +290,16 @@ export function placeProps(grid: Grid, occ: Occupancy, nbrs: number[][], buildin
 
 const yardCache = new WeakMap<Grid, { seed: number; style: object; at: Map<number, { key: string; items: PlacedYard[] }> }>();
 /** How much room each yard kind takes (radius), in YARD order. */
-const YARD_R = [0.2, 0.19, 0.08, 0.34, 0.34, 0.19, 0.32, 0.3, 0.17];
+const YARD_R = [0.2, 0.19, 0.08, 0.34, 0.34, 0.19, 0.32, 0.3, 0.17, 0.2];
+
+/** A composed home garden, in the frame of its house: [kind, forward (towards the house), sideways, size, turned along the forward axis], forward and sideways in shares of the cell's reach. */
+type Plot = readonly (readonly [kind: number, f: number, s: number, size: number, along?: boolean])[];
+const HEDGE: Plot = [[3, -0.8, -0.38, 0.95], [3, -0.8, 0.38, 0.95]], WALK: Plot = [[7, 0.55, 0, 0.9, true]];
+const PLOTS: readonly Plot[] = [
+  [...HEDGE, ...WALK, [6, -0.1, -0.5, 1], [6, -0.1, 0.5, 1], [2, 0.5, 0.55, 1]], // vegetable beds either side of the path
+  [...HEDGE, ...WALK, [9, -0.3, 0.1, 1.1], [0, -0.25, -0.55, 1.25], [1, 0.2, 0.55, 1.1], [1, 0.55, -0.5, 0.9]], // a bench by a big bush, facing the house
+  [...WALK, [4, -0.8, -0.4, 0.95], [4, -0.8, 0.4, 0.95], [1, -0.4, -0.45, 1.2], [1, -0.4, 0, 1], [1, -0.4, 0.45, 1.2], [0, 0.45, 0.6, 0.9]], // a picket fence with a flower border
+];
 
 /**
  * Yards and undergrowth: on every free meadow vertex (so never on a road, walkway, door, site or water) a few small things scattered inside its dual cell, more and tidier ones beside homes. Kept clear of
@@ -317,11 +326,23 @@ function placeYard(grid: Grid, occ: Occupancy, nbrs: number[][], homeAt: Readonl
     const weights = home === undefined ? st.open : st.home, sum = weights.reduce((a, b) => a + b, 0);
     const reach = 0.62 * Math.min(...nbrs[v]!.map((u) => Math.hypot(P[u * 2]! - vx, P[u * 2 + 1]! - vy)));
     const facing = home === undefined ? rng() * 6.2832 : Math.atan2(P[home * 2 + 1]! - vy, P[home * 2]! - vx);
-    const want = home !== undefined ? 8 : st.bare && unit(v, 74) < st.bare ? 0 : 4, mine: PlacedYard[] = [];
+    let want = home !== undefined ? 8 : st.bare && unit(v, 74) < st.bare ? 0 : 4;
+    const mine: PlacedYard[] = [], composed = !!st.composed && !court.has(v);
+    if (composed && home !== undefined) {
+      const fx = Math.cos(facing), fy = Math.sin(facing), span = reach * 0.95;
+      for (const [kind, f, side, s, along] of PLOTS[hash(v, 75) % PLOTS.length]!) {
+        const x = vx + (fx * f - fy * side) * span, y = vy + (fy * f + fx * side) * span;
+        if (!inCell(grid, v, x, y) || (garden.has(v) && Math.hypot(x - vx, y - vy) < 0.62 + YARD_R[kind]! * 0.5) || trunks.get(v)?.some((t) => Math.hypot(t.x - x, t.y - y) < 0.09 + YARD_R[kind]! * 0.5)) continue;
+        mine.push({ v, x, y, kind, yaw: along ? facing : facing + Math.PI / 2, s, variant: hash(v, 76) & 1 });
+      }
+      want = 0;
+    }
+    // (open land, composed: everything gathers round one point, a clump with grass between)
+    const ca = rng() * 6.2832, cd = composed && home === undefined ? 0.4 * reach : 0, cx = vx + Math.cos(ca) * cd, cy = vy + Math.sin(ca) * cd, spread = composed ? 0.6 * reach : reach;
     for (let i = 0; i < want * 3 && mine.length < want; i++) {
       let pick = rng() * sum, kind = 0;
       while (kind < weights.length - 1 && (pick -= weights[kind]!) > 0) kind++;
-      const a = rng() * 6.2832, d = Math.sqrt(rng()) * reach, x = vx + Math.cos(a) * d, y = vy + Math.sin(a) * d, s = 0.85 + 0.35 * rng(), r = YARD_R[kind]! * s, turn = rng(), variant = rng() < 0.5 ? 0 : 1;
+      const a = rng() * 6.2832, d = Math.sqrt(rng()) * spread, x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d, s = 0.85 + 0.35 * rng(), r = YARD_R[kind]! * s, turn = rng(), variant = rng() < 0.5 ? 0 : 1;
       // fences, hedges and beds lie square to the house; the rest turn freely
       const yaw = kind === 3 || kind === 4 || kind === 6 || kind === 7 ? facing + Math.PI / 2 + (turn < 0.3 ? Math.PI / 2 : 0) : turn * 6.2832;
       if (!inCell(grid, v, x, y) || [0, 1.57, 3.14, 4.71].some((q) => !inCell(grid, v, x + Math.cos(q) * r * 0.6, y + Math.sin(q) * r * 0.6))) continue;

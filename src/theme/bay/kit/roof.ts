@@ -309,7 +309,7 @@ export function dormerWanted(S: RoofSurf, canon: readonly number[], k: number, o
 export function dormerSite(S: RoofSurf, k: number, alongT: boolean): { base: V3; dir: [number, number]; g: number } | null {
   const sd = 0.86, td = 0.5, surf = (a: number, x: number) => (alongT ? S.p3(x, a) : S.p3(a, x)), base = alongT ? S.p3(td, sd) : S.p3(sd, td), eps = 0.05;
   const g = (surf(sd - eps, 0.5)[2] - surf(sd + eps, 0.5)[2]) / (2 * eps * HALF);
-  if (g < 0.2) return null;
+  if (g < 0.7) return null; // (on a flat or low roof a dormer stands proud of the ridge and reads as a ledge from behind)
   const dirv: V3 = alongT ? [Math.sign(mid((k + 3) % 4)[0] - P[k]![0]), Math.sign(mid((k + 3) % 4)[1] - P[k]![1]), 0] : [Math.sign(mid(k)[0] - P[k]![0]), Math.sign(mid(k)[1] - P[k]![1]), 0];
   return { base, dir: [dirv[0], dirv[1]], g };
 }

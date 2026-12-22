@@ -4,7 +4,7 @@ import { Builder, V, RGB, col, mulc, rnd, blob } from './geo';
 import { crown, tuft, type Tones } from './foliage';
 import type { PropKit } from './types';
 
-export const YARD = { bush: 0, flowers: 1, tuft: 2, hedge: 3, fence: 4, store: 5, bed: 6, stones: 7, rock: 8 } as const;
+export const YARD = { bush: 0, flowers: 1, tuft: 2, hedge: 3, fence: 4, store: 5, bed: 6, stones: 7, rock: 8, bench: 9 } as const;
 export interface YardStyle {
   greens: readonly Tones[];
   blooms: readonly number[];
@@ -16,6 +16,8 @@ export interface YardStyle {
   groves: number;
   /** Share of free open vertices left bare (clean snow between the yards). */
   bare?: number;
+  /** Yards are laid out as gardens (hedge at the back, a path to the door, beds or a bench or a flower border) and open land is planted in clumps, not scattered. */
+  composed?: boolean;
   /** Snow lies on bushes and hedges. */
   snow?: boolean;
 }
@@ -63,6 +65,8 @@ export function yardModel(b: Builder, p: PropKit, st: YardStyle, kind: number, v
   } else if (kind === YARD.bed) {
     if (!lod) p.vegBed(b, 0, 0, 0.6, 0.38, 0);
     else { blob(b, [0, 0, 0], [0.32, 0.03, 0.2], () => col(0x8a6444), { rows: 2, cols: 6 }); b.leaf = 1; for (let i = 0; i < 6; i++) tuft(b, [-0.2 + (i % 3) * 0.2, 0.05, i < 3 ? -0.09 : 0.09], [0, 1, 0.1], 0.14, g[1 + (i % 2)]!); b.leaf = 0; }
+  } else if (kind === YARD.bench) {
+    p.bench(b, 0, 0, lod * 2);
   } else if (kind === YARD.stones) {
     const c = col(st.rock);
     for (let i = 0; i < 4; i++) blob(b, [-0.27 + i * 0.18, 0.004, (rnd(v, i) - 0.5) * 0.09], [0.072, 0.018, 0.064], (j) => mulc(c, j === 0 ? 1.18 : 0.92 + 0.14 * rnd(v, i, 1)), { rows: 2, cols: lod ? 5 : 8, rot: i });

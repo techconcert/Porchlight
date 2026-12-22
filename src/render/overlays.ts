@@ -62,7 +62,8 @@ export function createCrossings(scene: Scene) {
   if (theme().build.lane) return () => undefined; // unpaved lanes have no painted crossings
   return (data: TownData) => {
     if (mesh) { scene.remove(mesh); mesh.geometry.dispose(); mesh = null; }
-    const { walks: g } = data, pos: number[] = [], Y = 0.026, HALF_W = 0.04, HALF_L = 0.17, STEP = 0.16, EDGE = SIDEWALK_M / 2 + 0.03;
+    const { walks: g } = data, pos: number[] = [], laid: [number, number, number][] = [], Y = 0.026, HALF_W = 0.04, HALF_L = 0.17, STEP = 0.16, EDGE = SIDEWALK_M / 2 + 0.03;
+    let zebra = 0;
     g.adj.forEach((es, a) => es.forEach((e) => {
       if (!e.cross || !e.axis || e.to < a) return;
       // Stripes lie exactly along the road (not across the walking line, which is skew on the relaxed grid, so they fanned out at corners).
@@ -70,10 +71,14 @@ export function createCrossings(scene: Scene) {
       const n = Math.floor((len - 2 * EDGE) / STEP);
       for (let i = 0; i <= n; i++) {
         const t = (len - n * STEP) / 2 + i * STEP, cx = g.x[a]! + (dx * t) / len, cy = g.y[a]! + (dy * t) / len;
+        // (two crossings of a sharp junction would lay their stripes over each other and fan into a chevron: the first one keeps the spot)
+        if (laid.some(([x, y, z]) => z !== zebra && Math.hypot(x - cx, y - cy) < 2 * HALF_L)) continue;
+        laid.push([cx, cy, zebra]);
         const at = (w: number, l: number) => [cx + px * w + rx * l, cy + py * w + ry * l] as const;
         const p = [at(-HALF_W, -HALF_L), at(-HALF_W, HALF_L), at(HALF_W, HALF_L), at(HALF_W, -HALF_L)];
         for (const k of [0, 1, 2, 0, 2, 3]) pos.push(p[k]![0], Y + hAt(g, p[k]![0], p[k]![1]), -p[k]![1]);
       }
+      zebra++;
     }));
     if (!pos.length) return;
     const geo = new BufferGeometry();

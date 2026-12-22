@@ -16,7 +16,7 @@ const FIRS = [tones(0x173b33, 0x2f6b45, 0x74a854), tones(0x16383a, 0x2a6450, 0x5
 
 export const TREE_SIZES = [0.8, 1.0, 1.3];
 //                                  bush flowers tuft hedge fence store bed stones rock
-export const YARDS: YardStyle = { greens: LEAVES, blooms: [0xf4739c, 0xffd23f, 0xfff4e4, 0xe8503c, 0xa98be0], rock: 0xb4b0a6, home: [22, 20, 16, 12, 9, 7, 8, 5, 1], open: [20, 20, 45, 0, 0, 0, 0, 0, 15], groves: 0.18 };
+export const YARDS: YardStyle = { greens: LEAVES, blooms: [0xf4739c, 0xffd23f, 0xfff4e4, 0xe8503c, 0xa98be0], rock: 0xb4b0a6, home: [22, 20, 16, 12, 9, 7, 8, 5, 1], open: [34, 30, 28, 0, 0, 0, 0, 0, 8], groves: 0.18, composed: true };
 
 /** A tree at (x, z) with scale s, level of detail lod. The seed picks one of three shapes. Local units: about 1.5 tall at s = 1. */
 export function tree(b: Builder, kind: TreeKind, x: number, z: number, s: number, lod: number, seed = 1): void {

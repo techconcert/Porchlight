@@ -225,7 +225,10 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
   const ln = (s0: number, o: number, z0: number, s1: number, z1: number, n = 4): V3[] => Array.from({ length: n + 1 }, (_, i) => Pt(s0 + ((s1 - s0) * i) / n, o, z0 + ((z1 - z0) * i) / n));
 
   // Opening, if any.
-  const ac = LM / 2;
+  const cosy = !!a.shell && !R && !V && !AL && !E && !MUD && !HAB && !WILD && !MET;
+  // Rhythm on the Bay's walls: most house walls carry a pair of windows (the second is laid on the wall, no hole).
+  const twin = cosy && kind === 'window' && !shop && r(14) < 0.65;
+  const ac = twin ? LM * 0.29 : LM / 2;
   let op: Op | null = null;
   if (kind === 'door') op = { a1: ac - DOOR_W / 2 - FB, a2: ac + DOOR_W / 2 + FB, z0: lift, z1: DOOR_H + FB };
   else if (kind === 'garage') op = { a1: ac - GARAGE_W / 2, a2: ac + GARAGE_W / 2, z0: lift, z1: GARAGE_H };
@@ -604,15 +607,21 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
     K.quad(Pt(0, 0.003, FH - HEAD_H), Pt(LM, 0.003, FH - HEAD_H), Pt(LM, 0.003, FH), Pt(0, 0.003, FH), tb, N3);
   }
   // The Bay's life at the wall: shutters, a flower box or a little awning at a window, a hood over a door. Bold boxes, the same at every distance.
-  const cosy = !!a.shell && !R && !V && !AL && !E && !MUD && !HAB && !WILD && !MET;
-  if (cosy && op && !ovl && !shop && kind === 'window') {
-    const pick = r(3), { a1, a2, z0, z1 } = op;
-    if (pick < 0.3 && a1 > 0.08 && a2 < LM - 0.08) for (const [s0, s1] of [[a1 - 0.085, a1 - 0.012], [a2 + 0.012, a2 + 0.085]] as [number, number][]) bx(s0, s1, 0, 0.032, z0 - 0.012, z1 + 0.012, SLOT.SHUTTER, 1, 'b');
-    else if (pick < 0.62) {
+  if (twin && op) { // the second window: glass, frame and one mullion each way, proud of the plaster
+    const { z0, z1 } = op, b1 = LM * 0.73 - WINDOW_W * 0.42, b2 = LM * 0.73 + WINDOW_W * 0.42, pane = (s0: number, s1: number, y0: number, y1: number, o: number, sl: number, sh: number) => K.quad(Pt(s0, o, y0), Pt(s1, o, y0), Pt(s1, o, y1), Pt(s0, o, y1), sl, N3, [sh, sh, sh, sh]);
+    pane(b1 - FB, b2 + FB, z0, z1, 0.008, SLOT.TIMBER, 0.95);
+    pane(b1, b2, z0 + FB, z1 - FB, 0.012, SLOT.GLASS, 1);
+    if (!lod) { const m = (b1 + b2) / 2, zm = z0 + (z1 - z0) * 0.6; pane(m - 0.008, m + 0.008, z0 + FB, z1 - FB, 0.016, SLOT.TIMBER, 0.9); pane(b1, b2, zm - 0.007, zm + 0.007, 0.016, SLOT.TIMBER, 0.9); }
+  }
+  if (cosy && op && !shop && kind === 'window') for (const [a1, a2] of twin ? [[op.a1, op.a2], [LM * 0.73 - WINDOW_W * 0.42, LM * 0.73 + WINDOW_W * 0.42]] as const : [[op.a1, op.a2]] as const) {
+    if (ovl) continue;
+    const pick = r(3), { z0, z1 } = op;
+    if (pick < 0.45 && a1 > 0.08 && a2 < LM - 0.08) for (const [s0, s1] of [[a1 - 0.085, a1 - 0.012], [a2 + 0.012, a2 + 0.085]] as [number, number][]) bx(s0, s1, 0, 0.032, z0 - 0.012, z1 + 0.012, SLOT.SHUTTER, 1, 'b');
+    else if (pick < 0.68) {
       bx(a1 - 0.015, a2 + 0.015, 0, 0.085, z0 - 0.085, z0 - 0.015, SLOT.TIMBER, 0.95, '');
       bx(a1, a2, 0.01, 0.08, z0 - 0.02, z0 + 0.035, SLOT.LEAF, 1.05, 'b');
       if (!lod) for (const f of [0.2, 0.55, 0.85]) bx(a1 + (a2 - a1) * f - 0.022, a1 + (a2 - a1) * f + 0.022, 0.04, 0.095, z0 + 0.005, z0 + 0.055, SLOT.BLOOM, 1.1, 'b');
-    } else if (pick < 0.8) K.quad(Pt(a1 - 0.03, -0.006, z1 + 0.075), Pt(a2 + 0.03, -0.006, z1 + 0.075), Pt(a2 + 0.03, 0.13, z1 + 0.005), Pt(a1 - 0.03, 0.13, z1 + 0.005), SLOT.AWNINGB + owner, [nx * 0.5, ny * 0.5, 1], [1, 1, 1.08, 1.08]);
+    } else if (pick < 0.82) K.quad(Pt(a1 - 0.03, -0.006, z1 + 0.075), Pt(a2 + 0.03, -0.006, z1 + 0.075), Pt(a2 + 0.03, 0.13, z1 + 0.005), Pt(a1 - 0.03, 0.13, z1 + 0.005), SLOT.AWNINGB + owner, [nx * 0.5, ny * 0.5, 1], [1, 1, 1.08, 1.08]);
     bx(a1 - 0.025, a2 + 0.025, 0, 0.045, z0 - 0.022, z0 + 0.004, SLOT.STONEB + owner, 1.1, 'b'); // a chunky sill
   }
   if (cosy && op && !shop && kind === 'door' && !a.porch) {

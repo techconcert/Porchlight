@@ -530,7 +530,9 @@ export class Town {
   /** The colours of vertex v in the block anchored at `block`: the block's own, except in a world with parcels, where a large block reads as several houses. */
   private coloursOf(block: number, v: number): Colours | undefined {
     const c = this.colours.get(block);
-    return c && theme().build.parcels ? parcelColours(c, this.grid.positions[v * 2]!, this.grid.positions[v * 2 + 1]!, this.grid.positions[block * 2]!, this.grid.positions[block * 2 + 1]!) : c;
+    // (a lean-to takes the colour of the taller house it leans on: one slope never changes colour half way down)
+    const at = c && theme().build.parcels && this.roofs_.roof(v).kind === 'lean' ? this.vertexNeighbors[v]!.reduce((a, n) => (this.occ.floors(n) > this.occ.floors(a) ? n : a), v) : v;
+    return c && theme().build.parcels ? parcelColours(c, this.grid.positions[at * 2]!, this.grid.positions[at * 2 + 1]!, this.grid.positions[block * 2]!, this.grid.positions[block * 2 + 1]!) : c;
   }
 
   /** Wall colour of vertex v at a level: its building's family (the upper family from the second floor up on two-tone buildings), one of three tones by vertex hash. */
