@@ -30,12 +30,12 @@ export function forest(grid: Grid, occ: Occupancy, nbrs: number[][], trees: Plac
     const stand = STANDS[Math.min(3, Math.floor(noise(x + 40, y - 17, 9, 11) * 4.6 - 0.3))] ?? STANDS[0];
     const add = (sp: readonly number[], scale: number, dx: number, dy: number, k: number) => out.push({ v, x: x + dx, y: y + dy, kind: sp[0] as 0 | 1 | 2, size: 1, scale, seed: 3 * (1 + Math.floor(rnd(v, k, 5) * 300)) + sp[1]! });
     const jx = (rnd(v, 1) - 0.5) * 0.3, jy = (rnd(v, 2) - 0.5) * 0.3, size = rnd(v, 3);
-    if (byDen && rnd(v, 13) < 0.35) continue; // (a clearing round a den or feeding spot, with a tree or two at its back)
+    if (byDen && rnd(v, 13) < 0.6) continue; // (a clearing round a den or feeding spot, with a tree or two at its back)
     if (water && rnd(v, 4) < 0.45) { if (dense > 0.3) add(WILLOW, 0.95 + 0.4 * size, jx * 0.5, jy * 0.5, 0); continue; }
     const sp = rnd(v, 6) < 0.05 ? HOLLOW : stand[Math.floor(rnd(v, 7) * stand.length)]!;
     if (dense > 0.38) {
       // grove: a big tree (smaller beside a trail or a den, so both stay readable) and now and then a young one beneath it
-      if (rnd(v, 8) < 0.9) add(sp, (byDen ? 0.7 : trail || water ? 0.85 : nearDen ? 1.05 : 1.3) + 0.6 * size * size, jx, jy, 0);
+      if (rnd(v, 8) < 0.9) add(sp, (byDen ? 0.55 : trail || water ? 0.85 : nearDen ? 1.05 : 1.3) + 0.6 * size * size, jx, jy, 0);
       if (rnd(v, 9) < 0.35) add(stand[0]!, 0.45 + 0.2 * rnd(v, 10), -jx * 1.6 + 0.22, -jy * 1.6 - 0.14, 1);
     } else if (dense > 0.28) {
       if (rnd(v, 8) < 0.5) add(sp, (trail ? 0.65 : 0.8) + 0.4 * size, jx, jy, 0);

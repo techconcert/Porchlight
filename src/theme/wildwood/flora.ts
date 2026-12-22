@@ -65,7 +65,7 @@ export function lump(b: Builder, c: V, r: V, base: RGB, o: LumpOpts): void {
 // ---------------------------------------------------------------------------------------------- undergrowth
 /** A flat, pointed leaf along direction angle a from (x, z): arches up then over, widest at a third, tip drooping; `serr` gives the fern's leaflet zigzag. */
 function leaf(b: Builder, x: number, z: number, a: number, len: number, wid: number, lift: number, c0: RGB, c1: RGB, serr: boolean, lod: number): void {
-  const n = lod ? 3 : 5, ca = Math.cos(a), sa = Math.sin(a), P: V[][] = [];
+  const n = serr ? 8 : lod ? 3 : 5, ca = Math.cos(a), sa = Math.sin(a), P: V[][] = [];
   for (let i = 0; i <= n; i++) {
     const t = i / n, w = wid * Math.sin(Math.PI * Math.pow(t, 0.7)) * (serr && i % 2 ? 0.62 : 1), d = len * t, h = 0.008 + lift * Math.sin(Math.PI * Math.min(1, t * 0.78)) * (1 - 0.2 * t);
     P.push([-1, 0, 1].map((s): V => [x + ca * d - sa * w * s, h + (s === 0 ? 0.006 : 0), z + sa * d + ca * w * s]));
@@ -74,8 +74,8 @@ function leaf(b: Builder, x: number, z: number, a: number, len: number, wid: num
 }
 /** A fern: arching fronds from one root. */
 export function fern(b: Builder, x: number, z: number, s: number, seed: number, lod: number): void {
-  const n = lod >= 2 ? 3 : lod ? 5 : 8;
-  for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2 + rnd(seed, k) * 0.5, L = (0.2 + 0.08 * rnd(seed, k, 1)) * s; leaf(b, x, z, a, L, 0.03 * s, 0.055 * s * (0.7 + 0.5 * rnd(seed, k, 2)), C.fernD, C.fernL, lod < 1, lod); }
+  const n = lod >= 2 ? 5 : lod ? 6 : 10;
+  for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2 + rnd(seed, k) * 0.5, L = (0.19 + 0.09 * rnd(seed, k, 1)) * s; leaf(b, x, z, a, L, (lod ? 0.03 : 0.024) * s, 0.085 * s * (0.6 + 0.7 * rnd(seed, k, 2)), C.fernD, C.fernL, lod < 1, lod); }
 }
 /** A tuft of grass: blades bending out from a point, dark at the root, bright at the tip. */
 export function tuft(b: Builder, x: number, z: number, s: number, seed: number, lod: number): void {

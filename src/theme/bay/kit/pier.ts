@@ -48,6 +48,8 @@ export function pierLayer(T: Tris, s: States, o: PierOpts): { x: number; y: numb
     const tone = (j: number) => 0.94 + 0.1 * rnd(j, 11);
     const topShade = (v: number): [number, number, number, number] => [v, v, v, v];
 
+    if (look?.dam) { damQuadrant(K, mt, a, b, o.seed * 31 + k, !!o.lod); continue; }
+
     // ---- Top: boards along every strip, fans for the fillet and the end disc (plank colour); then the underside, closed, at the outer outline.
     const strip = (alongU: boolean, from: number, to: number, h: number) => {
       // Underlay (dark gaps between boards), then the boards.
@@ -232,6 +234,38 @@ export function pierLayer(T: Tris, s: States, o: PierOpts): { x: number; y: numb
   for (let i = 2; i < K2.pos.length; i += 3) K2.pos[i]! *= FH;
   T.pos.push(...K2.pos); T.slot.push(...K2.slot); T.shade.push(...K2.shade); T.nrm.push(...K2.nrm); T.fad.push(...K2.fad); T.hasN ||= K2.hasN;
   return posts;
+}
+
+/**
+ * A beaver dam over one quadrant (instead of the deck): a ridge of mud from the bed to just under the walking height along each arm (rounded off at an end), stuck full of peeled and barked logs and sticks
+ * that cross each other, with a few big ones along the crest.
+ */
+function damQuadrant(K: Kit, at: (u: number, t: number, z: number) => V3, a: boolean, b: boolean, id: number, lod: boolean): void {
+  const W = HQ * 1.15, TOP = DECK_Z - 0.012, prof: [number, number][] = [[0, TOP], [0.45, TOP - 0.015], [0.8, TOP - 0.09], [1, -0.02], [1.3, -0.24]]; // [across / W, z]
+  const arms: ((along: number, across: number, z: number) => V3)[] = [];
+  if (a) arms.push((l, c, z) => at(l, c, z));
+  if (b) arms.push((l, c, z) => at(c, l, z));
+  for (const arm of arms) for (let i = 0; i + 1 < prof.length; i++) {
+    const [c0, z0] = prof[i]!, [c1, z1] = prof[i + 1]!, sh = i < 2 ? 0.9 : i < 3 ? 0.75 : 0.55;
+    for (const side of [-1, 1]) { const p = arm(0, side * c0 * W, z0), q = arm(1, side * c0 * W, z0), r = arm(1, side * c1 * W, z1), s = arm(0, side * c1 * W, z1), o = arm(0, side, 0), m = arm(0, 0, 0); K.quad(p, q, r, s, SLOT.PLANK, [o[0] - m[0], o[1] - m[1], 0.6], [sh, sh, sh * 0.85, sh * 0.85]); }
+  }
+  if (!(a && b)) { // (the round end, or the outside of a single arm)
+    const N = lod ? 6 : 12;
+    for (let i = 0; i + 1 < prof.length; i++) for (let j = 0; j < N; j++) {
+      const [c0, z0] = prof[i]!, [c1, z1] = prof[i + 1]!, th0 = (j / N) * Math.PI * 2, th1 = ((j + 1) / N) * Math.PI * 2;
+      if (a && Math.cos((th0 + th1) / 2) > 0.1) continue;
+      if (b && Math.sin((th0 + th1) / 2) > 0.1) continue;
+      const v = (c: number, th: number, z: number) => at(c * W * Math.cos(th), c * W * Math.sin(th), z), o = v(1, (th0 + th1) / 2, 0), m = at(0, 0, 0), sh = i < 2 ? 0.9 : 0.65;
+      K.quad(v(c0, th0, z0), v(c0, th1, z0), v(c1, th1, z1), v(c1, th0, z1), SLOT.PLANK, [o[0] - m[0], o[1] - m[1], 0.6], [sh, sh, sh, sh]);
+    }
+  }
+  const n = lod ? 9 : 34;
+  for (const [ai, arm] of arms.entries()) for (let i = 0; i < n; i++) {
+    const h = (j: number) => rnd(id + ai * 997, i * 13 + j), l = h(1), crest = i % 5 === 0, c = (crest ? (h(2) - 0.5) * 0.7 : (h(2) - 0.5) * 2.3) * W, z = crest ? TOP - 0.005 : TOP - 0.02 - 0.22 * Math.abs(c / W) ** 2 * h(3);
+    const along = 0.14 + 0.16 * h(4), turn = (i % 2 ? 1 : -1) * (crest ? 0.3 + 0.5 * h(5) : 0.6 + 1.0 * h(5)), dl = (Math.cos(turn) * along) / 2, dc = (Math.sin(turn) * along) / 2, w = (crest ? 0.05 : 0.028 + 0.02 * h(6)) * (lod ? 1.5 : 1);
+    const A = arm(Math.max(0, l - dl), c - dc * 1.4, z - 0.025 * h(7)), B = arm(Math.min(1, l + dl), c + dc * 1.4, z + 0.03 * h(8));
+    K.beam(A, B, [0, 0, 1], w, w, i % 4 === 1 ? SLOT.STONE : SLOT.TIMBER, 0.7 + 0.6 * h(9), w * 0.45);
+  }
 }
 
 /** Template of a pier cell alone (tests). */

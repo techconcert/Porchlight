@@ -230,6 +230,8 @@ export interface ThemeText {
 export interface PierLook {
   /** No rails, heavy round piles, rough planks. */
   plain: true;
+  /** Wildwood: no deck at all but a beaver dam, a mud ridge stuck full of logs and sticks (animals walk along its top). */
+  dam?: boolean;
   /** Timber jib cranes with a hanging crate at the ends of piers (Hearthmoor). */
   crane?: boolean;
   /** Fish-drying racks along open strips (Frostfjord). */
