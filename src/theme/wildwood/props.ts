@@ -9,7 +9,9 @@ import { coatsRGB } from './palette';
 const bayProps = bayTheme.props;
 const rock = col(0x9a9488), earth = col(0x7a5c3c);
 
-import { tree, treeGlow, TREE_VARIANTS, fern, bush, boulder, log, stump, floorBit, mushrooms } from './flora';
+import { forest } from './forest';
+import { tree, treeGlow, TREE_VARIANTS } from './trees';
+import { fern, bush, boulder, log, stump, floorBit, mushrooms } from './flora';
 const ferns = (b: Builder, x: number, z: number, n: number, seed: number, spread = 0.35, far = false): void => { for (let k = 0; k < (n <= 4 ? 1 : 2); k++) floorBit(b, x + (rnd(seed, k, 3) - 0.5) * spread * 2, z + (rnd(seed, k, 4) - 0.5) * spread * 2, seed + k * 7 + 1, far ? 2 : 0); };
 const forestFloor = (b: Builder, x: number, z: number, w: number, d: number, lod = 0): void => { bush(b, x - w * 0.2, z, 0.17, 3, lod, 1); if (!lod) bush(b, x + w * 0.28, z + d * 0.2, 0.12, 5, lod, 2); fern(b, x + w * 0.05, z - d * 0.3, 1, 5, lod); if (!lod) mushrooms(b, x, z - d * 0.2, 3, 7); };
 const none = (): void => {};
@@ -20,6 +22,7 @@ const pathRound = (b: Builder): void => { blob(b, [0, 0.003, 0], [0.22, 0.01, 0.
 export const props: PropKit = {
   ...bayProps,
   wild: true,
+  dress: forest,
   //                       bush flowers tuft hedge fence store bed stones rock
   yard: { greens: [tones(0x1f3f2a, 0x44702f, 0x86a846), tones(0x2c3c24, 0x5c6e30, 0x9ca84a)], blooms: [0xc03a52, 0xf4eaf0, 0x9c88dc], rock: 0x8e8a7e, home: [34, 8, 50, 0, 0, 0, 0, 0, 8], open: [34, 8, 50, 0, 0, 0, 0, 0, 8], groves: 0 },
   groundShade: 0x14240c,

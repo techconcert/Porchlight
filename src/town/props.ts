@@ -205,6 +205,9 @@ export function placeProps(grid: Grid, occ: Occupancy, nbrs: number[][], buildin
       out.gardens.push({ home: -1, v, x: P[v * 2]!, y: P[v * 2 + 1]!, dx: Math.cos(a), dy: Math.sin(a), kind: k < 0.4 ? 0 : k < 0.75 ? 1 : 2, seed: 1 + Math.floor(unit(v, 66) * 1000) });
     }
   }
+  // A world may re-plant the generated trees for the picture (Wildwood's groves and glades): planted and courtyard trees stay, and the generator (dressed false) never sees it.
+  const dress = dressed ? theme().props.dress : undefined;
+  if (dress) out.trees = dress(grid, occ, nbrs, out.trees, (v) => planted.has(v) || court.has(v) || plaza.has(v) || reserved.has(v));
   // Oasis: palms only near water, layered groves (tall palm over fruit trees) along the channels (theme().props.waterTrees hops).
   const wt = theme().props.waterTrees, dist = new Int8Array(wt ? grid.vertexCount : 0).fill(-1);
   if (wt) {

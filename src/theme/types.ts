@@ -1,3 +1,6 @@
+import type { Grid } from '../grid/grid';
+import type { Occupancy } from '../grid/occupancy';
+import type { PlacedTree } from '../town/props';
 import type { SurfaceKit } from './surfaces';
 import type { YardStyle } from './yard';
 import type { Builder, RGB, V } from './geo';
@@ -143,6 +146,8 @@ export interface PropKit {
   tree(b: Builder, kind: TreeKind, x: number, z: number, s: number, lod: number, seed?: number): void;
   /** Undergrowth and yard things that fill the lawn (theme/yard.ts); absent: none. */
   yard?: YardStyle;
+  /** Wildwood: re-plant the generated trees of the dressed prop set (groves, glades, willows by water); `keep` marks vertices whose trees must stay. */
+  dress?(grid: Grid, occ: Occupancy, nbrs: number[][], trees: PlacedTree[], keep: (v: number) => boolean): PlacedTree[];
   /** Optional night glow of a tree kind (Red Dust greenhouse pods): a thin shell drawn additively, faded in with the night; absent: no glow, no extra meshes. Returns false when the kind has none. */
   treeGlow?(b: Builder, kind: TreeKind, lod: number): boolean;
   /** Mesh variants per tree species (`tree` is called with seed 1..n); default 1. */
