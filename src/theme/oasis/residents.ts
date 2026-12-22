@@ -23,8 +23,11 @@ const oasis: Outfit = {
   dress: (c) => {
     const hr = c.hr, hy = c.headY, scarf = SCARVES[c.seed % SCARVES.length]!, wrap = WRAPS[(c.seed + 1) % WRAPS.length]!;
     if (c.seed % 3 === 1) c.cape(0.04, SCARVES[(c.seed + 2) % 4]!, 1.45);
-    if (c.woman) c.shell(1.19, { front: 0.55, side: -0.95, back: -1.55, flare: 0.22 }, scarf); // a headscarf
-    else if (c.seed % 3 === 0) c.shell(1.22, { front: 0.6, side: -0.9, back: -1.15, flare: 0.14, lift: 0.05 }, c.coat(0.82)); // a hood
+    if (c.woman) { // a headscarf: close round the head, then draped out over the shoulders, open in front
+      c.shell(1.16, { front: 0.55, side: -0.85, back: -1.0, flare: -0.22 }, scarf);
+      c.loft([[0.13, 0.056, 0.043, mulc(scarf, 0.86)], [0.147, 0.051, 0.039, scarf], [0.163, 0.035, 0.033, scarf], [0.178, 0.033, 0.04, scarf]], 1, Math.PI * 0.4, Math.PI * 1.6);
+    }
+    else if (c.seed % 3 === 0) c.shell(1.2, { front: 0.6, side: -0.9, back: -1.0, flare: -0.15, lift: 0.05 }, c.coat(0.82)); // a hood
     else { // a turban: a wound cap, two rolls and a tail
       c.shell(1.15, { front: 0.58, side: 0.12, back: -0.3 }, wrap);
       c.loft([[hy + hr * 0.46, hr * 1.1, hr * 1.08, mulc(wrap, 0.86)], [hy + hr * 0.64, hr * 1.34, hr * 1.3, wrap], [hy + hr * 0.84, hr * 1.18, hr * 1.16, mulc(wrap, 0.86)], [hy + hr * 1.04, hr * 1.2, hr * 1.18, wrap], [hy + hr * 1.3, hr * 0.96, hr * 0.94, wrap], [hy + hr * 1.52, hr * 0.56, hr * 0.56, mulc(wrap, 0.92)], [hy + hr * 1.62, 0, 0, wrap]]);

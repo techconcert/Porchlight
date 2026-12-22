@@ -83,7 +83,7 @@ const norse: Outfit = {
       c.shell(1.17, { front: 0.55, side: 0.2, back: -0.2, lift: 0.14 }, knit);
       c.loft([[hy + hr * 0.36, hr * 1.14, hr * 1.1, FURD], [hy + hr * 0.52, hr * 1.34, hr * 1.3, FUR], [hy + hr * 0.74, hr * 1.14, hr * 1.1, FUR]]);
     } else if (c.woman) {
-      if (c.seed % 8 === 6) c.shell(1.18, { front: 0.55, side: -0.9, back: -1.3, flare: 0.16 }, knit); // a head shawl
+      if (c.seed % 8 === 6) c.shell(1.16, { front: 0.55, side: -0.85, back: -1.0, flare: -0.2 }, knit); // a head shawl
       else c.loft([[hy + hr * 0.5, hr * 1.05, hr * 1.03, knit], [hy + hr * 0.62, hr * 1.14, hr * 1.12, knit], [hy + hr * 0.76, hr * 0.98, hr * 0.96, knit]]);
     }
   },
