@@ -253,7 +253,7 @@ export function makeRoofs(ring: number[][], floors: (v: number) => number, force
       let prev = from, cur = to;
       for (let guard = 0; guard < 24; guard++) {
         const rc = ring[cur]!;
-        if (rc.length !== 4 || floors(cur) !== f || terrace(cur)) return null;
+        if (rc.length !== 4 || floors(cur) !== f || terrace(cur) || leans.has(cur)) return null; // (a lean-to knows no valley: a row against it would leave a step on their border)
         const ip = rc.indexOf(prev);
         if (floors(rc[(ip + 1) % 4]!) > 0 || floors(rc[(ip + 3) % 4]!) > 0) return null;
         out.push(cur);
