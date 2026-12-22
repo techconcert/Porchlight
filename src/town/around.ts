@@ -1,4 +1,4 @@
-import { LAND, type Grid } from '../grid/grid';
+import { LAND, locateQuad, type Grid } from '../grid/grid';
 import type { Occupancy } from '../grid/occupancy';
 import { hash } from '../grid/rng';
 import { makeGroundAt } from '../grid/terrain';
@@ -6,7 +6,7 @@ import { BUILDING_CAPACITY_CAP } from '../config';
 import { theme } from '../theme';
 import type { SpeciesKit } from '../theme/kits';
 import type { Building } from './buildings';
-import type { PlacedTree } from './props';
+import { canopyRadius, type PlacedTree } from './props';
 import type { Walker } from './walkers';
 
 /**
@@ -17,19 +17,47 @@ import type { Walker } from './walkers';
 /** Where an animal likes to be out. */
 export type Haunt = 'glade' | 'water' | 'tree' | 'dam';
 /** A place for one family: (dx, dy) the way it faces (towards the water or the trunk; zero: any way). */
-export interface Place { x: number; y: number; dx: number; dy: number; kind: Haunt }
+export interface Place { x: number; y: number; dx: number; dy: number; kind: Haunt; /** Crowns overhead: an animal there is hidden from the play view. */ cover?: number }
+/** Room an animal needs from the middle of a trunk, per unit of the tree's scale. */
+const TRUNK = 0.2;
 /** Family members out together: the first two grown, the third young. */
 const FAMILY = 3;
 /** Game seconds to appear or go, walking pace of an amble, and how far from its own patch one strays. */
 const FADE = 0.8, PACE = 0.22, ROAM = 0.14, APART = 0.3;
 
+/** Whether an animal may stand at (x, y): dry open land (no den, water or deck), clear of every trunk. */
+export function standable(grid: Grid, occ: Occupancy, trees: readonly PlacedTree[]): (x: number, y: number) => boolean {
+  const P = grid.positions, cell = treeCells(trees);
+  return (x, y) => {
+    const q = locateQuad(grid, x, y);
+    if (q < 0) return false;
+    let v = 0, d = Infinity;
+    for (let i = 0; i < 4; i++) { const u = grid.quads[q * 4 + i]!, e = Math.hypot(P[u * 2]! - x, P[u * 2 + 1]! - y); if (e < d) { d = e; v = u; } }
+    if (grid.terrain[v] !== LAND || occ.floors(v) > 0 || occ.hasRiver(v) || occ.hasPier(v)) return false;
+    return !near(cell, x, y).some((t) => Math.hypot(t.x - x, t.y - y) < TRUNK * (t.scale ?? 1));
+  };
+}
+
+const treeCells = (trees: readonly PlacedTree[]) => {
+  const cell = new Map<string, PlacedTree[]>();
+  for (const t of trees) { const k = `${Math.floor(t.x)},${Math.floor(t.y)}`; (cell.get(k) ?? cell.set(k, []).get(k)!).push(t); }
+  return cell;
+};
+/** The trees within two units round (x, y). */
+const near = (cell: Map<string, PlacedTree[]>, x: number, y: number): PlacedTree[] => {
+  const out: PlacedTree[] = [];
+  for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) out.push(...(cell.get(`${Math.floor(x) + i},${Math.floor(y) + j}`) ?? []));
+  return out;
+};
+
 /** The places of the town, from the land, what stands on it and the trees (pure). */
 export function hauntPlaces(grid: Grid, occ: Occupancy, nbrs: number[][], trees: readonly PlacedTree[]): Place[] {
-  const P = grid.positions, out: Place[] = [], cell = new Map<string, PlacedTree[]>();
-  for (const t of trees) { const k = `${Math.floor(t.x)},${Math.floor(t.y)}`; (cell.get(k) ?? cell.set(k, []).get(k)!).push(t); }
+  const P = grid.positions, out: Place[] = [], cell = treeCells(trees), ok = standable(grid, occ, trees);
+  const cover = (x: number, y: number) => near(cell, x, y).filter((t) => Math.hypot(t.x - x, t.y - y) < 0.85 * canopyRadius(t)).length;
+  const add = (p: Place) => { if (ok(p.x, p.y)) out.push({ ...p, cover: cover(p.x, p.y) }); };
   const nearestTree = (x: number, y: number) => {
     let best: PlacedTree | undefined, d = 3;
-    for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) for (const t of cell.get(`${Math.floor(x) + i},${Math.floor(y) + j}`) ?? []) { const e = Math.hypot(t.x - x, t.y - y); if (e < d) { d = e; best = t; } }
+    for (const t of near(cell, x, y)) { const e = Math.hypot(t.x - x, t.y - y); if (e < d) { d = e; best = t; } }
     return { t: best, d };
   };
   const dry = (v: number) => !grid.boundary[v] && grid.terrain[v] === LAND && occ.floors(v) === 0 && !occ.hasRoad(v) && !occ.hasRiver(v) && !occ.hasPier(v);
@@ -40,13 +68,13 @@ export function hauntPlaces(grid: Grid, occ: Occupancy, nbrs: number[][], trees:
       const px = x + (P[wet * 2]! - x) * 0.22, py = y + (P[wet * 2 + 1]! - y) * 0.22, l = Math.hypot(P[wet * 2]! - x, P[wet * 2 + 1]! - y) || 1;
       if (nearestTree(px, py).d < 0.5) continue;
       const dam = nbrs[v]!.some((n) => occ.hasPier(n) || nbrs[n]!.some((m) => occ.hasPier(m)));
-      out.push({ x: px, y: py, dx: (P[wet * 2]! - x) / l, dy: (P[wet * 2 + 1]! - y) / l, kind: dam ? 'dam' : 'water' });
+      add({ x: px, y: py, dx: (P[wet * 2]! - x) / l, dy: (P[wet * 2 + 1]! - y) / l, kind: dam ? 'dam' : 'water' });
       continue;
     }
     if (nbrs[v]!.some((n) => occ.floors(n) > 0)) continue;
     const { t, d } = nearestTree(x, y);
-    if (d >= 0.95) out.push({ x, y, dx: 0, dy: 0, kind: 'glade' });
-    else if (d >= 0.55 && t) out.push({ x, y, dx: (t.x - x) / d, dy: (t.y - y) / d, kind: 'tree' });
+    if (d >= 0.95) add({ x, y, dx: 0, dy: 0, kind: 'glade' });
+    else if (d >= 0.55 && t) add({ x, y, dx: (t.x - x) / d, dy: (t.y - y) / d, kind: 'tree' });
   }
   return out;
 }
@@ -72,6 +100,7 @@ export class Around {
   private held = new Map<number, number>();
   private used = new Set<number>();
   private G: (x: number, y: number) => number = () => 0;
+  private ok: (x: number, y: number) => boolean = () => true;
 
   get(key: number): Roamer | undefined { return this.byKey.get(key); }
   clear(): void { this.list.length = 0; this.byKey.clear(); this.held.clear(); this.used.clear(); }
@@ -83,6 +112,7 @@ export class Around {
     const P = grid.positions;
     this.places = hauntPlaces(grid, occ, nbrs, trees);
     this.G = makeGroundAt(grid, occ);
+    this.ok = standable(grid, occ, trees);
     this.anchors = new Map(buildings.map((b) => [b.id, [b.vertices.reduce((s, v) => s + P[v * 2]!, 0) / b.vertices.length, b.vertices.reduce((s, v) => s + P[v * 2 + 1]!, 0) / b.vertices.length]]));
   }
 
@@ -94,7 +124,8 @@ export class Around {
       this.places.forEach((p, n) => {
         const rank = likes.indexOf(p.kind);
         if (rank < 0 || this.used.has(n)) return;
-        const d = Math.hypot(p.x - at[0], p.y - at[1]) + rank * 2.5;
+        // (a place in the open wins over a nearer one under the crowns, so the animals are seen)
+        const d = Math.hypot(p.x - at[0], p.y - at[1]) + rank * 2.5 + (p.cover ?? 0) * 3;
         if (d < best) { best = d; i = n; }
       });
       if (i === undefined) return undefined;
@@ -130,7 +161,9 @@ export class Around {
         const side = i === 0 ? 0 : i === 1 ? 1 : -1;
         const ox = p.kind === 'water' || p.kind === 'dam' ? -p.dy * side * APART : i ? Math.cos(a + i * 2.1) * APART : 0;
         const oy = p.kind === 'water' || p.kind === 'dam' ? p.dx * side * APART : i ? Math.sin(a + i * 2.1) * APART : 0;
-        const x = p.x + ox, y = p.y + oy, face: [number, number] = p.dx || p.dy ? [p.dx, p.dy] : [Math.cos(a + i * 1.7), Math.sin(a + i * 1.7)];
+        // (no room there: closer in)
+        const k = [1, 0.6, 0.3].find((f) => this.ok(p.x + ox * f, p.y + oy * f)) ?? 0;
+        const x = p.x + ox * k, y = p.y + oy * k, face: [number, number] = p.dx || p.dy ? [p.dx, p.dy] : [Math.cos(a + i * 1.7), Math.sin(a + i * 1.7)];
         e = { key: w.key, home: w.home, state: 'walk', look: w.look, x, y, z: this.G(x, y), dx: face[0], dy: face[1], sc: 0, phase: 0, squash: 1, act: '', young: i === 2, px: x, py: y, tx: x, ty: y, wait: ((w.key * 7) % 50) / 10, face, going: false, n: w.key };
         this.byKey.set(w.key, e);
       }
@@ -154,7 +187,9 @@ export class Around {
       e.phase = 0;
       if ((e.wait -= dt) > 0) return;
       const h = hash(e.key, ++e.n), a = (h % 628) / 100, r = ((h >>> 10) % 100) / 100 * ROAM;
-      e.tx = e.px + Math.cos(a) * r; e.ty = e.py + Math.sin(a) * r; e.going = true;
+      const tx = e.px + Math.cos(a) * r, ty = e.py + Math.sin(a) * r;
+      if (!this.ok(tx, ty) || !this.ok((e.x + tx) / 2, (e.y + ty) / 2)) { e.wait = 1; return; }
+      e.tx = tx; e.ty = ty; e.going = true;
       return;
     }
     const dx = e.tx - e.x, dy = e.ty - e.y, d = Math.hypot(dx, dy), s = PACE * dt;

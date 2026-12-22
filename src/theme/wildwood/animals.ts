@@ -13,7 +13,7 @@ export function animal(b: Builder, name: CreatureName, lod: number, x = 0, z = 0
 }
 
 /** The residents are drawn larger than the herd animals of the trails, the small ones most, so each is known by its outline from the play view (#216). */
-const boost = (name: WildName): number => Math.min(1.85, Math.max(1.55, 3 - SIZE[name]));
+const boost = (name: WildName): number => Math.min(2.1, Math.max(1.7, 3.2 - SIZE[name]));
 /** The residents' figure: the species index is the figure variant (`seed - 1`). */
 export const figure: FigureBuilder = (b, _kind, x, z, yaw, lod, seed = 1) => {
   const name = SPECIES[((seed - 1) % SPECIES.length + SPECIES.length) % SPECIES.length]!;
