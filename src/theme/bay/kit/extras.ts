@@ -21,6 +21,8 @@ export interface Extras {
   eastern?: boolean;
   /** Cloudrest (R12): Alpine chalets: a whitewashed ground storey on the rubble plinth, dark horizontal-board upper storeys, shuttered windows, some carved balconies, deep eaves with rafter ends, plain stone stacks, no round towers or domes. */
   alpine?: boolean;
+  /** Cloudrest sky village: billowed roofs, and a round glass lookout in place of the cupola. */
+  airy?: boolean;
   /** Red Dust Outpost (R12): 3D-printed regolith habitats: layered print lines on the walls, shallow domes over every roof cell (no deck, no parapet), a regolith berm heaped on the lower walls, round viewports with a metal ring, a deep airlock surround round every door. */
   hab?: boolean;
   /** Wildwood (R13): an animal den, not a house: earth and rock walls with no window, door frame, step, timber or beam ends; every opening is a blind wall except the door, which is a plain dark den mouth. */

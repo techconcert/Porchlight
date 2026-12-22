@@ -88,7 +88,7 @@ function hatch(K: Kit, Pt: (s: number, o: number, z: number) => V3, N3: V3, U3: 
   for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI + 0.4; K.beam(Pt(am - 0.046 * Math.cos(a), door + 0.008, 0.15 - 0.046 * Math.sin(a)), Pt(am + 0.046 * Math.cos(a), door + 0.008, 0.15 + 0.046 * Math.sin(a)), N3, 0.011, 0.008, SLOT.RIB, 1, 0.004); }
 }
 
-export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; variant: number; kind: Opening; ground: boolean; shop: boolean; lod: boolean; seed: number; post: CornerPost; flush?: boolean; band?: boolean; porch?: boolean; /** The neighbour across this wall is water: no contact-shade skirt (it would hang over the bank). */ wet?: boolean; /** Tower wall: window columns per face (stage 5 places them; 0 = not a tower). */ cols?: number; /** A door above the ground: a stair of plank treads on two dark stringers runs down from its sill to the pier deck. */ stair?: boolean; /** Ground floor on a slope: depth (metres) of the stone foundation below the floor line, down into the ground (the template is cut at the ground in `place`); 0 none. */ found?: number; /** Ground floor on a slope: lowest height (metres above the floor line) the opening may start at, so the uphill ground never buries it (0 = the usual sill). */ lift?: number; /** Jetty: the whole wall stands this far (metres) out from the wall line, over a moulded bressummer (upper floors of Hearthmoor); 0 = none. */ jet?: number; /** Jetty at a convex corner: the wall runs on this far past the cell centre so the two walls of the turn still meet. */ ext?: number; /** This arm owns the corner post of a convex turn (the post moves out with the jetty). */ turn?: boolean; /** Viking (Frostfjord): this wall carries a floor above, so it gets a tier skirt roof at its head; `skirtExt` runs the skirt on past the cell centre (a convex corner). */ tier?: boolean; skirtExt?: number; /** Viking: the skirt runs into a perpendicular wall of another building at its centre end (a concave notch): it tapers out to nothing there. */ skirtTaper?: boolean; /** Masonry wall: rough stone courses in place of plaster, small arched windows, stone bands (towers and keeps). */ stone?: boolean; /** Timber framing pattern over the plaster: 0 none, 1 close studding, 2 braces, 3 cross. */ frame?: number; /** Medieval peasant look (Hearthmoor): wattle-and-daub with a low rubble footing, no glass anywhere (dark openings with plank shutters, open or closed), a shop is a counter hatch, no awning or lantern. */ rustic?: boolean; /** Kelp hull: how the wall turns at its centre end (-1 convex corner, 1 concave, 0 straight or none); the normals lean round the turn so the hull reads as one curved shell. */ bend?: number; /** Kit v2 (docs/visual-guide.md M2): continuous wall shell and plinth (walls2.ts); the mitre of this arm at the cell centre. */ shell?: { turn: number } }): void {
+export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; variant: number; kind: Opening; ground: boolean; shop: boolean; lod: boolean; seed: number; post: CornerPost; flush?: boolean; band?: boolean; porch?: boolean; /** The neighbour across this wall is water: no contact-shade skirt (it would hang over the bank). */ wet?: boolean; /** Tower wall: window columns per face (stage 5 places them; 0 = not a tower). */ cols?: number; /** A door above the ground: a stair of plank treads on two dark stringers runs down from its sill to the pier deck. */ stair?: boolean; /** Ground floor on a slope: depth (metres) of the stone foundation below the floor line, down into the ground (the template is cut at the ground in `place`); 0 none. */ found?: number; /** Ground floor on a slope: lowest height (metres above the floor line) the opening may start at, so the uphill ground never buries it (0 = the usual sill). */ lift?: number; /** Jetty: the whole wall stands this far (metres) out from the wall line, over a moulded bressummer (upper floors of Hearthmoor); 0 = none. */ jet?: number; /** Jetty at a convex corner: the wall runs on this far past the cell centre so the two walls of the turn still meet. */ ext?: number; /** This arm owns the corner post of a convex turn (the post moves out with the jetty). */ turn?: boolean; /** Viking (Frostfjord): this wall carries a floor above, so it gets a tier skirt roof at its head; `skirtExt` runs the skirt on past the cell centre (a convex corner). */ tier?: boolean; skirtExt?: number; /** Viking: the skirt runs into a perpendicular wall of another building at its centre end (a concave notch): it tapers out to nothing there. */ skirtTaper?: boolean; /** Masonry wall: rough stone courses in place of plaster, small arched windows, stone bands (towers and keeps). */ stone?: boolean; /** Timber framing pattern over the plaster: 0 none, 1 close studding, 2 braces, 3 cross. */ frame?: number; /** Medieval peasant look (Hearthmoor): wattle-and-daub with a low rubble footing, no glass anywhere (dark openings with plank shutters, open or closed), a shop is a counter hatch, no awning or lantern. */ rustic?: boolean; /** Kelp hull: how the wall turns at its centre end (-1 convex corner, 1 concave, 0 straight or none); the normals lean round the turn so the hull reads as one curved shell. */ bend?: number; /** Kit v2 (docs/visual-guide.md M2): continuous wall shell and plinth (walls2.ts); the mitre of this arm at the cell centre. */ shell?: { turn: number }; /** A gallery with a rail round this storey (Lantern's pagoda); `turn2`: it runs on round a convex turn. */ balcony?: boolean; turn2?: boolean }): void {
   const { arm, owner, other, variant, kind, ground, lod, seed, post: corner } = a;
   const E = !!extras().eastern, V = !!extras().viking, shop = a.shop && !V, BU = V ? BULGE_V : BULGE;
   const jet = a.jet ?? 0, ext = jet > 0 ? a.ext ?? 0 : 0, stoneW = !!a.stone, band0 = (!!a.band && !E) || stoneW; // (eastern: no stone band on a tall storey)
@@ -774,12 +774,23 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
     }
     if (!lod) for (const e of [ac - hw + 0.025, ac + hw - 0.025]) bar(K, F.at(e, sg * 0.01, -0.07), F.at(e, sg * (run - 0.04), -drop - 0.03), 0.045, 0.1, SLOT.DARK, 1, 8, 0.45);
   }
+  if (E && a.balcony && !lod) balcony(K, Pt, N3, LM, a.turn2 ?? false);
   if ((V || E) && a.tier && !a.stair) skirt(K, Pt, N3, LM, owner, a.skirtExt ?? 0, lod, !!a.skirtTaper);
   // Contact shade on the ground beside the wall.
   if (ground && !a.wet && !a.shell) K.quad(Pt(0, 0, 0.03 * FH), Pt(LM, 0, 0.03 * FH), Pt(LM, 0.13 * QUAD, 0.02 * FH), Pt(0, 0.13 * QUAD, 0.02 * FH), SLOT.SKIRT, UP);
 }
 
 type PtFn = (s: number, o: number, z: number) => V3;
+
+/** A pagoda storey's gallery: a narrow plank deck just above the skirt below, posts and two lacquer rails; at a convex turn it runs on past the cell centre to meet the other wall's. */
+function balcony(K: Kit, Pt: PtFn, N3: V3, LM: number, turn: boolean): void {
+  const O = 0.12, s0 = turn ? -O : 0, z = 0.035;
+  K.quad(Pt(s0, 0, z), Pt(LM, 0, z), Pt(LM, O + 0.01, z), Pt(s0, O + 0.01, z), SLOT.PLANK, [0, 0, 1], [0.8, 0.8, 1.05, 1.05]);
+  K.quad(Pt(s0, O + 0.01, z), Pt(LM, O + 0.01, z), Pt(LM, O + 0.01, z - 0.03), Pt(s0, O + 0.01, z - 0.03), SLOT.TIMBER, N3);
+  for (const h of [0.1, 0.165]) K.beam(Pt(s0, O, h), Pt(LM, O, h), N3, 0.016, 0.018, SLOT.TIMBER, 1.15, 0.004);
+  if (K.mid) return;
+  for (let s = s0; s < LM; s += 0.14) K.beam(Pt(s, O, z), Pt(s, O, 0.175), N3, 0.018, 0.018, SLOT.TIMBER, 1.05, 0.004);
+}
 
 /** A torch on a post stuck in the ground beside the door (Viking): a dark post, an iron cup and a warm flame that glows at night. */
 function torch(K: Kit, Pt: PtFn, s: number): void {
@@ -957,6 +968,7 @@ function porch(K: Kit, Pt: PtFn, N3: V3, U3: V3, ac: number, roofSlot: number, w
 
 /** cupola on a roof apex (hero hall): a cream round drum with four glass windows, a terracotta cone and a bead on top. */
 export function cupola(K: Kit, [x, y, z]: V3, wallSlot: number, seed: number): void {
+  if (extras().airy) return lookout(K, [x, y, z]);
   post(K, x, y, z - 0.02, z + 0.17, 0.098, 0.092, wallSlot, 1, false);
   for (let q = 0; q < 4; q++) {
     const th = (q * Math.PI) / 2 + Math.PI / 4, c = Math.cos(th), sn = Math.sin(th);
@@ -965,6 +977,19 @@ export function cupola(K: Kit, [x, y, z]: V3, wallSlot: number, seed: number): v
   post(K, x, y, z + 0.165, z + 0.19, 0.125, 0.12, SLOT.CHIMNEY, 1.05, false);
   post(K, x, y, z + 0.185, z + 0.42, 0.13, 0.012, SLOT.CHIMNEY, 1, true);
   post(K, x, y, z + 0.41, z + 0.45, 0.02, 0.016, SLOT.STEP, 1.2, true);
+}
+
+/** Cloudrest: a round glass lookout on the ridge: a light timber collar, a ring of lit panes, a domed cap and a weather vane. */
+function lookout(K: Kit, [x, y, z]: V3): void {
+  post(K, x, y, z - 0.07, z + 0.06, 0.15, 0.14, SLOT.TIMBER, 1, false, true);
+  post(K, x, y, z + 0.06, z + 0.2, 0.12, 0.12, SLOT.GLASS, 1.15, false);
+  for (let q = 0; q < 6; q++) { const a = (q / 6) * 6.2832; post(K, x + Math.cos(a) * 0.122, y + Math.sin(a) * 0.122, z + 0.05, z + 0.21, 0.012, 0.012, SLOT.TIMBER, 1.1, false); }
+  post(K, x, y, z + 0.2, z + 0.23, 0.165, 0.16, SLOT.TRIM, 1.05, false);
+  post(K, x, y, z + 0.225, z + 0.31, 0.15, 0.09, SLOT.RIB, 1, false);
+  post(K, x, y, z + 0.305, z + 0.355, 0.092, 0.015, SLOT.RIB, 1.15, true);
+  post(K, x, y, z + 0.34, z + 0.52, 0.008, 0.006, SLOT.DARK, 1, false);
+  K.quad([x, y, z + 0.5], [x + 0.14, y, z + 0.48], [x + 0.12, y, z + 0.445], [x, y, z + 0.46], SLOT.AWNING, [0, -1, 0]);
+  K.quad([x, y, z + 0.46], [x + 0.12, y, z + 0.445], [x + 0.14, y, z + 0.48], [x, y, z + 0.5], SLOT.AWNING, [0, 1, 0]);
 }
 
 /** Smoke hole (Viking): a low wood-lined opening on the ridge, a dark rounded timber rim round a glowing mouth (the hearth fire below shows at night), instead of a chimney. */

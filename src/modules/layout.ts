@@ -79,6 +79,8 @@ export const isWall = (s: States, i: number) => { const a = s[i]!, b = s[(i + 1)
 export const ownsOutline = (up: States, k: number): boolean => [0, 1, 2, 3].some((i) => isWall(up, i) && (up[i] === 2 ? i : (i + 1) % 4) === k);
 
 export interface BuildingOpts {
+  /** A tapering tower (`BuildRules.taper`): the corner it stands on and the scale of this storey towards it. */
+  shrink?: readonly [number, number];
   /** Canonical arm that holds the door, or -1. */
   doorArm?: number;
   /** Bit i set: arm i is a door as well (two buildings can have their doors on two arms of one cell). */

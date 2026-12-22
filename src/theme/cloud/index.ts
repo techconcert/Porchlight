@@ -29,11 +29,11 @@ export const cloudTheme: Theme = {
   ...bayTheme,
   id: 'cloudrest',
   islands: true,
-  surfaces: { roof: ['shake', 'shake', 'slate', 'shake'], wall: 'plaster', stone: 'ashlar', plank: 'planks', walk: 'planks', road: 'earth', ground: 'grass' },
+  surfaces: { roof: ['scallop', 'scallop', 'scallop', 'scallop'], wall: 'plaster', stone: 'ashlar', plank: 'planks', walk: 'planks', road: 'earth', ground: 'grass' },
   palette, sky, surround, openSea, sound, tools, text, keeps, ambience, mobility, residents, props, sites,
   trades: tradeKit,
   kit: { ...bayTheme.kit, building, ground },
-  // steep roofs on lean-to tiers instead of flat terraces; slate and brick tile (style 1), dark and larch shingle (style 2), (no verdigris scallops: they read as an olive pyramid, #193); stone-flag walks
-  build: { ...rules, roofRise: rules.roofRise * 1.25, terraces: false, tiers: true, spires: false, floorsAt, roofStyle: (roof) => [1, 2, 1, 2, 1][roof] ?? 1, lane: { unpaved: true }, plots: { max: 3, rare: 0.4 } },
+  // billowed scallop roofs with thick pale eaves on lean-to tiers instead of flat terraces; stone-flag walks
+  build: { ...rules, roofRise: rules.roofRise * 1.25, terraces: false, tiers: true, spires: false, floorsAt, roofStyle: () => 0, shellRoof: { airy: true, eave: 1.45, capR: 0.085, capTone: 1.16, lift: 0.04 }, lane: { unpaved: true }, plots: { max: 3, rare: 0.4 } },
   piers: { plain: true, brackets: true },
 };

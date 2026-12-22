@@ -227,6 +227,30 @@ export interface FacadeRules {
   windowsOnOpenWallsOnly: boolean;
 }
 
+/** What a world changes on its one-piece roofs (theme/bay/kit/roof2.ts). */
+export interface ShellRoofStyle {
+  /** Cloudrest: convex, billowed slopes (a canvas-and-airship roofline) under a thick pale eave. */
+  airy?: boolean;
+  /** Size of the eave roll (1: the Bay's). */
+  eave?: number;
+  /** East Asian sweep: concave slopes, deep eaves, lifted corners. */
+  eastern?: boolean;
+  /** Radius (metres) and tone of the ridge and hip caps. */
+  capR?: number;
+  capTone?: number;
+  /** Curled tails on the ridge ends and upturned tips on the eave corners. */
+  ornaments?: boolean;
+  /** Raise the whole roof (metres): a swept eave dips below the wall tops, whose timbers then showed through. */
+  lift?: number;
+  /** Rafter ends under the eaves (near copy only). */
+  rafters?: boolean;
+  /** Set per building by its roof covering: a soft straw cushion, or sod with grass tufts over the eaves. */
+  thatch?: boolean;
+  turf?: boolean;
+  /** Frostfjord halls: drifted snow, crossed gable boards, and dragon heads on a great hall. */
+  norse?: { great: boolean };
+}
+
 /**
  * Building tunables and rules of a world (R9-TS-11). Engine-owned: scale, grid, terrain, tiers and sim numbers (src/config.ts). Theme-owned: the numbers that shape its own roofs, terraces and
  * chimneys, and the facade rules. The Bay's values are today's.
@@ -266,6 +290,11 @@ export interface BuildRules {
   bowed?: boolean;
   /** Unpaved lanes (Hearthmoor): no painted crossings or bays (render/overlays.ts); the ground kit draws the rest. Absent: the Bay's asphalt. */
   lane?: LaneRules;
+  shellRoof?: ShellRoofStyle;
+  /** A lone tower (`tall`) narrows by this share per storey, towards its vertex (a pagoda); absent: it stands straight. */
+  taper?: number;
+  /** Roof rise of one wall corner from the planned one, by its shingle style and whether it is a stone tower or pagoda; absent: unchanged. */
+  riseOf?: (rise: number, shingle: number, tower: boolean) => number;
   /** Stacked walkways (R13; Kelp Hollow): the Road tool lays tubes at a chosen level instead of roads. Absent: the Bay's roads. */
   tubes?: TubeRules;
   /** Glass bubble roofs (R13; Kelp Hollow): render/domes.ts draws see-through acrylic domes, pods on legs and bubble clusters over every hull, with a furnished interior. Absent: none. */

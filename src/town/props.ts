@@ -362,6 +362,7 @@ function placeYard(grid: Grid, occ: Occupancy, nbrs: number[][], homeAt: Readonl
     for (let i = 0; i < want * 3 && mine.length < want; i++) {
       let pick = rng() * sum, kind = 0;
       while (kind < weights.length - 1 && (pick -= weights[kind]!) > 0) kind++;
+      if (st.single?.includes(kind) && mine.some((o) => st.single!.includes(o.kind))) continue;
       const a = rng() * 6.2832, d = Math.sqrt(rng()) * spread, x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d, s = 0.85 + 0.35 * rng(), r = YARD_R[kind]! * s, turn = rng(), variant = rng() < 0.5 ? 0 : 1;
       // fences, hedges and beds lie square to the house; the rest turn freely
       const yaw = kind === 3 || kind === 4 || kind === 6 || kind === 7 ? facing + Math.PI / 2 + (turn < 0.3 ? Math.PI / 2 : 0) : turn * 6.2832;

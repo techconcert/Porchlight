@@ -210,7 +210,7 @@ export class Town {
         for (let i = 0; i < cluster.length; i++) for (const n of this.vertexNeighbors[cluster[i]!]!) if (tall.has(n) && !seen.has(n)) { seen.add(n); cluster.push(n); }
         if (cluster.length >= tl.keepCells) for (const v of cluster) next[v] = 2;
       }
-      for (const v of vs) if (next[v] === 0 && occ.floors(v) >= tl.towerFloors) next[v] = 1;
+      for (const v of vs) if (next[v] === 0 && occ.floors(v) >= tl.towerFloors) next[v] = this.vertexNeighbors[v]!.every((n) => !occ.floors(n)) ? 3 : 1;
     }
     for (let v = 0; v < next.length; v++) if (next[v] !== this.tallAt[v]) for (const q of grid.vertexQuads[v]!) this.markDirty(q);
     this.tallAt = next;

@@ -81,7 +81,8 @@ vec3 surfaceAt(int k, vec2 p, vec2 f, vec3 w, bool flat_) {
     float x = p.x / W, fx = fract(x) - 0.5, row = floor(p.y / H), fy = p.y / H - row, cols = vis(W, f.x, 1.6), rows = vis(H, f.y, 1.3);
     float pipe = cos(fx * 6.2832); /* round barrel at the middle, gutter at the edges */
     float line = below(fy, 0.18, f.y / H);
-    r = vec3(1.0 + pipe * 0.2 * cols + (0.12 - line * 0.4 - fy * 0.08) * rows + (sh1(vec2(floor(x), row)) - 0.5) * 0.14 * cols * rows, sin(fx * 6.2832) * -0.8 * cols, (0.4 - fy) * 0.35 * rows);
+    /* the barrel columns lead; the courses are only a faint lap, or the roof reads as plaid */
+    r = vec3(1.0 + pipe * 0.27 * cols + (0.03 - line * 0.14 - fy * 0.02) * rows + (sh1(vec2(floor(x), row)) - 0.5) * 0.07 * cols * rows, sin(fx * 6.2832) * -1.0 * cols, (0.4 - fy) * 0.1 * rows);
   } else if (k == ${MAT.plaster}) {
     float a = sn(p * 2.6) - 0.5, b = sn(p * 8.0 + 11.0) - 0.5;
     float fb = vis(0.12, max(f.x, f.y), 1.5);

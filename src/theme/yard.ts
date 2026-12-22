@@ -12,6 +12,8 @@ export interface YardStyle {
   /** Relative shares of the kinds (YARD order) beside homes and in open land. */
   home: readonly number[];
   open: readonly number[];
+  /** Kinds of which a yard holds at most one in all: a composed garden, not a scatter of them. */
+  single?: readonly number[];
   /** Share of free open vertices that get a few extra trees. */
   groves: number;
   /** Share of free open vertices left bare (clean snow between the yards). */
@@ -20,8 +22,8 @@ export interface YardStyle {
   composed?: boolean;
   /** Snow lies on bushes and hedges. */
   snow?: boolean;
-  /** A world's own model in place of a kind (YARD index). */
-  own?: Partial<Record<number, (b: Builder, v: number, lod: number) => void>>;
+  /** A world's own model in place of a kind (YARD index); returning false draws the shared one. */
+  own?: Partial<Record<number, (b: Builder, v: number, lod: number) => void | false>>;
 }
 
 /** Build one yard thing: variant 0 or 1, lod 0 near, 1 far. */
@@ -35,7 +37,7 @@ export function yardModel(b: Builder, p: PropKit, st: YardStyle, kind: number, v
     b.leaf = 0;
   };
   const own = st.own?.[kind];
-  if (own) return own(b, v, lod);
+  if (own && own(b, v, lod) !== false) return;
   const flower = st.blooms.length ? col(st.blooms[v % st.blooms.length]!) : undefined;
   if (kind === YARD.bush) {
     mound(0, 0, 0.17, 0.16, 61 + v, v ? flower : undefined);

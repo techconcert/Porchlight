@@ -25,9 +25,10 @@ const OV = 0.055 / HALF; // eave overhang in s/t units
 /** Extra eave reach (metres) of the shell roofs: deep eaves. */
 export const SHELL_OV = 0.065;
 const OV_E = 0.15 / HALF; // eastern eaves reach much further out
-const FLARE_E = 0.06, CURL_E = 0.03; // eastern: the eave sweeps up, and the eave corners curl higher still
+const FLARE_E = 0.07, CURL_E = 0.085; // eastern: the eave sweeps up, and the eave corners curl higher still
 /** Eastern: the pitch is concave (a sagging curve from the ridge to the eave): heights below the standard ridge height follow z^CONC, so the roof is steep under the ridge and flattens towards the eave before the flare lifts the tip. A function of z alone, so neighbouring corners agree on shared borders. */
 const CONC = 1.7;
+const BILLOW = 0.62;
 const concave = (z: number, rm: number): number => (z <= 0 ? z : z < rm ? Math.pow(z / rm, CONC) * rm : z);
 /** Tile style of the eastern roofs: pan tiles in long narrow rows that run down the slope, with dark joints between them. */
 const STY_E = { gap: 0.16, wj: 0.02, bj: 0.01, lb: 0.024, lbj: 0.004, tone: 0.98, toneJ: 0.1, yaw: 0.002 };
@@ -166,6 +167,7 @@ export function roofSurface(c: States, k: number, gable: number, terr = 0, rise:
     else if (vkLean && lT && eaveS) z = RM * ((1 - s) * (1 - t) * ra + t * rt * leanEnd(s));
     else z = RM * ((1 - s) * (1 - t) * ra + s * (1 - t) * fB * rs + s * t * fC * rc + (1 - s) * t * fD * rt);
     if (E) z = concave(z, RM);
+    else if (extras().airy && z > 0 && z < RM) z = Math.pow(z / RM, BILLOW) * RM; // full, round slopes; a function of z alone, so shared borders agree
     // Half-hip: the gable wall stops at HIP_CUT of the ridge and a small hip slopes back from it.
     if (halfS && eaveT) z = smin(z, RM * ra * (HIP_CUT + (1 - HIP_CUT) * ((1 - s) / HIP_LEN)), 0.02);
     if (halfT && eaveS) z = smin(z, RM * ra * (HIP_CUT + (1 - HIP_CUT) * ((1 - t) / HIP_LEN)), 0.02);
@@ -302,7 +304,7 @@ function underlay(K: Kit, S: RoofSurf, slot: number): void {
 /** Does corner k of a cell carry a dormer? (the per-corner roof and the kit v2 building roof ask the same question). `chimCell`: the cell has a chimney. */
 export function dormerWanted(S: RoofSurf, canon: readonly number[], k: number, o: { gable: number; blind: number; seed: number; dormerP?: number; chimCell: boolean }): boolean {
   const slopeUp = S.upS || S.upT, eaveS = canon[(k + 1) % 4] === 0 && !((o.gable >> k) & 1), arm = eaveS ? k : (k + 3) % 4;
-  return !extras().viking && !extras().rustic && S.eaveS !== S.eaveT && !slopeUp && !S.valS && !S.valT && !S.shS && !S.shT && !o.chimCell && ((o.blind >> arm) & 1) !== 1 && rnd(o.seed, k + 50) < (o.dormerP ?? 0.4) + 0.05;
+  return !extras().viking && !extras().rustic && !extras().eastern && S.eaveS !== S.eaveT && !slopeUp && !S.valS && !S.valT && !S.shS && !S.shT && !o.chimCell && ((o.blind >> arm) & 1) !== 1 && rnd(o.seed, k + 50) < (o.dormerP ?? 0.4) + 0.05;
 }
 
 /** Where a dormer stands on a roof corner: canonical base point on the surface, outward axis (unit, plan), and the rise per metre going up the slope (null: too flat for a dormer). */
@@ -344,7 +346,7 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
   const NF = o.lod ? null : fieldNormal(S, k);
   const cellD = o.cell;
   const slopeUp = S.upS || S.upT, dp = (o.dormerP ?? 0.4) + (o.shell ? 0.05 : 0);
-  const wantDormer = !extras().viking && !extras().rustic && S.eaveS !== S.eaveT && !slopeUp && !S.valS && !S.valT && !S.shS && !S.shT && !o.chimney && !cellD?.chimney && !cellD?.dormers.length && !eaveArmBlind && rnd(o.seed, k + 50) < dp;
+  const wantDormer = !extras().viking && !extras().rustic && !extras().eastern && S.eaveS !== S.eaveT && !slopeUp && !S.valS && !S.valT && !S.shS && !S.shT && !o.chimney && !cellD?.chimney && !cellD?.dormers.length && !eaveArmBlind && rnd(o.seed, k + 50) < dp;
   const spots: { x: number; y: number; r: number }[] = [];
   if (!o.lod) {
     if (o.chimney) { const [x, y] = S.xy(out.chimAt[0], out.chimAt[1]); spots.push({ x, y, r: 0.34 }); }
@@ -459,41 +461,30 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
   };
   const gableWall = (alongS: boolean) => {
     // Vertical gable end on the dual border s = 1 (or t = 1): plaster up to the roof edge, with a rake board under the overhanging shingles.
-    const n = o.shell && o.lod ? 2 : 4, wallSlot = extras().eastern ? SLOT.TRIM : ((o.stone ?? 0) >> k) & 1 ? SLOT.STONEB + k : SLOT.WALL + k; // (eastern: a dark timber gable end)
+    const n = o.shell && o.lod ? 2 : 4, wallSlot = ((o.stone ?? 0) >> k) & 1 ? SLOT.STONEB + k : SLOT.WALL + k;
     const edge = (u: number, ext = 1): V3 => (alongS ? S.p3(1, u * ext) : S.p3(u * ext, 1));
     const m = alongS ? mid(k) : mid((k + 3) % 4);
     const dirOut: V3 = [Math.sign(m[0] - P[k]![0]), Math.sign(m[1] - P[k]![1]), 0];
-    // Horse-head firewall (eastern): the wall is cut at the same stations as the steps above it (and at the ridge), so no sliver of roof shows between wall top and step foot.
-    const inShell = !!o.shell && !extras().eastern && !o.lod; // kit v2: the gable is a part of the wall shell
-    const horse = extras().eastern && !(alongS ? S.valS : S.valT), extH = alongS ? tMax : sMax;
-    const us = horse ? [...new Set([...Array.from({ length: n + 1 }, (_, i) => i / n), ...Array.from({ length: 4 }, (_, i) => (i / 3) * extH)])].filter((u) => u <= 1 + 1e-9).sort((x, y) => x - y) : Array.from({ length: n + 1 }, (_, i) => i / n);
+    const inShell = !!o.shell && !o.lod; // kit v2: the gable is a part of the wall shell
+    const us = Array.from({ length: n + 1 }, (_, i) => i / n);
     if (inShell) { let nn: V3 = [edge(1)[1] - edge(0)[1], edge(0)[0] - edge(1)[0], 0]; const l = Math.hypot(nn[0], nn[1]) || 1, sn = nn[0] * dirOut[0] + nn[1] * dirOut[1] < 0 ? -1 : 1; nn = [(nn[0] / l) * sn, (nn[1] / l) * sn, 0]; gableShell(K, (u) => edge(u), nn, wallSlot, K.far ? 2 : K.mid ? 3 : 6, K.far ? 2 : K.mid ? 3 : 6); }
     else for (let i = 0; i + 1 < us.length; i++) {
       const a = edge(us[i]!), b = edge(us[i + 1]!);
       if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 1e-6) continue;
       K.quad([a[0], a[1], 0], [b[0], b[1], 0], [b[0], b[1], b[2]], [a[0], a[1], a[2]], wallSlot, dirOut, [0.85, 0.85, 1, 1]);
     }
-    if (horse) {
-      // Horse-head (Huizhou) firewall: the white end wall rises above the roof in three flat steps, each capped with black tile; low houses keep the plain rake.
-      const nb = 3, th = 0.05, ext = alongS ? tMax : sMax, lift = 0.13;
-      const stepTop = (i: number) => Math.max(edge(i / nb, ext)[2]!, edge((i + 1) / nb, ext)[2]!) + lift; // each step is flat-topped, a stair above the slope
-      const inward = (p: V3, z: number): V3 => [p[0] - dirOut[0] * th, p[1] - dirOut[1] * th, z];
-      for (let i = 0; i < nb; i++) {
-        const a = edge(i / nb, ext), b = edge((i + 1) / nb, ext), top = stepTop(i), d: V3 = [b[0] - a[0], b[1] - a[1], 0];
-        // The step foot follows the same stations as the wall strips below (a straight chord a-b crosses the curved eave line and opens a thin gap with the dark roof behind it).
-        const inStep = us.filter((u) => u > (i / nb) * ext + 1e-6 && u < ((i + 1) / nb) * ext - 1e-6);
-        let pa = a;
-        for (const pb of [...inStep.map((u) => edge(u)), b]) { K.quad(pa, pb, [pb[0], pb[1], top], [pa[0], pa[1], top], wallSlot, dirOut, [0.95, 0.95, 1, 1]); pa = pb; }
-        const nxt = i < nb - 1 ? stepTop(i + 1) : b[2];
-        K.quad([b[0], b[1], nxt], [b[0], b[1], top], inward(b, top), inward(b, nxt), wallSlot, d, [0.9, 0.9, 1, 1]); // the step face (down towards the eave)
-        if (o.lod) { K.quad([a[0], a[1], top], [b[0], b[1], top], inward(b, top), inward(a, top), SLOT.ROOF + k, up, [0.9, 0.9, 0.9, 0.9]); continue; }
-        K.quad(inward(a, a[2]), inward(b, b[2]), inward(b, top), inward(a, top), wallSlot, [-dirOut[0], -dirOut[1], 0], [0.7, 0.7, 0.9, 0.9]);
-        const ca: V3 = [a[0] - dirOut[0] * th / 2, a[1] - dirOut[1] * th / 2, top], cb: V3 = [b[0] - dirOut[0] * th / 2, b[1] - dirOut[1] * th / 2, top];
-        K.beam(ca, cb, up, th + 0.03, 0.018, SLOT.ROOF + k, 0.85, 0.014); // black tile cap, a little proud of the wall each side
-      }
+    if (extras().eastern) { // a clean plaster gable sealed under the roof, a tile skirt along its foot (the hip-and-gable form) and, up close, a king post and tie beam
+      gableSkirt(K, edge, dirOut, SLOT.ROOF + k, o.lod);
+      if (o.lod) return;
+      const e0 = edge(0), e1 = edge(1), H = gableTop(e0[2]);
+      if (H < 0.16) return;
+      const at = (u: number, z: number): V3 => [e0[0] + (e1[0] - e0[0]) * u + dirOut[0] * 0.028, e0[1] + (e1[1] - e0[1]) * u + dirOut[1] * 0.028, z];
+      const tim = (p: V3, q: V3, r: number) => roll(K, [p, q], null, r, -0.1, Math.PI + 0.1, SLOT.RIB, (_i, phi) => 0.8 + 0.3 * Math.sin(phi), false, dirOut, 0);
+      tim(at(0, 0.03), at(0, H - 0.02), 0.022);
+      let um = 0; for (let i = 1; i <= 10; i++) if (gableTop(edge(i / 10)[2]) > H * 0.45) um = i / 10;
+      if (um > 0.15) tim(at(0, H * 0.45), at(um, H * 0.45), 0.02);
       return;
     }
-    if (extras().eastern && !(alongS ? S.shS : S.shT)) return; // plain whitewashed gable end: no king post, bargeboard or gable window
     // Shoulder: the end wall steps up above the roof edge (two steps, higher towards the ridge) under a rounded cap in the roof colour.
     if ((alongS ? S.shS : S.shT) && !o.shell) { // (kit v2: the verge fascia is the rake, no wall steps above it)
       const nb = 6, th = 0.045, hgt = (i: number) => (i < 2 ? SHOULDER_H * 1.8 : SHOULDER_H);
@@ -512,7 +503,7 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
       }
     }
     if (o.lod) return;
-    if (alongS ? S.shS : S.shT) { if (!extras().eastern) gableFrame(edge, dirOut, 0, true, inShell); return; }
+    if (alongS ? S.shS : S.shT) { gableFrame(edge, dirOut, 0, true, inShell); return; }
     {
       // A rolled rim in the roof colour finishes the rake (below); under it a timber bargeboard follows the roof edge and curls out at the eave end.
       const ext = alongS ? tMax : sMax, nb = 8, off = 0.026, pts: V3[] = [];
@@ -633,6 +624,18 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
   return out;
 }
 
+/** Lantern Valley: the little tiled roof along the foot of a gable end, its free corner swept up: with the gable above it, a hip-and-gable roof. `edge(u)`: u 0 on the centre line, 1 at the eave end. */
+function gableSkirt(K: Kit, edge: (u: number) => V3, out: V3, slot: number, lod: boolean): void {
+  const n = lod || K.mid ? 2 : 5, P2 = (u: number, o: number, z: number): V3 => { const e = edge(u); return [e[0] + out[0] * o, e[1] + out[1] * o, z]; };
+  const lift = (u: number) => 0.075 * sq(clamp((u - 0.5) / 0.5));
+  for (let i = 0; i < n; i++) {
+    const a = i / n, b = (i + 1) / n, za = lift(a), zb = lift(b);
+    K.quad(P2(a, 0.01, 0.13), P2(b, 0.01, 0.13 + zb * 0.4), P2(b, 0.17, 0.005 + zb), P2(a, 0.17, 0.005 + za), slot, [out[0], out[1], 1.4], [0.8, 0.8, 1.05, 1.05]);
+    K.quad(P2(a, 0.17, 0.005 + za), P2(b, 0.17, 0.005 + zb), P2(b, 0.17, zb - 0.05), P2(a, 0.17, za - 0.05), slot, out, [0.8, 0.8, 0.6, 0.6]);
+    if (!lod) K.quad(P2(a, 0.17, za - 0.05), P2(b, 0.17, zb - 0.05), P2(b, 0, -0.02), P2(a, 0, -0.02), SLOT.RIB, [out[0], out[1], -1.5], [0.5, 0.5, 0.45, 0.45]);
+  }
+}
+
 /** Small gabled dormer: plaster cheeks and front, timber-framed mullioned window, shingled roof. */
 function dormer(K: Kit, S: RoofSurf, o: RoofCtx, k: number, alongT: boolean, id: number, style: number): void {
   const site = dormerSite(S, k, alongT);
@@ -695,11 +698,11 @@ function dormer(K: Kit, S: RoofSurf, o: RoofCtx, k: number, alongT: boolean, id:
 
 /** Finial on a tower cone: a turned post, a bead and a tip (terracotta), chamfered like everything else. */
 function finial(K: Kit, [x, y, z]: V3): void {
-  if (extras().eastern) { // pagoda sōrin: a pole through nine stacked rings, a water flame and a jewel
-    K.prism(x, y, 0.014, z - 0.03, z + 0.4, SLOT.TIMBER, 0.005, 1);
-    for (let i = 0; i < 7; i++) K.prism(x, y, 0.05 - i * 0.004, z + 0.07 + i * 0.045, z + 0.095 + i * 0.045, SLOT.CHIMNEY, 0.012, 1.05);
-    K.prism(x, y, 0.03, z + 0.04, z + 0.07, SLOT.CHIMNEY, 0.012, 0.95);
-    K.prism(x, y, 0.02, z + 0.4, z + 0.47, SLOT.LAMP, 0.01, 1.2);
+  if (extras().eastern) { // pagoda sorin: a tall pole through stacked rings, a dark base and a gold jewel
+    K.prism(x, y, 0.09, z - 0.04, z + 0.07, SLOT.CHIMNEY, 0.03, 0.9);
+    K.prism(x, y, 0.022, z + 0.05, z + 0.68, SLOT.CHIMNEY, 0.007, 1);
+    for (let i = 0; i < 6; i++) K.prism(x, y, 0.085 - i * 0.008, z + 0.13 + i * 0.07, z + 0.165 + i * 0.07, SLOT.LAMP, 0.015, 0.8);
+    K.prism(x, y, 0.042, z + 0.64, z + 0.72, SLOT.LAMP, 0.02, 1.2);
     return;
   }
   K.prism(x, y, 0.016, z - 0.03, z + 0.11, SLOT.TIMBER, 0.006, 1);
