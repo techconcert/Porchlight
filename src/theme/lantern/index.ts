@@ -44,14 +44,15 @@ export const lanternTheme: Theme = {
   build: {
     ...bayTheme.build,
     // tile families (black, grey, blue-grey) roof in tile (style 1), thatch and cedar in thatch (style 3)
-    roofStyle: (roof) => (roof <= 2 ? 1 : 3),
+    roofStyle: (roof) => (roof <= 2 || roof >= 6 ? 1 : 3),
     floorsAt,
     plots: { max: 2, rare: 0.3 },
     terraces: false,
     // every storey of a stack gets a curved pent roof, and a lone vertex of three or more storeys is a pagoda: tiered, with a curled hip roof and a finial (R13)
     tiers: true,
-    tall: { towerFloors: 3, keepFloors: 99, keepCells: 99, roof: 2 },
+    tall: { towerFloors: 3, keepFloors: 99, keepCells: 99, roof: 6 }, // (a pagoda is roofed in green glaze)
     spires: false,
+    taper: 0.13,
     // one-piece roofs (kit/roof2.ts): swept, with heavy ridges, curled ends and rafters
     shellRoof: { eastern: true, capR: 0.072, capTone: 0.72, ornaments: true, rafters: true },
     // gassho farmhouses: a thatch roof stands much steeper; a pagoda roof is a low hip, not the tall spire the engine plans

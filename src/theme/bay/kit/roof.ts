@@ -694,11 +694,11 @@ function dormer(K: Kit, S: RoofSurf, o: RoofCtx, k: number, alongT: boolean, id:
 
 /** Finial on a tower cone: a turned post, a bead and a tip (terracotta), chamfered like everything else. */
 function finial(K: Kit, [x, y, z]: V3): void {
-  if (extras().eastern) { // pagoda sōrin: a pole through nine stacked rings, a water flame and a jewel
-    K.prism(x, y, 0.014, z - 0.03, z + 0.4, SLOT.TIMBER, 0.005, 1);
-    for (let i = 0; i < 7; i++) K.prism(x, y, 0.05 - i * 0.004, z + 0.07 + i * 0.045, z + 0.095 + i * 0.045, SLOT.CHIMNEY, 0.012, 1.05);
-    K.prism(x, y, 0.03, z + 0.04, z + 0.07, SLOT.CHIMNEY, 0.012, 0.95);
-    K.prism(x, y, 0.02, z + 0.4, z + 0.47, SLOT.LAMP, 0.01, 1.2);
+  if (extras().eastern) { // pagoda sorin: a tall pole through stacked rings, a dark base and a gold jewel
+    K.prism(x, y, 0.09, z - 0.04, z + 0.07, SLOT.CHIMNEY, 0.03, 0.9);
+    K.prism(x, y, 0.022, z + 0.05, z + 0.68, SLOT.CHIMNEY, 0.007, 1);
+    for (let i = 0; i < 6; i++) K.prism(x, y, 0.085 - i * 0.008, z + 0.13 + i * 0.07, z + 0.165 + i * 0.07, SLOT.LAMP, 0.015, 0.8);
+    K.prism(x, y, 0.042, z + 0.64, z + 0.72, SLOT.LAMP, 0.02, 1.2);
     return;
   }
   K.prism(x, y, 0.016, z - 0.03, z + 0.11, SLOT.TIMBER, 0.006, 1);

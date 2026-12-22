@@ -6,7 +6,7 @@ import { theme } from '../../index';
 import type { ShellRoofStyle } from '../../kits';
 import type { RoofCellInfo, Warp } from '../../../modules/shell/roofinfo';
 import { tubeSweep, type Mesh } from '../../../modules/shell';
-import { Frame } from '../../../modules/kit';
+import { Frame, P } from '../../../modules/kit';
 import { roofSurface, SHELL_OV, chimAtFor, dormerWanted, dormerSite, dormerRoofSpec } from './roof';
 import { rules } from '../rules';
 import { extras, withExtras } from './extras';
@@ -226,7 +226,13 @@ function meshVerts(m: Mesh): V3[] {
  */
 export function buildRoof(cells: readonly RoofCellInfo[], warps: readonly Warp[], tier: number, tw = 0.16): RoofGeo {
   const st = theme().build.shellRoof;
-  return withExtras(st?.eastern ? { eastern: true } : extras(), () => roofOf(cells, warps, tier, tw, st));
+  const drawn = warps.map((w, i): Warp => {
+    const sh = cells[i]!.shrink;
+    if (!sh) return w;
+    const [px, py] = P[sh[0]]!, k = sh[1];
+    return (X, Y, Z, out) => w(px + (X - px) * k, py + (Y - py) * k, Z, out);
+  });
+  return withExtras(st?.eastern ? { eastern: true } : extras(), () => roofOf(cells, drawn, tier, tw, st));
 }
 
 function roofOf(cells: readonly RoofCellInfo[], warps: readonly Warp[], tier: number, tw: number, st: ShellRoofStyle | undefined): RoofGeo {
@@ -275,13 +281,16 @@ function roofOf(cells: readonly RoofCellInfo[], warps: readonly Warp[], tier: nu
   const { chains, hubs } = creaseChains(surf, fn);
   const capMesh = (m: Mesh, tone: number) => { const nv = meshVerts(m); for (let i = 0; i < m.idx.length; i += 3) { const [a, b, c] = [m.idx[i]!, m.idx[i + 1]!, m.idx[i + 2]!].map((j) => rv([m.pos[j * 3]!, m.pos[j * 3 + 1]!, m.pos[j * 3 + 2]!], nv[j]!, tone * (0.86 + 0.3 * Math.max(0, nv[j]![1])))) as [RV, RV, RV]; push(a, b, c, [a.n[0] + b.n[0] + c.n[0], a.n[1] + b.n[1] + c.n[1], a.n[2] + b.n[2] + c.n[2]]); } };
   const capR = st?.capR ?? CAP_R, capTone = st?.capTone ?? 0.95, seg = far ? 3 : mid ? 5 : 8;
-  for (const ch of chains) if (ch.length >= 2) capMesh(tubeSweep(ch.map((v) => [surf.pos[v]![0], surf.pos[v]![1] + 0.012, surf.pos[v]![2]] as V3), capR, seg, false), capTone);
+  const chainLen = (ch: number[]) => ch.reduce((a, v, i) => (i ? a + Math.hypot(...sub(surf.pos[v]!, surf.pos[ch[i - 1]!]!)) : 0), 0);
+  const caps = st?.ornaments ? chains.filter((ch) => chainLen(ch) > 0.22) : chains; // (a swept roof has short stray creases at the curled corners: no cap on those)
+  for (const ch of caps) if (ch.length >= 2) capMesh(tubeSweep(ch.map((v) => [surf.pos[v]![0], surf.pos[v]![1] + 0.012, surf.pos[v]![2]] as V3), capR, seg, false), capTone);
   if (st?.ornaments) {
     // Ends of the ridges and hips at the roof's edge: a high one is a gable end of the main ridge and gets a tall curled tail (shibi), a low one is a hip at an eave corner and turns up into a tip.
-    const edge = new Set(loops.flat()), done = new Set<number>();
-    for (const ch of chains) for (const [v, u] of [[ch[0]!, ch[1]!], [ch[ch.length - 1]!, ch[ch.length - 2]!]] as const) {
-      if (!edge.has(v) || done.has(v)) continue;
-      done.add(v);
+    const edge = new Set(loops.flat()), done: V3[] = [];
+    for (const ch of caps) for (const [v, u] of [[ch[0]!, ch[1]!], [ch[ch.length - 1]!, ch[ch.length - 2]!]] as const) {
+      const at0 = surf.pos[v]!;
+      if (!edge.has(v) || done.some((o) => Math.hypot(...sub(o, at0)) < 0.25)) continue;
+      done.push(at0);
       const p = surf.pos[v]!, q = surf.pos[u]!, d = unit([p[0] - q[0], 0, p[2] - q[2]]), at = (o: number, z: number): V3 => [p[0] + d[0] * o, p[1] + z, p[2] + d[2] * o];
       const high = surf.hl[v]! > 0.3 * RM, path = high ? [at(-0.07, 0.02), at(0.03, 0.07), at(0.045, 0.15), at(-0.02, 0.21)] : [at(-0.08, 0.02), at(0.04, 0.035), at(0.11, 0.08), at(0.135, 0.15)];
       const r = high ? capR * 1.25 : capR * 0.85;

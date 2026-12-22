@@ -8,6 +8,8 @@ export interface RoofCellInfo {
   terr: number; gable: number; valley: number; shoulder: number; tower: number; prof: number; half: number; wide: number; bell: number;
   /** Bit k: corner k belongs to this building's roof (a cell can hold corners of two roofs). Absent: all roof corners. */
   use?: number;
+  /** A tapering tower: the corner and the scale of this storey towards it. */
+  shrink?: readonly [number, number];
   rise: number[]; shingle: number[]; seed: number;
   /** The chimney of this cell (corner k, placement mode 1 party wall / 2 gable end / 0 ridge, side), when the cell has one. */
   chim?: { k: number; mode: number; side: number };

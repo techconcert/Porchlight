@@ -17,21 +17,23 @@ export const wallFamilies: readonly WallFamily[] = [
   { name: 'Lime plaster', tones: [0xf6f1e4, 0xefeadb, 0xfaf6ea], weight: 46 },
   { name: 'Weathered lime', tones: [0xe6e1d2, 0xdcd7c7, 0xeee9da], weight: 12 },
   { name: 'Whitewash', tones: [0xf8f4ea, 0xf0ecdf, 0xfdfaf2], weight: 18, pale: true },
-  { name: 'Dark cedar', tones: [0x5a4330, 0x4e3a29, 0x674d38], weight: 5 },
+  { name: 'Dark cedar', tones: [0x5a4330, 0x4e3a29, 0x674d38], weight: 2 },
   { name: 'Weathered timber', tones: [0x7a6248, 0x6d563e, 0x877054], weight: 4 },
   { name: 'Earth plaster', tones: [0xc9b48e, 0xbca680, 0xd5c29f], weight: 10 },
   { name: 'Ochre plaster', tones: [0xd2b078, 0xc5a269, 0xdcbe8a], weight: 6 },
   { name: 'Grey plaster', tones: [0xbcb8aa, 0xaeab9c, 0xc8c5b8], weight: 6, cool: true },
   { name: 'Pale jade wash', tones: [0xc8d2bc, 0xbac6ae, 0xd4ddc8], weight: 4, cool: true },
-  { name: 'Lacquer red', tones: [0x8c3a2c, 0x7e3226, 0x9a4636], weight: 4 },
+  { name: 'Lacquer red', tones: [0xae4a38, 0xa04232, 0xb85642], weight: 9 },
 ];
 export const roofColours: readonly RoofColour[] = [
-  { name: 'Black tile', rgb: 0x59636b, weight: 52 },
-  { name: 'Grey tile', rgb: 0x7d878e, weight: 28 },
-  { name: 'Charcoal tile', rgb: 0x6a747e, weight: 12 },
+  { name: 'Black tile', rgb: 0x56616c, weight: 44 },
+  { name: 'Grey tile', rgb: 0x7b8993, weight: 21 },
+  { name: 'Charcoal tile', rgb: 0x67727e, weight: 8 },
   { name: 'Golden thatch', rgb: 0xb89e66, weight: 2 },
   { name: 'Weathered thatch', rgb: 0x9a8454, weight: 1 },
   { name: 'Cedar shingle', rgb: 0x8a6d4a, weight: 1 },
+  { name: 'Green glaze', rgb: 0x57937a, weight: 11 },
+  { name: 'Terracotta tile', rgb: 0xb07560, weight: 11 },
 ];
 const colourExclusions: readonly (readonly [string, string])[] = [['Black tile', 'Dark cedar'], ['Cedar shingle', 'Weathered timber'], ['Grey tile', 'Grey plaster'], ['Charcoal tile', 'Dark cedar']];
 
@@ -44,8 +46,8 @@ const cars = [0x6b4a2e, 0x7a2420, 0x8a6240, 0x5a4636, 0x3b5a82, 0xc84a2e, 0x8a7a
 const colours = {
   ...bp,
   sky: 0xd4dcd8, water: 0x9fbfbb, hover: 0xffc078, roofs: roofColours.slice(0, 3).map((r) => r.rgb),
-  timber: 0x3f2b1c, beam: 0x4a3322, plank: 0xb09870, stone: 0x72746e, mortar: 0x4e504b, stones,
-  iron: 0x3a3a3e, rib: 0x8a6d4a, trim: 0x5a4330, glass: 0xe9dcb2, door: 0x6b4a2e, garage: 0x7a6040, shutter: 0x5a4330, chimney: 0x5c6266,
+  timber: 0x74382a, beam: 0x6e3b2a, plank: 0xb09870, stone: 0x72746e, mortar: 0x4e504b, stones,
+  iron: 0x3a3a3e, rib: 0x8a6d4a, trim: 0x6a4432, glass: 0xf4e2ae, door: 0x963c2e, garage: 0x7a6040, shutter: 0x7e3428, chimney: 0x5c6266,
   leaf: 0x5a8a54, awning: 0x2f4a7a, bay: 0xa8a49a, lamp: LV.lantern, pool: LV.lantern,
   coats, pants, cars, tail: 0xffa060, road: 0x93948b, sidewalk: 0x7c9262, curb: 0x6f8458, line: 0x8e8f86,
   sun: 0xffe2bc, skyLight: 0xf4dcc6, groundLight: 0xb8a890, ui: 0x5a4330, uiBg: 0xf8f1e2,

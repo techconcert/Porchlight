@@ -277,6 +277,8 @@ export interface BuildRules {
   /** Unpaved lanes (Hearthmoor): no painted crossings or bays (render/overlays.ts); the ground kit draws the rest. Absent: the Bay's asphalt. */
   lane?: LaneRules;
   shellRoof?: ShellRoofStyle;
+  /** A lone tower (`tall`) narrows by this share per storey, towards its vertex (a pagoda); absent: it stands straight. */
+  taper?: number;
   /** Roof rise of one wall corner from the planned one, by its shingle style and whether it is a stone tower or pagoda; absent: unchanged. */
   riseOf?: (rise: number, shingle: number, tower: boolean) => number;
   /** Stacked walkways (R13; Kelp Hollow): the Road tool lays tubes at a chosen level instead of roads. Absent: the Bay's roads. */
