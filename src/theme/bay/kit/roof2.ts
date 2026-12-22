@@ -44,13 +44,30 @@ function fasciaProfile(seg: number): { a: number; b: number; na: number; nb: num
   return out;
 }
 
+/** The far copy's fascia: one chamfer from just inside the surface edge out and down under it (two faces instead of a rounded section). */
+const FAR_PROFILE = [{ a: -0.03, b: 0.02, na: 0, nb: 1 }, { a: 0.075, b: -0.025, na: 1, nb: 0.3 }, { a: 0.02, b: -0.105, na: 0.3, nb: -1 }];
+/** Far copy: drop the points of a polyline that stand less than this off the straight line of their neighbours (under a pixel from where the far copy is seen). */
+const FAR_SLACK = 0.035;
+export function thin(P: readonly V3[], closed: boolean, slack = FAR_SLACK): number[] {
+  const keep = P.map((_, i) => i), off = (a: V3, b: V3, p: V3): number => { const d = sub(b, a), w = sub(p, a), t = Math.max(0, Math.min(1, dot(w, d) / (dot(d, d) || 1))); return Math.hypot(w[0] - d[0] * t, w[1] - d[1] * t, w[2] - d[2] * t); };
+  for (let i = closed ? 0 : 1; keep.length > (closed ? 4 : 2) && i < keep.length - (closed ? 0 : 1); ) {
+    const n = keep.length, a = keep[(i + n - 1) % n]!, b = keep[(i + 1) % n]!;
+    let ok = true; // every point between the two neighbours stays near the new segment
+    for (let j = (a + 1) % P.length; j !== b && ok; j = (j + 1) % P.length) ok = off(P[a]!, P[b]!, P[j]!) < slack;
+    if (ok) keep.splice(i, 1); else i++;
+  }
+  return keep;
+}
+
 /** The welded surface of one building. */
 export interface Hole { q: [number, number][]; box: [number, number, number, number]; /** the flashing collar loop (chimney): world xz points */ ring?: [number, number][]; /** the valley line where a dormer roof meets the main roof (flashing) */ valley?: [number, number][]; /** centre */ c: [number, number] }
 export interface Surf { pos: V3[]; hl: number[]; tris: [number, number, number][]; holes: Hole[]; /** surface coordinates of each triangle's corners (see `TILE_W`) */ uv: [number, number][][]; /** vertices buried in the main roof (the back of a dormer roof): no fascia on edges between two of them */ bur: Set<number>; /** the dormer roofs' own vertices: their fascia is slimmer */ small: Set<number>; }
 
 /** Sample every roof corner of the building and weld the patches into one indexed surface (triangles face up). */
 export function weldSurface(cells: readonly RoofCellInfo[], warps: readonly Warp[], tier: number, tw = 0.16): Surf {
-  const pos: V3[] = [], hl: number[] = [], uv: [number, number][][] = [], tris: [number, number, number][] = [], holes: Hole[] = [], bur = new Set<number>(), small = new Set<number>(), key = new Map<string, number>(), out = [0, 0, 0], N = GRID_N[tier]!;
+  // The far copy samples a building once per quadrant side when none of its roofs curves (tower cone, bell, gambrel, half-hip); the same count all over the building, so nothing tears.
+  const curved = cells.some((c) => c.tower || c.bell || c.prof || c.half);
+  const pos: V3[] = [], hl: number[] = [], uv: [number, number][][] = [], tris: [number, number, number][] = [], holes: Hole[] = [], bur = new Set<number>(), small = new Set<number>(), key = new Map<string, number>(), out = [0, 0, 0], N = tier === 2 && !curved ? 1 : GRID_N[tier]!;
   cells.forEach((c, ci) => {
     // The cell's dormer (the first corner the per-corner kit would give one; its walls, window and frame are in the cell template).
     let win = -1, wsite: ReturnType<typeof dormerSite> = null, wS: ReturnType<typeof roofSurface> | null = null;
@@ -115,7 +132,7 @@ export function weldSurface(cells: readonly RoofCellInfo[], warps: readonly Warp
       for (let a = 0; a < nS; a++) for (let b = 0; b < nT; b++) { add([[a, b], [a + 1, b], [a + 1, b + 1]]); add([[a, b], [a + 1, b + 1], [a, b + 1]]); }
       if (k === win && wsite && wS) {
         // The dormer's own roof: two planes from a ridge down to level eaves, ending on the main surface in two valley lines (their back vertices sit a hair below it). The tile layer of the main roof is cut along the valleys.
-        const { base, dir, g } = wsite, F = new Frame(base, dir[0], dir[1]), sp = dormerRoofSpec(g, 0.86 * (QUAD * 0.5) - 0.13), ebT = sp.eb + 0.02, erT = sp.er + 0.02, NI = 3, NJ = 3, dkey = new Map<string, number>();
+        const { base, dir, g } = wsite, F = new Frame(base, dir[0], dir[1]), sp = dormerRoofSpec(g, 0.86 * (QUAD * 0.5) - 0.13), ebT = sp.eb + 0.02, erT = sp.er + 0.02, NI = tier === 2 ? 1 : 3, NJ = NI, dkey = new Map<string, number>();
         const ridgeZ = sp.zt + sp.Rd, eaveZ = sp.zt - 0.02, dv = (e: number, cc: number, z: number): V3 => { const q = F.at(e, cc, z); warps[ci]!(q[0] / QUAD, q[1] / QUAD, q[2] / FLOOR_HEIGHT, out); return [out[0]!, out[1]!, out[2]!]; };
         for (const sg of [-1, 1]) {
           const rid: number[][] = [];
@@ -243,8 +260,10 @@ export function buildRoof(cells: readonly RoofCellInfo[], warps: readonly Warp[]
   }
 
   // Eave and verge: one fascia swept along every boundary loop (the rake of a gable is the same loop as the eave, so the bargeboard is continuous with the eave rim).
-  const prof = fasciaProfile(far ? 0 : mid ? 1 : 3), fTone = 0.88;
-  for (const L of loops) {
+  const prof = far ? FAR_PROFILE : fasciaProfile(mid ? 1 : 3), fTone = 0.88;
+  for (const full of loops) {
+    // (the far copy thins the loop, but keeps the vertices a dormer is buried along)
+    const L = far && !full.some((v) => surf.bur.has(v) || surf.small.has(v)) ? thin(full.map((v) => surf.pos[v]!), true).map((i) => full[i]!) : full;
     const n = L.length, P = L.map((v) => surf.pos[v]!), on: V3[] = P.map((a, i) => { const b = P[(i + 1) % n]!, e = sub(b, a), l = Math.hypot(e[0], e[2]) || 1; return [-e[2] / l, 0, e[0] / l]; });
     const shr = L.map((v) => (surf.bur.has(v) ? 0.2 : surf.small.has(v) ? 0.6 : 1)); // the dormer fascia pinches into the main roof at its back
     const keep = L.map((v, i) => !(surf.bur.has(v) && surf.bur.has(L[(i + 1) % n]!))); // (edges buried in the main roof carry no fascia)
@@ -257,7 +276,7 @@ export function buildRoof(cells: readonly RoofCellInfo[], warps: readonly Warp[]
     });
     for (let i = 0; i < n; i++) {
       if (!keep[i]) continue;
-      for (let j = 0; j < prof.length; j++) {
+      for (let j = 0; j < (far ? prof.length - 1 : prof.length); j++) { // (the far section is open towards the roof)
         const i2 = (i + 1) % n, j2 = (j + 1) % prof.length, a = ring[i]![j]!, b = ring[i2]![j]!, c = ring[i2]![j2]!, d = ring[i]![j2]!, h: V3 = [a.n[0] + c.n[0], a.n[1] + c.n[1], a.n[2] + c.n[2]];
         push(a, b, c, h); push(a, c, d, h);
       }
@@ -267,7 +286,17 @@ export function buildRoof(cells: readonly RoofCellInfo[], warps: readonly Warp[]
   // Ridge and hip caps along the crease chains, a hub where three or more meet.
   const { chains, hubs } = creaseChains(surf, fn);
   const capMesh = (m: Mesh, tone: number) => { const nv = meshVerts(m); for (let i = 0; i < m.idx.length; i += 3) { const [a, b, c] = [m.idx[i]!, m.idx[i + 1]!, m.idx[i + 2]!].map((j) => rv([m.pos[j * 3]!, m.pos[j * 3 + 1]!, m.pos[j * 3 + 2]!], nv[j]!, tone * (0.86 + 0.3 * Math.max(0, nv[j]![1])))) as [RV, RV, RV]; push(a, b, c, [a.n[0] + b.n[0] + c.n[0], a.n[1] + b.n[1] + c.n[1], a.n[2] + b.n[2] + c.n[2]]); } };
-  for (const ch of chains) if (ch.length >= 2) capMesh(tubeSweep(ch.map((v) => [surf.pos[v]![0], surf.pos[v]![1] + 0.012, surf.pos[v]![2]] as V3), CAP_R, far ? 3 : mid ? 5 : 8, false), 0.95);
+  for (const ch of chains) if (ch.length >= 2) {
+    const path = ch.map((v) => [surf.pos[v]![0], surf.pos[v]![1] + 0.012, surf.pos[v]![2]] as V3);
+    if (!far) { capMesh(tubeSweep(path, CAP_R, mid ? 5 : 8, false), 0.95); continue; }
+    // Far: a low tent of two faces along the thinned chain.
+    const P = thin(path, false).map((i) => path[i]!), side = P.map((p, i): [V3, V3, V3] => { const d = sub(P[Math.min(P.length - 1, i + 1)]!, P[Math.max(0, i - 1)]!), l = Math.hypot(d[0], d[2]) || 1, ox = (-d[2] / l) * CAP_R, oz = (d[0] / l) * CAP_R; return [[p[0] + ox, p[1] - 0.03, p[2] + oz], [p[0], p[1] + CAP_R * 0.8, p[2]], [p[0] - ox, p[1] - 0.03, p[2] - oz]]; });
+    for (let i = 0; i + 1 < side.length; i++) for (const j of [0, 1]) {
+      const n: V3 = unit([side[i]![j * 2]![0] - P[i]![0], 0.05, side[i]![j * 2]![2] - P[i]![2]]), up: V3 = [0, 1, 0];
+      const a = rv(side[i]![j]!, j ? up : n, j ? 1.1 : 0.85), b = rv(side[i + 1]![j]!, j ? up : n, j ? 1.1 : 0.85), c = rv(side[i + 1]![j + 1]!, j ? n : up, j ? 0.85 : 1.1), d = rv(side[i]![j + 1]!, j ? n : up, j ? 0.85 : 1.1), h: V3 = [n[0], 1, n[2]];
+      push(a, b, c, h); push(a, c, d, h);
+    }
+  }
   if (far) return { tris };
   for (const v of hubs) { // a small ball hides the flat ends of the three tubes
     const p = surf.pos[v]!;

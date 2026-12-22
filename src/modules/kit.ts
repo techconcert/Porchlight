@@ -100,6 +100,8 @@ export const rnd = (a: number, b: number) => hash(a, b) / 4294967296;
 export class Kit {
   /** Tier 1 (mid distance): the same parts with fewer segments and flat tiles (see docs/engine-notes.md). */
   mid = false;
+  /** Tier 2 (the far copy): prisms are square. */
+  far = false;
   constructor(readonly T: Tris) {}
 
   private push(p: V3, shade: number, n?: NV): void {
@@ -147,6 +149,13 @@ export class Kit {
 
   /** Upright octagonal prism (chamfered corners) standing from z0 to z1 at (cx, cy): corner posts and corner stones. */
   prism(cx: number, cy: number, hw: number, z0: number, z1: number, slot: number, cham: number, shade = 1): void {
+    if (this.far) {
+      const r: [number, number][] = [[hw, -hw * 0.7], [hw * 0.7, hw], [-hw, hw * 0.7], [-hw * 0.7, -hw]];
+      for (let i = 0; i < 4; i++) { const [x0, y0] = r[i]!, [x1, y1] = r[(i + 1) % 4]!; this.quad([cx + x0, cy + y0, z0], [cx + x1, cy + y1, z0], [cx + x1, cy + y1, z1], [cx + x0, cy + y0, z1], slot, [x0 + x1, y0 + y1, 0], [shade * 0.7, shade * 0.7, shade, shade]); }
+      const [a, b, d, e] = r.map(([x, y]): V3 => [cx + x, cy + y, z1]) as [V3, V3, V3, V3];
+      this.quad(a, b, d, e, slot, [0, 0, 1], [shade, shade, shade, shade]);
+      return;
+    }
     const h = hw, c = hw - cham;
     const ring: [number, number][] = [[c, -h], [h, -c], [h, c], [c, h], [-c, h], [-h, c], [-h, -c], [-c, -h]];
     for (let i = 0; i < 8; i++) {

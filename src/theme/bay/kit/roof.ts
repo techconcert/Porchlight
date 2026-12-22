@@ -465,7 +465,7 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
     const inShell = !!o.shell && !extras().eastern && !o.lod; // kit v2: the gable is a part of the wall shell
     const horse = extras().eastern && !(alongS ? S.valS : S.valT), extH = alongS ? tMax : sMax;
     const us = horse ? [...new Set([...Array.from({ length: n + 1 }, (_, i) => i / n), ...Array.from({ length: 4 }, (_, i) => (i / 3) * extH)])].filter((u) => u <= 1 + 1e-9).sort((x, y) => x - y) : Array.from({ length: n + 1 }, (_, i) => i / n);
-    if (inShell) { let nn: V3 = [edge(1)[1] - edge(0)[1], edge(0)[0] - edge(1)[0], 0]; const l = Math.hypot(nn[0], nn[1]) || 1, sn = nn[0] * dirOut[0] + nn[1] * dirOut[1] < 0 ? -1 : 1; nn = [(nn[0] / l) * sn, (nn[1] / l) * sn, 0]; gableShell(K, (u) => edge(u), nn, wallSlot, K.mid ? 3 : 6, K.mid ? 3 : 6); }
+    if (inShell) { let nn: V3 = [edge(1)[1] - edge(0)[1], edge(0)[0] - edge(1)[0], 0]; const l = Math.hypot(nn[0], nn[1]) || 1, sn = nn[0] * dirOut[0] + nn[1] * dirOut[1] < 0 ? -1 : 1; nn = [(nn[0] / l) * sn, (nn[1] / l) * sn, 0]; gableShell(K, (u) => edge(u), nn, wallSlot, K.far ? 2 : K.mid ? 3 : 6, K.far ? 2 : K.mid ? 3 : 6); }
     else for (let i = 0; i + 1 < us.length; i++) {
       const a = edge(us[i]!), b = edge(us[i + 1]!);
       if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 1e-6) continue;

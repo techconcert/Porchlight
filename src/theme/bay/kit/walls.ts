@@ -208,6 +208,11 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
   const sg = nx * -uy + ny * ux >= 0 ? 1 : -1; // outward = sg * (frame c axis)
   const bx = (a0: number, a1: number, o0: number, o1: number, z0: number, z1: number, sl: number, shade = 1, skip = 'b') => {
     const c0 = sg * o0, c1 = sg * o1;
+    if (lod) { // far: only the front and the top of the box show
+      K.quad(Pt(a0, o1, z0), Pt(a1, o1, z0), Pt(a1, o1, z1), Pt(a0, o1, z1), sl, N3, [shade * 0.7, shade * 0.7, shade, shade]);
+      K.quad(Pt(a0, o0, z1), Pt(a1, o0, z1), Pt(a1, o1, z1), Pt(a0, o1, z1), sl, [0, 0, 1], [shade, shade, shade, shade]);
+      return;
+    }
     K.box(F, [a0, Math.min(c0, c1), z0], [a1, Math.max(c0, c1), z1], sl, shade, skip);
   };
   const r = (n: number) => rnd(seed * 97 + arm * 13 + n, owner + 3);
@@ -384,7 +389,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
       } else {
       K.quad(Pt(a1, -DEP, z0), Pt(a2, -DEP, z0), Pt(a2, -DEP, zs), Pt(a1, -DEP, zs), SLOT.DOOR, N3, [0.35, 0.35, 0.45, 0.45]);
       for (let i = 0; i < na; i++) { const [pa, za] = archPt(i), [pb, zb2] = archPt(i + 1); K.tri(Pt(am, -DEP, zs), Pt(pa, -DEP, za), Pt(pb, -DEP, zb2), SLOT.DOOR, N3, 0.45, 0.45, 0.45); }
-      for (let k = 0; k < 4; k++) {
+      for (let k = 0; k < 4 && !lod; k++) {
         const xa = am - ri + (k * 2 * ri) / 4 + 0.0015, xb = am - ri + ((k + 1) * 2 * ri) / 4 - 0.0015, sh = [1, 0.88, 0.96, 0.84][k]!;
         K.quad(Pt(xa, -DEP + 0.006, z0), Pt(xb, -DEP + 0.006, z0), Pt(xb, -DEP + 0.006, topIn(xb)), Pt(xa, -DEP + 0.006, topIn(xa)), SLOT.DOOR, N3, [sh * 0.75, sh * 0.75, sh, sh]);
       }
@@ -401,9 +406,9 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
       }
     } else if (kind === 'garage') {
       const np = 6;
-      for (let k = 0; k < np; k++) {
+      for (let k = 0; k < (lod ? 1 : np); k++) {
         const xa = a1 + (k * (a2 - a1)) / np, xb = a1 + ((k + 1) * (a2 - a1)) / np, sh = k % 2 ? 0.9 : 1;
-        K.quad(Pt(xa, -DEP, z0), Pt(xb, -DEP, z0), Pt(xb, -DEP, z1), Pt(xa, -DEP, z1), V ? SLOT.DARK : SLOT.GARAGE, N3, V ? [0.7, 0.7, 0.9, 0.9] : [sh * 0.85, sh * 0.85, sh, sh]); // Viking: a wide open boat door, dark inside
+        K.quad(Pt(xa, -DEP, z0), Pt(lod ? a2 : xb, -DEP, z0), Pt(lod ? a2 : xb, -DEP, z1), Pt(xa, -DEP, z1), V ? SLOT.DARK : SLOT.GARAGE, N3, V ? [0.7, 0.7, 0.9, 0.9] : [sh * 0.85, sh * 0.85, sh, sh]); // Viking: a wide open boat door, dark inside
       }
       if (V && !lod) { // a faering's bow inside: a rounded stem curling up from the sill, and a gunwale running back into the dark
         const am = (a1 + a2) / 2, pr = (a2 - a1) * 0.22;
@@ -602,7 +607,6 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
     if (!ground || kind !== 'door') K.quad(Pt(0, 0.004, EZ), Pt(LM, 0.004, EZ), Pt(LM, 0.004, EZ + 0.02), Pt(0, 0.004, EZ + 0.02), d, N3, [0.9, 0.9, 0.9, 0.9]);
   } else if (!MUD && !HAB && !E) {
     K.quad(Pt(0, 0.003, FH - HEAD_H), Pt(LM, 0.003, FH - HEAD_H), Pt(LM, 0.003, FH), Pt(0, 0.003, FH), tb, N3);
-    if (flush) K.quad(Pt(0, 0.003, zb), Pt(0.06, 0.003, zb), Pt(0.06, 0.003, FH - HEAD_H), Pt(0, 0.003, FH - HEAD_H), tb, N3);
   }
   // The Bay's life at the wall: shutters, a flower box or a little awning at a window, a hood over a door. Bold boxes, the same at every distance.
   const cosy = !!a.shell && !R && !V && !AL && !E && !MUD && !HAB && !WILD && !MET;
@@ -620,7 +624,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
     const x0 = op.a1 - 0.07, x1 = op.a2 + 0.07, zb0 = DOOR_H + 0.07, zt0 = DOOR_H + 0.17, o1 = 0.19;
     const roof: [V3, V3, V3, V3] = [Pt(x0, -0.006, zt0), Pt(x1, -0.006, zt0), Pt(x1, o1, zb0), Pt(x0, o1, zb0)];
     K.quad(...roof, SLOT.ROOF + owner, [nx * 0.5, ny * 0.5, 1], [0.9, 0.9, 1.05, 1.05]);
-    K.quad(...roof, SLOT.TIMBER, [-nx * 0.5, -ny * 0.5, -1], [0.55, 0.55, 0.65, 0.65]);
+    if (!lod) K.quad(...roof, SLOT.TIMBER, [-nx * 0.5, -ny * 0.5, -1], [0.55, 0.55, 0.65, 0.65]);
     bx(x0, x1, o1 - 0.03, o1, zb0 - 0.03, zb0, SLOT.TIMBER, 1, '');
     if (!lod) for (const s of [x0 + 0.02, x1 - 0.045]) K.beam(Pt(s + 0.012, 0.0, DOOR_H - 0.07), Pt(s + 0.012, o1 - 0.025, zb0 - 0.02), U3, 0.028, 0.026, SLOT.TIMBER, 0.9, 0.001);
   }

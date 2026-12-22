@@ -89,6 +89,7 @@ export function buildingTemplate(c: States, variant: number, o: BuildingOpts = {
   const isWall = (i: number) => { const a = c[i]!, b = c[(i + 1) % 4]!; return (a === 2 && b < 2) || (b === 2 && a < 2); };
   const K = new Kit(T);
   K.mid = !!o.mid;
+  K.far = !!o.lod;
   const rq = roundQuadrant(c);
   const allWalls = [0, 1, 2, 3].every(isWall);
   const viking = !!extras().viking;

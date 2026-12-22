@@ -129,7 +129,7 @@ export function band(K: Kit, f: ArmFrame, s0: number, s1: number, z: number, out
  */
 export function plinth2(K: Kit, f: ArmFrame, o: { s0: number; s1: number; top: number; proud: number; slot: number; seed: number; mid: boolean; lod: boolean }): void {
   const { s0, s1, top, proud, slot } = o;
-  if (o.lod) { ribbon(K, f, span(s0, s1, 0.5), () => [[proud, 0], [proud, top], [-0.006, top]], slot, (j) => (j ? 1 : 0.78)); return; }
+  if (o.lod) { ribbon(K, f, span(s0, s1, 9), () => [[proud, 0], [proud, top], [-0.006, top]], slot, (j) => (j ? 1 : 0.78)); return; }
   const MORTAR = 0.002, courses = o.mid ? 1 : 2, ch = (top - 0.008) / courses, g = 0.008;
   ribbon(K, f, span(s0, s1, 0.24), () => [[MORTAR, 0], [MORTAR, top]], slot, () => 0.38);
   for (let c = 0; c < courses; c++) {
