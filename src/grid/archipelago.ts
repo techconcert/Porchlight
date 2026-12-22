@@ -9,7 +9,7 @@ export interface Archipelago { isles: Isle[]; /** Radius of the grid's disc. */ 
 export function makeArchipelago(seed: number): Archipelago {
   const rng = makeRng(seed * 6007 + 41), main: Isle = { x: 0, y: 0, r: 15.5 + 2 * rng(), lift: 0 }, isles = [main];
   const n = 5 + Math.floor(rng() * 3), a0 = rng() * Math.PI * 2;
-  const lifts = [4, -3, 2, -4, 5, -2, 3];
+  const lifts = [6, -4, 4, -6, 7, -3, 5]; // (1 to 3.5 storeys: the heights must read from the overview)
   for (let i = lifts.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [lifts[i], lifts[j]] = [lifts[j]!, lifts[i]!]; }
   for (let i = 0; i < n; i++) {
     const a = a0 + (i / n) * Math.PI * 2 + (rng() - 0.5) * 0.3, r = 5.6 + 3 * rng(), d = main.r + r + 9 + 2 * rng();

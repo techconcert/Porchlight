@@ -12,7 +12,7 @@ import { rules } from '../rules';
 import { extras, withExtras } from './extras';
 
 /** Worlds built with shells: one roof per building (here) and a continuous wall shell (walls2.ts). The others still draw one roof per cell corner (roof.ts). */
-const SHELL_WORLDS = ['bay', 'hearthmoor', 'frostfjord', 'lantern'];
+const SHELL_WORLDS = ['bay', 'hearthmoor', 'frostfjord', 'lantern', 'cloudrest'];
 let shells = true;
 /** Tests of the per-cell roof templates turn shells off. */
 export const setShells = (on: boolean): void => { shells = on; };
@@ -232,7 +232,7 @@ export function buildRoof(cells: readonly RoofCellInfo[], warps: readonly Warp[]
     const [px, py] = P[sh[0]]!, k = sh[1];
     return (X, Y, Z, out) => w(px + (X - px) * k, py + (Y - py) * k, Z, out);
   });
-  return withExtras(st?.eastern ? { eastern: true } : extras(), () => roofOf(cells, drawn, tier, tw, st));
+  return withExtras(st?.eastern ? { eastern: true } : st?.airy ? { alpine: true, airy: true } : extras(), () => roofOf(cells, drawn, tier, tw, st));
 }
 
 function roofOf(cells: readonly RoofCellInfo[], warps: readonly Warp[], tier: number, tw: number, st: ShellRoofStyle | undefined): RoofGeo {
@@ -257,7 +257,7 @@ function roofOf(cells: readonly RoofCellInfo[], warps: readonly Warp[], tier: nu
   }
 
   // Eave and verge: one fascia swept along every boundary loop (the rake of a gable is the same loop as the eave, so the bargeboard is continuous with the eave rim).
-  const prof = fasciaProfile(far ? 0 : mid ? 1 : 3), fTone = 0.88;
+  const k = st?.eave ?? 1, prof = fasciaProfile(far ? 0 : mid ? 1 : 3).map((q) => ({ ...q, a: q.a * k, b: q.b * k })), fTone = st?.airy ? 1.14 : 0.88; // (airy: a thick rounded eave, paler than the slope)
   for (const L of loops) {
     const n = L.length, P = L.map((v) => surf.pos[v]!), on: V3[] = P.map((a, i) => { const b = P[(i + 1) % n]!, e = sub(b, a), l = Math.hypot(e[0], e[2]) || 1; return [-e[2] / l, 0, e[0] / l]; });
     const shr = L.map((v) => (surf.bur.has(v) ? 0.2 : surf.small.has(v) ? 0.6 : 1)); // the dormer fascia pinches into the main roof at its back

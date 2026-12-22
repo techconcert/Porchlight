@@ -942,6 +942,7 @@ function porch(K: Kit, Pt: PtFn, N3: V3, U3: V3, ac: number, roofSlot: number, w
 
 /** cupola on a roof apex (hero hall): a cream round drum with four glass windows, a terracotta cone and a bead on top. */
 export function cupola(K: Kit, [x, y, z]: V3, wallSlot: number, seed: number): void {
+  if (extras().airy) return lookout(K, [x, y, z]);
   post(K, x, y, z - 0.02, z + 0.17, 0.098, 0.092, wallSlot, 1, false);
   for (let q = 0; q < 4; q++) {
     const th = (q * Math.PI) / 2 + Math.PI / 4, c = Math.cos(th), sn = Math.sin(th);
@@ -950,6 +951,19 @@ export function cupola(K: Kit, [x, y, z]: V3, wallSlot: number, seed: number): v
   post(K, x, y, z + 0.165, z + 0.19, 0.125, 0.12, SLOT.CHIMNEY, 1.05, false);
   post(K, x, y, z + 0.185, z + 0.42, 0.13, 0.012, SLOT.CHIMNEY, 1, true);
   post(K, x, y, z + 0.41, z + 0.45, 0.02, 0.016, SLOT.STEP, 1.2, true);
+}
+
+/** Cloudrest: a round glass lookout on the ridge: a light timber collar, a ring of lit panes, a domed cap and a weather vane. */
+function lookout(K: Kit, [x, y, z]: V3): void {
+  post(K, x, y, z - 0.07, z + 0.06, 0.15, 0.14, SLOT.TIMBER, 1, false, true);
+  post(K, x, y, z + 0.06, z + 0.2, 0.12, 0.12, SLOT.GLASS, 1.15, false);
+  for (let q = 0; q < 6; q++) { const a = (q / 6) * 6.2832; post(K, x + Math.cos(a) * 0.122, y + Math.sin(a) * 0.122, z + 0.05, z + 0.21, 0.012, 0.012, SLOT.TIMBER, 1.1, false); }
+  post(K, x, y, z + 0.2, z + 0.23, 0.165, 0.16, SLOT.TRIM, 1.05, false);
+  post(K, x, y, z + 0.225, z + 0.31, 0.15, 0.09, SLOT.RIB, 1, false);
+  post(K, x, y, z + 0.305, z + 0.355, 0.092, 0.015, SLOT.RIB, 1.15, true);
+  post(K, x, y, z + 0.34, z + 0.52, 0.008, 0.006, SLOT.DARK, 1, false);
+  K.quad([x, y, z + 0.5], [x + 0.14, y, z + 0.48], [x + 0.12, y, z + 0.445], [x, y, z + 0.46], SLOT.AWNING, [0, -1, 0]);
+  K.quad([x, y, z + 0.46], [x + 0.12, y, z + 0.445], [x + 0.14, y, z + 0.48], [x, y, z + 0.5], SLOT.AWNING, [0, 1, 0]);
 }
 
 /** Smoke hole (Viking): a low wood-lined opening on the ridge, a dark rounded timber rim round a glowing mouth (the hearth fire below shows at night), instead of a chimney. */

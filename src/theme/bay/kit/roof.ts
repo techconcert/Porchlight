@@ -28,6 +28,7 @@ const OV_E = 0.15 / HALF; // eastern eaves reach much further out
 const FLARE_E = 0.07, CURL_E = 0.085; // eastern: the eave sweeps up, and the eave corners curl higher still
 /** Eastern: the pitch is concave (a sagging curve from the ridge to the eave): heights below the standard ridge height follow z^CONC, so the roof is steep under the ridge and flattens towards the eave before the flare lifts the tip. A function of z alone, so neighbouring corners agree on shared borders. */
 const CONC = 1.7;
+const BILLOW = 0.62;
 const concave = (z: number, rm: number): number => (z <= 0 ? z : z < rm ? Math.pow(z / rm, CONC) * rm : z);
 /** Tile style of the eastern roofs: pan tiles in long narrow rows that run down the slope, with dark joints between them. */
 const STY_E = { gap: 0.16, wj: 0.02, bj: 0.01, lb: 0.024, lbj: 0.004, tone: 0.98, toneJ: 0.1, yaw: 0.002 };
@@ -164,6 +165,7 @@ export function roofSurface(c: States, k: number, gable: number, terr = 0, rise:
     else if (vkLean && lT && eaveS) z = RM * ((1 - s) * (1 - t) * ra + t * rt * leanEnd(s));
     else z = RM * ((1 - s) * (1 - t) * ra + s * (1 - t) * fB * rs + s * t * fC * rc + (1 - s) * t * fD * rt);
     if (E) z = concave(z, RM);
+    else if (extras().airy && z > 0 && z < RM) z = Math.pow(z / RM, BILLOW) * RM; // full, round slopes; a function of z alone, so shared borders agree
     // Half-hip: the gable wall stops at HIP_CUT of the ridge and a small hip slopes back from it.
     if (halfS && eaveT) z = smin(z, RM * ra * (HIP_CUT + (1 - HIP_CUT) * ((1 - s) / HIP_LEN)), 0.02);
     if (halfT && eaveS) z = smin(z, RM * ra * (HIP_CUT + (1 - HIP_CUT) * ((1 - t) / HIP_LEN)), 0.02);

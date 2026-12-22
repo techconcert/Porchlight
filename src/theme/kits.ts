@@ -228,6 +228,10 @@ export interface FacadeRules {
 
 /** What a world changes on its one-piece roofs (theme/bay/kit/roof2.ts). */
 export interface ShellRoofStyle {
+  /** Cloudrest: convex, billowed slopes (a canvas-and-airship roofline) under a thick pale eave. */
+  airy?: boolean;
+  /** Size of the eave roll (1: the Bay's). */
+  eave?: number;
   /** East Asian sweep: concave slopes, deep eaves, lifted corners. */
   eastern?: boolean;
   /** Radius (metres) and tone of the ridge and hip caps. */
