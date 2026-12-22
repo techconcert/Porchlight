@@ -55,4 +55,4 @@ const acts: readonly ActDef[] = [
 ];
 
 const figure: FigureBuilder = castFigure(frostCast, col(0xa5442f));
-export const residents: ResidentsKit = { ...bay, acts, figure, cast: frostCast };
+export const residents: ResidentsKit = { ...bay, acts, figure, cast: frostCast, street: 34 };

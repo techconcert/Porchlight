@@ -37,13 +37,16 @@ function reeds(T: Tris, pt: (u: number, t: number, z: number) => V3, q: [number,
   }
   if (rnd(id, 20) < 0.6) { const x = c[0] + 0.1, y = c[1] - 0.06; for (let j = 0; j < 4; j++) { const a0 = (j / 4) * 6.2832, a1 = ((j + 1) / 4) * 6.2832; T.tri([x + Math.cos(a0) * 0.05, y + Math.sin(a0) * 0.05, c[2] - 0.01], [x + Math.cos(a1) * 0.05, y + Math.sin(a1) * 0.05, c[2] - 0.01], [x, y, c[2] + 0.045], SLOT.STONE, [Math.cos(a0 + 0.8), Math.sin(a0 + 0.8), 0.6], [0.9, 0.9, 1.1]); } }
 }
-/** A fern on the top of a Wildwood bank: a rosette of arching fronds. */
+/** A fern on the top of a Wildwood bank: a rosette of fronds that arch up and droop at the tip. */
 function frond(T: Tris, pt: (u: number, t: number, z: number) => V3, q: [number, number], id: number): void {
   const c = pt(q[0], q[1], 0.004);
-  for (let k = 0; k < 7; k++) {
-    const a = (k / 7) * 6.2832 + rnd(id, k), L = 0.06 + 0.05 * rnd(id, k + 7), ca = Math.cos(a), sa = Math.sin(a), tone = 0.85 + 0.35 * rnd(id, k + 14);
-    const mx = c[0] + ca * L * 0.55, my = c[1] + sa * L * 0.55, w = 0.017, tip: V3 = [c[0] + ca * L, c[1] + sa * L, c[2] + 0.035], l: V3 = [mx - sa * w, my + ca * w, c[2] + 0.085], r: V3 = [mx + sa * w, my - ca * w, c[2] + 0.085];
-    T.tri(c, r, l, SLOT.LEAF, [0, 0, 1], [0.7 * tone, tone, tone]); T.tri(l, r, tip, SLOT.LEAF, [ca * 0.3, sa * 0.3, 1], [tone, tone, 1.25 * tone]);
+  for (let k = 0; k < 6; k++) {
+    const a = (k / 6) * 6.2832 + rnd(id, k), L = 0.07 + 0.05 * rnd(id, k + 7), ca = Math.cos(a), sa = Math.sin(a), tone = 0.85 + 0.35 * rnd(id, k + 14);
+    const at = (d: number, w: number, z: number): V3 => [c[0] + ca * L * d - sa * w, c[1] + sa * L * d + ca * w, c[2] + z];
+    const l = at(0.35, 0.016, 0.062), r = at(0.35, -0.016, 0.062), l2 = at(0.72, 0.014, 0.074), r2 = at(0.72, -0.014, 0.074), tip = at(1.05, 0, 0.035), n: V3 = [ca * 0.25, sa * 0.25, 1];
+    T.tri(c, r, l, SLOT.LEAF, [0, 0, 1], [0.7 * tone, tone, tone]);
+    T.tri(l, r, r2, SLOT.LEAF, n, [tone, tone, 1.15 * tone]); T.tri(l, r2, l2, SLOT.LEAF, n, [tone, 1.15 * tone, 1.15 * tone]);
+    T.tri(l2, r2, tip, SLOT.LEAF, n, [1.15 * tone, 1.15 * tone, 1.3 * tone]);
   }
 }
 /** A fall edge: segments through the band (one quadrant holds half of it), how far down the stream the plunge pool's foam reaches (quadrant units), and the depth value of its foam. */
@@ -323,8 +326,8 @@ export function pipelineLayer(T: Tris, s: States): void {
 
 /**
  * Kelp Hollow (R13 #143): the River tool is a bubble vent line. No water surface, banks or falls: every corner of a river cell is bare sand at ground level (the plinth is cut out under these cells, so the template draws its own
- * ground), and along the river path runs a cracked seam between two ragged rows of rocks with a warm crack glowing in it (from each river corner to the midpoint of each edge shared with a river neighbour, so the seam is one line across
- * cells). The streams of rising bubbles are drawn by the surround (render/seafloor.ts).
+ * ground), and along the river path runs a low garden edge: the vent's small warm openings, lined by cushions, seagrass tufts and little corals (from each river corner to the midpoint of each edge shared
+ * with a river neighbour, so it is one line across cells). The streams of rising bubbles are drawn by the surround (render/seafloor.ts).
  */
 export function ventLayer(T: Tris, s: States): void {
   if (!s.some(isRiver)) return; // (no vent here: the plinth or the terrain mesh is the ground, a template patch showed as a pale slab around a pier far from the island)
@@ -341,19 +344,35 @@ export function ventLayer(T: Tris, s: States): void {
     const a = pt(0, 0, 0.004);
     for (const [u, t] of ends) {
       const b = pt(u, t, 0), d = [b[0] - a[0], b[1] - a[1]], l = Math.hypot(d[0]!, d[1]!) || 1, e = [d[0]! / l, d[1]! / l], n = [-e[1]!, e[0]!];
-      const M = 1 / QUAD, wd = 0.15 * M, z0 = 0.002, z1 = 0.026, nst = Math.max(1, Math.round(l * QUAD / 0.25)), len = l / nst;
+      const M = 1 / QUAD, wd = 0.12 * M, z0 = 0.003, nst = Math.max(1, Math.round(l * QUAD / 0.25)), len = l / nst;
       const at = (s_: number, o: number, z: number): V3 => [a[0] + e[0]! * s_ + n[0]! * o, a[1] + e[1]! * s_ + n[1]! * o, z];
-      T.face([at(0, -wd * 0.55, z0), at(l, -wd * 0.55, z0), at(l, wd * 0.55, z0), at(0, wd * 0.55, z0)], SLOT.STONE1, UP); // the cracked seam
-      for (let k = 0; k < nst; k++) { // the warm crack zig-zags between two ragged rows of rocks
-        const o0 = (k % 2 ? 1 : -1) * 0.025 * M, o1 = -o0, s0 = k * len, s1 = s0 + len, hw = 0.011 * M;
-        T.face([at(s0, o0 - hw, z0 + 0.002), at(s1, o1 - hw, z0 + 0.002), at(s1, o1 + hw, z0 + 0.002), at(s0, o0 + hw, z0 + 0.002)], SLOT.LAMP, UP);
+      for (let k = 0; k < nst; k++) {
+        const s0 = k * len;
+        if (k % 3 === 1) { const c = s0 + len / 2, h = 0.05 * M, w = 0.018 * M; T.face([at(c - h, 0, z0 + 0.002), at(c, -w, z0 + 0.002), at(c + h, 0, z0 + 0.002), at(c, w, z0 + 0.002)], SLOT.LAMP, UP); } // the vent's warm openings
         for (const sg of [-1, 1]) {
-          const jit = ((k * 37 + (sg > 0 ? 17 : 5)) % 11) / 11, r = (0.06 + 0.045 * jit) * M, sm = s0 + len * (0.3 + 0.4 * jit), o = sg * (wd * 0.62 + 0.02 * M * jit), top = at(sm, o - sg * 0.01 * M, z1 + 0.01 + 0.025 * jit);
-          const slot = [SLOT.STONE1, SLOT.STONE2, SLOT.STONE3][(k + (sg > 0 ? 1 : 0)) % 3]!, ang = (q: number) => (q / 5) * Math.PI * 2 + jit * 3, out = (q: number, up: number): V3 => { const ca = Math.cos(ang(q)), sa = Math.sin(ang(q)), x = e[0]! * ca + n[0]! * sa, y = e[1]! * ca + n[1]! * sa, l_ = Math.hypot(x, y, up); return [x / l_, y / l_, up / l_]; };
-          const ring = (q: number, f: number, z: number): V3 => at(sm + Math.cos(ang(q)) * r * 1.3 * f, o + Math.sin(ang(q)) * r * f, z), zm = z0 + (top[2] - z0) * 0.7;
-          for (let q = 0; q < 5; q++) { // a low rounded boulder: two bands with smooth normals
-            T.face([ring(q, 1, z0), ring(q + 1, 1, z0), ring(q + 1, 0.68, zm), ring(q, 0.68, zm)], slot, out(q + 0.5, 0.6), undefined, [out(q, 0.25), out(q + 1, 0.25), out(q + 1, 1.2), out(q, 1.2)]);
-            T.tri(ring(q, 0.68, zm), ring(q + 1, 0.68, zm), top, slot, UP);
+          const jit = ((k * 37 + (sg > 0 ? 17 : 5)) % 11) / 11, sm = s0 + len * (0.25 + 0.5 * jit), o = sg * (wd * 0.8 + 0.015 * M * jit), kind = (k + (sg > 0 ? 2 : 0)) % 4;
+          if (kind === 1) { // a tuft of seagrass
+            for (let q = 0; q < 3; q++) { // bent blades, seen from both sides
+              const g = q * 2.1 + jit * 6, ca = Math.cos(g), sa = Math.sin(g), h = 0.085 + 0.05 * ((q * 3 + k) % 4) / 3;
+              const side = (f: number, out: number, w: number, z: number) => at(sm + (ca * out - sa * w * f) * M, o + (sa * out + ca * w * f) * M, z);
+              const l0 = side(-1, 0.015, 0.014, z0), r0 = side(1, 0.015, 0.014, z0), l1 = side(-1, 0.03, 0.01, h * 0.65), r1 = side(1, 0.03, 0.01, h * 0.65), tip = side(0, 0.065, 0, h);
+              T.face([l0, r0, r1, l1], SLOT.LEAF, UP, [0.75, 0.75, 1, 1]); T.face([r0, l0, l1, r1], SLOT.LEAF, UP, [0.75, 0.75, 1, 1]);
+              T.tri(l1, r1, tip, SLOT.LEAF, UP, [1, 1, 1.25]); T.tri(r1, l1, tip, SLOT.LEAF, UP, [1, 1, 1.25]);
+            }
+          } else if (kind === 3) { // a little coral: three rounded fingers
+            for (let q = 0; q < 3; q++) {
+              const g = q * 2.1 + jit * 5, cx = sm + Math.cos(g) * 0.028 * M * Math.min(1, q), cy = o + Math.sin(g) * 0.028 * M * Math.min(1, q), r = (0.022 - 0.003 * q) * M, tip = at(cx + Math.cos(g) * 0.012 * M, cy + Math.sin(g) * 0.012 * M, 0.075 - 0.018 * q);
+              const rim = (j: number): V3 => at(cx + Math.cos(j * 1.571) * r, cy + Math.sin(j * 1.571) * r, z0), nr = (j: number): V3 => [e[0]! * Math.cos(j * 1.571) + n[0]! * Math.sin(j * 1.571), e[1]! * Math.cos(j * 1.571) + n[1]! * Math.sin(j * 1.571), 0.5];
+              for (let j = 0; j < 4; j++) T.tri(rim(j), rim(j + 1), tip, SLOT.AWNING, nr(j + 0.5), [0.8, 0.8, 1.2], [nr(j), nr(j + 1), UP]);
+            }
+          } else { // a low rounded cushion, mossy or bare: two bands with smooth normals
+            const r = (0.07 + 0.03 * jit) * M, top = at(sm, o, 0.045 + 0.02 * jit), slot = kind ? SLOT.STONE3 : SLOT.LEAF;
+            const ang = (q: number) => (q / 5) * Math.PI * 2 + jit * 3, out = (q: number, up: number): V3 => { const ca = Math.cos(ang(q)), sa = Math.sin(ang(q)), x = e[0]! * ca + n[0]! * sa, y = e[1]! * ca + n[1]! * sa, l_ = Math.hypot(x, y, up); return [x / l_, y / l_, up / l_]; };
+            const ring = (q: number, f: number, z: number): V3 => at(sm + Math.cos(ang(q)) * r * 1.2 * f, o + Math.sin(ang(q)) * r * f, z), zm = z0 + (top[2] - z0) * 0.75;
+            for (let q = 0; q < 5; q++) {
+              T.face([ring(q, 1, z0), ring(q + 1, 1, z0), ring(q + 1, 0.72, zm), ring(q, 0.72, zm)], slot, out(q + 0.5, 0.6), undefined, [out(q, 0.4), out(q + 1, 0.4), out(q + 1, 1.4), out(q, 1.4)]);
+              T.tri(ring(q, 0.72, zm), ring(q + 1, 0.72, zm), top, slot, UP, undefined, [out(q, 1.4), out(q + 1, 1.4), UP]);
+            }
           }
         }
       }

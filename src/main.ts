@@ -1,3 +1,4 @@
+import { YARD } from './theme/yard';
 import { Raycaster, Vector2, Vector3 } from 'three';
 import { locateQuad, locateVertex, quadParams, vertexNeighbors, type Grid } from './grid/grid';
 import { makeWorldGrid } from './grid/worldgrid';
@@ -31,8 +32,8 @@ import { createWildlife } from './render/wildlife';
 import { createOpenSea } from './render/opensea';
 import { createSeaLife } from './render/sealife';
 import { buildHabitat } from './town/wildlife';
-import { canPlant, placeProps, prunePlanted } from './town/props';
-import { buildSpots, gardenRoute } from './town/outdoors';
+import { canPlant, clearYard, placeProps, prunePlanted } from './town/props';
+import { buildSpots, gardenStand, gardenRoute } from './town/outdoors';
 import { createBays, createCrossings, createDebug } from './render/overlays';
 import { TownEvents } from './town/events';
 import { createEventsView } from './render/events';
@@ -127,6 +128,7 @@ let autosave = () => {};
 const refreshProps = () => {
   autosave(); // (R8 #96 autosave: every edit, reset, generate and load ends here)
   const set = placeProps(w.grid, w.occ, nbrs, w.data.buildings, w.planted, w.treeSeed, w.data.siteVerts);
+  set.yard = clearYard(set.yard, [...w.data.sites.flatMap((s) => s.spots), ...set.gardens.map(gardenStand)]);
   sitesView.set(w.data.sites, w.groundAt);
   prunePlanted(w.planted, set);
   pruneEntries(w.occ, w.names); pruneEntries(w.occ, w.town.signs); // (#74)
@@ -134,9 +136,10 @@ const refreshProps = () => {
   skyOcc.set({ grid: w.grid, occ: w.occ, trees: set.trees });
   eventsView.pave(w.grid, w.occ, set.plazas);
   village.set(w.grid, w.occ, nbrs, w.treeSeed);
-  events.setTown({ grid: w.grid, occ: w.occ, nbrs, buildings: w.data.buildings, walks: w.data.walks, planted: w.planted, decor: set.decor, seed: w.treeSeed, lamps: set.lamps, strings: set.strings });
+  events.setTown({ grid: w.grid, occ: w.occ, nbrs, buildings: w.data.buildings, walks: w.data.walks, planted: w.planted, decor: set.decor, seed: w.treeSeed, lamps: set.lamps, strings: set.strings, obstacles: [...set.lamps, ...set.trades, ...set.yard.filter((o) => o.kind === YARD.bush)] });
   pools.set({ grid: w.grid, occ: w.occ, nbrs, buildings: w.data.buildings, props: set, occupied: () => w.peds.occupied });
-  w.peds.outdoors.setSpots(buildSpots(w.grid, w.occ, w.data.buildings, set.gardens, (v) => w.town.roofPlan.terrace(v), nbrs, events.boxes));
+  w.peds.outdoors.setSpots(buildSpots(w.grid, w.occ, w.data.buildings, set.gardens, (v) => w.town.roofPlan.terrace(v), nbrs, events.boxes, set.trees));
+  w.peds.around.setTown(w.grid, w.occ, nbrs, w.data.buildings, set.trees, set.yard);
   w.peds.waterside = (x, y) => {
     const q = locateQuad(w.grid, x, y);
     return q >= 0 && [0, 1, 2, 3].some((i) => { const v = w.grid.quads[q * 4 + i]!; return [v, ...nbrs[v]!].some((u) => w.grid.terrain[u] !== 0 || w.occ.hasRiver(u)); });
@@ -551,7 +554,7 @@ view.renderer.setAnimationLoop((now) => {
   if (shellsView) { shellsView.sync(w.grid, w.occ); shellsView.update(view.camera, light.home); }
   village.update(view.camera.position, now / 1000, { town: w.town, hour: clock.hour, season });
   sitesView.update(view.camera.position, season, clock.hour);
-  figures.draw(w.peds.walkers.values(), w.peds.outdoors.outings, w.peds.strolls.walkers, events.guests, w.peds.crew.workers);
+  figures.draw(w.peds.walkers.values(), w.peds.outdoors.outings, w.peds.strolls.walkers, events.guests, w.peds.crew.workers, w.peds.around.list);
   glows.set(figures.mesh.lanterns, light.home);
   for (const e of w.peds.greet.events.splice(0)) { const a = w.peds.actor(e.key); if (a) bubbles.add(a, e.icon, e.dur); }
   for (const e of events.takeBubbles()) { const a = events.actor(e.key); if (a) bubbles.add(a, e.icon, e.dur); }

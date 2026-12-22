@@ -101,6 +101,8 @@ export const BUILDING_CAPACITY_CAP = 16;
 /** Pedestrians: walking speed (world units per second at 1x), visible figure cap. */
 export const WALK_SPEED = 0.8;
 export const MAX_VISIBLE_WALKERS = 120;
+/** ... and in a world of animals, which are small, lighter and many of them out in the open (#216). */
+export const MAX_VISIBLE_ANIMALS = 170;
 
 /** Sidewalk strip width as a fraction of the quad edge (ground templates and graphs work in quad units); asphalt keeps the rest of the road. */
 export const SIDEWALK_W = SIDEWALK_M / QUAD;

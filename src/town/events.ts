@@ -25,7 +25,7 @@ const FROM_DOORS = 14;
 export const marketDay = (day: number) => day % MARKET_EVERY === 0;
 export const marketHour = (h: number) => h >= MARKET_HOURS[0] && h < MARKET_HOURS[1];
 
-export interface EventTown { grid: Grid; occ: Occupancy; nbrs: number[][]; buildings: Building[]; walks: WalkGraph; planted: Planted; /** Street decor and the map seed, for the window boxes. */ decor?: PlacedDecor[]; seed?: number; /** Lamps and the everyday strings, so festival bunting fits round them. */ lamps?: { x: number; y: number }[]; strings?: PlacedString[] }
+export interface EventTown { grid: Grid; occ: Occupancy; nbrs: number[][]; buildings: Building[]; walks: WalkGraph; planted: Planted; /** Street decor and the map seed, for the window boxes. */ decor?: PlacedDecor[]; seed?: number; /** Lamps and the everyday strings, so festival bunting fits round them. */ lamps?: { x: number; y: number }[]; strings?: PlacedString[]; /** Things nobody stands in (lamps, shop stands, bushes). */ obstacles?: readonly { x: number; y: number }[] }
 
 /** The way to a standing place: from the front door of a building nearby over the sidewalks, then one short leg onto the open ground; heights included. */
 export function wayIn(t: EventTown, spot: GuestSpot, pick: number): StrollRoute | null {
@@ -47,6 +47,8 @@ export function wayIn(t: EventTown, spot: GuestSpot, pick: number): StrollRoute 
  * The town's occasions: a day count (from the clock's hour wrapping round), market mornings on squares, the crowds, and the window boxes that grow day by day.
  * `setTown` after every edit, `update` every frame. `force` overrides the calendar (dev handle).
  */
+const clearOf = (town: EventTown, s: { x: number; y: number }): boolean => !town.obstacles?.some((o) => Math.hypot(o.x - s.x, o.y - s.y) < 0.2);
+
 export class TownEvents {
   day = 0;
   readonly force: { market?: boolean; festival?: FestivalKind | null } = {};
@@ -90,6 +92,7 @@ export class TownEvents {
     this.fresh = true; // (growth is dated at the next update, which knows the hour)
     this.version++;
     for (const s of stalls) s.z = G(s.x, s.y);
+    spots.splice(0, spots.length, ...spots.filter((s) => s.stay || clearOf(town, s)));
     for (const s of spots) s.z = G(s.x, s.y) - FEET;
     const sig = JSON.stringify([stalls.map((s) => [s.v, s.z]), spots.length]);
     if (sig === this.sig) return;
@@ -129,6 +132,7 @@ export class TownEvents {
     this.festival = key && t ? planFestival(t, makeGroundAt(t.grid, t.occ), Math.floor(this.day / FESTIVAL_EVERY), want ?? undefined) : null;
     this.version++;
     const f = this.festival;
+    if (f) f.spots = f.spots.filter((s) => clearOf(t!, s));
     if (!f) { if (edited) this.crowd.clear(); return; } // (the evening's end: the crowd walks home)
     this.crowd.lanterns = f.kind === 'lantern';
     this.crowd.set(f.spots, (i) => wayIn(this.town!, f.spots[i]!, i), () => false);

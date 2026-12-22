@@ -401,11 +401,13 @@ export function groundTemplate(states: States, lines = 0, apron = 0, pier?: Pier
       else if (drops(n)) T.face(isA ? [pt(1, 0, 0), pt(1, 1, 0), pt(1, 1, st.z), pt(1, 0, st.z)] : [pt(0, 1, 0), pt(1, 1, 0), pt(1, 1, st.z), pt(0, 1, st.z)], SLOT.CURB, dd);
       if (bridge && look?.rope) {
         // Rope bridge (Cloudrest): a plank deck, a post at the end of every run with two ropes hung between them (a handrail that sags, a lower one), no stone parapet or arch.
-        const RK = new Kit(T), N = 6, rz = (c: number, h: number): V3 => at(c, 0.97, st.z + h - 0.035 * Math.sin(Math.PI * c));
-        const p0 = at(0, 0.97, st.z);
-        RK.prism(p0[0], p0[1], 0.026, st.z - 0.02, st.z + 0.27, SLOT.TIMBER, 0.006, 0.9);
-        for (let i = 0; i < N; i++) for (const h of [0.24, 0.1]) RK.beam(rz(i / N, h), rz((i + 1) / N, h), [0, 0, 1], 0.016, 0.016, SLOT.PLANK, 0.95, 0.004);
-        for (let i = 1; i < N; i++) { const a = rz(i / N, 0.24), b = rz(i / N, 0.1); RK.beam(a, b, dd, 0.008, 0.008, SLOT.PLANK, 0.9, 0.002); }
+        const N = 6, rz = (c: number, h: number): V3 => at(c, 0.97, st.z + h - 0.035 * Math.sin(Math.PI * c)), p0 = at(0, 0.97, st.z);
+        inMetres(T, (K, m) => {
+          const q = m(p0);
+          K.prism(q[0], q[1], 0.032, st.z - 0.02, st.z + 0.27, SLOT.TIMBER, 0.008, 0.9);
+          for (let i = 0; i < N; i++) for (const h of [0.24, 0.1]) K.beam(m(rz(i / N, h)), m(rz((i + 1) / N, h)), [0, 0, 1], 0.026, 0.022, SLOT.PLANK, 0.95, 0.006);
+          for (let i = 1; i < N; i++) K.beam(m(rz(i / N, 0.24)), m(rz(i / N, 0.1)), [dd[0], dd[1], 0], 0.014, 0.012, SLOT.PLANK, 0.9, 0.003);
+        });
       } else if (bridge && logBridge) {
         // Wildwood fallen-log bridge: round logs laid side by side across the path, their ends ragged, moss on some, lashed with two ropes; a thick log along the outer edge. No parapet, no stone arch.
         const zb = ROAD_Z - SLAB_T;

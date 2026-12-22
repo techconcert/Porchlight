@@ -222,7 +222,7 @@ const woodKind: SiteKind = {
 const meadowKind: SiteKind = {
   id: 'hay-meadow', cells: 2, job: 'Makes hay in the meadow', build: meadow,
   rule: { near: 'town', ground: 'flat', per: 6, max: 2, gap: 4 },
-  spots: [{ x: -0.5, z: 0.1, fx: 1, fz: 0 }, { x: 0.3, z: -0.1, fx: -1, fz: 0 }, { x: 0.9, z: 0.15, fx: 1, fz: 0 }],
+  spots: [{ x: -0.5, z: 0.35, fx: 1, fz: 0 }, { x: 0.3, z: -0.1, fx: -1, fz: 0 }, { x: 0.9, z: 0.15, fx: 1, fz: 0 }],
   acts: [
     act('ff-scythe', 'Mowing the hay', () => null, 1, scythe, { seasons: ['summer'], spots: [0], pace: 0.8 }),
     act('ff-rake', 'Turning the hay to dry', () => 'cup', 1, rake, { seasons: ['summer'], pace: 0.5 }),

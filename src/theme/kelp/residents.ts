@@ -34,5 +34,5 @@ const acts: ActDef[] = [
 export const residents: ResidentsKit = {
   figure, cast: kelpCast, acts,
   words: { home: 'habitat', work: 'workshop' },
-  day: { leaveHome: [7, 9], leaveWork: [16.5, 18.5] },
+  street: 26, day: { leaveHome: [7, 9], leaveWork: [16.5, 18.5] },
 };

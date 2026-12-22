@@ -135,7 +135,7 @@ const along = (x: number, z: number, f: 1 | -1) => ({ x, z, fx: f, fz: 0 });
 const solarKind: SiteKind = {
   id: 'solar', cells: 2, job: 'Tends the solar arrays', build: solar,
   rule: { near: 'town', ground: 'flat', per: 4, max: 3, gap: 3.4 },
-  spots: [along(-0.7, 0.55, 1), along(0.6, 0.55, -1)],
+  spots: [along(-0.7, 0.95, 1), along(0.75, 0.95, -1)],
   acts: [
     act('rd-dust', 'Blowing the dust off the solar panels', () => 'note', 0.9, hand.blower, { hours: [[6, 11]], pace: 0.7 }),
     act('rd-inspect', 'Checking the array on a tablet', () => 'note', 1, hand.tablet, { hours: [[11, 18]] }),
@@ -144,7 +144,7 @@ const solarKind: SiteKind = {
 const iceKind: SiteKind = {
   id: 'ice-pit', cells: 1, job: 'Mines water ice at the pit', build: icePit,
   rule: { near: 'town', ground: 'flat', per: 6, max: 2, gap: 5 },
-  spots: [{ x: 0.1, z: 0.62, fx: 0, fz: -1 }, { x: -0.5, z: 0.4, fx: 0.6, fz: -0.8 }],
+  spots: [{ x: 0.1, z: 0.76, fx: 0, fz: -1 }, { x: -0.5, z: 0.4, fx: 0.6, fz: -0.8 }],
   acts: [
     act('rd-pick', 'Chipping ice out of the pit', () => 'drop', 0.9, hand.hammer, { spots: [0] }),
     act('rd-haul', 'Hauling a block of ice to the plant', () => 'drop', 1, hand.ice, { pace: 0.5 }),
@@ -165,7 +165,7 @@ const mastKind: SiteKind = {
 const rimKind: SiteKind = {
   id: 'crater-rim', cells: 1, job: 'Samples rock at the crater rim', build: craterRim,
   rule: { near: 'town', ground: 'any', per: 6, max: 2, gap: 5 },
-  spots: [{ x: 0.1, z: 0.5, fx: 0, fz: -1 }, { x: -0.5, z: 0.45, fx: 0.7, fz: -0.7 }],
+  spots: [{ x: 0.1, z: 0.5, fx: 0, fz: -1 }, { x: -0.5, z: 0.65, fx: 0.7, fz: -0.7 }],
   acts: [act('rd-hammer', 'Out on EVA, hammering a rock sample', () => 'note', 0.7, hand.hammer, { hours: [[6, 14]] }), act('rd-label', 'Labelling samples', () => 'note', 1, hand.tablet, { hours: [[14, 18]] })],
 };
 

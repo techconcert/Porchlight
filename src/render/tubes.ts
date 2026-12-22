@@ -90,25 +90,25 @@ export function createTubeView(scene: Scene) {
       if (!((mask >> s) & 1)) continue;
       const a = at(v, s);
       // Joint: a slightly larger acrylic sphere hides the meeting of the cylinders (rounded joints) and a steel collar ring marks it.
-      put(new SphereGeometry(TUBE.R * 1.05, 14, 10), new Matrix4().setPosition(a), G);
+      put(new SphereGeometry(TUBE.R * 1.05, 12, 7), new Matrix4().setPosition(a), G);
       for (const w of adjacent(v)) {
         if (!occ.hasTube(w, s)) continue;
         if (w < v) continue;
         const b = at(w, s), d = b.clone().sub(a), len = d.length(), f = d.clone().divideScalar(len), mid = a.clone().add(b).multiplyScalar(0.5), M = frame(mid, f);
-        put(new CylinderGeometry(TUBE.R, TUBE.R, len, 20, 1, true), M, G);
+        put(new CylinderGeometry(TUBE.R, TUBE.R, len, 16, 1, true), M, G);
         put(new BoxGeometry(TUBE.floorW, len, TUBE.floorT).translate(0, 0, -TUBE.centre - TUBE.floorT / 2 + 0.0), M, F);
         const n = Math.max(1, Math.round(len / (TUBE.ribGap * rg)));
-        for (let i = 1; i < n; i++) put(new TorusGeometry(TUBE.R * 1.005, TUBE.rib * rb, 6, 24).rotateX(Math.PI / 2).translate(0, -len / 2 + (len * i) / n, 0), M, ringsOf(s));
+        for (let i = 1; i < n; i++) put(new TorusGeometry(TUBE.R * 1.005, TUBE.rib * rb, 3, 14).rotateX(Math.PI / 2).translate(0, -len / 2 + (len * i) / n, 0), M, ringsOf(s));
       }
       // A steel ring at the joint itself.
-      put(new TorusGeometry(TUBE.R * 1.02, TUBE.rib * 1.4 * rb, 6, 24).rotateX(Math.PI / 2), new Matrix4().setPosition(a), ringsOf(s));
+      put(new TorusGeometry(TUBE.R * 1.02, TUBE.rib * 1.4 * rb, 3, 14).rotateX(Math.PI / 2), new Matrix4().setPosition(a), ringsOf(s));
       // Lift shaft: where this vertex holds a tube at a higher storey too, a rounded glass shaft with steel rings links the two decks (the walk graph links them the same way).
       const up = (mask >> (s + 1)) === 0 ? -1 : [...Array(8).keys()].map((k) => s + 1 + k).find((t) => (mask >> t) & 1) ?? -1;
       if (up > s) {
         const top = at(v, up), y0 = a.y - TUBE.centre + TUBE.floorT, y1 = top.y - TUBE.centre, hh = y1 - y0, rs = TUBE.R * 0.82;
         put(new CylinderGeometry(rs, rs, hh, 16, 1, true), new Matrix4().setPosition(a.x, (y0 + y1) / 2, a.z), G);
         put(new CylinderGeometry(rs * 1.06, rs * 1.06, hh + 0.01, 16, 1, true), new Matrix4().setPosition(a.x, (y0 + y1) / 2, a.z), G);
-        for (const f of [0.02, 0.35, 0.65, 0.98]) put(new TorusGeometry(rs * 1.03, TUBE.rib * 1.6, 6, 24).rotateX(Math.PI / 2), new Matrix4().setPosition(a.x, y0 + hh * f, a.z), ringsOf(up));
+        for (const f of [0.02, 0.35, 0.65, 0.98]) put(new TorusGeometry(rs * 1.03, TUBE.rib * 1.6, 3, 14).rotateX(Math.PI / 2), new Matrix4().setPosition(a.x, y0 + hh * f, a.z), ringsOf(up));
         put(new CylinderGeometry(rs * 0.92, rs * 0.92, 0.012, 16), new Matrix4().setPosition(a.x, y1 + 0.006, a.z), F);
       }
       // Support: an end or a corner with no building to land on (storey 0 lies on the ground and needs none): a steel column down to the ground, a building roof or the tube beneath.

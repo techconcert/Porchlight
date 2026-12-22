@@ -319,6 +319,10 @@ export function placeProps(grid: Grid, occ: Occupancy, nbrs: number[][], buildin
   return out;
 }
 
+/** The yard without what would stand in a place where somebody stands to work (a site spot, a gardener). */
+export const clearYard = (yard: readonly PlacedYard[], places: readonly { x: number; y: number }[]): PlacedYard[] =>
+  yard.filter((o) => !places.some((p) => Math.hypot(p.x - o.x, p.y - o.y) < YARD_R[o.kind]! * o.s + 0.13));
+
 const yardCache = new WeakMap<Grid, { seed: number; style: object; at: Map<number, { key: string; items: PlacedYard[] }> }>();
 /** How much room each yard kind takes (radius), in YARD order. */
 const YARD_R = [0.2, 0.19, 0.08, 0.34, 0.34, 0.19, 0.32, 0.3, 0.17, 0.2];

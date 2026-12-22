@@ -27,4 +27,4 @@ const acts: ActDef[] = [
   ...bay.acts.filter((a) => a.id === 'stroll' || a.id === 'chat'),
 ];
 const figure: FigureBuilder = castFigure(cloudCast, col(0x7a6a52));
-export const residents: ResidentsKit = { ...bay, figure, cast: cloudCast, acts, words: { home: 'chalet', work: 'workshop' }, day: { leaveHome: [6.5, 8.5], leaveWork: [16, 18] } };
+export const residents: ResidentsKit = { ...bay, figure, cast: cloudCast, acts, words: { home: 'chalet', work: 'workshop' }, street: 34, day: { leaveHome: [6.5, 8.5], leaveWork: [16, 18] } };

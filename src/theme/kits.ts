@@ -6,6 +6,7 @@ import type { PersonKind, Tool, SkyKey } from './types';
 import type { Builder, RGB } from './geo';
 import type { BufferGeometry } from 'three';
 import type { Mood } from '../town/life';
+import type { Haunt } from '../town/around';
 
 /**
  * Sky (R9-TS-05). Engine-owned: the dome, fog, sun and moon objects, the light rig, the hour-to-keyframe blend (render/daylight.ts) and weather tinting.
@@ -146,6 +147,8 @@ export interface ResidentsKit {
   /** Words for where a resident sleeps and where they work (the follow card: "Lives in a 2-storey house"). */
   words: { home: string; work: string };
   day: DayShape;
+  /** People to be seen outside from 8 to 21.30 h: when fewer are about, some at home go for a walk (town/strolls.ts). Absent: none are sent. */
+  street?: number;
   /** Hair colours (hex) of the residents; default: black to blond and grey (src/theme/people.ts). */
   hairs?: readonly number[];
   /** Animals (Wildwood, R13): residents are creatures, one species per household. Absent: people (the Bay). */
@@ -162,6 +165,14 @@ export interface SpeciesKit {
   day: readonly DayShape[];
   /** Home type (a den feature of the theme's building kit) of each species: a household's den matches who lives in it. */
   den?: readonly number[];
+  /** Animals seen out in the open near home or the feeding spot (town/around.ts). Absent: only walking ones are seen. */
+  around?: AroundKit;
+}
+/** `share` of the families who are resting are out, during their species' `hours` (from, to; may wrap past midnight). `likes`: the places, the best first; `acts`: the act id (card sentence) at each. Acts in `graze` lower the head. */
+export interface AroundKit {
+  share: number;
+  graze: readonly string[];
+  habits: readonly { hours: readonly [number, number]; likes: readonly Haunt[]; acts: { glade: string; water?: string; tree?: string; dam?: string } }[];
 }
 
 /**
