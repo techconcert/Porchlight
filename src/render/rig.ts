@@ -8,8 +8,6 @@ export const rigTime = { value: 0 };
 export const tickRig = (): void => { rigTime.value = (performance.now() / 1000) % 1000; };
 
 const HEAD = `attribute vec4 aRig;
-attribute float aPhase;
-attribute vec4 aPose;
 uniform float uRigTime;
 vec3 posed;
 void turn2(inout float a, inout float b, float ang) { float c = cos(ang), s = sin(ang), x = a; a = x * c - b * s; b = x * s + b * c; }`;
@@ -23,6 +21,12 @@ const POSE = `posed = position;
     vec2 q = vec2(posed.y - aRig.w, posed.z - aRig.y);
     turn2(q.x, q.y, ang); turn2(objectNormal.y, objectNormal.z, ang);
     posed.y = aRig.w + q.x; posed.z = aRig.y + q.y;
+  } else if (part == ${RIG.PROP}.0) {
+    float ang = aPose.w > 1.5 ? 0.0 : uRigTime * 11.0 + off;
+    if (aRig.z < 0.5) { vec2 q = vec2(posed.x - aRig.y, posed.y - aRig.w); turn2(q.x, q.y, ang); turn2(objectNormal.x, objectNormal.y, ang); posed.xy = vec2(aRig.y, aRig.w) + q; }
+    else { vec2 q = vec2(posed.x - aRig.w, posed.z - aRig.y); turn2(q.x, q.y, ang); turn2(objectNormal.x, objectNormal.z, ang); posed.xz = vec2(aRig.w, aRig.y) + q; }
+  } else if (part == ${RIG.RIDER}.0) {
+    if (aPose.w > 1.5) posed = vec3(0.0);
   } else if (part == ${RIG.LEG}.0) {
     float H = max(0.01, aRig.w);
     float m = max(1.0, 0.1122 / (14.0 * H * max(0.01, sc) * 0.62)), A = 0.1122 / (14.0 * m * H * max(0.01, sc));
@@ -53,7 +57,8 @@ const POSE = `posed = position;
       turn2(q.x, q.z, sway); turn2(objectNormal.x, objectNormal.z, sway);
       posed = q + vec3(0.0, aRig.w, aRig.y);
     } else if (part == ${RIG.WING}.0) {
-      float ang = aRig.y * (sin(uRigTime * 17.0 + off) * 0.75 + 0.15);
+      // (a side under 0.5 is a slow, soft flap that grows towards the tip: the Kelp manta glider)
+      float ang = abs(aRig.y) < 0.5 ? aRig.y * sin(uRigTime * 2.4 + off) * min(1.0, abs(posed.x - aRig.z) * 8.0) : aRig.y * (sin(uRigTime * 17.0 + off) * 0.75 + 0.15);
       vec2 q = vec2(posed.x - aRig.z, posed.y - aRig.w);
       turn2(q.x, q.y, ang); turn2(objectNormal.x, objectNormal.y, ang);
       posed.x = aRig.z + q.x; posed.y = aRig.w + q.y;
@@ -61,18 +66,21 @@ const POSE = `posed = position;
   }
 }`;
 
-/** Patch a Lambert material (keeping whatever `onBeforeCompile` it already has) so that its meshes move. */
-export function withRig(m: MeshLambertMaterial): MeshLambertMaterial {
+/**
+ * Patch a Lambert material (keeping whatever `onBeforeCompile` it already has) so that its meshes move. Instanced meshes read `aPhase` and `aPose` as attributes; a batched mesh (`batched`) has neither,
+ * its own patch declares them as locals of `main` (with `instanceMatrix`).
+ */
+export function withRig(m: MeshLambertMaterial, batched = false): MeshLambertMaterial {
   const before = m.onBeforeCompile.bind(m), key = m.customProgramCacheKey.bind(m);
   m.onBeforeCompile = (sh, r) => {
     before(sh, r);
     sh.uniforms.uRigTime = rigTime;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', `#include <common>\n${HEAD}`)
+      .replace('#include <common>', `#include <common>\n${batched ? '' : 'attribute float aPhase;\nattribute vec4 aPose;\n'}${HEAD}`)
       .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n${POSE}`)
       .replace('#include <begin_vertex>', 'vec3 transformed = vec3(posed);');
   };
-  m.customProgramCacheKey = () => key() + 'rig';
+  m.customProgramCacheKey = () => key() + (batched ? 'rigb' : 'rig');
   return m;
 }
 

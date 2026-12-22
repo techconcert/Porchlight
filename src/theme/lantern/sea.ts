@@ -1,5 +1,5 @@
 // Lantern Valley's open sea (R9-LV-03 and R10 sea lessons): a round stone beacon tower with a fire in an open lantern house instead of the lighthouse, sampans with a woven-mat awning and a junk with a battened sail
-// instead of the Bay's boats, a flat punt for the ferry, thatched islet huts, a grey-jade sea. Everything builds from the shared geometry helpers (render/seageo.ts).
+// instead of the Bay's boats, a covered river boat for the ferry, thatched islet huts, a grey-jade sea. Everything builds from the shared geometry helpers (render/seageo.ts).
 import { residents } from './residents';
 import { figureGeometry, placeFigure } from '../people';
 import { BufferGeometry, Color, CylinderGeometry, Matrix4 } from 'three';
@@ -108,32 +108,37 @@ function junk(b: SeaBoat): BufferGeometry {
   const s2 = sail(0.2, 1.3, 0.4, 0.18, [0xb89048, 0xc8a05a, 0xb89048, 0xc8a05a], 4);
   s2.applyMatrix4(new Matrix4().makeScale(1.4, 1, 1.5)); s2.applyMatrix4(new Matrix4().makeTranslation(0.94, 0, 0)); parts.push(s2);
   parts.push(rod([-1.35, 0.15, 0], [-1.75, -0.2, 0], 0.045, WOOD_D));
+  // the battens: bamboo yards across both sails
+  for (let k = 0; k <= 5; k++) { const y = 0.45 + k * 0.42, w = 0.36 - 0.028 * k; parts.push(rod([0.29, y, -w], [0.29, y + 0.06, w], 0.026, WOOD_D), rod([0.46, y, 0], [0.29, y + 0.06, w], 0.02, WOOD_D)); }
+  for (let k = 0; k <= 3; k++) { const y = 0.45 + k * 0.4; parts.push(rod([0.98, y, -0.22 + 0.02 * k], [0.98, y + 0.05, 0.22 - 0.02 * k], 0.022, WOOD_D)); }
   figureOn(parts, b, -0.95, 0.48, 0.1);
   parts.push(bake(rbox(0.3, 0.2, 0.28, 0.06), RED, new Matrix4().makeTranslation(0.65, 0.1, 0.22)));
   return lift(merge(parts), 0.55 * D);
 }
 const boat = (b: SeaBoat): BufferGeometry => (b.kind === 2 ? skiff(b) : b.kind === 1 ? junk(b) : sampan(b));
 
-// ------------------------------------------------------------------ ferry: a flat punt with a mat canopy, poled by a boatman
-const wood = col(WOOD), woodD = col(WOOD_D), deck = col(0xb09468), mat = col(MAT), bam = col(BAMBOO), red = col(RED);
-function punt(b: Builder): void {
+// ------------------------------------------------------------------ ferry: a covered river boat with a tiled cabin and red lanterns, sculled from the stern
+const woodD = col(WOOD_D), deck = col(0xb09468), bam = col(BAMBOO), red = col(RED), tile = col(0x565e66), paper = col(0xf1e6cc);
+function riverBoat(b: Builder): void {
   const L = FERRY_LENGTH / 2;
-  const strake = (y: number, wd: number, hh: number, c: RGB) => sweep(b, [[-L, y, 0], [-L * 0.5, y, 0], [0, y, 0], [L * 0.5, y, 0], [L, y, 0]], roundRect(wd, hh, hh * 0.45, 2), () => c, { full: true, round: 0.25 });
-  strake(0.06, 1.0, 0.16, mulc(woodD, 0.95)); strake(0.18, 1.18, 0.16, wood); strake(0.3, 1.24, 0.12, mulc(woodD, 1.05));
-  sweep(b, [[-L + 0.1, 0.38, 0], [L - 0.1, 0.38, 0]], roundRect(1.1, 0.05, 0.02, 1), () => deck, { round: 0.2, full: true });
-  // the flat ends rise gently
-  for (const s of [-1, 1]) sweep(b, [[s * (L - 0.1), 0.3, 0], [s * (L + 0.06), 0.5, 0]], roundRect(1.0, 0.1, 0.04, 1), () => mulc(woodD, 1.05), { up: [0, 0, 1], full: true, round: 0.3 });
-  // a rounded woven-mat canopy over the middle on bamboo hoops
-  for (const x of [-0.5, 0, 0.5]) sweep(b, Array.from({ length: 9 }, (_, i) => { const a = (i / 8) * Math.PI; return [x, 0.4 + Math.sin(a) * 0.55, Math.cos(a) * 0.5] as [number, number, number]; }), circleSec(0.025, 5), () => bam, { up: [1, 0, 0], round: 0.4, full: true });
-  sweep(b, Array.from({ length: 9 }, (_, i) => { const a = (i / 8) * Math.PI; return [0, 0.43 + Math.sin(a) * 0.58, Math.cos(a) * 0.52] as [number, number, number]; }), roundRect(1.5, 0.05, 0.02, 1), (_t, m) => mulc(mat, m % 4 === 3 ? 0.84 : 1), { up: [1, 0, 0], full: true, round: 0.3 });
-  // a pole at the stern (the boatman) and a hanging lantern at the bow
-  sweep(b, [[-L + 0.2, 0.4, 0.4], [-L - 0.2, 0.05, 0.8], [-L - 0.4, -0.35, 1.0]], circleSec(0.025, 5), () => bam, { up: [0, 1, 0], full: true, round: 0.4 });
-  placeFigure(residents.figure, b, { x: -L + 0.3, y: 0.41, z: 0.12, yaw: 1.57, s: 1.2, seed: 3, coat: col(0x2f4a6e) });
-  blob(b, [L - 0.25, 0.6, 0], [0.05, 0.065, 0.05], () => red, { rows: 3, cols: 7 });
-  for (const [x, z, c, seed] of [[0.1, 0.18, 0xc9bb98, 2], [-0.2, -0.22, 0x8a6a48, 4]] as const) placeFigure(residents.figure, b, { x, y: 0.44, z, yaw: 1.57, s: 1.1, seed, coat: col(c), sit: 'sit' });
+  const strake = (y: number, wd: number, hh: number, c: RGB) => sweep(b, [[-L, y + 0.14, 0], [-L * 0.62, y, 0], [0, y, 0], [L * 0.62, y, 0], [L, y + 0.2, 0]], roundRect(wd, hh, hh * 0.45, 2), () => c, { full: true, round: 0.25, scale: (t) => 1 - 0.28 * Math.pow(Math.abs(t - 0.5) * 2, 3) });
+  strake(0.06, 0.96, 0.17, mulc(woodD, 0.95)); strake(0.19, 1.14, 0.16, red); strake(0.3, 1.2, 0.11, mulc(woodD, 1.05));
+  sweep(b, [[-L + 0.15, 0.37, 0], [L - 0.15, 0.37, 0]], roundRect(1.0, 0.05, 0.02, 1), () => deck, { round: 0.2, full: true });
+  // the cabin: paper walls between lacquer posts
+  sweep(b, [[-0.75, 0.66, 0], [0.55, 0.66, 0]], roundRect(0.74, 0.52, 0.06, 2), () => paper, { round: 0.1, full: true });
+  for (const x of [-0.76, -0.43, -0.1, 0.23, 0.56]) for (const s of [-1, 1]) sweep(b, [[x, 0.4, s * 0.385], [x, 0.93, s * 0.385]], circleSec(0.03, 6), () => red, { up: [1, 0, 0], round: 0.3 });
+  for (const y of [0.56, 0.8]) for (const s of [-1, 1]) sweep(b, [[-0.76, y, s * 0.388], [0.56, y, s * 0.388]], circleSec(0.018, 5), () => woodD, { round: 0.3 });
+  // a swept tile roof
+  const n = 10, eave = (x: number, lift: number): [number, number, number][] => Array.from({ length: n + 1 }, (_, k) => { const u = (k / n) * 2 - 1; return [x, 1.22 + lift - 0.34 * Math.abs(u) + 0.16 * u * u * u * u, u * 0.55]; });
+  b.add([eave(-1.02, 0.1), eave(-0.78, 0.02), eave(-0.1, -0.02), eave(0.58, 0.02), eave(0.82, 0.1)], (i, j) => mulc(tile, (j % 2 ? 1.14 : 0.94) * (i === 0 || i === 4 ? 0.85 : 1)), { inside: [-0.1, 0.6, 0], group: 'roof' });
+  sweep(b, [[-1.02, 1.34, 0], [-0.78, 1.25, 0], [-0.1, 1.21, 0], [0.58, 1.25, 0], [0.82, 1.34, 0]], circleSec(0.045, 7), () => mulc(tile, 0.7), { full: true, round: 0.4 });
+  for (const s of [-1, 1]) for (const x of [-0.9, 0.7]) blob(b, [x, 0.82, s * 0.46], [0.085, 0.11, 0.085], () => red, { rows: 4, cols: 8 });
+  sweep(b, [[-L + 0.2, 0.52, 0.25], [-L - 0.45, -0.15, 0.62]], circleSec(0.028, 6), () => bam, { up: [0, 1, 0], full: true, round: 0.4 }); // the stern oar
+  placeFigure(residents.figure, b, { x: -L + 0.28, y: 0.41, z: 0.08, yaw: 1.57, s: 1.3, seed: 3, coat: col(0x2f4a6e) });
+  for (const [x, z, c, seed] of [[0.85, 0.2, 0xc9bb98, 2], [1.12, -0.18, 0x8a6a48, 4]] as const) placeFigure(residents.figure, b, { x, y: 0.42, z, yaw: 1.57, s: 1.2, seed, coat: col(c), sit: 'sit' });
 }
 const jetty = (b: Builder, length: number, depth: number) => timberJetty(b, length, depth, col(0x9a8058), col(0x4a3626), 13);
-export const ferry: FerryKit = { boat: punt, jetty, note: 'The ferry punt is calling at your jetty' };
+export const ferry: FerryKit = { boat: riverBoat, jetty, note: 'The river boat is calling at your jetty' };
 
 // ------------------------------------------------------------------ sea colour and the kit
 /** Pull a water tint toward a grey-jade sea (keeps its light and its time-of-day drift): never tropical turquoise. */

@@ -1,73 +1,102 @@
-// Cloudrest mobility (#168): small cigar-envelope airships (common) and cargo gondolas on a cable (rare), on the road graph at a travel height above the walks, slow. No planes, no cars.
-// Procedural, rounded, three levels of detail, a car-sized footprint (about 0.6 long before the 1.1 scale), heading +x. They never park on the ground (a hangar: out of sight at the bay).
-import { Builder, V, RGB, col, mulc, blob, sweep, circleSec, roundRect, beam } from '../geo';
-import { placeFigure } from '../people';
+// Cloudrest's craft (#168, #207): little airships (common), cargo gondolas on their cable, balloon taxis and pedal gliders, all on the road graph at a travel height above the walks. Everything flies or glides.
+// Rounded and toy-like, about 0.6 long, heading +x, with turning propellers. They never park on the ground (a hangar: out of sight at the bay).
+import { Builder, V, RGB, col, mulc, roundRect, sweep, circleSec } from '../geo';
+import { LANTERN, aboard, hullBox, lamp, pod, ride, rod, rotor } from '../rides';
 import { residents } from './residents';
 import type { MobilityKit, VehicleKind } from '../kits';
 
-const SC = 1.1;
-const ENV = [col(0xe9dcc0), col(0xdcd2bc), col(0xf0e8d4), col(0xc9d6dc)], BAND = [col(0x8a4a3c), col(0x4e5a63), col(0xb5893a), col(0x4a6a58)];
-const wood = col(0x7a5230), woodD = col(0x4a3220), brass = col(0xb5893a), steel = col(0x4e5a63), rope = col(0xc9a66b), glassC = col(0xffd890), fin = col(0xc9bfa8);
-const bl = (b: Builder, c: V, r: V, colr: RGB, rows = 3, cols = 9) => blob(b, c, r, (i) => mulc(colr, 0.84 + 0.18 * (1 - i / rows)), { rows, cols });
+const ENV = [col(0xe9dcc0), col(0xdcd2bc), col(0xf0e8d4), col(0xc9d6dc)], BAND = [col(0xb8503c), col(0x4e6a84), col(0xc9963a), col(0x4a7a60)];
+const wood = col(0x9a6a40), woodD = col(0x6a4a30), brass = col(0xc99c48), steel = col(0x5a6a74), rope = col(0xc9a66b), glow = col(0xffd890), canvas = col(0xf0e6cc);
+const flyer = (seed: number) => ({ coat: [col(0x8a4a3c), col(0x4e6a84), col(0x4a7a60)][seed % 3]!, hat: [col(0x6a4a30), col(0xb8503c)][seed % 2]! });
+const rider = (b: Builder, x: number, y: number, z: number, seed: number, lod: number, sit: 'sit' | 'astride' = 'sit', s = 0.5, light = false): void => aboard(b, residents.figure, { x, y, z, s, seed, sit, leaves: false, light }, flyer(seed), lod);
+/** A round basket or car of woven boards from y0 to y1. */
+function basket(b: Builder, y0: number, y1: number, r: number, lod: number, x = 0): void {
+  const n = [18, 10, 7][lod]!;
+  sweep(b, [[x, y0, 0], [x, (y0 + y1) / 2, 0], [x, y1, 0]], circleSec(r, n), (_t, m) => mulc(wood, m % 2 ? 1.12 : 0.9), { up: [1, 0, 0], round: 0.3, scale: (t) => 0.82 + 0.18 * t });
+  rod(b, Array.from({ length: n + 1 }, (_, i): V => [x + Math.cos((i / n) * Math.PI * 2) * r, y1, Math.sin((i / n) * Math.PI * 2) * r]), 0.012, woodD, lod);
+}
+/** An envelope round the upright or forward axis: gores of cloth with one coloured band, lofted as one smooth skin. `rad(t)` the radius along it. */
+function envelope(b: Builder, at: (t: number, a: number) => V, inside: V, lod: number, env: RGB, band: RGB, banded: (t: number) => boolean): void {
+  const rows = [14, 9, 6][lod]!, cols = [20, 12, 8][lod]!;
+  b.add(Array.from({ length: rows + 1 }, (_, i) => Array.from({ length: cols }, (_, j): V => at(i / rows, (j / cols) * Math.PI * 2))), (i, j) => mulc(banded(i / rows) ? band : env, (j % 2 ? 1.05 : 0.95) * (0.9 + 0.16 * Math.sin((j / cols) * Math.PI * 2 + 0.3))), { wrapJ: true, inside, group: 'skin' });
+}
 
-/** An airship at origin heading +x: a long cigar envelope with a coloured band, a gondola slung under it by ropes, cruciform tail fins and a propeller on the gondola side. y = 0 is the keel of the gondola. */
+/** An airship: a long cigar envelope, a timber car slung under it, four tail fins and a propeller pushing at the stern. y = 0 is the keel of the car. */
 function airship(b: Builder, g: Builder, lod: number, seed: number): void {
-  const env = ENV[seed % ENV.length]!, band = BAND[(seed >> 1) % BAND.length]!, EY = 0.2, EL = 0.3, ER = 0.082;
-  if (lod === 2) {
-    bl(b, [0, EY, 0], [EL, ER, ER], env, 2, 7);
-    bl(b, [0.02, 0.04, 0], [0.07, 0.03, 0.035], wood, 2, 5);
-    return;
-  }
-  const rows = lod ? 4 : 6, cols = lod ? 10 : 16;
-  blob(b, [0, EY, 0], [EL, ER, ER], (i, _j, p) => { const k = 0.86 + 0.16 * (1 - i / rows); return Math.abs(p[0]) < 0.035 ? mulc(band, k) : mulc(env, k * (p[1] < EY - ER * 0.4 ? 0.82 : 1)); }, { rows, cols });
-  // a rounded nose cap and a tail cone
-  bl(b, [EL * 0.93, EY, 0], [0.03, 0.03, 0.03], steel, 2, 7);
-  // gondola: a rounded timber car with a lit window band and a small brass rail
-  bl(b, [0.02, 0.045, 0], [0.095, 0.034, 0.042], wood, 3, lod ? 8 : 12);
-  bl(b, [0.02, 0.067, 0], [0.088, 0.008, 0.038], woodD, 2, 8);
-  placeFigure(residents.figure, b, { x: 0.045, y: 0.062, z: 0, yaw: Math.PI / 2, s: 0.46, seed: seed + 2, lod, sit: 'sit' }); // the skipper in the open car
-  if (lod === 0) {
-    for (let i = 0; i < 4; i++) bl(g, [-0.03 + i * 0.034, 0.047, 0.04], [0.011, 0.012, 0.004], glassC, 2, 6);
-    for (let i = 0; i < 4; i++) bl(g, [-0.03 + i * 0.034, 0.047, -0.04], [0.011, 0.012, 0.004], glassC, 2, 6);
-    bl(g, [-0.095, EY - 0.065, 0], [0.008, 0.008, 0.008], col(0xff6a40), 2, 5); // a red stern lamp
-  }
-  // suspension: four ropes up to the envelope
-  for (const [x, z] of [[-0.04, 0.03], [0.07, 0.03], [-0.04, -0.03], [0.07, -0.03]] as const) beam(b, [x, 0.07, z * 0.7], [x, EY - ER * 0.9, z * 1.2], 0.004, 0.004, 0.002, () => rope);
-  // fins: four soft blades at the tail
-  for (const [dy, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
-    sweep(b, [[-EL * 0.55, EY + dy * ER * 0.5, dz * ER * 0.5], [-EL * 0.97, EY + dy * ER * 1.55, dz * ER * 1.55]], roundRect(0.075, 0.008, 0.003, 1), () => fin, { up: dz ? [0, 1, 0] : [0, 0, 1], round: 0.3, scale: (t) => 1 - 0.6 * t });
-  }
-  // propeller on a short strut at the stern of the gondola
-  if (lod === 0) {
-    beam(b, [-0.06, 0.05, 0.03], [-0.1, 0.05, 0.05], 0.007, 0.007, 0.003, () => steel);
-    for (const a of [0, Math.PI / 2]) sweep(b, [[-0.108, 0.05 + Math.cos(a) * 0.035, 0.05 + Math.sin(a) * 0.035], [-0.108, 0.05 - Math.cos(a) * 0.035, 0.05 - Math.sin(a) * 0.035]], roundRect(0.009, 0.004, 0.0015, 1), () => brass, { up: [1, 0, 0], round: 0.3 });
-  } else bl(b, [-0.108, 0.05, 0.05], [0.004, 0.034, 0.034], brass, 2, 6);
+  const env = ENV[seed % ENV.length]!, band = BAND[(seed >> 1) % BAND.length]!, EY = 0.27, EL = 0.31, ER = 0.11;
+  envelope(b, (t, a) => { const x = -EL + 2 * EL * t, r = ER * Math.sqrt(Math.max(0, 1 - (2 * t - 1) ** 2)) * (0.86 + 0.14 * t); return [x, EY + Math.sin(a) * r, Math.cos(a) * r]; }, [0, EY, 0], lod, env, band, (t) => Math.abs(t - 0.55) < 0.09 || t > 0.93);
+  hullBox(b, -0.1, 0.12, 0.055, 0.11, 0.075, 0.032, wood, lod);
+  hullBox(b, -0.102, 0.122, 0.093, 0.118, 0.016, 0.007, woodD, lod);
+  rider(b, 0.045, 0.1, 0, seed + 2, lod, 'sit', 0.48);
+  for (const [x, z] of [[-0.07, 1], [0.09, 1], [-0.07, -1], [0.09, -1]] as const) rod(b, [[x, 0.09, z * 0.045], [x * 1.25, EY - ER * 0.82, z * 0.065]], 0.0045, rope, lod);
+  for (const [dy, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) sweep(b, [[-EL * 0.6, EY + dy * ER * 0.55, dz * ER * 0.55], [-EL * 0.96, EY + dy * ER * 1.25, dz * ER * 1.25]], roundRect(0.1, 0.014, 0.006, lod === 0 ? 2 : 0), () => band, { up: dz ? [0, 1, 0] : [0, 0, 1], round: 0.3, scale: (t) => 1 - 0.45 * t });
+  rod(b, [[-0.1, 0.055, 0], [-0.165, 0.065, 0]], 0.01, steel, lod);
+  rotor(b, -0.175, 0.065, 0, 0.072, brass, lod);
+  for (const x of lod === 2 ? [0.02] : [-0.05, 0.01, 0.07]) for (const sg of [-1, 1]) lamp(g, [x, 0.058, sg * 0.058], 0.012, glow, lod);
+  lamp(g, [EL, EY, 0], 0.012, col(0xff6a40), lod);
 }
 
-/** A cargo gondola: a small open timber car with crates hanging under a pulley on a cable (a length of cable passes through the hanger and is drawn with it). */
+/** A cargo gondola: an open timber car of goods hanging under a two-wheeled pulley on a length of cable. */
 function cargo(b: Builder, g: Builder, lod: number, seed: number): void {
-  const CY = 0.34;
-  if (lod === 2) { bl(b, [0, 0.1, 0], [0.09, 0.07, 0.06], wood, 2, 6); beam(b, [-0.3, CY, 0], [0.3, CY, 0], 0.006, 0.006, 0.002, () => steel); return; }
-  sweep(b, [[0, 0.04, 0], [0, 0.17, 0]], roundRect(0.17, 0.12, 0.03, lod ? 1 : 2), (_t, m) => mulc(wood, m % 4 === 3 ? 0.8 : 1), { up: [1, 0, 0], round: 0.5 });
-  bl(b, [0, 0.045, 0], [0.09, 0.012, 0.06], woodD, 2, 8);
-  if (lod === 0) { for (let i = 0; i < 3; i++) bl(b, [-0.04 + i * 0.04, 0.195 + 0.012 * (i % 2), 0], [0.02, 0.022, 0.026], [col(0xb89868), col(0xe9dcc0), col(0x8a4a3c)][(i + seed) % 3]!, 2, 6); bl(g, [0.095, 0.1, 0], [0.006, 0.01, 0.006], glassC, 2, 5); }
-  if (lod < 2) placeFigure(residents.figure, b, { x: lod ? 0 : 0.035, y: 0.165, z: 0.028, yaw: Math.PI / 2, s: 0.5, seed: seed + 7, lod, sit: 'sit' }); // a porter riding with the load
-  for (const dx of [-0.07, 0.07]) beam(b, [dx, 0.17, 0], [dx * 0.2, CY - 0.02, 0], 0.005, 0.005, 0.002, () => rope);
-  bl(b, [0, CY, 0], [0.04, 0.03, 0.02], steel, 2, 7); // the pulley block
-  beam(b, [-0.34, CY + 0.03, 0], [0.34, CY + 0.03, 0], 0.007, 0.007, 0.003, () => steel);
-  if (lod === 0) for (const sx of [-0.34, 0.34]) bl(b, [sx, CY + 0.03, 0], [0.012, 0.012, 0.012], steel, 2, 5);
+  const CY = 0.37;
+  hullBox(b, -0.1, 0.1, 0.075, 0.14, 0.08, 0.026, wood, lod);
+  hullBox(b, -0.106, 0.106, 0.112, 0.15, 0.018, 0.008, woodD, lod);
+  for (const [i, x] of [-0.055, 0].entries()) hullBox(b, x - 0.028, x + 0.024, 0.145, 0.07, 0.05, 0.012, [col(0xc89860), col(0xe9dcc0), col(0xb8503c)][(i + seed) % 3]!, lod, { z: i ? 0.02 : -0.025 });
+  pod(b, [-0.02, 0.185, 0.005], [0.034, 0.028, 0.034], col(0xc9b48a), lod);
+  rider(b, 0.06, 0.125, 0.02, seed + 7, lod, 'sit', 0.5);
+  for (const x of [-0.095, 0.095]) for (const sg of [-1, 1]) rod(b, [[x, 0.11, sg * 0.064], [x * 0.2, CY - 0.02, 0]], 0.0048, rope, lod);
+  rod(b, [[-0.36, CY + 0.035, 0], [0.36, CY + 0.035, 0]], 0.0065, steel, lod);
+  for (const x of [-0.035, 0.035]) pod(b, [x, CY + 0.035, 0], [0.028, 0.028, 0.012], brass, lod);
+  hullBox(b, -0.055, 0.055, CY, 0.03, 0.028, 0.012, steel, lod);
+  lamp(g, [0.11, 0.085, 0], 0.016, LANTERN, lod);
 }
 
-function withFrame(b: Builder, g: Builder, x: number, z: number, yaw: number, fn: () => void): void {
-  const xf = b.xf, gxf = g.xf, cs = Math.cos(yaw), sn = Math.sin(yaw);
-  const m = (p: V): V => [(p[0] * cs + p[2] * sn) * SC + x, p[1] * SC, (-p[0] * sn + p[2] * cs) * SC + z];
-  b.xf = (p) => xf(m(p)); g.xf = (p) => gxf(m(p));
-  try { fn(); } finally { b.xf = xf; g.xf = gxf; }
+/** A balloon taxi: a great striped envelope over a round basket with its passenger, a burner flame between them. */
+function balloon(b: Builder, g: Builder, lod: number, seed: number): void {
+  const env = [canvas, col(0xf2c84a), col(0xe9dcc0)][seed % 3]!, band = BAND[(seed + 1) % BAND.length]!, mid = 0.44;
+  // (a teardrop: round on top, drawn in to the mouth below)
+  envelope(b, (t, a) => { const th = t * Math.PI * 0.84, r = 0.17 * Math.sin(th) + 0.045 * t * t, y = mid + 0.17 * Math.cos(th) - 0.035 * t * t * t; return [Math.cos(a) * r, y, Math.sin(a) * r]; }, [0, mid, 0], lod, env, band, (t) => (t > 0.34 && t < 0.56) || t < 0.08);
+  basket(b, 0.02, 0.1, 0.078, lod);
+  rider(b, -0.015, 0.07, -0.022, seed + 1, lod, 'sit', 0.55); rider(b, 0.028, 0.07, 0.03, seed + 4, lod, 'sit', 0.5, true);
+  for (let i = 0; i < 4; i++) { // the ropes up to the mouth of the envelope, and the burner's frame between them
+    const a = (i / 4) * Math.PI * 2 + Math.PI / 4, c = Math.cos(a), s = Math.sin(a);
+    rod(b, [[c * 0.075, 0.1, s * 0.075], [c * 0.122, 0.272, s * 0.122]], 0.0055, rope, lod);
+    rod(b, [[c * 0.11, 0.245, s * 0.11], [0, 0.245, 0]], 0.0055, steel, lod);
+  }
+  lamp(g, [0, 0.265, 0], 0.024, col(0xffa848), lod);
+  lamp(g, [0.085, 0.085, 0], 0.012, LANTERN, lod);
+  rod(b, [[-0.06, 0.06, 0], [-0.1, 0.06, 0]], 0.008, steel, lod);
+  rotor(b, -0.1, 0.06, 0, 0.048, brass, lod); // the little push screw that steers it
 }
 
-const ship: VehicleKind = { id: 'airship', share: 88, speed: 0.55, travelHeight: 0.55, parks: false, build(b, g, x, z, yaw, lod, seed = 0) { withFrame(b, g, x, z, yaw, () => airship(b, g, lod, seed)); } };
-const gondola: VehicleKind = { id: 'cargo-gondola', share: 12, speed: 0.45, travelHeight: 0.4, parks: false, build(b, g, x, z, yaw, lod, seed = 0) { withFrame(b, g, x, z, yaw, () => cargo(b, g, lod, seed)); } };
-export const mobility: MobilityKit = { vehicles: [ship, gondola] };
+/** A pedal glider: a winged bench with a tail, its rider astride and a screw at the back. */
+function glider(b: Builder, g: Builder, lod: number, seed: number): void {
+  const cloth = [col(0xb8503c), col(0x4e6a84), col(0xc9963a)][seed % 3]!, n = [8, 6, 4][lod]!;
+  hullBox(b, -0.13, 0.15, 0.08, 0.065, 0.045, 0.02, wood, lod);
+  pod(b, [0.155, 0.082, 0], [0.045, 0.032, 0.038], cloth, lod);
+  for (const sg of [-1, 1]) {
+    // the wing: a cambered sheet of canvas swept back to a rounded tip, seen from above and below
+    const row = (u: number): V[] => { const z = sg * (0.02 + 0.32 * u), y = 0.19 + 0.06 * u * u, lead = 0.09 - 0.13 * u * u, chord = 0.15 * Math.sqrt(1 - 0.7 * u * u); return [[lead, y - 0.008, z], [lead - chord * 0.45, y + 0.02, z], [lead - chord, y, z], [lead - chord * 0.45, y + 0.006, z]]; };
+    b.add(Array.from({ length: n + 1 }, (_, i) => row(i / n)), (i, j) => mulc(i % 2 ? canvas : cloth, j === 3 ? 0.8 : 1), { wrapJ: true, inside: [0, 0.195, sg * 0.17], group: `w${sg}` });
+    rod(b, [[0.03, 0.09, sg * 0.025], [0.02, 0.2, sg * 0.14]], 0.006, woodD, lod);
+  }
+  rod(b, [[-0.12, 0.085, 0], [-0.27, 0.12, 0]], 0.009, woodD, lod);
+  sweep(b, [[-0.25, 0.12, -0.085], [-0.25, 0.12, 0.085]], roundRect(0.065, 0.012, 0.005, 0), () => cloth, { up: [0, 1, 0] });
+  sweep(b, [[-0.245, 0.12, 0], [-0.29, 0.21, 0]], roundRect(0.06, 0.012, 0.005, 0), () => canvas, { up: [0, 0, 1], scale: (t) => 1 - 0.4 * t });
+  rider(b, -0.02, 0.105, 0, seed + 3, lod, 'astride', 0.52);
+  rotor(b, -0.15, 0.05, 0, 0.058, brass, lod);
+  lamp(g, [0.205, 0.082, 0], 0.015, LANTERN, lod);
+}
+
+const kind = (id: string, share: number, speed: number, travelHeight: number, fn: (b: Builder, g: Builder, lod: number, seed: number) => void): VehicleKind => ({
+  id, share, speed, travelHeight, parks: false,
+  build(b, g, x, z, yaw, lod, seed = 0) { ride(b, g, x, z, yaw, 1.1, () => fn(b, g, lod, seed)); },
+});
+export const mobility: MobilityKit = { vehicles: [
+  kind('airship', 40, 0.55, 0.55, airship),
+  kind('cargo-gondola', 15, 0.45, 0.4, cargo),
+  kind('balloon-taxi', 25, 0.4, 0.45, balloon),
+  kind('glider', 20, 0.8, 0.5, glider),
+] };
 /** The drifting airship of the cloud sea, built at the origin (the surround scales it). */
-export const skyShip = (b: Builder, lod: number): void => { const g = new Builder(); airship(b, g, lod ? 1 : 1, 1); };
-void circleSec;
+export const skyShip = (b: Builder, lod: number): void => { const g = new Builder(); airship(b, g, lod ? 1 : 0, 1); };

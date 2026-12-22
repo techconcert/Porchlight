@@ -1,15 +1,13 @@
-// Default theme props: three tree types (round, conifer, blossom) at three sizes, three people, two cars, lamps, fences, garden bits.
+// Default theme props: three tree types (round, conifer, blossom) at three sizes, three people, lamps, fences, garden bits.
 // Every builder takes a level of detail (0 detail, 1 mid, 2 far) so the instancing plan in docs/visual-guide.md has per-type counts.
-import { Builder, V, RGB, col, mulc, mixc, rnd, roundRect, circleSec, sweep, blob, dome, beam } from '../geo';
+import { Builder, V, col, mulc, mixc, rnd, roundRect, circleSec, sweep, blob, dome } from '../geo';
 import { broadleaf, conifer, tones } from '../foliage';
 import type { YardStyle } from '../yard';
 import type { TreeKind } from '../types';
 import type { FigureBuilder } from '../kits';
-import { buildPerson, castMember, placeFigure } from '../people';
+import { buildPerson, castMember } from '../people';
 import { bayCast } from './cast';
-import { spin } from '../creatures';
 
-type CarKind = 'hatch' | 'van';
 
 const BARK = col(0x86603e);
 /** Three tones per species, one with each shape. */
@@ -37,61 +35,6 @@ export function tree(b: Builder, kind: TreeKind, x: number, z: number, s: number
 export const COATS = [col(0xd9694f), col(0x5b83c7), col(0xf0c24a), col(0x7fb86a), col(0x9a6bc0), col(0xf08aa8)];
 
 export const person: FigureBuilder = (b, kind, x, z, yaw, lod, seed = 1, coatCol, sit) => buildPerson(b, kind, x, z, yaw, lod, seed, coatCol ?? COATS[seed % COATS.length]!, castMember(bayCast, seed, kind), sit);
-
-// ---------------------------------------------------------------------------------------------- cars (hatchback 2 P long, van 2.3 P)
-
-export const CARS = [col(0xdc5a45), col(0x5b83c7), col(0xf2c24a), col(0x6fae92), col(0xf2eadc)];
-
-/** A car at (x, z) heading along +x rotated by yaw. `glow` receives lights (emissive at night). Lengths follow the scale bible. */
-export function car(b: Builder, glow: Builder, kind: CarKind, x: number, z: number, yaw: number, lod: number, seed = 0, bodyCol?: RGB): void {
-  const xf = b.xf, gxf = glow.xf, cs = Math.cos(yaw), sn = Math.sin(yaw);
-  const SC = 1.15, m = (p: V): V => [(p[0] * cs + p[2] * sn) * SC + x, p[1] * SC, (-p[0] * sn + p[2] * cs) * SC + z];
-  b.xf = (p) => xf(m(p)); glow.xf = (p) => gxf(m(p));
-  const body = bodyCol ?? CARS[seed % CARS.length]!, glass = col(0x35455f), tyre = col(0x2b2a33), hub = col(0xcfd3da);
-  const L = kind === 'van' ? 0.575 : 0.5, Wd = 0.2125;
-  try {
-    const sec = (w: number, h: number, r: number) => roundRect(w, h, r, lod === 0 ? 2 : lod === 1 ? 1 : 0);
-    const van = kind === 'van', R = 0.056, WX = L * 0.31, cab0 = van ? -L / 2 + 0.03 : -L * 0.3, cab1 = L * 0.14, top = van ? 0.272 : 0.252, roof = col(0xf6efe0); // (the body is the engine's tint marker: it cannot be mixed)
-    if (lod === 2) { // the far car: the same outline from a handful of faces
-      const d = (w: number, h: number): [number, number][] => [[w / 2, 0], [0, h / 2], [-w / 2, 0], [0, -h / 2]];
-      for (const wx of [-WX, WX]) spin(b, wx, R, 0, R, () => sweep(b, [[wx, R, -Wd / 2 - 0.02], [wx, R, Wd / 2 + 0.02]], d(R * 2, R * 2), () => tyre, { up: [1, 0, 0], round: 0.1 }));
-      sweep(b, [[-L / 2 + 0.02, 0.095, 0], [L / 2 - 0.02, 0.095, 0]], roundRect(Wd, 0.092, 0.03, 0), () => body, { up: [0, 1, 0], round: 0.3 });
-      const c1 = cab1 - 0.02, lo = 0.135, mid = (lo + top) / 2;
-      sweep(b, [[cab0, mid, 0], [c1, mid, 0]], roundRect(Wd * 0.86, top - lo, 0.025, 0), () => (van ? body : glass), { up: [0, 1, 0], round: 0.1 });
-      sweep(b, [[cab0, top, 0], [c1 + 0.01, top, 0]], roundRect(Wd * 0.93, 0.034, 0.012, 0), () => roof, { up: [0, 1, 0], round: 0.2 });
-      blob(glow, [L / 2 - 0.004, 0.103, 0], [0.024, 0.024, 0.08], () => col(0xfff2c4), { rows: 2, cols: 3 });
-      blob(glow, [-L / 2 + 0.004, 0.103, 0], [0.02, 0.022, 0.075], () => col(0xe0443c), { rows: 2, cols: 3 });
-      return;
-    }
-    const wheel = (wx: number, sg: number) => spin(b, wx, R, 0, R, () => {
-      sweep(b, [[wx, R, sg * (Wd / 2 - 0.022)], [wx, R, sg * (Wd / 2 + 0.028)]], circleSec(R, lod === 0 ? 14 : lod === 1 ? 9 : 6), () => tyre, { up: [1, 0, 0], round: 0.18, full: true });
-      if (lod === 2) return;
-      dome(b, [wx, R, sg * (Wd / 2 + 0.038)], [0, 0, sg], [1, 0, 0], R * 0.56, R * 0.56, 0.01, () => hub, 2, lod ? 6 : 10);
-      if (lod === 0) for (const a of [0, Math.PI / 2]) sweep(b, [[wx - Math.cos(a) * R * 0.42, R - Math.sin(a) * R * 0.42, sg * (Wd / 2 + 0.047)], [wx + Math.cos(a) * R * 0.42, R + Math.sin(a) * R * 0.42, sg * (Wd / 2 + 0.047)]], circleSec(0.006, 4), () => mulc(hub, 0.62), { up: [0, 0, 1], round: 0.5 });
-    });
-    for (const wx of [-WX, WX]) for (const sg of [-1, 1]) wheel(wx, sg);
-    // the tub: a fat rounded body between and over the wheels
-    sweep(b, [[-L / 2 + 0.012, 0.094, 0], [0, 0.098, 0], [L / 2 - 0.012, 0.09, 0]], sec(Wd, 0.096, 0.044), (t) => mulc(body, 0.95 + 0.09 * Math.sin(t * 3)), { up: [0, 1, 0], round: 0.55, full: lod === 0 });
-    if (lod < 2) for (const wx of [-WX, WX]) for (const sg of [-1, 1]) sweep(b, Array.from({ length: 7 }, (_, i): V => [wx - Math.cos((i / 6) * Math.PI) * (R + 0.012), R + Math.sin((i / 6) * Math.PI) * (R + 0.012), sg * (Wd / 2 + 0.008)]), circleSec(0.014, lod ? 5 : 8), () => mulc(body, 0.74), { up: [0, 0, 1], round: 0.5, full: true });
-    // the cabin: a roof on rounded pillars, open windows, a driver inside; the van keeps a closed load box behind its cab
-    const cw = Wd * 0.9, front = van ? L * 0.02 : cab0;
-    if (van) sweep(b, [[cab0, 0.19, 0], [-L * 0.06, 0.19, 0]], sec(cw, 0.13, 0.04), () => body, { up: [0, 1, 0], round: 0.45, full: lod === 0 });
-    sweep(b, [[cab0, top, 0], [cab1 - 0.012, top, 0]], sec(cw * 1.03, 0.034, 0.016), () => roof, { up: [0, 1, 0], round: 0.6, full: lod === 0 });
-    for (const sg of [-1, 1]) for (const [x0, x1] of [[cab1 + 0.022, cab1 - 0.012], [front + 0.012, front + 0.012]]) sweep(b, [[x0!, 0.13, sg * (cw / 2 - 0.012)], [x1!, top, sg * (cw / 2 - 0.012)]], circleSec(0.012, lod ? 4 : 6), () => body, { up: [1, 0, 0], round: 0.3 });
-    if (lod === 2) sweep(b, [[front + 0.04, 0.175, 0], [cab1 - 0.02, 0.175, 0]], sec(cw * 0.86, 0.09, 0.03), () => glass, { up: [0, 1, 0], round: 0.3 });
-    else {
-      if (!van) sweep(b, [[cab0 + 0.014, 0.16, 0], [cab0 + 0.04, 0.16, 0]], sec(cw * 0.94, 0.06, 0.02), () => mulc(body, 0.9), { up: [0, 1, 0], round: 0.5 }); // the hatch / seat back
-      if (lod === 0) placeFigure(person, b, { x: L * 0.02, y: 0.07, z: 0, yaw: Math.PI / 2, s: 0.5, seed: 1 + (seed % 9), lod: 2, sit: 'sit' }); // (low in the tub: the tallest head stays under the roof)
-      else { blob(b, [L * 0.02, 0.15, 0], [0.028, 0.045, 0.04], () => COATS[seed % COATS.length]!, { rows: 2, cols: 5 }); blob(b, [L * 0.03, 0.208, 0], [0.032, 0.032, 0.032], () => col(0xd8b090), { rows: 2, cols: 5 }); } // the driver from further off
-      beam(b, [cab1 - 0.005, 0.135, -0.03], [cab1 - 0.005, 0.135, 0.03], 0.012, 0.012, 0.005, () => tyre); // the steering wheel
-    }
-    for (const sg of [-1, 1]) {
-      blob(glow, [L / 2 - 0.004, 0.103, sg * 0.064], [0.022, 0.027, 0.027], () => col(0xfff2c4), { rows: lod ? 2 : 3, cols: lod === 2 ? 4 : 7 });
-      blob(glow, [-L / 2 + 0.004, 0.103, sg * 0.07], [0.018, 0.022, 0.026], () => col(0xe0443c), { rows: lod ? 2 : 3, cols: lod === 2 ? 4 : 6 });
-    }
-    if (lod < 2) for (const e of [L / 2 - 0.004, -L / 2 + 0.004]) sweep(b, [[e, 0.062, -Wd * 0.46], [e, 0.062, Wd * 0.46]], circleSec(0.017, lod ? 4 : 7), () => hub, { up: [1, 0, 0], round: 0.6, full: true }); // the bumpers
-  } finally { b.xf = xf; glow.xf = gxf; }
-}
 
 // ---------------------------------------------------------------------------------------------- street furniture and garden bits
 

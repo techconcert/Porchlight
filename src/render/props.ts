@@ -141,6 +141,7 @@ export function createProps(scene: Scene) {
   const shaftB = new Builder(), gateB = new Builder(); theme().props.shaft?.(shaftB); theme().props.gate?.(gateB);
   const gateMesh = theme().props.gate ? mk(gateB.geometry(), FEATURE_CAP * 3, true) : null;
   const shaftMesh = theme().props.shaft ? mk(shaftB.geometry(), FEATURE_CAP * 3, true) : null;
+  const moored = (theme().props.moored ?? []).map((fn) => { const b = new Builder(); fn(b); return mk(b.geometry(), FEATURE_CAP * 2, true); });
   const pathStripMesh = mk(stripB.geometry(), PATH_CAP, false), pathRoundMesh = mk(roundB.geometry(), PATH_CAP, false);
   const pondStone = mk(pondB.geometry(), FEATURE_CAP, true), pondWater = mk(pondW.geometry(), FEATURE_CAP, false, waterMat as unknown as MeshLambertMaterial);
   const fountStone = mk(fountB.geometry(), FEATURE_CAP, true), fountWater = mk(fountW.geometry(), FEATURE_CAP, false, waterMat as unknown as MeshLambertMaterial);
@@ -280,6 +281,7 @@ export function createProps(scene: Scene) {
     lights.forEach((pair, l) => pair.forEach((m) => { m.count = Math.min(STRING_CAP, ln[l]!); m.instanceMatrix.needsUpdate = true; }));
     // Courtyard paths and features, only near the camera.
     let ns = 0, nr = 0, np = 0, nf = 0, ns2 = 0, ng = 0;
+    const nm = new Map<InstancedMesh, number>();
     for (const p of set_.paths) {
       if (d(p.x, p.y, p.z ?? 0) > COURT_RING) continue;
       if (p.len > 0) { if (ns < PATH_CAP) { o.position.set(p.x, p.z ?? 0, -p.y); o.rotation.set(0, p.yaw, 0); o.scale.set(p.len, 1, 1); o.updateMatrix(); pathStripMesh.setMatrixAt(ns++, o.matrix); } } else if (nr < PATH_CAP) place(pathRoundMesh, nr++, p.x, p.y, 0, 1, 1, p.z);
@@ -287,12 +289,14 @@ export function createProps(scene: Scene) {
     for (const f of set_.features) {
       if (d(f.x, f.y, f.z ?? 0) > COURT_RING) continue;
       if (f.kind === 'gate') { if (gateMesh && ng < gateMesh.instanceMatrix.count) place(gateMesh, ng++, f.x, f.y, f.seed, 0.7, 1, f.z); continue; }
+      if (f.kind === 'moored') { const m = moored[f.model!]!, n = nm.get(m) ?? 0; if (n < FEATURE_CAP * 2) { place(m, n, f.x, f.y, f.seed, 1, 1, f.z); nm.set(m, n + 1); } continue; }
       if (f.kind === 'shaft') { if (shaftMesh && ns2 < shaftMesh.instanceMatrix.count) place(shaftMesh, ns2++, f.x, f.y, f.seed, 1, 1, f.z); continue; }
       const stone = f.kind === 'pond' ? pondStone : fountStone, water = f.kind === 'pond' ? pondWater : fountWater, i = f.kind === 'pond' ? np++ : nf++;
       if (i < FEATURE_CAP) { place(stone, i, f.x, f.y, f.seed, 1, 1, f.z); place(water, i, f.x, f.y, f.seed, 1, 1, f.z); }
     }
     pathStripMesh.count = ns; pathRoundMesh.count = nr; pondStone.count = pondWater.count = Math.min(FEATURE_CAP, np); fountStone.count = fountWater.count = Math.min(FEATURE_CAP, nf);
     if (gateMesh) { gateMesh.count = ng; gateMesh.instanceMatrix.needsUpdate = true; }
+    for (const m of moored) { m.count = nm.get(m) ?? 0; m.instanceMatrix.needsUpdate = true; }
     if (shaftMesh) { shaftMesh.count = ns2; shaftMesh.instanceMatrix.needsUpdate = true; }
     for (const m of [pathStripMesh, pathRoundMesh, pondStone, pondWater, fountStone, fountWater]) m.instanceMatrix.needsUpdate = true;
   }

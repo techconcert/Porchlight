@@ -213,8 +213,32 @@ function strings(b: Builder, stage: number, variant: number, lod: number): void 
 }
 export const events: EventKit = { ...bayEvents, stalls: 4, stall, boxes: 1, windowBox: strings, pole };
 
+/** A reed raft: three fat bundles bound with rope, their prows curled up, a jar, a basket and a punting pole aboard. */
+function reedRaft(b: Builder): void {
+  const reed = col(0xd2b060), bind = col(0x7a5a34);
+  for (const [z, k] of [[-0.052, 0.9], [0, 1], [0.052, 0.9]] as const) sweep(b, [[-0.25 * k, 0.04, z], [-0.17, 0.008, z], [0.14, 0.008, z], [0.24 * k, 0.04, z], [0.28 * k, 0.1, z * 0.3]], circleSec(0.032, 8), (t) => mulc(reed, 0.85 + 0.25 * t), { up: [0, 1, 0], round: 0.8, scale: (t) => 0.55 + 0.45 * Math.sin(Math.PI * (0.12 + 0.76 * t)) });
+  for (const x of [-0.15, 0.02, 0.17]) sweep(b, [[x - 0.01, 0.014, 0], [x + 0.01, 0.014, 0]], roundRect(0.17, 0.068, 0.03, 2), () => bind, { up: [0, 1, 0], round: 0.3 });
+  blob(b, [-0.09, 0.075, 0.012], [0.034, 0.045, 0.034], () => col(0xb8653a), { rows: 5, cols: 9 });
+  blob(b, [0.075, 0.062, -0.012], [0.04, 0.028, 0.04], () => col(0xcfa964), { rows: 4, cols: 9 });
+  sweep(b, [[-0.22, 0.07, -0.05], [0.2, 0.07, 0.03]], circleSec(0.006, 5), () => bind, { up: [0, 1, 0] });
+}
+/** A little felucca lying at its mooring: a slim painted hull and a lateen sail on a long slanting yard. */
+function felucca(b: Builder): void {
+  const hull = col(0x2f6a8a), trim = col(0xefe4c8), wood = col(0x8a6238), sailC = col(0xf4ecd8);
+  const shape = (t: number) => 0.14 + 0.86 * Math.pow(Math.sin(Math.PI * (0.04 + 0.9 * t)), 0.7);
+  const run = (y: number, w: number, h: number, c: ReturnType<typeof col>) => sweep(b, [[-0.27, y + 0.025, 0], [-0.16, y, 0], [0, y, 0], [0.16, y, 0], [0.29, y + 0.045, 0]], roundRect(w, h, h * 0.45, 2), () => c, { up: [0, 1, 0], scale: shape, round: 0.3 });
+  run(0.005, 0.14, 0.05, hull); run(0.04, 0.165, 0.028, trim); run(0.05, 0.12, 0.022, wood);
+  sweep(b, [[0.04, 0.05, 0], [0.06, 0.44, 0]], circleSec(0.011, 6), () => wood, { up: [1, 0, 0] });
+  sweep(b, [[0.24, 0.17, 0.012], [-0.2, 0.62, 0.012]], circleSec(0.007, 5), () => wood, { up: [0, 1, 0] });
+  // the sail: a triangle that bellies, seen from both sides
+  const N = 5, row = (t: number): V[] => Array.from({ length: N + 1 }, (_, i): V => { const u = i / N, x = 0.22 - 0.4 * u, y = 0.185 + 0.41 * u; return [x + (-0.17 - x) * t, y + (0.15 - y) * t, 0.012 + 0.05 * Math.sin(Math.PI * Math.min(1, t)) * Math.sin(Math.PI * u)]; });
+  const rows = [0, 0.33, 0.66, 1].map(row);
+  b.add(rows, (i) => mulc(sailC, 1 - 0.05 * i), { inside: [0, 0.3, -1] });
+  b.add(rows.map((r) => r.map(([x, y, z]): V => [x, y, z - 0.004])), (i) => mulc(sailC, 0.92 - 0.04 * i), { inside: [0, 0.3, 1] });
+}
+
 export const props: PropKit = {
   ...bayProps,
   coats: coatsRGB, waterTrees: 3, banks: true,
-  shaft, gate, tree, yard: { ...YARDS, own: { [YARD.hedge]: gardenPool } }, lamp: lampPost, fence: frondFence, barrel: jar, crate: palmLogs, vegBed: bed, flowers: tufts, bench: mudBench, pond, fountain: well, hitch, decor,
+  shaft, gate, moored: [reedRaft, felucca], tree, yard: { ...YARDS, own: { [YARD.hedge]: gardenPool } }, lamp: lampPost, fence: frondFence, barrel: jar, crate: palmLogs, vegBed: bed, flowers: tufts, bench: mudBench, pond, fountain: well, hitch, decor,
 };

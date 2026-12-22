@@ -55,6 +55,12 @@ export class Builder {
   private groups = new Map<string, number>();
 
   get triangles() { return this.idx.length / 3; }
+  get vertices() { return this.pos.length / 3; }
+
+  /** Give every vertex added since `from` (a `vertices` count) this rig, over whatever its builder set. */
+  retag(from: number, rig: [number, number, number, number]): void {
+    for (let i = from; i < this.rigOf.length / 4; i++) this.rigOf.splice(i * 4, 4, ...rig);
+  }
 
   add(P: V[][], colorAt: (i: number, j: number, p: V) => RGB, o: Opts = {}): void {
     const R = P.length, C = P[0]!.length;

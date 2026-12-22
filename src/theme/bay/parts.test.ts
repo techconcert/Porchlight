@@ -16,7 +16,7 @@ describe('the Bay fills the sub-kits with today\'s values', () => {
   it('mobility: shares sum to 100 and the vehicles park on the ground', () => {
     const v = theme().mobility.vehicles;
     expect(v.reduce((n, k) => n + k.share, 0)).toBe(100);
-    expect(v.every((k) => k.parks && k.travelHeight === 0 && k.speed === 1)).toBe(true);
+    expect(v.every((k) => k.parks && k.travelHeight === 0 && k.speed > 0.5)).toBe(true);
   });
   it('sky and surround mirror the palette', () => {
     const t = theme();

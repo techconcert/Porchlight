@@ -25,8 +25,8 @@ export const CAR_W = 0.98 * P;
 export const CAR_H = 0.8 * P;
 export const VAN_L = 2.65 * P;
 export const VAN_H = 1.09 * P;
-/** Driving lane width, and the bay (car footprint plus margin) that fits fully outside both lanes. */
-export const LANE_W = 1.2 * CAR_W;
+/** Driving lane width (the worlds' vehicles are up to 1.5 CAR_W wide, so two pass without touching), and the bay (car footprint plus margin) that fits fully outside both lanes. */
+export const LANE_W = 1.45 * CAR_W;
 export const BAY_W = CAR_W + 0.04;
 export const BAY_L = VAN_L + 0.08;
 /** Sidewalk: two people side by side, raised by a visible curb. */
@@ -107,6 +107,8 @@ export const SIDEWALK_W = SIDEWALK_M / QUAD;
 /** Cars: at most this many, one household in CAR_ONE_IN owns one. Body size in world units. */
 export const MAX_CARS = 40;
 export const CAR_ONE_IN = 3;
+/** A town with few jobs still gets this many vehicles (when it has the households), so the street is alive and every kind of the world shows (#207). */
+export const MIN_CARS = 10;
 /** Residents of a home are grouped into households of this size; a household may own one car. */
 export const HOUSEHOLD = 2;
 

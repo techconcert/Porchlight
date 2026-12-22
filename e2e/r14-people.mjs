@@ -1,7 +1,8 @@
 // R14 people (#206) and animals and vehicles (#207): one turnaround sheet per world, drawn with the game's own instanced meshes and shaders.
 // People (default): the world's eight characters from the front, side and back, then walking, at work (with the tool) and sitting.
 // SHEET=animals: every animal and vehicle of the world from four sides-ish: three quarter, side, walking/rolling, and far (the light version); Wildwood's species also lying down, grazing and with a young one.
-// Run: WORLD=bay|hearthmoor|frostfjord|lantern|oasis|cloudrest|reddust|kelp|wildwood CHROME_PATH=/opt/pw-browsers/chromium PORT=5181 [SHEET=animals] [FAR=1] node e2e/r14-people.mjs  -> $OUT<world>.jpg (default /tmp/people/ or /tmp/animals/)
+// SHEET=vehicles: every vehicle and boat in large cells.
+// Run: WORLD=bay|hearthmoor|frostfjord|lantern|oasis|cloudrest|reddust|kelp|wildwood CHROME_PATH=/opt/pw-browsers/chromium PORT=5181 [SHEET=animals|vehicles] [FAR=1] node e2e/r14-people.mjs  -> $OUT<world>.jpg (default /tmp/people/ or /tmp/animals/)
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { launch } from './fixtures.mjs';
 const world = process.env.WORLD ?? 'bay', sheet = process.env.SHEET ?? 'people', OUT = process.env.OUT ?? `/tmp/${sheet}/`;
@@ -108,7 +109,59 @@ const animals = async () => {
   return cv.toDataURL('image/jpeg', 0.9);
 };
 
-const data = await page.evaluate(sheet === 'animals' ? animals : people, !!process.env.FAR);
+/** SHEET=vehicles (#207): one row per vehicle (three quarter, side, rear and the far model the play view shows), then the boats and the ferry of a world with water. Large cells. */
+const vehicles = async () => {
+  const THREE = await import('/@id/three');
+  const { createCars } = await import('/src/render/figures.ts');
+  const { theme } = await import('/src/theme/index.ts');
+  const { Builder } = await import('/src/theme/geo.ts');
+  const { boatGeometry } = await import('/src/render/opensea.ts');
+  const t = theme(), sc = new THREE.Scene(), near = new THREE.PerspectiveCamera(), entries = [];
+  sc.add(new THREE.HemisphereLight(0xdfeaff, 0x8a7a60, 1.7));
+  const sun = new THREE.DirectionalLight(0xfff0d8, 1.9); sun.position.set(-1, 1.4, 2); sc.add(sun);
+  const cars = createCars(sc, near);
+  if (t.id !== 'wildwood') t.mobility.vehicles.forEach((k, ki) => {
+    const car = (yaw, far = false) => () => { near.position.set(0, 0.2, far ? 30 : 1.5); cars.draw([{ id: ki, kind: ki, body: ki, x: 0, y: 0, z: -0.02 - k.travelHeight, sc: 1, dx: Math.sin(yaw), dy: -Math.cos(yaw) }]); };
+    const b = new Builder();
+    k.build(b, new Builder(), 0, 0, 0, 0, 1);
+    let x = 0, y = 0, z = 0;
+    for (let i = 0; i < b.pos.length; i += 3) { x = Math.max(x, Math.abs(b.pos[i])); y = Math.max(y, b.pos[i + 1]); z = Math.max(z, Math.abs(b.pos[i + 2])); }
+    entries.push({ name: k.id, size: Math.max(Math.hypot(x, z) * 2.2, y * 1.8), mid: y / 2, views: [car(0.7), car(1.5708), car(-2.3), car(0.7, true)] });
+  });
+  const boat = (name, size, geo) => {
+    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+    mesh.visible = false; sc.add(mesh);
+    geo.computeBoundingBox();
+    const bb = geo.boundingBox;
+    entries.push({ name, size: size ?? Math.max(bb.max.x - bb.min.x, (bb.max.y - bb.min.y) * 1.3) * 1.15, mid: (bb.max.y + bb.min.y) / 2, views: [0.6, 0, -2.4, 1.3].map((yaw) => () => { mesh.visible = true; mesh.rotation.y = yaw - 0.0; }), hide: () => { mesh.visible = false; } });
+  };
+  if (t.surround.kind === 'sea' && t.openSea.boats) for (const kind of [0, 1, 2]) {
+    const c = t.palette.coats, b = { kind, hull: c[kind % c.length], trim: t.palette.trim, coat: c[(kind + 2) % c.length] };
+    boat(`boat ${kind}`, undefined, t.openSea.boat?.(b) ?? boatGeometry(b));
+  }
+  if (t.surround.kind === 'sea' && t.openSea.ferry) { const b = new Builder(); t.ferry.boat(b); boat('ferry', undefined, b.geometry()); }
+  (t.props.moored ?? []).forEach((fn, i) => { const b = new Builder(); fn(b); boat(`moored ${i}`, undefined, b.geometry()); });
+  for (const k of t.sites?.kinds ?? []) if (k.row) { const b = new Builder(); k.row.build(b, { lod: 0 }); boat(`work boat ${k.id}`, undefined, b.geometry()); }
+  const V = 4, cw = 450, ch = 340, W = cw * V, H = ch * entries.length, r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  r.setSize(W, H); r.setClearColor(0xd3e2d4); r.autoClear = false; r.clear(); r.setScissorTest(true);
+  for (let e = 0; e < entries.length; e++) {
+    const en = entries[e], s = en.size;
+    const cam = new THREE.OrthographicCamera(-s / 2, s / 2, s * ch / cw / 2, -s * ch / cw / 2, 0.1, 80);
+    cam.position.set(0, en.mid + 20 * 0.42, 20); cam.lookAt(0, en.mid, 0);
+    for (let v = 0; v < V; v++) {
+      cars.draw([]); for (const o of entries) o.hide?.();
+      en.views[v]();
+      const x = v * cw, y = H - (e + 1) * ch;
+      r.setViewport(x, y, cw, ch); r.setScissor(x, y, cw, ch); r.clear(); r.render(sc, cam);
+    }
+  }
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d'); g.drawImage(r.domElement, 0, 0); g.fillStyle = '#23302a'; g.font = 'bold 18px sans-serif';
+  entries.forEach((en, e) => g.fillText(`${t.id}: ${en.name}`, 8, e * ch + 20));
+  return cv.toDataURL('image/jpeg', 0.9);
+};
+
+const data = await page.evaluate(sheet === 'animals' ? animals : sheet === 'vehicles' ? vehicles : people, !!process.env.FAR);
 writeFileSync(`${OUT}${world}.jpg`, Buffer.from(data.split(',')[1], 'base64'));
 console.log(world, errors.length ? 'ERRORS ' + errors.slice(0, 3).join(' | ') : 'no console errors');
 await f.close();
