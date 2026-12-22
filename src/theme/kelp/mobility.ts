@@ -2,19 +2,25 @@
 // a torpedo body with a ring prop, two handles and a lamp, a diver holding on), both gliding at a travel height above the road graph (the Tube, for now a plain road). Procedural, rounded, three levels of detail,
 // a car-sized footprint, heading +x. No wheels, no tail lights but a small red marker. They park in the marked bays of the Tube (hidden while parked: `parks: false` drives them like any car).
 import { Builder, V, RGB, col, mulc, blob, sweep, beam, circleSec } from '../geo';
+import { placeFigure } from '../people';
+import { residents } from './residents';
 import type { MobilityKit, VehicleKind } from '../kits';
 
 const SC = 1.15;
-const HULL = col(0xe8f4f6), TEAL = col(0x2e7d7a), STEEL = col(0x5f6b73), BRASS = col(0x7fbfb2), DOME = col(0x8fd0e0), LAMP = col(0xfff0d0), RED = col(0xff4a3a), CREWB = col(0x2f6fa8), YEL = col(0xf2c94a), MASK = col(0x9fd8e8);
+const HULL = col(0xe8f4f6), TEAL = col(0x2e7d7a), STEEL = col(0x5f6b73), BRASS = col(0x7fbfb2), DOME = col(0x8fd0e0), LAMP = col(0xfff0d0), RED = col(0xff4a3a), CREWB = col(0x2f6fa8), YEL = col(0xf2c94a);
 const BODIES = [HULL, col(0xf0a070), col(0xe8837a), col(0x6aa89a)];
 
 function sub(b: Builder, g: Builder, lod: number, body: RGB): void {
   const cols = lod ? 8 : 22, rows = lod ? 3 : 9;
   blob(b, [0, 0.17, 0], [0.25, 0.1, 0.125], (i) => mulc(body, 0.9 + 0.1 * (1 - i / 4)), { rows, cols }); // the pressure hull, a rounded egg
   blob(b, [-0.2, 0.165, 0], [0.12, 0.06, 0.06], (i) => mulc(body, 0.85 + 0.1 * (1 - i / 3)), { rows: lod ? 2 : 5, cols: lod ? 6 : 14 }); // a tapered tail cone
-  if (lod === 2) return;
+  if (lod === 2) { blob(b, [0.1, 0.28, 0], [0.045, 0.055, 0.045], () => CREWB, { rows: 2, cols: 5 }); return; }
   blob(b, [0, 0.145, 0], [0.252, 0.014, 0.127], () => TEAL, { rows: 2, cols: lod ? cols : 28 }); // a teal belt
-  blob(b, [0.115, 0.225, 0], [0.105, 0.085, 0.105], () => DOME, { rows: lod ? 3 : 7, cols: lod ? 7 : 18 }); // the acrylic crew bubble, big and forward
+  // the crew bubble: an open acrylic dome drawn as its brass hoops, the pilot inside
+  blob(b, [0.11, 0.232, 0], [0.085, 0.022, 0.085], () => mulc(DOME, 0.7), { rows: 2, cols: lod ? 8 : 16 }); // the coaming
+  const hoop = (turn: number) => sweep(b, Array.from({ length: lod ? 6 : 12 }, (_, i, a_ = lod ? 5 : 11): V => { const a = (i / a_) * Math.PI; return [0.11 + Math.cos(a) * 0.092 * Math.cos(turn), 0.235 + Math.sin(a) * 0.12, Math.cos(a) * 0.092 * Math.sin(turn)]; }), circleSec(0.0065, lod ? 4 : 6), () => DOME, { up: [-Math.sin(turn), 0, Math.cos(turn)], round: 0.5 });
+  hoop(0.05); hoop(Math.PI / 2);
+  placeFigure(residents.figure, b, { x: 0.095, y: 0.215, z: 0, yaw: Math.PI / 2, s: 0.55, seed: 3, lod, sit: 'sit' });
   blob(b, [0.17, 0.12, 0], [0.04, 0.03, 0.07], () => mulc(TEAL, 0.9), { rows: 2, cols: lod ? 6 : 8 }); // a nose bumper under the bubble
   for (const sz of [-0.07, 0.07]) sweep(b, [[-0.16, 0.06, sz], [0.16, 0.06, sz]], circleSec(0.012, lod ? 4 : 6), () => STEEL, { up: [0, 1, 0], round: 0.5, full: true }); // skids
   beam(b, [-0.27, 0.19, 0], [-0.33, 0.31, 0], 0.016, 0.05, 0.006, () => TEAL, { up: [0, 0, 1], round: 0.5 }); // the tail fin
@@ -38,12 +44,9 @@ function scooter(b: Builder, g: Builder, lod: number, body: RGB): void {
   if (lod === 2) { blob(b, [-0.02, 0.2, 0], [0.04, 0.05, 0.04], () => CREWB, { rows: 2, cols: 5 }); return; }
   sweep(b, [[-0.16, 0.16, 0], [-0.19, 0.16, 0]], circleSec(0.05, lod ? 9 : 16), () => BRASS, { up: [1, 0, 0], round: 0.6, full: true }); // the ring prop
   for (const sz of [-0.05, 0.05]) sweep(b, [[0.02, 0.16, sz], [0.08, 0.2, sz * 1.3]], circleSec(0.007, 4), () => STEEL, { up: [1, 0, 0], round: 0.4 }); // handles
-  // the diver lying along the scooter: torso, head with a mask, fins trailing
-  blob(b, [-0.04, 0.215, 0], [0.085, 0.036, 0.046], () => CREWB, { rows: lod ? 2 : 5, cols: lod ? 5 : 12 });
-  if (lod === 0) blob(b, [-0.05, 0.245, 0], [0.04, 0.02, 0.032], () => YEL, { rows: 3, cols: 8 }); // the tank on his back
-  blob(b, [0.06, 0.228, 0], [0.032, 0.032, 0.032], () => mulc(CREWB, 1.25), { rows: lod ? 2 : 5, cols: lod ? 6 : 12 });
-  blob(b, [0.082, 0.232, 0], [0.016, 0.02, 0.026], () => MASK, { rows: lod ? 2 : 3, cols: lod ? 5 : 8 });
-  if (lod === 0) for (const sz of [-0.016, 0.016]) blob(b, [-0.17, 0.2, sz], [0.055, 0.006, 0.026], () => YEL, { rows: 3, cols: 7 });
+  // the diver astride the scooter
+  placeFigure(residents.figure, b, { x: -0.035, y: 0.198, z: 0, yaw: Math.PI / 2, s: 0.66, seed: 5, coat: CREWB, lod, sit: 'astride' });
+  blob(b, [-0.085, 0.26, 0], [0.026, 0.042, 0.034], () => YEL, { rows: lod ? 2 : 4, cols: lod ? 6 : 10 }); // the tank on the diver's back
   blob(g, [0.165, 0.16, 0], [0.014, 0.014, 0.014], () => LAMP, { rows: 2, cols: 5 });
 }
 function withFrame(b: Builder, g: Builder, x: number, z: number, yaw: number, fn: () => void): void {

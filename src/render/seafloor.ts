@@ -2,6 +2,8 @@
 // the sand darkens and falls away into a trench of deep blue-black beyond (no light shafts there). No waterline, surf or seabed distinction: the whole world is under water, so every water call is a no-op except
 // the vents: a river cell is a cracked vent seam (the ground kit's `vent` look) and each of them sends up a stream of rising bubbles. Also drawn here: bioluminescent plankton motes (bright at night), a few jellyfish,
 // fish schools, rays and a turtle, drifting in wide loops over the sand. Vertex colours, one merged decor mesh, a handful of instanced life: about ten draw calls, one CPU matrix write per animal per frame.
+import { CREATURES, placeCreature } from '../theme/creatures';
+import { rigAttributes, tickRig, withRig } from './rig';
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, Float32BufferAttribute, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, Object3D, Points, ShaderMaterial, type Scene } from 'three';
 import type { Grid } from '../grid/grid';
 import { WATERLINE } from '../grid/seabed';
@@ -82,15 +84,9 @@ function decorGeometry(grid: Grid, discRadius: number): BufferGeometry {
 }
 
 // ---- animals (one InstancedMesh per kind; matrices written per frame)
-function fishGeo(): BufferGeometry { const b = new Builder(); const c = col(0xffffff); blob(b, [0, 0, 0], [0.09, 0.035, 0.02], (i) => mulc(c, 0.85 + 0.25 * (1 - i / 2)), { rows: 3, cols: 7 }); blob(b, [-0.1, 0, 0], [0.035, 0.03, 0.006], () => mulc(c, 0.9), { rows: 2, cols: 5 }); return b.geometry(); }
+/** The shared animals, nose to +x as the loops below steer them. */
+function beastGeo(name: 'schoolfish' | 'turtle', lod: number, k: number): BufferGeometry { const b = new Builder(); placeCreature(b, CREATURES[name](), lod, { yaw: Math.PI / 2, k, fwd: 0 }); return b.geometry(); }
 function rayGeo(): BufferGeometry { const b = new Builder(); const c = col(0x6a8a98); blob(b, [0, 0, 0], [0.32, 0.03, 0.34], (i) => mulc(c, 0.8 + 0.3 * (1 - i / 2)), { rows: 3, cols: 10 }); sweep(b, [[-0.28, 0, 0], [-0.6, 0, 0]], circleSec(0.012, 4), () => c, { up: [0, 1, 0], round: 0.3 }); return b.geometry(); }
-function turtleGeo(): BufferGeometry {
-  const b = new Builder(), shell = col(0x3a7a6a), skin = col(0x78a898);
-  blob(b, [0, 0, 0], [0.16, 0.06, 0.12], (i) => mulc(shell, 0.8 + 0.3 * (1 - i / 3)), { rows: 3, cols: 9 });
-  blob(b, [0.17, 0, 0], [0.05, 0.035, 0.035], () => skin, { rows: 2, cols: 6 });
-  for (const sz of [-1, 1]) { blob(b, [0.06, -0.01, sz * 0.15], [0.09, 0.012, 0.035], () => skin, { rows: 2, cols: 6 }); blob(b, [-0.11, -0.01, sz * 0.08], [0.04, 0.01, 0.025], () => skin, { rows: 2, cols: 5 }); }
-  return b.geometry();
-}
 function jellyGeo(): BufferGeometry {
   const b = new Builder(), bell = col(0x9ff2e0);
   blob(b, [0, 0, 0], [0.16, 0.11, 0.16], (i) => mulc(bell, 0.6 + 0.4 * (1 - i / 3)), { rows: 3, cols: 9 });
@@ -121,7 +117,7 @@ export function createSeaFloor(scene: Scene, grid: Grid, discRadius: number, bed
   // life
   const lamb = () => new MeshLambertMaterial({ vertexColors: true });
   const mkInst = (geo: BufferGeometry, n: number, material: MeshLambertMaterial | MeshBasicMaterial) => { const m = new InstancedMesh(geo, material, n); m.frustumCulled = false; group.add(m); return m; };
-  const FISH = 112, fish = mkInst(fishGeo(), FISH, lamb()), rays = mkInst(rayGeo(), 3, lamb()), turtle = mkInst(turtleGeo(), 1, lamb());
+  const FISH = 112, fish = mkInst(rigAttributes(beastGeo('schoolfish', 2, 1.4), FISH), FISH, withRig(lamb())), rays = mkInst(rayGeo(), 3, lamb()), turtle = mkInst(rigAttributes(beastGeo('turtle', 0, 1.2), 1), 1, withRig(lamb()));
   const jellyMat = new MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.55, blending: AdditiveBlending, depthWrite: false });
   const JELLY = 7, jelly = mkInst(jellyGeo(), JELLY, jellyMat);
   const o = new Object3D();
@@ -162,6 +158,7 @@ export function createSeaFloor(scene: Scene, grid: Grid, discRadius: number, bed
     setMouth() {}, riverAt: () => false, setPosts() {}, setFoam() {}, setIce() {}, setHuts() {},
     update(_water, seconds) {
       uw.uCaT.value = seconds;
+      tickRig();
       if (dirty) { dirty = false; rebuildBubbles(); }
       const t = seconds;
       for (let i = 0; i < FISH; i++) { // schools: seven schools of eight, each circling its own loop

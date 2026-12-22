@@ -4,6 +4,7 @@ import { MAX_CARS, MAX_VISIBLE_WALKERS, PROP_RINGS } from '../config';
 import { beam, blob, Builder, col } from '../theme/geo';
 import { theme } from '../theme';
 import { BLUSH, FIGURE_SCALE, HAIRS, HIP, KID_SCALE, PART, VARIANTS } from '../theme/people';
+import { CREATURES, placeCreature } from '../theme/creatures';
 import { withPools } from './pools';
 import type { PersonKind } from '../theme/types';
 import type { VehicleKind } from '../theme/kits';
@@ -16,6 +17,7 @@ import { allActs, type SiteWorker } from '../town/sites';
 import { MAX_STROLL, type Stroller } from '../town/strolls';
 import { MAX_GUESTS } from '../town/gathering';
 import { withSkyOcc } from './skyocc';
+import { lieDrop, rigAttributes, tickRig, withRig } from './rig';
 
 /** What the person meshes read: a walker, or a resident standing outdoors (`squash` below 1 kneels or sits). */
 type Figure = Pick<Walker, 'state' | 'look' | 'x' | 'y' | 'z' | 'dx' | 'dy' | 'sc' | 'phase'> & { squash?: number };
@@ -109,40 +111,33 @@ export function createPeds(scene: Scene, camera: PerspectiveCamera) {
   let coats = everyday;
   const idle = { value: 0 };
   const skins = theme().palette.skin.map((c) => new Color(c)), hairs = (theme().residents.hairs ?? HAIRS).map((c) => new Color(c));
-    // One material per species when the theme has animals (each swings its legs from its own hip height, diagonal pairs together: a trot); people share one.
-  const pedMat = (hip: number | null) => {
-    const m = new MeshLambertMaterial({ vertexColors: true, side: hip === null ? DoubleSide : FrontSide }), H = hip === null ? '0.13' : hip.toFixed(4);
+  // People share one material with their pose (theme/people.ts `aRig`); animals share the rig of theme/creatures.ts.
+  const pedMat = () => {
+    const m = new MeshLambertMaterial({ vertexColors: true, side: species ? FrontSide : DoubleSide });
+    if (species) return withSkyOcc(withPools(withRig(m)));
     m.onBeforeCompile = (sh) => {
-      if (hip === null) { // people: colours per resident, and the pose (theme/people.ts `aRig`)
-        sh.vertexShader = sh.vertexShader
-          .replace('#include <common>', `#include <common>\n${POSE_HEAD}`)
-          .replace('#include <color_vertex>', `#include <color_vertex>\n${SWAP_P}`)
-          .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n${POSE}`)
-          .replace('#include <begin_vertex>', 'vec3 transformed = vec3(posed);');
-        sh.uniforms.uIdle = idle;
-        return;
-      }
       sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute vec3 aTint;\nattribute float aPhase;')
-        .replace('#include <color_vertex>', `#include <color_vertex>\n${SWAP}`)
-        .replace('#include <begin_vertex>', `#include <begin_vertex>
-float sw = sin(aPhase);
-if (transformed.y < ${H}) { float a = sw * 0.55 * sign(transformed.x * transformed.z); float yy = transformed.y - ${H}; transformed.y = ${H} + yy * cos(a); transformed.z += yy * sin(a); }
-transformed.y += abs(sw) * 0.006;`);
+        .replace('#include <common>', `#include <common>\n${POSE_HEAD}`)
+        .replace('#include <color_vertex>', `#include <color_vertex>\n${SWAP_P}`)
+        .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n${POSE}`)
+        .replace('#include <begin_vertex>', 'vec3 transformed = vec3(posed);');
+      sh.uniforms.uIdle = idle;
     };
-    withSkyOcc(withPools(m));
-    if (hip !== null) { const key = m.customProgramCacheKey.bind(m); m.customProgramCacheKey = () => key() + 'hip' + H; }
-    return m;
+    return withSkyOcc(withPools(m));
   };
-  const mats = species ? species.hip.map((h) => pedMat(h)) : [pedMat(null)];
-  // meshes[variant][lod]; each has its own tint and phase attributes
+  const mat = pedMat();
+  // meshes[variant][lod]; each has its own per-instance attributes. With animals, a household's member walking may have a young one at its heels.
+  const cap = species ? N * 2 : N;
   const meshes = kinds.map((k, v) => [0, 1, 2].map((lod) => {
     const b = new Builder(); theme().residents.figure(b, k, 0, 0, 0, lod, v + 1, MARK);
-    const g = b.geometry(); g.setAttribute('aTint', attr(N, 3)); g.setAttribute('aPhase', attr(N, 1)); if (!species) { g.setAttribute('aSkin', attr(N, 3)); g.setAttribute('aHair', attr(N, 3)); g.setAttribute('aAct', attr(N, 3)); }
-    const m = new InstancedMesh(g, mats[species ? v : 0]!, N);
+    const g = b.geometry();
+    if (species) rigAttributes(g, cap); else for (const [name, size] of [['aTint', 3], ['aPhase', 1], ['aSkin', 3], ['aHair', 3], ['aAct', 3]] as const) g.setAttribute(name, attr(N, size));
+    const m = new InstancedMesh(g, mat, cap);
+    if (species) m.setColorAt(0, new Color(1, 1, 1));
     m.castShadow = lod < 2; m.frustumCulled = false; m.count = 0; scene.add(m);
     return m;
   }));
+  const drops = species ? meshes.map((row) => lieDrop(row[0]!.geometry)) : [];
   // Hand props of residents outdoors (the theme's acts: a watering can, a book), built in the person's local frame and drawn with the person's own transform.
   const propMesh = (fill: (b: Builder) => void, cap = MAX_OUT) => { const b = new Builder(); fill(b); const m = new InstancedMesh(b.geometry(), withSkyOcc(new MeshLambertMaterial({ vertexColors: true })), cap); m.frustumCulled = false; m.count = 0; scene.add(m); return m; }; // (no shadow pass for hand-held things and dogs: a draw call each for a few pixels)
   // A thing held in the right hand follows the arm: it takes the people's own shader, moved so that it passes through the hand; a thing on the ground stays where it was built.
@@ -168,24 +163,21 @@ transformed.y += abs(sw) * 0.006;`);
     if (!species) {
       g.setAttribute('aRig', new Float32BufferAttribute(Array.from({ length: p.count }, () => [held ? PART.PROP : PART.STILL, 1, 1, H]).flat(), 4));
       for (const [name, size] of [['aTint', 3], ['aSkin', 3], ['aHair', 3], ['aAct', 3], ['aPhase', 1]] as const) g.setAttribute(name, attr(cap, size));
-      m.material = mats[0]!;
-    }
+      m.material = mat;
+    } else g.translate(0, 0, 0.12).scale(1.3, 1.3, 1.3); // (in front of a muzzle, not inside the body)
     return m;
   };
   const siteCap = theme().sites ? MAX_OUT + 12 : MAX_OUT; // (the crews at work sites hold props too)
   const actProps = allActs().filter((a) => a.prop).map((a) => ({ id: a.id, mesh: heldMesh(a.prop!, siteCap), n: 0, cap: siteCap }));
   const propOf = new Map(actProps.map((p) => [p.id as string, p])); // (looked up per outing each frame: no closure, no search)
   // Evening companions (#75), in the person's frame: a dog on a leash ahead of the left hand, a lantern in the right hand (unlit material, so it keeps its colour at dusk; its halo is a sprite, see render/bubbles.ts).
-  const pal = theme().palette, fur = col(pal.timber), furPale = col(pal.trim), ironC = col(pal.iron), lampC = col(pal.lamp), leash = col(pal.awning);
-  const dog = propMesh((b) => {
-    blob(b, [-0.075, 0.048, 0.2], [0.03, 0.028, 0.058], () => fur, { rows: 3, cols: 7 });
-    blob(b, [-0.075, 0.075, 0.27], [0.026, 0.024, 0.027], () => fur, { rows: 3, cols: 7 });
-    blob(b, [-0.075, 0.066, 0.295], [0.012, 0.01, 0.012], () => furPale, { rows: 2, cols: 5 });
-    for (const sg of [-1, 1]) blob(b, [-0.075 + sg * 0.021, 0.09, 0.262], [0.009, 0.016, 0.008], () => ironC, { rows: 2, cols: 5 });
-    for (const [dx, dz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]] as const) blob(b, [-0.075 + dx * 0.016, 0.014, 0.2 + dz * 0.032], [0.01, 0.016, 0.01], () => furPale, { rows: 2, cols: 5 });
-    beam(b, [-0.075, 0.07, 0.145], [-0.075, 0.11, 0.115], 0.008, 0.008, 0.003, () => fur);
-    beam(b, [-0.088, 0.105, 0.012], [-0.075, 0.07, 0.19], 0.0025, 0.0025, 0.001, () => leash);
-  });
+  const pal = theme().palette, ironC = col(pal.iron), lampC = col(pal.lamp), leash = col(pal.awning);
+  const dogB = new Builder();
+  dogB.rig = () => [0, 0, 0, 0];
+  placeCreature(dogB, CREATURES.dog(), 0, { x: -0.085, z: 0.23, k: 0.95 });
+  beam(dogB, [-0.088, 0.105, 0.012], [-0.085, 0.092, 0.24], 0.0025, 0.0025, 0.001, () => leash);
+  const dogCap = MAX_STROLL + MAX_GUESTS, dog = new InstancedMesh(rigAttributes(dogB.geometry(), dogCap), withSkyOcc(withRig(new MeshLambertMaterial({ vertexColors: true }))), dogCap);
+  dog.frustumCulled = false; dog.count = 0; scene.add(dog);
   const lantern = new Builder();
   beam(lantern, [0.084, 0.12, 0.066], [0.084, 0.11, 0.088], 0.004, 0.004, 0.001, () => ironC);
   blob(lantern, [0.084, 0.082, 0.088], [0.017, 0.022, 0.017], () => lampC, { rows: 3, cols: 7 });
@@ -215,6 +207,20 @@ transformed.y += abs(sw) * 0.006;`);
   }
   setSeason('summer');
   const handle = { count: 0, lanterns: [] as number[] };
+  // Coat shades, so neighbours of one kind differ a little.
+  const shadesOf = [0xffffff, 0xfff0e0, 0xe9e4e0, 0xf6e8d8].map((h) => new Color(h));
+  /** An animal's instance: standing at a feeding spot it grazes, or now and then lies down for a while. */
+  function putAnimal(m: InstancedMesh, i: number, w: Figure, v: number, phase: number, kind: string | undefined, young = false): void {
+    const still = phase === 0, t = idle.value + (w.look[0] * 7 + v * 3 + w.look[2]) * 4.1;
+    const grazing = kind === 'graze' || kind === 'forage' || kind === 'nut';
+    const rest = still && !grazing && kind !== 'chat' ? Math.max(0, Math.min(1, Math.sin(t * 0.14) * 5 - 3)) : 0;
+    const graze = still && !rest ? (grazing ? Math.max(0, Math.min(1, Math.sin(t * 0.6) * 3 + 0.8)) : Math.max(0, Math.min(1, Math.sin(t * 0.23) * 4 - 3))) : 0;
+    const g = m.geometry;
+    if (rest) { o.position.y -= rest * drops[v]! * o.scale.y; o.updateMatrix(); m.setMatrixAt(i, o.matrix); o.position.y += rest * drops[v]! * o.scale.y; }
+    g.getAttribute('aPhase').setX(i, young ? phase * 1.4 : phase);
+    (g.getAttribute('aPose') as InstancedBufferAttribute).setXYZW(i, rest, graze, young ? 1 : 0, 0);
+    m.setColorAt(i, shadesOf[w.look[0] % shadesOf.length]!);
+  }
   const hand = new Vector3(0.084, 0.082, 0.088);
   /** Draw the walking walkers (first MAX_VISIBLE_WALKERS) and the residents outdoors. Grid (x, y) -> world (x, z, -y). */
   const keep = new Vector3(), at = new Vector3();
@@ -226,6 +232,7 @@ transformed.y += abs(sw) * 0.006;`);
     nWorn = 0;
     const now = performance.now();
     idle.value = (now / 1000) % 1000;
+    tickRig();
     ease = 1 - Math.exp(-Math.min(0.1, (now - last) / 1000) * 9); last = now;
     let total = 0, nDog = 0, nLamp = 0;
     for (let k = 0; k < actProps.length; k++) actProps[k]!.n = 0;
@@ -244,7 +251,7 @@ transformed.y += abs(sw) * 0.006;`);
       if (was !== undefined) heading = was + Math.atan2(Math.sin(heading - was), Math.cos(heading - was)) * ease;
       facing.set(w, heading);
       o.position.set(w.x, (theme().id === 'wildwood' ? 0.012 : 0.07) + w.z, -w.y); o.rotation.set(0, heading, 0); const sc = Math.max(0.001, w.sc), tall = species ? 1 : 0.95 + 0.1 * (((w.look[0] * 7 + w.look[2] * 3) % 11) / 10), wide = species ? 1 : 0.95 + 0.1 * (((w.look[1] * 5 + w.look[0]) % 7) / 6); // (each resident a little taller or broader)
-      o.scale.set(sc * wide, sc * tall * (species ? w.squash ?? 1 : 1), sc * wide); o.updateMatrix();
+      o.scale.set(sc * wide, sc * tall, sc * wide); o.updateMatrix();
       m.setMatrixAt(i, o.matrix);
       const held = kind === undefined ? undefined : propOf.get(kind);
       const phase = w.state === 'fade' || ((w as Walker).pause ?? 0) > 0 ? 0 : w.phase;
@@ -254,8 +261,21 @@ transformed.y += abs(sw) * 0.006;`);
         put(held.mesh, held.n++);
       }
       const mate = (w as Stroller).companion;
-      if (mate === 'dog') put(dog, nDog++);
+      if (mate === 'dog') { dog.geometry.getAttribute('aPhase').setX(nDog, phase); put(dog, nDog++); }
       else if (mate === 'lantern') { lamp.setMatrixAt(nLamp++, o.matrix); const p = at.copy(hand).applyMatrix4(o.matrix); handle.lanterns.push(p.x, p.y, p.z); }
+      if (species) {
+        putAnimal(m, i, w, v, phase, kind);
+        // one household member in three has a young one at its heels
+        const key = (w as Walker).key ?? 0;
+        if (kind === undefined && key % 3 === 0 && sc > 0.5) {
+          const dx = Math.sin(heading), dz = Math.cos(heading), j = n[v]![lod]!++;
+          o.position.x -= dx * 0.36 * sc + dz * 0.07; o.position.z -= dz * 0.36 * sc - dx * 0.07; o.scale.setScalar(sc * 0.58); o.updateMatrix();
+          m.setMatrixAt(j, o.matrix);
+          putAnimal(m, j, w, v, phase, kind, true);
+        }
+        total++;
+        continue;
+      }
       if (on && lod < 2) { // (a child's neck sits lower)
         const m2 = worn[on], y0 = o.position.y, child = kinds[v] === 'kid'; keep.copy(o.scale); if (child) o.scale.multiplyScalar(KID_SCALE); o.updateMatrix();
         m2.setColorAt(nWorn, wearShade[(w.look[1] + w.look[0] * 3) % wearShade.length]!); m2.setMatrixAt(nWorn++, o.matrix);
@@ -267,21 +287,20 @@ transformed.y += abs(sw) * 0.006;`);
         o.scale.copy(keep); o.updateMatrix();
       }
       const g = m.geometry; coats[w.look[0] % coats.length]!.toArray((g.getAttribute('aTint') as InstancedBufferAttribute).array, i * 3);
-      if (!species) {
-        skins[w.look[2] % skins.length]!.toArray((g.getAttribute('aSkin') as InstancedBufferAttribute).array, i * 3);
-        hairs[(w.look[0] * 5 + w.look[1] * 3 + w.look[2]) % hairs.length]!.toArray((g.getAttribute('aHair') as InstancedBufferAttribute).array, i * 3);
-        g.getAttribute('aAct').setXYZ(i, mate === 'lantern' ? 0.6 : hold, motion, crouch);
-      }
+      skins[w.look[2] % skins.length]!.toArray((g.getAttribute('aSkin') as InstancedBufferAttribute).array, i * 3);
+      hairs[(w.look[0] * 5 + w.look[1] * 3 + w.look[2]) % hairs.length]!.toArray((g.getAttribute('aHair') as InstancedBufferAttribute).array, i * 3);
+      g.getAttribute('aAct').setXYZ(i, mate === 'lantern' ? 0.6 : hold, motion, crouch);
       g.getAttribute('aPhase').setX(i, phase);
       total++;
     }
     for (let v = 0; v < nv; v++) for (let l = 0; l < 3; l++) {
       const m = meshes[v]![l]!, g = m.geometry;
-      m.count = n[v]![l]!; m.instanceMatrix.needsUpdate = true; (g.getAttribute('aTint') as InstancedBufferAttribute).needsUpdate = true;
-      if (!species) for (const a of ['aSkin', 'aHair', 'aAct']) (g.getAttribute(a) as InstancedBufferAttribute).needsUpdate = true; g.getAttribute('aPhase').needsUpdate = true;
+      m.count = n[v]![l]!; m.instanceMatrix.needsUpdate = true; g.getAttribute('aPhase').needsUpdate = true;
+      if (species) { g.getAttribute('aPose').needsUpdate = true; m.instanceColor!.needsUpdate = true; }
+      else for (const a of ['aTint', 'aSkin', 'aHair', 'aAct']) (g.getAttribute(a) as InstancedBufferAttribute).needsUpdate = true;
     }
     for (let k = 0; k < actProps.length; k++) { const p = actProps[k]!; p.mesh.count = p.n; p.mesh.instanceMatrix.needsUpdate = true; if (!species && p.n) { p.mesh.geometry.getAttribute('aAct').needsUpdate = true; p.mesh.geometry.getAttribute('aPhase').needsUpdate = true; } }
-    dog.count = nDog; dog.instanceMatrix.needsUpdate = true; lamp.count = nLamp; lamp.instanceMatrix.needsUpdate = true;
+    dog.count = nDog; dog.instanceMatrix.needsUpdate = true; dog.geometry.getAttribute('aPhase').needsUpdate = true; lamp.count = nLamp; lamp.instanceMatrix.needsUpdate = true;
     if (on) { const m2 = worn[on]; m2.count = nWorn; m2.instanceMatrix.needsUpdate = true; m2.instanceColor!.needsUpdate = true; }
     umbrella.count = open > 0.05 ? total : 0; umbrella.instanceMatrix.needsUpdate = true; umbrella.instanceColor!.needsUpdate = true;
     handle.count = total;
@@ -304,50 +323,59 @@ export function createCars(scene: Scene, camera: PerspectiveCamera) {
       .replace('#include <common>', '#include <common>\nvarying vec3 vGlow;\nuniform float uNight;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vGlow * uNight * 2.4;');
   };
-  withSkyOcc(withPools(mat));
+  withSkyOcc(withPools(withRig(mat)));
   const geo = (kind: VehicleKind, lod: number): BufferGeometry => {
     const b = new Builder(), g = new Builder();
+    b.rig = g.rig = () => [0, 0, 0, 0]; // (still, unless a wheel, a leg or a head says otherwise)
     kind.build(b, g, 0, 0, 0, lod, 0, MARK);
     const parts = [b.geometry(), g.geometry()];
-    parts.forEach((p, i) => p.setAttribute('aGlow', new Float32BufferAttribute(new Float32Array(p.getAttribute('position')!.count).fill(i), 1)));
+    parts.forEach((p, i) => {
+      const n = p.getAttribute('position')!.count;
+      if (!p.getAttribute('aRig')) p.setAttribute('aRig', new Float32BufferAttribute(new Float32Array(n * 4), 4));
+      p.setAttribute('aGlow', new Float32BufferAttribute(new Float32Array(n).fill(i), 1));
+    });
     const m = mergeGeometries(parts)!;
     m.rotateY(-Math.PI / 2); // theme cars head along +x; the game's face +z
     m.setAttribute('aTint', attr(MAX_CARS, 3));
-    return m;
+    return rigAttributes(m, MAX_CARS);
   };
-  // Walking animals (a kit vehicle with `hip`): their own material swings the legs below the hip in diagonal pairs from a per-instance phase (distance travelled along the heading); rigid vehicles share `mat`.
-  const legMat = (hip: number) => {
-    const m = mat.clone(); m.onBeforeCompile = (sh, r) => {
-      mat.onBeforeCompile(sh, r);
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aPhase;').replace('#include <begin_vertex>', `#include <begin_vertex>
-float sw = sin(aPhase);
-if (transformed.y < ${hip.toFixed(4)}) { float a = sw * 0.55 * sign(transformed.x * transformed.z); float yy = transformed.y - ${hip.toFixed(4)}; transformed.y = ${hip.toFixed(4)} + yy * cos(a); transformed.z += yy * sin(a); }
-transformed.y += abs(sw) * ${(hip * 0.05).toFixed(4)};`);
-    };
-    const key = m.customProgramCacheKey.bind(m); m.customProgramCacheKey = () => key() + 'leg' + hip.toFixed(4);
-    return m;
-  };
-  const kmat = kinds.map((k) => (k.hip !== undefined ? legMat(k.hip) : mat));
-  const meshes = kinds.map((k, ki) => [0, 1, 2].map((lod) => {
-    const g = geo(k, lod); if (k.hip !== undefined) g.setAttribute('aPhase', attr(MAX_CARS, 1));
-    const m = new InstancedMesh(g, kmat[ki]!, MAX_CARS);
+  const meshes = kinds.map((k) => [0, 1, 2].map((lod) => {
+    const m = new InstancedMesh(geo(k, lod), mat, MAX_CARS);
     m.castShadow = lod < 2; m.frustumCulled = false; m.count = 0; scene.add(m);
     return m;
   }));
   const palette = [0xdc5a45, 0x5b83c7, 0xf2c24a, 0x6fae92, 0xf2eadc, 0xd98c7a, 0x9a6bc0, 0x7fb86a].map((c) => new Color(c));
+  // How far each car has rolled (wheels and legs) and how it leans in a bend.
+  const state = new WeakMap<Car, { x: number; y: number; heading: number; dist: number; lean: number; still: number }>();
+  let last = performance.now();
   /** Draw every car (parked, driving, fading). Grid (x, y) -> world (x, z, -y). */
   function draw(cars: Iterable<Car>, clear?: (x: number, y: number) => number): void {
-    const n = kinds.map(() => [0, 0, 0]), cp = camera.position;
+    const n = kinds.map(() => [0, 0, 0]), cp = camera.position, now = performance.now(), dt = Math.min(0.1, (now - last) / 1000);
+    last = now;
+    tickRig();
     for (const c of cars) {
       const lod = lodOf(Math.hypot(cp.x - c.x, cp.y - 0.15, cp.z + c.y), RINGS_C), m = meshes[c.kind]![lod]!, i = n[c.kind]![lod]!++;
       if (i >= MAX_CARS) { n[c.kind]![lod]!--; continue; }
       const th = kinds[c.kind]!.travelHeight, up = clear && th > 0 ? clear(c.x, c.y) : 0; // (a hovering vehicle rises over a tube that spans its road)
-      o.position.set(c.x, 0.02 + c.z + Math.max(th, up > 0 ? up + 0.08 - c.z : 0), -c.y); o.rotation.set(0, Math.atan2(c.dx, -c.dy), 0); o.scale.setScalar(Math.max(0.001, c.sc)); o.updateMatrix();
+      const heading = Math.atan2(c.dx, -c.dy);
+      let s = state.get(c);
+      if (!s) state.set(c, (s = { x: c.x, y: c.y, heading, dist: (c.id % 17) * 0.11, lean: 0, still: 1 }));
+      const step = Math.hypot(c.x - s.x, c.y - s.y), turn = Math.atan2(Math.sin(heading - s.heading), Math.cos(heading - s.heading));
+      if (step < 0.5) s.dist += step;
+      if (dt > 0.001) {
+        s.still = step > 0.0004 ? 0 : 1;
+        const want = step > 0.0004 ? Math.max(-0.09, Math.min(0.09, (turn / dt) * 0.04)) : 0; // (the body rolls out of the bend)
+        s.lean += (want - s.lean) * Math.min(1, dt * 6);
+      }
+      s.x = c.x; s.y = c.y; s.heading = heading;
+      o.position.set(c.x, 0.02 + c.z + Math.max(th, up > 0 ? up + 0.08 - c.z : 0), -c.y); o.rotation.set(0, heading, s.lean, 'YXZ'); o.scale.setScalar(Math.max(0.001, c.sc)); o.updateMatrix();
       m.setMatrixAt(i, o.matrix);
-      palette[c.body % palette.length]!.toArray((m.geometry.getAttribute('aTint') as InstancedBufferAttribute).array, i * 3);
-      if (kinds[c.kind]!.hip !== undefined) (m.geometry.getAttribute('aPhase') as InstancedBufferAttribute).array[i] = (c.x * c.dx + c.y * c.dy) * 14;
+      const g = m.geometry;
+      palette[c.body % palette.length]!.toArray((g.getAttribute('aTint') as InstancedBufferAttribute).array, i * 3);
+      g.getAttribute('aPhase').setX(i, s.dist * 14);
+      (g.getAttribute('aPose') as InstancedBufferAttribute).setXYZW(i, 0, 0, 0, s.still);
     }
-    kinds.forEach((_, k) => [0, 1, 2].forEach((l) => { const m = meshes[k]![l]!; m.count = n[k]![l]!; m.instanceMatrix.needsUpdate = true; (m.geometry.getAttribute('aTint') as InstancedBufferAttribute).needsUpdate = true; const ph = m.geometry.getAttribute('aPhase') as InstancedBufferAttribute | undefined; if (ph) ph.needsUpdate = true; }));
+    kinds.forEach((_, k) => [0, 1, 2].forEach((l) => { const m = meshes[k]![l]!, g = m.geometry; m.count = n[k]![l]!; m.instanceMatrix.needsUpdate = true; for (const a of ['aTint', 'aPhase', 'aPose']) (g.getAttribute(a) as InstancedBufferAttribute).needsUpdate = true; }));
   }
   const triangles = meshes.map((row) => row.map((m) => m.geometry.index!.count / 3));
   return { draw, setNight: (v: number) => { night.value = v; }, triangles, meshes: meshes.flat() };

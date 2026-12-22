@@ -1,6 +1,8 @@
 // Cloudrest mobility (#168): small cigar-envelope airships (common) and cargo gondolas on a cable (rare), on the road graph at a travel height above the walks, slow. No planes, no cars.
 // Procedural, rounded, three levels of detail, a car-sized footprint (about 0.6 long before the 1.1 scale), heading +x. They never park on the ground (a hangar: out of sight at the bay).
 import { Builder, V, RGB, col, mulc, blob, sweep, circleSec, roundRect, beam } from '../geo';
+import { placeFigure } from '../people';
+import { residents } from './residents';
 import type { MobilityKit, VehicleKind } from '../kits';
 
 const SC = 1.1;
@@ -21,11 +23,12 @@ function airship(b: Builder, g: Builder, lod: number, seed: number): void {
   // a rounded nose cap and a tail cone
   bl(b, [EL * 0.93, EY, 0], [0.03, 0.03, 0.03], steel, 2, 7);
   // gondola: a rounded timber car with a lit window band and a small brass rail
-  bl(b, [0.02, 0.045, 0], [0.085, 0.034, 0.038], wood, 3, lod ? 8 : 12);
-  bl(b, [0.02, 0.067, 0], [0.078, 0.008, 0.034], woodD, 2, 8);
+  bl(b, [0.02, 0.045, 0], [0.095, 0.034, 0.042], wood, 3, lod ? 8 : 12);
+  bl(b, [0.02, 0.067, 0], [0.088, 0.008, 0.038], woodD, 2, 8);
+  placeFigure(residents.figure, b, { x: 0.045, y: 0.062, z: 0, yaw: Math.PI / 2, s: 0.46, seed: seed + 2, lod, sit: 'sit' }); // the skipper in the open car
   if (lod === 0) {
-    for (let i = 0; i < 4; i++) bl(g, [-0.03 + i * 0.034, 0.05, 0.034], [0.011, 0.012, 0.004], glassC, 2, 6);
-    for (let i = 0; i < 4; i++) bl(g, [-0.03 + i * 0.034, 0.05, -0.034], [0.011, 0.012, 0.004], glassC, 2, 6);
+    for (let i = 0; i < 4; i++) bl(g, [-0.03 + i * 0.034, 0.047, 0.04], [0.011, 0.012, 0.004], glassC, 2, 6);
+    for (let i = 0; i < 4; i++) bl(g, [-0.03 + i * 0.034, 0.047, -0.04], [0.011, 0.012, 0.004], glassC, 2, 6);
     bl(g, [-0.095, EY - 0.065, 0], [0.008, 0.008, 0.008], col(0xff6a40), 2, 5); // a red stern lamp
   }
   // suspension: four ropes up to the envelope
@@ -48,6 +51,7 @@ function cargo(b: Builder, g: Builder, lod: number, seed: number): void {
   sweep(b, [[0, 0.04, 0], [0, 0.17, 0]], roundRect(0.17, 0.12, 0.03, lod ? 1 : 2), (_t, m) => mulc(wood, m % 4 === 3 ? 0.8 : 1), { up: [1, 0, 0], round: 0.5 });
   bl(b, [0, 0.045, 0], [0.09, 0.012, 0.06], woodD, 2, 8);
   if (lod === 0) { for (let i = 0; i < 3; i++) bl(b, [-0.04 + i * 0.04, 0.195 + 0.012 * (i % 2), 0], [0.02, 0.022, 0.026], [col(0xb89868), col(0xe9dcc0), col(0x8a4a3c)][(i + seed) % 3]!, 2, 6); bl(g, [0.095, 0.1, 0], [0.006, 0.01, 0.006], glassC, 2, 5); }
+  if (lod < 2) placeFigure(residents.figure, b, { x: lod ? 0 : 0.035, y: 0.165, z: 0.028, yaw: Math.PI / 2, s: 0.5, seed: seed + 7, lod, sit: 'sit' }); // a porter riding with the load
   for (const dx of [-0.07, 0.07]) beam(b, [dx, 0.17, 0], [dx * 0.2, CY - 0.02, 0], 0.005, 0.005, 0.002, () => rope);
   bl(b, [0, CY, 0], [0.04, 0.03, 0.02], steel, 2, 7); // the pulley block
   beam(b, [-0.34, CY + 0.03, 0], [0.34, CY + 0.03, 0], 0.007, 0.007, 0.003, () => steel);

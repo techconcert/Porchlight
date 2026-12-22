@@ -13,7 +13,7 @@ const MAPLE = [tones(0x6e2a26, 0xb4432e, 0xee8244), tones(0x34582e, 0x679240, 0x
 //                                  bush flowers pond wall fence store bed stones gravel
 export const YARDS: YardStyle = { greens: PINE, blooms: [0xf6b8cc, 0xfff0f2, 0xe86a7c], rock: 0x86887e, home: [26, 14, 9, 16, 7, 6, 8, 9, 6], open: [50, 18, 22, 0, 0, 0, 0, 10, 0], single: [2, 8], groves: 0.3, own: { [YARD.rock]: gravelGarden, [YARD.tuft]: koiPond, [YARD.hedge]: gardenWall, [YARD.bush]: bambooBush } };
 
-const GRAVEL = col(0xbab29c), RAKE = col(0x9d967f), ROCK = col(0x7b7d74), MOSS = col(0x6f8a48), POOL = col(0x3f6f72), KOI = [col(0xee7a2c), col(0xf4ead8), col(0xd8432c)], WALL = col(0xeee8da), TILE = col(0x4c5660);
+const GRAVEL = col(0xbab29c), RAKE = col(0x9d967f), ROCK = col(0x7b7d74), MOSS = col(0x6f8a48), POOL = col(0x3f6f72), KOI = [col(0xee6a22), col(0xf4ead8), col(0xf4a224)], WALL = col(0xeee8da), TILE = col(0x4c5660);
 /** A flat band between two radii (an ellipse squashed to `sq` across). */
 function band(b: Builder, r0: number, r1: number, y: number, c: RGB, n: number, sq: number): void {
   const at = (r: number): V[] => Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2; return [Math.cos(a) * r, y, Math.sin(a) * r * sq]; });
@@ -33,7 +33,13 @@ function koiPond(b: Builder, _v: number, lod: number): void {
   band(b, 0, 0.3, 0.024, POOL, n, 0.75);
   const m = lod ? 6 : 11;
   for (let i = 0; i < m; i++) { const a = (i / m) * Math.PI * 2; blob(b, [Math.cos(a) * 0.32, 0.015, Math.sin(a) * 0.24], [lod ? 0.1 : 0.068, 0.045, lod ? 0.085 : 0.06], (j) => mulc(ROCK, (j === 0 ? 1.3 : 0.95) + 0.12 * rnd(i, 4)), { rows: 2, cols: lod ? 4 : 6, rot: a }); }
-  for (let i = 0; i < 3; i++) { const a = i * 2.3 + 0.4, x = Math.cos(a) * 0.14, z = Math.sin(a) * 0.1; sweep(b, [[x - 0.045 * Math.sin(a), 0.03, z + 0.045 * Math.cos(a)], [x, 0.033, z], [x + 0.045 * Math.sin(a), 0.03, z - 0.045 * Math.cos(a)]], circleSec(0.018, lod ? 3 : 5), () => KOI[i]!, { up: [0, 1, 0], scale: (t) => 0.35 + Math.sin(Math.PI * (0.15 + 0.7 * t)) * 0.8 }); }
+  // three carp, kept very light (there are many ponds): a tapering patched body and a forked tail
+  if (!lod) for (let i = 0; i < 3; i++) {
+    const a = i * 2.3 + 0.4, x = Math.cos(a) * 0.14, z = Math.sin(a) * 0.1, dx = Math.sin(a), dz = -Math.cos(a), c = KOI[i]!;
+    sweep(b, [[x - 0.045 * dx, 0.03, z - 0.045 * dz], [x, 0.033, z], [x + 0.05 * dx, 0.03, z + 0.05 * dz]], circleSec(0.02, 5), (t) => (i === 1 && t > 0.4 && t < 0.6 ? KOI[0]! : c), { up: [0, 1, 0], scale: (t) => 0.3 + Math.sin(Math.PI * (0.1 + 0.7 * t)) * 0.8 });
+    const tip = (side: number): V => [x - 0.082 * dx + side * 0.024 * dz, 0.032, z - 0.082 * dz - side * 0.024 * dx];
+    b.add([[[x - 0.042 * dx, 0.032, z - 0.042 * dz], [x - 0.042 * dx, 0.032, z - 0.042 * dz]], [tip(-1), tip(1)]], () => c, { out: [0, 1, 0] });
+  }
   if (!lod) blob(b, [0.1, 0.027, 0.11], [0.05, 0.006, 0.045], () => MOSS, { rows: 2, cols: 7 });
 }
 /** A low whitewashed garden wall under a tile coping. */

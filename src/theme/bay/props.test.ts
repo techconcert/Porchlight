@@ -7,7 +7,7 @@ describe('default props', () => {
   const finite = (b: Builder) => b.pos.every(Number.isFinite) && b.nor.every(Number.isFinite) && b.colr.every(Number.isFinite);
   it('trees, people and cars are finite and inside their triangle budgets at every level', () => {
     // (the far tree is what the play view shows, so it keeps the near tree's shape: four heads and their tufts, R14)
-    const caps = { tree: [2000, 850, 400], person: [4400, 1900, 1100], car: [700, 260, 50] };
+    const caps = { tree: [2000, 850, 400], person: [4400, 1900, 1100], car: [3200, 1200, 220] }; // (R14 #207: turning wheels with hubs and arches, an open cab with a driver)
     for (let lod = 0; lod < 3; lod++) {
       for (const k of ['round', 'conifer', 'blossom'] as const) { const b = new Builder(); tree(b, k, 0, 0, 1, lod); expect(finite(b)).toBe(true); expect(b.triangles).toBeLessThanOrEqual(caps.tree[lod]!); }
       for (const k of ['adult', 'kid', 'dress'] as const) { const b = new Builder(); person(b, k, 0, 0, 0, lod); expect(finite(b)).toBe(true); expect(b.triangles).toBeLessThanOrEqual(caps.person[lod]!); }

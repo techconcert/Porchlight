@@ -101,8 +101,6 @@ export interface VehicleKind {
   travelHeight: number;
   /** Does it park in marked bays? One that does not is out of sight while it waits at its bay (a hangar), and still drives, queues and yields like any car. */
   parks: boolean;
-  /** Walking animals (Wildwood herds): the height of the hips in the built model (world units); everything below it swings in diagonal pairs as it travels. Absent: a rigid vehicle. */
-  hip?: number;
 }
 export interface MobilityKit { vehicles: readonly VehicleKind[] }
 
@@ -153,16 +151,13 @@ export interface ResidentsKit {
 }
 /**
  * Species of a world of animal residents. Engine-owned: households, schedules, A* on the walk graph, the instanced meshes (one per species and level of detail). Theme-owned: how many species there are, which one a home
- * keeps (`of`, a function of the home's building id), the day shape of each, and where the legs swing from: the figure builder draws species `seed - 1` (0 .. count - 1); everything below `hip[s]` in its frame (the legs,
- * kept short of the belly) swings, diagonal pairs together (a trot), and the whole body bobs.
+ * keeps (`of`, a function of the home's building id) and the day shape of each; the figure builder draws species `seed - 1` (0 .. count - 1) with the rig of theme/creatures.ts, which moves its legs, head and tail.
  */
 export interface SpeciesKit {
   count: number;
   of(home: number): number;
   /** Day shape per species (hours to leave home for the feeding spot and to leave it for home); night animals leave in the evening and come back by dawn (the windows may wrap past 24). */
   day: readonly DayShape[];
-  /** Height of the hips per species in the figure's frame (legs are below it). */
-  hip: readonly number[];
   /** Home type (a den feature of the theme's building kit) of each species: a household's den matches who lives in it. */
   den?: readonly number[];
 }
