@@ -201,7 +201,7 @@ export function createProps(scene: Scene) {
     set_.trees.forEach((t, i) => {
       const dist = d(t.x, t.y, 0.7 * theme().props.treeSizes[t.size]! * (t.scale ?? 1) + (t.z ?? 0)) / (t.scale ?? 1), prev = treeLod[i]!; // a small tree (clump member) drops detail sooner: its rings shrink with its scale
       let lod = dist < TREE_LOD[0]! ? 0 : dist < TREE_LOD[1]! ? 1 : 2;
-      if (prev !== 255 && lod !== prev) { const edge = TREE_LOD[Math.min(lod, prev)]!; if (Math.abs(dist - edge) < HYST) lod = prev; } // hysteresis at the ring edge
+      if (prev !== 255 && Math.abs(lod - prev) === 1) { const edge = TREE_LOD[Math.min(lod, prev)]!; if (Math.abs(dist - edge) < HYST) lod = prev; } // hysteresis at the ring edge
       treeLod[i] = lod;
       const model = lod * NV + (Math.abs(t.seed) % NV), j = jit(t), w = ((t.seed * 53) % 100) / 100 - 0.5, l = 1 + (((t.seed * 29) % 100) / 100 - 0.5) * 0.24;
       o.position.set(t.x, t.z ?? 0, -t.y); o.rotation.set(0, j.yaw, 0); o.scale.set(j.sx, j.sy, j.sx); o.updateMatrix();

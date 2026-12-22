@@ -3,6 +3,9 @@
 import { Builder, V, RGB, col, mulc, rnd, blob } from './geo';
 import { crown, tuft, type Tones } from './foliage';
 import type { PropKit } from './types';
+import type { Grid } from '../grid/grid';
+import type { Occupancy } from '../grid/occupancy';
+import type { PlacedYard } from '../town/props';
 
 export const YARD = { bush: 0, flowers: 1, tuft: 2, hedge: 3, fence: 4, store: 5, bed: 6, stones: 7, rock: 8, bench: 9 } as const;
 export interface YardStyle {
@@ -20,6 +23,8 @@ export interface YardStyle {
   bare?: number;
   /** Yards are laid out as gardens (hedge at the back, a path to the door, beds or a bench or a flower border) and open land is planted in clumps, not scattered. */
   composed?: boolean;
+  /** A world lays out its own undergrowth in place of the yards (Wildwood: the forest floor). */
+  place?: (grid: Grid, occ: Occupancy, nbrs: number[][]) => PlacedYard[];
   /** Snow lies on bushes and hedges. */
   snow?: boolean;
   /** A world's own model in place of a kind (YARD index); returning false draws the shared one. */

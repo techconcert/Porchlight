@@ -16,7 +16,7 @@ vec4 leafCell(vec3 p) {
   return r;
 }
 `;
-const BODY = `if (vLeaf > 0.5) {
+const BODY = `if (vLeaf > 0.05) { /* (aLeaf is the strength: 1 full, less on soft crowns) */
   float px = length(fwidth(vLeafP));
   vec3 bend = vec3(0.0); float tone = 1.0;
   for (int s = 0; s < 2; s++) {
@@ -27,6 +27,7 @@ const BODY = `if (vLeaf > 0.5) {
     tone *= 1.0 + ((c.w - 0.5) * 0.34 + c.y * 0.3 - gap * 0.3 + 0.07) * fade * (s == 0 ? 1.0 : 0.75);
     bend += c.xyz * fade * (s == 0 ? 0.8 : 0.5);
   }
+  tone = mix(1.0, tone, min(vLeaf, 1.0)); bend *= min(vLeaf, 1.0);
   diffuseColor.rgb *= tone * mix(vec3(0.97, 0.98, 1.04), vec3(1.05, 1.03, 0.9), clamp(tone - 0.5, 0.0, 1.0));
   normal = normalize(normal + mat3(viewMatrix) * bend * 0.7);
 }`;

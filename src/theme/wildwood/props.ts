@@ -9,7 +9,7 @@ import { coatsRGB } from './palette';
 const bayProps = bayTheme.props;
 const rock = col(0x9a9488), earth = col(0x7a5c3c);
 
-import { forest } from './forest';
+import { forest, undergrowth } from './forest';
 import { tree, treeGlow, TREE_VARIANTS } from './trees';
 import { fern, tuft, blossoms, bush, boulder, log, stump, floorBit, mushrooms } from './flora';
 import { YARD } from '../yard';
@@ -24,13 +24,12 @@ export const props: PropKit = {
   ...bayProps,
   wild: true,
   dress: forest,
-  //                       bush flowers tuft hedge fence store bed stones rock
   yard: {
-    greens: [tones(0x1f3f2a, 0x44702f, 0x86a846), tones(0x2c3c24, 0x5c6e30, 0x9ca84a)], blooms: [0xc03a52, 0xf4eaf0, 0x9c88dc], rock: 0x8e8a7e, groves: 0,
-    //     bush flowers tuft log ferns mushrooms glade stones boulder branch
-    home: [16, 7, 14, 4, 26, 8, 8, 0, 8, 0], open: [16, 7, 14, 4, 26, 8, 8, 0, 8, 0],
+    greens: [tones(0x1f3f2a, 0x3c662e, 0x749a44), tones(0x2c3c24, 0x50662e, 0x86984a)], blooms: [0xc03a52, 0xf4eaf0, 0x9c88dc], rock: 0x8e8a7e, groves: 0,
+    home: [], open: [], place: undergrowth, // (forest.ts)
     // the forest floor in place of the yard's hedges, fences and crates
     own: {
+      [YARD.bush]: (b, v, lod) => { bush(b, 0, 0, 0.2, v + 6, lod, v); if (!lod) fern(b, 0.2, 0.08, 0.8, v + 2, 1); },
       [YARD.tuft]: (b, v, lod) => { tuft(b, 0, 0, 1.5, v + 3, lod * 2); tuft(b, 0.11, 0.06, 1.1, v + 5, lod * 2); if (!lod) tuft(b, -0.09, 0.09, 0.9, v + 8, 1); },
       [YARD.hedge]: (b, v, lod) => { log(b, 0, 0, 0.62, lod * 2, v + 2); fern(b, -0.2, 0.13, 0.9, v + 4, lod * 2); if (!lod) mushrooms(b, 0.18, 0.11, 3, v + 6); },
       [YARD.fence]: (b, v, lod) => { fern(b, 0, 0, 1.5, v + 1, lod * 2); fern(b, 0.24, 0.08, 1.0, v + 7, lod * 2); if (!lod) fern(b, -0.2, 0.1, 0.8, v + 9, 1); },

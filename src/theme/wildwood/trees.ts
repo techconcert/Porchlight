@@ -1,15 +1,61 @@
-// Wildwood trees: six kinds, each its own silhouette. Great oak (broad, heavy boughs), beech (tall smooth trunk, high oval crown), old hollow oak (twisted, dark hollow, a dead bough), layered spruce,
-// pine (bare trunk, flat clumps) and birch; willows hang over the water. `kind` and the variant (seed 1..3) pick the species: round = oak / beech / hollow oak, conifer = spruce / spruce / pine,
-// blossom = birch / birch pair / willow. Root flares and bark gradients on every trunk; crowns are leaf-clump masses (theme/foliage.ts). The three detail levels draw the same outline with fewer parts.
+// Wildwood trees: nine species, each its own silhouette: great oak (broad, heavy boughs), beech (tall smooth trunk, high oval crown), old hollow oak; two spruces and a full-headed pine; birch, a rare autumn
+// maple, and the willow with its trailing curtain over the water. `kind` and the variant (seed 1..3) pick the species: round = oak / beech / hollow oak, conifer = spruce / spruce / pine,
+// blossom = birch / maple / willow. Crowns are overlapping leaf clumps shaded as one mass (`canopy`); the three detail levels draw the same outline with fewer faces.
 import { Builder, V, RGB, col, mulc, mixc, rnd, circleSec, sweep, blob, smooth, clamp } from '../geo';
 import type { TreeKind } from '../types';
-import { conifer, crown, tones, type Tones } from '../foliage';
+import { conifer, tuft as leafTip, tones, type Tones } from '../foliage';
 import { C, placed } from './flora';
 
-const OAK = tones(0x1c3a28, 0x3e6630, 0x88a048), BEECH = tones(0x284424, 0x52762e, 0x8c9c46), OLD = tones(0x202f22, 0x485c30, 0x838c46);
-const SPRUCE = [tones(0x0e2a2a, 0x204a3a, 0x4c7c54), tones(0x14301e, 0x2e5230, 0x64823c)], PINE = tones(0x14332e, 0x2f5a44, 0x6a8e58);
-const BIRCH = [tones(0x3c5a2e, 0x6a8a3e, 0x9cae58), tones(0x4c5a28, 0x7e8234, 0xb0a84c)], WILLOW = tones(0x39553a, 0x6e8c56, 0xa9bc7c);
-const BARK = C.bark, SMOOTH = col(0x8a8272), PINEBARK = col(0x8c5a3c), PALE = col(0xe4dfd2), NICK = col(0x46403a), HOLLOW = col(0x17120d);
+// (deep, mid and fresh greens of one family, a sage willow, and one rare autumn crown)
+const OAK = tones(0x172b24, 0x335638, 0x6e8c50), BEECH = tones(0x223625, 0x486c38, 0x8aa45a), OLD = tones(0x152521, 0x2d4e3e, 0x5c8052);
+const SPRUCE = [tones(0x0c2224, 0x1c4238, 0x41704e), tones(0x102a1e, 0x274a30, 0x557c42)], PINE = tones(0x102a26, 0x24503e, 0x558058);
+const BIRCH = tones(0x2e4428, 0x5e7e42, 0x9eb266), AUTUMN = tones(0x521e14, 0xa8481e, 0xe29a38), WILLOW = tones(0x22402c, 0x4a7648, 0x93b068);
+const BARK = C.bark, SMOOTH = col(0x756c60), PINEBARK = col(0x7c4e36), PALE = col(0xd8d3c6), NICK = col(0x46403a), HOLLOW = col(0x17120d);
+
+/** One leaf clump of a crown [x, y, z, radius]. */
+type Clump = readonly [number, number, number, number];
+/**
+ * A full soft crown of overlapping leaf clumps: colour runs from a dark base to a sunlit top over the whole crown (each clump a little its own tone), and the normals lean away from the crown's middle,
+ * so it shades as one mass. The far level draws the first `far` clumps, a little bigger, with few faces.
+ */
+function canopy(b: Builder, list: readonly Clump[], far: number, lod: number, t: Tones, seed: number, squash = 0.82): void {
+  const n = lod >= 2 ? far : list.length, grow = lod >= 2 ? 1.12 : 1, rows = lod >= 2 ? 4 : lod ? 6 : 8, cols = lod >= 2 ? 6 : lod ? 10 : 13;
+  let y0 = 1e9, y1 = -1e9, cx = 0, cy = 0, cz = 0;
+  for (const [x, y, z, r] of list) { y0 = Math.min(y0, y - r * squash); y1 = Math.max(y1, y + r * squash); cx += x / list.length; cy += y / list.length; cz += z / list.length; }
+  const mid: V = [cx, cy - (y1 - y0) * 0.12, cz], was = b.leaf;
+  b.leaf = 0.45;
+  for (let k = 0; k < n; k++) {
+    const [x, y, z, r0] = list[k]!, r = r0 * grow, c: V = [x, y, z], tone = 0.9 + 0.22 * rnd(seed, k), P: V[][] = [];
+    for (let i = 0; i <= rows; i++) {
+      const th = (i / rows) * Math.PI, row: V[] = [];
+      for (let j = 0; j < cols; j++) {
+        const ph = ((j + (i % 2) * 0.5) / cols) * Math.PI * 2 + k, bumpy = 1 + Math.sin(th) * ((rnd(seed + k, i, j) - 0.5) * (lod >= 2 ? 0.24 : 0.13) + (lod ? 0 : 0.09 * Math.sin(5 * ph + k) * Math.sin(4 * th)));
+        row.push([x + r * Math.sin(th) * Math.cos(ph) * bumpy, y + r * squash * Math.cos(th) * (Math.cos(th) < 0 ? 0.8 : 1), z + r * Math.sin(th) * Math.sin(ph) * bumpy]);
+      }
+      P.push(row);
+    }
+    const at = (p: V): RGB => {
+      const h = clamp(((p[1] - y0) / (y1 - y0)) * 0.65 + (0.5 + 0.5 * clamp((p[1] - y) / (r * squash), -1, 1)) * 0.35);
+      return mulc(h < 0.5 ? mixc(t[0], t[1], smooth(0.05, 0.5, h)) : mixc(t[1], t[2], smooth(0.5, 0.95, h)), tone);
+    };
+    const from = b.pos.length;
+    b.add(P, (_i, _j, p) => at(p), { wrapJ: true, inside: c, group: `c${seed}:${k}` });
+    const q = b.xf(mid);
+    for (let v = from; v < b.pos.length; v += 3) {
+      const l = Math.hypot(b.nor[v]!, b.nor[v + 1]!, b.nor[v + 2]!) || 1, dx = b.pos[v]! - q[0], dy = b.pos[v + 1]! - q[1], dz = b.pos[v + 2]! - q[2], m = Math.hypot(dx, dy, dz) || 1;
+      b.nor[v] = (b.nor[v]! / l) * 0.45 + (dx / m) * 0.55; b.nor[v + 1] = (b.nor[v + 1]! / l) * 0.45 + (dy / m) * 0.55; b.nor[v + 2] = (b.nor[v + 2]! / l) * 0.45 + (dz / m) * 0.55;
+    }
+    // leaf points standing out of each clump, so the outline is leafy close up
+    b.leaf = 1;
+    const leaves = lod >= 2 ? 0 : lod ? 9 : 30;
+    for (let i = 0; i < leaves; i++) {
+      const h = 1 - (1.5 * (i + 0.5)) / leaves, a = i * 2.39996 + k, s = Math.sqrt(1 - h * h), d: V = [s * Math.cos(a), h, s * Math.sin(a)], p: V = [x + d[0] * r * 0.94, y + d[1] * r * squash * 0.94, z + d[2] * r * 0.94];
+      leafTip(b, p, d, (lod ? 0.1 : 0.08) * (0.8 + 0.5 * rnd(seed, k, i)), mulc(at(p), 1 + 0.2 * rnd(seed + 1, k, i)));
+    }
+    b.leaf = 0.45;
+  }
+  b.leaf = was;
+}
 
 /** A trunk or bough along `path`: bark ridged at full detail, mossy and dark at the foot, lighter upward, flaring into the ground. */
 function limb(b: Builder, path: V[], r: number, lod: number, o: { bark?: RGB; taper?: number; flare?: number; moss?: number } = {}): void {
@@ -27,77 +73,72 @@ function roots(b: Builder, r: number, lod: number, n: number, seed: number): voi
     sweep(b, [[c * r * 0.5, r * 1.3, s * r * 0.5], [c * L * 0.62, r * 0.35, s * L * 0.62], [c * L, -0.02, s * L]], circleSec(r * 0.42, lod ? 4 : 6), (t) => mulc(mixc(BARK, C.moss, k % 2 ? 0.25 * (1 - t) : 0), 0.82 - 0.1 * t), { up: [0, 1, 0], round: 0.5, scale: (t) => 1 - 0.65 * t });
   }
 }
-/** Crown heads [x, y, z, radius, height, tufts]; the far level draws only the first `far`, each a little bigger. */
-function heads(b: Builder, list: readonly (readonly number[])[], far: number, lod: number, t: Tones, seed: number, bump = 0.34): void {
-  const n = lod >= 2 ? far : list.length, grow = lod >= 2 && far < list.length ? 1.07 : 1;
-  for (let i = 0; i < n; i++) {
-    const [x, y, z, r, h, tu] = list[i]!;
-    crown(b, [x!, y!, z!], [r! * grow, h! * grow, r! * grow], { seed: seed + i * 3, lod, tones: t, lobes: i ? 8 : 12, bump, tufts: tu });
-  }
-}
+const OAK_CROWN: readonly Clump[] = [[0, 1.4, 0, 0.6], [-0.52, 1.12, 0.14, 0.46], [0.54, 1.2, -0.12, 0.47], [0.1, 1.12, 0.54, 0.43], [-0.1, 1.24, -0.52, 0.44], [0.08, 1.8, 0.04, 0.38], [0.34, 1.58, 0.28, 0.36], [-0.34, 1.6, -0.18, 0.38], [-0.4, 1.18, 0.44, 0.32], [0.44, 1.1, 0.36, 0.31], [0.38, 1.3, -0.44, 0.3]];
+const BEECH_CROWN: readonly Clump[] = [[0, 1.6, 0, 0.52], [-0.28, 1.25, 0.1, 0.38], [0.3, 1.36, -0.12, 0.38], [0.02, 2.08, 0.02, 0.36], [0, 1.24, -0.3, 0.33], [0.2, 1.75, 0.26, 0.3], [-0.26, 1.82, -0.16, 0.3], [0.08, 1.18, 0.32, 0.3]];
+const OLD_CROWN: readonly Clump[] = [[-0.55, 1.25, 0.04, 0.48], [0.52, 1.3, -0.08, 0.47], [0, 1.55, -0.16, 0.54], [-0.08, 1.2, -0.56, 0.38], [0.14, 1.18, 0.52, 0.36], [-0.34, 1.68, -0.1, 0.36], [0.34, 1.7, -0.14, 0.34]];
+const BIRCH_CROWN: readonly Clump[] = [[0.06, 1.52, 0, 0.38], [-0.18, 1.22, 0.1, 0.3], [0.24, 1.32, -0.1, 0.28], [0.06, 1.9, 0, 0.26], [0, 1.2, -0.22, 0.25], [0.12, 1.62, 0.2, 0.23], [-0.14, 1.7, -0.1, 0.23]];
+const PINE_CROWN: readonly Clump[] = [[0, 1.25, 0, 0.5], [0, 1.66, 0, 0.4], [-0.3, 1.14, 0.12, 0.3], [0.3, 1.18, -0.1, 0.3], [0, 2.0, 0, 0.27], [0.1, 1.16, 0.3, 0.27], [-0.14, 1.2, -0.3, 0.27]];
 
 function greatOak(b: Builder, lod: number): void {
-  limb(b, [[0, -0.04, 0], [0, 0.12, 0], [0.02, 0.36, 0], [0, 0.6, 0.01]], 0.13, lod, { flare: 0.9, taper: 0.22, moss: 0.8 });
-  roots(b, 0.12, lod, 6, 3);
-  for (const [x, y, z] of [[-0.46, 0.94, 0.12], [0.48, 1.0, -0.1], [0.06, 1.02, 0.42], [-0.04, 1.2, -0.3]] as const) if (lod < 2 || x * x > 0.1) limb(b, [[0, 0.46, 0], [x * 0.5, y * 0.74, z * 0.5], [x, y, z]], 0.062, lod);
-  heads(b, [[0, 1.22, 0, 0.55, 0.42, 60], [-0.52, 1.0, 0.14, 0.38, 0.29, 30], [0.54, 1.06, -0.12, 0.4, 0.3, 30], [0.08, 0.99, 0.48, 0.34, 0.25, 22], [-0.08, 1.33, -0.36, 0.36, 0.27, 22], [0.12, 1.56, 0.08, 0.32, 0.25, 22]], 3, lod, OAK, 11);
+  limb(b, [[0, -0.04, 0], [0, 0.12, 0], [0.02, 0.45, 0], [0, 0.85, 0.01]], 0.14, lod, { flare: 0.9, taper: 0.22, moss: 0.8 });
+  roots(b, 0.13, lod, 6, 3);
+  for (const [x, y, z] of [[-0.46, 1.04, 0.12], [0.48, 1.1, -0.1], [0.06, 1.05, 0.46], [-0.04, 1.2, -0.42]] as const) if (lod < 2) limb(b, [[0, 0.52, 0], [x * 0.5, y * 0.76, z * 0.5], [x, y, z]], 0.066, lod);
+  canopy(b, OAK_CROWN, 6, lod, OAK, 11);
 }
 function beech(b: Builder, lod: number): void {
-  limb(b, [[0, -0.04, 0], [0, 0.14, 0], [-0.015, 0.6, 0], [0.01, 1.15, 0]], 0.078, lod, { bark: SMOOTH, flare: 0.85, taper: 0.4, moss: 0.5 });
-  roots(b, 0.075, lod, 4, 5);
-  for (const s of [-1, 1]) if (lod < 2) limb(b, [[0, 0.72, 0], [s * 0.14, 1.0, s * 0.05], [s * 0.25, 1.22, s * 0.08]], 0.038, lod, { bark: SMOOTH });
-  heads(b, [[0, 1.5, 0, 0.4, 0.5, 58], [-0.21, 1.17, 0.08, 0.3, 0.27, 26], [0.23, 1.27, -0.08, 0.29, 0.28, 26], [0.02, 1.95, 0.02, 0.26, 0.28, 22]], 2, lod, BEECH, 29, 0.28);
+  limb(b, [[0, -0.04, 0], [0, 0.14, 0], [-0.015, 0.7, 0], [0.01, 1.3, 0]], 0.092, lod, { bark: SMOOTH, flare: 0.85, taper: 0.4, moss: 0.5 });
+  roots(b, 0.088, lod, 4, 5);
+  for (const s of [-1, 1]) if (lod < 2) limb(b, [[0, 0.72, 0], [s * 0.14, 1.0, s * 0.05], [s * 0.25, 1.22, s * 0.08]], 0.042, lod, { bark: SMOOTH });
+  canopy(b, BEECH_CROWN, 5, lod, BEECH, 29);
 }
 function hollowOak(b: Builder, lod: number): void {
-  limb(b, [[-0.02, -0.04, 0], [0.05, 0.14, 0.02], [-0.07, 0.4, 0], [0.03, 0.66, -0.03], [0.09, 0.9, 0]], 0.17, lod, { flare: 0.75, taper: 0.5, moss: 1 });
-  roots(b, 0.155, lod, 7, 9);
+  limb(b, [[-0.02, -0.04, 0], [0.05, 0.14, 0.02], [-0.07, 0.4, 0], [0.03, 0.66, -0.03], [0.09, 1.0, 0]], 0.19, lod, { flare: 0.75, taper: 0.45, moss: 1 });
+  roots(b, 0.175, lod, 7, 9);
   // the hollow: a dark opening with a thick bark lip, a knot above it
-  blob(b, [-0.035, 0.34, 0.135], [0.062, 0.115, 0.034], () => HOLLOW, { rows: lod >= 2 ? 3 : 5, cols: lod >= 2 ? 5 : 10 });
+  blob(b, [-0.035, 0.36, 0.155], [0.068, 0.125, 0.036], () => HOLLOW, { rows: lod >= 2 ? 3 : 5, cols: lod >= 2 ? 5 : 10 });
   if (lod < 2) {
-    sweep(b, Array.from({ length: 11 }, (_, i): V => { const a = (i / 10) * 6.2832 - 1.57; return [-0.035 + Math.cos(a) * 0.07, 0.34 + Math.sin(a) * 0.125, 0.158 - 0.012 * Math.abs(Math.sin(a))]; }), circleSec(0.022, 6), () => mulc(BARK, 1.08), { up: [0, 0, 1], round: 0.5 });
-    blob(b, [0.08, 0.58, 0.085], [0.028, 0.034, 0.02], () => HOLLOW, { rows: 3, cols: 7 });
+    sweep(b, Array.from({ length: 11 }, (_, i): V => { const a = (i / 10) * 6.2832 - 1.57; return [-0.035 + Math.cos(a) * 0.076, 0.36 + Math.sin(a) * 0.135, 0.18 - 0.012 * Math.abs(Math.sin(a))]; }), circleSec(0.024, 6), () => mulc(BARK, 1.08), { up: [0, 0, 1], round: 0.5 });
+    limb(b, [[0, 0.7, 0], [-0.3, 0.95, 0.04], [-0.55, 1.2, 0.02]], 0.085, lod);
+    limb(b, [[0.04, 0.66, 0], [0.34, 0.9, -0.06], [0.5, 1.22, -0.08]], 0.08, lod);
   }
-  limb(b, [[0, 0.66, 0], [-0.3, 0.88, 0.04], [-0.5, 1.1, 0.02]], 0.075, lod);
-  limb(b, [[0.04, 0.6, 0], [0.34, 0.82, -0.06], [0.44, 1.14, -0.08]], 0.07, lod);
-  limb(b, [[0.06, 0.82, 0], [0.16, 1.14, 0.06], [0.1, 1.5, 0.1]], 0.04, lod, { bark: mulc(SMOOTH, 1.05), taper: 0.8 }); // (a dead bough)
-  if (lod < 2) limb(b, [[0.14, 1.1, 0.05], [0.3, 1.26, 0.12], [0.38, 1.44, 0.1]], 0.018, lod, { bark: mulc(SMOOTH, 1.05), taper: 0.7 });
-  heads(b, [[-0.5, 1.2, 0.02, 0.38, 0.28, 34], [0.46, 1.22, -0.08, 0.35, 0.27, 30], [-0.1, 1.24, -0.22, 0.34, 0.27, 24]], 3, lod, OLD, 41, 0.42);
+  canopy(b, OLD_CROWN, 4, lod, OLD, 41, 0.78);
 }
 /** Birch trunk: pale with dark nicks, leaning by (lx, lz), h tall. */
 function birchStem(b: Builder, lx: number, lz: number, h: number, lod: number, seed: number): void {
-  sweep(b, [[0, -0.03, 0], [lx * 0.1, 0.12, lz * 0.1], [lx * 0.5, h * 0.55, lz * 0.5], [lx, h, lz]], circleSec(0.046, lod >= 2 ? 4 : lod ? 7 : 10), (t) => (Math.sin(t * 43 + seed) > 0.78 || t < 0.05 ? NICK : PALE), { up: [1, 0, 0], round: 0.3, scale: (t) => (t < 0.05 ? 1.8 : 1.05 - 0.55 * t) });
+  sweep(b, [[0, -0.03, 0], [lx * 0.1, 0.12, lz * 0.1], [lx * 0.5, h * 0.55, lz * 0.5], [lx, h, lz]], circleSec(0.052, lod >= 2 ? 4 : lod ? 7 : 10), (t) => (Math.sin(t * 43 + seed) > 0.78 || t < 0.05 ? NICK : PALE), { up: [1, 0, 0], round: 0.3, scale: (t) => (t < 0.05 ? 1.8 : 1.05 - 0.55 * t) });
 }
-function birch(b: Builder, pair: boolean, lod: number): void {
-  if (!pair) {
-    birchStem(b, 0.06, 0, 1.45, lod, 1); roots(b, 0.035, lod, 3, 7);
-    heads(b, [[0.06, 1.55, 0, 0.29, 0.36, 46], [-0.16, 1.22, 0.08, 0.23, 0.22, 26], [0.24, 1.32, -0.08, 0.22, 0.23, 24], [0.05, 1.92, 0, 0.18, 0.21, 16]], 2, lod, BIRCH[0]!, 31);
+function birch(b: Builder, autumn: boolean, lod: number): void {
+  if (autumn) { // the one warm accent: a round maple
+    limb(b, [[0, -0.04, 0], [0, 0.14, 0], [0.02, 0.6, 0], [0, 1.0, 0]], 0.09, lod, { flare: 0.8, taper: 0.35, moss: 0.5 });
+    roots(b, 0.085, lod, 4, 7);
+    canopy(b, OAK_CROWN.map(([x, y, z, r]): Clump => [x * 0.8, y * 0.95, z * 0.8, r * 0.82]), 5, lod, AUTUMN, 57);
     return;
   }
-  birchStem(b, -0.24, 0.03, 1.35, lod, 2); birchStem(b, 0.2, -0.04, 1.08, lod, 4);
-  heads(b, [[-0.25, 1.46, 0.03, 0.28, 0.33, 42], [0.23, 1.16, -0.04, 0.27, 0.27, 34], [-0.36, 1.14, 0.1, 0.19, 0.19, 18], [-0.22, 1.82, 0, 0.17, 0.18, 14]], 2, lod, BIRCH[1]!, 57);
+  birchStem(b, 0.06, 0, 1.5, lod, 1); roots(b, 0.04, lod, 3, 7);
+  if (lod < 2) birchStem(b, -0.26, 0.04, 1.2, lod, 2);
+  canopy(b, BIRCH_CROWN, 4, lod, BIRCH, 31);
 }
+/** The willow's curtain: a dome of hanging leaves with a ragged hem near the ground, folded into strands. */
 function willow(b: Builder, lod: number): void {
-  limb(b, [[0, -0.04, 0], [0, 0.14, 0], [0.07, 0.36, 0], [0.05, 0.62, 0]], 0.13, lod, { flare: 0.8, taper: 0.3, moss: 0.9 });
-  roots(b, 0.115, lod, 5, 13);
-  for (const [x, z] of [[-0.3, 0.1], [0.36, -0.08], [0.06, 0.3]] as const) if (lod < 2) limb(b, [[0.05, 0.54, 0], [x * 0.7, 0.92, z * 0.7], [x, 1.08, z]], 0.055, lod);
-  heads(b, [[0.05, 1.12, 0, 0.55, 0.34, 40]], 1, lod, WILLOW, 71, 0.3);
-  // the curtain: long tapered strands falling from the rim of the crown, bowed outward
-  const n = lod >= 2 ? 16 : lod ? 30 : 56, was = b.leaf; b.leaf = 1;
-  for (let k = 0; k < n; k++) {
-    const a = k * 2.39996, ring = k % 3 === 0 ? 0.42 : 0.56, c = Math.cos(a), s = Math.sin(a), y0 = 1.14 - 0.06 * rnd(k, 2), len = 0.5 + 0.42 * rnd(k, 3), w = (lod >= 2 ? 0.085 : lod ? 0.06 : 0.042) * (0.8 + 0.4 * rnd(k, 4));
-    const P: V[][] = (lod >= 2 ? [0, 0.55, 1] : [0, 0.3, 0.65, 1]).map((t) => {
-      const rr = ring * (0.86 + 0.3 * smooth(0, 0.5, t)) + 0.05, ww = w * (1 - t * t * 0.9), x = 0.05 + c * rr, z = s * rr, y = y0 - len * t;
-      return [[x + s * ww, y, z - c * ww], [x - s * ww, y, z + c * ww]];
-    });
-    b.add(P, (i) => mulc(mixc(WILLOW[1], WILLOW[2], i / P.length + 0.3 * rnd(k, 5)), 0.85 + 0.25 * rnd(k, 6)), { out: [c, 0.25, s] });
-  }
+  limb(b, [[0, -0.04, 0], [0, 0.2, 0], [0.07, 0.5, 0], [0.05, 0.9, 0]], 0.14, lod, { flare: 0.8, taper: 0.3, moss: 0.9 });
+  roots(b, 0.125, lod, 5, 13);
+  const cols = lod >= 2 ? 16 : lod ? 32 : 56, rows = lod >= 2 ? 4 : lod ? 6 : 9, was = b.leaf;
+  b.leaf = 1;
+  const dome = (k: number, dy: number): V[][] => Array.from({ length: rows + 1 }, (_, i) => Array.from({ length: cols }, (_, j): V => {
+    const t = i / rows, a = (j / cols) * Math.PI * 2, fold = 1 + (j % 2 ? 0.075 : -0.045) * smooth(0.15, 0.6, t) + 0.06 * Math.sin(3 * a + 1.3) * t;
+    const rr = k * 0.86 * Math.sin(Math.min(1, t * 1.25) * 1.5708) * fold * (1 + 0.08 * smooth(0.75, 1, t)), hem = 0.16 + 0.3 * rnd(j, 5) * (j % 2 ? 0.5 : 1);
+    return [0.05 + Math.cos(a) * rr, 1.62 + dy - (1.62 - hem) * Math.pow(t, 1.7), Math.sin(a) * rr];
+  }));
+  const at = (i: number, j: number) => { const t = i / rows; return mulc(t < 0.45 ? mixc(WILLOW[2], WILLOW[1], t / 0.45) : mixc(WILLOW[1], WILLOW[0], (t - 0.45) * 0.9), (j % 2 ? 1.1 : 0.86) * (0.94 + 0.12 * rnd(j, 9))); };
+  b.add(dome(1, 0), at, { wrapJ: true, inside: [0.05, 0.7, 0], group: 'willow' });
+  if (lod < 2) b.add(dome(0.94, -0.03), () => mulc(WILLOW[0], 0.8), { wrapJ: true, inside: [0.05, 0.7, 0], flip: true, group: 'under' }); // (the inside, seen from a low camera)
   b.leaf = was;
+  canopy(b, [[0.05, 1.46, 0, 0.42], [-0.26, 1.34, 0.14, 0.3], [0.32, 1.36, -0.1, 0.3]], 1, lod, WILLOW, 71, 0.7);
 }
 function pine(b: Builder, lod: number): void {
-  limb(b, [[0, -0.04, 0], [0, 0.14, 0], [0.03, 0.8, 0], [-0.02, 1.5, 0]], 0.07, lod, { bark: PINEBARK, flare: 0.7, taper: 0.55 });
-  roots(b, 0.066, lod, 4, 17);
-  for (const [x, y, z] of [[-0.34, 1.22, 0.1], [0.3, 1.02, -0.1]] as const) if (lod < 2) limb(b, [[0.02, y - 0.22, 0], [x * 0.6, y - 0.04, z * 0.6], [x, y, z]], 0.028, lod, { bark: PINEBARK });
-  heads(b, [[-0.02, 1.62, 0, 0.36, 0.2, 40], [-0.34, 1.27, 0.1, 0.3, 0.14, 26], [0.31, 1.07, -0.1, 0.28, 0.13, 24], [0.02, 1.84, 0.02, 0.2, 0.16, 14]], 3, lod, PINE, 83, 0.4);
+  limb(b, [[0, -0.04, 0], [0, 0.14, 0], [0.03, 0.8, 0], [0, 1.4, 0]], 0.088, lod, { bark: PINEBARK, flare: 0.7, taper: 0.5 });
+  roots(b, 0.082, lod, 4, 17);
+  canopy(b, PINE_CROWN, 4, lod, PINE, 83, 0.66);
 }
 
 export const TREE_VARIANTS = 3;
@@ -108,7 +149,7 @@ export function tree(b: Builder, kind: TreeKind, x: number, z: number, s: number
     if (kind === 'round') [greatOak, beech, hollowOak][v]!(b, lod);
     else if (kind === 'conifer') {
       if (v === 2) pine(b, lod);
-      else conifer(b, { seed: 8 + v, lod, tones: SPRUCE[v]!, bark: BARK, h: v ? 1.85 : 2.2, r: v ? 0.62 : 0.52, tiers: v ? 6 : 8, base: v ? 0.26 : 0.32 });
+      else conifer(b, { seed: 8 + v, lod, tones: SPRUCE[v]!, bark: BARK, h: v ? 2.0 : 2.35, r: v ? 0.7 : 0.62, tiers: v ? 6 : 8, base: v ? 0.24 : 0.3 });
     } else if (v === 2) willow(b, lod);
     else birch(b, v === 1, lod);
   });

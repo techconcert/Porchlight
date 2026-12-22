@@ -1,4 +1,4 @@
-import { DataTexture, LinearFilter, RGBAFormat, Vector3, type Material } from 'three';
+import { Color, DataTexture, LinearFilter, RGBAFormat, Vector3, type Material } from 'three';
 import { LAND, type Grid } from '../grid/grid';
 import { SEA, type Occupancy } from '../grid/occupancy';
 import { canopyRadius } from '../town/props';
@@ -50,9 +50,11 @@ float skyOcc(vec3 p, vec3 n) {
  * Add the occlusion to a lit material (Lambert or Phong), keeping whatever patch it already has: call after its own onBeforeCompile is set. `water`: the town material, whose river pixels replace the
  * lit colour, so they are shaded again at the end.
  */
-export function withSkyOcc<M extends Material>(m: M, water = false): M {
+export function withSkyOcc<M extends Material>(m: M, water = false, ground = water): M {
+  // (Wildwood: the green ground under the crowns turns into a warm litter of leaves and moss)
+  const floor = ground ? theme().palette.canopyFloor : undefined;
   const before = m.onBeforeCompile, key = m.customProgramCacheKey();
-  m.customProgramCacheKey = () => key + (water ? 'skyw' : 'sky');
+  m.customProgramCacheKey = () => key + (water ? 'skyw' : 'sky') + (floor === undefined ? '' : 'floor');
   m.onBeforeCompile = (sh, r) => {
     before.call(m, sh, r);
     Object.assign(sh.uniforms, uniforms);
@@ -70,6 +72,17 @@ vSkyW = (modelMatrix * sw).xyz; }`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vSkyW;\n${PARS}`)
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nfloat skyK = skyOcc(vSkyW, inverseTransformDirection(normal, viewMatrix));\nreflectedLight.indirectDiffuse *= mix(vec3(1.0), vec3(0.56, 0.59, 0.68), skyK);');
+    if (floor !== undefined) sh.fragmentShader = sh.fragmentShader.replace('#include <lights_lambert_fragment>', `{
+  vec4 ft = texture2D(uSky, (vSkyW.xz - uSkyMap.xy) * uSkyMap.z);
+  float green = smoothstep(1.02, 1.15, diffuseColor.g / max(max(diffuseColor.r, diffuseColor.b), 0.001));
+  float low = 1.0 - smoothstep(0.06, 0.2, abs(vSkyW.y - (ft.r * ${f(SPAN)} - ${f(LOW)})));
+  float speck = 0.5 + 0.5 * sin(vSkyW.x * 11.0 + 2.6 * sin(vSkyW.z * 7.3)) * sin(vSkyW.z * 13.0 + 2.2 * sin(vSkyW.x * 6.1));
+  float wave = sin(vSkyW.x * 2.3 + sin(vSkyW.z * 1.7) * 1.6) * sin(vSkyW.z * 2.9 + sin(vSkyW.x * 1.3) * 1.4);
+  float under = smoothstep(0.04, 0.5, ft.a + wave * 0.12) * green * low;
+  vec3 litter = vec3(${new Color(floor).toArray().map(f).join(', ')}) * (0.9 + 0.2 * smoothstep(0.25, 0.8, speck));
+  diffuseColor.rgb = mix(diffuseColor.rgb, litter, under * 0.85);
+}
+#include <lights_lambert_fragment>`);
     if (water) sh.fragmentShader = sh.fragmentShader.replace('#include <tonemapping_fragment>', 'if (vLit > 90.0 && vLit < 150.0) gl_FragColor.rgb *= mix(vec3(1.0), vec3(0.6, 0.68, 0.8), skyK);\n#include <tonemapping_fragment>');
   };
   return m;
@@ -138,7 +151,8 @@ export function createSkyOcc() {
         for (const q of g.vertexQuads[v]!) for (let k = 0; k < 4; k++) { const u = g.quads[q * 4 + k]!; dirty(P[u * 2]!, P[u * 2 + 1]!, texel); }
       }
       const now = new Map<string, [number, number, number]>();
-      for (const t of next.trees) now.set(`${t.x},${t.y},${canopyRadius(t)}`, [t.x, t.y, canopyRadius(t) * 1.35]);
+      const spread = 1.35 * (theme().palette.canopySpread ?? 1);
+      for (const t of next.trees) now.set(`${t.x},${t.y},${canopyRadius(t)}`, [t.x, t.y, canopyRadius(t) * spread]);
       for (const [k, t] of now) if (!trees.has(k)) dirty(...t);
       for (const [k, t] of trees) if (!now.has(k)) dirty(...t);
       trees = now;

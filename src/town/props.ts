@@ -197,13 +197,6 @@ export function placeProps(grid: Grid, occ: Occupancy, nbrs: number[][], buildin
       if (have.has(v) || gard.has(v) || !free(v) || plaza.has(v) || !nbrs[v]!.every((n) => occ.floors(n) > 0 || occ.ground(n) === 0) || unit(v, 61) >= 0.85) continue; // (a den is a low mound: trees may stand right beside one, never beside a trail or stream)
       for (const t of clump(grid, nbrs, v, 95, Math.floor(unit(v, 67) * 3) as 0 | 1 | 2, 3 + Math.floor(unit(v, 62) * 4), 0.5)) out.trees.push({ v, ...t });
     }
-    // ...and wild undergrowth (ferns, logs, stumps, boulders, mushrooms) on free vertices that hold nothing else.
-    const used = new Set(out.trees.map((t) => t.v));
-    for (let v = 0; v < grid.vertexCount; v++) {
-      if (used.has(v) || gard.has(v) || !free(v) || plaza.has(v) || unit(v, 63) >= 0.5) continue;
-      const a = unit(v, 64) * 6.2832, k = unit(v, 65);
-      out.gardens.push({ home: -1, v, x: P[v * 2]!, y: P[v * 2 + 1]!, dx: Math.cos(a), dy: Math.sin(a), kind: k < 0.4 ? 0 : k < 0.75 ? 1 : 2, seed: 1 + Math.floor(unit(v, 66) * 1000) });
-    }
   }
   // A world may re-plant the generated trees for the picture (Wildwood's groves and glades): planted and courtyard trees stay, and the generator (dressed false) never sees it.
   const dress = dressed ? theme().props.dress : undefined;
@@ -302,7 +295,7 @@ export function placeProps(grid: Grid, occ: Occupancy, nbrs: number[][], buildin
   }
   if (!theme().props.wild) Object.assign(out, placeDecor(grid, occ, nbrs, buildings, out.lamps, seed));
   if (!theme().props.wild) out.trades = placeTrades(grid, occ, buildings, seed); // (Wildwood: a feeding spot is drawn as nature on its mound, no signs or stands)
-  if (yard) out.yard.push(...placeYard(grid, occ, nbrs, homeAt, out, seed));
+  if (yard) out.yard.push(...(yard.place?.(grid, occ, nbrs) ?? placeYard(grid, occ, nbrs, homeAt, out, seed)));
   // Everything stands on the ground (render/props.ts re-seats the instances after every edit).
   const G = makeGroundAt(grid, occ);
   for (const list of [out.trees, out.gardens, out.lamps, out.paths, out.features, out.decor, out.trades, out.yard] as { x: number; y: number; z?: number }[][]) for (const p of list) p.z = G(p.x, p.y);

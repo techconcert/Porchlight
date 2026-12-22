@@ -88,7 +88,7 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   const groundMat = new MeshLambertMaterial({ vertexColors: true }); if (under) withCaustics(groundMat); // shared by the plinth and the terrain (which is the meadow near the shore): one material, so they can never differ
   scene.userData.groundColor = groundMat.color; // (the Town's meadow tops share it, so their night tint cannot differ from the plinth's and the shore plane's)
   const sea = createSurround(scene, grid, extent * 40, groundMat);
-  withSkyOcc(withSeason(withWet(withPools(withSurface(groundMat, theme().surfaces.ground))), 'ground')); // (after createSea, which clones it for the shore plane and patches the clone itself)
+  withSkyOcc(withSeason(withWet(withPools(withSurface(groundMat, theme().surfaces.ground))), 'ground'), false, true); // (after createSea, which clones it for the shore plane and patches the clone itself)
   scene.userData.sea = sea; // (the world wires river mouths into it, world.ts)
 
   // Plinth and grid lines depend on the grid: built by Plinth (render/plinth.ts), replaced (and disposed) on reset.
