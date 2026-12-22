@@ -137,7 +137,7 @@ function tree(b: Builder, kind: TreeKind, x: number, z: number, s: number, lod: 
     for (let k = 0; k < n; k++) {
       const a = k * 2.39996 + rnd(seed, k), d = k ? 0.14 + 0.14 * rnd(seed, k, 2) : 0.03, h = (k ? 0.3 : 0.46) + 0.12 * rnd(seed, k, 3), ca = Math.cos(a), sa = Math.sin(a);
       sweep(b, [[ca * d * 0.15, 0.02, sa * d * 0.15], [ca * d * 0.9, h * 0.45, sa * d * 0.9], [ca * d, h, sa * d]], circleSec(0.045, lod ? 3 : 6), (t) => mixc(mulc(cc, 0.78 + 0.3 * t), coralTip, t * t * 0.7), { up: [1, 0, 0], round: 0.9, scale: (t) => 1 - 0.5 * t });
-      if (lod === 0) sweep(b, [[ca * d * 0.8, h * 0.45, sa * d * 0.8], [Math.cos(a + 0.8) * (d + 0.09), h * 0.8, Math.sin(a + 0.8) * (d + 0.09)]], circleSec(0.026, 5), (t) => mixc(cc, coralTip, t * 0.7), { up: [1, 0, 0], round: 0.9, scale: (t) => 1 - 0.4 * t });
+      if (lod === 0 && k % 2 === 0) sweep(b, [[ca * d * 0.8, h * 0.45, sa * d * 0.8], [Math.cos(a + 0.8) * (d + 0.09), h * 0.8, Math.sin(a + 0.8) * (d + 0.09)]], circleSec(0.026, 5), (t) => mixc(cc, coralTip, t * 0.7), { up: [1, 0, 0], round: 0.9, scale: (t) => 1 - 0.4 * t });
     }
   } finally { b.xf = xf; }
 }
