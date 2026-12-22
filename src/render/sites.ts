@@ -28,7 +28,7 @@ export function createSitesView(scene: Scene) {
   kit?.kinds.forEach((k, ki) => {
     for (let variant = 0; variant < (k.variants ?? 1); variant++) for (let lod = 0; lod < 3; lod++) {
       const m = new InstancedMesh(new BufferGeometry(), mat, CAP);
-      m.frustumCulled = false; m.count = 0; m.visible = false; m.castShadow = lod < 2; m.receiveShadow = true; scene.add(m);
+      m.frustumCulled = false; m.count = 0; m.visible = false; m.castShadow = lod < 1; m.receiveShadow = true; scene.add(m);
       slots.push({ mesh: m, kind: ki, lod, variant, geo: new Map(), n: 0 });
     }
   });
@@ -36,7 +36,7 @@ export function createSitesView(scene: Scene) {
   const boats: { mesh: InstancedMesh; kind: number; lod: number }[] = [];
   kit?.kinds.forEach((k, ki) => { if (k.row) for (let lod = 0; lod < 3; lod++) {
     const b = new Builder(); k.row.build(b, { lod: lod as 0 | 1 | 2 });
-    const m = new InstancedMesh(b.geometry(), mat, 4); m.frustumCulled = false; m.count = 0; m.visible = false; m.castShadow = lod < 2; scene.add(m); boats.push({ mesh: m, kind: ki, lod });
+    const m = new InstancedMesh(b.geometry(), mat, 4); m.frustumCulled = false; m.count = 0; m.visible = false; m.castShadow = lod < 1; scene.add(m); boats.push({ mesh: m, kind: ki, lod });
   } });
   let sites: readonly Site[] = [], lods: number[] = [], season: Season = 'summer', pathMesh: Mesh | null = null, dirty = true;
   const lodOf = (cam: Vector3, s: Site) => { const d = Math.hypot(cam.x - s.x, cam.y - s.z, cam.z + s.y); return d < RINGS[0] ? 0 : d < RINGS[1] ? 1 : d < FAR ? 2 : -1; };

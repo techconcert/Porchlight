@@ -255,11 +255,6 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
     if (near && stoneW) return stoneWall(K, { at: (s, z, o) => Pt(s, 0.012 + o, z), n: N3, u: U3, s0: a0, s1: a1, z0, z1, seed: seed * 211 + arm * 53 + Math.round(a0 * 97) + Math.round(z0 * 61) * 7, row: 0.1, len: 1.15, slot: SLOT.STONEB + owner });
     if (near) return plaster(a0, a1, z0, z1);
     const top = z1 >= FH - 0.001 ? 0.84 : 0.95; // far copy: one flat quad, shaded under the eave and the head beam
-    if (stoneW) { // masonry: courses as toned bands (one quad each), so the stone still reads from afar
-      const nb = Math.max(1, Math.round((z1 - z0) / 0.1));
-      for (let j = 0; j < nb; j++) { const za = z0 + ((z1 - z0) * j) / nb, zb2 = z0 + ((z1 - z0) * (j + 1)) / nb, t = (j % 2 ? 0.86 : 1.02) * (z1 >= FH - 0.001 && j === nb - 1 ? 0.88 : 1); K.quad(Pt(a0, 0, za), Pt(a1, 0, za), Pt(a1, 0, zb2), Pt(a0, 0, zb2), slot, N3, [t * 0.9, t * 0.9, t, t]); }
-      return;
-    }
     K.quad(Pt(a0, 0, z0), Pt(a1, 0, z0), Pt(a1, 0, z1), Pt(a0, 0, z1), slot, N3, [0.97, 0.97, top, top]);
   };
   if (ext > 0) piece(-ext, 0, zb, FH); // a convex jetty corner: the wall runs on past the cell centre to meet the other wall of the turn
@@ -592,7 +587,7 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
       if (MUD && !WILD && !K.mid) for (let i = 0; i < 4; i++) { const sx = 0.09 + i * 0.2 + (r(20 + i) - 0.5) * 0.03; if (sx < LM - 0.03) K.beam(Pt(sx, 0, hz - 0.017), Pt(sx, 0, hz + 0.017), N3, 0.034, 0.03 + 0.01 * r(30 + i), tb, 0.9, 0.012); }
       if (MUD && !WILD && !K.mid && isDoor && op) K.beam(Pt(op.a1 - 0.05, 0.004, op.z1 + 0.012), Pt(op.a2 + 0.05, 0.004, op.z1 + 0.012), N3, 0.034, 0.03, tb, 0.9, 0.012); // palm-wood lintel over the arched door
     } else if (k2) { // one head beam per storey (the storey band), mitred round turns
-      band(K, k2, 0, LM, FH - 0.031, 0.027, 0.031, tb, 1, K.mid ? 3 : 6); // (ends on the floor line: no sliver of plaster above it, and nothing poking into the storey above)
+      band(K, k2, 0, LM, FH - 0.031, 0.027, 0.031, tb, 1, K.mid ? 2 : 6); // (ends on the floor line: no sliver of plaster above it, and nothing poking into the storey above)
     } else swp(ln(-ext, 0, hz, LM, hz, 6), E ? 0.024 : AL ? 0.016 : 0.027, tb); // (alpine: a slim head beam, not a log; eastern: the eave beam, kamoi)
     const wide = op && (kind === 'garage' || (shop && ground && kind === 'window'));
     if (flush && !wide && r(1) < 0.6 && !K.mid && !extras().clad && !V && !MUD && !HAB && !E) {

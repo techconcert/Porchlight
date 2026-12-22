@@ -90,7 +90,7 @@ transformed.y += abs(sw) * 0.006;`);
     return m;
   }));
   // Hand props of residents outdoors (the theme's acts: a watering can, a book), built in the person's local frame and drawn with the person's own transform.
-  const propMesh = (fill: (b: Builder) => void, cap = MAX_OUT) => { const b = new Builder(); fill(b); const m = new InstancedMesh(b.geometry(), withSkyOcc(new MeshLambertMaterial({ vertexColors: true })), cap); m.frustumCulled = false; m.count = 0; m.castShadow = true; scene.add(m); return m; };
+  const propMesh = (fill: (b: Builder) => void, cap = MAX_OUT) => { const b = new Builder(); fill(b); const m = new InstancedMesh(b.geometry(), withSkyOcc(new MeshLambertMaterial({ vertexColors: true })), cap); m.frustumCulled = false; m.count = 0; scene.add(m); return m; }; // (no shadow pass for hand-held things and dogs: a draw call each for a few pixels)
   const siteCap = theme().sites ? MAX_OUT + 12 : MAX_OUT; // (the crews at work sites hold props too)
   const actProps = allActs().filter((a) => a.prop).map((a) => ({ id: a.id, mesh: propMesh(a.prop!, siteCap), n: 0, cap: siteCap }));
   const propOf = new Map(actProps.map((p) => [p.id as string, p])); // (looked up per outing each frame: no closure, no search)

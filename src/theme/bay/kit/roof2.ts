@@ -271,8 +271,8 @@ export function buildRoof(cells: readonly RoofCellInfo[], warps: readonly Warp[]
   // Eave and verge: one fascia swept along every boundary loop (the rake of a gable is the same loop as the eave, so the bargeboard is continuous with the eave rim).
   const E = thatch ? THATCH_EAVE : { out: 1, down: 1 }, prof = (far ? FAR_PROFILE : fasciaProfile(mid ? 1 : 3)).map((q) => ({ ...q, a: q.a * E.out, b: q.b > 0 ? q.b : q.b * E.down })), fTone = thatch ? 0.96 : 0.88;
   for (const full of loops) {
-    // (the far copy thins the loop, but keeps the vertices a dormer is buried along)
-    const L = far && !full.some((v) => surf.bur.has(v) || surf.small.has(v)) ? thin(full.map((v) => surf.pos[v]!), true).map((i) => full[i]!) : full;
+    // (the mid and far copies thin the loop along straight runs, but keep the vertices a dormer is buried along)
+    const L = tier > 0 && !full.some((v) => surf.bur.has(v) || surf.small.has(v)) ? thin(full.map((v) => surf.pos[v]!), true, far ? FAR_SLACK : 0.008).map((i) => full[i]!) : full;
     const n = L.length, P = L.map((v) => surf.pos[v]!), on: V3[] = P.map((a, i) => { const b = P[(i + 1) % n]!, e = sub(b, a), l = Math.hypot(e[0], e[2]) || 1; return [-e[2] / l, 0, e[0] / l]; });
     const shr = L.map((v) => (surf.bur.has(v) ? 0.2 : surf.small.has(v) ? 0.6 : 1)); // the dormer fascia pinches into the main roof at its back
     const keep = L.map((v, i) => !(surf.bur.has(v) && surf.bur.has(L[(i + 1) % n]!))); // (edges buried in the main roof carry no fascia)
@@ -310,7 +310,7 @@ export function buildRoof(cells: readonly RoofCellInfo[], warps: readonly Warp[]
   };
   for (const ch of chains) if (ch.length >= 2) {
     const path = ch.map((v) => [surf.pos[v]![0], surf.pos[v]![1] + 0.012, surf.pos[v]![2]] as V3);
-    if (!far) { capMesh(tubeSweep(path, capR, mid ? 5 : 8, false), capTone); if (thatch) spars(path, mid ? 0.34 : 0.19); continue; }
+    if (!far) { capMesh(tubeSweep(path, capR, mid ? 5 : 8, false), capTone); if (thatch && !mid) spars(path, 0.19); continue; } // (the pegs are under a pixel beyond the near tier)
     // Far: a low tent of two faces along the thinned chain.
     const P = thin(path, false).map((i) => path[i]!), side = P.map((p, i): [V3, V3, V3] => { const d = sub(P[Math.min(P.length - 1, i + 1)]!, P[Math.max(0, i - 1)]!), l = Math.hypot(d[0], d[2]) || 1, ox = (-d[2] / l) * capR, oz = (d[0] / l) * capR; return [[p[0] + ox, p[1] - 0.03, p[2] + oz], [p[0], p[1] + capR * 0.8, p[2]], [p[0] - ox, p[1] - 0.03, p[2] - oz]]; });
     for (let i = 0; i + 1 < side.length; i++) for (const j of [0, 1]) {
