@@ -13,6 +13,8 @@ export interface Graph {
   level?: number[];
   /** Height of each node above the ground surface (R13 tubes: storeys up); absent: every node on the surface. */
   lift?: number[];
+  /** Absolute height of the nodes that do not stand on the ground (sky bridges, #203); sparse. */
+  abs?: (number | undefined)[];
 }
 
 export function addNode(g: Graph, x: number, y: number, level = 0): number {

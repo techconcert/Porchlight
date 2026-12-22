@@ -340,7 +340,7 @@ export class Town {
         const dx = P[n * 2]! - P[v * 2]!, dy = P[n * 2 + 1]! - P[v * 2 + 1]!, d = (dx * ux + dy * uy) / (ul * (Math.hypot(dx, dy) || 1));
         if (d > best) { best = d; w = n; }
       }
-      if (w >= 0 && hash(v, 83) % 2 === 0) quay.set(w, v); else head.add(v);
+      if (w >= 0 && !grid.islands && hash(v, 83) % 2 === 0) quay.set(w, v); else head.add(v); // (#203: no stone quay head sticking out into the clouds)
     }
     const dirty = (v: number) => { for (const q of grid.vertexQuads[v]!) this.markDirty(q); };
     for (const [w, v] of quay) if (this.quayOf.get(w) !== v) { dirty(w); dirty(v); }

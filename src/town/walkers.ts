@@ -84,6 +84,17 @@ export function smoothRoute(g: Graph, nodes: number[], from?: [number, number], 
     };
     hs = Array.from({ length: m }, (_, j) => (hs?.[j] ?? 0) + up(j));
   }
+  if (g.abs && hs && nodes.some((n) => g.abs![n] !== undefined)) {
+    // Sky bridges (#203): a leg with a bridge node takes its heights from the bridge, not from the ground (there is none below).
+    const m = pts.length / 2;
+    for (let j = 0; j < m; j++) {
+      const i = Math.min(Math.max(Math.floor((j - 1) / 2), 0), m / 2 - 2), t = j === 0 ? 0 : j === m - 1 ? 1 : (j - 1) % 2 ? 0.75 : 0.25, c = (k: number) => Math.min(Math.max(k, 0), nodes.length - 1);
+      const a = nodes[c(i - (from ? 1 : 0))]!, b = nodes[c(i + 1 - (from ? 1 : 0))]!;
+      if (g.abs[a] === undefined && g.abs[b] === undefined) continue;
+      const ha = g.abs[a] ?? g.h!(g.x[a]!, g.y[a]!), hb = g.abs[b] ?? g.h!(g.x[b]!, g.y[b]!);
+      hs[j] = ha + (hb - ha) * t;
+    }
+  }
   return { pts, cum, cross, hs };
 }
 

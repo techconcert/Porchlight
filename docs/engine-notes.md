@@ -34,3 +34,8 @@ How the shared engine behaves, for anyone changing it. What things should look l
 
 ## Saves and codes
 - Each world has its own save. Island codes hold the seed plus the differences and must always load, including codes from older releases. The order of `WORLDS` in the registry is part of the format: only append.
+
+## Floating islands (Cloudrest, `Theme.islands`)
+- The grid covers the whole disc; land is a mask the player edits (`src/town/islands.ts`). Each island floats at its own height (`grid.lift`), and ground that joins up takes one height.
+- A land edit changes the grid in place, then makes the world's occupancy and graphs again over it, pruning what may no longer stand. Sky bridges are pairs of landing vertices (`src/town/bridges.ts`).
+- Codes and saves made before the islands load onto the old single island.

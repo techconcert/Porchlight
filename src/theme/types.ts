@@ -185,7 +185,7 @@ export interface EventKit {
   pole(b: Builder, h: number): void;
 }
 
-export type Tool = 'house' | 'road' | 'pier' | 'shop' | 'river' | 'demolish' | 'tree' | 'paint' | 'raise' | 'lower' | 'field';
+export type Tool = 'house' | 'road' | 'pier' | 'shop' | 'river' | 'demolish' | 'tree' | 'paint' | 'raise' | 'lower' | 'field' | 'bridge';
 
 /** Words of the theme (the tool ids and their labels and icons are `Theme.tools`). */
 export interface ThemeText {
@@ -238,6 +238,8 @@ export interface PierLook {
 }
 export interface Theme {
   id: string;
+  /** Floating islands (#203, Cloudrest): the map is an archipelago, the Raise and Lower tools raise and break land, and the Bridge tool ties islands. */
+  islands?: boolean;
   /** Mills with a waterwheel and cobbled junction squares (Hearthmoor); absent in the Bay. */
   village?: VillageKit;
   /** Work sites and the jobs at them (R9-TS-18, R11); absent in the Bay: no sites, shop jobs only. */
