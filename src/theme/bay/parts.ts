@@ -1,4 +1,5 @@
 // The Bay's fill of the newer sub-kits (R9-TS-03): sky, surround, open sea, mobility, residents, sound and tools. Mirrors what the engine code still reads from the older fields (see the TODO(R9-TS-xx) markers in src/theme/kits.ts).
+import { bayCast } from './cast';
 import type { MobilityKit, OpenSeaKit, ResidentsKit, SkyKit, SurroundKit } from '../kits';
 import { palette } from './palette';
 import { beam, blob, col } from '../geo';
@@ -26,7 +27,7 @@ const DAYTIME: readonly (readonly [number, number])[] = [[9.5, 16], [18.3, 19.3]
 const TIN = col(0x6f8fa8), COVER = col(0xc4543f);
 /** Today's acts, with the hour windows of town/outdoors.ts and town/strolls.ts, the moods of `moodOf`, the spot picks (a terrace waters on an odd hash and reads on an even one; a garden waters on an even one and tends on an odd one; a window box waters) and the hand props. */
 export const residents: ResidentsKit = {
-  figure: person,
+  figure: person, cast: bayCast,
   words: { home: 'house', work: 'shop' },
   day: { leaveHome: [7, 9], leaveWork: [16.5, 18] },
   acts: [

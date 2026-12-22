@@ -1,4 +1,4 @@
-import type { Seat } from './people';
+import type { Character, Seat } from './people';
 // Sub-kit contracts of a world theme (R9-TS-03). Sky, surround, open sea, mobility, residents, sound, tools and the building rules are defined here so a world can fill them now;
 // the render, sim and audio code that should read them moves over in phase B (the TODO(R9-TS-xx) markers name the issue). Until then the engine still reads the older fields they mirror.
 import type { ShellKit } from '../render/shells';
@@ -140,6 +140,8 @@ export type FigureBuilder = (b: Builder, kind: PersonKind, x: number, z: number,
  */
 export interface ResidentsKit {
   figure: FigureBuilder;
+  /** The eight characters `figure` draws (theme/people.ts); absent with `species`. */
+  cast?: readonly Character[];
   acts: readonly ActDef[];
   /** Words for where a resident sleeps and where they work (the follow card: "Lives in a 2-storey house"). */
   words: { home: string; work: string };

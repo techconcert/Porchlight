@@ -353,6 +353,9 @@ export class Pedestrians {
     return w && w.state === 'walk' ? { key, x: w.x, y: w.y, z: w.z, act: this.act(w) } : undefined;
   }
 
+  /** The work site kind a resident staffs, if their job is a slot at one. */
+  siteKindOf(key: number): string | undefined { const r = this.walkers.get(key); return r && this.crew.kindOf(r.work); }
+
   /** Where resident `key` is and what they do, for the follow camera and card (#67): as drawn when visible, otherwise at the door of the building they are in (or on the road in a car). Undefined: no such resident. */
   where(key: number): (Actor & { visible: boolean }) | undefined {
     const w = this.walkers.get(key);

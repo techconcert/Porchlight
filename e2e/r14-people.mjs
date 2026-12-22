@@ -1,5 +1,5 @@
 // R14 people (#206) and animals and vehicles (#207): one turnaround sheet per world, drawn with the game's own instanced meshes and shaders.
-// People (default): the eight variants from the front, side and back, then walking, at work (with the tool) and sitting.
+// People (default): the world's eight characters from the front, side and back, then walking, at work (with the tool) and sitting.
 // SHEET=animals: every animal and vehicle of the world from four sides-ish: three quarter, side, walking/rolling, and far (the light version); Wildwood's species also lying down, grazing and with a young one.
 // Run: WORLD=bay|hearthmoor|frostfjord|lantern|oasis|cloudrest|reddust|kelp|wildwood CHROME_PATH=/opt/pw-browsers/chromium PORT=5181 [SHEET=animals] node e2e/r14-people.mjs  -> $OUT<world>.jpg (default /tmp/people/ or /tmp/animals/)
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -40,6 +40,8 @@ const people = async () => {
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const g = cv.getContext('2d'); g.drawImage(r.domElement, 0, 0); g.fillStyle = '#23302a'; g.font = 'bold 22px sans-serif';
   g.fillText(`${theme().id}: front, side, back, walking, working (${act.id}), sitting`, 12, 26);
+  g.font = 'bold 15px sans-serif';
+  theme().residents.cast?.forEach((m, i) => g.fillText(m.name, W / 2 + (i - 3.5) * 0.43 * (W / 3.6) - g.measureText(m.name).width / 2, H - 8));
   return cv.toDataURL('image/jpeg', 0.9);
 };
 

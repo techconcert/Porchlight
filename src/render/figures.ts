@@ -1,12 +1,11 @@
-import { BufferGeometry, Color, DoubleSide, FrontSide, MeshBasicMaterial, Vector3, Float32BufferAttribute, InstancedBufferAttribute, InstancedMesh, MeshLambertMaterial, Object3D, type PerspectiveCamera, type Scene } from 'three';
+import { BufferGeometry, Color, DoubleSide, FrontSide, Matrix4, MeshBasicMaterial, Vector3, Float32BufferAttribute, InstancedBufferAttribute, InstancedMesh, MeshLambertMaterial, Object3D, type PerspectiveCamera, type Scene } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MAX_CARS, MAX_VISIBLE_WALKERS, PROP_RINGS } from '../config';
 import { beam, blob, Builder, col } from '../theme/geo';
 import { theme } from '../theme';
-import { BLUSH, FIGURE_SCALE, HAIRS, HIP, KID_SCALE, PART, VARIANTS } from '../theme/people';
+import { BLUSH, FIGURE_SCALE, HAIRS, HIP, KID_SCALE, PART, handShift, neckScale } from '../theme/people';
 import { CREATURES, placeCreature } from '../theme/creatures';
 import { withPools } from './pools';
-import type { PersonKind } from '../theme/types';
 import type { VehicleKind } from '../theme/kits';
 import type { Wear } from '../theme/ambience';
 import type { Season } from '../town/season';
@@ -106,8 +105,9 @@ const lodOf = (d: number, rings: readonly number[]) => (d < rings[0]! ? 0 : d < 
 
 const attr = (n: number, size: number) => { const a = new InstancedBufferAttribute(new Float32Array(n * size), size); a.setUsage(35048); return a; };
 
-export function createPeds(scene: Scene, camera: PerspectiveCamera) {
-  const N = MAX_VISIBLE_WALKERS, species = theme().residents.species, nv = species?.count ?? VARIANTS.length, kinds: PersonKind[] = Array.from({ length: nv }, (_, i) => VARIANTS[i % VARIANTS.length]!.kind), o = new Object3D(), everyday = theme().props.coats.map((c) => new Color().setRGB(c[0], c[1], c[2]));
+/** `siteOf` says which work site kind a resident (by walker key) staffs, if any: they are drawn as the cast member for that job. */
+export function createPeds(scene: Scene, camera: PerspectiveCamera, siteOf: (key: number) => string | undefined = () => undefined) {
+  const N = MAX_VISIBLE_WALKERS, species = theme().residents.species, cast = theme().residents.cast ?? [], nv = species?.count ?? cast.length, o = new Object3D(), everyday = theme().props.coats.map((c) => new Color().setRGB(c[0], c[1], c[2]));
   let coats = everyday;
   const idle = { value: 0 };
   const skins = theme().palette.skin.map((c) => new Color(c)), hairs = (theme().residents.hairs ?? HAIRS).map((c) => new Color(c));
@@ -126,10 +126,14 @@ export function createPeds(scene: Scene, camera: PerspectiveCamera) {
     return withSkyOcc(withPools(m));
   };
   const mat = pedMat();
+  const kid = cast.map((m) => m.kind === 'kid'), shifts = cast.map((m) => new Matrix4().makeTranslation(...handShift(m))), necks = cast.map(neckScale);
+  const jobs = new Map<string, number[]>();
+  cast.forEach((m, v) => m.jobs?.forEach((job) => jobs.set(job, [...(jobs.get(job) ?? []), v])));
+  const moved = new Matrix4();
   // meshes[variant][lod]; each has its own per-instance attributes. With animals, a household's member walking may have a young one at its heels.
   const cap = species ? N * 2 : N;
-  const meshes = kinds.map((k, v) => [0, 1, 2].map((lod) => {
-    const b = new Builder(); theme().residents.figure(b, k, 0, 0, 0, lod, v + 1, MARK);
+  const meshes = Array.from({ length: nv }, (_, v) => [0, 1, 2].map((lod) => {
+    const b = new Builder(); theme().residents.figure(b, cast[v]?.kind ?? 'adult', 0, 0, 0, lod, v + 1, MARK);
     const g = b.geometry();
     if (species) rigAttributes(g, cap); else for (const [name, size] of [['aTint', 3], ['aPhase', 1], ['aSkin', 3], ['aHair', 3], ['aAct', 3]] as const) g.setAttribute(name, attr(N, size));
     const m = new InstancedMesh(g, mat, cap);
@@ -165,10 +169,10 @@ export function createPeds(scene: Scene, camera: PerspectiveCamera) {
       for (const [name, size] of [['aTint', 3], ['aSkin', 3], ['aHair', 3], ['aAct', 3], ['aPhase', 1]] as const) g.setAttribute(name, attr(cap, size));
       m.material = mat;
     } else g.translate(0, 0, 0.12).scale(1.3, 1.3, 1.3); // (in front of a muzzle, not inside the body)
-    return m;
+    return { mesh: m, hand: held };
   };
   const siteCap = theme().sites ? MAX_OUT + 12 : MAX_OUT; // (the crews at work sites hold props too)
-  const actProps = allActs().filter((a) => a.prop).map((a) => ({ id: a.id, mesh: heldMesh(a.prop!, siteCap), n: 0, cap: siteCap }));
+  const actProps = allActs().filter((a) => a.prop).map((a) => ({ id: a.id, ...heldMesh(a.prop!, siteCap), n: 0, cap: siteCap }));
   const propOf = new Map(actProps.map((p) => [p.id as string, p])); // (looked up per outing each frame: no closure, no search)
   // Evening companions (#75), in the person's frame: a dog on a leash ahead of the left hand, a lantern in the right hand (unlit material, so it keeps its colour at dusk; its halo is a sprite, see render/bubbles.ts).
   const pal = theme().palette, ironC = col(pal.iron), lampC = col(pal.lamp), leash = col(pal.awning);
@@ -244,7 +248,11 @@ export function createPeds(scene: Scene, camera: PerspectiveCamera) {
       if (total === N) break; // (full: the later lists stop at their first figure too)
       const kind = (w as Outing).kind;
       let v = species ? w.look[1] % nv : (w.look[1] * 3 + w.look[2] + w.look[0]) % nv;
-      if (!species && kind !== undefined && kinds[v] === 'kid') v = 0; // (children do not work)
+      if (!species) {
+        const site = jobs.size ? siteOf((w as Walker).key) : undefined, crewOf = site === undefined ? undefined : jobs.get(site);
+        if (crewOf) v = crewOf[w.look[0] % crewOf.length]!;
+        else if (kind !== undefined && kid[v]) v = 0; // (children do not work)
+      }
       const lod = lodOf(Math.hypot(cp.x - w.x, cp.y - 0.15, cp.z + w.y), RINGS_P), m = meshes[v]![lod]!, i = n[v]![lod]!++;
       let heading = Math.atan2(w.dx, -w.dy);
       const was = facing.get(w);
@@ -258,7 +266,7 @@ export function createPeds(scene: Scene, camera: PerspectiveCamera) {
       const hold = held ? 1 : 0, motion = held ? WORK_MOTION[kind!] ?? 0 : 0, crouch = Math.min(1, Math.max(0, (1 - (w.squash ?? 1)) * 2));
       if (held && held.n < held.cap) {
         if (!species) { const g = held.mesh.geometry; g.getAttribute('aAct').setXYZ(held.n, hold, motion, crouch); g.getAttribute('aPhase').setX(held.n, phase); }
-        put(held.mesh, held.n++);
+        if (!species && held.hand) held.mesh.setMatrixAt(held.n++, moved.multiplyMatrices(o.matrix, shifts[v]!)); else put(held.mesh, held.n++);
       }
       const mate = (w as Stroller).companion;
       if (mate === 'dog') { dog.geometry.getAttribute('aPhase').setX(nDog, phase); put(dog, nDog++); }
@@ -277,12 +285,12 @@ export function createPeds(scene: Scene, camera: PerspectiveCamera) {
         continue;
       }
       if (on && lod < 2) { // (a child's neck sits lower)
-        const m2 = worn[on], y0 = o.position.y, child = kinds[v] === 'kid'; keep.copy(o.scale); if (child) o.scale.multiplyScalar(KID_SCALE); o.updateMatrix();
+        const m2 = worn[on]; keep.copy(o.scale); const [wide2, high] = necks[v]!; o.scale.x *= wide2; o.scale.z *= wide2; o.scale.y *= high; if (kid[v]) o.scale.multiplyScalar(KID_SCALE); o.updateMatrix();
         m2.setColorAt(nWorn, wearShade[(w.look[1] + w.look[0] * 3) % wearShade.length]!); m2.setMatrixAt(nWorn++, o.matrix);
-        o.scale.copy(keep); o.position.y = y0; o.updateMatrix();
+        o.scale.copy(keep); o.updateMatrix();
       }
       if (open > 0.05) {
-        keep.copy(o.scale); o.scale.set(sc * open, sc * 1.17, sc * open); if (kinds[v] === 'kid') o.scale.multiplyScalar(0.8); o.updateMatrix();
+        keep.copy(o.scale); o.scale.set(sc * open, sc * (1.17 * necks[v]![1] + (cast[v]!.tall ?? 0) * 3), sc * open); if (kid[v]) o.scale.multiplyScalar(0.8); o.updateMatrix();
         umbrella.setColorAt(total, shade[(w.look[0] + w.look[1]) % shade.length]!); umbrella.setMatrixAt(total, o.matrix);
         o.scale.copy(keep); o.updateMatrix();
       }

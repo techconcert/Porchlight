@@ -1,6 +1,7 @@
 // The shared resident model (R14, #206): an original toy figure, about 2.6 heads tall, built in code. One lofted body from the hem to the neck (collar, hem and belt are bands of that surface), limbs that are single
-// tubes with a bending elbow and knee, mitten hands with a thumb, rounded shoes, a round head with a face and sculpted hair (eight styles). Every world dresses it through an `Outfit`; the three detail levels are
-// the same shapes with fewer segments, so nothing pops.
+// tubes with a bending elbow and knee, mitten hands with a thumb, rounded shoes, a round head with a face. Every world has its own cast of eight `Character`s (theme/<world>/cast.ts): body proportions, hair,
+// headgear, clothes, face details and a signature item (hair shapes: theme/hairkit.ts). The proportions are one smooth warp of the finished model, so clothes and items follow the body without gaps. The three
+// detail levels are the same shapes with fewer segments, so nothing pops.
 // Animation: every vertex carries `aRig` = (part, side, weight of the lower segment, hip height), which the figure shader reads (render/figures.ts). `sit` bakes a seated pose for figures that never move.
 // Colours: coat, skin, hair and blush are markers (magenta, cyan, yellow, green) that the shader swaps per resident; when the caller passes a real coat colour (a static figure such as a rower) the real skin and hair of the seed are baked instead.
 import type { BufferGeometry } from 'three';
@@ -16,25 +17,13 @@ export const SKINS = [0xfbd7b8, 0xf2c29a, 0xdfa678, 0xc4875a, 0xa06a44, 0x7c4c32
 /** Default hair colours (hex) when a theme names none: black, dark brown, chestnut, ginger, blond, auburn. */
 export const HAIRS = [0x2b2028, 0x4a2c20, 0x7a4526, 0xc4642c, 0xe8bc5a, 0x8a3a24];
 const GREY = col(0xd2cbc4);
+/** Every world's cast has this many members (the figure seeds are 1 to this). */
+export const CAST_SIZE = 8;
 
 /** Figure parts as the shader knows them (`aRig.x`). PROP: a hand-held thing that follows the right forearm; STILL: a thing on the ground that never moves. */
 export const PART = { BODY: 0, LEG: 1, ARM: 2, HEAD: 3, SKIRT: 4, PROP: 5, STILL: 6 } as const;
 /** Model heights (before the scale): hip, and the factor from the model frame to the world. */
 export const HIP = 0.086, FIGURE_SCALE = 1.4, KID_SCALE = 0.74;
-
-/** Hair styles. */
-export const STYLE = { SHORT: 0, PONYTAIL: 1, BOB: 2, CURLS: 3, BRAID: 4, BALD: 5, LONG: 6, BUN: 7 } as const;
-/** The variants the game draws (seed 1 to 8): kind, hair style, girth, elder. */
-export const VARIANTS: readonly { kind: PersonKind; style: number; girth: number; elder?: true }[] = [
-  { kind: 'adult', style: STYLE.SHORT, girth: 1 },
-  { kind: 'kid', style: STYLE.PONYTAIL, girth: 0.96 },
-  { kind: 'dress', style: STYLE.BOB, girth: 0.94 },
-  { kind: 'adult', style: STYLE.CURLS, girth: 1.14 },
-  { kind: 'dress', style: STYLE.BRAID, girth: 1 },
-  { kind: 'adult', style: STYLE.BALD, girth: 1.08, elder: true },
-  { kind: 'dress', style: STYLE.LONG, girth: 0.92 },
-  { kind: 'dress', style: STYLE.BUN, girth: 1.1, elder: true },
-];
 
 /** Where a head covering (hair, hood, scarf, cap) ends, as heights in head radii at the front, the sides and the back (below 0 it hangs under the head's middle). `flare` widens a hanging hem, `lift` puffs the crown. */
 export interface Edge { front: number; side: number; back: number; flare?: number; lift?: number }
@@ -47,16 +36,23 @@ export interface PersonCtx {
   b: Builder; kind: PersonKind; seed: number; lod: number;
   /** The coat (marker), skin (marker) and hair (marker; grey on elders), shaded by k. */
   coat: (k?: number) => RGB; skin: (k?: number) => RGB; hair: (k?: number) => RGB;
-  /** The head centre and radius, the hem of the body loft, the man/woman/child/elder flags, the hair style, the body's girth. */
-  headY: number; hr: number; hem: number; child: boolean; woman: boolean; elder: boolean; style: number; girth: number;
+  /** The head centre and radius, the hem of the body loft, the child/elder flags, the body's girth; `seated`: on a bench, a thwart or at a wheel (leave out tall or long things). */
+  headY: number; hr: number; hem: number; child: boolean; elder: boolean; girth: number; seated: boolean;
+  /** An ellipsoid that turns with the head wherever it sits (hair knots, curls, buns). */
+  knot: (at: V, r: V, colour: RGB, q?: number) => void;
+  /** Build parts rigged as a whole to the head, the body, or a hand (-1 left, 1 right: things held swing with that arm; `handAt` is where it is). */
+  on: (part: 'head' | 'body' | -1 | 1, build: () => void) => void;
+  handAt: (side: -1 | 1) => V;
   /** A smooth ellipsoid at centre c with radii r; `boxy` below 1 squares it off (packs, chest boxes). */
   ell: (c: V, r: V, colour: RGB, q?: number, boxy?: number) => void;
   /** A surface about the upright axis through rings (bottom up), all round or from azimuth a0 to a1 (0 is the front). Parts high up turn with the head. */
   loft: (rings: Ring[], q?: number, a0?: number, a1?: number) => void;
-  /** A tube along points with radii and a colour per point. */
-  tube: (pts: V[], radii: number[], colours: RGB[]) => void;
+  /** A tube along points with radii and a colour per point (or one colour). */
+  tube: (pts: V[], radii: number[], colours: RGB[] | RGB) => void;
   /** A thick shell around the head (radius `scale` head radii) down to the edge: hair, caps, hoods, scarves. */
-  shell: (scale: number, edge: Edge, colour: RGB) => void;
+  shell: (scale: number, edge: Edge, colour: RGB, strands?: boolean) => void;
+  /** A closed solid over an outline, bulging to the points `a` and `z` on its two sides: shields, kites, fins, wings, parasols, blades. `colour(j, side)` by outline point. */
+  slab: (outline: V[], a: V, z: V, colour: RGB | ((j: number, side: number) => RGB)) => void;
   /** A soft oval decal on the head (or on a shell of `scale`): azimuth from the front, elevation, half width and height (head radii). `bend` curves it (a smile). */
   patch: (az: number, el: number, w: number, h: number, colour: RGB, scale?: number, bend?: number) => void;
   /** A round plate on a sphere of `s` head radii about the head (visors, masks, goggles): azimuth, elevation, half width and height (radians). */
@@ -93,57 +89,111 @@ export interface Outfit {
   cuffWidth?: number;
   /** Bands of the body: collar, hem, belt, stripes. */
   trims?: (c: PersonCtx) => Trim[];
-  /** 'show' draws the hair of the style, 'under' the hair that shows below a hat or cap, 'none' none (a hood or helmet covers the head). */
-  hair?: (c: PersonCtx) => 'show' | 'under' | 'none';
+  /** The hair (theme/hairkit.ts); absent: none shows (bald, or a hood, veil or helmet covers the head). */
+  hair?: (c: PersonCtx) => void;
   /** No face (a full visor). */
   noFace?: boolean;
+  /** A raised wooden sole under each shoe (clogs). */
+  clogs?: RGB;
   /** Girth factor (suits are bulkier). */
   girth?: number;
   /** Shoe length factor (flippers). */
   shoeLen?: number;
-  /** Hats, hoods, packs, aprons, cloaks. Runs at every detail level; check `c.lod`. */
+  /** Hats, hoods, packs, aprons, cloaks, items. Runs at every detail level; check `c.lod`. */
   dress?: (c: PersonCtx) => void;
 }
 
-const EYE = col(0x2a1a1c), MOUTH = col(0xa0453f), WHITE = col(0xffffff), SHOE = col(0x5e3a28), CLOTH = [col(0x34466e), col(0xd8c6a4), col(0x4a3a34), col(0x6a7a5a)];
-const HAIRLINE: Edge[] = [
-  { front: 0.52, side: 0.0, back: -0.45, lift: 0.07 }, // short
-  { front: 0.46, side: -0.1, back: -0.45 }, // ponytail
-  { front: 0.42, side: -0.78, back: -0.86, flare: 0.2, lift: 0.04 }, // bob
-  { front: 0.5, side: -0.3, back: -0.62, lift: 0.08 }, // curls
-  { front: 0.5, side: -0.2, back: -0.55 }, // braid
-  { front: 0.6, side: 0.1, back: -0.4 }, // bald (the fringe only)
-  { front: 0.46, side: -1.0, back: -1.45, flare: 0.16, lift: 0.03 }, // long
-  { front: 0.52, side: -0.1, back: -0.5 }, // bun
-];
+/** Body proportions, each a factor of the plain figure (default 1; `belly` is how far it stands out, model units, default 0). */
+export interface Build { leg?: number; torso?: number; width?: number; shoulders?: number; hips?: number; belly?: number; head?: number; stoop?: number }
+export interface Face {
+  beard?: 'full' | 'long' | 'goatee' | 'moustache' | 'stubble';
+  /** Default: the hair colour. */
+  beardColour?: RGB;
+  brows?: 'thick' | 'thin' | 'none';
+  /** Frame colour. */
+  glasses?: RGB;
+  freckles?: true; wrinkles?: true;
+  ears?: true;
+}
+/** One member of a world's cast. */
+export interface Character extends Outfit {
+  name: string;
+  kind: PersonKind;
+  elder?: true;
+  build?: Build;
+  face?: Face;
+  /** A fixed hair colour (default: the resident's own; elders grey). */
+  hairColour?: RGB;
+  /** Work site kinds this one staffs (theme/<world>/sites.ts). */
+  jobs?: readonly string[];
+  /** Extra height of the headgear over a plain head, model units (umbrellas open above it). */
+  tall?: number;
+}
 
+/** The character a resident of figure seed `seed` (1 to the cast's size) is; children and grown-ups are never swapped for one another. */
+export function castMember(cast: readonly Character[], seed: number, kind: PersonKind): Character {
+  const n = Math.abs(seed - 1) % cast.length, c = cast[n]!;
+  if ((c.kind === 'kid') === (kind === 'kid')) return c;
+  const same = cast.filter((e) => (e.kind === 'kid') === (kind === 'kid'));
+  return same[n % same.length] ?? c;
+}
+/** A world's figure builder from its cast; `coat` for baked figures that pass none. */
+export const castFigure = (cast: readonly Character[], coat: RGB): FigureBuilder => (b, kind, x, z, yaw, lod, seed = 1, coatCol, sit) =>
+  buildPerson(b, kind, x, z, yaw, lod, seed, coatCol ?? coat, castMember(cast, seed, kind), sit);
+
+const EYE = col(0x2a1a1c), MOUTH = col(0xa0453f), WHITE = col(0xffffff), SHOE = col(0x5e3a28), CLOTH = [col(0x34466e), col(0xd8c6a4), col(0x4a3a34), col(0x6a7a5a)];
 const smooth01 = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const TAU = Math.PI * 2;
+
+
+/** The proportions of a character as one smooth map of the plain model (model units, before the scale). */
+function warpOf(build: Build, elder: boolean): (p: V) => V {
+  const { leg = 1, torso = 1, shoulders = 1, hips = 1, belly = 0, head = 1, stoop = elder ? 0.013 : 0 } = build;
+  const bump = (y: number, at: number, w: number) => { const u = (y - at) / w; return Math.abs(u) < 1 ? (1 - u * u) ** 2 : 0; };
+  return (p) => {
+    let [x, y, z] = p;
+    z += smooth01(0.12, 0.215, y) * stoop; // the back rounds, shoulders and head come forward; the legs stay upright
+    if (head !== 1) { const s = 1 + (head - 1) * smooth01(0.164, 0.19, y); x *= s; z *= s; y = 0.174 + (y - 0.174) * s; }
+    x *= (1 + (shoulders - 1) * bump(p[1], 0.148, 0.035)) * (1 + (hips - 1) * bump(p[1], 0.09, 0.04));
+    if (belly) { const k = bump(p[1], 0.11, 0.04) * (1 - smooth01(0.036, 0.056, Math.abs(p[0]))); x *= 1 + belly * 9 * k; if (p[2] > 0) z += belly * k * smooth01(0, 0.02, p[2]); }
+    return [x, y < HIP ? y * leg : y < 0.167 ? HIP * leg + (y - HIP) * torso : HIP * leg + (0.167 - HIP) * torso + (y - 0.167), z];
+  };
+}
+const HAND = (side: number, girth: number): V => [side * 0.0635 * (girth * 0.5 + 0.5), 0.078, 0.008];
+/** How far a character's right hand is from the plain figure's, in the person's frame: a held thing (an act's prop) moves by this. */
+export function handShift(ch: Character): V {
+  const g = (ch.girth ?? 1) * (ch.build?.width ?? 1), a = warpOf(ch.build ?? {}, false)(HAND(1, g)), k = (ch.kind === 'kid' ? KID_SCALE : 1) * FIGURE_SCALE;
+  return [(a[0] - HAND(1, 1)[0]) * k, (a[1] - HAND(1, 1)[1]) * k, 0];
+}
+/** A character's neck height and shoulder width as factors of the plain figure's (scarves and umbrellas). */
+export function neckScale(ch: Character): [width: number, height: number] {
+  return [(ch.build?.width ?? 1) * (ch.girth ?? 1), warpOf(ch.build ?? {}, false)([0, 0.167, 0])[1] / 0.167];
+}
 
 /** A baked pose for figures that never move: on a bench or a thwart, astride an animal, or caught mid-step. */
 export type Seat = false | 'sit' | 'astride' | 'stride';
 
-export function buildPerson(b: Builder, kind: PersonKind, x: number, z: number, yaw: number, lod: number, seed = 1, coatCol?: RGB, o: Outfit = {}, sit: Seat = false): void {
-  const xf = b.xf, cs = Math.cos(yaw), sn = Math.sin(yaw), child = kind === 'kid', woman = kind === 'dress';
-  const n8 = Math.abs(seed - 1) % VARIANTS.length, table = VARIANTS[n8]!;
-  const same = VARIANTS.filter((e) => e.kind === kind), vary = table.kind === kind ? table : same[n8 % same.length]!;
-  const k = (child ? KID_SCALE : 1) * FIGURE_SCALE, elder = !!vary.elder, gk = (o.girth ?? 1) * vary.girth;
-  const live = !!coatCol && coatCol[1] < 0.01 && Math.abs(coatCol[0] - coatCol[2]) < 0.01 && coatCol[0] > 0.15;
-  const baseCoat = coatCol ?? col(0x5b83c7), sk = live ? SKIN_MARK : col(SKINS[(seed * 3) % SKINS.length]!), hr0 = live ? HAIR_MARK : col(HAIRS[seed % HAIRS.length]!);
+export function buildPerson(b: Builder, kind: PersonKind, x: number, z: number, yaw: number, lod: number, seed: number, coatCol: RGB, o: Character, sit: Seat = false): void {
+  const xf = b.xf, cs = Math.cos(yaw), sn = Math.sin(yaw), child = kind === 'kid';
+  const k = (child ? KID_SCALE : 1) * FIGURE_SCALE, elder = !!o.elder, build = o.build ?? {}, gk = (o.girth ?? 1) * (build.width ?? 1), leg = build.leg ?? 1;
+  const live = coatCol[1] < 0.01 && Math.abs(coatCol[0] - coatCol[2]) < 0.01 && coatCol[0] > 0.15;
+  const baseCoat = coatCol, sk = live ? SKIN_MARK : col(SKINS[(seed * 3) % SKINS.length]!), hr0 = o.hairColour ?? (elder ? GREY : live ? HAIR_MARK : col(HAIRS[seed % HAIRS.length]!));
   const blush: RGB = live ? BLUSH_MARK : [sk[0] * BLUSH[0], sk[1] * BLUSH[1], sk[2] * BLUSH[2]];
   const hr = child ? 0.058 : 0.052, headY = child ? 0.214 : 0.218;
-  const lower = o.lower ?? 'trousers', H = HIP * k;
-  // an elder's shoulders and head come forward a little (the back rounds; the legs stay upright); a seated figure has its thighs forward and its hips down on the seat
-  b.xf = (p) => { const zz = p[2] + (elder ? smooth01(0.12, 0.215, p[1]) * 0.013 : 0); return xf([(p[0] * cs + zz * sn) * k + x, p[1] * k, (-p[0] * sn + zz * cs) * k + z]); };
+  const lower = o.lower ?? 'trousers', H = HIP * k * leg, warp = warpOf(build, elder);
+  // (a seated figure has its thighs forward and its hips at the plain figure's height, so it sits on the seat whatever its legs)
+  const lift = sit === 'sit' || sit === 'astride' ? HIP * (1 - leg) : 0;
+  b.xf = (p) => { const q = warp(p); return xf([(q[0] * cs + q[2] * sn) * k + x, (q[1] + lift) * k, (-q[0] * sn + q[2] * cs) * k + z]); };
   const prevRig = b.rig;
-  const n = (full: number) => Math.max(4, Math.round(full * [1, 0.62, 0.42][lod]!));
+  const n = (full: number) => Math.max(4, Math.round(full * [1, 0.56, 0.38][lod]!));
   let part = 0;
   const surface = (rows: V[][], colour: (i: number, j: number) => RGB, opt: { inside?: V; out?: V; open?: boolean }) => b.add(rows, (i, j) => colour(i, j), { wrapJ: !opt.out && !opt.open, group: `h${part++}`, ...opt });
   const ring = (cols: number, f: (a: number) => V) => Array.from({ length: cols }, (_, j) => f((j / cols) * TAU));
   const rigged = (id: number, side: number, low: (p: V) => number) => { b.rig = (p) => [id, side, low(p), H]; };
   const none = () => 0;
-  /** Parts high up turn with the head. */
-  const place = (y: number) => rigged(y > 0.172 ? PART.HEAD : PART.BODY, 0, none);
+  /** Parts high up turn with the head (unless built `on` something). */
+  let holding: 'head' | 'body' | -1 | 1 | null = null;
+  const place = (y: number) => (typeof holding === 'number' ? rigged(PART.ARM, holding, () => 1) : rigged(holding === 'head' || (holding === null && y > 0.172) ? PART.HEAD : PART.BODY, 0, none));
   /** A seated figure's legs: thighs forward, shins down, the hips on the seat; astride, the legs hang down both flanks (baked). */
   const seat = (p: V, low: number): V => {
     if (!sit) return p;
@@ -153,7 +203,13 @@ export function buildPerson(b: Builder, kind: PersonKind, x: number, z: number, 
     return astride ? [q[0] + Math.sign(q[0]) * Math.max(0, HIP - p[1]) * 0.8, q[1], q[2]] : q;
   };
 
+  /** Small things take fewer segments, and specks are left out further away. */
+  const fine = (size: number) => (size > 0.018 ? 1 : size > 0.009 ? 0.72 : 0.55);
+  const speck = (size: number) => lod > 0 && size < (lod === 1 ? 0.0045 : 0.0105);
   const ell = (c: V, r: V, colour: RGB, q = 1, boxy = 1) => {
+    const size = Math.max(...r);
+    if (speck(size)) return;
+    q *= fine(size);
     const R = Math.max(3, Math.round(n(8) * q)), C = Math.max(4, Math.round(n(12) * q)), sq = (v: number) => (boxy === 1 ? v : Math.sign(v) * Math.abs(v) ** boxy);
     place(c[1]);
     surface(Array.from({ length: R + 1 }, (_, i) => { const t = (i / R) * Math.PI, s = sq(Math.sin(t)), y = c[1] - r[1] * sq(Math.cos(t)); return ring(C, (a) => [c[0] + r[0] * s * sq(Math.sin(a)), y, c[2] + r[2] * s * sq(Math.cos(a))]); }), () => colour, { inside: c });
@@ -166,7 +222,9 @@ export function buildPerson(b: Builder, kind: PersonKind, x: number, z: number, 
   };
   const loft = (rings: Ring[], q = 1, a0 = 0, a1 = TAU) => { place((rings[0]![0] + rings[rings.length - 1]![0]) / 2); sheet(rings, q, a0, a1); };
   const pipe = (pts: V[], radii: number[], colours: RGB[]) => {
-    const C = Math.max(5, n(9)), rows: V[][] = [], cols: RGB[] = [];
+    const thick = Math.max(...radii);
+    if (lod === 2 && thick < 0.0024) return;
+    const C = lod === 2 ? (thick < 0.0075 ? 3 : 4) : thick < 0.0075 ? [5, 4][lod]! : Math.max(5, n(9)), rows: V[][] = [], cols: RGB[] = [];
     /** The tube's direction at point i, from the nearest distinct neighbours (band edges repeat a point). */
     const dir = (i: number): V => { const far = (step: number) => { let j = i; while (pts[j + step] && pts[j]!.every((v, d) => v === pts[i]![d])) j += step; return pts[j]!; }; const a = far(-1), c = far(1), l = Math.hypot(c[0] - a[0], c[1] - a[1], c[2] - a[2]) || 1; return [(c[0] - a[0]) / l, (c[1] - a[1]) / l, (c[2] - a[2]) / l]; };
     const push = (i: number, along: number, r: number) => {
@@ -174,14 +232,14 @@ export function buildPerson(b: Builder, kind: PersonKind, x: number, z: number, 
       rows.push(ring(C, (t) => [p[0] + T[0] * along + (N[0] * Math.cos(t) + B[0] * Math.sin(t)) * r, p[1] + T[1] * along + (N[1] * Math.cos(t) + B[1] * Math.sin(t)) * r, p[2] + T[2] * along + (N[2] * Math.cos(t) + B[2] * Math.sin(t)) * r]));
       cols.push(colours[i]!);
     };
-    const last = pts.length - 1, caps = lod === 0 ? [1, 0.55] : [1];
+    const last = pts.length - 1, caps = lod === 0 && thick >= 0.0075 ? [1, 0.55] : [1];
     for (const u of caps) push(0, -radii[0]! * Math.sin((u * Math.PI) / 2), radii[0]! * Math.cos((u * Math.PI) / 2));
     for (let i = 0; i <= last; i++) push(i, 0, radii[i]!);
     for (const u of [...caps].reverse()) push(last, radii[last]! * Math.sin((u * Math.PI) / 2), radii[last]! * Math.cos((u * Math.PI) / 2));
     const m = pts[Math.floor(pts.length / 2)]!;
     surface(rows, (i) => cols[i]!, { inside: [m[0], m[1], m[2]] });
   };
-  const tube = (pts: V[], radii: number[], colours: RGB[]) => { place(pts[Math.floor(pts.length / 2)]![1]); pipe(pts, radii, colours); };
+  const tube = (pts: V[], radii: number[], colours: RGB[] | RGB) => { place(pts[Math.floor(pts.length / 2)]![1]); pipe(pts, radii, typeof colours[0] === 'number' ? pts.map(() => colours as RGB) : (colours as RGB[])); };
   /** A point of the head's surface (a soft sphere with a gentle jaw) at radius s head radii. */
   const headPt = (az: number, el: number, s = 1): V => {
     const y = Math.sin(el), low = Math.max(0, -y), c = Math.cos(el);
@@ -200,13 +258,13 @@ export function buildPerson(b: Builder, kind: PersonKind, x: number, z: number, 
     for (let i = 0; i <= R; i++) rows.push(ring(C, (a) => at(a, i / R, s)));
     // a rounded, thick edge that turns back into the head
     rows.push(ring(C, (a) => { const p = at(a, 1, s * 0.96); return [p[0], p[1] - hr * 0.05, p[2]]; }));
-    rows.push(ring(C, (a) => at(a, 0.93, Math.min(s * 0.86, 0.95))));
+    if (lod < 2) rows.push(ring(C, (a) => at(a, 0.93, Math.min(s * 0.86, 0.95))));
     rigged(PART.HEAD, 0, none);
     // hair catches the light in soft locks, lighter on the crown
     surface(rows, strands && lod < 2 ? (i, j) => mulc(colour, (j % 2 ? 0.93 : 1.05) * (i < 3 ? 1.1 : 1)) : () => colour, { inside: [0, headY - hr * 0.2, 0] });
   };
   const patch = (az: number, el: number, w: number, h: number, colour: RGB, s = 1, bend = 0) => {
-    const C = Math.max(6, n(10)), rows: V[][] = [];
+    const C = lod === 2 ? 4 : Math.max(6, n(10)), rows: V[][] = [];
     for (const f of lod === 0 ? [0, 0.6, 1] : [0, 1]) rows.push(Array.from({ length: C + 1 }, (_, j) => {
       const a = (j / C) * TAU, u = Math.cos(a) * f, v = Math.sin(a) * f, e = el + v * h + bend * u * u;
       return headPt(az + (u * w) / Math.max(0.3, Math.cos(el)), e, s * (1.014 + 0.035 * (1 - f * f)));
@@ -217,10 +275,18 @@ export function buildPerson(b: Builder, kind: PersonKind, x: number, z: number, 
   };
 
   const c = {
-    b, kind, seed, lod, headY, hr, child, woman, elder, style: vary.style, girth: gk,
-    coat: (m = 1) => mulc(baseCoat, m), skin: (m = 1) => mulc(sk, m), hair: (m = 1) => mulc(elder ? GREY : hr0, m),
+    b, kind, seed, lod, headY, hr, child, elder, girth: gk, seated: sit === 'sit' || sit === 'astride',
+    coat: (m = 1) => mulc(baseCoat, m), skin: (m = 1) => mulc(sk, m), hair: (m = 1) => mulc(hr0, m),
+    knot: (at, r, colour, q = 0.8) => { rigged(PART.HEAD, 0, none); surfaceEll(at, r, colour, q); },
+    on: (part, fn) => { const was = holding; holding = part; try { fn(); } finally { holding = was; } },
+    handAt: (side) => HAND(side, gk),
     ell, loft, tube, shell, patch, headPt,
   } as PersonCtx;
+  c.slab = (outline, a, z, colour) => {
+    const n2 = outline.length, mid = [0, 1, 2].map((d) => outline.reduce((t, p) => t + p[d]!, 0) / n2) as V;
+    place(mid[1]);
+    surface([outline.map(() => a), outline, outline.map(() => z)], (i, j) => (typeof colour === 'function' ? colour(j, i) : colour), { inside: mid });
+  };
   c.disc = (az, el, w, h, colour, s) => {
     const C = Math.max(8, n(14)), R = hr * s, at = (u: number, v: number, lift: number): V => { const e = el + v, a = az + u / Math.max(0.3, Math.cos(e)); return [Math.sin(a) * Math.cos(e) * R * lift, headY + Math.sin(e) * R * lift, Math.cos(a) * Math.cos(e) * R * lift]; };
     const rows = [0, 0.55, 1].map((f) => Array.from({ length: C + 1 }, (_, j) => { const t = (j / C) * TAU; return at(Math.cos(t) * w * f, Math.sin(t) * h * f, 1.012 + 0.05 * (1 - f * f)); }));
@@ -300,6 +366,7 @@ export function buildPerson(b: Builder, kind: PersonKind, x: number, z: number, 
       else limb(PART.LEG, sg, hip, knee, ankle, () => 0.0105, [[0, legCol], [1, legCol], [2, legCol]], still);
       const sole = seat([sg * 0.023, 0.012, 0.008], 1), R = Math.max(3, n(6)), C = Math.max(6, n(10)), len = o.shoeLen ?? 1;
       rigged(PART.LEG, sg, () => 1);
+      if (o.clogs) { const w0 = 0.017, clog = o.clogs; surface([0, 0.001, 0.007, 0.008].map((y, i) => ring(C, (q) => { const g = i === 0 || i === 3 ? 0.82 : 1; return [sole[0] + w0 * g * Math.sin(q), sole[1] - 0.012 + y, sole[2] + 0.028 * g * Math.cos(q) * len]; })), () => clog, { inside: [sole[0], sole[1] - 0.008, sole[2]] }); }
       surface(Array.from({ length: R + 1 }, (_, i) => { const t = (i / R) * Math.PI, s = Math.sin(t) ** 0.8, y = sole[1] - Math.min(0.011, 0.0145 * Math.cos(t)); return ring(C, (q) => [sole[0] + 0.0175 * s * Math.sin(q), y, sole[2] + 0.029 * s * Math.cos(q) * len + 0.012 * (len - 1)]); }), (i) => (i < 2 ? mulc(shoe, 0.6) : shoe), { inside: sole });
     }
     // ---- the body loft with its bands
@@ -334,56 +401,46 @@ export function buildPerson(b: Builder, kind: PersonKind, x: number, z: number, 
     const R = Math.max(5, n(12)), C = Math.max(8, n(18));
     rigged(PART.HEAD, 0, none);
     surface(Array.from({ length: R + 1 }, (_, i) => ring(C, (a) => headPt(a, -Math.PI / 2 + (i / R) * Math.PI))), () => c.skin(), { inside: [0, headY, 0] });
-    const mode = o.hair?.(c) ?? 'show';
+    const f = o.face ?? {}, beard = f.beard, beardC = f.beardColour ?? c.hair(0.97);
     if (!o.noFace) {
       if (lod < 2) {
         for (const sg of [-1, 1]) {
           patch(sg * 0.37, -0.08, 0.105, 0.155, EYE);
           if (lod === 0) {
             patch(sg * 0.34, -0.015, 0.038, 0.048, WHITE, 1.05);
-            patch(sg * 0.37, 0.19, 0.15, 0.032, c.hair(0.75), 1.01, -0.035); // brows
             patch(sg * 0.66, -0.3, 0.14, 0.085, blush);
-            if (mode === 'show' && (c.style === STYLE.SHORT || c.style === STYLE.BALD || c.style === STYLE.PONYTAIL)) ell(headPt(sg * 1.55, -0.12, 0.99), [hr * 0.12, hr * 0.2, hr * 0.15], c.skin(0.94), 0.6); // ears
+            if (f.freckles) for (const [du, dv] of [[-0.09, 0.02], [0.02, -0.04], [0.11, 0.03]]) patch(sg * (0.58 + du!), -0.25 + dv!, 0.026, 0.024, c.skin(0.66), 1.035);
+            if (f.wrinkles) { patch(sg * 0.38, -0.32, 0.12, 0.014, c.skin(0.74), 1.03, 0.03); patch(sg * 0.2, 0.42, 0.13, 0.012, c.skin(0.78), 1.02, -0.02); }
           }
+          if (f.brows !== 'none' && (lod === 0 || f.brows === 'thick')) patch(sg * 0.37, 0.19, f.brows === 'thick' ? 0.19 : 0.15, f.brows === 'thick' ? 0.06 : f.brows === 'thin' ? 0.02 : 0.032, c.hair(0.75), 1.03, -0.035);
+          if (f.ears && lod === 0) ell(headPt(sg * 1.55, -0.12, 0.99), [hr * 0.12, hr * 0.2, hr * 0.15], c.skin(0.94), 0.6);
+          if (f.glasses) c.on('head', () => {
+            const ring1 = Array.from({ length: lod ? 7 : 11 }, (_, i) => headPt(sg * 0.38 + Math.cos((i / (lod ? 6 : 10)) * TAU) * 0.25, -0.07 + Math.sin((i / (lod ? 6 : 10)) * TAU) * 0.23, 1.1));
+            tube(ring1, ring1.map(() => hr * 0.038), f.glasses!);
+            if (lod === 0) { tube([headPt(sg * 0.13, -0.04, 1.11), headPt(0, -0.02, 1.13)], [hr * 0.035, hr * 0.035], f.glasses!); tube([headPt(sg * 0.63, -0.05, 1.1), headPt(sg * 1.1, -0.03, 1.12), headPt(sg * 1.5, -0.08, 1.04)], [hr * 0.035, hr * 0.035, hr * 0.035], f.glasses!); }
+          });
         }
-        if (c.style !== STYLE.BALD) patch(0, -0.47, 0.14, 0.032, MOUTH, 1, 0.075); // a smile
+        if (!beard || beard === 'stubble') patch(0, -0.47, 0.14, 0.032, MOUTH, 1.02, 0.075); // a smile
         if (lod === 0) { rigged(PART.HEAD, 0, none); ell(headPt(0, -0.24, 1.02), [hr * 0.13, hr * 0.11, hr * 0.15], c.skin(0.95), 0.6); } // a button nose
       } else for (const sg of [-1, 1]) patch(sg * 0.37, -0.07, 0.13, 0.18, EYE);
-    }
-    // ---- beard
-    if (c.style === STYLE.BALD && !woman && !child && !o.noFace) {
-      shell(1.025, HAIRLINE[STYLE.BALD]!.side > 0 ? { front: 0.99, side: 0.12, back: -0.45 } : HAIRLINE[0]!, c.hair(0.97));
-      patch(0, -0.78, 0.78, 0.36, c.hair(), 1.05, 0.2);
-      if (lod < 2) { patch(-0.16, -0.4, 0.2, 0.07, c.hair(1.05), 1.07, 0.04); patch(0.16, -0.4, 0.2, 0.07, c.hair(1.05), 1.07, 0.04); }
-    } else if (mode !== 'none') {
-      // ---- hair: a sculpted shell per style, with buns, tails, braids and curls grown out of it
-      const hat = mode === 'under', style = c.style === STYLE.BALD ? STYLE.SHORT : c.style, e = HAIRLINE[style]!;
-      const hairC = c.hair();
-      shell(hat ? 1.075 : 1.12, hat ? { front: 0.6, side: e.side, back: e.back, flare: e.flare ?? 0 } : e, hairC, true);
-      const knot = (p: V, r: V, colour = hairC, q = 0.8) => { rigged(PART.HEAD, 0, none); surfaceEll(p, r, colour, q); };
-      if (style === STYLE.SHORT && !hat && lod < 2) knot(headPt(-0.35, 0.72, 1.1), [hr * 0.62, hr * 0.26, hr * 0.4], c.hair(1.07));
-      if (style === STYLE.CURLS) {
-        const curls: [number, number][] = hat ? [[2.3, -0.3], [-2.3, -0.3], [2.75, -0.45], [-2.75, -0.45], [3.14, -0.3]] : [[0, 0.82], [0.55, 0.62], [-0.55, 0.62], [1.2, 0.5], [-1.2, 0.5], [1.7, 0.1], [-1.7, 0.1], [2.4, 0.4], [-2.4, 0.4], [3.14, 0.65], [2.6, -0.2], [-2.6, -0.2], [0.3, 1.25], [-2.2, 1.0], [2.2, 1.0]];
-        for (const [az, el] of lod === 2 ? curls.filter((_, i) => i % 3 === 0) : curls) knot(headPt(az, el, 1.12), [hr * 0.3, hr * 0.28, hr * 0.3], c.hair(el > 0.6 ? 1.06 : 0.96), 0.62);
-      }
-      if (style === STYLE.BUN) knot(headPt(Math.PI, hat ? -0.12 : 0.72, 1.3), [hr * 0.46, hr * 0.42, hr * 0.44], c.hair(0.95));
-      if (style === STYLE.PONYTAIL) {
-        const y = hat ? -0.05 : 0.45, a = headPt(Math.PI, y, 1.05);
-        rigged(PART.HEAD, 0, none);
-        pipe([a, [0, a[1] - hr * 0.12, a[2] - hr * 0.55], [0, a[1] - hr * 0.75, a[2] - hr * 0.72], [0, a[1] - hr * 1.3, a[2] - hr * 0.5]], [hr * 0.24, hr * 0.33, hr * 0.27, hr * 0.08], [hairC, hairC, hairC, hairC]);
-        if (lod < 2) knot(headPt(Math.PI, y, 1.2), [hr * 0.24, hr * 0.24, hr * 0.2], c.coat(), 0.6);
-      }
-      if (style === STYLE.BRAID) {
-        // down the back and over the collar
-        for (let i = 0; i < 5; i++) knot([(i % 2 ? 1 : -1) * hr * 0.09, headY - hr * (0.55 + i * 0.27), -hr * (1.0 + 0.1 * Math.sin(i * 0.9))], [hr * (0.33 - i * 0.03), hr * 0.27, hr * (0.27 - i * 0.022)], c.hair(i % 2 ? 1.12 : 0.9), 0.65);
-        if (lod < 2) knot([0, headY - hr * 2.1, -hr * 1.04], [hr * 0.13, hr * 0.13, hr * 0.13], c.coat(), 0.5);
+      if (beard === 'stubble') { if (lod < 2) patch(0, -0.7, 0.62, 0.22, mulc(beardC, 1.25), 1.0, 0.2); }
+      else if (beard) {
+        if (beard === 'full' || beard === 'long') {
+          c.on('head', () => ell(headPt(0, -0.82, 0.82), [hr * 0.72, hr * 0.42, hr * 0.46], beardC, 0.9));
+          patch(0, -0.66, 0.92, 0.3, beardC, 1.06, 0.3);
+          if (beard === 'long') c.on('head', () => tube([headPt(0, -0.85, 0.95), [0, headY - hr * 1.5, hr * 0.95], [0, headY - hr * 2.25, hr * 0.86]], [hr * 0.44, hr * 0.32, hr * 0.06], beardC));
+        }
+        if (beard === 'goatee') c.on('head', () => ell(headPt(0, -0.8, 1.0), [hr * 0.24, hr * 0.3, hr * 0.2], beardC, 0.8));
+        if (beard !== 'goatee' || lod < 2) for (const sg of [-1, 1]) c.on('head', () => tube([headPt(0, -0.4, 1.1), headPt(sg * 0.22, -0.43, 1.11), headPt(sg * 0.42, -0.52, 1.07)], [hr * 0.085, hr * 0.095, hr * 0.03], beardC));
       }
     }
+    o.hair?.(c);
     o.dress?.(c);
   } finally { b.xf = xf; b.rig = prevRig; }
 
   /** An ellipsoid that keeps the current rig (hands, hair knots). */
   function surfaceEll(at: V, r: V, colour: RGB, q = 1) {
+    q *= fine(Math.max(...r));
     const R = Math.max(3, Math.round(n(8) * q)), C = Math.max(4, Math.round(n(12) * q));
     surface(Array.from({ length: R + 1 }, (_, i) => { const t = (i / R) * Math.PI, s = Math.sin(t), y = at[1] - r[1] * Math.cos(t); return ring(C, (a) => [at[0] + r[0] * s * Math.sin(a), y, at[2] + r[2] * s * Math.cos(a)]); }), () => colour, { inside: at });
   }
@@ -393,13 +450,13 @@ export function buildPerson(b: Builder, kind: PersonKind, x: number, z: number, 
 export const SEAT_H = HIP * FIGURE_SCALE - 0.024;
 
 /**
- * A figure that never moves (a rower, a driver, a rider), drawn by a world's own resident builder so it wears what the village wears: at (x, y, z) facing `yaw`, `s` times a walker's size.
+ * A figure that never moves (a rower, a driver, a rider), drawn by a world's own resident builder so it wears what the village wears: at (x, y, z) facing `yaw`, `s` times a walker's size. Always a grown-up.
  * Seated, y is the top of the seat.
  */
-export function placeFigure(figure: FigureBuilder, b: Builder, at: { x: number; y: number; z: number; yaw: number; s?: number; seed: number; coat?: RGB; lod?: number; kind?: PersonKind; sit?: Seat }): void {
-  const xf = b.xf, s = at.s ?? 1, seed = 1 + (Math.abs(at.seed) % VARIANTS.length), kind = at.kind ?? VARIANTS[seed - 1]!.kind, y = at.y - (at.sit && at.sit !== 'stride' ? SEAT_H * s * (kind === 'kid' ? KID_SCALE : 1) : 0);
+export function placeFigure(figure: FigureBuilder, b: Builder, at: { x: number; y: number; z: number; yaw: number; s?: number; seed: number; coat?: RGB; lod?: number; sit?: Seat }): void {
+  const xf = b.xf, s = at.s ?? 1, seed = 1 + (Math.abs(at.seed) % CAST_SIZE), y = at.y - (at.sit && at.sit !== 'stride' ? SEAT_H * s : 0);
   b.xf = (p) => xf([p[0] * s + at.x, p[1] * s + y, p[2] * s + at.z]);
-  try { figure(b, kind === 'kid' ? 'adult' : kind, 0, 0, at.yaw, at.lod ?? 1, seed, at.coat, at.sit); } finally { b.xf = xf; }
+  try { figure(b, 'adult', 0, 0, at.yaw, at.lod ?? 1, seed, at.coat, at.sit); } finally { b.xf = xf; }
 }
 
 /** The same figure as a plain geometry (position, normal, colour) to merge into a baked model. */

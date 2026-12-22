@@ -267,6 +267,9 @@ export class SiteCrew {
     }
   }
 
+  /** The site kind of a slot id, or undefined. */
+  kindOf(id: number): string | undefined { const s = this.slots.get(id); return s && siteKit()!.kinds[s.kind]!.id; }
+
   /** Where a resident working at slot `id` stands (their spot), or undefined. */
   spotOf(id: number): PlacedSpot | undefined { return this.slots.get(id)?.spot; }
   get siteList(): readonly Site[] { return this.sites; }

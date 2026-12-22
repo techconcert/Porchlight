@@ -3,8 +3,10 @@
 import { Builder, V, RGB, col, mulc, mixc, rnd, roundRect, circleSec, sweep, blob, dome, beam } from '../geo';
 import { broadleaf, conifer, tones } from '../foliage';
 import type { YardStyle } from '../yard';
-import type { PersonKind, TreeKind } from '../types';
-import { buildPerson, placeFigure, type Outfit, type Seat } from '../people';
+import type { TreeKind } from '../types';
+import type { FigureBuilder } from '../kits';
+import { buildPerson, castMember, placeFigure } from '../people';
+import { bayCast } from './cast';
 import { spin } from '../creatures';
 
 type CarKind = 'hatch' | 'van';
@@ -34,42 +36,7 @@ export function tree(b: Builder, kind: TreeKind, x: number, z: number, s: number
 
 export const COATS = [col(0xd9694f), col(0x5b83c7), col(0xf0c24a), col(0x7fb86a), col(0x9a6bc0), col(0xf08aa8)];
 
-/**
- * The Bay's outfit: modern casual clothes and trades. A jacket, jumper or skirt and blouse with a collar and belt, dark or pale trousers; some wear a peaked cap, a sun hat, a rucksack, a striped jumper,
- * a baker's apron or a fisher's overalls.
- */
-const CREAM = col(0xfdf3dc), BELT = col(0x4a3222), DENIM = col(0x2f4a72), KHAKI = col(0xd9c49a), APRON = col(0xf6f0e2);
-export const bayOutfit: Outfit = {
-  pants: (c) => [DENIM, KHAKI, col(0x3d3a48), col(0x6e4a38)][c.seed % 4]!,
-  flare: 1.12,
-  hem: (c) => (c.woman ? 0.048 : 0.078),
-  short: (c) => c.kind === 'kid' || c.seed % 8 === 3,
-  hair: (c) => (c.seed % 8 === 1 || c.seed % 8 === 2 || c.seed % 8 === 7 ? 'under' : 'show'),
-  trims: (c) => {
-    const out: [number, number, RGB, number?][] = [];
-    if (c.seed % 8 === 3) out.push([0.108, 0.118, CREAM], [0.129, 0.139, CREAM]); // stripes
-    if (c.woman) out.push([0.048, 0.056, CREAM, 0.0014], [0.103, 0.111, BELT, 0.0024]);
-    else out.push([0.078, 0.086, c.coat(0.7), 0.0022], [0.092, 0.1, BELT, 0.002]);
-    out.push([0.16, 0.169, CREAM, 0.003]);
-    return out;
-  },
-  armBands: (c) => (c.seed % 8 === 3 ? [] : [[1.72, 2, CREAM]]),
-  dress: (c) => {
-    const n = c.seed % 8;
-    if (n === 1 || n === 2) { // a peaked cap
-      const cap = n === 1 ? col(0xd9573f) : col(0x2f4a72);
-      c.shell(1.16, { front: 0.55, side: 0.2, back: -0.1, lift: 0.04 }, cap);
-      c.ell([0, c.headY + c.hr * 0.62, c.hr * 1.1], [c.hr * 0.66, c.hr * 0.09, c.hr * 0.52], mulc(cap, 0.85));
-    }
-    if (n === 7) c.hat(1.14, 0.72, 1.7, 0.55, col(0xf0d488), col(0xd9694f)); // a sun hat
-    if (n === 5) c.apron(0.056, 0.128, APRON);
-    if (n === 4 && !c.woman) c.apron(0.084, 0.135, DENIM); // a fisher's bib
-    if (n === 0 && c.lod < 2) c.ell([0, 0.128, -0.045], [0.03, 0.036, 0.02], col(0xc9843c), 0.9, 0.6); // a rucksack
-  },
-};
-export function person(b: Builder, kind: PersonKind, x: number, z: number, yaw: number, lod: number, seed = 1, coatCol?: RGB, sit?: Seat): void {
-  buildPerson(b, kind, x, z, yaw, lod, seed, coatCol ?? COATS[seed % COATS.length]!, { ...bayOutfit, lower: kind === 'dress' ? 'skirt' : 'trousers' }, sit);
-}
+export const person: FigureBuilder = (b, kind, x, z, yaw, lod, seed = 1, coatCol, sit) => buildPerson(b, kind, x, z, yaw, lod, seed, coatCol ?? COATS[seed % COATS.length]!, castMember(bayCast, seed, kind), sit);
 
 // ---------------------------------------------------------------------------------------------- cars (hatchback 2 P long, van 2.3 P)
 

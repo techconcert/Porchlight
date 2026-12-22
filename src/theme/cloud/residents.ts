@@ -1,8 +1,9 @@
-// Cloudrest residents (#167 first pass): the Bay's figure in Edwardian working clothes (the palette's tweed, canvas, flight-jacket and scarf coats) and six acts: empty a fog-net trough (a bucket), haul a mooring line,
+// Cloudrest residents (#167 first pass): its own cast (cast.ts) and six acts: empty a fog-net trough (a bucket), haul a mooring line,
 // read the wind (a notebook), tend bees (a smoker), sew canvas, carry a rope coil. Stroll and chat stay from the Bay.
 import { Builder, col, beam, blob, mulc } from '../geo';
 import type { ActDef, FigureBuilder, ResidentsKit } from '../kits';
-import { buildPerson, type Outfit } from '../people';
+import { castFigure } from '../people';
+import { cloudCast } from './cast';
 import { bayTheme } from '../bay';
 
 const bay = bayTheme.residents;
@@ -25,36 +26,5 @@ const acts: ActDef[] = [
   act('coil', 'Carrying a rope coil', [[8, 12]], { garden: (r) => r % 3 === 2 }, 1, coil, () => 'heart'),
   ...bay.acts.filter((a) => a.id === 'stroll' || a.id === 'chat'),
 ];
-const LEATHER = col(0x5a3e2b), GOGGLE = col(0x9fd4ec), BRASS = col(0xd9a441), FLEECE = col(0xf6eeda), TWEED = [col(0x5a4a38), col(0x3a4652), col(0x7a3c30)];
-const SCARF = [col(0xe0462e), col(0xf0b030), col(0x2e8a82), col(0xf6eeda)];
-/** A sky-town worker in Edwardian flying kit: a jacket with a fleece collar, a long bright scarf, a short cape on some, a flat cap or a leather flying cap with goggles pushed up; women in long skirts. */
-const sky: Outfit = {
-  pants: (c) => TWEED[c.seed % 3]!, shoes: () => LEATHER,
-  hem: (c) => (c.woman ? 0.04 : 0.072),
-  flare: 1.2,
-  hair: (c) => (c.woman && c.seed % 2 ? 'show' : 'under'),
-  legBands: () => [[1.25, 2, LEATHER]],
-  armBands: () => [[1.75, 2, LEATHER]],
-  trims: (c) => [[c.hem, c.hem + 0.009, c.coat(0.68), 0.0018], [0.095, 0.105, LEATHER, 0.0026]],
-  dress: (c) => {
-    const hr = c.hr, hy = c.headY, scarf = SCARF[c.seed % SCARF.length]!;
-    if (c.seed % 3 === 0) c.cape(0.085, SCARF[(c.seed + 1) % 3]!, 1.55);
-    c.roll(0.163, 0.01, 0.006, scarf, 0.029, 0.027); // the scarf and its tail
-    c.tube([[0.02, 0.163, 0.026], [0.027, 0.14, 0.037], [0.03, 0.108, 0.04]], [0.0085, 0.008, 0.007], [scarf, scarf, scarf]);
-    if (!c.woman && c.lod < 2) c.roll(0.15, 0.007, 0.003, FLEECE);
-    if (c.woman && c.seed % 2) return;
-    if (c.seed % 2 === 0) { // a leather flying cap with goggles pushed up
-      const tan = col(0xb07c46);
-      c.shell(1.18, { front: 0.55, side: -0.35, back: -0.5, lift: 0.04 }, tan);
-      for (const sg of [-1, 1]) c.tube([[sg * hr * 1.12, hy - hr * 0.2, hr * 0.1], [sg * hr * 1.14, hy - hr * 0.72, hr * 0.16], [sg * hr * 0.98, hy - hr * 1.02, hr * 0.24]], [hr * 0.24, hr * 0.19, hr * 0.08], [tan, tan, LEATHER]); // the ear flaps
-      c.roll(hy + hr * 0.52, hr * 0.09, hr * 0.06, LEATHER, hr * 1.06, hr * 1.02); // the goggle strap
-      for (const sg of [-1, 1]) { c.disc(sg * 0.34, 0.72, 0.28, 0.21, BRASS, 1.2); c.disc(sg * 0.34, 0.72, 0.2, 0.14, GOGGLE, 1.25); }
-    } else { // a flat cap with a peak
-      const cap = TWEED[(c.seed >> 1) % 3]!;
-      c.shell(1.18, { front: 0.56, side: 0.25, back: -0.1 }, cap);
-      c.ell([0, hy + hr * 0.62, hr * 1.06], [hr * 0.64, hr * 0.1, hr * 0.46], mulc(cap, 0.82));
-    }
-  },
-};
-const figure: FigureBuilder = (b, kind, x, z, yaw, lod, seed = 1, coatCol, sit) => buildPerson(b, kind, x, z, yaw, lod, seed, coatCol ?? col(0x7a6a52), { ...sky, lower: kind === 'dress' ? 'skirt' : 'trousers' }, sit);
-export const residents: ResidentsKit = { ...bay, figure, acts, words: { home: 'chalet', work: 'workshop' }, day: { leaveHome: [6.5, 8.5], leaveWork: [16, 18] } };
+const figure: FigureBuilder = castFigure(cloudCast, col(0x7a6a52));
+export const residents: ResidentsKit = { ...bay, figure, cast: cloudCast, acts, words: { home: 'chalet', work: 'workshop' }, day: { leaveHome: [6.5, 8.5], leaveWork: [16, 18] } };
