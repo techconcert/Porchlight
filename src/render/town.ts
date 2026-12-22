@@ -314,8 +314,16 @@ export class Town {
     const warps = cells.map((c) => cellWarp(this.pctx, c.q, c.slot, c.vid)), c0 = cells[0]!, k0 = [0, 1, 2, 3].find((k) => ((c0.use ?? 15) >> k) & 1 && c0.canon[k] === 1)!;
     const v0 = c0.vid[k0]!, mat = theme().surfaces.roof[this.tallAt[v0] ? 1 : this.shingleAt(v0)] ?? 'scallop'; // (stone towers and keeps are slated, as their cell templates are)
     const norse = theme().build.bowed ? { great: this.occ.floors(v0) > 1 } : undefined; // (bowed halls: snow, turf tufts and crossed gable boards; dragon heads on the great halls)
-    appendRoof(g, buildRoof(cells, warps, tier, TILE_W[mat] ?? 0.16, { thatch: mat === 'thatch', turf: mat === 'turf', norse }), (v) => this.roofRgb(v ?? c0.vid[k0]!), cellBid(this.pctx, c0.slot, c0.vid), MAT[mat]);
+    const colour = this.groupRoofRgb(grp.cells);
+    appendRoof(g, buildRoof(cells, warps, tier, TILE_W[mat] ?? 0.16, { thatch: mat === 'thatch', turf: mat === 'turf', norse }), () => colour, cellBid(this.pctx, c0.slot, c0.vid), MAT[mat]);
     return true;
+  }
+
+  /** One colour per roof: the one most of its corners take (a block's parcels have their own, and a slope changed colour half way along). Over all cells, so an animating cell does not repaint it. */
+  private groupRoofRgb(cells: readonly RoofCellInfo[]): [number, number, number] {
+    const n = new Map<[number, number, number], number>();
+    for (const c of cells) for (let k = 0; k < 4; k++) if (((c.use ?? 15) >> k) & 1 && c.canon[k] === 1 && !((c.terr >> k) & 1)) { const rgb = this.roofRgb(c.vid[k]!); n.set(rgb, (n.get(rgb) ?? 0) + 1); }
+    return [...n].reduce((a, b) => (b[1] > a[1] ? b : a))[0];
   }
 
   /** Mesh checker: the roof groups that have a cell in `quads`, as ids for `appendRoofGroup`. */
