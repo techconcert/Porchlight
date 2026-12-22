@@ -28,8 +28,8 @@ export function oval(c: PersonCtx, at: V, rx: number, ry: number, n: 0 | 1 | 2, 
   const k = c.lod === 2 ? Math.max(6, seg >> 1) : seg;
   return Array.from({ length: k }, (_, i): V => { const a = (i / k) * Math.PI * 2, u = Math.cos(a) * rx, v = Math.sin(a) * ry; return n === 0 ? [at[0], at[1] + v, at[2] + u] : n === 1 ? [at[0] + u, at[1], at[2] + v] : [at[0] + u, at[1] + v, at[2]]; });
 }
-/** Build something held in a hand (-1 left, 1 right): it swings with the arm. Nothing is held by someone seated. */
+/** Build something held in a hand (-1 left, 1 right): it swings with the arm. A figure placed in a scene or a vehicle holds nothing of its own. */
 export function held(c: PersonCtx, side: -1 | 1, build: (at: V) => void): void {
-  if (!c.seated) c.on(side, () => build(c.handAt(side)));
+  if (!c.placed) c.on(side, () => build(c.handAt(side)));
 }
 export const add = (p: V, x: number, y: number, z: number): V => [p[0] + x, p[1] + y, p[2] + z];

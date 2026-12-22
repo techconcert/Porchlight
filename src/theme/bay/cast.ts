@@ -14,11 +14,12 @@ const baker: Character = {
   trims: (c) => [[0.099, 0.107, c.coat(0.8), 0.0024], [0.157, 0.169, RED, 0.0034]],
   hair: hair.under,
   dress: (c) => {
-    const hr = c.hr, y = c.headY + hr * 0.6, h = c.seated ? 0.35 : 1;
+    const hr = c.hr, y = c.headY + hr * 0.6;
     c.apron(0.046, 0.107, col(0xc9d6e4));
     buttons(c, [0.122, 0.137, 0.15], NAVY, 0.012);
+    if (c.seated) return; // (no tall hats at the wheel)
     // the tall pleated toque: a band and a full puffed crown
-    c.loft([[y - hr * 0.08, hr * 0.98, hr * 0.96, mulc(WHITE, 0.82)], [y, hr * 1.04, hr * 1.02, WHITE], [y + hr * 0.62 * h, hr * 0.94, hr * 0.92, WHITE], [y + hr * 0.95 * h, hr * 1.3, hr * 1.28, WHITE], [y + hr * 1.5 * h, hr * 1.34, hr * 1.32, WHITE], [y + hr * 1.85 * h, hr * 0.95, hr * 0.92, mulc(WHITE, 0.96)], [y + hr * 1.98 * h, 0, 0, WHITE]]);
+    c.loft([[y - hr * 0.08, hr * 0.98, hr * 0.96, mulc(WHITE, 0.82)], [y, hr * 1.04, hr * 1.02, WHITE], [y + hr * 0.62, hr * 0.94, hr * 0.92, WHITE], [y + hr * 0.95, hr * 1.3, hr * 1.28, WHITE], [y + hr * 1.5, hr * 1.34, hr * 1.32, WHITE], [y + hr * 1.85, hr * 0.95, hr * 0.92, mulc(WHITE, 0.96)], [y + hr * 1.98, 0, 0, WHITE]]);
   },
 };
 const child: Character = {
@@ -44,9 +45,8 @@ const postal: Character = {
   dress: (c) => {
     const hr = c.hr, hy = c.headY;
     // the peaked post cap: a flat round top over a red band
-    c.loft([[hy + hr * 0.58, hr * 1.1, hr * 1.08, RED], [hy + hr * 0.78, hr * 1.13, hr * 1.11, RED], [hy + hr * 0.84, hr * 1.36, hr * 1.34, NAVY], [hy + hr * 1.06, hr * 1.3, hr * 1.28, NAVY], [hy + hr * 1.16, 0, 0, NAVY]]);
-    c.ell([0, hy + hr * 0.58, hr * 1.04], [hr * 0.72, hr * 0.09, hr * 0.46], BLACK, 0.8);
-    c.disc(0, 0.62, 0.1, 0.08, BRASS, 1.2);
+    if (!c.seated) c.loft([[hy + hr * 0.58, hr * 1.1, hr * 1.08, RED], [hy + hr * 0.78, hr * 1.13, hr * 1.11, RED], [hy + hr * 0.84, hr * 1.36, hr * 1.34, NAVY], [hy + hr * 1.06, hr * 1.3, hr * 1.28, NAVY], [hy + hr * 1.16, 0, 0, NAVY]]);
+    if (!c.seated) { c.ell([0, hy + hr * 0.58, hr * 1.04], [hr * 0.72, hr * 0.09, hr * 0.46], BLACK, 0.8); c.disc(0, 0.62, 0.1, 0.08, BRASS, 1.2); }
     // the satchel on its strap, letters peeping out
     strap(c, [[0.03, 0.158], [0.008, 0.132], [-0.028, 0.1]], LEATHER);
     strap(c, [[0.03, 0.158], [0.008, 0.132], [-0.028, 0.1]], LEATHER, 0.0042, true);
@@ -84,6 +84,7 @@ const gardener: Character = {
     c.apron(0.094, 0.142, DENIM); // the bib of the dungarees
     for (const s of [-1, 1]) { strap(c, [[s * 0.018, 0.14], [s * 0.023, 0.163]], DENIM); strap(c, [[s * 0.023, 0.163], [-s * 0.012, 0.11]], DENIM, 0.0042, true); }
     buttons(c, [0.136], BRASS, -0.018); buttons(c, [0.136], BRASS, 0.018);
+    if (c.seated) return;
     c.hat(1.1, 0.62, 2.35, 0.55, STRAW, col(0x6a8a4a)); // a wide straw sun hat
     if (c.lod < 2) c.ell([hr * 0.9, hy + hr * 0.92, hr * 0.62], [hr * 0.22, hr * 0.2, hr * 0.22], col(0xf08aa8), 0.6);
     held(c, -1, (h) => { rod(c, add(h, 0, 0.012, 0), add(h, -0.006, -0.02, 0.006), 0.0045, WOOD); c.slab([add(h, -0.016, -0.02, 0.006), add(h, 0.004, -0.02, 0.006), add(h, -0.006, -0.055, 0.008)], add(h, -0.006, -0.03, 0.012), add(h, -0.006, -0.03, 0.001), col(0xaeb4bc)); });
@@ -107,7 +108,7 @@ const student: Character = {
     });
     // a big backpack
     for (const s of [-1, 1]) strap(c, [[s * 0.022, 0.105], [s * 0.026, 0.14], [s * 0.022, 0.163]], col(0xc9762c));
-    if (!c.seated) c.on('body', () => { c.ell([0, 0.122, -0.053], [0.038, 0.047, 0.026], col(0xf08a30), 1, 0.6); c.ell([0, 0.11, -0.078], [0.026, 0.022, 0.01], col(0xc9762c), 0.6, 0.6); });
+    if (!c.placed) c.on('body', () => { c.ell([0, 0.122, -0.053], [0.038, 0.047, 0.026], col(0xf08a30), 1, 0.6); c.ell([0, 0.11, -0.078], [0.026, 0.022, 0.01], col(0xc9762c), 0.6, 0.6); });
   },
 };
 const waiter: Character = {
@@ -137,6 +138,7 @@ const grandfather: Character = {
     c.on('body', () => c.tube([0.082, 0.108, 0.13, 0.15, 0.164].map((y) => surf(c, y, 0, -0.001)), [0.006, 0.007, 0.008, 0.01, 0.011], CREAM));
     buttons(c, [0.096, 0.116, 0.136], WOOD, 0.014, 0.0038);
     // a flat cap
+    if (c.seated) return;
     c.loft([[hy + hr * 0.6, hr * 1.02, hr * 1.04, mulc(tweed, 0.8)], [hy + hr * 0.82, hr * 1.2, hr * 1.3, tweed, hr * 0.08], [hy + hr * 1.08, hr * 0.92, hr * 1.02, tweed, hr * 0.06], [hy + hr * 1.18, 0, 0, tweed]]);
     c.ell([0, hy + hr * 0.66, hr * 1.14], [hr * 0.62, hr * 0.09, hr * 0.34], mulc(tweed, 0.75), 0.8);
     held(c, -1, (h) => { c.tube([add(h, 0.004, 0.012, -0.014), add(h, 0, 0.016, 0), add(h, -0.006, 0, 0.012), add(h, -0.012, -0.07, 0.02)], [0.0042, 0.0045, 0.0045, 0.004], WOOD); }); // a walking stick

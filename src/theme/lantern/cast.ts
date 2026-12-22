@@ -30,7 +30,7 @@ const teaSeller: Character = {
     // a head cloth knotted at the back
     c.shell(1.17, { front: 0.55, side: 0.2, back: -0.15 }, CREAM);
     for (const s of [-1, 1]) c.knot([s * hr * 0.24, hy, -hr * 1.24], [hr * 0.24, hr * 0.12, hr * 0.14], CREAM, 0.55);
-    if (c.seated) return;
+    if (c.placed) return;
     c.on('body', () => { // the carrying pole over the shoulders, a tea chest hanging at each end
       c.tube([[-0.118, 0.158, -0.012], [-0.05, 0.172, -0.022], [0.05, 0.172, -0.022], [0.118, 0.158, -0.012]], [0.0045, 0.0055, 0.0055, 0.0045], BAMBOO);
       for (const s of [-1, 1]) {

@@ -36,8 +36,8 @@ export interface PersonCtx {
   b: Builder; kind: PersonKind; seed: number; lod: number;
   /** The coat (marker), skin (marker) and hair (marker; grey on elders), shaded by k. */
   coat: (k?: number) => RGB; skin: (k?: number) => RGB; hair: (k?: number) => RGB;
-  /** The head centre and radius, the hem of the body loft, the child/elder flags, the body's girth; `seated`: on a bench, a thwart or at a wheel (leave out tall or long things). */
-  headY: number; hr: number; hem: number; child: boolean; elder: boolean; girth: number; seated: boolean;
+  /** The head centre and radius, the hem of the body loft, the child/elder flags, the body's girth; `placed`: a baked figure in a scene or vehicle (nothing in the hands, nothing wide or long); `seated`: at a wheel, on a thwart or astride (no tall hats). */
+  headY: number; hr: number; hem: number; child: boolean; elder: boolean; girth: number; placed: boolean; seated: boolean;
   /** An ellipsoid that turns with the head wherever it sits (hair knots, curls, buns). */
   knot: (at: V, r: V, colour: RGB, q?: number) => void;
   /** Build parts rigged as a whole to the head, the body, or a hand (-1 left, 1 right: things held swing with that arm; `handAt` is where it is). */
@@ -171,7 +171,7 @@ export function neckScale(ch: Character): [width: number, height: number] {
 }
 
 /** A baked pose for figures that never move: on a bench or a thwart, astride an animal, or caught mid-step. */
-export type Seat = false | 'sit' | 'astride' | 'stride';
+export type Seat = false | 'stand' | 'sit' | 'astride' | 'stride';
 
 export function buildPerson(b: Builder, kind: PersonKind, x: number, z: number, yaw: number, lod: number, seed: number, coatCol: RGB, o: Character, sit: Seat = false): void {
   const xf = b.xf, cs = Math.cos(yaw), sn = Math.sin(yaw), child = kind === 'kid';
@@ -196,7 +196,7 @@ export function buildPerson(b: Builder, kind: PersonKind, x: number, z: number, 
   const place = (y: number) => (typeof holding === 'number' ? rigged(PART.ARM, holding, () => 1) : rigged(holding === 'head' || (holding === null && y > 0.172) ? PART.HEAD : PART.BODY, 0, none));
   /** A seated figure's legs: thighs forward, shins down, the hips on the seat; astride, the legs hang down both flanks (baked). */
   const seat = (p: V, low: number): V => {
-    if (!sit) return p;
+    if (!sit || sit === 'stand') return p;
     if (sit === 'stride') { const a = Math.sign(p[0]) * 0.38, yy = p[1] - HIP; return [p[0], HIP + yy * Math.cos(a) - p[2] * Math.sin(a) + (1 - Math.cos(a)) * HIP, yy * Math.sin(a) + p[2] * Math.cos(a)]; }
     const knee = HIP * 0.56, rot = (q: V, a: number, y0: number, z0: number): V => { const yy = q[1] - y0, zz = q[2] - z0; return [q[0], y0 + yy * Math.cos(a) - zz * Math.sin(a), z0 + yy * Math.sin(a) + zz * Math.cos(a)]; };
     const astride = sit === 'astride', q = rot(rot(p, (astride ? 0.7 : 1.35) * low, knee, 0), astride ? -0.8 : -1.45, HIP, 0);
@@ -223,7 +223,6 @@ export function buildPerson(b: Builder, kind: PersonKind, x: number, z: number, 
   const loft = (rings: Ring[], q = 1, a0 = 0, a1 = TAU) => { place((rings[0]![0] + rings[rings.length - 1]![0]) / 2); sheet(rings, q, a0, a1); };
   const pipe = (pts: V[], radii: number[], colours: RGB[]) => {
     const thick = Math.max(...radii);
-    if (lod === 2 && thick < 0.0024) return;
     const C = lod === 2 ? (thick < 0.0075 ? 3 : 4) : thick < 0.0075 ? [5, 4][lod]! : Math.max(5, n(9)), rows: V[][] = [], cols: RGB[] = [];
     /** The tube's direction at point i, from the nearest distinct neighbours (band edges repeat a point). */
     const dir = (i: number): V => { const far = (step: number) => { let j = i; while (pts[j + step] && pts[j]!.every((v, d) => v === pts[i]![d])) j += step; return pts[j]!; }; const a = far(-1), c = far(1), l = Math.hypot(c[0] - a[0], c[1] - a[1], c[2] - a[2]) || 1; return [(c[0] - a[0]) / l, (c[1] - a[1]) / l, (c[2] - a[2]) / l]; };
@@ -275,7 +274,7 @@ export function buildPerson(b: Builder, kind: PersonKind, x: number, z: number, 
   };
 
   const c = {
-    b, kind, seed, lod, headY, hr, child, elder, girth: gk, seated: sit === 'sit' || sit === 'astride',
+    b, kind, seed, lod, headY, hr, child, elder, girth: gk, placed: !!sit, seated: sit === 'sit' || sit === 'astride',
     coat: (m = 1) => mulc(baseCoat, m), skin: (m = 1) => mulc(sk, m), hair: (m = 1) => mulc(hr0, m),
     knot: (at, r, colour, q = 0.8) => { rigged(PART.HEAD, 0, none); surfaceEll(at, r, colour, q); },
     on: (part, fn) => { const was = holding; holding = part; try { fn(); } finally { holding = was; } },
@@ -456,7 +455,7 @@ export const SEAT_H = HIP * FIGURE_SCALE - 0.024;
 export function placeFigure(figure: FigureBuilder, b: Builder, at: { x: number; y: number; z: number; yaw: number; s?: number; seed: number; coat?: RGB; lod?: number; sit?: Seat }): void {
   const xf = b.xf, s = at.s ?? 1, seed = 1 + (Math.abs(at.seed) % CAST_SIZE), y = at.y - (at.sit && at.sit !== 'stride' ? SEAT_H * s : 0);
   b.xf = (p) => xf([p[0] * s + at.x, p[1] * s + y, p[2] * s + at.z]);
-  try { figure(b, 'adult', 0, 0, at.yaw, at.lod ?? 1, seed, at.coat, at.sit); } finally { b.xf = xf; }
+  try { figure(b, 'adult', 0, 0, at.yaw, at.lod ?? 1, seed, at.coat, at.sit || 'stand'); } finally { b.xf = xf; }
 }
 
 /** The same figure as a plain geometry (position, normal, colour) to merge into a baked model. */

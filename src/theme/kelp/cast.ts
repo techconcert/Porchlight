@@ -89,7 +89,7 @@ const freediver = both({
     mouthpiece(c, col(0xe86890));
     strap(c, [[-0.02, 0.152], [0.02, 0.11]], DARK, 0.004, true);
     // the monofin slung on the back: a broad crescent above the shoulders
-    if (!c.seated) c.on('body', () => {
+    if (!c.placed) c.on('body', () => {
       c.slab([[0, 0.12, -0.04], [-0.02, 0.17, -0.046], [-0.072, 0.236, -0.05], [-0.03, 0.222, -0.052], [0, 0.208, -0.052], [0.03, 0.222, -0.052], [0.072, 0.236, -0.05], [0.02, 0.17, -0.046]], [0, 0.18, -0.062], [0, 0.18, -0.038], (j) => (j % 4 === 2 ? CORAL : col(0x2f9ab0)));
       rod(c, [0, 0.085, -0.04], [0, 0.135, -0.042], 0.007, DARK);
     });
@@ -141,7 +141,7 @@ const farmer = both({
 }, { short: () => true });
 /** A woven basket on the back, full of kelp. */
 function netBasket(c: PersonCtx): void {
-  if (c.seated) return;
+  if (c.placed) return;
   c.on('body', () => {
     const at: V = [0, 0.085, -0.066];
     c.loft([[at[1], 0.022, 0.018, mulc(NET, 0.8), at[2]], [at[1] + 0.012, 0.03, 0.024, NET, at[2]], [at[1] + 0.07, 0.042, 0.033, NET, at[2]], [at[1] + 0.078, 0.046, 0.036, mulc(NET, 0.7), at[2]], [at[1] + 0.068, 0, 0, col(0x3a6a2a), at[2]]]);

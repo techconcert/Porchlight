@@ -24,7 +24,7 @@ const pilot: Character = {
     c.roll(hy + hr * 0.55, hr * 0.09, hr * 0.06, col(0x2a201a), hr * 1.09, hr * 1.05);
     for (const s of [-1, 1]) { c.disc(s * 0.34, 0.72, 0.3, 0.23, BRASS, 1.2); c.disc(s * 0.34, 0.72, 0.21, 0.15, GOGGLE, 1.25); }
     c.roll(0.163, 0.011, 0.008, WHITE, 0.029, 0.027); // a long white scarf streaming behind
-    if (!c.seated) c.on('body', () => c.tube([[0.012, 0.163, -0.03], [0.03, 0.166, -0.066], [0.052, 0.152, -0.096], [0.078, 0.158, -0.122]], [0.0095, 0.0085, 0.0075, 0.0045], WHITE));
+    if (!c.placed) c.on('body', () => c.tube([[0.012, 0.163, -0.03], [0.03, 0.166, -0.066], [0.052, 0.152, -0.096], [0.078, 0.158, -0.122]], [0.0095, 0.0085, 0.0075, 0.0045], WHITE));
   },
 };
 const child: Character = {
@@ -61,7 +61,7 @@ const kiteMaker: Character = {
     c.shell(1.15, { front: 0.62, side: 0.12, back: -0.3 }, RED); // a kerchief with its knot on top
     for (const s of [-1, 1]) c.knot([s * hr * 0.32, hy + hr * 1.22, hr * 0.2], [hr * 0.36, hr * 0.17, hr * 0.17], RED, 0.6);
     c.knot([0, hy + hr * 1.18, hr * 0.22], [hr * 0.17, hr * 0.16, hr * 0.16], mulc(RED, 0.85), 0.5);
-    if (c.seated) return;
+    if (c.placed) return;
     for (const s of [-1, 1]) strap(c, [[s * 0.024, 0.163], [s * 0.024, 0.12]], LEATHER, 0.0035);
     c.on('body', () => { // a great kite slung on the back
       const z = -0.052, pts: V[] = [[0, 0.3, z - 0.02], [-0.072, 0.204, z - 0.01], [0, 0.064, z], [0.072, 0.204, z - 0.01]], mid: V = [0, 0.19, z - 0.018];
@@ -102,7 +102,7 @@ const glider: Character = {
     c.shell(1.17, { front: 0.62, side: 0.1, back: -0.4 }, NAVY); // a close leather helmet with little wings
     for (const s of [-1, 1]) c.on('head', () => c.slab([[s * hr * 1.12, hy + hr * 0.1, hr * 0.2], [s * hr * 1.75, hy + hr * 1.05, -hr * 0.55], [s * hr * 1.5, hy + hr * 0.4, -hr * 0.45], [s * hr * 1.7, hy + hr * 0.25, -hr * 0.8], [s * hr * 1.12, hy - hr * 0.15, -hr * 0.4]], [s * hr * 1.45, hy + hr * 0.35, -hr * 0.2], [s * hr * 1.0, hy + hr * 0.25, -hr * 0.2], WHITE));
     for (const s of [-1, 1]) strap(c, [[s * 0.022, 0.1], [s * 0.028, 0.14], [s * 0.022, 0.163]], LEATHER, 0.0042);
-    if (c.seated) return;
+    if (c.placed) return;
     c.on('body', () => { // the folded wings on the back
       for (const s of [-1, 1]) {
         c.slab([[s * 0.008, 0.158, -0.038], [s * 0.05, 0.3, -0.052], [s * 0.07, 0.236, -0.056], [s * 0.066, 0.14, -0.052], [s * 0.052, 0.07, -0.05], [s * 0.012, 0.09, -0.04]], [s * 0.038, 0.17, -0.064], [s * 0.038, 0.17, -0.036], (j) => (j === 2 || j === 3 ? RED : CANVAS));

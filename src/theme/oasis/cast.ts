@@ -25,7 +25,7 @@ const harvester: Character = {
     const hr = c.hr, y = c.headY + hr * 0.9;
     c.shell(1.13, { front: 0.6, side: 0.15, back: -0.35 }, RED);
     strap(c, [[-0.026, 0.162], [0.028, 0.102]], LEATHER, 0.0042);
-    if (c.seated) return;
+    if (c.placed) return;
     // a ring of cloth and a broad basket of dates carried on the head
     c.on('head', () => {
       hoop(c, [0, y + hr * 0.26, 0], hr * 0.7, hr * 0.7, 1, hr * 0.2, WHITE, 10);
@@ -86,7 +86,7 @@ const potter: Character = {
     for (const s of [-1, 1]) c.on('head', () => c.tube([[0, hy - hr * 0.1, -hr * 1.18], [s * hr * 0.55, hy - hr * 0.85, -hr * 1.34]], [hr * 0.2, hr * 0.08], SAFFRON));
     c.apron(0.036, 0.108, col(0xb89a78));
     if (c.lod === 0) for (const [x, y] of [[0.012, 0.08], [-0.016, 0.062]]) c.on('body', () => c.ell(surf(c, y!, x!, 0.006), [0.007, 0.006, 0.002], CLAYD, 0.5));
-    if (c.seated) return;
+    if (c.placed) return;
     c.on('body', () => { // a big jar on the hip
       const at: V = [-0.066, 0.112, 0.004];
       c.ell(at, [0.028, 0.033, 0.028], CLAY);

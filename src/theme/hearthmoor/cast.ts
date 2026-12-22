@@ -77,7 +77,7 @@ const miller: Character = {
     c.loft([[y - hr * 0.06, hr * 1.06, hr * 1.04, mulc(FLOUR, 0.8)], [y + hr * 0.16, hr * 1.1, hr * 1.08, FLOUR], [y + hr * 0.42, hr * 1.42, hr * 1.36, FLOUR, -hr * 0.08], [y + hr * 0.74, hr * 1.12, hr * 1.08, FLOUR, -hr * 0.22], [y + hr * 0.92, 0, 0, FLOUR, -hr * 0.28]]);
     if (c.lod === 0) { c.patch(0.55, -0.25, 0.14, 0.07, FLOUR, 1.04); c.patch(-0.3, 0.3, 0.08, 0.05, FLOUR, 1.04); }
     strap(c, [[0.026, 0.164], [-0.012, 0.12]], HIDE, 0.0046);
-    if (!c.seated) c.on('body', () => { // a sack of flour on the shoulder
+    if (!c.placed) c.on('body', () => { // a sack of flour on the shoulder
       c.ell([0.05, 0.176, -0.024], [0.03, 0.038, 0.032], SACK, 1, 0.7);
       c.ell([0.05, 0.218, -0.024], [0.011, 0.01, 0.011], SACK, 0.6);
       c.ell([0.05, 0.209, -0.024], [0.0085, 0.0045, 0.0085], HIDE, 0.5);

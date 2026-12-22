@@ -64,7 +64,7 @@ const botanist: Character = {
     buttons(c, [0.122, 0.14], CREAM, 0, 0.004);
     // a glass plant dome on the pack, green inside
     lifePack(c, CREAM, [0.032, 0.03, 0.024]);
-    if (!c.seated) c.on('body', () => {
+    if (!c.placed) c.on('body', () => {
       const at: V = [0, 0.175, -0.07];
       for (const [dx, dy, dz, r] of [[0, 0.028, 0, 0.022], [-0.02, 0.012, 0.004, 0.017], [0.02, 0.016, -0.004, 0.017], [0.004, 0.056, 0, 0.013]]) c.ell(add(at, dx!, dy!, dz!), [r!, r!, r!], r! > 0.02 ? GREEN : LEAF, 0.6);
       c.ell(add(at, 0.012, 0.05, 0.012), [0.007, 0.007, 0.007], RED, 0.4);

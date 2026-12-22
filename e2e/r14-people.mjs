@@ -1,7 +1,7 @@
 // R14 people (#206) and animals and vehicles (#207): one turnaround sheet per world, drawn with the game's own instanced meshes and shaders.
 // People (default): the world's eight characters from the front, side and back, then walking, at work (with the tool) and sitting.
 // SHEET=animals: every animal and vehicle of the world from four sides-ish: three quarter, side, walking/rolling, and far (the light version); Wildwood's species also lying down, grazing and with a young one.
-// Run: WORLD=bay|hearthmoor|frostfjord|lantern|oasis|cloudrest|reddust|kelp|wildwood CHROME_PATH=/opt/pw-browsers/chromium PORT=5181 [SHEET=animals] node e2e/r14-people.mjs  -> $OUT<world>.jpg (default /tmp/people/ or /tmp/animals/)
+// Run: WORLD=bay|hearthmoor|frostfjord|lantern|oasis|cloudrest|reddust|kelp|wildwood CHROME_PATH=/opt/pw-browsers/chromium PORT=5181 [SHEET=animals] [FAR=1] node e2e/r14-people.mjs  -> $OUT<world>.jpg (default /tmp/people/ or /tmp/animals/)
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { launch } from './fixtures.mjs';
 const world = process.env.WORLD ?? 'bay', sheet = process.env.SHEET ?? 'people', OUT = process.env.OUT ?? `/tmp/${sheet}/`;
@@ -10,7 +10,7 @@ let f;
 for (let i = 0; !f; i++) f = await launch({ port: +(process.env.PORT ?? 5181), dsf: 1, frozen: true, query: `?world=${world}&worlds=all` }).catch((e) => { if (i > 2) throw e; });
 const { page, errors } = f;
 
-const people = async () => {
+const people = async (far) => {
   const THREE = await import('/@id/three');
   const { createPeds } = await import('/src/render/figures.ts');
   const { theme } = await import('/src/theme/index.ts');
@@ -22,7 +22,7 @@ const people = async () => {
   const sun = new THREE.DirectionalLight(0xfff0d8, 1.9); sun.position.set(-1, 1.4, 2); sc.add(sun);
   const cam = new THREE.OrthographicCamera(-1.8, 1.8, 1.62, -1.62, 0.1, 20);
   cam.position.set(0, 1.0, 4); cam.lookAt(0, 0, 0);
-  const near = new THREE.PerspectiveCamera(); near.position.set(0, 0.2, 2.5); // (every figure at its near level of detail)
+  const near = new THREE.PerspectiveCamera(); near.position.set(0, 0.2, far ? 200 : 2.5); // (every figure at its near level of detail, or FAR=1 the far one)
   const peds = createPeds(sc, near);
   const act = allActs().find((a) => a.prop && ['hoe', 'chop', 'sweep', 'scrub', 'dust', 'canvas', 'weave', 'wash', 'shovel', 'mooring'].includes(a.id)) ?? allActs().find((a) => a.prop);
   const walk = [], work = [];
@@ -108,7 +108,7 @@ const animals = async () => {
   return cv.toDataURL('image/jpeg', 0.9);
 };
 
-const data = await page.evaluate(sheet === 'animals' ? animals : people);
+const data = await page.evaluate(sheet === 'animals' ? animals : people, !!process.env.FAR);
 writeFileSync(`${OUT}${world}.jpg`, Buffer.from(data.split(',')[1], 'base64'));
 console.log(world, errors.length ? 'ERRORS ' + errors.slice(0, 3).join(' | ') : 'no console errors');
 await f.close();

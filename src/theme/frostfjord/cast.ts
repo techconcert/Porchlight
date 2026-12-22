@@ -67,7 +67,7 @@ const shieldBearer: Character = {
     c.on('head', () => c.tube([c.headPt(0, 0.45, 1.16), c.headPt(0, 0.05, 1.14), c.headPt(0, -0.14, 1.12)], [hr * 0.1, hr * 0.085, hr * 0.06], IROND));
     for (const s of [-1, 1]) strap(c, [[s * 0.026, 0.163], [-s * 0.02, 0.11]], LEATHER, 0.004);
     // the round painted shield on the back
-    if (!c.seated) c.on('body', () => {
+    if (!c.placed) c.on('body', () => {
       const at: V = [0, 0.128, -0.049], R = 0.066;
       c.slab(oval(c, at, R, R, 2, 16), add(at, 0, 0, -0.022), add(at, 0, 0, 0.006), (j) => (j % 4 < 2 ? MADDER : LINEN));
       hoop(c, at, R, R, 2, 0.0046, IROND, 16);
