@@ -21,13 +21,15 @@ export interface PlacedTree { /** Vertex it stands on. */ v: number; x: number; 
 /** A garden plot on a free vertex: (dx, dy) is the unit direction towards the home it belongs to (grid space), `kind` 0 vegetable bed, 1 flowers and bench, 2 yard (crates and barrel). */
 export interface PlacedGarden { /** Building id of the home it belongs to. */ home: number; v: number; x: number; y: number; dx: number; dy: number; kind: 0 | 1 | 2; seed: number; z?: number }
 export interface PlacedLamp { x: number; y: number; z?: number }
+/** A small thing on the lawn (theme/yard.ts `YARD` kind). */
+export interface PlacedYard { v: number; x: number; y: number; kind: number; yaw: number; s: number; variant: number; z?: number }
 /** A stone path segment between two courtyard vertices (centre x, y, length, yaw), or with len 0 a round of flagstones at x, y. */
 export interface PlacedPath { x: number; y: number; len: number; yaw: number; z?: number }
 /** A pond or fountain at courtyard vertex v. */
 export interface PlacedFeature { v: number; x: number; y: number; kind: 'pond' | 'fountain' | 'shaft' | 'gate'; seed: number; z?: number }
 /** `courtyards`: the enclosed areas (vertex lists) dressed as gardens (issue #23); their trees and gardens are in `trees` and `gardens` too. */
 /** `decor` and `strings`: wall props and strings across streets (town/decor.ts, issue #73). `trades`: the signs and stands of the shops' trades (town/trades.ts, issue #70). */
-export interface PropSet { trees: PlacedTree[]; gardens: PlacedGarden[]; lamps: PlacedLamp[]; paths: PlacedPath[]; features: PlacedFeature[]; courtyards: number[][]; /** Squares ringed by roads (town/plaza.ts, #71): paved (render/events.ts), no gardens or grove trees. */ plazas: number[][]; decor: PlacedDecor[]; strings: PlacedString[]; trades: PlacedTrade[] }
+export interface PropSet { trees: PlacedTree[]; gardens: PlacedGarden[]; lamps: PlacedLamp[]; paths: PlacedPath[]; features: PlacedFeature[]; courtyards: number[][]; /** Squares ringed by roads (town/plaza.ts, #71): paved (render/events.ts), no gardens or grove trees. */ plazas: number[][]; decor: PlacedDecor[]; strings: PlacedString[]; trades: PlacedTrade[]; yard: PlacedYard[] }
 export type { PlacedDecor, PlacedString, PlacedTrade };
 
 const unit = (v: number, salt: number) => hash(v, salt) / 4294967296;
@@ -162,7 +164,7 @@ export function prunePlanted(planted: Planted, props: PropSet): void {
  * Lamps stand against house walls that face a sidewalk, away from doors and garages.
  */
 export function placeProps(grid: Grid, occ: Occupancy, nbrs: number[][], buildings: Building[], planted: Planted = new Map(), seed = 0, reserved: ReadonlySet<number> = NONE): PropSet {
-  const P = grid.positions, out: PropSet = { trees: [], gardens: [], lamps: [], paths: [], features: [], courtyards: findCourtyards(grid, occ, nbrs), plazas: findPlazas(grid, occ), decor: [], strings: [], trades: [] };
+  const P = grid.positions, out: PropSet = { trees: [], gardens: [], lamps: [], paths: [], features: [], courtyards: findCourtyards(grid, occ, nbrs), plazas: findPlazas(grid, occ), decor: [], strings: [], trades: [], yard: [] };
   const court = new Set(out.courtyards.flat());
   for (const region of out.courtyards) { const d = dressCourtyard(grid, nbrs, region, planted); out.trees.push(...d.trees); out.gardens.push(...d.gardens); out.paths.push(...d.paths); out.features.push(...d.features); }
   const plaza = new Set(out.plazas.flat());
@@ -186,6 +188,15 @@ export function placeProps(grid: Grid, occ: Occupancy, nbrs: number[][], buildin
     if (best < 0) continue;
     const dx = P[best * 2]! - x, dy = P[best * 2 + 1]! - y, l = Math.hypot(dx, dy) || 1, k = unit(v, 22);
     out.gardens.push({ home: homeAt.get(best)!.id, v, x, y, dx: dx / l, dy: dy / l, kind: k < 0.4 ? 0 : k < 0.75 ? 1 : 2, seed: 1 + Math.floor(unit(v, 23) * 1000) });
+  }
+  // Worlds with yards: extra trees in groves and yards, so no meadow is treeless (the desert's far from water are acacias).
+  const yard = theme().props.yard;
+  if (yard) {
+    const have = new Set([...out.trees.map((t) => t.v), ...out.gardens.map((g) => g.v)]);
+    for (let v = 0; v < grid.vertexCount; v++) {
+      if (have.has(v) || plaza.has(v) || unit(v, 71) >= yard.groves || !free(v)) continue; // (a clump stays inside its vertex's own cell, so it may stand right beside a house or a lane)
+      for (const t of clump(grid, nbrs, v, 97, theme().props.waterTrees ? (unit(v, 72) < 0.5 ? 0 : 1) : (Math.floor(unit(v, 72) * 2.4) % 3) as 0 | 1 | 2, treeClear(grid, occ, nbrs, v) ? 2 + Math.floor(unit(v, 73) * 3) : 1, 0.55)) out.trees.push({ v, ...t });
+    }
   }
   // Wildwood: a denser forest, extra clumps of 2 to 4 trees of mixed size on free meadow (never on a plaza or where trees already stand).
   if (theme().props.wild) {
@@ -211,7 +222,7 @@ export function placeProps(grid: Grid, occ: Occupancy, nbrs: number[][], buildin
     out.trees = out.trees.filter((t) => t.kind === 1 || dist[t.v]! >= 0 || planted.has(t.v)); // (only the generator's palms are filtered: a planted one always stays)
     const have = new Set(out.trees.map((t) => t.v));
     for (let v = 0; v < grid.vertexCount; v++) {
-      if (dist[v]! < 1 || dist[v]! > 2 || have.has(v) || !free(v) || plaza.has(v) || !treeClear(grid, occ, nbrs, v) || unit(v, 31) >= 0.4) continue;
+      if (dist[v]! < 1 || dist[v]! > 2 || have.has(v) || !free(v) || plaza.has(v) || unit(v, 31) >= 0.75) continue;
       const g = clump(grid, nbrs, v, 93, 0, 3, 0.5);
       g.forEach((t, i) => { t.kind = i === 0 ? 0 : 2; t.size = i === 0 ? 2 : 0; t.scale = i === 0 ? Math.max(t.scale, 0.9) : t.scale; });
       for (const t of g) out.trees.push({ v, ...t });
@@ -262,10 +273,53 @@ export function placeProps(grid: Grid, occ: Occupancy, nbrs: number[][], buildin
   }
   if (!theme().props.wild) Object.assign(out, placeDecor(grid, occ, nbrs, buildings, out.lamps, seed));
   if (!theme().props.wild) out.trades = placeTrades(grid, occ, buildings, seed); // (Wildwood: a feeding spot is drawn as nature on its mound, no signs or stands)
+  if (yard) out.yard = placeYard(grid, occ, nbrs, homeAt, out, seed);
   // Everything stands on the ground (render/props.ts re-seats the instances after every edit).
   const G = makeGroundAt(grid, occ);
-  for (const list of [out.trees, out.gardens, out.lamps, out.paths, out.features, out.decor, out.trades] as { x: number; y: number; z?: number }[][]) for (const p of list) p.z = G(p.x, p.y);
+  for (const list of [out.trees, out.gardens, out.lamps, out.paths, out.features, out.decor, out.trades, out.yard] as { x: number; y: number; z?: number }[][]) for (const p of list) p.z = G(p.x, p.y);
   for (const d of [...out.decor, ...out.trades]) d.z! += CURB_H; // (wall props stand on the sidewalk strip, a kerb above the ground)
   for (const t of out.strings) t.z = G((t.ax + t.bx) / 2, (t.ay + t.by) / 2);
+  return out;
+}
+
+/** How much room each yard kind takes (radius), in YARD order. */
+const YARD_R = [0.2, 0.19, 0.08, 0.34, 0.34, 0.19, 0.32, 0.3, 0.17];
+
+/**
+ * Yards and undergrowth: on every free meadow vertex (so never on a road, walkway, door, site or water) a few small things scattered inside its dual cell, more and tidier ones beside homes. Kept clear of
+ * trees' trunks, gardens, courtyard paths and ponds. A pure function of the vertex, the seed and what stands next to it.
+ */
+function placeYard(grid: Grid, occ: Occupancy, nbrs: number[][], homeAt: ReadonlyMap<number, Building>, set: PropSet, seed: number): PlacedYard[] {
+  const P = grid.positions, st = theme().props.yard!, out: PlacedYard[] = [], plaza = new Set(set.plazas.flat());
+  const garden = new Set(set.gardens.map((g) => g.v)), trunks = new Map<number, PlacedTree[]>();
+  for (const t of set.trees) { const l = trunks.get(t.v); if (l) l.push(t); else trunks.set(t.v, [t]); }
+  const nearPath = (x: number, y: number) => set.paths.some((p) => {
+    const half = p.len / 2, dx = Math.cos(p.yaw), dy = Math.sin(p.yaw), t = Math.max(-half, Math.min(half, (x - p.x) * dx + (y - p.y) * dy));
+    return Math.hypot(x - p.x - dx * t, y - p.y - dy * t) < (p.len ? 0.3 : 0.45);
+  }) || set.features.some((f) => Math.hypot(f.x - x, f.y - y) < 0.6);
+  const court = new Set(set.courtyards.flat());
+  for (let v = 0; v < grid.vertexCount; v++) {
+    if (grid.boundary[v] || plaza.has(v) || !isFreeMeadow(grid, occ, nbrs, v)) continue;
+    const vx = P[v * 2]!, vy = P[v * 2 + 1]!, rng = makeRng(hash(v, seed + 131));
+    const home = nbrs[v]!.find((n) => homeAt.has(n)) ?? nbrs[v]!.find((n) => occ.floors(n) > 0);
+    const weights = home === undefined ? st.open : st.home, sum = weights.reduce((a, b) => a + b, 0);
+    const reach = 0.62 * Math.min(...nbrs[v]!.map((u) => Math.hypot(P[u * 2]! - vx, P[u * 2 + 1]! - vy)));
+    const facing = home === undefined ? rng() * 6.2832 : Math.atan2(P[home * 2 + 1]! - vy, P[home * 2]! - vx);
+    const want = home === undefined ? 6 : 10, mine: PlacedYard[] = [];
+    for (let i = 0; i < want * 3 && mine.length < want; i++) {
+      let pick = rng() * sum, kind = 0;
+      while (kind < weights.length - 1 && (pick -= weights[kind]!) > 0) kind++;
+      const a = rng() * 6.2832, d = Math.sqrt(rng()) * reach, x = vx + Math.cos(a) * d, y = vy + Math.sin(a) * d, s = 0.85 + 0.35 * rng(), r = YARD_R[kind]! * s, turn = rng(), variant = rng() < 0.5 ? 0 : 1;
+      // fences, hedges and beds lie square to the house; the rest turn freely
+      const yaw = kind === 3 || kind === 4 || kind === 6 || kind === 7 ? facing + Math.PI / 2 + (turn < 0.3 ? Math.PI / 2 : 0) : turn * 6.2832;
+      if (!inCell(grid, v, x, y) || [0, 1.57, 3.14, 4.71].some((q) => !inCell(grid, v, x + Math.cos(q) * r * 0.6, y + Math.sin(q) * r * 0.6))) continue;
+      if (garden.has(v) && Math.hypot(x - vx, y - vy) < 0.62 + r * 0.5) continue;
+      if (mine.some((o) => Math.hypot(o.x - x, o.y - y) < (YARD_R[o.kind]! * o.s + r) * 0.8)) continue;
+      if (trunks.get(v)?.some((t) => Math.hypot(t.x - x, t.y - y) < 0.09 + r * 0.6)) continue;
+      if (court.has(v) && nearPath(x, y)) continue;
+      mine.push({ v, x, y, kind, yaw, s, variant });
+    }
+    out.push(...mine);
+  }
   return out;
 }

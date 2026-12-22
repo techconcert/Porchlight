@@ -1,31 +1,20 @@
-// Frostfjord trees (R10 FF-D17): dark drooping firs in five flared tiers (the season shader lays snow on the boughs), and slim white birches with sparse yellow-green crowns. The engine's three tree kinds map to:
-// round -> birch, conifer -> fir, blossom -> a smaller second birch. Same builder contract as the Bay's (src/theme/bay/props.ts); about 1.5 tall at s = 1.
-import { Builder, col, mulc, mixc, rnd, circleSec, sweep, blob } from '../geo';
+// Frostfjord trees: dark firs with snow lying on their boughs, and slim white birches. The engine's three tree kinds map to: round -> birch, conifer -> spruce, blossom -> a smaller second birch. About 1.5 tall at s = 1.
+import { Builder, col } from '../geo';
 import type { TreeKind } from '../types';
+import { birch, conifer, tones } from '../foliage';
+import type { YardStyle } from '../yard';
 
-const FIR = col(0x27493a), FIR_L = col(0x3f6e55), TRUNK = col(0x4a3a2c), BARK = col(0xe9e5da), MARK = col(0x3a342e), LEAF = col(0x90a862), LEAF_L = col(0xb4bf74);
+const FIRS = [tones(0x14302e, 0x27493c, 0x4f7a5c), tones(0x132c34, 0x24444a, 0x477066), tones(0x1c3428, 0x324e36, 0x5e7c50)], TRUNK = col(0x55412e), SNOW = col(0xeaf0f6);
+const LEAF = [tones(0x5a7048, 0x93a866, 0xc8cc86), tones(0x706a40, 0xab9c58, 0xdcc878), tones(0x52684e, 0x84a076, 0xbccca0)];
+
+//                                  bush flowers tuft hedge fence store bed stones rock
+export const YARDS: YardStyle = { greens: FIRS, blooms: [], rock: 0x8c8678, snow: true, home: [20, 0, 8, 4, 22, 24, 0, 8, 14], open: [30, 0, 30, 0, 2, 0, 0, 0, 38], groves: 0.2 };
 
 export function tree(b: Builder, kind: TreeKind, x: number, z: number, s: number, lod: number, seed = 1): void {
-  const xf = b.xf;
-  b.xf = (p) => xf([p[0] * s + x, p[1] * s, p[2] * s + z]);
+  const xf = b.xf, v = Math.max(0, seed - 1) % 3, sm = kind === 'blossom' ? 0.82 : 1;
+  b.xf = (p) => xf([p[0] * s * sm + x, p[1] * s * sm, p[2] * s * sm + z]);
   try {
-    if (kind === 'conifer') {
-      if (lod === 2) { sweep(b, [[0, 0.1, 0], [0, 1.65, 0]], circleSec(0.34, 6), (t) => mixc(FIR, FIR_L, t * 0.8), { up: [1, 0, 0], round: 0.1, scale: (t) => Math.max(0.04, 1 - t * 0.95) }); return; }
-      sweep(b, [[0, -0.02, 0], [0, 0.3, 0]], circleSec(0.05, lod ? 5 : 7), () => TRUNK, { up: [1, 0, 0], round: 0.3, full: lod === 0 });
-      const tiers = lod ? 4 : 5;
-      for (let k = 0; k < tiers; k++) {
-        const y0 = 0.2 + k * (lod ? 0.33 : 0.27), r = (0.5 - k * (lod ? 0.1 : 0.085)) * (0.94 + 0.12 * rnd(seed, k)), hgt = lod ? 0.5 : 0.42;
-        // each tier droops: wide at the bough tips, a soft curved flank to a pointed top
-        sweep(b, [[0, y0, 0], [0, y0 + hgt * 0.4, 0], [0, y0 + hgt, 0]], circleSec(r, lod ? 8 : 12), (t) => mulc(mixc(FIR, FIR_L, 0.15 + 0.7 * t + 0.1 * rnd(seed, k)), 0.72 + 0.3 * t), { up: [1, 0, 0], round: 0.5, full: lod === 0, scale: (t) => Math.max(0.05, (1 - t) ** 1.15 * (t < 0.1 ? 0.88 + t : 1)) });
-      }
-      return;
-    }
-    // birch
-    const sm = kind === 'blossom' ? 0.82 : 1;
-    const h = (lod === 2 ? 0.9 : 1.1) * sm;
-    sweep(b, [[0, -0.02, 0], [0.02 * sm, h * 0.5, 0.012], [0, h, 0]], circleSec(0.035, lod ? 5 : 6), (t) => (Math.sin(t * 46 + seed) > 0.82 ? MARK : BARK), { up: [1, 0, 0], round: 0.25, scale: (t) => 1 - 0.4 * t, full: lod === 0 });
-    const lumps: [number, number, number, number][] = [[0, h + 0.2, 0, 0.3], [-0.2, h + 0.05, 0.1, 0.22], [0.2, h + 0.1, -0.08, 0.24], [0.04, h + 0.42, 0.02, 0.2], [0.06, h - 0.02, 0.22, 0.2]];
-    (lod === 2 ? lumps.slice(0, 2) : lod ? lumps.slice(0, 4) : lumps).forEach(([dx, dy, dz, r], k) => blob(b, [dx * sm, dy, dz * sm], [r * sm, r * 0.8 * sm, r * sm], (i) => mulc(mixc(LEAF, LEAF_L, 0.3 + 0.2 * rnd(seed, k)), 0.75 + 0.35 * (1 - i / 6)), { rows: lod ? 4 : 6, cols: lod ? 8 : 12 }));
+    if (kind === 'conifer') conifer(b, { seed: 5 + v, lod, tones: FIRS[v]!, bark: TRUNK, snow: SNOW, h: [1.7, 1.85, 1.45][v]!, r: [0.5, 0.42, 0.56][v]!, tiers: [5, 6, 4][v]! });
+    else birch(b, { variant: v, lod, tones: LEAF[v]! });
   } finally { b.xf = xf; }
 }
-export type { Builder };

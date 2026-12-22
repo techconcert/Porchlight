@@ -19,6 +19,7 @@ const pathRound = (b: Builder): void => { blob(b, [0, 0.003, 0], [0.22, 0.01, 0.
 export const props: PropKit = {
   ...bayProps,
   wild: true,
+  yard: undefined,
   groundShade: 0x14240c,
   coats: coatsRGB,
   tree, treeGlow, treeVariants: TREE_VARIANTS, lamp: (_b, _g, x, z) => [x, 0, z], fence: none, barrel: (b, x, z, lod = 0) => stump(b, x, z, lod, Math.round(x * 50)), crate: (b, x, _y, z, s) => boulder(b, x, z, s * 0.4, 0, Math.round(x * 30)), vegBed: forestFloor, flowers: ferns,

@@ -51,6 +51,7 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   const sun = new DirectionalLight(theme().palette.sun, 1.9);
   sun.castShadow = true;
   sun.shadow.mapSize.set(4096, 4096);
+  sun.shadow.intensity = 0.78; // (soft blue-grey shade, never navy)
   sun.shadow.radius = 5; // PCFShadowMap blurs by radius: hides the texel stair-steps of grazing golden-hour shadows
   const s = sun.shadow.camera;
   s.left = s.bottom = -extent * 1.2;

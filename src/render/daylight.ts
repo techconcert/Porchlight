@@ -45,16 +45,16 @@ export function daylight(hour: number, out: Daylight): Daylight {
   out.sunI = (a.sunI + (b.sunI - a.sunI) * t) * Math.min(1, Math.abs(sy) * 8);
   out.exposure = (a.exp ?? 1) + ((b.exp ?? 1) - (a.exp ?? 1)) * t;
   out.hemiI = a.hemiI + (b.hemiI - a.hemiI) * t;
-  // The rig every world shares (docs/visual-guide.md 4): a stronger key, a blue-grey sky fill in the shadows, and a night that is blue, never brown, whatever the world's keys say.
+  // The rig every world shares (docs/visual-guide.md 4): a soft key (about 2:1 lit to shade), a blue-grey sky fill in the shadows, and a night that is blue, never brown, whatever the world's keys say.
   // Under water (Kelp Hollow) the night stays the world's own, and the golden hour is filtered by the sea.
   const air = theme().sky.kind !== 'waterSurface';
   const night = air ? (h < 12 ? 1 - smooth(5, 7, h) : smooth(18.8, 20.6, h)) : 0;
   const golden = air ? smooth(15.5, 17, h) * (1 - smooth(18.8, 20, h)) : 0; // honey: the low sun is stronger and warmer
   out.sun.lerp(c.set(0xffb45c), 0.35 * golden);
   out.exposure *= 1 + 0.14 * golden;
-  out.sunI *= 1.2 - 0.15 * night + 0.35 * golden;
-  out.hemiI *= 1.12;
-  out.hemiSky.lerp(c.set(0xa2b8ec), 0.3).lerp(c.set(0x86a0e8), 0.75 * night);
+  out.sunI *= 1.08 - 0.08 * night + 0.35 * golden;
+  out.hemiI *= 1.42 - 0.2 * night;
+  out.hemiSky.lerp(c.set(0xc2c8d6), 0.4).lerp(c.set(0x86a0e8), 0.75 * night);
   out.hemiGround.lerp(c.set(0x56669c), 0.85 * night);
   out.sun.lerp(c.set(0xa4baf4), 0.7 * night);
   out.hemiI += (Math.max(out.hemiI, 1.4) - out.hemiI) * night;

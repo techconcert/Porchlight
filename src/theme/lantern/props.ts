@@ -5,7 +5,7 @@ import type { DecorKind, DecorKit, EventKit, PropKit } from '../types';
 import { events as bayEvents } from '../bay/events';
 import { decor as bayDecor, alongX, upright, rod, rr, shade } from '../bay/decor';
 import { bayTheme } from '../bay';
-import { tree } from './trees';
+import { tree, YARDS } from './trees';
 
 const bayProps = bayTheme.props;
 const wood = col(0x6b4a2e), woodD = col(0x4a3322), bamboo = col(0x9aa860), bambooD = col(0x7a8a48), cord = col(0xa88a58), stone = col(0xa6a79c), stoneD = col(0x7c7e76), clay = col(0x9a5a3a), clayD = col(0x7a4a30);
@@ -54,11 +54,11 @@ function crate(b: Builder, x: number, y: number, z: number, s: number): void {
 
 /** A bed of greens (bok choy and leeks) in soil rows. */
 function vegBed(b: Builder, x: number, z: number, w: number, d: number, lod = 0): void {
-  sweep(b, [[x - w / 2, 0.015, z], [x + w / 2, 0.015, z]], roundRect(d, 0.04, 0.015, 1), (_t, m) => mulc(col(0x5b4030), m % 4 ? 1 : 0.8), { up: [0, 1, 0], round: 0.2 });
+  sweep(b, [[x - w / 2, 0.015, z], [x + w / 2, 0.015, z]], roundRect(d, 0.04, 0.015, 1), (_t, m) => mulc(col(0x8a6444), m % 4 ? 1 : 0.82), { up: [0, 1, 0], round: 0.2 });
   const rows = Math.max(2, Math.round(d / (lod >= 2 ? 0.3 : lod ? 0.2 : 0.12))), cols = Math.round(w / (lod >= 2 ? 0.3 : lod ? 0.2 : 0.13));
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
     const px = x - w / 2 + 0.07 + c * ((w - 0.14) / Math.max(1, cols - 1)), pz = z - d / 2 + 0.07 + r * ((d - 0.14) / Math.max(1, rows - 1));
-    lump(b, [px, 0.055, pz], [0.04, 0.045, 0.04], leafG[(r + c) % 3]!, lod, r * 7 + c);
+    lump(b, [px, 0.07, pz], [0.064, 0.066, 0.064], leafG[(r + c) % 3]!, lod, r * 7 + c);
   }
 }
 
@@ -200,6 +200,6 @@ export const events: EventKit = { ...bayEvents, boxes: 1, windowBox: herbBundle,
 
 export const props: PropKit = {
   ...bayProps,
-  tree, lamp, fence, barrel: jar, crate, vegBed, flowers, bench, pond, fountain: gardenLantern, hitch, decor,
+  yard: YARDS, tree, lamp, fence, barrel: jar, crate, vegBed, flowers, bench, pond, fountain: gardenLantern, hitch, decor,
 };
 void shade;

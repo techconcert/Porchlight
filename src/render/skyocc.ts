@@ -66,7 +66,7 @@ sw = instanceMatrix * sw;
 vSkyW = (modelMatrix * sw).xyz; }`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vSkyW;\n${PARS}`)
-      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nfloat skyK = skyOcc(vSkyW, inverseTransformDirection(normal, viewMatrix));\nreflectedLight.indirectDiffuse *= mix(vec3(1.0), vec3(0.42, 0.48, 0.62), skyK);');
+      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nfloat skyK = skyOcc(vSkyW, inverseTransformDirection(normal, viewMatrix));\nreflectedLight.indirectDiffuse *= mix(vec3(1.0), vec3(0.56, 0.59, 0.68), skyK);');
     if (water) sh.fragmentShader = sh.fragmentShader.replace('#include <tonemapping_fragment>', 'if (vLit > 90.0 && vLit < 150.0) gl_FragColor.rgb *= mix(vec3(1.0), vec3(0.6, 0.68, 0.8), skyK);\n#include <tonemapping_fragment>');
   };
   return m;
