@@ -1,4 +1,4 @@
-// Hearthmoor's open sea (R10 HM-D02): a stone beacon tower with a fire basket, clinker boats under a single square sail and the rare cog, a broad timber ferry barge, thatched wattle-and-daub huts on
+// Hearthmoor's open sea (R10 HM-D02): a stone beacon tower with a fire basket, river punts, round coracles and the rare cog, a broad timber ferry barge, thatched wattle-and-daub huts on
 // the islets, and a grey-green North Sea. Everything builds from the shared geometry helpers (render/seageo.ts); the Bay's lighthouse, sailboats and motor ferry are not used here.
 import { BufferGeometry, Color, CylinderGeometry, Matrix4 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -7,7 +7,7 @@ import type { OpenSeaKit, SeaBoat, SurroundKit } from '../kits';
 import type { FerryKit } from '../ferry';
 import type { SkyKey, Theme } from '../types';
 import { FERRY_LENGTH } from '../ferry';
-import { Builder, RGB, circleSec, col, mulc, roundRect, sweep } from '../geo';
+import { Builder, RGB, blob, circleSec, col, mulc, roundRect, sweep } from '../geo';
 import { timberJetty } from '../seashared';
 import { palette } from './palette';
 import { residents } from './residents';
@@ -86,32 +86,47 @@ function hut(parts: BufferGeometry[], glass: BufferGeometry[], x: number, y: num
 
 // ------------------------------------------------------------------ boats
 const lift = (g: BufferGeometry, k: number): BufferGeometry => g.applyMatrix4(new Matrix4().makeTranslation(0, k, 0));
-/** Half beam of the hull at normalised x (matches render/seageo.ts hull()). */
-const halfBeam = (px: number, W: number) => Math.sqrt(Math.max(0, 1 - px * px)) * (1 - 0.58 * sstep(0, 1, px) - 0.12 * Math.max(0, -px) ** 2) * W / 2;
-const thwart = (x: number, W: number, y: number) => bake(rbox(0.1, 0.05, W * 0.8, 0.02), OAK_D, new Matrix4().makeTranslation(x, y, 0));
-const oar = (x: number, s: number, W: number, y: number) => merge([rod([x, y, s * halfBeam(x / 0.85, W) * 0.7], [x - 0.12, y - 0.2, s * (W * 0.5 + 0.8)], 0.022, OAK), bake(rbox(0.1, 0.02, 0.2, 0.01), OAK, new Matrix4().makeTranslation(x - 0.14, y - 0.22, s * (W * 0.5 + 0.9)))]);
 
-function rowing(b: SeaBoat): BufferGeometry {
-  const L = 1.7, W = 0.72, D = 0.24, parts: BufferGeometry[] = [];
-  parts.push(hull(L, W, D, 0.1, PLANK_L, OAK_D, OAK, { rows: 6, band: PLANK_D }));
-  parts.push(thwart(0.1, W, 0.06), thwart(-0.35, W, 0.06));
-  for (const s of [-1, 1]) parts.push(oar(-0.12, s, W, 0.14));
-  parts.push(figureGeometry(residents.figure, { x: -0.12, y: 0.085, z: 0, yaw: -1.57, s: 1.35, seed: 0, coat: col(b.coat), sit: 'sit' }));
-  return lift(merge(parts), 0.55 * D);
+/** Turn what a `Builder` draws into a boat part. */
+function built(fn: (b: Builder) => void): BufferGeometry {
+  const b = new Builder(); fn(b);
+  const g = b.geometry(), out = g.toNonIndexed(); g.dispose();
+  return out;
+}
+/** A river punt: flat-bottomed and square-ended, poled from the stern, a basket and sacks amidships. */
+function punt(b: SeaBoat): BufferGeometry {
+  const parts: BufferGeometry[] = [], oak = col(PLANK_L), dark = col(OAK_D);
+  parts.push(built((K) => {
+    const run = (y: number, z: number, w: number, h: number, c: RGB) => sweep(K, [[-1.15, y + 0.1, z], [-0.9, y, z], [0, y, z], [0.9, y, z], [1.15, y + 0.12, z]], roundRect(w, h, Math.min(w, h) * 0.4, 2), () => c, { up: [0, 1, 0], round: 0.2 });
+    run(-0.08, 0, 0.66, 0.07, mulc(dark, 1.1));
+    for (const s of [-1, 1]) { run(0.02, s * 0.35, 0.09, 0.2, oak); run(0.13, s * 0.36, 0.12, 0.05, dark); }
+    for (const x of [-1.14, 1.14]) sweep(K, [[x, 0.08, -0.36], [x, 0.08, 0.36]], roundRect(0.1, 0.1, 0.035, 2), () => dark, { up: [0, 1, 0], round: 0.3 });
+    for (const [x, z, c] of [[0.2, 0.08, 0xd4c296], [0.45, -0.1, 0xb89c6a], [0.62, 0.1, 0x8a6a44]] as const) blob(K, [x, 0.06, z], [0.16, 0.14, 0.15], () => col(c), { rows: 4, cols: 8 });
+    sweep(K, [[-0.62, 0.75, 0.3], [-1.35, -0.35, 0.55]], circleSec(0.026, 6), () => col(OAK), { up: [0, 1, 0] }); // the pole
+  }));
+  parts.push(figureGeometry(residents.figure, { x: -0.75, y: -0.04, z: 0.04, yaw: 1.57, s: 1.45, seed: 3, coat: col(b.coat) }));
+  return lift(merge(parts), 0.14);
+}
+/** A round coracle: tarred hide over woven willow, its paddler in the middle. */
+function coracle(b: SeaBoat): BufferGeometry {
+  const parts: BufferGeometry[] = [], N = 18, hide = col(0x5a4332), wicker = col(0xb89a66);
+  parts.push(built((K) => {
+    const ring = (r: number, y: number): [number, number, number][] => Array.from({ length: N }, (_, i) => { const a = (i / N) * Math.PI * 2; return [Math.cos(a) * r * 1.12, y, Math.sin(a) * r] as [number, number, number]; });
+    const bowl: [number, number][] = [[0.01, -0.17], [0.3, -0.155], [0.48, -0.08], [0.56, 0.05], [0.57, 0.14]];
+    K.add(bowl.map(([r, y]) => ring(r, y)), (i, j) => mulc(hide, 0.85 + 0.1 * i + (j % 3 ? 0 : 0.12)), { wrapJ: true, inside: [0, 0.3, 0] });
+    K.add(bowl.map(([r, y]) => ring(r * 0.9, y + 0.035)), (i, j) => mulc(wicker, 0.6 + 0.09 * i + (j % 2 ? 0 : 0.1)), { wrapJ: true, inside: [0, -0.6, 0] });
+    sweep(K, [...ring(0.545, 0.16), ring(0.545, 0.16)[0]!], circleSec(0.045, 6), () => wicker, { up: [0, 1, 0] });
+    sweep(K, [[-0.42, 0.11, 0], [0.42, 0.11, 0]], roundRect(0.16, 0.04, 0.015, 1), () => col(OAK), { up: [0, 1, 0] });
+    sweep(K, [[0.2, 0.36, 0.14], [0.66, -0.06, 0.42]], circleSec(0.022, 6), () => col(OAK), { up: [0, 1, 0] });
+    blob(K, [0.68, -0.08, 0.43], [0.09, 0.03, 0.09], () => col(OAK_D), { rows: 3, cols: 7 });
+  }));
+  parts.push(figureGeometry(residents.figure, { x: -0.06, y: 0.13, z: 0, yaw: 1.57, s: 1.3, seed: 1, coat: col(b.coat), sit: 'sit' }));
+  return lift(merge(parts), 0.12);
 }
 function mastRig(parts: BufferGeometry[], mx: number, mh: number, yardW: number, sailH: number, sailY: number, stripes: number[], n: number, belly: number): void {
   parts.push(cyl(0.05, 0.035, mh, OAK_D, new Matrix4().makeTranslation(mx, mh / 2, 0), 7));
   parts.push(rod([mx - 0.02, sailY + sailH, -yardW / 2], [mx - 0.02, sailY + sailH, yardW / 2], 0.032, OAK));
   const s = sail(yardW * 0.94, sailH, sailY, belly, stripes, n); s.applyMatrix4(new Matrix4().makeTranslation(mx + 0.02, 0, 0)); parts.push(s);
-}
-function clinkerSail(b: SeaBoat): BufferGeometry {
-  const L = 2.8, W = 1.0, D = 0.36, parts: BufferGeometry[] = [];
-  parts.push(hull(L, W, D, 0.14, PLANK_L, OAK_D, OAK, { rows: 6, band: PLANK_D }));
-  mastRig(parts, 0.25, 2.5, 1.5, 1.45, 0.75, [CREAM, 0xe8d9b4], 3, 0.28);
-  parts.push(rod([-1.35, 0.1, 0], [-1.7, 0.45, 0], 0.045, OAK_D), thwart(0.55, W, 0.08), thwart(-0.35, W, 0.08));
-  parts.push(rod([-1.2, 0.12, 0.2], [-1.62, -0.15, 0.2], 0.03, OAK)); // steering oar over the quarter
-  parts.push(figureGeometry(residents.figure, { x: -0.9, y: 0.12, z: 0.05, yaw: 1.57, s: 1.35, seed: 3, coat: col(b.coat), sit: 'sit' }));
-  return lift(merge(parts), 0.55 * D);
 }
 /** The cog: a round bluff hull, a straight stem and stern post, a castle fore and aft, one mast and a square sail with a red stripe, a pennon. */
 function cog(b: SeaBoat): BufferGeometry {
@@ -135,7 +150,7 @@ function cog(b: SeaBoat): BufferGeometry {
   parts.push(bake(rbox(0.4, 0.28, 0.34, 0.05), OAK_D, new Matrix4().makeTranslation(0.65, 0.08, 0.2)), bake(rbox(0.32, 0.26, 0.3, 0.05), b.coat, new Matrix4().makeTranslation(0.5, 0.08, -0.25)));
   return lift(merge(parts), 0.55 * D);
 }
-const boat = (b: SeaBoat): BufferGeometry => (b.kind === 2 ? rowing(b) : b.kind === 1 ? clinkerSail(b) : cog(b));
+const boat = (b: SeaBoat): BufferGeometry => (b.kind === 2 ? coracle(b) : b.kind === 1 ? punt(b) : cog(b));
 
 // ------------------------------------------------------------------ ferry: a broad timber barge
 const oak = col(OAK), oakD = col(OAK_D), deck = col(0xb08a58), crate = col(0x9a7440), banner = col(BANNER), cream = col(CREAM);

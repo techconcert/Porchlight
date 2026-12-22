@@ -42,13 +42,13 @@ export interface WheelStyle { tyre: RGB; hub: RGB; /** Wooden wheel: an open rim
 export function wheel(b: Builder, x: number, z: number, r: number, st: WheelStyle, lod: number, y = r): void {
   const w = st.width ?? r * 0.6, faces = z === 0 ? [-1, 1] : [Math.sign(z)];
   spin(b, x, y, z, r, () => {
-    if (st.spokes) {
+    if (st.spokes && lod < 2) {
       const n = [20, 12, 8][lod]!;
       sweep(b, Array.from({ length: n + 1 }, (_, i): V => [x + Math.cos((i / n) * Math.PI * 2) * r * 0.88, y + Math.sin((i / n) * Math.PI * 2) * r * 0.88, z]), lod === 0 ? roundRect(r * 0.24, w * 0.6, r * 0.08, 1) : circleSec(r * 0.13, lod === 1 ? 5 : 4), () => st.tyre, { up: [0, 0, 1], round: 0.3 });
       const k = lod === 0 ? st.spokes : lod === 1 ? Math.min(6, st.spokes) : 4;
       for (let i = 0; i < k / 2; i++) { const a = (i / k) * Math.PI * 2 + 0.3, dx = Math.cos(a) * r * 0.82, dy = Math.sin(a) * r * 0.82; beam(b, [x - dx, y - dy, z], [x + dx, y + dy, z], r * 0.11, r * 0.11, r * 0.04, () => mulc(st.tyre, 1.25), { up: [0, 0, 1] }); }
     } else {
-      sweep(b, [[x, y, z - w / 2], [x, y, z + w / 2]], circleSec(r, [16, 10, 8][lod]!), (_t, m) => mulc(st.tyre, lod === 0 && m % 2 ? 1.18 : 1), { up: [1, 0, 0], round: 0.28, full: lod === 0 });
+      sweep(b, [[x, y, z - w / 2], [x, y, z + w / 2]], circleSec(r, [16, 10, 8][lod]!), (_t, m) => mulc(st.tyre, st.spokes ? 1.5 : lod === 0 && m % 2 ? 1.18 : 1), { up: [1, 0, 0], round: 0.28, full: lod === 0 });
     }
     for (const sg of faces) dome(b, [x, y, z + sg * w * (st.spokes ? 0.3 : 0.62)], [0, 0, sg], [1, 0, 0], r * (st.spokes ? 0.24 : 0.54), r * (st.spokes ? 0.24 : 0.54), r * 0.14, () => st.hub, lod === 0 ? 3 : 1, [12, 8, 7][lod]!);
     if (lod === 0 && !st.spokes) for (const sg of faces) for (let k = 0; k < 4; k++) { const a = (k / 4) * Math.PI * 2; blob(b, [x + Math.cos(a) * r * 0.3, y + Math.sin(a) * r * 0.3, z + sg * w * 0.72], [r * 0.09, r * 0.09, r * 0.07], () => mulc(st.hub, 0.65), { rows: 2, cols: 5 }); }
