@@ -120,6 +120,7 @@ export function createProps(scene: Scene) {
   const gardens = [0, 1, 2].map((k) => [0, 1, 2].map((lod) => mk(garden(k, lod, 3).main.geometry(), GARDEN_CAP, false)));
   // Yards and undergrowth (theme/yard.ts): [kind][variant][lod], the small ones are not drawn once they are under a few pixels. A soft contact disc sits under the solid ones.
   const ys = theme().props.yard, yardMat = withLeaves(lambert('prop'));
+  if (theme().props.sway) withSway(yardMat);
   // models: two per kind that has two looks, near then far
   const yardGeo: BufferGeometry[] = [], yardAt = ys ? Object.values(YARD).map((k) => Array.from({ length: k === YARD.bush || k === YARD.flowers || k === YARD.store ? 2 : 1 }, (_, v) => [0, 1].map((lod) => { const b = new Builder(); yardModel(b, theme().props, ys, k, v, lod); return yardGeo.push(b.geometry()) - 1; }))) : [];
   const yard = ys ? batch(yardGeo, yardMat, YARD_CAP, false) : null;

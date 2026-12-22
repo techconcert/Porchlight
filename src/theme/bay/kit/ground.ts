@@ -323,7 +323,7 @@ export function pipelineLayer(T: Tris, s: States): void {
 
 /**
  * Kelp Hollow (R13 #143): the River tool is a bubble vent line. No water surface, banks or falls: every corner of a river cell is bare sand at ground level (the plinth is cut out under these cells, so the template draws its own
- * ground), and along the river path runs a deck of rounded pale plates with a lit edge strip (from each river corner to the midpoint of each edge shared with a river neighbour, so the seam is one line across
+ * ground), and along the river path runs a cracked seam between two ragged rows of rocks with a warm crack glowing in it (from each river corner to the midpoint of each edge shared with a river neighbour, so the seam is one line across
  * cells). The streams of rising bubbles are drawn by the surround (render/seafloor.ts).
  */
 export function ventLayer(T: Tris, s: States): void {
@@ -341,20 +341,21 @@ export function ventLayer(T: Tris, s: States): void {
     const a = pt(0, 0, 0.004);
     for (const [u, t] of ends) {
       const b = pt(u, t, 0), d = [b[0] - a[0], b[1] - a[1]], l = Math.hypot(d[0]!, d[1]!) || 1, e = [d[0]! / l, d[1]! / l], n = [-e[1]!, e[0]!];
-      const M = 1 / QUAD, wd = 0.15 * M, c = 0.03 * M, z0 = 0.002, z1 = 0.026, nst = Math.max(1, Math.round(l * QUAD / 0.3)), gap = 0.012 * M, len = l / nst;
+      const M = 1 / QUAD, wd = 0.15 * M, z0 = 0.002, z1 = 0.026, nst = Math.max(1, Math.round(l * QUAD / 0.25)), len = l / nst;
       const at = (s_: number, o: number, z: number): V3 => [a[0] + e[0]! * s_ + n[0]! * o, a[1] + e[1]! * s_ + n[1]! * o, z];
-      const nrm = (x: number, y: number): V3 => { const q = Math.hypot(x, y, 0.7); return [x / q, y / q, 0.7 / q]; };
-      for (let i = 0; i < nst; i++) { // a deck of rounded pale plates
-        const s0 = i * len + gap / 2, s1 = (i + 1) * len - gap / 2, wt = wd - c;
-        T.face([at(s0 + c, -wt, z1), at(s1 - c, -wt, z1), at(s1 - c, wt, z1), at(s0 + c, wt, z1)], SLOT.SIDEWALK, UP);
-        T.face([at(s0, -wd, z0), at(s1, -wd, z0), at(s1 - c, -wt, z1), at(s0 + c, -wt, z1)], SLOT.SIDEWALK, nrm(-n[0]! * 0.7, -n[1]! * 0.7));
-        T.face([at(s1, wd, z0), at(s0, wd, z0), at(s0 + c, wt, z1), at(s1 - c, wt, z1)], SLOT.SIDEWALK, nrm(n[0]! * 0.7, n[1]! * 0.7));
-        T.face([at(s1, -wd, z0), at(s1, wd, z0), at(s1 - c, wt, z1), at(s1 - c, -wt, z1)], SLOT.SIDEWALK, nrm(e[0]! * 0.7, e[1]! * 0.7));
-        T.face([at(s0, wd, z0), at(s0, -wd, z0), at(s0 + c, -wt, z1), at(s0 + c, wt, z1)], SLOT.SIDEWALK, nrm(-e[0]! * 0.7, -e[1]! * 0.7));
-      }
-      for (const sg of [-1, 1]) { // a lit edge strip along the deck
-        const o0 = sg * (wd - c - 0.014 * M), o1 = sg * (wd - c - 0.002 * M);
-        T.face([at(0, o0, z1 + 0.003), at(l, o0, z1 + 0.003), at(l, o1, z1 + 0.003), at(0, o1, z1 + 0.003)], SLOT.LAMP, UP);
+      T.face([at(0, -wd * 0.55, z0), at(l, -wd * 0.55, z0), at(l, wd * 0.55, z0), at(0, wd * 0.55, z0)], SLOT.STONE1, UP); // the cracked seam
+      for (let k = 0; k < nst; k++) { // the warm crack zig-zags between two ragged rows of rocks
+        const o0 = (k % 2 ? 1 : -1) * 0.025 * M, o1 = -o0, s0 = k * len, s1 = s0 + len, hw = 0.011 * M;
+        T.face([at(s0, o0 - hw, z0 + 0.002), at(s1, o1 - hw, z0 + 0.002), at(s1, o1 + hw, z0 + 0.002), at(s0, o0 + hw, z0 + 0.002)], SLOT.LAMP, UP);
+        for (const sg of [-1, 1]) {
+          const jit = ((k * 37 + (sg > 0 ? 17 : 5)) % 11) / 11, r = (0.06 + 0.045 * jit) * M, sm = s0 + len * (0.3 + 0.4 * jit), o = sg * (wd * 0.62 + 0.02 * M * jit), top = at(sm, o - sg * 0.01 * M, z1 + 0.01 + 0.025 * jit);
+          const slot = [SLOT.STONE1, SLOT.STONE2, SLOT.STONE3][(k + (sg > 0 ? 1 : 0)) % 3]!, ang = (q: number) => (q / 5) * Math.PI * 2 + jit * 3, out = (q: number, up: number): V3 => { const ca = Math.cos(ang(q)), sa = Math.sin(ang(q)), x = e[0]! * ca + n[0]! * sa, y = e[1]! * ca + n[1]! * sa, l_ = Math.hypot(x, y, up); return [x / l_, y / l_, up / l_]; };
+          const ring = (q: number, f: number, z: number): V3 => at(sm + Math.cos(ang(q)) * r * 1.3 * f, o + Math.sin(ang(q)) * r * f, z), zm = z0 + (top[2] - z0) * 0.7;
+          for (let q = 0; q < 5; q++) { // a low rounded boulder: two bands with smooth normals
+            T.face([ring(q, 1, z0), ring(q + 1, 1, z0), ring(q + 1, 0.68, zm), ring(q, 0.68, zm)], slot, out(q + 0.5, 0.6), undefined, [out(q, 0.25), out(q + 1, 0.25), out(q + 1, 1.2), out(q, 1.2)]);
+            T.tri(ring(q, 0.68, zm), ring(q + 1, 0.68, zm), top, slot, UP);
+          }
+        }
       }
     }
   }
