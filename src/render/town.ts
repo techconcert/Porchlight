@@ -172,7 +172,7 @@ export class Town {
     this.tallAt = new Uint8Array(grid.vertexCount);
     this.vertexNeighbors = vertexNeighbors(grid);
     this.ring = angularRing(grid.positions, this.vertexNeighbors);
-    this.roofs_ = makeRoofs(this.ring, (v) => occ.floors(v), undefined, (v) => occ.hasRoad(v), theme().build.tall?.coneFloors ?? theme().build.tall?.towerFloors, theme().build.terraces === false, theme().id === 'bay' ? BAY_ROOFS : undefined);
+    this.roofs_ = makeRoofs(this.ring, (v) => occ.floors(v), undefined, (v) => occ.hasRoad(v), theme().build.tall?.coneFloors ?? theme().build.tall?.towerFloors, theme().build.terraces === false, theme().id === 'bay' ? BAY_ROOFS : { bowed: theme().build.bowed });
     this.shopCell = new Uint8Array(grid.vertexCount * occ.maxFloors);
     this.unit = new Int32Array(grid.vertexCount * occ.maxFloors).fill(-1);
     this.comp = new Int32Array(grid.vertexCount).fill(-1);
@@ -312,7 +312,8 @@ export class Town {
     if (!cells.length) return false;
     const warps = cells.map((c) => cellWarp(this.pctx, c.q, c.slot, c.vid)), c0 = cells[0]!, k0 = [0, 1, 2, 3].find((k) => ((c0.use ?? 15) >> k) & 1 && c0.canon[k] === 1)!;
     const v0 = c0.vid[k0]!, mat = theme().surfaces.roof[this.tallAt[v0] ? 1 : this.shingleAt(v0)] ?? 'scallop'; // (stone towers and keeps are slated, as their cell templates are)
-    appendRoof(g, buildRoof(cells, warps, tier, TILE_W[mat] ?? 0.16, mat === 'thatch'), this.roofRgb(c0.vid[k0]!), cellBid(this.pctx, c0.slot, c0.vid), MAT[mat]);
+    const norse = theme().build.bowed ? { great: this.occ.floors(v0) > 1 } : undefined; // (bowed halls: snow, turf tufts and crossed gable boards; dragon heads on the great halls)
+    appendRoof(g, buildRoof(cells, warps, tier, TILE_W[mat] ?? 0.16, { thatch: mat === 'thatch', turf: mat === 'turf', norse }), this.roofRgb(c0.vid[k0]!), cellBid(this.pctx, c0.slot, c0.vid), MAT[mat]);
     return true;
   }
 

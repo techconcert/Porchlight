@@ -18,7 +18,7 @@ export const shellOn = (): boolean => shells && SHELL_WORLDS.includes(theme().id
 
 type V3 = [number, number, number];
 /** One output vertex: position, normal, shade (the `sh` of a template vertex: below 1 darkens a little, above 1 lightens). */
-export interface RV { p: V3; n: V3; s: number; uv?: [number, number] }
+export interface RV { p: V3; n: V3; s: number; uv?: [number, number]; /** bare timber instead of the roof's own covering */ wood?: boolean; /** 0..1: how deep drifted snow lies here */ snow?: number }
 /** Width of one tile (metres) per roof material: a half cell of eave holds a whole number of them, so tiles cut cleanly at every cell border and hip. */
 export const TILE_W: Partial<Record<string, number>> = { scallop: 0.16, slate: 0.17, shake: 0.13, pan: 0.13 };
 export interface RoofGeo { tris: [RV, RV, RV][] }
@@ -244,11 +244,36 @@ function meshVerts(m: Mesh): V3[] {
 /** Thatch: how much thicker and further out the eave roll is than a tiled roof's, and the radius of the ridge roll. */
 const THATCH_EAVE = { out: 1.35, down: 1.9 }, THATCH_RIDGE = 0.105;
 
+export interface RoofDress { thatch?: boolean; /** grass tufts hang over the eaves */ turf?: boolean; /** Frostfjord halls: drifted snow, crossed gable boards, and dragon heads on a great hall */ norse?: { great: boolean } }
+
+/** The gable peaks of a boundary loop: points that stand high above the eaves and above the edge 0.22 m to either side. Calls `draw` with the peak, the outward direction and those two side points. */
+function gablePeaks(P: readonly V3[], draw: (peak: V3, out: V3, sides: [V3, V3]) => void): void {
+  const n = P.length, low = P.reduce((a, p) => Math.min(a, p[1]), Infinity), done: V3[] = [];
+  const along = (i: number, step: number): V3 => { let j = i, run = 0; while (run < 0.22) { const k = (j + step + n) % n; run += Math.hypot(P[k]![0] - P[j]![0], P[k]![1] - P[j]![1], P[k]![2] - P[j]![2]); j = k; if (j === i) break; } return P[j]!; };
+  for (let i = 0; i < n; i++) {
+    const p = P[i]!;
+    if (p[1] - low < 0.3 || p[1] < P[(i + 1) % n]![1] || p[1] < P[(i + n - 1) % n]![1]) continue;
+    const a = along(i, -1), b = along(i, 1);
+    if (p[1] - a[1] < 0.08 || p[1] - b[1] < 0.08 || done.some((q) => Math.hypot(q[0] - p[0], q[2] - p[2]) < 0.3)) continue;
+    done.push(p);
+    const e = sub(b, a), l = Math.hypot(e[0], e[2]) || 1;
+    draw(p, [-e[2] / l, 0, e[0] / l], [a, b]);
+  }
+}
+
+/** Snow drifted on a hall roof: on the slopes that face north (-z), patchily, and dusting the high ground along the ridge. */
+const drift = (p: V3, n: V3, high: number): number => {
+  const patch = 0.5 * (Math.sin(p[0] * 5.3 + p[2] * 2.1) + Math.sin(p[2] * 6.7 - p[0] * 1.9)), north = Math.min(1, Math.max(0, (-n[2] - 0.35) * 2.5));
+  const k = Math.min(1, Math.max(0, north * (0.75 + 0.5 * patch), (high - 0.88) * 6 * (0.8 + 0.4 * patch)));
+  return k * k * (3 - 2 * k); // (crisper edges: a drift, not a haze)
+};
+
 /**
  * The roof of one building at a tier (0 full, 1 mid, 2 far).
  * `warps[i]` maps the canonical points of cell i into the world.
  */
-export function buildRoof(cells: readonly RoofCellInfo[], warps: readonly Warp[], tier: number, tw = 0.16, thatch = false): RoofGeo {
+export function buildRoof(cells: readonly RoofCellInfo[], warps: readonly Warp[], tier: number, tw = 0.16, dress: RoofDress = {}): RoofGeo {
+  const thatch = !!dress.thatch, norse = dress.norse;
   const surf = weldSurface(cells, warps, tier, tw), tris: [RV, RV, RV][] = [];
   if (!surf.tris.length) return { tris };
   const { fn, cn } = cornerNormals(surf);
@@ -257,7 +282,8 @@ export function buildRoof(cells: readonly RoofCellInfo[], warps: readonly Warp[]
   const push = (a: RV, b: RV, c: RV, hint: V3) => { const g = cross(sub(b.p, a.p), sub(c.p, a.p)); if (g[0] * g[0] + g[1] * g[1] + g[2] * g[2] < 1e-14) return; tris.push(dot(g, hint) >= 0 ? [a, b, c] : [a, c, b]); };
 
   // The roof surface is the same at every tier; the tiles are drawn on it by the surface shader (render/surface.ts).
-  surf.tris.forEach((t, i) => push(...(t.map((v, k) => rv(surf.pos[v]!, cn[i]![k]!, 0.95 * zr(surf.hl[v]!), surf.uv[i]![k]!)) as [RV, RV, RV]), [0, 1, 0]));
+  const top = norse ? surf.hl.reduce((a, h) => Math.max(a, h), 0.3) : 1;
+  surf.tris.forEach((t, i) => push(...(t.map((v, k) => { const o = rv(surf.pos[v]!, cn[i]![k]!, 0.95 * zr(surf.hl[v]!), surf.uv[i]![k]!); if (norse) o.snow = drift(o.p, o.n, surf.hl[v]! / top); return o; }) as [RV, RV, RV]), [0, 1, 0]));
   const far = tier === 2;
   // Near and mid: a soffit under the overhang and an edge wall along every boundary loop (shared vertices: no seam).
   if (!far) surf.tris.forEach((t) => push(...(t.map((v) => rv([surf.pos[v]![0], surf.pos[v]![1] - SOFFIT, surf.pos[v]![2]], [0, -1, 0], 0.5)) as [RV, RV, RV]), [0, -1, 0]));
@@ -281,7 +307,7 @@ export function buildRoof(cells: readonly RoofCellInfo[], warps: readonly Warp[]
       const kp = keep[(i + n - 1) % n]!, kn = keep[i]!;
       if (!kp && !kn) return null;
       const n1 = kp ? on[(i + n - 1) % n]! : on[i]!, n2 = kn ? on[i]! : on[(i + n - 1) % n]!, k = 1 + n1[0] * n2[0] + n1[2] * n2[2], mx = (n1[0] + n2[0]) / Math.max(0.4, k), mz = (n1[2] + n2[2]) / Math.max(0.4, k), ml = Math.hypot(mx, mz) || 1, cl = Math.min(1, 2.2 / ml), mu: V3 = [mx / ml, 0, mz / ml];
-      const sh = shr[i]!; return prof.map((q) => rv([p[0] + mx * cl * q.a * sh, p[1] + q.b * sh, p[2] + mz * cl * q.a * sh], unit([mu[0] * q.na, q.nb, mu[2] * q.na]), fTone * (0.72 + 0.4 * (q.nb * 0.5 + 0.5))));
+      const sh = shr[i]!; return prof.map((q) => ({ wood: dress.turf, ...rv([p[0] + mx * cl * q.a * sh, p[1] + q.b * sh, p[2] + mz * cl * q.a * sh], unit([mu[0] * q.na, q.nb, mu[2] * q.na]), fTone * (0.72 + 0.4 * (q.nb * 0.5 + 0.5))) }));
     });
     for (let i = 0; i < n; i++) {
       if (!keep[i]) continue;
@@ -292,9 +318,20 @@ export function buildRoof(cells: readonly RoofCellInfo[], warps: readonly Warp[]
     }
   }
 
+  // Turf: tufts of grass hanging over the edge log, near only.
+  if (dress.turf && !mid && !far) for (const L of loops) for (let i = 0; i < L.length; i++) {
+    const a = surf.pos[L[i]!]!, b = surf.pos[L[(i + 1) % L.length]!]!, e = sub(b, a), len = Math.hypot(e[0], e[1], e[2]), flat = Math.hypot(e[0], e[2]) || 1, o: V3 = [-e[2] / flat, 0, e[0] / flat];
+    if (Math.abs(e[1]) > 0.35 * flat) continue; // (eaves only: on a rake they read as teeth)
+    for (let d = 0.02; d < len; d += 0.045) {
+      const h = Math.sin((a[0] + d) * 91.7 + a[2] * 37.1 + d * 131), at = (along: number, out: number, up: number): V3 => [a[0] + (e[0] * along) / len + o[0] * out, a[1] + (e[1] * along) / len + up, a[2] + (e[2] * along) / len + o[2] * out];
+      const tone = 0.95 + 0.3 * h, n = unit([o[0], 0.8, o[2]]);
+      push(rv(at(d - 0.03, 0.0, 0.085), n, tone * 0.85), rv(at(d + 0.03, 0.0, 0.085), n, tone * 0.85), rv(at(d + 0.025 * h, 0.095 + 0.02 * h, 0.035 - 0.03 * Math.abs(h)), n, tone * 1.15), n);
+    }
+  }
+
   // Ridge and hip caps along the crease chains, a hub where three or more meet.
   const { chains, hubs } = creaseChains(surf, fn);
-  const capMesh = (m: Mesh, tone: number) => { const nv = meshVerts(m); for (let i = 0; i < m.idx.length; i += 3) { const [a, b, c] = [m.idx[i]!, m.idx[i + 1]!, m.idx[i + 2]!].map((j) => rv([m.pos[j * 3]!, m.pos[j * 3 + 1]!, m.pos[j * 3 + 2]!], nv[j]!, tone * (0.86 + 0.3 * Math.max(0, nv[j]![1])))) as [RV, RV, RV]; push(a, b, c, [a.n[0] + b.n[0] + c.n[0], a.n[1] + b.n[1] + c.n[1], a.n[2] + b.n[2] + c.n[2]]); } };
+  const capMesh = (m: Mesh, tone: number, mark?: { wood?: boolean; snow?: number }) => { const nv = meshVerts(m); for (let i = 0; i < m.idx.length; i += 3) { const [a, b, c] = [m.idx[i]!, m.idx[i + 1]!, m.idx[i + 2]!].map((j) => rv([m.pos[j * 3]!, m.pos[j * 3 + 1]!, m.pos[j * 3 + 2]!], nv[j]!, tone * (0.86 + 0.3 * Math.max(0, nv[j]![1])))).map((o) => ({ ...o, ...mark })) as [RV, RV, RV]; push(a, b, c, [a.n[0] + b.n[0] + c.n[0], a.n[1] + b.n[1] + c.n[1], a.n[2] + b.n[2] + c.n[2]]); } };
   const capR = thatch ? THATCH_RIDGE : CAP_R, capTone = thatch ? 0.72 : 0.95;
   /** A thatcher's decoration along a ridge roll: crossed hazel spars pegged over it, every `step` metres. */
   const spars = (path: readonly V3[], step: number): void => {
@@ -310,15 +347,31 @@ export function buildRoof(cells: readonly RoofCellInfo[], warps: readonly Warp[]
   };
   for (const ch of chains) if (ch.length >= 2) {
     const path = ch.map((v) => [surf.pos[v]![0], surf.pos[v]![1] + 0.012, surf.pos[v]![2]] as V3);
-    if (!far) { capMesh(tubeSweep(path, capR, mid ? 5 : 8, false), capTone); if (thatch && !mid) spars(path, 0.19); continue; } // (the pegs are under a pixel beyond the near tier)
+    // (on a hall the level ridge carries a drift of snow, the hips stay bare timber)
+    const level = !!norse && Math.abs(path[path.length - 1]![1] - path[0]![1]) < 0.35 * Math.hypot(path[path.length - 1]![0] - path[0]![0], path[path.length - 1]![2] - path[0]![2]);
+    if (!far) { capMesh(tubeSweep(path, level ? capR * 1.4 : capR, mid ? 5 : 8, false), level ? 1 : capTone, norse && (level ? { snow: 1 } : { wood: true })); if (thatch && !mid) spars(path, 0.19); continue; } // (the pegs are under a pixel beyond the near tier)
     // Far: a low tent of two faces along the thinned chain.
     const P = thin(path, false).map((i) => path[i]!), side = P.map((p, i): [V3, V3, V3] => { const d = sub(P[Math.min(P.length - 1, i + 1)]!, P[Math.max(0, i - 1)]!), l = Math.hypot(d[0], d[2]) || 1, ox = (-d[2] / l) * capR, oz = (d[0] / l) * capR; return [[p[0] + ox, p[1] - 0.03, p[2] + oz], [p[0], p[1] + capR * 0.8, p[2]], [p[0] - ox, p[1] - 0.03, p[2] - oz]]; });
     for (let i = 0; i + 1 < side.length; i++) for (const j of [0, 1]) {
       const n: V3 = unit([side[i]![j * 2]![0] - P[i]![0], 0.05, side[i]![j * 2]![2] - P[i]![2]]), up: V3 = [0, 1, 0];
       const k = capTone / 0.95, lo = (j ? 1.1 : 0.85) * k, hi = (j ? 0.85 : 1.1) * k, a = rv(side[i]![j]!, j ? up : n, lo), b = rv(side[i + 1]![j]!, j ? up : n, lo), c = rv(side[i + 1]![j + 1]!, j ? n : up, hi), d = rv(side[i]![j + 1]!, j ? n : up, hi), h: V3 = [n[0], 1, n[2]];
       push(a, b, c, h); push(a, c, d, h);
+      if (level) for (const o of [a, b, c, d]) o.snow = 1;
     }
   }
+  // Halls: the two rake boards run on past the gable peak and cross; on a great hall each ends in a dragon head.
+  if (norse) for (const L of loops) gablePeaks(L.map((v) => surf.pos[v]!), (peak, out, sides) => {
+    for (const from of sides) {
+      const d = unit(sub(peak, from)), f = unit([d[0], 0, d[2]]), at = (along: number, ahead = 0, up = 0): V3 => [peak[0] + out[0] * 0.04 + d[0] * along + f[0] * ahead, peak[1] + d[1] * along + up, peak[2] + out[2] * 0.04 + d[2] * along + f[2] * ahead];
+      capMesh(tubeSweep([at(-0.12), at(0.17)], 0.024, far ? 3 : 6, false), 0.8, { wood: true });
+      if (!norse.great) continue;
+      capMesh(tubeSweep([at(0.16), at(0.19, 0.035, 0.04), at(0.19, 0.095, 0.045)], 0.032, far ? 3 : 6, false), 1.05, { wood: true }); // neck and skull
+      capMesh(tubeSweep([at(0.19, 0.08, 0.038), at(0.19, 0.16, 0.062)], 0.018, far ? 3 : 5, false), 1.15, { wood: true }); // upturned snout
+      if (far) continue;
+      capMesh(tubeSweep([at(0.18, 0.075, 0.02), at(0.18, 0.135, 0.0)], 0.012, 5, false), 0.9, { wood: true }); // lower jaw
+      capMesh(tubeSweep([at(0.18, 0.04, 0.06), at(0.19, 0.0, 0.11)], 0.011, 4, false), 1.2, { wood: true }); // horn
+    }
+  });
   if (far) return { tris };
   for (const v of hubs) { // a small ball hides the flat ends of the three tubes
     const p = surf.pos[v]!;

@@ -14,6 +14,8 @@ export interface YardStyle {
   open: readonly number[];
   /** Share of free open vertices that get a few extra trees. */
   groves: number;
+  /** Share of free open vertices left bare (clean snow between the yards). */
+  bare?: number;
   /** Snow lies on bushes and hedges. */
   snow?: boolean;
 }

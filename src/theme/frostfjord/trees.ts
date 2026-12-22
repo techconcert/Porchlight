@@ -8,7 +8,7 @@ const FIRS = [tones(0x14302e, 0x27493c, 0x4f7a5c), tones(0x132c34, 0x24444a, 0x4
 const LEAF = [tones(0x5a7048, 0x93a866, 0xc8cc86), tones(0x706a40, 0xab9c58, 0xdcc878), tones(0x52684e, 0x84a076, 0xbccca0)];
 
 //                                  bush flowers tuft hedge fence store bed stones rock
-export const YARDS: YardStyle = { greens: FIRS, blooms: [], rock: 0x8c8678, snow: true, home: [26, 0, 8, 4, 22, 24, 0, 8, 6], open: [44, 0, 34, 0, 2, 0, 0, 0, 14], groves: 0.2 };
+export const YARDS: YardStyle = { greens: FIRS, blooms: [], rock: 0x8c8678, snow: true, home: [3, 0, 8, 2, 52, 18, 0, 9, 2], open: [8, 0, 70, 0, 0, 0, 0, 0, 6], groves: 0.2, bare: 0.8 };
 
 export function tree(b: Builder, kind: TreeKind, x: number, z: number, s: number, lod: number, seed = 1): void {
   const xf = b.xf, v = Math.max(0, seed - 1) % 3, sm = kind === 'blossom' ? 0.82 : 1;

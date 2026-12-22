@@ -38,8 +38,8 @@ const colours = {
   coats: [0xa5442f, 0x3e5a86, 0xd9ccb0, 0xc9a23c, 0x7d6a55, 0x5f7448, 0x8a8f94, 0x4a4036],
   pants: [0x2d3340, 0x4a3f3a, 0x38444f, 0x5a4a3e],
   cars: [0xa63a2e, 0xd29a3a, 0xefeae0, 0x2e5240, 0x35607a, 0x7a5238, 0xc9573a, 0x5d6b7a],
-  // trodden snow and earth lanes with darker ruts (the lane line), a raised plank boardwalk with a dark log edge
-  road: 0xd6d4cb, sidewalk: 0x8b6b49, curb: 0xdde2e1, line: 0xa39d90,
+  // trodden snow lanes with darker ruts (the lane line), raised walks of packed snow with soft edges
+  road: 0xbdb9ae, sidewalk: 0xd3d8da, curb: 0xe2e8ea, line: 0x98948a,
   sun: 0xffeccc, skyLight: 0xdbe6f5, groundLight: 0xc8d4e0,
 } as const;
 

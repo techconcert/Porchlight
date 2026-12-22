@@ -72,7 +72,7 @@ vec3 surfaceAt(int k, vec2 p, vec2 f, vec3 w, bool flat_) {
     vec2 g = flat_ ? w.xz : p;
     float a = sn(g * 9.0) - 0.5, b = sn(g * 24.0 + 7.0) - 0.5, c = sn(g * 2.2 + 3.0) - 0.5;
     float fa = vis(0.11, max(f.x, f.y), 1.3), fb = vis(0.045, max(f.x, f.y), 1.3);
-    r = vec3(1.0 + a * 0.3 * fa + b * 0.26 * fb + c * 0.2, a * 0.8 * fa, (sn(g * 9.0 + 31.0) - 0.5) * 0.8 * fa);
+    r = vec3(1.0 + a * 0.55 * fa + b * 0.45 * fb + c * 0.3, a * 0.8 * fa, (sn(g * 9.0 + 31.0) - 0.5) * 0.8 * fa);
     float bloom = dots(g * 12.0, 0.94) * vis(0.06, max(f.x, f.y), 1.2);
     r.x += bloom * 0.6;
   } else if (k == ${MAT.pan}) {

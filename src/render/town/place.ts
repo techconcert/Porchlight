@@ -10,6 +10,7 @@ import type { Pick } from '../../modules/select';
 import { FLOOR_HEIGHT, QUAD } from '../../config';
 import { theme } from '../../theme';
 import { MAT } from '../../theme/surfaces';
+import { col } from '../../theme/geo';
 import { bendField } from '../bend';
 import { fallEdges, fallLift, liftWeight, subdivide } from '../falls';
 import { meadowColor } from '../meadow';
@@ -275,13 +276,18 @@ export function cellBid(ctx: PlaceCtx, slot: number, vid: number[]): number {
 }
 
 /** Append a roof built by theme/bay/kit/roof2.ts to a geometry. `base` is the roof colour; shade acts as in `place` (below 1 darkens a little, above 1 lightens). */
-export function appendRoof(g: Geo, roof: { tris: readonly (readonly { p: number[]; n: number[]; s: number; uv?: readonly [number, number] }[])[] }, base: [number, number, number], bid: number, srf: number): void {
+/** Bare roof timber and drifted snow (the hall roofs of Frostfjord, roof2.ts). */
+const ROOF_WOOD = col(0x5a432f), ROOF_SNOW = col(0xeef3f8);
+export function appendRoof(g: Geo, roof: { tris: readonly (readonly { p: number[]; n: number[]; s: number; uv?: readonly [number, number]; wood?: boolean; snow?: number }[])[] }, rgb: [number, number, number], bid: number, srf: number): void {
   for (const tri of roof.tris) {
+    const wood = tri[0]!.wood, white = (tri[0]!.snow ?? 0) + (tri[1]!.snow ?? 0) + (tri[2]!.snow ?? 0) > 1.5;
     for (const v of tri) {
-      const occl = Math.max(0, 1 - v.s), lighter = Math.max(1, v.s);
+      const occl = Math.max(0, 1 - v.s), lighter = Math.max(1, v.s), k = v.snow ?? 0, raw = v.wood ? ROOF_WOOD : rgb;
+      const base = k ? [raw[0] + (ROOF_SNOW[0] - raw[0]) * k, raw[1] + (ROOF_SNOW[1] - raw[1]) * k, raw[2] + (ROOF_SNOW[2] - raw[2]) * k] as const : raw;
       g.pos.push(v.p[0]!, v.p[1]!, v.p[2]!); g.nor.push(v.n[0]!, v.n[1]!, v.n[2]!);
       g.col.push(Math.min(1, base[0] * lighter) * (1 - 0.42 * occl), Math.min(1, base[1] * lighter) * (1 - 0.48 * occl), Math.min(1, base[2] * lighter) * (1 - 0.54 * occl)); // (kit v2: stronger course shadow so pale roofs read too)
-      g.lit.push(ROOF_LIT); g.bid.push(bid); g.sm.push(0); g.srf.push(v.uv ? srf + UV_CODE : srf); g.suv.push(v.uv?.[0] ?? 0, v.uv?.[1] ?? 0);
+      const s = white ? MAT.snow : wood ? MAT.planks : srf;
+      g.lit.push(ROOF_LIT); g.bid.push(bid); g.sm.push(0); g.srf.push(v.uv && !white && !wood ? s + UV_CODE : s); g.suv.push(v.uv?.[0] ?? 0, v.uv?.[1] ?? 0);
     }
     g.tag?.push(SLOT.ROOF);
   }

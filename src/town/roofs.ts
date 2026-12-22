@@ -74,7 +74,7 @@ const extentOf = (anchor: number) => { const h = unit(anchor, 41); return h < 0.
 const PLAIN = (rise = 1): VRoof => ({ kind: 'hip', ends: [], valleys: [], shoulder: false, rise, party: [], arch: 'A', prof: false, half: false, wide: -1, cupola: false, porch: false, bell: false });
 
 /** `isRoad(v)`: the vertex is a street (shoulders are likelier on gable ends that face one). */
-export function makeRoofs(ring: number[][], floors: (v: number) => number, force?: 0 | 1 | 2, isRoad: (v: number) => boolean = () => false, coneFrom = Infinity, noDecks = false, bay?: { deckShare: number; rise: number }): Roofs {
+export function makeRoofs(ring: number[][], floors: (v: number) => number, force?: 0 | 1 | 2, isRoad: (v: number) => boolean = () => false, coneFrom = Infinity, noDecks = false, bay?: { deckShare?: number; rise?: number; bowed?: boolean }): Roofs {
   const deckShare = bay?.deckShare;
   const taller = (v: number) => ring[v]!.some((n) => floors(n) > floors(v));
   const decks = new Map<number, boolean>();
@@ -313,6 +313,8 @@ export function makeRoofs(ring: number[][], floors: (v: number) => number, force
     const b = block(v), arch = archOf(b);
     r.arch = arch;
     r.porch = arch === 'B';
+    // Bowed halls (Frostfjord): plain saddle roofs only (no gambrel, half-hip, shoulder or cupola), the ridge riding up at the gables and sagging between them like a keel.
+    if (bay?.bowed) { if (r.kind === 'gable') r.rise *= 1.12; else if (r.kind === 'ridge') r.rise *= 0.9; r.shoulder = false; return r; }
     // The same for every vertex of the block: the profile needs every vertex to be a plain roof, and the chance depends on whether they are all hips (a mansard hip beside a plain gable would leave a step along
     // their shared border, roofgap.test.ts).
     let fl = blockFlags.get(b);

@@ -261,6 +261,8 @@ export interface BuildRules {
   terraces?: boolean;
   /** The engine tells the kit which wall corners carry another floor above (`BuildingOpts.upper`), so it can roof each tier. */
   tiers?: boolean;
+  /** Bowed halls (Frostfjord): plain saddle roofs with a keel-like ridge, and the hall dressing of roof2.ts (snow, turf tufts, crossed gable boards, dragon heads). */
+  bowed?: boolean;
   /** Unpaved lanes (Hearthmoor): no painted crossings or bays (render/overlays.ts); the ground kit draws the rest. Absent: the Bay's asphalt. */
   lane?: LaneRules;
   /** Stacked walkways (R13; Kelp Hollow): the Road tool lays tubes at a chosen level instead of roads. Absent: the Bay's roads. */

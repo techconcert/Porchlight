@@ -26,5 +26,5 @@ export function frostBuilding(c: States, variant: number, o: BuildingOpts = {}):
   return withExtras(extras, () => buildingTemplate(c, variant, plain));
 }
 
-/** Ground cell of a trodden snow lane: no kerb, paint or crossings, soft ruts, boardwalks with a log edge beside the houses. */
-export const frostGround = (states: States, lines = 0, apron = 0, pier?: PierOpts, head = 0, fall = 0): Template => groundTemplate(states, lines, apron, pier, head, fall, { unpaved: true, boards: true });
+/** Ground cell of a trodden snow lane: no kerb, paint or crossings, soft ruts, raised walks of packed snow with a soft sloping edge. */
+export const frostGround = (states: States, lines = 0, apron = 0, pier?: PierOpts, head = 0, fall = 0): Template => groundTemplate(states, lines, apron, pier, head, fall, { unpaved: true });
