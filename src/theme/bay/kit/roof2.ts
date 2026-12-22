@@ -6,7 +6,7 @@ import { theme } from '../../index';
 import type { RoofCellInfo, Warp } from '../../../modules/shell/roofinfo';
 import { tubeSweep, type Mesh } from '../../../modules/shell';
 import { Frame } from '../../../modules/kit';
-import { roofSurface, chimAtFor, dormerWanted, dormerSite, dormerRoofSpec } from './roof';
+import { roofSurface, SHELL_OV, chimAtFor, dormerWanted, dormerSite, dormerRoofSpec } from './roof';
 import { rules } from '../rules';
 
 /** Worlds built with shells: one roof per building (here) and a continuous wall shell (walls2.ts). The others still draw one roof per cell corner (roof.ts). */
@@ -56,14 +56,14 @@ export function weldSurface(cells: readonly RoofCellInfo[], warps: readonly Warp
     let win = -1, wsite: ReturnType<typeof dormerSite> = null, wS: ReturnType<typeof roofSurface> | null = null;
     for (let k = 0; k < 4 && win < 0; k++) {
       if (c.canon[k] !== 1 || ((c.terr >> k) & 1)) continue;
-      const S = roofSurface(c.canon as never, k, c.gable, c.terr, c.rise, { valley: c.valley, shoulder: c.shoulder, tower: c.tower, prof: c.prof, half: c.half, wide: c.wide, bell: c.bell });
+      const S = roofSurface(c.canon as never, k, c.gable, c.terr, c.rise, { valley: c.valley, shoulder: c.shoulder, tower: c.tower, prof: c.prof, half: c.half, wide: c.wide, bell: c.bell, ov: SHELL_OV });
       if (S.terrace || !dormerWanted(S, c.canon, k, { gable: c.gable, blind: c.blind ?? 0, seed: c.seed, dormerP: c.dormerP, chimCell: !!c.chim })) continue;
       const site = dormerSite(S, k, !!S.eaveT);
       if (site) { win = k; wsite = site; wS = S; }
     }
     for (let k = 0; k < 4; k++) {
       if (c.canon[k] !== 1 || ((c.terr >> k) & 1) || (c.use !== undefined && !((c.use >> k) & 1))) continue;
-      const S = roofSurface(c.canon as never, k, c.gable, c.terr, c.rise, { valley: c.valley, shoulder: c.shoulder, tower: c.tower, prof: c.prof, half: c.half, wide: c.wide, bell: c.bell });
+      const S = roofSurface(c.canon as never, k, c.gable, c.terr, c.rise, { valley: c.valley, shoulder: c.shoulder, tower: c.tower, prof: c.prof, half: c.half, wide: c.wide, bell: c.bell, ov: SHELL_OV });
       if (c.chim && c.chim.k === k) {
         const [cs, ct] = chimAtFor(c.chim.mode, c.chim.side, true), [cx, cy] = S.xy(cs, ct), hh = S.h(cs, ct) / FLOOR_HEIGHT, wp = (gx: number, gy: number): [number, number] => { warps[ci]!((cx + gx) / QUAD, (cy + gy) / QUAD, hh, out); return [out[0]!, out[2]!]; };
         const hx = 0.08 + 0.036, hy = 0.066 + 0.036, q = [wp(hx, hy), wp(-hx, hy), wp(-hx, -hy), wp(hx, -hy)] as [number, number][];

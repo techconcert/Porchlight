@@ -21,7 +21,9 @@ import { coverRoof, hoist, snowCap } from './roofcover';
 const RM = rules.roofRise * FLOOR_HEIGHT; // roof rise in metres
 const SHOULDER_H = 0.06; // shoulder step above the roof edge (0.25 P)
 const HALF = QUAD * 0.5; // metres per unit of s or t
-const OV = 0.12 / HALF; // eave overhang in s/t units
+const OV = 0.055 / HALF; // eave overhang in s/t units
+/** Extra eave reach (metres) of the shell roofs: deep eaves. */
+export const SHELL_OV = 0.065;
 const OV_E = 0.15 / HALF; // eastern eaves reach much further out
 const FLARE_E = 0.06, CURL_E = 0.03; // eastern: the eave sweeps up, and the eave corners curl higher still
 /** Eastern: the pitch is concave (a sagging curve from the ridge to the eave): heights below the standard ridge height follow z^CONC, so the roof is steep under the ridge and flattens towards the eave before the flare lifts the tip. A function of z alone, so neighbouring corners agree on shared borders. */
@@ -31,7 +33,7 @@ const concave = (z: number, rm: number): number => (z <= 0 ? z : z < rm ? Math.p
 const STY_E = { gap: 0.16, wj: 0.02, bj: 0.01, lb: 0.024, lbj: 0.004, tone: 0.98, toneJ: 0.1, yaw: 0.002 };
 /** Depth of the cone skirt below the eave: small, because the wall top is level with the eave and anything deeper shows the plaster and timber above the roof at the shaft corners. */
 const SKIRT = 0.012;
-const FLARE = 0.02, SAG = 0.012; // metres (gentle: the references flare a little, never a pagoda)
+const FLARE = 0.015, SAG = 0.012; // metres (gentle: the references flare a little, never a pagoda)
 const COURSES = 9; // shingle courses per quadrant side (course pitch 0.1 m, tiles about 0.14 m wide, like the hero)
 const COLS_F = 0.75; // columns per course relative to the courses
 const LOD_CELLS = 3; // baked tile cells per quadrant side in the light copy
@@ -324,7 +326,7 @@ export function chimAtFor(mode: number, side: number, shell: boolean): [number, 
 /** Everything one roof corner needs: deck, shingles, caps, fascia, gable end, dormer. */
 export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlind: boolean): RoofOut {
   const thatch = o.shingle?.[k] === 3 && ((o.tower ?? 0) >> k & 1) === 0;
-  const S = roofSurface(c, k, o.gable, o.terr, o.rise, { valley: o.valley ?? 0, shoulder: o.shoulder ?? 0, tower: o.tower ?? 0, prof: o.prof ?? 0, half: o.half ?? 0, wide: o.wide ?? 0, bell: o.bell ?? 0, ov: thatch ? THATCH_OV : extras().alpine ? 0.11 : 0 });
+  const S = roofSurface(c, k, o.gable, o.terr, o.rise, { valley: o.valley ?? 0, shoulder: o.shoulder ?? 0, tower: o.tower ?? 0, prof: o.prof ?? 0, half: o.half ?? 0, wide: o.wide ?? 0, bell: o.bell ?? 0, ov: (thatch ? THATCH_OV : extras().alpine ? 0.11 : 0) + (o.shell ? SHELL_OV : 0) });
   if (S.terrace) {
     terraceCorner(K, S, c, k, o.terr, o.seed, o.lod, o.crenel);
     return { hf: () => 0, xy: S.xy, chimAt: [0.38, 0.38] };
