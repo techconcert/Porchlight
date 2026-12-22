@@ -314,7 +314,7 @@ export class Town {
     const cells = grp.cells.filter((c) => !this.excluded.has(c.q * this.slots + c.slot));
     if (!cells.length) return false;
     const warps = cells.map((c) => cellWarp(this.pctx, c.q, c.slot, c.vid)), c0 = cells[0]!, k0 = [0, 1, 2, 3].find((k) => ((c0.use ?? 15) >> k) & 1 && c0.canon[k] === 1)!;
-    appendRoof(g, buildRoof(cells, warps, tier, grp.anchor), this.roofRgb(c0.vid[k0]!), cellBid(this.pctx, c0.slot, c0.vid), MAT[theme().surfaces.roof[this.shingleAt(c0.vid[k0]!)] ?? 'scallop']);
+    appendRoof(g, buildRoof(cells, warps, tier), this.roofRgb(c0.vid[k0]!), cellBid(this.pctx, c0.slot, c0.vid), MAT[theme().surfaces.roof[this.shingleAt(c0.vid[k0]!)] ?? 'scallop']);
     return true;
   }
 
