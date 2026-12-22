@@ -11,7 +11,8 @@ import { beach } from './sea';
 import { DEEP, type Grid } from '../grid/grid';
 import { bedAt } from '../grid/seabed';
 import type { Daylight } from './daylight';
-import { Builder } from '../theme/geo';
+import { Builder, col } from '../theme/geo';
+import { figureGeometry } from '../theme/people';
 import { ball, bake, hull, lathe, rbox, sstep, tf, tri } from './seageo';
 export { ball, bake, tf };
 import { jettyOf } from '../town/ferry';
@@ -343,7 +344,7 @@ function boatGeometry(b: Boat): BufferGeometry {
     parts.push(hull(1.5, 0.62, 0.2, 0.1, b.hull, cream, wood));
     parts.push(bake(rbox(0.12, 0.05, 0.52, 0.02), wood, new Matrix4().makeTranslation(0.0, -0.02, 0)));
     for (const s of [-1, 1]) parts.push(bake(rbox(0.9, 0.03, 0.05, 0.015), wood, tf(0.05, 0.1, s * 0.4, s * 0.42)));
-    parts.push(bake(ball(), b.coat, tf(-0.08, 0.2, 0, 0, 0.1, 0.17, 0.1)), bake(ball(), theme().palette.skin[0]!, tf(-0.08, 0.41, 0, 0, 0.075, 0.075, 0.075)));
+    parts.push(figureGeometry(theme().residents.figure, { x: -0.08, y: 0.085, z: 0, yaw: -1.57, s: 1.35, seed: 0, coat: col(b.coat), sit: 'sit' }));
   } else if (b.kind === 1) {
     parts.push(hull(2.6, 0.95, 0.34, 0.14, b.hull, cream, wood));
     parts.push(bake(new CylinderGeometry(0.035, 0.045, 3.6, 8), wood, new Matrix4().makeTranslation(0.35, 1.8, 0)));

@@ -15,6 +15,6 @@ export const ambience: AmbienceKit = {
     autumn: season({ grass: 0xa89a48, grassK: 0.85, leaves: [0xc8321e, 0xe0701c, 0xd8a028], leafK: 1 }),
     winter: season({ grass: 0xc4d0c0, grassK: 0.95, leaves: [0x8d9c86, 0x7f9082, 0x9aa592], leafK: 0.9, snow: 1 }),
   },
-  wear: { sunhat: none, scarf: none, woolly: none },
+  wear: { scarf: none },
   text: { ...bay.text, weathers: { auto: 'Auto', clear: 'Clear', rain: 'Rain', fog: 'Morning mist' } },
 };

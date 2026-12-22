@@ -39,7 +39,7 @@ const hearth: Outfit = {
     } else if (c.seed % 3 === 1) c.hat(1.14, 0.6, 1.56, 0.5, capC, leather);
   },
 };
-const figure: FigureBuilder = (b, kind, x, z, yaw, lod, seed = 1, coatCol) => buildPerson(b, kind, x, z, yaw, lod, seed, coatCol ?? col(0x8a6240), { ...hearth, lower: kind === 'dress' ? 'robe' : 'trousers' });
+const figure: FigureBuilder = (b, kind, x, z, yaw, lod, seed = 1, coatCol, sit) => buildPerson(b, kind, x, z, yaw, lod, seed, coatCol ?? col(0x8a6240), { ...hearth, lower: kind === 'dress' ? 'robe' : 'trousers' }, sit);
 
 const DAYTIME: readonly (readonly [number, number])[] = [[9.5, 16], [18.3, 19.3]];
 const act = (id: string, doing: string, mood: ActDef['mood'], at: ActDef['at'], squash: number, prop?: ActDef['prop'], extra: Partial<ActDef> = {}): ActDef => ({ id, hours: DAYTIME, mood, doing, squash, at, prop, ...extra });
@@ -63,7 +63,7 @@ const acts: ActDef[] = [
 ];
 
 export const residents: ResidentsKit = {
-  figure, acts, ownHats: true,
+  figure, acts,
   words: { home: 'cottage', work: 'workshop' },
   day: { leaveHome: [6.5, 8.5], leaveWork: [16.5, 18] },
 };

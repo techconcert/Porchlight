@@ -1,5 +1,7 @@
 // Lantern Valley's open sea (R9-LV-03 and R10 sea lessons): a round stone beacon tower with a fire in an open lantern house instead of the lighthouse, sampans with a woven-mat awning and a junk with a battened sail
 // instead of the Bay's boats, a flat punt for the ferry, thatched islet huts, a grey-jade sea. Everything builds from the shared geometry helpers (render/seageo.ts).
+import { residents } from './residents';
+import { figureGeometry, placeFigure } from '../people';
 import { BufferGeometry, Color, CylinderGeometry, Matrix4 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { ball, bake, hull, lathe, rbox, rod, sail, sstep, tf } from '../../render/seageo';
@@ -66,9 +68,8 @@ function hut(parts: BufferGeometry[], glass: BufferGeometry[], x: number, y: num
 // ------------------------------------------------------------------ boats
 const lift = (g: BufferGeometry, k: number): BufferGeometry => g.applyMatrix4(new Matrix4().makeTranslation(0, k, 0));
 const thwart = (x: number, W: number, y: number) => bake(rbox(0.1, 0.05, W * 0.8, 0.02), WOOD_D, new Matrix4().makeTranslation(x, y, 0));
-const figureOn = (parts: BufferGeometry[], b: SeaBoat, x: number, y: number, z: number, skin: number): void => {
-  parts.push(bake(ball(), b.coat, tf(x, y, z, 0, 0.1, 0.17, 0.1)), bake(ball(), skin, tf(x, y + 0.21, z, 0, 0.075, 0.075, 0.075)));
-  parts.push(bake(new CylinderGeometry(0.02, 0.17, 0.09, 8, 1), MAT, new Matrix4().makeTranslation(x, y + 0.29, z))); // a conical straw hat
+const figureOn = (parts: BufferGeometry[], b: SeaBoat, x: number, y: number, z: number, sit: 'sit' | false = false): void => {
+  parts.push(figureGeometry(residents.figure, { x, y, z, yaw: 1.57, s: 1.3, seed: 3, coat: col(b.coat), sit }));
 };
 
 /** The sampan: a slim flat-bottomed boat with a rounded woven-mat awning amidships, a long stern oar (yuloh) and a person poling. */
@@ -78,7 +79,7 @@ function sampan(b: SeaBoat): BufferGeometry {
   parts.push(bake(new CylinderGeometry(W * 0.34, W * 0.34, 0.62, 10, 1, false, 0, Math.PI), MAT, tf(0.05, 0.08, 0, 0).multiply(new Matrix4().makeRotationZ(Math.PI / 2)).multiply(new Matrix4().makeRotationX(-Math.PI / 2))));
   parts.push(rod([-0.9, 0.12, 0.08], [-1.4, -0.12, 0.2], 0.03, WOOD));
   parts.push(thwart(0.55, W, 0.06));
-  figureOn(parts, b, -0.62, 0.2, 0, 0xe0a878);
+  figureOn(parts, b, -0.62, 0.03, 0);
   return lift(merge(parts), 0.55 * D);
 }
 /** A fishing sampan: open, with a bamboo pole and a net heap. */
@@ -88,7 +89,7 @@ function skiff(b: SeaBoat): BufferGeometry {
   parts.push(thwart(0.15, W, 0.06), thwart(-0.3, W, 0.06));
   parts.push(rod([0.5, 0.05, 0.1], [1.1, 0.75, 0.3], 0.025, BAMBOO)); // a fishing pole
   parts.push(bake(ball(), 0x6a7a68, tf(0.45, 0.1, -0.12, 0, 0.18, 0.07, 0.14)));
-  figureOn(parts, b, -0.3, 0.18, 0, 0xc88a60);
+  figureOn(parts, b, -0.3, 0.085, 0, 'sit');
   return lift(merge(parts), 0.55 * D);
 }
 /** The junk: a wide flat-bottomed hull with a raised stern, a big battened sail on a bamboo-brown mast, a smaller foresail, a pole rudder. */
@@ -107,7 +108,7 @@ function junk(b: SeaBoat): BufferGeometry {
   const s2 = sail(0.2, 1.3, 0.4, 0.18, [0xb89048, 0xc8a05a, 0xb89048, 0xc8a05a], 4);
   s2.applyMatrix4(new Matrix4().makeScale(1.4, 1, 1.5)); s2.applyMatrix4(new Matrix4().makeTranslation(0.94, 0, 0)); parts.push(s2);
   parts.push(rod([-1.35, 0.15, 0], [-1.75, -0.2, 0], 0.045, WOOD_D));
-  figureOn(parts, b, -0.95, 0.5, 0.1, 0xdfaa84);
+  figureOn(parts, b, -0.95, 0.48, 0.1);
   parts.push(bake(rbox(0.3, 0.2, 0.28, 0.06), RED, new Matrix4().makeTranslation(0.65, 0.1, 0.22)));
   return lift(merge(parts), 0.55 * D);
 }
@@ -127,10 +128,9 @@ function punt(b: Builder): void {
   sweep(b, Array.from({ length: 9 }, (_, i) => { const a = (i / 8) * Math.PI; return [0, 0.43 + Math.sin(a) * 0.58, Math.cos(a) * 0.52] as [number, number, number]; }), roundRect(1.5, 0.05, 0.02, 1), (_t, m) => mulc(mat, m % 4 === 3 ? 0.84 : 1), { up: [1, 0, 0], full: true, round: 0.3 });
   // a pole at the stern (the boatman) and a hanging lantern at the bow
   sweep(b, [[-L + 0.2, 0.4, 0.4], [-L - 0.2, 0.05, 0.8], [-L - 0.4, -0.35, 1.0]], circleSec(0.025, 5), () => bam, { up: [0, 1, 0], full: true, round: 0.4 });
-  blob(b, [-L + 0.3, 0.64, 0.12], [0.085, 0.15, 0.085], () => col(0x2f4a6e), { rows: 6, cols: 8 }); blob(b, [-L + 0.3, 0.86, 0.12], [0.072, 0.072, 0.072], () => col(0xdfaa84), { rows: 6, cols: 8 });
-  blob(b, [-L + 0.3, 0.92, 0.12], [0.16, 0.05, 0.16], () => mat, { rows: 3, cols: 9 });
+  placeFigure(residents.figure, b, { x: -L + 0.3, y: 0.41, z: 0.12, yaw: 1.57, s: 1.2, seed: 3, coat: col(0x2f4a6e) });
   blob(b, [L - 0.25, 0.6, 0], [0.05, 0.065, 0.05], () => red, { rows: 3, cols: 7 });
-  for (const [x, z, c] of [[0.1, 0.18, 0xc9bb98], [-0.2, -0.22, 0x8a6a48]] as const) blob(b, [x, 0.5, z], [0.085, 0.13, 0.085], () => col(c), { rows: 6, cols: 8 });
+  for (const [x, z, c, seed] of [[0.1, 0.18, 0xc9bb98, 2], [-0.2, -0.22, 0x8a6a48, 4]] as const) placeFigure(residents.figure, b, { x, y: 0.44, z, yaw: 1.57, s: 1.1, seed, coat: col(c), sit: 'sit' });
 }
 const jetty = (b: Builder, length: number, depth: number) => timberJetty(b, length, depth, col(0x9a8058), col(0x4a3626), 13);
 export const ferry: FerryKit = { boat: punt, jetty, note: 'The ferry punt is calling at your jetty' };

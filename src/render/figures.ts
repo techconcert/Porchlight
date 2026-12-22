@@ -178,7 +178,7 @@ transformed.y += abs(sw) * 0.006;`);
   const umbrella = new InstancedMesh(ub.geometry(), withSkyOcc(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide })), N), shade = rk.umbrellas.map((c) => new Color(c));
   umbrella.setColorAt(0, shade[0]!); umbrella.frustumCulled = false; umbrella.count = 0; umbrella.castShadow = true; scene.add(umbrella);
   let open = 0;
-  // Dress for the season (R7 #84): other coats, and a straw hat, scarf or woolly hat (one instanced mesh each, near people only).
+  // Dress for the season (R7 #84): other coats, and a scarf in the cold (one instanced mesh, near people only).
   const ak = theme().ambience, worn = Object.fromEntries((Object.keys(ak.wear) as Wear[]).map((key) => {
     const b = new Builder(); ak.wear[key](b);
     const m = new InstancedMesh(b.geometry(), withSkyOcc(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide })), N);
@@ -212,7 +212,7 @@ transformed.y += abs(sw) * 0.006;`);
     for (let k = 0; k < actProps.length; k++) actProps[k]!.n = 0;
     handle.lanterns.length = 0;
     const put = (m: InstancedMesh, i: number) => m.setMatrixAt(i, o.matrix);
-    const on: Wear | null = theme().residents.ownHats ? (wear === 'sunhat' ? null : wear && 'scarf') : wear; // (worlds whose outfits carry headgear add no seasonal hat)
+    const on: Wear | null = wear;
     for (const list of [guests, walkers, outdoors, crew, strolls] as Iterable<Figure>[]) for (const w of list) { // (read in place: no copy of the crowd each frame)
       if (w.state === 'rest' || w.state === 'drive') continue;
       if (total === N) break; // (full: the later lists stop at their first figure too)
@@ -237,8 +237,8 @@ transformed.y += abs(sw) * 0.006;`);
       const mate = (w as Stroller).companion;
       if (mate === 'dog') put(dog, nDog++);
       else if (mate === 'lantern') { lamp.setMatrixAt(nLamp++, o.matrix); const p = at.copy(hand).applyMatrix4(o.matrix); handle.lanterns.push(p.x, p.y, p.z); }
-      if (on && lod < 2 && !(on === 'sunhat' && w.look[2] % 2)) { // (half of them in summer; the child's head sits lower)
-        const m2 = worn[on], y0 = o.position.y, child = kinds[v] === 'kid'; keep.copy(o.scale); if (child) o.scale.multiplyScalar(KID_SCALE); o.position.y += (child ? 0.028 : 0.036) * o.scale.y; o.updateMatrix();
+      if (on && lod < 2) { // (a child's neck sits lower)
+        const m2 = worn[on], y0 = o.position.y, child = kinds[v] === 'kid'; keep.copy(o.scale); if (child) o.scale.multiplyScalar(KID_SCALE); o.updateMatrix();
         m2.setColorAt(nWorn, wearShade[(w.look[1] + w.look[0] * 3) % wearShade.length]!); m2.setMatrixAt(nWorn++, o.matrix);
         o.scale.copy(keep); o.position.y = y0; o.updateMatrix();
       }

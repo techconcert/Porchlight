@@ -1,5 +1,7 @@
 // Hearthmoor mobility (R9-HM-05, #153): horse carts (common), hay wagons (rare) and the occasional mounted rider. Procedural, rounded, low-poly, three levels of detail, car-sized footprint (about 0.6 long,
 // 0.22 wide before the 1.1 scale, heading +x). The horse leads (+x), the cart or wagon trails behind (-x) on two shafts; a rider does not park. A night lantern hangs from the cart (glow builder).
+import { residents } from './residents';
+import { placeFigure } from '../people';
 import { Builder, V, RGB, col, mulc, blob, sweep, circleSec, roundRect, beam, dome } from '../geo';
 import type { MobilityKit, VehicleKind } from '../kits';
 
@@ -109,17 +111,10 @@ function wagon(b: Builder, g: Builder, body: RGB, lod: number): void {
   if (lod < 2) { beam(b, [-0.31, 0.12, 0.085], [-0.31, 0.19, 0.085], 0.008, 0.008, 0.003, () => woodD); blob(g, [-0.31, 0.19, 0.085], [0.013, 0.016, 0.013], () => lantern, { rows: 2, cols: 6 }); }
 }
 
-/** A rider astride: legs, torso in a madder-red cloak, head with a cap. */
+/** A rider astride in the village's own clothes, holding a staff. */
 function rider(b: Builder, x: number, lod: number, seed: number): void {
-  const cloak = [col(0xa8322d), col(0x4f6a52), col(0x4f6f94)][seed % 3]!, skin = [col(0xf2c9a5), col(0xdfaa84), col(0xb98060)][seed % 3]!, hose = col(0x4a3f33);
-  if (lod === 2) { blob(b, [x, 0.235, 0], [0.032, 0.05, 0.03], () => cloak, { rows: 2, cols: 5 }); blob(b, [x + 0.004, 0.3, 0], [0.022, 0.022, 0.022], () => skin, { rows: 2, cols: 5 }); return; }
-  for (const sg of [-1, 1]) sweep(b, [[x, 0.2, sg * 0.04], [x + 0.012, 0.155, sg * 0.047]], circleSec(0.013, lod === 0 ? 6 : 4), () => hose, { up: [0, 0, 1], round: 0.3 });
-  blob(b, [x, 0.235, 0], [0.034, 0.055, 0.034], (i) => mulc(cloak, 0.82 + 0.2 * (1 - i / 3)), { rows: 3, cols: 8 });
-  blob(b, [x - 0.022, 0.2, 0], [0.03, 0.034, 0.04], () => mulc(cloak, 0.8), { rows: 2, cols: 7 }); // cloak flowing behind
-  for (const sg of [-1, 1]) blob(b, [x + 0.034, 0.235, sg * 0.03], [0.014, 0.034, 0.013], () => cloak, { rows: 2, cols: 5, rot: 0.5 });
-  blob(b, [x + 0.004, 0.3, 0], [0.023, 0.025, 0.023], () => skin, { rows: 3, cols: 7 });
-  blob(b, [x, 0.318, 0], [0.026, 0.016, 0.026], () => leather, { rows: 2, cols: 7 });
-  if (lod === 0) beam(b, [x + 0.05, 0.19, -0.05], [x + 0.02, 0.4, -0.05], 0.006, 0.006, 0.002, () => woodD); // a staff
+  placeFigure(residents.figure, b, { x, y: 0.2, z: 0, yaw: Math.PI / 2, s: 0.8, seed: seed * 3, coat: [col(0xa8322d), col(0x4f6a52), col(0x4f6f94)][seed % 3]!, lod, sit: 'astride' });
+  if (lod === 0) beam(b, [x + 0.05, 0.19, -0.07], [x + 0.02, 0.4, -0.07], 0.006, 0.006, 0.002, () => woodD); // a staff
 }
 
 function withFrame(b: Builder, g: Builder, x: number, z: number, yaw: number, fn: () => void): void {

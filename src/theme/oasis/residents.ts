@@ -33,7 +33,7 @@ const oasis: Outfit = {
     if (c.lod === 0) c.ell([0.02, 0.1, c.girthAt(0.1)[1] + 0.003], [0.008, 0.018, 0.005], SASHES[c.seed % 4]!, 0.6);
   },
 };
-const figure: FigureBuilder = (b, kind, x, z, yaw, lod, seed = 1, coatCol) => buildPerson(b, kind, x, z, yaw, lod, seed, coatCol ?? col(0xf2ebdd), { ...oasis, lower: 'robe' });
+const figure: FigureBuilder = (b, kind, x, z, yaw, lod, seed = 1, coatCol, sit) => buildPerson(b, kind, x, z, yaw, lod, seed, coatCol ?? col(0xf2ebdd), { ...oasis, lower: 'robe' }, sit);
 
 const act = (id: string, doing: string, hours: ActDef['hours'], mood: ActDef['mood'], at: ActDef['at'], squash: number, prop?: ActDef['prop'], extra: Partial<ActDef> = {}): ActDef => ({ id, hours, doing, squash, at, prop, mood, ...extra });
 const MORNING = [[7.5, 11.5]] as const, DAY = [[9.5, 16], [18.3, 19.3]] as const, EVENING = [[16, 19]] as const;
@@ -58,7 +58,7 @@ const acts: ActDef[] = [
 ];
 
 export const residents: ResidentsKit = {
-  figure, acts, ownHats: true, hairs: [0x1f1c22, 0x2b2530, 0x3a2a22, 0x4a3426],
+  figure, acts, hairs: [0x1f1c22, 0x2b2530, 0x3a2a22, 0x4a3426],
   words: { home: 'house', work: 'stall' },
   day: { leaveHome: [6.5, 8.5], leaveWork: [16, 18] },
 };

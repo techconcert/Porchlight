@@ -4,7 +4,7 @@ import { Builder, V, RGB, col, mulc, mixc, rnd, roundRect, circleSec, sweep, blo
 import { broadleaf, conifer, tones } from '../foliage';
 import type { YardStyle } from '../yard';
 import type { PersonKind, TreeKind } from '../types';
-import { buildPerson, type Outfit } from '../people';
+import { buildPerson, type Outfit, type Seat } from '../people';
 
 type CarKind = 'hatch' | 'van';
 
@@ -66,8 +66,8 @@ export const bayOutfit: Outfit = {
     if (n === 0 && c.lod < 2) c.ell([0, 0.128, -0.045], [0.03, 0.036, 0.02], col(0xc9843c), 0.9, 0.6); // a rucksack
   },
 };
-export function person(b: Builder, kind: PersonKind, x: number, z: number, yaw: number, lod: number, seed = 1, coatCol?: RGB): void {
-  buildPerson(b, kind, x, z, yaw, lod, seed, coatCol ?? COATS[seed % COATS.length]!, { ...bayOutfit, lower: kind === 'dress' ? 'skirt' : 'trousers' });
+export function person(b: Builder, kind: PersonKind, x: number, z: number, yaw: number, lod: number, seed = 1, coatCol?: RGB, sit?: Seat): void {
+  buildPerson(b, kind, x, z, yaw, lod, seed, coatCol ?? COATS[seed % COATS.length]!, { ...bayOutfit, lower: kind === 'dress' ? 'skirt' : 'trousers' }, sit);
 }
 
 // ---------------------------------------------------------------------------------------------- cars (hatchback 2 P long, van 2.3 P)

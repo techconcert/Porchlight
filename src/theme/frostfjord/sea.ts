@@ -7,9 +7,11 @@ import type { OpenSeaKit, SeaBoat } from '../kits';
 import type { FerryKit } from '../ferry';
 import type { Theme } from '../types';
 import { FERRY_LENGTH } from '../ferry';
-import { Builder, RGB, blob, circleSec, col, mulc, roundRect, sweep } from '../geo';
+import { Builder, RGB, circleSec, col, mulc, roundRect, sweep } from '../geo';
 import { timberJetty } from '../seashared';
 import { palette } from './palette';
+import { residents } from './residents';
+import { figureGeometry, placeFigure } from '../people';
 
 const SLATE = 0x8a949c, TURF = 0x5f7e3f, PLANK = 0x4a3626, OAK = 0x8a6a44, OAK_D = 0x5a4532, CREAM = 0xf1e8d2, RED = 0xb53a2c, IRON = 0x34333a;
 const SHIELDS = [0xd7b13f, RED, CREAM, 0x3a5a86, RED, 0xd7b13f];
@@ -98,7 +100,7 @@ function faering(b: SeaBoat): BufferGeometry {
   const L = 1.9, W = 0.64, D = 0.22, parts: BufferGeometry[] = [];
   parts.push(hull(L, W, D, 0.15, 0xa88050, PLANK, OAK, { rows: 6, band: 0x765636 }));
   for (const s of [-1, 1]) parts.push(oar(-0.05, s, halfBeam(-0.05 / 0.95, W), 0.14, 0.7));
-  parts.push(bake(rbox(0.1, 0.05, W * 0.8, 0.02), OAK_D, new Matrix4().makeTranslation(-0.05, 0.06, 0)), bake(ball(), b.coat, tf(-0.05, 0.22, 0, 0, 0.1, 0.17, 0.1)), bake(ball(), palette.skin[0]!, tf(-0.05, 0.43, 0, 0, 0.075, 0.075, 0.075)));
+  parts.push(bake(rbox(0.1, 0.05, W * 0.8, 0.02), OAK_D, new Matrix4().makeTranslation(-0.05, 0.06, 0)), figureGeometry(residents.figure, { x: -0.05, y: 0.085, z: 0, yaw: -1.57, s: 1.35, seed: 0, coat: col(b.coat), sit: 'sit' }));
   parts.push(rod([0.95, 0.12, 0], [1.05, 0.34, 0], 0.03, OAK_D), rod([-0.95, 0.12, 0], [-1.05, 0.34, 0], 0.03, OAK_D));
   return lift(merge(parts), 0.55 * D);
 }
@@ -122,7 +124,7 @@ function knarr(b: Builder): void {
   sweep(b, [[0.09, 2.2, -0.85], [0.09, 2.2, 0.85]], circleSec(0.03, 6), () => oak, { up: [0, 1, 0], full: true, round: 0.4 });
   for (let i = 0; i < 6; i++) { const z = -0.7 + i * 0.28, c = i % 2 ? creamC : redC; sweep(b, [[0.13, 0.85, z], [0.3, 1.5, z], [0.13, 2.15, z]], roundRect(0.265, 0.025, 0.01, 1), () => c, { up: [1, 0, 0], round: 0.1 }); }
   sweep(b, [[-L + 0.2, 0.55, 0.48], [-L - 0.05, 0.1, 0.54]], circleSec(0.035, 5), () => oak, { up: [0, 1, 0], full: true, round: 0.4 });
-  for (const [x, z, k] of [[1.2, 0.2, 0], [-1.25, -0.1, 1]] as const) { blob(b, [x, 0.64, z], [0.085, 0.15, 0.085], () => col(palette.coats[k]!), { rows: 6, cols: 8 }); blob(b, [x, 0.85, z], [0.072, 0.072, 0.072], () => col(palette.skin[k]!), { rows: 6, cols: 8 }); }
+  for (const [x, z, k] of [[1.2, 0.2, 0], [-1.25, -0.1, 1]] as const) placeFigure(residents.figure, b, { x, y: 0.52, z, yaw: Math.sign(x) * 1.57, s: 1.2, seed: 3 * k, coat: col(palette.coats[k]!) });
 }
 const jetty = (b: Builder, length: number, depth: number) => timberJetty(b, length, depth, col(0x8c7b66), col(0x3b2e24), 23);
 export const ferry: FerryKit = { boat: knarr, jetty, note: 'The knarr is calling at your landing' };

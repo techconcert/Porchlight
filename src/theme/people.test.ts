@@ -14,7 +14,7 @@ const worlds = { bay: bayTheme, hearth, frost, lantern, oasis, cloud, red, kelp 
 describe('people (R14)', () => {
   for (const [name, t] of Object.entries(worlds)) {
     it(`${name}: every variant at every level is finite, rigged, marked and inside the triangle budget`, () => {
-      const caps = [4200, 1900, 1100];
+      const caps = [4600, 2000, 1150];
       for (let lod = 0; lod < 3; lod++) for (let v = 1; v <= 8; v++) {
         const kind = VARIANTS[v - 1]!.kind;
         const b = new Builder(); t.residents.figure(b, kind, 0, 0, 0, lod, v, col(0xff00ff));

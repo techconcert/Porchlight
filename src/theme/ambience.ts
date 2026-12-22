@@ -1,8 +1,8 @@
 import type { Builder } from './geo';
 import type { Season, SeasonPick } from '../town/season';
 
-/** What residents put on: a straw hat, nothing, a scarf, or a woolly hat and scarf. */
-export type Wear = 'sunhat' | 'scarf' | 'woolly';
+/** What residents put on against the cold (hats belong to their outfits, theme/people.ts). */
+export type Wear = 'scarf';
 
 /** One season's look: how far the meadow and the leaves turn to its colours, the share of trees in blossom, the snow, and what people wear (`coats` null: the everyday ones). */
 export interface SeasonLook {

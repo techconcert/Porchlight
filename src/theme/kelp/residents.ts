@@ -30,14 +30,16 @@ const diver: Outfit = {
     if (c.lod === 0) c.ell([0, 0.178, -0.05], [0.009, 0.009, 0.009], BRASS, 0.6); // the valve
   },
 };
-const figure: FigureBuilder = (b, kind, x, z, yaw, lod, seed = 1, coatCol) => buildPerson(b, kind, x, z, yaw, lod, seed, coatCol ?? col(0x2e7d7a), diver);
+const figure: FigureBuilder = (b, kind, x, z, yaw, lod, seed = 1, coatCol, sit) => buildPerson(b, kind, x, z, yaw, lod, seed, coatCol ?? col(0x2e7d7a), diver, sit);
 
 /** A diver at home, inside a habitat (render/domes.ts): short sleeves and a soft suit with the same trims, bare head. */
-export const offDuty: Outfit = {
+const offDuty: Outfit = {
   pants: () => col(0x2c4858), shoes: () => col(0xe8f4f6), short: () => true,
   hem: () => 0.076,
   trims: (c) => [[0.076, 0.084, c.coat(0.7), 0.002], [0.134, 0.144, TRIMS[c.seed % 4]!, 0.001], [0.16, 0.169, TRIMS[c.seed % 4]!, 0.002]],
 };
+
+export const atHome: FigureBuilder = (b, kind, x, z, yaw, lod, seed = 1, coatCol, sit) => buildPerson(b, kind, x, z, yaw, lod, seed, coatCol, offDuty, sit);
 
 const act = (id: string, doing: string, hours: ActDef['hours'], mood: ActDef['mood'], at: ActDef['at'], squash: number, prop?: ActDef['prop'], extra: Partial<ActDef> = {}): ActDef => ({ id, hours, doing, squash, at, prop, mood, ...extra });
 const DAY = [[8, 16]] as const;

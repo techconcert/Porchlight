@@ -41,7 +41,7 @@ const lanternOutfit: Outfit = {
     } else if (c.lod < 2) c.ell([hr * 0.72, hy + hr * 0.86, hr * 0.3], [hr * 0.2, hr * 0.2, hr * 0.2], red, 0.6); // a flower in the hair
   },
 };
-const figure: FigureBuilder = (b, kind, x, z, yaw, lod, seed = 1, coatCol) => buildPerson(b, kind, x, z, yaw, lod, seed, coatCol ?? col(0x2f4a6e), { ...lanternOutfit, lower: kind === 'dress' || seed % 8 === 6 ? 'robe' : 'trousers' });
+const figure: FigureBuilder = (b, kind, x, z, yaw, lod, seed = 1, coatCol, sit) => buildPerson(b, kind, x, z, yaw, lod, seed, coatCol ?? col(0x2f4a6e), { ...lanternOutfit, lower: kind === 'dress' || seed % 8 === 6 ? 'robe' : 'trousers' }, sit);
 
 const DAWN: readonly (readonly [number, number])[] = [[6.2, 8.2]];
 const DAYTIME: readonly (readonly [number, number])[] = [[9.5, 16], [18.3, 19.3]];
@@ -67,7 +67,7 @@ const acts: ActDef[] = [
 ];
 
 export const residents: ResidentsKit = {
-  figure, acts, ownHats: true, hairs: [0x1f1c22, 0x2b2530, 0x3a2a22, 0x4a3426],
+  figure, acts, hairs: [0x1f1c22, 0x2b2530, 0x3a2a22, 0x4a3426],
   words: { home: 'house', work: 'shop' },
   day: { leaveHome: [6.5, 8.5], leaveWork: [16.5, 18] },
 };

@@ -32,7 +32,7 @@ const suitOutfit: Outfit = {
     c.ell([0, 0.128, -0.052], [0.036, 0.046, 0.024], PACK, 1, 0.55); // life support
   },
 };
-const figure: FigureBuilder = (b, kind, x, z, yaw, lod, seed = 1, coatCol) => buildPerson(b, kind, x, z, yaw, lod, seed, coatCol ?? col(0xedebe6), suitOutfit);
+const figure: FigureBuilder = (b, kind, x, z, yaw, lod, seed = 1, coatCol, sit) => buildPerson(b, kind, x, z, yaw, lod, seed, coatCol ?? col(0xedebe6), suitOutfit, sit);
 
 const act = (id: string, doing: string, hours: ActDef['hours'], mood: ActDef['mood'], at: ActDef['at'], squash: number, prop?: ActDef['prop'], extra: Partial<ActDef> = {}): ActDef => ({ id, hours, doing, squash, at, prop, mood, ...extra });
 const DAY = [[8, 16]] as const;
