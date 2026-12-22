@@ -81,7 +81,7 @@ export function car(b: Builder, glow: Builder, kind: CarKind, x: number, z: numb
     if (lod === 2) sweep(b, [[front + 0.04, 0.175, 0], [cab1 - 0.02, 0.175, 0]], sec(cw * 0.86, 0.09, 0.03), () => glass, { up: [0, 1, 0], round: 0.3 });
     else {
       if (!van) sweep(b, [[cab0 + 0.014, 0.16, 0], [cab0 + 0.04, 0.16, 0]], sec(cw * 0.94, 0.06, 0.02), () => mulc(body, 0.9), { up: [0, 1, 0], round: 0.5 }); // the hatch / seat back
-      if (lod === 0) placeFigure(person, b, { x: L * 0.02, y: 0.112, z: 0, yaw: Math.PI / 2, s: 0.57, seed: 1 + (seed % 9), lod: 2, sit: 'sit' });
+      if (lod === 0) placeFigure(person, b, { x: L * 0.02, y: 0.07, z: 0, yaw: Math.PI / 2, s: 0.5, seed: 1 + (seed % 9), lod: 2, sit: 'sit' }); // (low in the tub: the tallest head stays under the roof)
       else { blob(b, [L * 0.02, 0.15, 0], [0.028, 0.045, 0.04], () => COATS[seed % COATS.length]!, { rows: 2, cols: 5 }); blob(b, [L * 0.03, 0.208, 0], [0.032, 0.032, 0.032], () => col(0xd8b090), { rows: 2, cols: 5 }); } // the driver from further off
       beam(b, [cab1 - 0.005, 0.135, -0.03], [cab1 - 0.005, 0.135, 0.03], 0.012, 0.012, 0.005, () => tyre); // the steering wheel
     }

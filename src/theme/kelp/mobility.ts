@@ -20,7 +20,7 @@ function sub(b: Builder, g: Builder, lod: number, body: RGB): void {
   blob(b, [0.11, 0.232, 0], [0.085, 0.022, 0.085], () => mulc(DOME, 0.7), { rows: 2, cols: lod ? 8 : 16 }); // the coaming
   const hoop = (turn: number) => sweep(b, Array.from({ length: lod ? 6 : 12 }, (_, i, a_ = lod ? 5 : 11): V => { const a = (i / a_) * Math.PI; return [0.11 + Math.cos(a) * 0.092 * Math.cos(turn), 0.235 + Math.sin(a) * 0.12, Math.cos(a) * 0.092 * Math.sin(turn)]; }), circleSec(0.0065, lod ? 4 : 6), () => DOME, { up: [-Math.sin(turn), 0, Math.cos(turn)], round: 0.5 });
   hoop(0.05); hoop(Math.PI / 2);
-  placeFigure(residents.figure, b, { x: 0.095, y: 0.215, z: 0, yaw: Math.PI / 2, s: 0.55, seed: 3, lod, sit: 'sit' });
+  placeFigure(residents.figure, b, { x: 0.095, y: 0.168, z: 0, yaw: Math.PI / 2, s: 0.55, seed: 3, lod, sit: 'sit' }); // (the helmet stays inside the bubble's hoops)
   blob(b, [0.17, 0.12, 0], [0.04, 0.03, 0.07], () => mulc(TEAL, 0.9), { rows: 2, cols: lod ? 6 : 8 }); // a nose bumper under the bubble
   for (const sz of [-0.07, 0.07]) sweep(b, [[-0.16, 0.06, sz], [0.16, 0.06, sz]], circleSec(0.012, lod ? 4 : 6), () => STEEL, { up: [0, 1, 0], round: 0.5, full: true }); // skids
   beam(b, [-0.27, 0.19, 0], [-0.33, 0.31, 0], 0.016, 0.05, 0.006, () => TEAL, { up: [0, 0, 1], round: 0.5 }); // the tail fin
