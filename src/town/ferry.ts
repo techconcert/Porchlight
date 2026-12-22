@@ -1,4 +1,4 @@
-// The ferry's route (R7 #82, docs/specs/r7-82.md): from a pier standing in water to an islet, never over land or anything built. Pure data: no Three.js.
+// The ferry's route (R7 #82, docs/engine-notes.md): from a pier standing in water to an islet, never over land or anything built. Pure data: no Three.js.
 // Points are world (x, z); the grid is (x, -z).
 import { locateVertex, type Grid } from '../grid/grid';
 import { SEA, type Occupancy } from '../grid/occupancy';

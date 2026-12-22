@@ -16,7 +16,7 @@ import { theme } from '../theme';
 const LEAN_TO = false;
 
 export type RoofKind = 'hip' | 'gable' | 'ridge' | 'row' | 'cone' | 'hall' | 'lean';
-/** Building archetypes (docs/specs/art-direction.md 6.1): A cottage, B tall townhouse, D long hall. */
+/** Building archetypes (docs/visual-guide.md 6.1): A cottage, B tall townhouse, D long hall. */
 export type Archetype = 'A' | 'B' | 'D';
 
 export interface VRoof {

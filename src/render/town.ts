@@ -91,7 +91,7 @@ export class Town {
   /** Same for garage doors, only for homes in `garageHomes` (households that own a car). */
   private garages = new Map<number, number>();
   private garageHomes = new Set<number>();
-  /** Lambert in both looks: MeshStandardMaterial (roughness 0.85) cost 0.7 ms more per frame at the street camera (docs/status/rollout-s1.md) for no visible gain on matte vertex-coloured plaster. */
+  /** Lambert in both looks: MeshStandardMaterial (roughness 0.85) cost 0.7 ms more per frame at the street camera (docs/engine-notes.md) for no visible gain on matte vertex-coloured plaster. */
   private readonly material = townMaterial();
   private readonly glow = { uHome: { value: 0 }, uShop: { value: 0 }, uGlow: { value: new Color(theme().palette.lamp).multiplyScalar(1.5) }, uOcc: { value: null as unknown as DataTexture }, uOccN: { value: new Vector2(1, 1) }, uTier: { value: null as unknown as DataTexture }, uTierN: { value: 1 }, uTime: { value: 0 }, uWater: { value: new Color(theme().palette.water) }, uGround: { value: new Color(1, 1, 1) } };
   private readonly occTex: DataTexture;
@@ -265,7 +265,7 @@ export class Town {
     this.roofDirty.add(q);
   }
 
-  // ---- Kit v2 roofs (docs/specs/kit-v2.md M1): one roof per building, drawn with the geometry of its anchor quad column (the lowest quad id of the roof).
+  // ---- Kit v2 roofs (docs/visual-guide.md M1): one roof per building, drawn with the geometry of its anchor quad column (the lowest quad id of the roof).
   private roofDirty = new Set<number>();
   private roofCells = new Map<number, RoofCellInfo>();
   private roofIdx: { groups: { anchor: number; cells: RoofCellInfo[] }[]; byAnchor: Map<number, number[]>; ofQuad: Map<number, number[]> } | null = null;

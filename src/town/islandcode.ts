@@ -1,4 +1,4 @@
-// Island codes (R7 #80, docs/specs/r7-80.md): the map seed plus everything the player (or Generate) put on it.
+// Island codes (R7 #80, docs/engine-notes.md): the map seed plus everything the player (or Generate) put on it.
 // R8 #99: new codes are a bit stream in base32: seed, optional Generate seed, and only what differs from the island those seeds make by themselves. The old 'PL1-' deflate codes still load.
 // R9-TS-13: a code can name its world. A code for any world but the Bay starts with an escape (the flag bits 00100, which no Release 8 code has: it would mean a wide Generate seed without a Generate seed)
 // and the world's index in the registry list (4 bits; the list only ever grows at the end); a Bay code has no tag, so it stays what it was in Release 8 and old codes load into the Bay.

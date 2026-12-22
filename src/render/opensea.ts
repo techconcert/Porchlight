@@ -17,7 +17,7 @@ export { ball, bake, tf };
 import { jettyOf } from '../town/ferry';
 
 /**
- * The open sea (v3 #39, docs/specs/v3-infinity-island.md 6 and 7): unbuildable scenery beyond the deep-water limit, five draw calls in all.
+ * The open sea (v3 #39, docs/engine-notes.md 6 and 7): unbuildable scenery beyond the deep-water limit, five draw calls in all.
  *  - static (1): the distant islets (polar mesh with a sand rim, grass and rock by vertex colour), their trees and bushes, a few tiny cottages and the lighthouse, merged;
  *  - glass (1): the cottage windows and the lantern, one unlit material that warms at night;
  *  - beam (1): the lighthouse beam, two additive cones turning slowly, drawn only at night;

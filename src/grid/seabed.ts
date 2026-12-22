@@ -2,7 +2,7 @@ import { BEACH_DROP, BUILD_DEPTH, LAND_BED, QUAD, SEA_Y, SHALLOW_QUADS } from '.
 import { locateVertex, type Grid } from './grid';
 
 /**
- * The seabed (docs/specs/v3-infinity-island.md 2): height of the ground under and around the island by a smooth signed distance `s` to the land (negative on land).
+ * The seabed (docs/engine-notes.md 2): height of the ground under and around the island by a smooth signed distance `s` to the land (negative on land).
  * v3 user rule: coastlines are round, never jagged or sharp. The land is the union of the dual cells of the land vertices (what the town draws on), so its raw outline is a staircase;
  * `s` is the signed distance to that union, rasterised, then Gaussian-blurred (a small blur near the shore rounds every corner, a wide blur far out removes the cusps that offset curves
  * of a notch would have), then pushed seaward by SHORE_OFFSET so the smooth land covers the whole raw land (blurring pulls convex corners in). Its level sets (the land edge, the

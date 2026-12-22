@@ -68,7 +68,6 @@ npm run build        # typecheck, then production build to dist/
   - `r7-perf-review.mjs <frames|cpu|gen|parts|leak|load|shots>`: the performance and memory method; results in [docs/qa/r12-perf.md](docs/qa/r12-perf.md) and [docs/qa/r13-perf.md](docs/qa/r13-perf.md), method in [docs/qa/r7-perf.md](docs/qa/r7-perf.md).
   - World checks: `r10-hearthmoor.mjs`, `r10-frostfjord.mjs`, `r10-sea.mjs`, `r10-review.mjs`, `r11-oasis.mjs`, `r11-sites.mjs`, `r12-cloud.mjs`, `r12-mars.mjs`, `r12-sweep.mjs`, `r13-kelp.mjs`, `r13-lantern.mjs`, `r13-reddust.mjs`, `r13-tubes.mjs`, `r13-wild.mjs`, and `r9-proof.mjs` (the developer-only proof world).
 - `scripts/` holds the picker card art generators (`bay-card.mjs`, `world-card.mjs`, `world-art.mjs`).
-- Latest design review: [docs/qa/r13-design-review.md](docs/qa/r13-design-review.md).
 
 ## Controls
 | Input | Action |
@@ -106,7 +105,7 @@ src/
   audio/      ambient soundscape and chimes (WebAudio, synthesized) and the background music player (track in public/audio/)
   grid/ modules/ render/ town/ input/ ui/ sim/   (ui/ holds the splash and world picker)
 e2e/          browser check scripts and the visual audit harness (see Testing)
-docs/         design guidelines, backlog, specs, QA evidence and style references
+docs/         visual guide, engine notes, specs, QA results and style references
 ```
 
 ## Art and design
@@ -114,6 +113,7 @@ The art and design are original, inspired by the genre and not copied from any g
 
 ## More
 - Releases and what changed in each: [GitHub releases](https://github.com/techconcert/Porchlight/releases)
-- Art and UX rules: [docs/design-guidelines.md](docs/design-guidelines.md)
-- Backlog and open work: [docs/BACKLOG.md](docs/BACKLOG.md) and GitHub issues
+- Visual guide: [docs/visual-guide.md](docs/visual-guide.md)
+- Engine notes: [docs/engine-notes.md](docs/engine-notes.md)
+- Open work: [GitHub issues](https://github.com/techconcert/Porchlight/issues)
 - Project decisions: [CLAUDE.md](CLAUDE.md)

@@ -265,7 +265,7 @@ export interface BuildRules {
   lane?: LaneRules;
   /** Stacked walkways (R13; Kelp Hollow): the Road tool lays tubes at a chosen level instead of roads. Absent: the Bay's roads. */
   tubes?: TubeRules;
-  /** Kit v2 (docs/specs/kit-v2.md): build this world with the per-building shell compiler instead of per-cell templates. Absent or false: the old kit (default). Nothing reads it before M1. */
+  /** Kit v2 (docs/visual-guide.md): build this world with the per-building shell compiler instead of per-cell templates. Absent or false: the old kit (default). Nothing reads it before M1. */
   kit2?: boolean;
   /** Glass bubble roofs (R13; Kelp Hollow): render/domes.ts draws see-through acrylic domes, pods on legs and bubble clusters over every hull, with a furnished interior. Absent: none. */
   domes?: DomeRules;

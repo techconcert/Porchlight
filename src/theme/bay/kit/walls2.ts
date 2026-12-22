@@ -1,4 +1,4 @@
-// Kit v2 (docs/specs/kit-v2.md, M2 round 1): the Bay wall shell and plinth of one wall arm, in metres like walls.ts.
+// Kit v2 (docs/visual-guide.md, M2 round 1): the Bay wall shell and plinth of one wall arm, in metres like walls.ts.
 // Each arm is a strip of one continuous surface: the columns at both ends (s = 0 cell centre, s = LM edge midpoint) use the same fixed rows on every arm, so the
 // neighbouring arm (in this cell or the next) shares those vertices; openings are real holes with their reveals built from the hole's own rim vertices (no T-junctions).
 // Offset courses (plinth, bands) are mitred at a turn, so they meet in one line; the round-corner map (round.ts) then bends them into concentric arcs.

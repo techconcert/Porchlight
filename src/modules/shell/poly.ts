@@ -1,4 +1,4 @@
-// Kit v2 shell helpers (docs/specs/kit-v2.md, M0): 2D outline maths. Points are [x, z] on the ground plane. Nothing here is used by a world until its `build.kit2` flag is on.
+// Kit v2 shell helpers (docs/visual-guide.md, M0): 2D outline maths. Points are [x, z] on the ground plane. Nothing here is used by a world until its `build.kit2` flag is on.
 export type V2 = [number, number];
 
 /** The only fillet radii the kit may use (spec section 2, principle 6), in world units (metres of the scale bible). */

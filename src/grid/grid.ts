@@ -3,7 +3,7 @@ import { makeRng } from './rng';
 import { makeSeabed, depthAt, type Seabed } from './seabed';
 import { makeShore } from './shore';
 
-/** Terrain class of a vertex (docs/specs/v3-infinity-island.md 2): land, buildable shallows, deep water (the natural limit). */
+/** Terrain class of a vertex (docs/engine-notes.md 2): land, buildable shallows, deep water (the natural limit). */
 export const LAND = 0, SHALLOW = 1, DEEP = 2;
 
 /**

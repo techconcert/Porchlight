@@ -21,7 +21,7 @@ const wallFamilies: readonly WallFamily[] = [
   { name: 'Seafoam', tones: [0x7cc4b0, 0x6bb6a2, 0x92d2c2], weight: 5, cool: true },
   { name: 'Clay', tones: [0xd98458, 0xcc7448, 0xe49a70], weight: 8 },
 ];
-/** Roof families (docs/specs/art-direction.md 7): `rgb` is the mid tile tone; `weight` is the share target in percent. */
+/** Roof families (docs/visual-guide.md 7): `rgb` is the mid tile tone; `weight` is the share target in percent. */
 const roofColours: readonly RoofColour[] = [
   { name: 'Slate Blue', rgb: 0x6c82ba, weight: 25 },
   { name: 'Terracotta', rgb: 0xb8694f, weight: 20 },
@@ -91,7 +91,7 @@ const colours = {
   uiBg: 0xfff7ea,
 } as const;
 
-/** Photo mode grades (docs/specs/r6-79.md): warm and gentle, never harsh. */
+/** Photo mode grades (docs/engine-notes.md): warm and gentle, never harsh. */
 const grades: Palette['grades'] = {
   none: { tint: 0xffffff, shadow: 0x000000, sat: 1, contrast: 1, lift: 0, vignette: 0, mids: 1 },
   golden: { tint: 0xffebc8, shadow: 0x9a6a48, sat: 1.1, contrast: 1.03, lift: 0.06, vignette: 0.18, mids: 1 },
@@ -100,7 +100,7 @@ const grades: Palette['grades'] = {
 };
 
 /**
- * Sky and light keys (hero grade, docs/specs/art-direction.md 2.6): blue top over a warm horizon, warm key, cool lavender fill, golden hour
+ * Sky and light keys (hero grade, docs/visual-guide.md 2.6): blue top over a warm horizon, warm key, cool lavender fill, golden hour
  * from 17 to 19, teal-violet dusk. `exp` is the tone mapping exposure.
  */
 const NIGHT = { horizon: 0x34446c, top: 0x182244, sun: 0xbcc6e0, sunI: 1.25, hemiSky: 0x8c98b4, hemiGround: 0x565b68, hemiI: 1.25, water: 0x35507a, exp: 1.2 };
@@ -121,7 +121,7 @@ const skyKeys: SkyKey[] = [
 /** Ground: saturated grass (icon: #7DBE4E to #5FA03C) and the faint grid line colour. The island edge is beach and seabed now (render/sea.ts), no soil rim. */
 const ground = { grass: 0x7ac04a, warm: 0x92cc50, cool: 0x62ae40, gridLine: 0x5a9a36 };
 
-/** Sea, sand and seabed colours (docs/design-guidelines.md "v3: sea and coast"): sea shallows (the buildable band), clear mid, deep limit, and the day water tone; the dry beach, wet sand at the water, and seabed. */
+/** Sea, sand and seabed colours (docs/visual-guide.md "v3: sea and coast"): sea shallows (the buildable band), clear mid, deep limit, and the day water tone; the dry beach, wet sand at the water, and seabed. */
 const sea = { shallow: 0x68ddd0, mid: 0x3fb4cf, deep: 0x1c5fae, day: 0x66bfd0 };
 
 const rgb = (hex: number) => new Color(hex).toArray() as RGB;

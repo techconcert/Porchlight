@@ -1,5 +1,5 @@
 // Default theme props: three tree types (round, conifer, blossom) at three sizes, three people, two cars, lamps, fences, garden bits.
-// Every builder takes a level of detail (0 detail, 1 mid, 2 far) so the instancing plan in docs/specs/art-direction.md has per-type counts.
+// Every builder takes a level of detail (0 detail, 1 mid, 2 far) so the instancing plan in docs/visual-guide.md has per-type counts.
 import { Builder, V, RGB, col, mulc, mixc, rnd, roundRect, circleSec, sweep, blob, dome } from '../geo';
 import type { PersonKind, TreeKind } from '../types';
 import { buildPerson, type Outfit } from '../people';

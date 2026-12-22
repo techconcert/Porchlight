@@ -1,4 +1,4 @@
-// Kit v2 (docs/specs/kit-v2.md, M1): one roof per building. The height field is still `roofSurface` (ridges, hips, gables, eaves of every roof corner), but every corner's patch is sampled on a regular grid, mapped into the world and WELDED to its neighbours,
+// Kit v2 (docs/visual-guide.md, M1): one roof per building. The height field is still `roofSurface` (ridges, hips, gables, eaves of every roof corner), but every corner's patch is sampled on a regular grid, mapped into the world and WELDED to its neighbours,
 // so a building's roof is ONE continuous surface whose boundary is the outline. On that surface: a slab (top, soffit, edge), shingles laid in courses that are contour bands of the height field and CLIPPED to the surface triangles (exact cuts, never clamped),
 // a rim bead swept once along every boundary loop, and ridge/hip caps swept along the crease chains. Nothing here is per cell: cell borders are interior edges.
 import { FLOOR_HEIGHT, QUAD } from '../../../config';

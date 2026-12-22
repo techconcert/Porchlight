@@ -1,6 +1,6 @@
 import { hash } from '../grid/rng';
 
-/** Weather (R7 #85, docs/specs/r7-85.md): looks and sounds only, no rules change. A pure function of the pick, the map seed, the day and the hour. */
+/** Weather (R7 #85, docs/engine-notes.md): looks and sounds only, no rules change. A pure function of the pick, the map seed, the day and the hour. */
 export type WeatherPick = 'auto' | 'clear' | 'rain' | 'fog';
 export const WEATHER_PICKS: readonly WeatherPick[] = ['auto', 'clear', 'rain', 'fog'];
 
