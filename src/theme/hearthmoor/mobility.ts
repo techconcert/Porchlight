@@ -1,5 +1,6 @@
 // Hearthmoor mobility (R9-HM-05, #153): horse carts (common), hay wagons (rare) and the occasional mounted rider. Procedural, rounded, low-poly, three levels of detail, car-sized footprint (about 0.6 long,
 // 0.22 wide before the 1.1 scale, heading +x). The horse leads (+x), the cart or wagon trails behind (-x) on two shafts; a rider does not park. A night lantern hangs from the cart (glow builder).
+import { BEASTS, placeCreature } from '../creatures';
 import { residents } from './residents';
 import { placeFigure } from '../people';
 import { Builder, V, RGB, col, mulc, blob, sweep, circleSec, roundRect, beam, dome } from '../geo';
@@ -15,48 +16,10 @@ const wood = col(0x8a6240), woodD = col(0x5a3e2b), iron = col(0x35323a), hay = c
 
 const sec = (w: number, h: number, r: number, lod: number) => roundRect(w, h, r, lod === 0 ? 2 : 1);
 
-/**
- * A horse facing +x with its hind quarters at x = ox - 0.1 and its nose at about ox + 0.2. `harness`: collar and traces; `saddle`: saddle cloth.
- * Everything is round: ellipsoid chest and rump joined by a rounded barrel, a tapering neck, an egg-shaped head with a soft muzzle, legs as tapering round tubes with a knee and round hooves.
- */
+/** A horse facing +x about (ox, 0): the shared animal, in a padded collar when in harness, under a saddle cloth when ridden. */
 function horse(b: Builder, ox: number, coat: RGB, mane: RGB, lod: number, harness: boolean, saddle: boolean): void {
-  const dark = mulc(coat, 0.7), seg = lod === 0 ? 9 : 6, shade = (t: number) => mulc(coat, 0.92 + 0.12 * t);
-  const bl = (c: V, r: V, colr: RGB, rows = 3, cols = 9, rot = 0) => blob(b, c, r, (i) => mulc(colr, 0.82 + 0.2 * (1 - i / rows)), { rows, cols, rot });
-  if (lod === 2) {
-    bl([ox - 0.01, 0.125, 0], [0.115, 0.062, 0.05], coat, 2, 7);
-    bl([ox + 0.1, 0.19, 0], [0.04, 0.05, 0.03], coat, 2, 5);
-    for (const sx of [-0.06, 0.07]) sweep(b, [[ox + sx, 0.085, 0], [ox + sx, 0.01, 0]], circleSec(0.014, 5), () => dark, { up: [1, 0, 0], round: 0.2 });
-    return;
-  }
-  const rows = lod === 0 ? 7 : 4, cols = lod === 0 ? 20 : 10;
-  // barrel: chest, rump and a belly tube between them
-  bl([ox + 0.055, 0.128, 0], [0.066, 0.068, 0.054], coat, rows, cols);
-  bl([ox - 0.058, 0.13, 0], [0.07, 0.066, 0.058], coat, rows, cols);
-  sweep(b, [[ox - 0.05, 0.126, 0], [ox, 0.12, 0], [ox + 0.05, 0.126, 0]], circleSec(0.056, seg), (t) => mulc(coat, 0.9 + 0.1 * Math.sin(t * 3)), { up: [0, 1, 0], round: 0.5, full: true, scale: (t) => 1 + 0.06 * Math.sin(Math.PI * t) });
-  // neck: a thick round tube rising from the chest, tapering to the poll; head: an egg, a muzzle, ears
-  sweep(b, [[ox + 0.075, 0.15, 0], [ox + 0.115, 0.196, 0], [ox + 0.14, 0.232, 0]], circleSec(0.036, seg), (t) => shade(t), { up: [1, 0, 0], round: 0.5, full: true, scale: (t) => 1 - 0.4 * t });
-  bl([ox + 0.158, 0.236, 0], [0.03, 0.025, 0.021], coat, 3, 8);
-  sweep(b, [[ox + 0.165, 0.228, 0], [ox + 0.205, 0.202, 0]], circleSec(0.018, seg), (t) => shade(1 - 0.2 * t), { up: [0, 0, 1], round: 0.6, full: true, scale: (t) => 1 - 0.28 * t });
-  bl([ox + 0.208, 0.2, 0], [0.013, 0.012, 0.012], dark, 2, 6);
-  for (const sg of [-1, 1]) {
-    sweep(b, [[ox + 0.146, 0.25, sg * 0.012], [ox + 0.14, 0.282, sg * 0.014]], circleSec(0.0085, 5), () => coat, { up: [1, 0, 0], round: 0.6, full: true, scale: (t) => 1 - 0.75 * t });
-    if (lod === 0) bl([ox + 0.176, 0.24, sg * 0.0195], [0.0045, 0.0045, 0.0025], col(0x1c1614), 2, 5);
-  }
-  // mane along the neck and a tail, both soft round tubes
-  sweep(b, [[ox + 0.082, 0.172, 0], [ox + 0.118, 0.222, 0], [ox + 0.142, 0.256, 0]], circleSec(0.013, 5), () => mane, { up: [1, 0, 0], round: 0.6, full: true });
-  sweep(b, [[ox - 0.118, 0.15, 0], [ox - 0.14, 0.108, 0], [ox - 0.14, 0.05, 0]], circleSec(0.015, 5), (t) => mulc(mane, 1 + 0.2 * t), { up: [1, 0, 0], round: 0.6, full: true, scale: (t) => 1 - 0.35 * t });
-  // four legs: a round thigh, a knee, a slim cannon bone and a round hoof
-  for (const [lx, lz, hind] of [[ox + 0.075, 0.025, 0], [ox + 0.075, -0.025, 0], [ox - 0.07, 0.025, 1], [ox - 0.07, -0.025, 1]] as const) {
-    const kx = lx + (hind ? 0.012 : -0.004);
-    sweep(b, [[lx, 0.115, lz], [kx, 0.062, lz], [lx + (hind ? -0.004 : 0.003), 0.024, lz]], circleSec(0.025, seg), (t) => mulc(coat, 0.9 + 0.1 * (1 - t)), { up: [1, 0, 0], round: 0.5, full: true, scale: (t) => 1 - 0.55 * t });
-    bl([lx + (hind ? -0.004 : 0.003), 0.013, lz], [0.0145, 0.012, 0.0135], leather, 2, 7);
-  }
-  if (saddle) bl([ox + 0.0, 0.19, 0], [0.04, 0.012, 0.05], col(0x8a2f2a), 2, 8);
-  if (harness) {
-    // padded collar round the base of the neck and two leather traces back to the shafts
-    sweep(b, [[ox + 0.088, 0.168, -0.04], [ox + 0.1, 0.19, 0], [ox + 0.088, 0.168, 0.04]], circleSec(0.012, 6), () => leather, { up: [1, 0, 0], round: 0.5 });
-    if (lod === 0) for (const sg of [-1, 1]) beam(b, [ox + 0.07, 0.16, sg * 0.046], [ox - 0.06, 0.145, sg * 0.05], 0.007, 0.006, 0.002, () => leather);
-  }
+  placeCreature(b, BEASTS.horse({ coat, mane, tack: harness ? leather : saddle ? col(0x8a2f2a) : undefined }), lod, { x: ox, yaw: Math.PI / 2, k: 0.85, fwd: 0 });
+  if (harness && lod === 0) for (const sg of [-1, 1]) beam(b, [ox + 0.06, 0.16, sg * 0.05], [ox - 0.06, 0.145, sg * 0.05], 0.007, 0.006, 0.002, () => leather); // the traces
 }
 
 function wheel(b: Builder, x: number, y: number, z: number, r: number, lod: number): void {
@@ -113,7 +76,7 @@ function wagon(b: Builder, g: Builder, body: RGB, lod: number): void {
 
 /** A rider astride in the village's own clothes, holding a staff. */
 function rider(b: Builder, x: number, lod: number, seed: number): void {
-  placeFigure(residents.figure, b, { x, y: 0.2, z: 0, yaw: Math.PI / 2, s: 0.8, seed: seed * 3, coat: [col(0xa8322d), col(0x4f6a52), col(0x4f6f94)][seed % 3]!, lod, sit: 'astride' });
+  placeFigure(residents.figure, b, { x, y: 0.215, z: 0, yaw: Math.PI / 2, s: 0.8, seed: seed * 3, coat: [col(0xa8322d), col(0x4f6a52), col(0x4f6f94)][seed % 3]!, lod, sit: 'astride' });
   if (lod === 0) beam(b, [x + 0.05, 0.19, -0.07], [x + 0.02, 0.4, -0.07], 0.006, 0.006, 0.002, () => woodD); // a staff
 }
 

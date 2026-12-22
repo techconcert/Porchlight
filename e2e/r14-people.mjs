@@ -55,7 +55,7 @@ const animals = async () => {
   const sun = new THREE.DirectionalLight(0xfff0d8, 1.9); sun.position.set(-1, 1.4, 2); sc.add(sun);
   const near = new THREE.PerspectiveCamera();
   const V = 4, peds = createPeds(sc, near), cars = createCars(sc, near), wild = createWildlife(sc, near);
-  const none = () => { peds.draw([]); cars.draw([]); wild.draw({ birds: [], ducks: [], fish: [] }); };
+  const none = () => { peds.draw([]); cars.draw([]); wild.draw({ birds: [], flocks: [], fish: [] }); };
   const fig = (v, o = {}) => ({ state: 'walk', look: [0, v, 0], key: 1, x: 0, y: 0, z: -0.012, dx: 0, dy: -1, sc: 1, phase: 0, ...o });
   const face = (yaw) => ({ dx: Math.sin(yaw), dy: -Math.cos(yaw) });
   if (t.residents.species) {
@@ -66,22 +66,24 @@ const animals = async () => {
   }
   t.mobility.vehicles.forEach((k, ki) => {
     const car = (yaw, far = 0, dist = 0) => () => { near.position.set(0, 0.2, far ? 30 : 1.5); const c = { id: dist, kind: ki, body: ki, x: 0, y: 0, z: -0.02 - k.travelHeight, sc: 1, ...face(yaw) }; cars.draw([c]); };
-    entries.push({ name: k.id, size: 1.3, views: [car(0.6), car(1.5708), car(-2.3), car(0.6, 1)] });
+    entries.push({ name: k.id, size: k.id.includes('camelstring') ? 1.5 : 0.9, views: [car(0.6), car(1.5708), car(-2.3), car(0.6, 1)] });
   });
   if (t.openSea.wildlife) {
-    const bird = (yaw, flying) => () => wild.draw({ birds: [{ id: 0, x: 0, y: 0, z: 0, yaw: yaw - Math.PI / 2, flying, flap: 1 }], ducks: [], fish: [] });
-    const duck = (yaw, id, young) => () => wild.draw({ birds: [], fish: [], ducks: [{ id, x: 0, y: 0, z: 0, yaw: yaw - Math.PI / 2, ashore: true, young }] });
+    const bird = (yaw, flying) => () => wild.draw({ birds: [{ id: 0, x: 0, y: 0, z: 0, yaw: yaw - Math.PI / 2, flying, flap: 1 }], flocks: [], fish: [] });
+    const duck = (yaw, at) => () => wild.draw({ birds: [], fish: [], flocks: [Array.from({ length: at + 1 }, (_, i) => ({ id: i, x: i === at ? 0 : 9, y: 0, z: 0, yaw: yaw - Math.PI / 2, ashore: true }))] });
     entries.push({ name: 'bird', size: 0.5, views: [bird(0.6, false), bird(1.5708, false), bird(0.9, true), bird(-2.3, false)] });
-    entries.push({ name: 'drake', size: 0.55, views: [duck(0.6, 0), duck(1.5708, 0), duck(-2.3, 0), duck(0.6, 0, true)] });
-    entries.push({ name: 'duck', size: 0.55, views: [duck(0.6, 1), duck(1.5708, 1), duck(-2.3, 1), duck(1.5708, 1, true)] });
+    ['drake', 'duck', 'duckling'].forEach((name, at) => entries.push({ name, size: 0.45, views: [duck(0.6, at), duck(1.5708, at), duck(-2.3, at), duck(0.05, at)] }));
   }
-  const statics = (await import('/src/theme/statics.ts').catch(() => null))?.statics?.(t.id) ?? [];
-  for (const s of statics) {
-    const b = new (await import('/src/theme/geo.ts')).Builder(), b2 = new b.constructor();
-    s.build(b); s.build(b2);
+  // Animals that stand in scenes (work sites, shores, the sea floor, evening walks), per world.
+  const STILL = { bay: ['dog', 'heron'], hearthmoor: ['dog', 'sheep', 'lamb', 'pig'], frostfjord: ['sheep', 'lamb'], lantern: ['dog', 'cormorant', 'koi', 'koi-gold'], oasis: ['dog'], cloudrest: ['dog'], reddust: [], kelp: ['fish', 'turtle'], wildwood: [] };
+  const { CREATURES, placeCreature } = await import('/src/theme/creatures.ts');
+  const { Builder } = await import('/src/theme/geo.ts');
+  for (const name of STILL[t.id] ?? []) {
+    const b = new Builder();
+    placeCreature(b, CREATURES[name](), 0);
     const mesh = new THREE.Mesh(b.geometry(), new THREE.MeshLambertMaterial({ vertexColors: true }));
     mesh.visible = false; sc.add(mesh);
-    entries.push({ name: s.name, size: s.size, views: [0.6, 1.5708, -2.3, -0.9].map((yaw) => () => { mesh.visible = true; mesh.rotation.y = yaw; }), hide: () => { mesh.visible = false; } });
+    entries.push({ name, size: 0.6, views: [0.6, 1.5708, -2.3, 0.05].map((yaw) => () => { mesh.visible = true; mesh.rotation.y = yaw; }), hide: () => { mesh.visible = false; } });
   }
   const per = entries.length > 7 ? 2 : 1, cw = Math.floor(1400 / (V * per)), ch = Math.floor(cw * 0.82), rows = Math.ceil(entries.length / per);
   const W = cw * V * per, H = ch * rows, r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });

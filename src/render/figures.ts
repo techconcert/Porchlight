@@ -4,6 +4,7 @@ import { MAX_CARS, MAX_VISIBLE_WALKERS, PROP_RINGS } from '../config';
 import { beam, blob, Builder, col } from '../theme/geo';
 import { theme } from '../theme';
 import { BLUSH, FIGURE_SCALE, HAIRS, HIP, KID_SCALE, PART, VARIANTS } from '../theme/people';
+import { CREATURES, placeCreature } from '../theme/creatures';
 import { withPools } from './pools';
 import type { PersonKind } from '../theme/types';
 import type { VehicleKind } from '../theme/kits';
@@ -170,16 +171,13 @@ export function createPeds(scene: Scene, camera: PerspectiveCamera) {
   const actProps = allActs().filter((a) => a.prop).map((a) => ({ id: a.id, mesh: heldMesh(a.prop!, siteCap), n: 0, cap: siteCap }));
   const propOf = new Map(actProps.map((p) => [p.id as string, p])); // (looked up per outing each frame: no closure, no search)
   // Evening companions (#75), in the person's frame: a dog on a leash ahead of the left hand, a lantern in the right hand (unlit material, so it keeps its colour at dusk; its halo is a sprite, see render/bubbles.ts).
-  const pal = theme().palette, fur = col(pal.timber), furPale = col(pal.trim), ironC = col(pal.iron), lampC = col(pal.lamp), leash = col(pal.awning);
-  const dog = propMesh((b) => {
-    blob(b, [-0.075, 0.048, 0.2], [0.03, 0.028, 0.058], () => fur, { rows: 3, cols: 7 });
-    blob(b, [-0.075, 0.075, 0.27], [0.026, 0.024, 0.027], () => fur, { rows: 3, cols: 7 });
-    blob(b, [-0.075, 0.066, 0.295], [0.012, 0.01, 0.012], () => furPale, { rows: 2, cols: 5 });
-    for (const sg of [-1, 1]) blob(b, [-0.075 + sg * 0.021, 0.09, 0.262], [0.009, 0.016, 0.008], () => ironC, { rows: 2, cols: 5 });
-    for (const [dx, dz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]] as const) blob(b, [-0.075 + dx * 0.016, 0.014, 0.2 + dz * 0.032], [0.01, 0.016, 0.01], () => furPale, { rows: 2, cols: 5 });
-    beam(b, [-0.075, 0.07, 0.145], [-0.075, 0.11, 0.115], 0.008, 0.008, 0.003, () => fur);
-    beam(b, [-0.088, 0.105, 0.012], [-0.075, 0.07, 0.19], 0.0025, 0.0025, 0.001, () => leash);
-  });
+  const pal = theme().palette, ironC = col(pal.iron), lampC = col(pal.lamp), leash = col(pal.awning);
+  const dogB = new Builder();
+  dogB.rig = () => [0, 0, 0, 0];
+  placeCreature(dogB, CREATURES.dog(), 0, { x: -0.085, z: 0.23, k: 0.95 });
+  beam(dogB, [-0.088, 0.105, 0.012], [-0.085, 0.092, 0.24], 0.0025, 0.0025, 0.001, () => leash);
+  const dogCap = MAX_STROLL + MAX_GUESTS, dog = new InstancedMesh(rigAttributes(dogB.geometry(), dogCap), withSkyOcc(withRig(new MeshLambertMaterial({ vertexColors: true }))), dogCap);
+  dog.frustumCulled = false; dog.count = 0; scene.add(dog);
   const lantern = new Builder();
   beam(lantern, [0.084, 0.12, 0.066], [0.084, 0.11, 0.088], 0.004, 0.004, 0.001, () => ironC);
   blob(lantern, [0.084, 0.082, 0.088], [0.017, 0.022, 0.017], () => lampC, { rows: 3, cols: 7 });
@@ -263,7 +261,7 @@ export function createPeds(scene: Scene, camera: PerspectiveCamera) {
         put(held.mesh, held.n++);
       }
       const mate = (w as Stroller).companion;
-      if (mate === 'dog') put(dog, nDog++);
+      if (mate === 'dog') { dog.geometry.getAttribute('aPhase').setX(nDog, phase); put(dog, nDog++); }
       else if (mate === 'lantern') { lamp.setMatrixAt(nLamp++, o.matrix); const p = at.copy(hand).applyMatrix4(o.matrix); handle.lanterns.push(p.x, p.y, p.z); }
       if (species) {
         putAnimal(m, i, w, v, phase, kind);
@@ -302,7 +300,7 @@ export function createPeds(scene: Scene, camera: PerspectiveCamera) {
       else for (const a of ['aTint', 'aSkin', 'aHair', 'aAct']) (g.getAttribute(a) as InstancedBufferAttribute).needsUpdate = true;
     }
     for (let k = 0; k < actProps.length; k++) { const p = actProps[k]!; p.mesh.count = p.n; p.mesh.instanceMatrix.needsUpdate = true; if (!species && p.n) { p.mesh.geometry.getAttribute('aAct').needsUpdate = true; p.mesh.geometry.getAttribute('aPhase').needsUpdate = true; } }
-    dog.count = nDog; dog.instanceMatrix.needsUpdate = true; lamp.count = nLamp; lamp.instanceMatrix.needsUpdate = true;
+    dog.count = nDog; dog.instanceMatrix.needsUpdate = true; dog.geometry.getAttribute('aPhase').needsUpdate = true; lamp.count = nLamp; lamp.instanceMatrix.needsUpdate = true;
     if (on) { const m2 = worn[on]; m2.count = nWorn; m2.instanceMatrix.needsUpdate = true; m2.instanceColor!.needsUpdate = true; }
     umbrella.count = open > 0.05 ? total : 0; umbrella.instanceMatrix.needsUpdate = true; umbrella.instanceColor!.needsUpdate = true;
     handle.count = total;

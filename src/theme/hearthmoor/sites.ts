@@ -1,12 +1,13 @@
 // Hearthmoor work sites (R11 #176): the open-field village's shared work. Strip fields of ridge and furrow (the manor's common field: ploughed with a shared ox team in spring, sown, hayed with scythe and rake, reaped with sickles,
 // gleaned as stubble, mucked in winter), the village well, the communal bake oven (the lord's oven that every household must use) and a wattle-hurdle fold for sheep or pigs.
 // Everything in a local frame: x along the long side, z toward the front (the sidewalk), origin on the ground, y up; one unit = 5 m, a person is 0.34 tall. No glass, no iron beyond tools, no paving.
+import { BEASTS, CREATURES, placeCreature } from '../creatures';
 import { Builder, V, col, mulc, mixc, rnd, circleSec, roundRect, sweep, blob, beam } from '../geo';
 import type { SiteAct, SiteKind, SiteBuild, WorkSiteKit } from '../sites';
 
 const ridgeC = col(0x6b4e38), grass = col(0x6f8a45), grassD = col(0x587238), gold = col(0xd3b157), green = col(0x8fa84c), stubble = col(0xc2a460), snow = col(0xeef3f6);
 const stoneA = col(0x8a8478), stoneB = col(0x9a9488), stoneC = col(0x7d786c), oak = col(0x7a5234), oakD = col(0x5a3e2b), wattle = col(0x9a7a52), thatch = col(0xb08a3c), clay = col(0xb8795a), steel = col(0x9a9aa2);
-const ox = col(0x6e4a32), oxPale = col(0xb89a74), wool = col(0xe9e2d0), woolD = col(0x3a3230), pig = col(0xd9a090), straw = col(0xcfae62), linen = col(0xe0d4b8), basket = col(0x9a7040), water = col(0x2c3a40);
+const ox = col(0x6e4a32), straw = col(0xcfae62), linen = col(0xe0d4b8), basket = col(0x9a7040), water = col(0x2c3a40);
 const WORK: readonly (readonly [number, number])[] = [[9, 17]];
 
 const post = (b: Builder, x: number, z: number, y0: number, y1: number, r: number, c = oak) => sweep(b, [[x, y0, z], [x, y1, z]], circleSec(r, 6), (t) => mulc(c, 0.85 + 0.25 * t), { up: [1, 0, 0], round: 0.6 });
@@ -86,29 +87,14 @@ function fold(b: Builder, { lod, variant }: SiteBuild): void {
     for (const p of [p0, p1]) post(b, p[0], p[2], 0, 0.28, 0.016, oakD);
     for (let r = 0; r < (lod ? 2 : 4); r++) { const y = 0.06 + r * (lod ? 0.12 : 0.06), o = (r % 2 ? 0.014 : -0.014); beam(b, [p0[0], y, p0[2]], [p1[0], y, p1[2]], 0.026, 0.045, 0.018, (t) => mulc(wattle, 0.85 + 0.2 * rnd(i * 4 + r, Math.round(t * 5))), { up: [0, 1, 0], mid: [(p0[0] + p1[0]) / 2 + o, y, (p0[2] + p1[2]) / 2] }); }
   }
-  const spots: [number, number, number][] = [[-0.2, -0.1, 0.5], [0.22, 0.08, 2.4], [-0.05, 0.3, 4.1], [0.2, -0.3, 1.2], [-0.3, 0.2, 5.5]];
-  for (const [x, z, rot] of spots.slice(0, variant ? 4 : 5)) {
-    const body = variant ? pig : wool, rx = variant ? 0.075 : 0.085, ry = variant ? 0.06 : 0.07, rz = variant ? 0.13 : 0.11, cs = Math.cos(rot), sn = Math.sin(rot), at = (px: number, pz: number): V => [x + px * cs + pz * sn, 0, z - px * sn + pz * cs];
-    const put = (px: number, py: number, pz: number, r: V, c: ReturnType<typeof col>, rows = 3) => { const p = at(px, pz); blob(b, [p[0], py, p[2]], r, () => c, { rows, cols: lod ? 5 : 7, rot }); };
-    put(0, 0.1, 0, [rx, ry, rz], body); // body
-    put(0, 0.115, rz * 0.95, [rx * 0.5, rx * 0.55, rx * 0.6], variant ? mulc(pig, 0.92) : woolD); // head
-    if (lod < 2) for (const [px, pz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) put(px * rx * 0.55, 0.035, pz * rz * 0.55, [0.014, 0.035, 0.014], variant ? mulc(pig, 0.85) : woolD, 2);
-  }
+  const spots: [number, number, number][] = [[-0.24, -0.14, 0.5], [0.24, 0.06, 2.4], [-0.08, 0.28, 4.1], [0.14, -0.3, 1.2], [-0.32, 0.2, 5.5]];
+  spots.slice(0, variant ? 4 : 5).forEach(([x, z, yaw], i) => placeCreature(b, CREATURES[variant ? 'pig' : i > 2 ? 'lamb' : 'sheep'](), lod, { x, z, yaw, k: i > 2 ? 0.75 : 0.95 }));
   if (!lod) beam(b, [-0.12, 0.2, Rr], [0.1, 0.2, Rr + 0.12], 0.02, 0.18, 0.008, () => wattle, { up: [0, 1, 0] }); // the gate leaned open
 }
 
 /** Hand props in the person's frame (+z forward; the right hand at x 0.078, y 0.07, z 0.06). */
 const haft = (b: Builder, to: V, w = 0.01) => beam(b, [0.078, 0.07, 0.06], to, w, w, 0.004, (t) => mulc(oak, 0.85 + 0.2 * t));
-const oxen = (b: Builder, x: number, z: number): void => {
-  blob(b, [x, 0.2, z], [0.075, 0.075, 0.17], () => ox, { rows: 4, cols: 8 });
-  blob(b, [x, 0.26, z - 0.06], [0.07, 0.055, 0.07], () => mulc(ox, 0.9), { rows: 3, cols: 7 });
-  blob(b, [x, 0.215, z + 0.2], [0.05, 0.055, 0.065], () => oxPale, { rows: 3, cols: 7 });
-  for (const sg of [-1, 1]) {
-    beam(b, [x + sg * 0.04, 0.25, z + 0.2], [x + sg * 0.09, 0.3, z + 0.19], 0.014, 0.014, 0.005, () => oxPale);
-    for (const dz of [-0.11, 0.11]) beam(b, [x + sg * 0.045, 0.14, z + dz], [x + sg * 0.045, 0.0, z + dz], 0.032, 0.032, 0.012, () => mulc(ox, 0.8));
-  }
-  beam(b, [x, 0.22, z - 0.17], [x, 0.12, z - 0.24], 0.012, 0.012, 0.004, () => ox);
-};
+const oxen = (b: Builder, x: number, z: number): void => placeCreature(b, BEASTS.ox({ coat: ox }), 1, { x, z, k: 1.15 });
 const plough: SiteAct['prop'] = (b) => {
   oxen(b, -0.085, 0.58); oxen(b, 0.085, 0.58);
   beam(b, [-0.14, 0.29, 0.74], [0.14, 0.29, 0.74], 0.03, 0.03, 0.012, () => oakD, { up: [0, 1, 0] }); // the yoke

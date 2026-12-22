@@ -1,5 +1,6 @@
 // Lantern Valley mobility (R9-LV-05, #148): palanquins (kago) carried by two bearers and porters with shoulder poles are the common traffic; ox carts and Chinese wheelbarrows are rare. No rickshaws, no bicycles.
 // Procedural, rounded, low-poly, three levels of detail, car-sized footprint (about 0.6 long, 0.22 wide before the 1.1 scale), heading +x. A palanquin and an ox cart park (at a rest); a porter and a wheelbarrow do not.
+import { BEASTS, placeCreature } from '../creatures';
 import { residents } from './residents';
 import { placeFigure } from '../people';
 import { Builder, V, RGB, col, mulc, mixc, blob, sweep, circleSec, roundRect, beam, dome } from '../geo';
@@ -87,32 +88,10 @@ function plankWheel(b: Builder, x: number, y: number, z: number, r: number, lod:
   if (lod === 0) sweep(b, [[x, y, z - thick * 0.6], [x, y, z + thick * 0.6]], circleSec(r * 1.01, 18), () => mulc(woodD, 0.8), { up: [1, 0, 0], round: 0.25, full: true, scale: (t) => (t < 0.15 || t > 0.85 ? 1 : 0.94) });
 }
 
-/** An ox facing +x with its rump at x = ox - 0.1: a bulky rounded body, a hump, a short neck and a head with two curved horns, four legs and cloven round feet, a yoke. */
+/** An ox facing +x about (ox0, 0), under its yoke. */
 function ox(b: Builder, ox0: number, coat: RGB, lod: number): void {
-  const dark = mulc(coat, 0.7), seg = lod === 0 ? 8 : 6, bl = (c: V, r: V, colr: RGB, rows = 3, cols = 9) => blob(b, c, r, (i) => mulc(colr, 0.84 + 0.18 * (1 - i / rows)), { rows, cols });
-  if (lod === 2) {
-    bl([ox0 + 0.0, 0.13, 0], [0.125, 0.07, 0.06], coat, 2, 7); bl([ox0 + 0.125, 0.16, 0], [0.04, 0.045, 0.035], coat, 2, 5);
-    for (const sx of [-0.07, 0.08]) sweep(b, [[ox0 + sx, 0.085, 0], [ox0 + sx, 0.01, 0]], circleSec(0.016, 5), () => dark, { up: [1, 0, 0], round: 0.2 });
-    return;
-  }
-  const rows = lod === 0 ? 5 : 3, cols = lod === 0 ? 14 : 8;
-  bl([ox0 + 0.05, 0.13, 0], [0.075, 0.08, 0.06], coat, rows, cols);
-  bl([ox0 - 0.05, 0.13, 0], [0.08, 0.075, 0.062], coat, rows, cols);
-  sweep(b, [[ox0 - 0.05, 0.126, 0], [ox0, 0.125, 0], [ox0 + 0.05, 0.126, 0]], circleSec(0.062, seg), (t) => mulc(coat, 0.9 + 0.1 * Math.sin(t * 3)), { up: [0, 1, 0], round: 0.5, full: true });
-  bl([ox0 + 0.065, 0.195, 0], [0.04, 0.03, 0.035], mulc(coat, 0.95), 2, 8); // the shoulder hump
-  sweep(b, [[ox0 + 0.09, 0.15, 0], [ox0 + 0.12, 0.165, 0], [ox0 + 0.15, 0.15, 0]], circleSec(0.04, seg), () => coat, { up: [1, 0, 0], round: 0.5, full: true, scale: (t) => 1 - 0.25 * t });
-  bl([ox0 + 0.175, 0.135, 0], [0.036, 0.032, 0.028], coat, 3, 8); // head
-  bl([ox0 + 0.205, 0.118, 0], [0.018, 0.015, 0.016], col(0xd9b8a0), 2, 6); // muzzle
-  for (const sg of [-1, 1]) {
-    sweep(b, [[ox0 + 0.168, 0.158, sg * 0.022], [ox0 + 0.162, 0.185, sg * 0.04], [ox0 + 0.17, 0.2, sg * 0.036]], circleSec(0.008, 5), (t) => mixc(col(0xe8dcc0), col(0xb8a888), t), { up: [1, 0, 0], round: 0.6, full: true, scale: (t) => 1 - 0.7 * t });
-    if (lod === 0) bl([ox0 + 0.19, 0.145, sg * 0.027], [0.004, 0.004, 0.003], col(0x1c1614), 2, 5);
-  }
-  sweep(b, [[ox0 - 0.125, 0.15, 0], [ox0 - 0.145, 0.1, 0], [ox0 - 0.14, 0.06, 0]], circleSec(0.009, 4), () => mulc(coat, 0.8), { up: [1, 0, 0], round: 0.6, full: true });
-  for (const [lx, lz] of [[ox0 + 0.07, 0.03], [ox0 + 0.07, -0.03], [ox0 - 0.07, 0.03], [ox0 - 0.07, -0.03]] as const) {
-    sweep(b, [[lx, 0.1, lz], [lx, 0.05, lz], [lx, 0.016, lz]], circleSec(0.02, seg), (t) => mulc(coat, 0.9 + 0.1 * (1 - t)), { up: [1, 0, 0], round: 0.5, full: true, scale: (t) => 1 - 0.4 * t });
-    blob(b, [lx, 0.01, lz], [0.0185, 0.012, 0.018], () => dark, { rows: 2, cols: 6 });
-  }
-  if (lod === 0) sweep(b, [[ox0 + 0.1, 0.188, -0.045], [ox0 + 0.1, 0.196, 0], [ox0 + 0.1, 0.188, 0.045]], circleSec(0.009, 5), () => wood, { up: [1, 0, 0], round: 0.5 }); // the yoke
+  placeCreature(b, BEASTS.ox({ coat }), lod, { x: ox0, yaw: Math.PI / 2, k: 0.9, fwd: 0 });
+  if (lod === 0) sweep(b, [[ox0 + 0.085, 0.19, -0.06], [ox0 + 0.085, 0.215, 0], [ox0 + 0.085, 0.19, 0.06]], circleSec(0.01, 5), () => wood, { up: [1, 0, 0], round: 0.5 });
 }
 const OXEN = [col(0x8a5a3a), col(0x5a4030), col(0xb89468), col(0x3b2b24), col(0x9a7a55)];
 
