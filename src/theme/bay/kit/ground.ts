@@ -37,6 +37,15 @@ function reeds(T: Tris, pt: (u: number, t: number, z: number) => V3, q: [number,
   }
   if (rnd(id, 20) < 0.6) { const x = c[0] + 0.1, y = c[1] - 0.06; for (let j = 0; j < 4; j++) { const a0 = (j / 4) * 6.2832, a1 = ((j + 1) / 4) * 6.2832; T.tri([x + Math.cos(a0) * 0.05, y + Math.sin(a0) * 0.05, c[2] - 0.01], [x + Math.cos(a1) * 0.05, y + Math.sin(a1) * 0.05, c[2] - 0.01], [x, y, c[2] + 0.045], SLOT.STONE, [Math.cos(a0 + 0.8), Math.sin(a0 + 0.8), 0.6], [0.9, 0.9, 1.1]); } }
 }
+/** A fern on the top of a Wildwood bank: a rosette of arching fronds. */
+function frond(T: Tris, pt: (u: number, t: number, z: number) => V3, q: [number, number], id: number): void {
+  const c = pt(q[0], q[1], 0.004);
+  for (let k = 0; k < 7; k++) {
+    const a = (k / 7) * 6.2832 + rnd(id, k), L = 0.06 + 0.05 * rnd(id, k + 7), ca = Math.cos(a), sa = Math.sin(a), tone = 0.85 + 0.35 * rnd(id, k + 14);
+    const mx = c[0] + ca * L * 0.55, my = c[1] + sa * L * 0.55, w = 0.017, tip: V3 = [c[0] + ca * L, c[1] + sa * L, c[2] + 0.035], l: V3 = [mx - sa * w, my + ca * w, c[2] + 0.085], r: V3 = [mx + sa * w, my - ca * w, c[2] + 0.085];
+    T.tri(c, r, l, SLOT.LEAF, [0, 0, 1], [0.7 * tone, tone, tone]); T.tri(l, r, tip, SLOT.LEAF, [ca * 0.3, sa * 0.3, 1], [tone, tone, 1.25 * tone]);
+  }
+}
 /** A fall edge: segments through the band (one quadrant holds half of it), how far down the stream the plunge pool's foam reaches (quadrant units), and the depth value of its foam. */
 const BAND_N = 12, PRE_N = 10, PLUNGE_L = 0.8, FOAM_D = 0.03, CHEEK_ROWS = 5;
 const UP: V3 = [0, 0, 1];
@@ -95,12 +104,13 @@ export function waterLayer(T: Tris, s: States, fall = 0, narrow = false, earth =
       for (let i = 0; i + 1 < path.length; i++) {
         const [u0, t0] = path[i]!, [u1, t1] = path[i + 1]!;
         if (earth && !narrow && cheek < 0) { // Wildwood: a soft grassy bank sloping down into the water (rounded shading, no vertical wall, no ledge)
-          const rows: [number, number, number, number, number][] = [[0, 0, SLOT.MEADOW, 0.1, 1], [BANK_W * 0.35, LEDGE_Z * 0.45, SLOT.MEADOW, 0.5, 0.85], [BANK_W * 0.7, WALL_BOT * 0.42, SLOT.MEADOW, 0.8, 0.6], [BANK_W, WALL_BOT, SLOT.PLANK, 1, 0.2]];
+          const rows: [number, number, number, number, number][] = [[0, 0, SLOT.MEADOW, 0.1, 1], [BANK_W * 0.35, LEDGE_Z * 0.45, SLOT.MEADOW, 0.5, 0.85], [BANK_W * 0.7, WALL_BOT * 0.42, SLOT.MEADOW, 0.8, 0.6], [BANK_W, WALL_BOT, SLOT.TIMBER, 1, 0.2]];
           for (let r = 0; r + 1 < rows.length; r++) {
             const [w0, z0, s0] = rows[r]!, [w1, z1, s1] = rows[r + 1]!, q0a = shift(path[i]!, w0), q0b = shift(path[i + 1]!, w0), q1a = shift(path[i]!, w1), q1b = shift(path[i + 1]!, w1);
-            T.face([pt(q0a[0], q0a[1], z0), pt(q0b[0], q0b[1], z0), pt(q1b[0], q1b[1], z1), pt(q1a[0], q1a[1], z1)], s1 === s0 ? s0 : s1, toward(i), s1 === SLOT.MEADOW ? [1 + 0.5 * r, 1 + 0.5 * r, 1.5 + 0.5 * r, 1.5 + 0.5 * r] : [0.95, 0.95, 0.8, 0.8], [bn(nAt(i), rows[r]![3], rows[r]![4]), bn(nAt(i + 1), rows[r]![3], rows[r]![4]), bn(nAt(i + 1), rows[r + 1]![3], rows[r + 1]![4]), bn(nAt(i), rows[r + 1]![3], rows[r + 1]![4])]);
+            T.face([pt(q0a[0], q0a[1], z0), pt(q0b[0], q0b[1], z0), pt(q1b[0], q1b[1], z1), pt(q1a[0], q1a[1], z1)], s1 === s0 ? s0 : s1, toward(i), s1 === SLOT.MEADOW ? [1 + 0.14 * r, 1 + 0.14 * r, 1.14 + 0.14 * r, 1.14 + 0.14 * r] : [0.6, 0.6, 0.5, 0.5], [bn(nAt(i), rows[r]![3], rows[r]![4]), bn(nAt(i + 1), rows[r]![3], rows[r]![4]), bn(nAt(i + 1), rows[r + 1]![3], rows[r + 1]![4]), bn(nAt(i), rows[r + 1]![3], rows[r + 1]![4])]);
           }
-          if (i % 3 === 1 && rnd(k * 29 + i, 3) < 0.7) reeds(T, pt, shift(path[i]!, BANK_W * 0.8), 5 * k + i);
+          if (i % 2 === 1 && rnd(k * 29 + i, 3) < 0.6) reeds(T, pt, shift(path[i]!, BANK_W * 0.8), 5 * k + i);
+          else if (i % 2 === 0 && rnd(k * 29 + i, 4) < 0.45) frond(T, pt, shift(path[i]!, BANK_W * 0.05), 7 * k + i);
           continue;
         }
         const [a0, b0] = shift(path[i]!, LEDGE_W), [a1, b1] = shift(path[i + 1]!, LEDGE_W);
@@ -313,7 +323,7 @@ export function pipelineLayer(T: Tris, s: States): void {
 
 /**
  * Kelp Hollow (R13 #143): the River tool is a bubble vent line. No water surface, banks or falls: every corner of a river cell is bare sand at ground level (the plinth is cut out under these cells, so the template draws its own
- * ground), and along the river path runs a deck of rounded pale plates with a lit edge strip (from each river corner to the midpoint of each edge shared with a river neighbour, so the seam is one line across
+ * ground), and along the river path runs a cracked seam between two ragged rows of rocks with a warm crack glowing in it (from each river corner to the midpoint of each edge shared with a river neighbour, so the seam is one line across
  * cells). The streams of rising bubbles are drawn by the surround (render/seafloor.ts).
  */
 export function ventLayer(T: Tris, s: States): void {
@@ -331,20 +341,21 @@ export function ventLayer(T: Tris, s: States): void {
     const a = pt(0, 0, 0.004);
     for (const [u, t] of ends) {
       const b = pt(u, t, 0), d = [b[0] - a[0], b[1] - a[1]], l = Math.hypot(d[0]!, d[1]!) || 1, e = [d[0]! / l, d[1]! / l], n = [-e[1]!, e[0]!];
-      const M = 1 / QUAD, wd = 0.15 * M, c = 0.03 * M, z0 = 0.002, z1 = 0.026, nst = Math.max(1, Math.round(l * QUAD / 0.3)), gap = 0.012 * M, len = l / nst;
+      const M = 1 / QUAD, wd = 0.15 * M, z0 = 0.002, z1 = 0.026, nst = Math.max(1, Math.round(l * QUAD / 0.25)), len = l / nst;
       const at = (s_: number, o: number, z: number): V3 => [a[0] + e[0]! * s_ + n[0]! * o, a[1] + e[1]! * s_ + n[1]! * o, z];
-      const nrm = (x: number, y: number): V3 => { const q = Math.hypot(x, y, 0.7); return [x / q, y / q, 0.7 / q]; };
-      for (let i = 0; i < nst; i++) { // a deck of rounded pale plates
-        const s0 = i * len + gap / 2, s1 = (i + 1) * len - gap / 2, wt = wd - c;
-        T.face([at(s0 + c, -wt, z1), at(s1 - c, -wt, z1), at(s1 - c, wt, z1), at(s0 + c, wt, z1)], SLOT.SIDEWALK, UP);
-        T.face([at(s0, -wd, z0), at(s1, -wd, z0), at(s1 - c, -wt, z1), at(s0 + c, -wt, z1)], SLOT.SIDEWALK, nrm(-n[0]! * 0.7, -n[1]! * 0.7));
-        T.face([at(s1, wd, z0), at(s0, wd, z0), at(s0 + c, wt, z1), at(s1 - c, wt, z1)], SLOT.SIDEWALK, nrm(n[0]! * 0.7, n[1]! * 0.7));
-        T.face([at(s1, -wd, z0), at(s1, wd, z0), at(s1 - c, wt, z1), at(s1 - c, -wt, z1)], SLOT.SIDEWALK, nrm(e[0]! * 0.7, e[1]! * 0.7));
-        T.face([at(s0, wd, z0), at(s0, -wd, z0), at(s0 + c, -wt, z1), at(s0 + c, wt, z1)], SLOT.SIDEWALK, nrm(-e[0]! * 0.7, -e[1]! * 0.7));
-      }
-      for (const sg of [-1, 1]) { // a lit edge strip along the deck
-        const o0 = sg * (wd - c - 0.014 * M), o1 = sg * (wd - c - 0.002 * M);
-        T.face([at(0, o0, z1 + 0.003), at(l, o0, z1 + 0.003), at(l, o1, z1 + 0.003), at(0, o1, z1 + 0.003)], SLOT.LAMP, UP);
+      T.face([at(0, -wd * 0.55, z0), at(l, -wd * 0.55, z0), at(l, wd * 0.55, z0), at(0, wd * 0.55, z0)], SLOT.STONE1, UP); // the cracked seam
+      for (let k = 0; k < nst; k++) { // the warm crack zig-zags between two ragged rows of rocks
+        const o0 = (k % 2 ? 1 : -1) * 0.025 * M, o1 = -o0, s0 = k * len, s1 = s0 + len, hw = 0.011 * M;
+        T.face([at(s0, o0 - hw, z0 + 0.002), at(s1, o1 - hw, z0 + 0.002), at(s1, o1 + hw, z0 + 0.002), at(s0, o0 + hw, z0 + 0.002)], SLOT.LAMP, UP);
+        for (const sg of [-1, 1]) {
+          const jit = ((k * 37 + (sg > 0 ? 17 : 5)) % 11) / 11, r = (0.06 + 0.045 * jit) * M, sm = s0 + len * (0.3 + 0.4 * jit), o = sg * (wd * 0.62 + 0.02 * M * jit), top = at(sm, o - sg * 0.01 * M, z1 + 0.01 + 0.025 * jit);
+          const slot = [SLOT.STONE1, SLOT.STONE2, SLOT.STONE3][(k + (sg > 0 ? 1 : 0)) % 3]!, ang = (q: number) => (q / 5) * Math.PI * 2 + jit * 3, out = (q: number, up: number): V3 => { const ca = Math.cos(ang(q)), sa = Math.sin(ang(q)), x = e[0]! * ca + n[0]! * sa, y = e[1]! * ca + n[1]! * sa, l_ = Math.hypot(x, y, up); return [x / l_, y / l_, up / l_]; };
+          const ring = (q: number, f: number, z: number): V3 => at(sm + Math.cos(ang(q)) * r * 1.3 * f, o + Math.sin(ang(q)) * r * f, z), zm = z0 + (top[2] - z0) * 0.7;
+          for (let q = 0; q < 5; q++) { // a low rounded boulder: two bands with smooth normals
+            T.face([ring(q, 1, z0), ring(q + 1, 1, z0), ring(q + 1, 0.68, zm), ring(q, 0.68, zm)], slot, out(q + 0.5, 0.6), undefined, [out(q, 0.25), out(q + 1, 0.25), out(q + 1, 1.2), out(q, 1.2)]);
+            T.tri(ring(q, 0.68, zm), ring(q + 1, 0.68, zm), top, slot, UP);
+          }
+        }
       }
     }
   }

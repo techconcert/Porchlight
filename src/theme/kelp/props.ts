@@ -1,4 +1,4 @@
-// Kelp Hollow props (R13 #138 #143 first pass): nothing of the Bay's gardens survives. Glow lamps (a glass-free pod lamp on a steel stalk) in place of street lamps, a low rock-and-sea-grass edge in place of fences, floats and
+// Kelp Hollow props (R13 #138 #143 first pass): nothing of the Bay's gardens survives. Glow lamps (a glass-free pod lamp on a steel stalk) in place of street lamps, a fringe of sea grass and pebbles in place of fences, floats and
 // cargo boxes, sea-grass and rock patches in place of garden beds, anemone clusters in place of flowers, a steel seat, a sealed tank for the pond and fountain, a marked sub bay, and kelp stalks, sea fans and coral heads that
 // stand in for trees. Same builder contract as the Bay's (src/theme/bay/props.ts); a person is 0.26 tall.
 import { Builder, V, col, mulc, rnd, roundRect, circleSec, sweep, blob, beam } from '../geo';
@@ -7,6 +7,7 @@ import { events as bayEvents } from '../bay/events';
 import { decor as bayDecor, alongX, upright, rod, rr } from '../bay/decor';
 import { bayTheme } from '../bay';
 import { coatsRGB } from './palette';
+import { reefStyle } from './reef';
 
 const bayProps = bayTheme.props;
 const reg = col(0x7a8a86), regD = col(0x5e6e6c), printedD = col(0x8a9a94), alu = col(0xe8f4f6), aluD = col(0x5f6b73), white = col(0xe8f4f6), orange = col(0xff7aa8), panel = col(0x2e7d7a), rockC = col(0x7e8c86), lampC = col(0xffd9a0);
@@ -19,13 +20,14 @@ function padLight(b: Builder, g: Builder, x: number, z: number): V {
   blob(g, [x, 0.375, z], [0.04, 0.05, 0.04], () => lampC, { rows: 3, cols: 8 });
   return [x, 0.375, z];
 }
-/** A low berm rail along x from x0 to x1 at depth z with a gap: a heaped mound of regolith with a marker post now and then (about 0.1 high). */
-function bermRail(b: Builder, x0: number, x1: number, z: number, g0: number, g1: number, lod = 0): void {
-  for (const [a, c] of [[x0, g0], [g1, x1]] as [number, number][]) {
-    if (c - a < 0.1) continue;
-    if (lod) { sweep(b, [[a, 0.015, z], [c, 0.015, z]], roundRect(0.1, 0.05, 0.02, 0), (_t, m) => mulc(reg, m % 4 === 3 ? 0.85 : 1), { up: [0, 1, 0], round: 0.5 }); continue; } // (distant: a plain low bar)
-    sweep(b, [[a, 0.0, z], [(a + c) / 2, 0.045, z], [c, 0.0, z]], roundRect(0.1, 0.07, 0.03, 1), (t, m) => mulc(reg, (m % 4 === 3 ? 0.85 : 1) * (0.92 + 0.14 * rnd(Math.round(t * 12), 6))), { up: [0, 1, 0], round: 0.7, scale: (t) => 0.7 + 0.5 * Math.sin(Math.PI * t) });
-    if (lod < 2) for (const px of [a + 0.03, c - 0.03]) { sweep(b, [[px, 0.03, z], [px, 0.14, z]], circleSec(0.007, 4), () => orange, { up: [1, 0, 0], round: 0.3 }); }
+/** In place of a fence: a few tufts of sea grass and pebbles along the line, none across the gap. Never a rail: straight grey bars on the sand read as debris. */
+function fringe(b: Builder, x0: number, x1: number, z: number, g0: number, g1: number, lod = 0): void {
+  if (lod >= 2) return;
+  for (let x = x0 + 0.05, k = 0; x < x1; x += 0.17, k++) {
+    if (x > g0 && x < g1) continue;
+    const seed = Math.round((x + z) * 100) + k, px = x + (rnd(seed, 1) - 0.5) * 0.08, pz = z + (rnd(seed, 2) - 0.5) * 0.08;
+    if (rnd(seed, 3) < 0.3) { blob(b, [px, 0.012, pz], [0.035, 0.026, 0.03], () => mulc(rockC, 0.9 + 0.3 * rnd(seed, 4)), { rows: 2, cols: 5 }); continue; }
+    for (let i = 0; i < (lod ? 2 : 4); i++) { const a = i * 2.2 + seed, h = 0.07 + 0.06 * rnd(seed, i); sweep(b, [[px, 0, pz], [px + Math.cos(a) * 0.015, h * 0.6, pz + Math.sin(a) * 0.015], [px + Math.cos(a) * 0.05, h, pz + Math.sin(a) * 0.05]], roundRect(0.018, 0.005, 0.002, 0), (t) => mulc(i % 2 ? kelpA : kelpB, 0.9 + 0.4 * t), { up: [Math.cos(a), 0, Math.sin(a)], round: 0.3, scale: (t) => 1 - 0.7 * t * t }); }
   }
 }
 /** A barrel sponge in place of the barrel (a fat vase with a dark mouth). */
@@ -204,6 +206,6 @@ export const events: EventKit = { ...bayEvents, stalls: 4, stall, boxes: 1, wind
 export const props: PropKit = {
   ...bayProps,
   coats: coatsRGB,
-  yard: undefined, treeVariants: 1,
-  sway: true, tree, treeGlow, lamp: padLight, fence: bermRail, barrel: drum, crate: (b: Builder, x: number, y: number, z: number, sz: number) => clam(b, x, y, z, sz * 9, 0, Math.round((x + z) * 100)), vegBed: rocks, flowers: pebbles, bench: seat, pond, fountain, hitch: bay, decor,
+  yard: reefStyle({ sponge, anemone, clam }), treeVariants: 1,
+  sway: true, tree, treeGlow, lamp: padLight, fence: fringe, barrel: drum, crate: (b: Builder, x: number, y: number, z: number, sz: number) => clam(b, x, y, z, sz * 9, 0, Math.round((x + z) * 100)), vegBed: rocks, flowers: pebbles, bench: seat, pond, fountain, hitch: bay, decor,
 };

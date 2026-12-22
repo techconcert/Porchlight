@@ -88,6 +88,9 @@ export interface Palette extends ColourTable {
   lowDens?: boolean;
   /** Wildwood: no pools of window or lamp light at night (the engine paints none). */
   noPools?: boolean;
+  /** Wildwood: the colour the green ground takes under tree crowns (leaf litter and moss), and how much wider than usual a crown shades the ground. */
+  canopyFloor?: number;
+  canopySpread?: number;
   /** Kelp Hollow: more night light (a gain on the strength of every pool, default 1) so windows and lamps read from the overview. */
   poolGain?: number;
   /** Scale on the radius of every light pool (default 1; Red Dust: smaller, so neighbouring pools do not merge into blotches). */

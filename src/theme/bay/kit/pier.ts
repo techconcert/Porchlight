@@ -247,7 +247,7 @@ function damQuadrant(K: Kit, at: (u: number, t: number, z: number) => V3, a: boo
   if (b) arms.push((l, c, z) => at(c, l, z));
   for (const arm of arms) for (let i = 0; i + 1 < prof.length; i++) {
     const [c0, z0] = prof[i]!, [c1, z1] = prof[i + 1]!, sh = i < 2 ? 0.9 : i < 3 ? 0.75 : 0.55;
-    for (const side of [-1, 1]) { const p = arm(0, side * c0 * W, z0), q = arm(1, side * c0 * W, z0), r = arm(1, side * c1 * W, z1), s = arm(0, side * c1 * W, z1), o = arm(0, side, 0), m = arm(0, 0, 0); K.quad(p, q, r, s, SLOT.PLANK, [o[0] - m[0], o[1] - m[1], 0.6], [sh, sh, sh * 0.85, sh * 0.85]); }
+    for (const side of [-1, 1]) { const p = arm(0, side * c0 * W, z0), q = arm(1, side * c0 * W, z0), r = arm(1, side * c1 * W, z1), s = arm(0, side * c1 * W, z1), o = arm(0, side, 0), m = arm(0, 0, 0); K.quad(p, q, r, s, SLOT.TIMBER, [o[0] - m[0], o[1] - m[1], 0.6], [sh * 0.7, sh * 0.7, sh * 0.6, sh * 0.6]); }
   }
   if (!(a && b)) { // (the round end, or the outside of a single arm)
     const N = lod ? 6 : 12;
@@ -256,15 +256,15 @@ function damQuadrant(K: Kit, at: (u: number, t: number, z: number) => V3, a: boo
       if (a && Math.cos((th0 + th1) / 2) > 0.1) continue;
       if (b && Math.sin((th0 + th1) / 2) > 0.1) continue;
       const v = (c: number, th: number, z: number) => at(c * W * Math.cos(th), c * W * Math.sin(th), z), o = v(1, (th0 + th1) / 2, 0), m = at(0, 0, 0), sh = i < 2 ? 0.9 : 0.65;
-      K.quad(v(c0, th0, z0), v(c0, th1, z0), v(c1, th1, z1), v(c1, th0, z1), SLOT.PLANK, [o[0] - m[0], o[1] - m[1], 0.6], [sh, sh, sh, sh]);
+      K.quad(v(c0, th0, z0), v(c0, th1, z0), v(c1, th1, z1), v(c1, th0, z1), SLOT.TIMBER, [o[0] - m[0], o[1] - m[1], 0.6], [sh * 0.65, sh * 0.65, sh * 0.65, sh * 0.65]);
     }
   }
-  const n = lod ? 9 : 34;
+  const n = lod ? 14 : 58; // (a heap of sticks and mud: they stick out on every side)
   for (const [ai, arm] of arms.entries()) for (let i = 0; i < n; i++) {
     const h = (j: number) => rnd(id + ai * 997, i * 13 + j), l = h(1), crest = i % 5 === 0, c = (crest ? (h(2) - 0.5) * 0.7 : (h(2) - 0.5) * 2.3) * W, z = crest ? TOP - 0.005 : TOP - 0.02 - 0.22 * Math.abs(c / W) ** 2 * h(3);
-    const along = 0.14 + 0.16 * h(4), turn = (i % 2 ? 1 : -1) * (crest ? 0.3 + 0.5 * h(5) : 0.6 + 1.0 * h(5)), dl = (Math.cos(turn) * along) / 2, dc = (Math.sin(turn) * along) / 2, w = (crest ? 0.05 : 0.028 + 0.02 * h(6)) * (lod ? 1.5 : 1);
-    const A = arm(Math.max(0, l - dl), c - dc * 1.4, z - 0.025 * h(7)), B = arm(Math.min(1, l + dl), c + dc * 1.4, z + 0.03 * h(8));
-    K.beam(A, B, [0, 0, 1], w, w, i % 4 === 1 ? SLOT.STONE : SLOT.TIMBER, 0.7 + 0.6 * h(9), w * 0.45);
+    const along = 0.2 + 0.2 * h(4), turn = (i % 2 ? 1 : -1) * (crest ? 0.3 + 0.5 * h(5) : 0.6 + 1.0 * h(5)), dl = (Math.cos(turn) * along) / 2, dc = (Math.sin(turn) * along) / 2, w = (crest ? 0.045 : 0.018 + 0.016 * h(6)) * (lod ? 1.5 : 1);
+    const A = arm(Math.max(0, l - dl), c - dc * 1.5, z - 0.035 * h(7)), B = arm(Math.min(1, l + dl), c + dc * 1.5, z + 0.075 * h(8));
+    K.beam(A, B, [0, 0, 1], w, w, i % 6 === 1 ? SLOT.PLANK : SLOT.TIMBER, 0.75 + 0.7 * h(9), w * 0.45);
   }
 }
 

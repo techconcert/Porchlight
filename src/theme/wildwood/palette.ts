@@ -48,15 +48,15 @@ const skyKeys: SkyKey[] = [
   { h: 21, ...NIGHT }, { h: 24, ...NIGHT },
 ];
 
-const SAND = 0xb8aa84, wet = 0x8a7c5c, EARTH = 0x877560; // (EARTH: worn paths and den doorsteps, the MEADOW mix)
-const ground = { grass: 0x74895a, warm: 0x829462, cool: 0x657b52, gridLine: 0x5a7a40 };
+const SAND = 0xb8aa84, wet = 0x8a7c5c, EARTH = 0x80684a; // (EARTH: worn paths and den doorsteps, the MEADOW mix)
+const ground = { grass: 0x869a66, warm: 0x93a26c, cool: 0x788f60, gridLine: 0x5a7a40 };
 const sea = { shallow: 0x8ac4b0, mid: 0x4c8f86, deep: 0x2f6a6c, day: 0x4c8f86 };
 const baked: Baked = {
   ...bp.baked,
   slots: { ...bp.baked.slots,
     [SLOT.TIMBER]: rgb(0x735a42), [SLOT.RAIL]: rgb(colours.beam), [SLOT.DARK]: rgb(0x14100c), [SLOT.STONE]: rgb(colours.stone), [SLOT.SHUTTER]: rgb(colours.shutter),
     [SLOT.CHIMNEY]: rgb(colours.chimney), [SLOT.DOOR]: rgb(colours.door), [SLOT.GARAGE]: rgb(colours.garage), [SLOT.AWNING]: rgb(colours.awning), [SLOT.RIB]: rgb(colours.rib), [SLOT.TRIM]: rgb(colours.trim),
-    [SLOT.ROAD]: rgb(colours.road), [SLOT.SIDEWALK]: rgb(colours.sidewalk), [SLOT.CURB]: rgb(colours.curb), [SLOT.LINE]: rgb(colours.line), [SLOT.LEAF]: rgb(colours.leaf), [SLOT.PLANK]: rgb(0x86704a), [SLOT.SAND]: rgb(SAND),
+    [SLOT.ROAD]: rgb(colours.road), [SLOT.SIDEWALK]: rgb(colours.sidewalk), [SLOT.CURB]: rgb(colours.curb), [SLOT.LINE]: rgb(colours.line), [SLOT.LEAF]: rgb(colours.leaf), [SLOT.PLANK]: rgb(0x6c5438), [SLOT.SAND]: rgb(SAND),
     [SLOT.MOSSMIX]: rgb(0x938d80), [SLOT.STONE1]: rgb(stones[0]!), [SLOT.STONE2]: rgb(stones[1]!), [SLOT.STONE3]: rgb(stones[2]!), [SLOT.STONE4]: rgb(stones[3]!), [SLOT.STONE5]: rgb(stones[4]!), [SLOT.MORTAR]: rgb(colours.mortar),
   },
   mixTo: { [SLOT.MEADOW]: rgb(EARTH), [SLOT.MOSSMIX]: rgb(0x55803a), [SLOT.BANKMIX]: rgb(SAND), [SLOT.BANKWET]: rgb(wet) },
@@ -68,6 +68,6 @@ const baked: Baked = {
 export const palette: Palette = {
   ...bp, ...colours,
   paleChance: { tower: 0, tall: 0, other: 0 }, twoToneChance: 0.2, roofWallLuma: 0, wallFamilies, roofColours,
-  colourExclusions: [], skyKeys, ground, sea, sand: SAND, wet, bed: 0x6a6048, baked, noPools: true, lowDens: true,
+  colourExclusions: [], skyKeys, ground, sea, sand: SAND, wet, bed: 0x6a6048, baked, noPools: true, lowDens: true, canopyFloor: 0x625434, canopySpread: 1.7,
 };
 export const coatsRGB: RGB[] = coats.map(col);

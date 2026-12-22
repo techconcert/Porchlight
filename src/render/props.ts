@@ -95,7 +95,7 @@ export function createProps(scene: Scene) {
     const g = models[k]![2 * NV]!; g.computeBoundingBox();
     const bb = g.boundingBox!, h = bb.max.y, r = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) / 2, b = new Builder();
     if (k === 1 && r < h * 0.45) sweep(b, [[0, h * 0.15, 0], [0, h * 0.95, 0]], circleSec(r * 0.8, 7), () => [1, 1, 1], { up: [1, 0, 0], round: 0.1, scale: (t) => Math.max(0.05, 1 - t) });
-    else { blob(b, [0, h * 0.68, 0], [r * 0.72, h * 0.24, r * 0.72], () => [1, 1, 1], { rows: 4, cols: 8 }); sweep(b, [[0, 0, 0], [0, h * 0.55, 0]], circleSec(0.06, 4), () => [1, 1, 1], { up: [1, 0, 0] }); }
+    else { blob(b, [0, h * 0.68, 0], [r * 0.72, h * 0.24, r * 0.72], () => [1, 1, 1], theme().props.wild ? { rows: 6, cols: 14 } : { rows: 4, cols: 8 }); /* (a forest's shadows lie on open ground: rounder there) */ sweep(b, [[0, 0, 0], [0, h * 0.55, 0]], circleSec(0.06, 4), () => [1, 1, 1], { up: [1, 0, 0] }); }
     return b.geometry();
   }), new MeshLambertMaterial({ colorWrite: false, depthWrite: false }), TREE_CAP, true);
   proxy.mesh.receiveShadow = false;
@@ -120,6 +120,7 @@ export function createProps(scene: Scene) {
   const gardens = [0, 1, 2].map((k) => [0, 1, 2].map((lod) => mk(garden(k, lod, 3).main.geometry(), GARDEN_CAP, false)));
   // Yards and undergrowth (theme/yard.ts): [kind][variant][lod], the small ones are not drawn once they are under a few pixels. A soft contact disc sits under the solid ones.
   const ys = theme().props.yard, yardMat = withLeaves(lambert('prop'));
+  if (theme().props.sway) withSway(yardMat);
   // models: two per kind that has two looks, near then far
   const yardGeo: BufferGeometry[] = [], yardAt = ys ? Object.values(YARD).map((k) => Array.from({ length: k === YARD.bush || k === YARD.flowers || k === YARD.store ? 2 : 1 }, (_, v) => [0, 1].map((lod) => { const b = new Builder(); yardModel(b, theme().props, ys, k, v, lod); return yardGeo.push(b.geometry()) - 1; }))) : [];
   const yard = ys ? batch(yardGeo, yardMat, YARD_CAP, false) : null;
@@ -201,7 +202,7 @@ export function createProps(scene: Scene) {
     set_.trees.forEach((t, i) => {
       const dist = d(t.x, t.y, 0.7 * theme().props.treeSizes[t.size]! * (t.scale ?? 1) + (t.z ?? 0)) / (t.scale ?? 1), prev = treeLod[i]!; // a small tree (clump member) drops detail sooner: its rings shrink with its scale
       let lod = dist < TREE_LOD[0]! ? 0 : dist < TREE_LOD[1]! ? 1 : 2;
-      if (prev !== 255 && lod !== prev) { const edge = TREE_LOD[Math.min(lod, prev)]!; if (Math.abs(dist - edge) < HYST) lod = prev; } // hysteresis at the ring edge
+      if (prev !== 255 && Math.abs(lod - prev) === 1) { const edge = TREE_LOD[Math.min(lod, prev)]!; if (Math.abs(dist - edge) < HYST) lod = prev; } // hysteresis at the ring edge
       treeLod[i] = lod;
       const model = lod * NV + (Math.abs(t.seed) % NV), j = jit(t), w = ((t.seed * 53) % 100) / 100 - 0.5, l = 1 + (((t.seed * 29) % 100) / 100 - 0.5) * 0.24;
       o.position.set(t.x, t.z ?? 0, -t.y); o.rotation.set(0, j.yaw, 0); o.scale.set(j.sx, j.sy, j.sx); o.updateMatrix();

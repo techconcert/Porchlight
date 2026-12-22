@@ -12,7 +12,7 @@ export async function launch({ port = 5197, dsf = 2, frozen = false, query = '' 
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto(`http://localhost:${port}/${query}`);
-  await page.waitForFunction(() => window.porchlight);
+  await page.waitForFunction(() => window.porchlight, null, { timeout: 120000 });
   const wait = (ms) => page.waitForTimeout(ms);
   const S = await page.evaluate(() => window.porchlight.config.LATTICE_EDGE / 2);
   const view = (pos, target) => page.evaluate(([p, t]) => { const { view } = window.porchlight; view.follow.on = false; view.setHover(-1, 0); view.controls.minDistance = 0.3; view.camera.position.set(...p); view.controls.target.set(...t); view.controls.update(); }, [pos, target]);

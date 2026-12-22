@@ -169,7 +169,8 @@ export function mound(c: States, o: BuildingOpts = {}): Template {
     // (flat ground needs no mound of its own: a lodge, a bed or a feeding spot with no hill beside it)
     const flat = Math.max(tall(k), ...[1, 3].map((o) => { const nb = (k + o) % 4; return c[nb] === 1 && spot(nb) === spot(k) ? tall(nb) : 0; })) < 0.15 && !L;
     const n = lod ? 3 : mid1 ? 4 : L ? 7 : 5, slot = SLOT.MEADOW; // (meadow colour: the mound is the ground itself, raised, and blends into it)
-    const vt = (i: number, j: number) => { const [x, y] = xy(k, i / n, j / n); return { p: [x, y, field(x, y, k) - 0.004] as V3, n: nrmAt(k, x, y), sh: 1 }; };
+    // (earth on the crown, moss and grass round the skirt: the shade of a MEADOW vertex is one plus its share of earth, here by height, so cells agree)
+    const vt = (i: number, j: number) => { const [x, y] = xy(k, i / n, j / n), z = field(x, y, k); return { p: [x, y, z - 0.004] as V3, n: nrmAt(k, x, y), sh: 1 + 0.75 * Math.min(1, Math.max(0, ((z - base) / peak - 0.15) / 0.6)) }; };
     const g = Array.from({ length: n + 1 }, (_, i) => Array.from({ length: n + 1 }, (_, j) => vt(i, j)));
     for (let i = 0; i < (flat ? 0 : n); i++) for (let j = 0; j < n; j++) {
       const a = g[i]![j]!, b = g[i + 1]![j]!, cc = g[i + 1]![j + 1]!, d = g[i]![j + 1]!;
@@ -182,6 +183,12 @@ export function mound(c: States, o: BuildingOpts = {}): Template {
         const pts = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]].map(([a, b]) => { const [x, y] = xy(k, (a! / m) * 0.8, (b! / m) * 0.8); return { p: [x, y, field(x, y, k) + 0.012] as V3, n: nrmAt(k, x, y) }; });
         if (pts.every((q) => q.p[2] - base > peak * 0.7)) K.quad(pts[0]!.p, pts[1]!.p, pts[2]!.p, pts[3]!.p, SLOT.SNOWCAP, [0, 0, 1], [1, 1, 1, 1], [pts[0]!.n, pts[1]!.n, pts[2]!.n, pts[3]!.n]);
       }
+    }
+    // moss cushions and dry leaves on a den's mound
+    if (!flat && !lod && !spot(k)) {
+      const sid = (o.seed ?? 0) * 71 + k * 13 + 7, [mx, my] = xy(k, 0.2 + 0.5 * rnd(sid, 1), 0.2 + 0.5 * rnd(sid, 2)), on = (x: number, y: number) => field(x, y, k);
+      dome(K, mx, my, on(mx, my) - 0.03, 0.16, 0.13, 0.08, SLOT.LEAF, 0.9, 2, mid1 ? 7 : 11, 0.35, sid);
+      strew(K, mx, my, on, 0.4, 14, 0.04, SLOT.PLANK, 1.5, sid + 1);
     }
     if (pool(k)) pond(K, skel[k]!.filter(([, b]) => b === skel[k]![0]![0] || [1, 3].some((d) => { const nb = (k + d) % 4; return pool(nb) && Math.hypot(b[0] - (P[k]![0] + P[nb]![0]) / 2 * QUAD, b[1] - (P[k]![1] + P[nb]![1]) / 2 * QUAD) < 1e-6; })), (s, t) => xy(k, s, t), lod ? 4 : mid1 ? 6 : 9, (o.seed ?? 0) * 31 + k, mid1 || lod, lod);
     feature(K, c, k, code(k), o.seed ?? 0, (s, t) => xy(k, s, t), (x, y) => field(x, y, k), mid1 || lod, lod); // (also in the far tier, thinned: the doorstep, dark entrance and big silhouettes must read from the overview)
@@ -211,7 +218,7 @@ function pond(K: Kit, segs: [V3, V3][], xy: (s: number, t: number) => [number, n
     const G = Array.from({ length: n + 1 }, (_, i) => Array.from({ length: n + 1 }, (_, j) => { const [x, y, d] = clip(...xy(i / n, j / n), r); return { p: [x, y, z] as V3, sh: shade(Math.min(d, r) / r) }; }));
     for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const a = G[i]![j]!, b = G[i + 1]![j]!, c = G[i + 1]![j + 1]!, d = G[i]![j + 1]!; K.quad(a.p, b.p, c.p, d.p, slot, [0, 0, 1], [a.sh, b.sh, c.sh, d.sh], ns); }
   };
-  sheet(POND + 0.11, 0.008, SLOT.PLANK, (t) => 1.05 - 0.45 * t * t);
+  sheet(POND + 0.11, 0.008, SLOT.MEADOW, (t) => 1.1 + 0.65 * t * t); // (a muddy edge fading into the grass)
   sheet(POND, 0.016, SLOT.WATER, (t) => Math.max(0.15, 1 - t * t));
   const V0 = segs[0]![0], rnd2 = (i: number, j: number) => rnd(id + 77, i * 13 + j);
   // the shore: points on the outline, round the directions this quadrant covers
@@ -270,7 +277,7 @@ function hole(K: Kit, x: number, y: number, z: number, r: number, down: [number,
 function burrow(K: Kit, x: number, y: number, r: number, down: [number, number], fz: (x: number, y: number) => number, id: number, grass = true): void {
   const up = [-down[1], down[0]] as const, m = thin ? 6 : K.mid ? 8 : 12, body = grass ? SLOT.MEADOW : SLOT.PLANK;
   // profile: (radius, distance forward, slot, shade) in mouth radii; a MEADOW shade is 1 + the share of earth
-  const all: [number, number, number, number][] = [[0.02, -3.3, body, 1], [1.0, -2.6, body, grass ? 1.0 : 0.9], [1.45, -1.45, body, grass ? 1.05 : 1], [1.72, -0.35, body, grass ? 1.5 : 1.05], [1.5, 0.08, SLOT.PLANK, 1.25], [1.25, 0.12, SLOT.PLANK, 1.0], [1.12, -0.08, SLOT.PLANK, 0.45], [0.92, -0.5, SLOT.DARK, 0.95], [0.55, -0.95, SLOT.DARK, 0.4], [0.02, -1.15, SLOT.DARK, 0.12]];
+  const all: [number, number, number, number][] = [[0.02, -3.3, body, 1.3], [1.0, -2.6, body, grass ? 1.4 : 0.9], [1.45, -1.45, body, grass ? 1.6 : 1], [1.72, -0.35, body, grass ? 1.75 : 1.05], [1.5, 0.08, SLOT.PLANK, 1.25], [1.25, 0.12, SLOT.PLANK, 1.0], [1.12, -0.08, SLOT.PLANK, 0.45], [0.92, -0.5, SLOT.DARK, 0.95], [0.55, -0.95, SLOT.DARK, 0.4], [0.02, -1.15, SLOT.DARK, 0.12]];
   const prof = thin ? [0, 2, 3, 4, 6, 7, 9].map((i) => all[i]!) : all, n = prof.length;
   const at = (rad: number, e: number, a: number): V3 => {
     const back = Math.min(1, Math.max(0, (-e - 0.35) / 2.3)), lean = e > -1 ? 0.55 * Math.max(0, Math.sin(a)) : 0, tall = 1 + 0.45 * (1 - back), l = Math.cos(a) * rad * r * 1.15 * (1 + 1.1 * back * (rad > 0.5 ? 1 : 0)), f = (e - lean) * r, px = x + down[0] * f + up[0] * l, py = y + down[1] * f + up[1] * l, wob = 1 + 0.14 * (rnd(id, Math.round(a * 40) + Math.round(e * 17)) - 0.5) * (rad > 0.9 ? 1.7 : 0.3);
@@ -285,11 +292,19 @@ function burrow(K: Kit, x: number, y: number, r: number, down: [number, number],
     const d = N[i]![j]!, e = N[i + 1]![j + 1]!, dir: V3 = [d[0] + e[0], d[1] + e[1], d[2] + e[2]];
     K.quad(G[i]![j]!, G[i]![j + 1]!, G[i + 1]![j + 1]!, G[i + 1]![j]!, slot, dir, [sa, sa, sb, sb], [N[i]![j]!, N[i]![j + 1]!, N[i + 1]![j + 1]!, N[i + 1]![j]!]);
   }
+  if (grass && !thin) { const [mx, my] = [x - down[0] * r * 1.1, y - down[1] * r * 1.1]; dome(K, mx, my, fz(mx, my) + r * 0.55, r * 1.05, r * 0.9, r * 0.45, SLOT.LEAF, 0.95, 3, K.mid ? 8 : 12, 0.3, id + 5); }
   // the floor of the tunnel and the trodden soil on its doorstep
   const floor: [number, number, number, number][] = [[1.6, 0.6, SLOT.PLANK, 1.05], [1.2, 0.1, SLOT.PLANK, 0.7], [1.0, -0.3, SLOT.DARK, 1.2], [0.75, -0.8, SLOT.DARK, 0.3], [0.05, -1.2, SLOT.DARK, 0.1]];
   const F = floor.map(([w, e]) => [-1, 0, 1].map((s): V3 => { const l = s * w * r * 1.1, px = x + down[0] * e * r + up[0] * l, py = y + down[1] * e * r + up[1] * l; return [px, py, fz(px, py) + (e > 0.3 ? 0.002 : 0.007)]; }));
   for (let i = 0; i + 1 < floor.length; i++) for (let j = 0; j < 2; j++) K.quad(F[i]![j]!, F[i]![j + 1]!, F[i + 1]![j + 1]!, F[i + 1]![j]!, floor[i + 1]![2], [0, 0, 1], [floor[i]![3], floor[i]![3], floor[i + 1]![3], floor[i + 1]![3]]);
   if (thin) return;
+  // mossy stones at both sides of the mouth and a root bent over it: it belongs to the earth
+  for (const s of [-1, 1]) {
+    const px = x + up[0] * s * r * 1.55 + down[0] * r * 0.15, py = y + up[1] * s * r * 1.55 + down[1] * r * 0.15, rr = r * (0.42 + 0.14 * rnd(id, s + 41));
+    rock(K, px, py, fz(px, py) - rr * 0.25, rr, rr * 0.9, rr * 0.85, SLOT.STONE1, id + s + 3);
+  }
+  const bow = (i: number) => { const a = (i / 6) * Math.PI, p = at(1.5, 0.06, a); return [p[0] + down[0] * r * 0.12, p[1] + down[1] * r * 0.12, p[2]] as V3; };
+  for (let i = 0; i < 6; i++) tube(K, bow(i), bow(i + 1), r * 0.13, r * 0.13, SLOT.TIMBER, K.mid ? 4 : 6, 0.9);
   const P2 = (e: number, l: number): [number, number] => [x + down[0] * e * r + up[0] * l * r, y + down[1] * e * r + up[1] * l * r];
   for (let k = 0; k < (K.mid ? 3 : 6); k++) { // pebbles and crumbs spilled downhill
     const [px, py] = P2(0.5 + 1.3 * rnd(id, k + 1), 3 * (rnd(id, k + 11) - 0.5)), rr = r * (0.1 + 0.13 * rnd(id, k + 21));
@@ -386,7 +401,7 @@ function feature(K: Kit, c: States, k: number, home: number, seed: number, xy: (
     entry(0.56, 0.56, 0.1, id + 6, false);
     const q = at(0.82, 0.2); strew(K, q[0], q[1], fz, 0.18, 22, 0.05, SLOT.PLANK, 1.9, id);
   } else if (home === 1) { // rabbit warren: many small round holes, each with its scrape of pale sand
-    ([[0.72, 0.07], [0.62, 0.62], [0.07, 0.72], [0.28, 0.3], [0.45, 0.05], [0.05, 0.4]] as const).forEach(([s, t], i) => { soil(s * 1.08, t * 1.08, 0.17, SLOT.PLANK, 1.75, id + i); entry(s, t, 0.072 + 0.012 * r(i), id + 11 + i, false, SLOT.PLANK); });
+    ([[0.72, 0.07], [0.62, 0.62], [0.07, 0.72], [0.28, 0.3], [0.45, 0.05], [0.05, 0.4]] as const).forEach(([s, t], i) => { soil(s * 1.08, t * 1.08, 0.17, SLOT.PLANK, 1.3, id + i); entry(s, t, 0.076 + 0.012 * r(i), id + 11 + i, false); });
     const q = at(0.5, 0.35); strew(K, q[0], q[1], fz, 0.4, 14, 0.016, SLOT.TIMBER, 0.7, id);
   } else if (home === 2) { // squirrel drey: a tall pine-red tree with the big twig ball in its fork, under a small leafy crown; nut shells below
     const p = at(0.45, 0.45), z1 = p[2] + 1.15 + 0.15 * r(2), lean = 0.08 * (r(3) - 0.5), x = p[0] + lean, zd = z1 - 0.3;

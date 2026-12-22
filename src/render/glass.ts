@@ -17,8 +17,8 @@ void main() {
   c = mix(c, vec3(1.0), min(1.0, spec) * uLight); a = min(0.9, a + spec * uLight);
   vec3 nw = normalize(vNW); vec2 q = abs(fract(vW.xz / 0.72 + 0.5) - 0.5) * 0.72;
   vec2 fw = fwidth(vW.xz) + 1e-5; vec2 w = 0.0065 * max(vec2(0.25), sqrt(max(vec2(0.0), 1.0 - nw.xz * nw.xz)));
-  vec2 r = 1.0 - smoothstep(w, w + fw, q); float rib = max(r.x, r.y) * vRib;
-  c = mix(c, uSteel * (0.45 + 0.55 * uLight), rib); a = mix(a, 0.6, rib);
+  vec2 r = 1.0 - smoothstep(w - 0.6 * fw, w + 1.4 * fw, q); float rib = max(r.x, r.y) * vRib;
+  c = mix(c, uSteel * (0.45 + 0.55 * uLight), rib); a = mix(a, 0.55, rib);
   gl_FragColor = vec4(c, a);
 #include <fog_fragment>
 }`;

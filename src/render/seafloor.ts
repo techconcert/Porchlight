@@ -82,7 +82,7 @@ function decorGeometry(grid: Grid, discRadius: number): BufferGeometry {
 }
 
 // ---- animals (one InstancedMesh per kind; matrices written per frame)
-function fishGeo(): BufferGeometry { const b = new Builder(); const c = col(0xe89070); blob(b, [0, 0, 0], [0.09, 0.035, 0.02], (i) => mulc(c, 0.85 + 0.25 * (1 - i / 2)), { rows: 3, cols: 7 }); blob(b, [-0.1, 0, 0], [0.035, 0.03, 0.006], () => mulc(c, 0.9), { rows: 2, cols: 5 }); return b.geometry(); }
+function fishGeo(): BufferGeometry { const b = new Builder(); const c = col(0xffffff); blob(b, [0, 0, 0], [0.09, 0.035, 0.02], (i) => mulc(c, 0.85 + 0.25 * (1 - i / 2)), { rows: 3, cols: 7 }); blob(b, [-0.1, 0, 0], [0.035, 0.03, 0.006], () => mulc(c, 0.9), { rows: 2, cols: 5 }); return b.geometry(); }
 function rayGeo(): BufferGeometry { const b = new Builder(); const c = col(0x6a8a98); blob(b, [0, 0, 0], [0.32, 0.03, 0.34], (i) => mulc(c, 0.8 + 0.3 * (1 - i / 2)), { rows: 3, cols: 10 }); sweep(b, [[-0.28, 0, 0], [-0.6, 0, 0]], circleSec(0.012, 4), () => c, { up: [0, 1, 0], round: 0.3 }); return b.geometry(); }
 function turtleGeo(): BufferGeometry {
   const b = new Builder(), shell = col(0x3a7a6a), skin = col(0x78a898);
@@ -121,10 +121,13 @@ export function createSeaFloor(scene: Scene, grid: Grid, discRadius: number, bed
   // life
   const lamb = () => new MeshLambertMaterial({ vertexColors: true });
   const mkInst = (geo: BufferGeometry, n: number, material: MeshLambertMaterial | MeshBasicMaterial) => { const m = new InstancedMesh(geo, material, n); m.frustumCulled = false; group.add(m); return m; };
-  const FISH = 56, fish = mkInst(fishGeo(), FISH, lamb()), rays = mkInst(rayGeo(), 3, lamb()), turtle = mkInst(turtleGeo(), 1, lamb());
+  const FISH = 112, fish = mkInst(fishGeo(), FISH, lamb()), rays = mkInst(rayGeo(), 3, lamb()), turtle = mkInst(turtleGeo(), 1, lamb());
   const jellyMat = new MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.55, blending: AdditiveBlending, depthWrite: false });
   const JELLY = 7, jelly = mkInst(jellyGeo(), JELLY, jellyMat);
   const o = new Object3D();
+  // one colour per school of eight: gold, coral, silver blue, lilac (they tint the grey fish)
+  const SCHOOL = [0xf4c455, 0xee8a6c, 0x8cc4e0, 0xb49ae0].map((c) => new Color(c));
+  for (let i = 0; i < FISH; i++) fish.setColorAt(i, SCHOOL[(i >> 3) % SCHOOL.length]!);
   const ellipse = (t: number, rx: number, rz: number, ph: number, k = 1): [number, number, number, number] => [Math.cos(t * k + ph) * rx, Math.sin(t * k + ph) * rz, -Math.sin(t * k + ph) * rx, Math.cos(t * k + ph) * rz];
 
   // plankton motes in a box over the village and the flats
@@ -162,7 +165,7 @@ export function createSeaFloor(scene: Scene, grid: Grid, discRadius: number, bed
       if (dirty) { dirty = false; rebuildBubbles(); }
       const t = seconds;
       for (let i = 0; i < FISH; i++) { // schools: seven schools of eight, each circling its own loop
-        const s = i >> 3, ph = s * 1.9, [x, z, dx, dz] = ellipse(t * 0.08, ext * (0.9 + 0.35 * (s % 4)), ext * (0.8 + 0.3 * ((s + 1) % 4)), ph, s % 2 ? -1 : 1);
+        const s = i >> 3, ph = s * 1.9, inner = s >= 7, [x, z, dx, dz] = ellipse(t * 0.08, ext * (inner ? 0.25 + 0.1 * (s % 4) : 0.9 + 0.35 * (s % 4)), ext * (inner ? 0.2 + 0.12 * ((s + 1) % 4) : 0.8 + 0.3 * ((s + 1) % 4)), ph, s % 2 ? -1 : 1); // (half the schools keep over the village)
         const w = (i & 7) / 8 * 6.28, ox = Math.cos(w + t * 0.4) * 0.5 + Math.sin(w * 3) * 0.25, oz = Math.sin(w * 1.3 + t * 0.3) * 0.5;
         o.position.set(x + ox, 1.0 + (s % 3) * 0.9 + 0.2 * Math.sin(t * 0.5 + w), z + oz); o.rotation.set(0, Math.atan2(-dz, dx) + 0.2 * Math.sin(t * 3 + w), 0); o.scale.setScalar(1.8); o.updateMatrix(); fish.setMatrixAt(i, o.matrix);
       }

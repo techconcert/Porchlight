@@ -126,7 +126,7 @@ export class Builder {
     g.setAttribute('normal', new Float32BufferAttribute(out, 3));
     g.setAttribute('color', new Float32BufferAttribute(this.colr, 3));
     g.setIndex(this.idx);
-    if (this.leafOf.includes(1)) g.setAttribute('aLeaf', new Float32BufferAttribute(this.leafOf, 1));
+    if (this.leafOf.some((l) => l > 0)) g.setAttribute('aLeaf', new Float32BufferAttribute(this.leafOf, 1));
     if (this.rigOf.length && this.rigOf.length === n * 4) g.setAttribute('aRig', new Float32BufferAttribute(this.rigOf, 4));
     return g;
   }
