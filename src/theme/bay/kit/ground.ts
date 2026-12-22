@@ -37,6 +37,15 @@ function reeds(T: Tris, pt: (u: number, t: number, z: number) => V3, q: [number,
   }
   if (rnd(id, 20) < 0.6) { const x = c[0] + 0.1, y = c[1] - 0.06; for (let j = 0; j < 4; j++) { const a0 = (j / 4) * 6.2832, a1 = ((j + 1) / 4) * 6.2832; T.tri([x + Math.cos(a0) * 0.05, y + Math.sin(a0) * 0.05, c[2] - 0.01], [x + Math.cos(a1) * 0.05, y + Math.sin(a1) * 0.05, c[2] - 0.01], [x, y, c[2] + 0.045], SLOT.STONE, [Math.cos(a0 + 0.8), Math.sin(a0 + 0.8), 0.6], [0.9, 0.9, 1.1]); } }
 }
+/** A fern on the top of a Wildwood bank: a rosette of arching fronds. */
+function frond(T: Tris, pt: (u: number, t: number, z: number) => V3, q: [number, number], id: number): void {
+  const c = pt(q[0], q[1], 0.004);
+  for (let k = 0; k < 7; k++) {
+    const a = (k / 7) * 6.2832 + rnd(id, k), L = 0.06 + 0.05 * rnd(id, k + 7), ca = Math.cos(a), sa = Math.sin(a), tone = 0.85 + 0.35 * rnd(id, k + 14);
+    const mx = c[0] + ca * L * 0.55, my = c[1] + sa * L * 0.55, w = 0.017, tip: V3 = [c[0] + ca * L, c[1] + sa * L, c[2] + 0.035], l: V3 = [mx - sa * w, my + ca * w, c[2] + 0.085], r: V3 = [mx + sa * w, my - ca * w, c[2] + 0.085];
+    T.tri(c, r, l, SLOT.LEAF, [0, 0, 1], [0.7 * tone, tone, tone]); T.tri(l, r, tip, SLOT.LEAF, [ca * 0.3, sa * 0.3, 1], [tone, tone, 1.25 * tone]);
+  }
+}
 /** A fall edge: segments through the band (one quadrant holds half of it), how far down the stream the plunge pool's foam reaches (quadrant units), and the depth value of its foam. */
 const BAND_N = 12, PRE_N = 10, PLUNGE_L = 0.8, FOAM_D = 0.03, CHEEK_ROWS = 5;
 const UP: V3 = [0, 0, 1];
@@ -95,12 +104,13 @@ export function waterLayer(T: Tris, s: States, fall = 0, narrow = false, earth =
       for (let i = 0; i + 1 < path.length; i++) {
         const [u0, t0] = path[i]!, [u1, t1] = path[i + 1]!;
         if (earth && !narrow && cheek < 0) { // Wildwood: a soft grassy bank sloping down into the water (rounded shading, no vertical wall, no ledge)
-          const rows: [number, number, number, number, number][] = [[0, 0, SLOT.MEADOW, 0.1, 1], [BANK_W * 0.35, LEDGE_Z * 0.45, SLOT.MEADOW, 0.5, 0.85], [BANK_W * 0.7, WALL_BOT * 0.42, SLOT.MEADOW, 0.8, 0.6], [BANK_W, WALL_BOT, SLOT.PLANK, 1, 0.2]];
+          const rows: [number, number, number, number, number][] = [[0, 0, SLOT.MEADOW, 0.1, 1], [BANK_W * 0.35, LEDGE_Z * 0.45, SLOT.MEADOW, 0.5, 0.85], [BANK_W * 0.7, WALL_BOT * 0.42, SLOT.MEADOW, 0.8, 0.6], [BANK_W, WALL_BOT, SLOT.TIMBER, 1, 0.2]];
           for (let r = 0; r + 1 < rows.length; r++) {
             const [w0, z0, s0] = rows[r]!, [w1, z1, s1] = rows[r + 1]!, q0a = shift(path[i]!, w0), q0b = shift(path[i + 1]!, w0), q1a = shift(path[i]!, w1), q1b = shift(path[i + 1]!, w1);
-            T.face([pt(q0a[0], q0a[1], z0), pt(q0b[0], q0b[1], z0), pt(q1b[0], q1b[1], z1), pt(q1a[0], q1a[1], z1)], s1 === s0 ? s0 : s1, toward(i), s1 === SLOT.MEADOW ? [1 + 0.5 * r, 1 + 0.5 * r, 1.5 + 0.5 * r, 1.5 + 0.5 * r] : [0.95, 0.95, 0.8, 0.8], [bn(nAt(i), rows[r]![3], rows[r]![4]), bn(nAt(i + 1), rows[r]![3], rows[r]![4]), bn(nAt(i + 1), rows[r + 1]![3], rows[r + 1]![4]), bn(nAt(i), rows[r + 1]![3], rows[r + 1]![4])]);
+            T.face([pt(q0a[0], q0a[1], z0), pt(q0b[0], q0b[1], z0), pt(q1b[0], q1b[1], z1), pt(q1a[0], q1a[1], z1)], s1 === s0 ? s0 : s1, toward(i), s1 === SLOT.MEADOW ? [1 + 0.14 * r, 1 + 0.14 * r, 1.14 + 0.14 * r, 1.14 + 0.14 * r] : [0.6, 0.6, 0.5, 0.5], [bn(nAt(i), rows[r]![3], rows[r]![4]), bn(nAt(i + 1), rows[r]![3], rows[r]![4]), bn(nAt(i + 1), rows[r + 1]![3], rows[r + 1]![4]), bn(nAt(i), rows[r + 1]![3], rows[r + 1]![4])]);
           }
-          if (i % 3 === 1 && rnd(k * 29 + i, 3) < 0.7) reeds(T, pt, shift(path[i]!, BANK_W * 0.8), 5 * k + i);
+          if (i % 2 === 1 && rnd(k * 29 + i, 3) < 0.6) reeds(T, pt, shift(path[i]!, BANK_W * 0.8), 5 * k + i);
+          else if (i % 2 === 0 && rnd(k * 29 + i, 4) < 0.45) frond(T, pt, shift(path[i]!, BANK_W * 0.05), 7 * k + i);
           continue;
         }
         const [a0, b0] = shift(path[i]!, LEDGE_W), [a1, b1] = shift(path[i + 1]!, LEDGE_W);

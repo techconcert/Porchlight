@@ -34,7 +34,7 @@ export interface GroundLook { /** Wildwood: a land road is a narrow worn earth p
 
 
 /** Grid lines of a trail quadrant (quadrant units), denser where the edge fades. */
-const TRAIL_G = [0, 0.3, 0.5, 0.7, 1];
+const TRAIL_G = [0, 0.24, 0.38, 0.5, 0.62, 0.76, 1];
 /**
  * A worn earth path over one road quadrant (Wildwood): the path follows the road vertex and its arms (u towards the next corner, t towards the previous), its colour is the meadow-to-earth mix per vertex (SLOT.MEADOW, so it
  * feathers into the grass with no edge), its width wavers inside the quadrant (never on a border, where the neighbour must agree). Pebbles, leaf litter and grass tufts break up the edges.
@@ -46,8 +46,8 @@ function trailPatch(T: Tris, pt: (u: number, t: number, z: number) => V3, armU: 
   };
   const G = TRAIL_G, n = G.length - 1;
   const f = G.map((u, i) => G.map((t, j) => {
-    const inner = i > 0 && j > 0 && i < n && j < n, d = dist(u, t) + (inner ? (rnd(seed, i * 11 + j) - 0.5) * 0.2 : 0), x = Math.min(1, Math.max(0, (0.62 - d) / 0.36));
-    return x * x * (3 - 2 * x) * (inner ? 0.8 + 0.2 * rnd(seed + 3, i * 7 + j) : 0.93);
+    const inner = i > 0 && j > 0 && i < n && j < n, d = dist(u, t) + (inner ? (rnd(seed, i * 11 + j) - 0.5) * 0.3 : 0), x = Math.min(1, Math.max(0, (0.66 - d) / 0.44));
+    return x * x * (3 - 2 * x) * (inner ? 0.66 + 0.34 * rnd(seed + 3, i * 7 + j) : 0.9);
   }));
   for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
     const a = f[i]![j]!, b = f[i + 1]![j]!, c = f[i + 1]![j + 1]!, d = f[i]![j + 1]!;
@@ -402,9 +402,14 @@ export function groundTemplate(states: States, lines = 0, apron = 0, pier?: Pier
         // Wildwood fallen-log bridge: the deck is laid logs (planks end to end); a thick round log lies along each outer edge and the deck's side is timber. No parapet, no stone arch.
         const LK = new Kit(T), zb = ROAD_Z - SLAB_T;
         T.face([at(0, 1, st.z), at(1, 1, st.z), at(1, 1, zb), at(0, 1, zb)], SLOT.TIMBER, dd, [1, 1, 0.7, 0.7]);
-        // (round cross logs laid side by side across the path, their ends ragged)
-        for (let i = 0; i < 6; i++) { const c = (i + 0.5) / 6, over = 0.03 * rnd(i + 11 * k, 47), tn = 0.7 + 0.55 * rnd(i + 3 * k, 48), z = st.z + 0.006; LK.beam(at(c, 0.02, z), at(c, 0.95 + over, z), [0, 0, 1], 0.058, 0.04, i % 3 === 1 ? SLOT.PLANK : SLOT.TIMBER, tn, 0.019); }
-        LK.beam(at(0, 0.92, st.z + 0.035), at(1, 0.92, st.z + 0.035), [0, 0, 1], 0.055, 0.055, SLOT.TIMBER, 0.95, 0.025);
+        // (round logs laid side by side across the path, their ends ragged, moss on some, lashed down with two ropes)
+        for (let i = 0; i < 6; i++) {
+          const c = (i + 0.5) / 6, over = 0.07 * rnd(i + 11 * k, 47), tn = 0.65 + 0.6 * rnd(i + 3 * k, 48), z = st.z + 0.004;
+          LK.beam(at(c, 0.02, z), at(c, 0.94 + over, z), [0, 0, 1], 0.076, 0.066, SLOT.TIMBER, tn, 0.03);
+          if (rnd(i + 5 * k, 49) < 0.45) LK.beam(at(c, 0.3, z + 0.032), at(c, 0.62, z + 0.032), [0, 0, 1], 0.05, 0.014, SLOT.LEAF, 0.95, 0.006);
+        }
+        for (const d of [0.14, 0.82]) LK.beam(at(0, d, st.z + 0.044), at(1, d, st.z + 0.044), [0, 0, 1], 0.026, 0.016, SLOT.TRIM, 1.15, 0.007);
+        LK.beam(at(0, 1.0, st.z + 0.03), at(1, 1.0, st.z + 0.03), [0, 0, 1], 0.09, 0.09, SLOT.TIMBER, 0.95, 0.042);
       } else if (bridge) {
         // Low parapet along the outer edge, and below it the fascia: a stone wall with an arch (crown at c = 0 over the vertex, springing at the water at c = 1).
         const pw = w * (PARAPET_W / SIDEWALK_M);
