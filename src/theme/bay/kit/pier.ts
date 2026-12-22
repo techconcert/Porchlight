@@ -32,7 +32,7 @@ function outlines(a: boolean, b: boolean, h: number, c: number, n: number): UT[]
 export function pierLayer(T: Tris, s: States, o: PierOpts): { x: number; y: number; z: number; top: number }[] {
   const look = theme().piers, K2 = new Tris(), K = new Kit(K2), posts: { x: number; y: number; z: number; top: number }[] = [];
   const sides = o.lod ? 6 : 8, NA = o.lod ? 3 : 8, NB = o.lod ? 2 : BOARDS, PN = o.lod ? 1 : 2; // (a round post has PN + 1 segments per quarter)
-  const hT = HQ - BEVEL_U, rf = FILLET, c = HQ + rf, PAD = !!look?.pad, TOP = PAD ? SLOT.SIDEWALK : SLOT.PLANK;
+  const hT = HQ - BEVEL_U, rf = FILLET, c = HQ + rf, PAD = !!look?.pad, TOP = !PAD ? SLOT.PLANK : look?.moon ? SLOT.SIDEWALK : SLOT.ROAD; // (a pad in the walk colour vanished into the dust it lies on, leaving its berm lines)
   for (let k = 0; k < 4; k++) {
     if (s[k] !== 7) continue;
     const a = ((o.edges >> k) & 1) === 1, b = ((o.edges >> ((k + 3) % 4)) & 1) === 1;
