@@ -341,10 +341,10 @@ export function buildRoof(cells: readonly RoofCellInfo[], warps: readonly Warp[]
       const h = (j: number) => { const x = Math.sin(A[0] * 127.1 + B[2] * 311.7 + k * 74.7 + j * 19.3) * 43758.5453; return x - Math.floor(x); };
       let u = h(1), w = h(2);
       if (u + w > 1) { u = 1 - u; w = 1 - w; }
-      const x = A[0] + (B[0] - A[0]) * u + (C[0] - A[0]) * w, y = A[1] + (B[1] - A[1]) * u + (C[1] - A[1]) * w, z = A[2] + (B[2] - A[2]) * u + (C[2] - A[2]) * w, r = (mid ? 0.05 : 0.028) + 0.02 * h(3), a = h(4) * 6.2832, tone = 0.8 + 0.5 * h(5);
+      const x = A[0] + (B[0] - A[0]) * u + (C[0] - A[0]) * w, y = A[1] + (B[1] - A[1]) * u + (C[1] - A[1]) * w, z = A[2] + (B[2] - A[2]) * u + (C[2] - A[2]) * w, r = (mid ? 0.045 : 0.022) + 0.012 * h(3), a = h(4) * 6.2832, tone = 0.9 + 0.3 * h(5);
       for (const turn of [0, 1.57]) {
         const dx = Math.cos(a + turn) * r, dz = Math.sin(a + turn) * r, face: V3 = [-Math.sin(a + turn), 0.6, Math.cos(a + turn)];
-        const a0 = { ...rv([x - dx, y - 0.005, z - dz], [0, 1, 0], tone * 0.9), o: surf.own[i] }, a1 = { ...rv([x + dx, y - 0.005, z + dz], [0, 1, 0], tone * 0.9), o: surf.own[i] }, tip = { ...rv([x + dz * 0.5, y + 0.05 + 0.05 * h(6), z - dx * 0.5], [0, 1, 0], tone * 1.3), o: surf.own[i] };
+        const a0 = { ...rv([x - dx, y - 0.005, z - dz], [0, 1, 0], tone * 0.9), o: surf.own[i] }, a1 = { ...rv([x + dx, y - 0.005, z + dz], [0, 1, 0], tone * 0.9), o: surf.own[i] }, tip = { ...rv([x + dz * 0.5, y + 0.028 + 0.03 * h(6), z - dx * 0.5], [0, 1, 0], tone * 1.12), o: surf.own[i] };
         push(a0, a1, tip, face); push(a0, a1, tip, [-face[0], -face[1], -face[2]]); // (both sides: a blade is seen from anywhere)
       }
     }
