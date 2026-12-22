@@ -124,7 +124,7 @@ const vehicles = async () => {
     k.build(b, new Builder(), 0, 0, 0, 0, 1);
     let x = 0, y = 0, z = 0;
     for (let i = 0; i < b.pos.length; i += 3) { x = Math.max(x, Math.abs(b.pos[i])); y = Math.max(y, b.pos[i + 1]); z = Math.max(z, Math.abs(b.pos[i + 2])); }
-    entries.push({ name: k.id, size: Math.max(Math.hypot(x, z) * 2.15, y * 1.5), mid: y / 2, views: [car(0.7), car(1.5708), car(-2.3), car(0.7, true)] });
+    entries.push({ name: k.id, size: Math.max(Math.hypot(x, z) * 2.2, y * 1.8), mid: y / 2, views: [car(0.7), car(1.5708), car(-2.3), car(0.7, true)] });
   });
   const boat = (name, size, geo) => {
     const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
