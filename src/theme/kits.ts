@@ -235,6 +235,8 @@ export interface ShellRoofStyle {
   capTone?: number;
   /** Curled tails on the ridge ends and upturned tips on the eave corners. */
   ornaments?: boolean;
+  /** Raise the whole roof (metres): a swept eave dips below the wall tops, whose timbers then showed through. */
+  lift?: number;
   /** Rafter ends under the eaves (near copy only). */
   rafters?: boolean;
 }

@@ -54,7 +54,7 @@ export const lanternTheme: Theme = {
     spires: false,
     taper: 0.13,
     // one-piece roofs (kit/roof2.ts): swept, with heavy ridges, curled ends and rafters
-    shellRoof: { eastern: true, capR: 0.072, capTone: 0.72, ornaments: true, rafters: true },
+    shellRoof: { eastern: true, capR: 0.072, capTone: 0.72, ornaments: true, rafters: true, lift: 0.045 },
     // gassho farmhouses: a thatch roof stands much steeper; a pagoda roof is a low hip, not the tall spire the engine plans
     riseOf: (rise, shingle, tower) => rise * (shingle === 3 ? 1.5 : tower ? 0.62 : 1),
     chimney: { gable: 0, hip: 0 },

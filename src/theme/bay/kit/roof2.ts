@@ -238,6 +238,7 @@ export function buildRoof(cells: readonly RoofCellInfo[], warps: readonly Warp[]
 function roofOf(cells: readonly RoofCellInfo[], warps: readonly Warp[], tier: number, tw: number, st: ShellRoofStyle | undefined): RoofGeo {
   const surf = weldSurface(cells, warps, tier, tw), tris: [RV, RV, RV][] = [];
   if (!surf.tris.length) return { tris };
+  if (st?.lift) for (const p of surf.pos) p[1] += st.lift;
   const { fn, cn } = cornerNormals(surf);
   const zr = (h: number) => 0.8 + 0.2 * Math.pow(Math.min(1, Math.max(0, h / RM)), 0.6);
   const rv = (p: V3, n: V3, s: number, uv?: [number, number]): RV => ({ p, n, s, uv });
@@ -284,7 +285,7 @@ function roofOf(cells: readonly RoofCellInfo[], warps: readonly Warp[], tier: nu
   const chainLen = (ch: number[]) => ch.reduce((a, v, i) => (i ? a + Math.hypot(...sub(surf.pos[v]!, surf.pos[ch[i - 1]!]!)) : 0), 0);
   const joint = new Set([...hubs, ...loops.flat()]);
   // (a swept roof has short stray creases round its curled corners and in the slopes: a cap only where a chain is long, or runs from a junction or edge to another)
-  const caps = st?.ornaments ? chains.filter((ch) => chainLen(ch) > 0.5 || (chainLen(ch) > 0.22 && joint.has(ch[0]!) && joint.has(ch[ch.length - 1]!))) : chains;
+  const caps = st?.ornaments ? chains.filter((ch) => ch.some((v) => surf.hl[v]! > 0.25 * RM) && (chainLen(ch) > 0.5 || (chainLen(ch) > 0.22 && joint.has(ch[0]!) && joint.has(ch[ch.length - 1]!)))) : chains; // (nor along the kink of the swept eave, which runs low and level)
   for (const ch of caps) if (ch.length >= 2) capMesh(tubeSweep(ch.map((v) => [surf.pos[v]![0], surf.pos[v]![1] + 0.012, surf.pos[v]![2]] as V3), capR, seg, false), capTone);
   if (st?.ornaments) {
     // Ends of the ridges and hips at the roof's edge: a high one is a gable end of the main ridge and gets a tall curled tail (shibi), a low one is a hip at an eave corner and turns up into a tip.
