@@ -1,4 +1,4 @@
-import { AdditiveBlending, BufferGeometry, CanvasTexture, Color, Float32BufferAttribute, InstancedMesh, MeshBasicMaterial, MeshLambertMaterial, Object3D, Points, PointsMaterial, type Scene } from 'three';
+import { AdditiveBlending, BufferGeometry, CanvasTexture, Color, Float32BufferAttribute, InstancedMesh, type Material, MeshBasicMaterial, MeshLambertMaterial, Object3D, Points, PointsMaterial, type Scene } from 'three';
 import { PROP_RINGS } from '../config';
 import { ANCHOR_H } from '../town/decor';
 import { theme } from '../theme';
@@ -6,12 +6,13 @@ import { RIVER_TINT } from './town/shader';
 import { withPools } from './pools';
 import { withSeason, type SeasonKind } from './season';
 import { withSway } from './underwater';
-import { Builder, V } from '../theme/geo';
+import { Builder, V, blob, circleSec, sweep } from '../theme/geo';
 import type { TreeKind } from '../theme/types';
 import type { PlacedDecor, PlacedGarden, PlacedLamp, PlacedString, PlacedTree, PropSet } from '../town/props';
 import type { DecorKind } from '../theme/types';
 import { withSkyOcc } from './skyocc';
 import { withLeaves } from './foliage';
+import { createBatch } from './batch';
 import { yardModel, YARD } from '../theme/yard';
 
 /** Tree detail rings (world units from the camera) with a little hysteresis, and the garden detail ring. Beyond the last ring a tree is the 100 triangle blob; the changes are about a pixel at the default camera. */
@@ -20,7 +21,7 @@ const KINDS: TreeKind[] = ['round', 'conifer', 'blossom'];
 const DECOR_KINDS: DecorKind[] = ['bench', 'planter', 'trough', 'pot', 'chair', 'mailbox', 'bike'], DECOR_RING = PROP_RINGS.decor, STRING_RING = PROP_RINGS.strings, DECOR_CAP = 200, STRING_CAP = 80;
 /** Shop trades (#70): stands by the door (small: two levels, nothing beyond 14) and hanging signs. */
 const STAND_RING = PROP_RINGS.stand, SIGN_RING = PROP_RINGS.sign, TRADE_CAP = 80;
-const TREE_CAP = 1200, GARDEN_CAP = 300, YARD_CAP = 5000, YARD_NEAR = 15, YARD_SMALL = 80, LAMP_CAP = 300, PATH_CAP = 400, FEATURE_CAP = 60;
+const TREE_CAP = 1200, GARDEN_CAP = 300, YARD_CAP = 12000, YARD_NEAR = 13, YARD_SMALL = 55, LAMP_CAP = 300, PATH_CAP = 400, FEATURE_CAP = 60;
 /** Courtyard paths, ponds and fountains are tiny: drawn only this close to the camera (world units); courtyard trees and gardens use the usual rings. */
 const COURT_RING = 34;
 
@@ -82,14 +83,27 @@ export function createProps(scene: Scene) {
     group.add(m);
     return m;
   };
-  // Trees: [kind][lod]
+  // Trees: one batch per kind (its own season tint) holding every shape at every level of detail: models[lod * NV + variant]. A tree takes one shape by its seed.
   const white = new Color(1, 1, 1), tint = new Color();
   if (sway) { withSway(treeMats.conifer); withSway(treeMats.blossom); }
-  const NV = theme().props.treeVariants ?? 1; // (mesh variants per species: a tree takes one by its seed)
-  const trees = KINDS.map((k) => [0, 1, 2].map((lod) => Array.from({ length: NV }, (_, v) => { const b = new Builder(); theme().props.tree(b, k, 0, 0, 1, lod, 1 + v); const g = b.geometry(), m = mk(g, TREE_CAP, lod < 2 || theme().props.groundShade === undefined, treeMats[k]); if (g.getAttribute('aLeaf')) for (let i = 0; i < TREE_CAP; i++) m.setColorAt(i, white); return m; }))); // (with a contact shade under them, far trees need no shadow pass)
+  const NV = theme().props.treeVariants ?? 1;
+  const models = KINDS.map((k) => [0, 1, 2].flatMap((lod) => Array.from({ length: NV }, (_, v) => { const b = new Builder(); theme().props.tree(b, k, 0, 0, 1, lod, 1 + v); return b.geometry(); })));
+  const batch = (geos: BufferGeometry[], material: Material, cap: number, cast: boolean) => { const p = createBatch(geos, material, cap); p.mesh.castShadow = cast; p.mesh.receiveShadow = material !== glowMat; group.add(p.mesh); return p; };
+  const trees = KINDS.map((k, i) => batch(models[i]!, treeMats[k], TREE_CAP, false));
+  // Tree shadows: one low-poly stand-in per kind, sized from the far model, instead of a shadow pass over every tree. It sits inside the crown and draws no pixels of its own.
+  const proxy = batch(KINDS.map((_, k) => {
+    const g = models[k]![2 * NV]!; g.computeBoundingBox();
+    const bb = g.boundingBox!, h = bb.max.y, r = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) / 2, b = new Builder();
+    if (k === 1 && r < h * 0.45) sweep(b, [[0, h * 0.15, 0], [0, h * 0.95, 0]], circleSec(r * 0.8, 7), () => [1, 1, 1], { up: [1, 0, 0], round: 0.1, scale: (t) => Math.max(0.05, 1 - t) });
+    else { blob(b, [0, h * 0.68, 0], [r * 0.72, h * 0.24, r * 0.72], () => [1, 1, 1], { rows: 4, cols: 8 }); sweep(b, [[0, 0, 0], [0, h * 0.55, 0]], circleSec(0.06, 4), () => [1, 1, 1], { up: [1, 0, 0] }); }
+    return b.geometry();
+  }), new MeshLambertMaterial({ colorWrite: false, depthWrite: false }), TREE_CAP, true);
+  proxy.mesh.receiveShadow = false;
   // Night glow shells of a theme's trees (Red Dust pods): additive, opacity follows the night; the same placement as the trees.
   const glowTreeMat = new MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false, fog: false });
-  const treeGlows = theme().props.treeGlow ? KINDS.map((k) => [0, 1, 2].map((lod) => Array.from({ length: NV }, () => { const b = new Builder(); if (!theme().props.treeGlow!(b, k, lod)) return null; const m = mk(b.geometry(), TREE_CAP, false, glowTreeMat); m.receiveShadow = false; m.visible = false; return m; }))) : null;
+  const glowModels = theme().props.treeGlow ? KINDS.map((k) => [0, 1, 2].flatMap((lod) => Array.from({ length: NV }, () => { const b = new Builder(); return theme().props.treeGlow!(b, k, lod) ? b.geometry() : null; }))) : null;
+  const glows = glowModels?.map((m) => (m.every((g) => g) ? batch(m as BufferGeometry[], glowTreeMat, TREE_CAP, false) : null)) ?? [];
+  let night = 0;
   // Soft contact shade under trees and gardens: one instanced disc whose alpha fades to the rim.
   const contactDisc = (hex: number, alpha: number, cap: number) => {
     const N = 8, c = new Color(hex).toArray(), pos: number[] = [], rgba: number[] = [];
@@ -104,10 +118,12 @@ export function createProps(scene: Scene) {
   const shade = ink === undefined ? null : contactDisc(ink, 0.55, TREE_CAP + GARDEN_CAP);
   // Gardens: [kind][lod]
   const gardens = [0, 1, 2].map((k) => [0, 1, 2].map((lod) => mk(garden(k, lod, 3).main.geometry(), GARDEN_CAP, false)));
-  // Yards and undergrowth (theme/yard.ts): [kind][variant][lod], near ones cast shadows; the small ones are not drawn once they are under a few pixels. A soft contact disc sits under the solid ones.
+  // Yards and undergrowth (theme/yard.ts): [kind][variant][lod], the small ones are not drawn once they are under a few pixels. A soft contact disc sits under the solid ones.
   const ys = theme().props.yard, yardMat = withLeaves(lambert('prop'));
-  const yards = ys ? Object.values(YARD).map((k) => [0, 1].map((v) => [0, 1].map((lod) => { const b = new Builder(); yardModel(b, theme().props, ys, k, v, lod); const m = mk(b.geometry(), YARD_CAP, lod === 0 && k !== YARD.tuft && k !== YARD.stones, yardMat); m.visible = false; return m; }))) : [];
-  const yardShade = ys ? contactDisc(0x14200c, 0.42, YARD_CAP * 2) : null;
+  // models: two per kind that has two looks, near then far
+  const yardGeo: BufferGeometry[] = [], yardAt = ys ? Object.values(YARD).map((k) => Array.from({ length: k === YARD.bush || k === YARD.flowers || k === YARD.store ? 2 : 1 }, (_, v) => [0, 1].map((lod) => { const b = new Builder(); yardModel(b, theme().props, ys, k, v, lod); return yardGeo.push(b.geometry()) - 1; }))) : [];
+  const yard = ys ? batch(yardGeo, yardMat, YARD_CAP, false) : null;
+  const yardShade = ys ? contactDisc(0x14200c, 0.42, YARD_CAP) : null;
   // Courtyards: paths, flagstone rounds, ponds and fountains (stone and water meshes; the water carries the river shader: same tint, glints and swell).
   const stripB = new Builder(); theme().props.pathStrip(stripB);
   const roundB = new Builder(); theme().props.pathRound(roundB);
@@ -180,17 +196,21 @@ export function createProps(scene: Scene) {
   function update(cx: number, cy: number, cz: number) {
     if (!dirty && Math.hypot(cx - lastCam[0], cy - lastCam[1], cz - lastCam[2]) < 0.3) return;
     dirty = false; lastCam = [cx, cy, cz];
-    const n = KINDS.map(() => [0, 1, 2].map(() => new Array<number>(NV).fill(0))), d = (x: number, y: number, hh: number) => Math.hypot(cx - x, cy - hh, cz + y);
+    const d = (x: number, y: number, hh: number) => Math.hypot(cx - x, cy - hh, cz + y);
+    for (const p of [...trees, ...glows, proxy]) p?.begin();
     set_.trees.forEach((t, i) => {
       const dist = d(t.x, t.y, 0.7 * theme().props.treeSizes[t.size]! * (t.scale ?? 1) + (t.z ?? 0)) / (t.scale ?? 1), prev = treeLod[i]!; // a small tree (clump member) drops detail sooner: its rings shrink with its scale
       let lod = dist < TREE_LOD[0]! ? 0 : dist < TREE_LOD[1]! ? 1 : 2;
       if (prev !== 255 && lod !== prev) { const edge = TREE_LOD[Math.min(lod, prev)]!; if (Math.abs(dist - edge) < HYST) lod = prev; } // hysteresis at the ring edge
       treeLod[i] = lod;
-      const v = Math.abs(t.seed) % NV, m = trees[t.kind]![lod]![v]!, c = n[t.kind]![lod]![v]!++, j = jit(t);
-      if (c < TREE_CAP) { place(m, c, t.x, t.y, j.yaw, j.sx, j.sy, t.z); if (m.instanceColor) { const w = ((t.seed * 53) % 100) / 100 - 0.5, l = 1 + (((t.seed * 29) % 100) / 100 - 0.5) * 0.24; m.setColorAt(c, tint.setRGB(l * (1 + w * 0.2), l, l * (1 - w * 0.16))); m.instanceColor.needsUpdate = true; } const gm = treeGlows?.[t.kind]![lod]![v]; if (gm) { gm.instanceMatrix.array.set(m.instanceMatrix.array.subarray(c * 16, c * 16 + 16), c * 16); } }
+      const model = lod * NV + (Math.abs(t.seed) % NV), j = jit(t), w = ((t.seed * 53) % 100) / 100 - 0.5, l = 1 + (((t.seed * 29) % 100) / 100 - 0.5) * 0.24;
+      o.position.set(t.x, t.z ?? 0, -t.y); o.rotation.set(0, j.yaw, 0); o.scale.set(j.sx, j.sy, j.sx); o.updateMatrix();
+      trees[t.kind]!.put(model, o.matrix, models[t.kind]![model]!.getAttribute('aLeaf') ? tint.setRGB(l * (1 + w * 0.2), l, l * (1 - w * 0.16)) : white);
+      glows[t.kind]?.put(model, o.matrix);
+      proxy.put(t.kind, o.matrix);
     });
-    if (treeGlows) treeGlows.forEach((ls, k) => ls.forEach((vs, l) => vs.forEach((gm, v) => { if (gm) { gm.count = Math.min(TREE_CAP, n[k]![l]![v]!); gm.instanceMatrix.needsUpdate = true; } })));
-    trees.forEach((ls, k) => ls.forEach((vs, l) => vs.forEach((m, v) => { m.count = Math.min(TREE_CAP, n[k]![l]![v]!); m.instanceMatrix.needsUpdate = true; })));
+    for (const p of [...trees, ...glows, proxy]) p?.end();
+    for (const p of glows) if (p) p.mesh.visible &&= night > 0.02;
     const g = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
     set_.gardens.forEach((p, i) => {
       const dg = d(p.x, p.y, 0.1 + (p.z ?? 0)), prev = gardenLod[i]!;
@@ -206,17 +226,17 @@ export function createProps(scene: Scene) {
       for (const p of set_.gardens.slice(0, GARDEN_CAP)) place(shade, k++, p.x, p.y, 0, 0.55, 1, p.z);
       shade.count = k; shade.instanceMatrix.needsUpdate = true;
     }
-    if (yardShade) {
-      const yn = yards.map(() => [[0, 0], [0, 0]]);
+    if (yard && yardShade) {
       let ns = 0;
+      yard.begin();
       for (const p of set_.yard) {
         const dy = d(p.x, p.y, p.z ?? 0), small = p.kind === YARD.tuft || p.kind === YARD.flowers || p.kind === YARD.stones;
         if (small && dy > YARD_SMALL) continue;
-        const lod = dy < YARD_NEAR ? 0 : 1, c = yn[p.kind]![p.variant]![lod]!++;
-        if (c < YARD_CAP) place(yards[p.kind]![p.variant]![lod]!, c, p.x, p.y, p.yaw, p.s, p.s, p.z);
-        if (!small && p.kind !== YARD.fence && ns < YARD_CAP * 2) place(yardShade, ns++, p.x, p.y, 0, (p.kind === YARD.hedge ? 0.45 : 0.3) * p.s, 1, p.z);
+        o.position.set(p.x, p.z ?? 0, -p.y); o.rotation.set(0, p.yaw, 0); o.scale.setScalar(p.s); o.updateMatrix();
+        yard.put(yardAt[p.kind]![p.variant % yardAt[p.kind]!.length]![dy < YARD_NEAR ? 0 : 1]!, o.matrix);
+        if (!small && p.kind !== YARD.fence && ns < YARD_CAP) place(yardShade, ns++, p.x, p.y, 0, (p.kind === YARD.hedge ? 0.45 : 0.3) * p.s, 1, p.z);
       }
-      yards.forEach((vs, k) => vs.forEach((ls, v) => ls.forEach((m, l) => { m.count = Math.min(YARD_CAP, yn[k]![v]![l]!); m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; })));
+      yard.end();
       yardShade.count = ns; yardShade.instanceMatrix.needsUpdate = true;
     }
     // Street decor: wall props in two detail levels and nothing beyond; strings the same with their own rings.
@@ -284,7 +304,7 @@ export function createProps(scene: Scene) {
     (halo.material as PointsMaterial).opacity = 0.9 * v;
     (stringHalo.material as PointsMaterial).opacity = 0.8 * v;
     glowMat.color.setScalar(0.55 + 0.45 * v);
-    if (treeGlows) { glowTreeMat.opacity = 0.5 * v; for (const gm of treeGlows.flat(2)) if (gm) gm.visible = v > 0.02; }
+    night = v; glowTreeMat.opacity = 0.5 * v; for (const p of glows) if (p) p.mesh.visible = v > 0.02 && trees.some((t) => t.mesh.visible);
   }
   const meshes = () => group.children.filter((c): c is InstancedMesh => (c as InstancedMesh).isInstancedMesh);
   const triangles = () => meshes().reduce((s, m) => s + (m.geometry.index ? m.geometry.index.count / 3 : 0) * m.count, 0);

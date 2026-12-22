@@ -63,6 +63,9 @@ export function withSkyOcc<M extends Material>(m: M, water = false): M {
 #ifdef USE_INSTANCING
 sw = instanceMatrix * sw;
 #endif
+#ifdef USE_BATCHING
+sw = batchingMatrix * sw;
+#endif
 vSkyW = (modelMatrix * sw).xyz; }`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vSkyW;\n${PARS}`)

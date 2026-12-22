@@ -38,7 +38,7 @@ export function withLeaves<M extends Material>(m: M): M {
     before.call(m, sh, r);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float aLeaf;\nvarying vec3 vLeafP;\nvarying float vLeaf;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLeaf = aLeaf;\nvLeafP = position;\n#ifdef USE_INSTANCING\nvLeafP += instanceMatrix[3].xyz * 0.37;\n#endif');
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLeaf = aLeaf;\nvLeafP = position;\n#ifdef USE_INSTANCING\nvLeafP += instanceMatrix[3].xyz * 0.37;\n#endif\n#ifdef USE_BATCHING\nvLeafP += batchingMatrix[3].xyz * 0.37;\n#endif');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>\n${PARS}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${BODY}`);

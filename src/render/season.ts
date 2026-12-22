@@ -76,7 +76,7 @@ export function withSeason<M extends Material>(m: M, kind: SeasonKind): M {
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${CAP_SINK}`);
     if (tree) sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying float vSeason;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\nvSeason = fract(sin(dot(instanceMatrix[3].xz, vec2(12.9898, 78.233))) * 43758.5453);\n#else\nvSeason = 0.0;\n#endif');
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\nvSeason = fract(sin(dot(instanceMatrix[3].xz, vec2(12.9898, 78.233))) * 43758.5453);\n#elif defined(USE_BATCHING)\nvSeason = fract(sin(dot(batchingMatrix[3].xz, vec2(12.9898, 78.233))) * 43758.5453);\n#else\nvSeason = 0.0;\n#endif');
     if (ground) sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vSeasonW;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSeasonW = (modelMatrix * vec4(position, 1.0)).xyz;');

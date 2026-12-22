@@ -305,7 +305,7 @@ function placeYard(grid: Grid, occ: Occupancy, nbrs: number[][], homeAt: Readonl
     const weights = home === undefined ? st.open : st.home, sum = weights.reduce((a, b) => a + b, 0);
     const reach = 0.62 * Math.min(...nbrs[v]!.map((u) => Math.hypot(P[u * 2]! - vx, P[u * 2 + 1]! - vy)));
     const facing = home === undefined ? rng() * 6.2832 : Math.atan2(P[home * 2 + 1]! - vy, P[home * 2]! - vx);
-    const want = home === undefined ? 6 : 10, mine: PlacedYard[] = [];
+    const want = home === undefined ? 4 : 8, mine: PlacedYard[] = [];
     for (let i = 0; i < want * 3 && mine.length < want; i++) {
       let pick = rng() * sum, kind = 0;
       while (kind < weights.length - 1 && (pick -= weights[kind]!) > 0) kind++;
