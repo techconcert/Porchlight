@@ -17,6 +17,7 @@ export class TownData {
   private readonly nbrs: number[][];
   private version = -1;
   private siteSeed = NaN;
+  private bridgeVersion = 0;
 
   /** `seed`: the seed sites are placed by (the map seed, or the last Generate seed); `planted`: vertices the player planted, which stay clear. */
   constructor(private readonly grid: Grid, private readonly occ: Occupancy, private readonly source: { buildings: Building[]; version: number }, private readonly seed: () => number = () => 0, private readonly planted: () => ReadonlyMap<number, unknown> = () => new Map(), private readonly fields: () => ReadonlySet<number> = () => new Set()) {
@@ -34,8 +35,9 @@ export class TownData {
   /** Rebuild the graphs if the town changed since last time (call once per frame). Returns true if rebuilt. */
   update(): boolean {
     const seed = this.seed();
-    if (this.version === this.source.version && (seed === this.siteSeed || !siteKit())) return false;
+    if (this.version === this.source.version && this.bridgeVersion === this.occ.bridgeVersion && (seed === this.siteSeed || !siteKit())) return false;
     this.version = this.source.version;
+    this.bridgeVersion = this.occ.bridgeVersion;
     this.siteSeed = seed;
     this.roads = buildRoadGraph(this.grid, this.occ, this.nbrs, this.buildings);
     this.walks = buildWalkGraph(this.grid, this.occ, this.nbrs, this.buildings);

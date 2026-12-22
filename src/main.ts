@@ -1,5 +1,9 @@
 import { Raycaster, Vector2, Vector3 } from 'three';
-import { buildGrid, locateQuad, quadParams, vertexNeighbors } from './grid/grid';
+import { locateQuad, locateVertex, quadParams, vertexNeighbors, type Grid } from './grid/grid';
+import { makeWorldGrid } from './grid/worldgrid';
+import { breakIsland, raiseIsland } from './town/islands';
+import { canBridge, islandsOf, snapLanding, tieBridge } from './town/bridges';
+import { createSkyBridges } from './render/skybridge';
 import { createWorld } from './world';
 import { levelOfHit, vertexOfHit } from './grid/pick';
 import { SEA } from './grid/occupancy';
@@ -34,7 +38,7 @@ import { createVillageView } from './render/village';
 import { createSitesView } from './render/sites';
 import { fieldMarksAt, isSiteJob, jobWords, placeSites } from './town/sites';
 import * as config from './config';
-import { FLOOR_HEIGHT, GRID_RADIUS, GRID_SEED, LATTICE_EDGE, RELAX_ITERATIONS, START_HOUR } from './config';
+import { FLOOR_HEIGHT, GRID_SEED, START_HOUR } from './config';
 import { theme } from './theme';
 import { hasWater } from './theme/surround';
 import { bootWorld, worldDetail } from './theme/boot';
@@ -76,7 +80,7 @@ await bootWorld();
 migrateLegacy(); // (R9-TS-13) the Release 8 save, book, finds and ideas move into the Bay's slot
 document.title = activeWorld().name;
 
-const firstGrid = buildGrid({ radius: GRID_RADIUS, seed: GRID_SEED, edge: LATTICE_EDGE, relaxIterations: RELAX_ITERATIONS });
+const firstGrid = makeWorldGrid(GRID_SEED);
 const view = createScene(document.body, firstGrid);
 let w = createWorld(view.scene, GRID_SEED, START_HOUR, firstGrid, (q, on) => view.setHole(q, on));
 view.setTerrain(undefined, (v) => w.occ.groundY(v)); // the plinth follows the terrain levels of the current world
@@ -165,9 +169,10 @@ const toolbar = createToolbar(document.body, (t) => { levels.show(!!tubeRules &&
 const tags = createTags({ colours: document.querySelector<HTMLElement>('#colours')!, world: () => w, hour: () => clock.hour, changed: () => { sound.chime('paint'); share.changed(); } });
 
 /** Clear the whole town: dispose the old world, build a fresh grid with a new seed, reset the clock and overlays. */
-function resetMap(seed?: number) {
+function resetMap(seed?: number, grid?: Grid) {
   w.dispose();
-  w = createWorld(view.scene, typeof seed === 'number' ? seed : newSeed(), START_HOUR, undefined, (q, on) => view.setHole(q, on));
+  bridgeFrom = -1;
+  w = createWorld(view.scene, typeof seed === 'number' ? seed : newSeed(), START_HOUR, grid, (q, on) => view.setHole(q, on));
   view.setGrid(w.grid); // (rebuilds the plinth on the new world's terrain)
   weather.setGrid(w.grid); days.clear(); // (#85)
   openSea.set(w.seed, w.grid, view.controls.maxDistance);
@@ -189,6 +194,55 @@ function resetMap(seed?: number) {
   drawCrossings(w.data);
   debug.update(w.data);
   refreshProps();
+}
+/** Floating islands (#203): raise or break land at v. The grid changes in place and the world's occupancy and graphs are made again over it, keeping everything that may still stand. */
+function reland(v: number, up: boolean) {
+  if (!(up ? raiseIsland(w.grid, v) : breakIsland(w.grid, v))) return;
+  const old = w;
+  old.dispose();
+  const next = createWorld(view.scene, old.seed, clock.hour, old.grid, (q, on) => view.setHole(q, on));
+  next.occ.copyFrom(old.occ);
+  next.occ.prune();
+  // a bridge whose landing fell, or whose two ends are now one island, comes down
+  const isle = islandsOf(next.grid);
+  next.occ.removeBridges((b) => isle[b.a] === -1 || isle[b.b] === -1 || isle[b.a] === isle[b.b] || !next.occ.hasRoad(b.a) || !next.occ.hasRoad(b.b));
+  for (const [k, x] of old.planted) if (next.grid.terrain[k] === 0) next.planted.set(k, x);
+  for (const [k, x] of old.names) next.names.set(k, x);
+  for (const [k, x] of old.town.signs) next.town.signs.set(k, x);
+  next.treeSeed = old.treeSeed;
+  next.genSeed = old.genSeed;
+  w = next;
+  view.setGrid(w.grid);
+  weather.setGrid(w.grid);
+  events.clear();
+  bubbles.clear();
+  stopFollow();
+  bridgeFrom = -1;
+  w.town.rebuildAll();
+  drawCrossings(w.data);
+  refreshProps();
+  sound.chime(up ? 'raise' : 'lower');
+}
+/** The first landing picked with the Bridge tool (-1: none). */
+let bridgeFrom = -1;
+const skyBridges = createSkyBridges(view.scene);
+/** A tap with the Bridge tool: pick one island's edge, then another's. */
+function bridgeTap(v: number) {
+  const isle = islandsOf(w.grid);
+  if (bridgeFrom >= 0 && isle[v]! >= 0 && isle[v] !== isle[bridgeFrom]) {
+    const to = snapLanding(w.grid, w.occ, isle, v, bridgeFrom);
+    if (to >= 0 && canBridge(w.grid, w.occ, isle, bridgeFrom, to) && tieBridge(w.occ, nbrs, bridgeFrom, to)) {
+      bridgeFrom = -1;
+      w.town.rebuildAll();
+      w.data.invalidate();
+      sound.chime('road');
+      share.changed();
+    }
+    return refreshHover();
+  }
+  bridgeFrom = snapLanding(w.grid, w.occ, isle, v);
+  if (bridgeFrom >= 0) sound.chime('paint');
+  refreshHover();
 }
 /** Generate: remove what the generator placed before (if anything) and fill the empty island with a new seeded town around the player's builds. */
 function generate(seed = newSeed(GEN_BITS)) { // (short seeds make short island codes, R8 #99)
@@ -258,6 +312,19 @@ function pick(clientX: number, clientY: number): number {
   ray.setFromCamera(ndc, view.camera);
   const { grid, occ } = w;
   const hit = ray.intersectObjects([view.ground, view.sea.shore, w.town.group], true)[0];
+  if (w.grid.islands && (toolbar.tool === 'raise' || (!hit && (toolbar.tool === 'bridge' || toolbar.tool === 'lower' || toolbar.tool === 'house' || toolbar.tool === 'shop' || toolbar.tool === 'pier')))) {
+    // open sky: the point where the ray crosses the height of the island nearest to it
+    let y = 0, v = -1;
+    for (let i = 0; i < 3; i++) {
+      const t = (y - ray.ray.origin.y) / ray.ray.direction.y;
+      if (!(t > 0)) return -1;
+      v = locateVertex(w.grid, ray.ray.origin.x + ray.ray.direction.x * t, -(ray.ray.origin.z + ray.ray.direction.z * t));
+      if (v < 0) return -1;
+      y = w.occ.groundY(v);
+    }
+    pickedY = 0; pickedLevel = 0;
+    return w.grid.boundary[v] ? -1 : v;
+  }
   if (!hit) return -1;
   // Building hit: a wall or roof standing more than 0.3 above the ground under it (a slope is not a building).
   const building = hit.object !== view.ground && hit.object !== view.sea.shore && !!hit.face && (hit.face.normal.y < 0.9 || hit.point.y - w.groundAt(hit.point.x, -hit.point.z) > 0.3);
@@ -266,7 +333,7 @@ function pick(clientX: number, clientY: number): number {
   if (v < 0) return -1;
   pickedY = hit.point.y - (building ? occ.groundY(v) : w.groundAt(hit.point.x, -hit.point.z)); // (heights count from the ground the stack stands on, so Demolish and gap filling work on a hill)
   pickedLevel = levelOfHit(pickedY, hit.face ? hit.face.normal.y : 1);
-  return occ.buildable(v) || occ.shallow(v) ? v : -1;
+  return occ.buildable(v) || occ.shallow(v) || (!!grid.islands && (toolbar.tool === 'raise' || toolbar.tool === 'lower') && !grid.boundary[v]) ? v : -1;
 }
 
 function refreshHover() {
@@ -278,6 +345,10 @@ function refreshHover() {
   if (gap >= 0) return view.setHover(hovered, g + gap * FLOOR_HEIGHT, g + (gap + 1) * FLOOR_HEIGHT); // refills the gap under the cursor
   // Build tools glow only where the edit can happen (no glow above a house at the floor cap, on water or on a built road); Demolish shows exactly what will go (top floor, or the road / river tile).
   if (toolbar.tool === 'paint') return f > 0 ? view.setHover(hovered, g, g + f * FLOOR_HEIGHT) : view.setHover(-1, 0); // the whole stack glows: paint takes the building
+  if (w.grid.islands && (toolbar.tool === 'raise' || toolbar.tool === 'lower' || toolbar.tool === 'bridge')) {
+    if (toolbar.tool === 'lower' && w.grid.terrain[hovered] !== 0) return view.setHover(-1, 0);
+    return view.setHover(hovered, g, g + 0.14);
+  }
   if (toolbar.tool === 'field') return view.setHover(fieldAt(hovered) ? hovered : -1, 0, 0.12, true);
   if (toolbar.tool === 'tree') return view.setHover(treeAt(hovered) ? hovered : -1, 0, 0.12, true); // warm where a tree can go, nothing where it cannot
   if (toolbar.tool === 'raise' || toolbar.tool === 'lower') return view.setHover(toolbar.tool === 'raise' ? (occ.canRaise(hovered) ? hovered : -1) : (occ.canLower(hovered) ? hovered : -1), 0, 0.12, true);
@@ -297,6 +368,7 @@ function refreshHover() {
 /** Birds near an edit take off. */
 const scatter = (v: number) => w.wildlife.scatter(w.grid.positions[v * 2]!, w.grid.positions[v * 2 + 1]!);
 const remove = (v: number) => {
+  if (w.occ.removeBridges((b) => b.a === v || b.b === v)) { w.data.invalidate(); sound.chime('demolish'); share.changed(); return refreshHover(); } // a bridge goes at either of its ends
   const marks = fieldMarksAt(w.data.sites, v);
   if (marks.length) { for (const m of marks) w.fields.delete(m); w.data.invalidate(); sound.chime('demolish'); refreshProps(); return refreshHover(); } // a field the player laid out goes with one click
   if (w.occ.ground(v) === 0 && w.planted.delete(v)) { sound.chime('demolish'); refreshProps(); return refreshHover(); } // a planted tree goes only when nothing else stands there
@@ -308,6 +380,7 @@ const remove = (v: number) => {
 
 /** Raise or Lower the terrain at v (the whole house block when it holds one): rebuild the plinth around it and re-seat the props. */
 const lift = (v: number, up: boolean) => {
+  if (w.grid.islands) { reland(v, up); share.changed(); return refreshHover(); }
   const qs = liftTerrain(w, nbrs, v, up, performance.now());
   if (qs) { view.setTerrain(qs); refreshProps(); scatter(v); sound.chime(up ? 'raise' : 'lower'); }
   refreshHover();
@@ -373,6 +446,7 @@ attachPointer({
     if (photo.active) return;
     if (toolbar.tool === 'demolish') return remove(v);
     if (toolbar.tool === 'raise' || toolbar.tool === 'lower') return lift(v, toolbar.tool === 'raise');
+    if (toolbar.tool === 'bridge') return bridgeTap(v);
     const { occ } = w;
     const tool = toolbar.tool;
     if (tool === 'paint' && tags.active) return tags.edit(v);
@@ -442,6 +516,8 @@ view.renderer.setAnimationLoop((now) => {
   eventsView.update(events, view.camera.position, now / 1000, light.home);
   tubesView.sync(w.grid, w.occ, w.town.version);
   tubesView.setLight(light.sunI);
+  skyBridges.sync(w.grid, w.occ, w.town.version);
+  skyBridges.setNight(light.home);
   if (domesView) { domesView.sync(w.grid, w.occ, w.town.version); domesView.update(view.camera); }
   village.update(view.camera.position, now / 1000, { town: w.town, hour: clock.hour, season });
   sitesView.update(view.camera.position, season, clock.hour);
@@ -480,7 +556,7 @@ const project = (v: number, y = 0): [number, number] => {
 
 if (import.meta.env.DEV) {
   const handle = { weather, sky, days, events, eventsView, village, sitesView, tags, share, book, ideas, sound, photo, bubbles, follow: { start: startFollow, stop: stopFollow, get key() { return following; }, residentAt }, openSea, seaLife, colours, config, wild, ray, V3: Vector3, figures, carMeshes, props, debug, view, toolbar, renderer: view.renderer, project, pick, resetMap, generate, edit: (v: number, mode: 'add' | 'remove', fn: () => boolean) => w.town.edit(v, mode, fn, performance.now()), clock };
-  for (const k of ['grid', 'occ', 'town', 'data', 'peds', 'traffic', 'planted', 'fields', 'wildlife'] as const) Object.defineProperty(handle, k, { get: () => w[k], enumerable: true });
+  for (const k of ['grid', 'occ', 'town', 'data', 'peds', 'traffic', 'planted', 'fields', 'wildlife', 'seed', 'genSeed', 'treeSeed', 'names'] as const) Object.defineProperty(handle, k, { get: () => w[k], enumerable: true });
   Object.assign(window, { porchlight: handle });
   Object.assign(handle, { beachFinds }); // (#81)
   Object.assign(handle, { ferry }); // (#82)

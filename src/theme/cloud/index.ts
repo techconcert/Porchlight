@@ -28,6 +28,7 @@ function floorsAt(n: number, r: number): number { return n < 0.06 ? 3 : n < 0.34
 export const cloudTheme: Theme = {
   ...bayTheme,
   id: 'cloudrest',
+  islands: true,
   palette, sky, surround, openSea, sound, tools, text, keeps, ambience, mobility, residents, props, sites,
   trades: tradeKit,
   kit: { ...bayTheme.kit, building, ground },

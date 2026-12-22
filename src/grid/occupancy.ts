@@ -93,13 +93,13 @@ export class Occupancy {
   level(v: number): number {
     return this.level_[v]!;
   }
-  /** Ground height of v: (level - 1) * LEVEL_H. */
+  /** Ground height of v: (level - 1) * LEVEL_H, plus the height its floating island stands at (#203). */
   groundY(v: number): number {
-    return (this.level_[v]! - 1) * LEVEL_H;
+    return (this.level_[v]! - 1) * LEVEL_H + (this.grid.lift?.[v] ?? 0);
   }
   /** Is any vertex above level 1? Flat towns skip all height work. */
   get relief(): boolean {
-    return this.raised_ > 0;
+    return this.raised_ > 0 || this.grid.lift !== undefined;
   }
   /** R0: coastal, tip, boundary and non-land vertices are always level 1. */
   private pinned(v: number): boolean {
@@ -442,6 +442,41 @@ export class Occupancy {
     return true;
   }
 
+  // ---- sky bridges (#203): pairs of landing vertices on different islands. The rules of what may be joined are in town/bridges.ts.
+  bridges: { a: number; b: number; generated: boolean }[] = [];
+  /** Counts bridge edits, so the renderer and the walk graph know when to rebuild. */
+  bridgeVersion = 0;
+  addBridge(a: number, b: number): void { this.bridges.push({ a, b, generated: this.generating }); this.bridgeVersion++; }
+  removeBridges(drop: (br: { a: number; b: number; generated: boolean }) => boolean): number {
+    const n = this.bridges.length;
+    this.bridges = this.bridges.filter((br) => !drop(br));
+    if (n !== this.bridges.length) this.bridgeVersion++;
+    return n - this.bridges.length;
+  }
+  /** After the land changed under a town (#203): clear every vertex whose content may no longer stand there, until everything left passes `sound()`. */
+  prune(): void {
+    for (let again = true; again; ) {
+      again = false;
+      for (let v = 0; v < this.grid.vertexCount; v++) {
+        if (this.soundAt(v)) continue;
+        let n = this.floors_[v]!;
+        while (n > 0) this.clearLevel(v, --n);
+        this.floors_[v] = 0; this.gap_[v] = 0; this.road_[v] = 0; this.river_[v] = 0; this.pier_[v] = 0;
+        if (this.level_[v]! > 1 && this.pinned(v)) { this.level_[v] = 1; this.raised_--; }
+        again = true;
+      }
+    }
+  }
+  /** Copy every cell, paint and bridge from another occupancy of the same grid. */
+  copyFrom(o: Occupancy): void {
+    for (let v = 0; v < this.grid.vertexCount; v++) {
+      this.setRaw(v, o.raw(v));
+      for (let l = 0; l < this.maxFloors; l++) this.setPaint(v, l, o.paint(v, l));
+    }
+    this.bridges = o.bridges.map((b) => ({ ...b }));
+    this.bridgeVersion++;
+  }
+
   // ---- tubes (R13): level-aware walkways. Storey s of a tube is the storey of the buildings it touches (0 = ground floor); nothing about them touches the rules of roads, houses or the Bay.
   /** Bit mask of the storeys with a tube at v. */
   tubeMask(v: number): number { return this.tubes_[v]!; }
@@ -506,20 +541,21 @@ export class Occupancy {
   }
   /** Does everything stored satisfy the building rules? For state that did not come through the edit methods. */
   sound(): boolean {
-    for (let v = 0; v < this.grid.vertexCount; v++) {
-      const n = this.floors_[v]!, road = this.road_[v] === 1, river = this.river_[v] === 1, pier = this.pier_[v] === 1, land = this.grid.terrain[v] === LAND;
-      const level = this.level_[v]!, built = n > 0 || road || river || pier;
-      if (n > this.maxFloors || level < 1 || level > MAX_LEVEL || (level > 1 && this.pinned(v))) return false;
-      if (built && !this.buildable(v) && !this.shallow(v)) return false;
-      const gap = this.gap_[v]!, solid = n ? ((1 << n) - 1) & ~gap : 0;
-      if ((gap & ~(n ? (1 << (n - 1)) - 1 : 0)) !== 0 || (this.shop_[v]! & ~solid) !== 0) return false;
-      if (n > 0 && (road || river || pier || (!land && (n < 2 || (gap & 1) === 0 || this.riverNear(v))))) return false;
-      if (pier && (road || river || !this.shoreSite(v) || this.riverNear(v))) return false;
-      if (river && !this.riverSite(v)) return false;
-      if (road && !land && (this.grid.bed[v]! < SEA_Y - ROAD_DEPTH || !this.shoreSite(v) || this.riverNear(v))) return false;
-      if (!this.levelsOk(v)) return false;
-    }
+    for (let v = 0; v < this.grid.vertexCount; v++) if (!this.soundAt(v)) return false;
     return true;
+  }
+  private soundAt(v: number): boolean {
+    const n = this.floors_[v]!, road = this.road_[v] === 1, river = this.river_[v] === 1, pier = this.pier_[v] === 1, land = this.grid.terrain[v] === LAND;
+    const level = this.level_[v]!, built = n > 0 || road || river || pier;
+    if (n > this.maxFloors || level < 1 || level > MAX_LEVEL || (level > 1 && this.pinned(v))) return false;
+    if (built && !this.buildable(v) && !this.shallow(v)) return false;
+    const gap = this.gap_[v]!, solid = n ? ((1 << n) - 1) & ~gap : 0;
+    if ((gap & ~(n ? (1 << (n - 1)) - 1 : 0)) !== 0 || (this.shop_[v]! & ~solid) !== 0) return false;
+    if (n > 0 && (road || river || pier || (!land && (n < 2 || (gap & 1) === 0 || this.riverNear(v))))) return false;
+    if (pier && (road || river || !this.shoreSite(v) || this.riverNear(v))) return false;
+    if (river && !this.riverSite(v)) return false;
+    if (road && !land && (this.grid.bed[v]! < SEA_Y - ROAD_DEPTH || !this.shoreSite(v) || this.riverNear(v))) return false;
+    return this.levelsOk(v);
   }
 
   private clearLevel(v: number, level: number): void {
