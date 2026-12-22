@@ -1,14 +1,15 @@
 // Lantern Valley mobility (R9-LV-05, #148): palanquins (kago) carried by two bearers and porters with shoulder poles are the common traffic; ox carts and Chinese wheelbarrows are rare. No rickshaws, no bicycles.
 // Procedural, rounded, low-poly, three levels of detail, car-sized footprint (about 0.6 long, 0.22 wide before the 1.1 scale), heading +x. A palanquin and an ox cart park (at a rest); a porter and a wheelbarrow do not.
+import { residents } from './residents';
+import { placeFigure } from '../people';
 import { Builder, V, RGB, col, mulc, mixc, blob, sweep, circleSec, roundRect, beam, dome } from '../geo';
 import type { MobilityKit, VehicleKind } from '../kits';
 
 const SC = 1.1;
 const bamboo = col(0xb8a458), bambooD = col(0x8a7a40), wood = col(0x8a6240), woodD = col(0x5a3e2b), rope = col(0xcdbf98), straw = col(0xd8c07a), strawD = col(0xb89c5c);
-const SKIN = [col(0xf2c9a5), col(0xdfaa84), col(0xb98060), col(0xf6d6b4)];
 /** Bearers' and porters' clothes: indigo, undyed hemp, brown, with a lacquer red sash now and then. */
 const JACKETS = [col(0x2f4a6e), col(0x3b5a82), col(0xc9bb98), col(0x6a5238), col(0x4a5a68), col(0xd8cfb4)];
-const LACQ = col(0x7a2420), RED = col(0xc84a2e);
+const LACQ = col(0x7a2420);
 /** Palanquin cloth: indigo, madder, undyed with a dark border. */
 const CURTAINS = [col(0x2f4a6e), col(0xa8483a), col(0xd8cfb4), col(0x4a6a58)];
 const seedPick = <T>(a: readonly T[], seed: number, k = 0): T => a[(((seed + k) * 2654435761) >>> 0) % a.length]!;
@@ -21,27 +22,9 @@ function withFrame(b: Builder, g: Builder, x: number, z: number, yaw: number, fn
   try { fn(); } finally { b.xf = xf; g.xf = gxf; }
 }
 
-/**
- * A walking man facing +x at (x, z), about 0.27 tall: legs in stride, a tunic in `coat`, a head and a wide conical straw hat. `lift` raises the near arm to a pole on the shoulder (y of the pole).
- */
-function bearer(b: Builder, x: number, z: number, lod: number, coat: RGB, skin: RGB, stride: number, sash: boolean, poleY = 0): void {
-  if (lod === 2) {
-    blob(b, [x, 0.1, z], [0.032, 0.085, 0.03], () => coat, { rows: 2, cols: 5 });
-    blob(b, [x, 0.235, z], [0.05, 0.022, 0.05], () => straw, { rows: 2, cols: 6 });
-    return;
-  }
-  const seg = lod === 0 ? 6 : 4, tr = mulc(coat, 0.7);
-  for (const sg of [-1, 1]) {
-    const sw = stride * sg * 0.025;
-    sweep(b, [[x + sw, 0.075, z + sg * 0.014], [x + sw * 1.1, 0.01, z + sg * 0.014]], circleSec(0.014, seg), () => tr, { up: [0, 0, 1], round: 0.5, full: true });
-    blob(b, [x + sw * 1.15 + 0.008, 0.008, z + sg * 0.014], [0.02, 0.01, 0.014], () => woodD, { rows: 2, cols: 5 });
-  }
-  sweep(b, [[x, 0.06, z], [x, 0.12, z], [x, 0.175, z]], circleSec(0.04, lod ? 6 : 9), (t) => mulc(coat, 0.85 + 0.2 * t), { up: [1, 0, 0], round: 0.8, full: true, scale: (t) => 1.1 - 0.3 * t });
-  if (sash) blob(b, [x, 0.092, z], [0.042, 0.009, 0.042], () => RED, { rows: 2, cols: 7 });
-  blob(b, [x, 0.18, z], [0.036, 0.022, 0.044], () => mulc(coat, 1.05), { rows: 2, cols: lod ? 5 : 7 }); // shoulders
-  blob(b, [x + 0.004, 0.215, z], [0.025, 0.027, 0.024], () => skin, { rows: lod ? 2 : 4, cols: lod ? 6 : 8 });
-  dome(b, [x, 0.228, z], [0, 1, 0], [1, 0, 0], 0.056, 0.056, 0.034, (i) => (i === 0 ? straw : strawD), 2, lod ? 7 : 10); // conical straw hat
-  if (poleY > 0) for (const sg of [-1, 1]) sweep(b, [[x, 0.172, z + sg * 0.036], [x + 0.012, poleY - 0.01, z + sg * 0.028]], circleSec(0.011, 4), () => coat, { up: [0, 0, 1], round: 0.6, full: true });
+/** A walking man facing +x at (x, z) in the village's own clothes, caught mid-step; a porter's load rests on his shoulder. */
+function bearer(b: Builder, x: number, z: number, lod: number, coat: RGB, seed: number): void {
+  placeFigure(residents.figure, b, { x, y: 0, z, yaw: Math.PI / 2, s: 0.86, seed: 3 + 3 * (seed % 2), coat, lod, sit: 'stride' });
 }
 
 const pole = (b: Builder, a: V, c: V, r: number): void => { sweep(b, [a, [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2 + 0.006, (a[2] + c[2]) / 2], c], circleSec(r, 5), (t) => mixc(bamboo, bambooD, 0.4 * t), { up: [0, 0, 1], round: 0.5, full: true }); };
@@ -50,8 +33,8 @@ const pole = (b: Builder, a: V, c: V, r: number): void => { sweep(b, [a, [(a[0] 
 function palanquin(b: Builder, g: Builder, seed: number, lod: number, bob: number): void {
   const curtain = seedPick(CURTAINS, seed), jy = 0.19;
   const bx = 0.215, coat1 = seedPick(JACKETS, seed), coat2 = seedPick(JACKETS, seed, 3);
-  bearer(b, -bx, 0, lod, coat2, seedPick(SKIN, seed, 1), 0.7, seed % 3 === 0, jy);
-  bearer(b, bx, 0, lod, coat1, seedPick(SKIN, seed, 2), -0.7, seed % 3 === 1, jy);
+  bearer(b, -bx, 0.058, lod, coat2, seed);
+  bearer(b, bx, 0.058, lod, coat1, seed + 1);
   if (lod === 2) {
     blob(b, [0, 0.12, 0], [0.1, 0.06, 0.07], () => mulc(curtain, 1), { rows: 2, cols: 6 });
     pole(b, [-0.33, jy, 0], [0.33, jy, 0], 0.011);
@@ -77,7 +60,7 @@ function palanquin(b: Builder, g: Builder, seed: number, lod: number, bob: numbe
 /** A porter: a man walking under a shoulder pole across his shoulder (along z) with a load hanging at each end: baskets, pails or bundles of brushwood. */
 function porter(b: Builder, seed: number, lod: number): void {
   const kind = seed % 3, coat = seedPick(JACKETS, seed), py = 0.19, half = 0.115;
-  bearer(b, 0.0, 0, lod, coat, seedPick(SKIN, seed, 1), 0.7, seed % 2 === 0, py);
+  bearer(b, 0.05, 0, lod, coat, seed);
   if (lod === 2) { for (const sg of [-1, 1]) blob(b, [0, 0.1, sg * half], [0.04, 0.03, 0.04], () => (kind === 0 ? straw : kind === 1 ? wood : strawD), { rows: 2, cols: 5 }); return; }
   sweep(b, [[0, py, -half - 0.05], [0, py + 0.012, 0], [0, py, half + 0.05]], circleSec(0.011, 5), (t) => mixc(bamboo, bambooD, 0.4 * t), { up: [1, 0, 0], round: 0.5, full: true });
   for (const sg of [-1, 1]) {
@@ -165,7 +148,7 @@ function wheelbarrow(b: Builder, seed: number, lod: number): void {
   const cols = [col(0xd9c9a0), col(0xc9b48a), col(0xe0d4b8)];
   for (let i = 0; i < 3; i++) blob(b, [cx - 0.05 + i * 0.05, 0.245 + 0.012 * (i % 2), (i - 1) * 0.03], [0.034, 0.03, 0.034], (k) => mulc(cols[i]!, 0.8 + 0.2 * (1 - k / 3)), { rows: 3, cols: lod ? 6 : 8 });
   if (lod === 0) beam(b, [cx - 0.1, 0.27, -0.06], [cx + 0.1, 0.27, 0.06], 0.007, 0.007, 0.003, () => rope);
-  bearer(b, -0.2, 0, lod, seedPick(JACKETS, seed), seedPick(SKIN, seed, 1), 0.6, seed % 2 === 0);
+  bearer(b, -0.2, 0, lod, seedPick(JACKETS, seed), seed);
   if (lod === 0) for (const sg of [-1, 1]) sweep(b, [[-0.2, 0.17, sg * 0.036], [-0.185, 0.125, sg * 0.05]], circleSec(0.011, 4), () => seedPick(JACKETS, seed), { up: [0, 0, 1], round: 0.6, full: true });
 }
 

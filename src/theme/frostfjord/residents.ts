@@ -53,29 +53,40 @@ const acts: readonly ActDef[] = [
   ...bay.acts.filter((a) => a.id === 'stroll' || a.id === 'chat'),
 ];
 
-const FUR = col(0xe6dccb), LEATHER = col(0x4a3426), IRON = col(0x8a8f94), CAPS = [col(0xb8403a), col(0x2d4272), col(0xd9ccb0), col(0x5f7448)];
-/** A Norse villager: a knee-length wool tunic with a fur collar and a belt with a buckle, wrapped leggings and leather boots; men bearded with a knit cap or bare headed, women in an apron dress with oval brooches, a headband and long hair. */
+const FUR = col(0xf0e8da), FURD = col(0x8a7058), LEATHER = col(0x4a3426), BRONZE = col(0xd9a441), LINEN = col(0xe8dfc8), CAPS = [col(0xb8403a), col(0x2d4272), col(0xd9ccb0), col(0x5f7448)];
+const CLOAKS = [col(0x8f2f2a), col(0x2d4272), col(0x6b5138), col(0x3f5a44)];
+/**
+ * A Norse villager: a knee-length wool tunic with tablet-woven hem, a thick fur collar, a belt and wrapped boots with fur tops; a cloak pinned with a brooch on many; men with a fur-brimmed cap,
+ * women in an apron dress with two oval brooches and a headband.
+ */
 const norse: Outfit = {
-  pants: (s) => [col(0x5a4a3e), col(0x6b6a60), col(0x4a4036)][s % 3]!, shoes: () => LEATHER,
-  hairMode: (c) => (!c.woman && !c.child && c.seed % 2 === 0 ? 'cap' : 'show'),
+  girth: 1.06,
+  pants: (c) => [col(0x3f342c), col(0xb8ab90), col(0x4a4a52)][c.seed % 3]!, shoes: () => LEATHER,
+  hem: (c) => (c.woman ? 0.018 : 0.058),
+  flare: 1.3,
+  hair: (c) => (!c.woman && !c.child && c.seed % 2 === 0 ? 'under' : c.woman && c.seed % 8 === 6 ? 'none' : 'show'),
+  legBands: () => [[1.05, 1.2, FUR], [1.2, 2, LEATHER]],
+  armBands: () => [[1.7, 1.86, BRONZE], [1.86, 2, FURD]],
+  trims: (c) => [[c.hem, c.hem + 0.012, CAPS[(c.seed + 1) % 4]!, 0.0024], [c.hem + 0.012, c.hem + 0.016, BRONZE, 0.0018], [0.098, 0.11, LEATHER, 0.003]],
   dress: (c) => {
     const hr = c.hr, hy = c.headY, knit = CAPS[c.seed % CAPS.length]!;
-    c.lathe([[0.142, 0.052, 0.045], [0.153, 0.056, 0.05], [0.168, 0.036, 0.035], [0.174, 0.022, 0.022]], FUR); // a thick fur collar
-    if (c.lod < 2) {
-      if (!c.woman) c.skirt(0.06, 1.24, c.coat(0.82));
-      c.band(0.102, 0.0065, LEATHER);
-      if (c.lod === 0) {
-        if (c.woman) for (const sg of [-1, 1]) c.ell([sg * 0.022, 0.134, c.girthAt(0.134)[1] + 0.001], [0.008, 0.008, 0.004], IRON, 0.6); // brooches
-        else c.ell([0, 0.102, c.girthAt(0.102)[1] + 0.004], [0.01, 0.009, 0.004], IRON, 0.6); // buckle
-      }
+    if (c.woman) {
+      c.apron(0.034, 0.138, LINEN);
+      if (c.lod < 2) for (const sg of [-1, 1]) c.ell([sg * 0.019, 0.137, c.girthAt(0.137)[1] + 0.004], [0.0085, 0.0085, 0.004], BRONZE, 0.6);
+    } else if (c.lod === 0) c.ell([0, 0.104, c.girthAt(0.104)[1] + 0.004], [0.011, 0.01, 0.004], BRONZE, 0.6);
+    if (c.seed % 3 !== 2) {
+      c.cape(c.woman ? 0.05 : 0.064, CLOAKS[c.seed % CLOAKS.length]!, 1.55);
+      if (c.lod < 2) c.ell([0.03, 0.155, 0.024], [0.0095, 0.0095, 0.006], BRONZE, 0.6);
     }
-    if (!c.woman && !c.child && c.seed % 2 === 0) { // a knit cap with a fur brim and a bobble
-      c.shell(1.19, { front: 0.54, side: 0.2, back: -0.2 }, knit);
-      c.ell([0, hy + hr * 0.56, -hr * 0.02], [hr * 1.2, hr * 0.18, hr * 1.18], FUR);
-      c.ell([0, hy + hr * 1.3, -hr * 0.05], [hr * 0.3, hr * 0.28, hr * 0.3], FUR, 0.7);
+    c.roll(0.158, 0.012, 0.006, c.seed % 2 ? FUR : FURD, 0.034 * c.girth, 0.03 * c.girth); // the fur collar
+    if (!c.woman && !c.child && c.seed % 2 === 0) { // a cap with a fur brim
+      c.shell(1.17, { front: 0.55, side: 0.2, back: -0.2, lift: 0.14 }, knit);
+      c.loft([[hy + hr * 0.36, hr * 1.14, hr * 1.1, FURD], [hy + hr * 0.52, hr * 1.34, hr * 1.3, FUR], [hy + hr * 0.74, hr * 1.14, hr * 1.1, FUR]]);
+    } else if (c.woman) {
+      if (c.seed % 8 === 6) c.shell(1.18, { front: 0.55, side: -0.9, back: -1.3, flare: 0.16 }, knit); // a head shawl
+      else c.loft([[hy + hr * 0.5, hr * 1.05, hr * 1.03, knit], [hy + hr * 0.62, hr * 1.14, hr * 1.12, knit], [hy + hr * 0.76, hr * 0.98, hr * 0.96, knit]]);
     }
-    if (c.woman) c.ell([0, hy + hr * 0.66, 0], [hr * 1.14, hr * 0.13, hr * 1.12], knit); // a headband
   },
 };
-const figure: FigureBuilder = (b, kind, x, z, yaw, lod, seed = 1, coatCol) => buildPerson(b, kind, x, z, yaw, lod, seed, coatCol ?? col(0xa5442f), { ...norse, lower: kind === 'dress' ? 'robe' : 'trousers', hem: 0.025 });
-export const residents: ResidentsKit = { ...bay, acts, figure, ownHats: true };
+const figure: FigureBuilder = (b, kind, x, z, yaw, lod, seed = 1, coatCol, sit) => buildPerson(b, kind, x, z, yaw, lod, seed, coatCol ?? col(0xa5442f), { ...norse, lower: kind === 'dress' ? 'robe' : 'trousers' }, sit);
+export const residents: ResidentsKit = { ...bay, acts, figure };

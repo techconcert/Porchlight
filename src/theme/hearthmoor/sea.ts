@@ -7,9 +7,11 @@ import type { OpenSeaKit, SeaBoat, SurroundKit } from '../kits';
 import type { FerryKit } from '../ferry';
 import type { SkyKey, Theme } from '../types';
 import { FERRY_LENGTH } from '../ferry';
-import { Builder, RGB, blob, circleSec, col, mulc, roundRect, sweep } from '../geo';
+import { Builder, RGB, circleSec, col, mulc, roundRect, sweep } from '../geo';
 import { timberJetty } from '../seashared';
 import { palette } from './palette';
+import { residents } from './residents';
+import { figureGeometry, placeFigure } from '../people';
 import { HM } from './palette';
 
 const DAUB = 0xeadbb8, TIMBER = HM.timber, THATCH = HM.thatch, STONE = HM.stone, IRON = 0x35323a, OAK = 0x8a6a44, OAK_D = 0x6a4c30, CREAM = 0xf1e8d2, BANNER = HM.banner;
@@ -94,7 +96,7 @@ function rowing(b: SeaBoat): BufferGeometry {
   parts.push(hull(L, W, D, 0.1, PLANK_L, OAK_D, OAK, { rows: 6, band: PLANK_D }));
   parts.push(thwart(0.1, W, 0.06), thwart(-0.35, W, 0.06));
   for (const s of [-1, 1]) parts.push(oar(-0.12, s, W, 0.14));
-  parts.push(bake(ball(), b.coat, tf(-0.12, 0.2, 0, 0, 0.1, 0.17, 0.1)), bake(ball(), palette.skin[0]!, tf(-0.12, 0.41, 0, 0, 0.075, 0.075, 0.075)));
+  parts.push(figureGeometry(residents.figure, { x: -0.12, y: 0.085, z: 0, yaw: -1.57, s: 1.35, seed: 0, coat: col(b.coat), sit: 'sit' }));
   return lift(merge(parts), 0.55 * D);
 }
 function mastRig(parts: BufferGeometry[], mx: number, mh: number, yardW: number, sailH: number, sailY: number, stripes: number[], n: number, belly: number): void {
@@ -108,7 +110,7 @@ function clinkerSail(b: SeaBoat): BufferGeometry {
   mastRig(parts, 0.25, 2.5, 1.5, 1.45, 0.75, [CREAM, 0xe8d9b4], 3, 0.28);
   parts.push(rod([-1.35, 0.1, 0], [-1.7, 0.45, 0], 0.045, OAK_D), thwart(0.55, W, 0.08), thwart(-0.35, W, 0.08));
   parts.push(rod([-1.2, 0.12, 0.2], [-1.62, -0.15, 0.2], 0.03, OAK)); // steering oar over the quarter
-  parts.push(bake(ball(), b.coat, tf(-0.9, 0.22, 0.05, 0, 0.1, 0.17, 0.1)), bake(ball(), palette.skin[1]!, tf(-0.9, 0.43, 0.05, 0, 0.075, 0.075, 0.075)));
+  parts.push(figureGeometry(residents.figure, { x: -0.9, y: 0.12, z: 0.05, yaw: 1.57, s: 1.35, seed: 3, coat: col(b.coat), sit: 'sit' }));
   return lift(merge(parts), 0.55 * D);
 }
 /** The cog: a round bluff hull, a straight stem and stern post, a castle fore and aft, one mast and a square sail with a red stripe, a pennon. */
@@ -129,7 +131,7 @@ function cog(b: SeaBoat): BufferGeometry {
   castle(-1.7, -0.6, 0.55, 0.2, true); castle(1.05, 1.7, 0.5, 0.16, false);
   mastRig(parts, 0.15, 3.5, 2.0, 1.9, 1.0, [CREAM, CREAM, BANNER, CREAM, CREAM], 5, 0.34);
   parts.push(cyl(0.16, 0.13, 0.16, OAK_D, new Matrix4().makeTranslation(0.15, 3.3, 0), 8), bake(rbox(0.24, 0.02, 0.06, 0.01), BANNER, new Matrix4().makeTranslation(-0.0, 3.72, 0)));
-  parts.push(bake(ball(), b.coat, tf(-1.1, 0.7, 0.1, 0, 0.1, 0.17, 0.1)), bake(ball(), palette.skin[2]!, tf(-1.1, 0.91, 0.1, 0, 0.075, 0.075, 0.075)));
+  parts.push(figureGeometry(residents.figure, { x: -1.1, y: 0.58, z: 0.1, yaw: 1.57, s: 1.2, seed: 5, coat: col(b.coat) }));
   parts.push(bake(rbox(0.4, 0.28, 0.34, 0.05), OAK_D, new Matrix4().makeTranslation(0.65, 0.08, 0.2)), bake(rbox(0.32, 0.26, 0.3, 0.05), b.coat, new Matrix4().makeTranslation(0.5, 0.08, -0.25)));
   return lift(merge(parts), 0.55 * D);
 }
@@ -153,7 +155,7 @@ function barge(b: Builder): void {
   sweep(b, [[-L + 0.1, 0.5, 0.18], [-L - 0.12, 0.2, 0.22]], circleSec(0.03, 5), () => oak, { up: [0, 1, 0], full: true, round: 0.4 });
   for (const [x, z] of [[-0.95, 0.3], [-0.6, -0.3]] as const) sweep(b, [[x, 0.46, z], [x, 0.76, z]], circleSec(0.15, 9), (t) => mulc(oak, 0.85 + 0.2 * t), { up: [1, 0, 0], full: true, round: 0.3 });
   for (const [x, z, k] of [[-0.45, 0.32, 1], [1.0, -0.3, 0.9]] as const) sweep(b, [[x - 0.17, 0.62, z], [x + 0.17, 0.62, z]], roundRect(0.34, 0.34, 0.05, 1), () => mulc(crate, k), { up: [0, 1, 0], full: true, round: 0.2 });
-  for (const [x, z, k] of [[1.1, 0.2, 0], [-1.15, -0.1, 1]] as const) { blob(b, [x, 0.62, z], [0.085, 0.15, 0.085], () => col(palette.coats[k]!), { rows: 6, cols: 8 }); blob(b, [x, 0.83, z], [0.072, 0.072, 0.072], () => col(palette.skin[k]!), { rows: 6, cols: 8 }); }
+  for (const [x, z, k] of [[1.1, 0.2, 0], [-1.15, -0.1, 1]] as const) placeFigure(residents.figure, b, { x, y: 0.47, z, yaw: Math.sign(x) * 1.57, s: 1.2, seed: 3 * k, coat: col(palette.coats[k]!) });
 }
 const jetty = (b: Builder, length: number, depth: number) => timberJetty(b, length, depth, col(0x9a7a4c), col(0x4a3626), 11);
 export const ferry: FerryKit = { boat: barge, jetty, note: 'The barge is calling at your quay' };

@@ -1,11 +1,12 @@
 // Frostfjord mobility (R10 #163): a dog sled (common) and a reindeer sledge (rare), both procedural, rounded and low-poly, car-sized (a car is about 0.58 long and 0.24 wide) and heading along +x.
 // Three levels of detail like the Bay's cars: 0 detail (near), 1 mid, 2 far (a few soft shapes that still read as a sled and its team). The blanket and the coat come from fixed Nordic textile colours (the engine's car tint is ignored: the figure builder passes a marker colour and a Bay tint read as purple).
 // A dog is a body, a chest, a neck, a head with a muzzle and prick ears, four legs in a trot, a curled tail and a coloured harness: it reads as a dog from the mid ring on.
+import { residents } from './residents';
+import { placeFigure } from '../people';
 import { beam, blob, circleSec, col, inFrame, mixc, mulc, roundRect, sweep, type Builder, type RGB, type V } from '../geo';
 import type { MobilityKit, VehicleKind } from '../kits';
-import { bayTheme } from '../bay';
 
-const wood = col(0xc3925a), woodD = col(0x8a6040), ash = col(0xd8b884), steel = col(0x8e9aa4), rope = col(0xd9cfb8), dark = col(0x2b2530), skin = col(0xf0c8a4), cream = col(0xece0c8);
+const wood = col(0xc3925a), woodD = col(0x8a6040), ash = col(0xd8b884), steel = col(0x8e9aa4), rope = col(0xd9cfb8), dark = col(0x2b2530), cream = col(0xece0c8);
 const sd = 1.05; // dog scale
 
 interface Fur { top: RGB; belly: RGB; face: RGB; ear: RGB }
@@ -59,7 +60,7 @@ const KNIT = [col(0xb8403a), col(0x2d4272), col(0xece0c8), col(0xd9a33f)];
 
 /** The driver on the runner tails: the village's own rounded figure (the resident builder) in a knit coat, facing forward, hands out to the handlebar. */
 function driver(b: Builder, x: number, lod: number, coat: RGB, seed: number): void {
-  inFrame([b], [0, 0.03, 0], 0, () => bayTheme.residents.figure(b, 'adult', x, 0, Math.PI / 2, lod, seed + 1, coat));
+  placeFigure(residents.figure, b, { x, y: 0.03, z: 0, yaw: Math.PI / 2, seed, coat, lod });
 }
 
 /** A lantern on a short post, glowing at night. */
@@ -162,11 +163,8 @@ function reindeerSledge(b: Builder, g: Builder, x: number, z: number, yaw: numbe
     }
     blob(b, [-0.17, 0.084, 0], [0.1, 0.012, 0.038], () => mulc(hull, 0.55), { rows: 2, cols: 7 }); // the hollow
     blob(b, [-0.15, 0.092, 0], [0.07, 0.022, 0.04], (i) => mulc(blanket, 0.82 + 0.2 * (1 - i / 3)), { rows: 3, cols: lod ? 6 : 9 });
-    blob(b, [-0.215, 0.13, 0], [0.03, 0.04, 0.036], () => col(0x2d4272), { rows: lod ? 2 : 3, cols: lod ? 6 : 8 });
-    blob(b, [-0.208, 0.188, 0], [0.032, 0.032, 0.032], () => skin, { rows: lod ? 2 : 3, cols: lod ? 6 : 8 });
-    blob(b, [-0.208, 0.206, 0], [0.037, 0.025, 0.037], () => cream, { rows: 2, cols: lod ? 6 : 8 });
+    placeFigure(residents.figure, b, { x: -0.2, y: 0.11, z: 0, yaw: Math.PI / 2, s: 0.82, seed: 2, coat: col(0x2d4272), lod, sit: 'sit' });
     if (lod < 2) {
-      blob(b, [-0.208, 0.232, 0], [0.01, 0.01, 0.01], () => col(0xb8403a), { rows: 2, cols: 5 });
       for (const sg of [-1, 1]) beam(b, [0.2, 0.108, sg * 0.032], [0.0, 0.07, sg * 0.036], 0.004, 0.004, 0.0015, () => rope, { up: [0, 1, 0] }); // traces to the sledge
     }
     if (lod === 0) {

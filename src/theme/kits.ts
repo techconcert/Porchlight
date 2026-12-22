@@ -1,3 +1,4 @@
+import type { Seat } from './people';
 // Sub-kit contracts of a world theme (R9-TS-03). Sky, surround, open sea, mobility, residents, sound, tools and the building rules are defined here so a world can fill them now;
 // the render, sim and audio code that should read them moves over in phase B (the TODO(R9-TS-xx) markers name the issue). Until then the engine still reads the older fields they mirror.
 import type { ShellKit } from '../render/shells';
@@ -134,7 +135,7 @@ export interface ActDef {
 /** Day shape: when a resident leaves home for work and leaves work for home, as hour windows; each resident's time in it is a hash of their key. */
 export interface DayShape { leaveHome: readonly [number, number]; leaveWork: readonly [number, number] }
 /** Builds a resident (a figure of kind adult, kid or dress today; later possibly not human) at level of detail `lod`; `coatCol` is the body-colour marker. */
-export type FigureBuilder = (b: Builder, kind: PersonKind, x: number, z: number, yaw: number, lod: number, seed?: number, coatCol?: RGB) => void;
+export type FigureBuilder = (b: Builder, kind: PersonKind, x: number, z: number, yaw: number, lod: number, seed?: number, coatCol?: RGB, sit?: Seat) => void;
 /**
  * Residents (R9-TS-08). Engine-owned: households, daily routine timing, A* on the sidewalk graph, bubbles and greetings. Theme-owned: the figure, the outdoor acts, the day shape, the words for home and work.
  * Names and the engine acts' sentences (walking, driving, at home) stay in `ThemeText.life`.
@@ -145,10 +146,6 @@ export interface ResidentsKit {
   /** Words for where a resident sleeps and where they work (the follow card: "Lives in a 2-storey house"). */
   words: { home: string; work: string };
   day: DayShape;
-  /** Walking sway of the lower body shears smoothly across the middle (long tunics and skirts) instead of splitting at x = 0 (default false: the Bay's legs). */
-  softSwing?: boolean;
-  /** The outfit has its own headgear: seasons add no hats (a woolly season gives a scarf only). */
-  ownHats?: boolean;
   /** Hair colours (hex) of the residents; default: black to blond and grey (src/theme/people.ts). */
   hairs?: readonly number[];
   /** Animals (Wildwood, R13): residents are creatures, one species per household. Absent: people (the Bay). */
@@ -303,8 +300,8 @@ export interface BuildRules {
   shells?: ShellKit;
 }
 
-/** Colours (hex) of the bubble roofs: acrylic tint, steel ribs and legs, warm lamp. */
-export interface DomeRules { glass: number; steel: number; lamp: number }
+/** Colours (hex) of the bubble roofs: acrylic tint, steel ribs and legs, warm lamp; `resident` draws somebody at home under one. */
+export interface DomeRules { glass: number; steel: number; lamp: number; resident: FigureBuilder }
 
 /** Level-aware tubes. Levels run 1 (the ground storey) to `maxLevel` (at most MAX_FLOORS; the Bay has none). Colours are hex: acrylic panel, steel ribs and columns. */
 export interface TubeRules {

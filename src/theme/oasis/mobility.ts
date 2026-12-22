@@ -1,5 +1,7 @@
 // Palm Oasis mobility (#158): camels (common; a rider or packs; now and then a string of two roped nose to tail) and donkeys with panniers (rare). No carts as normal traffic: wheels were rare in the Sahara.
 // Procedural, rounded, low-poly, three levels of detail, a car-sized footprint (about 0.6 long before the 1.1 scale), heading +x, slow (0.6). The camels of a string do not park (they wait out of sight at a bay like a hangar car).
+import { residents } from './residents';
+import { placeFigure } from '../people';
 import { Builder, V, RGB, col, mulc, blob, sweep, circleSec, beam } from '../geo';
 import type { MobilityKit, VehicleKind } from '../kits';
 
@@ -7,7 +9,6 @@ const SC = 1.1;
 const COATS = [col(0xc9a070), col(0xb08a5c), col(0xd6b886), col(0x9a7650), col(0xc4a47a)];
 const rug = [col(0xb7573a), col(0x2f4a6a), col(0xd6a548), col(0x5f6f4a)];
 const rope = col(0xb09a6c), bundle = col(0xd8c08c), robe = [col(0xf2ebdd), col(0x2f4a6a), col(0xe6dcc4), col(0x8a5a3c)];
-const skinT = [col(0xc88a60), col(0xa87048), col(0xdfaa84)];
 const DONK = [col(0x8a8478), col(0x6e665a), col(0xa8a090)];
 
 /**
@@ -21,7 +22,7 @@ function camel(b: Builder, ox: number, coat: RGB, lod: number, load: number, see
     bl([ox - 0.04, 0.29, 0], [0.05, 0.06, 0.04], coat, 2, 5);
     sweep(b, [[ox + 0.16, 0.24, 0], [ox + 0.24, 0.34, 0], [ox + 0.27, 0.4, 0]], circleSec(0.026, 5), () => coat, { up: [0, 0, 1], round: 0.5, full: true, scale: (t) => 1 - 0.4 * t });
     for (const sx of [-0.1, 0.1]) sweep(b, [[ox + sx, 0.15, 0], [ox + sx, 0.01, 0]], circleSec(0.016, 4), () => dark, { up: [1, 0, 0], round: 0.2 });
-    if (load === 1) bl([ox - 0.03, 0.37, 0], [0.03, 0.05, 0.03], robe[seed % robe.length]!, 2, 5);
+    if (load === 1) bl([ox - 0.03, 0.39, 0], [0.04, 0.07, 0.04], robe[seed % robe.length]!, 3, 6);
     return;
   }
   const rows = lod === 0 ? 6 : 4, cols = lod === 0 ? 16 : 9;
@@ -51,12 +52,7 @@ function camel(b: Builder, ox: number, coat: RGB, lod: number, load: number, see
   if (load) {
     bl([ox - 0.03, 0.31, 0], [0.066, 0.05, 0.062], rug[seed % rug.length]!, 3, 9);
     if (load === 1) {
-      const rc = robe[seed % robe.length]!, sk = skinT[seed % skinT.length]!;
-      bl([ox - 0.03, 0.385, 0], [0.034, 0.055, 0.032], rc, 3, 8);
-      bl([ox - 0.026, 0.446, 0], [0.026, 0.026, 0.025], sk, 3, 8);
-      bl([ox - 0.03, 0.466, -0.004], [0.028, 0.016, 0.028], mulc(rc, 0.95), 3, 8); // a turban over the brow
-      bl([ox - 0.055, 0.36, 0], [0.03, 0.045, 0.04], mulc(rc, 0.85), 2, 7); // robe falling behind
-      for (const sg of [-1, 1]) bl([ox - 0.01, 0.34, sg * 0.04], [0.014, 0.034, 0.012], rc, 2, 5); // legs hanging on the sides
+      placeFigure(residents.figure, b, { x: ox - 0.03, y: 0.352, z: 0, yaw: Math.PI / 2, s: 0.8, seed: seed * 3, coat: robe[seed % robe.length]!, lod, sit: 'astride' });
     } else {
       for (const sg of [-1, 1]) {
         bl([ox - 0.03, 0.27, sg * 0.076], [0.05, 0.055, 0.036], bundle, 4, 12);

@@ -1,4 +1,4 @@
-import { BoxGeometry, BufferGeometry, CapsuleGeometry, CircleGeometry, Color, CylinderGeometry, Float32BufferAttribute, Frustum, Int16BufferAttribute, Int8BufferAttribute, LatheGeometry, Uint16BufferAttribute, Uint8BufferAttribute, Vector2, type Camera, FrontSide, DoubleSide, Group, Matrix4, MeshLambertMaterial, ShaderMaterial, SphereGeometry, UniformsLib, UniformsUtils, Vector3, type Scene } from 'three';
+import { BoxGeometry, BufferGeometry, CircleGeometry, Color, CylinderGeometry, Float32BufferAttribute, Frustum, Int16BufferAttribute, Int8BufferAttribute, LatheGeometry, Uint16BufferAttribute, Uint8BufferAttribute, Vector2, type Camera, FrontSide, DoubleSide, Group, Matrix4, MeshLambertMaterial, ShaderMaterial, SphereGeometry, UniformsLib, UniformsUtils, Vector3, type Scene } from 'three';
 import type { Grid } from '../grid/grid';
 import type { Occupancy } from '../grid/occupancy';
 import { FLOOR_HEIGHT } from '../config';
@@ -7,6 +7,8 @@ import { uw } from './underwater';
 import { GLASS_FRAG, GLASS_VERT } from './glass';
 import { vaultHeight } from './vault';
 import { planRegion, roofRegions, select, selectable, SEG_EPS, SP, type Levels, type Loop, type LoopPoint, type PV, type Region, type Sel } from './region';
+import { PART, SEAT_H } from '../theme/people';
+import { Builder, col } from '../theme/geo';
 interface Built { solid: Map<string, Levels>; glass: Levels }
 
 /**
@@ -26,7 +28,7 @@ const SOLID_VERT = `if (dot(aPace.xy, aPace.xy) > 0.0) { vec4 pc = aPace * 8.0; 
   transformed += aAnchor * 64.0 + vec3(pc.x * sin(t), abs(sin(step)) * 0.007, pc.y * sin(t)); }`;
 
 const hash = (a: number, b: number) => { let x = (Math.imul(a + 1, 374761393) + Math.imul(b + 7, 668265263)) | 0; x = Math.imul(x ^ (x >>> 13), 1274126177); return ((x ^ (x >>> 16)) >>> 0) / 4294967296; };
-const COUCH = [0xe0705a, 0x3f9aa0, 0xd9a24a, 0x8d7bc4], LEAF = [0x2f8a68, 0x4aa56a, 0x3b7f5a], SKIN = [0xe8b690, 0xc98a62, 0x8f5d3e, 0xf0c8a0], SHIRT = [0xe0705a, 0x3f9aa0, 0xd9a24a, 0x8d7bc4, 0xf0e6c8, 0x5a7fc4];
+const COUCH = [0xe0705a, 0x3f9aa0, 0xd9a24a, 0x8d7bc4], LEAF = [0x2f8a68, 0x4aa56a, 0x3b7f5a], SHIRT = [0xe0705a, 0x3f9aa0, 0xd9a24a, 0x8d7bc4, 0xf0e6c8, 0x5a7fc4];
 
 /** The vault's plan: the rim sits INSET inside an open wall line and on the line itself against a taller neighbour; SP is the sample lattice; BANDS are extra contour cuts near the rim, where the glass is steep. */
 const INSET = 0.045, FLOOR_UP = 0.05, CHUNK = 5, NEAR = 10, MID = 40;
@@ -114,6 +116,21 @@ export function createDomeView(scene: Scene) {
     // The night glow takes each surface's own colour, so furniture and residents stay readable against the lit floor.
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vGlow;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vColor.rgb * vGlow;');
   };
+  /** Somebody at home, built once per variant, pose and detail level: the village's resident figure, with how far each vertex swings as they walk. */
+  const folk = new Map<string, { g: BufferGeometry; colours: ArrayLike<number>; limbs: Float32Array }>();
+  const resident = (seed: number, lod: number, sit: boolean) => {
+    const id = `${seed}:${lod}:${sit}`;
+    let f = folk.get(id);
+    if (!f) {
+      const b = new Builder();
+      rules.resident(b, 'adult', 0, 0, 0, lod, seed, col(SHIRT[seed % SHIRT.length]!), sit && 'sit');
+      const g = b.geometry(), rig = g.getAttribute('aRig')!, colours = g.getAttribute('color')!.array;
+      const limbs = Float32Array.from({ length: rig.count }, (_, i) => (rig.getX(i) === PART.LEG ? rig.getY(i) : rig.getX(i) === PART.ARM ? -0.6 * rig.getY(i) : 0));
+      g.deleteAttribute('aRig');
+      folk.set(id, (f = { g, colours, limbs }));
+    }
+    return f;
+  };
   let key = '', meshes: Sel[] = [], lastOcc: Occupancy | null = null, cacheGrid: Grid | null = null;
   /** Built geometry per region signature (cells, floors, base height, taller neighbours): an edit elsewhere in the town rebuilds only the vaults it touched. */
   const cache = new Map<string, Built>();
@@ -147,12 +164,13 @@ export function createDomeView(scene: Scene) {
     };
     const geo = (pos: number[], nrm: number[]) => { const g = new BufferGeometry(); g.setAttribute('position', new Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new Float32BufferAttribute(nrm, 3)); return g; };
     /** Vertex colours plus the walk and glow attributes of the solid material (the night glow is strongest in a pool round each lamp). */
-    const dress = (g: BufferGeometry, hex: number, anchor?: [number, number, number], pace?: [number, number, number, number], lit?: number) => {
-      const c = new Color(hex), p = g.getAttribute('position'), n = p.count, col = new Float32Array(n * 3), an = new Float32Array(n * 3), pc = new Float32Array(n * 4), gl = new Float32Array(n);
+    const dress = (g: BufferGeometry, hex: number | ArrayLike<number>, anchor?: [number, number, number], pace?: [number, number, number, number], lit?: number, limbs?: Float32Array) => {
+      const p = g.getAttribute('position'), n = p.count, col = new Float32Array(n * 3), an = new Float32Array(n * 3), pc = new Float32Array(n * 4), gl = new Float32Array(n);
+      if (typeof hex === 'number') { const c = new Color(hex); for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3); } else col.set(hex);
       for (let i = 0; i < n; i++) {
-        col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
         if (anchor) an.set(anchor, i * 3);
         if (pace) pc.set(pace, i * 4);
+        if (limbs) pc[i * 4 + 3] = limbs[i]!;
         let pool = 0;
         const x = p.getX(i) + (anchor?.[0] ?? 0), z = p.getZ(i) + (anchor?.[2] ?? 0);
         for (const [lx, lz] of lamps) { const d = Math.hypot(x - lx, z - lz); if (d < 0.6) pool = Math.max(pool, (1 - d / 0.6) ** 1.5); }
@@ -225,28 +243,19 @@ export function createDomeView(scene: Scene) {
     };
     const lathe = (x: number, y: number, z: number, hex: number, profile: [number, number][], n = 14) => solidPart(turned(profile, n), hex, at(x, y, z));
     const pot = (x: number, y: number, z: number, size: number, k: number) => lathe(x, y, z, pick(POT_HEX, k, 31), pick(POTS, k, 32).map(([r, h]): [number, number] => [r * size, h * size]));
-    /** A resident's parts round the origin, facing +z; `walk` gives each part its anchor and pace (limbs swing fore and aft). */
-    const person = (x: number, z: number, k: number, size: number, sit: number, ry: number, walk?: [number, number, number]) => {
-      const shirt = pick(SHIRT, k, 61), skin = pick(SKIN, k, 62), hair = pick([0x4a3426, 0x2a2020, 0xc98a3a, 0x8a4a2a], k, 63);
-      const face = at(x, yf + sit, z, size, size, size, ry);
-      const add = (g: BufferGeometry, hex: number, px: number, py: number, pz: number, sx: number, sy: number, sz: number, limb: number) => {
-        const f = flat(g); f.applyMatrix4(at(px, py, pz, sx, sy, sz));
-        if (walk) { f.scale(size, size, size); push(dress(f, hex, [x, yf, z], [walk[0], walk[1], walk[2], limb]), x, z); }
-        else { f.applyMatrix4(face); push(dress(f, hex), x, z); }
-      };
-      const sphere = (w: number, h: number) => new SphereGeometry(1, w, h);
-      for (const s of [-1, 1]) {
-        if (lod < 2) add(new CylinderGeometry(0.018, 0.015, 0.12, lod ? 3 : 8, 1, true), 0x3d4b63, s * 0.023, 0.06, 0, 1, 1, 1, s);
-        if (lod < 2) add(lod ? new CylinderGeometry(0.013, 0.012, 0.11, 3, 1, true) : new CapsuleGeometry(0.013, 0.085, 3, 8), shirt, s * 0.056, 0.172, 0, 1, 1, 1, -s * 0.6);
-        if (lod) continue;
-        add(sphere(8, 5), 0x2b3040, s * 0.023, 0.012, 0.009, 0.019, 0.013, 0.029, s);
-        add(sphere(7, 5), skin, s * 0.056, 0.112, 0, 0.014, 0.016, 0.014, -s * 0.6);
-        add(sphere(6, 4), 0x20242c, s * 0.018, 0.285, 0.048, 0.007, 0.009, 0.005, 0);
+    /** A resident at (x, z) facing `ry`: standing, seated with the seat `seat` above the floor, or pacing (`walk`: the anchor's reach and phase). */
+    const person = (x: number, z: number, k: number, size: number, seat: number, ry: number, walk?: [number, number, number]) => {
+      const s = size * 0.9, y = seat ? seat - SEAT_H * s : 0, m = walk ? at(0, 0, 0, s) : at(x, yf + y, z, s, s, s, ry);
+      const pace = walk && ([walk[0], walk[1], walk[2], 0] as [number, number, number, number]), anchor: [number, number, number] | undefined = walk && [x, yf, z];
+      if (lod === 2) { // too small to tell apart: a body and a head
+        const stub = (g: BufferGeometry, hex: number, h: number) => { const f = flat(g); f.translate(0, h, 0); f.applyMatrix4(m); push(dress(f, hex, anchor, pace), x, z); };
+        stub(new CylinderGeometry(0.035, 0.055, 0.23, 4, 1, true), pick(SHIRT, k, 61), 0.115);
+        stub(new SphereGeometry(0.066, 4, 2), 0xc98a62, 0.3);
+        return;
       }
-      if (lod === 2) add(new CylinderGeometry(0.03, 0.045, 0.23, 4, 1, true), shirt, 0, 0.115, 0, 1, 1, 1, 0);
-      else add(turned([[0.03, 0.11], [0.046, 0.12], [0.044, 0.165], [0.046, 0.205], [0.036, 0.23], [0.016, 0.242], [0, 0.243]], 12), shirt, 0, 0, 0, 1, 1, 1, 0);
-      add(sphere(lod === 2 ? 4 : lod ? 5 : 14, lod === 2 ? 2 : lod ? 3 : 10), skin, 0, 0.284, 0, 0.053, 0.053, 0.051, 0);
-      if (lod < 2) add(sphere(lod ? 5 : 14, lod ? 2 : 8), hair, 0, 0.303, -0.011, 0.06, 0.044, 0.058, 0);
+      const fig = resident(1 + Math.floor(hash(k, 62) * 8), lod + 1, !!seat), g = fig.g.clone();
+      g.applyMatrix4(m);
+      push(dress(g, fig.colours, anchor, pace, undefined, walk && fig.limbs), x, z);
     };
     const prop = (x: number, z: number, kind: number, k: number) => {
       const a = hash(k, 3) * 6.283, ca = Math.cos(a), sa = Math.sin(a), c = pick(COUCH, k, 6);
@@ -261,7 +270,7 @@ export function createDomeView(scene: Scene) {
         for (const s of [-1, 1]) {
           lathe(lx(0.175 * s, 0), yf, lz(0.175 * s, 0), pick(COUCH, k, 4 + s), [[0, 0], [0.03, 0], [0.026, 0.008], [0.012, 0.018], [0.012, 0.045], [0.038, 0.052], [0.043, 0.064], [0.036, 0.075], [0, 0.078]]);
         }
-        if (hash(k, 5) < 0.75) person(lx(0.175, 0), lz(0.175, 0), k, 0.85, 0.02, a - Math.PI / 2);
+        if (hash(k, 5) < 0.75) person(lx(0.175, 0), lz(0.175, 0), k, 0.85, 0.078, a - Math.PI / 2);
       } else if (kind === 1) { // a couch with rolled arms, seat and back cushions
         pad(x, yf + 0.04, z, c, 0.155, 0.032, 0.082, a); pad(lx(0, -0.062), yf + 0.09, lz(0, -0.062), c, 0.15, 0.07, 0.03, a);
         const soft = new Color(c).lerp(new Color(0xffffff), 0.12).getHex();
@@ -271,7 +280,7 @@ export function createDomeView(scene: Scene) {
           if (lod === 0) for (const w of [-0.06, 0.06]) tube(lx(0.13 * s, w), yf, lz(0.13 * s, w), 0x8a6a4a, 0.012, 0.009, 0.014, 4);
         }
         pad(lx(-0.085, -0.022), yf + 0.115, lz(-0.085, -0.022), 0xf4ead0, 0.038, 0.034, 0.018, a + 0.25);
-        if (hash(k, 7) < 0.6) person(lx(0.04, 0.01), lz(0.04, 0.01), k, 0.85, 0, a);
+        if (hash(k, 7) < 0.6) person(lx(0.04, 0.01), lz(0.04, 0.01), k, 0.85, 0.072, a);
       } else if (kind === 2) { // a bunk bed: rounded frames, mattresses, turned-back blankets and pillows
         for (const lv of [0.042, 0.142]) {
           const cloth = pick(RUG, k, 8 + (lv > 0.1 ? 1 : 0));
