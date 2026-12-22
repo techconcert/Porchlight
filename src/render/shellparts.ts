@@ -38,15 +38,12 @@ const SKIN = [{ sp: 0.13, bands: [0.015, 0.06] }, { sp: 0.19, bands: [0.02, 0.08
 /** A flat floor needs no rim cuts and far fewer samples: only its edge (under the parapet) has to follow the outline. */
 const FLAT = [{ sp: 0.28, bands: [0.045] }, { sp: 0.36, bands: [0.045] }, { sp: 0.42, bands: [0.045] }];
 export interface Vault { at: (x: number, z: number) => number; normal: (x: number, z: number, rim: boolean) => [number, number, number]; /** 0 at the rim, 1 at the crown: the radius from the middle for a round dome. */ inward: (x: number, z: number) => number; zMax: number }
-/** The membrane roof over the region (render/vault.ts): heights above the rim, `k` times Kelp's vault. `swell` (0 to 1) pulls a flat-topped membrane up into a rounder dome: less at the flanks, more at the crown. */
-export function vaultOf(c: ShellCtx, k: number, swell = 0): Vault {
+/** The membrane roof over the region (render/vault.ts): heights above the rim, `k` times Kelp's vault. */
+export function vaultOf(c: ShellCtx, k: number): Vault {
   const { read, nodeU, uMax } = c.plan, zMax = Math.sqrt(2 * uMax);
   const z = (x: number, y: number) => Math.sqrt(Math.max(0, 2 * read(nodeU, x, y)));
   /** Height of the membrane at z and its slope in z. */
-  const rise = (q: number): [number, number] => {
-    const [h, d] = vaultHeight(q, zMax), t = Math.min(1, q / zMax), f = 1 - 0.4 * swell + swell * t * t;
-    return [h * f, d * f + (h * 2 * swell * t) / zMax];
-  };
+  const rise = (q: number) => vaultHeight(q, zMax);
   return {
     zMax,
     at: (x, y) => k * rise(z(x, y))[0],

@@ -192,8 +192,8 @@ function paint(c: ShellCtx): void {
     return null;
   };
   /** The vaulted roof: rings by the distance in from the rim, gores by the point of the outline each spot looks to. */
-  const roof = (k: number, col: Color, swell = 0) => {
-    const vault = vaultOf(c, k, swell), gores = c.reg.cells.length > 2 ? 12 : 8;
+  const roof = (k: number, col: Color) => {
+    const vault = vaultOf(c, k), gores = c.reg.cells.length > 2 ? 12 : 8;
     const orange = hash(id, 8) < 0.3, stripeC = new Color(orange ? ORANGE : col).lerp(col, orange ? 0 : 1);
     skin<SV>(c, 0, (p) => {
       const rim = p.d <= 1e-6, y = base + (rim ? 0 : vault.at(p.x, p.z)), n = vault.normal(p.x, p.z, rim);
@@ -207,7 +207,7 @@ function paint(c: ShellCtx): void {
     return vault;
   };
   if (kind === 'dome') {
-    const vault = roof(c.reg.cells.length === 1 ? 0.5 + 0.38 * hash(id, 16) : 0.6, shell, 0.55), h = hash(id, 6), y = base + vault.at(mx, mz);
+    const vault = roof(c.reg.cells.length === 1 ? 0.55 + 0.2 * hash(id, 16) : 0.55, shell), h = hash(id, 6), y = base + vault.at(mx, mz);
     if (room > 0.16) {
       if (h < 0.3) { P.cyl(mx, y - 0.04, mz, 0.13, 0.12, 0.07, ALU); P.cap(mx, y + 0.028, mz, 0.11, 0.06, frame === ORANGE ? ORANGE : BRIGHT); }
       else if (h < 0.48) dish(P, c, mx, y - 0.02, mz, Math.min(0.26, room * 0.8), hash(id, 9) * 6.28);
