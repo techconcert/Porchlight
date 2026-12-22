@@ -26,7 +26,7 @@ const data = await page.evaluate(async () => {
   const rows = [['front', 0, 1], ['side', 1.5708, 0], ['back', 3.1416, 0], ['walking', 1.15, 0], ['working', 0.6, 0], ['sitting', 0.9, 0]];
   rows.forEach(([name, yaw], row) => {
     for (let i = 0; i < 8; i++) {
-      const x = (i - 3.5) * 0.43, y = 1.3 - row * 0.54;
+      const x = (i - 3.5) * 0.43, y = 1.1 - row * 0.52;
       const fig = { state: 'walk', look: [i % 8, 0, 0], x, y: 0, z: y - 0.07, dx: Math.sin(yaw), dy: -Math.cos(yaw), sc: 1, phase: name === 'walking' ? 1.1 + i * 0.35 : 0, squash: name === 'sitting' ? 0.45 : name === 'working' && act.id === 'hoe' ? 0.9 : 1 };
       fig.look[2] = (i + 8 - fig.look[0]) % 8;
       (name === 'working' ? work : walk).push(name === 'working' ? { ...fig, kind: act.id } : fig);

@@ -63,15 +63,20 @@ const POSE = `posed = position;
   float armS = -side * amax * sw * 0.75, armE = -0.22 - 0.2 * walk * max(0.0, side * sw);
   float dS = 0.0, dE = 0.0;
   if (work > 0.5) { dS = work > 1.5 ? -0.12 - 0.22 * beat : -0.34 * beat; dE = work > 1.5 ? -0.2 * beat : 0.3 * beat; }
-  if (side > 0.5) { armS = mix(armS, -0.3, hold); armE = mix(armE, -1.2, hold); armS += dS; armE += dE; }
+  if (side > 0.5) { armS = mix(armS, -0.15, hold); armE = mix(armE, -0.8, hold); armS += dS; armE += dE; }
   else if (work > 0.5) { armS += work > 1.5 ? -0.5 - 0.22 * beat : -0.18 * beat; armE += -0.5; }
   if (part == ${PART.LEG}.0) {
     float knee = walk * max(0.0, side * cos(aPhase)) * 0.95;
     turnX(posed, objectNormal, (knee + shin) * low, H * 0.56, 0.0);
     turnX(posed, objectNormal, side * amax * sw + thigh, H, 0.0);
   } else if (part == ${PART.SKIRT}.0) {
-    float s = clamp(posed.x / (0.2 * H), -1.0, 1.0);
-    turnX(posed, objectNormal, (s * amax * sw + thigh * 0.85) * low, H, 0.0);
+    float s = clamp(posed.x / (0.2 * H), -1.0, 1.0), hang = max(0.0, H - posed.y);
+    turnX(posed, objectNormal, (s * amax * sw + thigh * 0.5 * (1.0 - sit)) * low, H, 0.0);
+    // sitting, the cloth drapes forward over the lap (sheared, so it stays one closed surface)
+    float front = sit * smoothstep(-0.25 * H, 0.2 * H, posed.z);
+    float lap = min(hang, 0.55 * H);
+    posed.y = mix(posed.y, H * 1.15 - lap * 0.1 - (hang - lap), front * smoothstep(0.0, 0.15 * H, hang)); // (over the thighs to the knee, then down before the shins)
+    posed.z += front * lap;
   } else if (part == ${PART.ARM}.0) {
     turnX(posed, objectNormal, armE * low, H * 1.36, 0.0);
     turnX(posed, objectNormal, armS, H * 1.71, 0.0);
@@ -145,7 +150,21 @@ transformed.y += abs(sw) * 0.006;`);
     const m = propMesh(fill, cap), g = m.geometry, p = g.getAttribute('position')!;
     g.computeBoundingBox();
     const box = g.boundingBox!, held = !species && (box.min.x + box.max.x) / 2 > 0.05 && box.max.x - box.min.x < 0.14, H = HIP * FIGURE_SCALE;
-    if (held) g.translate(0, Math.max(0, H * 1.05 - box.max.y), 0.008);
+    if (held) {
+      // the hand holds a long tool where it crosses the hand's height; a small thing hangs from the hand by its top
+      const hand = new Vector3(0.087, 0.127, 0.05), grip = new Vector3(), a = new Vector3(), b = new Vector3(), ix = g.index!;
+      let hits = 0;
+      for (let t = 0; t < ix.count; t++) {
+        a.fromBufferAttribute(p, ix.getX(t)); b.fromBufferAttribute(p, ix.getX(t % 3 === 2 ? t - 2 : t + 1));
+        if ((a.y - hand.y) * (b.y - hand.y) < 0) { grip.add(a.lerp(b, (hand.y - a.y) / (b.y - a.y))); hits++; }
+      }
+      if (hits) grip.divideScalar(hits).y = hand.y;
+      else {
+        for (let i = 0; i < p.count; i++) if (p.getY(i) > box.max.y - 0.006) { grip.add(a.fromBufferAttribute(p, i)); hits++; }
+        grip.divideScalar(hits);
+      }
+      g.translate(hand.x - grip.x, hand.y - grip.y, hand.z - grip.z);
+    }
     if (!species) {
       g.setAttribute('aRig', new Float32BufferAttribute(Array.from({ length: p.count }, () => [held ? PART.PROP : PART.STILL, 1, 1, H]).flat(), 4));
       for (const [name, size] of [['aTint', 3], ['aSkin', 3], ['aHair', 3], ['aAct', 3], ['aPhase', 1]] as const) g.setAttribute(name, attr(cap, size));
