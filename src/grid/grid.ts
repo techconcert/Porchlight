@@ -1,6 +1,6 @@
 import { BUILD_DEPTH, LATTICE_EDGE, LEGACY_RIM, LEVEL_H, QUAD, SHALLOW_QUADS } from '../config';
 import { makeRng } from './rng';
-import { makeSeabed, depthAt, type Seabed } from './seabed';
+import { ARCH_PAD, makeSeabed, depthAt, type Seabed } from './seabed';
 import { makeShore } from './shore';
 
 /** Terrain class of a vertex (docs/engine-notes.md 2): land, buildable shallows, deep water (the natural limit). */
@@ -201,10 +201,10 @@ export function buildGrid(opts: GridOptions): Grid {
     for (let v = 0; v < vertexCount; v++) if (boundary[v]) land[v] = 0;
     const step = new Int8Array(vertexCount);
     for (let v = 0; v < vertexCount; v++) step[v] = opts.arch.liftAt(positions[v * 2]!, positions[v * 2 + 1]!);
-    grid.seabed = makeSeabed(grid, land);
+    grid.seabed = makeSeabed(grid, land, ARCH_PAD);
     growLand(grid, land);
     grid.islands = { base: land.slice(), baseStep: step };
-    setLand(grid, land, step);
+    setLand(grid, land, step, grid.seabed);
     return grid;
   }
   openLand(grid, land);
@@ -227,20 +227,20 @@ export function buildGrid(opts: GridOptions): Grid {
   return grid;
 }
 
-/** A water vertex that the smooth land edge swallows (a narrow bay, a neck) is land too; `grid.seabed` must be that of `land`. */
+/** On an archipelago: a water vertex that the smooth land edge swallows (a narrow bay, a neck) is land too; `grid.seabed` must be that of `land`. */
 export function growLand(grid: Grid, land: Uint8Array): void {
   let seabed = grid.seabed;
   for (let round = 0; round < 20; round++) {
     let grew = false;
     for (let v = 0; v < grid.vertexCount; v++) if (!land[v] && !grid.boundary[v] && seabed.dist(grid.positions[v * 2]!, grid.positions[v * 2 + 1]!) < 0) { land[v] = 1; grew = true; }
     if (!grew) break;
-    seabed = makeSeabed(grid, land);
+    seabed = grid.seabed = makeSeabed(grid, land, ARCH_PAD);
   }
 }
 
 /** Set the land of a grid (1 per land vertex) and the height step of every vertex, and derive seabed, terrain classes and lifts from them (#203: run again after the player raises or breaks land). */
-export function setLand(grid: Grid, land: Uint8Array, step: Int8Array): void {
-  const V = grid.vertexCount, P = grid.positions, terrain = new Uint8Array(V), bed = new Float32Array(V), seabed = makeSeabed(grid, land);
+export function setLand(grid: Grid, land: Uint8Array, step: Int8Array, seabed = makeSeabed(grid, land, ARCH_PAD)): void {
+  const V = grid.vertexCount, P = grid.positions, terrain = new Uint8Array(V), bed = new Float32Array(V);
   for (let v = 0; v < V; v++) {
     const s = land[v] ? -1 : seabed.dist(P[v * 2]!, P[v * 2 + 1]!);
     bed[v] = seabed.height(P[v * 2]!, P[v * 2 + 1]!);

@@ -242,6 +242,7 @@ function bridgeTap(v: number) {
   const isle = islandsOf(w.grid);
   if (bridgeFrom >= w.grid.vertexCount || (bridgeFrom >= 0 && isle[bridgeFrom]! < 0)) bridgeFrom = -1;
   if (bridgeFrom >= 0 && isle[v]! >= 0 && isle[v] !== isle[bridgeFrom]) {
+    hovered = v; // (a touch has no hover: a refused tap must still show its red preview)
     const to = snapLanding(w.grid, w.occ, isle, v, bridgeFrom);
     if (to >= 0 && canBridge(w.grid, w.occ, isle, bridgeFrom, to) && tieBridge(w.occ, nbrs, bridgeFrom, to)) {
       bridgeFrom = -1;

@@ -1,7 +1,7 @@
 // The player's island tools (#203): raise a patch of new land out of the cloud sea (it joins whatever island it touches), or break a patch away (an island cut in two keeps floating as two).
 // Both edit the grid in place (land, seabed, heights); the caller then rebuilds the world's occupancy over it and prunes what may no longer stand. Pure data.
 import { growLand, setLand, type Grid } from '../grid/grid';
-import { makeSeabed } from '../grid/seabed';
+import { ARCH_PAD, makeSeabed, type Seabed } from '../grid/seabed';
 import { LEVEL_H } from '../config';
 import { hash } from '../grid/rng';
 import { islandsOf } from './bridges';
@@ -25,9 +25,9 @@ const around = (grid: Grid, v: number): number[] => [...new Set(grid.vertexQuads
 const inside = (grid: Grid, v: number) => !grid.boundary[v];
 
 /** Set the land and the land's heights; the open sea takes the height of the nearest land. */
-export function setLandKeeping(grid: Grid, land: Uint8Array, step: Int8Array): void {
+export function setLandKeeping(grid: Grid, land: Uint8Array, step: Int8Array, seabed?: Seabed): void {
   spread(grid, land, step);
-  setLand(grid, land, step);
+  setLand(grid, land, step, seabed);
 }
 
 /** The player's last edits of each grid with the land as it was before, so the opposite tool on the same spot undoes one exactly (smoothing may have filled more than the patch). Not saved. */
@@ -63,10 +63,10 @@ export function raiseIsland(grid: Grid, v: number): boolean {
     for (let w = 0; w < grid.vertexCount; w++) if (old[w] && touching.has(isle[w]!)) step[w] = h;
   } else h = (hash(v, 77) % 7) - 3;
   for (const u of add) step[u] = h;
-  grid.seabed = makeSeabed(grid, land);
+  grid.seabed = makeSeabed(grid, land, ARCH_PAD);
   growLand(grid, land);
   for (let u = 0; u < grid.vertexCount; u++) if (land[u] && !old[u]) step[u] = h;
-  setLandKeeping(grid, land, step);
+  setLandKeeping(grid, land, step, grid.seabed);
   remember(grid, v, true, was);
   return true;
 }
