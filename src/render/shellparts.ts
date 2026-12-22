@@ -37,19 +37,23 @@ export function band(c: ShellCtx, ring: Ring[], rows: Row[], col: Tint | ((k: nu
 const SKIN = [{ sp: 0.13, bands: [0.015, 0.06] }, { sp: 0.19, bands: [0.02, 0.08] }, { sp: 0.42, bands: [0.045] }];
 /** A flat floor needs no rim cuts and far fewer samples: only its edge (under the parapet) has to follow the outline. */
 const FLAT = [{ sp: 0.28, bands: [0.045] }, { sp: 0.36, bands: [0.045] }, { sp: 0.42, bands: [0.045] }];
-export interface Vault { at: (x: number, z: number) => number; normal: (x: number, z: number, rim: boolean) => [number, number, number]; /** The way the roof falls at (x, z), as a share of a turn: meridians on a dome, smooth on any footprint. */ around: (x: number, z: number) => number; /** 0 at the rim, 1 at the crown: the radius from the middle for a round dome. */ inward: (x: number, z: number) => number; zMax: number }
-/** The membrane roof over the region (render/vault.ts): heights above the rim, `k` times Kelp's vault. */
-export function vaultOf(c: ShellCtx, k: number): Vault {
+export interface Vault { at: (x: number, z: number) => number; normal: (x: number, z: number, rim: boolean) => [number, number, number]; /** 0 at the rim, 1 at the crown: the radius from the middle for a round dome. */ inward: (x: number, z: number) => number; zMax: number }
+/** The membrane roof over the region (render/vault.ts): heights above the rim, `k` times Kelp's vault. `swell` (0 to 1) pulls a flat-topped membrane up into a rounder dome: less at the flanks, more at the crown. */
+export function vaultOf(c: ShellCtx, k: number, swell = 0): Vault {
   const { read, nodeU, uMax } = c.plan, zMax = Math.sqrt(2 * uMax);
   const z = (x: number, y: number) => Math.sqrt(Math.max(0, 2 * read(nodeU, x, y)));
+  /** Height of the membrane at z and its slope in z. */
+  const rise = (q: number): [number, number] => {
+    const [h, d] = vaultHeight(q, zMax), t = Math.min(1, q / zMax), f = 1 - 0.4 * swell + swell * t * t;
+    return [h * f, d * f + (h * 2 * swell * t) / zMax];
+  };
   return {
     zMax,
-    around: (x, y) => Math.atan2(read(nodeU, x, y + SP) - read(nodeU, x, y - SP), read(nodeU, x + SP, y) - read(nodeU, x - SP, y)) / (Math.PI * 2),
-    at: (x, y) => k * vaultHeight(z(x, y), zMax)[0],
+    at: (x, y) => k * rise(z(x, y))[0],
     inward: (x, y) => 1 - Math.sqrt(Math.max(0, 1 - Math.min(1, z(x, y) / zMax) ** 2)),
     normal: (x, y, rim) => {
       const e = SP, ux = (read(nodeU, x + e, y) - read(nodeU, x - e, y)) / (2 * e), uz = (read(nodeU, x, y + e) - read(nodeU, x, y - e)) / (2 * e);
-      const q = rim ? 0 : z(x, y), dh = k * vaultHeight(q, zMax)[1], nx = -dh * ux, ny = Math.max(q, 0.012), nz = -dh * uz, l = Math.hypot(nx, ny, nz) || 1;
+      const q = rim ? 0 : z(x, y), dh = k * rise(q)[1], nx = -dh * ux, ny = Math.max(q, 0.012), nz = -dh * uz, l = Math.hypot(nx, ny, nz) || 1;
       return [nx / l, ny / l, nz / l];
     },
   };

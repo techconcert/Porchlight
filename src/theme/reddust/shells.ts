@@ -21,6 +21,8 @@ interface Parts {
   /** A column from y up, radius r0 at the foot and r1 at the head. */
   cyl: (x: number, y: number, z: number, r0: number, r1: number, h: number, col: Tint, o?: Surf, open?: boolean) => void;
   ball: (x: number, y: number, z: number, rx: number, ry: number, rz: number, col: Tint, o?: Surf) => void;
+  /** A small leaf clump: a coarse ball. */
+  tuft: (x: number, y: number, z: number, r: number, h: number, col: Tint) => void;
   cap: (x: number, y: number, z: number, r: number, h: number, col: Tint, o?: Surf) => void;
   box: (x: number, y: number, z: number, sx: number, sy: number, sz: number, ry: number, col: Tint, o?: Surf) => void;
   rod: (a: [number, number, number], b: [number, number, number], r: number, col: Tint) => void;
@@ -31,6 +33,7 @@ function parts(c: ShellCtx): Parts {
   return {
     cyl,
     ball: (x, y, z, rx, ry, rz, col, o) => S.shape(balls[lod]!, at(x, y, z, rx, ry, rz), col, o),
+    tuft: (x, y, z, r, h, col) => S.shape(balls[lod === 0 ? 1 : 2]!, at(x, y, z, r, h, r), col),
     cap: (x, y, z, r, h, col, o) => S.shape(caps[lod]!, at(x, y, z, r, h, r), col, o),
     box: (x, y, z, sx, sy, sz, ry, col, o) => S.shape(BOX, at(x, y, z, sx, sy, sz, ry), col, o),
     rod: (a, b, r, col) => {
@@ -92,7 +95,7 @@ function vent(P: Parts, x: number, y: number, z: number, h: number): void {
 // ---- walls ----
 /** A framed round port: a thick ring standing out of the wall, a domed pane that glows at night. */
 function port(c: ShellCtx, p: Ring, y: number, frame: number): void {
-  const f = wallFrame(p, y, 0.006), n = c.lod ? (c.lod === 2 ? 6 : 10) : 18, path = roundOutline(0.095, 0.078, 3, n);
+  const f = wallFrame(p, y, 0.006), n = c.lod ? (c.lod === 2 ? 5 : 8) : 18, path = roundOutline(0.095, 0.078, 3, n);
   moulding(c, f, path, c.lod === 2 ? [[0.036, 0], [0, 0.028]] : c.lod ? [[0.038, 0], [0.026, 0.03], [0, 0.02]] : [[0.042, -0.004], [0.036, 0.026], [0.016, 0.036], [0.002, 0.028], [0, 0.01]], frame);
   const pale = new Color(0x8fd0e0), deep = new Color(GLASSBLUE), tmp = new Color();
   pane(c, f, path, c.lod === 2 ? 0.026 : 0.014, (yy) => tmp.copy(deep).lerp(pale, Math.max(0, yy / 0.078) * 0.6), 1.3, 0.012);
@@ -149,6 +152,16 @@ function walls(c: ShellCtx, ring: Ring[], li: number, body: Color, stripe: numbe
   }
 }
 
+/** Spots on a lattice (spacing `sp`, turned by `a`) over the roof, at least `clear` inside the outline: fills any plan evenly. */
+function lattice(c: ShellCtx, sp: number, clear: number, a: number, at: (x: number, z: number, i: number) => void): void {
+  const { mx, mz, sdB } = c.plan, ux = Math.cos(a), uz = Math.sin(a), n = Math.ceil((0.75 * Math.sqrt(c.reg.cells.length) + 0.6) / sp);
+  let k = 0;
+  for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) {
+    const x = mx + ux * i * sp - uz * j * sp, z = mz + uz * i * sp + ux * j * sp;
+    if (sdB(x, z) >= clear) at(x, z, k++);
+  }
+}
+
 type Kind = 'dome' | 'glass' | 'deck' | 'tower';
 function kindOf(c: ShellCtx): Kind {
   const n = c.reg.cells.length, h = hash(c.id, 3);
@@ -179,12 +192,12 @@ function paint(c: ShellCtx): void {
     return null;
   };
   /** The vaulted roof: rings by the distance in from the rim, gores by the point of the outline each spot looks to. */
-  const roof = (k: number, col: Color) => {
-    const vault = vaultOf(c, k), gores = c.reg.cells.length > 2 ? 12 : 8;
+  const roof = (k: number, col: Color, swell = 0) => {
+    const vault = vaultOf(c, k, swell), gores = c.reg.cells.length > 2 ? 12 : 8;
     const orange = hash(id, 8) < 0.3, stripeC = new Color(orange ? ORANGE : col).lerp(col, orange ? 0 : 1);
     skin<SV>(c, 0, (p) => {
       const rim = p.d <= 1e-6, y = base + (rim ? 0 : vault.at(p.x, p.z)), n = vault.normal(p.x, p.z, rim);
-      return S.v(p.x, y, p.z, n[0], n[1], n[2], col, { mat: SMAT.dome, gores, phase: vault.around(p.x, p.z), q: 2.5 * vault.inward(p.x, p.z) });
+      return S.v(p.x, y, p.z, n[0], n[1], n[2], col, { mat: SMAT.dome, gores, phase: Math.atan2(p.z - mz, p.x - mx) / (Math.PI * 2), q: 0.5 + 2.2 * vault.inward(p.x, p.z) });
     }, (a, b, d) => S.tri(a, b, d));
     // a livery ring round the crown plate
     if (orange && lod < 2 && room > 0.3) {
@@ -194,7 +207,7 @@ function paint(c: ShellCtx): void {
     return vault;
   };
   if (kind === 'dome') {
-    const vault = roof(c.reg.cells.length === 1 ? 0.44 + 0.42 * hash(id, 16) : 0.56, shell), h = hash(id, 6), y = base + vault.at(mx, mz);
+    const vault = roof(c.reg.cells.length === 1 ? 0.5 + 0.38 * hash(id, 16) : 0.6, shell, 0.55), h = hash(id, 6), y = base + vault.at(mx, mz);
     if (room > 0.16) {
       if (h < 0.3) { P.cyl(mx, y - 0.04, mz, 0.13, 0.12, 0.07, ALU); P.cap(mx, y + 0.028, mz, 0.11, 0.06, frame === ORANGE ? ORANGE : BRIGHT); }
       else if (h < 0.48) dish(P, c, mx, y - 0.02, mz, Math.min(0.26, room * 0.8), hash(id, 9) * 6.28);
@@ -207,41 +220,49 @@ function paint(c: ShellCtx): void {
     if (c.reg.cells.length >= 3 && lod < 2) { spots.push([mx, mz, 0.2]); const s = spot(0.14, 90); if (s) vent(P, s[0], base + vault.at(s[0], s[1]) - 0.01, s[1], 0.12); }
   } else if (kind === 'glass') {
     const y = base + 0.015;
-    deck(c, y, 0x8a8f94);
-    for (const v of c.reg.cells) {
-      const vx = c.grid.positions[v * 2]!, vz = -c.grid.positions[v * 2 + 1]!;
-      if (sdB(vx, vz) < 0.19) continue;
-      const h = hash(v, id), a = h * 3.14, ux = Math.cos(a), uz = Math.sin(a);
-      // two raised beds of crops, or a little tree
-      if (h < 0.68) for (const s of [-1, 1]) {
-        const bx = vx - uz * s * 0.09, bz = vz + ux * s * 0.09;
-        P.box(bx, y + 0.03, bz, 0.3, 0.06, 0.12, -a, BRIGHT); P.box(bx, y + 0.062, bz, 0.27, 0.02, 0.095, -a, SOIL);
-        for (let i = 0; i < (lod === 2 ? 2 : 4); i++) { const t = lod === 2 ? i * 0.16 - 0.08 : i * 0.075 - 0.11, r = lod === 2 ? 0.07 : 0.042 + 0.012 * (i % 2); P.ball(bx + ux * t, y + 0.095, bz + uz * t, r, r * 0.9, r, LEAF[(i + v + (s > 0 ? 2 : 0)) % 4]!); }
+    deck(c, y, 0x55604c);
+    // a garden under glass, filled wall to wall: raised beds in rows, small trees, grow lamps on stalks
+    const turn = hash(id, 30) * 3.14;
+    lattice(c, lod === 2 ? 0.4 : lod ? 0.27 : 0.23, 0.11, turn, (x, z, i) => {
+      const h = hash(id + i, 31), leaf = LEAF[i % 4]!;
+      if (h < 0.62) {
+        P.box(x, y + 0.025, z, 0.2, 0.05, 0.12, -turn, BRIGHT); P.box(x, y + 0.052, z, 0.18, 0.016, 0.1, -turn, SOIL);
+        for (const s of lod === 2 ? [0] : [-0.055, 0.005, 0.062]) { const r = lod === 2 ? 0.085 : 0.044 + 0.012 * (i % 2); P.tuft(x + Math.cos(turn) * s, y + 0.085, z + Math.sin(turn) * s, r, r * 0.9, leaf); }
+        if (lod === 0 && h < 0.2) for (const s of [-0.04, 0.05]) P.tuft(x + Math.cos(turn) * s, y + 0.125, z + Math.sin(turn) * s, 0.018, 0.018, ORANGE);
+      } else if (h < 0.84) {
+        P.cyl(x, y, z, 0.05, 0.062, 0.06, ORANGE); P.cyl(x, y + 0.04, z, 0.014, 0.01, 0.16, 0x8a6a4a);
+        P.tuft(x, y + 0.24, z, 0.11, 0.1, leaf); P.tuft(x + 0.05, y + 0.18, z + 0.03, 0.07, 0.065, LEAF[(i + 1) % 4]!);
       } else {
-        P.cyl(vx, y, vz, 0.07, 0.085, 0.08, ORANGE); P.cyl(vx, y + 0.06, vz, 0.016, 0.012, 0.16, 0x8a6a4a);
-        P.ball(vx, y + 0.27, vz, 0.12, 0.11, 0.12, LEAF[v % 4]!); P.ball(vx + 0.07, y + 0.21, vz + 0.04, 0.075, 0.07, 0.075, LEAF[(v + 1) % 4]!); P.ball(vx - 0.06, y + 0.22, vz - 0.05, 0.08, 0.07, 0.08, LEAF[(v + 2) % 4]!);
+        P.cyl(x, y, z, 0.012, 0.012, 0.22, GRAPHITE);
+        P.box(x, y + 0.23, z, 0.18, 0.022, 0.05, -turn, 0xff9ae0, { glow: 1.6 });
       }
-    }
+    });
     // the clear vault with its frame
     const vault = vaultOf(c, 0.66), ids: number[] = [], pos: number[] = [], nrm: number[] = [], rib: number[] = [];
     skin<number>(c, 0, (p) => { const rim = p.d <= 1e-6; pos.push(p.x, base + 0.012 + (rim ? 0 : vault.at(p.x, p.z)), p.z); nrm.push(...vault.normal(p.x, p.z, rim)); rib.push(1); return rib.length - 1; }, (a, b, d) => ids.push(a, b, d));
     c.glass(pos, nrm, rib, ids);
     if (room > 0.2) { const top = base + vault.at(mx, mz); P.cyl(mx, top - 0.01, mz, 0.09, 0.08, 0.04, BRIGHT); P.cap(mx, top + 0.028, mz, 0.075, 0.035, ORANGE); }
   } else if (kind === 'deck') {
-    deck(c, base + 0.012, 0x8d949c);
-    for (const r of rings) band(c, r, [[-0.03, base], [-0.028, base + 0.075], [-0.05, base + 0.09], [-0.072, base + 0.07], [-0.075, base]], frame === ORANGE ? ORANGE : ALU);
     const y = base + 0.012;
-    const big = spot(0.24, 20, true);
-    if (big) { if (hash(id, 21) < 0.55) dish(P, c, big[0], y, big[1], 0.25, hash(id, 22) * 6.28); else { wings(P, c, big[0], y, big[1], hash(id, 22) * 6.28, 0.26); } }
-    for (let i = 0; i < Math.min(9, c.reg.cells.length * 2); i++) {
-      const h = hash(id + i, 23), s = spot(h < 0.3 ? 0.2 : h < 0.6 ? 0.17 : 0.1, 30 + i);
-      if (!s) continue;
-      if (h < 0.3) wings(P, c, s[0], y, s[1], 0.5 + (hash(id, 24) > 0.5 ? 1.57 : 0), 0.22);
-      else if (h < 0.6) tank(P, s[0], y, s[1], hash(id, 25) * 3.14 + i, 0.09, 0.065, i % 3 === 0 ? ORANGE : WHITE, lod);
-      else if (h < 0.75) vent(P, s[0], y, s[1], 0.16);
-      else if (h < 0.85) mast(P, s[0], y, s[1], 0.55, lod);
-      else { P.box(s[0], y + 0.045, s[1], 0.15, 0.09, 0.12, i, BRIGHT); P.box(s[0], y + 0.094, s[1], 0.11, 0.012, 0.08, i, DARK); }
+    deck(c, y, 0xa4abb2);
+    for (const r of rings) {
+      band(c, r, [[-0.03, base], [-0.028, base + 0.05], [-0.05, base + 0.065], [-0.072, base + 0.045], [-0.075, base]], frame === ORANGE ? ORANGE : ALU);
+      // a hand rail on posts round the deck
+      if (lod < 2) band(c, r, [[-0.035, base + 0.15], [-0.047, base + 0.168], [-0.06, base + 0.15]], frame === ORANGE ? ORANGE : BRIGHT);
     }
+    if (lod < 2) for (const L of c.loops) for (let s = 0; s < L.len - 0.1; s += 0.26) { const p = L.at(s); P.rod([p.x - p.nx * 0.047, base, p.z - p.nz * 0.047], [p.x - p.nx * 0.047, base + 0.16, p.z - p.nz * 0.047], 0.009, BRIGHT); }
+    // the plant: solar wings in rows, tanks, vent stacks, a dish or a mast, service boxes, covering the whole roof
+    const turn = hash(id, 24) < 0.5 ? 0 : 1.57;
+    let big = false;
+    lattice(c, 0.42, 0.17, hash(id, 22) * 3.14, (x, z, i) => {
+      const h = hash(id + i, 23);
+      if (!big && sdB(x, z) > 0.24) { big = true; if (hash(id, 21) < 0.5) { dish(P, c, x, y, z, 0.22, hash(id, 22) * 6.28); return; } }
+      if (h < 0.55) wings(P, c, x, y, z, turn, Math.min(0.22, sdB(x, z)));
+      else if (h < 0.72) tank(P, x, y, z, turn + 1.57, 0.08, 0.06, i % 3 === 0 ? ORANGE : WHITE, lod);
+      else if (h < 0.82) { vent(P, x - 0.05, y, z, 0.17); vent(P, x + 0.07, y, z + 0.04, 0.12); }
+      else if (h < 0.87) mast(P, x, y, z, 0.5, lod);
+      else { P.box(x, y + 0.05, z, 0.18, 0.1, 0.14, turn, BRIGHT); P.box(x, y + 0.104, z, 0.13, 0.012, 0.09, turn, DARK); }
+    });
   } else {
     // a low crown and a control tower standing on it
     const vault = roof(0.2, shell), R = Math.max(0.17, Math.min(0.26, room + 0.02)), y = base + vault.at(mx, mz) - 0.06, H = 0.34 + 0.34 * hash(id, 7);
@@ -263,4 +284,4 @@ function paint(c: ShellCtx): void {
   }
 }
 
-export const shells: ShellKit = { inset: 0.075, blur: 11, paint, specular: 0x8a939c, shininess: 55, roof: 0.5, glass: { glass: 0xbfe6ea, steel: 0xeef2f4 } };
+export const shells: ShellKit = { inset: 0.075, blur: 20, paint, specular: 0x8a939c, shininess: 55, roof: (c) => ({ dome: 0.05, glass: 0, deck: 0, tower: 0 })[kindOf(c)], bareCells: true, glass: { glass: 0xbfe6ea, steel: 0xeef2f4 } };

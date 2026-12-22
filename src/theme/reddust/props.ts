@@ -7,6 +7,7 @@ import { events as bayEvents } from '../bay/events';
 import { decor as bayDecor, alongX, upright, rod, rr } from '../bay/decor';
 import { bayTheme } from '../bay';
 import { coatsRGB } from './palette';
+import { YARDS } from './yard';
 
 const bayProps = bayTheme.props;
 const leafG = col(0x5f9a5a), growL = col(0xd070c0), reg = col(0x9c6b4e), regD = col(0x7e5238), printedD = col(0xa08c72), alu = col(0xc9ced3), aluD = col(0x9aa0a8), white = col(0xedebe6), orange = col(0xc0583a), panel = col(0x2b3a55), glow = col(0xd8e8e0), rockC = col(0x7a5a46), dark = col(0x1c2630), lampC = col(0xffc27a);
@@ -179,6 +180,6 @@ export const events: EventKit = { ...bayEvents, stalls: 4, stall, boxes: 1, wind
 export const props: PropKit = {
   ...bayProps,
   coats: coatsRGB,
-  yard: undefined, treeVariants: 1,
+  yard: YARDS, treeVariants: 1,
   shaft: vent, gate: valve, tree, treeGlow, lamp: padLight, fence: bermRail, barrel: drum, crate, vegBed: rocks, flowers: pebbles, bench: seat, pond, fountain, hitch: bay, decor,
 };

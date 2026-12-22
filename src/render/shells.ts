@@ -105,8 +105,8 @@ export interface ShellKit {
   /** The kit's cells hold only the ground (no walls, roofs or footings): they cast no shadow, which saves drawing them twice. */
   bareCells?: boolean;
   glass?: { glass: number; steel: number };
-  /** How high the plain stand-in roof is (times Kelp's vault; 0 flat): shadows and picking use a plain copy of each shell. */
-  roof: number;
+  /** How high the plain stand-in roof is (times Kelp's vault; 0 flat): shadows and picking use a plain copy of each shell. It must stay under the drawn roof, or it shades it in blotches. */
+  roof: number | ((c: ShellCtx) => number);
 }
 
 const PARS = `attribute vec4 aS; attribute float aGlow; varying vec4 vS; varying float vGlowS; varying vec3 vWs;`;
@@ -124,6 +124,12 @@ const BODY = `{
     float fg = min(fwidth(g), fwidth(fract(ph + 0.5) * N)) + 1e-4;
     float dr = abs(fract(ring + 0.5) - 0.5), dg = abs(fract(g + 0.5) - 0.5);
     /* gores end where the phase is not one value (the middle of a roof) and, on domes, under the smooth crown plate */
+    if (m == 5) {
+      /* polished metal: a bright glint towards the sun, a soft dark reflection of the horizon low on the dome */
+      vec3 wn = normalize((vec4(vNormal, 0.0) * viewMatrix).xyz);
+      diffuseColor.rgb *= 0.92 + 0.14 * wn.y - 0.14 * (1.0 - smoothstep(0.03, 0.16, abs(wn.y - 0.42)));
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.15, 1.13, 1.1), pow(max(dot(wn, normalize(vec3(-0.4, 0.75, 0.52))), 0.0), 22.0) * 0.75);
+    }
     float on = step(0.5, N) * smoothstep(0.9, 0.97, length(vS.xy)) * (m == 5 ? 1.0 - step(2.0, ring) : 1.0);
     float sr = (1.0 - smoothstep(0.014, 0.014 + fr * 1.3, dr)) * clamp(0.25 / fr, 0.0, 1.0);
     float sg = (1.0 - smoothstep(0.018, 0.018 + fg * 1.3, dg)) * clamp(0.25 / fg, 0.0, 1.0) * on;
@@ -168,7 +174,8 @@ const NEAR = 9, MID = 30;
 interface Built { solid: Levels; glass: Levels | null; proxy: BufferGeometry }
 
 /** The plain shape of a region (wall round the outline, roof over it): a few dozen triangles that cast the shadow and take the clicks. */
-function proxyOf(c: ShellCtx, roof: number): BufferGeometry {
+function proxyOf(c: ShellCtx, k: ShellKit['roof']): BufferGeometry {
+  const roof = typeof k === 'number' ? k : k(c);
   for (const L of c.loops) band(c, ringOf(L, 2), [[0.02, c.ground], [0.02, c.deck]], 0);
   if (roof > 0) { const v = vaultOf(c, roof); skin<SV>(c, 0, (p) => c.sink.v(p.x, c.deck + (p.d <= 1e-6 ? 0 : v.at(p.x, p.z)), p.z, 0, 1, 0, 0), (a, b, d) => c.sink.tri(a, b, d)); }
   else deck(c, c.deck, 0);
