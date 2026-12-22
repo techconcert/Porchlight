@@ -1,4 +1,4 @@
-import { BUILDING_CAPACITY_CAP, CAR_L, CAR_ONE_IN, HOUSEHOLD, MAX_CARS } from '../config';
+import { BUILDING_CAPACITY_CAP, CAR_L, CAR_ONE_IN, HOUSEHOLD, MAX_CARS, MIN_CARS } from '../config';
 import { theme } from '../theme';
 import { hash } from '../grid/rng';
 import type { Building } from './buildings';
@@ -12,9 +12,11 @@ const CRUISE = 1.8, TURN = 1.0, UTURN = 0.65, ACCEL = 1.4, BRAKE = 2.6;
 /** Seconds stopped at the line, seconds before the earliest waiting car is let go regardless, fade time, sim step. */
 const STOP_TIME = 0.7, DEADLOCK = 6, FADE = 0.4, STEP = 0.05;
 /** Look-ahead for cars and pedestrians, centre-to-centre following distance, bay search radius. */
-const LOOK = 1.6, FOLLOW = CAR_L + 0.2, NEAR_SPOT = 4;
+const LOOK = 1.6, FOLLOW = CAR_L + 0.35, NEAR_SPOT = 4; // (the longest vehicles are about 1.5 CAR_L)
 /** Distances in world units: stop line before a junction, junction fillet clip, straight run before / after a bay or garage, crossing and box clearances. */
 const STOP_LINE = 0.9, CLIP = 0.5, PULL = 0.5, GARAGE_PULL = 0.8, EXIT_CLEAR = 0.5, BOX_RADIUS = 1.3;
+/** A long vehicle's tail is still in the box at the exit point; the nose of one reaches this far ahead of its middle, plus a step. */
+const TAIL_CLEAR = 0.35, NOSE = 0.55;
 
 export interface Pose { x: number; y: number; z: number; dx: number; dy: number; seg: number }
 /** An all-way stop: stop `line` and junction `exit` as distances along the route. */
@@ -136,15 +138,17 @@ function buildRoute(r: RoadGraph, first: { x: number; y: number; spot?: Spot }, 
 
 /**
  * Residents of a home form households of HOUSEHOLD people; one household in CAR_ONE_IN owns a car (by hash, so it is
- * stable), driven by its first resident that has a job. At most MAX_CARS. Returns the driver keys; a car's id is its driver's key.
+ * stable), driven by its first resident that has a job. With fewer than MIN_CARS of those, other households with a job own one too. At most MAX_CARS. Returns the driver keys; a car's id is its driver's key.
  */
 export function carDrivers(residents: Iterable<{ key: number; home: number; work: number }>): Set<number> {
   const first = new Map<number, number>();
   for (const r of residents) {
     const hh = r.home * BUILDING_CAPACITY_CAP + Math.floor((r.key % BUILDING_CAPACITY_CAP) / HOUSEHOLD) * HOUSEHOLD;
-    if (r.work >= 0 && hash(hh, 31) % CAR_ONE_IN === 0 && (first.get(hh) ?? Infinity) > r.key) first.set(hh, r.key);
+    if (r.work >= 0 && (first.get(hh) ?? Infinity) > r.key) first.set(hh, r.key);
   }
-  return new Set([...first.values()].sort((a, b) => a - b).slice(0, MAX_CARS));
+  const owns = ([hh]: [number, number]) => hash(hh, 31) % CAR_ONE_IN === 0;
+  const all = [...first].sort((a, b) => Number(owns(b)) - Number(owns(a)) || a[1] - b[1]), n = Math.min(MAX_CARS, Math.max(MIN_CARS, all.filter(owns).length));
+  return new Set(all.slice(0, n).map(([, key]) => key).sort((a, b) => a - b));
 }
 
 /**
@@ -204,8 +208,10 @@ export class Traffic {
   spawn(key: number, home: number, x: number, y: number): boolean {
     const own = this.spotBy.get(garageKey(home)), s = own && !this.taken.has(own.key) ? own : this.nearestFree(x, y);
     if (!s) return false;
+    // (every kind the world has comes out before any is doubled, then by share)
+    const kinds = theme().mobility.vehicles, out = new Set([...this.cars.values()].map((c) => c.kind)), missing = kinds.findIndex((_, i) => !out.has(i));
     this.cars.set(key, {
-      id: key, home, kind: pickKind(theme().mobility.vehicles, hash(key, 9)), body: hash(key, 3) % theme().palette.cars.length, state: 'parked', dead: false, relocate: false, leaving: false,
+      id: key, home, kind: missing >= 0 ? missing : pickKind(kinds, hash(key, 9)), body: hash(key, 3) % theme().palette.cars.length, state: 'parked', dead: false, relocate: false, leaving: false,
       spot: s.key, pending: null, x: s.x, y: s.y, z: 0, dx: s.dx, dy: s.dy, seg: 0, sc: 0, fade: 0,
       route: { pts: [], cum: [] }, s: 0, v: 0, zones: [], stops: [], si: 0, vf: [], dirty: false,
     });
@@ -331,9 +337,17 @@ export class Traffic {
     }
     for (let i = 0; i < this.crossing.length; i += 2) {
       const rx = this.crossing[i]! - car.x, ry = this.crossing[i + 1]! - car.y, f = rx * car.dx + ry * car.dy;
-      if (f > 0 && f < LOOK && Math.abs(rx * car.dy - ry * car.dx) < 0.3) free = Math.min(free, f - 0.35);
+      if (f > 0 && f < LOOK && Math.abs(rx * car.dy - ry * car.dx) < 0.3) free = Math.min(free, f - NOSE);
     }
     return free;
+  }
+
+  /** Is another car on the lane where this one is about to pull out? */
+  private mergeBusy(car: Car): boolean {
+    this.tmp.seg = 0;
+    poseOn(car.route, Math.min(PULL, car.route.cum[car.route.cum.length - 1]!), this.tmp);
+    for (const o of this.cars.values()) if (o !== car && o.state === 'drive' && o.s > 0 && Math.hypot(o.x - this.tmp.x, o.y - this.tmp.y) < FOLLOW) return true;
+    return false;
   }
 
   private wait(car: Car, st: Stop, h: number): void {
@@ -347,12 +361,12 @@ export class Traffic {
 
   private drive(car: Car, h: number): void {
     if (car.dirty) this.replan(car);
-    if (car.state !== 'drive') return;
+    if (car.state !== 'drive' || (car.s === 0 && this.mergeBusy(car))) return; // (wait at the bay until the lane is free)
     const k = this.vehicle(car).speed;
     let vt = CRUISE * k;
     for (const z of car.zones) if (car.s < z.s1) vt = Math.min(vt, Math.sqrt((z.v * k) ** 2 + 2 * BRAKE * Math.max(0, z.s0 - car.s)));
     let st = car.stops[car.si];
-    while (st?.go && car.s >= st.exit) { const b = this.box(st.box); if (b.occ === car) b.occ = null; st = car.stops[++car.si]; }
+    while (st?.go && car.s >= st.exit + TAIL_CLEAR) { const b = this.box(st.box); if (b.occ === car) b.occ = null; st = car.stops[++car.si]; }
     if (st && !st.go) {
       const d = st.line - car.s;
       vt = Math.min(vt, Math.sqrt(2 * BRAKE * Math.max(0, d)));
