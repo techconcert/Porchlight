@@ -173,6 +173,8 @@ export interface PropKit {
   shaft?(b: Builder): void;
   /** Oasis sluice gate across a channel (unit width along x, flow along z): two pillars, a beam and a lowered board. */
   gate?(b: Builder): void;
+  /** Boats lying moored in the middle of a straight reach of the narrow channel (Palm Oasis): local frame bow +x, waterline y = 0, at most 0.6 long and 0.2 wide; `g` takes the lamps. Absent: none. */
+  moored?: readonly ((b: Builder) => void)[];
   fountain(b: Builder, w: Builder): void;
   decor: DecorKit;
   /** Wildwood (R13): no human street dressing at all: the engine places no lamps, wall decor, strings, market stalls or window boxes. */

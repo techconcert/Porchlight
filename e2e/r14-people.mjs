@@ -120,7 +120,7 @@ const vehicles = async () => {
   const cars = createCars(sc, near);
   if (t.id !== 'wildwood') t.mobility.vehicles.forEach((k, ki) => {
     const car = (yaw, far = false) => () => { near.position.set(0, 0.2, far ? 30 : 1.5); cars.draw([{ id: ki, kind: ki, body: ki, x: 0, y: 0, z: -0.02 - k.travelHeight, sc: 1, dx: Math.sin(yaw), dy: -Math.cos(yaw) }]); };
-    entries.push({ name: k.id, size: 1.0, mid: 0.2, views: [car(0.7), car(1.5708), car(-2.3), car(0.7, true)] });
+    entries.push({ name: k.id, size: 1.1, mid: 0.25, views: [car(0.7), car(1.5708), car(-2.3), car(0.7, true)] });
   });
   const boat = (name, size, geo) => {
     const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
@@ -134,6 +134,7 @@ const vehicles = async () => {
     boat(`boat ${kind}`, undefined, t.openSea.boat?.(b) ?? boatGeometry(b));
   }
   if (t.surround.kind === 'sea' && t.openSea.ferry) { const b = new Builder(); t.ferry.boat(b); boat('ferry', undefined, b.geometry()); }
+  (t.props.moored ?? []).forEach((fn, i) => { const b = new Builder(); fn(b); boat(`moored ${i}`, 1.0, b.geometry()); });
   const V = 4, cw = 350, ch = 270, W = cw * V, H = ch * entries.length, r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
   r.setSize(W, H); r.setClearColor(0xd3e2d4); r.autoClear = false; r.clear(); r.setScissorTest(true);
   for (let e = 0; e < entries.length; e++) {

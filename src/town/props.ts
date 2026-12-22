@@ -2,7 +2,7 @@ import { LAND, type Grid } from '../grid/grid';
 import type { Occupancy } from '../grid/occupancy';
 import { hash, makeRng } from '../grid/rng';
 import { makeGroundAt } from '../grid/terrain';
-import { CURB_H } from '../config';
+import { CURB_H, WATER_Y } from '../config';
 import { theme } from '../theme';
 import type { Building } from './buildings';
 import { dressCourtyard, findCourtyards } from './courtyards';
@@ -19,14 +19,14 @@ const LAMP_WALL = 0.075;
 
 export interface PlacedTree { /** Vertex it stands on. */ v: number; x: number; y: number; /** 0 round, 1 conifer, 2 blossom. */ kind: 0 | 1 | 2; /** 0 small, 1 medium, 2 large (theme().props.treeSizes). */ size: 0 | 1 | 2; seed: number; /** Extra scale (bushes in courtyards). */ scale?: number; /** Ground height under it (set by placeProps). */ z?: number }
 /** A garden plot on a free vertex: (dx, dy) is the unit direction towards the home it belongs to (grid space), `kind` 0 vegetable bed, 1 flowers and bench, 2 yard (crates and barrel). */
-export interface PlacedGarden { /** Building id of the home it belongs to. */ home: number; v: number; x: number; y: number; dx: number; dy: number; kind: 0 | 1 | 2; seed: number; z?: number }
+export interface PlacedGarden { /** Building id of the home it belongs to. */ home: number; v: number; x: number; y: number; dx: number; dy: number; kind: 0 | 1 | 2; seed: number; z?: number; /** Which moored boat. */ model?: number }
 export interface PlacedLamp { x: number; y: number; z?: number }
 /** A small thing on the lawn (theme/yard.ts `YARD` kind). */
 export interface PlacedYard { v: number; x: number; y: number; kind: number; yaw: number; s: number; variant: number; z?: number }
 /** A stone path segment between two courtyard vertices (centre x, y, length, yaw), or with len 0 a round of flagstones at x, y. */
 export interface PlacedPath { x: number; y: number; len: number; yaw: number; z?: number }
 /** A pond or fountain at courtyard vertex v. */
-export interface PlacedFeature { v: number; x: number; y: number; kind: 'pond' | 'fountain' | 'shaft' | 'gate'; seed: number; z?: number }
+export interface PlacedFeature { v: number; x: number; y: number; kind: 'pond' | 'fountain' | 'shaft' | 'gate' | 'moored'; seed: number; z?: number; /** Which moored boat. */ model?: number }
 /** `courtyards`: the enclosed areas (vertex lists) dressed as gardens (issue #23); their trees and gardens are in `trees` and `gardens` too. */
 /** `decor` and `strings`: wall props and strings across streets (town/decor.ts, issue #73). `trades`: the signs and stands of the shops' trades (town/trades.ts, issue #70). */
 export interface PropSet { trees: PlacedTree[]; gardens: PlacedGarden[]; lamps: PlacedLamp[]; paths: PlacedPath[]; features: PlacedFeature[]; courtyards: number[][]; /** Squares ringed by roads (town/plaza.ts, #71): paved (render/events.ts), no gardens or grove trees. */ plazas: number[][]; decor: PlacedDecor[]; strings: PlacedString[]; trades: PlacedTrade[]; yard: PlacedYard[] }
@@ -275,6 +275,20 @@ export function placeProps(grid: Grid, occ: Occupancy, nbrs: number[][], buildin
       out.features.push({ v: r, x: P[r * 2]! + dx * k, y: P[r * 2 + 1]! + dy * k, kind: 'gate', seed: Math.atan2(dy / l, dx / l) + Math.PI / 2, z: 0 });
     }
   }
+  // Oasis boats: moored in mid-channel on straight reaches, clear of lanes and junctions.
+  const moored = theme().props.moored?.length ?? 0;
+  if (moored) {
+    const taken: number[] = [];
+    for (let r = 0; r < grid.vertexCount; r++) {
+      if (!occ.hasRiver(r) || grid.boundary[r] || occ.isLandRoad(r) || nbrs[r]!.some((n) => occ.isLandRoad(n) && !occ.hasRiver(n))) continue;
+      const rn = nbrs[r]!.filter((n) => occ.hasRiver(n));
+      if (rn.length !== 2 || unit(r, 55) > 0.6 || taken.some((t) => nbrs[r]!.includes(t))) continue;
+      const [ax, ay] = [P[rn[0]! * 2]! - P[r * 2]!, P[rn[0]! * 2 + 1]! - P[r * 2 + 1]!], [bx, by] = [P[rn[1]! * 2]! - P[r * 2]!, P[rn[1]! * 2 + 1]! - P[r * 2 + 1]!];
+      if ((ax * bx + ay * by) / (Math.hypot(ax, ay) * Math.hypot(bx, by) || 1) > -0.8) continue;
+      taken.push(r);
+      out.features.push({ v: r, x: P[r * 2]!, y: P[r * 2 + 1]!, kind: 'moored', seed: Math.atan2(ay, ax), model: Math.floor(unit(r, 56) * moored) });
+    }
+  }
   // Lamps: candidates on every road edge whose far end is a house (that wall has a sidewalk), in order of a stable hash, kept while far enough from lamps taken and from doors.
   const doors: { x: number; y: number }[] = [];
   for (const b of buildings) { if (b.door) doors.push(b.door); if (b.garage) doors.push(b.garage); }
@@ -299,6 +313,7 @@ export function placeProps(grid: Grid, occ: Occupancy, nbrs: number[][], buildin
   // Everything stands on the ground (render/props.ts re-seats the instances after every edit).
   const G = makeGroundAt(grid, occ);
   for (const list of [out.trees, out.gardens, out.lamps, out.paths, out.features, out.decor, out.trades, out.yard] as { x: number; y: number; z?: number }[][]) for (const p of list) p.z = G(p.x, p.y);
+  for (const f of out.features) if (f.kind === 'moored') f.z! += WATER_Y;
   for (const d of [...out.decor, ...out.trades]) d.z! += CURB_H; // (wall props stand on the sidewalk strip, a kerb above the ground)
   for (const t of out.strings) t.z = G((t.ax + t.bx) / 2, (t.ay + t.by) / 2);
   return out;
