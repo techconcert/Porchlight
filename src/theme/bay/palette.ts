@@ -13,20 +13,20 @@ const wallFamilies: readonly WallFamily[] = [
   { name: 'Oat', tones: [0xf0d8a8, 0xe7cc96, 0xf6e3be], weight: 6 },
   { name: 'Chalk', tones: [0xf6f6f2, 0xeaeae6, 0xfffffb], weight: 8, cool: true, pale: true },
   { name: 'Pale stone', tones: [0xdcdcda, 0xcfcfcc, 0xe8e8e5], weight: 0, cool: true, pale: true },
-  { name: 'Butter', tones: [0xf8d152, 0xf2c23e, 0xffde72], weight: 14 },
-  { name: 'Peach', tones: [0xf6a872, 0xee9660, 0xfbbd8a], weight: 12 },
-  { name: 'Blush', tones: [0xee8f86, 0xe37b72, 0xf5a59c], weight: 8 },
-  { name: 'Sage plaster', tones: [0xb4d98a, 0xa4cc78, 0xc4e5a2], weight: 10, cool: true },
-  { name: 'Sky wash', tones: [0x8ec8e0, 0x7abad6, 0xa4d6ea], weight: 8, cool: true },
-  { name: 'Seafoam', tones: [0x7cc4b0, 0x6bb6a2, 0x92d2c2], weight: 5, cool: true },
-  { name: 'Clay', tones: [0xd98458, 0xcc7448, 0xe49a70], weight: 8 },
+  { name: 'Butter', tones: [0xecd393, 0xe4c983, 0xf2dca4], weight: 14 },
+  { name: 'Peach', tones: [0xe6b898, 0xdcab8a, 0xedc5a8], weight: 12 },
+  { name: 'Blush', tones: [0xd8a49c, 0xcc968f, 0xe2b3ab], weight: 8 },
+  { name: 'Sage plaster', tones: [0xbccca4, 0xaebf96, 0xc9d8b2], weight: 10, cool: true },
+  { name: 'Sky wash', tones: [0xabc6d1, 0x9cb8c4, 0xbbd3dc], weight: 8, cool: true },
+  { name: 'Seafoam', tones: [0xa2c2b6, 0x93b4a8, 0xb2d0c4], weight: 5, cool: true },
+  { name: 'Clay', tones: [0xc69478, 0xb9876c, 0xd2a48a], weight: 8 },
 ];
 /** Roof families (docs/visual-guide.md 7): `rgb` is the mid tile tone; `weight` is the share target in percent. */
 const roofColours: readonly RoofColour[] = [
-  { name: 'Slate Blue', rgb: 0x6c82ba, weight: 25 },
-  { name: 'Terracotta', rgb: 0xb8694f, weight: 20 },
-  { name: 'Brick Red', rgb: 0x9a5750, weight: 10 },
-  { name: 'Moss Green', rgb: 0x6d8a58, weight: 10 },
+  { name: 'Slate Blue', rgb: 0x6f82ae, weight: 25 },
+  { name: 'Terracotta', rgb: 0xb0745f, weight: 20 },
+  { name: 'Brick Red', rgb: 0x94605a, weight: 10 },
+  { name: 'Moss Green', rgb: 0x768a62, weight: 10 },
   { name: 'Teal', rgb: 0x5e8199, weight: 12 },
   { name: 'Warm Brown', rgb: 0x8a6c4e, weight: 13 },
   { name: 'Grey Slate', rgb: 0x838894, weight: 10 },
@@ -39,15 +39,15 @@ const roofWallLuma = 0.1;
 /** Share of buildings that are pale civic (towers always, tall and wide ones more often), two-tone floors, and share of a district on its dominant wall and roof. */
 const paleChance = { tower: 1, tall: 0.35, other: 0.15 } as const;
 const twoToneChance = 0.17;
-const districtWallShare = [0.68, 0.17] as const;
-const districtRoofShare = 0.7;
+const districtWallShare = [0.45, 0.3] as const;
+const districtRoofShare = 0.5;
 
 const colours = {
   sky: 0xc4dde0,
   water: 0xa3d0d6,
   hover: 0xffb86b,
   roofs: [0x6c82ba, 0x6076b0, 0x7a8ec4],
-  timber: 0xd99552,
+  timber: 0xa87a55,
   /** Dark timber of stilt frames (posts, beams, braces, soffits). */
   beam: 0x4a3224,
   /** Weathered deck planks (piers, v3 #36). */
@@ -58,11 +58,11 @@ const colours = {
   mortar: 0x75737f,
   stones: [0xa9b9d0, 0x7e93c0, 0xb0b4c4, 0xc9bda2, 0xbc9f7a] as number[],
   iron: 0x3c3a48,
-  rib: 0xe8b774,
+  rib: 0xc7a276,
   trim: 0xf6ecd9,
   glass: 0x8fc4de,
-  door: 0x9a6035,
-  garage: 0xc58a4c,
+  door: 0x8a5a3a,
+  garage: 0xa98260,
   shutter: 0x7d9a86,
   chimney: 0xb5573f,
   leaf: 0x86a864,
@@ -119,7 +119,7 @@ const skyKeys: SkyKey[] = [
 ];
 
 /** Ground: saturated grass (icon: #7DBE4E to #5FA03C) and the faint grid line colour. The island edge is beach and seabed now (render/sea.ts), no soil rim. */
-const ground = { grass: 0x7ac04a, warm: 0x92cc50, cool: 0x62ae40, gridLine: 0x5a9a36 };
+const ground = { grass: 0x86a95b, warm: 0x95b265, cool: 0x769a52, gridLine: 0x678a46 };
 
 /** Sea, sand and seabed colours (docs/visual-guide.md "v3: sea and coast"): sea shallows (the buildable band), clear mid, deep limit, and the day water tone; the dry beach, wet sand at the water, and seabed. */
 const sea = { shallow: 0x68ddd0, mid: 0x3fb4cf, deep: 0x1c5fae, day: 0x66bfd0 };

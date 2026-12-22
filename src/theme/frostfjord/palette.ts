@@ -52,7 +52,7 @@ const grades: Palette['grades'] = {
 };
 
 // ---- sky: night to 5.5, a long blue twilight from 6.5, a pale-gold day from about 9.5 to 13.5, low gold sun, a blue twilight again until 20, night
-const NIGHT = { horizon: 0x1f2f55, top: 0x0c1633, sun: 0xb4c4e8, sunI: 1.25, hemiSky: 0x7d8fb8, hemiGround: 0x4a5568, hemiI: 1.25, water: 0x203858, exp: 1.2 };
+const NIGHT = { horizon: 0x1f2f55, top: 0x0c1633, sun: 0xb4c4e8, sunI: 1.25, hemiSky: 0x7d8fb8, hemiGround: 0x4a5568, hemiI: 1.25, water: 0x203858, exp: 1.02 };
 const TWI = { horizon: 0x6f8fc0, top: 0x2c4a86, sun: 0x9db4e6, sunI: 1.35, hemiSky: 0x8aa4d4, hemiGround: 0x8d9ab4, hemiI: 1.35, water: 0x3d6a98, exp: 1.12 };
 const DAY = { horizon: 0xf7e4b8, top: 0x8fb4dc, sun: 0xfff0d6, sunI: 2.1, hemiSky: 0xc4d8f0, hemiGround: 0xe8e4e0, hemiI: 1.7, water: 0x5f8fb0, exp: 1.05 };
 const skyKeys: SkyKey[] = [

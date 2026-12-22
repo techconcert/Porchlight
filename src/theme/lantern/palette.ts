@@ -26,9 +26,9 @@ export const wallFamilies: readonly WallFamily[] = [
   { name: 'Lacquer red', tones: [0x8c3a2c, 0x7e3226, 0x9a4636], weight: 4 },
 ];
 export const roofColours: readonly RoofColour[] = [
-  { name: 'Black tile', rgb: 0x566a7c, weight: 52 },
-  { name: 'Grey tile', rgb: 0x7a8c9a, weight: 28 },
-  { name: 'Charcoal tile', rgb: 0x62768a, weight: 12 },
+  { name: 'Black tile', rgb: 0x59636b, weight: 52 },
+  { name: 'Grey tile', rgb: 0x7d878e, weight: 28 },
+  { name: 'Charcoal tile', rgb: 0x6a747e, weight: 12 },
   { name: 'Golden thatch', rgb: 0xb89e66, weight: 2 },
   { name: 'Weathered thatch', rgb: 0x9a8454, weight: 1 },
   { name: 'Cedar shingle', rgb: 0x8a6d4a, weight: 1 },
@@ -68,7 +68,7 @@ const skyKeys: SkyKey[] = [
   { h: 24, ...NIGHT },
 ];
 
-const ground = { grass: 0x6f9a52, warm: 0x86a656, cool: 0x5c8a4c, gridLine: 0x517e3f };
+const ground = { grass: 0x8da46c, warm: 0x9bae74, cool: 0x7c9562, gridLine: 0x517e3f };
 /** Grey-jade sea (never tropical turquoise) and a pale grey-sand shore. */
 const sea = { shallow: 0xa6b8a8, mid: 0x728f8a, deep: 0x405e5e, day: 0x6b8f94 };
 const sand = 0xcbc3a8, wet = 0xa09882;
@@ -91,6 +91,6 @@ const baked: Baked = {
 export const palette: Palette = {
   ...bp,
   ...colours,
-  wallFamilies, roofColours, colourExclusions, skyKeys, ground, sea, sand, wet, bed: 0xd4cba8, baked,
+  wallFamilies, roofColours, colourExclusions, skyKeys, ground, sea, sand, wet, bed: 0xd4cba8, baked, poolGain: 0.75,
 };
 export const coatsRGB: RGB[] = coats.map(col);

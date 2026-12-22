@@ -79,10 +79,8 @@ export interface Palette extends ColourTable {
   sand: number; wet: number; bed: number;
   /** Photo mode grade presets. */
   grades: Record<GradeName, Grade>;
-  /** Colour of the soft contact shadows round building footprints (hex); absent: the Bay's deep green (a desert needs a warm earth brown). */
-  contactInk?: number;
-  /** No contact shadow rings round dens (Wildwood: a mound has no walls, the ring read as a lattice of cell outlines). */
-  noContact?: boolean;
+  /** Buildings are low den mounds, not storeys (Wildwood): the occlusion map (render/skyocc.ts) paints them as such. */
+  lowDens?: boolean;
   /** Wildwood: no pools of window or lamp light at night (the engine paints none). */
   noPools?: boolean;
   /** Kelp Hollow: more night light (a gain on the strength of every pool, default 1) so windows and lamps read from the overview. */

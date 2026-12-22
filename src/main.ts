@@ -21,6 +21,7 @@ import { Bubbles, doingText, residentName } from './town/life';
 import { createFollowCard, followStep } from './ui/follow';
 import { createProps } from './render/props';
 import { createPools } from './render/pools';
+import { createSkyOcc } from './render/skyocc';
 import { createWildlife } from './render/wildlife';
 import { createOpenSea } from './render/opensea';
 import { createSeaLife } from './render/sealife';
@@ -105,6 +106,8 @@ const props = createProps(view.scene);
 const wild = createWildlife(view.scene, view.camera);
 /** Warm light pools from lamps and windows at night (render/pools.ts). */
 const pools = createPools();
+/** How much sky each spot sees (render/skyocc.ts). */
+const skyOcc = createSkyOcc();
 let nbrs = vertexNeighbors(w.grid);
 /** Market days and other occasions (town/events.ts), and what they put in the scene. */
 const events = new TownEvents();
@@ -123,6 +126,7 @@ const refreshProps = () => {
   prunePlanted(w.planted, set);
   pruneEntries(w.occ, w.names); pruneEntries(w.occ, w.town.signs); // (#74)
   props.set(set);
+  skyOcc.set({ grid: w.grid, occ: w.occ, trees: set.trees });
   eventsView.pave(w.grid, w.occ, set.plazas);
   village.set(w.grid, w.occ, nbrs, w.treeSeed);
   events.setTown({ grid: w.grid, occ: w.occ, nbrs, buildings: w.data.buildings, walks: w.data.walks, planted: w.planted, decor: set.decor, seed: w.treeSeed, lamps: set.lamps, strings: set.strings });

@@ -10,6 +10,7 @@ import { Builder, V } from '../theme/geo';
 import type { TreeKind } from '../theme/types';
 import type { PlacedDecor, PlacedGarden, PlacedLamp, PlacedString, PlacedTree, PropSet } from '../town/props';
 import type { DecorKind } from '../theme/types';
+import { withSkyOcc } from './skyocc';
 
 /** Tree detail rings (world units from the camera) with a little hysteresis, and the garden detail ring. Beyond the last ring a tree is the 100 triangle blob; the changes are about a pixel at the default camera. */
 const TREE_LOD = PROP_RINGS.tree, GARDEN_LOD = PROP_RINGS.garden, GARDEN_FAR = PROP_RINGS.gardenFar, HYST = PROP_RINGS.hyst;
@@ -68,7 +69,7 @@ const radial = (): CanvasTexture => {
  * empty ones cost no draw call). `set` takes a new prop set after an edit; `update` re-buckets the detail levels from the camera; `setNight` lights the lamps.
  */
 export function createProps(scene: Scene) {
-  const lambert = (kind: SeasonKind) => withSeason(withPools(new MeshLambertMaterial({ vertexColors: true })), kind);
+  const lambert = (kind: SeasonKind) => withSkyOcc(withSeason(withPools(new MeshLambertMaterial({ vertexColors: true })), kind));
   const sway = !!theme().props.sway; // (Kelp Hollow: the stalks and fans sway)
   const mat = lambert('prop'), treeMats = { round: lambert('leaf'), conifer: lambert('conifer'), blossom: lambert('blossom') }, glowMat = new MeshBasicMaterial({ vertexColors: true });
   const o = new Object3D(), group = new Object3D();

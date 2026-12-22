@@ -32,10 +32,10 @@ const colours = {
   timber: 0x5c4632, beam: 0x4a3828, plank: 0x8a6a4a, stone: 0x9a9488, mortar: 0x6a6258, stones,
   iron: 0x4a4238, rib: 0x6a5238, trim: 0x8a7a62, glass: 0x1c2018, door: 0x1c1812, garage: 0x2a2218, shutter: 0x4a3828, chimney: 0x8c867a,
   leaf: WW.fern, awning: WW.berry, bay: 0x7a5c3c, lamp: WW.firefly, pool: WW.firefly,
-  coats, pants, skin: bp.skin, cars, tail: 0xffffff, road: 0x7a5c3c, sidewalk: 0x8a6a4a, curb: 0x6a4e32, line: 0x7a5c3c, sun: 0xfff0c8, skyLight: 0xcfe6c8, groundLight: 0x8aa060, ui: 0x3a4a2c, uiBg: 0xeef0e0,
+  coats, pants, skin: bp.skin, cars, tail: 0xffffff, road: 0x76624c, sidewalk: 0x8a6a4a, curb: 0x6a4e32, line: 0x76624c, sun: 0xfff0c8, skyLight: 0xcfe6c8, groundLight: 0x8aa060, ui: 0x3a4a2c, uiBg: 0xeef0e0,
 };
 
-const NIGHT = { horizon: 0x1e2c3c, top: 0x080e1c, sun: 0x9eb0e0, sunI: 1.35, hemiSky: 0x6a7ca8, hemiGround: 0x3a4658, hemiI: 1.2, water: 0x2a4258, exp: 1.2 };
+const NIGHT = { horizon: 0x1e2c3c, top: 0x080e1c, sun: 0x9eb0e0, sunI: 1.35, hemiSky: 0x6a7ca8, hemiGround: 0x3a4658, hemiI: 1.2, water: 0x2a4258, exp: 1.38 };
 const NOON = { horizon: 0xc8e0c0, top: 0x6aa0c8, sun: 0xfff2cc, sunI: 3.0, hemiSky: 0xd2e8cc, hemiGround: 0x9aae70, hemiI: 1.4, water: 0x5f9a8a, exp: 1.08 };
 const skyKeys: SkyKey[] = [
   { h: 0, ...NIGHT }, { h: 4.6, ...NIGHT },
@@ -48,8 +48,8 @@ const skyKeys: SkyKey[] = [
   { h: 21, ...NIGHT }, { h: 24, ...NIGHT },
 ];
 
-const SAND = 0xb8aa84, wet = 0x8a7c5c, EARTH = 0x8e7048; // (EARTH: worn paths and den doorsteps, the MEADOW mix)
-const ground = { grass: 0x6f9a4a, warm: 0x7ca452, cool: 0x5e8a46, gridLine: 0x5a7a40 };
+const SAND = 0xb8aa84, wet = 0x8a7c5c, EARTH = 0x877560; // (EARTH: worn paths and den doorsteps, the MEADOW mix)
+const ground = { grass: 0x74895a, warm: 0x829462, cool: 0x657b52, gridLine: 0x5a7a40 };
 const sea = { shallow: 0x8ac4b0, mid: 0x4c8f86, deep: 0x2f6a6c, day: 0x4c8f86 };
 const baked: Baked = {
   ...bp.baked,
@@ -68,6 +68,6 @@ const baked: Baked = {
 export const palette: Palette = {
   ...bp, ...colours,
   paleChance: { tower: 0, tall: 0, other: 0 }, twoToneChance: 0.2, roofWallLuma: 0, wallFamilies, roofColours,
-  colourExclusions: [], skyKeys, ground, sea, sand: SAND, wet, bed: 0x6a6048, baked, noPools: true, contactInk: 0x2a3a1c, noContact: true,
+  colourExclusions: [], skyKeys, ground, sea, sand: SAND, wet, bed: 0x6a6048, baked, noPools: true, lowDens: true,
 };
 export const coatsRGB: RGB[] = coats.map(col);

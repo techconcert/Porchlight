@@ -10,6 +10,7 @@ import { withSeason } from './season';
 import { Builder } from '../theme/geo';
 import type { TownEvents } from '../town/events';
 import { BOX_STAGES } from '../town/boxes';
+import { withSkyOcc } from './skyocc';
 
 /** Stall detail ring: full within the first, simple to the second, nothing beyond (world units). */
 const STALL_RING = [14, 60] as const, STALL_CAP = 16;
@@ -22,8 +23,8 @@ const PAVE_Y = 0.012, JOINT = 0.05;
 
 /** The standing things of the town's occasions, instanced; a mesh with no instance is hidden (no draw call). Grid (x, y) -> world (x, z, -y). */
 export function createEventsView(scene: Scene) {
-  const mat = withSeason(withPools(new MeshLambertMaterial({ vertexColors: true })), 'snow'), o = new Object3D(); // (lamp light falls on these at night, #92; snow lies on them in winter, #84)
-  const boxMat = withSeason(withPools(new MeshLambertMaterial({ vertexColors: true })), 'prop'); // (the leaves in the window boxes follow the season)
+  const mat = withSkyOcc(withSeason(withPools(new MeshLambertMaterial({ vertexColors: true })), 'snow')), o = new Object3D(); // (lamp light falls on these at night, #92; snow lies on them in winter, #84)
+  const boxMat = withSkyOcc(withSeason(withPools(new MeshLambertMaterial({ vertexColors: true })), 'prop')); // (the leaves in the window boxes follow the season)
   const glowMat = new MeshBasicMaterial({ vertexColors: true });
   const mk = (b: Builder, cap: number, cast: boolean, material: MeshLambertMaterial | MeshBasicMaterial = mat) => {
     const m = new InstancedMesh(b.geometry(), material, cap);

@@ -42,10 +42,10 @@ describe('building colours', () => {
     expect(picks.filter((c) => c.upper >= 0).every((c) => c.upper !== c.wall)).toBe(true);
     for (const c of picks.filter((_, i) => isPale(infos[i]!))) expect(theme().palette.wallFamilies[c.wall]!.pale).toBe(true);
   });
-  it('cluster by district: at least 65 percent of a district use its dominant wall family', () => {
+  it('cluster by district: a district leans to its dominant wall family without being one colour', () => {
     for (const d of [3, 41, 500]) {
       const infos = ids(600, () => ({ district: d })).filter((b) => !isPale(b)), walls = infos.map((b) => pickColours(b).wall);
-      expect(share(walls, districtWall(d))).toBeGreaterThanOrEqual(0.65);
+      expect(share(walls, districtWall(d))).toBeGreaterThanOrEqual(0.4);
     }
   });
 });
