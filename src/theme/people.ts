@@ -315,7 +315,8 @@ export function buildPerson(b: Builder, kind: PersonKind, x: number, z: number, 
     loft([[y - h, x0 * 0.94, z0 * 0.94, mulc(colour, 0.82)], [y - h * 0.6, x0 + t * 0.8, z0 + t * 0.8, colour], [y, x0 + t, z0 + t, colour], [y + h * 0.6, x0 + t * 0.8, z0 + t * 0.8, colour], [y + h, x0 * 0.94, z0 * 0.94, mulc(colour, 1.06)]]);
   };
   const skirtRig = (top = 0.1) => rigged(PART.SKIRT, 0, (p) => Math.min(1, Math.max(0, (top - p[1]) / Math.max(0.01, top - hem))));
-  c.cape = (y0, colour, fl = 1.5) => {
+  c.cape = (y0, colour, flare = 1.5) => {
+    const fl = sit ? Math.min(flare, 1.2) : flare; // (a figure in a scene or vehicle carries nothing wide)
     const at = (y: number, grow: number, m: number): Ring => { const [rx, rz] = girthAt(Math.max(0.1, y)), f = 1 + (fl - 1) * smooth01(0.155, y0, y); return [y, (rx + grow) * f, (rz + grow) * f, mulc(colour, m)]; };
     const rings = [at(y0, 0.004, 0.86), at(y0 + 0.006, 0.0075, 1), at(0.1, 0.009, 0.94), at(0.13, 0.008, 1), at(0.15, 0.008, 1), at(0.163, 0.006, 1), at(0.167, 0.002, 0.9)];
     skirtRig(0.12);
