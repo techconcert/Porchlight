@@ -162,7 +162,7 @@ describe('stilt houses in the world (#35)', () => {
     occ.addHouse(low);
     town.rebuildAll(); town.pinTier(0); town.update(0); town.flush();
     expect(occ.floors(v)).toBe(6);
-    expect(town.roofPlan.terrace(low) || town.roofPlan.terrace(v)).toBeTruthy();
+    expect(town.roofPlan.terrace(low) || town.roofPlan.roof(low).kind === 'lean').toBe(true); // (a step: a deck, or in the Bay often a lean-to against the taller wall)
     expect(town.buildings.some((b) => b.vertices.includes(v) && b.floors === 6)).toBe(true);
     const wet0 = town.stiltFeet().filter((f) => f.wet && f.level === 0).length;
     expect(wet0).toBeGreaterThan(0);
