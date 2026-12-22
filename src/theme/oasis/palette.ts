@@ -18,10 +18,10 @@ export const wallFamilies: readonly WallFamily[] = [
   { name: 'Mudbrick', tones: [0xb88a68, 0xc09372, 0xae8060], weight: 28 },
   { name: 'Rammed earth', tones: [0xc59c78, 0xbb926f, 0xcda784], weight: 24 },
   { name: 'Ochre', tones: [0xc7a174, 0xbd976c, 0xd0ac81], weight: 14 },
-  { name: 'Salt plaster', tones: [0xe4ded0, 0xd9d2c2, 0xece7db], weight: 7, pale: true },
-  { name: 'Rose clay', tones: [0xb48678, 0xaa7d70, 0xbe9284], weight: 10 },
+  { name: 'Cream lime', tones: [0xe6d6b4, 0xdccca8, 0xeadcbc], weight: 7, pale: true },
+  { name: 'Red clay', tones: [0xb07452, 0xa66c4c, 0xb87e5a], weight: 10 },
   { name: 'Dark earth', tones: [0x9e7660, 0x946d58, 0xa8806a], weight: 8 },
-  { name: 'Blue-wash', tones: [0xc8d2cf, 0xbac6c3, 0xd5ddda], weight: 1, cool: true },
+  { name: 'Honey plaster', tones: [0xd2a878, 0xc89e70, 0xdab282], weight: 1 },
 ];
 // (flat roofs have no visible roof colour: these only tint the low roof parts that remain, in earth tones)
 export const roofColours: readonly RoofColour[] = [

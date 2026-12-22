@@ -102,6 +102,8 @@ export interface ShellKit {
   blur?: number;
   paint: (c: ShellCtx) => void;
   specular: number; shininess: number;
+  /** The kit's cells hold only the ground (no walls, roofs or footings): they cast no shadow, which saves drawing them twice. */
+  bareCells?: boolean;
   glass?: { glass: number; steel: number };
   /** How high the plain stand-in roof is (times Kelp's vault; 0 flat): shadows and picking use a plain copy of each shell. */
   roof: number;

@@ -624,7 +624,7 @@ export class Town {
     geo.setAttribute('suv', new Float32BufferAttribute(g.suv, 2));
     geo.computeBoundingSphere();
     const mesh = new Mesh(geo, this.material);
-    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.receiveShadow = true; mesh.castShadow = !theme().build.shells?.bareCells;
     if (theme().id === 'frostfjord') mesh.customDepthMaterial = capDepthMaterial();
     mesh.position.set(ox, oy, oz);
     return mesh;
@@ -735,7 +735,7 @@ export class Town {
     c.lod = n ? new Mesh(geo, this.chunkMat) : null;
     c.full = undefined;
     if (c.lod) {
-      c.lod.castShadow = c.lod.receiveShadow = true;
+      c.lod.receiveShadow = true; c.lod.castShadow = !theme().build.shells?.bareCells;
       this.group.add(c.lod);
     } else geo.dispose();
   }

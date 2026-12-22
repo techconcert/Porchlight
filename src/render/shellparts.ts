@@ -35,6 +35,8 @@ export function band(c: ShellCtx, ring: Ring[], rows: Row[], col: Tint | ((k: nu
 
 /** The sample lattice and the extra cuts near the rim (where the roof is steep), per level of detail. */
 const SKIN = [{ sp: 0.13, bands: [0.015, 0.06] }, { sp: 0.19, bands: [0.02, 0.08] }, { sp: 0.42, bands: [0.045] }];
+/** A flat floor needs no rim cuts and far fewer samples: only its edge (under the parapet) has to follow the outline. */
+const FLAT = [{ sp: 0.28, bands: [0.045] }, { sp: 0.36, bands: [0.045] }, { sp: 0.42, bands: [0.045] }];
 export interface Vault { at: (x: number, z: number) => number; normal: (x: number, z: number, rim: boolean) => [number, number, number]; /** The way the roof falls at (x, z), as a share of a turn: meridians on a dome, smooth on any footprint. */ around: (x: number, z: number) => number; /** 0 at the rim, 1 at the crown: the radius from the middle for a round dome. */ inward: (x: number, z: number) => number; zMax: number }
 /** The membrane roof over the region (render/vault.ts): heights above the rim, `k` times Kelp's vault. */
 export function vaultOf(c: ShellCtx, k: number): Vault {
@@ -53,15 +55,15 @@ export function vaultOf(c: ShellCtx, k: number): Vault {
   };
 }
 /** Walk the triangles of the region's plan from `from` inside the outline: `vert` makes each corner (shared between neighbours), `tri` takes them. */
-export function skin<T>(c: ShellCtx, from: number, vert: (p: PV) => T, tri: (a: T, b: T, d: T) => void): void {
-  const q = SKIN[c.lod]!, ids = new Map<string, T>();
+export function skin<T>(c: ShellCtx, from: number, vert: (p: PV) => T, tri: (a: T, b: T, d: T) => void, q = SKIN[c.lod]!): void {
+  const ids = new Map<string, T>();
   const v = (p: PV): T => { const k = `${Math.round(p.x * 1e4)},${Math.round(p.z * 1e4)}`; let o = ids.get(k); if (o === undefined) ids.set(k, (o = vert(p))); return o; };
   c.plan.bands(q.sp, from > 0 ? [from, ...q.bands.map((b) => b + from)] : q.bands, (a, b, d) => { if (a.d >= from - 1e-6 && b.d >= from - 1e-6 && d.d >= from - 1e-6) tri(v(a), v(b), v(d)); });
 }
 /** A flat floor at height y inside the outline (from `from` in), facing up. */
 export function deck(c: ShellCtx, y: number, col: Tint | ((x: number, z: number) => Tint), from = 0, surf: Surf = {}): void {
   const S = c.sink;
-  skin<SV>(c, from, (p) => S.v(p.x, y, p.z, 0, 1, 0, typeof col === 'function' ? col(p.x, p.z) : col, surf), (a, b, d) => S.tri(a, b, d));
+  skin<SV>(c, from, (p) => S.v(p.x, y, p.z, 0, 1, 0, typeof col === 'function' ? col(p.x, p.z) : col, surf), (a, b, d) => S.tri(a, b, d), FLAT[c.lod]!);
 }
 
 const m = new Matrix4(), X = new Vector3(), Y = new Vector3(), Z = new Vector3();

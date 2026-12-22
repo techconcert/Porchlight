@@ -134,6 +134,8 @@ export interface PropKit {
   treeSizes: readonly number[];
   /** Oasis (R11): date palms and fruit trees stand only within this many vertex hops of a river, which also gets layered groves (palm over fruit trees) along it; conifer-kind trees (acacia) stand anywhere. Absent: the Bay's placement. */
   waterTrees?: number;
+  /** Date palms, plots and pools on the earth banks of the river cells (a narrow channel, Palm Oasis). */
+  banks?: boolean;
   /** Coat colours of the figures, as linear RGB. */
   coats: readonly RGB[];
   /** Kelp Hollow (R13): the trees sway with the water (a vertex shader wave along their height; render/underwater.ts `withSway`). Absent: still. */

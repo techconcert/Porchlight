@@ -197,7 +197,7 @@ export function waterLayer(T: Tris, s: States, fall = 0, narrow = false, earth =
         su = sv = 1;
       } else if (narrow && rA && rB && !rD) {
         // Seguia bend: the channel is the two arms' bands (hugging the edges to the next and previous corner), the earth corner between them rounded by a fillet, so the width is the same all along.
-        const S = SEGUIA, r = 0.16, cu = S + r, ar = arcPts(cu, cu, r, 1.5 * Math.PI, Math.PI);
+        const S = SEGUIA, r = 0.55, cu = S + r, ar = arcPts(cu, cu, r, 1.5 * Math.PI, Math.PI);
         const g = (v: number) => ramp(v / S), dB = (u: number, t: number) => 1 - Math.max(ramp(u / S) * g(t), ramp(t / S) * g(u));
         su = 1; sv = S; waterSquare(uF, false, 0, (u, t) => dB(u, t * S)); // (arm along u: logical t in 0..1 is real 0..S)
         su = S; sv = 1; waterSquare(false, tF, S, (u, t) => dB(u * S, t));

@@ -16,6 +16,8 @@ export interface YardStyle {
   groves: number;
   /** Snow lies on bushes and hedges. */
   snow?: boolean;
+  /** A world's own model in place of a kind (YARD index). */
+  own?: Partial<Record<number, (b: Builder, v: number, lod: number) => void>>;
 }
 
 /** Build one yard thing: variant 0 or 1, lod 0 near, 1 far. */
@@ -28,6 +30,8 @@ export function yardModel(b: Builder, p: PropKit, st: YardStyle, kind: number, v
     blob(b, [x, h * 0.55, z], [r, h, r], (i, j) => mulc(i < 2 ? (fleck && j % 2 ? fleck : snowy[2]) : i < 3 ? snowy[1] : snowy[0], 0.9 + 0.2 * rnd(seed, i, j)), { rows: 4, cols: 6, rot: seed });
     b.leaf = 0;
   };
+  const own = st.own?.[kind];
+  if (own) return own(b, v, lod);
   const flower = st.blooms.length ? col(st.blooms[v % st.blooms.length]!) : undefined;
   if (kind === YARD.bush) {
     mound(0, 0, 0.17, 0.16, 61 + v, v ? flower : undefined);
