@@ -6,6 +6,7 @@ import { theme } from '../theme';
 import { withPools } from './pools';
 import type { Site } from '../town/sites';
 import type { Season } from '../town/season';
+import { withSkyOcc } from './skyocc';
 
 /** Distance rings (world units) of the three levels of detail; beyond FAR a site is not drawn (a flat patch has no use in the far view). Instances per mesh. */
 const RINGS = [14, 40] as const, FAR = 120, CAP = 12;
@@ -16,7 +17,7 @@ const SEASONS: readonly Season[] = ['spring', 'summer', 'autumn', 'winter'];
  * Per frame: a distance per site and, only when a site changes level of detail or the season turns, a rewrite of a handful of matrices.
  */
 export function createSitesView(scene: Scene) {
-  const kit = theme().sites, o = new Object3D(), mat = withPools(new MeshLambertMaterial({ vertexColors: true }));
+  const kit = theme().sites, o = new Object3D(), mat = withSkyOcc(withPools(new MeshLambertMaterial({ vertexColors: true })));
   type Slot = { mesh: InstancedMesh; kind: number; lod: number; variant: number; geo: Map<Season, BufferGeometry>; n: number };
   const slots: Slot[] = [];
   const geoOf = (s: Slot, season: Season): BufferGeometry => {

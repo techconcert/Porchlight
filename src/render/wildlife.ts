@@ -2,6 +2,7 @@ import { BufferGeometry, CanvasTexture, DoubleSide, InstancedBufferAttribute, In
 import { theme } from '../theme';
 import { Builder, blob, col, mixc, smooth, type RGB, type V } from '../theme/geo';
 import { MAX_BIRDS, MAX_DUCKS, MAX_FISH, type Wildlife } from '../town/wildlife';
+import { withSkyOcc } from './skyocc';
 
 /** Draw distances (world units from the camera): beyond them an animal is not drawn at all (it would be a speck). */
 const BIRD_R = 70, DUCK_R = 50, FISH_R = 35;
@@ -64,7 +65,7 @@ function fishTexture(): CanvasTexture {
 export function createWildlife(scene: Scene, camera: Camera) {
   // A theme without birds, ducks and fish shadows (R9-TS-06) draws none. (The sim in town/wildlife.ts does not run either.)
   if (!theme().openSea.wildlife) return { draw(_w: Wildlife) {}, drawCalls: () => 0, group: new Object3D(), dispose() {} };
-  const mat = new MeshLambertMaterial({ vertexColors: true }), o = new Object3D(), group = new Object3D();
+  const mat = withSkyOcc(new MeshLambertMaterial({ vertexColors: true })), o = new Object3D(), group = new Object3D();
   scene.add(group);
   const mk = (geo: BufferGeometry, cap: number) => {
     const m = new InstancedMesh(geo, mat, cap);

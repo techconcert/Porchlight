@@ -77,7 +77,7 @@ const baked: Baked = {
 export const palette: Palette = {
   ...bp,
   ...colours,
-  paleChance: { tower: 0.15, tall: 0.1, other: 0.1 }, twoToneChance: 0, roofWallLuma: -1, wallFamilies, roofColours, colourExclusions: [], skyKeys, ground, sea, sand: SAND, wet, bed: 0xc8b48a, baked, contactInk: 0x0e2a34, poolGain: 1.7,
+  paleChance: { tower: 0.15, tall: 0.1, other: 0.1 }, twoToneChance: 0, roofWallLuma: -1, wallFamilies, roofColours, colourExclusions: [], skyKeys, ground, sea, sand: SAND, wet, bed: 0xc8b48a, baked, poolGain: 1.7,
 };
 export const coatsRGB: RGB[] = coats.map(col);
 void pants; void cars;

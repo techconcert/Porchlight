@@ -15,6 +15,7 @@ import { MAX_OUT, type Outing } from '../town/outdoors';
 import { allActs, type SiteWorker } from '../town/sites';
 import { MAX_STROLL, type Stroller } from '../town/strolls';
 import { MAX_GUESTS } from '../town/gathering';
+import { withSkyOcc } from './skyocc';
 
 /** What the person meshes read: a walker, or a resident standing outdoors (`squash` below 1 kneels or sits). */
 type Figure = Pick<Walker, 'state' | 'look' | 'x' | 'y' | 'z' | 'dx' | 'dy' | 'sc' | 'phase'> & { squash?: number };
@@ -75,7 +76,7 @@ float sw = sin(aPhase);
 if (transformed.y < ${H}) { float a = sw * 0.55 * sign(transformed.x * transformed.z); float yy = transformed.y - ${H}; transformed.y = ${H} + yy * cos(a); transformed.z += yy * sin(a); }
 transformed.y += abs(sw) * 0.006;`);
     };
-    withPools(m);
+    withSkyOcc(withPools(m));
     if (hip !== null) { const key = m.customProgramCacheKey.bind(m); m.customProgramCacheKey = () => key() + 'hip' + H; }
     return m;
   };
@@ -89,7 +90,7 @@ transformed.y += abs(sw) * 0.006;`);
     return m;
   }));
   // Hand props of residents outdoors (the theme's acts: a watering can, a book), built in the person's local frame and drawn with the person's own transform.
-  const propMesh = (fill: (b: Builder) => void, cap = MAX_OUT) => { const b = new Builder(); fill(b); const m = new InstancedMesh(b.geometry(), new MeshLambertMaterial({ vertexColors: true }), cap); m.frustumCulled = false; m.count = 0; m.castShadow = true; scene.add(m); return m; };
+  const propMesh = (fill: (b: Builder) => void, cap = MAX_OUT) => { const b = new Builder(); fill(b); const m = new InstancedMesh(b.geometry(), withSkyOcc(new MeshLambertMaterial({ vertexColors: true })), cap); m.frustumCulled = false; m.count = 0; m.castShadow = true; scene.add(m); return m; };
   const siteCap = theme().sites ? MAX_OUT + 12 : MAX_OUT; // (the crews at work sites hold props too)
   const actProps = allActs().filter((a) => a.prop).map((a) => ({ id: a.id, mesh: propMesh(a.prop!, siteCap), n: 0, cap: siteCap }));
   const propOf = new Map(actProps.map((p) => [p.id as string, p])); // (looked up per outing each frame: no closure, no search)
@@ -112,13 +113,13 @@ transformed.y += abs(sw) * 0.006;`);
   lamp.frustumCulled = false; lamp.count = 0; scene.add(lamp);
   // Umbrellas (R7 #85): one instanced mesh, the canopy takes a colour per resident; they open with the rain.
   const rk = theme().ambience.weather, ub = new Builder(); rk.umbrella(ub);
-  const umbrella = new InstancedMesh(ub.geometry(), new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }), N), shade = rk.umbrellas.map((c) => new Color(c));
+  const umbrella = new InstancedMesh(ub.geometry(), withSkyOcc(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide })), N), shade = rk.umbrellas.map((c) => new Color(c));
   umbrella.setColorAt(0, shade[0]!); umbrella.frustumCulled = false; umbrella.count = 0; umbrella.castShadow = true; scene.add(umbrella);
   let open = 0;
   // Dress for the season (R7 #84): other coats, and a straw hat, scarf or woolly hat (one instanced mesh each, near people only).
   const ak = theme().ambience, worn = Object.fromEntries((Object.keys(ak.wear) as Wear[]).map((key) => {
     const b = new Builder(); ak.wear[key](b);
-    const m = new InstancedMesh(b.geometry(), new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }), N);
+    const m = new InstancedMesh(b.geometry(), withSkyOcc(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide })), N);
     m.setColorAt(0, new Color()); m.frustumCulled = false; m.count = 0; scene.add(m);
     return [key, m];
   })) as unknown as Record<Wear, InstancedMesh>;
@@ -206,7 +207,7 @@ export function createCars(scene: Scene, camera: PerspectiveCamera) {
       .replace('#include <common>', '#include <common>\nvarying vec3 vGlow;\nuniform float uNight;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vGlow * uNight * 2.4;');
   };
-  withPools(mat);
+  withSkyOcc(withPools(mat));
   const geo = (kind: VehicleKind, lod: number): BufferGeometry => {
     const b = new Builder(), g = new Builder();
     kind.build(b, g, 0, 0, 0, lod, 0, MARK);

@@ -7,6 +7,7 @@ import { INTERSECTION, DEAD_END } from '../town/roads';
 import type { Graph } from '../town/graph';
 import type { Pedestrians, Walker } from '../town/walkers';
 import type { Car, Traffic } from '../town/traffic';
+import { withSkyOcc } from './skyocc';
 
 const LINE_W = 0.03, BAY_Y = 0.03;
 /** Surface height of a graph at a grid point (0 on a flat town). */
@@ -14,10 +15,10 @@ const hAt = (g: Graph, x: number, y: number) => g.h ? g.h(x, y) : 0;
 
 /** Painted curbside parking bays: an inner line along the lane and two end ticks, one small mesh. */
 export function createBays(scene: Scene) {
-  const mat = new MeshLambertMaterial({ color: theme().palette.bay, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const mat = withSkyOcc(new MeshLambertMaterial({ color: theme().palette.bay, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   let mesh: Mesh | null = null;
   const hitch = theme().build.lane && theme().props.hitch;
-  const hmat = hitch ? new MeshLambertMaterial({ vertexColors: true }) : null;
+  const hmat = hitch ? withSkyOcc(new MeshLambertMaterial({ vertexColors: true })) : null;
   return (data: TownData) => {
     if (mesh) { scene.remove(mesh); mesh.geometry.dispose(); mesh = null; }
     if (hitch && hmat) {
@@ -56,7 +57,7 @@ export function createBays(scene: Scene) {
 
 /** Zebra crossings: cream stripes along the road, laid across it, on every walk-graph edge that crosses a street. One small mesh. */
 export function createCrossings(scene: Scene) {
-  const mat = new MeshLambertMaterial({ color: theme().palette.trim, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const mat = withSkyOcc(new MeshLambertMaterial({ color: theme().palette.trim, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   let mesh: Mesh | null = null;
   if (theme().build.lane) return () => undefined; // unpaved lanes have no painted crossings
   return (data: TownData) => {
