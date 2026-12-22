@@ -95,7 +95,7 @@ export function createProps(scene: Scene) {
     const g = models[k]![2 * NV]!; g.computeBoundingBox();
     const bb = g.boundingBox!, h = bb.max.y, r = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) / 2, b = new Builder();
     if (k === 1 && r < h * 0.45) sweep(b, [[0, h * 0.15, 0], [0, h * 0.95, 0]], circleSec(r * 0.8, 7), () => [1, 1, 1], { up: [1, 0, 0], round: 0.1, scale: (t) => Math.max(0.05, 1 - t) });
-    else { blob(b, [0, h * 0.68, 0], [r * 0.72, h * 0.24, r * 0.72], () => [1, 1, 1], theme().props.wild ? { rows: 6, cols: 14 } : { rows: 4, cols: 8 }); // (a forest's shadows overlap on open ground: rounder) sweep(b, [[0, 0, 0], [0, h * 0.55, 0]], circleSec(0.06, 4), () => [1, 1, 1], { up: [1, 0, 0] }); }
+    else { blob(b, [0, h * 0.68, 0], [r * 0.72, h * 0.24, r * 0.72], () => [1, 1, 1], theme().props.wild ? { rows: 6, cols: 14 } : { rows: 4, cols: 8 }); /* (a forest's shadows lie on open ground: rounder there) */ sweep(b, [[0, 0, 0], [0, h * 0.55, 0]], circleSec(0.06, 4), () => [1, 1, 1], { up: [1, 0, 0] }); }
     return b.geometry();
   }), new MeshLambertMaterial({ colorWrite: false, depthWrite: false }), TREE_CAP, true);
   proxy.mesh.receiveShadow = false;
