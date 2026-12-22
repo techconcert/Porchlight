@@ -442,7 +442,7 @@ view.renderer.setAnimationLoop((now) => {
   eventsView.update(events, view.camera.position, now / 1000, light.home);
   tubesView.sync(w.grid, w.occ, w.town.version);
   tubesView.setLight(light.sunI);
-  if (domesView) { domesView.sync(w.grid, w.occ, w.town.version); domesView.update(view.camera.position); }
+  if (domesView) { domesView.sync(w.grid, w.occ, w.town.version); domesView.update(view.camera); }
   village.update(view.camera.position, now / 1000, { town: w.town, hour: clock.hour, season });
   sitesView.update(view.camera.position, season, clock.hour);
   figures.draw(w.peds.walkers.values(), w.peds.outdoors.outings, w.peds.strolls.walkers, events.guests, w.peds.crew.workers);
