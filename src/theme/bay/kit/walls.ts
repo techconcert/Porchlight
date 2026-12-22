@@ -56,32 +56,36 @@ export function dome(K: Kit, centre: V3, T: V3, N: V3, ra: number, rz: number, h
   for (let i = 0; i < ns; i++) K.tri(ring[i]!, ring[(i + 1) % ns]!, apex, slot, N, sh[i]!, sh[(i + 1) % ns]!, a1, [nr[i]!, nr[(i + 1) % ns]!, N as NV]);
 }
 
-/** A wet-porch hatch: a short rounded trunk out of the hull with a thick steel collar, a dark teal door with a wheel and a small viewport. (The arm is half a wall: the hatch sits at its middle.) */
+/** A wet-porch hatch set into the hull (render/domes.ts sweeps it 4.5 cm inside the wall line): a rounded steel collar round an arched dark teal door with a viewport and a wheel. (The arm is half a wall: the hatch sits at its middle.) */
 function hatch(K: Kit, Pt: (s: number, o: number, z: number) => V3, N3: V3, U3: V3, hw: number, lod: boolean): void {
-  const am = LM * 0.5, zs = 0.29, n = lod ? 4 : 10, front = 0.038, back = -0.13;
-  const at = (i: number, r: number, o: number): V3 => { const a = Math.PI * (1 - i / n); return Pt(am + r * Math.cos(a), o, zs + r * Math.sin(a)); };
-  const nr = (i: number): V3 => { const a = Math.PI * (1 - i / n); return norm([U3[0] * Math.cos(a), U3[1] * Math.cos(a), Math.sin(a)]); };
-  const R = hw + 0.045, neg = (v: V3): V3 => [-v[0], -v[1], -v[2]];
-  for (let i = 0; i < n; i++) {
-    const m = [nr(i), nr(i + 1), nr(i + 1), nr(i)] as const;
-    K.quad(at(i, R, back), at(i + 1, R, back), at(i + 1, R, front), at(i, R, front), SLOT.RIB, nr(i), [0.9, 0.9, 1.05, 1.05], m); // the trunk
-    K.quad(at(i, R, front), at(i + 1, R, front), at(i + 1, hw, front + 0.012), at(i, hw, front + 0.012), SLOT.RAIL, N3, [1, 1, 1.1, 1.1]); // the collar
-    K.tri(Pt(am, front, zs), at(i, hw, front), at(i + 1, hw, front), SLOT.DOOR, N3, 0.55, 0.55, 0.55);
-  }
-  for (const [s, side] of [[-1, neg(U3)], [1, U3]] as const) {
-    K.quad(Pt(am + s * R, back, 0), Pt(am + s * R, front, 0), Pt(am + s * R, front, zs), Pt(am + s * R, back, zs), SLOT.RIB, side, [0.8, 0.9, 1.05, 1]);
-    K.quad(Pt(am + s * R, front, 0), Pt(am + s * hw, front + 0.012, 0), Pt(am + s * hw, front + 0.012, zs), Pt(am + s * R, front, zs), SLOT.RAIL, N3, [0.9, 1, 1.1, 1.05]);
-  }
-  K.quad(Pt(am - hw, front, 0), Pt(am + hw, front, 0), Pt(am + hw, front, zs), Pt(am - hw, front, zs), SLOT.DOOR, N3, [0.4, 0.4, 0.55, 0.55]);
-  K.quad(Pt(am - R, front, 0.02), Pt(am + R, front, 0.02), Pt(am + R, front + 0.07, 0.0), Pt(am - R, front + 0.07, 0.0), SLOT.RAIL, [0, 0, 1], [1, 1, 0.85, 0.85]); // the step plate
-  if (lod) return;
-  const disc = (zc: number, r0: number, r1: number, o: number, slot: number, sh: number) => {
-    const m = 12, p = (i: number, r: number): V3 => Pt(am + r * Math.cos((i / m) * Math.PI * 2), o, zc + r * Math.sin((i / m) * Math.PI * 2));
-    for (let i = 0; i < m; i++) if (r0 > 0) K.quad(p(i, r0), p(i + 1, r0), p(i + 1, r1), p(i, r1), slot, N3, [sh, sh, sh, sh]); else K.tri(Pt(am, o, zc), p(i, r1), p(i + 1, r1), slot, N3, sh, sh, sh);
+  const am = LM * 0.5, zs = 0.26, n = lod ? 6 : 14, door = 0.038, tube = 0.024, mid = 0.032;
+  /** The collar's path: up the left jamb, round the arch, down the right one; each point with the direction away from the opening. */
+  const path: { s: number; z: number; es: number; ez: number }[] = [{ s: -1, z: 0.02, es: -1, ez: 0 }];
+  for (let i = 0; i <= n; i++) { const a = Math.PI * (1 - i / n); path.push({ s: Math.cos(a), z: zs, es: Math.cos(a), ez: Math.sin(a) }); }
+  path.push({ s: 1, z: 0.02, es: 1, ez: 0 });
+  const at = (p: (typeof path)[number], r: number, o: number): V3 => Pt(am + p.s * hw + p.es * r, o, p.z + (p.z === zs ? p.ez * (hw + r) : 0));
+  const m = lod ? 3 : 7, ring = (p: (typeof path)[number], k: number): [V3, V3] => { // (half a tube, its back sunk in the hull)
+    const t = -0.35 + (k / m) * (Math.PI + 0.7), c = Math.cos(t), s = Math.sin(t);
+    return [at(p, c * tube, mid + s * tube), norm([U3[0] * p.es * c + N3[0] * s, U3[1] * p.es * c + N3[1] * s, p.ez * c])];
   };
-  disc(zs + 0.015, 0, 0.042, front + 0.006, SLOT.GLASS, 1.2); disc(zs + 0.015, 0.042, 0.062, front + 0.01, SLOT.RIB, 1.1);
-  disc(0.16, 0.044, 0.06, front + 0.012, SLOT.RIB, 1.1); disc(0.16, 0, 0.016, front + 0.016, SLOT.RAIL, 1.2);
-  for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI + 0.4; K.beam(Pt(am - 0.05 * Math.cos(a), front + 0.012, 0.16 - 0.05 * Math.sin(a)), Pt(am + 0.05 * Math.cos(a), front + 0.012, 0.16 + 0.05 * Math.sin(a)), N3, 0.012, 0.012, SLOT.RIB, 1, 0.004); }
+  for (let i = 0; i + 1 < path.length; i++) for (let k = 0; k < m; k++) {
+    const a = ring(path[i]!, k), b = ring(path[i + 1]!, k), c = ring(path[i + 1]!, k + 1), d = ring(path[i]!, k + 1);
+    K.quad(a[0], b[0], c[0], d[0], SLOT.RIB, a[1], [1, 1, 1, 1], [a[1], b[1], c[1], d[1]]);
+  }
+  for (let i = 0; i + 1 < path.length; i++) { // the short trunk from the collar back into the hull
+    const p = path[i]!, q = path[i + 1]!, np = norm([U3[0] * p.es, U3[1] * p.es, p.ez]), nq = norm([U3[0] * q.es, U3[1] * q.es, q.ez]);
+    K.quad(at(p, tube, -0.06), at(q, tube, -0.06), at(q, tube, mid), at(p, tube, mid), SLOT.RIB, np, [0.75, 0.75, 1, 1], [np, nq, nq, np]);
+  }
+  K.quad(Pt(am - hw, door, 0.02), Pt(am + hw, door, 0.02), Pt(am + hw, door, zs), Pt(am - hw, door, zs), SLOT.DOOR, N3, [0.45, 0.45, 0.58, 0.58]);
+  const disc = (zc: number, r0: number, r1: number, o: number, slot: number, sh: number, from = 0, to = 1) => {
+    const q = lod ? 8 : 18, p = (i: number, r: number): V3 => { const a = (from + ((to - from) * i) / q) * Math.PI * 2; return Pt(am + r * Math.cos(a), o, zc + r * Math.sin(a)); };
+    for (let i = 0; i < q; i++) if (r0 > 0) K.quad(p(i, r0), p(i + 1, r0), p(i + 1, r1), p(i, r1), slot, N3, [sh, sh, sh, sh]); else K.tri(Pt(am, o, zc), p(i, r1), p(i + 1, r1), slot, N3, sh, sh, sh);
+  };
+  disc(zs, 0, hw, door, SLOT.DOOR, 0.57, 0, 0.5);
+  disc(zs + 0.02, 0, 0.038, door + 0.004, SLOT.GLASS, 1.2); disc(zs + 0.02, 0.038, 0.056, door + 0.007, SLOT.RIB, 1.1);
+  if (lod) return;
+  disc(0.15, 0.04, 0.054, door + 0.008, SLOT.RIB, 1.1); disc(0.15, 0, 0.016, door + 0.012, SLOT.RAIL, 1.2);
+  for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI + 0.4; K.beam(Pt(am - 0.046 * Math.cos(a), door + 0.008, 0.15 - 0.046 * Math.sin(a)), Pt(am + 0.046 * Math.cos(a), door + 0.008, 0.15 + 0.046 * Math.sin(a)), N3, 0.011, 0.008, SLOT.RIB, 1, 0.004); }
 }
 
 export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; variant: number; kind: Opening; ground: boolean; shop: boolean; lod: boolean; seed: number; post: CornerPost; flush?: boolean; band?: boolean; porch?: boolean; /** The neighbour across this wall is water: no contact-shade skirt (it would hang over the bank). */ wet?: boolean; /** Tower wall: window columns per face (stage 5 places them; 0 = not a tower). */ cols?: number; /** A door above the ground: a stair of plank treads on two dark stringers runs down from its sill to the pier deck. */ stair?: boolean; /** Ground floor on a slope: depth (metres) of the stone foundation below the floor line, down into the ground (the template is cut at the ground in `place`); 0 none. */ found?: number; /** Ground floor on a slope: lowest height (metres above the floor line) the opening may start at, so the uphill ground never buries it (0 = the usual sill). */ lift?: number; /** Jetty: the whole wall stands this far (metres) out from the wall line, over a moulded bressummer (upper floors of Hearthmoor); 0 = none. */ jet?: number; /** Jetty at a convex corner: the wall runs on this far past the cell centre so the two walls of the turn still meet. */ ext?: number; /** This arm owns the corner post of a convex turn (the post moves out with the jetty). */ turn?: boolean; /** Viking (Frostfjord): this wall carries a floor above, so it gets a tier skirt roof at its head; `skirtExt` runs the skirt on past the cell centre (a convex corner). */ tier?: boolean; skirtExt?: number; /** Viking: the skirt runs into a perpendicular wall of another building at its centre end (a concave notch): it tapers out to nothing there. */ skirtTaper?: boolean; /** Masonry wall: rough stone courses in place of plaster, small arched windows, stone bands (towers and keeps). */ stone?: boolean; /** Timber framing pattern over the plaster: 0 none, 1 close studding, 2 braces, 3 cross. */ frame?: number; /** Medieval peasant look (Hearthmoor): wattle-and-daub with a low rubble footing, no glass anywhere (dark openings with plank shutters, open or closed), a shop is a counter hatch, no awning or lantern. */ rustic?: boolean; /** Kelp hull: how the wall turns at its centre end (-1 convex corner, 1 concave, 0 straight or none); the normals lean round the turn so the hull reads as one curved shell. */ bend?: number; /** Kit v2 (docs/specs/kit-v2.md M2): continuous wall shell and plinth (walls2.ts); the mitre of this arm at the cell centre. */ kit2?: { turn: number } }): void {
@@ -104,8 +108,9 @@ export function wallArm(K: Kit, a: { arm: number; owner: number; other: number; 
   // the edge midpoint, where the neighbouring cell's arm mirrors it) and at mid floor height (zero at every floor line). Every part is placed through Pt, so openings follow.
   const bulge = (s: number, z: number) => { const t = Math.min(1, Math.max(0, s / LM)); return near && !MUD ? BU * (1 - (1 - t) ** 2) * Math.sin(Math.PI * Math.min(1, Math.max(0, z / FH))) : 0; };
   const Pt = (s: number, o: number, z: number): V3 => { const b = o + bulge(s, z) + jet; return [cx + ux * s + nx * b, cy + uy * s + ny * b, z]; };
-  if (HULL) { // Kelp Hollow: render/domes.ts sweeps the whole hull; the kit adds only the hatch, standing proud of it
-    if (ground && (kind === 'door' || kind === 'garage')) hatch(K, Pt, N3, U3, kind === 'door' ? 0.17 : 0.22, lod);
+  if (HULL) { // Kelp Hollow: render/domes.ts sweeps the whole hull; the kit adds only the hatch, set into it (no wall swell)
+    const flatPt = (s: number, o: number, z: number): V3 => [cx + ux * s + nx * (o + jet), cy + uy * s + ny * (o + jet), z];
+    if (ground && (kind === 'door' || kind === 'garage')) hatch(K, flatPt, N3, U3, kind === 'door' ? 0.125 : 0.165, lod);
     return;
   }
   /** Smooth normal of the swollen wall surface at (s, z). */
