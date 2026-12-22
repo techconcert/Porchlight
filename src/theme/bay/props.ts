@@ -85,6 +85,16 @@ export function car(b: Builder, glow: Builder, kind: CarKind, x: number, z: numb
   try {
     const sec = (w: number, h: number, r: number) => roundRect(w, h, r, lod === 0 ? 2 : lod === 1 ? 1 : 0);
     const van = kind === 'van', R = 0.056, WX = L * 0.31, cab0 = van ? -L / 2 + 0.03 : -L * 0.3, cab1 = L * 0.14, top = van ? 0.272 : 0.252, roof = col(0xf6efe0); // (the body is the engine's tint marker: it cannot be mixed)
+    if (lod === 2) { // the far car: the same outline from a handful of faces
+      const d = (w: number, h: number): [number, number][] => [[w / 2, 0], [0, h / 2], [-w / 2, 0], [0, -h / 2]];
+      for (const wx of [-WX, WX]) spin(b, wx, R, 0, R, () => sweep(b, [[wx, R, -Wd / 2 - 0.02], [wx, R, Wd / 2 + 0.02]], d(R * 2, R * 2), () => tyre, { up: [1, 0, 0], round: 0.1 }));
+      sweep(b, [[-L / 2 + 0.02, 0.095, 0], [L / 2 - 0.02, 0.095, 0]], roundRect(Wd, 0.092, 0.03, 0), () => body, { up: [0, 1, 0], round: 0.3 });
+      sweep(b, [[cab0, 0.18, 0], [van ? L * 0.14 : cab1 - 0.03, 0.18, 0]], d(Wd, 0.11), () => (van ? body : glass), { up: [0, 1, 0], round: 0.3 });
+      sweep(b, [[cab0, top, 0], [cab1 - 0.012, top, 0]], d(Wd, 0.04), () => roof, { up: [0, 1, 0], round: 0.3 });
+      blob(glow, [L / 2 - 0.004, 0.103, 0], [0.024, 0.024, 0.08], () => col(0xfff2c4), { rows: 2, cols: 3 });
+      blob(glow, [-L / 2 + 0.004, 0.103, 0], [0.02, 0.022, 0.075], () => col(0xe0443c), { rows: 2, cols: 3 });
+      return;
+    }
     const wheel = (wx: number, sg: number) => spin(b, wx, R, 0, R, () => {
       sweep(b, [[wx, R, sg * (Wd / 2 - 0.022)], [wx, R, sg * (Wd / 2 + 0.028)]], circleSec(R, lod === 0 ? 14 : lod === 1 ? 9 : 6), () => tyre, { up: [1, 0, 0], round: 0.18, full: true });
       if (lod === 2) return;
@@ -103,7 +113,8 @@ export function car(b: Builder, glow: Builder, kind: CarKind, x: number, z: numb
     if (lod === 2) sweep(b, [[front + 0.04, 0.175, 0], [cab1 - 0.02, 0.175, 0]], sec(cw * 0.86, 0.09, 0.03), () => glass, { up: [0, 1, 0], round: 0.3 });
     else {
       if (!van) sweep(b, [[cab0 + 0.014, 0.16, 0], [cab0 + 0.04, 0.16, 0]], sec(cw * 0.94, 0.06, 0.02), () => mulc(body, 0.9), { up: [0, 1, 0], round: 0.5 }); // the hatch / seat back
-      placeFigure(person, b, { x: L * 0.02, y: 0.112, z: 0, yaw: Math.PI / 2, s: 0.57, seed: 1 + (seed % 9), lod, sit: 'sit' });
+      if (lod === 0) placeFigure(person, b, { x: L * 0.02, y: 0.112, z: 0, yaw: Math.PI / 2, s: 0.57, seed: 1 + (seed % 9), lod: 2, sit: 'sit' });
+      else { blob(b, [L * 0.02, 0.15, 0], [0.028, 0.045, 0.04], () => COATS[seed % COATS.length]!, { rows: 2, cols: 5 }); blob(b, [L * 0.03, 0.208, 0], [0.032, 0.032, 0.032], () => col(0xd8b090), { rows: 2, cols: 5 }); } // the driver from further off
       beam(b, [cab1 - 0.005, 0.135, -0.03], [cab1 - 0.005, 0.135, 0.03], 0.012, 0.012, 0.005, () => tyre); // the steering wheel
     }
     for (const sg of [-1, 1]) {
