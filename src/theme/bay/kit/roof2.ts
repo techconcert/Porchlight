@@ -3,14 +3,16 @@
 // a rim bead swept once along every boundary loop, and ridge/hip caps swept along the crease chains. Nothing here is per cell: cell borders are interior edges.
 import { FLOOR_HEIGHT, QUAD } from '../../../config';
 import { theme } from '../../index';
+import type { ShellRoofStyle } from '../../kits';
 import type { RoofCellInfo, Warp } from '../../../modules/shell/roofinfo';
 import { tubeSweep, type Mesh } from '../../../modules/shell';
 import { Frame } from '../../../modules/kit';
 import { roofSurface, SHELL_OV, chimAtFor, dormerWanted, dormerSite, dormerRoofSpec } from './roof';
 import { rules } from '../rules';
+import { extras, withExtras } from './extras';
 
 /** Worlds built with shells: one roof per building (here) and a continuous wall shell (walls2.ts). The others still draw one roof per cell corner (roof.ts). */
-const SHELL_WORLDS = ['bay', 'hearthmoor', 'frostfjord'];
+const SHELL_WORLDS = ['bay', 'hearthmoor', 'frostfjord', 'lantern'];
 let shells = true;
 /** Tests of the per-cell roof templates turn shells off. */
 export const setShells = (on: boolean): void => { shells = on; };
@@ -223,6 +225,11 @@ function meshVerts(m: Mesh): V3[] {
  * `warps[i]` maps the canonical points of cell i into the world.
  */
 export function buildRoof(cells: readonly RoofCellInfo[], warps: readonly Warp[], tier: number, tw = 0.16): RoofGeo {
+  const st = theme().build.shellRoof;
+  return withExtras(st?.eastern ? { eastern: true } : extras(), () => roofOf(cells, warps, tier, tw, st));
+}
+
+function roofOf(cells: readonly RoofCellInfo[], warps: readonly Warp[], tier: number, tw: number, st: ShellRoofStyle | undefined): RoofGeo {
   const surf = weldSurface(cells, warps, tier, tw), tris: [RV, RV, RV][] = [];
   if (!surf.tris.length) return { tris };
   const { fn, cn } = cornerNormals(surf);
@@ -267,11 +274,38 @@ export function buildRoof(cells: readonly RoofCellInfo[], warps: readonly Warp[]
   // Ridge and hip caps along the crease chains, a hub where three or more meet.
   const { chains, hubs } = creaseChains(surf, fn);
   const capMesh = (m: Mesh, tone: number) => { const nv = meshVerts(m); for (let i = 0; i < m.idx.length; i += 3) { const [a, b, c] = [m.idx[i]!, m.idx[i + 1]!, m.idx[i + 2]!].map((j) => rv([m.pos[j * 3]!, m.pos[j * 3 + 1]!, m.pos[j * 3 + 2]!], nv[j]!, tone * (0.86 + 0.3 * Math.max(0, nv[j]![1])))) as [RV, RV, RV]; push(a, b, c, [a.n[0] + b.n[0] + c.n[0], a.n[1] + b.n[1] + c.n[1], a.n[2] + b.n[2] + c.n[2]]); } };
-  for (const ch of chains) if (ch.length >= 2) capMesh(tubeSweep(ch.map((v) => [surf.pos[v]![0], surf.pos[v]![1] + 0.012, surf.pos[v]![2]] as V3), CAP_R, far ? 3 : mid ? 5 : 8, false), 0.95);
+  const capR = st?.capR ?? CAP_R, capTone = st?.capTone ?? 0.95, seg = far ? 3 : mid ? 5 : 8;
+  for (const ch of chains) if (ch.length >= 2) capMesh(tubeSweep(ch.map((v) => [surf.pos[v]![0], surf.pos[v]![1] + 0.012, surf.pos[v]![2]] as V3), capR, seg, false), capTone);
+  if (st?.ornaments) {
+    // Ends of the ridges and hips at the roof's edge: a high one is a gable end of the main ridge and gets a tall curled tail (shibi), a low one is a hip at an eave corner and turns up into a tip.
+    const edge = new Set(loops.flat()), done = new Set<number>();
+    for (const ch of chains) for (const [v, u] of [[ch[0]!, ch[1]!], [ch[ch.length - 1]!, ch[ch.length - 2]!]] as const) {
+      if (!edge.has(v) || done.has(v)) continue;
+      done.add(v);
+      const p = surf.pos[v]!, q = surf.pos[u]!, d = unit([p[0] - q[0], 0, p[2] - q[2]]), at = (o: number, z: number): V3 => [p[0] + d[0] * o, p[1] + z, p[2] + d[2] * o];
+      const high = surf.hl[v]! > 0.3 * RM, path = high ? [at(-0.07, 0.02), at(0.03, 0.07), at(0.045, 0.15), at(-0.02, 0.21)] : [at(-0.08, 0.02), at(0.04, 0.035), at(0.11, 0.08), at(0.135, 0.15)];
+      const r = high ? capR * 1.25 : capR * 0.85;
+      for (let i = 0; i < 3; i++) capMesh(tubeSweep([path[i]!, path[i + 1]!], r * [1, 0.72, 0.42][i]!, far ? 3 : 5, false), capTone);
+    }
+  }
   if (far) return { tris };
+  if (st?.rafters && !mid) for (const L of loops) for (let i = 0; i < L.length; i++) {
+    // Rafter ends under the deep eave: stubby beams running inward from the edge, along the level eaves only.
+    const a = surf.pos[L[i]!]!, b = surf.pos[L[(i + 1) % L.length]!]!, len = Math.hypot(b[0] - a[0], b[2] - a[2]);
+    if (len < 0.04 || Math.abs(b[1] - a[1]) > 0.3 * len || surf.hl[L[i]!]! > 0.3 * RM) continue;
+    const ex = (b[0] - a[0]) / len, ez = (b[2] - a[2]) / len, out: V3 = unit(cross(sub(b, a), [0, 1, 0])), n = Math.max(1, Math.round(len / 0.11)), w = 0.017;
+    for (let j = 0; j < n; j++) {
+      const t = (j + 0.5) / n, at = (s: number, o: number, y: number): V3 => [a[0] + (b[0] - a[0]) * t + ex * s + out[0] * o, a[1] + (b[1] - a[1]) * t + y, a[2] + (b[2] - a[2]) * t + ez * s + out[2] * o];
+      const quad = (p: V3, q: V3, r: V3, s: V3, h: V3, tone: number) => { push(rv(p, h, tone), rv(q, h, tone), rv(r, h, tone), h); push(rv(p, h, tone), rv(r, h, tone), rv(s, h, tone), h); };
+      const y1 = -SOFFIT, y0 = -SOFFIT - 0.032, o1 = 0.01, o0 = -0.14;
+      quad(at(-w, o0, y0), at(w, o0, y0), at(w, o1, y0), at(-w, o1, y0), [0, -1, 0], 0.62);
+      quad(at(-w, o1, y0), at(w, o1, y0), at(w, o1, y1), at(-w, o1, y1), out, 1.25);
+      for (const sg of [-1, 1]) quad(at(sg * w, o0, y0), at(sg * w, o1, y0), at(sg * w, o1, y1), at(sg * w, o0, y1), [ex * sg, 0, ez * sg], 0.55);
+    }
+  }
   for (const v of hubs) { // a small ball hides the flat ends of the three tubes
     const p = surf.pos[v]!;
-    capMesh(tubeSweep([[p[0], p[1] + 0.004, p[2]], [p[0], p[1] + 0.03, p[2]]], CAP_R * 1.35, mid ? 5 : 8, false), 0.95);
+    capMesh(tubeSweep([[p[0], p[1] + 0.004, p[2]], [p[0], p[1] + 0.03, p[2]]], capR * 1.35, mid ? 5 : 8, false), capTone);
   }
   // Chimney flashing: a rounded collar swept round the stack where it crosses the roof (the tile field is cut around it).
   const surfY = (x: number, z: number): number | null => {

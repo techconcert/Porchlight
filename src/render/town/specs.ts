@@ -182,6 +182,8 @@ export function cellSpec(ctx: TownCtx, q: number, slot: number, tier = 0): CellS
       if (r.shoulder && r.ends.includes(tN)) shoulder |= 1 << (4 + k);
       if (r.kind === 'cone') tower |= 1 << k;
     });
+    const riseOf = theme().build.riseOf;
+    if (riseOf) rise.forEach((x, k) => { if (pick.canon[k] === 1) rise[k] = riseOf(x, shingle[k]!, ((tower >> k) & 1) === 1); });
     // Gambrel/mansard corners, half-hip ends, wide-hall ridge borders, cupola, dormer probability by archetype, porch over the front door.
     let prof = 0, half = 0, wide = 0, bell = 0, cupola = -1, dormerP = 0.4, porch = false, gw = 0;
     vid.forEach((v, k) => {
