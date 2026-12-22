@@ -12,7 +12,7 @@ export const tools: ToolsKit = {
     shop: { label: 'Workshop', places: 'A kelp kitchen, pearl shed, dive locker, coral lab, map maker or lamp shop', icon: svg('<path d="M4 18a8 8 0 0 1 16 0z"/><path d="M12 10V6M10 6h4"/><circle cx="12" cy="14.5" r="1.4"/>') },
     road: { label: 'Tube', places: 'A walk-through acrylic tube between habitats; pick a deck level 1 to 3 (keys [ and ])', icon: svg('<path d="M3 9h18M3 15h18"/><path d="M7 9v6M12 9v6M17 9v6"/>') },
     pier: { label: 'Moon pool', places: 'A moon pool dock with a longline buoy', icon: svg('<ellipse cx="12" cy="14" rx="7.5" ry="4"/><path d="M12 10V4"/><path d="M12 4l4 1.5L12 7"/>') },
-    river: { label: 'Vent', places: 'A cracked vent line with streams of rising bubbles', icon: svg('<path d="M4 20c4-1 12-1 16 0"/><circle cx="9" cy="14" r="1.3"/><circle cx="13" cy="9.5" r="1.8"/><circle cx="12" cy="4.5" r="1"/>') },
-    tree: { label: 'Kelp', places: 'Kelp stalks, sea fans and coral heads', icon: svg('<path d="M9 21c-3-4 2-6-1-10 3 1 1-4 2-7"/><path d="M15 21c3-5-2-6 1-10"/>') },
+    river: { label: 'Vent', places: 'A line of warm rock chimneys with rising bubbles', icon: svg('<path d="M4 20c4-1 12-1 16 0"/><circle cx="9" cy="14" r="1.3"/><circle cx="13" cy="9.5" r="1.8"/><circle cx="12" cy="4.5" r="1"/>') },
+    tree: { label: 'Kelp', places: 'Dense stands of tall kelp', icon: svg('<path d="M9 21c-3-4 2-6-1-10 3 1 1-4 2-7"/><path d="M15 21c3-5-2-6 1-10"/>') },
   },
 };

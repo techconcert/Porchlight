@@ -1,6 +1,6 @@
 // The sea-floor surround (Kelp Hollow, R13 #138 #143): the village sits on sand flats; round it the floor is a polar heightfield of the shore field: a flat band of rippled sand with rocks, coral heads and sea grass, then
-// the sand darkens and falls away into a trench of deep blue-black beyond (no light shafts there). No waterline, surf or seabed distinction: the whole world is under water, so every water call is a no-op except
-// the vents: a river cell is a cracked vent seam (the ground kit's `vent` look) and each of them sends up a stream of rising bubbles. Also drawn here: bioluminescent plankton motes (bright at night), a few jellyfish,
+// the sand darkens and falls away into a trench of deep blue-black beyond (no light shafts there). No waterline, surf or seabed distinction: the whole world is under water, so every water call is a no-op
+// (a river cell is a vent line: render/vents.ts). Also drawn here: bioluminescent plankton motes (bright at night), a few jellyfish,
 // fish schools, rays and a turtle, drifting in wide loops over the sand. Vertex colours, one merged decor mesh, a handful of instanced life: about ten draw calls, one CPU matrix write per animal per frame.
 import { CREATURES, placeCreature } from '../theme/creatures';
 import { rigAttributes, tickRig, withRig } from './rig';
@@ -94,10 +94,6 @@ function jellyGeo(): BufferGeometry {
   return b.geometry();
 }
 
-const BUB_V = `attribute float aPh; attribute float aSp; uniform float uT; uniform float uH; varying float vA;
-void main() { float f = fract(uT * aSp + aPh); vec3 p = position; p.y += f * uH; p.x += sin(uT * 1.7 + aPh * 40.0) * 0.05 * f; p.z += cos(uT * 1.3 + aPh * 33.0) * 0.05 * f; vA = sin(f * 3.14159);
-  vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_PointSize = min(18.0, (2.5 + 3.5 * aPh) * (40.0 / max(6.0, -mv.z))); gl_Position = projectionMatrix * mv; }`;
-const BUB_F = `varying float vA; void main() { vec2 q = gl_PointCoord - 0.5; float d = length(q); if (d > 0.5) discard; float rim = smoothstep(0.3, 0.48, d); gl_FragColor = vec4(mix(vec3(0.7, 0.95, 1.0), vec3(1.0), rim), (0.25 + 0.5 * rim) * vA); }`;
 const SPARK_V = `attribute float aPh; uniform float uT; uniform float uN; varying float vA;
 void main() { vec3 p = position; p.y += mod(uT * (0.05 + 0.08 * aPh) + aPh * 7.0, 2.0) - 1.0; p.x += sin(uT * 0.3 + aPh * 50.0) * 0.4; p.z += cos(uT * 0.25 + aPh * 37.0) * 0.4;
   vA = (0.5 + 0.5 * sin(uT * (1.0 + aPh * 2.0) + aPh * 90.0)) * (0.08 + 0.92 * uN);
@@ -112,7 +108,6 @@ export function createSeaFloor(scene: Scene, grid: Grid, discRadius: number, bed
   floor.receiveShadow = true; decor.receiveShadow = true; decor.castShadow = true;
   scene.add(floor); group.add(decor);
   const ext = discRadius / 40;
-  let cur = grid;
 
   // life
   const lamb = () => new MeshLambertMaterial({ vertexColors: true });
@@ -133,33 +128,13 @@ export function createSeaFloor(scene: Scene, grid: Grid, discRadius: number, bed
   const spark = new Points(pg, new ShaderMaterial({ uniforms: { uT: uw.uCaT, uN: uw.uNight, uCol: { value: new Color(0x9ff2e0) } }, vertexShader: SPARK_V, fragmentShader: SPARK_F, transparent: true, blending: AdditiveBlending, depthWrite: false }));
   spark.frustumCulled = false; group.add(spark);
 
-  // bubble streams of the vents
-  const vents = new Set<number>();
-  let bub: Points | null = null, dirty = true;
-  const bubU = { uT: uw.uCaT, uH: { value: 2.4 } };
-  function rebuildBubbles() {
-    if (bub) { group.remove(bub); bub.geometry.dispose(); bub = null; }
-    if (!vents.size) return;
-    const per = 12, pos = new Float32Array(vents.size * per * 3), ph = new Float32Array(vents.size * per), sp = new Float32Array(vents.size * per);
-    let n = 0;
-    for (const q of vents) {
-      let cx = 0, cy = 0; for (let k = 0; k < 4; k++) { const v = cur.quads[q * 4 + k]!; cx += cur.positions[v * 2]! / 4; cy += cur.positions[v * 2 + 1]! / 4; }
-      for (let i = 0; i < per; i++) { pos.set([cx + (hash2(q, i) - 0.5) * 0.7, 0.03, -cy + (hash2(q, i + 40) - 0.5) * 0.7], n * 3); ph[n] = hash2(q + 7, i); sp[n] = 0.18 + 0.2 * hash2(q, i + 80); n++; }
-    }
-    const g = new BufferGeometry(); g.setAttribute('position', new Float32BufferAttribute(pos, 3)); g.setAttribute('aPh', new Float32BufferAttribute(ph, 1)); g.setAttribute('aSp', new Float32BufferAttribute(sp, 1));
-    bub = new Points(g, new ShaderMaterial({ uniforms: bubU, vertexShader: BUB_V, fragmentShader: BUB_F, transparent: true, depthWrite: false }));
-    bub.frustumCulled = false; group.add(bub);
-  }
-
   return {
     shore: floor, shoreMaterial: mat,
-    setGrid(g) { cur = g; scene.remove(floor); group.remove(decor); floor.geometry.dispose(); decor.geometry.dispose(); floor = new Mesh(floorGeometry(g, discRadius), mat); decor = new Mesh(decorGeometry(g, discRadius), decorMat); floor.receiveShadow = true; decor.receiveShadow = true; decor.castShadow = true; scene.add(floor); group.add(decor); vents.clear(); dirty = true; this.shore = floor; },
-    setRiverQuad(q, on) { if (on ? !vents.has(q) : vents.delete(q)) { if (on) vents.add(q); dirty = true; } },
-    setMouth() {}, riverAt: () => false, setPosts() {}, setFoam() {}, setIce() {}, setHuts() {},
+    setGrid(g) { scene.remove(floor); group.remove(decor); floor.geometry.dispose(); decor.geometry.dispose(); floor = new Mesh(floorGeometry(g, discRadius), mat); decor = new Mesh(decorGeometry(g, discRadius), decorMat); floor.receiveShadow = true; decor.receiveShadow = true; decor.castShadow = true; scene.add(floor); group.add(decor); this.shore = floor; },
+    setRiverQuad() {}, setMouth() {}, riverAt: () => false, setPosts() {}, setFoam() {}, setIce() {}, setHuts() {},
     update(_water, seconds) {
       uw.uCaT.value = seconds;
       tickRig();
-      if (dirty) { dirty = false; rebuildBubbles(); }
       const t = seconds;
       for (let i = 0; i < FISH; i++) { // schools: seven schools of eight, each circling its own loop
         const s = i >> 3, ph = s * 1.9, inner = s >= 7, [x, z, dx, dz] = ellipse(t * 0.08, ext * (inner ? 0.25 + 0.1 * (s % 4) : 0.9 + 0.35 * (s % 4)), ext * (inner ? 0.2 + 0.12 * ((s + 1) % 4) : 0.8 + 0.3 * ((s + 1) % 4)), ph, s % 2 ? -1 : 1); // (half the schools keep over the village)
@@ -174,7 +149,7 @@ export function createSeaFloor(scene: Scene, grid: Grid, discRadius: number, bed
       jelly.instanceMatrix.needsUpdate = true;
       jellyMat.opacity = 0.4 + 0.5 * uw.uNight.value;
     },
-    dispose() { scene.remove(floor); scene.remove(group); floor.geometry.dispose(); decor.geometry.dispose(); mat.dispose(); decorMat.dispose(); fish.geometry.dispose(); rays.geometry.dispose(); turtle.geometry.dispose(); jelly.geometry.dispose(); pg.dispose(); if (bub) bub.geometry.dispose(); },
+    dispose() { scene.remove(floor); scene.remove(group); floor.geometry.dispose(); decor.geometry.dispose(); mat.dispose(); decorMat.dispose(); fish.geometry.dispose(); rays.geometry.dispose(); turtle.geometry.dispose(); jelly.geometry.dispose(); pg.dispose(); },
   };
 }
 void Matrix4;

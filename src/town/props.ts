@@ -29,7 +29,11 @@ export interface PlacedPath { x: number; y: number; len: number; yaw: number; z?
 export interface PlacedFeature { v: number; x: number; y: number; kind: 'pond' | 'fountain' | 'shaft' | 'gate' | 'moored'; seed: number; z?: number; /** Which moored boat. */ model?: number }
 /** `courtyards`: the enclosed areas (vertex lists) dressed as gardens (issue #23); their trees and gardens are in `trees` and `gardens` too. */
 /** `decor` and `strings`: wall props and strings across streets (town/decor.ts, issue #73). `trades`: the signs and stands of the shops' trades (town/trades.ts, issue #70). */
-export interface PropSet { trees: PlacedTree[]; gardens: PlacedGarden[]; lamps: PlacedLamp[]; paths: PlacedPath[]; features: PlacedFeature[]; courtyards: number[][]; /** Squares ringed by roads (town/plaza.ts, #71): paved (render/events.ts), no gardens or grove trees. */ plazas: number[][]; decor: PlacedDecor[]; strings: PlacedString[]; trades: PlacedTrade[]; yard: PlacedYard[] }
+/** A cluster of vent chimneys (theme `props.vents`). */
+export interface PlacedVent { x: number; y: number; yaw: number; s: number; variant: number; z?: number }
+/** A stretch of the vent path, from a vertex to the middle of an edge. */
+export interface PlacedSeam { x: number; y: number; bx: number; by: number; z?: number; bz?: number }
+export interface PropSet { vents: PlacedVent[]; seams: PlacedSeam[]; trees: PlacedTree[]; gardens: PlacedGarden[]; lamps: PlacedLamp[]; paths: PlacedPath[]; features: PlacedFeature[]; courtyards: number[][]; /** Squares ringed by roads (town/plaza.ts, #71): paved (render/events.ts), no gardens or grove trees. */ plazas: number[][]; decor: PlacedDecor[]; strings: PlacedString[]; trades: PlacedTrade[]; yard: PlacedYard[] }
 export type { PlacedDecor, PlacedString, PlacedTrade };
 
 const unit = (v: number, salt: number) => hash(v, salt) / 4294967296;
@@ -165,7 +169,7 @@ export function prunePlanted(planted: Planted, props: PropSet): void {
  * Lamps stand against house walls that face a sidewalk, away from doors and garages.
  */
 export function placeProps(grid: Grid, occ: Occupancy, nbrs: number[][], buildings: Building[], planted: Planted = new Map(), seed = 0, reserved: ReadonlySet<number> = NONE, dressed = true): PropSet {
-  const P = grid.positions, out: PropSet = { trees: [], gardens: [], lamps: [], paths: [], features: [], courtyards: findCourtyards(grid, occ, nbrs), plazas: findPlazas(grid, occ), decor: [], strings: [], trades: [], yard: [] };
+  const P = grid.positions, out: PropSet = { trees: [], gardens: [], lamps: [], paths: [], features: [], courtyards: findCourtyards(grid, occ, nbrs), plazas: findPlazas(grid, occ), decor: [], strings: [], trades: [], yard: [], vents: [], seams: [] };
   const court = new Set(out.courtyards.flat());
   for (const region of out.courtyards) { const d = dressCourtyard(grid, nbrs, region, planted); out.trees.push(...d.trees); out.gardens.push(...d.gardens); out.paths.push(...d.paths); out.features.push(...d.features); }
   const plaza = new Set(out.plazas.flat());
@@ -310,9 +314,12 @@ export function placeProps(grid: Grid, occ: Occupancy, nbrs: number[][], buildin
   if (!theme().props.wild) Object.assign(out, placeDecor(grid, occ, nbrs, buildings, out.lamps, seed));
   if (!theme().props.wild) out.trades = placeTrades(grid, occ, buildings, seed); // (Wildwood: a feeding spot is drawn as nature on its mound, no signs or stands)
   if (yard) out.yard.push(...(yard.place?.(grid, occ, nbrs, new Set([...reserved, ...court, ...plaza, ...out.trees.map((t) => t.v), ...out.gardens.map((g) => g.v)])) ?? placeYard(grid, occ, nbrs, homeAt, out, seed)));
+  const vents = dressed ? theme().props.vents?.layout(grid, occ, nbrs) : undefined;
+  if (vents) { out.vents = vents.clusters; out.seams = vents.seams; }
   // Everything stands on the ground (render/props.ts re-seats the instances after every edit).
   const G = makeGroundAt(grid, occ);
-  for (const list of [out.trees, out.gardens, out.lamps, out.paths, out.features, out.decor, out.trades, out.yard] as { x: number; y: number; z?: number }[][]) for (const p of list) p.z = G(p.x, p.y);
+  for (const s of out.seams) s.bz = G(s.bx, s.by);
+  for (const list of [out.trees, out.gardens, out.lamps, out.paths, out.features, out.decor, out.trades, out.yard, out.vents, out.seams] as { x: number; y: number; z?: number }[][]) for (const p of list) p.z = G(p.x, p.y);
   for (const f of out.features) if (f.kind === 'moored') f.z! += WATER_Y;
   for (const d of [...out.decor, ...out.trades]) d.z! += CURB_H; // (wall props stand on the sidewalk strip, a kerb above the ground)
   for (const t of out.strings) t.z = G((t.ax + t.bx) / 2, (t.ay + t.by) / 2);

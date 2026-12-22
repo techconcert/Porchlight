@@ -488,7 +488,7 @@ attachPointer({
       return refreshHover();
     }
     if (tool === 'tree') {
-      if (treeAt(v)) { w.planted.set(v, nextTree); nextTree = ((nextTree + 1) % 3) as 0 | 1 | 2; refreshProps(); sound.chime('tree'); }
+      if (treeAt(v)) { w.planted.set(v, theme().props.plantKind ?? nextTree); nextTree = ((nextTree + 1) % 3) as 0 | 1 | 2; refreshProps(); sound.chime('tree'); }
       return refreshHover();
     }
     if (tubeRules && tool === 'road') {

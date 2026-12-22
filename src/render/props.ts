@@ -6,6 +6,7 @@ import { RIVER_TINT } from './town/shader';
 import { withPools } from './pools';
 import { withSeason, type SeasonKind } from './season';
 import { withSway } from './underwater';
+import { createVents } from './vents';
 import { Builder, V, blob, circleSec, sweep } from '../theme/geo';
 import type { TreeKind } from '../theme/types';
 import type { PlacedDecor, PlacedGarden, PlacedLamp, PlacedString, PlacedTree, PropSet } from '../town/props';
@@ -125,6 +126,7 @@ export function createProps(scene: Scene) {
   const yardGeo: BufferGeometry[] = [], yardAt = ys ? Object.values(YARD).map((k) => Array.from({ length: k === YARD.bush || k === YARD.flowers || k === YARD.store ? 2 : 1 }, (_, v) => [0, 1].map((lod) => { const b = new Builder(); yardModel(b, theme().props, ys, k, v, lod); return yardGeo.push(b.geometry()) - 1; }))) : [];
   const yard = ys ? batch(yardGeo, yardMat, YARD_CAP, false) : null;
   const yardShade = ys ? contactDisc(0x14200c, 0.42, YARD_CAP) : null;
+  const vk = theme().props.vents, vents = vk ? createVents(group, vk, radial()) : null;
   // Courtyards: paths, flagstone rounds, ponds and fountains (stone and water meshes; the water carries the river shader: same tint, glints and swell).
   const stripB = new Builder(); theme().props.pathStrip(stripB);
   const roundB = new Builder(); theme().props.pathRound(roundB);
@@ -165,7 +167,7 @@ export function createProps(scene: Scene) {
   const stringHalo = new Points(new BufferGeometry(), new PointsMaterial({ map: radial(), color: 0xffb860, size: 0.26, sizeAttenuation: true, transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false, fog: false }));
   stringHalo.frustumCulled = false; group.add(stringHalo);
 
-  let set_: PropSet = { trees: [], gardens: [], lamps: [], paths: [], features: [], courtyards: [], plazas: [], decor: [], strings: [], trades: [], yard: [] };
+  let set_: PropSet = { trees: [], gardens: [], lamps: [], paths: [], features: [], courtyards: [], plazas: [], decor: [], strings: [], trades: [], yard: [], vents: [], seams: [] };
   let treeLod = new Uint8Array(0), gardenLod = new Uint8Array(0), decorLod = new Uint8Array(0), tradeLod = new Uint8Array(0), stringLod = new Uint8Array(0), dirty = true, lastCam: [number, number, number] = [1e9, 0, 0];
 
   const place = (m: InstancedMesh, i: number, x: number, y: number, yaw: number, sx: number, sy = sx, z = 0) => {
@@ -192,6 +194,7 @@ export function createProps(scene: Scene) {
     const pos = new Float32Array(lamps.length * 3);
     lamps.forEach((l, i) => { pos[i * 3] = l.x; pos[i * 3 + 1] = 0.66 + (l.z ?? 0); pos[i * 3 + 2] = -l.y; });
     halo.geometry.dispose(); halo.geometry = new BufferGeometry(); halo.geometry.setAttribute('position', new Float32BufferAttribute(pos, 3));
+    vents?.set(p.vents, p.seams);
   }
 
   /** Re-bucket trees and gardens by distance from the camera (only when it moved or the set changed). */
@@ -199,6 +202,7 @@ export function createProps(scene: Scene) {
     if (!dirty && Math.hypot(cx - lastCam[0], cy - lastCam[1], cz - lastCam[2]) < 0.3) return;
     dirty = false; lastCam = [cx, cy, cz];
     const d = (x: number, y: number, hh: number) => Math.hypot(cx - x, cy - hh, cz + y);
+    vents?.update(cx, cy, cz);
     for (const p of [...trees, ...glows, proxy]) p?.begin();
     set_.trees.forEach((t, i) => {
       const dist = d(t.x, t.y, 0.7 * theme().props.treeSizes[t.size]! * (t.scale ?? 1) + (t.z ?? 0)) / (t.scale ?? 1), prev = treeLod[i]!; // a small tree (clump member) drops detail sooner: its rings shrink with its scale
@@ -309,6 +313,7 @@ export function createProps(scene: Scene) {
     (halo.material as PointsMaterial).opacity = 0.9 * v;
     (stringHalo.material as PointsMaterial).opacity = 0.8 * v;
     glowMat.color.setScalar(0.55 + 0.45 * v);
+    vents?.setNight(v);
     night = v; glowTreeMat.opacity = 0.5 * v; for (const p of glows) if (p) p.mesh.visible = v > 0.02 && trees.some((t) => t.mesh.visible);
   }
   const meshes = () => group.children.filter((c): c is InstancedMesh => (c as InstancedMesh).isInstancedMesh);

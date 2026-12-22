@@ -1,6 +1,6 @@
 import type { Grid } from '../grid/grid';
 import type { Occupancy } from '../grid/occupancy';
-import type { PlacedTree } from '../town/props';
+import type { PlacedSeam, PlacedTree, PlacedVent } from '../town/props';
 import type { SurfaceKit } from './surfaces';
 import type { YardStyle } from './yard';
 import type { Builder, RGB, V } from './geo';
@@ -130,6 +130,14 @@ export interface DecorKit {
   lights(b: Builder, g: Builder, lod: number): V[];
 }
 
+/** The River tool as a line of rock chimneys (render/vents.ts). */
+export interface VentKit {
+  /** Where the clusters stand, and the stretches of the path. */
+  layout(grid: Grid, occ: Occupancy, nbrs: number[][]): { clusters: PlacedVent[]; seams: PlacedSeam[] };
+  /** One cluster at the origin: rock into `b`, glowing mouths into `g`; returns the mouths, where the bubbles rise. */
+  cluster(b: Builder, g: Builder, variant: number, lod: number): V[];
+}
+
 /**
  * Props, trees, figures and vehicles: builders that add procedural geometry to a `Builder` (src/theme/geo.ts), each with a level of detail
  * (0 detail, 1 mid, 2 far), at local units about 1 per metre of the scale bible. `treeSizes` is placement data, not just look: canopy radius
@@ -146,6 +154,10 @@ export interface PropKit {
   coats: readonly RGB[];
   /** Kelp Hollow (R13): the trees sway with the water (a vertex shader wave along their height; render/underwater.ts `withSway`). Absent: still. */
   sway?: boolean;
+  /** The Tree tool always plants this kind (0 round, 1 conifer, 2 blossom; Kelp Hollow: tall kelp). Absent: the three in turn. */
+  plantKind?: 0 | 1 | 2;
+  /** The River tool is a line of vent chimneys (Kelp Hollow). */
+  vents?: VentKit;
   tree(b: Builder, kind: TreeKind, x: number, z: number, s: number, lod: number, seed?: number): void;
   /** Undergrowth and yard things that fill the lawn (theme/yard.ts); absent: none. */
   yard?: YardStyle;
