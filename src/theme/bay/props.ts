@@ -89,8 +89,9 @@ export function car(b: Builder, glow: Builder, kind: CarKind, x: number, z: numb
       const d = (w: number, h: number): [number, number][] => [[w / 2, 0], [0, h / 2], [-w / 2, 0], [0, -h / 2]];
       for (const wx of [-WX, WX]) spin(b, wx, R, 0, R, () => sweep(b, [[wx, R, -Wd / 2 - 0.02], [wx, R, Wd / 2 + 0.02]], d(R * 2, R * 2), () => tyre, { up: [1, 0, 0], round: 0.1 }));
       sweep(b, [[-L / 2 + 0.02, 0.095, 0], [L / 2 - 0.02, 0.095, 0]], roundRect(Wd, 0.092, 0.03, 0), () => body, { up: [0, 1, 0], round: 0.3 });
-      sweep(b, [[cab0, 0.18, 0], [van ? L * 0.14 : cab1 - 0.03, 0.18, 0]], d(Wd, 0.11), () => (van ? body : glass), { up: [0, 1, 0], round: 0.3 });
-      sweep(b, [[cab0, top, 0], [cab1 - 0.012, top, 0]], d(Wd, 0.04), () => roof, { up: [0, 1, 0], round: 0.3 });
+      const c1 = cab1 - 0.02, lo = 0.135, mid = (lo + top) / 2;
+      sweep(b, [[cab0, mid, 0], [c1, mid, 0]], roundRect(Wd * 0.86, top - lo, 0.025, 0), () => (van ? body : glass), { up: [0, 1, 0], round: 0.1 });
+      sweep(b, [[cab0, top, 0], [c1 + 0.01, top, 0]], roundRect(Wd * 0.93, 0.034, 0.012, 0), () => roof, { up: [0, 1, 0], round: 0.2 });
       blob(glow, [L / 2 - 0.004, 0.103, 0], [0.024, 0.024, 0.08], () => col(0xfff2c4), { rows: 2, cols: 3 });
       blob(glow, [-L / 2 + 0.004, 0.103, 0], [0.02, 0.022, 0.075], () => col(0xe0443c), { rows: 2, cols: 3 });
       return;
