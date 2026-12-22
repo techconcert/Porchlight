@@ -24,7 +24,7 @@ const STANDS = [[OAK, OAK, OAK, BEECH, HOLLOW], [BEECH, BEECH, BEECH, OAK, BIRCH
 interface Place { open: boolean; water: boolean; trail: boolean; den: boolean; glade: boolean; feature: number }
 
 /** Where the glades are: low spots of a broad noise (about a quarter of the land). */
-const isGlade = (grid: Grid, v: number) => noise(grid.positions[v * 2]!, grid.positions[v * 2 + 1]!, 8, 3) * 0.8 + noise(grid.positions[v * 2]!, grid.positions[v * 2 + 1]!, 3.5, 7) * 0.2 < 0.29;
+const isGlade = (grid: Grid, v: number) => noise(grid.positions[v * 2]!, grid.positions[v * 2 + 1]!, 8, 3) * 0.8 + noise(grid.positions[v * 2]!, grid.positions[v * 2 + 1]!, 3.5, 7) * 0.2 < 0.26;
 
 function placeAt(grid: Grid, occ: Occupancy, nbrs: number[][], v: number): Place {
   const around = nbrs[v]!, open = !grid.boundary[v] && grid.terrain[v] === LAND && occ.ground(v) === 0 && around.every((n) => grid.terrain[n] === LAND);
@@ -51,18 +51,18 @@ export function forest(grid: Grid, occ: Occupancy, nbrs: number[][], trees: Plac
     const sp = rnd(v, 6) < 0.035 ? MAPLE : rnd(v, 6) < 0.09 ? HOLLOW : stand[Math.floor(rnd(v, 7) * stand.length)]!;
     if (p.den) {
       // round a den: a smaller tree set back from it, so the den stays in its own little clearing
-      if (rnd(v, 13) < 0.8) {
+      if (rnd(v, 13) < 0.88) {
         const d = nbrs[v]!.find((n) => occ.floors(n) > 0)!, dx = x - P[d * 2]!, dy = y - P[d * 2 + 1]!, l = Math.hypot(dx, dy) || 1;
-        add(sp, 0.75 + 0.25 * size, x + (dx / l) * 0.65, y + (dy / l) * 0.65, 0);
+        add(sp, 0.9 + 0.3 * size, x + (dx / l) * 0.65, y + (dy / l) * 0.65, 0);
       }
       continue;
     }
     if (p.water && rnd(v, 4) < 0.35) { add(WILLOW, 0.95 + 0.35 * size, jx, jy, 0); continue; }
-    add(sp, (p.water ? 1.05 : p.trail ? 1.2 : 1.32) + 0.4 * size, jx, jy, 0);
+    add(sp, (p.water ? 1.15 : p.trail ? 1.35 : 1.45) + 0.4 * size, jx, jy, 0);
     // the middle layer: a young tree beside the big one
-    if (rnd(v, 9) < 0.4) { const a = rnd(v, 10) * 6.2832; add(stand[0]!, 0.55 + 0.15 * rnd(v, 14), x + Math.cos(a) * 0.7, y + Math.sin(a) * 0.7, 1); }
+    if (rnd(v, 9) < 0.5) { const a = rnd(v, 10) * 6.2832; add(stand[0]!, 0.55 + 0.15 * rnd(v, 14), x + Math.cos(a) * 0.7, y + Math.sin(a) * 0.7, 1); }
     // the gaps between two big trees of the deep wood are closed by a third crown
-    if (!p.trail && !p.water) nbrs[v]!.forEach((n, k) => { if (n > v && wood(n) && !at[n]!.trail && !at[n]!.den && !at[n]!.water && rnd(v, n, 15) < 0.45) add(sp, 1.05 + 0.3 * rnd(v, n), (x + P[n * 2]!) / 2, (y + P[n * 2 + 1]!) / 2, 2 + k); });
+    if (!p.trail && !p.water) nbrs[v]!.forEach((n, k) => { if (n > v && wood(n) && !at[n]!.trail && !at[n]!.den && !at[n]!.water && rnd(v, n, 15) < 0.7) add(sp, 1.05 + 0.3 * rnd(v, n), (x + P[n * 2]!) / 2, (y + P[n * 2 + 1]!) / 2, 2 + k); });
   }
   return out;
 }
