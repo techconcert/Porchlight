@@ -49,7 +49,7 @@ const colours = {
   timber: 0x74382a, beam: 0x6e3b2a, plank: 0xb09870, stone: 0x72746e, mortar: 0x4e504b, stones,
   iron: 0x3a3a3e, rib: 0x8a6d4a, trim: 0x6a4432, glass: 0xf4e2ae, door: 0x963c2e, garage: 0x7a6040, shutter: 0x7e3428, chimney: 0x5c6266,
   leaf: 0x5a8a54, awning: 0x2f4a7a, bay: 0xa8a49a, lamp: LV.lantern, pool: LV.lantern,
-  coats, pants, cars, tail: 0xffa060, road: 0x93948b, sidewalk: 0x7c9262, curb: 0x6f8458, line: 0x8e8f86,
+  coats, pants, cars, tail: 0xffa060, road: 0xa49c8a, sidewalk: 0x7c9262, curb: 0x6f8458, line: 0x8e8f86,
   sun: 0xffe2bc, skyLight: 0xf4dcc6, groundLight: 0xb8a890, ui: 0x5a4330, uiBg: 0xf8f1e2,
 };
 

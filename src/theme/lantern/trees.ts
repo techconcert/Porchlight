@@ -1,6 +1,6 @@
 // Lantern Valley trees: conifer -> Japanese black pine (a twisted leaning trunk under flat layered cloud pads), round -> maple (green to red), or a clump of bamboo for the third shape, blossom -> the Bay's cherry.
 // Same local units as the Bay's tree (about 1.5 tall at s = 1), so placement is unchanged.
-import { Builder, V, circleSec, col, mixc, mulc, rnd, sweep } from '../geo';
+import { Builder, V, type RGB, blob, circleSec, col, mixc, mulc, rnd, roundRect, sweep } from '../geo';
 import { broadleaf, crown, tones, tuft } from '../foliage';
 import { tree as bayTree } from '../bay/props';
 import type { YardStyle } from '../yard';
@@ -11,16 +11,48 @@ const PINE = [tones(0x163430, 0x2f5c40, 0x6a9450), tones(0x14302c, 0x2a5444, 0x5
 const MAPLE = [tones(0x6e2a26, 0xb4432e, 0xee8244), tones(0x34582e, 0x679240, 0xb4c856)], BAMBOO = col(0x78b446);
 
 //                                  bush flowers tuft hedge fence store bed stones rock
-export const YARDS: YardStyle = { greens: PINE, blooms: [0xf6b8cc, 0xfff0f2, 0xe86a7c], rock: 0x86887e, home: [24, 14, 14, 14, 8, 8, 6, 10, 7], open: [24, 10, 42, 0, 0, 0, 0, 0, 20], groves: 0.3 };
+//                                                                       bush flowers pond wall fence store bed stones gravel
+export const YARDS: YardStyle = { greens: PINE, blooms: [0xf6b8cc, 0xfff0f2, 0xe86a7c], rock: 0x86887e, home: [22, 12, 7, 18, 6, 6, 8, 9, 12], open: [40, 12, 14, 0, 0, 0, 0, 6, 16], groves: 0.3, own: yardThing };
+
+const GRAVEL = col(0xd9d3c0), RAKE = col(0xb4ad9a), ROCK = col(0x7b7d74), MOSS = col(0x6f8a48), POOL = col(0x3f6f72), KOI = [col(0xee7a2c), col(0xf4ead8), col(0xd8432c)], WALL = col(0xeee8da), TILE = col(0x4c5660);
+/** A flat band between two radii (an ellipse squashed to `sq` across). */
+function band(b: Builder, r0: number, r1: number, y: number, c: RGB, n: number, sq: number): void {
+  const at = (r: number): V[] => Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2; return [Math.cos(a) * r, y, Math.sin(a) * r * sq]; });
+  b.add([at(r0), at(r1)], () => c, { wrapJ: true, out: [0, 1, 0] });
+}
+/** The yard things that are Lantern Valley's own: a raked gravel garden, a koi pond, a tiled garden wall and, as the second bush, a bamboo clump. */
+function yardThing(b: Builder, kind: number, v: number, lod: number): boolean {
+  const n = lod ? 9 : 16;
+  if (kind === 8) { // karesansui: pale raked gravel inside a stone edge, two mossy stones
+    band(b, 0, 0.4, 0.022, GRAVEL, n, 0.72); band(b, 0.4, 0.45, 0.028, ROCK, n, 0.72);
+    for (const r of lod ? [0.24] : [0.17, 0.25, 0.33]) band(b, r, r + 0.028, 0.025, RAKE, n, 0.72);
+    for (const [x, z, r] of [[-0.06, 0.02, 0.085], [0.09, -0.03, 0.055]] as const) blob(b, [x, 0.03, z], [r, r * 0.85, r * 0.8], (j) => (j === 0 ? MOSS : mulc(ROCK, 1.1 - 0.08 * j)), { rows: lod ? 2 : 3, cols: lod ? 5 : 8 });
+  } else if (kind === 2) { // koi pond: a ring of stones, dark water, three carp and a lily pad
+    band(b, 0, 0.3, 0.024, POOL, n, 0.75);
+    const m = lod ? 6 : 11;
+    for (let i = 0; i < m; i++) { const a = (i / m) * Math.PI * 2; blob(b, [Math.cos(a) * 0.32, 0.015, Math.sin(a) * 0.24], [lod ? 0.1 : 0.068, 0.045, lod ? 0.085 : 0.06], (j) => mulc(ROCK, (j === 0 ? 1.3 : 0.95) + 0.12 * rnd(i, 4)), { rows: 2, cols: lod ? 4 : 6, rot: a }); }
+    for (let i = 0; i < 3; i++) { const a = i * 2.3 + 0.4, x = Math.cos(a) * 0.14, z = Math.sin(a) * 0.1; sweep(b, [[x - 0.045 * Math.sin(a), 0.03, z + 0.045 * Math.cos(a)], [x, 0.033, z], [x + 0.045 * Math.sin(a), 0.03, z - 0.045 * Math.cos(a)]], circleSec(0.018, lod ? 3 : 5), () => KOI[i]!, { up: [0, 1, 0], scale: (t) => 0.35 + Math.sin(Math.PI * (0.15 + 0.7 * t)) * 0.8 }); }
+    if (!lod) blob(b, [0.1, 0.027, 0.11], [0.05, 0.006, 0.045], () => MOSS, { rows: 2, cols: 7 });
+  } else if (kind === 3) { // a low whitewashed garden wall under a tile coping
+    sweep(b, [[-0.36, 0.09, 0], [0.36, 0.09, 0]], roundRect(0.055, 0.2, 0.012, 0), () => WALL, { up: [0, 1, 0], round: 0.2 });
+    sweep(b, [[-0.385, 0.205, 0], [0.385, 0.205, 0]], roundRect(0.11, 0.045, 0.02, lod ? 0 : 1), () => TILE, { up: [0, 1, 0], round: 0.3 });
+    if (!lod) sweep(b, [[-0.39, 0.232, 0], [0.39, 0.232, 0]], circleSec(0.018, 5), () => mulc(TILE, 0.8), { up: [0, 1, 0], round: 0.4 });
+  } else if (kind === 0 && v === 1) {
+    const xf = b.xf;
+    b.xf = (p) => xf([p[0] * 0.62, p[1] * 0.62, p[2] * 0.62]);
+    try { bamboo(b, lod ? 3 : 1, 5); } finally { b.xf = xf; }
+  } else return false;
+  return true;
+}
 
 function bamboo(b: Builder, lod: number, seed: number): void {
-  const n = lod >= 2 ? 5 : 8;
+  const n = lod >= 3 ? 4 : lod >= 2 ? 5 : 8;
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2 + rnd(seed, i), d = 0.06 + 0.12 * rnd(seed, i, 1), h = 1.1 + 0.55 * rnd(seed, i, 2), lean = 0.14 * (rnd(seed, i, 3) - 0.3);
     const x = Math.cos(a) * d, z = Math.sin(a) * d, dx = Math.cos(a) * lean, dz = Math.sin(a) * lean;
-    sweep(b, [[x, -0.02, z], [x + dx * 0.5, h * 0.5, z + dz * 0.5], [x + dx, h, z + dz]], circleSec(0.024, lod ? 4 : 6), (t) => mixc(CANE, CANE_D, (Math.floor(t * 9) & 1) * 0.6), { up: [1, 0, 0], round: 0.3, scale: (t) => 1 - 0.35 * t });
+    sweep(b, [[x, -0.02, z], [x + dx * 0.5, h * 0.5, z + dz * 0.5], [x + dx, h, z + dz]], circleSec(0.024, lod >= 3 ? 3 : lod ? 4 : 6), (t) => mixc(CANE, CANE_D, (Math.floor(t * 9) & 1) * 0.6), { up: [1, 0, 0], round: 0.3, scale: (t) => 1 - 0.35 * t });
     // sprays of long leaves down the upper half
-    const sprays = lod >= 2 ? 5 : lod ? 9 : 18, was = b.leaf; b.leaf = 1;
+    const sprays = lod >= 3 ? 3 : lod >= 2 ? 5 : lod ? 9 : 18, was = b.leaf; b.leaf = 1;
     for (let k = 0; k < sprays; k++) {
       const t = 0.5 + 0.55 * (k / sprays), q = k * 2.4 + i, nrm: V = [Math.cos(q), 0.35, Math.sin(q)];
       tuft(b, [x + dx * t, h * Math.min(1.02, t), z + dz * t], nrm, (lod >= 2 ? 0.24 : lod ? 0.2 : 0.16) * (1.1 - 0.3 * t), mulc(BAMBOO, 0.75 + 0.45 * t));

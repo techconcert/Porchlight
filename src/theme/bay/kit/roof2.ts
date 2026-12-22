@@ -282,7 +282,9 @@ function roofOf(cells: readonly RoofCellInfo[], warps: readonly Warp[], tier: nu
   const capMesh = (m: Mesh, tone: number) => { const nv = meshVerts(m); for (let i = 0; i < m.idx.length; i += 3) { const [a, b, c] = [m.idx[i]!, m.idx[i + 1]!, m.idx[i + 2]!].map((j) => rv([m.pos[j * 3]!, m.pos[j * 3 + 1]!, m.pos[j * 3 + 2]!], nv[j]!, tone * (0.86 + 0.3 * Math.max(0, nv[j]![1])))) as [RV, RV, RV]; push(a, b, c, [a.n[0] + b.n[0] + c.n[0], a.n[1] + b.n[1] + c.n[1], a.n[2] + b.n[2] + c.n[2]]); } };
   const capR = st?.capR ?? CAP_R, capTone = st?.capTone ?? 0.95, seg = far ? 3 : mid ? 5 : 8;
   const chainLen = (ch: number[]) => ch.reduce((a, v, i) => (i ? a + Math.hypot(...sub(surf.pos[v]!, surf.pos[ch[i - 1]!]!)) : 0), 0);
-  const caps = st?.ornaments ? chains.filter((ch) => chainLen(ch) > 0.22) : chains; // (a swept roof has short stray creases at the curled corners: no cap on those)
+  const joint = new Set([...hubs, ...loops.flat()]);
+  // (a swept roof has short stray creases round its curled corners and in the slopes: a cap only where a chain is long, or runs from a junction or edge to another)
+  const caps = st?.ornaments ? chains.filter((ch) => chainLen(ch) > 0.5 || (chainLen(ch) > 0.22 && joint.has(ch[0]!) && joint.has(ch[ch.length - 1]!))) : chains;
   for (const ch of caps) if (ch.length >= 2) capMesh(tubeSweep(ch.map((v) => [surf.pos[v]![0], surf.pos[v]![1] + 0.012, surf.pos[v]![2]] as V3), capR, seg, false), capTone);
   if (st?.ornaments) {
     // Ends of the ridges and hips at the roof's edge: a high one is a gable end of the main ridge and gets a tall curled tail (shibi), a low one is a hip at an eave corner and turns up into a tip.

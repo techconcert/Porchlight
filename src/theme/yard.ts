@@ -14,12 +14,15 @@ export interface YardStyle {
   open: readonly number[];
   /** Share of free open vertices that get a few extra trees. */
   groves: number;
+  /** A world's own model in place of a kind (Lantern's gravel gardens, koi ponds and garden walls); false: draw the shared one. */
+  own?: (b: Builder, kind: number, v: number, lod: number) => boolean;
   /** Snow lies on bushes and hedges. */
   snow?: boolean;
 }
 
 /** Build one yard thing: variant 0 or 1, lod 0 near, 1 far. */
 export function yardModel(b: Builder, p: PropKit, st: YardStyle, kind: number, v: number, lod: number): void {
+  if (st.own?.(b, kind, v, lod)) return;
   const tone = st.greens[v % st.greens.length]!, g: Tones = [tone[0], mulc(tone[1], 0.9), [(tone[1][0] + tone[2][0]) / 2, (tone[1][1] + tone[2][1]) / 2, (tone[1][2] + tone[2][2]) / 2]], snowy: Tones = st.snow ? [g[0], g[1], col(0xe4ecf2)] : g;
   // (far away a mound is a plain lumpy dome of a few dozen triangles)
   const mound = (x: number, z: number, r: number, h: number, seed: number, fleck?: RGB) => {
