@@ -95,7 +95,7 @@ function planks(b: Builder, x: number, y: number, z: number, r: number, lod: num
 
 /** An ox facing +x about (ox0, 0), under its yoke. */
 function ox(b: Builder, ox0: number, coat: RGB, lod: number): void {
-  placeCreature(b, BEASTS.ox({ coat }), lod, { x: ox0, yaw: Math.PI / 2, k: 0.9, fwd: 0 });
+  placeCreature(b, BEASTS.ox({ coat }), Math.min(2, lod + 1), { x: ox0, yaw: Math.PI / 2, k: 0.9, fwd: 0 });
   if (lod === 0) sweep(b, [[ox0 + 0.085, 0.19, -0.06], [ox0 + 0.085, 0.215, 0], [ox0 + 0.085, 0.19, 0.06]], circleSec(0.01, 5), () => wood, { up: [1, 0, 0], round: 0.5 });
 }
 const OXEN = [col(0x8a5a3a), col(0x5a4030), col(0xb89468), col(0x3b2b24), col(0x9a7a55)];
@@ -111,7 +111,8 @@ function oxcart(b: Builder, g: Builder, seed: number, lod: number): void {
     if (lod === 0) { blob(b, [-0.09, 0.14, 0.02], [0.03, 0.03, 0.03], () => col(0xd9c9a0), { rows: 3, cols: 8 }); }
   }
   for (const sg of [-1, 1]) plankWheel(b, -0.14, 0.066, sg * 0.1, 0.066, lod);
-  if (lod < 2) placeFigure(residents.figure, b, { x: -0.065, y: 0.125, z: 0, yaw: Math.PI / 2, s: 0.68, seed: seed + 5, coat: seedPick(JACKETS, seed), lod, sit: 'sit' });
+  if (lod === 1) { blob(b, [-0.065, 0.165, 0], [0.028, 0.05, 0.034], () => seedPick(JACKETS, seed), { rows: 2, cols: 5 }); blob(b, [-0.06, 0.24, 0], [0.05, 0.016, 0.05], () => straw, { rows: 2, cols: 6 }); } // the carter from further off
+  if (lod === 0) placeFigure(residents.figure, b, { x: -0.065, y: 0.125, z: 0, yaw: Math.PI / 2, s: 0.68, seed: seed + 5, coat: seedPick(JACKETS, seed), lod: 2, sit: 'sit' });
   if (lod < 2) for (const sg of [-1, 1]) beam(b, [-0.1, 0.09, sg * 0.05], [0.1, 0.17, sg * 0.036], 0.012, 0.012, 0.005, () => wood);
   if (lod < 2) { // night lantern at the back
     beam(b, [-0.3, 0.12, 0.08], [-0.3, 0.2, 0.08], 0.006, 0.006, 0.002, () => woodD);

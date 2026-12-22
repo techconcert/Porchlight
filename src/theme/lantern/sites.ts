@@ -114,7 +114,7 @@ function bank(b: Builder, { lod, season }: SiteBuild): void {
   pole(b, [-0.46, 0.2, 0.32], [-0.26, 0.27, -0.6], 0.008, bambooG);
   blob(b, [-0.46, 0.07, 0.24], [0.09, 0.07, 0.09], () => straw, { rows: 3, cols: lod ? 7 : 10 });
   post(b, 0.38, -0.3, 0, 0.3, 0.03, timberD); // the mooring post with a cormorant on it
-  placeCreature(b, CREATURES.cormorant(), lod, { x: 0.38, y: 0.29, z: -0.3, yaw: -0.7, k: 1.05 });
+  placeCreature(b, CREATURES.cormorant(), 2, { x: 0.38, y: 0.29, z: -0.3, yaw: -0.7, k: 1.05 });
   if (lod) return;
   blob(b, [-0.48, 0.15, 0.24], [0.045, 0.015, 0.02], () => col(0xb0b8bc), { rows: 2, cols: 6, rot: 0.3 });
 }
@@ -135,7 +135,7 @@ function sampan(b: Builder, { lod }: { lod: 0 | 1 | 2 }): void {
   sweep(b, arch, roundRect(0.014, 0.01, 0.004), () => bamboo, { up: [1, 0, 0], round: 0.5 });
   beam(b, [-0.14, 0.17, 0.0], [-0.42, 0.17, 0.0], 0.1, 0.012, 0.005, () => straw, { up: [0, 1, 0] });
   pole(b, [0.18, 0.2, 0.0], [0.48, 0.0, 0.22], 0.008, bambooG);
-  placeCreature(b, CREATURES.cormorant(), lod, { x: -0.3, y: 0.075, z: 0, yaw: -Math.PI / 2, k: 0.8 }); // a cormorant aboard
+  placeCreature(b, CREATURES.cormorant(), 2, { x: -0.3, y: 0.075, z: 0, yaw: -Math.PI / 2, k: 0.8 }); // a cormorant aboard
 }
 
 const act = (id: string, doing: string, mood: SiteAct['mood'], squash: number, prop: SiteAct['prop'], extra: Partial<SiteAct> = {}): SiteAct => ({ id, hours: WORK, mood, doing, squash, prop, ...extra });

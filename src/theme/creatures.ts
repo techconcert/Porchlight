@@ -75,7 +75,7 @@ function ringAt(st: Station[], s: number): { z: number; y: number; rx: number; r
 }
 
 /** Columns and rings per station span at each level of detail. */
-const COLS = [18, 12, 7], SUBS = [3, 2, 1];
+const COLS = [18, 12, 5], SUBS = [3, 2, 1];
 
 /**
  * Build one animal into `b` (through its current transform). `fwd` says which builder axis the animal's +z ends up on, for the rig pivots; inside a vehicle the rig is given in the finished (turned) frame.
@@ -138,15 +138,16 @@ export function buildCreature(b: Builder, c: Creature, lod: number, fwd: Forward
     const n = pts.length - 1, rad = (t: number) => { const x = t * n, i = Math.min(n - 1, Math.floor(x)); return radii[i]! + (radii[i + 1]! - radii[i]!) * (x - i); };
     let big = 0;
     for (const r of radii) big = Math.max(big, r);
-    sweep(b, pts, circleSec(big, Math.max(4, Math.round([10, 7, 5][lod]! * q))), typeof colour === 'function' ? (t) => colour(t) : () => colour, { up: [1, 0, 0], round: 0.9, full: lod === 0, scale: (t) => rad(t) / big });
+    sweep(b, pts, circleSec(big, Math.max(4, Math.round([10, 7, 4][lod]! * q))), typeof colour === 'function' ? (t) => colour(t) : () => colour, { up: [1, 0, 0], round: 0.9, full: lod === 0, scale: (t) => rad(t) / big });
   };
   const leaf = (base: V, tip: V, w: number, t: number, colour: RGB, face: V = [0, 0, 1]) => {
-    const N = lod === 0 ? 10 : lod === 1 ? 7 : 5;
+    const N = lod === 0 ? 10 : lod === 1 ? 7 : 4;
     const sec = Array.from({ length: N }, (_, k): [number, number] => [Math.cos((k / N) * Math.PI * 2) * w, Math.sin((k / N) * Math.PI * 2) * t]);
     const m: V = [(base[0] + tip[0]) / 2, (base[1] + tip[1]) / 2, (base[2] + tip[2]) / 2];
     sweep(b, [base, m, tip], sec, () => colour, { up: face, round: 0.6, scale: (u) => (u < 0.25 ? 0.75 : u < 0.75 ? 1 : 0.42) });
   };
   const eyes = (s: number, a: number, r: number) => {
+    if (lod === 2) return; // (under a pixel from that far)
     for (const sx of [-1, 1]) {
       const e = surf(s, Math.min(1.4, a + 0.26) * sx), p: V = [e.p[0] + e.n[0] * r * 0.25, e.p[1] + e.n[1] * r * 0.25, e.p[2] + e.n[2] * r * 0.25];
       blob(b, p, [r, r * 1.15, r], () => DARK, { rows: [6, 4, 2][lod]!, cols: [10, 7, 4][lod]! });
@@ -605,7 +606,7 @@ const sheep = (lamb = false): Creature => {
       c.ball([0, q.hy + 0.04, q.hz - 0.012], [0.03, 0.022, 0.03], wool);
       // the fleece: soft round locks over the body
       c.onBody();
-      const n = c.lod === 0 ? 46 : c.lod === 1 ? 18 : 6, r = (c.lod === 2 ? 0.046 : 0.03) * k;
+      const n = c.lod === 0 ? 46 : c.lod === 1 ? 10 : 6, r = (c.lod === 2 ? 0.046 : 0.03) * k;
       for (let i = 0; i < n; i++) { const u = (i + 0.5) / n, e = c.surf(0.25 + u * 2.9, ((i * 0.618034) % 1) * 4 - 2, 0.9).p; c.ball(e, [r, r * 0.92, r], mulc(wool, 0.96 + 0.06 * ((i * 7) % 3) / 2), 0.6); }
       tail(c, [[0, 0, 0.004], [0, -0.012, -0.022]], [0.022, 0.018], wool);
     },
@@ -727,7 +728,7 @@ export const CREATURES = {
   fox, rabbit, badger, hedgehog, squirrel, beaver, deer: () => deer('doe'), otter, owl, mole, boar, bear,
   stag: () => deer('stag'), fawn: () => deer('fawn'),
   bird: () => songbird(), 'bird-flying': () => songbird(true), drake, duck, duckling, heron, cormorant,
-  koi: () => fish(col(0xfaf6ee), col(0xfaf6ee), col(0xee6a22)), 'koi-gold': () => fish(col(0xf4a224), col(0xfbe0a8)), fish: () => fish(col(0xf08a5a), col(0xffe2c4)), turtle,
+  fish: () => fish(col(0xf08a5a), col(0xffe2c4)), turtle,
   dog, sheep: () => sheep(), lamb: () => sheep(true), pig, reindeer: () => reindeer(),
 } satisfies Record<string, () => Creature>;
 export type CreatureName = keyof typeof CREATURES;

@@ -18,7 +18,7 @@ const sec = (w: number, h: number, r: number, lod: number) => roundRect(w, h, r,
 
 /** A horse facing +x about (ox, 0): the shared animal, in a padded collar when in harness, under a saddle cloth when ridden. */
 function horse(b: Builder, ox: number, coat: RGB, mane: RGB, lod: number, harness: boolean, saddle: boolean): void {
-  placeCreature(b, BEASTS.horse({ coat, mane, tack: harness ? leather : saddle ? col(0x8a2f2a) : undefined }), lod, { x: ox, yaw: Math.PI / 2, k: 0.85, fwd: 0 });
+  placeCreature(b, BEASTS.horse({ coat, mane, tack: harness ? leather : saddle ? col(0x8a2f2a) : undefined }), Math.min(2, lod + 1), { x: ox, yaw: Math.PI / 2, k: 0.85, fwd: 0 });
   if (harness && lod === 0) for (const sg of [-1, 1]) beam(b, [ox + 0.06, 0.16, sg * 0.05], [ox - 0.06, 0.145, sg * 0.05], 0.007, 0.006, 0.002, () => leather); // the traces
 }
 
@@ -29,7 +29,7 @@ function rim(b: Builder, x: number, y: number, z: number, r: number, lod: number
   const half = 0.009, sg = Math.sign(z) || 1;
   if (lod === 2) { sweep(b, [[x, y, z - half], [x, y, z + half]], circleSec(r, 8), () => woodD, { up: [1, 0, 0], round: 0.3 }); return; }
   // A felloe rim (a smooth ring) with spokes and a turned hub: open between the spokes, no solid disc.
-  const n = lod === 0 ? 24 : 12, rim: [number, number, number][] = Array.from({ length: n + 1 }, (_, i) => [x + Math.cos((i / n) * Math.PI * 2) * r * 0.93, y + Math.sin((i / n) * Math.PI * 2) * r * 0.93, z]);
+  const n = lod === 0 ? 24 : 10, rim: [number, number, number][] = Array.from({ length: n + 1 }, (_, i) => [x + Math.cos((i / n) * Math.PI * 2) * r * 0.93, y + Math.sin((i / n) * Math.PI * 2) * r * 0.93, z]);
   sweep(b, rim, circleSec(r * 0.1, lod === 0 ? 7 : 5), (t) => mulc(woodD, 0.9 + 0.15 * Math.sin(t * 40)), { up: [0, 0, 1], round: 0.5 });
   const ns = lod === 0 ? 8 : 4;
   for (let k = 0; k < ns; k++) { const a = (k / ns) * Math.PI * 2 + 0.2; sweep(b, [[x, y, z], [x + Math.cos(a) * r * 0.86, y + Math.sin(a) * r * 0.86, z]], circleSec(lod === 0 ? 0.0048 : 0.0055, 5), () => wood, { up: [0, 0, 1], round: 0.5 }); }
@@ -44,8 +44,12 @@ function shafts(b: Builder, x0: number, x1: number, y0: number, y1: number, lod:
 }
 
 /** A carter on the front board. */
-function driver(b: Builder, x: number, y: number, lod: number, seed: number): void {
-  placeFigure(residents.figure, b, { x, y, z: 0, yaw: Math.PI / 2, s: 0.7, seed, coat: [col(0x4f6a52), col(0xa8322d)][seed % 4 ? 1 : 0]!, lod, sit: 'sit' });
+function driver(b: Builder, x: number, y: number, seed: number, lod: number): void {
+  if (lod) { // from further off: a coat and a head
+    blob(b, [x, y + 0.04, 0], [0.028, 0.05, 0.034], () => col(0x4f6a52), { rows: 2, cols: 5 }); blob(b, [x + 0.006, y + 0.115, 0], [0.032, 0.032, 0.032], () => col(0xd8b090), { rows: 2, cols: 5 });
+    return;
+  }
+  placeFigure(residents.figure, b, { x, y, z: 0, yaw: Math.PI / 2, s: 0.7, seed, coat: [col(0x4f6a52), col(0xa8322d)][seed % 4 ? 1 : 0]!, lod: 2, sit: 'sit' });
 }
 
 /** The cart: a low bed with side boards, a driver's bench and two big wheels. */
@@ -63,7 +67,7 @@ function cart(b: Builder, g: Builder, body: RGB, lod: number): void {
     sweep(b, [[-0.1, 0.148, -0.05], [-0.1, 0.148, 0.05]], sec(0.024, 0.014, 0.006, 0), () => woodD, { up: [0, 1, 0], round: 0.4 });
   } else if (lod === 1) blob(b, [-0.2, 0.15, 0.02], [0.04, 0.03, 0.04], () => col(0xd9c9a0), { rows: 2, cols: 6 });
   for (const sg of [-1, 1]) wheel(b, -0.14, 0.072, sg * 0.104, 0.072, lod);
-  if (lod < 2) driver(b, -0.1, 0.16, lod, 2);
+  if (lod < 2) driver(b, -0.1, 0.16, 2, lod);
   shafts(b, -0.1, 0.1, 0.092, 0.145, lod);
   if (lod < 2) { // night lantern at the back
     beam(b, [-0.3, 0.12, 0.08], [-0.3, 0.2, 0.08], 0.008, 0.008, 0.003, () => woodD);
@@ -79,7 +83,7 @@ function wagon(b: Builder, g: Builder, body: RGB, lod: number): void {
   blob(b, [-0.175, 0.15, 0], [0.145, 0.085, 0.092], (i) => mulc(i < 2 ? hay : hayD, 0.9 + 0.12 * (1 - i / r)), { rows: r, cols: c });
   if (lod === 0) for (let k = 0; k < 5; k++) blob(b, [-0.27 + k * 0.055, 0.214 - 0.012 * Math.sin((k / 4) * Math.PI), (k % 2 ? 1 : -1) * 0.025], [0.032, 0.014, 0.03], () => hay, { rows: 2, cols: 6, rot: k });
   for (const sg of [-1, 1]) { wheel(b, -0.075, 0.064, sg * 0.104, 0.064, lod); wheel(b, -0.245, 0.064, sg * 0.104, 0.064, lod); }
-  if (lod < 2) driver(b, -0.06, 0.15, lod, 4);
+  if (lod < 2) driver(b, -0.06, 0.15, 4, lod);
   shafts(b, -0.1, 0.1, 0.092, 0.145, lod);
   if (lod < 2) { beam(b, [-0.31, 0.12, 0.085], [-0.31, 0.19, 0.085], 0.008, 0.008, 0.003, () => woodD); blob(g, [-0.31, 0.19, 0.085], [0.013, 0.016, 0.013], () => lantern, { rows: 2, cols: 6 }); }
 }

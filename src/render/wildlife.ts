@@ -16,7 +16,10 @@ const BIRD_SIZE = 1.15, DUCK_SIZE = 1.1;
 /** How deep a swimming duck sits (its legs and belly under water). */
 const DRAUGHT = 0.042;
 
-const animalGeo = (name: CreatureName, k: number, cap: number): BufferGeometry => { const b = new Builder(); placeCreature(b, CREATURES[name](), 0, { k }); return rigAttributes(b.geometry(), cap); };
+/** Above this camera height (the play view) they are drawn light. */
+const LIGHT_ABOVE = 9;
+/** The near model and the light one (no legs: a pixel at that height); one draw call either way (the mesh swaps between them). */
+const animalGeos = (name: CreatureName, k: number, cap: number): BufferGeometry[] => [1, 2].map((lod) => { const b = new Builder(), c = CREATURES[name](); if (lod === 2) c.legs = undefined; placeCreature(b, c, lod, { k }); return rigAttributes(b.geometry(), cap); });
 
 /** Soft dark fish shadow (head to +x), alpha in the texture. */
 function fishTexture(): CanvasTexture {
@@ -48,8 +51,9 @@ export function createWildlife(scene: Scene, camera: Camera) {
     group.add(m);
     return m;
   };
-  const birds = (['bird', 'bird-flying'] as const).map((n) => mk(animalGeo(n, BIRD_SIZE, MAX_BIRDS), MAX_BIRDS));
-  const ducks = (['drake', 'duck', 'duckling'] as const).map((n) => mk(animalGeo(n, DUCK_SIZE, MAX_DUCKS), MAX_DUCKS));
+  const birdGeos = (['bird', 'bird-flying'] as const).map((n) => animalGeos(n, BIRD_SIZE, MAX_BIRDS)), duckGeos = (['drake', 'duck', 'duckling'] as const).map((n) => animalGeos(n, DUCK_SIZE, MAX_DUCKS));
+  const birds = (['bird', 'bird-flying'] as const).map((n) => mk(birdGeos[n === 'bird' ? 0 : 1]![0]!, MAX_BIRDS));
+  const ducks = (['drake', 'duck', 'duckling'] as const).map((n) => mk(duckGeos[n === 'drake' ? 0 : n === 'duck' ? 1 : 2]![0]!, MAX_DUCKS));
   // Where each duck was last frame and how far it has walked, for its legs ashore.
   const trod = new WeakMap<Duck, { x: number; y: number; d: number }>();
   // Fish: flat quads on the water, fading by a per-instance alpha.
@@ -74,6 +78,9 @@ export function createWildlife(scene: Scene, camera: Camera) {
   function draw(w: Wildlife): void {
     const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z, near = (x: number, y: number, z: number, r: number) => Math.hypot(cx - x, cy - z, cz + y) < r;
     tickRig();
+    const lod = cy > LIGHT_ABOVE ? 1 : 0;
+    birds.forEach((m, k) => { m.geometry = birdGeos[k]![lod]!; });
+    ducks.forEach((m, k) => { m.geometry = duckGeos[k]![lod]!; });
     const n = [0, 0];
     for (const b of w.birds) {
       if (!near(b.x, b.y, b.z, BIRD_R)) continue;

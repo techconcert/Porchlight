@@ -88,13 +88,13 @@ function fold(b: Builder, { lod, variant }: SiteBuild): void {
     for (let r = 0; r < (lod ? 2 : 4); r++) { const y = 0.06 + r * (lod ? 0.12 : 0.06), o = (r % 2 ? 0.014 : -0.014); beam(b, [p0[0], y, p0[2]], [p1[0], y, p1[2]], 0.026, 0.045, 0.018, (t) => mulc(wattle, 0.85 + 0.2 * rnd(i * 4 + r, Math.round(t * 5))), { up: [0, 1, 0], mid: [(p0[0] + p1[0]) / 2 + o, y, (p0[2] + p1[2]) / 2] }); }
   }
   const spots: [number, number, number][] = [[-0.24, -0.14, 0.5], [0.24, 0.06, 2.4], [-0.08, 0.28, 4.1], [0.14, -0.3, 1.2], [-0.32, 0.2, 5.5]];
-  spots.slice(0, variant ? 4 : 5).forEach(([x, z, yaw], i) => placeCreature(b, CREATURES[variant ? 'pig' : i > 2 ? 'lamb' : 'sheep'](), lod, { x, z, yaw, k: i > 2 ? 0.75 : 0.95 }));
+  spots.slice(0, variant ? 4 : 5).forEach(([x, z, yaw], i) => placeCreature(b, CREATURES[variant ? 'pig' : i > 2 ? 'lamb' : 'sheep'](), 2, { x, z, yaw, k: i > 2 ? 0.75 : 0.95 }));
   if (!lod) beam(b, [-0.12, 0.2, Rr], [0.1, 0.2, Rr + 0.12], 0.02, 0.18, 0.008, () => wattle, { up: [0, 1, 0] }); // the gate leaned open
 }
 
 /** Hand props in the person's frame (+z forward; the right hand at x 0.078, y 0.07, z 0.06). */
 const haft = (b: Builder, to: V, w = 0.01) => beam(b, [0.078, 0.07, 0.06], to, w, w, 0.004, (t) => mulc(oak, 0.85 + 0.2 * t));
-const oxen = (b: Builder, x: number, z: number): void => placeCreature(b, BEASTS.ox({ coat: ox }), 1, { x, z, k: 1.15 });
+const oxen = (b: Builder, x: number, z: number): void => placeCreature(b, BEASTS.ox({ coat: ox }), 2, { x, z, k: 1.15 });
 const plough: SiteAct['prop'] = (b) => {
   oxen(b, -0.085, 0.58); oxen(b, 0.085, 0.58);
   beam(b, [-0.14, 0.29, 0.74], [0.14, 0.29, 0.74], 0.03, 0.03, 0.012, () => oakD, { up: [0, 1, 0] }); // the yoke

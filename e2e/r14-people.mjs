@@ -75,7 +75,7 @@ const animals = async () => {
     ['drake', 'duck', 'duckling'].forEach((name, at) => entries.push({ name, size: 0.45, views: [duck(0.6, at), duck(1.5708, at), duck(-2.3, at), duck(0.05, at)] }));
   }
   // Animals that stand in scenes (work sites, shores, the sea floor, evening walks), per world.
-  const STILL = { bay: ['dog', 'heron'], hearthmoor: ['dog', 'sheep', 'lamb', 'pig'], frostfjord: ['sheep', 'lamb'], lantern: ['dog', 'cormorant', 'koi', 'koi-gold'], oasis: ['dog'], cloudrest: ['dog'], reddust: [], kelp: ['fish', 'turtle'], wildwood: [] };
+  const STILL = { bay: ['dog', 'heron'], hearthmoor: ['dog', 'sheep', 'lamb', 'pig'], frostfjord: ['sheep', 'lamb'], lantern: ['dog', 'cormorant'], oasis: ['dog'], cloudrest: ['dog'], reddust: [], kelp: ['fish', 'turtle'], wildwood: [] };
   const { CREATURES, placeCreature } = await import('/src/theme/creatures.ts');
   const { Builder } = await import('/src/theme/geo.ts');
   for (const name of STILL[t.id] ?? []) {
