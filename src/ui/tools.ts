@@ -34,7 +34,7 @@ export function visibleTools(hidden: readonly Tool[], hasField = !!theme().tools
 }
 
 /** The Props button (R15) reads the same in every world. */
-const PROPS_BUTTON = { label: 'Props', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.6 5.5 6 .8-4.4 4.2 1.1 6-5.3-2.9-5.3 2.9 1.1-6-4.4-4.2 6-.8z"/></svg>' };
+const PROPS_BUTTON = { label: 'Props', icon: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.6 5.5 6 .8-4.4 4.2 1.1 6-5.3-2.9-5.3 2.9 1.1-6-4.4-4.2 6-.8z"/></svg>' };
 
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 

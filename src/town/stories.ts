@@ -130,7 +130,7 @@ export function pose(prop: StoryProp, seed: number, t: number, entry = Math.PI /
       pose(p, t0, t1) { const w = Math.min(ease((t - t0) / 0.3), ease((t1 - t) / 0.3)); if (w > 0) a.poses[p] = w; return v; },
       look(x, z, t0 = 0) { if (t >= t0) a.yaw = turnTo(a.yaw, Math.atan2(x - a.x, z - a.z), ease((t - t0) / 0.35)); return v; },
       hold(thing, t0 = 0, t1 = Infinity) { if (t >= t0 && t < t1) a.holding = thing; return v; },
-      say(mood, t0) { if (t >= t0 && t < t0 + 1.6 && a.visible) puffs.push({ x: a.x, y: 0.55, z: a.z, t0, kind: mood, actor: name }); return v; },
+      say(mood, t0) { if (t >= t0 && t < t0 + 1.6 && a.visible) puffs.push({ x: a.x, y: 0.68, z: a.z, t0, kind: mood, actor: name }); return v; },
     };
     return v;
   };

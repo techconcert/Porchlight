@@ -13,11 +13,11 @@ export function createPropTray(parent: HTMLElement, onChange: () => void = () =>
   bar.setAttribute('aria-label', 'Props');
   bar.style.cssText = `position:fixed;left:50%;bottom:calc(max(16px, env(safe-area-inset-bottom)) + 70px);transform:translateX(-50%);display:none;gap:2px;padding:4px 6px;border-radius:22px;max-width:calc(100vw - 16px);overflow-x:auto;background:color-mix(in srgb, ${hex(theme().palette.uiBg)} 82%, transparent);backdrop-filter:blur(6px);box-shadow:0 2px 10px rgb(60 40 20 / 18%);font:600 12px/1 system-ui,sans-serif;color:${hex(theme().palette.ui)};user-select:none`;
   const buttons: HTMLButtonElement[] = [];
-  const select = (i: number) => {
+  const apply = (i: number) => {
     current = Math.min(Math.max(i, 0), props.length - 1);
     buttons.forEach((b, k) => { b.setAttribute('aria-pressed', String(k === current)); b.style.background = k === current ? hex(theme().palette.hover) : 'transparent'; });
-    onChange();
   };
+  const select = (i: number) => { apply(i); onChange(); };
   props.forEach((p, i) => {
     const b = document.createElement('button');
     b.type = 'button';
@@ -29,6 +29,6 @@ export function createPropTray(parent: HTMLElement, onChange: () => void = () =>
     bar.appendChild(b);
   });
   parent.appendChild(bar);
-  select(0);
+  apply(0);
   return { show(on: boolean) { bar.style.display = on ? 'flex' : 'none'; }, get index() { return current; }, select };
 }
