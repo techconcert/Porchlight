@@ -3,6 +3,7 @@ import { theme } from '../theme';
 import type { Building } from '../town/buildings';
 import { NAME_MAX, cleanName, entryOf, setEntry, storyOf } from '../town/names';
 import type { World } from '../world';
+import { showNote } from './finds';
 import { addCss, button, closeSheet, el, openSheet, uiVars } from './sheet';
 
 /** Where there is no hover (touch), the name stays this long after the finger lifts. */
@@ -30,7 +31,7 @@ export function createTags({ colours, world, hour, changed }: Options) {
   document.body.appendChild(tip);
 
   let on = false, px = 0, py = 0, timer = 0;
-  const toggle = button('', () => set(!on), { id: 'tagbtn', title: t.button.hint, ariaLabel: t.button.hint, hidden: true });
+  const toggle = button('', () => { set(!on); if (on && window.matchMedia('(hover: none)').matches) showNote(t.button.hint); }, { id: 'tagbtn', title: t.button.hint, ariaLabel: t.button.hint, hidden: true });
   toggle.innerHTML = t.button.icon; // (the theme's own svg)
   toggle.setAttribute('aria-pressed', 'false');
   colours.appendChild(toggle);

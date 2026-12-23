@@ -1,6 +1,7 @@
 // The island menu (R8 #98): a hamburger button in the top-right row that drops a menu down under it, one row per feature (icon and label). Replaces the separate pills; keepsake rows still open their own sheet or panel.
 import { theme } from '../theme';
 import { addCss, el, uiVars } from './sheet';
+import { backStack } from './back';
 
 const css = `
 #morebtn { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--paper) 82%, transparent); backdrop-filter: blur(6px); box-shadow: 0 2px 10px rgb(60 40 20 / 18%); color: var(--ink); cursor: pointer; touch-action: manipulation; }
@@ -87,6 +88,8 @@ export function createMenu(parent: HTMLElement, items: MenuItem[]): void {
     isOpen = on;
     b.setAttribute('aria-expanded', String(on));
     menu.classList.toggle('open', on);
+    if (on) backStack().open('menu', () => set(false));
+    else backStack().closed('menu');
     if (on) {
       disarm();
       paint();

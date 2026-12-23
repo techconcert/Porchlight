@@ -29,7 +29,7 @@ interface StoryProp {
   play(s: Stage, t: number): void;                             // pose everybody at time t
 }
 ```
-`Stage` offers small readable verbs so that five scenes per world stay short: `s.actor('bear').walk(t0, t1, path)`, `.at(x, z, yaw)`, `.hop(t0, n)`, `.hide(t0, t1)`, `.pose('sit' | 'crouch' | 'reach' | 'cheer' | 'sleep' | 'eat' | 'point' | 'fall', t0, t1)`, `.look(x, z)`, `.hold('fish')`, `.say(mood, t0)`, `s.part('lid').turn/move/scale(...)`, `s.puff(x, y, z, t0, kind)` for smoke, splash, dust, sparks and hearts, `s.sound(name, t0)`. Feet follow the distance walked, so nothing slides. Turns are smooth.
+The `Stage` verbs are in `src/theme/stories.ts` (the source of truth); `src/theme/proof/stories.ts` is the worked example. `s.entry(d, side)` is a point in the clear entry direction. Feet follow the distance walked, so nothing slides. Turns are smooth. A moving part hidden at t = 0 is left off the resting prop.
 
 ## Drawing and budget
 - All standing props of the town: one merged mesh, rebuilt when a prop, its detail level or the season changes. **1 draw call.**

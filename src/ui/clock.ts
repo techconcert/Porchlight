@@ -1,5 +1,6 @@
 import type { Clock } from '../sim/clock';
 import { theme } from '../theme';
+import { showNote } from './finds';
 
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 const SPEEDS = [{ label: '❚❚', speed: 0, title: 'Pause' }, { label: '1×', speed: 1, title: 'Normal speed' }, { label: '4×', speed: 4, title: 'Fast' }];
@@ -19,7 +20,7 @@ export function createClockPanel(parent: HTMLElement, clock: Clock): () => void 
     b.textContent = label;
     b.title = title;
     b.setAttribute('aria-label', title);
-    b.addEventListener('click', () => { clock.speed = speed; });
+    b.addEventListener('click', (e) => { clock.speed = speed; if ((e as PointerEvent).pointerType === 'touch') showNote(title); });
     el.appendChild(b);
     return { b, speed };
   });

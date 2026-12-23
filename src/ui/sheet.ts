@@ -1,5 +1,6 @@
 // The one small panel of the keepsake features (names, island codes, memory book): a rounded card in the toolbar's look, one open at a time.
 import { theme } from '../theme';
+import { backStack } from './back';
 
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 
@@ -27,7 +28,7 @@ export function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial
 export const button = (label: string, onClick: () => void, props: Partial<HTMLButtonElement> = {}) => el('button', { type: 'button', textContent: label, onclick: onClick, ...props });
 
 const css = `
-#sheet { position: fixed; z-index: 3; left: 50%; top: 50%; transform: translate(-50%, -50%); box-sizing: border-box; width: min(360px, calc(100vw - 24px)); max-height: calc(100vh - 32px); overflow: auto; padding: 12px 16px 16px; border-radius: 26px; background: color-mix(in srgb, var(--paper) 94%, transparent); backdrop-filter: blur(8px); box-shadow: 0 6px 28px rgb(60 40 20 / 28%); color: var(--ink); font: 600 13px/1.35 system-ui, sans-serif; }
+#sheet { position: fixed; z-index: 3; left: 50%; top: calc(50% - var(--kb, 0px) / 2); transform: translate(-50%, -50%); box-sizing: border-box; width: min(360px, calc(100vw - 24px)); max-height: calc(100dvh - 32px - var(--kb, 0px)); overflow: auto; overscroll-behavior: contain; padding: 12px 16px 16px; border-radius: 26px; background: color-mix(in srgb, var(--paper) 94%, transparent); backdrop-filter: blur(8px); box-shadow: 0 6px 28px rgb(60 40 20 / 28%); color: var(--ink); font: 600 13px/1.35 system-ui, sans-serif; }
 #sheet header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; font-size: 15px; }
 #sheet header button { width: 40px; height: 40px; padding: 0; background: transparent; font: 400 24px/1 system-ui, sans-serif; }
 #sheet button { min-height: 40px; padding: 0 14px; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--ink) 9%, transparent); color: var(--ink); font: inherit; cursor: pointer; touch-action: manipulation; }
@@ -51,6 +52,7 @@ export function closeSheet(): void {
   open = null;
   const f = onShut;
   onShut = null;
+  backStack().closed('sheet');
   f?.();
 }
 
@@ -69,6 +71,7 @@ export function openSheet(title: string, closeLabel: string, shut?: () => void):
   root.addEventListener('keydown', (e) => { if (e.key !== 'Escape') e.stopPropagation(); }); // (typing never reaches the tool keys)
   document.body.appendChild(root);
   open = root;
+  backStack().open('sheet', closeSheet);
   onShut = shut ?? null;
   return body;
 }

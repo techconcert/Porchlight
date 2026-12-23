@@ -1,4 +1,5 @@
 import { theme } from '../theme';
+import { showNote } from './finds';
 
 /** Wall families the player can pick: every on-palette family in use (a weight above 0), in palette order. */
 export const swatches = (): { family: number; name: string; rgb: number }[] => theme().palette.wallFamilies.map((f, family) => ({ family, name: f.name, rgb: f.tones[0] })).filter((s) => theme().palette.wallFamilies[s.family]!.weight > 0);
@@ -31,7 +32,7 @@ export function createColourPicker(parent: HTMLElement, onChange: (family: numbe
     b.setAttribute('aria-label', label);
     b.style.setProperty('--swatch', css);
     b.textContent = text;
-    b.addEventListener('click', () => { apply(family); onChange(family); });
+    b.addEventListener('click', (e) => { apply(family); onChange(family); if ((e as PointerEvent).pointerType === 'touch') showNote(label); }); // (no tooltip under a finger)
     buttons.set(family, b);
     bar.appendChild(b);
   };

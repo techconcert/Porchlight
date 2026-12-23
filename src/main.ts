@@ -10,7 +10,7 @@ import { levelOfHit, vertexOfHit } from './grid/pick';
 import { SEA } from './grid/occupancy';
 import { liftTerrain } from './town/raise';
 import { createScene } from './render/scene';
-import { attachPointer } from './input/pointer';
+import { attachPointer, buzz } from './input/pointer';
 import { createToolbar } from './ui/tools';
 import { createLevelPicker } from './ui/levels';
 import { createTubeClearance, createTubeView } from './render/tubes';
@@ -299,6 +299,8 @@ view.weather.grade = weather.grade;
 const sky = createSkyPanel(topRight);
 const days = new Days();
 const sound = createSoundscape({ camera: view.camera, target: view.controls.target, world: () => w, hour: () => clock.hour, rain: () => (seasonAt(sky.picks.season, days.day) === 'winter' ? 0 : weather.now.rain) });
+const chime = sound.chime.bind(sound);
+sound.chime = (kind) => { buzz(); chime(kind); }; // (every edit chimes, so a finger's edit also shakes)
 const photo = createPhoto({ view, clock, seed: () => w.seed });
 
 // R7 #81 beach finds
@@ -327,7 +329,7 @@ createMenu(topRight, [
   { id: 'load', label: () => theme().keeps.share.loadItem, icon: mk.load, run: () => share.openLoad() },
   { id: 'ideas', label: () => (ideas.off ? theme().keeps.ideas.off : theme().keeps.ideas.on), icon: mk.ideas, run: () => { ideas.toggle(); closeSheet(); } },
   // R9-WP-05: save the town and go back to the picker (a fresh page, so the next world boots clean)
-  { id: 'worlds', label: () => 'Worlds', icon: WORLDS_ICON, run: () => void share.flush().then(() => location.assign(pickerUrl(location.href))) },
+  { id: 'worlds', label: () => 'Worlds', icon: WORLDS_ICON, run: () => void share.flush().then(() => window.setTimeout(() => location.assign(pickerUrl(location.href)), 150)) }, // (after the menu's history entry is gone)
 ]);
 
 const ray = new Raycaster();
@@ -464,10 +466,10 @@ const startFollow = (key: number) => {
 };
 window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && following >= 0) stopFollow(); });
 /** The resident whose figure is within FOLLOW_PICK px of a screen point (nearest on screen), or -1. */
-const FOLLOW_PICK = 30;
-function residentAt(clientX: number, clientY: number): number {
+const FOLLOW_PICK = 30, FOLLOW_TOUCH = 36;
+function residentAt(clientX: number, clientY: number, radius = FOLLOW_PICK): number {
   const r = view.renderer.domElement.getBoundingClientRect(), p = new Vector3();
-  let best = -1, bd = FOLLOW_PICK;
+  let best = -1, bd = radius;
   for (const a of w.peds.actors()) {
     p.set(a.x, 0.07 + a.z + 0.14, -a.y).project(view.camera);
     if (p.z > 1) continue;
@@ -492,11 +494,13 @@ function propAt(clientX: number, clientY: number): Standing | undefined {
 attachPointer({
   dom: view.renderer.domElement,
   pick,
-  tap(x, y) {
+  ...view.gestures,
+  holds: () => !photo.active,
+  tap(x, y, touch) {
     if (!photo.active && beachFinds.tap(x, y)) return true; // (#81)
     const prop = !photo.active && toolbar.tool !== 'demolish' && toolbar.tool !== 'props' ? propAt(x, y) : undefined;
     if (prop) { show!.play(prop.v); return true; } // (R15: a tap plays its scene; nothing more while it runs)
-    const k = residentAt(x, y);
+    const k = residentAt(x, y, touch ? FOLLOW_TOUCH : FOLLOW_PICK);
     if (k >= 0) { startFollow(k); return true; }
     if (following < 0) return false;
     stopFollow(); // (clicking empty ground stops following and does not build)
