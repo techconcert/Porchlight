@@ -71,14 +71,14 @@ export const honeyTree: StoryProp = {
 };
 
 // ---------------------------------------------------------------------------------------------- mushroom ring
-const MZ = 0.1, MR = 0.86;
-const shroom = (k: number): [number, number, number] => { const a = (k / 9) * TAU + 0.35; return [Math.sin(a) * MR, MZ + Math.cos(a) * MR, [1.25, 0.95, 1.1][k % 3]!]; };
+const MZ = 0.1, MR = 0.58;
+const shroom = (k: number): [number, number, number] => { const a = (k / 9) * TAU + 0.35; return [Math.sin(a) * MR, MZ + Math.cos(a) * MR, [0.66, 0.48, 0.57][k % 3]!]; };
 export const mushroomRing: StoryProp = {
   id: 'mushroomring', label: 'Mushroom ring', cells: 1, where: 'land', rest: [70, 160], length: 32, hours: [[20, 5]],
   icon: icon('M3 12c0-9 18-9 18 0H3zM9 12v8h6v-8M9 8h.01M14 7h.01'),
   build(b, { lod }) {
     for (let k = 0; k < 9; k++) { const [x, z, s] = shroom(k); toadstool(b, x, z, s, lod); }
-    if (lod < 2) for (let k = 0; k < 6; k++) { const a = (k / 6) * TAU; tuft(b, Math.sin(a) * MR * 1.05, MZ + Math.cos(a) * MR * 1.05, 1, k, lod + 1); }
+    if (lod < 2) for (let k = 0; k < 6; k++) { const a = (k / 6) * TAU; tuft(b, Math.sin(a) * MR * 1.08, MZ + Math.cos(a) * MR * 1.08, 0.7, k, lod + 1); }
     // the owl's stump behind the ring
     trunk(b, 0, -1.3, 0.15, 0.5, lod);
     ball(b, [0, 0.5, -1.3], [0.11, 0.025, 0.11], PALEWOOD, 2, 10);
@@ -93,7 +93,7 @@ export const mushroomRing: StoryProp = {
     // the caps light up one after the other, the fireflies gather
     s.part('glow').hide(0, 1.5).hide(27, 32);
     s.part('flies').hide(0, 2.5).hide(28, 32).move(0, 0, 0.07 * Math.sin(t * 1.3), 0.06 * Math.sin(t * 2.1), 0.07 * Math.cos(t * 1.7));
-    const names = ['hogA', 'bunA', 'hogB', 'bunB'] as const, D = 0.5;
+    const names = ['hogA', 'bunA', 'hogB', 'bunB'] as const, D = 0.3;
     names.forEach((n, k) => {
       const a0 = (k / 4) * TAU + 0.5, at = ring(0, MZ, D, a0, 1.4), end = at[at.length - 1]!, out = Math.atan2(end[0], end[1] - MZ);
       const a = s.actor(n).walk(3 + k * 0.5, 7 + k * 0.5, [s.entry(2.4, (k - 1.5) * 0.25), s.entry(1.3, (k - 1.5) * 0.2), [Math.sin(a0) * D, MZ + Math.cos(a0) * D]]).look(0, MZ, 7 + k * 0.5)
@@ -123,13 +123,13 @@ export const acornStash: StoryProp = {
     ball(b, [ASH[0] + 0.05, 0.26, ASH[2] + 0.185], [0.075, 0.1, 0.03], DARK, 4, 8);
     // the stash: a ring of turned earth with the winter's acorns beside it
     ball(b, [HOLE[0], 0.004, HOLE[1]], [0.24, 0.022, 0.2], EARTH, 3, 10);
-    for (const [dx, dz] of [[-0.3, 0.06], [-0.24, 0.17], [-0.35, 0.18]] as const) acorn(b, HOLE[0] + dx, 0, HOLE[1] + dz, 1.6);
+    for (const [dx, dz] of [[-0.3, 0.06], [-0.24, 0.17], [-0.35, 0.18]] as const) acorn(b, HOLE[0] + dx, 0, HOLE[1] + dz, 0.7);
   },
   moving: {
     mound(b) { ball(b, [HOLE[0], 0.02, HOLE[1]], [0.17, 0.085, 0.15], mulc(EARTH, 1.2), 4, 9); for (let k = 0; k < 5; k++) ball(b, [HOLE[0] + Math.cos(k * 1.3) * 0.13, 0.05, HOLE[1] + Math.sin(k * 1.3) * 0.11], 0.035, mulc(EARTH, 0.85), 3, 6); },
-    loot(b) { for (let k = 0; k < 6; k++) acorn(b, HOLE[0] + Math.cos(k * 1.9) * (0.1 + 0.05 * k), 0, HOLE[1] + 0.08 + Math.sin(k * 1.9) * (0.08 + 0.02 * k), 1.7); },
+    loot(b) { for (let k = 0; k < 6; k++) acorn(b, HOLE[0] + Math.cos(k * 1.9) * (0.06 + 0.03 * k), 0, HOLE[1] + 0.06 + Math.sin(k * 1.9) * (0.05 + 0.012 * k), 0.75); },
     perched(b) { placeCreature(b, CREATURES.squirrel(), 0, { x: PERCH[0], y: PERCH[1], z: PERCH[2], yaw: 0.9, k: 0.6 }); },
-    shot(b) { acorn(b, 0, 0, 0, 4.2); },
+    shot(b) { acorn(b, 0, 0, 0, 0.9); },
   },
   cast: { squirrel: { beast: CREATURES.squirrel, scale: 0.6 }, boar: { beast: CREATURES.boar, scale: 1.1 } },
   play(s, t) {
