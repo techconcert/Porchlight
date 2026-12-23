@@ -132,4 +132,96 @@ const supplyDrop: StoryProp = {
   },
 };
 
-export const reddustStories: StoryKit = { props: [supplyDrop] };
+// ---------------------------------------------------------------------------------------------- odd little hatch
+const HY = 0.17, HR = 0.25, HZ = 0.1;
+const LIME = col(0x8ee03c), ROCK = col(0x8a5440);
+/** A craggy boulder: a lumpy ball, banded like the rock round it. */
+function boulder(b: Builder, x: number, z: number, r: number, h: number, lod: number, k: number): void {
+  const R = lod === 2 ? 3 : lod ? 5 : 8, C = lod === 2 ? 5 : lod ? 8 : 13;
+  b.add(Array.from({ length: R + 1 }, (_, i) => Array.from({ length: C }, (_, j): V => { const th = (i / R) * Math.PI * 0.62, a = (j / C) * TAU, q = 1 + Math.sin(th) * (0.17 * Math.sin(a * 3 + k + th * 4) + 0.1 * Math.sin(a * 5 - th * 7 + k)); return [x + Math.sin(th) * Math.cos(a) * r * q, h * ((Math.cos(th) + 0.36) / 1.36) * (1 + 0.06 * Math.sin(a * 4 + k) * Math.sin(th)) - 0.008, z + Math.sin(th) * Math.sin(a) * r * q]; })), (i, j) => mulc(ROCK, (i % 2 ? 1.08 : 0.86) * (1 + 0.07 * Math.sin(j * 2.3 + k))), { wrapJ: true, inside: [x, 0, z] });
+}
+function collar(b: Builder, lod: number): void {
+  const n = lod === 2 ? 8 : lod ? 14 : 28;
+  // an open ring of a wall round a dark shaft, with a lip of bright metal
+  b.add([[HR + 0.05, 0], [HR + 0.02, HY - 0.02], [HR, HY], [HR - 0.06, HY], [HR - 0.075, HY - 0.03], [HR - 0.09, 0.02]].map(([r, y]) => Array.from({ length: n }, (_, j): V => [Math.cos((j / n) * TAU) * r!, y!, HZ + Math.sin((j / n) * TAU) * r!])), (i) => (i === 0 ? GOLD : i < 4 ? STEEL : DARK), { wrapJ: true, inside: [0, -0.3, HZ] });
+  drum(b, [0, HZ], 0, 0.02, HR - 0.08, col(0x14181c), n);
+  if (lod === 0) for (let k = 0; k < 8; k++) { const a = (k / 8) * TAU + 0.2; ball(b, [Math.cos(a) * (HR + 0.035), 0.075, HZ + Math.sin(a) * (HR + 0.035)], 0.018, DARK, 3, 6); }
+}
+/** The lid, shut: a domed cap with a wheel, plated and ribbed underneath. Its hinge is at the back of the collar. */
+function cap(b: Builder, lod: number): void {
+  const n = lod ? 14 : 28;
+  b.add([[HR - 0.02, HY], [HR - 0.015, HY + 0.035], [HR - 0.07, HY + 0.065], [0.09, HY + 0.085], [0, HY + 0.09]].map(([r, y]) => Array.from({ length: n }, (_, j): V => [Math.cos((j / n) * TAU) * r!, y!, HZ + Math.sin((j / n) * TAU) * r!])), (i) => (i === 1 ? ORANGE : mulc(WHITE, 0.92)), { wrapJ: true, inside: [0, HY - 0.3, HZ] });
+  sweep(b, Array.from({ length: n + 1 }, (_, i): V => [Math.cos((i / n) * TAU) * 0.09, HY + 0.12, HZ + Math.sin((i / n) * TAU) * 0.09]), circleSec(0.018, lod ? 5 : 8), () => ORANGE, { up: [0, 1, 0] });
+  for (const a of [0, Math.PI / 2]) rod(b, [-Math.cos(a) * 0.09, HY + 0.12, HZ - Math.sin(a) * 0.09], [Math.cos(a) * 0.09, HY + 0.12, HZ + Math.sin(a) * 0.09], 0.022, ORANGE);
+  rod(b, [0, HY + 0.08, HZ], [0, HY + 0.125, HZ], 0.035, STEEL);
+  b.add([0, 0.09, HR - 0.02].map((r) => Array.from({ length: n }, (_, j): V => [Math.cos((j / n) * TAU) * r, HY, HZ + Math.sin((j / n) * TAU) * r])), (i) => (i === 1 ? DARK : STEEL), { wrapJ: true, out: [0, -1, 0] });
+  for (const a of [0.78, -0.78]) rod(b, [-Math.cos(a) * 0.17, HY - 0.006, HZ - Math.sin(a) * 0.17], [Math.cos(a) * 0.17, HY - 0.006, HZ + Math.sin(a) * 0.17], 0.025, DARK);
+}
+/** The little green one, its feet at the origin, facing +z. */
+function alien(b: Builder, lod: number): void {
+  const d = lod ? 0 : 1;
+  sweep(b, [[0, 0, 0], [0, 0.08, 0], [0, 0.19, 0]], circleSec(0.075, d ? 14 : 8), () => LIME, { up: [0, 0, 1], round: 0.8, scale: (t) => 1.1 - 0.45 * t });
+  ball(b, [0, 0.27, 0], [0.135, 0.105, 0.11], LIME, d ? 10 : 6, d ? 18 : 10);
+  for (const s of [-1, 1]) {
+    ball(b, [s * 0.056, 0.285, 0.087], [0.043, 0.052, 0.03], WHITE, 6, 10);
+    ball(b, [s * 0.052, 0.282, 0.115], [0.022, 0.028, 0.01], col(0x101418), 5, 8);
+    ball(b, [s * 0.046, 0.294, 0.125], 0.007, WHITE, 3, 5);
+    rod(b, [s * 0.05, 0.35, 0], [s * 0.1, 0.44, 0], 0.016, LIME);
+    ball(b, [s * 0.105, 0.455, 0], 0.028, PINK, 5, 8);
+    sweep(b, [[s * 0.06, 0.15, 0], [s * 0.12, 0.13, 0.04], [s * 0.13, 0.18, 0.08]], circleSec(0.022, 7), () => LIME, { up: [0, 0, 1], round: 0.9 });
+  }
+  sweep(b, [[-0.035, 0.225, 0.104], [0, 0.212, 0.112], [0.035, 0.225, 0.104]], circleSec(0.007, 5), () => col(0x2a5a1a), { up: [0, 0, 1], round: 0.9 });
+}
+/** A big daisy of a flower that nothing on Mars could have grown. */
+function flower(b: Builder): void {
+  sweep(b, [[0, 0, 0], [0.015, 0.08, 0], [0, 0.16, 0]], circleSec(0.012, 6), () => col(0x3aa040), { up: [0, 0, 1], round: 0.6 });
+  ball(b, [0.035, 0.06, 0], [0.035, 0.009, 0.018], col(0x3aa040), 4, 8);
+  for (let k = 0; k < 6; k++) { const a = (k / 6) * TAU; ball(b, [Math.cos(a) * 0.055, 0.17 + Math.sin(a) * 0.055, 0], [0.038, 0.038, 0.016], PINK, 5, 8); }
+  ball(b, [0, 0.17, 0.016], [0.033, 0.033, 0.018], GOLD, 5, 10);
+}
+const oddHatch: StoryProp = {
+  id: 'oddhatch', label: 'Odd little hatch', cells: 1, where: 'land', near: 'rock', face: 'away', rest: [80, 170], length: 30, hours: [[17, 21]],
+  icon: icon('M4 18h16M6 18v-3h12v3M7 15c0-4 10-4 10 0M12 11V7M10 5h4'),
+  build(b, { lod }) {
+    collar(b, lod);
+    boulder(b, -0.45, -0.28, 0.25, 0.4, lod, 1);
+    boulder(b, 0.1, -0.48, 0.3, 0.55, lod, 4);
+    if (lod < 2) { boulder(b, 0.5, -0.22, 0.16, 0.22, lod, 2); boulder(b, -0.55, 0.12, 0.09, 0.12, 1, 5); }
+  },
+  moving: { cap: (b) => cap(b, 0), flower },
+  cast: { green: { thing: (b) => alien(b, 0) }, walker: { person: redCast[5]! } },
+  play(s, t) {
+    const sx = Math.sign(s.entry()[0]) || 1;
+    // the lid: a crack, then wide open on its back hinge, and shut again
+    const open = (t0: number, t1: number, a: number, b = a) => (t < t0 || t >= t1 ? 0 : a + (b - a) * Math.min(1, (t - t0) / 0.5)) * Math.min(1, Math.max(0, (t1 - t) / 0.3));
+    const swing = open(3, 6.9, 0.55) + open(8.6, 11.6, 1.9) + open(14.2, 16.2, 1.9) + open(19, 23.2, 1.9);
+    // (the part turns about the middle of its foot: move it so that the back edge stays put)
+    const back = HR - 0.02;
+    s.part('cap').turn(0, 0, -swing).move(0, 0, 0, back * Math.sin(swing), -back * (1 - Math.cos(swing)));
+    s.sound('pop', 3); s.sound('squeak', 9); s.sound('squeak', 19.5);
+    // the alien: eyes over the rim, then right out; down in a flash when looked at
+    const a = s.actor('green').at(0, HZ).hide(0, 3.1).lift(0, 0, -0.34);
+    a.lift(3.3, 4.3, -0.14).look(sx, 1.5, 4.5).look(-sx, 1.5, 5.6).lift(6.5, 6.75, -0.34).hide(6.9, 8.7)
+      .lift(8.8, 9.6, 0.13).say('music', 9.4).look(sx, 0.9, 9.8).hop(10.3, 2).lift(11.25, 11.5, -0.34).hide(11.6, 14.4)
+      .lift(14.5, 15, 0.02).say('question', 14.6).lift(15.9, 16.1, -0.34).hide(16.2, 19.2)
+      // the flower
+      .lift(19.3, 20.1, 0.13).say('heart', 20.4).lift(22.7, 23.1, -0.34).hide(23.2, 30);
+    // the flower comes up in its arms, is set down on the shut lid
+    const put = Math.min(1, Math.max(0, (t - 21.4) / 0.9));
+    s.part('flower').hide(0, 19.3).hide(29.4, 30);
+    s.part('flower').move(0, 0, 0.13 - 0.06 * put, t < 21.4 ? Math.min(0.26, -0.2 + (t - 19.3) * 0.6) : 0.26 - (0.26 - HY) * put + 0.1 * Math.sin(Math.PI * put), HZ + 0.1 + (HR - 0.095) * put);
+    // the walker: in, a look back over the shoulder just too late, twice, then finds the flower
+    const w = s.actor('walker'), spot: Point = [sx * 0.7, 0.55];
+    w.walk(1, 5, [s.entry(), spot]).look(sx * 2.4, 1.4, 5).say('question', 6.3).look(0, HZ, 6.4).say('question', 7)
+      .look(sx * 2.4, 1.4, 8).look(0, HZ, 11.2).say('alarm', 11.3).hop(11.3, 1);
+    // creeps closer, turns away once more
+    w.walk(12, 13.8, [[sx * 0.5, 0.42]]).look(0, HZ, 13.8).pose('crouch', 14, 16.4).look(sx * 2.4, 1.4, 17)
+      .look(0, HZ, 23.6).say('heart', 24.2);
+    bounce(w, 24.4, 2, 0.3, 1.1);
+    w.walk(27, 29.8, [s.entry(1.3), s.entry()]);
+    if (t >= 25) s.part('flower').follow('walker', 25, 30, [0.09, 0.1, 0.09]);
+    s.part('flower').scale(29, 29.4, 0.05);
+  },
+};
+
+export const reddustStories: StoryKit = { props: [supplyDrop, oddHatch] };
