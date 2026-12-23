@@ -6,7 +6,7 @@ import { BUILDING_CAPACITY_CAP } from '../config';
 import { theme } from '../theme';
 import type { SpeciesKit } from '../theme/kits';
 import type { Building } from './buildings';
-import { canopyRadius, type PlacedTree, type PlacedYard } from './props';
+import { canopyRadius, type PlacedGarden, type PlacedTree, type PlacedYard } from './props';
 import { YARD } from '../theme/yard';
 import type { Walker } from './walkers';
 
@@ -19,8 +19,9 @@ import type { Walker } from './walkers';
 export type Haunt = 'glade' | 'water' | 'tree' | 'dam';
 /** A place for one family: (dx, dy) the way it faces (towards the water or the trunk; zero: any way). */
 export interface Place { x: number; y: number; dx: number; dy: number; kind: Haunt; /** Crowns overhead: an animal there is hidden from the play view. */ cover?: number }
-/** Room an animal needs from the middle of a trunk, per unit of the tree's scale. */
+/** Room needed from the middle of a trunk, per unit of the tree's scale: by a person, and by an animal in the wild, clear also of the roots that run out from the foot. */
 export const TRUNK = 0.2;
+const ROOTS = 0.38;
 /** Yard kinds an animal cannot stand in: bush, hedge, fence (a fallen log in the wild), store, bed, rock. */
 const SOLID: readonly number[] = [YARD.bush, YARD.hedge, YARD.fence, YARD.store, YARD.bed, YARD.rock];
 /** Family members out together: the first two grown, the third young. */
@@ -29,7 +30,7 @@ const FAMILY = 3;
 const FADE = 0.8, PACE = 0.22, ROAM = 0.14, APART = 0.3;
 
 /** Whether an animal may stand at (x, y): dry level land (no den, water, deck or step in the ground), clear of every trunk. */
-export function standable(grid: Grid, occ: Occupancy, trees: readonly PlacedTree[], yard: readonly PlacedYard[] = []): (x: number, y: number) => boolean {
+export function standable(grid: Grid, occ: Occupancy, trees: readonly PlacedTree[], yard: readonly PlacedYard[] = [], gardens: readonly PlacedGarden[] = []): (x: number, y: number) => boolean {
   const P = grid.positions, cell = treeCells(trees), solid = yard.filter((o) => SOLID.includes(o.kind));
   return (x, y) => {
     const q = locateQuad(grid, x, y);
@@ -39,7 +40,8 @@ export function standable(grid: Grid, occ: Occupancy, trees: readonly PlacedTree
     if (grid.terrain[v] !== LAND || occ.floors(v) > 0 || occ.hasRiver(v) || occ.hasPier(v)) return false;
     const heights = [0, 1, 2, 3].map((i) => occ.groundY(grid.quads[q * 4 + i]!));
     if (Math.max(...heights) - Math.min(...heights) > 0.1) return false;
-    return !solid.some((o) => Math.abs(o.x - x) < 0.3 && Math.abs(o.y - y) < 0.3 && Math.hypot(o.x - x, o.y - y) < 0.16 * o.s) && !near(cell, x, y).some((t) => Math.hypot(t.x - x, t.y - y) < TRUNK * (t.scale ?? 1));
+    if (gardens.some((o) => Math.hypot(o.x - x, o.y - y) < 0.36)) return false;
+    return !solid.some((o) => Math.abs(o.x - x) < 0.5 && Math.abs(o.y - y) < 0.5 && Math.hypot(o.x - x, o.y - y) < (o.kind === YARD.fence || o.kind === YARD.store ? 0.3 : 0.16) * o.s) /* (ferns, and a mushroom group with its fern, spread wider) */ && !near(cell, x, y).some((t) => Math.hypot(t.x - x, t.y - y) < ROOTS * (t.scale ?? 1));
   };
 }
 
@@ -56,8 +58,8 @@ const near = (cell: Map<string, PlacedTree[]>, x: number, y: number): PlacedTree
 };
 
 /** The places of the town, from the land, what stands on it and the trees (pure). */
-export function hauntPlaces(grid: Grid, occ: Occupancy, nbrs: number[][], trees: readonly PlacedTree[], yard: readonly PlacedYard[] = []): Place[] {
-  const P = grid.positions, out: Place[] = [], cell = treeCells(trees), ok = standable(grid, occ, trees, yard);
+export function hauntPlaces(grid: Grid, occ: Occupancy, nbrs: number[][], trees: readonly PlacedTree[], yard: readonly PlacedYard[] = [], gardens: readonly PlacedGarden[] = []): Place[] {
+  const P = grid.positions, out: Place[] = [], cell = treeCells(trees), ok = standable(grid, occ, trees, yard, gardens);
   const cover = (x: number, y: number) => near(cell, x, y).filter((t) => Math.hypot(t.x - x, t.y - y) < 0.85 * canopyRadius(t)).length;
   const add = (p: Place) => { if (ok(p.x, p.y)) out.push({ ...p, cover: cover(p.x, p.y) }); };
   const nearestTree = (x: number, y: number) => {
@@ -111,13 +113,13 @@ export class Around {
   clear(): void { this.list.length = 0; this.byKey.clear(); this.held.clear(); this.used.clear(); }
 
   /** After an edit: the places of the new town. Everybody out is placed again. */
-  setTown(grid: Grid, occ: Occupancy, nbrs: number[][], buildings: readonly Building[], trees: readonly PlacedTree[], yard: readonly PlacedYard[] = []): void {
+  setTown(grid: Grid, occ: Occupancy, nbrs: number[][], buildings: readonly Building[], trees: readonly PlacedTree[], yard: readonly PlacedYard[] = [], gardens: readonly PlacedGarden[] = []): void {
     this.clear();
     if (!theme().residents.species?.around) return;
     const P = grid.positions;
-    this.places = hauntPlaces(grid, occ, nbrs, trees, yard);
+    this.places = hauntPlaces(grid, occ, nbrs, trees, yard, gardens);
     this.G = makeGroundAt(grid, occ);
-    this.ok = standable(grid, occ, trees, yard);
+    this.ok = standable(grid, occ, trees, yard, gardens);
     this.anchors = new Map(buildings.map((b) => [b.id, [b.vertices.reduce((s, v) => s + P[v * 2]!, 0) / b.vertices.length, b.vertices.reduce((s, v) => s + P[v * 2 + 1]!, 0) / b.vertices.length]]));
   }
 

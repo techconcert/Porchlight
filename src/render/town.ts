@@ -693,7 +693,7 @@ export class Town {
     g.split = tier === 2 && !ground;
     let maxH = 0, any = false;
     if (ground && this.onMouth) { const m = this.mouthInfo(q); this.onMouth(q, m.mask, m.edges); }
-    if (ground) this.onHole?.(q, !this.excluded.has(q * this.slots) && [0, 1, 2, 3].some((k) => this.occ.hasRiver(this.grid.quads[q * 4 + k]!) || this.grid.terrain[this.grid.quads[q * 4 + k]!] !== LAND)); // water cells and coast cells draw their own ground
+    if (ground) this.onHole?.(q, !this.excluded.has(q * this.slots) && [0, 1, 2, 3].some((k) => (!theme().props.vents && this.occ.hasRiver(this.grid.quads[q * 4 + k]!)) || this.grid.terrain[this.grid.quads[q * 4 + k]!] !== LAND)); // water cells and coast cells draw their own ground (a vent line lies on the plain sand: render/vents.ts)
     for (let k = 0; k < 4; k++) {
       const v = this.grid.quads[q * 4 + k]!;
       maxH = Math.max(maxH, this.occ.floors(v));

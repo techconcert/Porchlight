@@ -6,7 +6,7 @@ import { C, Kit, mid, P, rnd, SLOT, Tris, type Template, type V3 } from '../../.
 import { roofCorner, type CellMarks } from './roof';
 import { shellOn } from './roof2';
 import { isRiver, isRoad, liftAt, type BuildingOpts, type PierOpts } from '../../../modules/layout';
-import { pipelineLayer, ventLayer, waterLayer } from './ground';
+import { pipelineLayer, waterLayer } from './ground';
 import { rules } from '../rules';
 import { extras } from './extras';
 import { FADE_BUILDING, FADE_GROUND, ROUND_R, roundCorner, roundQuadrant } from './round';
@@ -242,7 +242,7 @@ export function groundTemplate(states: States, lines = 0, apron = 0, pier?: Pier
   // corner is laid square here and the map turns it into the concentric arc, the sidewalk fills the pocket the rounded wall leaves.
   const free = ([0, 1, 2, 3] as const).filter((k) => !isRoad(s[k]!) && s[k]! < 2);
   const rounded = free.length === 1 && [0, 1, 2, 3].every((k) => k === free[0] || isRoad(s[k]!) || (s[free[0]!] === 1 && isRiver(s[k]!))); // (a house corner in water: the bank wraps its walls)
-  if (look?.pipeline) pipelineLayer(T, s); else if (look?.vent) ventLayer(T, s); else waterLayer(T, s, fall, !!look?.narrow, !!look?.earth);
+  if (look?.pipeline) pipelineLayer(T, s); else if (!look?.vent) waterLayer(T, s, fall, !!look?.narrow, !!look?.earth);
   for (let k = 0; k < 4; k++) {
     if (!isRoad(s[k]!)) continue;
     const bridge = s[k] === 4, cause = s[k] === 8, logBridge = !!look?.earth && !look?.rope, deckPlank = bridge && (!!look?.rope || logBridge), ROADSLOT = logBridge && bridge ? SLOT.TIMBER : deckPlank ? SLOT.PLANK : SLOT.ROAD; // (a rope bridge is laid with planks end to end)

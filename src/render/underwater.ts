@@ -44,7 +44,7 @@ vec3 swayAt = instanceMatrix[3].xyz;
 #else
 vec3 swayAt = batchingMatrix[3].xyz;
 #endif
-{ float ph = swayAt.x * 1.3 + swayAt.z * 0.9, h = max(position.y, 0.0), k = h * h * 0.22;
+{ float ph = swayAt.x * 1.3 + swayAt.z * 0.9, h = max(position.y, 0.0), k = h * h * 0.08;
   transformed.x += sin(uCaT * 0.9 + ph + h * 2.2) * k; transformed.z += cos(uCaT * 0.7 + ph * 1.3 + h * 1.8) * k * 0.7; }
 #endif`);
   };
