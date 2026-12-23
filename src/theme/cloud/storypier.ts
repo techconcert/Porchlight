@@ -94,7 +94,7 @@ export const fishingPier: StoryProp = {
   cast: { fisher: { person: 5 }, rod: { thing: fishingRod }, whale: { thing: (b, { lod }) => whale(b, lod) }, bank: { thing: bank } },
   play(s, t) {
     const sx = Math.sign(s.entry()[0]) || 1;
-    const seat: Point = [0, SIT], back: Point = [-sx * 0.04, 0.62], at: Point = [-sx * 1.3, 1.75];
+    const seat: Point = [0, SIT], back: Point = [-sx * 0.04, 0.62], at: Point = [-sx * 1.12, 1.72];
     const f = s.actor('fisher');
     f.walk(0.5, 4, [s.entry(), [0, -0.9], seat]).look(sx * 0.2, 4, 4).pose('sit', 4.2, 10.8, 0.09).hold('rod', 4, 23.6).say('music', 5.5)
       // a bite: up he gets and heaves
