@@ -38,9 +38,11 @@ function straw(b: Builder, y: number, r0: number, r1: number, h: number, n: numb
 export const snowman: StoryProp = {
   id: 'snowman', label: 'Snowman', cells: 1, where: 'land', rest: [70, 160], length: 34, hours: [[9, 17]],
   icon: icon('M12 3a3 3 0 1 0 .1 0M12 9a5.5 5.5 0 1 0 .1 0M12 6h4'),
-  build(b, { season }) {
+  build(b, { lod, season }) {
     summer = season === 'summer';
     if (!summer) blob(b, [0, 0.004, 0], [0.42, 0.018, 0.4], () => SNOW, { rows: 3, cols: 14 });
+    // far off the moving parts are not drawn: a plain snowman stands in
+    if (lod === 2) for (const [y, r] of [[0.12, 0.155], [0.29, 0.11], [0.45, 0.09]] as const) blob(b, [0, y, 0], [r, r * 0.9, r], () => (summer ? STRAW : SNOW), { rows: 3, cols: 6 });
     // the raven's post
     rod(b, [0.66, -0.02, -0.22], [0.66, 0.34, -0.22], 0.07, STICK, 0.8);
     ball(b, [0.66, 0.34, -0.22], [0.075, 0.028, 0.075], summer ? mulc(STICK, 1.4) : SNOW, 3, 8);
