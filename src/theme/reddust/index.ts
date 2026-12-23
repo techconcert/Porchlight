@@ -22,8 +22,8 @@ import { setRoundR } from '../bay/kit/round';
 setRoundR(0.9); // rounder module plans (capsules, not octagons)
 
 const sky: SkyKit = { kind: 'space', keys: palette.skyKeys };
-/** A cratered rusty plain: pale printed-regolith band round the land, gentle swells with craters, fading into the dusty haze. No water of any kind. */
-const surround: SurroundKit = { ...bayTheme.surround, kind: 'plain', plain: 0x9c6b4e, dunes: { crest: 0xa8765a, trough: 0x8e6046, salt: 0xb8a58c, haze: 0xc9a27e, craters: { count: 16 } }, water: palette.sea, shore: { sand: palette.sand, wet: palette.wet, bed: palette.bed } };
+/** A cratered rusty plain: the land's own ground running into gentle swells with craters, fading into the dusty haze. No water of any kind. */
+const surround: SurroundKit = { ...bayTheme.surround, kind: 'plain', plain: 0x9c6b4e, dunes: { crest: 0xa8765a, trough: 0x8e6046, haze: 0xc9a27e, craters: { count: 16 } }, water: palette.sea, shore: { sand: palette.sand, wet: palette.wet, bed: palette.bed } };
 const openSea: OpenSeaKit = { islets: false, cottages: false, lighthouse: false, boats: false, seaLife: false, wildlife: false, ferry: false };
 
 /** Storeys: low and bunkered: one deck, or a two-deck cylinder (capped at 2); Generate builds separate pods of 1 to 3 cells. */

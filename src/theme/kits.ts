@@ -40,8 +40,8 @@ export interface SurroundKit {
   shore: { sand: number; wet: number; bed: number };
   /** Colour of the flat ground of a `plain` surround (hex); ignored by the other kinds. */
   plain?: number;
-  /** A `plain` surround of rolling dunes (Palm Oasis): the plain is a displaced mesh instead of a flat disc: a pale salt-flat band round the land (`salt`), dunes rising beyond it (shaded `trough` to `crest`) and fading into the heat `haze` colour with distance. Absent: the flat disc. */
-  dunes?: { crest: number; trough: number; salt: number; haze: number; /** Red Dust (R12): the plain is cratered regolith instead of dune ridges: this many craters (bowl and raised rim) on gentle swells; `salt` is then the pale printed-regolith band round the land. */ craters?: { count: number } };
+  /** A `plain` surround of rolling dunes (Palm Oasis): the plain is a displaced mesh instead of a flat disc: the land's own ground colour past the rim, then dunes rising beyond it (shaded `trough` to `crest`) and fading into the heat `haze` colour with distance. Absent: the flat disc. */
+  dunes?: { crest: number; trough: number; haze: number; /** Red Dust (R12): the plain is cratered regolith instead of dune ridges: this many craters (bowl and raised rim) on gentle swells. */ craters?: { count: number } };
   /** `cloudSea` (Cloudrest): a drifting airship far out in the cloud sea, built once at the origin heading +x (about 1 unit long at scale 1; the surround scales and flies it). Absent: none. */
   skyShip?: (b: Builder, lod: number) => void;
   /** Cloudrest landmarks, built in a local frame (foot at the origin, +y up, front +z) and set on the island's rim by render/cloudsea.ts. */
