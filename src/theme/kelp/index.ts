@@ -16,6 +16,7 @@ import { atHome, residents } from './residents';
 import { props, events } from './props';
 import { building, ground } from './kit';
 import { sites } from './sites';
+import { kelpStories } from './stories';
 
 const sky: SkyKit = { kind: 'waterSurface', keys: palette.skyKeys };
 /** Sand flats round the village falling into a dark trench; no waterline, no sea. */
@@ -36,5 +37,6 @@ export const kelpTheme: Theme = {
   // rounded hull caps (no gables, spires or chimneys), sand streets with no paint
   build: { ...bayTheme.build, spires: false, chimney: { gable: 0, hip: 0 }, floorsAt, plots: { max: 2, rare: 0.3 }, lane: { unpaved: true }, tall: { towerFloors: 3, keepFloors: 99, keepCells: 99, roof: 2 }, tubes: { maxLevel: 3, acrylic: 0xa8eef0, steel: 0xe8e4d4, plate: 0xc98a4e, bold: true, levelLabel: 'Deck' }, domes: { glass: 0xbfeaf6, steel: 0xd4e6e8, lamp: 0xffc468, resident: atHome } },
   piers: { plain: true, pad: true, moon: true },
+  stories: kelpStories,
   props,
 };
