@@ -21,8 +21,8 @@ describe('story props in island codes', () => {
       setTheme(base);
       expect(await encodeIsland(town())).toBe(plain);
       setTheme({ ...base, stories: { props: Array(5).fill(proofStories.props[0]) } });
-      s.stories!.set(40, 0).set(300, 4);
-      expect([...(await trip(s)).stories!]).toEqual([[40, 0], [300, 4]]);
+      s.stories!.set(40, 0).set(300, 12); // (12: the fifth prop, placed by Generate)
+      expect([...(await trip(s)).stories!]).toEqual([[40, 0], [300, 12]]);
     });
   }
 });

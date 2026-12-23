@@ -8,7 +8,7 @@ import { buildPerson, castMember, PART } from '../theme/people';
 import { buildCreature, RIG } from '../theme/creatures';
 import type { Actor, StoryProp, StorySound } from '../theme/stories';
 import type { Bubble } from '../town/life';
-import { pose, SAY_SECONDS, toWorld, type ActorPose, type PartPose, type Pose, type Puff, type Standing, type StoryShow } from '../town/stories';
+import { pose, SAY_SECONDS, standY, toWorld, type ActorPose, type PartPose, type Pose, type Puff, type Standing, type StoryShow } from '../town/stories';
 import type { Season } from '../town/season';
 import { withPools } from './pools';
 import { withSeason } from './season';
@@ -117,7 +117,7 @@ const turnX = (bone: Object3D, a: number) => { bone.rotation.x = a; };
 function posePerson(bones: Bone[], rest: Rigged, p: ActorPose, t: number): void {
   const H = rest.H, w = (n: keyof ActorPose['poses']) => p.poses[n] ?? 0;
   const amax = Math.asin(Math.min(0.9, 1 / (14 * H))), phase = (p.dist * 14) / rest.scale, sw = Math.sin(phase), walk = p.walking;
-  const sit = w('sit'), crouch = Math.max(w('crouch'), w('eat') * 0.8), cheer = w('cheer'), reach = w('reach'), point = w('point'), eat = w('eat');
+  const swim = w('swim'), sit = w('sit'), crouch = Math.max(w('crouch'), w('eat') * 0.8), cheer = w('cheer'), reach = w('reach'), point = w('point'), eat = w('eat');
   for (const [s, leg, arm] of [[-1, 3, 7], [1, 5, 9]] as const) {
     const thigh = walk * s * amax * sw - 1.75 * sit - 1.1 * crouch;
     const shin = walk * Math.max(0, s * Math.cos(phase)) * 0.95 + 0.55 * sit + 2 * crouch;
@@ -125,11 +125,13 @@ function posePerson(bones: Bone[], rest: Rigged, p: ActorPose, t: number): void 
     let up = -s * amax * sw * 0.75 * walk - 0.45 * sit - 0.9 * reach - 2.7 * cheer - 0.5 * crouch;
     let fore = -0.22 - 0.2 * walk * Math.max(0, s * sw) - 0.5 * sit - 0.2 * reach;
     if (s > 0) { up += -1.45 * point - 0.8 * eat; fore += -1.4 * eat - 0.25 * Math.sin(t * 9) * eat; }
+    if (swim) { const c = Math.sin(t * 6 + s * 1.57); up += swim * (-1.9 + 1.2 * c - up); turnX(bones[leg]!, thigh + swim * 0.3 * s * Math.sin(t * 9)); }
     turnX(bones[arm]!, up); turnX(bones[arm + 1]!, fore);
     bones[arm]!.rotation.z = s * (0.25 * cheer);
   }
   const bend = 0.3 * crouch + 0.07 * walk;
   turnX(bones[1]!, bend);
+  turnX(bones[2]!, -0.9 * swim);
   bones[2]!.rotation.y = walk || sit < 0.5 ? 0 : Math.sin(t * 0.9) * 0.4;
   // the hips drop so that the lowest foot stays on the ground
   const foot = (thigh: number, shin: number) => 0.44 * Math.cos(thigh) + 0.56 * Math.cos(thigh + shin);
@@ -163,6 +165,9 @@ export function createStories(scene: Scene, groundAt: (x: number, y: number) => 
   const material = () => withSkyOcc(withSeason(withPools(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide })), 'prop'));
   const mat = material();
   let standing: Mesh | null = null, key = '';
+  /** The town the props stand in (set each frame). */
+  let land: StoryShow['land'];
+  const heightAt = (x: number, z: number) => standY(land, x, z, groundAt);
   const scenes = new Map<number, Scene3>();
   const puffGeo = new IcosahedronGeometry(1, 1), puffs = new InstancedMesh(puffGeo, new MeshLambertMaterial({ emissive: 0x333333 }), PUFFS);
   puffs.setColorAt(0, new Color()); puffs.count = 0; puffs.frustumCulled = false; scene.add(puffs);
@@ -192,7 +197,7 @@ export function createStories(scene: Scene, groundAt: (x: number, y: number) => 
       if (s.t < 0 && lod < 2 && !idles(s, lod)) for (const [name, build] of Object.entries(s.prop.moving ?? {})) if (restVisible(s.prop, name)) build(b, { lod: lod as 0 | 1 });
       const g = b.geometry();
       g.deleteAttribute('aRig'); g.deleteAttribute('aLeaf');
-      return g.applyMatrix4(m.makeRotationY(s.spot.yaw).setPosition(s.spot.x, groundAt(s.spot.x, -s.spot.z), s.spot.z));
+      return g.applyMatrix4(m.makeRotationY(s.spot.yaw).setPosition(s.spot.x, heightAt(s.spot.x, s.spot.z), s.spot.z));
     });
     const mesh = new Mesh(mergeGeometries(parts)!, mat);
     mesh.castShadow = true; mesh.receiveShadow = true; mesh.raycast = () => {};
@@ -248,7 +253,7 @@ export function createStories(scene: Scene, groundAt: (x: number, y: number) => 
     }
     if (!idle) return;
     idle.of.forEach((s, i) => {
-      const p = pose(s.prop, s.v, clock, 0, true), y0 = groundAt(s.spot.x, -s.spot.z);
+      const p = pose(s.prop, s.v, clock, 0, true), y0 = heightAt(s.spot.x, s.spot.z);
       for (const r of idle!.rigs) if (r.name.startsWith(`${i} `)) posePart(r, s.spot, y0, p.parts[r.name.slice(`${i} `.length)]);
       for (const f of p.puffs) { const [X, Z] = toWorld(s.spot, f.x, f.z); addPuff(X, y0 + f.y, Z, clock - f.t0, f.kind, f.t0 * 7); }
     });
@@ -270,8 +275,8 @@ export function createStories(scene: Scene, groundAt: (x: number, y: number) => 
   };
 
   function drawScene(s: Standing, sc: Scene3): Pose {
-    const p = pose(s.prop, s.seed, s.t, s.spot.entry ?? 0), spot = s.spot, y0 = groundAt(spot.x, -spot.z);
-    const world = (x: number, z: number): [number, number, number] => { const [X, Z] = toWorld(spot, x, z); return [X, groundAt(X, -Z), Z]; };
+    const p = pose(s.prop, s.seed, s.t, s.spot.entry ?? 0), spot = s.spot, y0 = heightAt(spot.x, spot.z);
+    const world = (x: number, z: number): [number, number, number] => { const [X, Z] = toWorld(spot, x, z); return [X, heightAt(X, Z), Z]; };
     for (const r of sc.rigs) {
       const root = r.bones[0]!;
       if (r.part) { posePart(r, spot, y0, p.parts[r.name]); continue; }
@@ -281,12 +286,34 @@ export function createStories(scene: Scene, groundAt: (x: number, y: number) => 
       root.position.set(X, Y + a.y, Z);
       const lie = Math.max(a.poses.fall ?? 0, r.rig.kind === 'person' ? a.poses.sleep ?? 0 : 0);
       root.rotation.set(-1.5 * lie, spot.yaw + a.yaw, 0, 'YXZ'); root.position.y += 0.05 * lie;
+      const swim = a.poses.swim ?? 0;
+      if (swim && r.rig.kind === 'person') { // flat on the water, the hips about where the actor is
+        root.rotation.x = 1.35 * swim;
+        const back = r.rig.H * scale * swim, yaw = spot.yaw + a.yaw;
+        root.position.x -= Math.sin(yaw) * back; root.position.z -= Math.cos(yaw) * back;
+      } else root.position.y -= swim * r.rig.H * scale * 1.1; // an animal swims with its back awash
       root.scale.setScalar(scale);
       if (r.rig.kind === 'person') posePerson(r.bones, r.rig, a, s.t);
       else if (r.rig.kind === 'beast') poseBeast(r.bones, r.rig, a, s.t);
     }
-    // held things ride on the holder's hand or mouth
     sc.mesh.updateMatrixWorld(true);
+    // riders and followers go by their host's own matrix (turns and all)
+    const host = (name: string) => sc.rigs.find((x) => x.name === name);
+    const onHost = (name: string, at: [number, number, number]): Vector3 | null => {
+      const h = host(name);
+      if (!h) return null;
+      const bone = h.part ? 1 : 0, foot = h.part ? h.rig.pivots[1]! : [0, 0, 0];
+      return v.set(at[0] - foot[0]!, at[1] - foot[1]!, at[2] - foot[2]!).applyMatrix4(h.bones[bone]!.matrixWorld);
+    };
+    for (const r of sc.rigs) {
+      const ride = r.part ? p.parts[r.name]?.follow : p.actors[r.name]?.riding;
+      if (!ride || !onHost(ride.on, ride.at)) continue;
+      const h = host(ride.on)!;
+      if (r.part) r.bones[1]!.position.copy(r.bones[0]!.worldToLocal(v));
+      else { r.bones[0]!.position.copy(v); h.bones[h.part ? 1 : 0]!.getWorldQuaternion(q); if (h.part) r.bones[0]!.quaternion.premultiply(q.multiply(h.bones[0]!.quaternion.clone().invert())); }
+      r.bones[0]!.updateMatrixWorld(true);
+    }
+    // held things ride on the holder's hand or mouth
     for (const r of sc.rigs) {
       const a = p.actors[r.name];
       if (r.part || !a?.holding || !a.visible || !r.rig.grip) continue;
@@ -317,6 +344,7 @@ export function createStories(scene: Scene, groundAt: (x: number, y: number) => 
     /** Call each frame. `dt` in seconds (0 while paused). */
     update(show: StoryShow, season: Season, cam: Vector3, dt: number): void {
       clock += dt;
+      land = show.land;
       bubbles.length = 0;
       const dist = (s: Standing) => Math.hypot(cam.x - s.spot.x, cam.y, cam.z - s.spot.z);
       const lodOf = (s: Standing) => { const d = dist(s); return d < 18 ? 0 : d < 45 ? 1 : 2; };
@@ -335,7 +363,7 @@ export function createStories(scene: Scene, groundAt: (x: number, y: number) => 
         const lod = d < 18 ? 0 : 1;
         if (scenes.get(s.v)?.lod !== lod && scenes.has(s.v)) close(s.v);
         let sc = scenes.get(s.v);
-        if (!sc) { sc = open(s, lod); scenes.set(s.v, sc); Object.assign(sc.mesh.userData, { x: s.spot.x, y: groundAt(s.spot.x, -s.spot.z), z: s.spot.z }); }
+        if (!sc) { sc = open(s, lod); scenes.set(s.v, sc); Object.assign(sc.mesh.userData, { x: s.spot.x, y: heightAt(s.spot.x, s.spot.z), z: s.spot.z }); }
         drawScene(s, sc);
       }
       for (let i = cuts.length - 1; i >= 0; i--) { const c = cuts[i]!; if (clock - c.t0 > 0.8) cuts.splice(i, 1); else addPuff(c.x, c.y + 0.15, c.z, clock - c.t0, 'dust', i); }

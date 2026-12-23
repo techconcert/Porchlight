@@ -205,7 +205,7 @@ function encodeAgainst(s: IslandState, gen: number): BitWriter {
   if (s.fields?.size || ((tubes.length || props) && theme().sites?.buildable)) list(new Map([...(s.fields ?? [])].map((v) => [v, 0] as const)), () => {}); // (a fifth list only when there are fields: every other code is unchanged; with tubes it is there, maybe empty, so the reader knows where they start)
   if (tubes.length || (props && theme().build.tubes)) list(new Map(tubes), (m) => w.put(m, theme().build.tubes!.maxLevel)); // (R13: a sixth list only in a world with tubes, only when there are some)
   if (grid.islands) { w.gamma(occ.bridges.length + 1); for (const b of occ.bridges) { w.gamma(b.a + 1); w.gamma(b.b + 1); w.put(+b.generated, 1); } }
-  if (props) list(s.stories!, (i) => w.put(i, 3));
+  if (props) list(s.stories!, (i) => w.put(i, 4));
   return w;
 }
 
@@ -298,7 +298,7 @@ export function applyIsland(u: Unpacked, s: IslandState): void {
       }
     }
     const kit = theme().stories;
-    if (kit && u.bits.slice(r.at).some((b) => b === 1)) list((v) => { const k = r.get(3); check(k < kit.props.length); (s.stories ??= new Map()).set(v, k); });
+    if (kit && u.bits.slice(r.at).some((b) => b === 1)) list((v) => { const k = r.get(4); check((k & 7) < kit.props.length); (s.stories ??= new Map()).set(v, k); });
   } else check(occ.sound());
   check(u.bits.length - r.at < 5 && u.bits.slice(r.at).every((b) => b === 0)); // (only the padding of the last character is left)
   s.treeSeed = u.treeSeed;

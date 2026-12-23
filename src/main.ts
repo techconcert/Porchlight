@@ -20,7 +20,7 @@ import { clearGenerated, generateTown } from './town/generate';
 import { createClockPanel } from './ui/clock';
 import { createColourPicker } from './ui/colours';
 import { createPropTray } from './ui/props';
-import { StoryShow, type Standing } from './town/stories';
+import { StoryShow, standY, type Standing } from './town/stories';
 import { createStories } from './render/stories';
 import { createPhoto } from './ui/photo';
 import { Clock } from './sim/clock';
@@ -135,6 +135,7 @@ let autosave = () => {};
 const refreshProps = () => {
   autosave(); // (R8 #96 autosave: every edit, reset, generate and load ends here)
   const set = placeProps(w.grid, w.occ, nbrs, w.data.buildings, w.planted, w.treeSeed, w.data.siteVerts);
+  if (show) show.land.rocks = set.yard.filter((o) => o.kind === YARD.rock);
   show?.sync();
   if (show?.standing.size) { // (no tree, garden or lawn thing stands on a stage)
     const clear = (o: { x: number; y: number }) => ![...show!.standing.values()].some((s) => Math.hypot(o.x - s.spot.x, o.y + s.spot.z) < 1.15);
@@ -283,12 +284,14 @@ function bridgeTap(v: number) {
 }
 /** Generate: remove what the generator placed before (if anything) and fill the empty island with a new seeded town around the player's builds. */
 function generate(seed = newSeed(GEN_BITS)) { // (short seeds make short island codes, R8 #99)
-  clearGenerated(w.grid, w.occ);
-  generateTown(w.grid, w.occ, nbrs, seed);
+  clearGenerated(w.grid, w.occ, w.stories);
+  show?.sync();
+  generateTown(w.grid, w.occ, nbrs, seed, show?.reserved());
   w.treeSeed = seed;
   w.genSeed = seed;
   w.town.rebuildAll();
   refreshProps();
+  if (show?.scatter(seed)) refreshProps(); // (again: trees and lawn things make room)
   hovered = -1;
   refreshHover();
 }
@@ -484,7 +487,7 @@ function propAt(clientX: number, clientY: number): Standing | undefined {
   const r = view.renderer.domElement.getBoundingClientRect(), p = new Vector3();
   let best: Standing | undefined, bd = 36;
   for (const s of show?.standing.values() ?? []) {
-    p.set(s.spot.x, w.groundAt(s.spot.x, -s.spot.z) + 0.25, s.spot.z).project(view.camera);
+    p.set(s.spot.x, standY(show!.land, s.spot.x, s.spot.z, w.groundAt) + 0.25, s.spot.z).project(view.camera);
     const d = Math.hypot(((p.x + 1) / 2) * r.width + r.left - clientX, ((1 - p.y) / 2) * r.height + r.top - clientY);
     if (p.z < 1 && d < bd) { bd = d; best = s; }
   }
@@ -640,7 +643,7 @@ const project = (v: number, y = 0): [number, number] => {
 
 if (import.meta.env.DEV) {
   const stories = {
-    get list() { return [...(show?.standing.values() ?? [])].map((s) => ({ v: s.v, i: s.i, id: s.prop.id, length: s.prop.length, t: s.t, x: s.spot.x, z: s.spot.z, yaw: s.spot.yaw, entry: s.spot.entry, y: w.groundAt(s.spot.x, -s.spot.z) })); },
+    get list() { return [...(show?.standing.values() ?? [])].map((s) => ({ v: s.v, i: s.i, id: s.prop.id, length: s.prop.length, t: s.t, x: s.spot.x, z: s.spot.z, yaw: s.spot.yaw, entry: s.spot.entry, y: standY(show!.land, s.spot.x, s.spot.z, w.groundAt) })); },
     props: () => theme().stories?.props.map((p) => ({ id: p.id, length: p.length })) ?? [],
     add: (v: number, i: number) => { const ok = !!show?.add(v, i); if (ok) refreshProps(); return ok; },
     /** Put prop i on the first good spot near the middle; returns the vertex or -1. */

@@ -1,5 +1,7 @@
 // Story props (R15 #220, docs/specs/story-props.md): where a prop may stand, the town's running scenes, and the pure posing behind the `Stage` verbs. No three.js here.
 import { LAND, locateVertex, type Grid } from '../grid/grid';
+import { hash, makeRng } from '../grid/rng';
+import { WATER_Y } from '../config';
 import type { Occupancy } from '../grid/occupancy';
 import type { PoseName, PuffKind, Point, Stage, StoryProp, StoryWeather, ActorVerbs, PartVerbs, SayMood, StorySound } from '../theme/stories';
 import type { Mood } from './life';
@@ -8,6 +10,10 @@ import type { Season } from './season';
 export const STORY_RIM = 2.4, MAX_STORIES = 12, MAX_SCENES = 2;
 /** Growing in and out at the rim, seconds. */
 const GROW = 0.4;
+/** Added to a prop's number in `World.stories` when Generate placed it (the low bits are the number). */
+export const GENERATED = 8;
+/** Rocks and nearness (world units): the stage clears what stands closer than CLEARED. */
+const CLEARED = 1.15, ROCK_REACH = 2.6;
 
 // ---- placement
 
@@ -15,6 +21,8 @@ export interface StoryLand {
   grid: Grid; occ: Occupancy; nbrs: number[][];
   /** Vertices that hold a planted tree. */
   planted: { has(v: number): boolean };
+  /** The rocks lying about (grid x, y), for `near: 'rock'`; a stone wall of a hill counts too. */
+  rocks?: readonly { x: number; y: number }[];
 }
 /** Where a prop stands: stage origin in world x, z, its facing, the clear entry direction (stage frame) or null when every entry is built on, and the vertices it covers. */
 export interface Spot { x: number; z: number; yaw: number; entry: number | null; cells: number[] }
@@ -41,38 +49,56 @@ function free(l: StoryLand, v: number, where: StoryProp['where']): boolean {
   if (where === 'stream') return occ.hasRiver(v) && !occ.hasRoad(v);
   return occ.buildable(v) && occ.ground(v) === 0;
 }
-/** May the prop stand at v? Null when not. `taken`: vertices under other props. A prop already standing may have no clear entry left (`standing`): it stays and rests. */
+/** May the prop stand at v? Null when not. `taken`: vertices under other props. A prop already standing stays when what it was near has gone, or when every entry is built on (it rests). */
 export function spotAt(l: StoryLand, v: number, prop: StoryProp, taken: ReadonlySet<number> = new Set(), standing = false): Spot | null {
-  const { grid, occ, nbrs } = l;
+  const { grid, occ, nbrs } = l, P = grid.positions;
   if (v < 0 || v >= grid.vertexCount || taken.has(v) || !free(l, v, prop.where)) return null;
   if (prop.where === 'beach' && within(nbrs, v, 2, (u) => grid.terrain[u] !== LAND) < 0) return null;
   if (prop.where === 'edge' && !nbrs[v]!.some((u) => grid.terrain[u] !== LAND || grid.boundary[u])) return null;
   if (prop.where === 'slope' && !nbrs[v]!.some((u) => occ.groundY(u) !== occ.groundY(v))) return null;
-  let near = -1;
-  if (prop.near === 'walk') near = within(nbrs, v, 2, (u) => occ.hasRoad(u));
-  else if (prop.near === 'home') near = within(nbrs, v, 2, (u) => occ.floors(u) > 0);
-  else if (prop.near === 'tree') near = within(nbrs, v, 2, (u) => l.planted.has(u));
-  if (prop.near && prop.near !== 'rock' && near < 0) return null; // (rocks are not on the grid: no test yet)
   const cells = [v];
-  let x = grid.positions[v * 2]!, z = -grid.positions[v * 2 + 1]!;
+  let x = P[v * 2]!, z = -P[v * 2 + 1]!;
+  let axis: Point | null = null;
   if (prop.cells === 2) {
     const u = nbrs[v]!.find((n) => !taken.has(n) && free(l, n, prop.where));
     if (u === undefined) return null;
     cells.push(u);
-    x = (x + grid.positions[u * 2]!) / 2; z = (z - grid.positions[u * 2 + 1]!) / 2;
+    axis = [P[u * 2]! - x, -P[u * 2 + 1]! - z];
+    x += axis[0] / 2; z += axis[1] / 2;
   }
-  // the front faces what the prop is near; otherwise the default view
-  const yaw = near >= 0 ? Math.atan2(grid.positions[near * 2]! - x, -grid.positions[near * 2 + 1]! - z) : 0;
+  // what the prop is near (the front faces it)
+  const vertex = (test: (u: number) => boolean): Point | null => { const u = within(nbrs, v, 2, test); return u < 0 ? null : [P[u * 2]!, -P[u * 2 + 1]!]; };
+  let near: Point | null = null;
+  if (prop.near === 'walk') near = vertex((u) => occ.hasRoad(u));
+  else if (prop.near === 'home') near = vertex((u) => occ.floors(u) > 0);
+  else if (prop.near === 'tree') near = vertex((u) => l.planted.has(u));
+  else if (prop.near === 'rock') {
+    const r = l.rocks?.find((o) => { const d = Math.hypot(o.x - x, -o.y - z); return d > CLEARED && d < ROCK_REACH; });
+    near = r ? [r.x, -r.y] : vertex((u) => grid.terrain[u] === LAND && occ.groundY(u) !== occ.groundY(v));
+  }
+  if (prop.near && !near && !standing) return null;
+  let yaw = near ? Math.atan2(near[0] - x, near[1] - z) : 0; // (otherwise the default view)
+  if (axis) { // two cells: the stage's x axis runs along them, the front to the nearer side
+    const along = Math.atan2(-axis[1], axis[0]);
+    yaw = Math.cos(along - yaw) >= 0 ? along : along + Math.PI;
+  }
   const clear = (a: number): boolean => {
     for (let d = 0.6; d <= STORY_RIM + 1e-6; d += 0.45) {
       const X = x + Math.sin(yaw + a) * d, Z = z + Math.cos(yaw + a) * d, u = locateVertex(grid, X, -Z);
       if (u < 0 || grid.boundary[u] || occ.floors(u) > 0 || (taken.has(u) && !cells.includes(u))) return false;
+      if (prop.where === 'water' && grid.terrain[u] === LAND) return false;
       if (!wet(prop.where) && (grid.terrain[u] !== LAND || occ.hasRiver(u))) return false;
     }
     return true;
   };
   const entry = ENTRIES.find(clear) ?? null;
   return entry === null && !standing ? null : { x, z, yaw, entry, cells };
+}
+/** Height to stand at, world x, z: the sea or river surface over water, else the ground (`ground` takes grid x, y). */
+export function standY(l: StoryLand, x: number, z: number, ground: (x: number, y: number) => number): number {
+  const v = locateVertex(l.grid, x, -z);
+  if (v < 0 || l.grid.terrain[v] !== LAND) return WATER_Y;
+  return ground(x, -z) + (l.occ.hasRiver(v) ? WATER_Y : 0);
 }
 export const toWorld = (s: Spot, x: number, z: number): Point => {
   const c = Math.cos(s.yaw), n = Math.sin(s.yaw);
@@ -87,8 +113,11 @@ export interface ActorPose {
   dist: number; walking: number;
   poses: Partial<Record<PoseName, number>>;
   holding: string | null;
+  /** Carried by a part or another actor, at a point in its frame. */
+  riding: { on: string; at: Vec } | null;
 }
-export interface PartPose { turn: [number, number, number]; move: [number, number, number]; scale: number; visible: boolean }
+type Vec = [number, number, number];
+export interface PartPose { turn: Vec; move: Vec; scale: number; visible: boolean; follow?: { on: string; at: Vec } }
 export interface Puff { x: number; y: number; z: number; t0: number; kind: PuffKind }
 export interface Say { actor: string; mood: Mood; t0: number }
 export interface Pose { actors: Record<string, ActorPose>; parts: Record<string, PartPose>; puffs: Puff[]; says: Say[]; sounds: { name: StorySound; t0: number }[] }
@@ -111,11 +140,11 @@ function along(path: Point[], lens: number[], d: number): Point {
 /** `resting`: only the prop's `idle`. */
 export function pose(prop: StoryProp, seed: number, t: number, entry = Math.PI / 2, resting = false): Pose {
   const actors: Record<string, ActorPose> = {}, parts: Record<string, PartPose> = {}, puffs: Puff[] = [], sounds: Pose['sounds'] = [], says: Say[] = [];
-  const hops: Record<string, number> = {};
+  const hops: Record<string, number> = {}, spins: Record<string, number> = {};
   const rim = STORY_RIM, onRim = (p: Point) => Math.hypot(p[0], p[1]) >= rim - 0.1;
   const actor = (name: string): ActorVerbs => {
     if (!prop.cast[name]) throw new Error(`no actor ${name}`);
-    const a = (actors[name] ??= { x: 0, y: 0, z: 0, yaw: 0, scale: 1, visible: false, dist: 0, walking: 0, poses: {}, holding: null });
+    const a = (actors[name] ??= { x: 0, y: 0, z: 0, yaw: 0, scale: 1, visible: false, dist: 0, walking: 0, poses: {}, holding: null, riding: null });
     const v: ActorVerbs = {
       at(x, z, yaw = 0, t0 = 0) { if (t >= t0) { Object.assign(a, { x, z, yaw, visible: true, scale: 1 }); } return v; },
       walk(t0, t1, path) {
@@ -135,6 +164,9 @@ export function pose(prop: StoryProp, seed: number, t: number, entry = Math.PI /
       hide(t0, t1) { if (t >= t0 && t < t1) a.visible = false; return v; },
       pose(p, t0, t1) { const w = Math.min(ease((t - t0) / 0.3), ease((t1 - t) / 0.3)); if (w > 0) a.poses[p] = w; return v; },
       look(x, z, t0 = 0) { if (t >= t0) a.yaw = turnTo(a.yaw, Math.atan2(x - a.x, z - a.z), ease((t - t0) / 0.35)); return v; },
+      lift(t0, t1, y) { if (t >= t0) a.y += (y - a.y) * ease((t - t0) / Math.max(1e-3, t1 - t0)); return v; },
+      spin(t0, t1, turns) { if (t >= t0) spins[name] = (spins[name] ?? 0) + turns * Math.PI * 2 * ease((t - t0) / Math.max(1e-3, t1 - t0)); return v; },
+      ride(on, t0, t1, at = [0, 0, 0]) { if (t >= t0 && t < t1) { a.riding = { on, at }; a.visible = true; } return v; },
       hold(thing, t0 = 0, t1 = Infinity) { if (t >= t0 && t < t1) a.holding = thing; return v; },
       say(mood, t0) {
         if (t < t0 || !a.visible) return v;
@@ -153,6 +185,7 @@ export function pose(prop: StoryProp, seed: number, t: number, entry = Math.PI /
       move(t0, t1, x, y, z) { const w = k(t0, t1); p.move = [p.move[0] + x * w, p.move[1] + y * w, p.move[2] + z * w]; return v; },
       scale(t0, t1, s) { p.scale *= 1 + (s - 1) * k(t0, t1); return v; },
       hide(t0, t1) { if (t >= t0 && t < t1) p.visible = false; return v; },
+      follow(on, t0 = 0, t1 = Infinity, at = [0, 0, 0]) { if (t >= t0 && t < t1) p.follow = { on, at }; return v; },
     };
     return v;
   };
@@ -167,7 +200,14 @@ export function pose(prop: StoryProp, seed: number, t: number, entry = Math.PI /
   };
   prop.idle?.(stage, t);
   if (!resting) prop.play(stage, t);
-  for (const [name, y] of Object.entries(hops)) actors[name]!.y = y;
+  for (const [name, a] of Object.entries(actors)) {
+    a.y += hops[name] ?? 0; a.yaw += spins[name] ?? 0;
+    const on = a.riding;
+    if (!on) continue;
+    const host = actors[on.on], [ox, oy, oz] = on.at;
+    if (host) { const c = Math.cos(host.yaw), n = Math.sin(host.yaw); Object.assign(a, { x: host.x + ox * c + oz * n, y: host.y + oy, z: host.z - ox * n + oz * c, yaw: host.yaw, walking: 0 }); }
+    else { const m = parts[on.on]?.move ?? [0, 0, 0]; Object.assign(a, { x: ox + m[0], y: oy + m[1], z: oz + m[2], walking: 0 }); }
+  }
   return { actors, parts, puffs, says, sounds };
 }
 
@@ -199,6 +239,25 @@ export class StoryShow {
     this.sync();
     return true;
   }
+  /** Vertices the generator leaves alone: under the standing props and round them. */
+  reserved(): Set<number> { return new Set([...this.standing.values()].flatMap((s) => s.spot.cells.flatMap((c) => [c, ...this.land.nbrs[c]!]))); }
+  /** Generate world: one or two props that fit, apart from every other, marked so a re-roll takes them away. The same town and seed give the same props. */
+  scatter(seed: number): number {
+    const P = this.land.grid.positions, rng = makeRng(seed), want = rng() < 0.5 ? 1 : 2;
+    const order = Array.from({ length: this.land.grid.vertexCount }, (_, v) => v).sort((a, b) => hash(a, seed) - hash(b, seed));
+    const kinds = this.props.map((_, i) => i).sort((a, b) => hash(a, seed + 1) - hash(b, seed + 1));
+    const apart = (s: Spot) => [...this.standing.values()].every((o) => Math.hypot(o.spot.x - s.x, o.spot.z - s.z) > 2 * STORY_RIM);
+    let made = 0;
+    for (const i of kinds) {
+      if (made >= want) break;
+      const v = order.find((u) => { if (Math.hypot(P[u * 2]!, P[u * 2 + 1]!) > 16) return false; const s = this.canAdd(u, i); return !!s && apart(s); });
+      if (v === undefined) continue;
+      this.list.set(v, i | GENERATED);
+      this.sync();
+      made++;
+    }
+    return made;
+  }
   /** The prop covering vertex v. */
   at(v: number): Standing | undefined { for (const s of this.standing.values()) if (s.spot.cells.includes(v)) return s; return undefined; }
   remove(v: number): Standing | undefined {
@@ -211,7 +270,7 @@ export class StoryShow {
     let changed = false;
     for (const v of [...this.standing.keys()]) if (this.list.get(v) !== this.standing.get(v)!.i) { this.standing.delete(v); changed = true; }
     for (const [v, i] of this.list) {
-      const prop = this.props[i], old = this.standing.get(v), spot = prop && spotAt(this.land, v, prop, this.taken(v), true);
+      const prop = this.props[i & (GENERATED - 1)], old = this.standing.get(v), spot = prop && spotAt(this.land, v, prop, this.taken(v), true);
       if (!prop || !spot) { this.list.delete(v); if (old) { this.standing.delete(v); changed = true; } continue; }
       if (!old) { this.standing.set(v, { v, i, prop, spot, t: -1, seed: 0, wait: this.rest(prop) * 0.15, held: false }); changed = true; }
       else {

@@ -6,7 +6,8 @@ import type { Builder } from './geo';
 import type { Character } from './people';
 
 export type Point = [x: number, z: number];
-export type PoseName = 'sit' | 'crouch' | 'reach' | 'cheer' | 'sleep' | 'eat' | 'point' | 'fall';
+export type Point3 = [x: number, y: number, z: number];
+export type PoseName = 'sit' | 'crouch' | 'reach' | 'cheer' | 'sleep' | 'eat' | 'point' | 'fall' | 'swim';
 export type PuffKind = 'smoke' | 'splash' | 'dust' | 'spark' | 'heart' | 'alarm';
 /** What `say` shows: the game's own mood bubbles. */
 export type SayMood = 'alarm' | 'heart' | 'happy' | 'question' | 'angry' | 'music' | 'sleep';
@@ -32,6 +33,12 @@ export interface ActorVerbs {
   pose(name: PoseName, t0: number, t1: number): ActorVerbs;
   /** Turn to a point from t0. */
   look(x: number, z: number, t0?: number): ActorVerbs;
+  /** Go to height y above the ground or water between t0 and t1, and stay (climb, fly; below 0 dives). */
+  lift(t0: number, t1: number, y: number): ActorVerbs;
+  /** Turn on the spot by this many turns between t0 and t1 (adds to walk and look). */
+  spin(t0: number, t1: number, turns: number): ActorVerbs;
+  /** Sit on a moving part or another actor between t0 and t1: `at` is a point where the part is built, or in the actor's frame. Pose with `pose('sit', ...)`. */
+  ride(on: string, t0: number, t1: number, at?: Point3): ActorVerbs;
   /** Carry a thing (in the right hand, or the mouth) between t0 and t1. */
   hold(thing: string, t0?: number, t1?: number): ActorVerbs;
   /** A mood bubble over the actor from t0 (a puff kind that is not a mood puffs there instead). */
@@ -43,6 +50,8 @@ export interface PartVerbs {
   move(t0: number, t1: number, x: number, y: number, z: number): PartVerbs;
   scale(t0: number, t1: number, k: number): PartVerbs;
   hide(t0: number, t1: number): PartVerbs;
+  /** The part goes with an actor between t0 and t1: its foot sits at `at` in the actor's frame. */
+  follow(actor: string, t0?: number, t1?: number, at?: Point3): PartVerbs;
 }
 export interface Stage {
   /** Radius of the stage: actors enter from the rim and leave over it. */

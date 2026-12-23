@@ -9,6 +9,7 @@ import { longhouseRow } from './steads';
 import { autoBridges, islandsOf } from './bridges';
 import { hasWater } from '../theme/surround';
 import { theme } from '../theme';
+import { GENERATED } from './stories';
 
 /** Coverage target band (issue #44): the generator tops up until `coverage` is at least COVER_MIN and trims if it is over COVER_MAX; COVER_AIM is the middle it steers to. Park radius (world units) and the number of piers. */
 export const COVER_MIN = 0.85, COVER_MAX = 0.9, COVER_AIM = 0.875;
@@ -49,12 +50,12 @@ export function coverage(grid: Grid, occ: Occupancy, nbrs: number[][], seed: num
  *  5. A few piers from land streets into the shallows with stilt houses (stairs on the deck).
  *  Trees are not placed here: clusters come from `placeProps`, seeded by the same seed (gardens come with the homes).
  */
-export function generateTown(grid: Grid, occ: Occupancy, nbrs: number[][], seed: number): void {
+export function generateTown(grid: Grid, occ: Occupancy, nbrs: number[][], seed: number, spare: ReadonlySet<number> = new Set()): void { // (`spare`: left alone, under the player's story props)
   const rng = makeRng(seed), P = grid.positions, V = grid.vertexCount;
   const noise = (v: number, salt: number) => hash(v, seed + salt) / 4294967296;
   occ.generating = true;
   const inland = (v: number) => nbrs[v]!.every((n) => grid.terrain[n] === LAND); // not beside the shore
-  const free = (v: number) => occ.buildable(v) && occ.ground(v) === 0 && occ.floors(v) === 0; // never on a player's house
+  const free = (v: number) => !spare.has(v) && occ.buildable(v) && occ.ground(v) === 0 && occ.floors(v) === 0; // never on a player's house
   let R = 0;
   for (let v = 0; v < V; v++) if (occ.buildable(v)) R = Math.max(R, Math.hypot(P[v * 2]!, P[v * 2 + 1]!));
   // Floating islands (#203): "the middle" is the middle of each island, so every island gets its own village with shops at its heart.
@@ -263,7 +264,7 @@ export function generateTown(grid: Grid, occ: Occupancy, nbrs: number[][], seed:
     const k = [0, 1, 2, 3].find((i) => grid.quads[q * 4 + i] === s)!;
     return [(k + 1) % 4, (k + 3) % 4].some((kn) => occ.hasPier(grid.quads[q * 4 + kn]!) && stairLands(grid, occ, q, k, kn));
   });
-  const joints = Array.from({ length: V }, (_, v) => v).filter((v) => grid.terrain[v] === SHALLOW && nbrs[v]!.some((n) => occ.isLandRoad(n)) && occ.canAdd(v, 'pier')).sort((a, b) => hash(a, seed + 40) - hash(b, seed + 40));
+  const joints = Array.from({ length: V }, (_, v) => v).filter((v) => grid.terrain[v] === SHALLOW && !spare.has(v) && nbrs[v]!.some((n) => occ.isLandRoad(n)) && occ.canAdd(v, 'pier')).sort((a, b) => hash(a, seed + 40) - hash(b, seed + 40));
   const chains = hasWater() && !theme().props.wild ?  PIER_CHAINS[0]! + Math.floor(rng() * (PIER_CHAINS[1]! - PIER_CHAINS[0]! + 1)) : 0; // (no water, no piers; Bay unchanged; Wildwood has no human structures)
   let made = 0;
   for (const j of joints) {
@@ -272,13 +273,13 @@ export function generateTown(grid: Grid, occ: Occupancy, nbrs: number[][], seed:
     made++;
     const pier = [j], len = 1 + Math.floor(rng() * 3);
     while (pier.length <= len) {
-      const next = nbrs[pier[pier.length - 1]!]!.filter((n) => grid.terrain[n] === SHALLOW && occ.canAdd(n, 'pier')).sort((a, b) => grid.bed[a]! - grid.bed[b]! + (noise(a, 41) - noise(b, 41)) * 0.3)[0];
+      const next = nbrs[pier[pier.length - 1]!]!.filter((n) => grid.terrain[n] === SHALLOW && !spare.has(n) && occ.canAdd(n, 'pier')).sort((a, b) => grid.bed[a]! - grid.bed[b]! + (noise(a, 41) - noise(b, 41)) * 0.3)[0];
       if (next === undefined || !occ.addPier(next)) break;
       pier.push(next);
     }
     let houses = 0;
     for (const p of pier) for (const n of nbrs[p]!) {
-      if (houses >= 3 || grid.terrain[n] !== SHALLOW || !occ.canAdd(n, 'house') || occ.floors(n) > 0 || !stairOk(n)) continue;
+      if (houses >= 3 || spare.has(n) || grid.terrain[n] !== SHALLOW || !occ.canAdd(n, 'house') || occ.floors(n) > 0 || !stairOk(n)) continue;
       occ.addHouse(n, noise(n, 42) < 0.2);
       if (noise(n, 43) < 0.5) occ.addHouse(n);
       houses++;
@@ -297,8 +298,9 @@ function isleHearts(grid: Grid): Float32Array {
   return out;
 }
 
-/** Remove everything the generator placed (stacks, roads, water) and leave the player's cells alone. */
-export function clearGenerated(grid: Grid, occ: Occupancy): void {
+/** Remove everything the generator placed (stacks, roads, water, story props) and leave the player's cells alone. */
+export function clearGenerated(grid: Grid, occ: Occupancy, stories?: Map<number, number>): void {
+  for (const [v, i] of stories ?? []) if (i & GENERATED) stories!.delete(v);
   occ.generating = false;
   for (let v = 0; v < grid.vertexCount; v++) if (occ.isGenerated(v)) while (occ.removeTop(v));
   occ.removeBridges((b) => b.generated);
