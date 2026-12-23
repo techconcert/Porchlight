@@ -17,6 +17,7 @@ import { props, events } from './props';
 import { sites } from './sites';
 import { building, ground } from './kit';
 import { shells } from './shells';
+import { reddustStories } from './stories';
 import { setRoundR } from '../bay/kit/round';
 
 setRoundR(0.9); // rounder module plans (capsules, not octagons)
@@ -40,4 +41,5 @@ export const reddustTheme: Theme = {
   build: { ...bayTheme.build, spires: false, chimney: { gable: 0, hip: 0 }, floorsAt, plots: { max: 2, rare: 0.3 }, lane: { unpaved: true }, shells },
   piers: { plain: true, pad: true },
   props,
+  stories: reddustStories,
 };
