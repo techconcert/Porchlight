@@ -11,7 +11,7 @@ export function shrub(b: Builder, x: number, z: number, s: number, seed: number,
     sweep(b, P, circleSec(0.011 * s, lod ? 3 : 5), () => mulc(STEM, 0.9 + 0.1 * (k % 3)), { up: [0, 0, 1], scale: (t) => 1 - 0.7 * t });
     // pointed leaves in pairs along the upper stem and at its tip
     b.leaf = 1;
-    const n = [6, 3, 2][lod]!, L = (lod === 2 ? 0.075 : lod ? 0.055 : 0.042) * s;
+    const n = [8, 4, 2][lod]!, L = (lod === 2 ? 0.085 : lod ? 0.065 : 0.052) * s;
     for (let i = 0; i < n; i++) {
       const t = 3 - (i * 1.9) / n, j = Math.min(2, Math.floor(t)), u = t - j, p = P[j]!, q = P[j + 1]!, side = i % 2 ? 1 : -1;
       const at: V = [p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u, p[2] + (q[2] - p[2]) * u];

@@ -2,42 +2,43 @@
 import { BEASTS, CREATURES } from '../creatures';
 import { circleSec, col, mulc, sweep, type Builder, type V } from '../geo';
 import type { Point, StoryKit, StoryProp } from '../stories';
-import { lump } from '../wildwood/flora';
+import { crown, tones } from '../foliage';
 import { ball, rod, icon } from '../wildwood/storykit';
 import { oasisCast } from './cast';
 import { rugLine, storyFire } from './storyhome';
 import { buriedPot } from './storypot';
+import { shrub } from './storyshrub';
 
 const guide = oasisCast[2]!, trader = oasisCast[5]!, child = oasisCast[1]!;
-const BARK = col(0x8a5a34), LEAF = col(0x4a6a2a), LEAFL = col(0x82a03c), NUT = col(0xf2b822), WOOD = col(0x7a5234), ROPE = col(0xe8d8b0), RED = col(0xd23c2a), STONE = col(0xc2a57c), TWIG = col(0x8a7a3a);
+const BARK = col(0x80603f), NUT = col(0xf2b822), WOOD = col(0x7a5234), ROPE = col(0xe8d8b0), RED = col(0xd23c2a), STONE = col(0xc2a57c);
 
 // ---- goat tree
 /** Where the goats stand: the ends of the argan's limbs, low to high. */
 const PERCH: V[] = [[-0.56, 0.3, 0.14], [0.56, 0.4, 0.12], [-0.36, 0.64, 0.04], [0.38, 0.76, -0.02], [-0.02, 0.96, -0.08]];
-/** A ragged clump of small dark leaves: three knots of different sizes, so the outline is broken. */
-function tuft(b: Builder, [x, y, z]: V, r: number, seed: number, lod: number): void {
-  b.leaf = 1;
-  for (const [k, [dx, dy, dz, w]] of ([[0, 0, 0, 0.8], [-0.75, -0.14, 0.1, 0.55], [0.7, 0.1, -0.05, 0.6], [0.15, 0.42, 0, 0.5]] as const).slice(0, lod === 2 ? 1 : 3).entries())
-    lump(b, [x + dx * r, y + dy * r, z + dz * r], [r * w, r * w * 0.68, r * w * 0.85], k % 2 ? LEAF : mulc(LEAF, 1.18), { seed: seed + k * 7, rows: lod ? 2 : 3, cols: lod === 2 ? 5 : lod ? 6 : 7, amp: 0.34, hi: LEAFL });
-  b.leaf = 0;
-}
+const ARGAN = tones(0x2e4228, 0x52702f, 0x8aa246);
 function argan(b: Builder, lod: number): void {
   const bark = (t: number, m: number) => mulc(BARK, (m % 3 ? 1.05 : 0.72) * (1 + 0.1 * Math.sin(t * 19 + m)));
-  const limb = (path: V[], r: number, end = 0.45) => sweep(b, path, circleSec(r, [8, 6, 4][lod]!), bark, { up: [0, 0, 1], round: 0.5, scale: (t) => 1 - (1 - end) * t });
+  // a gnarled limb: each span gets a knee pushed off its line, and the girth swells at the knots while it tapers
+  const limb = (path: V[], r: number, end: number, seed: number) => {
+    const P: V[] = lod === 2 ? path : path.flatMap((p, i): V[] => { const q = path[i + 1]; return q ? [p, [(p[0] + q[0]) / 2 + 0.035 * Math.sin(seed + i * 2.6), (p[1] + q[1]) / 2 + 0.025 * Math.cos(seed * 2 + i), (p[2] + q[2]) / 2 + 0.03 * Math.cos(seed + i * 3.1)]] : [p]; });
+    sweep(b, P, circleSec(r, [6, 5, 3][lod]!), bark, { up: [0, 0, 1], round: 0.5, scale: (t) => (1 - (1 - end) * t) * (1 + 0.2 * Math.sin(t * 17 + seed)) });
+  };
   // a twisted double trunk
-  limb([[0.06, -0.02, -0.14], [-0.05, 0.22, -0.14], [0.05, 0.5, -0.18], [-0.02, 0.7, -0.18], [-0.02, 0.96, -0.2]], 0.13, 0.4);
-  limb([[-0.12, -0.02, -0.08], [0.04, 0.2, -0.1], [-0.06, 0.42, -0.14]], 0.075);
+  limb([[0.07, -0.02, -0.14], [-0.07, 0.25, -0.13], [0.06, 0.55, -0.19], [-0.02, 0.96, -0.2]], 0.13, 0.35, 1);
+  limb([[-0.14, -0.02, -0.07], [0.06, 0.22, -0.1], [-0.06, 0.45, -0.16]], 0.08, 0.6, 4);
   PERCH.forEach(([x, y, z], k) => {
-    const root: V = [0, Math.max(0.15, y - 0.24), -0.16];
-    limb([root, [x * 0.55, y - 0.09, (z - 0.16) / 2], [x, y - 0.04, z]], 0.07, 0.75);
-    ball(b, [x, y - 0.035, z], [0.13, 0.03, 0.075], mulc(BARK, 1.2), [3, 2, 2][lod]!, [8, 6, 5][lod]!); // the worn knot a goat stands on
-    // a tuft of small dark leaves and yellow fruit beyond each perch, behind, so the goat stands clear
-    const c: V = [x * 1.2, y + 0.04, z - 0.24];
-    if (lod < 2 || k % 2 === 0) tuft(b, c, 0.2, k + 3, lod);
-    if (lod === 0) for (let i = 0; i < 3; i++) ball(b, [c[0] + Math.cos(i * 1.9 + k) * 0.15, c[1] + 0.03 + 0.05 * Math.sin(i * 2.7), c[2] + 0.13 + 0.03 * (i % 2)], 0.028, NUT, 3, 5);
+    const root: V = [0, Math.max(0.15, y - 0.26), -0.16], tip: V = [x * 1.2, y + 0.08, z - 0.22];
+    limb([root, [x * 0.5, y - 0.14, (z - 0.16) / 2], [x, y - 0.05, z]], 0.075, 0.6, k * 1.7);
+    if (lod < 2) limb([[x, y - 0.05, z], tip], 0.038, 0.4, k); // on into the leaves, thinning
+    ball(b, [x, y - 0.033, z], [0.09, 0.028, 0.06], mulc(BARK, 1.15), 2, [7, 6, 4][lod]!); // the worn knot a goat stands on
   });
-  tuft(b, [-0.02, 1.08, -0.34], 0.28, 11, lod);
-  if (lod === 0) for (let i = 0; i < 7; i++) ball(b, [Math.cos(i * 2.4) * (0.25 + 0.04 * i), 0.015, Math.sin(i * 2.4) * 0.3], [0.025, 0.018, 0.025], NUT, 3, 5);
+  // soft leafy clumps behind the perches, so each goat stands clear against them
+  const clumps: [V, number][] = [[[-0.02, 1.12, -0.34], 0.3], [[-0.6, 0.52, -0.14], 0.2], [[0.62, 0.62, -0.14], 0.2], [[-0.44, 0.88, -0.24], 0.19], [[0.45, 0.98, -0.26], 0.2]];
+  clumps.slice(0, lod === 2 ? 3 : 5).forEach(([c, r], k) => {
+    crown(b, c, [r, r * 0.68, r * 0.8], { seed: 3 + k * 5, lod: Math.max(1, lod), tones: ARGAN, lobes: 8, bump: 0.42, tufts: lod === 2 ? 0 : 40 });
+    if (lod === 0) for (let i = 0; i < 2; i++) ball(b, [c[0] + (i ? 0.09 : -0.07), c[1] - 0.02 + 0.06 * i, c[2] + r * 0.8], 0.026, NUT, 2, 5);
+  });
+  if (lod === 0) for (let i = 0; i < 5; i++) ball(b, [Math.cos(i * 2.4) * (0.25 + 0.05 * i), 0.012, Math.sin(i * 2.4) * 0.3], [0.025, 0.018, 0.025], NUT, 2, 5);
 }
 const goatTree: StoryProp = {
   id: 'goattree', label: 'Goat tree', cells: 1, where: 'land', rest: [70, 160], length: 36, hours: [[7, 18]],
@@ -90,15 +91,18 @@ const flag = (b: Builder): void => { // a big red pennant with folds
   const W = 8;
   b.add(Array.from({ length: 4 }, (_, i) => Array.from({ length: W + 1 }, (_, j): V => { const u = j / W; return [FINISH - u * 0.46, 1.22 - (i / 3) * 0.26 * (1 - u) - 0.13 * u, -0.04 + 0.04 * Math.sin(u * 9) * u]; })), (_i, j) => mulc(RED, j % 3 === 2 ? 0.82 : 1.08), { out: [0, 0, 1] });
 };
-function bush(b: Builder): void {
-  b.leaf = 1; lump(b, [BUSH[0] + 0.13, 0.1, BUSH[1]], [0.13, 0.13, 0.14], col(0x6f8a2e), { seed: 5, rows: 5, cols: 10, amp: 0.3, hi: col(0xb4c450) }); b.leaf = 0;
-  for (let k = 0; k < 9; k++) { const a = k * 2.4, tip: V = [BUSH[0] + 0.13 + Math.cos(a) * 0.17, 0.14 + 0.1 * ((k * 0.37) % 1), BUSH[1] + Math.sin(a) * 0.17]; rod(b, [BUSH[0] + 0.13, 0.02, BUSH[1]], tip, 0.012, TWIG); ball(b, tip, [0.03, 0.02, 0.03], col(0xa8c04a), 3, 6); }
-}
+const bush = (b: Builder, { lod }: { lod: 0 | 1 }): void => shrub(b, BUSH[0] + 0.13, BUSH[1], 1.25, 5, lod);
+/** Camels are drawn this big; what sits on them is placed in the camel's own frame and scaled to match. */
+const CAMEL = 1.7;
 const SADDLE = (hex: number) => (b: Builder): void => { // a saddle cloth with a fringe, in the rider's colour
+  const x = b.xf; b.xf = (p) => x([p[0] * 0.95, p[1] * 0.95, p[2] * 0.95]);
   ball(b, [0, 0.04, 0], [0.125, 0.07, 0.14], col(hex), 6, 14);
   for (const sx of [-1, 1]) for (let k = -2; k <= 2; k++) rod(b, [sx * 0.11, 0.025, k * 0.048], [sx * 0.126, -0.065, k * 0.05], 0.014, ROPE);
   rod(b, [0, 0.09, 0.115], [0, 0.17, 0.13], 0.026, WOOD);
+  b.xf = x;
 };
+/** The same neighbour, child-sized, so the camel under them looks like a camel. */
+const jockey = (c: typeof trader): typeof trader => ({ ...c, kind: 'kid', tall: -0.02 });
 const camelRace: StoryProp = {
   id: 'camelrace', label: 'Camel race', cells: 2, where: 'land', rest: [80, 170], length: 33, hours: [[7, 19]],
   icon: icon('M5 21V3l11 4-11 4M14 21h6M17 21v-4'),
@@ -106,9 +110,9 @@ const camelRace: StoryProp = {
   moving: { flag, bush },
   idle: (s, t) => { s.part('flag').turn(0, 0, 0, 0.14 * Math.sin(t * 2.3), 0); },
   cast: {
-    fast: { beast: () => BEASTS.camel({ coat: col(0xe0bc86) }), scale: 1.3 }, slow: { beast: () => BEASTS.camel({ coat: col(0x8a5a36) }), scale: 1.3 },
+    fast: { beast: () => BEASTS.camel({ coat: col(0xe0bc86) }), scale: CAMEL }, slow: { beast: () => BEASTS.camel({ coat: col(0x8a5a36) }), scale: CAMEL },
     saddleA: { thing: SADDLE(0xd23c2a) }, saddleB: { thing: SADDLE(0x2e8a82) },
-    riderA: { person: trader }, riderB: { person: guide }, starter: { person: child },
+    riderA: { person: jockey(trader) }, riderB: { person: jockey(guide) }, starter: { person: child },
   },
   play(s) {
     const START = -0.85;
@@ -117,7 +121,7 @@ const camelRace: StoryProp = {
     // saddles and riders go with their camels
     for (const [c, sd, r, z] of [['fast', 'saddleA', 'riderA', LANE_A], ['slow', 'saddleB', 'riderB', LANE_B]] as const) {
       s.actor(sd).at(START, z).ride(c, 0, 33, [0, 0.305, -0.085]);
-      s.actor(r).ride(c, 0, 33, [0, 0.29, -0.1]).pose('sit', 0, 33);
+      s.actor(r).ride(c, 0, 33, [0, 0.318, -0.095]).pose('sit', 0, 33);
     }
     // the starter drops their arms and they are off
     const st = s.actor('starter').at(START + 0.12, -0.3, 0).look(START, LANE_B, 0).pose('cheer', 3.6, 5).say('alarm', 5).hop(5, 1);
