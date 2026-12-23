@@ -205,7 +205,16 @@ export function waterLayer(T: Tris, s: States, fall = 0, narrow = false, earth =
           T.tri(pt(1, 1, 0), pt(1, 0, 0), pt(SEGUIA, 0, 0), SLOT.MEADOW, UP); T.tri(pt(1, 1, 0), pt(0, SEGUIA, 0), pt(0, 1, 0), SLOT.MEADOW, UP);
           su = sv = SEGUIA;
         }
-        fan([0, 0], arc, inner(breaks(uF)), inner(breaks(tF)));
+        if (uF || tF) fan([0, 0], arc, inner(breaks(uF)), inner(breaks(tF)));
+        else {
+          // Rings at the stations of the water squares beside it, with their depth: a plain fan had another depth along the shared edges, a straight line across the pool.
+          const rs = breaks(false), W = (r: number, i: number) => pt(arc[i]![0] * r, arc[i]![1] * r, WATER_Y), d = (r: number) => 1 - ramp(r);
+          for (let j = 0; j + 1 < rs.length; j++) for (let i = 0; i < ARC_N; i++) {
+            const r0 = rs[j]!, r1 = rs[j + 1]!;
+            if (j === 0) T.tri(W(0, i), W(r1, i), W(r1, i + 1), SLOT.WATER, UP, [1, d(r1), d(r1)]);
+            else T.face([W(r0, i), W(r1, i), W(r1, i + 1), W(r0, i + 1)], SLOT.WATER, UP, [d(r0), d(r1), d(r1), d(r0)]);
+          }
+        }
         wall(arc, (i) => { const m = vec(-(arc[i]![0] + arc[i + 1]![0]) / 2, -(arc[i]![1] + arc[i + 1]![1]) / 2); return m; }, ([u, t], w) => [u * (1 - w), t * (1 - w)]);
         su = sv = 1;
       } else if (narrow && rA && rB && !rD) {
