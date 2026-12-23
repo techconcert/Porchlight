@@ -2,5 +2,6 @@
 import type { StoryKit } from '../stories';
 import { icecream, picnic } from './storyfood';
 import { busker } from './storyfun';
+import { kitespot, sandcastle } from './storyplay';
 
-export const bayStories: StoryKit = { props: [picnic, icecream, busker] };
+export const bayStories: StoryKit = { props: [picnic, icecream, busker, sandcastle, kitespot] };

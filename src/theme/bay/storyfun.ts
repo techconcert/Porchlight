@@ -1,4 +1,4 @@
-// The Bay's three play stories (R15 #222): the busker's corner, the sandcastle and its crab, the kite spot.
+// The Bay's busker's corner (R15 #222).
 import { CREATURES } from '../creatures';
 import { beam, col, mulc, type Builder, type V } from '../geo';
 import type { Character } from '../people';
