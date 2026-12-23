@@ -147,17 +147,17 @@ function festival(b: Builder, g: Builder, seed: number, lod: number): void {
   hullBox(b, -0.27, -0.01, 0.105, 0.17, 0.052, 0.018, LACQ, lod);
   if (lod < 2) hullBox(b, -0.265, -0.015, 0.136, 0.178, 0.014, 0.006, gold, lod);
   for (const sg of [-1, 1]) for (const x of [-0.215, -0.065]) plankWheel(b, x, 0.064, sg * 0.102, 0.064, lod);
-  for (const sg of [-1, 1]) for (const x of [-0.25, -0.03]) rod(b, [[x, 0.13, sg * 0.072], [x, 0.3, sg * 0.072]], 0.01, LACQ, lod);
+  for (const sg of [-1, 1]) for (const x of [-0.25, -0.03]) rod(b, [[x, 0.13, sg * 0.072], [x, 0.37, sg * 0.072]], 0.01, LACQ, lod);
   // the roof: a swept hip with lifted eaves and a gold finial
   const n = [8, 6, 4][lod]!, eave = (x: number, y: number, w: number): V[] => Array.from({ length: n + 1 }, (_, k): V => { const u = (k / n) * 2 - 1; return [x, y - 0.045 * Math.abs(u) + 0.03 * u * u * u * u, u * w]; });
-  b.add([eave(-0.3, 0.355, 0.115), eave(-0.23, 0.375, 0.09), eave(-0.14, 0.385, 0.082), eave(-0.05, 0.375, 0.09), eave(0.02, 0.355, 0.115)], (i, j) => mulc(tile, (j % 2 ? 1.12 : 0.95) * (i === 0 || i === 4 ? 0.85 : 1)), { inside: [-0.14, 0.2, 0], group: 'roof' });
-  hullBox(b, -0.27, -0.01, 0.308, 0.19, 0.02, 0.008, mulc(LACQ, 0.85), lod);
-  for (const x of [-0.25, -0.03]) rod(b, [[x, 0.3, 0], [x, 0.375, 0]], 0.009, LACQ, lod);
-  for (const sg of [-1, 1]) for (const x of lod === 2 ? [-0.27, -0.01] : [-0.27, -0.14, -0.01]) rod(b, [[x, 0.27, sg * 0.108], [x === -0.14 ? x : x * 0.93 - 0.01, 0.35, sg * 0.085]], 0.004, woodD, lod); // the lanterns' cords
-  rod(b, [[-0.25, 0.385, 0], [-0.03, 0.385, 0]], 0.012, mulc(tile, 0.7), lod);
-  pod(b, [-0.14, 0.405, 0], [0.022, 0.026, 0.022], gold, lod);
-  for (const sg of [-1, 1]) for (const x of lod === 2 ? [-0.27, -0.01] : [-0.27, -0.14, -0.01]) pod(g, [x, 0.26, sg * 0.108], [0.022, 0.03, 0.022], col(0xff8a4a), lod === 0 ? 1 : 2);
-  aboard(b, residents.figure, { x: -0.15, y: 0.165, s: 0.68, seed: seed + 2 }, { coat: cloth, hat: col(0xb8352c) }, lod);
+  b.add([eave(-0.3, 0.425, 0.115), eave(-0.23, 0.445, 0.09), eave(-0.14, 0.455, 0.082), eave(-0.05, 0.445, 0.09), eave(0.02, 0.425, 0.115)], (i, j) => mulc(tile, (j % 2 ? 1.12 : 0.95) * (i === 0 || i === 4 ? 0.85 : 1)), { inside: [-0.14, 0.27, 0], group: 'roof' });
+  hullBox(b, -0.27, -0.01, 0.378, 0.19, 0.02, 0.008, mulc(LACQ, 0.85), lod);
+  for (const x of [-0.25, -0.03]) rod(b, [[x, 0.37, 0], [x, 0.445, 0]], 0.009, LACQ, lod);
+  for (const sg of [-1, 1]) for (const x of lod === 2 ? [-0.27, -0.01] : [-0.27, -0.14, -0.01]) rod(b, [[x, 0.34, sg * 0.108], [x === -0.14 ? x : x * 0.93 - 0.01, 0.42, sg * 0.085]], 0.004, woodD, lod); // the lanterns' cords
+  rod(b, [[-0.25, 0.455, 0], [-0.03, 0.455, 0]], 0.012, mulc(tile, 0.7), lod);
+  pod(b, [-0.14, 0.475, 0], [0.022, 0.026, 0.022], gold, lod);
+  for (const sg of [-1, 1]) for (const x of lod === 2 ? [-0.27, -0.01] : [-0.27, -0.14, -0.01]) pod(g, [x, 0.33, sg * 0.108], [0.022, 0.03, 0.022], col(0xff8a4a), lod === 0 ? 1 : 2);
+  aboard(b, residents.figure, { x: -0.15, y: 0.145, s: 0.62, seed: seed + 2 }, { coat: cloth, hat: col(0xb8352c) }, lod);
   if (lod < 2) sweep(b, [[-0.085, 0.17, 0], [-0.04, 0.17, 0]], circleSec(0.032, lod ? 6 : 10), () => col(0xc9552f), { up: [0, 1, 0], round: 0.3, full: true }); // the drum
   for (const sg of [-1, 1]) rod(b, [[-0.02, 0.11, sg * 0.05], [0.17, 0.14, sg * 0.05]], 0.008, woodD, lod);
   aboard(b, residents.figure, { x: 0.18, y: 0, s: 0.86, seed: seed + 5, sit: 'stride', leaves: false }, { coat: seedPick(JACKETS, seed), hat: straw }, lod);

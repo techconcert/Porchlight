@@ -30,8 +30,8 @@ function sub(b: Builder, g: Builder, lod: number, seed: number): void {
   if (lod < 2) pod(b, [0, 0.15, 0], [0.244, 0.018, 0.129], TEAL, lod);
   pod(b, [-0.2, 0.17, 0], [0.11, 0.055, 0.058], body, lod); // the tail cone
   if (lod < 2) pod(b, [0.1, 0.25, 0], [0.09, 0.024, 0.085], TEAL, lod); // the coaming
-  pilot(b, 0.095, 0.25, 3 + seed, lod);
-  bubble(b, 0.1, 0.255, 0.092, lod);
+  pilot(b, 0.095, 0.235, 3 + seed, lod, 'sit', 0.48);
+  bubble(b, 0.1, 0.255, 0.12, lod);
   rod(b, [[-0.2, 0.2, 0], [-0.29, 0.32, 0]], 0.018, TEAL, lod); // the fin
   screw(b, -0.33, 0.17, 0, 0.055, lod);
   if (lod < 2) for (const sg of [-1, 1]) {

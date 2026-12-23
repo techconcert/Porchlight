@@ -29,13 +29,13 @@ function camel(b: Builder, g: Builder, ox: number, lod: number, load: number, se
   }
   if (load === 3) {
     hullBox(b, ox - 0.085, ox + 0.07, 0.336, 0.17, 0.03, 0.012, palmW, lod);
-    for (const sg of [-1, 1]) for (const x of [-0.075, 0.06]) rod(b, [[ox + x, 0.34, sg * 0.074], [ox + x, 0.5, sg * 0.072]], 0.007, palmD, lod);
+    for (const sg of [-1, 1]) for (const x of [-0.075, 0.06]) rod(b, [[ox + x, 0.34, sg * 0.074], [ox + x, 0.59, sg * 0.072]], 0.007, palmD, lod);
     aboard(b, residents.figure, { x: ox - 0.015, y: 0.355, s: 0.7, seed: seed + 4, leaves: false }, folk(seed + 1), lod);
     // the striped canopy
-    const n = [8, 6, 4][lod]!, arc = (x: number, r: number): V[] => Array.from({ length: n + 1 }, (_, i): V => [x, 0.465 + Math.sin((i / n) * Math.PI) * r, -Math.cos((i / n) * Math.PI) * 0.095]);
+    const n = [8, 6, 4][lod]!, arc = (x: number, r: number): V[] => Array.from({ length: n + 1 }, (_, i): V => [x, 0.555 + Math.sin((i / n) * Math.PI) * r, -Math.cos((i / n) * Math.PI) * 0.095]);
     const xs = [-0.105, -0.06, -0.015, 0.03, 0.085];
-    for (let k = 0; k + 1 < xs.length; k++) b.add([arc(ox + xs[k]!, 0.055 + 0.012 * (k % 2)), arc(ox + xs[k + 1]!, 0.067 - 0.012 * (k % 2))], () => (k % 2 ? cream : cloth), { inside: [ox, 0.4, 0] });
-    lamp(g, [ox + 0.06, 0.45, 0.082], 0.015, LANTERN, lod);
+    for (let k = 0; k + 1 < xs.length; k++) b.add([arc(ox + xs[k]!, 0.055 + 0.012 * (k % 2)), arc(ox + xs[k + 1]!, 0.067 - 0.012 * (k % 2))], () => (k % 2 ? cream : cloth), { inside: [ox, 0.48, 0] });
+    lamp(g, [ox + 0.06, 0.54, 0.082], 0.015, LANTERN, lod);
   } else lamp(g, [ox - 0.055, 0.272, 0.072], 0.013, LANTERN, lod);
 }
 

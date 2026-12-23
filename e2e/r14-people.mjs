@@ -1,7 +1,7 @@
 // R14 people (#206) and animals and vehicles (#207): one turnaround sheet per world, drawn with the game's own instanced meshes and shaders.
 // People (default): the world's eight characters from the front, side and back, then walking, at work (with the tool) and sitting.
 // SHEET=animals: every animal and vehicle of the world from four sides-ish: three quarter, side, walking/rolling, and far (the light version); Wildwood's species also lying down, grazing and with a young one.
-// SHEET=vehicles: every vehicle and boat in large cells.
+// SHEET=vehicles: every vehicle and boat in large cells (ONLY=id,id draws just those rows).
 // Run: WORLD=bay|hearthmoor|frostfjord|lantern|oasis|cloudrest|reddust|kelp|wildwood CHROME_PATH=/opt/pw-browsers/chromium PORT=5181 [SHEET=animals|vehicles] [FAR=1] node e2e/r14-people.mjs  -> $OUT<world>.jpg (default /tmp/people/ or /tmp/animals/)
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { launch } from './fixtures.mjs';
@@ -110,7 +110,7 @@ const animals = async () => {
 };
 
 /** SHEET=vehicles (#207): one row per vehicle (three quarter, side, rear and the far model the play view shows), then the boats and the ferry of a world with water. Large cells. */
-const vehicles = async () => {
+const vehicles = async (only) => {
   const THREE = await import('/@id/three');
   const { createCars } = await import('/src/render/figures.ts');
   const { theme } = await import('/src/theme/index.ts');
@@ -142,6 +142,7 @@ const vehicles = async () => {
   if (t.surround.kind === 'sea' && t.openSea.ferry) { const b = new Builder(); t.ferry.boat(b); boat('ferry', undefined, b.geometry()); }
   (t.props.moored ?? []).forEach((fn, i) => { const b = new Builder(); fn(b); boat(`moored ${i}`, undefined, b.geometry()); });
   for (const k of t.sites?.kinds ?? []) if (k.row) { const b = new Builder(); k.row.build(b, { lod: 0 }); boat(`work boat ${k.id}`, undefined, b.geometry()); }
+  if (only) entries.splice(0, entries.length, ...entries.filter((e) => only.split(',').includes(e.name)));
   const V = 4, cw = 450, ch = 340, W = cw * V, H = ch * entries.length, r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
   r.setSize(W, H); r.setClearColor(0xd3e2d4); r.autoClear = false; r.clear(); r.setScissorTest(true);
   for (let e = 0; e < entries.length; e++) {
@@ -161,7 +162,7 @@ const vehicles = async () => {
   return cv.toDataURL('image/jpeg', 0.9);
 };
 
-const data = await page.evaluate(sheet === 'animals' ? animals : sheet === 'vehicles' ? vehicles : people, !!process.env.FAR);
+const data = await page.evaluate(sheet === 'animals' ? animals : sheet === 'vehicles' ? vehicles : people, sheet === 'vehicles' ? process.env.ONLY ?? '' : !!process.env.FAR);
 writeFileSync(`${OUT}${world}.jpg`, Buffer.from(data.split(',')[1], 'base64'));
 console.log(world, errors.length ? 'ERRORS ' + errors.slice(0, 3).join(' | ') : 'no console errors');
 await f.close();

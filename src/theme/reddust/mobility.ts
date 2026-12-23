@@ -23,11 +23,11 @@ function openRover(b: Builder, g: Builder, lod: number, seed: number): void {
   for (const sg of [-1, 1]) {
     pod(b, [0.01, 0.145, sg * 0.046], [0.045, 0.024, 0.038], SEAT, lod);
     hullBox(b, -0.062, -0.036, 0.195, 0.066, 0.1, 0.013, SEAT, lod, { z: sg * 0.046 }); // the seat back
-    rod(b, [[-0.075, 0.13, sg * 0.092], [-0.06, 0.31, sg * 0.09]], 0.008, ALU, lod);
-    rod(b, [[-0.06, 0.31, sg * 0.09], [0.075, 0.3, sg * 0.09], [0.12, 0.15, sg * 0.092]], 0.008, ALU, lod);
+    rod(b, [[-0.075, 0.13, sg * 0.092], [-0.06, 0.39, sg * 0.092]], 0.008, ALU, lod);
+    rod(b, [[-0.06, 0.39, sg * 0.092], [0.075, 0.385, sg * 0.095], [0.12, 0.15, sg * 0.098]], 0.008, ALU, lod);
   }
-  rod(b, [[-0.06, 0.31, -0.09], [-0.06, 0.31, 0.09]], 0.008, ALU, lod);
-  crewman(b, 0.02, 0.172, -0.046, seed + 1, lod); if (lod < 2) crewman(b, 0.02, 0.172, 0.046, seed + 4, lod);
+  rod(b, [[-0.06, 0.39, -0.092], [-0.06, 0.39, 0.092]], 0.008, ALU, lod);
+  crewman(b, 0.02, 0.172, -0.05, seed + 1, lod); if (lod < 2) crewman(b, 0.02, 0.172, 0.05, seed + 4, lod);
   rod(b, [[-0.17, 0.19, 0.05], [-0.17, 0.33, 0.05]], 0.005, ALU_D, lod);
   pod(b, [-0.17, 0.34, 0.05], [0.026, 0.016, 0.038], HUB, lod); // the dish
   lamp(g, [-0.17, 0.2, -0.06], 0.012, RED, lod);
@@ -43,8 +43,8 @@ function crewRover(b: Builder, g: Builder, lod: number, seed: number): void {
   }
   hullBox(b, -0.25, 0.22, 0.18, 0.21, 0.16, 0.076, body, lod);
   hullBox(b, -0.256, 0.226, 0.155, 0.218, 0.03, 0.013, ORANGE, lod);
-  pod(b, [0.21, 0.2, 0], [0.068, 0.056, 0.084], GLASS, lod);
-  lamp(g, [0.268, 0.175, 0], 0.012, col(0xf0d8a8), lod);
+  pod(b, [0.262, 0.2, 0], [0.05, 0.06, 0.09], GLASS, lod);
+  lamp(g, [0.306, 0.175, 0], 0.012, col(0xf0d8a8), lod);
   for (const x of [-0.12, -0.02, 0.08]) for (const sg of [-1, 1]) if (lod < 2 || x === -0.02) lamp(g, [x, 0.21, sg * 0.103], 0.017, col(0xf0d8a8), lod);
   if (lod < 2) { hullBox(b, -0.15, 0.04, 0.266, 0.13, 0.018, 0.008, PANEL, lod); rod(b, [[-0.2, 0.25, 0.05], [-0.2, 0.37, 0.05]], 0.005, ALU, lod); }
   pod(b, [0.09, 0.275, 0], [0.034, 0.018, 0.034], ALU, lod);
@@ -65,8 +65,8 @@ function crawler(b: Builder, g: Builder, lod: number, seed: number): void {
   hullBox(b, -0.11, 0.015, 0.188, 0.15, 0.082, 0.018, seed % 2 ? GOLD : ALU, lod);
   pod(b, [0.145, 0.17, 0], [0.08, 0.035, 0.088], WHITE, lod);
   crewman(b, 0.135, 0.2, 0, seed + 2, lod);
-  if (lod < 2) for (const sg of [-1, 1]) rod(b, [[0.19, 0.18, sg * 0.07], [0.19, 0.31, sg * 0.065], [0.09, 0.32, sg * 0.065]], 0.007, ALU, lod);
-  lamp(g, [0.09, 0.33, 0], 0.018, col(0xffa040), lod);
+  if (lod < 2) for (const sg of [-1, 1]) rod(b, [[0.19, 0.18, sg * 0.075], [0.205, 0.25, sg * 0.09], [0.15, 0.26, sg * 0.095]], 0.007, ALU, lod);
+  lamp(g, [0.205, 0.25, 0], 0.018, col(0xffa040), lod);
   headlamps(g, 0.228, 0.145, 0.07, lod);
 }
 /** The hopper bike: one big wheel, the rider astride it, a counterweight pod behind. */

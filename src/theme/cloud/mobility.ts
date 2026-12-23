@@ -23,7 +23,7 @@ function envelope(b: Builder, at: (t: number, a: number) => V, inside: V, lod: n
 
 /** An airship: a long cigar envelope, a timber car slung under it, four tail fins and a propeller pushing at the stern. y = 0 is the keel of the car. */
 function airship(b: Builder, g: Builder, lod: number, seed: number): void {
-  const env = ENV[seed % ENV.length]!, band = BAND[(seed >> 1) % BAND.length]!, EY = 0.27, EL = 0.31, ER = 0.11;
+  const env = ENV[seed % ENV.length]!, band = BAND[(seed >> 1) % BAND.length]!, EY = 0.372, EL = 0.31, ER = 0.11;
   envelope(b, (t, a) => { const x = -EL + 2 * EL * t, r = ER * Math.sqrt(Math.max(0, 1 - (2 * t - 1) ** 2)) * (0.86 + 0.14 * t); return [x, EY + Math.sin(a) * r, Math.cos(a) * r]; }, [0, EY, 0], lod, env, band, (t) => Math.abs(t - 0.55) < 0.09 || t > 0.93);
   hullBox(b, -0.1, 0.12, 0.055, 0.11, 0.075, 0.032, wood, lod);
   hullBox(b, -0.102, 0.122, 0.093, 0.118, 0.016, 0.007, woodD, lod);
@@ -41,10 +41,10 @@ function cargo(b: Builder, g: Builder, lod: number, seed: number): void {
   const CY = 0.37;
   hullBox(b, -0.1, 0.1, 0.075, 0.14, 0.08, 0.026, wood, lod);
   hullBox(b, -0.106, 0.106, 0.112, 0.15, 0.018, 0.008, woodD, lod);
-  for (const [i, x] of [-0.055, 0].entries()) hullBox(b, x - 0.028, x + 0.024, 0.145, 0.07, 0.05, 0.012, [col(0xc89860), col(0xe9dcc0), col(0xb8503c)][(i + seed) % 3]!, lod, { z: i ? 0.02 : -0.025 });
-  pod(b, [-0.02, 0.185, 0.005], [0.034, 0.028, 0.034], col(0xc9b48a), lod);
-  rider(b, 0.06, 0.125, 0.02, seed + 7, lod, 'sit', 0.5);
-  for (const x of [-0.095, 0.095]) for (const sg of [-1, 1]) rod(b, [[x, 0.11, sg * 0.064], [x * 0.2, CY - 0.02, 0]], 0.0048, rope, lod);
+  for (const [i, x] of [-0.06, 0.066].entries()) hullBox(b, x - 0.026, x + 0.024, 0.145, 0.07, 0.05, 0.012, [col(0xc89860), col(0xe9dcc0), col(0xb8503c)][(i + seed) % 3]!, lod, { z: i ? 0.015 : -0.02 });
+  pod(b, [-0.064, 0.185, -0.006], [0.034, 0.028, 0.034], col(0xc9b48a), lod);
+  rider(b, 0.0, 0.125, 0.006, seed + 7, lod, 'sit', 0.46);
+  for (const x of [-0.095, 0.095]) for (const sg of [-1, 1]) rod(b, [[x, 0.11, sg * 0.064], [x * 0.6, CY - 0.02, 0]], 0.0048, rope, lod);
   rod(b, [[-0.36, CY + 0.035, 0], [0.36, CY + 0.035, 0]], 0.0065, steel, lod);
   for (const x of [-0.035, 0.035]) pod(b, [x, CY + 0.035, 0], [0.028, 0.028, 0.012], brass, lod);
   hullBox(b, -0.055, 0.055, CY, 0.03, 0.028, 0.012, steel, lod);
@@ -53,17 +53,17 @@ function cargo(b: Builder, g: Builder, lod: number, seed: number): void {
 
 /** A balloon taxi: a great striped envelope over a round basket with its passenger, a burner flame between them. */
 function balloon(b: Builder, g: Builder, lod: number, seed: number): void {
-  const env = [canvas, col(0xf2c84a), col(0xe9dcc0)][seed % 3]!, band = BAND[(seed + 1) % BAND.length]!, mid = 0.44;
+  const env = [canvas, col(0xf2c84a), col(0xe9dcc0)][seed % 3]!, band = BAND[(seed + 1) % BAND.length]!, mid = 0.485;
   // (a teardrop: round on top, drawn in to the mouth below)
   envelope(b, (t, a) => { const th = t * Math.PI * 0.84, r = 0.17 * Math.sin(th) + 0.045 * t * t, y = mid + 0.17 * Math.cos(th) - 0.035 * t * t * t; return [Math.cos(a) * r, y, Math.sin(a) * r]; }, [0, mid, 0], lod, env, band, (t) => (t > 0.34 && t < 0.56) || t < 0.08);
   basket(b, 0.02, 0.1, 0.078, lod);
-  rider(b, -0.015, 0.07, -0.022, seed + 1, lod, 'sit', 0.55); rider(b, 0.028, 0.07, 0.03, seed + 4, lod, 'sit', 0.5, true);
+  rider(b, -0.022, 0.07, -0.03, seed + 1, lod, 'sit', 0.48); rider(b, 0.026, 0.07, 0.032, seed + 4, lod, 'sit', 0.5, true);
   for (let i = 0; i < 4; i++) { // the ropes up to the mouth of the envelope, and the burner's frame between them
     const a = (i / 4) * Math.PI * 2 + Math.PI / 4, c = Math.cos(a), s = Math.sin(a);
-    rod(b, [[c * 0.075, 0.1, s * 0.075], [c * 0.122, 0.272, s * 0.122]], 0.0055, rope, lod);
-    rod(b, [[c * 0.11, 0.245, s * 0.11], [0, 0.245, 0]], 0.0055, steel, lod);
+    rod(b, [[c * 0.082, 0.1, s * 0.082], [c * 0.128, 0.317, s * 0.128]], 0.0055, rope, lod);
+    rod(b, [[c * 0.11, 0.29, s * 0.11], [0, 0.29, 0]], 0.0055, steel, lod);
   }
-  lamp(g, [0, 0.265, 0], 0.024, col(0xffa848), lod);
+  lamp(g, [0, 0.31, 0], 0.024, col(0xffa848), lod);
   lamp(g, [0.085, 0.085, 0], 0.012, LANTERN, lod);
   rod(b, [[-0.06, 0.06, 0], [-0.1, 0.06, 0]], 0.008, steel, lod);
   rotor(b, -0.1, 0.06, 0, 0.048, brass, lod); // the little push screw that steers it
@@ -76,9 +76,9 @@ function glider(b: Builder, g: Builder, lod: number, seed: number): void {
   pod(b, [0.155, 0.082, 0], [0.045, 0.032, 0.038], cloth, lod);
   for (const sg of [-1, 1]) {
     // the wing: a cambered sheet of canvas swept back to a rounded tip, seen from above and below
-    const row = (u: number): V[] => { const z = sg * (0.02 + 0.32 * u), y = 0.19 + 0.06 * u * u, lead = 0.09 - 0.13 * u * u, chord = 0.15 * Math.sqrt(1 - 0.7 * u * u); return [[lead, y - 0.008, z], [lead - chord * 0.45, y + 0.02, z], [lead - chord, y, z], [lead - chord * 0.45, y + 0.006, z]]; };
+    const row = (u: number): V[] => { const z = sg * (0.02 + 0.32 * u), y = 0.29 + 0.05 * u * u, lead = 0.09 - 0.13 * u * u, chord = 0.15 * Math.sqrt(1 - 0.7 * u * u); return [[lead, y - 0.008, z], [lead - chord * 0.45, y + 0.02, z], [lead - chord, y, z], [lead - chord * 0.45, y + 0.006, z]]; };
     b.add(Array.from({ length: n + 1 }, (_, i) => row(i / n)), (i, j) => mulc(i % 2 ? canvas : cloth, j === 3 ? 0.8 : 1), { wrapJ: true, inside: [0, 0.195, sg * 0.17], group: `w${sg}` });
-    rod(b, [[0.03, 0.09, sg * 0.025], [0.02, 0.2, sg * 0.14]], 0.006, woodD, lod);
+    rod(b, [[0.03, 0.09, sg * 0.025], [0.02, 0.3, sg * 0.14]], 0.006, woodD, lod);
   }
   rod(b, [[-0.12, 0.085, 0], [-0.27, 0.12, 0]], 0.009, woodD, lod);
   sweep(b, [[-0.25, 0.12, -0.085], [-0.25, 0.12, 0.085]], roundRect(0.065, 0.012, 0.005, 0), () => cloth, { up: [0, 1, 0] });

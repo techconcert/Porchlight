@@ -2,6 +2,8 @@
 // and a bank on the canal for fishing (a stone seat, a bamboo rod, a cormorant on its post; a sampan rows out). Bamboo, straw, timber and stone only: no iron beyond a hoe blade, no glass, no wheels. Local frame: x along the long side, z toward the front (the sidewalk), y up; a person is about 0.3 tall.
 import { Builder, V, col, mulc, mixc, rnd, circleSec, roundRect, sweep, blob, beam } from '../geo';
 import { CREATURES, placeCreature } from '../creatures';
+import { placeFigure } from '../people';
+import { residents } from './residents';
 import type { SiteAct, SiteKind, SiteBuild, WorkSiteKit } from '../sites';
 
 const teaG = col(0x3d6a3a), teaT = col(0x9cbb52), teaD = col(0x2f5230), earth = col(0x6e583c), bund = col(0x8a7650), bamboo = col(0xb4a15a), bambooG = col(0x7f9a4a), straw = col(0xc9a86a), strawD = col(0xa88a4c), timber = col(0x6b4a2e), timberD = col(0x45301f);
@@ -119,7 +121,7 @@ function bank(b: Builder, { lod, season }: SiteBuild): void {
   blob(b, [-0.48, 0.15, 0.24], [0.045, 0.015, 0.02], () => col(0xb0b8bc), { rows: 2, cols: 6, rot: 0.3 });
 }
 
-/** A sampan on the canal: a low flat-bottomed bamboo boat (bow toward +x, origin on the waterline) with a woven arched shade amidships, the fisher in a straw hat with a pole. */
+/** A sampan on the canal: a low flat-bottomed bamboo boat (bow toward +x, origin on the waterline) with a woven arched shade amidships, one of the valley's people aboard with a pole. */
 function sampan(b: Builder, { lod }: { lod: 0 | 1 | 2 }): void {
   const L = 0.8, half = (u: number) => 0.075 * Math.pow(Math.max(0, 1 - u * u), 0.5), rise = (u: number) => 0.035 + 0.07 * Math.pow(Math.abs(u), 3);
   if (lod === 2) { blob(b, [0, 0.05, 0], [L / 2, 0.05, 0.1], () => timber, { rows: 2, cols: 6 }); blob(b, [-0.05, 0.2, 0], [0.05, 0.1, 0.05], () => hat, { rows: 2, cols: 5 }); return; }
@@ -128,8 +130,7 @@ function sampan(b: Builder, { lod }: { lod: 0 | 1 | 2 }): void {
     sweep(b, path, roundRect(0.022, 0.034, 0.008), (t) => mulc(k % 2 ? timber : mixc(timber, bamboo, 0.4), 0.9 + 0.15 * rnd(Math.round(t * 12), k + sg)), { up: [0, 0, 1], round: 0.5 });
   }
   blob(b, [0, 0.05, 0], [L / 2 - 0.05, 0.025, 0.07], () => timberD, { rows: 2, cols: lod ? 6 : 10 });
-  blob(b, [0.12, 0.17, 0], [0.065, 0.08, 0.055], () => col(0x4f6a7a), { rows: 3, cols: lod ? 6 : 8 }); // the fisher, a blue cotton jacket
-  blob(b, [0.12, 0.27, 0], [0.04, 0.028, 0.04], () => hat, { rows: 2, cols: lod ? 6 : 9 }); // conical straw hat
+  placeFigure(residents.figure, b, { x: 0.12, y: 0.085, z: 0, yaw: Math.PI / 2, s: 0.72, seed: 4, lod: lod + 1, sit: 'sit' }); // one of the valley, amidships
   if (lod) return;
   const arch: V[] = Array.from({ length: 9 }, (_, i) => { const a = (i / 8) * Math.PI; return [-0.14, 0.07 + Math.sin(a) * 0.1, Math.cos(a) * 0.075] as V; });
   sweep(b, arch, roundRect(0.014, 0.01, 0.004), () => bamboo, { up: [1, 0, 0], round: 0.5 });
