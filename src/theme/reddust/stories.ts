@@ -69,7 +69,7 @@ const supplyDrop: StoryProp = {
   id: 'supplydrop', label: 'Supply drop', cells: 1, where: 'land', rest: [80, 170], length: 33,
   icon: icon('M4 9a8 6 0 0 1 16 0H4zM4 9l6 7M20 9l-6 7M12 9v7M9 16h6v5H9z'),
   build(b, { lod }) {
-    const seg = lod === 2 ? 8 : lod ? 18 : 32;
+    const seg = lod === 2 ? 6 : lod ? 18 : 32;
     ring(b, 0.34, 0.48, 0.028, ORANGE, seg); ring(b, 0.2, 0.34, 0.022, WHITE, seg); ring(b, 0, 0.2, 0.026, ORANGE, seg);
     if (lod < 2) for (const s of [-1, 1]) sweep(b, [[PAD[0] - 0.12, 0.033, PAD[1] - 0.12 * s], [PAD[0] + 0.12, 0.033, PAD[1] + 0.12 * s]], circleSec(0.022, 6), () => WHITE, { up: [0, 1, 0], round: 0.6 });
     // lamps round the pad
@@ -79,7 +79,7 @@ const supplyDrop: StoryProp = {
     drum(b, [mx, mz], 0, 0.05, 0.075, DARK, lod ? 6 : 10);
     rod(b, [mx, 0.03, mz], [mx, 0.86, mz], 0.032, STEEL);
     const sock = lod === 2 ? 2 : 6;
-    for (let k = 0; k < sock; k++) { const u0 = k / sock, u1 = (k + 1) / sock; sweep(b, [[mx + u0 * 0.42, 0.82 - 0.09 * u0 * u0, mz], [mx + u1 * 0.42, 0.82 - 0.09 * u1 * u1, mz]], circleSec(1, lod ? 7 : 12), () => (k % 2 ? WHITE : ORANGE), { up: [0, 1, 0], scale: (t) => 0.095 - 0.055 * (u0 + (u1 - u0) * t) }); }
+    for (let k = 0; k < sock; k++) { const u0 = k / sock, u1 = (k + 1) / sock; sweep(b, [[mx + u0 * 0.42, 0.82 - 0.09 * u0 * u0, mz], [mx + u1 * 0.42, 0.82 - 0.09 * u1 * u1, mz]], circleSec(1, lod === 2 ? 4 : lod ? 7 : 12), () => (k % 2 ? WHITE : ORANGE), { up: [0, 1, 0], scale: (t) => 0.095 - 0.055 * (u0 + (u1 - u0) * t) }); }
     ball(b, [mx, 0.88, mz], 0.035, RED, 4, 8);
   },
   moving: {
@@ -137,7 +137,7 @@ const HY = 0.17, HR = 0.25, HZ = 0.1;
 const LIME = col(0x8ee03c), ROCK = col(0x8a5440);
 /** A craggy boulder: a lumpy ball, banded like the rock round it. */
 function boulder(b: Builder, x: number, z: number, r: number, h: number, lod: number, k: number): void {
-  const R = lod === 2 ? 3 : lod ? 4 : 5, C = lod === 2 ? 5 : lod ? 7 : 9;
+  const R = lod === 2 ? 3 : lod ? 4 : 5, C = lod === 2 ? 4 : lod ? 7 : 9;
   b.add(Array.from({ length: R + 1 }, (_, i) => Array.from({ length: C }, (_, j): V => { const th = (i / R) * Math.PI * 0.62, a = (j / C) * TAU, q = 1 + Math.sin(th) * (0.17 * Math.sin(a * 3 + k + th * 4) + 0.1 * Math.sin(a * 5 - th * 7 + k)); return [x + Math.sin(th) * Math.cos(a) * r * q, h * ((Math.cos(th) + 0.36) / 1.36) * (1 + 0.06 * Math.sin(a * 4 + k) * Math.sin(th)) - 0.008, z + Math.sin(th) * Math.sin(a) * r * q]; })), (i, j) => mulc(ROCK, (i % 2 ? 1.08 : 0.86) * (1 + 0.07 * Math.sin(j * 2.3 + k))), { wrapJ: true, inside: [x, 0, z] });
 }
 function collar(b: Builder, lod: number): void {
@@ -228,7 +228,7 @@ const oddHatch: StoryProp = {
 const TEE: Point = [-0.5, 0.45], DOME: Point = [0.55, -0.6], DR = 0.4, BR = 0.045;
 /** A silver-white pressure dome on a graphite ring, seamed, with a lamp on top: what the ball pings off. */
 function domelet(b: Builder, lod: number): void {
-  const [x, z] = DOME, n = lod === 2 ? 8 : lod ? 12 : 24, R = lod === 2 ? 3 : lod ? 4 : 8;
+  const [x, z] = DOME, n = lod === 2 ? 6 : lod ? 12 : 24, R = lod === 2 ? 2 : lod ? 4 : 8;
   drum(b, DOME, 0, 0.07, DR + 0.035, DARK, n);
   b.add(Array.from({ length: R + 1 }, (_, i) => { const th = (i / R) * Math.PI / 2; return Array.from({ length: n }, (_, j): V => [x + Math.cos((j / n) * TAU) * DR * Math.cos(th), 0.06 + DR * 0.92 * Math.sin(th), z + Math.sin((j / n) * TAU) * DR * Math.cos(th)]); }), (i, j) => mulc(WHITE, (j % (n / 4) === 0 ? 0.68 : 0.94) * (i === 2 ? 0.8 : 1)), { wrapJ: true, inside: [x, 0, z] });
   drum(b, DOME, 0.06 + DR * 0.9, 0.06 + DR * 0.92 + 0.05, 0.07, ORANGE, lod ? 6 : 12);
@@ -374,7 +374,7 @@ const surveyBot: StoryProp = {
 const HIT: Point = [0.35, 0.3], SCOPE: Point = [-0.6, -0.2], HOT = col(0xff7a18);
 /** A telescope on three legs: a fat white tube with orange bands, tipped to the sky, and a lamp box beside it. */
 function scope(b: Builder, lod: number): void {
-  const [x, z] = SCOPE, n = lod === 2 ? 6 : lod ? 9 : 16;
+  const [x, z] = SCOPE, n = lod === 2 ? 5 : lod ? 9 : 16;
   for (let k = 0; k < 3; k++) { const a = (k / 3) * TAU + 0.5; rod(b, [x + Math.cos(a) * 0.22, 0, z + Math.sin(a) * 0.22], [x, 0.4, z], 0.035, STEEL); }
   const at = (u: number): V => [x - 0.2 + 0.52 * u, 0.33 + 0.4 * u, z + 0.04 * u];
   for (const [u0, u1, r, c] of [[0, 0.14, 0.05, DARK], [0.14, 0.45, 0.085, WHITE], [0.45, 0.56, 0.095, ORANGE], [0.56, 0.86, 0.085, WHITE], [0.86, 1, 0.11, ORANGE]] as const) sweep(b, [at(u0), at(u1)], circleSec(r, n), () => c, { up: [0, 0, 1], round: 0.2 });
