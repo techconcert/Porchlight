@@ -832,6 +832,50 @@ const hen = (coat: number): Creature => {
   };
 };
 
+// ---------------------------------------------------------------------------------------------- story creatures (R15, Frostfjord)
+
+/** A seal propped up on its chest: one smooth body from the hind flippers to a round whiskered head. Its fore flippers are the scene's own (they clap). */
+const seal = (): Creature => {
+  const grey = col(0x66727f), pale = col(0xd8d4c8), spot = col(0x3c4450);
+  return {
+    body: [[-0.19, 0.022, 0.018, 0.014], [-0.13, 0.045, 0.052, 0.042], [-0.05, 0.072, 0.088, 0.074], [0.025, 0.11, 0.084, 0.082], [0.062, 0.17, 0.062, 0.062], [0.078, 0.218, 0.06, 0.056], [0.096, 0.254, 0.074, 0.068], [0.124, 0.252, 0.062, 0.052], [0.164, 0.236, 0.04, 0.03], [0.188, 0.234, 0.022, 0.017]],
+    neck: [3, 5], coat: grey, belly: pale, fine: true,
+    paint: (k, p, up) => (up > 0.25 && Math.sin(p[0] * 120 + p[2] * 45) * Math.sin(p[2] * 98 - p[1] * 70) > 0.45 ? mixc(k, spot, 0.8) : k),
+    extra: (c) => {
+      c.eyes(6.6, 0.75, 0.0165); nose(c, 0.014);
+      for (const sx of [-1, 1]) {
+        c.ball([sx * 0.02, 0.224, 0.182], [0.022, 0.018, 0.018], pale, 0.7); // the whisker pads
+        for (const dy of [0.008, -0.006]) c.tube([[sx * 0.03, 0.224 + dy, 0.19], [sx * 0.082, 0.22 + dy * 2.4, 0.182]], [0.0024, 0.001], WHITE, 0.4);
+      }
+      c.onBody();
+      for (const sx of [-1, 1]) c.leaf([sx * 0.008, 0.022, -0.18], [sx * 0.072, 0.014, -0.258], 0.032, 0.01, spot, [0, 1, 0]);
+      c.onHead();
+    },
+  };
+};
+
+/** A raven: glossy black, a heavy beak, a shaggy throat and a wedge tail; `flying` spreads its wings. */
+const raven = (flying = false): Creature => {
+  const black = col(0x23242c), sheen = col(0x39446a), bill = col(0x4a4a52);
+  return {
+    body: [[-0.058, 0.056, 0.012, 0.009], [-0.032, 0.062, 0.031, 0.03], [0, 0.07, 0.042, 0.042], [0.024, 0.085, 0.034, 0.035], [0.036, 0.102, 0.026, 0.027], [0.046, 0.119, 0.029, 0.028], [0.06, 0.121, 0.024, 0.022], [0.072, 0.118, 0.014, 0.013]],
+    neck: [3, 5], coat: black, belly: mulc(black, 1.15), size: 1.15,
+    paint: (k, _p, up) => mixc(k, sheen, smooth(0.35, 1, up) * 0.55),
+    legs: flying ? undefined : { hip: 0.038, r: 0.0065, x: 0.019, front: 0.004, hind: 0, colour: bill, foot: bill, biped: true },
+    extra: (c) => {
+      c.eyes(5.9, 0.95, 0.0075);
+      c.tube([[0, 0.121, 0.07], [0, 0.12, 0.094], [0, 0.106, 0.114]], [0.014, 0.0095, 0.0018], bill);
+      c.tube([[0, 0.096, 0.052], [0, 0.078, 0.056]], [0.012, 0.002], black, 0.6);
+      c.onBody();
+      for (const sx of [-1, 1]) {
+        if (flying) for (const [dx, dz] of [[0.14, -0.01], [0.128, -0.038], [0.1, -0.056]] as const) c.leaf([sx * 0.026, 0.084, 0.006], [sx * dx, 0.104, dz], 0.024, 0.006, mixc(black, sheen, 0.35), [0, 1, 0]);
+        else c.leaf([sx * 0.038, 0.088, 0.018], [sx * 0.026, 0.066, -0.084], 0.024, 0.01, mixc(black, sheen, 0.3), [1, 0, 0]);
+      }
+      for (const a of [-0.022, 0, 0.022]) c.leaf([a * 0.3, 0.062, -0.048], [a, 0.056, -0.122 + Math.abs(a) * 0.4], 0.016, 0.005, black, [0, 1, 0]);
+    },
+  };
+};
+
 /** Wildwood's species in the order of `residents.species` (household kinds), then the herd animals that are not households. */
 export const WILD = ['fox', 'rabbit', 'badger', 'hedgehog', 'squirrel', 'beaver', 'deer', 'otter', 'owl', 'mole', 'boar', 'bear'] as const;
 export type WildName = (typeof WILD)[number];
@@ -843,6 +887,7 @@ export const CREATURES = {
   gull: () => gull(), 'gull-flying': () => gull(true), crab,
   dog, sheep: () => sheep(), lamb: () => sheep(true), pig, reindeer: () => reindeer(),
   dragon, hen: () => hen(0xf4efe2), 'hen-brown': () => hen(0xb8622c),
+  seal, raven: () => raven(), 'raven-flying': () => raven(true),
 } satisfies Record<string, () => Creature>;
 export type CreatureName = keyof typeof CREATURES;
 
