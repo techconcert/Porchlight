@@ -90,13 +90,17 @@ function peek(b: Builder, lod: number): void {
   }
 }
 const TIP: V = [0, 0.43, 0.56];
-const bigCoin = (b: Builder, c: V) => {
+const bigCoin = (b: Builder, at: V) => {
+  // drawn K times the size it was first modelled at, so that the offer reads from the play view
+  const K = 1.28, c: V = [at[0] / K, at[1] / K, at[2] / K], prev = b.xf;
+  b.xf = (p) => prev([p[0] * K, p[1] * K, p[2] * K]);
   blob(b, c, [0.135, 0.135, 0.03], () => GOLD, { rows: 6, cols: 18 });
   for (const d of [-1, 1]) {
     blob(b, [c[0], c[1], c[2] + d * 0.026], [0.088, 0.088, 0.01], () => GOLDL, { rows: 4, cols: 16 });
     blob(b, [c[0], c[1], c[2] + d * 0.034], [0.034, 0.05, 0.008], () => GOLD, { rows: 4, cols: 8 });
     blob(b, [c[0] - 0.06, c[1] + 0.06, c[2] + d * 0.036], [0.018, 0.018, 0.008], () => WHITE, { rows: 3, cols: 6 });
   }
+  b.xf = prev;
 };
 
 export const treasureChest: StoryProp = {
@@ -113,7 +117,7 @@ export const treasureChest: StoryProp = {
     },
     bare(b, { lod }) { arm(b, [[0, 0.2, 0.02], [0.02, 0.33, 0.2], [0.01, 0.31, 0.36], [0, 0.29, 0.49], [0, 0.34, 0.565], [0, 0.4, 0.545]], 0.052, lod, [0, 1, 0]); },
   },
-  cast: { diver: { person: kelpCast[0]! }, coin: { thing: (b) => bigCoin(b, [0, 0.085, 0]) } },
+  cast: { diver: { person: kelpCast[0]! }, coin: { thing: (b) => bigCoin(b, [0, 0.11, 0]) } },
   play(s, t) {
     const sx = Math.sign(s.entry()[0]) || 1, stand: Point = [sx * 0.5, 0.56], back: Point = [sx * 0.66, 0.72];
     const d = s.actor('diver').walk(0.2, 3.4, [s.entry(), s.entry(1.3), stand]).look(0, 0, 3.4).pose('reach', 3.8, 6.2);
