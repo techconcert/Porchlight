@@ -17,6 +17,7 @@ import { props } from './props';
 import { sites } from './sites';
 import { building, ground } from './kit';
 import { mooring, windmill, fogNet } from './landmarks';
+import { cloudStories } from './stories';
 
 const sky: SkyKit = { kind: 'dome', keys: palette.skyKeys };
 const surround: SurroundKit = { ...bayTheme.surround, kind: 'cloudSea', skyShip, landmarks: { mooring, mill: windmill, net: fogNet }, water: palette.sea, shore: { sand: palette.sand, wet: palette.wet, bed: palette.bed } };
@@ -31,6 +32,7 @@ export const cloudTheme: Theme = {
   islands: true,
   surfaces: { roof: ['scallop', 'scallop', 'scallop', 'scallop'], wall: 'plaster', stone: 'ashlar', plank: 'planks', walk: 'planks', road: 'earth', ground: 'grass' },
   palette, sky, surround, openSea, sound, tools, text, keeps, ambience, mobility, residents, props, sites,
+  stories: cloudStories,
   trades: tradeKit,
   kit: { ...bayTheme.kit, building, ground },
   // billowed scallop roofs with thick pale eaves on lean-to tiers instead of flat terraces; stone-flag walks
