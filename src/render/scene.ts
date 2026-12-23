@@ -59,6 +59,15 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   const sunDir = new Vector3(0, 1, 0), snapC = new Vector3(), right = new Vector3(), up2 = new Vector3();
   /** Runtime tuning for measurement (scripts): `half` overrides the shadow window half size, 0 = whole island (the old fixed frustum). */
   const shadow = { half: -1, last: 0 };
+  /** Quality (render/quality.ts): pixel ratio, shadow map size, and frames per shadow update. */
+  let shadowEvery = 1, frameNo = 0;
+  function setQuality(ratio: number, size: number, every: number) {
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, ratio)); // (also redraws at the new size)
+    if (sun.shadow.mapSize.x !== size) { sun.shadow.mapSize.set(size, size); sun.shadow.map?.dispose(); sun.shadow.map = null; shadow.last = 0; }
+    shadowEvery = every;
+    renderer.shadowMap.autoUpdate = every === 1;
+    renderer.shadowMap.needsUpdate = true;
+  }
 
   // Sky dome: Dawn Sky at the horizon fading to a clearer blue overhead. It follows the camera.
   const R = extent * 9;
@@ -378,5 +387,5 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   /** Hover colour: warm while building, red while demolishing. */
   const setHoverColor = (demolish: boolean) => hoverMat.color.set(demolish ? theme().palette.dangerGlow : theme().palette.hover);
 
-  return { renderer, scene, camera, controls, gestures, sea, get ground() { return ground; }, setGrid, setHole, setTerrain, setHoverColor, setHover, setTime, weather, shadow, follow, followCamera: () => { followSurface(); dome.position.copy(camera.position); aurora?.object.position.copy(camera.position); mars?.object.position.copy(camera.position); wsky?.object.position.set(camera.position.x, 0, camera.position.z); fitShadow(); skyHaze(); } };
+  return { setQuality, renderer, scene, camera, controls, gestures, sea, get ground() { return ground; }, setGrid, setHole, setTerrain, setHoverColor, setHover, setTime, weather, shadow, follow, followCamera: () => { if (shadowEvery > 1 && frameNo++ % shadowEvery === 0) renderer.shadowMap.needsUpdate = true; followSurface(); dome.position.copy(camera.position); aurora?.object.position.copy(camera.position); mars?.object.position.copy(camera.position); wsky?.object.position.set(camera.position.x, 0, camera.position.z); fitShadow(); skyHaze(); } };
 }

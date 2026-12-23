@@ -1,5 +1,5 @@
 import { YARD } from './theme/yard';
-import { Raycaster, Vector2, Vector3 } from 'three';
+import { Raycaster, Vector2, Vector3, type InstancedMesh } from 'three';
 import { locateQuad, locateVertex, quadParams, vertexNeighbors, type Grid } from './grid/grid';
 import { makeWorldGrid } from './grid/worldgrid';
 import { breakIsland, raiseIsland } from './town/islands';
@@ -10,6 +10,7 @@ import { levelOfHit, vertexOfHit } from './grid/pick';
 import { SEA } from './grid/occupancy';
 import { liftTerrain } from './town/raise';
 import { createScene } from './render/scene';
+import { createQuality } from './render/quality';
 import { attachPointer, buzz } from './input/pointer';
 import { createToolbar } from './ui/tools';
 import { trackToolbar } from './ui/layout';
@@ -321,6 +322,7 @@ autosave = share.changed;
 const book = createBook({ world: () => w, canvas: view.renderer.domElement }); // (#78)
 const ideas = createIdeas({ world: () => w, below: topRight, target: view.controls.target, hour: () => clock.hour, following: () => following >= 0, photo: () => photo.active }); // (#77)
 const mk = theme().keeps.menu.icons;
+const GRAPHICS_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="3"/><path d="M8 20h8M12 16v4"/></svg>';
 createMenu(topRight, [
   { id: 'sky', label: () => theme().ambience.text.button, icon: mk.weather, run: () => sky.toggle() },
   { id: 'generate', label: () => theme().text.generate.label, icon: mk.generate, run: () => generate(), confirm: true },
@@ -333,9 +335,26 @@ createMenu(topRight, [
   { id: 'share', label: () => theme().keeps.share.item, icon: mk.share, run: () => share.openShare() },
   { id: 'load', label: () => theme().keeps.share.loadItem, icon: mk.load, run: () => share.openLoad() },
   { id: 'ideas', label: () => (ideas.off ? theme().keeps.ideas.off : theme().keeps.ideas.on), icon: mk.ideas, run: () => { ideas.toggle(); closeSheet(); } },
+  { id: 'graphics', label: () => `Graphics: ${quality.choice[0]!.toUpperCase()}${quality.choice.slice(1)}`, icon: GRAPHICS_ICON, run: () => quality.cycle(), keepOpen: true },
   // R9-WP-05: save the town and go back to the picker (a fresh page, so the next world boots clean)
   { id: 'worlds', label: () => 'Worlds', icon: WORLDS_ICON, run: () => void share.flush().then(() => window.setTimeout(() => location.assign(pickerUrl(location.href)), 150)) }, // (after the menu's history entry is gone)
 ]);
+
+// Quality and rest (#233). A phone draws at most 30 frames a second.
+const phone = matchMedia('(pointer: coarse)').matches;
+const tiers = { r0: config.TIERS.r0, r1: config.TIERS.r1, cap0: config.TIERS.cap0, cap1: config.TIERS.cap1 };
+const quality = createQuality((l) => {
+  view.setQuality(l.ratio, l.shadow, l.shadowEvery);
+  for (const k of ['r0', 'r1', 'cap0', 'cap1'] as const) config.TIERS[k] = tiers[k] * l.detail; // (taken up at the next camera move or edit)
+}, phone ? 1000 / 30 : 1000 / 60);
+/** The first `crowd` share of a list of people; the one being followed always stays. */
+function* some<T extends { key?: number }>(all: Iterable<T>, size: number): Iterable<T> {
+  let left = Math.ceil(size * quality.levers.crowd);
+  for (const p of all) if (left-- > 0 || (p.key !== undefined && p.key === following)) yield p;
+}
+let pointers = 0, lastInput = 0;
+for (const [type, d] of [['pointerdown', 1], ['pointerup', -1], ['pointercancel', -1]] as const) window.addEventListener(type, () => { pointers = Math.max(0, pointers + d); }, true);
+for (const type of ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'keydown'] as const) window.addEventListener(type, () => { lastInput = performance.now(); }, { capture: true, passive: true });
 
 const ray = new Raycaster();
 const ndc = new Vector2();
@@ -550,6 +569,12 @@ attachPointer({
 
 let lastNow = 0, ringTown: unknown = null, ringVersion = -1, warm = 0; // 0 shaders not asked for, 1 compiling, 2 ready
 view.renderer.setAnimationLoop((now) => {
+  if (document.hidden) return;
+  // Paused and untouched: 10 frames a second are enough for the water. (Not in an automated browser, which stops the clock for pictures.)
+  const resting = !navigator.webdriver && clock.speed === 0 && pointers === 0 && now - lastInput > 10_000;
+  const gap = now - lastNow;
+  if (gap < (resting ? 95 : phone && !navigator.webdriver ? 31 : 0)) return;
+  if (!resting) quality.frame(gap, pointers > 0);
   const dtMs = Math.min(now - lastNow, 100);
   clock.update(dtMs);
   sound.update(now);
@@ -601,7 +626,8 @@ view.renderer.setAnimationLoop((now) => {
   if (shellsView) { shellsView.sync(w.grid, w.occ); shellsView.update(view.camera, light.home); }
   village.update(view.camera.position, now / 1000, { town: w.town, hour: clock.hour, season });
   sitesView.update(view.camera.position, season, clock.hour);
-  figures.draw(w.peds.walkers.values(), w.peds.outdoors.outings, w.peds.strolls.walkers, events.guests, w.peds.crew.workers, w.peds.around.list);
+  if (quality.levers.crowd === 1) figures.draw(w.peds.walkers.values(), w.peds.outdoors.outings, w.peds.strolls.walkers, events.guests, w.peds.crew.workers, w.peds.around.list);
+  else figures.draw(some(w.peds.walkers.values(), w.peds.walkers.size), w.peds.outdoors.outings, w.peds.strolls.walkers, [...some(events.guests, events.guests.length)], w.peds.crew.workers, [...some(w.peds.around.list, w.peds.around.list.length)]);
   glows.set(figures.mesh.lanterns, light.home);
   for (const e of w.peds.greet.events.splice(0)) { const a = w.peds.actor(e.key); if (a) bubbles.add(a, e.icon, e.dur); }
   for (const e of events.takeBubbles()) { const a = events.actor(e.key); if (a) bubbles.add(a, e.icon, e.dur); }
@@ -616,6 +642,7 @@ view.renderer.setAnimationLoop((now) => {
   carMeshes.setNight(light.home);
   w.wildlife.update(Math.min(dtMs / 1000, 0.1) * clock.speed, clock.hour);
   wild.draw(w.wildlife);
+  if (quality.levers.crowd < 1) for (const m of wild.group.children as InstancedMesh[]) m.count = Math.ceil(m.count * quality.levers.crowd);
   props.update(view.camera.position.x, view.camera.position.y, view.camera.position.z);
   props.setNight(light.home);
   beachFinds.update(dtMs / 1000, now / 1000); // (#81)
@@ -667,3 +694,23 @@ if (import.meta.env.DEV) {
 }
 
 intro?.done(); // (R9-WP-05) the scene is built: the picker fades away
+
+// A phone may take the graphics memory away (#233). Restoring every buffer in place is not worth trusting: save, and reload into the same world and view.
+const CAM_KEY = 'porchlight.camera';
+const kept = sessionStorage.getItem(CAM_KEY);
+if (kept) {
+  sessionStorage.removeItem(CAM_KEY);
+  const [p, t] = JSON.parse(kept) as [number[], number[]];
+  view.camera.position.fromArray(p);
+  view.controls.target.fromArray(t);
+  view.controls.update();
+}
+view.renderer.domElement.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault();
+  view.renderer.setAnimationLoop(null);
+  sessionStorage.setItem(CAM_KEY, JSON.stringify([view.camera.position.toArray(), view.controls.target.toArray()]));
+  const url = new URL(location.href);
+  url.searchParams.set('world', activeWorld().id);
+  url.hash = '';
+  void share.flush().finally(() => location.replace(url));
+});
