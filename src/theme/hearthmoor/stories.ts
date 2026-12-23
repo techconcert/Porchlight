@@ -96,7 +96,7 @@ function pie(b: Builder): void {
   for (let k = 0; k < 12; k++) { const a = (k / 12) * Math.PI * 2; ball(b, [Math.cos(a) * 0.15, TOP + 0.095, 0.03 + Math.sin(a) * 0.15], [0.038, 0.028, 0.038], CRUST, 2, 6); }
 }
 const pieProp: StoryProp = {
-  id: 'pietable', label: 'Pie table', cells: 1, where: 'land', rest: [70, 160], length: 31, hours: [[8, 18]],
+  id: 'pietable', label: 'Pie table', cells: 1, where: 'land', near: 'home', rest: [70, 160], length: 31, hours: [[8, 18]],
   icon: icon('M4 13h16l-2 5H6l-2-5zM5 13c0-7 14-7 14 0M10 8l1 2M14 8l-1 2'),
   build(b, { lod }) { pieTable(b, lod); },
   moving: { pie },
