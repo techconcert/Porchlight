@@ -261,14 +261,14 @@ const fox = (): Creature => {
 /** A desert fox: small, sand-pale, with ears as long as its head is wide and a dark-tipped brush. */
 const fennec = (): Creature => {
   const q = quad({ len: 0.13, w: 0.048, h: 0.048, hip: 0.06, head: 0.058, up: 0.064, reach: 0.032, muzzle: 0.036, snout: 0.015 });
-  const fur = col(0xeab46c), cream = col(0xfff4e0), tip = col(0x5a3a28);
+  const fur = col(0xdc8c3e), cream = col(0xfff4e0), tip = col(0x5a3a28);
   return {
     body: q.body, neck: q.neck, coat: fur, belly: cream,
     paint: (k, p, up, s) => (s > 5.4 ? mixc(k, cream, smooth(q.hy - 0.004, q.hy - 0.028, p[1])) : mixc(k, cream, smooth(2.6, 3.6, s) * smooth(0.3, -0.2, up))),
     legs: { hip: 0.06, r: 0.012, x: 0.03, front: 0.042, hind: -0.046, colour: fur, foot: cream },
     extra: (c) => {
       c.eyes(6.55, 0.72, 0.012); nose(c, 0.0095);
-      ears(c, { a: 0.72, len: 0.11, w: 0.038, out: 0.046, colour: fur, inner: col(0xf0a090), tip: fur });
+      ears(c, { a: 0.72, len: 0.11, w: 0.038, out: 0.046, colour: fur, inner: col(0x5c2c22), tip: fur });
       tail(c, [[0, 0, 0.016], [0, 0.006, -0.045], [0, 0.03, -0.09], [0, 0.065, -0.115]], [0.018, 0.034, 0.032, 0.006], (t) => (t > 0.72 ? tip : fur));
     },
   };
