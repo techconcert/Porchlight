@@ -670,6 +670,26 @@ const sheep = (lamb = false): Creature => {
   };
 };
 
+/** A desert goat: lean, a short raised tail, curved horns, long hanging ears and a beard. */
+const goat = (coatHex: number, patchHex: number): Creature => {
+  const q = quad({ len: 0.15, w: 0.056, h: 0.058, hip: 0.07, head: 0.046, up: 0.074, reach: 0.036, muzzle: 0.03, snout: 0.018 });
+  const coat = col(coatHex), patch = col(patchHex), horn = col(0xd8c094), dark = col(0x2c2224);
+  return {
+    body: q.body, neck: q.neck, coat, belly: mixc(coat, WHITE, 0.25),
+    paint: (k, p, _up, s) => mixc(k, patch, Math.max(smooth(1.2, 1.8, s) * (1 - smooth(2.6, 3.2, s)), s > 6.8 ? smooth(q.hy, q.hy - 0.02, p[1]) : 0)),
+    legs: { hip: 0.07, r: 0.012, x: 0.034, front: 0.05, hind: -0.052, colour: coat, foot: dark, hoof: true },
+    extra: (c) => {
+      c.eyes(6.45, 0.85, 0.009); nose(c, 0.0085, dark);
+      for (const sx of [-1, 1]) {
+        const e = c.surf(5.5, sx * 1.15, 0.9).p; c.leaf(e, [e[0] + sx * 0.044, e[1] - 0.022, e[2] - 0.004], 0.017, 0.007, patch);
+        const h = c.surf(6, sx * 0.4, 0.9).p; c.tube([h, [h[0] + sx * 0.012, h[1] + 0.044, h[2] - 0.012], [h[0] + sx * 0.026, h[1] + 0.052, h[2] - 0.05]], [0.011, 0.008, 0.002], horn, 0.7);
+      }
+      c.leaf([0, q.hy - 0.038, q.hz + 0.028], [0, q.hy - 0.085, q.hz + 0.018], 0.012, 0.007, patch, [1, 0, 0]);
+      tail(c, [[0, 0.02, 0.004], [0, 0.05, -0.022], [0, 0.066, -0.016]], [0.014, 0.012, 0.004], patch);
+    },
+  };
+};
+
 const pig = (): Creature => {
   const q = quad({ len: 0.17, w: 0.08, h: 0.072, hip: 0.046, head: 0.062, up: 0.022, reach: 0.034, muzzle: 0.034, snout: 0.028 });
   const pink = col(0xeaa89a), deep = col(0xd07a74);
@@ -911,7 +931,8 @@ export const CREATURES = {
   bird: () => songbird(), 'bird-flying': () => songbird(true), drake, duck, duckling, heron, cormorant,
   fish: () => fish(col(0xf08a5a), col(0xffe2c4)), schoolfish: () => fish(col(0xe8e8e8), col(0xffffff)), turtle, // (schoolfish: pale, tinted per school)
   gull: () => gull(), 'gull-flying': () => gull(true), crab,
-  dog, sheep: () => sheep(), lamb: () => sheep(true), pig, reindeer: () => reindeer(),
+  dog, sheep: () => sheep(), lamb: () => sheep(true), pig,
+  goat: () => goat(0xf2ebdd, 0x6a4028), 'goat-black': () => goat(0x3a2e2c, 0xe8dcc4), 'goat-brown': () => goat(0xa8642e, 0xf0e2c8), reindeer: () => reindeer(),
   dragon, hen: () => hen(0xf4efe2), 'hen-brown': () => hen(0xb8622c),
   seal, raven: () => raven(), 'raven-flying': () => raven(true),
   tanuki, koi: () => fish(col(0xfbf6ec), col(0xfff2dc), col(0xf2641e), 0.3), 'koi-gold': () => fish(col(0xfcb528), col(0xffe6a0), col(0xfbf6ec), 0.27),
