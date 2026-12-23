@@ -9,8 +9,8 @@
 | Porchlight Bay | 148 | 903,626 |
 | Hearthmoor | 153 | 994,367 |
 | Frostfjord | 148 | 849,625 |
-| Lantern Valley | 146 | 998,074 |
-| Palm Oasis | 92 | 955,887 |
+| Lantern Valley | 147 | 999,380 |
+| Palm Oasis | 92 | 957,717 |
 | Cloudrest | 142 | 809,203 |
 | Red Dust Outpost | 96 | 690,072 |
 | Kelp Hollow | 131 | 915,433 |
