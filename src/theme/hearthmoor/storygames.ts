@@ -119,7 +119,7 @@ export const archeryButts: StoryProp = {
   cast: {
     one: { person: guard! }, two: { person: page! }, gaffer: { person: miller! },
     bowA: { thing: bow }, bowB: { thing: bow },
-    hen1: { beast: CREATURES.hen, scale: 2.2 }, hen2: { beast: CREATURES['hen-brown'], scale: 2.1 }, hen3: { beast: CREATURES.hen, scale: 1.9 },
+    hen1: { beast: CREATURES.hen }, hen2: { beast: CREATURES['hen-brown'], scale: 0.95 }, hen3: { beast: CREATURES.hen, scale: 0.9 },
   },
   play(s) {
     const sx = -1; // (the archers shoot towards -x; the gaffer watches beside the butt)

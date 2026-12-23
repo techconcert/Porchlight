@@ -38,7 +38,7 @@ export const picnic: StoryProp = {
   },
   cast: {
     mum: { person: gardener, coat: 0x5a9a5a }, dad: { person: student, coat: 0xd87838 }, kid: { person: child, coat: 0xf0c020 },
-    gull: { beast: CREATURES.gull, scale: 2.3 }, flyer: { beast: CREATURES['gull-flying'], scale: 2.3 }, mate: { beast: CREATURES.gull, scale: 1.9 },
+    gull: { beast: CREATURES.gull }, flyer: { beast: CREATURES['gull-flying'] }, mate: { beast: CREATURES.gull, scale: 0.9 },
     snack: { thing: (b) => sandwich(b) },
   },
   play(s, t) {

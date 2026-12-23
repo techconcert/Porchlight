@@ -1,13 +1,14 @@
 // Wildwood's five story props (R15 #221), in the order of the island codes: campsite, honey tree, mushroom ring, acorn stash, log bridge. The Campsite is the only one with people.
 import { CREATURES } from '../creatures';
-import { beam, blob, col, dome, mulc, type Builder, type V } from '../geo';
+import { beam, blob, col, mulc, type Builder, type V } from '../geo';
 import type { Character } from '../people';
 import type { Point, StoryKit, StoryProp } from '../stories';
+import { fireBase, fireLife, fireParts } from '../fire';
 import * as hair from '../hairkit';
 import { acornStash, honeyTree, logBridge, mushroomRing } from './storyanimals';
-import { ball, rod, icon, CREAM, DARK, PALEWOOD, RED, STONE, WOOD, TAU } from './storykit';
+import { ball, rod, icon, CREAM, DARK, PALEWOOD, RED, WOOD } from './storykit';
 
-const CANVAS = col(0xe58a32), TRIM = col(0xf6e2b0), LINING = col(0x6a3a22), FLAME = col(0xff7a1a), CORE = col(0xffd850), WICKER = col(0xbc8444), MALLOW = col(0xfff6ee), LOAF = col(0xd99a44), CHEESE = col(0xf8cc3c), BARK = col(0x6a4a30);
+const CANVAS = col(0xe58a32), TRIM = col(0xf6e2b0), LINING = col(0x6a3a22), WICKER = col(0xbc8444), MALLOW = col(0xfff6ee), LOAF = col(0xd99a44), CHEESE = col(0xf8cc3c), BARK = col(0x6a4a30);
 
 // ---- the two campers
 const camper = (name: string, jacket: number, hat: number, pack: number, hairs: number, beanie: boolean): Character => ({
@@ -20,7 +21,7 @@ const camper = (name: string, jacket: number, hat: number, pack: number, hairs: 
     if (beanie) {
       c.loft([[y, hr * 1.14, hr * 1.12, mulc(h, 0.8)], [y + hr * 0.25, hr * 1.14, hr * 1.12, h], [y + hr * 0.7, hr * 0.85, hr * 0.84, h], [y + hr * 0.95, 0, 0, h]]);
       c.ell([0, y + hr * 1.08, 0], [hr * 0.34, hr * 0.34, hr * 0.34], CREAM, 0.7);
-    } else c.hat(1.12, 0.72, 1.75, 0.55, h, DARK);
+    } else c.hat(1.12, 0.72, 1.5, 0.66, h, DARK);
     // the backpack with its bedroll
     c.on('body', () => { c.ell([0, 0.128, -0.052], [0.04, 0.046, 0.028], p, 1, 0.65); c.ell([0, 0.176, -0.052], [0.05, 0.017, 0.018], col(0xd8c9a0), 0.8, 0.7); });
   },
@@ -53,10 +54,8 @@ const campsite: StoryProp = {
   icon: icon('M2 19 9 6l7 13H2zM9 19l-2.5-4.5L4 19M19 19c-3-1-2-4 0-6 2 2 3 5 0 6z'),
   build(b, { lod }) {
     tent(b, lod);
-    const [fx, , fz] = FIRE;
-    if (lod < 2) for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; ball(b, [fx + Math.cos(a) * 0.17, 0.035, fz + Math.sin(a) * 0.17], [0.058, 0.048, 0.058], mulc(STONE, 0.9 + 0.05 * (i % 3)), 3, 6); }
-    ball(b, [fx, 0.008, fz], [0.15, 0.014, 0.15], col(0x4a403a), 2, 8);
-    for (const a of [0.3, 1.4, 2.5]) rod(b, [fx - Math.cos(a) * 0.14, 0.035, fz - Math.sin(a) * 0.14], [fx + Math.cos(a) * 0.14, 0.07, fz + Math.sin(a) * 0.14], 0.055, BARK);
+    const fz = FIRE[2];
+    fireBase(b, FIRE, 1, lod);
     // a log at each camper's back
     for (const s of [-1, 1]) {
       const x = s * (SEAT + 0.02); // (they sit on it, facing the fire)
@@ -69,18 +68,13 @@ const campsite: StoryProp = {
     ball(b, [px - 0.12, 0.085, pz - 0.08], [0.13, 0.085, 0.095], WICKER, 4, 10);
     if (lod < 2) beam(b, [px - 0.23, 0.11, pz - 0.08], [px - 0.01, 0.11, pz - 0.08], 0.03, 0.03, 0.012, () => mulc(WICKER, 0.75), { mid: [px - 0.12, 0.27, pz - 0.08] });
   },
+  fire: FIRE,
+  idle: (s, t) => fireLife(s, FIRE, 1, t),
   moving: {
-    flame(b) {
-      const [x, , z] = FIRE;
-      dome(b, [x, 0.04, z], [0, 1, 0], [1, 0, 0], 0.12, 0.12, 0.3, (i) => (i < 2 ? FLAME : CORE), 4, 8);
-      dome(b, [x + 0.07, 0.04, z + 0.03], [0, 1, 0], [1, 0, 0], 0.055, 0.055, 0.17, () => FLAME, 3, 6);
-    },
+    ...fireParts(FIRE, 1),
     flap(b) { // (the tent is shut at rest: the campers are inside)
       for (const s of [-1, 1]) b.add([[[s * TW * 0.95, 0.01, TZ1], [s * 0.004, TH * 0.95, TZ1]], [[s * 0.004, 0.01, TZ1 + 0.035], [s * 0.004, TH * 0.95, TZ1]]], () => mulc(CANVAS, s < 0 ? 1.06 : 0.96), { out: [0, 0, 1] });
       rod(b, [0, 0.02, TZ1 + 0.04], [0, TH * 0.9, TZ1 + 0.012], 0.022, LINING);
-    },
-    burp(b) { // (built at the origin: the scene carries it to the bear's mouth)
-      for (const [x, y, z, r] of [[0, 0.07, 0, 0.09], [-0.09, 0.05, 0, 0.06], [0.09, 0.06, 0.02, 0.065], [0.02, 0.14, 0, 0.055]] as const) ball(b, [x, y, z], r, col(0xd5e6a8), 3, 7);
     },
     loaf(b) { ball(b, [0.07, 0.065, PICNIC[1] - 0.04], [0.105, 0.055, 0.06], LOAF); },
     cheese(b) { beam(b, [0.14, 0.05, 1.11], [0.24, 0.05, 1.08], 0.09, 0.075, 0.02, () => CHEESE); },
@@ -88,12 +82,10 @@ const campsite: StoryProp = {
   },
   cast: {
     ada: { person: ADA }, ben: { person: BEN },
-    bear: { beast: CREATURES.bear, scale: 2 },
+    bear: { beast: CREATURES.bear, scale: 1.25 },
     stickA: { thing: (b) => toaster(b) }, stickB: { thing: (b) => toaster(b) },
   },
-  play(s, t) {
-    s.part('flame').scale(0, 0, 1 + 0.18 * Math.sin(t * 11) * Math.sin(t * 4.3));
-    for (let k = 0.3; k < 37; k += 0.6) s.puff(FIRE[0], 0.34, FIRE[2], k, 'smoke');
+  play(s) {
     const sx = Math.sign(s.entry()[0]) || 1;
     s.part('flap').hide(0.5, 14.8).hide(27.2, 34.6);
     // the campers come out, toast marshmallows, freeze at the sight of the bear, dive into the tent and peek out when it has gone
@@ -114,9 +106,8 @@ const campsite: StoryProp = {
       .pose('sit', 22.2, 25.4).look(sx * 2, 2.4, 22.2).hop(23.9, 1).say('heart', 22.6).walk(25.6, 30.6, [[sx * 1.25, PICNIC[1]], s.entry()]);
     s.part('loaf').hide(17, 37); s.part('cheese').hide(19, 37); s.part('cake').hide(21, 37);
     for (let k = 15.6; k < 21.5; k += 0.8) s.puff(sx * 0.12, 0.14, PICNIC[1], k, 'dust');
-    // the burp: a great green-cream cloud rolls out of the mouth, swells and goes
-    s.part('burp').hide(0, 23.8).hide(25.8, 37).move(0, 0, sx * 0.02, 0.5, PICNIC[1] + 0.1).move(23.8, 25.6, -sx * 0.5, 0.5, 0.25).scale(23.8, 24.4, 2.5).scale(25, 25.8, 0.2);
-    for (let k = 0; k < 4; k++) s.puff(sx * 0.1, 0.55, PICNIC[1] + 0.2, 23.8 + 0.2 * k, 'dust');
+    // the burp: a small green wisp curls up from the mouth and is gone
+    for (let k = 0; k < 3; k++) s.puff(sx * (0.12 - 0.04 * k), 0.34 + 0.05 * k, PICNIC[1], 23.9 + 0.3 * k, 'wisp');
     s.sound('growl', 11); s.sound('burp', 23.9);
   },
 };

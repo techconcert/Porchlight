@@ -1,6 +1,6 @@
 // Drawing of story props (R15 #220): every standing prop in one merged mesh, one skinned mesh per running scene (rigid parts as bones; people and animals are split
 // by the `aRig` part they already carry) and one instanced mesh of puffs for all of them. The posing itself is pure (town/stories.ts).
-import { Bone, BufferAttribute, BufferGeometry, Color, DoubleSide, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, MeshLambertMaterial, Object3D, Quaternion, Skeleton, SkinnedMesh, Uint16BufferAttribute, Vector3, type Scene } from 'three';
+import { Bone, BufferAttribute, BufferGeometry, Color, DoubleSide, AdditiveBlending, CircleGeometry, InstancedBufferAttribute, InstancedMesh, SphereGeometry, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, Object3D, Quaternion, Skeleton, SkinnedMesh, Uint16BufferAttribute, Float32BufferAttribute, Vector3, type Scene } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { theme } from '../theme';
 import { Builder, col } from '../theme/geo';
@@ -10,19 +10,51 @@ import type { Actor, StoryProp, StorySound } from '../theme/stories';
 import type { Bubble } from '../town/life';
 import { pose, SAY_SECONDS, standY, toWorld, type ActorPose, type PartPose, type Pose, type Puff, type Standing, type StoryShow } from '../town/stories';
 import type { Season } from '../town/season';
-import { withPools } from './pools';
+import { poolUniforms, withPools } from './pools';
 import { withSeason } from './season';
 import { withSkyOcc } from './skyocc';
 
-const PEOPLE_SCALE = 1.1, FAR = 60, PUFFS = 96;
-const PUFF: Record<Puff['kind'], { colour: number; n: number; rise: number; spread: number; size: number; life: number }> = {
-  smoke: { colour: 0xcfc8c4, n: 2, rise: 0.45, spread: 0.06, size: 0.04, life: 1.5 },
-  dust: { colour: 0xcbb08a, n: 4, rise: 0.12, spread: 0.18, size: 0.03, life: 0.8 },
-  splash: { colour: 0xbfe4f2, n: 6, rise: 0.25, spread: 0.2, size: 0.025, life: 0.7 },
-  spark: { colour: 0xffb84a, n: 5, rise: 0.35, spread: 0.12, size: 0.014, life: 0.8 },
-  heart: { colour: 0xe8607a, n: 2, rise: 0.22, spread: 0.07, size: 0.035, life: 1.4 },
-  alarm: { colour: 0xffc928, n: 3, rise: 0.1, spread: 0.11, size: 0.03, life: 1.1 },
+const PEOPLE_SCALE = 1.1, FAR = 60, PUFFS = 96, FIRES = 4;
+const PUFF: Record<Puff['kind'], { colour: number; n: number; rise: number; spread: number; size: number; life: number; alpha: number }> = {
+  smoke: { colour: 0xd8d2ce, n: 2, rise: 0.5, spread: 0.07, size: 0.04, life: 2, alpha: 0.4 },
+  dust: { colour: 0xd8c29a, n: 4, rise: 0.09, spread: 0.14, size: 0.028, life: 0.8, alpha: 0.6 },
+  splash: { colour: 0xbfe4f2, n: 6, rise: 0.25, spread: 0.2, size: 0.022, life: 0.7, alpha: 0.85 },
+  spark: { colour: 0xffb84a, n: 4, rise: 0.3, spread: 0.08, size: 0.007, life: 0.9, alpha: 1 },
+  heart: { colour: 0xe8607a, n: 2, rise: 0.22, spread: 0.07, size: 0.022, life: 1.4, alpha: 0.9 },
+  alarm: { colour: 0xffc928, n: 3, rise: 0.1, spread: 0.11, size: 0.018, life: 1.1, alpha: 0.95 },
+  wisp: { colour: 0xbfe07a, n: 3, rise: 0.16, spread: 0.05, size: 0.03, life: 1.3, alpha: 0.55 },
 };
+/** Every story geometry has the glow attribute, so that any two can be merged. */
+const withGlow = (g: BufferGeometry): BufferGeometry => {
+  if (!g.getAttribute('aGlow')) g.setAttribute('aGlow', new Float32BufferAttribute(new Float32Array(g.getAttribute('position')!.count), 1));
+  return g;
+};
+/** The camp fires standing now (world positions) and how much they light up: by night, not by day. */
+const fireLight = { uFire: { value: Array.from({ length: FIRES }, () => new Vector3(0, -99, 0)) }, uFireK: { value: 0 } };
+/** The story material's own light: parts with `aGlow` shine, and the fires wash faces, fur and canvas near them with warm light. */
+function withFire<M extends MeshLambertMaterial>(m: M): M {
+  const before = m.onBeforeCompile, key = m.customProgramCacheKey();
+  m.customProgramCacheKey = () => key + 'fire';
+  m.onBeforeCompile = (sh, r) => {
+    before.call(m, sh, r);
+    Object.assign(sh.uniforms, fireLight);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float aGlow;\nvarying float vGlow;\nvarying vec3 vFireW;')
+      .replace('#include <fog_vertex>', '#include <fog_vertex>\nvGlow = aGlow;\nvFireW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>\nvarying float vGlow;\nvarying vec3 vFireW;\nuniform vec3 uFire[${FIRES}];\nuniform float uFireK;`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+totalEmissiveRadiance += diffuseColor.rgb * vGlow;
+for (int i = 0; i < ${FIRES}; i++) totalEmissiveRadiance += diffuseColor.rgb * vec3(1.3, 0.62, 0.22) * uFireK * pow(max(0.0, 1.0 - distance(vFireW, uFire[i]) / 1.1), 2.0) * (1.0 - vGlow);`);
+  };
+  return m;
+}
+/** The soft pool a fire throws on the ground: a disc bright in the middle and gone at the rim, added over it. */
+function fireDisc(): BufferGeometry {
+  const g = new CircleGeometry(1, 24, 0, Math.PI * 2).rotateX(-Math.PI / 2), p = g.getAttribute('position')!;
+  g.setAttribute('color', new Float32BufferAttribute(Array.from({ length: p.count }, (_, i) => { const k = 1 - Math.min(1, Math.hypot(p.getX(i), p.getZ(i))); return [k, k * 0.45, k * 0.12]; }).flat(), 3));
+  return g;
+}
 
 /** Bones of one actor: the rest pivots and parents (within the actor), and the skin of its geometry. */
 interface Rigged {
@@ -52,6 +84,7 @@ function person(a: Extract<Actor, { person: unknown }>, lod: number): Rigged {
   const g = b.geometry(), rig = g.getAttribute('aRig') as BufferAttribute, pos = g.getAttribute('position')!;
   let H = 0.12;
   for (let i = 0; i < rig.count; i++) if (rig.getX(i) === PART.LEG) { H = rig.getW(i); break; }
+  withGlow(g);
   skin(g, (i) => {
     const part = Math.round(rig.getX(i)), right = rig.getY(i) > 0, low = clamp01(rig.getZ(i));
     if (part === PART.LEG) return right ? [5, 6, low] : [3, 4, low];
@@ -69,7 +102,8 @@ function person(a: Extract<Actor, { person: unknown }>, lod: number): Rigged {
   };
 }
 
-// animals: 0 root, 1 body, 2 head, 3 tail, 4..7 legs (by side and end), 8 and 9 wings
+// animals: 0 root, 1 body, 2 head, 3 tail, 4..7 legs (by side and end), 8 and 9 wings, 10 and 11 neck
+const NECK = [1, 10, 11, 2];
 function beast(a: Extract<Actor, { beast: unknown }>, lod: number): Rigged {
   const b = new Builder();
   b.rig = () => [0, 0, 0, 0];
@@ -85,18 +119,20 @@ function beast(a: Extract<Actor, { beast: unknown }>, lod: number): Rigged {
     else if (part === RIG.TAIL) tail = [rig.getW(i), rig.getY(i)];
     else if (part === RIG.WING) wing = [rig.getW(i), Math.abs(rig.getZ(i))];
   }
+  withGlow(g);
   skin(g, (i) => {
     const part = Math.round(rig.getX(i)), k = clamp01(rig.getZ(i));
     if (part === RIG.LEG) return [4 + legOf(i), 4 + legOf(i), 0];
-    if (part === RIG.HEAD) return [1, 2, k];
+    // the neck turns as a smooth curve: two bones between the body and the head, each a third further round (one blend would pinch and crease)
+    if (part === RIG.HEAD) { const seg = k * 3, at = Math.min(2, Math.floor(seg)); return [NECK[at]!, NECK[at + 1]!, seg - at]; }
     if (part === RIG.TAIL) return [1, 3, k];
     if (part === RIG.WING) return rig.getY(i) > 0 ? [9, 9, 0] : [8, 8, 0];
     return [1, 1, 0];
   });
   return {
     geo: g, kind: 'beast', scale: a.scale ?? 1, H: hip,
-    pivots: [[0, 0, 0], [0, hip, 0], [0, head[0], head[1]], [0, tail[0], tail[1]], ...legs.map((l): [number, number, number] => [l.x / (l.n || 1), hip, l.z / (l.n || 1)]), [-wing[1], wing[0], 0], [wing[1], wing[0], 0]],
-    parents: [-1, 0, 1, 1, 1, 1, 1, 1, 1, 1],
+    pivots: [[0, 0, 0], [0, hip, 0], [0, head[0], head[1]], [0, tail[0], tail[1]], ...legs.map((l): [number, number, number] => [l.x / (l.n || 1), hip, l.z / (l.n || 1)]), [-wing[1], wing[0], 0], [wing[1], wing[0], 0], [0, head[0], head[1]], [0, head[0], head[1]]],
+    parents: [-1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
     grip: { bone: 2, at: [0, noseY - 0.015, nose] },
   };
 }
@@ -106,6 +142,7 @@ function solid(build: (b: Builder) => void): Rigged {
   const b = new Builder();
   build(b);
   const g = b.geometry();
+  withGlow(g);
   g.computeBoundingBox();
   const box = g.boundingBox!, foot: [number, number, number] = [(box.min.x + box.max.x) / 2, box.min.y, (box.min.z + box.max.z) / 2];
   skin(g, () => [1, 1, 0]);
@@ -126,6 +163,7 @@ function posePerson(bones: Bone[], rest: Rigged, p: ActorPose, t: number): void 
     turnX(bones[leg]!, thigh); turnX(bones[leg + 1]!, shin);
     let up = -s * amax * sw * 0.75 * walk - 0.45 * sit - 0.9 * reach - 2.7 * cheer - 0.5 * crouch;
     let fore = -0.22 - 0.2 * walk * Math.max(0, s * sw) - 0.5 * sit - 0.2 * reach;
+    if (s > 0 && p.holding) { up -= 0.45; fore -= 0.55; } // the hand is held out with what it carries
     if (s > 0) { up += -1.45 * point - 0.8 * eat; fore += -1.4 * eat - 0.25 * Math.sin(t * 9) * eat; }
     if (swim) { const c = Math.sin(t * 6 + s * 1.57); up += swim * (-1.9 + 1.2 * c - up); turnX(bones[leg]!, thigh + swim * 0.3 * s * Math.sin(t * 9)); }
     turnX(bones[arm]!, up); turnX(bones[arm + 1]!, fore);
@@ -159,6 +197,7 @@ function poseBeast(bones: Bone[], rest: Rigged, p: ActorPose, t: number): void {
   bones[1]!.position.y = H * (1 - 0.72 * down) + sit * (0.3 * H - rz * Math.sin(tip) - H);
   turnX(bones[2]!, graze * (0.75 + 0.14 * Math.sin(t * 8)) + 0.45 * rear + 0.9 * tip + 0.04 * walk * Math.sin(phase * 2) + 0.2 * down);
   bones[2]!.rotation.y = (1 - walk) * (1 - graze) * Math.sin(t * 0.8) * 0.35;
+  for (const [i, k] of [[10, 1 / 3], [11, 2 / 3]] as const) bones[i]!.rotation.set(bones[2]!.rotation.x * k, bones[2]!.rotation.y * k, 0);
   bones[3]!.rotation.y = Math.sin(walk > 0 ? phase * 0.8 : t * 2) * 0.22;
 }
 
@@ -167,15 +206,27 @@ type Scene3 = Skinned & { seed: number; lod: number };
 type Item = { name: string; part: boolean; rig: Rigged };
 
 export function createStories(scene: Scene, groundAt: (x: number, y: number) => number, onSound: (name: StorySound, x: number, y: number, z: number) => void = () => {}) {
-  const material = () => withSkyOcc(withSeason(withPools(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide })), 'prop'));
+  const material = () => withFire(withSkyOcc(withSeason(withPools(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide })), 'prop')));
   const mat = material();
   let standing: Mesh | null = null, key = '';
   /** The town the props stand in (set each frame). */
   let land: StoryShow['land'];
   const heightAt = (x: number, z: number) => standY(land, x, z, groundAt);
   const scenes = new Map<number, Scene3>();
-  const puffGeo = new IcosahedronGeometry(1, 1), puffs = new InstancedMesh(puffGeo, new MeshLambertMaterial({ emissive: 0x333333 }), PUFFS);
+  // puffs: smooth balls, soft at their rims and each as clear as its age says
+  const puffGeo = new SphereGeometry(1, 14, 10), fade = new InstancedBufferAttribute(new Float32Array(PUFFS), 1);
+  puffGeo.setAttribute('aFade', fade);
+  const puffMat = new MeshLambertMaterial({ emissive: 0x333333, transparent: true, depthWrite: false });
+  puffMat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aFade;\nvarying float vFade;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFade = aFade;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vFade;')
+      .replace('#include <opaque_fragment>', 'diffuseColor.a = vFade * smoothstep(0.0, 0.75, abs(dot(normal, normalize(vViewPosition))));\n#include <opaque_fragment>');
+  };
+  const puffs = new InstancedMesh(puffGeo, puffMat, PUFFS);
   puffs.setColorAt(0, new Color()); puffs.count = 0; puffs.frustumCulled = false; scene.add(puffs);
+  const discMat = new MeshBasicMaterial({ vertexColors: true, transparent: true, blending: AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+  const discs = new InstancedMesh(fireDisc(), discMat, FIRES);
+  discs.count = 0; discs.frustumCulled = false; discs.raycast = () => {}; scene.add(discs);
   const o = new Object3D(), v = new Vector3(), q = new Quaternion(), m = new Matrix4(), colour = new Color();
   /** Poofs where a scene was cut short. */
   const cuts: { x: number; y: number; z: number; t0: number }[] = [];
@@ -202,7 +253,7 @@ export function createStories(scene: Scene, groundAt: (x: number, y: number) => 
       if (s.t < 0 && lod < 2 && !idles(s, lod)) for (const [name, build] of Object.entries(s.prop.moving ?? {})) if (restVisible(s.prop, name)) build(b, { lod: lod as 0 | 1 });
       const g = b.geometry();
       g.deleteAttribute('aRig'); g.deleteAttribute('aLeaf');
-      return g.applyMatrix4(m.makeRotationY(s.spot.yaw).setPosition(s.spot.x, heightAt(s.spot.x, s.spot.z), s.spot.z));
+      return withGlow(g).applyMatrix4(m.makeRotationY(s.spot.yaw).setPosition(s.spot.x, heightAt(s.spot.x, s.spot.z), s.spot.z));
     });
     const mesh = new Mesh(mergeGeometries(parts)!, mat);
     mesh.castShadow = true; mesh.receiveShadow = true; mesh.raycast = () => {};
@@ -274,8 +325,9 @@ export function createStories(scene: Scene, groundAt: (x: number, y: number) => 
       const a = salt * 2.4 + (i / k.n) * Math.PI * 2;
       o.position.set(x + Math.cos(a) * k.spread * u, y + k.rise * u + (i % 2) * 0.03, z + Math.sin(a) * k.spread * u);
       o.rotation.set(0, 0, 0);
-      o.scale.setScalar(k.size * Math.sin(Math.PI * Math.min(0.95, 0.15 + u * 0.85)) * (kind === 'smoke' ? 0.6 + u : 1));
+      o.scale.setScalar(k.size * (0.45 + 0.9 * Math.sqrt(u)) * (i % 2 ? 0.8 : 1)); // grows as it goes, and fades
       o.updateMatrix();
+      fade.setX(nPuffs, k.alpha * Math.min(1, u * 8) * Math.min(1, (1 - u) * 1.8));
       puffs.setMatrixAt(nPuffs, o.matrix); puffs.setColorAt(nPuffs++, colour);
     }
   };
@@ -355,6 +407,20 @@ export function createStories(scene: Scene, groundAt: (x: number, y: number) => 
       const dist = (s: Standing) => Math.hypot(cam.x - s.spot.x, cam.y, cam.z - s.spot.z);
       const lodOf = (s: Standing) => { const d = dist(s); return d < 18 ? 0 : d < 45 ? 1 : 2; };
       rebuild(show, season, lodOf);
+      // the fires: warm light by night on whatever is near, and its pool on the ground
+      const night = Math.min(1, poolUniforms().uPoolK.value.x), flick = 1 + 0.08 * Math.sin(clock * 9) * Math.sin(clock * 5.3);
+      fireLight.uFireK.value = night * flick;
+      let nf = 0;
+      for (const f of show.standing.values()) {
+        if (!f.prop.fire || nf >= FIRES) continue;
+        const [X, Z] = toWorld(f.spot, f.prop.fire[0], f.prop.fire[2]), y = heightAt(f.spot.x, f.spot.z);
+        fireLight.uFire.value[nf]!.set(X, y + 0.18, Z);
+        o.position.set(X, y + 0.012, Z); o.rotation.set(0, 0, 0); o.scale.setScalar(0.8 * flick); o.updateMatrix();
+        discs.setMatrixAt(nf++, o.matrix);
+      }
+      for (let i = nf; i < FIRES; i++) fireLight.uFire.value[i]!.y = -99;
+      discMat.opacity = 0.26 * night;
+      discs.count = nf; discs.visible = nf > 0 && night > 0.01; discs.instanceMatrix.needsUpdate = true;
       nPuffs = 0;
       drawIdle(show, lodOf);
       for (const [v0, sc] of scenes) {
@@ -373,12 +439,12 @@ export function createStories(scene: Scene, groundAt: (x: number, y: number) => 
         drawScene(s, sc);
       }
       for (let i = cuts.length - 1; i >= 0; i--) { const c = cuts[i]!; if (clock - c.t0 > 0.8) cuts.splice(i, 1); else addPuff(c.x, c.y + 0.15, c.z, clock - c.t0, 'dust', i); }
-      puffs.count = nPuffs; puffs.visible = nPuffs > 0; puffs.instanceMatrix.needsUpdate = true; if (puffs.instanceColor) puffs.instanceColor.needsUpdate = true;
+      puffs.count = nPuffs; puffs.visible = nPuffs > 0; puffs.instanceMatrix.needsUpdate = true; fade.needsUpdate = true; if (puffs.instanceColor) puffs.instanceColor.needsUpdate = true;
     },
     /** Triangles of the standing mesh and of each running scene (for the budget). */
     bubbles,
     triangles: () => ({ idle: (idle?.mesh.geometry.index?.count ?? 0) / 3, standing: (standing?.geometry.index?.count ?? 0) / 3, scenes: [...scenes.values()].map((s) => s.mesh.geometry.index!.count / 3) }),
     /** Drop everything (a new world). */
-    clear(): void { for (const v0 of [...scenes.keys()]) close(v0); if (idle) drop(idle); idle = null; heard.clear(); bubbles.length = 0; key = ''; if (standing) { scene.remove(standing); standing.geometry.dispose(); standing = null; } cuts.length = 0; puffs.count = 0; },
+    clear(): void { for (const v0 of [...scenes.keys()]) close(v0); if (idle) drop(idle); idle = null; heard.clear(); bubbles.length = 0; key = ''; if (standing) { scene.remove(standing); standing.geometry.dispose(); standing = null; } cuts.length = 0; puffs.count = 0; discs.count = 0; },
   };
 }

@@ -42,14 +42,14 @@ export const honeyTree: StoryProp = {
     bees(b) { // a swarm round the stage origin of its own, moved into place by the scene
       for (let k = 0; k < 14; k++) {
         const a = k * 2.4, r = 0.06 + 0.13 * ((k * 0.37) % 1), p: V = [COMB[0] + Math.cos(a) * r, COMB[1] + 0.12 * Math.sin(k * 1.7), COMB[2] + 0.06 + Math.sin(a) * r];
-        ball(b, p, [0.036, 0.03, 0.03], HONEY, 3, 6);
-        ball(b, p, [0.012, 0.032, 0.032], DARK, 3, 6);
-        ball(b, [p[0], p[1] + 0.035, p[2]], [0.02, 0.008, 0.03], CREAM, 2, 5);
+        ball(b, p, [0.016, 0.013, 0.013], HONEY, 5, 8);
+        ball(b, p, [0.0055, 0.014, 0.014], DARK, 5, 8);
+        ball(b, [p[0], p[1] + 0.016, p[2]], [0.009, 0.004, 0.013], CREAM, 3, 6);
       }
     },
     paw(b) { ball(b, [0, 0.03, 0], [0.08, 0.075, 0.08], HONEY); ball(b, [0, -0.05, 0.02], [0.028, 0.055, 0.028], HONEY, 3, 6); },
   },
-  cast: { bear: { beast: CREATURES.bear, scale: 1.9 } },
+  cast: { bear: { beast: CREATURES.bear, scale: 1.25 } },
   play(s, t) {
     const sx = Math.sign(s.entry()[0]) || 1, stand: Point = [sx * 0.36, 0.22], C0: Point = [0, 0.75], a0 = Math.atan2(stand[0], stand[1] - C0[1]);
     const laps = ring(C0[0], C0[1], 0.72, a0, sx * 1.9), sit = laps[laps.length - 1]!;
@@ -84,11 +84,11 @@ export const mushroomRing: StoryProp = {
     ball(b, [0, 0.5, -1.3], [0.11, 0.025, 0.11], PALEWOOD, 2, 10);
   },
   moving: {
-    glow(b) { for (let k = 0; k < 9; k++) { const [x, z, s] = shroom(k); ball(b, [x, 0.175 * s, z], [0.142 * s, 0.082 * s, 0.142 * s], col(0xffe27a), 4, 9); for (let q = 0; q < 4; q++) ball(b, [x + Math.cos(q * 1.57 + k) * 0.08 * s, 0.245 * s, z + Math.sin(q * 1.57 + k) * 0.08 * s], 0.024 * s, col(0xffffff), 2, 5); } },
-    flies(b) { for (let k = 0; k < 16; k++) { const a = k * 2.39, r = 0.25 + 0.75 * ((k * 0.41) % 1); ball(b, [Math.sin(a) * r, 0.35 + 0.45 * ((k * 0.73) % 1), MZ + Math.cos(a) * r], 0.026, col(0xf4ff6a), 2, 5); } },
-    owl(b) { placeCreature(b, CREATURES.owl(), 1, { y: 0.49, z: -1.3, k: 2 }); },
+    glow(b) { b.glow = 0.55; for (let k = 0; k < 9; k++) { const [x, z, s] = shroom(k); ball(b, [x, 0.175 * s, z], [0.142 * s, 0.082 * s, 0.142 * s], col(0xffe27a), 7, 14); for (let q = 0; q < 4; q++) ball(b, [x + Math.cos(q * 1.57 + k) * 0.08 * s, 0.245 * s, z + Math.sin(q * 1.57 + k) * 0.08 * s], 0.024 * s, col(0xffffff), 4, 7); } b.glow = 0; },
+    flies(b) { b.glow = 1; for (let k = 0; k < 16; k++) { const a = k * 2.39, r = 0.25 + 0.75 * ((k * 0.41) % 1); ball(b, [Math.sin(a) * r, 0.35 + 0.45 * ((k * 0.73) % 1), MZ + Math.cos(a) * r], 0.012, col(0xf4ff6a), 4, 7); } b.glow = 0; },
+    owl(b) { placeCreature(b, CREATURES.owl(), 0, { y: 0.49, z: -1.3, k: 0.52 }); },
   },
-  cast: { hogA: { beast: CREATURES.hedgehog, scale: 2.3 }, bunA: { beast: CREATURES.rabbit, scale: 2 }, hogB: { beast: CREATURES.hedgehog, scale: 2.1 }, bunB: { beast: CREATURES.rabbit, scale: 1.8 } },
+  cast: { hogA: { beast: CREATURES.hedgehog, scale: 0.6 }, bunA: { beast: CREATURES.rabbit, scale: 0.44 }, hogB: { beast: CREATURES.hedgehog, scale: 0.55 }, bunB: { beast: CREATURES.rabbit, scale: 0.4 } },
   play(s, t) {
     // the caps light up one after the other, the fireflies gather
     s.part('glow').hide(0, 1.5).hide(27, 32);
@@ -128,10 +128,10 @@ export const acornStash: StoryProp = {
   moving: {
     mound(b) { ball(b, [HOLE[0], 0.02, HOLE[1]], [0.17, 0.085, 0.15], mulc(EARTH, 1.2), 4, 9); for (let k = 0; k < 5; k++) ball(b, [HOLE[0] + Math.cos(k * 1.3) * 0.13, 0.05, HOLE[1] + Math.sin(k * 1.3) * 0.11], 0.035, mulc(EARTH, 0.85), 3, 6); },
     loot(b) { for (let k = 0; k < 6; k++) acorn(b, HOLE[0] + Math.cos(k * 1.9) * (0.1 + 0.05 * k), 0, HOLE[1] + 0.08 + Math.sin(k * 1.9) * (0.08 + 0.02 * k), 1.7); },
-    perched(b) { placeCreature(b, CREATURES.squirrel(), 0, { x: PERCH[0], y: PERCH[1], z: PERCH[2], yaw: 0.9, k: 2 }); },
+    perched(b) { placeCreature(b, CREATURES.squirrel(), 0, { x: PERCH[0], y: PERCH[1], z: PERCH[2], yaw: 0.9, k: 0.6 }); },
     shot(b) { acorn(b, 0, 0, 0, 4.2); },
   },
-  cast: { squirrel: { beast: CREATURES.squirrel, scale: 2.1 }, boar: { beast: CREATURES.boar, scale: 1.8 } },
+  cast: { squirrel: { beast: CREATURES.squirrel, scale: 0.6 }, boar: { beast: CREATURES.boar, scale: 1.1 } },
   play(s, t) {
     const sx = Math.sign(s.entry()[0]) || 1, dig: Point = [HOLE[0] + sx * 0.34, HOLE[1]], by: Point = [HOLE[0] - 0.06, HOLE[1] - 0.26], foot: Point = [ASH[0] + 0.12, ASH[2] + 0.36];
     // the squirrel buries with great care, looks about, pats it down, and goes; the boar digs it all up
@@ -174,7 +174,7 @@ export const logBridge: StoryProp = {
       for (const s of [-1, 1]) for (const [k, c] of [[0.8, PALEWOOD], [0.42, WOOD]] as const) ball(b, [s * (LL + 0.035 + (0.8 - k) * 0.02), y - 0.012, 0], [0.02, LR * k * 0.7, LR * k], c, 3, 10);
     },
   },
-  cast: { deer: { beast: CREATURES.stag, scale: 1.45 }, badger: { beast: CREATURES.badger, scale: 1.9 }, otter: { beast: CREATURES.otter, scale: 2 } },
+  cast: { deer: { beast: CREATURES.stag, scale: 1.25 }, badger: { beast: CREATURES.badger, scale: 1.3 }, otter: { beast: CREATURES.otter, scale: 1.3 } },
   play(s, t) {
     const deer = s.actor('deer').walk(0.4, 2.8, [[-2.4, 0.1], [-1.3, 0]]).walk(2.8, 7, [[-0.36, 0]]).say('alarm', 7.4)
       // head to head: neither gives way

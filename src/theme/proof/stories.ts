@@ -1,9 +1,10 @@
 // The proof world's one story (R15 #220): a camper by a fire, a bear after the picnic basket. It exercises the verbs; real worlds bring five each.
+import { fireBase, fireLife, fireParts } from '../fire';
 import { CREATURES } from '../creatures';
-import { beam, blob, col, dome, type Builder, type V } from '../geo';
+import { beam, blob, col, type Builder, type V } from '../geo';
 import type { StoryKit, StoryProp } from '../stories';
 
-const CANVAS = col(0xe8a54a), LINING = col(0x8a5530), WOOD = col(0x8a5a36), ASH = col(0x55504c), STONE = col(0xb4aca4), FLAME = col(0xff8a2a), CORE = col(0xffd860), WICKER = col(0xc89558), CLOTH = col(0xd9534a), APPLE = col(0xc8362e);
+const CANVAS = col(0xe8a54a), LINING = col(0x8a5530), WOOD = col(0x8a5a36), WICKER = col(0xc89558), CLOTH = col(0xd9534a), APPLE = col(0xc8362e);
 /** Tent: ridge along z from TZ0 to TZ1, half width TW, height TH. */
 const TW = 0.4, TH = 0.62, TZ0 = -0.98, TZ1 = -0.34;
 
@@ -20,28 +21,20 @@ const camp: StoryProp = {
   icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19 12 5l9 14H3zM12 19l-3-5-3 5"/></svg>',
   build(b, { lod }) {
     tent(b);
-    const [fx, , fz] = FIRE;
-    if (lod < 2) for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2; blob(b, [fx + Math.cos(a) * 0.13, 0.025, fz + Math.sin(a) * 0.13], [0.042, 0.035, 0.042], () => STONE, { rows: 3, cols: 6 }); }
-    blob(b, [fx, 0.008, fz], [0.11, 0.012, 0.11], () => ASH, { rows: 2, cols: 8 });
-    for (const a of [0.4, 2.5]) beam(b, [fx - Math.cos(a) * 0.1, 0.035, fz - Math.sin(a) * 0.1], [fx + Math.cos(a) * 0.1, 0.055, fz + Math.sin(a) * 0.1], 0.04, 0.04, 0.015, () => WOOD);
+    fireBase(b, FIRE, 0.75, lod);
     const [x, , z] = BASKET;
     blob(b, [x, 0.055, z], [0.11, 0.065, 0.085], () => WICKER, { rows: 4, cols: 10 });
     if (lod < 2) blob(b, [x, 0.105, z], [0.1, 0.022, 0.078], () => CLOTH, { rows: 3, cols: 10 });
   },
   moving: {
-    flame(b) {
-      const [x, , z] = FIRE;
-      dome(b, [x, 0.035, z], [0, 1, 0], [1, 0, 0], 0.075, 0.075, 0.2, (i) => (i < 2 ? FLAME : CORE), 4, 8);
-    },
+    ...fireParts(FIRE, 0.75),
     flap(b) { // (the tent's front, shut while the camper hides)
       b.add([[[-TW * 0.92, 0.01, TZ1], [-0.01, TH - 0.04, TZ1]], [[TW * 0.92, 0.01, TZ1], [0.01, TH - 0.04, TZ1]]], () => CANVAS, { out: [0, 0, 1] });
       beam(b, [0, 0.01, TZ1 + 0.008], [0, TH - 0.08, TZ1 + 0.008], 0.018, 0.018, 0.006, () => LINING);
     },
   },
-  idle(s, t) {
-    s.part('flame').scale(0, 0, 1 + 0.14 * Math.sin(t * 11) * Math.sin(t * 4.3));
-    for (let k = Math.floor(t / 0.55), i = 0; i < 3 && k >= 0; i++, k--) s.puff(FIRE[0], 0.24, FIRE[2], k * 0.55, 'smoke');
-  },
+  fire: FIRE,
+  idle: (s, t) => fireLife(s, FIRE, 0.75, t),
   cast: {
     camper: { person: 1 },
     bear: { beast: CREATURES.bear, scale: 0.95 },

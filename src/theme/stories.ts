@@ -8,7 +8,7 @@ import type { Character } from './people';
 export type Point = [x: number, z: number];
 export type Point3 = [x: number, y: number, z: number];
 export type PoseName = 'sit' | 'crouch' | 'reach' | 'cheer' | 'sleep' | 'eat' | 'point' | 'fall' | 'swim';
-export type PuffKind = 'smoke' | 'splash' | 'dust' | 'spark' | 'heart' | 'alarm';
+export type PuffKind = 'smoke' | 'splash' | 'dust' | 'spark' | 'heart' | 'alarm' | 'wisp';
 /** What `say` shows: the game's own mood bubbles. */
 export type SayMood = 'alarm' | 'heart' | 'happy' | 'question' | 'angry' | 'music' | 'sleep';
 /** The small shared set of scene sounds (audio/engine.ts). */
@@ -85,6 +85,8 @@ export interface StoryProp {
   /** Small life of the moving parts (flame, flag) while resting and in scenes: `s.part` and `s.puff` only, no cast; t runs for ever. Cheap. */
   idle?(s: Stage, t: number): void;
   cast: Record<string, Actor>;
+  /** Where the prop's camp fire burns (theme/fire.ts): the renderer lights the ground and what is near by night. */
+  fire?: Point3;
   /** Seconds. */
   length: number;
   play(s: Stage, t: number): void;
