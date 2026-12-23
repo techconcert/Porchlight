@@ -43,7 +43,21 @@ function eye(b: Builder, p: V, side: number, r: number): void {
 }
 
 const DOLPHIN: readonly St[] = [[-0.29, 0, 0.014, 0.014, 0.01], [-0.2, 0, 0.032, 0.03, 0.022], [-0.08, 0, 0.07, 0.064, 0.056], [0.05, 0, 0.084, 0.078, 0.07], [0.14, 0, 0.072, 0.066, 0.058], [0.2, -0.004, 0.056, 0.047, 0.043], [0.228, -0.022, 0.022, 0.024, 0.024], [0.29, -0.028, 0.015, 0.016, 0.016], [0.315, -0.028, 0.003, 0.003, 0.003]];
-export function dolphin(b: Builder, lod: number, back: RGB): void {
+/** Draw with the body bent: everything behind x0 goes `d` off along the axis at the tail tip (x1), more the further back. */
+function bent(b: Builder, axis: 1 | 2, d: number, x0: number, x1: number, draw: () => void): void {
+  const prev = b.xf;
+  b.xf = (p) => { const u = Math.max(0, (x0 - p[0]) / (x0 - x1)), q: V = [p[0], p[1], p[2]]; q[axis] += d * u * u; return prev(q); };
+  draw();
+  b.xf = prev;
+}
+/** The swim beat's three shapes (tail to one side, straight, to the other): which one shows at second t. */
+export const beat = (t: number, rate = 9): number => [0, 1, 2, 1][Math.floor(t * rate) % 4]!;
+
+/** `wave`: -1, 0 or 1, the flukes down, level or up. */
+export function dolphin(b: Builder, lod: number, back: RGB, wave = 0): void {
+  bent(b, 1, wave * 0.085, 0.09, -0.34, () => dolphinShape(b, lod, back));
+}
+function dolphinShape(b: Builder, lod: number, back: RGB): void {
   const flank = mixc(back, WHITE, 0.4), belly = col(0xf4f7f4);
   body(b, DOLPHIN, lod, (_x, up) => (up > 0.45 ? back : up > -0.25 ? mixc(flank, back, smooth(0.1, 0.45, up)) : mixc(belly, flank, smooth(-0.55, -0.25, up))));
   // the hooked dorsal fin, the two flippers low on the chest, the flat tail flukes
@@ -62,7 +76,10 @@ const SHARK: readonly St[] = [[-0.45, 0.02, 0.022, 0.022, 0.014], [-0.32, 0.005,
 const JAW: readonly St[] = [[0.2, -0.05, 0.02, 0.055, 0.092], [0.3, -0.05, 0.01, 0.052, 0.09], [0.42, -0.028, 0.01, 0.032, 0.06], [0.5, -0.018, 0.008, 0.016, 0.026]];
 const HINGE: V = [0.22, -0.04, 0];
 /** The shark, its jaw dropped by `gape` radians: five gill slits, tall dorsal, long pectorals, the tail upright with the upper lobe long. */
-export function shark(b: Builder, lod: number, gape: number): void {
+export function shark(b: Builder, lod: number, gape: number, wave = 0): void {
+  bent(b, 2, wave * 0.14, 0.15, -0.65, () => sharkShape(b, lod, gape));
+}
+function sharkShape(b: Builder, lod: number, gape: number): void {
   const grey = col(0x52708a), belly = col(0xf2f0e8), maw = col(0x8a2030), tooth = col(0xfffef4);
   body(b, SHARK, lod, (x, up) => (x > 0.27 && x < 0.56 && up < -0.55 ? maw : up > -0.12 ? mulc(grey, 0.92 + 0.14 * smooth(0, 1, up)) : mixc(belly, grey, smooth(-0.3, -0.12, up))));
   fin(b, [[0.13, 0.125, 0], [0.04, 0.24, 0], [-0.075, 0.33, 0]], [[-0.1, 0.11, 0], [-0.07, 0.2, 0], [-0.079, 0.328, 0]], [0, 0, 1], 0.022, grey);

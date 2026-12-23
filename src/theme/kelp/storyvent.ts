@@ -3,7 +3,7 @@ import { blob, circleSec, col, mixc, mulc, rnd, smooth, sweep, type Builder, typ
 import type { Point, StoryProp } from '../stories';
 import { icon, TAU } from '../wildwood/storykit';
 import { kelpCast } from './cast';
-import { dolphin } from './storyswim';
+import { beat, dolphin } from './storyswim';
 
 const ROCK = col(0x6c5e54), FOOT = col(0x8a8176), CRUST = col(0xd89a4a), EMBER = col(0xff7a1e), WORM = col(0xf2ead8), PLUME = col(0xe8303c);
 /** The race course: a long oval turned by TILT; its near straight goes through the three rings. */
@@ -59,7 +59,7 @@ export const ringVent: StoryProp = {
   moving: {
     ring0: (b, { lod }) => hoop(b, lod, R), ring1: (b, { lod }) => hoop(b, lod, R), ring2: (b, { lod }) => hoop(b, lod, R),
     trap: (b, { lod }) => hoop(b, lod, 0.125, true),
-    dolA: (b, { lod }) => dolphin(b, lod, col(0x2f6ea8)), dolB: (b, { lod }) => dolphin(b, lod, col(0x6a5a9e)),
+    ...Object.fromEntries([['dolA', 0x2f6ea8], ['dolB', 0x6a5a9e]].flatMap(([name, back]) => [-1, 0, 1].map((wave, j) => [`${name}${j}`, (b: Builder, { lod }: { lod: 0 | 1 }) => dolphin(b, lod, col(back as number), wave)]))),
   },
   cast: { diver: { person: kelpCast[1]! } },
   play(s, t) {
@@ -83,7 +83,8 @@ export const ringVent: StoryProp = {
         x += (poke[0] - x) * go; y += (poke[1] - y) * go; z += (poke[2] - z) * go;
         if (go > 0.5) { yaw = sx > 0 ? 0 : Math.PI; pitch = 0.1; }
       }
-      s.part(name).hide(0, 3.2 + lag * 0.3).hide(33, 34).turn(0, 0, 0, yaw, pitch).move(0, 0, x, y, z).scale(0, 0, 0.3 + 0.7 * inn * (1 - 0.7 * k(31.5, 33)));
+      // one body per shape of the tail beat, all in the same place, one of them showing
+      for (let j = 0; j < 3; j++) s.part(`${name}${j}`).hide(0, j === beat(t + lag * 0.2) ? 3.2 + lag * 0.3 : 34).hide(33, 34).turn(0, 0, 0, yaw, pitch).move(0, 0, x, y, z).scale(0, 0, 0.3 + 0.7 * inn * (1 - 0.7 * k(31.5, 33)));
     }
     for (let n = 0; n < 8; n++) { const at = 7.6 + n * 1.3; const p = course(((at - 5) / 5.2) * TAU); if (at < 23) s.puff(p.x, H + 0.1, p.z, at, 'splash'); }
     // the diver: watches, cheers, has an idea, swims up into the middle ring and it shrinks round his middle

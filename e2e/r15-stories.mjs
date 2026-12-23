@@ -98,12 +98,28 @@ await f.wait(1500);
 await f.page.click('[data-tool="props"]');
 const list = () => f.page.evaluate(() => window.porchlight.stories.list.map((p) => ({ v: p.v, id: p.id, t: +p.t.toFixed(1) })));
 const xy = () => f.page.evaluate(() => { const h = window.porchlight.stories.list[0], { view, V3 } = window.porchlight, p = new V3(h.x, h.y + 0.25, h.z).project(view.camera); return [((p.x + 1) / 2) * 960, ((1 - p.y) / 2) * 640]; });
-for (const [x, y] of [[480, 340], [430, 300], [560, 380]]) { await f.page.mouse.click(x, y); await f.wait(600); if ((await list()).length) break; }
+// the first prop may need something beside it (Cloudrest's jar a home): find a good spot with a cottage built, and click on that
+const spot = await f.page.evaluate(() => {
+  const { stories: h, grid, occ, edit } = window.porchlight, P = grid.positions, far = (u) => Math.hypot(P[u * 2], P[u * 2 + 1]);
+  for (const p of [...h.list]) h.remove(p.v);
+  let v = h.place(0);
+  if (v < 0) for (const u of Array.from({ length: grid.vertexCount }, (_, u) => u).sort((a, b) => far(a) - far(b)).slice(0, 40)) { if (!edit(u, 'add', () => occ.addHouse(u))) continue; v = h.place(0); if (v >= 0) break; }
+  const at = h.list.find((p) => p.v === v);
+  if (!at) return null;
+  h.remove(v);
+  return [P[v * 2], at.y, -P[v * 2 + 1]];
+});
+if (spot) {
+  await f.view([spot[0], 14, spot[2] + 18], [spot[0], 0, spot[2]]);
+  await f.wait(1500);
+  const [x, y] = await f.page.evaluate(([x, y, z]) => { const { view, V3 } = window.porchlight, p = new V3(x, y, z).project(view.camera); return [((p.x + 1) / 2) * 960, ((1 - p.y) / 2) * 640]; }, spot);
+  await f.page.mouse.click(x, y); await f.wait(600);
+}
 console.log('placed by click', JSON.stringify(await list()));
 await f.page.screenshot({ path: `${out}/tool.png` });
 await f.page.click('[data-tool="house"]');
 await f.page.evaluate(() => { window.porchlight.clock.speed = 1; });
-await f.page.mouse.click(...(await xy()));
+if ((await list()).length) await f.page.mouse.click(...(await xy()));
 await f.wait(1500);
 console.log('after a tap', JSON.stringify(await list()));
 await f.wait(2500); // (autosave)

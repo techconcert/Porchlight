@@ -3,7 +3,7 @@ import { beam, blob, circleSec, col, mixc, mulc, rnd, smooth, sweep, type Builde
 import type { Point, StoryProp } from '../stories';
 import { icon, TAU } from '../wildwood/storykit';
 import { kelpCast } from './cast';
-import { cleaner, shark } from './storyswim';
+import { beat, cleaner, shark } from './storyswim';
 
 const WOOD = col(0x8c5230), WOOD2 = col(0x6e3c26), OLD = col(0xa9744a), DARKW = col(0x46281c), SAIL = col(0xf0e4c8), RED = col(0xd8483c), WEED = col(0x3f9a54), WEEDL = col(0x8fc258), IRON = col(0x3c4a52), BRASS = col(0xf0b030);
 /** The hull lies along x from the stern (-1) to the stem (1.05). */
@@ -87,7 +87,7 @@ export const shipwreck: StoryProp = {
   icon: icon('M3 15l3 5h11l4-7M7 15l-1-4M11 15V4l6 5h-6M15 15v-3'),
   build(b, { lod }) { big(b, K, () => wreck(b, lod)); },
   moving: {
-    shark: (b, { lod }) => big(b, K, () => shark(b, lod, 0.12)), gape: (b, { lod }) => big(b, K, () => shark(b, lod, 0.85)),
+    shark0: (b, { lod }) => big(b, K, () => shark(b, lod, 0.12, -1)), shark1: (b, { lod }) => big(b, K, () => shark(b, lod, 0.12)), shark2: (b, { lod }) => big(b, K, () => shark(b, lod, 0.12, 1)), gape: (b, { lod }) => big(b, K, () => shark(b, lod, 0.85)),
     fishA: (b, { lod }) => big(b, 1.4, () => cleaner(b, lod)), fishB: (b, { lod }) => big(b, 1.4, () => cleaner(b, lod)), fishC: (b, { lod }) => big(b, 1.4, () => cleaner(b, lod)),
   },
   cast: { diver: { person: kelpCast[0]! }, mate: { person: kelpCast[2]! } },
@@ -105,8 +105,9 @@ export const shipwreck: StoryProp = {
     x += -1.3 * (1 - come) + leave * 2.2; y += 0.4 * (1 - come) + leave * 0.55;
     const open = t >= 17 && t < 29.6, giggle = t > 22 && t < 26 ? 0.025 * Math.sin(t * 15) : 0;
     const spin = k(30, 31.5) * TAU;
-    for (const name of ['shark', 'gape']) s.part(name).hide(0, 4).hide(36, 38).turn(0, 0, giggle, yaw + spin, 0.03 * Math.sin(t * 3) + 0.22 * stop * (1 - leave) + leave * 0.25).move(0, 0, x * K, (y + 0.012 * Math.sin(t * 2.2)) * K, z * K).scale(0, 0, 0.5 + 0.5 * come * (1 - 0.6 * k(34.5, 36)));
-    s.part(open ? 'shark' : 'gape').hide(0, 38);
+    // the tail beats as it swims (one of three shapes showing), slower once it has stopped
+    const shows = open ? 'gape' : `shark${beat(t, stop > 0.9 && leave === 0 ? 3 : 7)}`;
+    for (const name of ['shark0', 'shark1', 'shark2', 'gape']) s.part(name).hide(0, name === shows ? 4 : 38).hide(36, 38).turn(0, 0, giggle, yaw + spin, 0.03 * Math.sin(t * 3) + 0.22 * stop * (1 - leave) + leave * 0.25).move(0, 0, x * K, (y + 0.012 * Math.sin(t * 2.2)) * K, z * K).scale(0, 0, 0.5 + 0.5 * come * (1 - 0.6 * k(34.5, 36)));
     // the cleaners: out from the ribs, into the mouth, busy, and home again
     (['fishA', 'fishB', 'fishC'] as const).forEach((name, i) => {
       const go = k(17.5 + i * 0.7, 19.5 + i * 0.7), back = k(28 + i * 0.3, 29.8 + i * 0.3), at = go * (1 - back);
