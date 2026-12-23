@@ -1,4 +1,5 @@
 import type { Tool } from '../theme/types';
+import type { StorySound } from '../theme/stories';
 import type { SoundKit } from '../theme/kits';
 import { activeWorld } from '../theme/registry';
 
@@ -105,6 +106,29 @@ export function createEngine(kit: SoundKit) {
     }
   }
 
+  /** A filtered burst of the noise buffer. */
+  const hiss = (at: number, dur: number, vol: number, type: BiquadFilterType, hz: number, to: AudioNode, glide = hz, attack = 0.01) => {
+    const s = ctx.createBufferSource(), f = filter(type, hz, 1.2), g = gain(0.0001, to);
+    s.buffer = buf; s.loop = true; if (glide !== hz) { f.frequency.setValueAtTime(hz, at); f.frequency.exponentialRampToValueAtTime(glide, at + dur); }
+    g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(vol, at + attack); g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+    s.connect(f); f.connect(g); s.start(at, Math.random() * 3); s.stop(at + dur + 0.05);
+  };
+  /** The story scenes' sounds (R15): short and soft. */
+  const voices: Record<StorySound, (t: number, to: AudioNode) => void> = {
+    growl: (t, to) => { for (const d of [0, 0.22]) { tone(95, t + d, 0.3, 0.22, 'sawtooth', to, 62, 0.05); hiss(t + d, 0.3, 0.2, 'lowpass', 320, to); } },
+    bark: (t, to) => { for (const d of [0, 0.18]) { tone(520, t + d, 0.1, 0.18, 'square', to, 260); hiss(t + d, 0.08, 0.15, 'bandpass', 900, to); } },
+    pop: (t, to) => tone(380, t, 0.09, 0.3, 'sine', to, 900, 0.004),
+    splash: (t, to) => { hiss(t, 0.45, 0.45, 'bandpass', 1600, to, 500); hiss(t + 0.08, 0.3, 0.2, 'highpass', 2500, to); },
+    whoosh: (t, to) => hiss(t, 0.5, 0.35, 'bandpass', 300, to, 2200, 0.2),
+    squeak: (t, to) => { tone(1400, t, 0.09, 0.1, 'sine', to, 2100); tone(1700, t + 0.11, 0.09, 0.08, 'sine', to, 2300); },
+    cheer: (t, to) => { for (const [d, f] of [[0, 523], [0.09, 659], [0.18, 784], [0.27, 1047]] as const) tone(f, t + d, 0.25, 0.1, 'triangle', to, f * 1.03); hiss(t, 0.7, 0.12, 'bandpass', 1500, to, 1500, 0.2); },
+    gasp: (t, to) => hiss(t, 0.3, 0.3, 'bandpass', 800, to, 2000, 0.18),
+    music: (t, to) => { for (const [i, f] of [587, 659, 784, 659, 880].entries()) tone(f, t + i * 0.2, 0.3, 0.12, 'triangle', to); },
+    thud: (t, to) => { tone(130, t, 0.18, 0.4, 'sine', to, 50, 0.004); hiss(t, 0.1, 0.2, 'lowpass', 400, to); },
+    bleat: (t, to) => { for (let i = 0; i < 4; i++) tone(440 - i * 15, t + i * 0.085, 0.11, 0.09, 'sawtooth', to, 400 - i * 15, 0.02); },
+    honk: (t, to) => { for (const d of [0, 0.25]) { tone(311, t + d, 0.18, 0.12, 'square', to, 300, 0.02); tone(370, t + d, 0.18, 0.08, 'square', to, 360, 0.02); } },
+  };
+
   let lastChime = -1;
   return {
     ctx,
@@ -113,6 +137,14 @@ export function createEngine(kit: SoundKit) {
     /** Set a layer's gain (smoothed again in the audio thread, so a step in `v` never clicks). */
     setLayer(k: string, v: number) { layers[k]?.gain.setTargetAtTime(v, ctx.currentTime, 0.25); },
     fire(e: string) { events[e]?.(); },
+    /** A story scene's sound at loudness 0..1 and side -1 (left) .. 1. */
+    voice(name: StorySound, level: number, pan: number) {
+      if (ctx.state !== 'running' || level <= 0.01) return;
+      const g = gain(level), p = ctx.createStereoPanner();
+      p.pan.value = pan; g.connect(p); p.connect(bus);
+      voices[name](now(), g);
+      window.setTimeout(() => p.disconnect(), 2000);
+    },
     /** Soft chime for a placement (pitch per tool), a soft pop for Demolish. */
     chime(tool: Tool) {
       const t = now();

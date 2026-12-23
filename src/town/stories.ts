@@ -1,7 +1,8 @@
 // Story props (R15 #220, docs/specs/story-props.md): where a prop may stand, the town's running scenes, and the pure posing behind the `Stage` verbs. No three.js here.
 import { LAND, locateVertex, type Grid } from '../grid/grid';
 import type { Occupancy } from '../grid/occupancy';
-import type { PoseName, PuffKind, Point, Stage, StoryProp, StoryWeather, ActorVerbs, PartVerbs } from '../theme/stories';
+import type { PoseName, PuffKind, Point, Stage, StoryProp, StoryWeather, ActorVerbs, PartVerbs, SayMood, StorySound } from '../theme/stories';
+import type { Mood } from './life';
 import type { Season } from './season';
 
 export const STORY_RIM = 2.4, MAX_STORIES = 12, MAX_SCENES = 2;
@@ -88,8 +89,12 @@ export interface ActorPose {
   holding: string | null;
 }
 export interface PartPose { turn: [number, number, number]; move: [number, number, number]; scale: number; visible: boolean }
-export interface Puff { x: number; y: number; z: number; t0: number; kind: PuffKind; actor?: string }
-export interface Pose { actors: Record<string, ActorPose>; parts: Record<string, PartPose>; puffs: Puff[]; sounds: { name: string; t0: number }[] }
+export interface Puff { x: number; y: number; z: number; t0: number; kind: PuffKind }
+export interface Say { actor: string; mood: Mood; t0: number }
+export interface Pose { actors: Record<string, ActorPose>; parts: Record<string, PartPose>; puffs: Puff[]; says: Say[]; sounds: { name: StorySound; t0: number }[] }
+/** Seconds a mood bubble shows. */
+export const SAY_SECONDS = 2.2;
+const MOODS: Record<SayMood, Mood> = { alarm: 'alarm', heart: 'heart', happy: 'happy', question: 'question', angry: 'angry', music: 'note', sleep: 'zzz' };
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const ease = (v: number) => { const t = clamp01(v); return t * t * (3 - 2 * t); };
@@ -103,8 +108,9 @@ function along(path: Point[], lens: number[], d: number): Point {
 }
 
 /** Everything on the stage at second t of a run. A pure function: nothing is carried over from frame to frame. */
-export function pose(prop: StoryProp, seed: number, t: number, entry = Math.PI / 2): Pose {
-  const actors: Record<string, ActorPose> = {}, parts: Record<string, PartPose> = {}, puffs: Puff[] = [], sounds: Pose['sounds'] = [];
+/** `resting`: only the prop's `idle`. */
+export function pose(prop: StoryProp, seed: number, t: number, entry = Math.PI / 2, resting = false): Pose {
+  const actors: Record<string, ActorPose> = {}, parts: Record<string, PartPose> = {}, puffs: Puff[] = [], sounds: Pose['sounds'] = [], says: Say[] = [];
   const hops: Record<string, number> = {};
   const rim = STORY_RIM, onRim = (p: Point) => Math.hypot(p[0], p[1]) >= rim - 0.1;
   const actor = (name: string): ActorVerbs => {
@@ -130,7 +136,12 @@ export function pose(prop: StoryProp, seed: number, t: number, entry = Math.PI /
       pose(p, t0, t1) { const w = Math.min(ease((t - t0) / 0.3), ease((t1 - t) / 0.3)); if (w > 0) a.poses[p] = w; return v; },
       look(x, z, t0 = 0) { if (t >= t0) a.yaw = turnTo(a.yaw, Math.atan2(x - a.x, z - a.z), ease((t - t0) / 0.35)); return v; },
       hold(thing, t0 = 0, t1 = Infinity) { if (t >= t0 && t < t1) a.holding = thing; return v; },
-      say(mood, t0) { if (t >= t0 && t < t0 + 1.6 && a.visible) puffs.push({ x: a.x, y: 0.68, z: a.z, t0, kind: mood, actor: name }); return v; },
+      say(mood, t0) {
+        if (t < t0 || !a.visible) return v;
+        if (!(mood in MOODS)) stage.puff(a.x, a.y + 0.68, a.z, t0, mood as PuffKind);
+        else if (t < t0 + SAY_SECONDS) says.push({ actor: name, mood: MOODS[mood as SayMood], t0 });
+        return v;
+      },
     };
     return v;
   };
@@ -154,9 +165,10 @@ export function pose(prop: StoryProp, seed: number, t: number, entry = Math.PI /
     puff: (x, y, z, t0, kind) => { if (t >= t0 && t < t0 + 1.6) puffs.push({ x, y, z, t0, kind }); },
     sound: (name, t0) => { if (t >= t0) sounds.push({ name, t0 }); },
   };
-  prop.play(stage, t);
+  prop.idle?.(stage, t);
+  if (!resting) prop.play(stage, t);
   for (const [name, y] of Object.entries(hops)) actors[name]!.y = y;
-  return { actors, parts, puffs, sounds };
+  return { actors, parts, puffs, says, sounds };
 }
 
 // ---- the town's list and its clock

@@ -38,13 +38,16 @@ const camp: StoryProp = {
       beam(b, [0, 0.01, TZ1 + 0.008], [0, TH - 0.08, TZ1 + 0.008], 0.018, 0.018, 0.006, () => LINING);
     },
   },
+  idle(s, t) {
+    s.part('flame').scale(0, 0, 1 + 0.14 * Math.sin(t * 11) * Math.sin(t * 4.3));
+    for (let k = Math.floor(t / 0.55), i = 0; i < 3 && k >= 0; i++, k--) s.puff(FIRE[0], 0.24, FIRE[2], k * 0.55, 'smoke');
+  },
   cast: {
     camper: { person: 1 },
     bear: { beast: CREATURES.bear, scale: 0.95 },
     apple: { thing: (b) => { blob(b, [0, 0.03, 0], [0.034, 0.032, 0.034], () => APPLE, { rows: 4, cols: 8 }); beam(b, [0, 0.055, 0], [0.008, 0.08, 0], 0.008, 0.008, 0.003, () => WOOD); } },
   },
-  play(s, t) {
-    s.part('flame').scale(0, 0, 1 + 0.14 * Math.sin(t * 11) * Math.sin(t * 4.3));
+  play(s) {
     const inside: [number, number] = [0, -0.68], door: [number, number] = [0, -0.2], seat: [number, number] = [-0.55, 0.36];
     const side = Math.sign(s.entry()[0]) || 1;
     // the camper comes out, sits by the fire, sees the bear, bolts into the tent and peeks out when it has gone
@@ -58,8 +61,9 @@ const camp: StoryProp = {
       .hold('apple', 15, 20.6).look(0, -0.6, 18.8).walk(20.4, 26.5, [s.entry(1.25, -0.1), s.entry()]);
     s.actor('apple').at(BASKET[0], BASKET[2], 0, 0).hide(0, 15).hide(20.6, 31);
     for (let k = 12.6; k < 18; k += 1.1) s.puff(BASKET[0] + side * 0.04, 0.14, BASKET[2], k, 'dust');
-    for (let k = 0; k < 31; k += 0.55) s.puff(FIRE[0], 0.24, FIRE[2], k, 'smoke');
-    s.sound('growl', 8.5);
+    s.sound('gasp', 8.7);
+    s.sound('growl', 9.4);
+    s.sound('cheer', 26.8);
   },
 };
 export const proofStories: StoryKit = { props: [camp] };

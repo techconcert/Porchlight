@@ -6,8 +6,9 @@ import { theme } from '../theme';
 import { Builder, col } from '../theme/geo';
 import { buildPerson, castMember, PART } from '../theme/people';
 import { buildCreature, RIG } from '../theme/creatures';
-import type { Actor, StoryProp } from '../theme/stories';
-import { pose, toWorld, type ActorPose, type Pose, type Puff, type Standing, type StoryShow } from '../town/stories';
+import type { Actor, StoryProp, StorySound } from '../theme/stories';
+import type { Bubble } from '../town/life';
+import { pose, SAY_SECONDS, toWorld, type ActorPose, type PartPose, type Pose, type Puff, type Standing, type StoryShow } from '../town/stories';
 import type { Season } from '../town/season';
 import { withPools } from './pools';
 import { withSeason } from './season';
@@ -154,9 +155,11 @@ function poseBeast(bones: Bone[], rest: Rigged, p: ActorPose, t: number): void {
   bones[3]!.rotation.y = Math.sin(walk > 0 ? phase * 0.8 : t * 2) * 0.22;
 }
 
-interface Scene3 { mesh: SkinnedMesh; rigs: { name: string; part: boolean; rig: Rigged; bones: Bone[] }[]; seed: number; lod: number }
+interface Skinned { mesh: SkinnedMesh; rigs: { name: string; part: boolean; rig: Rigged; bones: Bone[] }[] }
+type Scene3 = Skinned & { seed: number; lod: number };
+type Item = { name: string; part: boolean; rig: Rigged };
 
-export function createStories(scene: Scene, groundAt: (x: number, y: number) => number) {
+export function createStories(scene: Scene, groundAt: (x: number, y: number) => number, onSound: (name: StorySound, x: number, y: number, z: number) => void = () => {}) {
   const material = () => withSkyOcc(withSeason(withPools(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide })), 'prop'));
   const mat = material();
   let standing: Mesh | null = null, key = '';
@@ -167,6 +170,13 @@ export function createStories(scene: Scene, groundAt: (x: number, y: number) => 
   /** Poofs where a scene was cut short. */
   const cuts: { x: number; y: number; z: number; t0: number }[] = [];
   let clock = 0;
+  /** The moving parts of resting props that have an `idle`: one skinned mesh for all of them. */
+  let idle: (Skinned & { key: string; of: Standing[] }) | null = null;
+  /** Mood bubbles of the running scenes, this frame. */
+  const bubbles: Bubble[] = [];
+  /** How far each running scene's sounds have played. */
+  const heard = new Map<number, { seed: number; t: number }>();
+  const idles = (s: Standing, lod: number) => !!s.prop.idle && !!s.prop.moving && s.t < 0 && lod < 2;
 
   /** All standing props in one mesh; a running prop's moving parts are in its scene instead. */
   function rebuild(show: StoryShow, season: Season, lodOf: (s: Standing) => 0 | 1 | 2): void {
@@ -179,7 +189,7 @@ export function createStories(scene: Scene, groundAt: (x: number, y: number) => 
     const parts = list.map((s) => {
       const b = new Builder(), lod = lodOf(s);
       s.prop.build(b, { lod, season, variant: s.v % 4 });
-      if (s.t < 0 && lod < 2) for (const [name, build] of Object.entries(s.prop.moving ?? {})) if (restVisible(s.prop, name)) build(b, { lod: lod as 0 | 1 });
+      if (s.t < 0 && lod < 2 && !idles(s, lod)) for (const [name, build] of Object.entries(s.prop.moving ?? {})) if (restVisible(s.prop, name)) build(b, { lod: lod as 0 | 1 });
       const g = b.geometry();
       g.deleteAttribute('aRig'); g.deleteAttribute('aLeaf');
       return g.applyMatrix4(m.makeRotationY(s.spot.yaw).setPosition(s.spot.x, groundAt(s.spot.x, -s.spot.z), s.spot.z));
@@ -190,11 +200,13 @@ export function createStories(scene: Scene, groundAt: (x: number, y: number) => 
     standing = mesh;
   }
 
-  function open(s: Standing, lod: number): Scene3 {
-    const items = [
-      ...Object.entries(s.prop.moving ?? {}).map(([name, build]) => ({ name, part: true, rig: solid((b) => build(b, { lod: lod as 0 | 1 })) })),
-      ...Object.entries(s.prop.cast).map(([name, a]) => ({ name, part: false, rig: 'person' in a ? person(a, lod) : 'beast' in a ? beast(a, lod) : solid((b) => a.thing(b, { lod: lod as 0 | 1 })) })),
-    ];
+  const partItems = (s: Standing, lod: number): Item[] => Object.entries(s.prop.moving ?? {}).map(([name, build]) => ({ name, part: true, rig: solid((b) => build(b, { lod: lod as 0 | 1 })) }));
+  const open = (s: Standing, lod: number): Scene3 => ({
+    ...skinned([...partItems(s, lod), ...Object.entries(s.prop.cast).map(([name, a]) => ({ name, part: false, rig: 'person' in a ? person(a, lod) : 'beast' in a ? beast(a, lod) : solid((b) => a.thing(b, { lod: lod as 0 | 1 })) }))]),
+    seed: s.seed, lod,
+  });
+
+  function skinned(items: Item[]): Skinned {
     const all: Bone[] = [], roots: Bone[] = [];
     const rigs = items.map((it) => {
       const base = all.length;
@@ -215,9 +227,32 @@ export function createStories(scene: Scene, groundAt: (x: number, y: number) => 
     mesh.bind(new Skeleton(all), new Matrix4());
     mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.raycast = () => {};
     scene.add(mesh);
-    return { mesh, rigs, seed: s.seed, lod };
+    return { mesh, rigs };
   }
-  const close = (v0: number) => { const sc = scenes.get(v0)!; scene.remove(sc.mesh); sc.mesh.geometry.dispose(); sc.mesh.skeleton.dispose(); scenes.delete(v0); };
+  const drop = (sk: Skinned) => { scene.remove(sk.mesh); sk.mesh.geometry.dispose(); sk.mesh.skeleton.dispose(); };
+  const close = (v0: number) => { drop(scenes.get(v0)!); scenes.delete(v0); };
+
+  function posePart(r: Skinned['rigs'][number], spot: Standing['spot'], y0: number, pp: PartPose | undefined): void {
+    const root = r.bones[0]!, bone = r.bones[1]!, rest = r.rig.pivots[1]!;
+    root.position.set(spot.x, y0, spot.z); root.rotation.set(0, spot.yaw, 0); root.scale.setScalar(pp?.visible === false ? 1e-4 : 1);
+    bone.position.set(rest[0] + (pp?.move[0] ?? 0), rest[1] + (pp?.move[1] ?? 0), rest[2] + (pp?.move[2] ?? 0));
+    bone.rotation.set(...(pp?.turn ?? [0, 0, 0])); bone.scale.setScalar(pp?.scale ?? 1);
+  }
+  function drawIdle(show: StoryShow, lodOf: (s: Standing) => 0 | 1 | 2): void {
+    const of = [...show.standing.values()].filter((s) => idles(s, lodOf(s)));
+    const next = `${show.version}|${of.map((s) => `${s.v}:${lodOf(s)}`).join()}`;
+    if (idle?.key !== next) {
+      if (idle) drop(idle);
+      // (names carry the prop's number, so that each part finds its own pose)
+      idle = of.length ? { ...skinned(of.flatMap((s, i) => partItems(s, lodOf(s)).map((it) => ({ ...it, name: `${i} ${it.name}` })))), key: next, of } : null;
+    }
+    if (!idle) return;
+    idle.of.forEach((s, i) => {
+      const p = pose(s.prop, s.v, clock, 0, true), y0 = groundAt(s.spot.x, -s.spot.z);
+      for (const r of idle!.rigs) if (r.name.startsWith(`${i} `)) posePart(r, s.spot, y0, p.parts[r.name.slice(`${i} `.length)]);
+      for (const f of p.puffs) { const [X, Z] = toWorld(s.spot, f.x, f.z); addPuff(X, y0 + f.y, Z, clock - f.t0, f.kind, f.t0 * 7); }
+    });
+  }
 
   let nPuffs = 0;
   const addPuff = (x: number, y: number, z: number, age: number, kind: Puff['kind'], salt: number) => {
@@ -239,14 +274,7 @@ export function createStories(scene: Scene, groundAt: (x: number, y: number) => 
     const world = (x: number, z: number): [number, number, number] => { const [X, Z] = toWorld(spot, x, z); return [X, groundAt(X, -Z), Z]; };
     for (const r of sc.rigs) {
       const root = r.bones[0]!;
-      if (r.part) {
-        const pp = p.parts[r.name];
-        root.position.set(spot.x, y0, spot.z); root.rotation.set(0, spot.yaw, 0); root.scale.setScalar(pp?.visible === false ? 1e-4 : 1);
-        const bone = r.bones[1]!, rest = r.rig.pivots[1]!;
-        bone.position.set(rest[0] + (pp?.move[0] ?? 0), rest[1] + (pp?.move[1] ?? 0), rest[2] + (pp?.move[2] ?? 0));
-        bone.rotation.set(...(pp?.turn ?? [0, 0, 0])); bone.scale.setScalar(pp?.scale ?? 1);
-        continue;
-      }
+      if (r.part) { posePart(r, spot, y0, p.parts[r.name]); continue; }
       const a = p.actors[r.name], scale = r.rig.scale * (a?.scale ?? 1);
       if (!a?.visible || scale < 1e-3) { root.scale.setScalar(1e-4); root.position.set(spot.x, y0 - 1, spot.z); continue; }
       const [X, Y, Z] = world(a.x, a.z);
@@ -271,6 +299,17 @@ export function createStories(scene: Scene, groundAt: (x: number, y: number) => 
       const [X, Y, Z] = world(f.x, f.z);
       addPuff(X, Y + f.y, Z, s.t - f.t0, f.kind, f.t0 * 7);
     }
+    for (const say of p.says) {
+      const a = p.actors[say.actor]!, r = sc.rigs.find((x) => !x.part && x.name === say.actor)!;
+      r.rig.geo.boundingBox ?? r.rig.geo.computeBoundingBox();
+      const [X, Y, Z] = world(a.x, a.z), top = r.rig.geo.boundingBox!.max.y * r.rig.scale;
+      // (a bubble sits 0.43 above its z: render/bubbles.ts)
+      bubbles.push({ key: -1, icon: say.mood, x: X, y: -Z, z: Y + a.y + top - 0.4, t: s.t - say.t0, dur: SAY_SECONDS, range: 2.5 });
+    }
+    const last = heard.get(s.v);
+    const from = last?.seed === s.seed ? last.t : s.t - 0.1;
+    if (!s.held) for (const n of p.sounds) if (n.t0 > from && n.t0 <= s.t) onSound(n.name, spot.x, y0, spot.z);
+    heard.set(s.v, { seed: s.seed, t: s.t });
     return p;
   }
 
@@ -278,9 +317,12 @@ export function createStories(scene: Scene, groundAt: (x: number, y: number) => 
     /** Call each frame. `dt` in seconds (0 while paused). */
     update(show: StoryShow, season: Season, cam: Vector3, dt: number): void {
       clock += dt;
+      bubbles.length = 0;
       const dist = (s: Standing) => Math.hypot(cam.x - s.spot.x, cam.y, cam.z - s.spot.z);
-      rebuild(show, season, (s) => { const d = dist(s); return d < 18 ? 0 : d < 45 ? 1 : 2; });
+      const lodOf = (s: Standing) => { const d = dist(s); return d < 18 ? 0 : d < 45 ? 1 : 2; };
+      rebuild(show, season, lodOf);
       nPuffs = 0;
+      drawIdle(show, lodOf);
       for (const [v0, sc] of scenes) {
         const s = show.standing.get(v0);
         if (s && s.t >= 0 && s.seed === sc.seed && dist(s) < FAR) continue;
@@ -300,8 +342,9 @@ export function createStories(scene: Scene, groundAt: (x: number, y: number) => 
       puffs.count = nPuffs; puffs.visible = nPuffs > 0; puffs.instanceMatrix.needsUpdate = true; if (puffs.instanceColor) puffs.instanceColor.needsUpdate = true;
     },
     /** Triangles of the standing mesh and of each running scene (for the budget). */
-    triangles: () => ({ standing: (standing?.geometry.index?.count ?? 0) / 3, scenes: [...scenes.values()].map((s) => s.mesh.geometry.index!.count / 3) }),
+    bubbles,
+    triangles: () => ({ idle: (idle?.mesh.geometry.index?.count ?? 0) / 3, standing: (standing?.geometry.index?.count ?? 0) / 3, scenes: [...scenes.values()].map((s) => s.mesh.geometry.index!.count / 3) }),
     /** Drop everything (a new world). */
-    clear(): void { for (const v0 of [...scenes.keys()]) close(v0); key = ''; if (standing) { scene.remove(standing); standing.geometry.dispose(); standing = null; } cuts.length = 0; puffs.count = 0; },
+    clear(): void { for (const v0 of [...scenes.keys()]) close(v0); if (idle) drop(idle); idle = null; heard.clear(); bubbles.length = 0; key = ''; if (standing) { scene.remove(standing); standing.geometry.dispose(); standing = null; } cuts.length = 0; puffs.count = 0; },
   };
 }

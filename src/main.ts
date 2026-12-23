@@ -128,7 +128,7 @@ const sitesView = createSitesView(view.scene);
 /** Story props (R15 #220; worlds with `Theme.stories`). */
 const newShow = () => { const k = theme().stories; return k ? new StoryShow(w.stories, k.props, { grid: w.grid, occ: w.occ, nbrs, planted: w.planted }) : null; };
 let show = newShow();
-const storyView = createStories(view.scene, (x, y) => w.groundAt(x, y));
+const storyView = createStories(view.scene, (x, y) => w.groundAt(x, y), (name, x, y, z) => sound.story(name, x, y, z));
 /** Set once the share panel exists (R8 #96). */
 let autosave = () => {};
 /** Trees, gardens and lamps from the current town (after any edit or reset); planted trees whose vertex got built on are forgotten. */
@@ -601,7 +601,7 @@ view.renderer.setAnimationLoop((now) => {
   for (const e of w.peds.greet.events.splice(0)) { const a = w.peds.actor(e.key); if (a) bubbles.add(a, e.icon, e.dur); }
   for (const e of events.takeBubbles()) { const a = events.actor(e.key); if (a) bubbles.add(a, e.icon, e.dur); }
   bubbles.update((dtMs / 1000) * clock.speed, clock.hour, (k) => (k < 0 ? events.actor(k) : w.peds.actor(k)), () => w.peds.actors(), [view.controls.target.x, -view.controls.target.z]);
-  bubbleView.draw(bubbles.list);
+  bubbleView.draw(storyView.bubbles.length ? [...storyView.bubbles, ...bubbles.list] : bubbles.list);
   if (following >= 0) {
     const p = w.peds.where(following);
     if (!p) stopFollow();

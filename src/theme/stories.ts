@@ -8,6 +8,10 @@ import type { Character } from './people';
 export type Point = [x: number, z: number];
 export type PoseName = 'sit' | 'crouch' | 'reach' | 'cheer' | 'sleep' | 'eat' | 'point' | 'fall';
 export type PuffKind = 'smoke' | 'splash' | 'dust' | 'spark' | 'heart' | 'alarm';
+/** What `say` shows: the game's own mood bubbles. */
+export type SayMood = 'alarm' | 'heart' | 'happy' | 'question' | 'angry' | 'music' | 'sleep';
+/** The small shared set of scene sounds (audio/engine.ts). */
+export type StorySound = 'growl' | 'bark' | 'pop' | 'splash' | 'whoosh' | 'squeak' | 'cheer' | 'gasp' | 'music' | 'thud' | 'bleat' | 'honk';
 export type StoryWeather = 'clear' | 'windy' | 'rain' | 'snow';
 
 /** A person (a member of the world's cast by number, or its own `Character`), an animal (theme/creatures.ts) or a thing. */
@@ -30,7 +34,8 @@ export interface ActorVerbs {
   look(x: number, z: number, t0?: number): ActorVerbs;
   /** Carry a thing (in the right hand, or the mouth) between t0 and t1. */
   hold(thing: string, t0?: number, t1?: number): ActorVerbs;
-  say(mood: PuffKind, t0: number): ActorVerbs;
+  /** A mood bubble over the actor from t0 (a puff kind that is not a mood puffs there instead). */
+  say(mood: SayMood | PuffKind, t0: number): ActorVerbs;
 }
 export interface PartVerbs {
   /** Turn by these angles about the part's foot between t0 and t1, and stay. */
@@ -49,7 +54,8 @@ export interface Stage {
   actor(name: string): ActorVerbs;
   part(name: string): PartVerbs;
   puff(x: number, y: number, z: number, t0: number, kind: PuffKind): void;
-  sound(name: string, t0: number): void;
+  /** Played once at t0, at the prop's place; respects mute and volume. */
+  sound(name: StorySound, t0: number): void;
 }
 
 export interface StoryProp {
@@ -64,6 +70,8 @@ export interface StoryProp {
   build(b: Builder, o: { lod: 0 | 1 | 2; season: Season; variant: number }): void;
   /** Parts that move (lids, sails, flames), built in the stage frame. */
   moving?: Record<string, (b: Builder, o: { lod: 0 | 1 }) => void>;
+  /** Small life of the moving parts (flame, flag) while resting and in scenes: `s.part` and `s.puff` only, no cast; t runs for ever. Cheap. */
+  idle?(s: Stage, t: number): void;
   cast: Record<string, Actor>;
   /** Seconds. */
   length: number;

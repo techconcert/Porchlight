@@ -57,6 +57,22 @@ const icons = (): Record<Mood, Draw> => ({
   heart: (c) => {
     c.fillStyle = hex(p().danger); c.beginPath(); c.moveTo(48, 62); c.bezierCurveTo(22, 46, 26, 22, 40, 24); c.bezierCurveTo(46, 25, 48, 30, 48, 32); c.bezierCurveTo(48, 30, 50, 25, 56, 24); c.bezierCurveTo(70, 22, 74, 46, 48, 62); c.fill();
   },
+  alarm: (c) => {
+    c.fillStyle = hex(p().danger); rr(c, 42, 18, 12, 32, 6); c.fill();
+    c.beginPath(); c.arc(48, 61, 7, 0, Math.PI * 2); c.fill();
+  },
+  question: (c) => {
+    c.fillStyle = hex(p().ui); c.font = '800 50px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('?', 48, 45);
+  },
+  happy: (c, ink) => {
+    c.fillStyle = hex(p().lamp); c.beginPath(); c.arc(48, 42, 24, 0, Math.PI * 2); c.fill();
+    c.fillStyle = c.strokeStyle = ink; for (const x of [39, 57]) { c.beginPath(); c.arc(x, 36, 3.5, 0, Math.PI * 2); c.fill(); }
+    c.lineWidth = 4; c.lineCap = 'round'; c.beginPath(); c.arc(48, 43, 12, 0.35, Math.PI - 0.35); c.stroke();
+  },
+  angry: (c) => {
+    c.strokeStyle = hex(p().danger); c.lineWidth = 7; c.lineCap = 'round';
+    for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) { c.beginPath(); c.moveTo(48 + sx * 6, 42 + sy * 20); c.quadraticCurveTo(48 + sx * 6, 42 + sy * 6, 48 + sx * 20, 42 + sy * 6); c.stroke(); }
+  },
   chat: (c) => {
     c.fillStyle = hex(p().ui);
     for (const x of [33, 48, 63]) { c.beginPath(); c.arc(x, 44, 6, 0, Math.PI * 2); c.fill(); }
@@ -87,7 +103,7 @@ function bubbleTexture(draw: Draw): CanvasTexture {
 
 export function createBubbles(scene: Scene, camera: PerspectiveCamera) {
   const tex = new Map<Mood, CanvasTexture>();
-  const pool = Array.from({ length: MAX_BUBBLES }, () => {
+  const pool = Array.from({ length: MAX_BUBBLES + 6 }, () => { // (six more for story scenes)
     const m = new SpriteMaterial({ transparent: true, depthWrite: false, depthTest: false, fog: false }); // (no depth test: an eave or awning over the resident must not cut the bubble)
     const s = new Sprite(m);
     s.center.set(0.5, 0.06); // the tail's tip sits on the anchor above the head
@@ -102,7 +118,7 @@ export function createBubbles(scene: Scene, camera: PerspectiveCamera) {
       const b = list[i];
       if (!b) { s.visible = false; return; }
       const wx = b.x, wy = 0.07 + b.z + HEAD, wz = -b.y, d = Math.hypot(cp.x - wx, cp.y - wy, cp.z - wz);
-      const fade = 1 - Math.min(1, Math.max(0, (d - FADE_FROM) / (FADE_TO - FADE_FROM))), pop = Math.min(1, b.t / 0.25, (b.dur - b.t) / 0.4);
+      const fade = 1 - Math.min(1, Math.max(0, (d / (b.range ?? 1) - FADE_FROM) / (FADE_TO - FADE_FROM))), pop = Math.min(1, b.t / 0.25, (b.dur - b.t) / 0.4);
       if (fade <= 0.01 || pop <= 0) { s.visible = false; return; }
       let t = tex.get(b.icon);
       if (!t) { drawn ??= icons(); t = bubbleTexture(drawn[b.icon]); tex.set(b.icon, t); }
