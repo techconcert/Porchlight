@@ -9,7 +9,7 @@ const DECK = 0.16, START = -0.62, END = 1.3, SIT = 1.02;
 
 function pier(b: Builder, lod: number): void {
   // planks, each a little its own, on two bearers and posts; the far half hangs out over the sky on raking braces set into the cliff
-  const n = lod === 2 ? 4 : 14, step = (END - START) / n;
+  const n = lod === 2 ? 1 : 11, step = (END - START) / n;
   for (let i = 0; i < n; i++) {
     const z = START + (i + 0.5) * step, w = 0.31 + 0.015 * ((i * 5) % 3);
     beam(b, [-w, DECK - 0.022, z], [w, DECK - 0.022, z + 0.006 * ((i % 3) - 1)], step * 0.9, 0.042, 0.016, () => mulc(PALE, 0.86 + 0.1 * ((i * 7) % 3)), { up: [0, 1, 0] });
@@ -18,12 +18,12 @@ function pier(b: Builder, lod: number): void {
     rod(b, [x, DECK - 0.07, START], [x, DECK - 0.07, END], 0.075, WOOD);
     rod(b, [x, -0.95, -0.2], [x, DECK - 0.08, 0.95], 0.085, WOOD);
     if (lod < 2) rod(b, [x, -0.5, -0.15], [x, DECK - 0.08, 0.5], 0.065, WOOD);
-    for (const z of [START + 0.05, 0.3, END - 0.05]) {
+    for (const z of lod === 2 ? [END - 0.05] : [START + 0.05, 0.3, END - 0.05]) {
       const high = z > -0.3 ? 0.36 : 0.3;
       beam(b, [x * 1.28, z < 0 ? -0.2 : DECK - 0.14, z], [x * 1.28, high, z], 0.075, 0.075, 0.032, () => WOOD, { up: [0, 0, 1] });
       if (lod < 2) ball(b, [x * 1.28, high + 0.012, z], [0.048, 0.03, 0.048], PALE, 4, 8);
     }
-    if (lod < 2) sweep(b, Array.from({ length: 13 }, (_, i): V => [x * 1.28, 0.32 - 0.07 * Math.abs(Math.sin((i / 12) * Math.PI * 2)), START + 0.05 + (i / 12) * (END - START - 0.1)]), circleSec(0.014, lod ? 3 : 5), () => ROPE, { up: [0, 1, 0], round: 0.4 });
+    if (lod < 2) sweep(b, Array.from({ length: 11 }, (_, i): V => [x * 1.28, 0.32 - 0.07 * Math.abs(Math.sin((i / 10) * Math.PI * 2)), START + 0.05 + (i / 10) * (END - START - 0.1)]), circleSec(0.014, 3), () => ROPE, { up: [0, 1, 0], round: 0.4 });
   }
   if (lod === 2) return;
   // a stool near the end, a bait tin, and a sign shaped like a fish on a post at the landward end
