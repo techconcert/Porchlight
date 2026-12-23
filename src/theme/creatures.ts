@@ -752,6 +752,60 @@ const reindeer = (tack?: RGB): Creature => {
   };
 };
 
+// ---------------------------------------------------------------------------------------------- story creatures (R15, Hearthmoor)
+
+/** A tiny round dragon: moss green, cream belly, stubby horns, small wings and a spade on its tail. */
+const dragon = (): Creature => {
+  const q = quad({ len: 0.09, w: 0.062, h: 0.066, hip: 0.03, head: 0.064, up: 0.078, reach: 0.018, muzzle: 0.028, snout: 0.028, neck: 0.042 });
+  const moss = col(0x5f9a3a), cream = col(0xf6e6b4), deep = col(0x3c6a2a), wing = col(0xe8a23c);
+  return {
+    body: q.body, neck: q.neck, coat: moss, belly: cream,
+    paint: (k, p, up, s) => (s > 6.6 ? mixc(k, cream, smooth(q.hy - 0.01, q.hy - 0.032, p[1])) : mixc(k, cream, smooth(1.2, 2.6, s) * smooth(0.5, -0.1, up))),
+    legs: { hip: 0.03, r: 0.021, x: 0.042, front: 0.032, hind: -0.034, colour: moss, foot: deep },
+    extra: (c) => {
+      c.eyes(6.4, 0.8, 0.016);
+      const t = c.stations[c.stations.length - 1]!;
+      for (const sx of [-1, 1]) {
+        c.ball([sx * 0.012, t[1] + t[3] * 0.7, t[0] + t[3] * 0.4], [0.006, 0.006, 0.005], DARK, 0.6);
+        const e = c.surf(5.7, sx * 0.55, 0.9).p;
+        c.tube([e, [e[0] + sx * 0.014, e[1] + 0.032, e[2] - 0.012], [e[0] + sx * 0.02, e[1] + 0.052, e[2] - 0.034]], [0.013, 0.008, 0.002], cream);
+      }
+      c.onBody();
+      for (const sx of [-1, 1]) {
+        const root: V = [sx * 0.044, q.cy + 0.045, -0.004];
+        for (const [dx, dy, dz] of [[0.082, 0.078, -0.03], [0.09, 0.036, -0.062], [0.07, 0.004, -0.074]] as const) c.leaf(root, [root[0] + sx * dx, root[1] + dy, root[2] + dz], 0.026, 0.006, wing, [0, 0, 1]);
+        c.tube([root, [root[0] + sx * 0.082, root[1] + 0.078, root[2] - 0.03]], [0.009, 0.004], deep, 0.6);
+      }
+      for (let i = 0; i < 4; i++) { const e = c.surf(0.6 + i, 0, 0.92).p; c.tube([e, [0, e[1] + 0.032, e[2] - 0.012]], [0.014, 0.002], wing, 0.6); }
+      tail(c, [[0, -0.004, 0.02], [0, -0.022, -0.05], [0.02, -0.012, -0.1], [0.038, 0.03, -0.114]], [0.034, 0.022, 0.012, 0.006], moss);
+      c.onTail(c.stations[0]![0], c.stations[0]![1]);
+      const r = c.stations[0]!;
+      c.leaf([0.036, r[1] + 0.024, r[0] - 0.112], [0.046, r[1] + 0.078, r[0] - 0.12], 0.024, 0.008, wing, [0, 0, 1]);
+      c.onHead();
+    },
+  };
+};
+
+/** A farmyard hen. */
+const hen = (coat: number): Creature => {
+  const q = quad({ len: 0.065, w: 0.046, h: 0.048, hip: 0.036, head: 0.03, up: 0.07, reach: 0.018, muzzle: 0.01, snout: 0.008, neck: 0.022 });
+  const feather = col(coat), red = col(0xd8342a), beak = col(0xf0a828);
+  return {
+    body: q.body, neck: q.neck, coat: feather, belly: mulc(feather, 1.12),
+    legs: { hip: 0.036, r: 0.007, x: 0.018, front: 0.0, hind: 0, colour: beak, foot: beak, biped: true },
+    extra: (c) => {
+      c.eyes(6.4, 0.9, 0.0065);
+      const t = c.stations[c.stations.length - 1]!;
+      c.tube([[0, t[1], t[0]], [0, t[1] - 0.008, t[0] + 0.022]], [0.01, 0.0015], beak, 0.6);
+      for (const [dz, r] of [[0.012, 0.01], [-0.004, 0.013], [-0.018, 0.009]] as const) c.ball([0, q.hy + 0.03, q.hz + dz], [0.006, r, r], red, 0.6);
+      c.ball([0, t[1] - 0.022, t[0] - 0.012], [0.006, 0.012, 0.007], red, 0.5);
+      c.onBody();
+      for (const sx of [-1, 1]) c.leaf([sx * 0.046, q.cy + 0.012, 0.016], [sx * 0.042, q.cy + 0.004, -0.05], 0.024, 0.01, mulc(feather, 0.82), [1, 0, 0]);
+      for (const a of [-0.022, 0, 0.022]) c.leaf([a * 0.4, q.cy + 0.01, -0.03], [a, q.cy + 0.082, -0.07], 0.018, 0.007, mulc(feather, 0.75));
+    },
+  };
+};
+
 /** Wildwood's species in the order of `residents.species` (household kinds), then the herd animals that are not households. */
 export const WILD = ['fox', 'rabbit', 'badger', 'hedgehog', 'squirrel', 'beaver', 'deer', 'otter', 'owl', 'mole', 'boar', 'bear'] as const;
 export type WildName = (typeof WILD)[number];
@@ -762,6 +816,7 @@ export const CREATURES = {
   fish: () => fish(col(0xf08a5a), col(0xffe2c4)), schoolfish: () => fish(col(0xe8e8e8), col(0xffffff)), turtle, // (schoolfish: pale, tinted per school)
   gull: () => gull(), 'gull-flying': () => gull(true), crab,
   dog, sheep: () => sheep(), lamb: () => sheep(true), pig, reindeer: () => reindeer(),
+  dragon, hen: () => hen(0xf4efe2), 'hen-brown': () => hen(0xb8622c),
 } satisfies Record<string, () => Creature>;
 export type CreatureName = keyof typeof CREATURES;
 
