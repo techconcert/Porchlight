@@ -11,6 +11,17 @@ const STRAW = col(0xd8b458), STRAWD = col(0xb08a3a), SACK = col(0xc7ac7e), OAK =
 const [jarl, child, , , weaver, , , seer] = frostCast as readonly Character[] as Character[];
 const child2: Character = { ...child!, name: 'child in red', top: () => col(0xa8362c), hairColour: col(0x6a3a22) };
 
+/**
+ * Open water that the winter snow leaves dark: close rings of upright ribbon, so no face looks at the sky (the season whitens those).
+ * From the play pitch each ring hides the gap behind it.
+ */
+export function openWater(b: Builder, [x, y, z]: V, rx: number, rz: number, h: number, n: number, cols: number, colour: (k: number) => ReturnType<typeof col>): void {
+  for (let k = 1; k <= n; k++) {
+    const r = k / n;
+    b.add([0, h].map((up) => Array.from({ length: cols + 1 }, (_, j): V => [x + Math.sin((j / cols) * TAU) * rx * r, y + up, z + Math.cos((j / cols) * TAU) * rz * r])), () => colour(k), { inside: [x, y + h / 2, z] });
+  }
+}
+
 // ---------------------------------------------------------------------------------------------- snowman
 // The moving parts are not told the season: `build` (which runs first) notes it for them. Every snowman of a town shares it.
 let summer = false;
@@ -106,7 +117,7 @@ export const pool: StoryProp = {
   id: 'hotpool', label: 'Steaming pool', cells: 1, where: 'land', near: 'rock', rest: [70, 160], length: 33, weather: ['clear', 'snow'],
   icon: icon('M3 15c0 7 18 7 18 0M3 15c0-3 18-3 18 0M8 3c-2 3 2 4 0 7M14 3c-2 3 2 4 0 7'),
   build(b, { lod }) {
-    blob(b, [0, WATERY - 0.015, 0], [0.55, 0.016, 0.46], (i) => (i % 3 === 1 ? FOAM : WARM), { rows: lod ? 6 : 10, cols: lod ? 18 : 36 });
+    openWater(b, [0, WATERY - 0.022, 0], 0.55, 0.46, 0.022, lod === 2 ? 7 : lod ? 9 : 17, lod === 2 ? 9 : lod ? 14 : 24, (k) => (k % 5 === 0 ? FOAM : WARM));
     // a rim of rounded stones, mossy here and there, with the tall ones at the back
     const n = lod === 2 ? 11 : 19;
     for (let k = 0; k < n; k++) {
@@ -126,7 +137,7 @@ export const pool: StoryProp = {
     for (const [name, side, lag] of [['jarl', -1, 0], ['weaver', 1, 0.6]] as const) {
       const seat: Point = [side * 0.3, -0.04], edge: Point = [side * 0.8, 0.12];
       s.actor(name).walk(0.3 + lag, 4 + lag, [s.entry(), [side * 0.9, 0.55], edge]).hop(4 + lag, 1).walk(4 + lag, 4.8 + lag, [seat]).look(0, 0.25, 4.8 + lag)
-        .pose('sit', 5 + lag, 20.4 + lag).say('heart', 6.6 + lag).say('music', 9 + lag).say('alarm', 11.6 + lag * 0.3).say('question', 16.5 + lag)
+        .pose('sit', 5 + lag, 20.4 + lag, 0.07).say('heart', 6.6 + lag).say('music', 9 + lag).say('alarm', 11.6 + lag * 0.3).say('question', 16.5 + lag)
         // out they creep, without a sound
         .walk(20.6 + lag, 22.4 + lag, [edge]).hop(20.8 + lag, 1).pose('crouch', 21.6, 26).walk(23 + lag, 27.5 + lag, [[side * 0.9, 0.6], s.entry(1.5), s.entry()]);
     }

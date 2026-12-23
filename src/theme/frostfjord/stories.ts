@@ -5,7 +5,7 @@ import type { Character } from '../people';
 import type { Point, StoryKit, StoryProp } from '../stories';
 import { ball, rod, icon, TAU } from '../wildwood/storykit';
 import { frostCast } from './cast';
-import { pool, sledging, snowman } from './storysnow';
+import { openWater, pool, sledging, snowman } from './storysnow';
 
 const ICE = col(0x6fb4d6), SNOW = col(0xeaf1f7), WATER = col(0x0e2c44), OAK = col(0x7a5434), OAKD = col(0x4c3424), PALE = col(0xc9a878), IRON = col(0x5a626c);
 const FISH = col(0x7fa6b8), BELLY = col(0xf0ead8), ROAST = col(0xa85a24), GLAZE = col(0xd9842c), BONE = col(0xf2e8d0), HORN = col(0xe8d8b0), BRONZE = col(0xd9a441), RED = col(0xb0382c), CLOTH = col(0xe8dfc8), STONE = col(0x8c8678);
@@ -35,7 +35,7 @@ const fishing: StoryProp = {
       for (const [a, r] of [[2.2, 0.17], [2.6, 0.12], [3.7, 0.15], [4.6, 0.1], [1.2, 0.11]] as const) ball(b, [hx + Math.sin(a) * 0.63, 0.006, hz + Math.cos(a) * 0.53], [r * 1.25, r * 0.5, r], SNOW, lod ? 3 : 7, lod ? 7 : 14);
     }
     // the hole: black water in a thick lip
-    blob(b, [hx, 0.03, hz], [0.25, 0.01, 0.22], () => WATER, { rows: 3, cols: lod ? 12 : 24 });
+    openWater(b, [hx, 0.016, hz], 0.25, 0.22, 0.02, lod === 2 ? 4 : lod ? 6 : 12, lod === 2 ? 8 : lod ? 12 : 22, () => WATER);
     for (let k = 0; k < 12; k++) { const a = (k / 12) * TAU; ball(b, [hx + Math.sin(a) * 0.265, 0.028, hz + Math.cos(a) * 0.235], [0.058, winter ? 0.03 : 0.045, 0.052], winter ? mulc(SNOW, 0.97) : mulc(STONE, 0.85 + 0.12 * (k % 3)), lod ? 3 : 6, lod ? 6 : 10); }
     stool(b, STOOL[0], STOOL[1], lod);
     // a bucket with two tails sticking out
@@ -91,7 +91,7 @@ function board(b: Builder, x0: number, x1: number, y: number, z: number, w: numb
   if (lod < 2) for (const x of [x0, x1]) for (let k = 0; k < 3; k++) ball(b, [x, y - 0.018, z + (k - 1) * (w / 3)], [0.006, 0.012, w / 9], PALE, 3, 8);
 }
 const feast: StoryProp = {
-  id: 'feast', label: 'Feast table', cells: 1, where: 'land', near: 'home', rest: [70, 160], length: 36, hours: [[17, 23]],
+  id: 'feast', label: 'Feast table', cells: 1, where: 'land', near: 'home', face: 'away', rest: [70, 160], length: 36, hours: [[17, 23]],
   icon: icon('M2 12h20M5 12v8M19 12v8M8 12a4 3 0 0 1 8 0M4 4c0 4 2 5 5 5'),
   build(b, { lod }) {
     board(b, -0.62, 0.62, TOP, 0, 0.3, lod);
