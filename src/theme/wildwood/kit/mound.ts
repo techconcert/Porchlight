@@ -184,12 +184,6 @@ export function mound(c: States, o: BuildingOpts = {}): Template {
         if (pts.every((q) => q.p[2] - base > peak * 0.7)) K.quad(pts[0]!.p, pts[1]!.p, pts[2]!.p, pts[3]!.p, SLOT.SNOWCAP, [0, 0, 1], [1, 1, 1, 1], [pts[0]!.n, pts[1]!.n, pts[2]!.n, pts[3]!.n]);
       }
     }
-    // moss cushions and dry leaves on a den's mound
-    if (!flat && !lod && !spot(k)) {
-      const sid = (o.seed ?? 0) * 71 + k * 13 + 7, [mx, my] = xy(k, 0.2 + 0.5 * rnd(sid, 1), 0.2 + 0.5 * rnd(sid, 2)), on = (x: number, y: number) => field(x, y, k);
-      dome(K, mx, my, on(mx, my) - 0.03, 0.16, 0.13, 0.08, SLOT.LEAF, 0.9, 2, mid1 ? 7 : 11, 0.35, sid);
-      strew(K, mx, my, on, 0.4, 14, 0.04, SLOT.PLANK, 1.5, sid + 1);
-    }
     if (pool(k)) pond(K, skel[k]!.filter(([, b]) => b === skel[k]![0]![0] || [1, 3].some((d) => { const nb = (k + d) % 4; return pool(nb) && Math.hypot(b[0] - (P[k]![0] + P[nb]![0]) / 2 * QUAD, b[1] - (P[k]![1] + P[nb]![1]) / 2 * QUAD) < 1e-6; })), (s, t) => xy(k, s, t), lod ? 4 : mid1 ? 6 : 9, (o.seed ?? 0) * 31 + k, mid1 || lod, lod);
     feature(K, c, k, code(k), o.seed ?? 0, (s, t) => xy(k, s, t), (x, y) => field(x, y, k), mid1 || lod, lod); // (also in the far tier, thinned: the doorstep, dark entrance and big silhouettes must read from the overview)
   }
