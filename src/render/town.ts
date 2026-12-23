@@ -19,7 +19,7 @@ import { assignColours, parcelColours, type BuildingInfo, type Colours } from '.
 import { districtOf, shingleOfDistrict } from '../town/district';
 import { angularRing, makeRoofs, type Roofs } from '../town/roofs';
 import { appendRoof, cellBid, cellWarp, newGeo, place, type Geo, type PlaceCtx } from './town/place';
-import { shellOn, buildRoof, TILE_W } from '../theme/bay/kit/roof2';
+import { shellOn, buildRoof, roofCeiling, TILE_W } from '../theme/bay/kit/roof2';
 import type { RoofCellInfo } from '../modules/shell/roofinfo';
 import { OCC_WIDTH, patchTownMaterial } from './town/shader';
 import { capDepthMaterial } from './season';
@@ -571,10 +571,19 @@ export class Town {
   /** Append the geometry of one cell. Returns false if the cell is empty. */
   private appendCell(q: number, slot: number, g: Geo, tier = 0): boolean {
     const s = cellSpec(this.ctx, q, slot, tier);
-    return s ? place(this.pctx, s.key, s.make, q, slot, s.pick, s.vid, g) : false;
+    return s ? place(this.pctx, s.key, s.make, q, slot, s.pick, s.vid, g, slot > 0 ? this.ceilingOver(q, slot, tier) : undefined) : false;
   }
 
   /** Stilts of a cell: posts, beams and the soffit under the floor above (theme/bay/kit/stilts.ts). Returns false if the cell holds none. */
+  private ceilings = new WeakMap<RoofCellInfo, ((x: number, z: number) => number)[]>();
+  /** The roof standing on cell (q, slot), if any, as a height limit for the cell's parts. */
+  private ceilingOver(q: number, slot: number, tier: number): ((x: number, z: number) => number) | undefined {
+    const up = slot + 1 < this.slots && shellOn() ? this.roofCells.get(q * this.slots + slot + 1) : undefined;
+    if (!up || this.excluded.has(q * this.slots + up.slot)) return undefined;
+    const made = this.ceilings.get(up) ?? this.ceilings.set(up, []).get(up)!;
+    return (made[tier] ??= roofCeiling(up, cellWarp(this.pctx, q, up.slot, up.vid), tier));
+  }
+
   private appendStilts(q: number, slot: number, g: Geo, tier: number): boolean {
     let any = false;
     for (const s of stiltSpecs(this.ctx, q, slot, tier)) any = place(this.pctx, s.key, s.make, q, slot, s.pick, s.vid, g) || any;

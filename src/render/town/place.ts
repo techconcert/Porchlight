@@ -63,7 +63,9 @@ function surfaceOf(ctx: PlaceCtx, slot: number, v: number): number {
 }
 
 /** Map the template of `key` (built by `make` the first time) onto quad q at `slot`; the corners of the template sit on quad vertices vid[pick.perm]. */
-export function place(ctx: PlaceCtx, key: string, make: () => Template, q: number, slot: number, pick: Pick, vid: number[], g: Geo): boolean {
+export function place(ctx: PlaceCtx, key: string, make: () => Template, q: number, slot: number, pick: Pick, vid: number[], g: Geo,
+  /** The underside of the roof standing over this cell (theme/bay/kit/roof2.ts `roofCeiling`): no vertex may rise above it. */
+  under?: (x: number, z: number) => number): boolean {
   const { positions: gp } = ctx.grid, level = slot - 1, cell = q * ctx.slots + slot;
   let tpl = ctx.cache.get(key);
   if (!tpl) {
@@ -147,6 +149,7 @@ export function place(ctx: PlaceCtx, key: string, make: () => Template, q: numbe
           p[jj * 3 + 1] = Z < -1e-6 ? Math.max(p[jj * 3 + 1]!, g - FOUND_SINK) : g + Z * FLOOR_HEIGHT;
         }
       }
+      if (under) p[jj * 3 + 1] = Math.min(p[jj * 3 + 1]!, under(p[jj * 3]!, p[jj * 3 + 2]!));
       zs[jj] = Z;
       sn[jj * 3] = 0; sn[jj * 3 + 1] = 0; sn[jj * 3 + 2] = 0; smc[jj] = 0;
       if (tn) {

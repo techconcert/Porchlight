@@ -276,18 +276,55 @@ const drift = (p: V3, n: V3, high: number): number => {
   return k * k * (3 - 2 * k); // (crisper edges: a drift, not a haze)
 };
 
+/** Parts of the storey below stop this far under the roof surface: inside its slab (`SOFFIT`), so nothing shows through from above and no slit opens under it. */
+const UNDER = 0.012, EAVE_REACH = 0.07;
+/**
+ * The one rule for wall parts under a low roof: the greatest height a vertex of the storey below `cell` may have at (x, z) (Infinity where the roof is not over it).
+ * Porches, hoods, awnings, torches, sign boards and wall heads taller than that are pressed down under it (render/town/place.ts).
+ */
+export function roofCeiling(cell: RoofCellInfo, warp: Warp, tier: number): (x: number, z: number) => number {
+  const st = theme().build.shellRoof ?? {};
+  const s = withExtras(st.eastern ? { eastern: true } : st.airy ? { alpine: true, airy: true } : extras(), () => weldSurface([cell], [shrunk(cell, warp)], tier));
+  const tris = s.tris.map(([a, b, c]) => {
+    const A = s.pos[a]!, B = s.pos[b]!, C = s.pos[c]!;
+    return { A, B, C, d: (B[2] - C[2]) * (A[0] - C[0]) + (C[0] - B[0]) * (A[2] - C[2]), x0: Math.min(A[0], B[0], C[0]), x1: Math.max(A[0], B[0], C[0]), z0: Math.min(A[2], B[2], C[2]), z1: Math.max(A[2], B[2], C[2]) };
+  }).filter((t) => Math.abs(t.d) > 1e-9);
+  // the eave roll reaches a little past the surface: its edges count too
+  const count = new Map<string, number>(), ek = (a: number, b: number) => `${Math.min(a, b)},${Math.max(a, b)}`;
+  for (const t of s.tris) for (let k = 0; k < 3; k++) { const e = ek(t[k]!, t[(k + 1) % 3]!); count.set(e, (count.get(e) ?? 0) + 1); }
+  const rim = [...count].filter(([, n]) => n === 1).map(([e]) => e.split(',').map((i) => s.pos[+i]!) as [V3, V3]);
+  return (x, z) => {
+    let top = -Infinity; // (the highest surface: a dormer roof stands over the main one)
+    for (const { A, B, C, d, x0, x1, z0, z1 } of tris) {
+      if (x < x0 || x > x1 || z < z0 || z > z1) continue;
+      const u = ((B[2] - C[2]) * (x - C[0]) + (C[0] - B[0]) * (z - C[2])) / d, v = ((C[2] - A[2]) * (x - C[0]) + (A[0] - C[0]) * (z - C[2])) / d;
+      if (u >= -1e-6 && v >= -1e-6 && u + v <= 1 + 1e-6) top = Math.max(top, u * A[1] + v * B[1] + (1 - u - v) * C[1]);
+    }
+    if (top === -Infinity) {
+      let near = EAVE_REACH;
+      for (const [A, B] of rim) {
+        const dx = B[0] - A[0], dz = B[2] - A[2], f = Math.max(0, Math.min(1, ((x - A[0]) * dx + (z - A[2]) * dz) / (dx * dx + dz * dz || 1))), e = Math.hypot(x - A[0] - dx * f, z - A[2] - dz * f);
+        if (e < near) { near = e; top = A[1] + (B[1] - A[1]) * f; }
+      }
+    }
+    return top === -Infinity ? Infinity : top + (st.lift ?? 0) - UNDER;
+  };
+}
+
+/** A tapering tower storey's roof is drawn in towards its corner. */
+const shrunk = (c: RoofCellInfo, w: Warp): Warp => {
+  if (!c.shrink) return w;
+  const [px, py] = P[c.shrink[0]]!, k = c.shrink[1];
+  return (X, Y, Z, out) => w(px + (X - px) * k, py + (Y - py) * k, Z, out);
+};
+
 /**
  * The roof of one building at a tier (0 full, 1 mid, 2 far).
  * `warps[i]` maps the canonical points of cell i into the world.
  */
 export function buildRoof(cells: readonly RoofCellInfo[], warps: readonly Warp[], tier: number, tw = 0.16, dress: ShellRoofStyle = {}): RoofGeo {
   const st: ShellRoofStyle = { ...theme().build.shellRoof, ...dress }; // the world's style, plus this building's covering and hall dressing
-  const drawn = warps.map((w, i): Warp => {
-    const sh = cells[i]!.shrink;
-    if (!sh) return w;
-    const [px, py] = P[sh[0]]!, k = sh[1];
-    return (X, Y, Z, out) => w(px + (X - px) * k, py + (Y - py) * k, Z, out);
-  });
+  const drawn = warps.map((w, i) => shrunk(cells[i]!, w));
   return withExtras(st.eastern ? { eastern: true } : st.airy ? { alpine: true, airy: true } : extras(), () => roofOf(cells, drawn, tier, tw, st));
 }
 
