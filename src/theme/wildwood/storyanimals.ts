@@ -74,7 +74,7 @@ export const honeyTree: StoryProp = {
 const MZ = 0.1, MR = 0.58;
 const shroom = (k: number): [number, number, number] => { const a = (k / 9) * TAU + 0.35; return [Math.sin(a) * MR, MZ + Math.cos(a) * MR, [0.66, 0.48, 0.57][k % 3]!]; };
 export const mushroomRing: StoryProp = {
-  id: 'mushroomring', label: 'Mushroom ring', cells: 1, where: 'land', rest: [70, 160], length: 32, hours: [[20, 5]],
+  id: 'mushroomring', label: 'Mushroom ring', cells: 1, where: 'land', rest: [70, 160], length: 32, hours: [[20, 5]], fire: [0, 0, MZ], lit: 0.45,
   icon: icon('M3 12c0-9 18-9 18 0H3zM9 12v8h6v-8M9 8h.01M14 7h.01'),
   build(b, { lod }) {
     for (let k = 0; k < 9; k++) { const [x, z, s] = shroom(k); toadstool(b, x, z, s, lod); }
@@ -88,7 +88,7 @@ export const mushroomRing: StoryProp = {
     flies(b) { b.glow = 1; for (let k = 0; k < 16; k++) { const a = k * 2.39, r = 0.25 + 0.75 * ((k * 0.41) % 1); ball(b, [Math.sin(a) * r, 0.35 + 0.45 * ((k * 0.73) % 1), MZ + Math.cos(a) * r], 0.012, col(0xf4ff6a), 4, 7); } b.glow = 0; },
     owl(b) { placeCreature(b, CREATURES.owl(), 0, { y: 0.49, z: -1.3, k: 0.52 }); },
   },
-  cast: { hogA: { beast: CREATURES.hedgehog, scale: 0.6 }, bunA: { beast: CREATURES.rabbit, scale: 0.44 }, hogB: { beast: CREATURES.hedgehog, scale: 0.55 }, bunB: { beast: CREATURES.rabbit, scale: 0.4 } },
+  cast: { hogA: { beast: CREATURES.hedgehog, scale: 0.85 }, bunA: { beast: CREATURES.rabbit, scale: 0.72 }, hogB: { beast: CREATURES.hedgehog, scale: 0.8 }, bunB: { beast: CREATURES.rabbit, scale: 0.66 } },
   play(s, t) {
     // the caps light up one after the other, the fireflies gather
     s.part('glow').hide(0, 1.5).hide(27, 32);

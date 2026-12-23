@@ -89,6 +89,8 @@ export interface StoryProp {
   cast: Record<string, Actor>;
   /** Where the prop's camp fire burns (theme/fire.ts): the renderer lights the ground and what is near by night. */
   fire?: Point3;
+  /** A night scene's own light (a glowing ring): 0..1, how much the cast shines by itself. */
+  lit?: number;
   /** Seconds. */
   length: number;
   play(s: Stage, t: number): void;

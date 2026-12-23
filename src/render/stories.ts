@@ -57,6 +57,12 @@ function fireDisc(): BufferGeometry {
   return g;
 }
 
+/** A cast member lit by its scene (`StoryProp.lit`): that share of its own colour shines. */
+function shine<T extends { rig: Rigged }>(it: T, lit?: number): T {
+  if (lit) (it.rig.geo.getAttribute('aGlow').array as Float32Array).fill(lit);
+  return it;
+}
+
 /** Bones of one actor: the rest pivots and parents (within the actor), and the skin of its geometry. */
 interface Rigged {
   geo: BufferGeometry; pivots: [number, number, number][]; parents: number[];
@@ -274,7 +280,7 @@ export function createStories(scene: Scene, groundAt: (x: number, y: number) => 
 
   const partItems = (s: Standing, lod: number): Item[] => Object.entries(s.prop.moving ?? {}).map(([name, build]) => ({ name, part: true, rig: solid((b) => build(b, { lod: lod as 0 | 1 })) }));
   const open = (s: Standing, lod: number): Scene3 => ({
-    ...skinned([...partItems(s, lod), ...Object.entries(s.prop.cast).map(([name, a]) => ({ name, part: false, rig: 'person' in a ? person(a, lod) : 'beast' in a ? beast(a, lod) : solid((b) => a.thing(b, { lod: lod as 0 | 1 })) }))]),
+    ...skinned([...partItems(s, lod), ...Object.entries(s.prop.cast).map(([name, a]) => ({ name, part: false, rig: 'person' in a ? person(a, lod) : 'beast' in a ? beast(a, lod) : solid((b) => a.thing(b, { lod: lod as 0 | 1 })) })).map((it) => shine(it, s.prop.lit))]),
     seed: s.seed, lod,
   });
 
