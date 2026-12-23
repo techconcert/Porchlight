@@ -30,8 +30,8 @@ function sub(b: Builder, g: Builder, lod: number, seed: number): void {
   if (lod < 2) pod(b, [0, 0.15, 0], [0.244, 0.018, 0.129], TEAL, lod);
   pod(b, [-0.2, 0.17, 0], [0.11, 0.055, 0.058], body, lod); // the tail cone
   if (lod < 2) pod(b, [0.1, 0.25, 0], [0.09, 0.024, 0.085], TEAL, lod); // the coaming
-  pilot(b, 0.095, 0.25, 3 + seed, lod);
-  bubble(b, 0.1, 0.255, 0.092, lod);
+  pilot(b, 0.095, 0.235, 3 + seed, lod, 'sit', 0.48);
+  bubble(b, 0.1, 0.255, 0.12, lod);
   rod(b, [[-0.2, 0.2, 0], [-0.29, 0.32, 0]], 0.018, TEAL, lod); // the fin
   screw(b, -0.33, 0.17, 0, 0.055, lod);
   if (lod < 2) for (const sg of [-1, 1]) {
@@ -80,7 +80,7 @@ function manta(b: Builder, g: Builder, lod: number, seed: number): void {
     b.rig = () => [RIG.WING, sg * -0.42, -root[2], root[1]];
     const row = (u: number): V[] => {
       // from the leading edge (top and under side) back to the trailing edge, narrowing to the tip
-      const z = sg * (0.07 + 0.22 * u), lead = 0.13 - 0.2 * u * u, trail = -0.13 + 0.03 * u, mid = (lead + trail) / 2, t = 0.022 * (1 - u) + 0.003;
+      const z = sg * (0.07 + 0.16 * u), lead = 0.13 - 0.2 * u * u, trail = -0.13 + 0.03 * u, mid = (lead + trail) / 2, t = 0.022 * (1 - u) + 0.003;
       return [[lead, 0.17, z], [mid, 0.17 + t, z], [trail, 0.17, z], [mid, 0.17 - t, z]];
     };
     b.add(Array.from({ length: n + 1 }, (_, i) => row(i / n)), (i, j) => (j === 3 ? belly : mulc(mixc(back, DOME, (i / n) * 0.45), j === 1 ? 1.08 : 0.9)), { wrapJ: true, inside: [-0.03, 0.17, sg * 0.14], group: `wing${sg}` });

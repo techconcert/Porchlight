@@ -166,8 +166,8 @@ const mechanic = both({
     mouthpiece(c, RUBBER);
     // the welding visor flipped up over the brow
     c.on('head', () => {
-      c.slab([[-hr * 0.9, hy + hr * 0.62, hr * 0.92], [hr * 0.9, hy + hr * 0.62, hr * 0.92], [hr * 0.82, hy + hr * 1.62, hr * 0.62], [-hr * 0.82, hy + hr * 1.62, hr * 0.62]], [0, hy + hr * 1.1, hr * 1.12], [0, hy + hr * 1.1, hr * 0.5], STEEL);
-      c.ell([0, hy + hr * 1.16, hr * 1.04], [hr * 0.52, hr * 0.2, hr * 0.1], DARK, 0.7, 0.5);
+      c.slab([[-hr * 0.9, hy + hr * 0.56, hr * 0.98], [hr * 0.9, hy + hr * 0.56, hr * 0.98], [hr * 0.8, hy + hr * 1.14, hr * 0.62], [-hr * 0.8, hy + hr * 1.14, hr * 0.62]], [0, hy + hr * 0.86, hr * 1.06], [0, hy + hr * 0.86, hr * 0.5], STEEL);
+      c.ell([0, hy + hr * 0.88, hr * 0.96], [hr * 0.52, hr * 0.2, hr * 0.1], DARK, 0.7, 0.5);
       hoop(c, [0, hy + hr * 0.6, 0], hr * 1.12, hr * 1.08, 1, hr * 0.1, BOOT, 14);
     });
     tank(c, 0, col(0x3a6a80), 0.028, 0.04);

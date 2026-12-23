@@ -69,7 +69,7 @@ function wagon(b: Builder, g: Builder, body: RGB, lod: number, seed: number): vo
 function covered(b: Builder, g: Builder, body: RGB, lod: number, seed: number): void {
   bed(b, -0.33, -0.02, 0.105, 0.172, 0.055, body, lod);
   const n = [9, 6, 4][lod]!, arc = (x: number, r: number): V[] => Array.from({ length: n + 1 }, (_, i): V => [x, 0.175 + Math.sin((i / n) * Math.PI) * r, -Math.cos((i / n) * Math.PI) * 0.09]);
-  const stations: [number, number][] = [[-0.325, 0.125], [-0.29, 0.15], [-0.17, 0.142], [-0.075, 0.152], [-0.05, 0.128]];
+  const stations: [number, number][] = [[-0.325, 0.125], [-0.29, 0.15], [-0.2, 0.142], [-0.11, 0.152], [-0.088, 0.128]];
   b.add(stations.map(([x, r]) => arc(x, r)), (i, j) => mulc(canvas, (0.86 + 0.18 * Math.sin((j / n) * Math.PI)) * (i === 0 || i === 4 ? 0.82 : 1)), { inside: [-0.19, 0.17, 0], group: 'tilt' });
   if (lod < 2) { for (const [x, r] of [stations[0]!, stations[2]!, stations[4]!]) rod(b, arc(x, r + 0.004), 0.007, woodD, lod); }
   pod(b, [-0.3, 0.19, 0], [0.02, 0.05, 0.06], mulc(sack, 0.6), lod); // the goods under the tilt
@@ -84,7 +84,7 @@ function rider(b: Builder, seed: number, lod: number): void {
   const seat = lod === 2 ? 0.02 : 0; // (the far rider sits down onto the far horse)
   aboard(b, residents.figure, { x: 0, y: 0.215 - seat, s: 0.8, seed: seed * 3, sit: 'astride', leaves: false }, folk(seed), lod);
   pod(b, [-0.085, 0.235 - seat, 0], [0.028, 0.028, 0.07], sack, lod);
-  if (lod < 2) rod(b, [[0.05, 0.19, -0.07], [0.02, 0.42, -0.07]], 0.006, woodD, lod);
+  if (lod < 2) rod(b, [[0.05, 0.19, -0.08], [0.03, 0.345, -0.08]], 0.006, woodD, lod); // the staff ends below the chin
 }
 /** A hand barrow: one wheel at the front, a basket of turnips and cabbages, somebody walking behind it. */
 function barrow(b: Builder, g: Builder, body: RGB, lod: number, seed: number): void {

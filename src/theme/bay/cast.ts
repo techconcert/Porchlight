@@ -103,8 +103,8 @@ const student: Character = {
     if (c.lod < 2) for (const s of [-1, 1]) c.tube([surf(c, 0.158, s * 0.01), surf(c, 0.118, s * 0.012)], [0.0022, 0.0028], CREAM); // drawstrings
     // headphones over the ears
     c.on('head', () => {
-      c.tube([0, 0.55, 1.1, 1.57, 2.04, 2.6, Math.PI].map((a): V => [Math.cos(a) * hr * 1.22, hy + Math.sin(a) * hr * 1.24, -hr * 0.05]), Array<number>(7).fill(hr * 0.1), cup);
-      for (const s of [-1, 1]) { c.ell([s * hr * 1.18, hy - hr * 0.06, 0], [hr * 0.24, hr * 0.42, hr * 0.38], cup, 0.8); c.ell([s * hr * 1.4, hy - hr * 0.06, 0], [hr * 0.08, hr * 0.24, hr * 0.22], col(0xf4a640), 0.5); }
+      c.tube([0, 0.55, 1.1, 1.57, 2.04, 2.6, Math.PI].map((a): V => [Math.cos(a) * hr * 1.17, hy + Math.sin(a) * hr * 1.15, -hr * 0.05]), Array<number>(7).fill(hr * 0.1), cup);
+      for (const s of [-1, 1]) { c.ell([s * hr * 1.12, hy - hr * 0.06, 0], [hr * 0.24, hr * 0.42, hr * 0.38], cup, 0.8); c.ell([s * hr * 1.34, hy - hr * 0.06, 0], [hr * 0.08, hr * 0.24, hr * 0.22], col(0xf4a640), 0.5); }
     });
     // a big backpack
     for (const s of [-1, 1]) strap(c, [[s * 0.022, 0.105], [s * 0.026, 0.14], [s * 0.022, 0.163]], col(0xc9762c));

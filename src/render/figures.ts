@@ -101,6 +101,8 @@ const POSE = `posed = position;
   if (part != ${PART.STILL}.0) posed.y -= drop;
   if (part == ${PART.SKIRT}.0) posed.y = max(posed.y, 0.004);
 }`;
+/** People out and about are drawn a tenth larger than their build, to read from the play view (doors are still taller; vehicles stay, as two larger ones no longer pass in a lane). */
+const PEOPLE_SCALE = 1.1;
 /** The size of a young animal beside a grown one. */
 const YOUNG = 0.58;
 const RINGS_P = PROP_RINGS.person, RINGS_C = PROP_RINGS.car;
@@ -108,8 +110,8 @@ const lodOf = (d: number, rings: readonly number[]) => (d < rings[0]! ? 0 : d < 
 
 const attr = (n: number, size: number) => { const a = new InstancedBufferAttribute(new Float32Array(n * size), size); a.setUsage(35048); return a; };
 
-/** `siteOf` says which work site kind a resident (by walker key) staffs, if any: they are drawn as the cast member for that job. */
-export function createPeds(scene: Scene, camera: PerspectiveCamera, siteOf: (key: number) => string | undefined = () => undefined) {
+/** `siteOf` says which work site spot a resident (by walker key) staffs, if any: the first spot is drawn as the cast member for that job, the others as fellow working folk, each in another colour. */
+export function createPeds(scene: Scene, camera: PerspectiveCamera, siteOf: (key: number) => { kind: string; site: number; spot: number } | undefined = () => undefined) {
   const species = theme().residents.species, N = species ? MAX_VISIBLE_ANIMALS : MAX_VISIBLE_WALKERS, cast = theme().residents.cast ?? [], nv = species?.count ?? cast.length, o = new Object3D(), everyday = theme().props.coats.map((c) => new Color().setRGB(c[0], c[1], c[2]));
   let coats = everyday;
   const idle = { value: 0 };
@@ -133,6 +135,7 @@ export function createPeds(scene: Scene, camera: PerspectiveCamera, siteOf: (key
   const grown = cast.flatMap((_, v) => (kid[v] ? [] : [v]));
   const jobs = new Map<string, number[]>();
   cast.forEach((m, v) => m.jobs?.forEach((job) => jobs.set(job, [...(jobs.get(job) ?? []), v])));
+  const hands = grown.filter((v) => cast[v]!.jobs); // (those with a trade out of doors: who helps at another's site)
   const moved = new Matrix4();
   // meshes[variant][lod]; each has its own per-instance attributes. With animals, a household's member walking may have a young one at its heels.
   const cap = species ? N * 2 : N;
@@ -252,11 +255,15 @@ export function createPeds(scene: Scene, camera: PerspectiveCamera, siteOf: (key
       if (w.state === 'rest' || w.state === 'drive') continue;
       if (total === N) break; // (full: the later lists stop at their first figure too)
       const kind = (w as Outing).kind, roam = species ? (w as Roamer) : undefined;
+      let job: ReturnType<typeof siteOf>;
       let v = species ? w.look[1] % nv : (w.look[1] * 3 + w.look[2] + w.look[0]) % nv;
       if (!species) {
-        const site = siteOf((w as Walker).key), crewOf = site === undefined ? undefined : jobs.get(site);
-        if (crewOf) v = crewOf[w.look[0] % crewOf.length]!;
-        else if (site !== undefined && kid[v]) v = grown[w.look[0] % grown.length]!; // (children hold no site job; at play or on a chore outdoors they keep their own look)
+        job = siteOf((w as Walker).key);
+        const lead = job && jobs.get(job.kind);
+        if (lead) {
+          const mates = hands.filter((h) => !lead.includes(h));
+          v = job!.spot === 0 || !mates.length ? lead[w.look[0] % lead.length]! : mates[(job!.site + job!.spot - 1) % mates.length]!;
+        } else if (job && kid[v]) v = grown[w.look[0] % grown.length]!; // (children hold no site job; at play or on a chore outdoors they keep their own look)
       }
       const lod = lodOf(Math.hypot(cp.x - w.x, cp.y - 0.15, cp.z + w.y), RINGS_P), m = meshes[v]![lod]!, i = n[v]![lod]!++;
       let heading = Math.atan2(w.dx, -w.dy);
@@ -264,7 +271,7 @@ export function createPeds(scene: Scene, camera: PerspectiveCamera, siteOf: (key
       if (was !== undefined) heading = was + Math.atan2(Math.sin(heading - was), Math.cos(heading - was)) * ease;
       facing.set(w, heading);
       o.position.set(w.x, (theme().id === 'wildwood' ? 0.012 : 0.07) + w.z, -w.y); o.rotation.set(0, heading, 0); const sc = Math.max(0.001, w.sc), tall = species ? 1 : 0.95 + 0.1 * (((w.look[0] * 7 + w.look[2] * 3) % 11) / 10), wide = species ? 1 : 0.95 + 0.1 * (((w.look[1] * 5 + w.look[0]) % 7) / 6); // (each resident a little taller or broader)
-      o.scale.set(sc * wide, sc * tall, sc * wide); if (roam?.young) o.scale.multiplyScalar(YOUNG); o.updateMatrix();
+      o.scale.set(sc * wide, sc * tall, sc * wide); if (!species) o.scale.multiplyScalar(PEOPLE_SCALE); if (roam?.young) o.scale.multiplyScalar(YOUNG); o.updateMatrix();
       m.setMatrixAt(i, o.matrix);
       const held = kind === undefined ? undefined : propOf.get(kind);
       const phase = w.state === 'fade' || ((w as Walker).pause ?? 0) > 0 ? 0 : w.phase;
@@ -299,7 +306,7 @@ export function createPeds(scene: Scene, camera: PerspectiveCamera, siteOf: (key
         umbrella.setColorAt(total, shade[(w.look[0] + w.look[1]) % shade.length]!); umbrella.setMatrixAt(total, o.matrix);
         o.scale.copy(keep); o.updateMatrix();
       }
-      const g = m.geometry; coats[w.look[0] % coats.length]!.toArray((g.getAttribute('aTint') as InstancedBufferAttribute).array, i * 3);
+      const g = m.geometry; coats[(job ? job.site + job.spot * 3 : w.look[0]) % coats.length]!.toArray((g.getAttribute('aTint') as InstancedBufferAttribute).array, i * 3);
       skins[w.look[2] % skins.length]!.toArray((g.getAttribute('aSkin') as InstancedBufferAttribute).array, i * 3);
       hairs[(w.look[0] * 5 + w.look[1] * 3 + w.look[2]) % hairs.length]!.toArray((g.getAttribute('aHair') as InstancedBufferAttribute).array, i * 3);
       g.getAttribute('aAct').setXYZ(i, mate === 'lantern' ? 0.6 : hold, motion, crouch);

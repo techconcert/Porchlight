@@ -11,7 +11,7 @@ import type { Act, Actor } from './life';
 import { Greetings } from './greet';
 import { Strolls, type StrollRoute } from './strolls';
 import { Around } from './around';
-import { SiteCrew, isSiteJob, type Site } from './sites';
+import { SiteCrew, isSiteJob, type Site, siteOfJob, spotOfJob } from './sites';
 import type { Season } from './season';
 
 /** Sideways shift of the walking line to the right of travel (the sidewalk strip holds two people side by side; the line runs a quarter of the way in from its middle). */
@@ -368,8 +368,11 @@ export class Pedestrians {
     return w && w.state === 'walk' ? { key, x: w.x, y: w.y, z: w.z, act: this.act(w) } : undefined;
   }
 
-  /** The work site kind a resident staffs, if their job is a slot at one. */
-  siteKindOf(key: number): string | undefined { const r = this.walkers.get(key); return r && this.crew.kindOf(r.work); }
+  /** The work site a resident staffs, if their job is a slot at one: its kind, which site and which of its spots. */
+  siteJob(key: number): { kind: string; site: number; spot: number } | undefined {
+    const r = this.walkers.get(key), kind = r && this.crew.kindOf(r.work);
+    return kind === undefined ? undefined : { kind, site: siteOfJob(r!.work), spot: spotOfJob(r!.work) };
+  }
 
   /** Where resident `key` is and what they do, for the follow camera and card (#67): as drawn when visible, otherwise at the door of the building they are in (or on the road in a car). Undefined: no such resident. */
   where(key: number): (Actor & { visible: boolean }) | undefined {

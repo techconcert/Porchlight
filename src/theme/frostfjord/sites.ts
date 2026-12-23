@@ -1,6 +1,8 @@
 // Frostfjord work sites (R11 #176): a Viking-age coast village's shared work. Stockfish racks (hjell) on the shore where cod is hung in the cold months, a woodpile with a chopping block, a hay meadow with hesje drying wires, and a boat slip
 // with a clinker (lapstrake) hull in progress. Natural wood and turf only: no paint, no iron beyond tools, no glass. Local frame: x along the long side, z toward the front (the sidewalk), origin on the ground, y up; a person is about 0.3 tall.
 import { Builder, V, col, mulc, mixc, rnd, circleSec, roundRect, sweep, blob, beam } from '../geo';
+import { placeFigure } from '../people';
+import { residents } from './residents';
 import type { SiteAct, SiteKind, SiteBuild, WorkSiteKit } from '../sites';
 
 const linen = col(0xd8d0bc), basketC = col(0x9a7a4a), wood = col(0x8a6a48), woodD = col(0x4d3b2c), grey = col(0x8e8b81), fresh = col(0xc9a27a), cod = col(0xd8c9a8), codD = col(0x9a8a6a), rope = col(0xb8a070), hay = col(0xc9a65e), hayD = col(0xa88a48), turf = col(0x56743a), gravel = col(0x8c8678), steel = col(0xaeb8c0), logEnd = col(0xe0c08a), bark = col(0x6a4a30);
@@ -151,7 +153,7 @@ function faering(b: Builder, { lod, season }: SiteBuild): void {
   blob(b, [0.78, 0.1, 0.45], [0.2, 0.01, 0.17], () => mulc(rope, 0.85), { rows: 2, cols: 12 });
 }
 
-/** The fisher's rowing boat afloat: a clinker faering (bow toward +x, origin on the waterline) with a person on the thwart in a wool cap, a rod over the side with its line, a creel and a pair of oars shipped. */
+/** The fisher's rowing boat afloat: a clinker faering (bow toward +x, origin on the waterline) with one of the villagers on the thwart, a rod over the side with its line, a creel and a pair of oars shipped. */
 function rowBoat(b: Builder, { lod }: { lod: 0 | 1 | 2 }): void {
   const L = 0.8, half = (u: number, k: number) => (0.07 + 0.03 * k) * Math.pow(Math.max(0, 1 - u * u), 0.55), rise = (u: number, k: number) => 0.02 + 0.03 * k + 0.1 * Math.pow(Math.abs(u), 3);
   if (lod === 2) { blob(b, [0, 0.05, 0], [L / 2, 0.06, 0.12], () => fresh, { rows: 2, cols: 6 }); blob(b, [0, 0.2, 0], [0.05, 0.1, 0.05], () => linen, { rows: 2, cols: 5 }); return; }
@@ -160,10 +162,8 @@ function rowBoat(b: Builder, { lod }: { lod: 0 | 1 | 2 }): void {
     sweep(b, path, roundRect(0.02, 0.034, 0.008), (t) => mulc(k % 2 ? fresh : mixc(fresh, wood, 0.5), 0.9 + 0.15 * rnd(Math.round(t * 12), k + sg)), { up: [0, 0, 1], round: 0.5 });
   }
   blob(b, [0, 0.07, 0], [L / 2 - 0.05, 0.03, 0.09], () => woodD, { rows: 2, cols: lod ? 6 : 10 }); // floorboards
-  blob(b, [-0.02, 0.17, 0], [0.055, 0.075, 0.045], () => col(0x6b7f8e), { rows: 3, cols: lod ? 6 : 9 }); // the fisher: a blue wool tunic
-  blob(b, [-0.02, 0.27, 0], [0.036, 0.04, 0.036], () => col(0xe0b896), { rows: 3, cols: lod ? 6 : 9 });
+  placeFigure(residents.figure, b, { x: -0.02, y: 0.11, z: 0, yaw: Math.PI / 2, s: 0.72, seed: 4, lod: lod + 1, sit: 'sit' }); // one of the village, on the thwart
   if (lod) return;
-  blob(b, [-0.02, 0.31, 0], [0.04, 0.025, 0.04], () => col(0x9a4a3a), { rows: 2, cols: 8 });
   pole(b, [0.02, 0.2, 0.0], [0.34, 0.5, 0.2], 0.01, wood); // the rod over the side
   pole(b, [0.34, 0.5, 0.2], [0.35, 0.02, 0.21], 0.0035, linen);
   for (const sg of [-1, 1]) pole(b, [-0.1, 0.13, sg * 0.07], [0.12, 0.1, sg * 0.2], 0.008, wood);
