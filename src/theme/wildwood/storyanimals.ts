@@ -188,7 +188,7 @@ export const logBridge: StoryProp = {
       .hide(26.4, 31); // (and dives)
     for (let k = 0; k < 3; k++) s.puff((k - 1) * 0.12, 0.1, 0.36, 26.4 + k * 0.1, 'splash');
     const rock = t > 16.4 && t < 18 ? 0.18 * Math.sin((t - 16.4) * 14) : 0;
-    s.part('log').turn(0, 0, rock).turn(18, 18.4, 1.3).turn(24, 26, -1.3);
+    s.part('log').turn(0, 0, rock).turn(18, 18.4, 0.55).turn(24, 26, -0.55);
     // both in the water: down they go, heads out, and a long shake
     deer.pose('sit', 18.2, 22).pose('fall', 18.2, 18.9).look(-0.36, 2, 22).walk(26.6, 29.4, [[-1.3, 0.3], [-2.4, 0.2]]);
     badger.pose('sit', 18.2, 22).pose('fall', 18.3, 19.1).look(0.34, 2, 22).walk(26.8, 29.6, [[1.3, 0.3], [2.4, 0.2]]);
