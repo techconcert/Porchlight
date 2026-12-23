@@ -95,7 +95,7 @@ npm run build        # typecheck, then production build to dist/
   - World checks: `r10-hearthmoor.mjs`, `r10-frostfjord.mjs`, `r10-sea.mjs`, `r10-review.mjs`, `r11-oasis.mjs`, `r11-sites.mjs`, `r12-cloud.mjs`, `r12-mars.mjs`, `r12-sweep.mjs`, `r13-kelp.mjs`, `r13-lantern.mjs`, `r13-reddust.mjs`, `r13-tubes.mjs`, `r13-wild.mjs`, and `r9-proof.mjs` (the developer-only proof world).
   - `r14-session.mjs`: a player's session in every world by real pointer events (mouse landscape and touch portrait). `r14-random.mjs`: seeded random towns built with the player's tools, checked for faults, with a contact sheet per world.
   - `r14-cloud.mjs`: Cloudrest islands and sky bridges. `r14-people.mjs`: turnaround sheets of people, animals and vehicles. `standing.mjs`: nobody stands inside or above something. `outside.mjs`: how many residents are out by the hour. `budget.mjs`: draw calls and triangles.
-- `scripts/` holds the picker card art generator (`world-card.mjs`) and the mesh checker (`meshcheck.mjs`).
+- `scripts/` holds the picker card art generator (`world-card.mjs`). `e2e/holes.mjs` checks the built town for gaps and holes.
 
 ## Controls
 | Input | Action |

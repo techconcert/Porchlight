@@ -1,4 +1,4 @@
-// QA mesh-integrity checker (R14): builds a window of quad columns of a town at a distance tier, headlessly, and checks the triangle soup. Run through src/qa/meshcheck.test.ts (scripts/meshcheck.mjs).
+// QA mesh-integrity checker (R14): builds a window of quad columns of a town at a distance tier, headlessly, and checks the triangle soup. Used by e2e/r14-random.mjs and the shell tests; the gap and hole check of the drawn town is e2e/holes.mjs.
 // Units are world units: P = 0.25 is one person (about 1.7 m), so 1 mm is about 0.00015 units.
 import { Scene } from 'three';
 import { P as PERSON } from '../config';

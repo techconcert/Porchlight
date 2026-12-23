@@ -2,7 +2,7 @@
 // paints front faces white and back faces magenta, both sides drawn, depth tested. A magenta pixel means the nearest surface is a back face: the view goes into a shell through a gap, or a face is flipped.
 // Props, people, animals, vehicles (instanced or batched) and everything transparent are left out; DOUBLE below lists what is meant to be seen from both sides.
 // Cameras: round 4 spots, 8 headings at 2 heights, at 8 (shell near tier), 12, 20 and 34 units; the town is pinned to tier 0 at 8 and 12, tier 1 at 20, its own tiers at 34.
-// Run: CHROME_PATH=/opt/pw-browsers/chromium node e2e/holes.mjs [world...]   PORT=5183 SEEDS=1,2 OUT=/tmp/holes/ CROPS=8
+// Run: CHROME_PATH=/opt/pw-browsers/chromium node e2e/holes.mjs [world...]   PORT=5183 SEEDS=1,2 OUT=/tmp/holes/ CROPS=8 SPOTS=3 SCALE=0.5 DISTS=8,12,20,34 FULL=24
 // Result: <OUT><world>-<seed>.json (clusters by world position, largest first), <world>-<seed>-crops.jpg (left the game, right the debug view). Exit code 1 when a cluster over MIN pixels is left.
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { launch } from './fixtures.mjs';
@@ -54,7 +54,7 @@ const SETUP = async ([seed, double, nSpots]) => {
   /** Structures: every plain opaque mesh but the sky and the far open sea (instanced and batched things are props, people, animals and vehicles). */
   const judged = (o) => {
     const m = o.material;
-    return o.isMesh && !o.isInstancedMesh && !o.isBatchedMesh && !Array.isArray(m) && !m.transparent && m.colorWrite && m.depthWrite && m.side !== THREE.BackSide && !/opensea/.test(m.customProgramCacheKey()) && o.geometry.attributes.position;
+    return o.isMesh && !o.isInstancedMesh && !o.isBatchedMesh && !Array.isArray(m) && !m.transparent && m.colorWrite && m.depthWrite && m.side !== THREE.BackSide && !(m.side === THREE.DoubleSide && m.polygonOffset) /* (flat paint on the ground: zebra crossings, DOUBLE too) */ && !/opensea/.test(m.customProgramCacheKey()) && o.geometry.attributes.position;
   };
   window.__holes = {
     names,
@@ -127,7 +127,7 @@ for (const world of worlds) {
     await f.wait(1500);
     const sites = []; // clusters merged by world position: the largest sight of each, and how many views saw it
     let views = 0;
-    for (const [dist, pin] of [[8, 0], [12, 0], [20, 1], [34, null]]) {
+    for (const [dist, pin] of [[8, 0], [12, 0], [20, 1], [34, null]].filter(([d]) => (process.env.DISTS ?? '8,12,20,34').split(',').includes(String(d)))) {
       await page.evaluate((pin) => window.porchlight.town.pinTier(pin), pin);
       for (const [si, t] of spots.entries()) for (const elev of [0.5, 1.0]) for (let h = 0; h < 8; h++) {
         const cam = [t, dist, elev, h * Math.PI / 4 + 0.2];
@@ -145,7 +145,8 @@ for (const world of worlds) {
     // Every candidate is measured again at full size from the camera that saw it largest.
     const again = new Map(); // one full size draw per camera
     for (const s of sites.filter((s) => s.n > MIN)) { const k = `${s.pin}|${s.cam}`; (again.get(k) ?? again.set(k, []).get(k)).push(s); }
-    for (const list of again.values()) {
+    const worst = [...again.values()].sort((a, b) => Math.max(...b.map((s) => s.n)) - Math.max(...a.map((s) => s.n))).slice(0, +(process.env.FULL ?? 24)); // (the rest keep their scaled size)
+    for (const list of worst) {
       await page.evaluate((pin) => window.porchlight.town.pinTier(pin), list[0].pin);
       await page.evaluate(AIM, list[0].cam);
       const full = await page.evaluate(() => { window.__holes.debug(1); return window.__holes.clusters(); });
@@ -154,7 +155,7 @@ for (const world of worlds) {
         if (c) Object.assign(s, c); else s.n = 0;
       }
     }
-    if (process.env.TRACE) console.log(world, 'full size draws', again.size, ((Date.now() - t0) / 1000).toFixed(1));
+    if (process.env.TRACE) console.log(world, 'full size draws', worst.length, 'of', again.size, ((Date.now() - t0) / 1000).toFixed(1));
     sites.sort((a, b) => b.n - a.n);
     const big = sites.filter((s) => s.n > MIN);
     left += big.length;
