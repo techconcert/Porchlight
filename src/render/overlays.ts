@@ -26,7 +26,8 @@ export function createBays(scene: Scene) {
       const b = new Builder(), xf0 = b.xf;
       for (const s of data.roads.spots) {
         if (s.garage) continue;
-        b.xf = (p) => { const gx = s.x + s.dx * p[0] - s.nx * p[2], gy = s.y + s.dy * p[0] - s.ny * p[2]; return xf0([gx, p[1] + hAt(data.roads, s.x, s.y), -gy]); };
+        const hand = s.dx * s.ny - s.dy * s.nx < 0 ? -1 : 1; // (never a mirrored frame: it turns the faces inside out)
+        b.xf = (p) => { const gx = s.x + s.dx * hand * p[0] - s.nx * p[2], gy = s.y + s.dy * hand * p[0] - s.ny * p[2]; return xf0([gx, p[1] + hAt(data.roads, s.x, s.y), -gy]); };
         hitch(b, (s.x * 7 + s.y * 13) | 0);
       }
       if (b.triangles) { mesh = new Mesh(b.geometry(), hmat); mesh.castShadow = true; mesh.receiveShadow = true; scene.add(mesh); }

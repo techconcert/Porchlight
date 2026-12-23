@@ -133,10 +133,10 @@ function lobesOf(o: Outline, li: number): Lobe[] {
 }
 
 /** Closed tube through `rows` rings of `cols` points, the last ring closed to a point, appended to the indexed rock mesh. */
-function lathe(pos: number[], colr: number[], idx: number[], rows: number, cols: number, at: (m: number, k: number) => [number, number, number], tint: (m: number, k: number, y: number) => number[]): void {
+function lathe(pos: number[], colr: number[], idx: number[], rows: number, cols: number, at: (m: number, k: number) => [number, number, number], tint: (m: number, k: number, y: number) => number[], flip = false): void {
   const base = pos.length / 3;
   for (let m = 0; m < rows; m++) for (let k = 0; k < cols; k++) { const p = at(m, k), c = tint(m, k, p[1]); pos.push(...p); colr.push(c[0]!, c[1]!, c[2]!); }
-  for (let m = 0; m + 1 < rows; m++) for (let k = 0; k < cols; k++) { const a = base + m * cols + k, b = base + m * cols + ((k + 1) % cols), c = a + cols, d = b + cols; idx.push(a, b, c, b, d, c); }
+  for (let m = 0; m + 1 < rows; m++) for (let k = 0; k < cols; k++) { const a = base + m * cols + k, b = base + m * cols + ((k + 1) % cols), c = a + cols, d = b + cols; if (flip) idx.push(a, c, b, b, c, d); else idx.push(a, b, c, b, d, c); }
 }
 
 /** One rock lobe: warm stone, sunlit above and darker underneath, a moss cap on the ones near the rim. */
@@ -161,6 +161,8 @@ function rockGeometry(outlines: Outline[], posts: Lobe[] = []): BufferGeometry {
   const grass = rgb(theme().palette.ground.grass);
   outlines.forEach((o, li) => {
     const n = o.pts.length, D = depthOf(o), base = pos.length / 3;
+    // (an outline may run either way round: the faces must look out)
+    const flip = o.pts.reduce((sum, [x, z], i) => { const [bx, bz] = o.pts[(i + 1) % n]!, [nx, nz] = o.nrm[i]!; return sum + nx * (bz - z) - nz * (bx - x); }, 0) < 0;
     lathe(pos, colr, idx, PROFILE.length, n, (m, i) => {
       const [u, inset] = PROFILE[m]!, [x, z] = o.pts[i]!, [nx, nz] = o.nrm[i]!, big = vnoise(x * 0.3 + li, z * 0.3);
       const step = o.room[i]! * Math.min(0.97, inset * (0.85 + 0.3 * big)) - sst(0.05, 0.2, u) * (vnoise(x * 0.6, z * 0.6 + u * 3) - 0.4) * 0.6 * (1 - u);
@@ -168,14 +170,14 @@ function rockGeometry(outlines: Outline[], posts: Lobe[] = []): BufferGeometry {
     }, (m, i, y) => {
       const u = PROFILE[m]![0], [x, z] = o.pts[i]!;
       return lerpC(ROCK[Math.floor(vnoise(x * 0.3 + y * 0.7, z * 0.3) * 3.99)]!, ROCK_DARK, 0.35 * sst(0.4, 1, u) + 0.4 * sst(0.14, 0.03, u));
-    });
+    }, flip);
     lobesOf(o, li).forEach((l, k) => lobe(pos, colr, idx, l, li * 7 + k, l.y > o.y - D * 0.2));
     // the turf lip: a soft roll that hangs a little over the rock, its under edge dipping here and there
     const LIP: [number, number, number][] = [[-0.12, -0.025, 0], [0.06, -0.02, 0], [0.18, -0.06, 0.15], [0.23, -0.14, 0.5], [0.2, -0.23, 1], [0.1, -0.28, 0.9], [-0.04, -0.27, 0.4]];
     lathe(pos, colr, idx, LIP.length, n, (m, i) => {
       const [out, dy, wave] = LIP[m]!, [x, z] = o.pts[i]!, [nx, nz] = o.nrm[i]!, dip = wave * 0.32 * sst(0.35, 0.8, vnoise(x * 1.1, z * 1.1));
       return [x + nx * out, o.y + dy - dip, z + nz * out];
-    }, (m) => (m < 3 ? lerpC(grass, GRASS, 0.3) : lerpC(GRASS, MOSS_D, Math.min(1, (m - 2) / 3))));
+    }, (m) => (m < 3 ? lerpC(grass, GRASS, 0.3) : lerpC(GRASS, MOSS_D, Math.min(1, (m - 2) / 3))), flip);
     if (o.area < 0) return;
     // the root: a fan to a point under the middle where the whole rim can see it; else (a bent or joined island) the fan would hang outside, so the rim itself is closed
     const [cx, cz] = middle(o), last = base + (PROFILE.length - 1) * n;
@@ -185,6 +187,7 @@ function rockGeometry(outlines: Outline[], posts: Lobe[] = []): BufferGeometry {
       const tip = pos.length / 3;
       pos.push(cx, o.y - D * 1.4, cz); colr.push(...ROCK_DARK);
       for (let i = 0; i < n; i++) idx.push(last + i, last + ((i + 1) % n), tip);
+      if (flip) for (let t = idx.length - n * 3; t < idx.length; t += 3) [idx[t], idx[t + 1]] = [idx[t + 1]!, idx[t]!];
     } else for (const [a, b, c] of ShapeUtils.triangulateShape(ring, [])) idx.push(last + a!, last + b!, last + c!);
   });
   posts.forEach((p, k) => lobe(pos, colr, idx, p, 300 + k, true));

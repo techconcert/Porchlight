@@ -53,7 +53,7 @@ export function createSitesView(scene: Scene) {
         const a = i / N, b = (i + 1) / N, w0 = Math.sin(Math.PI * Math.min(1, a * 2.2 + 0.15)) * 0.4 + 0.65, w1 = Math.sin(Math.PI * Math.min(1, b * 2.2 + 0.15)) * 0.4 + 0.65;
         const p = (t: number, w: number, sg: number) => { const x = s.ax + tx * t + sg * nx * w, y = s.ay + ty * t + sg * ny * w; return [x, groundAt(x, y) + 0.028, -y]; };
         const q = [p(a, w0, -1), p(a, w0, 1), p(b, w1, 1), p(b, w1, -1)], k = 0.9 + 0.2 * ((i * 7 + s.id) % 5) / 5;
-        for (const t of [[0, 1, 2], [0, 2, 3]]) for (const j of t) { pos.push(...q[j]!); col.push(c.r * k, c.g * k, c.b * k); }
+        for (const t of [[0, 2, 1], [0, 3, 2]]) for (const j of t) { pos.push(...q[j]!); col.push(c.r * k, c.g * k, c.b * k); }
       }
     }
     const g = new BufferGeometry();
