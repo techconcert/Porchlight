@@ -24,11 +24,14 @@ export const icecream: StoryProp = {
     // the cart: a fat mint box on two big wheels and a leg, a cream counter, a push bar
     beam(b, [-0.34, 0.27, z], [0.34, 0.27, z], 0.34, 0.27, 0.08, () => CART, { round: 0.8 });
     beam(b, [-0.35, 0.21, z], [0.35, 0.21, z], 0.36, 0.05, 0.02, () => WHITE);
-    beam(b, [-0.37, 0.42, z], [0.37, 0.42, z], 0.39, 0.05, 0.022, () => CREAM);
-    for (const s of [-1, 1]) {
-      const wz = z + 0.2;
-      ball(b, [s * 0.25, 0.14, wz + 0.015], [0.145, 0.145, 0.04], AWNING, 5, 14);
-      ball(b, [s * 0.25, 0.14, wz + 0.055], [0.045, 0.045, 0.025], WHITE);
+    beam(b, [-0.37, 0.42, z], [0.37, 0.42, z], 0.39, 0.05, 0.022, () => CREAM, { round: 0.9 });
+    // a scalloped skirt under the counter, front and back
+    for (const dz of [-0.19, 0.19]) for (let k = 0; k < 9; k++) ball(b, [-0.32 + k * 0.08, 0.392, z + dz], [0.042, 0.038, 0.016], k % 2 ? CREAM : AWNING, 4, 10);
+    for (const s of [-1, 1]) for (const f of [-1, 1]) { // wheels on both sides, so it is a cart from anywhere
+      const wz = z + f * 0.2;
+      ball(b, [s * 0.25, 0.14, wz + f * 0.015], [0.145, 0.145, 0.04], AWNING, 7, lod ? 12 : 24);
+      ball(b, [s * 0.25, 0.14, wz + f * 0.05], [0.105, 0.105, 0.016], CREAM, 4, lod ? 10 : 20);
+      ball(b, [s * 0.25, 0.14, wz + f * 0.062], [0.04, 0.04, 0.022], AWNING);
     }
     rod(b, [-0.38, 0.36, z], [-0.52, 0.43, z], 0.035, WOOD);
     // the great striped parasol, and a giant cone on top to be seen from far away
@@ -36,8 +39,8 @@ export const icecream: StoryProp = {
     parasol(b, [-0.3, 1.32, z - 0.14], 0.5, 0.2, AWNING, CREAM, 10);
     cone(b, -0.3, 1.3, z - 0.14, 1.9);
     // tubs of ice cream on the counter and a board with a cone on the front
-    for (let i = 0; i < 3; i++) ball(b, [-0.2 + i * 0.2, 0.445, z + 0.03], [0.075, 0.045, 0.075], SCOOPS[i]!, 4, 9);
-    if (lod < 2) cone(b, 0, 0.2, z + 0.19, 0.95);
+    for (let i = 0; i < 3; i++) { const x = -0.2 + i * 0.2; ball(b, [x, 0.447, z + 0.03], [0.086, 0.016, 0.086], col(0xc8d4dc), 4, 20); ball(b, [x, 0.455, z + 0.03], [0.07, 0.05, 0.07], SCOOPS[i]!, 7, 16); ball(b, [x + 0.02, 0.494, z + 0.04], [0.035, 0.022, 0.035], SCOOPS[i]!, 4, 10); }
+    if (lod < 2) for (const f of [-1, 1]) cone(b, 0, 0.19, z + f * 0.19, 0.95);
   },
   cast: {
     seller: { person: bayCast[0]!, coat: 0xf0f0f0 }, girl: { person: child, coat: 0x4a90d0 }, post: { person: bayCast[2]!, coat: 0x8ab4dc }, gran: { person: bayCast[7]!, coat: 0x7d8a52 },
@@ -73,7 +76,7 @@ export const icecream: StoryProp = {
     dog.walk(13, 17.4, [...ring(a0, 12), BRAG]).look(BRAG[0] - sx * 0.6, 3, 17.4).say('heart', 18.4).hop(19.4, 2).hop(21.6, 2);
     girl.walk(13.8, 18, [...ring(a0, 11), [-sx * 0.7, 0.55]]).pose('reach', 14, 17.6).look(-sx * 0.2, 2, 18);
     for (let k = 18; k < 22; k += 0.9) s.puff(-sx * 0.7, 0.5, 0.55, k, 'splash'); // tears
-    girl.say('angry', 18.2).pose('crouch', 19, 21.6);
+    girl.say('angry', 18.2).pose('sit', 18.6, 21.6);
     post.look(-sx * 2, 1, 13.4).look(0, -0.3, 22);
     // a new one, on the house
     s.actor('coneB').at(0, -0.12, 0, 22).hide(33.6, 34);

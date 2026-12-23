@@ -23,6 +23,11 @@ if (props.some((p) => p.where === 'stream')) console.log('stream of', await f.pa
   }
   return n;
 }));
+// a prop that wants a street beside it (bay: cart and busker): lay a short one in front of the middle
+if (props.some((p) => p.id === 'icecream' || p.id === 'busker')) console.log('road of', await f.page.evaluate(() => {
+  const { grid, occ, edit } = window.porchlight, P = grid.positions;
+  return Array.from({ length: grid.vertexCount }, (_, v) => v).filter((v) => Math.abs(P[v * 2]) < 5 && Math.abs(P[v * 2 + 1] + 3) < 0.9).filter((v) => edit(v, 'add', () => occ.addRoad(v))).length;
+}));
 const only = process.env.ONLY?.split(',').map(Number);
 for (let i = 0; i < props.length; i++) {
   if (only && !only.includes(i)) continue;

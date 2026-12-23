@@ -5,9 +5,11 @@ import { bayCast } from './cast';
 import { ball, icon, put, ramp, rod, CREAM, MINT, PINK, RED, TAU, WOOD, YELLOW } from './storykit';
 
 const person = (k: number) => bayCast[k]!;
+// the kite flyer has both hands for the string: no balloon
+const FLYER = { ...person(1), name: 'kite child', dress: undefined };
 
 // ---------------------------------------------------------------------------------------------- kite spot
-const SHED = col(0x7fb0c8), ROOF = col(0x54607e), KITE0: V = [0.62, 0, 0.02], ROOFAT: V = [0.08, 0.5, -0.2];
+const SHED = col(0x7fb0c8), ROOF = col(0x54607e), KITE0: V = [0.62, 0, 0.02], ROOFAT: V = [0.08, 0.52, -0.29] /* leaning on the front slope, a hair above the tiles */;
 function kite(b: Builder, [x, y, z]: V): void {
   // bottom tip at y + 0.2, the tail hanging to the ground
   const w = 0.25, c: V = [x, y + 0.55, z + 0.03], tip: V = [x, y + 0.82, z], low: V = [x, y + 0.2, z], l: V = [x - w, y + 0.6, z], r: V = [x + w, y + 0.6, z];
@@ -27,6 +29,10 @@ export const kitespot: StoryProp = {
     for (const s of [-1, 1]) b.add([[[-0.49, 0.52, z + s * 0.34], [0.49, 0.52, z + s * 0.34]], [[-0.49, 0.93, z], [0.49, 0.93, z]]], () => mulc(ROOF, 0.85), { out: [0, 1, s] });
     beam(b, [-0.54, 0.95, z], [0.54, 0.95, z], 0.09, 0.08, 0.035, () => CREAM);
     for (const s of [-1, 1]) b.add([[[s * 0.42, 0.52, z + 0.28], [s * 0.42, 0.52, z - 0.28]], [[s * 0.42, 0.93, z], [s * 0.42, 0.93, z]]], () => SHED, { out: [s, 0, 0] });
+    // plank seams on the front and a window with a cross bar
+    if (lod < 2) for (const x of [-0.27, -0.14, -0.01, 0.39]) rod(b, [x, 0.03, z + 0.282], [x, 0.5, z + 0.282], 0.008, mulc(SHED, 0.72));
+    ball(b, [-0.16, 0.3, z + 0.285], [0.085, 0.085, 0.012], CREAM, 4, 16); ball(b, [-0.16, 0.3, z + 0.294], [0.062, 0.062, 0.012], col(0x3f5a78), 4, 16);
+    rod(b, [-0.22, 0.3, z + 0.31], [-0.1, 0.3, z + 0.31], 0.01, CREAM); rod(b, [-0.16, 0.24, z + 0.31], [-0.16, 0.36, z + 0.31], 0.01, CREAM);
     for (const [x0, x1, top, dz, c] of [[0.08, 0.34, 0.46, 0.284, CREAM], [0.11, 0.31, 0.43, 0.288, col(0xc8543c)]] as const) b.add([[[x0, 0, z + dz], [x1, 0, z + dz]], [[x0, top, z + dz], [x1, top, z + dz]]], () => c, { out: [0, 0, 1] });
     ball(b, [0.27, 0.22, z + 0.3], 0.018, YELLOW, 3, 6);
     // the kite's post with its reel
@@ -43,7 +49,7 @@ export const kitespot: StoryProp = {
       for (let k = 1; k < 7; k++) { const u = k / 7; rod(b, [x - 0.1, top[1] * u, foot[2] + (top[2] - foot[2]) * u], [x + 0.1, top[1] * u, foot[2] + (top[2] - foot[2]) * u], 0.025, col(0xe0a040)); }
     },
   },
-  cast: { kid: { person: person(1), coat: 0x3a80d0 }, neighbour: { person: person(3) } },
+  cast: { kid: { person: FLYER, coat: 0x3a80d0 }, neighbour: { person: person(3) } },
   play(s, t) {
     const sx = Math.sign(s.entry()[0]) || 1;
     const PICK: Point = [0.62, 0.3], FLY: Point = [-sx * 0.45, 0.6], HAND: V = [FLY[0] + 0.07, 0.2, FLY[1]];
@@ -65,7 +71,7 @@ export const kitespot: StoryProp = {
     go(15.4, 16, [-sx * 0.7, 1.7, -0.5]);
     go(16, 17.8, ROOFAT, 0.2);
     roll += ramp(t, 15.6, 17.8) * TAU * 2;
-    lean = -0.95 * (ramp(t, 17, 17.8) - ramp(t, 27, 28));
+    lean = -0.7 * (ramp(t, 17, 17.8) - ramp(t, 27, 28));
     go(26.6, 27.8, [ROOFAT[0], 0.42, -0.12]);
     go(28.4, 29.8, [0.05, 0.02, 0.12]);
     go(30.4, 31.4, foot(PICK, 0.2));

@@ -30,13 +30,13 @@ function note(b: Builder, [x, y, z]: V, colour: [number, number, number]): void 
   rod(b, [x + 0.047, y, z], [x + 0.047, y + 0.19, z], 0.024, colour);
   rod(b, [x + 0.047, y + 0.19, z], [x + 0.11, y + 0.12, z], 0.034, colour);
 }
-const STAND: Point = [0, -0.42];
+const STAND: Point = [0, -0.42], STOOL: Point = [-0.34, -0.4];
 export const busker: StoryProp = {
   id: 'busker', label: 'Busker corner', cells: 1, where: 'land', near: 'walk', rest: [60, 140], length: 34, hours: [[13, 23]],
   icon: icon('M9 18V5l11-2v13M9 18a3 2.500 0 1 1-6 0 3 2.500 0 0 1 6 0zM20 16a3 2.500 0 1 1-6 0 3 2.500 0 0 1 6 0z'),
   build(b, { lod }) {
     // a round striped rug, a lamp post with bunting, the open case waiting for coins and a stool
-    for (const [r, y, c] of [[0.52, 0.012, PLUM], [0.42, 0.018, YELLOW], [0.3, 0.024, PLUM]] as const) ball(b, [0, y - 0.006, -0.3], [r, 0.012, r * 0.85], c, 2, lod ? 10 : 18);
+    for (const [r, y, c] of [[0.52, 0.012, PLUM], [0.42, 0.018, YELLOW], [0.3, 0.024, PLUM]] as const) ball(b, [0, y - 0.006, -0.3], [r, 0.012, r * 0.85], c, 3, lod ? 14 : 36);
     const px = -0.62, pz = -0.62;
     rod(b, [px, 0, pz], [px, 1.15, pz], 0.065, NAVY, 0.7);
     ball(b, [px, 0.04, pz], [0.11, 0.07, 0.11], NAVY);
@@ -55,7 +55,7 @@ export const busker: StoryProp = {
     beam(b, [0.2, 0.035, 0.12], [0.54, 0.035, 0.04], 0.19, 0.055, 0.025, () => col(0x3a2a2a));
     beam(b, [0.21, 0.064, 0.12], [0.53, 0.064, 0.045], 0.14, 0.012, 0.005, () => RED);
     beam(b, [0.21, 0.13, 0.02], [0.53, 0.13, -0.06], 0.035, 0.18, 0.015, () => col(0x3a2a2a));
-    ball(b, [-0.34, 0.14, -0.4], [0.11, 0.035, 0.11], WOOD, 3, 10);
+    ball(b, [-0.34, 0.14, -0.4], [0.11, 0.035, 0.11], WOOD, 6, lod ? 10 : 22);
     rod(b, [-0.34, 0, -0.4], [-0.34, 0.13, -0.4], 0.05, mulc(WOOD, 0.8));
   },
   moving: {
@@ -70,8 +70,8 @@ export const busker: StoryProp = {
   },
   play(s, t) {
     const sx = Math.sign(s.entry()[0]) || 1;
-    const player = s.actor('player').walk(0.2, 2.8, [s.entry(2.4, -0.3), [-sx * 0.2, -0.75], STAND]).look(0, 2, 2.8).pose('reach', 3.6, 30).say('music', 4.2).say('music', 14).say('music', 24);
-    for (let k = 14; k < 27; k += 1.1) player.hop(k, 1);
+    const player = s.actor('player').walk(0.2, 2.8, [s.entry(2.4, -0.3), [-sx * 0.2, -0.75], STOOL]).look(0, 2, 2.8).pose('sit', 3, 13.4, 0.175).walk(13.6, 14.4, [STAND]).look(0, 2, 14.4).pose('reach', 3.6, 30).say('music', 4.2).say('music', 14).say('music', 24);
+    for (let k = 14.6; k < 27; k += 1.1) player.hop(k, 1);
     s.part('guitar').follow('player', 3.2, 31, [0.02, 0.09, 0.09]);
     s.part('guitar').turn(3.2, 3.6, 0, 0, 1.0).turn(30.6, 31, 0, 0, -1.0);
     // notes rise and drift, over and over
