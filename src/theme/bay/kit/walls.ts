@@ -821,7 +821,7 @@ function skirt(K: Kit, Pt: PtFn, N3: V3, LM_: number, owner: number, ext: number
     if (j + 1 < nR) K.quad(at(sa, f1, j), at(sb, f1, j), at(sb, f1, j + 1), at(sa, f1, j + 1), sl, [N3[0], N3[1], 0], [0.5, 0.5, 0.42, 0.42]); // butt edge of the course: a dark shadow line
   }
   // the pent's head runs on into the wall, so the storey above, which stands a little back, shows no open slit over it
-  K.quad(Pt(0, 0, z0), Pt(LM_, 0, z0), Pt(LM_, -0.16, FH + 0.03), Pt(0, -0.16, FH + 0.03), sl, [0, 0, 1], [0.8, 0.8, 0.6, 0.6]);
+  if (!EA) K.quad(Pt(0, 0, z0), Pt(LM_, 0, z0), Pt(LM_, -0.16, FH + 0.03), Pt(0, -0.16, FH + 0.03), sl, [0, 0, 1], [0.8, 0.8, 0.6, 0.6]); // (not in the eastern world: it is at its triangle budget)
   // fascia board: a vertical face along the eave, and a dark soffit under the whole skirt (closed underneath, no gaps)
   const eave = (s: number, d = 0): V3 => { const p = at(s, 1, nR - 1); return [p[0], p[1], p[2] - d]; };
   for (let i = 0; i + 1 < cols.length; i++) K.quad(eave(cols[i]!), eave(cols[i + 1]!), eave(cols[i + 1]!, FAS), eave(cols[i]!, FAS), SLOT.TIMBER, N3, [1.1, 1.1, 0.8, 0.8]);
