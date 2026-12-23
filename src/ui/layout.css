@@ -37,8 +37,8 @@ body #skypanel { right: max(12px, var(--sar)); }
   body #skypanel button { min-height: 44px; min-width: 44px; }
   body #photobar input[type=text], body #photobar input[type=range] { min-height: 44px; }
 }
-/* A small tablet: twelve tools still fit one row. */
-@media (pointer: coarse) and (min-width: 601px) and (max-width: 900px) { body #tools button { min-width: 54px; padding: 0 3px; font-size: 11px; } body #tools i { margin: 8px 1px; } }
+/* A tablet: twelve tools fit one row with no word broken. */
+@media (pointer: coarse) and (min-width: 601px) and (max-width: 1100px) { body #tools button { min-width: 54px; padding: 0 3px; font-size: 11px; white-space: nowrap; } body #tools i { margin: 8px 1px; } }
 
 /* Phones: icons first, the word on the chosen tool only. */
 @media (max-width: 600px), (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
@@ -54,8 +54,8 @@ body #skypanel { right: max(12px, var(--sar)); }
   body #tools, body #colours { left: max(8px, var(--sal)); right: max(8px, var(--sar)); transform: none; box-sizing: border-box; width: auto; max-width: none; }
   body #tools { grid-template-columns: repeat(6, 1fr); bottom: max(8px, var(--sab)); }
   body #colours { flex-wrap: nowrap; justify-content: safe center; overflow-x: auto; scrollbar-width: none; gap: 0; padding: 2px 4px; border-radius: 26px; }
-  body #proptray { width: calc(100vw - 16px - var(--sal) - var(--sar)); padding: 4px; }
-  body #proptray button { flex: 1 1 0; min-width: 0; padding: 4px 2px; font-size: 11px; line-height: 1.1; text-align: center; }
+  body #proptray { width: max-content; max-width: calc(100vw - 16px - var(--sal) - var(--sar)); padding: 4px; }
+  body #proptray button { flex: 0 1 64px; min-width: 0; padding: 4px 2px; font-size: 11px; line-height: 1.1; text-align: center; }
   body #follow, body #idea { top: calc(max(12px, var(--sat)) + 60px) !important; left: max(12px, var(--sal)); }
   body #follow { max-width: calc(100vw - 24px); }
   body #note { top: auto; bottom: calc(var(--above, 120px) + 62px); }
