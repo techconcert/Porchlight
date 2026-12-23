@@ -157,7 +157,7 @@ for (const world of worlds) {
     }
     if (process.env.TRACE) console.log(world, 'full size draws', worst.length, 'of', again.size, ((Date.now() - t0) / 1000).toFixed(1));
     sites.sort((a, b) => b.n - a.n);
-    const big = sites.filter((s) => s.n > MIN);
+    const big = sites.filter((s) => s.n > MIN && (!process.env.ONLY || new RegExp(process.env.ONLY).test(s.part))); // (ONLY: a regex on the part, to see one family's crops)
     left += big.length;
     const crops = [];
     for (const s of big.slice(0, CROPS)) {
