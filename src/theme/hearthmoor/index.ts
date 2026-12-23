@@ -15,6 +15,7 @@ import { tradeKit } from './trades';
 import { building, ground } from './kit';
 import { props, events } from './props';
 import { tree, YARDS } from './trees';
+import { stories } from './stories';
 import { village } from './village';
 import { sites } from './sites';
 import { seaParts, seaSkyKeys } from './sea';
@@ -40,6 +41,7 @@ export const hearthmoorTheme: Theme = {
   trades: tradeKit,
   village,
   sites,
+  stories,
   kit: { ...bayTheme.kit, building, ground },
   events,
   build: {
