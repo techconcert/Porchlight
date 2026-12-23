@@ -88,7 +88,7 @@ const PATHS: P2[][] = [
 const FIELDS: [number, number, number, number][] = [[588, 466, 38, 17], [752, 414, 34, 14], [640, 318, 30, 12], [745, 300, 24, 10], [540, 395, 24, 14]];
 /** Ridge peaks: x, y, radius (px), height (units). */
 const PEAKS: [number, number, number, number][] = [
-  [55, 65, 70, 9], [145, 30, 80, 10], [300, 40, 62, 7.5], [455, 30, 50, 6],
+  [50, 98, 66, 8], [150, 68, 72, 9], [315, 72, 55, 7], [455, 40, 46, 5.5],
   [465, 265, 55, 4.2], [520, 245, 80, 8.5], [580, 262, 62, 5.6], [628, 280, 46, 3.4], [430, 290, 40, 2.6],
   [305, 543, 40, 3], [348, 538, 48, 4.4],
 ];
@@ -132,8 +132,8 @@ function ground(x: number, y: number, out: THREE.Color): number {
   if (dune > 0) {
     const rim = smooth(40, 110, Math.hypot(x - 955, (y - 400) * 1.5));
     const t = ((x * 0.55 - y) / 100 + fbm(x / 90, y / 90) * 1.6) % 1, f = (t + 1) % 1, crest = f < 0.72 ? smooth(0, 0.72, f) : 1 - smooth(0.72, 1, f); // (long windward side, short slip face)
-    h += dune * rim * (0.3 + crest * 2.1 * smooth(440, 330, y));
-    out.lerp(C(0xfbe4ac), dune * rim * crest * 0.6).lerp(C(0xdfa862), dune * rim * smooth(0.72, 0.86, f) * (1 - smooth(0.9, 1, f)) * 0.7);
+    h += dune * rim * (0.3 + crest * 2.3 * smooth(480, 360, y));
+    out.lerp(C(0xffeab6), dune * rim * crest * 0.8).lerp(C(0xd29450), dune * rim * smooth(0.72, 0.82, f) * (1 - smooth(0.92, 1, f)) * 0.85);
   }
   // hills and terraces
   let hill = 0;
@@ -158,7 +158,7 @@ function ground(x: number, y: number, out: THREE.Color): number {
   // snow
   if (snowy > 0) {
     const s = SNOW.clone().lerp(SNOWSH, smooth(0.4, 0.75, fbm(x / 28, y / 28)));
-    if (peak > 1) s.lerp(C(0x7e8aa0), smooth(1, 2.2, peak) * (1 - smooth(4.6, 5.6, peak + fbm(x / 9, y / 9) * 2.4)) * (y < 220 ? 0.9 : 0));
+    if (peak > 1) s.lerp(C(0x66718a), smooth(0.8, 1.8, peak) * (1 - smooth(5.8, 6.6, peak + fbm(x / 9, y / 9) * 2.4)) * (y < 220 ? 0.9 : 0));
     out.lerp(s, snowy);
   }
   for (const p of PATHS) { const dd = lineDist(wx, wy, p); if (dd < 5 && peak < 0.3) out.lerp(snowy > 0.5 ? C(0xb9c6d6) : PATH, smooth(5, 2.5, dd)); }
@@ -171,6 +171,7 @@ function ground(x: number, y: number, out: THREE.Color): number {
   if (Math.hypot((x - POOL[0]) / 90, (y - POOL[1]) / 55) < 1 && cut <= 0.25) out.lerp(C(0x8fbd58), smooth(1, 0.7, Math.hypot((x - POOL[0]) / 90, (y - POOL[1]) / 55)));
   { const r = Math.hypot(wx - 438, (wy - 662) * 1.25); if (r < 92) out.lerp(BEACH, smooth(92, 80, r)); }
   if (lr < 1.3) out.lerp(BEACH, smooth(1.3, 1.16, lr));
+  { const g = Math.hypot(wx - 1000, (wy - 690) * 1.5); if (g < 130 && cut < 0.1) out.lerp(C(0xa6c66a), smooth(130, 80, g)); }
   // rounded cliffs at the coast, a beach on the sand and lagoon shores
   const beach = Math.max(dune, smooth(1.4, 1.15, lr), smooth(100, 78, Math.hypot(wx - 438, (wy - 662) * 1.25)));
   const edge = Math.sqrt(clamp(d / 12));
@@ -314,9 +315,9 @@ const puff = (() => {
 })();
 function cloud(px: number, py: number, y: number, s: number, seed: number): void {
   for (let i = 0; i < 16; i++) {
-    const k = i / 15 - 0.5, m = new THREE.Sprite(new THREE.SpriteMaterial({ map: puff, transparent: true, depthWrite: false, opacity: 0.75 }));
+    const k = i / 15 - 0.5, m = new THREE.Sprite(new THREE.SpriteMaterial({ map: puff, transparent: true, depthWrite: false, opacity: 0.95 }));
     const w = (1 - Math.abs(k) * 1.1) * (2.2 + hash(seed, i) * 1.6) * s;
-    m.position.copy(at(px, py, y)).add(new V3(k * 7 * s, hash(i, seed) * 0.7 * s, (hash(seed + 1, i) - 0.5) * 1.6 * s));
+    m.position.copy(at(px, py, y)).add(new V3(k * 5.5 * s, hash(i, seed) * 0.8 * s, (hash(seed + 1, i) - 0.5) * 1.6 * s));
     m.scale.set(w * 1.35, w * 0.8, 1); scene.add(m);
   }
 }
@@ -340,7 +341,7 @@ function island(px: number, py: number, y: number, r: number, seed: number, fall
   for (let j = 0; j < 9; j++) { const a = 0.15 + (j / 8) * 2.85, m = new THREE.Mesh(new THREE.DodecahedronGeometry(R * (0.09 + hash(j, seed) * 0.07)), new THREE.MeshLambertMaterial({ color: j % 2 ? 0x9a8a7a : 0xb59c7e, flatShading: true })); m.position.set(c.x + Math.cos(a) * R * 0.93, c.y - R * (0.3 + hash(seed, j) * 0.4), c.z + Math.sin(a) * R * 0.67); m.scale.y = 1.5; scene.add(m); }
   if (fall) {
     const fx = c.x - R * 0.25, fz = c.z + R * 0.8, len = y * 0.8;
-    for (const [w, o, hex] of [[R * 0.22, 0.75, 0x9fdcf2], [R * 0.08, 0.9, 0xffffff]] as const) {
+    for (const [w, o, hex] of [[R * 0.34, 0.85, 0x8fd6f4], [R * 0.13, 0.95, 0xffffff]] as const) {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(w, len, 1, 1), new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: o }));
       m.position.set(fx, c.y - len / 2 - 0.05, fz + o * 0.1); scene.add(m);
     }
@@ -366,7 +367,7 @@ function ropeBridge(a: THREE.Vector3, z: THREE.Vector3): void {
 terrain();
 
 // Cloudrest
-const ISLES: [number, number, number, number, boolean][] = [[598, 78, 9, 55, true], [728, 80, 8.5, 38, false], [612, 180, 7, 39, true], [742, 172, 7.5, 47, true], [852, 130, 8, 40, true]];
+const ISLES: [number, number, number, number, boolean][] = [[598, 94, 9, 55, true], [728, 94, 8.5, 38, false], [612, 190, 7, 39, true], [742, 184, 7.5, 47, true], [852, 142, 8, 40, true]];
 const tops = ISLES.map(([px, py, y, r, fall], i) => island(px, py, y, r, i + 2, fall));
 ropeBridge(tops[0]!, tops[1]!); ropeBridge(tops[0]!, tops[2]!); ropeBridge(tops[2]!, tops[3]!); ropeBridge(tops[1]!, tops[3]!);
 setTheme(cloudTheme);
@@ -375,7 +376,7 @@ setTheme(cloudTheme);
   list.slice(0, 4).forEach((b, i) => add(b.g, tops[i]!.clone().add(new V3(i ? 0 : -1.2, 0.2, -0.3)), k * (i ? 1 : 1.2), (i - 2) * 0.25));
   make(cloudTheme, (b) => windmill(b, 0), tops[0]!.clone().add(new V3(2.4, 0.1, -0.8)), 2.2, 0.3);
   make(cloudTheme, (b) => windmill(b, 0), tops[1]!.clone().add(new V3(1.4, 0.1, -0.4)), 1.7, -0.3);
-  make(cloudTheme, (b) => mooring(b, 0), tops[3]!.clone().add(new V3(2.4, 0.1, 0.4)), 1.3);
+  make(cloudTheme, (b) => mooring(b, 0), tops[3]!.clone().add(new V3(0.8, 0.1, 0.3)), 1.1);
   make(cloudTheme, (b) => cloudTheme.surround.skyShip!(b, 0), at(760, 52, 13), 3.6, -0.3);
   setTheme(cloudTheme);
   const t = new Builder(); cloudTheme.props.tree(t, 'round', 0, 0, 1, 0, 1);
@@ -399,19 +400,21 @@ for (const [px, py, y, s] of [[560, 165, 6, 1.5], [668, 135, 3.5, 1.3], [690, 20
     const m = add(houses[i % 4]!.g, on(px, py), k * s, yaw);
     m.scale.y *= 1.5;
     m.updateMatrixWorld(true);
-    // warm windows and door on the front wall, found by casting at it
-    const ray = new THREE.Raycaster(), dir = new V3(-Math.sin(yaw), 0, -Math.cos(yaw)), right = new V3(Math.cos(yaw), 0, -Math.sin(yaw)), size = 46 * U * s;
-    for (const o of [-0.45, 0, 0.45]) {
-      ray.set(m.position.clone().addScaledVector(right, o * size).addScaledVector(dir, -20).add(new V3(0, size * 0.09, 0)), dir);
+    // warm windows: look from the camera at points round the foot of the house and light the walls that are in view
+    const ray = new THREE.Raycaster(), size = 78 * U * s, lit: THREE.Vector3[] = [];
+    for (let a = 0; a < 40 && lit.length < 4; a++) {
+      const to = m.position.clone().add(new V3((hash(a, i) - 0.5) * size * 0.9, size * (0.06 + hash(i, a) * 0.14), (hash(a, a + i) - 0.3) * size * 0.6));
+      ray.set(camera.position, to.sub(camera.position).normalize());
       const hit = ray.intersectObject(m)[0];
-      if (!hit || hit.distance > 22) continue;
-      const w = new THREE.Mesh(new THREE.BoxGeometry(size * 0.15, size * (o ? 0.16 : 0.26), 0.5), new THREE.MeshBasicMaterial({ color: o ? 0xffd27a : 0xffb257 }));
-      w.position.copy(hit.point); w.rotation.y = yaw; if (!o) w.position.y -= size * 0.05; scene.add(w);
+      if (!hit?.face || Math.abs(hit.face.normal.y) > 0.3 || lit.some((v) => v.distanceTo(hit.point) < size * 0.2)) continue;
+      lit.push(hit.point);
+      const w = new THREE.Mesh(new THREE.BoxGeometry(size * 0.085, size * 0.11, 0.12), new THREE.MeshBasicMaterial({ color: 0xffc85c }));
+      w.position.copy(hit.point); w.rotation.y = yaw + Math.atan2(hit.face.normal.x, hit.face.normal.z); scene.add(w);
     }
   });
 }
-trees(frostfjordTheme, [...scatter(70, 170, 70, 50, 7, 30, [[128, 186, 50], [86, 236, 44]]), ...scatter(225, 130, 80, 40, 5, 32, [[180, 122, 46], [262, 192, 70]]), ...scatter(465, 62, 40, 25, 3, 26, [[462, 100, 45]]), ...scatter(530, 298, 90, 22, 10, 20)], 'conifer', 2.8);
-for (const [px, py, yaw, s] of [[330, 72, 1.2, 1], [212, 222, 0.3, 1.15], [395, 186, -0.5, 1]] as const) { setTheme(frostfjordTheme); add(frostfjordTheme.openSea.boat!({ kind: 0, hull: 0x7a4a2c, trim: 0xd8c8a8, coat: 0x9a3b30 }), at(px, py, 0.25), 1.15 * s, yaw); }
+trees(frostfjordTheme, [...scatter(70, 170, 70, 50, 7, 46, [[128, 186, 50], [86, 236, 44]]), ...scatter(230, 140, 80, 30, 3, 40, [[180, 122, 46], [262, 192, 70]]), ...scatter(465, 62, 40, 25, 3, 26, [[462, 100, 45]]), ...scatter(530, 298, 90, 22, 10, 20)], 'conifer', 2.8);
+for (const [px, py, yaw, s] of [[330, 72, 1.2, 1], [232, 244, 0.25, 1.1], [392, 226, -0.5, 1]] as const) { setTheme(frostfjordTheme); add(frostfjordTheme.openSea.boat!({ kind: 0, hull: 0x7a4a2c, trim: 0xd8c8a8, coat: 0x9a3b30 }), at(px, py, 0.25), 1.15 * s, yaw); }
 pier([140, 228], [165, 252]);
 for (const [px, py, r] of [[30, 262, 1.6], [105, 272, 1], [278, 262, 1.3], [430, 172, 1], [392, 228, 0.7], [20, 300, 0.6], [520, 130, 1.2]] as const) {
   const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.15, 0.35, 7), new THREE.MeshLambertMaterial({ color: 0xf0f7ff, flatShading: true }));
@@ -444,7 +447,7 @@ pier([436, 437], [458, 424]);
     g.position.copy(on(690, 358)); g.rotation.y = 0.35; g.scale.setScalar(1.05); scene.add(g);
   }
   const mid = cots.map((c) => c.w).sort((a, b) => a - b)[cots.length >> 1]!;
-  ([[604, 330, 1], [585, 392, 1.1], [650, 420, 1], [745, 345, 1], [768, 398, 0.9], [672, 290, 0.8], [622, 460, 1.05], [720, 478, 0.95]] as const).forEach(([px, py, s], i) => add(cots[i % cots.length]!.g, on(px, py), (52 * U * s) / mid, (hash(px, py) - 0.5) * 2.2).scale.y *= 1.65);
+  ([[604, 330, 1], [585, 392, 1.1], [650, 420, 1], [745, 345, 1], [768, 398, 0.9], [672, 290, 0.8], [622, 460, 1.05], [562, 425, 0.9]] as const).forEach(([px, py, s], i) => add(cots[i % cots.length]!.g, on(px, py), (52 * U * s) / mid, (hash(px, py) - 0.5) * 2.2).scale.y *= 1.65);
   // wattle fences round the fields and the sheep pen
   const fence = (pts: P2[]) => pts.slice(1).forEach((b, i) => {
     const a = pts[i]!, n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 9);
@@ -474,7 +477,7 @@ for (let i = 0; i < 9; i++) {
   ([[1022, 345, 1.15], [1052, 408, 1.1], [996, 440, 1], [1095, 368, 0.8], [838, 352, 0.85], [940, 308, 0.85]] as const).forEach(([px, py, s], i) => add(list[i % list.length]!.g, on(px, py), k * s, (hash(px, py) - 0.5) * 0.7).scale.y *= 1.2);
 }
 trees(oasisTheme, [[848, 392], [868, 368], [856, 420], [885, 350], [912, 336], [950, 340], [984, 362], [995, 396], [870, 440], [900, 450], [1090, 420], [1100, 436], [966, 328]], 'round', 2.1);
-for (const [px, py, yaw] of [[992, 470, 1.6], [1030, 466, 1.6], [1095, 460, -1.4]] as const) make(oasisTheme, (b) => placeCreature(b, BEASTS.camel({ coat: col(0xb98a54) }), 0, { fwd: 0 }), on(px, py), 4.4, yaw);
+for (const [px, py, yaw] of [[938, 462, 1.6], [978, 466, 1.6], [1125, 438, -1.4]] as const) make(oasisTheme, (b) => placeCreature(b, BEASTS.camel({ coat: col(0xb98a54) }), 0, { fwd: 0 }), on(px, py), 4.4, yaw);
 
 // Porchlight Bay
 {
@@ -532,18 +535,33 @@ trees(bayTheme, scatter(300, 552, 80, 24, 12, 13, [[330, 598, 28], [378, 578, 28
     base.y = Math.min(-0.1, height(px, py)) - 0.05;
     const c = col([0xf08a6c, 0xe86f9a, 0xf4c35a, 0x9b7fd4, 0x52c2a8][i % 5]!);
     if (spots.some(([u, v]) => Math.hypot(u - px, (v - py) * 1.3) < 46)) continue;
-    make(kelpTheme, (b) => (i % 3 === 0 ? kelpStand(b, 0.9, i, 0) : i % 3 === 1 ? staghorn(b, 0, 0, 1, c, i, 0) : seaFan(b, 0, 0, 1, c, i, 0)), base, 2.5);
+    make(kelpTheme, (b) => (i % 3 === 0 ? kelpStand(b, 0.9, i, 0) : i % 3 === 1 ? staghorn(b, 0, 0, 1, c, i, 0) : seaFan(b, 0, 0, 1, c, i, 0)), base, 3.1);
   }
 }
 
+/** A giant old tree: a flared trunk on spreading roots and a high crown of leaf clumps. */
+function oldTree(p: THREE.Vector3, seed: number): void {
+  const from = scene.children.length;
+  const bark = new THREE.MeshLambertMaterial({ color: 0x7d5a3c, flatShading: true }), part = (g: THREE.BufferGeometry, m: THREE.Material, at_: THREE.Vector3) => { const o = new THREE.Mesh(g, m); o.position.copy(at_); o.castShadow = o.receiveShadow = true; scene.add(o); return o; };
+  const limb = (a: THREE.Vector3, z: THREE.Vector3, r0: number, r1: number) => part(new THREE.CylinderGeometry(r1, r0, a.distanceTo(z), 9), bark, a.clone().add(z).multiplyScalar(0.5)).quaternion.setFromUnitVectors(new V3(0, 1, 0), z.clone().sub(a).normalize());
+  const top = p.clone().add(new V3(0, 4.6, 0));
+  limb(p, top, 1.15, 0.6);
+  for (let i = 0; i < 7; i++) { const a = i * 0.9 + seed; limb(p.clone().add(new V3(Math.cos(a) * 2.1, -0.1, Math.sin(a) * 2.1)), p.clone().add(new V3(0, 1.3, 0)), 0.22, 0.55); }
+  [[0, 2.1, 0, 2.2], [-2.3, 0.6, 0.4, 1.6], [2.3, 0.7, -0.2, 1.6], [0.2, 0.9, -1.9, 1.6], [-1, 2, -0.9, 1.5], [1.4, 1.9, 0.7, 1.3]].forEach(([x, y, z, r], i) => {
+    const c = top.clone().add(new V3(x!, y!, z!));
+    if (i) limb(top.clone().add(new V3(0, -0.8, 0)), c, 0.4, 0.2);
+    part(new THREE.IcosahedronGeometry(r!, 1), new THREE.MeshLambertMaterial({ color: [0x86ab3e, 0x9bbd4a, 0x769c38][i % 3]!, flatShading: true }), c).scale.y = 0.75;
+  });
+  for (const o of scene.children.slice(from)) { o.position.sub(p).multiplyScalar(1.2).add(p); o.scale.multiplyScalar(1.2); }
+}
 // Wildwood: an open glade by the stream with the animals well apart, two giant old trees as the heroes
 {
-  const clear: [number, number, number][] = [[960, 690, 75], [1020, 670, 75], [1090, 695, 65], [960, 630, 62], [1050, 630, 60], [920, 728, 55], [1060, 735, 55], [868, 632, 60], [1122, 640, 60]];
-  const free = (l: P2[]) => l.filter(([x, y]) => lineDist(x, y, RIVERS[2]![0]) > 34);
+  const clear: [number, number, number][] = [[960, 690, 75], [1020, 670, 80], [1090, 695, 68], [960, 630, 62], [1050, 630, 62], [920, 728, 60], [1020, 735, 62], [1070, 735, 55], [872, 650, 80], [1118, 655, 80], [952, 478, 50], [995, 482, 50], [1125, 445, 45]];
+  const free = (l: P2[]) => l.filter(([x, y]) => lineDist(x, y, RIVERS[2]![0]) > 34 && (y > (x < 1080 ? 540 : 505) || x < 900)); // (clear of the stream and the camels)
   const big = free(scatter(1010, 620, 190, 125, 34, 34, clear));
   trees(wildwoodTheme, big.filter((_, i) => i % 3 !== 2), 'round', 2.4);
   trees(wildwoodTheme, free([...big.filter((_, i) => i % 3 === 2), ...scatter(1010, 630, 210, 150, 46, 17, clear)]), 'conifer', 1.6);
-  trees(wildwoodTheme, [[868, 632], [1122, 640]], 'round', 4.4, 4);
+  for (const [px, py] of [[872, 660], [1118, 668]] as const) oldTree(on(px, py), px);
   for (const [name, px, py, yaw] of [['deer', 955, 668, 0.7], ['deer', 1050, 622, -2], ['bear', 952, 722, -0.3], ['fox', 1085, 705, 2.4], ['rabbit', 1030, 668, 1], ['rabbit', 1052, 682, -0.6]] as const) make(wildwoodTheme, (b) => animal(b, name, 0), on(px, py), name === 'rabbit' ? 9 : 8.5, yaw);
 }
 for (const [px, py, s] of [[75, 505, 1.3], [96, 515, 0.7], [62, 600, 0.9], [1262, 468, 1.2], [1245, 500, 0.6], [1236, 642, 1], [560, 738, 0.8], [180, 506, 0.6], [138, 690, 0.8], [765, 545, 0.9], [590, 545, 0.6], [805, 735, 0.9]] as const) rock(px, py, s);
@@ -558,7 +576,7 @@ const night = new THREE.Scene(), ortho = new THREE.OrthographicCamera(0, W, H, 0
     fragmentShader: `varying vec2 p;
       float n(vec2 q){ vec2 i=floor(q), f=fract(q); f=f*f*(3.0-2.0*f); float a=fract(sin(dot(i,vec2(127.1,311.7)))*43758.5453), b=fract(sin(dot(i+vec2(1,0),vec2(127.1,311.7)))*43758.5453), c=fract(sin(dot(i+vec2(0,1),vec2(127.1,311.7)))*43758.5453), d=fract(sin(dot(i+vec2(1,1),vec2(127.1,311.7)))*43758.5453); return mix(mix(a,b,f.x),mix(c,d,f.x),f.y); }
       void main(){ vec2 q = vec2(p.x, ${H}.0 - p.y);
-        float d = length((q - vec2(1344.0, -10.0)) / vec2(500.0, 350.0)) + (n(q/60.0) - 0.5) * 0.22 + (n(q/19.0) - 0.5) * 0.07;
+        float d = length((q - vec2(1344.0, -10.0)) / vec2(480.0, 325.0)) + (n(q/60.0) - 0.5) * 0.22 + (n(q/19.0) - 0.5) * 0.07;
         float a = 1.0 - smoothstep(0.6, 1.15, d);
         vec3 c = mix(vec3(0.33,0.30,0.55), vec3(0.055,0.065,0.17), 1.0 - smoothstep(0.35, 0.95, d));
         c += vec3(0.09,0.05,0.16) * smoothstep(0.45, 0.8, n(q/85.0)) * a;
@@ -620,7 +638,8 @@ const space = new THREE.Scene();
   }
   {
     const o = new THREE.Group(), mast = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.25, 2, 8), shell), dish = new THREE.Mesh(new THREE.SphereGeometry(1.5, 24, 10, 0, Math.PI * 2, Math.PI * 0.68, Math.PI * 0.32), new THREE.MeshPhongMaterial({ color: 0xf2f6fb, side: THREE.DoubleSide, emissive: 0x303848 }));
-    mast.position.y = 1; dish.position.y = 3.3; dish.rotation.x = 0.6; o.add(mast, dish); stand(o, -0.66, 0.4);
+    mast.position.y = 1; dish.position.y = 3.3; dish.rotation.x = 0.95; const feed = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 1.7, 6), lit);
+    feed.position.set(0, 2.5, 0.65); feed.rotation.x = 0.95; o.add(mast, dish, feed); stand(o, -0.66, 0.4);
   }
   for (const [u, w] of [[0.3, -0.26], [0.52, -0.3], [0.72, -0.3], [0.32, -0.5], [0.54, -0.55]] as const) {
     const o = new THREE.Group(), pan = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.15, 1.45), new THREE.MeshPhongMaterial({ color: 0x4572c8, emissive: 0x16285a, shininess: 100, specular: 0xffffff })), rim = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.1, 1.65), shell);
