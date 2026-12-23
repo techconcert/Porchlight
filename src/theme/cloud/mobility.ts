@@ -76,7 +76,7 @@ function glider(b: Builder, g: Builder, lod: number, seed: number): void {
   pod(b, [0.155, 0.082, 0], [0.045, 0.032, 0.038], cloth, lod);
   for (const sg of [-1, 1]) {
     // the wing: a cambered sheet of canvas swept back to a rounded tip, seen from above and below
-    const row = (u: number): V[] => { const z = sg * (0.02 + 0.32 * u), y = 0.29 + 0.05 * u * u, lead = 0.09 - 0.13 * u * u, chord = 0.15 * Math.sqrt(1 - 0.7 * u * u); return [[lead, y - 0.008, z], [lead - chord * 0.45, y + 0.02, z], [lead - chord, y, z], [lead - chord * 0.45, y + 0.006, z]]; };
+    const row = (u: number): V[] => { const z = sg * (0.02 + 0.25 * u), y = 0.29 + 0.05 * u * u, lead = 0.09 - 0.13 * u * u, chord = 0.15 * Math.sqrt(1 - 0.7 * u * u); return [[lead, y - 0.008, z], [lead - chord * 0.45, y + 0.02, z], [lead - chord, y, z], [lead - chord * 0.45, y + 0.006, z]]; };
     b.add(Array.from({ length: n + 1 }, (_, i) => row(i / n)), (i, j) => mulc(i % 2 ? canvas : cloth, j === 3 ? 0.8 : 1), { wrapJ: true, inside: [0, 0.195, sg * 0.17], group: `w${sg}` });
     rod(b, [[0.03, 0.09, sg * 0.025], [0.02, 0.3, sg * 0.14]], 0.006, woodD, lod);
   }

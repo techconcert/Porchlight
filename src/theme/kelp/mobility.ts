@@ -80,7 +80,7 @@ function manta(b: Builder, g: Builder, lod: number, seed: number): void {
     b.rig = () => [RIG.WING, sg * -0.42, -root[2], root[1]];
     const row = (u: number): V[] => {
       // from the leading edge (top and under side) back to the trailing edge, narrowing to the tip
-      const z = sg * (0.07 + 0.22 * u), lead = 0.13 - 0.2 * u * u, trail = -0.13 + 0.03 * u, mid = (lead + trail) / 2, t = 0.022 * (1 - u) + 0.003;
+      const z = sg * (0.07 + 0.16 * u), lead = 0.13 - 0.2 * u * u, trail = -0.13 + 0.03 * u, mid = (lead + trail) / 2, t = 0.022 * (1 - u) + 0.003;
       return [[lead, 0.17, z], [mid, 0.17 + t, z], [trail, 0.17, z], [mid, 0.17 - t, z]];
     };
     b.add(Array.from({ length: n + 1 }, (_, i) => row(i / n)), (i, j) => (j === 3 ? belly : mulc(mixc(back, DOME, (i / n) * 0.45), j === 1 ? 1.08 : 0.9)), { wrapJ: true, inside: [-0.03, 0.17, sg * 0.14], group: `wing${sg}` });

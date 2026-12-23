@@ -13,6 +13,11 @@ const CRUISE = 1.8, TURN = 1.0, UTURN = 0.65, ACCEL = 1.4, BRAKE = 2.6;
 const STOP_TIME = 0.7, DEADLOCK = 6, FADE = 0.4, STEP = 0.05;
 /** Look-ahead for cars and pedestrians, centre-to-centre following distance, bay search radius. */
 const LOOK = 1.6, FOLLOW = CAR_L + 0.35, NEAR_SPOT = 4; // (the longest vehicles are about 1.5 CAR_L)
+/** A car is on the path when it is this close to it (the oncoming lane is LANE_W away); the path is looked along in steps of PROBE. */
+const LANE_HIT = 0.2, PROBE = 0.15;
+/** The worlds' vehicles are wider than CAR_W: a parked one stands this far in from its bay's middle, toward the kerb, so passing traffic clears it. */
+const PARK_IN = 0.04;
+const parkedAt = (s: Spot): { x: number; y: number } => (s.garage ? { x: s.x, y: s.y } : { x: s.x + s.nx * PARK_IN, y: s.y + s.ny * PARK_IN });
 /** Distances in world units: stop line before a junction, junction fillet clip, straight run before / after a bay or garage, crossing and box clearances. */
 const STOP_LINE = 0.9, CLIP = 0.5, PULL = 0.5, GARAGE_PULL = 0.8, EXIT_CLEAR = 0.5, BOX_RADIUS = 1.3;
 /** A long vehicle's tail is still in the box at the exit point; the nose of one reaches this far ahead of its middle, plus a step. */
@@ -212,7 +217,7 @@ export class Traffic {
     const kinds = theme().mobility.vehicles, out = new Set([...this.cars.values()].map((c) => c.kind)), missing = kinds.findIndex((_, i) => !out.has(i));
     this.cars.set(key, {
       id: key, home, kind: missing >= 0 ? missing : pickKind(kinds, hash(key, 9)), body: hash(key, 3) % theme().palette.cars.length, state: 'parked', dead: false, relocate: false, leaving: false,
-      spot: s.key, pending: null, x: s.x, y: s.y, z: 0, dx: s.dx, dy: s.dy, seg: 0, sc: 0, fade: 0,
+      spot: s.key, pending: null, ...parkedAt(s), z: 0, dx: s.dx, dy: s.dy, seg: 0, sc: 0, fade: 0,
       route: { pts: [], cum: [] }, s: 0, v: 0, zones: [], stops: [], si: 0, vf: [], dirty: false,
     });
     this.taken.set(s.key, key);
@@ -327,13 +332,29 @@ export class Traffic {
     return true;
   }
 
-  /** Free distance to the nearest car (same lane) or crossing pedestrian ahead, minus the gap to keep. */
+  /** How far along its own route car `a` has `b` in front of it, going its way (Infinity: not on its path). Followed along the route, so a queue holds round bends too. */
+  private gap(a: Car, b: Car): number {
+    if (Math.hypot(b.x - a.x, b.y - a.y) > LOOK + LANE_HIT || Math.abs(b.z - a.z) > 0.3) return Infinity;
+    const end = a.route.cum[a.route.cum.length - 1]!;
+    this.tmp.seg = a.seg;
+    for (let d = PROBE; d <= LOOK && a.s + d <= end + PROBE; d += PROBE) {
+      poseOn(a.route, Math.min(end, a.s + d), this.tmp);
+      if (Math.hypot(b.x - this.tmp.x, b.y - this.tmp.y) < LANE_HIT && b.dx * this.tmp.dx + b.dy * this.tmp.dy > 0.3) return d + (b.x - this.tmp.x) * this.tmp.dx + (b.y - this.tmp.y) * this.tmp.dy;
+    }
+    return Infinity;
+  }
+
+  /** Free distance to the nearest car (same way, on the path) or crossing pedestrian ahead, minus the gap to keep. */
   private ahead(car: Car): number {
     let free = Infinity;
     for (const o of this.cars.values()) {
-      if (o === car || o.state !== 'drive') continue;
-      const rx = o.x - car.x, ry = o.y - car.y, f = rx * car.dx + ry * car.dy;
-      if (f > 0 && f < LOOK && Math.abs(rx * car.dy - ry * car.dx) < 0.16) free = Math.min(free, f - FOLLOW);
+      if (o === car || o.state !== 'drive' || o.s === 0) continue;
+      const f = this.gap(car, o);
+      if (f === Infinity) continue;
+      // Side by side (a merge), each may see the other: exactly one of the two gives way, or neither ever moves.
+      const back = this.gap(o, car);
+      if (back !== Infinity && (f < back || (f === back && car.id < o.id))) continue;
+      free = Math.min(free, f - FOLLOW);
     }
     for (let i = 0; i < this.crossing.length; i += 2) {
       const rx = this.crossing[i]! - car.x, ry = this.crossing[i + 1]! - car.y, f = rx * car.dx + ry * car.dy;
@@ -379,7 +400,7 @@ export class Traffic {
     if (car.s >= car.route.cum[car.route.cum.length - 1]! - 1e-6) {
       const spot = this.spotBy.get(car.pending!.dest)!;
       this.leave(car);
-      Object.assign(car, { state: 'parked', spot: spot.key, pending: null, x: spot.x, y: spot.y, dx: spot.dx, dy: spot.dy, v: 0, leaving: false, sc: this.hidden(car, spot.key) ? 0 : 1 });
+      Object.assign(car, { state: 'parked', spot: spot.key, pending: null, ...parkedAt(spot), dx: spot.dx, dy: spot.dy, v: 0, leaving: false, sc: this.hidden(car, spot.key) ? 0 : 1 });
     } else {
       poseOn(car.route, car.s, car);
       // Garages: fade by shrinking into the door on the way in, and growing out of it on the way out.
@@ -399,7 +420,7 @@ export class Traffic {
         else if ((car.fade += h / FADE) >= 1) {
           const s = car.relocate ? this.nearestFree(car.x, car.y) : null;
           if (!s) { this.cars.delete(car.id); continue; }
-          Object.assign(car, { state: 'parked', relocate: false, spot: s.key, x: s.x, y: s.y, dx: s.dx, dy: s.dy, sc: 0 });
+          Object.assign(car, { state: 'parked', relocate: false, spot: s.key, ...parkedAt(s), dx: s.dx, dy: s.dy, sc: 0 });
           this.taken.set(s.key, car.id);
         } else car.sc = 1 - car.fade;
       }
