@@ -37,5 +37,5 @@ export const cloudTheme: Theme = {
   kit: { ...bayTheme.kit, building, ground },
   // billowed scallop roofs with thick pale eaves on lean-to tiers instead of flat terraces; stone-flag walks
   build: { ...rules, roofRise: rules.roofRise * 1.25, terraces: false, tiers: true, spires: false, floorsAt, roofStyle: () => 0, shellRoof: { airy: true, eave: 1.45, capR: 0.085, capTone: 1.16, lift: 0.04 }, lane: { unpaved: true }, plots: { max: 3, rare: 0.4 } },
-  piers: { plain: true, brackets: true },
+  piers: { plain: true, hung: true },
 };

@@ -67,12 +67,14 @@ export interface PierOpts {
   seed: number;
   /** The far copy: fewer segments on the arcs, one rail, thinner posts, two boards a strip. */
   lod?: boolean;
+  /** `hung` docks: bit k set where corner k is out over open cloud and hangs from balloons, bit 4 + k where it is also a dock end. */
+  hang?: number;
   /** The stairs of stilt house doors in this cell: the rail leaves a gap exactly where a stair comes down. */
   stairs?: PierStair[];
 }
 
 /** `posts`: bit k set where open corner k needs a post in this cell (see `ownsOutline`). `sink`: bit k set where corner k stands in water (post runs to the seabed). */
-export interface StiltOpts { ground: boolean; lod: boolean; mid: boolean; posts: number; sink?: number }
+export interface StiltOpts { ground: boolean; lod: boolean; mid: boolean; posts: number; sink?: number; /** Hung docks: corners that are land, to brace back to. */ shore?: number }
 
 export const isWall = (s: States, i: number) => { const a = s[i]!, b = s[(i + 1) % 4]!; return (a === 2 && b < 2) || (b === 2 && a < 2); };
 /** Does corner k own a wall of the floor pattern `up` (an outline arm with the floor on corner k's side)? Then the floor of corner k needs a post here. */

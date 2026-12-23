@@ -2,6 +2,7 @@ import { FLOOR_HEIGHT, QUAD, STILT_DEPTH } from '../../../config';
 import { Kit, P, SLOT, Tris, cross, mid, norm, sub, type NV, type Template, type V3 } from '../../../modules/kit';
 import { ROUND_R, roundCorner, roundQuadrant } from './round';
 import type { States } from '../../../modules/select';
+import { theme } from '../../index';
 import { isWall, type StiltOpts } from '../../../modules/layout';
 
 /**
@@ -34,6 +35,19 @@ export function post(K: Kit, cx: number, cy: number, z0: number, z1: number, r0:
       K.quad(at(i, r0, z0), at(i + 1, r0, z0), at(i + 1, r1, z1), at(i, r1, z1), slot, [a[0] + b[0], a[1] + b[1], 0], [0.75, 0.75, 1, 1], [a, b, b, a]);
     }
   }
+}
+
+/** A small lift balloon centred at (x, y, z): red and cream gores, a brass-dark neck and crown. */
+export function lift(K: Kit, x: number, y: number, z: number, r: number, far: boolean): void {
+  const N = far ? 8 : 10, rows: [number, number][] = far ? [[0.16, -1.2], [0.75, -0.65], [0.98, 0.1], [0.68, 0.8], [0.04, 1.05]] : [[0.16, -1.2], [0.6, -0.8], [0.95, -0.2], [0.93, 0.35], [0.65, 0.82], [0.04, 1.05]];
+  const p = (i: number, j: number): V3 => { const th = (i / N) * Math.PI * 2; return [x + r * rows[j]![0] * Math.cos(th), y + r * rows[j]![0] * Math.sin(th), z + r * rows[j]![1]]; };
+  const nm = (i: number, j: number): NV => { const th = (i / N) * Math.PI * 2; return norm([rows[j]![0] * Math.cos(th), rows[j]![0] * Math.sin(th), rows[j]![1]]) as NV; };
+  for (let i = 0; i < N; i++) for (let j = 0; j + 1 < rows.length; j++) {
+    const th = ((i + 0.5) / N) * Math.PI * 2, lo = 0.85 + 0.25 * (j / rows.length);
+    K.quad(p(i, j), p(i + 1, j), p(i + 1, j + 1), p(i, j + 1), i % 2 ? SLOT.TRIM : SLOT.SIGNAL, [Math.cos(th), Math.sin(th), (rows[j]![1] + rows[j + 1]![1]) / 3], [lo, lo, lo + 0.1, lo + 0.1], [nm(i, j), nm(i + 1, j), nm(i + 1, j + 1), nm(i, j + 1)]);
+  }
+  K.prism(x, y, r * 0.22, z - r * 1.34, z - r * 1.18, SLOT.TIMBER, 0.012, 1);
+  if (!far) K.prism(x, y, r * 0.14, z + r * 1.03, z + r * 1.18, SLOT.TIMBER, 0.01, 1);
 }
 
 /** Bar from A to B with a chamfered rectangular section (w across horizontally, h across vertically): beams and braces. Ends are left open (they butt into posts, beams and walls). */
@@ -73,6 +87,15 @@ export function stiltTemplate(open: number, above: number, up: States, low: Stat
     const [px, py] = off(k);
     if (bit(o.sink ?? 0, k)) {
       // Fixed length down to the seabed; the template is the same for any depth under it.
+      if (theme().piers?.hung) { // no piles over open cloud: a short stub, braced back to the rock under a land corner of this cell, or else held by a lift balloon tucked under it
+        post(PK, C[0] + px, C[1] + py, -0.07, SOFFIT_Z, POST_R, POST_R * 0.9, DARK, n);
+        const land = [1, 3, 2].map((j) => (k + j) % 4).find((j) => bit(o.shore ?? 0, j));
+        if (land !== undefined) {
+          const to: V3 = [(C[0] + 3 * P[land]![0] * QUAD) / 4, (C[1] + 3 * P[land]![1] * QUAD) / 4, -0.62], from: V3 = [C[0] + px, C[1] + py, -0.04], via: V3 = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2, -0.17];
+          bar(PK, from, via, 0.08, 0.08, SLOT.TIMBER); bar(PK, via, to, 0.095, 0.095, SLOT.TIMBER);
+        } else lift(PK, C[0] + px, C[1] + py, -0.29, 0.18, o.lod);
+        continue;
+      }
       post(PK, C[0] + px, C[1] + py, -STILT_DEPTH, SOFFIT_Z, POST_R, POST_R * 0.9, DARK, n);
       posts.push({ x: 0.5 + px / QUAD, y: 0.5 + py / QUAD, z: -STILT_DEPTH / FH, top: SOFFIT_Z / FH });
       continue;
