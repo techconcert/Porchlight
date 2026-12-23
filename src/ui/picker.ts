@@ -46,8 +46,8 @@ const css = `
 #worlds .panel { position: absolute; left: 50%; bottom: max(12px, env(safe-area-inset-bottom)); transform: translateX(-50%); box-sizing: border-box; display: flex; align-items: center; gap: 20px; width: min(600px, calc(100% - 24px)); padding: 12px 14px 12px 22px; border-radius: 24px; background: var(--paper); box-shadow: inset 0 0 0 1.5px var(--edge), inset 0 0 0 5px var(--paper), inset 0 0 0 6px rgb(197 154 104 / 45%), 0 8px 26px rgb(40 22 40 / 36%); }
 #worlds .panel .txt { flex: 1; min-width: 0; }
 #worlds h2 { margin: 0; font-size: 1.3125rem; line-height: 1.2; }
-#worlds .stage.sides { mask-image: linear-gradient(90deg, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
-#worlds .stage.ends { mask-image: linear-gradient(transparent, #000 28px, #000 calc(100% - 28px), transparent); }
+#worlds .stage.sides > img, #worlds .stage.sides > svg { mask-image: linear-gradient(90deg, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
+#worlds .stage.ends > img, #worlds .stage.ends > svg { mask-image: linear-gradient(transparent, #000 28px, #000 calc(100% - 28px), transparent); }
 #worlds .panel p { margin: 2px 0 0; font-size: .9375rem; font-weight: 500; text-wrap: balance; }
 #worlds .go { flex: none; min-width: 132px; min-height: 48px; padding: 0 26px; border: 0; border-radius: 999px; background: var(--ink); color: var(--paper); font-family: inherit; font-size: 1.0625rem; font-weight: 700; box-shadow: 0 3px 8px rgb(40 22 40 / 30%); cursor: pointer; touch-action: manipulation; }
 #worlds .go:hover { background: #5a4468; }
@@ -149,7 +149,7 @@ export async function runIntro(mode: 'picker' | 'full'): Promise<IntroResult> {
   const worlds = GRID.map((id) => world(id));
 
   const img = el('img', { alt: '', draggable: false, className: 'loading', decoding: 'async' });
-  img.onload = () => img.classList.remove('loading');
+  img.onload = () => { img.classList.remove('loading'); window.setTimeout(() => { stage.style.backgroundImage = ''; }, 500); }; // (the tiny copy goes once the picture has faded in)
   img.src = BASE + MAP.src;
   const svg = svgEl('svg', { viewBox: `0 0 ${MAP.w} ${MAP.h}`, preserveAspectRatio: 'none', 'aria-hidden': 'true' });
   const soft = svgEl('filter', { id: 'soft', x: '-20%', y: '-20%', width: '140%', height: '140%' });
