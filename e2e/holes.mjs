@@ -113,6 +113,7 @@ const AIM = async ([t, dist, elev, heading]) => {
   view.controls.target.set(...t); view.controls.update();
   const frame = () => new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
   await frame(); P.town.flush(); await frame();
+  await new Promise((r) => setTimeout(r, 700)); P.town.flush(); await frame(); // (roofs and near meshes follow the camera a moment later: judged too soon, their gable walls showed from inside)
   view.camera.updateMatrixWorld();
 };
 
