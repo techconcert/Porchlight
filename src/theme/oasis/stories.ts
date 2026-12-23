@@ -1,10 +1,11 @@
-// Palm Oasis's story props (R15 #227), in the order of the island codes: goat tree, camel race post.
+// Palm Oasis's story props (R15 #227), in the order of the island codes: goat tree, camel race post, rug line, storyteller's fire.
 import { BEASTS, CREATURES } from '../creatures';
 import { circleSec, col, mulc, sweep, type Builder, type V } from '../geo';
 import type { Point, StoryKit, StoryProp } from '../stories';
 import { lump } from '../wildwood/flora';
 import { ball, rod, icon } from '../wildwood/storykit';
 import { oasisCast } from './cast';
+import { rugLine, storyFire } from './storyhome';
 
 const guide = oasisCast[2]!, trader = oasisCast[5]!, child = oasisCast[1]!;
 const BARK = col(0x8a5a34), LEAF = col(0x4a6a2a), LEAFL = col(0x82a03c), NUT = col(0xf2b822), WOOD = col(0x7a5234), ROPE = col(0xe8d8b0), RED = col(0xd23c2a), STONE = col(0xc2a57c), TWIG = col(0x8a7a3a);
@@ -32,7 +33,7 @@ function argan(b: Builder, lod: number): void {
     // a tuft of small dark leaves and yellow fruit beyond each perch, behind, so the goat stands clear
     const c: V = [x * 1.2, y + 0.04, z - 0.24];
     if (lod < 2 || k % 2 === 0) tuft(b, c, 0.2, k + 3, lod);
-    if (lod === 0) for (let i = 0; i < 4; i++) ball(b, [c[0] + Math.cos(i * 1.9 + k) * 0.15, c[1] + 0.03 + 0.05 * Math.sin(i * 2.7), c[2] + 0.13 + 0.03 * (i % 2)], 0.028, NUT, 3, 5);
+    if (lod === 0) for (let i = 0; i < 3; i++) ball(b, [c[0] + Math.cos(i * 1.9 + k) * 0.15, c[1] + 0.03 + 0.05 * Math.sin(i * 2.7), c[2] + 0.13 + 0.03 * (i % 2)], 0.028, NUT, 3, 5);
   });
   tuft(b, [-0.02, 1.08, -0.34], 0.28, 11, lod);
   if (lod === 0) for (let i = 0; i < 7; i++) ball(b, [Math.cos(i * 2.4) * (0.25 + 0.04 * i), 0.015, Math.sin(i * 2.4) * 0.3], [0.025, 0.018, 0.025], NUT, 3, 5);
@@ -93,9 +94,9 @@ function bush(b: Builder): void {
   for (let k = 0; k < 9; k++) { const a = k * 2.4, tip: V = [BUSH[0] + 0.13 + Math.cos(a) * 0.17, 0.14 + 0.1 * ((k * 0.37) % 1), BUSH[1] + Math.sin(a) * 0.17]; rod(b, [BUSH[0] + 0.13, 0.02, BUSH[1]], tip, 0.012, TWIG); ball(b, tip, [0.03, 0.02, 0.03], col(0xa8c04a), 3, 6); }
 }
 const SADDLE = (hex: number) => (b: Builder): void => { // a saddle cloth with a fringe, in the rider's colour
-  ball(b, [0, 0.03, 0], [0.095, 0.052, 0.105], col(hex), 6, 14);
-  for (const sx of [-1, 1]) for (let k = -2; k <= 2; k++) rod(b, [sx * 0.084, 0.02, k * 0.036], [sx * 0.096, -0.05, k * 0.038], 0.014, ROPE);
-  rod(b, [0, 0.07, 0.085], [0, 0.135, 0.095], 0.026, WOOD);
+  ball(b, [0, 0.04, 0], [0.125, 0.07, 0.14], col(hex), 6, 14);
+  for (const sx of [-1, 1]) for (let k = -2; k <= 2; k++) rod(b, [sx * 0.11, 0.025, k * 0.048], [sx * 0.126, -0.065, k * 0.05], 0.014, ROPE);
+  rod(b, [0, 0.09, 0.115], [0, 0.17, 0.13], 0.026, WOOD);
 };
 const camelRace: StoryProp = {
   id: 'camelrace', label: 'Camel race', cells: 2, where: 'land', rest: [80, 170], length: 33, hours: [[7, 19]],
@@ -104,7 +105,7 @@ const camelRace: StoryProp = {
   moving: { flag, bush },
   idle: (s, t) => { s.part('flag').turn(0, 0, 0, 0.14 * Math.sin(t * 2.3), 0); },
   cast: {
-    fast: { beast: () => BEASTS.camel({ coat: col(0xe0bc86) }), scale: 0.95 }, slow: { beast: () => BEASTS.camel({ coat: col(0x8a5a36) }), scale: 0.95 },
+    fast: { beast: () => BEASTS.camel({ coat: col(0xe0bc86) }), scale: 1.3 }, slow: { beast: () => BEASTS.camel({ coat: col(0x8a5a36) }), scale: 1.3 },
     saddleA: { thing: SADDLE(0xd23c2a) }, saddleB: { thing: SADDLE(0x2e8a82) },
     riderA: { person: trader }, riderB: { person: guide }, starter: { person: child },
   },
@@ -121,7 +122,7 @@ const camelRace: StoryProp = {
     const st = s.actor('starter').at(START + 0.12, -0.3, 0).look(START, LANE_B, 0).pose('cheer', 3.6, 5).say('alarm', 5).hop(5, 1);
     s.sound('pop', 5);
     // the favourite flies out in front, smells the bush and stops dead
-    A.hop(4.9, 1).walk(5, 7.2, [[BUSH[0] - 0.2, LANE_A]]).say('question', 7.4).look(BUSH[0] + 0.13, BUSH[1], 7.6).pose('eat', 8, 22).say('heart', 9);
+    A.hop(4.9, 1).walk(5, 7.2, [[BUSH[0] - 0.28, LANE_A]]).say('question', 7.4).look(BUSH[0] + 0.13, BUSH[1], 7.6).pose('eat', 8, 22).say('heart', 9);
     s.sound('honk', 7.4);
     const rA = s.actor('riderA').say('happy', 6).say('alarm', 8.2).pose('cheer', 10, 12).say('angry', 10.5).pose('point', 12.4, 14).pose('reach', 14.4, 16.4).say('angry', 15.5);
     // the slow one plods up, looks across on its way past, and takes it
@@ -140,4 +141,4 @@ const camelRace: StoryProp = {
   },
 };
 
-export const stories: StoryKit = { props: [goatTree, camelRace] };
+export const stories: StoryKit = { props: [goatTree, camelRace, rugLine, storyFire] };
