@@ -387,20 +387,20 @@ async function session(world, vp) {
   await openMenu(); await press('#menu-reset'); await press('#menu-reset'); await settle();
   check((await houses()) === 0, 'Reset map left houses standing');
 
-  // ---- the world picker: Worlds, then the next world's card
+  // ---- the world picker: Worlds, then the next world's name
   const next = ALL[(ALL.indexOf(world) + 1) % ALL.length];
   await openMenu();
   await press('#menu-worlds');
-  await page.waitForSelector('#worlds .card', { timeout: 120000 });
+  await page.waitForSelector('#worlds .lbl', { timeout: 120000 });
   await page.waitForTimeout(600);
-  const cards = await page.$$eval('#worlds .card .name', (n) => n.map((x) => x.textContent));
+  const cards = await page.$$eval('#worlds .lbl', (n) => n.map((x) => x.textContent));
   check(cards.length === 9, `the picker shows ${cards.length} worlds`);
-  check(await page.evaluate(() => [...document.querySelectorAll('#worlds img')].every((i) => i.complete && i.naturalWidth > 0)), 'a picker card picture is missing');
+  check(await page.evaluate(() => [...document.querySelectorAll('#worlds img')].every((i) => i.complete && i.naturalWidth > 0)), 'the map picture is missing');
   const goBox = await page.locator('#worlds .go').boundingBox();
   check(goBox && goBox.y + goBox.height <= vp.height + 1 && goBox.x >= -1 && goBox.x + goBox.width <= vp.width + 1, 'the picker button is off screen');
   check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'the picker scrolls sideways');
   const name = await page.evaluate(async (id) => (await import('/src/theme/registry.ts')).WORLDS.find((w) => w.id === id).name, next);
-  const card = page.locator('#worlds .card', { has: page.locator('.name', { hasText: name }) });
+  const card = page.locator('#worlds .lbl', { has: page.locator('.name', { hasText: name }) });
   await (vp.touch ? card.tap() : card.click());
   await booted();
   await page.waitForFunction((n) => document.title === n, name, { timeout: 120000 }).then(() => checks++, () => check(false, `the picker did not take us to ${name}`));

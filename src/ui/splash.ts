@@ -30,7 +30,7 @@ const css = `
 @keyframes sp-rise { from { opacity: 0; transform: translateY(8px); } }
 `;
 
-/** The lantern: a hanging porch lamp (frame in ink, glass and flame warm up in CSS). Also the small mark of the picker header. */
+/** The lantern: a hanging porch lamp (frame in ink, glass and flame warm up in CSS). Also the small mark on the world map. */
 export const LAMP = `<svg viewBox="0 0 120 170" aria-hidden="true"><g stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M60 0v24"/><circle cx="60" cy="28" r="4.5"/></g><path d="M32 50Q36 30 60 28Q84 30 88 50Z" fill="currentColor" stroke="currentColor" stroke-width="6" stroke-linejoin="round"/><rect class="glass" x="38" y="52" width="44" height="60" rx="14" fill="#ffd27a"/><path class="flame" d="M60 68C51 80 53 97 60 99C67 97 69 80 60 68Z" style="transform-origin:60px 99px"/><path d="M50 54v56M70 54v56" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" opacity=".5"/><rect x="33" y="110" width="54" height="12" rx="6" fill="currentColor"/><path d="M45 124Q60 138 75 124Z" fill="currentColor" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/></svg>`;
 
 /** Show the splash over the page and resolve when it is gone (after its 2 s, or at once on a tap or key). */
