@@ -5,14 +5,14 @@ import type { Character } from '../people';
 import type { Point, StoryKit, StoryProp } from '../stories';
 import { ball, rod, icon, TAU } from '../wildwood/storykit';
 import { frostCast } from './cast';
-import { openWater, pool, sledging, snowman } from './storysnow';
+import { grown, pool, sledging, snowman } from './storysnow';
 
-const ICE = col(0x6fb4d6), SNOW = col(0xeaf1f7), WATER = col(0x0e2c44), OAK = col(0x7a5434), OAKD = col(0x4c3424), PALE = col(0xc9a878), IRON = col(0x5a626c);
-const FISH = col(0x7fa6b8), BELLY = col(0xf0ead8), ROAST = col(0xa85a24), GLAZE = col(0xd9842c), BONE = col(0xf2e8d0), HORN = col(0xe8d8b0), BRONZE = col(0xd9a441), RED = col(0xb0382c), CLOTH = col(0xe8dfc8), STONE = col(0x8c8678);
+const ICE = col(0xb9d8e8), SNOW = col(0xeaf1f7), WATER = col(0x123a62), SHINE = col(0x4f8cc0), SHARD = col(0xd4ecf8), OAK = col(0x7a5434), OAKD = col(0x4c3424), PALE = col(0xc9a878), IRON = col(0x5a626c);
+const FISH = col(0x7fa6b8), BELLY = col(0xf0ead8), ROAST = col(0xa85a24), GLAZE = col(0xd9842c), BONE = col(0xf2e8d0), HORN = col(0xe8d8b0), BRONZE = col(0xd9a441), RED = col(0xd0201a), GREEN = col(0x3f9a22), BLUE = col(0x1c5aa8), APPLE = col(0xc81e1e), CHEESE = col(0xf8bc10), BREAD = col(0xd9861a), CLOTH = col(0xe8dfc8), STONE = col(0x8c8678);
 const [jarl, , shieldBearer, shipwright, weaver, , fishDrier] = frostCast as readonly Character[] as Character[];
 
 // ---------------------------------------------------------------------------------------------- ice fishing hole
-const HOLE: Point = [0, 0.16], STOOL: Point = [0, -0.4];
+const HOLE: Point = [0, 0.22], STOOL: Point = [0, -0.4], BUCKET: Point = [0.48, -0.28];
 function stool(b: Builder, x: number, z: number, lod: number): void {
   for (let k = 0; k < (lod === 2 ? 0 : 3); k++) { const a = (k / 3) * TAU + 0.5; rod(b, [x + Math.sin(a) * 0.085, -0.01, z + Math.cos(a) * 0.085], [x + Math.sin(a) * 0.04, 0.1, z + Math.cos(a) * 0.04], 0.03, OAKD); }
   ball(b, [x, 0.105, z], [0.095, 0.022, 0.095], OAK, lod === 2 ? 2 : lod ? 3 : 4, lod === 2 ? 6 : lod ? 8 : 12);
@@ -31,28 +31,35 @@ const fishing: StoryProp = {
     const [hx, hz] = HOLE, winter = season === 'winter';
     // a round frozen pool with a snowy rim (winter), or a rock pool among pebbles (the rest of the year)
     if (winter) {
-      blob(b, [hx, 0.002, hz], [0.62, 0.022, 0.52], (_i, j) => mulc(ICE, j % 5 === 0 ? 1.08 : 1), { rows: lod === 2 ? 2 : lod ? 3 : 4, cols: lod === 2 ? 10 : lod ? 14 : 22 });
-      for (const [a, r] of lod === 2 ? [] : [[2.2, 0.17], [2.6, 0.12], [3.7, 0.15], [4.6, 0.1]] as const) ball(b, [hx + Math.sin(a) * 0.63, 0.006, hz + Math.cos(a) * 0.53], [r * 1.25, r * 0.5, r], SNOW, lod ? 3 : 4, lod ? 6 : 9);
+      blob(b, [hx, 0.002, hz], [0.8, 0.022, 0.68], (_i, j) => mulc(ICE, j % 5 === 0 ? 1.07 : 1), { rows: lod === 2 ? 2 : lod ? 3 : 4, cols: lod === 2 ? 10 : lod ? 14 : 20 });
+      for (const [a, r] of lod === 2 ? [] : [[2.2, 0.19], [2.6, 0.13], [3.9, 0.17], [4.6, 0.11]] as const) ball(b, [hx + Math.sin(a) * 0.82, 0.006, hz + Math.cos(a) * 0.7], [r * 1.25, r * 0.5, r], SNOW, lod ? 3 : 4, lod ? 6 : 9);
     }
-    // the hole: black water in a thick lip
-    openWater(b, [hx, 0.024, hz], 0.25, 0.22, 0.034, lod === 2 ? 3 : lod ? 5 : 8, lod === 2 ? 8 : lod ? 10 : 14, () => WATER);
-    const lip = lod === 2 ? 6 : 10;
-    for (let k = 0; k < lip; k++) { const a = (k / lip) * TAU; ball(b, [hx + Math.sin(a) * 0.265, 0.028, hz + Math.cos(a) * 0.235], [0.068, winter ? 0.032 : 0.045, 0.06], winter ? mulc(SNOW, 0.97) : mulc(STONE, 0.85 + 0.12 * (k % 3)), lod === 2 ? 2 : 3, lod === 2 ? 5 : lod ? 6 : 8); }
+    // the hole: plain deep water with a slight shine, in a rim of broken ice
+    blob(b, [hx, 0.026, hz], [0.33, 0.008, 0.29], () => WATER, { rows: lod === 2 ? 2 : 3, cols: lod === 2 ? 8 : lod ? 12 : 18 });
+    for (const [r, a0, w] of lod === 2 ? [] : [[0.21, 3.5, 0.014], [0.15, 3.9, 0.008]] as const) sweep(b, Array.from({ length: 6 }, (_, i): V => { const a = a0 + i * 0.2; return [hx + Math.sin(a) * r, 0.036, hz + Math.cos(a) * r * 0.85]; }), circleSec(w, 4), () => SHINE, { up: [0, 1, 0], round: 0.6, scale: (t) => 0.2 + 0.8 * Math.sin(Math.PI * t) });
+    const lip = lod === 2 ? 7 : 13;
+    for (let k = 0; k < lip; k++) {
+      const a = (k / lip) * TAU + 0.12 * Math.sin(k * 3.7), j = 0.8 + 0.45 * (((k * 5) % 7) / 6), c = winter ? (k % 3 ? SHARD : SNOW) : mulc(STONE, 0.85 + 0.12 * (k % 3));
+      blob(b, [hx + Math.sin(a) * 0.35, 0.025, hz + Math.cos(a) * 0.31], [0.085 * j, 0.032 * j, 0.052 * j], () => c, { rows: lod === 2 ? 2 : 3, cols: lod === 2 ? 4 : lod ? 5 : 6, rot: a + 0.5 * Math.sin(k * 2.3) });
+    }
     stool(b, STOOL[0], STOOL[1], lod);
     // a bucket with two tails sticking out
     if (lod === 2) return;
-    sweep(b, [[0.4, 0, -0.26], [0.4, 0.13, -0.26]], circleSec(0.075, lod ? 8 : 10), (_t, m) => mulc(OAK, m % 3 ? 1 : 0.8), { up: [1, 0, 0], round: 0.2, scale: (t) => 0.85 + 0.15 * t });
-    for (const y of [0.03, 0.11]) sweep(b, [[0.4, y, -0.26], [0.4, y + 0.014, -0.26]], circleSec(0.079, lod ? 6 : 10), () => IRON, { up: [1, 0, 0], round: 0.3 });
-    blob(b, [0.4, 0.13, -0.26], [0.062, 0.006, 0.062], () => mulc(OAKD, 0.5), { rows: 2, cols: 8 });
-    for (const d of [-1, 1]) for (const e of [-1, 1]) rod(b, [0.4 + d * 0.025, 0.12, -0.26], [0.4 + d * 0.025 + e * 0.028, 0.21, -0.26 + d * 0.015], 0.026, mulc(FISH, 0.9), 0.3);
+    const [bx, bz] = BUCKET;
+    grown(b, 1.3, [bx, 0, bz], () => {
+      sweep(b, [[bx, 0, bz], [bx, 0.13, bz]], circleSec(0.075, lod ? 8 : 10), (_t, m) => mulc(OAK, m % 3 ? 1 : 0.8), { up: [1, 0, 0], round: 0.2, scale: (t) => 0.85 + 0.15 * t });
+      for (const y of [0.03, 0.11]) sweep(b, [[bx, y, bz], [bx, y + 0.014, bz]], circleSec(0.079, lod ? 6 : 10), () => IRON, { up: [1, 0, 0], round: 0.3 });
+      blob(b, [bx, 0.13, bz], [0.062, 0.006, 0.062], () => mulc(OAKD, 0.5), { rows: 2, cols: 8 });
+      for (const d of [-1, 1]) for (const e of [-1, 1]) rod(b, [bx + d * 0.025, 0.12, bz], [bx + d * 0.025 + e * 0.028, 0.21, bz + d * 0.015], 0.026, mulc(FISH, 0.9), 0.3);
+    });
   },
   moving: {
-    fish: (b) => cod(b, [HOLE[0], 0.06, HOLE[1]], 1.6, 0),
+    fish: (b) => cod(b, [HOLE[0], 0.06, HOLE[1]], 2.2, 0),
   },
   cast: {
-    fisher: { person: fishDrier!, coat: 0 }, seal: { beast: CREATURES.seal, scale: 1.6 },
+    fisher: { person: fishDrier!, coat: 0 }, seal: { beast: CREATURES.seal, scale: 2.1 },
     rod: { thing: (b) => { rod(b, [0, 0, -0.03], [0, 0.13, 0.27], 0.022, OAK, 0.5); rod(b, [0, 0.13, 0.27], [0, -0.1, 0.34], 0.005, CLOTH); } },
-    flipL: { thing: (b) => flipper(b) }, flipR: { thing: (b) => flipper(b) },
+    flipL: { thing: (b) => grown(b, 1.3, [0, 0, 0], () => flipper(b)) }, flipR: { thing: (b) => grown(b, 1.3, [0, 0, 0], () => flipper(b)) },
   },
   play(s, t) {
     const [hx, hz] = HOLE, seat: Point = [STOOL[0], STOOL[1]], back: Point = [-0.08, -0.62];
@@ -67,7 +74,7 @@ const fishing: StoryProp = {
     if (t > 12.8 && t < 16) fish.turn(0, 0, 0, 0, 0.35 * Math.sin(t * 11));
     fish.follow('seal', 17, 22.5, [0, 0.31, 0.28]).hide(22.5, 31);
     // the seal comes up through the hole, takes the fish, claps and dives
-    s.actor('seal').at(hx, hz, 0.35, 15.4).hide(0, 15.4).lift(0, 0.01, -0.45).lift(15.6, 17, 0.02).pose('eat', 22, 23.4).say('heart', 19.4).lift(25, 26.4, -0.45).hide(26.6, 31);
+    s.actor('seal').at(hx, hz, 0.35, 15.4).hide(0, 15.4).lift(0, 0.01, -0.62).lift(15.6, 17, 0.02).pose('eat', 22, 23.4).say('heart', 19.4).lift(25, 26.4, -0.62).hide(26.6, 31);
     const clap = t > 18.2 && t < 21.8 ? Math.abs(Math.sin((t - 18.2) * 7)) : 1, y = t > 18 && t < 22 ? 0.19 : 0.13, x = 0.022 + 0.09 * clap;
     s.actor('flipL').ride('seal', 15.4, 26.6, [-x, y, 0.175]);
     s.actor('flipR').ride('seal', 15.4, 26.6, [x, y, 0.175]);
@@ -102,18 +109,20 @@ const feast: StoryProp = {
     board(b, -0.6, 0.6, BENCH, -0.28, 0.13, lod);
     for (const x of lod === 2 ? [-0.45] : [-0.45, 0.45]) rod(b, [x, -0.01, -0.28], [x, BENCH - 0.02, -0.28], 0.06, OAKD);
     for (const s of [-1, 1]) { stool(b, s * 0.82, 0, lod); }
-    if (lod === 2) { beam(b, [-0.5, TOP + 0.006, 0], [0.5, TOP + 0.006, 0], 0.1, 0.012, 0.004, () => RED, { up: [0, 1, 0] }); return; }
-    // a red runner, loaves, cheese, bowls and a tall jug
-    board(b, -0.52, 0.52, TOP + 0.006, -0.02, 0.1, 2);
-    beam(b, [-0.5, TOP + 0.006, -0.02], [0.5, TOP + 0.006, -0.02], 0.1, 0.01, 0.004, () => RED, { up: [0, 1, 0] });
-    for (const [x, z] of [[-0.36, 0.06], [0.33, -0.07]] as const) ball(b, [x, TOP + 0.03, z], [0.075, 0.038, 0.048], col(0xd99a44), lod ? 3 : 4, lod ? 7 : 10);
-    ball(b, [0.4, TOP + 0.028, 0.07], [0.058, 0.03, 0.058], col(0xf6cc48), 3, 8);
-    for (const [x, z] of [[-0.22, -0.08], [0.2, 0.08], [-0.48, -0.03]] as const) { ball(b, [x, TOP + 0.016, z], [0.045, 0.022, 0.045], PALE, 2, 8); ball(b, [x, TOP + 0.033, z], [0.034, 0.008, 0.034], col(0x9a6a2c), 2, 7); }
-    sweep(b, [[0.13, TOP, -0.09], [0.13, TOP + 0.07, -0.09], [0.13, TOP + 0.12, -0.09]], circleSec(0.04, lod ? 6 : 9), () => col(0x8a6a52), { up: [1, 0, 0], round: 0.6, scale: (u) => 1 - 0.35 * u * u });
-    ball(b, [ROASTAT[0], TOP + 0.01, ROASTAT[2]], [0.17, 0.014, 0.11], PALE, 3, 12);
+    // a broad red runner, then food in strong colours: loaves, a cheese, apples, cabbages, bowls and a blue jug
+    beam(b, [-0.57, TOP + 0.005, -0.01], [0.57, TOP + 0.005, -0.01], 0.19, 0.012, 0.004, () => RED, { up: [0, 1, 0] });
+    for (const d of [-1, 1]) beam(b, [d * 0.615, TOP + 0.005, -0.01], [d * 0.63, TOP - 0.1, -0.01], 0.19, 0.012, 0.004, () => RED, { up: [1, 0, 0] });
+    if (lod === 2) return;
+    for (const [x, z] of [[-0.42, 0.05], [0.34, -0.08]] as const) ball(b, [x, TOP + 0.045, z], [0.1, 0.05, 0.065], BREAD, lod ? 3 : 4, lod ? 7 : 9);
+    blob(b, [0.45, TOP + 0.035, 0.07], [0.078, 0.045, 0.078], () => CHEESE, { rows: 4, cols: 9 });
+    for (const [x, y, z] of [[-0.25, 0, 0.09], [-0.18, 0, 0.11], [-0.215, 0.05, 0.1]] as const) ball(b, [x, TOP + 0.038 + y, z], 0.038, APPLE, 3, 6);
+    for (const [x, z] of [[-0.28, -0.08], [0.24, 0.08]] as const) ball(b, [x, TOP + 0.045, z], [0.058, 0.05, 0.058], GREEN, 3, 7);
+    for (const [x, z] of [[-0.52, -0.05], [0.53, -0.05]] as const) { ball(b, [x, TOP + 0.022, z], [0.048, 0.026, 0.048], BLUE, 2, 7); ball(b, [x, TOP + 0.043, z], [0.035, 0.01, 0.035], CHEESE, 2, 6); }
+    sweep(b, [[0.15, TOP, -0.09], [0.15, TOP + 0.09, -0.09], [0.15, TOP + 0.16, -0.09]], circleSec(0.052, lod ? 6 : 8), () => BLUE, { up: [1, 0, 0], round: 0.6, scale: (u) => 1 - 0.35 * u * u });
+    ball(b, [ROASTAT[0], TOP + 0.012, ROASTAT[2]], [0.19, 0.016, 0.125], PALE, 3, 10);
   },
   moving: {
-    roast: (b) => { const xf = b.xf; b.xf = (p) => xf([p[0] + ROASTAT[0], p[1] + ROASTAT[1], p[2] + ROASTAT[2]]); roast(b, 0); b.xf = xf; },
+    roast: (b) => { const xf = b.xf; b.xf = (p) => xf([p[0] + ROASTAT[0], p[1] + ROASTAT[1], p[2] + ROASTAT[2]]); grown(b, 1.2, [0, 0, 0], () => roast(b, 0)); b.xf = xf; },
   },
   cast: {
     jarl: { person: jarl! }, weaver: { person: weaver! }, ship: { person: shipwright! }, maid: { person: shieldBearer! },
