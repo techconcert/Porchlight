@@ -79,6 +79,15 @@ export function spotAt(l: StoryLand, v: number, prop: StoryProp, taken: Readonly
   }
   if (prop.near && !near && !standing) return null;
   let yaw = near ? Math.atan2(near[0] - x, near[1] - z) : 0; // (otherwise the default view)
+  if (prop.where === 'stream') { // the stage's x axis lies across the water
+    const flow = nbrs[v]!.filter((u) => occ.hasRiver(u)).map((u): Point => { const dx = P[u * 2]! - x, dz = -P[u * 2 + 1]! - z, l = Math.hypot(dx, dz) || 1; return [dx / l, dz / l]; });
+    if (flow.length) {
+      let [a, b] = [flow[0]!, [-flow[0]![0], -flow[0]![1]] as Point], best = 2;
+      for (const p of flow) for (const q of flow) { const dot = p[0] * q[0] + p[1] * q[1]; if (p !== q && dot < best) { best = dot; [a, b] = [p, q]; } }
+      yaw = Math.atan2(a[0] - b[0], a[1] - b[1]);
+      if (Math.cos(yaw) < 0) yaw += Math.PI;
+    }
+  }
   if (axis) { // two cells: the stage's x axis runs along them, the front to the nearer side
     const along = Math.atan2(-axis[1], axis[0]);
     yaw = Math.cos(along - yaw) >= 0 ? along : along + Math.PI;
@@ -94,6 +103,31 @@ export function spotAt(l: StoryLand, v: number, prop: StoryProp, taken: Readonly
   };
   const entry = ENTRIES.find(clear) ?? null;
   return entry === null && !standing ? null : { x, z, yaw, entry, cells };
+}
+/** How far past the stage the entry way is kept open. */
+const WAY_OUT = 1.2, WAY_HALF = 0.55;
+/** Is a thing that reaches r round grid point (x, y) on the stage at `s`: within `rim` of the middle, or in the way in? */
+export function onStage(s: Spot, x: number, y: number, r: number, rim: number): boolean {
+  const dx = x - s.x, dz = -y - s.z;
+  if (Math.hypot(dx, dz) - r < rim) return true;
+  if (s.entry === null) return false;
+  const n = Math.sin(s.yaw + s.entry), c = Math.cos(s.yaw + s.entry), along = dx * n + dz * c;
+  return along > 0 && along < rim + WAY_OUT && Math.abs(dx * c - dz * n) - r < WAY_HALF;
+}
+/**
+ * The town's trees, gardens, yard things and features with every standing prop's stage left open (R15). The set is derived from the town, so all of it returns when the prop goes.
+ * `tall`: how far beyond the rim tree crowns are thinned (a forest hides a stage from the side otherwise); `small`: yard kinds low enough to stay near the rim; `rock`: the yard kind a `near: 'rock'` prop keeps.
+ */
+export function clearStages<T extends { x: number; y: number }, G extends { x: number; y: number }, F extends { x: number; y: number }, Y extends { x: number; y: number; kind: number }, V extends { x: number; y: number }>(
+  set: { trees: T[]; gardens: G[]; features: F[]; yard: Y[]; vents: V[] }, standing: readonly { prop: StoryProp; spot: Spot }[], o: { tall: number; crown: (t: T) => number; small: readonly number[]; rock: number },
+): void {
+  if (!standing.length) return;
+  const open = <O extends { x: number; y: number }>(list: O[], hit: (p: O, s: { prop: StoryProp; spot: Spot }) => boolean) => list.filter((p) => !standing.some((s) => hit(p, s)));
+  set.trees = open(set.trees, (t, s) => onStage(s.spot, t.x, t.y, o.crown(t), STORY_RIM + o.tall));
+  set.gardens = open(set.gardens, (g, s) => onStage(s.spot, g.x, g.y, 0.3, STORY_RIM - 0.4));
+  set.features = open(set.features, (f, s) => onStage(s.spot, f.x, f.y, 0.3, STORY_RIM - 0.8));
+  set.vents = open(set.vents, (p, s) => onStage(s.spot, p.x, p.y, 0.2, STORY_RIM - 0.4));
+  set.yard = open(set.yard, (p, s) => (p.kind === o.rock && s.prop.near === 'rock' ? Math.hypot(p.x - s.spot.x, -p.y - s.spot.z) < CLEARED : onStage(s.spot, p.x, p.y, 0, o.small.includes(p.kind) ? STORY_RIM - 0.8 : STORY_RIM)));
 }
 /** Height to stand at, world x, z: the sea or river surface over water, else the ground (`ground` takes grid x, y). */
 export function standY(l: StoryLand, x: number, z: number, ground: (x: number, y: number) => number): number {
@@ -113,6 +147,8 @@ export interface ActorPose {
   /** Distance walked (stage units), for the legs, and how much the actor is walking (0 to 1). */
   dist: number; walking: number;
   poses: Partial<Record<PoseName, number>>;
+  /** Height of the seat under a sitting person, or 0 for the ground. */
+  seat: number;
   holding: string | null;
   /** Carried by a part or another actor, at a point in its frame. */
   riding: { on: string; at: Vec } | null;
@@ -145,7 +181,7 @@ export function pose(prop: StoryProp, seed: number, t: number, entry = Math.PI /
   const rim = STORY_RIM, onRim = (p: Point) => Math.hypot(p[0], p[1]) >= rim - 0.1;
   const actor = (name: string): ActorVerbs => {
     if (!prop.cast[name]) throw new Error(`no actor ${name}`);
-    const a = (actors[name] ??= { x: 0, y: 0, z: 0, yaw: 0, scale: 1, visible: false, dist: 0, walking: 0, poses: {}, holding: null, riding: null });
+    const a = (actors[name] ??= { x: 0, y: 0, z: 0, yaw: 0, scale: 1, visible: false, dist: 0, walking: 0, poses: {}, seat: 0, holding: null, riding: null });
     const v: ActorVerbs = {
       at(x, z, yaw = 0, t0 = 0) { if (t >= t0) { Object.assign(a, { x, z, yaw, visible: true, scale: 1 }); } return v; },
       walk(t0, t1, path) {
@@ -163,7 +199,7 @@ export function pose(prop: StoryProp, seed: number, t: number, entry = Math.PI /
       },
       hop(t0, n = 1) { const u = (t - t0) / 0.35; if (u >= 0 && u < n) hops[name] = Math.sin((u % 1) * Math.PI) * 0.12; return v; },
       hide(t0, t1) { if (t >= t0 && t < t1) a.visible = false; return v; },
-      pose(p, t0, t1) { const w = Math.min(ease((t - t0) / 0.3), ease((t1 - t) / 0.3)); if (w > 0) a.poses[p] = w; return v; },
+      pose(p, t0, t1, seat) { const w = Math.min(ease((t - t0) / 0.3), ease((t1 - t) / 0.3)); if (w > 0) { a.poses[p] = w; if (seat) a.seat = seat; } return v; },
       look(x, z, t0 = 0) { if (t >= t0) a.yaw = turnTo(a.yaw, Math.atan2(x - a.x, z - a.z), ease((t - t0) / 0.35)); return v; },
       lift(t0, t1, y) { if (t >= t0) a.y += (y - a.y) * ease((t - t0) / Math.max(1e-3, t1 - t0)); return v; },
       spin(t0, t1, turns) { if (t >= t0) spins[name] = (spins[name] ?? 0) + turns * Math.PI * 2 * ease((t - t0) / Math.max(1e-3, t1 - t0)); return v; },

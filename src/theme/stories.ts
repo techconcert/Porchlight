@@ -12,7 +12,7 @@ export type PuffKind = 'smoke' | 'splash' | 'dust' | 'spark' | 'heart' | 'alarm'
 /** What `say` shows: the game's own mood bubbles. */
 export type SayMood = 'alarm' | 'heart' | 'happy' | 'question' | 'angry' | 'music' | 'sleep';
 /** The small shared set of scene sounds (audio/engine.ts). */
-export type StorySound = 'growl' | 'bark' | 'pop' | 'splash' | 'whoosh' | 'squeak' | 'cheer' | 'gasp' | 'music' | 'thud' | 'bleat' | 'honk';
+export type StorySound = 'growl' | 'bark' | 'pop' | 'splash' | 'whoosh' | 'squeak' | 'cheer' | 'gasp' | 'music' | 'thud' | 'bleat' | 'honk' | 'burp' | 'buzz' | 'hoot' | 'chatter' | 'bonk';
 export type StoryWeather = 'clear' | 'windy' | 'rain' | 'snow';
 
 /** A person (a member of the world's cast by number, or its own `Character`), an animal (theme/creatures.ts) or a thing. */
@@ -30,7 +30,8 @@ export interface ActorVerbs {
   hop(t0: number, n?: number): ActorVerbs;
   /** Out of sight (inside something) between t0 and t1. */
   hide(t0: number, t1: number): ActorVerbs;
-  pose(name: PoseName, t0: number, t1: number): ActorVerbs;
+  /** `seat`: for 'sit', the height of the seat's top above the ground (stage units); without it they sit on the ground. */
+  pose(name: PoseName, t0: number, t1: number, seat?: number): ActorVerbs;
   /** Turn to a point from t0. */
   look(x: number, z: number, t0?: number): ActorVerbs;
   /** Go to height y above the ground or water between t0 and t1, and stay (climb, fly; below 0 dives). */
@@ -74,6 +75,8 @@ export interface StoryProp {
   near?: 'walk' | 'tree' | 'home' | 'rock';
   /** For the scene to start by itself; a tap ignores hours and weather. */
   hours?: [number, number][]; seasons?: Season[]; weather?: StoryWeather[];
+  /** A raised way of the prop's own (a log, a plank): where (x, z) is on it, its height above the stage origin, used for actors in place of the ground. */
+  deck?(x: number, z: number): number | undefined;
   /** Seconds between scenes, random in the range. */
   rest: [number, number];
   build(b: Builder, o: { lod: 0 | 1 | 2; season: Season; variant: number }): void;

@@ -118,9 +118,11 @@ function posePerson(bones: Bone[], rest: Rigged, p: ActorPose, t: number): void 
   const H = rest.H, w = (n: keyof ActorPose['poses']) => p.poses[n] ?? 0;
   const amax = Math.asin(Math.min(0.9, 1 / (14 * H))), phase = (p.dist * 14) / rest.scale, sw = Math.sin(phase), walk = p.walking;
   const swim = w('swim'), sit = w('sit'), crouch = Math.max(w('crouch'), w('eat') * 0.8), cheer = w('cheer'), reach = w('reach'), point = w('point'), eat = w('eat');
+  // on a seat the shins reach down for the ground; on the ground they lie out in front
+  const hip = p.seat / rest.scale + 0.12 * H, seatShin = p.seat ? 1.5 - Math.acos(clamp01((hip - 0.44 * H * Math.cos(1.5)) / (0.56 * H))) : 0.55;
   for (const [s, leg, arm] of [[-1, 3, 7], [1, 5, 9]] as const) {
-    const thigh = walk * s * amax * sw - 1.75 * sit - 1.1 * crouch;
-    const shin = walk * Math.max(0, s * Math.cos(phase)) * 0.95 + 0.55 * sit + 2 * crouch;
+    const thigh = walk * s * amax * sw - (p.seat ? 1.5 : 1.75) * sit - 1.1 * crouch;
+    const shin = walk * Math.max(0, s * Math.cos(phase)) * 0.95 + seatShin * sit + 2 * crouch;
     turnX(bones[leg]!, thigh); turnX(bones[leg + 1]!, shin);
     let up = -s * amax * sw * 0.75 * walk - 0.45 * sit - 0.9 * reach - 2.7 * cheer - 0.5 * crouch;
     let fore = -0.22 - 0.2 * walk * Math.max(0, s * sw) - 0.5 * sit - 0.2 * reach;
@@ -136,23 +138,25 @@ function posePerson(bones: Bone[], rest: Rigged, p: ActorPose, t: number): void 
   // the hips drop so that the lowest foot stays on the ground
   const foot = (thigh: number, shin: number) => 0.44 * Math.cos(thigh) + 0.56 * Math.cos(thigh + shin);
   const reach2 = Math.max(foot(bones[3]!.rotation.x, bones[4]!.rotation.x), foot(bones[5]!.rotation.x, bones[6]!.rotation.x));
-  const drop = H * Math.max(0, 1 - reach2);
+  const drop = p.seat ? (H - hip) * sit : H * Math.max(0, 1 - reach2);
   for (const i of [1, 3, 5]) bones[i]!.position.y = H - drop;
 }
 /** Pose an animal's bones: the gait and nod of render/rig.ts. */
 function poseBeast(bones: Bone[], rest: Rigged, p: ActorPose, t: number): void {
   const H = rest.H, sc = rest.scale, walk = p.walking, w = (n: keyof ActorPose['poses']) => p.poses[n] ?? 0;
-  const down = Math.max(w('sit'), w('sleep'), w('crouch') * 0.6), graze = w('eat'), rear = Math.max(w('reach'), w('cheer'));
+  const sit = w('sit'), down = Math.max(w('sleep'), w('crouch') * 0.6), graze = w('eat'), rear = Math.max(w('reach'), w('cheer'));
   const m = Math.max(1, 0.1122 / (14 * H * sc * 0.62)), A = 0.1122 / (14 * m * H * sc), phase = (p.dist * 14 * m) / sc;
+  // sitting tips the body back about its middle until the forelegs stand straight under the chest and the haunches rest
+  const fz = rest.pivots[6]![2], rz = rest.pivots[4]![2], long = fz - rz, tip = long > 0.3 * H ? Math.asin(Math.min(0.75, (0.7 * H) / long)) * sit : 0;
   for (let k = 0; k < 4; k++) {
     const leg = bones[4 + k]!, front = k >= 2, off = k === 0 || k === 3 ? 0 : Math.PI, u = (((phase + off) / (Math.PI * 2)) % 1 + 1) % 1;
     const tri = u < 0.5 ? 1 - 4 * u : -1 + 4 * (u - 0.5), lift = u < 0.5 ? 0 : Math.sin((u - 0.5) * Math.PI * 2);
-    turnX(leg, -walk * Math.asin(tri * Math.sin(A)) - down * 1.45 + (front ? -0.5 * rear : 0.65 * rear));
+    turnX(leg, -walk * Math.asin(tri * Math.sin(A)) - down * 1.45 + (front ? -0.5 * rear + tip : 0.65 * rear - 1.45 * sit + tip));
     leg.position.y = rest.pivots[4 + k]![1] - rest.pivots[1]![1] + walk * lift * H * 0.25;
   }
-  turnX(bones[1]!, -0.65 * rear);
-  bones[1]!.position.y = H * (1 - 0.72 * down);
-  turnX(bones[2]!, graze * (0.75 + 0.14 * Math.sin(t * 8)) + 0.45 * rear + 0.04 * walk * Math.sin(phase * 2) + 0.2 * down);
+  turnX(bones[1]!, -0.65 * rear - tip);
+  bones[1]!.position.y = H * (1 - 0.72 * down) + sit * (0.3 * H + rz * Math.sin(tip) - H);
+  turnX(bones[2]!, graze * (0.75 + 0.14 * Math.sin(t * 8)) + 0.45 * rear + 0.9 * tip + 0.04 * walk * Math.sin(phase * 2) + 0.2 * down);
   bones[2]!.rotation.y = (1 - walk) * (1 - graze) * Math.sin(t * 0.8) * 0.35;
   bones[3]!.rotation.y = Math.sin(walk > 0 ? phase * 0.8 : t * 2) * 0.22;
 }
@@ -277,7 +281,7 @@ export function createStories(scene: Scene, groundAt: (x: number, y: number) => 
 
   function drawScene(s: Standing, sc: Scene3): Pose {
     const p = pose(s.prop, s.seed, s.t, s.spot.entry ?? 0), spot = s.spot, y0 = heightAt(spot.x, spot.z);
-    const world = (x: number, z: number): [number, number, number] => { const [X, Z] = toWorld(spot, x, z); return [X, heightAt(X, Z), Z]; };
+    const world = (x: number, z: number): [number, number, number] => { const [X, Z] = toWorld(spot, x, z), d = s.prop.deck?.(x, z); return [X, d === undefined ? heightAt(X, Z) : y0 + d, Z]; };
     for (const r of sc.rigs) {
       const root = r.bones[0]!;
       if (r.part) { posePart(r, spot, y0, p.parts[r.name]); continue; }
@@ -332,7 +336,7 @@ export function createStories(scene: Scene, groundAt: (x: number, y: number) => 
       r.rig.geo.boundingBox ?? r.rig.geo.computeBoundingBox();
       const [X, Y, Z] = world(a.x, a.z), top = r.rig.geo.boundingBox!.max.y * r.rig.scale;
       // (a bubble sits 0.43 above its z: render/bubbles.ts)
-      bubbles.push({ key: -1, icon: say.mood, x: X, y: -Z, z: Y + a.y + top - 0.4, t: s.t - say.t0, dur: SAY_SECONDS, range: 2.5 });
+      bubbles.push({ key: -1, icon: say.mood, x: X, y: -Z, z: Y + a.y + top - 0.4, t: s.t - say.t0, dur: SAY_SECONDS, range: 2.5, big: true });
     }
     const last = heard.get(s.v);
     const from = last?.seed === s.seed ? last.t : s.t - 0.1;

@@ -30,7 +30,7 @@ const BEN = camper('camper in blue', 0x2f80b0, 0xf0b428, 0xc8502c, 0x2a1c18, tru
 
 // ---- campsite
 const TW = 0.5, TH = 0.76, TZ0 = -1.2, TZ1 = -0.22;
-const FIRE: V = [0, 0, 0.34], PICNIC: Point = [0, 1.05], SEAT = 0.52;
+const FIRE: V = [0, 0, 0.34], PICNIC: Point = [0, 1.05], SEAT = 0.62, LOG = 0.1;
 /** Half the tent's section: from a foot up to the ridge. */
 const SIDE: [number, number][] = [[1, 0], [0.74, 0.28], [0.45, 0.6], [0.17, 0.9], [0, 1]];
 function tent(b: Builder, lod: number): void {
@@ -59,9 +59,9 @@ const campsite: StoryProp = {
     for (const a of [0.3, 1.4, 2.5]) rod(b, [fx - Math.cos(a) * 0.14, 0.035, fz - Math.sin(a) * 0.14], [fx + Math.cos(a) * 0.14, 0.07, fz + Math.sin(a) * 0.14], 0.055, BARK);
     // a log at each camper's back
     for (const s of [-1, 1]) {
-      const x = s * (SEAT + 0.17);
-      rod(b, [x, 0.075, fz - 0.26], [x, 0.075, fz + 0.26], 0.15, BARK);
-      for (const d of [-1, 1]) ball(b, [x, 0.075, fz + d * 0.325], [0.062, 0.062, 0.012], PALEWOOD, 3, 8);
+      const x = s * (SEAT + 0.02); // (they sit on it, facing the fire)
+      rod(b, [x, LOG / 2, fz - 0.26], [x, LOG / 2, fz + 0.26], LOG, BARK);
+      for (const d of [-1, 1]) ball(b, [x, LOG / 2, fz + d * 0.325], [0.042, 0.042, 0.012], PALEWOOD, 3, 8);
     }
     // the picnic: a checked blanket and the basket
     const [px, pz] = PICNIC;
@@ -78,6 +78,9 @@ const campsite: StoryProp = {
     flap(b) { // (the tent is shut at rest: the campers are inside)
       for (const s of [-1, 1]) b.add([[[s * TW * 0.95, 0.01, TZ1], [s * 0.004, TH * 0.95, TZ1]], [[s * 0.004, 0.01, TZ1 + 0.035], [s * 0.004, TH * 0.95, TZ1]]], () => mulc(CANVAS, s < 0 ? 1.06 : 0.96), { out: [0, 0, 1] });
       rod(b, [0, 0.02, TZ1 + 0.04], [0, TH * 0.9, TZ1 + 0.012], 0.022, LINING);
+    },
+    burp(b) { // (built at the origin: the scene carries it to the bear's mouth)
+      for (const [x, y, z, r] of [[0, 0.07, 0, 0.09], [-0.09, 0.05, 0, 0.06], [0.09, 0.06, 0.02, 0.065], [0.02, 0.14, 0, 0.055]] as const) ball(b, [x, y, z], r, col(0xd5e6a8), 3, 7);
     },
     loaf(b) { ball(b, [0.07, 0.065, PICNIC[1] - 0.04], [0.105, 0.055, 0.06], LOAF); },
     cheese(b) { beam(b, [0.14, 0.05, 1.11], [0.24, 0.05, 1.08], 0.09, 0.075, 0.02, () => CHEESE); },
@@ -97,7 +100,7 @@ const campsite: StoryProp = {
     for (const [name, side, lag, stick] of [['ada', -1, 0, 'stickA'], ['ben', 1, 0.7, 'stickB']] as const) {
       const inside: Point = [side * 0.07, -0.6], door: Point = [side * 0.16, -0.08], seat: Point = [side * SEAT, FIRE[2]];
       const a = s.actor(name).hide(0, 0.8 + lag);
-      a.walk(0.8 + lag, 3.6 + lag, [inside, door, seat]).look(FIRE[0], FIRE[2], 3.6 + lag).pose('sit', 3.8 + lag, 10.6).hold(stick, 4, 10.8).say('heart', 6.2 + lag)
+      a.walk(0.8 + lag, 3.6 + lag, [inside, door, seat]).look(FIRE[0], FIRE[2], 3.6 + lag).pose('sit', 3.8 + lag, 10.6, LOG).hold(stick, 4, 10.8).say('heart', 6.2 + lag)
         .look(sx * 1.5, PICNIC[1], 10.8).say('alarm', 11).hop(11, 1)
         .walk(12.7 + lag * 0.3, 14.1 + lag * 0.3, [door, inside]).hide(14.5, 28)
         // peeking: two heads in the doorway
@@ -108,12 +111,13 @@ const campsite: StoryProp = {
     // the bear ambles in, eats the lot, sits, burps and ambles off
     const stand: Point = [sx * 0.6, PICNIC[1]];
     s.actor('bear').walk(8, 14.6, [s.entry(), [sx * 1.25, PICNIC[1] + 0.05], stand]).look(0, PICNIC[1], 14.6).pose('eat', 15.2, 21.8)
-      .pose('sit', 22.2, 25.4).pose('reach', 22.2, 25.4).look(sx * 2, 2.4, 22.2).hop(23.9, 1).say('heart', 22.6).walk(25.6, 30.6, [[sx * 1.25, PICNIC[1]], s.entry()]);
+      .pose('sit', 22.2, 25.4).look(sx * 2, 2.4, 22.2).hop(23.9, 1).say('heart', 22.6).walk(25.6, 30.6, [[sx * 1.25, PICNIC[1]], s.entry()]);
     s.part('loaf').hide(17, 37); s.part('cheese').hide(19, 37); s.part('cake').hide(21, 37);
     for (let k = 15.6; k < 21.5; k += 0.8) s.puff(sx * 0.12, 0.14, PICNIC[1], k, 'dust');
-    // the burp: a big cloud from the mouth
-    for (let k = 0; k < 9; k++) s.puff(sx * (0.3 - 0.09 * (k % 3)), 0.55 + 0.07 * k, PICNIC[1] + 0.3, 23.9 + 0.12 * k, 'dust');
-    s.sound('growl', 11); s.sound('growl', 23.9);
+    // the burp: a great green-cream cloud rolls out of the mouth, swells and goes
+    s.part('burp').hide(0, 23.8).hide(25.8, 37).move(0, 0, sx * 0.02, 0.5, PICNIC[1] + 0.1).move(23.8, 25.6, -sx * 0.5, 0.5, 0.25).scale(23.8, 24.4, 3.2).scale(25, 25.8, 0.2);
+    for (let k = 0; k < 4; k++) s.puff(sx * 0.1, 0.55, PICNIC[1] + 0.2, 23.8 + 0.2 * k, 'dust');
+    s.sound('growl', 11); s.sound('burp', 23.9);
   },
 };
 /** A toasting stick with a marshmallow, built from the hand. */

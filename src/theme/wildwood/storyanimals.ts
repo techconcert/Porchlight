@@ -1,5 +1,6 @@
 // Wildwood's four animal story props (R15 #221): honey tree, mushroom ring, acorn stash, log bridge.
 import { CREATURES, placeCreature } from '../creatures';
+import { WATER_Y } from '../../config';
 import { beam, circleSec, col, mixc, mulc, smooth, sweep, type Builder, type V } from '../geo';
 import type { Point, StoryProp } from '../stories';
 import { C, fern, lump, tuft } from './flora';
@@ -55,7 +56,7 @@ export const honeyTree: StoryProp = {
     s.actor('bear').walk(0.3, 4.8, [s.entry(), [sx * 1.1, 0.6], stand]).look(0, TZ, 4.8)
       // sniffs, rears up and dips a paw
       .pose('eat', 5.2, 6.6).pose('reach', 7, 11).say('heart', 9).hop(11.6, 1).say('alarm', 11.6)
-      .walk(12.6, 19.6, laps).look(sit[0] + sx * 0.3, sit[1] + 2, 19.6).pose('sit', 20, 26).pose('reach', 20, 26).say('heart', 24).walk(26.2, 29.8, [s.entry(1.4), s.entry()]);
+      .walk(12.6, 19.6, laps).look(sit[0] + sx * 0.3, sit[1] + 2, 19.6).pose('sit', 20, 26).say('heart', 24).walk(26.2, 29.8, [s.entry(1.4), s.entry()]);
     // the bees: buzzing at the comb, pouring out, then on the bear's tail round and round, and home again
     const wob = 0.035 * Math.sin(t * 17), lag = Math.max(0, Math.min(1, (t - 13.4) / 6.8)) * (laps.length - 1), i = Math.min(laps.length - 2, Math.floor(lag)), f = lag - i;
     const bx = laps[i]![0] + (laps[i + 1]![0] - laps[i]![0]) * f, bz = laps[i]![1] + (laps[i + 1]![1] - laps[i]![1]) * f;
@@ -65,7 +66,7 @@ export const honeyTree: StoryProp = {
     // honey on the paw: a golden gob held up while it sits
     const paw: Point = [sit[0] + sx * 0.08, sit[1] + 0.34];
     s.part('paw').move(0, 0, paw[0], 0.36, paw[1]).hide(0, 20.6).hide(25.8, 30);
-    s.sound('whoosh', 11);
+    s.sound('buzz', 11); s.sound('buzz', 13); s.sound('buzz', 15);
   },
 };
 
@@ -106,7 +107,7 @@ export const mushroomRing: StoryProp = {
     });
     s.part('owl').hide(0, 20.8).hide(30, 32).move(0, 0, 0, -0.42, 0).move(20.8, 22, 0, 0.42, 0).move(28.6, 29.8, 0, -0.42, 0);
     for (const [dy, k] of [[0, 22.5], [0.12, 22.9]] as const) s.puff(0.2, 1.05 + dy, -1.25, k, 'spark');
-    s.sound('honk', 22.4);
+    s.sound('hoot', 22.4);
   },
 };
 
@@ -128,7 +129,7 @@ export const acornStash: StoryProp = {
     mound(b) { ball(b, [HOLE[0], 0.02, HOLE[1]], [0.17, 0.085, 0.15], mulc(EARTH, 1.2), 4, 9); for (let k = 0; k < 5; k++) ball(b, [HOLE[0] + Math.cos(k * 1.3) * 0.13, 0.05, HOLE[1] + Math.sin(k * 1.3) * 0.11], 0.035, mulc(EARTH, 0.85), 3, 6); },
     loot(b) { for (let k = 0; k < 6; k++) acorn(b, HOLE[0] + Math.cos(k * 1.9) * (0.1 + 0.05 * k), 0, HOLE[1] + 0.08 + Math.sin(k * 1.9) * (0.08 + 0.02 * k), 1.7); },
     perched(b) { placeCreature(b, CREATURES.squirrel(), 0, { x: PERCH[0], y: PERCH[1], z: PERCH[2], yaw: 0.9, k: 2 }); },
-    shot(b) { acorn(b, 0, 0, 0, 2.4); },
+    shot(b) { acorn(b, 0, 0, 0, 4.2); },
   },
   cast: { squirrel: { beast: CREATURES.squirrel, scale: 2.1 }, boar: { beast: CREATURES.boar, scale: 1.8 } },
   play(s, t) {
@@ -149,22 +150,19 @@ export const acornStash: StoryProp = {
     const at = (i: 0 | 1 | 2, from: number) => from + (head[i] - from) * u;
     s.part('shot').move(0, 0, at(0, PERCH[0] + 0.2) + sx * 0.4 * v, at(1, PERCH[1] + 0.2) + 0.3 * Math.sin(u * Math.PI) + 0.25 * Math.sin(v * Math.PI) - 0.34 * v, at(2, PERCH[2] + 0.1)).hide(0, 22.4).hide(25.3, 32);
     s.puff(head[0], head[1] + 0.05, head[2], 24.6, 'spark');
-    s.sound('squeak', 21); s.sound('thud', 24.6);
+    s.sound('chatter', 21); s.sound('bonk', 24.6);
   },
 };
 
 // ---------------------------------------------------------------------------------------------- log bridge
 /** The log's walking top is just above the banks, so that feet stand on it. */
-const TOP = 0.035, LR = 0.17, LL = 1.05;
+const TOP = 0.02 - WATER_Y, LR = 0.17, LL = 1.15;
 export const logBridge: StoryProp = {
   id: 'logbridge', label: 'Log bridge', cells: 1, where: 'stream', rest: [70, 160], length: 31, hours: [[6, 20]],
+  deck: (x, z) => (Math.abs(x) < LL + 0.05 && Math.abs(z) < 0.3 ? TOP : undefined),
   icon: icon('M3 9h15M3 15h15M18 9a2 3 0 1 0 0 6 2 3 0 1 0 0-6M2 20q3-3 6 0t6 0 6 0'),
-  build(b, { lod }) {
-    for (const s of [-1, 1]) {
-      const x = s * (LL + 0.1);
-      for (const d of [-1, 1]) ball(b, [x, 0.02, d * 0.24], [0.12, 0.09, 0.11], col(0xaaa398), 3, 7);
-      if (lod < 2) { fern(b, x, -0.42, 1, 4 + s, lod + 1); tuft(b, x, 0.42, 1.4, 7 + s, lod); toadstool(b, x + s * 0.16, -0.22, 0.6, lod); }
-    }
+  build(b) { // a bed of stones on each bank for the log's ends
+    for (const s of [-1, 1]) for (const d of [-1, 0, 1]) ball(b, [s * (LL + 0.06 - 0.07 * Math.abs(d)), TOP - 0.19, d * 0.22], [0.15, 0.14, 0.13], col(d ? 0xaaa398 : 0x8f897f), 3, 7);
   },
   moving: {
     log(b) {
@@ -184,14 +182,15 @@ export const logBridge: StoryProp = {
     const badger = s.actor('badger').walk(0.8, 3.2, [[2.4, 0.1], [1.3, 0]]).walk(3.2, 7.2, [[0.34, 0]]).say('alarm', 7.8)
       .pose('crouch', 8, 9.6).hop(10.6, 2).pose('crouch', 12, 14).hop(14.4, 1).say('alarm', 16.3);
     // the otter pops up beside the log, eyes them, and tips it
-    s.actor('otter').walk(12.5, 14.5, [s.entry(2.4, 0.3), [0.25, 0.85], [0, 0.36]]).look(0, 0, 14.5).hop(15, 2).pose('reach', 16, 17.6).say('heart', 19).hop(19.4, 3)
+    s.actor('otter').walk(12.5, 14.5, [[0.1, 2.3], [0.25, 0.85], [0, 0.36]]).look(0, 0, 14.5).hop(15, 2).pose('reach', 16, 17.6).say('heart', 19).hop(19.4, 3)
       .hide(26.4, 31); // (and dives)
     for (let k = 0; k < 3; k++) s.puff((k - 1) * 0.12, 0.1, 0.36, 26.4 + k * 0.1, 'splash');
     const rock = t > 16.4 && t < 18 ? 0.18 * Math.sin((t - 16.4) * 14) : 0;
     s.part('log').turn(0, 0, rock).turn(18, 18.4, 0.55).turn(24, 26, -0.55);
     // both in the water: down they go, heads out, and a long shake
-    deer.pose('sit', 18.2, 22).pose('fall', 18.2, 18.9).look(-0.36, 2, 22).walk(26.6, 29.4, [[-1.3, 0.3], [-2.4, 0.2]]);
-    badger.pose('sit', 18.2, 22).pose('fall', 18.3, 19.1).look(0.34, 2, 22).walk(26.8, 29.6, [[1.3, 0.3], [2.4, 0.2]]);
+    for (const a of [deer, badger]) a.lift(18.2, 18.7, -TOP - 0.02).lift(26.4, 27, 0);
+    deer.pose('sleep', 18.2, 22).pose('fall', 18.2, 18.9).look(-0.36, 2, 22).walk(26.6, 29.4, [[-1.3, 0.3], [-2.4, 0.2]]);
+    badger.pose('sleep', 18.2, 22).pose('fall', 18.3, 19.1).look(0.34, 2, 22).walk(26.8, 29.6, [[1.3, 0.3], [2.4, 0.2]]);
     for (let k = 0; k < 8; k++) { deer.look(-0.36 + (k % 2 ? 1 : -1), 1.2, 22.4 + k * 0.45); badger.look(0.34 + (k % 2 ? -1 : 1), 1.2, 22.4 + k * 0.45); }
     for (const x of [-0.36, 0.34]) { for (let k = 0; k < 3; k++) s.puff(x + (k - 1) * 0.12, 0.1 + 0.08 * k, 0.05, 18.4 + k * 0.15, 'splash'); for (let k = 22.4; k < 25.6; k += 0.5) s.puff(x, 0.34, 0, k, 'splash'); }
     s.sound('splash', 18.4);

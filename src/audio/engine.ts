@@ -126,6 +126,11 @@ export function createEngine(kit: SoundKit) {
     music: (t, to) => { for (const [i, f] of [587, 659, 784, 659, 880].entries()) tone(f, t + i * 0.2, 0.3, 0.12, 'triangle', to); },
     thud: (t, to) => { tone(130, t, 0.18, 0.4, 'sine', to, 50, 0.004); hiss(t, 0.1, 0.2, 'lowpass', 400, to); },
     bleat: (t, to) => { for (let i = 0; i < 4; i++) tone(440 - i * 15, t + i * 0.085, 0.11, 0.09, 'sawtooth', to, 400 - i * 15, 0.02); },
+    burp: (t, to) => { tone(170, t, 0.5, 0.3, 'sawtooth', to, 65, 0.03); tone(92, t + 0.06, 0.4, 0.2, 'square', to, 55, 0.04); hiss(t, 0.45, 0.2, 'lowpass', 500, to, 200); },
+    buzz: (t, to) => { for (const f of [185, 196, 372]) tone(f, t, 1.6, f > 300 ? 0.03 : 0.08, 'sawtooth', to, f * 1.12, 0.3); },
+    hoot: (t, to) => { tone(430, t, 0.22, 0.25, 'sine', to, 400, 0.05); tone(390, t + 0.34, 0.6, 0.28, 'sine', to, 340, 0.08); },
+    chatter: (t, to) => { for (let i = 0; i < 9; i++) tone(1100 + (i % 3) * 260, t + i * 0.075, 0.05, 0.07, 'square', to, 700 + (i % 3) * 200, 0.004); },
+    bonk: (t, to) => { tone(640, t, 0.16, 0.35, 'triangle', to, 210, 0.003); hiss(t, 0.05, 0.25, 'bandpass', 1400, to); },
     honk: (t, to) => { for (const d of [0, 0.25]) { tone(311, t + d, 0.18, 0.12, 'square', to, 300, 0.02); tone(370, t + d, 0.18, 0.08, 'square', to, 360, 0.02); } },
   };
 

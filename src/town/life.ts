@@ -25,7 +25,7 @@ export function moodOf(act: Act, hour: number): Mood | null {
 /** At most this many bubbles at once; one is tried every BUBBLE_EVERY game seconds and kept for BUBBLE_SECONDS; only residents within BUBBLE_RANGE (grid units) of the camera qualify. */
 export const MAX_BUBBLES = 6, BUBBLE_EVERY = 1.5, BUBBLE_CHANCE = 0.6, BUBBLE_SECONDS = [4, 6] as const, BUBBLE_RANGE = 24;
 
-export interface Bubble { key: number; icon: Mood; x: number; y: number; z: number; t: number; dur: number; /** Stretches the fade distances (story scenes are watched from further off). */ range?: number }
+export interface Bubble { /** A story scene's: larger from far away. */ big?: boolean; key: number; icon: Mood; x: number; y: number; z: number; t: number; dur: number; /** Stretches the fade distances (story scenes are watched from further off). */ range?: number }
 
 /** The bubbles currently shown. They follow their resident by key and end with their time or when the resident is gone. */
 export class Bubbles {

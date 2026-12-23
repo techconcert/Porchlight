@@ -8,7 +8,7 @@ import { MAX_BUBBLES, type Bubble, type Mood } from '../town/life';
  * Mood and chat bubbles over residents (#68, #69): a rounded cream bubble with a small tail and a flat icon in palette colours, billboarded sprites from a small pool.
  * Each icon is drawn once on a canvas. The bubble keeps about the same size on screen (it grows with distance, clamped) and fades out between FADE_FROM and FADE_TO world units from the camera.
  */
-const SIZE = 96, FADE_FROM = 14, FADE_TO = 24, HEAD = 0.36, MIN_W = 0.18, MAX_W = 0.8, PER_UNIT = 0.045;
+const SIZE = 96, FADE_FROM = 14, FADE_TO = 24, HEAD = 0.36, MIN_W = 0.18, MAX_W = 0.8, BIG_W = 1.35, PER_UNIT = 0.045;
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 const rr = (c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) => { c.beginPath(); c.roundRect(x, y, w, h, r); };
 
@@ -125,7 +125,7 @@ export function createBubbles(scene: Scene, camera: PerspectiveCamera) {
       const m = s.material as SpriteMaterial;
       if (m.map !== t) { m.map = t; m.needsUpdate = true; }
       m.opacity = fade * Math.min(1, pop * 1.2);
-      const w = Math.min(MAX_W, Math.max(MIN_W, d * PER_UNIT)) * (0.7 + 0.3 * pop);
+      const w = Math.min(b.big ? BIG_W : MAX_W, Math.max(MIN_W, d * PER_UNIT)) * (0.7 + 0.3 * pop);
       s.scale.set(w, w, 1);
       s.position.set(wx, wy, wz);
       s.visible = true;

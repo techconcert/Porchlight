@@ -21,7 +21,7 @@ import { clearGenerated, generateTown } from './town/generate';
 import { createClockPanel } from './ui/clock';
 import { createColourPicker } from './ui/colours';
 import { createPropTray } from './ui/props';
-import { StoryShow, standY, type Standing } from './town/stories';
+import { StoryShow, clearStages, standY, type Standing } from './town/stories';
 import { createStories } from './render/stories';
 import { createPhoto } from './ui/photo';
 import { Clock } from './sim/clock';
@@ -36,7 +36,7 @@ import { createWildlife } from './render/wildlife';
 import { createOpenSea } from './render/opensea';
 import { createSeaLife } from './render/sealife';
 import { buildHabitat } from './town/wildlife';
-import { canPlant, clearYard, placeProps, prunePlanted } from './town/props';
+import { canPlant, canopyRadius, clearYard, placeProps, prunePlanted } from './town/props';
 import { buildSpots, gardenStand, gardenRoute } from './town/outdoors';
 import { createBays, createCrossings, createDebug } from './render/overlays';
 import { TownEvents } from './town/events';
@@ -138,13 +138,10 @@ const refreshProps = () => {
   const set = placeProps(w.grid, w.occ, nbrs, w.data.buildings, w.planted, w.treeSeed, w.data.siteVerts);
   if (show) show.land.rocks = set.yard.filter((o) => o.kind === YARD.rock);
   show?.sync();
-  if (show?.standing.size) { // (no tree, garden or lawn thing stands on a stage)
-    const clear = (o: { x: number; y: number }) => ![...show!.standing.values()].some((s) => Math.hypot(o.x - s.spot.x, o.y + s.spot.z) < 1.15);
-    set.trees = set.trees.filter(clear); set.gardens = set.gardens.filter(clear); set.yard = set.yard.filter(clear);
-  }
   set.yard = clearYard(set.yard, [...w.data.sites.flatMap((s) => s.spots), ...set.gardens.map(gardenStand)]);
   sitesView.set(w.data.sites, w.groundAt);
-  prunePlanted(w.planted, set);
+  prunePlanted(w.planted, set); // (before the stages are cleared: a tree under a prop's stage is only put away)
+  clearStages(set, [...(show?.standing.values() ?? [])], { tall: theme().props.wild ? 1.5 : 0, crown: canopyRadius, small: theme().props.wild ? [YARD.flowers, YARD.tuft, YARD.fence] : [YARD.flowers, YARD.tuft], rock: YARD.rock });
   pruneEntries(w.occ, w.names); pruneEntries(w.occ, w.town.signs); // (#74)
   props.set(set);
   skyOcc.set({ grid: w.grid, occ: w.occ, trees: set.trees });
