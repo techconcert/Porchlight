@@ -18,7 +18,8 @@ function dome(K: Kit, cx: number, cy: number, cz: number, rx: number, ry: number
   if (thin) { rows = Math.max(2, Math.ceil(rows / 2)); cols = Math.max(6, Math.ceil(cols / 2)); }
   const co = Math.cos(rot), si = Math.sin(rot);
   const pt = (i: number, j: number): V3 => {
-    const th = (i / rows) * (Math.PI / 2), ph = (j / cols) * Math.PI * 2, r = jit ? 1 + (rnd(id, i * 31 + (j % cols)) - 0.5) * jit * 0.45 + jit * 0.6 * Math.sin(3 * ph + id) * Math.sin(2 * th + id * 0.7) : 1;
+    const th = (i / rows) * (Math.PI / 2), ph = (j / cols) * Math.PI * 2, k = i === rows ? 0 : j % cols; // (every column meets in one point at the pole: a jitter each left it open)
+    const r = jit ? 1 + (rnd(id, i * 31 + k) - 0.5) * jit * 0.45 + jit * 0.6 * Math.sin(3 * (i === rows ? 0 : ph) + id) * Math.sin(2 * th + id * 0.7) : 1;
     const lx = Math.cos(th) * Math.cos(ph) * rx * r, ly = Math.cos(th) * Math.sin(ph) * ry * r;
     return [cx + lx * co - ly * si, cy + lx * si + ly * co, cz + (low ? -1 : 1) * Math.sin(th) * rz * r];
   };
