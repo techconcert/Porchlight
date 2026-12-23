@@ -546,7 +546,7 @@ const fowl = (o: Bird): Creature => {
   };
 };
 
-const songbird = (flying = false): Creature => fowl({ size: 0.45, len: 0.11, w: 0.046, h: 0.044, hip: 0.022, r: 0.038, up: 0.036, beakL: 0.02, beakW: 0.011, coat: col(0x5a7fb8), belly: col(0xfae8d0), head: col(0x4f70ac), beak: col(0xf5a630), feet: col(0x8a6248), wing: col(0x3c5a8c), flying, tailUp: 0.75 });
+const songbird = (flying = false): Creature => fowl({ size: 0.4, len: 0.11, w: 0.046, h: 0.044, hip: 0.022, r: 0.038, up: 0.036, beakL: 0.02, beakW: 0.011, coat: col(0x5a7fb8), belly: col(0xfae8d0), head: col(0x4f70ac), beak: col(0xf5a630), feet: col(0x8a6248), wing: col(0x3c5a8c), flying, tailUp: 0.75 });
 const duckShape = { size: 0.66, len: 0.19, w: 0.066, h: 0.052, hip: 0.028, r: 0.043, up: 0.082, beakL: 0.032, beakW: 0.022, feet: col(0xf08a24), web: true, tailUp: 0.75 };
 /** A mallard drake: glossy green head, white collar, chestnut breast, grey flanks, yellow bill. */
 const drake = (): Creature => fowl({ ...duckShape, coat: col(0xb9bcc0), belly: col(0xece8e0), head: col(0x1f8a5c), beak: col(0xf6c02c), wing: col(0x808790),
