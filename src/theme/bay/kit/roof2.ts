@@ -29,6 +29,8 @@ const RM = rules.roofRise * FLOOR_HEIGHT;
 const GRID_N = [6, 4, 2]; // samples per quadrant side at tier 0, 1, 2
 const SOFFIT = 0.075;
 const CAP_R = 0.06, CAP_TRIM = 0.09;
+/** A ridge log under drifted snow lies this much lower, or its shoulders cut dark lines through the snow. */
+const LOG_SINK = 0.075;
 // Eave and verge: one rounded fascia section (outward a, up b from the surface edge) swept along every boundary loop. Radius 0.04 = the spec's small radius; it sticks 0.04 past the clip line, so with the 0.055 surface overhang the eave reaches about 0.095.
 const FA = [-0.05, 0.065], FB = [-0.11, 0.05], FR = 0.06;
 
@@ -469,7 +471,7 @@ function roofOf(cells: readonly RoofCellInfo[], warps: readonly Warp[], tier: nu
     const level = !!norse && Math.abs(path[path.length - 1]![1] - path[0]![1]) < 0.35 * Math.hypot(path[path.length - 1]![0] - path[0]![0], path[path.length - 1]![2] - path[0]![2]);
     // (thatch: only the level ridge gets its pegged roll; rolls down the hips drew a U round every fold)
     if (thatch && Math.abs(path[path.length - 1]![1] - path[0]![1]) > 0.3 * Math.hypot(path[path.length - 1]![0] - path[0]![0], path[path.length - 1]![2] - path[0]![2])) continue;
-    if (norse && level) { drifts(path, who); if (!far) capMesh(tubeSweep(path, capR * 0.8, mid ? 4 : 6, false), capTone, { wood: true, o: who }); continue; }
+    if (norse && level) { drifts(path, who); if (!far) capMesh(tubeSweep(path.map((p): V3 => [p[0], p[1] - LOG_SINK, p[2]]), capR * 0.8, mid ? 4 : 6, false), capTone, { wood: true, o: who }); continue; }
     if (!far) { capMesh(tubeSweep(path, capR, mid ? (st.eastern ? 4 : 5) : 8, false), capTone, { o: who, ...(norse && { wood: true }) }); if (thatch && !mid) spars(path, 0.19); continue; } // (the pegs are under a pixel beyond the near tier)
     // Far: a low tent of two faces along the thinned chain.
     const P = thin(path, false).map((i) => path[i]!), side = P.map((p, i): [V3, V3, V3] => { const d = sub(P[Math.min(P.length - 1, i + 1)]!, P[Math.max(0, i - 1)]!), l = Math.hypot(d[0], d[2]) || 1, ox = (-d[2] / l) * capR, oz = (d[0] / l) * capR; return [[p[0] + ox, p[1] - 0.03, p[2] + oz], [p[0], p[1] + capR * 0.8, p[2]], [p[0] - ox, p[1] - 0.03, p[2] - oz]]; });
