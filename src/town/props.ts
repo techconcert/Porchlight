@@ -382,7 +382,8 @@ function placeYard(grid: Grid, occ: Occupancy, nbrs: number[][], homeAt: Readonl
     const weights = home === undefined ? st.open : st.home, sum = weights.reduce((a, b) => a + b, 0);
     const reach = 0.62 * Math.min(...nbrs[v]!.map((u) => Math.hypot(P[u * 2]! - vx, P[u * 2 + 1]! - vy)));
     const facing = home === undefined ? rng() * 6.2832 : Math.atan2(P[home * 2 + 1]! - vy, P[home * 2]! - vx);
-    let want = home !== undefined ? 8 : st.bare && unit(v, 74) < st.bare ? 0 : 4;
+    const few = st.clusters;
+    let want = st.bare && (few || home === undefined) && unit(v, 74) < st.bare ? 0 : home !== undefined ? few?.home ?? 8 : few?.open ?? 4;
     const mine: PlacedYard[] = [], composed = !!st.composed && !court.has(v);
     if (composed && home !== undefined) {
       const fx = Math.cos(facing), fy = Math.sin(facing), span = reach * 0.95;
@@ -399,7 +400,7 @@ function placeYard(grid: Grid, occ: Occupancy, nbrs: number[][], homeAt: Readonl
       let pick = rng() * sum, kind = 0;
       while (kind < weights.length - 1 && (pick -= weights[kind]!) > 0) kind++;
       if (st.single?.includes(kind) && mine.some((o) => st.single!.includes(o.kind))) continue;
-      const a = rng() * 6.2832, d = Math.sqrt(rng()) * spread, x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d, s = 0.85 + 0.35 * rng(), r = YARD_R[kind]! * s, turn = rng(), variant = rng() < 0.5 ? 0 : 1;
+      const a = rng() * 6.2832, d = Math.sqrt(rng()) * spread, x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d, s = (0.85 + 0.35 * rng()) * (few?.scale ?? 1), r = YARD_R[kind]! * s, turn = rng(), variant = rng() < 0.5 ? 0 : 1;
       // fences, hedges and beds lie square to the house; the rest turn freely
       const yaw = kind === 3 || kind === 4 || kind === 6 || kind === 7 ? facing + Math.PI / 2 + (turn < 0.3 ? Math.PI / 2 : 0) : turn * 6.2832;
       if (!inCell(grid, v, x, y) || [0, 1.57, 3.14, 4.71].some((q) => !inCell(grid, v, x + Math.cos(q) * r * 0.6, y + Math.sin(q) * r * 0.6))) continue;

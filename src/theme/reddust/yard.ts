@@ -87,6 +87,7 @@ function rocks(b: Builder, v: number, lod: number): void {
 const none = [rock, rock, rock] as const;
 //                               rover solar beacon antennas cargo drums samples drill rocks
 export const YARDS: YardStyle = {
-  greens: [none], blooms: [], rock: 0x6a4636, home: [10, 6, 2, 8, 14, 10, 12, 5, 12], open: [8, 10, 1, 16, 10, 6, 8, 10, 12], groves: 0,
+  greens: [none], blooms: [], rock: 0x6a4636, home: [14, 10, 0, 8, 16, 8, 10, 4, 4], open: [10, 14, 0, 18, 12, 4, 6, 10, 4], groves: 0,
+  bare: 0.68, clusters: { home: 2, open: 3, scale: 1.3 },
   own: { [YARD.bush]: rover, [YARD.flowers]: solarRow, [YARD.tuft]: beacon, [YARD.hedge]: antennas, [YARD.fence]: cargo, [YARD.store]: drums, [YARD.bed]: samples, [YARD.stones]: drill, [YARD.rock]: rocks },
 };

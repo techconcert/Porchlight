@@ -21,6 +21,8 @@ export interface YardStyle {
   groves: number;
   /** Share of free open vertices left bare (clean snow between the yards). */
   bare?: number;
+  /** Open ground as a few larger clusters with clean ground between (Red Dust): `bare` then holds beside homes too, a cluster has at most `home` or `open` things, each `scale` times the size. */
+  clusters?: { home: number; open: number; scale: number };
   /** Yards are laid out as gardens (hedge at the back, a path to the door, beds or a bench or a flower border) and open land is planted in clumps, not scattered. */
   composed?: boolean;
   /** A world lays out its own undergrowth in place of the yards (Wildwood: the forest floor; Kelp Hollow: the reef). `taken`: vertices that already hold a tree, a garden, a courtyard, a plaza or a work site. */

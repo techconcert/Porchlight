@@ -251,18 +251,14 @@ function paint(c: ShellCtx): void {
       if (lod < 2) band(c, r, [[-0.035, base + 0.15], [-0.047, base + 0.168], [-0.06, base + 0.15]], frame === ORANGE ? ORANGE : BRIGHT);
     }
     if (lod < 2) for (const L of c.loops) for (let s = 0; s < L.len - 0.1; s += 0.26) { const p = L.at(s); P.rod([p.x - p.nx * 0.047, base, p.z - p.nz * 0.047], [p.x - p.nx * 0.047, base + 0.16, p.z - p.nz * 0.047], 0.009, BRIGHT); }
-    // the plant: solar wings in rows, tanks, vent stacks, a dish or a mast, service boxes, covering the whole roof
-    const turn = hash(id, 24) < 0.5 ? 0 : 1.57;
-    let big = false;
-    lattice(c, 0.42, 0.17, hash(id, 22) * 3.14, (x, z, i) => {
-      const h = hash(id + i, 23);
-      if (!big && sdB(x, z) > 0.24) { big = true; if (hash(id, 21) < 0.5) { dish(P, c, x, y, z, 0.22, hash(id, 22) * 6.28); return; } }
-      if (h < 0.55) wings(P, c, x, y, z, turn, Math.min(0.22, sdB(x, z)));
-      else if (h < 0.72) tank(P, x, y, z, turn + 1.57, 0.08, 0.06, i % 3 === 0 ? ORANGE : WHITE, lod);
-      else if (h < 0.82) { vent(P, x - 0.05, y, z, 0.17); vent(P, x + 0.07, y, z + 0.04, 0.12); }
-      else if (h < 0.87) mast(P, x, y, z, 0.5, lod);
-      else { P.box(x, y + 0.05, z, 0.18, 0.1, 0.14, turn, BRIGHT); P.box(x, y + 0.104, z, 0.13, 0.012, 0.09, turn, DARK); }
-    });
+    // the plant: two or three large things with clear deck between (a roof full of small fittings read as speckle from the play view)
+    const h = hash(id, 23), a = spot(0.24, 60, true) ?? [mx, mz];
+    if (hash(id, 21) < 0.5) dish(P, c, a[0], y, a[1], 0.26, hash(id, 22) * 6.28);
+    else wings(P, c, a[0], y, a[1], hash(id, 24) < 0.5 ? 0 : 1.57, 0.32);
+    const b = spot(0.2, 61);
+    if (b) { if (h < 0.55) wings(P, c, b[0], y, b[1], hash(id, 24) < 0.5 ? 0 : 1.57, 0.28); else tank(P, b[0], y, b[1], hash(id, 22) * 3.14, 0.16, 0.1, h < 0.75 ? ORANGE : WHITE, lod); }
+    const e = c.reg.cells.length > 2 ? spot(0.18, 62) : null;
+    if (e) { if (h < 0.5) tank(P, e[0], y, e[1], hash(id, 25) * 3.14, 0.14, 0.09, WHITE, lod); else mast(P, e[0], y, e[1], 0.6, lod); }
   } else {
     // a low crown and a control tower standing on it
     const vault = roof(0.2, shell), R = Math.max(0.17, Math.min(0.26, room + 0.02)), y = base + vault.at(mx, mz) - 0.06, H = 0.34 + 0.34 * hash(id, 7);
