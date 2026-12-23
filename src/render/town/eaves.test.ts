@@ -41,7 +41,7 @@ describe('wall parts stay under the roof over them', () => {
       if (slot < 1) continue;
       if (++n % 5) continue; // (a fifth of the cells: every kind of roof, fast)
       const g = newGeo(); g.tag = [];
-      town.appendCell(q, slot, g, tier);
+      (town as any).appendCell(q, slot, g, tier);
       const tris = buildRoof([up], [cellWarp(pctx, q, up.slot, up.vid)], tier).tris.filter((tr) => tr[0].n[1] > 0.3).map((tr) => tr.map((v) => v.p));
       for (let i = 0; i < g.tag.length; i++) {
         let over = 0;
