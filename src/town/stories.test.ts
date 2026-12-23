@@ -110,7 +110,7 @@ describe('places', () => {
     const all = spots(l, kind({ where }));
     expect(all.length).toBeGreaterThan(0);
     for (const [v] of all) {
-      if (where === 'water') expect(terrain(v)).not.toBe(LAND);
+      if (where === 'water') for (const u of [v, ...l.nbrs[v]!]) expect(terrain(u)).not.toBe(LAND);
       else if (where === 'stream') expect(l.occ.hasRiver(v)).toBe(true);
       else expect(terrain(v)).toBe(LAND);
       if (where === 'beach') expect(l.nbrs[v]!.some((u) => terrain(u) !== LAND || l.nbrs[u]!.some((w) => terrain(w) !== LAND))).toBe(true);

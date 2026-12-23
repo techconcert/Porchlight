@@ -53,6 +53,7 @@ function free(l: StoryLand, v: number, where: StoryProp['where']): boolean {
 export function spotAt(l: StoryLand, v: number, prop: StoryProp, taken: ReadonlySet<number> = new Set(), standing = false): Spot | null {
   const { grid, occ, nbrs } = l, P = grid.positions;
   if (v < 0 || v >= grid.vertexCount || taken.has(v) || !free(l, v, prop.where)) return null;
+  if (prop.where === 'water' && nbrs[v]!.some((u) => grid.terrain[u] === LAND)) return null; // (open water: beside the shore the sand stands above it)
   if (prop.where === 'beach' && within(nbrs, v, 2, (u) => grid.terrain[u] !== LAND) < 0) return null;
   if (prop.where === 'edge' && !nbrs[v]!.some((u) => grid.terrain[u] !== LAND || grid.boundary[u])) return null;
   if (prop.where === 'slope' && !nbrs[v]!.some((u) => occ.groundY(u) !== occ.groundY(v))) return null;
