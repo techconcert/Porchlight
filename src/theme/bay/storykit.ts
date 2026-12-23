@@ -1,6 +1,6 @@
 // Shared by the Bay's story props (R15 #222).
 import { col, type Builder, type RGB, type V } from '../geo';
-import type { Stage, StoryProp } from '../stories';
+import type { Stage } from '../stories';
 
 export { ball, icon, rod, CREAM, DARK, PALEWOOD, TAU, WOOD } from '../wildwood/storykit';
 
@@ -20,13 +20,3 @@ export function parasol(b: Builder, at: V, r: number, drop: number, one: RGB, tw
 export const put = (s: Stage, name: string, x: number, y: number, z: number) => s.part(name).move(-1, -1, x, y, z);
 /** 0 before t0, 1 after t1, eased. */
 export const ramp = (t: number, t0: number, t1: number): number => { const u = Math.min(1, Math.max(0, (t - t0) / (t1 - t0))); return u * u * (3 - 2 * u); };
-/** A standing prop from further off: the same shapes, every grid thinned to every other ring and column (lod 1) or every third (lod 2), never below five. */
-export function thinned<T extends StoryProp>(prop: T): T {
-  return { ...prop, build(b, o) {
-    if (!o.lod) return prop.build(b, o);
-    const add = b.add, step = o.lod + 1;
-    const keep = (n: number) => { const k = Math.min(step, Math.max(1, Math.floor((n - 1) / 4))), out: number[] = []; for (let i = 0; i < n - 1; i += k) out.push(i); out.push(n - 1); return out; };
-    b.add = (P, colorAt, opts) => { if (opts?.group === 'sand') return add.call(b, P, colorAt, opts); const rows = keep(P.length), cols = keep(P[0]!.length); add.call(b, rows.map((i) => cols.map((j) => P[i]![j]!)), (i, j, p) => colorAt(rows[i]!, cols[j]!, p), opts); };
-    try { prop.build(b, o); } finally { b.add = add; }
-  } };
-}

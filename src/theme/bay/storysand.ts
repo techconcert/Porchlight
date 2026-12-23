@@ -16,7 +16,7 @@ const SAND = col(0xf0d49a), WET = col(0xe2b064), WETTER = col(0xc28c48), HOLE = 
 const grain = (x: number, z: number) => 1 + 0.05 * Math.sin(x * 41 + z * 17) * Math.sin(z * 37 - x * 13);
 /** The sand patch: a soft ragged outline, wetter and darker towards the sea (+z). */
 function beach(b: Builder, lod: number): void {
-  const R = lod === 0 ? 14 : 5, C = lod === 0 ? 56 : 32;
+  const R = lod === 0 ? 5 : 3, C = lod === 0 ? 44 : 24;
   b.add(Array.from({ length: R + 1 }, (_, i) => Array.from({ length: C + 1 }, (_, j): V => {
     const k = i / R, a = (j / C) * TAU, w = 1 + 0.05 * Math.sin(a * 3 + 1) + 0.015 * Math.sin(a * 7), s = Math.sin(a), c = Math.cos(a);
     // the side towards the sea (+z) is squarer and longer, so the sand runs down to the water
@@ -26,7 +26,7 @@ function beach(b: Builder, lod: number): void {
 }
 /** A round tower of packed sand: a flared foot, courses, a lip, battlements, and arched windows. */
 function turret(b: Builder, x: number, z: number, r: number, h: number, lod = 0): void {
-  const n = lod ? 10 : 22, rows: [number, number][] = [[0, 1.3], [h * 0.12, 1.08], [h * 0.45, 0.96], [h * 0.82, 0.92], [h * 0.86, 1.1], [h * 0.98, 1.1], [h, 0.8], [h - 0.004, 0.01]];
+  const n = lod ? 10 : 14, rows: [number, number][] = [[0, 1.3], [h * 0.12, 1.08], [h * 0.45, 0.96], [h * 0.82, 0.92], [h * 0.86, 1.1], [h * 0.98, 1.1], [h, 0.8], [h - 0.004, 0.01]];
   b.add(rows.map(([y, k]) => Array.from({ length: n + 1 }, (_, j): V => { const a = (j / n) * TAU; return [x + Math.sin(a) * r * k, y, z + Math.cos(a) * r * k]; })), (i, j) => mulc(i < 1 ? WETTER : WET, grain(j * 0.07 + x, i * 0.13 + z) * (i === 2 ? 0.94 : 1)), { inside: [x, h / 2, z] });
   for (let k = 0; k < 6; k++) { const a = (k / 6) * TAU; beam(b, [x + Math.sin(a) * r * 0.86, h - 0.004, z + Math.cos(a) * r * 0.86], [x + Math.sin(a) * r * 0.86, h + r * 0.45, z + Math.cos(a) * r * 0.86], r * 0.48, r * 0.4, r * 0.14, () => mulc(WET, 1.06), { up: [Math.sin(a), 0, Math.cos(a)] }); }
   // an arched window facing the sea
@@ -42,12 +42,12 @@ function flag(b: Builder, [x, y, z]: V): void {
 }
 /** A scallop shell lying on the sand: a ribbed fan. */
 function shell(b: Builder, x: number, z: number, yaw: number, c: RGB, k = 1): void {
-  for (let i = -3; i <= 3; i++) { const a = yaw + i * 0.34; sweep(b, [[x, 0.018, z], [x + Math.sin(a) * 0.035 * k, 0.034, z + Math.cos(a) * 0.035 * k], [x + Math.sin(a) * 0.065 * k, 0.022, z + Math.cos(a) * 0.065 * k]], circleSec(0.01 * k, 6), () => mulc(c, i % 2 ? 1 : 0.86), { up: [0, 1, 0], round: 0.8, scale: (t) => 0.4 + t }); }
+  for (let i = -2; i <= 2; i++) { const a = yaw + i * 0.45; sweep(b, [[x, 0.018, z], [x + Math.sin(a) * 0.035 * k, 0.034, z + Math.cos(a) * 0.035 * k], [x + Math.sin(a) * 0.065 * k, 0.022, z + Math.cos(a) * 0.065 * k]], circleSec(0.01 * k, 4), () => mulc(c, i % 2 ? 1 : 0.86), { up: [0, 1, 0], round: 0.8, scale: (t) => 0.4 + t }); }
   ball(b, [x, 0.022, z], 0.014 * k, mulc(c, 0.85), 4, 7);
 }
 /** A starfish: five plump arms with pale dots. */
 function starfish(b: Builder, x: number, z: number, c: RGB): void {
-  for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU + 0.3; sweep(b, [[x, 0.028, z], [x + Math.sin(a) * 0.05, 0.028, z + Math.cos(a) * 0.05], [x + Math.sin(a + 0.14) * 0.095, 0.022, z + Math.cos(a + 0.14) * 0.095]], circleSec(0.026, 8), () => c, { up: [0, 1, 0], round: 0.9, scale: (t) => 1 - 0.65 * t }); ball(b, [x + Math.sin(a) * 0.04, 0.052, z + Math.cos(a) * 0.04], [0.008, 0.005, 0.008], CREAM, 3, 6); }
+  for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU + 0.3; sweep(b, [[x, 0.028, z], [x + Math.sin(a) * 0.05, 0.028, z + Math.cos(a) * 0.05], [x + Math.sin(a + 0.14) * 0.095, 0.022, z + Math.cos(a + 0.14) * 0.095]], circleSec(0.026, 6), () => c, { up: [0, 1, 0], round: 0.9, scale: (t) => 1 - 0.65 * t }); ball(b, [x + Math.sin(a) * 0.04, 0.052, z + Math.cos(a) * 0.04], [0.008, 0.005, 0.008], CREAM, 2, 4); }
 }
 /** A bucket with a rim, bands and a wire handle, full of sand. */
 function bucket(b: Builder, x: number, z: number): void {
@@ -73,21 +73,31 @@ function wave(b: Builder): void {
   // beads of foam along the lip and the crest
   for (let k = 0; k <= 28; k++) { const i = (k / 28) * NX, a = at(i, 0), c = at(Math.min(NX, Math.max(0, i + (k % 2 ? 0.7 : -0.7))), 5); ball(b, [a[0], 0.02, a[2]], 0.018 + 0.008 * (k % 3), WHITE, 4, 7); if (k % 2) ball(b, [c[0], c[1] + 0.008, c[2]], [0.035, 0.022, 0.028], WHITE, 4, 8); }
 }
+/** The castle from far off: the sand, the keep, its towers and the bucket. */
+function farCastle(b: Builder): void {
+  blob(b, [0, -0.002, 0.3], [1.3, 0.024, 1.3], () => SAND, { rows: 3, cols: 12 });
+  const tower = (x: number, z: number, r: number, h: number) => b.add([[0, 1.2], [h * 0.82, 0.92], [h, 1.05], [h, 0.02]].map(([y, k]) => Array.from({ length: 7 }, (_, j): V => [x + Math.sin((j / 6) * TAU) * r * k!, y!, z + Math.cos((j / 6) * TAU) * r * k!])), () => WET, { inside: [x, h / 2, z] });
+  tower(0, -0.14, 0.17, 0.52); tower(0, -0.14, 0.09, 0.62);
+  for (const x of [-0.3, 0.3]) tower(x, 0.1, 0.1, 0.3);
+  beam(b, [-0.3, 0.08, 0.1], [0.3, 0.08, 0.1], 0.07, 0.16, 0, () => WET);
+  blob(b, [-0.72, 0.11, 0.26], [0.1, 0.11, 0.1], () => col(0x3a8ad8), { rows: 3, cols: 7 });
+}
 const CRABT: V = [0.64, 0, 0.14];
 export const sandcastle: StoryProp = {
   id: 'sandcastle', label: 'Sandcastle', cells: 1, where: 'edge', rest: [60, 140], length: 36, hours: [[9, 19]], seasons: ['spring', 'summer', 'autumn'], weather: ['clear', 'windy'],
   icon: icon('M3 21V11h3v2h2v-2h3V9h2v2h3v-1h0v3h2v-2h3v10H3zM11 9V3l5 2-5 2M10 21v-4a2 2 0 0 1 4 0v4'),
   build(b, { lod }) {
+    if (lod === 2) return farCastle(b);
     beach(b, lod);
     // the keep on its mound, four towers and walls between, a moat ring of wet sand
     blob(b, [0, 0.005, -0.1], [0.5, 0.055, 0.4], (_i, _j, p) => mulc(WET, grain(p[0], p[2])), { rows: 6, cols: lod ? 14 : 28 });
-    sweep(b, Array.from({ length: 33 }, (_, i): V => { const a = (i / 32) * TAU; return [Math.sin(a) * 0.58, 0.012, -0.1 + Math.cos(a) * 0.46]; }), circleSec(0.028, 7), () => WETTER, { up: [0, 1, 0], round: 0.4 });
+    sweep(b, Array.from({ length: 33 }, (_, i): V => { const a = (i / 32) * TAU; return [Math.sin(a) * 0.58, 0.012, -0.1 + Math.cos(a) * 0.46]; }), circleSec(0.028, 5), () => WETTER, { up: [0, 1, 0], round: 0.4 });
     turret(b, 0, -0.14, 0.17, 0.5, lod);
     turret(b, 0, -0.14, 0.09, 0.58, lod);
     for (const x of [-0.3, 0.3]) turret(b, x, 0.1, 0.095, 0.25, lod);
     for (const [from, to] of [[[-0.3, 0.1], [0.3, 0.1]], [[-0.3, 0.1], [-0.3, -0.26]], [[0.3, 0.1], [0.3, -0.26]]] as const) {
-      beam(b, [from[0], 0.08, from[1]], [to[0], 0.08, to[1]], 0.07, 0.15, 0.025, (_t, m) => mulc(WET, m % 3 ? 1 : 0.93));
-      if (lod < 2) for (let k = 1; k < 5; k++) { const u = k / 5, x = from[0] + (to[0] - from[0]) * u, z = from[1] + (to[1] - from[1]) * u; ball(b, [x, 0.165, z], [0.026, 0.03, 0.026], mulc(WET, 1.06), 4, 7); }
+      beam(b, [from[0], 0.08, from[1]], [to[0], 0.08, to[1]], 0.07, 0.15, 0, (_t, m) => mulc(WET, m % 3 ? 1 : 0.93));
+      if (lod < 2) for (let k = 1; k < 4; k++) { const u = k / 4, x = from[0] + (to[0] - from[0]) * u, z = from[1] + (to[1] - from[1]) * u; ball(b, [x, 0.165, z], [0.026, 0.03, 0.026], mulc(WET, 1.06), 4, 7); }
     }
     // the gate, with a little drawbridge of sticks over the moat
     ball(b, [0, 0.055, 0.135], [0.055, 0.075, 0.02], HOLE, 6, 10);

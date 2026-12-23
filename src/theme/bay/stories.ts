@@ -3,7 +3,7 @@ import type { StoryKit } from '../stories';
 import { icecream } from './storyfood';
 import { picnic } from './storypicnic';
 import { busker } from './storyfun';
-import { thinned } from './storykit';
+import { thinned } from '../storylod';
 import { kitespot } from './storyplay';
 import { sandcastle } from './storysand';
 

@@ -1,4 +1,5 @@
 // Lantern Valley's five story props (R15 #225), in the order of the island codes: dumpling stall, koi pond, lion dance drum, floating lantern stand, fireworks rack (the last three in storyfest.ts).
+import { thinned } from '../storylod';
 import { CREATURES, placeCreature } from '../creatures';
 import { beam, circleSec, col, mulc, sweep, type Builder, type V } from '../geo';
 import type { Character } from '../people';
@@ -140,4 +141,4 @@ const pond: StoryProp = {
   },
 };
 
-export const lanternStories: StoryKit = { props: [stall, pond, lionDrum, lanternStand, fireworksRack] };
+export const lanternStories: StoryKit = { props: [thinned(stall), thinned(pond), lionDrum, thinned(lanternStand), fireworksRack] };

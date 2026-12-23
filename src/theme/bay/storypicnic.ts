@@ -23,20 +23,20 @@ const lie = (x: number, z: number) => 0.016 + 0.007 * Math.sin(x * 19 + z * 7) *
 const at = (x: number, z: number): V => { const px = x + 0.022 * Math.sin(z * 8), pz = z + 0.022 * Math.sin(x * 7 + 1); return [px, lie(px, pz), pz]; };
 
 function blanket(b: Builder, lod: number): void {
-  const NX = 10, NZ = 8, dx = (2 * BW) / NX, dz = (2 * BD) / NZ, n = lod === 0 ? 3 : 1;
+  const NX = 10, NZ = 8, dx = (2 * BW) / NX, dz = (2 * BD) / NZ, n = lod === 0 ? 2 : 1;
   for (let i = 0; i < NX; i++) for (let j = 0; j < NZ; j++) {
     const colour = i % 2 && j % 2 ? mulc(RED, 0.9) : i % 2 || j % 2 ? col(0xee8478) : CREAM;
     b.add(Array.from({ length: n + 1 }, (_, a) => Array.from({ length: n + 1 }, (_, c) => at(-BW + (i + a / n) * dx, -BD + (j + c / n) * dz))), () => colour, { out: [0, 1, 0], group: 'cloth' });
   }
   // the rolled hem, and a tasselled fringe at both ends
   const edge = (k: number, z: number): V => at(-BW + k * 2 * BW, z);
-  for (const z of [-BD, BD]) sweep(b, Array.from({ length: 17 }, (_, i) => edge(i / 16, z)), circleSec(0.011, 6), () => CREAM, { up: [0, 1, 0], round: 0.6 });
-  for (const x of [-BW, BW]) sweep(b, Array.from({ length: 13 }, (_, i) => at(x, -BD + (i / 12) * 2 * BD)), circleSec(0.011, 6), () => CREAM, { up: [0, 1, 0], round: 0.6 });
-  if (lod === 0) for (const s of [-1, 1]) for (let k = 0; k <= 22; k++) { const p = at(s * BW, -BD + (k / 22) * 2 * BD); rod(b, p, [p[0] + s * 0.045, 0.006, p[2] + 0.008 * Math.sin(k * 5)], 0.009, CREAM); }
+  for (const z of [-BD, BD]) sweep(b, Array.from({ length: 17 }, (_, i) => edge(i / 16, z)), circleSec(0.011, 4), () => CREAM, { up: [0, 1, 0], round: 0.6 });
+  for (const x of [-BW, BW]) sweep(b, Array.from({ length: 13 }, (_, i) => at(x, -BD + (i / 12) * 2 * BD)), circleSec(0.011, 4), () => CREAM, { up: [0, 1, 0], round: 0.6 });
+  if (lod === 0) for (const s of [-1, 1]) for (let k = 0; k <= 9; k++) { const p = at(s * BW, -BD + (k / 9) * 2 * BD); rod(b, p, [p[0] + s * 0.045, 0.006, p[2] + 0.008 * Math.sin(k * 5)], 0.009, CREAM); }
 }
 /** A plump cushion with piping and a button. */
 function cushion(b: Builder, [x, z]: Point, c: RGB): void {
-  blob(b, [x, 0.035, z], [0.105, 0.03, 0.095], (_i, j) => mulc(c, j % 4 < 2 ? 1 : 1.12), { rows: 8, cols: 20 });
+  blob(b, [x, 0.035, z], [0.105, 0.03, 0.095], (_i, j) => mulc(c, j % 4 < 2 ? 1 : 1.12), { rows: 6, cols: 16 });
   sweep(b, Array.from({ length: 21 }, (_, i): V => { const a = (i / 20) * TAU; return [x + Math.cos(a) * 0.103, 0.035, z + Math.sin(a) * 0.093]; }), circleSec(0.008, 5), () => CREAM, { up: [0, 1, 0], round: 0.3 });
 }
 /** A slab of food with soft edges: an outline (x, z) from y0 to y1, capped. */
@@ -96,22 +96,34 @@ function drinks(b: Builder, [x, , z]: V): void {
   for (const [dx, dz, c] of [[0.02, 0.14, col(0x4a90d0)], [0.13, 0.09, col(0x6fae5a)]] as const) { turned(b, x + dx, 0.018, z + dz, [[0, 0.002], [0.002, 0.028], [0.07, 0.038], [0.076, 0.034], [0.06, 0.03]], () => c, 12); ball(b, [x + dx, 0.08, z + dz], [0.029, 0.004, 0.029], col(0xffcf3a), 3, 12); }
 }
 /** The wicker hamper: woven rows, a red checked lining and what is still in it. */
-function hamper(b: Builder, lod: number): void {
+function hamper(b: Builder): void {
   const [x, , z] = BASKET, W = 0.17, D = 0.12;
-  const oval = (y: number, k: number, wave: number): V[] => Array.from({ length: 33 }, (_, i): V => { const a = (i / 32) * TAU, c = Math.cos(a), s = Math.sin(a), w = 1 + 0.03 * Math.sin(a * 12 + wave); return [x + Math.sign(c) * Math.abs(c) ** 0.6 * W * k * w, y, z + Math.sign(s) * Math.abs(s) ** 0.6 * D * k * w]; });
-  for (let k = 0; k < 6; k++) sweep(b, oval(0.026 + k * 0.029, 0.9 + k * 0.025, k * Math.PI), circleSec(0.018, lod ? 5 : 8), (t) => mulc(WICKER, Math.floor(t * 24 + k) % 2 ? 1.14 : 0.82), { up: [0, 1, 0], round: 0.3 });
-  sweep(b, oval(0.2, 1.06, 0), circleSec(0.02, 8), () => mulc(WICKER, 0.65), { up: [0, 1, 0], round: 0.3 });
+  const oval = (y: number, k: number, wave: number): V[] => Array.from({ length: 25 }, (_, i): V => { const a = (i / 24) * TAU, c = Math.cos(a), s = Math.sin(a), w = 1 + 0.03 * Math.sin(a * 12 + wave); return [x + Math.sign(c) * Math.abs(c) ** 0.6 * W * k * w, y, z + Math.sign(s) * Math.abs(s) ** 0.6 * D * k * w]; });
+  for (let k = 0; k < 3; k++) sweep(b, oval(0.035 + k * 0.064, 0.9 + k * 0.06, k * Math.PI), circleSec(0.038, 5), (t) => mulc(WICKER, Math.floor(t * 24 + k) % 2 ? 1.14 : 0.82), { up: [0, 1, 0], round: 0.3 });
+  sweep(b, oval(0.2, 1.06, 0), circleSec(0.02, 5), () => mulc(WICKER, 0.65), { up: [0, 1, 0], round: 0.3 });
   blob(b, [x, 0.17, z], [W * 0.98, 0.02, D * 0.98], (_i, j) => (j % 2 ? RED : CREAM), { rows: 5, cols: 20 });
   sweep(b, Array.from({ length: 13 }, (_, i): V => { const a = (i / 12) * Math.PI; return [x - Math.cos(a) * W, 0.2 + Math.sin(a) * 0.2, z]; }), circleSec(0.017, 8), (t) => mulc(WICKER, Math.floor(t * 18) % 2 ? 0.85 : 0.65), { up: [0, 0, 1], round: 0.5 });
   sweep(b, [[x + 0.02, 0.16, z], [x + 0.09, 0.25, z - 0.02], [x + 0.15, 0.31, z - 0.04]], circleSec(0.03, 10), (t) => (t > 0.2 ? mulc(CRUST, 1.25) : BREAD), { up: [0, 0, 1], round: 0.9 });
+}
+/** The same picnic from far off: the checks, the hamper and the cushions as plain shapes. */
+function farPicnic(b: Builder): void {
+  for (let i = 0; i < 5; i++) for (let j = 0; j < 4; j++) {
+    const x = -BW + (i * 2 * BW) / 5, z = -BD + (j * BD) / 2;
+    b.add([[at(x, z), at(x + (2 * BW) / 5, z)], [at(x, z + BD / 2), at(x + (2 * BW) / 5, z + BD / 2)]], () => ((i + j) % 2 ? col(0xe4685c) : CREAM), { out: [0, 1, 0] });
+  }
+  const [x, , z] = BASKET;
+  blob(b, [x, 0.11, z], [0.19, 0.11, 0.14], () => WICKER, { rows: 4, cols: 8 });
+  for (const [seat, c] of [[SEATS.mum, col(0x4a8ac0)], [SEATS.dad, col(0x6a9a4a)], [SEATS.kid, YELLOW]] as const) blob(b, [seat[0], 0.035, seat[1]], [0.11, 0.032, 0.1], () => c, { rows: 3, cols: 8 });
+  for (const [mx, mz] of [[0.56, 0.34], [0.42, 0.45]] as const) blob(b, [mx, 0.045, mz], [0.09, 0.025, 0.06], () => MELON, { rows: 3, cols: 6 });
 }
 const PLATE: Point = [0, -0.06], JUG: V = [0.17, 0, -0.33], CAKE: V = [-0.19, 0, -0.29];
 export const picnic: StoryProp = {
   id: 'picnic', label: 'Picnic blanket', cells: 1, where: 'grass', rest: [70, 150], length: 38, hours: [[9, 18]], seasons: ['spring', 'summer', 'autumn'], weather: ['clear'],
   icon: icon('M3 17l5-7h8l5 7H3zM9 10l-1 7M15 10l1 7M5.500 13.500h13M9 6a3 3 0 0 1 6 0'),
   build(b, { lod }) {
+    if (lod === 2) return farPicnic(b);
     blanket(b, lod);
-    hamper(b, lod);
+    hamper(b);
     cushion(b, SEATS.mum, col(0x4a8ac0)); cushion(b, SEATS.dad, col(0x6a9a4a)); cushion(b, SEATS.kid, YELLOW);
     // watermelon already out
     melon(b, 0.56, 0.024, 0.34, 0.5); melon(b, 0.42, 0.024, 0.45, -0.4);
