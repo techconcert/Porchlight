@@ -84,7 +84,7 @@ export const sandcastle: StoryProp = {
 };
 
 // ---------------------------------------------------------------------------------------------- kite spot
-const SHED = col(0x7fb0c8), ROOF = col(0x54607e), KITE0: V = [0.62, 0, 0.02], ROOFAT: V = [0.08, 0.76, -0.7];
+const SHED = col(0x7fb0c8), ROOF = col(0x54607e), KITE0: V = [0.62, 0, 0.02], ROOFAT: V = [0.08, 0.5, -0.2];
 function kite(b: Builder, [x, y, z]: V): void {
   // bottom tip at y + 0.2, the tail hanging to the ground
   const w = 0.25, c: V = [x, y + 0.55, z + 0.03], tip: V = [x, y + 0.82, z], low: V = [x, y + 0.2, z], l: V = [x - w, y + 0.6, z], r: V = [x + w, y + 0.6, z];
@@ -143,7 +143,7 @@ export const kitespot: StoryProp = {
     go(16, 17.8, ROOFAT, 0.2);
     roll += ramp(t, 15.6, 17.8) * TAU * 2;
     lean = -0.95 * (ramp(t, 17, 17.8) - ramp(t, 27, 28));
-    go(26.6, 27.8, [ROOFAT[0], 0.42, -0.24]);
+    go(26.6, 27.8, [ROOFAT[0], 0.42, -0.12]);
     go(28.4, 29.8, [0.05, 0.02, 0.12]);
     go(30.4, 31.4, foot(PICK, 0.2));
     go(33.6, 34.6, KITE0);
