@@ -53,12 +53,14 @@ export const windsock: StoryProp = {
     if (!half) s.part('half').hide(0, 99);
     if (gust) s.part('full').turn(0, 0.001, 0, 0.05 * Math.sin(t * 11), 0);
     else s.part('full').hide(0, 99);
-    const places: Point[] = [[-0.42, 0.34], [0, 0.36], [0.42, 0.34]];
+    // they stand behind the rail, facing out over it; in, the farthest goes first, and out, the nearest
+    const places: Point[] = [[-0.42, 0.06], [0, 0.08], [0.42, 0.06]];
     (['a', 'b', 'c'] as const).forEach((n, k) => {
       const at = places[k]!, p = s.actor(n), off = 9.6 + k * 0.5, back = 19.4 + k * 0.5;
-      p.walk(0.5 + k * 0.5, 4.5 + k * 0.5, [s.entry(), [sx * 0.7, 0.75], at]).look(0, -0.25, 6).say('question', 8.2 + k * 0.2)
-        .look(at[0], 0.2, 8.8).pose('crouch', 9, 15.2).pose('reach', 9, 15.2).say('alarm', off).look(2.5, 1.4, 15.4).say('angry', 16).look(at[0], 2, 18).pose('cheer', back + 1.2, back + 2.6).say('heart', back + 1.2)
-        .walk(23.2 + k * 0.3, 27 + k * 0.3, [at, [sx * 0.7, 0.75], s.entry()]);
+      const turn = sx > 0 ? k : 2 - k;
+      p.walk(0.5 + turn * 0.6, 4.5 + turn * 0.6, [s.entry(), [sx * 0.8, 0.05], at]).look(0, -0.25, 6).say('question', 6 + k * 0.2)
+        .look(at[0], 0.2, 8.8).pose('crouch', 9, 15.2).pose('reach', 9, 15.2).say('alarm', off + 1.5).look(2.5, 1.4, 15.4).say('angry', 16).look(at[0], 2, 18).pose('cheer', back + 1.2, back + 2.6).say('heart', back + 1.2)
+        .walk(23.2 + (2 - turn) * 0.6, 26.6 + (2 - turn) * 0.6, [at, [sx * 0.8, 0.05], s.entry()]);
       // the hat: on the head, off downwind, hanging there, and home again
       const h = s.actor(`hat${n.toUpperCase()}`), away: Point = [1.05 + k * 0.12, 0.05 + k * 0.33];
       if (t < off || t >= back + 1.2) h.ride(n, 0, 30, [0, HEAD, 0]);
