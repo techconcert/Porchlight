@@ -16,7 +16,7 @@ const PERCH: V[] = [[-0.56, 0.3, 0.14], [0.56, 0.4, 0.12], [-0.36, 0.64, 0.04], 
 /** A ragged clump of small dark leaves: three knots of different sizes, so the outline is broken. */
 function tuft(b: Builder, [x, y, z]: V, r: number, seed: number, lod: number): void {
   b.leaf = 1;
-  for (const [k, [dx, dy, dz, w]] of ([[0, 0, 0, 0.8], [-0.75, -0.14, 0.1, 0.55], [0.7, 0.1, -0.05, 0.6], [0.15, 0.42, 0, 0.5]] as const).slice(0, lod === 2 ? 1 : lod ? 3 : 4).entries())
+  for (const [k, [dx, dy, dz, w]] of ([[0, 0, 0, 0.8], [-0.75, -0.14, 0.1, 0.55], [0.7, 0.1, -0.05, 0.6], [0.15, 0.42, 0, 0.5]] as const).slice(0, lod === 2 ? 1 : 3).entries())
     lump(b, [x + dx * r, y + dy * r, z + dz * r], [r * w, r * w * 0.68, r * w * 0.85], k % 2 ? LEAF : mulc(LEAF, 1.18), { seed: seed + k * 7, rows: lod ? 2 : 3, cols: lod === 2 ? 5 : lod ? 6 : 7, amp: 0.34, hi: LEAFL });
   b.leaf = 0;
 }
