@@ -179,6 +179,8 @@ export function createSea(scene: Scene, initial: Grid, discRadius: number, bedMa
         c *= 1.0 + 0.035 * rip * smoothstep(uBuild, uBuild + 2.0, d);
         // The river's own water, fading into the shallows: at the channel's start the very depth value the river tile ends on (deep in the middle, a pale rim at the banks, 1 - ramp as in theme/bay/kit/ground.ts), which eases to MOUTH_D over 66 percent of the river's half width.
         float prof = 1.0 - clamp((gRel - 0.55) / 0.45, 0.0, 1.0), fresh = inMouth * (1.0 - smoothstep(0.0, 4.5, mo.y - gR0));
+        // Between its banks the river's water goes to the edge; out past the coast it thins towards the sides, so the channel never draws its outline on the sea.
+        fresh *= mix(1.0, 1.0 - smoothstep(0.1, 1.0, gRel), smoothstep(uWaterline - 0.4, uWaterline + 1.8, s0));
         c = mix(c, riverFx(uWater, mix(prof, ${MOUTH_D_STR}, clamp(mo.y / (0.66 * gR0), 0.0, 1.0)), vec3(p.x, 0.0, p.y), uTime), fresh); // (the shader of the river tiles, so the colour is continuous across the cut)
         a = mix(a, 1.0, max(fresh, inMouth * dry)); // over what was land the water is opaque: nothing of the grass or the seabed under it shows through
         c += uPoolColor * poolAt(vec3(p.x, ${SEA_Y.toFixed(3)}, p.y)) * 0.2 * (0.7 + 0.3 * sin(p.x * 9.0 + uTime * 1.5 + 2.0 * sin(p.y * 4.0)) * sin(p.y * 13.0 - uTime));
@@ -187,7 +189,7 @@ export function createSea(scene: Scene, initial: Grid, discRadius: number, bedMa
           vec2 q = p;
           float n1 = 0.5 + 0.25 * sin(q.x * 0.31 + 1.3 * sin(q.y * 0.23)) + 0.15 * sin(q.y * 0.47 - q.x * 0.29) + 0.1 * sin((q.x + q.y) * 0.83);
           float thr = uIce * (uBuild + 0.55) + (n1 - 0.5) * 0.8;
-          float ice = (1.0 - smoothstep(thr - 0.14, thr + 0.1, d)) * (1.0 - inMouth);
+          float ice = (1.0 - smoothstep(thr - 0.14, thr + 0.1, d)) * (1.0 - fresh);
           float nite = 1.0 - smoothstep(0.3, 0.9, uFoam.r); // night: the pale ice goes a deeper moonlit blue instead of a muddy grey
           vec3 iceCol = vec3(mix(0.7, 0.4, nite), mix(0.85, 0.66, nite), 0.96) * uFoam.r;
           vec3 ic = iceCol * (0.96 + 0.08 * n1); // (low-frequency noise: a product of sines here drew a regular checkerboard)
