@@ -89,7 +89,7 @@ const supplyDrop: StoryProp = {
   play(s, t) {
     // the drop: down under the canopy, swinging, and wide of the mark
     const u = Math.min(1, t / 9), fall = 2.1 * (1 - u), dx = -0.72 * (1 - u) ** 0.6 + 0.16 * Math.sin(t * 1.9) * (1 - u), dz = -0.7 * (1 - u);
-    const CARRY = 25, cy = (name: string, lift = 0) => s.part(name).follow('boss', CARRY, 33, [BOX[0], 0.11 + lift, BOX[1]]);
+    const CARRY = 25, carry = (name: string, y: number) => s.part(name).follow('boss', CARRY, 33, [0, y, 0.25]);
     for (const n of ['chute', 'heap', 'crate', 'lid', 'cake', 'flames']) s.part(n).hide(0, 0.3).hide(32.4, 34);
     s.part('chute').move(0, 0, dx, fall, dz).hide(9, 34);
     s.part('heap').hide(0, 9);
@@ -105,7 +105,7 @@ const supplyDrop: StoryProp = {
     s.part('cake').hide(0, 14.2).move(14.2, 14.3, 0, -0.14, 0).move(14.4, 16, 0, 0.19, 0);
     s.part('flames').hide(0, 15.6).move(14.2, 14.3, 0, -0.14, 0).move(14.4, 16, 0, 0.19, 0).hide(21.6, 34);
     for (let k = 0; k < 3; k++) s.puff(BOX[0] - 0.05 + 0.05 * k, CY + 0.36, BOX[1], 21.6 + 0.1 * k, 'wisp');
-    if (t >= CARRY) { cy('crate'); cy('cake', 0.05); cy('flames', 0.05); }
+    if (t >= CARRY) { carry('crate', 0.1); carry('cake', 0.335); }
     for (const n of ['crate', 'cake']) s.part(n).scale(31.8, 32.4, 0.05);
     // the crew: wait at the mark, watch it miss, bounce over
     const [bx, bz] = BOX;
@@ -201,8 +201,8 @@ const oddHatch: StoryProp = {
     s.sound('pop', 3); s.sound('squeak', 9); s.sound('squeak', 19.5);
     // the alien: eyes over the rim, then right out; down in a flash when looked at
     const a = s.actor('green').at(0, HZ).hide(0, 3.1).lift(0, 0, -0.34);
-    a.lift(3.3, 4.3, -0.14).look(sx, 1.5, 4.5).look(-sx, 1.5, 5.6).lift(6.5, 6.75, -0.34).hide(6.9, 8.7)
-      .lift(8.8, 9.6, 0.13).say('music', 9.4).look(sx, 0.9, 9.8).hop(10.3, 2).lift(11.25, 11.5, -0.34).hide(11.6, 14.4)
+    a.lift(3.3, 4.3, -0.14).look(sx * 0.6, 1.6, 4.5).look(-sx * 0.6, 1.6, 5.6).lift(6.5, 6.75, -0.34).hide(6.9, 8.7)
+      .lift(8.8, 9.6, 0.13).say('music', 9.4).look(sx * 0.3, 1.5, 9.8).hop(10.3, 2).lift(11.25, 11.5, -0.34).hide(11.6, 14.4)
       .lift(14.5, 15, 0.02).say('question', 14.6).lift(15.9, 16.1, -0.34).hide(16.2, 19.2)
       // the flower
       .lift(19.3, 20.1, 0.13).say('heart', 20.4).lift(22.7, 23.1, -0.34).hide(23.2, 30);
@@ -370,4 +370,69 @@ const surveyBot: StoryProp = {
   },
 };
 
-export const reddustStories: StoryKit = { props: [supplyDrop, oddHatch, golfTee, surveyBot] };
+// ---------------------------------------------------------------------------------------------- meteor watch
+const HIT: Point = [0.35, 0.3], SCOPE: Point = [-0.6, -0.2], HOT = col(0xff7a18);
+/** A telescope on three legs: a fat white tube with orange bands, tipped to the sky, and a lamp box beside it. */
+function scope(b: Builder, lod: number): void {
+  const [x, z] = SCOPE, n = lod === 2 ? 6 : lod ? 9 : 16;
+  for (let k = 0; k < 3; k++) { const a = (k / 3) * TAU + 0.5; rod(b, [x + Math.cos(a) * 0.22, 0, z + Math.sin(a) * 0.22], [x, 0.4, z], 0.035, STEEL); }
+  const at = (u: number): V => [x - 0.2 + 0.52 * u, 0.33 + 0.4 * u, z + 0.04 * u];
+  for (const [u0, u1, r, c] of [[0, 0.14, 0.05, DARK], [0.14, 0.45, 0.085, WHITE], [0.45, 0.56, 0.095, ORANGE], [0.56, 0.86, 0.085, WHITE], [0.86, 1, 0.11, ORANGE]] as const) sweep(b, [at(u0), at(u1)], circleSec(r, n), () => c, { up: [0, 0, 1], round: 0.2 });
+  ball(b, at(1.005), [0.05, 0.05, 0.075], CYAN, lod === 2 ? 3 : 5, n);
+  drum(b, [x + 0.05, z + 0.36], 0, 0.11, 0.075, DARK, n);
+  b.glow = 0.8; ball(b, [x + 0.05, 0.14, z + 0.36], 0.05, GOLD, lod === 2 ? 3 : 5, lod === 2 ? 5 : 8); b.glow = 0;
+}
+/** A lumpy rock with glowing cracks, its foot at the origin of the landing spot. */
+function meteor(b: Builder): void {
+  const [x, z] = HIT, R = 8, C = 14;
+  b.glow = 0.7;
+  b.add(Array.from({ length: R + 1 }, (_, i) => Array.from({ length: C }, (_, j): V => { const th = (i / R) * Math.PI, a = (j / C) * TAU, q = 1 + Math.sin(th) * 0.2 * Math.sin(a * 3 + th * 5); return [x + Math.sin(th) * Math.cos(a) * 0.13 * q, 0.11 + Math.cos(th) * 0.11, z + Math.sin(th) * Math.sin(a) * 0.13 * q]; })), (i, j) => ((i * 3 + j * 5) % 7 < 2 ? col(0xffd040) : (i + j) % 3 ? HOT : col(0xc83a10)), { wrapJ: true, inside: [x, 0.11, z] });
+  b.glow = 0;
+}
+/** The fiery tail, streaming up and back from the rock. */
+function tail(b: Builder): void {
+  const [x, z] = HIT;
+  b.glow = 1;
+  sweep(b, [[x - 0.08, 0.22, z - 0.04], [x - 0.26, 0.48, z - 0.12], [x - 0.6, 0.96, z - 0.27]], circleSec(1, 12), (t) => (t < 0.3 ? col(0xffe070) : t < 0.65 ? HOT : col(0xd83010)), { up: [0, 0, 1], scale: (t) => 0.085 * (1 - t) + 0.004 });
+  b.glow = 0;
+}
+/** The little crater it leaves: a ring of thrown-up dust. */
+function crater(b: Builder): void {
+  const [x, z] = HIT, n = 24;
+  b.add([[0.1, 0.008], [0.17, 0.02], [0.22, 0.065], [0.3, 0.002]].map(([r, y], i) => Array.from({ length: n }, (_, j): V => { const a = (j / n) * TAU, q = 1 + 0.1 * Math.sin(a * 5) * (i > 1 ? 1 : 0.3); return [x + Math.cos(a) * r! * q, y!, z + Math.sin(a) * r! * q]; })), (i) => col(i < 2 ? 0x3a2018 : i === 2 ? 0xc8805a : 0x9a5c40), { wrapJ: true, out: [0, 1, 0] });
+}
+const meteorWatch: StoryProp = {
+  id: 'meteorwatch', label: 'Meteor watch', cells: 1, where: 'land', rest: [80, 170], length: 30, hours: [[20, 5]],
+  icon: icon('M20 4 13 11M20 9l-4 4M15 4l-4 4M9 12a4 4 0 1 0 .1 0'),
+  build(b, { lod }) { scope(b, lod); },
+  moving: { meteor, tail, crater },
+  cast: { one: { person: redCast[2]! }, two: { person: redCast[1]! } },
+  play(s, t) {
+    const [x, z] = HIT, u = Math.min(1, Math.max(0, (t - 4) / 2.6)), from: V = [-1.5, 2.3, -0.75];
+    const a = s.actor('one'), c = s.actor('two');
+    // two watchers by the telescope
+    a.walk(0.2, 3.4, [s.entry(undefined, -0.2), [-0.35, 0.3]]).look(SCOPE[0], SCOPE[1], 3.4).say('question', 4.4).look(x - 0.8, z - 0.4, 4.6).say('alarm', 5);
+    c.walk(0.6, 3.8, [s.entry(undefined, 0.3), [-0.1, 0.75]]).look(SCOPE[0], SCOPE[1], 3.8).pose('point', 4.6, 6.4).look(x - 0.8, z - 0.4, 4.4);
+    // the streak, the thump and the dust
+    s.part('meteor').hide(0, 4).move(0, 0, from[0] * (1 - u), from[1] * (1 - u), from[2] * (1 - u));
+    s.part('tail').hide(0, 4).hide(6.6, 31).move(0, 0, from[0] * (1 - u), from[1] * (1 - u), from[2] * (1 - u));
+    s.part('crater').hide(0, 6.6).scale(28, 29.8, 0.05).hide(29.8, 31);
+    for (const [k, [dx, dz]] of [[0, 0], [0.2, 0.05], [-0.18, 0.08], [0.05, -0.18], [0.03, 0.2]].entries()) s.puff(x + dx!, 0.05, z + dz!, 6.6 + k * 0.05, 'dust');
+    for (let q = 7; q < 14; q += 0.8) s.puff(x, 0.24, z, q, 'wisp');
+    s.sound('whoosh', 4); s.sound('thud', 6.6);
+    a.hop(6.7, 1).look(x, z, 6.7); c.hop(6.8, 1).look(x, z, 6.8);
+    // they bounce over, marvel and take it home between them
+    a.walk(9, 13.5, [[-0.5, 0.75], [x - 0.42, z + 0.1]]).look(x, z, 13.5);
+    c.walk(9.4, 13.9, [[x, z + 0.55], [x + 0.44, z + 0.05]]).look(x, z, 13.9);
+    bounce(a, 9, 4, 0.36, 1.12); bounce(c, 9.4, 4, 0.42, 1.12);
+    a.pose('crouch', 14, 16.4).say('heart', 15); c.pose('crouch', 14.4, 16.8).say('happy', 16);
+    bounce(c, 17, 2, 0.3, 1.2);
+    a.pose('reach', 19, 29.4);
+    a.walk(20, 29.6, [[x - 0.1, z + 0.55], s.entry(1.5, -0.1), s.entry(undefined, -0.1)]);
+    c.walk(20.6, 29.9, [[x + 0.2, z + 0.7], s.entry(1.5, 0.3), s.entry(undefined, 0.3)]).say('music', 23);
+    if (t >= 19.6) s.part('meteor').follow('one', 19.6, 31, [0, 0.11, 0.23]).scale(29, 29.5, 0.05);
+    if (t >= 29.5) s.part('meteor').hide(29.5, 31);
+  },
+};
+
+export const reddustStories: StoryKit = { props: [golfTee, surveyBot, meteorWatch, supplyDrop, oddHatch] };
