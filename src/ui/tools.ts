@@ -65,6 +65,7 @@ export function createToolbar(parent: HTMLElement, onChange: (t: Tool) => void) 
     b.dataset.tool = id;
     b.setAttribute('aria-keyshortcuts', key);
     b.innerHTML = `${icon}<span>${label}</span>`;
+    b.setAttribute('aria-label', label); // (phones show the word on the chosen tool only)
     b.addEventListener('click', () => select(id));
     buttons.set(id, b);
     group.appendChild(b);
