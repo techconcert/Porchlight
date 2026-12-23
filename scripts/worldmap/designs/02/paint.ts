@@ -143,8 +143,16 @@ export function ground(): HTMLCanvasElement {
       const b = bio[i]!, w = weights[i]! / (sum || 1);
       for (let k = 0; k < 3; k++) col[k]! += w * (b.ca[k]! + (b.cb[k]! - b.ca[k]!) * t);
     }
-    if (sum < 1e-6) { col[0] = 160; col[1] = 190; col[2] = 110; }
+    // ground that no land claims is olive meadow, never lime
+    if (sum < 0.12) { const t2 = 1 - sum / 0.12, dry = smooth(1215, 1310, x + (fbm(x / 40, y / 40) - 0.5) * 120) * smooth(745, 690, y + (fbm(x / 40 + 4, y / 40) - 0.5) * 80), fill = [166 + 66 * dry, 156 + 36 * dry, 84 + 40 * dry]; if (sum < 1e-9) { col[0] = fill[0]!; col[1] = fill[1]!; col[2] = fill[2]!; } else mix(col, fill, t2); }
     if (s > 0) {
+      const share = weights[0]! / (sum + 0.02), edgeN = share + (fbm(x / 26, y / 20) - 0.5) * 0.62;
+      if (share > 0.06 && share < 0.94) {
+        const snow = smooth(0.47, 0.5, edgeN);
+        if (snow > 0) mix(col, [240 - 8 * t, 241 - 6 * t, 244 - 2 * t], snow);
+        if (edgeN > 0.47 && edgeN < 0.56) mix(col, [188, 202, 228], 0.75 * smooth(0.56, 0.49, edgeN) * snow);
+        if (edgeN < 0.49) { mix(col, [134, 140, 92], smooth(0.2, 0.42, share) * (1 - snow)); if (edgeN > 0.4) mix(col, [92, 88, 92], 0.34 * smooth(0.4, 0.47, edgeN)); }
+      }
       const frosty = weights[0]! / (sum || 1);
       if (s < 17) mix(col, frosty > 0.5 ? snowshore : beach, smooth(17, 9, s));
       if (s < 3.2) mix(col, cliff, frosty > 0.5 ? 0.45 : 0.75);
@@ -154,12 +162,15 @@ export function ground(): HTMLCanvasElement {
     } else {
       const o = -s;
       col[0] = shallow[0]; col[1] = shallow[1]; col[2] = shallow[2];
-      mix(col, mid, smooth(8, 55, o)); mix(col, deep, smooth(55, 190, o + (fbm(x / 120, y / 90) - 0.5) * 90));
+      const reach = o + (fbm(x / 46, y / 34) - 0.5) * 34;
+      mix(col, [158, 214, 190], smooth(18, 4, reach)); mix(col, mid, smooth(16, 44, reach)); mix(col, deep, smooth(46, 120, reach + (fbm(x / 120, y / 90) - 0.5) * 60)); mix(col, [34, 74, 108], smooth(110, 230, reach));
+      if (o > 8 && o < 46) mix(col, [62, 122, 118], 0.5 * smooth(0.66, 0.76, fbm(x / 17 + 9, y / 11)));
       const m = (fbm(x / 70, y / 50) - 0.5) * 14;
       for (let k = 0; k < 3; k++) col[k]! += m;
       const white = [250, 253, 246], near = smooth(2, 12, rf[y * W + x]!);
       if (o < 3.2) mix(col, white, 0.86 * near);
-      else if (o > 9 && o < 11) mix(col, white, 0.34 * smooth(0.3, 0.6, vnoise(x / 60, y / 60)) * near);
+      else if (o > 8 && o < 10.6) mix(col, white, 0.6 * smooth(0.36, 0.6, vnoise(x / 34, y / 34)) * near);
+      else if (o > 19 && o < 21) mix(col, white, 0.3 * smooth(0.5, 0.7, vnoise(x / 40 + 7, y / 40)) * near);
     }
     const rd = rf[y * W + x]!;
     if (s > 0 && rd < 6) {
