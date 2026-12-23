@@ -2,7 +2,6 @@
 import { BEASTS, CREATURES } from '../creatures';
 import { col, mulc, type Builder, type V } from '../geo';
 import type { Point, StoryProp } from '../stories';
-import { lump } from '../wildwood/flora';
 import { ball, rod, icon, CREAM, DARK, WOOD } from '../wildwood/storykit';
 import { hearthCast } from './cast';
 import { buttons, strap } from '../castkit';
@@ -30,16 +29,25 @@ export const knight: Character = {
   },
 };
 
+/** A stooked haystack: three ragged thatched skirts one over the other, tied round a pole that comes out of the top. */
 function haystack(b: Builder, x: number, z: number, lod: number): void {
-  const rows = [6, 4, 2][lod]!, cols = [12, 8, 5][lod]!;
-  lump(b, [x, 0.1, z], [0.46, 0.2, 0.42], STRAW, { lo: STRAW2, seed: 3, rows, cols, amp: 0.13 });
-  lump(b, [x - 0.03, 0.26, z - 0.03], [0.3, 0.19, 0.28], STRAW, { lo: STRAW2, seed: 9, rows, cols, amp: 0.15 });
-  if (lod === 2) return;
-  // loose straws lie down the sides and stick out at the foot
-  for (let k = 0; k < (lod ? 16 : 44); k++) {
-    const a = k * 2.4, h = (k * 0.618) % 1, r = 0.47 - 0.3 * h, y = 0.08 + 0.34 * h;
-    rod(b, [x + Math.cos(a) * r * 0.86, y + 0.04, z + Math.sin(a) * r * 0.8], [x + Math.cos(a + 0.12) * (r + 0.07), y - 0.07, z + Math.sin(a + 0.12) * (r + 0.04)], 0.014, k % 3 ? (k % 3 > 1 ? STRAW2 : mulc(STRAW, 1.18)) : STRAW);
+  const n = [32, 22, 10][lod]!;
+  // per tier: top height and radius, hem height and radius
+  for (const [t, [top, r0, hem, r1]] of ([[0.3, 0.27, 0, 0.45], [0.48, 0.17, 0.19, 0.38], [0.68, 0.035, 0.37, 0.29]] as const).entries()) {
+    const rows = [0, 0.3, 0.65, 1, 1.02];
+    b.add(rows.map((u, i) => Array.from({ length: n }, (_, j): V => {
+      const a = (j / n) * Math.PI * 2, ridge = 1 + (j % 2 ? 0.07 : -0.03) * u, ragged = i >= 3 ? 0.035 * Math.abs(Math.sin(j * 2.7 + t)) * (j % 2 ? -0.6 : 1) : 0;
+      const r = (i === 4 ? r1 * 0.86 : r0 + (r1 - r0) * u ** 0.7) * ridge, y = i === 4 ? hem + 0.035 : top + (hem - top) * u + ragged;
+      return [x + Math.sin(a) * r, Math.max(0, y), z + Math.cos(a) * r];
+    })), (i, j) => mulc(i === 4 ? STRAW2 : i === 0 ? mulc(STRAW, 0.82) : STRAW, j % 4 === 1 ? 1.2 : j % 4 === 3 ? 0.82 : 1), { wrapJ: true, inside: [x, hem + 0.02, z] });
   }
+  if (lod === 2) return rod(b, [x, 0.6, z], [x, 0.88, z], 0.05, OAK);
+  rod(b, [x, 0.6, z], [x, 0.88, z], 0.045, OAK);
+  // the tuft bound round the pole, and its twine
+  for (let k = 0; k < 9; k++) { const a = k * 2.4; rod(b, [x, 0.66, z], [x + Math.cos(a) * 0.09, 0.76 + 0.025 * (k % 3), z + Math.sin(a) * 0.09], 0.018, k % 2 ? STRAW : mulc(STRAW, 1.2)); }
+  rod(b, [x - 0.045, 0.665, z], [x + 0.045, 0.665, z], 0.05, OAK);
+  // loose straws at the foot
+  for (let k = 0; k < (lod ? 12 : 30); k++) { const a = k * 2.4, r = 0.4 + 0.1 * ((k * 0.618) % 1); rod(b, [x + Math.cos(a) * r, 0.05, z + Math.sin(a) * r], [x + Math.cos(a + 0.14) * (r + 0.1), 0.008, z + Math.sin(a + 0.14) * (r + 0.1)], 0.013, k % 2 ? STRAW2 : STRAW); }
 }
 
 // ---- tilting post
@@ -51,7 +59,7 @@ export const tiltingPost: StoryProp = {
     rod(b, [0, -0.02, 0], [0, ARM, 0], 0.11, OAK);
     ball(b, [0, ARM + 0.07, 0], 0.075, GOLD, [4, 3, 2][lod]!, [8, 6, 5][lod]!);
     if (lod < 2) for (const a of [0.8, 2.9, 5]) rod(b, [Math.cos(a) * 0.26, -0.01, Math.sin(a) * 0.26], [0, 0.22, 0], 0.06, OAK);
-    haystack(b, HAY[0], HAY[1], lod);
+    haystack(b, HAY[0], HAY[1] - 0.22, lod); // (behind where the knight lands, so the pole is clear of him)
   },
   moving: {
     burst(b) { // straw thrown up as he lands

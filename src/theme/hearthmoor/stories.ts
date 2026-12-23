@@ -17,7 +17,7 @@ function cave(b: Builder, lod: number): void {
   const rows = [5, 3, 2][lod]!, cols = [10, 7, 5][lod]!;
   // the mound: a few great rounded boulders, mossy on top
   for (const [x, y, z, rx, ry, rz, i] of [[0, 0.3, -0.95, 0.72, 0.62, 0.52, 0], [-0.55, 0.16, -0.7, 0.38, 0.38, 0.36, 1], [0.56, 0.18, -0.74, 0.4, 0.42, 0.38, 2], [0.05, 0.74, -0.82, 0.44, 0.26, 0.38, 3]] as const)
-    lump(b, [x, y, z], [rx, ry, rz], i % 2 ? STONE2 : STONE, { seed: 40 + i, rows: rows + 1, cols: cols + 1, amp: 0.14 });
+    lump(b, [x, y, z], [rx, ry, rz], i % 2 ? STONE2 : STONE, { seed: 40 + i, rows: rows + (i === 3 ? 4 : 1), cols: cols + (i === 3 ? 8 : 1), amp: i === 3 ? 0.06 : 0.14 }); // (the top one is seen from above, lit: finer and rounder)
   // moss in soft cushions, ferns at the foot
   if (lod < 2) for (const [x, y, z, r] of [[0.02, 0.99, -0.8, 0.2], [-0.24, 0.9, -0.76, 0.13], [0.27, 0.92, -0.86, 0.14], [-0.62, 0.5, -0.66, 0.14], [0.66, 0.54, -0.72, 0.13], [-0.2, 0.84, -0.6, 0.09]] as const) lump(b, [x, y, z], [r, r * 0.36, r * 0.9], mulc(MOSS, 0.82), { seed: 7 + r * 90, rows: lod ? 3 : 5, cols: lod ? 6 : 9, amp: 0.2 });
   if (lod === 0) for (const [x, z] of [[-0.82, -0.45], [0.84, -0.5]] as const) for (let k = 0; k < 7; k++) { const a = k * 0.9, tip: V = [x + Math.cos(a) * 0.17, 0.11, z + Math.sin(a) * 0.17]; rod(b, [x, 0, z], [x + Math.cos(a) * 0.08, 0.15, z + Math.sin(a) * 0.08], 0.03, MOSS); rod(b, [x + Math.cos(a) * 0.08, 0.15, z + Math.sin(a) * 0.08], tip, 0.022, mulc(MOSS, 1.2), 0.3); }
