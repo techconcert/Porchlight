@@ -121,21 +121,26 @@ const WATERY = 0.1;
 /** A bather: bare skin, no hat, the hair dark with water. */
 const bare = (c: Character, wet: number, style: Character['hair'], top: RGB): Character => ({ name: `${c.name} bathing`, kind: c.kind, build: c.build, face: c.face?.beard ? { ...c.face, beardColour: col(wet) } : c.face, hairColour: col(wet), hair: style, top: () => top, pants: () => WOAD, armBands: () => [[0, 2, SKIN]], shoes: () => SKIN });
 function steam(s: Parameters<NonNullable<StoryProp['idle']>>[0], t: number): void {
-  for (let k = Math.floor(t / 0.4), i = 0; i < 4 && k >= 0; i++, k--) for (const d of [0, 2.1, 4.2]) for (const e of [0, 0.05]) s.puff(0.3 * Math.sin(k * 2.4 + d) + e, WATERY + 0.05 + e, 0.22 * Math.cos(k * 1.7 + d) - e, k * 0.4, 'smoke');
+  // slow soft wisps, each from its own place on the water
+  for (let k = Math.floor(t / 0.45), i = 0; i < 9 && k >= 0; i++, k--) s.puff(0.34 * Math.sin(k * 2.4), WATERY + 0.06, 0.24 * Math.cos(k * 1.7) - 0.05, k * 0.45, 'steam');
 }
+/** The pool's outline: not a true oval. */
+const shore = (a: number): [number, number] => { const k = 1 + 0.08 * Math.sin(a * 2 + 1) + 0.06 * Math.sin(a * 3 + 2.5); return [Math.sin(a) * 0.55 * k, Math.cos(a) * 0.46 * k]; };
 export const pool: StoryProp = {
   id: 'hotpool', label: 'Steaming pool', cells: 1, where: 'land', near: 'rock', face: 'away', rest: [70, 160], length: 33, weather: ['clear', 'snow'],
   icon: icon('M3 15c0 7 18 7 18 0M3 15c0-3 18-3 18 0M8 3c-2 3 2 4 0 7M14 3c-2 3 2 4 0 7'),
   build(b, { lod }) {
-    // calm turquoise water: a low wall of it and a flat face
-    b.add([0.04, WATERY].map((y) => Array.from({ length: 17 }, (_, j): V => [Math.sin((j / 16) * TAU) * 0.55, y, Math.cos((j / 16) * TAU) * 0.46])), () => WARM, { inside: [0, 0.07, 0] });
-    blob(b, [0, WATERY - 0.004, 0], [0.55, 0.005, 0.46], () => WARM, { rows: 2, cols: lod === 2 ? 8 : lod ? 12 : 18 });
-    // stones of all sizes, low in front so the faces are seen, tall at the back
-    const n = lod === 2 ? 8 : 14;
-    for (let k = 0; k < n; k++) {
-      const j = ((k * 7) % 5) / 4, a = (k / n) * TAU + 0.12 * Math.sin(k * 4.3), back = smooth(0.3, -0.9, Math.cos(a));
-      const r = (lod === 2 ? 0.16 : 0.085) + 0.055 * j, h = 0.045 + 0.035 * (k % 2) + back * (0.1 + 0.08 * j);
-      blob(b, [Math.sin(a) * (0.58 + 0.03 * (k % 3)), h * 0.4, Math.cos(a) * (0.49 + 0.02 * (k % 3))], [r, h, r * (0.7 + 0.3 * ((k % 3) / 2))], (i) => (k % 4 === 0 && i > 5 ? MOSS : mulc(STONE, 0.78 + 0.12 * ((k * 2) % 4))), { rows: lod === 2 ? 3 : lod ? 4 : 5, cols: lod === 2 ? 5 : lod ? 6 : 8, rot: a + j });
+    // calm turquoise water in a low bank of trodden snow and earth
+    const C = lod === 2 ? 10 : lod ? 16 : 24;
+    const ring = (y: number, f: number, ragged = 0): V[] => Array.from({ length: C + 1 }, (_, j): V => { const t = ((j % C) / C) * TAU, [x, z] = shore(t), k = f * (1 + ragged * (0.6 * Math.sin(t * 5 + 2) + 0.4 * Math.sin(t * 11))); return [x * k, y, z * k]; });
+    b.add([ring(WATERY, 1), ring(WATERY, 0)], () => WARM, { out: [0, 1, 0] });
+    b.add([ring(WATERY - 0.002, 1), ring(WATERY + 0.012, 1.05), ring(WATERY - 0.012, 1.14, 0.03), ring(0.035, 1.3, 0.08), ring(-0.004, 1.48, 0.13)], (i) => (i === 0 ? mulc(STONE, 0.6) : i === 1 ? mulc(STONE, 0.85) : SNOW), { out: [0, 1, 0] });
+    // stones as they fell: heaps at the back and one side, a few flat ones, gaps between, none in front of the bathers
+    const rocks = [[2.75, 1.04, 0.2, 0.19], [3.2, 1.12, 0.13, 0.11], [3.5, 1.02, 0.17, 0.25], [3.85, 1.13, 0.09, 0.07], [2.2, 1.08, 0.11, 0.09], [4.55, 1.05, 0.15, 0.12], [4.8, 1.2, 0.08, 0.05], [1.45, 1.1, 0.16, 0.1], [1.2, 1.22, 0.07, 0.05], [5.45, 1.1, 0.13, 0.05], [0.55, 1.12, 0.1, 0.045], [0.3, 1.22, 0.055, 0.035]] as const;
+    for (const [k, [a, f, r, h]] of rocks.entries()) {
+      if (lod === 2 && r < 0.11) continue;
+      const [x, z] = shore(a);
+      blob(b, [x * f, h * 0.45 + 0.04, z * f], [r, h, r * (0.62 + 0.11 * (k % 4))], (i) => (k % 5 === 0 && i < 2 ? MOSS : mulc(STONE, 0.72 + 0.13 * ((k * 3) % 4))), { rows: lod === 2 ? 3 : 4, cols: lod === 2 ? 5 : lod ? 6 : 7, rot: a + k * 1.3 });
     }
     // a bucket and folded cloths by the water
     if (lod === 2) return;
@@ -172,9 +177,12 @@ export const pool: StoryProp = {
 
 // ---------------------------------------------------------------------------------------------- sledging slope
 const HI = 0.55, X0 = -0.9;
-/** The snow hill along x: a steep back, a flat top, a long run down to the right. */
-const rise = (x: number) => HI * smooth(-1.45, -1.0, x) * (1 - smooth(-0.75, 0.45, x));
-const hill = (x: number, z: number) => rise(x) * (1 - smooth(0.2, 0.44, Math.abs(z)));
+/** The snow hill along x: a back, a flat top, a long run down to the right. */
+const rise = (x: number) => HI * smooth(-1.75, -0.95, x) * (1 - smooth(-0.75, 0.5, x));
+/** Half its width at x: widest where it is highest, so its foot is a rounded, uneven outline with no straight edge. */
+const half = (x: number) => (0.16 + 0.62 * Math.sqrt(Math.max(0, rise(x)) / HI)) * (1 + 0.06 * Math.sin(x * 7));
+/** Rounded over the top and running out flat into the ground at the foot. */
+const hill = (x: number, z: number) => rise(x) * (1 - smooth(0.08, half(x), Math.abs(z)));
 function sled(b: Builder): void {
   const x = X0, y = HI + 0.006;
   for (const s of [-1, 1]) {
@@ -188,15 +196,24 @@ function sled(b: Builder): void {
 export const sledging: StoryProp = {
   id: 'sledging', label: 'Sledging slope', cells: 1, where: 'land', rest: [70, 160], length: 31, seasons: ['winter'], hours: [[9, 16]],
   icon: icon('M2 8l20 11H2zM9 7h6l2 4M8 7l2 3'),
-  deck: (x, z) => (x > -1.45 && x < 0.45 && Math.abs(z) < 0.44 ? hill(x, z) : undefined),
+  deck: (x, z) => (x > -1.75 && x < 0.5 && Math.abs(z) < half(x) ? hill(x, z) : undefined),
   build(b, { lod, season }) {
-    const NX = lod === 2 ? 8 : lod ? 14 : 18, NZ = lod === 2 ? 4 : lod ? 6 : 8, winter = season === 'winter';
-    const at = (i: number, j: number): V => { const x = -1.45 + (i / NX) * 1.9, z = (j / NZ - 0.5) * 0.9; return [x, hill(x, z) - 0.006, z]; };
+    const NX = lod === 2 ? 8 : lod ? 14 : 18, winter = season === 'winter';
+    // across: fixed lines in the middle (the sled's tracks), the rest spread out to the foot
+    const lines = lod === 2 ? [-1, -0.5, 0, 0.5, 1] : [-1, -0.82, -0.6, -0.36, -0.13, -0.06, 0, 0.06, 0.13, 0.36, 0.6, 0.82, 1], NZ = lines.length - 1;
+    const at = (i: number, j: number): V => {
+      const x = -1.75 + (i / NX) * 2.25, k = lines[j]!, w = half(x), inner = 0.13 * Math.min(1, w / 0.45);
+      const z = lod === 2 ? k * w : Math.abs(k) <= 0.13 ? (k / 0.13) * inner : Math.sign(k) * (inner + (w - inner) * ((Math.abs(k) - 0.13) / 0.87));
+      return [x, hill(x, z) - 0.006, z];
+    };
     b.add(Array.from({ length: NX + 1 }, (_, i) => Array.from({ length: NZ + 1 }, (_, j) => at(i, j))),
-      (i, j) => { const [x, , z] = at(i, j), run = Math.abs(Math.abs(z) - 0.1) < 0.05 && x > -0.9; return winter ? (run ? SNOWD : SNOW) : (run ? col(0x8a7a52) : col(0x8fa46a)); }, { out: [0, 1, 0] });
-    // the deep drift at the bottom (over a rider's shoulders)
-    const heaps = [[0.86, -0.02, 0.4, 0.3], [1.08, 0.16, 0.22, 0.2], [0.74, -0.24, 0.2, 0.17], [1.1, -0.16, 0.2, 0.15]] as const;
-    for (const [x, z, r, h] of lod === 2 ? heaps.slice(0, 2) : heaps) blob(b, [x, 0.01, z], [r, h, r * 0.85], () => (winter ? SNOW : STRAW), { rows: lod === 2 ? 3 : lod ? 4 : 5, cols: lod === 2 ? 7 : lod ? 9 : 12 });
+      (i, j) => { const [x, , z] = at(i, j), run = Math.abs(Math.abs(z) - 0.1) < 0.045 && x > -0.9; return winter ? (run ? SNOWD : SNOW) : (run ? col(0x8a7a52) : col(0x8fa46a)); }, { out: [0, 1, 0] });
+    // the deep drift at the bottom (over a rider's shoulders): one wind-blown bank, highest off centre, its foot ragged
+    const M = lod === 2 ? 8 : lod ? 12 : 20, F = lod === 2 ? [0, 0.6, 1] : [0, 0.25, 0.5, 0.72, 0.88, 1];
+    b.add(F.map((f) => Array.from({ length: M + 1 }, (_, j): V => {
+      const a = ((j % M) / M) * TAU, R = 0.4 * (1 + 0.16 * Math.sin(a * 2 + 1) + 0.1 * Math.sin(a * 5)), x = 0.93 + Math.sin(a) * R * f * 1.05 - 0.05 * (1 - f), z = -0.01 + Math.cos(a) * R * f * 0.85;
+      return [x, f === 1 ? -0.006 : 0.34 * (1 - f * f) ** 0.8 * (1 + 0.14 * Math.sin(x * 17 + z * 5) * Math.sin(z * 13)), z];
+    })), () => (winter ? SNOW : STRAW), { out: [0, 1, 0] });
     // red-capped marker poles down the run, and a flag at the top
     if (lod === 0) for (const x of [-0.5, 0.2]) for (const d of [-0.36, 0.36]) { const y = hill(x, d); rod(b, [x, y - 0.03, d], [x, y + 0.19, d], 0.03, STICK); rod(b, [x, y + 0.17, d], [x, y + 0.25, d], 0.045, RED, 0.8); }
     rod(b, [-1.08, 0.4, -0.27], [-1.08, 1.0, -0.27], 0.035, STICK);
@@ -205,8 +222,8 @@ export const sledging: StoryProp = {
   moving: { sled },
   cast: { jarl: { person: jarl! }, weaver: { person: weaver! }, kid: { person: child! }, seer: { person: seer! } },
   play(s, t) {
-    const e = s.entry(), zr = e[1] < -0.5 ? -0.65 : 0.65;
-    const climb: Point[] = e[0] < -1 ? [e, [-1.45, 0]] : [e, [1.3, zr], [-1.45, zr], [-1.45, 0]];
+    const e = s.entry(), zr = e[1] < -0.5 ? -0.8 : 0.8;
+    const climb: Point[] = e[0] < -1 ? [e, [-1.7, 0]] : [e, [1.3, zr], [-1.6, zr], [-1.7, 0]];
     // down the run, faster and faster, and into the drift
     const u = Math.max(0, Math.min(1, (t - 11) / 2.4)), x = X0 + u * u * 1.7, slope = Math.atan2(rise(x + 0.12) - rise(x - 0.12), 0.24);
     s.part('sled').move(0, 0, x - X0, rise(x) - HI, 0).turn(0, 0, 0, 0, slope * (1 - smooth(0.9, 1, u))).hide(13.5, 27);
