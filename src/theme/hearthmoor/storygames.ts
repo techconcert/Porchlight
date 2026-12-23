@@ -131,7 +131,7 @@ export const archeryButts: StoryProp = {
   moving: {
     first(b) { arrow(b, LINE - 0.2, AIM, 0); },
     wide(b) { arrow(b, LINE - 0.2, AIM, 0.04); },
-    hat(b) { ball(b, [0, 0.02, 0], [0.19, 0.028, 0.19], GREEN, 4, 14); ball(b, [0, 0.07, 0], [0.11, 0.085, 0.11], GREEN, 6, 12); rod(b, [0.07, 0.08, 0], [0.16, 0.27, -0.07], 0.034, RED, 0.4); },
+    hat(b) { ball(b, [0, 0.015, 0], [0.13, 0.022, 0.13], GREEN, 4, 14); ball(b, [0, 0.05, 0], [0.075, 0.062, 0.075], GREEN, 6, 12); rod(b, [0.045, 0.055, 0], [0.11, 0.2, -0.05], 0.028, RED, 0.4); },
   },
   cast: {
     one: { person: guard! }, two: { person: page! }, gaffer: { person: miller! },

@@ -61,7 +61,9 @@ export function spotAt(l: StoryLand, v: number, prop: StoryProp, taken: Readonly
   let x = P[v * 2]!, z = -P[v * 2 + 1]!;
   let axis: Point | null = null;
   if (prop.cells === 2) {
-    const u = nbrs[v]!.find((n) => !taken.has(n) && free(l, n, prop.where));
+    // the neighbour most nearly across the view, so that what passes between the two ends is seen from the side
+    const across = (n: number): number => Math.abs(P[n * 2]! - x) / Math.hypot(P[n * 2]! - x, P[n * 2 + 1]! + z);
+    const u = nbrs[v]!.filter((n) => !taken.has(n) && free(l, n, prop.where)).sort((a, b) => across(b) - across(a))[0];
     if (u === undefined) return null;
     cells.push(u);
     axis = [P[u * 2]! - x, -P[u * 2 + 1]! - z];
@@ -79,6 +81,8 @@ export function spotAt(l: StoryLand, v: number, prop: StoryProp, taken: Readonly
   }
   if (prop.near && !near && !standing) return null;
   let yaw = near ? Math.atan2(near[0] - x, near[1] - z) + (prop.face === 'away' ? Math.PI : 0) : 0; // (otherwise the default view)
+  // (a front turned away is still kept toward the default view, or a cave's mouth is seen edge on)
+  if (prop.face === 'away') yaw = Math.max(-0.6, Math.min(0.6, Math.atan2(Math.sin(yaw), Math.cos(yaw))));
   if (prop.where === 'stream') { // the stage's x axis lies across the water
     const flow = nbrs[v]!.filter((u) => occ.hasRiver(u)).map((u): Point => { const dx = P[u * 2]! - x, dz = -P[u * 2 + 1]! - z, l = Math.hypot(dx, dz) || 1; return [dx / l, dz / l]; });
     if (flow.length) {
