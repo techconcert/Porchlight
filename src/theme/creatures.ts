@@ -832,6 +832,29 @@ const hen = (coat: number): Creature => {
   };
 };
 
+/** Lantern Valley's raccoon dog (tanuki): round and low, a dark mask over the eyes, pale muzzle and brow, dark stockings, a thick tail and its straw travelling hat. */
+const tanuki = (): Creature => {
+  const q = quad({ len: 0.13, w: 0.072, h: 0.07, hip: 0.052, head: 0.066, up: 0.07, reach: 0.028, muzzle: 0.026, snout: 0.022, rump: 0.008 });
+  const fur = col(0x94785a), cream = col(0xf4e8d0), dark = col(0x35261f), straw = col(0xe6c468);
+  return {
+    body: q.body, neck: q.neck, coat: fur, belly: cream, fine: true,
+    paint: (k, p, up, s) => {
+      if (s <= 5.2) return mixc(k, dark, smooth(2.2, 3, s) * smooth(4.4, 3.4, s) * smooth(0.2, 0.7, up) * 0.6); // the dark saddle over the shoulders
+      const eye = Math.hypot((Math.abs(p[0]) - 0.033) * 0.8, p[1] - q.hy - 0.004);
+      return mixc(mixc(k, cream, Math.max(smooth(q.hy - 0.012, q.hy - 0.03, p[1]), smooth(7.2, 8, s))), dark, smooth(0.034, 0.022, eye));
+    },
+    legs: { hip: 0.052, r: 0.022, x: 0.042, front: 0.042, hind: -0.045, colour: dark, foot: dark },
+    extra: (c) => {
+      c.eyes(6.5, 0.74, 0.0125); nose(c, 0.012);
+      ears(c, { a: 1.05, len: 0.038, w: 0.025, out: 0.022, colour: dark, inner: cream });
+      // a wide woven hat, tipped back, with its band and the cord under the chin
+      const y = q.hy + 0.052, z = q.hz - 0.016;
+      c.tube([[0, y, z], [0, y + 0.014, z - 0.004], [0, y + 0.064, z - 0.018]], [0.094, 0.074, 0.006], (t) => (t > 0.12 && t < 0.3 ? col(0xb8402a) : mulc(straw, t < 0.12 ? 0.82 : 1 + 0.1 * Math.sin(t * 40))));
+      tail(c, [[0, 0, 0.02], [0, -0.004, -0.045], [0, 0.008, -0.095], [0, 0.028, -0.125]], [0.028, 0.048, 0.044, 0.012], (t) => (t > 0.68 ? dark : mulc(fur, 0.92)));
+    },
+  };
+};
+
 /** Wildwood's species in the order of `residents.species` (household kinds), then the herd animals that are not households. */
 export const WILD = ['fox', 'rabbit', 'badger', 'hedgehog', 'squirrel', 'beaver', 'deer', 'otter', 'owl', 'mole', 'boar', 'bear'] as const;
 export type WildName = (typeof WILD)[number];
@@ -843,6 +866,7 @@ export const CREATURES = {
   gull: () => gull(), 'gull-flying': () => gull(true), crab,
   dog, sheep: () => sheep(), lamb: () => sheep(true), pig, reindeer: () => reindeer(),
   dragon, hen: () => hen(0xf4efe2), 'hen-brown': () => hen(0xb8622c),
+  tanuki, koi: () => fish(col(0xfbf6ec), col(0xfff2dc), col(0xf2641e), 0.3), 'koi-gold': () => fish(col(0xfcb528), col(0xffe6a0), col(0xfbf6ec), 0.27),
 } satisfies Record<string, () => Creature>;
 export type CreatureName = keyof typeof CREATURES;
 
