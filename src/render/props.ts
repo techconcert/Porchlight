@@ -312,6 +312,7 @@ export function createProps(scene: Scene) {
   function setNight(v: number) {
     (halo.material as PointsMaterial).opacity = 0.9 * v;
     (stringHalo.material as PointsMaterial).opacity = 0.8 * v;
+    halo.visible = stringHalo.visible = v > 0; // (unseen by day, and a draw call each)
     glowMat.color.setScalar(0.55 + 0.45 * v);
     vents?.setNight(v);
     night = v; glowTreeMat.opacity = 0.5 * v; for (const p of glows) if (p) p.mesh.visible = v > 0.02 && trees.some((t) => t.mesh.visible);

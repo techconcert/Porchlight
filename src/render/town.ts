@@ -167,8 +167,17 @@ export class Town {
         this.chunks.push(c);
       }
       c.quads.push(q);
-      this.chunkOf[q] = this.chunks.indexOf(c);
     }
+    // Slivers at the grid's rim would cost two draw calls apiece (far copy and its shadow) for a few quads: they join the nearest full chunk.
+    const full = Math.max(...this.chunks.map((c) => c.quads.length)) / 2;
+    const centre = (c: Chunk) => [0, 1].map((a) => c.quads.reduce((sum, q) => sum + [0, 1, 2, 3].reduce((t, k) => t + grid.positions[grid.quads[q * 4 + k]! * 2 + a]!, 0) / 4, 0) / c.quads.length);
+    const big = this.chunks.filter((c) => c.quads.length >= full).map((c) => ({ c, at: centre(c) }));
+    for (const c of this.chunks.filter((c) => c.quads.length < full)) {
+      const [x, y] = centre(c), d = (at: number[]) => Math.hypot(at[0]! - x!, at[1]! - y!);
+      big.reduce((a, b) => (d(b.at) < d(a.at) ? b : a)).c.quads.push(...c.quads);
+      this.chunks.splice(this.chunks.indexOf(c), 1);
+    }
+    this.chunks.forEach((c, i) => { for (const q of c.quads) this.chunkOf[q] = i; });
     this.colourSig = new Int32Array(grid.vertexCount);
     this.tallAt = new Uint8Array(grid.vertexCount);
     this.vertexNeighbors = vertexNeighbors(grid);
