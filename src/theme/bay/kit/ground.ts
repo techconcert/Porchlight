@@ -164,15 +164,15 @@ export function waterLayer(T: Tris, s: States, fall = 0, narrow = false, earth =
       }
     };
     /**
-     * Water fan from `apex` over an arc (depth 1 at the apex, 0 on the arc). Its two straight edges lie on lines that the neighbouring water squares sample at their own stations (`sA`, `sB`: fractions from the apex along the edge to the
+     * Water fan from `apex` over an arc (depth 1 at the apex, `rim` on the arc). Its two straight edges lie on lines that the neighbouring water squares sample at their own stations (`sA`, `sB`: fractions from the apex along the edge to the
      * arc's first and last point), so they get those stations too: the water follows the lifted ground along them with no crack (#62).
      */
-    const fan = (apex: [number, number], arc: [number, number][], sA: number[], sB: number[]) => {
+    const fan = (apex: [number, number], arc: [number, number][], sA: number[], sB: number[], rim = 0) => {
       const N = arc.length - 1, W = (q: [number, number]) => pt(q[0], q[1], WATER_Y), lerp = (a: [number, number], b: [number, number], f: number): [number, number] => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
-      const fa = [0, ...sA, 1], fb = [0, ...sB, 1]; // (from the apex)
-      for (let j = 0; j + 1 < fa.length; j++) T.tri(W(arc[1]!), W(lerp(apex, arc[0]!, fa[j]!)), W(lerp(apex, arc[0]!, fa[j + 1]!)), SLOT.WATER, UP, [0, 1 - fa[j]!, 1 - fa[j + 1]!]);
-      for (let i = 1; i + 1 < N; i++) T.tri(W(apex), W(arc[i]!), W(arc[i + 1]!), SLOT.WATER, UP, [1, 0, 0]);
-      for (let j = fb.length - 1; j > 0; j--) T.tri(W(arc[N - 1]!), W(lerp(apex, arc[N]!, fb[j]!)), W(lerp(apex, arc[N]!, fb[j - 1]!)), SLOT.WATER, UP, [0, 1 - fb[j]!, 1 - fb[j - 1]!]);
+      const fa = [0, ...sA, 1], fb = [0, ...sB, 1], D = (f: number) => 1 + (rim - 1) * f; // (from the apex)
+      for (let j = 0; j + 1 < fa.length; j++) T.tri(W(arc[1]!), W(lerp(apex, arc[0]!, fa[j]!)), W(lerp(apex, arc[0]!, fa[j + 1]!)), SLOT.WATER, UP, [rim, D(fa[j]!), D(fa[j + 1]!)]);
+      for (let i = 1; i + 1 < N; i++) T.tri(W(apex), W(arc[i]!), W(arc[i + 1]!), SLOT.WATER, UP, [1, rim, rim]);
+      for (let j = fb.length - 1; j > 0; j--) T.tri(W(arc[N - 1]!), W(lerp(apex, arc[N]!, fb[j]!)), W(lerp(apex, arc[N]!, fb[j - 1]!)), SLOT.WATER, UP, [rim, D(fb[j]!), D(fb[j - 1]!)]);
     };
     const inner = (b: number[]) => b.filter((x) => x > 1e-9 && x < 1 - 1e-9);
     const vec = (u: number, t: number): V3 => [u * du[0]! + t * dt[0]!, u * du[1]! + t * dt[1]!, 0];
@@ -208,11 +208,13 @@ export function waterLayer(T: Tris, s: States, fall = 0, narrow = false, earth =
         if (uF || tF) fan([0, 0], arc, inner(breaks(uF)), inner(breaks(tF)));
         else {
           // Rings at the stations of the water squares beside it, with their depth: a plain fan had another depth along the shared edges, a straight line across the pool.
-          const rs = breaks(false), W = (r: number, i: number) => pt(arc[i]![0] * r, arc[i]![1] * r, WATER_Y), d = (r: number) => 1 - ramp(r);
-          for (let j = 0; j + 1 < rs.length; j++) for (let i = 0; i < ARC_N; i++) {
+          // Inside the first ring the water is all mid-stream: there a plain fan does.
+          const rs = breaks(false), m = rs.filter((r) => ramp(r) === 0).length - 1, W = (r: number, i: number) => pt(arc[i]![0] * r, arc[i]![1] * r, WATER_Y), d = (r: number) => 1 - ramp(r);
+          const near = rs.slice(1, m).map((r) => r / rs[m]!);
+          fan([0, 0], arc.map(([u, t]): [number, number] => [u * rs[m]!, t * rs[m]!]), near, near, 1);
+          for (let j = m; j + 1 < rs.length; j++) for (let i = 0; i < ARC_N; i++) {
             const r0 = rs[j]!, r1 = rs[j + 1]!;
-            if (j === 0) T.tri(W(0, i), W(r1, i), W(r1, i + 1), SLOT.WATER, UP, [1, d(r1), d(r1)]);
-            else T.face([W(r0, i), W(r1, i), W(r1, i + 1), W(r0, i + 1)], SLOT.WATER, UP, [d(r0), d(r1), d(r1), d(r0)]);
+            T.face([W(r0, i), W(r1, i), W(r1, i + 1), W(r0, i + 1)], SLOT.WATER, UP, [d(r0), d(r1), d(r1), d(r0)]);
           }
         }
         wall(arc, (i) => { const m = vec(-(arc[i]![0] + arc[i + 1]![0]) / 2, -(arc[i]![1] + arc[i + 1]![1]) / 2); return m; }, ([u, t], w) => [u * (1 - w), t * (1 - w)]);
