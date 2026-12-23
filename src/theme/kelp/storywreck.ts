@@ -15,7 +15,7 @@ const railAt = (x: number) => 0.34 + 0.16 * smooth(-0.55, -1, x) + 0.14 * smooth
 const hull = (s: number, x: number, v: number, k = 1): V => [x, 0.015 + (railAt(x) - 0.015) * v ** 1.5, s * beamAt(x) * Math.sin((v * Math.PI) / 2) ** 0.8 * k];
 /** A strake: one plank bent along the hull between heights v0 and v1, both faces, its ends broken off ragged. */
 function strake(b: Builder, lod: number, s: number, x0: number, x1: number, v0: number, v1: number, tone: RGB): void {
-  const n = Math.max(2, Math.round((x1 - x0) * (lod ? 4 : 7)));
+  const n = Math.max(2, Math.round((x1 - x0) * (lod ? 3 : 6)));
   const rows = Array.from({ length: n + 1 }, (_, i) => [v0, v1].map((v, k): V => {
     let x = x0 + ((x1 - x0) * i) / n;
     if (i === 0 && x0 > X0 + 0.01) x += k * 0.09 * rnd(Math.round(v0 * 9), s + 2) - 0.04;
@@ -26,7 +26,7 @@ function strake(b: Builder, lod: number, s: number, x0: number, x1: number, v0: 
   b.add(rows.map((r) => r.map((p): V => [p[0], p[1] + 0.004, p[2] - s * 0.028])), () => mulc(tone, 0.68), { out: [0, 0.3, -s] });
   if (!lod) b.add(rows.map((r): V[] => [r[1]!, [r[1]![0], r[1]![1] + 0.004, r[1]![2] - s * 0.028]]), () => mulc(tone, 1.18), { out: [0, 1, 0] });
 }
-const rib = (b: Builder, lod: number, s: number, x: number, top: number) => sweep(b, (lod ? [0, 0.5, 1] : [0, 0.25, 0.5, 0.75, 1]).map((t) => hull(s, x, t * top, 0.94)), circleSec(0.028, lod ? 3 : 4), (t) => mixc(DARKW, OLD, t), { up: [1, 0, 0], round: 0.5 });
+const rib = (b: Builder, lod: number, s: number, x: number, top: number) => sweep(b, (lod ? [0, 0.5, 1] : [0, 0.33, 0.67, 1]).map((t) => hull(s, x, t * top, 0.94)), circleSec(0.028, lod ? 3 : 4), (t) => mixc(DARKW, OLD, t), { up: [1, 0, 0], round: 0.5 });
 
 function wreck(b: Builder, lod: number): void {
   if (lod === 2) {

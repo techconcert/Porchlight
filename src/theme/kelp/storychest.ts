@@ -119,7 +119,7 @@ export const treasureChest: StoryProp = {
     const d = s.actor('diver').walk(0.2, 3.4, [s.entry(), s.entry(1.3), stand]).look(0, 0, 3.4).pose('reach', 3.8, 6.2);
     // the slam, the jump back, waiting, then taking the coin
     d.say('alarm', 6.7).hop(6.7, 1).walk(9.4, 10, [stand, back]).look(0, 0, 9.4).say('question', 11).walk(16.4, 17.2, [back, stand]).look(0, 0.4, 17.2).pose('reach', 17.3, 18.5)
-      .say('heart', 18.8).hold('coin', 18.3, 30).pose('cheer', 19.4, 22.6).hop(19.6, 3).walk(25.2, 29.6, [stand, s.entry(1.3), s.entry()]);
+      .say('heart', 18.8).hold('coin', 18.3, 30).look(0, 3, 19).pose('cheer', 19.4, 22.6).hop(19.6, 3).walk(25.2, 29.6, [stand, s.entry(1.3), s.entry()]);
     s.actor('coin').hide(0, 18.3);
     const k = (a: number, b: number) => smooth(a, b, t);
     // the lid: a rattle, creeping up, SLAM, a careful crack, shut again
