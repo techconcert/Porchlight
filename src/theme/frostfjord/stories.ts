@@ -5,7 +5,7 @@ import type { Character } from '../people';
 import type { Point, StoryKit, StoryProp } from '../stories';
 import { ball, rod, icon, TAU } from '../wildwood/storykit';
 import { frostCast } from './cast';
-import { pool, sledging, snowman } from './storysnow';
+import { openWater, pool, sledging, snowman } from './storysnow';
 
 const ICE = col(0x6fb4d6), SNOW = col(0xeaf1f7), WATER = col(0x0e2c44), OAK = col(0x7a5434), OAKD = col(0x4c3424), PALE = col(0xc9a878), IRON = col(0x5a626c);
 const FISH = col(0x7fa6b8), BELLY = col(0xf0ead8), ROAST = col(0xa85a24), GLAZE = col(0xd9842c), BONE = col(0xf2e8d0), HORN = col(0xe8d8b0), BRONZE = col(0xd9a441), RED = col(0xb0382c), CLOTH = col(0xe8dfc8), STONE = col(0x8c8678);
@@ -14,8 +14,8 @@ const [jarl, , shieldBearer, shipwright, weaver, , fishDrier] = frostCast as rea
 // ---------------------------------------------------------------------------------------------- ice fishing hole
 const HOLE: Point = [0, 0.16], STOOL: Point = [0, -0.4];
 function stool(b: Builder, x: number, z: number, lod: number): void {
-  for (let k = 0; k < 3; k++) { const a = (k / 3) * TAU + 0.5; rod(b, [x + Math.sin(a) * 0.085, -0.01, z + Math.cos(a) * 0.085], [x + Math.sin(a) * 0.04, 0.1, z + Math.cos(a) * 0.04], 0.03, OAKD); }
-  ball(b, [x, 0.105, z], [0.095, 0.022, 0.095], OAK, lod ? 4 : 7, lod ? 9 : 18);
+  for (let k = 0; k < (lod === 2 ? 0 : 3); k++) { const a = (k / 3) * TAU + 0.5; rod(b, [x + Math.sin(a) * 0.085, -0.01, z + Math.cos(a) * 0.085], [x + Math.sin(a) * 0.04, 0.1, z + Math.cos(a) * 0.04], 0.03, OAKD); }
+  ball(b, [x, 0.105, z], [0.095, 0.022, 0.095], OAK, lod === 2 ? 2 : lod ? 3 : 4, lod === 2 ? 6 : lod ? 8 : 12);
 }
 /** A plump cod lying along x, its middle at c. */
 function cod(b: Builder, [x, y, z]: V, s: number, lod: number): void {
@@ -31,17 +31,19 @@ const fishing: StoryProp = {
     const [hx, hz] = HOLE, winter = season === 'winter';
     // a round frozen pool with a snowy rim (winter), or a rock pool among pebbles (the rest of the year)
     if (winter) {
-      blob(b, [hx, 0.002, hz], [0.62, 0.022, 0.52], (_i, j) => mulc(ICE, j % 5 === 0 ? 1.08 : 1), { rows: lod ? 4 : 8, cols: lod ? 16 : 32 });
-      for (const [a, r] of [[2.2, 0.17], [2.6, 0.12], [3.7, 0.15], [4.6, 0.1], [1.2, 0.11]] as const) ball(b, [hx + Math.sin(a) * 0.63, 0.006, hz + Math.cos(a) * 0.53], [r * 1.25, r * 0.5, r], SNOW, lod ? 3 : 7, lod ? 7 : 14);
+      blob(b, [hx, 0.002, hz], [0.62, 0.022, 0.52], (_i, j) => mulc(ICE, j % 5 === 0 ? 1.08 : 1), { rows: lod === 2 ? 2 : lod ? 3 : 4, cols: lod === 2 ? 10 : lod ? 14 : 22 });
+      for (const [a, r] of lod === 2 ? [] : [[2.2, 0.17], [2.6, 0.12], [3.7, 0.15], [4.6, 0.1]] as const) ball(b, [hx + Math.sin(a) * 0.63, 0.006, hz + Math.cos(a) * 0.53], [r * 1.25, r * 0.5, r], SNOW, lod ? 3 : 4, lod ? 6 : 9);
     }
     // the hole: black water in a thick lip
-    blob(b, [hx, 0.03, hz], [0.25, 0.01, 0.22], () => WATER, { rows: 3, cols: lod ? 12 : 24 });
-    for (let k = 0; k < 12; k++) { const a = (k / 12) * TAU; ball(b, [hx + Math.sin(a) * 0.265, 0.028, hz + Math.cos(a) * 0.235], [0.058, winter ? 0.03 : 0.045, 0.052], winter ? mulc(SNOW, 0.97) : mulc(STONE, 0.85 + 0.12 * (k % 3)), lod ? 3 : 6, lod ? 6 : 10); }
+    openWater(b, [hx, 0.024, hz], 0.25, 0.22, 0.034, lod === 2 ? 3 : lod ? 5 : 8, lod === 2 ? 8 : lod ? 10 : 14, () => WATER);
+    const lip = lod === 2 ? 6 : 10;
+    for (let k = 0; k < lip; k++) { const a = (k / lip) * TAU; ball(b, [hx + Math.sin(a) * 0.265, 0.028, hz + Math.cos(a) * 0.235], [0.068, winter ? 0.032 : 0.045, 0.06], winter ? mulc(SNOW, 0.97) : mulc(STONE, 0.85 + 0.12 * (k % 3)), lod === 2 ? 2 : 3, lod === 2 ? 5 : lod ? 6 : 8); }
     stool(b, STOOL[0], STOOL[1], lod);
     // a bucket with two tails sticking out
-    sweep(b, [[0.4, 0, -0.26], [0.4, 0.13, -0.26]], circleSec(0.075, lod ? 8 : 16), (_t, m) => mulc(OAK, m % 3 ? 1 : 0.8), { up: [1, 0, 0], round: 0.2, scale: (t) => 0.85 + 0.15 * t });
-    for (const y of [0.03, 0.11]) sweep(b, [[0.4, y, -0.26], [0.4, y + 0.014, -0.26]], circleSec(0.079, lod ? 8 : 16), () => IRON, { up: [1, 0, 0], round: 0.3 });
-    blob(b, [0.4, 0.13, -0.26], [0.062, 0.006, 0.062], () => mulc(OAKD, 0.5), { rows: 2, cols: 12 });
+    if (lod === 2) return;
+    sweep(b, [[0.4, 0, -0.26], [0.4, 0.13, -0.26]], circleSec(0.075, lod ? 8 : 10), (_t, m) => mulc(OAK, m % 3 ? 1 : 0.8), { up: [1, 0, 0], round: 0.2, scale: (t) => 0.85 + 0.15 * t });
+    for (const y of [0.03, 0.11]) sweep(b, [[0.4, y, -0.26], [0.4, y + 0.014, -0.26]], circleSec(0.079, lod ? 6 : 10), () => IRON, { up: [1, 0, 0], round: 0.3 });
+    blob(b, [0.4, 0.13, -0.26], [0.062, 0.006, 0.062], () => mulc(OAKD, 0.5), { rows: 2, cols: 8 });
     for (const d of [-1, 1]) for (const e of [-1, 1]) rod(b, [0.4 + d * 0.025, 0.12, -0.26], [0.4 + d * 0.025 + e * 0.028, 0.21, -0.26 + d * 0.015], 0.026, mulc(FISH, 0.9), 0.3);
   },
   moving: {
@@ -83,30 +85,32 @@ function flipper(b: Builder): void {
 const TOP = 0.21, BENCH = 0.11, ROASTAT: V = [0, TOP, 0.07];
 /** A golden roast on its board, centred on the board's foot. */
 function roast(b: Builder, lod: number): void {
-  blob(b, [0, 0.075, 0], [0.13, 0.072, 0.085], (i) => (i < 4 ? GLAZE : ROAST), { rows: lod ? 5 : 10, cols: lod ? 9 : 18 });
-  for (const d of [-1, 1]) { rod(b, [d * 0.09, 0.085, 0], [d * 0.185, 0.13, 0], 0.032, BONE, 0.8); ball(b, [d * 0.19, 0.133, 0], 0.024, BONE, 5, 8); ball(b, [d * 0.115, 0.093, 0], [0.04, 0.038, 0.044], ROAST, 6, 10); }
+  blob(b, [0, 0.075, 0], [0.13, 0.072, 0.085], (i) => (i < 4 ? GLAZE : ROAST), { rows: lod ? 4 : 6, cols: lod ? 8 : 12 });
+  for (const d of [-1, 1]) { rod(b, [d * 0.09, 0.085, 0], [d * 0.185, 0.13, 0], 0.032, BONE, 0.8); ball(b, [d * 0.19, 0.133, 0], 0.024, BONE, 3, 6); ball(b, [d * 0.115, 0.093, 0], [0.04, 0.038, 0.044], ROAST, 3, 7); }
 }
 function board(b: Builder, x0: number, x1: number, y: number, z: number, w: number, lod: number): void {
+  if (lod === 2) { beam(b, [x0, y - 0.018, z], [x1, y - 0.018, z], w, 0.036, 0.012, () => OAK, { up: [0, 1, 0] }); return; }
   for (let k = 0; k < 3; k++) { const dz = (k - 1) * (w / 3); beam(b, [x0, y - 0.018, z + dz], [x1 - 0.012 * k, y - 0.018, z + dz], w / 3 - 0.004, 0.036, 0.012, (t, m) => mulc(OAK, (k === 1 ? 1.12 : 0.98) * (m % 4 === 0 ? 0.85 : 1) * (1 + 0.07 * Math.sin(t * 31 + k * 2))), { up: [0, 1, 0] }); }
-  if (lod < 2) for (const x of [x0, x1]) for (let k = 0; k < 3; k++) ball(b, [x, y - 0.018, z + (k - 1) * (w / 3)], [0.006, 0.012, w / 9], PALE, 3, 8);
+  if (lod === 0) for (const x of [x0, x1]) for (let k = 0; k < 3; k++) ball(b, [x, y - 0.018, z + (k - 1) * (w / 3)], [0.006, 0.012, w / 9], PALE, 2, 5);
 }
 const feast: StoryProp = {
-  id: 'feast', label: 'Feast table', cells: 1, where: 'land', near: 'home', rest: [70, 160], length: 36, hours: [[17, 23]],
+  id: 'feast', label: 'Feast table', cells: 1, where: 'land', near: 'home', face: 'away', rest: [70, 160], length: 36, hours: [[17, 23]],
   icon: icon('M2 12h20M5 12v8M19 12v8M8 12a4 3 0 0 1 8 0M4 4c0 4 2 5 5 5'),
   build(b, { lod }) {
     board(b, -0.62, 0.62, TOP, 0, 0.3, lod);
-    for (const x of [-0.45, 0.45]) { for (const z of [-0.11, 0.11]) rod(b, [x, -0.01, z * 1.25], [x, TOP - 0.02, z * 0.7], 0.05, OAKD); rod(b, [x, 0.07, -0.1], [x, 0.07, 0.1], 0.03, OAKD); }
+    for (const x of lod === 2 ? [] : [-0.45, 0.45]) { for (const z of [-0.11, 0.11]) rod(b, [x, -0.01, z * 1.25], [x, TOP - 0.02, z * 0.7], 0.05, OAKD); rod(b, [x, 0.07, -0.1], [x, 0.07, 0.1], 0.03, OAKD); }
     board(b, -0.6, 0.6, BENCH, -0.28, 0.13, lod);
-    for (const x of [-0.45, 0.45]) rod(b, [x, -0.01, -0.28], [x, BENCH - 0.02, -0.28], 0.06, OAKD);
+    for (const x of lod === 2 ? [-0.45] : [-0.45, 0.45]) rod(b, [x, -0.01, -0.28], [x, BENCH - 0.02, -0.28], 0.06, OAKD);
     for (const s of [-1, 1]) { stool(b, s * 0.82, 0, lod); }
+    if (lod === 2) { beam(b, [-0.5, TOP + 0.006, 0], [0.5, TOP + 0.006, 0], 0.1, 0.012, 0.004, () => RED, { up: [0, 1, 0] }); return; }
     // a red runner, loaves, cheese, bowls and a tall jug
     board(b, -0.52, 0.52, TOP + 0.006, -0.02, 0.1, 2);
     beam(b, [-0.5, TOP + 0.006, -0.02], [0.5, TOP + 0.006, -0.02], 0.1, 0.01, 0.004, () => RED, { up: [0, 1, 0] });
-    for (const [x, z] of [[-0.36, 0.06], [0.33, -0.07]] as const) ball(b, [x, TOP + 0.03, z], [0.075, 0.038, 0.048], col(0xd99a44), lod ? 4 : 8, lod ? 8 : 14);
-    ball(b, [0.4, TOP + 0.028, 0.07], [0.058, 0.03, 0.058], col(0xf6cc48), 6, 14);
-    for (const [x, z] of [[-0.22, -0.08], [0.2, 0.08], [-0.48, -0.03]] as const) { ball(b, [x, TOP + 0.016, z], [0.045, 0.022, 0.045], PALE, 5, 12); ball(b, [x, TOP + 0.033, z], [0.034, 0.008, 0.034], col(0x9a6a2c), 3, 10); }
-    sweep(b, [[0.13, TOP, -0.09], [0.13, TOP + 0.07, -0.09], [0.13, TOP + 0.12, -0.09]], circleSec(0.04, lod ? 7 : 14), () => col(0x8a6a52), { up: [1, 0, 0], round: 0.6, scale: (u) => 1 - 0.35 * u * u });
-    ball(b, [ROASTAT[0], TOP + 0.01, ROASTAT[2]], [0.17, 0.014, 0.11], PALE, 4, 18);
+    for (const [x, z] of [[-0.36, 0.06], [0.33, -0.07]] as const) ball(b, [x, TOP + 0.03, z], [0.075, 0.038, 0.048], col(0xd99a44), lod ? 3 : 4, lod ? 7 : 10);
+    ball(b, [0.4, TOP + 0.028, 0.07], [0.058, 0.03, 0.058], col(0xf6cc48), 3, 8);
+    for (const [x, z] of [[-0.22, -0.08], [0.2, 0.08], [-0.48, -0.03]] as const) { ball(b, [x, TOP + 0.016, z], [0.045, 0.022, 0.045], PALE, 2, 8); ball(b, [x, TOP + 0.033, z], [0.034, 0.008, 0.034], col(0x9a6a2c), 2, 7); }
+    sweep(b, [[0.13, TOP, -0.09], [0.13, TOP + 0.07, -0.09], [0.13, TOP + 0.12, -0.09]], circleSec(0.04, lod ? 6 : 9), () => col(0x8a6a52), { up: [1, 0, 0], round: 0.6, scale: (u) => 1 - 0.35 * u * u });
+    ball(b, [ROASTAT[0], TOP + 0.01, ROASTAT[2]], [0.17, 0.014, 0.11], PALE, 3, 12);
   },
   moving: {
     roast: (b) => { const xf = b.xf; b.xf = (p) => xf([p[0] + ROASTAT[0], p[1] + ROASTAT[1], p[2] + ROASTAT[2]]); roast(b, 0); b.xf = xf; },
