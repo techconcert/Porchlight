@@ -501,7 +501,7 @@ attachPointer({
   onRemove: (v) => photo.active || (toolbar.tool === 'raise' || toolbar.tool === 'lower' ? lift(v, toolbar.tool === 'lower') : remove(v)), // (right-click or long-press: the inverse of the tool)
 });
 
-let lastNow = 0, ringTown: unknown = null, ringVersion = -1;
+let lastNow = 0, ringTown: unknown = null, ringVersion = -1, warm = 0; // 0 shaders not asked for, 1 compiling, 2 ready
 view.renderer.setAnimationLoop((now) => {
   const dtMs = Math.min(now - lastNow, 100);
   clock.update(dtMs);
@@ -577,6 +577,9 @@ view.renderer.setAnimationLoop((now) => {
   if (w.peds.occupiedChanged) { w.peds.occupiedChanged = false; w.town.setHomeOccupied(w.peds.occupied); pools.touch(); }
   pools.update(light.home, light.shop);
   debug.frame(w.peds, w.traffic);
+  // The first frame only asks for the shaders, so the driver can build them side by side instead of one at a time as the first draw meets them.
+  if (!warm) { warm = 1; void view.renderer.compileAsync(view.scene, view.camera).finally(() => { warm = 2; }); }
+  if (warm < 2) return;
   if (!photo.render()) { view.renderer.render(view.scene, view.camera); book.afterRender(); } // (#78)
 });
 

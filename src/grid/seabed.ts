@@ -73,13 +73,13 @@ function blur(src: Float32Array, W: number, H: number, sigma: number): Float32Ar
   const acc = new Float64Array(W), across = new Float32Array(W * H), out = new Float32Array(W * H), row = new Float32Array(W + 2 * taps);
   for (let j = 0; j < H; j++) { // along the row: the row padded with its clamped ends
     for (let i = 0; i < row.length; i++) row[i] = src[j * W + Math.min(W - 1, Math.max(0, i - taps))]!;
-    acc.fill(0);
-    for (let k = 0; k <= 2 * taps; k++) { const w = kern[k]!; for (let i = 0; i < W; i++) acc[i] = acc[i]! + w * row[i + k]!; }
+    for (let i = 0; i < W; i++) acc[i] = kern[taps]! * row[i + taps]!;
+    for (let k = 0; k < taps; k++) { const w = kern[k]!, m = 2 * taps - k; for (let i = 0; i < W; i++) acc[i] = acc[i]! + w * (row[i + k]! + row[i + m]!); } // (the kernel is symmetric: one multiply for two taps)
     for (let i = 0; i < W; i++) across[j * W + i] = acc[i]! / ksum;
   }
   for (let j = 0; j < H; j++) { // down the columns: the rows above and below, clamped
-    acc.fill(0);
-    for (let k = -taps; k <= taps; k++) { const w = kern[k + taps]!, from = Math.min(H - 1, Math.max(0, j + k)) * W; for (let i = 0; i < W; i++) acc[i] = acc[i]! + w * across[from + i]!; }
+    for (let i = 0; i < W; i++) acc[i] = kern[taps]! * across[j * W + i]!;
+    for (let k = 1; k <= taps; k++) { const w = kern[taps + k]!, up = Math.max(0, j - k) * W, down = Math.min(H - 1, j + k) * W; for (let i = 0; i < W; i++) acc[i] = acc[i]! + w * (across[up + i]! + across[down + i]!); }
     for (let i = 0; i < W; i++) out[j * W + i] = acc[i]! / ksum;
   }
   return out;
