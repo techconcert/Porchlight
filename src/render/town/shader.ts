@@ -1,4 +1,4 @@
-import { DoubleSide, type MeshLambertMaterial, type Vector4 } from 'three';
+import { BackSide, DoubleSide, type MeshLambertMaterial, type Vector4 } from 'three';
 import { theme } from '../../theme';
 import { withPools } from '../pools';
 import { withWet } from '../wet';
@@ -85,7 +85,9 @@ export const BANK_LIT = 151;
  */
 export function patchTownMaterial(m: MeshLambertMaterial, glow: Record<string, { value: unknown }>, clip: number | null, tint: { value: Vector4 } | null): void {
   // Frostfjord (#188): snow roofs and eaves have no closed underside, so the default back-face shadow pass left only a ring outline with a lit middle; render both faces there (other worlds keep the default, Bay stays byte-identical).
-  Object.defineProperty(m, 'shadowSide', { get: () => (theme().id === 'frostfjord' ? DoubleSide : null), set: () => {}, configurable: true });
+  Object.defineProperty(m, 'shadowSide', { get: () => (theme().id === 'frostfjord' ? DoubleSide : BackSide), set: () => {}, configurable: true });
+  // Both sides are drawn, so the back of a thin edge is never a gap; the back is lit like the front (no flipped normal), which also keeps leaves modelled with two faces one colour.
+  m.side = DoubleSide;
   m.customProgramCacheKey = () => `town${clip ?? 'x'}${tint ? 't' : ''}`;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, glow);
@@ -95,6 +97,7 @@ export function patchTownMaterial(m: MeshLambertMaterial, glow: Record<string, {
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLit = lit;\nvBid = bid;\nvWp = (modelMatrix * vec4(position, 1.0)).xyz;');
     if (clip !== null) sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>\nif (texture2D(uTier, vec2((floor(tq + 0.5) + 0.5) / uTierN, 0.5)).r > ${clip.toFixed(2)}) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);`);
     sh.fragmentShader = sh.fragmentShader
+      .replace('#include <normal_fragment_begin>', '#undef DOUBLE_SIDED\n#include <normal_fragment_begin>')
       .replace('#include <common>', '#include <common>\n' + RIVER_TINT + 'varying float vLit;\nvarying float vBid;\nuniform sampler2D uOcc;\nuniform vec2 uOccN;\nuniform float uHome;\nuniform float uShop;\nuniform vec3 uGlow;\nvarying vec3 vWp;\nuniform float uTime;\nuniform vec3 uWater;\nuniform vec3 uGround;' + (tint ? '\nuniform vec4 uTint;' : ''))
       .replace('#include <color_fragment>', '#include <color_fragment>\nif (vLit > 150.0) diffuseColor.rgb *= mix(vec3(1.0), uGround, clamp((vLit - 150.0) / 50.0, 0.0, 1.0));')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat kLit = abs(vLit);\nfloat occ = vLit < 0.0 ? 1.0 : texture2D(uOcc, (vec2(mod(floor(vBid + 0.5), uOccN.x), floor(floor(vBid + 0.5) / uOccN.x)) + 0.5) / uOccN).r;\ntotalEmissiveRadiance += (vLit == 0.0 || vLit > 50.0) ? vec3(0.0) : uGlow * occ * smoothstep(kLit - 0.08, kLit, vLit < 0.0 ? uShop : uHome);')
