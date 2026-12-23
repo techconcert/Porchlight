@@ -13,7 +13,7 @@ import { GRID, MAP, PLACES, areaPath, centre, fitMap, step, type Fit } from './w
 const css = `
 #worlds { --ink: #3f2f49; --paper: #fff6e3; --edge: #c59a68; --ember: #ffc66b; position: fixed; inset: 0; z-index: 30; overflow: hidden; background: #6f9aa6; color: var(--ink); font: 600 .875rem/1.35 ui-rounded, 'SF Pro Rounded', system-ui, sans-serif; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; transition: opacity .4s ease-out; }
 #worlds.gone { opacity: 0; pointer-events: none; }
-#worlds .back { position: absolute; inset: -32px; background-size: cover; background-position: center; filter: blur(16px) brightness(.85); }
+#worlds .back { position: absolute; inset: -32px; background-size: 100% 100%; filter: blur(14px) brightness(.9); }
 #worlds .view { position: absolute; left: 0; top: 0; width: 100%; overflow: hidden; scrollbar-width: none; overscroll-behavior: contain; }
 #worlds .view::-webkit-scrollbar { display: none; }
 #worlds.swipe .view { overflow-x: auto; scroll-snap-type: x proximity; }
@@ -28,7 +28,7 @@ const css = `
 #worlds svg .glow { fill: none; stroke: #ffc15e; stroke-width: 18; opacity: .85; filter: url(#soft); }
 #worlds svg .line { fill: none; stroke: #fff3cf; stroke-width: 3; opacity: .9; }
 #worlds svg .mist { fill: rgb(240 244 248 / 62%); filter: url(#soft); }
-#worlds .lbl { position: absolute; transform: translate(-50%, -50%); display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; margin: 0; padding: 0 9px; border: 0; background: none; color: inherit; font: 700 .875rem/1.2 inherit; font-family: inherit; white-space: nowrap; cursor: pointer; touch-action: manipulation; scroll-snap-align: none center; transition: opacity .3s; }
+#worlds .lbl { position: absolute; transform: translate(-50%, -50%); display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; margin: 0; padding: 0 9px; border: 0; background: none; color: inherit; font-family: inherit; font-size: .875rem; font-weight: 700; line-height: 1.2; white-space: nowrap; cursor: pointer; touch-action: manipulation; scroll-snap-align: none center; transition: opacity .3s; }
 #worlds .lbl span { position: relative; display: block; padding: .28em .7em .32em; border-radius: .5em; background: var(--paper); box-shadow: inset 0 0 0 1.5px var(--edge), 0 2px 6px rgb(45 25 40 / 38%); transition: transform .15s, background .15s; }
 #worlds .lbl span::before, #worlds .lbl span::after { content: ""; position: absolute; top: 22%; bottom: -12%; width: 11px; z-index: -1; background: #e2c08e; }
 #worlds .lbl span::before { right: calc(100% - 4px); clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 45% 50%); }
@@ -46,8 +46,10 @@ const css = `
 #worlds .panel { position: absolute; left: 50%; bottom: max(12px, env(safe-area-inset-bottom)); transform: translateX(-50%); box-sizing: border-box; display: flex; align-items: center; gap: 20px; width: min(600px, calc(100% - 24px)); padding: 12px 14px 12px 22px; border-radius: 24px; background: var(--paper); box-shadow: inset 0 0 0 1.5px var(--edge), inset 0 0 0 5px var(--paper), inset 0 0 0 6px rgb(197 154 104 / 45%), 0 8px 26px rgb(40 22 40 / 36%); }
 #worlds .panel .txt { flex: 1; min-width: 0; }
 #worlds h2 { margin: 0; font-size: 1.3125rem; line-height: 1.2; }
+#worlds .stage.sides { mask-image: linear-gradient(90deg, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
+#worlds .stage.ends { mask-image: linear-gradient(transparent, #000 28px, #000 calc(100% - 28px), transparent); }
 #worlds .panel p { margin: 2px 0 0; font-size: .9375rem; font-weight: 500; text-wrap: balance; }
-#worlds .go { flex: none; min-width: 132px; min-height: 48px; padding: 0 26px; border: 0; border-radius: 999px; background: var(--ink); color: var(--paper); font: 700 1rem/1 inherit; font-family: inherit; box-shadow: 0 3px 8px rgb(40 22 40 / 30%); cursor: pointer; touch-action: manipulation; }
+#worlds .go { flex: none; min-width: 132px; min-height: 48px; padding: 0 26px; border: 0; border-radius: 999px; background: var(--ink); color: var(--paper); font-family: inherit; font-size: 1.0625rem; font-weight: 700; box-shadow: 0 3px 8px rgb(40 22 40 / 30%); cursor: pointer; touch-action: manipulation; }
 #worlds .go:hover { background: #5a4468; }
 #worlds .go:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 #worlds .go:disabled { background: #d9cdbb; box-shadow: none; cursor: default; }
@@ -59,7 +61,7 @@ const css = `
 #worlds.busy .lbl { opacity: 0; }
 @media (max-width: 560px) {
   #worlds .panel { flex-direction: column; align-items: stretch; gap: 8px; padding: 12px 16px 14px; text-align: center; }
-  #worlds .panel p { min-height: 2.7em; }
+  #worlds .panel p { display: flex; align-items: center; justify-content: center; min-height: 2.7em; }
 }
 @media (orientation: landscape) and (max-height: 500px) {
   #worlds header { padding: 4px 12px 4px 9px; gap: 7px; border-radius: 13px; }
@@ -195,8 +197,10 @@ export async function runIntro(mode: 'picker' | 'full'): Promise<IntroResult> {
     fit = fitMap(root.clientWidth, root.clientHeight, panel.offsetHeight + parseFloat(getComputedStyle(panel).bottom) + 6);
     root.classList.toggle('swipe', fit.swipe);
     view.style.height = `${fit.h}px`;
+    stage.classList.toggle('sides', fit.x > 1); // (a picture short of the screen's edge fades into its own blur)
+    stage.classList.toggle('ends', fit.y > 1);
     Object.assign(stage.style, { left: `${fit.x}px`, top: `${fit.y}px`, width: `${MAP.w * fit.s}px`, height: `${MAP.h * fit.s}px` });
-    less.style.top = more.style.top = `${fit.h / 2 - 23}px`;
+    less.style.top = more.style.top = `${fit.h * 0.22 - 23}px`;
     scrollToAt(false);
     hint();
   };
@@ -253,7 +257,7 @@ export async function runIntro(mode: 'picker' | 'full'): Promise<IntroResult> {
       labels[i]!.addEventListener('focus', () => { if (labels[i]!.matches(':focus-visible')) select(i, { scroll: true }); });
     });
     go.addEventListener('click', activate);
-    view.addEventListener('keydown', (e) => {
+    root.addEventListener('keydown', (e) => {
       const to = step(at, e.key);
       if (!/^(Arrow|Home|End)/.test(e.key)) return;
       e.preventDefault();
