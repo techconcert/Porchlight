@@ -574,7 +574,6 @@ export class Town {
     return s ? place(this.pctx, s.key, s.make, q, slot, s.pick, s.vid, g, slot > 0 ? this.ceilingOver(q, slot, tier) : undefined) : false;
   }
 
-  /** Stilts of a cell: posts, beams and the soffit under the floor above (theme/bay/kit/stilts.ts). Returns false if the cell holds none. */
   private ceilings = new WeakMap<RoofCellInfo, ((x: number, z: number) => number)[]>();
   /** The roof standing on cell (q, slot), if any, as a height limit for the cell's parts. */
   private ceilingOver(q: number, slot: number, tier: number): ((x: number, z: number) => number) | undefined {
@@ -584,6 +583,7 @@ export class Town {
     return (made[tier] ??= roofCeiling(up, cellWarp(this.pctx, q, up.slot, up.vid), tier));
   }
 
+  /** Stilts of a cell: posts, beams and the soffit under the floor above (theme/bay/kit/stilts.ts). Returns false if the cell holds none. */
   private appendStilts(q: number, slot: number, g: Geo, tier: number): boolean {
     let any = false;
     for (const s of stiltSpecs(this.ctx, q, slot, tier)) any = place(this.pctx, s.key, s.make, q, slot, s.pick, s.vid, g) || any;

@@ -53,5 +53,5 @@ describe('wall parts stay under the roof over them', () => {
     w.dispose();
     expect(verts).toBeGreaterThan(1000);
     expect(parts).toBe(0);
-  }, 60000);
+  });
 });
