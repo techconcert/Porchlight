@@ -137,21 +137,21 @@ const HY = 0.17, HR = 0.25, HZ = 0.1;
 const LIME = col(0x8ee03c), ROCK = col(0x8a5440);
 /** A craggy boulder: a lumpy ball, banded like the rock round it. */
 function boulder(b: Builder, x: number, z: number, r: number, h: number, lod: number, k: number): void {
-  const R = lod === 2 ? 3 : lod ? 5 : 8, C = lod === 2 ? 5 : lod ? 8 : 13;
+  const R = lod === 2 ? 3 : lod ? 4 : 5, C = lod === 2 ? 5 : lod ? 7 : 9;
   b.add(Array.from({ length: R + 1 }, (_, i) => Array.from({ length: C }, (_, j): V => { const th = (i / R) * Math.PI * 0.62, a = (j / C) * TAU, q = 1 + Math.sin(th) * (0.17 * Math.sin(a * 3 + k + th * 4) + 0.1 * Math.sin(a * 5 - th * 7 + k)); return [x + Math.sin(th) * Math.cos(a) * r * q, h * ((Math.cos(th) + 0.36) / 1.36) * (1 + 0.06 * Math.sin(a * 4 + k) * Math.sin(th)) - 0.008, z + Math.sin(th) * Math.sin(a) * r * q]; })), (i, j) => mulc(ROCK, (i % 2 ? 1.08 : 0.86) * (1 + 0.07 * Math.sin(j * 2.3 + k))), { wrapJ: true, inside: [x, 0, z] });
 }
 function collar(b: Builder, lod: number): void {
-  const n = lod === 2 ? 8 : lod ? 14 : 28;
+  const n = lod === 2 ? 8 : lod ? 12 : 18;
   // an open ring of a wall round a dark shaft, with a lip of bright metal
   b.add([[HR + 0.05, 0], [HR + 0.02, HY - 0.02], [HR, HY], [HR - 0.06, HY], [HR - 0.075, HY - 0.03], [HR - 0.09, 0.02]].map(([r, y]) => Array.from({ length: n }, (_, j): V => [Math.cos((j / n) * TAU) * r!, y!, HZ + Math.sin((j / n) * TAU) * r!])), (i) => (i === 0 ? GOLD : i < 4 ? STEEL : DARK), { wrapJ: true, inside: [0, -0.3, HZ] });
   drum(b, [0, HZ], 0, 0.02, HR - 0.08, col(0x14181c), n);
-  if (lod === 0) for (let k = 0; k < 8; k++) { const a = (k / 8) * TAU + 0.2; ball(b, [Math.cos(a) * (HR + 0.035), 0.075, HZ + Math.sin(a) * (HR + 0.035)], 0.018, DARK, 3, 6); }
+  if (lod === 0) for (let k = 0; k < 5; k++) { const a = (k / 5) * TAU + 0.2; ball(b, [Math.cos(a) * (HR + 0.035), 0.075, HZ + Math.sin(a) * (HR + 0.035)], 0.018, DARK, 3, 6); }
 }
 /** The lid, shut: a domed cap with a wheel, plated and ribbed underneath. Its hinge is at the back of the collar. */
 function cap(b: Builder, lod: number): void {
-  const n = lod ? 14 : 28;
+  const n = lod ? 10 : 16;
   b.add([[HR - 0.02, HY], [HR - 0.015, HY + 0.035], [HR - 0.07, HY + 0.065], [0.09, HY + 0.085], [0, HY + 0.09]].map(([r, y]) => Array.from({ length: n }, (_, j): V => [Math.cos((j / n) * TAU) * r!, y!, HZ + Math.sin((j / n) * TAU) * r!])), (i) => (i === 1 ? ORANGE : mulc(WHITE, 0.92)), { wrapJ: true, inside: [0, HY - 0.3, HZ] });
-  sweep(b, Array.from({ length: n + 1 }, (_, i): V => [Math.cos((i / n) * TAU) * 0.09, HY + 0.12, HZ + Math.sin((i / n) * TAU) * 0.09]), circleSec(0.018, lod ? 5 : 8), () => ORANGE, { up: [0, 1, 0] });
+  sweep(b, Array.from({ length: n + 1 }, (_, i): V => [Math.cos((i / n) * TAU) * 0.09, HY + 0.12, HZ + Math.sin((i / n) * TAU) * 0.09]), circleSec(0.018, 5), () => ORANGE, { up: [0, 1, 0] });
   for (const a of [0, Math.PI / 2]) rod(b, [-Math.cos(a) * 0.09, HY + 0.12, HZ - Math.sin(a) * 0.09], [Math.cos(a) * 0.09, HY + 0.12, HZ + Math.sin(a) * 0.09], 0.022, ORANGE);
   rod(b, [0, HY + 0.08, HZ], [0, HY + 0.125, HZ], 0.035, STEEL);
   b.add([0, 0.09, HR - 0.02].map((r) => Array.from({ length: n }, (_, j): V => [Math.cos((j / n) * TAU) * r, HY, HZ + Math.sin((j / n) * TAU) * r])), (i) => (i === 1 ? DARK : STEEL), { wrapJ: true, out: [0, -1, 0] });
@@ -236,7 +236,7 @@ function domelet(b: Builder, lod: number): void {
 }
 /** A round green mat, the bag of clubs and a tall flag. */
 function teeing(b: Builder, lod: number): void {
-  const [x, z] = TEE, n = lod === 2 ? 8 : lod ? 14 : 26;
+  const [x, z] = TEE, n = lod === 2 ? 8 : lod ? 12 : 18;
   drum(b, [x + 0.08, z], 0, 0.02, 0.3, col(0x2fa866), n);
   if (lod < 2) { rod(b, [x + 0.2, 0.01, z], [x + 0.2, 0.05, z], 0.018, WHITE); if (lod === 0) drum(b, [x + 0.08, z], 0.014, 0.024, 0.23, col(0x3cbc74), n); }
   const bx = x - 0.24, bz = z - 0.22;
@@ -269,7 +269,7 @@ const golfTee: StoryProp = {
   icon: icon('M10 21V3l8 3-8 4M6 21h9M16 17.5a1 1 0 1 0 2 0 1 1 0 0 0-2 0z'),
   build(b, { lod }) { teeing(b, lod); domelet(b, lod); },
   moving: {
-    ball(b) { ball(b, [TEE[0] + 0.2, 0.05 + BR, TEE[1]], BR, WHITE, 8, 12); },
+    ball(b) { ball(b, [TEE[0] + 0.2, 0.05 + BR, TEE[1]], BR, WHITE, 5, 8); },
   },
   cast: { golfer: { person: redCast[0]! }, pal: { person: redCast[1]! }, rover: { thing: (b) => fetcher(b, 0) }, iron: { thing: club } },
   play(s, t) {
@@ -302,4 +302,72 @@ const golfTee: StoryProp = {
   },
 };
 
-export const reddustStories: StoryKit = { props: [supplyDrop, oddHatch, golfTee] };
+// ---------------------------------------------------------------------------------------------- survey robot
+const DOCK: Point = [-0.55, 0.05], PIT: Point = [0.42, 0.4], YELLOW = col(0xffcc18), SOFT = col(0xe8b878);
+/** The soft sand: a ragged pale patch in ripples. */
+function pit(b: Builder, lod: number): void {
+  const [x, z] = PIT, n = lod === 2 ? 9 : lod ? 14 : 24, R = lod === 2 ? 2 : lod ? 4 : 7;
+  b.add(Array.from({ length: R + 1 }, (_, i) => Array.from({ length: n }, (_, j): V => { const a = (j / n) * TAU, r = 0.46 * (i / R) * (1 + 0.13 * Math.sin(a * 3 + 1) + 0.07 * Math.sin(a * 7)); return [x + Math.cos(a) * r, i === R ? 0.002 : 0.022 + 0.012 * (i % 2 ? 1 : -0.4), z + Math.sin(a) * r * 0.85]; })), (i) => mulc(SOFT, i % 2 ? 1.08 : 0.86), { wrapJ: true, out: [0, 1, 0] });
+}
+function dock(b: Builder, lod: number): void {
+  const [x, z] = DOCK, n = lod === 2 ? 8 : lod ? 12 : 22;
+  drum(b, DOCK, 0, 0.022, 0.25, DARK, n);
+  if (lod < 2) drum(b, DOCK, 0.015, 0.05, 0.19, CYAN, n);
+  rod(b, [x - 0.24, 0, z - 0.2], [x - 0.24, 0.55, z - 0.2], 0.035, STEEL);
+  sweep(b, [[x - 0.4, 0.55, z - 0.22], [x - 0.08, 0.63, z - 0.18]], squircle(1, lod ? 2 : 3).map(([u, v]): [number, number] => [u * 0.12, v * 0.016]), () => col(0x2b4a8a), { up: [0, 1, 0.4], round: 0.4 });
+}
+/** The robot, standing on the dock and facing +x: four fat wheels, a yellow body and one big eye on a neck. */
+function bot(b: Builder, lod: number): void {
+  const [x, z] = DOCK, n = lod ? 8 : 12;
+  sweep(b, [[x - 0.15, 0.17, z], [x, 0.17, z], [x + 0.15, 0.17, z]], squircle(1, lod ? 2 : 3).map(([u, v]): [number, number] => [u * 0.13, v * 0.085]), () => YELLOW, { up: [0, 1, 0], round: 0.6 });
+  for (const s of [-1, 1]) for (const dx of [-0.12, 0.12]) { sweep(b, [[x + dx, 0.09, z + s * 0.12], [x + dx, 0.09, z + s * 0.2]], circleSec(0.075, n), () => DARK, { up: [0, 1, 0], round: 0.5 }); ball(b, [x + dx, 0.09, z + s * 0.205], [0.03, 0.03, 0.012], WHITE, 3, 7); }
+  rod(b, [x + 0.08, 0.24, z], [x + 0.1, 0.4, z], 0.035, STEEL);
+  ball(b, [x + 0.11, 0.45, z], [0.095, 0.085, 0.105], WHITE, 6, 12);
+  ball(b, [x + 0.19, 0.45, z + 0.012], [0.035, 0.055, 0.06], DARK, 5, 10);
+  ball(b, [x + 0.217, 0.458, z + 0.018], [0.016, 0.028, 0.03], CYAN, 4, 8);
+  rod(b, [x - 0.1, 0.24, z - 0.07], [x - 0.14, 0.44, z - 0.07], 0.012, STEEL);
+  ball(b, [x - 0.14, 0.45, z - 0.07], 0.028, RED, 4, 7);
+}
+/** Its arm, from the shoulder on the camera side: two joints and a two-fingered claw, held up. */
+function botArm(b: Builder): void {
+  const x = DOCK[0] - 0.02, z = DOCK[1] + 0.15;
+  rod(b, [x, 0.22, z], [x - 0.08, 0.36, z + 0.03], 0.035, YELLOW);
+  rod(b, [x - 0.08, 0.36, z + 0.03], [x, 0.49, z + 0.04], 0.028, STEEL);
+  ball(b, [x - 0.08, 0.36, z + 0.03], 0.03, DARK, 4, 7);
+  for (const s of [-1, 1]) rod(b, [x, 0.49, z + 0.04], [x + s * 0.045, 0.56, z + 0.04], 0.022, ORANGE);
+}
+const surveyBot: StoryProp = {
+  id: 'surveybot', label: 'Survey robot', cells: 1, where: 'land', rest: [70, 160], length: 30,
+  icon: icon('M5 16h11v-5H5zM7 19.5a1.5 1.5 0 1 0 .1 0M14 19.5a1.5 1.5 0 1 0 .1 0M13 11V7M13 4.5a2 2 0 1 0 .1 0M5 12 3 8l2-3'),
+  build(b, { lod }) { dock(b, lod); pit(b, lod); },
+  moving: { bot: (b) => bot(b, 1), arm: botArm },
+  cast: { one: { person: redCast[3]! }, two: { person: redCast[4]! } },
+  play(s, t) {
+    const k = (t0: number, t1: number) => { const u = Math.min(1, Math.max(0, (t - t0) / (t1 - t0))); return u * u * (3 - 2 * u); };
+    // out over the sand, stuck and sinking; freed with a jump; a dance; home
+    const stuck = k(4.5, 6) * (1 - k(16.6, 17)), go = k(1.5, 4.8), out = k(16.6, 18), home = k(25, 29);
+    const x = DOCK[0] + (PIT[0] - DOCK[0]) * go * (1 - home) + 0.14 * out * (1 - home), z = DOCK[1] + (PIT[1] - DOCK[1]) * go * (1 - home);
+    const strain = t > 6 && t < 16.6 ? Math.sin(t * 14) * 0.02 : 0;
+    const hop = (t0: number, h: number) => { const u = (t - t0) / 1.2; return u > 0 && u < 1 ? 4 * h * u * (1 - u) : 0; };
+    const y = -0.075 * stuck + hop(16.7, 0.35) + hop(19, 0.2) + hop(20.3, 0.2);
+    const yaw = -0.35 * go + 0.35 * k(16.6, 18) + TAU * 3 * k(19, 23) + Math.PI * (k(24, 25) - k(29, 29.8));
+    s.part('bot').move(0, 0, x - DOCK[0] + strain, y, z - DOCK[1]).turn(0, 0, 0, yaw, 0.22 * stuck);
+    const wave = (t > 7 && t < 14 ? Math.sin(t * 6) * 0.7 : 0) + (t > 18.5 && t < 23.5 ? Math.sin(t * 9) * 0.5 : 0);
+    s.part('arm').follow('bot', 0, 99, [DOCK[0] - 0.02, 0.22, DOCK[1] + 0.15]).turn(0, 0, 0, yaw, wave + 0.22 * stuck);
+    for (let q = 6.2; q < 15; q += 0.9) s.puff(x - 0.22, 0.05, z + 0.08, q, 'dust');
+    s.puff(x, 0.05, z, 16.7, 'dust'); s.puff(x, 0.05, z, 17.9, 'dust');
+    s.sound('buzz', 6.5); s.sound('buzz', 9); s.sound('pop', 16.7); s.sound('cheer', 18);
+    // two friends bounce in, get behind it and heave
+    for (const [name, side, lag] of [['one', 0.28, 0], ['two', -0.24, 0.3]] as const) {
+      const a = s.actor(name), behind: Point = [PIT[0] - 0.36 - lag * 0.9, PIT[1] + side];
+      a.walk(7.5 + lag, 12.5 + lag, [s.entry(undefined, side), [-0.35, 0.95], behind]).look(PIT[0], PIT[1], 12.5 + lag).say(lag ? 'question' : 'alarm', 8 + lag);
+      bounce(a, 7.5 + lag, 4, 0.3, 1.25);
+      a.pose('reach', 13, 16.8).pose('crouch', 13.4, 14.4).pose('crouch', 15.2, 16.4).walk(16.6, 17.2, [[behind[0] + 0.14, behind[1]]]).pose('cheer', 18.3 + lag, 22).say('heart', 19 + lag);
+      bounce(a, 18.3 + lag, 3, 0.3, 1.1);
+      a.walk(24 + lag, 29.5, [s.entry(1.5, side), s.entry(undefined, side)]);
+    }
+    s.actor('one').say('music', 22);
+  },
+};
+
+export const reddustStories: StoryKit = { props: [supplyDrop, oddHatch, golfTee, surveyBot] };
