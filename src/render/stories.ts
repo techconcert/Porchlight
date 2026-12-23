@@ -15,7 +15,7 @@ import { withSeason } from './season';
 import { withSkyOcc } from './skyocc';
 
 const PEOPLE_SCALE = 1.1, FAR = 60, PUFFS = 96, FIRES = 4;
-const PUFF: Record<Puff['kind'], { colour: number; n: number; rise: number; spread: number; size: number; life: number; alpha: number }> = {
+const PUFF: Record<Puff['kind'], { colour: number; n: number; rise: number; spread: number; size: number; life: number; alpha: number; tall?: number }> = {
   smoke: { colour: 0xd8d2ce, n: 2, rise: 0.5, spread: 0.07, size: 0.04, life: 2, alpha: 0.4 },
   dust: { colour: 0xd8c29a, n: 4, rise: 0.09, spread: 0.14, size: 0.028, life: 0.8, alpha: 0.6 },
   splash: { colour: 0xbfe4f2, n: 6, rise: 0.25, spread: 0.2, size: 0.022, life: 0.7, alpha: 0.85 },
@@ -23,6 +23,8 @@ const PUFF: Record<Puff['kind'], { colour: number; n: number; rise: number; spre
   heart: { colour: 0xe8607a, n: 2, rise: 0.22, spread: 0.07, size: 0.022, life: 1.4, alpha: 0.9 },
   alarm: { colour: 0xffc928, n: 3, rise: 0.1, spread: 0.11, size: 0.018, life: 1.1, alpha: 0.95 },
   wisp: { colour: 0xbfe07a, n: 3, rise: 0.16, spread: 0.05, size: 0.03, life: 1.3, alpha: 0.55 },
+  // a soft wisp off warm water: large, faint, drawn upwards
+  steam: { colour: 0xf4f8fa, n: 1, rise: 0.42, spread: 0.06, size: 0.11, life: 3.6, alpha: 0.5, tall: 1.9 },
 };
 /** Every story geometry has the glow attribute, so that any two can be merged. */
 const withGlow = (g: BufferGeometry): BufferGeometry => {
@@ -350,6 +352,7 @@ export function createStories(scene: Scene, groundAt: (x: number, y: number) => 
       o.position.set(x + Math.cos(a) * k.spread * u, y + k.rise * u + (i % 2) * 0.03, z + Math.sin(a) * k.spread * u);
       o.rotation.set(0, 0, 0);
       o.scale.setScalar(k.size * (0.45 + 0.9 * Math.sqrt(u)) * (i % 2 ? 0.8 : 1)); // grows as it goes, and fades
+      if (k.tall) { o.rotation.z = 0.35 * Math.sin(salt * 3.1 + u * 4); o.scale.x *= 0.75; o.scale.y *= k.tall; }
       o.updateMatrix();
       fade.setX(nPuffs, k.alpha * Math.min(1, u * 8) * Math.min(1, (1 - u) * 1.8));
       puffs.setMatrixAt(nPuffs, o.matrix); puffs.setColorAt(nPuffs++, colour);
