@@ -37,7 +37,7 @@ export function fireParts(at: V, s: number): Record<string, (b: Builder, o: { lo
     // a teardrop that bends as it rises: full low down, drawn out to a fine tip
     const path = Array.from({ length: N }, (_, i): V => { const t = i / (N - 1); return [x + (dx + lean * t * t + 0.018 * Math.sin(t * 5 + k * 2) * t) * s, y + (0.03 + h * t) * s, z + (dz + 0.014 * Math.sin(t * 4 + k) * t) * s]; });
     const width = (t: number) => Math.max(0.04, (t < 0.25 ? 0.6 + 1.6 * t : 1 - ((t - 0.25) / 0.75) ** 1.3));
-    b.glow = k === 3 ? 0.65 : 0.42;
+    b.glow = k === 3 ? 1 : 0.9;
     sweep(b, path, circleSec(w * s, lod ? 7 : 12), (t) => (k === 3 ? mixc(HEART, GOLD, t) : t < 0.4 ? mixc(GOLD, ORANGE, t / 0.4) : mixc(ORANGE, RED, smooth(0.4, 1, t))), { up: [1, 0, 0], round: 0.8, scale: width });
     b.glow = 0;
   }]));

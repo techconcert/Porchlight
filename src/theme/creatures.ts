@@ -60,6 +60,8 @@ export interface Creature {
   size?: number;
   /** A big animal the player looks at closely: more segments near. */
   fine?: boolean;
+  /** How far up it sits on its haunches (1: just so the forelegs stand straight). */
+  sits?: number;
   /** Legs: hip height, radius, half stance, front and hind z, colour, foot colour; `biped` has one pair; `hop` moves pairs together. */
   legs?: { hip: number; r: number; x: number; front: number; hind: number; colour: RGB; foot?: RGB; biped?: boolean; hop?: boolean; hoof?: boolean; web?: boolean; claws?: RGB };
   /** Ears, tail, antlers, spines and the face. */
@@ -470,11 +472,11 @@ const boar = (): Creature => {
 const bear = (): Creature => {
   const fur = col(0x8d5a34), tan = col(0xdcb482), dark = col(0x4e3020);
   const body: Station[] = [
-    [-0.14, 0.166, 0.07, 0.07], [-0.092, 0.174, 0.108, 0.103], [-0.012, 0.166, 0.11, 0.104], [0.07, 0.19, 0.108, 0.118],
-    [0.128, 0.204, 0.09, 0.092], [0.168, 0.221, 0.093, 0.088], [0.208, 0.226, 0.096, 0.089], [0.244, 0.215, 0.078, 0.072], [0.276, 0.196, 0.048, 0.042], [0.304, 0.19, 0.031, 0.027],
+    [-0.14, 0.168, 0.072, 0.072], [-0.082, 0.174, 0.106, 0.103], [-0.008, 0.176, 0.11, 0.108], [0.068, 0.19, 0.109, 0.116],
+    [0.128, 0.206, 0.095, 0.097], [0.168, 0.221, 0.093, 0.088], [0.208, 0.226, 0.096, 0.089], [0.244, 0.215, 0.078, 0.072], [0.276, 0.196, 0.048, 0.042], [0.304, 0.19, 0.031, 0.027],
   ];
   return {
-    body, neck: [3, 5.4], coat: fur, belly: mixc(fur, tan, 0.45), fine: true,
+    body, neck: [3, 5.4], coat: fur, belly: mixc(fur, tan, 0.45), fine: true, sits: 1.3,
     paint: (k, p, up, s) => {
       // soft clumps of lighter and darker fur, a darker saddle over the hump, a pale muzzle and chest
       const tone = Math.sin(p[0] * 71 + p[2] * 43) * Math.sin(p[1] * 67 - p[2] * 31) * 0.6 + Math.sin(p[0] * 29 - p[1] * 41 + p[2] * 53) * 0.4;
@@ -482,7 +484,7 @@ const bear = (): Creature => {
       if (s > 2.4 && s < 5) k = mixc(k, tan, 0.55 * smooth(-0.35, -0.85, up));
       return mixc(k, tan, smooth(7.15, 7.75, s) * smooth(0.236, 0.214, p[1]));
     },
-    legs: { hip: 0.085, r: 0.037, x: 0.068, front: 0.078, hind: -0.085, colour: mulc(fur, 0.9), foot: mulc(fur, 0.7), claws: col(0xf0dfc0) },
+    legs: { hip: 0.085, r: 0.037, x: 0.061, front: 0.078, hind: -0.085, colour: mulc(fur, 0.9), foot: mulc(fur, 0.7), claws: col(0xf0dfc0) },
     extra: (c) => {
       c.eyes(6.9, 0.6, 0.0125); nose(c, 0.022);
       for (const sx of [-1, 1]) {

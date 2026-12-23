@@ -45,14 +45,15 @@ function withFire<M extends MeshLambertMaterial>(m: M): M {
       .replace('#include <common>', `#include <common>\nvarying float vGlow;\nvarying vec3 vFireW;\nuniform vec3 uFire[${FIRES}];\nuniform float uFireK;`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 totalEmissiveRadiance += diffuseColor.rgb * vGlow;
-for (int i = 0; i < ${FIRES}; i++) totalEmissiveRadiance += diffuseColor.rgb * vec3(1.3, 0.62, 0.22) * uFireK * pow(max(0.0, 1.0 - distance(vFireW, uFire[i]) / 1.1), 2.0) * (1.0 - vGlow);`);
+diffuseColor.rgb *= 1.0 - vGlow; // what shines by itself takes no daylight on top, so flames keep their colour
+for (int i = 0; i < ${FIRES}; i++) totalEmissiveRadiance += diffuseColor.rgb * vec3(1.3, 0.62, 0.22) * uFireK * pow(max(0.0, 1.0 - distance(vFireW, uFire[i]) / 1.1), 2.0);`);
   };
   return m;
 }
 /** The soft pool a fire throws on the ground: a disc bright in the middle and gone at the rim, added over it. */
 function fireDisc(): BufferGeometry {
   const g = new CircleGeometry(1, 24, 0, Math.PI * 2).rotateX(-Math.PI / 2), p = g.getAttribute('position')!;
-  g.setAttribute('color', new Float32BufferAttribute(Array.from({ length: p.count }, (_, i) => { const k = 1 - Math.min(1, Math.hypot(p.getX(i), p.getZ(i))); return [k, k * 0.45, k * 0.12]; }).flat(), 3));
+  g.setAttribute('color', new Float32BufferAttribute(Array.from({ length: p.count }, (_, i) => { const k = 1 - Math.min(1, Math.hypot(p.getX(i), p.getZ(i))); return [k * k, k * k * 0.24, 0]; }).flat(), 3));
   return g;
 }
 
@@ -61,6 +62,8 @@ interface Rigged {
   geo: BufferGeometry; pivots: [number, number, number][]; parents: number[];
   /** What the pose function needs to know. */
   kind: 'person' | 'beast' | 'thing'; scale: number; H: number;
+  /** An animal's `Creature.sits`. */
+  sits?: number;
   /** Where a held thing sits: a bone and a point in the actor's frame. */
   grip?: { bone: number; at: [number, number, number] };
 }
@@ -107,7 +110,8 @@ const NECK = [1, 10, 11, 2];
 function beast(a: Extract<Actor, { beast: unknown }>, lod: number): Rigged {
   const b = new Builder();
   b.rig = () => [0, 0, 0, 0];
-  buildCreature(b, a.beast(), lod);
+  const creature = a.beast();
+  buildCreature(b, creature, lod);
   const g = b.geometry(), rig = g.getAttribute('aRig') as BufferAttribute, pos = g.getAttribute('position')!;
   const legs = [0, 1, 2, 3].map(() => ({ x: 0, z: 0, n: 0 }));
   const legOf = (i: number) => (pos.getX(i) > 0 ? 1 : 0) + (pos.getZ(i) > 0 ? 2 : 0);
@@ -130,7 +134,7 @@ function beast(a: Extract<Actor, { beast: unknown }>, lod: number): Rigged {
     return [1, 1, 0];
   });
   return {
-    geo: g, kind: 'beast', scale: a.scale ?? 1, H: hip,
+    geo: g, kind: 'beast', scale: a.scale ?? 1, H: hip, sits: creature.sits,
     pivots: [[0, 0, 0], [0, hip, 0], [0, head[0], head[1]], [0, tail[0], tail[1]], ...legs.map((l): [number, number, number] => [l.x / (l.n || 1), hip, l.z / (l.n || 1)]), [-wing[1], wing[0], 0], [wing[1], wing[0], 0], [0, head[0], head[1]], [0, head[0], head[1]]],
     parents: [-1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
     grip: { bone: 2, at: [0, noseY - 0.015, nose] },
@@ -185,13 +189,16 @@ function poseBeast(bones: Bone[], rest: Rigged, p: ActorPose, t: number): void {
   const sit = w('sit'), down = Math.max(w('sleep'), w('crouch') * 0.6), graze = w('eat'), rear = Math.max(w('reach'), w('cheer'));
   const m = Math.max(1, 0.1122 / (14 * H * sc * 0.62)), A = 0.1122 / (14 * m * H * sc), phase = (p.dist * 14 * m) / sc;
   // sitting tips the body back about its middle until the forelegs stand straight under the chest and the haunches rest
-  const fz = rest.pivots[6]![2], rz = rest.pivots[4]![2], long = fz - rz, tip = long > 0.3 * H ? Math.asin(Math.min(0.8, (1.05 * H) / long)) * sit : 0;
+  const fz = rest.pivots[6]![2], rz = rest.pivots[4]![2], long = fz - rz, tip = long > 0.3 * H ? Math.asin(Math.min(0.8, (1.05 * (rest.sits ?? 1) * H) / long)) * sit : 0;
+  const chest = long > 0.3 * H ? 0.3 * H + long * Math.sin(tip) : H; // how high the forelegs' hips are when sitting
   for (let k = 0; k < 4; k++) {
     const leg = bones[4 + k]!, front = k >= 2, off = k === 0 || k === 3 ? 0 : Math.PI, u = (((phase + off) / (Math.PI * 2)) % 1 + 1) % 1;
     const tri = u < 0.5 ? 1 - 4 * u : -1 + 4 * (u - 0.5), lift = u < 0.5 ? 0 : Math.sin((u - 0.5) * Math.PI * 2);
     turnX(leg, -walk * Math.asin(tri * Math.sin(A)) - down * 1.45 + (front ? -0.5 * rear + tip : 0.65 * rear - 1.45 * sit + tip));
-    leg.scale.y = front ? 1 + 0.35 * sit : 1; // (the chest is up: straight forelegs reach the ground)
-    leg.position.y = rest.pivots[4 + k]![1] - rest.pivots[1]![1] + walk * lift * H * 0.25;
+    // the chest is up: straight forelegs reach the ground; they start a little lower, so their tops stay inside the shoulders
+    const stretch = front ? (Math.max(H, chest) / H - 1) * sit : 0, sunk = 0.3 * stretch * H;
+    leg.scale.y = 1 + stretch - sunk / H;
+    leg.position.y = rest.pivots[4 + k]![1] - rest.pivots[1]![1] + walk * lift * H * 0.25 - sunk;
   }
   turnX(bones[1]!, -0.65 * rear - tip);
   bones[1]!.position.y = H * (1 - 0.72 * down) + sit * (0.3 * H - rz * Math.sin(tip) - H);
@@ -419,7 +426,7 @@ export function createStories(scene: Scene, groundAt: (x: number, y: number) => 
         discs.setMatrixAt(nf++, o.matrix);
       }
       for (let i = nf; i < FIRES; i++) fireLight.uFire.value[i]!.y = -99;
-      discMat.opacity = 0.26 * night;
+      discMat.opacity = 0.34 * night;
       discs.count = nf; discs.visible = nf > 0 && night > 0.01; discs.instanceMatrix.needsUpdate = true;
       nPuffs = 0;
       drawIdle(show, lodOf);
