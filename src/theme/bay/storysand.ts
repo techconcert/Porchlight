@@ -11,18 +11,30 @@ const child = bayCast[1]!;
 const GIRL: Character = { ...child, name: 'beach girl', dress: (c) => c.hat(1.05, 0.55, 1.75, 0.6, col(0xf0d488), RED) };
 const BOY: Character = { ...child, name: 'beach boy', dress: (c) => c.hat(1.08, 0.5, 1.35, 0.3, col(0x3a80d0), WHITE) };
 
-const SAND = col(0xf0d49a), WET = col(0xe2b064), WETTER = col(0xc28c48), HOLE = col(0x7a5228), POLE: V = [0, 0.52, -0.1];
+const SAND = col(0xf0d49a), BEACH = col(0xf1dcaa), WET = col(0xe2b064), WETTER = col(0xc28c48), HOLE = col(0x7a5228), POLE: V = [0, 0.52, -0.1];
 /** Grains: a little light and shade over the sand. */
 const grain = (x: number, z: number) => 1 + 0.05 * Math.sin(x * 41 + z * 17) * Math.sin(z * 37 - x * 13);
-/** The sand patch: a soft ragged outline, wetter and darker towards the sea (+z). */
+/** Where the patch's rim is, at angle `a`, in units of its size (k 1: the edge). The side towards the sea (+z) is squarer and longer, so the sand runs down to the water. */
+function outline(a: number, k: number): [number, number] {
+  const s = Math.sin(a), c = Math.cos(a), f = Math.max(0, c), w = k * (1 + 0.04 * Math.sin(a * 2 + 2.2) + 0.03 * Math.sin(a * 3 + 1) + 0.012 * Math.sin(a * 5));
+  return [Math.sign(s) * Math.abs(s) ** (1 - 0.3 * f) * 1.3 * w, 0.05 + Math.sign(c) * Math.abs(c) ** (1 - 0.25 * f) * (c > 0 ? 1.5 : 1.05) * w];
+}
+/** The sand patch: a low mound with a rounded shoulder that goes steeply into the grass (an even edge), grains strewn past it, paler towards the beach (+z). */
 function beach(b: Builder, lod: number): void {
-  const R = lod === 0 ? 5 : 3, C = lod === 0 ? 44 : 24;
-  b.add(Array.from({ length: R + 1 }, (_, i) => Array.from({ length: C + 1 }, (_, j): V => {
-    const k = i / R, a = (j / C) * TAU, w = 1 + 0.05 * Math.sin(a * 3 + 1) + 0.015 * Math.sin(a * 7), s = Math.sin(a), c = Math.cos(a);
-    // the side towards the sea (+z) is squarer and longer, so the sand runs down to the water
-    const f = Math.max(0, c), x = Math.sign(s) * Math.abs(s) ** (1 - 0.35 * f) * 1.3 * w * k, z = 0.05 + Math.sign(c) * Math.abs(c) ** (1 - 0.3 * f) * (c > 0 ? 1.65 : 1.05) * w * k;
-    return [x, 0.022 * (1 - k ** 4) - 0.008 + 0.004 * Math.sin(x * 13 + z * 5) * Math.sin(z * 17), z];
-  })), (_i, _j, p) => mulc(mixc(SAND, WET, Math.min(1, Math.max(0, (p[2] - 0.8) * 1.3))), grain(p[0], p[2])), { out: [0, 1, 0], group: 'sand' });
+  // (size, height) from the middle out; the rim goes under the ground at a slant, so the outline stays clean
+  const rows: [number, number][] = [[0, 0.022], [0.3, 0.022], [0.55, 0.022], [0.74, 0.022], [0.86, 0.025], [0.93, 0.026], [0.975, 0.018], [1, -0.02]];
+  const C = lod === 0 ? 64 : 32, paint = (x: number, z: number) => mulc(mixc(SAND, BEACH, Math.min(1, Math.max(0, z - 0.5))), grain(x, z));
+  b.add(rows.map(([k, y]) => Array.from({ length: C + 1 }, (_, j): V => {
+    const [x, z] = outline((j / C) * TAU, k);
+    // (towards the beach it lies down flat, to run into the beach's own sand)
+    return [x, y * (1 - 0.8 * Math.min(1, Math.max(0, (z - 0.6) * 1.4))) + (k < 0.8 && z < 0.6 ? 0.004 * Math.sin(x * 13 + z * 5) * Math.sin(z * 17) : 0), z];
+  })), (i, _j, p) => mulc(paint(p[0], p[2]), i > 4 && p[2] < 0.8 ? 0.93 : 1), { out: [0, 1, 0], group: 'sand' });
+  // spilled sand, in loose clumps of uneven grains
+  const rnd = (i: number) => (((Math.sin(i * 127.1) * 43758.5) % 1) + 1) % 1;
+  if (lod === 0) for (let i = 0; i < 60; i++) {
+    const clump = i >> 3, [x, z] = outline(rnd(clump) * TAU + (rnd(i + 90) - 0.5) * 0.3, 0.99 + 0.14 * rnd(i + 30) ** 2), r = 0.007 + 0.017 * rnd(i + 60) ** 2;
+    blob(b, [x, 0.002, z], [r, r * 0.4, r * (0.6 + 0.5 * rnd(i))], () => paint(x, z), { rows: 2, cols: 6 });
+  }
 }
 /** A round tower of packed sand: a flared foot, courses, a lip, battlements, and arched windows. */
 function turret(b: Builder, x: number, z: number, r: number, h: number, lod = 0): void {
