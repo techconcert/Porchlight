@@ -38,6 +38,6 @@ describe('patched shaders declare nothing twice', () => {
     expect(mats.length).toBeGreaterThan(2);
   });
   it('props and trees', () => {
-    for (const kind of ['prop', 'snow', 'leaf', 'blossom', 'conifer'] as SeasonKind[]) check(withSeason(withPools(new MeshLambertMaterial()), kind));
+    for (const kind of ['prop', 'story', 'snow', 'leaf', 'blossom', 'conifer'] as SeasonKind[]) check(withSeason(withPools(new MeshLambertMaterial()), kind));
   });
 });

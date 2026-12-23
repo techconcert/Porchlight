@@ -216,8 +216,9 @@ type Scene3 = Skinned & { seed: number; lod: number };
 type Item = { name: string; part: boolean; rig: Rigged };
 
 export function createStories(scene: Scene, groundAt: (x: number, y: number) => number, onSound: (name: StorySound, x: number, y: number, z: number) => void = () => {}) {
-  const material = () => withFire(withSkyOcc(withSeason(withPools(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide })), 'prop')));
-  const mat = material();
+  const material = () => withPools(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }));
+  // standing props are dusted by the snow; whatever moves (actors, moving parts) is not, or people look frozen
+  const still = withFire(withSkyOcc(withSeason(material(), 'story'))), mat = withFire(withSkyOcc(material()));
   let standing: Mesh | null = null, key = '';
   /** The town the props stand in (set each frame). */
   let land: StoryShow['land'];
@@ -265,7 +266,7 @@ export function createStories(scene: Scene, groundAt: (x: number, y: number) => 
       g.deleteAttribute('aRig'); g.deleteAttribute('aLeaf');
       return withGlow(g).applyMatrix4(m.makeRotationY(s.spot.yaw).setPosition(s.spot.x, heightAt(s.spot.x, s.spot.z), s.spot.z));
     });
-    const mesh = new Mesh(mergeGeometries(parts)!, mat);
+    const mesh = new Mesh(mergeGeometries(parts)!, still);
     mesh.castShadow = true; mesh.receiveShadow = true; mesh.raycast = () => {};
     scene.add(mesh);
     standing = mesh;
