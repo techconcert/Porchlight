@@ -97,22 +97,28 @@ function pieTable(b: Builder, lod: number): void {
   const n = lod === 2 ? 12 : lod ? 20 : 36, ring = (y: number, k: number, fold: number): V[] => Array.from({ length: n }, (_, j): V => { const a = -(j / n) * Math.PI * 2, f = k * (1 + fold * Math.sin(a * 9)); return [Math.cos(a) * f, y + fold * 0.12 * Math.cos(a * 9), Math.sin(a) * f * 0.73]; });
   b.add([ring(TOP + 0.022, 0.001, 0), ring(TOP + 0.02, 0.38, 0), ring(TOP, 0.44, 0.02), ring(TOP - 0.07, 0.46, 0.08), ring(TOP - 0.1, 0.465, 0.1)], (i) => (i > 2 ? LINEN : MADDER), { wrapJ: true, inside: [0, 0, 0] });
   // loaves and apples set out
-  if (lod < 2) { for (const [x, z] of [[-0.27, 0.04], [-0.2, -0.1]] as const) { ball(b, [x, TOP + 0.052, z], [0.1, 0.042, 0.05], col(0xa8672c), rows, 9); for (const d of [-0.04, 0, 0.04]) rod(b, [x + d - 0.015, TOP + 0.09, z - 0.025], [x + d + 0.015, TOP + 0.09, z + 0.025], 0.012, col(0xe4bc78)); } for (const [x, z] of [[0.3, 0.08], [0.33, -0.03], [0.25, 0.0]] as const) ball(b, [x, TOP + 0.052, z], 0.038, col(0xc8302a), 4, 8); }
+  if (lod < 2) { for (const [x, z] of [[-0.33, 0.07], [-0.3, -0.1]] as const) { ball(b, [x, TOP + 0.062, z], [0.12, 0.055, 0.065], col(0xa8672c), rows, 9); for (const d of [-0.05, 0, 0.05]) rod(b, [x + d - 0.018, TOP + 0.113, z - 0.032], [x + d + 0.018, TOP + 0.113, z + 0.032], 0.016, col(0xf0cc8c)); } for (const [x, z] of [[0.34, 0.1], [0.37, -0.02], [0.28, 0.17]] as const) { ball(b, [x, TOP + 0.066, z], 0.048, col(0xc8302a), 4, 8); rod(b, [x, TOP + 0.105, z], [x + 0.012, TOP + 0.135, z], 0.01, OAK); } }
   for (const x of [-0.28, 0.28]) for (const z of [-0.18, 0.18]) rod(b, [x, -0.01, z], [x * 0.9, TOP - 0.03, z * 0.9], 0.065, WOOD);
   // a stool and a cask
   ball(b, [-0.66, 0.15, -0.2], [0.13, 0.04, 0.13], OAK, rows, cols);
   if (lod < 2) for (let k = 0; k < 3; k++) { const a = k * 2.1; rod(b, [-0.66 + Math.cos(a) * 0.11, -0.01, -0.2 + Math.sin(a) * 0.11], [-0.66 + Math.cos(a) * 0.06, 0.14, -0.2 + Math.sin(a) * 0.06], 0.035, WOOD); }
   ball(b, [0.68, 0.17, -0.3], [0.17, 0.2, 0.17], mulc(WOOD, 1.1), rows + 1, cols);
   for (const y of [0.09, 0.26]) if (lod < 2) ball(b, [0.68, y, -0.3], [0.168, 0.018, 0.168], STONE2, 2, cols);
-  if (lod < 2) { ball(b, [0.24, TOP + 0.065, -0.08], [0.06, 0.075, 0.06], col(0xb8704a), rows, 8); ball(b, [0.24, TOP + 0.14, -0.08], [0.038, 0.022, 0.038], col(0xb8704a), 2, 7); }
+  if (lod < 2) { ball(b, [0.26, TOP + 0.085, -0.17], [0.065, 0.095, 0.065], col(0xb8704a), rows, 8); ball(b, [0.26, TOP + 0.18, -0.17], [0.038, 0.022, 0.038], col(0xb8704a), 2, 7); }
 }
-/** A great golden pie with a lattice lid. */
+/** A great golden pie in its tin: a deep crust wall, a crimped rim, and a woven lattice over dark berries. */
 function pie(b: Builder): void {
-  ball(b, [0, TOP + 0.02, 0.03], [0.22, 0.016, 0.22], col(0x8c939c), 3, 16);
-  ball(b, [0, TOP + 0.05, 0.03], [0.17, 0.05, 0.17], mulc(CRUST, 0.8), 4, 12);
-  ball(b, [0, TOP + 0.09, 0.03], [0.14, 0.045, 0.14], BERRY, 3, 10);
-  for (const d of [-0.065, 0, 0.065]) { rod(b, [d, TOP + 0.128, -0.085], [d, TOP + 0.128, 0.145], 0.028, CRUST); rod(b, [-0.115, TOP + 0.132, 0.03 + d], [0.115, TOP + 0.132, 0.03 + d], 0.028, CRUST); }
-  for (let k = 0; k < 12; k++) { const a = (k / 12) * Math.PI * 2; ball(b, [Math.cos(a) * 0.15, TOP + 0.095, 0.03 + Math.sin(a) * 0.15], [0.038, 0.028, 0.038], CRUST, 2, 6); }
+  const n = 28, y = TOP + 0.02, Z = 0.03, round = (r: number, h: number): V[] => Array.from({ length: n + 1 }, (_, j): V => { const a = (j / n) * Math.PI * 2; return [Math.sin(a) * r, y + h, Z + Math.cos(a) * r]; });
+  b.add([round(0.001, 0), round(0.23, 0), round(0.27, 0.028), round(0.245, 0.03)], (i) => mulc(col(0x8c939c), i === 2 ? 1.25 : 1), { inside: [0, y - 0.1, Z] });
+  b.add([round(0.225, 0.02), round(0.25, 0.085), round(0.22, 0.095)], (i, j) => mulc(CRUST, (i ? 1 : 0.8) + 0.05 * Math.sin(j * 2.3)), { inside: [0, y + 0.05, Z] });
+  b.add([round(0.22, 0.09), round(0.12, 0.11), round(0.001, 0.116)], (i, j) => mulc(BERRY, 1 + 0.25 * Math.sin(j * 2.9 + i * 4)), { out: [0, 1, 0] });
+  // the crimped edge
+  sweep(b, Array.from({ length: 57 }, (_, i): V => { const a = (i / 56) * Math.PI * 2; return [Math.sin(a) * 0.232, y + 0.098 + (i % 2 ? 0.012 : -0.004), Z + Math.cos(a) * 0.232]; }), circleSec(0.024, 5), (_t, m) => mulc(CRUST, m % 2 ? 1.08 : 0.94), { up: [0, 1, 0] });
+  // lattice strips over and under, flat and domed
+  for (const d of [-0.13, -0.044, 0.044, 0.13]) for (const across of [false, true]) {
+    const half = Math.sqrt(0.22 ** 2 - d * d);
+    sweep(b, Array.from({ length: 7 }, (_, i): V => { const u = -half + (i / 6) * 2 * half, h = y + 0.104 + 0.028 * (1 - (u * u + d * d) / 0.05) + (across ? 0.004 : 0); return across ? [u, h, Z + d] : [d, h, Z + u]; }), [[-0.02, 0], [0, 0.009], [0.02, 0], [0, -0.004]], () => mulc(CRUST, across ? 1.12 : 0.98), { up: [0, 1, 0] });
+  }
 }
 const pieProp: StoryProp = {
   id: 'pietable', label: 'Pie table', cells: 1, where: 'land', near: 'home', rest: [70, 160], length: 31, hours: [[8, 18]],
@@ -121,8 +127,8 @@ const pieProp: StoryProp = {
   moving: {
     pie,
     crumbs(b) {
-      ball(b, [0, TOP + 0.025, 0.03], [0.2, 0.014, 0.2], col(0x8c939c), 3, 14);
-      for (let k = 0; k < 14; k++) { const a = k * 2.4, r = 0.04 + 0.2 * ((k * 0.37) % 1); ball(b, [Math.cos(a) * r, TOP + 0.042, 0.03 + Math.sin(a) * r * 0.8], [0.022, 0.012, 0.018], k % 3 ? CRUST : BERRY, 2, 5); }
+      ball(b, [0, TOP + 0.025, 0.03], [0.26, 0.014, 0.26], col(0x8c939c), 3, 14);
+      for (let k = 0; k < 14; k++) { const a = k * 2.4, r = 0.05 + 0.23 * ((k * 0.37) % 1); ball(b, [Math.cos(a) * r, TOP + 0.042, 0.03 + Math.sin(a) * r * 0.8], [0.032, 0.018, 0.026], k % 3 ? CRUST : BERRY, 2, 5); }
     },
   },
   cast: {

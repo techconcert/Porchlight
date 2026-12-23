@@ -1,6 +1,6 @@
 // Hearthmoor's games on the green (R15 #226): the tilting post, the archery butts and the maypole.
 import { BEASTS, CREATURES } from '../creatures';
-import { col, mulc, type Builder, type V } from '../geo';
+import { circleSec, col, mulc, sweep, type Builder, type RGB, type V } from '../geo';
 import type { Point, StoryProp } from '../stories';
 import { ball, rod, icon, CREAM, DARK, WOOD } from '../wildwood/storykit';
 import { hearthCast } from './cast';
@@ -110,6 +110,24 @@ const arrow = (b: Builder, x: number, y: number, z: number): void => {
   ball(b, [x - 0.15, y, z], [0.04, 0.024, 0.024], col(0x8c939c), 2, 5);
   for (const [dy, dz] of [[0.03, 0], [-0.03, 0], [0, 0.03], [0, -0.03]] as const) ball(b, [x + 0.12, y + dy, z + dz], [0.05, dy ? 0.026 : 0.008, dz ? 0.026 : 0.008], WHITE, 2, 5);
 };
+/** The straw boss: a round drum of coiled straw bound with two ropes, the roundels painted on its flat face, loose ends at the rim. Faces +x. */
+function butt(b: Builder, lod: number): void {
+  const n = [32, 22, 10][lod]!, y = AIM + 0.04, at = (x: number, r: number, j: number): V => { const a = (j / n) * Math.PI * 2; return [BUTT + x, y + Math.cos(a) * r, Math.sin(a) * r]; };
+  const straw = (i: number, j: number) => mulc((j * 7 + i * 3) % 5 < 2 ? STRAW : STRAW2, 1 + 0.14 * Math.sin(j * 5.3 + i * 2.1));
+  const lathe = (rows: [number, number][], colour: (i: number, j: number) => RGB) => b.add(rows.map(([x, r]) => Array.from({ length: n + 1 }, (_, j) => at(x, r, j))), colour, { inside: [BUTT, y, 0] });
+  lathe([[-0.1, 0.001], [-0.11, 0.27], [-0.07, 0.34], [0, 0.352], [0.07, 0.34], [0.11, 0.3], [0.115, 0.27]], straw);
+  // each roundel its own band, so the edges are crisp; a shade of the coil shows through the paint
+  for (const [r0, r1, c] of [[0.27, 0.2, WHITE], [0.2, 0.135, BLUE], [0.135, 0.068, RED], [0.068, 0.001, GOLD]] as const) lathe([[0.115, r0], [0.122, (r0 + r1) / 2], [0.116, r1]], (i) => mulc(c, i ? 0.93 : 1));
+  if (lod === 2) return;
+  for (const x of [-0.055, 0.055]) sweep(b, Array.from({ length: n + 1 }, (_, j) => at(x, 0.35, j)), circleSec(0.018, 4), (_t, m) => mulc(OAK, m % 2 ? 1.35 : 1.15), { up: [1, 0, 0] });
+  // straw ends bristling from the rim
+  for (let k = 0; k < (lod ? 14 : 40); k++) {
+    const a = k * 2.399, x = -0.06 + 0.12 * ((k * 0.618) % 1), r = 0.4 + 0.045 * ((k * 0.377) % 1), t = a + 0.1 * Math.sin(k * 5);
+    const p0: V = [BUTT + x - 0.008, y + Math.cos(a) * 0.33, Math.sin(a) * 0.33], p1: V = [BUTT + x + 0.008, p0[1], p0[2]], tip: V = [BUTT + x * 1.5, y + Math.cos(t) * r, Math.sin(t) * r];
+    b.add([[p0, p1], [tip, tip]], () => mulc(STRAW, 1 + 0.2 * Math.sin(k)), { out: [1, 0, 0] });
+    b.add([[p0, p1], [tip, tip]], () => mulc(STRAW2, 0.9), { out: [-1, 0, 0] });
+  }
+}
 const bow = (b: Builder): void => {
   const pts: V[] = [[0, -0.15, -0.02], [0, -0.08, 0.04], [0, 0, 0.06], [0, 0.08, 0.04], [0, 0.15, -0.02]];
   for (let i = 0; i < 4; i++) rod(b, pts[i]!, pts[i + 1]!, 0.024, OAK);
@@ -123,11 +141,8 @@ export const archeryButts: StoryProp = {
     // a straw butt on two legs, the roundels painted on its face
     const xf = b.xf, c = Math.cos(TURN_FACE), n = Math.sin(TURN_FACE);
     b.xf = (p: V) => xf([BUTT + (p[0] - BUTT) * c - p[2] * n, p[1], (p[0] - BUTT) * n + p[2] * c]);
-    ball(b, [BUTT, AIM + 0.04, 0], [0.13, 0.34, 0.34], STRAW2, rows, cols);
-    for (const [r, c, d] of [[0.27, WHITE, 0.11], [0.2, BLUE, 0.125], [0.135, RED, 0.14], [0.065, GOLD, 0.155]] as const) ball(b, [BUTT + d, AIM + 0.04, 0], [0.025, r, r], c, lod ? 3 : 4, cols);
+    butt(b, lod);
     for (const z of [-0.24, 0.24]) rod(b, [BUTT + 0.05, -0.02, z * 1.25], [BUTT - 0.08, 0.5, z * 0.5], 0.065, OAK);
-    // bound coils of straw round its rim
-    if (lod < 2) for (let k = 0; k < (lod ? 12 : 22); k++) { const a = (k / (lod ? 12 : 22)) * Math.PI * 2; ball(b, [BUTT + 0.01, AIM + 0.04 + Math.cos(a) * 0.32, Math.sin(a) * 0.32], [0.1, 0.055, 0.055], k % 2 ? STRAW : mulc(STRAW, 1.15), 4, 7); }
     b.xf = xf;
     if (lod === 2) return;
     rod(b, [BUTT - 0.42, -0.02, 0], [BUTT - 0.08, 0.46, 0], 0.06, OAK);
