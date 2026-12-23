@@ -40,6 +40,23 @@ const within = (nbrs: number[][], v: number, hops: number, test: (u: number) => 
   }
   return -1;
 };
+/** The yaw from (x, z) out to the sea (in Cloudrest the open sky past an island's edge): towards the nearest water round v, averaged a little so that one odd cell does not turn the front. */
+function seaward(l: StoryLand, v: number, x: number, z: number): number | null {
+  const P = l.grid.positions, wet: [number, number, number][] = [], seen = new Set([v]);
+  for (let ring = [v], h = 0; h < 4 && ring.length; h++) {
+    const next: number[] = [];
+    for (const a of ring) for (const u of l.nbrs[a]!) if (!seen.has(u)) {
+      seen.add(u); next.push(u);
+      if (l.grid.terrain[u] !== LAND) { const dx = P[u * 2]! - x, dz = -P[u * 2 + 1]! - z; wet.push([dx, dz, Math.hypot(dx, dz)]); }
+    }
+    ring = next;
+  }
+  if (!wet.length) return null;
+  const reach = Math.min(...wet.map((w) => w[2])) + 1.2;
+  let sx = 0, sz = 0;
+  for (const [dx, dz, d] of wet) if (d < reach) { sx += (dx / d) * (reach - d); sz += (dz / d) * (reach - d); }
+  return Math.atan2(sx, sz);
+}
 const wet = (where: StoryProp['where']) => where === 'water' || where === 'stream';
 /** One vertex of the footprint: does it suit the prop and is it free? */
 function free(l: StoryLand, v: number, where: StoryProp['where']): boolean {
@@ -83,6 +100,7 @@ export function spotAt(l: StoryLand, v: number, prop: StoryProp, taken: Readonly
   let yaw = near ? Math.atan2(near[0] - x, near[1] - z) + (prop.face === 'away' ? Math.PI : 0) : 0; // (otherwise the default view)
   // (a front turned away is still kept toward the default view, or a cave's mouth is seen edge on)
   if (prop.face === 'away') yaw = Math.max(-0.6, Math.min(0.6, Math.atan2(Math.sin(yaw), Math.cos(yaw))));
+  if (prop.where === 'edge' || prop.where === 'beach') yaw = seaward(l, v, x, z) ?? yaw; // (the front is the water side)
   if (prop.where === 'stream') { // the stage's x axis lies across the water
     const flow = nbrs[v]!.filter((u) => occ.hasRiver(u)).map((u): Point => { const dx = P[u * 2]! - x, dz = -P[u * 2 + 1]! - z, l = Math.hypot(dx, dz) || 1; return [dx / l, dz / l]; });
     if (flow.length) {

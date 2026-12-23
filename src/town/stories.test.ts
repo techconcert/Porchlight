@@ -40,6 +40,28 @@ describe('story placement', () => {
   });
 });
 
+describe('water side (edge and beach props)', () => {
+  it('turns the front to the nearest water, on every shore, the same each time', () => {
+    for (const where of ['edge', 'beach'] as const) {
+      const l = world(), P = l.grid.positions, prop = { ...camp, where };
+      const sides = new Set<string>();
+      let n = 0, good = 0;
+      for (let v = 0; v < l.grid.vertexCount; v++) {
+        if (!l.nbrs[v]!.some((u) => l.grid.terrain[u] !== LAND)) continue;
+        const s = spotAt(l, v, prop);
+        if (!s) continue;
+        expect(spotAt(l, v, prop)).toEqual(s);
+        const wetAt = (yaw: number) => [0.6, 1.2, 1.8, 2.4].filter((d) => { const u = locateVertex(l.grid, s.x + Math.sin(yaw) * d, -(s.z + Math.cos(yaw) * d)); return u < 0 || l.grid.terrain[u] !== LAND; }).length;
+        n++; if (wetAt(s.yaw) > 0 && wetAt(s.yaw) >= wetAt(s.yaw + Math.PI)) good++;
+        sides.add(Math.abs(s.x) > Math.abs(s.z) ? `x${Math.sign(s.x)}` : `z${Math.sign(s.z)}`);
+        expect(P[v * 2]).toBeCloseTo(s.x);
+      }
+      expect(sides.size).toBe(4);
+      expect(good / n).toBeGreaterThan(0.95);
+    }
+  });
+});
+
 describe('posing', () => {
   it('is a pure function of time', () => {
     for (const t of [0, 3.3, 8.9, 14, 22, 30.5]) {
