@@ -2,6 +2,7 @@
 import { LAND, locateVertex, type Grid } from '../grid/grid';
 import { hash, makeRng } from '../grid/rng';
 import { WATER_Y } from '../config';
+import { WATERLINE } from '../grid/seabed';
 import type { Occupancy } from '../grid/occupancy';
 import type { PoseName, PuffKind, Point, Stage, StoryProp, StoryWeather, ActorVerbs, PartVerbs, SayMood, StorySound } from '../theme/stories';
 import type { Mood } from './life';
@@ -57,6 +58,17 @@ function seaward(l: StoryLand, v: number, x: number, z: number): number | null {
   for (const [dx, dz, d] of wet) if (d < reach) { sx += (dx / d) * (reach - d); sz += (dz / d) * (reach - d); }
   return Math.atan2(sx, sz);
 }
+/** How far inside the island's real rim an `edge` prop's origin stands, and the furthest the rim may be from its vertex. */
+const RIM_BACK = 0.12, RIM_MAX = 3;
+/** Floating islands: the grass ends where the shore field reaches the waterline, well past the last land vertex. The nearest point of that rim from (x, z), and the yaw out over it. */
+function islandRim(grid: Grid, x: number, z: number): { x: number; z: number; yaw: number } | null {
+  const d = grid.seabed.dist, y = -z, gx = d(x + 0.5, y) - d(x - 0.5, y), gy = d(x, y + 0.5) - d(x, y - 0.5), g = Math.hypot(gx, gy);
+  if (g < 1e-6) return null;
+  for (let r = 0; r <= RIM_MAX; r += 0.05) {
+    if (d(x + (gx / g) * r, y + (gy / g) * r) >= WATERLINE) return { x: x + (gx / g) * (r - RIM_BACK), z: z - (gy / g) * (r - RIM_BACK), yaw: Math.atan2(gx, -gy) };
+  }
+  return null;
+}
 const wet = (where: StoryProp['where']) => where === 'water' || where === 'stream';
 /** One vertex of the footprint: does it suit the prop and is it free? */
 function free(l: StoryLand, v: number, where: StoryProp['where']): boolean {
@@ -110,6 +122,15 @@ export function spotAt(l: StoryLand, v: number, prop: StoryProp, taken: Readonly
       if (Math.cos(yaw) < 0) yaw += Math.PI;
     }
   }
+  if (prop.where === 'edge' && grid.islands) { // out to the real rim, so that what reaches forward hangs over the open sky
+    const rim = islandRim(grid, x, z);
+    if (!rim) return null;
+    ({ x, z, yaw } = rim);
+    for (const k of [0, 0.9]) { // (a tap on the prop finds it)
+      const u = locateVertex(grid, x + Math.sin(yaw) * k, -(z + Math.cos(yaw) * k));
+      if (u >= 0 && !cells.includes(u)) { if (taken.has(u) || occ.floors(u) > 0) return null; cells.push(u); }
+    }
+  }
   if (axis) { // two cells: the stage's x axis runs along them, the front to the nearer side
     const along = Math.atan2(-axis[1], axis[0]);
     yaw = Math.cos(along - yaw) >= 0 ? along : along + Math.PI;
@@ -154,7 +175,8 @@ export function clearStages<T extends { x: number; y: number }, G extends { x: n
 /** Height to stand at, world x, z: the sea or river surface over water, else the ground (`ground` takes grid x, y). */
 export function standY(l: StoryLand, x: number, z: number, ground: (x: number, y: number) => number): number {
   const v = locateVertex(l.grid, x, -z);
-  if (v < 0 || l.grid.terrain[v] !== LAND) return WATER_Y;
+  if (v < 0) return WATER_Y;
+  if (l.grid.terrain[v] !== LAND) return l.grid.islands ? (l.grid.lift?.[v] ?? 0) : WATER_Y; // (past an island's last land vertex the grass still runs to the rim)
   return ground(x, -z) + (l.occ.hasRiver(v) ? WATER_Y : 0);
 }
 export const toWorld = (s: Spot, x: number, z: number): Point => {
