@@ -93,7 +93,7 @@ describe('roof plan', () => {
       }
     }
     expect(patches).toBe(18);
-  }, 120000);
+  }, 300_000);
   it('the same layout gives the same deck plan (no dependence on query order)', () => {
     for (let seed = 0; seed < 20; seed++) {
       const f = floorsOf(layout(seed)), a = makeRoofs(ring, f), b = makeRoofs(ring, f);

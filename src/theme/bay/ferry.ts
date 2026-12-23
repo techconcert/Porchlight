@@ -1,8 +1,10 @@
 // Default theme ferry and jetty (R7 #82).
-import { Builder, RGB, V, blob, circleSec, col, mulc, roundRect, sweep } from '../geo';
+import { Builder, RGB, V, circleSec, col, mulc, roundRect, sweep } from '../geo';
 import { FERRY_LENGTH, type FerryKit } from '../ferry';
+import { placeFigure } from '../people';
+import { person } from './props';
 
-const white = col(0xf6f1e6), band = col(0x4f86a8), red = col(0xc4543f), iron = col(0x3c3a48), deck = col(0xc58a4c), wood = col(0x8a5a30), glass = col(0x8fc4de), skin = col(0xf0c4a0);
+const white = col(0xf6f1e6), band = col(0x4f86a8), red = col(0xc4543f), iron = col(0x3c3a48), deck = col(0xc58a4c), wood = col(0x8a5a30), glass = col(0x8fc4de);
 const COATS: RGB[] = [col(0xd9694f), col(0x6fa85a), col(0xe8b23f)];
 
 const box = (b: Builder, A: V, B: V, w: number, h: number, r: number, c: RGB) => sweep(b, [A, B], roundRect(w, h, r, 2), () => c, { round: 0.2, full: true });
@@ -27,10 +29,7 @@ function boat(b: Builder): void {
     sweep(b, rail, circleSec(0.022, 6), () => wood, { full: true });
     for (const k of [0, 2, 4]) sweep(b, [[rail[k]![0], 0.28, rail[k]![2]], rail[k]!], circleSec(0.018, 5), () => wood, { up: [1, 0, 0] });
   }
-  for (const [x, z, k] of [[1.08, 0.14, 0], [-1.12, -0.12, 1]] as const) {
-    blob(b, [x, 0.44, z], [0.085, 0.15, 0.085], () => COATS[k]!, { rows: 6, cols: 8 });
-    blob(b, [x, 0.65, z], [0.072, 0.072, 0.072], () => skin, { rows: 6, cols: 8 });
-  }
+  for (const [x, z, k] of [[1.08, 0.14, 0], [-1.12, -0.12, 1]] as const) placeFigure(person, b, { x, y: 0.31, z, yaw: Math.sign(x) * 1.57, s: 1.2, seed: 2 + 3 * k, coat: COATS[k]! });
 }
 
 function jetty(b: Builder, length: number, depth: number): void {

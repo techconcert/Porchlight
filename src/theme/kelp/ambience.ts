@@ -20,7 +20,7 @@ export const ambience: AmbienceKit = {
     autumn: season({ grass: 0xb4d0c8, grassK: 0.15 }),
     winter: season({ grass: 0xc4dcd8, grassK: 0.1 }),
   },
-  wear: { sunhat: none, scarf: none, woolly: none },
+  wear: { scarf: none },
   text: {
     ...bay.text,
     weathers: { auto: 'Auto', clear: 'Clear water', rain: 'Storm surge', fog: 'Plankton bloom' },

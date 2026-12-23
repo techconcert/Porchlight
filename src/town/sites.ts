@@ -24,6 +24,8 @@ export const slotId = (anchor: number, slot: number): number => SITE_ID + anchor
 export const isSiteJob = (id: number): boolean => id >= SITE_ID;
 /** The anchor vertex (the site's id) of a slot id. */
 export const siteOfJob = (id: number): number => Math.floor((id - SITE_ID) / SLOTS);
+/** Which of its site's spots a slot id is (0 is the lead's). */
+export const spotOfJob = (id: number): number => (id - SITE_ID) % SLOTS;
 
 /** A worker's standing place, in grid space; (dx, dy) is the unit facing. */
 export interface PlacedSpot { slot: number; id: number; x: number; y: number; z: number; dx: number; dy: number }
@@ -266,6 +268,9 @@ export class SiteCrew {
       this.workers.push(e);
     }
   }
+
+  /** The site kind of a slot id, or undefined. */
+  kindOf(id: number): string | undefined { const s = this.slots.get(id); return s && siteKit()!.kinds[s.kind]!.id; }
 
   /** Where a resident working at slot `id` stands (their spot), or undefined. */
   spotOf(id: number): PlacedSpot | undefined { return this.slots.get(id)?.spot; }

@@ -1,3 +1,8 @@
+import type { Grid } from '../grid/grid';
+import type { Occupancy } from '../grid/occupancy';
+import type { PlacedSeam, PlacedTree, PlacedVent } from '../town/props';
+import type { SurfaceKit } from './surfaces';
+import type { YardStyle } from './yard';
 import type { Builder, RGB, V } from './geo';
 import type { Template } from '../modules/kit';
 import type { States } from '../modules/select';
@@ -79,12 +84,13 @@ export interface Palette extends ColourTable {
   sand: number; wet: number; bed: number;
   /** Photo mode grade presets. */
   grades: Record<GradeName, Grade>;
-  /** Colour of the soft contact shadows round building footprints (hex); absent: the Bay's deep green (a desert needs a warm earth brown). */
-  contactInk?: number;
-  /** No contact shadow rings round dens (Wildwood: a mound has no walls, the ring read as a lattice of cell outlines). */
-  noContact?: boolean;
+  /** Buildings are low den mounds, not storeys (Wildwood): the occlusion map (render/skyocc.ts) paints them as such. */
+  lowDens?: boolean;
   /** Wildwood: no pools of window or lamp light at night (the engine paints none). */
   noPools?: boolean;
+  /** Wildwood: the colour the green ground takes under tree crowns (leaf litter and moss), and how much wider than usual a crown shades the ground. */
+  canopyFloor?: number;
+  canopySpread?: number;
   /** Kelp Hollow: more night light (a gain on the strength of every pool, default 1) so windows and lamps read from the overview. */
   poolGain?: number;
   /** Scale on the radius of every light pool (default 1; Red Dust: smaller, so neighbouring pools do not merge into blotches). */
@@ -124,6 +130,14 @@ export interface DecorKit {
   lights(b: Builder, g: Builder, lod: number): V[];
 }
 
+/** The River tool as a line of rock chimneys (render/vents.ts). */
+export interface VentKit {
+  /** Where the clusters stand, and the stretches of the path. */
+  layout(grid: Grid, occ: Occupancy, nbrs: number[][]): { clusters: PlacedVent[]; seams: PlacedSeam[] };
+  /** One cluster at the origin: rock into `b`, glowing mouths into `g`; returns the mouths, where the bubbles rise. */
+  cluster(b: Builder, g: Builder, variant: number, lod: number): V[];
+}
+
 /**
  * Props, trees, figures and vehicles: builders that add procedural geometry to a `Builder` (src/theme/geo.ts), each with a level of detail
  * (0 detail, 1 mid, 2 far), at local units about 1 per metre of the scale bible. `treeSizes` is placement data, not just look: canopy radius
@@ -134,13 +148,27 @@ export interface PropKit {
   treeSizes: readonly number[];
   /** Oasis (R11): date palms and fruit trees stand only within this many vertex hops of a river, which also gets layered groves (palm over fruit trees) along it; conifer-kind trees (acacia) stand anywhere. Absent: the Bay's placement. */
   waterTrees?: number;
+  /** Date palms, plots and pools on the earth banks of the river cells (a narrow channel, Palm Oasis). */
+  banks?: boolean;
   /** Coat colours of the figures, as linear RGB. */
   coats: readonly RGB[];
   /** Kelp Hollow (R13): the trees sway with the water (a vertex shader wave along their height; render/underwater.ts `withSway`). Absent: still. */
   sway?: boolean;
+  /** The Tree tool always plants this kind (0 round, 1 conifer, 2 blossom; Kelp Hollow: tall kelp). Absent: the three in turn. */
+  plantKind?: 0 | 1 | 2;
+  /** The River tool is a line of vent chimneys (Kelp Hollow). */
+  vents?: VentKit;
   tree(b: Builder, kind: TreeKind, x: number, z: number, s: number, lod: number, seed?: number): void;
+  /** Undergrowth and yard things that fill the lawn (theme/yard.ts); absent: none. */
+  yard?: YardStyle;
+  /** Wildwood: re-plant the generated trees of the dressed prop set (groves, glades, willows by water); `keep` marks vertices whose trees must stay. */
+  dress?(grid: Grid, occ: Occupancy, nbrs: number[][], trees: PlacedTree[], keep: (v: number) => boolean): PlacedTree[];
   /** Optional night glow of a tree kind (Red Dust greenhouse pods): a thin shell drawn additively, faded in with the night; absent: no glow, no extra meshes. Returns false when the kind has none. */
   treeGlow?(b: Builder, kind: TreeKind, lod: number): boolean;
+  /** Mesh variants per tree species (`tree` is called with seed 1..n); default 1. */
+  treeVariants?: number;
+  /** Soft contact shade on the ground under every tree and garden (Wildwood): its ink (hex). */
+  groundShade?: number;
   /** Returns the halo position. */
   lamp(b: Builder, g: Builder, x: number, z: number): V;
   fence(b: Builder, x0: number, x1: number, z: number, g0: number, g1: number, lod?: number): void;
@@ -157,6 +185,8 @@ export interface PropKit {
   shaft?(b: Builder): void;
   /** Oasis sluice gate across a channel (unit width along x, flow along z): two pillars, a beam and a lowered board. */
   gate?(b: Builder): void;
+  /** Boats lying moored in the middle of a straight reach of the narrow channel (Palm Oasis): local frame bow +x, waterline y = 0, at most 0.6 long and 0.2 wide; `g` takes the lamps. Absent: none. */
+  moored?: readonly ((b: Builder) => void)[];
   fountain(b: Builder, w: Builder): void;
   decor: DecorKit;
   /** Wildwood (R13): no human street dressing at all: the engine places no lamps, wall decor, strings, market stalls or window boxes. */
@@ -179,7 +209,7 @@ export interface EventKit {
   pole(b: Builder, h: number): void;
 }
 
-export type Tool = 'house' | 'road' | 'pier' | 'shop' | 'river' | 'demolish' | 'tree' | 'paint' | 'raise' | 'lower' | 'field';
+export type Tool = 'house' | 'road' | 'pier' | 'shop' | 'river' | 'demolish' | 'tree' | 'paint' | 'raise' | 'lower' | 'field' | 'bridge';
 
 /** Words of the theme (the tool ids and their labels and icons are `Theme.tools`). */
 export interface ThemeText {
@@ -217,6 +247,8 @@ export interface ThemeText {
 export interface PierLook {
   /** No rails, heavy round piles, rough planks. */
   plain: true;
+  /** Wildwood: no deck at all but a beaver dam, a mud ridge stuck full of logs and sticks (animals walk along its top). */
+  dam?: boolean;
   /** Timber jib cranes with a hanging crate at the ends of piers (Hearthmoor). */
   crane?: boolean;
   /** Fish-drying racks along open strips (Frostfjord). */
@@ -232,12 +264,16 @@ export interface PierLook {
 }
 export interface Theme {
   id: string;
+  /** Floating islands (#203, Cloudrest): the map is an archipelago, the Raise and Lower tools raise and break land, and the Bridge tool ties islands. */
+  islands?: boolean;
   /** Mills with a waterwheel and cobbled junction squares (Hearthmoor); absent in the Bay. */
   village?: VillageKit;
   /** Work sites and the jobs at them (R9-TS-18, R11); absent in the Bay: no sites, shop jobs only. */
   sites?: WorkSiteKit;
   /** Piers and quays of a period world; absent: the Bay's railed boardwalk. */
   piers?: PierLook;
+  /** What roofs, walls, stone, planks and streets are made of (render/surface.ts draws them). */
+  surfaces: SurfaceKit;
   /** Palette and light: named colours, wall and roof families, baked vertex colours, photo grades. Engine-owned: how colours are picked and blended. */
   palette: Palette;
   /** Sky by hour (R9-TS-05). */

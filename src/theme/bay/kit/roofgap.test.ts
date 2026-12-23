@@ -4,15 +4,18 @@ import { createWorld } from '../../../world';
 import type { QGeo } from '../../../render/tiers';
 import { bendField } from '../../../render/bend';
 import { roundQuadrant, roundUnit } from './round';
+import { setShells } from './roof2';
+
+setShells(false); // (these check the per-cell templates the other worlds draw)
 
 type Fill = (grid: { vertexCount: number; terrain: Uint8Array }, occ: { addHouse(v: number): boolean; floors(v: number): number }, nbrs: (v: number) => number[]) => void;
 
 /**
  * Roofs close over each other (issue #27): the surface just either side of the border between two pitched roofs of the same height must be at the same height, to within what the
  * slope explains. A step there is an open crack, through which the ground shows from an oblique view (the green slivers between neighbouring roofs: a mansard profile on one corner
- * and none on the neighbour that shares its hip). The base surfaces (slab or baked cells; not the shingle relief) of the built town at one tier are laid onto a plan grid (highest surface per pixel) and sampled along every shared arm.
+ * and none on the neighbour that shares its hip). The base surfaces (slab or baked cells; not the shingle relief) of the built town at one tier are sampled (the highest surface over a point) along every shared arm.
  */
-const RES = 0.01, STEP = 0.1; // (the cracks this finds are 0.13 and more; the plan grid and the rounded cell centre of a steep hub roof account for the first 0.09)
+const STEP = 0.1; // (the cracks this finds are 0.13 and more; the rounded cell centre of a steep hub roof accounts for up to 0.09)
 async function gapScan(fill: Fill, tier: number, seed = 1): Promise<{ area: number; checked: number; spots: string[] }> {
   const w = createWorld(new Scene(), seed, 10, undefined, undefined, true), { grid, occ, town } = w, P = grid.positions;
   fill(grid, occ, (v) => { const out = new Set<number>(); for (const q of grid.vertexQuads[v]!) for (let k = 0; k < 4; k++) if (grid.quads[q * 4 + k] === v) { out.add(grid.quads[q * 4 + (k + 1) % 4]!); out.add(grid.quads[q * 4 + (k + 3) % 4]!); } return [...out]; });
@@ -20,29 +23,27 @@ async function gapScan(fill: Fill, tier: number, seed = 1): Promise<{ area: numb
   town.pinTier(tier);
   town.flush();
   const parts = (town as unknown as { qGeo: (QGeo | undefined)[][] }).qGeo[tier]!.filter(Boolean) as QGeo[];
-  let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
-  for (const g of parts) for (let i = 0; i < g.pos.length; i += 3) { x0 = Math.min(x0, g.pos[i]!); x1 = Math.max(x1, g.pos[i]!); z0 = Math.min(z0, g.pos[i + 2]!); z1 = Math.max(z1, g.pos[i + 2]!); }
-  const W = Math.ceil((x1 - x0) / RES) + 3, H = Math.ceil((z1 - z0) / RES) + 3, top = new Float32Array(W * H).fill(-1);
-  const BIN = 0.2, tris: Float32Array[] = [], bins = new Map<number, number[]>(), key = (a: number, b: number) => a * 100003 + b;
+  // The base surface as triangles binned on a plan grid, sampled exactly (the highest front-facing triangle over a point). A raster of the plan would put two samples in one pixel
+  // on a steep hub roof (slopes of 6 and more) and report a step that the geometry does not have.
+  const BIN = 0.2, bins = new Map<number, number[][]>(), key = (a: number, b: number) => a * 100003 + b;
   for (const g of parts) for (let i = 0; i + 8 < g.pos.length; i += 9) {
-    const t = g.pos.slice(i, i + 9), id = tris.push(t) - 1;
-    const ax = t[0]!, ay = t[1]!, az = t[2]!, bx = t[3]!, by = t[4]!, bz = t[5]!, cx = t[6]!, cy = t[7]!, cz = t[8]!;
-    const bx0 = Math.floor(Math.min(ax, bx, cx) / BIN), bx1 = Math.floor(Math.max(ax, bx, cx) / BIN), bz0 = Math.floor(Math.min(az, bz, cz) / BIN), bz1 = Math.floor(Math.max(az, bz, cz) / BIN);
-    for (let a = bx0; a <= bx1; a++) for (let b = bz0; b <= bz1; b++) (bins.get(key(a, b)) ?? bins.set(key(a, b), []).get(key(a, b))!).push(id);
     // The base surface only (slab, baked cells, deck): shingles, rims and caps (smooth-normal classes 2 and 3) are relief standing a few centimetres proud of it, not part of the roof's closure.
     if (Math.max(g.sm[i / 3]!, g.sm[i / 3 + 1]!, g.sm[i / 3 + 2]!) >= 2) continue;
+    const t = Array.from(g.pos.slice(i, i + 9)), [ax, ay, az, bx, by, bz, cx, cy, cz] = t as [number, number, number, number, number, number, number, number, number];
     const ny = (bz - az) * (cx - ax) - (bx - ax) * (cz - az);
     if (ny < 1e-9 || ny < 0.01 * Math.hypot(bx - ax, by - ay, bz - az) * Math.hypot(cx - ax, cy - ay, cz - az) || Math.min(ay, by, cy) < 0.3) continue; // front-facing and at roof height only
-    const d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
-    for (let iz = Math.floor((Math.min(az, bz, cz) - z0) / RES); iz <= Math.ceil((Math.max(az, bz, cz) - z0) / RES); iz++) for (let ix = Math.floor((Math.min(ax, bx, cx) - x0) / RES); ix <= Math.ceil((Math.max(ax, bx, cx) - x0) / RES); ix++) {
-      const x = x0 + (ix + 0.5) * RES, z = z0 + (iz + 0.5) * RES;
-      const l1 = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / d, l2 = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / d, l3 = 1 - l1 - l2;
-      if (l1 >= -1e-6 && l2 >= -1e-6 && l3 >= -1e-6) { const y = l1 * ay + l2 * by + l3 * cy; if (y > top[iz * W + ix]!) top[iz * W + ix] = y; }
-    }
+    for (let a = Math.floor(Math.min(ax, bx, cx) / BIN); a <= Math.floor(Math.max(ax, bx, cx) / BIN); a++) for (let b = Math.floor(Math.min(az, bz, cz) / BIN); b <= Math.floor(Math.max(az, bz, cz) / BIN); b++) (bins.get(key(a, b)) ?? bins.set(key(a, b), []).get(key(a, b))!).push(t);
   }
   // Borders between two pitched roofs of the same height: the arm of a quad between corner k and corner k + 1 (from the centre to the edge midpoint). The surface just either side of it
   // must be at the same height (to within what the slope explains), else the two roofs meet in a step and the ground shows through from the side.
-  const at = (x: number, z: number) => { const ix = Math.floor((x - x0) / RES), iz = Math.floor((z - z0) / RES); return top[iz * W + ix]!; };
+  const at = (x: number, z: number) => {
+    let top = -1;
+    for (const [ax, ay, az, bx, by, bz, cx, cy, cz] of (bins.get(key(Math.floor(x / BIN), Math.floor(z / BIN))) ?? []) as [number, number, number, number, number, number, number, number, number][]) {
+      const d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz), l1 = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / d, l2 = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / d, l3 = 1 - l1 - l2;
+      if (l1 >= -1e-6 && l2 >= -1e-6 && l3 >= -1e-6) top = Math.max(top, l1 * ay + l2 * by + l3 * cy);
+    }
+    return top;
+  };
   const groups = new Map<string, { n: number; x: number; z: number; dh: number; fs: string }>();
   let cracks = 0, checked = 0;
   for (let q = 0; q < grid.quadCount; q++) for (let k = 0; k < 4; k++) {
@@ -71,14 +72,13 @@ async function gapScan(fill: Fill, tier: number, seed = 1): Promise<{ area: numb
       const f = i / 10, [x, z] = place(f), [x1, z1] = place(f + 0.02), [x0, z0] = place(f - 0.02), tl = Math.hypot(x1 - x0, z1 - z0);
       let nx = -(z1 - z0) / tl, nz = (x1 - x0) / tl;
       if (nx * onx + nz * onz < 0) { nx = -nx; nz = -nz; }
-      // Each side is extrapolated to the border from two samples (off and 2 off away): a steep roof (a tall hub) meeting a shallow one is a crease, not a crack, and only a step shows in the extrapolated
-      // heights. The plan grid has a pixel of RES, which on a slope of g is a height error of g RES (and 3 times that after extrapolating), so that is added to the allowed step.
-      const side = (m: number) => { const h1 = at(x + nx * off * sa * m, z + nz * off * sa * m), h2 = at(x + nx * off * sa * 2 * m, z + nz * off * sa * 2 * m); return h1 < 0 || h2 < 0 ? null : { h: 2 * h1 - h2, g: Math.abs(h1 - h2) / off }; };
+      // Each side is extrapolated to the border from two samples (off and 2 off away): a steep roof (a tall hub) meeting a shallow one is a crease, not a crack, and only a step shows in the extrapolated heights.
+      const side = (m: number) => { const h1 = at(x + nx * off * sa * m, z + nz * off * sa * m), h2 = at(x + nx * off * sa * 2 * m, z + nz * off * sa * 2 * m); return h1 < 0 || h2 < 0 ? null : 2 * h1 - h2; };
       const A_ = side(1), B_ = side(-1);
-      if (!A_ || !B_) continue;
-      const ha = A_.h, hb = B_.h, tol = STEP + 3 * RES * Math.max(A_.g, B_.g);
+      if (A_ === null || B_ === null) continue;
+      const ha = A_, hb = B_;
       checked++;
-      if (Math.abs(ha - hb) <= tol) continue;
+      if (Math.abs(ha - hb) <= STEP) continue;
       cracks++;
       const g = groups.get(`${a}-${b}`) ?? { n: 0, x: 0, z: 0, dh: 0, fs: '' }; g.fs += `${f.toFixed(1)}:${ha.toFixed(2)}/${hb.toFixed(2)} `; g.n++; g.x += x; g.z += z; g.dh = Math.max(g.dh, Math.abs(ha - hb)); groups.set(`${a}-${b}`, g);
     }
@@ -140,7 +140,7 @@ describe('roofs: no cracks between neighbouring roofs', () => {
       const r = await gapScan(fill, tier);
       expect(r.checked).toBeGreaterThan(200); // not vacuous
       expect(r.area, r.spots.join('\n')).toBe(0);
-    }, 120000);
+    }, 300_000);
   }
 });
 
@@ -156,11 +156,11 @@ describe('roofs: no cracks over many grids (#45)', () => {
       expect(r.area, `seed ${seed}\n${r.spots.join('\n')}`).toBe(0);
     }
     expect(checked).toBeGreaterThan(name === 'hubs' ? 200 : 700); // not vacuous
-  }, 300000);
+  }, 300_000);
   it('tier 2 (baked, distant), grid seed 3', async () => {
     for (const [name, fill] of [['courtyards', courtyards], ['rows', rows], ['hubs', hubs]] as const) {
       const r = await gapScan(fill, 2, 3);
       expect(r.area, `${name}\n${r.spots.join('\n')}`).toBe(0);
     }
-  }, 300000);
+  }, 300_000);
 });

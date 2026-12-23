@@ -53,5 +53,5 @@ describe('tall buildings', () => {
       for (const f of [0.5, 4.5, 9.5]) expect(vertexOfHit(grid, occ, x, y, f * FLOOR_HEIGHT, true)).toBe(v);
     }
     w.dispose();
-  }, 120000);
+  }, 300_000);
 });

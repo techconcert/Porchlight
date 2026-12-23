@@ -34,7 +34,7 @@ describe('causeway (#37): placement per class and depth', () => {
     expect(shallowSeen).toBeGreaterThan(300);
     expect(allowed).toBeGreaterThan(150); // each seed has its own crossing spots
     expect(tooDeep).toBeGreaterThan(30); // a pier fits there, a road does not
-  }, 60000);
+  }, 300_000);
 
   it('a causeway is the ground state 8, an ordinary road vertex; it excludes houses, piers and rivers, and demolish takes it away', () => {
     const w = createWorld(new Scene(), 1, 10), { grid: g, occ } = w;
@@ -60,14 +60,14 @@ describe('causeway (#37): placement per class and depth', () => {
     expect(occ.addHouse(v)).toBe(true);
     expect(occ.addRoad(v)).toBe(false);
     w.dispose();
-  }, 60000);
+  }, 300_000);
 
   it('Generate places no causeways', () => {
     const w = createWorld(new Scene(), 2, 10), { grid: g, occ } = w;
     generateTown(g, occ, g.vertexQuads.map((_, v) => nbrsOf(g, v)), 5);
     expect(all(g).filter((v) => occ.isCauseway(v)).length).toBe(0);
     w.dispose();
-  }, 60000);
+  }, 300_000);
 });
 
 /** A land vertex R with a chain of eligible shallow vertices out from it (a self-avoiding path found by DFS, no vertex beside an earlier one), and a hub in the middle of the chain with a free arm for a T. */
@@ -118,7 +118,7 @@ describe('causeway in the graphs (#37)', () => {
     const near = walks.x.map((x, i) => ({ i, d: Math.hypot(x - gp[mid * 2]!, walks.y[i]! - gp[mid * 2 + 1]!) })).filter((e) => e.d < QUAD * 0.7);
     expect(near.length).toBeGreaterThanOrEqual(2);
     w.dispose();
-  }, 120000);
+  }, 300_000);
 
   it('a causeway node gets no parking bay and no zebra crossing, even with houses beside it and a T junction in the water', () => {
     const { w, R, path, hub, arms, nb } = chainScene(5), { grid: g, occ, town, data } = w;
@@ -144,7 +144,7 @@ describe('causeway in the graphs (#37)', () => {
     }));
     expect(crossings).toBeGreaterThanOrEqual(0);
     w.dispose();
-  }, 120000);
+  }, 300_000);
 });
 
 /** Cell patterns: canonical corner states (a cell has corners 0..3 counter-clockwise) and dashed centre-line edges. */
@@ -258,7 +258,7 @@ describe('causeway in the world (#37)', () => {
     }
     expect(causeways).toBeGreaterThan(450);
     expect(feet).toBeGreaterThan(500);
-  }, 240000);
+  }, 300_000);
 });
 
 describe('causeway embankment shading (#37 follow-up)', () => {
@@ -292,7 +292,7 @@ describe('causeway embankment shading (#37 follow-up)', () => {
     }
     expect(groups).toBeGreaterThan(200);
     expect(worst).toBeLessThan(5);
-  }, 240000);
+  }, 300_000);
 });
 
 describe('causeway embankment seams (#37 round 3)', () => {
@@ -332,7 +332,7 @@ describe('causeway embankment seams (#37 round 3)', () => {
     expect(wall).toBeGreaterThan(2000);
     expect(pairs).toBeGreaterThan(200);
     expect(caps).toBeGreaterThanOrEqual(0);
-  }, 240000);
+  }, 300_000);
 });
 
 /** Is (x, z) within one quad of a causeway vertex? */

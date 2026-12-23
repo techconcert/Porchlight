@@ -13,7 +13,7 @@ import { tradeKit } from './trades';
 import { mobility } from './mobility';
 import { residents } from './residents';
 import { props } from './props';
-import { building, ground } from './kit';
+import { building, ground, stilt } from './kit';
 
 const sky: SkyKit = { kind: 'dome', keys: palette.skyKeys };
 const surround: SurroundKit = { ...bayTheme.surround, water: palette.sea, shore: { sand: palette.sand, wet: palette.wet, bed: palette.bed } };
@@ -26,10 +26,11 @@ function floorsAt(n: number): number { return n < 0.12 ? 2 : 1; }
 export const wildwoodTheme: Theme = {
   ...bayTheme,
   id: 'wildwood',
+  surfaces: { roof: ['turf', 'turf', 'turf', 'thatch'], wall: 'earth', stone: 'rubble', plank: 'earth', walk: 'earth', road: 'earth', ground: 'grass' },
   sites: undefined, // (the Bay's pots, nets, smokehouse and allotments are human work: no sites until the animals' own jobs)
   palette, sky, surround, openSea, sound, tools, text, keeps, ambience, mobility, residents, props,
   trades: tradeKit,
-  kit: { ...bayTheme.kit, building, ground },
+  kit: { ...bayTheme.kit, building, ground, stilt },
   build: { ...bayTheme.build, roofRise: bayTheme.build.roofRise * 0.6, spires: false, chimney: { gable: 0, hip: 0 }, floorsAt, plots: { max: 2, rare: 0.3 }, lane: { unpaved: true }, terraces: false, tiers: true },
-  piers: { plain: true },
+  piers: { plain: true, dam: true },
 };

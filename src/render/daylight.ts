@@ -37,16 +37,27 @@ export function daylight(hour: number, out: Daylight): Daylight {
   lerp(out.hemiSky, a.hemiSky, b.hemiSky, t);
   lerp(out.hemiGround, a.hemiGround, b.hemiGround, t);
   lerp(out.water, a.water, b.water, t);
-  // The sun arcs over the sky from 6 to 18; the moon takes the opposite arc. Light fades to zero
-  // as either touches the horizon, which hides the hand-over.
-  const ang = ((h - 6) / 12) * Math.PI, sy = Math.sin(ang);
-  const f = sy < 0 ? -1 : 1;
-  const x = Math.cos(ang) * f, y = Math.max(Math.abs(sy), 0.18) * 0.78, z = 0.4 * f;
-  const n = Math.hypot(x, y, z);
-  out.dir = [x / n, y / n, z / n];
+  // The sun arcs from 6 to 18, the moon takes the opposite arc: at most 44 degrees high, from the front left of the opening view at noon, so roofs have a light and a shaded side
+  // and shadows stretch at the golden hour. Light fades to zero as either touches the horizon, which hides the hand-over.
+  const sy = Math.sin(((h - 6) / 12) * Math.PI), f = sy < 0 ? -1 : 1, hh = f < 0 ? (h + 12) % 24 : h;
+  const az = (-24 - (hh - 12) * 12) * (Math.PI / 180), el = (18 + 26 * Math.abs(sy)) * (Math.PI / 180);
+  out.dir = [Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az)];
   out.sunI = (a.sunI + (b.sunI - a.sunI) * t) * Math.min(1, Math.abs(sy) * 8);
   out.exposure = (a.exp ?? 1) + ((b.exp ?? 1) - (a.exp ?? 1)) * t;
   out.hemiI = a.hemiI + (b.hemiI - a.hemiI) * t;
+  // The rig every world shares (docs/visual-guide.md 4): a soft key (about 2:1 lit to shade), a blue-grey sky fill in the shadows, and a night that is blue, never brown, whatever the world's keys say.
+  // Under water (Kelp Hollow) the night stays the world's own, and the golden hour is filtered by the sea.
+  const air = theme().sky.kind !== 'waterSurface';
+  const night = air ? (h < 12 ? 1 - smooth(5, 7, h) : smooth(18.8, 20.6, h)) : 0;
+  const golden = air ? smooth(15.5, 17, h) * (1 - smooth(18.8, 20, h)) : 0; // honey: the low sun is stronger and warmer
+  out.sun.lerp(c.set(0xffb45c), 0.35 * golden);
+  out.exposure *= 1 + 0.14 * golden;
+  out.sunI *= 1.08 - 0.08 * night + 0.35 * golden;
+  out.hemiI *= 1.42 - 0.2 * night;
+  out.hemiSky.lerp(c.set(0xc2c8d6), 0.4).lerp(c.set(0x86a0e8), 0.75 * night);
+  out.hemiGround.lerp(c.set(0x56669c), 0.85 * night);
+  out.sun.lerp(c.set(0xa4baf4), 0.7 * night);
+  out.hemiI += (Math.max(out.hemiI, 1.4) - out.hemiI) * night;
   out.home = h < 12 ? 1 - smooth(5, 7, h) : smooth(18.3, 22, h);
   out.shop = h < 12 ? 0 : smooth(17.3, 19.2, h) * (1 - smooth(20, 21, h));
   return out;

@@ -29,19 +29,26 @@ export function roundQuadrant(c: States): number {
   return -1;
 }
 
-/** The map in the local frame: new position and Jacobian [a b; c d] (rows = new x, new y). */
-function phi(x: number, y: number, r: number, fade: Fade = FADE_BUILDING): { x: number; y: number; J: [number, number, number, number] } {
-  const qx = r - x, qy = r - y;
-  if (qx <= 0 || qy <= 0) return { x, y, J: [1, 0, 0, 1] };
-  const e = 1e-4, at = (u: number, v: number): [number, number] => {
+/** The map in the local frame: new position and Jacobian [a b; c d] (rows = new x, new y), written to `out` (x, y, a, b, c, d). No arrays: every vertex of a rounded corner comes through here. */
+function phi(x: number, y: number, r: number, fade: Fade, out: number[]): boolean {
+  if (r - x <= 0 || r - y <= 0) return false; // (outside the strip the map is the identity)
+  const e = 1e-4, f0 = r + fade[0], f1 = r + fade[1];
+  let px = 0, py = 0;
+  const at = (u: number, v: number): void => {
     const ax = r - u, ay = r - v;
-    if (ax <= 0 || ay <= 0) return [u, v];
-    const m = Math.max(ax, ay), n = Math.hypot(ax, ay), w = 1 - sstep(r + fade[0], r + fade[1], m), k = 1 + w * (m / n - 1);
-    return [r - ax * k, r - ay * k];
+    if (ax <= 0 || ay <= 0) { px = u; py = v; return; }
+    const m = Math.max(ax, ay), n = Math.hypot(ax, ay), w = 1 - sstep(f0, f1, m), k = 1 + w * (m / n - 1);
+    px = r - ax * k; py = r - ay * k;
   };
-  const [p0, p1] = at(x, y), [ax, ay] = at(x + e, y), [bx, by] = at(x - e, y), [cx, cy] = at(x, y + e), [dx, dy] = at(x, y - e);
-  return { x: p0, y: p1, J: [(ax - bx) / (2 * e), (cx - dx) / (2 * e), (ay - by) / (2 * e), (cy - dy) / (2 * e)] };
+  at(x, y); out[0] = px; out[1] = py;
+  at(x + e, y); const ax = px, ay = py;
+  at(x - e, y); const bx = px, by = py;
+  at(x, y + e); const cx = px, cy = py;
+  at(x, y - e); const dx = px, dy = py;
+  out[2] = (ax - bx) / (2 * e); out[3] = (cx - dx) / (2 * e); out[4] = (ay - by) / (2 * e); out[5] = (cy - dy) / (2 * e);
+  return true;
 }
+const map = [0, 0, 0, 0, 0, 0];
 
 /**
  * Round the corner of quadrant `k` in place. Triangles in the strip the map moves are bisected until their horizontal edges are at most `h` metres
@@ -65,17 +72,18 @@ export function roundCorner(T: Tris, k: number, r: number, h: number, fade: Fade
   const slab = (sl: number, len: number) => sl >= 4 && sl < 8 && Math.abs(len - 1) < 0.1; // roof slab: its normals keep their border fade data, which the map would break (it lies under the tiles anyway)
   const emit = (t: V[], sl: number) => {
     for (const v of t) {
-      const x = lx(v), y = ly(v), m = phi(x, y, r, fade);
-      pos.push(0.5 + (m.x * sx) / QUAD, 0.5 + (m.y * sy) / QUAD, v.p[2]!);
+      const x = lx(v), y = ly(v), moved = phi(x, y, r, fade, map);
+      pos.push(0.5 + ((moved ? map[0]! : x) * sx) / QUAD, 0.5 + ((moved ? map[1]! : y) * sy) / QUAD, v.p[2]!);
       shade.push(v.s);
-      const nx = v.n[0]!, ny = v.n[1]!, nz = v.n[2]!, len = Math.hypot(nx, ny, nz);
-      if (len < 1e-9 || slab(sl, len) || (m.J[0] === 1 && m.J[1] === 0 && m.J[2] === 0 && m.J[3] === 1)) nrm.push(nx, ny, nz);
+      const nx = v.n[0]!, ny = v.n[1]!, nz = v.n[2]!;
+      const len = moved ? Math.hypot(nx, ny, nz) : 0;
+      if (len < 1e-9 || slab(sl, len) || (map[2] === 1 && map[3] === 0 && map[4] === 0 && map[5] === 1)) nrm.push(nx, ny, nz);
       else {
-        const [a, b, c, d] = m.J, det = a * d - b * c || 1e-9, ux = nx * sx, uy = ny * sy;
+        const a = map[2]!, b = map[3]!, c = map[4]!, d = map[5]!, det = a * d - b * c || 1e-9, ux = nx * sx, uy = ny * sy;
         const hx = ((d * ux - c * uy) / det) * sx, hy = ((-b * ux + a * uy) / det) * sy, l = Math.hypot(hx, hy, nz) || 1;
         nrm.push((hx / l) * len, (hy / l) * len, (nz / l) * len);
       }
-      fad.push(...v.f);
+      fad.push(v.f[0]!, v.f[1]!, v.f[2]!, v.f[3]!);
     }
     slot.push(sl);
   };
@@ -119,6 +127,7 @@ export function roundCorner(T: Tris, k: number, r: number, h: number, fade: Fade
 
 /** Where the map puts the point (X, Y) of the cell (unit coordinates) when the corner of quadrant `k` is rounded (for tests that follow a line through the cell). */
 export function roundUnit(k: number, X: number, Y: number): [number, number] {
-  const sx = P[k]![0] > 0.5 ? 1 : -1, sy = P[k]![1] > 0.5 ? 1 : -1, m = phi((X - 0.5) * QUAD * sx, (Y - 0.5) * QUAD * sy, ROUND_R);
-  return [0.5 + (m.x * sx) / QUAD, 0.5 + (m.y * sy) / QUAD];
+  const sx = P[k]![0] > 0.5 ? 1 : -1, sy = P[k]![1] > 0.5 ? 1 : -1, x = (X - 0.5) * QUAD * sx, y = (Y - 0.5) * QUAD * sy, m = [x, y, 1, 0, 0, 1];
+  phi(x, y, ROUND_R, FADE_BUILDING, m);
+  return [0.5 + (m[0]! * sx) / QUAD, 0.5 + (m[1]! * sy) / QUAD];
 }

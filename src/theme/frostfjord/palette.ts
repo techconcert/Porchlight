@@ -24,8 +24,8 @@ const roofColours: readonly RoofColour[] = [
   { name: 'Green turf', rgb: 0x4d6a36, weight: 30 },
   { name: 'Dark turf', rgb: 0x3d5130, weight: 16 },
   { name: 'Silver shingle', rgb: 0x7a776d, weight: 22 },
-  { name: 'Tarred shingle', rgb: 0x3d3430, weight: 14 },
-  { name: 'Golden thatch', rgb: 0xc9a65e, weight: 18 },
+  { name: 'Tarred shingle', rgb: 0x5c4e44, weight: 14 },
+  { name: 'Golden thatch', rgb: 0x9b8a66, weight: 18 },
 ];
 
 // ---- named colour table
@@ -38,8 +38,8 @@ const colours = {
   coats: [0xa5442f, 0x3e5a86, 0xd9ccb0, 0xc9a23c, 0x7d6a55, 0x5f7448, 0x8a8f94, 0x4a4036],
   pants: [0x2d3340, 0x4a3f3a, 0x38444f, 0x5a4a3e],
   cars: [0xa63a2e, 0xd29a3a, 0xefeae0, 0x2e5240, 0x35607a, 0x7a5238, 0xc9573a, 0x5d6b7a],
-  // trodden snow and earth lanes with darker ruts (the lane line), a raised plank boardwalk with a dark log edge
-  road: 0xd6d4cb, sidewalk: 0x8b6b49, curb: 0xdde2e1, line: 0xa39d90,
+  // trodden snow lanes with darker ruts (the lane line), raised walks of packed snow with soft edges
+  road: 0xbdb9ae, sidewalk: 0xd3d8da, curb: 0xe2e8ea, line: 0x98948a,
   sun: 0xffeccc, skyLight: 0xdbe6f5, groundLight: 0xc8d4e0,
 } as const;
 
@@ -52,7 +52,7 @@ const grades: Palette['grades'] = {
 };
 
 // ---- sky: night to 5.5, a long blue twilight from 6.5, a pale-gold day from about 9.5 to 13.5, low gold sun, a blue twilight again until 20, night
-const NIGHT = { horizon: 0x1f2f55, top: 0x0c1633, sun: 0xb4c4e8, sunI: 1.25, hemiSky: 0x7d8fb8, hemiGround: 0x4a5568, hemiI: 1.25, water: 0x203858, exp: 1.2 };
+const NIGHT = { horizon: 0x1f2f55, top: 0x0c1633, sun: 0xb4c4e8, sunI: 1.25, hemiSky: 0x7d8fb8, hemiGround: 0x4a5568, hemiI: 1.25, water: 0x203858, exp: 1.02 };
 const TWI = { horizon: 0x6f8fc0, top: 0x2c4a86, sun: 0x9db4e6, sunI: 1.35, hemiSky: 0x8aa4d4, hemiGround: 0x8d9ab4, hemiI: 1.35, water: 0x3d6a98, exp: 1.12 };
 const DAY = { horizon: 0xf7e4b8, top: 0x8fb4dc, sun: 0xfff0d6, sunI: 2.1, hemiSky: 0xc4d8f0, hemiGround: 0xe8e4e0, hemiI: 1.7, water: 0x5f8fb0, exp: 1.05 };
 const skyKeys: SkyKey[] = [
@@ -66,8 +66,8 @@ const skyKeys: SkyKey[] = [
   { h: 21.2, ...NIGHT }, { h: 24, ...NIGHT },
 ];
 
-/** Ground: a pale grey-green under the snow (the winter shader lays the white over it, thin where the drifts are). */
-const ground = { grass: 0x9ab494, warm: 0xa8bb9a, cool: 0x8aa890, gridLine: 0x7e9a86 };
+/** Ground: a clean blue-grey under the snow (the winter shader lays the white over it, thin where the drifts are). */
+const ground = { grass: 0xa9bacb, warm: 0xb6c4d2, cool: 0x9aadc2, gridLine: 0x8a9eb4 };
 /** A cold steel sea. */
 const sea = { shallow: 0x86a9bd, mid: 0x4a6f8c, deep: 0x27486a, day: 0x5f86a6 };
 /** A pale shingle beach with frost. */

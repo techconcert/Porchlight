@@ -16,7 +16,7 @@ import { theme } from '../theme';
 const LEAN_TO = false;
 
 export type RoofKind = 'hip' | 'gable' | 'ridge' | 'row' | 'cone' | 'hall' | 'lean';
-/** Building archetypes (docs/specs/art-direction.md 6.1): A cottage, B tall townhouse, D long hall. */
+/** Building archetypes (docs/visual-guide.md 6.1): A cottage, B tall townhouse, D long hall. */
 export type Archetype = 'A' | 'B' | 'D';
 
 export interface VRoof {
@@ -74,7 +74,8 @@ const extentOf = (anchor: number) => { const h = unit(anchor, 41); return h < 0.
 const PLAIN = (rise = 1): VRoof => ({ kind: 'hip', ends: [], valleys: [], shoulder: false, rise, party: [], arch: 'A', prof: false, half: false, wide: -1, cupola: false, porch: false, bell: false });
 
 /** `isRoad(v)`: the vertex is a street (shoulders are likelier on gable ends that face one). */
-export function makeRoofs(ring: number[][], floors: (v: number) => number, force?: 0 | 1 | 2, isRoad: (v: number) => boolean = () => false, coneFrom = Infinity, noDecks = false): Roofs {
+export function makeRoofs(ring: number[][], floors: (v: number) => number, force?: 0 | 1 | 2, isRoad: (v: number) => boolean = () => false, coneFrom = Infinity, noDecks = false, bay?: { deckShare?: number; rise?: number; bowed?: boolean; /** No gambrel or mansard profile and no dome: the eaves run straight (curved lower bands read as wings on stone halls). */ straight?: boolean }): Roofs {
+  const deckShare = bay?.deckShare;
   const taller = (v: number) => ring[v]!.some((n) => floors(n) > floors(v));
   const decks = new Map<number, boolean>();
   const roofs = new Map<number, VRoof>();
@@ -125,7 +126,7 @@ export function makeRoofs(ring: number[][], floors: (v: number) => number, force
    * 3 courtyard (a flat roof garden with a rail, the arms pitched around it), 4 crossing gables (two opposite arms keep the full ridge, the others drop to low wings).
    */
   const isHub = (v: number): boolean => floors(v) > 0 && ring[v]!.length >= 4 && ring[v]!.every((n) => floors(n) === floors(v));
-  const hubVariant = (v: number): number => { if (noDecks || !isHub(v)) return -1; const h = unit(v, 41); return h < 0.3 ? 0 : h < 0.5 ? 1 : h < 0.65 ? 2 : h < 0.8 ? 3 : 4; };
+  const hubVariant = (v: number): number => { if (noDecks || !isHub(v)) return -1; const h = unit(v, 41); const k = h < 0.3 ? 0 : h < 0.5 ? 1 : h < 0.65 ? 2 : h < 0.8 ? 3 : 4; return k === 3 && deckShare !== undefined ? 0 : k; }; // (a courtyard is a deck with no taller wall)
   /** The two opposite arms of a crossing-gables hub that keep the full ridge. */
   const crossAxis = (hub: number): number[] => { const rg = ring[hub]!, i = Math.floor(unit(hub, 43) * rg.length); return [rg[i]!, rg[(i + Math.round(rg.length / 2)) % rg.length]!]; };
   const hallOf = (v: number): number => { const b = block(v), l = ladderOf(b); return l && unit(b.anchor, 205) < 0.7 ? l.get(v)! : -1; };
@@ -138,6 +139,14 @@ export function makeRoofs(ring: number[][], floors: (v: number) => number, force
    * 3. no pit: a deck region with no open edge (an empty or lower neighbour: where the rail stands) swallows its pitched neighbours.
    */
   const plan = (start: number): void => {
+    // With `deckShare` (the Bay): a flat deck only where a lower part leans on a taller wall, and only in that share of such sections; the others carry a lean-to roof up to the wall.
+    if (deckShare !== undefined) {
+      const sec = [start], inS = new Set(sec);
+      for (let i = 0; i < sec.length; i++) for (const n of ring[sec[i]!]!) if (floors(n) === floors(start) && !inS.has(n)) { inS.add(n); sec.push(n); }
+      const flat = unit(sec.reduce((a, x) => Math.min(a, x)), 44) < deckShare;
+      for (const v of sec) { decks.set(v, flat && taller(v)); if (!flat && taller(v)) leans.add(v); }
+      return;
+    }
     // The whole connected building, however big: the plan of a vertex must not depend on which vertex of a large town was asked about first.
     const comp = [start], seen = new Set(comp);
     for (let i = 0; i < comp.length; i++) for (const n of ring[comp[i]!]!) if (floors(n) > 0 && !seen.has(n)) { seen.add(n); comp.push(n); }
@@ -221,7 +230,7 @@ export function makeRoofs(ring: number[][], floors: (v: number) => number, force
     const hubUp = hv === 1 ? 3.2 + (BIG_BELL - 3.2) * big : hv === 2 ? 2.2 + (BIG_LANTERN - 2.2) * big : hubArm !== undefined ? 0.55 : 1;
     const rise = (1 + (unit(v, 31) * 0.3 - 0.1 + 0.0) * (1 - big)) * (1 - BIG_EASE * big) * (b2 ? archRise(b2, archOf(b2)) : 1) * hubUp;
     if (f === 0 || terrace(v)) return PLAIN(rise);
-    if (noDecks && f > 0 && r.some((n) => floors(n) > f)) leans.add(v);
+    if (noDecks && f > 0 && r.some((n) => floors(n) > f)) leans.add(v); // (with `deckShare` the plan has already marked its lean-tos)
     if (leans.has(v)) return { ...PLAIN(0.37), kind: 'lean' };
     const pw = hallOf(v);
     if (pw >= 0) return { ...PLAIN(rise * 0.5), kind: 'hall', wide: pw };
@@ -244,7 +253,7 @@ export function makeRoofs(ring: number[][], floors: (v: number) => number, force
       let prev = from, cur = to;
       for (let guard = 0; guard < 24; guard++) {
         const rc = ring[cur]!;
-        if (rc.length !== 4 || floors(cur) !== f || terrace(cur)) return null;
+        if (rc.length !== 4 || floors(cur) !== f || terrace(cur) || leans.has(cur)) return null; // (a lean-to knows no valley: a row against it would leave a step on their border)
         const ip = rc.indexOf(prev);
         if (floors(rc[(ip + 1) % 4]!) > 0 || floors(rc[(ip + 3) % 4]!) > 0) return null;
         out.push(cur);
@@ -304,6 +313,8 @@ export function makeRoofs(ring: number[][], floors: (v: number) => number, force
     const b = block(v), arch = archOf(b);
     r.arch = arch;
     r.porch = arch === 'B';
+    // Bowed halls (Frostfjord): plain saddle roofs only (no gambrel, half-hip, shoulder or cupola), the ridge riding up at the gables and sagging between them like a keel.
+    if (bay?.bowed) { if (r.kind === 'gable') r.rise *= 1.12; else if (r.kind === 'ridge') r.rise *= 0.9; r.shoulder = false; return r; }
     // The same for every vertex of the block: the profile needs every vertex to be a plain roof, and the chance depends on whether they are all hips (a mansard hip beside a plain gable would leave a step along
     // their shared border, roofgap.test.ts).
     let fl = blockFlags.get(b);
@@ -313,10 +324,11 @@ export function makeRoofs(ring: number[][], floors: (v: number) => number, force
       blockFlags.set(b, fl);
     }
     r.prof = (r.kind === 'gable' || r.kind === 'ridge' || r.kind === 'hip') && fl.plain && unit(b.anchor, 202) < (arch === 'D' ? 0 : fl.allHip ? 0.5 : arch === 'A' ? 0.25 : 0.35);
+    if (bay?.straight) r.prof = false;
     r.half = r.kind === 'gable' && !r.shoulder && unit(b.anchor, 203) < (arch === 'D' ? 0.7 : arch === 'A' ? 0.3 : 0);
     const hv = hubVariant(v);
     if (hv > 0 || b.vs.some((x) => hubVariant(x) > 0)) r.prof = false; // a profile (mansard) next to a hub that has none would leave a step on their shared border
-    r.bell = hv === 1;
+    r.bell = hv === 1 && !bay?.straight;
     if (hv === 2) r.cupola = true;
     else if (hv < 0 && b.vs.some((x) => hubVariant(x) === 2)) r.cupola = false; // the lantern hub owns the block's cupola
     else if (arch === 'D' && unit(b.anchor, 204) < 0.75) {
@@ -325,6 +337,6 @@ export function makeRoofs(ring: number[][], floors: (v: number) => number, force
     }
     return r;
   };
-  const roof = (v: number): VRoof => { let r = roofs.get(v); if (!r) { r = finish(v, roofRaw(v)); roofs.set(v, r); } return r; };
+  const roof = (v: number): VRoof => { let r = roofs.get(v); if (!r) { r = finish(v, roofRaw(v)); r = { ...r, rise: r.rise * (bay?.rise ?? 1) }; roofs.set(v, r); } return r; };
   return { terrace, roof, hub: hubVariant, reset: () => { decks.clear(); roofs.clear(); rawMemo.clear(); blockFlags.clear(); leans.clear(); blockMemo.clear(); ladderMemo.clear(); } };
 }

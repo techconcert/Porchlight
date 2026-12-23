@@ -101,7 +101,7 @@ const front = (x: number, z = 0.62) => ({ x, z, fx: 0, fz: -1 });
 const lineKind: SiteKind = {
   id: 'kelp-longline', cells: 2, job: 'Tends the kelp longline', build: longline,
   rule: { near: 'town', ground: 'any', per: 5, max: 2, gap: 4 },
-  spots: [front(-0.6), front(0.6)],
+  spots: [front(-0.45), front(0.6)],
   acts: [
     act('kh-cut', 'Cutting the ripe kelp from the longline', () => 'bread', 0.9, knife, { seasons: ['spring'], pace: 0.3 }),
     act('kh-seed', 'Tying seedling ropes to the longline', () => 'note', 0.85, seedling, { seasons: ['summer', 'autumn', 'winter'], pace: 0.3 }),

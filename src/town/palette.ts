@@ -81,3 +81,26 @@ export function assignColours(infos: readonly BuildingInfo[], neighbours: (ancho
   }
   return out;
 }
+
+/** Side of a parcel (world units): the houses a large merged block reads as. */
+const PARCEL = 3.6;
+/** The parcel of a grid point: the nearest of one jittered seed per square, so it is a pure function of the place and no edit moves it. */
+export function parcelAt(x: number, y: number): number {
+  let best = 0, bd = Infinity;
+  for (let i = Math.floor(x / PARCEL) - 1; i <= Math.floor(x / PARCEL) + 1; i++) for (let j = Math.floor(y / PARCEL) - 1; j <= Math.floor(y / PARCEL) + 1; j++) {
+    const id = hash(i + 4096, j + 4096), d = Math.hypot(x - (i + 0.2 + 0.6 * unit(id, 401)) * PARCEL, y - (j + 0.2 + 0.6 * unit(id, 402)) * PARCEL);
+    if (d < bd) { bd = d; best = id; }
+  }
+  return best;
+}
+
+/** Colours at a point of a block whose anchor stands at (ax, ay): the anchor's parcel keeps the block's colours, every other parcel takes its own allowed roof and wall. */
+export function parcelColours(c: Colours, x: number, y: number, ax: number, ay: number): Colours {
+  const p = parcelAt(x, y);
+  if (p === parcelAt(ax, ay)) return c;
+  for (let k = 0; k < 8; k++) {
+    const own: Colours = { roof: weighted(tables().roofW, unit(p, 403 + k * 5)), wall: weighted(tables().wallW, unit(p, 404 + k * 5)), upper: -1 };
+    if (!excluded(own)) return own;
+  }
+  return c;
+}

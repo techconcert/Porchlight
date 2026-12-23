@@ -2,26 +2,51 @@
 
 A small, cozy web town-builder, played in worlds. All nine worlds are playable: Porchlight Bay (a hilly island town), Red Dust Outpost (a metallic research outpost on a red planet), Kelp Hollow (a glass-bubble village under the sea), Lantern Valley (an Edo and Qing era valley village), Hearthmoor (a medieval village), Palm Oasis (a Saharan oasis town), Frostfjord (a Viking fjord settlement), Cloudrest (sky islands above the clouds) and Wildwood (a forest where animals live). Click or tap to build, and corner-matching (Wave Function Collapse style) picks the pieces that connect. The town comes alive: homes and shops, cars and pedestrians with daily routines, boats, birds and sea life, with weather, seasons and its own soundscape. Built with TypeScript, Three.js and Vite. Desktop browser first, touch-friendly.
 
-![A town on a postcard, saved from photo mode](docs/qa/r6-79-postcard-soft.png)
+![Porchlight Bay, a generated island town in the late afternoon](docs/pictures/hero.jpg)
 
 ## Worlds
 The game opens with a short intro splash (a porch lamp warming up), then a world picker with a card for each world: art, name, a one-line pitch and a ribbon for its status. Pick a card and press Play (or Continue when you have played before). About this world shows what to expect. On a phone the picker is one large card you swipe. The Worlds entry in the menu returns to the picker, and your town is saved first. Each world has its own autosave, memory book and beach finds.
 
 **The worlds** (all free, nothing is locked):
 - **Porchlight Bay**: the island town described below.
+
+  ![Porchlight Bay](docs/pictures/bay.jpg)
+
 - **Hearthmoor**: a medieval village. One-storey wattle-and-daub cottages under thick thatch stand in their own yards along packed-earth lanes with cart ruts; windows are shuttered openings (no glass) and smoke drifts from ridge louvres instead of chimneys. Anything taller than one storey is stone: tower houses, and castle keeps with turrets and banners where tall cells cluster. Waterwheel mills turn on the rivers, junctions get cobbled squares, and torches and braziers light the night. Horse carts, hay wagons and riders on the lanes; clinker boats and a cog at sea, a barge ferry, a stone beacon tower, timber quays with jib cranes. Residents draw water, bake bread, herd geese, chop wood, hoe the strip fields and ring the curfew bell. Tools: Cottage, Workshop, Lane, Quay, Mill race, Oak, plus Field (key 0) to lay out strip fields.
+
+  ![Hearthmoor](docs/pictures/hearthmoor.jpg)
+
 - **Frostfjord**: a Viking fjord settlement. Long, low stave longhouses with bowed plank walls, big turf, shingle or thatch roofs under thick snow, crossed bargeboards with carved dragon heads and glowing smoke holes; taller buildings are tiered stave halls. Farmsteads sit in open yards with woodpiles and fish-drying racks, lanes are trodden snow with plank boardwalks. The shallow sea freezes into ice with fishing huts and melts in the short midnight-sun summer, rivers get ice rims, and the aurora lights clear nights. Dog sleds and reindeer sledges; longships with striped sails, a knarr ferry and a beacon fire on a stone cairn. Residents ice-fish, hang fish to dry, shovel snow, stack firewood, take a sauna and tend reindeer. Tools: House, Shop, Lane, Jetty, Stream, Fir.
+
+  ![Frostfjord](docs/pictures/frostfjord.jpg)
+
 - **Lantern Valley**: an Edo and Qing era valley village blending Chinese and Japanese motifs. Timber and plaster houses under curved tile roofs with upturned eaves, horse-head gable walls and pagodas, paper-lattice windows, shop noren, stone-flag lanes, canals, wooden jetties and pines. Palanquins, porters with shoulder poles, ox carts and wheelbarrows on the lanes; sampans, a junk and a punt ferry at sea, with a stone beacon. Residents sweep at dawn, hang lanterns at dusk, pick tea, feed silkworms and wash cloth. Work sites: tea rows, a rice paddy, a silk house, a paper yard and a canal bank. Seasons: Blossom, Rice green, Maples, Snow. Tools: House, Stall, Lane, Jetty, Canal, Pine.
+
+  ![Lantern Valley](docs/pictures/lantern.jpg)
+
 - **Palm Oasis**: a Saharan oasis town. Flat-roofed mudbrick and rammed-earth houses with palm-trunk beam ends, blue-green doors, corner towers and parapet horns, around foggara channels, date palms and acacias, with a busy souk and a sea of dunes beyond. Camels, camel strings and donkeys on packed-earth lanes. Residents nap in the shade, carry water jars, haggle, weave fronds, dry dates and open channel gates. Work sites: a palm garden, seguia gates, a shaduf well, a pottery yard and date mats. Seasons: Pollination, Long Heat, Date Harvest, Mild Winter. Tools: House, Stall, Lane, Foggara, Palm.
-- **Cloudrest**: a town of sky islands above a sea of clouds. Timber chalets on stone bases under steep slate roofs with slim white window frames, wind-bent mountain pines, plank walks on brackets and rope-railed bridges, streams that spill over the island edge as waterfalls, and a windmill and mast on the ridge. Airships and cargo gondolas drift past, moor at timber docks out over the edge, and tiny islets float below. Residents tend fog nets, keep bees, work terrace plots and twist rope. Tools: House, Shop, Walk, Dock, Stream, Pine.
+
+  ![Palm Oasis](docs/pictures/oasis.jpg)
+
+- **Cloudrest**: many floating islands above a sea of clouds, joined by rope sky bridges. Raise new ground with Island (it joins an island it touches), cut an island in two with Break, and tie your own bridges with Bridge (key 0): tap the edge of one island, then another. Timber chalets on stone bases under steep roofs, wind-bent mountain pines, plank walks on brackets, streams that spill over the edge as waterfalls, a windmill and mast, and airships that moor at timber docks. Residents tend fog nets, keep bees, work terrace plots and twist rope. Tools: House, Shop, Walk, Dock, Stream, Pine, Bridge, Island, Break.
+
+  ![Cloudrest](docs/pictures/cloudrest.jpg)
+
 - **Red Dust Outpost**: a metallic research outpost on a red planet. Brushed-metal, round-windowed habitat modules half-buried in regolith, with domed roofs, labs, greenhouse pods and solar arrays on sintered tracks, with a landing pad, pipelines on trestles and a reactor, under a butterscotch sky with two tiny moons, dust storms and blue sunsets. Four- and six-wheeled rovers and crew carriers on the tracks; astronauts in suits walk between them. Residents tend solar arrays, mine water ice, print walls, read the weather mast, sample rock at the crater rim and watch the reactor gauges. Tools: Habitat, Lab, Track, Landing pad, Pipeline, Greenhouse.
+
+  ![Red Dust Outpost](docs/pictures/reddust.jpg)
 
 **Work sites**: in every world residents do real jobs at work sites on free land and walk there in working hours. Bay: lobster pots, nets, a smokehouse, allotments, laundry lines and kelp. Hearthmoor: strip fields you lay out yourself with the Field tool, a well, a bread oven and a sheep fold. Frostfjord: fish-drying racks, a woodpile, hay, a boat slip, fishing from jetties, and banks with rowing boats. Lantern Valley: tea rows, a rice paddy, a silk house, a paper yard and a canal bank. Palm Oasis: a palm garden, seguia gates, a shaduf well, a pottery yard and date mats. Cloudrest: fog nets, terrace plots, beehives, a rope-walk and a weather post. Kelp Hollow: kelp lines, mussel nets, coral nurseries, urchin culling and reef surveys. Red Dust: solar arrays, an ice pit, a print yard, a weather mast, the crater rim, the landing pad and the reactor.
 
 Each world has its own palette, buildings, vehicles, residents' tasks, sounds (geese, roosters, church bell and blacksmith in Hearthmoor; ravens, sled bells and cracking ice in Frostfjord), weather and season names, and island names.
 
 - **Kelp Hollow**: a reef village under the sea. Glass-bubble habitats with round viewports and reef growing on them, joined by multi-level walk-through acrylic tubes (pick a deck level 1 to 3 with [ and ]), moon pools with longline buoys, kelp forests, vents with rising bubbles, rippling surface light, caustics on the sand and glowing plankton at night. Pod subs and divers move through the village, with jellyfish, rays and turtles around it. Residents work reef sites: kelp lines, mussel nets, coral nurseries, urchin culling and reef surveys. Tools: Habitat, Workshop, Tube, Moon pool, Vent, Kelp.
+
+  ![Kelp Hollow](docs/pictures/kelp.jpg)
+
 - **Wildwood**: a forest with no humans and no buildings. Twelve animal species are the residents, each household one species with its own kind of den (setts, warrens, dreys, hollow trees, beaver lodges, rock outcrops) and its own day, from dusk foxes to night hedgehogs. They walk game trails trodden into the earth, drink at streams, work beaver dams and go to feeding spots (berries, acorn oaks, fishing pools, beehive trees, mushroom rings). Strong seasons with red autumn leaves and snow, and fireflies at night. Tools: Den, Feeding spot, Trail, Dam, Stream, Tree.
+
+  ![Wildwood](docs/pictures/wildwood.jpg)
 
 ## Porchlight Bay
 - **An island with a coastline**: an irregular, relaxed quad grid (not a square lattice) on hilly ground with five levels, a sandy beach, shallows and open sea. Reset map rolls a new island; Generate fills it with a town.
@@ -59,12 +84,23 @@ npm test             # Vitest unit tests
                      # ?world=<id> opens a world directly, skipping the intro
 npm run build        # typecheck, then production build to dist/
 ```
-`npm run typecheck` runs the type check alone. `npm run shots` writes screenshots to `docs/screenshots/`; it also needs Google Chrome installed (driven through playwright-core).
+`npm run typecheck` runs the type check alone.
+
+## Testing
+- `npm test` (`npx vitest run`) runs the unit tests (about 90 files, the slow Bay suites build whole towns, so a full run takes several minutes). `npm run typecheck` runs `tsc --noEmit`.
+- Browser scripts in `e2e/` drive the running game through playwright-core. Set `CHROME_PATH` to a Chromium (software GL, so each takes minutes) and see the header of each script for its arguments and output folder (under `/mnt/project-files/`). Shared helpers are in `e2e/fixtures.mjs`.
+  - `r5-audit.mjs <tag> [--dry] [--port=N]`: the visual audit matrix (Bay parity baseline) into `docs/qa/r5-audit/<tag>/`; `contact-sheet.py <tag>` makes contact sheets. Method and findings: [docs/qa/r5-audit.md](docs/qa/r5-audit.md). The `docs/qa/r5-audit/` folder is gitignored.
+  - `views.mjs` (`WORLD=<id>`): the fixed views of the visual guide section 13 for one world, a contact sheet and the saturation and value numbers of the noon and night views.
+  - `r7-perf-review.mjs <frames|cpu|gen|parts|leak|load|shots>`: the performance and memory method; Release 14 results in [docs/qa/r14-results.md](docs/qa/r14-results.md), method in [docs/qa/r7-perf.md](docs/qa/r7-perf.md).
+  - World checks: `r10-hearthmoor.mjs`, `r10-frostfjord.mjs`, `r10-sea.mjs`, `r10-review.mjs`, `r11-oasis.mjs`, `r11-sites.mjs`, `r12-cloud.mjs`, `r12-mars.mjs`, `r12-sweep.mjs`, `r13-kelp.mjs`, `r13-lantern.mjs`, `r13-reddust.mjs`, `r13-tubes.mjs`, `r13-wild.mjs`, and `r9-proof.mjs` (the developer-only proof world).
+  - `r14-session.mjs`: a player's session in every world by real pointer events (mouse landscape and touch portrait). `r14-random.mjs`: seeded random towns built with the player's tools, checked for faults, with a contact sheet per world.
+  - `r14-cloud.mjs`: Cloudrest islands and sky bridges. `r14-people.mjs`: turnaround sheets of people, animals and vehicles. `standing.mjs`: nobody stands inside or above something. `outside.mjs`: how many residents are out by the hour. `budget.mjs`: draw calls and triangles.
+- `scripts/` holds the picker card art generator (`world-card.mjs`). `e2e/holes.mjs` checks the built town for gaps and holes.
 
 ## Controls
 | Input | Action |
 |---|---|
-| Toolbar or number keys | (names change per world) House (1), Shop (2), Road (3), Pier (4), River (5), Tree (6), Field (0, Hearthmoor only), Raise (7), Lower (8), Paint (9), Demolish (X, Backspace or Delete) |
+| Toolbar or number keys | (names change per world) House (1), Shop (2), Road (3), Pier (4), River (5), Tree (6), Field (0, Hearthmoor only), Bridge (0, Cloudrest only), Raise (7), Lower (8), Paint (9), Demolish (X, Backspace or Delete) |
 | Click or tap | Build with the current tool on the hovered vertex. Demolish removes the storey, road, river or planted tree there |
 | Click or tap a resident | Follow them. Esc, the card's close button or a click elsewhere stops (that click does not build) |
 | Right-click or long-press | Remove, whatever the tool |
@@ -96,8 +132,8 @@ src/
   theme/      the world registry and one folder per world (bay/, hearthmoor/, frostfjord/, lantern/, oasis/, cloud/, reddust/, kelp/, wildwood/): palette, building kit, props, vehicles, residents, sound, tools and text
   audio/      ambient soundscape and chimes (WebAudio, synthesized) and the background music player (track in public/audio/)
   grid/ modules/ render/ town/ input/ ui/ sim/   (ui/ holds the splash and world picker)
-e2e/          browser screenshot scripts and the visual audit harness
-docs/         design guidelines, backlog, specs, QA evidence and screenshots
+e2e/          browser check scripts and the visual audit harness (see Testing)
+docs/         visual guide, engine notes, specs, QA results and style references
 ```
 
 ## Art and design
@@ -105,6 +141,7 @@ The art and design are original, inspired by the genre and not copied from any g
 
 ## More
 - Releases and what changed in each: [GitHub releases](https://github.com/techconcert/Porchlight/releases)
-- Art and UX rules: [docs/design-guidelines.md](docs/design-guidelines.md)
-- Backlog and open work: [docs/BACKLOG.md](docs/BACKLOG.md) and GitHub issues
+- Visual guide: [docs/visual-guide.md](docs/visual-guide.md)
+- Engine notes: [docs/engine-notes.md](docs/engine-notes.md)
+- Open work: [GitHub issues](https://github.com/techconcert/Porchlight/issues)
 - Project decisions: [CLAUDE.md](CLAUDE.md)

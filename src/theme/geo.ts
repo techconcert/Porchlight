@@ -45,10 +45,22 @@ export class Builder {
   idx: number[] = [];
   /** Local-to-world map (warp, rotation, offset), applied to positions before normals are computed. */
   xf: (p: V) => V = (p) => p;
+  /** Rig of the vertices added next, from each vertex's local point. Set by the people builder; the figure shader reads it as `aRig` (theme/people.ts). */
+  rig: ((p: V) => [number, number, number, number]) | null = null;
+  private rigOf: number[] = [];
   private groupOf: number[] = [];
+  /** 1 while adding foliage: the leaf shader (render/foliage.ts) reads it as `aLeaf`. */
+  leaf = 0;
+  private leafOf: number[] = [];
   private groups = new Map<string, number>();
 
   get triangles() { return this.idx.length / 3; }
+  get vertices() { return this.pos.length / 3; }
+
+  /** Give every vertex added since `from` (a `vertices` count) this rig, over whatever its builder set. */
+  retag(from: number, rig: [number, number, number, number]): void {
+    for (let i = from; i < this.rigOf.length / 4; i++) this.rigOf.splice(i * 4, 4, ...rig);
+  }
 
   add(P: V[][], colorAt: (i: number, j: number, p: V) => RGB, o: Opts = {}): void {
     const R = P.length, C = P[0]!.length;
@@ -88,6 +100,8 @@ export class Builder {
       const c = colorAt(Math.floor(k / C), k % C, P[Math.floor(k / C)]![k % C]!);
       this.colr.push(c[0], c[1], c[2]);
       this.groupOf.push(gid);
+      this.leafOf.push(this.leaf);
+      if (this.rig) this.rigOf.push(...this.rig(P[Math.floor(k / C)]![k % C]!));
     }
     for (let t = 0; t < tris.length; t += 3) {
       if (flip) this.idx.push(base + tris[t]!, base + tris[t + 2]!, base + tris[t + 1]!);
@@ -118,6 +132,8 @@ export class Builder {
     g.setAttribute('normal', new Float32BufferAttribute(out, 3));
     g.setAttribute('color', new Float32BufferAttribute(this.colr, 3));
     g.setIndex(this.idx);
+    if (this.leafOf.some((l) => l > 0)) g.setAttribute('aLeaf', new Float32BufferAttribute(this.leafOf, 1));
+    if (this.rigOf.length && this.rigOf.length === n * 4) g.setAttribute('aRig', new Float32BufferAttribute(this.rigOf, 4));
     return g;
   }
 }

@@ -1,7 +1,9 @@
-// Frostfjord residents (R10 #162): the Bay's figure in winter clothes (the palette's knit coats: reds, navy, cream, mustard) and the acts of a fishing village: ice-fish, hang fish to dry, shovel snow, stack firewood,
+// Frostfjord residents (R10 #162): its own Norse cast (cast.ts) and the acts of a fishing village: ice-fish, hang fish to dry, shovel snow, stack firewood,
 // sauna then a roll in the snow, tend reindeer. The Bay's read, chat and stroll stay. Spot kinds are terrace, garden and window box for now (a quay, shore and ice spot come with the frozen band).
 import { beam, blob, col, mixc, type Builder } from '../geo';
-import type { ActDef, ResidentsKit } from '../kits';
+import type { ActDef, FigureBuilder, ResidentsKit } from '../kits';
+import { castFigure } from '../people';
+import { frostCast } from './cast';
 import { bayTheme } from '../bay';
 
 const bay = bayTheme.residents;
@@ -52,4 +54,5 @@ const acts: readonly ActDef[] = [
   ...bay.acts.filter((a) => a.id === 'stroll' || a.id === 'chat'),
 ];
 
-export const residents: ResidentsKit = { ...bay, acts };
+const figure: FigureBuilder = castFigure(frostCast, col(0xa5442f));
+export const residents: ResidentsKit = { ...bay, acts, figure, cast: frostCast, street: 34 };

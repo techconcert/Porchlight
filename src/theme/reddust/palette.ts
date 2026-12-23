@@ -14,14 +14,14 @@ const rgb = (hex: number) => new Color(hex).toArray() as RGB;
 
 /** Habitats are printed regolith (most), white fabric modules, aluminium hulls, and the odd dust-red or orange-banded one. */
 export const wallFamilies: readonly WallFamily[] = [
-  { name: 'Hab white', tones: [0xdde9fb, 0xd2e0f4, 0xe4eefd], weight: 40, pale: true },
-  { name: 'Brushed aluminium', tones: [0xa4b4c8, 0x9aabc0, 0xafbfd2], weight: 28, cool: true },
-  { name: 'Light composite', tones: [0xcdd9ea, 0xc3d0e2, 0xd6e1f0], weight: 20 },
-  { name: 'Graphite panel', tones: [0x4a5058, 0x40464e, 0x545b64], weight: 6, cool: true },
-  { name: 'Dust-red panel', tones: [0xb8644a, 0xad5a42, 0xc06c52], weight: 6 },
+  { name: 'Hab white', tones: [0xd8dbdc, 0xcfd3d5, 0xe0e2e2], weight: 40, pale: true },
+  { name: 'Brushed aluminium', tones: [0xa9b0b7, 0x9fa6ae, 0xb4bac0], weight: 28, cool: true },
+  { name: 'Light composite', tones: [0xc8cbcc, 0xbec2c4, 0xd2d4d4], weight: 20 },
+  { name: 'Graphite panel', tones: [0x78828e, 0x6e7884, 0x848e9a], weight: 6, cool: true },
+  { name: 'Dust-red panel', tones: [0xac7864, 0xa26f5c, 0xb6836e], weight: 6 },
 ];
 export const roofColours: readonly RoofColour[] = [
-  { name: 'White shell', rgb: 0xc6d8f2, weight: 50 }, { name: 'Aluminium shell', rgb: 0xa8b8cc, weight: 35 }, { name: 'Light composite', rgb: 0xb8c8de, weight: 15 },
+  { name: 'White shell', rgb: 0xb2b6ba, weight: 50 }, { name: 'Aluminium shell', rgb: 0x8d949c, weight: 35 }, { name: 'Light composite', rgb: 0xa89a90, weight: 15 },
 ];
 const stones = [0x9c7a62, 0x8a6650, 0xa88670, 0x7e5c48, 0x947058];
 const coats = [0xd6e4fa, 0xc0583a, 0xbccadc, 0xd6e4fa, 0xe07a3c, 0xd6e4fa, 0x9fb8cc];
@@ -30,11 +30,11 @@ const cars = [0xedebe6, 0xc0583a, 0xc9ced3, 0xd8a050];
 
 const colours = {
   ...bp,
-  sky: RD.sky, water: 0x6a6a62, hover: RD.lamp, roofs: [0xc6d8f2, 0xa8b8cc, 0xb8c8de],
+  sky: RD.sky, water: 0x6a6a62, hover: RD.lamp, roofs: [0xb2b6ba, 0x8d949c, 0xa89a90],
   timber: 0x9aa1a9, beam: 0x2c3036, plank: 0xdde2e8, stone: 0x9c7a62, mortar: 0x6a5240, stones,
   iron: 0x3a3e44, rib: 0xb4c0ce, trim: RD.white, glass: 0x3a82c4, door: 0xd4dae1, garage: 0xc9ced3, shutter: 0x4a4e54, chimney: 0xc9ced3,
   leaf: RD.glow, awning: RD.orange, bay: 0xb8a58c, lamp: 0xa8d8ff, pool: 0xd6e4ee,
-  coats, pants, cars, tail: 0xff5a3a, road: 0x8a6048, sidewalk: 0xa88670, curb: 0x7e5a44, line: 0xb8a58c, sun: 0xfff0dc, skyLight: 0xe8c8a0, groundLight: 0xa86a48, ui: 0x4a3028, uiBg: 0xf2e6d6,
+  coats, pants, cars, tail: 0xff5a3a, road: 0x6c5c5a, sidewalk: 0xb7aaa0, curb: 0x5a5254, line: 0xe0d2bc, sun: 0xfff0dc, skyLight: 0xe8c8a0, groundLight: 0xa86a48, ui: 0x4a3028, uiBg: 0xf2e6d6,
 };
 
 /** Light keys: a thin butterscotch noon with a small sun, the blue-grey dusk of fine dust, a near-black night. (hemisphere light stays warm and low: nothing blue by day.) */
@@ -54,7 +54,7 @@ const skyKeys: SkyKey[] = [
   { h: 24, ...NIGHT },
 ];
 
-const ground = { grass: 0x8c5338, warm: 0x965c40, cool: 0x7e4630, gridLine: 0x6e3c28 };
+const ground = { grass: 0xa07660, warm: 0xab8068, cool: 0x916a57, gridLine: 0x7e5a49 };
 /** No water on Mars (plain surround); these only feed the baked bank mixes. */
 const sea = { shallow: 0x8a6a52, mid: 0x7a5a44, deep: 0x6a4c3a, day: 0x7a5a44 };
 const wet = 0x7a5a44, SAND = 0xb8a58c;
@@ -76,6 +76,6 @@ const baked: Baked = {
 export const palette: Palette = {
   ...bp,
   ...colours,
-  paleChance: { tower: 0.4, tall: 0.1, other: 0.04 }, twoToneChance: 0, roofWallLuma: -1, wallFamilies, roofColours, colourExclusions: [], skyKeys, ground, sea, sand: SAND, wet, bed: 0x7a5a44, baked, contactInk: 0x3a1e12, poolGain: 0.85, poolScale: 0.7,
+  paleChance: { tower: 0.4, tall: 0.1, other: 0.04 }, twoToneChance: 0, roofWallLuma: -1, wallFamilies, roofColours, colourExclusions: [], skyKeys, ground, sea, sand: SAND, wet, bed: 0x7a5a44, baked, poolGain: 0.85, poolScale: 0.7,
 };
 export const coatsRGB: RGB[] = coats.map(col);

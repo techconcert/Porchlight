@@ -1,72 +1,52 @@
-// Frostfjord mobility (R10 #163): a dog sled (common) and a reindeer sledge (rare), both procedural, rounded and low-poly, car-sized (a car is about 0.58 long and 0.24 wide) and heading along +x.
-// Three levels of detail like the Bay's cars: 0 detail (near), 1 mid, 2 far (a few soft shapes that still read as a sled and its team). The blanket and the coat come from fixed Nordic textile colours (the engine's car tint is ignored: the figure builder passes a marker colour and a Bay tint read as purple).
+// Frostfjord's vehicles (#207, R10): a dog sled (common), a reindeer sleigh, a log sledge behind a stocky pony and a kick-sled, rounded, car-sized (about 0.6 long) and heading along +x.
+// Three levels of detail: 0 detail (near), 1 mid, 2 far (soft shapes that still read as a sled and its team; the play view shows this one). The blanket and the coat come from fixed Nordic textile colours (the engine's car tint is ignored: the figure builder passes a marker colour and a Bay tint read as purple).
 // A dog is a body, a chest, a neck, a head with a muzzle and prick ears, four legs in a trot, a curled tail and a coloured harness: it reads as a dog from the mid ring on.
-import { beam, blob, circleSec, col, inFrame, mixc, mulc, roundRect, sweep, type Builder, type RGB, type V } from '../geo';
+import { BEASTS, placeCreature } from '../creatures';
+import { residents } from './residents';
+import { aboard, lamp, pod, rod } from '../rides';
+import { beam, blob, circleSec, col, inFrame, mixc, mulc, roundRect, sweep, type Builder, type RGB } from '../geo';
 import type { MobilityKit, VehicleKind } from '../kits';
-import { bayTheme } from '../bay';
 
-const wood = col(0xc3925a), woodD = col(0x8a6040), ash = col(0xd8b884), steel = col(0x8e9aa4), rope = col(0xd9cfb8), dark = col(0x2b2530), skin = col(0xf0c8a4), cream = col(0xece0c8);
-const sd = 1.05; // dog scale
+const wood = col(0xc3925a), woodD = col(0x8a6040), ash = col(0xd8b884), steel = col(0x8e9aa4), rope = col(0xd9cfb8), dark = col(0x2b2530);
 
-interface Fur { top: RGB; belly: RGB; face: RGB; ear: RGB }
-const FUR: readonly Fur[] = [
-  { top: col(0x7a8794), belly: col(0xefeae0), face: col(0xe6e2da), ear: col(0x5f6b78) }, // grey husky
-  { top: col(0x8a5a3a), belly: col(0xe8d6b8), face: col(0xdcc29c), ear: col(0x6a4430) }, // brown
-  { top: col(0x33343c), belly: col(0xe8e4de), face: col(0xd8d4ce), ear: col(0x23242a) }, // black and white
-  { top: col(0xd8b88a), belly: col(0xf6ecd8), face: col(0xf0e2c6), ear: col(0xb89466) }, // cream
-];
+const FUR: readonly RGB[] = [col(0x7a8794), col(0x9a6440), col(0x3a3b44), col(0xd8b88a)]; // grey, brown, black and cream huskies
 const HARNESS = [col(0xb8403a), col(0x35607a), col(0xd9a33f), col(0x2e7a5c)];
 
-/** One dog at (x, z) facing +x. `stride` -1..1 sets the trot pose of the legs. */
-function dog(b: Builder, x: number, z: number, lod: number, f: Fur, harness: RGB, stride: number): void {
-  const v = (X: number, Y: number, Z: number): V => [x + X * sd, Y * sd, z + Z * sd], r = (a: number, c: number, d: number): V => [a * sd, c * sd, d * sd];
-  const rows = lod === 0 ? 4 : lod === 1 ? 3 : 2, cols = lod === 0 ? 8 : lod === 1 ? 6 : 5;
-  const coat = (i: number) => mixc(f.top, f.belly, Math.min(1, (i / rows) * 1.15));
-  blob(b, v(0, 0.062, 0), r(0.043, 0.025, 0.021), coat, { rows, cols });
-  blob(b, v(0.034, 0.068, 0), r(0.026, 0.028, 0.02), coat, { rows, cols });
-  blob(b, v(0.06, 0.082, 0), r(0.02, 0.019, 0.017), (i) => (i < 2 ? f.top : f.face), { rows, cols });
-  blob(b, v(0.077, 0.076, 0), r(0.0135, 0.01, 0.01), () => f.face, { rows: 2, cols: lod === 0 ? 6 : 5 });
-  if (lod === 2) { sweep(b, [v(-0.04, 0.07, 0), v(-0.062, 0.09, 0)], circleSec(0.007 * sd, 4), () => f.top, { up: [0, 0, 1], round: 0.5 }); return; }
-  for (const sg of [-1, 1]) blob(b, v(0.055, 0.103, sg * 0.011), r(0.0062, 0.0115, 0.0045), () => f.ear, { rows: 2, cols: 5 });
-  // legs in a trot: the front pair and hind pair swing opposite ways
-  const swing = 0.014 * stride;
-  for (const [lx, s0] of [[0.032, 1], [-0.03, -1]] as const) for (const sg of [-1, 1]) {
-    const o = swing * s0 * sg;
-    beam(b, v(lx, 0.05, sg * 0.013), v(lx + o, 0.006, sg * 0.013), 0.011 * sd, 0.011 * sd, 0.004, (t) => (t > 0.82 ? f.belly : mixc(f.top, f.belly, t)), { up: [1, 0, 0] });
+/** One dog at (x, z) facing +x, in its harness. */
+function dog(b: Builder, x: number, z: number, lod: number, coat: RGB, tack: RGB): void {
+  if (lod === 2) { // from far off: a body in its harness, a head and two legs
+    pod(b, [x, 0.062, z], [0.052, 0.028, 0.026], coat, lod);
+    pod(b, [x + 0.052, 0.095, z], [0.024, 0.024, 0.022], coat, lod);
+    pod(b, [x + 0.01, 0.07, z], [0.014, 0.03, 0.028], tack, lod, { rows: 2, cols: 5 });
+    for (const dx of [-0.03, 0.028]) rod(b, [[x + dx, 0.002, z], [x + dx, 0.05, z]], 0.012, mixc(coat, col(0xf6f1e6), 0.6), lod);
+    return;
   }
-  sweep(b, [v(-0.05, 0.066, 0), v(-0.068, 0.078, 0), v(-0.07, 0.097, 0), v(-0.058, 0.108, 0)], circleSec(0.0075 * sd, lod === 0 ? 5 : 4), (t) => mixc(f.top, f.belly, t * 0.6), { up: [0, 0, 1], round: 0.5, scale: (t) => 1 - 0.3 * t });
-  blob(b, v(0.012, 0.064, 0), r(0.007, 0.0285, 0.0225), () => harness, { rows: 2, cols });
-  if (lod === 0) {
-    blob(b, v(0.089, 0.079, 0), r(0.0045, 0.0038, 0.0045), () => dark, { rows: 2, cols: 4 });
-    for (const sg of [-1, 1]) blob(b, v(0.07, 0.09, sg * 0.0115), r(0.0032, 0.0032, 0.0028), () => dark, { rows: 2, cols: 4 });
-    blob(b, v(-0.03, 0.062, 0), r(0.022, 0.024, 0.0195), (i) => mixc(f.top, f.belly, Math.min(1, i / rows)), { rows, cols });
-  }
+  placeCreature(b, BEASTS.husky({ coat, tack }), lod, { x, z, yaw: Math.PI / 2, k: 0.72, fwd: 0 });
 }
 
 /** The dog team of the sled: two pairs on a gangline from x0 forwards. */
 function team(b: Builder, x0: number, lod: number): void {
   const xs = [x0, x0 + 0.14];
   let k = 0;
-  xs.forEach((x, p) => { for (const sg of [-1, 1]) { dog(b, x, sg * 0.034, lod, FUR[(k + p) % FUR.length]!, HARNESS[k % HARNESS.length]!, (k % 2 ? 1 : -1) * (p % 2 ? -1 : 1)); k++; } });
-  if (lod === 2) return;
-  beam(b, [0.05, 0.05, 0], [xs[1]! - 0.012, 0.05, 0], 0.004, 0.004, 0.0015, () => rope, { up: [0, 1, 0] });
-  if (lod === 0) for (const x of xs) for (const sg of [-1, 1]) beam(b, [x - 0.04, 0.05, 0], [x + 0.004, 0.058, sg * 0.03], 0.003, 0.003, 0.001, () => rope, { up: [0, 1, 0] });
+  xs.forEach((x, p) => { for (const sg of [-1, 1]) { dog(b, x, sg * 0.04, lod, FUR[(k + p) % FUR.length]!, HARNESS[k % HARNESS.length]!); k++; } });
+  beam(b, [0.0, 0.06, 0], [xs[1]! + 0.02, 0.06, 0], 0.008, 0.008, 0.003, () => rope, { up: [0, 1, 0] }); // the gang line, from the sled to the leaders
+  if (lod !== 1) for (const x of xs) for (const sg of [-1, 1]) beam(b, [x - 0.04, 0.06, 0], [x + 0.004, 0.062, sg * 0.032], 0.005, 0.005, 0.002, () => rope, { up: [0, 1, 0] });
 }
 
 /** Blanket and wrap colours of the sleds: Nordic textiles (red, cream, navy, mustard). The engine's car tint (`bodyCol`) is ignored: it is a Bay palette and read as purple here. */
 const TEXTILE = [col(0xb8403a), col(0xece0c8), col(0x2d4272), col(0xd9a33f)];
 const KNIT = [col(0xb8403a), col(0x2d4272), col(0xece0c8), col(0xd9a33f)];
 
-/** The driver on the runner tails: the village's own rounded figure (the resident builder) in a knit coat, facing forward, hands out to the handlebar. */
+/** The driver on the runner tails in a knit coat and a fur cap, facing forward. Gone while the sled rests. */
 function driver(b: Builder, x: number, lod: number, coat: RGB, seed: number): void {
-  inFrame([b], [0, 0.03, 0], 0, () => bayTheme.residents.figure(b, 'adult', x, 0, Math.PI / 2, lod, seed + 1, coat));
+  aboard(b, residents.figure, { x, y: 0.03, s: 1, seed, sit: false }, { coat, hat: col(0x6a5040) }, lod);
 }
 
 /** A lantern on a short post, glowing at night. */
-function lantern(b: Builder, g: Builder, x: number, y: number, z: number): void {
-  beam(b, [x, 0.07, z], [x, y - 0.012, z], 0.006, 0.006, 0.002, () => woodD, { up: [1, 0, 0] });
-  blob(g, [x, y, z], [0.011, 0.015, 0.011], () => col(0xffe0a0), { rows: 2, cols: 6 });
-  blob(b, [x, y + 0.017, z], [0.013, 0.006, 0.013], () => dark, { rows: 2, cols: 6 });
+function lantern(b: Builder, g: Builder, x: number, y: number, z: number, lod: number): void {
+  rod(b, [[x, 0.07, z], [x, y - 0.012, z]], 0.005, woodD, lod);
+  lamp(g, [x, y, z], 0.014, col(0xffe0a0), lod);
+  if (lod < 2) pod(b, [x, y + 0.017, z], [0.014, 0.007, 0.014], dark, lod);
 }
 
 /** The dog sled: low wooden basket on curved runners, a blanket on the load, a handlebar, the driver standing at the back and four dogs in two pairs. About 0.67 long. */
@@ -76,7 +56,10 @@ function dogSled(b: Builder, g: Builder, x: number, z: number, yaw: number, lod:
     if (lod === 2) {
       sweep(b, [[-0.28, 0.05, 0], [0.04, 0.07, 0]], roundRect(0.12, 0.05, 0.02, 0), () => wood, { up: [0, 1, 0], round: 0.5 });
       blob(b, [-0.12, 0.09, 0], [0.07, 0.03, 0.05], () => blanket, { rows: 2, cols: 5 });
+      for (const sg of [-1, 1]) rod(b, [[-0.31, 0.02, sg * 0.052], [0, 0.014, sg * 0.052], [0.066, 0.052, sg * 0.052]], 0.009, woodD, lod);
+      rod(b, [[-0.225, 0.04, 0], [-0.225, 0.14, 0]], 0.009, woodD, lod);
       driver(b, -0.29, 2, coatC, 0);
+      lantern(b, g, 0.02, 0.138, 0.052, lod);
       team(b, 0.15, 2);
       return;
     }
@@ -95,54 +78,19 @@ function dogSled(b: Builder, g: Builder, x: number, z: number, yaw: number, lod:
     for (const sg of [-1, 1]) beam(b, [-0.19, 0.06, sg * 0.05], [-0.225, 0.122, sg * 0.07], 0.01, 0.01, 0.004, () => woodD, { up: [0, 0, 1] });
     beam(b, [-0.225, 0.122, -0.07], [-0.225, 0.122, 0.07], 0.01, 0.01, 0.004, () => woodD, { up: [1, 0, 0] });
     driver(b, -0.29, lod, coatC, 0);
-    if (lod === 0) lantern(b, g, 0.02, 0.138, 0.052);
+    lantern(b, g, 0.02, 0.138, 0.052, lod);
     team(b, 0.15, lod);
   });
 }
 
 // ---------------------------------------------------------------------------------------------- reindeer sledge
 
-const hide: RGB = col(0x8a6a52), hideL: RGB = col(0xd8cbb5), hideF: RGB = col(0x6d5240), bone: RGB = col(0xdccdb0), hoof: RGB = col(0x3a3030), brass: RGB = col(0xd9b04a);
+const hide: RGB = col(0x8a664e), brass: RGB = col(0xd9b04a);
 
-/** One reindeer facing +x with its head up, antlers swept back, a red harness and a brass bell. */
+/** One reindeer facing +x, in a red harness with a brass bell. */
 function reindeer(b: Builder, x: number, lod: number): void {
-  const v = (X: number, Y: number, Z: number): V => [x + X, Y, Z], rows = lod === 0 ? 4 : lod === 1 ? 3 : 2, cols = lod === 0 ? 9 : lod === 1 ? 7 : 5;
-  const coat = (i: number) => mixc(hide, hideL, Math.min(1, (i / rows) * 1.1));
-  blob(b, v(0, 0.105, 0), [0.075, 0.04, 0.035], coat, { rows, cols });
-  blob(b, v(0.046, 0.112, 0), [0.04, 0.046, 0.033], coat, { rows, cols });
-  blob(b, v(-0.05, 0.106, 0), [0.035, 0.04, 0.032], (i) => mixc(hideL, hide, Math.min(1, i / rows) * 0.5), { rows, cols });
-  sweep(b, [v(0.07, 0.125, 0), v(0.095, 0.158, 0), v(0.112, 0.178, 0)], circleSec(0.021, lod === 0 ? 8 : 6), (t) => mixc(hide, hideL, 0.2 * (1 - t)), { up: [0, 0, 1], round: 0.5, scale: (t) => 1 - 0.28 * t });
-  blob(b, v(0.128, 0.182, 0), [0.027, 0.02, 0.018], (i) => (i < 2 ? hide : hideF), { rows, cols });
-  blob(b, v(0.152, 0.17, 0), [0.017, 0.012, 0.0125], () => hideL, { rows: 2, cols: lod === 0 ? 7 : 5 });
-  if (lod === 2) {
-    for (const sg of [-1, 1]) beam(b, v(0.03 * sg * 0, 0.08, sg * 0.02), v(0.03 * sg * 0, 0.01, sg * 0.02), 0.014, 0.014, 0.005, () => hide, { up: [1, 0, 0] });
-    return;
-  }
-  blob(b, v(0.164, 0.172, 0), [0.0045, 0.0042, 0.0048], () => hoof, { rows: 2, cols: 4 });
-  for (const sg of [-1, 1]) blob(b, v(0.117, 0.203, sg * 0.02), [0.007, 0.012, 0.004], () => hideF, { rows: 2, cols: 5 });
-  const swing = 0.016;
-  // legs: a rounded thigh and a smooth tapered shin with a slight bend at the knee, ending in a round hoof
-  for (const [lx, s0] of [[0.05, 1], [-0.05, -1]] as const) for (const sg of [-1, 1]) {
-    const o = swing * s0 * sg, z = sg * 0.02;
-    blob(b, v(lx, 0.088, z), [0.021, 0.026, 0.016], (i) => mixc(hide, hideL, Math.min(1, i / rows) * 0.3), { rows: 3, cols: 7 });
-    sweep(b, [v(lx, 0.075, z), v(lx + o * 0.4 - 0.004 * s0, 0.046, z), v(lx + o, 0.012, z)], circleSec(0.0125, lod === 0 ? 8 : 6), (t) => mixc(hide, hideL, t * 0.6), { up: [0, 1, 0], round: 0.5, scale: (t) => 1 - 0.5 * t });
-    blob(b, v(lx + o, 0.008, z), [0.0095, 0.0085, 0.0095], () => hoof, { rows: 2, cols: 6 });
-  }
-  blob(b, v(-0.085, 0.112, 0), [0.012, 0.014, 0.012], () => cream, { rows: 2, cols: 5 });
-  blob(b, v(0.032, 0.11, 0), [0.008, 0.046, 0.038], () => col(0xb8403a), { rows: 2, cols });
-  blob(b, v(0.09, 0.14, 0), [0.012, 0.012, 0.012], () => hide, { rows: 2, cols: 5 });
-  blob(b, v(0.094, 0.126, 0), [0.0075, 0.0075, 0.0075], () => brass, { rows: 2, cols: 5 });
-  // antlers: one soft curved beam each side with a short brow tine, every tip a round knob (no spikes)
-  for (const sg of [-1, 1]) {
-    const main: V[] = [v(0.12, 0.2, sg * 0.012), v(0.112, 0.232, sg * 0.026), v(0.102, 0.262, sg * 0.04), v(0.104, 0.284, sg * 0.05), v(0.118, 0.298, sg * 0.058)];
-    sweep(b, main, circleSec(0.0046, lod === 0 ? 6 : 5), () => bone, { up: [0, 1, 0], round: 0.5, scale: (t) => 1 - 0.35 * t });
-    blob(b, main[4]!, [0.0042, 0.0042, 0.0042], () => bone, { rows: 2, cols: 5 });
-    if (lod === 0) {
-      const brow: V[] = [v(0.118, 0.214, sg * 0.018), v(0.134, 0.226, sg * 0.026), v(0.142, 0.24, sg * 0.03)];
-      sweep(b, brow, circleSec(0.0036, 5), () => bone, { up: [0, 1, 0], round: 0.5, scale: (t) => 1 - 0.3 * t });
-      blob(b, brow[2]!, [0.0036, 0.0036, 0.0036], () => bone, { rows: 2, cols: 5 });
-    }
-  }
+  placeCreature(b, BEASTS.reindeer({ coat: hide, tack: col(0xb8403a) }), lod, { x, yaw: Math.PI / 2, k: 0.85, fwd: 0 });
+  if (lod === 0) blob(b, [x + 0.115, 0.135, 0], [0.011, 0.011, 0.011], () => brass, { rows: 3, cols: 7 });
 }
 
 /** The reindeer sledge: a boat-shaped sledge with a raised bow on two runners, a rider wrapped in a blanket on the load and one reindeer. About 0.63 long. */
@@ -161,24 +109,62 @@ function reindeerSledge(b: Builder, g: Builder, x: number, z: number, yaw: numbe
       for (const sx of [-0.22, -0.07]) beam(b, [sx, 0.016, sg * 0.04], [sx, 0.05, sg * 0.04], 0.008, 0.008, 0.003, () => woodD, { up: [1, 0, 0] });
     }
     blob(b, [-0.17, 0.084, 0], [0.1, 0.012, 0.038], () => mulc(hull, 0.55), { rows: 2, cols: 7 }); // the hollow
-    blob(b, [-0.15, 0.092, 0], [0.07, 0.022, 0.04], (i) => mulc(blanket, 0.82 + 0.2 * (1 - i / 3)), { rows: 3, cols: lod ? 6 : 9 });
-    blob(b, [-0.215, 0.13, 0], [0.03, 0.04, 0.036], () => col(0x2d4272), { rows: lod ? 2 : 3, cols: lod ? 6 : 8 });
-    blob(b, [-0.208, 0.188, 0], [0.032, 0.032, 0.032], () => skin, { rows: lod ? 2 : 3, cols: lod ? 6 : 8 });
-    blob(b, [-0.208, 0.206, 0], [0.037, 0.025, 0.037], () => cream, { rows: 2, cols: lod ? 6 : 8 });
-    if (lod < 2) {
-      blob(b, [-0.208, 0.232, 0], [0.01, 0.01, 0.01], () => col(0xb8403a), { rows: 2, cols: 5 });
-      for (const sg of [-1, 1]) beam(b, [0.2, 0.108, sg * 0.032], [0.0, 0.07, sg * 0.036], 0.004, 0.004, 0.0015, () => rope, { up: [0, 1, 0] }); // traces to the sledge
-    }
+    blob(b, [-0.15, lod === 2 ? 0.084 : 0.092, 0], [0.07, 0.022, 0.04], (i) => mulc(blanket, 0.82 + 0.2 * (1 - i / 3)), { rows: 3, cols: lod ? 6 : 9 });
+    if (lod === 2) blob(b, [-0.18, 0.07, 0], [0.042, 0.032, 0.036], () => mulc(hull, 0.8), { rows: 3, cols: 6 }); // the rider's seat
+    aboard(b, residents.figure, { x: -0.18, y: lod === 2 ? 0.09 : 0.11, s: 0.82, seed: 2 }, { coat: col(0x2d4272), hat: col(0xb8403a) }, lod);
+    for (const sg of [-1, 1]) beam(b, [0.2, 0.108, sg * 0.032], [0.0, 0.07, sg * 0.036], 0.006, 0.006, 0.002, () => rope, { up: [0, 1, 0] }); // traces to the sledge
     if (lod === 0) {
       beam(b, [-0.18, 0.15, 0.03], [0.2, 0.128, 0.0], 0.0025, 0.0025, 0.001, () => rope, { up: [0, 1, 0] }); // the reins
-      lantern(b, g, -0.31, 0.16, 0.04);
     }
+    lantern(b, g, -0.31, 0.16, 0.04, lod);
     reindeer(b, 0.205, lod);
   });
 }
 
+// ---------------------------------------------------------------------------------------------- log sledge and kick-sled
+
+const bark = col(0x6e4a30), cut = col(0xd8b080);
+
+/** Three logs on two heavy runners behind a stocky shaggy pony, the woodsman sitting on top. */
+function logSledge(b: Builder, g: Builder, x: number, z: number, yaw: number, lod: number, seed = 0): void {
+  inFrame([b, g], [x, 0, z], yaw, () => {
+    for (const sg of [-1, 1]) {
+      rod(b, [[-0.33, 0.02, sg * 0.07], [-0.06, 0.016, sg * 0.07], [-0.01, 0.055, sg * 0.07]], 0.015, woodD, lod);
+      if (lod < 2) for (const sx of [-0.26, -0.1]) rod(b, [[sx, 0.02, sg * 0.07], [sx, 0.075, sg * 0.072]], 0.01, woodD, lod);
+      rod(b, [[-0.06, 0.06, sg * 0.062], [0.14, 0.11, sg * 0.05]], 0.008, wood, lod); // the shafts
+    }
+    for (const sx of [-0.26, -0.1]) rod(b, [[sx, 0.078, -0.09], [sx, 0.078, 0.09]], 0.012, woodD, lod);
+    for (const [y, lz] of [[0.11, -0.044], [0.11, 0.044], [0.17, 0]] as const) {
+      sweep(b, [[-0.34, y, lz], [-0.02, y, lz]], circleSec(0.038, lod === 0 ? 12 : lod === 1 ? 8 : 6), (_t, m) => mulc(bark, m % 2 ? 1.15 : 0.95), { up: [0, 1, 0], round: 0.1 });
+      for (const sx of [-0.343, -0.017]) pod(b, [sx, y, lz], [0.006, 0.033, 0.033], cut, lod, { rows: 2, cols: lod === 2 ? 6 : 10 });
+    }
+    aboard(b, residents.figure, { x: -0.09, y: 0.2, s: 0.7, seed: seed + 3 }, { coat: col(0x2e7a5c), hat: col(0x6a5040) }, lod);
+    lantern(b, g, -0.34, 0.22, 0.09, lod);
+    placeCreature(b, BEASTS.horse({ coat: [col(0xc79a62), col(0x8a6a4a), col(0xb8b0a0)][seed % 3]!, mane: col(0x3a2c24), tack: col(0x35607a) }), Math.min(2, lod + 1), { x: 0.19, yaw: Math.PI / 2, k: 0.72, fwd: 0 });
+  });
+}
+
+/** A kick-sled: a little chair on two long steel runners, a parcel on the seat, the rider standing on a runner and kicking. */
+function kickSled(b: Builder, g: Builder, x: number, z: number, yaw: number, lod: number, seed = 0): void {
+  inFrame([b, g], [x, 0, z], yaw, () => {
+    const paint = [col(0xb8403a), col(0x35607a), col(0x2e7a5c)][seed % 3]!;
+    for (const sg of [-1, 1]) {
+      rod(b, [[-0.22, 0.012, sg * 0.055], [0.1, 0.012, sg * 0.055], [0.16, 0.06, sg * 0.055]], 0.008, steel, lod);
+      rod(b, [[-0.02, 0.012, sg * 0.055], [-0.02, 0.19, sg * 0.055]], 0.012, paint, lod); // the back posts
+      rod(b, [[0.09, 0.012, sg * 0.055], [0.08, 0.092, sg * 0.055], [-0.02, 0.092, sg * 0.055]], 0.01, paint, lod);
+    }
+    sweep(b, [[-0.02, 0.098, 0], [0.085, 0.098, 0]], roundRect(0.125, 0.02, 0.009, lod === 0 ? 2 : 0), () => wood, { up: [0, 1, 0], round: 0.4 });
+    rod(b, [[-0.02, 0.19, -0.07], [-0.02, 0.19, 0.07]], 0.012, woodD, lod);
+    pod(b, [0.038, 0.135, 0], [0.042, 0.034, 0.046], col(0xd9c49a), lod);
+    aboard(b, residents.figure, { x: -0.095, y: 0.012, s: 0.95, seed: seed + 1, sit: false }, { coat: col([0x2d4272, 0xb8403a, 0xd9a33f][seed % 3]!), hat: col(0xece0c8) }, lod);
+    lantern(b, g, 0.11, 0.14, 0, lod);
+  });
+}
+
 const vehicles: VehicleKind[] = [
-  { id: 'dogsled', build: dogSled, share: 80, speed: 1.1, travelHeight: 0, parks: true },
+  { id: 'dogsled', build: dogSled, share: 45, speed: 1.1, travelHeight: 0, parks: true },
   { id: 'reindeer', build: reindeerSledge, share: 20, speed: 0.9, travelHeight: 0, parks: true },
+  { id: 'logsledge', build: logSledge, share: 15, speed: 0.65, travelHeight: 0, parks: true },
+  { id: 'kicksled', build: kickSled, share: 20, speed: 0.8, travelHeight: 0, parks: true },
 ];
 export const mobility: MobilityKit = { vehicles };

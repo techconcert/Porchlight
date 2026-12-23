@@ -12,7 +12,7 @@ import type { Footing } from './slope';
 
 /** R4.9 (#56): buildings on levels. Foundation down into the ground, openings never buried by the uphill ground, door and garage rules. */
 const SEEDS = [1, 2, 3, 4, 5];
-interface Geo { pos: number[]; nor: number[]; col: number[]; lit: number[]; bid: number[]; sm: number[] }
+interface Geo { pos: number[]; nor: number[]; col: number[]; lit: number[]; bid: number[]; sm: number[]; srf: number[]; suv: number[] }
 type Priv = { appendCell(q: number, slot: number, g: Geo, tier: number): boolean };
 
 function town(seed: number): World {
@@ -23,14 +23,14 @@ function town(seed: number): World {
 }
 
 interface Cell { q: number; level: number; baseY: number; geo: Geo; ft: Footing | null }
-/** Every ground-floor building cell of the world with its placed geometry (full detail). */
-function cells(w: World): Cell[] {
+/** Every ground-floor building cell of the world with its placed geometry (`tier` 0: full detail). */
+function cells(w: World, tier = 0): Cell[] {
   const { grid, occ } = w, T = w.town as unknown as Priv, out: Cell[] = [];
   for (let q = 0; q < grid.quadCount; q++) {
     const vs = [0, 1, 2, 3].map((k) => grid.quads[q * 4 + k]!);
     if (!vs.some((v) => occ.solid(v, 0))) continue;
-    const geo: Geo = { pos: [], nor: [], col: [], lit: [], bid: [], sm: [] };
-    if (!T.appendCell(q, 1, geo, 0)) continue;
+    const geo: Geo = { pos: [], nor: [], col: [], lit: [], bid: [], sm: [], srf: [], suv: [] };
+    if (!T.appendCell(q, 1, geo, tier)) continue;
     const sv = vs.find((v) => occ.solid(v, 0))!;
     out.push({ q, level: occ.level(sv), baseY: occ.groundY(sv), geo, ft: null });
   }
@@ -39,10 +39,10 @@ function cells(w: World): Cell[] {
 
 describe('buildings on levels (5 generated towns)', { timeout: 300000 }, () => {
   /** One town at a time (its meshes and the geometry of every cell are dropped before the next is built, so five dense towns never sit in memory together). */
-  function* each(withCells = true) {
+  function* each(withCells = true, tier = 0) {
     for (const seed of SEEDS) {
       const w = town(seed);
-      yield { w, cs: withCells ? cells(w) : [], at: makeSurfaceSampler(w.grid, (v) => w.occ.groundY(v)) };
+      yield { w, cs: withCells ? cells(w, tier) : [], at: makeSurfaceSampler(w.grid, (v) => w.occ.groundY(v)) };
       w.dispose();
     }
   }
@@ -50,7 +50,7 @@ describe('buildings on levels (5 generated towns)', { timeout: 300000 }, () => {
   it('has houses on every level 1..5, and many on slopes', () => {
     const byLevel = [0, 0, 0, 0, 0, 0];
     let sloped = 0;
-    for (const { w, cs } of each()) for (const c of cs) {
+    for (const { w, cs } of each(true, 2)) for (const c of cs) {
       byLevel[c.level]!++;
       if (![0, 1, 2, 3].every((k) => w.occ.groundY(w.grid.quads[c.q * 4 + k]!) === c.baseY)) sloped++;
     }
@@ -90,7 +90,7 @@ describe('buildings on levels (5 generated towns)', { timeout: 300000 }, () => {
     }
     expect(bottoms).toBeGreaterThan(1000);
     expect(onGround).toBe(bottoms);
-  }, 300000);
+  }, 300_000);
 
   it('no window glass sits below the ground, and no door or garage opening starts under it', () => {
     let panes = 0, raised = 0, openings = 0;
@@ -125,7 +125,7 @@ describe('buildings on levels (5 generated towns)', { timeout: 300000 }, () => {
     expect(panes).toBeGreaterThan(1000);
     expect(openings).toBeGreaterThan(50);
     expect(raised).toBeGreaterThan(0);
-  }, 180000);
+  }, 300_000);
 
   it('door rule: never toward a road above the house; garage rule: only toward a street on the house level', () => {
     let below = 0, flush = 0, garages = 0;

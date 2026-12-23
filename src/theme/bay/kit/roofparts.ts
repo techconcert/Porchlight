@@ -56,12 +56,13 @@ export function slab(K: Kit, S: RoofSurf, NF: (s: number, t: number) => NV, slot
  * slab round the front to the underside, as in the hero roofs. The section depends only on the surface at the border, so cells that share the border meet exactly.
  * `out` is the horizontal direction away from the roof.
  */
-export function rim(K: Kit, S: RoofSurf, NF: (s: number, t: number) => NV, slot: number, alongS: boolean, out: V3, shadeAt: (p: V3) => number, capEnd: boolean, r = RIM_R): void {
-  const ext = alongS ? S.tMax : S.sMax, edge = alongS ? S.sMax : S.tMax, nU = K.mid ? 2 : 6, nPhi = K.mid ? 2 : 5;
+export function rim(K: Kit, S: RoofSurf, NF: (s: number, t: number) => NV, slot: number, alongS: boolean, out: V3, shadeAt: (p: V3) => number, capEnd: boolean, r = RIM_R, lift = 0, inset = 0): void {
+  // `lift`/`inset` (metres, tiled roofs): the bead rides above the tile surface and starts inside the edge, so it covers the ends of the last course and nothing pokes past it.
+  const ext = alongS ? S.tMax : S.sMax, edge = alongS ? S.sMax : S.tMax, nU = K.mid ? 2 : 6, nPhi = K.mid || K.far ? 2 : 5;
   const at = (u: number): [number, number] => (alongS ? [edge, u * ext] : [u * ext, edge]);
   const ring = (u: number, endScale = 1): { p: V3; n: V3 }[] => {
     const [s, t] = at(u), top = S.p3(s, t), nf = NF(s, t), res: { p: V3; n: V3 }[] = [];
-    const base: V3 = [top[0], top[1], top[2] - SLAB_DROP];
+    const base: V3 = [top[0] - out[0] * inset, top[1] - out[1] * inset, lift ? top[2] + lift : top[2] - SLAB_DROP];
     for (let m = 0; m <= nPhi; m++) {
       const phi = (m / nPhi) * Math.PI, sn = Math.sin(phi), cs = Math.cos(phi);
       res.push({ p: [base[0] + out[0] * r * 1.1 * sn * endScale, base[1] + out[1] * r * 1.1 * sn * endScale, base[2] - r + r * cs * endScale], n: x3(turn(nf, out, phi)) });
@@ -88,8 +89,8 @@ export function rim(K: Kit, S: RoofSurf, NF: (s: number, t: number) => NV, slot:
  * `shadeAt(i, phi)` gives the shade (the caller sets segment tone and the lit top). Normals are class 2 (like tiles).
  */
 export function roll(K: Kit, line: V3[], side: V3 | null, r: number, phi0: number, phi1: number, slot: number, shadeAt: (i: number, phi: number) => number, taper = false, out: V3 | null = null, lift = 0.25, fine = false): void {
-  if (K.mid && !fine && line.length > 3) line = line.filter((_, i) => i % 3 === 0 || i === line.length - 1);
-  const n = line.length, nPhi = K.mid ? 2 : 5, up: V3 = [0, 0, 1];
+  if ((K.mid || K.far) && !fine && line.length > 3) line = line.filter((_, i) => i % 3 === 0 || i === line.length - 1);
+  const n = line.length, nPhi = K.mid || K.far ? 2 : 5, up: V3 = [0, 0, 1];
   let len = 0; for (let i = 1; i < n; i++) len += Math.hypot(line[i]![0] - line[i - 1]![0], line[i]![1] - line[i - 1]![1], line[i]![2] - line[i - 1]![2]);
   const blobs = Math.max(1, Math.round(len / 0.18));
   const rows = line.map((c, i) => {

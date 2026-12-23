@@ -11,13 +11,14 @@ import { beach } from './sea';
 import { DEEP, type Grid } from '../grid/grid';
 import { bedAt } from '../grid/seabed';
 import type { Daylight } from './daylight';
-import { Builder } from '../theme/geo';
+import { Builder, col } from '../theme/geo';
+import { figureGeometry } from '../theme/people';
 import { ball, bake, hull, lathe, rbox, sstep, tf, tri } from './seageo';
 export { ball, bake, tf };
 import { jettyOf } from '../town/ferry';
 
 /**
- * The open sea (v3 #39, docs/specs/v3-infinity-island.md 6 and 7): unbuildable scenery beyond the deep-water limit, five draw calls in all.
+ * The open sea (v3 #39, docs/engine-notes.md 6 and 7): unbuildable scenery beyond the deep-water limit, five draw calls in all.
  *  - static (1): the distant islets (polar mesh with a sand rim, grass and rock by vertex colour), their trees and bushes, a few tiny cottages and the lighthouse, merged;
  *  - glass (1): the cottage windows and the lantern, one unlit material that warms at night;
  *  - beam (1): the lighthouse beam, two additive cones turning slowly, drawn only at night;
@@ -337,13 +338,14 @@ const glowTexture = (): CanvasTexture => {
 // ---------------------------------------------------------------- boats
 
 /** A boat of the given kind, built once: local frame +x bow, y up, waterline at y = 0 (rim a little above it), merged with colours. */
-function boatGeometry(b: Boat): BufferGeometry {
+export function boatGeometry(b: Boat): BufferGeometry {
   const wood = theme().palette.garage, cream = theme().palette.trim, parts: BufferGeometry[] = [], lift = new Matrix4();
   if (b.kind === 2) {
     parts.push(hull(1.5, 0.62, 0.2, 0.1, b.hull, cream, wood));
     parts.push(bake(rbox(0.12, 0.05, 0.52, 0.02), wood, new Matrix4().makeTranslation(0.0, -0.02, 0)));
-    for (const s of [-1, 1]) parts.push(bake(rbox(0.9, 0.03, 0.05, 0.015), wood, tf(0.05, 0.1, s * 0.4, s * 0.42)));
-    parts.push(bake(ball(), b.coat, tf(-0.08, 0.2, 0, 0, 0.1, 0.17, 0.1)), bake(ball(), theme().palette.skin[0]!, tf(-0.08, 0.41, 0, 0, 0.075, 0.075, 0.075)));
+    for (const s of [-1, 1]) parts.push( // the oars: handles by the rower, blades out over the water
+      bake(rbox(0.9, 0.035, 0.05, 0.015), wood, tf(-0.1, 0.13, s * 0.48, s * 1.2)), bake(rbox(0.22, 0.02, 0.11, 0.01), wood, tf(-0.27, 0.13, s * 0.92, s * 1.2)));
+    parts.push(figureGeometry(theme().residents.figure, { x: -0.08, y: 0.085, z: 0, yaw: -1.57, s: 1.35, seed: 0, coat: col(b.coat), sit: 'sit' }));
   } else if (b.kind === 1) {
     parts.push(hull(2.6, 0.95, 0.34, 0.14, b.hull, cream, wood));
     parts.push(bake(new CylinderGeometry(0.035, 0.045, 3.6, 8), wood, new Matrix4().makeTranslation(0.35, 1.8, 0)));

@@ -42,7 +42,7 @@ The Bay's `index.ts` shows the assembly: one object literal naming every field.
 - The ten tool ids and keys: House 1, Shop 2, Road 3, Pier 4, River 5, Tree 6, Raise 7, Lower 8, Paint 9, Demolish X. A theme names them, may hide some, never rebinds them.
 - The scale bible and constants in `src/config.ts` (`QUAD`, `FLOOR_HEIGHT`, `P`, `MAX_FLOORS`, lane and sidewalk widths, terrain, tiers, sim numbers). A theme fits them.
 - The rounded-edges rule: no sharp edges on corners, roofs, kerbs or junctions.
-- Procedural geometry only: no model files, no textures. Every part is built in code (`src/theme/geo.ts` helpers).
+- Procedural only: no model files and no image textures. Shapes are built in code (`src/theme/geo.ts` helpers) and surface detail comes from the shared surface shader (docs/visual-guide.md, section 5).
 - The `SLOT` enum and `Template` contract (`src/modules/kit.ts`). A theme needing a new colour slot adds an id to `SLOT` and a colour in its `palette.baked.slots`; there is no per-theme enum.
 - The render pipeline (`render/town.ts` and `render/town/*`), sim, audio graph, UI shell, photo mode, island code format.
 

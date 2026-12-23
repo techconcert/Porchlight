@@ -1,4 +1,5 @@
 import type { Grid } from '../grid/grid';
+import { makeGroundAt } from '../grid/terrain';
 import type { Occupancy } from '../grid/occupancy';
 import { hash } from '../grid/rng';
 import { FLOOR_HEIGHT, WALK_SPEED } from '../config';
@@ -7,7 +8,8 @@ import type { ActDef } from '../theme/kits';
 import type { Building } from './buildings';
 import { astar } from './graph';
 import type { WalkGraph } from './walks';
-import type { PlacedGarden } from './props';
+import { TRUNK } from './around';
+import type { PlacedGarden, PlacedTree } from './props';
 import type { PlacedBox } from './boxes';
 import type { Walker } from './walkers';
 
@@ -34,6 +36,11 @@ export const gardenHour = (h: number) => spotActs().some((a) => inWindows(a.firs
 const actOf = (id: string): ActDef | undefined => theme().residents.acts.find((a) => a.id === id);
 /** A resident waters a window box from this far out of its wall surface. */
 const BOX_STAND = 0.14;
+/** A gardener stands this far from the plot's middle towards the home (negative: away from it), at the gap in the bed's fence (render/props.ts), not in the bed. */
+const GARDEN_STAND = -0.48;
+
+/** Where a gardener of plot `g` stands (grid space). */
+export const gardenStand = (g: Pick<PlacedGarden, 'x' | 'y' | 'dx' | 'dy'>): { x: number; y: number } => ({ x: g.x + g.dx * GARDEN_STAND, y: g.y + g.dy * GARDEN_STAND });
 
 /** The id of the act (`ActDef.id`) a resident outdoors is doing. */
 export type OutKind = string;
@@ -79,9 +86,9 @@ export function gardenRoute(grid: Grid, occ: Occupancy, walks: WalkGraph, home: 
 }
 
 /** Terrace decks (a roof vertex that is flat), garden plots and window boxes of every home. Pure function of the town. */
-export function buildSpots(grid: Grid, occ: Occupancy, buildings: Building[], gardens: PlacedGarden[], terrace: (v: number) => boolean, nbrs?: number[][], boxes: PlacedBox[] = []): OutSpot[] {
+export function buildSpots(grid: Grid, occ: Occupancy, buildings: Building[], gardens: PlacedGarden[], terrace: (v: number) => boolean, nbrs?: number[][], boxes: PlacedBox[] = [], trees: readonly PlacedTree[] = []): OutSpot[] {
   const P = grid.positions, out: OutSpot[] = [];
-  const homes = new Set(buildings.filter((b) => b.kind === 'home').map((b) => b.id));
+  const homes = new Set(buildings.filter((b) => b.kind === 'home').map((b) => b.id)), ground = makeGroundAt(grid, occ);
   for (const b of buildings) {
     if (b.kind !== 'home') continue;
     for (const v of b.vertices) {
@@ -94,7 +101,9 @@ export function buildSpots(grid: Grid, occ: Occupancy, buildings: Building[], ga
     }
   }
   for (const g of gardens) {
-    const spot = { kind: 'garden' as const, x: g.x + g.dx * 0.3, y: g.y + g.dy * 0.3, z: (g.z ?? 0) - FEET, dx: -g.dx, dy: -g.dy };
+    const at = gardenStand(g);
+    if (trees.some((t) => Math.hypot(t.x - at.x, t.y - at.y) < TRUNK * (t.scale ?? 1))) continue; // (nobody stands in a trunk)
+    const spot = { kind: 'garden' as const, ...at, z: ground(at.x, at.y) - FEET, dx: g.dx, dy: g.dy };
     if (homes.has(g.home)) out.push({ ...spot, home: g.home, walk: true });
     // A courtyard plot (no home of its own) is tended by the homes that surround it: the closest one at most, by hash, so one plot is not shared by the whole ring.
     else if (g.home < 0 && nbrs) {

@@ -4,8 +4,9 @@ const cw = (m: number) => m / QUAD;
 import type { States } from '../../../modules/select';
 import { C, Kit, mid, P, rnd, SLOT, Tris, type Template, type V3 } from '../../../modules/kit';
 import { roofCorner, type CellMarks } from './roof';
+import { shellOn } from './roof2';
 import { isRiver, isRoad, liftAt, type BuildingOpts, type PierOpts } from '../../../modules/layout';
-import { pipelineLayer, ventLayer, waterLayer } from './ground';
+import { pipelineLayer, waterLayer } from './ground';
 import { rules } from '../rules';
 import { extras } from './extras';
 import { FADE_BUILDING, FADE_GROUND, ROUND_R, roundCorner, roundQuadrant } from './round';
@@ -29,8 +30,55 @@ const UP: V3 = [0, 0, 1];
 export type { Opening } from './walls';
 
 /** Options of the ground template a world may ask for (the Bay passes none). */
-export interface GroundLook { /** Rope bridge (Cloudrest): rope handrails on posts, a plank deck, no stone parapet or arch. */ rope?: boolean; /** Packed-earth lane: soft verge edge, wheel ruts, no paint. */ unpaved?: boolean; /** Walks are plank boardwalks (visible seams) with a round log edge (Frostfjord). */ boards?: boolean; /** An unpaved lane laid with stone flags: rows of slightly different slabs with dark joints instead of earth blotches and ruts (Lantern Valley). */ flags?: boolean; /** Wildwood (R13): river banks are plain trodden earth, not a stone kerb. */ earth?: boolean; /** Palm Oasis: rivers are a narrow channel with earth either side. */ narrow?: boolean; /** Red Dust (R12): a river cell is a dry trench of regolith with an insulated water pipe on low trestles along the river path (no water surface, no banks). */ pipeline?: boolean; /** Kelp Hollow (R13): a river cell is bare sand with a cracked vent seam (no water surface, no banks); the bubbles are the surround's. */ vent?: boolean }
+export interface GroundLook { /** Wildwood: a land road is a narrow worn earth path feathered into the grass (`trailPatch`): no kerbs, strips or ruts. */ trail?: boolean; /** Rope bridge (Cloudrest): rope handrails on posts, a plank deck, no stone parapet or arch. */ rope?: boolean; /** Packed-earth lane: soft verge edge, wheel ruts, no paint. */ unpaved?: boolean; /** An unpaved lane laid with stone flags: rows of slightly different slabs with dark joints instead of earth blotches and ruts (Lantern Valley). */ flags?: boolean; /** Wildwood (R13): river banks are plain trodden earth, not a stone kerb. */ earth?: boolean; /** Palm Oasis: rivers are a narrow channel with earth either side. */ narrow?: boolean; /** Red Dust (R12): a river cell is a dry trench of regolith with an insulated water pipe on low trestles along the river path (no water surface, no banks). */ pipeline?: boolean; /** Kelp Hollow (R13): a river cell is bare sand with a cracked vent seam (no water surface, no banks); the bubbles are the surround's. */ vent?: boolean }
 
+
+/** Grid lines of a trail quadrant (quadrant units), denser where the edge fades. */
+const TRAIL_G = [0, 0.24, 0.38, 0.5, 0.62, 0.76, 1];
+/**
+ * A worn earth path over one road quadrant (Wildwood): the path follows the road vertex and its arms (u towards the next corner, t towards the previous), its colour is the meadow-to-earth mix per vertex (SLOT.MEADOW, so it
+ * feathers into the grass with no edge), its width wavers inside the quadrant (never on a border, where the neighbour must agree). Pebbles, leaf litter and grass tufts break up the edges.
+ */
+function trailPatch(T: Tris, pt: (u: number, t: number, z: number) => V3, armU: boolean, armT: boolean, seed: number): void {
+  const dist = (u: number, t: number) => {
+    const a = armU ? t : Math.hypot(u, t), b = armT ? u : Math.hypot(u, t), K = 0.34, h = Math.max(0, K - Math.abs(a - b)) / K;
+    return armU && armT ? Math.min(a, b) - h * h * K * 0.25 : Math.min(a, b);
+  };
+  const G = TRAIL_G, n = G.length - 1;
+  const f = G.map((u, i) => G.map((t, j) => {
+    const inner = i > 0 && j > 0 && i < n && j < n, d = dist(u, t) + (inner ? (rnd(seed, i * 11 + j) - 0.5) * 0.3 : 0), x = Math.min(1, Math.max(0, (0.66 - d) / 0.44));
+    return x * x * (3 - 2 * x) * (inner ? 0.66 + 0.34 * rnd(seed + 3, i * 7 + j) : 0.9);
+  }));
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+    const a = f[i]![j]!, b = f[i + 1]![j]!, c = f[i + 1]![j + 1]!, d = f[i]![j + 1]!;
+    if (a + b + c + d < 0.01) continue; // (plain grass: the plinth below is already there)
+    T.face([pt(G[i]!, G[j]!, 0.008), pt(G[i + 1]!, G[j]!, 0.008), pt(G[i + 1]!, G[j + 1]!, 0.008), pt(G[i]!, G[j + 1]!, 0.008)], SLOT.MEADOW, UP, [1 + a, 1 + b, 1 + c, 1 + d]);
+  }
+  const arms = [armU, armT].filter(Boolean).length;
+  for (let k = 0; k < 1 + arms; k++) { // pebbles (mostly near the edge) and fallen leaves
+    const along = 0.08 + 0.84 * rnd(seed, k * 100 + 31), off = 0.12 + 0.45 * rnd(seed, k * 100 + 32), onU = armU && (!armT || k % 2 === 0);
+    const u = onU ? along : armT ? off : off * Math.cos(along * 1.57), t = onU ? off : armT ? along : off * Math.sin(along * 1.57), r = 0.016 + 0.022 * rnd(seed, k * 100 + 33), a0 = rnd(seed, k * 100 + 34) * 6.28;
+    const at = (a: number, rr: number, z: number) => pt(u + Math.cos(a) * rr, t + Math.sin(a) * rr, z);
+    if (k % 2) { const slot = [SLOT.STONE1, SLOT.STONE2, SLOT.STONE][k % 3]!; for (let q = 0; q < 4; q++) T.tri(at(a0 + q * 1.5708, r, 0.008), at(a0 + (q + 1) * 1.5708, r, 0.008), pt(u, t, 0.022), slot, UP, [0.85, 0.85, 1.1]); }
+    else { const slot = [SLOT.PLANK, SLOT.TIMBER, SLOT.PLANK][k % 3]!; T.face([at(a0, r * 1.7, 0.012), at(a0 + 1.57, r * 0.7, 0.013), at(a0 + 3.14, r * 1.7, 0.012), at(a0 + 4.71, r * 0.7, 0.013)], slot, UP, [1.1, 1, 0.9, 1]); }
+  }
+  for (let k = 0; k < arms + (arms ? 0 : 1); k++) { // grass tufts leaning over the edge
+    const along = 0.12 + 0.76 * rnd(seed, k * 100 + 41), off = 0.5 + 0.12 * rnd(seed, k * 100 + 42), onU = armU && (!armT || k % 2 === 0);
+    const u = onU ? along : armT ? off : off * Math.cos(along * 1.57), t = onU ? off : armT ? along : off * Math.sin(along * 1.57);
+    for (let q = 0; q < 3; q++) {
+      const a = q * 2.09 + rnd(seed, k * 100 + q) * 0.9, l = 0.035 + 0.02 * rnd(seed, q * 100 + 43), w = 0.012, h = 0.05 + 0.045 * rnd(seed, (q + k) * 100 + 44), bu = u + Math.cos(a) * 0.012, bt = t + Math.sin(a) * 0.012;
+      T.tri(pt(bu - Math.sin(a) * w, bt + Math.cos(a) * w, 0.004), pt(bu + Math.sin(a) * w, bt - Math.cos(a) * w, 0.004), pt(bu + Math.cos(a) * l, bt + Math.sin(a) * l, h), SLOT.LEAF, [Math.cos(a) * 0.3, Math.sin(a) * 0.3, 1], [1.05, 1.05, 1.35]);
+    }
+  }
+}
+
+/** Ground parts drawn with the Kit: it takes metres and writes floor units for height, the ground layer keeps metres. `m` turns a ground point (cell units, metres up) into the Kit's. */
+function inMetres(T: Tris, draw: (K: Kit, m: (p: V3) => V3) => void): void {
+  const own = new Tris();
+  draw(new Kit(own), (p) => [p[0] * QUAD, p[1] * QUAD, p[2]]);
+  for (let i = 2; i < own.pos.length; i += 3) own.pos[i]! *= FLOOR_HEIGHT;
+  T.pos.push(...own.pos); T.slot.push(...own.slot); T.shade.push(...own.shade); T.nrm.push(...own.nrm); T.fad.push(...own.fad);
+}
 
 /** Building cell: walls where a full corner meets a lesser one, roofs over roof-level corners. */
 export function buildingTemplate(c: States, variant: number, o: BuildingOpts = {}): Template {
@@ -49,6 +97,7 @@ export function buildingTemplate(c: States, variant: number, o: BuildingOpts = {
   const isWall = (i: number) => { const a = c[i]!, b = c[(i + 1) % 4]!; return (a === 2 && b < 2) || (b === 2 && a < 2); };
   const K = new Kit(T);
   K.mid = !!o.mid;
+  K.far = !!o.lod;
   const rq = roundQuadrant(c);
   const allWalls = [0, 1, 2, 3].every(isWall);
   const viking = !!extras().viking;
@@ -64,7 +113,9 @@ export function buildingTemplate(c: States, variant: number, o: BuildingOpts = {
     // Look options (a world's own wall styles; the Bay passes none): a jetty runs on past a convex turn, masonry per owner corner, one timber framing pattern per building.
     const sameTurn = (j: number) => isWall(j) && (c[j] === 2 ? j : (j + 1) % 4) === owner;
     const jet = look.jet && kind(i) !== 'blind' && !((look.stone ?? 0) >> owner & 1) ? look.jet : 0, convex = jet > 0 && (sameTurn((i + 1) % 4) || sameTurn((i + 3) % 4));
-    wallArm(K, { arm: i, owner, other, variant, kind: kind2(i), ground, shop: shop(owner), lod, seed, post, flush: next || prev || opp, band: (((o.bands ?? 0) >> owner) & 1) === 1, porch: !!o.porch, wet: (((o.wet ?? 0) >> other) & 1) === 1, cols: (((o.towerWalls ?? 0) >> owner) & 1) === 1 ? rules.towerWindowCols : 0, stair: !!o.stair, found: o.found ?? 0, lift: o.lifts?.[i] ?? 0, jet, ext: convex ? jet : 0, turn: convex && sameTurn((i + 1) % 4) && post === 'full', stone: look.stone ? ((look.stone >> owner) & 1) === 1 : false, frame: look.frame ?? 0, rustic: look.rustic, bend: extras().hull || extras().hab ? (next ? (sameTurn((i + 1) % 4) ? -1 : 1) : prev ? (sameTurn((i + 3) % 4) ? -1 : 1) : 0) : 0, tier: skirted && ((o.upper ?? 0) >> owner & 1) === 1, skirtTaper: skirted && ((o.upper ?? 0) >> owner & 1) === 1 && !sameTurn((i + 1) % 4) && !sameTurn((i + 3) % 4) && (next || prev || (opp && !sameTurn((i + 2) % 4))), skirtExt: skirted && ((o.upper ?? 0) >> owner & 1) === 1 && post === 'full' && (sameTurn((i + 1) % 4) || sameTurn((i + 3) % 4)) ? 0.3 : 0 });
+    // Kit v2: the mitre of this arm's offset courses at the cell centre (a turn with its pair on the same owner is convex).
+    const shell = shellOn() ? { turn: (isWall((i + 1) % 4) && sameTurn((i + 1) % 4)) || (isWall((i + 3) % 4) && sameTurn((i + 3) % 4)) ? (next || prev ? -1 : 0) : next || prev ? 1 : 0 } : undefined;
+    wallArm(K, { balcony: !!o.shrink && o.shrink[1] < 1, turn2: next || prev, shell, arm: i, owner, other, variant, kind: kind2(i), ground, shop: shop(owner), lod, seed, post, flush: next || prev || opp, band: (((o.bands ?? 0) >> owner) & 1) === 1, porch: !!o.porch, wet: (((o.wet ?? 0) >> other) & 1) === 1, cols: (((o.towerWalls ?? 0) >> owner) & 1) === 1 ? rules.towerWindowCols : 0, stair: !!o.stair, found: o.found ?? 0, lift: o.lifts?.[i] ?? 0, jet, ext: convex ? jet : 0, turn: convex && sameTurn((i + 1) % 4) && post === 'full', stone: look.stone ? ((look.stone >> owner) & 1) === 1 : false, frame: look.frame ?? 0, rustic: look.rustic, bend: extras().hull || extras().hab ? (next ? (sameTurn((i + 1) % 4) ? -1 : 1) : prev ? (sameTurn((i + 3) % 4) ? -1 : 1) : 0) : 0, tier: skirted && ((o.upper ?? 0) >> owner & 1) === 1, skirtTaper: skirted && ((o.upper ?? 0) >> owner & 1) === 1 && !sameTurn((i + 1) % 4) && !sameTurn((i + 3) % 4) && (next || prev || (opp && !sameTurn((i + 2) % 4))), skirtExt: skirted && ((o.upper ?? 0) >> owner & 1) === 1 && post === 'full' && (sameTurn((i + 1) % 4) || sameTurn((i + 3) % 4)) ? 0.3 : 0 });
   }
   const chimMode = o.chimMode ?? 0;
   const chimneyAt = (k: number) => k === chimneyK && c[k] === 1 && !((terr >> k) & 1) && (chimMode > 0 || c[(k + 1) % 4] === 0 || c[(k + 3) % 4] === 0);
@@ -74,7 +125,7 @@ export function buildingTemplate(c: States, variant: number, o: BuildingOpts = {
     if (c[k] !== 1) continue;
     const eaveS = c[(k + 1) % 4] === 0 && !((gable >> k) & 1), arm = eaveS ? k : (k + 3) % 4;
     const hasChimney = chimneyAt(k);
-    const r = roofCorner(K, c, k, { lod, seed, gable, blind, chimney: hasChimney, terr, rise: o.rise, valley: o.valley, shoulder: o.shoulder, tower: o.tower, finial: o.finial === k, chimMode, chimSide: o.chimSide, shingle: o.shingle, cell, prof: o.prof, bell: o.bell, half: o.half, wide: o.wide, cupola: o.cupola === k, dormerP: o.dormerP, gw: o.gw, crenel: look.crenel }, ((blind >> arm) & 1) === 1);
+    const r = roofCorner(K, c, k, { lod, seed, gable, blind, chimney: hasChimney, terr, rise: o.rise, valley: o.valley, shoulder: o.shoulder, tower: o.tower, finial: o.finial === k, chimMode, chimSide: o.chimSide, shingle: o.shingle, cell, prof: o.prof, bell: o.bell, half: o.half, wide: o.wide, cupola: o.cupola === k, dormerP: o.dormerP, gw: o.gw, crenel: look.crenel, stone: look.stone, shell: shellOn() }, ((blind >> arm) & 1) === 1);
     if (hasChimney) {
       const [x, y] = r.xy(r.chimAt[0], r.chimAt[1]), hz = r.hf(r.chimAt[0], r.chimAt[1]) * FLOOR_HEIGHT;
       cell.chimneys.push({ x, y, r: 0.1 });
@@ -84,7 +135,10 @@ export function buildingTemplate(c: States, variant: number, o: BuildingOpts = {
       else chimney(K, x, y, hz - 0.14, hz + (chimMode === 1 ? 0.62 : 0.36), lod, k);
     }
   }
-  if (rq >= 0 && !extras().eastern && !extras().alpine) roundCorner(T, rq, ROUND_R, lod ? 1e9 : o.mid ? 0.4 : 0.2, FADE_BUILDING, false);
+  if (rq >= 0 && !extras().eastern && !extras().alpine && !(lod && shellOn())) {
+    const met = !!extras().hab && !extras().hull; // Red Dust: a capsule plan at every distance (the far copy gets a true arc, the mid copy a fine one)
+    roundCorner(T, rq, ROUND_R, lod ? (met ? 0 : 1e9) : o.mid ? (met ? 0.22 : 0.4) : 0.2, FADE_BUILDING, lod && met);
+  }
   const t = T.done();
   t.marks = { dormers: cell.dormers, chimneys: cell.chimneys };
   return t;
@@ -180,9 +234,7 @@ export function groundTemplate(states: States, lines = 0, apron = 0, pier?: Pier
   const T = new Tris();
   // An unpaved lane (Hearthmoor): the edge of the verge is a soft slope instead of a kerb, no paint on the turning head, wheel ruts instead of the dashed line.
   const unpaved = !!look?.unpaved, BEVEL_W = unpaved ? 0.7 : BEVEL_W0, BEVEL_H = unpaved ? 0.04 : BEVEL_H0;
-  // Boardwalk (Frostfjord): a walk strip beside a house is planks with dark seams and a round log edge on the lane side; the strip beside open ground stays a soft bank.
-  const boards = !!look?.boards, logW = 0.2, logH = 0.034, PLANKS = 9;
-  const foam: { x: number; y: number; ox: number; oy: number }[][] = [];
+    const foam: { x: number; y: number; ox: number; oy: number }[][] = [];
   // A stilt house in the shallows (state 6) is a house to the paving beside it: same sidewalk, same rounded outline. Its own foundation is the building layer's (stilts.ts).
   const s = states.map((x) => (x === 6 ? 1 : x)) as unknown as States;
   const w = STRIP_W / 0.5;
@@ -190,10 +242,10 @@ export function groundTemplate(states: States, lines = 0, apron = 0, pier?: Pier
   // corner is laid square here and the map turns it into the concentric arc, the sidewalk fills the pocket the rounded wall leaves.
   const free = ([0, 1, 2, 3] as const).filter((k) => !isRoad(s[k]!) && s[k]! < 2);
   const rounded = free.length === 1 && [0, 1, 2, 3].every((k) => k === free[0] || isRoad(s[k]!) || (s[free[0]!] === 1 && isRiver(s[k]!))); // (a house corner in water: the bank wraps its walls)
-  if (look?.pipeline) pipelineLayer(T, s); else if (look?.vent) ventLayer(T, s); else waterLayer(T, s, fall, !!look?.narrow, !!look?.earth);
+  if (look?.pipeline) pipelineLayer(T, s); else if (!look?.vent) waterLayer(T, s, fall, !!look?.narrow, !!look?.earth);
   for (let k = 0; k < 4; k++) {
     if (!isRoad(s[k]!)) continue;
-    const bridge = s[k] === 4, cause = s[k] === 8, logBridge = !!look?.earth && !look?.rope, deckPlank = bridge && (!!look?.rope || logBridge), ROADSLOT = deckPlank ? SLOT.PLANK : SLOT.ROAD; // (a rope bridge is laid with planks end to end)
+    const bridge = s[k] === 4, cause = s[k] === 8, logBridge = !!look?.earth && !look?.rope, deckPlank = bridge && (!!look?.rope || logBridge), ROADSLOT = logBridge && bridge ? SLOT.TIMBER : deckPlank ? SLOT.PLANK : SLOT.ROAD; // (a rope bridge is laid with planks end to end)
     const A = P[k]!, Ma = mid(k), Mb = mid((k + 3) % 4);
     const xy = (u: number, t: number) => [A[0] + u * (Ma[0] - A[0]) + t * (Mb[0] - A[0]), A[1] + u * (Ma[1] - A[1]) + t * (Mb[1] - A[1])] as const;
     // Heights above ground are lifted by the road's bilinear rise (bridge ramps); z = 0 stays on the ground (curb feet).
@@ -204,15 +256,14 @@ export function groundTemplate(states: States, lines = 0, apron = 0, pier?: Pier
     const neg = (v: V3): V3 => [-v[0], -v[1], -v[2]];
 
     // Turning head (v3 #38): the end of a road at the coast has a paved roundel (a quarter of it in each quadrant of the end vertex), flush with the road, with a painted ring at its edge.
-    if (((head >> k) & 1) && !bridge && !cause) {
+    if (((head >> k) & 1) && !bridge && !cause && !look?.trail) {
       const ang = (i: number) => (Math.PI / 2) * (i / ARC_N), ring = (r: number, i: number, z: number) => pt(r * Math.cos(ang(i)), r * Math.sin(ang(i)), z);
       for (let i = 0; i < ARC_N; i++) {
         T.tri(pt(0, 0, ROAD_Z + 0.004), ring(HEAD_R, i, ROAD_Z + 0.004), ring(HEAD_R, i + 1, ROAD_Z + 0.004), unpaved ? SLOT.STONE : SLOT.SIDEWALK, UP, unpaved ? [0.9, 0.9, 0.9] : undefined);
         if (!unpaved) T.face([ring(HEAD_R, i, ROAD_Z + 0.008), ring(HEAD_R, i + 1, ROAD_Z + 0.008), ring(HEAD_R + HEAD_LINE, i + 1, ROAD_Z + 0.008), ring(HEAD_R + HEAD_LINE, i, ROAD_Z + 0.008)], SLOT.LINE, UP);
       }
     }
-    // Earthy noise on an unpaved lane: a few soft blotches (darker or paler earth fading to the lane colour at their rim) near the road vertex.
-    if (look?.flags && unpaved && !bridge && !cause) {
+    if (look?.trail) { /* (the trail draws its own surface below) */ } else if (look?.flags && unpaved && !bridge && !cause) {
       // Stone flags: a 3 x 3 field of slabs near the road vertex, each a little different in tone and size, with the mortar tone of the lane showing between them.
       const G = 3, W = 0.15, g = 0.016;
       for (let a = 0; a < G; a++) for (let c = 0; c < G; c++) {
@@ -220,17 +271,9 @@ export function groundTemplate(states: States, lines = 0, apron = 0, pier?: Pier
         const tn = 0.9 + 0.2 * rnd(k * 13 + a * 3 + c, s[0]! + s[2]! * 3), z = ROAD_Z + 0.003;
         T.face([pt(u0, t0, z), pt(u1, t0, z), pt(u1, t1, z), pt(u0, t1, z)], SLOT.ROAD, UP, [tn, tn, tn * 0.97, tn * 0.97]);
       }
-    } else if (unpaved && !bridge && !cause) {
-      const tone = [0.88, 1.07, 0.92, 1.05];
-      for (let j = 0; j < 3; j++) {
-        const cu = 0.1 + 0.3 * rnd(k * 31 + s.join('').length + (s[0]! * 7 + s[1]! * 13 + s[2]! * 17 + s[3]! * 19), j * 3), ct = 0.1 + 0.3 * rnd(k + 5, j * 3 + 1 + s[0]! * 3), r = 0.1 + 0.07 * rnd(k, j * 3 + 2 + s[1]! * 5), n = 7, c0 = tone[(j + k) % 4]!;
-        for (let q = 0; q < n; q++) {
-          const a0 = (q / n) * 2 * Math.PI, a1 = ((q + 1) / n) * 2 * Math.PI;
-          T.tri(pt(cu, ct, ROAD_Z + 0.002), pt(cu + r * Math.cos(a0), ct + r * Math.sin(a0), ROAD_Z + 0.002), pt(cu + r * Math.cos(a1), ct + r * Math.sin(a1), ROAD_Z + 0.002), SLOT.ROAD, UP, [c0, 1, 1]);
-        }
-      }
-    }
+    } // (an unpaved lane's blotches and pebbles are the earth surface shader's)
     const nA = s[(k + 1) % 4]!, nB = s[(k + 3) % 4]!, nD = s[(k + 2) % 4]!;
+    if (look?.trail && !bridge && !cause) { trailPatch(T, (u, t, z) => pt(u, t, z), isRoad(nA), isRoad(nB), s.reduce((h, x) => h * 9 + x, 0) * 4 + k); continue; }
     const sw1 = (n: number) => n === 1 || n === 7; // (a pier beside a road: its sidewalk is the one beside a house, flush with the deck)
     // A strip on a causeway edge is a sidewalk whatever lies beside it, and so is the strip of a land road on an edge that leads to a causeway: the paving is flush where they meet.
     // The strip beside nA runs along the road edge toward corner k + 3, the strip beside nB along the edge toward corner k + 1.
@@ -297,18 +340,17 @@ export function groundTemplate(states: States, lines = 0, apron = 0, pier?: Pier
         const z0 = zt(i), z1 = zt(i + 1);
         T.tri(pt(0, 0, ROAD_Z), arc(i, 1, ROAD_Z), arc(i + 1, 1, ROAD_Z), ROADSLOT, UP);
         // The road-side edge of the strip is bevelled (a 45 degree chamfer, BEVEL high) so the kerb has no sharp top edge.
-        const plank = boards && slot === SLOT.SIDEWALK, bw = plank ? logW : BEVEL_W, bh = plank ? logH : BEVEL_H, cs = plank ? SLOT.TIMBER : slot, rb = rin + bw * w;
-        if (plank) { const sh = 0.9 + 0.2 * rnd(i, k * 5 + 7); T.face([arc(i, 1, z0), arc(i + 1, 1, z1), arc(i + 1, rb, z1), arc(i, rb, z0)], slot, UP, [sh, sh, sh, sh]); }
-        else T.face([arc(i, 1, z0), arc(i + 1, 1, z1), arc(i + 1, rb, z1), arc(i, rb, z0)], slot, UP);
-        T.face([arc(i, rb, z0), arc(i + 1, rb, z1), arc(i + 1, rin, z1 - bh), arc(i, rin, z0 - bh)], cs, [-radial(i)[0], -radial(i)[1], 1], plank ? [1.15, 1.15, 0.9, 0.9] : undefined);
-        T.face([arc(i, rin, ROAD_Z), arc(i + 1, rin, ROAD_Z), arc(i + 1, rin, z1 - bh), arc(i, rin, z0 - bh)], cs, neg(radial(i)));
+        const rb = rin + BEVEL_W * w;
+        T.face([arc(i, 1, z0), arc(i + 1, 1, z1), arc(i + 1, rb, z1), arc(i, rb, z0)], slot, UP);
+        T.face([arc(i, rb, z0), arc(i + 1, rb, z1), arc(i + 1, rin, z1 - BEVEL_H), arc(i, rin, z0 - BEVEL_H)], slot, [-radial(i)[0], -radial(i)[1], 1]);
+        T.face([arc(i, rin, ROAD_Z), arc(i + 1, rin, ROAD_Z), arc(i + 1, rin, z1 - BEVEL_H), arc(i, rin, z0 - BEVEL_H)], slot, neg(radial(i)));
         if (!(bank(nA, edgeA) || bank(nB, edgeB)) && (drops(nA) || drops(nB))) T.face([arc(i, 1, 0), arc(i + 1, 1, 0), arc(i + 1, 1, z1), arc(i, 1, z0)], SLOT.CURB, radial(i));
       }
       if (bank(nA, edgeA) || bank(nB, edgeB)) embank((f, o, zz) => raw((1 + o) * Math.cos((Math.PI / 2) * f), (1 + o) * Math.sin((Math.PI / 2) * f), zz), ARC_N, (f) => zA + (zB - zA) * f, (f) => unit2([dS[0] * Math.cos((Math.PI / 2) * f) + dT[0] * Math.sin((Math.PI / 2) * f), dS[1] * Math.cos((Math.PI / 2) * f) + dT[1] * Math.sin((Math.PI / 2) * f)]), (f) => seamK(f, 0.3), Math.PI / 2, !cause, !cause);
       if (bridge && logBridge) { // Wildwood fallen-log bridge: no parapet or arch, a log along the outer edge of the bend and the deck's side in timber
-        const zb = ROAD_Z - SLAB_T, RK = new Kit(T);
+        const zb = ROAD_Z - SLAB_T;
         for (let i = 0; i < ARC_N; i++) T.face([arc(i, 1, zt(i)), arc(i + 1, 1, zt(i + 1)), arc(i + 1, 1, zb), arc(i, 1, zb)], SLOT.TIMBER, radial(i), [1, 1, 0.7, 0.7]);
-        for (let i = 0; i < ARC_N; i += 2) { const a0 = arc(i, 0.93, zt(i) + 0.03), a1 = arc(Math.min(ARC_N, i + 2), 0.93, zt(Math.min(ARC_N, i + 2)) + 0.03); RK.beam(a0, a1, [0, 0, 1], 0.05, 0.05, SLOT.TIMBER, 0.9 + 0.1 * (i % 4), 0.02); }
+        inMetres(T, (K, m) => { for (let i = 0; i < ARC_N; i += 2) { const j = Math.min(ARC_N, i + 2); K.beam(m(arc(i, 0.93, zt(i))), m(arc(j, 0.93, zt(j))), [0, 0, 1], 0.14, 0.14, SLOT.TIMBER, 0.85 + 0.15 * (i % 4), 0.05); } });
       }
       if (bridge && !look?.rope && !logBridge) parapetSweep(T, ARC_N, (i, u, h) => arc(i, rp + u * pw, zt(i) + h * PARAPET_H), (i) => radial(Math.min(i, ARC_N - 1)), pw * QUAD);
       if (bridge && !look?.rope && !logBridge) {
@@ -339,20 +381,11 @@ export function groundTemplate(states: States, lines = 0, apron = 0, pier?: Pier
       const at = (c: number, d: number, z: number) => (isA ? pt(d, c, z) : pt(c, d, z));
       const dc = isA ? dT : dS, dd = isA ? dS : dT, d0 = 1 - w, [c0, c1] = (apron >> arm) & 1 ? APRON : [0, 0];
       const flat = (ca: number, cb: number) => {
-        if (cb - ca < 1e-6) return;
-        const plank = boards && st.slot === SLOT.SIDEWALK, bw = plank ? logW : BEVEL_W, bh = plank ? logH : BEVEL_H, cs = plank ? SLOT.TIMBER : st.slot;
-        const db = d0 + bw * w; // the road-side edge is bevelled, as on the arcs (a round log on a boardwalk)
-        if (plank) {
-          // planks across the walk with a dark seam between them (a dark floor a hair lower shows through the gaps)
-          T.face([at(ca, db, st.z - 0.006), at(cb, db, st.z - 0.006), at(cb, 1, st.z - 0.006), at(ca, 1, st.z - 0.006)], SLOT.TIMBER, UP, [0.5, 0.5, 0.5, 0.5]);
-          const n = Math.max(1, Math.round((cb - ca) * PLANKS));
-          for (let q = 0; q < n; q++) {
-            const c0 = ca + ((cb - ca) * q) / n, c1 = ca + ((cb - ca) * (q + 1)) / n, g = (c1 - c0) * 0.07, sh = 0.9 + 0.2 * rnd(q + arm * 11, k * 5 + 3);
-            T.face([at(c0 + g, db, st.z), at(c1 - g, db, st.z), at(c1 - g, 1, st.z), at(c0 + g, 1, st.z)], st.slot, UP, [sh, sh, sh, sh]);
-          }
-        } else T.face([at(ca, db, st.z), at(cb, db, st.z), at(cb, 1, st.z), at(ca, 1, st.z)], st.slot, UP);
-        T.face([at(ca, db, st.z), at(cb, db, st.z), at(cb, d0, st.z - bh), at(ca, d0, st.z - bh)], cs, [-dd[0], -dd[1], 1], plank ? [1.15, 1.15, 0.9, 0.9] : undefined);
-        T.face([at(ca, d0, ROAD_Z), at(cb, d0, ROAD_Z), at(cb, d0, st.z - bh), at(ca, d0, st.z - bh)], cs, neg(dd));
+        if (cb - ca < 1e-6 || (bridge && logBridge)) return; // (a log bridge has no raised strip: the logs are its deck)
+        const db = d0 + BEVEL_W * w; // the road-side edge is bevelled, as on the arcs
+        T.face([at(ca, db, st.z), at(cb, db, st.z), at(cb, 1, st.z), at(ca, 1, st.z)], st.slot, UP);
+        T.face([at(ca, db, st.z), at(cb, db, st.z), at(cb, d0, st.z - BEVEL_H), at(ca, d0, st.z - BEVEL_H)], st.slot, [-dd[0], -dd[1], 1]);
+        T.face([at(ca, d0, ROAD_Z), at(cb, d0, ROAD_Z), at(cb, d0, st.z - BEVEL_H), at(ca, d0, st.z - BEVEL_H)], st.slot, neg(dd));
       };
       if (!c1) flat(0, 1);
       else {
@@ -368,16 +401,28 @@ export function groundTemplate(states: States, lines = 0, apron = 0, pier?: Pier
       else if (drops(n)) T.face(isA ? [pt(1, 0, 0), pt(1, 1, 0), pt(1, 1, st.z), pt(1, 0, st.z)] : [pt(0, 1, 0), pt(1, 1, 0), pt(1, 1, st.z), pt(0, 1, st.z)], SLOT.CURB, dd);
       if (bridge && look?.rope) {
         // Rope bridge (Cloudrest): a plank deck, a post at the end of every run with two ropes hung between them (a handrail that sags, a lower one), no stone parapet or arch.
-        const RK = new Kit(T), N = 6, rz = (c: number, h: number): V3 => at(c, 0.97, st.z + h - 0.035 * Math.sin(Math.PI * c));
-        const p0 = at(0, 0.97, st.z);
-        RK.prism(p0[0], p0[1], 0.026, st.z - 0.02, st.z + 0.27, SLOT.TIMBER, 0.006, 0.9);
-        for (let i = 0; i < N; i++) for (const h of [0.24, 0.1]) RK.beam(rz(i / N, h), rz((i + 1) / N, h), [0, 0, 1], 0.016, 0.016, SLOT.PLANK, 0.95, 0.004);
-        for (let i = 1; i < N; i++) { const a = rz(i / N, 0.24), b = rz(i / N, 0.1); RK.beam(a, b, dd, 0.008, 0.008, SLOT.PLANK, 0.9, 0.002); }
+        const N = 6, rz = (c: number, h: number): V3 => at(c, 0.97, st.z + h - 0.035 * Math.sin(Math.PI * c)), p0 = at(0, 0.97, st.z);
+        inMetres(T, (K, m) => {
+          const q = m(p0);
+          K.prism(q[0], q[1], 0.032, st.z - 0.02, st.z + 0.27, SLOT.TIMBER, 0.008, 0.9);
+          for (let i = 0; i < N; i++) for (const h of [0.24, 0.1]) K.beam(m(rz(i / N, h)), m(rz((i + 1) / N, h)), [0, 0, 1], 0.026, 0.022, SLOT.PLANK, 0.95, 0.006);
+          for (let i = 1; i < N; i++) K.beam(m(rz(i / N, 0.24)), m(rz(i / N, 0.1)), [dd[0], dd[1], 0], 0.014, 0.012, SLOT.PLANK, 0.9, 0.003);
+        });
       } else if (bridge && logBridge) {
-        // Wildwood fallen-log bridge: the deck is laid logs (planks end to end); a thick round log lies along each outer edge and the deck's side is timber. No parapet, no stone arch.
-        const LK = new Kit(T), zb = ROAD_Z - SLAB_T;
-        T.face([at(0, 1, st.z), at(1, 1, st.z), at(1, 1, zb), at(0, 1, zb)], SLOT.TIMBER, dd, [1, 1, 0.7, 0.7]);
-        LK.beam(at(0, 0.92, st.z + 0.035), at(1, 0.92, st.z + 0.035), [0, 0, 1], 0.055, 0.055, SLOT.TIMBER, 0.95, 0.025);
+        // Wildwood fallen-log bridge: round logs laid side by side across the path, their ends ragged, moss on some, lashed with two ropes; a thick log along the outer edge. No parapet, no stone arch.
+        const zb = ROAD_Z - SLAB_T;
+        /** A point `dz` above the (ramped) deck. */
+        const on = (c: number, d: number, dz: number): V3 => { const p = at(c, d, ROAD_Z); return [p[0], p[1], p[2] + dz]; };
+        T.face([at(0, 1, ROAD_Z), at(1, 1, ROAD_Z), at(1, 1, zb), at(0, 1, zb)], SLOT.TIMBER, dd, [0.8, 0.8, 0.5, 0.5]);
+        inMetres(T, (K, m) => {
+          for (let i = 0; i < 6; i++) {
+            const c = (i + 0.5) / 6, over = 0.06 + 0.1 * rnd(i + 11 * k, 47);
+            K.beam(m(on(c, 0.02, -0.02)), m(on(c, 1 + over, -0.02)), [0, 0, 1], 0.15, 0.075, SLOT.TIMBER, 0.7 + 0.7 * rnd(i + 3 * k, 48), 0.05);
+            if (rnd(i + 5 * k, 49) < 0.45) K.beam(m(on(c, 0.25, 0.056)), m(on(c, 0.6, 0.056)), [0, 0, 1], 0.08, 0.012, SLOT.LEAF, 0.95, 0.03);
+          }
+          for (const d of [0.16, 0.84]) K.beam(m(on(0, d, 0.054)), m(on(1, d, 0.054)), [0, 0, 1], 0.045, 0.022, SLOT.TRIM, 1.15, 0.015);
+          K.beam(m(on(0, 1.04, -0.01)), m(on(1, 1.04, -0.01)), [0, 0, 1], 0.17, 0.11, SLOT.TIMBER, 0.95, 0.065);
+        });
       } else if (bridge) {
         // Low parapet along the outer edge, and below it the fascia: a stone wall with an arch (crown at c = 0 over the vertex, springing at the water at c = 1).
         const pw = w * (PARAPET_W / SIDEWALK_M);
@@ -452,10 +497,10 @@ export function groundTemplate(states: States, lines = 0, apron = 0, pier?: Pier
     const nx = (C[0] - M[0]) / 0.5, ny = (C[1] - M[1]) / 0.5, hw = 0.02;
     const hv = (n: number) => (n === 4 ? DECK_H : 0), h0 = hv(s[i]!), h1 = hv(s[(i + 1) % 4]!);
     const at = (t: number, o: number): V3 => [A[0] + (B[0] - A[0]) * t + nx * o, A[1] + (B[1] - A[1]) * t + ny * o, ROAD_Z + 0.004 + h0 + (h1 - h0) * t];
-    if (unpaved && look?.flags) continue; // (stone flags have no ruts)
+    if (look?.trail || (unpaved && look?.flags)) continue; // (stone flags have no ruts)
     if (unpaved) {
       // Cart ruts: two soft depressions a wheel gauge from the middle of the lane (this cell draws its side, the neighbour the other): earth darkened towards the track's middle and fading to the lane at its sides (no hard outline), running on to both cell borders so they join, with a gentle wobble that is zero at the borders.
-      const T0 = [0, 0.2, 0.4, 0.6, 0.8, 1], gauge = 0.1, wob = (t: number) => 0.014 * Math.sin(t * 6.3) * Math.sin(Math.PI * t) * (rnd(i, 17) - 0.5) * 2;
+      const T0 = [0, 0.3, 0.7, 1], gauge = 0.1, wob = (t: number) => 0.014 * Math.sin(t * 6.3) * Math.sin(Math.PI * t) * (rnd(i, 17) - 0.5) * 2;
       const wpt = (t: number, o: number): V3 => at(t, gauge + wob(t) + o);
       for (let j = 0; j + 1 < T0.length; j++) {
         const t0 = T0[j]!, t1 = T0[j + 1]!, hw = 0.036;

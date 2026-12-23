@@ -5,6 +5,9 @@ import { hash } from '../../../grid/rng';
 import { buildingTemplate, SLOT } from './build';
 import { roofSurface } from './roof';
 import { angularRing, makeRoofs } from '../../../town/roofs';
+import { setShells } from './roof2';
+
+setShells(false); // (these check the per-cell templates the other worlds draw)
 
 const grid = buildGrid({ radius: GRID_RADIUS, seed: GRID_SEED, edge: LATTICE_EDGE, relaxIterations: RELAX_ITERATIONS });
 const nbrs = vertexNeighbors(grid), P = grid.positions, ring = angularRing(P, nbrs);

@@ -1,14 +1,14 @@
-// Wildwood feeding spots (R13 #169): berry bush, acorn oak, fishing pool, beehive tree, mushroom ring, sunning rock. A feeding spot is a Shop (a den) with its food at the mouth; the signs are nothing (animals do not read).
+// Wildwood feeding spots (R13 #169): berry thicket, nut stump table, fishing rock pond, beehive oak, clover and mushroom patch, salt lick. A feeding spot is a Shop (a den) with its food at the mouth; the signs are nothing (animals do not read).
 import { Builder, V, col, mulc, rnd, blob } from '../geo';
 import type { TradeDef, TradeKit } from '../trades';
 
 const trades: readonly TradeDef[] = [
-  { id: 'berries', name: 'Berry bushes', awning: 0xb8405a, weight: 1.3, near: { green: 1.4 } },
-  { id: 'acorns', name: 'Acorn oak', awning: 0x8a5a2a, weight: 1, near: { green: 1.6 } },
-  { id: 'pool', name: 'Fishing pool', awning: 0x4c8f86, weight: 0.9, near: { water: 2 } },
-  { id: 'hive', name: 'Beehive tree', awning: 0xe8b23f, weight: 0.6, near: {} },
-  { id: 'mushrooms', name: 'Mushroom ring', awning: 0xc8a070, weight: 0.8, near: { green: 1 } },
-  { id: 'rock', name: 'Sunning rock', awning: 0x9a9488, weight: 0.7, near: { corner: 0.6 } },
+  { id: 'berries', name: 'Berry thicket', awning: 0xb8405a, weight: 1.3, near: { green: 1.4 } },
+  { id: 'acorns', name: 'Nut stump table', awning: 0x8a5a2a, weight: 1, near: { green: 1.6 } },
+  { id: 'pool', name: 'Fishing rock pond', awning: 0x4c8f86, weight: 0.9, near: { water: 2 } },
+  { id: 'hive', name: 'Beehive oak', awning: 0xe8b23f, weight: 1.5, near: { green: 0.6 } },
+  { id: 'mushrooms', name: 'Clover and mushroom patch', awning: 0xc8a070, weight: 0.8, near: { green: 1 } },
+  { id: 'rock', name: 'Salt lick', awning: 0x9a9488, weight: 0.7, near: { corner: 0.6 } },
 ];
 const leaf = col(0x4e7a3c), berry = col(0xb8405a), acorn = col(0x8a5a2a), water = col(0x6a9a90), rockC = col(0x9a9488), bark = col(0x5c4632), comb = col(0xe0b040), cap = col(0xc8a070), spot = col(0xe8e0d0);
 const lump = (b: Builder, c: V, r: V, base: [number, number, number], lod: number): void => blob(b, c, r, (i) => mulc(base, 0.82 + 0.26 * (1 - i / (lod ? 2 : 3))), { rows: lod ? 2 : 3, cols: lod ? 6 : 8 });

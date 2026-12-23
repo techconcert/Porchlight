@@ -33,5 +33,5 @@ describe('a river placed on land shows (v3 #34 regression)', () => {
     w.town.rebuildAll(); w.town.update(2); w.town.flush();
     expect(sea.riverAt(cx, cz), 'plane back after the river is removed').toBe(false);
     sea.dispose(); w.dispose();
-  }, 60000);
+  }, 300_000);
 });

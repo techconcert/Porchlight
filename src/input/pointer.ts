@@ -26,6 +26,8 @@ export function attachPointer(o: Options): void {
   };
 
   o.dom.addEventListener('contextmenu', (e) => e.preventDefault());
+  // No click after a tap: the browser aims it at what is under the finger once the tap has been handled, so a card opened by the tap was pressed at once (a phone saved and closed the name card).
+  o.dom.addEventListener('touchend', (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
 
   o.dom.addEventListener('pointerdown', (ev) => {
     active.add(ev.pointerId);

@@ -1,9 +1,12 @@
+import type { Character, Seat } from './people';
 // Sub-kit contracts of a world theme (R9-TS-03). Sky, surround, open sea, mobility, residents, sound, tools and the building rules are defined here so a world can fill them now;
 // the render, sim and audio code that should read them moves over in phase B (the TODO(R9-TS-xx) markers name the issue). Until then the engine still reads the older fields they mirror.
+import type { ShellKit } from '../render/shells';
 import type { PersonKind, Tool, SkyKey } from './types';
 import type { Builder, RGB } from './geo';
 import type { BufferGeometry } from 'three';
 import type { Mood } from '../town/life';
+import type { Haunt } from '../town/around';
 
 /**
  * Sky (R9-TS-05). Engine-owned: the dome, fog, sun and moon objects, the light rig, the hour-to-keyframe blend (render/daylight.ts) and weather tinting.
@@ -37,12 +40,12 @@ export interface SurroundKit {
   shore: { sand: number; wet: number; bed: number };
   /** Colour of the flat ground of a `plain` surround (hex); ignored by the other kinds. */
   plain?: number;
-  /** A `plain` surround of rolling dunes (Palm Oasis): the plain is a displaced mesh instead of a flat disc: a pale salt-flat band round the land (`salt`), dunes rising beyond it (shaded `trough` to `crest`) and fading into the heat `haze` colour with distance. Absent: the flat disc. */
-  dunes?: { crest: number; trough: number; salt: number; haze: number; /** Red Dust (R12): the plain is cratered regolith instead of dune ridges: this many craters (bowl and raised rim) on gentle swells; `salt` is then the pale printed-regolith band round the land. */ craters?: { count: number } };
+  /** A `plain` surround of rolling dunes (Palm Oasis): the plain is a displaced mesh instead of a flat disc: the land's own ground colour past the rim, then dunes rising beyond it (shaded `trough` to `crest`) and fading into the heat `haze` colour with distance. Absent: the flat disc. */
+  dunes?: { crest: number; trough: number; haze: number; /** Red Dust (R12): the plain is cratered regolith instead of dune ridges: this many craters (bowl and raised rim) on gentle swells. */ craters?: { count: number } };
   /** `cloudSea` (Cloudrest): a drifting airship far out in the cloud sea, built once at the origin heading +x (about 1 unit long at scale 1; the surround scales and flies it). Absent: none. */
   skyShip?: (b: Builder, lod: number) => void;
   /** Cloudrest landmarks, built in a local frame (foot at the origin, +y up, front +z) and set on the island's rim by render/cloudsea.ts. */
-  landmarks?: { mast: (b: Builder, lod: number) => void; mill: (b: Builder, lod: number) => void; /** A fog net on two posts with a trough (a prop on high rim ridges). */ net?: (b: Builder, lod: number) => void };
+  landmarks?: { mooring: (b: Builder, lod: number) => void; mill: (b: Builder, lod: number) => void; /** A fog net on two posts with a trough (a prop on high rim ridges). */ net?: (b: Builder, lod: number) => void };
   /** The shallows freeze over with the season's snow (render/sea.ts `setIce`, Frostfjord). Absent: open water all year. */
   ice?: boolean;
 }
@@ -99,8 +102,6 @@ export interface VehicleKind {
   travelHeight: number;
   /** Does it park in marked bays? One that does not is out of sight while it waits at its bay (a hangar), and still drives, queues and yields like any car. */
   parks: boolean;
-  /** Walking animals (Wildwood herds): the height of the hips in the built model (world units); everything below it swings in diagonal pairs as it travels. Absent: a rigid vehicle. */
-  hip?: number;
 }
 export interface MobilityKit { vehicles: readonly VehicleKind[] }
 
@@ -133,36 +134,45 @@ export interface ActDef {
 /** Day shape: when a resident leaves home for work and leaves work for home, as hour windows; each resident's time in it is a hash of their key. */
 export interface DayShape { leaveHome: readonly [number, number]; leaveWork: readonly [number, number] }
 /** Builds a resident (a figure of kind adult, kid or dress today; later possibly not human) at level of detail `lod`; `coatCol` is the body-colour marker. */
-export type FigureBuilder = (b: Builder, kind: PersonKind, x: number, z: number, yaw: number, lod: number, seed?: number, coatCol?: RGB) => void;
+export type FigureBuilder = (b: Builder, kind: PersonKind, x: number, z: number, yaw: number, lod: number, seed?: number, coatCol?: RGB, sit?: Seat) => void;
 /**
  * Residents (R9-TS-08). Engine-owned: households, daily routine timing, A* on the sidewalk graph, bubbles and greetings. Theme-owned: the figure, the outdoor acts, the day shape, the words for home and work.
  * Names and the engine acts' sentences (walking, driving, at home) stay in `ThemeText.life`.
  */
 export interface ResidentsKit {
   figure: FigureBuilder;
+  /** The eight characters `figure` draws (theme/people.ts); absent with `species`. */
+  cast?: readonly Character[];
   acts: readonly ActDef[];
   /** Words for where a resident sleeps and where they work (the follow card: "Lives in a 2-storey house"). */
   words: { home: string; work: string };
   day: DayShape;
-  /** Walking sway of the lower body shears smoothly across the middle (long tunics and skirts) instead of splitting at x = 0 (default false: the Bay's legs). */
-  softSwing?: boolean;
+  /** People to be seen outside from 8 to 21.30 h: when fewer are about, some at home go for a walk (town/strolls.ts). Absent: none are sent. */
+  street?: number;
+  /** Hair colours (hex) of the residents; default: black to blond and grey (src/theme/people.ts). */
+  hairs?: readonly number[];
   /** Animals (Wildwood, R13): residents are creatures, one species per household. Absent: people (the Bay). */
   species?: SpeciesKit;
 }
 /**
  * Species of a world of animal residents. Engine-owned: households, schedules, A* on the walk graph, the instanced meshes (one per species and level of detail). Theme-owned: how many species there are, which one a home
- * keeps (`of`, a function of the home's building id), the day shape of each, and where the legs swing from: the figure builder draws species `seed - 1` (0 .. count - 1); everything below `hip[s]` in its frame (the legs,
- * kept short of the belly) swings, diagonal pairs together (a trot), and the whole body bobs.
+ * keeps (`of`, a function of the home's building id) and the day shape of each; the figure builder draws species `seed - 1` (0 .. count - 1) with the rig of theme/creatures.ts, which moves its legs, head and tail.
  */
 export interface SpeciesKit {
   count: number;
   of(home: number): number;
   /** Day shape per species (hours to leave home for the feeding spot and to leave it for home); night animals leave in the evening and come back by dawn (the windows may wrap past 24). */
   day: readonly DayShape[];
-  /** Height of the hips per species in the figure's frame (legs are below it). */
-  hip: readonly number[];
   /** Home type (a den feature of the theme's building kit) of each species: a household's den matches who lives in it. */
   den?: readonly number[];
+  /** Animals seen out in the open near home or the feeding spot (town/around.ts). Absent: only walking ones are seen. */
+  around?: AroundKit;
+}
+/** `share` of the families who are resting are out, during their species' `hours` (from, to; may wrap past midnight). `likes`: the places, the best first; `acts`: the act id (card sentence) at each. Acts in `graze` lower the head. */
+export interface AroundKit {
+  share: number;
+  graze: readonly string[];
+  habits: readonly { hours: readonly [number, number]; likes: readonly Haunt[]; acts: { glade: string; water?: string; tree?: string; dam?: string } }[];
 }
 
 /**
@@ -206,7 +216,7 @@ export interface SoundKit {
  */
 export interface ToolsKit {
   hidden: readonly Tool[];
-  tools: Readonly<Record<Exclude<Tool, 'field'>, { label: string; icon: string; places: string }>> & { /** The Field tool (a world with `sites.buildable`). */ field?: { label: string; icon: string; places: string } };
+  tools: Readonly<Record<Exclude<Tool, 'field' | 'bridge'>, { label: string; icon: string; places: string }>> & { /** The sky bridge tool (#203, a world with `islands`). */ bridge?: { label: string; icon: string; places: string }; /** The Field tool (a world with `sites.buildable`). */ field?: { label: string; icon: string; places: string } };
 }
 
 /**
@@ -220,6 +230,30 @@ export interface FacadeRules {
   garagesFaceStreet: boolean;
   /** Windows only on walls facing open space (none on walls that face or touch another building). */
   windowsOnOpenWallsOnly: boolean;
+}
+
+/** What a world changes on its one-piece roofs (theme/bay/kit/roof2.ts). */
+export interface ShellRoofStyle {
+  /** Cloudrest: convex, billowed slopes (a canvas-and-airship roofline) under a thick pale eave. */
+  airy?: boolean;
+  /** Size of the eave roll (1: the Bay's). */
+  eave?: number;
+  /** East Asian sweep: concave slopes, deep eaves, lifted corners. */
+  eastern?: boolean;
+  /** Radius (metres) and tone of the ridge and hip caps. */
+  capR?: number;
+  capTone?: number;
+  /** Curled tails on the ridge ends and upturned tips on the eave corners. */
+  ornaments?: boolean;
+  /** Raise the whole roof (metres): a swept eave dips below the wall tops, whose timbers then showed through. */
+  lift?: number;
+  /** Rafter ends under the eaves (near copy only). */
+  rafters?: boolean;
+  /** Set per building by its roof covering: a soft straw cushion, or sod with grass tufts over the eaves. */
+  thatch?: boolean;
+  turf?: boolean;
+  /** Frostfjord halls: drifted snow, crossed gable boards, and dragon heads on a great hall. */
+  norse?: { great: boolean };
 }
 
 /**
@@ -257,16 +291,25 @@ export interface BuildRules {
   terraces?: boolean;
   /** The engine tells the kit which wall corners carry another floor above (`BuildingOpts.upper`), so it can roof each tier. */
   tiers?: boolean;
+  /** Bowed halls (Frostfjord): plain saddle roofs with a keel-like ridge, and the hall dressing of roof2.ts (snow, turf tufts, crossed gable boards, dragon heads). */
+  bowed?: boolean;
   /** Unpaved lanes (Hearthmoor): no painted crossings or bays (render/overlays.ts); the ground kit draws the rest. Absent: the Bay's asphalt. */
   lane?: LaneRules;
+  shellRoof?: ShellRoofStyle;
+  /** A lone tower (`tall`) narrows by this share per storey, towards its vertex (a pagoda); absent: it stands straight. */
+  taper?: number;
+  /** Roof rise of one wall corner from the planned one, by its shingle style and whether it is a stone tower or pagoda; absent: unchanged. */
+  riseOf?: (rise: number, shingle: number, tower: boolean) => number;
   /** Stacked walkways (R13; Kelp Hollow): the Road tool lays tubes at a chosen level instead of roads. Absent: the Bay's roads. */
   tubes?: TubeRules;
   /** Glass bubble roofs (R13; Kelp Hollow): render/domes.ts draws see-through acrylic domes, pods on legs and bubble clusters over every hull, with a furnished interior. Absent: none. */
   domes?: DomeRules;
+  /** Shell buildings (R14; Red Dust, Palm Oasis): render/shells.ts draws one swept shell per block over the kit's cells, which then draw no walls or roofs. Absent: the kit draws the buildings. */
+  shells?: ShellKit;
 }
 
-/** Colours (hex) of the bubble roofs: acrylic tint, steel ribs and legs, warm lamp. */
-export interface DomeRules { glass: number; steel: number; lamp: number }
+/** Colours (hex) of the bubble roofs: acrylic tint, steel ribs and legs, warm lamp; `resident` draws somebody at home under one. */
+export interface DomeRules { glass: number; steel: number; lamp: number; resident: FigureBuilder }
 
 /** Level-aware tubes. Levels run 1 (the ground storey) to `maxLevel` (at most MAX_FLOORS; the Bay has none). Colours are hex: acrylic panel, steel ribs and columns. */
 export interface TubeRules {

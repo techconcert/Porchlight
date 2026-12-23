@@ -2,7 +2,7 @@ import { BEACH_DROP, BUILD_DEPTH, LAND_BED, QUAD, SEA_Y, SHALLOW_QUADS } from '.
 import { locateVertex, type Grid } from './grid';
 
 /**
- * The seabed (docs/specs/v3-infinity-island.md 2): height of the ground under and around the island by a smooth signed distance `s` to the land (negative on land).
+ * The seabed (docs/engine-notes.md 2): height of the ground under and around the island by a smooth signed distance `s` to the land (negative on land).
  * v3 user rule: coastlines are round, never jagged or sharp. The land is the union of the dual cells of the land vertices (what the town draws on), so its raw outline is a staircase;
  * `s` is the signed distance to that union, rasterised, then Gaussian-blurred (a small blur near the shore rounds every corner, a wide blur far out removes the cusps that offset curves
  * of a notch would have), then pushed seaward by SHORE_OFFSET so the smooth land covers the whole raw land (blurring pulls convex corners in). Its level sets (the land edge, the
@@ -24,6 +24,8 @@ export const SHALLOW_REACH = SHALLOW_QUADS * QUAD;
 const DEEP_DROP = 4.4, DEEP_REACH = 12;
 /** Raster of the field: cell size, and the margin round the grid (the sea texture reaches 30 beyond the grid, so a little more). */
 const FIELD_STEP = 0.5, FIELD_PAD = 36;
+/** The margin of an archipelago (#203): there is no sea texture to reach, only cloud, and its land is edited while the player plays. (A whole number of cells less, so the samples near the land are the same.) */
+export const ARCH_PAD = 10;
 /** Beach: the bed falls BEACH_DROP over this distance from the land edge (waterline just past its middle). */
 const BEACH_W = 0.5;
 /** Blur widths (world units) near the shore and far out, and how far the smooth land edge is pushed seaward of the raw dual-cell outline. */
@@ -46,52 +48,66 @@ export const depthAt = (s: number) => SEA_Y - bedAt(s);
 
 /** Squared Euclidean distance (in cells) from every cell to the nearest `site` cell (Felzenszwalb and Huttenlocher, two passes). */
 function edt(site: Uint8Array, W: number, H: number): Float64Array {
-  const INF = 1e12, f = new Float64Array(W * H);
+  const INF = 1e12, f = new Float64Array(W * H), N = Math.max(W, H);
   for (let i = 0; i < f.length; i++) f[i] = site[i] ? 0 : INF;
-  const line = (get: (k: number) => number, set: (k: number, v: number) => void, n: number) => {
-    const v = new Int32Array(n), z = new Float64Array(n + 1), d = new Float64Array(n);
+  const v = new Int32Array(N), z = new Float64Array(N + 1), g = new Float64Array(N);
+  const line = (at: number, stride: number, n: number) => {
+    for (let q = 0; q < n; q++) g[q] = f[at + q * stride]!;
     let k = 0; v[0] = 0; z[0] = -INF; z[1] = INF;
     for (let q = 1; q < n; q++) {
       let sx: number;
-      for (;;) { const p = v[k]!; sx = (get(q) + q * q - (get(p) + p * p)) / (2 * q - 2 * p); if (sx > z[k]! || k === 0) break; k--; }
+      for (;;) { const p = v[k]!; sx = (g[q]! + q * q - (g[p]! + p * p)) / (2 * q - 2 * p); if (sx > z[k]! || k === 0) break; k--; }
       if (sx > z[k]!) { k++; v[k] = q; z[k] = sx; z[k + 1] = INF; } else { v[k] = q; z[k] = -INF; z[k + 1] = INF; }
     }
     k = 0;
-    for (let q = 0; q < n; q++) { while (z[k + 1]! < q) k++; d[q] = (q - v[k]!) ** 2 + get(v[k]!); }
-    for (let q = 0; q < n; q++) set(q, d[q]!);
+    for (let q = 0; q < n; q++) { while (z[k + 1]! < q) k++; f[at + q * stride] = (q - v[k]!) ** 2 + g[v[k]!]!; }
   };
-  for (let x = 0; x < W; x++) line((y) => f[y * W + x]!, (y, val) => { f[y * W + x] = val; }, H);
-  for (let y = 0; y < H; y++) line((x) => f[y * W + x]!, (x, val) => { f[y * W + x] = val; }, W);
+  for (let x = 0; x < W; x++) line(x, W, H);
+  for (let y = 0; y < H; y++) line(y * W, 1, W);
   return f;
 }
 
-/** Separable Gaussian blur of a raster (clamped at the edges). */
+/** Separable Gaussian blur of a raster (clamped at the edges). A whole row is summed at a time, tap by tap, so memory is read in order (this runs on every land edit). */
 function blur(src: Float32Array, W: number, H: number, sigma: number): Float32Array {
-  const taps = Math.ceil((3 * sigma) / FIELD_STEP), kern = Array.from({ length: 2 * taps + 1 }, (_, k) => Math.exp(-(((k - taps) * FIELD_STEP) ** 2) / (2 * sigma ** 2))), ksum = kern.reduce((a, b) => a + b, 0);
-  let cur = src;
-  for (const horizontal of [true, false]) {
-    const out = new Float32Array(W * H);
-    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
-      let acc = 0;
-      for (let k = -taps; k <= taps; k++) acc += kern[k + taps]! * cur[(horizontal ? j : Math.min(H - 1, Math.max(0, j + k))) * W + (horizontal ? Math.min(W - 1, Math.max(0, i + k)) : i)]!;
-      out[j * W + i] = acc / ksum;
-    }
-    cur = out;
+  const taps = Math.ceil((3 * sigma) / FIELD_STEP), kern = Float64Array.from({ length: 2 * taps + 1 }, (_, k) => Math.exp(-(((k - taps) * FIELD_STEP) ** 2) / (2 * sigma ** 2))), ksum = kern.reduce((a, b) => a + b, 0);
+  const acc = new Float64Array(W), across = new Float32Array(W * H), out = new Float32Array(W * H), row = new Float32Array(W + 2 * taps);
+  for (let j = 0; j < H; j++) { // along the row: the row padded with its clamped ends
+    for (let i = 0; i < row.length; i++) row[i] = src[j * W + Math.min(W - 1, Math.max(0, i - taps))]!;
+    for (let i = 0; i < W; i++) acc[i] = kern[taps]! * row[i + taps]!;
+    for (let k = 0; k < taps; k++) { const w = kern[k]!, m = 2 * taps - k; for (let i = 0; i < W; i++) acc[i] = acc[i]! + w * (row[i + k]! + row[i + m]!); } // (the kernel is symmetric: one multiply for two taps)
+    for (let i = 0; i < W; i++) across[j * W + i] = acc[i]! / ksum;
   }
-  return cur;
+  for (let j = 0; j < H; j++) { // down the columns: the rows above and below, clamped
+    for (let i = 0; i < W; i++) acc[i] = kern[taps]! * across[j * W + i]!;
+    for (let k = 1; k <= taps; k++) { const w = kern[taps + k]!, up = Math.max(0, j - k) * W, down = Math.min(H - 1, j + k) * W; for (let i = 0; i < W; i++) acc[i] = acc[i]! + w * (across[up + i]! + across[down + i]!); }
+    for (let i = 0; i < W; i++) out[j * W + i] = acc[i]! / ksum;
+  }
+  return out;
+}
+
+/** The vertex owning each raster cell. It depends only on where the vertices are, so it is kept: an archipelago's land is edited again and again over the same grid (#203). */
+const ownerCache = new WeakMap<Float32Array | Float64Array, { key: string; owner: Int32Array }>();
+function owners(g: Grid, rx0: number, ry0: number, RW: number, RH: number): Int32Array {
+  const key = `${rx0}:${ry0}:${RW}:${RH}`, hit = ownerCache.get(g.positions);
+  if (hit?.key === key) return hit.owner;
+  const owner = new Int32Array(RW * RH);
+  for (let j = 0; j < RH; j++) for (let i = 0; i < RW; i++) owner[j * RW + i] = locateVertex(g, rx0 + i * FIELD_STEP, ry0 + j * FIELD_STEP);
+  ownerCache.set(g.positions, { key, owner });
+  return owner;
 }
 
 /** Build the seabed of a grid whose vertices are already classified: `land[v]` = 1 for land vertices. */
-export function makeSeabed(g: Grid, land: Uint8Array): Seabed {
+export function makeSeabed(g: Grid, land: Uint8Array, pad = FIELD_PAD): Seabed {
   const P = g.positions;
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (let v = 0; v < g.vertexCount; v++) { x0 = Math.min(x0, P[v * 2]!); x1 = Math.max(x1, P[v * 2]!); y0 = Math.min(y0, P[v * 2 + 1]!); y1 = Math.max(y1, P[v * 2 + 1]!); }
-  const rx0 = x0 - FIELD_PAD, ry0 = y0 - FIELD_PAD, RW = Math.ceil((x1 - x0 + 2 * FIELD_PAD) / FIELD_STEP) + 1, RH = Math.ceil((y1 - y0 + 2 * FIELD_PAD) / FIELD_STEP) + 1;
+  const rx0 = x0 - pad, ry0 = y0 - pad, RW = Math.ceil((x1 - x0 + 2 * pad) / FIELD_STEP) + 1, RH = Math.ceil((y1 - y0 + 2 * pad) / FIELD_STEP) + 1;
   // Raw land: the dual cells of the land vertices (the vertex whose dual cell holds a point is the nearest corner of the quad that holds it).
   const inside = new Uint8Array(RW * RH), outside = new Uint8Array(RW * RH);
-  for (let j = 0; j < RH; j++) for (let i = 0; i < RW; i++) {
-    const v = locateVertex(g, rx0 + i * FIELD_STEP, ry0 + j * FIELD_STEP);
-    if (v >= 0 && land[v]) inside[j * RW + i] = 1; else outside[j * RW + i] = 1;
+  const owner = owners(g, rx0, ry0, RW, RH);
+  for (let i = 0; i < owner.length; i++) {
+    const v = owner[i]!;
+    if (v >= 0 && land[v]) inside[i] = 1; else outside[i] = 1;
   }
   const dOut = edt(inside, RW, RH), dIn = edt(outside, RW, RH); // distance to the land (for water cells) and to the water (for land cells), in cells
   const sdf = new Float32Array(RW * RH);

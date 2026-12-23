@@ -14,7 +14,7 @@ import { ambience } from './ambience';
 import { tradeKit } from './trades';
 import { building, ground } from './kit';
 import { props, events } from './props';
-import { tree } from './trees';
+import { tree, YARDS } from './trees';
 import { village } from './village';
 import { sites } from './sites';
 import { seaParts, seaSkyKeys } from './sea';
@@ -35,6 +35,7 @@ export const hearthmoorTheme: Theme = {
   ...bayTheme,
   ...sea,
   id: 'hearthmoor',
+  surfaces: { roof: ['thatch', 'slate', 'thatch', 'thatch'], wall: 'plaster', stone: 'rubble', plank: 'planks', walk: 'earth', road: 'earth', ground: 'grass' },
   palette, sky, surround, sound, mobility, residents, text, tools, keeps, ambience,
   trades: tradeKit,
   village,
@@ -54,5 +55,5 @@ export const hearthmoorTheme: Theme = {
     chimney: { gable: 0.85, hip: 0.5 },
     lane: { unpaved: true },
   },
-  props: { ...props, coats: coatsRGB, tree },
+  props: { ...props, coats: coatsRGB, tree, yard: YARDS },
 };

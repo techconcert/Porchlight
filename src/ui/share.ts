@@ -1,11 +1,11 @@
 // Island codes in the UI (R7 #80): the share panel, the load panel, and links (`#i=<code>`) opened at start or pasted into the address bar.
-import { GRID_RADIUS, LATTICE_EDGE, MAX_FLOORS, RELAX_ITERATIONS } from '../config';
-import { buildGrid } from '../grid/grid';
+import { MAX_FLOORS } from '../config';
+import type { Grid } from '../grid/grid';
+import { levelsFor, makeWorldGrid } from '../grid/worldgrid';
 import { Occupancy } from '../grid/occupancy';
-import { makeTerrain } from '../grid/terrain';
 import { slot } from '../saves';
 import { theme } from '../theme';
-import { applyIsland, encodeIsland, extractCode, unpack, type IslandState } from '../town/islandcode';
+import { applyIsland, applyLand, encodeIsland, extractCode, unpack, type IslandState } from '../town/islandcode';
 import { openCodeInWorld } from '../theme/boot';
 import { activeWorld } from '../theme/registry';
 import type { World } from '../world';
@@ -16,8 +16,8 @@ const stateOf = (w: World): IslandState => ({ seed: w.seed, gen: w.genSeed, tree
 
 interface Options {
   world: () => World;
-  /** Start an empty map of `seed` (the same as Reset map). */
-  reset: (seed: number) => void;
+  /** Start an empty map of `seed` (the same as Reset map), on this grid. */
+  reset: (seed: number, grid?: Grid) => void;
   /** Redraw everything after the world's contents were written. */
   loaded: () => void;
 }
@@ -30,9 +30,10 @@ export function createShare({ world, reset, loaded }: Options) {
     try {
       const u = await unpack(text);
       if (u.world !== activeWorld().id) { openCodeInWorld(u.world, extractCode(text)!); return true; } // (R9-TS-13) a code of another world: open that world, or its detail sheet
-      const grid = buildGrid({ radius: GRID_RADIUS, seed: u.seed, edge: LATTICE_EDGE, relaxIterations: RELAX_ITERATIONS });
-      applyIsland(u, { seed: u.seed, gen: -1, treeSeed: u.seed, grid, occ: new Occupancy(grid, MAX_FLOORS, makeTerrain(grid, u.seed)), planted: new Map(), fields: new Set(), names: new Map(), signs: new Map() });
-      reset(u.seed);
+      const make = () => { const g = makeWorldGrid(u.seed, !u.arch); applyLand(u, g); return g; };
+      const grid = make();
+      applyIsland(u, { seed: u.seed, gen: -1, treeSeed: u.seed, grid, occ: new Occupancy(grid, MAX_FLOORS, levelsFor(grid, u.seed)), planted: new Map(), fields: new Set(), names: new Map(), signs: new Map() });
+      reset(u.seed, grid);
       const w = world(), s = stateOf(w);
       applyIsland(u, s);
       w.treeSeed = s.treeSeed;

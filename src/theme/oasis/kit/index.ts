@@ -9,11 +9,11 @@ import { buildingTemplate, groundTemplate } from '../../bay/kit/build';
 import { withExtras } from '../../bay/kit/extras';
 
 void _K;
-/** Template of an oasis building cell: every roof-level corner becomes a flat terrace. */
+/** Template of an oasis building cell: render/shells.ts draws the house (../shells.ts); the cell keeps only its footings and stairs. */
 export function building(c: States, variant: number, o: BuildingOpts = {}): Template {
   const look: BuildLook = { rustic: true, frame: 0 };
   const roofs = [0, 1, 2, 3].reduce((m, k) => m | (c[k] === 1 ? 1 << k : 0), 0);
-  return withExtras({ rustic: true, mud: true }, () => buildingTemplate(c, variant, { ...o, look, porch: false, dormerP: 0, terr: (o.terr ?? 0) | roofs }));
+  return withExtras({ rustic: true, mud: true, shell: true }, () => buildingTemplate(c, variant, { ...o, look, porch: false, dormerP: 0, terr: (o.terr ?? 0) | roofs }));
 }
 
 /** Ground cell of a packed-earth lane: soft verge edge, wheel ruts, no paint, no kerbs. */

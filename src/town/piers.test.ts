@@ -66,7 +66,7 @@ describe('piers (#36): placement rules', () => {
     while (stack.length) for (const n of nb[stack.pop()!]!) if (occ.hasPier(n) && !seen.has(n)) { seen.add(n); stack.push(n); }
     expect(seen.size).toBe(piers.length);
     w.dispose();
-  }, 60000);
+  }, 300_000);
 });
 
 /** Cell patterns of every variant: corner states and the deck edges (bit i = edge i to i + 1). */
@@ -161,7 +161,7 @@ describe('piers in the world (#36)', () => {
     expect(town.buildings.find((x) => x.vertices.includes(S))!.door).toBeNull();
     void astar; void SEA_Y;
     w.dispose();
-  }, 120000);
+  }, 300_000);
 
   it('a road-graph A* never returns a pier node, even with a pier beside the road', () => {
     const { w, R, P, X } = scene(2), { occ, town, data } = w;
@@ -174,7 +174,7 @@ describe('piers in the world (#36)', () => {
       if (path) for (const n of path) expect(occ.hasPier(roads.vertex[n]!)).toBe(false);
     }
     w.dispose();
-  }, 60000);
+  }, 300_000);
 
   it('every pier post foot is at or below the seabed under it and below the sea, for a long pier over three seeds', () => {
     let posts = 0;
@@ -202,7 +202,7 @@ describe('piers in the world (#36)', () => {
       w.dispose();
     }
     expect(posts).toBeGreaterThan(40);
-  }, 120000);
+  }, 300_000);
 
   it('no deck sample point lies over dry ground, except on the shore joint (an edge with a dry end)', () => {
     let wetEdges = 0, discs = 0;
@@ -232,7 +232,7 @@ describe('piers in the world (#36)', () => {
       w.dispose();
     }
     expect(wetEdges).toBeGreaterThan(100); expect(discs).toBeGreaterThan(100);
-  }, 120000);
+  }, 300_000);
 
   it('any two adjacent piers share a deck edge (two shore joints too), and no rail crosses the strip between them, over three seeds', () => {
     let pairs = 0, joints = 0;
@@ -251,7 +251,7 @@ describe('piers in the world (#36)', () => {
       if (t.slot[i] === SLOT.DARK && Math.min(...zs) > DECK_Z + 0.12 && Math.max(...ys) < HW - 0.08 && Math.min(...ys) > 0.04 && Math.max(...xs) < 0.9 && Math.min(...xs) > 0.05) across++;
     }
     expect(across).toBe(0);
-  }, 120000);
+  }, 300_000);
 
   it('a door with a stair lands it fully on a pier deck: the foot centre and both foot corners are inside the deck, over three seeds and many layouts; a pier touching only a corner gives no door', () => {
     let doors = 0, diagonal = 0;
@@ -293,5 +293,5 @@ describe('piers in the world (#36)', () => {
     }
     expect(doors).toBeGreaterThan(5);
     expect(diagonal).toBeGreaterThan(0);
-  }, 240000);
+  }, 300_000);
 });

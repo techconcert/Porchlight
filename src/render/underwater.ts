@@ -38,8 +38,13 @@ export function withSway<M extends Material>(m: M): M {
     before.call(m, sh, r);
     sh.uniforms.uCaT = uw.uCaT;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uCaT;').replace('#include <begin_vertex>', `#include <begin_vertex>
+#if defined(USE_INSTANCING) || defined(USE_BATCHING)
 #ifdef USE_INSTANCING
-{ float ph = instanceMatrix[3].x * 1.3 + instanceMatrix[3].z * 0.9, h = max(position.y, 0.0), k = h * h * 0.22;
+vec3 swayAt = instanceMatrix[3].xyz;
+#else
+vec3 swayAt = batchingMatrix[3].xyz;
+#endif
+{ float ph = swayAt.x * 1.3 + swayAt.z * 0.9, h = max(position.y, 0.0), k = h * h * 0.08;
   transformed.x += sin(uCaT * 0.9 + ph + h * 2.2) * k; transformed.z += cos(uCaT * 0.7 + ph * 1.3 + h * 1.8) * k * 0.7; }
 #endif`);
   };

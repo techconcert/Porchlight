@@ -4,6 +4,17 @@ import { theme } from '../theme';
 import { createSea } from './sea';
 import { createCloudSea } from './cloudsea';
 import { createSeaFloor } from './seafloor';
+import { meadowColor } from './meadow';
+import { withPools } from './pools';
+import { withWet } from './wet';
+import { withSeason } from './season';
+import { withSurface } from './surface';
+import { withSkyOcc } from './skyocc';
+
+/** The surface treatment of the open ground: the plinth's material (render/scene.ts) and a plain's, so the land runs into the plain with no border. */
+export function patchGround<M extends MeshLambertMaterial>(m: M): M {
+  return withSkyOcc(withSeason(withWet(withPools(withSurface(m, theme().surfaces.ground))), 'ground'), false, true);
+}
 
 /** What the scene and the world call on the land's surround (R9-TS-04): the sea (render/sea.ts) or a flat plain. A kind without water makes every water call a no-op. */
 export interface Surround {
@@ -24,7 +35,7 @@ export interface Surround {
   dispose(): void;
 }
 
-// ---- dunes (Palm Oasis): a polar mesh round the island, its height a ridged value noise that fades in beyond a flat salt-flat band at the coast.
+// ---- dunes (Palm Oasis): a polar mesh round the island, its height a ridged value noise that fades in beyond a flat band round the land.
 const hash2 = (x: number, y: number): number => { const h = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return h - Math.floor(h); };
 const vnoise = (x: number, y: number): number => {
   const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy, ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
@@ -51,8 +62,8 @@ function duneGeometry(discRadius: number, grid: Grid, look: NonNullable<ReturnTy
   for (let i = 0; i <= NL; i++) radii.push((RA * i) / NL);
   for (let i = 1; i <= NG; i++) radii.push(RA * Math.pow(discRadius / RA, i / NG));
   const rings = radii.length, pos = new Float32Array(rings * NS * 3), colr = new Float32Array(rings * NS * 3), idx: number[] = [];
-  const crest = new Color(look.crest), trough = new Color(look.trough), salt = new Color(look.salt), haze = new Color(look.haze), tmp = new Color();
-  const wl = ext * 0.6, flat = 0.5, rise = ext * 0.2, craters = look.craters ? craterList(look.craters.count, ext, RA) : null;
+  const crest = new Color(look.crest), trough = new Color(look.trough), haze = new Color(look.haze), tmp = new Color(), dune = new Color();
+  const ring = (RA / NL) * 1.2, wl = ext * 0.6, flat = 0.5, rise = ext * 0.2, craters = look.craters ? craterList(look.craters.count, ext, RA) : null;
   for (let i = 0; i < rings; i++) for (let j = 0; j < NS; j++) {
     const a = (j / NS) * Math.PI * 2, r = radii[i]!, x = Math.cos(a) * r, z = Math.sin(a) * r, d = landDist(x, -z);
     // wind from one side: dunes are long ridges across it; a warp bends the crest lines
@@ -72,9 +83,9 @@ function duneGeometry(discRadius: number, grid: Grid, look: NonNullable<ReturnTy
       h -= 0.02;
     }
     pos.set([x, h, z], (i * NS + j) * 3);
-    // colour: salt crust at the land's edge, sand dunes (crest lighter than trough), haze with distance
-    tmp.copy(trough).lerp(crest, Math.min(1, Math.max(0, ridge)));
-    tmp.lerp(salt, 1 - sst(flat, ext * 0.5, d));
+    // colour: the land's own ground up to well past the rim (more than a ring of this mesh, so no triangle that reaches the plinth is tinted), then softly into the dunes (crest lighter than trough), haze with distance
+    dune.copy(trough).lerp(crest, Math.min(1, Math.max(0, ridge)));
+    meadowColor(x, z, tmp).lerp(dune, sst(ring, ring + ext * 0.6, d));
     tmp.lerp(haze, sst(ext * 1.6, ext * 6, r) * 0.85);
     colr.set([tmp.r, tmp.g, tmp.b], (i * NS + j) * 3);
   }
@@ -95,7 +106,7 @@ function duneGeometry(discRadius: number, grid: Grid, look: NonNullable<ReturnTy
  * (Ground colour is in vertex colours so the scene's night tint on `shoreMaterial.color` multiplies it, as on the meadow.)
  */
 function createPlain(scene: Scene, discRadius: number, bedMat: MeshLambertMaterial, grid: Grid): Surround {
-  const mat = bedMat.clone();
+  const mat = patchGround(bedMat.clone()); // (bedMat is not patched yet: scene.ts does it after this call, and a clone does not carry a patch)
   mat.vertexColors = true;
   mat.polygonOffset = true; mat.polygonOffsetFactor = 0; mat.polygonOffsetUnits = 4;
   const dunes = theme().surround.dunes;

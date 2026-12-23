@@ -1,9 +1,9 @@
-import { BUILD_DEPTH, LATTICE_EDGE, LEGACY_RIM, QUAD, SHALLOW_QUADS } from '../config';
+import { BUILD_DEPTH, LATTICE_EDGE, LEGACY_RIM, LEVEL_H, QUAD, SHALLOW_QUADS } from '../config';
 import { makeRng } from './rng';
-import { makeSeabed, depthAt, type Seabed } from './seabed';
+import { ARCH_PAD, makeSeabed, depthAt, type Seabed } from './seabed';
 import { makeShore } from './shore';
 
-/** Terrain class of a vertex (docs/specs/v3-infinity-island.md 2): land, buildable shallows, deep water (the natural limit). */
+/** Terrain class of a vertex (docs/engine-notes.md 2): land, buildable shallows, deep water (the natural limit). */
 export const LAND = 0, SHALLOW = 1, DEEP = 2;
 
 /**
@@ -29,6 +29,10 @@ export interface Grid {
   bed: Float32Array;
   /** The seabed under and around the island (distance to the shore and height at any point). */
   seabed: Seabed;
+  /** Floating islands (#203, Cloudrest): present only on an archipelago grid, whose land the player can raise and break. */
+  islands?: { base: Uint8Array; baseStep: Int8Array };
+  /** Height (world units) of each vertex above the usual ground (each island floats at its own height); absent: none. */
+  lift?: Float32Array;
 }
 
 export interface GridOptions {
@@ -36,6 +40,8 @@ export interface GridOptions {
   seed: number;
   edge: number;
   relaxIterations: number;
+  /** An archipelago instead of the one island: the grid fills a disc of this radius and land is where the field is negative. */
+  arch?: { disc: number; field(x: number, y: number): number; liftAt(x: number, y: number): number };
 }
 
 type Face = number[]; // 3 or 4 vertex ids, ccw
@@ -62,9 +68,9 @@ export function buildGrid(opts: GridOptions): Grid {
     return id;
   };
   // The island is the lattice triangles whose centroid lies within the coastline field plus the buildable shallows (and a little, because the lattice is coarse).
-  const shore = makeShore(seed), reach = SHALLOW_QUADS * QUAD + 0.57 * LATTICE_EDGE;
+  const shore = opts.arch ? opts.arch.field : makeShore(seed), reach = SHALLOW_QUADS * QUAD + 0.57 * LATTICE_EDGE;
   let tris: Face[] = [];
-  const keep = (t: number[]) => t.every((v) => v >= 0) && shore((pos[t[0]! * 2]! + pos[t[1]! * 2]! + pos[t[2]! * 2]!) / 3, (pos[t[0]! * 2 + 1]! + pos[t[1]! * 2 + 1]! + pos[t[2]! * 2 + 1]!) / 3) < reach;
+  const keep = (t: number[]) => opts.arch ? t.every((v) => v >= 0 && Math.hypot(pos[v * 2]!, pos[v * 2 + 1]!) < opts.arch!.disc) : t.every((v) => v >= 0) && shore((pos[t[0]! * 2]! + pos[t[1]! * 2]! + pos[t[2]! * 2]!) / 3, (pos[t[0]! * 2 + 1]! + pos[t[1]! * 2 + 1]! + pos[t[2]! * 2 + 1]!) / 3) < reach;
   for (let r = -R; r <= R; r++) {
     for (let q = -R; q <= R; q++) {
       const up = [latticeId(q, r), latticeId(q + 1, r), latticeId(q, r + 1)];
@@ -191,6 +197,16 @@ export function buildGrid(opts: GridOptions): Grid {
   // Terrain: land where the coastline field is negative, then the seabed from the land outline, then shallows by depth.
   const land = new Uint8Array(vertexCount), terrain = new Uint8Array(vertexCount), bed = new Float32Array(vertexCount);
   for (let v = 0; v < vertexCount; v++) land[v] = shore(positions[v * 2]!, positions[v * 2 + 1]!) < 0 ? 1 : 0;
+  if (opts.arch) {
+    for (let v = 0; v < vertexCount; v++) if (boundary[v]) land[v] = 0;
+    const step = new Int8Array(vertexCount);
+    for (let v = 0; v < vertexCount; v++) step[v] = opts.arch.liftAt(positions[v * 2]!, positions[v * 2 + 1]!);
+    grid.seabed = makeSeabed(grid, land, ARCH_PAD);
+    growLand(grid, land);
+    grid.islands = { base: land.slice(), baseStep: step };
+    setLand(grid, land, step, grid.seabed);
+    return grid;
+  }
   openLand(grid, land);
   // Land follows the smooth land edge: a water vertex that the smooth edge swallows (the middle of a small bay) is land too. Land only ever grows, so this settles in a few passes.
   // Land follows the smooth land edge: a water vertex that the smooth edge swallows (the middle of a small bay, a vertex a spit's neck leaves nothing round) is land too. Land only
@@ -209,6 +225,29 @@ export function buildGrid(opts: GridOptions): Grid {
   }
   grid.terrain = terrain; grid.bed = bed; grid.seabed = seabed;
   return grid;
+}
+
+/** On an archipelago: a water vertex that the smooth land edge swallows (a narrow bay, a neck) is land too; `grid.seabed` must be that of `land`. */
+export function growLand(grid: Grid, land: Uint8Array): void {
+  let seabed = grid.seabed;
+  for (let round = 0; round < 20; round++) {
+    let grew = false;
+    for (let v = 0; v < grid.vertexCount; v++) if (!land[v] && !grid.boundary[v] && seabed.dist(grid.positions[v * 2]!, grid.positions[v * 2 + 1]!) < 0) { land[v] = 1; grew = true; }
+    if (!grew) break;
+    seabed = grid.seabed = makeSeabed(grid, land, ARCH_PAD);
+  }
+}
+
+/** Set the land of a grid (1 per land vertex) and the height step of every vertex, and derive seabed, terrain classes and lifts from them (#203: run again after the player raises or breaks land). */
+export function setLand(grid: Grid, land: Uint8Array, step: Int8Array, seabed = makeSeabed(grid, land, ARCH_PAD)): void {
+  const V = grid.vertexCount, P = grid.positions, terrain = new Uint8Array(V), bed = new Float32Array(V);
+  for (let v = 0; v < V; v++) {
+    const s = land[v] ? -1 : seabed.dist(P[v * 2]!, P[v * 2 + 1]!);
+    bed[v] = seabed.height(P[v * 2]!, P[v * 2 + 1]!);
+    terrain[v] = land[v] ? LAND : depthAt(s) <= BUILD_DEPTH + 1e-6 ? SHALLOW : DEEP;
+  }
+  grid.terrain = terrain; grid.bed = bed; grid.seabed = seabed;
+  grid.lift = Float32Array.from(step, (k) => k * LEVEL_H);
 }
 
 /**
@@ -310,18 +349,17 @@ export function locateQuad(g: Grid, x: number, y: number): number {
 
 /** World-space-free point helpers: bilinear inverse inside quad q, returns (u, v) in [0,1]. */
 export function quadParams(g: Grid, q: number, x: number, y: number): [number, number] {
-  const c = [0, 1, 2, 3].map((i) => g.quads[q * 4 + i]! * 2);
-  const px = (i: number) => g.positions[c[i]!]!;
-  const py = (i: number) => g.positions[c[i]! + 1]!;
+  const Q = g.quads, P = g.positions, a = Q[q * 4]! * 2, b = Q[q * 4 + 1]! * 2, c = Q[q * 4 + 2]! * 2, d = Q[q * 4 + 3]! * 2;
+  const x0 = P[a]!, y0 = P[a + 1]!, x1 = P[b]!, y1 = P[b + 1]!, x2 = P[c]!, y2 = P[c + 1]!, x3 = P[d]!, y3 = P[d + 1]!;
   let u = 0.5, v = 0.5;
   for (let it = 0; it < 6; it++) {
-    const w = [(1 - u) * (1 - v), u * (1 - v), u * v, (1 - u) * v];
-    const fx = w[0]! * px(0) + w[1]! * px(1) + w[2]! * px(2) + w[3]! * px(3) - x;
-    const fy = w[0]! * py(0) + w[1]! * py(1) + w[2]! * py(2) + w[3]! * py(3) - y;
-    const dxu = (1 - v) * (px(1) - px(0)) + v * (px(2) - px(3));
-    const dxv = (1 - u) * (px(3) - px(0)) + u * (px(2) - px(1));
-    const dyu = (1 - v) * (py(1) - py(0)) + v * (py(2) - py(3));
-    const dyv = (1 - u) * (py(3) - py(0)) + u * (py(2) - py(1));
+    const w0 = (1 - u) * (1 - v), w1 = u * (1 - v), w2 = u * v, w3 = (1 - u) * v;
+    const fx = w0 * x0 + w1 * x1 + w2 * x2 + w3 * x3 - x;
+    const fy = w0 * y0 + w1 * y1 + w2 * y2 + w3 * y3 - y;
+    const dxu = (1 - v) * (x1 - x0) + v * (x2 - x3);
+    const dxv = (1 - u) * (x3 - x0) + u * (x2 - x1);
+    const dyu = (1 - v) * (y1 - y0) + v * (y2 - y3);
+    const dyv = (1 - u) * (y3 - y0) + u * (y2 - y1);
     const det = dxu * dyv - dxv * dyu;
     if (Math.abs(det) < 1e-12) break;
     u -= (fx * dyv - fy * dxv) / det;

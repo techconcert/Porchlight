@@ -12,7 +12,7 @@ import { text, keeps } from './text';
 import { ambience } from './ambience';
 import { tradeKit } from './trades';
 import { mobility } from './mobility';
-import { residents } from './residents';
+import { atHome, residents } from './residents';
 import { props, events } from './props';
 import { building, ground } from './kit';
 import { sites } from './sites';
@@ -28,12 +28,13 @@ function floorsAt(n: number): number { return n < 0.1 ? 3 : n < 0.55 ? 2 : 1; }
 export const kelpTheme: Theme = {
   ...bayTheme,
   id: 'kelp',
+  surfaces: { roof: ['metal', 'metal', 'metal', 'metal'], wall: 'metal', stone: 'rubble', plank: 'planks', walk: 'paving', road: 'earth', ground: 'sand' },
   palette, sky, surround, openSea, sound, tools, text, keeps, ambience, mobility, residents, events,
   sites,
   trades: tradeKit,
   kit: { ...bayTheme.kit, building, ground },
   // rounded hull caps (no gables, spires or chimneys), sand streets with no paint
-  build: { ...bayTheme.build, spires: false, chimney: { gable: 0, hip: 0 }, floorsAt, plots: { max: 2, rare: 0.3 }, lane: { unpaved: true }, tall: { towerFloors: 3, keepFloors: 99, keepCells: 99, roof: 2 }, tubes: { maxLevel: 3, acrylic: 0xa8eef0, steel: 0xe8e4d4, plate: 0xc98a4e, bold: true, levelLabel: 'Deck' }, domes: { glass: 0x9fd8ee, steel: 0x6f8790, lamp: 0xffc468 } },
+  build: { ...bayTheme.build, spires: false, chimney: { gable: 0, hip: 0 }, floorsAt, plots: { max: 2, rare: 0.3 }, lane: { unpaved: true }, tall: { towerFloors: 3, keepFloors: 99, keepCells: 99, roof: 2 }, tubes: { maxLevel: 3, acrylic: 0xa8eef0, steel: 0xe8e4d4, plate: 0xc98a4e, bold: true, levelLabel: 'Deck' }, domes: { glass: 0xbfeaf6, steel: 0xd4e6e8, lamp: 0xffc468, resident: atHome } },
   piers: { plain: true, pad: true, moon: true },
   props,
 };

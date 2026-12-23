@@ -40,7 +40,7 @@ type View = ReturnType<typeof createScene>;
 interface Options { view: View; clock: Clock; seed: () => number }
 
 /**
- * Photo mode (docs/specs/r6-79.md): hides the controls, renders through a tilt-shift and grade pass, saves a PNG (optionally on a postcard).
+ * Photo mode (docs/engine-notes.md): hides the controls, renders through a tilt-shift and grade pass, saves a PNG (optionally on a postcard).
  * Nothing exists until the first entry, and `render()` is a single boolean check outside photo mode.
  */
 export function createPhoto({ view, clock, seed }: Options) {

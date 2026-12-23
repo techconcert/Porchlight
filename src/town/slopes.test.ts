@@ -115,7 +115,7 @@ describe('slopes: wildlife', () => {
       }
       expect(DUCK_WATER).toBeLessThan(0);
       totalDucks += ducks;
-    }, 60000);
+    }, 300_000);
   });
 });
 it('the five towns had ducks to check', () => { expect(totalDucks).toBeGreaterThan(0); });

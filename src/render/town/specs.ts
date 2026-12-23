@@ -1,3 +1,4 @@
+import type { RoofCellInfo } from '../../modules/shell/roofinfo';
 import type { Grid } from '../../grid/grid';
 import { CAUSEWAY, SEA, type Occupancy } from '../../grid/occupancy';
 import { hash } from '../../grid/rng';
@@ -38,7 +39,7 @@ export interface TownCtx {
 }
 
 /** A cell's template: cache key, maker, and the canonical pick and vertex order it is placed with. */
-export interface CellSpec { key: string; make: () => Template; pick: Pick; vid: number[] }
+export interface CellSpec { key: string; make: () => Template; pick: Pick; vid: number[]; /** The roof plan of a building cell (kit v2 reads it; null for ground and cells with no sloped roof corner). */ roof?: RoofCellInfo | null }
 
 /** Canonical arm of `vid` that lies on the grid edge packed as owner * V + other, or -1. */
 export function armOf(ctx: TownCtx, edge: number | undefined, vid: number[]): number {
@@ -151,7 +152,7 @@ export function cellSpec(ctx: TownCtx, q: number, slot: number, tier = 0): CellS
   const { quads } = ctx.grid;
   const vid = [0, 1, 2, 3].map((k) => quads[q * 4 + pick.perm[k]!]!);
   const cell = q * ctx.slots + slot;
-  let key: string, make: () => Template;
+  let key: string, make: () => Template, roof: RoofCellInfo | null = null;
   if (slot === 0) {
     ({ key, make } = groundSpec(ctx, q, pick, vid, tier));
   } else {
@@ -181,6 +182,8 @@ export function cellSpec(ctx: TownCtx, q: number, slot: number, tier = 0): CellS
       if (r.shoulder && r.ends.includes(tN)) shoulder |= 1 << (4 + k);
       if (r.kind === 'cone') tower |= 1 << k;
     });
+    const riseOf = theme().build.riseOf;
+    if (riseOf) rise.forEach((x, k) => { if (pick.canon[k] === 1) rise[k] = riseOf(x, shingle[k]!, ((tower >> k) & 1) === 1); });
     // Gambrel/mansard corners, half-hip ends, wide-hall ridge borders, cupola, dormer probability by archetype, porch over the front door.
     let prof = 0, half = 0, wide = 0, bell = 0, cupola = -1, dormerP = 0.4, porch = false, gw = 0;
     vid.forEach((v, k) => {
@@ -210,15 +213,22 @@ export function cellSpec(ctx: TownCtx, q: number, slot: number, tier = 0): CellS
     // A world with stone towers and keeps (theme.build.tall): the corner masks of the cell, in the key only when set, so the Bay's keys are unchanged.
     let tall: { tower: number; keep: number } | undefined, tallKey = '';
     if (theme().build.tall) {
-      const tw = vid.reduce((m, v, k) => m | (ctx.tallAt[v] === 1 ? 1 << k : 0), 0), kp = vid.reduce((m, v, k) => m | (ctx.tallAt[v] === 2 ? 1 << k : 0), 0);
+      const tw = vid.reduce((m, v, k) => m | (ctx.tallAt[v]! & 1 ? 1 << k : 0), 0), kp = vid.reduce((m, v, k) => m | (ctx.tallAt[v] === 2 ? 1 << k : 0), 0);
       if (tw | kp) { tall = { tower: tw, keep: kp }; tallKey = `:t${tw}.${kp}`; }
     }
+    // a lone tall vertex of a world whose towers taper (Lantern's pagoda): each storey is drawn in towards its corner
+    const solo = [0, 1, 2, 3].filter((k) => pick.canon[k]), tk = solo.length === 1 && ctx.tallAt[vid[solo[0]!]!] === 3 ? solo[0]! : -1;
+    const shrink: [number, number] | undefined = theme().build.taper && tk >= 0 ? [tk, 1 - theme().build.taper! * level] : undefined;
+    if (shrink) tallKey += `:s${level}`;
     const upper = theme().build.tiers ? vid.reduce((m, v, k) => m | (pick.canon[k] === 2 && ctx.occ.floors(v) > level + 1 ? 1 << k : 0), 0) : 0; // (a world whose kit roofs each tier of a stacked building)
-    const hs = theme().props.wild ? vid.map((v, k) => (pick.canon[k] === 1 ? homeOf(ctx, [v]) ?? 31 : 31)) : [], home = hs.some((h) => h < 31) ? hs.reduce((m, h, k) => m | (h << (5 * k)), 0) : undefined; // (Wildwood: the home type of each den vertex, 5 bits per corner, 31 = none)
+    // (Wildwood: the home type of each den or feeding spot vertex, 5 bits per corner. One cell of the vertex draws its parts, so it has one cluster and not four overlapping ones; the others get the bare mound:
+    // 18 + home for a den (the mound's height goes with the species), 30 for a fishing pool, whose water every cell draws so that it is one pond, 31 for any other feeding spot or none.)
+    const hs = theme().props.wild ? vid.map((v, k) => { const h = pick.canon[k] === 1 ? homeOf(ctx, [v]) ?? 31 : 31; return h === 31 || ctx.grid.vertexQuads[v]![0] === q ? h : h < 12 ? 18 + h : h === 14 ? 30 : 31; }) : [], home = hs.some((h) => h < 31) ? hs.reduce((m, h, k) => m | (h << (5 * k)), 0) : undefined;
     key = `${theme().id}:b${pick.kind}:${variant}:${doorArm}.${doorMask}:${garageArm}:${blind}:${chimney}:${ground ? 1 : 0}:${work}:${seed}:${gable}:${terr}:${valley}:${shoulder}:${tower}:${finial}:${bands}:${towerWalls}:${chimMode}:${chimSide}:${rise.join(',')}:${shingle.join('')}:${prof}:${bell}:${half}:${wide}:${cupola}:${dormerP}:${porch ? 1 : 0}:${gw}:${wet}:${stair ? 1 : 0}${over ? ':o' + over : ''}:${ft ? ft.found + ':' + ft.lifts.map((l) => Math.round(l * 100)).join(',') : ''}:${tier}${tallKey}${upper ? ':u' + upper : ''}${home !== undefined ? ':H' + home + 'L' + level : ''}`;
-    make = () => theme().kit.building(pick.canon, variant, { found: ft?.found, lifts: ft?.lifts, home, level: home !== undefined ? level : undefined, doorArm, doorMask, garageArm, blind, chimney, ground, work, seed, gable, terr, valley, shoulder, tower, finial, bands, towerWalls, chimMode, chimSide, rise, shingle, lod: tier === 2, mid: tier === 1, prof, bell, half, wide, cupola, dormerP, porch, gw, wet, stair, tall, upper: upper || undefined, over: over || undefined });
+    make = () => theme().kit.building(pick.canon, variant, { found: ft?.found, lifts: ft?.lifts, home, level: home !== undefined ? level : undefined, doorArm, doorMask, garageArm, blind, chimney, ground, work, seed, gable, terr, valley, shoulder, tower, finial, bands, towerWalls, chimMode, chimSide, rise, shingle, lod: tier === 2, mid: tier === 1, prof, bell, half, wide, cupola, dormerP, porch, gw, wet, stair, tall, upper: upper || undefined, over: over || undefined, shrink });
+    if (pick.canon.some((x, k) => x === 1 && !((terr >> k) & 1))) roof = { q, slot, vid, shrink, canon: [...pick.canon], terr, gable, valley, shoulder, tower, prof, half, wide, bell, rise, shingle, seed, dormerP, blind, ...(chimney >= 0 && pick.canon[chimney] === 1 && !((terr >> chimney) & 1) && (chimMode > 0 || pick.canon[(chimney + 1) % 4] === 0 || pick.canon[(chimney + 3) % 4] === 0) ? { chim: { k: chimney, mode: chimMode, side: chimSide } } : {}) };
   }
-  return { key, make, pick, vid };
+  return { key, make, pick, vid, roof };
 }
 
 /** Foundation and raised openings of the ground floor of quad q on a slope (null on level ground), see `footing`. */

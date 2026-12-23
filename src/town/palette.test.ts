@@ -42,10 +42,10 @@ describe('building colours', () => {
     expect(picks.filter((c) => c.upper >= 0).every((c) => c.upper !== c.wall)).toBe(true);
     for (const c of picks.filter((_, i) => isPale(infos[i]!))) expect(theme().palette.wallFamilies[c.wall]!.pale).toBe(true);
   });
-  it('cluster by district: at least 65 percent of a district use its dominant wall family', () => {
+  it('cluster by district: a district leans to its dominant wall family without being one colour', () => {
     for (const d of [3, 41, 500]) {
       const infos = ids(600, () => ({ district: d })).filter((b) => !isPale(b)), walls = infos.map((b) => pickColours(b).wall);
-      expect(share(walls, districtWall(d))).toBeGreaterThanOrEqual(0.65);
+      expect(share(walls, districtWall(d))).toBeGreaterThanOrEqual(0.4);
     }
   });
 });
@@ -60,13 +60,15 @@ describe('colours in a town', () => {
     for (let v = 0; v < grid.vertexCount; v++) if (v % 3 !== 1) for (let f = 0; f <= v % 3; f++) occ.addHouse(v);
     town.rebuildAll();
     const snap = () => Array.from({ length: grid.vertexCount }, (_, v) => JSON.stringify(town.colourAt(v)));
+    // (the rule is between merged blocks: inside a large one the Bay paints parcels of several colours, see parcelColours)
+    const block = (v: number) => town['colours'].get(town['comp'][v]!);
     const before = snap();
     let pairs = 0;
     for (let v = 0; v < grid.vertexCount; v++) {
-      const c = town.colourAt(v);
+      const c = block(v);
       if (!c) continue;
       for (const n of nbrs[v]!) for (const m of [n, ...nbrs[n]!]) {
-        const o = town.colourAt(m);
+        const o = block(m);
         if (!o || o === c) continue;
         pairs++;
         expect(o.roof === c.roof && o.wall === c.wall).toBe(false);

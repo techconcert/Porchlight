@@ -7,6 +7,7 @@ import { INTERSECTION, DEAD_END } from '../town/roads';
 import type { Graph } from '../town/graph';
 import type { Pedestrians, Walker } from '../town/walkers';
 import type { Car, Traffic } from '../town/traffic';
+import { withSkyOcc } from './skyocc';
 
 const LINE_W = 0.03, BAY_Y = 0.03;
 /** Surface height of a graph at a grid point (0 on a flat town). */
@@ -14,10 +15,10 @@ const hAt = (g: Graph, x: number, y: number) => g.h ? g.h(x, y) : 0;
 
 /** Painted curbside parking bays: an inner line along the lane and two end ticks, one small mesh. */
 export function createBays(scene: Scene) {
-  const mat = new MeshLambertMaterial({ color: theme().palette.bay, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const mat = withSkyOcc(new MeshLambertMaterial({ color: theme().palette.bay, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   let mesh: Mesh | null = null;
   const hitch = theme().build.lane && theme().props.hitch;
-  const hmat = hitch ? new MeshLambertMaterial({ vertexColors: true }) : null;
+  const hmat = hitch ? withSkyOcc(new MeshLambertMaterial({ vertexColors: true })) : null;
   return (data: TownData) => {
     if (mesh) { scene.remove(mesh); mesh.geometry.dispose(); mesh = null; }
     if (hitch && hmat) {
@@ -25,7 +26,8 @@ export function createBays(scene: Scene) {
       const b = new Builder(), xf0 = b.xf;
       for (const s of data.roads.spots) {
         if (s.garage) continue;
-        b.xf = (p) => { const gx = s.x + s.dx * p[0] - s.nx * p[2], gy = s.y + s.dy * p[0] - s.ny * p[2]; return xf0([gx, p[1] + hAt(data.roads, s.x, s.y), -gy]); };
+        const m = s.dx * s.ny - s.nx * s.dy < 0 ? -1 : 1; // (never a mirrored frame: it would turn every part inside out)
+        b.xf = (p) => { const gx = s.x + s.dx * m * p[0] - s.nx * p[2], gy = s.y + s.dy * m * p[0] - s.ny * p[2]; return xf0([gx, p[1] + hAt(data.roads, s.x, s.y), -gy]); };
         hitch(b, (s.x * 7 + s.y * 13) | 0);
       }
       if (b.triangles) { mesh = new Mesh(b.geometry(), hmat); mesh.castShadow = true; mesh.receiveShadow = true; scene.add(mesh); }
@@ -56,21 +58,28 @@ export function createBays(scene: Scene) {
 
 /** Zebra crossings: cream stripes along the road, laid across it, on every walk-graph edge that crosses a street. One small mesh. */
 export function createCrossings(scene: Scene) {
-  const mat = new MeshLambertMaterial({ color: theme().palette.trim, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const mat = withSkyOcc(new MeshLambertMaterial({ color: theme().palette.trim, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   let mesh: Mesh | null = null;
   if (theme().build.lane) return () => undefined; // unpaved lanes have no painted crossings
   return (data: TownData) => {
     if (mesh) { scene.remove(mesh); mesh.geometry.dispose(); mesh = null; }
-    const { walks: g } = data, pos: number[] = [], Y = 0.026, HALF_W = 0.04, HALF_L = 0.2, STEP = 0.16, EDGE = SIDEWALK_M / 2 + 0.03;
+    const { walks: g } = data, pos: number[] = [], laid: [number, number, number][] = [], Y = 0.026, HALF_W = 0.04, HALF_L = 0.17, STEP = 0.16, EDGE = SIDEWALK_M / 2 + 0.03;
+    let zebra = 0;
     g.adj.forEach((es, a) => es.forEach((e) => {
-      if (!e.cross || e.to < a) return;
-      const dx = g.x[e.to]! - g.x[a]!, dy = g.y[e.to]! - g.y[a]!, len = Math.hypot(dx, dy), ux = dx / len, uy = dy / len;
+      if (!e.cross || !e.axis || e.to < a) return;
+      // Stripes lie exactly along the road (not across the walking line, which is skew on the relaxed grid, so they fanned out at corners).
+      const dx = g.x[e.to]! - g.x[a]!, dy = g.y[e.to]! - g.y[a]!, [rx, ry] = e.axis, side = dx * -ry + dy * rx < 0 ? -1 : 1, px = -ry * side, py = rx * side, len = dx * px + dy * py;
       const n = Math.floor((len - 2 * EDGE) / STEP);
       for (let i = 0; i <= n; i++) {
-        const t = (len - n * STEP) / 2 + i * STEP, cx = g.x[a]! + ux * t, cy = g.y[a]! + uy * t;
-        const p = [[cx - ux * HALF_W - uy * HALF_L, cy - uy * HALF_W + ux * HALF_L], [cx + ux * HALF_W - uy * HALF_L, cy + uy * HALF_W + ux * HALF_L], [cx + ux * HALF_W + uy * HALF_L, cy + uy * HALF_W - ux * HALF_L], [cx - ux * HALF_W + uy * HALF_L, cy - uy * HALF_W - ux * HALF_L]] as const;
+        const t = (len - n * STEP) / 2 + i * STEP, cx = g.x[a]! + (dx * t) / len, cy = g.y[a]! + (dy * t) / len;
+        // (two crossings of a sharp junction would lay their stripes over each other and fan into a chevron: the first one keeps the spot)
+        if (laid.some(([x, y, z]) => z !== zebra && Math.hypot(x - cx, y - cy) < 2 * HALF_L)) continue;
+        laid.push([cx, cy, zebra]);
+        const at = (w: number, l: number) => [cx + px * w + rx * l, cy + py * w + ry * l] as const;
+        const p = [at(-HALF_W, -HALF_L), at(-HALF_W, HALF_L), at(HALF_W, HALF_L), at(HALF_W, -HALF_L)];
         for (const k of [0, 1, 2, 0, 2, 3]) pos.push(p[k]![0], Y + hAt(g, p[k]![0], p[k]![1]), -p[k]![1]);
       }
+      zebra++;
     }));
     if (!pos.length) return;
     const geo = new BufferGeometry();

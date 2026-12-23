@@ -6,6 +6,7 @@ import { theme } from '../theme';
 import { withPools } from './pools';
 import type { Site } from '../town/sites';
 import type { Season } from '../town/season';
+import { withSkyOcc } from './skyocc';
 
 /** Distance rings (world units) of the three levels of detail; beyond FAR a site is not drawn (a flat patch has no use in the far view). Instances per mesh. */
 const RINGS = [14, 40] as const, FAR = 120, CAP = 12;
@@ -16,7 +17,7 @@ const SEASONS: readonly Season[] = ['spring', 'summer', 'autumn', 'winter'];
  * Per frame: a distance per site and, only when a site changes level of detail or the season turns, a rewrite of a handful of matrices.
  */
 export function createSitesView(scene: Scene) {
-  const kit = theme().sites, o = new Object3D(), mat = withPools(new MeshLambertMaterial({ vertexColors: true }));
+  const kit = theme().sites, o = new Object3D(), mat = withSkyOcc(withPools(new MeshLambertMaterial({ vertexColors: true })));
   type Slot = { mesh: InstancedMesh; kind: number; lod: number; variant: number; geo: Map<Season, BufferGeometry>; n: number };
   const slots: Slot[] = [];
   const geoOf = (s: Slot, season: Season): BufferGeometry => {
@@ -27,7 +28,7 @@ export function createSitesView(scene: Scene) {
   kit?.kinds.forEach((k, ki) => {
     for (let variant = 0; variant < (k.variants ?? 1); variant++) for (let lod = 0; lod < 3; lod++) {
       const m = new InstancedMesh(new BufferGeometry(), mat, CAP);
-      m.frustumCulled = false; m.count = 0; m.visible = false; m.castShadow = lod < 2; m.receiveShadow = true; scene.add(m);
+      m.frustumCulled = false; m.count = 0; m.visible = false; m.castShadow = lod < 1; m.receiveShadow = true; scene.add(m);
       slots.push({ mesh: m, kind: ki, lod, variant, geo: new Map(), n: 0 });
     }
   });
@@ -35,7 +36,7 @@ export function createSitesView(scene: Scene) {
   const boats: { mesh: InstancedMesh; kind: number; lod: number }[] = [];
   kit?.kinds.forEach((k, ki) => { if (k.row) for (let lod = 0; lod < 3; lod++) {
     const b = new Builder(); k.row.build(b, { lod: lod as 0 | 1 | 2 });
-    const m = new InstancedMesh(b.geometry(), mat, 4); m.frustumCulled = false; m.count = 0; m.visible = false; m.castShadow = lod < 2; scene.add(m); boats.push({ mesh: m, kind: ki, lod });
+    const m = new InstancedMesh(b.geometry(), mat, 4); m.frustumCulled = false; m.count = 0; m.visible = false; m.castShadow = lod < 1; scene.add(m); boats.push({ mesh: m, kind: ki, lod });
   } });
   let sites: readonly Site[] = [], lods: number[] = [], season: Season = 'summer', pathMesh: Mesh | null = null, dirty = true;
   const lodOf = (cam: Vector3, s: Site) => { const d = Math.hypot(cam.x - s.x, cam.y - s.z, cam.z + s.y); return d < RINGS[0] ? 0 : d < RINGS[1] ? 1 : d < FAR ? 2 : -1; };
@@ -52,7 +53,7 @@ export function createSitesView(scene: Scene) {
         const a = i / N, b = (i + 1) / N, w0 = Math.sin(Math.PI * Math.min(1, a * 2.2 + 0.15)) * 0.4 + 0.65, w1 = Math.sin(Math.PI * Math.min(1, b * 2.2 + 0.15)) * 0.4 + 0.65;
         const p = (t: number, w: number, sg: number) => { const x = s.ax + tx * t + sg * nx * w, y = s.ay + ty * t + sg * ny * w; return [x, groundAt(x, y) + 0.028, -y]; };
         const q = [p(a, w0, -1), p(a, w0, 1), p(b, w1, 1), p(b, w1, -1)], k = 0.9 + 0.2 * ((i * 7 + s.id) % 5) / 5;
-        for (const t of [[0, 1, 2], [0, 2, 3]]) for (const j of t) { pos.push(...q[j]!); col.push(c.r * k, c.g * k, c.b * k); }
+        for (const t of [[0, 2, 1], [0, 3, 2]]) for (const j of t) { pos.push(...q[j]!); col.push(c.r * k, c.g * k, c.b * k); }
       }
     }
     const g = new BufferGeometry();

@@ -4,9 +4,17 @@ import { col, sweep, circleSec, blob, roundRect, mulc, rnd, type V, type Builder
 import { bayTheme } from '../bay';
 import { palette } from './palette';
 import { decor } from './decor';
-import { tree } from './trees';
+import { tree, YARDS } from './trees';
 
 const bay = bayTheme.props;
+
+/** A dark oak cask with two iron hoops (the Bay's are honey-orange and read as pumpkins on the snow). */
+function cask(b: Builder, x: number, z: number, lod = 0): void {
+  const oak = col(0x5c4632), iron = col(0x2e2d32);
+  sweep(b, [[x, 0, z], [x, 0.075, z], [x, 0.15, z]], circleSec(0.058, lod >= 2 ? 5 : lod ? 6 : 9), () => oak, { up: [1, 0, 0], round: 0.25, full: true, scale: (t) => 0.84 + 0.24 * Math.sin(Math.PI * t) });
+  if (!lod) for (const y of [0.03, 0.108]) sweep(b, [[x, y, z], [x, y + 0.012, z]], circleSec(0.065, 9), () => iron, { up: [1, 0, 0], round: 0.2 });
+}
+const chest = (b: Builder, x: number, y: number, z: number, s: number): void => { sweep(b, [[x, y, z], [x, y + s * 0.75, z]], roundRect(s, s * 0.8, s * 0.16, 1), (_t, m) => col(m % 4 === 3 ? 0x4a3828 : 0x6a5238), { up: [1, 0, 0], round: 0.2 }); };
 
 /** A torch on a leaning wooden post with an iron cup and a flame (Viking: no street lamps). Returns the halo position. */
 function torch(b: Builder, g: Builder, x: number, z: number): V {
@@ -34,7 +42,10 @@ export const props: PropKit = {
   ...bay,
   coats: palette.coats.map(col),
   lamp: torch,
+  barrel: cask,
+  crate: chest,
   hitch,
   decor,
   tree,
+  yard: YARDS,
 };

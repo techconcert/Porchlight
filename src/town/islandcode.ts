@@ -1,4 +1,4 @@
-// Island codes (R7 #80, docs/specs/r7-80.md): the map seed plus everything the player (or Generate) put on it.
+// Island codes (R7 #80, docs/engine-notes.md): the map seed plus everything the player (or Generate) put on it.
 // R8 #99: new codes are a bit stream in base32: seed, optional Generate seed, and only what differs from the island those seeds make by themselves. The old 'PL1-' deflate codes still load.
 // R9-TS-13: a code can name its world. A code for any world but the Bay starts with an escape (the flag bits 00100, which no Release 8 code has: it would mean a wide Generate seed without a Generate seed)
 // and the world's index in the registry list (4 bits; the list only ever grows at the end); a Bay code has no tag, so it stays what it was in Release 8 and old codes load into the Bay.
@@ -6,7 +6,8 @@
 import { MAX_FLOORS } from '../config';
 import { vertexNeighbors, type Grid } from '../grid/grid';
 import { Occupancy, type RawCell } from '../grid/occupancy';
-import { makeTerrain } from '../grid/terrain';
+import { levelsFor } from '../grid/worldgrid';
+import { landOf, setLandKeeping } from './islands';
 import { theme } from '../theme';
 import { WORLDS, activeWorld, type WorldId } from '../theme/registry';
 import { cleanName } from './names';
@@ -38,6 +39,9 @@ export interface IslandState {
   signs: Map<number, number>;
 }
 
+/** The player's land in an archipelago code (#203): vertices whose land differs from the seed's, and land vertices whose height step does. */
+export interface LandDiff { flip: number[]; step: [number, number][] }
+
 /** Spaces, dashes and case do not matter in a new code; I and L are read as 1. */
 const squeeze = (t: string) => t.replace(/[\s-]/g, '').toUpperCase().replace(/[IL]/g, '1');
 
@@ -67,7 +71,20 @@ async function pipe(bytes: Uint8Array, stream: CompressionStream | Decompression
 }
 
 /** A code read as far as its header: the seeds say which island to build before the rest can be read. `v1` holds the inflated bytes, `v2` the bits and where the diff starts. */
-export type Unpacked = { v: 1; world: WorldId; seed: number; gen: number; treeSeed: number; bytes: Uint8Array } | { v: 2; world: WorldId; seed: number; gen: number; treeSeed: number; bits: Uint8Array; at: number; edits: boolean };
+export type Unpacked = { v: 1; world: WorldId; seed: number; gen: number; treeSeed: number; bytes: Uint8Array; arch?: undefined } | { v: 2; world: WorldId; seed: number; gen: number; treeSeed: number; bits: Uint8Array; at: number; edits: boolean;
+  /** An archipelago island (#203); absent in older codes, which keep the one-island layout. */
+  arch?: LandDiff };
+
+/** Raise and break the land of a fresh archipelago grid as a code says. Call before an Occupancy is made over the grid. */
+export function applyLand(u: Unpacked, grid: Grid): void {
+  const d = u.arch;
+  if (!d || (!d.flip.length && !d.step.length)) return;
+  if (!grid.islands) throw new Error('bad value: not an archipelago');
+  const { land, step } = landOf(grid);
+  for (const v of d.flip) { if (v >= grid.vertexCount || grid.boundary[v]) throw new Error('bad value'); land[v] = land[v] ? 0 : 1; }
+  for (const [v, k] of d.step) { if (v >= grid.vertexCount) throw new Error('bad value'); step[v] = k; }
+  setLandKeeping(grid, land, step);
+}
 
 /** The escape that precedes a world index. */
 const TAG = 0b00100;
@@ -109,7 +126,7 @@ const FLAGS = ['road', 'river', 'pier', 'generated'] as const;
 
 /** The island the seeds alone make: terrain, then (gen >= 0) the Generate on the empty map. */
 function baseline(grid: Grid, seed: number, gen: number): Occupancy {
-  const occ = new Occupancy(grid, MAX_FLOORS, makeTerrain(grid, seed));
+  const occ = new Occupancy(grid, MAX_FLOORS, levelsFor(grid, seed));
   if (gen >= 0) generateTown(grid, occ, vertexNeighbors(grid), gen);
   return occ;
 }
@@ -136,13 +153,25 @@ function encodeAgainst(s: IslandState, gen: number): BitWriter {
     if (paintDiff || !sameCell(c, base.raw(v))) changed.push(v);
   }
   const tubes = theme().build.tubes ? occ.tubeList() : [];
-  const edits = changed.length > 0 || s.planted.size > 0 || !!s.fields?.size || s.names.size > 0 || s.signs.size > 0 || tubes.length > 0;
+  const bridgeKey = (l: Occupancy['bridges']) => l.map((b) => `${b.a},${b.b},${+b.generated}`).join(';');
+  const edits = changed.length > 0 || s.planted.size > 0 || !!s.fields?.size || s.names.size > 0 || s.signs.size > 0 || tubes.length > 0 || bridgeKey(occ.bridges) !== bridgeKey(base.bridges);
   const wideSeed = s.seed >= 2 ** SEED_BITS, wideGen = gen >= 2 ** GEN_BITS, id = s.world ?? activeWorld().id;
   if (id !== 'bay') { w.put(TAG, 5); w.put(WORLDS.findIndex((x) => x.id === id), 4); }
+  if (grid.islands) w.put(TAG, 5); // (#203: a second escape marks the archipelago layout)
   w.put(+wideSeed, 1); w.put(+(gen >= 0), 1); w.put(+wideGen, 1); w.put(+(s.treeSeed !== treeSeed), 1); w.put(+edits, 1);
   w.put(s.seed, wideSeed ? 31 : SEED_BITS);
   if (gen >= 0) w.put(gen, wideGen ? 31 : GEN_BITS);
   if (s.treeSeed !== treeSeed) w.put(s.treeSeed, 31);
+  if (grid.islands) {
+    const { base: land0, baseStep } = grid.islands, now = landOf(grid), flip: number[] = [], step: number[] = [];
+    for (let v = 0; v < V; v++) { if (now.land[v] !== land0[v]) flip.push(v); if (now.land[v] && now.step[v] !== baseStep[v]) step.push(v); }
+    w.gamma(flip.length + 1);
+    let p = -1;
+    for (const v of flip) { w.gamma(v - p); p = v; }
+    w.gamma(step.length + 1);
+    p = -1;
+    for (const v of step) { w.gamma(v - p); p = v; w.gamma(zig(now.step[v]!) + 1); }
+  }
   if (!edits) return w;
   w.gamma(changed.length + 1);
   let prev = -1;
@@ -172,6 +201,7 @@ function encodeAgainst(s: IslandState, gen: number): BitWriter {
   list(s.signs, (t) => w.put(t, 6));
   if (s.fields?.size || (tubes.length && theme().sites?.buildable)) list(new Map([...(s.fields ?? [])].map((v) => [v, 0] as const)), () => {}); // (a fifth list only when there are fields: every other code is unchanged; with tubes it is there, maybe empty, so the reader knows where they start)
   if (tubes.length) list(new Map(tubes), (m) => w.put(m, theme().build.tubes!.maxLevel)); // (R13: a sixth list only in a world with tubes, only when there are some)
+  if (grid.islands) { w.gamma(occ.bridges.length + 1); for (const b of occ.bridges) { w.gamma(b.a + 1); w.gamma(b.b + 1); w.put(+b.generated, 1); } }
   return w;
 }
 
@@ -192,10 +222,19 @@ export async function unpack(text: string): Promise<Unpacked> {
   const r = new BitReader(bits);
   let world: WorldId = 'bay';
   if (r.get(5) === TAG) { const w = WORLDS[r.get(4)]; if (!w) throw new Error('bad value: unknown world'); world = w.id; } else r.at = 0;
+  const mark = r.at, isArch = r.get(5) === TAG;
+  if (!isArch) r.at = mark;
   const wideSeed = r.get(1), hasGen = r.get(1), wideGen = r.get(1), ownTree = r.get(1), edits = r.get(1) === 1;
   const seed = r.get(wideSeed ? 31 : SEED_BITS), gen = hasGen ? r.get(wideGen ? 31 : GEN_BITS) : -1, treeSeed = ownTree ? r.get(31) : gen >= 0 ? gen : seed;
+  let arch: LandDiff | undefined;
+  if (isArch) {
+    arch = { flip: [], step: [] };
+    const count = () => { const n = r.gamma() - 1; if (n > 20000) throw new Error('bad value'); return n; };
+    for (let i = count(), p = -1; i > 0; i--) arch.flip.push((p += r.gamma()));
+    for (let i = count(), p = -1; i > 0; i--) { p += r.gamma(); const k = unzig(r.gamma() - 1); if (Math.abs(k) > 20) throw new Error('bad value'); arch.step.push([p, k]); }
+  }
   if (!edits && bits.length - r.at >= 5) throw new Error('trailing bits');
-  return { v: 2, world, seed, gen, treeSeed, bits, at: r.at, edits };
+  return { v: 2, world, seed, gen, treeSeed, bits, at: r.at, edits, arch };
 }
 
 /** Write an unpacked code into `s`, whose grid is the one of its seed and whose occupancy and maps are fresh. Throws on any fault; `s` is then half written and must be thrown away. */
@@ -242,6 +281,17 @@ export function applyIsland(u: Unpacked, s: IslandState): void {
     if (tubes && u.bits.slice(r.at).some((b) => b === 1)) {
       list((v) => { const m = r.get(tubes.maxLevel); check(m > 0); occ.setTubes(v, m); });
       check(occ.tubesSound(tubes.maxLevel));
+    }
+    if (u.arch) {
+      occ.removeBridges(() => true);
+      const n = r.gamma() - 1;
+      check(n <= 200);
+      for (let i = 0; i < n; i++) {
+        const a = r.gamma() - 1, b = r.gamma() - 1, generated = r.get(1) === 1;
+        check(a < V && b < V && a !== b && grid.terrain[a] === 0 && grid.terrain[b] === 0);
+        occ.bridges.push({ a, b, generated });
+        occ.bridgeVersion++;
+      }
     }
   } else check(occ.sound());
   check(u.bits.length - r.at < 5 && u.bits.slice(r.at).every((b) => b === 0)); // (only the padding of the last character is left)

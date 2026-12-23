@@ -70,11 +70,11 @@ const haybarrel = (b: Builder, x: number, z: number, lod = 0): void => {
 
 /** A bed of cabbages and leeks in soil rows. */
 function vegBed(b: Builder, x: number, z: number, w: number, d: number, lod = 0): void {
-  sweep(b, [[x - w / 2, 0.015, z], [x + w / 2, 0.015, z]], roundRect(d, 0.04, 0.015, 1), (_t, m) => mulc(col(0x5b4030), m % 4 ? 1 : 0.8), { up: [0, 1, 0], round: 0.2 });
+  sweep(b, [[x - w / 2, 0.015, z], [x + w / 2, 0.015, z]], roundRect(d, 0.04, 0.015, 1), (_t, m) => mulc(col(0x8a6444), m % 4 ? 1 : 0.82), { up: [0, 1, 0], round: 0.2 });
   const rows = Math.max(2, Math.round(d / (lod >= 2 ? 0.3 : lod ? 0.2 : 0.12))), cols = Math.round(w / (lod >= 2 ? 0.3 : lod ? 0.2 : 0.13));
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
     const px = x - w / 2 + 0.07 + c * ((w - 0.14) / Math.max(1, cols - 1)), pz = z - d / 2 + 0.07 + r * ((d - 0.14) / Math.max(1, rows - 1));
-    lump(b, [px, 0.055, pz], [0.045, 0.04, 0.045], leafG[(r + c) % 3]!, lod, r * 7 + c);
+    lump(b, [px, 0.065, pz], [0.07, 0.058, 0.07], leafG[(r + c) % 3]!, lod, r * 7 + c);
   }
 }
 

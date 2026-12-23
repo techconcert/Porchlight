@@ -10,7 +10,8 @@ import { Outdoors } from './outdoors';
 import type { Act, Actor } from './life';
 import { Greetings } from './greet';
 import { Strolls, type StrollRoute } from './strolls';
-import { SiteCrew, isSiteJob, type Site } from './sites';
+import { Around } from './around';
+import { SiteCrew, isSiteJob, type Site, siteOfJob, spotOfJob } from './sites';
 import type { Season } from './season';
 
 /** Sideways shift of the walking line to the right of travel (the sidewalk strip holds two people side by side; the line runs a quarter of the way in from its middle). */
@@ -84,6 +85,17 @@ export function smoothRoute(g: Graph, nodes: number[], from?: [number, number], 
     };
     hs = Array.from({ length: m }, (_, j) => (hs?.[j] ?? 0) + up(j));
   }
+  if (g.abs && hs && nodes.some((n) => g.abs![n] !== undefined)) {
+    // Sky bridges (#203): a leg with a bridge node takes its heights from the bridge, not from the ground (there is none below).
+    const m = pts.length / 2;
+    for (let j = 0; j < m; j++) {
+      const i = Math.min(Math.max(Math.floor((j - 1) / 2), 0), m / 2 - 2), t = j === 0 ? 0 : j === m - 1 ? 1 : (j - 1) % 2 ? 0.75 : 0.25, c = (k: number) => Math.min(Math.max(k, 0), nodes.length - 1);
+      const a = nodes[c(i - (from ? 1 : 0))]!, b = nodes[c(i + 1 - (from ? 1 : 0))]!;
+      if (g.abs[a] === undefined && g.abs[b] === undefined) continue;
+      const ha = g.abs[a] ?? g.h!(g.x[a]!, g.y[a]!), hb = g.abs[b] ?? g.h!(g.x[b]!, g.y[b]!);
+      hs[j] = ha + (hb - ha) * t;
+    }
+  }
   return { pts, cum, cross, hs };
 }
 
@@ -110,6 +122,8 @@ export class Pedestrians {
   waterside: ((x: number, y: number) => boolean) | null = null;
   /** Residents working at sites in the open (R9-TS-18); empty in a world without sites. */
   readonly crew = new SiteCrew();
+  /** Animals out in the open (#216); empty in a world without them. */
+  readonly around = new Around();
   /** The season, set by the game loop each frame: it picks the acts at the sites. */
   season: Season = 'summer';
 
@@ -155,6 +169,7 @@ export class Pedestrians {
     this.outdoors.clear();
     this.greet.clear();
     this.strolls.clear();
+    this.around.clear();
     for (const w of this.walkers.values()) { w.pause = 0; w.state = 'rest'; w.place = w.work >= 0 ? placeAt(w.schedule, hour) : 'home'; }
   }
 
@@ -277,7 +292,13 @@ export class Pedestrians {
     if (this.crew.active) this.crew.update(hour, dt, this.season, this.walkers);
     this.outdoors.update(hour, dt, this.walkers);
     this.greet.update(dt, this.walkers.values());
-    this.strolls.update(hour, dt, this.walkers, (key, home) => this.outdoors.outings.some((o) => o.key === key || o.home === home));
+    const species = theme().residents.species;
+    if (species?.around) this.around.update(hour, dt, this.walkers, species, (key) => this.outdoors.outings.some((o) => o.key === key) || this.strolls.walkers.some((o) => o.key === key));
+    // (#216) streets the theme wants lively are topped up with people out for a walk
+    const street = theme().residents.street ?? 0;
+    let lack = 0;
+    if (street) { let seen = this.outdoors.outings.length + this.crew.workers.length; for (const w of this.walkers.values()) if (w.state === 'walk') seen++; lack = Math.max(0, street - seen); }
+    this.strolls.update(hour, dt, this.walkers, (key, home) => this.outdoors.outings.some((o) => o.key === key || o.home === home), lack);
     for (let b = 0; b < this.size; b++) {
       const v = this.resident[b] === 0 || this.present[b]! > 0 ? 1 : 0;
       if (v !== this.occupied[b]) { this.occupied[b] = v; this.occupiedChanged = true; }
@@ -316,6 +337,8 @@ export class Pedestrians {
     if (crew) return crew.kind;
     const st = this.strolls.walkers.find((o) => o.key === w.key);
     if (st) return Strolls.returning(st) ? 'stroll-home' : 'stroll';
+    const out2 = this.around.get(w.key);
+    if (out2) return out2.act;
     if (w.state === 'walk') return w.pause > 0 ? 'chat' : w.place === 'work' ? 'work-walk' : 'home-walk';
     if (w.state === 'drive') return w.place === 'work' ? 'work-drive' : 'home-drive';
     return w.place === 'work' ? 'at-work' : 'at-home';
@@ -328,6 +351,7 @@ export class Pedestrians {
     for (const o of this.outdoors.outings) out.push({ key: o.key, x: o.x, y: o.y, z: o.z, act: o.kind });
     for (const o of this.crew.workers) out.push({ key: o.key, x: o.x, y: o.y, z: o.z, act: o.kind });
     for (const o of this.strolls.walkers) out.push({ key: o.key, x: o.x, y: o.y, z: o.z, act: Strolls.returning(o) ? 'stroll-home' : 'stroll' });
+    for (const o of this.around.list) out.push({ key: o.key, x: o.x, y: o.y, z: o.z, act: o.act });
     return out;
   }
 
@@ -338,8 +362,16 @@ export class Pedestrians {
     if (st) return { key, x: st.x, y: st.y, z: st.z, act: Strolls.returning(st) ? 'stroll-home' : 'stroll' };
     const cw = this.crew.get(key);
     if (cw) return { key, x: cw.x, y: cw.y, z: cw.z, act: cw.kind };
+    const r = this.around.get(key);
+    if (r) return { key, x: r.x, y: r.y, z: r.z, act: r.act };
     const w = this.walkers.get(key);
     return w && w.state === 'walk' ? { key, x: w.x, y: w.y, z: w.z, act: this.act(w) } : undefined;
+  }
+
+  /** The work site a resident staffs, if their job is a slot at one: its kind, which site and which of its spots. */
+  siteJob(key: number): { kind: string; site: number; spot: number } | undefined {
+    const r = this.walkers.get(key), kind = r && this.crew.kindOf(r.work);
+    return kind === undefined ? undefined : { kind, site: siteOfJob(r!.work), spot: spotOfJob(r!.work) };
   }
 
   /** Where resident `key` is and what they do, for the follow camera and card (#67): as drawn when visible, otherwise at the door of the building they are in (or on the road in a car). Undefined: no such resident. */

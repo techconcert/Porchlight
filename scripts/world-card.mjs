@@ -1,4 +1,4 @@
-// R13: picker card art for a world, captured from the running game (like scripts/bay-card.mjs, but any world): a generated island, interface hidden, cover-cropped to 16:9, saved as webp at 1x (480x270)
+// R13: picker card art for a world, captured from the running game: a generated island, interface hidden, cover-cropped to 16:9, saved as webp at 1x (480x270)
 // and 2x (960x540) under public/art/worlds/. Run: CHROME_PATH=/path/to/chromium node scripts/world-card.mjs <world id> [seed] [outDir]
 // (env CAM '{"pos":[x,y,z],"target":[x,y,z]}', HOUR, PORT (default 5183) and PREVIEW (a png path for the full-size shot) override)
 import fs from 'node:fs';

@@ -1,7 +1,8 @@
 import type { Grid } from '../grid/grid';
 import { edgeQuads } from '../grid/grid';
 import type { Occupancy } from '../grid/occupancy';
-import { FLOOR_HEIGHT, SIDEWALK_W } from '../config';
+import { FLOOR_HEIGHT, QUAD, SIDEWALK_W } from '../config';
+import { bridgeShape, BRIDGE_W } from './bridges';
 import { addNode, link, type Graph } from './graph';
 import type { Building } from './buildings';
 import { makeHeightAt } from './heights';
@@ -78,7 +79,11 @@ export function buildWalkGraph(grid: Grid, occ: Occupancy, nbrs: number[][], bui
     for (const w of nbrs[v]!) {
       if (!occ.hasRoad(w) || occ.isBridge(v) || occ.isBridge(w) || occ.isCauseway(v) || occ.isCauseway(w)) continue; // no zebra on a deck or its ramp leg, nor on a causeway
       const [q1, q2] = edgeQuads(grid, v, w);
-      if (q2 !== undefined && key.has(`c${q1}`) && key.has(`c${q2}`)) both(centre(q1!), centre(q2), true);
+      if (q2 !== undefined && key.has(`c${q1}`) && key.has(`c${q2}`)) {
+        const a = centre(q1!), b = centre(q2), l = Math.hypot(P[w * 2]! - P[v * 2]!, P[w * 2 + 1]! - P[v * 2 + 1]!) || 1, axis: [number, number] = [(P[w * 2]! - P[v * 2]!) / l, (P[w * 2 + 1]! - P[v * 2 + 1]!) / l];
+        both(a, b, true);
+        for (const [from, to] of [[a, b], [b, a]] as const) { const e = g.adj[from]!.find((x) => x.to === to); if (e) e.axis ??= axis; }
+      }
     }
   }
   // Piers (v3 #36): one node per pier vertex, an edge per pier-to-pier grid edge, and a link to the sidewalk node of the edge toward every land road beside a pier (the shore joint, deck flush with the sidewalk).
@@ -105,7 +110,24 @@ export function buildWalkGraph(grid: Grid, occ: Occupancy, nbrs: number[][], bui
     g.doors.set(b.id, d);
   }
   if (occ.hasTubes) addTubes(g, grid, occ, nbrs, buildings);
+  if (occ.bridges.length) addBridges(g, grid, occ);
   return g;
+}
+
+/** Sky bridges (#203): a chain of nodes along each bridge at its own heights (`abs`), tied to the sidewalk nodes round both landings. */
+function addBridges(g: WalkGraph, grid: Grid, occ: Occupancy): void {
+  g.abs = [];
+  const n0 = g.sidewalk;
+  for (const br of occ.bridges) {
+    const shape = bridgeShape(grid, occ, br.a, br.b), ids = shape.pts.map((p) => { const id = addNode(g, p.x, p.y); g.abs![id] = p.h; g.room![id] = BRIDGE_W / 2; return id; });
+    for (let i = 0; i + 1 < ids.length; i++) both(g, ids[i]!, ids[i + 1]!);
+    for (const [end, v] of [[ids[0]!, br.a], [ids[ids.length - 1]!, br.b]] as const) {
+      const near: [number, number][] = [];
+      for (let i = 0; i < n0; i++) { const d = Math.hypot(g.x[i]! - grid.positions[v * 2]!, g.y[i]! - grid.positions[v * 2 + 1]!); if (d < QUAD * 1.3) near.push([d, i]); }
+      near.sort((a, b) => a[0] - b[0]);
+      for (const [, i] of near.slice(0, 4)) both(g, end, i);
+    }
+  }
 }
 
 /**
@@ -151,6 +173,7 @@ function addTubes(g: WalkGraph, grid: Grid, occ: Occupancy, nbrs: number[][], bu
     if (!((mask >> s) & 1)) continue;
     const t = tube(v, s);
     for (const w of nbrs[v]!) if (w > v && occ.hasTube(w, s)) both(g, t, tube(w, s));
+    for (let u = s + 1; mask >> u; u++) if ((mask >> u) & 1) { both(g, t, tube(v, u)); break; } // a lift shaft joins stacked tubes at one vertex (drawn in render/tubes.ts)
   }
   // Link in a second pass so a landing's lift chain is built from the lowest storey up whatever the visiting order.
   const touches: [number, number, Building][] = [];

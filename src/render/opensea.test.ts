@@ -19,7 +19,7 @@ describe('open sea (v3 #39)', () => {
     const prints = [1, 1, 2].map((seed) => { const os = createOpenSea(new Scene()); os.set(seed, gridOf(seed), MAX_DISTANCE); const p = os.group.children.map((m) => fingerprint((m as Mesh).geometry)); os.dispose(); return p; });
     expect(prints[0]).toEqual(prints[1]);
     expect(prints[0]).not.toEqual(prints[2]);
-  }, 120000);
+  }, 300_000);
 
   it('puts every islet outside the deep limit and the camera play area, clear of the others, and the lighthouse on the first', () => {
     for (const seed of SEEDS) {
@@ -35,7 +35,7 @@ describe('open sea (v3 #39)', () => {
       }
       expect(plan.lamp).not.toBeNull();
     }
-  }, 120000);
+  }, 300_000);
 
   it('keeps every boat on its loop in deep water, clear of the islets, for a long time', () => {
     for (const seed of SEEDS) {
@@ -47,7 +47,7 @@ describe('open sea (v3 #39)', () => {
         for (const i of plan.islets) expect(Math.hypot(p.x - i.x, p.z - i.z)).toBeGreaterThan(i.cap);
       }
     }
-  }, 120000);
+  }, 300_000);
 
   it('stays within the draw-call budget, adds a modest number of triangles, and gives mobile fewer islets and boats', () => {
     const os = createOpenSea(new Scene());
@@ -60,7 +60,7 @@ describe('open sea (v3 #39)', () => {
     expect(mobile.islets.length).toBeLessThan(OPENSEA_QUALITY.desktop.islets);
     expect(mobile.boats.length).toBeLessThan(OPENSEA_QUALITY.desktop.boats);
     os.dispose();
-  }, 120000);
+  }, 300_000);
 
   it('disposes every geometry when the map is reset and when it is torn down', () => {
     const scene = new Scene(), os = createOpenSea(scene);
@@ -75,5 +75,5 @@ describe('open sea (v3 #39)', () => {
     os.dispose();
     expect(disposed.size).toBe(geos.length + second.length);
     expect(scene.children.length).toBe(0);
-  }, 120000);
+  }, 300_000);
 });

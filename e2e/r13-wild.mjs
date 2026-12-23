@@ -3,13 +3,13 @@
 // Run: CHROME_PATH=/opt/pw-browsers/chromium node e2e/r13-wild.mjs  -> /mnt/project-files/r13/wild/p8-*.png (software GL, several minutes). QUICK=1 skips the game day.
 import { mkdirSync, statSync } from 'node:fs';
 import { launch } from './fixtures.mjs';
-const OUT = '/mnt/project-files/r13/wild/';
+const OUT = process.env.OUT ?? '/mnt/project-files/r14/wild/';
 mkdirSync(OUT, { recursive: true });
 const f = await launch({ port: +(process.argv.find((a) => a.startsWith('--port='))?.slice(7) ?? 5184), dsf: 1, frozen: true, query: '?world=wildwood&worlds=all' });
 const { page, errors, wait, view, at } = f;
 const fails = [];
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) fails.push(msg); };
-const shot = async (name) => { const path = `${OUT}p8-${name}.png`; await page.screenshot({ path }); console.log('shot', path, statSync(path).size, 'bytes'); };
+const shot = async (name) => { const path = `${OUT}${process.env.PFX ?? 'r14'}-${name}.png`; await page.screenshot({ path }); console.log('shot', path, statSync(path).size, 'bytes'); };
 // Close-up camera: the engine eases the orbit target to the surface height under it (render/scene.ts followSurface), so `view()` (follow off) drifts the target down to y = 0 on a hill and misses the subject. Here the surface is pinned to the target's height.
 const aim = (cam, tgt) => page.evaluate(([c, t]) => { const { view } = window.porchlight; view.follow.on = true; view.follow.surface = () => t[1]; view.setHover(-1, 0); view.controls.minDistance = 0.2; view.camera.position.set(...c); view.controls.target.set(...t); view.controls.update(); }, [cam, tgt]);
 // Frame a subject (a walker of species `sp`, or the herd vehicle of kind `kind`): read its live position, aim at it from the side it is heading towards, then check where the live subject lands on the screen

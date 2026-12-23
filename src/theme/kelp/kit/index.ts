@@ -1,6 +1,6 @@
 // Kelp Hollow buildings and ground (R13 #139 first pass): the `hull` look of the cottage kit: pressure hulls of painted steel plate with weld seams and rivet rows, small round viewports in thick brass rings, a wet-porch hatch
 // (the airlock surround of the door), rounded hull caps for roofs, a ballast pad at the foot and reef growth on the pad and the cap. No chimneys, timber, shingles, awnings or glass domes. The ground kit draws sand with
-// a cracked vent seam in place of rivers (no water surface).
+// nothing for a vent line (no water surface; render/vents.ts).
 import type { Template } from '../../../modules/kit';
 import type { BuildingOpts, BuildLook, PierOpts } from '../../../modules/layout';
 import type { States } from '../../../modules/select';
@@ -14,5 +14,5 @@ export function building(c: States, variant: number, o: BuildingOpts = {}): Temp
   return withExtras({ hull: true, mast: o.tall?.tower ?? 0 }, () => buildingTemplate(c, variant, { ...o, look, porch: false, dormerP: 0, terr: (o.terr ?? 0) | roofs }));
 }
 
-/** Ground cell: a sand street with no kerb paint; a river cell is the vent seam. */
+/** Ground cell: a sand street with no kerb paint; a river cell draws nothing: the vent line lies on the plain sand. */
 export const ground = (states: States, lines = 0, apron = 0, pier?: PierOpts, head = 0, fall = 0): Template => groundTemplate(states, lines, apron, pier, head, fall, { unpaved: true, vent: true });

@@ -53,8 +53,8 @@ export class Tris {
     this.slot.push(slot, slot);
   }
 
-  tri(a: V3, b: V3, c: V3, slot: number, dir: V3, shades?: number[]): void {
-    this.face([a, b, c, c], slot, dir, shades && [...shades, shades[2]!]);
+  tri(a: V3, b: V3, c: V3, slot: number, dir: V3, shades?: number[], nrms?: V3[]): void {
+    this.face([a, b, c, c], slot, dir, shades && [...shades, shades[2]!], nrms && [...nrms, nrms[2]!]);
     this.pos.length -= 9; // drop the degenerate second triangle
     this.shade.length -= 3;
     this.nrm.length -= 9;
@@ -78,7 +78,7 @@ export class Tris {
   }
 
   done(): Template {
-    return { pos: Float32Array.from(this.pos), slot: Uint8Array.from(this.slot), shade: Float32Array.from(this.shade), nrm: this.hasN ? Float32Array.from(this.nrm) : undefined, fade: this.hasN ? Float32Array.from(this.fad) : undefined };
+    return { pos: new Float32Array(this.pos), slot: new Uint8Array(this.slot), shade: new Float32Array(this.shade), nrm: this.hasN ? new Float32Array(this.nrm) : undefined, fade: this.hasN ? new Float32Array(this.fad) : undefined };
   }
 }
 
@@ -98,22 +98,25 @@ export const rnd = (a: number, b: number) => hash(a, b) / 4294967296;
  * Orientation is decided in metres, so winding stays right under the anisotropic cell scale.
  */
 export class Kit {
-  /** Tier 1 (mid distance): the same parts with fewer segments and flat tiles (see docs/status/rollout-s6.md). */
+  /** Tier 1 (mid distance): the same parts with fewer segments and flat tiles (see docs/engine-notes.md). */
   mid = false;
+  /** Tier 2 (the far copy): prisms are square. */
+  far = false;
   constructor(readonly T: Tris) {}
 
   private push(p: V3, shade: number, n?: NV): void {
     this.T.pos.push(p[0] / QUAD, p[1] / QUAD, p[2] / FLOOR_HEIGHT);
     this.T.shade.push(shade);
-    if (n) { this.T.nrm.push(n[0], n[1], n[2]); this.T.fad.push(...(n.f ?? [0, 0, 0, 0])); this.T.hasN = true; } else { this.T.nrm.push(0, 0, 0); this.T.fad.push(0, 0, 0, 0); }
+    if (n) { const f = n.f; this.T.nrm.push(n[0], n[1], n[2]); if (f) this.T.fad.push(f[0]!, f[1]!, f[2]!, f[3]!); else this.T.fad.push(0, 0, 0, 0); this.T.hasN = true; } else { this.T.nrm.push(0, 0, 0); this.T.fad.push(0, 0, 0, 0); }
   }
 
   /** Triangle facing `dir`. Returns false for degenerate input. */
   tri(a: V3, b: V3, c: V3, slot: number, dir: V3, sa = 1, sb = sa, sc = sa, nn?: readonly [NV, NV, NV]): boolean {
-    const n = cross(sub(b, a), sub(c, a));
-    if (n[0] * n[0] + n[1] * n[1] + n[2] * n[2] < 1e-12) return false;
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    if (nx * nx + ny * ny + nz * nz < 1e-12) return false;
     let na = nn?.[0], nb = nn?.[1], nc = nn?.[2];
-    if (dot(n, dir) < 0) { [b, c] = [c, b]; [sb, sc] = [sc, sb]; [nb, nc] = [nc, nb]; }
+    if (nx * dir[0] + ny * dir[1] + nz * dir[2] < 0) { [b, c] = [c, b]; [sb, sc] = [sc, sb]; [nb, nc] = [nc, nb]; }
     this.push(a, sa, na); this.push(b, sb, nb); this.push(c, sc, nc);
     this.T.slot.push(slot);
     return true;
@@ -137,7 +140,7 @@ export class Kit {
    */
   beam(A: V3, B: V3, out: V3, w: number, depth: number, slot: number, shade = 1, cham = 0.01): void {
     const d = norm(sub(B, A)), sd = norm(cross(d, out)), hw = w / 2, hf = Math.max(hw - cham, 0.002);
-    const base = (p: V3, k: number): V3 => add(p, mul(sd, k * hw));
+    const base = (p: V3, k: number): V3 => add(add(p, mul(sd, k * hw)), mul(out, -0.004)); // (sunk 4 mm: on a curved or warped surface the chord of the beam never lifts its side off the surface, so no light hairline shows along it)
     const front = (p: V3, k: number): V3 => add(add(p, mul(sd, k * hf)), mul(out, depth));
     const ao = shade * 0.7;
     this.quad(front(A, -1), front(A, 1), front(B, 1), front(B, -1), slot, out, [shade, shade, shade, shade]);
@@ -147,6 +150,13 @@ export class Kit {
 
   /** Upright octagonal prism (chamfered corners) standing from z0 to z1 at (cx, cy): corner posts and corner stones. */
   prism(cx: number, cy: number, hw: number, z0: number, z1: number, slot: number, cham: number, shade = 1): void {
+    if (this.far) {
+      const r: [number, number][] = [[hw, -hw * 0.7], [hw * 0.7, hw], [-hw, hw * 0.7], [-hw * 0.7, -hw]];
+      for (let i = 0; i < 4; i++) { const [x0, y0] = r[i]!, [x1, y1] = r[(i + 1) % 4]!; this.quad([cx + x0, cy + y0, z0], [cx + x1, cy + y1, z0], [cx + x1, cy + y1, z1], [cx + x0, cy + y0, z1], slot, [x0 + x1, y0 + y1, 0], [shade * 0.7, shade * 0.7, shade, shade]); }
+      const [a, b, d, e] = r.map(([x, y]): V3 => [cx + x, cy + y, z1]) as [V3, V3, V3, V3];
+      this.quad(a, b, d, e, slot, [0, 0, 1], [shade, shade, shade, shade]);
+      return;
+    }
     const h = hw, c = hw - cham;
     const ring: [number, number][] = [[c, -h], [h, -c], [h, c], [c, h], [-c, h], [-h, c], [-h, -c], [-c, -h]];
     for (let i = 0; i < 8; i++) {
@@ -229,12 +239,14 @@ export const SLOT = {
   AWNINGB: 47,
   /** Snow cap on a roof (R10): drawn white in the snow colour by the season shader, hidden when no snow lies. */
   SNOWCAP: 51,
+  /** Wildwood: stone or mud easing into moss; the mix is carried in the vertex shade as 1 + f (as MEADOW), a shade below 1 darkens as usual. */
+  MOSSMIX: 52,
 } as const;
 /** The sand mix f (0..1) a vertex of a MEADOW, BANKMIX or BANKWET triangle carries in its baked shade, and the shade that carries it. Linear, so subdividing and refining a template keep it right. */
 export const sandMix = (shade: number): number => Math.min(1, Math.max(0, shade - 1));
 export const mixShade = (f: number): number => 1 + f;
 
-/** Stone palette (docs/design-guidelines.md, "Stone"): the slots of the tones, cool first; colours in the theme palette `stones`. */
+/** Stone palette (docs/visual-guide.md, "Stone"): the slots of the tones, cool first; colours in the theme palette `stones`. */
 export const STONE_SLOTS: readonly number[] = [SLOT.STONE, SLOT.STONE1, SLOT.STONE2, SLOT.STONE3, SLOT.STONE4, SLOT.STONE5];
 /** Cumulative weights of STONE_SLOTS: base slate 32%, pale grey 18%, deep slate 14%, lilac grey 10%, warm buff 13%, ochre 13%. */
 const STONE_CUM = [0.32, 0.5, 0.64, 0.74, 0.87, 1];

@@ -11,10 +11,7 @@ import { Plinth } from './plinth';
 import { createAurora } from './aurora';
 import { createMarsSky } from './marssky';
 import { createWaterSky, uw, withCaustics } from './underwater';
-import { createSurround } from './surround';
-import { withPools } from './pools';
-import { withWet } from './wet';
-import { withSeason } from './season';
+import { createSurround, patchGround } from './surround';
 import type { Daylight } from './daylight';
 import { daylight, newDaylight } from './daylight';
 const sstep = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -49,6 +46,7 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   const sun = new DirectionalLight(theme().palette.sun, 1.9);
   sun.castShadow = true;
   sun.shadow.mapSize.set(4096, 4096);
+  sun.shadow.intensity = 0.78; // (soft blue-grey shade, never navy)
   sun.shadow.radius = 5; // PCFShadowMap blurs by radius: hides the texel stair-steps of grazing golden-hour shadows
   const s = sun.shadow.camera;
   s.left = s.bottom = -extent * 1.2;
@@ -85,7 +83,7 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   const groundMat = new MeshLambertMaterial({ vertexColors: true }); if (under) withCaustics(groundMat); // shared by the plinth and the terrain (which is the meadow near the shore): one material, so they can never differ
   scene.userData.groundColor = groundMat.color; // (the Town's meadow tops share it, so their night tint cannot differ from the plinth's and the shore plane's)
   const sea = createSurround(scene, grid, extent * 40, groundMat);
-  withSeason(withWet(withPools(groundMat)), 'ground'); // (after createSea, which clones it for the shore plane and patches the clone itself)
+  patchGround(groundMat); // (after createSea, which clones it for the shore plane and patches the clone itself)
   scene.userData.sea = sea; // (the world wires river mouths into it, world.ts)
 
   // Plinth and grid lines depend on the grid: built by Plinth (render/plinth.ts), replaced (and disposed) on reset.
@@ -224,7 +222,8 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
       shadow.last = half;
       cam.left = cam.bottom = -half; cam.right = cam.top = half; cam.near = 5; cam.far = 130;
       cam.updateProjectionMatrix();
-      sh.normalBias = (2 * half) / sh.mapSize.x * 1.5;
+      sh.normalBias = (2 * half) / sh.mapSize.x * (under ? 3.2 : 1.5); // (Kelp's flat steel decks show a faint star-shaped terminator under grazing sun: a wider normal offset clears it)
+      sh.bias = under ? -0.0009 : -0.0004;
       // The PCF blur is a noisy (dithered) disc: keep it as small as the texel size allows. Street-level texels (about 4 mm) need none, the overview (3 cm) needs the full blur.
       sh.radius = clamp(((2 * half) / sh.mapSize.x) * 160, 1, 5);
     }
@@ -240,7 +239,12 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   }
 
   /** The weather's say on the light (R7 #85, render/weather.ts), and the fog range of a clear day. */
-  const weather = { grade: null as ((l: Daylight) => void) | null, get fog() { return { near: extent * fogK[0], far: extent * fogK[1] }; } };
+  const weather = { grade: null as ((l: Daylight) => void) | null, get fog() {
+    // Air (docs/visual-guide.md 4): the fade starts at what the camera looks at, so the far side of the island is lighter and calmer at every zoom. Under water the thick fog stays as it is.
+    if (under) return { near: extent * fogK[0], far: extent * fogK[1] };
+    const d = camera.position.distanceTo(controls.target);
+    return { near: d * 0.9, far: d + extent * 2.4 };
+  } };
   const light = newDaylight(), skyMid = new Color();
   /** Set the time of day (hour 0..24): sun or moon, hemisphere, sky dome, fog and water. Returns the window light levels. */
   function setTime(hour: number) {

@@ -6,6 +6,7 @@ import { deriveBuildings } from './buildings';
 import { clusterSpots, placeProps, treeClear } from './props';
 import { stairLands } from './stairs';
 import { longhouseRow } from './steads';
+import { autoBridges, islandsOf } from './bridges';
 import { hasWater } from '../theme/surround';
 import { theme } from '../theme';
 
@@ -26,7 +27,7 @@ const landCount = (grid: Grid) => { let n = 0; for (let v = 0; v < grid.vertexCo
  * The shallows are not counted (a small seeded share of stilt houses and piers goes there).
  */
 export function coverage(grid: Grid, occ: Occupancy, nbrs: number[][], seed: number): number {
-  const { buildings } = deriveBuildings(grid, occ, nbrs), props = placeProps(grid, occ, nbrs, buildings, new Map(), seed), used = new Set<number>();
+  const { buildings } = deriveBuildings(grid, occ, nbrs), props = placeProps(grid, occ, nbrs, buildings, new Map(), seed, undefined, false), used = new Set<number>();
   for (let v = 0; v < grid.vertexCount; v++) if (grid.terrain[v] === LAND && !grid.boundary[v] && (occ.floors(v) > 0 || occ.ground(v) !== 0)) used.add(v);
   for (const t of props.trees) used.add(t.v);
   for (const g of props.gardens) used.add(g.v);
@@ -56,7 +57,9 @@ export function generateTown(grid: Grid, occ: Occupancy, nbrs: number[][], seed:
   const free = (v: number) => occ.buildable(v) && occ.ground(v) === 0 && occ.floors(v) === 0; // never on a player's house
   let R = 0;
   for (let v = 0; v < V; v++) if (occ.buildable(v)) R = Math.max(R, Math.hypot(P[v * 2]!, P[v * 2 + 1]!));
-  const radius = (v: number) => Math.hypot(P[v * 2]!, P[v * 2 + 1]!) / R;
+  // Floating islands (#203): "the middle" is the middle of each island, so every island gets its own village with shops at its heart.
+  const heart = grid.islands ? isleHearts(grid) : null;
+  const radius = (v: number) => (heart ? Math.min(1, heart[v]!) : Math.hypot(P[v * 2]!, P[v * 2 + 1]!) / R);
   const nearest = (x: number, y: number, ok: (v: number) => boolean) => {
     let best = -1, bd = Infinity;
     for (let v = 0; v < V; v++) if (ok(v)) { const d = Math.hypot(P[v * 2]! - x, P[v * 2 + 1]! - y); if (d < bd) { bd = d; best = v; } }
@@ -158,15 +161,26 @@ export function generateTown(grid: Grid, occ: Occupancy, nbrs: number[][], seed:
   }
   // A route is laid whole or not at all (two route cells that touch without being neighbours on the route can break the level rules once both are roads).
   const lay = (route: number[]) => {
+    if (!route.length) return false;
     const added: number[] = [];
     for (const v of route) if (!isRoad(v) && (free(v) || water.has(v))) { if (!occ.addRoad(v)) { for (const u of added) occ.removeTop(u); return false; } added.push(v); }
     return true;
   };
+  // Floating islands (#203): every island gets a hub of its own.
+  if (grid.islands) {
+    const isle = islandsOf(grid), has = new Set(hubs.map((h) => isle[h]));
+    for (const v of Array.from({ length: V }, (_, v) => v).sort((a, b) => hash(a, seed + 61) - hash(b, seed + 61)))
+      if (isle[v]! >= 0 && !has.has(isle[v]!) && free(v) && !water.has(v) && !reserved.has(v) && inland(v) && occ.canAdd(v, 'road')) { hubs.push(v); has.add(isle[v]!); }
+  }
   hubs.forEach((h) => {
     if (!hasNet()) { occ.addRoad(h); return; }
     if (isRoad(h)) return;
-    lay(path(nbrs, h, isRoad, roadCost));
+    if (!lay(path(nbrs, h, isRoad, roadCost)) && grid.islands) occ.addRoad(h); // (an island with no way there starts its own walk)
   });
+  if (grid.islands) {
+    autoBridges(grid, occ);
+    for (const br of occ.bridges) for (const v of [br.a, br.b]) for (const n of nbrs[v]!) if (!isRoad(n)) reserved.add(n); // (the landings stay open)
+  }
 
   // Streets down to the shore: a few coastal vertices joined to the network, where the piers start.
   const coastal = Array.from({ length: V }, (_, v) => v).filter((v) => free(v) && !water.has(v) && !reserved.has(v) && nbrs[v]!.some((n) => grid.terrain[n] === SHALLOW)).sort((a, b) => hash(a, seed + 44) - hash(b, seed + 44));
@@ -273,10 +287,21 @@ export function generateTown(grid: Grid, occ: Occupancy, nbrs: number[][], seed:
   occ.generating = false;
 }
 
+/** Per vertex: how far it is from the middle of its island, as a share of the island's reach (1 off the land). */
+function isleHearts(grid: Grid): Float32Array {
+  const isle = islandsOf(grid), P = grid.positions, sum = new Map<number, [number, number, number]>(), far = new Map<number, number>(), out = new Float32Array(grid.vertexCount).fill(1);
+  for (let v = 0; v < grid.vertexCount; v++) if (isle[v]! >= 0) { const s = sum.get(isle[v]!) ?? [0, 0, 0]; s[0] += P[v * 2]!; s[1] += P[v * 2 + 1]!; s[2]++; sum.set(isle[v]!, s); }
+  const from = (v: number) => { const [x, y, n] = sum.get(isle[v]!)!; return Math.hypot(P[v * 2]! - x / n, P[v * 2 + 1]! - y / n); };
+  for (let v = 0; v < grid.vertexCount; v++) if (isle[v]! >= 0) far.set(isle[v]!, Math.max(far.get(isle[v]!) ?? 0.1, from(v)));
+  for (let v = 0; v < grid.vertexCount; v++) if (isle[v]! >= 0) out[v] = from(v) / far.get(isle[v]!)!;
+  return out;
+}
+
 /** Remove everything the generator placed (stacks, roads, water) and leave the player's cells alone. */
 export function clearGenerated(grid: Grid, occ: Occupancy): void {
   occ.generating = false;
   for (let v = 0; v < grid.vertexCount; v++) if (occ.isGenerated(v)) while (occ.removeTop(v));
+  occ.removeBridges((b) => b.generated);
 }
 
 /** Cheapest path (vertex list, from `from` to the first vertex that satisfies `goal`) with an entry cost per edge, `cost(from, to)` (Infinity blocks). Array-scan Dijkstra: the grid is small. */

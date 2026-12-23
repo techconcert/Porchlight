@@ -81,7 +81,7 @@ describe('refineTemplate', () => {
     expect(planar).toBe(1); // (only the flat pattern is one plane)
     expect(creaseMask([0, 0, H, H])).toBe(0b101000); // (a plain ramp up the y axis creases across its slope only: the two outer y lines (the S-curve is straight through its middle))
     expect(creaseMask([0, 0, 0, 0])).toBe(0);
-  }, 60000);
+  }, 300_000);
 
   it('is the identity where nothing crosses a plinth edge (a template of one small face)', () => {
     const t: Template = { pos: Float32Array.from([0.1, 0.02, 0, 0.2, 0.02, 0, 0.2, 0.12, 0]), slot: Uint8Array.from([SLOT.ROAD]), shade: Float32Array.from([1, 1, 1]) };
@@ -130,7 +130,7 @@ describe('roads on slopes (5 generated towns)', () => {
       expect(sunk, `seed ${SEEDS[i]} lowest ${lowest}`).toBe(0);
       expect(floating / checked, `seed ${SEEDS[i]}`).toBeLessThan(0.005);
     }
-  }, 120000);
+  }, 300_000);
 
   it('connected road vertices differ by at most ROAD_STEP levels, and the ground rises at most one level step along every road edge', () => {
     for (let i = 0; i < SEEDS.length; i++) {

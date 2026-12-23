@@ -1,6 +1,8 @@
 /** A navigation graph: nodes with positions (grid space) and weighted directed edges. Used for both roads and sidewalks. */
 export interface Edge {
   to: number; cost: number; lane?: number; cross?: boolean;
+  /** A crossing: the unit direction of the road it crosses. */
+  axis?: [number, number];
   /** Level of the edge's start node (R9-TS-14); an edge whose end is on another level is a change of level (a lift, a ramp). Always 0 today. */
   level?: number;
 }
@@ -13,6 +15,8 @@ export interface Graph {
   level?: number[];
   /** Height of each node above the ground surface (R13 tubes: storeys up); absent: every node on the surface. */
   lift?: number[];
+  /** Absolute height of the nodes that do not stand on the ground (sky bridges, #203); sparse. */
+  abs?: (number | undefined)[];
 }
 
 export function addNode(g: Graph, x: number, y: number, level = 0): number {

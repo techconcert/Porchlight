@@ -14,10 +14,11 @@ import { residents } from './residents';
 import { props, events } from './props';
 import { sites } from './sites';
 import { building, ground } from './kit';
+import { shells } from './shells';
 
 const sky: SkyKit = { kind: 'dome', keys: palette.skyKeys };
-/** Rolling dunes into the heat haze, with a pale salt-flat band round the land (`dunes`, render/surround.ts). No water of any kind beyond the island. */
-const surround: SurroundKit = { ...bayTheme.surround, kind: 'plain', plain: 0xe3c58a, dunes: { crest: 0xf2dcae, trough: 0xdcba80, salt: 0xe6e0d0, haze: 0xf1dfb8 }, water: palette.sea, shore: { sand: palette.sand, wet: palette.wet, bed: palette.bed } };
+/** Rolling dunes into the heat haze, running out of the land's own ground (`dunes`, render/surround.ts). No water of any kind beyond the island. */
+const surround: SurroundKit = { ...bayTheme.surround, kind: 'plain', plain: 0xe3c58a, dunes: { crest: 0xf2dcae, trough: 0xdcba80, haze: 0xf1dfb8 }, water: palette.sea, shore: { sand: palette.sand, wet: palette.wet, bed: palette.bed } };
 const openSea: OpenSeaKit = { islets: false, cottages: false, lighthouse: false, boats: false, seaLife: false, wildlife: false, ferry: false };
 
 /** Storeys: a ksar is 2 to 4 storeys, stepped and joined into one block (a few single-storey outbuildings). */
@@ -26,11 +27,12 @@ function floorsAt(n: number): number { return n < 0.08 ? 1 : n < 0.38 ? 2 : n < 
 export const oasisTheme: Theme = {
   ...bayTheme,
   id: 'oasis',
+  surfaces: { roof: ['mudbrick', 'mudbrick', 'mudbrick', 'mudbrick'], wall: 'mudbrick', stone: 'mudbrick', plank: 'planks', walk: 'earth', road: 'earth', ground: 'sand' },
   palette, sky, surround, openSea, sound, tools, text, keeps, ambience, mobility, residents, events,
   trades: tradeKit,
   kit: { ...bayTheme.kit, building, ground },
   // flat mud roofs (the kit makes every roof a terrace), no chimneys, no spires, packed-earth lanes with camel rails in place of painted bays
-  build: { ...bayTheme.build, spires: false, chimney: { gable: 0, hip: 0 }, floorsAt, lane: { unpaved: true } },
+  build: { ...bayTheme.build, spires: false, chimney: { gable: 0, hip: 0 }, floorsAt, lane: { unpaved: true }, shells },
   props,
   sites,
 };

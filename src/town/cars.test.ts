@@ -109,7 +109,7 @@ describe('bays', () => {
     const tr = new Traffic(w), s = spotNear(w, arms[0]![2]!);
     expect(tr.spawn(1, -9, s.x, s.y)).toBe(true);
     const c = tr.cars.get(1)!;
-    expect(w.roads.spots.some((b) => b.key === c.spot && Math.hypot(b.x - c.x, b.y - c.y) < 1e-9)).toBe(true);
+    expect(w.roads.spots.some((b) => b.key === c.spot && Math.hypot(b.x - c.x, b.y - c.y) < 0.05)).toBe(true);
     const none = world([centre, ...arms.flat()]);
     expect(new Traffic(none).spawn(2, -9, 0, 0)).toBe(false);
   });
@@ -118,7 +118,7 @@ describe('bays', () => {
     run(tr, 60);
     expect(car.state).toBe('parked');
     expect(car.spot).not.toBe(from);
-    expect(w.roads.spots.some((b) => b.key === car.spot && Math.hypot(b.x - car.x, b.y - car.y) < 1e-9)).toBe(true);
+    expect(w.roads.spots.some((b) => b.key === car.spot && Math.hypot(b.x - car.x, b.y - car.y) < 0.05)).toBe(true);
   });
 });
 

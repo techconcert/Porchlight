@@ -13,22 +13,22 @@ const wallFamilies: readonly WallFamily[] = [
   { name: 'Oat', tones: [0xf0d8a8, 0xe7cc96, 0xf6e3be], weight: 6 },
   { name: 'Chalk', tones: [0xf6f6f2, 0xeaeae6, 0xfffffb], weight: 8, cool: true, pale: true },
   { name: 'Pale stone', tones: [0xdcdcda, 0xcfcfcc, 0xe8e8e5], weight: 0, cool: true, pale: true },
-  { name: 'Butter', tones: [0xf8d152, 0xf2c23e, 0xffde72], weight: 14 },
-  { name: 'Peach', tones: [0xf6a872, 0xee9660, 0xfbbd8a], weight: 12 },
-  { name: 'Blush', tones: [0xee8f86, 0xe37b72, 0xf5a59c], weight: 8 },
-  { name: 'Sage plaster', tones: [0xb4d98a, 0xa4cc78, 0xc4e5a2], weight: 10, cool: true },
-  { name: 'Sky wash', tones: [0x8ec8e0, 0x7abad6, 0xa4d6ea], weight: 8, cool: true },
-  { name: 'Seafoam', tones: [0x7cc4b0, 0x6bb6a2, 0x92d2c2], weight: 5, cool: true },
-  { name: 'Clay', tones: [0xd98458, 0xcc7448, 0xe49a70], weight: 8 },
+  { name: 'Butter', tones: [0xecd393, 0xe4c983, 0xf2dca4], weight: 14 },
+  { name: 'Peach', tones: [0xe6b898, 0xdcab8a, 0xedc5a8], weight: 12 },
+  { name: 'Blush', tones: [0xd8a49c, 0xcc968f, 0xe2b3ab], weight: 8 },
+  { name: 'Sage plaster', tones: [0xbccca4, 0xaebf96, 0xc9d8b2], weight: 10, cool: true },
+  { name: 'Sky wash', tones: [0xabc6d1, 0x9cb8c4, 0xbbd3dc], weight: 8, cool: true },
+  { name: 'Seafoam', tones: [0xa2c2b6, 0x93b4a8, 0xb2d0c4], weight: 5, cool: true },
+  { name: 'Clay', tones: [0xc69478, 0xb9876c, 0xd2a48a], weight: 8 },
 ];
-/** Roof families (docs/specs/art-direction.md 7): `rgb` is the mid tile tone; `weight` is the share target in percent. */
+/** Roof families (docs/visual-guide.md 7): `rgb` is the mid tile tone; `weight` is the share target in percent. */
 const roofColours: readonly RoofColour[] = [
-  { name: 'Slate Blue', rgb: 0x6c82ba, weight: 25 },
-  { name: 'Terracotta', rgb: 0xb8694f, weight: 20 },
-  { name: 'Brick Red', rgb: 0x9a5750, weight: 10 },
-  { name: 'Moss Green', rgb: 0x6d8a58, weight: 10 },
+  { name: 'Slate Blue', rgb: 0x74829e, weight: 25 },
+  { name: 'Terracotta', rgb: 0xb0745f, weight: 20 },
+  { name: 'Brick Red', rgb: 0x94605a, weight: 10 },
+  { name: 'Moss Green', rgb: 0x768a62, weight: 10 },
   { name: 'Teal', rgb: 0x5e8199, weight: 12 },
-  { name: 'Warm Brown', rgb: 0x8a6c4e, weight: 13 },
+  { name: 'Warm Brown', rgb: 0x8a6c4e, weight: 8 },
   { name: 'Grey Slate', rgb: 0x838894, weight: 10 },
 ];
 /** Hard hue pairings that never occur: [roof name, wall name]. Pairs with a luma difference under ROOF_WALL_LUMA are excluded as well (town/palette.ts). */
@@ -39,30 +39,30 @@ const roofWallLuma = 0.1;
 /** Share of buildings that are pale civic (towers always, tall and wide ones more often), two-tone floors, and share of a district on its dominant wall and roof. */
 const paleChance = { tower: 1, tall: 0.35, other: 0.15 } as const;
 const twoToneChance = 0.17;
-const districtWallShare = [0.68, 0.17] as const;
-const districtRoofShare = 0.7;
+const districtWallShare = [0.45, 0.3] as const;
+const districtRoofShare = 0.2;
 
 const colours = {
   sky: 0xc4dde0,
   water: 0xa3d0d6,
   hover: 0xffb86b,
   roofs: [0x6c82ba, 0x6076b0, 0x7a8ec4],
-  timber: 0xd99552,
+  timber: 0xa87a55,
   /** Dark timber of stilt frames (posts, beams, braces, soffits). */
   beam: 0x4a3224,
   /** Weathered deck planks (piers, v3 #36). */
   plank: 0xdcc08e,
-  stone: 0x94adda,
+  stone: 0xa7abb3,
   /** Stone palette tones 1 to 5 beside `stone` (tone 0): pale grey, deep slate, lilac grey, warm buff, ochre (R4 #47). */
   /** Mortar between wall stones. */
   mortar: 0x75737f,
-  stones: [0xa9b9d0, 0x7e93c0, 0xb0b4c4, 0xc9bda2, 0xbc9f7a] as number[],
+  stones: [0xbbbfc4, 0x8e949e, 0xb0afb4, 0xc9bda2, 0xbc9f7a] as number[],
   iron: 0x3c3a48,
-  rib: 0xe8b774,
+  rib: 0xc7a276,
   trim: 0xf6ecd9,
   glass: 0x8fc4de,
-  door: 0x9a6035,
-  garage: 0xc58a4c,
+  door: 0x8a5a3a,
+  garage: 0xa98260,
   shutter: 0x7d9a86,
   chimney: 0xb5573f,
   leaf: 0x86a864,
@@ -72,7 +72,7 @@ const colours = {
   pool: 0xffa854,
   coats: [0xd9694f, 0x5d6b7a, 0xf0c27b, 0x7d9a86, 0xd98c7a, 0x6b5b73, 0xf6ecd9, 0xe9a57a],
   pants: [0x4a4358, 0x5d6b7a, 0x8a5a44, 0x6b5b73],
-  skin: [0xf2c9a5, 0xdfaa84, 0xb98060, 0x8a5a44],
+  skin: [0xfbd7b8, 0xf2c29a, 0xdfa678, 0xc4875a, 0xa06a44, 0x7c4c32, 0x5c3826],
   cars: [0xd9694f, 0xf0c27b, 0x7d9a86, 0x5d6b7a, 0xf6ecd9, 0xa9c4a0, 0xd98c7a, 0x6b5b73],
   tail: 0xff6a58,
   road: 0x8a8a90,
@@ -91,7 +91,7 @@ const colours = {
   uiBg: 0xfff7ea,
 } as const;
 
-/** Photo mode grades (docs/specs/r6-79.md): warm and gentle, never harsh. */
+/** Photo mode grades (docs/engine-notes.md): warm and gentle, never harsh. */
 const grades: Palette['grades'] = {
   none: { tint: 0xffffff, shadow: 0x000000, sat: 1, contrast: 1, lift: 0, vignette: 0, mids: 1 },
   golden: { tint: 0xffebc8, shadow: 0x9a6a48, sat: 1.1, contrast: 1.03, lift: 0.06, vignette: 0.18, mids: 1 },
@@ -100,7 +100,7 @@ const grades: Palette['grades'] = {
 };
 
 /**
- * Sky and light keys (hero grade, docs/specs/art-direction.md 2.6): blue top over a warm horizon, warm key, cool lavender fill, golden hour
+ * Sky and light keys (hero grade, docs/visual-guide.md 2.6): blue top over a warm horizon, warm key, cool lavender fill, golden hour
  * from 17 to 19, teal-violet dusk. `exp` is the tone mapping exposure.
  */
 const NIGHT = { horizon: 0x34446c, top: 0x182244, sun: 0xbcc6e0, sunI: 1.25, hemiSky: 0x8c98b4, hemiGround: 0x565b68, hemiI: 1.25, water: 0x35507a, exp: 1.2 };
@@ -119,14 +119,14 @@ const skyKeys: SkyKey[] = [
 ];
 
 /** Ground: saturated grass (icon: #7DBE4E to #5FA03C) and the faint grid line colour. The island edge is beach and seabed now (render/sea.ts), no soil rim. */
-const ground = { grass: 0x7ac04a, warm: 0x92cc50, cool: 0x62ae40, gridLine: 0x5a9a36 };
+const ground = { grass: 0x86a95b, warm: 0x95b265, cool: 0x769a52, gridLine: 0x678a46 };
 
-/** Sea, sand and seabed colours (docs/design-guidelines.md "v3: sea and coast"): sea shallows (the buildable band), clear mid, deep limit, and the day water tone; the dry beach, wet sand at the water, and seabed. */
+/** Sea, sand and seabed colours (docs/visual-guide.md "v3: sea and coast"): sea shallows (the buildable band), clear mid, deep limit, and the day water tone; the dry beach, wet sand at the water, and seabed. */
 const sea = { shallow: 0x68ddd0, mid: 0x3fb4cf, deep: 0x1c5fae, day: 0x66bfd0 };
 
 const rgb = (hex: number) => new Color(hex).toArray() as RGB;
 const sand = 0xf1dcaa, wet = 0xcfb888;
-/** Roof colours are lifted (slate blue also towards the periwinkle of the style target); the baked tile tone then varies around 1. */
+/** Roof colours are lifted; the baked tile tone then varies around 1. */
 const ROOF_LIFT = 1.16;
 
 /** The colours the town bakes into its vertices (linear RGB): one per fixed slot, the family tones of walls, roofs and stone, and what the sand mix of a river bank and the meadow blends toward. */
@@ -141,7 +141,7 @@ const baked: Baked = {
   mixTo: { [SLOT.MEADOW]: rgb(sand), [SLOT.BANKMIX]: rgb(sand), [SLOT.BANKWET]: rgb(wet) },
   stone: [colours.stone, ...colours.stones].map(rgb),
   wall: wallFamilies.map((f) => f.tones.map(rgb)),
-  roof: roofColours.map((r, k) => rgb(r.rgb).map((x, i) => Math.min(1, x * ROOF_LIFT) * (k === 0 ? 0.8 : 1) + (k === 0 ? [0.68, 0.8, 0.99][i]! * 0.2 : 0)) as RGB),
+  roof: roofColours.map((r) => rgb(r.rgb).map((x) => Math.min(1, x * ROOF_LIFT)) as RGB),
 };
 
 export const palette: Palette = {

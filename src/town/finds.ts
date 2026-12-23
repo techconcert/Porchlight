@@ -1,4 +1,4 @@
-// Beach finds (R7 #81, docs/specs/r7-81.md): where things can wash up, what lies there, the heron's visits and the saved collection. No Three.js.
+// Beach finds (R7 #81, docs/engine-notes.md): where things can wash up, what lies there, the heron's visits and the saved collection. No Three.js.
 import { slot } from '../saves';
 import { locateQuad, locateVertex, type Grid } from '../grid/grid';
 import { SEA, type Occupancy } from '../grid/occupancy';

@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { buildingTemplate, groundTemplate, SLOT } from './build';
 import { FLOOR_HEIGHT } from '../../../config';
 import type { States } from '../../../modules/select';
+import { setShells } from './roof2';
+
+setShells(false); // (these check the per-cell templates the other worlds draw)
 
 type Seg = [number, number, number, number];
 const onSeg = (x: number, y: number, [ax, ay, bx, by]: Seg) => {

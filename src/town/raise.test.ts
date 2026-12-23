@@ -9,7 +9,7 @@ import { theme } from '../theme';
 import { TOOLS } from '../ui/tools';
 import { liftTerrain } from './raise';
 
-/** R4.5 Raise and Lower tools, and R4.6 picking on slopes (docs/specs/v4-heights.md 8, 10). */
+/** R4.5 Raise and Lower tools, and R4.6 picking on slopes (docs/engine-notes.md 8, 10). */
 const world = (seed = 1) => createWorld(new Scene(), seed, 10);
 /** First buildable vertex (by index) with nothing on it and every neighbour free, that satisfies `ok`. */
 const free = (w: ReturnType<typeof world>, nbrs: number[][], ok: (v: number) => boolean) => {
@@ -19,8 +19,8 @@ const free = (w: ReturnType<typeof world>, nbrs: number[][], ok: (v: number) => 
 
 describe('toolbar', () => {
   it('has the spec order, keys and dividers', () => {
-    expect(TOOLS.map((t) => t.id)).toEqual(['house', 'shop', 'road', 'pier', 'river', 'tree', 'field', 'raise', 'lower', 'paint', 'demolish']);
-    expect(TOOLS.map((t) => t.key)).toEqual(['1', '2', '3', '4', '5', '6', '0', '7', '8', '9', 'X']);
+    expect(TOOLS.map((t) => t.id)).toEqual(['house', 'shop', 'road', 'pier', 'river', 'tree', 'field', 'bridge', 'raise', 'lower', 'paint', 'demolish']);
+    expect(TOOLS.map((t) => t.key)).toEqual(['1', '2', '3', '4', '5', '6', '0', '0', '7', '8', '9', 'X']);
     expect(TOOLS.find((t) => t.id === 'demolish')!.alt).toEqual(['Backspace', 'Delete']);
     expect(TOOLS.filter((t) => t.divider).map((t) => t.id)).toEqual(['road', 'river', 'paint']);
   });

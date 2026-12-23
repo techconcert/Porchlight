@@ -10,7 +10,7 @@ import { SEA_Y } from '../config';
 import { theme } from '../theme';
 
 /**
- * Warm light pools at night (R7 #92, docs/specs/r7-92.md): no real lights. Every street lamp, string of bulbs, porch and ground-floor window wall paints a soft disc into one top-down map of the island
+ * Warm light pools at night (R7 #92, docs/engine-notes.md): no real lights. Every street lamp, string of bulbs, porch and ground-floor window wall paints a soft disc into one top-down map of the island
  * (red lamps, green homes, blue shops, alpha the height of the ground it lies on); the town, ground, water, prop and figure materials add `albedo * pool colour * map` as emissive light, fading with the
  * height above that ground, so it washes up the walls and stops there. One texture sample per pixel, no extra draw call or triangle.
  */
@@ -58,6 +58,9 @@ export function withPools<M extends Material>(m: M, water = false): M {
 { vec4 pw = vec4(transformed, 1.0);
 #ifdef USE_INSTANCING
 pw = instanceMatrix * pw;
+#endif
+#ifdef USE_BATCHING
+pw = batchingMatrix * pw;
 #endif
 vPoolW = (modelMatrix * pw).xyz; }`);
     sh.fragmentShader = sh.fragmentShader

@@ -1,7 +1,9 @@
-// Cloudrest residents (#167 first pass): the Bay's figure in Edwardian working clothes (the palette's tweed, canvas, flight-jacket and scarf coats) and six acts: empty a fog-net trough (a bucket), haul a mooring line,
+// Cloudrest residents (#167 first pass): its own cast (cast.ts) and six acts: empty a fog-net trough (a bucket), haul a mooring line,
 // read the wind (a notebook), tend bees (a smoker), sew canvas, carry a rope coil. Stroll and chat stay from the Bay.
 import { Builder, col, beam, blob, mulc } from '../geo';
-import type { ActDef, ResidentsKit } from '../kits';
+import type { ActDef, FigureBuilder, ResidentsKit } from '../kits';
+import { castFigure } from '../people';
+import { cloudCast } from './cast';
 import { bayTheme } from '../bay';
 
 const bay = bayTheme.residents;
@@ -24,4 +26,5 @@ const acts: ActDef[] = [
   act('coil', 'Carrying a rope coil', [[8, 12]], { garden: (r) => r % 3 === 2 }, 1, coil, () => 'heart'),
   ...bay.acts.filter((a) => a.id === 'stroll' || a.id === 'chat'),
 ];
-export const residents: ResidentsKit = { ...bay, acts, words: { home: 'chalet', work: 'workshop' }, day: { leaveHome: [6.5, 8.5], leaveWork: [16, 18] } };
+const figure: FigureBuilder = castFigure(cloudCast, col(0x7a6a52));
+export const residents: ResidentsKit = { ...bay, figure, cast: cloudCast, acts, words: { home: 'chalet', work: 'workshop' }, street: 34, day: { leaveHome: [6.5, 8.5], leaveWork: [16, 18] } };

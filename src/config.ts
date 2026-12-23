@@ -2,14 +2,14 @@
 export const MAX_FLOORS = 10;
 
 /**
- * Scale bible (docs/design-guidelines.md, "Scale"). One person's height P is the unit; every size below is a ratio of it.
+ * Scale bible (docs/visual-guide.md, "Scale"). One person's height P is the unit; every size below is a ratio of it.
  * The street cross-section (two lanes, two sidewalks, a curbside bay) fixes how wide a quad must be, so the grid is
  * scaled to fit the people and cars rather than the other way round.
  */
 export const P = 0.25;
 /** Scale bible (spec art-direction section 9): person 1.3 P, door 1.9 P, hatchback 2.3 P (cars and vans 1.15x the old size). */
 export const PERSON_H = 1.3 * P;
-/** Terrain levels (v4 heights, docs/specs/v4-heights.md section 2.2): the highest level, the height of one level (one person), the river drop in levels that makes a waterfall, the largest level step between connected road vertices. */
+/** Terrain levels (v4 heights, docs/engine-notes.md section 2.2): the highest level, the height of one level (one person), the river drop in levels that makes a waterfall, the largest level step between connected road vertices. */
 export const MAX_LEVEL = 5;
 /** Largest level step between a terrain vertex and its downhill parent in `makeTerrain` (a 3-step cliff can carry a waterfall, never more). */
 export const STEP_MAX = 3;
@@ -25,8 +25,8 @@ export const CAR_W = 0.98 * P;
 export const CAR_H = 0.8 * P;
 export const VAN_L = 2.65 * P;
 export const VAN_H = 1.09 * P;
-/** Driving lane width, and the bay (car footprint plus margin) that fits fully outside both lanes. */
-export const LANE_W = 1.2 * CAR_W;
+/** Driving lane width (the worlds' vehicles are up to 1.5 CAR_W wide, so two pass without touching), and the bay (car footprint plus margin) that fits fully outside both lanes. */
+export const LANE_W = 1.45 * CAR_W;
 export const BAY_W = CAR_W + 0.04;
 export const BAY_L = VAN_L + 0.08;
 /** Sidewalk: two people side by side, raised by a visible curb. */
@@ -59,7 +59,7 @@ export const GRID_SEED = 1;
 export const LATTICE_EDGE = QUAD / 0.453;
 export const RELAX_ITERATIONS = 200;
 /**
- * v3 coastline (docs/specs/v3-infinity-island.md 1 and 2). LEGACY_RIM: the largest radius of the v2 round island (hex radius 7 pulled toward a circle by 0.85), the land never gets smaller than this disc.
+ * v3 coastline (docs/engine-notes.md 1 and 2). LEGACY_RIM: the largest radius of the v2 round island (hex radius 7 pulled toward a circle by 0.85), the land never gets smaller than this disc.
  * SHALLOW_QUADS: width of the buildable shallows in quads. BUILD_DEPTH: seabed depth below the sea at the limit of the shallows (houses, piers, stilts); ROAD_DEPTH: causeways (v3 #37).
  * LAND_BED: seabed height at the land edge (the terrain mesh is the meadow there: same height, same colour, so the cells' raw outline never shows); BEACH_DROP: how far the beach falls from there to the waterline and a little beyond.
  */
@@ -86,7 +86,7 @@ export const DISTRICT_SIZE = 5 * QUAD;
 export const CHUNK_SIZE = 11.8;
 
 /**
- * Distance tiers per quad column (docs/specs/art-rollout.md 5.2): ring radii in world units from the camera, hysteresis (fraction of the radius),
+ * Distance tiers per quad column (docs/visual-guide.md 5.2): ring radii in world units from the camera, hysteresis (fraction of the radius),
  * caps in building cells (quad x floor) shown at tier 0 and tier 1 at once, and the idle build budget per frame in ms. `detail`: distance (world units) beyond which a far copy leaves out its small parts (timber, rails, shutters).
  */
 /** Detail rings of the props (world units from the camera): trees, gardens, people, cars; same camera distance rule and hysteresis idea as the buildings. */
@@ -101,12 +101,16 @@ export const BUILDING_CAPACITY_CAP = 16;
 /** Pedestrians: walking speed (world units per second at 1x), visible figure cap. */
 export const WALK_SPEED = 0.8;
 export const MAX_VISIBLE_WALKERS = 120;
+/** ... and in a world of animals, which are small, lighter and many of them out in the open (#216). */
+export const MAX_VISIBLE_ANIMALS = 170;
 
 /** Sidewalk strip width as a fraction of the quad edge (ground templates and graphs work in quad units); asphalt keeps the rest of the road. */
 export const SIDEWALK_W = SIDEWALK_M / QUAD;
 /** Cars: at most this many, one household in CAR_ONE_IN owns one. Body size in world units. */
 export const MAX_CARS = 40;
 export const CAR_ONE_IN = 3;
+/** A town with few jobs still gets this many vehicles (when it has the households), so the street is alive and every kind of the world shows (#207). */
+export const MIN_CARS = 10;
 /** Residents of a home are grouped into households of this size; a household may own one car. */
 export const HOUSEHOLD = 2;
 

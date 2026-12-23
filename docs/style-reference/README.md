@@ -10,8 +10,6 @@ This is the bar for every polish milestone and for all building modules.
 - `game-icon.jpg`: the official game icon, a style target for the town as a whole (see below).
 - `issue-sloped-low-roof.png`: screenshot of issue #8, a lower roof sloping up into a taller part; the intended fix is a flat terrace (spec section 2.3).
 
-For how a mature town-builder gets variety from simple parts, see the visual study in docs/specs/house-variation.md, section 0A. Those Townscaper screenshots were studied outside the repo and are not stored here.
-
 ## What the references show
 - **Kit of parts:** each house is assembled from reusable parts (walls, timber frames, roof sheets, dormers, porches, chimneys). Six distinct houses come from the same kit. This matches our modular WFC approach.
 - **Roofs:** individual chunky shingles in slate blue with slight per-tile variation in tone, size and angle. Rooflines sag and curve gently, eaves flare, and ridges are irregular. Hip, gable and steep A-frame shapes, plus small gabled dormers.
@@ -21,10 +19,8 @@ For how a mature town-builder gets variety from simple parts, see the visual stu
 - **Lighting and render:** soft, bright, low-contrast lighting with strong ambient occlusion in crevices, soft shadows, pale green-sage backdrop. Reads clearly even untextured (the grey clay renders still look good, so form carries the quality, not texture).
 - **Palette:** slate blue roofs, warm orange-tan timber, cream plaster, cool grey-blue stone, light-blue glass, small terracotta accents.
 
-## Implications for Porchlight
-- Roof and wall modules need real form detail (shingle rows, stones, beams), not flat panels.
-- Performance: use instancing or merged per-chunk meshes for shingles and stones, LODs for distant views, and baked AO in vertex colours. Keep the draw-call budget.
-- Decide at the first polish milestone whether modules are generated procedurally to this bar or authored in Blender and loaded as glTF.
+## How we use them
+The rules drawn from these pictures, and the score every world must reach, are in [../visual-guide.md](../visual-guide.md).
 
 ## Game icon (user, 2026-11-29): game-icon.jpg
 The official game icon, and a style target for the town as a whole.

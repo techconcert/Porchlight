@@ -1,4 +1,4 @@
-import { BufferGeometry, Color, DataTexture, Float32BufferAttribute, Group, NearestFilter, RedFormat, Mesh, MeshBasicMaterial, MeshLambertMaterial, MeshPhongMaterial, DoubleSide, Vector2, Vector4, type Scene } from 'three';
+import { BufferGeometry, Color, DataTexture, Float32BufferAttribute, Group, NearestFilter, RedFormat, Mesh, MeshLambertMaterial, Vector2, Vector4, type Scene } from 'three';
 import type { Grid } from '../grid/grid';
 import { SEA, type Occupancy } from '../grid/occupancy';
 import type { Template } from '../modules/kit';
@@ -12,14 +12,23 @@ import { deriveBuildings, type Building } from '../town/buildings';
 import { assignTrades } from '../town/trades';
 import { CHUNK_SIZE, FLOOR_HEIGHT, TIERS, TIER_MODE } from '../config';
 import { theme, themed } from '../theme';
+import { MAT } from '../theme/surfaces';
+import { smoothNormals } from './surface';
 import { assignTiers, NearMesh, QATTRS, vertsOf, type QGeo } from './tiers';
-import { assignColours, type BuildingInfo, type Colours } from '../town/palette';
+import { assignColours, parcelColours, type BuildingInfo, type Colours } from '../town/palette';
 import { districtOf, shingleOfDistrict } from '../town/district';
 import { angularRing, makeRoofs, type Roofs } from '../town/roofs';
-import { newGeo, place, type Geo, type PlaceCtx } from './town/place';
+import { appendRoof, cellBid, cellWarp, newGeo, place, type Geo, type PlaceCtx } from './town/place';
+import { shellOn, buildRoof, roofCeiling, TILE_W } from '../theme/bay/kit/roof2';
+import type { RoofCellInfo } from '../modules/shell/roofinfo';
 import { OCC_WIDTH, patchTownMaterial } from './town/shader';
+import { capDepthMaterial } from './season';
 import { cellSpec, codes, groundSpec, postSpecs, states, stiltSpecs, type TownCtx } from './town/specs';
 
+/** The Bay's roofs: steeper, and a flat deck only on this share of the lower parts that lean on a taller wall. */
+const BAY_ROOFS = { deckShare: 0.3, rise: 1.25 };
+/** The Bay: a large merged block takes several roof and wall colours, one per parcel (town/palette.ts). (By id, as other worlds spread the Bay's build rules.) */
+const parcels = () => theme().id === 'bay';
 /** A chunk of quads: `lod` is its far copy (ground and tier 2, merged from the per-quad parts); `merge` marks it for re-merging. */
 interface Chunk { quads: number[]; lod: Mesh | null; merge?: boolean; /** The far copy draws its small parts (all of it) now; see `updateDetail`. */ full?: boolean }
 interface Anim { mesh: Mesh; t0: number; dur: number; add: boolean; cells: number[] }
@@ -38,7 +47,6 @@ const easeOutBack = (t: number) => 1 + 2.70158 * (t - 1) ** 3 + 1.70158 * (t - 1
  * changes animate as a small separate mesh (pop-in / pop-out) and merge back afterwards.
  */
 /** Lambert everywhere; Red Dust's metal shells get a soft specular sheen (Phong with a dim specular colour). */
-function townMaterial(): MeshLambertMaterial | MeshPhongMaterial { return theme().id === 'reddust' ? new MeshPhongMaterial({ vertexColors: true, specular: 0x7a828c, shininess: 60 }) : new MeshLambertMaterial({ vertexColors: true }); }
 
 export class Town {
   readonly group = new Group();
@@ -87,14 +95,10 @@ export class Town {
   /** Same for garage doors, only for homes in `garageHomes` (households that own a car). */
   private garages = new Map<number, number>();
   private garageHomes = new Set<number>();
-  /** Lambert in both looks: MeshStandardMaterial (roughness 0.85) cost 0.7 ms more per frame at the street camera (docs/status/rollout-s1.md) for no visible gain on matte vertex-coloured plaster. */
-  private readonly material = townMaterial();
+  /** Lambert in both looks: MeshStandardMaterial (roughness 0.85) cost 0.7 ms more per frame at the street camera (docs/engine-notes.md) for no visible gain on matte vertex-coloured plaster. */
+  private readonly material = new MeshLambertMaterial({ vertexColors: true });
   private readonly glow = { uHome: { value: 0 }, uShop: { value: 0 }, uGlow: { value: new Color(theme().palette.lamp).multiplyScalar(1.5) }, uOcc: { value: null as unknown as DataTexture }, uOccN: { value: new Vector2(1, 1) }, uTier: { value: null as unknown as DataTexture }, uTierN: { value: 1 }, uTime: { value: 0 }, uWater: { value: new Color(theme().palette.water) }, uGround: { value: new Color(1, 1, 1) } };
   private readonly occTex: DataTexture;
-  /** Contact shadows: one soft dark ring on the grass around every building footprint (alpha vertex colours, one draw call). */
-  private contact: Mesh | null = null;
-  private contactDirty = false;
-  private readonly contactMat = new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
 
   // ---- Distance tiers (see tiers.ts) ----
   /** Per quad column: tier shown, tier wanted (by distance), building cells (0 = ground only), and the bits of the near geometries that went stale (still shown until rebuilt). */
@@ -105,7 +109,7 @@ export class Town {
   /** Quad centre (world x, z) and half height of its tallest column. */
   private qPos = new Float32Array(0);
   private qHalf = new Float32Array(0);
-  /** Ground height anywhere (grid space), for the contact rings. */
+  /** Ground height anywhere (grid space), for the cell placement. */
   private readonly groundAt: (x: number, y: number) => number;
   private qDirty = new Set<number>();
   /** Land vertices with a non-land vertex in one of their quads: where a road can end at the coast (v3 #38). */
@@ -169,7 +173,7 @@ export class Town {
     this.tallAt = new Uint8Array(grid.vertexCount);
     this.vertexNeighbors = vertexNeighbors(grid);
     this.ring = angularRing(grid.positions, this.vertexNeighbors);
-    this.roofs_ = makeRoofs(this.ring, (v) => occ.floors(v), undefined, (v) => occ.hasRoad(v), theme().build.tall?.coneFloors ?? theme().build.tall?.towerFloors, theme().build.terraces === false);
+    this.roofs_ = makeRoofs(this.ring, (v) => occ.floors(v), undefined, (v) => occ.hasRoad(v), theme().build.tall?.coneFloors ?? theme().build.tall?.towerFloors, theme().build.terraces === false, theme().id === 'bay' ? BAY_ROOFS : { bowed: theme().build.bowed, straight: theme().id === 'hearthmoor' });
     this.shopCell = new Uint8Array(grid.vertexCount * occ.maxFloors);
     this.unit = new Int32Array(grid.vertexCount * occ.maxFloors).fill(-1);
     this.comp = new Int32Array(grid.vertexCount).fill(-1);
@@ -179,7 +183,7 @@ export class Town {
     for (let q = 0; q < grid.quadCount; q++) if ([0, 1, 2, 3].some((k) => grid.terrain[grid.quads[q * 4 + k]!] !== LAND)) this.qDirty.add(q);
     const t = this;
     this.pctx = {
-      grid, occ, slots: this.slots, cache: this.cache, groundAt: this.groundAt, wallColour: (v, l) => this.wallColour(v, l), stoneRgb: (v) => this.stoneRgb(v), roofRgb: (v) => this.roofRgb(v), awningRgb: (v) => this.awningRgb(v),
+      grid, occ, slots: this.slots, cache: this.cache, groundAt: this.groundAt, wallColour: (v, l) => this.wallColour(v, l), stoneRgb: (v) => this.stoneRgb(v), roofRgb: (v) => this.roofRgb(v), shingleAt: (v) => this.shingleAt(v), awningRgb: (v) => this.awningRgb(v),
       get unit() { return t.unit; },
     };
     this.ctx = {
@@ -206,7 +210,7 @@ export class Town {
         for (let i = 0; i < cluster.length; i++) for (const n of this.vertexNeighbors[cluster[i]!]!) if (tall.has(n) && !seen.has(n)) { seen.add(n); cluster.push(n); }
         if (cluster.length >= tl.keepCells) for (const v of cluster) next[v] = 2;
       }
-      for (const v of vs) if (next[v] === 0 && occ.floors(v) >= tl.towerFloors) next[v] = 1;
+      for (const v of vs) if (next[v] === 0 && occ.floors(v) >= tl.towerFloors) next[v] = this.vertexNeighbors[v]!.every((n) => !occ.floors(n)) ? 3 : 1;
     }
     for (let v = 0; v < next.length; v++) if (next[v] !== this.tallAt[v]) for (const q of grid.vertexQuads[v]!) this.markDirty(q);
     this.tallAt = next;
@@ -258,6 +262,74 @@ export class Town {
 
   private markDirty(q: number): void {
     this.qDirty.add(q);
+    this.roofDirty.add(q);
+  }
+
+  // ---- Kit v2 roofs (docs/visual-guide.md M1): one roof per building, drawn with the geometry of its anchor quad column (the lowest quad id of the roof).
+  private roofDirty = new Set<number>();
+  private roofCells = new Map<number, RoofCellInfo>();
+  private roofIdx: { groups: { anchor: number; cells: RoofCellInfo[] }[]; byAnchor: Map<number, number[]>; ofQuad: Map<number, number[]> } | null = null;
+
+  private anchorsOf(q: number, out: Set<number>): void {
+    const idx = this.roofIdx; if (!idx) return;
+    for (const gi of idx.ofQuad.get(q) ?? []) out.add(idx.groups[gi]!.anchor);
+  }
+
+  /** Re-read the roof plan of the dirty quads (all of them the first time), regroup the roofs by connectivity and dirty the anchors of every roof the edit touched (before and after). */
+  private refreshRoofs(): void {
+    const { grid, slots } = this, V = grid.vertexCount, hit = new Set<number>();
+    const all = this.roofIdx === null, qs = all ? Array.from({ length: grid.quadCount }, (_, i) => i) : [...this.roofDirty];
+    for (const q of qs) { this.anchorsOf(q, hit); for (let s = 1; s < slots; s++) { const sp = cellSpec(this.ctx, q, s, 0); if (sp?.roof) this.roofCells.set(q * slots + s, sp.roof); else this.roofCells.delete(q * slots + s); } }
+    // regroup: union the roof corners of a cell that touch along a border, and every corner standing on the same vertex
+    const parent = new Map<number, number>(), find = (a: number): number => { let r = a; while ((parent.get(r) ?? r) !== r) r = parent.get(r)!; parent.set(a, r); return r; }, uni = (a: number, b: number) => { const ra = find(a), rb = find(b); if (ra !== rb) parent.set(ra, rb); };
+    for (const c of this.roofCells.values()) {
+      const act = [0, 1, 2, 3].filter((k) => c.canon[k] === 1 && !((c.terr >> k) & 1));
+      for (const k of act) { parent.has(c.slot * V + c.vid[k]!) || parent.set(c.slot * V + c.vid[k]!, c.slot * V + c.vid[k]!); if (act.includes((k + 1) % 4)) uni(c.slot * V + c.vid[k]!, c.slot * V + c.vid[(k + 1) % 4]!); }
+    }
+    const groups: { anchor: number; cells: RoofCellInfo[] }[] = [], byRoot = new Map<number, Map<number, RoofCellInfo>>(), rootOf = new Map<number, number>();
+    for (const c of this.roofCells.values()) {
+      const roots = new Map<number, number>();
+      for (const k of [0, 1, 2, 3]) if (c.canon[k] === 1 && !((c.terr >> k) & 1)) { const r = find(c.slot * V + c.vid[k]!); roots.set(r, (roots.get(r) ?? 0) | (1 << k)); }
+      for (const [r, use] of roots) { const m = byRoot.get(r) ?? byRoot.set(r, new Map()).get(r)!; m.set(c.q * slots + c.slot, { ...c, use }); }
+    }
+    void rootOf;
+    const byAnchor = new Map<number, number[]>(), ofQuad = new Map<number, number[]>();
+    for (const m of byRoot.values()) {
+      const cells = [...m.values()].sort((a, b) => a.q - b.q || a.slot - b.slot), gi = groups.length, anchor = cells[0]!.q;
+      groups.push({ anchor, cells });
+      (byAnchor.get(anchor) ?? byAnchor.set(anchor, []).get(anchor)!).push(gi);
+      for (const c of cells) (ofQuad.get(c.q) ?? ofQuad.set(c.q, []).get(c.q)!).push(gi);
+    }
+    this.roofIdx = { groups, byAnchor, ofQuad };
+    for (const q of qs) this.anchorsOf(q, hit);
+    for (const a of hit) this.qDirty.add(a);
+    this.roofDirty.clear();
+  }
+
+  /** The geometry of one roof group (kit v2), without the cells that are animating. */
+  private appendRoofGroup(gi: number, g: Geo, tier: number): boolean {
+    const grp = this.roofIdx?.groups[gi]; if (!grp) return false;
+    const cells = grp.cells.filter((c) => !this.excluded.has(c.q * this.slots + c.slot));
+    if (!cells.length) return false;
+    const warps = cells.map((c) => cellWarp(this.pctx, c.q, c.slot, c.vid)), c0 = cells[0]!, k0 = [0, 1, 2, 3].find((k) => ((c0.use ?? 15) >> k) & 1 && c0.canon[k] === 1)!;
+    const v0 = c0.vid[k0]!, mat = theme().surfaces.roof[this.tallAt[v0] ? 1 : this.shingleAt(v0)] ?? 'scallop'; // (stone towers and keeps are slated, as their cell templates are)
+    const norse = theme().build.bowed ? { great: this.occ.floors(v0) > 1 } : undefined; // (bowed halls: snow, turf tufts and crossed gable boards; dragon heads on the great halls)
+    const colour = this.groupRoofRgb(grp.cells);
+    appendRoof(g, buildRoof(cells, warps, tier, TILE_W[mat] ?? 0.16, { thatch: mat === 'thatch', turf: mat === 'turf', norse }), () => colour, cellBid(this.pctx, c0.slot, c0.vid), MAT[mat]);
+    return true;
+  }
+
+  /** One colour per roof: the one most of its corners take (a block's parcels have their own, and a slope changed colour half way along). Over all cells, so an animating cell does not repaint it. */
+  private groupRoofRgb(cells: readonly RoofCellInfo[]): [number, number, number] {
+    const n = new Map<[number, number, number], number>();
+    for (const c of cells) for (let k = 0; k < 4; k++) if (((c.use ?? 15) >> k) & 1 && c.canon[k] === 1 && !((c.terr >> k) & 1)) { const rgb = this.roofRgb(c.vid[k]!); n.set(rgb, (n.get(rgb) ?? 0) + 1); }
+    return [...n].reduce((a, b) => (b[1] > a[1] ? b : a))[0];
+  }
+
+  /** Mesh checker: the roof groups that have a cell in `quads`, as ids for `appendRoofGroup`. */
+  roofGroupsOf(quads: number[]): number[] {
+    if (!this.roofIdx) this.refreshRoofs();
+    return [...new Set(quads.flatMap((q) => this.roofIdx!.ofQuad.get(q) ?? []))];
   }
 
   /**
@@ -278,7 +350,7 @@ export class Town {
         const dx = P[n * 2]! - P[v * 2]!, dy = P[n * 2 + 1]! - P[v * 2 + 1]!, d = (dx * ux + dy * uy) / (ul * (Math.hypot(dx, dy) || 1));
         if (d > best) { best = d; w = n; }
       }
-      if (w >= 0 && hash(v, 83) % 2 === 0) quay.set(w, v); else head.add(v);
+      if (w >= 0 && !grid.islands && hash(v, 83) % 2 === 0) quay.set(w, v); else head.add(v); // (#203: no stone quay head sticking out into the clouds)
     }
     const dirty = (v: number) => { for (const q of grid.vertexQuads[v]!) this.markDirty(q); };
     for (const [w, v] of quay) if (this.quayOf.get(w) !== v) { dirty(w); dirty(v); }
@@ -323,7 +395,7 @@ export class Town {
     this.colours = assignColours(infos, (a) => near.get(a) ?? []);
     this.refreshTall(blocks);
     for (let v = 0; v < V; v++) {
-      const c = comp[v]! >= 0 ? this.colours.get(comp[v]!) : undefined, sig = c ? (c.wall + 1) | ((c.upper + 1) << 4) | (c.roof << 8) | (1 << 16) | (this.stoneFamilyOf(comp[v]!) << 17) : 0;
+      const c = comp[v]! >= 0 ? this.coloursOf(comp[v]!, v) : undefined, sig = c ? (c.wall + 1) | ((c.upper + 1) << 4) | (c.roof << 8) | (1 << 16) | (this.stoneFamilyOf(comp[v]!) << 17) : 0;
       if (sig !== this.colourSig[v]) { this.colourSig[v] = sig; for (const q of grid.vertexQuads[v]!) this.markDirty(q); }
     }
     const shopCell = new Uint8Array(V * occ.maxFloors);
@@ -392,7 +464,6 @@ export class Town {
     this.cupolas = cupolas;
     this.doors = doors;
     this.version++;
-    this.contactDirty = true;
   }
 
   private garageMap(): Map<number, number> {
@@ -440,7 +511,7 @@ export class Town {
 
   private roofRgb(v: number): [number, number, number] {
     const tl = theme().build.tall;
-    return baked().roof[tl && this.tallAt[v] ? tl.roof : this.colours.get(this.comp[v]!)?.roof ?? 0]!;
+    return baked().roof[tl && this.tallAt[v] ? tl.roof : this.coloursOf(this.comp[v]!, v)?.roof ?? 0]!;
   }
 
   /**
@@ -462,20 +533,54 @@ export class Town {
 
   /** Colours chosen for the building holding vertex v (tests and the browser scripts). */
   colourAt(v: number): Colours | undefined {
-    return this.colours.get(this.comp[v]!);
+    return this.coloursOf(this.comp[v]!, v);
+  }
+
+  /** The colours of vertex v in the block anchored at `block`: the block's own, except in a world with parcels, where a large block reads as several houses. */
+  private coloursOf(block: number, v: number): Colours | undefined {
+    const c = this.colours.get(block);
+    // (a lean-to takes the colour of the taller house it leans on: one slope never changes colour half way down)
+    const at = c && parcels() && this.roofs_.roof(v).kind === 'lean' ? this.vertexNeighbors[v]!.reduce((a, n) => (this.occ.floors(n) > this.occ.floors(a) ? n : a), v) : v;
+    return c && parcels() ? parcelColours(c, this.grid.positions[at * 2]!, this.grid.positions[at * 2 + 1]!, this.grid.positions[block * 2]!, this.grid.positions[block * 2 + 1]!) : c;
   }
 
   /** Wall colour of vertex v at a level: its building's family (the upper family from the second floor up on two-tone buildings), one of three tones by vertex hash. */
   wallColour(v: number, level: number): [number, number, number] {
-    const c = this.colours.get(this.comp[v]!), painted = this.occ.paint(v, level);
+    const c = this.coloursOf(this.comp[v]!, v), painted = this.occ.paint(v, level);
     const fam = painted >= 0 ? painted : c ? (level >= 1 && c.upper >= 0 ? c.upper : c.wall) : 0;
     return baked().wall[fam]![hash(v, 1) % 3]!;
+  }
+
+  /** The doors and garage mouths of the town for shell buildings (render/shells.ts): the middle of the wall half they stand on, and the way they face. */
+  doorSpots(): { x: number; z: number; nx: number; nz: number; v: number; level: number; garage: boolean }[] {
+    const out: { x: number; z: number; nx: number; nz: number; v: number; level: number; garage: boolean }[] = [], V = this.grid.vertexCount, P = this.grid.positions, Q = this.grid.quads;
+    const add = (key: number, edge: number, garage: boolean) => {
+      const q = Math.floor(key / this.slots), v = Math.floor(edge / V), n = edge % V, level = garage ? 0 : (key % this.slots) - 1;
+      let cx = 0, cy = 0;
+      for (let k = 0; k < 4; k++) { cx += P[Q[q * 4 + k]! * 2]! / 4; cy += P[Q[q * 4 + k]! * 2 + 1]! / 4; }
+      const mx = (P[v * 2]! + P[n * 2]!) / 2, my = (P[v * 2 + 1]! + P[n * 2 + 1]!) / 2, dx = cx - mx, dy = cy - my, l = Math.hypot(dx, dy) || 1;
+      let ox = -dy / l, oy = dx / l;
+      if (ox * (P[n * 2]! - P[v * 2]!) + oy * (P[n * 2 + 1]! - P[v * 2 + 1]!) < 0) { ox = -ox; oy = -oy; }
+      out.push({ x: (mx + cx) / 2, z: -(my + cy) / 2, nx: ox, nz: -oy, v, level, garage });
+    };
+    for (const [key, edges] of this.doors) for (const e of edges) add(key, e, false);
+    for (const [key, edge] of this.garages) add(key, edge, true);
+    return out;
   }
 
   /** Append the geometry of one cell. Returns false if the cell is empty. */
   private appendCell(q: number, slot: number, g: Geo, tier = 0): boolean {
     const s = cellSpec(this.ctx, q, slot, tier);
-    return s ? place(this.pctx, s.key, s.make, q, slot, s.pick, s.vid, g) : false;
+    return s ? place(this.pctx, s.key, s.make, q, slot, s.pick, s.vid, g, slot > 0 ? this.ceilingOver(q, slot, tier) : undefined) : false;
+  }
+
+  private ceilings = new WeakMap<RoofCellInfo, ((x: number, z: number) => number)[]>();
+  /** The roof standing on cell (q, slot), if any, as a height limit for the cell's parts. */
+  private ceilingOver(q: number, slot: number, tier: number): ((x: number, z: number) => number) | undefined {
+    const up = slot + 1 < this.slots && shellOn() ? this.roofCells.get(q * this.slots + slot + 1) : undefined;
+    if (!up || this.excluded.has(q * this.slots + up.slot)) return undefined;
+    const made = this.ceilings.get(up) ?? this.ceilings.set(up, []).get(up)!;
+    return (made[tier] ??= roofCeiling(up, cellWarp(this.pctx, q, up.slot, up.vid), tier));
   }
 
   /** Stilts of a cell: posts, beams and the soffit under the floor above (theme/bay/kit/stilts.ts). Returns false if the cell holds none. */
@@ -543,45 +648,14 @@ export class Town {
     geo.setAttribute('lit', new Float32BufferAttribute(g.lit, 1));
     geo.setAttribute('bid', new Float32BufferAttribute(g.bid, 1));
     geo.setAttribute('sm', new Float32BufferAttribute(g.sm, 1)); // 1 on vertices with a smooth (analytic) normal: roofs; the border test reads it
+    geo.setAttribute('srf', new Float32BufferAttribute(g.srf, 1));
+    geo.setAttribute('suv', new Float32BufferAttribute(g.suv, 2));
     geo.computeBoundingSphere();
     const mesh = new Mesh(geo, this.material);
-    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.receiveShadow = true; mesh.castShadow = !theme().build.shells?.bareCells;
+    if (theme().id === 'frostfjord') mesh.customDepthMaterial = capDepthMaterial();
     mesh.position.set(ox, oy, oz);
     return mesh;
-  }
-
-  /**
-   * Soft ring around the dual cell of every built vertex (walls stand on its border): alpha 0.42 at the wall fading to 0 a third of a cell further out.
-   * Quads that hold river water are skipped (the ring would float over the water).
-   */
-  private buildContact(): void {
-    this.contactDirty = false;
-    if (theme().palette.noContact) { if (this.contact) { this.group.remove(this.contact); this.contact.geometry.dispose(); this.contact = null; } return; }
-    const { grid, occ } = this, P = grid.positions, pos: number[] = [], col: number[] = [], F = 0.5, A = 0.55, ink = new Color(theme().palette.contactInk ?? 0x1c3a14).toArray();
-    for (let v = 0; v < grid.vertexCount; v++) {
-      if (occ.floors(v) === 0) continue;
-      const vx = P[v * 2]!, vz = -P[v * 2 + 1]!;
-      for (const q of grid.vertexQuads[v]!) {
-        if ([0, 1, 2, 3].some((k) => occ.hasRiver(grid.quads[q * 4 + k]!) || grid.terrain[grid.quads[q * 4 + k]!] !== LAND)) continue;
-        const k = [0, 1, 2, 3].find((i) => grid.quads[q * 4 + i] === v)!;
-        const px = (i: number) => P[grid.quads[q * 4 + (i + 4) % 4]! * 2]!, pz = (i: number) => -P[grid.quads[q * 4 + (i + 4) % 4]! * 2 + 1]!;
-        const pts = [[(px(k) + px(k - 1)) / 2, (pz(k) + pz(k - 1)) / 2], [(px(0) + px(1) + px(2) + px(3)) / 4, (pz(0) + pz(1) + pz(2) + pz(3)) / 4], [(px(k) + px(k + 1)) / 2, (pz(k) + pz(k + 1)) / 2]] as const;
-        const out = (p: readonly number[]) => [vx + (p[0]! - vx) * (1 + F), vz + (p[1]! - vz) * (1 + F)] as const;
-        for (let i = 0; i < 2; i++) {
-          const a = pts[i]!, b = pts[i + 1]!, oa = out(a), ob = out(b);
-          for (const [p, al] of [[a, A], [b, A], [ob, 0], [a, A], [ob, 0], [oa, 0]] as [readonly number[], number][]) { pos.push(p[0]!, this.groundAt(p[0]!, -p[1]!) + 0.004, p[1]!); col.push(ink[0]!, ink[1]!, ink[2]!, al); }
-        }
-      }
-    }
-    if (this.contact) { this.group.remove(this.contact); this.contact.geometry.dispose(); this.contact = null; }
-    if (!pos.length) return;
-    const g = new BufferGeometry();
-    g.setAttribute('position', new Float32BufferAttribute(pos, 3));
-    g.setAttribute('color', new Float32BufferAttribute(col, 4));
-    this.contact = new Mesh(g, this.contactMat);
-    this.contact.raycast = () => {};
-    this.contact.renderOrder = 1;
-    this.group.add(this.contact);
   }
 
   /** Camera position, for the distance tiers. */
@@ -604,18 +678,22 @@ export class Town {
     this.glow.uTier.value = this.tierTex;
     this.glow.uTierN.value = Q + 1;
     this.tints = [0, 1, 2].map(() => ({ value: new Vector4(0, 0, 0, 0) }));
-    const tex = TIER_MODE === 'texture', mat = (clip: number | null, tint: { value: Vector4 }) => { const m = townMaterial(); patchTownMaterial(m, this.glow, clip, tint); return m; };
+    const tex = TIER_MODE === 'texture', mat = (clip: number | null, tint: { value: Vector4 }) => { const m = new MeshLambertMaterial({ vertexColors: true }); patchTownMaterial(m, this.glow, clip, tint); return m; };
     const m0 = mat(null, this.tints[0]!), m1 = mat(null, this.tints[1]!);
     this.chunkMat = mat(tex ? 0.25 : null, this.tints[2]!);
     // Shadows come from the far copy (cheapest geometry, a whole silhouette) everywhere; only in chunk mode, where a finer chunk hides its far copy, do the near meshes cast.
     this.near = [new NearMesh(m0, !tex), new NearMesh(m1, !tex)];
     this.group.add(this.near[0].mesh, this.near[1].mesh);
   }
-  private chunkMat!: MeshLambertMaterial | MeshPhongMaterial;
+  private chunkMat!: MeshLambertMaterial;
 
   private toQ(g: Geo): QGeo {
-    const d = g.det, cat = <K extends keyof Geo & ('pos' | 'nor' | 'col' | 'lit' | 'bid' | 'sm')>(k: K) => Float32Array.from(d ? [...g[k], ...d[k]] : g[k]);
-    return { pos: cat('pos'), nor: cat('nor'), col: cat('col'), lit: cat('lit'), bid: cat('bid'), sm: cat('sm'), core: d ? g.pos.length / 3 : undefined };
+    const d = g.det, cat = <K extends keyof Geo & ('pos' | 'nor' | 'col' | 'lit' | 'bid' | 'sm' | 'srf' | 'suv')>(k: K) => {
+      const a = new Float32Array(g[k].length + (d?.[k].length ?? 0)); // (`set`, not a spread through the iterator: this is every vertex of the town)
+      a.set(g[k]); if (d) a.set(d[k], g[k].length);
+      return a;
+    };
+    return { pos: cat('pos'), nor: cat('nor'), col: cat('col'), lit: cat('lit'), bid: cat('bid'), sm: cat('sm'), srf: cat('srf'), suv: cat('suv'), core: d ? g.pos.length / 3 : undefined };
   }
 
   /** Geometry of quad column q: its ground slot (`ground`) or its building cells at `tier`. Cells that are animating are left out. */
@@ -624,14 +702,17 @@ export class Town {
     g.split = tier === 2 && !ground;
     let maxH = 0, any = false;
     if (ground && this.onMouth) { const m = this.mouthInfo(q); this.onMouth(q, m.mask, m.edges); }
-    if (ground) this.onHole?.(q, !this.excluded.has(q * this.slots) && [0, 1, 2, 3].some((k) => this.occ.hasRiver(this.grid.quads[q * 4 + k]!) || this.grid.terrain[this.grid.quads[q * 4 + k]!] !== LAND)); // water cells and coast cells draw their own ground
+    if (ground) this.onHole?.(q, !this.excluded.has(q * this.slots) && [0, 1, 2, 3].some((k) => (!theme().props.vents && this.occ.hasRiver(this.grid.quads[q * 4 + k]!)) || this.grid.terrain[this.grid.quads[q * 4 + k]!] !== LAND)); // water cells and coast cells draw their own ground (a vent line lies on the plain sand: render/vents.ts)
     for (let k = 0; k < 4; k++) {
       const v = this.grid.quads[q * 4 + k]!;
       maxH = Math.max(maxH, this.occ.floors(v));
       any ||= this.occ.ground(v) !== 0;
     }
     if (any) for (let s = ground ? 0 : 1; s <= (ground ? 0 : maxH + 1); s++) if (!this.excluded.has(q * this.slots + s)) { this.appendCell(q, s, g, tier); if (s > 0) this.appendStilts(q, s, g, tier); }
-    return this.toQ(g);
+    if (!ground && shellOn() && this.roofIdx) for (const gi of this.roofIdx.byAnchor.get(q) ?? []) this.appendRoofGroup(gi, g, tier);
+    const out = this.toQ(g);
+    if (tier === 1 && !ground) smoothNormals(out.pos, out.nor, out.srf); // (tier 2 is smoothed over the whole chunk in `mergeFar`)
+    return out;
   }
 
   /** (Re)build what quad q shows at tier 2 (ground and far buildings, cheap) and flag its near geometry stale. */
@@ -649,6 +730,7 @@ export class Town {
   }
 
   private processDirty(): void {
+    if (shellOn() && (this.roofIdx === null || this.roofDirty.size)) this.refreshRoofs();
     for (const q of this.qDirty) this.computeQuad(q);
     this.qDirty.clear();
     this.assignDirty = this.nearDirty = true;
@@ -680,11 +762,12 @@ export class Town {
       geo.setAttribute('tq', new Float32BufferAttribute(tq, 1));
     }
     geo.userData.core = core;
+    smoothNormals(geo.getAttribute('position').array, geo.getAttribute('normal').array, geo.getAttribute('srf').array);
     geo.computeBoundingSphere();
     c.lod = n ? new Mesh(geo, this.chunkMat) : null;
     c.full = undefined;
     if (c.lod) {
-      c.lod.castShadow = c.lod.receiveShadow = true;
+      c.lod.receiveShadow = true; c.lod.castShadow = !theme().build.shells?.bareCells;
       this.group.add(c.lod);
     } else geo.dispose();
   }
@@ -840,7 +923,7 @@ export class Town {
         if (mode === 'add') this.appendCell(q, s, anim, animTier);
         else {
           const og = oldCells![i]![s];
-          if (og) { anim.pos.push(...og.pos); anim.nor.push(...og.nor); anim.col.push(...og.col); anim.lit.push(...og.lit); anim.bid.push(...og.bid); anim.sm.push(...og.sm); }
+          if (og) { anim.pos.push(...og.pos); anim.nor.push(...og.nor); anim.col.push(...og.col); anim.lit.push(...og.lit); anim.bid.push(...og.bid); anim.sm.push(...og.sm); anim.srf.push(...og.srf); anim.suv.push(...og.suv); }
         }
       }
     });
@@ -897,8 +980,6 @@ export class Town {
     this.chunkMat.dispose();
     this.group.removeFromParent();
     this.group.clear();
-    this.contact?.geometry.dispose();
-    this.contactMat.dispose();
     this.material.dispose();
     this.occTex.dispose();
   }
@@ -906,7 +987,6 @@ export class Town {
   /** Advance animations (pop-in easeOutBack 220 ms, pop-out easeInQuad 120 ms) and rebuild dirty chunks. */
   update(now: number): void {
     this.glow.uTime.value = now / 1000;
-    if (this.contactDirty) this.buildContact();
     for (let i = this.anims.length - 1; i >= 0; i--) {
       const a = this.anims[i]!;
       const t = Math.min((now - a.t0) / a.dur, 1);

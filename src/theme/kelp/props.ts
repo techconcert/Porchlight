@@ -1,4 +1,4 @@
-// Kelp Hollow props (R13 #138 #143 first pass): nothing of the Bay's gardens survives. Glow lamps (a glass-free pod lamp on a steel stalk) in place of street lamps, a low rock-and-sea-grass edge in place of fences, floats and
+// Kelp Hollow props (R13 #138 #143 first pass): nothing of the Bay's gardens survives. Glow lamps (a glass-free pod lamp on a steel stalk) in place of street lamps, a fringe of sea grass and pebbles in place of fences, floats and
 // cargo boxes, sea-grass and rock patches in place of garden beds, anemone clusters in place of flowers, a steel seat, a sealed tank for the pond and fountain, a marked sub bay, and kelp stalks, sea fans and coral heads that
 // stand in for trees. Same builder contract as the Bay's (src/theme/bay/props.ts); a person is 0.26 tall.
 import { Builder, V, col, mulc, rnd, roundRect, circleSec, sweep, blob, beam } from '../geo';
@@ -7,9 +7,11 @@ import { events as bayEvents } from '../bay/events';
 import { decor as bayDecor, alongX, upright, rod, rr } from '../bay/decor';
 import { bayTheme } from '../bay';
 import { coatsRGB } from './palette';
+import { vents } from './vents';
+import { reefStyle, kelpStand, staghorn, seaFan } from './reef';
 
 const bayProps = bayTheme.props;
-const reg = col(0x7a8a86), regD = col(0x5e6e6c), printedD = col(0x8a9a94), alu = col(0xe8f4f6), aluD = col(0x5f6b73), white = col(0xe8f4f6), orange = col(0xff7aa8), panel = col(0x2e7d7a), rockC = col(0x7e8c86), lampC = col(0xffd9a0);
+const reg = col(0x7a8a86), printedD = col(0x8a9a94), alu = col(0xe8f4f6), aluD = col(0x5f6b73), white = col(0xe8f4f6), orange = col(0xff7aa8), panel = col(0x2e7d7a), rockC = col(0x7e8c86), lampC = col(0xffd9a0);
 
 /** A glow lamp on a short steel stalk (about 0.4 high): a ballast stone, a thin stalk, a rounded translucent pod; the glow is warm (the only warm light in the water). Returns the halo position. */
 function padLight(b: Builder, g: Builder, x: number, z: number): V {
@@ -19,13 +21,14 @@ function padLight(b: Builder, g: Builder, x: number, z: number): V {
   blob(g, [x, 0.375, z], [0.04, 0.05, 0.04], () => lampC, { rows: 3, cols: 8 });
   return [x, 0.375, z];
 }
-/** A low berm rail along x from x0 to x1 at depth z with a gap: a heaped mound of regolith with a marker post now and then (about 0.1 high). */
-function bermRail(b: Builder, x0: number, x1: number, z: number, g0: number, g1: number, lod = 0): void {
-  for (const [a, c] of [[x0, g0], [g1, x1]] as [number, number][]) {
-    if (c - a < 0.1) continue;
-    if (lod) { sweep(b, [[a, 0.015, z], [c, 0.015, z]], roundRect(0.1, 0.05, 0.02, 0), (_t, m) => mulc(reg, m % 4 === 3 ? 0.85 : 1), { up: [0, 1, 0], round: 0.5 }); continue; } // (distant: a plain low bar)
-    sweep(b, [[a, 0.0, z], [(a + c) / 2, 0.045, z], [c, 0.0, z]], roundRect(0.1, 0.07, 0.03, 1), (t, m) => mulc(reg, (m % 4 === 3 ? 0.85 : 1) * (0.92 + 0.14 * rnd(Math.round(t * 12), 6))), { up: [0, 1, 0], round: 0.7, scale: (t) => 0.7 + 0.5 * Math.sin(Math.PI * t) });
-    if (lod < 2) for (const px of [a + 0.03, c - 0.03]) { sweep(b, [[px, 0.03, z], [px, 0.14, z]], circleSec(0.007, 4), () => orange, { up: [1, 0, 0], round: 0.3 }); }
+/** In place of a fence: a few tufts of sea grass and pebbles along the line, none across the gap. Never a rail: straight grey bars on the sand read as debris. */
+function fringe(b: Builder, x0: number, x1: number, z: number, g0: number, g1: number, lod = 0): void {
+  if (lod >= 2) return;
+  for (let x = x0 + 0.05, k = 0; x < x1; x += 0.17, k++) {
+    if (x > g0 && x < g1) continue;
+    const seed = Math.round((x + z) * 100) + k, px = x + (rnd(seed, 1) - 0.5) * 0.08, pz = z + (rnd(seed, 2) - 0.5) * 0.08;
+    if (rnd(seed, 3) < 0.3) { blob(b, [px, 0.012, pz], [0.035, 0.026, 0.03], () => mulc(rockC, 0.9 + 0.3 * rnd(seed, 4)), { rows: 2, cols: 5 }); continue; }
+    for (let i = 0; i < (lod ? 2 : 4); i++) { const a = i * 2.2 + seed, h = 0.07 + 0.06 * rnd(seed, i); sweep(b, [[px, 0, pz], [px + Math.cos(a) * 0.015, h * 0.6, pz + Math.sin(a) * 0.015], [px + Math.cos(a) * 0.05, h, pz + Math.sin(a) * 0.05]], roundRect(0.018, 0.005, 0.002, 0), (t) => mulc(i % 2 ? kelpA : kelpB, 0.9 + 0.4 * t), { up: [Math.cos(a), 0, Math.sin(a)], round: 0.3, scale: (t) => 1 - 0.7 * t * t }); }
   }
 }
 /** A barrel sponge in place of the barrel (a fat vase with a dark mouth). */
@@ -37,7 +40,7 @@ function drum(b: Builder, x: number, z: number, lod = 0): void {
 function crate(b: Builder, x: number, y: number, z: number, s: number): void { beam(b, [x - s / 2, y + s / 2, z], [x + s / 2, y + s / 2, z], s, s, s * 0.2, (_t, m) => (m % 4 === 0 ? aluD : alu), { up: [0, 1, 0] }); }
 
 // ---------------------------------------------------------------------------------------------- reef props (in place of drums and crates)
-const spongeA = col(0xb85a8a), spongeB = col(0xe8a0c0), spongeC = col(0x9a8ae0), clamShell = col(0x7a9a98), clamMantle = col(0x3a6ac8), clamMantle2 = col(0x2fc0b0), tentacle = [col(0x5fd8c8), col(0xe8837a), col(0xc8a0f0)];
+const spongeA = col(0xc99a3e), spongeB = col(0xd8b45a), spongeC = col(0xe8d490), clamShell = col(0x7a9a98), clamMantle = col(0x3a6ac8), clamMantle2 = col(0x2fc0b0), tentacle = [col(0x5fd8c8), col(0xe8847e), col(0xf2c0ac)];
 /** A tube sponge cluster: three to five rounded open-topped tubes of different heights in magenta, pink or lilac (about 0.2 high at scale 1). */
 function sponge(b: Builder, x: number, z: number, s: number, lod: number, seed = 0): void {
   const c = [spongeA, spongeB, spongeC][seed % 3]!, n = lod >= 2 ? 2 : lod ? 3 : 4;
@@ -47,7 +50,7 @@ function sponge(b: Builder, x: number, z: number, s: number, lod: number, seed =
     if (lod < 2) blob(b, [px, h, pz], [r * 0.8, r * 0.25, r * 0.8], () => mulc(c, 0.4), { rows: 2, cols: lod ? 5 : 7 }); // the dark mouth
   }
 }
-/** A sea anemone: a fat foot with a crown of swaying tentacles, each with a bead tip (about 0.14 high at scale 1). */
+/** A sea anemone: a fat foot with a crown of swaying tentacles (about 0.14 high at scale 1). */
 function anemone(b: Builder, x: number, z: number, s: number, lod: number, seed = 0): void {
   const c = tentacle[seed % 3]!, foot = mulc(spongeC, 0.9);
   blob(b, [x, 0.035 * s, z], [0.06 * s, 0.04 * s, 0.06 * s], () => foot, { rows: 2, cols: lod ? 6 : 9 });
@@ -55,7 +58,6 @@ function anemone(b: Builder, x: number, z: number, s: number, lod: number, seed 
   for (let k = 0; k < n; k++) {
     const a = (k / n) * Math.PI * 2 + seed, r1 = 0.035 * s, r2 = (0.07 + 0.015 * rnd(seed, k)) * s, h = (0.12 + 0.03 * rnd(seed, k, 1)) * s;
     sweep(b, [[x + Math.cos(a) * r1, 0.06 * s, z + Math.sin(a) * r1], [x + Math.cos(a) * r2, 0.1 * s, z + Math.sin(a) * r2], [x + Math.cos(a) * r2 * 1.1, h + 0.04 * s, z + Math.sin(a) * r2 * 1.1]], circleSec(0.008 * s, lod ? 3 : 5), (t) => mulc(c, 0.85 + 0.3 * t), { up: [0, 1, 0], round: 0.5, scale: (t) => 1 - 0.5 * t });
-    if (lod === 0) blob(b, [x + Math.cos(a) * r2 * 1.1, h + 0.045 * s, z + Math.sin(a) * r2 * 1.1], [0.01 * s, 0.01 * s, 0.01 * s], () => mulc(c, 1.25), { rows: 2, cols: 5 });
   }
 }
 /** A giant clam: a wavy-edged grey shell half open, a bright blue or teal mantle between the valves (about 0.1 high at scale 1). `y` lifts it onto a surface. */
@@ -106,44 +108,23 @@ function bay(b: Builder, seed: number): void {
 }
 
 // ---------------------------------------------------------------------------------------------- trees: kelp, sea fans and coral heads
-const kelpA = col(0x2f8a68), kelpB = col(0x3fae80), fanA = col(0xf0709a), fanB = col(0xb85a8a), coralA = col(0xff709a), coralB = col(0x9a8ae0), coralC = col(0xf08ab8);
-/** The engine's tree kinds: conifer is a kelp stalk (a tall tapering stipe with long wavy blades; the engine sways it), round is a coral head (a lumpy dome of branching heads in coral, amber or magenta), blossom is a sea fan (a flat lace fan on a short stalk). */
+const kelpA = col(0x2f8a68), kelpB = col(0x3fae80), fanA = col(0x9a62a8), fanB = col(0xc4527a), coralA = col(0xe4714c), coralB = col(0xe89a4e), coralC = col(0xd45c5c);
+/** The engine's tree kinds: conifer is a dense stand of tall kelp (the signature plant, and what the Kelp tool plants), round is a branching coral, blossom is a sea fan. */
 function tree(b: Builder, kind: TreeKind, x: number, z: number, s: number, lod: number, seed = 1): void {
   const xf = b.xf;
   b.xf = (p) => xf([p[0] * s + x, p[1] * s, p[2] * s + z]);
   try {
-    if (kind === 'conifer') {
-      const blades = lod === 2 ? 2 : lod ? 3 : 4;
-      blob(b, [0, 0.02, 0], [0.06, 0.03, 0.06], () => regD, { rows: 2, cols: lod ? 5 : 7 }); // the holdfast
-      sweep(b, [[0, 0.02, 0], [0.02, 0.4, 0.01], [0, 0.8, 0]], circleSec(0.014, lod ? 4 : 6), (t) => mulc(kelpA, 0.85 + 0.2 * t), { up: [1, 0, 0], round: 0.4, scale: (t) => 1 - 0.55 * t });
-      for (let k = 0; k < blades; k++) { // long wavy blades along the stipe, with a bladder float at the base of each
-        const a = rnd(seed, k) * Math.PI * 2, y0 = 0.25 + 0.14 * k, len = 0.3 + 0.14 * rnd(seed, k, 1), nz = lod ? 3 : 5;
-        sweep(b, Array.from({ length: nz }, (_, i) => { const t = i / (nz - 1); return [Math.cos(a) * (0.02 + 0.12 * t) + 0.02 * Math.sin(t * 6 + k), y0 + len * t, Math.sin(a) * (0.02 + 0.12 * t)] as V; }), roundRect(0.05, 0.006, 0.002, 0), (t) => mulc(kelpB, 0.8 + 0.3 * t), { up: [Math.cos(a), 0, Math.sin(a)], round: 0.3, scale: (t) => 1 - 0.7 * t * t });
-        if (lod === 0) blob(b, [Math.cos(a) * 0.02, y0, Math.sin(a) * 0.02], [0.011, 0.014, 0.011], () => mulc(kelpB, 1.2), { rows: 2, cols: 5 });
-      }
-      return;
-    }
-    if (kind === 'blossom') { // a sea fan
-      sweep(b, [[0, 0, 0], [0, 0.07, 0], [0, 0.11, 0]], circleSec(0.012, lod ? 4 : 6), () => regD, { up: [1, 0, 0], round: 0.4 });
-      const rot = rnd(seed, 3) * Math.PI, ca = Math.cos(rot), sa = Math.sin(rot), col2 = rnd(seed, 4) < 0.5 ? fanA : fanB;
-      blob(b, [0, 0.27, 0], [0.19 * ca + 0.02, 0.17, 0.19 * sa + 0.02], (i) => mulc(col2, 0.85 + 0.2 * (1 - i / 3)), { rows: lod ? 2 : 3, cols: lod ? 7 : 12 });
-      if (lod === 0) for (let k = -2; k <= 2; k++) sweep(b, [[0, 0.1, 0], [k * 0.07 * ca, 0.28, k * 0.07 * sa], [k * 0.1 * ca, 0.4, k * 0.1 * sa]], circleSec(0.004, 4), () => mulc(col2, 1.15), { up: [0, 1, 0], round: 0.3 });
-      return;
-    }
-    const cc = [coralA, coralB, coralC][seed % 3]!, n = lod === 2 ? 2 : lod ? 3 : 5; // a coral head: a cluster of lumpy lobes
-    blob(b, [0, 0.01, 0], [0.34, 0.03, 0.34], () => regD, { rows: 2, cols: lod ? 6 : 10 });
-    for (let k = 0; k < n; k++) {
-      const a = (k / n) * Math.PI * 2 + rnd(seed, k), d = k ? 0.17 * (0.6 + 0.4 * rnd(seed, k, 2)) : 0, r = (k ? 0.12 : 0.2) * (0.8 + 0.4 * rnd(seed, k, 3));
-      blob(b, [Math.cos(a) * d, 0.06 + r * 0.7, Math.sin(a) * d], [r, r * 0.85, r], (i) => mulc(cc, 0.82 + 0.28 * (1 - i / 3)), { rows: lod ? 2 : 3, cols: lod ? 6 : 9 });
-    }
+    if (kind === 'conifer') kelpStand(b, 1.75 - 0.12 * (seed % 3), seed + 2, lod);
+    else if (kind === 'blossom') seaFan(b, 0, 0, 1.5, seed % 2 ? fanA : fanB, seed, lod);
+    else staghorn(b, 0, 0, 1.35, [coralA, coralB, coralC][seed % 3]!, seed, lod);
   } finally { b.xf = xf; }
 }
 
-/** The kelp and coral glow faintly at night (bioluminescence): a slightly larger additive shell on the coral heads. */
+/** The coral tips glow faintly at night (bioluminescence). */
 function treeGlow(b: Builder, kind: TreeKind, lod: number): boolean {
   if (kind !== 'round' || lod === 2) return false;
   const tint = col(0x2fa890);
-  blob(b, [0, 0.19, 0], [0.22, 0.17, 0.22], (i) => mulc(tint, 0.4 + 0.5 * (1 - i / 3)), { rows: lod ? 2 : 3, cols: lod ? 8 : 12 });
+  for (let k = 0; k < 4; k++) blob(b, [0.2 * Math.cos(k * 1.7), 0.4 - 0.04 * k, 0.2 * Math.sin(k * 1.7)], [0.035, 0.035, 0.035], () => tint, { rows: 2, cols: lod ? 4 : 6 });
   return true;
 }
 // ---------------------------------------------------------------------------------------------- street decor: wall frame (wall surface z = 0, +z out)
@@ -204,5 +185,6 @@ export const events: EventKit = { ...bayEvents, stalls: 4, stall, boxes: 1, wind
 export const props: PropKit = {
   ...bayProps,
   coats: coatsRGB,
-  sway: true, tree, treeGlow, lamp: padLight, fence: bermRail, barrel: drum, crate: (b: Builder, x: number, y: number, z: number, sz: number) => clam(b, x, y, z, sz * 9, 0, Math.round((x + z) * 100)), vegBed: rocks, flowers: pebbles, bench: seat, pond, fountain, hitch: bay, decor,
+  yard: reefStyle({ sponge, anemone, clam }), treeVariants: 1,
+  sway: true, plantKind: 1, vents, tree, treeGlow, lamp: padLight, fence: fringe, barrel: drum, crate: (b: Builder, x: number, y: number, z: number, sz: number) => clam(b, x, y, z, sz * 9, 0, Math.round((x + z) * 100)), vegBed: rocks, flowers: pebbles, bench: seat, pond, fountain, hitch: bay, decor,
 };

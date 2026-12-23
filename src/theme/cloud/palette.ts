@@ -10,16 +10,16 @@ export const CL = { canvas: 0xe9dcc0, timber: 0x7a5230, brass: 0xb5893a, steel: 
 const bp = bayTheme.palette;
 const rgb = (hex: number) => new Color(hex).toArray() as RGB;
 
+// Pale plaster under soft blue, coral and cream roofs: light, airy colours no other world uses.
 export const wallFamilies: readonly WallFamily[] = [
-  { name: 'Whitewash', tones: [0xf4eedc, 0xece4cf, 0xf8f3e6], weight: 40, pale: true },
-  { name: 'Grey stone', tones: [0xa8a69e, 0x9a9890, 0xb4b2aa], weight: 22 },
-  { name: 'Canvas', tones: [0xe9dcc0, 0xdfd0b0, 0xefe4cc], weight: 14 },
-  { name: 'Sage wash', tones: [0xb8c4a0, 0xaab792, 0xc4cfae], weight: 6 },
-  { name: 'Sky wash', tones: [0xb4cce0, 0xa6c0d6, 0xc2d6e6], weight: 6, cool: true },
-  { name: 'Ox-blood', tones: [0x8a4a3c, 0x7c4034, 0x985646], weight: 4 },
+  { name: 'Whitewash', tones: [0xf6f1e4, 0xefe9da, 0xfaf6ec], weight: 42, pale: true },
+  { name: 'Cream plaster', tones: [0xf0e0bc, 0xe9d7b0, 0xf4e7c8], weight: 22 },
+  { name: 'Blush plaster', tones: [0xefd3c4, 0xe8c8b8, 0xf3dccf], weight: 14 },
+  { name: 'Sky wash', tones: [0xcfe0ec, 0xc2d6e6, 0xdae8f1], weight: 14, cool: true },
+  { name: 'Sage wash', tones: [0xd3dcc0, 0xc8d2b4, 0xdee5ce], weight: 8 },
 ];
 export const roofColours: readonly RoofColour[] = [
-  { name: 'Slate', rgb: 0x4a5561, weight: 46 }, { name: 'Dark shingle', rgb: 0x5e4630, weight: 34 }, { name: 'Weathered silver', rgb: 0x8a9096, weight: 20 },
+  { name: 'Sky blue', rgb: 0x93a6b6, weight: 40 }, { name: 'Coral', rgb: 0xc77d6b, weight: 34 }, { name: 'Cream', rgb: 0xd8ba82, weight: 26 },
 ];
 const stones = [0xa8a69e, 0x9a9890, 0xb4b2aa, 0x8c8a82, 0xa09c90];
 const coats = [0x7a6a52, 0x4e5a63, 0xc9a66b, 0x8a4a3c, 0x5a6a52, 0xe9dcc0, 0x3a4a6a, 0x6a5a48, 0x9a7a4a];
@@ -29,8 +29,8 @@ const cars = [0xe9dcc0, 0xc9a66b, 0x9cc9e8, 0xb5893a, 0xf4eedc, 0x8a4a3c];
 const colours = {
   ...bp,
   sky: CL.sky, water: 0x6cc0cc, hover: CL.lamp, roofs: roofColours.map((r) => r.rgb),
-  timber: 0x5e4129, beam: 0x4a3220, plank: 0xb89868, stone: 0xa8a69e, mortar: 0x7a7870, stones: stones,
-  iron: CL.steel, rib: CL.brass, trim: CL.cream, glass: 0x9cc0d8, door: 0x4a6a58, garage: 0x6a5238, shutter: 0x4a7a58, chimney: 0x8a8880,
+  timber: 0xc9b193, beam: 0x967a5c, plank: 0xb89868, stone: 0xa8a69e, mortar: 0x7a7870, stones: stones,
+  iron: CL.steel, rib: CL.brass, trim: CL.cream, glass: 0x9cc0d8, door: 0x67828f, garage: 0x9a7a56, shutter: 0x8097a6, chimney: 0x8a8880,
   leaf: 0x4f7a50, awning: 0xe9dcc0, bay: CL.brass, lamp: CL.lamp, pool: CL.lamp,
   coats, pants, skin: bp.skin, cars, tail: 0xff8a50, road: 0xa8a090, sidewalk: 0xb8b0a0, curb: 0xa09888, line: 0x98907e,
   sun: 0xfff4de, skyLight: 0xdceaf6, groundLight: 0xb8c4a0, ui: 0x4e5a63, uiBg: 0xf4eedc,
@@ -69,7 +69,7 @@ const baked: Baked = {
 
 export const palette: Palette = {
   ...bp, ...colours,
-  paleChance: { tower: 0.2, tall: 0.1, other: 0.08 }, twoToneChance: 0.35, roofWallLuma: 0.06, wallFamilies, roofColours,
+  paleChance: { tower: 0.2, tall: 0.1, other: 0.08 }, twoToneChance: 0.35, roofWallLuma: 0.04, wallFamilies, roofColours,
   colourExclusions: [], skyKeys, ground, sea, sand: SAND, wet, bed: 0x8a8880, baked,
 };
 export const coatsRGB: RGB[] = coats.map(col);

@@ -16,10 +16,14 @@ import { residents } from './residents';
 import { props, events } from './props';
 import { sites } from './sites';
 import { building, ground } from './kit';
+import { shells } from './shells';
+import { setRoundR } from '../bay/kit/round';
+
+setRoundR(0.9); // rounder module plans (capsules, not octagons)
 
 const sky: SkyKit = { kind: 'space', keys: palette.skyKeys };
-/** A cratered rusty plain: pale printed-regolith band round the land, gentle swells with craters, fading into the dusty haze. No water of any kind. */
-const surround: SurroundKit = { ...bayTheme.surround, kind: 'plain', plain: 0x9c6b4e, dunes: { crest: 0xa8765a, trough: 0x8e6046, salt: 0xb8a58c, haze: 0xc9a27e, craters: { count: 16 } }, water: palette.sea, shore: { sand: palette.sand, wet: palette.wet, bed: palette.bed } };
+/** A cratered rusty plain: the land's own ground running into gentle swells with craters, fading into the dusty haze. No water of any kind. */
+const surround: SurroundKit = { ...bayTheme.surround, kind: 'plain', plain: 0x9c6b4e, dunes: { crest: 0xa8765a, trough: 0x8e6046, haze: 0xc9a27e, craters: { count: 16 } }, water: palette.sea, shore: { sand: palette.sand, wet: palette.wet, bed: palette.bed } };
 const openSea: OpenSeaKit = { islets: false, cottages: false, lighthouse: false, boats: false, seaLife: false, wildlife: false, ferry: false };
 
 /** Storeys: low and bunkered: one deck, or a two-deck cylinder (capped at 2); Generate builds separate pods of 1 to 3 cells. */
@@ -28,11 +32,12 @@ function floorsAt(n: number): number { return n < 0.78 ? 1 : 2; }
 export const reddustTheme: Theme = {
   ...bayTheme,
   id: 'reddust',
+  surfaces: { roof: ['metal', 'metal', 'metal', 'metal'], wall: 'metal', stone: 'rubble', plank: 'metal', walk: 'metal', road: 'none', ground: 'sand' },
   palette, sky, surround, openSea, sound, tools, text, keeps, ambience, mobility, residents, events, sites,
   trades: tradeKit,
   kit: { ...bayTheme.kit, building, ground },
   // flat shielded roofs, no chimneys, no spires, sintered tracks with berm-edged rover bays in place of painted ones
-  build: { ...bayTheme.build, spires: false, chimney: { gable: 0, hip: 0 }, floorsAt, plots: { max: 2, rare: 0.3 }, lane: { unpaved: true } },
+  build: { ...bayTheme.build, spires: false, chimney: { gable: 0, hip: 0 }, floorsAt, plots: { max: 2, rare: 0.3 }, lane: { unpaved: true }, shells },
   piers: { plain: true, pad: true },
   props,
 };

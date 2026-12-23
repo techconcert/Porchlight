@@ -4,6 +4,9 @@ import { canonicalKinds, statesOf, type States } from '../../../modules/select';
 import { DISTRICT_SIZE } from '../../../config';
 import { rules } from '../rules';
 import { districtOf, shingleOfDistrict } from '../../../town/district';
+import { setShells } from './roof2';
+
+setShells(false); // (these check the per-cell templates the other worlds draw)
 
 const roofStates = canonicalKinds().map((k) => statesOf(k) as States).filter((s) => s.includes(1));
 
@@ -39,7 +42,7 @@ describe('dormers and chimneys', () => {
     }
     expect(dormers).toBeGreaterThan(20); // the test is not vacuous
     expect(chimneys).toBeGreaterThan(20);
-  }, 180000); // thousands of templates: roofs build slowly (slab, rim, normals) and rounded corners (round.ts) add cuts; about 60 s
+  }, 300_000); // thousands of templates: roofs build slowly (slab, rim, normals) and rounded corners (round.ts) add cuts; about 60 s
 });
 
 describe('shingle assignment in a town', () => {

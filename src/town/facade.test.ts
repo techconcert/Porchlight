@@ -35,7 +35,7 @@ describe('scale bible', () => {
   it('keeps the ratios: hatchback 2.3 P long, 0.98 P wide; lane 1.2 x car width; door 1.9 P, person 1.3 P; sidewalk holds two people', () => {
     expect(CAR_L /UNIT).toBeCloseTo(2.3, 5);
     expect(CAR_W /UNIT).toBeCloseTo(0.98, 5);
-    expect(LANE_W / CAR_W).toBeCloseTo(1.2, 5);
+    expect(LANE_W / CAR_W).toBeCloseTo(1.45, 5);
     expect(DOOR_H /UNIT).toBeCloseTo(1.9, 5);
     expect(SIDEWALK_M / PERSON_H).toBeGreaterThanOrEqual(1);
     expect(FLOOR_HEIGHT).toBeGreaterThan(DOOR_H);
