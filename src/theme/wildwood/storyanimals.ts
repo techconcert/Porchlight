@@ -159,7 +159,7 @@ export const acornStash: StoryProp = {
 const TOP = 0.02 - WATER_Y, LR = 0.17, LL = 1.15;
 export const logBridge: StoryProp = {
   id: 'logbridge', label: 'Log bridge', cells: 1, where: 'stream', rest: [70, 160], length: 31, hours: [[6, 20]],
-  deck: (x, z) => (Math.abs(x) < LL + 0.05 && Math.abs(z) < 0.3 ? TOP : undefined),
+  deck: (x, z) => (Math.abs(x) < LL + 0.05 && Math.abs(z) < 0.6 ? TOP : undefined),
   icon: icon('M3 9h15M3 15h15M18 9a2 3 0 1 0 0 6 2 3 0 1 0 0-6M2 20q3-3 6 0t6 0 6 0'),
   build(b) { // a bed of stones on each bank for the log's ends
     for (const s of [-1, 1]) for (const d of [-1, 0, 1]) ball(b, [s * (LL + 0.06 - 0.07 * Math.abs(d)), TOP - 0.19, d * 0.22], [0.15, 0.14, 0.13], col(d ? 0xaaa398 : 0x8f897f), 3, 7);
@@ -188,11 +188,11 @@ export const logBridge: StoryProp = {
     const rock = t > 16.4 && t < 18 ? 0.18 * Math.sin((t - 16.4) * 14) : 0;
     s.part('log').turn(0, 0, rock).turn(18, 18.4, 0.55).turn(24, 26, -0.55);
     // both in the water: down they go, heads out, and a long shake
-    for (const a of [deer, badger]) a.lift(18.2, 18.7, -TOP - 0.02).lift(26.4, 27, 0);
+    for (const [a, x] of [[deer, -0.36], [badger, 0.34]] as const) a.walk(18.2, 18.7, [[x, 0.46]]).look(x, 2, 18.7).lift(18.2, 18.7, -TOP - 0.05).lift(26.4, 26.9, 0);
     deer.pose('sleep', 18.2, 22).pose('fall', 18.2, 18.9).look(-0.36, 2, 22).walk(26.6, 29.4, [[-1.3, 0.3], [-2.4, 0.2]]);
     badger.pose('sleep', 18.2, 22).pose('fall', 18.3, 19.1).look(0.34, 2, 22).walk(26.8, 29.6, [[1.3, 0.3], [2.4, 0.2]]);
     for (let k = 0; k < 8; k++) { deer.look(-0.36 + (k % 2 ? 1 : -1), 1.2, 22.4 + k * 0.45); badger.look(0.34 + (k % 2 ? -1 : 1), 1.2, 22.4 + k * 0.45); }
-    for (const x of [-0.36, 0.34]) { for (let k = 0; k < 3; k++) s.puff(x + (k - 1) * 0.12, 0.1 + 0.08 * k, 0.05, 18.4 + k * 0.15, 'splash'); for (let k = 22.4; k < 25.6; k += 0.5) s.puff(x, 0.34, 0, k, 'splash'); }
+    for (const x of [-0.36, 0.34]) { for (let k = 0; k < 3; k++) s.puff(x + (k - 1) * 0.12, 0.1 + 0.08 * k, 0.45, 18.4 + k * 0.15, 'splash'); for (let k = 22.4; k < 25.6; k += 0.5) s.puff(x, 0.34, 0.46, k, 'splash'); }
     s.sound('splash', 18.4);
   },
 };

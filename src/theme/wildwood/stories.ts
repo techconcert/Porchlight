@@ -115,7 +115,7 @@ const campsite: StoryProp = {
     s.part('loaf').hide(17, 37); s.part('cheese').hide(19, 37); s.part('cake').hide(21, 37);
     for (let k = 15.6; k < 21.5; k += 0.8) s.puff(sx * 0.12, 0.14, PICNIC[1], k, 'dust');
     // the burp: a great green-cream cloud rolls out of the mouth, swells and goes
-    s.part('burp').hide(0, 23.8).hide(25.8, 37).move(0, 0, sx * 0.02, 0.5, PICNIC[1] + 0.1).move(23.8, 25.6, -sx * 0.5, 0.5, 0.25).scale(23.8, 24.4, 3.2).scale(25, 25.8, 0.2);
+    s.part('burp').hide(0, 23.8).hide(25.8, 37).move(0, 0, sx * 0.02, 0.5, PICNIC[1] + 0.1).move(23.8, 25.6, -sx * 0.5, 0.5, 0.25).scale(23.8, 24.4, 2.5).scale(25, 25.8, 0.2);
     for (let k = 0; k < 4; k++) s.puff(sx * 0.1, 0.55, PICNIC[1] + 0.2, 23.8 + 0.2 * k, 'dust');
     s.sound('growl', 11); s.sound('burp', 23.9);
   },

@@ -643,7 +643,7 @@ const project = (v: number, y = 0): [number, number] => {
 if (import.meta.env.DEV) {
   const stories = {
     get list() { return [...(show?.standing.values() ?? [])].map((s) => ({ v: s.v, i: s.i, id: s.prop.id, length: s.prop.length, t: s.t, x: s.spot.x, z: s.spot.z, yaw: s.spot.yaw, entry: s.spot.entry, y: standY(show!.land, s.spot.x, s.spot.z, w.groundAt) })); },
-    props: () => theme().stories?.props.map((p) => ({ id: p.id, length: p.length })) ?? [],
+    props: () => theme().stories?.props.map((p) => ({ id: p.id, length: p.length, where: p.where })) ?? [],
     add: (v: number, i: number) => { const ok = !!show?.add(v, i); if (ok) refreshProps(); return ok; },
     /** Put prop i on the first good spot near the middle; returns the vertex or -1. */
     place: (i: number) => {
