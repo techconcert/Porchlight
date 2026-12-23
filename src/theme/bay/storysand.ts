@@ -16,11 +16,11 @@ const SAND = col(0xf0d49a), WET = col(0xe2b064), WETTER = col(0xc28c48), HOLE = 
 const grain = (x: number, z: number) => 1 + 0.05 * Math.sin(x * 41 + z * 17) * Math.sin(z * 37 - x * 13);
 /** The sand patch: a soft ragged outline, wetter and darker towards the sea (+z). */
 function beach(b: Builder, lod: number): void {
-  const R = lod === 0 ? 14 : 5, C = lod === 0 ? 56 : 16;
+  const R = lod === 0 ? 14 : 5, C = lod === 0 ? 56 : 32;
   b.add(Array.from({ length: R + 1 }, (_, i) => Array.from({ length: C + 1 }, (_, j): V => {
     const k = i / R, a = (j / C) * TAU, w = 1 + 0.05 * Math.sin(a * 3 + 1) + 0.015 * Math.sin(a * 7), s = Math.sin(a), c = Math.cos(a);
     // the side towards the sea (+z) is squarer and longer, so the sand runs down to the water
-    const f = Math.max(0, c), x = Math.sign(s) * Math.abs(s) ** (1 - 0.35 * f) * 1.3 * w * k, z = 0.05 + Math.sign(c) * Math.abs(c) ** (1 - 0.3 * f) * (c > 0 ? 1.55 : 1.05) * w * k;
+    const f = Math.max(0, c), x = Math.sign(s) * Math.abs(s) ** (1 - 0.35 * f) * 1.3 * w * k, z = 0.05 + Math.sign(c) * Math.abs(c) ** (1 - 0.3 * f) * (c > 0 ? 1.65 : 1.05) * w * k;
     return [x, 0.022 * (1 - k ** 4) - 0.008 + 0.004 * Math.sin(x * 13 + z * 5) * Math.sin(z * 17), z];
   })), (_i, _j, p) => mulc(mixc(SAND, WET, Math.min(1, Math.max(0, (p[2] - 0.8) * 1.3))), grain(p[0], p[2])), { out: [0, 1, 0], group: 'sand' });
 }

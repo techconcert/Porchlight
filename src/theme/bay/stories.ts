@@ -3,7 +3,8 @@ import type { StoryKit } from '../stories';
 import { icecream } from './storyfood';
 import { picnic } from './storypicnic';
 import { busker } from './storyfun';
+import { thinned } from './storykit';
 import { kitespot } from './storyplay';
 import { sandcastle } from './storysand';
 
-export const bayStories: StoryKit = { props: [picnic, icecream, busker, sandcastle, kitespot] };
+export const bayStories: StoryKit = { props: [picnic, icecream, busker, sandcastle, kitespot].map(thinned) };
