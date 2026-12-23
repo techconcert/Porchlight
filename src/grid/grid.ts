@@ -349,18 +349,17 @@ export function locateQuad(g: Grid, x: number, y: number): number {
 
 /** World-space-free point helpers: bilinear inverse inside quad q, returns (u, v) in [0,1]. */
 export function quadParams(g: Grid, q: number, x: number, y: number): [number, number] {
-  const c = [0, 1, 2, 3].map((i) => g.quads[q * 4 + i]! * 2);
-  const px = (i: number) => g.positions[c[i]!]!;
-  const py = (i: number) => g.positions[c[i]! + 1]!;
+  const Q = g.quads, P = g.positions, a = Q[q * 4]! * 2, b = Q[q * 4 + 1]! * 2, c = Q[q * 4 + 2]! * 2, d = Q[q * 4 + 3]! * 2;
+  const x0 = P[a]!, y0 = P[a + 1]!, x1 = P[b]!, y1 = P[b + 1]!, x2 = P[c]!, y2 = P[c + 1]!, x3 = P[d]!, y3 = P[d + 1]!;
   let u = 0.5, v = 0.5;
   for (let it = 0; it < 6; it++) {
-    const w = [(1 - u) * (1 - v), u * (1 - v), u * v, (1 - u) * v];
-    const fx = w[0]! * px(0) + w[1]! * px(1) + w[2]! * px(2) + w[3]! * px(3) - x;
-    const fy = w[0]! * py(0) + w[1]! * py(1) + w[2]! * py(2) + w[3]! * py(3) - y;
-    const dxu = (1 - v) * (px(1) - px(0)) + v * (px(2) - px(3));
-    const dxv = (1 - u) * (px(3) - px(0)) + u * (px(2) - px(1));
-    const dyu = (1 - v) * (py(1) - py(0)) + v * (py(2) - py(3));
-    const dyv = (1 - u) * (py(3) - py(0)) + u * (py(2) - py(1));
+    const w0 = (1 - u) * (1 - v), w1 = u * (1 - v), w2 = u * v, w3 = (1 - u) * v;
+    const fx = w0 * x0 + w1 * x1 + w2 * x2 + w3 * x3 - x;
+    const fy = w0 * y0 + w1 * y1 + w2 * y2 + w3 * y3 - y;
+    const dxu = (1 - v) * (x1 - x0) + v * (x2 - x3);
+    const dxv = (1 - u) * (x3 - x0) + u * (x2 - x1);
+    const dyu = (1 - v) * (y1 - y0) + v * (y2 - y3);
+    const dyv = (1 - u) * (y3 - y0) + u * (y2 - y1);
     const det = dxu * dyv - dxv * dyu;
     if (Math.abs(det) < 1e-12) break;
     u -= (fx * dyv - fy * dxv) / det;

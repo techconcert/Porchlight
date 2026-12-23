@@ -46,6 +46,7 @@ export class NearMesh {
   readonly mesh: Mesh;
   private geo = new BufferGeometry();
   private cap = 0;
+  private held: QGeo[] = [];
   count = 0;
   constructor(material: Material, cast: boolean) {
     this.mesh = new Mesh(this.geo, material);
@@ -57,16 +58,22 @@ export class NearMesh {
   set(parts: QGeo[]): void {
     let n = 0;
     for (const p of parts) n += vertsOf(p);
-    if (n > this.cap || !this.cap) {
+    const grown = n > this.cap || !this.cap;
+    if (grown) {
       this.cap = Math.max(4096, Math.ceil(n * 1.5));
       this.geo.dispose();
       for (const [name, , size] of QATTRS) this.geo.setAttribute(name, new Float32BufferAttribute(new Float32Array(this.cap * size), size));
     }
+    // Only from the first part that changed: what stands before it is in the buffers (and on the GPU) already, and copying a whole town after one click is felt.
+    let same = 0, from = 0;
+    while (!grown && same < parts.length && parts[same] === this.held[same]) from += vertsOf(parts[same++]!);
+    this.held = parts.slice();
     for (const [name, key, size] of QATTRS) {
       const a = this.geo.getAttribute(name) as Float32BufferAttribute, arr = a.array as Float32Array;
-      let o = 0;
-      for (const p of parts) { arr.set(p[key], o); o += p[key].length; }
-      a.clearUpdateRanges(); a.addUpdateRange(0, n * size); a.needsUpdate = true;
+      let o = from * size;
+      for (let i = same; i < parts.length; i++) { arr.set(parts[i]![key], o); o += parts[i]![key].length; }
+      const start = Math.min(from * size, a.updateRanges[0]?.start ?? Infinity); // (a set since the last frame drawn is not on the GPU yet)
+      a.clearUpdateRanges(); a.addUpdateRange(start, n * size - start); if (n > from) a.needsUpdate = true;
     }
     this.count = n;
     this.geo.setDrawRange(0, n);

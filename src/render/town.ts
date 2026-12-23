@@ -679,7 +679,11 @@ export class Town {
   private chunkMat!: MeshLambertMaterial;
 
   private toQ(g: Geo): QGeo {
-    const d = g.det, cat = <K extends keyof Geo & ('pos' | 'nor' | 'col' | 'lit' | 'bid' | 'sm' | 'srf' | 'suv')>(k: K) => Float32Array.from(d ? [...g[k], ...d[k]] : g[k]);
+    const d = g.det, cat = <K extends keyof Geo & ('pos' | 'nor' | 'col' | 'lit' | 'bid' | 'sm' | 'srf' | 'suv')>(k: K) => {
+      const a = new Float32Array(g[k].length + (d?.[k].length ?? 0)); // (`set`, not a spread through the iterator: this is every vertex of the town)
+      a.set(g[k]); if (d) a.set(d[k], g[k].length);
+      return a;
+    };
     return { pos: cat('pos'), nor: cat('nor'), col: cat('col'), lit: cat('lit'), bid: cat('bid'), sm: cat('sm'), srf: cat('srf'), suv: cat('suv'), core: d ? g.pos.length / 3 : undefined };
   }
 

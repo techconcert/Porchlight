@@ -47,18 +47,32 @@ export const canopyGap = (a: number, b: number) => a + b - CANOPY_OVERLAP * Math
 
 /** Is the point (x, y) inside the dual cell of vertex v: the union, over the quads at v, of the quarter (v, mid of the next edge, quad centre, mid of the previous edge)? */
 export function inCell(grid: Grid, v: number, x: number, y: number): boolean {
-  const P = grid.positions;
+  // (no arrays: the generator asks this for every dart of every clump)
+  const P = grid.positions, Q = grid.quads, vx = P[v * 2]!, vy = P[v * 2 + 1]!;
   for (const q of grid.vertexQuads[v]!) {
-    const ids = [0, 1, 2, 3].map((k) => grid.quads[q * 4 + k]!), i = ids.indexOf(v), nx = ids[(i + 1) % 4]!, pv = ids[(i + 3) % 4]!;
-    const poly = [v, 0, 1, 2].map((_, k) => k === 0 ? [P[v * 2]!, P[v * 2 + 1]!] : k === 1 ? [(P[v * 2]! + P[nx * 2]!) / 2, (P[v * 2 + 1]! + P[nx * 2 + 1]!) / 2] : k === 2 ? [ids.reduce((a, u) => a + P[u * 2]!, 0) / 4, ids.reduce((a, u) => a + P[u * 2 + 1]!, 0) / 4] : [(P[v * 2]! + P[pv * 2]!) / 2, (P[v * 2 + 1]! + P[pv * 2 + 1]!) / 2]);
+    const o = q * 4, i = Q[o] === v ? 0 : Q[o + 1] === v ? 1 : Q[o + 2] === v ? 2 : 3, nx = Q[o + ((i + 1) & 3)]!, pv = Q[o + ((i + 3) & 3)]!;
+    const x1 = (vx + P[nx * 2]!) / 2, y1 = (vy + P[nx * 2 + 1]!) / 2, x3 = (vx + P[pv * 2]!) / 2, y3 = (vy + P[pv * 2 + 1]!) / 2;
+    const x2 = (P[Q[o]! * 2]! + P[Q[o + 1]! * 2]! + P[Q[o + 2]! * 2]! + P[Q[o + 3]! * 2]!) / 4, y2 = (P[Q[o]! * 2 + 1]! + P[Q[o + 1]! * 2 + 1]! + P[Q[o + 2]! * 2 + 1]! + P[Q[o + 3]! * 2 + 1]!) / 4;
     let inside = false;
-    for (let a = 0, b = 3; a < 4; b = a++) {
-      const [ax, ay] = poly[a]!, [bx, by] = poly[b]!;
-      if ((ay! > y) !== (by! > y) && x < ((bx! - ax!) * (y - ay!)) / (by! - ay!) + ax!) inside = !inside;
-    }
+    if ((vy > y) !== (y3 > y) && x < ((x3 - vx) * (y - vy)) / (y3 - vy) + vx) inside = !inside;
+    if ((y1 > y) !== (vy > y) && x < ((vx - x1) * (y - y1)) / (vy - y1) + x1) inside = !inside;
+    if ((y2 > y) !== (y1 > y) && x < ((x1 - x2) * (y - y2)) / (y1 - y2) + x2) inside = !inside;
+    if ((y3 > y) !== (y2 > y) && x < ((x2 - x3) * (y - y3)) / (y2 - y3) + x3) inside = !inside;
     if (inside) return true;
   }
   return false;
+}
+
+/** A clump with nothing around it depends on the grid, the world's tree sizes and its arguments only, and the generator's coverage asks for the same ones over and over (Wildwood: ten seconds of darts). */
+const clumpCache = new WeakMap<Grid, { sizes: object; of: Map<string, ClumpTree[]> }>();
+function loneClump(grid: Grid, nbrs: number[][], v: number, salt: number, main: 0 | 1 | 2, n: number, bias: number): ClumpTree[] {
+  const sizes = theme().props.treeSizes;
+  let c = clumpCache.get(grid);
+  if (!c || c.sizes !== sizes) clumpCache.set(grid, (c = { sizes, of: new Map() }));
+  const key = `${v},${salt},${main},${n},${bias}`;
+  let hit = c.of.get(key);
+  if (!hit) c.of.set(key, (hit = clump(grid, nbrs, v, salt, main, n, bias)));
+  return hit;
 }
 
 /**
@@ -179,7 +193,7 @@ export function placeProps(grid: Grid, occ: Occupancy, nbrs: number[][], buildin
     const x = P[v * 2]!, y = P[v * 2 + 1]!;
     // A planted vertex holds a clump of 3 to 5 trees of the planted kind (mostly), a grove spot its own clump; both stay inside the vertex's dual cell.
     const plant = planted.get(v);
-    const group = plant !== undefined ? clump(grid, nbrs, v, 91, plant, 3 + Math.floor(unit(v, 16) * 3), 0.5) : spots.has(v) && treeClear(grid, occ, nbrs, v) ? spots.get(v) : undefined;
+    const group = plant !== undefined ? loneClump(grid, nbrs, v, 91, plant, 3 + Math.floor(unit(v, 16) * 3), 0.5) : spots.has(v) && treeClear(grid, occ, nbrs, v) ? spots.get(v) : undefined;
     if (group && (plant !== undefined || !plaza.has(v))) { for (const t of group) out.trees.push({ v, ...t }); continue; }
     if (plaza.has(v)) continue;
     if (unit(v, 21) >= GARDEN_CHANCE || nbrs[v]!.some((n) => spots.has(n) && treeClear(grid, occ, nbrs, n))) continue; // no garden right beside a grove spot
@@ -195,7 +209,7 @@ export function placeProps(grid: Grid, occ: Occupancy, nbrs: number[][], buildin
     const have = new Set(out.trees.map((t) => t.v)), gard = new Set(out.gardens.map((g) => g.v));
     for (let v = 0; v < grid.vertexCount; v++) {
       if (have.has(v) || gard.has(v) || !free(v) || plaza.has(v) || !nbrs[v]!.every((n) => occ.floors(n) > 0 || occ.ground(n) === 0) || unit(v, 61) >= 0.85) continue; // (a den is a low mound: trees may stand right beside one, never beside a trail or stream)
-      for (const t of clump(grid, nbrs, v, 95, Math.floor(unit(v, 67) * 3) as 0 | 1 | 2, 3 + Math.floor(unit(v, 62) * 4), 0.5)) out.trees.push({ v, ...t });
+      for (const t of loneClump(grid, nbrs, v, 95, Math.floor(unit(v, 67) * 3) as 0 | 1 | 2, 3 + Math.floor(unit(v, 62) * 4), 0.5)) out.trees.push({ v, ...t });
     }
   }
   // A world may re-plant the generated trees for the picture (Wildwood's groves and glades): planted and courtyard trees stay, and the generator (dressed false) never sees it.

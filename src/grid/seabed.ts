@@ -48,42 +48,41 @@ export const depthAt = (s: number) => SEA_Y - bedAt(s);
 
 /** Squared Euclidean distance (in cells) from every cell to the nearest `site` cell (Felzenszwalb and Huttenlocher, two passes). */
 function edt(site: Uint8Array, W: number, H: number): Float64Array {
-  const INF = 1e12, f = new Float64Array(W * H);
+  const INF = 1e12, f = new Float64Array(W * H), N = Math.max(W, H);
   for (let i = 0; i < f.length; i++) f[i] = site[i] ? 0 : INF;
-  const line = (get: (k: number) => number, set: (k: number, v: number) => void, n: number) => {
-    const v = new Int32Array(n), z = new Float64Array(n + 1), d = new Float64Array(n);
+  const v = new Int32Array(N), z = new Float64Array(N + 1), g = new Float64Array(N);
+  const line = (at: number, stride: number, n: number) => {
+    for (let q = 0; q < n; q++) g[q] = f[at + q * stride]!;
     let k = 0; v[0] = 0; z[0] = -INF; z[1] = INF;
     for (let q = 1; q < n; q++) {
       let sx: number;
-      for (;;) { const p = v[k]!; sx = (get(q) + q * q - (get(p) + p * p)) / (2 * q - 2 * p); if (sx > z[k]! || k === 0) break; k--; }
+      for (;;) { const p = v[k]!; sx = (g[q]! + q * q - (g[p]! + p * p)) / (2 * q - 2 * p); if (sx > z[k]! || k === 0) break; k--; }
       if (sx > z[k]!) { k++; v[k] = q; z[k] = sx; z[k + 1] = INF; } else { v[k] = q; z[k] = -INF; z[k + 1] = INF; }
     }
     k = 0;
-    for (let q = 0; q < n; q++) { while (z[k + 1]! < q) k++; d[q] = (q - v[k]!) ** 2 + get(v[k]!); }
-    for (let q = 0; q < n; q++) set(q, d[q]!);
+    for (let q = 0; q < n; q++) { while (z[k + 1]! < q) k++; f[at + q * stride] = (q - v[k]!) ** 2 + g[v[k]!]!; }
   };
-  for (let x = 0; x < W; x++) line((y) => f[y * W + x]!, (y, val) => { f[y * W + x] = val; }, H);
-  for (let y = 0; y < H; y++) line((x) => f[y * W + x]!, (x, val) => { f[y * W + x] = val; }, W);
+  for (let x = 0; x < W; x++) line(x, W, H);
+  for (let y = 0; y < H; y++) line(y * W, 1, W);
   return f;
 }
 
-/** Separable Gaussian blur of a raster (clamped at the edges). */
+/** Separable Gaussian blur of a raster (clamped at the edges). A whole row is summed at a time, tap by tap, so memory is read in order (this runs on every land edit). */
 function blur(src: Float32Array, W: number, H: number, sigma: number): Float32Array {
-  const taps = Math.ceil((3 * sigma) / FIELD_STEP), kern = Array.from({ length: 2 * taps + 1 }, (_, k) => Math.exp(-(((k - taps) * FIELD_STEP) ** 2) / (2 * sigma ** 2))), ksum = kern.reduce((a, b) => a + b, 0);
-  let cur = src;
-  for (const horizontal of [true, false]) {
-    const out = new Float32Array(W * H), step = horizontal ? 1 : W, n = horizontal ? W : H;
-    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
-      const at = j * W + i, c = horizontal ? i : j;
-      let acc = 0;
-      // (the clamp only near the edges: this loop runs on every land edit)
-      if (c >= taps && c < n - taps) for (let k = -taps; k <= taps; k++) acc += kern[k + taps]! * cur[at + k * step]!;
-      else for (let k = -taps; k <= taps; k++) acc += kern[k + taps]! * cur[at + (Math.min(n - 1, Math.max(0, c + k)) - c) * step]!;
-      out[at] = acc / ksum;
-    }
-    cur = out;
+  const taps = Math.ceil((3 * sigma) / FIELD_STEP), kern = Float64Array.from({ length: 2 * taps + 1 }, (_, k) => Math.exp(-(((k - taps) * FIELD_STEP) ** 2) / (2 * sigma ** 2))), ksum = kern.reduce((a, b) => a + b, 0);
+  const acc = new Float64Array(W), across = new Float32Array(W * H), out = new Float32Array(W * H), row = new Float32Array(W + 2 * taps);
+  for (let j = 0; j < H; j++) { // along the row: the row padded with its clamped ends
+    for (let i = 0; i < row.length; i++) row[i] = src[j * W + Math.min(W - 1, Math.max(0, i - taps))]!;
+    acc.fill(0);
+    for (let k = 0; k <= 2 * taps; k++) { const w = kern[k]!; for (let i = 0; i < W; i++) acc[i] = acc[i]! + w * row[i + k]!; }
+    for (let i = 0; i < W; i++) across[j * W + i] = acc[i]! / ksum;
   }
-  return cur;
+  for (let j = 0; j < H; j++) { // down the columns: the rows above and below, clamped
+    acc.fill(0);
+    for (let k = -taps; k <= taps; k++) { const w = kern[k + taps]!, from = Math.min(H - 1, Math.max(0, j + k)) * W; for (let i = 0; i < W; i++) acc[i] = acc[i]! + w * across[from + i]!; }
+    for (let i = 0; i < W; i++) out[j * W + i] = acc[i]! / ksum;
+  }
+  return out;
 }
 
 /** The vertex owning each raster cell. It depends only on where the vertices are, so it is kept: an archipelago's land is edited again and again over the same grid (#203). */

@@ -181,26 +181,34 @@ const CREASE = 0.72;
 
 /** Smooth the normals of curved roofs, domes and round walls: vertices of surfaced triangles at one point average the normals of the faces that nearly agree with their own. In place. */
 export function smoothNormals(pos: ArrayLike<number>, nor: { [i: number]: number; length: number }, srf: ArrayLike<number>): void {
-  const n = srf.length, at = new Map<number, number[]>(), from = Float32Array.from(nor as ArrayLike<number>);
-  const keys = new Array<number>(n);
+  const n = srf.length, from = Float32Array.from(nor as ArrayLike<number>);
+  // Points (millimetre-fine cells) in an open-addressed table of typed arrays: `head` and `tail` hold the first and last vertex of a point (plus 1), `next` chains them in order. Kept between calls.
+  let size = 1024;
+  while (size < n * 2) size *= 2;
+  if (size > scratch.head.length || n > scratch.next.length) scratch = { head: new Int32Array(size), tail: new Int32Array(size), next: new Int32Array(size), slot: new Int32Array(size), key: new Int32Array(size * 3) };
+  const { head, tail, next, slot, key } = scratch, mask = size - 1;
+  head.fill(0, 0, size);
   for (let i = 0; i < n; i++) {
     if (!srf[i]) continue;
-    const k = (Math.round(pos[i * 3]! * 500) + 50000) + 100003 * ((Math.round(pos[i * 3 + 2]! * 500) + 50000) + 100003 * (Math.round(pos[i * 3 + 1]! * 500) + 2000));
-    keys[i] = k;
-    const l = at.get(k);
-    if (l) l.push(i); else at.set(k, [i]);
+    const x = Math.round(pos[i * 3]! * 500), y = Math.round(pos[i * 3 + 1]! * 500), z = Math.round(pos[i * 3 + 2]! * 500);
+    let h = (Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791)) & mask;
+    while (head[h] && (key[h * 3] !== x || key[h * 3 + 1] !== y || key[h * 3 + 2] !== z)) h = (h + 1) & mask;
+    if (head[h]) next[tail[h]! - 1] = i + 1;
+    else { head[h] = i + 1; key[h * 3] = x; key[h * 3 + 1] = y; key[h * 3 + 2] = z; }
+    tail[h] = i + 1; next[i] = 0; slot[i] = h;
   }
   for (let i = 0; i < n; i++) {
     if (!srf[i]) continue;
-    const l = at.get(keys[i]!)!;
-    if (l.length < 2) continue;
+    const first = head[slot[i]!]!;
+    if (!next[first - 1]) continue;
     const ax = from[i * 3]!, ay = from[i * 3 + 1]!, az = from[i * 3 + 2]!;
     let x = 0, y = 0, z = 0;
-    for (const j of l) {
-      const bx = from[j * 3]!, by = from[j * 3 + 1]!, bz = from[j * 3 + 2]!;
+    for (let l = first; l; l = next[l - 1]!) {
+      const j = l - 1, bx = from[j * 3]!, by = from[j * 3 + 1]!, bz = from[j * 3 + 2]!;
       if (srf[j] === srf[i] && ax * bx + ay * by + az * bz > CREASE) { x += bx; y += by; z += bz; }
     }
     const len = Math.hypot(x, y, z);
     if (len > 1e-6) { nor[i * 3] = x / len; nor[i * 3 + 1] = y / len; nor[i * 3 + 2] = z / len; }
   }
 }
+let scratch = { head: new Int32Array(0), tail: new Int32Array(0), next: new Int32Array(0), slot: new Int32Array(0), key: new Int32Array(0) };
