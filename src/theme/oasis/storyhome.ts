@@ -102,10 +102,10 @@ const WZ = -0.62, FIRE: V = [0.34, 0, 0.12], SKIN = col(0x2c1a14);
 function wall(b: Builder, lod: number): void {
   const U = lod === 0 ? 12 : lod === 1 ? 8 : 5, top = (u: number) => 1.2 + 0.07 * Math.sin(u * 13) + 0.05 * Math.sin(u * 31) - 0.3 * Math.max(0, Math.abs(u - 0.5) * 2 - 0.8) * 5;
   const plaster = (u: number, v: number) => mulc(col(0xe0bc8a), 0.93 + 0.07 * Math.sin(u * 23 + v * 9) * Math.sin(v * 17) - (v < 0.14 ? 0.18 : 0));
-  const face = (z: number, out: number) => b.add(Array.from({ length: 7 }, (_, i) => Array.from({ length: U + 1 }, (_, j): V => { const u = j / U, v = i / 6; return [(u - 0.5) * 1.5, -0.02 + v * top(u), z]; })), (i, j) => plaster(j / U, i / 6), { out: [0, 0, out] });
+  const R = [5, 3, 1][lod]!, face = (z: number, out: number) => b.add(Array.from({ length: R + 1 }, (_, i) => Array.from({ length: U + 1 }, (_, j): V => { const u = j / U, v = i / R; return [(u - 0.5) * 1.5, -0.02 + v * top(u), z]; })), (i, j) => plaster(j / U, i / R), { out: [0, 0, out] });
   face(WZ, 1); face(WZ - 0.16, -1);
-  sweep(b, Array.from({ length: U + 1 }, (_, j): V => [(j / U - 0.5) * 1.5, top(j / U) - 0.02, WZ - 0.08]), circleSec(0.095, lod ? 6 : 10), () => col(0xc89a6a), { up: [0, 0, 1], round: 0.8 });
-  for (const x of [-0.75, 0.75]) sweep(b, [[x, -0.02, WZ - 0.08], [x, 0.45, WZ - 0.08], [x, 0.9, WZ - 0.08]], circleSec(0.095, lod ? 6 : 10), () => col(0xb88a62), { up: [1, 0, 0], round: 0.6 });
+  sweep(b, Array.from({ length: U + 1 }, (_, j): V => [(j / U - 0.5) * 1.5, top(j / U) - 0.02, WZ - 0.08]), circleSec(0.095, [8, 6, 4][lod]!), () => col(0xc89a6a), { up: [0, 0, 1], round: 0.8 });
+  for (const x of [-0.75, 0.75]) sweep(b, [[x, -0.02, WZ - 0.08], [x, 0.45, WZ - 0.08], [x, 0.9, WZ - 0.08]], circleSec(0.095, [8, 6, 4][lod]!), () => col(0xb88a62), { up: [1, 0, 0], round: 0.6 });
   if (lod < 2) for (const [x, y] of [[-0.62, 0.35], [-0.5, 0.35], [0.6, 0.72], [0.5, 0.6]] as const) ball(b, [x, y, WZ + 0.004], [0.055, 0.022, 0.012], col(0xa8744e), 3, 8); // bricks showing through
 }
 const flat = (b: Builder, x: number, y: number, rx: number, ry: number): void => ball(b, [x, y, WZ + 0.012], [rx, ry, 0.007], SKIN, 4, 14);
@@ -115,8 +115,8 @@ export const storyFire: StoryProp = {
   build(b, { lod }) {
     wall(b, lod); fireBase(b, FIRE, 1.1, lod || 1);
     // a striped carpet for the audience and the teller's cushion
-    b.add(Array.from({ length: 15 }, (_, i) => Array.from({ length: 5 }, (_, j): V => { const u = i / 14, v = j / 4; return [-0.86 + v * 0.62 + u * 0.1, 0.008 + 0.006 * Math.sin(u * 17 + v * 5), 0.08 + u * 0.82]; })), (i, j) => (j < 0.5 || j > 3.5 ? CREAM : [RED, RED, SAFFRON, INDIGO][Math.floor(i) % 4]!), { out: [0, 1, 0] });
-    ball(b, [0.6, 0.04, -0.2], [0.14, 0.055, 0.12], RED, 4, lod ? 8 : 12);
+    b.add(Array.from({ length: lod === 2 ? 5 : 15 }, (_, i) => Array.from({ length: 5 }, (_, j): V => { const u = i / (lod === 2 ? 4 : 14), v = j / 4; return [-0.86 + v * 0.62 + u * 0.1, 0.008 + 0.006 * Math.sin(u * 17 + v * 5), 0.08 + u * 0.82]; })), (i, j) => (j < 0.5 || j > 3.5 ? CREAM : [RED, RED, SAFFRON, INDIGO][Math.floor(i) % 4]!), { out: [0, 1, 0] });
+    ball(b, [0.6, 0.04, -0.2], [0.14, 0.055, 0.12], RED, lod === 2 ? 2 : 4, lod ? 7 : 12);
   },
   fire: FIRE,
   idle: (s, t) => fireLife(s, FIRE, 1.1, t),
