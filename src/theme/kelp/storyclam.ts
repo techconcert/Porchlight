@@ -1,11 +1,11 @@
 // Giant clam (R15 #224): a diver reaches for the pearl and the clam snaps shut; a turtle tickles it, it sneezes bubbles and the pearl rolls out.
 import { CREATURES } from '../creatures';
-import { beam, blob, circleSec, col, mixc, mulc, smooth, sweep, type Builder, type RGB, type V } from '../geo';
+import { beam, blob, col, mixc, mulc, smooth, type Builder, type RGB, type V } from '../geo';
 import type { Point, StoryProp } from '../stories';
 import { icon, TAU } from '../wildwood/storykit';
 import { kelpCast } from './cast';
 
-const SHELL = col(0xeadfcf), BAND = col(0xb59ac0), NACRE = col(0xfff0ea), FLESH = col(0xc9788c), MANTLE = col(0x2458d8), SPOT = col(0x34d6c4), PEARL = col(0xfffdf6), SHINE = col(0xffffff);
+const SHELL = col(0xeadfcf), BAND = col(0xb59ac0), NACRE = col(0xfff0ea), FLESH = col(0xc9788c), MANTLE = col(0x2458e8), VIOLET = col(0x7a2fc0), SPOT = col(0x2ef0d0), PEARL = col(0xfffdf6), SHINE = col(0xffffff);
 /** Half width and half depth of the shell, the height of its lips, the hinge at the back, and how far it stands open at rest. */
 const RX = 0.45, RZ = 0.33, LIP = 0.19, HZ = -RZ, OPEN = 0.62;
 /** Radial ribs from the hinge: 1 on a crest, -1 in a groove. */
@@ -21,15 +21,20 @@ function face(b: Builder, lod: number, y: (v: number, r: number, lip: number) =>
   b.add(V_.map((v) => Array.from({ length: C }, (_, j) => xf(at((j / C) * TAU, v, (r, lip) => y(v, r, lip))))), (i, j) => colour(V_[i]!, rib((j / C) * TAU)), { wrapJ: true, out: [0, up, up < 0 ? 0 : 0.01] });
 }
 const outside = (v: number, r: number) => mixc(mixc(BAND, SHELL, 0.62 + 0.38 * r), BAND, v > 0.7 && v < 0.9 ? 0.75 : v < 0.3 ? 0.5 : 0);
-/** The fleshy mantle: a ruffled ribbon inside the lip, spotted. */
-function mantle(b: Builder, lod: number, from: number, to: number, xf: (p: V) => V = (p) => p): void {
-  const N = lod ? 12 : 26;
-  sweep(b, Array.from({ length: N + 1 }, (_, i) => { const a = from + ((to - from) * i) / N; return xf(at(a, 0.87, (_r, lip) => lip - 0.008 + 0.006 * Math.sin(a * 17))); }), circleSec(0.032, lod ? 4 : 5), (t) => (!lod && Math.floor(t * 26) % 4 === 1 ? SPOT : MANTLE), { up: [0, 1, 0], round: 0.8 });
+/** The fleshy mantle: a broad frilled lip that spills over the shell's edge in deep folds, blue to turquoise with a violet seam. `dir` -1 hangs it from the upper valve. */
+function mantle(b: Builder, lod: number, from: number, to: number, dir: number, xf: (p: V) => V = (p) => p): void {
+  const N = lod ? 20 : 56, across: [number, number, number, RGB][] = [[0.72, -0.035, 0, VIOLET], [0.86, 0.012, 0.3, MANTLE], [0.98, 0.022, 0.7, MANTLE], [1.1, 0.004, 1, SPOT]];
+  const rows = across.map(([v, h, w]) => Array.from({ length: N + 1 }, (_, i): V => {
+    const a = from + ((to - from) * i) / N, end = Math.min(1, (6 * Math.min(i, N - i)) / N), wave = Math.sin((i / N) * Math.PI * (lod ? 13 : 19));
+    return xf(at(a, v + 0.05 * wave * w * end, (_r, lip) => lip + dir * (h + 0.038 * wave * w) * (0.3 + 0.7 * end)));
+  }));
+  // (both faces, the under one a hair lower)
+  for (const s of [1, -1]) b.add(s > 0 ? rows : rows.map((r) => r.map((p): V => [p[0], p[1] - 0.006, p[2]])), (i, j) => mulc(i === 1 && !lod && j % 5 === 2 ? SPOT : across[i]![3], s > 0 ? 1 : 0.75), { out: [0, s * dir, 0] });
 }
 function lower(b: Builder, lod: number): void {
   face(b, lod, (v, r, lip) => 0.012 + (lip - 0.012) * v ** 3 + 0.014 * r * v * (1 - v), outside, -1);
   face(b, lod, (v, _r, lip) => 0.075 + (lip - 0.075) * v ** 5, (v) => mixc(FLESH, NACRE, smooth(0.5, 0.95, v)), 1);
-  if (lod < 2) mantle(b, lod, -0.2, Math.PI + 0.2);
+  if (lod < 2) mantle(b, lod, -0.35, Math.PI + 0.35, 1);
 }
 /** A point of the upper valve turned open about the hinge. */
 const swing = (k: number) => (p: V): V => { const y = p[1] - LIP, z = p[2] - HZ; return [p[0], LIP + y * Math.cos(k) + z * Math.sin(k), HZ + z * Math.cos(k) - y * Math.sin(k)]; };
@@ -38,7 +43,7 @@ function upper(b: Builder, lod: number, open: number): void {
   face(b, lod, (v, r, lip) => lip + 0.17 * dome(v) * (1 + 0.14 * r), outside, 1, xf);
   if (lod === 2) return;
   face(b, lod, (v, _r, lip) => lip + 0.08 * dome(v), (v) => mixc(NACRE, FLESH, 0.4 * (1 - v)), -1, xf);
-  mantle(b, lod, 0.1, Math.PI - 0.1, xf);
+  mantle(b, lod, 0.1, Math.PI - 0.1, -1, xf);
   // (a speck behind the hinge, so the part's foot, which it turns about, is the hinge)
   let front = HZ;
   for (let v = 0; v <= 1; v += 0.1) front = Math.max(front, xf(at(Math.PI / 2, v, (_r, lip) => lip + 0.17 * dome(v) * 1.14))[2], xf(at(Math.PI / 2, v, (_r, lip) => lip))[2]);
