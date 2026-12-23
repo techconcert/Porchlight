@@ -8,15 +8,12 @@ import { WORLDS, world, type World, type WorldId } from '../theme/registry';
 import { LAMP, showSplash } from './splash';
 import { addCss, el, openSheet } from './sheet';
 import { isReturning, lastWorld } from './worlds-flow';
-import { GRID, MAP, PLACES, areaPath, centre, fitMap, step, type Fit } from './worldmap';
+import { GRID, areaPath, centre, fitMap, pickPicture, step, type Fit, type Picture } from './worldmap';
 
 const css = `
 #worlds { --ink: #3f2f49; --paper: #fff6e3; --edge: #c59a68; --ember: #ffc66b; position: fixed; inset: 0; z-index: 30; overflow: hidden; background: #6f9aa6; color: var(--ink); font: 600 .875rem/1.35 ui-rounded, 'SF Pro Rounded', system-ui, sans-serif; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; transition: opacity .4s ease-out; }
 #worlds.gone { opacity: 0; pointer-events: none; }
 #worlds .back { position: absolute; inset: -32px; background-size: 100% 100%; filter: blur(14px) brightness(.9); }
-#worlds .view { position: absolute; left: 0; top: 0; width: 100%; overflow: hidden; scrollbar-width: none; overscroll-behavior: contain; }
-#worlds .view::-webkit-scrollbar { display: none; }
-#worlds.swipe .view { overflow-x: auto; scroll-snap-type: x proximity; }
 #worlds .stage { position: absolute; background-size: 100% 100%; transition: transform 1.1s cubic-bezier(.5, 0, .7, .4), opacity .5s; }
 #worlds .stage > img, #worlds .stage > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 #worlds .stage > img { transition: opacity .4s; }
@@ -28,7 +25,7 @@ const css = `
 #worlds svg .glow { fill: none; stroke: #ffc15e; stroke-width: 18; opacity: .85; filter: url(#soft); }
 #worlds svg .line { fill: none; stroke: #fff3cf; stroke-width: 3; opacity: .9; }
 #worlds svg .mist { fill: rgb(240 244 248 / 62%); filter: url(#soft); }
-#worlds .lbl { position: absolute; transform: translate(-50%, -50%); display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; margin: 0; padding: 0 9px; border: 0; background: none; color: inherit; font-family: inherit; font-size: .875rem; font-weight: 700; line-height: 1.2; white-space: nowrap; cursor: pointer; touch-action: manipulation; scroll-snap-align: none center; transition: opacity .3s; }
+#worlds .lbl { position: absolute; transform: translate(-50%, -50%); display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; margin: 0; padding: 0 9px; border: 0; background: none; color: inherit; font-family: inherit; font-size: .875rem; font-weight: 700; line-height: 1.2; white-space: nowrap; cursor: pointer; touch-action: manipulation; transition: opacity .3s; }
 #worlds .lbl span { position: relative; display: block; padding: .28em .7em .32em; border-radius: .5em; background: var(--paper); box-shadow: inset 0 0 0 1.5px var(--edge), 0 2px 6px rgb(45 25 40 / 38%); transition: transform .15s, background .15s; }
 #worlds .lbl span::before, #worlds .lbl span::after { content: ""; position: absolute; top: 22%; bottom: -12%; width: 11px; z-index: -1; background: #e2c08e; }
 #worlds .lbl span::before { right: calc(100% - 4px); clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 45% 50%); }
@@ -38,6 +35,9 @@ const css = `
 #worlds .lbl[aria-pressed="true"] span { background: var(--ember); box-shadow: inset 0 0 0 1.5px #9a6530, 0 3px 10px rgb(45 25 40 / 45%); transform: scale(1.1); }
 #worlds .lbl[aria-pressed="true"] span::before, #worlds .lbl[aria-pressed="true"] span::after { background: #e69b45; }
 #worlds .lbl:focus-visible { outline: 0; }
+#worlds.tall .lbl { padding: 0 2px; font-size: .75rem; }
+#worlds.tall .lbl span { padding: .25em .5em .3em; }
+#worlds.tall .lbl span::before, #worlds.tall .lbl span::after { display: none; }
 #worlds .lbl:focus-visible span { outline: 3px solid #fff; outline-offset: 3px; box-shadow: 0 0 0 6px var(--ink); }
 #worlds header { position: absolute; left: max(12px, env(safe-area-inset-left)); top: max(12px, env(safe-area-inset-top)); display: flex; align-items: center; gap: 10px; padding: 7px 16px 7px 12px; border-radius: 16px; background: var(--paper); box-shadow: inset 0 0 0 1.5px var(--edge), 0 3px 10px rgb(45 25 40 / 30%); pointer-events: none; }
 #worlds header svg { display: block; width: 24px; height: 34px; overflow: visible; }
@@ -53,15 +53,21 @@ const css = `
 #worlds .go:hover { background: #5a4468; }
 #worlds .go:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 #worlds .go:disabled { background: #d9cdbb; box-shadow: none; cursor: default; }
-#worlds .more { position: absolute; display: none; align-items: center; justify-content: center; width: 30px; height: 46px; border-radius: 999px; background: rgb(255 246 227 / 88%); box-shadow: 0 2px 8px rgb(45 25 40 / 30%); font: 700 26px/1 system-ui, sans-serif; pointer-events: none; }
-#worlds.swipe .more.on { display: flex; animation: nudge 1.6s ease-in-out infinite alternate; }
-#worlds .more.l { left: 6px; } #worlds .more.r { right: 6px; }
-@keyframes nudge { to { translate: 4px 0; } }
 #worlds.busy { pointer-events: none; }
 #worlds.busy .lbl { opacity: 0; }
 @media (max-width: 560px) {
   #worlds .panel { flex-direction: column; align-items: stretch; gap: 8px; padding: 12px 16px 14px; text-align: center; }
   #worlds .panel p { display: flex; align-items: center; justify-content: center; min-height: 2.7em; }
+}
+#worlds.tall header { gap: 7px; padding: 5px 12px 5px 9px; border-radius: 13px; }
+#worlds.tall header svg { width: 18px; height: 26px; }
+#worlds.tall h1 { font-size: 1rem; }
+#worlds.tall header p { font-size: .75rem; }
+@media (orientation: portrait) and (max-width: 560px) {
+  #worlds .panel { gap: 6px; padding: 9px 14px 10px; }
+  #worlds h2 { font-size: 1.125rem; }
+  #worlds .panel p { margin: 0; font-size: .875rem; }
+  #worlds .go { min-height: 44px; }
 }
 @media (orientation: landscape) and (max-height: 500px) {
   #worlds header { padding: 4px 12px 4px 9px; gap: 7px; border-radius: 13px; }
@@ -73,7 +79,7 @@ const css = `
   #worlds .panel p { font-size: .8125rem; margin: 0; }
   #worlds .go { min-height: 44px; min-width: 112px; }
 }
-@media (prefers-reduced-motion: reduce) { #worlds, #worlds .stage, #worlds .lbl, #worlds .lbl span { transition: opacity .3s; } #worlds.swipe .more.on { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #worlds, #worlds .stage, #worlds .lbl, #worlds .lbl span { transition: opacity .3s; } }
 `;
 
 const BASE = import.meta.env.BASE_URL;
@@ -148,81 +154,79 @@ export async function runIntro(mode: 'picker' | 'full'): Promise<IntroResult> {
   const preview = new Preview();
   const worlds = GRID.map((id) => world(id));
 
-  const img = el('img', { alt: '', draggable: false, className: 'loading', decoding: 'async' });
+  const img = el('img', { alt: '', draggable: false, decoding: 'async' });
   img.onload = () => { img.classList.remove('loading'); window.setTimeout(() => { stage.style.backgroundImage = ''; }, 500); }; // (the tiny copy goes once the picture has faded in)
-  img.src = BASE + MAP.src;
-  const svg = svgEl('svg', { viewBox: `0 0 ${MAP.w} ${MAP.h}`, preserveAspectRatio: 'none', 'aria-hidden': 'true' });
+  const svg = svgEl('svg', { preserveAspectRatio: 'none', 'aria-hidden': 'true' });
   const soft = svgEl('filter', { id: 'soft', x: '-20%', y: '-20%', width: '140%', height: '140%' });
   soft.append(svgEl('feGaussianBlur', { stdDeviation: '9' }));
   const fx = (cls: string) => svgEl('path', { class: `fx ${cls}` });
   const dim = fx('dim'), lift = fx('lift'), glow = fx('glow'), line = fx('line');
-  const mist = worlds.filter((w) => !playable(w.id)).map((w) => svgEl('path', { class: 'fx mist', d: areaPath(PLACES[GRID[worlds.indexOf(w)]!].area) }));
-  const lands = GRID.map((id) => svgEl('path', { class: 'land', d: areaPath(PLACES[id].area), 'data-world': id }));
-  svg.append(soft, ...mist, dim, lift, glow, line, ...lands);
-  const labels = worlds.map((w, i) => {
-    const [x, y] = PLACES[GRID[i]!].label;
+  const mist = worlds.map((w) => (playable(w.id) ? null : svgEl('path', { class: 'fx mist' })));
+  const lands = GRID.map((id) => svgEl('path', { class: 'land', 'data-world': id }));
+  svg.append(soft, ...mist.filter((m) => !!m), dim, lift, glow, line, ...lands);
+  const labels = worlds.map((w) => {
     const b = el('button', { type: 'button', className: 'lbl' }, el('span', { textContent: w.name }));
-    b.style.left = `${(x / MAP.w) * 100}%`;
-    b.style.top = `${(y / MAP.h) * 100}%`;
     b.dataset['world'] = w.id;
     return b;
   });
-  const stage = el('div', { className: 'stage' }, img);
-  stage.style.backgroundImage = `url(${MAP.tiny})`;
-  stage.append(svg, ...labels);
-  const view = el('div', { className: 'view' }, stage);
+  const stage = el('div', { className: 'stage' }, img, svg, ...labels);
   const back = el('div', { className: 'back' });
-  back.style.backgroundImage = `url(${MAP.tiny})`;
   const mark = el('span');
   mark.innerHTML = LAMP;
   const name = el('h2'), sentence = el('p'), go = el('button', { type: 'button', className: 'go' });
   const txt = el('div', { className: 'txt' }, name, sentence);
   txt.setAttribute('aria-live', 'polite');
   const panel = el('div', { className: 'panel' }, txt, go);
-  const less = el('span', { className: 'more l', textContent: '‹', ariaHidden: 'true' }), more = el('span', { className: 'more r', textContent: '›', ariaHidden: 'true' });
-  const root = el('div', { id: 'worlds' }, back, view, less, more, el('header', {}, mark, el('div', {}, el('h1', { textContent: 'Porchlight' }), el('p', { textContent: 'Choose a world' }))), panel);
+  const title = el('header', {}, mark, el('div', {}, el('h1', { textContent: 'Porchlight' }), el('p', { textContent: 'Choose a world' })));
+  const root = el('div', { id: 'worlds' }, back, stage, title, panel);
   root.setAttribute('role', 'region');
   root.setAttribute('aria-label', 'Choose a world');
   document.body.appendChild(root);
 
-  let at = Math.max(0, GRID.indexOf(last as (typeof GRID)[number])), fit: Fit;
-  const hint = () => {
-    less.classList.toggle('on', view.scrollLeft > 8);
-    more.classList.toggle('on', view.scrollLeft < view.scrollWidth - view.clientWidth - 8);
-  };
-  const scrollToAt = (smooth: boolean) => {
-    if (fit.swipe) view.scrollTo({ left: PLACES[GRID[at]!].label[0] * fit.s - view.clientWidth / 2, behavior: smooth && !reduced() ? 'smooth' : 'auto' });
+  let at = Math.max(0, GRID.indexOf(last as (typeof GRID)[number])), fit: Fit, pic: Picture | undefined;
+  /** Puts the picture that suits the window's shape, and everything that sits on it, on the stage; only that one is loaded. */
+  const show = (p: Picture) => {
+    pic = p;
+    root.classList.toggle('tall', p.h > p.w);
+    stage.style.backgroundImage = back.style.backgroundImage = `url(${p.tiny})`;
+    img.classList.add('loading');
+    img.src = BASE + p.src;
+    svg.setAttribute('viewBox', `0 0 ${p.w} ${p.h}`);
+    GRID.forEach((id, i) => {
+      const { label: [x, y], area } = p.places[id], d = areaPath(area);
+      lands[i]!.setAttribute('d', d);
+      mist[i]?.setAttribute('d', d);
+      labels[i]!.style.left = `${(x / p.w) * 100}%`;
+      labels[i]!.style.top = `${(y / p.h) * 100}%`;
+    });
+    select(at);
   };
   const layout = () => {
-    fit = fitMap(root.clientWidth, root.clientHeight, panel.offsetHeight + parseFloat(getComputedStyle(panel).bottom) + 6);
-    root.classList.toggle('swipe', fit.swipe);
-    view.style.height = `${fit.h}px`;
+    const vw = root.clientWidth, vh = root.clientHeight, next = pickPicture(vw, vh);
+    if (next !== pic) show(next);
+    const p = pic!, half = labels.map((b) => (b.firstElementChild as HTMLElement).offsetWidth * 0.55); // (the chosen one is a tenth larger)
+    fit = fitMap(p, vw, vh, panel.offsetHeight + parseFloat(getComputedStyle(panel).bottom) + 6, half, [title.offsetLeft + title.offsetWidth, title.offsetTop + title.offsetHeight]);
+    const w = p.w * fit.s, h = p.h * fit.s;
     stage.classList.toggle('sides', fit.x > 1); // (a picture short of the screen's edge fades into its own blur)
-    stage.classList.toggle('ends', fit.y > 1);
-    Object.assign(stage.style, { left: `${fit.x}px`, top: `${fit.y}px`, width: `${MAP.w * fit.s}px`, height: `${MAP.h * fit.s}px` });
-    less.style.top = more.style.top = `${fit.h * 0.22 - 23}px`;
-    scrollToAt(false);
-    hint();
+    stage.classList.toggle('ends', fit.y > 1 || fit.y + h < vh - 1);
+    Object.assign(stage.style, { left: `${fit.x}px`, top: `${fit.y}px`, width: `${w}px`, height: `${h}px` });
   };
-  function select(i: number, o: { focus?: boolean; scroll?: boolean; preview?: boolean } = {}): void {
-    const changed = i !== at, w = worlds[i]!, d = areaPath(PLACES[GRID[i]!].area);
+  function select(i: number, o: { focus?: boolean; preview?: boolean } = {}): void {
+    const changed = i !== at, w = worlds[i]!, d = areaPath(pic!.places[GRID[i]!].area);
     at = i;
     labels.forEach((b, k) => { b.tabIndex = k === i ? 0 : -1; b.setAttribute('aria-pressed', String(k === i)); });
-    dim.setAttribute('d', `M-99-99H2019V1179H-99Z${d}`);
+    dim.setAttribute('d', `M-99-99H${pic!.w + 99}V${pic!.h + 99}H-99Z${d}`);
     for (const p of [lift, glow, line]) p.setAttribute('d', d);
     name.textContent = w.name;
     sentence.textContent = w.pitch;
     go.textContent = !playable(w.id) ? 'Coming soon' : returning && w.id === last ? 'Continue' : 'Play';
     go.disabled = !playable(w.id);
     if (o.focus) labels[i]!.focus({ preventScroll: true });
-    if (o.scroll) scrollToAt(true);
     if (changed && o.preview !== false) preview.queue(w);
   }
-  select(at);
   layout();
   new ResizeObserver(layout).observe(root);
   new ResizeObserver(layout).observe(panel);
-  view.addEventListener('scroll', hint, { passive: true });
 
   return new Promise<IntroResult>((resolve) => {
     const finish = (w: World) => {
@@ -236,7 +240,7 @@ export async function runIntro(mode: 'picker' | 'full'): Promise<IntroResult> {
       const still = reduced();
       if (still) stage.style.opacity = '.35';
       else {
-        const [x, y] = centre(PLACES[GRID[at]!].area);
+        const [x, y] = centre(pic!.places[GRID[at]!].area);
         stage.style.transformOrigin = `${x * fit.s}px ${y * fit.s}px`;
         stage.style.transform = 'scale(2.4)';
       }
@@ -250,18 +254,18 @@ export async function runIntro(mode: 'picker' | 'full'): Promise<IntroResult> {
       let was = false;
       for (const t of [labels[i]!, lands[i]!] as Element[]) {
         t.addEventListener('pointerdown', () => { window.clearTimeout(hover); was = i === at; });
-        t.addEventListener('click', (e) => { if ((e as MouseEvent).detail === 0 || was) { select(i, { preview: false }); activate(); } else select(i, { scroll: true }); was = false; });
+        t.addEventListener('click', (e) => { if ((e as MouseEvent).detail === 0 || was) { select(i, { preview: false }); activate(); } else select(i); was = false; });
         t.addEventListener('pointerenter', (e) => { if ((e as PointerEvent).pointerType === 'mouse') hover = window.setTimeout(() => { if (!busy) select(i); }, 220); }); // (a short rest, so passing over on the way to Play changes nothing)
         t.addEventListener('pointerleave', () => window.clearTimeout(hover));
       }
-      labels[i]!.addEventListener('focus', () => { if (labels[i]!.matches(':focus-visible')) select(i, { scroll: true }); });
+      labels[i]!.addEventListener('focus', () => { if (labels[i]!.matches(':focus-visible')) select(i); });
     });
     go.addEventListener('click', activate);
     root.addEventListener('keydown', (e) => {
       const to = step(at, e.key);
       if (!/^(Arrow|Home|End)/.test(e.key)) return;
       e.preventDefault();
-      select(to, { focus: true, scroll: true });
+      select(to, { focus: true });
     });
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') preview.stop(true); });
     const focus = () => labels[at]!.focus({ preventScroll: true });

@@ -1,8 +1,5 @@
-// The world map of the picker (R15 #218): the picture and where each world is on it. Change the picture here and nowhere else. No DOM, so it is unit tested.
+// The world map of the picker (R15 #218): the pictures and where each world is on them. Change a picture here and nowhere else. No DOM, so it is unit tested.
 import type { WorldId } from '../theme/registry';
-
-/** The picture (public/), its size, and a tiny blurred copy that shows while it loads. */
-export const MAP = { src: 'art/map.webp', w: 1920, h: 1080, tiny: 'data:image/webp;base64,UklGRogCAABXRUJQVlA4WAoAAAAgAAAAFwAADQAASUNDUMgBAAAAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADZWUDggmgAAALAEAJ0BKhgADgA+0VSjS6gkoyGwCAEAGglmAJ0yhHgt//ZNgDYt2iUTTlNBMAAA/gR3IE9SueGZB4yPBxJXgpyGYMvwS8vAlCzfmjglmFK3zhJvWphJndyfVkAZn/Z1rBXvuHOUpkQJU8ePLL/m6W2IIzt1tACaUI807sd5lH8BPgJXn+mKGDMi+05jTnqWeCi2peNfMq0tAAA=' };
 
 type Pt = readonly [number, number];
 export interface Place {
@@ -12,17 +9,52 @@ export interface Place {
   area: readonly Pt[] | { ellipse: readonly [number, number, number, number] };
 }
 
-export const PLACES: Record<Exclude<WorldId, 'proof'>, Place> = {
-  frostfjord: { label: [388, 512], area: [[0, 385], [70, 362], [210, 342], [390, 362], [462, 440], [488, 520], [440, 570], [300, 592], [120, 590], [0, 570]] },
-  cloudrest: { label: [965, 372], area: [[625, 195], [730, 165], [850, 100], [1080, 98], [1105, 205], [1240, 250], [1300, 285], [1270, 355], [1180, 385], [1040, 390], [890, 335], [760, 335], [680, 280]] },
-  reddust: { label: [1665, 458], area: { ellipse: [1705, 268, 172, 172] } },
-  lantern: { label: [640, 710], area: [[405, 640], [470, 545], [590, 470], [690, 395], [760, 395], [860, 465], [935, 530], [920, 640], [860, 690], [760, 735], [600, 730], [470, 705]] },
-  hearthmoor: { label: [1135, 773], area: [[945, 580], [1040, 525], [1130, 505], [1145, 455], [1240, 455], [1265, 535], [1340, 560], [1395, 625], [1395, 735], [1260, 775], [1090, 760], [965, 715]] },
-  oasis: { label: [1645, 668], area: [[1310, 555], [1430, 462], [1560, 435], [1730, 442], [1860, 425], [1920, 440], [1920, 665], [1780, 690], [1580, 702], [1420, 660]] },
-  bay: { label: [235, 838], area: [[0, 650], [25, 545], [85, 545], [112, 640], [190, 612], [310, 620], [400, 665], [485, 720], [500, 845], [260, 862], [0, 852]] },
-  kelp: { label: [705, 850], area: [[295, 900], [450, 875], [660, 885], [720, 825], [830, 805], [950, 840], [1070, 820], [1250, 850], [1295, 930], [1285, 1080], [285, 1080]] },
-  wildwood: { label: [1668, 800], area: [[1350, 815], [1450, 735], [1580, 705], [1750, 690], [1920, 700], [1920, 1080], [1380, 1080], [1300, 905]] },
+export interface Picture {
+  /** The picture (public/) and its size. */
+  src: string; w: number; h: number;
+  /** A tiny blurred copy that shows while it loads. */
+  tiny: string;
+  /** The box [x0, y0, x1, y1] that stays in sight above the panel. */
+  keep: readonly [number, number, number, number];
+  places: Record<Exclude<WorldId, 'proof'>, Place>;
+}
+
+const LANDSCAPE: Picture = {
+  src: 'art/map.webp', w: 1920, h: 1080, keep: [140, 90, 1780, 880],
+  tiny: 'data:image/webp;base64,UklGRsoAAABXRUJQVlA4IL4AAABwBACdASoYAA4APrVInkmnJCKhMAgA4BaJZgCdMoMYAEZ590BE7OWuYUg2AAD43o7STNnOO1UKxpO5LcQytQ8Jf7YT8WAd2l8YqIjh6hdh0Me2KQuUNck0fLaTOC6FpLAWie0QKgRWbHqciaTbs9lfDT+eNLlN5mBn27Roc2juPqKElHDI4Rw2a9FchmJcmFYuABsjinDJ8ZYkPoZBB1j3mE5csV0dmjMy90JE8FTk9zOPg9XUcx3wFnGwAAAA',
+  places: {
+    frostfjord: { label: [290, 430], area: [[0, 230], [200, 215], [420, 240], [620, 290], [600, 350], [480, 385], [300, 420], [60, 430], [0, 380]] },
+    cloudrest: { label: [800, 290], area: [[645, 140], [720, 105], [900, 90], [1000, 100], [1190, 125], [1265, 200], [1240, 250], [1080, 250], [1060, 300], [980, 325], [900, 290], [880, 240], [730, 215], [650, 165]] },
+    reddust: { label: [1668, 385], area: { ellipse: [1668, 232, 130, 130] } },
+    lantern: { label: [330, 715], area: [[60, 560], [80, 440], [200, 420], [330, 400], [420, 450], [600, 460], [630, 560], [600, 690], [520, 700], [420, 670], [300, 730], [100, 700], [60, 620]] },
+    hearthmoor: { label: [940, 525], area: [[660, 420], [740, 380], [900, 330], [1050, 350], [1200, 420], [1220, 520], [1180, 700], [1050, 740], [850, 740], [680, 690], [640, 560]] },
+    oasis: { label: [1575, 690], area: [[1320, 470], [1420, 420], [1560, 415], [1700, 450], [1820, 480], [1830, 600], [1770, 640], [1650, 670], [1430, 670], [1340, 600]] },
+    bay: { label: [235, 865], area: [[60, 800], [250, 770], [420, 780], [560, 810], [590, 880], [520, 870], [480, 830], [360, 860], [300, 920], [280, 1040], [100, 1050], [60, 960]] },
+    kelp: { label: [960, 790], area: [[730, 880], [760, 800], [850, 760], [1050, 760], [1150, 830], [1200, 900], [1190, 1080], [680, 1080], [720, 960]] },
+    wildwood: { label: [1580, 835], area: [[1180, 820], [1250, 700], [1450, 690], [1700, 700], [1880, 720], [1900, 980], [1750, 1050], [1300, 1040], [1220, 950]] },
+  },
 };
+
+// (a stand-in cut from the landscape painting until the portrait one is painted)
+const oval = (x: number, y: number): Place => ({ label: [x, y], area: { ellipse: [x, y, 170, 110] } });
+const PORTRAIT: Picture = {
+  src: 'art/map-portrait.webp', w: 1080, h: 2160, keep: [45, 300, 1035, 1560],
+  tiny: 'data:image/webp;base64,UklGRoQAAABXRUJQVlA4IHgAAADwAwCdASoOABwAPrVInkmnJCKhMAgA4BaJQBWEEUk/wHjDxh4Li/UAAP7TAKIjVDKuiEmzqJlrw/hPBzyHeJVUhoALXil6DPJu/5r0xUmyg1Qwlve4TQtwTEA3hZdomufAWs0qG+sExLQkA4Jw+sDSKTg5NJ7PYAA=',
+  places: {
+    frostfjord: oval(225, 520), cloudrest: oval(640, 350), reddust: oval(855, 560),
+    lantern: oval(225, 950), hearthmoor: oval(575, 820), oasis: oval(855, 1000),
+    bay: oval(225, 1300), kelp: oval(540, 1470), wildwood: oval(855, 1300),
+  },
+};
+
+/** Add a picture here (a tablet's 1536 x 2048) and the closest shape picks it up. */
+export const PICTURES: readonly Picture[] = [LANDSCAPE, PORTRAIT];
+
+/** The picture whose shape is closest to a `vw` x `vh` window. */
+export function pickPicture(vw: number, vh: number): Picture {
+  const off = (p: Picture) => Math.abs(Math.log((p.w * vh) / (p.h * vw)));
+  return PICTURES.reduce((a, b) => (off(b) < off(a) ? b : a));
+}
 
 /** The worlds as they lie on the map, three rows of three: arrow keys move across and down this. */
 export const GRID = ['frostfjord', 'cloudrest', 'reddust', 'lantern', 'hearthmoor', 'oasis', 'bay', 'kelp', 'wildwood'] as const;
@@ -47,14 +79,21 @@ export function centre(a: Place['area']): Pt {
   return [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
 }
 
-export interface Fit { /** Screen pixels per picture pixel. */ s: number; /** Where the picture's corner sits in the view. */ x: number; y: number; /** Height of the view of the map. */ h: number; /** Held upright: the map swipes sideways. */ swipe: boolean }
+export interface Fit { /** Screen pixels per picture pixel. */ s: number; /** Where the picture's corner sits on the screen. */ x: number; y: number }
 
 /**
- * How the picture sits on a `vw` x `vh` screen whose bottom panel takes `panel` pixels. Held upright it fills the height above the panel and swipes sideways. Otherwise it covers the screen, scaled
- * down only as far as needed to keep every land in sight above the panel (picture x 140..1780, y 90..912).
+ * How a picture sits on a `vw` x `vh` screen whose bottom panel takes `panel` pixels: it covers the screen, scaled down only as far as needed to keep its `keep` box and every name label in
+ * sight, above the panel and clear of the title (`head`, its right and bottom edge). `half` is each label's half width in GRID order.
  */
-export function fitMap(vw: number, vh: number, panel: number): Fit {
-  if (vh > vw) { const h = vh - panel, s = Math.max(h / MAP.h, vw / MAP.w); return { s, x: 0, y: 0, h, swipe: true }; }
-  const free = vh - panel, s = Math.min(Math.max(vw / MAP.w, vh / MAP.h), vw / 1700, free / 822);
-  return { s, x: (vw - MAP.w * s) / 2, y: Math.max(-90 * s, Math.min((vh - MAP.h * s) / 2, free - 912 * s)), h: vh, swipe: false };
+export function fitMap(p: Picture, vw: number, vh: number, panel: number, half: readonly number[], head: Pt): Fit {
+  const free = vh - panel, [x0, y0, x1, y1] = p.keep, labels = GRID.map((id) => p.places[id].label);
+  const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+  for (let s = Math.max(vw / p.w, vh / p.h); ; s *= 0.99) {
+    const left = Math.max(-x0 * s, ...labels.map(([x], i) => half[i]! + 4 - x * s));
+    const right = Math.min(vw - x1 * s, ...labels.map(([x], i) => vw - 4 - half[i]! - x * s));
+    const x = clamp((vw - p.w * s) / 2, left, right);
+    const top = Math.max(-y0 * s, ...labels.map(([lx, y], i) => (x + lx * s - half[i]! < head[0] ? head[1] : 0) + 24 - y * s));
+    const bottom = Math.min(free - y1 * s, ...labels.map(([, y]) => free - 24 - y * s));
+    if ((left <= right && top <= bottom) || s < 0.05) return { s, x, y: clamp((vh - p.h * s) / 2, top, bottom) };
+  }
 }

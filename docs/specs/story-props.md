@@ -42,7 +42,7 @@ The `Stage` verbs are in `src/theme/stories.ts` (the source of truth); `src/them
 `water`: open water (no land neighbour). `stream`: a river cell. `beach`: land within two cells of water. `edge`: land beside water or the rim of the map. `slope`: a neighbour at another height. `near: 'rock'`: a yard rock 1.2 to 2.6 away, or a stone wall of a hill within two cells. An `edge` or `beach` prop's front faces the nearest water (in Cloudrest the island's open edge). Otherwise the front faces what the prop is near, or turns from it with `face: 'away'` (never more than 0.6 rad from the default view). Two cells lie along the stage's x axis, on the neighbour most nearly across the view. Over water, actors and the prop stand at the water surface.
 
 ## Player
-- Tool `props` (key P) after Tree. It opens a tray like the level and colour pickers, with the five props as icon and word. The glow shows where the chosen one can stand; a refused spot shows none.
+- Tool `props` (key O; P is photo mode) after Tree. It opens a tray like the level and colour pickers, with the five props as icon and word. The glow shows where the chosen one can stand; a refused spot shows none.
 - Tap on a standing prop, with any tool but Demolish and Props, plays its scene. Tap during a scene does nothing more. Demolish, right-click or long press removes it; a running scene ends at once with a puff.
 - At most 12 props in a town. Generate world places one or two, never next to each other, and keeps its town off the player's props; a re-roll takes only its own away.
 - The follow camera, photo mode and pause work as before; the scene clock runs with the game clock's pause but not its speed.
