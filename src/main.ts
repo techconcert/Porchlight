@@ -77,6 +77,8 @@ import { createIdeas } from './ui/ideas';
 import { GEN_BITS, newSeed } from './town/islandcode';
 import { closeSheet } from './ui/sheet';
 
+// The iPhone and Android app (src/native/): saves are restored here, before anything reads them. Not in the web build.
+const native = import.meta.env.MODE === 'native' ? await (await import('./native')).boot() : null;
 // The theme is fixed at boot (src/theme/boot.ts): the world's loader is awaited and setTheme called here, before anything reads theme().
 // R9-WP-05: a cold load shows the splash and the picker first (skipped for direct `?world=` links, island links and automated browsers, see ui/worlds-flow.ts); the choice is stored and boot goes on in this page.
 const intro = await (async () => {
@@ -564,9 +566,14 @@ attachPointer({
   onRemove: (v) => photo.active || (toolbar.tool === 'raise' || toolbar.tool === 'lower' ? lift(v, toolbar.tool === 'lower') : remove(v)), // (right-click or long-press: the inverse of the tool)
 });
 
+// Lock, call or app switch in the app: stop the picture, the sound and the music, and save.
+native?.attach({
+  pause: () => { void sound.engine?.ctx.suspend(); sound.engine?.track?.pause(); void share.flush(); },
+  resume: () => { document.dispatchEvent(new Event('visibilitychange')); }, // (the sound's own way back)
+});
 let lastNow = 0, ringTown: unknown = null, ringVersion = -1, warm = 0; // 0 shaders not asked for, 1 compiling, 2 ready
 view.renderer.setAnimationLoop((now) => {
-  if (document.hidden) return;
+  if (document.hidden || native?.held) return;
   // Paused and untouched: 10 frames a second are enough for the water. (Not in an automated browser, which stops the clock for pictures.)
   const resting = !navigator.webdriver && clock.speed === 0 && pointers === 0 && now - lastInput > 10_000;
   const gap = now - lastNow;

@@ -3,3 +3,4 @@ dist
 *.log
 .DS_Store
 docs/qa/r5-audit/
+dist-native
