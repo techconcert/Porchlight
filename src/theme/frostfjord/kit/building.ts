@@ -12,6 +12,8 @@ import { withExtras, type Extras } from '../../bay/kit/extras';
 export const PITCH = 1.85;
 /** The engine's plan rises up to 1.55 on a steep gable: after the pitch factor no roof is taller than this many floors of the Bay's rise. */
 const RISE_MAX = 1.35;
+/** The hall's own rise of one roof corner (BuildRules.riseOf): set on the cell's plan, so the gable walls (templates) and the shell roof over them read the same number. */
+export const hallRise = (rise: number): number => Math.min(rise, RISE_MAX) * PITCH;
 
 const extras: Extras = {
   viking: true,
@@ -21,8 +23,7 @@ const extras: Extras = {
 };
 
 export function frostBuilding(c: States, variant: number, o: BuildingOpts = {}): Template {
-  const rise = (o.rise ?? [1, 1, 1, 1]).map((r) => Math.min(r, RISE_MAX) * PITCH);
-  const plain: BuildingOpts = { ...o, rise, tower: 0, finial: -1, bands: 0, towerWalls: 0, bell: 0, cupola: -1, dormerP: 0, gw: 0, porch: false };
+  const plain: BuildingOpts = { ...o, tower: 0, finial: -1, bands: 0, towerWalls: 0, bell: 0, cupola: -1, dormerP: 0, gw: 0, porch: false };
   return withExtras(extras, () => buildingTemplate(c, variant, plain));
 }
 
