@@ -101,7 +101,7 @@ view.follow.surface = (x, z) => {
   const [u, v] = quadParams(w.grid, q, x, -z), h = [0, 1, 2, 3].map((i) => w.occ.floors(w.grid.quads[q * 4 + i]!) * FLOOR_HEIGHT);
   return w.groundAt(x, -z) + (1 - u) * (1 - v) * h[0]! + u * (1 - v) * h[1]! + u * v * h[2]! + (1 - u) * v * h[3]!;
 };
-const figures = createPeds(view.scene, view.camera, (key) => w.peds.siteKindOf(key));
+const figures = createPeds(view.scene, view.camera, (key) => w.peds.siteJob(key));
 const carMeshes = createCars(view.scene, view.camera);
 let clearW: typeof w | null = null, clear: ReturnType<typeof createTubeClearance> | undefined;
 const bubbleView = createBubbles(view.scene, view.camera);
