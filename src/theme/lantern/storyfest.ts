@@ -1,6 +1,6 @@
 // Lantern Valley's festival props (R15 #225): lion dance drum, floating lantern stand, fireworks rack.
 import { CREATURES } from '../creatures';
-import { beam, blob, circleSec, col, mixc, mulc, sweep, type Builder, type RGB, type V } from '../geo';
+import { beam, circleSec, col, mixc, mulc, sweep, type Builder, type RGB, type V } from '../geo';
 import type { Character } from '../people';
 import type { Point, StoryProp } from '../stories';
 import { ball, rod, icon, CREAM, DARK, PALEWOOD, WOOD, TAU } from '../wildwood/storykit';
@@ -36,11 +36,12 @@ function lionHead(b: Builder, lod: number): void {
   }
   sweep(b, [[0, y + 0.14, 0.06], [0, y + 0.21, 0.075], [0, y + 0.25, 0.055]], circleSec(0.04, 9), () => LGOLD, { up: [1, 0, 0], round: 0.8, scale: (t) => 1 - 0.6 * t });
   ball(b, [0, y + 0.085, 0.158], 0.026, JADE, 5, 9);
+  for (let k = -3; k <= 3; k++) { ball(b, [k * 0.045, y + 0.135 - k * k * 0.007, -0.04], [0.028, 0.024, 0.03], k % 2 ? WHITE : LGOLD, 4, 8); ball(b, [k * 0.047, y + 0.06 - k * k * 0.006, -0.125 + k * k * 0.004], [0.03, 0.028, 0.024], k % 2 ? LGOLD : WHITE, 4, 8); }
 }
 /** A run of the lion's cloth body from z0 to z1: humped, in folds, with a gold band and a white fringe. */
 function lionBody(b: Builder, z0: number, z1: number, lod: number): void {
   const N = lod ? 5 : 9, M = lod ? 14 : 24;
-  const at = (i: number, j: number): V => { const u = i / N, a = (j / M) * Math.PI - Math.PI / 2, fold = 1 + 0.08 * Math.sin(j * 1.9) * Math.abs(Math.sin(a)); return [Math.sin(a) * 0.135 * fold, 0.17 + Math.cos(a) * (0.2 + 0.035 * Math.sin(Math.PI * u)) + 0.012 * Math.sin(i * 2 + j), z0 + (z1 - z0) * u]; };
+  const at = (i: number, j: number): V => { const u = i / N, a = (j / M) * Math.PI - Math.PI / 2, fold = 1 + 0.08 * Math.sin(j * 1.9) * Math.abs(Math.sin(a)); return [Math.sin(a) * 0.135 * fold, 0.17 + Math.cos(a) * (0.285 + 0.035 * Math.sin(Math.PI * u)) + 0.012 * Math.sin(i * 2 + j), z0 + (z1 - z0) * u]; };
   b.add(Array.from({ length: N + 1 }, (_, i) => Array.from({ length: M + 1 }, (_, j) => at(i, j))), (i, j) => (j < 3 || j > M - 3 ? LGOLD : (i + Math.floor(j / 3)) % 2 ? LRED : ORANGE), { out: [0, 1, 0] });
   for (const j of [0, M]) for (let k = 0; k <= (lod ? 4 : 8); k++) { const p = at((k / (lod ? 4 : 8)) * N, j); ball(b, [p[0], p[1] - 0.012, p[2]], [0.024, 0.032, 0.028], WHITE, 3, 6); }
 }
@@ -69,11 +70,11 @@ export const lionDrum: StoryProp = {
   cast: {
     drummer: { person: DRUMMER }, front: { person: FRONT }, rear: { person: REAR },
     head: { thing: (b, o) => lionHead(b, o.lod) }, fore: { thing: (b, o) => lionBody(b, -0.18, 0.04, o.lod) },
-    hind: { thing: (b, o) => { lionBody(b, -0.2, 0.19, o.lod); sweep(b, [[0, 0.33, -0.18], [0, 0.4, -0.27], [0, 0.5, -0.29]], circleSec(0.045, 8), (t) => (t > 0.55 ? WHITE : ORANGE), { up: [1, 0, 0], round: 0.9, scale: (t) => 0.7 + 0.6 * Math.sin(Math.PI * t * 0.8) }); } },
+    hind: { thing: (b, o) => { lionBody(b, -0.2, 0.19, o.lod); sweep(b, [[0, 0.41, -0.18], [0, 0.48, -0.27], [0, 0.58, -0.29]], circleSec(0.045, 8), (t) => (t > 0.55 ? WHITE : ORANGE), { up: [1, 0, 0], round: 0.9, scale: (t) => 0.7 + 0.6 * Math.sin(Math.PI * t * 0.8) }); } },
     stick: { thing: (b) => { rod(b, [0, -0.02, 0], [0, 0.08, 0.09], 0.018, PALEWOOD); ball(b, [0, 0.085, 0.096], 0.026, LRED, 5, 8); } },
   },
   play(s, t) {
-    const post: Point = [DX, DZ - 0.34], e = s.entry(), sx = Math.sign(e[0]) || 1;
+    const post: Point = [DX - 0.34, DZ + 0.02], e = s.entry(), sx = Math.sign(e[0]) || 1;
     const C: Point = [0.28, 0.42], R = 0.42, on = (a: number): Point => [C[0] + Math.sin(a) * R, C[1] + Math.cos(a) * R];
     const round = (a0: number): Point[] => Array.from({ length: 15 }, (_, i) => on(a0 + (i / 14) * TAU * 1.15));
     const way = (end: Point): Point[] => (e[1] > 0.3 ? [e, end] : [e, [sx * 1.35, -0.1], [sx * 1.2, 0.7], end]);
@@ -81,7 +82,7 @@ export const lionDrum: StoryProp = {
     for (let k = 4; k < 14.4; k += 0.8) { drum.pose('reach', k, k + 0.62); s.puff(DX, 0.45, DZ, k + 0.3, 'dust'); }
     // the lion comes in and dances its round
     const f = s.actor('front').walk(1.5, 5.5, way(on(0))).walk(5.6, 11.6, round(0)).walk(11.8, 13, [[0.3, 0.7]]).look(0.3, 3, 13);
-    const r = s.actor('rear').walk(2.2, 6.2, way(on(-0.85))).walk(6.3, 12.3, round(-0.85)).walk(12.4, 13.4, [[0.3, 0.34]]).look(0.3, 3, 13.4);
+    const r = s.actor('rear').walk(1.9, 5.6, way(on(-0.85))).walk(5.6, 11.6, round(-0.85)).walk(11.8, 13, [[0.3, 0.34]]).look(0.3, 3, 13.4);
     // it nods off; BOOM; the head flies, and there the dancer stands
     f.pose('crouch', 14.4, 16.9).say('sleep', 14.6).say('alarm', 17.1).hop(17.1, 2).look(0.3, 0, 19).look(0.3, 3, 20.6).say('happy', 22);
     r.pose('crouch', 14.4, 16.9).hop(17.2, 1).say('question', 18.2);
@@ -93,10 +94,10 @@ export const lionDrum: StoryProp = {
     for (let k = 4.4; k < 11.4; k += 0.8) { head.hop(k, 1); s.actor('fore').hop(k, 1); }
     head.hop(22, 3); s.actor('fore').hop(22, 3);
     s.actor('fore').walk(1.5, 5.5, way(on(0))).walk(5.6, 11.6, round(0)).walk(11.8, 13, [[0.3, 0.7]]).look(0.3, 3, 13).lift(14.4, 15.4, -0.07).lift(17, 17.3, 0);
-    s.actor('hind').walk(2.2, 6.2, way(on(-0.85))).walk(6.3, 12.3, round(-0.85)).walk(12.4, 13.4, [[0.3, 0.34]]).look(0.3, 3, 13.4).lift(14.4, 15.4, -0.07).lift(17, 17.3, 0);
+    s.actor('hind').walk(1.9, 5.6, way(on(-0.85))).walk(5.6, 11.6, round(-0.85)).walk(11.8, 13, [[0.3, 0.34]]).look(0.3, 3, 13.4).lift(14.4, 15.4, -0.07).lift(17, 17.3, 0);
     // off they go, lion first
     const out: Point = e, mid: Point = e[1] > 0.3 ? s.entry(1.4) : [sx * 1.25, 0.6];
-    for (const [n, k] of [['head', 0], ['fore', 0], ['front', 0], ['hind', 0.7], ['rear', 0.7]] as const) s.actor(n).walk(25 + k, 30.5 + k, [mid, out]);
+    for (const [n, k] of [['head', 0], ['fore', 0], ['front', 0], ['hind', 0.15], ['rear', 0.15]] as const) s.actor(n).walk(25 + k, 30.5 + k, [mid, out]);
     s.actor('drummer').walk(27, 31.5, e[1] > 0.3 ? [[-1.3, 0.2], out] : [out]);
     void t;
   },
@@ -133,7 +134,7 @@ export const lanternStand: StoryProp = {
   },
   idle(s, t) { for (let k = 0; k < 3; k++) s.part(`boat${k}`).move(0, 0, 0.035 * Math.sin(t * 0.5 + k * 2), 0.006 * Math.sin(t * 2 + k), 0.025 * Math.cos(t * 0.4 + k)).turn(0, 0, 0, t * 0.15 * (k % 2 ? 1 : -1), 0); },
   moving: { boat0: (b, o) => boat(b, BOATS[0]![0], BOATS[0]![1], BOAT_C[0]!, o.lod), boat1: (b, o) => boat(b, BOATS[1]![0], BOATS[1]![1], BOAT_C[1]!, o.lod), boat2: (b, o) => boat(b, BOATS[2]![0], BOATS[2]![1], BOAT_C[2]!, o.lod) },
-  cast: { child: { person: lanternCast[1]! }, lady: { person: lanternCast[3]! }, duck: { beast: CREATURES.duck, scale: 1.7 } },
+  cast: { child: { person: lanternCast[1]! }, lady: { person: lanternCast[3]! }, duck: { beast: CREATURES.duck, scale: 1.25 } },
   play(s, t) {
     const e = s.entry(), sx = Math.sign(e[0]) || 1;
     const way = (end: Point): Point[] => (e[1] > 0.3 ? [e, end] : [e, [sx * 1.35, -0.1], end]);
@@ -170,11 +171,13 @@ const ROCKET_C = [LRED, col(0x3f9a70), col(0xc8408a)];
 /** A round shell of soft sparks about (0, cy, z). */
 const SKY = 1.35, BR = 0.5;
 function burst(b: Builder, x: number, c: RGB, hi: RGB, lod: number): void {
-  const n = lod ? 16 : 30;
+  const n = lod ? 18 : 34;
   b.glow = 1;
   for (let k = 0; k < n; k++) {
     const u = 1 - (2 * (k + 0.5)) / n, r = Math.sqrt(1 - u * u), a = k * 2.39996;
-    for (const [d, w] of (lod ? [[1, 0.045], [0.66, 0.028]] as const : [[1, 0.035], [0.72, 0.022], [0.5, 0.013]] as const)) blob(b, [x + Math.cos(a) * r * BR * d, SKY + u * BR * d, RZ + Math.sin(a) * r * BR * d], [w, w, w], () => (d === 1 ? c : hi), { rows: lod ? 2 : 3, cols: lod ? 4 : 6 });
+    const at = (d: number): V => [x + Math.cos(a) * r * BR * d, SKY + u * BR * d - 0.05 * d * d, RZ + Math.sin(a) * r * BR * d];
+    // each spark trails back towards the middle, drooping, with a bright head
+    for (const [d, w] of lod ? [[1, 0.022]] as const : [[1, 0.015], [0.6, 0.01]] as const) sweep(b, [at(d * 0.62), at(d * 0.82), at(d)], circleSec(w, lod ? 4 : 7), (t) => (t > 0.8 ? hi : c), { up: [0, 0, 1], round: 0.9, scale: (t) => 0.15 + 0.85 * t });
   }
   b.glow = 0;
 }

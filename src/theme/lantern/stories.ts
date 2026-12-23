@@ -80,7 +80,7 @@ const stall: StoryProp = {
     coin(b) { b.glow = 0.35; ball(b, [0.14, TOPY + 0.018, CZ + 0.06], [0.05, 0.012, 0.05], LGOLD, 5, 14); b.glow = 0; ball(b, [0.14, TOPY + 0.03, CZ + 0.06], [0.014, 0.004, 0.014], col(0x7a5a18), 3, 8); },
     leaf(b) { ball(b, [0.14, TOPY + 0.016, CZ + 0.06], [0.085, 0.009, 0.048], col(0x5a9a3a), 5, 14); rod(b, [0.04, TOPY + 0.022, CZ + 0.06], [0.21, TOPY + 0.027, CZ + 0.06], 0.008, col(0x9ac25a)); },
   },
-  cast: { cook: { person: cook }, tanuki: { beast: CREATURES.tanuki, scale: 1.2 }, bun: { thing: (b) => dumpling(b, 0, -0.03, 0.01, 1.7, 0) } },
+  cast: { cook: { person: cook }, tanuki: { beast: CREATURES.tanuki, scale: 1.1 }, bun: { thing: (b) => dumpling(b, 0, -0.03, 0.01, 1.7, 0) } },
   play(s) {
     const front: Point = [0.32, 0.24];
     s.actor('cook').at(0, -0.44, 0).pose('reach', 1, 2.2).pose('reach', 3.4, 4.6).say('music', 1.5).look(front[0], front[1], 7)
