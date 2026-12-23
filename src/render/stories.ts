@@ -147,15 +147,16 @@ function poseBeast(bones: Bone[], rest: Rigged, p: ActorPose, t: number): void {
   const sit = w('sit'), down = Math.max(w('sleep'), w('crouch') * 0.6), graze = w('eat'), rear = Math.max(w('reach'), w('cheer'));
   const m = Math.max(1, 0.1122 / (14 * H * sc * 0.62)), A = 0.1122 / (14 * m * H * sc), phase = (p.dist * 14 * m) / sc;
   // sitting tips the body back about its middle until the forelegs stand straight under the chest and the haunches rest
-  const fz = rest.pivots[6]![2], rz = rest.pivots[4]![2], long = fz - rz, tip = long > 0.3 * H ? Math.asin(Math.min(0.75, (0.7 * H) / long)) * sit : 0;
+  const fz = rest.pivots[6]![2], rz = rest.pivots[4]![2], long = fz - rz, tip = long > 0.3 * H ? Math.asin(Math.min(0.8, (1.05 * H) / long)) * sit : 0;
   for (let k = 0; k < 4; k++) {
     const leg = bones[4 + k]!, front = k >= 2, off = k === 0 || k === 3 ? 0 : Math.PI, u = (((phase + off) / (Math.PI * 2)) % 1 + 1) % 1;
     const tri = u < 0.5 ? 1 - 4 * u : -1 + 4 * (u - 0.5), lift = u < 0.5 ? 0 : Math.sin((u - 0.5) * Math.PI * 2);
     turnX(leg, -walk * Math.asin(tri * Math.sin(A)) - down * 1.45 + (front ? -0.5 * rear + tip : 0.65 * rear - 1.45 * sit + tip));
+    leg.scale.y = front ? 1 + 0.35 * sit : 1; // (the chest is up: straight forelegs reach the ground)
     leg.position.y = rest.pivots[4 + k]![1] - rest.pivots[1]![1] + walk * lift * H * 0.25;
   }
   turnX(bones[1]!, -0.65 * rear - tip);
-  bones[1]!.position.y = H * (1 - 0.72 * down) + sit * (0.3 * H + rz * Math.sin(tip) - H);
+  bones[1]!.position.y = H * (1 - 0.72 * down) + sit * (0.3 * H - rz * Math.sin(tip) - H);
   turnX(bones[2]!, graze * (0.75 + 0.14 * Math.sin(t * 8)) + 0.45 * rear + 0.9 * tip + 0.04 * walk * Math.sin(phase * 2) + 0.2 * down);
   bones[2]!.rotation.y = (1 - walk) * (1 - graze) * Math.sin(t * 0.8) * 0.35;
   bones[3]!.rotation.y = Math.sin(walk > 0 ? phase * 0.8 : t * 2) * 0.22;

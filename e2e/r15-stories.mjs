@@ -73,7 +73,7 @@ for (let i = 0; i < props.length; i++) {
   }
   await f.page.evaluate((v) => window.porchlight.stories.remove(v), s.v);
 }
-if (!only) {
+if (!only || process.env.PLAYER) {
 // the player's way: pick the tool, click the ground, tap the prop, reload, right-click it away
 await f.page.addStyleTag({ content: '#tools,#proptray{visibility:visible}' });
 await f.view([0, 14, 18], [0, 0, 0]);
