@@ -20,6 +20,24 @@ Kelp Hollow with 30 tube cells and as many vents added by hand: 997,000 triangle
 
 Frame rate was not measured on a graphics card: the check machine renders in software. The limits stand in for it.
 
+## Scores
+
+Scored by Opus from the raw play and street views, by section 13 of the visual guide (1 to 5; 4 passes, Finish should be 5).
+
+| World | Form | Material | Light | Colour | Life | Finish |
+|---|---|---|---|---|---|---|
+| Porchlight Bay | 5 | 5 | 4 | 4 | 4 | 5 |
+| Hearthmoor | 5 | 5 | 4 | 4 | 4 | 5 |
+| Frostfjord | 5 | 4 | 4 | 5 | 4 | 4 |
+| Lantern Valley | 5 | 5 | 4 | 4 | 4 | 5 |
+| Palm Oasis | 4 | 4 | 4 | 4 | 4 | 5 |
+| Cloudrest | 5 | 5 | 5 | 5 | 4 | 5 |
+| Red Dust Outpost | 5 | 5 | 5 | 4 | 4 | 5 |
+| Kelp Hollow | 5 | 5 | 4 | 5 | 5 | 5 |
+| Wildwood | 5 | 4 | 4 | 4 | 4 | 5 |
+
+Frostfjord misses the Finish mark because of the dotted lines listed below.
+
 ## Load
 
 All JavaScript is 666.5 kB gzipped against 531.6 kB in Release 13, and a town takes about 2 s longer to open in the software renderer. The growth is shared engine code (surface shader, one-piece roofs and walls, figures).
@@ -30,3 +48,4 @@ All JavaScript is 666.5 kB gzipped against 531.6 kB in Release 13, and a town ta
 - Vehicles overlap for a moment in about 0.1% of checks (2% in Cloudrest).
 - Riders of Kelp Hollow's manta and cargo subs sit a little deep in the hull; a single tube cell on its own looks like a lollipop.
 - Closed Red Dust craft show nobody inside.
+- Wildwood has no light shafts at golden hour.
