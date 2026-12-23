@@ -6,7 +6,7 @@ import type { Point, StoryProp } from '../stories';
 import { ball, rod, icon, CREAM, DARK, PALEWOOD, WOOD, TAU } from '../wildwood/storykit';
 import * as hair from '../hairkit';
 import { lanternCast } from './cast';
-import { LRED, LGOLD, BAMBOO, lantern, pool } from './storybits';
+import { LRED, LGOLD, BAMBOO, lantern, pool, stick } from './storybits';
 
 const player = (name: string, top: number, band: number): Character => ({
   name, kind: 'adult', hairColour: col(0x221c22), build: { width: 1.06 }, face: { brows: 'thick', ears: true },
@@ -49,18 +49,18 @@ export const lionDrum: StoryProp = {
   icon: icon('M4 8c0-4 16-4 16 0s-16 4-16 0zM4 8v7c0 5 16 5 16 0V8M7 2l4 4M17 2l-4 4'),
   build(b, { lod }) {
     // the stand: crossed legs, then the barrel drum with its hide and studs
-    for (const s of [-1, 1]) for (const d of [-1, 1]) rod(b, [DX + s * 0.19, 0, DZ + d * 0.17], [DX - s * 0.08, 0.18, DZ + d * 0.14], 0.04, WOOD);
+    for (const s of [-1, 1]) for (const d of [-1, 1]) stick(b, [DX + s * 0.19, 0, DZ + d * 0.17], [DX - s * 0.08, 0.18, DZ + d * 0.14], 0.04, WOOD, lod);
     sweep(b, [0, 1, 2, 3, 4].map((k): V => [DX, 0.13 + k * 0.06, DZ]), circleSec(0.2, lod === 2 ? 8 : lod ? 12 : 24), (t) => (t < 0.12 || t > 0.88 ? LGOLD : LRED), { up: [0, 0, 1], round: 0.12, scale: (t) => 1 + 0.2 * Math.sin(Math.PI * t) });
     ball(b, [DX, 0.4, DZ], [0.19, 0.016, 0.19], col(0xf0dcb0), 4, lod ? 10 : 22);
     if (lod === 0) for (let k = 0; k < 18; k++) { const a = (k / 18) * TAU; ball(b, [DX + Math.cos(a) * 0.202, 0.365, DZ + Math.sin(a) * 0.202], 0.014, LGOLD, 3, 6); }
     // two festival banners with swallow tails
     for (const [x, c] of [[-0.3, LRED], [0.95, LGOLD]] as const) {
       const z = -0.85;
-      rod(b, [x, 0, z], [x, 0.92, z], 0.032, BAMBOO);
+      stick(b, [x, 0, z], [x, 0.92, z], 0.032, BAMBOO, lod);
       ball(b, [x, 0.94, z], 0.032, LGOLD, 4, 8);
       const N = lod === 2 ? 2 : 7;
       b.add(Array.from({ length: N + 1 }, (_, i) => { const u = i / N; return Array.from({ length: 5 }, (_, j): V => [x + 0.02 + 0.23 * (j / 4), 0.89 - u * 0.5 + (i === N && j === 2 ? 0.09 : 0), z + 0.028 * Math.sin(j * 1.5 + u * 3)]); }), (i, j) => mulc(c, (j % 2 ? 1.08 : 0.92) * (i === 0 ? 0.7 : 1)), { out: [0, 0, 1] });
-      rod(b, [x, 0.89, z], [x + 0.26, 0.89, z], 0.018, WOOD);
+      stick(b, [x, 0.89, z], [x + 0.26, 0.89, z], 0.018, WOOD, lod);
     }
   },
   moving: {
@@ -105,12 +105,14 @@ export const lionDrum: StoryProp = {
 // ---------------------------------------------------------------------------------------------- floating lantern stand
 const PZ = 0.22, BOATS: readonly (readonly [number, number, number])[] = [[-0.45, 0.12, 0], [0.2, 0.3, 1], [0.5, 0.05, 2]];
 /** A lotus lantern afloat: petals round a glowing paper box. */
-function boat(b: Builder, x: number, z: number, colour: RGB): void {
-  ball(b, [x, 0.062, z], [0.1, 0.022, 0.1], col(0x4f8a48), 4, 12);
-  for (let k = 0; k < 7; k++) { const a = (k / 7) * TAU; ball(b, [x + Math.cos(a) * 0.082, 0.085, z + Math.sin(a) * 0.082], [0.036, 0.03, 0.036], colour, 4, 7); }
+function boat(b: Builder, x: number, z: number, colour: RGB, lod: number): void {
+  const n = lod ? 5 : 7;
+  ball(b, [x, 0.062, z], [0.1, 0.022, 0.1], col(0x4f8a48), lod ? 2 : 4, lod ? 6 : 12);
+  for (let k = 0; k < n; k++) { const a = (k / n) * TAU; ball(b, [x + Math.cos(a) * 0.082, 0.085, z + Math.sin(a) * 0.082], [0.036 + 0.008 * lod, 0.03, 0.036 + 0.008 * lod], colour, lod ? 2 : 4, lod ? 4 : 7); }
   b.glow = 0.7;
-  beam(b, [x, 0.08, z], [x, 0.17, z], 0.085, 0.085, 0.025, () => col(0xffd27a));
-  ball(b, [x, 0.19, z], [0.014, 0.028, 0.014], col(0xffb030), 4, 8);
+  if (lod === 0) beam(b, [x, 0.08, z], [x, 0.17, z], 0.085, 0.085, 0.025, () => col(0xffd27a));
+  else stick(b, [x, 0.08, z], [x, 0.17, z], 0.085, col(0xffd27a), lod);
+  ball(b, [x, 0.19, z], [0.014, 0.028, 0.014], col(0xffb030), lod ? 2 : 4, lod ? 4 : 8);
   b.glow = 0;
 }
 const BOAT_C = [col(0xf48aa8), col(0xf0602e), col(0xf7c338)];
@@ -120,17 +122,17 @@ export const lanternStand: StoryProp = {
   build(b, { lod }) {
     pool(b, 0, PZ, 0.86, 0.5, lod);
     // the stand: a bamboo frame hung with lanterns
-    for (const x of [-0.66, 0.66]) rod(b, [x, 0, -0.55], [x, 0.66, -0.55], 0.045, BAMBOO);
-    rod(b, [-0.74, 0.65, -0.55], [0.74, 0.65, -0.55], 0.04, col(0x7a2420));
+    for (const x of [-0.66, 0.66]) stick(b, [x, 0, -0.55], [x, 0.66, -0.55], 0.045, BAMBOO, lod);
+    stick(b, [-0.74, 0.65, -0.55], [0.74, 0.65, -0.55], 0.04, col(0x7a2420), lod);
     [LRED, LGOLD, LRED].forEach((c, k) => lantern(b, -0.4 + k * 0.4, 0.5, -0.55, k === 1 ? 1.15 : 0.95, lod, c));
     if (lod === 2) return;
     // a low table with lanterns waiting
     beam(b, [-0.34, 0.11, -0.45], [0.34, 0.11, -0.45], 0.2, 0.03, 0.012, () => PALEWOOD);
-    for (const x of [-0.3, 0.3]) rod(b, [x, 0, -0.45], [x, 0.11, -0.45], 0.035, WOOD);
-    for (let k = 0; k < 3; k++) { const x = -0.2 + k * 0.2; ball(b, [x, 0.14, -0.45], [0.075, 0.016, 0.065], BOAT_C[k]!, 3, 9); beam(b, [x, 0.15, -0.45], [x, 0.21, -0.45], 0.065, 0.065, 0.018, () => CREAM); }
+    for (const x of [-0.3, 0.3]) stick(b, [x, 0, -0.45], [x, 0.11, -0.45], 0.035, WOOD, lod);
+    for (let k = 0; k < 3; k++) { const x = -0.2 + k * 0.2; ball(b, [x, 0.14, -0.45], [0.075, 0.016, 0.065], BOAT_C[k]!, lod ? 2 : 3, lod ? 5 : 9); stick(b, [x, 0.15, -0.45], [x, 0.21, -0.45], 0.065, CREAM, lod); }
   },
   idle(s, t) { for (let k = 0; k < 3; k++) s.part(`boat${k}`).move(0, 0, 0.035 * Math.sin(t * 0.5 + k * 2), 0.006 * Math.sin(t * 2 + k), 0.025 * Math.cos(t * 0.4 + k)).turn(0, 0, 0, t * 0.15 * (k % 2 ? 1 : -1), 0); },
-  moving: { boat0: (b) => boat(b, BOATS[0]![0], BOATS[0]![1], BOAT_C[0]!), boat1: (b) => boat(b, BOATS[1]![0], BOATS[1]![1], BOAT_C[1]!), boat2: (b) => boat(b, BOATS[2]![0], BOATS[2]![1], BOAT_C[2]!) },
+  moving: { boat0: (b, o) => boat(b, BOATS[0]![0], BOATS[0]![1], BOAT_C[0]!, o.lod), boat1: (b, o) => boat(b, BOATS[1]![0], BOATS[1]![1], BOAT_C[1]!, o.lod), boat2: (b, o) => boat(b, BOATS[2]![0], BOATS[2]![1], BOAT_C[2]!, o.lod) },
   cast: { child: { person: lanternCast[1]! }, lady: { person: lanternCast[3]! }, duck: { beast: CREATURES.duck, scale: 1.7 } },
   play(s, t) {
     const e = s.entry(), sx = Math.sign(e[0]) || 1;
@@ -160,18 +162,19 @@ export const lanternStand: StoryProp = {
 // ---------------------------------------------------------------------------------------------- fireworks rack
 const RZ = -0.35, RX = [-0.3, 0, 0.3] as const;
 function rocket(b: Builder, x: number, y: number, z: number, lod: number, colour: RGB): void {
-  rod(b, [x, y - 0.12, z + 0.03], [x, y + 0.16, z + 0.03], 0.014, BAMBOO);
-  sweep(b, [[x, y + 0.04, z + 0.055], [x, y + 0.2, z + 0.055]], circleSec(0.042, lod ? 6 : 12), (t) => (Math.abs(t - 0.5) < 0.16 ? LGOLD : colour), { up: [0, 0, 1], round: 0.2 });
-  sweep(b, [[x, y + 0.19, z + 0.055], [x, y + 0.245, z + 0.055], [x, y + 0.29, z + 0.055]], circleSec(0.052, lod ? 6 : 12), () => col(0x2f4a7a), { up: [0, 0, 1], round: 0.4, scale: (t) => 1 - 0.9 * t });
+  stick(b, [x, y - 0.12, z + 0.03], [x, y + 0.16, z + 0.03], 0.014, BAMBOO, lod);
+  sweep(b, [[x, y + 0.04, z + 0.055], [x, y + 0.2, z + 0.055]], circleSec(0.042, lod ? 5 : 12), (t) => (Math.abs(t - 0.5) < 0.16 ? LGOLD : colour), { up: [0, 0, 1], round: 0.2 });
+  sweep(b, [[x, y + 0.19, z + 0.055], [x, y + 0.245, z + 0.055], [x, y + 0.29, z + 0.055]], circleSec(0.052, lod ? 5 : 12), () => col(0x2f4a7a), { up: [0, 0, 1], round: 0.4, scale: (t) => 1 - 0.9 * t });
 }
 const ROCKET_C = [LRED, col(0x3f9a70), col(0xc8408a)];
 /** A round shell of soft sparks about (0, cy, z). */
 const SKY = 1.35, BR = 0.5;
-function burst(b: Builder, x: number, c: RGB, hi: RGB): void {
+function burst(b: Builder, x: number, c: RGB, hi: RGB, lod: number): void {
+  const n = lod ? 16 : 30;
   b.glow = 1;
-  for (let k = 0; k < 30; k++) {
-    const u = 1 - (2 * (k + 0.5)) / 30, r = Math.sqrt(1 - u * u), a = k * 2.39996;
-    for (const [d, w] of [[1, 0.035], [0.72, 0.022], [0.5, 0.013]] as const) blob(b, [x + Math.cos(a) * r * BR * d, SKY + u * BR * d, RZ + Math.sin(a) * r * BR * d], [w, w, w], () => (d === 1 ? c : hi), { rows: 3, cols: 6 });
+  for (let k = 0; k < n; k++) {
+    const u = 1 - (2 * (k + 0.5)) / n, r = Math.sqrt(1 - u * u), a = k * 2.39996;
+    for (const [d, w] of (lod ? [[1, 0.045], [0.66, 0.028]] as const : [[1, 0.035], [0.72, 0.022], [0.5, 0.013]] as const)) blob(b, [x + Math.cos(a) * r * BR * d, SKY + u * BR * d, RZ + Math.sin(a) * r * BR * d], [w, w, w], () => (d === 1 ? c : hi), { rows: lod ? 2 : 3, cols: lod ? 4 : 6 });
   }
   b.glow = 0;
 }
@@ -179,10 +182,10 @@ export const fireworksRack: StoryProp = {
   id: 'fireworks', label: 'Fireworks', cells: 1, where: 'land', rest: [80, 180], length: 30, hours: [[18, 23]],
   icon: icon('M12 3v5M12 14v7M3 11h5M16 11h5M6 5l3.500 3.500M18 5l-3.500 3.500M6 18l3.500-4M18 18l-3.500-4'),
   build(b, { lod }) {
-    for (const x of [-0.48, 0.48]) { rod(b, [x, 0, RZ + 0.14], [x, 0.44, RZ], 0.045, WOOD); rod(b, [x, 0, RZ - 0.2], [x, 0.44, RZ], 0.045, WOOD); }
-    for (const y of [0.2, 0.4]) rod(b, [-0.54, y, RZ + 0.02], [0.54, y, RZ + 0.02], 0.032, col(0x7a2420));
+    for (const x of [-0.48, 0.48]) { stick(b, [x, 0, RZ + 0.14], [x, 0.44, RZ], 0.045, WOOD, lod); stick(b, [x, 0, RZ - 0.2], [x, 0.44, RZ], 0.045, WOOD, lod); }
+    for (const y of [0.2, 0.4]) stick(b, [-0.54, y, RZ + 0.02], [0.54, y, RZ + 0.02], 0.032, col(0x7a2420), lod);
     // a tub of spare rockets and a red crate
-    sweep(b, [[0.72, 0.005, RZ - 0.05], [0.72, 0.17, RZ - 0.05]], circleSec(0.11, lod ? 7 : 16), (_t, m) => mulc(WOOD, m % 2 ? 1.2 : 0.95), { up: [0, 0, 1], round: 0.15 });
+    sweep(b, [[0.72, 0.005, RZ - 0.05], [0.72, 0.17, RZ - 0.05]], circleSec(0.11, lod ? 6 : 16), (_t, m) => mulc(WOOD, m % 2 ? 1.2 : 0.95), { up: [0, 0, 1], round: 0.15 });
     if (lod < 2) {
       for (let k = 0; k < 3; k++) rocket(b, 0.67 + k * 0.05, 0.14 + 0.02 * (k % 2), RZ - 0.1 + 0.03 * k, 1, ROCKET_C[k]!);
       beam(b, [-0.82, 0.07, RZ], [-0.6, 0.07, RZ], 0.18, 0.13, 0.025, () => LRED);
@@ -191,7 +194,7 @@ export const fireworksRack: StoryProp = {
   },
   moving: {
     r0: (b, o) => rocket(b, RX[0], 0.3, RZ, o.lod, ROCKET_C[0]!), r1: (b, o) => rocket(b, RX[1], 0.3, RZ, o.lod, ROCKET_C[1]!), r2: (b, o) => rocket(b, RX[2], 0.3, RZ, o.lod, ROCKET_C[2]!),
-    b0: (b) => burst(b, -0.5, col(0xff4a30), col(0xffc040)), b1: (b) => burst(b, 0.5, col(0x40e8a0), col(0xe8ffb0)), b2: (b) => burst(b, 0, col(0xffb820), col(0xfff0b0)), b3: (b) => burst(b, 0.1, col(0xff60b0), col(0xffd0ec)),
+    b0: (b, o) => burst(b, -0.5, col(0xff4a30), col(0xffc040), o.lod), b1: (b, o) => burst(b, 0.5, col(0x40e8a0), col(0xe8ffb0), o.lod), b2: (b, o) => burst(b, 0, col(0xffb820), col(0xfff0b0), o.lod), b3: (b, o) => burst(b, 0.1, col(0xff60b0), col(0xffd0ec), o.lod),
   },
   cast: {
     master: { person: MASTER }, child: { person: lanternCast[1]! },

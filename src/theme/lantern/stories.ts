@@ -6,7 +6,7 @@ import type { Point, Stage, StoryKit, StoryProp } from '../stories';
 import { ball, rod, icon, CREAM, DARK, STONE, TAU, WOOD, PALEWOOD } from '../wildwood/storykit';
 import * as hair from '../hairkit';
 import { lionDrum, lanternStand, fireworksRack } from './storyfest';
-import { LRED, LGOLD, BAMBOO, lantern, pool } from './storybits';
+import { LRED, LGOLD, BAMBOO, lantern, pool, stick } from './storybits';
 
 /** From the rim to `end` without walking through what stands behind the front: round the side first when the entry is at the back. */
 export const approach = (s: Stage, end: Point): Point[] => {
@@ -30,19 +30,20 @@ const cook: Character = {
 const TOPY = 0.2, CZ = -0.14;
 /** A plump pleated dumpling. */
 function dumpling(b: Builder, x: number, y: number, z: number, s: number, lod: number): void {
-  ball(b, [x, y + 0.022 * s, z], [0.038 * s, 0.026 * s, 0.034 * s], col(0xfbeccb), lod ? 4 : 7, lod ? 7 : 12);
-  if (lod === 0) for (let k = -1; k <= 1; k++) ball(b, [x + k * 0.013 * s, y + (0.046 - Math.abs(k) * 0.005) * s, z], [0.006 * s, 0.009 * s, 0.016 * s], col(0xeed49c), 3, 6);
+  ball(b, [x, y + 0.022 * s, z], [0.038 * s, 0.026 * s, 0.034 * s], col(0xfbeccb), lod ? 2 : 5, lod ? 5 : 9);
+  if (lod === 0) for (let k = -1; k <= 1; k++) ball(b, [x + k * 0.013 * s, y + (0.046 - Math.abs(k) * 0.005) * s, z], [0.006 * s, 0.009 * s, 0.016 * s], col(0xeed49c), 3, 5);
 }
 /** Stacked bamboo steamers: ribbed hoops, the top one open and full. */
 function steamer(b: Builder, x: number, z: number, n: number, lod: number): void {
+  if (lod === 2) { stick(b, [x, TOPY, z], [x, TOPY + n * 0.045, z], 0.17, BAMBOO, 2); return; }
   for (let k = 0; k < n; k++) {
     const y = TOPY + 0.022 + k * 0.045;
-    sweep(b, [[x, y - 0.022, z], [x, y + 0.02, z]], circleSec(0.095, lod ? 8 : 18), (_t, m) => mulc(BAMBOO, m % 2 ? 1.08 : 0.92), { up: [0, 0, 1], round: 0.15 });
-    if (lod < 2) sweep(b, Array.from({ length: 13 }, (_, i): V => [x + Math.cos((i / 12) * TAU) * 0.098, y + 0.018, z + Math.sin((i / 12) * TAU) * 0.098]), circleSec(0.008, 5), () => mulc(BAMBOO, 0.7), { up: [0, 1, 0] });
+    sweep(b, [[x, y - 0.022, z], [x, y + 0.02, z]], circleSec(0.095, lod ? 7 : 14), (_t, m) => mulc(BAMBOO, m % 2 ? 1.08 : 0.92), { up: [0, 0, 1], round: lod ? 0 : 0.15 });
+    if (lod === 0) sweep(b, Array.from({ length: 11 }, (_, i): V => [x + Math.cos((i / 10) * TAU) * 0.098, y + 0.018, z + Math.sin((i / 10) * TAU) * 0.098]), circleSec(0.008, 4), () => mulc(BAMBOO, 0.7), { up: [0, 1, 0] });
   }
   const y = TOPY + n * 0.045;
-  ball(b, [x, y - 0.002, z], [0.088, 0.008, 0.088], mulc(PALEWOOD, 0.8), 3, 12);
-  if (lod < 2) for (const [dx, dz] of [[-0.036, -0.02], [0.038, -0.016], [0.002, 0.036]] as const) dumpling(b, x + dx, y, z + dz, 1, lod);
+  ball(b, [x, y - 0.002, z], [0.088, 0.008, 0.088], mulc(PALEWOOD, 0.8), 2, lod ? 7 : 12);
+  for (const [dx, dz] of [[-0.036, -0.02], [0.038, -0.016], [0.002, 0.036]] as const) dumpling(b, x + dx, y, z + dz, 1, lod);
 }
 const stall: StoryProp = {
   id: 'dumplingstall', label: 'Dumpling stall', cells: 1, where: 'land', rest: [70, 150], length: 30, hours: [[7, 21]],
@@ -52,12 +53,14 @@ const stall: StoryProp = {
     beam(b, [-0.42, 0.11, CZ], [0.42, 0.11, CZ], 0.2, 0.13, 0.03, () => col(0x8a4a30));
     if (lod === 0) for (let k = 0; k < 6; k++) rod(b, [-0.35 + k * 0.14, 0.06, CZ + 0.105], [-0.35 + k * 0.14, 0.165, CZ + 0.105], 0.012, col(0x5c2e20));
     beam(b, [-0.48, TOPY - 0.012, CZ], [0.48, TOPY - 0.012, CZ], 0.28, 0.035, 0.014, () => PALEWOOD);
+    // grain along the top and its pale end rings
+    if (lod === 0) for (let k = 0; k < 7; k++) rod(b, [-0.44 + 0.05 * Math.sin(k * 3), TOPY + 0.0048, CZ - 0.105 + k * 0.035], [0.44 - 0.07 * Math.sin(k * 2 + 1), TOPY + 0.0048, CZ - 0.105 + k * 0.035], 0.0035, mulc(PALEWOOD, k % 2 ? 0.78 : 0.86));
     for (const s of [-1, 1]) {
-      const x = s * 0.49;
-      sweep(b, Array.from({ length: lod ? 9 : 19 }, (_, i): V => { const a = (i / (lod ? 8 : 18)) * TAU; return [x, 0.1 + Math.sin(a) * 0.092, CZ + Math.cos(a) * 0.092]; }), circleSec(0.016, lod ? 4 : 8), () => DARK, { up: [1, 0, 0] });
+      const x = s * 0.49, seg = [16, 8, 6][lod]!;
+      sweep(b, Array.from({ length: seg + 1 }, (_, i): V => { const a = (i / seg) * TAU; return [x, 0.1 + Math.sin(a) * 0.092, CZ + Math.cos(a) * 0.092]; }), circleSec(0.016, [7, 4, 3][lod]!), () => DARK, { up: [1, 0, 0] });
       if (lod === 0) for (let k = 0; k < 4; k++) { const a = (k / 4) * Math.PI; rod(b, [x, 0.1 + Math.sin(a) * 0.085, CZ + Math.cos(a) * 0.085], [x, 0.1 - Math.sin(a) * 0.085, CZ - Math.cos(a) * 0.085], 0.012, WOOD); }
       // awning posts, at the back so the cook is in view
-      rod(b, [s * 0.44, 0, -0.74], [s * 0.44, 0.74, -0.74], 0.035, BAMBOO);
+      stick(b, [s * 0.44, 0, -0.74], [s * 0.44, 0.74, -0.74], 0.035, BAMBOO, lod);
     }
     steamer(b, -0.27, CZ, 3, lod); steamer(b, 0.3, CZ - 0.02, 2, lod);
     // the striped cloth awning, sagging between its poles, with a scalloped hem
@@ -67,8 +70,8 @@ const stall: StoryProp = {
       b.add(Array.from({ length: M + 1 }, (_, i) => Array.from({ length: 4 }, (_, j): V => { const u = i / M, x = x0 + (j / 3) * w; return [x, 0.76 - 0.1 * u - 0.035 * Math.sin(Math.PI * u) + 0.014 * Math.sin((j / 3) * Math.PI), -0.92 + 0.44 * u]; })), () => c, { out: [0, 1, 0.3] });
       if (lod === 0) ball(b, [x0 + w / 2, 0.65, -0.477], [w * 0.5, 0.035, 0.01], c, 4, 8);
     }
-    rod(b, [-0.55, 0.755, -0.91], [0.55, 0.755, -0.91], 0.022, WOOD);
-    rod(b, [-0.56, 0.665, -0.485], [0.56, 0.665, -0.485], 0.018, WOOD);
+    stick(b, [-0.55, 0.755, -0.91], [0.55, 0.755, -0.91], 0.022, WOOD, lod);
+    stick(b, [-0.56, 0.665, -0.485], [0.56, 0.665, -0.485], 0.018, WOOD, lod);
     lantern(b, -0.56, 0.54, -0.5, 1, lod);
     if (lod === 0) { ball(b, [0.62, 0.075, -0.45], [0.09, 0.085, 0.09], col(0x8a5a3a), 8, 12); ball(b, [0.62, 0.155, -0.45], [0.055, 0.018, 0.055], DARK, 4, 10); }
   },
@@ -77,7 +80,7 @@ const stall: StoryProp = {
     coin(b) { b.glow = 0.35; ball(b, [0.14, TOPY + 0.018, CZ + 0.06], [0.05, 0.012, 0.05], LGOLD, 5, 14); b.glow = 0; ball(b, [0.14, TOPY + 0.03, CZ + 0.06], [0.014, 0.004, 0.014], col(0x7a5a18), 3, 8); },
     leaf(b) { ball(b, [0.14, TOPY + 0.016, CZ + 0.06], [0.085, 0.009, 0.048], col(0x5a9a3a), 5, 14); rod(b, [0.04, TOPY + 0.022, CZ + 0.06], [0.21, TOPY + 0.027, CZ + 0.06], 0.008, col(0x9ac25a)); },
   },
-  cast: { cook: { person: cook }, tanuki: { beast: CREATURES.tanuki, scale: 1.35 }, bun: { thing: (b) => dumpling(b, 0, -0.03, 0.01, 1.7, 0) } },
+  cast: { cook: { person: cook }, tanuki: { beast: CREATURES.tanuki, scale: 1.2 }, bun: { thing: (b) => dumpling(b, 0, -0.03, 0.01, 1.7, 0) } },
   play(s) {
     const front: Point = [0.32, 0.24];
     s.actor('cook').at(0, -0.44, 0).pose('reach', 1, 2.2).pose('reach', 3.4, 4.6).say('music', 1.5).look(front[0], front[1], 7)
@@ -96,22 +99,22 @@ const stall: StoryProp = {
 const PR = 0.78, WY = 0.05;
 /** A koi's place on its round of the pond at time t. */
 const swim = (k: number, t: number): [number, number, number] => { const a = t * (0.34 + 0.05 * k) * (k === 2 ? -1 : 1) + k * 2.1, r = 0.3 + 0.12 * k; return [Math.sin(a) * r, Math.cos(a) * r, a + (k === 2 ? -Math.PI / 2 : Math.PI / 2)]; };
-const koiAt = (b: Builder, k: number, lod: number) => { const [x, z, yaw] = swim(k, 0); placeCreature(b, CREATURES[k === 1 ? 'koi-gold' : 'koi'](), lod, { x, y: WY - 0.062, z, yaw, k: 0.9 }); };
+const koiAt = (b: Builder, k: number, lod: number) => { const [x, z, yaw] = swim(k, 0); placeCreature(b, CREATURES[k === 1 ? 'koi-gold' : 'koi'](), lod ? 2 : 0, { x, y: WY - 0.062, z, yaw, k: 0.9 }); };
 const pond: StoryProp = {
   id: 'koipond', label: 'Koi pond', cells: 1, where: 'land', rest: [70, 160], length: 29, hours: [[6, 20]],
   icon: icon('M3 12c4-6 10-6 14 0-4 6-10 6-14 0zM17 12l4-4v8zM7.500 11h.01'),
   build(b, { lod }) {
     pool(b, 0, 0, PR, PR, lod);
     if (lod === 2) return;
-    for (const [x, z, r] of [[-0.45, 0.28, 0.11], [-0.3, 0.46, 0.075], [0.46, -0.34, 0.1]] as const) ball(b, [x, WY + 0.004, z], [r, 0.006, r * 0.9], col(0x5c9a48), 3, 12);
-    for (let k = 0; k < 7; k++) { const a = (k / 7) * TAU; ball(b, [-0.45 + Math.cos(a) * 0.028, WY + 0.028, 0.28 + Math.sin(a) * 0.028], [0.022, 0.016, 0.022], col(0xf4a8c0), 3, 6); }
-    ball(b, [-0.45, WY + 0.04, 0.28], 0.015, LGOLD, 3, 6);
+    for (const [x, z, r] of [[-0.45, 0.28, 0.11], [-0.3, 0.46, 0.075], [0.46, -0.34, 0.1]] as const) ball(b, [x, WY + 0.004, z], [r, 0.006, r * 0.9], col(0x5c9a48), 2, lod ? 6 : 12);
+    if (lod === 0) for (let k = 0; k < 7; k++) { const a = (k / 7) * TAU; ball(b, [-0.45 + Math.cos(a) * 0.028, WY + 0.028, 0.28 + Math.sin(a) * 0.028], [0.022, 0.016, 0.022], col(0xf4a8c0), 3, 6); }
+    ball(b, [-0.45, WY + 0.04, 0.28], lod ? 0.045 : 0.015, lod ? col(0xf4a8c0) : LGOLD, lod ? 2 : 3, lod ? 5 : 6);
     // a stone lantern on the bank and a clump of iris
     const lx = -0.82, lz = -0.55;
-    rod(b, [lx, 0, lz], [lx, 0.24, lz], 0.085, STONE); ball(b, [lx, 0.26, lz], [0.11, 0.03, 0.11], STONE, 4, 10);
-    b.glow = 0.8; ball(b, [lx, 0.315, lz], [0.052, 0.045, 0.052], col(0xffc062), 5, 9); b.glow = 0;
-    sweep(b, [[lx, 0.35, lz], [lx, 0.39, lz], [lx, 0.43, lz]], circleSec(0.13, lod ? 6 : 10), () => mulc(STONE, 0.85), { up: [1, 0, 0], scale: (t) => 1 - 0.8 * t });
-    for (let k = 0; k < 8; k++) { const x = 0.72 + 0.1 * Math.sin(k * 2.4), z = -0.55 + 0.09 * Math.cos(k * 1.7); rod(b, [x, 0, z], [x + 0.05 * Math.sin(k), 0.2 + 0.02 * (k % 3), z], 0.016, col(0x4f8a48), 0.3); if (k % 3 === 0) ball(b, [x + 0.05 * Math.sin(k), 0.23, z], [0.03, 0.02, 0.03], col(0x6a58b8), 3, 7); }
+    stick(b, [lx, 0, lz], [lx, 0.24, lz], 0.085, STONE, lod); ball(b, [lx, 0.26, lz], [0.11, 0.03, 0.11], STONE, lod ? 2 : 4, lod ? 6 : 10);
+    b.glow = 0.8; ball(b, [lx, 0.315, lz], [0.052, 0.045, 0.052], col(0xffc062), lod ? 3 : 5, lod ? 6 : 9); b.glow = 0;
+    sweep(b, [[lx, 0.35, lz], [lx, 0.39, lz], [lx, 0.43, lz]], circleSec(0.13, lod ? 5 : 10), () => mulc(STONE, 0.85), { up: [1, 0, 0], scale: (t) => 1 - 0.8 * t });
+    for (let k = 0; k < 8; k += lod ? 2 : 1) { const x = 0.72 + 0.1 * Math.sin(k * 2.4), z = -0.55 + 0.09 * Math.cos(k * 1.7); stick(b, [x, 0, z], [x + 0.05 * Math.sin(k), 0.2 + 0.02 * (k % 3), z], 0.016 + 0.008 * lod, col(0x4f8a48), lod, 0.3); if (k % 3 === 0) ball(b, [x + 0.05 * Math.sin(k), 0.23, z], [0.03, 0.02, 0.03], col(0x6a58b8), lod ? 2 : 3, lod ? 5 : 7); }
   },
   idle(s, t) { for (let k = 0; k < 3; k++) { const [x0, z0, y0] = swim(k, 0), [x, z, yaw] = swim(k, t); s.part(`koi${k}`).move(0, 0, x - x0, 0, z - z0).turn(0, 0, 0, yaw - y0 + 0.14 * Math.sin(t * 5 + k), 0); } },
   moving: { koi0: (b, o) => koiAt(b, 0, o.lod), koi1: (b, o) => koiAt(b, 1, o.lod), koi2: (b, o) => koiAt(b, 2, o.lod) },
