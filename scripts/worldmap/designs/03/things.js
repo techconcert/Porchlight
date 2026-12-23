@@ -42,7 +42,6 @@ function grow(x, y, s, fn) { g.save(); g.translate(x, y); g.scale(s, s); g.trans
 // ---------- cottage, gable front or long roof ----------
 function cottage(x, y, o = {}) { // x centre, y ground
   const w = o.w ?? 34, h = o.h ?? 20, rh = o.rh ?? 18, wall = o.wall ?? '#f3e4c6', roof = o.roof ?? '#56708c';
-  ell(x + 4, y + 1, w * 0.62, 4.5, '#5d5a4a', { sh: 0, tex: 0, rim: 0, sa: 0 }), 0;
   if (o.gable) {
     poly([[x - w / 2, y], [x - w / 2, y - h], [x, y - h - rh], [x + w / 2, y - h], [x + w / 2, y]], wall, { sh: 3 });
     if (o.chim) chimney(x + w * 0.27, y - h - rh * 0.3, rh * 0.6 + 4, o.smoke);

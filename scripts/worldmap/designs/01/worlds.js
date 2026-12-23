@@ -42,7 +42,7 @@ function night() {
   stain(1480, 110, 80, 90, '#a04a9a', .45); stain(1850, 280, 90, 80, '#b0508a', .4); stain(1760, 40, 110, 60, '#1c5a8a', .5);
   for (let i = 0; i < 7; i++) bloom(R(1430, 1900), R(20, 340), R(14, 34), '#2a1a60', .28);
   // salt crystals for stars
-  for (let i = 0; i < 300; i++) { const x = R(1420, 1915), y = R(4, 330); if (Math.hypot(x - 1668, y - 262) < 138) continue; dot(x, y, R(.5, 1.7), rgba('#fffdf0', R(.5, 1))); }
+  for (let i = 0; i < 300; i++) { const x = R(1420, 1915), y = R(4, 330); if (Math.hypot(x - 1668, y - 232) < 134) continue; dot(x, y, R(.5, 1.7), rgba('#fffdf0', R(.5, 1))); }
   for (const [x, y, r] of [[1450,55,9],[1868,48,8],[1505,335,6],[1850,240,11],[1578,30,6],[1780,88,5]]) { blot(x, y, r * 2.4, '#fff6d0', .7); paint([[x, y - r], [x + r * .2, y - r * .2], [x + r, y], [x + r * .2, y + r * .2], [x, y + r], [x - r * .2, y + r * .2], [x - r, y], [x - r * .2, y - r * .2]], '#fff1c4', { ink: 0 }); }
 }
 
@@ -57,31 +57,28 @@ function ground() {
   g.save(); g.globalCompositeOperation = 'multiply'; for (let k = 1; k <= 4; k++) { trace(p.map(([x, y]) => [x, y + k * 3.4 + noise(x * .05, k) * 4])); g.fillStyle = 'rgba(190,120,90,.16)'; g.fill(); } g.restore();
   trace(p); g.fillStyle = PAPER; g.fill();
   g.save(); trace(p); g.clip();
-  const zone = (pts, col, a, spread = 26) => wet(sp(pts, true, 40), col, a, { spread, layers: 5 });
-  // lantern valley: cool sage
-  zone([[0,385],[220,405],[470,390],[655,420],[668,560],[610,700],[380,712],[180,690],[0,700]], '#86c08e', .55);
-  // porchlight bay: fresh spring green
-  zone([[0,720],[200,705],[420,730],[640,705],[720,800],[680,1090],[0,1090]], '#b4cc58', .52);
-  // hearthmoor: warm straw gold
-  zone([[655,400],[900,370],[1180,395],[1275,480],[1240,620],[1200,730],[930,720],[700,740],[672,560]], '#e8c04e', .5);
-  // palm: ochre into rose
-  zone([[1290,380],[1600,360],[1950,390],[1950,690],[1700,700],[1480,690],[1330,610],[1250,500]], '#f6c060', .6);
-  zone([[1500,590],[1950,520],[1950,680],[1700,696]], '#ea8a6a', .3);
-  // wildwood: deep moss
-  zone([[1250,750],[1380,706],[1520,728],[1680,714],[1950,700],[1950,1100],[1240,1100]], '#2f7452', .92, 30);
-  zone([[1240,736],[1450,724],[1760,734],[1950,750],[1950,900],[1780,840],[1500,830],[1300,880]], '#1d4c58', .72, 34);
+  // each land is laid wet into its neighbours: a wide blurred glaze, then a faint ragged one
+  const zone = (pts, col, a) => { const q = sp(pts, true, 40); g.save(); g.globalCompositeOperation = 'multiply'; g.filter = 'blur(32px)'; trace(q); g.fillStyle = rgba(col, a * .92); g.fill(); g.restore(); wet(q, col, a * .22, { spread: 30, layers: 3, edge: .08 }); };
+  zone([[0,385],[220,405],[470,390],[650,420],[700,560],[650,710],[380,735],[180,700],[0,720]], '#86c08e', .55);
+  zone([[0,700],[200,690],[420,715],[660,690],[750,800],[690,1110],[0,1110]], '#b4cc58', .5);
+  zone([[610,385],[900,360],[1200,385],[1320,480],[1300,640],[1240,745],[930,740],[660,750],[600,560]], '#e8c04e', .48);
+  zone([[1250,370],[1600,355],[1960,385],[1960,740],[1700,735],[1440,730],[1230,700],[1210,500]], '#f6c060', .58);
+  zone([[1480,590],[1960,520],[1960,720],[1700,730]], '#ea8a6a', .26);
+  zone([[1290,665],[1960,650],[1960,750],[1300,760]], '#a2b450', .42);
+  zone([[1250,768],[1380,728],[1520,748],[1680,736],[1960,724],[1960,1110],[1220,1110]], '#2f7452', .88);
+  zone([[1260,764],[1450,752],[1760,760],[1960,772],[1960,900],[1780,840],[1500,830],[1300,880]], '#1d4c58', .6);
   // snow: bare paper with cold shadows
   for (const [x, y, rx, ry] of [[80,230,110,60],[300,340,190,40],[520,330,130,42],[560,190,90,40],[180,200,120,30],[430,150,80,30]]) stain(x, y, rx, ry, pick(['#8fb4ea', '#b0a4e0']), .34);
   seed(19);
-  for (let i = 0; i < 90; i++) { const x = R(20, 1880), y = R(410, 1040); let col;
+  for (let i = 0; i < 34; i++) { const x = R(20, 1880), y = R(410, 1040); let col;
     if (x > 1260 && y > 710) col = pick(['#1f5a4a', '#4a7a3a', '#245a68']); else if (x > 1290 && y < 690) col = pick(['#e89a50', '#f8d070', '#e07a70']); else col = pick(['#5aa070', '#d8c040', '#8ab850', '#e8a848', '#58a898']);
-    stain(x, y, R(22, 70), R(14, 40), col, R(.14, .34), { edge: .5 }); }
-  for (let i = 0; i < 46; i++) { const x = R(40, 1850), y = R(420, 1020); if (x > 1250 && y > 700) continue; bloom(x, y, R(10, 28), '#6a8a30', R(.3, .6)); }
+    stain(x, y, R(22, 70), R(14, 40), col, R(.12, .26), { edge: .18 }); }
+  for (let i = 0; i < 0; i++) { const x = R(40, 1850), y = R(420, 1020); if (x > 1250 && y > 700) continue; bloom(x, y, R(10, 28), '#6a8a30', R(.3, .6)); }
   // flicks of the brush: grass, sand, snow
-  for (let i = 0; i < 620; i++) { const x = R(30, 1870), y = R(400, 1030); if (x > 1300 && y < 690) { if (rnd() < .5) curve([[x - 7, y], [x, y - 2], [x + 7, y]], .7, { color: '#c0804a', alpha: .55 }); } else tuft(x, y, x > 1270 && y > 700 ? '#173f33' : pick(['#4f7a3c', '#7a9a40', '#3f7a58'])); }
+  for (let i = 0; i < 250; i++) { const x = R(30, 1870), y = R(400, 1030); if (x > 1300 && y < 690) { if (rnd() < .5) curve([[x - 7, y], [x, y - 2], [x + 7, y]], .7, { color: '#c0804a', alpha: .55 }); } else tuft(x, y, x > 1270 && y > 700 ? '#173f33' : pick(['#4f7a3c', '#7a9a40', '#3f7a58'])); }
   for (let i = 0; i < 100; i++) { const x = R(20, 640), y = R(130, 350); curve([[x - 8, y], [x, y - 2.4], [x + 8, y]], .7, { color: '#8aa4d8', alpha: .55 }); }
   // splatter
-  for (let i = 0; i < 700; i++) dot(R(30, 1870), R(390, 1040), R(.5, 2.2), rgba(pick(['#3a6a40', '#a86a30', '#3a5a90', '#fffaf0', '#fffaf0']), R(.25, .6)));
+  for (let i = 0; i < 110; i++) dot(R(30, 1870), R(390, 1040), R(.5, 2.2), rgba(pick(['#3a6a40', '#a86a30', '#3a5a90', '#fffaf0', '#fffaf0']), R(.25, .6)));
   trace(p); g.strokeStyle = 'rgba(70,110,70,.28)'; g.lineWidth = 7; g.stroke();
   g.restore();
   ink(p, 1.3, { closed: true, color: '#4a5a7a', alpha: .45 });
@@ -92,15 +89,25 @@ function ground() {
 function ribbon(s, w0, w1, extra = 0) { const A = [], B = []; s.forEach(([x, y], i) => { const a = s[Math.max(0, i - 1)], b = s[Math.min(s.length - 1, i + 1)]; let nx = -(b[1] - a[1]), ny = b[0] - a[0]; const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l; const t = i / (s.length - 1); const w = (w0 + (w1 - w0) * Math.pow(t, 1.3)) / 2, ea = extra * Math.min(1, t * 4); A.push([x + nx * (w * (.7 + noise(i * .16, w1) * .65) + ea), y + ny * (w * (.7 + noise(i * .16, w1) * .65) + ea)]); B.push([x - nx * (w * (.7 + noise(i * .16, w1 + 9) * .65) + ea), y - ny * (w * (.7 + noise(i * .16, w1 + 9) * .65) + ea)]); }); return [A, B]; }
 const RIVERS = [];
 function river(pts, w0, w1, bank = 'rgba(214,186,120,.55)') {
-  const s = spline(pts, false, 7).map(([x, y], i) => [x + (noise(i * .09, w1) - .5) * 9, y + (noise(i * .09, w0 + 3) - .5) * 9]); RIVERS.push(s);
-  const [BA, BB] = ribbon(s, w0, w1, 6); trace([...BA, ...BB.reverse()]); g.fillStyle = bank; g.fill();
-  const [A, B] = ribbon(s, w0, w1); const p = [...A, ...B.slice().reverse()];
+  const s = spline(pts, false, 7).map(([x, y], i) => [x + (noise(i * .09, w1) - .5) * 7, y + (noise(i * .09, w0 + 3) - .5) * 7]); RIVERS.push(s);
+  // banks flare apart where the river meets the sea
+  const flare = (q) => q.map(([x, y], i) => { const t = i / (q.length - 1), k = Math.pow(Math.max(0, (t - .82) / .18), 2) * w1 * .7; const c = s[i]; const dx = x - c[0], dy = y - c[1], l = Math.hypot(dx, dy) || 1; return [x + dx / l * k, y + dy / l * k]; });
+  const [BA, BB] = ribbon(s, w0, w1, 6).map(flare); const [A, B] = ribbon(s, w0, w1).map(flare); const p = [...A, ...B.slice().reverse()];
+  const end = s[s.length - 1];
+  g.save(); trace(window.LANDP); g.clip();
+  trace([...BA, ...BB.slice().reverse()]); g.fillStyle = bank; g.fill();
   g.save(); trace(p); g.fillStyle = PAPER; g.fill(); g.fillStyle = 'rgba(80,185,200,.78)'; g.fill(); g.clip();
-  for (let i = 3; i < s.length; i += 7) blot(s[i][0] + R(-6, 6), s[i][1] + R(-6, 6), R(10, 26), pick(['#1f6aa0', '#2f9a90', '#fdfaf2']), .55);
-  // far bank mirrored in the water
-  g.globalCompositeOperation = 'multiply'; g.lineWidth = 8; g.strokeStyle = 'rgba(50,110,90,.45)'; g.beginPath(); A.forEach(([x, y], i) => i ? g.lineTo(x, y + 2) : g.moveTo(x, y + 2)); g.stroke(); g.restore();
-  for (let i = 3; i < s.length - 3; i += 5) { const [x, y] = s[i]; line([[x - R(3, 9), y + R(-3, 4)], [x + R(3, 9), y + R(-2, 4)]], 1.3, { color: PAPER, alpha: .95 }); }
+  for (let i = 3; i < s.length; i += 7) blot(s[i][0] + R(-6, 6), s[i][1] + R(-6, 6), R(10, 26), pick(['#1f6aa0', '#2f9a90', '#fdfaf2']), .5);
+  g.globalCompositeOperation = 'multiply'; g.lineWidth = 8; g.strokeStyle = 'rgba(50,110,90,.4)'; g.beginPath(); A.forEach(([x, y], i) => i ? g.lineTo(x, y + 2) : g.moveTo(x, y + 2)); g.stroke(); g.restore();
   ink(A, 1.2, { alpha: .7 }); ink(B, 1, { alpha: .55 });
+  g.restore();
+  // the mouth: fresh water spreading softly into the sea
+  // wash the surf line away where the channel crosses it
+  let m = s.length - 1; while (m > 0 && !(trace(window.LANDP), g.isPointInPath(s[m][0], s[m][1]))) m--;
+  const lo = Math.max(0, m - 3), hi = Math.min(s.length, m + 7), mouth = [...A.slice(lo, hi), ...B.slice(lo, hi).reverse()];
+  g.save(); g.filter = 'blur(3px)'; trace(mouth); g.fillStyle = '#74c2cc'; g.fill(); g.restore();
+  blot(s[m][0], s[m][1], w1 * .9, '#62bccc', .7); blot(end[0], end[1], w1 * 1.3, '#62bccc', .5);
+  for (let i = 3; i < s.length - 3; i += 5) { const [x, y] = s[i]; line([[x - R(3, 9), y + R(-3, 4)], [x + R(3, 9), y + R(-2, 4)]], 1.3, { color: PAPER, alpha: .95 }); }
 }
 function lake(p, deep, shallow) {
   const [a, b, c, d] = bbox(p);
@@ -204,7 +211,7 @@ function foothills() {
 // ---------------- Lantern Valley -----------------------------------------------
 function terraces() {
   seed(44);
-  const hill = sp([[34,604],[46,540],[78,486],[118,460],[158,452],[196,474],[222,520],[262,566],[282,606],[200,616],[110,612]], true, 6);
+  const hill = sp([[34,604],[46,540],[78,486],[118,460],[158,452],[196,474],[222,520],[262,566],[282,600],[232,610],[170,603],[104,611],[60,606]], true, 6);
   wet(hill, '#6a9a48', .55, { spread: 9 });
   g.save(); trace(hill); g.clip();
   // contour terraces: each pool fills the step between two curving banks
@@ -241,18 +248,18 @@ function lanternValley() {
   house(268,520,34,'#2f6a78'); two(392,528,38,'#35506a','#f0cfa8'); house(428,490,30,'#7a3a50',{ wall: '#e8b098' }); house(374,558,52,'#44405e',{ h: 17 }); pav(280,566);
   house(236,480,28,'#3a5a68');
   // canal quarter, houses crowding the south bank
-  two(92,674,40,'#3f4a58'); house(136,668,32,'#8a4448',{ wall: '#e8b098' }); house(178,684,50,'#3f4a68'); house(222,660,30,'#2a7468',{ wall: '#f0cfa8' });
+  two(92,698,40,'#3f4a58'); house(136,692,32,'#8a4448',{ wall: '#e8b098' }); house(178,708,50,'#3f4a68'); house(222,684,30,'#2a7468',{ wall: '#f0cfa8' });
   two(392,672,44,'#35506a','#e8c9a0'); house(346,664,34,'#2f6a78'); house(436,660,40,'#6a3a58',{ wall: '#d9a58a' }); house(460,688,54,'#44607a',{ h: 17 }); house(500,664,30,'#3f4a68');
   // across the arched bridge
   two(588,582,34,'#44405e','#f0cfa8'); house(556,628,44,'#2a7468'); house(606,646,32,'#4a4058',{ wall: '#e8b098' }); pav(566,678);
   for (const [x, y, s] of [[240,540,.9],[302,568,.65],[456,468,.95],[470,505,.7],[254,586,.7],[66,668,.95],[262,672,.9],[312,684,.6],[528,664,.85],[628,600,.8],[418,568,.75],[628,676,.6],[214,455,.7]]) put(y, () => blossom(x, y, s));
-  for (const [x, y] of [[622,562],[52,652],[638,630]]) put(y, () => { for (let i = 0; i < 7; i++) { const px = x + R(-11, 11), h = R(30, 50); line([[px, y], [px + R(-3, 3), y - h]], 2.2, { color: '#5a9438' }); for (let k = 0; k < 4; k++) curve([[px, y - h + k * 5], [px + (k % 2 ? 7 : -7), y - h + k * 5 - 2], [px + (k % 2 ? 11 : -11), y - h + k * 5 + 3]], 1.6, { color: '#6aa742' }); } });
+  for (const [x, y] of [[622,562],[638,630]]) put(y, () => { for (let i = 0; i < 7; i++) { const px = x + R(-11, 11), h = R(30, 50); line([[px, y], [px + R(-3, 3), y - h]], 2.2, { color: '#5a9438' }); for (let k = 0; k < 4; k++) curve([[px, y - h + k * 5], [px + (k % 2 ? 7 : -7), y - h + k * 5 - 2], [px + (k % 2 ? 11 : -11), y - h + k * 5 + 3]], 1.6, { color: '#6aa742' }); } });
   flush();
   archBridge(521, 538, 74, 0);
-  rowboat(250, 612, '#8a5a3a'); person(250, 608, '#2f6f9a'); line([[255,598],[276,618]], 1.4);
-  lanternString(104, 690, 164, 692, 3); lanternString(360, 682, 430, 678, 4); lanternString(292, 574, 350, 570, 3); lanternString(534, 640, 582, 650, 2);
-  for (const [x, y] of [[308,548],[356,548],[196,668],[474,672],[316,512]]) lantern(x, y - 12);
-  person(300, 660, '#8a5a8c'); person(516, 658, '#c0443a', -1); person(424, 700, '#d49a3a'); duck(150, 628, 1); duck(128, 634, 1);
+  rowboat(268, 618, '#8a5a3a'); person(268, 614, '#2f6f9a'); line([[273,604],[294,624]], 1.4);
+  lanternString(92, 718, 152, 720, 3); lanternString(360, 682, 430, 678, 4); lanternString(292, 574, 350, 570, 3); lanternString(534, 640, 582, 650, 2);
+  for (const [x, y] of [[308,548],[356,548],[474,672],[316,512]]) lantern(x, y - 12);
+  person(300, 660, '#8a5a8c'); person(516, 658, '#c0443a', -1); person(424, 700, '#d49a3a'); duck(336, 607, 1); duck(358, 603, 1);
 }
 
 function strips(x, y, w, h, skew, cols) {
@@ -266,7 +273,7 @@ function strips(x, y, w, h, skew, cols) {
   });
 }
 // ---------------- Hearthmoor -------------------------------------------------------
-function knoll(x, y, rx, ry, col) { const top = sp([[x - rx * 1.2, y + 6], [x - rx * .7, y - ry * .55], [x - rx * .2, y - ry], [x + rx * .35, y - ry * .9], [x + rx * .8, y - ry * .45], [x + rx * 1.2, y + 6]], false, 6); fadeFill([...top, [x + rx * .5, y + 26], [x - rx * .5, y + 28]], x, y - ry, x, y + 28, col, .6, 0); stain(x + rx * .5, y - ry * .2, rx * .5, ry * .4, dk(col, .3), .35); ink(top, 1.2, { alpha: .65 }); }
+function knoll(x, y, rx, ry, col) { g.save(); g.filter = 'blur(7px)'; const top = sp([[x - rx * 1.2, y + 6], [x - rx * .7, y - ry * .55], [x - rx * .2, y - ry], [x + rx * .35, y - ry * .9], [x + rx * .8, y - ry * .45], [x + rx * 1.2, y + 6]], false, 6); fadeFill([...top, [x + rx * .5, y + 26], [x - rx * .5, y + 28]], x, y - ry, x, y + 28, col, .6, 0); g.restore(); ink(top, 1.2, { alpha: .65 }); }
 function hearth() {
   seed(47);
   strips(1086, 602, 19, 58, -15, ['#f2b830', '#a9bd48', '#e08a38', '#f8d050', '#b07c4c']);
@@ -287,13 +294,13 @@ function hearth() {
   t(790,628,42,0); t(832,644,48,1); barn(980,650,60,17,24); t(1028,664,38,0); t(946,684,34,1);
   put(590, () => { const x = 900, y = 592; shadow(x, y, 14); paint([[x - 11, y - 11], [x + 11, y - 11], [x + 10, y], [x - 10, y]], '#b9b0a4', { tex: stoneTex }); paint(ell(x, y - 11, 11, 3.5, 16), '#3f5a90'); for (const d of [-9, 9]) line([[x + d, y - 11], [x + d, y - 28]], 2, { color: '#6b452c' }); paint([[x - 15, y - 26], [x, y - 37], [x + 15, y - 26]], '#d89828', { tex: thatch('#d89828') }); });
   put(600, () => person(920, 600, '#8a5a8c', -1)); put(575, () => person(878, 576, '#c0443a'));
+  for (let i = 0; i < 12; i++) flowers(R(700, 1210), R(580, 710), 5, 9, ['#f8c830', '#ef6a60', '#fff6e8', '#9a7ad8']);
   put(618, () => { const x = 900, y = 622; shadow(x, y, 18); paint([[x - 16, y - 12], [x + 14, y - 12], [x + 11, y - 3], [x - 13, y - 3]], '#b8743c'); paint(spline([[x - 14, y - 12], [x - 6, y - 22], [x + 5, y - 20], [x + 13, y - 12]], true, 3), '#f0c040', { tex: thatch('#f0c040') }); paint(ell(x - 2, y - 2, 6, 6, 14), '#7a5230'); line([[x + 14, y - 10], [x + 30, y - 4]], 1.6); person(x + 36, y + 2, '#4f8a4a'); });
   for (const [x, y, s] of [[690,520,1.15],[708,498,.8],[702,590,1],[730,608,.75],[866,456,.95],[962,452,1.1],[984,464,.75],[1100,536,.9],[1232,530,1],[1210,565,.8],[898,690,.9],[874,704,1],[1088,690,.85],[776,440,.8],[740,430,.6],[1046,460,.75],[1010,450,.9]]) put(y, () => tree(x, y, s, pick(['#5f9a3a', '#8ab040', '#d8a030', '#4a8a58'])));
   for (const [x, y] of [[760,656],[1092,690],[1116,698]]) put(y, () => haystack(x, y, .95));
   put(515, () => fence([[716,552],[722,575],[760,590]], { wattle: true })); put(704, () => fence([[1055,690],[1100,702],[1170,686]], { wattle: true }));
   put(548, () => person(960, 546, '#2f6f9a', -1)); put(642, () => person(880, 660, '#d49a3a'));
   flush();
-  for (let i = 0; i < 22; i++) flowers(R(690, 1230), R(560, 700), 5, 9, ['#f8c830', '#ef6a60', '#fff6e8', '#9a7ad8']);
 }
 
 // ---------------- Kelp Hollow: a reef town ------------------------------------
@@ -305,8 +312,9 @@ function ledge(pts, col = '#8a7a9a') {
   for (let i = 0; i < (c - a) / 9; i++) { const x = R(a, c), y = R(b + 6, d); curve([[x, y], [x + R(4, 12), y + R(-2, 5)], [x + R(10, 22), y + R(0, 8)]], .9, { alpha: .6 }); }
   g.restore(); ink(p, 1.5, { closed: true });
 }
-function tube(a, b, sag = 14, up = 0) { const m = [(a[0] + b[0]) / 2 + up, (a[1] + b[1]) / 2 + sag]; const p = spline([a, m, b], false, 4); ink(p, 15, { taper: false, color: '#2a3a6a', alpha: .9 }); ink(p, 12, { taper: false, color: '#b8ece6', alpha: 1 }); ink(p.map(([x, y]) => [x, y + 3]), 3, { taper: false, color: '#62b8c0' }); ink(p.map(([x, y]) => [x, y - 3]), 2.2, { taper: false, color: '#ffffff' }); for (let i = 5; i < p.length - 4; i += 6) line([[p[i][0] - 1, p[i][1] - 7], [p[i][0] + 1, p[i][1] + 7]], 2.4, { color: '#c87a50' }); }
-function collar(x, y, r = 9) { paint(ell(x, y, r * .7, r, 14), '#d89060'); paint(ell(x, y, r * .35, r * .55, 12), '#3a4a7a', { ink: .7 }); }
+function tube(a, b, sag = 14, up = 0) { tubeRun(a, b, sag, up); const m = [(a[0] + b[0]) / 2 + up, (a[1] + b[1]) / 2 + sag]; for (const e of [a, b]) collar(e[0], e[1], 10, Math.atan2(m[1] - e[1], m[0] - e[0])); }
+function tubeRun(a, b, sag, up) { const m = [(a[0] + b[0]) / 2 + up, (a[1] + b[1]) / 2 + sag]; const p = spline([a, m, b], false, 4); ink(p, 15, { taper: false, color: '#2a3a6a', alpha: .9 }); ink(p, 12, { taper: false, color: '#b8ece6', alpha: 1 }); ink(p.map(([x, y]) => [x, y + 3]), 3, { taper: false, color: '#62b8c0' }); ink(p.map(([x, y]) => [x, y - 3]), 2.2, { taper: false, color: '#ffffff' }); for (let i = 5; i < p.length - 4; i += 6) line([[p[i][0] - 1, p[i][1] - 7], [p[i][0] + 1, p[i][1] + 7]], 2.4, { color: '#c87a50' }); }
+function collar(x, y, r, rot) { paint(ell(x, y, r * .5, r, 16, rot), '#d89060', { ink: 1.4 }); ink(ell(x, y, r * .2, r * .62, 12, rot), .9, { closed: true, color: '#7a4430' }); }
 // one glass room: warm light, floor, furniture, people
 function room(x, y, w, h, kind) {
   blot(x, y - h * .4, Math.max(w, h) * .7, '#ffd060', .75);
@@ -319,7 +327,7 @@ function room(x, y, w, h, kind) {
 function glassShell(p, hx, hy, r) {
   const [a, b, c, d] = bbox(p);
   g.save(); trace(p); g.clip(); const q = g.createRadialGradient((a + c) / 2 - (c - a) * .15, (b + d) / 2 - (d - b) * .2, Math.min(c - a, d - b) * .2, (a + c) / 2, (b + d) / 2, Math.max(c - a, d - b) * .7); q.addColorStop(0, 'rgba(255,255,255,0)'); q.addColorStop(.7, 'rgba(120,225,230,.14)'); q.addColorStop(1, 'rgba(225,255,250,.7)'); g.fillStyle = q; g.fillRect(a, b, c - a, d - b); g.restore();
-  ink(p, 2.1, { closed: true });
+  ink(p, 2.6, { closed: true, color: '#1f3a6a', alpha: .95 });
   curve([[hx - r * .86, hy + r * .05], [hx - r * .72, hy - r * .5], [hx - r * .3, hy - r * .82]], 4.4, { color: '#ffffff' }); dot(hx - r * .82, hy + r * .3, 2.4, '#fff');
 }
 function plinth(x, y, w) { paint([[x - w / 2, y - 4], [x + w / 2, y - 4], [x + w / 2 - 5, y + 9], [x - w / 2 + 5, y + 9]], '#c87a58', { tex: () => { for (let q = x - w / 2 + 8; q < x + w / 2; q += 14) dot(q, y + 2, 2.2, '#ffe9a0'); } }); for (const q of [-.36, .36]) line([[x + w * q, y + 8], [x + w * q * 1.18, y + 22]], 4, { color: '#5a4a6a' }); }
@@ -331,12 +339,13 @@ function capsule(x, y, w, h, rooms, rot = 0) {
   const r = h / 2, p = [];
   for (let i = 0; i <= 12; i++) { const a = -Math.PI / 2 + Math.PI * i / 12; p.push([w / 2 - r + Math.cos(a) * r, -r + Math.sin(a) * r]); }
   for (let i = 0; i <= 12; i++) { const a = Math.PI / 2 + Math.PI * i / 12; p.push([-w / 2 + r + Math.cos(a) * r, -r + Math.sin(a) * r]); }
+  for (let i = 1; i < 16; i++) p.push([-w / 2 + r + (w - 2 * r) * i / 16, -h]);
   shellBg(p);
   const n = rooms.length, rw = (w - r * .8) / n;
   rooms.forEach((k, i) => room(-(w - r * .8) / 2 + rw * (i + .5), -5, rw * .95, h * .7, k));
   glassShell(p, -w / 2 + r, -r, r);
   for (let i = 1; i < n; i++) { const q = -(w - r * .8) / 2 + rw * i; line([[q, -h + 1], [q, -1]], 4.4, { color: '#c87a58' }); }
-  line([[-w / 2 + r, -h - 1], [w / 2 - r, -h - 1]], 4, { color: '#c87a58' });
+  line([[-w / 2 + r + 8, -h - 3], [w / 2 - r - 8, -h - 3]], 3, { color: '#c87a58' });
   plinth(0, 0, w * .8); g.restore();
 }
 function sub(x, y) {
@@ -345,7 +354,7 @@ function sub(x, y) {
   paint([[x - 10, y - 21], [x - 6, y - 34], [x + 12, y - 34], [x + 15, y - 21]], '#f09820'); line([[x + 3, y - 34], [x + 3, y - 44], [x - 6, y - 44]].slice(0, 2), 2.4); line([[x + 3, y - 44], [x - 6, y - 44]], 2.4);
   for (const d of [-22, -2, 18]) { paint(ell(x + d, y - 6, 6.4, 6.4, 14), '#8fe0f0', { ink: 1.4 }); dot(x + d - 2, y - 8, 1.6, '#fff'); }
   for (const d of [-1, 1]) paint(ell(x + 45, y - 5 + d * 8, 4, 8, 10, d * .4), '#d86a40');
-  for (let i = 0; i < 7; i++) { g.strokeStyle = 'rgba(240,255,250,.9)'; g.lineWidth = 1.1; g.beginPath(); g.arc(x + 56 + i * 9, y - 6 - i * 4, 2 + i * .5, 0, 7); g.stroke(); }
+  for (let i = 0; i < 3; i++) { g.strokeStyle = 'rgba(240,255,250,.9)'; g.lineWidth = 1.1; g.beginPath(); g.arc(x + 56 + i * 9, y - 6 - i * 4, 2 + i * .5, 0, 7); g.stroke(); }
 }
 function kelpHollow() {
   seed(61);
@@ -360,29 +369,27 @@ function kelpHollow() {
   for (let i = 0; i < 7; i++) { const x = 740 + i * 76 + R(-20, 20); const q = g.createLinearGradient(0, 730, -60, 1000); q.addColorStop(0, 'rgba(235,255,230,.25)'); q.addColorStop(1, 'rgba(235,255,230,0)'); g.fillStyle = q; trace([[x, 730], [x + R(12, 30), 730], [x - 40, 1040], [x - 96, 1040]]); g.filter = 'blur(6px)'; g.fill(); g.filter = 'none'; }
   g.restore();
   g.save(); g.globalAlpha = .55; for (let i = 0; i < 26; i++) kelp(pick([R(668, 760), R(1185, 1250), R(860, 1060)]), R(960, 1080), R(60, 170), pick(['#1f6a68', '#2a5a78'])); g.restore();
-  // ledges at different depths
-  ledge([[640,858],[708,842],[770,852],[752,882],[700,900],[716,940],[660,968],[630,960]], '#c89098');
-  ledge([[1270,840],[1200,846],[1150,836],[1076,848],[1100,884],[1180,896],[1190,940],[1270,950]], '#a890b0');
-  ledge([[660,1000],[730,968],[820,972],[872,992],[848,1026],[880,1080],[640,1090]], '#c08090');
-  ledge([[882,1010],[940,992],[1010,996],[1052,1026],[1030,1080],[900,1085]], '#9880b0');
-  ledge([[1055,1040],[1100,1008],[1180,1004],[1275,988],[1290,1085],[1060,1090]], '#b08098');
-  for (const [x, y, h] of [[676,858,80],[700,852,56],[1228,846,92],[1206,848,60],[1240,985,110],[668,990,120],[692,978,84],[1262,992,70],[1040,1010,70]]) kelp(x, y, h, pick(['#5a9a48', '#8aa838', '#2f8a68']));
-  const stack = (x, y, w) => ledge([[x - w * .5, y], [x + w * .5, y - 2], [x + w * .28, y + 26], [x + w * .42, y + 60], [x + w * .6, 1095], [x - w * .62, 1095], [x - w * .34, y + 66], [x - w * .46, y + 30]], '#b488a0');
-  stack(790, 930, 78); stack(972, 936, 90); stack(1128, 854, 62); stack(846, 817, 34);
-  for (const [x, y] of [[762,946],[816,942],[940,952],[1008,954],[1112,868],[1146,872],[846,834]]) coral(x, y, R(.6, .9), pick(['#f06a88', '#f8a030', '#b070d0', '#f8c040']));
-  tube([945, 915], [905, 968], 4, -16);
-  tube([852, 832], [944, 842], 16); tube([912, 882], [862, 900], -6); tube([1022, 870], [1088, 836], 18); tube([858, 920], [920, 940], 24); tube([1010, 930], [1070, 965], -12);
+  // ledges at different depths, with open water between them
+  ledge([[640,872],[708,860],[752,866],[730,892],[690,906],[668,950],[630,950]], '#c89098');
+  ledge([[1275,858],[1215,862],[1170,856],[1188,884],[1225,894],[1238,930],[1280,930]], '#a890b0');
+  ledge([[650,1022],[730,996],[820,1000],[856,1014],[826,1038],[850,1095],[640,1095]], '#c08090');
+  ledge([[1070,1050],[1110,1014],[1180,1012],[1275,1000],[1290,1090],[1075,1095]], '#b08098');
+  for (const [x, y, h] of [[676,872,76],[700,866,50],[1232,860,86],[1244,998,100],[668,1016,110],[696,1004,76],[1040,1070,56]]) kelp(x, y, h, pick(['#5a9a48', '#8aa838', '#2f8a68']));
+  const stack = (x, y, w) => ledge([[x - w * .5, y], [x + w * .5, y - 2], [x + w * .22, y + 24], [x + w * .28, y + 62], [x + w * .42, 1095], [x - w * .42, 1095], [x - w * .24, y + 66], [x - w * .34, y + 26]], '#b488a0');
+  stack(790, 932, 66); stack(972, 938, 74); stack(1128, 856, 48); stack(846, 818, 28);
+  for (const [x, y] of [[768,944],[944,952],[1002,954],[1140,872]]) coral(x, y, R(.6, .85), pick(['#f06a88', '#f8a030', '#b070d0', '#f8c040']));
   capsule(790, 912, 150, 64, [0, 3]);
   dome(846, 798, 34, 40, 2);
   dome(972, 918, 64, 92, 1, 0); dome(974, 826, 30, 34, 3);
-  capsule(1128, 836, 118, 54, [2, 1], -.05);
+  capsule(1128, 836, 118, 54, [2, 1]);
   dome(898, 997, 35, 38, 0);
-  capsule(1112, 1000, 140, 66, [3, 0, 2], .06);
-  collar(866, 900); collar(914, 940); collar(1026, 872); collar(1008, 928);
+  capsule(1112, 1000, 140, 66, [3, 0, 2]);
+  // every tube runs from one collar to another
+  tube([864, 878], [912, 876], 12); tube([877, 788], [927, 852], -8, 8); tube([1027, 862], [1076, 820], 6, -6); tube([924, 915], [903, 960], 2, -12); tube([1028, 900], [1062, 938], -10, 8);
   // water drifting in front of the lower homes
   wet(sp([[660,1000],[760,975],[880,1002],[1000,985],[1130,1010],[1290,975],[1290,1090],[650,1090]], true, 20), '#2a50b0', .3, { spread: 18 });
-  for (const [x, y, s, c] of [[720,976,1.4,'#f06a88'],[750,988,1,'#f8a030'],[830,1038,1.25,'#b070d0'],[692,862,1,'#f87050'],[730,856,.8,'#f8c040'],[945,1046,1.1,'#f8c040'],[985,1040,1.4,'#f05848'],[1015,1050,1,'#f078a8'],[1200,1012,1.3,'#b070d0'],[1232,1000,1,'#f8a030'],[1214,846,1.1,'#f07898'],[1056,1052,.9,'#f87050'],[800,1052,1,'#e85888'],[1180,1050,.9,'#f8c040']]) coral(x, y, s, c);
-  for (let i = 0; i < 46; i++) { const [x0, x1, y] = pick([[660, 760, 852], [1180, 1250, 850], [670, 850, 1000], [890, 1040, 1020], [1070, 1270, 1018], [670, 720, 920]]); const x = R(x0, x1), yy = y + R(-4, 26), c = pick(['#f06a88', '#f8a030', '#b070d0', '#f8c040', '#f05848', '#48b888']); if (rnd() < .5) coral(x, yy, R(.45, .8), c); else for (let k = -3; k <= 3; k++) { curve([[x, yy], [x + k * 2, yy - 7], [x + k * 3.6 + R(-2, 2), yy - 11 + Math.abs(k)]], 1.6, { color: c }); dot(x + k * 3.6, yy - 11 + Math.abs(k), 1.4, lit(c, .5)); } }
+  for (const [x, y, s, c] of [[722,1006,1.4,'#f06a88'],[752,1016,1,'#f8a030'],[692,874,1,'#f87050'],[985,1062,1.2,'#f05848'],[1200,1024,1.3,'#b070d0'],[1232,1014,1,'#f8a030'],[1216,860,1.1,'#f07898'],[804,1050,.9,'#e85888']]) coral(x, y, s, c);
+  for (let i = 0; i < 16; i++) { const [x0, x1, y] = pick([[660, 740, 866], [1190, 1260, 862], [670, 820, 1012], [1100, 1260, 1020]]); coral(R(x0, x1), y + R(0, 20), R(.4, .65), pick(['#f06a88', '#f8a030', '#b070d0', '#f8c040', '#48b888'])); }
   sub(1150, 918);
   turtle(736, 800, 1.2, 1);
   const school = (x, y, d, c, n) => { for (let i = 0; i < n; i++) fish(x + R(-26, 26), y + R(-13, 13), R(.7, 1.1), d, c); };
@@ -407,44 +414,48 @@ function log(x, y, len, rot) { g.save(); g.translate(x, y); g.rotate(rot); shado
 function wildwood() {
   seed(67);
   // back of the wood: dim trunks under a closed, dark canopy
-  for (let x = 1266; x < 1900; x += R(13, 24)) line([[x, R(805, 832)], [x + R(-5, 5), R(752, 768)]], R(3, 7), { color: pick(['#2a3a48', '#3a3a48']), alpha: .85 });
-  for (let row = 0; row < 3; row++) for (let x = 1262 + row * 17; x < 1910; x += R(26, 40)) { const y = 740 + row * 21 + R(-12, 12) + Math.sin(x * .013) * 10; if (row === 2 && x > 1480 && x < 1720) continue; put(y + 40, () => leafClump(x, y, R(24, 38), R(19, 29), mix(pick(['#2f8a50', '#1f7068', '#5a9a38', '#8aa830']), '#102850', (2 - row) * .14 + R(0, .14)), { ink: .8 })); }
-  for (let i = 0; i < 22; i++) { const x = pick([R(1270, 1470), R(1740, 1895), R(1290, 1890)]), y = R(812, 832); put(y, () => spruce(x, y, R(.7, 1.15), false, pick(['#1f4a50', '#2f5a44']))); }
+  for (let x = 1266; x < 1900; x += R(13, 24)) if (x > 1360 && offStream(x, 800, 34)) line([[x, R(805, 832)], [x + R(-5, 5), R(752, 768)]], R(3, 7), { color: pick(['#2a3a48', '#3a3a48']), alpha: .85 });
+  for (let row = 0; row < 3; row++) for (let x = 1262 + row * 17; x < 1910; x += R(26, 40)) { const y = 740 + row * 21 + R(-12, 12) + Math.sin(x * .013) * 10; if (row === 2 && x > 1480 && x < 1720) continue; if (!offStream(x, y, 50)) continue; put(y + 40, () => leafClump(x, y, R(24, 38), R(19, 29), mix(pick(['#2f8a50', '#1f7068', '#5a9a38', '#8aa830']), '#102850', (2 - row) * .14 + R(0, .14)), { ink: .8 })); }
+  for (let i = 0; i < 22; i++) { const x = pick([R(1400, 1470), R(1740, 1895), R(1400, 1890)]), y = R(812, 832); put(y, () => spruce(x, y, R(.7, 1.15), false, pick(['#1f4a50', '#2f5a44']))); }
   flush();
-  // the lit clearing: bare paper and warm light
-  wet(sp([[1545,890],[1630,858],[1730,880],[1765,935],[1700,985],[1600,975],[1530,940]], true, 16), '#fdf6c0', .85, { spread: 24, op: 'source-over', edge: .1 });
-  stain(1650, 920, 95, 52, '#e8d850', .42); blot(1640, 905, 130, '#fffbe0', .6);
-  for (let i = 0; i < 4; i++) { const x = 1560 + i * 52; const q = g.createLinearGradient(x + 60, 720, x, 960); q.addColorStop(0, 'rgba(255,248,200,.5)'); q.addColorStop(1, 'rgba(255,248,200,0)'); g.fillStyle = q; trace([[x + 70, 725], [x + 88, 725], [x + 22, 965], [x - 24, 965]]); g.filter = 'blur(7px)'; g.fill(); g.filter = 'none'; }
-  river([[1310,700],[1350,780],[1300,850],[1368,900],[1540,988],[1490,1030],[1330,1014],[1252,1040]], 6, 34, 'rgba(30,70,50,.55)');
-  for (const [x, y, r] of [[1322,842,6],[1420,915,9],[1530,996,8],[1412,1030,7]]) put(y, () => rock(x, y, r, '#8a9aa8'));
-  put(880, () => oldTree(1404, 880, .9, -8, 1.3, '#4a8a44'));
+  // sunlight broken by the leaves: many small soft patches, crossed by trunk shadows
+  blot(1650, 915, 150, '#d8d860', .38);
+  for (let i = 0; i < 90; i++) { const a = R(0, 6.28), r = Math.sqrt(rnd()), x = 1645 + Math.cos(a) * r * 185, y = 928 + Math.sin(a) * r * 82; g.save(); g.translate(x, y); g.scale(1, R(.3, .55)); blot(0, 0, R(7, 24), pick(['#fdf6a8', '#fffbe0', '#cfe070']), R(.3, .75) * (1.1 - r * .6)); g.restore(); }
+  g.save(); g.globalCompositeOperation = 'multiply'; g.filter = 'blur(5px)';
+  for (const [x, y, ex, ey, w] of [[1520,842,1640,958,13],[1712,832,1600,900,11],[1816,908,1682,1000,19],[1440,884,1570,990,16],[1700,850,1760,1020,9]]) { trace([[x - w / 2, y], [x + w / 2, y], [ex + w, ey], [ex - w * .3, ey + 4]]); g.fillStyle = 'rgba(24,62,60,.34)'; g.fill(); }
+  for (let i = 0; i < 40; i++) { const x = R(1490, 1800), y = R(870, 1020); trace(deform(ell(x, y, R(8, 20), R(2, 6), 8, R(-.5, .5)), 5, 2)); g.fillStyle = 'rgba(30,80,50,.2)'; g.fill(); }
+  g.restore();
+  for (let i = 0; i < 110; i++) { const x = R(1480, 1800), y = R(870, 1020); tuft(x, y, pick(['#2f6438', '#4a7a3a', '#1f5040'])); }
+  for (let i = 0; i < 16; i++) flowers(R(1570, 1740), R(905, 1000), 3, 8, ['#fffdf0', '#f8d85e', '#c7a0e8']);
+  for (const [x, y, r] of [[1300,846,6],[1378,915,8],[1482,1030,8],[1404,1010,6]]) put(y, () => rock(x, y, r, '#8a9aa8'));
+  put(880, () => oldTree(1438, 880, .9, -8, 1.3, '#4a8a44'));
+  put(952, () => oldTree(1478, 952, .72, -6, .95, '#2f6a48'));
+  put(994, () => oldTree(1826, 994, .68, 8, 1, '#35704a'));
   put(838, () => oldTree(1520, 838, .72, 16, .7, '#6a9a40'));
   put(826, () => oldTree(1712, 828, .7, -14, .85, '#4a8a58'));
   put(906, () => oldTree(1816, 906, 1.12, 12, 1.2, '#3f7a48'));
-  put(1014, () => oldTree(1296, 1000, .86, 18, .9, '#2f6a48'));
   // deer in the light
   put(940, () => deer(1644, 938, 1.3, -1, { antlers: true })); put(962, () => deer(1700, 962, .82, -1, { spots: true }));
   // bear ambling out between the trunks, fox peeping from the ferns
-  put(946, () => { bear(1502, 926, .9, 1); fern(1470, 934, 1.4); fern(1490, 940, 1); });
-  put(990, () => fox(1790, 978, 1.1, -1));
-  put(984, () => { fern(1806, 990, 1.7); fern(1832, 978, 1.3); bush(1822, 992, 17, '#2f6a48'); });
-  put(890, () => { curve([[1405,842],[1436,846],[1470,834]], 7, { color: '#6b4530' }); leafClump(1474, 830, 9, 7, '#6a9a40'); owl(1448, 843, 1.15); });
+  put(942, () => bear(1488, 942, 1, 1)); put(958, () => { fern(1464, 958, 1.5); fern(1500, 958, 1); });
+  put(990, () => fox(1796, 980, 1.15, -1));
+  put(984, () => { fern(1826, 998, 1.7); fern(1846, 994, 1.3); });
+  put(890, () => { curve([[1439,842],[1470,846],[1504,834]], 7, { color: '#6b4530' }); leafClump(1508, 830, 9, 7, '#6a9a40'); owl(1482, 843, 1.15); });
   put(1010, () => log(1628, 1006, 104, -.1));
   put(1012, () => { mushroom(1612, 1012, 1.2); mushroom(1600, 1017, .8); mushroom(1750, 1000, 1); });
   put(1032, () => { rabbit(1576, 1030, 1.05, -1); rabbit(1598, 1022, .75, -1); });
-  for (const [x, y, s] of [[1276,900,1.5],[1350,960,1.2],[1350,1036,1.7],[1430,996,1.3],[1500,952,.9],[1548,1040,1.4],[1680,1040,1.5],[1730,1030,1.2],[1770,1038,1.7],[1860,1000,1.6],[1872,930,1.4],[1760,890,1],[1560,862,.9],[1620,850,.8],[1470,890,1]]) put(y, () => fern(x, y, s));
-  for (const [x, y, r] of [[1316,1050,22],[1466,1052,17],[1640,1052,20],[1845,1046,24],[1880,870,22],[1270,950,20],[1864,952,18],[1290,780,20]]) put(y, () => bush(x, y, r, pick(['#2a5a44', '#3a6a3a', '#1f4a4a'])));
+  for (const [x, y, s] of [[1276,900,1.5],[1290,1000,1.4],[1330,1036,1.6],[1386,1030,1.3],[1500,952,.9],[1548,1040,1.4],[1680,1040,1.5],[1730,1030,1.2],[1770,1038,1.7],[1860,1000,1.6],[1872,930,1.4],[1760,890,1],[1560,862,.9],[1620,850,.8],[1470,890,1]]) put(y, () => fern(x, y, s));
+  for (const [x, y, r] of [[1852,946,16]]) put(y, () => bush(x, y, r, pick(['#2a5a44', '#3a6a3a', '#1f4a4a'])));
   flush();
-  for (let i = 0; i < 20; i++) flowers(R(1560, 1740), R(895, 1000), 3, 8, ['#fffdf0', '#f8d85e', '#c7a0e8']);
-  for (let i = 0; i < 60; i++) { const x = R(1300, 1860), y = R(790, 990); blot(x, y, R(3, 6), '#fff6a0', .8); dot(x, y, 1, '#fffef0'); }
+  for (let i = 0; i < 24; i++) { const x = R(1480, 1860), y = R(810, 940); blot(x, y, R(3, 6), '#fff6a0', .8); dot(x, y, 1, '#fffef0'); }
 }
 
 // ---------------- Red Dust: a real little sphere ----------------------------------
 function redDust() {
   seed(41);
-  const cx = 1668, cy = 254, r = 134;
+  const cx = 1668, cy = 232, r = 128;
   blot(cx, cy, r * 1.4, '#ffb080', .6);
-  const pl = rough(ell(cx, cy, r, r, 110), 2.2, .06);
+  const pl = ell(cx, cy, r, r, 160);
   trace(pl); g.fillStyle = PAPER; g.fill();
   g.save(); trace(pl); g.clip();
   wet(pl, '#f8803c', .82, { spread: 4 });
@@ -454,14 +465,14 @@ function redDust() {
   for (const k of [-.45, -.1, .25, .58]) curve([[cx - r, cy + r * k - 14], [cx - r * .5, cy + r * k + 8], [cx, cy + r * k + 16], [cx + r * .5, cy + r * k + 8], [cx + r, cy + r * k - 14]], 1.6, { color: '#8a2a38', alpha: .5 });
   // craters squashed towards the limb
   const crater = (ang, d, s) => { const x = cx + Math.cos(ang) * d * r, y = cy + Math.sin(ang) * d * r, f = Math.sqrt(1 - d * d); g.save(); g.translate(x, y); g.rotate(ang); g.scale(f * .9 + .1, 1); paint(ell(0, 0, s, s, 24), '#c04830', { ink: 0, light: 0, shade: 0 }); g.fillStyle = 'rgba(100,25,60,.6)'; g.beginPath(); g.arc(0, 0, s, Math.PI * .6, Math.PI * 1.4); g.quadraticCurveTo(s * .1, 0, Math.cos(Math.PI * .6) * s, Math.sin(Math.PI * .6) * s); g.fill(); curve([[s * .1, -s], [s, 0], [s * .1, s]], 3, { color: '#ffd0a0' }); ink(ell(0, 0, s, s, 24), 1.1, { closed: true }); g.restore(); };
-  for (const [a, d, s] of [[2.6,.62,17],[.3,.74,20],[1.45,.7,22],[-2.7,.84,15],[2,.86,13],[1.1,.32,10],[-.4,.86,15],[3.3,.34,9],[.9,.86,12]]) crater(a, d, s);
+  for (const [a, d, s] of [[.3,.74,20],[1.45,.7,22],[-2.7,.84,15],[2,.86,13],[1.1,.32,10],[-.4,.86,15],[.9,.86,12]]) crater(a, d, s);
   // terminator
   g.globalCompositeOperation = 'multiply';
   const sh = new Path2D(); sh.arc(cx, cy, r + 4, -Math.PI * .3, Math.PI * .8); sh.bezierCurveTo(cx - r * .1, cy + r * .62, cx + r * .72, cy - r * .02, cx + r * .6, cy - r * .82); g.fillStyle = 'rgba(120,60,140,.5)'; g.fill(sh);
   const q = g.createRadialGradient(cx - 46, cy - 62, 30, cx, cy, r); q.addColorStop(.55, 'rgba(120,50,110,0)'); q.addColorStop(1, 'rgba(130,40,110,.3)'); g.fillStyle = q; g.fillRect(cx - r, cy - r, 2 * r, 2 * r);
   g.globalCompositeOperation = 'source-over'; blot(cx - 62, cy - 58, 58, '#ffe8c0', .45);
   g.restore();
-  ink(pl, 2, { closed: true });
+  ink(pl, 2.2, { closed: true, color: '#5a2038' });
   // the colony stands on the upper curve, each thing upright to the surface
   const on = (a, depth, fn) => { g.save(); g.translate(cx + Math.cos(a) * (r - depth), cy + Math.sin(a) * (r - depth)); g.rotate((a + Math.PI / 2) * .92); fn(); g.restore(); };
   const bubble = (s) => { shadow(0, 2, s * 1.2); paint([[-s - 3, -5], [s + 3, -5], [s + 2, 4], [-s - 2, 4]], '#9aa0c0'); const p = spline([[-s, -5], [-s * .86, -s * .78], [-s * .45, -s * 1.1], [0, -s * 1.2], [s * .45, -s * 1.1], [s * .86, -s * .78], [s, -5]], false, 3); paint(p, '#cfe4f4', { light: .8 }); for (const k of [-.55, 0, .55]) curve([[k * s, -5], [k * s * .8, -s * .85], [0, -s * 1.2]], .7, { alpha: .6 }); for (const k of [-.45, .08, .58]) windowAt(k * s, -s * .3, s * .22, s * .26, { round: true }); curve([[-s * .66, -s * .65], [-s * .5, -s * .9], [-s * .18, -s * 1.05]], 2.6, { color: '#fff' }); line([[0, -s * 1.2], [0, -s * 1.55]], 1.2); dot(0, -s * 1.55, 2.2, '#ff5a3a'); };
@@ -469,17 +480,17 @@ function redDust() {
   const tube = (a, b, d) => { const p = []; for (let i = 0; i <= 12; i++) { const t = a + (b - a) * i / 12; p.push([cx + Math.cos(t) * (r - d), cy + Math.sin(t) * (r - d)]); } ink(p, 9, { taper: false }); ink(p, 6.4, { taper: false, color: '#dfe2ee', alpha: 1 }); };
   const crag = (w, h) => paint(rough(spline([[-w, 7], [-w * .75, -h * .35], [-w * .4, -h * .5], [-w * .2, -h], [w * .15, -h * .7], [w * .35, -h * .85], [w * .65, -h * .3], [w, 7]], false, 3), 1.8, .2), '#d85030', { shade: .6, tex: () => { for (let k = -2; k < 3; k++) curve([[k * w * .25, -h * .6], [k * w * .3, -h * .2], [k * w * .33, 4]], .9, { color: '#7a2040' }); } });
   tube(-2.2, -1.8, 9); tube(-1.7, -1.3, 9);
-  on(-2.6, 8, () => { for (const d of [-9, 0, 9]) line([[d, 0], [0, -17]], 2.4); paint(spline([[-17, -31], [-9, -18], [6, -15], [18, -20], [1, -23]], true, 3), '#eceaf4'); line([[0, -18], [1, -23]], 2); line([[1, -23], [9, -38]], 1.2); dot(9, -38, 2.2, '#ff5a3a'); });
+  on(-2.6, 11, () => { for (const d of [-9, 0, 9]) line([[d, 0], [0, -17]], 2.4); paint(spline([[-17, -31], [-9, -18], [6, -15], [18, -20], [1, -23]], true, 3), '#eceaf4'); line([[0, -18], [1, -23]], 2); line([[1, -23], [9, -38]], 1.2); dot(9, -38, 2.2, '#ff5a3a'); });
   on(-2.23, 7, () => module(40, 22)); on(-1.76, 6, () => bubble(34)); on(-1.29, 7, () => bubble(22)); on(-.93, 8, () => module(34, 19));
   on(-.6, 7, () => { line([[0, 0], [0, -36]], 1.6); paint([[0, -36], [18, -32], [0, -25]], '#f0c030'); });
   // on the face of the world: greenhouse, solar rows, rover, astronauts
-  for (const [px, py] of [[34,4],[44,28]]) for (let i = 0; i < 4; i++) { const x = cx + px + i * 17 - py * .3, y = cy + py + i * i * 1.6; line([[x + 4, y], [x + 4, y + 8]], 1.6); paint([[x - 4, y - 9], [x + 11, y - 9 + i * 1.4], [x + 13, y + 1 + i * 1.6], [x - 2, y + 1]], '#2f5ab8', { light: .6, tex: () => { line([[x + 3, y - 9], [x + 5, y + 2]], .8, { color: '#cfe0f8' }); line([[x - 3, y - 4], [x + 12, y - 3 + i]], .8, { color: '#cfe0f8' }); } }); }
-  { const x = cx - 46, y = cy - 30; shadow(x, y, 30); paint(spline([[x - 28, y], [x - 23, y - 15], [x, y - 21], [x + 23, y - 15], [x + 28, y]], false, 3), '#bff0d8', { light: .7, tex: () => { for (let q = -18; q <= 18; q += 9) { bush(x + q, y, 6, '#4f9a40'); dot(x + q + 1, y - 6, 1.6, '#e8503a'); curve([[x + q, y], [x + q * .8, y - 14], [x + q * .4, y - 21]], .9, { color: '#f4fffc' }); } } }); line([[x - 30, y], [x + 30, y]], 3); }
-  { const rx = cx - 34, ry = cy + 36; curve([[rx - 70, ry + 16], [rx - 30, ry + 8], [rx, ry + 8], [rx + 40, ry + 22], [rx + 60, ry + 48]], 6, { color: '#f8b878', alpha: .7 }); shadow(rx, ry + 5, 30);
+  for (const [px, py] of [[26,-22],[34,2]]) for (let i = 0; i < 4; i++) { const x = cx + px + i * 17 - py * .2, y = cy + py + i * i * 1.3; line([[x + 4, y], [x + 4, y + 8]], 1.6); paint([[x - 4, y - 9], [x + 11, y - 9 + i * 1.2], [x + 13, y + 1 + i * 1.4], [x - 2, y + 1]], '#2f5ab8', { light: .6, tex: () => { line([[x + 3, y - 9], [x + 5, y + 2]], .8, { color: '#cfe0f8' }); line([[x - 3, y - 4], [x + 12, y - 3 + i]], .8, { color: '#cfe0f8' }); } }); }
+  { const x = cx - 50, y = cy - 38; shadow(x, y, 30); paint(spline([[x - 28, y], [x - 23, y - 15], [x, y - 21], [x + 23, y - 15], [x + 28, y]], false, 3), '#bff0d8', { light: .7, tex: () => { for (let q = -18; q <= 18; q += 9) { bush(x + q, y, 6, '#4f9a40'); dot(x + q + 1, y - 6, 1.6, '#e8503a'); curve([[x + q, y], [x + q * .8, y - 14], [x + q * .4, y - 21]], .9, { color: '#f4fffc' }); } } }); line([[x - 30, y], [x + 30, y]], 3); }
+  { const rx = cx - 32, ry = cy + 30; shadow(rx, ry + 5, 30);
     paint([[rx - 23, ry - 6], [rx - 21, ry - 16], [rx + 12, ry - 16], [rx + 21, ry - 6]], '#f4f2ee'); paint(spline([[rx - 2, ry - 16], [rx + 1, ry - 27], [rx + 10, ry - 26], [rx + 15, ry - 16]], false, 3), '#7fd8ec'); line([[rx - 14, ry - 16], [rx - 17, ry - 31]], 1.2); paint(ell(rx - 17, ry - 32, 4.8, 2.6, 10, -.5), '#f0a030');
     for (const d of [-15, 0, 15]) { paint(ell(rx + d, ry - 2, 6.6, 6.6, 14), '#4a4260'); dot(rx + d, ry - 2, 2.2, '#d9d4e0'); } }
-  const astro = (x, y) => { g.save(); g.translate(x, y); g.scale(1.3, 1.3); g.translate(-x, -y); shadow(x, y, 7); for (const d of [-1, 1]) { line([[x + d * 2.5, y - 6], [x + d * 3.5, y]], 4.6); line([[x + d * 2.5, y - 6], [x + d * 3.5, y - .5]], 2.8, { color: '#fdfaf2' }); } paint(spline([[x - 5.5, y - 5], [x - 5, y - 14], [x + 5, y - 14], [x + 5.5, y - 5]], true, 2), '#f8f6f2'); line([[x + 4, y - 12], [x + 10, y - 16]], 3); paint(ell(x, y - 18.5, 5.8, 5.6, 16), '#fdfbf6'); paint(ell(x + 1.2, y - 18.5, 3.6, 3.2, 14), '#f0a030', { light: .8 }); g.restore(); };
-  astro(cx - 80, cy + 46); astro(cx + 6, cy + 66); astro(cx - 20, cy + 70);
+  const astro = (x, y) => { g.save(); g.translate(x, y); g.scale(.9, .9); g.translate(-x, -y); shadow(x, y, 7); for (const d of [-1, 1]) { line([[x + d * 2.5, y - 6], [x + d * 3.5, y]], 4.6); line([[x + d * 2.5, y - 6], [x + d * 3.5, y - .5]], 2.8, { color: '#fdfaf2' }); } paint(spline([[x - 5.5, y - 5], [x - 5, y - 14], [x + 5, y - 14], [x + 5.5, y - 5]], true, 2), '#f8f6f2'); line([[x + 4, y - 12], [x + 10, y - 16]], 3); paint(ell(x, y - 18.5, 5.8, 5.6, 16), '#fdfbf6'); paint(ell(x + 1.2, y - 18.5, 3.6, 3.2, 14), '#f0a030', { light: .8 }); g.restore(); };
+  astro(cx - 76, cy + 62); astro(cx + 46, cy + 60);
   // rocket heading home, small moon
   const kx = 1470, ky = 168;
   for (let i = 1; i < 7; i++) { blot(kx - i * 9, ky + i * 13, 6 + i * 2.4, '#fff4ee', .85 - i * .1); }
@@ -490,17 +501,20 @@ function redDust() {
 }
 
 // ---------------- assembly -------------------------------------------------------
+// one unbroken stream: spring, desert edge, a gap through the wood, the sea
+const STREAM = [[1262,412],[1290,458],[1250,520],[1282,580],[1256,640],[1274,694],[1318,742],[1346,800],[1322,866],[1350,928],[1412,978],[1446,1026],[1456,1062],[1462,1100]];
+function offStream(x, y, m) { return spline(STREAM, false, 9).every(([u, v]) => Math.hypot(u - x, v - y) > m); }
 function paths() {
   seed(23);
   // fjord outlet: rises in the mountains' shadow, meanders through the valley to the western sea
-  river([[640,300],[604,352],[640,394],[590,440],[528,494],[514,545],[474,604],[392,592],[300,610],[210,652],[120,646],[52,668],[6,676]], 7, 36);
+  river([[640,300],[604,352],[640,394],[590,440],[528,494],[514,545],[474,604],[392,592],[300,610],[232,624],[160,621],[100,624],[52,632],[14,644],[-28,656]], 7, 34);
   // the eastern stream: from a spring between straw and sand down into the wood
-  river([[1262,412],[1290,458],[1250,520],[1282,580],[1256,640],[1290,690],[1350,700],[1310,720]], 3, 13);
+  river(STREAM, 3, 40);
   rock(1262, 410, 11, '#8a9aa8'); rock(1248, 418, 7, '#8a9aa8');
-  const rds = [[[[292,815],[258,752],[268,704],[338,628],[420,570],[478,540],[566,540],[640,520],[720,524],[810,590],[890,576]], 10],
+  const rds = [[[[304,838],[286,806],[258,752],[268,704],[338,628],[420,570],[478,540],[566,540],[640,520],[720,524],[810,590],[890,576]], 10],
     [[[890,576],[980,620],[1080,585],[1200,545],[1340,555],[1440,610],[1530,655]], 10],
-    [[[890,576],[890,650],[868,712]], 8],
-    [[[268,704],[180,640],[110,612],[76,622]], 7]];
+    [[[890,576],[890,650],[912,686],[946,686]], 8],
+    [[[268,704],[228,718],[180,712]], 7]];
   for (const [p, w] of rds) road(p, w);
   for (const [p] of rds) bridges(p);
 }
@@ -510,7 +524,7 @@ function bayTown() {
   stain(300, 960, 130, 70, '#3fb8d0', .75); stain(330, 1010, 110, 50, '#2a68b0', .6);
   const cove = spline([[165,950],[200,886],[280,866],[385,860],[440,890],[448,948]], false, 6);
   ink(cove, 16, { color: '#f2d898', taper: false, alpha: 1 }); ink(cove.map(([x, y]) => [x, y - 8]), 1.2, { alpha: .6 }); ink(cove.map(([x, y]) => [x, y + 8]), 1.8, { taper: false });
-  road([[70,884],[160,862],[260,846],[390,842],[480,872],[560,890]], 9); road([[260,846],[268,790],[292,752]], 7);
+  road([[95,932],[84,898],[112,874],[160,862],[260,846],[390,842],[476,872],[504,920],[520,968]], 9);
   const h = (x, y, w, ht, wall, roof, o = {}) => put(y, () => gableHouse(x, y, { w, h: ht, rh: o.rh, wall, roof, shutter: o.sh, door: o.door || '#7a3a3a', timber: o.t, round: o.round }));
   const l = (x, y, w, ht, wall, roof, o = {}) => put(y, () => longHouse(x, y, { w, h: ht, rh: o.rh || 17, wall, roof, shutter: o.sh, door: o.door || '#3f5f8a' }));
   // back row on the rise
@@ -539,7 +553,7 @@ function seaLife() {
   dot(wx - 16, wy - 3, 1.4, INK); for (const d of [-1, 1]) curve([[wx - 6, wy - 16], [wx - 6 + d * 3, wy - 28], [wx - 6 + d * 11, wy - 24]], 1.6, { color: '#2f6a9a' }); wake(wx + 6, wy + 4, 56);
   for (const [x, y, r] of [[1906,512,13],[1904,948,10],[8,760,12]]) rock(x, y, r);
   for (const [x, y, s] of [[1890,420,.8],[1866,436,.6],[20,605,.7],[725,385,.7],[1215,345,.6]]) gull(x, y, s);
-  for (let i = 0; i < 90; i++) waves(pick([R(4, 18), R(1902, 1916), R(650, 1300)]), pick([R(380, 1070), R(345, 372)]), R(.4, .8));
+  for (let i = 0; i < 90; i++) { const x = pick([R(4, 18), R(1902, 1916), R(650, 1300)]), y = pick([R(380, 1070), R(345, 372)]), k = R(.4, .8); trace(window.LANDP); if (![-16, 0, 16].some((d) => g.isPointInPath(x + d, y) || g.isPointInPath(x, y + d))) waves(x, y, k); }
 }
 function cloudWorld() {
   g.save(); g.translate(0, 34); cloudrest();
@@ -549,9 +563,6 @@ function cloudWorld() {
 
 window.renderMap = function () {
   for (const f of [background, night, ground, aurora, paths, frostfjord, ranges, hearth, lanternValley, oasis, bayTown, kelpHollow, wildwood, seaLife, cloudWorld, redDust]) f();
-  // flung paint, then cold-press paper tooth
-  seed(73);
-  for (let i = 0; i < 900; i++) { const x = R(0, 1920), y = pick([R(0, 420), R(0, 1080)]); dot(x, y, Math.pow(rnd(), 3) * 3.4 + .4, rgba(pick(['#2a78b8', '#7a4aa0', '#d86a40', '#fdfaf2', '#fdfaf2']), R(.2, .55))); }
   g.save(); g.globalCompositeOperation = 'multiply';
   const paper = texCanvas(512, (i, j) => { const n = tnoise(i, j, 2, 512) * .3 + tnoise(i, j, 4, 512) * .45 + tnoise(i, j, 128, 512) * .25; const v = 255 - Math.max(0, n - .45) * 22; return [v, v - 1, v - 5, 255]; });
   g.fillStyle = g.createPattern(paper, 'repeat'); g.fillRect(0, 0, 1920, 1080); g.restore();

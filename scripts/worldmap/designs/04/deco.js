@@ -58,6 +58,9 @@ function galleon(x, y, s) {
   for (const k of [0, 1, 2]) curve(-52 + k * 14, 14 + k * 4, 0, 19 + k * 4, 56 - k * 16, 12 + k * 4, 1, 'rgba(30,80,100,.65)');
   g.restore();
 }
+// the lane from the fields ends at a landing on the reef shore
+for (const x of [961, 979]) for (const y of [744, 758]) rect(x - 2, y, 4, 9, '#6b4028', .9);
+for (let y = 736; y < 762; y += 5.5) rect(960, y, 20, 5, '#c99a66', 1);
 serpent(1334, 366, .9); 
 whale(694, 1024, .56);
 galleon(668, 344, .62);
@@ -90,6 +93,7 @@ for (let i = 0; i < 260; i++) ell(rnd(W), rnd(H), rnd(.5, 2.2), rnd(.5, 2), `rgb
 
 // ---- illustrated border
 reseed(13);
+const MAP = g; g = layer(); // the frame is its own layer, so a phone can fill the screen with the map
 const B0 = 44;
 g.beginPath(); g.rect(0, 0, W, H); g.rect(B0, B0, W - 2 * B0, H - 2 * B0); g.fillStyle = '#ecd39c'; g.fill('evenodd');
 mottle(960, 20, 960, 20, '150,96,40', 40, .1); mottle(960, 1060, 960, 20, '150,96,40', 40, .1);
@@ -129,6 +133,10 @@ medal(48, H - 48, 34, '#8fc6c8', () => { rect(6, H - 36, 90, 44, '#4f9ca8', 1.2)
 medal(W - 48, H - 48, 34, '#cfe0a0', () => { rect(W - 90, H - 28, 90, 40, '#7ca452', 1.2); fox(W - 48, H - 25, .86); });
 medal(960, 24, 17, '#bcd8e0', () => { for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; shape([[960, 24], [960 + Math.cos(a - .4) * 5, 24 + Math.sin(a - .4) * 5], [960 + Math.cos(a) * (i % 2 ? 11 : 16), 24 + Math.sin(a) * (i % 2 ? 11 : 16)]], i % 2 ? '#e9b64c' : '#c2453a', .8); } });
 medal(960, H - 24, 17, '#8fc6c8', () => { fish(958, H - 24, 1.05, '#ffb03c'); });
+const FRAME = g; g = MAP;
+const flat = (src) => { const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, W, H); return c; };
+window.layers = { '04-noborder.png': flat(MAP.canvas).toDataURL('image/png'), '04-border.png': flat(FRAME.canvas).toDataURL('image/png') };
+MAP.drawImage(FRAME.canvas, 0, 0, W, H);
 // downsample to 1920x1080
 const out = document.getElementById('c').getContext('2d');
 out.imageSmoothingQuality = 'high'; out.drawImage(g.canvas, 0, 0, W, H);

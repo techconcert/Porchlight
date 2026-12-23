@@ -15,11 +15,10 @@ for (let i = 0; i < 260; i++) { const y = R(40, 440), x = 940 + R(-1, 1) * (60 +
 nightSky();
 
 // ---------- the S continent ----------
-const LAND = S([[-60, -60], [300, -60], [520, 20], [588, 130], [528, 240], [560, 350], [690, 398], [860, 366], [1040, 386], [1200, 376], [1350, 345], [1500, 372], [1660, 362], [1820, 388], [1878, 480], [1838, 610], [1900, 760], [1980, 900], [1980, 1140], [1420, 1140], [1280, 1052], [1160, 960], [1150, 850], [1215, 752], [1120, 702], [980, 722], [830, 698], [690, 722], [600, 778], [612, 862], [700, 955], [668, 1045], [560, 1140], [-60, 1140], [-60, 900], [40, 790], [52, 690], [18, 600], [34, 470], [-60, 380]], 9);
+const LAND = S([[-60, -60], [300, -60], [520, 20], [588, 130], [528, 240], [560, 350], [690, 398], [860, 366], [1040, 386], [1200, 376], [1350, 345], [1500, 372], [1680, 382], [1820, 392], [1878, 480], [1838, 610], [1900, 760], [1980, 900], [1980, 1140], [1420, 1140], [1280, 1052], [1160, 960], [1150, 850], [1215, 752], [1120, 702], [980, 722], [830, 698], [690, 722], [600, 778], [612, 862], [700, 955], [668, 1045], [560, 1140], [-60, 1140], [-60, 900], [40, 790], [52, 690], [18, 600], [34, 470], [-60, 380]], 9);
 const coast = rough(LAND, 3, 9);
 // shallows and foam
 for (const [w, c] of [[74, alpha(C.teal3, .5)], [44, alpha(C.tealL, .75)], [22, C.sand]]) { line([...coast, coast[0]], c, w); dryEdge(poly(coast), c.startsWith('#') ? c : C.tealL, w * .12); }
-line([...coast, coast[0]], alpha(C.cream, .85), 34, [3, 0]);
 line([...coast, coast[0]], C.tealL, 30);
 line([...coast, coast[0]], C.sand, 18);
 // low cliffs along south facing shores
@@ -66,9 +65,9 @@ g.restore();
 
 // ---------- winding road linking the worlds ----------
 function road(pts, w = 9) { const p = spline(pts, false, 14); line(p, alpha(C.ochre2, .6), w + 3); line(p, C.cream2, w); line(p, alpha(C.cream, .8), w * .35, [9, 7]); }
-road([[300, 300], [370, 352], [350, 420], [430, 470], [470, 520], [520, 560]]);
-road([[520, 560], [600, 590], [690, 570], [780, 600], [890, 610], [990, 590], [1100, 560], [1200, 590], [1300, 580], [1390, 600], [1470, 640]]);
-road([[430, 470], [340, 560], [240, 620], [250, 700], [220, 760], [290, 820], [380, 850], [500, 870], [590, 880]], 8);
+road([[466, 376], [444, 398], [428, 430], [434, 472], [448, 512], [452, 542], [474, 568], [520, 560]]);
+road([[520, 560], [600, 590], [690, 570], [780, 600], [890, 610], [990, 590], [1100, 560], [1200, 590], [1300, 580], [1352, 634], [1372, 652], [1406, 656], [1421, 648], [1421, 636]]);
+road([[448, 512], [436, 546], [394, 540], [352, 550], [300, 590], [240, 620], [250, 700], [214, 764], [196, 812], [196, 850]], 8);
 
 // ========== FROSTFJORD ==========
 // aurora over the peaks
@@ -88,7 +87,7 @@ for (let x = -10; x < 570; x += R(19, 30)) spruce(x, 182 + R(-6, 14) + (x > 420 
   for (let i = 0; i < 30; i++) { const x = R(140, 540), y = R(240, 266); line([[x, y], [x + R(10, 24), y]], alpha(C.tealL, .8), 1.8); } }
 for (const [x, y, r] of [[560, 236, 15], [520, 262, 8], [142, 268, 9], [590, 170, 11], [575, 300, 12]]) { paint(blob(x, y + 4, r * 1.2, r * .5, .25, 7), C.snowS, { edge: 1 }); paint(blob(x, y, r, r * .4, .3, 6), C.snow, { edge: 1 }); }
 longship(372, 256, .78, false); longship(486, 250, .55, true, C.plum);
-pier(232, 298, 248, 262, 12);
+deck(232, 302, 252, 262, 14);
 for (const [x, y, w, f] of [[96, 224, 54, false], [296, 214, 86, false], [430, 196, 40, true]]) put(y, () => longhouse(x, y, w, f));
 put(208, () => norseFront(178, 210, 28, 1)); put(204, () => norseFront(392, 208, 22, -1));
 for (const [x, y, w, f] of [[66, 352, 62, false], [176, 334, 80, true], [330, 344, 58, false]]) put(y, () => longhouse(x, y, w, f));
@@ -119,8 +118,33 @@ cloud(828, 330, 110, C.cream, .9); cloud(1078, 326, 130, C.cream, .9);
 redDust();
 
 // ========== LANTERN VALLEY ==========
+function slopeTerraces() {
+  // the hillside: high against the west shore, running out into the meadow
+  shadow(130, 546, 112, 14, .22);
+  paint(S([[20, 424], [62, 408], [112, 418], [146, 446], [184, 478], [216, 506], [252, 540], [200, 552], [110, 556], [40, 550], [22, 500]]), C.moss, { edge: 2 });
+  // nested contour steps: the widest first, each smaller one sits on it and leaves a level ring of water
+  const water = ['#cfe0bd', C.tealL, '#aed3c2', '#e9d5ae', C.tealL];
+  for (let i = 4; i >= 0; i--) {
+    const y = [448, 470, 492, 514, 536][i], x1 = [118, 148, 178, 208, 238][i], x0 = 25, h = i ? 36 : 20, m = x0 + (x1 - x0) * .5;
+    const out = spline([[x0, y - h], [x0 + 1, y - h / 2], [x0, y], [m - 20, y + 1.5], [m + 10, y], [x1 - 30, y - .5], [x1 - 8, y - 6], [x1 - 3, y - 15], [x1 - 16, y - h * .8], [x1 - 40, y - h], [m, y - h - 2], [x0 + 30, y - h]], true, 7);
+    g.save(); g.translate(0, 7); paint(out, '#6b5142', { tex: .35, ang: 1.57, edge: .6 }); g.restore();
+    const green = i === 2, p = paint(out, green ? '#9cb15c' : water[i], { tex: green ? .3 : .12, edge: .8 });
+    g.save(); g.clip(p);
+    if (green) for (let q = x0 + 5; q < x1 - 8; q += 6) tuft(q, y - 1, C.green);
+    else for (let q = x0 + 8; q < x1 - 20; q += R(14, 26)) { const yy = y - R(4, 13); line([[q, yy], [q + R(7, 15), yy]], alpha(C.cream, R(.6, .95)), 1.5); line([[q + 2, y - 2], [q + 2, y - 6]], C.moss, 1.2); }
+    g.restore();
+    const edge = out.filter(([a, b]) => b > y - 17 && a > x0 + 1);
+    line(edge, '#8da24e', 3); line(edge.map(([a, b]) => [a, b - 1.4]), alpha(C.lime, .9), 1.1);
+  }
+  for (const [x, y, r] of [[46, 430, 11], [68, 424, 14], [94, 428, 10]]) roundTree(x, y, r, pick([C.green, C.moss]));
+}
 // green hills with rice terraces
-terraces(116, 530, 112, 112, 6); terraces(524, 700, 102, 92, 5);
+slopeTerraces();
+for (const [x, y] of [[470, 690], [548, 646], [430, 706]]) flowers(x, y, 52, 18, [C.cream, C.coral, C.pink, C.gold], 22);
+for (let i = 0; i < 90; i++) tuft(R(440, 600), R(600, 710), pick([C.green, C.sage, C.lime]));
+garden(500, 690, 48, 26);
+for (const [x, y, r] of [[560, 640, 13], [586, 676, 11], [438, 686, 10]]) roundTree(x, y, r, pick([C.green, C.moss]));
+blossom(552, 694, 14); blossom(466, 708, 10); person(530, 660, C.teal2); person(486, 668, C.coral);
 river([[388, 384], [356, 432], [412, 492], [396, 552], [336, 604], [386, 658], [360, 712], [304, 752], [318, 800], [306, 846], [334, 882]], 15, 40, C.moss);
 for (const [x, y, s] of [[398, 486, 1], [366, 600, .9]]) { dot(x, y, 7 * s, C.moss, 4 * s); dot(x + 8, y + 9, 5 * s, C.sage, 3 * s); dot(x, y - 2, 2.4, C.pink); }
 // sampan
@@ -138,9 +162,9 @@ function archBridge(x, y, w) {
 put(556, () => archBridge(394, 548, 82));
 put(470, () => pagoda(288, 492, 76));
 for (const [x, y, w, c] of [[182, 560, 54, C.navy], [268, 552, 46, C.teal2], [478, 462, 58, C.navy], [552, 506, 44, C.teal2], [486, 556, 48, C.navy], [100, 620, 60, C.navy], [210, 648, 48, C.plum2], [296, 672, 56, C.teal2], [468, 636, 44, C.plum2]]) put(y, () => chinaHouse(x, y, w, { roof: c, wing: { 182: -1, 478: 1, 296: 1 }[x], up: x === 100 || x === 486, wall: x === 268 || x === 552 ? C.pink : x === 210 ? C.gold : C.cream }));
-for (const [x, y] of [[132, 500], [96, 476], [540, 668]]) put(560, () => { person(x, y, C.teal2); flat([[x - 7, y - 16], [x, y - 22], [x + 7, y - 16]], C.gold); });
+for (const [x, y] of [[92, 486], [58, 524]]) put(560, () => { person(x, y, C.teal2); flat([[x - 7, y - 16], [x, y - 22], [x + 7, y - 16]], C.gold); });
 for (const [x, y, r] of [[222, 440, 17], [352, 470, 14], [430, 430, 18], [566, 448, 15], [40, 580, 18], [144, 590, 13], [330, 560, 12], [430, 586, 16], [565, 572, 17], [46, 690, 19], [160, 698, 16], [420, 688, 14], [252, 500, 10]]) put(y, () => blossom(x, y, r));
-put(430, () => bamboo(490, 420, 40)); put(712, () => bamboo(236, 706, 34));
+put(430, () => bamboo(490, 420, 40)); put(712, () => bamboo(286, 718, 34));
 put(576, () => lanternString(206, 548, 248, 540, 3)); put(668, () => lanternString(124, 626, 188, 646, 4)); put(540, () => lanternString(502, 508, 532, 514, 2));
 for (const [x, y] of [[240, 590], [256, 594], [322, 626], [446, 520], [520, 590], [132, 662], [404, 540]]) put(y, () => person(x, y));
 flush();
@@ -159,7 +183,7 @@ for (const [x, y, w, kind, side, wall] of [[688, 540, 46, 'ell', 1, C.cream], [7
   put(y, () => house(x, y, w, { kind, side, wall, thatch: true, roof: C.ochre, h: kind === 'gable' ? w * .72 : undefined }));
 
 for (const [x, y, r] of [[622, 470, 17], [780, 436, 15], [982, 430, 16], [1010, 424, 12], [1194, 522, 18], [1222, 632, 16], [620, 574, 15], [746, 588, 11], [1074, 660, 12], [914, 428, 13]]) put(y, () => roundTree(x, y, r, pick([C.moss, '#8c9a48', C.green])));
-put(588, () => well(864, 586)); put(504, () => haystack(760, 500, 13)); put(694, () => haystack(1052, 690, 12)); put(694, () => haystack(1076, 700, 9));
+put(588, () => well(864, 586)); put(504, () => haystack(760, 500, 13)); put(692, () => haystack(930, 690, 12)); put(698, () => haystack(948, 696, 9));
 put(664, () => wattle([[1012, 678], [1008, 698], [1066, 710]]));
 put(520, () => wattle([[1060, 486], [1146, 500]])); put(622, () => wattle([[668, 604], [760, 598]]));
 for (const [x, y, f] of [[1040, 626, false], [1062, 610, true], [1008, 618, false], [682, 594, false], [720, 586, true], [1094, 508, false]]) put(y, () => sheep(x, y, .95, f));
@@ -197,11 +221,15 @@ flush();
   for (let i = 0; i < 70; i++) { const x = R(280, 750), y = R(866, 996); line([[x, y], [x + R(8, 22), y]], alpha(pick([C.tealL, C.cream, C.gold, C.coral]), .7), 1.7); }
   g.restore();
 }
-road([[250, 700], [200, 770], [196, 850], [180, 920], [216, 990], [300, 1010], [420, 1006], [520, 996], [590, 990]], 8);
-road([[196, 850], [280, 838], [360, 834], [450, 828], [560, 838], [612, 842]], 8);
-{ const bx = 318, by = 848; paint([[bx - 30, by + 8], [bx - 22, by - 8], [bx, by - 13], [bx + 22, by - 8], [bx + 30, by + 8], [bx + 14, by + 8], [bx + 9, by - 1], [bx, by - 3], [bx - 9, by - 1], [bx - 14, by + 8]], '#b7a9a2', {}); line(spline([[bx - 28, by - 2], [bx - 16, by - 15], [bx, by - 19], [bx + 16, by - 15], [bx + 28, by - 2]], false), C.cream2, 4); }
+road([[196, 850], [180, 920], [216, 990], [300, 1010], [420, 1006], [520, 996], [590, 992], [622, 986], [640, 972]], 8);
+road([[196, 850], [280, 838], [360, 834], [450, 828], [560, 838], [590, 852]], 8);
+{ const bx = 318, by = 838;
+  const arch = (dy, k) => Array.from({ length: 13 }, (_, i) => { const t = i / 12; return [bx - 36 + 72 * t, by + dy - Math.sin(t * Math.PI) * k]; });
+  const p = paint([...arch(-4, 10), ...arch(14, 3).reverse()], '#c6ab90', { edge: .8, tex: .25 });
+  g.save(); g.clip(p); dot(bx, by + 15, 16, C.teal2, 13); g.restore();
+  line(arch(-4, 10), C.cream2, 8); line(arch(-10, 10), '#a58b7c', 4); for (let i = 1; i < 12; i += 2) { const [a, b] = arch(-10, 10)[i]; dot(a, b - 1, 2.2, '#d8c0a0'); } }
 deck(392, 848, 414, 906); deck(520, 964, 500, 918); deck(590, 854, 620, 898, 13);
-sailboat(462, 912, .72, false, C.coral); sailboat(568, 930, .85, true, C.teal2); sailboat(352, 946, .55, false, C.ochre); sailboat(704, 806, .7, false, C.teal2); sailboat(734, 920, .9, true);
+sailboat(462, 912, .72, false, C.coral); sailboat(568, 930, .85, true, C.teal2); sailboat(352, 946, .55, false, C.ochre);
 const bay = (x, y, w, kind, side, wall, roof, o = {}) => put(y, () => house(x, y, w, { kind, side, wall, roof, ...o }));
 // hill cluster above the harbour
 bay(92, 782, 32, 'gable', 1, C.cream, C.coral2, { h: 30 }); bay(148, 772, 42, 'long', -1, C.tealL, C.plum); bay(238, 790, 40, 'ell', 1, C.gold, C.teal2); bay(132, 818, 26, 'gable', -1, C.pink, C.navy, { h: 26 });
@@ -216,7 +244,7 @@ for (const [x, y, r] of [[50, 776, 17], [36, 920, 19], [46, 1012, 17], [190, 104
 for (const [x, y] of [[62, 1028], [316, 1012]]) put(y, () => { wattle([[x - 18, y], [x + 16, y + 3]]); flowers(x - 16, y - 10, 30, 8, [C.coral, C.cream, C.plum], 12); });
 put(1000, () => garden(40, 976, 46, 26)); put(860, () => garden(172, 832, 30, 20));
 function stall(x, y, c) { shadow(x, y, 14); line([[x - 11, y], [x - 11, y - 20]], C.wood2, 1.8); line([[x + 11, y], [x + 11, y - 20]], C.wood2, 1.8); rect(x - 13, y - 10, 26, 8, C.wood); paint([[x - 16, y - 18], [x - 11, y - 28], [x + 11, y - 28], [x + 16, y - 18]], c, {}); for (const k of [-7, 3]) line([[x + k, y - 27], [x + k * 1.4, y - 19]], C.cream, 3); for (let i = -9; i <= 9; i += 4.5) dot(x + i, y - 11, 2.2, pick([C.coral, C.gold, C.sage])); }
-put(848, () => stall(248, 854, C.coral)); put(858, () => stall(286, 848, C.teal2)); put(1008, () => stall(378, 1004, C.plum));
+put(848, () => stall(244, 858, C.coral)); put(996, () => stall(442, 996, C.teal2)); put(1008, () => stall(378, 1004, C.plum));
 for (const [x, y] of [[492, 850], [504, 856], [628, 852], [324, 1000]]) put(y, () => { shadow(x, y, 6); rect(x - 5, y - 11, 10, 11, C.wood); line([[x - 5, y - 8], [x + 5, y - 8]], C.wood2, 1.4); line([[x - 5, y - 3], [x + 5, y - 3]], C.wood2, 1.4); });
 for (const [x, y] of [[212, 866], [268, 858], [340, 850], [446, 846], [184, 940], [146, 948], [236, 994], [400, 1000], [470, 992], [618, 990], [404, 884], [510, 938], [180, 926]]) put(y, () => person(x, y));
 flush();
@@ -227,6 +255,7 @@ for (const [x, y, s] of [[706, 758, .9], [738, 772, .65], [536, 748, .7], [716, 
 
 // ========== KELP HOLLOW ==========
 kelpHollow();
+sailboat(690, 800, .7, false, C.teal2); sailboat(718, 920, .85, true);
 
 // ========== WILDWOOD ==========
 wildwood();
@@ -242,12 +271,8 @@ for (const [x, y, r] of [[596, 648, 14], [580, 680, 11], [610, 708, 13], [556, 7
 for (const [x, y, r] of [[1238, 420, 11], [1262, 446, 8], [1222, 466, 13], [1262, 640, 8]]) bush(x, y, r, '#8c9a48');
 // islets and sea life
 function islet(x, y, r) { oval(x, y + 5, r * 1.5, r * .6, C.tealL, { irr: .15 }); oval(x, y, r, r * .42, C.sand, {}); oval(x - r * .2, y - r * .2, r * .55, r * .35, C.rock, { irr: .25 }); }
-islet(636, 244, 20); islet(1294, 318, 18); islet(1310, 24, 16);  islet(1100, 736, 10);
-palm(1294, 318, 34, 6); spruce(636, 241, 28, true);
-longship(640, 58, .46, false, C.coral); sailboat(1330, 270, .72, true); 
-function whale(x, y, s) { at(x, y, s, () => { shape('M-40 4 C-36 -18 16 -24 34 -4 C44 -2 46 -12 44 -18 C50 -14 52 -14 58 -20 C58 -10 52 0 42 6 C24 14 -20 16 -40 4Z', C.navy, [-40, -22, 100, 36], { n: 40 }); shape('M-40 4 C-20 16 24 14 42 6 C20 8 -16 8 -40 4Z', C.tealL, [-40, 0, 84, 16], { n: 6 }); dot(-24, -2, 1.8, C.cream); line([[-22, -18], [-24, -30], [-32, -34]], C.cream, 2.2); line([[-24, -30], [-16, -35]], C.cream, 2.2); line([[-52, 10], [58, 10]], alpha(C.cream, .7), 2, [14, 6]); }); }
-whale(1240, 66, .75);
-for (const [x, y] of [[600, 40], [1180, 30], [1300, 250], [640, 350], [1180, 340], [760, 748]]) for (let i = 0; i < 3; i++) { const px = x + R(-30, 30), py = y + i * 9; line([[px - 10, py], [px - 3, py - 4], [px + 5, py]], alpha(C.cream, .7), 1.8); }
+islet(1100, 736, 10);
+for (const [x, y] of [[600, 40], [1180, 30], [640, 350], [1180, 340], [760, 748]]) for (let i = 0; i < 3; i++) { const px = x + R(-30, 30), py = y + i * 9; line([[px - 10, py], [px - 3, py - 4], [px + 5, py]], alpha(C.cream, .7), 1.8); }
 
 // ---------- light and paper ----------
 { g.save(); g.globalCompositeOperation = 'soft-light';

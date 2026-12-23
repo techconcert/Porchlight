@@ -30,10 +30,10 @@ function foamBits(pts, a = .65) { for (let i = 0; i < pts.length; i += 1) { if (
 function landBase(pts, o) {
   const d = o.depth ?? 18, e = o.edge || 'chalk';
   g.save();
-  // painted shallows: soft depth bands that wander off the coast
-  const sh = e === 'dune' ? [[70, '#8fd0b4', .14], [44, '#b8d8a8', .22], [24, '#dcd8a0', .42], [14, '#f4dea8', .9]] : e === 'ice' ? [[70, '#8fc6d8', .22], [40, '#b4dde8', .3], [18, '#d8f0f8', .55]] : [[76, '#4f9fa0', .2], [46, '#74c0ac', .26], [22, '#a4d6b4', .38]];
-  g.filter = 'blur(5px)';
-  for (const [w, c, a] of sh) { path(shift(pts, R(-4, 4), d * .6 + R(-2, 4))); stroke(rgba(c, a), w); }
+  // painted shallows: flat brush bands with ragged edges, one colour pair per island
+  const [c1, c2] = o.shal || ['#6fb6c4', '#b4dce6'];
+  for (const [w, c, a] of [[54, c1, .5], [28, c2, .78]]) { path(fractal(shift(pts, 0, d * .6), .16)); stroke(rgba(c, a), w); }
+  for (let i = 0; i < pts.length; i += 5) { const [x, y] = pts[i]; if (inPoly(pts, x, y + 6)) continue; const k = R(22, 36); line([[x - R(6, 14), y + d + k], [x + R(6, 14), y + d + k + R(-2, 2)]], rgba(c2, .75), R(1.5, 3)); }
   g.filter = 'blur(9px)'; path(shift(pts, 9, d + 10)); fill('rgba(12,44,78,0.32)'); g.filter = 'none';
   const wall = (dp, top, bot, step = 1.5) => { for (let k = dp; k >= 0; k -= step) { path(shift(pts, 0, k)); fill(mix(top, bot, k / dp)); } };
   if (e === 'ice') {
@@ -92,11 +92,11 @@ function landTop(pts, o) {
 function defineLand() {
   const set = (k, pts, o) => { LAND[k] = bounds(coast(pts, 5)); LAND[k].o = o; };
   set('frost', [[64,252],[104,206],[170,190],[262,174],[360,190],[470,178],[552,208],[614,244],[598,300],[566,332],[508,328],[462,312],[424,280],[386,246],[342,230],[314,238],[334,270],[360,300],[370,342],[398,380],[420,424],[372,418],[320,408],[262,434],[182,404],[126,416],[68,374],[92,328],[48,298]], { top: '#ffffff', base: '#e4eefb', low: '#c8d8f0', spot: '#f8fbff', shade: '#5a6ea8', depth: 24, edge: 'ice' });
-  set('hearth', [[56,536],[108,478],[188,472],[262,436],[360,454],[442,442],[488,486],[558,516],[568,568],[516,588],[532,624],[448,668],[398,640],[362,656],[298,680],[196,654],[132,666],[74,622],[40,582]], { top: '#bcd876', base: '#8cc264', low: '#66aa60', spot: '#d8d47c', edge: 'chalk', depth: 20 });
-  set('lantern', [[80,796],[134,746],[232,750],[300,712],[398,736],[478,726],[566,796],[550,842],[598,892],[562,954],[482,958],[408,1012],[350,990],[306,1000],[236,1034],[148,978],[90,958],[98,904],[52,860]], { top: '#aeda7e', base: '#78c070', low: '#52a874', spot: '#c4e08c', edge: 'bank', depth: 18 });
-  set('palm', [[1310,498],[1350,430],[1440,426],[1500,390],[1600,408],[1688,392],[1764,428],[1842,436],[1882,500],[1848,540],[1874,598],[1792,636],[1716,626],[1650,664],[1548,646],[1470,656],[1412,616],[1338,594],[1354,540]], { top: '#ffe6a6', base: '#f6d08a', low: '#e9b876', spot: '#fff0bd', shade: '#b9684c', edge: 'dune', depth: 6 });
-  set('wild', [[1298,858],[1326,780],[1420,762],[1480,712],[1590,726],[1668,696],[1746,728],[1838,738],[1890,812],[1866,866],[1898,928],[1824,990],[1728,1000],[1652,1046],[1546,1018],[1452,1036],[1380,972],[1308,950],[1326,900]], { top: '#74b866', base: '#479458', low: '#28705a', spot: '#98c866', shade: '#173f52', edge: 'mossy', depth: 24 });
-  set('bay', [[636,896],[668,842],[730,842],[790,796],[850,812],[892,838],[890,892],[938,926],[1018,930],[1072,896],[1080,832],[1134,796],[1190,820],[1252,838],[1234,884],[1270,936],[1206,972],[1190,1020],[1096,1018],[1028,1056],[930,1036],[836,1058],[756,1016],[690,1014],[680,962],[630,940]], { top: '#b4da7a', base: '#84c268', low: '#5aa66c', spot: '#dede8a', edge: 'chalk', depth: 16 });
+  set('hearth', [[56,536],[108,478],[188,472],[262,436],[360,454],[442,442],[488,486],[558,516],[568,568],[516,588],[532,624],[448,668],[398,640],[362,656],[298,680],[196,654],[132,666],[74,622],[40,582]], { top: '#ebd98a', base: '#d1bc5e', low: '#a39a48', spot: '#f0c85a', shade: '#7a6630', shal: ['#c9c78e', '#e6d9a0'], edge: 'chalk', depth: 20 });
+  set('lantern', [[80,796],[134,746],[232,750],[300,712],[398,736],[478,726],[566,796],[550,842],[598,892],[562,954],[482,958],[408,1012],[350,990],[306,1000],[236,1034],[148,978],[90,958],[98,904],[52,860]], { top: '#a6dcc4', base: '#64b6a2', low: '#3c8a88', spot: '#bfe6cc', shade: '#1f5668', shal: ['#4fa8a6', '#8fd2c2'], edge: 'bank', depth: 18 });
+  set('palm', [[1310,498],[1350,430],[1440,426],[1500,390],[1600,408],[1688,392],[1764,428],[1842,436],[1882,500],[1848,540],[1874,598],[1792,636],[1716,626],[1650,664],[1548,646],[1470,656],[1412,616],[1338,594],[1354,540]], { shal: ['#62bcb0', '#a8dcbc'], top: '#ffe6a6', base: '#f6d08a', low: '#e9b876', spot: '#fff0bd', shade: '#b9684c', edge: 'dune', depth: 6 });
+  set('wild', [[1298,858],[1326,780],[1420,762],[1480,712],[1590,726],[1668,696],[1746,728],[1838,738],[1890,812],[1866,866],[1898,928],[1824,990],[1728,1000],[1652,1046],[1546,1018],[1452,1036],[1380,972],[1308,950],[1326,900]], { top: '#67883a', base: '#48692e', low: '#2a4a2c', spot: '#8a9a3c', shade: '#14322c', shal: ['#2f6a68', '#4f8a78'], edge: 'mossy', depth: 24 });
+  set('bay', [[636,896],[668,842],[730,842],[790,796],[850,812],[892,838],[890,892],[938,926],[1018,930],[1072,896],[1080,832],[1134,796],[1190,820],[1252,838],[1234,884],[1270,936],[1206,972],[1190,1020],[1096,1018],[1028,1056],[930,1036],[836,1058],[756,1016],[690,1014],[680,962],[630,940]], { top: '#c6cfb4', base: '#9db29a', low: '#6f8d84', spot: '#d9d6b4', shade: '#45606c', shal: ['#7fa6a4', '#b4cabc'], edge: 'chalk', depth: 16 });
 }
 
 // ---------- rivers: taper, meander, banks, open to the sea ----------
@@ -120,13 +120,13 @@ function river(pts, w0, w1) {
 
 // ---------- red planet: a true sphere with a base on its crown ----------
 function red_dust() {
-  const cx = 1684, cy = 252, r = 152, top = cy - r, k = r / 208;
+  const cx = 1688, cy = 236, r = 135, top = cy - r, k = r / 208;
   g.save(); g.filter = 'blur(26px)'; poly(blob(1760, 190, 250, 210, 10, .2), 'rgba(34,26,82,0.9)'); poly(blob(1650, 270, 200, 170, 9, .25), 'rgba(88,48,120,0.55)'); g.restore();
   for (let i = 0; i < 120; i++) { const x = R(1470, 1915), y = R(20, 420); if (Math.hypot((x - 1730) / 230, (y - 210) / 210) < 1) ell(x, y, R(.5, 1.5), R(.5, 1.5), rgba('#ffffff', R(.4, .95))); }
   for (const [x, y, z] of [[1496, 150, 1.2], [1884, 120, 1], [1870, 370, 1.3], [1520, 340, .8]]) stars(x, y, z);
   glow(cx, cy, r * 1.4, '#ff8a5c', .4);
   const disc = () => { g.beginPath(); g.arc(cx, cy, r, 0, TAU); };
-  disc(); fill(rg(cx - 80, cy - 130, r * 2.1, '#ffc08a', '#dd7048', '#a14046', '#532a52'));
+  disc(); fill(rg(cx - 70, cy - 112, r * 2.1, '#ffc08a', '#dd7048', '#a14046', '#532a52'));
   // surface coordinates: lon/lat on a tilted sphere give true perspective
   const tilt = .55, proj = (lon, lat) => { const x = Math.cos(lat) * Math.sin(lon), y0 = Math.sin(lat), z0 = Math.cos(lat) * Math.cos(lon); const y = y0 * Math.cos(tilt) - z0 * Math.sin(tilt), z = y0 * Math.sin(tilt) + z0 * Math.cos(tilt); return [cx + x * r, cy - y * r, z]; };
   clipped(disc, () => {
@@ -135,19 +135,17 @@ function red_dust() {
     for (const lat of [-.55, -.1, .42]) { let p = []; for (let lon = -1.7; lon <= 1.7; lon += .1) { const q = proj(lon, lat + Math.sin(lon * 5) * .045); if (q[2] > 0) p.push(q); } line(p, 'rgba(120,36,52,0.15)', 7); line(shift(p.map((q) => [q[0], q[1]]), 0, -5), 'rgba(255,190,140,0.14)', 2); }
     // terminator
     g.filter = 'blur(20px)'; g.beginPath(); g.arc(cx - 78, cy - 66, r + 62, 0, TAU); stroke('rgba(40,10,62,0.68)', 96); g.filter = 'none';
-    g.beginPath(); g.arc(cx, cy, r - 3, 3.4, 4.9); stroke('rgba(255,234,206,0.55)', 6);
+    g.filter = 'blur(5px)'; g.beginPath(); g.arc(cx, cy, r - 4, 3.2, 5.0); stroke('rgba(255,226,196,0.6)', 8); g.filter = 'none';
   });
-  disc(); stroke('rgba(255,196,164,0.8)', 1.8);
-  g.beginPath(); g.arc(cx, cy, r + 6, 2.9, 5.6); stroke('rgba(255,180,150,0.4)', 5);
-  g.save(); g.translate(cx, cy); g.scale(.8, .8); g.translate(-cx, -cy);
+  g.save(); g.translate(cx, cy); g.scale(.76, .76); g.translate(-cx, -cy);
   { const r = 190, top = cy - r;
   // base on the upper surface; modules on the horizon stand along its normal
   const onRim = (a, sink, fn) => { g.save(); g.translate(cx + Math.cos(a) * (r - sink), cy + Math.sin(a) * (r - sink)); g.rotate((a + Math.PI / 2) * .85); fn(); g.restore(); };
   onRim(-2.2, 8, () => dome(0, 0, 13));
-  onRim(-1.95, 6, () => { line([[0, 0], [0, -20]], '#dfe3f2', 2.4); ell(-1, -24, 13, 8.5, '#e9ecf8', -.6, INK, .9); line([[-2, -24], [-9, -34]], '#8d91b0', 1.2); });
-  onRim(-1.1, 7, () => dome(0, 0, 17)); onRim(-.86, 6, () => { rrect(-4, -30, 8, 30, 3, '#d8dcec', INK, .8); ell(0, -32, 3, 3, '#ff6a58'); });
+  onRim(-1.95, 22, () => { rrect(-9, -4, 18, 7, 2, '#8d86a8', INK, .9); line([[0, 0], [0, -20]], '#dfe3f2', 2.4); ell(-1, -24, 13, 8.5, '#e9ecf8', -.6, INK, .9); line([[-2, -24], [-9, -34]], '#8d91b0', 1.2); });
+  onRim(-1.1, 7, () => dome(0, 0, 17)); onRim(-.86, 24, () => dome(0, 0, 9, false));
   const t = (a, b) => { curve(a[0], a[1], (a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 9, b[0], b[1], '#5b5a84', 8); curve(a[0], a[1], (a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 9, b[0], b[1], '#d5daee', 5); };
-  road([[cx - 160, cy - 56], [cx - 76, cy - 72], [cx - 12, cy - 56], [cx + 60, cy - 66], [cx + 142, cy - 88]], 5, '#f0ab7c');
+  road([[cx - 116, cy - 62], [cx - 62, cy - 52], [cx + 30, cy - 70], [cx + 70, cy - 44], [cx + 104, cy - 30]], 5, '#f0ab7c');
   t([cx - 6, top + 62], [cx - 76, top + 80]); t([cx - 6, top + 62], [cx + 66, top + 74]); t([cx - 6, top + 62], [cx - 30, top + 22]);
   dome(cx - 32, top + 24, 19); dome(cx + 18, top + 26, 14);
   dome(cx - 82, top + 86, 24); dome(cx + 72, top + 80, 27); dome(cx - 6, top + 70, 37);
@@ -244,7 +242,7 @@ function sub(x, y, s = 1) {
 }
 function kelp_hollow() {
   const rim = fractal([[672,588],[700,520],[760,500],[812,446],[902,456],[968,436],[1040,458],[1120,442],[1190,488],[1248,540],[1228,600],[1252,656],[1180,700],[1096,706],[1040,740],[940,718],[860,742],[792,710],[710,698],[690,636]], .2);
-  g.save(); g.filter = 'blur(6px)'; for (const [w, c, a] of [[70, '#8fdcc0', .25], [44, '#b4e8c4', .4], [22, '#dcefc0', .75]]) { path(rim); stroke(rgba(c, a), w); } g.restore();
+  for (const [w, c, a] of [[52, '#3f8c9e', .7], [30, '#6cb8b0', .9], [12, '#b9d8b0', 1]]) { path(fractal(rim, .2)); stroke(rgba(c, a), w); }
   path(rim); fill(lg(955, 440, 955, 740, '#58bfb8', '#26849c', '#174a7c'));
   clipped(() => path(rim), () => {
     g.filter = 'blur(10px)'; for (let i = 0; i < 26; i++) poly(blob(R(690, 1230), R(470, 720), R(30, 70), R(12, 30), 7, .3), rgba(pick(['#17496c', '#57c4b0', '#d8d8a0', '#1c6a80']), .35)); path(shift(rim, 0, 15)); stroke('rgba(8,28,76,0.65)', 30); g.filter = 'none';
@@ -286,11 +284,11 @@ function teaHouse(x, y) { shadow(x + 5, y, 32, 6, .26); rrect(x - 27, y - 7, 54,
 function shopHouse(x, y) { shadow(x + 4, y, 24, 5, .26); eaveBox(x, y, 32, 25, '#e9cfae'); rrect(x - 12, y - 17, 24, 17, 0, '#4a2f38'); for (let k = -11; k < 10; k += 8) rrect(x + k, y - 17, 6.5, 9, [0, 0, 2, 2], '#35578c'); ell(x + 6, y - 4, 4, 3.4, '#c2703f', 0, INK, .6); curvedRoof(x, y - 22, 44, 18, '#46547c'); }
 function lantern_valley() {
   karst(150, 814, 30, 96); karst(196, 794, 26, 70); karst(114, 826, 20, 52);
-  paddy(424, 798, 560, 912);
+  paddy();
   river([[196, 800], [250, 812], [288, 846], [268, 884], [308, 912], [326, 950], [296, 984], [306, 1012]], 3, 14);
-  road([[104, 896], [180, 908], [256, 900], [312, 896], [372, 904], [426, 934], [520, 930]], 8);
-  road([[372, 904], [392, 840], [350, 778]], 7); road([[180, 908], [172, 852]], 6);
-  speckle(LAND.lantern, 90, tuft('rgba(46,120,82,0.65)'));
+  road([[132, 894], [180, 908], [256, 900], [312, 896], [372, 904], [426, 932], [478, 928], [522, 911]], 9);
+  road([[372, 904], [392, 846], [352, 800], [296, 752]], 9); road([[180, 908], [172, 852]], 6);
+  speckle(LAND.lantern, 90, tuft('rgba(28,104,104,0.65)'));
   const L = [], add = (y, f) => L.push([y, f]);
   add(826, () => pagoda(380, 826));
   add(866, () => twoStorey(196, 866)); add(892, () => villa(132, 892, 38)); add(884, () => shopHouse(232, 884));
@@ -329,26 +327,27 @@ function cloudBank() {
 }
 
 // ---------- paddies: separate flat pools stepping up a slope ----------
-function paddy(x0, y0, x1, y1) {
-  const cx = (x0 + x1) / 2 + 6, w = x1 - x0;
-  const hill = fractal([[x0 - 10, y1 + 6], [x0 + 4, y0 + 60], [x0 + 34, y0 + 20], [cx + 10, y0 - 8], [x1 - 14, y0 + 20], [x1 + 10, y0 + 70], [x1 - 2, y1 - 2], [cx, y1 + 14]], .1);
-  poly(shift(hill, 4, 7), 'rgba(20,60,60,0.3)'); poly(hill, lg(x0, y0, x1, y1, '#a8d476', '#57955a'));
-  clipped(() => path(hill), () => {
-    const ys = [28, 45, 68, 90, 118, 150].map((v) => y0 + v);
-    const edge = (i, x) => { const t = (x - cx) / w; return ys[i] + t * t * (26 + i * 9) + Math.sin(x * .055 + i * 2.3) * (3 + i * .5) + Math.sin(x * .021 + i) * 4; };
-    for (let i = 0; i < 5; i++) {
-      const top = [], bot = []; for (let x = x0 - 14; x <= x1 + 14; x += 6) { top.push([x, edge(i, x)]); bot.push([x, edge(i + 1, x) - 7]); }
-      const water = [...top, ...bot.reverse()];
-      poly(water, lg(x0, ys[i], x1, ys[i + 1] + 14, i % 2 ? '#d6f0ea' : '#f4fcf4', '#8cccd0', i % 2 ? '#5c9cac' : '#a8d8d0'));
-      clipped(() => path(water), () => {
-        path(shift(top, 0, 3)); stroke('rgba(30,80,80,0.35)', 6);
-        for (let k = 0; k < 9; k++) { const px = R(x0, x1); ell(px, edge(i, px) + 5, R(2, 6), R(5, 12), rgba(pick(['#4c7c58', '#ffffff', '#e8a8c0']), R(.2, .4))); }
-        for (let x = x0 + R(10, 50); x < x1; x += R(34, 66)) { curve(x, edge(i, x) - 2, x + 9, (edge(i, x) + edge(i + 1, x)) / 2, x + 3, edge(i + 1, x), '#6f9c48', 3.6); if (rnd() < .7) for (let p = x + 10; p < x + 34; p += 6) for (const q of [7, 12]) line([[p, edge(i, p) + q], [p + 1, edge(i, p) + q - 3.6]], '#4f9c4c', 1.2); }
-      });
-      const lip = []; for (let x = x0 - 14; x <= x1 + 14; x += 6) lip.push([x, edge(i + 1, x) - 5]);
-      line(shift(lip, 0, 4), '#8c6a4a', 5); line(lip, '#86b852', 4); line(shift(lip, 0, -1.6), '#c4e078', 1.2);
+function paddy() { // terraces cut into one hillside: level pools follow the contour, the summit sits off to the upper right
+  const hill = fractal(spline([[416, 884], [424, 852], [450, 820], [486, 794], [524, 778], [552, 782], [568, 812], [572, 868], [554, 904], [508, 920], [462, 918], [428, 906]], 5), .07);
+  const hp = () => path(hill), sx = 548, sy = 790;
+  poly(shift(hill, 5, 9), 'rgba(16,52,56,0.3)');
+  for (let k = 10; k >= 1; k--) poly(shift(hill, 0, k), mix('#9c7a56', '#5c4a3e', k / 10));
+  poly(hill, '#6fb47a');
+  clipped(hp, () => {
+    for (const r of [132, 108, 84, 60, 36]) {
+      const ph = R(0, 6), ring = (d, dy) => Array.from({ length: 48 }, (_, i) => { const t = i / 47 * TAU, k = r + d + Math.sin(t * 5 + ph) * 3.5 + Math.sin(t * 9 + ph) * 1.6; return [sx + Math.cos(t) * k * 1.02, sy + Math.sin(t) * k * .86 + dy]; });
+      for (let k = 9; k >= 1; k--) poly(ring(0, k), mix('#b08a5e', '#6a513e', k / 9));
+      poly(ring(0, 0), '#8cc872', rgba('#2c4a3c', .8), 1);
+      if (r > 36) {
+        const water = ring(-5, 0); poly(water, lg(sx - r, sy, sx - r * .3, sy + r, '#d6f2e8', '#70bcbc', '#468a98'), '#4f6a4c', 1.2);
+        for (let t = .3; t < 3.6; t += 9 / r) for (const d of [-11, -18]) { const x = sx + Math.cos(t) * (r + d) * 1.02, y = sy + Math.sin(t) * (r + d) * .86; for (const e of [-1.6, 1.6]) line([[x, y], [x + e, y - 4]], '#367a3a', 1.2); }
+        for (let i = 0; i < 4; i++) { const t = R(1.4, 2.9), x = sx + Math.cos(t) * (r - 9), y = sy + Math.sin(t) * (r - 9) * .86; line([[x - 6, y - 2], [x + 6, y + 2]], 'rgba(255,255,255,0.85)', 1.5); }
+      }
     }
   });
-  path(hill); stroke('rgba(50,90,60,0.55)', 1.2);
-  blossom(x0 + 36, y0 + 30, .65); tree(cx + 16, y0 + 14, .6, '#3f8f68'); tree(cx + 34, y0 + 20, .45, '#4f9a68'); blossom(x1 - 8, y0 + 52, .55); person(x0 + w * .68, y0 + 92, '#e9a23b', .85);
+  path(hill); stroke('rgba(30,70,56,0.8)', 1.2);
+  for (const [x, y, r] of [[419, 872, 7], [424, 850, 6], [438, 830, 8], [447, 823, 5], [470, 803, 7], [506, 783, 6], [428, 904, 7], [439, 911, 5], [571, 858, 7], [566, 886, 6]]) leafBall(x, y, r, pick(['#3f8f68', '#2f7a68', '#57a374']), 12);
+  boulder(456, 918, 6, '#8fa29c', '#4c8f6c'); boulder(540, 910, 7, '#8fa29c', '#4c8f6c');
+  [[540, 794, .7, '#2f7a68'], [556, 812, .6, '#3f8f68'], [526, 790, .5, '#4f9a68']].forEach(([x, y, s, c]) => tree(x, y, s, c));
+  tree(566, 842, .55, '#2f7a68'); blossom(426, 858, .6); blossom(560, 906, .55); person(466, 862, '#e9a23b', .85);
 }

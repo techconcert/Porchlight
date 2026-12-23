@@ -13,7 +13,7 @@ function door(x, y, w, h, col) { const p = [[x - w / 2, y], [x - w / 2, y - h * 
 function chimney(x, y, col = '#a9604a', smoke = true) {
   paint([[x - 3.5, y - 12], [x + 3.5, y - 12], [x + 3.5, y + 3], [x - 3.5, y + 3]], col, { ink: 1 });
   paint([[x - 4.5, y - 14.5], [x + 4.5, y - 14.5], [x + 4.5, y - 11.5], [x - 4.5, y - 11.5]], dk(col, .25), { ink: .8 });
-  if (smoke) { let sx = x, sy = y - 18; for (let i = 0; i < 4; i++) { const r = 2.6 + i * 1.5; wash(scallop(sx + r * .4, sy, r * 1.25, r, 5, .2), '#fdf8f0', { alpha: .75 - i * .13, spread: 1, edge: 2, edgeA: .25 }); sx += r * .9; sy -= r * 1.25; } }
+  if (smoke) { let sx = x, sy = y - 18; for (let i = 0; i < 3; i++) { const r = 2 + i * 1; wash(scallop(sx + r * .4, sy, r * 1.25, r, 5, .2), '#fdf8f0', { alpha: .85 - i * .15, spread: 1, edge: 2, edgeA: .25 }); sx += r * .9; sy -= r * 1.25; } }
 }
 function shingles(col, rowH = 4.2, tw = 6) { return (a, b, c, d) => { let r = 0; for (let y = b + rowH; y < d + rowH; y += rowH, r++) { for (let x = a - tw + (r % 2) * tw / 2; x < c + tw; x += tw) { const h = rnd(); if (h < .35) { g.fillStyle = rgba(h < .17 ? '#fff0d0' : '#2a1640', .2); g.fillRect(x, y - rowH, tw - .5, rowH); } curve([[x, y - 1], [x + tw * .5, y + .9], [x + tw, y - 1]], .75, { alpha: .65, color: dk(col, .6), taper: false }); } } }; }
 function thatch(col) { return (a, b, c, d) => { const n = (c - a) * (d - b) / 13; for (let i = 0; i < n; i++) { const x = R(a, c), y = R(b - 3, d), l = R(3, 8), s = (x - (a + c) / 2) / (c - a); line([[x, y], [x + s * l * 1.1, y + l]], .8, { color: rnd() < .5 ? dk(col, .45) : lit(col, .5), alpha: .7 }); } }; }

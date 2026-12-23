@@ -1,4 +1,4 @@
-const C = document.getElementById('c'), g = C.getContext('2d');
+const C = document.getElementById('c'); let g = C.getContext('2d');
 const W = 1920, H = 1080, TAU = Math.PI * 2;
 let seed = 7;
 const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -65,6 +65,15 @@ let items = [];
 const at = (y, fn) => items.push({ y, fn });
 function flush() { items.sort((a, b) => a.y - b.y); for (const i of items) i.fn(); items = []; }
 
+// cool moonlight from the upper right along a top edge
+function moonlit(pts, a = 0.8, w = 1.7) { line(pts, alpha('#d4e8ff', a), w, true); }
+// draw something on its own sheet, then dissolve its foot (y0..y1) so nothing ends in a cut edge
+function faded(fn, y0, y1, x0, x1) {
+  const main = g, off = document.createElement('canvas'); off.width = 1920; off.height = 1080; g = off.getContext('2d'); fn();
+  g.globalCompositeOperation = 'destination-out'; g.fillStyle = vgrad(y0, y1, 'rgba(0,0,0,0)', 'rgba(0,0,0,1)'); g.fillRect(0, y0, 1920, 1080 - y0);
+  if (x0 !== undefined) { g.fillStyle = hgrad(x0, x1, 'rgba(0,0,0,0)', 'rgba(0,0,0,1)'); g.fillRect(x0, 0, 1920 - x0, 1080); }
+  g = main; g.drawImage(off, 0, 0);
+}
 // ---- shared objects
 const lights = [];
 function emit(x, y, r, col) { E(x, y, r, r * 1.2, col, 0.6, 0.7); const m = g.getTransform(); lights.push([m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f, r * 2, r * 2.4, col, 'orb']); }
@@ -112,6 +121,7 @@ function house(x, y, o = {}) {
       for (let i = 1; i < 6; i++) { const t = i / 6; const px = x + sd * lerp(1, w / 2 + 2, t), py = lerp(apex - 2, top + 3, t); line([[px, py - 2.5], [px - sd * 3, py + 2]], alpha(INK, 0.45), 0.8); }
     }
     if (o.timber) { line([[l + 2, top + 2], [r - 2, top + 2]], o.timber, 2); line([[x, apex + 4], [x, top + 2]], o.timber, 1.6); line([[l + 3, top + 3], [l + 3, y]], o.timber, 1.8); line([[r - 3, top + 3], [r - 3, y]], o.timber, 1.8); }
+    moonlit([[x + 2, apex - 4.5], [x + w * 0.25, top - rh * 0.56], [x + w / 2 + 5, top + 1.5]]);
     windowLit(x, top - rh * 0.28, 6, 7, lit, true);
     door(x - w * 0.18, y, 8, 13);
     windowLit(x + w * 0.22, y - h * 0.55, 8, 8, lit);
@@ -137,6 +147,7 @@ function house(x, y, o = {}) {
       }
       g.restore(); line([[l + w * 0.1, ry], [x, ry + 1.8], [r - w * 0.1, ry]], mix(roof, '#ffd8c0', 0.45), 1.8, true);
     }
+    moonlit(tex === 'thatch' ? [[x + 2, ry - 1], [r - w * 0.14, ry + 1.5], [r + over * 0.3, top - rh * 0.55], [r + over - 1, top + 3]] : [[x + 2, ry + 1], [r - w * 0.1, ry], [r + over - 1, top + 1]]);
     if (o.dormer) { const dx = x - w * 0.12, dy = top - rh * 0.3; P([[dx - 6, dy + 4], [dx - 6, dy - 4], [dx, dy - 9], [dx + 6, dy - 4], [dx + 6, dy + 4]], wall, 0.85, 1); line([[dx - 8, dy - 3], [dx, dy - 10], [dx + 8, dy - 3]], mix(roof, '#1c1c48', 0.3), 2.6); windowLit(dx, dy - 1, 5, 6, lit); }
   }
   line([[x - w * 0.04 - 6, y + 1], [x - w * 0.04 + 6, y + 1]], alpha('#e8d0c8', 0.7), 2);
@@ -147,6 +158,7 @@ function roundTree(x, y, r, col, trunk = true) {
   const cy = y - r * 1.25, blobs = [[-0.55, 0.2, 0.6], [0.55, 0.22, 0.58], [0, 0.3, 0.7], [-0.3, -0.35, 0.62], [0.35, -0.3, 0.58], [0, -0.55, 0.5]];
   for (const [bx, by, br] of blobs) E(x + bx * r, cy + by * r, br * r + 1, br * r + 1, alpha(INK, 0.6));
   blobs.forEach(([bx, by, br]) => E(x + bx * r, cy + by * r, br * r, br * r, mix(col, by < 0 ? '#e8d890' : '#252a60', by < 0 ? 0.12 : 0.2)));
+  moonlit([[x - r * 0.1, cy - r * 1.04], [x + r * 0.42, cy - r * 0.78], [x + r * 0.84, cy - r * 0.5], [x + r * 1.08, cy + r * 0.05]], 0.55, 1.5);
   for (let i = 0; i < r * 2.4; i++) { const a = rr(0, TAU), d = Math.sqrt(rnd()) * r * 0.95, lx = x + Math.cos(a) * d, ly = cy + Math.sin(a) * d * 0.85; const light = (lx - x) + (ly - cy) < 0; E(lx, ly, 2.2, 1.3, alpha(light ? mix(col, '#ffd9a0', 0.55) : mix(col, '#151a48', 0.45), 0.8), 0, 1, rr(-0.8, 0.8)); }
 }
 function spruce(x, y, h, snow = 0.8) {

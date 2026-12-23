@@ -2,8 +2,7 @@
 reseed(8);
 for (const [x, y, w, h] of [[120,786,120,32],[520,770,140,34],[640,800,100,28]]) hill(x, y, w, h, '#93b866');
 for (const [x, y, r] of [[90,786,12],[112,798,15],[138,780,10],[506,752,13],[534,766,10],[640,774,14],[664,796,11],[622,752,10],[206,770,11]]) tree(x, y, r);
-road([[140,900],[180,872],[260,852],[350,850],[430,860],[500,884],[520,940],[520,990]], 7);
-road([[350,850],[380,800],[470,760],[600,730],[700,716],[800,720]], 5);
+roads([[[[136,893],[176,872],[260,852],[350,850],[430,860],[492,884],[520,922],[542,958]], 7], [[[350,850],[380,800],[470,760],[600,730],[700,716],[756,722],[796,712],[797,705]], 5]]);
 function bayHouse(x, y, i, w = 32, gable = false, tall = false) {
   const walls = ['#f08a6a', '#f6c65a', '#8fc3c0', '#f4a6a0', '#fbeccc', '#9bb8e0', '#c6d890'], roofs = ['#4c6c92', '#c2553f', '#6a5a7a', '#3f7f7a', '#c9704a'];
   cottage(x, y, { w, h: tall ? 26 : 17, rh: gable ? 19 : 15, wall: walls[i % 7], roof: roofs[(i * 3) % 5], gable, lit: i % 4 === 0 });
@@ -12,8 +11,11 @@ function bayHouse(x, y, i, w = 32, gable = false, tall = false) {
 function harbourRow(x, y) { const C = [['#f6c65a', 40], ['#f08a6a', 48], ['#8fc3c0', 36], ['#fbeccc', 44]]; shadow(x + 40, y + 2, 46, 6); C.forEach(([c, h], i) => { const xx = x + i * 19; rect(xx, y - h, 19, h, c, 1.2); const P = [[xx - 2, y - h], [xx + 9.5, y - h - 15], [xx + 21, y - h]]; shape(P, ['#4c6c92', '#6a5a7a', '#c2553f', '#3f7f7a'][i], 1.2); ell(xx + 9.5, y - h - 5, 2.4, 2.4, '#ffd46b', .8); for (let yy = y - h + 5; yy < y - 16; yy += 11) windowPane(xx + 5.5, yy, 8, 6, (i + yy) % 3 < 1); door(xx + 9.5, y, 7, 11); }); }
 function chapel(x, y) { cottage(x + 8, y, { w: 40, h: 19, rh: 19, roof: '#6a5a7a', wall: '#fbf3e0', chimney: false }); rect(x - 22, y - 42, 16, 42, '#fbf3e0', 1.3); shape([[x - 25, y - 42], [x - 14, y - 66], [x - 3, y - 42]], '#4c6c92', 1.3); line(x - 14, y - 66, x - 14, y - 74, 1.4); ell(x - 14, y - 75, 2, 2, '#e9b64c', .8); ell(x - 14, y - 32, 3.4, 3.4, '#ffd46b', 1); door(x - 14, y, 8, 12); }
 function boatShed(x, y) { shadow(x + 4, y + 2, 26, 5); rect(x - 20, y - 18, 40, 18, '#8fb0b0', 1.2); for (let i = x - 16; i < x + 20; i += 5) line(i, y - 18, i, y, .7); g.beginPath(); g.moveTo(x - 11, y); g.lineTo(x - 11, y - 10); g.quadraticCurveTo(x, y - 18, x + 11, y - 10); g.lineTo(x + 11, y); g.closePath(); fill('#3e2a30'); ink(1); g.beginPath(); g.moveTo(x - 8, y - 2); g.quadraticCurveTo(x, y + 7, x + 8, y - 2); g.closePath(); fill('#f6c65a'); ink(.9); shape([[x - 25, y - 16], [x, y - 33], [x + 25, y - 16]], '#c2553f', 1.3); roofTexture([[x - 25, y - 16], [x, y - 33], [x + 25, y - 16]], x - 25, y - 33, x + 25, y - 16, 'tile'); }
-harbourRow(150, 836); bayHouse(262, 826, 3, 40); chapel(326, 826); bayHouse(404, 830, 4, 30, true, true); cottage(452, 840, { w: 36, wing: 1, wall: '#c6d890', roof: '#c2553f' }); bayHouse(510, 858, 6, 26, true);
-bayHouse(136, 894, 3, 34); cottage(196, 906, { w: 30, wing: -1, wall: '#f4a6a0', roof: '#4c6c92' }); boatShed(154, 956); bayHouse(548, 896, 0, 40); boatShed(542, 960); bayHouse(624, 866, 1, 28, false, true);
+// three deep round the harbour wall: back lane, main street, quayside
+const yard = [];
+harbourRow(150, 820); chapel(302, 812); bayHouse(368, 816, 4, 30, true, true); cottage(424, 814, { w: 36, wing: 1, wall: '#c6d890', roof: '#c2553f' });
+bayHouse(130, 850, 2, 30, true); bayHouse(196, 846, 3, 38); bayHouse(244, 838, 6, 28, true); bayHouse(284, 848, 1, 30, false, true); bayHouse(350, 842, 5, 34); bayHouse(394, 848, 0, 28, true); bayHouse(462, 846, 2, 34, true); bayHouse(500, 866, 0, 36);
+boatShed(154, 956); bayHouse(146, 892, 5, 34); cottage(192, 890, { w: 30, wing: -1, wall: '#f4a6a0', roof: '#4c6c92' }); bayHouse(236, 908, 1, 30, true); bayHouse(466, 900, 4, 30); bayHouse(486, 930, 3, 28, true); boatShed(542, 960);
 function pier(x1, y1, x2, y2, w = 13) {
   const dx = x2 - x1, dy = y2 - y1, d = Math.hypot(dx, dy), nx = -dy / d * w / 2, ny = dx / d * w / 2;
   for (let t = .1; t <= 1; t += .22) for (const s of [-1, 1]) rect(x1 + dx * t + nx * s - 2, y1 + dy * t + ny * s, 4, 9, '#6b4028', .9);
@@ -51,18 +53,21 @@ lighthouse(598, 1012, 1.02);
 function stall(x, y, col) { shadow(x + 3, y, 18, 4); line(x - 13, y, x - 13, y - 17, 1.6); line(x + 13, y, x + 13, y - 17, 1.6); rect(x - 14, y - 9, 28, 7, '#b98a5c', 1.1); for (let i = -10; i <= 10; i += 5) ell(x + i, y - 10, 2.4, 2.4, pick(['#e8604a', '#f6c65a', '#8fb04a', '#9bb8e0']), .7); for (let i = 0; i < 5; i++) { path([[x - 16 + i * 6.4, y - 24], [x - 9.6 + i * 6.4, y - 24], [x - 8.6 + i * 6.8, y - 16], [x - 17 + i * 6.8, y - 16]]); fill(i % 2 ? '#fdf6e4' : col); ink(.9); } }
 function garden(x, y, w) { rect(x, y, w, 20, '#a8714a', 1.1); for (let yy = y + 6; yy < y + 20; yy += 6.5) for (let xx = x + 5; xx < x + w - 3; xx += 7) { ell(xx, yy, 2.8, 2.4, rnd() < .2 ? '#e8804a' : '#8fb04a', .7); } fence([[x - 3, y + 23], [x + w + 3, y + 23]], 7); }
 function washing(x, y) { line(x, y, x, y - 18, 1.4); line(x + 40, y, x + 40, y - 18, 1.4); curve(x, y - 17, x + 20, y - 11, x + 40, y - 17, .8); ['#f4a6a0', '#fdf6e4', '#9bb8e0'].forEach((c, i) => shape([[x + 6 + i * 11, y - 15], [x + 14 + i * 11, y - 15], [x + 15 + i * 11, y - 5], [x + 5 + i * 11, y - 5]], c, .8)); }
-stall(318, 884, '#d2584a'); stall(360, 880, '#3f7f9a'); garden(196, 935, 40); garden(566, 790, 44); washing(98, 862); washing(556, 852);
-person(338, 888, '#c2553c'); person(342, 866, '#4f7a52'); person(516, 965, '#d0953a');
-for (const [x, y] of [[124,918],[222,948],[648,912],[424,806],[336,794]]) bush(x, y, rnd(7, 10));
-for (const [x, y] of [[232,868],[250,884],[466,890]]) { rect(x, y - 9, 9, 9, '#b98a5c', 1); line(x, y - 9, x + 9, y, .7); }
-for (const [x, y, c] of [[240,858,'#c2453a'],[338,860,'#3f6f8c'],[414,862,'#d0953a'],[516,900,'#7a5a9a'],[306,916,'#4f7a52'],[180,860,'#f4a6a0']]) person(x, y, c);
-for (const [x, y, r] of [[228,790,10],[350,790,13],[372,800,9],[104,924,11],[96,956,9],[190,986,13],[214,996,9],[610,826,12],[660,930,13],[672,962,10],[544,806,11]]) tree(x, y, r, '#7ca452', '#a9c466');
+stall(316, 884, '#d2584a'); stall(358, 880, '#3f7f9a'); stall(404, 886, '#4f8f6a'); garden(196, 935, 40);
+// nets drying and crates on the quay
+for (const x of [268, 436]) { line(x - 16, 886, x - 16, 866, 1.6); line(x + 16, 890, x + 16, 870, 1.6); clipped(() => path([[x - 16, 868], [x + 16, 872], [x + 13, 887], [x - 13, 884]]), () => { for (let i = -30; i < 30; i += 5) { line(x + i, 864, x + i + 18, 892, .7); line(x + i + 18, 864, x + i, 892, .7); } }); curve(x - 16, 867, x, 874, x + 16, 871, 1.1); for (const k of [-8, 2, 11]) ell(x + k, 871, 1.8, 2, '#e9b64c', .7); }
+person(338, 890, '#c2553c'); person(424, 880, '#4f7a52'); person(520, 968, '#d0953a');
+for (const [x, y] of [[124,918],[222,948],[648,912]]) bush(x, y, rnd(7, 10));
+for (const [x, y] of [[282,882],[294,882],[288,873],[426,906]]) { rect(x, y - 9, 9, 9, '#b98a5c', 1); line(x, y - 9, x + 9, y, .7); }
+for (const [x, y, c] of [[240,862,'#c2453a'],[338,862,'#3f6f8c'],[382,864,'#d0953a'],[512,900,'#7a5a9a'],[168,918,'#4f7a52'],[180,870,'#f4a6a0']]) person(x, y, c);
+for (const [x, y, r] of [[228,790,10],[346,780,11],[118,826,11],[104,924,11],[96,956,9],[190,986,13],[214,996,9],[660,930,13],[672,962,10]]) tree(x, y, r, '#7ca452', '#a9c466');
 flowers(220, 885, 28, 8, '#fff0a0', 14); 
 for (const [x, y, s] of [[262,972,1],[284,958,.7],[470,996,.8],[500,930,.7],[640,1040,.9]]) gull(x, y, s);
-for (let i = 0; i < 40; i++) tuft(rnd(100, 660), rnd(790, 990));
+for (let i = 0; i < 10; i++) tuft(rnd(560, 690), rnd(760, 870));
 
 // ---- KELP HOLLOW (bottom centre): a reef town under clear water
 reseed(9);
+g.save(); g.translate(0, 742); g.scale(1, .944); g.translate(0, -742); // keeps the reef's foot inside the frame
 const LAG = rough([[730,820],[790,766],[880,748],[1000,742],[1100,756],[1172,812],[1200,896],[1180,984],[1100,1030],[960,1040],[830,1036],[752,1000],[716,912]], .12, 4);
 const lag = (c = g) => path(LAG, true, c);
 g.save(); g.filter = `blur(${7 * S}px)`; lag(); ink(30, '#f2dca0'); g.restore();
@@ -147,6 +152,7 @@ g.save(); g.translate(1030, 784); ell(0, 0, 25, 13, '#f2b83c', 1.5); rect(-7, -2
 for (const [x, y] of [[990,786],[980,778],[972,767],[862,900],[868,888],[1064,788],[1126,830],[1140,816]]) ell(x, y, rnd(2, 4), rnd(2, 4), 'rgba(230,255,248,.4)', .9, 0, '#e8fff8');
 for (const [x, y, r] of [[736,796,9],[756,778,6],[1164,790,10],[1186,812,6],[1188,1020,9]]) rock(x, y, r);
 
+g.restore();
 // ---- WILDWOOD (bottom right): a deep old wood, no people, no houses
 reseed(10);
 function giant(x, y, s, c1 = '#3f7d4a', c2 = '#6aa24e') {
@@ -232,28 +238,30 @@ rank(752, 1270, 1720, ['#2c5c4e', '#2f604a', '#3a6c48', '#35684e'], 12, 17, 17);
 rank(778, 1240, 1830, ['#2e6248', '#3c7448', '#4a7c42', '#587e3a'], 13, 20, 24);
 rank(808, 1215, 1430, ['#356a46', '#4a8048', '#688a3c'], 13, 19, 30); rank(806, 1640, 1850, ['#356a46', '#4a8048', '#9a8a38'], 13, 19, 30);
 // stream winding through, a small fall over rocks
-birch(1352, 862, 82); birch(1372, 868, 62); birch(1618, 846, 76);
-giant(1262, 920, .8); giant(1446, 862, .7, '#4e8244', '#88ac4a'); giant(1668, 866, .86, '#47854a', '#7fae50');
+
+giant(1256, 922, .8); giant(1446, 862, .7, '#4e8244', '#88ac4a'); giant(1668, 866, .86, '#47854a', '#7fae50');
 rank(838, 1300, 1420, ['#2c5c4e', '#3f7446', '#5a843c'], 15, 21, 38); rank(832, 1560, 1640, ['#2c5c4e', '#3f7446', '#8a8a38'], 15, 20, 34);
-giant(1352, 912, .5, '#2f6450', '#528a50'); birch(1592, 902, 66);
-deer(1488, 926, 1.14); deer(1554, 930, .9, -1, false, true);
-giant(1594, 950, .5, '#4e8244', '#88ac4a'); fern(1578, 954, 1.1); fern(1614, 956, 1);
+birch(1592, 902, 66);
+deer(1464, 928, 1.14);
+giant(1628, 928, .5, '#4e8244', '#88ac4a'); fern(1612, 932, 1); fern(1648, 934, 1);
+deer(1563, 956, .94, -1, false);
 // bear half hidden behind a great hollow trunk
 bear(1730, 962, 1.14, -1);
 giant(1800, 960, .98, '#2f6450', '#528a50');
 trunk(1756, 968, 14, 108, '#7a4e36', 8); ell(1760, 934, 5, 9, '#2e1c14', 1.2);
-fox(1392, 972, 1.1); trunk(1360, 992, 11, 100, '#6e4430', -10); curve(1352, 900, 1372, 880, 1404, 886, 5, INK); curve(1352, 900, 1372, 880, 1404, 886, 3, '#6e4430'); for (const [a, b, r] of [[1348,884,19],[1372,872,15],[1404,884,11]]) tree(a, b + r, r, '#3a6c48', '#5c8a50');
-giant(1270, 1046, .56, '#35704e', '#5c984e');
-rabbit(1578, 976, 1.05); rabbit(1604, 986, .85, -1);
-// owl on a bough
-curve(1300, 868, 1326, 862, 1346, 872, 6, INK); curve(1300, 868, 1326, 862, 1346, 872, 3.6, '#8a5a3e'); owl(1330, 863, 1.06);
-log(1534, 1004, 70); mushroom(1500, 1012, 1.1); mushroom(1510, 1014, .8); mushroom(1244, 1010, 1); mushroom(1748, 978, 1); mushroom(1308, 950, .8);
-for (const [x, y] of [[1226,990],[1330,996],[1412,1000],[1610,1004],[1660,988],[1730,996],[1774,968],[1350,900],[1636,884],[1590,906],[1486,956]]) fern(x, y, rnd(.8, 1.15));
+fox(1474, 994, 1.12);
+rabbit(1600, 988, 1.05); rabbit(1626, 996, .85, -1);
+// owl on a bough that grows out of the great left tree
+path([[1262, 884], [1290, 880], [1318, 882], [1340, 874], [1341, 879], [1320, 890], [1292, 892], [1262, 900]]); fill('#8a5a3e'); ink(1.4); curve(1270, 891, 1296, 886, 1322, 886, .8, 'rgba(50,26,18,.7)');
+for (const [a, b, r] of [[1340, 876, 7], [1348, 872, 5]]) ell(a, b, r, r * .7, '#5c984e', 1);
+owl(1308, 881, 1.06);
+log(1534, 1004, 70); mushroom(1586, 1010, 1.1); mushroom(1596, 1012, .8); mushroom(1244, 1010, 1); mushroom(1748, 978, 1); mushroom(1308, 950, .8);
+for (const [x, y] of [[1226,990],[1330,996],[1412,1000],[1610,1004],[1660,988],[1730,996],[1774,968],[1350,900],[1636,884],[1590,906],[1530,902]]) fern(x, y, rnd(.8, 1.15));
 for (const [x, y, r] of [[1392,1012,7],[1340,796,8],[1424,996,6],[1640,996,9],[1716,880,6]]) rock(x, y, r, '#a9ab94');
-for (const [x, y] of [[1400,880,],[1490,942],[1640,940],[1720,960],[1550,930],[1310,980],[1390,860]]) { tuft(x, y); tuft(x + 14, y + 6); }
-flowers(1580, 890, 26, 12, '#fff2a8', 14); flowers(1492, 968, 24, 9, '#e9e0ff', 14); flowers(1724, 1000, 30, 8, '#ffb0a0', 10);
+for (const [x, y] of [[1400,880],[1640,940],[1720,960],[1550,930],[1310,980],[1390,860]]) { tuft(x, y); tuft(x + 14, y + 6); }
+flowers(1682, 1012, 22, 7, '#fff2a8', 10); flowers(1724, 1000, 30, 8, '#ffb0a0', 10);
 for (const [x, y] of [[1466,818],[1610,860],[1244,880],[1700,840]]) { ell(x - 3, y, 3.4, 2.6, '#f6c65a', .8, .5); ell(x + 3, y, 3.4, 2.6, '#f6c65a', .8, -.5); line(x, y - 2, x, y + 3, 1.2); }
-for (const [x, y, r] of [[1356,996,9],[1418,996,8],[1652,978,13],[1736,978,10],[1830,1010,14],[1590,1012,9],[1300,990,9]]) bush(x, y, r, '#3f7446');
-for (const [x, y, s] of [[1372,988,1.2],[1462,930,.9],[1522,930,.8],[1680,974,1.2],[1704,982,1],[1640,968,.9],[1460,1004,1],[1556,996,1.2],[1788,1006,1.2],[1346,980,.9]]) fern(x, y, s);
+for (const [x, y, r] of [[1356,996,9],[1418,996,8],[1652,978,13],[1736,978,10],[1830,1010,14],[1300,990,9]]) bush(x, y, r, '#3f7446');
+for (const [x, y, s] of [[1300,972,1.2],[1680,974,1.2],[1704,982,1],[1640,968,.9],[1556,996,1.2],[1788,1006,1.2],[1346,980,.9]]) fern(x, y, s);
 // near boughs framing the wood
 for (const [x, y, r] of [[1236,1016,26],[1262,1030,20],[1676,1040,24],[1712,1046,20],[1840,996,26],[1216,900,18]]) tree(x, y, r, '#2c5c46', '#4a7c48');

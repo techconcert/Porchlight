@@ -170,10 +170,11 @@ function cloudrest() {
   cloud(720, 150, 190, 27, '#e8f1f4'); cloud(1180, 112, 170, 24, '#eef2f4'); cloud(690, 318, 200, 28); cloud(1010, 362, 300, 30, '#f3f0ea'); cloud(1215, 318, 170, 27);
   island(745, 215, 138, 92); island(945, 250, 235, 122); island(1150, 190, 145, 94); island(930, 92, 118, 62);
   bridge(806, 218, 836, 246, 12); bridge(1055, 244, 1087, 196, 13); bridge(982, 100, 1104, 186, 18);
+  lane([[837, 246], [866, 254], [906, 250], [940, 258], [1000, 270], [1038, 252], [1056, 243]], 5); spurs([[882, 268], [906, 238], [958, 234], [993, 270], [935, 276], [1028, 244]], [[[837, 246], [866, 254], [906, 250], [940, 258], [1000, 270], [1038, 252], [1056, 243]]], 4);
   windmill(905, 89, 0.82, 0.35); tree(960, 92, 12, '#7fae5e'); bush(978, 96, 8); canvasHouse(946, 94, 0.62, '#5f93b4');
   tree(708, 210, 17, '#78a85a'); barrelHouse(746, 214, 1, '#d8615a'); grow(770, 210, 0.7, () => tallHouse(770, 212, '#a8cdd8', '#b9534a')); canvasHouse(785, 222, 0.78, '#e2a046'); bush(716, 222, 7, '#6f9a58', '#f2a0b8'); person(765, 225);
   tree(862, 232, 21, '#6f9f58'); windmill(1028, 242, 1.05, 0.8); grow(893, 238, 0.82, () => cottage(893, 238, { gable: true, wall: '#f6e2b8', roof: '#5d7f6a', timber: true })); grow(976, 262, 0.8, () => tallHouse(976, 244, '#f2b8a0', '#4f6f94')); canvasHouse(906, 236, 1.02, '#5f93b4'); barrelHouse(958, 232, 0.9, '#d8615a'); canvasHouse(882, 266, 0.9, '#e2a046'); barrelHouse(993, 268, 0.95, '#5f93b4'); canvasHouse(935, 274, 0.8, '#6c9a6a');
-  lane([[842, 254], [906, 250], [940, 258], [1000, 270], [1040, 250]], 5); spurs([[882, 268], [906, 238], [958, 234], [993, 270], [935, 276], [1028, 244]], [[[842, 254], [906, 250], [940, 258], [1000, 270], [1040, 250]]], 4); for (const [x, y] of [[925, 254], [956, 264], [1012, 258]]) person(x, y);
+ for (const [x, y] of [[925, 254], [956, 264], [1012, 258]]) person(x, y);
   bush(855, 262, 8); bush(1048, 256, 9, '#6f9a58', '#fbf4e4'); bush(960, 282, 7);
   tree(1196, 188, 18, '#74a458'); barrelHouse(1132, 188, 0.86, '#6c9a6a'); canvasHouse(1168, 196, 0.8, '#d8615a'); spruce(1098, 190, 30, '#4a7a62', false); person(1149, 201);
   fall(848, 262, 84, 11); fall(1062, 256, 72, 9); fall(1192, 200, 80, 8); fall(702, 225, 70, 7);
@@ -327,14 +328,14 @@ function mushroom(x, y, s) { rect(x - 2 * s, y - 7 * s, 4 * s, 7 * s, '#f4e8d4')
 function fern(x, y, s, col) { for (const a of [-2.7, -2.1, -1.57, -1.0, -0.45]) { const ex = x + Math.cos(a) * 24 * s, ey = y + Math.sin(a) * 20 * s; const mx = (x + ex) / 2, my = Math.min(y, ey) - 7 * s; line([[x, y], [mx, my], [ex, ey]], col, 1.3); const c = spline([[x, y], [mx, my], [ex, ey]], false, 4 * s); c.forEach(([p, q], i) => { if (i) { leaf(p - 2 * s, q + 1, 3 * s, 0.7, col); leaf(p + 2 * s, q + 1, 3 * s, -0.7, shade(col, 0.2)); } }); } }
 // ---------- between the lands ----------
 function extras() {
-  archBridge(653, 655, 58);
+  archBridge(660, 662, 60);
   // transitions
   for (const [x, y, h] of [[618, 466, 34], [678, 462, 28], [703, 478, 38], [730, 466, 25], [588, 545, 32], [606, 560, 24]]) spruce(x, y, h, '#48765e', false);
   for (const [x, y, r] of [[620, 552, 10], [690, 500, 8], [573, 532, 9], [1180, 462, 11], [1215, 478, 8]]) rock(x, y, r);
   for (const [x, y, r] of [[1215, 660, 12], [1245, 690, 9], [1262, 540, 10], [1285, 745, 11]]) bush(x, y, r, '#a3a85a');
   for (const [x, y, r] of [[668, 770, 17], [1140, 768, 15], [1180, 775, 19], [1215, 790, 16]]) tree(x, y, r, '#6f9c54');
   // sea life and boats
-  sailboat(52, 800, 0.72, false); sailboat(1888, 690, 0.55, true, '#f6e0b0', '#7a5a86'); sailboat(705, 392, 0.34, false); 
+  sailboat(52, 800, 0.72, false); sailboat(1897, 648, 0.55, true, '#f6e0b0', '#7a5a86'); sailboat(705, 392, 0.34, false); 
   for (const [x, y, r] of [[28, 640, 11], [1905, 560, 9], [20, 1050, 16], [1215, 1066, 13]]) { ell(x, y + 5, r * 1.8, r * 0.6, '#d6eee8', { sh: 1 }); rock(x, y + 4, r); }
   
   // whale
@@ -351,8 +352,8 @@ function finish() {
 function paint() {
   const t0 = Date.now();
   const step = (s, fn) => { seed = s; fn(); };
-  step(11, sky); step(12, aurora); step(15, sea); step(16, land); step(13, mountains); step(14, redDust); step(17, tufts);
-  step(40, frostGround); step(41, extrasGround); step(42, lanternGround); step(43, hearthGround); step(44, oasisGround); step(45, bayGround); step(46, woodGround);
+  step(11, sky); step(12, aurora); step(15, sea); step(16, land); step(13, mountains); step(14, () => { g.save(); g.translate(RD.x, 251); g.scale(0.9, 0.9); g.translate(-RD.x, -RD.y); redDust(); g.restore(); }); step(17, tufts);
+  step(40, frostGround); step(42, lanternGround); step(43, hearthGround); step(44, oasisGround); step(45, bayGround); step(46, woodGround);
   step(20, frostfjord); step(21, extras); step(22, lanternValley); step(23, hearthmoor); step(24, palmOasis); step(25, () => { g.save(); g.translate(0, 24); cloudrest(); g.restore(); });
   step(26, bay); step(27, kelpHollow); step(28, wildwood); step(29, finish);
   const o = document.createElement('canvas'); o.width = W; o.height = H; const x = o.getContext('2d'); x.imageSmoothingQuality = 'high'; x.filter = 'saturate(1.14) contrast(1.09) brightness(0.99)'; x.drawImage(cv, 0, 0, W, H);

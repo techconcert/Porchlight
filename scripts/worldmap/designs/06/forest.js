@@ -19,16 +19,20 @@ function bear(x, y, f = 1, s = 1) { // side view, mid stride
 }
 function wildwood() {
   const isl = LAND.wild;
-  dabs(isl, 260, ['#1f5c4c', '#8cc064', '#d0d878'], .25);
+  dabs(isl, 260, ['#1c3c2c', '#7c9a40', '#b0a848'], .28);
   for (const [x, y, s] of [[1590, 736, 2.6], [1620, 742, 2.2], [1604, 724, 2.4]]) pebble(x, y, '#93a0a6', s);
   const sp = [[1604, 736], [1576, 776], [1624, 826], [1590, 884], [1630, 934], [1606, 984], [1622, 1028]];
   // clearings where the animals are
   const clear = [[1442, 910, 72, 34], [1698, 918, 70, 34], [1530, 984, 52, 24], [1776, 950, 42, 26], [1700, 978, 40, 18]];
-  for (const [x, y, rx, ry] of clear) { g.filter = 'blur(6px)'; poly(blob(x, y - 6, rx, ry, 9, .2), 'rgba(176,214,104,0.85)'); g.filter = 'none'; }
+  for (const [x, y, rx, ry] of clear) {
+    for (let i = 0; i < 46; i++) { const q = Math.pow(rnd(), .8) * 1.35, t = R(0, TAU); poly(blob(x + Math.cos(t) * q * rx, y - 4 + Math.sin(t) * q * ry, R(4, 13), R(2, 6), 6, .45), rgba(pick(['#c4cc58', '#d9d870', '#9fb844']), R(.28, .65) * (1.45 - q))); }
+    for (let i = 0; i < 3; i++) { const px = x + (i - 1) * rx * .7 + R(-8, 8); poly([[px - 26, y - ry - 6], [px - 18, y - ry - 8], [px + 24, y + ry * .7], [px + 14, y + ry * .8]], 'rgba(16,46,34,0.3)'); }
+    for (let i = 0; i < 5; i++) fern(x + R(-1.1, 1.1) * rx, y + R(-.2, .9) * ry, R(.6, 1), '#2f6a38');
+  }
   const stm = river(sp, 3, 15);
-  speckle(isl, 150, tuft('rgba(24,86,62,0.75)'));
+  speckle(isl, 150, tuft('rgba(20,56,30,0.8)'));
   const L = [], add = (y, f) => L.push([y, f]);
-  const free = (x, y) => !clear.some(([a, b, rx, ry]) => ((x - a) / (rx + 14)) ** 2 + ((y - b - 8) / (ry + 24)) ** 2 < 1) && !stm.some(([a, b]) => Math.abs(x - a) < 26 && y > b - 8 && y < b + 46) && ![[1476, 840], [1744, 858], [1668, 792]].some(([a, b]) => Math.hypot(x - a, (y - b - 14) * 1.3) < 52);
+  const free = (x, y) => !clear.some(([a, b, rx, ry]) => ((x - a) / (rx + 14)) ** 2 + ((y - b - 8) / (ry + 24)) ** 2 < 1) && !stm.some(([a, b]) => Math.abs(x - a) < 26 && y > b - 8 && y < b + 46) && ![[1476, 840], [1744, 858], [1668, 792], [1684, 868], [1650, 862]].some(([a, b]) => Math.hypot(x - a, (y - b - 14) * 1.3) < 52);
   // forest canopy: jittered rows, darker toward the back
   for (let row = 0, y = 734; y < 1022; y += 23, row++) for (let x = 1316 + (row % 2) * 22; x < 1882; x += R(32, 48)) {
     const px = x + R(-11, 11), py = y + R(-9, 9);

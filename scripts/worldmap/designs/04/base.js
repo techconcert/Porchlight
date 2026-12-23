@@ -22,7 +22,7 @@ function ripples(pathFn, rings, alpha = .55) {
   r.globalCompositeOperation = 'destination-out'; pathFn(r); r.fillStyle = '#000'; r.fill();
   g.drawImage(r.canvas, 0, 0, W, H);
 }
-wash(470, 236, 215, 46, '46,108,150', .8, 14); wash(350, 985, 110, 85, '44,132,160', .75, 14); wash(150, 66, 300, 70, '62,64,120', .6, 40);
+wash(470, 236, 215, 46, '46,108,150', .8, 14); wash(350, 985, 110, 85, '44,132,160', .75, 14); wash(300, 66, 190, 45, '62,64,120', .55, 30);
 // hand-tinted shallows along every shore, then the engraver's water lines
 g.save(); g.filter = `blur(${20 * S}px)`; coastPath(); ink(120, 'rgba(62,142,160,.62)'); g.restore();
 g.save(); g.filter = `blur(${5 * S}px)`; coastPath(); ink(34, 'rgba(140,200,188,.95)'); g.restore();
@@ -131,7 +131,9 @@ function person(x, y, col, s = 1) { shadow(x, y, 4 * s, 1.5 * s); line(x - 1.5 *
 function smoke(x, y, s = 1) { let px = x, py = y; for (let i = 0; i < 4; i++) { const r = (3 + i * 1.8) * s; ell(px, py, r, r * .8, `rgba(255,250,236,${.9 - i * .14})`, .8, 0, 'rgba(75,46,37,.5)'); px += r * .8; py -= r * 1.1; } }
 function gull(x, y, s = 1) { curve(x - 7 * s, y, x - 3 * s, y - 5 * s, x, y, 1.4); curve(x, y, x + 3 * s, y - 5 * s, x + 7 * s, y - 1 * s, 1.4); }
 function fence(pts, h = 9) { for (let i = 0; i < pts.length - 1; i++) { const [a, b] = pts[i], [c, d] = pts[i + 1], n = Math.max(1, Math.round(Math.hypot(c - a, d - b) / 9)); line(a, b - h * .35, c, d - h * .35, 1.6, '#8a5c36'); line(a, b - h * .7, c, d - h * .7, 1.6, '#a57344'); for (let k = 0; k <= n; k++) { const x = a + (c - a) * k / n, y = b + (d - b) * k / n; line(x, y, x, y - h, 2, '#5b3a24'); } } }
-function road(pts, w = 7) { smooth(pts, false); ink(w + 2.4, 'rgba(122,84,48,.75)'); smooth(pts, false); ink(w, '#f4e2b4'); }
+// all casings first, then all surfaces, so lanes join without caps
+function roads(list) { for (const [p, w] of list) { smooth(p, false); ink(w + 2.4, '#a98556'); } for (const [p, w] of list) { smooth(p, false); ink(w, '#f4e2b4'); } }
+function road(pts, w = 7) { roads([[pts, w]]); }
 
 // ---- the common cottage: front elevation seen a little from above
 function windowPane(x, y, w, h, lit = false) { rect(x, y, w, h, lit ? '#ffd46b' : '#7fa9b4', .9); line(x + w / 2, y, x + w / 2, y + h, .7); line(x, y + h / 2, x + w, y + h / 2, .7); line(x - 1, y + h + 1.2, x + w + 1, y + h + 1.2, 1.3); }

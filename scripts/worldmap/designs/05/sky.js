@@ -16,8 +16,8 @@ function nightSky() {
   for (const [x, y, r] of [[1442, 60, 8], [1884, 300, 7], [1484, 226, 5], [1838, 46, 7], [1332, 34, 5], [1376, 168, 6], [1566, 66, 4]]) { line([[x - r, y], [x + r, y]], C.cream, 1.6); line([[x, y - r], [x, y + r]], C.cream, 1.6); dot(x, y, r * .28, C.cream); }
 }
 function redDust() {
-  const cx = 1668, cy = 250, r = 132;
-  g.save(); g.translate(cx, 254); g.scale(.86, .86); g.translate(-cx, -cy);
+  const cx = 1668, cy = 250, r = 132, top = 228;
+  g.save(); g.translate(cx, top); g.scale(.74, .74); g.translate(-cx, -cy);
   let gr = g.createRadialGradient(cx - 14, cy - 14, r * .9, cx - 14, cy - 14, r * 1.3); gr.addColorStop(0, 'rgba(240,140,95,.6)'); gr.addColorStop(1, 'rgba(240,140,95,0)'); dot(cx - 14, cy - 14, r * 1.3, gr);
   const disc = new Path2D(); disc.arc(cx, cy, r, 0, TAU);
   g.save(); g.clip(disc);

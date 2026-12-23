@@ -16,4 +16,5 @@ await page.setContent('<canvas id="c" width="1920" height="1080"></canvas>');
 await page.addScriptTag({ content: src });
 const url = await page.evaluate(() => document.getElementById('c').toDataURL('image/png'));
 writeFileSync(out, Buffer.from(url.split(',')[1], 'base64'));
+for (const [name, data] of Object.entries(await page.evaluate(() => window.layers))) writeFileSync(join(here, name), Buffer.from(data.split(',')[1], 'base64'));
 await browser.close();

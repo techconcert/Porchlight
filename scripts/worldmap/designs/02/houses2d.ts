@@ -22,7 +22,7 @@ const door = (g: G, x: number, y: number, w: number, h: number, c = '#6e3f26') =
   line(g, [[x, y - h + 1], [x, y - 1]], 'rgba(40,20,10,0.5)', 0.8); ellipse(g, x + w * 0.22, y - h * 0.4, 0.8, 0.8, '#ffd070');
 };
 export function smoke(g: G, x: number, y: number, s: number): void {
-  for (let i = 0; i < 5; i++) ellipse(g, x + i * 3 + Math.sin(i + s) * 2.5, y - i * 6, 2 + i * 1.1, 1.8 + i * 0.9, `rgba(255,248,236,${0.55 - i * 0.09})`);
+  for (let i = 0; i < 12; i++) ellipse(g, x + i * 1.6 + Math.sin(i * 0.6 + s) * 3, y - i * 2.8, 2 + i * 0.5, 1.8 + i * 0.4, `rgba(255,248,236,${0.24 - i * 0.017})`);
 }
 
 /** A thatched roof slab: shaggy courses, a thick cut eave and a ridge roll. `ridge` is the ridge's share of the eave width. */

@@ -58,7 +58,7 @@ function range(pts, col, snowLine, seedN) {
     for (let i = 1; i < pts.length - 1; i++) { const [x, y] = pts[i]; if (y >= pts[i - 1][1] || y >= pts[i + 1][1]) continue;
       poly([[x, y], [x + R(8, 24), y + R(30, 55)], [x - R(0, 14), y + R(65, 95)], [x + R(20, 40), 600], [pts[i + 1][0] + 20, 600], [pts[i + 1][0], pts[i + 1][1]]], 'rgba(62,86,130,.2)');
       for (let k = 0; k < 5; k++) { const px = x + R(-50, 50), py = y + R(30, 90); line([[px, py], [px + (px < x ? -14 : 14), py + R(16, 34)]], '#fff0d8', 1.4, .5); }
-      if (y < snowLine) { const s = (snowLine - y) * .75 + 12; poly([[x - s * 1.4, y + s * 1.2], [x, y - 4], [x + s * 1.3, y + s * 1.1], [x + s * .7, y + s * .75], [x + s * .35, y + s * 1.35], [x - s * .1, y + s * .7], [x - s * .5, y + s * 1.2], [x - s * .8, y + s * .85]], '#fffaf0'); poly([[x, y - 4], [x + s * 1.3, y + s * 1.1], [x + s * .7, y + s * .75], [x + s * .35, y + s * 1.35], [x + s * .1, y + s * .5]], 'rgba(130,165,205,.45)'); }
+      if (y < snowLine) { const s = (snowLine - y) * .75 + 12; poly([[x - s * 1.1, y + s], [x, y - 4], [x + s * 1.3, y + s * 1.1], [x + s * .7, y + s * .75], [x + s * .35, y + s * 1.35], [x - s * .1, y + s * .7], [x - s * .5, y + s * 1.2], [x - s * .8, y + s * .85]], '#fffaf0'); poly([[x, y - 4], [x + s * 1.3, y + s * 1.1], [x + s * .7, y + s * .75], [x + s * .35, y + s * 1.35], [x + s * .1, y + s * .5]], 'rgba(130,165,205,.45)'); }
     }
     for (let i = 0; i < 260; i++) { const x = R(pts[0][0] + 40, pts[pts.length - 1][0] - 40), y = R(530, 590); P(`M ${x - 4} ${y + 3} L ${x} ${y - R(7, 15)} L ${x + 4} ${y + 3} Z`, pick(['#7f9c9a', '#8aa8a0', '#749492'])); }
   });
@@ -72,7 +72,7 @@ function farRanges() {
   haze('#e8d4b4', .3);
   // far mesas and dunes in the east
   const mesa = (x, y, w, h) => { poly([[x - w * .7, y], [x - w / 2, y - h * .75], [x - w * .36, y - h], [x + w * .34, y - h * .97], [x + w / 2, y - h * .7], [x + w * .72, y]], grad(0, y - h, 0, y, [[0, '#d0906a'], [1, '#ecc08c']])); for (let i = 1; i < 4; i++) line([[x - w * (.4 + i * .06), y - h + i * h * .22], [x + w * (.4 + i * .06), y - h + i * h * .22 + 2]], '#9f5868', 2, .5); };
-  mesa(1452, 520, 110, 70); mesa(1850, 505, 150, 90); mesa(1548, 520, 56, 44);
+  mesa(1452, 520, 110, 70); mesa(1862, 508, 140, 56); mesa(1548, 520, 56, 44);
   haze('#000000', 0); g.fillStyle = grad(0, 556, 0, 642, [[0, '#b4c8c4', 0], [.3, '#a8c4c4'], [1, '#5b88aa']]); g.fillRect(560, 556, 860, 87);
   reseed(31); for (const [x, w, y] of [[640, 180, 596], [880, 210, 590], [1010, 160, 612], [1290, 260, 586]]) { P(`M ${x - w / 2} ${y} Q ${x - w * .25} ${y - 28} ${x} ${y - 22} Q ${x + w * .25} ${y - 36} ${x + w / 2} ${y} Z`, '#8a9cb0'); for (let i = 0; i < w / 9; i++) { const px = x + R(-w * .36, w * .36); P(`M ${px - 4} ${y - 12} L ${px} ${y - 26 - R(0, 12)} L ${px + 4} ${y - 12} Z`, '#7a8ea6'); } }
   for (let i = 0; i < 90; i++) { const x = R(620, 1380), y = R(590, 638); line([[x, y], [x + R(8, 26), y]], '#e4ecf4', 1, .55); }
@@ -152,8 +152,13 @@ function frostfjord() {
   person(214, 470, 1, '#b9484c'); person(226, 471, .85, '#4d6c9a'); person(318, 470, 1, '#5d8a6a'); person(90, 472, .95, '#c98a4c');
   // woodpile
   for (let r = 0; r < 3; r++) for (let i = 0; i < 4 - r; i++) { ell(388 + i * 7 + r * 3.5, 467 - r * 6, 3.6, 3.4, '#8a5a4a'); ell(388 + i * 7 + r * 3.5, 467 - r * 6, 2, 1.9, '#dbb48a'); }
-  // jetty
-  g.fillStyle = C('#80565a'); g.fillRect(150, 478, 9, 24); for (const px of [146, 162]) line([[px, 486], [px, 508]], '#4a3040', 3); for (let y = 480; y < 504; y += 5) line([[149, y], [160, y]], '#c29a7c', 2);
+  // jetty: planks run from the snow bank out over the water
+  for (const [px, py] of [[145, 494], [170, 494], [141, 509], [173, 509]]) { line([[px, py - 4], [px, py + 8]], '#4a3040', 3.4); line([[px - 5, py + 8], [px + 5, py + 8]], '#dcecff', 1.3, .8); }
+  poly([[148, 466], [167, 466], [176, 509], [138, 509]], grad(0, 466, 0, 509, [[0, '#9a6a5c'], [1, '#b98a70']]));
+  for (let y = 470; y < 509; y += 5.5) { const k = (y - 466) / 43; line([[148 - 10 * k, y], [167 + 9 * k, y]], '#6f4a48', 1); }
+  line([[138, 510], [176, 510]], '#5c3c44', 3.5);
+  person(161, 506, .8, '#b9484c'); line([[146, 508], [146, 496]], '#4a3040', 3);
+  P('M 138 470 Q 150 463 158 467 Q 168 463 178 470 Q 166 473 158 471 Q 148 474 138 470 Z', '#f4f6ff');
   longship(78, 522, .92); longship(268, 512, .78, { col: '#4d6c9a', flip: -1 }); longship(196, 494, .5, { sail: false });
   // ice floes
   for (const [x, y, s] of [[20, 560, 1], [330, 500, .7], [386, 522, 1.1], [150, 548, .6], [440, 500, .5], [300, 556, .9]]) { P(`M ${x - 18 * s} ${y} L ${x - 8 * s} ${y - 6 * s} L ${x + 4 * s} ${y - 4 * s} L ${x + 18 * s} ${y - 1} L ${x + 12 * s} ${y + 4 * s} L ${x - 12 * s} ${y + 4 * s} Z`, '#eef3ff'); line([[x - 12 * s, y + 4 * s], [x + 12 * s, y + 4 * s]], '#8fb0d8', 2); }
@@ -274,7 +279,7 @@ function redDust() {
       poly(o, '#d8805a'); poly(i, '#8a3a4a'); poly(f, '#b85c50'); line([...i.slice(15), i[0]], '#ffc490', 1.6, .85);
     }
     for (let i = 0; i < 420; i++) { const p = pr(R(-1.6, 1.6), R(-1, 1.3)); if (p[2] > 0) ell(p[0], p[1], R(.8, 2.4) * (.4 + p[2]), R(.5, 1.2), R() < .5 ? '#f6b07c' : '#843a4c'); }
-    curve(t => [-.5 + t * 1.1 + .12 * Math.sin(t * 9), .72 - t * 1.6], '#f8c090', 4.5, .85);
+    curve(t => [-.55 + t * 1.15 + .12 * Math.sin(t * 9), .54 - t * 1.45], '#f8c090', 4.5, .85);
     // terminator: lit by the morning sun low on the left
     const sh = g.createRadialGradient(cx - r * .75, cy - r * .2, r * .7, cx - r * .55, cy - r * .1, r * 1.75); sh.addColorStop(0, 'rgba(32,22,70,0)'); sh.addColorStop(.55, 'rgba(32,22,70,.12)'); sh.addColorStop(.82, 'rgba(32,22,70,.62)'); sh.addColorStop(1, 'rgba(24,20,66,.82)'); g.fillStyle = sh; g.fillRect(cx - r, cy - r, 2 * r, 2 * r);
   });
@@ -294,5 +299,5 @@ function redDust() {
   at(-.4, .08, (x, y) => rover(x, y, 1.05)); at(-.02, .05, (x, y) => astronaut(x, y, 1.15)); at(-.72, .28, (x, y) => astronaut(x, y, .85));
   at(.1, .2, (x, y) => { line([[x, y], [x, y - 24]], '#e8ecfa', 1.3); P(`M ${x} ${y - 24} l 15 3 l -15 6 Z`, '#7fd8c8'); });
   ell(1490, 133, 17, 17, grad(1473, 116, 1507, 150, [[0, '#fff4ea'], [1, '#9aa0c8']])); ell(1486, 129, 4, 3.5, '#c4b4cc'); ell(1497, 140, 2.6, 2.3, '#b4a4c0');
-  S('M 1494 420 Q 1464 320 1480 250', '#fff6e8', 2.4, .55); local(1482, 236, 1, () => { g.rotate(.14); P('M 0 -18 Q 8 -8 6 10 L -6 10 Q -8 -8 0 -18 Z', '#f4f2fc'); P('M -6 2 L -12 13 L -6 10 Z', '#d9694e'); P('M 6 2 L 12 13 L 6 10 Z', '#d9694e'); ell(0, -4, 3, 3, '#4a5a96'); P('M -4 11 Q 0 30 4 11 Z', '#ffd37c'); });
+  { const tr = g.createLinearGradient(0, 250, 0, 420); tr.addColorStop(0, 'rgba(255,246,232,.75)'); tr.addColorStop(1, 'rgba(255,246,232,0)'); g.beginPath(); g.moveTo(1494, 420); g.quadraticCurveTo(1464, 320, 1480, 250); stroke(tr, 2.6); } local(1482, 236, 1, () => { g.rotate(.14); P('M 0 -18 Q 8 -8 6 10 L -6 10 Q -8 -8 0 -18 Z', '#f4f2fc'); P('M -6 2 L -12 13 L -6 10 Z', '#d9694e'); P('M 6 2 L 12 13 L 6 10 Z', '#d9694e'); ell(0, -4, 3, 3, '#4a5a96'); P('M -4 11 Q 0 30 4 11 Z', '#ffd37c'); });
 }

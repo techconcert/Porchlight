@@ -64,11 +64,13 @@ function fanCoral(x, y, s, c) { const P = []; for (let i = 0; i <= 10; i++) { co
 function kelpHollow() {
   const zone = S([[742, 838], [812, 776], [900, 752], [1008, 744], [1096, 770], [1166, 836], [1150, 920], [1200, 1000], [1190, 1110], [960, 1130], [756, 1110], [706, 1010], [760, 928]]);
   const zp = rough(zone, 6, 10);
-  g.save(); g.translate(0, -4); paint(zp, alpha(C.tealL, .7), { edge: 0, tex: 0 }); g.restore();
-  const p = poly(zp); g.save(); g.clip(p);
-  const gr = g.createLinearGradient(0, 750, 0, 1080); gr.addColorStop(0, '#79c2ae'); gr.addColorStop(.3, '#3d9995'); gr.addColorStop(.66, '#2a5e73'); gr.addColorStop(1, '#3a2c55'); g.fillStyle = gr; g.fillRect(690, 730, 530, 370);
-  for (let i = 0; i < 260; i++) { const x = R(700, 1200), y = R(750, 1085), t = (y - 750) / 330; const c = mix(t < .5 ? C.teal3 : C.teal2, C.plum2, Math.max(0, t - .45) * 1.6); line(spline([[x, y], [x + R(16, 30), y - R(-3, 5)], [x + R(40, 70), y]], false), alpha(rnd() < .5 ? lit(c, .2) : dim(c, .2), .35), R(3, 9)); }
-  g.globalCompositeOperation = 'screen'; for (const [x, w] of [[790, 34], [872, 18], [952, 46], [1054, 22], [1112, 38]]) { const l = g.createLinearGradient(0, 750, 0, 1010); l.addColorStop(0, 'rgba(220,250,200,.2)'); l.addColorStop(1, 'rgba(220,250,200,0)'); g.fillStyle = l; g.fill(poly([[x, 750], [x + w, 750], [x - 26 + w * .4, 1010], [x - 70, 1010]])); } g.globalCompositeOperation = 'source-over';
+  // soft edged water: the shallows melt into the sea
+  const p = poly(zp);
+  const gr = g.createLinearGradient(0, 750, 0, 1080); gr.addColorStop(0, '#368e8c'); gr.addColorStop(.3, '#3d9995'); gr.addColorStop(.66, '#2a5e73'); gr.addColorStop(1, '#3a2c55'); g.save(); g.filter = 'blur(20px)'; g.fillStyle = gr; g.fill(p); g.restore();
+  for (let i = 0; i < 520; i++) { const a = R(2.6, 6.8), q = R(.82, 1.18), x = 948 + Math.cos(a) * 222 * q, y = 930 + Math.sin(a) * 172 * q, len = R(26, 74); line(spline([[x - len / 2, y], [x, y - R(-2, 3)], [x + len / 2, y]], false), alpha(pick(y < 860 ? [C.teal, C.teal, C.teal3, C.teal2] : [C.teal, C.teal2, '#2a5e73']), R(.18, .42) * (1.2 - Math.abs(q - 1) * 2)), R(2, 6)); }
+  g.save(); g.clip(p);
+  for (let i = 0; i < 190; i++) { const x = R(740, 1140), y = R(800, 1085), t = (y - 750) / 330; const c = mix(t < .5 ? C.teal3 : C.teal2, C.plum2, Math.max(0, t - .45) * 1.6); line(spline([[x, y], [x + R(16, 30), y - R(-3, 5)], [x + R(40, 70), y]], false), alpha(rnd() < .5 ? lit(c, .2) : dim(c, .2), .35), R(3, 9)); }
+  g.globalCompositeOperation = 'screen'; for (const [x, w] of [[790, 34], [872, 18], [952, 46], [1054, 22], [1112, 38]]) { const l = g.createLinearGradient(0, 750, 0, 1010); l.addColorStop(0, 'rgba(220,250,200,0)'); l.addColorStop(.3, 'rgba(220,250,200,.16)'); l.addColorStop(1, 'rgba(220,250,200,0)'); g.fillStyle = l; g.fill(poly([[x, 750], [x + w, 750], [x - 26 + w * .4, 1010], [x - 70, 1010]])); } g.globalCompositeOperation = 'source-over';
   // far reef in the haze
   for (const [x, y, h] of [[746, 990, 150], [770, 930, 90], [1130, 960, 130], [1160, 1000, 160], [1000, 830, 50], [880, 830, 56], [1105, 900, 80]]) kelp(x, y, h, '#2f6f6a');
   g.restore();

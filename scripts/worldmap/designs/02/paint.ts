@@ -84,6 +84,42 @@ const BIOMES: Biome[] = [
   { x: 1565, y: 900, rx: 370, ry: 195, a: '#4f6b40', b: '#3d5836' }, // wild
 ];
 
+// Rivers live in the ground itself, so they open into the sea with no cut end. [points, width at source, width at mouth]
+export const RIVERS: [P[], number, number][] = [
+  [[[470, 248], [420, 272], [384, 308], [312, 326], [230, 350], [140, 322], [60, 340], [-60, 330]], 3, 46],
+  [[[505, 330], [462, 362], [428, 398], [456, 450], [398, 504], [422, 572], [358, 628], [384, 694], [462, 732], [490, 800], [462, 850], [446, 905]], 5, 30],
+  [[[1770, 788], [1720, 812], [1668, 838], [1640, 884], [1670, 932], [1622, 972], [1650, 1020], [1630, 1110]], 4, 34],
+];
+let field: Float32Array | null = null;
+/** Signed distance to the nearest river bank (negative in the water). */
+export function riverField(): Float32Array {
+  if (field) return field;
+  field = new Float32Array(W * H).fill(99);
+  for (const [pts, w0, w1] of RIVERS) {
+    const d = spline(pts, 40);
+    d.forEach(([px, py], i) => {
+      const t = i / (d.length - 1), r = (w0 + (w1 - w0) * t + w1 * 1.1 * Math.pow(t, 10)) / 2 * (0.86 + vnoise(i / 26, w1) * 0.28), R = Math.ceil(r + 16);
+      for (let y = Math.max(0, Math.floor(py - R)); y < Math.min(H, py + R); y++) for (let x = Math.max(0, Math.floor(px - R)); x < Math.min(W, px + R); x++) {
+        const q = Math.hypot(x - px, y - py) - r, k = y * W + x;
+        if (q < field![k]!) field![k] = q;
+      }
+    });
+  }
+  return field;
+}
+export const wet = (x: number, y: number) => riverField()[Math.max(0, Math.min(H - 1, Math.round(y))) * W + Math.max(0, Math.min(W - 1, Math.round(x)))]!;
+/** Long flowing highlights that follow each river's curve. */
+export function riverShine(g: G): void {
+  for (const [pts, w0, w1] of RIVERS) {
+    const d = spline(pts, 40), n = d.length;
+    for (let j = 0; j < 14; j++) {
+      const from = Math.floor(n * (j / 15)), len = Math.floor(n * 0.11), off = (j % 3 - 1) * 0.24;
+      const seg = d.slice(from, from + len).map((p, i): P => { const a = d[Math.max(0, from + i - 3)]!, b = d[Math.min(n - 1, from + i + 3)]!, l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, w = w0 + (w1 - w0) * ((from + i) / n); return [p[0] - ((b[1] - a[1]) / l) * w * off, p[1] + ((b[0] - a[0]) / l) * w * off]; });
+      if (seg.length > 4) line(g, seg.filter((_, i) => i % 8 === 0), j % 3 === 2 ? 'rgba(246,212,150,0.45)' : 'rgba(214,240,232,0.5)', 1.3);
+    }
+  }
+}
+
 /** Sea, coast and biome colours, pixel by pixel, painted at picture size. */
 export function ground(): HTMLCanvasElement {
   const c = document.createElement('canvas'); c.width = W; c.height = H;
@@ -91,7 +127,8 @@ export function ground(): HTMLCanvasElement {
   const bio = BIOMES.map((b) => ({ ...b, ca: hex(b.a), cb: hex(b.b) }));
   const mix = (o: number[], k: number[], t: number) => { o[0]! += 0; for (let i = 0; i < 3; i++) o[i] = o[i]! + (k[i]! - o[i]!) * t; };
   const shallow = hex('#8fc4b4'), mid = hex('#4f9aa0'), deep = hex('#33667e'), beach = hex('#e6c890'), snowshore = hex('#bccada'), cliff = hex('#a8764c');
-  const weights = new Array<number>(bio.length);
+  const weights = new Array<number>(bio.length), edge: number[] = [];
+  const rf = riverField(), rwater = hex('#4f929c'), rdeep = hex('#397684'), rbank = hex('#8a7448');
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const wx = x + (fbm(x / 70, y / 70) - 0.5) * 52 + (vnoise(x / 13, y / 13) - 0.5) * 8, wy = y + (fbm(x / 70 + 31, y / 70) - 0.5) * 46 + (vnoise(x / 13 + 5, y / 13) - 0.5) * 8;
     let s = sdPoly(wx, wy, COAST);
@@ -118,28 +155,39 @@ export function ground(): HTMLCanvasElement {
       const o = -s;
       col[0] = shallow[0]; col[1] = shallow[1]; col[2] = shallow[2];
       mix(col, mid, smooth(8, 55, o)); mix(col, deep, smooth(55, 190, o + (fbm(x / 120, y / 90) - 0.5) * 90));
-      const m = (fbm(x / 90, y / 34) - 0.5) * 24;
+      const m = (fbm(x / 70, y / 50) - 0.5) * 14;
       for (let k = 0; k < 3; k++) col[k]! += m;
-      const white = [250, 253, 246];
-      if (o < 3.6) mix(col, white, 0.88);
-      else if (o > 9 && o < 11.2) mix(col, white, 0.6 * smooth(0.35, 0.6, vnoise(x / 26, y / 26)));
-      else if (o > 20 && o < 21.6) mix(col, white, 0.3 * smooth(0.45, 0.7, vnoise(x / 34 + 4, y / 34)));
+      const white = [250, 253, 246], near = smooth(2, 12, rf[y * W + x]!);
+      if (o < 3.2) mix(col, white, 0.86 * near);
+      else if (o > 9 && o < 11) mix(col, white, 0.34 * smooth(0.3, 0.6, vnoise(x / 60, y / 60)) * near);
     }
+    const rd = rf[y * W + x]!;
+    if (s > 0 && rd < 6) {
+      const sea = smooth(36, 0, s), wc = [0, 1, 2].map((k) => rwater[k]! + (rdeep[k]! - rwater[k]!) * smooth(0, -12, rd));
+      mix(wc, mid, sea * 0.3); mix(wc, shallow, sea * 0.7);
+      if (rd < 0) { mix(col, wc, smooth(0.6, -0.8, rd)); if (rd > -2.4) mix(col, [222, 238, 220], 0.45); }
+      else mix(col, rbank, 0.75 * smooth(6, 0, rd) * (1 - sea));
+    }
+    if (Math.abs(s) < 4.5) edge.push(y * W + x);
     const grain = (hash(x, y) - 0.5) * 7 + (vnoise(x / 2.6, y / 2.6) - 0.5) * 7;
     const p = (y * W + x) * 4;
     d[p] = col[0]! + grain; d[p + 1] = col[1]! + grain; d[p + 2] = col[2]! + grain; d[p + 3] = 255;
   }
+  // soften the coast, which is decided pixel by pixel above
+  for (let pass = 0; pass < 2; pass++) {
+    const src = d.slice();
+    for (const q of edge) { if (q < W || q >= W * (H - 1)) continue; for (let c = 0; c < 3; c++) { let v = 0; for (const o of [-W - 1, -W, -W + 1, -1, 0, 1, W - 1, W, W + 1]) v += src[(q + o) * 4 + c]!; d[q * 4 + c] = v / 9; } }
+  }
   g.putImageData(img, 0, 0);
-  // gouache: thousands of short opaque brush strokes, each picking up the colour beneath and shifting it a little
-  g.lineCap = 'round';
-  for (let i = 0; i < 17000; i++) {
+  // gouache body: soft round mottling and dry stipple, with no direction, so nothing reads as rain
+  for (let i = 0; i < 9000; i++) {
     const x = Math.floor(hash(i, 201) * W), y = Math.floor(hash(202, i) * H), p = (y * W + x) * 4;
-    const k = (hash(i, 203) - 0.5) * 30, warm = (hash(i, 204) - 0.5) * 16;
-    const sea = d[p + 2]! > d[p]! + 20;
-    const a = sea ? 0.03 * Math.sin(y / 9) : -0.45 + (fbm(x / 160, y / 160) - 0.5) * 2.4, len = 6 + hash(i, 205) * 13;
-    g.strokeStyle = `rgba(${d[p]! + k + warm},${d[p + 1]! + k},${d[p + 2]! + k - warm},0.62)`;
-    g.lineWidth = 2.5 + hash(i, 206) * 4;
-    g.beginPath(); g.moveTo(x - Math.cos(a) * len, y - Math.sin(a) * len); g.quadraticCurveTo(x, y - 2.5, x + Math.cos(a) * len, y + Math.sin(a) * len); g.stroke();
+    const sea = d[p + 2]! > d[p]! + 20, big = i < 3000;
+    const k = (hash(i, 203) - 0.5) * (sea ? 10 : 34), warm = sea ? 0 : (hash(i, 204) - 0.5) * 18, r = big ? 9 + hash(i, 205) * 20 : 1.5 + hash(i, 205) * 3.5;
+    const col = `${d[p]! + k + warm},${d[p + 1]! + k},${d[p + 2]! + k - warm}`;
+    if (big) { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(${col},0.45)`); gr.addColorStop(1, `rgba(${col},0)`); g.fillStyle = gr; }
+    else g.fillStyle = `rgba(${col},0.55)`;
+    g.beginPath(); g.ellipse(x, y, r, r * (big ? 0.6 : 0.7), 0, 0, 7); g.fill();
   }
   return c;
 }
@@ -249,8 +297,14 @@ export function river(g: G, pts: P[], w0: number, w1: number, water = '#5c9ea4',
   }
   for (let i = 12; i < n - 10; i += 17) { const q = nrm(i), w = (w0 + (w1 - w0) * (i / n)) / 2 + 5, s = hash(i, 9) > 0.5 ? 1 : -1; tuft(g, mid[i]![0] + q[0] * w * s, mid[i]![1] + q[1] * w * s, '#5f6c30'); }
 }
+/** A trodden lane that thins away to nothing at both ends. */
 export function path(g: G, pts: P[], w = 5, color = '#d9ba80'): void {
-  line(g, pts, rgba('#7a5a30', 0.22), w + 3); line(g, pts, color, w); line(g, pts, 'rgba(255,240,200,0.35)', w * 0.35);
+  const d = spline(pts, 20), n = d.length, len = d.reduce((a, p, i) => a + (i ? Math.hypot(p[0] - d[i - 1]![0], p[1] - d[i - 1]![1]) : 0), 0);
+  const ribbon = (k: number, c: string) => {
+    const side = (s: number) => d.map((p, i): P => { const a = d[Math.max(0, i - 1)]!, b = d[Math.min(n - 1, i + 1)]!, l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, e = (Math.min(i, n - 1 - i) / n) * len, t = (w * k / 2) * (0.15 + 0.85 * smooth(0, 26, e)) * (0.86 + vnoise(i / 9, s * 5) * 0.28); return [p[0] - ((b[1] - a[1]) / l) * t * s, p[1] + ((b[0] - a[0]) / l) * t * s]; });
+    poly(g, [...side(1), ...side(-1).reverse()], c);
+  };
+  ribbon(1.55, rgba('#7a5a30', 0.2)); ribbon(1, color); ribbon(0.36, 'rgba(255,240,200,0.3)');
 }
 /** A puffy painted cloud with a flat, shaded belly. */
 export function cloud(g: G, x: number, y: number, w: number, s: number, a = 1): void {
@@ -263,7 +317,7 @@ export function cloud(g: G, x: number, y: number, w: number, s: number, a = 1): 
   const gr = q.createLinearGradient(0, cy - w * 0.36, 0, cy + w * 0.04); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.62, '#f4f8ff'); gr.addColorStop(1, '#bcd2ee');
   q.fillStyle = gr; q.fill();
   q.save(); q.clip();
-  for (let i = 0; i < 6; i++) { const t = i / 5 - 0.5, r = w * (0.09 + hash(i, s) * 0.06); q.beginPath(); q.arc(cx + t * w * 0.8, cy - r * 0.2 + hash(s, i + 2) * w * 0.04, r, Math.PI * 1.05, Math.PI * 1.85); q.strokeStyle = 'rgba(150,180,220,0.55)'; q.lineWidth = 1.6; q.stroke(); }
+  for (let i = 0; i < 6; i++) { const t = i / 5 - 0.5, r = w * (0.09 + hash(i, s) * 0.06); q.beginPath(); q.arc(cx + t * w * 0.8, cy - r * 0.2 + hash(s, i + 2) * w * 0.04, r, Math.PI * 1.05, Math.PI * 1.85); q.strokeStyle = 'rgba(150,180,220,0.28)'; q.lineWidth = 1.6; q.stroke(); }
   q.restore();
   g.globalAlpha = a; g.drawImage(c, x - cx, y - cy, w * 1.4, w * 0.9); g.globalAlpha = 1;
 }

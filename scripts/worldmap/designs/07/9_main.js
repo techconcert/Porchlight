@@ -4,5 +4,5 @@ world(0, 0, frost); world(0, 0, cloudrest); world(0, 0, lantern); world(-10, -18
 world(650, -55, bay); world(0, 0, wild); world(0, 0, seaLife);
 nightfall();
 kelp();
-redDust();
+g.save(); g.translate(1655, 244); g.scale(0.9, 0.9); g.translate(-1655, -264); redDust(); g.restore();
 skyLife();

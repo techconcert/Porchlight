@@ -50,8 +50,7 @@ function P(p, col, o = {}) {
     gr.addColorStop(0, 'rgba(255,240,190,.28)'); gr.addColorStop(.5, 'rgba(255,240,190,0)'); gr.addColorStop(1, 'rgba(62,48,112,.30)');
     g.fillStyle = gr; g.fillRect(a, b, c - a, d - b);
     if ((c - a) * (d - b) > 60 && col.length === 7) {
-      hatch(a, b, c, d, ang, sp, dk(col, .3), .55, 1.25);
-      hatch(a, b, c, d, ang + .06, sp * 1.7, lt(col, .55), .5, 1.1);
+      hatch(a, b, c, d, ang, sp, dk(col, .3), .45, 1.2);
       hatch(a + (c - a) * .6, b, c, d, ang + 1.3, sp * 1.2, dk(col, .55), .4, 1.1);
     }
   }

@@ -126,15 +126,19 @@ function house(x, y, w, h, o = {}) {
 }
 
 function spline(pts, n = 14) { const out = []; for (let i = 0; i < pts.length - 1; i++) { const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)]; for (let k = 0; k < n; k++) { const t = k / n, t2 = t * t, t3 = t2 * t; out.push([0, 1].map(j => .5 * (2 * p1[j] + (p2[j] - p0[j]) * t + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t2 + (3 * p1[j] - p0[j] - 3 * p2[j] + p3[j]) * t3))); } } out.push(pts[pts.length - 1]); return out; }
-function river(pts, w0, w1, cols = ['#e4f4e4', '#7cc0c0', '#46a0b4']) {
-  const c = spline(pts), N = c.length - 1;
-  const side = (s, extra) => c.map((p, i) => { const a = c[Math.max(0, i - 1)], b = c[Math.min(N, i + 1)], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, t = i / N, w = (w0 + (w1 - w0) * Math.pow(t, 1.3)) / 2 * (1 + .16 * Math.sin(i / 5 + s)) + extra * (.4 + t * .6); return [p[0] - s * (b[1] - a[1]) / d * w, p[1] + s * (b[0] - a[0]) / d * w]; });
-  const shape = e => [...side(1, e), ...side(-1, e).reverse()];
-  poly(shape(5), '#c8b27c'); poly(shape(2.2), '#e8d4a0');
-  const y0 = pts[0][1], y1 = pts[pts.length - 1][1];
-  poly(shape(0), grad(0, y0, 0, y1, [[0, cols[0]], [.45, cols[1]], [1, cols[2]]]));
-  clip(() => path(shape(0)), () => {
-    line(side(-1, -3), '#2f6c80', 6 + w1 * .06, .32); line(side(1, -4), '#d8f4e0', 3, .45);
-    for (let i = 0; i < N * .8; i++) { const k = 1 + Math.floor(R(N - 3)), t = k / N, w = w0 + (w1 - w0) * t, o = R(-.32, .32) * w, a = c[k], b = c[k + 2]; g.beginPath(); g.moveTo(a[0] + o, a[1]); g.quadraticCurveTo((a[0] + b[0]) / 2 + o + R(-2, 2), (a[1] + b[1]) / 2 + R(-1, 1), b[0] + o, b[1]); stroke(R() < .65 ? '#f4fffa' : '#2f7088', R(.8, 1.9), .65); }
-  });
+// water and trails are unions of discs along a spline: edges can never cross or spike
+function discs(c, rad, dx = 0, dy = 0) { g.beginPath(); c.forEach((p, i) => { const r = rad(i / (c.length - 1), i); g.moveTo(p[0] + dx + r, p[1] + dy); g.arc(p[0] + dx, p[1] + dy, r, 0, TAU); }); }
+function trail(pts, w0, w1, col = '#e9c890') { const c = spline(pts, 30); discs(c, t => (w0 + (w1 - w0) * t) / 2 + 1.4); fill(shade(col, -.2)); discs(c, t => (w0 + (w1 - w0) * t) / 2); fill(col); }
+function river(pts, w0, w1, cols = ['#e4f4e4', '#7cc0c0', '#46a0b4'], o = {}) {
+  const c = spline(pts, 24), N = c.length - 1;
+  const rad = (t, i) => (w0 + (w1 - w0) * Math.pow(t, 1.3)) / 2 * (1 + .09 * Math.sin(i / 13)) + (o.flare ?? 0) * Math.pow(Math.max(0, (t - .8) / .2), 2);
+  const bank = o.bank ?? ['#c8b27c', '#e8d4a0'];
+  discs(c, (t, i) => rad(t, i) + 2 + 3 * t); fill(bank[0]); discs(c, (t, i) => rad(t, i) + 1 + 1.4 * t); fill(bank[1]);
+  const y0 = pts[0][1], y1 = o.y1 ?? pts[pts.length - 1][1];
+  discs(c, rad); fill('#3d7f90');
+  g.save(); discs(c, rad); g.clip();
+  discs(c, rad, 1.5, 4.5); fill(grad(0, y0, 0, y1, [[0, cols[0]], [.45, cols[1]], [1, cols[2]]]));
+  for (let i = 0; i < pts.length * 9; i++) { const k = 2 + Math.floor(R(N - 14)), q = R(-.3, .3) * 2 * rad(k / N, k), a = c[k], b = c[k + 8], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / d * q, ny = (b[0] - a[0]) / d * q; line([[a[0] + nx, a[1] + ny], [(a[0] + b[0]) / 2 + nx + R(-1, 1), (a[1] + b[1]) / 2 + ny], [b[0] + nx, b[1] + ny]], R() < .65 ? '#f4fffa' : '#2f7088', R(.8, 1.8), .6); }
+  g.restore();
+  return { c, rad };
 }

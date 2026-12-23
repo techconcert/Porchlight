@@ -41,8 +41,8 @@ function rack(x, y, w) {
   for (let i = x + 10; i < x + w - 6; i += 7) { line(i, y - 21, i, y - 17, .7); ell(i, y - 12, 2, 5, '#d9b184', .8); path([[i - 2.5, y - 5], [i, y - 8], [i + 2.5, y - 5]]); fill('#d9b184'); ink(.7); }
 }
 for (const [x, y, h] of [[82,292,46],[104,308,58],[128,286,38],[80,338,42],[558,158,40],[580,166,50],[602,152,34],[622,318,42],[598,336,54],[548,152,30]]) spruce(x, y, h, true);
-road([[150,330],[230,318],[300,330],[390,310],[470,322],[560,300]], 6);
-road([[230,318],[220,270],[190,238],[230,200]], 5);
+road([[117,329],[160,334],[230,318],[300,330],[390,310],[470,322],[548,294]], 6);
+road([[230,318],[222,270],[232,230],[266,189]], 5);
 function turfHouse(x, y, w) { shadow(x + 4, y + 2, w * .66, 5); rect(x - w / 2, y - 11, w, 11, '#9a9088', 1.2); for (let i = x - w / 2; i < x + w / 2 - 6; i += 9) ell(i + 5, y - 4, 4.6, 3.4, '#b8aea2', .7); door(x - w * .18, y, 8, 11, '#5f3624'); windowPane(x + w * .16, y - 9, 6, 5, true); g.beginPath(); g.moveTo(x - w / 2 - 6, y - 9); g.quadraticCurveTo(x - w * .3, y - 34, x, y - 31); g.quadraticCurveTo(x + w * .34, y - 33, x + w / 2 + 6, y - 9); g.quadraticCurveTo(x, y - 15, x - w / 2 - 6, y - 9); fill('#f8fbff'); ink(1.3); for (let i = -w * .4; i < w * .4; i += 5) line(x + i, y - 13, x + i - 1, y - 9, 1.1, '#6d7a44'); rect(x + w * .2, y - 40, 6, 12, '#8d8078', 1); smoke(x + w * .24, y - 46, .7); }
 function boathouse(x, y, w) { shadow(x + 4, y + 2, w * .66, 5); const P = [[x - w / 2 - 4, y], [x - w * .34, y - 24], [x, y - 36], [x + w * .34, y - 24], [x + w / 2 + 4, y]]; shape(P, '#7c4c3a', 1.3); g.beginPath(); g.moveTo(x - w * .3, y); g.lineTo(x - w * .24, y - 16); g.quadraticCurveTo(x, y - 28, x + w * .24, y - 16); g.lineTo(x + w * .3, y); g.closePath(); fill('#3e2a30'); ink(1.2); g.beginPath(); g.moveTo(x - w * .2, y - 2); g.quadraticCurveTo(x, y + 10, x + w * .2, y - 2); g.quadraticCurveTo(x + w * .08, y - 6, x, y - 18); g.quadraticCurveTo(x - w * .08, y - 6, x - w * .2, y - 2); fill('#a8703f'); ink(1.1); curve(x - w / 2 - 4, y, x - w * .3, y - 30, x, y - 37, 4.6, '#fbfdff'); curve(x + w / 2 + 4, y, x + w * .3, y - 30, x, y - 37, 4.6, '#fbfdff'); line(x - 6, y - 34, x + 8, y - 46, 2.4, '#5b3424'); line(x + 6, y - 34, x - 8, y - 46, 2.4, '#5b3424'); }
 function stilt(x, y, w) { shadow(x + 3, y + 1, w * .6, 4); for (const k of [-.4, 0, .4]) rect(x + k * w - 2, y - 9, 4, 9, '#6b4028', .9); rect(x - w / 2, y - 25, w, 17, '#a96f46', 1.2); for (let yy = y - 21; yy < y - 9; yy += 4) line(x - w / 2, yy, x + w / 2, yy, .7); door(x, y - 8, 7, 11, '#5f3624'); shape([[x - w / 2 - 6, y - 23], [x, y - 43], [x + w / 2 + 6, y - 23], [x, y - 31]], '#fbfdff', 1.2); }
@@ -56,7 +56,7 @@ function meadHall(x, y, w) {
   door(x, y, 12, 17, '#5f3624'); ell(x, y - h - rh * .36, 4, 4, '#ffd46b', 1); windowPane(x - w * .36, y - 13, 6, 6, true); windowPane(x + w * .24, y - 13, 6, 6, true);
 }
 meadHall(262, 262, 44); meadHall(116, 330, 30); rack(190, 268, 46); rack(510, 340, 40);
-for (const [x, y, h] of [[208,204,32],[305,170,28],[400,168,34],[490,186,30],[124,258,34],[322,330,40],[338,342,28],[420,340,36],[92,372,40],[218,346,34]]) spruce(x, y, h, true);
+for (const [x, y, h] of [[208,204,32],[305,170,28],[400,168,34],[490,186,30],[124,258,34],[338,342,28],[454,348,32],[92,372,40],[190,354,32]]) spruce(x, y, h, true);
 smoke(166, 190, .9); smoke(284, 265, .9); smoke(486, 260, .9);
 // jetties into the fjord
 function jetty(x, y, len, down = 1) { for (let i = 0; i < len; i += 7) rect(x - 8, y + i * down, 16, 6, '#b98a5c', 1); for (const s of [-9, 9]) for (let i = 4; i < len; i += 14) rect(x + s - 2, y + i * down - 2, 4, 8, '#6b4028', .9); }
@@ -193,9 +193,10 @@ function astronaut(x, y, s = 1) { g.save(); g.translate(x, y); g.scale(s, s); sh
 function onRim(a, fn, sink = 2) { g.save(); g.translate(PX + Math.sin(a) * (PR - sink), PY - Math.cos(a) * (PR - sink)); g.rotate(a); fn(); g.restore(); }
 function tubeway(a0, a1) { for (const [w, c] of [[9, INK], [6.4, '#c3ccdc'], [1.4, '#fff']]) { g.beginPath(); g.arc(PX, PY, PR + 1, a0 - Math.PI / 2, a1 - Math.PI / 2); ink(w, c); } }
 tubeway(-.62, .55);
-onRim(-1.02, () => { line(0, 0, 0, -30, 1.8, '#e9edf4'); g.beginPath(); g.ellipse(-3, -34, 14, 7, -.6, 0, Math.PI); g.closePath(); fill('#e9edf4'); ink(1.3); line(-3, -34, -9, -43, 1.2, '#e9edf4'); ell(-9, -44, 2, 2, '#ffd46b', .8); });
+onRim(-1.02, () => { shape([[-7, 1], [-2, -30], [2, -30], [7, 1]], '#c3ccdc', 1.2); line(-4, -9, 4, -18, 1); line(4, -9, -3, -18, 1); g.beginPath(); g.ellipse(-3, -34, 14, 7, -.6, 0, Math.PI); g.closePath(); fill('#e9edf4'); ink(1.3); line(-3, -34, -9, -43, 1.2, '#e9edf4'); ell(-9, -44, 2, 2, '#ffd46b', .8); });
 onRim(-.62, () => dome(0, 0, 18)); onRim(-.3, () => module(0, 0, 38)); onRim(.07, () => dome(0, -2, 31), 6); onRim(.45, () => dome(0, 0, 21)); onRim(.73, () => module(0, 0, 30));
-onRim(.98, () => astronaut(0, 0, 1.05)); 
+astronaut(1726, 318, .95);
+
 for (const [x, y, r] of [[1604,282,-.2],[1634,276,-.08],[1665,274,.03],[1696,278,.14],[1610,304,-.18],[1642,298,-.05],[1674,298,.07],[1706,304,.2]]) { g.save(); g.translate(x, y); g.rotate(r); g.scale(.9, .72); solar(0, 0); g.restore(); }
 module(1598, 346, 32); dome(1712, 344, 15); astronaut(1634, 356, .95); rover(1680, 372); astronaut(1580, 318, .8);
 // a little rocket on its way

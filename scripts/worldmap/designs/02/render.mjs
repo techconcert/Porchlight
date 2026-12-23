@@ -1,5 +1,5 @@
-// Design 02: the game's own models as small cut-out sprites on a painted 2D land.
-// Usage: node render.mjs out.png   (needs /tmp/wm/<world>.bin from ../../capture.mjs)
+// Design 02: a painted 2D autumn map; only the Wildwood animals are cut-outs of the game's models.
+// Usage: node render.mjs out.png 
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,7 +15,6 @@ const page = await browser.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-await page.exposeFunction('readBin', (id) => fs.readFileSync(`/tmp/wm/${id}.bin`).toString('base64'));
 await page.setContent('<!doctype html><meta charset="utf-8"><body></body>');
 await page.addScriptTag({ content: code });
 try {

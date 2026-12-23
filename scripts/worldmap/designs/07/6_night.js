@@ -7,7 +7,7 @@ function bush(x, y, r) {
 function wildDepth() {
   for (let row = 0; row < 4; row++) {
     for (let x = 1300 + row * 13 + Math.max(0, 2 - row) * 22; x < 1940; x += rr(24, 42)) {
-      const y = 752 + row * 30 + rr(-9, 9) + Math.max(0, 1420 - x) * 0.25, r = rr(17, 26) + row * 2, c = ['#557c8c', '#447080', '#356272', '#2a5464'][row];
+      const y = 752 + row * 30 + rr(-9, 9) + Math.max(0, 1420 - x) * 0.25, r = rr(17, 26) + row * 2, c = ['#52789c', '#426c92', '#345e86', '#2a5078'][row];
       line([[x, y + r * 0.5], [x + rr(-2, 2), y + r + 6]], '#2c2c4c', 3.5);
       const pts = []; for (let i = 0; i < 14; i++) { const a = i / 14 * TAU, q = i % 2 ? 1.14 : 0.9; pts.push([x + Math.cos(a) * r * q, y + Math.sin(a) * r * q * 0.92]); }
       S(pts, vgrad(y - r, y + r, mix(c, '#a8d0c0', 0.3), mix(c, '#101c44', 0.45)), 0.4, 0.9);
@@ -17,14 +17,13 @@ function wildDepth() {
   }
 }
 function seaLife() {
-  for (const [x, y, s] of [[1250, 372, 0.6], [44, 1052, 0.7], [1262, 1050, 0.7]]) { E(x, y + 6 * s, 30 * s, 9 * s, alpha('#c8e8f0', 0.4)); S([[x - 22 * s, y + 4], [x - 12 * s, y - 13 * s], [x + 3 * s, y - 8 * s], [x + 10 * s, y - 16 * s], [x + 23 * s, y + 3]], '#8c7c98', 0.8); spruce(x - 4 * s, y - 6 * s, 24 * s, 0); }
-  const wx = 1420, wy = 388; E(wx, wy + 4, 26, 6, alpha('#d8f0f8', 0.55)); g.beginPath(); g.moveTo(wx - 5, wy + 3); g.quadraticCurveTo(wx - 3, wy - 14, wx - 24, wy - 24); g.quadraticCurveTo(wx - 8, wy - 28, wx, wy - 18); g.quadraticCurveTo(wx + 8, wy - 28, wx + 24, wy - 24); g.quadraticCurveTo(wx + 3, wy - 14, wx + 5, wy + 3); g.closePath(); paint('#34548c', 0.9);
-  boat(905, 352, 0.6, '#4c4474', '#f4d0c0'); boat(1240, 345, 0.5, '#5c4068', '#f0c8a0'); boat(700, 372, 0.5, '#4c4474', '#e8c8d8');
+  const wx = 1420, wy = 388; for (const [dx, dy, l] of [[-17, 5, 9], [15, 4, 11], [-4, 9, 13], [20, 10, 6], [-24, 11, 5]]) line([[wx + dx - l, wy + dy], [wx + dx, wy + dy - 2], [wx + dx + l, wy + dy]], alpha('#d8f0f8', 0.65), 1.5, true); g.beginPath(); g.moveTo(wx - 5, wy + 3); g.quadraticCurveTo(wx - 3, wy - 14, wx - 24, wy - 24); g.quadraticCurveTo(wx - 8, wy - 28, wx, wy - 18); g.quadraticCurveTo(wx + 8, wy - 28, wx + 24, wy - 24); g.quadraticCurveTo(wx + 3, wy - 14, wx + 5, wy + 3); g.closePath(); paint('#34548c', 0.9);
+  boat(905, 336, 0.6, '#4c4474', '#f4d0c0'); boat(1240, 332, 0.5, '#5c4068', '#f0c8a0'); boat(704, 360, 0.5, '#4c4474', '#e8c8d8');
 }
 function nightfall() {
   const before = g.getImageData(0, 0, W, H).data;
   const off = document.createElement('canvas'); off.width = W; off.height = H; const o = off.getContext('2d');
-  const base = o.createLinearGradient(0, 0, W, 0); base.addColorStop(0, '#98b4c0'); base.addColorStop(0.4, '#6e98b0'); base.addColorStop(1, '#5c84a0'); o.fillStyle = base; o.fillRect(0, 0, W, H);
+  const base = o.createLinearGradient(0, 0, W, 0); base.addColorStop(0, '#aac8d2'); base.addColorStop(0.4, '#84acc4'); base.addColorStop(1, '#7096b4'); o.fillStyle = base; o.fillRect(0, 0, W, H);
   const lift = (x, y, rx, ry, col, a) => { o.save(); o.translate(x, y); o.scale(1, ry / rx); const gr = o.createRadialGradient(0, 0, 0, 0, 0, rx); gr.addColorStop(0, alpha(col, a)); gr.addColorStop(0.55, alpha(col, a * 0.7)); gr.addColorStop(1, alpha(col, 0)); o.fillStyle = gr; o.beginPath(); o.arc(0, 0, rx, 0, TAU); o.fill(); o.restore(); };
   // towns keep their warmth; open land falls quiet
   lift(930, 850, 330, 190, '#ffd8b0', 0.92); lift(925, 540, 250, 150, '#ffd0a0', 0.7); lift(250, 610, 260, 120, '#ffc4a0', 0.65); lift(240, 420, 280, 110, '#d8e0ff', 0.6); lift(1590, 578, 340, 160, '#ffd0b0', 0.95); lift(990, 190, 330, 160, '#ffd8c0', 0.75); lift(1600, 945, 300, 170, '#d0fff0', 0.85); lift(1735, 965, 110, 80, '#e8fff0', 0.8); lift(1505, 900, 110, 80, '#e8fff0', 0.8);
@@ -50,12 +49,12 @@ function nightfall() {
   const streak = (x, y0, n, w, a, col = '#ffc468') => { for (let i = 0; i < n; i++) { const y = y0 + i * 4.6 + rr(-2, 2); if (!wet(x, y) || rnd() < 0.2) continue; const ww = w * rr(0.2, 1.4) * (1 - i / n * 0.3), dx = rr(-6, 6); line([[x + dx - ww, y], [x + dx, y - 1], [x + dx + ww, y]], alpha(col, a * (1 - i / n) * rr(0.6, 1)), rr(1, 2), true); } glow(x, y0 + n * 2, n * 4, col, wet(x, y0 + 8) ? a * 0.35 : 0); };
   for (const [x, y, w] of vis) { if (x < 650 && y > 745) continue; for (let dy = 12; dy < 90; dy += 6) if (wet(x, y + dy)) { streak(x, y + dy + 2, y > 700 ? 14 : 7, y > 700 ? 5 : 4, y > 700 ? 0.6 : 0.6); break; } }
   for (const [x, y, n] of [[945, 900, 22], [985, 905, 30], [1022, 898, 24], [1060, 910, 18], [915, 935, 20]]) streak(x, y, n - 6, 6, 0.55);
-  // the lighthouse beam over the dark sea and roofs
-  g.save(); g.globalCompositeOperation = 'screen'; const lx = 1195, ly = 819;
-  for (const [dx, dy] of [[-430, -92], [220, 16]]) { const gr = g.createLinearGradient(lx, ly, lx + dx, ly + dy); gr.addColorStop(0, 'rgba(255,232,160,.6)'); gr.addColorStop(1, 'rgba(255,232,160,0)'); g.fillStyle = gr; poly([[lx, ly - 5], [lx + dx, ly + dy - 34], [lx + dx, ly + dy + 30], [lx, ly + 5]]); g.fill(); }
-  g.restore(); glow(lx, ly, 74, '#ffe0a0', 0.95); E(lx, ly, 6, 8, '#fff8d0');
+  // the lighthouse beam, feathered, sweeping down over the harbour
+  g.save(); g.globalCompositeOperation = 'screen'; g.filter = 'blur(9px)'; const lx = 1195, ly = 819;
+  for (const [k, al] of [[1, 0.3], [0.45, 0.28]]) { const gr = g.createLinearGradient(lx, ly, 900, 985); gr.addColorStop(0, `rgba(255,232,160,${al * 1.6})`); gr.addColorStop(0.55, `rgba(255,232,160,${al * 0.6})`); gr.addColorStop(1, 'rgba(255,232,160,0)'); g.fillStyle = gr; poly([[lx + 2, ly - 4], [900 + 40 * k, 985 - 76 * k], [900 - 34 * k, 985 + 62 * k], [lx - 3, ly + 5]]); g.fill(); }
+  g.restore(); glow(lx, ly, 62, '#ffe0a0', 0.9); E(lx, ly, 6, 8, '#fff8d0');
   // fireflies over the glade
-  for (let i = 0; i < 52; i++) { const x = rr(1320, 1900), y = rr(760, 1055), r = rr(0.8, 1.9); glow(x, y, r * 8, '#d8ff70', 0.6); E(x, y, r, r, '#fcffc0'); }
+  for (let i = 0; i < 26; i++) { const x = rr(1320, 1900), y = rr(760, 1055), r = rr(0.8, 1.9); glow(x, y, r * 8, '#d8ff70', 0.6); E(x, y, r, r, '#fcffc0'); }
 }
 // ---- Kelp Hollow: a lamp-lit reef town
 function ledge(x, y, w, h) {
@@ -105,7 +104,7 @@ function tube2(a, c1, c2, b) {
   for (let i = 1; i < 8; i++) { const t = i / 8, u = 1 - t, q = (j) => u * u * u * a[j] + 3 * u * u * t * c1[j] + 3 * u * t * t * c2[j] + t * t * t * b[j]; E(q(0), q(1), 3, 6, null, 0.8, 1.6, Math.atan2(b[1] - a[1], b[0] - a[0]) * 0.5); }
 }
 function sub(x, y) {
-  g.save(); g.globalCompositeOperation = 'screen'; const gr = g.createLinearGradient(x - 30, y, x - 150, y + 40); gr.addColorStop(0, 'rgba(255,240,170,.75)'); gr.addColorStop(1, 'rgba(255,240,170,0)'); g.fillStyle = gr; poly([[x - 28, y - 3], [x - 150, y + 14], [x - 138, y + 66], [x - 28, y + 5]]); g.fill(); g.restore();
+  g.save(); g.globalCompositeOperation = 'screen'; g.filter = 'blur(5px)'; const gr = g.createLinearGradient(x - 30, y, x - 150, y + 40); gr.addColorStop(0, 'rgba(255,240,170,.75)'); gr.addColorStop(1, 'rgba(255,240,170,0)'); g.fillStyle = gr; poly([[x - 28, y - 3], [x - 150, y + 14], [x - 138, y + 66], [x - 28, y + 5]]); g.fill(); g.restore();
   S([[x + 24, y], [x + 40, y - 13], [x + 38, y + 1], [x + 41, y + 13]], '#c87838', 0.9);
   E(x, y, 32, 17, vgrad(y - 17, y + 17, '#ffd060', '#a85c38'), 0.95, 1.4);
   P([[x - 8, y - 15], [x - 5, y - 27], [x + 10, y - 27], [x + 13, y - 15]], '#e8a840', 0.9); line([[x + 3, y - 27], [x + 3, y - 36], [x - 4, y - 36]], '#b8c8d0', 2.4);
@@ -116,7 +115,7 @@ function kelp() {
   const pts = []; for (let i = 0; i < 40; i++) { const a = i / 40 * TAU, c = Math.cos(a), s = Math.sin(a); let k = 1.3; const at0 = () => [325 + c * 345 * k, 940 + s * 200 * k]; while (k > 0.5 && landF(...at0()) > -5) k -= 0.015; const p = at0(); pts.push([Math.max(-30, p[0]), Math.min(1110, p[1])]); }
   g.save(); smooth(pts); g.clip();
   const gr = g.createRadialGradient(320, 930, 30, 325, 940, 370); gr.addColorStop(0, '#17606c'); gr.addColorStop(0.6, '#104458'); gr.addColorStop(1, '#1a5866'); g.fillStyle = gr; g.fillRect(-40, 710, 760, 400);
-  for (const x of [90, 220, 390, 500]) { const sh = g.createLinearGradient(x, 745, x + 60, 1050); sh.addColorStop(0, 'rgba(170,240,220,.2)'); sh.addColorStop(1, 'rgba(170,240,220,0)'); g.fillStyle = sh; poly([[x, 740], [x + 30, 740], [x + 110, 1080], [x + 30, 1080]]); g.fill(); }
+  for (const x of [90, 220, 390, 500]) { const sh = g.createLinearGradient(x, 745, x + 60, 1050); sh.addColorStop(0, 'rgba(170,240,220,.2)'); sh.addColorStop(1, 'rgba(170,240,220,0)'); g.fillStyle = sh; g.filter = 'blur(12px)'; poly([[x, 740], [x + 30, 740], [x + 110, 1080], [x + 30, 1080]]); g.fill(); g.filter = 'none'; }
   // far reef silhouettes
   for (let x = 0; x < 660; x += 22) { const y = 800 + rr(-14, 18) + Math.pow((x - 320) / 320, 2) * 60; S([[x - 26, y + 30], [x - 12, y - rr(4, 22)], [x + 6, y - rr(0, 30)], [x + 28, y + 30]], 'rgba(8,40,62,.5)', 0); if (rnd() < 0.5) kelpPlant(x, y + 8, rr(30, 55), '#1c5c64'); }
   for (let i = 0; i < 240; i++) { const x = rr(0, 660), y = rr(770, 1085); line([[x, y], [x + rr(6, 14), y + rr(-4, 2)], [x + rr(18, 30), y]], 'rgba(140,230,220,.12)', 1.4, true); }
@@ -140,7 +139,7 @@ function kelp() {
   smooth(pts); g.strokeStyle = 'rgba(150,226,230,.55)'; g.lineWidth = 2.6; g.stroke();
 }
 function skyLife() {
-  for (let i = 0; i < 420; i++) { const x = W * (1 - Math.pow(rnd(), 1.7) * 0.85), y = Math.pow(rnd(), 1.3) * 250; if (Math.hypot(x - 1655, y - 292) < 158 || (x > 640 && x < 1300 && y > 80) || y > 240) continue; const a = clamp((x - 400) / 900) * (1 - y / 400); E(x, y, rr(0.5, 1.4), rr(0.5, 1.4), alpha('#fff4dc', a * rr(0.5, 1))); if (rnd() < 0.04) { line([[x - 5, y], [x + 5, y]], alpha('#fff4dc', a * 0.7), 0.7); line([[x, y - 5], [x, y + 5]], alpha('#fff4dc', a * 0.7), 0.7); } }
+  for (let i = 0; i < 420; i++) { const x = W * (1 - Math.pow(rnd(), 1.7) * 0.85), y = Math.pow(rnd(), 1.3) * 250; if (Math.hypot(x - 1655, y - 244) < 138 || (x > 640 && x < 1300 && y > 80) || y > 240) continue; const a = clamp((x - 400) / 900) * (1 - y / 400); E(x, y, rr(0.5, 1.4), rr(0.5, 1.4), alpha('#fff4dc', a * rr(0.5, 1))); if (rnd() < 0.04) { line([[x - 5, y], [x + 5, y]], alpha('#fff4dc', a * 0.7), 0.7); line([[x, y - 5], [x, y + 5]], alpha('#fff4dc', a * 0.7), 0.7); } }
   glow(1455, 120, 70, '#d8f0ff', 0.55); E(1455, 120, 17, 17, '#f4ecd8'); E(1461, 115, 4, 4, 'rgba(150,160,190,.55)'); E(1449, 126, 3, 3, 'rgba(150,160,190,.5)');
   line([[1810, 60], [1884, 94]], hgrad(1810, 1884, 'rgba(255,255,255,0)', '#fff4d8'), 2);
   for (const [x, y, s] of [[668, 318, 0.9], [640, 270, 0.6], [690, 236, 0.45], [1335, 330, 0.8], [1380, 280, 0.55], [1318, 246, 0.4], [455, 120, 0.4], [1178, 395, 0.55]]) { glow(x, y, 28 * s, '#ffb060', 0.9); S([[x - 5 * s, y - 7 * s], [x + 5 * s, y - 7 * s], [x + 3.5 * s, y + 7 * s], [x - 3.5 * s, y + 7 * s]], '#ffc878', 0.5, 0.8); }

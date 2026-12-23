@@ -23,12 +23,15 @@ function gull(x, y) { ell(x, y - 4, 5, 3.2, '#fdf8f0'); ell(x + 4, y - 7, 2.6, 2
 function bay() {
   reseed(10); haze('#000000', 0);
   const f = ridge([[-20, 690], [60, 682], [130, 700], [190, 668], [270, 632], [350, 650], [420, 700], [480, 772], [530, 826], [570, 880]]);
-  land(f, SEA + 4, '#9cbc5e', '#4c7c58', 180);
-  flecks(f, 0, 520, 6, 150, 500, '#cfd874', 5, .5); flecks(f, 0, 520, 20, 160, 300, '#3b684e', 5, .5);
+  { const main = g, off = document.createElement('canvas'); off.width = main.canvas.width; off.height = main.canvas.height; g = off.getContext('2d'); g.setTransform(main.getTransform());
+    land(f, SEA + 4, '#9cbc5e', '#4c7c58', 180, 0); line(f.pts().filter(p => p[0] < 440), '#cfe08a', 2.2, .4);
+    flecks(f, 0, 520, 6, 150, 500, '#cfd874', 5, .5); flecks(f, 0, 520, 20, 160, 300, '#3b684e', 5, .5);
+    g.globalCompositeOperation = 'destination-out'; g.filter = `blur(${16 * main.getTransform().a}px)`; g.beginPath(); g.moveTo(446, 1000); g.lineTo(430, 790); g.lineTo(456, 756); g.lineTo(486, 736); g.lineTo(640, 690); g.lineTo(640, 1000); g.closePath(); g.fillStyle = '#000'; g.fill();
+    g = main; main.save(); main.setTransform(1, 0, 0, 1, 0, 0); main.drawImage(off, 0, 0); main.restore(); }
   for (const [x, d, s] of [[182, 14, 1], [206, 4, 1.25], [372, 8, 1.2], [396, 26, .95], [334, 4, .8], [150, 24, .8]]) tree(x, f(x) + d, s, pick(['#578a54', '#6d9a48', '#4a7a58']));
   for (const [x, h] of [[232, 36], [246, 28], [356, 34]]) cypress(x, f(x) + 12, h);
   // paths
-  S('M 300 690 C 260 712 330 730 280 752 C 240 772 300 780 300 810 M 280 752 Q 200 770 140 760', '#ecd2a2', 6);
+  S('M 318 685 C 318 702 290 700 296 716 C 304 732 330 736 280 752 C 240 772 300 780 300 810 M 280 752 Q 200 770 140 760', '#ecd2a2', 6);
   const W = (x, y, w, h, wall, roof, o = {}) => house(x, y, w, h, { wall, roof, boxes: R() < .5, ...o });
   W(268, 678, 40, 30, '#f6e3c4', '#c0604f', { smoke: true }); W(318, 686, 36, 36, '#9fc4c8', '#6a4a70'); W(226, 706, 42, 28, '#f2b98a', '#48728e', { gable: false, dormer: true });
   W(176, 728, 36, 34, '#e98d7f', '#584a70'); W(344, 728, 46, 30, '#f7d27a', '#a8505a', { gable: false }); W(396, 748, 38, 34, '#b9d0a0', '#b0604a', { timber: '#7a4a48' });
@@ -113,7 +116,8 @@ function underwater() {
     local(455, 892, 1, () => { line([[-16, 4], [-28, 8]], '#24405f', 5); line([[-28, 8], [-38, 5]], '#f0b050', 4); rr(-18, -3, 26, 11, 5, '#e8765f'); rr(-12, -9, 17, 6, 3, '#f0c060'); ell(13, 1, 6.5, 6.5, '#eab894'); ell(15, 1, 4, 3.4, '#9fe0f0'); line([[4, 6], [20, 13]], '#e8765f', 3.6); });
   });
   // bright surface line and foam
-  g.beginPath(); for (let x = 0; x <= 1480; x += 6) x ? g.lineTo(x, wave(x)) : g.moveTo(x, wave(x)); stroke('#f2fff8', 3, .95);
+  g.beginPath(); for (let x = 0; x <= 1480; x += 3) !x || (x > 842 && x < 944) ? g.moveTo(x, wave(x)) : g.lineTo(x, wave(x)); stroke('#f2fff8', 3, .95);
+  for (const [x, d] of [[842, 1], [944, -1]]) S(`M ${x} ${wave(x)} q ${d * 6} 1 ${d * 9} -7`, '#f2fff8', 2.4, .9);
   for (let i = 0; i < 170; i++) { const x = R(0, 1400); line([[x, wave(x) + R(4, 15)], [x + R(6, 22), wave(x) + R(4, 15)]], '#c8fff0', 1.3, .45); }
 }
 // ---------- Wildwood ----------
@@ -206,8 +210,17 @@ function wildwood() {
   haze('#8fb0a0', .3); for (const [x, y, h, w] of [[1452, 828, 66, 9], [1540, 800, 70, 10], [1640, 780, 62, 8], [1728, 784, 74, 10], [1820, 778, 72, 11], [1904, 790, 80, 12]]) trunkTree(x, y, h, w, pick(['#4f7c5c', '#628c54', '#44706a']));
   haze('#8fb0a0', .12);
   // stream
-  river([[1700, 778], [1672, 806], [1700, 830], [1668, 858], [1612, 884], [1604, 920], [1662, 946], [1694, 980], [1656, 1022], [1622, 1052], [1632, 1090]], 8, 112, ['#dff4e4', '#5fb0b4', '#2f7494']);
-  for (const [x, y, k] of [[1700, 776, 1.4], [1716, 782, 1], [1640, 868, .9], [1588, 914, 1.3], [1680, 940, .9], [1708, 978, 1.3], [1596, 1046, 1.4]]) rock(x, y, k, '#97909e');
+  const st = river([[1700, 778], [1682, 804], [1690, 832], [1668, 860], [1634, 888], [1628, 920], [1650, 950], [1672, 984], [1664, 1022], [1642, 1056], [1638, 1095]], 8, 98, ['#dff4e4', '#5fb0b4', '#2f7494'], { bank: ['#2c4c44', '#557c48'] });
+  for (let k = 5; k < st.c.length - 6; k += 7) for (const s of [-1, 1]) {
+    const a = st.c[k - 2], b = st.c[k + 2], t = k / (st.c.length - 1), d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, r = st.rad(t, k) + 3, x = st.c[k][0] - s * (b[1] - a[1]) / d * r, y = st.c[k][1] + s * (b[0] - a[0]) / d * r, z = .35 + t;
+    // skip spots that fall in the water of another reach
+    if (st.c.some((p, j) => Math.hypot(p[0] - x, p[1] - y) < st.rad(j / (st.c.length - 1), j) - 1)) continue;
+    const u = R();
+    if (u < .22) rock(x, y + 2, z * R(.6, .95), pick(['#7f8a86', '#97909e', '#6f8478']));
+    else if (u < .42) { fern(x - s * 2, y + 3, z * .55, pick(['#6f9c48', '#88ac54', '#4f8450'])); }
+    else { ell(x, y, 7 * z, 4 * z, pick(['#4a7444', '#628c48', '#3f6440']), R(-.5, .5)); tuft(x, y + 1, z * R(.6, .9), pick(['#6c9c50', '#88ac54'])); }
+  }
+  for (const [x, y, k] of [[1700, 776, 1.3], [1716, 783, 1]]) rock(x, y, k, '#97909e');
   trunkTree(1568, 852, 108, 13, '#7a9a48'); trunkTree(1764, 858, 120, 15, '#a8983f'); trunkTree(1906, 880, 110, 14, '#4f8450');
   haze('#000000', 0);
   // old hollow oak with the deer half hidden behind it

@@ -5,7 +5,7 @@ const rnd = (a = 1, b) => { seed = (seed * 16807) % 2147483647; const u = seed /
 const reseed = (s) => { seed = s * 7919 + 13; rnd(); rnd(); };
 const pick = (a) => a[Math.floor(rnd(a.length))];
 const layer = () => { const c = document.createElement('canvas'); c.width = W * S; c.height = H * S; const g = c.getContext('2d'); g.scale(S, S); g.lineJoin = g.lineCap = 'round'; return g; };
-const g = layer();
+let g = layer();
 const INK = '#4b2e25';
 const TAU = Math.PI * 2;
 

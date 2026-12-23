@@ -1,6 +1,5 @@
 // Renders one model (or a small group) from the game as a cut-out sprite: orthographic, seen from 25 degrees above, one soft light, warm-brown outline.
 import * as THREE from 'three';
-import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { setTheme, type Theme } from '../../../../src/theme';
 import { Builder } from '../../../../src/theme/geo';
 
@@ -100,31 +99,3 @@ export function build(theme: Theme, fn: (b: Builder, g: Builder) => void): THREE
   return b.geometry();
 }
 
-export interface House { g: THREE.BufferGeometry; w: number }
-/** The buildings lifted out of the running game, recentred on their footprint, base at y = 0. */
-export async function load(id: string): Promise<House[]> {
-  const bin = atob(await (window as unknown as { readBin(id: string): Promise<string> }).readBin(id));
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  const f = new Float32Array(bytes.buffer);
-  let o = 1 + f[0]!;
-  return Array.from({ length: f[0]! }, (_, i) => i).filter((i) => f[1 + i]! > 0).map((i) => {
-    const d = f.subarray(o, (o += f[1 + i]!)), pos = new Float32Array(d.length / 2), color = new Float32Array(d.length / 2);
-    for (let k = 0; k < d.length / 6; k++) { pos.set(d.subarray(k * 6, k * 6 + 3), k * 3); color.set(d.subarray(k * 6 + 3, k * 6 + 6), k * 3); }
-    let g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    g.setAttribute('color', new THREE.BufferAttribute(color, 3));
-    g = toCreasedNormals(g, 0.8);
-    g.computeBoundingBox();
-    const bb = g.boundingBox!, mid = bb.getCenter(new THREE.Vector3());
-    g.translate(-mid.x, -bb.min.y, -mid.z);
-    return { g, w: Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) };
-  });
-}
-/** A recoloured copy (ny: how far the face looks up; t: height as a share of the model's). */
-export function paint(src: THREE.BufferGeometry, fn: (c: THREE.Color, ny: number, t: number) => void): THREE.BufferGeometry {
-  const g = src.clone(), n = g.attributes.normal as THREE.BufferAttribute, p = g.attributes.position as THREE.BufferAttribute, k = g.attributes.color as THREE.BufferAttribute, c = new THREE.Color();
-  g.computeBoundingBox();
-  for (let i = 0; i < p.count; i++) { c.fromBufferAttribute(k, i); fn(c, n.getY(i), p.getY(i) / g.boundingBox!.max.y); k.setXYZ(i, c.r, c.g, c.b); }
-  return g;
-}
