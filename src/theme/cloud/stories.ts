@@ -2,5 +2,6 @@
 import type { StoryKit } from '../stories';
 import { rainJar } from './storyjar';
 import { balloonBasket } from './storyballoon';
+import { fishingPier } from './storypier';
 
-export const cloudStories: StoryKit = { props: [rainJar, balloonBasket] };
+export const cloudStories: StoryKit = { props: [rainJar, balloonBasket, fishingPier] };

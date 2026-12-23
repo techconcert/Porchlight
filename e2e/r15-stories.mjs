@@ -7,6 +7,7 @@ import { launch } from './fixtures.mjs';
 const world = process.env.WORLD ?? 'proof', out = process.env.OUT ?? `/mnt/project-files/r15/stories/${world}`;
 mkdirSync(out, { recursive: true });
 const f = await launch({ port: Number(process.env.PORT ?? 5191), dsf: 1, frozen: true, query: `?world=${world}&worlds=all` });
+f.page.setDefaultTimeout(180000); // (a software renderer on a shared machine)
 await f.page.setViewportSize({ width: 960, height: 640 });
 await f.at(12);
 await f.page.addStyleTag({ content: '#tools,#topright,#proptray,#colours{visibility:hidden}' });
@@ -33,7 +34,7 @@ for (let i = 0; i < props.length; i++) {
   if (only && !only.includes(i)) continue;
   const s = await f.page.evaluate((i) => { const h = window.porchlight.stories; for (const p of h.list) h.remove(p.v); // a beach prop goes on the front shore, with the sea behind the camera's side
     const def = h.props()[i], { grid } = window.porchlight, P = grid.positions;
-    let v = def.where === 'beach' || def.id === 'sandcastle'
+    let v = def.where === 'beach' || def.where === 'edge' || def.id === 'sandcastle'
       ? Array.from({ length: grid.vertexCount }, (_, k) => k).filter((k) => grid.terrain[k] === 0 && Math.abs(P[k * 2]) < 4).sort((a, b) => P[a * 2 + 1] - P[b * 2 + 1]).find((k) => h.add(k, i)) ?? -1
       : h.place(i);
     // nothing to stand beside yet: build a cottage
