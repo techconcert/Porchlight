@@ -95,7 +95,7 @@ export const gramophoneProp: StoryProp = {
       c.look(0, 0, 18.8 + i * 0.15).say(i === 1 ? 'question' : 'alarm', 19 + i * 0.3).look(at[0], 3, 22.6).hop(24 + i * 0.25, 2).hop(27.6, 2).walk(29, 32.5, [at, from]);
     }
     for (const [name, side, lag] of [['jellyA', -1, 0], ['jellyB', 1, 0.5]] as const) {
-      const x = side * 0.78, a = s.actor(name).hide(0, 6.5 + lag).hide(32, 34).at(x, -0.1).lift(0, 0.1, -0.3);
+      const x = side * 0.78, a = s.actor(name).at(x, -0.1).hide(0, 6.5 + lag).hide(32, 34);
       for (let k = 0; k < 17; k++) a.lift(7 + lag + k * 1.4, 7.6 + lag + k * 1.4, k % 2 ? 0.16 : 0.36);
       a.lift(30.6, 32, 1.4);
     }
