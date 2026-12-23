@@ -531,6 +531,33 @@ const duckling = (): Creature => fowl({ ...duckShape, len: 0.14, hip: 0.022, r: 
 const heron = (): Creature => fowl({ len: 0.17, w: 0.048, h: 0.05, hip: 0.14, r: 0.036, up: 0.155, beakL: 0.085, beakW: 0.012, coat: col(0x7f93b8), belly: col(0xe8e8e8), head: col(0xf4f3ee), beak: col(0xeaa630), feet: col(0x9a8660), wing: col(0x54648a), crest: col(0x2e3448), tailUp: 0 });
 const cormorant = (): Creature => fowl({ len: 0.15, w: 0.046, h: 0.05, hip: 0.025, r: 0.033, up: 0.11, beakL: 0.05, beakW: 0.012, coat: col(0x2c3440), belly: col(0x3c4652), head: col(0x2a303c), beak: col(0xe0a640), feet: col(0x3a3438), wing: col(0x1e242e), web: true, tailUp: 0.1 });
 
+/** A herring gull: white with grey wings, a yellow bill with a red spot, pink-orange webbed feet. */
+const gull = (flying = false): Creature => fowl({ len: 0.15, w: 0.054, h: 0.05, hip: 0.038, r: 0.04, up: 0.062, beakL: 0.04, beakW: 0.017, coat: col(0xfbfaf6), belly: col(0xffffff), head: col(0xffffff), beak: col(0xf8b81c), feet: col(0xf0884a), web: true, wing: col(0x8b9bb4), flying, tailUp: 0.4 });
+/** A shore crab: a wide red shell, eyes on stalks, two big claws held up, three thin legs a side and two that step. */
+const crab = (): Creature => {
+  const red = col(0xe8502e), deep = col(0xb83420), pale = col(0xf8b08a);
+  const body: Station[] = [[-0.05, 0.05, 0.035, 0.014], [-0.032, 0.056, 0.084, 0.03], [0, 0.06, 0.1, 0.037], [0.03, 0.056, 0.078, 0.03], [0.05, 0.05, 0.03, 0.014]];
+  return {
+    body, neck: [3, 4], coat: red, belly: pale,
+    paint: (k, p, up) => (up > 0.5 && Math.sin(p[0] * 120) * Math.sin(p[2] * 130) > 0.5 ? deep : k),
+    legs: { hip: 0.045, r: 0.011, x: 0.06, front: 0.018, hind: -0.028, colour: deep },
+    extra: (c) => {
+      c.onBody();
+      for (const sx of [-1, 1]) {
+        c.tube([[sx * 0.025, 0.075, 0.035], [sx * 0.03, 0.125, 0.045]], [0.008, 0.007], red);
+        c.ball([sx * 0.03, 0.135, 0.046], [0.017, 0.017, 0.017], WHITE);
+        c.ball([sx * 0.03, 0.137, 0.061], [0.008, 0.009, 0.005], DARK, 0.7);
+        for (const z of [-0.03, 0.0]) c.tube([[sx * 0.08, 0.055, z], [sx * 0.135, 0.058, z - 0.008], [sx * 0.165, 0.008, z - 0.012]], [0.012, 0.009, 0.005], deep, 0.7);
+        // the claw: an arm out and up, a fat palm and two fingers
+        c.tube([[sx * 0.07, 0.055, 0.03], [sx * 0.125, 0.065, 0.062], [sx * 0.12, 0.1, 0.085]], [0.014, 0.013, 0.013], red);
+        c.ball([sx * 0.12, 0.118, 0.09], [0.033, 0.035, 0.026], red);
+        for (const d of [-1, 1]) c.tube([[sx * 0.12 + d * 0.016, 0.135, 0.092], [sx * 0.12 + d * 0.022, 0.166, 0.095], [sx * 0.12 + d * 0.004, 0.182, 0.096]], [0.012, 0.009, 0.003], d * sx > 0 ? red : pale, 0.7);
+      }
+      c.onHead();
+    },
+  };
+};
+
 // ---------------------------------------------------------------------------------------------- water
 
 /** A fish or koi: one tapering body with fins; `paint` gives the patches. It swims level, so it has no legs. */
@@ -733,6 +760,7 @@ export const CREATURES = {
   stag: () => deer('stag'), fawn: () => deer('fawn'),
   bird: () => songbird(), 'bird-flying': () => songbird(true), drake, duck, duckling, heron, cormorant,
   fish: () => fish(col(0xf08a5a), col(0xffe2c4)), schoolfish: () => fish(col(0xe8e8e8), col(0xffffff)), turtle, // (schoolfish: pale, tinted per school)
+  gull: () => gull(), 'gull-flying': () => gull(true), crab,
   dog, sheep: () => sheep(), lamb: () => sheep(true), pig, reindeer: () => reindeer(),
 } satisfies Record<string, () => Creature>;
 export type CreatureName = keyof typeof CREATURES;
