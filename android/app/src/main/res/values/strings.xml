@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Porchlight</string>
+    <string name="title_activity_main">Porchlight</string>
+    <string name="package_name">com.porchlight.town</string>
+    <string name="custom_url_scheme">com.porchlight.town</string>
+</resources>

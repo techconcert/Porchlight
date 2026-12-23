@@ -47,7 +47,7 @@ export function createShare({ world, reset, loaded }: Options) {
   }
 
   const code = () => encodeIsland(stateOf(world()));
-  const linkOf = (c: string) => `${location.origin}${location.pathname}#i=${c}`;
+  const linkOf = (c: string) => import.meta.env.MODE === 'native' ? c : `${location.origin}${location.pathname}#i=${c}`;
 
   function openShare(): void {
     const body = openSheet(t().item, close());

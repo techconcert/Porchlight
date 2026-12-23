@@ -77,6 +77,7 @@ Each world has its own palette, buildings, vehicles, residents' tasks, sounds (g
 
 ## Run
 Needs Node.js 20.19 or newer (22.12+ also works), npm, and a modern desktop browser with WebGL 2.
+The iPhone and Android app: [docs/mobile-app.md](docs/mobile-app.md).
 ```
 npm install
 npm run dev          # Vite dev server, http://localhost:5173
