@@ -40,7 +40,7 @@ describe('vehicles of the worlds', () => {
       // (positions only, with the same colours and seed for all, so a recoloured copy would be caught)
       if (t.openSea.boats) for (const kind of [0, 1, 2] as const) {
         const spec = { kind, hull: 0x884422, trim: 0xeeeeee, coat: 0x225588 }, g = t.openSea.boat?.(spec) ?? boatGeometry(spec as Boat);
-        if (!(t.id === 'frostfjord' && kind === 1)) take(`${t.id} boat ${kind}`, g.getAttribute('position')!.array); // (the Viking kinds 0 and 1 are both longships)
+        take(`${t.id} boat ${kind}`, g.getAttribute('position')!.array);
       }
       if (t.openSea.ferry) take(`${t.id} ferry`, built((b) => t.ferry.boat(b)));
       (t.props.moored ?? []).forEach((fn, i) => take(`${t.id} moored ${i}`, built(fn)));
