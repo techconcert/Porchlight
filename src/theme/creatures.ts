@@ -876,6 +876,32 @@ const raven = (flying = false): Creature => {
   };
 };
 
+/** Lantern Valley's raccoon dog (tanuki): round and low, a dark mask round the eyes, pale muzzle and brow, dark stockings, a thick ringed tail and its straw travelling hat pushed back off its face. */
+const tanuki = (): Creature => {
+  const q = quad({ len: 0.11, w: 0.084, h: 0.08, hip: 0.052, head: 0.072, up: 0.085, reach: 0.034, muzzle: 0.028, snout: 0.024, rump: 0.01 });
+  const fur = col(0x8c6a4c), cream = col(0xf6ead2), dark = col(0x32231d), straw = col(0xe6c468);
+  return {
+    body: q.body, neck: q.neck, coat: fur, belly: cream, fine: true,
+    paint: (k, p, up, s) => {
+      if (s <= 5.2) return mixc(mixc(k, cream, smooth(0, -0.6, up)), dark, smooth(2.2, 3, s) * smooth(4.4, 3.4, s) * smooth(0.2, 0.7, up) * 0.6); // pale belly, a dark saddle over the shoulders
+      const eye = Math.hypot((Math.abs(p[0]) - 0.036) * 0.75, p[1] - q.hy + 0.002);
+      const face = mixc(k, cream, Math.max(smooth(q.hy - 0.014, q.hy - 0.03, p[1]), smooth(7.1, 7.9, s), smooth(q.hy + 0.02, q.hy + 0.034, p[1]) * smooth(5.6, 6.2, s)));
+      return mixc(face, dark, smooth(0.038, 0.026, eye));
+    },
+    legs: { hip: 0.052, r: 0.025, x: 0.048, front: 0.038, hind: -0.04, colour: dark, foot: dark },
+    extra: (c) => {
+      c.eyes(6.5, 0.74, 0.0135); nose(c, 0.013);
+      ears(c, { s: 5.5, a: 1.3, len: 0.034, w: 0.027, out: 0.032, colour: dark, inner: cream });
+      // a woven hat sitting back on the crown: wide brim, red band, round top
+      const y = q.hy + 0.062, z = q.hz - 0.024;
+      c.ball([0, y, z], [0.068, 0.009, 0.066], mulc(straw, 0.86), 1.2);
+      c.ball([0, y + 0.01, z - 0.004], [0.044, 0.016, 0.044], col(0xc03a24), 1.2);
+      c.ball([0, y + 0.018, z - 0.006], [0.038, 0.028, 0.038], straw, 1.2);
+      tail(c, [[0, 0, 0.02], [0, 0.006, -0.035], [0, 0.026, -0.07], [0, 0.052, -0.092], [0, 0.07, -0.098]], [0.03, 0.048, 0.052, 0.04, 0.024], (t) => (t > 0.78 ? dark : mixc(fur, dark, smooth(0.4, 0.55, Math.sin(t * 19)))));
+    },
+  };
+};
+
 /** Wildwood's species in the order of `residents.species` (household kinds), then the herd animals that are not households. */
 export const WILD = ['fox', 'rabbit', 'badger', 'hedgehog', 'squirrel', 'beaver', 'deer', 'otter', 'owl', 'mole', 'boar', 'bear'] as const;
 export type WildName = (typeof WILD)[number];
@@ -888,6 +914,7 @@ export const CREATURES = {
   dog, sheep: () => sheep(), lamb: () => sheep(true), pig, reindeer: () => reindeer(),
   dragon, hen: () => hen(0xf4efe2), 'hen-brown': () => hen(0xb8622c),
   seal, raven: () => raven(), 'raven-flying': () => raven(true),
+  tanuki, koi: () => fish(col(0xfbf6ec), col(0xfff2dc), col(0xf2641e), 0.3), 'koi-gold': () => fish(col(0xfcb528), col(0xffe6a0), col(0xfbf6ec), 0.27),
 } satisfies Record<string, () => Creature>;
 export type CreatureName = keyof typeof CREATURES;
 
