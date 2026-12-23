@@ -5,7 +5,7 @@ A small, cozy web town-builder, played in worlds. All nine worlds are playable: 
 ![Porchlight Bay, a generated island town in the late afternoon](docs/pictures/hero.jpg)
 
 ## Worlds
-The game opens with a short intro splash (a porch lamp warming up), then a world picker with a card for each world: art, name, a one-line pitch and a ribbon for its status. Pick a card and press Play (or Continue when you have played before). About this world shows what to expect. On a phone the picker is one large card you swipe. The Worlds entry in the menu returns to the picker, and your town is saved first. Each world has its own autosave, memory book and beach finds.
+The game opens with a short intro splash (a porch lamp warming up), then a painted map of all nine worlds. Point at, tap or arrow-key to a world to select it; the panel at the bottom shows its name, one sentence and Play (or Continue for the world you played last). A tap on the selected world plays too, and the map zooms into that land while it loads. On a phone held upright the map swipes sideways. The Worlds entry in the menu returns to the map, and your town is saved first. Each world has its own autosave, memory book and beach finds. The picture and each world's place on it are in `src/ui/worldmap.ts`.
 
 **The worlds** (all free, nothing is locked):
 - **Porchlight Bay**: the island town described below.
@@ -95,7 +95,7 @@ npm run build        # typecheck, then production build to dist/
   - World checks: `r10-hearthmoor.mjs`, `r10-frostfjord.mjs`, `r10-sea.mjs`, `r10-review.mjs`, `r11-oasis.mjs`, `r11-sites.mjs`, `r12-cloud.mjs`, `r12-mars.mjs`, `r12-sweep.mjs`, `r13-kelp.mjs`, `r13-lantern.mjs`, `r13-reddust.mjs`, `r13-tubes.mjs`, `r13-wild.mjs`, and `r9-proof.mjs` (the developer-only proof world).
   - `r14-session.mjs`: a player's session in every world by real pointer events (mouse landscape and touch portrait). `r14-random.mjs`: seeded random towns built with the player's tools, checked for faults, with a contact sheet per world.
   - `r14-cloud.mjs`: Cloudrest islands and sky bridges. `r14-people.mjs`: turnaround sheets of people, animals and vehicles. `standing.mjs`: nobody stands inside or above something. `outside.mjs`: how many residents are out by the hour. `budget.mjs`: draw calls and triangles.
-- `scripts/` holds the picker card art generator (`world-card.mjs`). `e2e/holes.mjs` checks the built town for gaps and holes.
+- `e2e/holes.mjs` checks the built town for gaps and holes.
 
 ## Controls
 | Input | Action |
@@ -131,7 +131,7 @@ src/
   beach.ts    wires up the beach finds
   theme/      the world registry and one folder per world (bay/, hearthmoor/, frostfjord/, lantern/, oasis/, cloud/, reddust/, kelp/, wildwood/): palette, building kit, props, vehicles, residents, sound, tools and text
   audio/      ambient soundscape and chimes (WebAudio, synthesized) and the background music player (track in public/audio/)
-  grid/ modules/ render/ town/ input/ ui/ sim/   (ui/ holds the splash and world picker)
+  grid/ modules/ render/ town/ input/ ui/ sim/   (ui/ holds the splash and world map)
 e2e/          browser check scripts and the visual audit harness (see Testing)
 docs/         visual guide, engine notes, specs, QA results and style references
 ```

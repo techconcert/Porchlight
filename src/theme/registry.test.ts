@@ -4,11 +4,11 @@ import { allWorldsFlag, worldAccess } from './access';
 import { chooseWorld } from './boot';
 
 describe('registry', () => {
-  it('lists the nine worlds, the Bay first, with three highlights each and unique ids', () => {
+  it('lists the nine worlds, the Bay first, with a sentence each and unique ids', () => {
     expect(WORLDS.filter((w) => w.id !== 'proof').map((w) => w.id)).toEqual(['bay', 'reddust', 'kelp', 'lantern', 'hearthmoor', 'oasis', 'frostfjord', 'cloudrest', 'wildwood']);
     expect(WORLDS[WORLDS.length - 1]!.id).toBe('proof'); // (the developer world is last: the island-code index order is append-only)
     expect(new Set(WORLDS.map((w) => w.id)).size).toBe(10);
-    for (const w of WORLDS) { expect(w.name.length).toBeGreaterThan(2); expect(w.pitch.length).toBeGreaterThan(10); expect(w.highlights).toHaveLength(3); expect(w.accent).toBeGreaterThan(0); }
+    for (const w of WORLDS) { expect(w.name.length).toBeGreaterThan(2); expect(w.pitch.length).toBeGreaterThan(10); expect(w.pitch.length).toBeLessThanOrEqual(60); expect(w.accent).toBeGreaterThan(0); }
     expect(world('bay').name).toBe('Porchlight Bay');
     expect(world('bay').music?.title).toBe('Noon By The Bay');
     expect(WORLDS.filter((w) => w.music)).toHaveLength(1);
