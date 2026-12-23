@@ -21,11 +21,11 @@ export interface Picture {
 
 const LANDSCAPE: Picture = {
   src: 'art/map.webp', w: 1920, h: 1080, keep: [140, 90, 1780, 880],
-  tiny: 'data:image/webp;base64,UklGRsoAAABXRUJQVlA4IL4AAABwBACdASoYAA4APrVInkmnJCKhMAgA4BaJZgCdMoMYAEZ590BE7OWuYUg2AAD43o7STNnOO1UKxpO5LcQytQ8Jf7YT8WAd2l8YqIjh6hdh0Me2KQuUNck0fLaTOC6FpLAWie0QKgRWbHqciaTbs9lfDT+eNLlN5mBn27Roc2juPqKElHDI4Rw2a9FchmJcmFYuABsjinDJ8ZYkPoZBB1j3mE5csV0dmjMy90JE8FTk9zOPg9XUcx3wFnGwAAAA',
+  tiny: 'data:image/webp;base64,UklGRtAAAABXRUJQVlA4IMQAAABwBQCdASoYAA4APrVInkmnJCKhMAgA4BaJaACdMoMYLJnz9FkyleAML5ubYSduTIfd15oyAPjejsQumY37HT94FmDFmrH9wWMfyzG3KoxdBg6h7r0bICbb5l+oP585KD9/dTAQCDDFbbVKhRLyD5wV76aQrDYb3Sv2+5QZI/iJ7HNaT69H2VucQRm6SOAtPRmaOE3BHbZnA2TgX8uTLS5T54yaMJmr//eLx6zEHue4cSlDigZwDT1+dWvAOMym2gFyDAAA',
   places: {
     frostfjord: { label: [290, 430], area: [[0, 230], [200, 215], [420, 240], [620, 290], [600, 350], [480, 385], [300, 420], [60, 430], [0, 380]] },
     cloudrest: { label: [800, 290], area: [[645, 140], [720, 105], [900, 90], [1000, 100], [1190, 125], [1265, 200], [1240, 250], [1080, 250], [1060, 300], [980, 325], [900, 290], [880, 240], [730, 215], [650, 165]] },
-    reddust: { label: [1668, 385], area: { ellipse: [1668, 232, 130, 130] } },
+    reddust: { label: [1533, 388], area: { ellipse: [1533, 236, 130, 130] } },
     lantern: { label: [330, 715], area: [[60, 560], [80, 440], [200, 420], [330, 400], [420, 450], [600, 460], [630, 560], [600, 690], [520, 700], [420, 670], [300, 730], [100, 700], [60, 620]] },
     hearthmoor: { label: [940, 525], area: [[660, 420], [740, 380], [900, 330], [1050, 350], [1200, 420], [1220, 520], [1180, 700], [1050, 740], [850, 740], [680, 690], [640, 560]] },
     oasis: { label: [1575, 690], area: [[1320, 470], [1420, 420], [1560, 415], [1700, 450], [1820, 480], [1830, 600], [1770, 640], [1650, 670], [1430, 670], [1340, 600]] },
@@ -35,15 +35,20 @@ const LANDSCAPE: Picture = {
   },
 };
 
-// (a stand-in cut from the landscape painting until the portrait one is painted)
-const oval = (x: number, y: number): Place => ({ label: [x, y], area: { ellipse: [x, y, 170, 110] } });
+// (positions from the painter's designs/02p/places.json)
 const PORTRAIT: Picture = {
-  src: 'art/map-portrait.webp', w: 1080, h: 2160, keep: [45, 300, 1035, 1560],
-  tiny: 'data:image/webp;base64,UklGRoQAAABXRUJQVlA4IHgAAADwAwCdASoOABwAPrVInkmnJCKhMAgA4BaJQBWEEUk/wHjDxh4Li/UAAP7TAKIjVDKuiEmzqJlrw/hPBzyHeJVUhoALXil6DPJu/5r0xUmyg1Qwlve4TQtwTEA3hZdomufAWs0qG+sExLQkA4Jw+sDSKTg5NJ7PYAA=',
+  src: 'art/map-portrait.webp', w: 1080, h: 2160, keep: [60, 330, 1020, 1700],
+  tiny: 'data:image/webp;base64,UklGRs4AAABXRUJQVlA4IMIAAACQBACdASoOABwAPrVInkmnJCKhMAgA4BaJbACdMoCGACFBnq/xdXUfn2MziZgAzh94c34cw5yDctLBzHaZQFY96ISAidfVOZfkln5jTq/f4kmpHoJhuvKlOoptXUyA8FRvwLnEYrkrnNt1oaODkBIAQlKJTJXy6y98wugfMAJ3nWntQXl15erDklO1Qeen7hpYDnizPVarBFi9l3vtbSxWwJuu1swX/JU0lJvh4DNMwzGw3Mvxmxx0mrdcXFXmsovAAA==',
   places: {
-    frostfjord: oval(225, 520), cloudrest: oval(640, 350), reddust: oval(855, 560),
-    lantern: oval(225, 950), hearthmoor: oval(575, 820), oasis: oval(855, 1000),
-    bay: oval(225, 1300), kelp: oval(540, 1470), wildwood: oval(855, 1300),
+    frostfjord: { label: [230, 670], area: { ellipse: [250, 645, 240, 145] } },
+    reddust: { label: [822, 570], area: { ellipse: [822, 437, 177, 177] } },
+    cloudrest: { label: [762, 880], area: { ellipse: [780, 765, 275, 145] } },
+    lantern: { label: [215, 1110], area: { ellipse: [245, 975, 225, 175] } },
+    oasis: { label: [860, 1180], area: { ellipse: [820, 1055, 240, 135] } },
+    hearthmoor: { label: [590, 1290], area: { ellipse: [570, 1185, 180, 135] } },
+    bay: { label: [215, 1400], area: { ellipse: [250, 1337, 210, 137] } },
+    wildwood: { label: [900, 1420], area: { ellipse: [865, 1350, 200, 130] } },
+    kelp: { label: [540, 1630], area: { ellipse: [540, 1715, 540, 170] } },
   },
 };
 

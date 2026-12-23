@@ -1,12 +1,14 @@
 // R15 layouts (#232): every screen at phone, tablet and desktop sizes, checked automatically, with one contact sheet per world. `node e2e/r15-layouts.mjs [outDir]`; PORT, WORLDS, SIZES, CHROME_PATH.
+// One world at the six phone and tablet sizes is about ten minutes on a shared machine: PART=1 and PART=2 are halves of a few minutes each. Other worlds (WORLDS) and 1400x880 (SIZES) on request. The world picker has its own run, e2e/r15-picker.mjs.
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 
 const port = Number(process.env.PORT ?? 5193), out = process.argv[2] ?? '/mnt/project-files/r15/layouts', tmp = '/tmp/r15-layouts';
-const worlds = (process.env.WORLDS ?? 'hearthmoor,cloudrest,proof').split(',');
-const sizes = (process.env.SIZES ?? '360x640,390x844,844x390,932x430,768x1024,1024x768,1400x880').split(',');
+const worlds = (process.env.WORLDS ?? 'hearthmoor').split(',');
+const parts = ['360x640,390x844,844x390', '932x430,768x1024,1024x768'];
+const sizes = (process.env.SIZES ?? parts[process.env.PART - 1] ?? parts.join()).split(',');
 mkdirSync(out, { recursive: true }); mkdirSync(tmp, { recursive: true });
 const server = await createServer({ server: { port, watch: null, hmr: false }, logLevel: 'silent' });
 await server.listen();
@@ -126,6 +128,7 @@ for (const world of worlds) {
     for (const [state, enter, building] of STATES.filter(([s]) => (s !== 'props' || props) && (world !== 'proof' || s === 'default' || s === 'props'))) {
       await enter(page);
       const r = await inspect(page, { touch, inset: 0 });
+      if (state === 'props') { const n = await page.locator('#proptray button:visible').count(); if (n !== 5) fail(`${tag} props`, `${n} buttons in the tray`); }
       if (r.bad.length && w !== 1400) fail(`${tag} ${state}`, r.bad.slice(0, 6).join(' | '));
       if (phone && building) { console.log(`     ${tag} ${state} town ${Math.round(r.town * 100)}%`); if (r.town < 0.6) fail(`${tag} ${state}`, `town ${r.town.toFixed(2)}`); }
       await page.evaluate(() => { window.drawing = true; });
