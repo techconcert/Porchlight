@@ -10,8 +10,8 @@ const rock = col(0x444e5a), rockWarm = col(0x8a5642), foot = col(0x646a70), embe
 
 /** Chimneys of the two cluster shapes: [x, z, height, base radius]. Heights are 0.3 to 0.9 storey. */
 const SHAPES: readonly (readonly (readonly [number, number, number, number])[])[] = [
-  [[-0.04, -0.03, 0.55, 0.125], [0.17, 0.04, 0.36, 0.1], [-0.01, 0.18, 0.23, 0.085]],
-  [[-0.07, 0.02, 0.45, 0.12], [0.13, -0.06, 0.27, 0.092]],
+  [[-0.05, -0.04, 0.57, 0.145], [0.2, 0.04, 0.38, 0.115], [-0.01, 0.21, 0.25, 0.1]],
+  [[-0.08, 0.02, 0.47, 0.14], [0.15, -0.07, 0.29, 0.108]],
 ];
 
 function cluster(b: Builder, g: Builder, variant: number, lod: number): V[] {
@@ -32,7 +32,7 @@ function cluster(b: Builder, g: Builder, variant: number, lod: number): V[] {
 function layout(grid: Grid, occ: Occupancy, nbrs: number[][]): { clusters: PlacedVent[]; seams: PlacedSeam[] } {
   const P = grid.positions, clusters: PlacedVent[] = [], seams: PlacedSeam[] = [];
   const clear = (v: number) => !occ.hasRoad(v) && !occ.hasPier(v) && !occ.tubeMask(v) && occ.floors(v) === 0 && !grid.boundary[v];
-  const put = (x: number, y: number, a: number, b: number) => clusters.push({ x, y, yaw: rnd(a, b, 61) * 6.28, s: 0.82 + 0.34 * rnd(a, b, 62), variant: rnd(a, b, 63) < 0.55 ? 0 : 1 });
+  const put = (x: number, y: number, a: number, b: number) => clusters.push({ x, y, yaw: rnd(a, b, 61) * 6.28, s: 0.9 + 0.2 * rnd(a, b, 62), variant: rnd(a, b, 63) < 0.55 ? 0 : 1 });
   for (let v = 0; v < grid.vertexCount; v++) {
     if (!occ.hasRiver(v)) continue;
     const x = P[v * 2]!, y = P[v * 2 + 1]!, arms = nbrs[v]!.filter((n) => occ.hasRiver(n));

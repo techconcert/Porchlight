@@ -8,6 +8,7 @@ import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, Float32Buffer
 import type { Grid } from '../grid/grid';
 import { WATERLINE } from '../grid/seabed';
 import { Builder, V, mulc, blob, sweep, circleSec, col } from '../theme/geo';
+import { kelp, seaFan, staghorn } from '../theme/kelp/reef';
 import type { Surround } from './surround';
 import { uw, withCaustics } from './underwater';
 
@@ -59,8 +60,8 @@ function floorGeometry(grid: Grid, discRadius: number): BufferGeometry {
   return geo;
 }
 
-const rock = [col(0x7a8a86), col(0x6a7a78), col(0x8a9a94)], coral = [col(0xff8f80), col(0x9a8ae0), col(0xf08ab8), col(0x80d8d0)], grass = col(0x2f8a68), grassL = col(0x3fae80), fan = col(0xe8837a);
-/** Rocks, coral heads, sea grass and a few kelp-like tufts scattered on the flats (deterministic from the map seed's grid extent), merged into one mesh. */
+const rock = [col(0x7a8a86), col(0x6a7a78), col(0x8a9a94)], coral = [col(0xe4714c), col(0xe89a4e), col(0xd45c5c), col(0x9a62a8)];
+/** Rocks, corals, sea fans and kelp scattered on the flats (deterministic from the map seed's grid extent), merged into one mesh. */
 function decorGeometry(grid: Grid, discRadius: number): BufferGeometry {
   const b = new Builder(), ext = discRadius / 40, bnd = grid.seabed.bounds;
   const landDist = (x: number, y: number): number => {
@@ -75,9 +76,9 @@ function decorGeometry(grid: Grid, discRadius: number): BufferGeometry {
     const k = hash2(n, 8.3), s = 0.5 + 1.2 * hash2(n, 2.9), xf = b.xf;
     b.xf = (p: V) => [p[0] * s + x, p[1] * s - 0.02, p[2] * s + z];
     if (k < 0.34) { blob(b, [0, 0.07, 0], [0.22, 0.12, 0.18], (i) => mulc(rock[n % 3]!, 0.8 + 0.3 * (1 - i / 3)), { rows: 3, cols: 7 }); if (k < 0.1) blob(b, [0.16, 0.05, 0.07], [0.1, 0.07, 0.09], () => rock[(n + 1) % 3]!, { rows: 2, cols: 6 }); }
-    else if (k < 0.58) { const cc = coral[n % 4]!; for (let q = 0; q < 4; q++) { const aa = q * 1.6 + n, dd = q ? 0.13 : 0; blob(b, [Math.cos(aa) * dd, 0.07 + 0.04 * (q === 0 ? 1.4 : 0.8), Math.sin(aa) * dd], [0.1, 0.09, 0.1], (i) => mulc(cc, 0.82 + 0.3 * (1 - i / 3)), { rows: 3, cols: 7 }); } }
-    else if (k < 0.9) { for (let q = 0; q < 5; q++) { const aa = q * 2.1 + n, dd = 0.05 + 0.04 * (q % 3); sweep(b, [[Math.cos(aa) * dd, 0, Math.sin(aa) * dd], [Math.cos(aa) * (dd + 0.04), 0.15 + 0.05 * (q % 2), Math.sin(aa) * (dd + 0.04)], [Math.cos(aa) * (dd + 0.1), 0.28 + 0.06 * (q % 3), Math.sin(aa) * (dd + 0.1)]], circleSec(0.012, 4), (t) => mulc(q % 2 ? grass : grassL, 0.8 + 0.3 * t), { up: [0, 0, 1], round: 0.3, scale: (t) => 1 - 0.7 * t }); } }
-    else { sweep(b, [[0, 0, 0], [0, 0.1, 0]], circleSec(0.012, 5), () => rock[0]!, { up: [1, 0, 0], round: 0.3 }); blob(b, [0, 0.22, 0], [0.16 * (hash2(n, 1) > 0.5 ? 1 : 0.3), 0.13, 0.16 * (hash2(n, 1) > 0.5 ? 0.3 : 1)], () => fan, { rows: 2, cols: 8 }); }
+    else if (k < 0.54) staghorn(b, 0, 0, 1.3, coral[n % 3]!, n, 2);
+    else if (k < 0.64) seaFan(b, 0, 0, 1.3, coral[3]!, n, 2);
+    else kelp(b, 0, 0, 0.9 + 0.5 * hash2(n, 5.5), n, 2);
     b.xf = xf;
   }
   return b.geometry();

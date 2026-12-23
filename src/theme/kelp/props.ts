@@ -50,7 +50,7 @@ function sponge(b: Builder, x: number, z: number, s: number, lod: number, seed =
     if (lod < 2) blob(b, [px, h, pz], [r * 0.8, r * 0.25, r * 0.8], () => mulc(c, 0.4), { rows: 2, cols: lod ? 5 : 7 }); // the dark mouth
   }
 }
-/** A sea anemone: a fat foot with a crown of swaying tentacles, each with a bead tip (about 0.14 high at scale 1). */
+/** A sea anemone: a fat foot with a crown of swaying tentacles (about 0.14 high at scale 1). */
 function anemone(b: Builder, x: number, z: number, s: number, lod: number, seed = 0): void {
   const c = tentacle[seed % 3]!, foot = mulc(spongeC, 0.9);
   blob(b, [x, 0.035 * s, z], [0.06 * s, 0.04 * s, 0.06 * s], () => foot, { rows: 2, cols: lod ? 6 : 9 });
@@ -58,7 +58,6 @@ function anemone(b: Builder, x: number, z: number, s: number, lod: number, seed 
   for (let k = 0; k < n; k++) {
     const a = (k / n) * Math.PI * 2 + seed, r1 = 0.035 * s, r2 = (0.07 + 0.015 * rnd(seed, k)) * s, h = (0.12 + 0.03 * rnd(seed, k, 1)) * s;
     sweep(b, [[x + Math.cos(a) * r1, 0.06 * s, z + Math.sin(a) * r1], [x + Math.cos(a) * r2, 0.1 * s, z + Math.sin(a) * r2], [x + Math.cos(a) * r2 * 1.1, h + 0.04 * s, z + Math.sin(a) * r2 * 1.1]], circleSec(0.008 * s, lod ? 3 : 5), (t) => mulc(c, 0.85 + 0.3 * t), { up: [0, 1, 0], round: 0.5, scale: (t) => 1 - 0.5 * t });
-    if (lod === 0) blob(b, [x + Math.cos(a) * r2 * 1.1, h + 0.045 * s, z + Math.sin(a) * r2 * 1.1], [0.01 * s, 0.01 * s, 0.01 * s], () => mulc(c, 1.25), { rows: 2, cols: 5 });
   }
 }
 /** A giant clam: a wavy-edged grey shell half open, a bright blue or teal mantle between the valves (about 0.1 high at scale 1). `y` lifts it onto a surface. */

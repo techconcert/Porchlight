@@ -96,7 +96,7 @@ export function reefStyle(parts: ReefParts): YardStyle {
     greens: [[kelpDeep, kelpMid, kelpTip]], blooms: [], rock: 0x7c8c88, home: [], open: [], groves: 0, place: reef,
     own: {
       [YARD.bush]: (b, v, lod) => { if (v) brain(b, 3, lod); else staghorn(b, 0, 0, 1.15, orange, 2, lod); },
-      [YARD.hedge]: (b, _v, lod) => kelpStand(b, 1.25, 11, lod ? 2 : 1),
+      [YARD.hedge]: (b, _v, lod) => kelpStand(b, 1.4, 11, lod ? 2 : 1),
       [YARD.tuft]: (b, _v, lod) => seagrass(b, 4, lod),
       [YARD.flowers]: (b, v, lod) => seaFan(b, 0, 0, 1.15, v ? rose : violet, v + 1, lod * 2),
       [YARD.store]: (b, v, lod) => parts.sponge(b, 0, 0, 1.35, lod * 2, v),
