@@ -1,7 +1,7 @@
 import {
   AdditiveBlending, AmbientLight, BackSide, BufferGeometry, Color, DirectionalLight, DoubleSide, Fog, Float32BufferAttribute, HemisphereLight,
   LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshLambertMaterial, NeutralToneMapping, PCFShadowMap,
-  PerspectiveCamera, RingGeometry, Scene, SphereGeometry, Vector3, WebGLRenderer, MOUSE, TOUCH,
+  PerspectiveCamera, RingGeometry, Scene, SphereGeometry, Spherical, Vector3, WebGLRenderer, MOUSE, TOUCH,
 } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { LAND, type Grid } from '../grid/grid';
@@ -180,12 +180,34 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
    * island's central half spans the width. Runs on load and when the orientation flips, so it never fights the user's own orbit.
    */
   let portrait: boolean | null = null;
+  const touchDevice = window.matchMedia('(pointer: coarse)');
+  /** A phone starts close enough that a cell is this many px wide (and, looking down this steeply, over 32 px deep). */
+  const PHONE_CELL_PX = 42, PHONE_PITCH = 0.95;
+  function framePhone(h: number) {
+    let sum = 0, n = 0; // (mean distance between neighbouring vertices: one cell)
+    for (let q = 0; q < grid.quadCount; q++) for (let k = 0; k < 4; k++, n++) {
+      const a = grid.quads[q * 4 + k]!, b = grid.quads[q * 4 + ((k + 1) % 4)]!;
+      sum += Math.hypot(grid.positions[a * 2]! - grid.positions[b * 2]!, grid.positions[a * 2 + 1]! - grid.positions[b * 2 + 1]!);
+    }
+    place(((sum / n) * h) / (2 * Math.tan((camera.fov * Math.PI) / 360) * PHONE_CELL_PX), PHONE_PITCH);
+  }
+  /** Put the camera `dist` from its target, keeping the bearing; `pitch` is the angle below level (default: keep it). */
+  function place(dist: number, pitch?: number) {
+    const s = new Spherical().setFromVector3(camera.position.clone().sub(controls.target));
+    camera.position.copy(controls.target).add(new Vector3().setFromSphericalCoords(dist, pitch === undefined ? s.phi : Math.PI / 2 - pitch, s.theta));
+    controls.update();
+  }
+  // Turning a touch device scales the distance with the screen height, so things keep their size in px. `turned` remembers where it started, so turning back and forth never drifts.
+  let height = 0, turned: { d: number; h: number; set: number } | null = null;
+  function turn(h: number) {
+    const d = camera.position.distanceTo(controls.target);
+    if (!turned || Math.abs(d - turned.set) > 1e-3) turned = { d, h: height, set: 0 }; // (the player zoomed since the last turn)
+    place((turned.d * h) / turned.h);
+    turned.set = camera.position.distanceTo(controls.target);
+  }
   function frame() {
     const halfW = Math.atan(Math.tan((camera.fov * Math.PI) / 360) * camera.aspect);
-    const dist = Math.min((islandR * 0.5) / Math.sin(halfW), controls.maxDistance);
-    const az = Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z);
-    camera.position.copy(controls.target).add(new Vector3().setFromSphericalCoords(dist, Math.PI / 2 - 0.85, az));
-    controls.update();
+    place(Math.min((islandR * 0.5) / Math.sin(halfW), controls.maxDistance), 0.85);
   }
 
   function resize() {
@@ -194,8 +216,11 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     const narrow = camera.aspect < 1;
-    if (narrow && portrait !== true) frame();
+    if (!touchDevice.matches) { if (narrow && portrait !== true) frame(); }
+    else if (portrait === null) { if (Math.min(w, h) <= 500) framePhone(h); else if (narrow) frame(); }
+    else if (narrow !== portrait) turn(h);
     portrait = narrow;
+    height = h;
   }
   window.addEventListener('resize', resize);
   resize();

@@ -12,6 +12,7 @@ import { liftTerrain } from './town/raise';
 import { createScene } from './render/scene';
 import { attachPointer, buzz } from './input/pointer';
 import { createToolbar } from './ui/tools';
+import { trackToolbar } from './ui/layout';
 import { createLevelPicker } from './ui/levels';
 import { createTubeClearance, createTubeView } from './render/tubes';
 import { createDomeView } from './render/domes';
@@ -189,6 +190,7 @@ const shellsView = theme().build.shells ? createShellView(view.scene, () => w.to
 const levels = createLevelPicker(document.body);
 const propTray = createPropTray(document.body, () => { if (show) refreshHover(); });
 const toolbar = createToolbar(document.body, (t) => { bridgeFrom = -1; propTray.show(t === 'props'); levels.show(!!tubeRules && t === 'road'); colours.show(t === 'house' || t === 'shop' || t === 'paint'); tags.tool(t === 'paint'); refreshHover(); });
+trackToolbar();
 // R7 #74: names and shop signs
 const tags = createTags({ colours: document.querySelector<HTMLElement>('#colours')!, world: () => w, hour: () => clock.hour, changed: () => { sound.chime('paint'); share.changed(); } });
 
