@@ -11,7 +11,7 @@ export const TOOLS: { id: Tool; key: string; alt?: string[]; divider?: boolean }
   { id: 'pier', key: '4' },
   { id: 'river', key: '5', divider: true },
   { id: 'tree', key: '6' },
-  { id: 'props', key: 'P' },
+  { id: 'props', key: 'O' }, // (P is photo mode, ui/photo.ts)
   { id: 'field', key: '0' },
   { id: 'bridge', key: '0' },
   { id: 'raise', key: '7' },
@@ -38,7 +38,7 @@ const PROPS_BUTTON = { label: 'Props', icon: '<svg viewBox="0 0 24 24" width="24
 
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 
-/** Small bottom-centre tool switch (a theme may hide some tools: no button, and their keys do nothing) with icons (House, Shop | Road, Pier | River, Tree, Raise, Lower | Paint, Demolish); number keys follow toolbar order, X demolishes. */
+/** Small bottom-centre tool switch (a theme may hide some tools: no button, and their keys do nothing) with icons (House, Shop | Road, Pier | River, Tree, Props, Raise, Lower | Paint, Demolish); number keys follow toolbar order, X demolishes. */
 export function createToolbar(parent: HTMLElement, onChange: (t: Tool) => void) {
   const bar = document.createElement('div');
   bar.id = 'tools';
