@@ -139,7 +139,7 @@ The big change of Release 14. Tile, stone and plank detail moves from thousands 
 ## 10a. Story props
 
 - Same bar as buildings, people and animals: smooth forms, smooth-skinned actors, no facets at 4 units; camp fires use `theme/fire.ts`, shining parts set `Builder.glow`, puffs are small soft wisps.
-- Heights (a person is 0.38): bear 0.42 on four legs, fox 0.2 at the shoulder, gull 0.13, rabbit 0.13, owl 0.15, hen 0.12, hedgehog 0.09, songbird 0.05 to 0.06.
+- Heights (a person is 0.38): bear 0.6 on four legs, fox 0.2 at the shoulder, gull 0.13, rabbit 0.13, owl 0.15, hen 0.12, hedgehog 0.09, songbird 0.05 to 0.06.
 
 ## 11. World sheets
 

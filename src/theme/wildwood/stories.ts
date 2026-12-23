@@ -134,7 +134,7 @@ const campsite: StoryProp = {
   },
   cast: {
     ada: { person: ADA }, ben: { person: BEN },
-    bear: { beast: CREATURES.bear, scale: 1.25 },
+    bear: { beast: CREATURES.bear, scale: 1.78 },
     stickA: { thing: (b) => toaster(b) }, stickB: { thing: (b) => toaster(b) },
   },
   play(s) {
@@ -153,13 +153,13 @@ const campsite: StoryProp = {
         .walk(33.4, 34.4, [door, inside]).hide(34.5, 37);
     }
     // the bear ambles in, eats the lot, sits, burps and ambles off
-    const stand: Point = [sx * 0.6, PICNIC[1]];
-    s.actor('bear').walk(8, 14.6, [s.entry(), [sx * 1.25, PICNIC[1] + 0.05], stand]).look(0, PICNIC[1], 14.6).pose('eat', 15.2, 21.8)
-      .pose('sit', 22.2, 25.4).look(sx * 2, 2.4, 22.2).hop(23.9, 1).say('heart', 22.6).walk(25.6, 30.6, [[sx * 1.25, PICNIC[1]], s.entry()]);
+    const stand: Point = [sx * 0.78, PICNIC[1] + 0.14]; // (clear of the log's end when it sits)
+    s.actor('bear').walk(8, 14.6, [s.entry(), [sx * 1.4, PICNIC[1] + 0.14], stand]).look(0, PICNIC[1], 14.6).pose('eat', 15.2, 21.8)
+      .pose('sit', 22.2, 25.4).look(sx * 2, 2.4, 22.2).hop(23.9, 1).say('heart', 22.6).walk(25.6, 30.6, [[sx * 1.4, PICNIC[1]], s.entry()]);
     s.part('loaf').hide(17, 37); s.part('cheese').hide(19, 37); s.part('cake').hide(21, 37);
     for (let k = 15.6; k < 21.5; k += 0.8) s.puff(sx * 0.12, 0.14, PICNIC[1], k, 'dust');
     // the burp: a small green wisp curls up from the mouth and is gone
-    for (let k = 0; k < 3; k++) s.puff(sx * (0.12 - 0.04 * k), 0.34 + 0.05 * k, PICNIC[1], 23.9 + 0.3 * k, 'wisp');
+    for (let k = 0; k < 3; k++) s.puff(sx * (0.12 - 0.04 * k), 0.48 + 0.05 * k, PICNIC[1], 23.9 + 0.3 * k, 'wisp');
     s.sound('growl', 11); s.sound('burp', 23.9);
   },
 };
