@@ -401,18 +401,24 @@ function roofOf(cells: readonly RoofCellInfo[], warps: readonly Warp[], tier: nu
   };
   /** Drifted snow along a level ridge: an uneven band lying on both slopes, heavier here, thin there and dying out at the ends (a swept tube read as a white pipe). */
   const drifts = (path: readonly V3[], who: number | undefined): void => {
-    const step = far ? 0.5 : mid ? 0.25 : 0.12, pts: V3[] = [path[0]!];
+    const step = far ? 0.5 : mid ? 0.2 : 0.1, pts: V3[] = [path[0]!];
     for (let i = 0; i + 1 < path.length; i++) { const a = path[i]!, b = path[i + 1]!, n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[2] - a[2]) / step)); for (let k = 1; k <= n; k++) pts.push([a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n, a[2] + ((b[2] - a[2]) * k) / n]); }
-    const cross3 = pts.map((p, i): RV[] => {
+    const run = pts.map(() => 0);
+    for (let i = 1; i < pts.length; i++) run[i] = run[i - 1]! + Math.hypot(pts[i]![0] - pts[i - 1]![0], pts[i]![2] - pts[i - 1]![2]);
+    // Across the band: a rounded section, the edges thin on the slopes. Far away only the edges and the crest.
+    const across = far ? [-1, 0, 1] : [-1, -0.6, 0, 0.6, 1];
+    const rows = pts.map((p, i): RV[] => {
       const d = sub(pts[Math.min(pts.length - 1, i + 1)]!, pts[Math.max(0, i - 1)]!), l = Math.hypot(d[0], d[2]) || 1, sx = -d[2] / l, sz = d[0] / l;
-      const wave = (f: number) => 0.5 + 0.5 * Math.sin(p[0] * f + p[2] * f * 0.73) * Math.sin(p[2] * f * 0.61 - p[0] * f * 0.37 + 1.3), end = Math.min(1, Math.min(i, pts.length - 1 - i) / 2 + 0.25);
-      return [-1, 0, 1].map((side) => {
-        const w = side * end * (0.07 + 0.2 * wave(side < 0 ? 7.3 : 9.1)), x = p[0] + sx * w, z = p[2] + sz * w;
-        const y = side ? (surfY(x, z) ?? p[1] - 0.12) + 0.008 : p[1] + 0.052 + 0.045 * end * wave(5.2); // (over the ridge log)
-        return { ...rv([x, y, z], unit([sx * side * 0.6, 1, sz * side * 0.6]), side ? 0.96 : 1.04), o: who, snow: side ? 0.8 : 1 };
+      // (long, slow swells: a width that changed within a tile or two read as a saw blade)
+      const wave = (f: number) => 0.5 + 0.5 * Math.sin(p[0] * f + p[2] * f * 0.73) * Math.sin(p[2] * f * 0.61 - p[0] * f * 0.37 + 1.3);
+      const e = Math.min(1, Math.min(run[i]!, run[run.length - 1]! - run[i]!) / 0.22), end = Math.sqrt(0.08 + 0.92 * e * (2 - e)); // a round tip
+      return across.map((side) => {
+        const w = side * end * (0.1 + 0.1 * wave(side < 0 ? 3.1 : 3.9)), x = p[0] + sx * w, z = p[2] + sz * w, a = Math.abs(side);
+        const on = surfY(x, z) ?? p[1] - 0.12, y = side ? on + (a < 1 ? 0.04 * end : 0.006) : p[1] + 0.052 + 0.02 * end * (1 + wave(2.3)); // (the crest over the ridge log)
+        return { ...rv([x, y, z], unit([sx * side * 0.8, 1, sz * side * 0.8]), a < 1 ? 1.04 : 0.95), o: who, snow: a < 1 ? 1 : 0.85 };
       });
     });
-    for (let i = 0; i + 1 < cross3.length; i++) for (const j of [0, 1]) { const a = cross3[i]![j]!, b = cross3[i + 1]![j]!, c = cross3[i + 1]![j + 1]!, d = cross3[i]![j + 1]!; push(a, b, c, [0, 1, 0]); push(a, c, d, [0, 1, 0]); }
+    for (let i = 0; i + 1 < rows.length; i++) for (let j = 0; j + 1 < across.length; j++) { const a = rows[i]![j]!, b = rows[i + 1]![j]!, c = rows[i + 1]![j + 1]!, d = rows[i]![j + 1]!; push(a, b, c, [0, 1, 0]); push(a, c, d, [0, 1, 0]); }
   };
   for (const ch of caps) if (ch.length >= 2) {
     const path = ch.map((v) => [surf.pos[v]![0], surf.pos[v]![1] + 0.012, surf.pos[v]![2]] as V3), who = vown[ch[ch.length >> 1]!];
