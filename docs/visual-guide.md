@@ -136,6 +136,11 @@ The big change of Release 14. Tile, stone and plank detail moves from thousands 
 - Animals: one strong shape each (long ears, big tail, hump, antlers), rounded body, expressive head, short legs that meet the ground. Smooth fur or feather shading with a lighter belly. Each kind has its own walk, idle and rest pose, and lives in small groups.
 - Vehicles: toy-like and chunky, big wheels that turn, a driver where it makes sense, rounded bodies, one accent colour. They lean slightly in bends, and slow down before stops.
 
+## 10a. Story props
+
+- Same bar as buildings, people and animals: smooth forms, smooth-skinned actors, no facets at 4 units; camp fires use `theme/fire.ts`, shining parts set `Builder.glow`, puffs are small soft wisps.
+- Heights (a person is 0.38): bear 0.42 on four legs, fox 0.2 at the shoulder, gull 0.13, rabbit 0.13, owl 0.15, hen 0.12, hedgehog 0.09, songbird 0.05 to 0.06.
+
 ## 11. World sheets
 
 Each sheet gives the promise, colours (dominant, support, accent), what must read in the play view, and the main faults to fix. Building facts and never-lists stay in `docs/specs/world-references.md` and `docs/specs/r10-references.md`.

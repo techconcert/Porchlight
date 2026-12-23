@@ -177,7 +177,7 @@ export function buildCreature(b: Builder, c: Creature, lod: number, fwd: Forward
         const x = sx * L.x, top = L.hip + L.r * 1.2, fr = L.r * (L.hoof ? 0.95 : 1.2), fh = fr * (L.hoof ? 0.8 : 0.62);
         tube([[x, top, z], [x, L.hip * 0.55 + fh * 0.4, z + (pair ? -1 : 1) * L.r * 0.15], [x, fh, z]], [L.r * 1.25, L.r, L.r * 0.86], L.colour);
         const foot = L.foot ?? L.colour;
-        if (L.claws && lod === 0) for (const d of [-0.55, 0, 0.55]) blob(b, [x + d * fr, fh * 0.55, z + fr * (1.62 - 0.2 * Math.abs(d))], [fr * 0.13, fr * 0.13, fr * 0.26], () => L.claws!, { rows: 4, cols: 6 });
+        if (L.claws && lod === 0) for (const d of [-0.55, 0, 0.55]) blob(b, [x + d * fr, fh * 0.55, z + fr * (1.45 - 0.2 * Math.abs(d))], [fr * 0.13, fr * 0.13, fr * 0.26], () => L.claws!, { rows: 4, cols: 6 });
         if (L.web) leaf([x, fh * 0.5, z - fr * 0.4], [x, fh * 0.35, z + fr * 2.6], fr * 1.6, fh * 0.45, foot, [0, 1, 0]);
         else blob(b, [x, fh, z + (L.hoof ? 0 : fr * 0.35)], [fr, fh, fr * (L.hoof ? 1 : 1.3)], () => foot, { rows: [5, 3, 2][lod]!, cols: [10, 7, 5][lod]! });
       }

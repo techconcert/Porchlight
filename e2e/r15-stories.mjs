@@ -28,6 +28,10 @@ for (let i = 0; i < props.length; i++) {
   if (only && !only.includes(i)) continue;
   const s = await f.page.evaluate((i) => { const h = window.porchlight.stories; for (const p of h.list) h.remove(p.v); const v = h.place(i); return h.list.find((p) => p.v === v) ?? null; }, i);
   if (!s) { console.log(`prop ${i}: no spot`); continue; }
+  // let the birds leave the trees the stage has cleared (with the clock stopped they would hang in the air over the scene)
+  await f.page.evaluate(() => { window.porchlight.clock.speed = 4; });
+  await f.wait(5000);
+  await f.page.evaluate(() => { window.porchlight.clock.speed = 0; });
   const night = s.id === 'mushroomring';
   for (const [name, dist, crop, hour] of [['play', 34, 300, 12], ['close', 8, 360, 12], ...(night ? [['night', 34, 300, 22]] : [])]) {
     await f.at(hour);
