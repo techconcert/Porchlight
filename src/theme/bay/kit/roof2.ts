@@ -119,10 +119,16 @@ export function weldSurface(cells: readonly RoofCellInfo[], warps: readonly Warp
       // Which way the patch falls: along s or along t (a hip: each side of the diagonal falls its own way).
       const dS = Math.abs(at(0, 0)[1] - at(nS, 0)[1]), dT = Math.abs(at(0, 0)[1] - at(0, nT)[1]);
       const fallsS = (s: number, t: number) => (S.eaveS && S.eaveT ? s > t : S.eaveS ? true : S.eaveT ? false : S.upS ? true : S.upT ? false : dS >= dT);
+      // Pan tiles (eastern) are bare columns that must run down the slope: count them in world metres along the patch's eave edge, not along its own axes, which lean on a skewed quad.
+      // A straight eave then carries straight, evenly spaced columns over any number of cells.
+      const level = (alongS: boolean): [number, number] => { const p = alongS ? at(nS, 0) : at(0, nT), q = at(nS, nT), l = plan(p, q) || 1; return [(q[0] - p[0]) / l, (q[2] - p[2]) / l]; };
+      const pan = extras().eastern ? [level(false), level(true)] : null;
       const coord = (a: number, b: number, alongS: boolean): [number, number] => {
         const s = (a / nS) * S.sMax, t = (b / nT) * S.tMax;
         if (cone) return [(Math.atan2(t, s) / (Math.PI / 2)) * across(Ls * 0.9), (1.5 - Math.max(s, t, (s + t) * 0.7071)) * Math.hypot(Ls, at(0, 0)[1] - at(nS, 0)[1])];
-        return alongS ? [t * across(Lt), vS[b]![a]!] : [s * across(Ls), vT[a]![b]!];
+        const v = alongS ? vS[b]![a]! : vT[a]![b]!;
+        if (pan) { const [ex, ez] = pan[alongS ? 1 : 0]!; return [at(a, b)[0] * ex + at(a, b)[2] * ez, v]; }
+        return alongS ? [t * across(Lt), v] : [s * across(Ls), v];
       };
       const add = (n: [number, number][]) => {
         const [p, q, r] = n.map(([a, b]) => id[a]![b]!) as [number, number, number];
