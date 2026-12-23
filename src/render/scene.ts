@@ -123,6 +123,7 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   const hover = new Mesh(hoverGeo, hoverMat);
   hover.frustumCulled = false;
   hover.renderOrder = 10;
+  hover.visible = false; // (an empty glow still costs two draw calls: transparent, both sides)
   scene.add(hover);
 
   // A fingertip covers a whole cell at the phone's zoom: under a finger a thin halo of fixed screen size rings the glowing cell (drawn over everything).
@@ -234,6 +235,7 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
       halo.scale.setScalar(camera.position.distanceTo(halo.position) * Math.tan((camera.fov * Math.PI) / 360) * 2 * HALO_PX / window.innerHeight);
       haloMat.color.copy(hoverMat.color);
     }
+    hover.visible = v >= 0;
     if (v < 0) {
       hoverGeo.setDrawRange(0, 0);
       return;
@@ -356,7 +358,7 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
     buildGround();
     sea.setGrid(g);
     hoverGeo.setDrawRange(0, 0);
-    halo.visible = false;
+    hover.visible = halo.visible = false;
   }
 
   /**
