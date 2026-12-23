@@ -224,4 +224,82 @@ const oddHatch: StoryProp = {
   },
 };
 
-export const reddustStories: StoryKit = { props: [supplyDrop, oddHatch] };
+// ---------------------------------------------------------------------------------------------- golf tee
+const TEE: Point = [-0.5, 0.45], DOME: Point = [0.55, -0.6], DR = 0.4, BR = 0.045;
+/** A silver-white pressure dome on a graphite ring, seamed, with a lamp on top: what the ball pings off. */
+function domelet(b: Builder, lod: number): void {
+  const [x, z] = DOME, n = lod === 2 ? 8 : lod ? 12 : 24, R = lod === 2 ? 3 : lod ? 4 : 8;
+  drum(b, DOME, 0, 0.07, DR + 0.035, DARK, n);
+  b.add(Array.from({ length: R + 1 }, (_, i) => { const th = (i / R) * Math.PI / 2; return Array.from({ length: n }, (_, j): V => [x + Math.cos((j / n) * TAU) * DR * Math.cos(th), 0.06 + DR * 0.92 * Math.sin(th), z + Math.sin((j / n) * TAU) * DR * Math.cos(th)]); }), (i, j) => mulc(WHITE, (j % (n / 4) === 0 ? 0.68 : 0.94) * (i === 2 ? 0.8 : 1)), { wrapJ: true, inside: [x, 0, z] });
+  drum(b, DOME, 0.06 + DR * 0.9, 0.06 + DR * 0.92 + 0.05, 0.07, ORANGE, lod ? 6 : 12);
+  if (lod < 2) for (const a of [1.2, 2.2]) ball(b, [x + Math.cos(a) * DR * 0.93, 0.2, z + Math.sin(a) * DR * 0.93], [0.06, 0.06, 0.035], CYAN, 4, 8);
+}
+/** A round green mat, the bag of clubs and a tall flag. */
+function teeing(b: Builder, lod: number): void {
+  const [x, z] = TEE, n = lod === 2 ? 8 : lod ? 14 : 26;
+  drum(b, [x + 0.08, z], 0, 0.02, 0.3, col(0x2fa866), n);
+  if (lod < 2) { rod(b, [x + 0.2, 0.01, z], [x + 0.2, 0.05, z], 0.018, WHITE); if (lod === 0) drum(b, [x + 0.08, z], 0.014, 0.024, 0.23, col(0x3cbc74), n); }
+  const bx = x - 0.24, bz = z - 0.22;
+  sweep(b, [[bx, 0, bz], [bx - 0.02, 0.17, bz], [bx - 0.045, 0.34, bz]], circleSec(0.08, lod ? 7 : 14), (t) => (t > 0.9 || t < 0.1 ? DARK : ORANGE), { up: [0, 0, 1], round: 0.3 });
+  if (lod < 2) for (const [dx, dz, h] of [[-0.03, 0.02, 0.17], [0.02, -0.02, 0.13], [-0.01, -0.03, 0.2]] as const) { rod(b, [bx - 0.045 + dx, 0.32, bz + dz], [bx - 0.08 + dx * 2, 0.34 + h, bz + dz * 2], 0.016, STEEL); ball(b, [bx - 0.08 + dx * 2, 0.34 + h, bz + dz * 2], [0.035, 0.028, 0.024], mulc(STEEL, 1.3), 4, 7); }
+  // the flag
+  const fx = -0.8, fz = -0.45;
+  rod(b, [fx, 0, fz], [fx, 0.9, fz], 0.028, WHITE);
+  const W = lod === 2 ? 2 : 8;
+  b.add([0, 1].map((i) => Array.from({ length: W + 1 }, (_, j): V => { const u = j / W; return [fx + u * 0.38, 0.88 - i * 0.24 * (1 - u * 0.75) - u * 0.04, fz + 0.045 * Math.sin(u * 7)]; })), (_i, j) => mulc(RED, 1 + 0.15 * Math.sin((j / W) * 7)), { out: [0, 0, 1] });
+  ball(b, [fx, 0.92, fz], 0.032, GOLD, 4, 8);
+}
+/** The club, held at its grip (the origin): a shaft down and forward to a fat head. */
+function club(b: Builder): void {
+  rod(b, [0, 0.02, 0], [0, -0.13, 0.11], 0.018, STEEL);
+  ball(b, [0.02, -0.14, 0.12], [0.05, 0.026, 0.032], GOLD, 5, 9);
+}
+/** The fetch rover: a low orange tray on four fat wheels with a camera mast and a scoop, facing +z. */
+function fetcher(b: Builder, lod: number): void {
+  const n = lod ? 8 : 14;
+  sweep(b, [[0, 0.11, -0.14], [0, 0.11, 0], [0, 0.11, 0.14]], squircle(1, lod ? 2 : 4).map(([u, v]): [number, number] => [u * 0.11, v * 0.05]), () => ORANGE, { up: [0, 1, 0], round: 0.6 });
+  for (const s of [-1, 1]) for (const z of [-0.11, 0.11]) { sweep(b, [[s * 0.11, 0.065, z], [s * 0.17, 0.065, z]], circleSec(0.065, n), () => DARK, { up: [0, 1, 0], round: 0.5 }); ball(b, [s * 0.172, 0.065, z], [0.012, 0.028, 0.028], WHITE, 4, 8); }
+  rod(b, [-0.05, 0.14, -0.08], [-0.05, 0.3, -0.08], 0.022, STEEL);
+  ball(b, [-0.05, 0.33, -0.07], [0.055, 0.042, 0.045], WHITE, 5, 9);
+  ball(b, [-0.05, 0.33, -0.025], 0.022, CYAN, 4, 7);
+  for (const s of [-1, 1]) rod(b, [s * 0.055, 0.11, 0.14], [s * 0.04, 0.05, 0.23], 0.022, STEEL);
+}
+const golfTee: StoryProp = {
+  id: 'golftee', label: 'Golf tee', cells: 1, where: 'land', rest: [80, 170], length: 30,
+  icon: icon('M10 21V3l8 3-8 4M6 21h9M16 17.5a1 1 0 1 0 2 0 1 1 0 0 0-2 0z'),
+  build(b, { lod }) { teeing(b, lod); domelet(b, lod); },
+  moving: {
+    ball(b) { ball(b, [TEE[0] + 0.2, 0.05 + BR, TEE[1]], BR, WHITE, 8, 12); },
+  },
+  cast: { golfer: { person: redCast[0]! }, pal: { person: redCast[1]! }, rover: { thing: (b) => fetcher(b, 0) }, iron: { thing: club } },
+  play(s, t) {
+    const [x, z] = TEE, home: V = [x + 0.2, 0.05 + BR, z];
+    const g = s.actor('golfer'), pal = s.actor('pal'), stand: Point = [x + 0.02, z + 0.06];
+    g.walk(0.2, 4, [s.entry(), [x + 0.1, z + 0.4], stand]).look(home[0], home[2], 4).hold('iron', 0, 30);
+    // two waggles, a long look, and the swing: a full turn with a hop
+    g.pose('point', 4.8, 5.4).pose('point', 5.8, 6.4).pose('reach', 7, 8.6).spin(8.6, 9.1, 1).hop(8.7, 1);
+    pal.walk(0.6, 4.4, [s.entry(undefined, 0.4), [0.3, 0.75]]).look(x, z, 4.4);
+    // the ball: a slow tall arc, over everything, ping off the top of the dome, up again and down behind it
+    const top: V = [DOME[0], 0.06 + DR * 0.92 + 0.05 + BR, DOME[1]], land: V = [-0.02, BR, -0.78];
+    const arc = (a: V, c: V, t0: number, t1: number, h: number): V => { const u = Math.min(1, Math.max(0, (t - t0) / (t1 - t0))); return [a[0] + (c[0] - a[0]) * u, a[1] + (c[1] - a[1]) * u + 4 * h * u * (1 - u), a[2] + (c[2] - a[2]) * u]; };
+    const rest: Point = [land[0], land[2]];
+    const p = t < 8.9 ? home : t < 13.4 ? arc(home, top, 8.9, 13.4, 1.25) : t < 16 ? arc(top, land, 13.4, 16, 0.55) : t < 23.8 ? arc(land, land, 16, 17, 0.16) : home;
+    s.sound('whoosh', 8.9); s.sound('bonk', 13.4); s.puff(top[0], top[1], top[2], 13.4, 'spark'); s.puff(land[0], 0.02, land[2], 16, 'dust');
+    g.look(DOME[0], DOME[1], 9.4).say('question', 10).say('alarm', 13.5);
+    pal.look(DOME[0], DOME[1], 9.4).say('happy', 9.8).say('alarm', 13.6).hop(13.6, 1);
+    // the rover trundles in, scoops the ball up and brings it back to the tee
+    const r = s.actor('rover'), grab: Point = [rest[0], rest[1] + 0.21], drop: Point = [home[0] + 0.22, home[2]];
+    r.walk(16.4, 19.6, [s.entry(), [0.75, 0.1], [rest[0], 0.05], grab]).look(rest[0], rest[1], 19.6).hop(20, 1)
+      .walk(20.8, 23.6, [[0, 0.1], [0.2, z], drop]).look(x, z, 23.6).hop(24, 2).say('music', 24);
+    const nose: V = [0, 0.085, 0.21];
+    s.part('ball').move(0, 0, p[0] - home[0], p[1] - home[1], p[2] - home[2]);
+    if (t >= 20.2 && t < 23.8) s.part('ball').follow('rover', 20.2, 23.8, nose);
+    g.look(grab[0], grab[1], 17).look(drop[0], drop[1], 22.5).say('heart', 24.2);
+    bounce(g, 24.3, 2);
+    bounce(pal.look(drop[0], drop[1], 23).pose('cheer', 24, 27), 24.6, 2, 0.4);
+    g.walk(26.9, 29.6, [[x + 0.2, z + 0.4], s.entry()]); pal.walk(27, 29.8, [s.entry(1.2, 0.4), s.entry(undefined, 0.4)]);
+    r.walk(27.2, 29.9, [[0.5, 0.7], s.entry(undefined, -0.3)]);
+  },
+};
+
+export const reddustStories: StoryKit = { props: [supplyDrop, oddHatch, golfTee] };
