@@ -1,5 +1,6 @@
 // Draw calls and triangles against the budget (<= 160 calls, <= 1.0M triangles): the town and cameras of r7-perf-review `frames`, far and mid, at noon and 22h, in about a minute.
 // TUBES=30 lays that many tube cells first (worlds with tubes); VENTS=30 as many river cells (vent lines).
+// PROPS=1 stands all of the world's story props and runs the two with the heaviest scenes.
 // Run: WORLD=bay PORT=5183 CHROME_PATH=/opt/pw-browsers/chromium node e2e/budget.mjs   (WORLD takes a comma-separated list; exit code 1 when one is over)
 import { launch } from './fixtures.mjs';
 
@@ -14,6 +15,34 @@ for (const world of (process.env.WORLD ?? 'bay').split(',')) {
   const vents = await page.evaluate((n) => { const p = window.porchlight, { grid, occ } = p; let laid = 0; for (let v = 0; v < grid.vertexCount && laid < n; v++) if (!grid.boundary[v] && Math.hypot(grid.positions[v * 2], grid.positions[v * 2 + 1]) < 16 && !occ.hasRiver(v) && p.edit(v, 'add', () => occ.addRiver(v))) laid++; return laid; }, +(process.env.VENTS ?? 0));
   if (vents) console.log(world, 'river cells', vents);
   await wait(8000); // walkers and cars come out
+  if (process.env.PROPS) {
+    await view(...CAMS.mid); // scenes are built only where they can be seen
+    const ids = await page.evaluate(() => {
+      const { stories: h, grid, occ, edit } = window.porchlight, P = grid.positions, defs = h.props();
+      for (const s of h.list) h.remove(s.v);
+      const all = Array.from({ length: grid.vertexCount }, (_, k) => k), far = (u) => Math.hypot(P[u * 2], P[u * 2 + 1]), mid = [...all].sort((a, b) => far(a) - far(b));
+      return defs.map((def, i) => {
+        if (def.where === 'stream') for (const u of all.filter((u) => Math.abs(P[u * 2] - 6) < 1 && Math.abs(P[u * 2 + 1]) < 5)) edit(u, 'add', () => occ.addRiver(u));
+        let v = def.where === 'beach' || def.where === 'edge' || def.id === 'sandcastle' ? all.filter((k) => grid.terrain[k] === 0 && Math.abs(P[k * 2]) < 8).sort((a, b) => P[a * 2 + 1] - P[b * 2 + 1]).find((k) => h.add(k, i)) ?? -1 : h.place(i);
+        if (v < 0) for (const u of mid.slice(0, 60)) { if (!edit(u, 'add', () => occ.addHouse(u))) continue; v = h.place(i); if (v >= 0) break; }
+        return { i, v, id: def.id, length: def.length };
+      });
+    });
+    const missing = ids.filter((s) => s.v < 0).map((s) => s.id);
+    if (missing.length) { over = true; console.log(world, 'props without a spot', missing); }
+    const stand = ids.filter((s) => s.v >= 0);
+    for (const s of stand) { // weigh each scene by itself, then put the prop back at rest
+      await page.evaluate(([v, t]) => window.porchlight.stories.hold(v, t), [s.v, s.length * 0.5]);
+      await wait(1200);
+      s.tri = await page.evaluate(() => window.porchlight.stories.triangles().scenes[0] ?? 0);
+      await page.evaluate(([v, i]) => { const h = window.porchlight.stories; h.remove(v); h.add(v, i); }, [s.v, s.i]);
+      await wait(300);
+    }
+    const two = [...stand].sort((a, b) => b.tri - a.tri).slice(0, 2);
+    for (const s of two) await page.evaluate(([v, t]) => window.porchlight.stories.hold(v, t), [s.v, s.length * 0.5]);
+    await wait(1500);
+    console.log(world, 'props', stand.length, 'scenes', stand.map((s) => `${s.id}:${s.tri}`).join(' '), 'held', two.map((s) => s.id).join('+'), JSON.stringify(await page.evaluate(() => window.porchlight.stories.triangles())));
+  }
   for (const hour of [12, 22]) for (const [name, [pos, target]] of Object.entries(CAMS)) {
     await view(pos, target); await at(hour); await wait(700);
     await page.evaluate(() => window.porchlight.town.flush()); await wait(1500);
