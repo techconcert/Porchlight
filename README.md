@@ -66,14 +66,16 @@ npm run build        # typecheck, then production build to dist/
 - Browser scripts in `e2e/` drive the running game through playwright-core. Set `CHROME_PATH` to a Chromium (software GL, so each takes minutes) and see the header of each script for its arguments and output folder (under `/mnt/project-files/`). Shared helpers are in `e2e/fixtures.mjs`.
   - `r5-audit.mjs <tag> [--dry] [--port=N]`: the visual audit matrix (Bay parity baseline) into `docs/qa/r5-audit/<tag>/`; `contact-sheet.py <tag>` makes contact sheets. Method and findings: [docs/qa/r5-audit.md](docs/qa/r5-audit.md). The `docs/qa/r5-audit/` folder is gitignored.
   - `views.mjs` (`WORLD=<id>`): the fixed views of the visual guide section 13 for one world, a contact sheet and the saturation and value numbers of the noon and night views.
-  - `r7-perf-review.mjs <frames|cpu|gen|parts|leak|load|shots>`: the performance and memory method; results in [docs/qa/r12-perf.md](docs/qa/r12-perf.md) and [docs/qa/r13-perf.md](docs/qa/r13-perf.md), method in [docs/qa/r7-perf.md](docs/qa/r7-perf.md).
+  - `r7-perf-review.mjs <frames|cpu|gen|parts|leak|load|shots>`: the performance and memory method; results in [docs/qa/r13-perf.md](docs/qa/r13-perf.md), method in [docs/qa/r7-perf.md](docs/qa/r7-perf.md).
   - World checks: `r10-hearthmoor.mjs`, `r10-frostfjord.mjs`, `r10-sea.mjs`, `r10-review.mjs`, `r11-oasis.mjs`, `r11-sites.mjs`, `r12-cloud.mjs`, `r12-mars.mjs`, `r12-sweep.mjs`, `r13-kelp.mjs`, `r13-lantern.mjs`, `r13-reddust.mjs`, `r13-tubes.mjs`, `r13-wild.mjs`, and `r9-proof.mjs` (the developer-only proof world).
-- `scripts/` holds the picker card art generators (`bay-card.mjs`, `world-card.mjs`, `world-art.mjs`).
+  - `r14-session.mjs`: a player's session in every world by real pointer events (mouse landscape and touch portrait). `r14-random.mjs`: seeded random towns built with the player's tools, checked for faults, with a contact sheet per world.
+  - `r14-cloud.mjs`: Cloudrest islands and sky bridges. `r14-people.mjs`: turnaround sheets of people, animals and vehicles. `standing.mjs`: nobody stands inside or above something. `outside.mjs`: how many residents are out by the hour. `budget.mjs`: draw calls and triangles.
+- `scripts/` holds the picker card art generator (`world-card.mjs`) and the mesh checker (`meshcheck.mjs`).
 
 ## Controls
 | Input | Action |
 |---|---|
-| Toolbar or number keys | (names change per world) House (1), Shop (2), Road (3), Pier (4), River (5), Tree (6), Field (0, Hearthmoor only), Raise (7), Lower (8), Paint (9), Demolish (X, Backspace or Delete) |
+| Toolbar or number keys | (names change per world) House (1), Shop (2), Road (3), Pier (4), River (5), Tree (6), Field (0, Hearthmoor only), Bridge (0, Cloudrest only), Raise (7), Lower (8), Paint (9), Demolish (X, Backspace or Delete) |
 | Click or tap | Build with the current tool on the hovered vertex. Demolish removes the storey, road, river or planted tree there |
 | Click or tap a resident | Follow them. Esc, the card's close button or a click elsewhere stops (that click does not build) |
 | Right-click or long-press | Remove, whatever the tool |
