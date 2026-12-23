@@ -32,11 +32,11 @@ export function blobPts(x: number, y: number, rx: number, ry: number, s: number,
 }
 export function shape(g: G, pts: P[], fill: string | CanvasGradient, stroke?: string, lw = 1.4): void {
   g.beginPath(); curve(g, pts, true); g.closePath(); g.fillStyle = fill; g.fill();
-  if (stroke) { g.strokeStyle = stroke; g.lineWidth = lw; g.stroke(); }
+  if (stroke) { g.strokeStyle = rgba('#3a2418', 0.18); g.lineWidth = Math.min(1, lw); g.stroke(); }
 }
 export function poly(g: G, pts: P[], fill: string | CanvasGradient, stroke?: string, lw = 1.2): void {
   g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(...p) : g.moveTo(...p))); g.closePath(); g.fillStyle = fill; g.fill();
-  if (stroke) { g.strokeStyle = stroke; g.lineWidth = lw; g.lineJoin = 'round'; g.stroke(); }
+  if (stroke) { g.strokeStyle = rgba('#3a2418', 0.22); g.lineWidth = Math.min(1, lw); g.lineJoin = 'round'; g.stroke(); }
 }
 export function line(g: G, pts: P[], color: string, lw: number, dash: number[] = []): void {
   g.beginPath(); curve(g, pts); g.strokeStyle = color; g.lineWidth = lw; g.lineCap = 'round'; g.lineJoin = 'round'; g.setLineDash(dash); g.stroke(); g.setLineDash([]);
@@ -56,11 +56,11 @@ export function wash(g: G, x: number, y: number, rx: number, ry: number, color: 
 // ---------------------------------------------------------------- the land mass
 /** The coast as one polygon (the kelp lagoon and the bay's harbour are bitten out of it). */
 export const COAST: P[] = [
-  [-60, 215], [110, 205], [250, 222], [380, 205], [520, 232], [640, 298], [760, 306], [900, 296], [1050, 308], [1200, 296], [1310, 342], [1440, 318], [1610, 330], [1760, 310], [1868, 350], [1890, 450],
-  [1855, 560], [1872, 660], [1905, 740], [1870, 860], [1900, 980], [1840, 1045], [1700, 1062], [1560, 1040], [1420, 1062], [1290, 1035], [1215, 975], [1190, 890], [1150, 815], [1080, 775], [960, 760], [840, 772], [760, 815], [725, 885], [735, 975], [700, 1040], [620, 1062],
+  [-60, 215], [110, 205], [250, 222], [380, 205], [520, 232], [640, 298], [760, 306], [900, 296], [1050, 308], [1200, 296], [1330, 340], [1450, 362], [1560, 392], [1700, 400], [1820, 386], [1878, 420], [1890, 470],
+  [1855, 560], [1872, 660], [1905, 740], [1870, 860], [1900, 980], [1840, 1045], [1700, 1062], [1560, 1040], [1420, 1062], [1290, 1035], [1232, 1100], [1198, 1000], [1188, 895], [1140, 815], [1070, 772], [955, 756], [848, 768], [762, 812], [712, 888], [706, 985], [668, 1100], [620, 1062],
   [530, 1058], [535, 985], [525, 902], [455, 852], [345, 866], [292, 940], [300, 1030], [262, 1068], [180, 1045], [80, 1055], [45, 990], [66, 900], [40, 815], [80, 745], [42, 660], [62, 560], [35, 470], [72, 385], [20, 330], [-60, 320],
 ];
-export const LAGOON = { x: 940, y: 900, rx: 205, ry: 125 };
+export const LAGOON = { x: 945, y: 920, rx: 1, ry: 1 };
 export const ISLETS: [number, number, number][] = [[22, 570, 16], [760, 1050, 14], [1145, 1035, 18], [1885, 1055, 16], [700, 250, 12]];
 const sdPoly = (x: number, y: number, p: P[]) => {
   let odd = false, d = 1e9;
@@ -75,13 +75,13 @@ const sdPoly = (x: number, y: number, p: P[]) => {
 
 interface Biome { x: number; y: number; rx: number; ry: number; a: string; b: string }
 const BIOMES: Biome[] = [
-  { x: 250, y: 285, rx: 430, ry: 165, a: '#eef3fa', b: '#d3e0f0' }, // frost
-  { x: 320, y: 560, rx: 300, ry: 180, a: '#93bd83', b: '#74a878' }, // lantern
-  { x: 945, y: 545, rx: 300, ry: 185, a: '#b9c96c', b: '#9cbb5c' }, // hearth
-  { x: 1610, y: 505, rx: 330, ry: 190, a: '#f3d693', b: '#e9bd74' }, // oasis
-  { x: 270, y: 865, rx: 280, ry: 170, a: '#a8cc75', b: '#8cbb66' }, // bay
-  { x: 950, y: 820, rx: 260, ry: 130, a: '#e6dca4', b: '#b8cc88' }, // kelp shore
-  { x: 1565, y: 900, rx: 370, ry: 195, a: '#6d9950', b: '#54813f' }, // wild
+  { x: 250, y: 290, rx: 430, ry: 165, a: '#f1f1f4', b: '#d6dde9' }, // frost
+  { x: 320, y: 560, rx: 300, ry: 180, a: '#8f9f68', b: '#75895c' }, // lantern
+  { x: 945, y: 545, rx: 300, ry: 185, a: '#c6ac58', b: '#a89c4c' }, // hearth
+  { x: 1600, y: 525, rx: 330, ry: 190, a: '#eecb88', b: '#e2b06c' }, // oasis
+  { x: 270, y: 865, rx: 280, ry: 170, a: '#aaa862', b: '#919a56' }, // bay
+  { x: 950, y: 790, rx: 260, ry: 100, a: '#dcc88c', b: '#bcae6e' }, // kelp shore
+  { x: 1565, y: 900, rx: 370, ry: 195, a: '#4f6b40', b: '#3d5836' }, // wild
 ];
 
 /** Sea, coast and biome colours, pixel by pixel, painted at picture size. */
@@ -90,13 +90,11 @@ export function ground(): HTMLCanvasElement {
   const g = c.getContext('2d')!, img = g.createImageData(W, H), d = img.data;
   const bio = BIOMES.map((b) => ({ ...b, ca: hex(b.a), cb: hex(b.b) }));
   const mix = (o: number[], k: number[], t: number) => { o[0]! += 0; for (let i = 0; i < 3; i++) o[i] = o[i]! + (k[i]! - o[i]!) * t; };
-  const shallow = hex('#a5e3da'), mid = hex('#62bfcc'), deep = hex('#3d91b8'), beach = hex('#f2dfae'), snowshore = hex('#c6d9ea'), cliff = hex('#c49a6c');
+  const shallow = hex('#8fc4b4'), mid = hex('#4f9aa0'), deep = hex('#33667e'), beach = hex('#e6c890'), snowshore = hex('#bccada'), cliff = hex('#a8764c');
   const weights = new Array<number>(bio.length);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const wx = x + (fbm(x / 70, y / 70) - 0.5) * 52 + (vnoise(x / 13, y / 13) - 0.5) * 8, wy = y + (fbm(x / 70 + 31, y / 70) - 0.5) * 46 + (vnoise(x / 13 + 5, y / 13) - 0.5) * 8;
     let s = sdPoly(wx, wy, COAST);
-    const lag = (Math.hypot((wx - LAGOON.x) / LAGOON.rx, (wy - LAGOON.y) / LAGOON.ry) - 1) * LAGOON.ry;
-    s = Math.min(s, lag);
     for (const [ix, iy, r] of ISLETS) s = Math.max(s, r - Math.hypot(wx - ix, (wy - iy) * 1.5));
     const col = [0, 0, 0];
     // biome weights (also tint the shallows)
@@ -132,10 +130,21 @@ export function ground(): HTMLCanvasElement {
     d[p] = col[0]! + grain; d[p + 1] = col[1]! + grain; d[p + 2] = col[2]! + grain; d[p + 3] = 255;
   }
   g.putImageData(img, 0, 0);
+  // gouache: thousands of short opaque brush strokes, each picking up the colour beneath and shifting it a little
+  g.lineCap = 'round';
+  for (let i = 0; i < 17000; i++) {
+    const x = Math.floor(hash(i, 201) * W), y = Math.floor(hash(202, i) * H), p = (y * W + x) * 4;
+    const k = (hash(i, 203) - 0.5) * 30, warm = (hash(i, 204) - 0.5) * 16;
+    const sea = d[p + 2]! > d[p]! + 20;
+    const a = sea ? 0.03 * Math.sin(y / 9) : -0.45 + (fbm(x / 160, y / 160) - 0.5) * 2.4, len = 6 + hash(i, 205) * 13;
+    g.strokeStyle = `rgba(${d[p]! + k + warm},${d[p + 1]! + k},${d[p + 2]! + k - warm},0.62)`;
+    g.lineWidth = 2.5 + hash(i, 206) * 4;
+    g.beginPath(); g.moveTo(x - Math.cos(a) * len, y - Math.sin(a) * len); g.quadraticCurveTo(x, y - 2.5, x + Math.cos(a) * len, y + Math.sin(a) * len); g.stroke();
+  }
   return c;
 }
 /** Signed distance to the coast without noise (for placing small details). */
-export const land = (x: number, y: number) => Math.min(sdPoly(x, y, COAST), (Math.hypot((x - LAGOON.x) / LAGOON.rx, (y - LAGOON.y) / LAGOON.ry) - 1) * LAGOON.ry);
+export const land = (x: number, y: number) => sdPoly(x, y, COAST);
 
 // ---------------------------------------------------------------- the sky band: aurora, day, night
 export function sky(g: G): void {
@@ -195,7 +204,7 @@ function peakArt(g: G, x: number, base: number, w: number, h: number, s: number,
   }
   line(g, spine.slice(0, 4), rgba('#4a4a68', 0.5), 1.1);
   for (let i = 0; i < 6; i++) { const t = 0.35 + hash(s, i) * 0.5, dx = (i % 2 ? 1 : -1) * w * 0.09 * (1 + hash(i, s)); line(g, [[px + dx, base - h * (1 - t)], [px + dx * 1.7, base - h * (1 - t) + h * 0.14]], rgba('#4a4a68', 0.3), 1); }
-  g.beginPath(); g.moveTo(...L[6]!); for (let i = 5; i >= 0; i--) g.lineTo(...L[i]!); g.lineTo(...peak); R.forEach((p) => g.lineTo(...p)); g.strokeStyle = rgba('#453a50', 0.65); g.lineWidth = 1.5; g.stroke();
+  g.beginPath(); g.moveTo(...L[6]!); for (let i = 5; i >= 0; i--) g.lineTo(...L[i]!); g.lineTo(...peak); R.forEach((p) => g.lineTo(...p)); 
   if (o.far) { g.save(); poly(g, [peak, ...L, ...R.slice().reverse()], rgba('#b7d3ea', o.far)); g.restore(); }
 }
 
@@ -209,29 +218,39 @@ export function flower(g: G, x: number, y: number, color: string, r = 2.2): void
 export function stone(g: G, x: number, y: number, r: number, s: number, color = '#a9a49a'): void {
   ellipse(g, x + r * 0.3, y + r * 0.35, r * 1.1, r * 0.4, 'rgba(50,40,50,0.2)');
   const pts = blobPts(x, y, r, r * 0.66, s, 0.3, 9);
-  shape(g, pts, color, rgba(INK, 0.7), 1);
+  shape(g, pts, color);
   ellipse(g, x - r * 0.22, y - r * 0.24, r * 0.5, r * 0.22, 'rgba(255,255,255,0.4)', -0.3);
 }
-/** A river as a tapering ribbon with banks, a light centre and current strokes. */
-export function river(g: G, pts: P[], w0: number, w1: number, water = '#6cc6d2', bank = '#e8d3a0'): void {
-  const dense: P[] = [];
+export function spline(pts: P[], steps = 16): P[] {
+  const out: P[] = [];
   for (let i = 0; i < pts.length - 1; i++) {
     const a = pts[Math.max(0, i - 1)]!, b = pts[i]!, c = pts[i + 1]!, d = pts[Math.min(pts.length - 1, i + 2)]!;
-    for (let j = 0; j < 14; j++) {
-      const t = j / 14, f = (k: 0 | 1) => 0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t * t * t);
-      dense.push([f(0), f(1)]);
+    for (let j = 0; j < steps; j++) {
+      const t = j / steps, f = (k: 0 | 1) => 0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t * t * t);
+      out.push([f(0), f(1)]);
     }
   }
-  dense.push(pts[pts.length - 1]!);
-  const pass = (extra: number, color: string) => {
-    g.strokeStyle = color; g.lineCap = 'round';
-    for (let i = 0; i < dense.length - 1; i++) { g.lineWidth = w0 + (w1 - w0) * (i / dense.length) + extra + (vnoise(i / 5, w0) - 0.5) * 3; g.beginPath(); g.moveTo(...dense[i]!); g.lineTo(...dense[i + 1]!); g.stroke(); }
-  };
-  pass(9, rgba('#7a5a3a', 0.55)); pass(6.5, bank); pass(1, '#eefaf4'); pass(-2, water);
-  for (let i = 6; i < dense.length - 6; i += 9) line(g, [[dense[i]![0] - 2, dense[i]![1]], [dense[i + 3]![0] - 2, dense[i + 3]![1]]], 'rgba(255,255,255,0.65)', 1.3);
+  out.push(pts[pts.length - 1]!);
+  return out;
 }
-export function path(g: G, pts: P[], w = 8, color = '#e6cc98'): void {
-  line(g, pts, rgba('#8a6a40', 0.35), w + 3); line(g, pts, color, w); line(g, pts, 'rgba(255,248,220,0.55)', w * 0.3, [7, 9]);
+/** A meandering river: a filled ribbon that widens from a thin spring to a flared mouth, with grassy and sandy banks, a deep channel and reflections. */
+export function river(g: G, pts: P[], w0: number, w1: number, water = '#5c9ea4', bank = '#c9ae72'): void {
+  const d = spline(pts), n = d.length;
+  const nrm = (i: number): P => { const a = d[Math.max(0, i - 1)]!, b = d[Math.min(n - 1, i + 1)]!, l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; };
+  const mid: P[] = d.map((p, i) => { const q = nrm(i), m = (vnoise(i / 11, w1) - 0.5) * 26 * Math.sin((i / n) * Math.PI); return [p[0] + q[0] * m, p[1] + q[1] * m]; });
+  const ribbon = (extra: number, color: string, off = 0, k = 1) => {
+    const side = (s: number) => mid.map((p, i): P => { const t = i / (n - 1), q = nrm(i), w = (w0 + (w1 - w0) * Math.pow(t, 1.3) + w1 * 0.9 * Math.pow(t, 9)) / 2 * k * (0.82 + vnoise(i / 7, s + w0) * 0.36) + extra * Math.min(1, t * 2.2) * (0.5 + vnoise(i / 9, s * 3 + 4)) * (1 - smooth(0.9, 1, t)); return [p[0] + q[0] * w * s + off, p[1] + q[1] * w * s + off * 0.5]; });
+    poly(g, [...side(1), ...side(-1).reverse()], color);
+  };
+  ribbon(8, rgba('#6f7a3c', 0.55)); ribbon(4, bank); ribbon(1.2, '#6a6448'); ribbon(0, water); ribbon(0, '#3f7a8c', 1.5, 0.5); ribbon(0, rgba('#2f627c', 0.55), 2, 0.24);
+  for (let i = 8; i < n - 4; i += 5) {
+    const t = i / n, w = (w0 + (w1 - w0) * t) / 2, x = mid[i]![0] + (hash(i, w0) - 0.5) * w * 1.1, y = mid[i]![1], l = 2 + w * 0.3 * hash(w0, i);
+    line(g, [[x - l, y], [x + l, y]], i % 3 ? 'rgba(225,244,232,0.6)' : 'rgba(246,206,140,0.55)', 1.2);
+  }
+  for (let i = 12; i < n - 10; i += 17) { const q = nrm(i), w = (w0 + (w1 - w0) * (i / n)) / 2 + 5, s = hash(i, 9) > 0.5 ? 1 : -1; tuft(g, mid[i]![0] + q[0] * w * s, mid[i]![1] + q[1] * w * s, '#5f6c30'); }
+}
+export function path(g: G, pts: P[], w = 5, color = '#d9ba80'): void {
+  line(g, pts, rgba('#7a5a30', 0.22), w + 3); line(g, pts, color, w); line(g, pts, 'rgba(255,240,200,0.35)', w * 0.35);
 }
 /** A puffy painted cloud with a flat, shaded belly. */
 export function cloud(g: G, x: number, y: number, w: number, s: number, a = 1): void {

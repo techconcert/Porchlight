@@ -6,7 +6,7 @@ const require = createRequire('/home/user/wt-map/package.json');
 const { chromium } = require('playwright-core');
 const here = (f) => fileURLToPath(new URL(f, import.meta.url));
 const out = process.argv[2] ?? '/mnt/project-files/r15/map/options/03.png';
-const src = ['paper.js', 'things.js', 'scene.js'].map((f) => readFileSync(here(f), 'utf8')).join('\n');
+const src = ['paper.js', 'things.js', 'scene.js', 'lands.js'].map((f) => readFileSync(here(f), 'utf8')).join('\n');
 const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
 const page = await browser.newPage();
 page.on('pageerror', (e) => console.error(e.message));

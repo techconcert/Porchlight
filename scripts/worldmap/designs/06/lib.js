@@ -41,52 +41,13 @@ function spline(pts, n = 10, closed = true) {
   if (!closed) out.push(pts[L - 1]);
   return out;
 }
-function coast(pts, rough = 5) {
-  const s = spline(pts, 14); let a = 0, b = 0;
-  return s.map(([x, y]) => { a = a * .7 + R(-1, 1) * .3; b = b * .7 + R(-1, 1) * .3; return [x + a * rough * 2, y + b * rough * 1.6]; });
-}
 const inPoly = (pts, x, y) => { let c = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const [a, b] = pts[i], [d, e] = pts[j]; if ((b > y) !== (e > y) && x < (d - a) * (y - b) / (e - b) + a) c = !c; } return c; };
 const shift = (pts, dx, dy) => pts.map(([x, y]) => [x + dx, y + dy]);
 
 // Land is drawn in two passes (all bases, then all tops) so that joined places merge into one coast.
-function landBase(pts, o) {
-  const d = o.depth ?? 18, rock = o.rock || '#b08a6e';
-  g.save();
-  for (const [w, a] of [[70, .09], [46, .13], [28, .18], [15, .28]]) { path(shift(pts, 0, d * .7)); stroke(`rgba(170,250,228,${a})`, w); }
-  path(shift(pts, 10, d + 14)); g.filter = 'blur(9px)'; fill('rgba(16,62,112,0.38)'); g.filter = 'none';
-  path(shift(pts, 0, d + 2)); stroke('rgba(255,255,255,0.8)', 6);
-  path(shift(pts, 0, d + 4)); g.setLineDash([14, 12, 4, 16]); stroke('rgba(255,255,255,0.4)', 15); g.setLineDash([]);
-  for (let k = d; k >= 1; k -= 1.5) { path(shift(pts, 0, k)); fill(mix(rock, '#3f3458', .45 * k / d)); }
-  pts.forEach(([x, y], i) => { if (i % 3 === 0) { const len = R(d * .35, d * .95); line([[x, y + 2], [x + R(-2, 2), y + len]], rgba(dim(rock, .55), .55), R(1, 2.4)); if (rnd() < .5) line([[x + 3, y + 3], [x + 4, y + len * .7]], rgba(lit(rock, .5), .5), 1.4); } });
-  g.restore();
-}
 const bounds = (pts) => { const ys = pts.map((p) => p[1]), xs = pts.map((p) => p[0]); return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys), pts }; };
-function landTop(pts, o) {
-  const { x0, x1, y0, y1 } = bounds(pts);
-  g.save();
-  path(pts); fill(lg(x0, y0, x1 * .6 + x0 * .4, y1, o.top, o.base, o.low));
-  clipped(() => path(pts), () => {
-    for (let i = 0; i < (o.mottle ?? 130); i++) { const x = R(x0, x1), y = R(y0, y1), r = R(14, 46); ell(x, y, r, r * .5, rg(x, y, r, rgba(pick([o.top, o.low, o.spot || o.base]), .42), rgba(o.base, 0))); }
-    path(shift(pts, 4, 6)); stroke(rgba(lit(o.top, .8), .7), 5);
-    g.filter = 'blur(10px)'; path(shift(pts, -5, -9)); stroke(rgba(o.shade || '#2f5c5a', .34), 22); g.filter = 'none';
-  });
-  path(pts); stroke(rgba(lit(o.top, .7), .9), 2.2);
-  g.restore();
-}
 function island(pts, o) { landBase(pts, o); landTop(pts, o); return bounds(pts); }
 // A neck of land between two places, shading from one ground into the other.
-function neckPts(spine, w) {
-  const s = spline(spine, 14, false), L = [], Rr = [];
-  s.forEach((p, i) => { const q = s[Math.min(i + 1, s.length - 1)], o = s[Math.max(i - 1, 0)], a = Math.atan2(q[1] - o[1], q[0] - o[0]) + Math.PI / 2, t = i / (s.length - 1), ww = w * (.75 + .55 * Math.abs(t - .5) * 2) + Math.sin(i * .5) * 3 + R(-1.5, 1.5); L.push([p[0] + Math.cos(a) * ww, p[1] + Math.sin(a) * ww]); Rr.push([p[0] - Math.cos(a) * ww, p[1] - Math.sin(a) * ww]); });
-  return [...L, ...Rr.reverse()];
-}
-function neckTop(n) {
-  const [a, b] = [n.spine[0], n.spine[n.spine.length - 1]];
-  path(n.pts); fill(lg(a[0], a[1], b[0], b[1], rgba(n.from, 0), rgba(n.from, .6), n.from, n.from, n.to, n.to, rgba(n.to, .6), rgba(n.to, 0)));
-  const dx = b[0] - a[0], dy = b[1] - a[1], at = (x, y) => ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy);
-  clipped(() => path(n.pts), () => { const bb = bounds(n.pts); for (let i = 0; i < 90; i++) { const x = R(bb.x0, bb.x1), y = R(bb.y0, bb.y1), t = at(x, y); if (t > .18 && t < .82) { const c = t + R(-.3, .3) < .5 ? n.from : n.to; ell(x, y, 12, 7, rg(x, y, 12, rgba(c, .7), rgba(c, 0))); } } });
-  if (n.road) { const s = spline(n.spine, 14, false); line(s, 'rgba(140,100,70,0.3)', 10); line(s, '#f0d9a8', 7); }
-}
 function speckle(isl, n, fn) { let k = 0, t = 0; while (k < n && t++ < n * 8) { const x = R(isl.x0, isl.x1), y = R(isl.y0, isl.y1); if (inPoly(isl.pts, x, y) && inPoly(isl.pts, x - 14, y) && inPoly(isl.pts, x + 14, y) && inPoly(isl.pts, x, y + 10) && inPoly(isl.pts, x, y - 6)) { fn(x, y); k++; } } }
 const tuft = (c) => (x, y) => { for (let i = -1; i <= 1; i++) curve(x + i * 2.4, y, x + i * 3, y - 3, x + i * 5 + R(-1, 1), y - R(4, 7), c, 1.3); };
 const flower = (x, y) => { const c = pick(['#fff4c4', '#ff9fb6', '#ffffff', '#ffd45e', '#c6a8ff']); for (let i = 0; i < 4; i++) { const px = x + R(-6, 6), py = y + R(-3, 3); ell(px, py, 1.9, 1.6, c); ell(px, py, .7, .6, '#e2883a'); } };
@@ -94,8 +55,6 @@ const pebble = (x, y, c = '#a9a6b4', s = 1) => { shadow(x, y + 2 * s, 6 * s, 2.4
 
 function ribbon(pts, w, c, edge) { const s = spline(pts, 14, false); line(s, edge || rgba(dim(c, .4), .5), w + 3); line(s, c, w); return s; }
 function road(pts, w = 9, c = '#f0d9a8') { const s = ribbon(pts, w, c, 'rgba(140,100,70,0.35)'); s.forEach(([x, y], i) => { if (i % 2) ell(x + R(-w, w) * .35, y + R(-w, w) * .25, R(.8, 1.8), R(.6, 1.2), rgba(pick(['#c9a878', '#fff2cf']), .9)); }); return s; }
-function stream(pts, w) { const s = spline(pts, 18, false); line(s, '#dfeacb', w + 7); line(s, '#3d96bc', w + 2); line(s, '#66cbd8', w - 2); s.forEach(([x, y], i) => { if (i % 4 === 0) line([[x - 3, y], [x + 3, y + .6]], 'rgba(255,255,255,0.75)', 1.2); }); return s; }
-
 // ---------- trees ----------
 function leafBall(x, y, r, c, n = 26) {
   ell(x, y, r, r * .9, dim(c, .28));

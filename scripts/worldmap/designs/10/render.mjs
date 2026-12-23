@@ -2,7 +2,7 @@ import { chromium } from '/home/user/wt-map/node_modules/playwright-core/index.m
 import fs from 'node:fs';
 import path from 'node:path';
 const here = path.dirname(new URL(import.meta.url).pathname);
-const js = ['draw.js', 'things.js', 'scene.js'].map(f => fs.readFileSync(path.join(here, f), 'utf8')).join('\n');
+const js = ['draw.js', 'things.js', 'houses.js', 'scene.js'].map(f => fs.readFileSync(path.join(here, f), 'utf8')).join('\n');
 const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
 const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
 page.on('pageerror', e => { console.error(String(e)); process.exitCode = 1; });

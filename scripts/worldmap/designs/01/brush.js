@@ -45,44 +45,79 @@ const GRAN = texCanvas(512, (i, j) => { const n = tnoise(i, j, 4, 512) * .34 + t
 let GP;
 function gran(alpha, box) { if (!GP) GP = g.createPattern(GRAN, 'repeat'); g.save(); g.globalAlpha = alpha; g.globalCompositeOperation = 'multiply'; g.fillStyle = GP; const [a, b, c, d] = box; g.fillRect(a - 2, b - 2, c - a + 4, d - b + 4); g.restore(); }
 
-// variable-width ink line
+// loose dip-pen line: thin, wandering, broken where the hand lifts
+const PEN = '#2f2646';
 function ink(p, w = 1.4, o = {}) {
   if (p.length < 2) return;
-  const pts = o.closed ? [...p, p[0]] : p;
+  const loose = !o.color;
+  let pts = o.closed ? [...p, p[0]] : p;
+  if (pts.length === 2) pts = [pts[0], [(pts[0][0] + pts[1][0]) / 2, (pts[0][1] + pts[1][1]) / 2], pts[1]];
   const acc = [0]; for (let i = 1; i < pts.length; i++) acc.push(acc[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
-  const L = acc[acc.length - 1] || 1, A = [], B = [];
+  const L = acc[acc.length - 1] || 1;
+  g.fillStyle = o.color || PEN; g.globalAlpha = o.alpha ?? .88;
+  let A = [], B = [];
+  const flushSeg = () => { if (A.length > 1) { trace([...A, ...B.reverse()]); g.fill(); } A = []; B = []; };
   for (let i = 0; i < pts.length; i++) {
     const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
     let nx = -(b[1] - a[1]), ny = b[0] - a[0]; const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l;
-    let k = w * (.62 + .85 * noise(acc[i] * .06 + pts[0][0], pts[0][1] * .13));
-    if (!o.closed && o.taper !== false) k *= Math.min(1, .3 + Math.min(acc[i], L - acc[i]) / (L * .25 + .01));
-    A.push([pts[i][0] + nx * k / 2, pts[i][1] + ny * k / 2]); B.push([pts[i][0] - nx * k / 2, pts[i][1] - ny * k / 2]);
+    if (loose && L > 34 && noise(acc[i] * .05 + pts[0][0] * .7, pts[0][1] * .37) > .7) { flushSeg(); continue; }
+    let k = w * (loose ? (.25 + 1.25 * noise(acc[i] * .08 + pts[0][0], pts[0][1] * .13)) : 1);
+    if (!o.closed && o.taper !== false) k *= Math.min(1, .25 + Math.min(acc[i], L - acc[i]) / (L * .25 + .01));
+    const off = loose ? (noise(acc[i] * .045 + 9, pts[0][0] * .11) - .5) * 1.8 : 0;
+    const x = pts[i][0] + nx * off, y = pts[i][1] + ny * off;
+    A.push([x + nx * k / 2, y + ny * k / 2]); B.push([x - nx * k / 2, y - ny * k / 2]);
   }
-  g.fillStyle = o.color || INK; g.globalAlpha = o.alpha ?? .92; trace([...A, ...B.reverse()]); g.fill(); g.globalAlpha = 1;
+  flushSeg(); g.globalAlpha = 1;
 }
 const line = (pts, w, o) => ink(pts, w, o);
 const curve = (pts, w, o) => ink(spline(pts, false, 4), w, o);
+const PAPER = '#fdfaf2';
 
-// opaque painted object: flat tone + light from upper left + pooled pigment + grain + ink
+// a small watercolour object: white paper, transparent pigment, light left bare, pooled shadow, dried rim
 function paint(p, col, o = {}) {
   const [a, b, c, d] = bbox(p); if (c - a < .5 || d - b < .5) return;
-  g.save(); trace(p); g.fillStyle = col; g.fill(); g.clip();
-  const gr = g.createLinearGradient(a, b, a + (c - a) * .7, d);
-  gr.addColorStop(0, rgba('#fff4d6', o.light ?? .42)); gr.addColorStop(.5, rgba('#fff4d6', 0)); gr.addColorStop(1, rgba('#43225a', o.shade ?? .24));
-  g.fillStyle = gr; g.fillRect(a, b, c - a, d - b);
-  if ((c - a) * (d - b) > 500) { for (let i = 0; i < 2; i++) { const x = R(a, c), y = R(b, d), r = Math.max(c - a, d - b) * R(.15, .35); const q = g.createRadialGradient(x, y, 0, x, y, r); const light = rnd() < .5; q.addColorStop(0, rgba(light ? '#fff6dc' : dk(col, .3), .22)); q.addColorStop(1, rgba(light ? '#fff6dc' : col, 0)); g.fillStyle = q; g.fillRect(a, b, c - a, d - b); } }
-  gran(o.gran ?? .24, [a, b, c, d]);
-  trace(p); g.strokeStyle = rgba(dk(col, .4), .35); g.lineWidth = o.edge ?? 3; g.stroke();
+  const W = c - a, H = d - b, big = W * H > 350;
+  g.save(); trace(p); g.fillStyle = rgba(PAPER, o.opaque ?? .97); g.fill();
+  g.globalCompositeOperation = 'multiply';
+  trace(rough(p, big ? 1.3 : .5, .12)); g.fillStyle = rgba(col, .9); g.fill();
+  g.globalCompositeOperation = 'source-over'; trace(p); g.clip();
+  if (big) {
+    const lx = a + W * R(.15, .4), ly = b + H * R(.1, .35), r = Math.max(W, H) * R(.45, .7);
+    const q = g.createRadialGradient(lx, ly, 0, lx, ly, r); q.addColorStop(0, rgba(PAPER, (o.light ?? .42) * 1.5)); q.addColorStop(.6, rgba(PAPER, (o.light ?? .42) * .6)); q.addColorStop(1, rgba(PAPER, 0)); g.fillStyle = q; g.fillRect(a, b, W, H);
+  }
+  g.globalCompositeOperation = 'multiply';
+  { const q = g.createLinearGradient(a + W * .25, b, c, d); q.addColorStop(.45, rgba('#6a55a8', 0)); q.addColorStop(1, rgba('#6a55a8', (o.shade ?? .24) * 1.25)); g.fillStyle = q; g.fillRect(a, b, W, H); }
+  if (big) for (let i = 0; i < 2; i++) blot(R(a, c), R(b, d), Math.max(W, H) * R(.18, .4), pick([mix(col, '#e0607a', .35), mix(col, '#2f8fa8', .35), mix(col, '#f0b030', .4)]), .28);
+  gran((o.gran ?? .28) * .6, [a, b, c, d]);
+  trace(p); g.strokeStyle = rgba(mix(col, '#3a2a60', .3), .5); g.lineWidth = o.edge ?? 2.4; g.stroke();
+  g.globalCompositeOperation = 'source-over';
   if (o.tex) o.tex(a, b, c, d);
   g.restore();
-  if (o.ink !== 0) ink(p, o.ink ?? 1.3, { closed: true, color: o.inkColor, alpha: o.inkAlpha });
+  if (o.ink !== 0) ink(p, (o.ink ?? 1.3) * .95, { closed: true, color: o.inkColor, alpha: o.inkAlpha });
 }
-// transparent wash, deformed layered edges
-function wash(p, col, o = {}) {
-  const [a, b, c, d] = bbox(p); const al = o.alpha ?? .5;
-  for (let k = 0; k < (o.layers ?? 3); k++) { const q = rough(p.map(([x, y]) => [x + k * 1.7, y - k * 1.1]), (o.spread ?? 7) * (k * .5 + .4), .035 + k * .02); const fill = rgba(col, al / (o.layers ?? 3) * 1.35); if (o.blur) soft(q, o.blur * .6, (x) => { x.fillStyle = fill; x.fill(); }); else { trace(q); g.fillStyle = fill; g.fill(); } }
-  if (!o.blur) { g.save(); trace(p); g.clip(); gran(o.gran ?? .22, [a, b, c, d]); trace(p); g.strokeStyle = rgba(dk(col, .35), o.edgeA ?? .3); g.lineWidth = o.edge ?? 5; g.stroke(); g.restore(); }
+// ragged organic outline by midpoint displacement
+function deform(p, amt, depth = 3) {
+  let q = p;
+  for (let k = 0; k < depth; k++) { const n = []; for (let i = 0; i < q.length; i++) { const a = q[i], b = q[(i + 1) % q.length]; const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy); const off = (rnd() + rnd() - 1) * Math.min(L * .45, amt); n.push(a, [(a[0] + b[0]) / 2 - dy / (L || 1) * off, (a[1] + b[1]) / 2 + dx / (L || 1) * off]); } q = n; }
+  return q;
 }
+// a wet wash: glazed ragged layers, a hard dried edge
+function wet(p, col, a = .5, o = {}) {
+  const sp = o.spread ?? 16, n = o.layers ?? 4;
+  g.save(); g.globalCompositeOperation = o.op || 'multiply';
+  let last;
+  for (let k = 0; k < n; k++) { last = deform(p, sp, 3); trace(last); g.fillStyle = rgba(col, a / n * 1.3); g.fill(); }
+  trace(last); g.strokeStyle = rgba(mix(col, '#2a2a70', .25), (o.edge ?? .32) * Math.min(1, a * 1.5)); g.lineWidth = o.lw ?? 1.8; g.stroke();
+  trace(last); g.clip(); gran((o.gran ?? .2) * .45, bbox(p));
+  g.restore();
+}
+// cauliflower bloom where water ran back into the pigment
+function bloom(x, y, r, col, a = .5) {
+  const p = deform(ell(x, y, r, r * R(.6, .9), 9), r * .5, 3);
+  const q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, rgba(PAPER, a)); q.addColorStop(1, rgba(PAPER, a * .25));
+  g.save(); trace(p); g.fillStyle = q; g.fill(); g.globalCompositeOperation = 'multiply'; g.strokeStyle = rgba(col, a * .5); g.lineWidth = 1.4; g.stroke(); g.restore();
+}
+function wash(p, col, o = {}) { wet(p, col, o.alpha ?? .5, { spread: (o.spread ?? 7) * 1.6, lw: 1.4, edge: o.edgeA ?? .3 }); }
 function blot(x, y, r, col, a) { const q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, rgba(col, a)); q.addColorStop(.65, rgba(col, a * .6)); q.addColorStop(1, rgba(col, 0)); g.fillStyle = q; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
 function dot(x, y, r, col) { g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
 function shadow(x, y, rx, ry = rx * .28, a = .3) { g.save(); g.translate(x + rx * .22, y); g.scale(1, ry / rx); const q = g.createRadialGradient(0, 0, 0, 0, 0, rx * 1.2); q.addColorStop(0, rgba('#3a2450', a * 1.1)); q.addColorStop(.6, rgba('#3a2450', a * .85)); q.addColorStop(1, rgba('#3a2450', 0)); g.fillStyle = q; g.beginPath(); g.arc(0, 0, rx * 1.2, 0, 7); g.fill(); g.restore(); }

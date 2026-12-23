@@ -42,17 +42,17 @@ function hatch(x0, y0, x1, y1, ang, sp, col, al, w = .9) {
 }
 // filled, shaded, hatched, inked polygon
 function P(p, col, o = {}) {
-  const { w = 1.15, shade = 1, ang = -.9, sp = 3.2, tex, lc = INK } = o;
+  const { w = 1.2, shade = 1, ang = -.9, sp = 3.1, tex, lc = dk(col.length === 7 ? col : INK, .66) } = o;
   const [a, b, c, d] = bbox(p);
   g.save(); path(p); g.fillStyle = col; g.fill(); g.clip();
   if (shade) {
     const gr = g.createLinearGradient(a, b, c, b + (d - b) * .6);
     gr.addColorStop(0, 'rgba(255,240,190,.28)'); gr.addColorStop(.5, 'rgba(255,240,190,0)'); gr.addColorStop(1, 'rgba(62,48,112,.30)');
     g.fillStyle = gr; g.fillRect(a, b, c - a, d - b);
-    if ((c - a) * (d - b) > 60) {
-      hatch(a, b, c, d, ang, sp, dk(col, .28), .38);
-      hatch(a + (c - a) * .62, b, c, d, ang + 1.35, sp * 1.15, dk(col, .55), .34);
-      hatch(a, b, a + (c - a) * .45, d, ang, sp * 1.8, lt(col, .6), .45);
+    if ((c - a) * (d - b) > 60 && col.length === 7) {
+      hatch(a, b, c, d, ang, sp, dk(col, .3), .55, 1.25);
+      hatch(a, b, c, d, ang + .06, sp * 1.7, lt(col, .55), .5, 1.1);
+      hatch(a + (c - a) * .6, b, c, d, ang + 1.3, sp * 1.2, dk(col, .55), .4, 1.1);
     }
   }
   if (tex) tex(a, b, c, d);

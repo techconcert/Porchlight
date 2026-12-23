@@ -7,7 +7,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright-core');
 const out = process.argv[2] || 'map.png';
-const src = ['brush.js', 'objects.js', 'layout.js'].map(f => readFileSync(path.join(here, f), 'utf8')).join('\n');
+const src = ['brush.js', 'objects.js', 'houses.js', 'land.js', 'reef.js', 'sky.js', 'wood.js', 'layout.js'].map(f => readFileSync(path.join(here, f), 'utf8')).join('\n');
 const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
 const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
 page.on('pageerror', e => { console.error('PAGE', e.stack || e.message); process.exitCode = 1; });

@@ -5,7 +5,7 @@ import { setTheme, type Theme } from '../../../../src/theme';
 import { Builder } from '../../../../src/theme/geo';
 
 export const SS = 2; // canvas pixels per picture pixel
-const ELEV = (24 * Math.PI) / 180;
+const ELEV = (11 * Math.PI) / 180;
 const renderer = new THREE.WebGLRenderer({ antialias: false, alpha: true, premultipliedAlpha: false, preserveDrawingBuffer: true });
 renderer.setPixelRatio(1);
 renderer.setClearColor(0x000000, 0);
@@ -18,7 +18,7 @@ const normalMat = new THREE.MeshNormalMaterial({ side: THREE.DoubleSide });
 const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
 const quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 const compose = new THREE.ShaderMaterial({
-  uniforms: { tC: { value: null }, tN: { value: null }, tD: { value: null }, px: { value: new THREE.Vector2() }, line: { value: 2.3 }, inner: { value: 1 } },
+  uniforms: { tC: { value: null }, tN: { value: null }, tD: { value: null }, px: { value: new THREE.Vector2() }, line: { value: 0 }, inner: { value: 1 } },
   vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
   fragmentShader: `uniform sampler2D tC, tN, tD; uniform vec2 px; uniform float line, inner; varying vec2 u;
     vec3 srgb(vec3 c){ return mix(c*12.92, 1.055*pow(max(c,0.0),vec3(1.0/2.4))-0.055, step(0.0031308,c)); }
@@ -41,7 +41,7 @@ const compose = new THREE.ShaderMaterial({
           edge = max(edge, 0.55*smoothstep(0.55, 1.0, length(texture2D(tN,u+o).rgb - n0))); } }
       vec3 ink = vec3(0.30,0.17,0.11);
       c = mix(c, c*vec3(0.5,0.38,0.32), edge*inner*step(0.5,a));
-      float oa = ring*(1.0-a)*0.92;
+      float oa = line > 0.0 ? ring*(1.0-a)*0.92 : 0.0;
       float A = a + oa;
       gl_FragColor = vec4(A > 0.0 ? (c*a + ink*oa)/A : ink, A);
     }`,
@@ -83,7 +83,7 @@ export function sprite(obj: THREE.BufferGeometry | THREE.Object3D, o: Opts): Spr
   renderer.setRenderTarget(null); renderer.setSize(W, H, false);
   const u = compose.uniforms;
   u.tC!.value = rtC.texture; u.tN!.value = rtN.texture; u.tD!.value = rtN.depthTexture; u.px!.value.set(1 / W, 1 / H);
-  u.line!.value = o.line ?? 2.3; u.inner!.value = o.inner ?? 1;
+  u.line!.value = 0; // gouache: no outlines u.inner!.value = (o.inner ?? 1) * 0.6;
   renderer.clear(); renderer.render(quad, quadCam);
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   c.getContext('2d')!.drawImage(renderer.domElement, 0, 0);

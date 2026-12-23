@@ -1,23 +1,5 @@
 // ---- routes, sea life, compass, folds, border
 reseed(11);
-// dotted travel routes linking the nine places
-function route(pts) {
-  g.setLineDash([2, 9]); smooth(pts, false); ink(6.5, 'rgba(255,244,214,.9)'); smooth(pts, false); ink(3.4, '#b23c2c'); g.setLineDash([]);
-}
-function marker(x, y) { ell(x, y, 8, 8, '#fdf0cc', 1.6); ell(x, y, 4, 4, '#c2453a', 1); }
-for (const p of [
-  [[344,338],[372,372],[428,404],[408,446],[376,462]],
-  [[612,292],[668,330],[706,352],[752,296],[756,270]],
-  [[642,590],[680,572],[722,580],[752,578]],
-  [[1190,566],[1232,590],[1276,584]],
-  [[356,712],[356,744],[374,772]],
-  [[960,716],[968,740],[962,766],[952,780]],
-  [[1180,700],[1214,736],[1252,790],[1330,800]],
-  [[1250,300],[1330,330],[1380,300],[1430,262]],
-  [[992,344],[986,376],[958,394],[950,404]],
-]) route(p);
-for (const [x, y] of [[344,338],[376,462],[642,590],[752,578],[1190,566],[1276,584],[356,712],[374,772],[960,716],[952,780],[1180,700],[1330,800],[756,270],[612,292],[1250,300],[1430,262],[950,404]]) marker(x, y);
-
 // compass rose, no letters
 function compass(x, y, r) {
   ell(x, y, r * 1.06, r * 1.06, 'rgba(250,236,196,.75)');
@@ -28,7 +10,21 @@ function compass(x, y, r) {
   ell(x, y, r * .14, r * .14, '#fdf0cc', 1.4); ell(x, y, r * .06, r * .06, '#8c2f30');
   shape([[x, y - r * 1.62], [x - 6, y - r * 1.42], [x, y - r * 1.47], [x + 6, y - r * 1.42]], '#d2584a', 1.1);
 }
-compass(1354, 176, 46);
+compass(1362, 214, 44);
+// a sleepy west wind, as old charts have
+function windFace(x, y, s, f = 1) {
+  g.save(); g.translate(x, y); g.scale(s * f, s);
+  for (const [dy, l, k] of [[2, 92, -10], [12, 118, 4], [22, 80, 14]]) { g.beginPath(); g.moveTo(30, dy); g.bezierCurveTo(56, dy - 8, 74, dy + k, l, dy + k * .6); g.bezierCurveTo(l + 14, dy + k * .4, l + 8, dy + k - 11, l - 1, dy + k - 3); ink(1.3, 'rgba(75,46,37,.75)'); }
+  for (const [cx, cy, r] of [[-30,-4,17],[-22,-24,16],[-2,-32,17],[18,-24,14],[-30,18,15],[-12,28,16],[10,28,13]]) { ell(cx, cy, r, r, '#fbf2da', 1.3); g.beginPath(); g.arc(cx, cy, r * .62, 2.6, 4.9); ink(.8); }
+  ell(2, 0, 27, 28, '#f3c9a0', 1.5);
+  for (const [cx, cy, r] of [[-20,-18,11],[-8,-27,12],[9,-26,11],[-25,-4,8]]) { ell(cx, cy, r, r * .85, '#fbf2da', 1.2); g.beginPath(); g.arc(cx, cy, r * .5, .4, 4.6); ink(.8); }
+  curve(-4, -7, 2, -2, 8, -7, 1.6); curve(15, -7, 20, -3, 25, -6, 1.6); curve(-4, -13, 2, -16, 8, -13, 1); curve(15, -13, 20, -16, 25, -12, 1);
+  ell(0, 7, 8, 7, 'rgba(226,104,90,.55)'); ell(21, 9, 6.5, 6, 'rgba(226,104,90,.55)');
+  curve(13, -5, 18, 3, 12, 4, 1.1); ell(26, 14, 3.6, 4.4, '#7a3a34', 1.1);
+  for (let k = 0; k < 14; k++) line(-12 + k * 1.2, 14 + k * .7, -8 + k * 1.2, 18 + k * .7, .5, 'rgba(120,70,50,.6)');
+  g.restore();
+}
+windFace(690, 104, .82);
 function serpent(x, y, s, col = '#5fa07c') {
   g.save(); g.translate(x, y); g.scale(s, s);
   const hump = (cx, w, h) => { g.beginPath(); g.moveTo(cx - w, 0); g.bezierCurveTo(cx - w, -h * 1.35, cx + w, -h * 1.35, cx + w, 0); g.lineTo(cx + w * .42, 0); g.bezierCurveTo(cx + w * .4, -h * .55, cx - w * .4, -h * .55, cx - w * .42, 0); g.closePath(); fill(col); ink(1.3); for (let a = 3.6; a < 5.9; a += .42) { const px = cx + Math.cos(a) * w * .72, py = Math.sin(a) * h * .74; g.beginPath(); g.arc(px, py, 3.4, 0, Math.PI); ink(.8); } for (let a = 3.7; a < 5.8; a += .5) { const px = cx + Math.cos(a) * w * .93, py = Math.sin(a) * h * 1.0; shape([[px - 3, py + 2], [px + Math.cos(a) * 7, py + Math.sin(a) * 7], [px + 3, py]], '#e9b64c', .8); } curve(cx - w - 9, 2, cx - w * .7, 6, cx - w * .2, 2, 1, 'rgba(30,80,100,.7)'); curve(cx + w * .2, 3, cx + w * .7, 7, cx + w + 9, 2, 1, 'rgba(30,80,100,.7)'); };
@@ -62,7 +58,7 @@ function galleon(x, y, s) {
   for (const k of [0, 1, 2]) curve(-52 + k * 14, 14 + k * 4, 0, 19 + k * 4, 56 - k * 16, 12 + k * 4, 1, 'rgba(30,80,100,.65)');
   g.restore();
 }
-serpent(1334, 368, .9); 
+serpent(1334, 366, .9); 
 whale(694, 1024, .56);
 galleon(668, 344, .62);
 for (const [x, y] of [[1304,82],[1322,70],[1400,330]]) gull(x, y, .8);
@@ -85,40 +81,54 @@ function fold(x1, y1, x2, y2) {
   g.fillStyle = gr; v ? g.fillRect(x1 - 18, y1, 36, y2 - y1) : g.fillRect(x1, y1 - 18, x2 - x1, 36);
 }
 fold(706, 0, 706, H); fold(1214, 0, 1214, H); fold(0, 734, W, 734);
+// one antique tone over every pigment
+g.save(); g.globalCompositeOperation = 'multiply'; g.fillStyle = 'rgba(244,222,176,.55)'; g.fillRect(0, 0, W, H); g.restore();
+// foxing
+for (let i = 0; i < 260; i++) ell(rnd(W), rnd(H), rnd(.5, 2.2), rnd(.5, 2), `rgba(140,86,40,${rnd(.15, .4)})`);
 // warm edge toning
 (function () { const gr = g.createRadialGradient(960, 540, 560, 960, 540, 1150); gr.addColorStop(0, 'rgba(150,90,30,0)'); gr.addColorStop(1, 'rgba(120,64,24,.28)'); g.fillStyle = gr; g.fillRect(0, 0, W, H); })();
 
-// ---- decorated border
+// ---- illustrated border
 reseed(13);
-const B0 = 38;
-g.beginPath(); g.rect(0, 0, W, H); g.rect(B0, B0, W - 2 * B0, H - 2 * B0); g.fillStyle = '#f2dcae'; g.fill('evenodd');
-for (const [o, w, c] of [[9, 2.2, INK], [13, 1, INK], [B0 - 5, 1, INK], [B0, 3, INK], [B0 + 6, 1, 'rgba(75,46,37,.7)']]) { g.beginPath(); g.rect(o, o, W - 2 * o, H - 2 * o); ink(w, c); }
-// vine between the rules: colours change with the land beside it
-function vine(len, place, cols) {
-  for (let d = 70, i = 0; d < len - 66; d += 30, i++) {
-    const t = d / len, c = cols[Math.min(cols.length - 1, Math.floor(t * cols.length))];
+const B0 = 44;
+g.beginPath(); g.rect(0, 0, W, H); g.rect(B0, B0, W - 2 * B0, H - 2 * B0); g.fillStyle = '#ecd39c'; g.fill('evenodd');
+mottle(960, 20, 960, 20, '150,96,40', 40, .1); mottle(960, 1060, 960, 20, '150,96,40', 40, .1);
+for (const [o, w, c] of [[2, 4, INK], [6, 1, INK], [35, 1.4, INK], [B0, 2.6, INK]]) { g.beginPath(); g.rect(o, o, W - 2 * o, H - 2 * o); ink(w, c); }
+// graduated chart scale
+for (let x = B0, i = 0; x < W - B0; x += 24, i++) { for (const y of [36, H - 43]) rect(x, y, Math.min(24, W - B0 - x), 7, i % 2 ? '#f8ebc6' : '#7a3a30', .8); }
+for (let y = B0, i = 0; y < H - B0; y += 24, i++) { for (const x of [36, W - 43]) rect(x, y, 7, Math.min(24, H - B0 - y), i % 2 ? '#f8ebc6' : '#7a3a30', .8); }
+// running scrollwork with leaves, blooms and small treasures of each land
+function scroll(len, place, cols) {
+  for (let d = 66, i = 0; d < len - 80; d += 40, i++) {
+    const c = cols[Math.min(cols.length - 1, Math.floor(d / len * cols.length))], u = i % 2 ? 1 : -1;
     place(d, () => {
-      curve(-15, 0, -7, i % 2 ? -9 : 9, 0, 0, 1.3, '#57702f'); curve(0, 0, 7, i % 2 ? 9 : -9, 15, 0, 1.3, '#57702f');
-      ell(-6, i % 2 ? -4 : 4, 5.4, 2.4, '#8aa34a', .8, i % 2 ? -.7 : .7);
-      for (let k = 0; k < 5; k++) { const a = k / 5 * TAU; ell(7 + Math.cos(a) * 3, Math.sin(a) * 3, 2.3, 2.3, c, .6); } ell(7, 0, 1.8, 1.8, '#ffe28a', .6);
+      g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(10, -13 * u, 30, -13 * u, 40, 0); ink(1.8, '#56682c');
+      g.beginPath(); g.moveTo(14, -9 * u); g.bezierCurveTo(24, -2 * u, 27, 10 * u, 18, 9 * u); g.bezierCurveTo(12, 8 * u, 14, 1 * u, 19, 3 * u); ink(1.2, '#56682c');
+      for (const [lx, ly, r] of [[5, -3, -.9], [29, -12, .5], [36, 4, 1]]) { ell(lx, ly * u, 6.5, 2.6, '#8ca04c', .8, r * u); line(lx - 4 * Math.cos(r * u), ly * u - 4 * Math.sin(r * u), lx + 4 * Math.cos(r * u), ly * u + 4 * Math.sin(r * u), .5); }
+      if (i % 2) { for (let k = 0; k < 6; k++) { const a = k / 6 * TAU; ell(21 + Math.cos(a) * 4, 3 * u + Math.sin(a) * 4, 3, 3, c, .7); } ell(21, 3 * u, 2.4, 2.4, '#ffdc70', .7); }
+      else { ell(19, 3 * u, 3.6, 3.6, c, .9); ell(18, 3 * u - 1, 1.1, 1.1, '#fff4d8'); }
+      ell(40, 0, 1.8, 1.8, '#c2453a', .7);
     });
   }
 }
 const at = (x, y, a) => (d, fn) => { g.save(); g.translate(x + Math.cos(a) * d, y + Math.sin(a) * d); g.rotate(a); fn(); g.restore(); };
-vine(W, at(0, 23.5, 0), ['#f8fbff', '#9fc4e8', '#e7936a', '#7a78c0']);
-vine(W, at(0, H - 23.5, 0), ['#e8705a', '#e8705a', '#3fb0b0', '#d8605a', '#a8c060']);
-vine(H, at(23.5, 0, Math.PI / 2), ['#cfe4fa', '#f2a0b8', '#e8705a']);
-vine(H, at(W - 23.5, 0, Math.PI / 2), ['#7a78c0', '#f0a850', '#5c9a58']);
-// vignettes: corners and mid-edges
+scroll(W, at(0, 21, 0), ['#f8fbff', '#9fc4e8', '#e7936a', '#7a78c0']);
+scroll(W, at(0, H - 21, 0), ['#e8705a', '#f0a850', '#3fb0b0', '#d8605a', '#a8c060']);
+scroll(H, at(21, 0, Math.PI / 2), ['#cfe4fa', '#f2a0b8', '#e8705a']);
+scroll(H, at(W - 21, 0, Math.PI / 2), ['#7a78c0', '#f0a850', '#5c9a58']);
 function medal(x, y, r, bg, fn) {
-  g.save(); g.shadowColor = 'rgba(60,30,20,.4)'; g.shadowBlur = 8; g.shadowOffsetY = 3; ell(x, y, r + 6, r + 6, '#d8a94c'); g.restore();
-  ell(x, y, r + 6, r + 6, null, 2); for (let i = 0; i < 24; i++) { const a = i / 24 * TAU; ell(x + Math.cos(a) * (r + 3), y + Math.sin(a) * (r + 3), 1.3, 1.3, '#fdf0cc', .5); }
+  // carved scrolls either side
+  for (const [dx, dy] of [[x < W / 2 ? 1 : -1, 0], [0, y < H / 2 ? 1 : -1]]) { if (x === 960 && dy) continue; for (const side of x === 960 ? [-1, 1] : [1]) { const ex = x === 960 ? side : dx, ey = dy; g.beginPath(); g.moveTo(x + ex * r, y + ey * r); g.quadraticCurveTo(x + ex * (r + 26) - ey * 12, y + ey * (r + 26) - ex * 12, x + ex * (r + 34), y + ey * (r + 34)); g.quadraticCurveTo(x + ex * (r + 26) + ey * 12, y + ey * (r + 26) + ex * 12, x + ex * r, y + ey * r); fill('#d8a94c'); ink(1.4); line(x + ex * r, y + ey * r, x + ex * (r + 28), y + ey * (r + 28), 1); } }
+  g.save(); g.shadowColor = 'rgba(60,30,20,.4)'; g.shadowBlur = 8; g.shadowOffsetY = 3; ell(x, y, r + 7, r + 7, '#d8a94c'); g.restore();
+  ell(x, y, r + 7, r + 7, null, 2); for (let i = 0; i < 28; i++) { const a = i / 28 * TAU; ell(x + Math.cos(a) * (r + 3.5), y + Math.sin(a) * (r + 3.5), 1.5, 1.5, '#fdf0cc', .5); }
   ell(x, y, r, r, bg, 1.8); clipped(() => { g.beginPath(); g.arc(x, y, r, 0, TAU); }, fn);
 }
-medal(44, 44, 28, '#bcd8f0', () => { mountain(36, 66, 48, 34, .6, '#aab4c6'); spruce(58, 68, 30, true); });
-medal(W - 44, 44, 28, '#3a3668', () => { ell(W - 40, 46, 13, 13, '#d9764a', 1.2); ell(W - 40, 46, 24, 7, null, 1.4, -.4, '#f0d188'); for (const [a, b] of [[-18,-12],[-8,-20],[12,16],[16,-14]]) ell(W - 44 + a, 44 + b, 1.6, 1.6, '#ffe6a4'); });
-medal(44, H - 44, 28, '#8fc6c8', () => { rect(8, H - 34, 80, 40, '#4f9ca8', 1.2); sailboat(44, H - 34, .8, '#c2553f'); gull(56, H - 62, .6); });
-medal(W - 44, H - 44, 28, '#cfe0a0', () => { rect(W - 80, H - 26, 80, 30, '#7ca452', 1.2); fox(W - 44, H - 24, .72); });
+medal(48, 48, 34, '#bcd8f0', () => { mountain(40, 74, 58, 40, .6, '#aab4c6'); spruce(68, 76, 34, true); });
+medal(W - 48, 48, 34, '#3a3668', () => { ell(W - 44, 50, 15, 15, '#d9764a', 1.2); ell(W - 44, 50, 28, 8, null, 1.4, -.4, '#f0d188'); for (const [a, b] of [[-20,-14],[-8,-23],[14,19],[18,-16]]) ell(W - 48 + a, 48 + b, 1.8, 1.8, '#ffe6a4'); });
+medal(48, H - 48, 34, '#8fc6c8', () => { rect(6, H - 36, 90, 44, '#4f9ca8', 1.2); sailboat(48, H - 36, .95, '#c2553f'); gull(62, H - 70, .7); });
+medal(W - 48, H - 48, 34, '#cfe0a0', () => { rect(W - 90, H - 28, 90, 40, '#7ca452', 1.2); fox(W - 48, H - 25, .86); });
+medal(960, 24, 17, '#bcd8e0', () => { for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; shape([[960, 24], [960 + Math.cos(a - .4) * 5, 24 + Math.sin(a - .4) * 5], [960 + Math.cos(a) * (i % 2 ? 11 : 16), 24 + Math.sin(a) * (i % 2 ? 11 : 16)]], i % 2 ? '#e9b64c' : '#c2453a', .8); } });
+medal(960, H - 24, 17, '#8fc6c8', () => { fish(958, H - 24, 1.05, '#ffb03c'); });
 // downsample to 1920x1080
 const out = document.getElementById('c').getContext('2d');
 out.imageSmoothingQuality = 'high'; out.drawImage(g.canvas, 0, 0, W, H);

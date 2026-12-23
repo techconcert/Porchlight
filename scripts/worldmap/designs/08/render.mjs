@@ -5,7 +5,7 @@ const here = new URL('.', import.meta.url);
 const out = process.argv[2] ?? 'map.png';
 const crop = process.argv.slice(3).map(Number);
 const view = crop.length === 5 ? crop : [0, 0, 1920, 1080, 1];
-const src = ['lib.js', 'north.js', 'middle.js', 'south.js', 'main.js'].map(f => readFileSync(new URL(f, here), 'utf8')).join('\n');
+const src = ['lib.js', 'north.js', 'middle.js', 'south.js', 'reef.js', 'main.js'].map(f => readFileSync(new URL(f, here), 'utf8')).join('\n');
 const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
 const p = await b.newPage();
 const errs = [];

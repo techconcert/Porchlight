@@ -9,8 +9,11 @@ function bayHouse(x, y, i, w = 32, gable = false, tall = false) {
   cottage(x, y, { w, h: tall ? 26 : 17, rh: gable ? 19 : 15, wall: walls[i % 7], roof: roofs[(i * 3) % 5], gable, lit: i % 4 === 0 });
   if (tall) { windowPane(x - 10, y - 24, 7, 6); windowPane(x + 4, y - 24, 7, 6); }
 }
-bayHouse(168, 838, 0, 32, true, true); bayHouse(212, 830, 1, 38); bayHouse(262, 822, 2, 28, true); bayHouse(310, 828, 3, 40); bayHouse(400, 826, 4, 30, true, true); bayHouse(448, 836, 5, 38); bayHouse(498, 852, 6, 28, true);
-bayHouse(136, 890, 3, 34); bayHouse(188, 912, 6, 28, true); bayHouse(146, 952, 1, 32, false, true); bayHouse(548, 892, 0, 34); bayHouse(540, 956, 2, 30, true); bayHouse(632, 880, 1, 36);
+function harbourRow(x, y) { const C = [['#f6c65a', 40], ['#f08a6a', 48], ['#8fc3c0', 36], ['#fbeccc', 44]]; shadow(x + 40, y + 2, 46, 6); C.forEach(([c, h], i) => { const xx = x + i * 19; rect(xx, y - h, 19, h, c, 1.2); const P = [[xx - 2, y - h], [xx + 9.5, y - h - 15], [xx + 21, y - h]]; shape(P, ['#4c6c92', '#6a5a7a', '#c2553f', '#3f7f7a'][i], 1.2); ell(xx + 9.5, y - h - 5, 2.4, 2.4, '#ffd46b', .8); for (let yy = y - h + 5; yy < y - 16; yy += 11) windowPane(xx + 5.5, yy, 8, 6, (i + yy) % 3 < 1); door(xx + 9.5, y, 7, 11); }); }
+function chapel(x, y) { cottage(x + 8, y, { w: 40, h: 19, rh: 19, roof: '#6a5a7a', wall: '#fbf3e0', chimney: false }); rect(x - 22, y - 42, 16, 42, '#fbf3e0', 1.3); shape([[x - 25, y - 42], [x - 14, y - 66], [x - 3, y - 42]], '#4c6c92', 1.3); line(x - 14, y - 66, x - 14, y - 74, 1.4); ell(x - 14, y - 75, 2, 2, '#e9b64c', .8); ell(x - 14, y - 32, 3.4, 3.4, '#ffd46b', 1); door(x - 14, y, 8, 12); }
+function boatShed(x, y) { shadow(x + 4, y + 2, 26, 5); rect(x - 20, y - 18, 40, 18, '#8fb0b0', 1.2); for (let i = x - 16; i < x + 20; i += 5) line(i, y - 18, i, y, .7); g.beginPath(); g.moveTo(x - 11, y); g.lineTo(x - 11, y - 10); g.quadraticCurveTo(x, y - 18, x + 11, y - 10); g.lineTo(x + 11, y); g.closePath(); fill('#3e2a30'); ink(1); g.beginPath(); g.moveTo(x - 8, y - 2); g.quadraticCurveTo(x, y + 7, x + 8, y - 2); g.closePath(); fill('#f6c65a'); ink(.9); shape([[x - 25, y - 16], [x, y - 33], [x + 25, y - 16]], '#c2553f', 1.3); roofTexture([[x - 25, y - 16], [x, y - 33], [x + 25, y - 16]], x - 25, y - 33, x + 25, y - 16, 'tile'); }
+harbourRow(150, 836); bayHouse(262, 826, 3, 40); chapel(326, 826); bayHouse(404, 830, 4, 30, true, true); cottage(452, 840, { w: 36, wing: 1, wall: '#c6d890', roof: '#c2553f' }); bayHouse(510, 858, 6, 26, true);
+bayHouse(136, 894, 3, 34); cottage(196, 906, { w: 30, wing: -1, wall: '#f4a6a0', roof: '#4c6c92' }); boatShed(154, 956); bayHouse(548, 896, 0, 40); boatShed(542, 960); bayHouse(624, 866, 1, 28, false, true);
 function pier(x1, y1, x2, y2, w = 13) {
   const dx = x2 - x1, dy = y2 - y1, d = Math.hypot(dx, dy), nx = -dy / d * w / 2, ny = dx / d * w / 2;
   for (let t = .1; t <= 1; t += .22) for (const s of [-1, 1]) rect(x1 + dx * t + nx * s - 2, y1 + dy * t + ny * s, 4, 9, '#6b4028', .9);
@@ -58,58 +61,78 @@ flowers(220, 885, 28, 8, '#fff0a0', 14);
 for (const [x, y, s] of [[262,972,1],[284,958,.7],[470,996,.8],[500,930,.7],[640,1040,.9]]) gull(x, y, s);
 for (let i = 0; i < 40; i++) tuft(rnd(100, 660), rnd(790, 990));
 
-// ---- KELP HOLLOW (bottom centre): a clear lagoon
+// ---- KELP HOLLOW (bottom centre): a reef town under clear water
 reseed(9);
-const LAG = rough([[744,820],[802,776],[900,758],[1000,752],[1102,776],[1164,838],[1188,908],[1164,976],[1096,1018],[960,1028],[834,1022],[760,988],[728,912]], .1, 3);
+const LAG = rough([[730,820],[790,766],[880,748],[1000,742],[1100,756],[1172,812],[1200,896],[1180,984],[1100,1030],[960,1040],[830,1036],[752,1000],[716,912]], .12, 4);
 const lag = (c = g) => path(LAG, true, c);
 g.save(); g.filter = `blur(${7 * S}px)`; lag(); ink(30, '#f2dca0'); g.restore();
-lag(); fill('#4ab2bc');
-clipped(lag, () => {
-  wash(955, 920, 200, 100, '24,104,140', .9, 30); wash(950, 790, 190, 40, '170,234,214', .9, 16);
-  for (let i = 0; i < 4; i++) { const x = 800 + i * 100; path([[x, 750], [x + 22, 750], [x - 40, 1060], [x - 90, 1060]]); fill('rgba(220,255,236,.1)'); }
-  for (let i = 0; i < 100; i++) { const x = rnd(730, 1190), y = rnd(760, 1050); curve(x, y, x + 8, y - 4, x + 16, y, .9, 'rgba(222,255,244,.35)'); }
-  lag(); ink(22, 'rgba(10,70,96,.24)'); lag(); ink(6, 'rgba(230,252,236,.8)');
-  wash(960, 1040, 190, 26, '230,212,156', .9, 10);
-});
-lag(); ink(2.4);
-function kelp(x, y, h, col = '#5c8a3a') { const ph = rnd(TAU); g.beginPath(); g.moveTo(x, y); for (let t = 0; t <= 1; t += .1) g.lineTo(x + Math.sin(t * 7 + ph) * 6 * t, y - h * t); ink(3, '#37602c'); for (let t = .14; t < 1; t += .12) { const px = x + Math.sin(t * 7 + ph) * 6 * t, py = y - h * t, s = (Math.round(t * 8) % 2) ? 1 : -1; g.beginPath(); g.moveTo(px, py); g.quadraticCurveTo(px + s * 12, py - 2, px + s * 13, py - 13); g.quadraticCurveTo(px + s * 3, py - 9, px, py); fill(col); ink(.8, '#2c4a26'); } }
+lag(); fill('#8fd4c8');
+function kelp(x, y, h, col = '#6a8c34') { const ph = rnd(TAU), sw = (t) => x + Math.sin(t * 6 + ph) * 7 * t; g.beginPath(); g.moveTo(x, y); for (let t = 0; t <= 1; t += .1) g.lineTo(sw(t), y - h * t); ink(3, '#3a5a26'); for (let t = .1; t < 1; t += .085) { const px = sw(t), py = y - h * t, s = (Math.round(t * 11) % 2) ? 1 : -1; g.beginPath(); g.moveTo(px, py); g.quadraticCurveTo(px + s * 12, py - 1, px + s * 12, py - 15); g.quadraticCurveTo(px + s * 2, py - 10, px, py); fill(col); ink(.7, '#2c4a26'); curve(px, py, px + s * 7, py - 5, px + s * 10, py - 12, .5, '#2c4a26'); ell(px + s * 2, py - 2, 1.6, 2, '#c8b45a', .5); } }
 function coral(x, y, s, col) { const br = (px, py, a, l, w) => { const qx = px + Math.cos(a) * l, qy = py + Math.sin(a) * l; line(px, py, qx, qy, w + 1.8, '#5a2a3a'); line(px, py, qx, qy, w, col); if (l > 6) { br(qx, qy, a - rnd(.35, .7), l * .72, w * .72); br(qx, qy, a + rnd(.35, .7), l * .72, w * .72); } else ell(qx, qy, w * .7, w * .7, col); }; br(x, y, -Math.PI / 2, 11 * s, 4.6 * s); br(x - 4 * s, y, -2.1, 8 * s, 3.6 * s); br(x + 4 * s, y, -1, 8 * s, 3.6 * s); }
 function brain(x, y, r, col) { g.beginPath(); g.arc(x, y, r, Math.PI, 0); g.closePath(); fill(col); ink(1.1); for (let k = -r * .6; k < r; k += r * .45) curve(x + k, y, x + k - 3, y - r * .5, x + k + 3, y - r * .7, .8); }
-function fan(x, y, r, col) { g.beginPath(); g.moveTo(x, y); g.arc(x, y - 3, r, Math.PI * 1.12, Math.PI * 1.88); g.closePath(); fill(col); ink(1); for (let a = 1.18; a < 1.86; a += .11) line(x, y, x + Math.cos(a * Math.PI) * r * .94, y - 3 + Math.sin(a * Math.PI) * r * .94, .7, 'rgba(90,30,60,.7)'); }
-function fish(x, y, s, col, f = 1) { g.save(); g.translate(x, y); g.scale(s * f, s); shape([[-7, 0], [-13, -6], [-11, 0], [-13, 6]], col, .9); g.beginPath(); g.moveTo(-8, 0); g.quadraticCurveTo(0, -9, 10, 0); g.quadraticCurveTo(0, 9, -8, 0); fill(col); ink(1); curve(1, -4, -2, 0, 1, 4, .7); line(-3, -3.6, -3, 3.6, 1.6, '#fff4d8'); ell(5.5, -1.5, 1.4, 1.4, INK); shape([[-2, -5], [2, -8], [4, -4]], col, .7); g.restore(); }
-for (const [x, y, h] of [[758,930,104],[776,956,76],[746,892,60],[1150,952,110],[1132,978,70],[1166,912,74],[790,1014,56],[1100,1010,58]]) kelp(x, y, h);
-function tube(a, b) { const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 12]; for (const [w, c] of [[17, INK], [14, '#bfeee6'], [6, 'rgba(70,160,176,.55)']]) curve(a[0], a[1], m[0], m[1], b[0], b[1], w, c); curve(a[0], a[1] - 4, m[0], m[1] - 4, b[0], b[1] - 4, 1.6, '#fff'); for (const t of [.35, .65]) { const x = (1 - t) ** 2 * a[0] + 2 * (1 - t) * t * m[0] + t * t * b[0], y = (1 - t) ** 2 * a[1] + 2 * (1 - t) * t * m[1] + t * t * b[1]; ell(x, y, 3, 8.6, null, 1.6, Math.atan2(b[1] - a[1], b[0] - a[0]), '#c98a4a'); } }
-function bubble(x, y, r, roof, kind = 0) {
-  wash(x, y, r * 1.25, r, '255,230,150', .45, 10);
-  ell(x + 4, y + r * .9, r * 1.05, r * .3, 'rgba(6,50,74,.4)');
-  ell(x, y, r, r, 'rgba(186,240,232,.55)');
-  clipped(() => { g.beginPath(); g.arc(x, y, r, 0, TAU); }, () => {
-    ell(x, y + r * .95, r * 1.2, r * .55, '#8fba5c', 1.1);
-    const s = r / 32;
-    const by = y + r * .54;
-    if (kind === 0) cottage(x - 2 * s, by, { w: 28 * s, h: 14 * s, rh: 14 * s, roof, gable: true, lit: true, chimney: false });
-    if (kind === 1) cottage(x, by, { w: 36 * s, h: 15 * s, rh: 14 * s, roof, lit: true, chimney: false });
-    if (kind === 2) { rect(x - 9 * s, by - 34 * s, 18 * s, 34 * s, '#f6e6c4', 1.2); door(x, by, 7 * s, 11 * s); windowPane(x - 3.5 * s, by - 28 * s, 7 * s, 7 * s, true); windowPane(x - 3.5 * s, by - 18 * s, 7 * s, 5 * s); shape([[x - 13 * s, by - 33 * s], [x, by - 50 * s], [x + 13 * s, by - 33 * s]], roof, 1.3); bush(x - 17 * s, by, 7 * s); }
-    if (kind === 3) { tree(x + 4 * s, by, 12 * s); cottage(x - 13 * s, by + 1, { w: 18 * s, h: 11 * s, rh: 10 * s, roof, gable: true, lit: true, chimney: false }); person(x + 19 * s, by + 1, '#c2553c', .8); }
-    if (kind === 4) { g.beginPath(); g.arc(x, by, 19 * s, Math.PI, 0); g.closePath(); fill(roof); ink(1.3); for (const k of [-10, 0, 10]) curve(x + k * s, by - 1, x + k * s, by - 15 * s, x, by - 19 * s, .7); door(x, by, 9 * s, 12 * s); ell(x - 10 * s, by - 7 * s, 3.4 * s, 3.4 * s, '#ffd46b', .9); ell(x + 10 * s, by - 7 * s, 3.4 * s, 3.4 * s, '#ffd46b', .9); }
-    bush(x + r * .66, y + r * .6, 5 * s); coral(x - r * .68, y + r * .64, .42 * s, '#ee7a6a');
-    g.beginPath(); g.arc(x, y, r - 4, -.2, 1.5); ink(5, 'rgba(230,255,250,.35)');
-  });
-  ell(x, y, r, r, null, 1.8, 0, '#24505e'); ell(x, y, r - 2, r - 2, null, 1.2, 0, 'rgba(255,255,255,.75)');
-  g.beginPath(); g.arc(x, y, r * .8, Math.PI * 1.08, Math.PI * 1.42); ink(3.6, '#fff'); ell(x - r * .2, y - r * .72, 2, 2, '#fff');
-  g.beginPath(); g.moveTo(x - r * .82, y + r * .58); g.quadraticCurveTo(x, y + r * 1.22, x + r * .82, y + r * .58); ink(5.5); g.beginPath(); g.moveTo(x - r * .82, y + r * .58); g.quadraticCurveTo(x, y + r * 1.22, x + r * .82, y + r * .58); ink(3, '#d9a14a');
+function fan(x, y, r, col) { g.beginPath(); g.moveTo(x, y); g.arc(x, y - 3, r, Math.PI * 1.12, Math.PI * 1.88); g.closePath(); fill(col); ink(1); for (let a = 1.18; a < 1.86; a += .09) line(x, y, x + Math.cos(a * Math.PI) * r * .94, y - 3 + Math.sin(a * Math.PI) * r * .94, .7, 'rgba(90,30,60,.7)'); }
+function tubes(x, y, n, col) { for (let i = 0; i < n; i++) { const tx = x + i * 6, h = rnd(10, 22); g.beginPath(); g.roundRect(tx - 3, y - h, 6, h, 3); fill(col); ink(.9); ell(tx, y - h + 1, 3, 1.6, '#5a2a3a', .7); } }
+function fish(x, y, s, col, f = 1) { g.save(); g.translate(x, y); g.scale(s * f, s); shape([[-7, 0], [-13, -6], [-11, 0], [-13, 6]], col, .9); g.beginPath(); g.moveTo(-8, 0); g.quadraticCurveTo(0, -9, 10, 0); g.quadraticCurveTo(0, 9, -8, 0); fill(col); ink(1); curve(1, -4, -2, 0, 1, 4, .7); line(-3, -3.6, -3, 3.6, 1.6, '#fff4d8'); ell(5.5, -1.5, 1.4, 1.4, INK); g.restore(); }
+// a rock shelf with a lit top and hatched face
+function ledge(x, y, w, h) {
+  const bot = 1060, lean = rnd(-14, 14);
+  const top = rough([[x - w / 2, y + 4], [x - w * .28, y - 3], [x + w * .1, y + 1], [x + w / 2, y - 1]], .1, 2, false);
+  const side = rough([[x + w / 2, y - 1], [x + w * .5, y + 14], [x + w * .24, y + 30], [x + w * .34 + lean, y + 66], [x + w * .5 + lean, bot]], .2, 3, false);
+  const left = rough([[x - w * .5 + lean, bot], [x - w * .3 + lean, y + 70], [x - w * .42, y + 38], [x - w * .54, y + 20], [x - w / 2, y + 4]], .2, 3, false);
+  const p = () => path([...top, ...side, ...left]);
+  const gr = g.createLinearGradient(0, y, 0, y + 110); gr.addColorStop(0, '#b0a084'); gr.addColorStop(.35, '#6f7484'); gr.addColorStop(1, '#2c4468'); p(); fill(gr);
+  clipped(p, () => { wash(x + w * .4, y + 50, w * .25, 60, '30,30,72', .6, 8); for (let k = 0; k < 16; k++) { const rx = x + rnd(-w / 2, w / 2), ry = y + rnd(10, 90), r = rnd(6, 16); curve(rx - r, ry, rx - r * .2, ry - r * .8, rx + r, ry + 2, 1, 'rgba(30,26,54,.7)'); for (let j = 0; j < 4; j++) line(rx + j * 3.4, ry + 2, rx + j * 3.4 - 3, ry + 9, .7, 'rgba(30,26,54,.5)'); } });
+  p(); ink(1.3); path(top, false); ink(6, '#ead8a8'); path(top, false); ink(1);
+  for (let k = 0; k < 6; k++) { const rx = x + rnd(-w * .48, w * .48); ell(rx, y + rnd(2, 8), rnd(3, 7), rnd(2.5, 4.5), pick(['#d8605a', '#8ab45a', '#c28ac0', '#e8a84a']), .8); }
 }
-const B = [[838,846,33],[950,824,37],[1064,848,31],[892,938,34],[1022,932,40],[966,1000,25]];
-for (const [i, j] of [[0,1],[1,2],[0,3],[1,4],[2,4],[3,4],[3,5],[4,5]]) tube([B[i][0], B[i][1] + 8], [B[j][0], B[j][1] + 8]);
-const RF = ['#d2604e', '#e0a23c', '#5a7ab0', '#8a6aa8', '#c2704a', '#4f8f7a'];
-B.forEach(([x, y, r], i) => bubble(x, y, r, RF[i], [1, 0, 2, 4, 3, 0][i]));
-function jelly(x, y, s, col) { for (let k = -2; k <= 2; k++) curve(x + k * 3 * s, y, x + k * 3 * s + 5 * s, y + 8 * s, x + k * 4 * s, y + (18 - Math.abs(k) * 3) * s, 1.1, col); g.beginPath(); g.moveTo(x - 10 * s, y); g.bezierCurveTo(x - 10 * s, y - 15 * s, x + 10 * s, y - 15 * s, x + 10 * s, y); g.quadraticCurveTo(x, y - 4 * s, x - 10 * s, y); fill(col); ink(1, '#5a2a5a'); ell(x - 3 * s, y - 7 * s, 2.4 * s, 1.6 * s, '#fff'); }
-jelly(892, 876, .9, '#f4aed0'); jelly(1112, 912, .75, '#d6b0f0'); jelly(912, 778, .65, '#f4aed0');
-g.save(); g.translate(1086, 972); shadow(0, 16, 24, 5); g.beginPath(); g.ellipse(0, 0, 24, 13, 0, 0, TAU); fill('#f2b83c'); ink(1.4); rect(-7, -21, 14, 10, '#f2b83c', 1.3); line(3, -21, 3, -29, 2); line(3, -29, 9, -29, 2); for (const k of [-10, 1, 12]) ell(k, -1, 4, 4, '#9fe0ea', 1.2); shape([[-23, -2], [-34, -11], [-34, 9]], '#d2604e', 1.1); curve(-20, 6, 0, 11, 20, 6, .8); g.restore();
-for (const [x, y] of [[1044,968],[1036,960],[1030,950]]) ell(x, y, 3, 3, 'rgba(230,255,248,.5)', .9, 0, '#e8fff8');
-for (const [x, y, s, c] of [[778,1012,1.2,'#f0776a'],[830,1032,1,'#f2a63c'],[1076,1022,1.25,'#e070a0'],[1126,1000,.9,'#f0776a'],[880,1036,.7,'#c28ae0'],[1046,1036,.8,'#f2a63c'],[760,850,.8,'#e070a0'],[1150,872,.8,'#f2a63c']]) coral(x, y, s, c);
-brain(808, 1026, 11, '#d8b85a'); brain(1102, 1032, 14, '#b06ab0'); brain(914, 1042, 9, '#e58a5a'); fan(1138, 1018, 22, '#c2558a'); fan(748, 968, 19, '#e58a4a'); fan(1016, 1042, 17, '#d8605a');
-for (const [x, y, s, c, f] of [[782,880,1,'#ffb03c',1],[800,894,.8,'#ffb03c',1],[768,900,.7,'#ffb03c',1],[1120,890,1,'#ff8066',-1],[1140,874,.75,'#ff8066',-1],[1000,776,.8,'#ffd84a',1],[1020,786,.65,'#ffd84a',1],[882,780,.75,'#f4a0c0',-1],[1118,934,.8,'#8ad0f0',-1]]) fish(x, y, s, c, f);
+// glass habitat: any silhouette, warm rooms inside
+function glass(shapeFn, x0, x1, floors, base, top) {
+  g.save(); shapeFn(); g.fillStyle = 'rgba(255,236,170,.55)'; g.shadowColor = 'rgba(255,226,140,.9)'; g.shadowBlur = 16 * S; g.fill(); g.restore();
+  shapeFn(); fill('#f8e6b4');
+  clipped(shapeFn, () => {
+    for (const fy of floors) { rect(x0, fy, x1 - x0, 4, '#9a6a48', .9); }
+    const all = [base, ...floors];
+    all.forEach((fy, k) => { for (let x = x0 + 10 + rnd(4); x < x1 - 8; x += rnd(15, 21)) { const what = Math.floor(rnd(5));
+      if (what === 0) person(x, fy, pick(['#c2553c', '#3f6f8c', '#d09a3a', '#7a5a9a']), .95);
+      else if (what === 1) { rect(x - 7, fy - 8, 14, 3, '#8a5a3e', .8); line(x - 5, fy - 5, x - 5, fy, 1.2); line(x + 5, fy - 5, x + 5, fy, 1.2); ell(x, fy - 11, 3, 3, '#6fa4c4', .7); }
+      else if (what === 2) { rect(x - 4, fy - 6, 8, 6, '#c2704a', .8); ell(x - 3, fy - 10, 3.4, 4.4, '#6a9a44', .7); ell(x + 3, fy - 11, 3.4, 5, '#88b450', .7); }
+      else if (what === 3) { rect(x - 6, fy - 19, 12, 11, '#3f7f8a', .9); ell(x, fy - 13.5, 3, 2, '#ffd46b'); rect(x - 7, fy - 6, 14, 6, '#c2604e', .8); }
+      else { line(x, fy - 26, x, fy - 19, .7); ell(x, fy - 17, 3.4, 2.8, '#ffc24a', .8); person(x + 4, fy, '#4f7a52', .85); } } });
+    rect(x0, base, x1 - x0, 30, '#8a6a58', 1);
+    g.fillStyle = 'rgba(130,220,226,.2)'; g.fillRect(x0, top, x1 - x0, base - top + 30);
+    g.fillStyle = 'rgba(40,110,140,.22)'; g.fillRect(x1 - (x1 - x0) * .2, top, (x1 - x0) * .2, base - top);
+  });
+  shapeFn(); ink(2.4, '#24505e'); g.save(); g.translate(0, 0); shapeFn(); ink(.9, 'rgba(255,255,255,.85)'); g.restore();
+}
+const collar = (x, y, w) => { g.beginPath(); g.roundRect(x - w / 2 - 3, y - 3, w + 6, 9, 3); fill('#d9a14a'); ink(1.3); for (let i = x - w / 2 + 3; i < x + w / 2; i += 9) ell(i, y + 1.5, 1.2, 1.2, INK); };
+function gdome(x, y, r, h = 1) { const f = () => { g.beginPath(); g.ellipse(x, y, r, r * h, 0, Math.PI, 0); g.closePath(); }; glass(f, x - r, x + r, r > 34 ? [y - r * h * .45] : [], y - 2, y - r * h); clipped(f, () => { for (const k of [.45, .8]) ell(x, y, r * k, r * h, null, .8, 0, 'rgba(36,80,94,.6)'); }); g.beginPath(); g.ellipse(x, y, r * .82, r * h * .82, 0, 3.5, 4.3); ink(3, '#fff'); collar(x, y, r * 2 - 4); ell(x, y - r * h - 3, 4, 3, '#d9a14a', 1); }
+function capsule(x, y, w, h) { const f = () => { g.beginPath(); g.roundRect(x - w / 2, y - h, w, h, h / 2); }; glass(f, x - w / 2, x + w / 2, [], y - 7, y - h); for (const k of [-.24, .08, .34]) curve(x + k * w, y - h, x + k * w + 6, y - h / 2, x + k * w, y, 1.2, 'rgba(36,80,94,.75)'); curve(x - w * .42, y - h * .7, x - w * .3, y - h * .96, x, y - h * .9, 3, '#fff'); collar(x - w * .26, y - 1, 12); collar(x + w * .26, y - 1, 12); }
+function stack(x, y, r) { gdome(x, y, r, .86); rect(x - 7, y - r * .86 - 12, 14, 14, '#9fd8d4', 1.3); gdome(x, y - r * .86 - 10, r * .62, .95); line(x, y - r * .86 - 10 - r * .59, x, y - r * .86 - 30 - r * .59, 1.6); ell(x, y - r * .86 - 32 - r * .59, 3, 3, '#ffd46b', 1); }
+function pod(x, y, r) { line(x - r * .6, y + r * .5, x - r, y + r * 1.5, 2.4); line(x + r * .6, y + r * .5, x + r, y + r * 1.5, 2.4); const f = () => { g.beginPath(); g.arc(x, y, r, 0, TAU); }; glass(f, x - r, x + r, [], y + r * .5, y - r); g.beginPath(); g.arc(x, y, r * .76, 3.5, 4.4); ink(2.4, '#fff'); collar(x, y + r - 3, r * .8); }
+function tube(a, m, b) { for (const [w, c] of [[14, INK], [11.4, '#bfeee6'], [4.5, 'rgba(70,150,176,.6)']]) curve(a[0], a[1], m[0], m[1], b[0], b[1], w, c); curve(a[0], a[1] - 3, m[0], m[1] - 3, b[0], b[1] - 3, 1.3, '#fff'); for (const t of [.2, .4, .6, .8]) { const q = (k) => (1 - t) ** 2 * a[k] + 2 * (1 - t) * t * m[k] + t * t * b[k], d = (k) => 2 * (1 - t) * (m[k] - a[k]) + 2 * t * (b[k] - m[k]); ell(q(0), q(1), 2.2, 7, null, 1.5, Math.atan2(d(1), d(0)), '#b47a3a'); } }
+clipped(lag, () => {
+  const gr = g.createLinearGradient(0, 750, 0, 1040); gr.addColorStop(0, 'rgba(120,200,190,.1)'); gr.addColorStop(.35, 'rgba(52,142,160,.75)'); gr.addColorStop(1, 'rgba(28,66,110,.97)'); g.fillStyle = gr; g.fillRect(690, 730, 540, 330);
+  for (let i = 0; i < 5; i++) { const x = 790 + i * 90; path([[x, 744], [x + 20, 744], [x - 36, 1050], [x - 80, 1050]]); fill('rgba(220,255,236,.1)'); }
+  for (let i = 0; i < 150; i++) { const x = rnd(720, 1200), y = rnd(750, 1040); curve(x, y, x + 7, y - 3.5, x + 14, y, .8, 'rgba(222,255,244,.32)'); }
+  // distant reef walls
+  for (const [x, y, w, h] of [[742,880,70,190],[1178,872,74,200],[862,952,90,60],[1052,972,100,50]]) { const P = rough([[x - w / 2, y + h], [x - w * .4, y + 20], [x, y], [x + w * .36, y + 30], [x + w / 2, y + h]], .2, 3); path(P); fill('rgba(40,70,110,.6)'); ink(1, 'rgba(20,30,60,.6)'); }
+  for (const [x, y, h] of [[750,960,150],[768,1000,110],[1160,976,170],[1180,930,120],[1136,1030,100],[920,900,120],[1066,850,74],[734,900,90]]) kelp(x, y, h);
+  // upper shelf
+  ledge(806, 846, 104, 40); ledge(1086, 842, 116, 36); ledge(948, 872, 126, 40);
+  tube([834, 838], [866, 892], [908, 852]); tube([968, 850], [1004, 890], [1040, 834]); tube([908, 860], [852, 910], [842, 950]); tube([1096, 846], [1150, 880], [1108, 932]); tube([1006, 964], [1046, 990], [1072, 950]); tube([868, 966], [896, 990], [934, 970]);
+  capsule(806, 846, 94, 48); stack(946, 864, 42); pod(1046, 816, 24); gdome(1110, 842, 33, .92);
+  // lower shelves
+  ledge(838, 978, 124, 44); ledge(1096, 956, 108, 46); ledge(972, 982, 120, 30);
+  tube([920, 950], [932, 984], [950, 962]);
+  gdome(840, 978, 54, .86); pod(903, 946, 19); capsule(975, 982, 104, 44); stack(1096, 954, 34);
+  // coral gardens
+  for (const [x, y, s, c] of [[764,1022,1.4,'#f0776a'],[794,1032,1,'#f2a63c'],[902,1034,1.1,'#e070a0'],[1046,1028,1.25,'#f0776a'],[1130,1012,1,'#c28ae0'],[762,850,.9,'#e070a0'],[1154,860,.9,'#f2a63c'],[1002,862,.7,'#f0776a'],[872,842,.65,'#f2a63c'],[1150,958,.7,'#f2a63c']]) coral(x, y, s, c);
+  brain(822, 1038, 13, '#d8b85a'); brain(1086, 1028, 15, '#b06ab0'); brain(1030, 1040, 9, '#e58a5a'); fan(1152, 1024, 24, '#c2558a'); fan(742, 978, 21, '#e58a4a'); fan(902, 1016, 16, '#d8605a'); fan(1018, 976, 17, '#c2558a');
+  tubes(872, 1040, 4, '#e0c050'); tubes(1110, 1036, 3, '#8ad0c0'); tubes(764, 942, 3, '#c28ae0');
+  lag(); ink(20, 'rgba(10,60,90,.2)'); lag(); ink(6, 'rgba(230,252,236,.8)');
+});
+lag(); ink(2.4);
+for (const [x, y, s, c, f] of [[762,812,.9,'#ffb03c',1],[782,824,.7,'#ffb03c',1],[748,828,.65,'#ffb03c',1],[1134,896,.95,'#ff8066',-1],[1154,884,.7,'#ff8066',-1],[1000,780,.8,'#ffd84a',1],[1020,790,.65,'#ffd84a',1],[880,776,.75,'#f4a0c0',-1],[1036,906,.8,'#8ad0f0',-1],[1052,916,.6,'#8ad0f0',-1],[788,884,.7,'#ffd84a',1]]) fish(x, y, s, c, f);
 function turtle(x, y, s) {
   g.save(); g.translate(x, y); g.rotate(-.2); g.scale(s, s);
   for (const [a, b, rx, ry, r] of [[13, -13, 14, 5, -.9], [13, 13, 14, 5, .9], [-17, -10, 8, 4.4, .7], [-17, 10, 8, 4.4, -.7]]) { ell(a, b, rx, ry, '#9cc06a', 1.1, r); ell(a, b, 1.3, 1.3, '#5d7a35'); }
@@ -118,15 +141,14 @@ function turtle(x, y, s) {
   for (const [a, b, c, d] of [[-7,-5,-13,-8],[0,-8,0,-11],[7,-5,13,-8],[7,5,13,8],[0,8,0,11],[-7,5,-13,8]]) line(a, b, c, d, .9);
   g.restore();
 }
-turtle(808, 964, 1.05);
-for (const [x, y] of [[860,900],[864,886],[857,875],[1074,900],[1070,886],[932,772],[1118,818]]) ell(x, y, rnd(2, 4), rnd(2, 4), 'rgba(230,255,248,.4)', .9, 0, '#e8fff8');
-for (const [x, y, r] of [[746,800,9],[764,784,6],[1160,796,10],[1180,818,6],[1186,1014,9]]) rock(x, y, r);
+turtle(786, 926, 1.05);
+// the little reef submarine
+g.save(); g.translate(1030, 784); ell(0, 0, 25, 13, '#f2b83c', 1.5); rect(-7, -21, 14, 10, '#f2b83c', 1.3); line(3, -21, 3, -28, 2); line(3, -28, 9, -28, 2); for (const k of [-10, 1, 12]) ell(k, -1, 4, 4, '#9fe0ea', 1.2); shape([[-23, -2], [-34, -11], [-34, 9]], '#d2604e', 1.1); curve(-20, 6, 0, 11, 20, 6, .8); g.restore();
+for (const [x, y] of [[990,786],[980,778],[972,767],[862,900],[868,888],[1064,788],[1126,830],[1140,816]]) ell(x, y, rnd(2, 4), rnd(2, 4), 'rgba(230,255,248,.4)', .9, 0, '#e8fff8');
+for (const [x, y, r] of [[736,796,9],[756,778,6],[1164,790,10],[1186,812,6],[1188,1020,9]]) rock(x, y, r);
 
-// ---- WILDWOOD (bottom right): no people, no houses
+// ---- WILDWOOD (bottom right): a deep old wood, no people, no houses
 reseed(10);
-for (const [x, y, w, h] of [[1280,752,140,36],[1600,742,190,44],[1760,760,130,34]]) hill(x, y, w, h, '#5e9458');
-for (const [x, y, r] of [[1236,772,15],[1262,760,19],[1292,776,13],[1364,748,14],[1650,742,17],[1682,730,20],[1716,744,16],[1752,728,14],[1786,752,19],[1814,772,15],[1210,798,12]]) tree(x, y, r, '#4d8250', '#77a858');
-for (const [x, y, h] of [[1322,766,46],[1340,778,34],[1620,754,42],[1804,812,54],[1822,830,40],[1234,834,48],[1214,850,36]]) spruce(x, y, h, false, '#3c7458');
 function giant(x, y, s, c1 = '#3f7d4a', c2 = '#6aa24e') {
   g.save(); g.translate(x, y); g.scale(s, s);
   ell(14, 2, 70, 15, 'rgba(20,50,40,.32)');
@@ -196,13 +218,33 @@ function rabbit(x, y, s, f = 1) { g.save(); g.translate(x, y); g.scale(s * f, s)
 function log(x, y, w) { shadow(x + 3, y + 1, w * .55, 4); g.beginPath(); g.roundRect(x - w / 2, y - 12, w, 12, 5); fill('#8a5a3e'); ink(1.2); for (let i = x - w / 2 + 8; i < x + w / 2 - 6; i += 11) line(i, y - 8, i + 6, y - 8, .8); ell(x + w / 2, y - 6, 4, 6, '#d9ab78', 1.1); ell(x + w / 2, y - 6, 1.8, 3, null, .8); ell(x - w * .15, y - 12, 8, 3.5, '#7fa846', .9); }
 function mushroom(x, y, s) { rect(x - 1.8 * s, y - 6 * s, 3.6 * s, 6 * s, '#fbeed0', .9); g.beginPath(); g.ellipse(x, y - 6 * s, 6 * s, 5 * s, 0, Math.PI, 0); g.closePath(); fill('#d0483a'); ink(1); ell(x - 2 * s, y - 8.5 * s, 1.2 * s, s, '#fff'); ell(x + 2.4 * s, y - 7.5 * s, s, .8 * s, '#fff'); }
 function fern(x, y, s) { for (const a of [-2.7, -2.2, -1.57, -.95, -.45]) { const ex = x + Math.cos(a) * 17 * s, ey = y + Math.sin(a) * 15 * s; curve(x, y, (x + ex) / 2, ey - 5 * s, ex, ey + 3 * s, 1.4, '#86b24e'); for (let t = .3; t < .95; t += .2) { const px = x + (ex - x) * t, py = y + (ey - y) * t - 4 * s * Math.sin(t * 3); line(px, py, px - 3, py - 3, 1.1, '#86b24e'); line(px, py, px + 3, py - 3, 1.1, '#86b24e'); } } }
-// glades
-wash(1490, 880, 80, 36, '206,214,110', .8, 12); wash(1690, 930, 110, 44, '206,214,110', .8, 12);
-giant(1268, 930, .84); giant(1540, 868, .88, '#47854a', '#7fae50'); giant(1786, 910, .92, '#35704e', '#5c984e'); giant(1414, 838, .64, '#4e8244', '#88ac4a');
-for (const [x, y, r] of [[1232,962,14],[1258,988,11],[1620,800,17],[1662,808,13],[1826,972,17],[1798,998,13],[1356,800,12],[1700,798,15]]) tree(x, y, r, '#4a8450', '#74a854');
-deer(1452, 896, 1.12); deer(1512, 906, .9, -1, false, true);
-bear(1680, 950, 1.14, -1);
-fox(1368, 978, 1.12); rabbit(1570, 970, 1.05); rabbit(1598, 980, .85, -1);
+
+function trunk(x, y, w, h, col, lean = 0) { g.beginPath(); g.moveTo(x - w, y); g.quadraticCurveTo(x - w * .45, y - h * .2, x - w * .4 + lean, y - h); g.lineTo(x + w * .4 + lean, y - h); g.quadraticCurveTo(x + w * .45, y - h * .2, x + w, y); g.quadraticCurveTo(x, y - 5, x - w, y); fill(col); ink(1); for (const k of [-.18, .12, .3]) curve(x + k * w * 1.4, y - 3, x + k * w + lean * .5, y - h * .5, x + k * w + lean, y - h, .7, 'rgba(30,18,14,.65)'); }
+function birch(x, y, h) { trunk(x, y, h * .07, h * .75, '#e8e2d0', 4); for (let yy = y - 8; yy > y - h * .7; yy -= 9) line(x - 2 + rnd(2), yy, x + 2 + rnd(2), yy, 1.3, '#4a3a34'); for (const [dx, dy, r] of [[-9,-.72,13],[12,-.78,12],[3,-.95,14]]) { const cx = x + dx, cy = y + dy * h; for (let i = 0; i < 46; i++) { const a = rnd(TAU), d = Math.sqrt(rnd()) * r; ell(cx + Math.cos(a) * d, cy + Math.sin(a) * d * .8, 3.4, 2.4, pick(['#c8c455', '#a4b84e', '#e0c860', '#88a848']), .5, rnd(3), 'rgba(50,60,20,.6)'); } } }
+// forest floor: dark, hatched, with a small lit glade
+clipped(coastPath, () => {
+  for (let i = 0; i < 1500; i++) { const x = rnd(1215, 1850), y = rnd(745, 1035); const l = rnd(4, 9); line(x, y, x + l * .6, y - l * .5, .8, rnd() < .75 ? 'rgba(14,44,36,.55)' : 'rgba(206,220,130,.55)'); }
+  wash(1500, 940, 90, 34, '214,206,110', .85, 14); wash(1700, 956, 70, 30, '214,206,110', .75, 14);
+});
+// back of the wood: ranks of dim crowns and trunks, nearer ranks greener
+function rank(y, x0, x1, cols, r0, r1, gap) { for (let x = x0; x < x1; x += rnd(gap * .7, gap * 1.3)) { const yy = y + rnd(-10, 10), r = rnd(r0, r1), k = Math.floor(rnd(4)); if (k === 0) spruce(x, yy, r * 3.2, false, cols[0]); else { trunk(x + rnd(-3, 3), yy, r * .22, r * 1.4, '#5e4436', rnd(-4, 4)); tree(x, yy, r, cols[1 + Math.floor(rnd(cols.length - 1))], k === 1 ? '#6f9a52' : '#5c8a50'); } } }
+rank(752, 1270, 1720, ['#2c5c4e', '#2f604a', '#3a6c48', '#35684e'], 12, 17, 17);
+rank(778, 1240, 1830, ['#2e6248', '#3c7448', '#4a7c42', '#587e3a'], 13, 20, 24);
+rank(808, 1215, 1430, ['#356a46', '#4a8048', '#688a3c'], 13, 19, 30); rank(806, 1640, 1850, ['#356a46', '#4a8048', '#9a8a38'], 13, 19, 30);
+// stream winding through, a small fall over rocks
+birch(1352, 862, 82); birch(1372, 868, 62); birch(1618, 846, 76);
+giant(1262, 920, .8); giant(1446, 862, .7, '#4e8244', '#88ac4a'); giant(1668, 866, .86, '#47854a', '#7fae50');
+rank(838, 1300, 1420, ['#2c5c4e', '#3f7446', '#5a843c'], 15, 21, 38); rank(832, 1560, 1640, ['#2c5c4e', '#3f7446', '#8a8a38'], 15, 20, 34);
+giant(1352, 912, .5, '#2f6450', '#528a50'); birch(1592, 902, 66);
+deer(1488, 926, 1.14); deer(1554, 930, .9, -1, false, true);
+giant(1594, 950, .5, '#4e8244', '#88ac4a'); fern(1578, 954, 1.1); fern(1614, 956, 1);
+// bear half hidden behind a great hollow trunk
+bear(1730, 962, 1.14, -1);
+giant(1800, 960, .98, '#2f6450', '#528a50');
+trunk(1756, 968, 14, 108, '#7a4e36', 8); ell(1760, 934, 5, 9, '#2e1c14', 1.2);
+fox(1392, 972, 1.1); trunk(1360, 992, 11, 100, '#6e4430', -10); curve(1352, 900, 1372, 880, 1404, 886, 5, INK); curve(1352, 900, 1372, 880, 1404, 886, 3, '#6e4430'); for (const [a, b, r] of [[1348,884,19],[1372,872,15],[1404,884,11]]) tree(a, b + r, r, '#3a6c48', '#5c8a50');
+giant(1270, 1046, .56, '#35704e', '#5c984e');
+rabbit(1578, 976, 1.05); rabbit(1604, 986, .85, -1);
 // owl on a bough
 curve(1300, 868, 1326, 862, 1346, 872, 6, INK); curve(1300, 868, 1326, 862, 1346, 872, 3.6, '#8a5a3e'); owl(1330, 863, 1.06);
 log(1534, 1004, 70); mushroom(1500, 1012, 1.1); mushroom(1510, 1014, .8); mushroom(1244, 1010, 1); mushroom(1748, 978, 1); mushroom(1308, 950, .8);
@@ -211,3 +253,7 @@ for (const [x, y, r] of [[1392,1012,7],[1340,796,8],[1424,996,6],[1640,996,9],[1
 for (const [x, y] of [[1400,880,],[1490,942],[1640,940],[1720,960],[1550,930],[1310,980],[1390,860]]) { tuft(x, y); tuft(x + 14, y + 6); }
 flowers(1580, 890, 26, 12, '#fff2a8', 14); flowers(1492, 968, 24, 9, '#e9e0ff', 14); flowers(1724, 1000, 30, 8, '#ffb0a0', 10);
 for (const [x, y] of [[1466,818],[1610,860],[1244,880],[1700,840]]) { ell(x - 3, y, 3.4, 2.6, '#f6c65a', .8, .5); ell(x + 3, y, 3.4, 2.6, '#f6c65a', .8, -.5); line(x, y - 2, x, y + 3, 1.2); }
+for (const [x, y, r] of [[1356,996,9],[1418,996,8],[1652,978,13],[1736,978,10],[1830,1010,14],[1590,1012,9],[1300,990,9]]) bush(x, y, r, '#3f7446');
+for (const [x, y, s] of [[1372,988,1.2],[1462,930,.9],[1522,930,.8],[1680,974,1.2],[1704,982,1],[1640,968,.9],[1460,1004,1],[1556,996,1.2],[1788,1006,1.2],[1346,980,.9]]) fern(x, y, s);
+// near boughs framing the wood
+for (const [x, y, r] of [[1236,1016,26],[1262,1030,20],[1676,1040,24],[1712,1046,20],[1840,996,26],[1216,900,18]]) tree(x, y, r, '#2c5c46', '#4a7c48');

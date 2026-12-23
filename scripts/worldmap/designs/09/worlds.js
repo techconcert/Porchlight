@@ -1,486 +1,478 @@
-// ---- composition: cloth first, then each world placed by hand ----
-function sea() {
-  g.fillStyle = fabric('#4c93ad', 'linen'); g.fillRect(0, 0, W, H);
-  const bands = ['#5aa3b6', '#458ba9', '#64adbb', '#3f80a3', '#4f98b0', '#3b7a9f', '#57a0b3', '#35709a', '#478ca8'];
-  for (let i = 0; i < bands.length; i++) {
-    const y = 120 + i * 112, ph = R(0, 6);
-    const top = Array.from({ length: 21 }, (_, k) => [k * 100 - 40, y + Math.sin(k * .75 + ph) * 26 + R(-8, 8)]);
-    const p = smooth([...top, [2000, 1200], [-60, 1200]], false, 6);
-    patch(p, bands[i], { type: 'linen', shadow: .28, fuzz: false });
-    for (let r = 1; r < 5; r++) running(smooth(top.map(([a, b], k) => [a, b + r * 22 + Math.sin(k * 1.9 + r) * 4]), false), lit(bands[i], .34), 1.2, 7, 7);
-  }
-  // little embroidered waves
-  for (let gy = 370; gy < H - 20; gy += 58) for (let gx = 20; gx < W; gx += 92) {
-    const x = gx + R(-30, 30) + (gy / 58 % 2) * 40, y = gy + R(-16, 16), s = R(.7, 1.15);
-    chain(smooth([[x - 16 * s, y + 3], [x - 6 * s, y - 3 * s], [x + 3 * s, y - 2], [x + 4 * s, y + 3], [x, y + 2]], false, 5), pick(['#cfeae4', '#a9d8da']), 1);
-    stem(smooth([[x + 2 * s, y + 6], [x + 10 * s, y + 2], [x + 19 * s, y + 5]], false, 5), '#9fd0d6', 1);
-  }
+// ---------- the crazy quilt: nine uneven blocks, Wildwood in the middle ----------
+const BLOCKS = {
+  frost: [[-20, -20], [610, -20], [572, 150], [642, 300], [556, 425], [335, 388], [165, 448], [-20, 408]],
+  cloud: [[610, -20], [1272, -20], [1232, 180], [1290, 345], [1040, 388], [820, 342], [642, 300], [572, 150]],
+  red: [[1272, -20], [1940, -20], [1940, 428], [1680, 388], [1475, 446], [1290, 345], [1232, 180]],
+  lantern: [[-20, 408], [165, 448], [335, 388], [556, 425], [612, 560], [545, 732], [335, 702], [-20, 748]],
+  wild: [[556, 425], [642, 300], [820, 342], [1040, 388], [1290, 345], [1348, 520], [1270, 738], [1005, 768], [780, 720], [545, 732], [612, 560]],
+  oasis: [[1290, 345], [1475, 446], [1680, 388], [1940, 428], [1940, 732], [1690, 695], [1480, 757], [1270, 738], [1348, 520]],
+  hearth: [[-20, 748], [335, 702], [545, 732], [780, 720], [705, 885], [748, 1100], [-20, 1100]],
+  bay: [[780, 720], [1005, 768], [1270, 738], [1338, 882], [1278, 1100], [748, 1100], [705, 885]],
+  kelp: [[1270, 738], [1480, 757], [1690, 695], [1940, 732], [1940, 1100], [1278, 1100], [1338, 882]],
+};
+const CLOTH = { frost: '#e4eaf4', cloud: '#a9d3e0', red: '#2b2858', lantern: '#8ba67c', wild: '#47714c', oasis: '#e6c683', hearth: '#b9ac58', bay: '#a5b878', kelp: '#1f6f86' };
+const EDGES = {};
+function block(name) {
+  const e = EDGES[name] || (EDGES[name] = smooth(BLOCKS[name].flatMap((a, i, p) => { const b = p[(i + 1) % p.length], mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2; return [a, [(a[0] * 3 + b[0]) / 4, (a[1] * 3 + b[1]) / 4], [mx, my], [(a[0] + b[0] * 3) / 4, (a[1] + b[1] * 3) / 4]]; }), true, 6));
+  patch(e, CLOTH[name], { shadow: .7, type: name === 'kelp' || name === 'cloud' ? 'linen' : 'felt', bevel: 1 });
+  return e;
 }
-function skies() {
-  // pale sky linen for the floating isles
-  const sky = wander([[642, -30], [1310, -30], [1280, 90], [1300, 215], [1215, 345], [1050, 322], [900, 366], [760, 335], [655, 345], [628, 210], [668, 100]], 14);
-  patch(sky, '#b9dfe8', { type: 'linen', shadow: .4, edge: '#f7fbff', inset: 9 });
-  dye(960, -20, 420, 230, '#7fb6dc', .55); dye(1000, 330, 400, 130, '#fde9cf', .7);
-  const night = wander([[1262, -30], [1960, -30], [1960, 352], [1820, 372], [1660, 344], [1500, 374], [1360, 338], [1288, 262], [1312, 150], [1264, 68]], 14);
-  patch(night, '#27285a', { type: 'felt', shadow: .45, edge: '#8f8ac8', inset: 9 });
-  g.save(); trace(night); g.clip(); dye(1800, 40, 260, 180, '#6c3f8e', .7); dye(1380, 300, 240, 140, '#3a5a9a', .6); dye(1600, 200, 230, 210, '#d9785a', .35);
-  for (let i = 0; i < 190; i++) knot(R(1270, 1915), R(5, 365), R(.5, 1.5), pick(['#e8e6ff', '#bfc8ee', '#f4dca0']), false);
-  [[1330, 50, 11], [1420, 285, 8], [1850, 90, 14], [1795, 300, 9], [1300, 185, 7], [1745, 40, 7], [1885, 225, 8], [1455, 35, 6]].forEach(([x, y, r], i) => { const c = i % 2 ? '#f2cf6d' : '#dfe4f5'; for (let k = 0; k < 8; k++) { const a = k * TAU / 8, l = k % 2 ? r * .5 : r; stitch(x + Math.cos(a) * 1.5, y + Math.sin(a) * 1.5, x + Math.cos(a) * l, y + Math.sin(a) * l, c, 1.5, .25); } knot(x, y, 2.2, '#fff6d8', false); });
-  stem(smooth([[1300, 110], [1345, 92], [1385, 100], [1420, 70]], false), '#c9a85c', .8); [[1300, 110], [1345, 92], [1385, 100], [1420, 70]].forEach(([x, y]) => knot(x, y, 2.4, GOLD));
-  g.restore();
+const inside = (p, fn) => { g.save(); trace(p); g.clip(); fn(); g.restore(); };
+const arc = (cx, cy, rx, ry, a0, a1, n = 40) => Array.from({ length: n + 1 }, (_, i) => { const a = a0 + (a1 - a0) * i / n; return [cx + Math.cos(a) * rx, cy + Math.sin(a) * ry]; });
+const lane = (p, w = 3) => { stem(smooth(p, false), '#e2cb98', w); };
+function mountain(x, y, w, h) {
+  const px = x + R(-.08, .08) * w, py = y - h, L = [x - w / 2, y], Rr = [x + w / 2, y];
+  const at = (a, b, t, j) => [a[0] + (b[0] - a[0]) * t + R(-j, j), a[1] + (b[1] - a[1]) * t + R(-j, j)];
+  const l = [.3, .55, .8].map(t => at(L, [px, py], t, 5)), r = [.25, .5, .75].map(t => at([px, py], Rr, t, 5));
+  sat([L, ...l, [px, py], ...r, Rr, [x, y + 5]], '#8089ac', { a: 1.15, w: 2.6, len: 14, grad: .4 });
+  sat([[px, py], ...r, Rr, [x + w * .06, y + 4], [px + w * .08, py + h * .55]], '#5d6490', { a: -1.0, w: 2.6, len: 14, shadow: 0 });
+  const s1 = at(L, [px, py], .55, 0), s2 = at([px, py], Rr, .45, 0);
+  const cap = [s1, l[2], [px, py], r[0], s2, [px + w * .1, py + h * .38], [px + w * .03, py + h * .6], [px - w * .05, py + h * .36], [px - w * .12, py + h * .55]];
+  sat(cap, '#f8fbff', { a: 1.1, w: 2.2, len: 11, grad: .12, jit: .02 });
+  running([s1, [px - w * .12, py + h * .55], [px - w * .05, py + h * .36], [px + w * .03, py + h * .6], [px + w * .1, py + h * .38], s2], '#9fb4d8', 1.2, 4, 4);
 }
 // ---------- Frostfjord ----------
-function mountain(x, y, w, h, col = '#7f88a8', foot = '#e8eef8') {
-  const px = x + R(-.08, .08) * w, py = y - h;
-  const jag = (ax, ay, bx, by, n) => Array.from({ length: n }, (_, i) => { const t = (i + 1) / (n + 1); return [ax + (bx - ax) * t + R(-.025, .025) * w, ay + (by - ay) * t + (i % 2 ? R(.02, .09) : -R(.0, .06)) * h]; });
-  const L = [x - w / 2, y], Rr = [x + w / 2, y];
-  const lr = jag(...L, px, py, 5), rr = jag(px, py, ...Rr, 5);
-  const foot_ = [[x + w * .3, y + 4], [x + w * .08, y + 1], [x - w * .15, y + 6], [x - w * .32, y + 2]];
-  sat([L, ...lr, [px, py], ...rr, Rr, ...foot_], col, { a: 1.1, w: 1.8, len: 10, shadow: .3, grad: .35 });
-  const spine = [[px, py], [px - w * .04, py + h * .25], [px + w * .05, py + h * .45], [px - w * .01, py + h * .68], [px + w * .09, y + 2]];
-  sat([...spine, [x + w * .3, y + 4], Rr, ...[...rr].reverse()], lit(col, -.24), { a: -.95, w: 1.8, len: 10, shadow: 0 });
-  // secondary ridges
-  [[-.2, .48], [-.3, .72], [.22, .5]].forEach(([dx, dy]) => { const a = [px + dx * w * .7, py + h * dy]; sat([a, [a[0] + w * .1, y - h * .06], [a[0] + w * .02, y - h * .16], [a[0] - w * .1, y - h * .02]], lit(col, dx < 0 ? .12 : -.34), { a: 1.3, w: 1.4, len: 7, shadow: 0 }); });
-  // snow cap with drips
-  const k = .46, on = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-  const sl = on([px, py], L, k), sr = on([px, py], Rr, k);
-  const drip = Array.from({ length: 9 }, (_, i) => { const t = (i + 1) / 10; return [sr[0] + (sl[0] - sr[0]) * t, py + h * (i % 2 ? R(.52, .68) : R(.3, .42))]; });
-  const cap = [sl, on([px, py], L, k * .6), [px, py], on([px, py], Rr, k * .55), sr, ...drip];
-  sat(cap, '#f6f9ff', { a: 1.2, w: 1.5, len: 8, shadow: .15, grad: .15, jit: .02 });
-  g.save(); trace(cap); g.clip(); sat([[px, py], [px + w, py], [px + w, y], [px + w * .05, y], [px + w * .05, py + h * .4]], '#c3d0ec', { a: -.95, w: 1.5, len: 8, shadow: 0, jit: .02 }); g.restore();
-  stem(spine.slice(0, 4), lit(col, -.4), .9);
-  for (let i = 0; i < 4; i++) patchless(x - w * .36 + i * w * .24 + R(-6, 6), y + 4 + R(-2, 2), w * R(.1, .2), foot);
-  running(smooth([[x - w * .55, y + 8], [x - w * .15, y + 12], [x + w * .2, y + 7], [x + w * .55, y + 10]], false), lit(foot, -.18), 1, 6, 5);
-}
-function patchless(x, y, r, col) { sat(smooth([[x - r, y + 3], [x - r * .4, y - r * .22], [x + r * .5, y - r * .16], [x + r, y + 3], [x, y + 6]], true, 4), col, { a: .2, w: 1.4, len: 7, shadow: 0, jit: .02, grad: .15 }); }
 function longship(x, y, s = 1, d = 1) {
-  shade(x, y + 4, 36 * s, 7, .35);
+  shade(x, y + 4, 38 * s, 8, .35);
   const P = (a, b) => [x + a * s * d, y + b * s];
-  stitch(...P(0, -6), ...P(0, -42), '#6b4332', 2.4 * s);
-  const sail = smooth([P(-17, -40), P(0, -41), P(17, -39), P(20, -26), P(15, -13), P(0, -12), P(-15, -13), P(-13, -26)], true, 5);
-  sat(sail, CREAM, { a: 1.57, w: 1.5 });
-  g.save(); trace(sail); g.clip(); [-13, -3, 7, 17].forEach(k => sat([P(k - 3, -43), P(k + 3, -43), P(k + 1, -10), P(k - 5, -10)], '#b8453e', { a: 1.57, shadow: 0, w: 1.5 })); g.restore();
-  stem(sail, '#7b3a32', 1, true); stitch(...P(-19, -40), ...P(19, -39), '#6b4332', 2 * s);
-  const hull = smooth([P(-30, -12), P(-22, -5), P(0, -3), P(22, -5), P(30, -14), P(27, -2), P(16, 6), P(-14, 6), P(-26, 1)], true, 5);
-  sat(hull, '#8a5436', { a: 0, w: 1.6 }); stem(smooth([P(-25, -2), P(0, 1), P(25, -3)], false), '#d9a86a', 1);
-  [-16, -8, 0, 8, 16].forEach((k, i) => { stitch(...P(k, 0), ...P(k - 8, 12), '#c89a6a', 1.1); knot(...P(k, -4), 3 * s, i % 2 ? '#d9b04c' : '#3f6fa8'); knot(...P(k, -4), 1, CREAM, false); });
-  chain(smooth([P(29, -10), P(33, -20), P(31, -27), P(35, -30)], false), '#6b3c28', 1.6); knot(...P(36, -30), 2.3 * s, '#6b3c28'); chain(smooth([P(-28, -10), P(-33, -18), P(-29, -23), P(-25, -20)], false), '#6b3c28', 1.3);
-  [-18, 2, 20].forEach(k => stem(smooth([P(k - 10, 11), P(k, 8), P(k + 10, 11)], false), '#d6f0f2', .9));
+  stitch(...P(0, -6), ...P(0, -46), '#6b4332', 2.6 * s);
+  const sail = smooth([P(-19, -43), P(0, -44), P(19, -42), P(23, -28), P(16, -13), P(0, -12), P(-17, -13), P(-14, -28)], true, 5);
+  sat(sail, CREAM, { a: 1.57, w: 1.7 });
+  inside(sail, () => [-14, -3, 8, 19].forEach(k => sat([P(k - 3, -46), P(k + 3, -46), P(k + 1, -9), P(k - 5, -9)], '#b8453e', { a: 1.57, shadow: 0 })));
+  stem(sail, '#7b3a32', 1, true); stitch(...P(-21, -43), ...P(21, -42), '#6b4332', 2 * s);
+  sat(smooth([P(-32, -13), P(-23, -5), P(0, -3), P(23, -5), P(32, -15), P(28, -2), P(17, 7), P(-15, 7), P(-28, 1)], true, 5), '#8a5436', { a: 0, w: 1.7 });
+  [-18, -9, 0, 9, 18].forEach((k, i) => { stitch(...P(k, 2), ...P(k - 8, 13), '#c89a6a', 1.2); bead(...P(k, -3), 3.6 * s, i % 2 ? '#d9b04c' : '#3f6fa8'); });
+  chain(smooth([P(31, -11), P(35, -22), P(33, -29), P(38, -32)], false), '#6b3c28', 1.7); bead(...P(39, -32), 2.6 * s, '#6b3c28'); chain(smooth([P(-30, -11), P(-35, -20), P(-31, -25), P(-27, -21)], false), '#6b3c28', 1.4);
 }
-function frost() {
-  const nsky = wander([[-30, -30], [655, -30], [668, 70], [640, 150], [560, 120], [420, 135], [300, 110], [180, 140], [60, 110], [-30, 130]], 10);
-  patch(nsky, '#2c4a72', { type: 'felt', shadow: .3, edge: '#9fd8d0', inset: 8 });
-  g.save(); trace(nsky); g.clip(); dye(250, 30, 380, 80, '#3fa89a', .55); for (let i = 0; i < 90; i++) knot(R(20, 650), R(16, 110), R(.5, 1.2), '#e4ecff', false);
-  // aurora ribbons over the snow
-  [['#7fe0b4', 30], ['#8fc8ea', 48], ['#b79ae0', 64]].forEach(([c, y0], j) => {
-    for (let x = 10; x < 640; x += 4.2) { const y = y0 + Math.sin(x * .016 + j * .7) * 17 + 2, l = 18 + Math.sin(x * .05 + j) * 9 + R(-4, 4); stitch(x, y - l * .7, x + 3, y + l * .35, lit(c, R(-.08, .15)), 1.7, .12); }
+function boathouse(x, y, s = 1) { // gable-end hall seen from the front
+  shade(x + 5, y, 34 * s, 8, .4);
+  const P = (a, b) => [x + a * s, y + b * s];
+  sat([P(-20, 0), P(-20, -18), P(0, -38), P(20, -18), P(20, 0)], '#8b5a3c', { a: 1.57, w: 1.8 });
+  door(x, y, 12 * s, 19 * s, '#54301f'); win(x - 12 * s, y - 7 * s, 5, 6); win(x + 12 * s, y - 7 * s, 5, 6);
+  [-1, 1].forEach(d => { const roof = [P(d * 28, -10), P(d * 31, -17), P(0, -46), P(0, -35)]; sat(roof, '#eef3fb', { a: d * .75, w: 2, len: 10, grad: .15 }); stem([P(d * 30, -12), P(0, -37)], '#6b4030', 2); chain(smooth([P(0, -41), P(-d * 7, -50), P(-d * 13, -51), P(-d * 14, -47)], false), '#5e3726', 1.6); });
+}
+function frost(e) {
+  inside(e, () => {
+    const night = wander([[-30, -30], [640, -30], [590, 80], [480, 105], [350, 90], [230, 122], [100, 92], [-30, 118]], 8);
+    patch(night, '#29446c', { shadow: .3 });
+    [['#7fe0b4', 30], ['#8fc8ea', 50], ['#b79ae0', 70]].forEach(([c, y0], j) => { for (let x = 16; x < 590; x += 5) { const y = y0 + Math.sin(x * .017 + j * .7) * 18, l = 22 + Math.sin(x * .05 + j) * 10 + R(-4, 4); stitch(x, y - l * .65, x + 4, y + l * .35, lit(c, R(-.08, .2)), 2.4, .1); } });
+    for (let i = 0; i < 40; i++) bead(R(20, 580), R(20, 105), R(1.2, 2.6), '#cfe0ff');
+    for (let k = 0; k < 5; k++) quilt(smooth([[-20, 215 + k * 48], [130, 196 + k * 50], [290, 224 + k * 46], [430, 198 + k * 50], [640, 228 + k * 46]], false), '#9fb8de', .9);
   });
-  g.restore();
-  const land = wander([[-30, 92], [70, 74], [180, 112], [300, 78], [420, 108], [540, 72], [648, 116], [628, 205], [670, 285], [590, 355], [470, 330], [380, 372], [250, 352], [150, 386], [50, 350], [-30, 372]], 16);
-  patch(land, '#e8eef8', { type: 'felt', edge: '#8fb4d6' });
-  dye(120, 300, 220, 130, '#a9c4e8', .55); dye(500, 180, 200, 120, '#bfcdea', .5); dye(330, 370, 260, 70, '#9aa9b8', .5);
-  // fjord
-  const fj = wander([[305, 410], [262, 345], [276, 290], [232, 245], [258, 205], [325, 180], [338, 150], [356, 148], [362, 190], [312, 225], [322, 250], [372, 285], [362, 335], [420, 410]], 7);
-  patch(fj, '#3f7196', { type: 'linen', shadow: .15, fuzz: false, bevel: 1 }); stem(fj, '#f4f9ff', 2, true);
-  for (let i = 0; i < 26; i++) { const x = R(268, 365), y = R(215, 370); g.beginPath(); trace(fj); if (g.isPointInPath(x * SS, y * SS)) stitch(x - 7, y, x + 7, y + 1, '#8cc0d8', 1.1, 0); }
-  [[65, 178, 130, 92], [150, 165, 150, 112], [250, 162, 108, 72], [430, 170, 150, 104], [525, 176, 140, 86], [600, 188, 90, 62]].forEach(m => mountain(...m));
-  [[30, 196, .9], [56, 214, .75], [205, 182, .8], [228, 196, .65], [385, 186, .8], [405, 204, .9], [575, 214, .8], [603, 232, .95], [620, 262, .8], [200, 205, .9]].forEach(t => spruce(...t, true));
-  stem(smooth([[78, 262], [130, 275], [178, 258], [228, 296], [262, 300]], false), '#a9b6cf', 2.2);
-  stem(smooth([[386, 270], [435, 292], [500, 262], [565, 300]], false), '#a9b6cf', 2.2);
-  longhouse(116, 236, 50); longhouse(183, 250, 56); longhouse(432, 248, 58); longhouse(508, 236, 50, .9); longhouse(84, 302, 56); longhouse(170, 322, 50, .95); longhouse(475, 306, 54); longhouse(556, 278, 46, .9);
-  // drying racks
-  const rack = (x, y) => { shade(x, y, 22, 4); [-19, 19].forEach(k => { stitch(x + k - 4, y, x + k, y - 18, '#76503a', 2); stitch(x + k + 4, y, x + k, y - 18, '#76503a', 2); }); stitch(x - 22, y - 17, x + 22, y - 17, '#8a6044', 2); for (let i = -15; i < 18; i += 6) { daisy(x + i, y - 16, 1.57 + R(-.15, .15), 10, '#b9a58c', 1); } };
-  rack(232, 340); rack(405, 345);
-  // fire and folk
-  [-4, 4].forEach(k => stitch(127 + k, 342, 127 - k, 339, '#6b4332', 2.4)); daisy(127, 339, -1.57, 11, '#f28a30', 2); daisy(126, 339, -1.9, 7, '#f8c850', 1.2); knot(128, 334, 2, '#ffe38a', false);
-  person(111, 345); person(142, 343); person(213, 268); person(446, 270); person(526, 318);
-  [[40, 340, 1], [58, 352, .7], [225, 362, .8], [446, 318, .7], [520, 342, 1], [545, 330, .8], [595, 322, .9], [30, 262, .85]].forEach(t => spruce(...t, true));
-  // jetty
-  for (let i = 0; i < 7; i++) stitch(258 + i * 7, 316 + i * 2, 252 + i * 7, 326 + i * 2, '#8a5c3e', 3);
-  longship(322, 298, .9); longship(318, 368, .62, -1);
-  [[595, 370, 17], [624, 345, 10], [205, 404, 12], [60, 395, 16]].forEach(([x, y, r]) => { patch(wander([[x - r, y], [x - r * .5, y - r * .6], [x + r * .6, y - r * .5], [x + r, y + r * .1], [x, y + r * .55]], 3, 1), '#e9f2fa', { shadow: .3, bevel: 0 }); });
+  [[68, 186, 140, 74], [168, 172, 170, 92], [285, 168, 110, 62], [440, 178, 160, 84], [530, 190, 110, 64]].forEach(m => mountain(...m));
+  [[232, 184, .85], [246, 196, .65], [345, 188, .9], [364, 202, .7], [575, 215, .85], [28, 208, .9]].forEach(t => spruce(...t, true));
+  const fj = ribbon([[322, 180, 6], [296, 214, 20], [252, 262, 34], [262, 300, 46], [190, 330, 60], [90, 322, 72], [-30, 352, 96]], '#3d7198', { bank: '#f6f9ff' });
+  lane([[55, 260], [130, 268], [200, 246], [224, 236]]); lane([[310, 262], [380, 290], [455, 268], [545, 302]]); lane([[380, 290], [372, 345], [450, 375]]);
+  longhouse(92, 246, 40, .9); boathouse(168, 256, .95); longhouse(66, 292, 30, .7);
+  longhouse(410, 258, 62, 1.05); boathouse(505, 262, 1.1); longhouse(560, 305, 34, .8); longhouse(466, 326, 46, .9); boathouse(396, 342, .8); longhouse(524, 362, 58, .85); longhouse(143, 400, 44, .85); boathouse(78, 402, .75);
+  const rack = (x, y) => { shade(x, y, 22, 4); [-19, 19].forEach(k => { stitch(x + k - 4, y, x + k, y - 19, '#76503a', 2.2); stitch(x + k + 4, y, x + k, y - 19, '#76503a', 2.2); }); stitch(x - 22, y - 18, x + 22, y - 18, '#8a6044', 2.2); for (let i = -15; i < 18; i += 6) daisy(x + i, y - 17, 1.57 + R(-.15, .15), 11, '#b9a58c', 1); };
+  rack(330, 395); rack(222, 388);
+  for (let i = 0; i < 6; i++) stitch(318 - i * 8, 322 + i * 3, 326 - i * 8, 335 + i * 3, '#8a5c3e', 3.4);
+  longship(256, 334, .95, 1); longship(92, 340, .78, -1);
+  [-4, 4].forEach(k => stitch(226 + k, 410, 226 - k, 407, '#6b4332', 2.4)); daisy(226, 407, -1.57, 13, '#f28a30', 2.2); daisy(225, 407, -1.9, 8, '#f8c850', 1.4); bead(227, 401, 2.4, '#ffd060');
+  [[210, 413], [244, 411], [130, 270], [360, 300], [438, 372]].forEach(p => person(...p));
+  [[30, 385, .9], [52, 398, .7], [262, 405, .8], [590, 330, .9], [575, 372, 1], [305, 275, .7], [320, 262, .6], [20, 270, .8], [360, 265, .55], [596, 265, .7]].forEach(t => spruce(...t, true));
+  for (let i = 0; i < 70; i++) bead(R(10, 600), R(195, 405), R(.9, 1.8), '#e8f2ff');
 }
 // ---------- Cloudrest ----------
 function cloud(x, y, s = 1) {
-  const p = []; const bumps = [[-44, 4, 14], [-24, -8, 20], [4, -15, 25], [31, -6, 19], [47, 5, 12]];
-  g.save(); g.shadowColor = 'rgba(50,70,120,.35)'; g.shadowBlur = 8 * SS; g.shadowOffsetY = 4 * SS; g.fillStyle = '#f7f6f4'; g.beginPath(); bumps.forEach(([a, b, r]) => { g.moveTo(x + a * s + r * s, y + b * s); g.arc(x + a * s, y + b * s, r * s, 0, TAU); }); g.rect(x - 44 * s, y - 4 * s, 90 * s, 20 * s); g.fill(); g.fillStyle = fabric('#f7f6f4', 'felt'); g.shadowColor = 'transparent'; g.fill(); g.restore();
-  bumps.forEach(([a, b, r]) => running(Array.from({ length: 9 }, (_, i) => { const t = 3.5 + i * .3; return [x + a * s + Math.cos(t) * r * s * .76, y + b * s + Math.sin(t) * r * s * .76]; }), '#b6c8e2', 1, 4, 4));
+  const bumps = [[-44, 4, 14], [-24, -8, 20], [4, -15, 25], [31, -6, 19], [47, 5, 12]];
+  const path = () => { g.beginPath(); bumps.forEach(([a, b, r]) => { g.moveTo(x + a * s + r * s, y + b * s); g.arc(x + a * s, y + b * s, r * s, 0, TAU); }); g.rect(x - 44 * s, y - 4 * s, 90 * s, 20 * s); };
+  g.save(); g.shadowColor = 'rgba(40,60,110,.45)'; g.shadowBlur = 9 * SS; g.shadowOffsetY = 6 * SS; g.fillStyle = '#f8f7f5'; path(); g.fill(); g.shadowColor = 'transparent'; g.fillStyle = fabric('#f8f7f5', 'felt'); g.fill(); g.restore();
+  bumps.forEach(([a, b, r]) => quilt(arc(x + a * s, y + b * s, r * s * .7, r * s * .7, 3.5, 5.8, 8), '#cdd9ee', .45, false));
 }
 function island(x, y, w, deep) {
   const h = w * .2;
-  const rockp = [[x - w / 2, y], [x - w * .42, y + deep * .3], [x - w * .24, y + deep * .5], [x - w * .1, y + deep], [x + w * .06, y + deep * .68], [x + w * .2, y + deep * .78], [x + w * .34, y + deep * .35], [x + w / 2, y]];
-  sat(rockp, '#9a6f5c', { a: 1.4, w: 2.1, len: 12, shadow: .35, grad: .5 });
-  for (let i = -3; i <= 3; i++) stem(smooth([[x + i * w * .12, y + h * .6], [x + i * w * .1 + R(-4, 4), y + deep * .35], [x + i * w * .06, y + deep * (.62 - Math.abs(i) * .06)]], false), '#6c4a48', 1);
+  const rockp = [[x - w / 2, y], [x - w * .42, y + deep * .3], [x - w * .24, y + deep * .5], [x - w * .1, y + deep], [x + w * .06, y + deep * .68], [x + w * .2, y + deep * .8], [x + w * .34, y + deep * .35], [x + w / 2, y]];
+  sat(rockp, '#a0725c', { a: 1.45, w: 2.6, len: 14, shadow: .4, grad: .55 });
+  for (let i = -3; i <= 3; i++) stem(smooth([[x + i * w * .12, y + h * .6], [x + i * w * .1 + R(-4, 4), y + deep * .35], [x + i * w * .06, y + deep * (.62 - Math.abs(i) * .06)]], false), '#6c4a48', 1.2);
   const top = wander([[x - w / 2 - 3, y], [x - w * .32, y - h * .8], [x, y - h], [x + w * .33, y - h * .75], [x + w / 2 + 3, y], [x + w * .25, y + h * .55], [x - w * .2, y + h * .62]], 4, 1);
-  patch(top, '#8dbb55', { shadow: .2, fuzz: true }); tufts(x, y, w * .4, h * .55, '#6e9e42', w / 12);
-  walk(smooth([[x - w / 2, y + 2], [x - w * .2, y + h * .65], [x + w * .25, y + h * .58], [x + w / 2, y + 2]], false), 6, (a, b) => daisy(a, b, 1.57 + R(-.4, .4), R(5, 11), '#6b9c3e', 1));
+  patch(top, '#93b466', { shadow: .2 }); tufts(x, y, w * .4, h * .55, '#6e9e42', w / 12);
+  walk(smooth([[x - w / 2, y + 2], [x - w * .2, y + h * .65], [x + w * .25, y + h * .58], [x + w / 2, y + 2]], false), 7, (a, b) => daisy(a, b, 1.57 + R(-.4, .4), R(6, 13), '#6b9c3e', 1.1));
 }
-function falls(x, y, len, w) { w *= 1.5; x -= w * .2; const sheet = smooth([[x + 1, y], [x + w - 2, y], [x + w + 1, y + 10], [x + w + 1, y + len * .6], [x + w + 5, y + len], [x + w * .5, y + len - 3], [x - 2, y + len], [x + 2, y + len * .5], [x, y + 10]], true, 5); g.globalAlpha = .8; sat(sheet, '#b8e2f0', { a: 1.57, w: 1.6, len: 14, shadow: 0 }); g.globalAlpha = 1; for (let i = 0; i < w; i += 2.2) { const p = smooth([[x + i, y], [x + i + 3, y + 12], [x + i + 3 + R(-2, 2), y + len + R(-8, 8)]], false, 6); stem(p, pick(['#eaf8ff', '#a8dcef', '#c8ecf8']), 1.2); } for (let i = 0; i < 14; i++) knot(x + 3 + R(-8, w + 8), y + len + R(-3, 8), R(1.4, 3), '#f4fbff', false); }
+function falls(x, y, len, w) { const sheet = smooth([[x, y], [x + w, y], [x + w + 2, y + len * .6], [x + w + 6, y + len], [x + w * .5, y + len - 3], [x - 4, y + len], [x + 1, y + len * .5]], true, 5); g.globalAlpha = .85; sat(sheet, '#bfe6f4', { a: 1.57, w: 1.8, len: 18, shadow: 0, sheen: .5 }); g.globalAlpha = 1; for (let i = 1; i < w; i += 3.2) stem(smooth([[x + i, y], [x + i + 2, y + 14], [x + i + 2 + R(-2, 2), y + len + R(-8, 6)]], false, 6), pick(['#f2fcff', '#a8dcef', '#d0f0fa']), 1.1); for (let i = 0; i < 16; i++) bead(x + R(-8, w + 8), y + len + R(-3, 12), R(1.4, 3.2), '#e8f8ff'); }
 function bridge(x1, y1, x2, y2, sag = 14) {
   const mid = [(x1 + x2) / 2, (y1 + y2) / 2 + sag], deck = smooth([[x1, y1], mid, [x2, y2]], false, 10);
-  walk(deck, 5.5, (x, y, ux, uy) => stitch(x + uy * 4.5, y - ux * 4.5, x - uy * 4.5, y + ux * 4.5, '#b0804f', 3.2));
-  const rail = smooth([[x1, y1 - 11], [mid[0], mid[1] - 9], [x2, y2 - 11]], false, 10);
-  walk(deck, 14, (x, y) => stitch(x, y, x, y - 10, '#6e4a36', .9, 0)); stem(rail, '#e8d2a4', 1);
+  walk(deck, 6, (x, y, ux, uy) => stitch(x + uy * 5, y - ux * 5, x - uy * 5, y + ux * 5, '#b0804f', 3.6));
+  walk(deck, 15, (x, y) => stitch(x, y, x, y - 11, '#6e4a36', 1.1, 0)); stem(smooth([[x1, y1 - 12], [mid[0], mid[1] - 10], [x2, y2 - 12]], false, 10), '#f0dcae', 1.2);
 }
 function windmill(x, y, s = 1, rot = .4) {
   shade(x, y, 16 * s, 4); sat(poly(x, y, s, [[-12, 0], [-8, -34], [8, -34], [12, 0]]), '#f4e5c8', { a: 1.57 }); door(x, y, 7 * s, 11 * s, '#8b4b32'); win(x, y - 18 * s, 5, 6);
   tiles(poly(x, y, s, [[-11, -33], [-6, -43], [0, -46], [6, -43], [11, -33]]), '#a8503f', 4);
   const cx = x, cy = y - 37 * s;
   for (let k = 0; k < 4; k++) { const a = rot + k * TAU / 4, c = Math.cos(a), n = Math.sin(a), P = (u, v) => [cx + (c * u - n * v) * s, cy + (n * u + c * v) * s];
-    sat([P(8, 1), P(31, 1), P(31, 9), P(8, 8)], '#fbf3df', { a, w: 1.3, shadow: .3 }); for (let u = 11; u < 31; u += 5) stitch(...P(u, 1), ...P(u, 9), '#8a6044', .8, 0); stitch(...P(0, 0), ...P(32, 0), '#6e4a36', 1.8); }
-  knot(cx, cy, 3 * s, GOLD);
+    sat([P(8, 1), P(33, 1), P(33, 10), P(8, 9)], '#fbf3df', { a, w: 1.3, shadow: .3 }); for (let u = 12; u < 33; u += 5) stitch(...P(u, 1), ...P(u, 9), '#8a6044', .9, 0); stitch(...P(0, 0), ...P(34, 0), '#6e4a36', 2); }
+  button(cx, cy, 4.5 * s, GOLD, '#6e4a36');
 }
-function cloudrest() {
-  cloud(705, 130, .8); cloud(1225, 100, .7); cloud(985, 62, .55);
-  [[700, 190, 1], [1250, 250, -1], [1045, 92, 1], [770, 305, 1], [1150, 130, 1]].forEach(([x, y, d]) => running(smooth([[x - 34 * d, y], [x - 8 * d, y + 4], [x + 16 * d, y - 2], [x + 14 * d, y - 12], [x + 4 * d, y - 8]], false), '#f6fdff', 1.3, 6, 4));
-  island(832, 200, 190, 90); island(995, 150, 130, 60); island(1098, 232, 160, 72); island(730, 270, 74, 42); island(1213, 180, 68, 44);
-  bridge(912, 188, 945, 152, 11); bridge(1040, 160, 1070, 217, 4); bridge(766, 265, 787, 222, 12);
-  falls(866, 214, 88, 12); falls(1100, 244, 70, 10); falls(975, 158, 50, 7);
-  windmill(770, 193, 1, .35); cottage(832, 186, { w: 30, h: 15, roof: '#4f7c9c' }); cottage(880, 204, { w: 30, h: 16, roof: '#c4684a', smoking: true }); cottage(810, 213, { w: 27, h: 14, roof: '#8a62a0' }); oak(907, 195, .62); oak(755, 210, .5); person(852, 215); bush(775, 210, .7, '#5c9a4a', '#f3a0b8');
-  cottage(968, 145, { w: 29, h: 15, roof: '#a8503f' }); windmill(1028, 150, .8, 1.1); oak(940, 152, .55); person(995, 158);
-  cottage(1062, 228, { w: 30, h: 16, roof: '#c98a3c' }); cottage(1110, 215, { w: 28, h: 15, roof: '#4f7c9c' }); cottage(1140, 242, { w: 30, h: 16, roof: '#b25444' }); oak(1165, 227, .6); oak(1033, 235, .52); person(1090, 242); bush(1112, 247, .7, '#5c9a4a', '#ffe08a');
-  spruce(720, 270, .8); spruce(741, 274, .6); oak(1213, 178, .75);
+function tallhouse(x, y, w, roof, wall = '#f4e6c8') { // narrow gable-front house
+  shade(x + 4, y, w, 6, .38); const h = w * 1.2;
+  sat([[x - w / 2, y], [x - w / 2, y - h], [x, y - h - w * .6], [x + w / 2, y - h], [x + w / 2, y]], wall, { a: Math.PI / 2 });
+  door(x - w * .12, y, w * .3, w * .46, '#3f6f68'); win(x + w * .25, y - w * .18, w * .2, w * .28); win(x - w * .2, y - h * .62, w * .22, w * .3); win(x + w * .22, y - h * .62, w * .22, w * .3);
+  [-1, 1].forEach(d => { tiles([[x + d * (w / 2 + 7), y - h + 4], [x + d * (w / 2 + 5), y - h - 5], [x, y - h - w * .6 - 9], [x, y - h - w * .6 + 1]], lit(roof, d < 0 ? .1 : -.12), 4); });
+}
+function cloudrest(e) {
+  inside(e, () => {
+    dye(940, 0, 420, 250, '#5f9fce', .6); dye(1000, 330, 420, 150, '#fde6c8', .8);
+    silk(e, '#a9d3e0', -.35, { a: .4 });
+    for (let y = 40; y < 420; y += 52) for (let x = 600; x < 1320; x += 130) quilt(arc(x + (y / 52 % 2) * 65, y, 62, 34, .15, 2.99, 20), '#eaf6ff', .8);
+  });
+  cloud(668, 120, .8); cloud(1190, 150, .75); cloud(985, 100, .55);
+  island(835, 228, 215, 82); island(1010, 160, 135, 58); island(1100, 268, 180, 62); island(690, 250, 80, 46); island(1225, 205, 60, 40);
+  bridge(938, 222, 950, 164, 16); bridge(1060, 170, 1082, 250, 2); bridge(725, 248, 735, 228, 12);
+  falls(880, 250, 82, 17); falls(1125, 290, 55, 14); falls(985, 172, 52, 8);
+  windmill(760, 224, 1.1, .35); tallhouse(806, 217, 20, '#4f7c9c'); cottage(844, 216, { w: 36, h: 17, roof: '#c4684a', smoking: true }); cottage(895, 232, { w: 24, h: 13, roof: '#8a62a0' }); cottage(822, 244, { w: 42, h: 13, roof: '#a8503f', wall: '#dfe8c8' }); cottage(866, 246, { w: 22, h: 20, roof: '#c98a3c', wall: '#f0c0a0' });
+  oak(925, 225, .65); oak(742, 240, .5); person(793, 242); bush(906, 244, .7, '#5c9a4a', '#f3a0b8');
+  cottage(985, 156, { w: 32, h: 16, roof: '#a8503f' }); windmill(1042, 160, .8, 1.1); tallhouse(1012, 150, 16, '#8a62a0'); oak(956, 160, .5);
+  cottage(1060, 262, { w: 36, h: 18, roof: '#c98a3c' }); tallhouse(1102, 254, 21, '#b25444'); cottage(1142, 272, { w: 34, h: 15, roof: '#4f7c9c', smoking: true }); cottage(1096, 282, { w: 24, h: 12, roof: '#6a8a4a' }); oak(1172, 266, .6); oak(1030, 270, .5); person(1122, 282);
+  spruce(678, 250, .8); spruce(701, 255, .6); oak(1228, 202, .7);
   // airship
-  const ax = 1180, ay = 68; const bag = ell(ax, ay, 52, 24, -.06);
-  sat(bag, '#e9b45a', { a: -.06, w: 2, len: 13, grad: .5 }); g.save(); trace(bag); g.clip(); [-26, 2, 30].forEach(k => sat(ell(ax + k, ay, 8, 30), '#f6e3bd', { a: 1.57, shadow: 0 })); g.restore(); stem(bag, '#8a5a2c', 1.1, true);
-  sat([[ax + 40, ay - 8], [ax + 66, ay - 22], [ax + 62, ay + 1]], '#c4523f'); sat([[ax + 40, ay + 8], [ax + 64, ay + 20], [ax + 58, ay + 2]], '#a8433a');
-  [-20, 18].forEach(k => stitch(ax + k, ay + 22, ax + k * .7, ay + 36, '#6b4332', .9, 0));
-  sat(smooth([[ax - 22, ay + 34], [ax + 20, ay + 34], [ax + 13, ay + 47], [ax - 14, ay + 47]], true, 3), '#8a5436'); [-10, 0, 9].forEach(k => win(ax + k, ay + 42, 4, 4));
+  const ax = 1160, ay = 78; const bag = ell(ax, ay, 58, 27, -.06);
+  sat(bag, '#e9b45a', { a: -.06, w: 2.4, len: 15, grad: .5, sheen: .5 }); inside(bag, () => [-30, 2, 34].forEach(k => sat(ell(ax + k, ay, 9, 34), '#f6e3bd', { a: 1.57, shadow: 0 }))); running(bag, '#8a5a2c', 1.3, 5, 4, true);
+  sat([[ax + 46, ay - 8], [ax + 74, ay - 25], [ax + 70, ay + 1]], '#c4523f'); sat([[ax + 46, ay + 9], [ax + 72, ay + 23], [ax + 65, ay + 2]], '#a8433a');
+  [-22, 20].forEach(k => stitch(ax + k, ay + 25, ax + k * .7, ay + 40, '#6b4332', 1, 0));
+  sat(smooth([[ax - 24, ay + 38], [ax + 22, ay + 38], [ax + 15, ay + 52], [ax - 16, ay + 52]], true, 3), '#8a5436'); [-11, 0, 10].forEach(k => bead(ax + k, ay + 45, 3, '#ffd469'));
   // balloon
-  const bx = 690, by = 62; const bl = smooth([[bx, by - 36], [bx + 26, by - 22], [bx + 28, by], [bx + 9, by + 26], [bx - 9, by + 26], [bx - 28, by], [bx - 26, by - 22]], true, 5);
-  sat(bl, '#d8584a', { a: 1.57, w: 1.8, grad: .5 }); g.save(); trace(bl); g.clip(); [-16, 0, 16].forEach(k => sat(ell(bx + k, by - 4, 4.5 + (k ? 0 : 2), 36), k ? '#f2c65c' : '#f7ead0', { a: 1.57, shadow: 0 })); g.restore(); stem(bl, '#8a3a34', 1, true);
-  [-8, 8].forEach(k => stitch(bx + k, by + 25, bx + k * .6, by + 40, '#6b4332', .9, 0)); sat([[bx - 7, by + 39], [bx + 7, by + 39], [bx + 5, by + 50], [bx - 5, by + 50]], '#a8703f', { a: 0, w: 1.3 });
-  cloud(668, 312, .7); cloud(930, 300, 1.05); cloud(1010, 322, .72); cloud(1228, 300, .66); cloud(880, 46, .4);
-  [[900, 90], [925, 80], [1085, 105], [1102, 98]].forEach(([x, y]) => stem([[x - 7, y - 3], [x, y], [x + 7, y - 3]], '#4a4a6a', .9));
+  const bx = 690, by = 58; const bl = smooth([[bx, by - 38], [bx + 28, by - 23], [bx + 30, by], [bx + 10, by + 28], [bx - 10, by + 28], [bx - 30, by], [bx - 28, by - 23]], true, 5);
+  sat(bl, '#d8584a', { a: 1.57, w: 2, grad: .5, sheen: .4 }); inside(bl, () => [-17, 0, 17].forEach(k => sat(ell(bx + k, by - 4, 5 + (k ? 0 : 2), 40), k ? '#f2c65c' : '#f7ead0', { a: 1.57, shadow: 0 }))); running(bl, '#8a3a34', 1.2, 5, 4, true);
+  [-9, 9].forEach(k => stitch(bx + k, by + 27, bx + k * .6, by + 43, '#6b4332', 1, 0)); sat([[bx - 8, by + 42], [bx + 8, by + 42], [bx + 6, by + 55], [bx - 6, by + 55]], '#a8703f', { a: 0 });
+  cloud(690, 318, .8); cloud(980, 310, 1.05); cloud(905, 345, .65); cloud(1225, 318, .65); cloud(870, 70, .4);
+  [[900, 110], [925, 98], [1075, 75], [1092, 66]].forEach(([x, y]) => stem([[x - 8, y - 3], [x, y], [x + 8, y - 3]], '#4a4a6a', 1));
 }
-// ---------- Red Dust ----------
+// ---------- Red Dust: the upper half of a padded planet ----------
 function dome(x, y, r) {
-  shade(x + 6, y, r * 1.5, r * .4, .4);
-  const p = [[x - r, y], ...Array.from({ length: 13 }, (_, i) => [x - Math.cos(i / 12 * Math.PI) * r, y - 4 - Math.sin(i / 12 * Math.PI) * r])];
-  p.push([x + r, y]);
-  sat(p, '#cdd3e2', { a: -.5, w: 1.7, len: 8, grad: .7, sheen: .45 });
-  [-.55, 0, .55].forEach(k => stem(smooth([[x, y - 4 - r], [x + k * r * 1.1, y - 4 - r * .62], [x + k * r * 1.5, y - 3]], false), '#7d86a4', .7));
-  sat([[x - r - 2, y + 2], [x - r - 2, y - 5], [x + r + 2, y - 5], [x + r + 2, y + 2]], '#9aa1ba', { a: 0, w: 1.3, shadow: .1 });
-  for (let i = -r * .6; i <= r * .6; i += 8) win(x + i, y - 8, 4, 5);
-  knot(x, y - 5 - r, 2, '#ff9a6a');
+  shade(x + 8, y, r * 1.5, r * .4, .45);
+  const p = [[x - r, y], ...Array.from({ length: 13 }, (_, i) => [x - Math.cos(i / 12 * Math.PI) * r, y - 4 - Math.sin(i / 12 * Math.PI) * r])]; p.push([x + r, y]);
+  sat(p, '#cdd3e2', { a: -.5, w: 2, len: 10, grad: .7, sheen: .5 });
+  [-.55, 0, .55].forEach(k => quilt(smooth([[x, y - 4 - r], [x + k * r * 1.1, y - 4 - r * .62], [x + k * r * 1.5, y - 3]], false), '#7d86a4', .8));
+  sat([[x - r - 2, y + 2], [x - r - 2, y - 6], [x + r + 2, y - 6], [x + r + 2, y + 2]], '#9aa1ba', { a: 0, w: 1.4, shadow: .1 });
+  for (let i = -r * .62; i <= r * .62; i += 9) win(x + i, y - 9, 5, 6);
+  bead(x, y - 6 - r, 3, '#ff9a6a');
 }
-function module(x, y, w = 30) { shade(x + 4, y, w * .7, 5, .4); sat(smooth([[x - w / 2, y - 1], [x - w / 2 - 1, y - 11], [x - w / 2 + 6, y - 15], [x + w / 2 - 6, y - 15], [x + w / 2 + 1, y - 11], [x + w / 2, y - 1]], true, 3), '#e4e7f0', { a: 0, grad: .5 }); [-.32, .32].forEach(k => stitch(x + w * k, y - 2, x + w * k, y - 14, '#8d95b0', 1.4, 0)); door(x, y - 1, 7, 10, '#c46a3c'); win(x - w * .16 - 4, y - 5, 4, 5); [-.4, .4].forEach(k => stitch(x + w * k, y, x + w * k, y + 3, '#565e7a', 2.4)); }
-function solar(x, y, n) { for (let i = 0; i < n; i++) { const px = x + i * 19, p = [[px - 6, y - 14], [px + 10, y - 14], [px + 6, y - 3], [px - 10, y - 3]]; stitch(px, y - 6, px, y + 2, '#c8cbd8', 1.8); sat(p, '#3b4f9a', { a: -1.2, w: 1.4, shadow: .4, sheen: .5 }); stem(p, '#cdd6f0', .7, true); stitch(px + 2, y - 14, px - 2, y - 3, '#cdd6f0', .7, 0); stitch(px - 8, y - 8.5, px + 8, y - 8.5, '#cdd6f0', .7, 0); } }
-function astronaut(x, y) { shade(x, y, 6, 2, .4); [-2.5, 2.5].forEach(k => stitch(x + k * .7, y - 6, x + k, y - 1, '#f0f0f6', 3)); sat([[x - 8, y - 15], [x - 4, y - 16], [x - 3, y - 6], [x - 8, y - 7]], '#8d95b0', { w: 1 }); stitch(x - 3, y - 10, x + 3, y - 10, '#f6f6fa', 7, .3); stitch(x + 4, y - 12, x + 8, y - 8, '#e4e4ee', 2.4); knot(x, y - 18, 5, '#f4f4fa'); knot(x + 1.2, y - 18, 3, '#e0a040', false); line(x - .5, y - 20, x + 2, y - 19.5, '#fff', 1); }
-function redDust() {
-  const cx = 1590, cy = 196, r = 140;
-  const ring = a => [cx + Math.cos(a) * 196 * Math.cos(-.2) - Math.sin(a) * 40 * Math.sin(-.2), cy + Math.cos(a) * 196 * Math.sin(-.2) + Math.sin(a) * 40 * Math.cos(-.2) + 8];
-  running(Array.from({ length: 41 }, (_, i) => ring(Math.PI + i / 40 * Math.PI)), '#d8bb70', 1.5, 6, 6);
-  g.save(); g.shadowColor = 'rgba(240,130,90,.65)'; g.shadowBlur = 36 * SS; fill(ell(cx, cy, r, r, 0, 90), '#b9573a'); g.restore();
-  const pl = wander(Array.from({ length: 22 }, (_, i) => [cx + Math.cos(i / 22 * TAU) * r, cy + Math.sin(i / 22 * TAU) * r]), 3, 2);
-  patch(pl, '#c4603e', { shadow: .5, bevel: 0 });
-  g.save(); trace(pl); g.clip();
-  dye(cx - 60, cy - 70, 150, 150, '#ffc187', .75); dye(cx + 90, cy + 90, 200, 190, '#3c1238', .8);
-  for (let i = 0; i < 7; i++) stem(smooth(Array.from({ length: 7 }, (_, k) => [cx - 170 + k * 58, cy - 108 + i * 38 + Math.sin(k + i * 2) * 8 + k * 3]), false), pick(['#9a3f30', '#de8657', '#a84a34']), 1.3);
-  [[-88, -38, 19], [72, -88, 14], [104, 20, 22], [-56, 98, 16], [40, 108, 11], [-110, 30, 9], [-22, -112, 10]].forEach(([a, b, q]) => { fill(ell(cx + a, cy + b, q, q * .62), '#97412f'); dye(cx + a, cy + b + q * .2, q, q * .6, '#e79a68', .7); chain(ell(cx + a, cy + b, q, q * .62), '#dd8a5c', 1.1, true); });
-  g.restore();
-  g.lineWidth = 3; g.strokeStyle = 'rgba(255,190,140,.45)'; trace(pl); g.stroke();
-  stem(smooth([[1500, 262], [1548, 232], [1600, 246], [1648, 214], [1690, 210]], false), '#f0b284', 3);
-  stem(smooth([[1588, 246], [1575, 200], [1548, 178]], false), '#f0b284', 2.4);
-  [[1470, 190], [1700, 150], [1482, 250]].forEach(([x, y]) => rock(x, y, .9, '#a4503c'));
-  // connector tubes
-  [[1545, 160, 1600, 172], [1600, 172, 1662, 152]].forEach(([a, b, c, d]) => { stitch(a, b, c, d, '#c7cbdc', 8, .3); walk([[a, b], [c, d]], 9, (x, y, ux, uy) => stitch(x + uy * 4, y - ux * 4, x - uy * 4, y + ux * 4, '#7d86a4', 1.6, 0)); });
-  dome(1600, 176, 30); dome(1542, 164, 21); dome(1664, 156, 22);
-  module(1622, 112, 34); module(1700, 196, 32); module(1516, 210, 30);
-  // dish and mast
-  stitch(1500, 144, 1500, 122, '#c8cbd8', 2.4); sat(ell(1496, 116, 13, 9, -.6), '#e8eaf2', { a: -.6, grad: .7 }); stitch(1496, 116, 1488, 104, '#8d95b0', 1.2); knot(1488, 104, 2, '#ff8a5a');
-  stitch(1570, 118, 1570, 80, '#c8cbd8', 1.8); [86, 96].forEach(y => stitch(1563, y, 1577, y, '#c8cbd8', 1.1, 0)); knot(1570, 78, 2.6, '#ffd469');
-  solar(1618, 262, 4); solar(1628, 286, 3);
-  // rover
-  const rx = 1550, ry = 278; shade(rx + 4, ry + 4, 30, 6, .45);
-  sat([[rx - 22, ry - 8], [rx - 18, ry - 18], [rx + 6, ry - 18], [rx + 10, ry - 24], [rx + 20, ry - 22], [rx + 24, ry - 8]], '#ecd9a6', { a: 0, grad: .4 }); win(rx + 14, ry - 11, 9, 8, false); stitch(rx - 12, ry - 18, rx - 12, ry - 30, '#c8cbd8', 1.3); knot(rx - 12, ry - 31, 2.4, '#e0604a');
-  [-17, 0, 18].forEach(k => { knot(rx + k, ry - 3, 7, '#3c344c'); knot(rx + k, ry - 3, 2.6, '#c8cbd8', false); });
-  astronaut(1498, 280); astronaut(1662, 230); astronaut(1576, 205);
-  // flag
-  stitch(1462, 232, 1462, 204, '#e8eaf2', 1.4); sat([[1462, 204], [1480, 207], [1462, 214]], '#f2c65c', { shadow: .2 });
-  running(Array.from({ length: 41 }, (_, i) => ring(i / 40 * Math.PI)), '#f2d488', 1.7, 6, 6);
-  const [mx, my] = ring(2.5); knot(mx, my, 9, '#d9d5e8'); knot(mx - 2, my - 1, 2.5, '#a9a4c4', false);
-  // shooting star in metallic thread
-  for (let i = 0; i < 5; i++) stem(smooth([[1780 + i * 3, 330 - i * 4], [1830, 300 - i * 3], [1880 - i * 8, 262]], false), i % 2 ? '#f2d488' : '#fff0c0', .6); knot(1884, 258, 4.5, '#fff0b8');
-}
-// ---------- continent ----------
-function continent() {
-  const coast = wander([[92, 468], [170, 420], [262, 438], [350, 402], [448, 425], [530, 388], [640, 402], [720, 362], [812, 388], [930, 372], [1060, 388], [1170, 362], [1270, 402], [1390, 392], [1500, 418], [1640, 388], [1765, 414], [1868, 470], [1846, 548], [1890, 632], [1822, 690], [1884, 760], [1858, 868], [1896, 962], [1818, 1040], [1690, 1022], [1570, 1062], [1440, 1026], [1320, 1050], [1232, 990], [1248, 890], [1194, 802], [1218, 728], [1110, 688], [982, 712], [850, 690], [728, 718], [640, 668], [540, 702], [430, 676], [320, 714], [214, 672], [112, 660], [64, 570]], 13);
-  // surf and sandy rim
-  for (const [o, c, w] of [[17, '#c9ece6', 1.4], [9, '#eaf8f2', 2]]) { g.save(); g.lineJoin = 'round'; if (o > 10) { g.strokeStyle = 'rgba(150,215,215,.45)'; g.lineWidth = 46; trace(coast); g.stroke(); } g.restore(); const q = coast.map((v, i) => { const a = coast[(i - 4 + coast.length) % coast.length], b = coast[(i + 4) % coast.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [v[0] + (b[1] - a[1]) / L * o, v[1] - (b[0] - a[0]) / L * o]; }); running(q, c, w, 9, 7, true); }
-  g.save(); g.lineJoin = 'round'; g.shadowColor = 'rgba(15,30,60,.5)'; g.shadowBlur = 8 * SS; g.shadowOffsetY = 7 * SS; g.strokeStyle = '#e9d09c'; g.lineWidth = 16; trace(coast); g.stroke(); g.restore();
-  patch(coast, '#8fb65a', { shadow: 0, fuzz: false });
-  chain(coast, '#f4e2b4', 2, true);
-  g.save(); trace(coast); g.clip();
-  const zone = (pts, col, stitchCol) => { const p = wander(pts, 14); patch(p, col, { shadow: .25 }); feather(p, stitchCol, 1.2, 8); return p; };
-  zone([[0, 380], [250, 380], [520, 360], [632, 400], [600, 470], [668, 560], [606, 640], [640, 760], [0, 760]], '#6fa968', '#dbe8b0');   // lantern green
-  zone([[636, 340], [900, 345], [1240, 345], [1286, 430], [1222, 520], [1268, 610], [1215, 760], [630, 760], [610, 642], [666, 560], [604, 470]], '#a9bd58', '#f6e7ae');          // hearth meadow
-  zone([[1240, 340], [1960, 340], [1960, 700], [1810, 668], [1700, 704], [1560, 668], [1420, 712], [1300, 660], [1228, 700], [1270, 610], [1220, 520], [1290, 430]], '#edcd86', '#fff3cc');     // sand
-  zone([[1222, 700], [1302, 656], [1422, 710], [1560, 664], [1702, 702], [1812, 662], [1960, 700], [1960, 1100], [1160, 1100]], '#4f8552', '#b9d68a');     // forest
-  g.restore();
-  dye(1225, 540, 90, 170, '#c9c26a', .5); dye(1520, 690, 340, 55, '#8fa452', .7); dye(630, 540, 70, 180, '#8cb560', .45);
-  // rocky snow pass between snow and meadow
-  [[590, 408, 90, 56], [648, 400, 110, 70], [712, 412, 80, 48]].forEach(m => mountain(...m, '#83829c', '#8fb65a'));
-  [[555, 420, .7], [570, 430, .8], [694, 424, .7], [752, 418, .8], [772, 424, .65], [616, 425, .75]].forEach(t => spruce(...t));
-}
-function river(pts, w) {
-  const p = smooth(pts, false, 14); g.save(); g.lineCap = g.lineJoin = 'round';
-  g.shadowColor = 'rgba(30,20,50,.35)'; g.shadowBlur = 3 * SS; trace(p, false); g.strokeStyle = '#e6d29c'; g.lineWidth = w + 8; g.stroke(); g.shadowColor = 'transparent';
-  g.strokeStyle = fabric('#4f9fbd', 'linen'); g.lineWidth = w; g.stroke(); g.restore();
-  [-.24, .2].forEach((k, i) => running(p.map(([x, y], j) => [x + k * w * .7 + Math.sin(j * .3 + i) * 2, y + k * w * .5]), '#bfe6ea', 1.1, 8, 10));
+function module(x, y, w = 30) { shade(x + 5, y, w * .7, 6, .45); sat(smooth([[x - w / 2, y - 1], [x - w / 2 - 1, y - 12], [x - w / 2 + 7, y - 17], [x + w / 2 - 7, y - 17], [x + w / 2 + 1, y - 12], [x + w / 2, y - 1]], true, 3), '#e4e7f0', { a: 0, grad: .5 }); [-.32, .32].forEach(k => stitch(x + w * k, y - 2, x + w * k, y - 16, '#8d95b0', 1.5, 0)); door(x, y - 1, 8, 12, '#c46a3c'); win(x - w * .17 - 4, y - 6, 5, 5); [-.4, .4].forEach(k => stitch(x + w * k, y, x + w * k, y + 3, '#565e7a', 2.6)); }
+function solar(x, y, n, s = 1) { for (let i = 0; i < n; i++) { const px = x + i * 21 * s, yy = y + i * 3, p = [[px - 6, yy - 15], [px + 12, yy - 13], [px + 7, yy - 2], [px - 11, yy - 4]]; stitch(px, yy - 7, px, yy + 3, '#c8cbd8', 2); sat(p, '#3b4f9a', { a: -1.2, w: 1.6, shadow: .45, sheen: .6 }); running(p, '#cdd6f0', .9, 4, 2, true); stitch(px + 2, yy - 14, px - 3, yy - 3, '#cdd6f0', .8, 0); } }
+function astronaut(x, y, s = 1) { shade(x, y, 7 * s, 2.5, .45); [-3, 3].forEach(k => stitch(x + k * .7 * s, y - 7 * s, x + k * s, y - 1, '#f0f0f6', 3.6 * s)); sat([[x - 10 * s, y - 18 * s], [x - 5 * s, y - 19 * s], [x - 4 * s, y - 7 * s], [x - 10 * s, y - 8 * s]], '#8d95b0', { w: 1 }); stitch(x - 3 * s, y - 12 * s, x + 3 * s, y - 12 * s, '#f6f6fa', 9 * s, .3); stitch(x + 5 * s, y - 14 * s, x + 10 * s, y - 9 * s, '#e4e4ee', 2.8 * s); bead(x, y - 21 * s, 6.2 * s, '#f0f0f8'); bead(x + 1.6 * s, y - 21 * s, 3.8 * s, '#e0a040'); }
+function redDust(e) {
+  const cx = 1610, cy = 535, r = 390;
+  inside(e, () => {
+    dye(1850, 40, 300, 200, '#6c3f8e', .75); dye(1300, 300, 260, 220, '#3a5a9a', .65);
+    for (let k = 1; k < 7; k++) quilt(arc(cx, cy, r + 26 + k * 34, r + 26 + k * 34, 3.5, 5.9, 60), '#7d78c0', .8);
+    for (let i = 0; i < 130; i++) bead(R(1250, 1915), R(20, 360), R(.8, 2), pick(['#e8e6ff', '#bfc8ee', '#f4dca0']));
+    [[1300, 120, 13], [1372, 52, 9], [1880, 70, 16], [1862, 200, 8], [1560, 45, 8]].forEach(([x, y, q], i) => { const c = i % 2 ? '#f2cf6d' : '#dfe4f5'; for (let k = 0; k < 8; k++) { const a = k * TAU / 8, l = k % 2 ? q * .5 : q; stitch(x + Math.cos(a) * 2, y + Math.sin(a) * 2, x + Math.cos(a) * l, y + Math.sin(a) * l, c, 1.8, .25); } bead(x, y, 3.2, '#fff0c0'); });
+    button(1762, 72, 27, '#d9d5e8', '#8d88b0');
+    const ball = ell(cx, cy, r, r, 0, 130);
+    g.save(); g.shadowColor = 'rgba(255,150,100,.8)'; g.shadowBlur = 40 * SS; fill(ball, '#c4603e'); g.restore();
+    patch(ball, '#c4603e', { shadow: .2, bevel: 0 });
+    inside(ball, () => {
+      dye(1470, 210, 300, 260, '#ffc58a', .9);
+      for (let k = -4; k <= 4; k++) quilt(arc(cx, cy, r * Math.abs(Math.sin(k * .34 + .02)) + 1, r, k < 0 ? Math.PI : 0, k < 0 ? TAU - .02 : -Math.PI, 60).map(([x, y]) => [x, Math.min(y, 560)]), '#f0a070', .9);
+      [.86, .6].forEach(k => quilt(arc(cx, cy - r * k * .25, r * Math.sqrt(1 - k * k * .5), r * .2, .1, 3.04, 50).map(([x, y]) => [x, y - r * k * .55]), '#f0a070', .9));
+      // craters, squashed toward the limb
+      [[-.62, -.55, 30], [-.2, -.9, 34], [.34, -.82, 22], [.62, -.55, 34], [-.8, -.36, 22], [-.1, -.42, 16], [.46, -.34, 14], [.8, -.3, 26]].forEach(([a, b, q]) => {
+        const x = cx + a * r, y = cy + b * r, rot = Math.atan2(b, a) + Math.PI / 2, sq = Math.max(.24, Math.sqrt(Math.max(0, 1 - a * a - b * b))) * .8;
+        fill(ell(x, y, q, q * sq, rot), '#8e3a2e'); fill(ell(x + 2, y + q * sq * .28, q * .8, q * sq * .62, rot), '#c96a44'); chain(ell(x, y, q, q * sq, rot), '#eda070', 1.6, true); });
+      // terminator
+      const gr = g.createRadialGradient(cx - 200, cy - 330, 150, cx - 130, cy - 240, 560); gr.addColorStop(0, 'rgba(40,8,50,0)'); gr.addColorStop(.42, 'rgba(40,8,50,.18)'); gr.addColorStop(.8, 'rgba(36,6,58,.8)'); gr.addColorStop(1, 'rgba(30,6,56,.92)'); g.fillStyle = gr; g.fillRect(1100, 0, 900, 700);
+    });
+    running(ell(cx, cy, r - 6, r - 6, 0, 160), '#ffd0a8', 1.6, 9, 7, true);
+    walk(ell(cx, cy, r, r, 0, 160), 2.4, (x, y, ux, uy) => line(x, y, x + uy * R(2, 7), y - ux * R(2, 7), pick(['#e8906a', '#c4603e', '#ffb088']), .9, .8), true);
+  });
+  const surf = x => cy - Math.sqrt(r * r - (x - cx) ** 2);
+  stem(smooth([[1400, 310], [1470, 290], [1530, 215], [1608, 196], [1690, 232], [1760, 300], [1850, 335]], false), '#f0b284', 3.4); stem(smooth([[1530, 215], [1590, 310], [1660, 345]], false), '#f0b284', 2.6);
+  // on the rim: dome, mast, dish
+  dome(1478, surf(1478) + 10, 26);
+  stitch(1702, surf(1702) + 8, 1702, 102, '#c8cbd8', 2.6); [118, 132].forEach(y => stitch(1692, y, 1712, y, '#c8cbd8', 1.4, 0)); bead(1702, 100, 4.5, '#ffd469');
+  const dx = 1552, dy = surf(1552) + 6; stitch(dx, dy, dx, dy - 24, '#c8cbd8', 3); sat(ell(dx - 5, dy - 31, 17, 12, -.6), '#e8eaf2', { a: -.6, grad: .7 }); stitch(dx - 5, dy - 31, dx - 17, dy - 46, '#8d95b0', 1.4); bead(dx - 17, dy - 46, 3, '#ff8a5a');
+  const tube = (a, b, c, d) => { stitch(a, b, c, d, '#c7cbdc', 10, .35); walk([[a, b], [c, d]], 9, (x, y, ux, uy) => stitch(x + uy * 5, y - ux * 5, x - uy * 5, y + ux * 5, '#7d86a4', 1.8, 0)); };
+  tube(1560, 222, 1615, 224); tube(1615, 224, 1686, 236); tube(1512, 260, 1565, 224);
+  dome(1618, 232, 38); dome(1688, 242, 24); module(1556, 232, 32); dome(1508, 268, 22);
+  module(1744, 296, 38); module(1668, 356, 34); dome(1420, 318, 17); module(1836, 345, 30);
+  solar(1372, 356, 5); solar(1392, 381, 4); solar(1750, 232, 3, .9);
+  const rx = 1570, ry = 352; shade(rx + 4, ry + 4, 34, 7, .45);
+  sat([[rx - 26, ry - 9], [rx - 21, ry - 22], [rx + 6, ry - 22], [rx + 11, ry - 29], [rx + 23, ry - 27], [rx + 28, ry - 9]], '#ecd9a6', { a: 0, grad: .4 }); win(rx + 16, ry - 13, 10, 10, false); stitch(rx - 14, ry - 22, rx - 14, ry - 37, '#c8cbd8', 1.5); bead(rx - 14, ry - 38, 3.2, '#e0604a');
+  [-20, 0, 21].forEach(k => button(rx + k, ry - 3, 8.5, '#453c56', '#c8cbd8'));
+  running(smooth([[1420, 400], [1490, 368], [1542, 352]], false), '#8e3a2e', 2.4, 3, 4);
+  astronaut(1515, 345, 1.1); astronaut(1642, 292); astronaut(1728, 345, 1.1); astronaut(1595, 260, .9);
+  stitch(1462, 345, 1462, 310, '#e8eaf2', 1.6); sat([[1462, 310], [1482, 314], [1462, 322]], '#f2c65c', { shadow: .2 });
 }
 // ---------- Lantern Valley ----------
-function lantern(x, y) { stitch(x, y, x, y - 13, '#5f3b38', 1.3); dye(x, y - 14, 13, 13, '#ffce6a', .75); fill(ell(x, y - 13, 3.6, 4.4), '#ea5a3c'); [-1.6, 0, 1.6].forEach(k => line(x + k, y - 16.5, x + k, y - 9.5, '#ffb060', .7)); line(x - 2.5, y - 18, x + 2.5, y - 18, GOLD, 1.3); line(x - 2.5, y - 8.5, x + 2.5, y - 8.5, GOLD, 1.3); }
-function lanterns() {
-  // terraces of rice, each a ledge of cloth
-  const terr = (cx, cy, rx, ry) => { for (let i = 0; i < 5; i++) { const k = 1 - i * .18, yy = cy - i * 11, p = wander(ell(cx + i * 3, yy, rx * k, ry * k, 0, 14), 4, 1), water = i % 2 === 1;
-    patch(wander(ell(cx + i * 3, yy + 7, rx * k, ry * k, 0, 14), 3, 1), '#8a6a48', { shadow: .4, fuzz: false, bevel: 0 });
-    patch(p, water ? '#63b7bc' : ['#4f8f45', '', '#76ac48', '', '#a8cc58'][i], { shadow: 0, fuzz: false, type: water ? 'linen' : 'felt' }); stem(p, '#e9d494', 1.4, true);
-    g.save(); trace(p); g.clip(); for (let r = -ry * k; r < ry * k; r += 7) { const c = smooth([[cx - rx * k, yy + r], [cx, yy + r + 7], [cx + rx * k, yy + r]], false); if (water) { running(c, '#d5f4ee', .9, 6, 9); walk(c, 9, (a, b) => { stitch(a, b + 3, a - 1.5, b - 1, '#7fb84e', 1, 0); stitch(a, b + 3, a + 1.5, b - 1, '#7fb84e', 1, 0); }); } else walk(c, 5, (a, b) => stitch(a, b + 1, a + 1, b - 3, i === 4 ? '#e4e27a' : '#a8d060', 1.3, .2)); } g.restore(); } };
-  terr(170, 505, 92, 52); terr(532, 612, 72, 42);
-  river([[455, 370], [420, 435], [455, 485], [398, 530], [395, 580], [455, 625], [440, 735]], 24);
-  stem(smooth([[130, 590], [220, 575], [300, 595], [385, 562], [440, 545], [520, 540], [600, 500]], false), '#d9c28c', 3.2);
-  // arched stone bridge
-  const top = smooth([[362, 566], [384, 548], [410, 540], [436, 547], [462, 562]], false, 8);
-  const under = smooth([[444, 572], [430, 556], [411, 551], [392, 557], [379, 574]], false, 8);
-  const arch = [...top, [465, 576], ...under, [360, 578]];
-  shade(416, 582, 58, 9, .45); sat(arch, '#c9bfc4', { a: 0, w: 1.8, len: 8, shadow: .4 });
-  walk(under, 8, (x, y, ux, uy) => stitch(x, y, x - uy * 8, y + ux * 8, '#857c8c', 1.1, 0));
-  stem(under, '#6f6678', 1.3); walk(top, 11, (x, y) => { stitch(x, y, x, y - 10, '#9c3f37', 2.2); knot(x, y - 11, 1.8, GOLD); }); stem(top.map(([x, y]) => [x, y - 8]), '#d4584a', 1.8); stem(top, '#f2e8dc', 1.6);
-  blossom(96, 478, .9); blossom(243, 448, 1); blossom(275, 462, .75); spruce(110, 548, .8); oak(128, 560, .7, '#4c8a46');
-  pagoda(352, 500, 1.02);
-  lhouse(171, 470, 34, 14, '#efe4cc', { two: true }); lhouse(286, 525, 40, 15, '#efe4cc', { wing: -1 }); lhouse(232, 560, 34, 14); lhouse(156, 600, 44, 16, '#efe4cc', { wing: 1 }); lhouse(318, 620, 36, 15, '#e8c9a0'); lhouse(240, 644, 30, 13, '#d8c0a0'); lhouse(486, 510, 36, 15, '#efe4cc', { two: true }); lhouse(548, 538, 32, 13, '#e8c9a0'); lhouse(522, 458, 44, 16, '#efe4cc', { wing: -1 });
-  blossom(462, 455, .8); blossom(576, 470, 1); blossom(200, 528, .8); blossom(102, 612, 1.05); blossom(370, 648, .95); blossom(271, 600, .7); blossom(493, 644, .9); blossom(590, 580, .75); blossom(418, 410, .7);
-  [[197, 580], [262, 578], [333, 586], [368, 570], [445, 566], [478, 540], [530, 560], [578, 527], [130, 604], [352, 524]].forEach(p => lantern(...p));
-  person(205, 596); person(342, 586); person(511, 556);
-  for (let i = 0; i < 80; i++) { const x = R(100, 590), y = R(440, 660); daisy(x, y, R(0, TAU), R(2, 3.6), '#f6b6c8', .6); }
-  [[410, 495, 1], [421, 600, -1], [440, 672, 1]].forEach(([x, y, d]) => fish(x, y, d, .55, '#f08a3c'));
+function lantern(x, y) { stitch(x, y, x, y - 13, '#5f3b38', 1.4); dye(x, y - 15, 17, 17, '#ffce6a', .8); bead(x, y - 15, 5, '#ea5a3c'); line(x - 3, y - 20, x + 3, y - 20, GOLD, 1.6); line(x, y - 10, x, y - 6, GOLD, 1.4); }
+function terraces() { // one hillside: stepped contours round a summit, mirrors of water between
+  const L = [['#6f8f52', 250, 236], ['#74b4ba', 224, 208], ['#86a752', 205, 186], ['#86c2c2', 176, 160], ['#9ab656', 154, 136], ['#74b4ba', 122, 110], ['#86a752', 100, 88], ['#b4c860', 62, 52]];
+  L.forEach(([c, rx, ry], i) => {
+    const cx = -14 + i * 7, cy = 668 - i * 17;
+    const top = smooth(Array.from({ length: 11 }, (_, k) => { const a = -1.75 + k * .34, q = 1 + Math.sin(k * 2.1 + i * 1.7) * .07; return [cx + Math.cos(a) * rx * q, Math.min(704, cy + Math.sin(a) * ry * q)]; }), false, 8);
+    const p = [[-30, top[0][1]], ...top, [-30, top[top.length - 1][1]]];
+    g.save(); g.shadowColor = 'rgba(30,15,45,.6)'; g.shadowBlur = 6 * SS; g.shadowOffsetX = 2 * SS; g.shadowOffsetY = 4 * SS; fill(p.map(([x, y]) => [x + 1, y + 8]), '#8a6a48'); g.restore();
+    fill(p, c);
+    if (i % 2) { silk(p, c, .05, { a: .9 }); inside(p, () => { for (let k = 4; k < 24; k += 9) walk(top.map(([x, y]) => [x - k, y + k * .8]), 13, (x, y) => { stitch(x, y + 3, x - 2, y - 4, '#5f9a40', 1.4, 0); stitch(x, y + 3, x + 2, y - 4, '#8fc054', 1.4, 0); }); }); }
+    else inside(p, () => { for (let k = 6; k < 36; k += 8) walk(top.map(([x, y]) => [x - k, y + k * .8]), 5, (x, y) => stitch(x, y + 2, x + 1.5, y - 4, lit(c, R(0, .3)), 1.5, .2)); });
+    stem(top, '#f4e2a8', 2.2);
+  });
+}
+function lanternValley(e) {
+  inside(e, () => { for (let k = 0; k < 8; k++) quilt(arc(100, 800, 210 + k * 52, 150 + k * 44, 4.3, 6.2), '#cfe0b0', .8); });
+  terraces();
+  lhouse(36, 560, 30, 13, '#efe4cc'); blossom(84, 470, 1); blossom(120, 448, .8);
+  lane([[180, 690], [230, 640], [318, 606], [372, 582], [440, 580], [520, 600], [580, 570]], 3.4); lane([[255, 636], [262, 540], [330, 490], [420, 470]]);
+  blossom(236, 462, 1.1); blossom(150, 452, .8); blossom(568, 455, .9); spruce(286, 452, .9); spruce(268, 462, .7);
+  pagoda(478, 552, 1.14);
+  lhouse(300, 512, 36, 14, '#efe4cc', { two: true }); lhouse(386, 488, 46, 14, '#e8c9a0', { wing: 1 }); lhouse(555, 508, 30, 13, '#d8c0a0'); lhouse(297, 588, 28, 12); lhouse(402, 560, 30, 13, '#efe4cc');
+  lhouse(296, 678, 52, 17, '#efe4cc', { wing: 1 }); lhouse(214, 690, 26, 22, '#e8c9a0'); lhouse(408, 690, 38, 14, '#d8c0a0'); lhouse(516, 692, 34, 14, '#efe4cc', { two: true }); lhouse(110, 694, 40, 15, '#e8c9a0');
+  blossom(338, 540, .75); blossom(556, 560, 1.05); blossom(160, 706, .9); blossom(360, 712, .85); blossom(466, 704, .7); blossom(44, 702, 1); blossom(266, 530, .6);
+  [[232, 650], [282, 626], [345, 604], [448, 590], [520, 606], [566, 584], [268, 560], [348, 497], [180, 698], [252, 702]].forEach(p => lantern(...p));
+  [[250, 668, '#c4523f'], [350, 610, '#3f6fa8'], [500, 618, '#7b5a9c']].forEach(p => person(...p));
+  for (let i = 0; i < 100; i++) { const x = R(200, 590), y = R(460, 715); daisy(x, y, R(0, TAU), R(2.4, 4), '#f6b6c8', .7); }
+}
+function arched(x, y) { // bridge over the canal
+  const top = smooth([[x - 54, y + 8], [x - 30, y - 12], [x, y - 20], [x + 30, y - 12], [x + 54, y + 8]], false, 8), under = smooth([[x + 34, y + 18], [x + 20, y], [x, y - 7], [x - 20, y], [x - 34, y + 18]], false, 8);
+  sat([...top, [x + 56, y + 20], ...under, [x - 56, y + 20]], '#c9bfc4', { a: 0, w: 1.8, len: 8, shadow: .45 });
+  walk(under, 8, (a, b, ux, uy) => stitch(a, b, a - uy * 9, b + ux * 9, '#857c8c', 1.2, 0)); walk(top, 13, (a, b) => { stitch(a, b, a, b - 11, '#9c3f37', 2.4); bead(a, b - 12, 2.6, GOLD); }); stem(top.map(([a, b]) => [a, b - 9]), '#d4584a', 2);
+}
+// ---------- Wildwood, the heart of the quilt ----------
+function giant(x, y, s = 1, col = '#3f7a42') {
+  shade(x + 14, y, 64 * s, 16 * s, .55);
+  sat(smooth([[x - 28 * s, y + 5], [x - 12 * s, y - 8 * s], [x - 9 * s, y - 40 * s], [x - 20 * s, y - 68 * s], [x - 8 * s, y - 62 * s], [x, y - 74 * s], [x + 8 * s, y - 60 * s], [x + 22 * s, y - 70 * s], [x + 10 * s, y - 40 * s], [x + 13 * s, y - 9 * s], [x + 31 * s, y + 4], [x + 10 * s, y], [x, y + 8], [x - 12 * s, y]], true, 5), '#86563a', { a: 1.52, w: 2.6, len: 13, grad: .55 });
+  for (let i = -2; i <= 2; i++) stem(smooth([[x + i * 4 * s, y - 55 * s], [x + i * 3 * s + R(-3, 3), y - 28 * s], [x + i * 6 * s, y - 2]], false), i % 2 ? '#4e3026' : '#b4845a', 1.3);
+  [[-34, -74, 30], [32, -77, 31], [-14, -100, 32], [20, -102, 27], [0, -77, 31], [-44, -94, 20], [46, -98, 19], [3, -119, 23]].forEach(([dx, dy, r]) => {
+    const cx = x + dx * s, cy = y + dy * s; r *= s;
+    g.save(); g.shadowColor = 'rgba(10,25,25,.6)'; g.shadowBlur = 8 * SS; g.shadowOffsetY = 6 * SS; fill(ell(cx, cy, r * .93, r * .82), lit(col, -.3)); g.restore();
+    for (let ring = 1; ring >= .18; ring -= .2) for (let a = R(0, 1); a < TAU; a += 8 / (r * ring)) { const px = cx + Math.cos(a) * r * ring * .82, py = cy + Math.sin(a) * r * ring * .72; daisy(px, py, a + R(-.4, .4), R(8, 11) * s, lit(col, -(Math.cos(a) * .5 + Math.sin(a)) * ring * .24 + (1 - ring) * .08 + R(-.07, .09)), 1.3); }
+    for (let i = 0; i < r * .8; i++) { const a = R(2.9, 5.4), q = Math.sqrt(rnd()) * r * .78; knot(cx + Math.cos(a) * q, cy + Math.sin(a) * q * .85, R(1.8, 3) * s, lit(col, R(.14, .34)), false); }
+  });
+}
+const fern = (x, y, s, c) => [-2.7, -2.2, -1.57, -.95, -.45].forEach(a => { const p = smooth([[x, y], [x + Math.cos(a) * 12 * s, y + Math.sin(a) * 14 * s], [x + Math.cos(a) * 22 * s, y + Math.sin(a) * 15 * s + 3]], false, 5); walk(p, 3.4, (px, py, ux, uy, n) => { const l = (6 - n * .7) * s + 1; stitch(px, py, px - uy * l + ux * 2, py + ux * l + uy * 2, c, 1.4, .15); stitch(px, py, px + uy * l + ux * 2, py - ux * l + uy * 2, lit(c, -.1), 1.4, .15); }); stem(p, lit(c, .2), .6); });
+function toad(x, y, s) { stitch(x, y, x, y - 6 * s, CREAM, 3 * s); sat([[x - 7 * s, y - 5 * s], [x - 4 * s, y - 11 * s], [x, y - 13 * s], [x + 4 * s, y - 11 * s], [x + 7 * s, y - 5 * s]], '#d0493c', { w: 1.1, shadow: .2 }); bead(x - 2 * s, y - 9 * s, 1.4 * s, CREAM); bead(x + 3 * s, y - 7 * s, 1.1 * s, CREAM); }
+function wildwood(e) {
+  inside(e, () => {
+    for (let i = 0; i < 40; i++) dye(R(580, 1320), R(340, 740), R(45, 90), R(25, 50), pick(['#24503c', '#7ea24c', '#2f604a']), .6);
+    for (let k = 0; k < 8; k++) quilt(wander(ell(950, 615, 120 + k * 52, 60 + k * 36, 0, 18), 9, 1).concat([[950 + 120 + k * 52, 615]]), '#86ae6a', .65);
+    for (let i = 0; i < 34; i++) spruce(600 + i * 21 + R(-8, 8), 398 + R(-14, 26) + (i > 8 && i < 22 ? -12 : 14), R(.75, 1.15));
+  });
+  [[655, 458, .8], [728, 436, 1], [820, 422, .85], [900, 448, 1.05], [990, 432, .9], [1065, 458, 1.1], [1150, 428, .9], [1232, 448, 1.05], [1296, 500, .9], [960, 470, .8]].forEach(([x, y, s]) => oak(x, y, s * 1.25, pick(['#3f7d4a', '#4c8a46', '#356e48'])));
+  giant(716, 568, .86, '#417c44'); giant(1228, 578, .96, '#37704a'); giant(874, 540, .74, '#5f8e3e');
+  [[610, 520, 1], [668, 552, .9], [800, 505, 1.05], [925, 500, 1.1], [990, 525, .95], [1110, 505, 1.15], [1160, 540, .9], [1300, 560, 1], [850, 565, .8], [1062, 575, .85]].forEach(([x, y, t]) => oak(x, y, t * 1.3, pick(['#3f7d4a', '#4c8a46', '#356e48', '#5f9a48'])));
+  [[765, 520, 1.3], [640, 620, 1.2], [1070, 545, 1.25], [1292, 640, 1.1], [590, 560, 1]].forEach(t => spruce(...t));
+  for (let row = 0; row < 3; row++) for (let i = 0; i < 17; i++) { const x = 592 + i * 43 + row * 19 + R(-10, 10), y = 462 + row * 34 + R(-12, 12); if (x > 850 && x < 1150 && row === 2) continue; rnd() < .35 ? spruce(x, y, R(.95, 1.3)) : oak(x, y, R(1.05, 1.35), pick(['#3f7d4a', '#4c8a46', '#356e48', '#5f9a48', '#2f6346'])); }
+  giant(652, 640, .8, '#3a7044'); giant(1285, 668, .72, '#4f8a40'); giant(880, 530, .7, '#2f6346');
+  // clearings where the animals stand
+  [[945, 580, 80, 42], [1105, 632, 90, 40], [780, 662, 80, 34]].forEach(([x, y, a, b]) => { dye(x, y, a * 1.3, b * 1.3, '#c4cc6a', .9); tufts(x, y, a * .8, b * .7, '#94ac48', 36); });
+  deer(1092, 632, -1, 1.45); deer(1168, 612, -1, .85, false);
+  spruce(1030, 590, 1.3); giant(1040, 510, .66, '#4c8a46');
+  bear(948, 594, 1, 1.55);
+  oak(868, 610, 1.15, '#3f7d4a'); spruce(1275, 660, 1.3); oak(618, 590, 1.1, '#4c8a46');
+  fern(908, 602, 1.3, '#5f9a48'); fern(1000, 606, 1, '#86b450'); oak(862, 622, 1.2, '#4c8a46'); spruce(1030, 604, 1.15); fern(1125, 640, 1, '#6aa348');
+  bush(912, 602, 1.7, '#4f8a46'); bush(1120, 638, 1.3, '#57914a', '#f7e4a0'); spruce(1205, 640, 1.2);
+  // owl on a bough of the right-hand giant
+  chain(smooth([[1226, 540], [1190, 533], [1155, 540], [1128, 532]], false), '#86563a', 4.6); chain(smooth([[1160, 539], [1145, 552], [1132, 554]], false), '#86563a', 2); owl(1160, 540, 1.5); [[1128, 530], [1122, 540], [1136, 556]].forEach(([x, y]) => daisy(x, y, R(2, 4), 12, '#6a9a48', 1.4));
+  for (let i = 0; i < 80; i++) { const x = R(590, 1300), y = R(560, 735); if ((x - 780) ** 2 / 4 + (y - 645) ** 2 > 1600 && (x - 1105) ** 2 / 4 + (y - 625) ** 2 > 2400 && !(x > 860 && x < 1045 && y < 640)) fern(x, y, R(.55, .95), pick(['#6aa348', '#4f9050', '#86b450'])); }
+  fox(778, 668, 1, 1.45); rabbit(1012, 632, -1, 1.25); rabbit(986, 642, 1, .9);
+  shade(1200, 682, 50, 8); stitch(1162, 676, 1240, 690, '#86563a', 18, .4); walk([[1166, 671], [1236, 684]], 9, (x, y) => stitch(x, y, x + 8, y + 1.5, '#b4845a', 1.5, 0)); fill(ell(1242, 690, 6, 10, -.18), '#d9ae7a'); stem(ell(1242, 690, 3.5, 6, -.18), '#8a5c3a', .9, true);
+  [[1178, 674, 1.1], [1190, 668, .7], [665, 700, 1.2], [680, 706, .8], [1005, 700, 1], [900, 636, .9]].forEach(t => toad(...t));
+  for (let i = 0; i < 90; i++) { const x = R(600, 1300), y = R(560, 735); flower(x, y, pick(['#fff3d0', '#f2c65c', '#c9a8ee'])); }
+  [[598, 665, 1], [640, 682, 1.2], [860, 712, 1], [1150, 715, 1.1], [1300, 605, 1.2], [1040, 722, .9]].forEach(([x, y, s]) => bush(x, y, s * 1.3, '#57914a', '#f7e4a0'));
+  oak(1085, 730, .95, '#3f7d4a'); spruce(1255, 718, 1.1); oak(590, 700, .9, '#356e48');
+  for (let i = 0; i < 40; i++) bead(R(620, 1290), R(470, 690), R(1, 2), '#ffe58a');
+}
+// ---------- Palm Oasis ----------
+function dune(x, y, w, h) {
+  const body = smooth([[x - w / 2, y + 6], [x - w * .34, y - h * .26], [x - w * .1, y - h * .62], [x + w * .08, y - h * .7], [x + w * .27, y - h * .48], [x + w * .43, y - h * .1], [x + w * .46, y + 6], [x, y + 11]], true, 8);
+  const ridge = smooth([[x + w * .08, y - h * .7], [x + w * .01, y - h * .42], [x + w * .15, y - h * .18], [x + w * .09, y + 10]], false, 10);
+  sat(body, '#f4d794', { a: -.35, w: 2.4, len: 16, shadow: .2, grad: .28, jit: .025, sheen: .3 });
+  sat([...ridge, ...smooth([[x + w * .09, y + 10], [x + w * .46, y + 6], [x + w * .43, y - h * .1], [x + w * .27, y - h * .48], [x + w * .08, y - h * .7]], false, 8)], '#dca862', { a: .9, w: 2.2, len: 12, shadow: 0, grad: .3, jit: .025 });
+  stem(ridge, '#fff2c4', 1.8);
+}
+function mud(x, y, w, h, o = {}) { dye(x + 8, y + 2, w * 1.1, 12, '#6a3416', .55); adobe(x, y, w * 1.16, h * 1.14, { col: pick(['#d9985c', '#e6b477', '#c9835a', '#f1d2a0', '#f7e6c6']), ...o }); }
+function oasis(e) {
+  inside(e, () => { [[1810, 470], [1370, 700]].forEach(([x, y]) => { for (let k = 0; k < 9; k++) quilt(arc(x, y, 30 + k * 34, 20 + k * 22, 0, TAU, 60), '#fff0c4', .9); }); for (let k = 0; k < 6; k++) quilt(smooth([[1300, 450 + k * 56], [1450, 430 + k * 58], [1620, 470 + k * 54], [1760, 440 + k * 57], [1940, 468 + k * 55]], false), '#b98c4c', .7, false); });
+  dune(1810, 478, 220, 52); dune(1395, 474, 150, 38); dune(1850, 640, 170, 46);
+  const pool = wander([[1500, 560], [1542, 530], [1610, 540], [1668, 522], [1712, 552], [1700, 596], [1638, 612], [1590, 590], [1535, 604], [1492, 590]], 6);
+  patch(wander([[1455, 562], [1515, 500], [1620, 510], [1690, 488], [1760, 548], [1736, 622], [1625, 646], [1510, 638], [1448, 600]], 10), '#9fae64', { shadow: .25 }); tufts(1605, 570, 140, 65, '#78984a', 100);
+  patch(pool, '#35aeb4', { type: 'linen', shadow: 0, fuzz: false }); silk(pool, '#35aeb4', .06, { a: .85 }); dye(1605, 568, 75, 32, '#146e90', .55); chain(pool, '#f6e4b0', 2.4, true);
+  [[1555, 565], [1650, 558], [1615, 588], [1530, 584]].forEach(([x, y]) => stem(arc(x, y, 15, 4, .2, 2.9, 10), '#d2f6f0', 1.1));
+  lane([[1300, 610], [1400, 650], [1470, 672], [1560, 668], [1680, 660], [1760, 620], [1780, 540], [1720, 480], [1600, 478], [1500, 500], [1450, 540]], 3);
+  mud(1398, 540, 36, 24, { awn: true }); mud(1446, 522, 26, 40); mud(1510, 490, 44, 24, { dome: true }); mud(1558, 478, 24, 18); mud(1632, 482, 34, 32); mud(1676, 470, 22, 20, { dome: true });
+  mud(1760, 540, 38, 26, { dome: true }); mud(1814, 562, 28, 38); mud(1786, 600, 46, 20, { awn: true }); mud(1405, 612, 30, 24); mud(1366, 586, 22, 16);
+  palm(1472, 545, 1.15, -9); palm(1492, 530, .85, 7); palm(1676, 528, 1.25, 8); palm(1716, 550, .95, 12); palm(1462, 620, 1.05, -10); palm(1724, 615, 1.1, 9); palm(1588, 522, .8, -5); palm(1346, 545, .9, -6); palm(1864, 540, 1, 7); palm(1660, 645, .85, 7); palm(1515, 640, .75, -4);
+  camel(1598, 694, 1, 1.25); camel(1672, 682, 1, 1.45); camel(1748, 690, 1, 1.1); person(1562, 692, '#3b4f9a'); person(1782, 690, '#f4ead4');
+  person(1432, 560, '#f4ead4'); person(1548, 645, '#c4523f'); person(1745, 650, '#2f8d8a');
+  sat([[1830, 655], [1872, 648], [1878, 668], [1836, 675]], '#b8463c', { a: .2 }); running([[1833, 658], [1869, 652], [1874, 665], [1838, 671]], GOLD, 1.2, 3, 3, true);
+  [[1842, 663], [1854, 658], [1864, 666], [1424, 618], [1432, 624]].forEach(([x, y]) => bead(x, y - 5, 6, '#b8683c'));
+  for (let i = 0; i < 110; i++) bead(R(1330, 1910), R(460, 710), R(.8, 1.5), pick(['#f8e4b0', '#d9a85c']));
 }
 // ---------- Hearthmoor ----------
 function field(pts, col, a) {
   const p = wander(pts, 6, 2), [x0, y0, x1, y1] = bbox(pts), c = Math.cos(a), s = Math.sin(a), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
-  patch(p, col, { shadow: .25, fuzz: false, bevel: 0 }); g.save(); trace(p); g.clip();
-  const P = (u, v) => [cx + u * c - v * s, cy + u * s + v * c];
-  const crops = [col, '#e6c054', '#a9783f', '#8fae48', '#d9a640'];
-  let v = -80, k = 0;
-  while (v < 80) { const bw = R(16, 28), cc = k === 0 ? col : pick(crops), bend = R(-9, 9);
-    fill([P(-95, v), P(0, v + bend), P(95, v), P(95, v + bw), P(0, v + bw + bend), P(-95, v + bw)], cc);
-    for (let r = v + 3; r < v + bw - 1; r += 5.5) { const row = smooth([P(-95, r), P(0, r + bend), P(95, r)], false, 10); stem(row, lit(cc, -.2), .9); walk(row, 4, (x, y) => stitch(x, y - 1, x + 1.5, y - 4.5, lit(cc, .22 + R(-.1, .1)), 1.2, .15)); }
-    feather(smooth([P(-95, v), P(0, v + bend), P(95, v)], false, 10), '#7f9a3e', 1.1, 4); v += bw; k++; }
-  g.restore(); stem(p, '#7f9a3e', 1.8, true); running(p, '#fff0c0', .9, 3, 5, true);
+  patch(p, col, { shadow: .35, fuzz: false, bevel: 1 }); inside(p, () => {
+    for (let v = -110; v < 110; v += 9) { const P = u => [cx + u * c - v * s, cy + u * s + v * c], row = [P(-130), P(130)]; quilt(row, lit(col, .2), .7, false); walk(row, 4.5, (x, y) => stitch(x, y - 1, x + 2, y - 6, lit(col, .25 + R(-.12, .12)), 1.7, .2)); } });
+  running(p, '#fff0c0', 1.5, 6, 5, true);
 }
-function wattle(pts) { walk(pts, 9, (x, y) => stitch(x, y + 2, x, y - 10, '#7a4f34', 2.2)); [-7, -4, -1].forEach((h, i) => stem(pts.map(([x, y], j) => [x, y + h + (j % 2 ? 1 : -1) * (i % 2 ? 1 : -1)]), i % 2 ? '#c09258' : '#9a6c40', 1.1)); }
+function wattle(pts) { walk(pts, 9, (x, y) => stitch(x, y + 2, x, y - 11, '#7a4f34', 2.4)); [-8, -5, -2].forEach((h, i) => stem(pts.map(([x, y], j) => [x, y + h + (j % 2 ? 1 : -1) * (i % 2 ? 1 : -1)]), i % 2 ? '#c09258' : '#9a6c40', 1.2)); }
 function keep(x, y) {
-  shade(x + 10, y, 50, 11, .45);
-  const stone = (p, col) => { sat(p, col, { a: 0, w: 2, len: 8, shadow: .25 }); g.save(); trace(p); g.clip(); const [x0, y0, x1, y1] = bbox(p); let r = 0; for (let yy = y1; yy > y0; yy -= 7, r++) { line(x0, yy, x1, yy, '#6c6678', .9, .65); for (let xx = x0 + (r % 2) * 6; xx < x1; xx += 12) line(xx, yy, xx, yy - 7, '#6c6678', .9, .65); } g.restore(); };
-  const crenel = (l, r, yy, col) => { for (let px = l; px < r - 3; px += 10) stone([[px, yy + 1], [px, yy - 8], [px + 6, yy - 8], [px + 6, yy + 1]], col); };
-  stone([[x - 22, y], [x - 22, y - 62], [x + 22, y - 62], [x + 22, y]], '#bcb6c0'); crenel(x - 24, x + 28, y - 62, '#c9c3cc');
-  stone([[x - 40, y], [x - 40, y - 42], [x - 20, y - 42], [x - 20, y]], '#aaa4b4'); crenel(x - 41, x - 17, y - 42, '#b9b3c0');
-  stone([[x + 20, y], [x + 20, y - 48], [x + 40, y - 48], [x + 40, y]], '#9f98ac'); crenel(x + 19, x + 43, y - 48, '#aea7ba');
-  door(x, y, 14, 21, '#6b4332'); win(x - 9, y - 36, 6, 10, true, true); win(x + 9, y - 36, 6, 10, false, true); win(x - 30, y - 18, 4, 9, false, true); win(x + 30, y - 22, 4, 9, true, true);
-  stitch(x + 2, y - 70, x + 2, y - 96, '#6b4332', 1.8); sat(smooth([[x + 2, y - 96], [x + 14, y - 93], [x + 26, y - 97], [x + 24, y - 85], [x + 13, y - 82], [x + 2, y - 84]], true, 3), '#b8463c', { a: 0, w: 1.3 }); knot(x + 12, y - 89, 2.6, GOLD);
+  shade(x + 10, y, 54, 12, .5);
+  const stone = (p, col) => { sat(p, col, { a: 0, w: 2.2, len: 9, shadow: .3 }); inside(p, () => { const [x0, y0, x1, y1] = bbox(p); let r = 0; for (let yy = y1; yy > y0; yy -= 8, r++) { line(x0, yy, x1, yy, '#6c6678', 1, .7); for (let xx = x0 + (r % 2) * 7; xx < x1; xx += 14) line(xx, yy, xx, yy - 8, '#6c6678', 1, .7); } }); };
+  const crenel = (l, r, yy, col) => { for (let px = l; px < r - 3; px += 11) stone([[px, yy + 1], [px, yy - 9], [px + 7, yy - 9], [px + 7, yy + 1]], col); };
+  stone([[x - 23, y], [x - 23, y - 72], [x + 23, y - 72], [x + 23, y]], '#bcb6c0'); crenel(x - 25, x + 29, y - 72, '#c9c3cc');
+  stone([[x - 44, y], [x - 44, y - 48], [x - 21, y - 48], [x - 21, y]], '#aaa4b4'); crenel(x - 45, x - 18, y - 48, '#b9b3c0');
+  stone([[x + 21, y], [x + 21, y - 55], [x + 44, y - 55], [x + 44, y]], '#9f98ac'); crenel(x + 20, x + 48, y - 55, '#aea7ba');
+  door(x, y, 15, 23, '#6b4332'); win(x - 9, y - 42, 6, 11, true, true); win(x + 9, y - 42, 6, 11, false, true); win(x - 33, y - 22, 5, 10, false, true); win(x + 33, y - 28, 5, 10, true, true);
+  stitch(x + 2, y - 80, x + 2, y - 108, '#6b4332', 2); sat(smooth([[x + 2, y - 108], [x + 15, y - 105], [x + 29, y - 109], [x + 27, y - 96], [x + 14, y - 93], [x + 2, y - 95]], true, 3), '#b8463c', { a: 0 }); bead(x + 13, y - 101, 3.4, GOLD);
 }
-function hearth() {
-  tufts(940, 540, 260, 140, '#86a040', 150);
-  for (let i = 0; i < 90; i++) flower(R(650, 1200), R(410, 690), pick(['#fff3d0', '#f2c65c', '#e8707a', '#b9a0e0']));
-  field([[668, 455], [752, 432], [778, 486], [690, 510]], '#e2b84c', .35); field([[1110, 570], [1196, 556], [1210, 618], [1124, 636]], '#e8c25a', -.5); field([[690, 605], [770, 590], [795, 648], [712, 668]], '#c9a046', 1.2); field([[1078, 420], [1170, 408], [1184, 458], [1090, 470]], '#d8b852', 1.9); field([[1040, 632], [1105, 640], [1096, 690], [1030, 680]], '#b7803f', .1);
-  river([[760, 360], [800, 420], [792, 470], [830, 510], [810, 570], [850, 630], [838, 720]], 11);
-  stem(smooth([[600, 498], [690, 545], [810, 540], [915, 552], [1000, 580], [1060, 540], [1150, 515], [1240, 500], [1330, 520]], false), '#d9c28c', 3.6);
-  stem(smooth([[925, 505], [915, 552], [935, 620], [915, 700]], false), '#d9c28c', 2.6);
-  [-12, -5, 2, 9, 16].forEach(k => stitch(800 + k, 532, 804 + k, 552, '#a8774a', 4.4));
-  oak(720, 428, .9); oak(1056, 408, .8); spruce(850, 418, .9); spruce(866, 430, .7);
-  keep(925, 500);
-  const th = (x, y, w = 36, smoking = false) => cottage(x, y, { w, h: w * .46, kind: 'thatch', roof: pick(['#d9a842', '#e3b650', '#c99a40']), timber: true, smoking, wall: '#f4e6c6' });
-  th(838, 482, 34); th(1012, 478, 40, true); th(762, 538, 38); th(868, 580, 40, true); th(1012, 545, 34); cottage(1108, 524, { w: 56, h: 17, rh: 23, kind: 'thatch', roof: '#b98a38', timber: true, wall: '#e9d4a8' }); th(985, 630, 42); cottage(742, 580, { w: 28, h: 13, wall: '#cfc7c0', kind: 'thatch', roof: '#c99a40' }); wattle([[720, 592], [775, 596], [784, 578]]); th(700, 532, 28); th(1160, 535, 32, true);
-  // well
-  shade(935, 540, 12, 4); sat([[926, 540], [926, 531], [944, 531], [944, 540]], '#b0aab8', { a: 0, w: 1.4 }); [928, 942].forEach(x => stitch(x, 531, x, 519, '#7a4f34', 1.8)); tiles([[922, 521], [935, 511], [948, 521]], '#c99a40', 4);
-  wattle([[860, 612], [905, 604], [945, 612], [948, 650], [938, 674], [886, 678], [858, 662], [860, 612]]);
-  sheep(884, 632, 1); sheep(918, 624, -1, .9); sheep(910, 657, 1, .95); sheep(880, 660, -1, .75); sheep(1060, 588, -1, .9); sheep(1085, 600, 1, .7);
-  person(897, 532, '#3f6fa8'); person(952, 566); person(1040, 572); person(790, 590);
-  // hay ricks
-  [[1052, 488], [1072, 494], [736, 500]].forEach(([x, y]) => { shade(x, y, 12, 4); const p = smooth([[x - 11, y], [x - 9, y - 11], [x, y - 17], [x + 9, y - 11], [x + 11, y]], true, 4); sat(p, '#e0b44c', { a: 1.4, w: 1.3, len: 6 }); stem([[x - 9, y - 9], [x + 9, y - 9]], '#9a6c30', .9); });
-  oak(664, 540, .9); oak(690, 564, .7); oak(1185, 500, .85); oak(1204, 486, .7); oak(780, 668, .8); oak(1140, 660, .85); oak(690, 640, .65); bush(960, 505, .9, '#6a9c42', '#fff0a8'); bush(1030, 510, .8); bush(822, 660, .9);
-}
-// ---------- Palm Oasis ----------
-function dune(x, y, w, h) {
-  const body = smooth([[x - w / 2, y + 6], [x - w * .34, y - h * .26], [x - w * .1, y - h * .62], [x + w * .08, y - h * .7], [x + w * .27, y - h * .48], [x + w * .43, y - h * .1], [x + w * .46, y + 6], [x + w * .1, y + 11], [x - w * .26, y + 10]], true, 8);
-  const ridge = smooth([[x + w * .08, y - h * .7], [x + w * .01, y - h * .42], [x + w * .15, y - h * .18], [x + w * .09, y + 10]], false, 10);
-  const lee = [...ridge, ...smooth([[x + w * .09, y + 10], [x + w * .46, y + 6], [x + w * .43, y - h * .1], [x + w * .27, y - h * .48], [x + w * .08, y - h * .7]], false, 8)];
-  dye(x + w * .06, y + 8, w * .55, h * .28, '#b9803f', .45);
-  sat(body, '#f4d794', { a: -.35, w: 1.9, len: 13, shadow: 0, grad: .28, jit: .025, sheen: .12 });
-  sat(lee, '#e3b56a', { a: .9, w: 1.8, len: 10, shadow: 0, grad: .3, jit: .025 });
-  for (let i = 1; i < 4; i++) running(smooth([[x - w * .4 + i * 8, y + 2], [x - w * .18, y - h * .36 + i * h * .12], [x - w * .02, y - h * .62 + i * h * .2]], false), '#fff0c2', 1, 6, 5);
-  stem(smooth([[x - w * .36, y - h * .22], [x - w * .1, y - h * .62], [x + w * .08, y - h * .7]], false), '#fff6d4', 1.5); stem(ridge, '#fff2c4', 1.5);
-}
-function oasis() {
-  dune(1700, 452, 250, 58); dune(1350, 440, 160, 40); dune(1815, 520, 160, 40); dune(1795, 640, 200, 46); dune(1318, 650, 150, 32);
-  const pool = wander([[1440, 545], [1480, 518], [1545, 525], [1590, 505], [1640, 535], [1628, 575], [1568, 590], [1530, 572], [1478, 590], [1432, 575]], 6);
-  patch(wander([[1400, 545], [1460, 490], [1560, 495], [1620, 470], [1690, 530], [1665, 595], [1560, 625], [1450, 620], [1395, 590]], 10), '#a4b860', { shadow: .2 });
-  tufts(1545, 555, 130, 60, '#78984a', 100);
-  patch(pool, '#35b2b4', { type: 'linen', shadow: 0, bevel: 1, fuzz: false }); dye(1540, 552, 80, 35, '#146e90', .7); chain(pool, '#f6e4b0', 2, true);
-  for (let i = 0; i < 4; i++) stem(ell(1540 + R(-40, 45), 553 + R(-12, 16), R(9, 18), R(2.5, 4.5)).slice(2, 13), '#c2f0ea', 1);
-  stem(smooth([[1300, 522], [1360, 545], [1420, 620], [1520, 650], [1630, 630], [1700, 575], [1800, 570]], false), '#d3a35c', 2.8);
-  // foggara shafts
-  for (let i = 0; i < 6; i++) { const x = 1662 + i * 34, y = 505 - i * 8; knot(x, y, 6, '#c99a5c'); knot(x, y - 1, 2.6, '#5a3a30', false); }
-  running([[1630, 515], [1850, 462]], '#b8864e', 1.2, 4, 7);
-  adobe(1362, 512, 36, 24, { awn: true }); adobe(1410, 482, 32, 30); adobe(1462, 466, 40, 24, { dome: true }); adobe(1530, 468, 30, 36); adobe(1345, 572, 34, 22); adobe(1668, 540, 36, 26, { dome: true }); adobe(1716, 576, 34, 30); adobe(1672, 610, 42, 22, { awn: true }); adobe(1383, 620, 30, 24);
-  palm(1330, 505, .9, -8); palm(1438, 525, 1.05, -10); palm(1462, 516, .8, 6); palm(1596, 505, 1.1, 8); palm(1622, 520, .85, 12); palm(1420, 595, 1, -9); palm(1650, 590, .9, 9); palm(1500, 500, .7, -5); palm(1745, 545, .9, 6); palm(1325, 610, .75, -6); palm(1578, 612, .95, 7); palm(1456, 614, .7, -4);
-  camel(1482, 674, 1, 1.15); camel(1550, 666, 1, 1.3); camel(1618, 678, 1, 1.02); person(1450, 674, '#3b4f9a'); person(1640, 678, '#f4ead4');
-  person(1400, 530, '#f4ead4'); person(1495, 600, '#c4523f'); person(1690, 640, '#2f8d8a');
-  // pots and market rug
-  sat([[1588, 645], [1622, 640], [1626, 655], [1592, 661]], '#b8463c', { a: .2 }); running([[1590, 647], [1620, 643], [1623, 653], [1594, 658]], GOLD, 1, 3, 3, true);
-  [[1598, 650], [1609, 646], [1617, 652], [1382, 577], [1388, 581]].forEach(([x, y]) => { fill(ell(x, y - 4, 4.5, 5.5), '#b8683c'); line(x - 2.5, y - 10, x + 2.5, y - 10, '#8a4428', 2); line(x - 2, y - 6, x - 1, y - 3, '#f0b080', 1.2); });
-  [[1270, 470], [1790, 590], [1850, 555], [1310, 440]].forEach(p => rock(...p, .8, '#c99a6c'));
-  for (let i = 0; i < 60; i++) { const x = R(1270, 1860), y = R(430, 690); knot(x, y, R(.8, 1.4), '#c8994f', false); }
+function hearth(e) {
+  inside(e, () => { for (let k = 0; k < 7; k++) quilt(arc(345, 870, 90 + k * 62, 62 + k * 44, 0, TAU, 70), '#e8e0a0', .9); });
+  field([[20, 772], [130, 752], [158, 830], [40, 858]], '#e2b84c', .3); field([[28, 880], [140, 862], [170, 945], [48, 975]], '#a9783f', -.35); field([[560, 752], [680, 748], [668, 815], [556, 826]], '#d9a640', 1.3); field([[590, 848], [690, 838], [686, 925], [598, 935]], '#8a9a48', .1); field([[190, 985], [360, 995], [350, 1062], [180, 1058]], '#d8b852', 1.75);
+  lane([[-10, 870], [110, 865], [200, 915], [330, 930], [450, 915], [560, 945], [720, 930]], 3.8); lane([[330, 930], [335, 895]], 3); lane([[450, 915], [480, 830], [520, 760], [530, 735]], 3);
+  oak(200, 778, .95); spruce(248, 772, 1); spruce(264, 784, .7);
+  keep(345, 893);
+  const th = (x, y, w, h = w * .46, o = {}) => cottage(x, y, { w, h, kind: 'thatch', roof: pick(['#d9a842', '#e3b650', '#c99a40', '#b98a38']), timber: true, wall: pick(['#f4e6c6', '#e9d4a8', '#efe0c0']), ...o });
+  th(236, 832, 36); th(438, 806, 58, 17, { rh: 24, smoking: true }); th(512, 866, 30, 24); th(196, 892, 44, 20, { smoking: true }); th(270, 912, 28, 14); th(418, 884, 34);
+  th(402, 968, 52, 22); th(456, 985, 26, 15); th(522, 972, 36, 24, { smoking: true }); th(265, 975, 40); th(622, 985, 46, 18, { rh: 22 }); tallhouse(105, 1008, 24, '#c99a40', '#efe0c0'); th(58, 1028, 36);
+  shade(390, 938, 12, 4); sat([[380, 938], [380, 927], [400, 927], [400, 938]], '#b0aab8', { a: 0 }); [382, 398].forEach(x => stitch(x, 927, x, 912, '#7a4f34', 2)); tiles([[374, 915], [390, 902], [406, 915]], '#c99a40', 4);
+  wattle([[512, 996], [566, 986], [650, 998], [668, 1036], [640, 1050], [552, 1048], [516, 1031], [512, 996]]);
+  [[545, 1016, 1, 1.1], [590, 1006, -1, 1], [628, 1024, 1, 1.1], [578, 1036, -1, .85]].forEach(t => sheep(...t)); sheep(132, 900, -1, .9); sheep(158, 912, 1, .75);
+  [[310, 950, '#3f6fa8'], [455, 930], [500, 940], [160, 868], [560, 935]].forEach(p => person(...p));
+  [[492, 770], [516, 782], [185, 832]].forEach(([x, y]) => { shade(x, y, 13, 4); const p = smooth([[x - 13, y], [x - 10, y - 13], [x, y - 20], [x + 10, y - 13], [x + 13, y]], true, 4); sat(p, '#e0b44c', { a: 1.4, len: 7 }); stem([[x - 10, y - 10], [x + 10, y - 10]], '#9a6c30', 1); });
+  oak(575, 880, 1); oak(668, 960, .85); oak(228, 1035, .9); oak(700, 782, .75); oak(400, 764, .8); oak(178, 965, .65); bush(470, 862, 1, '#6a9c42', '#fff0a8'); bush(150, 1035, 1.2, '#6a9c42', '#fff');
+  for (let i = 0; i < 90; i++) flower(R(180, 690), R(745, 1050), pick(['#fff3d0', '#f2c65c', '#e8707a', '#b9a0e0']));
 }
 // ---------- Porchlight Bay ----------
-function sailboat(x, y, s = 1, d = 1, col = '#f7f0e0') { shade(x, y + 5, 24 * s, 5, .35); const P = (a, b) => [x + a * s * d, y + b * s]; stitch(...P(0, 0), ...P(0, -42), '#6b4332', 1.8 * s); sat([P(2, -41), P(12, -24), P(21, -7), P(2, -7)], col, { a: 1.2 }); sat([P(-2, -34), P(-9, -20), P(-18, -8), P(-2, -8)], lit(col, -.1), { a: -1.2 }); sat(smooth([P(-23, -4), P(0, -3), P(24, -6), P(15, 6), P(-13, 6)], true, 4), pick(['#c4523f', '#3f6fa8', '#3f8a6a', '#d99a32']), { a: 0 }); stem([P(-20, -2), P(20, -3)], CREAM, 1); sat([P(0, -43), P(10, -40), P(0, -37)], '#d8584a', { shadow: 0 }); stem(smooth([P(-24, 9), P(-6, 7), P(8, 11), P(27, 7)], false), '#d6f0f2', 1); }
+function sailboat(x, y, s = 1, d = 1, col = '#f7f0e0') { shade(x, y + 5, 24 * s, 5, .35); const P = (a, b) => [x + a * s * d, y + b * s]; stitch(...P(0, 0), ...P(0, -44), '#6b4332', 2 * s); sat([P(2, -43), P(13, -25), P(23, -7), P(2, -7)], col, { a: 1.2 }); sat([P(-2, -35), P(-10, -21), P(-19, -8), P(-2, -8)], lit(col, -.1), { a: -1.2 }); sat(smooth([P(-25, -4), P(0, -3), P(26, -6), P(16, 7), P(-14, 7)], true, 4), pick(['#c4523f', '#3f6fa8', '#3f8a6a', '#d99a32']), { a: 0 }); stem([P(-21, -2), P(22, -3)], CREAM, 1); bead(...P(0, -45), 2.6 * s, '#d8584a'); stem(smooth([P(-28, 10), P(-7, 8), P(9, 12), P(30, 8)], false), '#d6f0f2', 1.1); }
 function lighthouse(x, y) {
-  dye(x, y - 82, 80, 60, '#ffe39a', .55);
-  [[-1, -10], [-1, 8], [1, -10], [1, 8]].forEach(([d, k]) => running([[x + d * 12, y - 82], [x + d * 66, y - 82 + k]], '#ffe9a8', 1.6, 6, 5));
-  rock(x - 20, y + 6, 1.4); rock(x + 18, y + 8, 1.2);
-  shade(x + 8, y, 30, 9, .45);
-  const body = [[x - 17, y], [x - 10, y - 70], [x + 10, y - 70], [x + 17, y]];
-  sat(body, '#f8f1e4', { a: 0, w: 1.7, grad: .6 }); g.save(); trace(body); g.clip(); [[-18, -6], [-42, -30], [-70, -56]].forEach(([a, b]) => sat([[x - 24, y + b], [x - 24, y + a], [x + 24, y + a], [x + 24, y + b]], '#c8473c', { a: 0, shadow: 0, grad: .5 })); g.restore(); stem(body, '#7a3a34', .9, true);
-  door(x, y, 9, 13, '#3f5f94'); win(x, y - 25, 5, 7, true, true); win(x, y - 48, 5, 7, true, true);
-  sat([[x - 14, y - 70], [x - 14, y - 75], [x + 14, y - 75], [x + 14, y - 70]], '#3c3450', { w: 1.3 }); win(x, y - 75, 15, 13); tiles([[x - 11, y - 88], [x - 4, y - 97], [x, y - 99], [x + 4, y - 97], [x + 11, y - 88]], '#c8473c', 4); knot(x, y - 100, 2.4, GOLD);
+  dye(x, y - 94, 95, 70, '#ffe39a', .65);
+  [[-1, -13], [-1, 9], [1, -13], [1, 9]].forEach(([d, k]) => running([[x + d * 14, y - 94], [x + d * 78, y - 94 + k]], '#ffe9a8', 2, 7, 5));
+  rock(x - 22, y + 6, 1.5); rock(x + 20, y + 8, 1.3); shade(x + 8, y, 34, 10, .5);
+  const body = [[x - 19, y], [x - 11, y - 80], [x + 11, y - 80], [x + 19, y]];
+  sat(body, '#f8f1e4', { a: 0, w: 2, grad: .6 }); inside(body, () => [[-20, -7], [-48, -34], [-80, -64]].forEach(([a, b]) => sat([[x - 26, y + b], [x - 26, y + a], [x + 26, y + a], [x + 26, y + b]], '#c8473c', { a: 0, shadow: 0, grad: .5 }))); stem(body, '#7a3a34', 1, true);
+  door(x, y, 10, 15, '#3f5f94'); win(x, y - 28, 6, 8, true, true); win(x, y - 55, 6, 8, true, true);
+  sat([[x - 16, y - 80], [x - 16, y - 86], [x + 16, y - 86], [x + 16, y - 80]], '#3c3450'); win(x, y - 86, 17, 15); tiles([[x - 13, y - 101], [x - 5, y - 111], [x, y - 113], [x + 5, y - 111], [x + 13, y - 101]], '#c8473c', 4); bead(x, y - 115, 4, GOLD);
 }
-function bay() {
-  const isle = wander([[70, 800], [140, 745], [250, 752], [330, 725], [450, 742], [560, 730], [640, 790], [622, 868], [668, 940], [620, 1018], [540, 1045], [500, 1000], [520, 945], [478, 892], [410, 870], [322, 880], [282, 930], [300, 996], [262, 1040], [150, 1032], [66, 960], [88, 880]], 11);
-  g.save(); g.strokeStyle = 'rgba(160,222,218,.5)'; g.lineWidth = 42; g.lineJoin = 'round'; trace(isle); g.stroke(); g.strokeStyle = '#e9d09c'; g.lineWidth = 18; trace(isle); g.stroke(); g.restore();
-  patch(isle, '#98bd5e', {}); chain(isle, '#f4e2b4', 1.8, true);
-  dye(390, 890, 190, 90, '#e8d090', .65);
-  [[150, 790, 90, 52], [215, 784, 110, 66]].forEach(m => mountain(...m, '#8490ac', '#98bd5e'));
-  [[100, 820, .8], [118, 806, .9], [262, 782, .85], [280, 796, .65], [96, 845, .65]].forEach(t => spruce(...t));
-  stem(smooth([[110, 884], [190, 858], [280, 880], [330, 868], [420, 850], [520, 862], [585, 900], [575, 990]], false), '#dcc491', 3.6);
-  const lane = p => stem(smooth(p, false), '#dcc491', 2.4);
-  lane([[345, 866], [340, 830], [300, 815], [330, 796], [480, 805], [500, 862]]); lane([[190, 860], [186, 900], [190, 960], [215, 1005]]); lane([[420, 850], [405, 805], [420, 795]]);
-  const bed = (x, y, n, col) => { patch(wander(ell(x, y + 1, 20, 11, 0, 12), 3, 1), '#7fa84c', { shadow: .2, bevel: 0 }); [-2, 5].forEach(k => running([[x - 15, y + k + 2], [x + 15, y + k + 2]], '#8a6238', 2, 5, 3)); for (let i = 0; i < n; i++) for (let j = 0; j < 2; j++) { const a = x - 12 + i * 8, b = y - 3 + j * 7; daisy(a, b, -2.2, 4.5, '#5f9a40', .8); daisy(a, b, -.9, 4.5, '#6fae48', .8); knot(a, b - 2, 1.4, col, false); } };
-  bed(245, 822, 4, '#f2a04c'); bed(178, 838, 4, '#e8607a'); bed(112, 955, 4, '#fff3d0'); bed(618, 955, 4, '#f2c65c'); bed(560, 820, 4, '#b080e0');
-  const fence = (x1, y1, x2, y2) => { walk([[x1, y1], [x2, y2]], 7, (x, y) => stitch(x, y, x, y - 7, '#fbf3df', 1.8)); stitch(x1, y1 - 5, x2, y2 - 5, '#fbf3df', 1.1, .15); };
-  fence(130, 894, 176, 896); fence(300, 848, 340, 848); fence(470, 858, 505, 860); fence(196, 924, 240, 924);
-  const house = (x, y, wall, roof, w = 34) => cottage(x, y, { w, h: w * .58, wall, roof });
-  house(322, 788, '#f0c35c', '#a8503f', 34); house(367, 776, '#8ec0cc', '#4a5c8a', 32); house(414, 790, '#f2a58c', '#8a4a5c', 34); cottage(470, 778, { w: 46, h: 27, wall: '#f4ead4', roof: '#c4684a', smoking: true }); house(526, 796, '#a9c98c', '#7a5140', 34);
-  house(282, 838, '#e8807a', '#4a5c8a', 36); house(363, 838, '#f4ead4', '#b25444', 38); house(448, 842, '#f0c35c', '#4f7c9c', 34); house(512, 848, '#b9a0d8', '#8a4a5c', 36); house(586, 852, '#8ec0cc', '#c4684a', 32);
-  house(148, 882, '#f2a58c', '#4f7c9c'); house(214, 912, '#f4ead4', '#a8503f', 36); house(154, 952, '#f0c35c', '#7a5c94'); house(222, 990, '#a9c98c', '#b25444'); house(268, 950, '#f2d8b0', '#4a5c8a', 30);
-  oak(108, 915, .7); oak(100, 965, .8); oak(186, 1022, .65); oak(618, 898, .7); bush(255, 858, 1, '#5c9a4a', '#f3a0b8'); bush(408, 848, .9, '#5c9a4a', '#ffe08a'); bush(130, 1000, 1.2); bush(550, 870, .8, '#5c9a4a', '#fff');
-  const pier = (x1, y1, x2, y2) => { walk([[x1, y1], [x2, y2]], 14, (x, y) => stitch(x, y, x, y + 13, '#5e3f30', 2.6)); walk([[x1, y1], [x2, y2]], 6, (x, y, ux, uy) => stitch(x + uy * 8, y - ux * 8, x - uy * 8, y + ux * 8, '#b88a58', 4.4)); };
-  pier(318, 892, 368, 944); pier(478, 900, 438, 956); pier(283, 956, 340, 978);
-  sailboat(380, 1000, 1, 1); sailboat(448, 1035, .85, -1); sailboat(408, 925, .62, 1, '#f4c8a0'); sailboat(46, 1040, .8, 1);
-  lighthouse(578, 1014);
-   oak(200, 846, .55); oak(442, 798, .5); oak(540, 878, .6); oak(250, 912, .55); person(120, 880, '#3f6fa8');
-  person(335, 872); person(470, 868, '#d99a32'); person(195, 940); person(352, 926);
-  [[260, 870], [398, 868], [505, 872], [180, 870]].forEach(p => lantern(...p));
-  [[420, 966], [330, 1045]].forEach(([x, y]) => stem(smooth([[x - 8, y - 4], [x, y], [x + 8, y - 5]], false), '#f4f7ff', 1.3));
+function bay(e, river) {
+  inside(e, () => { for (let k = 0; k < 7; k++) quilt(arc(1010, 1100, 150 + k * 52, 130 + k * 46, 3.14, 6.28, 60), '#e2e8b4', .9); });
+  const water = wander([[884, 930], [930, 876], [1000, 868], [1075, 884], [1130, 940], [1148, 1010], [1200, 1110], [850, 1110], [878, 1015]], 8);
+  patch(wander([[862, 930], [920, 854], [1005, 842], [1090, 864], [1152, 932], [1172, 1006], [1232, 1110], [822, 1110], [852, 1015]], 8), '#e6cd94', { shadow: .3, bevel: 0 });
+  patch(water, '#3a86a5', { type: 'linen', shadow: 0, fuzz: false }); silk(water, '#3a86a5', -.05, { a: .9 });
+  river();
+  g.save(); g.beginPath(); g.rect(0, 0, W, H); g.rect(896, 846, 104, 70); g.clip('evenodd'); running(water, '#eafaf4', 1.8, 8, 6, true); g.restore();
+  for (let i = 0; i < 26; i++) { const x = R(905, 1115), y = R(900, 1050); stem(arc(x, y, R(8, 15), 4, 3.5, 5.9, 10), '#c2e8ea', 1); }
+  lane([[718, 890], [790, 870], [860, 868], [935, 838], [1050, 834], [1140, 888], [1185, 960]], 3.6); lane([[1050, 834], [1110, 790], [1200, 792]]); lane([[790, 870], [800, 960], [846, 1010]]); lane([[860, 868], [850, 800], [800, 778]]);
+  const house = (x, y, wall, roof, w, h = w * .58) => cottage(x, y, { w, h, wall, roof });
+  house(796, 795, '#f0c35c', '#a8503f', 34); tallhouse(842, 800, 24, '#4a5c8a', '#f2a58c'); house(958, 818, '#8ec0cc', '#4a5c8a', 30, 24); cottage(1012, 815, { w: 52, h: 28, wall: '#f4ead4', roof: '#c4684a', smoking: true }); tallhouse(1066, 822, 20, '#3f7a70', '#f0c35c');
+  house(1128, 785, '#a9c98c', '#7a5140', 38, 18); house(1180, 800, '#f2a58c', '#8a4a5c', 26); tallhouse(1224, 836, 26, '#8a62a0', '#8ec0cc');
+  house(760, 868, '#e8807a', '#4a5c8a', 42, 17); house(826, 858, '#f4ead4', '#b25444', 28, 24); house(890, 848, '#b9a0d8', '#8a4a5c', 36);
+  tallhouse(752, 958, 23, '#b25444', '#f4ead4'); house(805, 948, '#f0c35c', '#4f7c9c', 34); house(782, 1010, '#a9c98c', '#b25444', 46, 20); house(840, 988, '#f2d8b0', '#7a5c94', 24);
+  oak(908, 800, .75); oak(735, 812, .8); oak(1090, 778, .6); oak(752, 1042, .75); oak(1150, 850, .7); bush(875, 822, 1, '#5c9a4a', '#f3a0b8'); bush(1095, 852, .9, '#5c9a4a', '#ffe08a'); bush(830, 1035, 1.1, '#5c9a4a', '#fff');
+  const pier = (x1, y1, x2, y2) => { walk([[x1, y1], [x2, y2]], 14, (x, y) => stitch(x, y, x, y + 15, '#5e3f30', 3)); walk([[x1, y1], [x2, y2]], 6, (x, y, ux, uy) => stitch(x + uy * 9, y - ux * 9, x - uy * 9, y + ux * 9, '#b88a58', 4.8)); [-10, 10].forEach(k => stem([[x1, y1 + k * .9 - 3], [x2, y2 + k * .9 - 3]], '#8a6040', 1.2)); bead(x2, y2 - 6, 3.6, '#c4523f'); };
+  pier(884, 930, 952, 950); pier(1122, 930, 1064, 958); pier(882, 1000, 934, 1000);
+  sailboat(978, 935, .8, 1, '#f4c8a0'); sailboat(1060, 1012, 1.05, -1); sailboat(958, 1045, .95, 1);
+  lighthouse(1210, 990);
+  [[870, 905], [1015, 838, '#d99a32'], [790, 905], [1155, 935], [930, 950, '#3f6fa8']].forEach(p => person(...p));
+  [[895, 870], [1085, 868], [1160, 915], [842, 920]].forEach(p => lantern(...p));
 }
-// ---------- Kelp Hollow ----------
-function kelp(x, y, h, col, ph) { const p = smooth(Array.from({ length: 6 }, (_, i) => [x + Math.sin(i * 1.5 + ph) * 8, y - h * i / 5]), false, 8); chain(p, col, 1.6); walk(p, 11, (a, b, ux, uy, n) => daisy(a, b, -1.57 + (n % 2 ? 1 : -1) * 1, R(9, 14), lit(col, R(-.05, .2)), 1.1)); }
+// ---------- Kelp Hollow: a reef town on ledges ----------
+function kelp(x, y, h, col, ph) { const p = smooth(Array.from({ length: 6 }, (_, i) => [x + Math.sin(i * 1.5 + ph) * 9, y - h * i / 5]), false, 8); chain(p, col, 2); walk(p, 12, (a, b, ux, uy, n) => daisy(a, b, -1.57 + (n % 2 ? 1 : -1), R(12, 18), lit(col, R(-.05, .25)), 1.4)); }
 function coral(x, y, col, s = 1, kind = 0) {
-  if (kind === 0) { const br = (x0, y0, a, l, d) => { const x1 = x0 + Math.cos(a) * l, y1 = y0 + Math.sin(a) * l; stitch(x0, y0, x1, y1, col, (d + 1.2) * 1.3 * s); if (d > 0) { br(x1, y1, a - R(.35, .7), l * .75, d - 1); br(x1, y1, a + R(.35, .7), l * .75, d - 1); } else knot(x1, y1, 2 * s, lit(col, .2), false); }; br(x, y, -1.57, 11 * s, 2); }
-  else if (kind === 1) { for (let i = -5; i <= 5; i++) { const a = -1.57 + i * .2; stem(smooth([[x, y], [x + Math.cos(a) * 12 * s, y + Math.sin(a) * 14 * s], [x + Math.cos(a) * 21 * s, y + Math.sin(a) * 22 * s]], false), col, 1.3); knot(x + Math.cos(a) * 22 * s, y + Math.sin(a) * 23 * s, 2 * s, lit(col, .25)); } }
-  else { for (let i = 0; i < 6; i++) { const a = R(-8, 8) * s, h = R(8, 20) * s; stitch(x + a, y, x + a * 1.3, y - h, col, 5 * s); fill(ell(x + a * 1.3, y - h, 2.6 * s, 1.4 * s), lit(col, -.45)); } }
+  if (kind === 0) { const br = (x0, y0, a, l, d) => { const x1 = x0 + Math.cos(a) * l, y1 = y0 + Math.sin(a) * l; stitch(x0, y0, x1, y1, col, (d + 1.2) * 1.4 * s); if (d > 0) { br(x1, y1, a - R(.35, .7), l * .75, d - 1); br(x1, y1, a + R(.35, .7), l * .75, d - 1); } else bead(x1, y1, 2.6 * s, lit(col, .2)); }; br(x, y, -1.57, 12 * s, 2); }
+  else if (kind === 1) { for (let i = -5; i <= 5; i++) { const a = -1.57 + i * .2; stem(smooth([[x, y], [x + Math.cos(a) * 13 * s, y + Math.sin(a) * 15 * s], [x + Math.cos(a) * 23 * s, y + Math.sin(a) * 24 * s]], false), col, 1.5); bead(x + Math.cos(a) * 24 * s, y + Math.sin(a) * 25 * s, 2.4 * s, lit(col, .25)); } }
+  else for (let i = 0; i < 9; i++) knot(x + R(-13, 13) * s, y - R(0, 11) * s, R(4, 6.5) * s, lit(col, R(-.1, .2)));
 }
-function bubble(x, y, r, roof) {
-  shade(x + 5, y + r * .85, r * 1.3, r * .35, .5);
-  sat([[x - r * .9, y + r * .55], [x + r * .9, y + r * .55], [x + r * .7, y + r], [x - r * .7, y + r]], '#e8836a', { a: 0, w: 1.6 });
-  dye(x, y, r * 1.7, r * 1.7, '#bff6ee', .5);
-  fill(ell(x, y, r, r, 0, 48), 'rgba(196,240,238,.55)');
-  cottage(x, y + r * .58, { w: r * .95, h: r * .46, rh: r * .42, roof, wall: '#f6e6c4' });
-  bush(x - r * .55, y + r * .6, r / 70, '#4faa7c'); bush(x + r * .6, y + r * .6, r / 80, '#4faa7c', '#f7a0b8');
-  g.save(); const gr = g.createRadialGradient(x - r * .3, y - r * .35, r * .2, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(150,230,240,.42)'); fill(ell(x, y, r, r, 0, 48), gr); g.restore();
-  chain(ell(x, y, r, r, 0, 48), '#e4fbf8', 1.5, true);
-  stem(Array.from({ length: 9 }, (_, i) => [x + Math.cos(3.4 + i * .17) * r * .78, y + Math.sin(3.4 + i * .17) * r * .78]), '#ffffff', 1.7); knot(x + r * .45, y - r * .55, 2.4, '#fff', false); knot(x, y - r, 3, '#e8836a');
+function ledge(x, y, w, d = 30) { const p = wander([[x - w / 2, y], [x - w * .2, y - 5], [x + w * .25, y - 3], [x + w / 2, y + 2], [x + w * .32, y + d * .7], [x + w * .05, y + d], [x - w * .34, y + d * .65]], 5, 2); patch(p, '#54788a', { shadow: .55, bevel: 1 }); for (let k = 1; k < 3; k++) quilt(smooth([[x - w * .4, y + k * d * .26], [x, y + k * d * .26 + 3], [x + w * .38, y + k * d * .24]], false), '#9cc0c4', .9); stem(smooth([[x - w / 2, y], [x - w * .2, y - 5], [x + w * .25, y - 3], [x + w / 2, y + 2]], false), '#8fc4a0', 2.6); }
+function room(x, y, w, floor) { line(x - w / 2, y, x + w / 2, y, floor, 3); win(x - w * .28, y - 5, 7, 8); if (w > 30) { sat([[x + w * .1, y - 1], [x + w * .1, y - 8], [x + w * .3, y - 8], [x + w * .3, y - 1]], '#c4684a', { w: 1, shadow: 0 }); bead(x + w * .2, y - 11, 2.4, '#ffd469'); } person(x + R(-3, 3), y - 1); }
+// sheer organza shell with a stitched frame
+function glass(p, ribs = []) {
+  g.save(); g.shadowColor = 'rgba(180,250,245,.75)'; g.shadowBlur = 14 * SS; fill(p, 'rgba(188,240,236,.34)'); g.restore();
+  inside(p, () => { const [x0, y0, x1, y1] = bbox(p); for (let d = x0 - (y1 - y0); d < x1; d += 6) { line(d, y1, d + (y1 - y0), y0, '#eafffc', .6, .2); line(d, y0, d + (y1 - y0), y1, '#eafffc', .6, .2); } });
 }
-function kelpHollow() {
-  const lag = wander([[700, 800], [748, 740], [838, 752], [920, 718], [1025, 742], [1120, 718], [1190, 790], [1180, 870], [1218, 950], [1140, 1028], [1030, 1012], [930, 1052], [820, 1022], [735, 1032], [682, 950], [712, 880]], 13);
-  g.save(); g.lineJoin = 'round'; g.strokeStyle = 'rgba(150,225,215,.55)'; g.lineWidth = 46; trace(lag); g.stroke(); g.strokeStyle = '#e4d29e'; g.lineWidth = 17; trace(lag); g.stroke(); g.restore();
-  patch(lag, '#238ea6', { type: 'linen', shadow: 0, fuzz: false }); chain(lag, '#d8f4e6', 2, true);
-  g.save(); trace(lag); g.clip(); dye(950, 900, 230, 160, '#0c3f6c', .85); dye(880, 760, 180, 90, '#8ff0d8', .5);
-  for (let i = 0; i < 7; i++) { const x = 730 + i * 72 + R(-15, 15); g.globalAlpha = .1; trace([[x, 720], [x + 22, 720], [x + 90, 960], [x + 40, 960]]); g.fillStyle = '#dcfff0'; g.fill(); g.globalAlpha = 1; }
-  for (let r = 0; r < 6; r++) running(smooth([[690, 780 + r * 48], [820, 766 + r * 48], [940, 790 + r * 48], [1070, 764 + r * 48], [1220, 786 + r * 48]], false), '#62bcc4', 1, 6, 8);
-  patch(wander([[690, 1000], [770, 975], [860, 1000], [950, 985], [1060, 1004], [1140, 975], [1230, 990], [1220, 1080], [690, 1080]], 9), '#d8c490', { shadow: .3, fuzz: true });
-  g.restore();
-  [[720, 935, 90, '#3f9a5a'], [736, 980, 120, '#58ad54'], [760, 1000, 80, '#2f8668'], [1160, 955, 140, '#3f9a5a'], [1186, 930, 90, '#58ad54'], [1130, 990, 85, '#2f8668'], [718, 870, 70, '#2f8668'], [1178, 850, 70, '#58ad54'], [945, 778, 40, '#2f8668']].forEach(([x, y, h, c], i) => kelp(x, y, h, c, i));
-  // glass tubes
-  const hubs = [[945, 870], [822, 820], [1072, 818], [848, 948], [1056, 942]];
-  [[1, 0], [2, 0], [3, 0], [4, 0], [1, 3], [2, 4]].forEach(([a, b]) => { const [x1, y1] = hubs[a], [x2, y2] = hubs[b]; line(x1, y1, x2, y2, '#154a6a', 19, .45); line(x1, y1, x2, y2, '#a8e4e8', 15, .8); walk([[x1, y1], [x2, y2]], 12, (x, y, ux, uy) => stitch(x + uy * 7, y - ux * 7, x - uy * 7, y + ux * 7, '#e8836a', 1.6, 0)); stem([[x1 + 2, y1 - 8], [x2 + 2, y2 - 8]], '#e8fcfa', 1.1); stem([[x1, y1 + 8], [x2, y2 + 8]], '#7cc0cc', 1.1); });
-  bubble(822, 820, 40, '#b25444'); bubble(1072, 818, 40, '#4f7c9c'); bubble(945, 870, 56, '#8a62a0'); bubble(848, 948, 37, '#c98a3c'); bubble(1056, 942, 38, '#3f8a6a');
-  [[745, 800], [888, 780], [1010, 776], [1140, 796], [745, 876], [1175, 916]].forEach(([x, y]) => { rock(x - 6, y, 1.5, '#4f7f94'); rock(x + 10, y + 2, 1, '#3f6a84'); kelp(x + 18, y, 26, '#2f8668', x); });
-  [[745, 790, '#f07a78', 1, 1], [778, 1015, '#f2a04c', 1.1, 0], [806, 1005, '#d870b0', .9, 2], [910, 1018, '#f07a78', 1, 1], [950, 1015, '#f2c65c', 1, 2], [1005, 1014, '#b080e0', 1.1, 0], [1110, 1000, '#f07a78', 1.1, 0], [1140, 786, '#f2a04c', .9, 1], [888, 770, '#d870b0', .8, 0], [1010, 765, '#f2a04c', .8, 2], [745, 865, '#f2c65c', .8, 2], [1175, 905, '#d870b0', .9, 1]].forEach(([x, y, c, s, k]) => coral(x, y, c, s, k));
-  [[980, 772, 1, .9, '#f2c94c'], [1000, 786, 1, .7, '#f2c94c'], [962, 790, 1, .75, '#f2c94c'], [760, 830, -1, 1, '#f08a3c'], [775, 850, -1, .7, '#f08a3c'], [1140, 872, -1, .9, '#f4f0e0'], [885, 878, 1, .7, '#e8607a'], [1000, 885, -1, .7, '#8ad0d8'], [770, 912, 1, .8, '#e8607a'], [1122, 848, 1, .7, '#8ad0d8']].forEach(f => fish(...f));
-  // turtle
-  const tx = 950, ty = 962;
-  [[-18, -6, -34, -16], [-14, 8, -26, 17], [14, -8, 26, -20], [16, 8, 30, 15]].forEach(([a, b, c, d]) => sat(smooth([[tx + a, ty + b - 4], [tx + c, ty + d], [tx + a * .5, ty + b + 4]], true, 5), '#8fbe6a', { a: Math.atan2(d, c), w: 1.3 }));
-  sat(ell(tx + 30, ty - 5, 10, 8, -.25), '#9cc874', { w: 1.3 }); knot(tx + 34, ty - 8, 1.4, INK, false);
-  sat(ell(tx, ty, 26, 17, -.08), '#5f7a3c', { a: .4, grad: .5 }); [[0, 0, 8], [-13, 1, 6], [13, -1, 6], [-6, -9, 5], [7, -9, 5], [-6, 10, 5], [7, 9, 5]].forEach(([a, b, q]) => { sat(ell(tx + a, ty + b, q, q * .8, 0, 6), '#b08a44', { w: 1.1, shadow: 0 }); stem(ell(tx + a, ty + b, q, q * .8, 0, 6), '#4a5a30', .7, true); }); stem(ell(tx, ty, 26, 17, -.08), '#d9c278', 1.2, true);
-  for (let i = 0; i < 26; i++) { const x = R(730, 1170), y = R(745, 990), r = R(1.4, 3.2); g.lineWidth = 1; g.strokeStyle = '#d6fbf6'; g.beginPath(); g.arc(x, y, r, 0, TAU); g.stroke(); knot(x - r * .3, y - r * .3, .8, '#fff', false); }
-}
-// ---------- Wildwood ----------
-function giant(x, y, s = 1, col = '#3f7a42') {
-  shade(x + 14, y, 70 * s, 17 * s, .5);
-  const tr = smooth([[x - 30 * s, y + 5], [x - 13 * s, y - 8 * s], [x - 10 * s, y - 36 * s], [x - 20 * s, y - 62 * s], [x - 8 * s, y - 56 * s], [x, y - 68 * s], [x + 8 * s, y - 54 * s], [x + 22 * s, y - 64 * s], [x + 11 * s, y - 36 * s], [x + 14 * s, y - 9 * s], [x + 33 * s, y + 4], [x + 11 * s, y], [x, y + 8], [x - 12 * s, y]], true, 5);
-  sat(tr, '#7c5038', { a: 1.52, w: 2.2, len: 11, grad: .55 });
-  for (let i = -2; i <= 2; i++) stem(smooth([[x + i * 4 * s, y - 50 * s], [x + i * 3 * s + R(-3, 3), y - 26 * s], [x + i * 6 * s, y - 2]], false), i % 2 ? '#4e3026' : '#a8764c', 1.2);
-  [[-34, -70, 30], [32, -73, 31], [-14, -96, 32], [20, -98, 27], [0, -73, 31], [-44, -90, 20], [46, -94, 19], [3, -116, 23]].forEach(([dx, dy, r]) => {
-    const cx = x + dx * s, cy = y + dy * s; r *= s;
-    g.save(); g.shadowColor = 'rgba(15,30,30,.5)'; g.shadowBlur = 7 * SS; g.shadowOffsetY = 5 * SS; fill(ell(cx, cy, r * .93, r * .82), lit(col, -.3)); g.restore();
-    for (let ring = 1; ring >= .18; ring -= .2) for (let a = R(0, 1); a < TAU; a += 7 / (r * ring)) { const px = cx + Math.cos(a) * r * ring * .82, py = cy + Math.sin(a) * r * ring * .72; daisy(px, py, a + R(-.4, .4), R(6.5, 9) * s, lit(col, -(Math.cos(a) * .5 + Math.sin(a)) * ring * .2 + (1 - ring) * .08 + R(-.07, .09)), 1.1); }
-    for (let i = 0; i < r * 1.1; i++) { const a = R(2.9, 5.4), q = Math.sqrt(rnd()) * r * .78; knot(cx + Math.cos(a) * q, cy + Math.sin(a) * q * .85, R(1.4, 2.4) * s, lit(col, R(.12, .3)), false); }
+function glassTop(p, ribs = []) { ribs.forEach(r => stem(r, '#f4a890', 1.3)); chain(p, '#eafdf9', 2, true); const [x0, y0, x1, y1] = bbox(p), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2; stem(arc(cx, cy, (x1 - x0) * .36, (y1 - y0) * .36, 3.45, 4.5, 14), '#ffffff', 2); bead(cx + (x1 - x0) * .27, cy - (y1 - y0) * .22, 3, '#ffffff'); }
+const domeShape = (x, y, r, h) => [...arc(x, y, r, h, Math.PI, TAU, 30), [x + r * .86, y + 8], [x - r * .86, y + 8]];
+function base(x, y, r) { sat([[x - r - 3, y + 2], [x + r + 3, y + 2], [x + r * .8, y + 16], [x - r * .8, y + 16]], '#d9785f', { a: 0 }); for (let i = -r * .7; i <= r * .7; i += 14) bead(x + i, y + 9, 3, '#ffe39a'); }
+function tube(pts) { const p = smooth(pts, false, 14); g.save(); g.lineCap = g.lineJoin = 'round'; trace(p, false); g.strokeStyle = 'rgba(20,70,100,.6)'; g.lineWidth = 20; g.stroke(); g.strokeStyle = 'rgba(178,232,232,.85)'; g.lineWidth = 15; g.stroke(); g.restore(); walk(p, 13, (x, y, ux, uy) => stitch(x + uy * 8, y - ux * 8, x - uy * 8, y + ux * 8, '#e8836a', 2, 0)); stem(p.map(([x, y]) => [x, y - 4]), '#f0fffc', 1); }
+function kelpHollow(e) {
+  inside(e, () => {
+    dye(1780, 1060, 420, 240, '#0c3560', .9); dye(1420, 730, 300, 130, '#7fe4cc', .6); silk(e, '#1f6f86', .12, { a: .35 });
+    for (let i = 0; i < 6; i++) { g.globalAlpha = .12; trace([[1350 + i * 105, 690], [1380 + i * 105, 690], [1490 + i * 105, 990], [1420 + i * 105, 990]]); g.fillStyle = '#dcfff0'; g.fill(); g.globalAlpha = 1; }
+    for (let y = 740; y < 1100; y += 40) quilt(Array.from({ length: 80 }, (_, i) => [1260 + i * 9, y + Math.sin(i * .28 + y) * 9]), '#7cc8cc', .8);
+    patch(wander([[1270, 1030], [1420, 1000], [1560, 1035], [1700, 1005], [1830, 1040], [1940, 1010], [1940, 1110], [1270, 1110]], 9), '#d8c490', { shadow: .35 });
   });
+  [[1348, 985, 190, '#3f9a5a'], [1372, 1030, 120, '#58ad54'], [1892, 1030, 250, '#3f9a5a'], [1864, 1045, 150, '#58ad54'], [1700, 830, 90, '#2f8668'], [1522, 850, 80, '#2f8668'], [1912, 900, 120, '#2f8668'], [1665, 1040, 90, '#58ad54']].forEach(([x, y, h, c], i) => kelp(x, y, h, c, i));
+  ledge(1440, 872, 170, 44); ledge(1600, 1000, 230, 48); ledge(1800, 912, 170, 52); ledge(1665, 806, 90, 26); ledge(1400, 975, 90, 30);
+  tube([[1490, 862], [1530, 900], [1520, 955], [1560, 985]]); tube([[1660, 975], [1720, 962], [1712, 915], [1762, 895]]); tube([[1478, 848], [1540, 790], [1640, 796]]); tube([[1405, 955], [1385, 915], [1405, 872]]);
+  // long capsule habitat
+  const cap = [...arc(1388 + 16, 838, 32, 32, Math.PI / 2, Math.PI * 1.5, 16), ...arc(1484, 838, 32, 32, -Math.PI / 2, Math.PI / 2, 16)];
+  glass(cap); room(1425, 862, 46, '#c98a3c'); room(1478, 862, 34, '#c98a3c'); glassTop(cap, [[[1424, 807], [1424, 869]], [[1462, 807], [1462, 869]]]); base(1444, 866, 46);
+  // stacked domes, the town hall
+  const d1 = domeShape(1598, 990, 70, 52), d2 = domeShape(1598, 938, 46, 40), d3 = domeShape(1598, 898, 25, 25);
+  glass(d1); room(1562, 990, 50, '#8a62a0'); room(1630, 990, 46, '#8a62a0'); glassTop(d1, [[[1598, 940], [1598, 996]]]); glass(d2); room(1598, 936, 56, '#3f8a6a'); glassTop(d2); glass(d3); person(1598, 898); glassTop(d3); base(1598, 992, 66); bead(1598, 868, 6, '#ff9a6a');
+  // tall pod and small pods
+  const tall = [...arc(1800, 850, 40, 46, Math.PI, TAU, 24), ...arc(1800, 878, 40, 26, 0, Math.PI, 20)];
+  glass(tall); room(1800, 840, 50, '#4f7c9c'); room(1800, 880, 62, '#4f7c9c'); glassTop(tall, [[[1762, 848], [1838, 848]]]); base(1800, 892, 34);
+  [[1668, 778, 25], [1400, 948, 27], [1864, 898, 22]].forEach(([x, y, r]) => { const p = ell(x, y, r, r, 0, 36); glass(p); room(x, y + r * .55, r * 1.4, '#c4684a'); glassTop(p); base(x, y + r - 6, r * .7); });
+  // little yellow submarine
+  const sx = 1762, sy = 772; sat(ell(sx, sy, 38, 19), '#f2c24c', { a: 0, grad: .55, sheen: .5 }); sat([[sx - 8, sy - 16], [sx - 5, sy - 31], [sx + 14, sy - 31], [sx + 17, sy - 16]], '#e8a83c'); stitch(sx + 4, sy - 31, sx + 4, sy - 40, '#8a6a30', 2.4); stitch(sx + 4, sy - 40, sx - 6, sy - 40, '#8a6a30', 2.4); [-17, 1, 19].forEach(k => button(sx + k, sy, 7, '#8fd0dc', '#2f6a80')); sat([[sx + 34, sy - 3], [sx + 50, sy - 16], [sx + 48, sy + 14], [sx + 34, sy + 4]], '#c4523f');
+  for (let i = 0; i < 8; i++) bead(sx + 56 + i * 9 + R(-3, 3), sy + R(-9, 9) - i * 2, R(1.5, 4), '#d6fbf6');
+  [[1345, 1040, '#f07a78', 1.3, 0], [1425, 1040, '#f2a04c', 1.2, 1], [1462, 1048, '#d870b0', 1.1, 2], [1530, 1046, '#f2c65c', 1.1, 0], [1710, 1040, '#f07a78', 1.2, 1], [1765, 1045, '#b080e0', 1.3, 0], [1830, 1050, '#f2a04c', 1.2, 2], [1360, 876, '#f2a04c', .9, 1], [1505, 870, '#d870b0', .9, 0], [1700, 998, '#f2c65c', 1, 2], [1755, 912, '#f07a78', 1, 0], [1860, 935, '#b080e0', .9, 1], [1500, 1000, '#f07a78', .9, 2], [1638, 808, '#d870b0', .7, 0]].forEach(c => coral(...c));
+  // turtle
+  const tx = 1745, ty = 986;
+  [[-18, -6, -34, -16], [-14, 8, -26, 17], [14, -8, 26, -20], [16, 8, 30, 15]].forEach(([a, b, c, d]) => sat(smooth([[tx + a, ty + b - 4], [tx + c, ty + d], [tx + a * .5, ty + b + 4]], true, 5), '#8fbe6a', { a: Math.atan2(d, c) }));
+  sat(ell(tx - 30, ty - 5, 11, 9, .25), '#9cc874'); knot(tx - 34, ty - 8, 1.6, INK, false);
+  sat(ell(tx, ty, 29, 19, .08), '#5f7a3c', { a: .4, grad: .5 }); [[0, 0, 9], [-14, -1, 7], [14, 1, 7], [-6, -10, 5], [7, -9, 5], [-6, 11, 5], [8, 10, 5]].forEach(([a, b, q]) => button(tx + a, ty + b, q * .85, '#b08a44', '#5a5a30'));
+  [[1560, 758, 1, 1.2, '#f2c94c'], [1590, 770, 1, .9, '#f2c94c'], [1538, 778, 1, 1, '#f2c94c'], [1350, 800, 1, 1.2, '#f08a3c'], [1372, 782, 1, .8, '#f08a3c'], [1870, 800, -1, 1.1, '#f4f0e0'], [1690, 878, 1, .9, '#e8607a'], [1500, 935, -1, .9, '#8ad0d8'], [1745, 860, -1, .8, '#e8607a'], [1850, 975, -1, 1, '#8ad0d8']].forEach(f => fish(...f));
+  for (let i = 0; i < 70; i++) { const x = R(1340, 1900), y = R(740, 1010); bead(x, y, R(1.2, 3), '#cdf6f2'); }
 }
-function wildwood() {
-  river([[1562, 690], [1540, 752], [1590, 800], [1555, 858], [1602, 915], [1568, 975], [1592, 1095]], 27);
-  [[1552, 735, .6], [1580, 840, .8], [1550, 900, .6], [1612, 945, .7]].forEach(p => rock(...p));
-  // back row
-  [[1262, 742, .7], [1286, 760, .85], [1850, 735, .8], [1872, 758, .65], [1640, 718, .6]].forEach(t => spruce(t[0], t[1], t[2] * 1.3));
-  oak(1335, 748, 1.2, '#4c8a46'); oak(1385, 736, .95, '#6a9a48'); oak(1470, 735, 1.05, '#3f7d4a'); oak(1700, 738, 1.15, '#5f9a48'); oak(1762, 750, .9, '#77a84a'); oak(1808, 728, 1, '#3f7d4a'); oak(1510, 722, .75);
-  giant(1338, 868, .95, '#417c44'); giant(1462, 830, .82, '#5a8c3e'); giant(1712, 848, 1.02, '#37704a'); giant(1830, 918, .8, '#4f8a40');
-  // moss, ferns and clearings
-  for (let i = 0; i < 26; i++) dye(R(1270, 1850), R(740, 1030), R(35, 75), R(18, 38), pick(['#2c5c40', '#7ea24c', '#35684a']), .55);
-  dye(1440, 940, 105, 58, '#b8cc66', .95); dye(1700, 945, 105, 60, '#b8cc66', .95);
-  const fern = (x, y, s, c) => [-2.7, -2.2, -1.57, -.95, -.45].forEach(a => { const p = smooth([[x, y], [x + Math.cos(a) * 11 * s, y + Math.sin(a) * 13 * s], [x + Math.cos(a) * 20 * s, y + Math.sin(a) * 14 * s + 3]], false, 5); walk(p, 3.2, (px, py, ux, uy, n) => { const l = (6 - n * .7) * s + 1; stitch(px, py, px - uy * l + ux * 2, py + ux * l + uy * 2, c, 1.2, .15); stitch(px, py, px + uy * l + ux * 2, py - ux * l + uy * 2, lit(c, -.1), 1.2, .15); }); stem(p, lit(c, .2), .6); });
-  for (let i = 0; i < 46; i++) { const x = R(1265, 1860), y = R(860, 1045); if (Math.hypot((x - 1440) / 1.6, y - 935) > 55 && Math.hypot((x - 1700) / 1.6, y - 940) > 55 && Math.abs(x - 1578) > 40) fern(x, y, R(.6, 1), pick(['#6aa348', '#4f9050', '#86b450'])); }
-  tufts(1445, 938, 85, 45, '#8aa844', 45); tufts(1696, 940, 80, 50, '#8aa844', 45);
-  for (let i = 0; i < 90; i++) { const x = R(1280, 1840), y = R(880, 1035); flower(x, y, pick(['#fff3d0', '#f2c65c', '#c9a8ee'])); }
-  bear(1428, 958, 1, 1.45);
-  fish(1563, 935, -1, .85, '#e89070'); stem(ell(1563, 944, 14, 4).slice(0, 15), '#e4f8fa', 1);
-  deer(1672, 964, -1, 1.3); deer(1748, 948, -1, .8, false);
-  fox(1668, 1028, -1, 1.35); rabbit(1505, 992, 1, 1.2); rabbit(1481, 1002, -1, .9);
-  // fallen log and owl
-  shade(1330, 990, 50, 8); stitch(1292, 984, 1372, 994, '#7c5038', 17, .4); walk([[1296, 979], [1368, 988]], 9, (x, y) => stitch(x, y, x + 8, y + 1, '#a8764c', 1.3, 0)); fill(ell(1372, 994, 6, 9, -.15), '#d9ae7a'); stem(ell(1372, 994, 3.5, 5.5, -.15), '#8a5c3a', .8, true);
-  owl(1322, 976, 1.25);
-  const toad = (x, y, s) => { stitch(x, y, x, y - 6 * s, CREAM, 3 * s); const p = [[x - 6 * s, y - 5 * s], [x - 4 * s, y - 10 * s], [x, y - 12 * s], [x + 4 * s, y - 10 * s], [x + 6 * s, y - 5 * s]]; sat(p, '#d0493c', { w: 1.1, shadow: .2 }); knot(x - 2 * s, y - 8 * s, 1.1, CREAM, false); knot(x + 2.5 * s, y - 7 * s, .9, CREAM, false); };
-  toad(1282, 1003, 1.2); toad(1292, 1008, .8); toad(1790, 975, 1); toad(1502, 870, .9);
-  [[1262, 920, 1.3], [1285, 938, .9], [1490, 1010, 1.2], [1530, 1035, .9], [1625, 1005, 1], [1780, 1000, 1.3], [1815, 1015, 1], [1400, 1015, 1.1], [1760, 868, 1], [1400, 868, .9], [1638, 868, .9], [1510, 885, .8]].forEach(([x, y, s]) => bush(x, y, s * 1.3, '#57914a', rnd() < .4 ? '#f7e4a0' : null));
-  [[1255, 850, 1.3], [1250, 990, 1], [1868, 990, 1.4], [1842, 1012, 1], [1742, 1038, 1.1], [1228, 790, 1]].forEach(t => spruce(...t));
-  [[1262, 800, .8, '#4c8a46'], [1400, 790, .8, '#6a9a48'], [1500, 790, .7, '#3f7d4a'], [1655, 782, .75, '#77a84a'], [1780, 815, .8, '#5f9a48'], [1868, 800, .75, '#4c8a46'], [1240, 955, .7, '#3f7d4a']].forEach(t => oak(...t));
-  [[1408, 745, 1], [1610, 760, .9], [1520, 760, .8], [1745, 790, .8], [1290, 830, .9]].forEach(t => spruce(...t));
-  oak(1356, 1040, .8, '#3f7d4a'); oak(1462, 1048, .7); oak(1885, 850, .9);
+// ---------- seams, needle and binding ----------
+function seams() {
+  const nameList = Object.keys(BLOCKS);
+  // padding: each block swells in the middle and sinks into its seams
+  nameList.forEach(n => { const p = EDGES[n]; inside(p, () => { g.lineJoin = g.lineCap = 'round';
+    const rim = (dx, dy, col, w) => { g.save(); g.filter = `blur(${7 * SS}px)`; g.translate(dx, dy); trace(p); g.strokeStyle = col; g.lineWidth = w; g.stroke(); g.restore(); };
+    rim(0, 0, 'rgba(35,15,55,.42)', 30); rim(11, 14, 'rgba(255,248,220,.3)', 12); rim(-8, -11, 'rgba(35,15,55,.22)', 16); }); });
+  nameList.forEach(n => {
+    const p = EDGES[n];
+  });
+  // embroidered seams: a different decorative stitch on each, in coloured floss
+  const SEW = ['#f3d58a', '#e98a7a', '#f7ead0', '#9fd0c8', '#f0b860', '#c9a8e0'];
+  const done = [];
+  nameList.forEach((n, k) => { const p = EDGES[n], col = SEW[k % SEW.length];
+    walk(p, 11, (x, y, ux, uy, i) => { if (x < 26 || x > W - 26 || y < 26 || y > H - 26) return;
+      if (done.some(([a, b, m]) => m !== k && (a - x) ** 2 + (b - y) ** 2 < 130)) return; done.push([x, y, k]);
+      const nx = -uy, ny = ux, s = 7, q = i % 2 ? 1 : -1;
+      if (k % 3 === 0) { stitch(x, y, x + ux * 9 + nx * s * q, y + uy * 9 + ny * s * q, col, 2.4, .35); stitch(x + ux * 4 + nx * s * q * .4, y + uy * 4 + ny * s * q * .4, x + nx * s * q * 1.2, y + ny * s * q * 1.2, col, 2, .3); if (i % 6 === 0) knot(x - nx * s * q, y - ny * s * q, 2.6, col); }
+      else if (k % 3 === 1) { if (i % 2) return; stitch(x - nx * 5 - ux * 4, y - ny * 5 - uy * 4, x + nx * 5 + ux * 4, y + ny * 5 + uy * 4, col, 2.4, .35); stitch(x + nx * 5 - ux * 4, y + ny * 5 - uy * 4, x - nx * 5 + ux * 4, y - ny * 5 + uy * 4, col, 2.4, .35); }
+      else { stitch(x, y, x + ux * 12, y + uy * 12, col, 2.4, .35); if (i % 2) stitch(x, y, x + nx * s * 1.3, y + ny * s * 1.3, col, 2.2, .3); }
+    }, true); });
+  // a French knot or bead where blocks meet
+  [[575, 150], [642, 300], [556, 425], [545, 732], [780, 720], [1270, 738], [1348, 520], [1290, 345], [335, 702]].forEach(([x, y], i) => button(x, y, 12 + i % 3 * 3, pick(['#c4684a', '#e9bc55', '#6fa0a8', '#8a62a0', '#f0dfba'])));
 }
-// ---------- between worlds, then the binding ----------
-function extras() {
-  const whale = (x, y) => { const p = smooth([[x - 30, y], [x - 18, y - 14], [x + 8, y - 16], [x + 28, y - 4], [x + 40, y - 14], [x + 52, y - 18], [x + 46, y - 6], [x + 52, y + 4], [x + 40, y - 2], [x + 26, y + 8], [x - 16, y + 9]], true, 5); sat(p, '#3d5f8c', { a: .1, grad: .4 }); sat(smooth([[x - 30, y + 1], [x - 8, y + 4], [x + 18, y + 4], [x + 24, y + 8], [x - 16, y + 9]], true, 4), '#cfe0e8', { a: 0, shadow: 0 }); knot(x - 18, y - 4, 1.6, '#12182c', false); [[-6, -30], [0, -34], [6, -29]].forEach(([a, b]) => { stem(smooth([[x - 8, y - 17], [x - 8 + a * .4, y + b + 3], [x - 8 + a, y + b + 6]], false), '#e4f6fa', 1.1); knot(x - 8 + a, y + b + 8, 1.6, '#f4fcff', false); }); stem(smooth([[x - 44, y + 12], [x - 8, y + 14], [x + 24, y + 11], [x + 58, y + 14]], false), '#d6f0f2', 1.2); };
-  whale(46, 708); sailboat(672, 708, .7, -1); sailboat(1876, 420, .55, -1);
-  [[34, 610, 1.3], [52, 626, .8], [680, 1050, 1], [1232, 1058, 1.1], [34, 455, .9], [1888, 705, 1]].forEach(p => rock(...p));
-  [[1872, 1055], [680, 750], [32, 760]].forEach(([x, y]) => [-1, 1].forEach(d => stem(smooth([[x + d * 12, y - 4], [x + d * 5, y - 1], [x, y + 3]], false), '#f8f8ff', 1.4)));
+function needle() {
+  stem(smooth([[640, 302], [668, 340], [640, 372], [604, 392], [610, 430], [640, 432]], false), '#e8607a', 1.6);
+  g.save(); g.shadowColor = 'rgba(20,8,40,.6)'; g.shadowBlur = 5 * SS; g.shadowOffsetY = 7 * SS; line(636, 431, 700, 384, '#b8bcd0', 5); g.restore(); line(636, 430, 700, 383, '#f4f6ff', 2); line(641, 427, 650, 420, '#565e7a', 1.6);
 }
 function binding() {
-  const t = 15, col = '#8a3f4e';
-  g.save(); g.shadowColor = 'rgba(15,5,30,.6)'; g.shadowBlur = 9 * SS; g.beginPath(); g.rect(-30, -30, W + 60, H + 60); g.roundRect(t, t, W - 2 * t, H - 2 * t, 20); g.fillStyle = fabric(col, 'linen'); g.fill('evenodd'); g.restore();
+  const t = 16, col = '#8a3f4e';
+  g.save(); g.shadowColor = 'rgba(15,5,30,.65)'; g.shadowBlur = 10 * SS; g.beginPath(); g.rect(-30, -30, W + 60, H + 60); g.roundRect(t, t, W - 2 * t, H - 2 * t, 22); g.fillStyle = fabric(col, 'linen'); g.fill('evenodd'); g.restore();
   const rr = i => [[i + 16, i], [W - i - 16, i], [W - i, i + 16], [W - i, H - i - 16], [W - i - 16, H - i], [i + 16, H - i], [i, H - i - 16], [i, i + 16]];
-  running(rr(7), '#f4d58a', 1.7, 9, 7, true); stem(rr(t + 1), '#e9bc55', 1.4, true);
+  running(rr(7), '#f4d58a', 2, 10, 7, true); stem(rr(t + 1), '#e9bc55', 1.6, true);
 }
 function paint() {
   const t0 = Date.now();
-  sea(); skies(); continent(); frost(); cloudrest(); redDust();
-  lanterns(); hearth(); oasis(); bay(); kelpHollow(); wildwood(); extras();
-  // light: warm from the top left, gentle vignette
+  g.fillStyle = fabric('#c9b48c', 'linen'); g.fillRect(0, 0, W, H);
+  const E = {}; Object.keys(BLOCKS).forEach(n => { E[n] = block(n); });
+  // each block's contents, back to front; nearer blocks may spill over the seam behind them
+  frost(E.frost); cloudrest(E.cloud); redDust(E.red);
+  wildwood(E.wild); lanternValley(E.lantern); oasis(E.oasis); hearth(E.hearth); kelpHollow(E.kelp);
+  // the river: spring above the pagoda town, through the forest, into the harbour
+  const river = () => ribbon([[338, 432, 5], [352, 478, 13], [336, 530, 19], [372, 578, 23], [456, 624, 25], [560, 648, 27], [672, 642, 29], [740, 700, 30], [842, 706, 31], [884, 750, 33], [920, 790, 36], [924, 828, 42], [936, 862, 52], [948, 888, 76]], '#3a86a5');
+  bay(E.bay, river);
+  rock(326, 434, 1.6); rock(352, 430, 1.1); bush(314, 440, 1, '#5c9a4a', '#fff');
+  arched(362, 564);
+  [[560, 648], [700, 668]].forEach(([x, y]) => fish(x, y, 1, .8, '#f08a3c'));
+  bush(560, 672, 1.1, '#57914a'); lantern(410, 586); rock(800, 718, 1); rock(868, 752, .8);
+  seams();
+  needle();
   g.globalCompositeOperation = 'soft-light';
-  const gr = g.createLinearGradient(0, 0, W, H); gr.addColorStop(0, 'rgba(255,240,205,.42)'); gr.addColorStop(.5, 'rgba(255,240,205,.08)'); gr.addColorStop(1, 'rgba(70,40,100,.35)'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  const gr = g.createLinearGradient(0, 0, W, H); gr.addColorStop(0, 'rgba(255,240,205,.5)'); gr.addColorStop(.5, 'rgba(255,240,205,.08)'); gr.addColorStop(1, 'rgba(70,40,100,.35)'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
   g.globalCompositeOperation = 'source-over';
-  const v = g.createRadialGradient(W / 2, H / 2, 560, W / 2, H / 2, 1180); v.addColorStop(0, 'rgba(30,10,45,0)'); v.addColorStop(1, 'rgba(30,10,45,.3)'); g.fillStyle = v; g.fillRect(0, 0, W, H);
+  const v = g.createRadialGradient(W / 2, H / 2, 600, W / 2, H / 2, 1200); v.addColorStop(0, 'rgba(30,10,45,0)'); v.addColorStop(1, 'rgba(30,10,45,.28)'); g.fillStyle = v; g.fillRect(0, 0, W, H);
   binding();
-  const o = document.createElement('canvas'); o.width = W; o.height = H; const x = o.getContext('2d'); x.imageSmoothingQuality = 'high'; x.filter = 'contrast(1.07) saturate(1.1)'; x.drawImage(cv, 0, 0, W, H);
+  const o = document.createElement('canvas'); o.width = W; o.height = H; const x = o.getContext('2d'); x.imageSmoothingQuality = 'high'; x.filter = 'contrast(1.07) saturate(1.08)'; x.drawImage(cv, 0, 0, W, H);
   console.log('painted in ms', Date.now() - t0);
   return o.toDataURL('image/png');
 }

@@ -67,8 +67,9 @@ function flush() { items.sort((a, b) => a.y - b.y); for (const i of items) i.fn(
 
 // ---- shared objects
 const lights = [];
+function emit(x, y, r, col) { E(x, y, r, r * 1.2, col, 0.6, 0.7); const m = g.getTransform(); lights.push([m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f, r * 2, r * 2.4, col, 'orb']); }
 function windowLit(x, y, w, h, col = '#ffc766', arch = false) {
-  lights.push([x, y, Math.max(w, h), col]);
+  const m = g.getTransform(); lights.push([m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f, w, h, col, arch]);
   glow(x, y, Math.max(w, h) * 2.6, col, 0.62);
   g.beginPath();
   if (arch) { g.moveTo(x - w / 2, y + h / 2); g.lineTo(x - w / 2, y - h / 2 + w / 2); g.arc(x, y - h / 2 + w / 2, w / 2, Math.PI, 0); g.lineTo(x + w / 2, y + h / 2); g.closePath(); }
@@ -167,6 +168,6 @@ function boat(x, y, s, hull, sail, lamp = '#ffc766') {
   g.beginPath(); g.moveTo(x - 1.5, y - 32 * s); g.quadraticCurveTo(x - 10 * s, y - 20 * s, x - 14 * s, y - 10 * s); g.lineTo(x - 1.5, y - 10 * s); g.closePath(); paint(mix(sail, '#fff0e0', 0.45), 0.8, 1);
   g.beginPath(); g.moveTo(x - 18 * s, y - 6 * s); g.quadraticCurveTo(x, y - 3 * s, x + 20 * s, y - 8 * s); g.quadraticCurveTo(x + 14 * s, y + 4 * s, x + 4 * s, y + 4 * s); g.lineTo(x - 10 * s, y + 4 * s); g.quadraticCurveTo(x - 16 * s, y, x - 18 * s, y - 6 * s); paint(hull, 0.9, 1.1);
   line([[x - 14 * s, y - 2 * s], [x + 15 * s, y - 3 * s]], alpha('#ffd9b0', 0.6), 1);
-  E(x + 16 * s, y - 10 * s, 1.8, 2.2, '#ffe6a0', 0.7, 0.8); glow(x + 16 * s, y - 10 * s, 14 * s, lamp, 0.6);
+  emit(x + 16 * s, y - 10 * s, 2.2, '#ffd870'); glow(x + 16 * s, y - 10 * s, 14 * s, lamp, 0.6);
 }
 function bird(x, y, s, col = '#4a3f68') { line([[x - 7 * s, y - 2 * s], [x - 3 * s, y - 3.5 * s], [x, y], [x + 3 * s, y - 3.5 * s], [x + 7 * s, y - 2 * s]], col, 1.3, true); }

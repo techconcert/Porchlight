@@ -162,7 +162,7 @@ function patch(p, col, o = {}) {
     ring(4, 5, 'rgba(255,250,225,.55)'); ring(-5, -7, 'rgba(45,20,60,.38)');
   }
   g.restore();
-  if (fuzz) walk(p, 1.6, (x, y, ux, uy) => { const l = R(1, 4), s = R(-.8, .8); line(x, y, x + uy * l + ux * s * 3, y - ux * l + uy * s * 3, lit(col, R(-.05, .25)), R(.4, .9), .7); }, true);
+  if (fuzz) walk(p, 1.6, (x, y, ux, uy) => { const l = R(1.5, 6), s = R(-.9, .9); line(x, y, x + uy * l + ux * s * 3, y - ux * l + uy * s * 3, lit(col, R(-.05, .25)), R(.4, .9), .7); }, true);
   if (edge) {
     const [x0, y0, x1, y1] = bbox(p);
     const q = p.map((v, i) => { const a = p[(i - 3 + p.length) % p.length], b = p[(i + 3) % p.length]; let nx = -(b[1] - a[1]), ny = b[0] - a[0]; const L = Math.hypot(nx, ny) || 1; nx /= L; ny /= L; g.beginPath(); trace(p); if (!g.isPointInPath((v[0] + nx * 3) * SS, (v[1] + ny * 3) * SS)) { nx = -nx; ny = -ny; } return [v[0] + nx * inset, v[1] + ny * inset]; });
@@ -175,4 +175,52 @@ function dye(x, y, rx, ry, col, a) { g.save(); g.translate(x, y); g.scale(1, ry 
 function tufts(cx, cy, rx, ry, col, n, size = 5) {
   for (let i = 0; i < n; i++) { const a = R(0, TAU), r = Math.sqrt(rnd()), x = cx + Math.cos(a) * r * rx, y = cy + Math.sin(a) * r * ry, c = lit(col, R(-.12, .15));
     stitch(x, y, x - size * .5, y - size * .8, c, 1.2, .2); stitch(x, y, x, y - size, c, 1.2, .2); stitch(x, y, x + size * .5, y - size * .75, c, 1.2, .2); }
+}
+
+// glass or wooden bead with a thread hole and a glint
+function bead(x, y, r, col) {
+  g.fillStyle = 'rgba(25,8,40,.38)'; g.beginPath(); g.arc(x + r * .35, y + r * .55, r, 0, TAU); g.fill();
+  const gr = g.createRadialGradient(x - r * .35, y - r * .4, r * .1, x, y, r); gr.addColorStop(0, lit(col, .65)); gr.addColorStop(.45, col); gr.addColorStop(1, lit(col, -.5));
+  g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
+  g.fillStyle = '#fffdf4'; g.beginPath(); g.arc(x - r * .34, y - r * .38, r * .2, 0, TAU); g.fill();
+}
+// sewing button with four holes and a cross of thread
+function button(x, y, r, col, thread = '#f7ead0') {
+  g.save(); g.shadowColor = 'rgba(20,5,35,.55)'; g.shadowBlur = 6 * SS; g.shadowOffsetX = 3 * SS; g.shadowOffsetY = 5 * SS; g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); g.restore();
+  const gr = g.createLinearGradient(x - r, y - r, x + r, y + r); gr.addColorStop(0, lit(col, .5)); gr.addColorStop(.5, col); gr.addColorStop(1, lit(col, -.35));
+  g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
+  g.lineWidth = r * .14; g.strokeStyle = lit(col, -.3); g.beginPath(); g.arc(x, y, r * .7, 0, TAU); g.stroke();
+  const h = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [x + a * r * .22, y + b * r * .22]);
+  h.forEach(([a, b]) => { g.fillStyle = '#2a1830'; g.beginPath(); g.arc(a, b, r * .11, 0, TAU); g.fill(); });
+  stitch(...h[0], ...h[2], thread, r * .12, .2); stitch(...h[1], ...h[3], thread, r * .12, .2);
+}
+// a quilting line: a pressed furrow with a lit lip beside it and stitches in the bottom
+function quilt(p, col, a = 1, thread = true) {
+  g.lineCap = g.lineJoin = 'round';
+  const off = (dx, dy, c, w) => { g.strokeStyle = c; g.lineWidth = w; trace(p.map(([x, y]) => [x + dx, y + dy]), false); g.stroke(); };
+  off(1.5, 2.5, `rgba(40,15,60,${.1 * a})`, 11); off(.8, 1.2, `rgba(40,15,60,${.16 * a})`, 4.5); off(-2.5, -4, `rgba(255,250,225,${.14 * a})`, 8); off(-1.5, -2.5, `rgba(255,250,225,${.2 * a})`, 3);
+  if (thread) running(p, col, 1.5, 8, 5);
+}
+// glossy silk threads laid in one direction over a clipped shape
+function silk(p, col, angle, o = {}) {
+  const { a = .5, n = 1 } = o, [x0, y0, x1, y1] = bbox(p), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, rad = Math.hypot(x1 - x0, y1 - y0) / 2;
+  g.save(); trace(p); g.clip(); const c = Math.cos(angle), s = Math.sin(angle);
+  for (let v = -rad; v < rad; v += 3 / n) {
+    for (let u = -rad - R(0, 60); u < rad;) { const l = R(26, 60), sh = Math.sin((u + l / 2) * .011 + v * .019) * .5 + Math.sin(v * .05) * .2;
+      line(cx + u * c - v * s, cy + u * s + v * c, cx + (u + l) * c - v * s, cy + (u + l) * s + v * c, lit(col, Math.max(-.3, Math.min(.55, sh * .55 + R(-.07, .07)))), R(1.4, 2.4), a); u += l - 3; }
+  }
+  g.restore();
+}
+// cloth ribbon of varying width along a path: [x, y, width]
+function ribbon(pts, col, o = {}) {
+  const c = smooth(pts.map(q => [q[0], q[1]]), false, 16), L = [], Rt = [];
+  c.forEach((q, i) => { const a = c[Math.max(0, i - 1)], b = c[Math.min(c.length - 1, i + 1)], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, t = i / 16, k = Math.min(pts.length - 2, t | 0), f = Math.min(1, t - k), w = (pts[k][2] + (pts[k + 1][2] - pts[k][2]) * f) / 2; const nx = -(b[1] - a[1]) / d, ny = (b[0] - a[0]) / d; L.push([q[0] + nx * w, q[1] + ny * w]); Rt.push([q[0] - nx * w, q[1] - ny * w]); });
+  const poly_ = [...L, ...[...Rt].reverse()];
+  g.save(); g.lineJoin = 'round'; g.shadowColor = 'rgba(30,15,50,.3)'; g.shadowBlur = 4 * SS; trace(L, false); g.strokeStyle = o.bank || '#d9c48e'; g.lineWidth = 9; g.stroke(); trace(Rt, false); g.stroke(); g.restore();
+  trace(poly_); g.fillStyle = col; g.fill();
+  g.save(); trace(poly_); g.clip();
+  for (let j = -.42; j <= .43; j += .07) for (let i = 0; i < c.length - 8; i += 7 + (rnd() * 6 | 0)) { const P = k => [c[k][0] + (L[k][0] - c[k][0]) * j * 2, c[k][1] + (L[k][1] - c[k][1]) * j * 2]; line(...P(i), ...P(i + 6), lit(col, Math.sin(i * .07 + j * 9) * .25 + R(-.08, .2)), R(1.2, 2.2), .8); }
+  trace(L, false); g.strokeStyle = 'rgba(20,30,70,.35)'; g.lineWidth = 8; g.stroke(); g.restore();
+  running(L, '#f6efd6', 1.3, 6, 5); running(Rt, '#f6efd6', 1.3, 6, 5);
+  return c;
 }

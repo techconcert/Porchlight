@@ -14,7 +14,7 @@ function C(h, a = 1) {
   return `rgba(${c.map((v, i) => Math.round(v + (z[i] - v) * HT)).join(',')},${a})`;
 }
 const mix = (a, b, t) => { const x = rgb(a), y = rgb(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
-const shade = (h, k) => k < 0 ? mix(h, '#2b2450', -k) : mix(h, '#fff1cf', k);
+const shade = (h, k) => k < 0 ? mix(h, '#2c3f58', -k) : mix(h, '#fff1cf', k);
 function grad(x0, y0, x1, y1, stops) { const gr = g.createLinearGradient(x0, y0, x1, y1); stops.forEach(s => gr.addColorStop(s[0], C(s[1], s[2] ?? 1))); return gr; }
 function glow(x, y, r, col, a) { const gr = g.createRadialGradient(x, y, 0, x, y, r); const c = rgb(col).join(','); gr.addColorStop(0, `rgba(${c},${a})`); gr.addColorStop(1, `rgba(${c},0)`); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }
 const fill = (f) => { g.fillStyle = typeof f === 'string' ? C(f) : f; g.fill(); };
@@ -27,7 +27,7 @@ function P(d, f) { const p = new Path2D(d); g.fillStyle = typeof f === 'string' 
 function S(d, col, w, a = 1) { g.strokeStyle = C(col, a); g.lineWidth = w; g.lineCap = 'round'; g.lineJoin = 'round'; g.stroke(new Path2D(d)); }
 function ell(x, y, rx, ry, f, rot = 0, a0 = 0, a1 = TAU) { g.beginPath(); g.ellipse(x, y, Math.abs(rx), Math.abs(ry), rot, a0, a1); fill(f); }
 function rr(x, y, w, h, r, f) { g.beginPath(); g.roundRect(x, y, w, h, r); fill(f); }
-const shadow = (x, y, rx, ry = rx * .22, a = .22) => { g.beginPath(); g.ellipse(x + rx * .18, y, rx, ry, 0, 0, TAU); g.fillStyle = `rgba(45,30,70,${a})`; g.fill(); };
+const shadow = (x, y, rx, ry = rx * .22, a = .22) => { g.beginPath(); g.ellipse(x + rx * .18, y, rx, ry, 0, 0, TAU); g.fillStyle = `rgba(52,48,66,${a})`; g.fill(); };
 function local(x, y, s, fn, flip = 1) { g.save(); g.translate(x, y); g.scale(s * flip, s); fn(); g.restore(); }
 function clip(p, fn) { g.save(); if (p instanceof Path2D) g.clip(p); else { g.beginPath(); p(); g.clip(); } fn(); g.restore(); }
 // monotone-ish catmull-rom ridge: y(x)
@@ -78,7 +78,7 @@ function person(x, y, s, col, o = {}) {
 }
 function smoke(x, y, s = 1, col = '#fff6ea') { for (let i = 0; i < 6; i++) { g.beginPath(); g.arc(x + i * i * .9 * s + R(-2, 2), y - i * 9 * s, (3 + i * 1.5) * s, 0, TAU); g.fillStyle = C(col, .5 - i * .07); g.fill(); } }
 function bird(x, y, s, col = '#4b4368') { g.beginPath(); g.moveTo(x - 8 * s, y - 1 * s); g.quadraticCurveTo(x - 4 * s, y - 5 * s, x, y); g.quadraticCurveTo(x + 4 * s, y - 5 * s, x + 8 * s, y - 2 * s); stroke(col, 1.6 * s); }
-function cloud(x, y, w, col = '#fff4e6', a = 1, under = '#d9b7cf') {
+function cloud(x, y, w, col = '#fff4e6', a = 1, under = '#ecd0b4') {
   if (w < 2) return;
   const h = w * .2; g.save(); g.globalAlpha = a; const p = new Path2D(); const n = 4 + Math.floor(R(3));
   for (let i = 0; i < n; i++) { const t = (i + .5) / n, r = h * (.3 + Math.sin(t * Math.PI) * R(.45, .85)); const cx = x - w * .38 + w * .76 * t + R(-4, 4); p.moveTo(cx + r, y - r * .55); p.arc(cx, y - r * .55, r, 0, TAU); }
@@ -101,7 +101,7 @@ function house(x, y, w, h, o = {}) {
   const dw = Math.max(7, w * .19), dh = Math.min(h * .62, dw * 1.8), dx = x + (o.dx ?? 0) * w;
   g.beginPath(); g.roundRect(dx - dw / 2 - 1.5, y - dh - 2, dw + 3, dh + 2, [dw / 2 + 1, dw / 2 + 1, 0, 0]); fill(shade(wall, -.45));
   g.beginPath(); g.roundRect(dx - dw / 2, y - dh, dw, dh, [dw / 2, dw / 2, 0, 0]); fill(o.door ?? '#6d4a63'); ell(dx + dw * .25, y - dh * .42, 1, 1, '#ffd98a');
-  const win = (wx, wy, ws) => { const lit = o.lit ?? R() < .45; g.fillStyle = C(o.frame ?? '#fff7e8'); g.fillRect(wx - ws / 2 - 1.6, wy - ws * .6 - 1.6, ws + 3.2, ws * 1.2 + 3.2); if (lit) { g.fillStyle = '#ffcf6b'; } else g.fillStyle = C('#55618c'); g.fillRect(wx - ws / 2, wy - ws * .6, ws, ws * 1.2); if (!lit) { g.fillStyle = C('#a9bedd'); g.fillRect(wx - ws / 2, wy - ws * .6, ws * .4, ws * .5); } line([[wx, wy - ws * .6], [wx, wy + ws * .6]], o.frame ?? '#fff7e8', 1); line([[wx - ws / 2, wy], [wx + ws / 2, wy]], o.frame ?? '#fff7e8', 1); g.fillStyle = C(o.sill ?? shade(wall, -.45)); g.fillRect(wx - ws / 2 - 2.5, wy + ws * .6 + 1.4, ws + 5, 2); if (o.boxes) for (let i = 0; i < 4; i++) ell(wx - ws / 2 + i * ws / 3, wy + ws * .6 + 1.5, 2, 1.7, pick(['#e8667a', '#ffb35c', '#5f9457'])); };
+  const win = (wx, wy, ws) => { const lit = o.lit ?? R() < .14; g.fillStyle = C(o.frame ?? '#fff7e8'); g.fillRect(wx - ws / 2 - 1.6, wy - ws * .6 - 1.6, ws + 3.2, ws * 1.2 + 3.2); if (lit) { g.fillStyle = '#ffcf6b'; } else g.fillStyle = C('#55618c'); g.fillRect(wx - ws / 2, wy - ws * .6, ws, ws * 1.2); if (!lit) { g.fillStyle = C('#a9bedd'); g.fillRect(wx - ws / 2, wy - ws * .6, ws * .4, ws * .5); } line([[wx, wy - ws * .6], [wx, wy + ws * .6]], o.frame ?? '#fff7e8', 1); line([[wx - ws / 2, wy], [wx + ws / 2, wy]], o.frame ?? '#fff7e8', 1); g.fillStyle = C(o.sill ?? shade(wall, -.45)); g.fillRect(wx - ws / 2 - 2.5, wy + ws * .6 + 1.4, ws + 5, 2); if (o.boxes) for (let i = 0; i < 4; i++) ell(wx - ws / 2 + i * ws / 3, wy + ws * .6 + 1.5, 2, 1.7, pick(['#e8667a', '#ffb35c', '#5f9457'])); };
   const ws = Math.max(5.5, w * .15), rows = Math.max(1, Math.floor(h / (ws * 2.5)));
   for (let r = 0; r < rows; r++) { const wy = y - h * .52 - (rows > 1 ? (r - .5) * h * .4 : 0); if (!(r === 0 && rows > 1)) win(dx, wy, ws * .9); win(x - w * .31, wy, ws); win(x + w * .31, wy, ws); }
   if (front) {
@@ -123,4 +123,18 @@ function house(x, y, w, h, o = {}) {
     if (o.dormer) { const ddx = x + w * .02, dy = T - rh * .12; poly([[ddx - 7, dy], [ddx - 7, dy - 9], [ddx, dy - 15], [ddx + 7, dy - 9], [ddx + 7, dy]], wall); win(ddx, dy - 6, 6); line([[ddx - 9, dy - 8], [ddx, dy - 16], [ddx + 9, dy - 8]], shade(roof, -.3), 3); }
   }
   g.fillStyle = 'rgba(60,30,70,.16)'; g.fillRect(L, T + 2, w, 4);
+}
+
+function spline(pts, n = 14) { const out = []; for (let i = 0; i < pts.length - 1; i++) { const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)]; for (let k = 0; k < n; k++) { const t = k / n, t2 = t * t, t3 = t2 * t; out.push([0, 1].map(j => .5 * (2 * p1[j] + (p2[j] - p0[j]) * t + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t2 + (3 * p1[j] - p0[j] - 3 * p2[j] + p3[j]) * t3))); } } out.push(pts[pts.length - 1]); return out; }
+function river(pts, w0, w1, cols = ['#e4f4e4', '#7cc0c0', '#46a0b4']) {
+  const c = spline(pts), N = c.length - 1;
+  const side = (s, extra) => c.map((p, i) => { const a = c[Math.max(0, i - 1)], b = c[Math.min(N, i + 1)], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, t = i / N, w = (w0 + (w1 - w0) * Math.pow(t, 1.3)) / 2 * (1 + .16 * Math.sin(i / 5 + s)) + extra * (.4 + t * .6); return [p[0] - s * (b[1] - a[1]) / d * w, p[1] + s * (b[0] - a[0]) / d * w]; });
+  const shape = e => [...side(1, e), ...side(-1, e).reverse()];
+  poly(shape(5), '#c8b27c'); poly(shape(2.2), '#e8d4a0');
+  const y0 = pts[0][1], y1 = pts[pts.length - 1][1];
+  poly(shape(0), grad(0, y0, 0, y1, [[0, cols[0]], [.45, cols[1]], [1, cols[2]]]));
+  clip(() => path(shape(0)), () => {
+    line(side(-1, -3), '#2f6c80', 6 + w1 * .06, .32); line(side(1, -4), '#d8f4e0', 3, .45);
+    for (let i = 0; i < N * .8; i++) { const k = 1 + Math.floor(R(N - 3)), t = k / N, w = w0 + (w1 - w0) * t, o = R(-.32, .32) * w, a = c[k], b = c[k + 2]; g.beginPath(); g.moveTo(a[0] + o, a[1]); g.quadraticCurveTo((a[0] + b[0]) / 2 + o + R(-2, 2), (a[1] + b[1]) / 2 + R(-1, 1), b[0] + o, b[1]); stroke(R() < .65 ? '#f4fffa' : '#2f7088', R(.8, 1.9), .65); }
+  });
 }

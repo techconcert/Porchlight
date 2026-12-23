@@ -2,7 +2,7 @@
 import { chromium } from 'playwright-core';
 import { readFileSync, writeFileSync } from 'node:fs';
 const here = new URL('.', import.meta.url);
-const src = ['lib.js', 'worlds.js', 'scene.js'].map((f) => readFileSync(new URL(f, here), 'utf8')).join('\n');
+const src = ['lib.js', 'worlds.js', 'art2.js', 'forest.js', 'scene.js'].map((f) => readFileSync(new URL(f, here), 'utf8')).join('\n');
 const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
 const page = await browser.newPage();
 page.on('pageerror', (e) => { console.error(e.stack || e); process.exitCode = 1; });

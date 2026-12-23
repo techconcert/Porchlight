@@ -12,7 +12,7 @@ const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
 page.on('pageerror', (e) => { console.error(e.stack || e.message); process.exitCode = 1; });
 page.on('console', (m) => console.log(m.text()));
 await page.setContent('<body style="margin:0"><canvas id="c" width="1920" height="1080"></canvas></body>');
-for (const f of ['brush.js', 'things.js', 'creatures.js', 'worlds.js']) await page.addScriptTag({ path: path.join(here, f) });
+for (const f of ['brush.js', 'things.js', 'creatures.js', 'keep.js', 'worlds.js']) await page.addScriptTag({ path: path.join(here, f) });
 const url = await page.evaluate(() => { window.renderMap(); return document.getElementById('c').toDataURL('image/png'); });
 writeFileSync(out, Buffer.from(url.split(',')[1], 'base64'));
 await browser.close();

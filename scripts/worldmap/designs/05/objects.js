@@ -228,6 +228,7 @@ function chinaHouse(x, y, w, o = {}) {
   const h = w * .42; shadow(x, y, w * .65, w * .12);
   if (o.wing) { const wx = x + o.wing * w * .56; rect(wx - w * .24, y - h * .72, w * .48, h * .72, dim(o.wall ?? C.cream, .1), { ang: 1.57 }); window_(wx - w * .07, y - h * .52, w * .14, h * .3, C.coral2); curvedRoof(wx, y - h * .72 - 1, w * .56, w * .17, o.roof ?? C.navy); }
   if (o.up) { rect(x - w * .27, y - h - w * .34 - h * .5, w * .54, h * .8, o.wall ?? C.cream, { ang: 1.57 }); for (const k of [-.18, .06]) window_(x + k * w, y - h - w * .34 - h * .28, w * .12, h * .3, C.coral2); curvedRoof(x, y - h - w * .34 - h * .5, w * .76, w * .27, o.roof ?? C.navy); }
+  { const s = x % 2 < 1 ? 1 : -1, ex = x + s * w * .4, dd = w * .24; paint([[ex, y - 2], [ex, y - h], [ex + s * dd, y - h - dd * .4], [ex + s * dd, y - 2 - dd * .4]], mix(o.wall ?? C.cream, C.plum, .34), { ang: 1.57, edge: .5 }); paint([[x, y - h - w * .34], [x + s * w * .42, y - h - w * .42], [ex + s * (dd + 8), y - h - dd * .4 - 4], [ex + s * 6, y - h + 1]], dim(o.roof ?? C.navy, .25), { edge: .6 }); line([[x, y - h - w * .34], [x + s * w * .42, y - h - w * .42], [ex + s * (dd + 8), y - h - dd * .4 - 4]], C.ochre, 1.6); }
   rect(x - w * .48, y - 3, w * .96, 5, C.rock, {});
   rect(x - w * .4, y - h, w * .8, h - 2, o.wall ?? C.cream, { ang: 1.57 });
   for (const k of [-.4, -.14, .12, .37]) rect(x + k * w, y - h, 2.6, h - 2, C.coral2, { tex: 0 });
@@ -324,6 +325,7 @@ function wattle(pts) {
 function field(pts, base, row) {
   const p = paint(pts, base, { edge: 2 }), b = bbox(pts);
   g.save(); g.clip(p);
+  for (let x = b[0] - b[3], i = 0; x < b[0] + b[2]; x += R(16, 26), i++) if (i % 2) { const w = R(10, 18); paint([[x, b[1] + b[3]], [x + b[3] * .5, b[1]], [x + b[3] * .5 + w, b[1]], [x + w, b[1] + b[3]]], pick([lit(base, .25), mix(base, C.moss, .4), mix(base, C.coral2, .28)]), { edge: .5, tex: .25, ang: -1.1 }); }
   for (let x = b[0] - b[3]; x < b[0] + b[2]; x += 9) { line([[x, b[1] + b[3]], [x + b[3] * .5, b[1]]], alpha(row, .75), 2.6, [R(8, 14), R(1, 3)]); for (let t = R(0, .1); t < 1; t += .09) dot(x + 4 + b[3] * .5 * t, b[1] + b[3] * (1 - t), 1.3, lit(base, .4)); }
   g.restore();
 }
@@ -341,7 +343,10 @@ function mudHouse(x, y, w, h, o = {}) {
     if (o.dome) { paint(spline([[bx - bw * .26, by - bh - 3], [bx - bw * .2, by - bh - 14], [bx, by - bh - 20], [bx + bw * .2, by - bh - 14], [bx + bw * .26, by - bh - 3]], true, 6), '#efe3c6', { edge: .6 }); line([[bx, by - bh - 20], [bx, by - bh - 26]], C.ochre2, 1.8); dot(bx + bw * .1, by - bh - 9, bw * .07, alpha(C.plum, .25), bw * .12); }
     for (let px = bx - bw / 2 + 6; px < bx + bw / 2 - 3; px += 9) { dot(px, by - bh + 6, 1.8, C.wood2); line([[px, by - bh + 6], [px + 3, by - bh + 11]], alpha(C.plum, .4), 1.4); }
   };
+  const s = o.side ?? (rnd() < .5 ? -1 : 1), e = x + s * w / 2, sd = w * .32;
+  const wing = (ex, ey, eh, dd) => { paint([[ex, ey], [ex, ey - eh], [ex + s * dd, ey - eh - dd * .4], [ex + s * dd, ey - dd * .4]], mix(wall, C.plum, s > 0 ? .34 : .16), { ang: 1.57, edge: .6 }); line([[ex, ey - eh - 3], [ex + s * (dd + 1), ey - eh - dd * .4 - 3]], lit(wall, .4), 5); flat([[ex + s * dd * .35, ey - eh * .45], [ex + s * dd * .35, ey - eh * .68], [ex + s * dd * .65, ey - eh * .72], [ex + s * dd * .65, ey - eh * .49]], C.wood2); };
   if (o.up) box(x + w * o.up, y - h + 2, w * .52, h * .62);
+  wing(e, y, h, sd);
   box(x, y, w, h);
   door(x - w * .08 + (o.dx ?? 0), y, w * .2, h * .6, pick([C.teal2, C.coral2, C.wood2]));
   for (const k of [-.32, .24]) { const wx = x + k * w; flat([[wx - 3.4, y - h * .35], [wx - 3.4, y - h * .62], [wx, y - h * .72], [wx + 3.4, y - h * .62], [wx + 3.4, y - h * .35]], C.wood2); g.fillStyle = C.glow; g.fillRect(wx - 1.6, y - h * .58, 3.2, h * .18); }
@@ -412,8 +417,8 @@ function gull(x, y, s) { line([[x - 9 * s, y - 2 * s], [x - 4 * s, y - 5 * s], [
 // ---------- Kelp Hollow ----------
 function tube(pts) {
   const P = spline(pts, false, 10);
-  line(P, C.teal2, 17); line(P, '#8cc7bd', 13); line(P.map(([x, y]) => [x, y - 3]), alpha(C.cream, .8), 2.4);
-  for (let i = 5; i < P.length - 2; i += 6) { const [a, b] = [P[i - 1], P[i + 1]], an = Math.atan2(b[1] - a[1], b[0] - a[0]) + Math.PI / 2; line([[P[i][0] - Math.cos(an) * 8, P[i][1] - Math.sin(an) * 8], [P[i][0] + Math.cos(an) * 8, P[i][1] + Math.sin(an) * 8]], C.ochre, 2.6); }
+  line(P, C.teal2, 10); line(P, '#8cc7bd', 7); line(P.map(([x, y]) => [x, y - 3]), alpha(C.cream, .8), 2.4);
+  for (let i = 5; i < P.length - 2; i += 6) { const [a, b] = [P[i - 1], P[i + 1]], an = Math.atan2(b[1] - a[1], b[0] - a[0]) + Math.PI / 2; line([[P[i][0] - Math.cos(an) * 5, P[i][1] - Math.sin(an) * 5], [P[i][0] + Math.cos(an) * 5, P[i][1] + Math.sin(an) * 5]], C.ochre, 2); }
 }
 function bubble(x, y, r, roof = C.coral, o) {
   oval(x, y + r * .78, r * .95, r * .28, C.plum, {});

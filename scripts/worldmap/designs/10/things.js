@@ -173,10 +173,11 @@ function longship(x, y, s = 1, dir = 1) {
   });
 }
 function pier(x0, y0, x1, y1, w = 10) {
-  const a = Math.atan2(y1 - y0, x1 - x0), L = Math.hypot(x1 - x0, y1 - y0), nx = -Math.sin(a) * w / 2, ny = Math.cos(a) * w / 2;
-  for (let t = .15; t <= 1; t += .28) for (const s of [-1, 1]) { const x = x0 + (x1 - x0) * t + nx * s, y = y0 + (y1 - y0) * t + ny * s; line([[x, y], [x, y + 8]], 2.6, '#5a3c2a', 1); }
-  P([[x0 + nx, y0 + ny], [x1 + nx, y1 + ny], [x1 - nx, y1 - ny], [x0 - nx, y0 - ny]], '#c4935c', { w: 1 });
-  for (let t = 5; t < L; t += 5) { const x = x0 + Math.cos(a) * t, y = y0 + Math.sin(a) * t; line([[x + nx, y + ny], [x - nx, y - ny]], .7, '#6e4a30'); }
+  const n = 4, at2 = (t, s) => [x0 + (x1 - x0) * t + s * w * (.8 - .18 * t), y0 + (y1 - y0) * t];
+  for (let i = 1; i <= n; i++) for (const s of [-1, 1]) { const [x, y] = at2(i / n, s); line([[x, y + 8], [x, y - 7]], 3.2, '#4f3426', 1); line([[x - 4, y + 9], [x + 4, y + 9]], 1.2, '#dffaff', .9); }
+  P([at2(0, -1), at2(1, -1), at2(1, 1), at2(0, 1)], '#d9a96c', { w: 1.3, ang: 0 });
+  for (let i = 1; i < 10; i++) line([at2(i / 10, -1), at2(i / 10, 1)], 1, '#7a5034', .95);
+  for (const s of [-1, 1]) line([at2(.1, s), at2(1, s)].map(([x, y]) => [x, y - 6]), 1.6, '#8a5c3c', 1);
 }
 // ---------- trees ----------
 function spruce(x, y, h, snow = true, ang = 0) {

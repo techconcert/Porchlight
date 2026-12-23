@@ -11,13 +11,16 @@ function backdrop() {
   g.restore();
   // the far shore on the horizon
   for (const [c, amp, base, ph] of [['#9aa6d4', 24, HZ, 0], ['#7f9fc4', 13, HZ + 1, 2.3]]) { g.beginPath(); g.moveTo(0, base); for (let x = 0; x <= 1920; x += 12) g.lineTo(x, base - Math.max(0, Math.sin(x / 93 + ph) * .6 + Math.sin(x / 37 + ph * 2) * .3 + .35) * amp); g.lineTo(1920, base); g.closePath(); fill(c); }
-  rrect(0, HZ, 1920, 1080 - HZ, 0, lg(0, HZ, 0, 1080, '#a9d9e4', '#4fb8d4', '#2f93c2', '#2471ad', '#1d558f'));
+  rrect(0, HZ, 1920, 1080 - HZ, 0, lg(0, HZ, 0, 1080, '#aed0cc', '#66a9a8', '#468e9a', '#36738a', '#2c5874'));
   g.save(); g.beginPath(); g.rect(0, HZ, 1920, 1080 - HZ); g.clip();
-  ell(955, 560, 860, 520, rg(955, 560, 700, 'rgba(178,255,230,0.85)', 'rgba(112,226,222,0.45)', 'rgba(80,190,215,0)'));
+  ell(955, 560, 900, 540, rg(955, 560, 720, 'rgba(160,214,186,0.6)', 'rgba(120,190,178,0.3)', 'rgba(80,150,160,0)'));
+  g.filter = 'blur(16px)';
+  for (let i = 0; i < 150; i++) { const x = R(0, 1920), y = R(HZ + 40, 1080); poly(blob(x, y, R(40, 130), R(10, 30), 7, .4), rgba(pick(['#2a5c7c', '#7fc0ae', '#356f88', '#a4d0b8', '#4a86a0']), R(.14, .34))); }
+  g.filter = 'none';
+  for (let i = 0; i < 2600; i++) { const y = HZ + 8 + Math.pow(rnd(), 1.1) * 940, k = .4 + (y - HZ) / 800; ell(R(0, 1920), y, R(6, 18) * k, R(.8, 2) * k, rgba(pick(['#c8ead8', '#245874', '#8cc8bc', '#1f4c6c']), R(.08, .22))); }
   g.restore();
-  for (const [x, y, rx] of [[60, 1060, 420], [1900, 300, 380], [1270, 760, 160], [640, 720, 150]]) ell(x, y, rx, rx * .6, rg(x, y, rx, 'rgba(22,70,140,0.35)', 'rgba(22,70,140,0)'));
   // waves, smaller toward the horizon
-  for (let i = 0; i < 1500; i++) { const y = HZ + 6 + Math.pow(rnd(), 1.25) * 940, x = R(0, 1920), k = .35 + (y - HZ) / 900; curve(x - 9 * k, y, x, y - 4 * k, x + 9 * k, y, rgba('#ffffff', R(.12, .4)), 1.3 * k + .3); if (rnd() < .3) curve(x - 6 * k, y + 4 * k, x, y + 2 * k, x + 6 * k, y + 4 * k, 'rgba(16,74,130,0.22)', 1.2 * k); }
+  for (let i = 0; i < 650; i++) { const y = HZ + 6 + Math.pow(rnd(), 1.25) * 940, x = R(0, 1920), k = .35 + (y - HZ) / 900; curve(x - 9 * k, y, x, y - 4 * k, x + 9 * k, y, rgba('#ffffff', R(.12, .4)), 1.3 * k + .3); if (rnd() < .3) curve(x - 6 * k, y + 4 * k, x, y + 2 * k, x + 6 * k, y + 4 * k, 'rgba(16,74,130,0.22)', 1.2 * k); }
   for (let i = 0; i < 160; i++) { const y = HZ + 3 + Math.pow(rnd(), 2) * 90, x = R(0, 1920); line([[x, y], [x + R(6, 30), y]], 'rgba(255,250,225,0.55)', 1); }
 }
 function sandbar(pts, w, grass) {
@@ -48,44 +51,37 @@ function islet(x, y, s, kind) {
 backdrop();
 // thin night band haze behind the far sea
 g.fillStyle = lg(0, HZ - 6, 0, HZ + 50, 'rgba(255,240,226,0)', 'rgba(255,240,226,0.55)', 'rgba(255,240,226,0)'); g.fillRect(0, HZ - 6, 1920, 56);
-for (let i = 0; i < 90; i++) { const t = rnd(), y = 312 + t * 66, x = 1668 + R(-1, 1) * 90 * (1 - t * .6), w = R(5, 24) * (1 - t * .4); line([[x - w, y], [x + w, y]], rgba(pick(['#ffb08a', '#ffd9a8', '#ff9472']), .8 * (1 - t)), 2); }
 red_dust();
 // the lands: one horseshoe of coast round the central sea, joined by necks
 defineLand();
-const NECKS = [
-  { spine: [[250, 384], [232, 436], [262, 488]], w: 34, from: '#dde8fa', to: '#b4da80', rock: '#9b96a8', road: true },
-  { spine: [[246, 632], [262, 696], [292, 752]], w: 36, from: '#8cc866', to: '#9ad676', rock: '#b08a6e', road: true },
-  { spine: [[1712, 610], [1724, 680], [1704, 756]], w: 40, from: '#f4cd86', to: '#72b86a', rock: '#b88f66', road: true },
-];
 const lands = Object.values(LAND);
-NECKS.forEach((n) => { n.pts = neckPts(n.spine, n.w); landBase(n.pts, { rock: n.rock, depth: 16 }); });
-lands.forEach((l) => landBase(l.pts, l.o));
-lands.forEach((l) => landTop(l.pts, l.o));
-NECKS.forEach(neckTop);
-for (const n of NECKS) spline(n.spine, 4, false).forEach(([x, y], i) => { if (i > 1 && i % 2) { const side = i % 4 === 1 ? -1 : 1, px = x + side * n.w * .62; if (n.from === '#dde8fa') spruce(px, y + 4, .55, i < 5); else if (n.from === '#f4cd86') { if (i < 5) palm(px, y + 4, .55); else tree(px, y + 4, .65); } else if (Math.abs(n.spine[0][0] - n.spine[2][0]) < 80) tree(px, y + 4, .6); else tuft('#4f9a55')(x + R(-8, 8), y + side * 14); } });
+{ const p = LAND.palm; p.pts.forEach((q) => q[1] += 18); landBase(p.pts, p.o); landTop(p.pts, p.o); p.pts.forEach((q) => q[1] -= 18); }
+lands.filter((l) => l !== LAND.palm).forEach((l) => { landBase(l.pts, l.o); landTop(l.pts, l.o); });
+causeway([[250, 414], [222, 438], [232, 470], [252, 492]], 13);
+causeway([[240, 646], [286, 678], [262, 718], [296, 752]], 12);
+causeway([[1724, 638], [1762, 678], [1702, 718], [1710, 764]], 13);
+for (const [x, y] of [[252, 494], [296, 754], [1710, 766], [250, 412], [240, 644], [1724, 636]]) { ell(x, y, 13, 8, 'rgba(232,216,184,0.9)'); pebble(x - 13, y + 2); pebble(x + 14, y - 2, '#b4aab0', .8); }
 ferry([[548, 548], [610, 520], [660, 556]], .5, '#d9534a');
 ferry([[560, 842], [640, 780], [720, 740], [780, 748]], .45, '#3f79a4');
 ferry([[1168, 790], [1180, 750], [1140, 728]], .5, '#e8a33c');
 ferry([[1328, 596], [1284, 620], [1250, 610]], .5, '#35a58c');
-ferry([[590, 282], [650, 340], [700, 420], [720, 470]], .72, '#d9534a');
+ferry([[566, 420], [610, 448], [664, 452], [704, 478]], .6, '#d9534a');
 frostfjord();
 longship(548, 388, .95, true, -1); longship(76, 424, .65, false);
 for (const [x, y, r] of [[40, 200, 22], [58, 300, 13], [622, 196, 18], [612, 392, 24], [566, 418, 10], [30, 392, 15], [642, 262, 9]]) floe(x, y, r);
-cloudrest();
-// cloud trails tie the sky islands to their neighbours
-for (const [x, y, s] of [[650, 236, .34], [610, 214, .24], [1300, 292, .42], [1356, 326, .34], [1400, 354, .28], [1262, 262, .3]]) cloud(x, y, s, .9);
+skyPocket(); cloudrest();
 // supply line from the red planet
-g.setLineDash([3, 12]); curve(1600, 322, 1540, 372, 1566, 408, 'rgba(255,255,255,0.95)', 3.4); g.setLineDash([]);
-hearthmoor(); palm_oasis();
+g.setLineDash([3, 12]); curve(1520, 388, 1496, 408, 1512, 428, 'rgba(255,255,255,0.95)', 3.4); g.setLineDash([]);
+hearthmoor(); g.save(); g.translate(0, 18); palm_oasis(); g.restore();
 kelp_hollow();
 lantern_valley(); porchlight_bay(); wildwood();
-jetty(893, 736, 82, 2);
-{ const x = 886, y = 722; ell(x, y + 14, 26, 6, 'rgba(10,50,90,0.35)'); line([[x, y - 46], [x, y - 20]], '#6b4640', 2.4); line([[x, y - 46], [x + 22, y - 40], [x + 22, y - 22]], '#6b4640', 1.6); g.beginPath(); g.arc(x, y - 4, 17, Math.PI, 0); g.lineTo(x + 19, y + 10); g.lineTo(x - 19, y + 10); g.closePath(); fill(rg(x - 7, y - 12, 34, '#ffe9a8', '#e7a43e', '#96603c')); stroke(INK, 1); ell(x, y - 2, 7, 7, '#9fe4ee', 0, '#7a4a35', 2.4); rrect(x - 21, y + 8, 42, 5, 2, '#8a5a43', INK, .8); person(x - 30, y + 12, '#e2604f'); }
+jetty(893, 748, 70, 2);
+{ const x = 886, y = 734; ell(x, y + 14, 26, 6, 'rgba(10,50,90,0.35)'); line([[x, y - 46], [x, y - 20]], '#6b4640', 2.4); line([[x, y - 46], [x + 22, y - 40], [x + 22, y - 22]], '#6b4640', 1.6); g.beginPath(); g.arc(x, y - 4, 17, Math.PI, 0); g.lineTo(x + 19, y + 10); g.lineTo(x - 19, y + 10); g.closePath(); fill(rg(x - 7, y - 12, 34, '#ffe9a8', '#e7a43e', '#96603c')); stroke(INK, 1); ell(x, y - 2, 7, 7, '#9fe4ee', 0, '#7a4a35', 2.4); rrect(x - 21, y + 8, 42, 5, 2, '#8a5a43', INK, .8); person(x - 30, y + 12, '#e2604f'); }
 // plank bridges over the narrows
 
 // small stories on the open water
-islet(92, 694, .85, 'pine'); islet(1872, 344, .9, 'palm'); islet(1246, 716, .7, 'tree'); islet(650, 752, .65, 'pine'); islet(1886, 690, .7, 'tree'); islet(46, 1030, 1, 'tree');
-whale(1262, 396); sailboat(648, 620, .6); sailboat(1288, 520, .65, '#fff6e4', '#8a5bb8', -1); longship(636, 456, .55, true);
+islet(92, 694, .85, 'pine'); islet(1420, 340, .8, 'palm'); islet(650, 752, .65, 'pine'); islet(1886, 690, .7, 'tree'); islet(46, 1030, 1, 'tree');
+whale(1262, 706); sailboat(648, 620, .6); sailboat(1288, 520, .65, '#fff6e4', '#8a5bb8', -1); longship(636, 456, .55, true);
 for (const [x, y, s] of [[636, 176, 1], [662, 190, .7], [1262, 190, .9], [1288, 172, .7], [640, 966, 1], [662, 952, .8], [1262, 680, .8], [110, 746, .9], [1190, 764, .8], [1210, 752, .6]]) gull(x, y, s);
 // two stone bridges carry the coast road over the straits to the harbour
 for (const [x0, y0, x1, y1] of [[566, 912, 660, 930], [1244, 936, 1334, 946]]) {
@@ -98,6 +94,7 @@ for (const [x0, y0, x1, y1] of [[566, 912, 660, 930], [1244, 936, 1334, 946]]) {
 const fire = (x, y) => { glow(x, y - 4, 22, '#ffb24a', .75); for (const d of [-1, 1]) line([[x - 7, y + d], [x + 7, y - d]], '#70493c', 3); poly([[x - 5, y - 1], [x - 2, y - 10], [x, y - 6], [x + 2, y - 14], [x + 5, y - 1]], '#ff8a2a'); poly([[x - 2.5, y - 1], [x + .5, y - 8], [x + 2.5, y - 1]], '#ffe066'); };
 fire(228, 374); person(212, 378); person(246, 376);
 person(912, 894, '#f2b03a'); curve(915, 884, 928, 868, 938, 872, '#6b4640', 1.2); line([[938, 872], [938, 896]], 'rgba(255,255,255,0.8)', .7);
+for (let i = 0; i < 5200; i++) { const x = R(0, 1920), y = R(HZ, 1080); ell(x, y, R(3, 9), R(.8, 2.4), rgba(rnd() < .5 ? '#fff2d0' : '#2c3560', R(.02, .09)), -.45 + R(-.2, .2)); }
 // warm light from the upper left, soft vignette, paper grain
 g.save(); g.globalCompositeOperation = 'soft-light'; rrect(0, 0, 1920, 1080, 0, lg(0, 0, 1920, 1080, 'rgba(255,214,140,0.55)', 'rgba(255,240,210,0)', 'rgba(60,50,150,0.4)')); g.restore();
 rrect(0, 0, 1920, 1080, 0, rg(960, 540, 1150, 'rgba(12,20,60,0)', 'rgba(12,20,60,0)', 'rgba(12,20,60,0)', 'rgba(12,20,60,0.36)'));
