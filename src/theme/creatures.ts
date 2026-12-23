@@ -518,10 +518,10 @@ const bear = (): Creature => {
 
 // ---------------------------------------------------------------------------------------------- birds
 
-interface Bird { coat: RGB; belly: RGB; head: RGB; beak: RGB; feet: RGB; wing: RGB; /** Body length, half sizes, hip, head radius and height over the body, beak length and width. */ len: number; w: number; h: number; hip: number; r: number; up: number; beakL: number; beakW: number; paint?: Creature['paint']; flying?: boolean; web?: boolean; tailUp?: number; crest?: RGB; size?: number }
+export interface Bird { coat: RGB; belly: RGB; head: RGB; beak: RGB; feet: RGB; wing: RGB; /** Body length, half sizes, hip, head radius and height over the body, beak length and width. */ len: number; w: number; h: number; hip: number; r: number; up: number; beakL: number; beakW: number; paint?: Creature['paint']; flying?: boolean; web?: boolean; tailUp?: number; crest?: RGB; size?: number }
 
 /** A bird: tail, round breast, neck, a big head and the beak, all one loft; folded wings on the flanks, or spread ones that beat. */
-const fowl = (o: Bird): Creature => {
+export const fowl = (o: Bird): Creature => {
   const cy = o.hip + o.h * 0.8, hy = cy + o.up, hz = o.len * 0.42, r = o.r;
   const body: Station[] = [
     [-o.len * 0.62, cy + o.h * (o.tailUp ?? 0.5), o.w * 0.3, o.h * 0.16],

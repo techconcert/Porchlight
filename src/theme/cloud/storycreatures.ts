@@ -1,5 +1,5 @@
 // Animals of Cloudrest's story props (#229) that theme/creatures.ts does not have, in the same smooth lofted style.
-import { quad, type Creature } from '../creatures';
+import { fowl, quad, type Creature } from '../creatures';
 import { col, mixc, smooth, type V } from '../geo';
 
 /** A nanny goat: white with a tan saddle, swept-back horns, long ears and a beard. */
@@ -27,3 +27,8 @@ export const goat = (): Creature => {
     },
   };
 };
+/** A town pigeon: slate grey, pale wings barred dark, a green and violet neck, a white cere and coral feet. */
+export const pigeon = (flying = false): Creature => fowl({
+  size: 0.85, len: 0.14, w: 0.055, h: 0.056, hip: 0.03, r: 0.036, up: 0.058, beakL: 0.022, beakW: 0.01, coat: col(0x8793a8), belly: col(0xb4bccb), head: col(0x66728c), beak: col(0x3c3a44), feet: col(0xe8685a), wing: col(0xc2cad8), flying, tailUp: 0.45,
+  paint: (k, p, _up, s) => (s > 3.3 && s < 4.5 ? mixc(col(0x2f9a7a), col(0x8a5aa8), smooth(3.6, 4.3, s)) : s > 6.7 ? col(0xf2f0ea) : p[2] < -0.07 ? col(0x39404e) : k),
+});
