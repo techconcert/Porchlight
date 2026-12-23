@@ -28,11 +28,15 @@ function rugPoles(b: Builder, lod: number): void {
   }
   sweep(b, Array.from({ length: 7 }, (_, i): V => [-0.75 + i * 0.25, LINE + 0.06 - 0.06 * Math.sin((i / 6) * Math.PI), RZ]), circleSec(0.011, 5), () => ROPE, { up: [0, 1, 0] });
 }
-/** A dust devil: ribbons of sand winding up a widening funnel. */
+/** A dust devil: many thin wisps of sand circling a widening funnel, tapered to nothing at both ends, with grains caught up in it.
+ * (The engine's puffs are tiny and of one size, too few to make a soft funnel.) */
 function devil(b: Builder, { lod }: { lod: 0 | 1 }): void {
-  const N = lod ? 12 : 22;
-  for (let k = 0; k < 4; k++) sweep(b, Array.from({ length: N }, (_, i): V => { const t = i / (N - 1), a = k * 1.57 + t * 7.5, r = 0.04 + 0.24 * t ** 1.3; return [Math.cos(a) * r, 0.03 + t * (0.82 + 0.06 * k), Math.sin(a) * r]; }), circleSec(0.032, lod ? 5 : 7), (t) => mixc(col(0x9a6a36), col(0xe8cc90), k % 2 ? t : 1 - t), { up: [0, 1, 0], round: 0.8, scale: (t) => 0.3 + 0.9 * Math.sin(Math.PI * (0.08 + 0.84 * t)) });
-  for (let k = 0; k < 10; k++) { const t = (k * 0.37) % 1, a = k * 2.4, r = 0.12 + 0.24 * t; ball(b, [Math.cos(a) * r, 0.1 + t * 0.85, Math.sin(a) * r], 0.02, col(k % 3 ? 0x9a7a48 : 0x7a8a3a), 3, 5); }
+  const W = lod ? 12 : 22, N = lod ? 7 : 11;
+  for (let k = 0; k < W; k++) {
+    const h = k / (W - 1), a0 = k * 2.4, y = 0.03 + 0.82 * h, r = 0.05 + 0.25 * h ** 1.4;
+    sweep(b, Array.from({ length: N }, (_, i): V => { const t = i / (N - 1), a = a0 + t * 3.6, q = r * (0.9 + 0.22 * t); return [Math.cos(a) * q, y + 0.11 * (t - 0.5), Math.sin(a) * q]; }), circleSec(0.012 + 0.012 * h, 4), () => mixc(col(0xc89a5e), col(0xf6e2b4), (k % 3) / 2), { up: [0, 1, 0], scale: (t) => Math.max(0.08, Math.sin(Math.PI * t)) });
+  }
+  for (let k = 0; k < 16; k++) { const t = (k * 0.37) % 1, a = k * 2.4, r = 0.09 + 0.27 * t; ball(b, [Math.cos(a) * r, 0.05 + t * 0.88, Math.sin(a) * r], 0.011 + 0.006 * (k % 2), col(k % 4 ? 0xb08a54 : 0x7a8a3a), 2, 5); }
 }
 /** A rug flung over a camel's head: a saddle of cloth with its two ends hanging. */
 function drape(b: Builder): void {
@@ -109,13 +113,32 @@ function wall(b: Builder, lod: number): void {
   if (lod < 2) for (const [x, y] of [[-0.62, 0.35], [-0.5, 0.35], [0.6, 0.72], [0.5, 0.6]] as const) ball(b, [x, y, WZ + 0.004], [0.055, 0.022, 0.012], col(0xa8744e), 3, 8); // bricks showing through
 }
 const flat = (b: Builder, x: number, y: number, rx: number, ry: number): void => ball(b, [x, y, WZ + 0.012], [rx, ry, 0.007], SKIN, 4, 14);
+/** The audience's carpet: woven stripes each of one colour (so none blurs into the next), a cream selvage down both sides and a knotted fringe at both ends. */
+function carpet(b: Builder, lod: number): void {
+  const at = (u: number, v: number): V => [-0.86 + v * 0.62 + u * 0.1, 0.008 + 0.005 * Math.sin(u * 17 + v * 5), 0.08 + u * 0.82];
+  const band = (u0: number, u1: number, v0: number, v1: number, c: RGB): void => { b.add([u0, (u0 + u1) / 2, u1].map((u) => [at(u, v0), at(u, v1)]), () => c, { out: [0, 1, 0] }); };
+  const stripes = [RED, SAFFRON, RED, CREAM, INDIGO, CREAM, RED, SAFFRON, RED, CREAM, INDIGO, CREAM, RED, SAFFRON, RED];
+  stripes.forEach((c, i) => band(i / stripes.length, (i + 1) / stripes.length, 0.07, 0.93, c));
+  band(0, 1, 0, 0.07, CREAM); band(0, 1, 0.93, 1, CREAM);
+  const n = lod === 2 ? 4 : 11;
+  for (const [u, d] of [[0, -0.075], [1, 0.075]] as const) for (let k = 0; k <= n; k++) { const p = at(u, k / n); rod(b, p, [p[0] + d * 0.12, 0.006, p[2] + d], lod === 2 ? 0.022 : 0.013, CREAM, 0.6); }
+}
+/** A point on a cubic curve. */
+const bez = (P: readonly (readonly [number, number])[], n: number, s = 1): V[] => Array.from({ length: n + 1 }, (_, i): V => {
+  const t = i / n, m = 1 - t, w = [m * m * m, 3 * m * m * t, 3 * m * t * t, t * t * t];
+  return [s * P.reduce((a, p, k) => a + p[0] * w[k]!, 0), P.reduce((a, p, k) => a + p[1] * w[k]!, 0), WZ + 0.012];
+});
+/** A stroke of shadow along a curve, flat to the wall, `w(t)` wide. */
+function shade(b: Builder, path: V[], w: (t: number) => number): void {
+  sweep(b, path, circleSec(1, 8).map(([u, v]): [number, number] => [u, v * 0.012]), () => SKIN, { up: [0, 0, 1], round: 0.3, scale: w });
+}
 export const storyFire: StoryProp = {
   id: 'storyfire', label: "Storyteller's fire", cells: 1, where: 'land', rest: [70, 150], length: 34, hours: [[18, 23]],
   icon: icon('M3 21V6l4-2 4 2 5-3 5 3v15M12 20c-4 0-4-5 0-9 1 3 3 3 3 6a3 3 0 0 1-3 3z'),
   build(b, { lod }) {
     wall(b, lod); fireBase(b, FIRE, 1.1, lod || 1);
     // a striped carpet for the audience and the teller's cushion
-    b.add(Array.from({ length: lod === 2 ? 5 : 15 }, (_, i) => Array.from({ length: 5 }, (_, j): V => { const u = i / (lod === 2 ? 4 : 14), v = j / 4; return [-0.86 + v * 0.62 + u * 0.1, 0.008 + 0.006 * Math.sin(u * 17 + v * 5), 0.08 + u * 0.82]; })), (i, j) => (j < 0.5 || j > 3.5 ? CREAM : [RED, RED, SAFFRON, INDIGO][Math.floor(i) % 4]!), { out: [0, 1, 0] });
+    carpet(b, lod);
     ball(b, [0.6, 0.04, -0.2], [0.14, 0.055, 0.12], RED, lod === 2 ? 2 : 4, lod ? 7 : 12);
   },
   fire: FIRE,
@@ -123,15 +146,19 @@ export const storyFire: StoryProp = {
   moving: {
     ...fireParts(FIRE, 1.1),
     man(b) { flat(b, 0.06, 0.2, 0.12, 0.2); flat(b, 0.06, 0.47, 0.09, 0.09); flat(b, 0.06, 0.55, 0.11, 0.045); for (const s of [-1, 1]) flat(b, 0.06 + s * 0.14, 0.31, 0.08, 0.032); },
-    beast(b) { // a horned giant with claws up and a gaping mouth
-      flat(b, 0, 0.25, 0.2, 0.26); flat(b, 0, 0.56, 0.15, 0.14);
+    beast(b) { // a horned giant with claws up and a gaping mouth, all in flowing curves
+      // body and head as one outline: broad haunches, a hunched chest, a short neck, a round head
+      shade(b, Array.from({ length: 29 }, (_, i): V => [0, (i / 28) * 0.72, WZ + 0.013]), (t) => {
+        const y = t * 0.72, body = y < 0.46 ? 0.17 + 0.07 * Math.sin((y / 0.46) * Math.PI * 1.5) : 0, head = 0.15 * Math.sqrt(Math.max(0, 1 - ((y - 0.57) / 0.15) ** 2));
+        return Math.max(0.01, body * Math.min(1, (0.5 - y) * 9), head);
+      });
       for (const s of [-1, 1]) {
-        sweep(b, [[s * 0.1, 0.64, WZ + 0.012], [s * 0.25, 0.74, WZ + 0.012], [s * 0.23, 0.9, WZ + 0.012]], circleSec(0.04, 7), () => SKIN, { up: [0, 0, 1], scale: (t) => 1 - 0.85 * t });
-        sweep(b, [[s * 0.12, 0.4, WZ + 0.012], [s * 0.34, 0.38, WZ + 0.012], [s * 0.4, 0.6, WZ + 0.012]], circleSec(0.05, 7), () => SKIN, { up: [0, 0, 1], round: 0.8 });
-        for (let k = -1; k <= 1; k++) rod(b, [s * 0.4, 0.6, WZ + 0.012], [s * (0.4 + k * 0.07), 0.72 - Math.abs(k) * 0.02, WZ + 0.012], 0.028, SKIN, 0.2);
-        ball(b, [s * 0.055, 0.6, WZ + 0.022], [0.03, 0.018, 0.004], col(0xffd060), 3, 8);
+        shade(b, bez([[0.09, 0.65], [0.3, 0.68], [0.33, 0.84], [0.2, 0.95]], 12, s), (t) => 0.048 * (1 - t) + 0.003); // horn
+        shade(b, bez([[0.1, 0.4], [0.3, 0.26], [0.46, 0.38], [0.41, 0.6]], 14, s), (t) => 0.075 - 0.035 * t); // arm
+        for (const [dx, dy] of [[-0.085, 0.1], [0, 0.135], [0.085, 0.09]] as const) shade(b, bez([[0.41, 0.6], [0.41 + dx * 0.4, 0.6 + dy * 0.6], [0.41 + dx, 0.6 + dy * 0.9], [0.41 + dx * 0.85, 0.6 + dy * 1.15]], 7, s), (t) => 0.022 * (1 - t) + 0.002); // claw
+        ball(b, [s * 0.058, 0.61, WZ + 0.026], [0.033, 0.017, 0.004], col(0xffd060), 3, 8);
       }
-      for (let k = -2; k <= 2; k++) rod(b, [k * 0.03, 0.53, WZ + 0.022], [k * 0.033, 0.49 - (k % 2) * 0.012, WZ + 0.022], 0.02, col(0xe0bc8a), 0.2);
+      for (let k = -2; k <= 2; k++) rod(b, [k * 0.03, 0.54, WZ + 0.026], [k * 0.033, 0.495 - (k % 2) * 0.012, WZ + 0.026], 0.02, col(0xe0bc8a), 0.2);
     },
   },
   cast: { teller: { person: carrier }, a: { person: potter }, b: { person: child }, c: { person: trader }, d: { person: guide } },
