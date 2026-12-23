@@ -78,7 +78,7 @@ export class Tris {
   }
 
   done(): Template {
-    return { pos: Float32Array.from(this.pos), slot: Uint8Array.from(this.slot), shade: Float32Array.from(this.shade), nrm: this.hasN ? Float32Array.from(this.nrm) : undefined, fade: this.hasN ? Float32Array.from(this.fad) : undefined };
+    return { pos: new Float32Array(this.pos), slot: new Uint8Array(this.slot), shade: new Float32Array(this.shade), nrm: this.hasN ? new Float32Array(this.nrm) : undefined, fade: this.hasN ? new Float32Array(this.fad) : undefined };
   }
 }
 
@@ -107,15 +107,16 @@ export class Kit {
   private push(p: V3, shade: number, n?: NV): void {
     this.T.pos.push(p[0] / QUAD, p[1] / QUAD, p[2] / FLOOR_HEIGHT);
     this.T.shade.push(shade);
-    if (n) { this.T.nrm.push(n[0], n[1], n[2]); this.T.fad.push(...(n.f ?? [0, 0, 0, 0])); this.T.hasN = true; } else { this.T.nrm.push(0, 0, 0); this.T.fad.push(0, 0, 0, 0); }
+    if (n) { const f = n.f; this.T.nrm.push(n[0], n[1], n[2]); if (f) this.T.fad.push(f[0]!, f[1]!, f[2]!, f[3]!); else this.T.fad.push(0, 0, 0, 0); this.T.hasN = true; } else { this.T.nrm.push(0, 0, 0); this.T.fad.push(0, 0, 0, 0); }
   }
 
   /** Triangle facing `dir`. Returns false for degenerate input. */
   tri(a: V3, b: V3, c: V3, slot: number, dir: V3, sa = 1, sb = sa, sc = sa, nn?: readonly [NV, NV, NV]): boolean {
-    const n = cross(sub(b, a), sub(c, a));
-    if (n[0] * n[0] + n[1] * n[1] + n[2] * n[2] < 1e-12) return false;
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    if (nx * nx + ny * ny + nz * nz < 1e-12) return false;
     let na = nn?.[0], nb = nn?.[1], nc = nn?.[2];
-    if (dot(n, dir) < 0) { [b, c] = [c, b]; [sb, sc] = [sc, sb]; [nb, nc] = [nc, nb]; }
+    if (nx * dir[0] + ny * dir[1] + nz * dir[2] < 0) { [b, c] = [c, b]; [sb, sc] = [sc, sb]; [nb, nc] = [nc, nb]; }
     this.push(a, sa, na); this.push(b, sb, nb); this.push(c, sc, nc);
     this.T.slot.push(slot);
     return true;
