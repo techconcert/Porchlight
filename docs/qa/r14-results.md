@@ -6,14 +6,14 @@
 
 | World | Draw calls | Triangles |
 |---|---|---|
-| Porchlight Bay | 148 | 900,618 |
+| Porchlight Bay | 148 | 903,626 |
 | Hearthmoor | 153 | 994,367 |
-| Frostfjord | 148 | 846,626 |
+| Frostfjord | 148 | 849,625 |
 | Lantern Valley | 146 | 998,074 |
 | Palm Oasis | 92 | 955,887 |
-| Cloudrest | 142 | 786,217 |
+| Cloudrest | 142 | 809,203 |
 | Red Dust Outpost | 96 | 690,072 |
-| Kelp Hollow | 131 | 913,573 |
+| Kelp Hollow | 131 | 915,433 |
 | Wildwood | 121 | 981,675 |
 
 Kelp Hollow with 30 tube cells and as many vents added by hand: 997,000 triangles.
