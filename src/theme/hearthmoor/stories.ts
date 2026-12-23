@@ -17,7 +17,10 @@ function cave(b: Builder, lod: number): void {
   const rows = [5, 3, 2][lod]!, cols = [10, 7, 5][lod]!;
   // the mound: a few great rounded boulders, mossy on top
   for (const [x, y, z, rx, ry, rz, i] of [[0, 0.3, -0.95, 0.72, 0.62, 0.52, 0], [-0.55, 0.16, -0.7, 0.38, 0.38, 0.36, 1], [0.56, 0.18, -0.74, 0.4, 0.42, 0.38, 2], [0.05, 0.74, -0.82, 0.44, 0.26, 0.38, 3]] as const)
-    lump(b, [x, y, z], [rx, ry, rz], i % 2 ? STONE2 : STONE, { seed: 40 + i, rows: rows + 1, cols: cols + 1, amp: 0.1, hi: i === 3 ? MOSS : undefined });
+    lump(b, [x, y, z], [rx, ry, rz], i % 2 ? STONE2 : STONE, { seed: 40 + i, rows: rows + 1, cols: cols + 1, amp: 0.14 });
+  // moss in soft cushions, ferns at the foot
+  if (lod < 2) for (const [x, y, z, r] of [[0.02, 0.99, -0.8, 0.2], [-0.24, 0.9, -0.76, 0.13], [0.27, 0.92, -0.86, 0.14], [-0.62, 0.5, -0.66, 0.14], [0.66, 0.54, -0.72, 0.13], [-0.2, 0.84, -0.6, 0.09]] as const) lump(b, [x, y, z], [r, r * 0.42, r * 0.9], MOSS, { seed: 7 + r * 90, rows: lod ? 3 : 5, cols: lod ? 6 : 9, amp: 0.2 });
+  if (lod === 0) for (const [x, z] of [[-0.82, -0.45], [0.84, -0.5]] as const) for (let k = 0; k < 7; k++) { const a = k * 0.9, tip: V = [x + Math.cos(a) * 0.17, 0.11, z + Math.sin(a) * 0.17]; rod(b, [x, 0, z], [x + Math.cos(a) * 0.08, 0.15, z + Math.sin(a) * 0.08], 0.03, MOSS); rod(b, [x + Math.cos(a) * 0.08, 0.15, z + Math.sin(a) * 0.08], tip, 0.022, mulc(MOSS, 1.2), 0.3); }
   // the dark mouth and its arch of stones
   const [mx, , mz] = MOUTH;
   ball(b, [mx, 0.14, mz - 0.07], [0.3, 0.38, 0.09], col(0x140f12), rows, cols);
@@ -25,19 +28,29 @@ function cave(b: Builder, lod: number): void {
   for (let k = 0; k < n; k++) { const a = (k / (n - 1)) * Math.PI; ball(b, [mx - Math.cos(a) * 0.35, 0.09 + Math.sin(a) * 0.45, mz - 0.02], [0.12, 0.11, 0.1], mulc(STONE, k % 2 ? 1.18 : 1), lod ? 2 : 4, lod === 2 ? 5 : 8); }
   if (lod === 2) return;
   // a scorch mark, a gnawed bone and a few gold coins: somebody lives here
-  ball(b, [0.02, 0.004, -0.08], [0.3, 0.012, 0.2], col(0x6e6450), 2, 9);
+  for (let k = 0; k < 9; k++) { const a = k * 2.4, r = 0.08 + 0.2 * ((k * 0.37) % 1); ball(b, [Math.cos(a) * r, 0.008, -0.1 + Math.sin(a) * r * 0.6], [0.03 + 0.012 * (k % 3), 0.014, 0.03], mulc(STONE2, k % 2 ? 0.6 : 0.85), 3, 6); }
   rod(b, [-0.5, 0.035, -0.16], [-0.3, 0.035, -0.06], 0.045, CREAM);
   for (const [x, z] of [[-0.51, -0.19], [-0.54, -0.13], [-0.29, -0.09], [-0.32, -0.03]] as const) ball(b, [x, 0.04, z], 0.034, CREAM, 2, 6);
   for (const [x, z] of [[0.38, -0.22], [0.47, -0.14], [0.36, -0.08]] as const) ball(b, [x, 0.022, z], [0.048, 0.02, 0.048], col(0xf6c23c), 2, 8);
 }
 const dragonCave: StoryProp = {
-  id: 'dragoncave', label: 'Dragon cave', cells: 1, where: 'land', rest: [70, 160], length: 28,
+  id: 'dragoncave', label: 'Dragon cave', cells: 1, where: 'land', near: 'rock', face: 'away', rest: [70, 160], length: 28,
   icon: icon('M3 20c0-10 4-15 9-15s9 5 9 15H3zM8 20c0-9 8-9 8 0M10.500 16h.01M13.500 16h.01'),
   build(b, { lod }) { cave(b, lod); },
   moving: {
     eyes(b) { for (const s of [-1, 1]) { ball(b, [s * 0.085, 0.24, MOUTH[2] + 0.025], [0.05, 0.062, 0.02], col(0xffd83a), 3, 7); ball(b, [s * 0.085, 0.24, MOUTH[2] + 0.045], [0.014, 0.046, 0.008], DARK, 3, 5); } },
   },
-  cast: { knight: { person: knight }, dragon: { beast: CREATURES.dragon, scale: 2.2 } },
+  cast: {
+    knight: { person: knight }, dragon: { beast: CREATURES.dragon, scale: 1.8 },
+    // the sneeze: a tongue of fire that swells from the nose
+    jet: { thing: (b) => {
+      for (const [w, r, c] of [[0.09, 0.4, col(0xff5a08)], [0.055, 0.3, col(0xffb000)], [0.03, 0.2, col(0xffe870)]] as const) {
+        b.glow = 0.9;
+        for (let k = 0; k < 6; k++) { const u = k / 5; ball(b, [Math.sin(k * 2.3) * w * 0.25, 0.09 + Math.cos(k * 1.9) * w * 0.2, u * r], w * (0.35 + 0.75 * Math.sin((0.15 + u * 0.75) * Math.PI)), c, 5, 9); }
+        b.glow = 0;
+      }
+    } },
+  },
   play(s) {
     const sx = Math.sign(s.entry()[0]) || 1, peek: Point = [sx * 0.55, 0.42], near: Point = [sx * 0.3, 0.3], out: Point = [-sx * 0.12, 0.02];
     // the knight tiptoes up in little bursts, stopping to listen
@@ -53,6 +66,7 @@ const dragonCave: StoryProp = {
     for (let i = 0; i < 16; i++) { const u = i / 15; s.puff(out[0] + sx * (0.25 + 0.7 * u) + 0.1 * Math.sin(i * 2.3), 0.3 + 0.2 * Math.sin(i * 1.7), out[1] + 0.3 * u + 0.12 * Math.cos(i * 3.1), 18.1 + 0.07 * i, 'smoke'); }
     for (let i = 0; i < 9; i++) { s.puff(out[0] + sx * (0.3 + 0.09 * i), 0.22 + 0.05 * (i % 4), out[1] + 0.06 * (i % 3), 18.1 + 0.06 * i, 'dust'); s.puff(out[0] + sx * (0.3 + 0.07 * i), 0.36 + 0.06 * (i % 3), out[1] + 0.1, 18.3 + 0.1 * i, 'smoke'); }
     s.sound('pop', 18);
+    s.actor('jet').at(out[0], out[1], Math.atan2(sx * 0.95 - out[0], 0.55 - out[1]), 18).lift(0, 0, 0.1).walk(18, 18.35, [[out[0] + sx * 0.2, out[1] + 0.1]]).hide(0, 18).hide(19.3, 28);
     // the knight runs for his life
     k.say('alarm', 18.5).hop(18.5, 1).pose('cheer', 18.5, 19.6).walk(19.6, 22.2, [[sx * 1.5, 0.7], s.entry()]);
     s.sound('gasp', 18.5);
@@ -78,8 +92,11 @@ const TOP = 0.27;
 function pieTable(b: Builder, lod: number): void {
   const rows = [4, 3, 2][lod]!, cols = [12, 8, 6][lod]!;
   ball(b, [0, TOP - 0.03, 0], [0.44, 0.035, 0.32], OAK, rows, cols);
-  // a madder cloth with a pale hem
-  ball(b, [0, TOP - 0.004, 0], [0.37, 0.022, 0.265], MADDER, rows, cols);
+  // a madder cloth that hangs in folds, with a pale hem
+  const n = lod === 2 ? 12 : lod ? 20 : 36, ring = (y: number, k: number, fold: number): V[] => Array.from({ length: n }, (_, j): V => { const a = -(j / n) * Math.PI * 2, f = k * (1 + fold * Math.sin(a * 9)); return [Math.cos(a) * f, y + fold * 0.12 * Math.cos(a * 9), Math.sin(a) * f * 0.73]; });
+  b.add([ring(TOP + 0.022, 0.001, 0), ring(TOP + 0.02, 0.38, 0), ring(TOP, 0.44, 0.02), ring(TOP - 0.07, 0.46, 0.08), ring(TOP - 0.1, 0.465, 0.1)], (i) => (i > 2 ? LINEN : MADDER), { wrapJ: true, inside: [0, 0, 0] });
+  // loaves and apples set out
+  if (lod < 2) { for (const [x, z] of [[-0.27, 0.04], [-0.2, -0.1]] as const) ball(b, [x, TOP + 0.05, z], [0.085, 0.045, 0.055], mulc(CRUST, 0.85), rows, 9); for (const [x, z] of [[0.3, 0.08], [0.33, -0.03], [0.25, 0.0]] as const) ball(b, [x, TOP + 0.052, z], 0.038, col(0xc8302a), 4, 8); }
   for (const x of [-0.28, 0.28]) for (const z of [-0.18, 0.18]) rod(b, [x, -0.01, z], [x * 0.9, TOP - 0.03, z * 0.9], 0.065, WOOD);
   // a stool and a cask
   ball(b, [-0.66, 0.15, -0.2], [0.13, 0.04, 0.13], OAK, rows, cols);
@@ -90,6 +107,7 @@ function pieTable(b: Builder, lod: number): void {
 }
 /** A great golden pie with a lattice lid. */
 function pie(b: Builder): void {
+  ball(b, [0, TOP + 0.02, 0.03], [0.22, 0.016, 0.22], col(0x8c939c), 3, 16);
   ball(b, [0, TOP + 0.05, 0.03], [0.17, 0.05, 0.17], mulc(CRUST, 0.8), 4, 12);
   ball(b, [0, TOP + 0.09, 0.03], [0.14, 0.045, 0.14], BERRY, 3, 10);
   for (const d of [-0.065, 0, 0.065]) { rod(b, [d, TOP + 0.128, -0.085], [d, TOP + 0.128, 0.145], 0.028, CRUST); rod(b, [-0.115, TOP + 0.132, 0.03 + d], [0.115, TOP + 0.132, 0.03 + d], 0.028, CRUST); }
@@ -99,9 +117,16 @@ const pieProp: StoryProp = {
   id: 'pietable', label: 'Pie table', cells: 1, where: 'land', near: 'home', rest: [70, 160], length: 31, hours: [[8, 18]],
   icon: icon('M4 13h16l-2 5H6l-2-5zM5 13c0-7 14-7 14 0M10 8l1 2M14 8l-1 2'),
   build(b, { lod }) { pieTable(b, lod); },
-  moving: { pie },
+  moving: {
+    pie,
+    crumbs(b) {
+      ball(b, [0, TOP + 0.025, 0.03], [0.2, 0.014, 0.2], col(0x8c939c), 3, 14);
+      for (let k = 0; k < 14; k++) { const a = k * 2.4, r = 0.04 + 0.2 * ((k * 0.37) % 1); ball(b, [Math.cos(a) * r, TOP + 0.042, 0.03 + Math.sin(a) * r * 0.8], [0.022, 0.012, 0.018], k % 3 ? CRUST : BERRY, 2, 5); }
+    },
+  },
   cast: {
-    baker: { person: baker }, pig: { beast: CREATURES.pig, scale: 2.1 },
+    baker: { person: baker }, pig: { beast: CREATURES.pig, scale: 1.55 },
+    steam: { thing: (b) => { for (let k = 0; k < 3; k++) for (let i = 0; i < 4; i++) ball(b, [(k - 1) * 0.07 + 0.015 * Math.sin(i * 2 + k), 0.03 * i, 0], 0.016 - 0.0025 * i, LINEN, 3, 6); } },
     pin: { thing: (b) => { rod(b, [0, 0, -0.02], [0, 0.1, 0.2], 0.035, WOOD); rod(b, [0, 0.03, 0.04], [0, 0.085, 0.16], 0.085, col(0xd9b27a)); } },
   },
   play(s) {
@@ -109,6 +134,8 @@ const pieProp: StoryProp = {
     // the baker sets the pie down to cool, admires it and goes to the cask side
     const b = s.actor('baker').walk(0.3, 4, [s.entry(), [sx * 0.9, 0.35], [0, 0.48]]).look(0, 0, 4).pose('reach', 4.1, 5.4).say('happy', 5.6).walk(7.2, 9.4, [[sx * 1.15, -0.15], s.entry(1.9, -0.4)]).look(sx * 4, -0.4, 9.4);
     // (she carries it at her waist until it is down)
+    s.part('crumbs').hide(0, 17.4);
+    s.actor('steam').hide(0, 4.8).at(0, 0.03, 0, 4.8).lift(0, 0, TOP + 0.15).hide(14, 31);
     s.part('pie').hide(0, 0.6).hide(17.4, 31).follow('baker', 0.6, 4.6, [0, 0.17, 0.14]);
     // the pig creeps out, sniffs, rears up to the table and eats the lot
     const p = s.actor('pig').walk(8.5, 12.2, [s.entry(2.4, 0.3), [sx * 0.9, 0.8], [0, 0.55]]).look(0, 0, 12.2).say('question', 12.3).pose('reach', 13.4, 18).say('heart', 15.6);

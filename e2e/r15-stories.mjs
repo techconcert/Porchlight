@@ -1,6 +1,6 @@
 // Story props (#220): places each prop of a world and writes a strip of 6 frames per scene, from the play view (34 units) and close (8 units).
 // WORLD=<id> (default proof), PORT, OUT (default /mnt/project-files/r15/stories/<world>), ONLY=0,2 (prop numbers; then the player's way is skipped).
-// A stream is laid first when a prop needs one; `<id>-night.png` for props that start only at night; `<id>-around.png` is the play view from four sides.
+// A cottage is built when a prop finds no home to stand beside; a stream is laid first when a prop needs one; `<id>-night.png` for props that start only at night; `<id>-around.png` is the play view from four sides.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { launch } from './fixtures.mjs';
 
@@ -26,7 +26,10 @@ if (props.some((p) => p.where === 'stream')) console.log('stream of', await f.pa
 const only = process.env.ONLY?.split(',').map(Number);
 for (let i = 0; i < props.length; i++) {
   if (only && !only.includes(i)) continue;
-  const s = await f.page.evaluate((i) => { const h = window.porchlight.stories; for (const p of h.list) h.remove(p.v); const v = h.place(i); return h.list.find((p) => p.v === v) ?? null; }, i);
+  const s = await f.page.evaluate((i) => { const h = window.porchlight.stories; for (const p of h.list) h.remove(p.v); let v = h.place(i);
+    // nothing to stand beside yet: build a cottage
+    if (v < 0) { const { grid, edit, occ } = window.porchlight, P = grid.positions, far = (u) => Math.hypot(P[u * 2] - 3, P[u * 2 + 1]); for (const u of Array.from({ length: grid.vertexCount }, (_, u) => u).sort((a, b) => far(a) - far(b)).slice(0, 12)) { if (!edit(u, 'add', () => occ.addHouse(u))) continue; v = h.place(i); if (v >= 0) break; } }
+    return h.list.find((p) => p.v === v) ?? null; }, i);
   if (!s) { console.log(`prop ${i}: no spot`); continue; }
   // let the birds leave the trees the stage has cleared (with the clock stopped they would hang in the air over the scene)
   await f.page.evaluate(() => { window.porchlight.clock.speed = 4; });

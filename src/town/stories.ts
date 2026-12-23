@@ -78,7 +78,7 @@ export function spotAt(l: StoryLand, v: number, prop: StoryProp, taken: Readonly
     near = r ? [r.x, -r.y] : vertex((u) => grid.terrain[u] === LAND && occ.groundY(u) !== occ.groundY(v));
   }
   if (prop.near && !near && !standing) return null;
-  let yaw = near ? Math.atan2(near[0] - x, near[1] - z) : 0; // (otherwise the default view)
+  let yaw = near ? Math.atan2(near[0] - x, near[1] - z) + (prop.face === 'away' ? Math.PI : 0) : 0; // (otherwise the default view)
   if (prop.where === 'stream') { // the stage's x axis lies across the water
     const flow = nbrs[v]!.filter((u) => occ.hasRiver(u)).map((u): Point => { const dx = P[u * 2]! - x, dz = -P[u * 2 + 1]! - z, l = Math.hypot(dx, dz) || 1; return [dx / l, dz / l]; });
     if (flow.length) {

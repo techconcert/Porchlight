@@ -39,7 +39,7 @@ The `Stage` verbs are in `src/theme/stories.ts` (the source of truth); `src/them
 - Use the shared surface shader, sky occlusion, pools, wetness and season the way other props do.
 
 ## Placement words
-`water`: open water (no land neighbour). `stream`: a river cell. `beach`: land within two cells of water. `edge`: land beside water or the rim of the map. `slope`: a neighbour at another height. `near: 'rock'`: a yard rock 1.2 to 2.6 away, or a stone wall of a hill within two cells. Two cells lie along the stage's x axis. Over water, actors and the prop stand at the water surface.
+`water`: open water (no land neighbour). `stream`: a river cell. `beach`: land within two cells of water. `edge`: land beside water or the rim of the map. `slope`: a neighbour at another height. `near: 'rock'`: a yard rock 1.2 to 2.6 away, or a stone wall of a hill within two cells. The front faces what the prop is near, or turns from it with `face: 'away'`. Two cells lie along the stage's x axis. Over water, actors and the prop stand at the water surface.
 
 ## Player
 - Tool `props` (key P) after Tree. It opens a tray like the level and colour pickers, with the five props as icon and word. The glow shows where the chosen one can stand; a refused spot shows none.

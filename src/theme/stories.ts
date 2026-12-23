@@ -73,6 +73,8 @@ export interface StoryProp {
   cells: 1 | 2;
   where: 'land' | 'grass' | 'beach' | 'water' | 'stream' | 'edge' | 'slope';
   near?: 'walk' | 'tree' | 'home' | 'rock';
+  /** `'away'`: the front turns from what the prop is near, not to it (a cave with its back to the rock). */
+  face?: 'away';
   /** For the scene to start by itself; a tap ignores hours and weather. */
   hours?: [number, number][]; seasons?: Season[]; weather?: StoryWeather[];
   /** A raised way of the prop's own (a log, a plank): where (x, z) is on it, its height above the stage origin, used for actors in place of the ground. */

@@ -34,7 +34,12 @@ function haystack(b: Builder, x: number, z: number, lod: number): void {
   const rows = [6, 4, 2][lod]!, cols = [12, 8, 5][lod]!;
   lump(b, [x, 0.1, z], [0.46, 0.2, 0.42], STRAW, { lo: STRAW2, seed: 3, rows, cols, amp: 0.13 });
   lump(b, [x - 0.03, 0.26, z - 0.03], [0.3, 0.19, 0.28], STRAW, { lo: STRAW2, seed: 9, rows, cols, amp: 0.15 });
-  if (lod === 0) for (let k = 0; k < 14; k++) { const a = k * 2.4, r = 0.3 + 0.2 * ((k * 0.37) % 1); rod(b, [x + Math.cos(a) * r, 0.01, z + Math.sin(a) * r], [x + Math.cos(a) * (r + 0.1), 0.05 + 0.05 * (k % 3), z + Math.sin(a) * (r + 0.1)], 0.016, STRAW); }
+  if (lod === 2) return;
+  // loose straws lie down the sides and stick out at the foot
+  for (let k = 0; k < (lod ? 16 : 44); k++) {
+    const a = k * 2.4, h = (k * 0.618) % 1, r = 0.47 - 0.3 * h, y = 0.08 + 0.34 * h;
+    rod(b, [x + Math.cos(a) * r * 0.86, y + 0.04, z + Math.sin(a) * r * 0.8], [x + Math.cos(a + 0.12) * (r + 0.07), y - 0.07, z + Math.sin(a + 0.12) * (r + 0.04)], 0.014, k % 3 ? (k % 3 > 1 ? STRAW2 : mulc(STRAW, 1.18)) : STRAW);
+  }
 }
 
 // ---- tilting post
@@ -49,6 +54,9 @@ export const tiltingPost: StoryProp = {
     haystack(b, HAY[0], HAY[1], lod);
   },
   moving: {
+    burst(b) { // straw thrown up as he lands
+      for (let k = 0; k < 22; k++) { const a = k * 2.4, r = 0.14 + 0.2 * ((k * 0.37) % 1), y = 0.06 + 0.16 * ((k * 0.618) % 1); rod(b, [Math.cos(a) * r, y, Math.sin(a) * r], [Math.cos(a) * (r + 0.09), y + 0.06 * Math.sin(k), Math.sin(a) * (r + 0.09)], 0.02, k % 2 ? STRAW : mulc(STRAW, 1.2)); }
+    },
     arm(b) { // the beam, the shield to strike and the sandbag that answers
       rod(b, [0, ARM, -REACH], [0, ARM, REACH], 0.075, mulc(OAK, 1.2));
       for (const [r, c, d] of [[0.19, RED, 0], [0.13, WHITE, 0.014], [0.065, RED, 0.028]] as const) ball(b, [-d, ARM - 0.05, REACH], [0.035, r, r * 0.9], c, 4, 10);
@@ -74,17 +82,21 @@ export const tiltingPost: StoryProp = {
     // the arm spins round, the sandbag catches him, and into the hay he goes
     s.part('arm').turn(HIT, HIT + 0.45, 0, sx * Math.PI).turn(HIT + 0.45, HIT + 3.4, 0, sx * Math.PI * 5);
     s.sound('thud', HIT); s.puff(0, 0.6, 0.45, HIT, 'spark');
-    k.at(0, Z, -sx * Math.PI / 2, HIT + 0.12).lift(0, 0, 0.36).walk(HIT + 0.12, HIT + 1.3, [HAY]).lift(HIT + 0.12, HIT + 0.6, 0.95).lift(HIT + 0.6, HIT + 1.3, 0.34)
+    k.at(0, Z, -sx * Math.PI / 2, HIT + 0.12).lift(0, 0, 0.36).walk(HIT + 0.12, HIT + 1.3, [HAY]).lift(HIT + 0.12, HIT + 0.6, 0.95).lift(HIT + 0.6, HIT + 1.3, 0.25)
       .spin(HIT + 0.12, HIT + 1.3, 2).say('alarm', HIT + 0.2).look(0, 2, HIT + 1.3).pose('sit', HIT + 1.3, 20.5).say('question', 16).say('angry', 18.4);
     for (let i = 0; i < 10; i++) s.puff(HAY[0] + 0.28 * Math.cos(i * 2.2), 0.3 + 0.05 * (i % 3), HAY[1] + 0.24 * Math.sin(i * 2.2), HIT + 1.3 + 0.03 * i, 'dust');
     s.sound('thud', HIT + 1.3);
+    const L = HIT + 1.25;
+    s.part('burst').hide(0, L).hide(L + 1.6, 26).move(0, 0, HAY[0], 0.25, HAY[1]).scale(0, 0, 0.5).scale(L, L + 0.5, 3).move(L, L + 0.5, 0, 0.3, 0).move(L + 0.5, L + 1.6, 0, -0.45, 0);
     // picks himself up and limps after the horse
     k.lift(20.5, 21.1, 0).walk(21.1, 25.6, [[-sx * 0.8, -0.7], [-sx * 2.2, -0.1], [-sx * 2.4, 0.2]]);
   },
 };
 
 // ---- archery butts
-const BUTT = -1.25, LINE = 1.2, AIM = 0.3;
+const BUTT = -1, LINE = 1, AIM = 0.3;
+/** The butt's face is turned this far to the front, so it shows from the play view. */
+const TURN_FACE = 0.7;
 const arrow = (b: Builder, x: number, y: number, z: number): void => {
   rod(b, [x - 0.14, y, z], [x + 0.14, y, z], 0.022, WOOD);
   ball(b, [x - 0.15, y, z], [0.04, 0.024, 0.024], col(0x8c939c), 2, 5);
@@ -101,9 +113,14 @@ export const archeryButts: StoryProp = {
   build(b, { lod }) {
     const rows = [6, 4, 2][lod]!, cols = [14, 9, 6][lod]!;
     // a straw butt on two legs, the roundels painted on its face
+    const xf = b.xf, c = Math.cos(TURN_FACE), n = Math.sin(TURN_FACE);
+    b.xf = (p: V) => xf([BUTT + (p[0] - BUTT) * c - p[2] * n, p[1], (p[0] - BUTT) * n + p[2] * c]);
     ball(b, [BUTT, AIM + 0.04, 0], [0.13, 0.34, 0.34], STRAW2, rows, cols);
     for (const [r, c, d] of [[0.27, WHITE, 0.11], [0.2, BLUE, 0.125], [0.135, RED, 0.14], [0.065, GOLD, 0.155]] as const) ball(b, [BUTT + d, AIM + 0.04, 0], [0.025, r, r], c, lod ? 3 : 4, cols);
     for (const z of [-0.24, 0.24]) rod(b, [BUTT + 0.05, -0.02, z * 1.25], [BUTT - 0.08, 0.5, z * 0.5], 0.065, OAK);
+    // bound coils of straw round its rim
+    if (lod < 2) for (let k = 0; k < (lod ? 12 : 22); k++) { const a = (k / (lod ? 12 : 22)) * Math.PI * 2; ball(b, [BUTT + 0.01, AIM + 0.04 + Math.cos(a) * 0.32, Math.sin(a) * 0.32], [0.1, 0.055, 0.055], k % 2 ? STRAW : mulc(STRAW, 1.15), 4, 7); }
+    b.xf = xf;
     if (lod === 2) return;
     rod(b, [BUTT - 0.42, -0.02, 0], [BUTT - 0.08, 0.46, 0], 0.06, OAK);
     // the shooting line: a barrel of arrows
@@ -114,7 +131,7 @@ export const archeryButts: StoryProp = {
   moving: {
     first(b) { arrow(b, LINE - 0.2, AIM, 0); },
     wide(b) { arrow(b, LINE - 0.2, AIM, 0.04); },
-    hat(b) { ball(b, [0, 0.015, 0], [0.14, 0.022, 0.14], GREEN, 3, 10); ball(b, [0, 0.05, 0], [0.078, 0.06, 0.078], GREEN, 4, 9); rod(b, [0.05, 0.06, 0], [0.11, 0.19, -0.05], 0.024, RED, 0.5); },
+    hat(b) { ball(b, [0, 0.02, 0], [0.19, 0.028, 0.19], GREEN, 4, 14); ball(b, [0, 0.07, 0], [0.11, 0.085, 0.11], GREEN, 6, 12); rod(b, [0.07, 0.08, 0], [0.16, 0.27, -0.07], 0.034, RED, 0.4); },
   },
   cast: {
     one: { person: guard! }, two: { person: page! }, gaffer: { person: miller! },
@@ -128,7 +145,7 @@ export const archeryButts: StoryProp = {
     const c = s.actor('two').walk(0.8, 4, [s.entry(2.4, 0.3), wait]).look(sx * 3, 0.6, 4).hold('bowB', 0, 29).walk(10, 11.4, [spot]).look(sx * 3, 0, 11.4).pose('point', 12, 14.4).say('question', 14.9).say('alarm', 16.4);
     const g = s.actor('gaffer').walk(0.5, 4, [s.entry(2.4, 0), [0.2, 0.85], [BUTT + 0.25, 0.72]]).look(LINE, 0, 4).say('happy', 7.6);
     // a clean shot to the gold
-    s.part('first').hide(0, 4).hide(9, 29).move(6, 6.45, BUTT + 0.3 - (LINE - 0.34), 0.04, 0);
+    s.part('first').hide(0, 4).hide(9, 29).move(6, 6.45, BUTT + 0.27 - (LINE - 0.34), 0.04, 0.13);
     s.sound('whoosh', 6); s.sound('thud', 6.45); s.sound('cheer', 7);
     // the second one wobbles off and takes the gaffer's hat with it
     const HIT = 14.75, gx = BUTT + 0.25, gz = 0.72, fx = -1.95, fz = 1.15;
@@ -176,9 +193,9 @@ export const maypole: StoryProp = {
       });
     },
     wrap(b) { // the ribbons wound round the slow one, from knees to chin
-      for (let i = 0; i < 44; i++) {
-        const at = (j: number): V => { const a = j * 0.72, r = 0.125 - 0.0008 * j; return [Math.cos(a) * r, 0.04 + j * 0.0062, Math.sin(a) * r]; };
-        rod(b, at(i), at(i + 1), 0.046, HUES[Math.floor(i / 5) % 4]!);
+      for (let i = 0; i < 52; i++) { // round him and the pole together
+        const at = (j: number): V => { const a = j * 0.7; return [Math.cos(a) * (0.16 - 0.0004 * j), 0.03 + j * 0.0049 + 0.012 * Math.sin(a), Math.sin(a) * (0.2 - 0.0004 * j)]; };
+        rod(b, at(i), at(i + 1), 0.05, HUES[Math.floor(i / 9) % 4]!);
       }
     },
   },
@@ -199,10 +216,12 @@ export const maypole: StoryProp = {
       d.walk(29.4 + k * 0.1, 32.6, [s.entry(1.5, (k - 1.5) * 0.2), s.entry()]);
     });
     // the slow one dawdles in the middle, watching a butterfly, and is wound up tight
-    const mid: Point = [sx * 0.1, 0.42];
+    const mid: Point = [sx * 0.03, 0.22], fallen: Point = [sx * 0.35, 0.72];
     s.actor('slow').walk(1.5, 6.5, [s.entry(), [sx * 1.2, 0.3], mid]).look(sx, 2, 6.5).say('music', 7.5).say('question', 10).say('alarm', 13)
-      .spin(t2, t3 - 1, 4).say('angry', 17).say('happy', 27.2).walk(29.8, 32.8, [s.entry(1.4), s.entry()]);
-    s.part('wrap').follow('slow', 0, 33).hide(0, 8).hide(t3 - 1, 33).scale(8, 8, 0.05).scale(8, 15, 20);
+      .say('angry', 17).say('alarm', 20)
+      // reeled out, he spins off dizzy and lands on his back
+      .spin(t2 + 2, t3 - 1, 4).walk(t3 - 1.4, t3 - 0.4, [fallen]).look(sx * 0.3, 3, t3 - 0.4).pose('fall', t3 - 0.6, 30).say('question', 27.4).walk(30.2, 32.8, [s.entry(1.4), s.entry()]);
+    s.part('wrap').move(0, 0, 0, 0, 0.11).hide(0, 8).hide(t3 - 2, 33).scale(8, 8, 0.05).scale(8, 15, 20);
     s.sound('music', 5); s.sound('squeak', 13); s.sound('cheer', 27.6);
   },
 };
