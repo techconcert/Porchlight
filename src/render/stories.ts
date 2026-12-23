@@ -25,6 +25,8 @@ const PUFF: Record<Puff['kind'], { colour: number; n: number; rise: number; spre
   wisp: { colour: 0xbfe07a, n: 3, rise: 0.16, spread: 0.05, size: 0.03, life: 1.3, alpha: 0.55 },
   // a soft wisp off warm water: large, faint, drawn upwards
   steam: { colour: 0xf4f8fa, n: 1, rise: 0.42, spread: 0.06, size: 0.11, life: 3.6, alpha: 0.5, tall: 1.9 },
+  // one soft body of whirling sand: overlapping many of them (with `size` growing upwards) makes a dust devil
+  sand: { colour: 0xb47a3c, n: 1, rise: 0.05, spread: 0.02, size: 0.1, life: 0.9, alpha: 0.48 },
 };
 /** Every story geometry has the glow attribute, so that any two can be merged. */
 const withGlow = (g: BufferGeometry): BufferGeometry => {
@@ -338,12 +340,12 @@ export function createStories(scene: Scene, groundAt: (x: number, y: number) => 
     idle.of.forEach((s, i) => {
       const p = pose(s.prop, s.v, clock, 0, true), y0 = heightAt(s.spot.x, s.spot.z);
       for (const r of idle!.rigs) if (r.name.startsWith(`${i} `)) posePart(r, s.spot, y0, p.parts[r.name.slice(`${i} `.length)]);
-      for (const f of p.puffs) { const [X, Z] = toWorld(s.spot, f.x, f.z); addPuff(X, y0 + f.y, Z, clock - f.t0, f.kind, f.t0 * 7); }
+      for (const f of p.puffs) { const [X, Z] = toWorld(s.spot, f.x, f.z); addPuff(X, y0 + f.y, Z, clock - f.t0, f.kind, f.t0 * 7, f.size); }
     });
   }
 
   let nPuffs = 0;
-  const addPuff = (x: number, y: number, z: number, age: number, kind: Puff['kind'], salt: number) => {
+  const addPuff = (x: number, y: number, z: number, age: number, kind: Puff['kind'], salt: number, size = 1) => {
     const k = PUFF[kind], u = age / k.life;
     if (u < 0 || u >= 1) return;
     colour.set(k.colour);
@@ -351,7 +353,7 @@ export function createStories(scene: Scene, groundAt: (x: number, y: number) => 
       const a = salt * 2.4 + (i / k.n) * Math.PI * 2;
       o.position.set(x + Math.cos(a) * k.spread * u, y + k.rise * u + (i % 2) * 0.03, z + Math.sin(a) * k.spread * u);
       o.rotation.set(0, 0, 0);
-      o.scale.setScalar(k.size * (0.45 + 0.9 * Math.sqrt(u)) * (i % 2 ? 0.8 : 1)); // grows as it goes, and fades
+      o.scale.setScalar(size * k.size * (0.45 + 0.9 * Math.sqrt(u)) * (i % 2 ? 0.8 : 1)); // grows as it goes, and fades
       if (k.tall) { o.rotation.z = 0.35 * Math.sin(salt * 3.1 + u * 4); o.scale.x *= 0.75; o.scale.y *= k.tall; }
       o.updateMatrix();
       fade.setX(nPuffs, k.alpha * Math.min(1, u * 8) * Math.min(1, (1 - u) * 1.8));
@@ -409,7 +411,7 @@ export function createStories(scene: Scene, groundAt: (x: number, y: number) => 
     }
     for (const f of p.puffs) {
       const [X, Y, Z] = world(f.x, f.z);
-      addPuff(X, Y + f.y, Z, s.t - f.t0, f.kind, f.t0 * 7);
+      addPuff(X, Y + f.y, Z, s.t - f.t0, f.kind, f.t0 * 7, f.size);
     }
     for (const say of p.says) {
       const a = p.actors[say.actor]!, r = sc.rigs.find((x) => !x.part && x.name === say.actor)!;

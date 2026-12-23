@@ -199,7 +199,7 @@ export interface ActorPose {
 }
 type Vec = [number, number, number];
 export interface PartPose { turn: Vec; move: Vec; scale: number; visible: boolean; follow?: { on: string; at: Vec } }
-export interface Puff { x: number; y: number; z: number; t0: number; kind: PuffKind }
+export interface Puff { x: number; y: number; z: number; t0: number; kind: PuffKind; size?: number }
 export interface Say { actor: string; mood: Mood; t0: number }
 export interface Pose { actors: Record<string, ActorPose>; parts: Record<string, PartPose>; puffs: Puff[]; says: Say[]; sounds: { name: StorySound; t0: number }[] }
 /** Seconds a mood bubble shows. */
@@ -276,7 +276,7 @@ export function pose(prop: StoryProp, seed: number, t: number, entry = Math.PI /
     entry: (d = rim, side = 0) => [n * d - c * side, c * d + n * side],
     rnd: (k) => { const x = Math.sin((seed + 1) * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); },
     actor, part,
-    puff: (x, y, z, t0, kind) => { if (t >= t0 && t < t0 + 1.6) puffs.push({ x, y, z, t0, kind }); },
+    puff: (x, y, z, t0, kind, size) => { if (t >= t0 && t < t0 + 1.6) puffs.push({ x, y, z, t0, kind, size }); },
     sound: (name, t0) => { if (t >= t0) sounds.push({ name, t0 }); },
   };
   prop.idle?.(stage, t);

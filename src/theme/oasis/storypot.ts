@@ -7,7 +7,7 @@ import { oasisCast } from './cast';
 import { shrub } from './storyshrub';
 
 const child = oasisCast[1]!, potter = oasisCast[3]!, trader = oasisCast[5]!;
-const CLAY = col(0xc4552e), CLAYD = col(0x8e3a22), CREAM = col(0xf7ecd2), TEAL = col(0x1f8a80), SAND = col(0xe6c58c), STONE = col(0xc2a57c), FUR = col(0xeab46c), PALE = col(0xfff4e0), EAR = col(0xf0a090), DARK = col(0x2a1a14);
+const CLAY = col(0xc4552e), CLAYD = col(0x8e3a22), CREAM = col(0xf7ecd2), TEAL = col(0x1f8a80), SAND = col(0xe6c58c), STONE = col(0xc2a57c), FUR = col(0xdc8c3e), PALE = col(0xfff4e0), EAR = col(0x5c2c22), DARK = col(0x2a1a14);
 /** How far the jar sits in the sand at rest, and how tall it stands. */
 const SUNK = 0.24, TALL = 0.34, DOWN = 0.6;
 

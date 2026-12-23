@@ -82,14 +82,14 @@ export const pigeonPost: StoryProp = {
     if (t >= 13.4) p.at(SHED[0], SHED[1], 0.5, 13.4).lift(0, 0.01, 0.9).lift(13.4, 13.9, ROOF);
     if (t >= 22.8) p.ride('post', 22.8, 30, [0, 0.17, 0.16]);
     // the pigeon: down from the loft to the parcel, up with a struggle, over to the shed, and home looking pleased
-    const a = s.actor('sitter'), perch: Point = [LOFT[0], LOFT[1] + 0.25];
-    a.at(perch[0], perch[1], 0).lift(0, 0.01, 0.48).look(stand[0], stand[1], 4).say('question', 5.6).hide(6.4, 16.8).lift(6, 6.4, 0.3);
+    const a = s.actor('sitter'), perch: Point = [LOFT[0], LOFT[1] + 0.18];
+    a.at(perch[0], perch[1], 0).lift(0, 0.01, 0.445).look(stand[0], stand[1], 4).say('question', 5.6).hide(6.4, 16.8).lift(6, 6.4, 0.3);
     if (t >= 16.8) a.look(sx, 2, 16.8).say('music', 17.6);
     const w = s.actor('flyer').hide(0, 6.4).hide(16.8, 30);
     if (t >= 6.4 && t < 16.8) {
-      w.at(perch[0], perch[1], 0, 6.4).lift(0, 0.01, 0.48).walk(6.4, 7.6, [perch, [0, 0.24]]).lift(6.4, 7.6, TABLE + 0.2);
+      w.at(perch[0], perch[1], 0, 6.4).lift(0, 0.01, 0.445).walk(6.4, 7.6, [perch, [0, 0.24]]).lift(6.4, 7.6, TABLE + 0.2);
       w.walk(8.6, 13.2, [[0, 0.24], by, [-0.15, 0.5], SHED]).lift(8.6, 10, 0.72).lift(10, 11, 0.55).lift(11, 12.4, 0.95);
-      w.walk(14, 16.6, [SHED, [0, 0.4], perch]).lift(14.6, 16.6, 0.48);
+      w.walk(14, 16.6, [SHED, [0, 0.4], perch]).lift(14.6, 16.6, 0.445);
     }
     for (let k = 0; k < 3; k++) s.puff(SHED[0] - 0.15 + k * 0.15, ROOF + 0.05, SHED[1] + 0.1, 13.9 + k * 0.08, 'dust');
     s.sound('hoot', 5.6); s.sound('whoosh', 8.6); s.sound('thud', 13.9); s.sound('squeak', 17.6);
