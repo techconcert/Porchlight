@@ -67,8 +67,8 @@ export function thin(P: readonly V3[], closed: boolean, slack = FAR_SLACK): numb
 export interface Hole { q: [number, number][]; box: [number, number, number, number]; /** the flashing collar loop (chimney): world xz points */ ring?: [number, number][]; /** the valley line where a dormer roof meets the main roof (flashing) */ valley?: [number, number][]; /** centre */ c: [number, number] }
 export interface Surf { pos: V3[]; hl: number[]; tris: [number, number, number][]; holes: Hole[]; /** surface coordinates of each triangle's corners (see `TILE_W`) */ uv: [number, number][][]; /** vertices buried in the main roof (the back of a dormer roof): no fascia on edges between two of them */ bur: Set<number>; /** the dormer roofs' own vertices: their fascia is slimmer */ small: Set<number>; /** vertices of tower cones: their facets are no ridges */ cone: Set<number>; /** grid vertex of each triangle */ own: number[]; }
 
-/** Only the Bay's cell templates draw dormer walls and brick stacks (the others have neither: theme/bay/kit/roof.ts `dormerWanted`, smoke louvres), so only its roofs carry dormer roofs and flashing. */
-const hasDormers = () => theme().id === 'bay';
+/** Only the Bay's and Cloudrest's cell templates draw dormer walls and brick stacks (the others have neither: theme/bay/kit/roof.ts `dormerWanted`, smoke louvres), so only their roofs carry dormer roofs and flashing. */
+const hasDormers = () => theme().id === 'bay' || theme().id === 'cloudrest';
 
 /** Sample every roof corner of the building and weld the patches into one indexed surface (triangles face up). */
 export function weldSurface(cells: readonly RoofCellInfo[], warps: readonly Warp[], tier: number, tw = 0.16): Surf {

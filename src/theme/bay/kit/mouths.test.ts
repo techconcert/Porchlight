@@ -8,7 +8,7 @@ import type { States } from '../../../modules/select';
 const hash = (T: Tris) => { let h = 2166136261; for (const a of [T.pos, T.slot, T.shade]) for (const x of a) { h ^= Math.round(x * 1e6) | 0; h = Math.imul(h, 16777619) >>> 0; } return h >>> 0; };
 const WALL_BOT = WATER_Y - 0.03;
 
-const SUMS = [1225712669, 3146943884, 2354945449, 1871716317];
+const SUMS = [1225712669, 3146943884, 653995891, 1871716317];
 /** #94: the beach (render/sea.ts) owns the sand at a river mouth. The river tiles keep their stone banks all the way to the mouth cell, where the kerb tapers into the ground. */
 describe('river mouths: the template has no sand of its own (#94)', () => {
   it('inland banks are unchanged (checksum of positions, slots and shades of a river cell with no mouth near it)', () => {

@@ -109,7 +109,8 @@ await page.evaluate(() => { window.porchlight.clock.speed = 0; });
 await at(11);
 
 // --- demolish: a tap on the deck takes the bridge down, the tool ties it again; breaking the ground under an end removes it
-await page.evaluate(() => window.porchlight.peds.reset(3)); // (everyone home: a tap on a resident follows them instead)
+// (everyone home and staying there: a tap on a resident follows them instead)
+await page.evaluate(() => { const { peds } = window.porchlight; peds.reset(3); peds.update = () => {}; });
 const deck = await page.evaluate(async () => { const { bridgeShape } = await import('/src/town/bridges.ts'); const { grid, occ } = window.porchlight, b = occ.bridges[0], pts = bridgeShape(grid, occ, b.a, b.b).pts, p = pts[Math.floor(pts.length / 2)]; return [p.x, p.h, -p.y]; });
 await above(mid, 22);
 await tool('demolish'); await click(deck);
@@ -120,6 +121,7 @@ await tool('lower'); await click(ends.a);
 s = await state();
 check(s.bridges === 0 && s.sound, `breaking the land under an end removes the bridge (${s.bridges}), town stays sound`);
 await shot('s7-end-broken');
+await page.evaluate(() => { delete window.porchlight.peds.update; });
 await tool('raise'); await click(ends.a); await tool('bridge'); await click(ends.a); await click(ends.b);
 
 // --- generate, then split an island in two
