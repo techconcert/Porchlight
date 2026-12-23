@@ -59,7 +59,7 @@ export const tiltingPost: StoryProp = {
     },
     arm(b) { // the beam, the shield to strike and the sandbag that answers
       rod(b, [0, ARM, -REACH], [0, ARM, REACH], 0.075, mulc(OAK, 1.2));
-      for (const [r, c, d] of [[0.19, RED, 0], [0.13, WHITE, 0.014], [0.065, RED, 0.028]] as const) ball(b, [-d, ARM - 0.05, REACH], [0.035, r, r * 0.9], c, 4, 10);
+      for (const [r, c, d] of [[0.19, RED, 0], [0.13, WHITE, 0.014], [0.065, RED, 0.028]] as const) for (const face of d ? [-d, d] : [0]) ball(b, [face, ARM - 0.05, REACH], [0.035, r, r * 0.9], c, 4, 10);
       rod(b, [0, ARM, -REACH], [0, ARM - 0.14, -REACH], 0.022, DARK);
       ball(b, [0, ARM - 0.24, -REACH], [0.11, 0.14, 0.11], SACK, 4, 9);
       ball(b, [0, ARM - 0.1, -REACH], [0.045, 0.035, 0.045], mulc(SACK, 0.7), 2, 7);
