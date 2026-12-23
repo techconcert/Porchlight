@@ -206,6 +206,9 @@ function poseBeast(bones: Bone[], rest: Rigged, p: ActorPose, t: number): void {
   bones[2]!.rotation.y = (1 - walk) * (1 - graze) * Math.sin(t * 0.8) * 0.35;
   for (const [i, k] of [[10, 1 / 3], [11, 2 / 3]] as const) bones[i]!.rotation.set(bones[2]!.rotation.x * k, bones[2]!.rotation.y * k, 0);
   bones[3]!.rotation.y = Math.sin(walk > 0 ? phase * 0.8 : t * 2) * 0.22;
+  // spread wings beat while off the ground (bones 8 and 9, the left and right one)
+  const flap = clamp01(p.y / 0.1) * (0.15 + 0.75 * Math.sin(t * 13));
+  bones[8]!.rotation.z = -flap; bones[9]!.rotation.z = flap;
 }
 
 interface Skinned { mesh: SkinnedMesh; rigs: { name: string; part: boolean; rig: Rigged; bones: Bone[] }[] }
