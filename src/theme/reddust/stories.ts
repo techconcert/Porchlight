@@ -135,10 +135,17 @@ const supplyDrop: StoryProp = {
 // ---------------------------------------------------------------------------------------------- odd little hatch
 const HY = 0.17, HR = 0.25, HZ = 0.1;
 const LIME = col(0x8ee03c), ROCK = col(0x8a5440);
-/** A craggy boulder: a lumpy ball, banded like the rock round it. */
+/** A weathered rock like the world's own mesas: flat beds laid one on another, each with a ragged rounded edge and a shade of its own. */
 function boulder(b: Builder, x: number, z: number, r: number, h: number, lod: number, k: number): void {
-  const R = lod === 2 ? 3 : lod ? 4 : 5, C = lod === 2 ? 4 : lod ? 7 : 9;
-  b.add(Array.from({ length: R + 1 }, (_, i) => Array.from({ length: C }, (_, j): V => { const th = (i / R) * Math.PI * 0.62, a = (j / C) * TAU, q = 1 + Math.sin(th) * (0.17 * Math.sin(a * 3 + k + th * 4) + 0.1 * Math.sin(a * 5 - th * 7 + k)); return [x + Math.sin(th) * Math.cos(a) * r * q, h * ((Math.cos(th) + 0.36) / 1.36) * (1 + 0.06 * Math.sin(a * 4 + k) * Math.sin(th)) - 0.008, z + Math.sin(th) * Math.sin(a) * r * q]; })), (i, j) => mulc(ROCK, (i % 2 ? 1.08 : 0.86) * (1 + 0.07 * Math.sin(j * 2.3 + k))), { wrapJ: true, inside: [x, 0, z] });
+  const n = r > 0.2 ? 3 : 2, step = h / n, C = lod === 2 ? 6 : lod ? 10 : 15;
+  const profile: [number, number][] = lod === 2 ? [[1, -0.05], [0.95, 0.9], [0, 1]] : [[0.94, -0.05], [1.04, 0.35], [0.98, 0.8], [0.84, 1], [0, 1.04]];
+  for (let i = 0; i < n; i++) {
+    const w = r * (1 - 0.17 * i), cx = x + 0.025 * Math.sin(k * 2 + i * 2.4) * i, cz = z + 0.025 * Math.cos(k + i * 1.9) * i, tone = mulc(ROCK, [0.9, 1.18, 1.02][i]!);
+    b.add(profile.map(([f, y]) => Array.from({ length: C }, (_, j): V => {
+      const a = (j / C) * TAU, q = w * f * (1 + 0.15 * Math.sin(a * 3 + k + i * 2) + 0.09 * Math.sin(a * 5 - k * 2 + i));
+      return [cx + Math.cos(a) * q, step * (i + y * (1 + 0.12 * Math.sin(a * 2 + k + i))), cz + Math.sin(a) * q * 0.86];
+    })), (row) => mulc(tone, row >= profile.length - 2 ? 1.28 : 1), { wrapJ: true, inside: [cx, step * (i + 0.4), cz] });
+  }
 }
 function collar(b: Builder, lod: number): void {
   const n = lod === 2 ? 8 : lod ? 12 : 18;
@@ -225,7 +232,9 @@ const oddHatch: StoryProp = {
 };
 
 // ---------------------------------------------------------------------------------------------- golf tee
-const TEE: Point = [-0.5, 0.45], DOME: Point = [0.55, -0.6], DR = 0.4, BR = 0.045;
+const TEE: Point = [-0.5, 0.45], DOME: Point = [0.55, -0.6], DR = 0.4, BR = 0.065;
+/** Where the ball strikes the dome: high on the side the camera sees. */
+const HIT_AT: V = [DOME[0] - DR * 0.42, 0.06 + DR * 0.92 * 0.8 + BR, DOME[1] + DR * 0.45];
 /** A silver-white pressure dome on a graphite ring, seamed, with a lamp on top: what the ball pings off. */
 function domelet(b: Builder, lod: number): void {
   const [x, z] = DOME, n = lod === 2 ? 6 : lod ? 12 : 24, R = lod === 2 ? 2 : lod ? 4 : 8;
@@ -251,8 +260,8 @@ function teeing(b: Builder, lod: number): void {
 }
 /** The club, held at its grip (the origin): a shaft down and forward to a fat head. */
 function club(b: Builder): void {
-  rod(b, [0, 0.02, 0], [0, -0.13, 0.11], 0.018, STEEL);
-  ball(b, [0.02, -0.14, 0.12], [0.05, 0.026, 0.032], GOLD, 5, 9);
+  rod(b, [0, 0.03, 0], [0, -0.17, 0.17], 0.026, STEEL);
+  ball(b, [0.03, -0.18, 0.18], [0.08, 0.04, 0.05], GOLD, 5, 9);
 }
 /** The fetch rover: a low orange tray on four fat wheels with a camera mast and a scoop, facing +z. */
 function fetcher(b: Builder, lod: number): void {
@@ -269,7 +278,14 @@ const golfTee: StoryProp = {
   icon: icon('M10 21V3l8 3-8 4M6 21h9M16 17.5a1 1 0 1 0 2 0 1 1 0 0 0-2 0z'),
   build(b, { lod }) { teeing(b, lod); domelet(b, lod); },
   moving: {
-    ball(b) { ball(b, [TEE[0] + 0.2, 0.05 + BR, TEE[1]], BR, WHITE, 5, 8); },
+    ball(b) { ball(b, [TEE[0] + 0.2, 0.05 + BR, TEE[1]], BR, WHITE, 6, 10); },
+    // the flight's trail (three fading copies) and the star where it strikes
+    ...Object.fromEntries([0.8, 0.62, 0.46].map((k, i) => [`trail${i}`, (b: Builder) => { b.glow = 0.5; ball(b, [TEE[0] + 0.2, 0.05 + BR, TEE[1]], BR * k, WHITE, 4, 7); b.glow = 0; }])),
+    ping(b) {
+      const [px, py, pz] = HIT_AT; b.glow = 1;
+      for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU, r = i % 2 ? 0.17 : 0.27; rod(b, [px + Math.cos(a) * 0.08, py + Math.sin(a) * 0.08, pz + 0.04], [px + Math.cos(a) * r, py + Math.sin(a) * r, pz + 0.04], 0.04, GOLD, 0.1); }
+      b.glow = 0;
+    },
   },
   cast: { golfer: { person: redCast[0]! }, pal: { person: redCast[1]! }, rover: { thing: (b) => fetcher(b, 0) }, iron: { thing: club } },
   play(s, t) {
@@ -277,16 +293,19 @@ const golfTee: StoryProp = {
     const g = s.actor('golfer'), pal = s.actor('pal'), stand: Point = [x + 0.02, z + 0.06];
     g.walk(0.2, 4, [s.entry(), [x + 0.1, z + 0.4], stand]).look(home[0], home[2], 4).hold('iron', 0, 30);
     // two waggles, a long look, and the swing: a full turn with a hop
-    g.pose('point', 4.8, 5.4).pose('point', 5.8, 6.4).pose('reach', 7, 8.6).spin(8.6, 9.1, 1).hop(8.7, 1);
+    g.pose('point', 4.8, 5.4).pose('point', 5.8, 6.4).pose('reach', 7, 8.8).pose('cheer', 8.9, 10.6).hop(8.9, 1);
     pal.walk(0.6, 4.4, [s.entry(undefined, 0.4), [0.3, 0.75]]).look(x, z, 4.4);
-    // the ball: a slow tall arc, over everything, ping off the top of the dome, up again and down behind it
-    const top: V = [DOME[0], 0.06 + DR * 0.92 + 0.05 + BR, DOME[1]], land: V = [-0.02, BR, -0.78];
-    const arc = (a: V, c: V, t0: number, t1: number, h: number): V => { const u = Math.min(1, Math.max(0, (t - t0) / (t1 - t0))); return [a[0] + (c[0] - a[0]) * u, a[1] + (c[1] - a[1]) * u + 4 * h * u * (1 - u), a[2] + (c[2] - a[2]) * u]; };
+    // the ball: a slow arc that stays in the picture, ping off the dome's near side, up again and down behind it
+    const land: V = [-0.02, BR, -0.78];
+    const arc = (a: V, c: V, t0: number, t1: number, h: number, at: number): V => { const u = Math.min(1, Math.max(0, (at - t0) / (t1 - t0))); return [a[0] + (c[0] - a[0]) * u, a[1] + (c[1] - a[1]) * u + 4 * h * u * (1 - u), a[2] + (c[2] - a[2]) * u]; };
     const rest: Point = [land[0], land[2]];
-    const p = t < 8.9 ? home : t < 13.4 ? arc(home, top, 8.9, 13.4, 1.25) : t < 16 ? arc(top, land, 13.4, 16, 0.55) : t < 23.8 ? arc(land, land, 16, 17, 0.16) : home;
-    s.sound('whoosh', 8.9); s.sound('bonk', 13.4); s.puff(top[0], top[1], top[2], 13.4, 'spark'); s.puff(land[0], 0.02, land[2], 16, 'dust');
-    g.look(DOME[0], DOME[1], 9.4).say('question', 10).say('alarm', 13.5);
-    pal.look(DOME[0], DOME[1], 9.4).say('happy', 9.8).say('alarm', 13.6).hop(13.6, 1);
+    const fly = (at: number): V => at < 8.9 ? home : at < 12.4 ? arc(home, HIT_AT, 8.9, 12.4, 0.7, at) : at < 15.2 ? arc(HIT_AT, land, 12.4, 15.2, 0.6, at) : at < 23.8 ? arc(land, land, 15.2, 16.4, 0.16, at) : home;
+    const p = fly(t);
+    [0.22, 0.44, 0.66].forEach((lag, i) => { const q = fly(t - lag); s.part(`trail${i}`).hide(0, 8.9 + lag).hide(15.2, 30).move(0, 0, q[0] - home[0], q[1] - home[1], q[2] - home[2]); });
+    s.part('ping').hide(0, 12.4).hide(13.9, 30);
+    s.sound('whoosh', 8.9); s.sound('bonk', 12.4); s.puff(HIT_AT[0], HIT_AT[1], HIT_AT[2], 12.4, 'spark'); s.puff(land[0], 0.02, land[2], 15.2, 'dust');
+    g.look(DOME[0], DOME[1], 9.4).say('question', 10.6).say('alarm', 12.5);
+    pal.look(DOME[0], DOME[1], 9.4).say('happy', 9.8).say('alarm', 12.6).hop(12.6, 1);
     // the rover trundles in, scoops the ball up and brings it back to the tee
     const r = s.actor('rover'), grab: Point = [rest[0], rest[1] + 0.21], drop: Point = [home[0] + 0.22, home[2]];
     r.walk(16.4, 19.6, [s.entry(), [0.75, 0.1], [rest[0], 0.05], grab]).look(rest[0], rest[1], 19.6).hop(20, 1)
@@ -382,11 +401,23 @@ function scope(b: Builder, lod: number): void {
   drum(b, [x + 0.05, z + 0.36], 0, 0.11, 0.075, DARK, n);
   b.glow = 0.8; ball(b, [x + 0.05, 0.14, z + 0.36], 0.05, GOLD, lod === 2 ? 3 : 5, lod === 2 ? 5 : 8); b.glow = 0;
 }
-/** A lumpy rock with glowing cracks, its foot at the origin of the landing spot. */
+/** A dark pitted rock with glowing cracks, its foot at the origin of the landing spot. */
 function meteor(b: Builder): void {
-  const [x, z] = HIT, R = 8, C = 14;
-  b.glow = 0.7;
-  b.add(Array.from({ length: R + 1 }, (_, i) => Array.from({ length: C }, (_, j): V => { const th = (i / R) * Math.PI, a = (j / C) * TAU, q = 1 + Math.sin(th) * 0.2 * Math.sin(a * 3 + th * 5); return [x + Math.sin(th) * Math.cos(a) * 0.13 * q, 0.11 + Math.cos(th) * 0.11, z + Math.sin(th) * Math.sin(a) * 0.13 * q]; })), (i, j) => ((i * 3 + j * 5) % 7 < 2 ? col(0xffd040) : (i + j) % 3 ? HOT : col(0xc83a10)), { wrapJ: true, inside: [x, 0.11, z] });
+  const [x, z] = HIT, R = 12, C = 18;
+  const unit = (th: number, a: number): V => [Math.sin(th) * Math.cos(a), Math.cos(th), Math.sin(th) * Math.sin(a)];
+  const PITS: V[] = [unit(0.5, 1.4), unit(1.2, 0.3), unit(1.3, 2.3), unit(0.9, 4.2), unit(1.9, 1.4), unit(1.5, 5.4), unit(2.2, 3.3)];
+  const pit = (d: V) => Math.max(0, ...PITS.map((p) => (d[0] * p[0] + d[1] * p[1] + d[2] * p[2] - 0.89) / 0.11));
+  /** The surface in direction d, `out` proud of it: lumpy, with a bowl at each pit. */
+  const at = (d: V, out = 0): V => {
+    const q = 1 + 0.13 * Math.sin(d[0] * 5 + d[1] * 3) * Math.sin(d[2] * 4 + 1) - 0.17 * Math.sin(Math.PI * Math.min(1, pit(d))) ** 0.5 * (pit(d) > 0.2 ? 1 : 0.5) + out;
+    return [x + d[0] * 0.135 * q, 0.11 + d[1] * 0.11 * q, z + d[2] * 0.125 * q];
+  };
+  b.add(Array.from({ length: R + 1 }, (_, i) => Array.from({ length: C }, (_, j): V => at(unit((i / R) * Math.PI, (j / C) * TAU)))), (i, j) => mulc(col(0x5c4a46), pit(unit((i / R) * Math.PI, (j / C) * TAU)) > 0.35 ? 0.55 : 0.9 + 0.14 * Math.sin(i * 3.1 + j * 1.7)), { wrapJ: true, inside: [x, 0.11, z] });
+  // forking cracks that run over it, hot in the middle
+  b.glow = 0.9;
+  for (const [th, a, dth, da] of [[0.15, 0, 0.27, 0.12], [0.45, 2.7, 0.22, -0.3], [0.6, 4.9, 0.24, 0.25], [1.2, 1.3, 0.05, 0.36], [1.5, 3.5, -0.12, 0.34], [1.1, 5.6, 0.2, 0.22]] as const) {
+    sweep(b, Array.from({ length: 7 }, (_, i): V => at(unit(th + dth * i * 0.75, a + da * i * 0.75 + (i % 2 ? 0.14 : -0.1)), 0.035)), circleSec(0.011, 4), (t) => (t < 0.55 ? col(0xffd040) : HOT), { up: [0, 0, 1], scale: (t) => 1.15 - 0.8 * t });
+  }
   b.glow = 0;
 }
 /** The fiery tail, streaming up and back from the rock. */
@@ -399,7 +430,7 @@ function tail(b: Builder): void {
 /** The little crater it leaves: a ring of thrown-up dust. */
 function crater(b: Builder): void {
   const [x, z] = HIT, n = 24;
-  b.add([[0.1, 0.008], [0.17, 0.02], [0.22, 0.065], [0.3, 0.002]].map(([r, y], i) => Array.from({ length: n }, (_, j): V => { const a = (j / n) * TAU, q = 1 + 0.1 * Math.sin(a * 5) * (i > 1 ? 1 : 0.3); return [x + Math.cos(a) * r! * q, y!, z + Math.sin(a) * r! * q]; })), (i) => col(i < 2 ? 0x3a2018 : i === 2 ? 0xc8805a : 0x9a5c40), { wrapJ: true, out: [0, 1, 0] });
+  b.add([[0.1, 0.008], [0.17, 0.02], [0.22, 0.065], [0.3, 0.002]].map(([r, y], i) => Array.from({ length: n }, (_, j): V => { const a = (j / n) * TAU, q = 1 + 0.1 * Math.sin(a * 5) * (i > 1 ? 1 : 0.3); return [x + Math.cos(a) * r! * q, y!, z + Math.sin(a) * r! * q]; })), (i) => col(i < 2 ? 0x5e3424 : i === 2 ? 0xc8805a : 0x9a5c40), { wrapJ: true, out: [0, 1, 0] });
 }
 const meteorWatch: StoryProp = {
   id: 'meteorwatch', label: 'Meteor watch', cells: 1, where: 'land', rest: [80, 170], length: 30, hours: [[20, 5]],
