@@ -1,87 +1,10 @@
-// The Bay's sandcastle and kite spot (R15 #222).
-import { CREATURES } from '../creatures';
+// The Bay's kite spot (R15 #222).
 import { beam, col, mulc, type Builder, type V } from '../geo';
 import type { Point, StoryProp } from '../stories';
 import { bayCast } from './cast';
 import { ball, icon, put, ramp, rod, CREAM, MINT, PINK, RED, TAU, WOOD, YELLOW } from './storykit';
 
 const person = (k: number) => bayCast[k]!;
-
-// ---------------------------------------------------------------------------------------------- sandcastle
-const WET = col(0xd69c4e), WETTER = col(0xb98040), POLE: V = [0, 0.5, -0.1];
-/** A turret on the ground: a tapering drum, battlements and a dark window. */
-function turret(b: Builder, x: number, z: number, r: number, h: number): void {
-  beam(b, [x, 0, z], [x, h, z], r * 2, r * 2, r * 0.95, (u) => (u < 0.18 ? WETTER : WET), { up: [0, 0, 1], scale: (u) => 1.18 - 0.22 * u });
-  for (let k = 0; k < 6; k++) { const a = (k / 6) * TAU + 0.5; ball(b, [x + Math.sin(a) * r * 0.75, h + 0.015, z + Math.cos(a) * r * 0.75], [r * 0.27, r * 0.34, r * 0.27], WET, 3, 6); }
-  ball(b, [x, h * 0.55, z + r * 0.99], [r * 0.2, r * 0.32, r * 0.1], col(0x6a4420), 3, 6);
-}
-function flag(b: Builder, [x, y, z]: V, k = 1): void {
-  rod(b, [x, y, z], [x, y + 0.34 * k, z], 0.022 * k, WOOD);
-  b.add([[[x, y + 0.34 * k, z], [x + 0.22 * k, y + 0.28 * k, z + 0.02]], [[x, y + 0.2 * k, z], [x + 0.22 * k, y + 0.27 * k, z + 0.02]]], () => RED, { out: [0, 0, 1] });
-}
-const CRABT: V = [0.62, 0, 0.14];
-export const sandcastle: StoryProp = {
-  id: 'sandcastle', label: 'Sandcastle', cells: 1, where: 'beach', rest: [60, 140], length: 36, hours: [[9, 19]], seasons: ['spring', 'summer', 'autumn'], weather: ['clear', 'windy'],
-  icon: icon('M3 21V11h3v2h2v-2h3V9h2v2h3v-1h0v3h2v-2h3v10H3zM11 9V3l5 2-5 2M10 21v-4a2 2 0 0 1 4 0v4'),
-  build(b, { lod }) {
-    ball(b, [-0.06, -0.012, 0.02], [0.95, 0.022, 0.72], col(0xf3dca4), 2, lod ? 12 : 20);
-    ball(b, [0, 0, -0.1], [0.54, 0.06, 0.42], WET, 3, lod ? 10 : 16);
-    turret(b, 0, -0.1, 0.17, 0.5);
-    for (const [x, z] of [[-0.3, 0.1], [0.3, 0.1]] as const) turret(b, x, z, 0.095, 0.24);
-    beam(b, [-0.3, 0.08, 0.1], [0.3, 0.08, 0.1], 0.08, 0.16, 0.03, () => WET);
-    ball(b, [0, 0.05, 0.145], [0.06, 0.085, 0.02], col(0x6a4420), 3, 8);
-    // bucket, spade and shells
-    beam(b, [-0.66, 0, 0.22], [-0.66, 0.19, 0.22], 0.17, 0.17, 0.08, () => col(0x3a8ad8), { up: [0, 0, 1], scale: (u) => 0.75 + 0.3 * u });
-    ball(b, [-0.66, 0.195, 0.22], [0.09, 0.018, 0.09], YELLOW, 2, 9);
-    rod(b, [-0.55, 0.02, 0.42], [-0.34, 0.035, 0.47], 0.03, RED);
-    ball(b, [-0.3, 0.025, 0.48], [0.07, 0.018, 0.055], RED, 3, 8);
-    if (lod < 2) for (const [x, z, c] of [[0.2, 0.42, PINK], [-0.05, 0.5, CREAM], [0.46, -0.45, CREAM]] as const) ball(b, [x, 0.02, z], [0.045, 0.022, 0.04], c, 3, 7);
-  },
-  moving: {
-    flag(b) { flag(b, POLE, 1.25); },
-    left(b) { turret(b, -0.34, -0.34, 0.11, 0.36); },
-    right(b) { turret(b, 0.34, -0.34, 0.11, 0.36); },
-    crabtower(b) { turret(b, CRABT[0], CRABT[2], 0.16, 0.2); },
-    wave(b) { for (let k = 0; k < 9; k++) ball(b, [-0.8 + k * 0.2, 0.02, 0.62 + (k % 2) * 0.06], [0.17, 0.04 + (k % 3) * 0.008, 0.12], k % 3 ? col(0x7cc8e0) : col(0xd8f2f8), 3, 8); },
-  },
-  cast: { girl: { person: person(1), coat: 0xe8607a }, boy: { person: person(1), coat: 0x3fa06a }, crab: { beast: CREATURES.crab, scale: 1.9 } },
-  play(s, t) {
-    const sx = Math.sign(s.entry()[0]) || 1;
-    const G: Point = [-0.62 * sx, -0.3], B: Point = [sx * 0.66, -0.34];
-    const girl = s.actor('girl').walk(0.2, 3, [s.entry(2.4, -0.3), [-sx * 0.2, -0.85], G]).look(0, -0.1, 3).pose('crouch', 3.4, 9.6).pose('eat', 3.6, 9.4).say('happy', 9.8).hop(10, 2);
-    const boy = s.actor('boy').walk(0.8, 3.4, [s.entry(2.4, 0.3), B]).look(0, -0.1, 3.4).pose('crouch', 4, 10).pose('eat', 4.2, 9.8).hop(10.4, 2);
-    // two new turrets rise under their hands
-    const up = (name: string, a0: number, a1: number, d0: number, d1: number) => s.part(name).hide(0, a0).hide(d1, 36).scale(-1, -1, Math.max(0.05, ramp(t, a0, a1) - ramp(t, d0, d1)));
-    up('left', 4.2, 8, 30.6, 31.6); up('right', 5.2, 9, 30.8, 31.8);
-    for (let k = 4; k < 9; k += 0.8) { s.puff(-0.34, 0.12, -0.34, k, 'dust'); s.puff(0.34, 0.12, -0.34, k + 0.4, 'dust'); }
-    // the crab: sideways across the beach, up to the flag, and it is his
-    const AT: Point = [sx * 0.02, 0.4];
-    const crab = s.actor('crab').walk(8, 11.5, [s.entry(2.4, 0.2), [sx * 0.7, 0.62], AT]).look(AT[0], 3, 11.5).hop(11.8, 2)
-      .walk(12.4, 13.4, [[0, 0.2], [0, 0.04]]).lift(12.4, 13.4, 0.5);
-    s.part('flag').follow('crab', 13.8, 31.4, [0.1, 0.13, 0.03]);
-    crab.walk(14.6, 15.6, [[sx * 0.2, 0.5]]).lift(14.6, 15.6, 0);
-    // the chase, the flag bobbing round the castle
-    const ring = (from: number, n: number): Point[] => Array.from({ length: n }, (_, i): Point => { const a = from + sx * i * (TAU / 10); return [Math.sin(a) * 0.98, Math.cos(a) * 0.78 - 0.1]; });
-    const a0 = sx * 0.3;
-    crab.walk(15.8, 21.6, [...ring(a0, 12), [sx * 1.02, 0.16]]);
-    girl.say('alarm', 13.6).hop(13.6, 2).walk(16.4, 22, [...ring(a0, 9), [-sx * 0.3, 0.72]]).pose('reach', 16.6, 21.6).look(CRABT[0] * sx, CRABT[2], 22);
-    boy.say('alarm', 14).hop(14, 1).walk(16.8, 22, [[sx * 1.0, 0.55]]).look(CRABT[0] * sx, CRABT[2], 22).say('question', 20);
-    // they give in and build him a tower of his own
-    girl.walk(22.6, 23.4, [[CRABT[0] * sx - sx * 0.1, 0.55]]).look(CRABT[0] * sx, CRABT[2], 23.4).pose('crouch', 23.4, 26.6).pose('eat', 23.4, 26.4).say('heart', 27.6).pose('cheer', 27.4, 29.6).hop(27.6, 3);
-    boy.pose('crouch', 23, 26.6).pose('eat', 23.2, 26.4).pose('cheer', 27.6, 29.6).hop(27.8, 3).say('happy', 28);
-    // (the tower and the crab stand on the side he came from)
-    s.part('crabtower').move(-1, -1, CRABT[0] * sx - CRABT[0], 0, 0).hide(0, 23.4).hide(32, 36).scale(-1, -1, Math.max(0.05, ramp(t, 23.4, 26) - ramp(t, 31, 32)));
-    for (let k = 23.6; k < 26; k += 0.6) s.puff(CRABT[0] * sx, 0.1, CRABT[2], k, 'dust');
-    crab.walk(26.4, 27.4, [[CRABT[0] * sx, CRABT[2]]]).lift(26.4, 27.4, 0.23).look(CRABT[0] * sx, 3, 27.4).say('heart', 28).hop(28.4, 3);
-    // a wave comes in, takes the new towers, and the crab hands the flag back
-    s.part('wave').hide(0, 29.8).hide(32.8, 36).move(-1, -1, 0, -0.1 + 0.1 * ramp(t, 29.8, 30.4) - 0.12 * ramp(t, 31.6, 32.8), 0.5 - 0.75 * ramp(t, 29.8, 31) + 0.75 * ramp(t, 31.4, 32.8));
-    for (let k = 0; k < 6; k++) s.puff(-0.6 + k * 0.24, 0.1, 0.25, 30.7 + (k % 3) * 0.12, 'splash');
-    crab.lift(31, 31.6, 0).walk(32, 35, [[sx * 1.4, 0.5], s.entry(2.4, 0.2)]);
-    girl.walk(32.6, 35.8, [G, [-sx * 0.2, -0.85], s.entry(2.4, -0.3)]);
-    boy.walk(32.6, 35.8, [B, s.entry(2.4, 0.3)]);
-    s.sound('squeak', 13.6); s.sound('gasp', 14); s.sound('cheer', 27.6); s.sound('splash', 30.6);
-  },
-};
 
 // ---------------------------------------------------------------------------------------------- kite spot
 const SHED = col(0x7fb0c8), ROOF = col(0x54607e), KITE0: V = [0.62, 0, 0.02], ROOFAT: V = [0.08, 0.5, -0.2];
