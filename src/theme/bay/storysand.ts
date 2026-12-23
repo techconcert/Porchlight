@@ -23,7 +23,7 @@ function outline(a: number, k: number): [number, number] {
 function beach(b: Builder, lod: number): void {
   // (size, height) from the middle out; the rim goes under the ground at a slant, so the outline stays clean
   const rows: [number, number][] = [[0, 0.022], [0.3, 0.022], [0.55, 0.022], [0.74, 0.022], [0.86, 0.025], [0.93, 0.026], [0.975, 0.018], [1, -0.02]];
-  const C = lod === 0 ? 64 : 32, paint = (x: number, z: number) => mulc(mixc(SAND, BEACH, Math.min(1, Math.max(0, z - 0.5))), grain(x, z));
+  const C = lod === 0 ? 48 : 28, paint = (x: number, z: number) => mulc(mixc(SAND, BEACH, Math.min(1, Math.max(0, z - 0.5))), grain(x, z));
   b.add(rows.map(([k, y]) => Array.from({ length: C + 1 }, (_, j): V => {
     const [x, z] = outline((j / C) * TAU, k);
     // (towards the beach it lies down flat, to run into the beach's own sand)
@@ -31,9 +31,9 @@ function beach(b: Builder, lod: number): void {
   })), (i, _j, p) => mulc(paint(p[0], p[2]), i > 4 && p[2] < 0.8 ? 0.93 : 1), { out: [0, 1, 0], group: 'sand' });
   // spilled sand, in loose clumps of uneven grains
   const rnd = (i: number) => (((Math.sin(i * 127.1) * 43758.5) % 1) + 1) % 1;
-  if (lod === 0) for (let i = 0; i < 60; i++) {
+  if (lod === 0) for (let i = 0; i < 40; i++) {
     const clump = i >> 3, [x, z] = outline(rnd(clump) * TAU + (rnd(i + 90) - 0.5) * 0.3, 0.99 + 0.14 * rnd(i + 30) ** 2), r = 0.007 + 0.017 * rnd(i + 60) ** 2;
-    blob(b, [x, 0.002, z], [r, r * 0.4, r * (0.6 + 0.5 * rnd(i))], () => paint(x, z), { rows: 2, cols: 6 });
+    blob(b, [x, 0.002, z], [r, r * 0.4, r * (0.6 + 0.5 * rnd(i))], () => paint(x, z), { rows: 2, cols: 4 });
   }
 }
 /** A round tower of packed sand: a flared foot, courses, a lip, battlements, and arched windows. */

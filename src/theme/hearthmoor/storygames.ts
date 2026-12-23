@@ -112,7 +112,7 @@ const arrow = (b: Builder, x: number, y: number, z: number): void => {
 };
 /** The straw boss: a round drum of coiled straw bound with two ropes, the roundels painted on its flat face, loose ends at the rim. Faces +x. */
 function butt(b: Builder, lod: number): void {
-  const n = [32, 22, 10][lod]!, y = AIM + 0.04, at = (x: number, r: number, j: number): V => { const a = (j / n) * Math.PI * 2; return [BUTT + x, y + Math.cos(a) * r, Math.sin(a) * r]; };
+  const n = [32, 22, 8][lod]!, y = AIM + 0.04, at = (x: number, r: number, j: number): V => { const a = (j / n) * Math.PI * 2; return [BUTT + x, y + Math.cos(a) * r, Math.sin(a) * r]; };
   const straw = (i: number, j: number) => mulc((j * 7 + i * 3) % 5 < 2 ? STRAW : STRAW2, 1 + 0.14 * Math.sin(j * 5.3 + i * 2.1));
   const lathe = (rows: [number, number][], colour: (i: number, j: number) => RGB) => b.add(rows.map(([x, r]) => Array.from({ length: n + 1 }, (_, j) => at(x, r, j))), colour, { inside: [BUTT, y, 0] });
   lathe([[-0.1, 0.001], [-0.11, 0.27], [-0.07, 0.34], [0, 0.352], [0.07, 0.34], [0.11, 0.3], [0.115, 0.27]], straw);
