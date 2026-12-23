@@ -58,7 +58,8 @@ function bay() {
   for (const [a, b, s] of [[4, 846, 1.3], [34, 848, .8], [96, 846, 1.5], [118, 850, .8]]) rock(a, b, s, '#938aa6');
   P('M -20 734 Q 20 712 60 722 Q 96 732 100 756 Q 70 742 46 750 Q 14 738 -20 756 Z', '#86ac58');
   lighthouse(52, 730); tuft(20, 732, 1.4, '#557f48'); tuft(84, 736, 1.2, '#557f48'); gull(92, 742); gull(20, 795);
-  pier(446, 566, 826); pier(90, 160, 832);
+  pier(446, 566, 826); pier(114, 168, 832);
+  for (let i = 0; i < 6; i++) { const x = 167 + i * 6, t = 827 - i * 5; g.fillStyle = C('#bfaab2'); g.fillRect(x, t, 6.5, 835 - t); line([[x, t], [x + 6.5, t]], '#f0dcc6', 2.2); line([[x + 6, t + 2], [x + 6, 834]], '#8d7c92', 1); }
   person(530, 821, 1, '#f0b050'); line([[534, 812], [556, 800]], '#6b4650', 1.2); line([[556, 800], [556, SEA]], '#efe6dc', .7); gull(470, 807);
 }
 // ---------- water: surface band + cut-away ----------
@@ -91,7 +92,7 @@ function underwater() {
   const region = () => { g.moveTo(0, SEA); for (let x = 0; x <= 1480; x += 6) g.lineTo(x, wave(x)); g.lineTo(1480, 1080); g.lineTo(0, 1080); g.closePath(); };
   g.beginPath(); region(); g.fillStyle = grad(0, SEA, 0, 1080, [[0, '#6fd0c8'], [.3, '#2f97ac'], [1, '#14406e']]); g.fill();
   clip(region, () => {
-    g.save(); g.globalCompositeOperation = 'screen'; for (let i = 0; i < 14; i++) { const x = i * 112 + R(-30, 30), w = R(20, 60); const gr = g.createLinearGradient(0, SEA, 0, 1060); gr.addColorStop(0, 'rgba(190,255,230,.2)'); gr.addColorStop(1, 'rgba(190,255,230,0)'); g.fillStyle = gr; path([[x, SEA], [x + w, SEA], [x + w - 90, 1070], [x - 130, 1070]]); g.fill(); } g.restore();
+    g.save(); g.globalCompositeOperation = 'screen'; for (let i = 0; i < 14; i++) { const x = i * 112 + R(-30, 30), w = R(20, 60); const gr = g.createLinearGradient(0, SEA, 0, 1060); gr.addColorStop(0, 'rgba(190,255,230,0)'); gr.addColorStop(.3, 'rgba(190,255,230,.15)'); gr.addColorStop(1, 'rgba(190,255,230,0)'); g.fillStyle = gr; path([[x, SEA], [x + w, SEA], [x + w - 90, 1070], [x - 130, 1070]]); g.fill(); } g.restore();
     // far reef silhouettes
     P('M 0 960 Q 80 890 160 950 Q 230 990 300 930 Q 380 880 440 960 Q 560 990 640 900 Q 720 840 800 930 Q 870 900 960 950 Q 1040 860 1130 910 Q 1200 940 1290 890 Q 1360 920 1420 960 L 1420 1080 L 0 1080 Z', 'rgba(28,88,124,.5)');
     for (let i = 0; i < 46; i++) kelp(R(0, 1420), 1062, R(50, 150), '#22707c', R(-3, 3));
@@ -247,6 +248,6 @@ function wildwood() {
   for (const [x, y, r] of [[1420, 1084, 40], [1520, 1096, 34], [1722, 1100, 36], [1812, 1090, 30], [1900, 1074, 48]]) bush(x, y, r, pick(['#3f6c4c', '#4a7a48', '#35605a']));
   for (const [x, y, s_] of [[1470, 1070, 2], [1568, 1076, 1.5], [1700, 1072, 1.7], [1866, 1062, 2.2], [1402, 930, 1.1], [1900, 992, 1.7]]) fern(x, y, s_, pick(['#6fa058', '#5a8c52', '#88ac54']));
   // morning shafts between the trunks
-  g.save(); g.globalCompositeOperation = 'screen'; for (const [x, w] of [[1500, 34], [1590, 18], [1690, 44], [1800, 22]]) { const gr = g.createLinearGradient(x, 726, x + 110, 1010); gr.addColorStop(0, 'rgba(255,226,140,0)'); gr.addColorStop(.3, 'rgba(255,226,140,.26)'); gr.addColorStop(1, 'rgba(255,226,140,0)'); g.fillStyle = gr; path([[x, 726], [x + w, 726], [x + w + 140, 1020], [x + 90, 1020]]); g.fill(); } g.restore();
+  g.save(); g.globalCompositeOperation = 'screen'; g.filter = `blur(${9 * g.getTransform().a}px)`; for (const [x, w] of [[1500, 34], [1590, 18], [1690, 44], [1800, 22]]) { const gr = g.createLinearGradient(x, 726, x + 110, 1010); gr.addColorStop(0, 'rgba(255,226,140,0)'); gr.addColorStop(.3, 'rgba(255,226,140,.26)'); gr.addColorStop(1, 'rgba(255,226,140,0)'); g.fillStyle = gr; path([[x, 726], [x + w, 726], [x + w + 140, 1020], [x + 90, 1020]]); g.fill(); } g.restore();
   for (let i = 0; i < 46; i++) { const x = R(1400, 1900), y = R(770, 1000); glow(x, y, R(5, 9), '#fff2a0', .6); ell(x, y, 1.2, 1.2, '#fffbd0'); }
 }

@@ -80,7 +80,15 @@ function pod(x, y, r, o = {}) {
   legs(x, y + r * .7, [-r * .5, r * .5], y + r + 14);
   shell(x, y + r, r * 2, r * 2, () => { g.arc(x, y, r, 0, TAU); }, () => {
     const f = y + r * .5; floorBar(x - r, x + r, f);
-    if (o.kind === 1) { bunk(x - 14, f); plant(x + 14, f, .7); } else if (o.kind === 2) { table(x, f, '#c8494f'); } else { shelf(x - r * .6, f); person(x + 5, f, .95, o.shirt ?? '#5d8a6a'); plant(x + r * .55, f, .7); }
+    if (o.kind === 3) { // kitchen
+      rr(x - 17, f - 12, 15, 12, 2, '#4f8a96'); rr(x - 14, f - 8, 9, 6, 1.5, '#2c4a5c'); rr(x - 18, f - 14, 17, 3, 1, '#86593f'); rr(x - 14, f - 21, 10, 7, [1, 1, 4, 4], '#c8494f'); line([[x - 15, f - 21], [x - 3, f - 21]], '#8a3a44', 1.6); S(`M ${x - 9} ${f - 23} q -3 -3 0 -6`, '#ffffff', 1.3);
+      line([[x + 2, f - 24], [x + 15, f - 24]], '#6b4650', 1.4); for (const [a, r] of [[5, 2.8], [12, 2.2]]) { line([[x + a, f - 24], [x + a, f - 21]], '#6b4650', 1); ell(x + a, f - 19, r, r, '#b86a38'); }
+      person(x + 3, f, .85, '#f4efe4'); plant(x + 14, f, .7); }
+    else if (o.kind === 4) { // workshop
+      rr(x - 19, f - 31, 24, 15, 2, '#d8ac7c'); line([[x - 14, f - 28], [x - 14, f - 19]], '#6b4650', 1.8); rr(x - 17, f - 29, 6, 3, 1, '#57506e'); P(`M ${x - 9} ${f - 28} L ${x - 2} ${f - 20} L ${x - 6} ${f - 19} Z`, '#8a96a8'); line([[x + 1, f - 27], [x + 1, f - 20]], '#57506e', 2); ell(x + 1, f - 27.5, 2.2, 2.2, '#57506e');
+      rr(x - 20, f - 12, 25, 3.5, 1, '#86593f'); for (const a of [-17, 2]) line([[x + a, f - 9], [x + a, f]], '#6b4650', 2.2); ell(x - 11, f - 15.5, 4, 4, '#e8a840'); ell(x - 11, f - 15.5, 1.5, 1.5, '#6b4650'); rr(x - 3, f - 16, 6, 4, 1, '#4f7590');
+      person(x + 10, f, .95, '#d9694e'); plant(x + 20, f, .7); }
+    else if (o.kind === 1) { bunk(x - 14, f); plant(x + 14, f, .7); } else if (o.kind === 2) { table(x, f, '#c8494f'); } else { shelf(x - r * .6, f); person(x + 5, f, .95, o.shirt ?? '#5d8a6a'); plant(x + r * .55, f, .7); }
     lamp(x, y - r + 9);
   });
   rr(x - r * .5, y - r - 4, r, 7, 3, o.cap ?? '#e8765f');
@@ -101,7 +109,7 @@ function sub(x, y, s) { local(x, y, s, () => {
 function reefTown() {
   // back layer: small pods on high pinnacles, hazed by water
   ledge(452, 962, 84, 110); ledge(692, 912, 70, 160); ledge(1208, 930, 108, 140);
-  haze('#3f98ac', .28); ledge(1056, 884, 70, 170); pod(1058, 852, 22, { kind: 1, cap: '#48728e' }); haze('#000000', 0);
+  haze('#3f98ac', .28); ledge(1056, 884, 70, 170); pod(1058, 852, 22, { kind: 3, cap: '#48728e' }); haze('#000000', 0);
   // ledges for the main town
   ledge(352, 984, 130, 70); ledge(580, 996, 250, 70); ledge(806, 1002, 215, 66); ledge(978, 960, 140, 100); ledge(1130, 998, 160, 70);
   // tubes first: their ends hide under the collars
@@ -116,7 +124,7 @@ function reefTown() {
   pod(694, 880, 27, { kind: 2, cap: '#e8b450' });
   greenhouse(978, 946, 56);
   workshop(1122, 968, 84, 112);
-  pod(1222, 885, 28, { kind: 1 });
+  pod(1222, 885, 28, { kind: 4 });
   domeTower(806, 966);
   for (const [a, b] of [[382, 940], [468, 934], [654, 944], [728, 950], [884, 954], [924, 932], [1032, 932], [1080, 944], [1164, 921]]) collar(a, b);
   collar(720, 869); collar(1197, 885);

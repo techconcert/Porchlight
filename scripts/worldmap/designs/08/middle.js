@@ -173,7 +173,7 @@ function palmOasis() {
   mud(1610, 584, 26, 70, { dx: 0, col: '#f4d4ac' }); windcatcher(1622, 514);
   mud(1664, 590, 48, 30, { dome: true }); mud(1700, 598, 30, 22, { col: '#eab892' });
   mud(1762, 588, 34, 46, { col: '#fff4dc', awning: '#3f8a8e' }); stair(1780, 588, 24, 30);
-  palm(1484, 606, 76, -12); palm(1644, 588, 88, 10); palm(1876, 592, 82, 8);
+  palm(1484, 606, 76, -12); palm(1644, 588, 73, 10); palm(1876, 592, 82, 8);
   // sides
   mud(1478, 648, 50, 30, { col: '#eab892', awning: '#c0525a', dx: .1 }); mud(1504, 660, 24, 22, { col: '#fff4dc', dome: true, dx: 0 });
   mud(1830, 634, 58, 34, { dx: .18 }); mud(1812, 612, 30, 30, { col: '#fff0d4' }); windcatcher(1806, 576);
