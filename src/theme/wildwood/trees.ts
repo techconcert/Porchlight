@@ -118,22 +118,29 @@ function birch(b: Builder, autumn: boolean, lod: number): void {
   if (lod < 2) birchStem(b, -0.26, 0.04, 1.2, lod, 2);
   canopy(b, BIRCH_CROWN, 4, lod, BIRCH, 31);
 }
-/** The willow's curtain: a dome of hanging leaves with a ragged hem near the ground, folded into strands. */
+/** The willow: a low round crown, and from it long hanging strands of leaves that arch out and fall almost to the ground, in two rings of ragged length round a dim core. */
 function willow(b: Builder, lod: number): void {
   limb(b, [[0, -0.04, 0], [0, 0.2, 0], [0.07, 0.5, 0], [0.05, 0.9, 0]], 0.14, lod, { flare: 0.8, taper: 0.3, moss: 0.9 });
   roots(b, 0.125, lod, 5, 13);
-  const cols = lod >= 2 ? 16 : lod ? 32 : 56, rows = lod >= 2 ? 4 : lod ? 6 : 9, was = b.leaf;
+  const was = b.leaf, n = lod >= 2 ? 16 : lod ? 40 : 92, m = lod >= 2 ? 2 : lod ? 3 : 7;
   b.leaf = 1;
-  const dome = (k: number, dy: number): V[][] => Array.from({ length: rows + 1 }, (_, i) => Array.from({ length: cols }, (_, j): V => {
-    const t = i / rows, a = (j / cols) * Math.PI * 2, fold = 1 + (j % 2 ? 0.075 : -0.045) * smooth(0.15, 0.6, t) + 0.06 * Math.sin(3 * a + 1.3) * t;
-    const rr = k * 0.86 * Math.sin(Math.min(1, t * 1.25) * 1.5708) * fold * (1 + 0.08 * smooth(0.75, 1, t)), hem = 0.16 + 0.3 * rnd(j, 5) * (j % 2 ? 0.5 : 1);
-    return [0.05 + Math.cos(a) * rr, 1.62 + dy - (1.62 - hem) * Math.pow(t, 1.7), Math.sin(a) * rr];
-  }));
-  const at = (i: number, j: number) => { const t = i / rows; return mulc(t < 0.45 ? mixc(WILLOW[2], WILLOW[1], t / 0.45) : mixc(WILLOW[1], WILLOW[0], (t - 0.45) * 0.9), (j % 2 ? 1.1 : 0.86) * (0.94 + 0.12 * rnd(j, 9))); };
-  b.add(dome(1, 0), at, { wrapJ: true, inside: [0.05, 0.7, 0], group: 'willow' });
-  if (lod < 2) b.add(dome(0.94, -0.03), () => mulc(WILLOW[0], 0.8), { wrapJ: true, inside: [0.05, 0.7, 0], flip: true, group: 'under' }); // (the inside, seen from a low camera)
+  for (let k = 0; k < n; k++) {
+    // (by the golden angle: the strands of the two rings fill each other's gaps)
+    const a = k * 2.39996, inner = k % 3 === 0, ca = Math.cos(a), sa = Math.sin(a), tone = (inner ? 0.78 : 1) * (0.86 + 0.28 * rnd(k, 3));
+    const r0 = (inner ? 0.2 : 0.4) + 0.1 * rnd(k, 1), r1 = (inner ? 0.55 : 0.8) + 0.16 * rnd(k, 2), y0 = (inner ? 1.62 : 1.45) + 0.14 * rnd(k, 4), hem = 0.14 + 0.46 * rnd(k, 5);
+    const wide = (lod >= 2 ? 0.14 : lod ? 0.085 : 0.05) * (0.8 + 0.4 * rnd(k, 6)), swing = 0.07 * (rnd(k, 7) - 0.5);
+    const rows = Array.from({ length: m + 1 }, (_, i): V[] => {
+      const t = i / m, r = r0 + (r1 - r0) * Math.sin(Math.min(1, t * 1.6) * 1.5708), y = y0 + 0.16 * Math.sin(Math.min(1, t * 2.5) * Math.PI) - (y0 - hem) * Math.pow(t, 1.5);
+      // (leaflets: the near strand's edge goes in and out)
+      const w = 0.5 * wide * (1 - 0.8 * t * t) * (lod ? 1 : i % 2 ? 1.35 : 0.6), x = 0.05 + ca * r - sa * swing * t, z = sa * r + ca * swing * t;
+      return [[x + sa * w, y, z - ca * w], [x - sa * w, y, z + ca * w]];
+    });
+    const at = (i: number) => mulc(mixc(WILLOW[1], WILLOW[2], (i / m) * 0.8), tone);
+    b.add(rows, at, { out: [ca, 0.7, sa] });
+    b.add(rows, (i) => mulc(at(i), 0.7), { out: [-ca, -0.2, -sa] });
+  }
   b.leaf = was;
-  canopy(b, [[0.05, 1.46, 0, 0.42], [-0.26, 1.34, 0.14, 0.3], [0.32, 1.36, -0.1, 0.3]], 1, lod, WILLOW, 71, 0.7);
+  canopy(b, [[0.05, 1.47, 0, 0.46], [-0.24, 1.35, 0.14, 0.34], [0.3, 1.36, -0.1, 0.34], [0.05, 1.12, 0, 0.36]], 2, lod, WILLOW, 71, 0.72);
 }
 function pine(b: Builder, lod: number): void {
   limb(b, [[0, -0.04, 0], [0, 0.14, 0], [0.03, 0.8, 0], [0, 1.4, 0]], 0.088, lod, { bark: PINEBARK, flare: 0.7, taper: 0.5 });
