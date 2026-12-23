@@ -402,7 +402,7 @@ function feature(K: Kit, c: States, k: number, home: number, seed: number, xy: (
     gnarl(K, p[0], p[1], p[2] - 0.05, z1, 0.09, 0.055, 8, id, lean, SLOT.TIMBER);
     for (let i = 0; i < 3; i++) { const a = (i / 3) * 6.2832 + r(i); T(K, [x, p[1], z1 - 0.15], [x + Math.cos(a) * 0.3, p[1] + Math.sin(a) * 0.3, z1 + 0.22], 0.04, 0.018, SLOT.TIMBER, 5); puffs(K, x + Math.cos(a) * 0.3, p[1] + Math.sin(a) * 0.3, z1 + 0.28, 0.24, id + 20 + i * 60, 3, 0.75); }
     const dx = x + 0.17, dy = p[1] - 0.08;
-    dome(K, dx, dy, zd, 0.2, 0.2, 0.17, SLOT.PLANK, 1.05, 4, 11, 0.45, id + 3); dome(K, dx, dy, zd, 0.19, 0.19, 0.13, SLOT.PLANK, 0.75, 3, 11, 0.45, id + 4, 0, true);
+    dome(K, dx, dy, zd, 0.2, 0.2, 0.17, SLOT.PLANK, 1.05, 4, 11, 0.45, id + 3); dome(K, dx, dy, zd, 0.2, 0.2, 0.13, SLOT.PLANK, 0.75, 3, 11, 0.45, id + 3, 0, true); // (the two halves share their rim: no slit round the drey)
     for (let i = 0; i < (thin ? 6 : 26); i++) { const a = i * 2.39996, e = -0.6 + 1.7 * r(40 + i), c = Math.cos(e) * 0.19, d: V3 = [dx + Math.cos(a) * c, dy + Math.sin(a) * c, zd + Math.sin(e) * 0.15]; tube(K, d, [d[0] + Math.cos(a + 1.6) * 0.09, d[1] + Math.sin(a + 1.6) * 0.09, d[2] + 0.06 * (r(70 + i) - 0.4)], 0.01, 0.006, i % 3 ? SLOT.TIMBER : SLOT.PLANK, 4, 1.1); }
     dome(K, dx + 0.16, dy - 0.06, zd - 0.02, 0.05, 0.05, 0.055, SLOT.DARK, 1, 2, 8);
     strew(K, p[0] + 0.1, p[1] - 0.1, fz, 0.3, 24, 0.022, SLOT.PLANK, 1.5, id);
