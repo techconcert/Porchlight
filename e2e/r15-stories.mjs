@@ -1,6 +1,6 @@
 // Story props (#220): places each prop of a world and writes a strip of 6 frames per scene, from the play view (34 units) and close (8 units).
 // WORLD=<id> (default proof), PORT, OUT (default /mnt/project-files/r15/stories/<world>), ONLY=0,2 (prop numbers; then the player's way is skipped).
-// A beach prop goes on the front shore. A stream is laid first when a prop needs one; `<id>-night.png` for props that start only at night; `<id>-around.png` is the play view from four sides.
+// A beach prop (and the sandcastle) goes on the front shore. A stream is laid first when a prop needs one; `<id>-night.png` for props that start only at night; `<id>-around.png` is the play view from four sides.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { launch } from './fixtures.mjs';
 
@@ -28,7 +28,7 @@ for (let i = 0; i < props.length; i++) {
   if (only && !only.includes(i)) continue;
   const s = await f.page.evaluate((i) => { const h = window.porchlight.stories; for (const p of h.list) h.remove(p.v); // a beach prop goes on the front shore, with the sea behind the camera's side
     const def = h.props()[i], { grid } = window.porchlight, P = grid.positions;
-    const v = def.where === 'beach'
+    const v = def.where === 'beach' || def.id === 'sandcastle'
       ? Array.from({ length: grid.vertexCount }, (_, k) => k).filter((k) => grid.terrain[k] === 0 && Math.abs(P[k * 2]) < 4).sort((a, b) => P[a * 2 + 1] - P[b * 2 + 1]).find((k) => h.add(k, i))
       : h.place(i);
     return h.list.find((p) => p.v === v) ?? null; }, i);

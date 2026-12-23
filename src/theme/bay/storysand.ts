@@ -16,11 +16,13 @@ const SAND = col(0xf0d49a), WET = col(0xe2b064), WETTER = col(0xc28c48), HOLE = 
 const grain = (x: number, z: number) => 1 + 0.05 * Math.sin(x * 41 + z * 17) * Math.sin(z * 37 - x * 13);
 /** The sand patch: a soft ragged outline, wetter and darker towards the sea (+z). */
 function beach(b: Builder, lod: number): void {
-  const R = lod === 0 ? 14 : 5, C = lod === 0 ? 40 : 16;
+  const R = lod === 0 ? 14 : 5, C = lod === 0 ? 56 : 16;
   b.add(Array.from({ length: R + 1 }, (_, i) => Array.from({ length: C + 1 }, (_, j): V => {
-    const k = i / R, a = (j / C) * TAU, w = 1 + 0.07 * Math.sin(a * 3 + 1) + 0.05 * Math.sin(a * 7), x = Math.sin(a) * 1.3 * w * k, z = 0.05 + Math.cos(a) * 1.05 * w * k;
+    const k = i / R, a = (j / C) * TAU, w = 1 + 0.05 * Math.sin(a * 3 + 1) + 0.015 * Math.sin(a * 7), s = Math.sin(a), c = Math.cos(a);
+    // the side towards the sea (+z) is squarer and longer, so the sand runs down to the water
+    const f = Math.max(0, c), x = Math.sign(s) * Math.abs(s) ** (1 - 0.35 * f) * 1.3 * w * k, z = 0.05 + Math.sign(c) * Math.abs(c) ** (1 - 0.3 * f) * (c > 0 ? 1.55 : 1.05) * w * k;
     return [x, 0.022 * (1 - k ** 4) - 0.008 + 0.004 * Math.sin(x * 13 + z * 5) * Math.sin(z * 17), z];
-  })), (_i, _j, p) => mulc(mixc(SAND, WET, Math.min(1, Math.max(0, (p[2] - 0.55) * 2.2))), grain(p[0], p[2])), { out: [0, 1, 0], group: 'sand' });
+  })), (_i, _j, p) => mulc(mixc(SAND, WET, Math.min(1, Math.max(0, (p[2] - 0.8) * 1.3))), grain(p[0], p[2])), { out: [0, 1, 0], group: 'sand' });
 }
 /** A round tower of packed sand: a flared foot, courses, a lip, battlements, and arched windows. */
 function turret(b: Builder, x: number, z: number, r: number, h: number, lod = 0): void {
@@ -59,7 +61,7 @@ function wave(b: Builder): void {
   const at = (i: number, j: number): V => {
     const u = j / NZ, x = -W + (i / NX) * 2 * W, end = Math.sqrt(Math.max(0, 1 - (x / W) ** 2));
     const lip = 0.06 * Math.abs(Math.sin(x * 7.5)) + 0.03 * Math.sin(x * 17);
-    const crest = Math.exp(-(((u - 0.34) / 0.17) ** 2)) * (0.11 + 0.03 * Math.sin(x * 5)) + 0.022 * Math.sin(Math.PI * u);
+    const crest = Math.exp(-(((u - 0.34) / 0.17) ** 2)) * (0.15 + 0.04 * Math.sin(x * 5)) + 0.022 * Math.sin(Math.PI * u);
     return [x, 0.012 + crest * end, Z + lip * (1 - u) + (u - 0.5) * 0.5 * (0.35 + 0.65 * end)];
   };
   b.add(Array.from({ length: NZ + 1 }, (_, j) => Array.from({ length: NX + 1 }, (_, i) => at(i, j))), (j, i) => {
@@ -73,7 +75,7 @@ function wave(b: Builder): void {
 }
 const CRABT: V = [0.64, 0, 0.14];
 export const sandcastle: StoryProp = {
-  id: 'sandcastle', label: 'Sandcastle', cells: 1, where: 'beach', rest: [60, 140], length: 36, hours: [[9, 19]], seasons: ['spring', 'summer', 'autumn'], weather: ['clear', 'windy'],
+  id: 'sandcastle', label: 'Sandcastle', cells: 1, where: 'edge', rest: [60, 140], length: 36, hours: [[9, 19]], seasons: ['spring', 'summer', 'autumn'], weather: ['clear', 'windy'],
   icon: icon('M3 21V11h3v2h2v-2h3V9h2v2h3v-1h0v3h2v-2h3v10H3zM11 9V3l5 2-5 2M10 21v-4a2 2 0 0 1 4 0v4'),
   build(b, { lod }) {
     beach(b, lod);
@@ -106,12 +108,12 @@ export const sandcastle: StoryProp = {
     crabtower(b) { turret(b, CRABT[0], CRABT[2], 0.16, 0.2); },
     wave(b) { wave(b); },
   },
-  cast: { girl: { person: GIRL, coat: 0xe8607a }, boy: { person: BOY, coat: 0x3fa06a }, crab: { beast: CREATURES.crab, scale: 1.3 } },
+  cast: { girl: { person: GIRL, coat: 0xe8607a }, boy: { person: BOY, coat: 0x3fa06a }, crab: { beast: CREATURES.crab, scale: 0.85 } },
   play(s, t) {
     const sx = Math.sign(s.entry()[0]) || 1;
     const G: Point = [-0.62 * sx, -0.3], B: Point = [sx * 0.66, -0.34];
-    const girl = s.actor('girl').walk(0.2, 3, [s.entry(2.4, -0.3), [-sx * 0.2, -0.85], G]).look(0, -0.1, 3).pose('crouch', 3.4, 9.6).pose('eat', 3.6, 9.4).say('happy', 9.8).hop(10, 2);
-    const boy = s.actor('boy').walk(0.8, 3.4, [s.entry(2.4, 0.3), B]).look(0, -0.1, 3.4).pose('crouch', 4, 10).pose('eat', 4.2, 9.8).hop(10.4, 2);
+    const girl = s.actor('girl').walk(0.2, 3, [s.entry(2.4, -0.3), [-sx * 0.2, -0.85], G]).look(0, -0.1, 3).pose('sit', 3.4, 9.6).pose('eat', 3.6, 9.4).say('happy', 9.8).hop(10, 2);
+    const boy = s.actor('boy').walk(0.8, 3.4, [s.entry(2.4, 0.3), B]).look(0, -0.1, 3.4).pose('sit', 4, 10).pose('eat', 4.2, 9.8).hop(10.4, 2);
     // two new turrets rise under their hands
     const up = (name: string, a0: number, a1: number, d0: number, d1: number) => s.part(name).hide(0, a0).hide(d1, 36).scale(-1, -1, Math.max(0.05, ramp(t, a0, a1) - ramp(t, d0, d1)));
     up('left', 4.2, 8, 30.6, 31.6); up('right', 5.2, 9, 30.8, 31.8);
@@ -120,7 +122,7 @@ export const sandcastle: StoryProp = {
     const AT: Point = [sx * 0.02, 0.4];
     const crab = s.actor('crab').walk(8, 11.5, [s.entry(2.4, 0.2), [sx * 0.7, 0.62], AT]).look(AT[0], 3, 11.5).hop(11.8, 2)
       .walk(12.4, 13.4, [[0, 0.2], [0, 0.04]]).lift(12.4, 13.4, 0.5);
-    s.part('flag').follow('crab', 13.8, 31.4, [0.07, 0.11, 0.02]);
+    s.part('flag').follow('crab', 13.8, 31.4, [0.05, 0.075, 0.015]);
     crab.walk(14.6, 15.6, [[sx * 0.2, 0.5]]).lift(14.6, 15.6, 0);
     // the chase, the flag bobbing round the castle
     const ring = (from: number, n: number): Point[] => Array.from({ length: n }, (_, i): Point => { const a = from + sx * i * (TAU / 10); return [Math.sin(a) * 0.98, Math.cos(a) * 0.78 - 0.1]; });
@@ -129,14 +131,14 @@ export const sandcastle: StoryProp = {
     girl.say('alarm', 13.6).hop(13.6, 2).walk(16.4, 22, [...ring(a0, 9), [-sx * 0.3, 0.72]]).pose('reach', 16.6, 21.6).look(CRABT[0] * sx, CRABT[2], 22);
     boy.say('alarm', 14).hop(14, 1).walk(16.8, 22, [[sx * 1.0, 0.55]]).look(CRABT[0] * sx, CRABT[2], 22).say('question', 20);
     // they give in and build him a tower of his own
-    girl.walk(22.6, 23.4, [[CRABT[0] * sx - sx * 0.1, 0.55]]).look(CRABT[0] * sx, CRABT[2], 23.4).pose('crouch', 23.4, 26.6).pose('eat', 23.4, 26.4).say('heart', 27.6).pose('cheer', 27.4, 29.6).hop(27.6, 3);
-    boy.pose('crouch', 23, 26.6).pose('eat', 23.2, 26.4).pose('cheer', 27.6, 29.6).hop(27.8, 3).say('happy', 28);
+    girl.walk(22.6, 23.4, [[CRABT[0] * sx - sx * 0.1, 0.55]]).look(CRABT[0] * sx, CRABT[2], 23.4).pose('sit', 23.4, 26.6).pose('eat', 23.4, 26.4).say('heart', 27.6).pose('cheer', 27.4, 29.6).hop(27.6, 3);
+    boy.walk(22.6, 23.4, [[CRABT[0] * sx + sx * 0.34, -0.12]]).look(CRABT[0] * sx, CRABT[2], 23.4).pose('sit', 23.4, 26.6).pose('eat', 23.2, 26.4).pose('cheer', 27.6, 29.6).hop(27.8, 3).say('happy', 28);
     // (the tower and the crab stand on the side he came from)
     s.part('crabtower').move(-1, -1, CRABT[0] * sx - CRABT[0], 0, 0).hide(0, 23.4).hide(32, 36).scale(-1, -1, Math.max(0.05, ramp(t, 23.4, 26) - ramp(t, 31, 32)));
     for (let k = 23.6; k < 26; k += 0.6) s.puff(CRABT[0] * sx, 0.1, CRABT[2], k, 'dust');
     crab.walk(26.4, 27.4, [[CRABT[0] * sx, CRABT[2]]]).lift(26.4, 27.4, 0.23).look(CRABT[0] * sx, 3, 27.4).say('heart', 28).hop(28.4, 3);
     // a wave comes in, takes the new towers, and the crab hands the flag back
-    s.part('wave').hide(0, 29.2).hide(33.4, 36).move(-1, -1, 0, -0.03 * ramp(t, 32, 33.4), 0.75 - 1.0 * ramp(t, 29.2, 31.2) + 0.95 * ramp(t, 31.8, 33.4));
+    s.part('wave').hide(0, 29.2).hide(33.4, 36).move(-1, -1, 0, -0.03 * ramp(t, 32, 33.4), 1.25 - 1.5 * ramp(t, 29.2, 31.2) + 1.45 * ramp(t, 31.8, 33.4));
     for (let k = 0; k < 6; k++) s.puff(-0.6 + k * 0.24, 0.12, 0.2, 30.9 + (k % 3) * 0.12, 'splash');
     crab.lift(31, 31.6, 0).walk(32, 35, [[sx * 1.4, 0.5], s.entry(2.4, 0.2)]);
     girl.walk(32.6, 35.8, [G, [-sx * 0.2, -0.85], s.entry(2.4, -0.3)]);
