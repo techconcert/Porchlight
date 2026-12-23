@@ -101,6 +101,8 @@ const POSE = `posed = position;
   if (part != ${PART.STILL}.0) posed.y -= drop;
   if (part == ${PART.SKIRT}.0) posed.y = max(posed.y, 0.004);
 }`;
+/** People out and about are drawn a tenth larger than their build, to read from the play view (doors are still taller; vehicles stay, as two larger ones no longer pass in a lane). */
+const PEOPLE_SCALE = 1.1;
 /** The size of a young animal beside a grown one. */
 const YOUNG = 0.58;
 const RINGS_P = PROP_RINGS.person, RINGS_C = PROP_RINGS.car;
@@ -269,7 +271,7 @@ export function createPeds(scene: Scene, camera: PerspectiveCamera, siteOf: (key
       if (was !== undefined) heading = was + Math.atan2(Math.sin(heading - was), Math.cos(heading - was)) * ease;
       facing.set(w, heading);
       o.position.set(w.x, (theme().id === 'wildwood' ? 0.012 : 0.07) + w.z, -w.y); o.rotation.set(0, heading, 0); const sc = Math.max(0.001, w.sc), tall = species ? 1 : 0.95 + 0.1 * (((w.look[0] * 7 + w.look[2] * 3) % 11) / 10), wide = species ? 1 : 0.95 + 0.1 * (((w.look[1] * 5 + w.look[0]) % 7) / 6); // (each resident a little taller or broader)
-      o.scale.set(sc * wide, sc * tall, sc * wide); if (roam?.young) o.scale.multiplyScalar(YOUNG); o.updateMatrix();
+      o.scale.set(sc * wide, sc * tall, sc * wide); if (!species) o.scale.multiplyScalar(PEOPLE_SCALE); if (roam?.young) o.scale.multiplyScalar(YOUNG); o.updateMatrix();
       m.setMatrixAt(i, o.matrix);
       const held = kind === undefined ? undefined : propOf.get(kind);
       const phase = w.state === 'fade' || ((w as Walker).pause ?? 0) > 0 ? 0 : w.phase;
