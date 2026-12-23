@@ -1,6 +1,6 @@
 // Frostfjord's snow story props (R15 #228): snowman, steaming pool, sledging slope.
 import { CREATURES } from '../creatures';
-import { beam, blob, circleSec, col, mulc, smooth, sweep, type Builder, type V } from '../geo';
+import { beam, blob, circleSec, col, mulc, smooth, sweep, type Builder, type RGB, type V } from '../geo';
 import { SKINS, type Character } from '../people';
 import * as hair from '../hairkit';
 import type { Point, StoryProp } from '../stories';
@@ -119,12 +119,12 @@ export const snowman: StoryProp = {
 // ---------------------------------------------------------------------------------------------- steaming pool
 const WATERY = 0.1;
 /** A bather: bare skin, no hat, the hair dark with water. */
-const bare = (c: Character, wet: number): Character => ({ name: `${c.name} bathing`, kind: c.kind, build: c.build, face: c.face?.beard ? { ...c.face, beardColour: col(wet) } : c.face, hairColour: col(wet), hair: hair.long, top: () => SKIN, pants: () => SKIN, shoes: () => SKIN });
+const bare = (c: Character, wet: number, style: Character['hair'], top: RGB): Character => ({ name: `${c.name} bathing`, kind: c.kind, build: c.build, face: c.face?.beard ? { ...c.face, beardColour: col(wet) } : c.face, hairColour: col(wet), hair: style, top: () => top, pants: () => WOAD, armBands: () => [[0, 2, SKIN]], shoes: () => SKIN });
 function steam(s: Parameters<NonNullable<StoryProp['idle']>>[0], t: number): void {
-  for (let k = Math.floor(t / 0.4), i = 0; i < 4 && k >= 0; i++, k--) for (const d of [0, 2.1, 4.2]) s.puff(0.34 * Math.sin(k * 2.4 + d), WATERY + 0.02, 0.26 * Math.cos(k * 1.7 + d), k * 0.4, 'smoke');
+  for (let k = Math.floor(t / 0.4), i = 0; i < 4 && k >= 0; i++, k--) for (const d of [0, 2.1, 4.2]) for (const e of [0, 0.05]) s.puff(0.3 * Math.sin(k * 2.4 + d) + e, WATERY + 0.05 + e, 0.22 * Math.cos(k * 1.7 + d) - e, k * 0.4, 'smoke');
 }
 export const pool: StoryProp = {
-  id: 'hotpool', label: 'Steaming pool', cells: 1, where: 'land', near: 'rock', rest: [70, 160], length: 33, weather: ['clear', 'snow'],
+  id: 'hotpool', label: 'Steaming pool', cells: 1, where: 'land', near: 'rock', face: 'away', rest: [70, 160], length: 33, weather: ['clear', 'snow'],
   icon: icon('M3 15c0 7 18 7 18 0M3 15c0-3 18-3 18 0M8 3c-2 3 2 4 0 7M14 3c-2 3 2 4 0 7'),
   build(b, { lod }) {
     // calm turquoise water: a low wall of it and a flat face
@@ -148,7 +148,7 @@ export const pool: StoryProp = {
     // a few soft ripples, short arcs here and there
     ripple(b) { for (const [x, z, r, a0] of [[-0.16, 0.1, 0.13, 5.6], [0.18, -0.12, 0.1, 2.4], [0.1, 0.2, 0.09, 0.2]] as const) sweep(b, Array.from({ length: 8 }, (_, i): V => [x + Math.sin(a0 + i * 0.28) * r, WATERY + 0.002, z + Math.cos(a0 + i * 0.28) * r * 0.8]), circleSec(0.007, 4), () => FOAM, { up: [0, 1, 0], round: 0.3, scale: (t) => 0.2 + 0.8 * Math.sin(Math.PI * t) }); },
   },
-  cast: { jarl: { person: jarl! }, weaver: { person: weaver! }, jarlb: { person: bare(jarl!, 0x6e3016) }, weaverb: { person: bare(weaver!, 0x9a6a24) }, deer: { beast: CREATURES.reindeer, scale: 1.1 } },
+  cast: { jarl: { person: jarl! }, weaver: { person: weaver! }, jarlb: { person: bare(jarl!, 0x6e3016, hair.under, SKIN) }, weaverb: { person: bare(weaver!, 0x9a6a24, hair.bun(), col(0xe8dfc8)) }, deer: { beast: CREATURES.reindeer, scale: 1.1 } },
   play(s, t) {
     s.part('ripple').scale(0, 0, 1 + 0.08 * Math.sin(t * 2.4)).scale(12.6, 13.4, 1.5).scale(14, 16, 0.67);
     for (const [name, side, lag] of [['jarl', -1, 0], ['weaver', 1, 0.6]] as const) {
