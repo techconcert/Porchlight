@@ -1,4 +1,4 @@
-// Palm Oasis's story props (R15 #227), in the order of the island codes: goat tree, camel race post, rug line, storyteller's fire.
+// Palm Oasis's story props (R15 #227), in the order of the island codes: goat tree, camel race post, rug line, storyteller's fire, buried pot.
 import { BEASTS, CREATURES } from '../creatures';
 import { circleSec, col, mulc, sweep, type Builder, type V } from '../geo';
 import type { Point, StoryKit, StoryProp } from '../stories';
@@ -6,6 +6,7 @@ import { lump } from '../wildwood/flora';
 import { ball, rod, icon } from '../wildwood/storykit';
 import { oasisCast } from './cast';
 import { rugLine, storyFire } from './storyhome';
+import { buriedPot } from './storypot';
 
 const guide = oasisCast[2]!, trader = oasisCast[5]!, child = oasisCast[1]!;
 const BARK = col(0x8a5a34), LEAF = col(0x4a6a2a), LEAFL = col(0x82a03c), NUT = col(0xf2b822), WOOD = col(0x7a5234), ROPE = col(0xe8d8b0), RED = col(0xd23c2a), STONE = col(0xc2a57c), TWIG = col(0x8a7a3a);
@@ -141,4 +142,4 @@ const camelRace: StoryProp = {
   },
 };
 
-export const stories: StoryKit = { props: [goatTree, camelRace, rugLine, storyFire] };
+export const stories: StoryKit = { props: [goatTree, camelRace, rugLine, storyFire, buriedPot] };
