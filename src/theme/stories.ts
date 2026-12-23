@@ -8,7 +8,7 @@ import type { Character } from './people';
 export type Point = [x: number, z: number];
 export type Point3 = [x: number, y: number, z: number];
 export type PoseName = 'sit' | 'crouch' | 'reach' | 'cheer' | 'sleep' | 'eat' | 'point' | 'fall' | 'swim';
-export type PuffKind = 'smoke' | 'splash' | 'dust' | 'spark' | 'heart' | 'alarm' | 'wisp' | 'steam';
+export type PuffKind = 'smoke' | 'splash' | 'dust' | 'spark' | 'heart' | 'alarm' | 'wisp' | 'steam' | 'sand';
 /** What `say` shows: the game's own mood bubbles. */
 export type SayMood = 'alarm' | 'heart' | 'happy' | 'question' | 'angry' | 'music' | 'sleep';
 /** The small shared set of scene sounds (audio/engine.ts). */
@@ -63,7 +63,8 @@ export interface Stage {
   rnd(k: number): number;
   actor(name: string): ActorVerbs;
   part(name: string): PartVerbs;
-  puff(x: number, y: number, z: number, t0: number, kind: PuffKind): void;
+  /** `size`: a share of the kind's own size (1). */
+  puff(x: number, y: number, z: number, t0: number, kind: PuffKind, size?: number): void;
   /** Played once at t0, at the prop's place; respects mute and volume. */
   sound(name: StorySound, t0: number): void;
 }

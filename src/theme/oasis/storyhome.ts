@@ -1,8 +1,8 @@
 // Palm Oasis's rug line and storyteller's fire (R15 #227).
 import { BEASTS } from '../creatures';
 import { fireBase, fireLife, fireParts } from '../fire';
-import { circleSec, col, mixc, mulc, sweep, type Builder, type RGB, type V } from '../geo';
-import type { Point, StoryProp } from '../stories';
+import { circleSec, col, mulc, sweep, type Builder, type RGB, type V } from '../geo';
+import type { Point, Stage, StoryProp } from '../stories';
 import { ball, rod, icon } from '../wildwood/storykit';
 import { oasisCast } from './cast';
 
@@ -28,15 +28,17 @@ function rugPoles(b: Builder, lod: number): void {
   }
   sweep(b, Array.from({ length: 7 }, (_, i): V => [-0.75 + i * 0.25, LINE + 0.06 - 0.06 * Math.sin((i / 6) * Math.PI), RZ]), circleSec(0.011, 5), () => ROPE, { up: [0, 1, 0] });
 }
-/** A dust devil: many thin wisps of sand circling a widening funnel, tapered to nothing at both ends, with grains caught up in it.
- * (The engine's puffs are tiny and of one size, too few to make a soft funnel.) */
+/** The grains a dust devil has picked up; its body is soft puffs of sand (`funnel`). */
 function devil(b: Builder, { lod }: { lod: 0 | 1 }): void {
-  const W = lod ? 12 : 22, N = lod ? 7 : 11;
-  for (let k = 0; k < W; k++) {
-    const h = k / (W - 1), a0 = k * 2.4, y = 0.03 + 0.82 * h, r = 0.05 + 0.25 * h ** 1.4;
-    sweep(b, Array.from({ length: N }, (_, i): V => { const t = i / (N - 1), a = a0 + t * 3.6, q = r * (0.9 + 0.22 * t); return [Math.cos(a) * q, y + 0.11 * (t - 0.5), Math.sin(a) * q]; }), circleSec(0.012 + 0.012 * h, 4), () => mixc(col(0xc89a5e), col(0xf6e2b4), (k % 3) / 2), { up: [0, 1, 0], scale: (t) => Math.max(0.08, Math.sin(Math.PI * t)) });
+  for (let k = 0; k < (lod ? 12 : 22); k++) { const t = (k * 0.37) % 1, a = k * 2.4, r = 0.11 + 0.36 * t; ball(b, [Math.cos(a) * r, 0.05 + t * 1.1, Math.sin(a) * r], 0.014 + 0.008 * (k % 2), col(k % 5 ? 0x96683a : 0x6e7a34), 2, 5); }
+}
+/** A soft funnel of sand at (x, z): narrow at the foot and wide at the top, its wisps circling and each fading in its turn. */
+function funnel(s: Stage, t: number, x: number, z: number): void {
+  const LIFE = 0.9;
+  for (let h = 0; h < 10; h++) for (let k = 0; k < 5; k++) {
+    const u = h / 9, t0 = t - ((t + k * LIFE / 5 + h * 0.13) % LIFE), a = t * 6 + h * 0.7 + k * 1.26, r = 0.02 + 0.3 * u ** 1.3;
+    s.puff(x + Math.cos(a) * r, 0.05 + 1.05 * u, z + Math.sin(a) * r, t0, 'sand', 0.5 + 1.2 * u);
   }
-  for (let k = 0; k < 16; k++) { const t = (k * 0.37) % 1, a = k * 2.4, r = 0.09 + 0.27 * t; ball(b, [Math.cos(a) * r, 0.05 + t * 0.88, Math.sin(a) * r], 0.011 + 0.006 * (k % 2), col(k % 4 ? 0xb08a54 : 0x7a8a3a), 2, 5); }
 }
 /** A rug flung over a camel's head: a saddle of cloth with its two ends hanging. */
 function drape(b: Builder): void {
@@ -53,13 +55,17 @@ export const rugLine: StoryProp = {
     devil: { thing: devil }, camel: { beast: () => BEASTS.camel({ coat: col(0xd8ac72) }), scale: 1.3 }, drape: { thing: (b) => { const x = b.xf; b.xf = (p) => x([p[0] * 1.3, p[1] * 1.3, p[2] * 1.3]); drape(b); b.xf = x; } },
     woman: { person: weaver }, man: { person: harvester }, kid: { person: child },
   },
-  play(s) {
+  play(s, t) {
     const sx = Math.sign(s.entry()[0]) || 1, stand: Point = [sx * 0.8, 0.72];
     // a camel strolls up to have a look, a little whirl of dust comes the other way
     const c = s.actor('camel').walk(0.3, 4.5, [s.entry(), [sx * 1.15, 0.7], stand]).look(0, 0.75, 4.5);
-    const d = s.actor('devil').hide(0, 3).walk(3, 7, [[-sx * 1.7, 0.1], [-sx * 0.8, 0.02]]).walk(7, 11, [[-sx * 0.2, 0.05], [sx * 0.5, 0], [0, 0.5]]).walk(11, 14, [[-sx * 0.9, 0.9], [-sx * 2, 0.6]]).hide(14, 34);
-    d.spin(3, 14, 16);
-    for (let t = 3.2; t < 13.8; t += 0.35) { const u = t < 7 ? -sx * (1.7 - 0.9 * ((t - 3) / 4)) : t < 11 ? sx * (-0.8 + (t - 7) * 0.3) : -sx * (t - 11) * 0.6; s.puff(u, 0.06, t < 11 ? 0.12 : 0.5 + 0.1 * (t - 11), t, 'dust'); }
+    // (its way is worked out here, so that the funnel of puffs stays with it)
+    const way: [number, number, number][] = [[3, -sx * 1.7, 0.1], [5, -sx * 0.8, 0.02], [8, -sx * 0.2, 0.05], [9.5, sx * 0.5, 0], [11, 0, 0.5], [12.5, -sx * 0.9, 0.9], [14, -sx * 2, 0.6]];
+    if (t >= 3 && t < 14) {
+      const i = way.findIndex((p) => p[0] > t), [t0, x0, z0] = way[i - 1]!, [t1, x1, z1] = way[i]!, k = (t - t0) / (t1 - t0), x = x0 + (x1 - x0) * k, z = z0 + (z1 - z0) * k;
+      s.actor('devil').at(x, z, 0).spin(3, 14, 16);
+      funnel(s, t, x, z);
+    }
     s.sound('whoosh', 5); s.sound('whoosh', 9);
     // up go the rugs: round and round in the air
     const up = (k: number, t0: number, pts: V[], rest: V) => {
