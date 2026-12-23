@@ -62,8 +62,9 @@ export function createShare({ world, reset, loaded }: Options) {
       return b;
     };
     const link = copy(t().copyLink, () => linkOf(made)), bare = copy(t().copyCode, () => made);
-    body.append(el('p', { textContent: t().hint }), box, el('div', { className: 'row' }, link, bare));
-    void code().then((c) => { made = c; box.value = linkOf(c); link.disabled = bare.disabled = false; });
+    const send = typeof navigator.share === 'function' ? button('Share', () => void navigator.share({ url: linkOf(made) }).catch(() => {}), { disabled: true, className: 'go' }) : null; // (the phone's own share sheet)
+    body.append(el('p', { textContent: t().hint }), box, el('div', { className: 'row' }, ...(send ? [send] : []), link, bare));
+    void code().then((c) => { made = c; box.value = linkOf(c); link.disabled = bare.disabled = false; if (send) send.disabled = false; });
   }
 
   function openLoad(text = ''): void {
@@ -86,7 +87,8 @@ export function createShare({ world, reset, loaded }: Options) {
       if (await load(box.value)) closeSheet();
       else note.textContent = t().bad;
     }, { className: 'go' });
-    body.append(box, note, el('div', { className: 'row' }, go));
+    const paste = navigator.clipboard?.readText ? button('Paste', () => void navigator.clipboard.readText().then((s) => { box.value = s; }, () => box.focus())) : null; // (refused: the field takes a long-press paste)
+    body.append(box, note, el('div', { className: 'row' }, ...(paste ? [paste] : []), go));
   }
 
   // Autosave (R8 #96): the full code in localStorage, written 1.5 s after the last edit and when the tab is hidden. Off until the start-up restore is done, so the fresh map never overwrites the save.

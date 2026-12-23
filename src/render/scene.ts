@@ -137,6 +137,13 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   controls.screenSpacePanning = false;
   camera.position.copy(new Vector3().setFromSphericalCoords(extent * 1.9, Math.PI / 2 - 0.4, 0.62));
   controls.update();
+  // Fingers zoom towards where they are; the mouse wheel zooms as before. (Captured, so it is set before the controls read it.)
+  for (const type of ['pointerdown', 'pointermove', 'wheel'] as const) renderer.domElement.addEventListener(type, (e) => { controls.zoomToCursor = 'pointerType' in e && e.pointerType === 'touch'; }, { capture: true, passive: true });
+  /** What OrbitControls lacks for touch (input/pointer.ts): holding still under a tap, and the two-finger twist. */
+  const gestures = {
+    orbit: (on: boolean) => { controls.enableRotate = on; },
+    twist: (radians: number) => { camera.position.sub(controls.target).applyAxisAngle(UP, radians).add(controls.target); controls.update(); },
+  };
   // Pan limit follows the shore: the target stays within the farthest buildable vertex (land or shallows) at its bearing, smoothed, never the old round hex.
   const BINS = 72;
   let reachBins = new Float32Array(BINS);
@@ -330,5 +337,5 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   /** Hover colour: warm while building, red while demolishing. */
   const setHoverColor = (demolish: boolean) => hoverMat.color.set(demolish ? theme().palette.dangerGlow : theme().palette.hover);
 
-  return { renderer, scene, camera, controls, sea, get ground() { return ground; }, setGrid, setHole, setTerrain, setHoverColor, setHover, setTime, weather, shadow, follow, followCamera: () => { followSurface(); dome.position.copy(camera.position); aurora?.object.position.copy(camera.position); mars?.object.position.copy(camera.position); wsky?.object.position.set(camera.position.x, 0, camera.position.z); fitShadow(); skyHaze(); } };
+  return { renderer, scene, camera, controls, gestures, sea, get ground() { return ground; }, setGrid, setHole, setTerrain, setHoverColor, setHover, setTime, weather, shadow, follow, followCamera: () => { followSurface(); dome.position.copy(camera.position); aurora?.object.position.copy(camera.position); mars?.object.position.copy(camera.position); wsky?.object.position.set(camera.position.x, 0, camera.position.z); fitShadow(); skyHaze(); } };
 }
