@@ -113,7 +113,7 @@ const campsite: StoryProp = {
     for (let k = 15.6; k < 21.5; k += 0.8) s.puff(sx * 0.12, 0.14, PICNIC[1], k, 'dust');
     // the burp: a big cloud from the mouth
     for (let k = 0; k < 9; k++) s.puff(sx * (0.3 - 0.09 * (k % 3)), 0.55 + 0.07 * k, PICNIC[1] + 0.3, 23.9 + 0.12 * k, 'dust');
-    s.sound('growl', 11); s.sound('burp', 23.9);
+    s.sound('growl', 11); s.sound('growl', 23.9);
   },
 };
 /** A toasting stick with a marshmallow, built from the hand. */

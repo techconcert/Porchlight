@@ -65,7 +65,7 @@ export const honeyTree: StoryProp = {
     // honey on the paw: a golden gob held up while it sits
     const paw: Point = [sit[0] + sx * 0.08, sit[1] + 0.34];
     s.part('paw').move(0, 0, paw[0], 0.36, paw[1]).hide(0, 20.6).hide(25.8, 30);
-    s.sound('bees', 11);
+    s.sound('whoosh', 11);
   },
 };
 
@@ -106,7 +106,7 @@ export const mushroomRing: StoryProp = {
     });
     s.part('owl').hide(0, 20.8).hide(30, 32).move(0, 0, 0, -0.42, 0).move(20.8, 22, 0, 0.42, 0).move(28.6, 29.8, 0, -0.42, 0);
     for (const [dy, k] of [[0, 22.5], [0.12, 22.9]] as const) s.puff(0.2, 1.05 + dy, -1.25, k, 'spark');
-    s.sound('owl', 22.4);
+    s.sound('honk', 22.4);
   },
 };
 
@@ -149,7 +149,7 @@ export const acornStash: StoryProp = {
     const at = (i: 0 | 1 | 2, from: number) => from + (head[i] - from) * u;
     s.part('shot').move(0, 0, at(0, PERCH[0] + 0.2) + sx * 0.4 * v, at(1, PERCH[1] + 0.2) + 0.3 * Math.sin(u * Math.PI) + 0.25 * Math.sin(v * Math.PI) - 0.34 * v, at(2, PERCH[2] + 0.1)).hide(0, 22.4).hide(25.3, 32);
     s.puff(head[0], head[1] + 0.05, head[2], 24.6, 'spark');
-    s.sound('chatter', 21); s.sound('bonk', 24.6);
+    s.sound('squeak', 21); s.sound('thud', 24.6);
   },
 };
 
