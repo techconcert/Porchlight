@@ -128,8 +128,8 @@ export const pool: StoryProp = {
     }
     // a bucket and folded cloths by the water
     if (lod === 2) return;
-    sweep(b, [[0.72, 0, 0.28], [0.72, 0.1, 0.28]], circleSec(0.065, 10), () => OAK, { up: [1, 0, 0], round: 0.2, scale: (t) => 0.85 + 0.15 * t });
-    sweep(b, [[0.72, 0.055, 0.28], [0.72, 0.07, 0.28]], circleSec(0.068, 10), () => IRON, { up: [1, 0, 0], round: 0.3 });
+    sweep(b, [[0.72, 0, 0.28], [0.72, 0.1, 0.28]], circleSec(0.065, 7), () => OAK, { up: [1, 0, 0], round: 0.2, scale: (t) => 0.85 + 0.15 * t });
+    sweep(b, [[0.72, 0.055, 0.28], [0.72, 0.07, 0.28]], circleSec(0.068, 7), () => IRON, { up: [1, 0, 0], round: 0.3 });
     for (const [y, c] of [[0.015, RED], [0.038, col(0xe8dfc8)], [0.06, WOAD]] as const) beam(b, [-0.8, y, 0.18], [-0.64, y, 0.27], 0.11, 0.024, 0.01, () => c, { up: [0, 1, 0] });
   },
   idle: steam,
