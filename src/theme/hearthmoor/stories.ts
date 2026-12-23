@@ -25,7 +25,7 @@ function cave(b: Builder, lod: number): void {
   for (let k = 0; k < n; k++) { const a = (k / (n - 1)) * Math.PI; ball(b, [mx - Math.cos(a) * 0.35, 0.09 + Math.sin(a) * 0.45, mz - 0.02], [0.12, 0.11, 0.1], mulc(STONE, k % 2 ? 1.18 : 1), lod ? 2 : 4, lod === 2 ? 5 : 8); }
   if (lod === 2) return;
   // a scorch mark, a gnawed bone and a few gold coins: somebody lives here
-  ball(b, [0.02, 0.004, -0.08], [0.3, 0.012, 0.2], col(0x4c423a), 2, 9);
+  ball(b, [0.02, 0.004, -0.08], [0.3, 0.012, 0.2], col(0x6e6450), 2, 9);
   rod(b, [-0.5, 0.035, -0.16], [-0.3, 0.035, -0.06], 0.045, CREAM);
   for (const [x, z] of [[-0.51, -0.19], [-0.54, -0.13], [-0.29, -0.09], [-0.32, -0.03]] as const) ball(b, [x, 0.04, z], 0.034, CREAM, 2, 6);
   for (const [x, z] of [[0.38, -0.22], [0.47, -0.14], [0.36, -0.08]] as const) ball(b, [x, 0.022, z], [0.048, 0.02, 0.048], col(0xf6c23c), 2, 8);
@@ -37,7 +37,7 @@ const dragonCave: StoryProp = {
   moving: {
     eyes(b) { for (const s of [-1, 1]) { ball(b, [s * 0.085, 0.24, MOUTH[2] + 0.025], [0.05, 0.062, 0.02], col(0xffd83a), 3, 7); ball(b, [s * 0.085, 0.24, MOUTH[2] + 0.045], [0.014, 0.046, 0.008], DARK, 3, 5); } },
   },
-  cast: { knight: { person: knight }, dragon: { beast: CREATURES.dragon, scale: 2.7 } },
+  cast: { knight: { person: knight }, dragon: { beast: CREATURES.dragon, scale: 2.2 } },
   play(s) {
     const sx = Math.sign(s.entry()[0]) || 1, peek: Point = [sx * 0.55, 0.42], near: Point = [sx * 0.3, 0.3], out: Point = [-sx * 0.12, 0.02];
     // the knight tiptoes up in little bursts, stopping to listen
@@ -51,7 +51,7 @@ const dragonCave: StoryProp = {
       .pose('reach', 16.2, 17.9).pose('eat', 18, 18.8);
     for (const t of [16.3, 16.9, 17.4]) d.say('dust', t);
     for (let i = 0; i < 16; i++) { const u = i / 15; s.puff(out[0] + sx * (0.25 + 0.7 * u) + 0.1 * Math.sin(i * 2.3), 0.3 + 0.2 * Math.sin(i * 1.7), out[1] + 0.3 * u + 0.12 * Math.cos(i * 3.1), 18.1 + 0.07 * i, 'smoke'); }
-    for (let i = 0; i < 6; i++) s.puff(out[0] + sx * (0.3 + 0.1 * i), 0.3, out[1] + 0.05 * i, 18.1 + 0.05 * i, 'spark');
+    for (let i = 0; i < 9; i++) { s.puff(out[0] + sx * (0.3 + 0.09 * i), 0.22 + 0.05 * (i % 4), out[1] + 0.06 * (i % 3), 18.1 + 0.06 * i, 'dust'); s.puff(out[0] + sx * (0.3 + 0.07 * i), 0.36 + 0.06 * (i % 3), out[1] + 0.1, 18.3 + 0.1 * i, 'smoke'); }
     s.sound('pop', 18);
     // the knight runs for his life
     k.say('alarm', 18.5).hop(18.5, 1).pose('cheer', 18.5, 19.6).walk(19.6, 22.2, [[sx * 1.5, 0.7], s.entry()]);

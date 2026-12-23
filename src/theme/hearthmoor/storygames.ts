@@ -171,14 +171,14 @@ export const maypole: StoryProp = {
   moving: {
     ribbons(b) {
       HUES.forEach((hue, k) => {
-        const a = (k / 4) * Math.PI * 2, at = (u: number): V => { const r = 0.08 + (ROUND - 0.2) * u; return [Math.sin(a) * r, POLE - 0.08 - (POLE - 0.08 - HAND) * u - 0.14 * Math.sin(u * Math.PI), Math.cos(a) * r]; };
+        const a = (k / 4) * Math.PI * 2, at = (u: number): V => { const r = 0.08 + (ROUND - 0.13) * u; return [Math.sin(a) * r, POLE - 0.08 - (POLE - 0.08 - HAND) * u - 0.14 * Math.sin(u * Math.PI), Math.cos(a) * r]; };
         for (let i = 0; i < 6; i++) rod(b, at(i / 6), at((i + 1) / 6), 0.036, hue);
       });
     },
     wrap(b) { // the ribbons wound round the slow one, from knees to chin
       for (let i = 0; i < 44; i++) {
-        const at = (j: number): V => { const a = j * 0.72, r = 0.092 - 0.0004 * j; return [Math.cos(a) * r, 0.05 + j * 0.0052, Math.sin(a) * r]; };
-        rod(b, at(i), at(i + 1), 0.036, HUES[Math.floor(i / 5) % 4]!);
+        const at = (j: number): V => { const a = j * 0.72, r = 0.125 - 0.0008 * j; return [Math.cos(a) * r, 0.04 + j * 0.0062, Math.sin(a) * r]; };
+        rod(b, at(i), at(i + 1), 0.046, HUES[Math.floor(i / 5) % 4]!);
       }
     },
   },
@@ -190,7 +190,7 @@ export const maypole: StoryProp = {
     const t0 = 5, t1 = 15, t2 = 21, t3 = 27;
     s.part('ribbons').turn(t0, t1, 0, TURN * 1.5).turn(t2, t3, 0, -TURN * 0.5);
     names.forEach((n, k) => {
-      const a0 = (k / 4) * TURN, at = arc(a0, 0)[0] ?? [Math.sin(a0) * ROUND, Math.cos(a0) * ROUND], end = a0 + TURN * 1.5;
+      const a0 = (k / 4) * TURN, at: Point = [Math.sin(a0) * ROUND, Math.cos(a0) * ROUND], end = a0 + TURN * 1.5;
       const d = s.actor(n).walk(0.3 + k * 0.3, 4.6, [s.entry(2.4, (k - 1.5) * 0.25), s.entry(1.35, (k - 1.5) * 0.2), at]).look(0, 0, 4.6)
         .walk(t0, t1, arc(a0, 1.5)).say(k % 2 ? 'music' : 'happy', t0 + 0.5 + k * 0.7).look(0, 0, t1)
         // oh. they stop, stare, and unwind the other way
