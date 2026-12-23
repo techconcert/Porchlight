@@ -216,7 +216,7 @@ export interface SoundKit {
  */
 export interface ToolsKit {
   hidden: readonly Tool[];
-  tools: Readonly<Record<Exclude<Tool, 'field' | 'bridge'>, { label: string; icon: string; places: string }>> & { /** The sky bridge tool (#203, a world with `islands`). */ bridge?: { label: string; icon: string; places: string }; /** The Field tool (a world with `sites.buildable`). */ field?: { label: string; icon: string; places: string } };
+  tools: Readonly<Record<Exclude<Tool, 'field' | 'bridge' | 'props'>, { label: string; icon: string; places: string }>> & { /** The sky bridge tool (#203, a world with `islands`). */ bridge?: { label: string; icon: string; places: string }; /** The Field tool (a world with `sites.buildable`). */ field?: { label: string; icon: string; places: string } };
 }
 
 /**

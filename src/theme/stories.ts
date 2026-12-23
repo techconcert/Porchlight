@@ -1,0 +1,72 @@
+// The contract of story props (R15 #220, docs/specs/story-props.md): what a world supplies, and the `Stage` verbs its scenes are written in.
+// A stage is the prop's own local frame: origin on the ground, +z to the front, x to the side. Angles are yaw about y, 0 faces +z.
+import type { Season } from '../town/season';
+import type { Creature } from './creatures';
+import type { Builder } from './geo';
+import type { Character } from './people';
+
+export type Point = [x: number, z: number];
+export type PoseName = 'sit' | 'crouch' | 'reach' | 'cheer' | 'sleep' | 'eat' | 'point' | 'fall';
+export type PuffKind = 'smoke' | 'splash' | 'dust' | 'spark' | 'heart' | 'alarm';
+export type StoryWeather = 'clear' | 'windy' | 'rain' | 'snow';
+
+/** A person (a member of the world's cast by number, or its own `Character`), an animal (theme/creatures.ts) or a thing. */
+export type Actor =
+  | { person: number | Character; coat?: number }
+  | { beast: () => Creature; scale?: number }
+  | { thing: (b: Builder, o: { lod: 0 | 1 }) => void };
+
+export interface ActorVerbs {
+  /** Stand at a point from time t0 (default: from the start). */
+  at(x: number, z: number, yaw?: number, t0?: number): ActorVerbs;
+  /** Walk the path between t0 and t1 (from where the actor stands, if it is placed). Starting or ending on the rim grows the actor in or out. */
+  walk(t0: number, t1: number, path: Point[]): ActorVerbs;
+  /** n small jumps from t0. */
+  hop(t0: number, n?: number): ActorVerbs;
+  /** Out of sight (inside something) between t0 and t1. */
+  hide(t0: number, t1: number): ActorVerbs;
+  pose(name: PoseName, t0: number, t1: number): ActorVerbs;
+  /** Turn to a point from t0. */
+  look(x: number, z: number, t0?: number): ActorVerbs;
+  /** Carry a thing (in the right hand, or the mouth) between t0 and t1. */
+  hold(thing: string, t0?: number, t1?: number): ActorVerbs;
+  say(mood: PuffKind, t0: number): ActorVerbs;
+}
+export interface PartVerbs {
+  /** Turn by these angles about the part's foot between t0 and t1, and stay. */
+  turn(t0: number, t1: number, rx: number, ry?: number, rz?: number): PartVerbs;
+  move(t0: number, t1: number, x: number, y: number, z: number): PartVerbs;
+  scale(t0: number, t1: number, k: number): PartVerbs;
+  hide(t0: number, t1: number): PartVerbs;
+}
+export interface Stage {
+  /** Radius of the stage: actors enter from the rim and leave over it. */
+  readonly rim: number;
+  /** A point in the clear entry direction, d from the middle, `side` to the right of that line. */
+  entry(d?: number, side?: number): Point;
+  /** A stable number in [0, 1) for this run of the scene. */
+  rnd(k: number): number;
+  actor(name: string): ActorVerbs;
+  part(name: string): PartVerbs;
+  puff(x: number, y: number, z: number, t0: number, kind: PuffKind): void;
+  sound(name: string, t0: number): void;
+}
+
+export interface StoryProp {
+  id: string; label: string; icon: string;
+  cells: 1 | 2;
+  where: 'land' | 'grass' | 'beach' | 'water' | 'stream' | 'edge' | 'slope';
+  near?: 'walk' | 'tree' | 'home' | 'rock';
+  /** For the scene to start by itself; a tap ignores hours and weather. */
+  hours?: [number, number][]; seasons?: Season[]; weather?: StoryWeather[];
+  /** Seconds between scenes, random in the range. */
+  rest: [number, number];
+  build(b: Builder, o: { lod: 0 | 1 | 2; season: Season; variant: number }): void;
+  /** Parts that move (lids, sails, flames), built in the stage frame. */
+  moving?: Record<string, (b: Builder, o: { lod: 0 | 1 }) => void>;
+  cast: Record<string, Actor>;
+  /** Seconds. */
+  length: number;
+  play(s: Stage, t: number): void;
+}
+export interface StoryKit { props: readonly StoryProp[] }

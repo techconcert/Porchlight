@@ -31,7 +31,9 @@ export function createWorld(scene: Scene, seed: number, hour: number, first?: Gr
   const wildlife = new Wildlife(seed);
   /** House names the player gave, by vertex (#74); shop signs are `town.signs`. */
   const names = new Map<number, string>();
-  const world = { names, seed, grid, occ, groundAt: makeGroundAt(grid, occ), town, data, traffic, peds, planted, fields, treeSeed: seed, genSeed: -1 as number, wildlife, dispose: () => town.dispose() };
+  /** Story props by vertex: the index into `Theme.stories.props` (R15). */
+  const stories = new Map<number, number>();
+  const world = { stories, names, seed, grid, occ, groundAt: makeGroundAt(grid, occ), town, data, traffic, peds, planted, fields, treeSeed: seed, genSeed: -1 as number, wildlife, dispose: () => town.dispose() };
   Object.defineProperty(ref, 'treeSeed', { get: () => world.treeSeed });
   return world;
 }

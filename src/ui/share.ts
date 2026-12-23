@@ -12,7 +12,7 @@ import type { World } from '../world';
 import { button, closeSheet, el, openSheet } from './sheet';
 
 /** The parts of the live world a code holds. */
-const stateOf = (w: World): IslandState => ({ seed: w.seed, gen: w.genSeed, treeSeed: w.treeSeed, grid: w.grid, occ: w.occ, planted: w.planted, fields: w.fields, names: w.names, signs: w.town.signs });
+const stateOf = (w: World): IslandState => ({ seed: w.seed, gen: w.genSeed, treeSeed: w.treeSeed, grid: w.grid, occ: w.occ, planted: w.planted, fields: w.fields, names: w.names, signs: w.town.signs, stories: w.stories });
 
 interface Options {
   world: () => World;
@@ -32,7 +32,7 @@ export function createShare({ world, reset, loaded }: Options) {
       if (u.world !== activeWorld().id) { openCodeInWorld(u.world, extractCode(text)!); return true; } // (R9-TS-13) a code of another world: open that world, or its detail sheet
       const make = () => { const g = makeWorldGrid(u.seed, !u.arch); applyLand(u, g); return g; };
       const grid = make();
-      applyIsland(u, { seed: u.seed, gen: -1, treeSeed: u.seed, grid, occ: new Occupancy(grid, MAX_FLOORS, levelsFor(grid, u.seed)), planted: new Map(), fields: new Set(), names: new Map(), signs: new Map() });
+      applyIsland(u, { seed: u.seed, gen: -1, treeSeed: u.seed, grid, occ: new Occupancy(grid, MAX_FLOORS, levelsFor(grid, u.seed)), planted: new Map(), fields: new Set(), names: new Map(), signs: new Map(), stories: new Map() });
       reset(u.seed, grid);
       const w = world(), s = stateOf(w);
       applyIsland(u, s);
