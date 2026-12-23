@@ -1,6 +1,6 @@
 // Drawing of story props (R15 #220): every standing prop in one merged mesh, one skinned mesh per running scene (rigid parts as bones; people and animals are split
 // by the `aRig` part they already carry) and one instanced mesh of puffs for all of them. The posing itself is pure (town/stories.ts).
-import { Bone, BufferAttribute, BufferGeometry, Color, DoubleSide, AdditiveBlending, CircleGeometry, InstancedBufferAttribute, InstancedMesh, SphereGeometry, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, Object3D, Quaternion, Skeleton, SkinnedMesh, Uint16BufferAttribute, Float32BufferAttribute, Vector3, type Scene } from 'three';
+import { Bone, BufferAttribute, BufferGeometry, Color, DoubleSide, AdditiveBlending, CircleGeometry, InstancedBufferAttribute, InstancedMesh, SphereGeometry, Matrix4, Mesh, MeshBasicMaterial, MeshDepthMaterial, MeshLambertMaterial, Object3D, Quaternion, Skeleton, SkinnedMesh, Uint16BufferAttribute, Float32BufferAttribute, Vector3, type Scene } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { theme } from '../theme';
 import { Builder, col } from '../theme/geo';
@@ -62,6 +62,12 @@ function shine<T extends { rig: Rigged }>(it: T, lit?: number): T {
   if (lit) (it.rig.geo.getAttribute('aGlow').array as Float32Array).fill(lit);
   return it;
 }
+
+/** The scenes' shadows: what shines by itself (a firework's sparks, a flame) throws none. */
+const shadowDepth = new MeshDepthMaterial();
+shadowDepth.onBeforeCompile = (sh) => {
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aGlow;').replace('#include <project_vertex>', '#include <project_vertex>\nif (aGlow > 0.99) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);');
+};
 
 /** Bones of one actor: the rest pivots and parents (within the actor), and the skin of its geometry. */
 interface Rigged {
@@ -304,6 +310,7 @@ export function createStories(scene: Scene, groundAt: (x: number, y: number) => 
     mesh.updateMatrixWorld(true);
     mesh.bind(new Skeleton(all), new Matrix4());
     mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.raycast = () => {};
+    mesh.customDepthMaterial = shadowDepth;
     scene.add(mesh);
     return { mesh, rigs };
   }
