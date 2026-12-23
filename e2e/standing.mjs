@@ -47,7 +47,8 @@ for (const world of (process.env.WORLD ?? ALL).split(',')) {
       const paint = (h) => { const c = h.object.geometry.getAttribute('color'); return c && h.face ? [c.getX(h.face.a), c.getY(h.face.a), c.getZ(h.face.a)].map((v) => v.toFixed(2)).join('/') : '-'; };
       for (const s of list) {
         const foot = s.z + s.lift, faults = [];
-        const down = cast(new V(s.x, foot + 0.2, -s.y), new V(0, -1, 0), 1.2);
+        // (a hair off the spot: a ray exactly down a seam between two triangles of the ground falls through it)
+        const down = cast(new V(s.x + 0.002, foot + 0.2, -s.y + 0.001), new V(0, -1, 0), 1.2);
         const gap = down ? foot - down.point.y : 9;
         // (a Kelp deck sits under its dome with no click copy of its own to probe)
         if (gap > 0.07 && !(s.what === 'terrace' && s.kelp)) faults.push(`floats ${gap.toFixed(2)}`);

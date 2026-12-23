@@ -139,7 +139,7 @@ const refreshProps = () => {
   events.setTown({ grid: w.grid, occ: w.occ, nbrs, buildings: w.data.buildings, walks: w.data.walks, planted: w.planted, decor: set.decor, seed: w.treeSeed, lamps: set.lamps, strings: set.strings, obstacles: [...set.lamps, ...set.trades, ...set.yard.filter((o) => o.kind === YARD.bush)] });
   pools.set({ grid: w.grid, occ: w.occ, nbrs, buildings: w.data.buildings, props: set, occupied: () => w.peds.occupied });
   w.peds.outdoors.setSpots(buildSpots(w.grid, w.occ, w.data.buildings, set.gardens, (v) => w.town.roofPlan.terrace(v), nbrs, events.boxes, set.trees));
-  w.peds.around.setTown(w.grid, w.occ, nbrs, w.data.buildings, set.trees, set.yard);
+  w.peds.around.setTown(w.grid, w.occ, nbrs, w.data.buildings, set.trees, set.yard, set.gardens);
   w.peds.waterside = (x, y) => {
     const q = locateQuad(w.grid, x, y);
     return q >= 0 && [0, 1, 2, 3].some((i) => { const v = w.grid.quads[q * 4 + i]!; return [v, ...nbrs[v]!].some((u) => w.grid.terrain[u] !== 0 || w.occ.hasRiver(u)); });
