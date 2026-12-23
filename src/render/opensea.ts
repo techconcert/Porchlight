@@ -200,7 +200,7 @@ function cottage(parts: BufferGeometry[], glass: BufferGeometry[], x: number, y:
 }
 
 /** The lighthouse: stone foot, tapered tower in four cream and red stripes, iron gallery, red cap (rounded throughout, one lathe), and the glass lantern. */
-function lighthouse(parts: BufferGeometry[], glass: BufferGeometry[], x: number, y: number, z: number): void {
+export function lighthouse(parts: BufferGeometry[], glass: BufferGeometry[], x: number, y: number, z: number): void {
   const stone = new Color(theme().palette.stone), cream = new Color(theme().palette.trim), red = new Color(theme().palette.awning), iron = new Color(theme().palette.iron), P: [number, number, Color][] = [];
   const add = (r: number, yy: number, c: Color) => P.push([r, yy, c]);
   add(0.01, 0, stone); add(2.1, 0.02, stone); add(2.45, 0.3, stone); add(2.3, 0.75, stone); add(1.85, 0.95, stone); add(1.8, 1.0, stone);
