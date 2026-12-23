@@ -79,8 +79,11 @@ check('a wobbly tap still builds, and the camera holds still', (await floors()) 
 
 n = await floors();
 await touch('touchStart', [spot]);
-await wait(250);
+// (held still with a long-press that cannot fire yet: draw the frame the finger sees)
+await page.evaluate(() => { window.drawing = true; });
+await wait(150);
 await page.screenshot({ path: `${out}-hold.png` });
+await page.evaluate(() => { window.drawing = false; });
 await wait(900);
 await touch('touchEnd');
 await wait(300);

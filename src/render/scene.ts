@@ -1,7 +1,7 @@
 import {
   AdditiveBlending, AmbientLight, BackSide, BufferGeometry, Color, DirectionalLight, DoubleSide, Fog, Float32BufferAttribute, HemisphereLight,
   LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshLambertMaterial, NeutralToneMapping, PCFShadowMap,
-  PerspectiveCamera, Scene, SphereGeometry, Vector3, WebGLRenderer, MOUSE, TOUCH,
+  PerspectiveCamera, RingGeometry, Scene, SphereGeometry, Vector3, WebGLRenderer, MOUSE, TOUCH,
 } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { LAND, type Grid } from '../grid/grid';
@@ -125,6 +125,13 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   hover.renderOrder = 10;
   scene.add(hover);
 
+  // A fingertip covers a whole cell at the phone's zoom: under a finger a thin halo of fixed screen size rings the glowing cell (drawn over everything).
+  const haloMat = new MeshBasicMaterial({ transparent: true, opacity: 0.85, depthTest: false, depthWrite: false, fog: false, toneMapped: false });
+  const halo = new Mesh(new RingGeometry(0.84, 1, 48).rotateX(-Math.PI / 2), haloMat);
+  halo.visible = false;
+  halo.renderOrder = 11;
+  scene.add(halo);
+  const HALO_PX = 38;
   const camera = new PerspectiveCamera(46, 1, 0.1, extent * 12);
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
@@ -196,6 +203,12 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   /** Glow over the dual cell of vertex v between heights y0 and top; v < 0 hides it. `follow`: heights are above the ground surface (a flat tile that follows the slope); otherwise absolute (a stack standing on its level). */
   function setHover(v: number, y0 = 0, top = 0, follow = false) {
     const y1 = top + HOVER_LIFT;
+    halo.visible = v >= 0 && controls.zoomToCursor; // (set by a touch pointer, above)
+    if (halo.visible) {
+      halo.position.set(grid.positions[v * 2]!, y1 + (follow ? groundY(v) : 0), -grid.positions[v * 2 + 1]!);
+      halo.scale.setScalar(camera.position.distanceTo(halo.position) * Math.tan((camera.fov * Math.PI) / 360) * 2 * HALO_PX / window.innerHeight);
+      haloMat.color.copy(hoverMat.color);
+    }
     if (v < 0) {
       hoverGeo.setDrawRange(0, 0);
       return;
@@ -318,6 +331,7 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
     buildGround();
     sea.setGrid(g);
     hoverGeo.setDrawRange(0, 0);
+    halo.visible = false;
   }
 
   /**
