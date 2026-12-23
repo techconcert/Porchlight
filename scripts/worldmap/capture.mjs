@@ -7,7 +7,7 @@ import { launch } from '../../e2e/fixtures.mjs';
 const RING = [[-2.6, 1.4, 2], [-1, 2.6, 2], [1.4, 2.3, 2], [2.8, 0.6, 2], [-2.8, -0.8, 2], [-1.2, -1.8, 2], [1.2, -1.6, 2], [2.9, -1.6, 2]];
 export const CLUSTERS = {
   bay: RING,
-  hearthmoor: [[0, 0.6, 3], [1, 0.6, 3], [0, 1.6, 3], [1, 1.6, 3], ...RING.filter((_, i) => i !== 1 && i !== 2).map(([x, y]) => [x, y, 1])],
+  hearthmoor: [[0, 0.3, 4], [0.55, 0.3, 4], [0.3, 0.8, 3], [-3, 1.4, 1], [-1.6, 2.8, 1], [1.2, 2.8, 1], [3.2, 1.2, 1], [-3, -1, 1], [-1.2, -2.2, 1], [1.2, -2.2, 1], [3.2, -1.4, 1]],
   lantern: [[0, 0.8, 5], ...RING],
   frostfjord: [[-0.6, 0.6, 2], [0.4, 0.6, 2], [1.4, 0.6, 2], ...RING.filter((_, i) => i !== 1 && i !== 2)],
   oasis: [[0, 0.6, 3], [1, 0.6, 2], ...RING],
@@ -44,7 +44,9 @@ for (const id of ids) {
       window.__built = built;
       return built.length;
     }, CLUSTERS[id]);
-    await wait(5000);
+    await wait(3000);
+    await f.view([0, 14, 16], [0, 0, 0]); // (the near tier fills in only after the camera moves: without this every building comes out a bare shell)
+    await wait(4000);
     const b64 = await page.evaluate(() => {
       const p = window.porchlight, { grid, config } = p, E = config.LATTICE_EDGE;
       const spots = window.__built.map((v) => [grid.positions[v * 2], -grid.positions[v * 2 + 1]]);
