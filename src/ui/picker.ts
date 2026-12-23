@@ -67,6 +67,7 @@ const css = `
 #wdetail .foot .go { min-width: 120px; min-height: 46px; padding: 0 28px; font-size: 15px; }
 #wdetail .pitch.full { display: block; overflow: visible; -webkit-line-clamp: unset; }
 @keyframes wd-in { from { opacity: 0; } }
+@media (hover: none) { .pw .pitch { -webkit-line-clamp: 5; } }
 @media (max-width: 960px) { #worlds ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 700px) {
   #worlds header { padding: 24px 16px 4px; gap: 12px; }

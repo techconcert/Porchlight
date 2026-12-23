@@ -11,6 +11,7 @@ export const TOOLS: { id: Tool; key: string; alt?: string[]; divider?: boolean }
   { id: 'pier', key: '4' },
   { id: 'river', key: '5', divider: true },
   { id: 'tree', key: '6' },
+  { id: 'props', key: 'P' },
   { id: 'field', key: '0' },
   { id: 'bridge', key: '0' },
   { id: 'raise', key: '7' },
@@ -20,17 +21,20 @@ export const TOOLS: { id: Tool; key: string; alt?: string[]; divider?: boolean }
 ];
 
 /** The tools a theme shows (R9-TS-10): `hidden` ones removed. A divider that sat before a hidden tool moves to the next visible one; none leads the bar. */
-export function visibleTools(hidden: readonly Tool[], hasField = !!theme().tools.tools.field, hasBridge = !!theme().tools.tools.bridge): typeof TOOLS {
+export function visibleTools(hidden: readonly Tool[], hasField = !!theme().tools.tools.field, hasBridge = !!theme().tools.tools.bridge, hasProps = !!theme().stories): typeof TOOLS {
   const out: typeof TOOLS = [];
   let pending = false;
   for (const t of TOOLS) {
-    if (hidden.includes(t.id) || (t.id === 'field' && !hasField) || (t.id === 'bridge' && !hasBridge)) { pending ||= !!t.divider; continue; }
+    if (hidden.includes(t.id) || (t.id === 'field' && !hasField) || (t.id === 'bridge' && !hasBridge) || (t.id === 'props' && !hasProps)) { pending ||= !!t.divider; continue; }
     const lead = out.length === 0, split = !lead && (t.divider || pending);
     out.push(split ? { ...t, divider: true } : t.divider ? { id: t.id, key: t.key, alt: t.alt } : t);
     pending = false;
   }
   return out;
 }
+
+/** The Props button (R15) reads the same in every world. */
+const PROPS_BUTTON = { label: 'Props', icon: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.6 5.5 6 .8-4.4 4.2 1.1 6-5.3-2.9-5.3 2.9 1.1-6-4.4-4.2 6-.8z"/></svg>' };
 
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 
@@ -54,13 +58,14 @@ export function createToolbar(parent: HTMLElement, onChange: (t: Tool) => void) 
   const newGroup = () => { group = document.createElement('div'); group.setAttribute('role', 'group'); bar.appendChild(group); };
   newGroup();
   for (const { id, key, divider } of shown) {
-    const { label, icon } = theme().tools.tools[id]!;
+    const { label, icon } = id === 'props' ? PROPS_BUTTON : theme().tools.tools[id]!;
     if (divider && group.childElementCount) { const d = document.createElement('i'); d.setAttribute('role', 'separator'); bar.appendChild(d); newGroup(); }
     const b = document.createElement('button');
     b.type = 'button';
     b.dataset.tool = id;
     b.setAttribute('aria-keyshortcuts', key);
     b.innerHTML = `${icon}<span>${label}</span>`;
+    b.setAttribute('aria-label', label); // (phones show the word on the chosen tool only)
     b.addEventListener('click', () => select(id));
     buttons.set(id, b);
     group.appendChild(b);

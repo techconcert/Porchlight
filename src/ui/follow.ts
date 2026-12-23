@@ -1,6 +1,7 @@
 import type { PerspectiveCamera } from 'three';
 import type { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { theme } from '../theme';
+import { backStack } from './back';
 
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 /** The camera is pulled in once, in the first FOLLOW_PULL seconds, when it is farther than FOLLOW_MAX from the resident; the player's angle and zoom are kept otherwise. */
@@ -39,9 +40,9 @@ export function createFollowCard(parent: HTMLElement, onStop: () => void) {
   let last = '';
   return {
     /** Show the card for a resident: `lines` are the home and work sentences. */
-    show(who: string, lines: string[]) { name.textContent = who; more.replaceChildren(...lines.map((l) => Object.assign(document.createElement('small'), { textContent: l }))); doing.textContent = ''; last = ''; el.hidden = false; },
+    show(who: string, lines: string[]) { name.textContent = who; more.replaceChildren(...lines.map((l) => Object.assign(document.createElement('small'), { textContent: l }))); doing.textContent = ''; last = ''; el.hidden = false; backStack().open('follow', onStop); },
     setDoing(s: string) { if (s !== last) { last = doing.textContent = s; } },
-    hide() { el.hidden = true; },
+    hide() { el.hidden = true; backStack().closed('follow'); },
     get visible() { return !el.hidden; },
   };
 }

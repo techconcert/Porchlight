@@ -12,7 +12,7 @@ import type { World } from '../world';
 import { button, closeSheet, el, openSheet } from './sheet';
 
 /** The parts of the live world a code holds. */
-const stateOf = (w: World): IslandState => ({ seed: w.seed, gen: w.genSeed, treeSeed: w.treeSeed, grid: w.grid, occ: w.occ, planted: w.planted, fields: w.fields, names: w.names, signs: w.town.signs });
+const stateOf = (w: World): IslandState => ({ seed: w.seed, gen: w.genSeed, treeSeed: w.treeSeed, grid: w.grid, occ: w.occ, planted: w.planted, fields: w.fields, names: w.names, signs: w.town.signs, stories: w.stories });
 
 interface Options {
   world: () => World;
@@ -32,7 +32,7 @@ export function createShare({ world, reset, loaded }: Options) {
       if (u.world !== activeWorld().id) { openCodeInWorld(u.world, extractCode(text)!); return true; } // (R9-TS-13) a code of another world: open that world, or its detail sheet
       const make = () => { const g = makeWorldGrid(u.seed, !u.arch); applyLand(u, g); return g; };
       const grid = make();
-      applyIsland(u, { seed: u.seed, gen: -1, treeSeed: u.seed, grid, occ: new Occupancy(grid, MAX_FLOORS, levelsFor(grid, u.seed)), planted: new Map(), fields: new Set(), names: new Map(), signs: new Map() });
+      applyIsland(u, { seed: u.seed, gen: -1, treeSeed: u.seed, grid, occ: new Occupancy(grid, MAX_FLOORS, levelsFor(grid, u.seed)), planted: new Map(), fields: new Set(), names: new Map(), signs: new Map(), stories: new Map() });
       reset(u.seed, grid);
       const w = world(), s = stateOf(w);
       applyIsland(u, s);
@@ -62,8 +62,9 @@ export function createShare({ world, reset, loaded }: Options) {
       return b;
     };
     const link = copy(t().copyLink, () => linkOf(made)), bare = copy(t().copyCode, () => made);
-    body.append(el('p', { textContent: t().hint }), box, el('div', { className: 'row' }, link, bare));
-    void code().then((c) => { made = c; box.value = linkOf(c); link.disabled = bare.disabled = false; });
+    const send = typeof navigator.share === 'function' ? button('Share', () => void navigator.share({ url: linkOf(made) }).catch(() => {}), { disabled: true, className: 'go' }) : null; // (the phone's own share sheet)
+    body.append(el('p', { textContent: t().hint }), box, el('div', { className: 'row' }, ...(send ? [send] : []), link, bare));
+    void code().then((c) => { made = c; box.value = linkOf(c); link.disabled = bare.disabled = false; if (send) send.disabled = false; });
   }
 
   function openLoad(text = ''): void {
@@ -86,7 +87,8 @@ export function createShare({ world, reset, loaded }: Options) {
       if (await load(box.value)) closeSheet();
       else note.textContent = t().bad;
     }, { className: 'go' });
-    body.append(box, note, el('div', { className: 'row' }, go));
+    const paste = navigator.clipboard?.readText ? button('Paste', () => void navigator.clipboard.readText().then((s) => { box.value = s; }, () => box.focus())) : null; // (refused: the field takes a long-press paste)
+    body.append(box, note, el('div', { className: 'row' }, ...(paste ? [paste] : []), go));
   }
 
   // Autosave (R8 #96): the full code in localStorage, written 1.5 s after the last edit and when the tab is hidden. Off until the start-up restore is done, so the fresh map never overwrites the save.

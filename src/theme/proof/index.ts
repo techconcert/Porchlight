@@ -7,6 +7,7 @@ import { beam, blob, col, dome, inFrame, type RGB } from '../geo';
 import type { MobilityKit, OpenSeaKit, ResidentsKit, SkyKit, SoundKit, SurroundKit, ToolsKit } from '../kits';
 import type { Palette, Theme } from '../types';
 import { bayTheme } from '../bay';
+import { proofStories } from './stories';
 
 // ---- palette: the Bay's, turned toward lilac and teal (hue rotated in linear RGB; light and dark stay)
 const TURN = 0.22, hsl = { h: 0, s: 0, l: 0 };
@@ -102,6 +103,7 @@ export const proofTheme: Theme = {
   ...bayTheme,
   id: 'proof',
   ...(tubes ? { build: { ...bayTheme.build, tubes: { maxLevel: 3, acrylic: 0xbfe9f0, steel: 0x5f6b73 } } } : {}),
+  stories: proofStories,
   palette, sky, surround, openSea, mobility, residents, sound, tools, ambience,
   text: { ...bayTheme.text, photo: { ...bayTheme.text.photo, islandNames: { first: ['Lilac', 'Teal', 'Hush', 'Mauve'], last: ['Flat', 'Plain', 'Field'] } } },
 };

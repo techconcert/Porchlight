@@ -418,8 +418,8 @@ export function createOpenSea(scene: Scene): OpenSea {
   const staticMat = withSeason(haze(new MeshLambertMaterial({ vertexColors: true }), near, far), 'prop'); // (the islets turn with the island, #84)
   const glassMat = haze(new MeshBasicMaterial({ color: theme().palette.glass, vertexColors: true }), near, far);
   const boatMat = haze(new MeshLambertMaterial({ vertexColors: true }), near, far);
-  const haloMat = haze(new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), near, far);
-  const beamMat = new MeshBasicMaterial({ vertexColors: true, transparent: true, blending: AdditiveBlending, depthWrite: false, side: DoubleSide, fog: false, opacity: 0 });
+  const haloMat = haze(new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), near, far);
+  const beamMat = new MeshBasicMaterial({ vertexColors: true, transparent: true, blending: AdditiveBlending, depthWrite: false, side: DoubleSide, forceSinglePass: true, fog: false, opacity: 0 });
   const glassDay = new Color(theme().palette.glass), glassNight = new Color(theme().palette.lamp);
   const fireMat = new MeshBasicMaterial({ vertexColors: true, fog: false });
   const glowMat = new SpriteMaterial({ map: null, color: 0xff9a3c, blending: AdditiveBlending, transparent: true, depthWrite: false, fog: false, opacity: 0 });

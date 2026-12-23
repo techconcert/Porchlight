@@ -1,4 +1,5 @@
-import type { Camera, Vector3 } from 'three';
+import { Vector3, type Camera } from 'three';
+import type { StorySound } from '../theme/stories';
 import type { Tool } from '../theme/types';
 import { theme } from '../theme';
 import { MUSIC_GAIN, VOLUME, createEngine, hasMusic, type Engine } from './engine';
@@ -42,6 +43,7 @@ export function createSoundscape(opts: { camera: Camera; target: Vector3; world:
   document.addEventListener('visibilitychange', sync);
   for (const e of ['pointerup', 'keydown', 'touchend']) window.addEventListener(e, () => { if (!engine || engine.ctx.state === 'suspended' || (musicOn && engine.track?.paused && audible(musicOn, document.visibilityState))) wake(); }, { capture: true, passive: true });
   let last = 0;
+  const at = new Vector3();
   return {
     /** The speaker row of the island menu (R8 #98): flip the saved setting. */
     toggle() { on = !on; save(KEY, on ? 'on' : 'off'); on ? wake() : sync(); },
@@ -71,6 +73,12 @@ export function createSoundscape(opts: { camera: Camera; target: Vector3; world:
         cur.rates[r.id] = target.rates[r.id]!;
         if (fires(target.rates[r.id]!, dt, Math.random())) { const e = kit.events.filter((x) => x.rate === r.id); if (e.length) engine.fire(e[Math.floor(Math.random() * e.length)]!.id); }
       }
+    },
+    /** A story scene's sound at a place in the world: quieter with distance, panned to its side of the screen. */
+    story(name: StorySound, x: number, y: number, z: number) {
+      if (!on || !engine) return;
+      const d = opts.camera.position.distanceTo(at.set(x, y, z)), side = at.project(opts.camera).x;
+      engine.voice(name, clamp(1 - (d - 8) / 52, 0, 1), clamp(side, -0.8, 0.8));
     },
     /** A build or edit with `tool` just happened: its chime (a soft pop for demolish). */
     chime(tool: Tool) { if (on) engine?.chime(tool); },
