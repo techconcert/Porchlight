@@ -73,6 +73,7 @@ import { createTags } from './ui/tags';
 import { pruneEntries } from './town/names';
 import { createShare } from './ui/share';
 import { createMenu, type MenuItem } from './ui/menu';
+import { createSpeed } from './ui/speed';
 import { createBook } from './ui/book';
 import { createIdeas } from './ui/ideas';
 import { GEN_BITS, newSeed } from './town/islandcode';
@@ -323,6 +324,7 @@ autosave = share.changed;
 const book = createBook({ world: () => w, canvas: view.renderer.domElement }); // (#78)
 const ideas = createIdeas({ world: () => w, below: topRight, target: view.controls.target, hour: () => clock.hour, following: () => following >= 0, photo: () => photo.active }); // (#77)
 const mk = theme().keeps.menu.icons;
+const SPEED_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17a8 8 0 1 1 16 0"/><path d="M12 17l4-5"/></svg>';
 const GRAPHICS_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="3"/><path d="M8 20h8M12 16v4"/></svg>';
 createMenu(topRight, [
   { id: 'sky', label: () => theme().ambience.text.button, icon: mk.weather, run: () => sky.toggle() },
@@ -337,6 +339,7 @@ createMenu(topRight, [
   { id: 'load', label: () => theme().keeps.share.loadItem, icon: mk.load, run: () => share.openLoad() },
   { id: 'ideas', label: () => (ideas.off ? theme().keeps.ideas.off : theme().keeps.ideas.on), icon: mk.ideas, run: () => { ideas.toggle(); closeSheet(); } },
   { id: 'graphics', label: () => `Graphics: ${quality.choice[0]!.toUpperCase()}${quality.choice.slice(1)}`, icon: GRAPHICS_ICON, run: () => quality.cycle(), keepOpen: true },
+  { id: 'speed', label: () => (speed.on ? 'Hide speed' : 'Show speed'), icon: SPEED_ICON, run: () => speed.toggle(), keepOpen: true },
   // R9-WP-05: save the town and go back to the picker (a fresh page, so the next world boots clean)
   { id: 'worlds', label: () => 'Worlds', icon: WORLDS_ICON, run: () => void share.flush().then(() => window.setTimeout(() => location.assign(pickerUrl(location.href)), 150)) }, // (after the menu's history entry is gone)
 ]);
@@ -348,6 +351,7 @@ const quality = createQuality((l) => {
   view.setQuality(l.ratio, l.shadow, l.shadowEvery, l.lite);
   for (const k of ['r0', 'r1', 'cap0', 'cap1'] as const) config.TIERS[k] = tiers[k] * l.detail; // (taken up at the next camera move or edit)
 }, 1000 / 60);
+const speed = createSpeed(() => ({ fps: quality.levers.fps ?? 60, step: quality.step, width: view.renderer.domElement.width, height: view.renderer.domElement.height }));
 /** The first `crowd` share of a list of people; the one being followed always stays. */
 function* some<T extends { key?: number }>(all: Iterable<T>, size: number): Iterable<T> {
   let left = Math.ceil(size * quality.levers.crowd);
@@ -586,6 +590,7 @@ view.renderer.setAnimationLoop((now) => {
   const gap = now - lastNow;
   if (gap < (resting ? 95 : phone && !navigator.webdriver ? minGap(quality.levers.fps ?? 60) : 0)) return;
   if (!resting) quality.frame(gap, pointers > 0);
+  speed.frame(now);
   const dtMs = Math.min(now - lastNow, 100);
   clock.update(dtMs);
   sound.update(now);
