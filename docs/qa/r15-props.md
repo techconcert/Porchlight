@@ -14,4 +14,16 @@ Limits: 160 draw calls, 1.0M triangles. `PROPS=1 WORLD=<id> node e2e/budget.mjs`
 | kelp | 136 | 942,353 | | yes |
 | wildwood | 120 | 1,050,147 | 972,465 | NO (+50k) |
 
-The three over are within 1 to 3.5% of the limit before any prop stands. Tried: `thinned()` on their props (moving parts and carried things too). Lantern and Hearthmoor gained under 3k (their weight is people and animals, which `thinned` does not reach). Wildwood gained 20k (still +30k); not kept, as it was not checked by eye. Passing needs cuts in the towns themselves or in how the engine draws scenes (their shadow pass counts them twice).
+Later the same day, the three worlds that were over (target 990,000; not met):
+
+| World | Draw calls | Triangles before | Triangles after | Under 1.0M |
+|---|---|---|---|---|
+| hearthmoor | 154 | 1,027,031 | 1,003,561 | NO |
+| lantern | 147 | 1,017,678 | 1,002,850 | NO |
+| wildwood | 120 | 1,050,147 | 999,989 | yes, barely |
+
+Done: at mid distance the shadow pass draws coarse copies (`render/shadowlod.ts`); scene people and animals past 24 units are the far figures; Wildwood's props are `thinned()`; `TIERS.r1` 28 to 27 (not compared by eye; own commit). Only the Hearthmoor pie table was looked at (play view, far figures: reads). Lantern, Wildwood and the shadows are not compared.
+
+`pietable` and `snowman` at 0 triangles: both play (6,780 and 12,814 triangles close up). In the budget run a cottage built for a later prop takes every entry of the pie table (`entry: null`), so the run leaves it out: its Hearthmoor figure is that much too low.
+
+The other worlds were not measured again. Red Dust golf, meteor and hatch strips were not done.
