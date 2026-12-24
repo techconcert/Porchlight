@@ -138,7 +138,7 @@ function snowBank(g: G, top: P[], low: P[]): void {
 async function frost(g: G): Promise<void> {
   soft(g, -55, 322, 120, 34, '#3d7a80', 0.6);
   snowBank(g, [[-222, 250], [-160, 252], [-110, 250], [-70, 258], [-30, 270], [-4, 286]], [[-222, 263], [-190, 270], [-162, 264], [-128, 274], [-100, 272], [-78, 286], [-52, 284], [-30, 292], [-4, 288]]);
-  snowBank(g, [[56, 346], [26, 344], [0, 349], [-20, 360]], [[56, 372], [34, 368], [18, 370], [2, 363], [-20, 360]]);
+  snowBank(g, [[92, 352], [56, 346], [26, 344], [0, 349], [-20, 360]], [[92, 392], [76, 397], [52, 399], [30, 395], [18, 378], [2, 363], [-20, 360]]);
   for (const [x, y, r] of [[646, 256, 9], [662, 260, 7], [673, 256, 5], [684, 262, 4], [654, 264, 4]] as const) { stone(g, x, y, r, x, '#8a8694'); ellipse(g, x, y - r * 0.42, r * 0.6, r * 0.22, '#eef2f9'); }
   for (const [x, y, r] of [[34, 322, 8], [52, 350, 5], [204, 346, 6], [120, 318, 4], [250, 340, 3]] as const) shape(g, blobPts(x, y, r, r * 0.45, x, 0.3, 9), '#f4fbff');
   path(g, [[70, 296], [150, 292], [240, 300], [330, 282], [372, 266]], 4, '#c6d0e0');
@@ -183,7 +183,7 @@ async function lanternValley(g: G): Promise<void> {
   house(494, 592, 4, 3, 0.9); house(528, 584, 0, 5, 1); house(562, 596, 1, 1, 0.95);
   house(472, 620, 2, 8, 0.85); house(586, 626, 3, 2, 0.9);
   house(494, 656, 2, 3, 0.95); house(532, 666, 4, 6, 1); house(568, 654, 1, 9, 0.95);
-  for (const [x, y] of [[96, 700], [592, 684]] as const) garden(x, y, 28, 14);
+  for (const [x, y] of [[124, 708], [592, 684]] as const) garden(x, y, 28, 14);
   const bridge = (x: number, y: number, w: number) => deco(y + 4, (q) => {
     ellipse(q, x, y + 6, w * 0.6, 5, 'rgba(20,50,66,0.3)');
     q.beginPath(); q.moveTo(x - w, y + 1); q.quadraticCurveTo(x, y - w * 0.8, x + w, y - 3); q.lineTo(x + w, y + 5); q.lineTo(x + w * 0.56, y + 5); q.quadraticCurveTo(x, y - w * 0.45, x - w * 0.56, y + 7); q.lineTo(x - w, y + 7); q.closePath(); q.fillStyle = '#c8b498'; q.fill();
@@ -231,9 +231,11 @@ async function hearth(g: G): Promise<void> {
   shape(g, blobPts(974, 541, 34, 14, 8, 0.25, 14), '#6e7a38'); shape(g, blobPts(974, 540, 29, 11.5, 8, 0.25, 14), '#cbb27a'); shape(g, blobPts(974, 541, 25, 9, 8, 0.25, 14), '#4f929a'); line(g, [[958, 544], [968, 545]], 'rgba(226,246,236,0.7)', 1.2);
   for (const [u, v] of [[947, 541], [952, 547], [999, 536], [994, 531], [1001, 544]] as const) for (let j = -1; j <= 1; j++) { line(g, [[u + j * 2.4, v], [u + j * 4, v - 10 - (j ? 0 : 4)]], '#5c7a2c', 1.3); if (!j) ellipse(g, u, v - 14, 1.4, 3, '#7a4a28'); }
   for (const [u, v, f] of [[970, 539, 1], [985, 543, -1]] as const) { line(g, [[u - 7, v + 3], [u + 7, v + 3]], 'rgba(226,246,236,0.7)', 1); ellipse(g, u, v, 5.4, 3, '#f8f0dc'); ellipse(g, u + f * 4.4, v - 3.4, 2.4, 2.4, f > 0 ? '#3f6a4a' : '#f8f0dc'); poly(g, [[u + f * 6, v - 4], [u + f * 9.4, v - 3], [u + f * 6, v - 2]], '#e09030'); }
-  deco(628, (q) => { // the market cross, and geese
-    ellipse(q, 988, 627, 12, 3, 'rgba(50,30,40,0.3)'); poly(q, [[977, 627], [999, 627], [995, 622], [981, 622]], '#8f8678'); poly(q, [[981, 622], [995, 622], [993, 618], [983, 618]], '#b4aa98');
-    q.fillStyle = '#c4baa6'; q.fillRect(986, 596, 4, 22); q.fillRect(981, 600, 14, 3.6); q.fillStyle = 'rgba(70,50,60,0.3)'; q.fillRect(988, 596, 2, 22);
+  deco(628, (q) => { // a wooden signpost, and geese
+    ellipse(q, 991, 627, 10, 2.6, 'rgba(50,30,40,0.3)'); for (const u of [983, 988, 994]) stone(q, u, 626, 2.4, u, '#8f8678');
+    line(q, [[988, 626], [988, 596]], '#6a4426', 3.6); line(q, [[987.2, 624], [987.2, 598]], '#a87c4c', 1.2);
+    poly(q, [[979, 599], [999, 599], [1004, 603], [999, 607], [979, 607]], '#b8894e', '#5e3f24', 1); poly(q, [[997, 610], [980, 610], [975, 613.5], [980, 617], [997, 617]], '#a2743e', '#5e3f24', 1);
+    line(q, [[983, 603], [996, 603]], 'rgba(80,50,28,0.7)', 1); line(q, [[982, 613.5], [993, 613.5]], 'rgba(80,50,28,0.7)', 1);
     for (const [u, v, f] of [[958, 626, 1], [971, 631, 1], [946, 633, -1]] as const) { ellipse(q, u + 1, v + 4, 7, 1.8, 'rgba(50,30,40,0.3)'); line(q, [[u - 1, v + 1], [u - 1, v + 4]], '#d8862c', 1.2); ellipse(q, u, v - 1, 6, 3.6, '#f6f0e2'); line(q, [[u + f * 4, v - 2], [u + f * 6, v - 9]], '#f6f0e2', 2.6); ellipse(q, u + f * 6.4, v - 9.6, 2.2, 2, '#f6f0e2'); poly(q, [[u + f * 8, v - 10.4], [u + f * 11.4, v - 9], [u + f * 8, v - 8.4]], '#e09030'); }
   });
   deco(544, (q) => { q.fillStyle = '#a89c8a'; q.fillRect(886, 534, 14, 10); line(q, [[888, 535], [888, 520]], '#6a4426', 1.8); line(q, [[898, 535], [898, 520]], '#6a4426', 1.8); poly(q, [[882, 522], [893, 512], [904, 522]], '#b8862e'); });
@@ -246,7 +248,7 @@ async function hearth(g: G): Promise<void> {
   cots.forEach(([x, y, k, kind], n) => { cast(x, y, 40 * k, 10 * k); deco(y, (q) => thatch(q, x, y, k * 1.15, kind, n * 7 % 11 + kind)); if (n % 5 === 1) deco(y + 1, (q) => smoke(q, x + 9, y - 42 * k, n)); });
   garden(692, 550, 26, 14); garden(1158, 586, 30, 16); garden(1085, 478, 24, 12);
   fence([[720, 582], [800, 590]]); fence([[1062, 586], [1140, 590]]);
-  woods(COUNTRY, [...cluster(668, 488, 30, 46, 10, 13), ...cluster(1190, 494, 24, 34, 7, 13), ...cluster(962, 420, 78, 16, 13, 13), [720, 560], [860, 488], [1005, 480], [1002, 465], [690, 596], [860, 452], [1050, 458], [1000, 452]], 32);
+  woods(COUNTRY, [...cluster(668, 488, 30, 46, 10, 13), ...cluster(1190, 494, 24, 34, 7, 13), ...cluster(962, 420, 78, 16, 13, 13), [720, 560], [860, 488], [1005, 480], [1002, 465], [860, 452], [1050, 458], [1000, 452]], 32);
   fence([[920, 668], [990, 658], [1045, 696], [1012, 732], [925, 724], [920, 668]]);
   ([[945, 686], [972, 678], [1008, 698], [958, 712], [992, 718], [935, 706], [995, 688], [1022, 706]] as const).forEach(([x, y], i) => deco(y, (q) => F.sheep(q, x, y, i + 1, i % 4 === 3 ? 0.7 : 1)));
   fence([[668, 634], [786, 624]]); fence([[1102, 420], [1198, 414]]);
@@ -407,7 +409,7 @@ function cliff(g: G, top: P[], out: P[], inn: P[], side: number): void {
   // cooler and darker towards the sea floor
   const cool = g.createLinearGradient(0, 900, 0, 1095); cool.addColorStop(0, 'rgba(30,56,90,0)'); cool.addColorStop(1, 'rgba(24,52,86,0.72)'); g.fillStyle = cool; g.fillRect(x0, 900, cw, 250);
   // stone meets water directly: patches of shade along the uneven edge, no rim
-  for (let i = 2; i < inner.length - 1; i += 2) { const [u, v] = inner[i]!; if (v > 806) soft(g, u + side * (2 + hash(i, side) * 6), v, 6 + hash(side, i) * 6, 5 + hash(i, 4) * 6, '#102c48', 0.2 + hash(i, 6) * 0.2); }
+  for (let i = 2; i < inner.length - 1; i += 2) { const [u, v] = inner[i]!; }
   // the cut through the ground: brown earth under the turf along the whole outer edge
   line(g, outer, 'rgba(46,24,24,0.3)', 46); line(g, outer, '#6e452c', 34); line(g, outer, '#8a5a36', 22);
   for (let i = 0; i < outer.length; i += 2) { const [u, v] = outer[i]!; ellipse(g, u - side * (9 + hash(i, side) * 8), v + hash(side, i) * 6, 2 + hash(i, 3) * 3, 1.6 + hash(3, i) * 2, i % 4 ? '#b08a62' : '#4c2e22'); if (i % 6 === 0) line(g, [[u - side * 4, v], [u - side * 14, v + 9], [u - side * 17, v + 19]], '#c8a474', 1.3); }
@@ -440,7 +442,7 @@ async function kelp(g: G): Promise<void> {
   cliff(q, [[616, 794], [640, 774], [668, 768], [694, 776], [714, 794]], [[616, 794], [627, 832], [604, 846], [612, 896], [586, 912], [596, 966], [570, 984], [581, 1036], [552, 1058], [560, 1090], [548, 1125]], [[714, 794], [709, 852], [699, 915], [712, 934], [700, 948], [714, 990], [742, 1002], [736, 1022], [766, 1034], [760, 1056], [790, 1074], [794, 1125]], -1);
   cliff(q, [[1198, 798], [1216, 784], [1240, 780], [1258, 792]], [[1258, 792], [1248, 832], [1271, 848], [1262, 900], [1287, 918], [1275, 968], [1299, 988], [1287, 1036], [1312, 1056], [1304, 1090], [1318, 1125]], [[1198, 798], [1194, 862], [1208, 920], [1194, 940], [1206, 952], [1204, 994], [1176, 1006], [1184, 1028], [1158, 1038], [1162, 1060], [1138, 1076], [1134, 1125]], 1);
   // a few ledges with coral on the wet faces
-  for (const [x, y, w, s] of [[708, 902, 13, 3], [727, 1006, 17, 1], [1201, 968, 11, 4], [1186, 1040, 14, 2]] as const) { shape(q, blobPts(x, y + 3, w, 5, s, 0.3, 10), '#4c6670'); line(q, [[x - w * 0.8, y], [x, y - 2], [x + w * 0.8, y]], 'rgba(200,232,206,0.55)', 1.6); coralBush(q, x, y, s, w * 0.75); }
+  for (const [x, y, w, s] of [[708, 902, 13, 3], [727, 1006, 17, 1], [1201, 968, 11, 4], [1186, 1040, 14, 2]] as const) { shape(q, blobPts(x, y + 7, w * 1.35, 10, s, 0.4, 11), '#4a5c68'); shape(q, blobPts(x, y + 2, w * 1.25, 4.6, s + 4, 0.34, 11), '#7f9c94'); line(q, [[x - w * 0.9, y], [x, y - 2], [x + w * 0.9, y]], 'rgba(214,240,214,0.6)', 1.4); coralBush(q, x, y, s, w * 0.75); }
   for (const [x, y, r, s] of [[754, 1036, 28, 5], [790, 1058, 16, 8], [722, 1056, 11, 2], [582, 1050, 24, 11], [1170, 1038, 22, 7], [1142, 1060, 12, 9], [1294, 1052, 17, 4]] as const) boulder(q, x, y, r, s);
   // contrast and warmth drain away into the blue (only where the sheet is painted) ...
   q.globalCompositeOperation = 'source-atop';
@@ -456,8 +458,8 @@ async function kelp(g: G): Promise<void> {
   // the swell closes over it all
   for (let i = 0; i < 90; i++) { const x = 560 + hash(i, 81) * 760, y = 1118 + hash(82, i) * 120, r = 8 + hash(i, 83) * 16; line(g, [[x - r, y + 1], [x, y - 3], [x + r, y + 1]], i % 3 ? 'rgba(190,226,232,0.2)' : 'rgba(4,20,44,0.45)', 1.6); }
   // the shore foam of the harbour and of the wood curls in to its cliff and stops there
-  line(g, spline([[540, 1055], [551, 1056], [561, 1050], [567, 1040]], 8), 'rgba(238,250,246,0.55)', 1.8);
-  line(g, spline([[1324, 1049], [1313, 1052], [1304, 1048], [1298, 1040]], 8), 'rgba(238,250,246,0.55)', 1.8);
+  line(g, spline([[540, 1055], [548, 1056], [556, 1054]], 8), 'rgba(238,250,246,0.55)', 1.8);
+  line(g, spline([[1324, 1049], [1318, 1051], [1313, 1052]], 8), 'rgba(238,250,246,0.55)', 1.8);
   woods(COUNTRY, [[646, 772], [668, 766], [1232, 780], [1248, 788]], 26);
 }
 
@@ -502,7 +504,11 @@ async function wild(g: G): Promise<void> {
   woods(WOOD, [...cluster(1286, 930, 56, 78, 11, 22), ...cluster(1806, 966, 50, 60, 8, 22)].filter(([x, y]) => open(x, y) && x > 1274 + (y - 800) * 0.17), 70);
   woods([['bush', 'deep'], ['bush'], ['bush', 'autumn']], cluster(1550, 900, 320, 140, 44, 22).filter(([x, y]) => open(x, y)), 34);
   // front layer: big dark trees frame the glade
-  for (const [x, y, h, s] of [[1290, 976, 130, 1], [1322, 1006, 96, 3], [1796, 974, 142, 2], [1756, 1004, 104, 5], [1606, 972, 66, 6], [1456, 1018, 52, 7]] as const) deco(y, (q) => F.tree(q, x, y, h, s % 3 === 2 ? 'fir' : 'oak', s, 'deep'));
+  for (const [x, y, h, s] of [[1290, 976, 130, 1], [1322, 1006, 96, 3], [1796, 974, 142, 2], [1756, 1004, 104, 5], [1606, 972, 66, 6], [1456, 1018, 52, 7]] as const) deco(y, (q) => {
+    const short = s === 2 || s === 6; // these two stand by water: a small shadow at the foot only
+    if (short) ellipse(q, x - 2, y, s === 2 ? 22 : 11, s === 2 ? 7 : 4, 'rgba(10,24,30,0.4)');
+    F.tree(q, x, y, h, s % 3 === 2 ? 'fir' : 'oak', s, 'deep', !short);
+  });
   for (const [x, y, h, s] of [[1318, 946, 132, 0], [1570, 866, 100, 4]] as const) { cast(x, y, h); deco(y, (q) => F.tree(q, x, y, h, 'oak', s, 'deep')); }
   // the old owl tree, with a real branch
   deco(934, (q) => {
@@ -545,7 +551,7 @@ async function wild(g: G): Promise<void> {
 async function cloudrest(g: G): Promise<void> {
   cloud(g, 660, 240, 110, 3, 0.95); cloud(g, 1172, 252, 100, 5, 0.95); cloud(g, 900, 286, 160, 9, 0.9); cloud(g, 752, 76, 70, 2, 0.8); cloud(g, 1215, 92, 80, 4, 0.8);
   const isle = (x: number, y: number, r: number, s: number, fall: number) => {
-    const d = r * (s === 6 ? 0.42 : 1.05);
+    const d = r * (s === 6 ? 0.86 : 1.05);
     const water = () => { if (fall) {
       const fx = x - r * 0.42, sheet = () => { g.beginPath(); g.moveTo(fx - 6, y + 4); g.quadraticCurveTo(fx - 7, y + fall * 0.5, fx - 12, y + fall); g.lineTo(fx + 12, y + fall); g.quadraticCurveTo(fx + 7, y + fall * 0.5, fx + 6, y + 4); g.closePath(); };
       const gr = g.createLinearGradient(0, y, 0, y + fall); gr.addColorStop(0, '#e4f8ff'); gr.addColorStop(0.3, '#86c8ea'); gr.addColorStop(1, 'rgba(190,228,248,0)');
@@ -563,7 +569,7 @@ async function cloudrest(g: G): Promise<void> {
     for (let i = 0; i < 6; i++) { const u = x + (hash(i, s + 3) - 0.5) * r * 1.5, v = y + d * (0.1 + hash(s + 3, i) * 0.3); line(g, [[u, v], [u + (i % 2 ? 4 : -4), v + d * 0.14], [u + (i % 2 ? 1 : -1), v + d * 0.28]], 'rgba(60,36,40,0.55)', 1.5); }
     g.restore();
     // long roots hang free below the rock
-    for (let i = 0; i < 7; i++) { const u = x + (i / 6 - 0.5) * r * 1.5, v = y + d * (0.3 + (1 - Math.abs(i / 6 - 0.5) * 2) * 0.4), len = r * (0.14 + hash(i, s + 5) * 0.22); const pts: P[] = [[u, v], [u + (hash(s, i + 2) - 0.5) * 12, v + len * 0.5], [u + (hash(i + 2, s) - 0.5) * 16, v + len]]; line(g, pts, '#7a5a44', 1.2); line(g, [pts[1]!, [pts[1]![0] + 7, pts[1]![1] + len * 0.3]], '#6a4a36', 1); if (i % 2) ellipse(g, pts[2]![0], pts[2]![1], 2.4, 3.4, '#6e8c3a'); }
+    for (let i = 0; i < 7; i++) { const u = x + (i / 6 - 0.5) * r * 1.5, v = y + d * (0.3 + (1 - Math.abs(i / 6 - 0.5) * 2) * 0.4), len = r * (0.14 + hash(i, s + 5) * 0.22) * (s === 6 ? 0.5 : 1); const pts: P[] = [[u, v], [u + (hash(s, i + 2) - 0.5) * 12, v + len * 0.5], [u + (hash(i + 2, s) - 0.5) * 16, v + len]]; line(g, pts, '#7a5a44', 1.2); line(g, [pts[1]!, [pts[1]![0] + 7, pts[1]![1] + len * 0.3]], '#6a4a36', 1); if (i % 2) ellipse(g, pts[2]![0], pts[2]![1], 2.4, 3.4, '#6e8c3a'); }
     for (let i = 0; i < 9; i++) { const u = x + (i / 8 - 0.5) * r * 1.6, len = d * (0.18 + hash(s, i) * 0.3) * (1 - Math.abs(i / 8 - 0.5)); line(g, [[u, y + r * 0.12], [u + (hash(i, s) - 0.5) * 9, y + r * 0.14 + len * 0.6], [u + 2, y + r * 0.14 + len]], rgba('#5a3a30', 0.55), 1.4); }
     for (let i = 0; i < 4; i++) { const u = x - r * 0.6 + i * r * 0.4; line(g, [[u, y + r * 0.18], [u + 3, y + r * 0.34], [u - 1, y + r * 0.5 + hash(i, s) * 10]], '#5f8a40', 1.3); }
     shape(g, blobPts(x, y + 3, r * 1.04, r * 0.34, s, 0.08, 22), '#66742e', rgba(INK, 0.8), 1.5);
@@ -705,12 +711,14 @@ function seaLife(g: G): void {
     stone(g, x + r * 0.8, y + 4, r * 0.14, 5);
   };
   islet(-124, 476, 46, false); islet(2038, 520, 52, true); islet(2066, 330, 30, false);
-  F.boat(g, -108, 920, 46, '#3f6f98', '#f2d8a0', 1); F.boat(g, 2050, 770, 36, '#b84a3a', '#f8eeda', -1); { // a small rowing boat on the fjord, not a modern sail
+  F.boat(g, -108, 920, 46, '#3f6f98', '#f2d8a0', 1); F.boat(g, 2050, 770, 36, '#b84a3a', '#f8eeda', -1); 
+  birds(g, -160, 560, 3); birds(g, 1980, 650, 4);
+}
+function rowboat(g: G): void { // a small rowing boat on the fjord, not a modern sail
     g.save(); g.translate(-22, 20); ellipse(g, -60, 303, 17, 4, 'rgba(20,56,80,0.3)');
     g.beginPath(); g.moveTo(-77, 293); g.quadraticCurveTo(-60, 298, -43, 292); g.quadraticCurveTo(-48, 304, -60, 303); g.quadraticCurveTo(-73, 303, -77, 293); g.fillStyle = '#8a5a34'; g.fill();
     line(g, [[-77, 293], [-60, 297], [-43, 292]], '#d0a872', 1.8); F.person(g, -61, 297, 4, 13); line(g, [[-64, 292], [-80, 303]], '#5e3f24', 1.8); line(g, [[-55, 292], [-40, 302]], '#5e3f24', 1.8);
-    line(g, [[-84, 307], [-70, 305]], 'rgba(238,246,232,0.6)', 1.2); g.restore(); }
-  birds(g, -160, 560, 3); birds(g, 1980, 650, 4);
+    line(g, [[-84, 307], [-70, 305]], 'rgba(238,246,232,0.6)', 1.2); g.restore();
 }
 /** Below the land: the deep, the sea floor, and the cove's water carrying on down. */
 function deepBelow(g: G): void {
@@ -768,7 +776,7 @@ export async function compose(g: G): Promise<void> {
   for (const [x, y, rx, ry] of [[660, 560, 50, 44], [1215, 520, 40, 56], [790, 420, 60, 24], [1060, 720, 66, 24], [130, 730, 66, 22], [620, 790, 44, 50], [350, 640, 46, 30], [1050, 395, 80, 22]] as const) patch(x, y, rx, ry, '#66763a', 0.4);
   g.restore();
   hedge([[622, 632], [640, 684], [652, 742], [690, 770]]); hedge([[1214, 596], [1232, 640], [1226, 698]]); hedge([[1040, 728], [1100, 742], [1160, 732]]); hedge([[96, 738], [150, 746], [214, 734]]); hedge([[610, 470], [650, 488], [668, 532]]); hedge([[1030, 394], [1078, 404], [1128, 394]]);
-  await frost(g); flush(g);
+  await frost(g); flush(g); rowboat(g);
   await lanternValley(g); await hearth(g); flush(g); await oasis(g); flush(g);
   deepBelow(g);
   await bay(g); flush(g); await kelp(g); flush(g); await wild(g); flush(g);

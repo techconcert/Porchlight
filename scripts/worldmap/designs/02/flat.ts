@@ -131,7 +131,7 @@ const LEAF: Record<string, [string, string, string][]> = {
   autumn: [['#8a4424', '#c0682c', '#eaa044'], ['#96601e', '#cc922e', '#f0c452'], ['#7c3428', '#ae4c30', '#da7a48']],
   deep: [['#20382a', '#34543a', '#54764a'], ['#283e24', '#43602e', '#6a8440'], ['#1c3434', '#2e504a', '#4a7260'], ['#343c20', '#545c2a', '#80803a']],
 };
-export function tree(g: G, x: number, y: number, h: number, kind: Tree, s: number, tone: 'green' | 'autumn' | 'deep' = 'green'): void {
+export function tree(g: G, x: number, y: number, h: number, kind: Tree, s: number, tone: 'green' | 'autumn' | 'deep' = 'green', shadow = true): void {
   const set = LEAF[tone]!;
   let [dk, mid, lt] = set[s % set.length]!;
   if (kind === 'blossom') [dk, mid, lt] = ['#a85678', '#de8ca6', '#f9c4d0'];
@@ -143,7 +143,7 @@ export function tree(g: G, x: number, y: number, h: number, kind: Tree, s: numbe
     for (let j = 0; j < 7; j++) ellipse(g, cx - rx * 0.28 + (hash(s + i, j) - 0.5) * rx * 1.1, cy - ry * 0.32 + (hash(j, s + i) - 0.5) * ry, Math.max(1, rx * 0.16), Math.max(0.7, ry * 0.11), lt, -0.6);
   };
   const trunk = (th: number, tw: number, c = '#6a482e') => { poly(g, [[x - tw, y], [x - tw * 0.45 + lean, y - th], [x + tw * 0.45 + lean, y - th], [x + tw, y]], c); line(g, [[x + lean * 0.5, y - th * 0.6], [x + lean - h * 0.14, y - th * 1.05]], c, tw * 0.6); line(g, [[x + lean * 0.5, y - th * 0.7], [x + lean + h * 0.15, y - th * 1.12]], c, tw * 0.5); line(g, [[x - tw * 0.3, y - 1], [x + lean - tw * 0.2, y - th * 0.9]], 'rgba(255,220,170,0.4)', tw * 0.4); };
-  ellipse(g, x + h * 0.2, y, h * (kind === 'poplar' ? 0.24 : 0.38), h * 0.075 + 1, tone === 'deep' ? 'rgba(10,24,30,0.4)' : 'rgba(52,34,58,0.24)');
+  if (shadow) ellipse(g, x + h * 0.2, y, h * (kind === 'poplar' ? 0.24 : 0.38), h * 0.075 + 1, tone === 'deep' ? 'rgba(10,24,30,0.4)' : 'rgba(52,34,58,0.24)');
   if (kind === 'fir') {
     rect(g, x - h * 0.035, y - h * 0.18, h * 0.07, h * 0.18, '#57402e');
     for (let i = 0; i < 5; i++) {

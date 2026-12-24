@@ -21,7 +21,8 @@ export function woods(mix: Kind[], spots: P[], h: number): void {
     // nothing in the water, in the fjord's mouth, or behind the keep's tower where a crown would sit on its battlements
     if (wet(x, y) < 12 || sd(x, y) < 6 || (x > 552 && x < 642 && y > 1052 && y < 1204)) continue;
     const s = Math.floor(hash(x, y) * 997), [kind, tone] = mix[Math.floor(hash(y, x * 3) * mix.length)]!;
-    deco(y, (g) => F.tree(g, x, y, h * (0.72 + hash(y, x) * 0.56) * (kind === 'bush' ? 0.5 : kind === 'poplar' ? 1.2 : 1), kind, s, tone ?? 'green'));
+    const th = h * (0.72 + hash(y, x) * 0.56) * (kind === 'bush' ? 0.5 : kind === 'poplar' ? 1.2 : 1), byKeep = x > 480 && x < 556 && y > 1090 && y < 1210 && x + th * 0.6 > 546;
+    deco(y, (g) => { if (byKeep) ellipse(g, x - 3, y, th * 0.18, th * 0.06, 'rgba(52,34,58,0.24)'); F.tree(g, x, y, th, kind, s, tone ?? 'green', !byKeep); });
   }
 }
 export const COUNTRY: Kind[] = [['oak'], ['oak'], ['oak', 'autumn'], ['poplar'], ['birch'], ['apple'], ['bush'], ['fir', 'deep']];

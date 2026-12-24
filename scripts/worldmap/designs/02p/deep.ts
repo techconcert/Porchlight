@@ -142,7 +142,7 @@ export function kelpDeep(g: G): void {
   g.restore();
   // sea cliffs far out at both sides, falling into the deep
   g.save(); g.beginPath(); g.rect(LX, wl + 6, RX - LX, H); g.clip();
-  for (const [u, v, rx, ry, s] of [[-170, 120, 44, 56, 3], [-160, 200, 76, 70, 4], [-140, 300, 100, 66, 5], [900, 112, 46, 50, 6], [892, 196, 74, 72, 7], [872, 298, 104, 68, 8]] as const) reefRock(g, u, v, rx, ry, s);
+  for (const [u, v, rx, ry, s] of [[-170, 120, 44, 56, 3], [-160, 200, 76, 70, 4], [900, 112, 46, 50, 6], [892, 196, 74, 72, 7], [872, 298, 104, 68, 8]] as const) reefRock(g, u, v, rx, ry, s);
   g.restore();
   // the sea floor: three long soft banks, each darker than the one behind
   const bank = (y: number, amp: number, a: string, b: string, s: number) => {
@@ -220,7 +220,7 @@ export function kelpDeep(g: G): void {
   bank(352, 30, '#14345a', '#0a1d38', 7);
   ripples(600, 396, 24, 0.09); ripples(40, 414, 22, 0.08);
   for (let i = 0; i < 70; i++) { const u = LX + hash(i, 75) * (RX - LX), v = 290 + hash(75, i) * 150, r = 3 + hash(i, 76) ** 2 * 12, f = 1 - (v - 290) / 190; rock(u, v, r, r * 0.6, i, `rgba(70,120,140,${0.8 * f})`, `rgba(10,30,56,${0.8 * f})`); }
-  rock(lx(-90), ly(2070), 120, 44, 64, '#112c4c', '#081830'); rock(lx(1140), ly(2090), 100, 40, 63, '#112c4c', '#081830');
+  rock(lx(1140), ly(2090), 100, 40, 63, '#112c4c', '#081830');
   bank(422, 30, '#0a1f3c', '#061224', 9);
   // ---- the waterline: a thin glassy lip right across the bay
   const wave = (u: number) => wl + Math.sin(u / 19) * 2.6 + Math.sin(u / 7.3) * 1;

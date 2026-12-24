@@ -164,7 +164,7 @@ export function kelpCove(g: G, x0: number, y0: number, w: number, h: number): vo
   tube(g, [X(0.17), Y(0.6)], [X(0.17), Y(0.45)], [X(0.21), Y(0.36)]); tube(g, [X(0.76), Y(0.5)], [X(0.82), Y(0.5)], [X(0.835), Y(0.62)]);
   for (const [u, v, rw, rh, kind, s] of homes) habitat(g, X(u), Y(v), rw, rh, kind, s);
   // reef garden and kelp in front
-  for (let i = 0; i < 46; i++) { const u = [0.08, 0.23, 0.43, 0.62, 0.79, 0.95][i % 6]! + (hash(i, 31) - 0.5) * 0.1, v = 0.82 + hash(31, i) * 0.14 + (i % 6 === 2 ? 0.02 : 0); coralBush(g, X(u), Y(v), i, 9 + hash(i, 32) * 10); }
+  for (let i = 0; i < 46; i++) { const u = [0.08, 0.23, 0.43, 0.62, 0.79, 0.95][i % 6]! + (hash(i, 31) - 0.5) * 0.1, v = 0.82 + hash(31, i) * 0.14 + (i % 6 === 2 ? 0.02 : 0); const r = 9 + hash(i, 32) * 10; shape(g, blobPts(X(u), Y(v) + 7, r * 1.45, r * 0.75, i, 0.42, 11), '#3d6a72'); shape(g, blobPts(X(u) - r * 0.2, Y(v) + 3, r * 0.95, r * 0.34, i + 5, 0.4, 9), '#5f928a'); coralBush(g, X(u), Y(v), i % 6 === 2 && i > 2 ? (i % 12 === 2 ? i + 2 : i + 1) : i, r); }
   for (const [u, v, hh, s] of [[0.055, 0.98, 120, 1], [0.09, 0.99, 80, 2], [0.225, 0.95, 56, 3], [0.62, 0.97, 112, 4], [0.645, 0.99, 70, 5], [0.79, 1, 48, 6], [0.945, 0.96, 130, 7], [0.915, 0.99, 76, 8]] as const) weed(g, X(u), Y(v), hh, s, ['#4f8c58', '#6a8c48', '#3f7c62'][s % 3]!, 1.15);
   sub(g, X(0.62), Y(0.34));
   turtleBig(g, X(0.14), Y(0.23), 2.1, 1); turtleBig(g, X(0.43), Y(0.74), 1.1, -1);

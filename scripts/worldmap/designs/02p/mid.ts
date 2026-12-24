@@ -172,7 +172,7 @@ export function wild(g: G): void {
     for (let y = 0; y < 420; y++) for (let x = 0; x < 400; x++) img.data[(y * 400 + x) * 4 + 3] = 255 * smooth(6, 20, sd(x + 740, y + 1100));
     mq.putImageData(img, 0, 0); q.setTransform(1, 0, 0, 1, 0, 0); q.filter = 'none'; q.globalCompositeOperation = 'destination-in'; q.drawImage(mk, 0, 0); g.drawImage(c, 740, 1100);
   }
-  const tree = (x: number, y: number, h: number, kind: F.Tree, tone: 'green' | 'autumn' | 'deep' = 'deep') => deco(y, (q) => F.tree(q, x, y, h, kind, Math.floor(hash(x, y) * 997), tone));
+  const tree = (x: number, y: number, h: number, kind: F.Tree, tone: 'green' | 'autumn' | 'deep' = 'deep') => deco(y, (q) => F.tree(q, x, y, h, kind, Math.floor(hash(x, y) * 997), tone, x < 1000 || y < 1380));
   const mist = (x: number, y: number, w: number) => deco(y, (q) => { q.save(); q.translate(x, y); q.scale(1, 0.22); glow(q, 0, 0, w, '#a8c8a8', 0.34); q.restore(); });
   const clearing = (x: number, y: number, rx: number) => { g.save(); g.translate(x, y); g.scale(1, 0.34); glow(g, 0, 0, rx, '#c4b450', 0.75); g.restore(); for (let i = 0; i < 24; i++) tuft(g, x + (hash(i, x) - 0.5) * rx * 1.4, y + (hash(x, i) - 0.5) * rx * 0.4, i % 3 ? 'rgba(206,196,96,0.7)' : 'rgba(62,86,36,0.7)'); };
   clearing(905, 1282, 90); clearing(880, 1352, 100); clearing(940, 1424, 130); clearing(940, 1424, 90);
@@ -194,7 +194,7 @@ export function wild(g: G): void {
   deco(1440, (q) => B.rabbit(q, 926, 1442, 20, -1)); deco(1436, (q) => B.rabbit(q, 944, 1436, 16, 1));
   deco(1437, (q) => B.badger(q, 988, 1438, 21, -1));
   deco(1405, (q) => { q.save(); q.translate(962, 1400); q.scale(1, 0.3); glow(q, 0, 0, 56, '#d8c060', 0.8); q.restore(); B.boar(q, 960, 1403, 30, -1); });
-  tree(806, 1446, 88, 'oak', 'autumn'); tree(830, 1462, 34, 'bush'); tree(1004, 1436, 96, 'fir'); tree(1006, 1452, 34, 'bush');
+  tree(806, 1446, 88, 'oak', 'autumn'); tree(1004, 1436, 96, 'fir'); tree(1006, 1452, 34, 'bush');
   tree(786, 1322, 66, 'fir'); tree(778, 1424, 62, 'oak', 'autumn'); tree(996, 1224, 70, 'pine'); tree(1012, 1398, 76, 'fir');
   flush(g);
   for (const [x, y, r] of [[858, 1452, 16], [900, 1458, 13], [996, 1448, 15], [800, 1420, 14], [1016, 1426, 12], [870, 1362, 11], [950, 1290, 10]] as const) { fern(g, x, y, r, x % 2 ? '#56753a' : '#7c9040'); }
