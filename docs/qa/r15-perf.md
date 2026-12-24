@@ -26,3 +26,16 @@ Saves, then reloads into the same world and camera. Tested with WEBGL_lose_conte
 ## First load (vite build)
 About 468 kB gzip for the start screen: index 207, shared three.js chunk 140, shell modules 98, the rest about 23. Only the chosen world's chunk loads.
 Largest win left: split the start screen (picker) from the game in main.ts, so neither three.js nor the town code is needed before a world is chosen. Not done. Loading the shell view lazily saved only about 11 kB and was not kept.
+
+## First edit after opening (software GL, 2026-12-24)
+An empty town has no building meshes, so their shaders were built at the first house (a ~3 s freeze on the iPhone simulator). One-point stand-ins (render/standins.ts) now build them in the first frame, under the map.
+
+Programs added by the first edit / longest task in ms (Chromium, 500x350, two runs), before to after:
+| | house | road | tree |
+| --- | --- | --- | --- |
+| Bay | +3, 1200-1380 to 0, 490-520 | 0, 460-480 to 0, 480-520 | 0, ~630 to 0, 370-570 |
+| Oasis | +2, ~590 to 0, 440-480 | +1, 1010-1090 to 0, 370-520 | +1, ~460 to 0, ~450 |
+
+About 450-500 ms of each figure is an ordinary software frame. No program was added by the first house, road or tree in the other worlds either (Wildwood: house only).
+
+Opening time (1000x700, median of 5): Bay 4.6 to 5.6 s, Oasis 3.6 to 4.5 s. **Over the 10% aim (about +23%).** It is the compile moved from the first edit, which software GL does one shader at a time; a phone builds them side by side, not measured. Draw calls after the first frame are unchanged.

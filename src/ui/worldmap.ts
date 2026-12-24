@@ -16,14 +16,14 @@ export interface Picture {
   w: number; h: number;
   /** The whole painting, bleed included, and where the core starts in it. The bleed only fills the window. */
   full: Pt; off: Pt;
-  /** The box [x0, y0, x1, y1] of the core that stays in sight above the panel. */
+  /** The box [x0, y0, x1, y1] of the core that stays in sight above the panel; y0 is above the highest land. */
   keep: readonly [number, number, number, number];
   places: Record<Exclude<WorldId, 'proof'>, Place>;
 }
 
 // (both traced on the final paintings of scripts/worldmap/; names keep off houses and landmarks)
 const LANDSCAPE: Picture = {
-  src: 'art/map.webp', w: 1920, h: 1080, full: [2340, 1440], off: [210, 180], keep: [120, 85, 1800, 880],
+  src: 'art/map.webp', w: 1920, h: 1080, full: [2340, 1440], off: [210, 180], keep: [120, 60, 1800, 880],
   places: {
     frostfjord: { label: [370, 336], area: [[0, 240], [50, 215], [180, 240], [320, 235], [370, 225], [400, 260], [490, 285], [530, 320], [585, 340], [545, 390], [460, 385], [400, 405], [260, 410], [130, 420], [70, 400], [25, 385], [0, 330]] },
     cloudrest: { label: [1040, 300], area: [[645, 135], [700, 122], [790, 110], [860, 135], [900, 102], [960, 96], [1000, 120], [990, 150], [1040, 160], [1095, 120], [1125, 92], [1185, 165], [1140, 215], [1100, 245], [1060, 240], [1050, 282], [990, 315], [945, 318], [895, 265], [800, 278], [760, 220], [715, 185], [650, 160]] },
@@ -31,7 +31,7 @@ const LANDSCAPE: Picture = {
     lantern: { label: [250, 730], area: [[75, 520], [110, 455], [215, 450], [290, 440], [340, 440], [360, 490], [410, 510], [420, 560], [480, 550], [560, 540], [610, 575], [595, 640], [560, 665], [480, 660], [400, 640], [330, 650], [240, 690], [110, 690], [85, 640], [55, 590]] },
     hearthmoor: { label: [935, 575], area: [[640, 450], [690, 405], [790, 400], [900, 385], [990, 385], [1100, 420], [1200, 430], [1215, 500], [1180, 560], [1140, 590], [1210, 635], [1195, 690], [1120, 700], [1040, 730], [930, 735], [800, 735], [680, 695], [665, 640], [720, 600], [700, 540], [640, 510]] },
     oasis: { label: [1540, 686], area: [[1315, 480], [1350, 445], [1460, 450], [1540, 430], [1620, 440], [1710, 430], [1760, 440], [1830, 490], [1845, 570], [1790, 600], [1780, 645], [1650, 665], [1500, 665], [1380, 650], [1330, 600], [1310, 540]] },
-    bay: { label: [417, 940], area: [[60, 830], [110, 805], [240, 790], [330, 785], [420, 775], [430, 815], [500, 805], [545, 835], [590, 870], [595, 950], [555, 975], [540, 1050], [300, 1055], [290, 1040], [100, 1030], [65, 980], [55, 900]] },
+    bay: { label: [417, 880], area: [[60, 830], [110, 805], [240, 790], [330, 785], [420, 775], [430, 815], [500, 805], [545, 835], [590, 870], [595, 950], [555, 975], [540, 1050], [300, 1055], [290, 1040], [100, 1030], [65, 980], [55, 900]] },
     kelp: { label: [968, 772], area: [[662, 792], [705, 760], [790, 738], [900, 740], [1000, 734], [1120, 740], [1200, 760], [1262, 790], [1232, 860], [1225, 940], [1222, 1080], [660, 1080], [648, 960], [650, 860]] },
     wildwood: { label: [1500, 846], area: [[1260, 780], [1275, 720], [1380, 710], [1420, 690], [1620, 700], [1650, 750], [1690, 725], [1800, 715], [1860, 760], [1880, 880], [1900, 980], [1840, 1050], [1700, 1055], [1500, 1035], [1300, 1045], [1235, 990], [1228, 880]] },
   },
@@ -84,21 +84,23 @@ export interface Fit { /** Screen pixels per picture pixel. */ s: number; /** Wh
 
 /**
  * How a picture sits on a `vw` x `vh` screen whose bottom panel takes `panel` pixels. The painting always fills the screen. The core covers it too, scaled down only as far as needed to keep the
- * `keep` box and every name label in sight, above the panel and clear of the title (`head`, its right and bottom edge); the bleed shows around it. `half` is each label's half width in GRID order.
+ * `keep` box and every name label in sight, above the panel and clear of the title (`head`, its right and bottom edge); the bleed shows around it. On the wide picture it also goes on down
+ * until the core's bottom edge is in the window, so the lands beside the panel are whole (phones held sideways), where the bleed is wide enough for that. `half` is each label's half width in GRID order.
  */
 export function fitMap(p: Picture, vw: number, vh: number, panel: number, half: readonly number[], head: Pt): Fit {
   const free = vh - panel, [x0, y0, x1, y1] = p.keep, labels = GRID.map((id) => p.places[id].label);
   const [W, H] = p.full, [ox, oy] = p.off, least = Math.max(vw / W, vh / H);
   const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
   const largest = Math.max(vw / p.w, vh / p.h, least);
-  const place = (s: number, keep: boolean) => {
+  const place = (s: number, keep: boolean, whole = false) => {
     const left = Math.max(vw - (W - ox) * s, keep ? -x0 * s : -Infinity, ...labels.map(([x], i) => half[i]! + 4 - x * s));
     const right = Math.min(ox * s, keep ? vw - x1 * s : Infinity, ...labels.map(([x], i) => vw - 4 - half[i]! - x * s));
     const x = clamp(clamp((vw - p.w * s) / 2, left, right), vw - (W - ox) * s, ox * s);
     const top = Math.max(vh - (H - oy) * s, keep ? -y0 * s : -Infinity, ...labels.map(([lx, y], i) => (x + lx * s - half[i]! < head[0] ? head[1] : 0) + 24 - y * s));
-    const bottom = Math.min(oy * s, keep ? free - y1 * s : Infinity, ...labels.map(([, y]) => free - 24 - y * s));
+    const bottom = Math.min(oy * s, keep ? free - y1 * s : Infinity, whole ? vh - p.h * s : Infinity, ...labels.map(([, y]) => free - 24 - y * s));
     return { fits: left <= right + 0.5 && top <= bottom + 0.5, fit: { s, x, y: clamp(clamp((vh - p.h * s) / 2, top, bottom), vh - (H - oy) * s, oy * s) } };
   };
+  if (p.w > p.h) for (let s = largest; s > least; s *= 0.99) { const a = place(s, true, true); if (a.fits) return a.fit; }
   // the largest scale at which the whole `keep` box and the names fit; where none does, the smallest at which the names do (it shows the most)
   for (let s = largest; s > least; s *= 0.99) { const a = place(s, true); if (a.fits) return a.fit; }
   for (let s = least; s < largest; s *= 1.01) { const a = place(s, false); if (a.fits) return a.fit; }

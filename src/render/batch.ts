@@ -1,4 +1,6 @@
-import { BatchedMesh, BufferAttribute, type BufferGeometry, type Color, type Material, type Matrix4 } from 'three';
+import { BatchedMesh, BufferAttribute, Color, type BufferGeometry, type Material, type Matrix4 } from 'three';
+
+const white = new Color(1, 1, 1);
 
 /**
  * Many copies of many small models in one draw call (trees at every level of detail, yard things): a BatchedMesh refilled like an InstancedMesh. `begin`, then `put` a model by its index, then `end`.
@@ -26,5 +28,14 @@ export function createBatch(geos: BufferGeometry[], material: Material, cap: num
       n++;
     },
     end() { for (let i = n; i < made; i++) mesh.setVisibleAt(i, false); mesh.visible = n > 0; },
+    /** A one-point copy that carries a colour (see standins.ts): the first coloured copy of a batch needs a shader of its own. */
+    standIn() {
+      const g = geos[0]!.clone(), m = new BatchedMesh(1, g.getAttribute('position').count, g.index!.count, material);
+      g.getAttribute('position').array.fill(0);
+      m.setColorAt(m.addInstance(m.addGeometry(g)), white);
+      g.dispose();
+      m.castShadow = mesh.castShadow; m.receiveShadow = mesh.receiveShadow; m.frustumCulled = m.perObjectFrustumCulled = false;
+      return m;
+    },
   };
 }

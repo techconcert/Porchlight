@@ -35,7 +35,7 @@ The web build does not contain `src/native/`: its total size was unchanged (6,76
 
 ## Icon and launch screen
 
-The start screen's porch lamp in its colours, drawn by `scripts/app-art.mjs` (`CHROME_PATH=... node scripts/app-art.mjs`).
+The start screen's porch lamp in its colours, drawn by `scripts/app-art.mjs` (`CHROME_PATH=... node scripts/app-art.mjs`). The iOS launch picture is 2048x2048: iOS rejects a larger one (2732x2732 was over its 25 MB limit) and the app then opens black.
 
 ## Facts relied on (checked 2026-12-23)
 
@@ -49,6 +49,6 @@ The start screen's porch lamp in its colours, drawn by `scripts/app-art.mjs` (`C
 
 ## Not tested yet
 
-- Neither app has been compiled: the cloud machine has no Android SDK (its download host is blocked) and no Mac.
-- So on a device: launch and icon, airplane mode, rotation, notch spacing, saves after a phone restart, a call or lock, the silent switch, Android back, the share sheet, photo sharing, haptics.
+- The iPhone app runs in the simulator (Xcode 27.3 shows it in its Device Hub window); see [qa/r15-results.md](qa/r15-results.md). The Android app has not been compiled: it needs Java and Android Studio.
+- On a real phone, nothing yet: launch and icon, airplane mode, rotation, notch spacing, saves after a phone restart, a call or lock, the silent switch, Android back, the share sheet, photo sharing, haptics.
 - Not included: signing for release, store listings, opening `#i=` web links in the app.

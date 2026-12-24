@@ -319,7 +319,7 @@ export function createProps(scene: Scene) {
   }
   const meshes = () => group.children.filter((c): c is InstancedMesh => (c as InstancedMesh).isInstancedMesh);
   const triangles = () => meshes().reduce((s, m) => s + (m.geometry.index ? m.geometry.index.count / 3 : 0) * m.count, 0);
-  return { set, update, setNight, setWater, triangles, group, get items() { return set_; }, dispose: () => { scene.remove(group); } };
+  return { set, update, setNight, setWater, triangles, standIns: () => trees.map((t) => t.standIn()), group, get items() { return set_; }, dispose: () => { scene.remove(group); } };
 }
 export type Props = ReturnType<typeof createProps>;
 export type { PlacedDecor, PlacedGarden, PlacedLamp, PlacedString, PlacedTree };

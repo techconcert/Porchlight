@@ -6,6 +6,7 @@ import { theme } from '../theme';
 import { uw } from './underwater';
 import { GLASS_FRAG, GLASS_VERT } from './glass';
 import { vaultHeight } from './vault';
+import { standIn } from './standins';
 import { planRegion, roofRegions, select, selectable, SEG_EPS, SP, type Levels, type Loop, type LoopPoint, type PV, type Region, type Sel } from './region';
 import { PART, SEAT_H } from '../theme/people';
 import { Builder, col } from '../theme/geo';
@@ -68,6 +69,15 @@ function pack(g: BufferGeometry, nrm: ArrayLike<number>, col: ArrayLike<number>,
   g.setAttribute('aAnchor', new Int16BufferAttribute(Int16Array.from(an, (x) => Math.round((x / 64) * 32767)), 3, true));
   g.setAttribute('aPace', new Int16BufferAttribute(Int16Array.from(pc, (x) => Math.round((x / 8) * 32767)), 4, true));
   g.setAttribute('aGlow', new Uint8BufferAttribute(Uint8Array.from(gl, (x) => Math.round(Math.min(1, x / 2) * 255)), 1, true));
+}
+
+/** A triangle in one point, packed like the real hulls and rooms. */
+function onePoint(): BufferGeometry {
+  const g = new BufferGeometry(), z = new Float32Array(9);
+  g.setAttribute('position', new Float32BufferAttribute(z, 3));
+  pack(g, z, z, z, new Float32Array(12), new Float32Array(3));
+  g.setIndex([0, 1, 2]);
+  return g;
 }
 
 interface SV { p: number[]; n: number[]; c: number[]; g: number; key?: number; i?: number }
@@ -573,6 +583,7 @@ export function createDomeView(scene: Scene) {
   }
 
   return {
+    standIns: () => [standIn(solid, onePoint(), false, true), standIn(glass, { position: 3, normal: 3, aRib: 1 })],
     group, sync, dispose,
     /** Per frame: the glass dims toward dusk and glows warm from inside at night; each unit shows the level of detail its distance asks for, if it is in view. */
     update(camera: Camera) {

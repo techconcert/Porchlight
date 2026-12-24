@@ -17,7 +17,7 @@ describe('world map (#218)', () => {
     for (const [vw, vh] of [[844, 390], [1024, 768], [1400, 880]] as const) expect(pickPicture(vw, vh).w).toBe(1920);
   });
   // (label boxes: about 8.5 px a letter plus padding, 7 px in portrait, 44 px tall; panel and title heights as measured)
-  const sizes = [[2560, 1080, 110], [1400, 880, 110], [1024, 768, 110], [932, 430, 56], [844, 390, 56], [667, 375, 56], [800, 800, 110], [768, 1024, 110], [390, 844, 160], [360, 640, 160]] as const;
+  const sizes = [[2560, 1080, 110], [1400, 880, 110], [1024, 768, 110], [932, 430, 56], [874, 402, 56], [844, 390, 56], [667, 375, 56], [800, 800, 110], [768, 1024, 110], [390, 844, 160], [360, 640, 160]] as const;
   it.each(sizes)('at %i x %i every name is on screen above the panel, and no two targets overlap', (vw, vh, panel) => {
     const pic = pickPicture(vw, vh), tall = pic.h > pic.w;
     const wide = GRID.map((id) => PICKER_WORLDS.find((w) => w.id === id)!.name.length * (tall ? 7 : 8.5) + (tall ? 14 : 26));
@@ -36,6 +36,11 @@ describe('world map (#218)', () => {
       expect(a.x - a.w / 2 >= 190 || a.y - 22 >= (vh < 480 ? 48 : 60), `${a.id} under the title`).toBe(true);
       for (const b of boxes) if (a.id < b.id) expect(Math.abs(a.x - b.x) >= (a.w + b.w) / 2 || Math.abs(a.y - b.y) >= 44, `${a.id} ${b.id}`).toBe(true);
     }
+  });
+  it.each([[932, 430], [874, 402], [844, 390]] as const)('on a phone held sideways (%i x %i) no land is cut off at the top', (vw, vh) => {
+    const pic = pickPicture(vw, vh), f = fitMap(pic, vw, vh, 56, GRID.map(() => 55), [190, 48]);
+    for (const id of GRID) for (const [, y] of pic.places[id].area) expect(f.y + y * f.s, id).toBeGreaterThanOrEqual(0);
+    expect(f.y + pic.h * f.s).toBeLessThanOrEqual(vh + 0.5);
   });
   it('arrows move across the three rows of three and stop at the edges', () => {
     expect(step(0, 'ArrowRight')).toBe(1);

@@ -16,9 +16,17 @@ Full tests (2026-12-24, on the release commit): 111 files, 761 tests, all pass. 
 
 Issues #230 (touch), #233 (speed) and #234 (app) stay open: what they ask for on real phones has not been done.
 
+## First iPhone run (2026-12-24, after the release)
+
+Built with Xcode 27.3 and run in the iPhone 17 and 18 Pro simulators. Works: map in both orientations, building, saves after a kill, home and back, a town in landscape, no errors in the log.
+
+Fixed after it: launch picture too large for iOS (black start), planet and islands cut off on the map of a wide phone, buttons over an empty page while a town opens, a new house painted black and without its roof while it pops in (in the browser too), shaders built at the first house.
+
+Simulator times, so only a hint: the first opening of a town after installing takes 20 to 29 s, later ones about 5 s. After a fresh install the first house can still pause the game for 2 to 3 s, once; the cause is not proven, and the last changes for it were not measured there.
+
 ## Not checked
-- The Android and iPhone apps have not been compiled.
-- Real phones.
+- The Android app has not been compiled (it needs Java and Android Studio).
+- Real phones (the user tries their own iPhone after Release 16).
 - Frame rate on real hardware.
 - Safari.
 - Screen reader.

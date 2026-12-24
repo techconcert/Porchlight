@@ -93,7 +93,7 @@ Each world must be recognised without its name. Draw **all** the "must show" ite
 | Kept free for the game | Logo top left; panel at the bottom centre | Logo top left (90 px); worlds only between y 230 and y 1760, panel below |
 | Smallest area per world | 200 px wide | 330x250 px |
 
-**Bleed** is real painting past the edges (more sky, sea, cliff, seabed), so that no screen shape shows blurred or empty bands. Nothing important lives in it. All positions are in core pixels. The screen covers the window with the core, scales it down only as far as needed to show every name above the panel (the bleed fills the rest), and never so far that the painting stops covering the window.
+**Bleed** is real painting past the edges (more sky, sea, cliff, seabed), so that no screen shape shows blurred or empty bands. Nothing important lives in it. All positions are in core pixels. The screen covers the window with the core and scales it down only as far as needed to show every name and the top of every land above the panel; on the wide picture also until the core's bottom edge is in the window, so the lands beside the panel are whole (phones held sideways). The bleed fills the rest, and the scale never goes so far that the painting stops covering the window.
 
 Both pictures show the same land with the same drawings, light and colours. The portrait picture is composed again, not cropped.
 

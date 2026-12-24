@@ -49,6 +49,8 @@ export class NearMesh {
   private held: QGeo[] = [];
   count = 0;
   constructor(material: Material, cast: boolean) {
+    // (the attributes are there while still empty: without normals the start-up compile builds a flat-shaded shader that is never used)
+    for (const [name, , size] of QATTRS) this.geo.setAttribute(name, new Float32BufferAttribute(new Float32Array(0), size));
     this.mesh = new Mesh(this.geo, material);
     this.mesh.castShadow = cast; this.mesh.receiveShadow = true;
     this.mesh.frustumCulled = false; this.mesh.raycast = () => {}; // picking uses the far copy
