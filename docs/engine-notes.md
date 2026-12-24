@@ -21,7 +21,7 @@ How the shared engine behaves, for anyone changing it. What things should look l
 - Homes hold residents, shops and work sites hold jobs. People take the nearest reachable job and follow a daily routine.
 
 ## Rendering
-- The town is merged per chunk with vertex colours and one material. Three detail levels by camera distance (`TIERS`, `src/render/tiers.ts`). Props, people, animals and vehicles are instanced. One sun shadow map follows the camera.
+- The town is merged per chunk with vertex colours and one material. Three detail levels by camera distance (`TIERS`, `src/render/tiers.ts`). Props, people, animals and vehicles are instanced; boats and sea life are one mesh each with rigid parts posed in the vertex shader (`render/rigid.ts`). One sun shadow map follows the camera.
 - `lit` marks what a vertex is (window glow, water, ground, roof, road, snow). Rain, snow and lamp pools are shader terms shared through `withWet`, `withSeason` and `withPools`.
 - Lamp pools are one top-down map of the island (`src/render/pools.ts`), not real lights.
 - Occlusion is one top-down height map of the island (`src/render/skyocc.ts`): ground, eave heights and tree crowns, repainted where an edit changed it. Lit materials darken their indirect light by it. The light rig every world shares (sun path, shadow fill, blue night) is in `daylight.ts`; the keys per world only colour it.
@@ -49,9 +49,10 @@ How the shared engine behaves, for anyone changing it. What things should look l
 - A town chunk's far copy casts no shadow from its small parts past `TIERS.r0` (`render/town.ts`).
 
 ## Quality levels
-- `src/render/quality.ts`: High, Medium, Low or Auto (default), one saved choice for all worlds; `?quality=` overrides it. The levers are resolution, shadow map size and update rate, detail distance, and how many people and animals are drawn.
+- `src/render/quality.ts`: High, Medium, Low or Auto (default), one saved choice for all worlds; `?quality=` overrides it. The levers are resolution, shadow map size and update rate, cheaper shading (`render/lite.ts`, one uniform), detail distance, and how many people and animals are drawn.
 - Auto starts from a guess about the device and follows the measured frame time one step at a time, never while a finger or button is down. It does not climb back past a step that proved too slow. An automated browser stays on High.
-- Phones (coarse pointer) draw at most 30 frames a second; paused and untouched for 10 s, 10 a second; nothing while hidden.
+- Phones (coarse pointer) aim for 60 frames a second, never under pixel ratio 1.25; if that does not hold (or in Low Power Mode) they stay at a steady 30 with a better-looking step. Paused and untouched for 10 s: 10 a second and the shadow map is left alone; nothing while hidden.
+- Menu, Show speed: fps, worst frame, target, step, canvas size and minutes, for testing on a phone.
 - A lost WebGL context saves and reloads into the same world and camera.
 
 ## Touch and phones
