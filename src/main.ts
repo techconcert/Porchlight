@@ -51,8 +51,8 @@ import { FLOOR_HEIGHT, GRID_SEED, START_HOUR } from './config';
 import { theme } from './theme';
 import { hasWater } from './theme/surround';
 import { bootWorld, worldDetail } from './theme/boot';
-import { worldAccess } from './theme/access';
-import { WORLDS_ICON, introFor, pickerUrl } from './ui/worlds-flow';
+import { WORLDS_ICON, pickerUrl } from './ui/worlds-flow';
+import { started } from './start';
 import { migrateLegacy } from './saves';
 import { activeWorld } from './theme/registry';
 import { createSoundscape } from './audio/soundscape';
@@ -78,14 +78,9 @@ import { createIdeas } from './ui/ideas';
 import { GEN_BITS, newSeed } from './town/islandcode';
 import { closeSheet } from './ui/sheet';
 
-// The iPhone and Android app (src/native/): saves are restored here, before anything reads them. Not in the web build.
-const native = import.meta.env.MODE === 'native' ? await (await import('./native')).boot() : null;
+// The entry (entry.ts) has restored the app's saves and shown the world map; this waits for the player's choice.
+const { native, intro } = await started;
 // The theme is fixed at boot (src/theme/boot.ts): the world's loader is awaited and setTheme called here, before anything reads theme().
-// R9-WP-05: a cold load shows the splash and the picker first (skipped for direct `?world=` links, island links and automated browsers, see ui/worlds-flow.ts); the choice is stored and boot goes on in this page.
-const intro = await (async () => {
-  const mode = introFor({ search: location.search, hash: location.hash, webdriver: navigator.webdriver, playable: (id) => worldAccess(id) === 'playable' });
-  return mode === 'none' ? null : (await import('./ui/picker')).runIntro(mode);
-})();
 worldDetail.show = (id) => void import('./ui/picker').then((m) => m.showDetail(id)); // (an island code of a world that cannot be entered yet)
 await bootWorld();
 intro?.progress(); // (the world's code is here: the cover's fallback starts over)

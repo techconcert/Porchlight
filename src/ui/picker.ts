@@ -1,5 +1,5 @@
 // The world picker (R15 #218): one painted map of all nine worlds with their names on it, a panel with the chosen one's sentence and Play, and a short music preview.
-// It runs before the game scene is built (main.ts awaits `runIntro`), so choosing a world only stores it and lets the boot go on; the Worlds menu entry reloads into it. Plain DOM, SVG and CSS.
+// It runs before the game scene is built (entry.ts awaits `runIntro`, and meanwhile fetches the game), so choosing a world only stores it and lets the boot go on; the Worlds menu entry reloads into it. Plain DOM, SVG and CSS.
 import { MUSIC_GAIN, trackUrl } from '../audio/engine';
 import { parseVolume, sliderGain } from '../audio/mix';
 import { saveWorld, savedWorld } from '../theme/boot';
@@ -149,7 +149,7 @@ const svgEl = (tag: string, attrs: Record<string, string>) => { const e = docume
  * The start of a page (R9-WP-05): the map (under the splash when `full`), resolved with the chosen playable world once the player plays or continues. The map zooms into that land and stays up,
  * showing the busy button, until `done()` is called once the town's first frame is drawn (or the start fails).
  */
-export async function runIntro(mode: 'picker' | 'full'): Promise<IntroResult> {
+export async function runIntro(mode: 'picker' | 'full', painted?: () => void): Promise<IntroResult> {
   style();
   const returning = isReturning((() => { try { return localStorage; } catch { return null; } })(), savedWorld());
   const last = lastWorld(savedWorld(), playable);
@@ -157,7 +157,10 @@ export async function runIntro(mode: 'picker' | 'full'): Promise<IntroResult> {
   const worlds = GRID.map((id) => world(id));
 
   const img = el('img', { alt: '', draggable: false, decoding: 'async' });
-  img.onload = () => img.classList.remove('loading');
+  img.onload = () => {
+    img.classList.remove('loading');
+    if (painted) { const f = painted; painted = undefined; requestAnimationFrame(() => window.setTimeout(f)); } // (after the frame that shows it)
+  };
   const svg = svgEl('svg', { preserveAspectRatio: 'none', 'aria-hidden': 'true' });
   const blur = (id: string, by: string) => { const f = svgEl('filter', { id, x: '-20%', y: '-20%', width: '140%', height: '140%' }); f.append(svgEl('feGaussianBlur', { stdDeviation: by })); return f; };
   const fx = (cls: string) => svgEl('path', { class: `fx ${cls}` });

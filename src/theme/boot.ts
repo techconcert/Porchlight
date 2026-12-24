@@ -17,7 +17,7 @@ export function requestedWorld(search: string = location.search): string | null 
 }
 
 /**
- * What to do when the asked-for world is unknown or not playable. The picker has already run by now (main.ts shows it before `bootWorld` whenever `?world=` is missing or not playable, see
+ * What to do when the asked-for world is unknown or not playable. The picker has already run by now (entry.ts shows it before `bootWorld` whenever `?world=` is missing or not playable, see
  * ui/worlds-flow.ts `introFor`) and stored the player's choice, so this is only the last-resort net for a failed boot: the Bay.
  */
 export function fallbackWorld(_asked: string | null): WorldId { return 'bay'; }
