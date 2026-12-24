@@ -89,6 +89,9 @@ async function session(world, vp) {
   const tapOutside = async (sel) => { await page.waitForTimeout(250); const b = await page.locator(sel).boundingBox(); await (vp.touch ? tap(vp.width / 2, Math.min(vp.height / 2, b.y - 20)) : tap(20, vp.height / 2)); };
   const press = async (sel) => { const l = page.locator(sel).first(); await (vp.touch ? l.tap() : l.click()); };
 
+  /** A menu entry that asks "sure?": two clicks. One double click on the desktop, where a software frame is so long that two aimed clicks can miss the few seconds it waits. */
+  const twice = async (sel) => { if (vp.touch) { await press(sel); await press(sel); } else await page.locator(sel).first().dblclick(); };
+
   await page.goto(`http://localhost:${PORT}/?world=${world}`);
   await booted();
   await press('#clock button[title="Pause"]');
@@ -257,7 +260,7 @@ async function session(world, vp) {
     });
     let ab = await pair();
     if (!ab) { // no second island in reach: Generate one, as a player would, then look again
-      await press('#morebtn'); await press('#menu-generate'); await press('#menu-generate'); await settle();
+      await press('#morebtn'); await twice('#menu-generate'); await settle();
       ab = await pair();
     }
     if (check(!!ab, 'bridge: no two islands close enough to tie')) {
@@ -386,13 +389,13 @@ async function session(world, vp) {
   }
   const houses = () => page.evaluate(() => { const { occ, grid } = window.porchlight; let n = 0; for (let v = 0; v < grid.vertexCount; v++) n += +(occ.floors(v) > 0); return n; });
   const before = await houses();
-  await openMenu(); await press('#menu-generate'); await press('#menu-generate'); await settle();
+  await openMenu(); await twice('#menu-generate'); await settle();
   check((await houses()) > before + 5, `Generate built nothing (${before} -> ${await houses()})`);
   await layout('generated town');
   await ratio(1); await frames(2);
   await page.screenshot({ path: `${OUT}session-${world}-${vp.name}.jpg`, type: 'jpeg', quality: 80 });
   await ratio(0.2);
-  await openMenu(); await press('#menu-reset'); await press('#menu-reset'); await settle();
+  await openMenu(); await twice('#menu-reset'); await settle();
   check((await houses()) === 0, 'Reset map left houses standing');
 
   // ---- the world picker: Worlds, then the next world's name

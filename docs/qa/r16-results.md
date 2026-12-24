@@ -12,9 +12,9 @@ Release 16 is about phones (#230, #233, #234). Nothing was measured on a real ph
 | Long session (`e2e/r16-soak.mjs`) | Three cycles of Bay, Kelp Hollow and Lantern Valley: no leak, no errors |
 | Android app, Pixel_8a emulator, airplane mode | 11 checks passed: launch from the icon, map in both orientations, Bay and Kelp Hollow, building, removing, Back, the town survives a force stop and a reboot, share sheet, drawing and sound stop at home. Details: [../mobile-app.md](../mobile-app.md) |
 
-Play session: TODO-SESSION
+Play session (`e2e/r14-session.mjs`, every tool, menu entry and the way to the next world): phone size, all nine worlds, 103 to 120 checks each, 0 failed; desktop size, Palm Oasis and Lantern Valley, 0 failed.
 
-iPhone simulator: TODO-APPS
+Both apps, Android emulator (Pixel 8a) and iPhone 17 simulator: icon to map, Bay and Lantern Valley, menu, Generate, build and remove, share, second world, home and back, saves survive a kill. All pass. Five minutes of play found a freeze near an idle dumpling stall in Lantern Valley (there since Release 15, on the web too); fixed, with a test over every world's props. Also fixed: the Pause button did not light up, the speed line covered the clock bar, the app's load box asked for a link. Memory over the five minutes: Android 603 to 820 MB, iPhone 240 to 352 MB, app and web view together; too short to rule out a leak there (the browser soak shows none).
 
 ## Frame time on a real graphics chip
 
@@ -32,15 +32,19 @@ After, on the step a phone's Auto starts at (pixel ratio 1.5, 2048 shadow map re
 
 | World | far | mid | near |
 |---|---|---|---|
-| Porchlight Bay | TODO-AFTER | TODO-AFTER | 6.2 |
-| Hearthmoor | 8.6 at night | TODO-AFTER | 7.2 |
-| Frostfjord | 8.2 | TODO-AFTER | 7.2 |
-| Lantern Valley | TODO-AFTER | TODO-AFTER | TODO-AFTER |
+| Porchlight Bay | unsteady, best 7.6 | unsteady, best 6.8 | 6.2 |
+| Hearthmoor | 9.3 | unsteady, best 7.3 | 7.2 |
+| Frostfjord | 8.2 | 7.4 | 7.2 |
+| Lantern Valley | 7.9 | unsteady, best 7.6 | unsteady, best 13.6 |
 | Palm Oasis | 7.2 | 5.4 | 4.4 |
 | Cloudrest | 5.5 | 5.8 | 6.4 |
 | Red Dust Outpost | 6.7 | 5.4 | 4.1 |
 | Kelp Hollow | 7.2 | 5.4 | 4.7 |
 | Wildwood | 8.2 | 6.8 | 5.3 |
+
+"Unsteady": in several tries the Mac kept falling into a slow state (about 22 ms, also for the old code and with nothing else running), cause unknown; a longer warm-up does not help. "Best" is the lowest single sample, not a median. Lantern Valley near never got a clean reading, so it is the one to watch on a phone.
+
+Read with the rule of thumb: a steady 30 fps on an iPhone 11 is likely, with room for heat. 60 fps is likely only in the lighter views; elsewhere Auto lowers the picture a step, then settles at 30.
 
 Rule of thumb, an estimate only: an iPhone 11 is 2 to 2.5 times slower than the Neo. A frame under 11 ms on the Neo would give 30 fps there, under 5.5 ms 60 fps.
 
