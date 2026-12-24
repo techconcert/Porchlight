@@ -5,7 +5,7 @@ import { createServer } from 'vite';
 import { mkdirSync } from 'node:fs';
 
 const port = Number(process.env.PORT ?? 5193), out = process.argv[2] ?? '/mnt/project-files/r15/layouts';
-const sizes = (process.env.SIZES ?? '360x640,390x844,844x390,932x430,768x1024,1024x768,1400x880').split(',');
+const sizes = (process.env.SIZES ?? '360x640,390x844,667x375,844x390,932x430,768x1024,1024x768,1400x880,2560x1080').split(',');
 mkdirSync(out, { recursive: true });
 const server = await createServer({ server: { port, watch: null, hmr: false }, logLevel: 'silent' });
 await server.listen();
@@ -28,12 +28,17 @@ const inspect = (page) => page.evaluate(() => {
   });
   for (const e of document.querySelectorAll('#worlds h1, #worlds h2, #worlds p, #worlds .go')) if (e.scrollWidth > e.clientWidth + 1) bad.push(`cut "${e.textContent}"`);
   for (const e of [document.documentElement, ...document.querySelectorAll('#worlds *')]) if (/auto|scroll/.test(getComputedStyle(e).overflow) && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1)) bad.push('something scrolls');
+  // the painting fills the window at every edge
+  const p = box(document.querySelector('#worlds .stage > img'));
+  if (p.left > 0.5 || p.top > 0.5 || p.right < W - 0.5 || p.bottom < H - 0.5) bad.push(`painting short of the window [${[p.left, p.top, p.right, p.bottom].map(Math.round)}]`);
+  const panel = box(document.querySelector('#worlds .panel'));
+  if (W > H && H < 480 && panel.height > 52) bad.push(`panel ${Math.round(panel.height)} px tall`);
   return bad;
 });
 const chosen = (page) => page.evaluate(() => [document.querySelector('#worlds [aria-pressed="true"]').dataset.world, document.querySelector('#worlds img').src.split('/').pop()]);
 
 for (const size of sizes) {
-  const [w, h] = size.split('x').map(Number), touch = w !== 1400;
+  const [w, h] = size.split('x').map(Number), touch = w < 1400;
   const context = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch });
   const page = await context.newPage(), maps = [];
   page.on('pageerror', (e) => fail(size, String(e)));

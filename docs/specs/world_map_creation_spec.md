@@ -93,7 +93,7 @@ Each world must be recognised without its name. Draw **all** the "must show" ite
 | Kept free for the game | Logo top left; panel at the bottom centre | Logo top left (90 px); worlds only between y 230 and y 1760, panel below |
 | Smallest area per world | 200 px wide | 330x250 px |
 
-**Bleed** is real painting past the edges (more sky, sea, cliff, seabed), so that no screen shape shows blurred or empty bands. Nothing important lives in it.
+**Bleed** is real painting past the edges (more sky, sea, cliff, seabed), so that no screen shape shows blurred or empty bands. Nothing important lives in it. All positions are in core pixels. The screen covers the window with the core, scales it down only as far as needed to show every name above the panel (the bleed fills the rest), and never so far that the painting stops covering the window.
 
 Both pictures show the same land with the same drawings, light and colours. The portrait picture is composed again, not cropped.
 
@@ -103,7 +103,8 @@ Both pictures show the same land with the same drawings, light and colours. The 
 |---|---|
 | Painting code | `scripts/worldmap/` (`render.mjs` writes a PNG; drawing functions per kind of object; one layout for each picture) |
 | Pictures the game loads | `public/art/map.webp`, `public/art/map-portrait.webp` (only the needed one is loaded; aim under 700 kB each) |
-| Positions of lands and names | `src/ui/worldmap.ts` |
+| New pictures into the game | `node scripts/worldmap/export.mjs <folder with landscape.png and portrait.png>` (WebP under 700 kB each) |
+| Positions of names, and a polygon round each land | `src/ui/worldmap.ts` |
 | The screen itself | `src/ui/picker.ts` |
 | Names and sentences | the world registry in `src/theme/registry.ts` |
 | Screen checks | `e2e/r15-picker.mjs` |
@@ -262,7 +263,7 @@ e2e/r15-picker.mjs, look at every screenshot yourself and move names that cover 
 
 ## 10. Checks before release
 
-- `e2e/r15-picker.mjs` passes at 360x640, 390x844, 844x390, 932x430, 768x1024, 1024x768 and 1400x880: every name visible in full, no overlaps, touch targets of at least 44 px, nothing scrolls, only one picture loaded.
+- `e2e/r15-picker.mjs` passes at 360x640, 390x844, 667x375, 844x390, 932x430, 768x1024, 1024x768, 1400x880 and 2560x1080: every name visible in full, no overlaps, touch targets of at least 44 px, nothing scrolls, only one picture loaded.
 - Names and the panel have a contrast of at least 4.5:1 over the picture.
 - Selecting a world brightens exactly its land in both pictures.
 - Mouse, touch, arrow keys with Enter, and a screen reader can each choose every world. Turning the phone keeps the selection.

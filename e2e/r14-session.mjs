@@ -400,8 +400,8 @@ async function session(world, vp) {
   check(goBox && goBox.y + goBox.height <= vp.height + 1 && goBox.x >= -1 && goBox.x + goBox.width <= vp.width + 1, 'the picker button is off screen');
   check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'the picker scrolls sideways');
   const name = await page.evaluate(async (id) => (await import('/src/theme/registry.ts')).WORLDS.find((w) => w.id === id).name, next);
-  const card = page.locator('#worlds .lbl', { has: page.locator('.name', { hasText: name }) });
-  await (vp.touch ? card.tap() : card.click());
+  await press(`#worlds .lbl[data-world="${next}"]`); // (selects it; Play takes us there)
+  await press('#worlds .go');
   await booted();
   await page.waitForFunction((n) => document.title === n, name, { timeout: 120000 }).then(() => checks++, () => check(false, `the picker did not take us to ${name}`));
 
