@@ -17,6 +17,7 @@ import { trackToolbar } from './ui/layout';
 import { createLevelPicker } from './ui/levels';
 import { createTubeClearance, createTubeView } from './render/tubes';
 import { warmDraw } from './render/standins';
+import { firstFrame, log, traceRenderer, tracing } from './trace';
 import { createDomeView } from './render/domes';
 import { createShellView } from './render/shells';
 import { clearGenerated, generateTown } from './town/generate';
@@ -94,6 +95,7 @@ document.title = activeWorld().name;
 
 const firstGrid = makeWorldGrid(GRID_SEED);
 const view = createScene(document.body, firstGrid);
+traceRenderer(view.renderer);
 let w = createWorld(view.scene, GRID_SEED, START_HOUR, firstGrid, (q, on) => view.setHole(q, on));
 view.setTerrain(undefined, (v) => w.occ.groundY(v)); // the plinth follows the terrain levels of the current world
 const clock = new Clock();
@@ -675,12 +677,14 @@ view.renderer.setAnimationLoop((now) => {
   if (warm < 2) return;
   if (standIns) { // (#233: draw everything once, the picture is drawn over at once)
     view.renderer.shadowMap.needsUpdate = true;
+    const t0 = tracing ? performance.now() : 0;
     warmDraw(view.scene, () => view.renderer.render(view.scene, view.camera));
+    if (tracing) log('warm draw under the map', performance.now() - t0);
     view.renderer.shadowMap.needsUpdate = true;
     view.scene.remove(standIns); standIns.traverse((o) => (o instanceof BatchedMesh ? o.dispose() : (o as Mesh).geometry?.dispose())); standIns = null;
   }
   if (!photo.render()) { view.renderer.render(view.scene, view.camera); book.afterRender(); } // (#78)
-  if (uncover) { requestAnimationFrame(uncover); uncover = undefined; } // (one frame on, when that picture is on the screen)
+  if (uncover) { firstFrame(); requestAnimationFrame(uncover); uncover = undefined; } // (one frame on, when that picture is on the screen)
 });
 
 /** Screen position (CSS px) of a vertex at height y; used by the browser verification script. */
