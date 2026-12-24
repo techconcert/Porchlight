@@ -26,7 +26,7 @@ A small, cozy web town-builder: click/tap to build, Wave Function Collapse (WFC)
 
 ## Status (2026-12-24)
 
-Releases 1 to 15 are shipped: nine playable worlds (Porchlight Bay, Hearthmoor, Frostfjord, Lantern Valley, Palm Oasis, Cloudrest, Red Dust Outpost, Kelp Hollow, Wildwood; only `proof` stays dev). What each release held is on the GitHub releases page and in git. Release 15 brought the painted world map, five story props per world, full play by touch in both orientations and the iPhone and Android app shell (docs/mobile-app.md; the iPhone app runs in the simulator, Android is not compiled, no real phone tried yet). Lantern Valley and Hearthmoor are within 1% of the triangle limit: anything added there must take something away.
+Releases 1 to 15 are shipped: nine playable worlds (Porchlight Bay, Hearthmoor, Frostfjord, Lantern Valley, Palm Oasis, Cloudrest, Red Dust Outpost, Kelp Hollow, Wildwood; only `proof` stays dev). What each release held is on the GitHub releases page and in git. Release 15 brought the painted world map, five story props per world, full play by touch in both orientations and the iPhone and Android app shell (docs/mobile-app.md; the iPhone app runs in the simulator, the Android app on an emulator, no real phone tried yet). Lantern Valley and Hearthmoor are within 1% of the triangle limit: anything added there must take something away.
 
 Next is Release 16: phone performance and the checks on real phones (#230, #233, #234 in its milestone). Leftovers of Release 15 are in docs/qa/r15-results.md.
 
