@@ -149,7 +149,7 @@ export class Town {
     this.occTex.needsUpdate = true;
     this.glow.uOcc.value = this.occTex;
     this.glow.uOccN.value.set(OCC_WIDTH, occRows);
-    patchTownMaterial(this.material, this.glow, null, { value: new Vector4() }); // (a zero tint: the popping cells then share the near meshes' shader)
+    patchTownMaterial(this.material, this.glow, null, { value: new Vector4(0, 0, 0, 0) }); // (a zero tint: the popping cells then share the near meshes' shader; `new Vector4()` has w = 1, which paints them black)
     this.slots = occ.maxFloors + 2; // ground slot + levels 0..maxFloors (top level is the roof)
     const byKey = new Map<string, Chunk>();
     this.chunkOf = new Array<number>(grid.quadCount);
@@ -315,10 +315,10 @@ export class Town {
     this.roofDirty.clear();
   }
 
-  /** The geometry of one roof group (kit v2), without the cells that are animating. */
-  private appendRoofGroup(gi: number, g: Geo, tier: number): boolean {
+  /** The geometry of one roof group (kit v2): the cells `take` picks, by default those that are not animating. */
+  private appendRoofGroup(gi: number, g: Geo, tier: number, take = (k: number) => !this.excluded.has(k)): boolean {
     const grp = this.roofIdx?.groups[gi]; if (!grp) return false;
-    const cells = grp.cells.filter((c) => !this.excluded.has(c.q * this.slots + c.slot));
+    const cells = grp.cells.filter((c) => take(c.q * this.slots + c.slot));
     if (!cells.length) return false;
     const warps = cells.map((c) => cellWarp(this.pctx, c.q, c.slot, c.vid)), c0 = cells[0]!, k0 = [0, 1, 2, 3].find((k) => ((c0.use ?? 15) >> k) & 1 && c0.canon[k] === 1)!;
     const v0 = c0.vid[k0]!, mat = theme().surfaces.roof[this.tallAt[v0] ? 1 : this.shingleAt(v0)] ?? 'scallop'; // (stone towers and keeps are slated, as their cell templates are)
@@ -333,6 +333,13 @@ export class Town {
     const n = new Map<[number, number, number], number>();
     for (const c of cells) for (let k = 0; k < 4; k++) if (((c.use ?? 15) >> k) & 1 && c.canon[k] === 1 && !((c.terr >> k) & 1)) { const rgb = this.roofRgb(c.vid[k]!); n.set(rgb, (n.get(rgb) ?? 0) + 1); }
     return [...n].reduce((a, b) => (b[1] > a[1] ? b : a))[0];
+  }
+
+  /** The roofs over the cells `keys`, for the mesh that pops them in or out (a roof belongs to its building, not to a cell, so `appendCell` has none). */
+  private appendRoofsOf(keys: number[], g: Geo, tier: number): void {
+    if (!shellOn() || !this.roofIdx) return;
+    const want = new Set(keys), groups = new Set(keys.flatMap((k) => this.roofIdx!.ofQuad.get(Math.floor(k / this.slots)) ?? []));
+    for (const gi of groups) this.appendRoofGroup(gi, g, tier, (k) => want.has(k));
   }
 
   /** Mesh checker: the roof groups that have a cell in `quads`, as ids for `appendRoofGroup`. */
@@ -926,7 +933,7 @@ export class Town {
     this.finishAnims(qs);
     const before = qs.map((q) => codes(this.ctx, q));
     const animTier = 1; // the pop animation shows the mid build: cheap enough to make on the click
-    const oldCells = mode === 'remove' ? qs.map((q) => Array.from({ length: this.slots }, (_, s) => { const g = newGeo(); return s > 0 && this.appendCell(q, s, g, animTier) ? g : null; })) : null;
+    const oldCells = mode === 'remove' ? qs.map((q) => Array.from({ length: this.slots }, (_, s) => { const g = newGeo(); if (s > 0) { this.appendCell(q, s, g, animTier); this.appendRoofsOf([q * this.slots + s], g, animTier); } return g.pos.length ? g : null; })) : null;
     if (!mutate()) return false;
     this.refreshBuildings();
     // Walls facing the edited vertex across one cell gain or lose windows: rebuild the quads around its neighbours too.
@@ -937,12 +944,13 @@ export class Town {
     const near = new Set<number>([v, ...this.vertexNeighbors[v]!].map((x) => this.comp[x]!).filter((c) => c >= 0));
     for (const b of this.buildings) if (near.has(b.id)) for (const u of b.vertices) for (const q of this.grid.vertexQuads[u]!) this.markDirty(q);
 
+    for (const q of qs) this.markDirty(q);
+    if (mode === 'add' && shellOn()) this.refreshRoofs(); // (the new roofs, now: they pop in with their walls)
     const cells: number[] = [];
     const anim = newGeo();
     let lowest = this.slots;
     qs.forEach((q, i) => {
       const after = codes(this.ctx, q);
-      this.markDirty(q);
       this.syncQ.add(q);
       // Only floors that appear or vanish pop; the ground (slot 0) and cells that merely change shape (a neighbour gaining a partner) swap at once.
       // An animating cell is left out of the static geometry and its pop starts tiny, so animating ground or an existing house would show the meadow plane through the hole (issue #19).
@@ -957,11 +965,13 @@ export class Town {
         }
       }
     });
+    if (mode === 'add') this.appendRoofsOf(cells, anim, animTier);
     // Every quad this edit changed (neighbours too) gets its mid build in the next frame, so no stale neighbour shows next to the new building.
     for (const q of this.qDirty) this.syncQ.add(q);
     for (const k of cells) this.excluded.add(k);
     const mesh = this.toMesh(anim, this.grid.positions[v * 2]!, Math.max(0, lowest - 1) * FLOOR_HEIGHT, -this.grid.positions[v * 2 + 1]!);
     if (mesh) {
+      smoothNormals(mesh.geometry.getAttribute('position').array, mesh.geometry.getAttribute('normal').array, mesh.geometry.getAttribute('srf').array); // (as the mid build it hands over to)
       mesh.scale.setScalar(0.001);
       this.group.add(mesh);
       this.anims.push({ mesh, t0: now, dur: mode === 'add' ? 220 : 120, add: mode === 'add', cells });
