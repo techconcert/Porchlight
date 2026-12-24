@@ -11,6 +11,8 @@ import type { Season } from './season';
 export const STORY_RIM = 2.4, MAX_STORIES = 12, MAX_SCENES = 2;
 /** Growing in and out at the rim, seconds. */
 const GROW = 0.4;
+/** Round a standing prop at rest, no animal stands (the honey tree's crown reaches this far). */
+const PROP_ROUND = 1.3;
 /** Added to a prop's number in `World.stories` when Generate placed it (the low bits are the number). */
 export const GENERATED = 8;
 /** Rocks and nearness (world units): the stage clears what stands closer than CLEARED. */
@@ -343,6 +345,8 @@ export class StoryShow {
     }
     return best;
   }
+  /** For the animals out and about (grid x, y): round every standing prop, its whole stage while its scene plays. */
+  keepOut(): { x: number; y: number; r: number }[] { return [...this.standing.values()].map((s) => ({ x: s.spot.x, y: -s.spot.z, r: s.t >= 0 ? STORY_RIM : PROP_ROUND })); }
   /** Vertices the generator leaves alone: under the standing props and round them. */
   reserved(): Set<number> { return new Set([...this.standing.values()].flatMap((s) => s.spot.cells.flatMap((c) => [c, ...this.land.nbrs[c]!]))); }
   /** Generate world: one or two props that fit, apart from every other, marked so a re-roll takes them away. The same town and seed give the same props. */

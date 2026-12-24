@@ -16,4 +16,16 @@ describe('animals out and about (#216)', () => {
     a.update(12, 0, walkers, species, () => false);
     expect(a.list).toHaveLength(0);
   });
+  it('keep off a story prop\'s round: they go in while it has their spot and come back after', () => {
+    const a = new Around();
+    Object.assign(a, { places: [{ x: 1, y: 1, dx: 0, dy: 0, kind: 'glade' }], anchors: new Map([[0, [0, 0]]]) });
+    a.update(23, 0, walkers, species, () => false);
+    expect(a.list).toHaveLength(3);
+    a.keep = [{ x: 1, y: 1, r: 2.4 }];
+    a.update(23, 0, walkers, species, () => false);
+    expect(a.list).toHaveLength(0);
+    a.keep = [];
+    a.update(23, 0, walkers, species, () => false);
+    expect(a.list).toHaveLength(3);
+  });
 });

@@ -616,6 +616,7 @@ view.renderer.setAnimationLoop((now) => {
     beachFinds.prune(); // (#81)
   }
   w.peds.season = season;
+  w.peds.around.keep = show?.keepOut() ?? [];
   w.peds.update(clock.hour, (dtMs / 1000) * clock.speed);
   w.traffic.update((dtMs / 1000) * clock.speed);
   book.update((dtMs / 1000) * clock.speed); // (#78)
