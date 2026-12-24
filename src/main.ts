@@ -87,6 +87,7 @@ const intro = await (async () => {
 })();
 worldDetail.show = (id) => void import('./ui/picker').then((m) => m.showDetail(id)); // (an island code of a world that cannot be entered yet)
 await bootWorld();
+intro?.progress(); // (the world's code is here: the cover's fallback starts over)
 migrateLegacy(); // (R9-TS-13) the Release 8 save, book, finds and ideas move into the Bay's slot
 document.title = activeWorld().name;
 
@@ -573,6 +574,7 @@ native?.attach({
 });
 /** The picker stays over the game until the town's first frame is drawn (R9-WP-05): until then there are only buttons on an empty page. */
 let uncover = intro?.done;
+intro?.progress(); // (the town is built)
 let lastNow = 0, ringTown: unknown = null, ringVersion = -1, warm = 0; // 0 shaders not asked for, 1 compiling, 2 ready
 view.renderer.setAnimationLoop((now) => {
   if (document.hidden || native?.held) return;
@@ -665,7 +667,7 @@ view.renderer.setAnimationLoop((now) => {
   pools.update(light.home, light.shop);
   debug.frame(w.peds, w.traffic);
   // The first frame only asks for the shaders, so the driver can build them side by side instead of one at a time as the first draw meets them.
-  if (!warm) { warm = 1; void view.renderer.compileAsync(view.scene, view.camera).finally(() => { warm = 2; }); }
+  if (!warm) { warm = 1; void view.renderer.compileAsync(view.scene, view.camera).finally(() => { warm = 2; intro?.progress(); }); }
   if (warm < 2) return;
   if (!photo.render()) { view.renderer.render(view.scene, view.camera); book.afterRender(); } // (#78)
   if (uncover) { requestAnimationFrame(uncover); uncover = undefined; } // (one frame on, when that picture is on the screen)

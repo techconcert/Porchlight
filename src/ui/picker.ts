@@ -139,6 +139,8 @@ export interface IntroResult {
   id: WorldId;
   /** The town is on screen: fade the picker away. */
   done: () => void;
+  /** A stage of the start is over: the fallback that lifts a stuck map counts from here again. */
+  progress: () => void;
 }
 
 const svgEl = (tag: string, attrs: Record<string, string>) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
@@ -241,7 +243,7 @@ export async function runIntro(mode: 'picker' | 'full'): Promise<IntroResult> {
         stage.style.transform = 'scale(2.4)';
       }
       // the zoom is under way (the compositor carries it on) before the game's long build blocks the page
-      window.setTimeout(() => resolve({ id: w.id, done: cover() }), still ? 120 : 650);
+      window.setTimeout(() => resolve({ id: w.id, ...cover() }), still ? 120 : 650);
     };
     /** Lifts the map off the game; also by itself if the start fails, the page goes to the background or no frame ever comes, so it cannot stay up. */
     const cover = () => {
@@ -253,12 +255,15 @@ export async function runIntro(mode: 'picker' | 'full'): Promise<IntroResult> {
         root.classList.add('gone');
         window.setTimeout(() => root.remove(), 450);
       };
-      const late = window.setTimeout(done, 15_000); // (counted from the choice; the build blocks the page, so it cannot fire during it)
+      let late = 0;
+      // Only a hang counts: the time starts over after each stage (a slow phone takes longer than this to build a town).
+      const progress = () => { window.clearTimeout(late); if (!signal.aborted) late = window.setTimeout(done, 15_000); };
+      progress();
       window.addEventListener('error', (e) => { if (e.error) done(); }, { signal }); // (not the browser's ResizeObserver notice)
       window.addEventListener('unhandledrejection', done, { signal });
       document.addEventListener('visibilitychange', () => { if (document.hidden) done(); }, { signal });
       if (document.hidden) done();
-      return done;
+      return { done, progress };
     };
     let busy = false, hover = 0;
     const activate = () => { const w = worlds[at]!; if (!busy && playable(w.id)) { busy = true; finish(w); } };
