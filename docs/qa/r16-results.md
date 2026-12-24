@@ -6,7 +6,7 @@ Release 16 is about phones (#230, #233, #234). Nothing was measured on a real ph
 
 | What | Result |
 |---|---|
-| Tests | 111 files, 773 tests pass; type check and production build pass |
+| Tests | 113 files, 784 tests pass; type check and production build pass |
 | Touch (`e2e/r16-touch.mjs`) | 20 of 20 aimed taps right in four setups; 130 camera gestures build nothing |
 | Battery (`e2e/r16-battery.mjs`) | Auto draws at most 60 a second, a steady 30 after slow frames, 10 when paused and untouched; nothing drawn and no sound when hidden |
 | Long session (`e2e/r16-soak.mjs`) | Three cycles of Bay, Kelp Hollow and Lantern Valley: no leak, no errors |
