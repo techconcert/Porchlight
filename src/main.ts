@@ -10,7 +10,7 @@ import { levelOfHit, vertexOfHit } from './grid/pick';
 import { SEA } from './grid/occupancy';
 import { liftTerrain } from './town/raise';
 import { createScene } from './render/scene';
-import { createQuality } from './render/quality';
+import { createQuality, minGap } from './render/quality';
 import { attachPointer, buzz } from './input/pointer';
 import { createToolbar } from './ui/tools';
 import { trackToolbar } from './ui/layout';
@@ -341,13 +341,13 @@ createMenu(topRight, [
   { id: 'worlds', label: () => 'Worlds', icon: WORLDS_ICON, run: () => void share.flush().then(() => window.setTimeout(() => location.assign(pickerUrl(location.href)), 150)) }, // (after the menu's history entry is gone)
 ]);
 
-// Quality and rest (#233). A phone draws at most 30 frames a second.
+// Quality and rest (#233). A phone draws at most 60 or 30 frames a second, as its level says.
 const phone = matchMedia('(pointer: coarse)').matches;
 const tiers = { r0: config.TIERS.r0, r1: config.TIERS.r1, cap0: config.TIERS.cap0, cap1: config.TIERS.cap1 };
 const quality = createQuality((l) => {
-  view.setQuality(l.ratio, l.shadow, l.shadowEvery);
+  view.setQuality(l.ratio, l.shadow, l.shadowEvery, l.lite);
   for (const k of ['r0', 'r1', 'cap0', 'cap1'] as const) config.TIERS[k] = tiers[k] * l.detail; // (taken up at the next camera move or edit)
-}, phone ? 1000 / 30 : 1000 / 60);
+}, 1000 / 60);
 /** The first `crowd` share of a list of people; the one being followed always stays. */
 function* some<T extends { key?: number }>(all: Iterable<T>, size: number): Iterable<T> {
   let left = Math.ceil(size * quality.levers.crowd);
@@ -584,7 +584,7 @@ view.renderer.setAnimationLoop((now) => {
   // Paused and untouched: 10 frames a second are enough for the water. (Not in an automated browser, which stops the clock for pictures.)
   const resting = !navigator.webdriver && clock.speed === 0 && pointers === 0 && now - lastInput > 10_000;
   const gap = now - lastNow;
-  if (gap < (resting ? 95 : phone && !navigator.webdriver ? 31 : 0)) return;
+  if (gap < (resting ? 95 : phone && !navigator.webdriver ? minGap(quality.levers.fps ?? 60) : 0)) return;
   if (!resting) quality.frame(gap, pointers > 0);
   const dtMs = Math.min(now - lastNow, 100);
   clock.update(dtMs);
