@@ -25,7 +25,7 @@ Fixed after it: launch picture too large for iOS (black start), planet and islan
 Simulator times, so only a hint: the first opening of a town after installing takes 20 to 29 s, later ones about 5 s. After a fresh install the first house can still pause the game for 2 to 3 s, once; the cause is not proven, and the last changes for it were not measured there.
 
 ## Not checked
-- The Android app has not been compiled (it needs Java and Android Studio).
+- The Android app was not compiled for the release. It has been since: see [../mobile-app.md](../mobile-app.md).
 - Real phones (the user tries their own iPhone after Release 16).
 - Frame rate on real hardware.
 - Safari.
