@@ -47,13 +47,15 @@ export function createShare({ world, reset, loaded }: Options) {
   }
 
   const code = () => encodeIsland(stateOf(world()));
-  const linkOf = (c: string) => import.meta.env.MODE === 'native' ? c : `${location.origin}${location.pathname}#i=${c}`;
+  const linkOf = (c: string) => `${location.origin}${location.pathname}#i=${c}`;
 
   function openShare(): void {
     const body = openSheet(t().item, close());
     const box = el('textarea', { rows: 4, readOnly: true, value: t().making });
     box.setAttribute('aria-label', t().item);
     let made = '';
+    const app = import.meta.env.MODE === 'native'; // (the iPhone and Android app has no web address: the code is what is shared)
+    const shown = () => (app ? made : linkOf(made));
     const copy = (label: string, text: () => string) => {
       const b = button(label, () => {
         const done = () => { b.textContent = t().copied; setTimeout(() => (b.textContent = label), 1500); };
@@ -61,16 +63,17 @@ export function createShare({ world, reset, loaded }: Options) {
       }, { disabled: true });
       return b;
     };
-    const link = copy(t().copyLink, () => linkOf(made)), bare = copy(t().copyCode, () => made);
-    const send = typeof navigator.share === 'function' ? button('Share', () => void navigator.share({ url: linkOf(made) }).catch(() => {}), { disabled: true, className: 'go' }) : null; // (the phone's own share sheet)
-    body.append(el('p', { textContent: t().hint }), box, el('div', { className: 'row' }, ...(send ? [send] : []), link, bare));
-    void code().then((c) => { made = c; box.value = linkOf(c); link.disabled = bare.disabled = false; if (send) send.disabled = false; });
+    const link = app ? null : copy(t().copyLink, shown), bare = copy(t().copyCode, () => made);
+    const send = typeof navigator.share === 'function' ? button('Share', () => void navigator.share(app ? { text: made } : { url: linkOf(made) }).catch(() => {}), { disabled: true, className: 'go' }) : null; // (the phone's own share sheet)
+    body.append(el('p', { textContent: app ? t().hint.replace('this link', 'this code') : t().hint }), box, el('div', { className: 'row' }, ...(send ? [send] : []), ...(link ? [link] : []), bare));
+    void code().then((c) => { made = c; box.value = shown(); bare.disabled = false; if (link) link.disabled = false; if (send) send.disabled = false; });
   }
 
   function openLoad(text = ''): void {
     const body = openSheet(t().loadItem, close());
-    const box = el('textarea', { rows: 4, value: text, placeholder: t().paste, spellcheck: false });
-    box.setAttribute('aria-label', t().paste);
+    const words = import.meta.env.MODE === 'native' ? t().paste.replace('a link or code', 'a code') : t().paste; // (the app has no links)
+    const box = el('textarea', { rows: 4, value: text, placeholder: words, spellcheck: false });
+    box.setAttribute('aria-label', words);
     const note = el('p', { textContent: t().loadHint });
     let armed = 0;
     const go = button(t().load, async () => {

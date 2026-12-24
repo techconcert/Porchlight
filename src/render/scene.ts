@@ -8,6 +8,7 @@ import { LAND, type Grid } from '../grid/grid';
 import { makeSampler } from '../grid/terrain';
 import { theme } from '../theme';
 import { Plinth } from './plinth';
+import { lite } from './lite';
 import { createAurora } from './aurora';
 import { createMarsSky } from './marssky';
 import { createWaterSky, uw, withCaustics } from './underwater';
@@ -61,12 +62,23 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   const shadow = { half: -1, last: 0 };
   /** Quality (render/quality.ts): pixel ratio, shadow map size, and frames per shadow update. */
   let shadowEvery = 1, frameNo = 0;
-  function setQuality(ratio: number, size: number, every: number) {
+  function setQuality(ratio: number, size: number, every: number, liteOn = false) {
+    lite.value = liteOn ? 1 : 0; // (cheaper shading, render/lite.ts: a uniform, nothing recompiles)
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, ratio)); // (also redraws at the new size)
     if (sun.shadow.mapSize.x !== size) { sun.shadow.mapSize.set(size, size); sun.shadow.map?.dispose(); sun.shadow.map = null; shadow.last = 0; }
     shadowEvery = every;
     renderer.shadowMap.autoUpdate = every === 1;
     renderer.shadowMap.needsUpdate = true;
+  }
+
+  /**
+   * With `shadowEvery` > 1 the map and its matrix are redrawn together (three updates neither in between), so shadows never swim; only movers lag a
+   * frame or two. `resting` (paused and untouched, main.ts): nothing moves and the camera is still, so it is left alone, but for one redraw in 30 frames for anything late.
+   */
+  function redrawShadow(resting: boolean) {
+    const every = resting ? 30 : shadowEvery;
+    renderer.shadowMap.autoUpdate = every === 1;
+    if (every > 1 && frameNo++ % every === 0) renderer.shadowMap.needsUpdate = true;
   }
 
   // Sky dome: Dawn Sky at the horizon fading to a clearer blue overhead. It follows the camera.
@@ -387,5 +399,5 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   /** Hover colour: warm while building, red while demolishing. */
   const setHoverColor = (demolish: boolean) => hoverMat.color.set(demolish ? theme().palette.dangerGlow : theme().palette.hover);
 
-  return { setQuality, renderer, scene, camera, controls, gestures, sea, get ground() { return ground; }, setGrid, setHole, setTerrain, setHoverColor, setHover, setTime, weather, shadow, follow, followCamera: () => { if (shadowEvery > 1 && frameNo++ % shadowEvery === 0) renderer.shadowMap.needsUpdate = true; followSurface(); dome.position.copy(camera.position); aurora?.object.position.copy(camera.position); mars?.object.position.copy(camera.position); wsky?.object.position.set(camera.position.x, 0, camera.position.z); fitShadow(); skyHaze(); } };
+  return { setQuality, renderer, scene, camera, controls, gestures, sea, get ground() { return ground; }, setGrid, setHole, setTerrain, setHoverColor, setHover, setTime, weather, shadow, follow, followCamera: (resting = false) => { redrawShadow(resting); followSurface(); dome.position.copy(camera.position); aurora?.object.position.copy(camera.position); mars?.object.position.copy(camera.position); wsky?.object.position.set(camera.position.x, 0, camera.position.z); fitShadow(); skyHaze(); } };
 }

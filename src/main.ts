@@ -10,7 +10,7 @@ import { levelOfHit, vertexOfHit } from './grid/pick';
 import { SEA } from './grid/occupancy';
 import { liftTerrain } from './town/raise';
 import { createScene } from './render/scene';
-import { createQuality } from './render/quality';
+import { createQuality, minGap } from './render/quality';
 import { attachPointer, buzz } from './input/pointer';
 import { createToolbar } from './ui/tools';
 import { trackToolbar } from './ui/layout';
@@ -51,8 +51,8 @@ import { FLOOR_HEIGHT, GRID_SEED, START_HOUR } from './config';
 import { theme } from './theme';
 import { hasWater } from './theme/surround';
 import { bootWorld, worldDetail } from './theme/boot';
-import { worldAccess } from './theme/access';
-import { WORLDS_ICON, introFor, pickerUrl } from './ui/worlds-flow';
+import { WORLDS_ICON, pickerUrl } from './ui/worlds-flow';
+import { started } from './start';
 import { migrateLegacy } from './saves';
 import { activeWorld } from './theme/registry';
 import { createSoundscape } from './audio/soundscape';
@@ -73,19 +73,15 @@ import { createTags } from './ui/tags';
 import { pruneEntries } from './town/names';
 import { createShare } from './ui/share';
 import { createMenu, type MenuItem } from './ui/menu';
+import { createSpeed } from './ui/speed';
 import { createBook } from './ui/book';
 import { createIdeas } from './ui/ideas';
 import { GEN_BITS, newSeed } from './town/islandcode';
 import { closeSheet } from './ui/sheet';
 
-// The iPhone and Android app (src/native/): saves are restored here, before anything reads them. Not in the web build.
-const native = import.meta.env.MODE === 'native' ? await (await import('./native')).boot() : null;
+// The entry (entry.ts) has restored the app's saves and shown the world map; this waits for the player's choice.
+const { native, intro } = await started;
 // The theme is fixed at boot (src/theme/boot.ts): the world's loader is awaited and setTheme called here, before anything reads theme().
-// R9-WP-05: a cold load shows the splash and the picker first (skipped for direct `?world=` links, island links and automated browsers, see ui/worlds-flow.ts); the choice is stored and boot goes on in this page.
-const intro = await (async () => {
-  const mode = introFor({ search: location.search, hash: location.hash, webdriver: navigator.webdriver, playable: (id) => worldAccess(id) === 'playable' });
-  return mode === 'none' ? null : (await import('./ui/picker')).runIntro(mode);
-})();
 worldDetail.show = (id) => void import('./ui/picker').then((m) => m.showDetail(id)); // (an island code of a world that cannot be entered yet)
 await bootWorld();
 intro?.progress(); // (the world's code is here: the cover's fallback starts over)
@@ -323,6 +319,7 @@ autosave = share.changed;
 const book = createBook({ world: () => w, canvas: view.renderer.domElement }); // (#78)
 const ideas = createIdeas({ world: () => w, below: topRight, target: view.controls.target, hour: () => clock.hour, following: () => following >= 0, photo: () => photo.active }); // (#77)
 const mk = theme().keeps.menu.icons;
+const SPEED_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17a8 8 0 1 1 16 0"/><path d="M12 17l4-5"/></svg>';
 const GRAPHICS_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="3"/><path d="M8 20h8M12 16v4"/></svg>';
 createMenu(topRight, [
   { id: 'sky', label: () => theme().ambience.text.button, icon: mk.weather, run: () => sky.toggle() },
@@ -337,17 +334,19 @@ createMenu(topRight, [
   { id: 'load', label: () => theme().keeps.share.loadItem, icon: mk.load, run: () => share.openLoad() },
   { id: 'ideas', label: () => (ideas.off ? theme().keeps.ideas.off : theme().keeps.ideas.on), icon: mk.ideas, run: () => { ideas.toggle(); closeSheet(); } },
   { id: 'graphics', label: () => `Graphics: ${quality.choice[0]!.toUpperCase()}${quality.choice.slice(1)}`, icon: GRAPHICS_ICON, run: () => quality.cycle(), keepOpen: true },
+  { id: 'speed', label: () => (speed.on ? 'Hide speed' : 'Show speed'), icon: SPEED_ICON, run: () => speed.toggle(), keepOpen: true },
   // R9-WP-05: save the town and go back to the picker (a fresh page, so the next world boots clean)
   { id: 'worlds', label: () => 'Worlds', icon: WORLDS_ICON, run: () => void share.flush().then(() => window.setTimeout(() => location.assign(pickerUrl(location.href)), 150)) }, // (after the menu's history entry is gone)
 ]);
 
-// Quality and rest (#233). A phone draws at most 30 frames a second.
+// Quality and rest (#233). A phone draws at most 60 or 30 frames a second, as its level says.
 const phone = matchMedia('(pointer: coarse)').matches;
 const tiers = { r0: config.TIERS.r0, r1: config.TIERS.r1, cap0: config.TIERS.cap0, cap1: config.TIERS.cap1 };
 const quality = createQuality((l) => {
-  view.setQuality(l.ratio, l.shadow, l.shadowEvery);
+  view.setQuality(l.ratio, l.shadow, l.shadowEvery, l.lite);
   for (const k of ['r0', 'r1', 'cap0', 'cap1'] as const) config.TIERS[k] = tiers[k] * l.detail; // (taken up at the next camera move or edit)
-}, phone ? 1000 / 30 : 1000 / 60);
+}, 1000 / 60);
+const speed = createSpeed(() => ({ fps: quality.levers.fps ?? 60, step: quality.step, width: view.renderer.domElement.width, height: view.renderer.domElement.height }));
 /** The first `crowd` share of a list of people; the one being followed always stays. */
 function* some<T extends { key?: number }>(all: Iterable<T>, size: number): Iterable<T> {
   let left = Math.ceil(size * quality.levers.crowd);
@@ -579,13 +578,19 @@ intro?.progress(); // (the town is built)
 let lastNow = 0, ringTown: unknown = null, ringVersion = -1, warm = 0; // 0 shaders not asked for, 1 compiling, 2 ready
 /** The town whose building shaders have been asked for, and its stand-ins until the frame that warm-draws them and the whole scene (a new map brings a new town). */
 let warmTown: typeof w.town | null = null, standIns: Group | null = null;
+/** Take the stand-ins out of the scene: they are drawn only while warming up. A town replaced while the shaders still compile (a new map, a loaded one) leaves a set behind otherwise, drawn every frame from then on. */
+function dropStandIns(): void {
+  if (!standIns) return;
+  view.scene.remove(standIns); standIns.traverse((o) => (o instanceof BatchedMesh ? o.dispose() : (o as Mesh).geometry?.dispose())); standIns = null;
+}
 view.renderer.setAnimationLoop((now) => {
   if (document.hidden || native?.held) return;
   // Paused and untouched: 10 frames a second are enough for the water. (Not in an automated browser, which stops the clock for pictures.)
   const resting = !navigator.webdriver && clock.speed === 0 && pointers === 0 && now - lastInput > 10_000;
   const gap = now - lastNow;
-  if (gap < (resting ? 95 : phone && !navigator.webdriver ? 31 : 0)) return;
+  if (gap < (resting ? 95 : phone && !navigator.webdriver ? minGap(quality.levers.fps ?? 60) : 0)) return;
   if (!resting) quality.frame(gap, pointers > 0);
+  speed.frame(now);
   const dtMs = Math.min(now - lastNow, 100);
   clock.update(dtMs);
   sound.update(now);
@@ -600,7 +605,7 @@ view.renderer.setAnimationLoop((now) => {
   seaLife.update(now / 1000, 1 - Math.max(0, Math.min(1, (2.3 - light.sunI) / 1)), view.camera.position);
   refreshClock();
   view.controls.update();
-  view.followCamera();
+  view.followCamera(resting);
   // (#84) the season colours the town and dresses its people; lying snow turns showers into snowfall
   const season = seasonAt(sky.picks.season, days.tick(clock.hour));
   const snow = updateSeason(season, dtMs / 1000);
@@ -669,7 +674,7 @@ view.renderer.setAnimationLoop((now) => {
   if (w.peds.occupiedChanged) { w.peds.occupiedChanged = false; w.town.setHomeOccupied(w.peds.occupied); pools.touch(); }
   pools.update(light.home, light.shop);
   debug.frame(w.peds, w.traffic);
-  if (warmTown !== w.town) { warmTown = w.town; standIns = warmTown.standIns(); standIns.add(...props.standIns(), ...drawBays.standIns(), ...drawCrossings.standIns(), ...(tubeRules ? tubesView.standIns() : []), ...(domesView?.standIns() ?? []), ...(shellsView?.standIns() ?? [])); view.scene.add(standIns); }
+  if (warmTown !== w.town) { dropStandIns(); warmTown = w.town; standIns = warmTown.standIns(); standIns.add(...props.standIns(), ...drawBays.standIns(), ...drawCrossings.standIns(), ...(tubeRules ? tubesView.standIns() : []), ...(domesView?.standIns() ?? []), ...(shellsView?.standIns() ?? []), ...(view.sea.standIns?.() ?? [])); view.scene.add(standIns); }
   // The first frame only asks for the shaders, so the driver can build them side by side instead of one at a time as the first draw meets them.
   if (!warm) { warm = 1; void view.renderer.compileAsync(view.scene, view.camera).finally(() => { warm = 2; intro?.progress(); }); }
   if (warm < 2) return;
@@ -678,7 +683,7 @@ view.renderer.setAnimationLoop((now) => {
     warmDraw(view.scene, () => view.renderer.render(view.scene, view.camera));
     view.renderer.shadowMap.needsUpdate = true;
     sound.prime(); // (and the audio graph, not at the first touch)
-    view.scene.remove(standIns); standIns.traverse((o) => (o instanceof BatchedMesh ? o.dispose() : (o as Mesh).geometry?.dispose())); standIns = null;
+    dropStandIns();
   }
   if (!photo.render()) { view.renderer.render(view.scene, view.camera); book.afterRender(); } // (#78)
   if (uncover) { requestAnimationFrame(uncover); uncover = undefined; } // (one frame on, when that picture is on the screen)

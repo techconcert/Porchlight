@@ -25,10 +25,11 @@ export function createClockPanel(parent: HTMLElement, clock: Clock): () => void 
     return { b, speed };
   });
   parent.appendChild(el);
-  let last = '';
+  let last = '', lit = NaN;
   return () => {
-    if (clock.text === last) return;
+    if (clock.text === last && clock.speed === lit) return;
     last = time.textContent = clock.text;
+    lit = clock.speed;
     for (const { b, speed } of buttons) b.setAttribute('aria-pressed', String(speed === clock.speed));
   };
 }

@@ -3,10 +3,13 @@
 // a whole roof), `u` runs horizontally along the face. A feature that shrinks towards 2 pixels fades to its own average tone, so nothing shimmers; course shadows last longest.
 import type { Material } from 'three';
 import { MAT, UV_CODE, type Mat } from '../theme/surfaces';
+import { withLite } from './lite';
 
 const PARS = `varying vec3 vSw; varying float vSrf; varying vec2 vSuv;
 float sh1(vec2 p) { vec3 q = fract(p.xyx * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float sn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(sh1(i), sh1(i + vec2(1.0, 0.0)), f.x), mix(sh1(i + vec2(0.0, 1.0)), sh1(i + 1.0), f.x), f.y); }
+/* the finest noise: flat (its own average) at lite, and not computed */
+float sfine(vec2 p) { if (uLite > 0.5) return 0.5; return sn(p); }
 /* 1 while a feature of size s is several pixels wide (f: metres per pixel), 0 as it nears 'lo' pixels */
 float vis(float s, float f, float lo) { return smoothstep(lo, lo * 2.2, s / max(f, 1e-5)); }
 /* soft-edged band: 1 where x < e, filtered over f */
@@ -46,7 +49,7 @@ vec3 boards(vec2 p, vec2 f) {
   const float W = 0.1;
   float x = p.x / W, c = floor(x), fx = x - c - 0.5, h = sh1(vec2(c, 2.0)), fade = vis(W, f.x, 1.7);
   float gap = below(0.5 - abs(fx), 0.09, f.x / W);
-  float grain = (sn(vec2(p.x * 70.0, p.y * 5.0 + h * 9.0)) - 0.5) * 0.14 * vis(0.02, f.x, 1.5);
+  float grain = (sfine(vec2(p.x * 70.0, p.y * 5.0 + h * 9.0)) - 0.5) * 0.14 * vis(0.02, f.x, 1.5);
   float end = below(fract(p.y / 0.9 + h), 0.02, f.y / 0.9) * vis(0.03, f.y, 1.0);
   return vec3(1.0 + (0.07 - gap * 0.4 + (h - 0.5) * 0.22 - end * 0.3) * fade + grain, fx * 0.5 * fade, 0.0);
 }
@@ -62,7 +65,7 @@ vec3 surfaceAt(int k, vec2 p, vec2 f, vec3 w, bool flat_) {
   } else if (k == ${MAT.thatch}) {
     /* shaggy: each bundle of straw ends at its own height, so the layer edges are ragged teeth, not waves */
     float bundle = sn(vec2(p.x * 22.0, floor(p.y / 0.24) * 7.0)) - 0.5, v = p.y + bundle * 0.11 + (sn(vec2(p.x * 60.0, 9.0)) - 0.5) * 0.05;
-    float fy = fract(v / 0.24), rows = vis(0.24, f.y, 1.4), ff = f.y / 0.24, fine = sn(vec2(p.x * 190.0, v * 9.0)) - 0.5;
+    float fy = fract(v / 0.24), rows = vis(0.24, f.y, 1.4), ff = f.y / 0.24, fine = sfine(vec2(p.x * 190.0, v * 9.0)) - 0.5;
     float lip = below(fy, 0.16, ff); /* deep shade under the cut ends of the layer above */
     float tone = 1.0 + (0.1 - lip * 0.22 - fy * 0.12 + below(abs(fy - 0.25), 0.08, ff) * 0.1) * rows;
     float clump = sn(vec2(p.x * 20.0, v * 2.0)) - 0.5, strand = sn(vec2(p.x * 80.0, v * 5.0)) - 0.5;
@@ -73,7 +76,7 @@ vec3 surfaceAt(int k, vec2 p, vec2 f, vec3 w, bool flat_) {
     float a = sn(g * 9.0) - 0.5, b = sn(g * 24.0 + 7.0) - 0.5, c = sn(g * 2.2 + 3.0) - 0.5;
     float fa = vis(0.11, max(f.x, f.y), 1.3), fb = vis(0.045, max(f.x, f.y), 1.3);
     float clump = sn(g * 4.2 + 19.0) - 0.5;
-    r = vec3(1.0 + a * 0.55 * fa + b * 0.45 * fb + c * 0.5 + clump * 0.55 * vis(0.24, max(f.x, f.y), 1.3), a * 0.8 * fa, (sn(g * 9.0 + 31.0) - 0.5) * 0.8 * fa);
+    r = vec3(1.0 + a * 0.55 * fa + b * 0.45 * fb + c * 0.5 + clump * 0.55 * vis(0.24, max(f.x, f.y), 1.3), a * 0.8 * fa, (sfine(g * 9.0 + 31.0) - 0.5) * 0.8 * fa);
     float bloom = dots(g * 12.0, 0.94) * vis(0.06, max(f.x, f.y), 1.2);
     r.x += bloom * 0.6;
   } else if (k == ${MAT.pan}) {
@@ -86,14 +89,14 @@ vec3 surfaceAt(int k, vec2 p, vec2 f, vec3 w, bool flat_) {
   } else if (k == ${MAT.plaster}) {
     float a = sn(p * 2.6) - 0.5, b = sn(p * 8.0 + 11.0) - 0.5;
     float fb = vis(0.12, max(f.x, f.y), 1.5);
-    r = vec3(1.0 + a * 0.13 + b * 0.09 * fb + (sn(p * 40.0) - 0.5) * 0.07 * vis(0.025, f.x, 1.5), a * 0.25 + b * 0.3 * fb, (sn(p * 6.0 + 5.0) - 0.5) * 0.3 * fb);
+    r = vec3(1.0 + a * 0.13 + b * 0.09 * fb + (sfine(p * 40.0) - 0.5) * 0.07 * vis(0.025, f.x, 1.5), a * 0.25 + b * 0.3 * fb, (sfine(p * 6.0 + 5.0) - 0.5) * 0.3 * fb);
   } else if (k == ${MAT.mudbrick}) {
     /* sun-dried bricks smoothed over by hand: soft wavy joints, patches and straw flecks */
     vec2 g = flat_ ? w.xz : p;
     float a = sn(g * 2.0) - 0.5, b = sn(g * 7.0) - 0.5, fb = vis(0.14, max(f.x, f.y), 1.4);
     vec3 br = flat_ ? vec3(1.0, 0.0, 0.0) : stones(g, f, vec2(0.23, 0.12), 0.05, 0.16, 0.2);
     float fleck = dots(g * vec2(20.0, 45.0), 0.9) * 0.2 * vis(0.03, max(f.x, f.y), 1.2);
-    r = vec3(br.x + a * (flat_ ? 0.24 : 0.14) + b * 0.11 * fb + fleck, br.y * 0.35 + b * 0.4 * fb, br.z * 0.35 + (sn(g * 7.0 + 13.0) - 0.5) * 0.4 * fb);
+    r = vec3(br.x + a * (flat_ ? 0.24 : 0.14) + b * 0.11 * fb + fleck, br.y * 0.35 + b * 0.4 * fb, br.z * 0.35 + (sfine(g * 7.0 + 13.0) - 0.5) * 0.4 * fb);
   } else if (k == ${MAT.rubble}) r = stones(p, f, vec2(0.19, 0.125), 0.07, 0.34, 0.45);
   else if (k == ${MAT.ashlar}) r = stones(p, f, vec2(0.3, 0.14), 0.012, 0.2, 0.34);
   else if (k == ${MAT.planks}) r = flat_ ? boards(w.xz, f) : boards(p, f);
@@ -110,16 +113,16 @@ vec3 surfaceAt(int k, vec2 p, vec2 f, vec3 w, bool flat_) {
     vec2 g = flat_ ? w.xz : p;
     float a = sn(g * 1.6) - 0.5, b = sn(g * 6.0 + 4.0) - 0.5, fb = vis(0.16, max(f.x, f.y), 1.4);
     float peb = dots(g * 13.0, 0.88) * vis(0.06, max(f.x, f.y), 1.2);
-    r = vec3(1.0 + a * 0.2 + b * 0.16 * fb + peb * (sh1(floor(g * 13.0) + 3.0) - 0.45) * 0.45, b * 0.4 * fb, (sn(g * 6.0 + 23.0) - 0.5) * 0.4 * fb);
+    r = vec3(1.0 + a * 0.2 + b * 0.16 * fb + peb * (sh1(floor(g * 13.0) + 3.0) - 0.45) * 0.45, b * 0.4 * fb, (sfine(g * 6.0 + 23.0) - 0.5) * 0.4 * fb);
   }
   else if (k == ${MAT.grass}) {
     float patch_ = sn(w.xz * 0.9 + 4.0) - 0.5, a = sn(w.xz * 6.0) - 0.5, b = sn(w.xz * 17.0) - 0.5;
     float fa = vis(0.16, max(f.x, f.y), 1.3), fb = vis(0.06, max(f.x, f.y), 1.3);
     float daisy = dots(w.xz * 10.0, 0.975) * step(0.1, patch_) * vis(0.075, max(f.x, f.y), 1.2);
-    r = vec3(1.0 + patch_ * 0.22 + a * 0.2 * fa + b * 0.26 * fb + daisy * 0.6, a * 0.5 * fa, (sn(w.xz * 6.0 + 21.0) - 0.5) * 0.5 * fa);
+    r = vec3(1.0 + patch_ * 0.22 + a * 0.2 * fa + b * 0.26 * fb + daisy * 0.6, a * 0.5 * fa, (sfine(w.xz * 6.0 + 21.0) - 0.5) * 0.5 * fa);
   } else if (k == ${MAT.snow}) {
     float a = sn(w.xz * 0.8 + 2.0) - 0.5, b = sn(w.xz * 3.5) - 0.5, fb = vis(0.3, max(f.x, f.y), 1.5);
-    r = vec3(1.0 + a * 0.07 + b * 0.04 * fb + dots(w.xz * 18.0, 0.975) * 0.12 * vis(0.05, max(f.x, f.y), 1.2), (sn(w.xz * 2.2) - 0.5) * 0.45, (sn(w.xz * 2.2 + 8.0) - 0.5) * 0.45);
+    r = vec3(1.0 + a * 0.07 + b * 0.04 * fb + dots(w.xz * 18.0, 0.975) * 0.12 * vis(0.05, max(f.x, f.y), 1.2), (sfine(w.xz * 2.2) - 0.5) * 0.45, (sfine(w.xz * 2.2 + 8.0) - 0.5) * 0.45);
   } else if (k == ${MAT.sand}) {
     float a = sn(w.xz * 0.7) - 0.5, ph = dot(w.xz, vec2(11.0, 6.0)) + sn(w.xz * 1.3) * 9.0;
     float fr = vis(0.5, max(f.x, f.y), 2.0), peb = dots(w.xz * 10.0, 0.95) * vis(0.08, max(f.x, f.y), 1.2);
@@ -150,6 +153,7 @@ const BODY = `if (vSrf > 0.5) {
   vec3 s = surfaceAt(k, p, f, vSw, flat_);
   if (k == ${MAT.grass}) s = mix(vec3(1.0, 0.0, 0.0), s, smoothstep(1.0, 1.2, diffuseColor.g / max(max(diffuseColor.r, diffuseColor.b), 0.001))); /* the beach and bare stone keep still */
   diffuseColor.rgb *= max(s.x, 0.3);
+  if (uLite < 0.5 || max(f.x, f.y) < 0.03) { /* at lite only close up: further off the bend hardly shows */
   vec3 tu = mat3(viewMatrix) * (flat_ ? vec3(1.0, 0.0, 0.0) : vec3(t.x, 0.0, t.y));
   vec3 up_ = flat_ ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
   float det = du.x * dv.y - dv.x * du.y;
@@ -158,6 +162,7 @@ const BODY = `if (vSrf > 0.5) {
   vec3 tv = cross(normal, tu);
   if (dot(tv, mat3(viewMatrix) * up_) < 0.0) tv = -tv;
   normal = normalize(normal + (tu * s.y + tv * s.z) * 0.6);
+  }
 }`;
 
 /** Draw the materials on a lit material whose geometry has `srf`, or one material (`all`, the open ground) over the whole of it; keeps the patches it already has. */
@@ -172,6 +177,7 @@ export function withSurface<M extends Material>(m: M, all?: Mat): M {
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>\n${PARS}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${BODY}`);
+    withLite(sh);
   };
   return m;
 }

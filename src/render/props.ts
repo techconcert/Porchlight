@@ -194,8 +194,11 @@ export function createProps(scene: Scene) {
     const pos = new Float32Array(lamps.length * 3);
     lamps.forEach((l, i) => { pos[i * 3] = l.x; pos[i * 3 + 1] = 0.66 + (l.z ?? 0); pos[i * 3 + 2] = -l.y; });
     halo.geometry.dispose(); halo.geometry = new BufferGeometry(); halo.geometry.setAttribute('position', new Float32BufferAttribute(pos, 3));
+    lightHalos();
     vents?.set(p.vents, p.seams);
   }
+  /** A halo is unseen by day and, with no point in it, empty at night: either way it is not drawn (a draw call each, and Android warns of empty ones). */
+  function lightHalos() { for (const h of [halo, stringHalo]) h.visible = night > 0 && (h.geometry.getAttribute('position')?.count ?? 0) > 0; }
 
   /** Re-bucket trees and gardens by distance from the camera (only when it moved or the set changed). */
   function update(cx: number, cy: number, cz: number) {
@@ -312,10 +315,10 @@ export function createProps(scene: Scene) {
   function setNight(v: number) {
     (halo.material as PointsMaterial).opacity = 0.9 * v;
     (stringHalo.material as PointsMaterial).opacity = 0.8 * v;
-    halo.visible = stringHalo.visible = v > 0; // (unseen by day, and a draw call each)
+    night = v; lightHalos();
     glowMat.color.setScalar(0.55 + 0.45 * v);
     vents?.setNight(v);
-    night = v; glowTreeMat.opacity = 0.5 * v; for (const p of glows) if (p) p.mesh.visible = v > 0.02 && trees.some((t) => t.mesh.visible);
+    glowTreeMat.opacity = 0.5 * v; for (const p of glows) if (p) p.mesh.visible = v > 0.02 && trees.some((t) => t.mesh.visible);
   }
   const meshes = () => group.children.filter((c): c is InstancedMesh => (c as InstancedMesh).isInstancedMesh);
   const triangles = () => meshes().reduce((s, m) => s + (m.geometry.index ? m.geometry.index.count / 3 : 0) * m.count, 0);

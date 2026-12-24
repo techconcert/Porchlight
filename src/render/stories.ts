@@ -272,7 +272,7 @@ export function createStories(scene: Scene, groundAt: (x: number, y: number) => 
   const cuts: { x: number; y: number; z: number; t0: number }[] = [];
   let clock = 0;
   /** The moving parts of resting props that have an `idle`: one skinned mesh for all of them. */
-  let idle: (Skinned & { key: string; of: Standing[] }) | null = null;
+  let idle: { sk: Skinned | null; key: string; of: Standing[] } | null = null;
   /** Mood bubbles of the running scenes, this frame. */
   const bubbles: Bubble[] = [];
   /** How far each running scene's sounds have played. */
@@ -370,15 +370,17 @@ export function createStories(scene: Scene, groundAt: (x: number, y: number) => 
     const of = [...show.standing.values()].filter((s) => idles(s, lodOf(s)));
     const next = `${show.version}|${of.map((s) => `${s.v}:${lodOf(s)}`).join()}`;
     if (idle?.key !== next) {
-      if (idle) drop(idle);
+      if (idle?.sk) drop(idle.sk);
       // (names carry the prop's number, so that each part finds its own pose)
-      idle = of.length ? { ...skinned(of.flatMap((s, i) => partItems(s, lodOf(s)).filter((it) => restVisible(s.prop, it.name)).map((it) => ({ ...it, name: `${i} ${it.name}` })))), key: next, of } : null;
-      if (idle) idle.mesh.castShadow = false; // (flames and flags: not worth a second draw)
+      const items = of.flatMap((s, i) => partItems(s, lodOf(s)).filter((it) => restVisible(s.prop, it.name)).map((it) => ({ ...it, name: `${i} ${it.name}` })));
+      // a prop may rest with every part hidden (only its puffs show): then there is nothing to merge
+      idle = of.length ? { sk: items.length ? skinned(items) : null, key: next, of } : null;
+      if (idle?.sk) idle.sk.mesh.castShadow = false; // (flames and flags: not worth a second draw)
     }
     if (!idle) return;
     idle.of.forEach((s, i) => {
       const p = pose(s.prop, s.v, clock, 0, true), y0 = heightAt(s.spot.x, s.spot.z);
-      for (const r of idle!.rigs) if (r.name.startsWith(`${i} `)) posePart(r, s.spot, y0, p.parts[r.name.slice(`${i} `.length)]);
+      for (const r of idle!.sk?.rigs ?? []) if (r.name.startsWith(`${i} `)) posePart(r, s.spot, y0, p.parts[r.name.slice(`${i} `.length)]);
       for (const f of p.puffs) { const [X, Z] = toWorld(s.spot, f.x, f.z); addPuff(X, y0 + f.y, Z, clock - f.t0, f.kind, f.t0 * 7, f.size); }
     });
   }
@@ -513,8 +515,8 @@ export function createStories(scene: Scene, groundAt: (x: number, y: number) => 
     },
     /** Triangles of the standing mesh and of each running scene (for the budget). */
     bubbles,
-    triangles: () => ({ idle: (idle?.mesh.geometry.index?.count ?? 0) / 3, standing: standing ? drawn(standing.geometry) : 0, scenes: [...scenes.values()].map((s) => drawn(s.mesh.geometry)) }),
+    triangles: () => ({ idle: (idle?.sk?.mesh.geometry.index?.count ?? 0) / 3, standing: standing ? drawn(standing.geometry) : 0, scenes: [...scenes.values()].map((s) => drawn(s.mesh.geometry)) }),
     /** Drop everything (a new world). */
-    clear(): void { for (const v0 of [...scenes.keys()]) close(v0); if (idle) drop(idle); idle = null; heard.clear(); bubbles.length = 0; key = ''; if (standing) { scene.remove(standing); standing.geometry.dispose(); standing = null; } cuts.length = 0; puffs.count = 0; discs.count = 0; },
+    clear(): void { for (const v0 of [...scenes.keys()]) close(v0); if (idle?.sk) drop(idle.sk); idle = null; heard.clear(); bubbles.length = 0; key = ''; if (standing) { scene.remove(standing); standing.geometry.dispose(); standing = null; } cuts.length = 0; puffs.count = 0; discs.count = 0; },
   };
 }
