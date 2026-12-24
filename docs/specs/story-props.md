@@ -44,7 +44,7 @@ The `Stage` verbs are in `src/theme/stories.ts` (the source of truth); `src/them
 ## Player
 - Tool `props` (key O; P is photo mode) after Tree. It opens a tray like the level and colour pickers, with the five props as icon and word. The glow shows where the chosen one can stand; a refused spot shows none.
 - Tap on a standing prop, with any tool but Demolish and Props, plays its scene. Tap during a scene does nothing more. Demolish, right-click or long press removes it; a running scene ends at once with a puff.
-- At most 12 props in a town. Generate world places one or two, never next to each other, and keeps its town off the player's props; a re-roll takes only its own away.
+- At most 12 props in a town. Generate world places one or two, in open sight of the default camera (no houses just in front) with their stages apart, and keeps its town off the player's props; a re-roll takes only its own away.
 - The follow camera, photo mode and pause work as before; the scene clock runs with the game clock's pause but not its speed.
 
 ## Saving

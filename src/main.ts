@@ -679,10 +679,10 @@ if (import.meta.env.DEV) {
     get list() { return [...(show?.standing.values() ?? [])].map((s) => ({ v: s.v, i: s.i, id: s.prop.id, length: s.prop.length, t: s.t, x: s.spot.x, z: s.spot.z, yaw: s.spot.yaw, entry: s.spot.entry, y: standY(show!.land, s.spot.x, s.spot.z, w.groundAt) })); },
     props: () => theme().stories?.props.map((p) => ({ id: p.id, length: p.length, where: p.where })) ?? [],
     add: (v: number, i: number) => { const ok = !!show?.add(v, i); if (ok) refreshProps(); return ok; },
-    /** Put prop i on the first good spot near the middle; returns the vertex or -1. */
+    /** Put prop i near the middle, in open sight and apart from the others (`StoryShow.find`); returns the vertex or -1. */
     place: (i: number) => {
       const p = w.grid.positions, far = (v: number) => Math.hypot(p[v * 2]!, p[v * 2 + 1]!);
-      const v = Array.from({ length: w.grid.vertexCount }, (_, k) => k).sort((a, b) => far(a) - far(b)).find((k) => show?.canAdd(k, i)) ?? -1;
+      const v = show?.find(Array.from({ length: w.grid.vertexCount }, (_, k) => k).sort((a, b) => far(a) - far(b)), i) ?? -1;
       return v >= 0 && stories.add(v, i) ? v : -1;
     },
     play: (v: number) => !!show?.play(v),

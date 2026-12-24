@@ -147,6 +147,18 @@ export function spotAt(l: StoryLand, v: number, prop: StoryProp, taken: Readonly
   const entry = ENTRIES.find(clear) ?? null;
   return entry === null && !standing ? null : { x, z, yaw, entry, cells };
 }
+/** How far towards the default camera (+z, about three cells) a building hides a stage, and half the width that is watched. */
+const SIGHT = 5.5, SIGHT_HALF = 1.6;
+/** Storeys standing between the default camera and the spot; 0: in open sight. */
+export function hiding(l: StoryLand, s: Spot): number {
+  const P = l.grid.positions;
+  let n = 0;
+  for (let v = 0; v < l.grid.vertexCount; v++) {
+    const dz = -P[v * 2 + 1]! - s.z;
+    if (dz > 0 && dz < SIGHT && Math.abs(P[v * 2]! - s.x) < SIGHT_HALF) n += l.occ.floors(v);
+  }
+  return n;
+}
 /** How far past the stage the entry way is kept open. */
 const WAY_OUT = 1.2, WAY_HALF = 0.55;
 /** Is a thing that reaches r round grid point (x, y) on the stage at `s`: within `rim` of the middle, or in the way in? */
@@ -320,19 +332,29 @@ export class StoryShow {
     this.sync();
     return true;
   }
+  /** Where the game itself puts prop i (Generate, the test hook): the first vertex of `order` in the most open sight, its stage clear of every other stage; -1 when none. */
+  find(order: readonly number[], i: number): number {
+    let best = -1, least = Infinity;
+    for (const v of order) {
+      const s = this.canAdd(v, i);
+      if (!s || [...this.standing.values()].some((o) => Math.hypot(o.spot.x - s.x, o.spot.z - s.z) <= 2 * STORY_RIM)) continue;
+      const n = hiding(this.land, s);
+      if (n < least) { best = v; least = n; if (!n) break; }
+    }
+    return best;
+  }
   /** Vertices the generator leaves alone: under the standing props and round them. */
   reserved(): Set<number> { return new Set([...this.standing.values()].flatMap((s) => s.spot.cells.flatMap((c) => [c, ...this.land.nbrs[c]!]))); }
   /** Generate world: one or two props that fit, apart from every other, marked so a re-roll takes them away. The same town and seed give the same props. */
   scatter(seed: number): number {
     const P = this.land.grid.positions, rng = makeRng(seed), want = rng() < 0.5 ? 1 : 2;
-    const order = Array.from({ length: this.land.grid.vertexCount }, (_, v) => v).sort((a, b) => hash(a, seed) - hash(b, seed));
+    const order = Array.from({ length: this.land.grid.vertexCount }, (_, v) => v).filter((v) => Math.hypot(P[v * 2]!, P[v * 2 + 1]!) <= 16).sort((a, b) => hash(a, seed) - hash(b, seed));
     const kinds = this.props.map((_, i) => i).sort((a, b) => hash(a, seed + 1) - hash(b, seed + 1));
-    const apart = (s: Spot) => [...this.standing.values()].every((o) => Math.hypot(o.spot.x - s.x, o.spot.z - s.z) > 2 * STORY_RIM);
     let made = 0;
     for (const i of kinds) {
       if (made >= want) break;
-      const v = order.find((u) => { if (Math.hypot(P[u * 2]!, P[u * 2 + 1]!) > 16) return false; const s = this.canAdd(u, i); return !!s && apart(s); });
-      if (v === undefined) continue;
+      const v = this.find(order, i);
+      if (v < 0) continue;
       this.list.set(v, i | GENERATED);
       this.sync();
       made++;

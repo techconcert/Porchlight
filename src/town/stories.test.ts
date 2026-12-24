@@ -9,7 +9,7 @@ import { makeGroundAt } from '../grid/terrain';
 import type { Stage, StoryProp } from '../theme/stories';
 import { clearGenerated, generateTown } from './generate';
 import { proofStories } from '../theme/proof/stories';
-import { GENERATED, MAX_SCENES, pose, spotAt, standY, StoryShow, STORY_RIM, type StoryLand } from './stories';
+import { GENERATED, hiding, MAX_SCENES, pose, spotAt, standY, StoryShow, STORY_RIM, type StoryLand } from './stories';
 
 const camp = proofStories.props[0]!;
 const world = (): StoryLand => { const grid = makeWorldGrid(GRID_SEED); return { grid, occ: new Occupancy(grid, MAX_FLOORS), nbrs: vertexNeighbors(grid), planted: new Set<number>() }; };
@@ -188,6 +188,24 @@ describe('Generate', () => {
       s.sync();
       expect(s.standing.size).toBe(1);
     }
+  });
+});
+
+describe('open sight', () => {
+  it('puts a prop where no house stands before it and its stage clear of the others, the same each time; a player may still place behind a house', () => {
+    const l = world(), s = show(l), P = l.grid.positions, order = central(l), first = order[0]!;
+    // a house two cells towards the camera (+z is grid -y) from the middle
+    const house = order.find((u) => Math.abs(P[u * 2]! - P[first * 2]!) < 1 && P[first * 2 + 1]! - P[u * 2 + 1]! > 2.5 && P[first * 2 + 1]! - P[u * 2 + 1]! < 4.5)!;
+    l.occ.addHouse(house);
+    expect(hiding(l, spotAt(l, first, camp)!)).toBeGreaterThan(0);
+    const v = s.find(order, 0);
+    expect(v).not.toBe(first);
+    expect(hiding(l, spotAt(l, v, camp)!)).toBe(0);
+    expect(s.find(order, 0)).toBe(v);
+    expect(s.canAdd(first, 0)).not.toBeNull();
+    s.add(v, 0);
+    const a = s.standing.get(v)!.spot, b = spotAt(l, s.find(order, 0), camp)!;
+    expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(2 * STORY_RIM);
   });
 });
 
