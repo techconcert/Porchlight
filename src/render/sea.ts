@@ -453,9 +453,9 @@ export function createSea(scene: Scene, initial: Grid, discRadius: number, bedMa
       rings.count = n;
       rings.instanceMatrix.needsUpdate = true;
     },
-    /** Foam ribbons along the waterline of the causeway embankments: per wall a polyline of stations (world x, z) with the inner and outer point of the band. */
     /** The ribbon is made by the first embankment: its shader is built under the map (standins.ts). */
     standIns: () => [standIn(ribbonMat, { position: 3, aRib: 2 })],
+    /** Foam ribbons along the waterline of the causeway embankments: per wall a polyline of stations (world x, z) with the inner and outer point of the band. */
     setFoam(lines: { x: number; z: number; ox: number; oz: number }[][]) {
       if (ribbons) { scene.remove(ribbons); ribbons.geometry.dispose(); ribbons = null; }
       const pos: number[] = [], rib: number[] = [], idx: number[] = [], y = SEA_Y + 0.012;

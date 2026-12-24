@@ -28,7 +28,19 @@ Before (Release 15 code):
 
 The worst far views: Lantern Valley 14.6, Hearthmoor 14.2.
 
-After: TODO-AFTER
+After, on the step a phone's Auto starts at (pixel ratio 1.5, 2048 shadow map redrawn every second frame, cheaper shading), median:
+
+| World | far | mid | near |
+|---|---|---|---|
+| Porchlight Bay | TODO-AFTER | TODO-AFTER | 6.2 |
+| Hearthmoor | 8.6 at night | TODO-AFTER | 7.2 |
+| Frostfjord | 8.2 | TODO-AFTER | 7.2 |
+| Lantern Valley | TODO-AFTER | TODO-AFTER | TODO-AFTER |
+| Palm Oasis | 7.2 | 5.4 | 4.4 |
+| Cloudrest | 5.5 | 5.8 | 6.4 |
+| Red Dust Outpost | 6.7 | 5.4 | 4.1 |
+| Kelp Hollow | 7.2 | 5.4 | 4.7 |
+| Wildwood | 8.2 | 6.8 | 5.3 |
 
 Rule of thumb, an estimate only: an iPhone 11 is 2 to 2.5 times slower than the Neo. A frame under 11 ms on the Neo would give 30 fps there, under 5.5 ms 60 fps.
 
