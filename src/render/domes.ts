@@ -71,6 +71,15 @@ function pack(g: BufferGeometry, nrm: ArrayLike<number>, col: ArrayLike<number>,
   g.setAttribute('aGlow', new Uint8BufferAttribute(Uint8Array.from(gl, (x) => Math.round(Math.min(1, x / 2) * 255)), 1, true));
 }
 
+/** A triangle in one point, packed like the real hulls and rooms. */
+function onePoint(): BufferGeometry {
+  const g = new BufferGeometry(), z = new Float32Array(9);
+  g.setAttribute('position', new Float32BufferAttribute(z, 3));
+  pack(g, z, z, z, new Float32Array(12), new Float32Array(3));
+  g.setIndex([0, 1, 2]);
+  return g;
+}
+
 interface SV { p: number[]; n: number[]; c: number[]; g: number; key?: number; i?: number }
 /** Hand-built triangles for the solid material; each is wound to agree with its normals (the material is double sided and flips the normal of a back face). */
 class Sink {
@@ -574,7 +583,7 @@ export function createDomeView(scene: Scene) {
   }
 
   return {
-    standIns: () => [standIn(solid, { position: 3, normal: 3, color: 3, aAnchor: 1, aPace: 1, aGlow: 1 }, false, true), standIn(glass, { position: 3, normal: 3, aRib: 1 })],
+    standIns: () => [standIn(solid, onePoint(), false, true), standIn(glass, { position: 3, normal: 3, aRib: 1 })],
     group, sync, dispose,
     /** Per frame: the glass dims toward dusk and glows warm from inside at night; each unit shows the level of detail its distance asks for, if it is in view. */
     update(camera: Camera) {

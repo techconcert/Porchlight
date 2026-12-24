@@ -74,6 +74,13 @@ export class Sink {
   }
 }
 
+/** One triangle in one point, with the formats the real shells are made with. */
+function oneTri(): BufferGeometry {
+  const s = new Sink(), v = s.v(0, 0, 0, 0, 1, 0, 0);
+  s.tri(v, v, v);
+  return s.geometry();
+}
+
 /** A door or garage mouth on a region's wall (ground floor), snapped to its outline: arc length `s` on loop `loop`. */
 export interface DoorSpot { loop: number; s: number; garage: boolean; level: number }
 
@@ -292,7 +299,7 @@ export function createShellView(scene: Scene, town: () => { wallColour: (v: numb
   return {
     group, pickMesh: proxy, sync,
     standIns: () => [
-      standIn(solid, { position: 3, normal: 3, color: 3, aS: 1, aGlow: 1 }, false, true),
+      standIn(solid, oneTri(), false, true),
       Object.assign(standIn(proxy.material as Material, { position: 3 }, true), { customDepthMaterial: proxy.customDepthMaterial }),
       ...(glass ? [standIn(glass, { position: 3, normal: 3, aRib: 1 })] : []),
     ],

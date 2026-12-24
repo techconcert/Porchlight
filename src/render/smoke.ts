@@ -37,8 +37,15 @@ void main() {
 
 export function createSmoke(scene: Scene, color: number, base: number) {
   const mat = new ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, side: DoubleSide, fog: false, uniforms: { uTime: { value: 0 }, uStr: { value: 0 }, uColor: { value: new Color(color) } } });
-  const mesh = new Mesh(new InstancedBufferGeometry(), mat); mesh.frustumCulled = false; mesh.renderOrder = 5; mesh.visible = false; scene.add(mesh);
   const quad = new PlaneGeometry(1, 1);
+  /** One quad per puff; made even with no vents yet, so the warm draw under the map builds its shader (standins.ts). */
+  function puffs(base: Float32Array, count: number): InstancedBufferGeometry {
+    const g = new InstancedBufferGeometry();
+    g.index = quad.index; g.setAttribute('position', quad.getAttribute('position'));
+    g.setAttribute('aBase', new InstancedBufferAttribute(base.length ? base : new Float32Array(4), 4)); g.instanceCount = count; // (never an empty buffer: the warm draw shows one puff)
+    return g;
+  }
+  const mesh = new Mesh(puffs(new Float32Array(0), 0), mat); mesh.frustumCulled = false; mesh.renderOrder = 5; mesh.visible = false; scene.add(mesh);
   let ids: number[] = [], vents: Float32Array = new Float32Array(0), lastMap: unknown = null, n = 0;
   const tint = new Color(color), lit = new Color();
 
@@ -61,12 +68,9 @@ export function createSmoke(scene: Scene, color: number, base: number) {
       out.push(x, z, -y, (hash(q, v + 5) % 1000) / 1000);
     }
     n = out.length / 4; vents = Float32Array.from(out);
-    const g = new InstancedBufferGeometry();
-    g.index = quad.index; g.setAttribute('position', quad.getAttribute('position'));
     const arr = new Float32Array(n * PUFFS * 4);
     for (let e = 0; e < n; e++) for (let p = 0; p < PUFFS; p++) { const o = (e * PUFFS + p) * 4; arr[o] = vents[e * 4]!; arr[o + 1] = vents[e * 4 + 1]!; arr[o + 2] = vents[e * 4 + 2]!; arr[o + 3] = (vents[e * 4 + 3]! + p / PUFFS) % 1; }
-    g.setAttribute('aBase', new InstancedBufferAttribute(arr, 4)); g.instanceCount = n * PUFFS;
-    mesh.geometry.dispose(); mesh.geometry = g; mesh.visible = n > 0;
+    mesh.geometry.dispose(); mesh.geometry = puffs(arr, n * PUFFS); mesh.visible = n > 0;
   }
 
   /** `cold` 0..1 (summer 0 .. winter 1), `hour` of the day. */

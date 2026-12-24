@@ -56,15 +56,15 @@ export function createBays(scene: Scene) {
     mesh.receiveShadow = true;
     scene.add(mesh);
   };
-  return Object.assign(draw, { standIns: () => (hmat ? [Object.assign(standIn(hmat, { position: 3, normal: 3, color: 3 }, true, true), { customDepthMaterial: hdepth })] : []) });
+  return Object.assign(draw, { standIns: () => [hmat ? Object.assign(standIn(hmat, { position: 3, normal: 3, color: 3 }, true, true), { customDepthMaterial: hdepth }) : standIn(mat, { position: 3, normal: 3 }, false, true)] });
 }
 
 /** Zebra crossings: cream stripes along the road, laid across it, on every walk-graph edge that crosses a street. One small mesh. */
 export function createCrossings(scene: Scene) {
   const mat = withSkyOcc(new MeshLambertMaterial({ color: theme().palette.trim, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   let mesh: Mesh | null = null;
-  if (theme().build.lane) return () => undefined; // unpaved lanes have no painted crossings
-  return (data: TownData) => {
+  if (theme().build.lane) return Object.assign((_: TownData) => undefined, { standIns: () => [] }); // unpaved lanes have no painted crossings
+  const draw = (data: TownData) => {
     if (mesh) { scene.remove(mesh); mesh.geometry.dispose(); mesh = null; }
     const { walks: g } = data, pos: number[] = [], laid: [number, number, number][] = [], Y = 0.026, HALF_W = 0.04, HALF_L = 0.17, STEP = 0.16, EDGE = SIDEWALK_M / 2 + 0.03;
     let zebra = 0;
@@ -92,6 +92,7 @@ export function createCrossings(scene: Scene) {
     mesh.receiveShadow = true;
     scene.add(mesh);
   };
+  return Object.assign(draw, { standIns: () => [standIn(mat, { position: 3, normal: 3 }, false, true)] });
 }
 
 /** Debug overlay (key G): both graphs, parking spots, and a counts panel. */
