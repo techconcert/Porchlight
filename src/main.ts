@@ -578,6 +578,11 @@ intro?.progress(); // (the town is built)
 let lastNow = 0, ringTown: unknown = null, ringVersion = -1, warm = 0; // 0 shaders not asked for, 1 compiling, 2 ready
 /** The town whose building shaders have been asked for, and its stand-ins until the frame that warm-draws them and the whole scene (a new map brings a new town). */
 let warmTown: typeof w.town | null = null, standIns: Group | null = null;
+/** Take the stand-ins out of the scene: they are drawn only while warming up. A town replaced while the shaders still compile (a new map, a loaded one) leaves a set behind otherwise, drawn every frame from then on. */
+function dropStandIns(): void {
+  if (!standIns) return;
+  view.scene.remove(standIns); standIns.traverse((o) => (o instanceof BatchedMesh ? o.dispose() : (o as Mesh).geometry?.dispose())); standIns = null;
+}
 view.renderer.setAnimationLoop((now) => {
   if (document.hidden || native?.held) return;
   // Paused and untouched: 10 frames a second are enough for the water. (Not in an automated browser, which stops the clock for pictures.)
@@ -669,7 +674,7 @@ view.renderer.setAnimationLoop((now) => {
   if (w.peds.occupiedChanged) { w.peds.occupiedChanged = false; w.town.setHomeOccupied(w.peds.occupied); pools.touch(); }
   pools.update(light.home, light.shop);
   debug.frame(w.peds, w.traffic);
-  if (warmTown !== w.town) { warmTown = w.town; standIns = warmTown.standIns(); standIns.add(...props.standIns(), ...drawBays.standIns(), ...drawCrossings.standIns(), ...(tubeRules ? tubesView.standIns() : []), ...(domesView?.standIns() ?? []), ...(shellsView?.standIns() ?? [])); view.scene.add(standIns); }
+  if (warmTown !== w.town) { dropStandIns(); warmTown = w.town; standIns = warmTown.standIns(); standIns.add(...props.standIns(), ...drawBays.standIns(), ...drawCrossings.standIns(), ...(tubeRules ? tubesView.standIns() : []), ...(domesView?.standIns() ?? []), ...(shellsView?.standIns() ?? []), ...(view.sea.standIns?.() ?? [])); view.scene.add(standIns); }
   // The first frame only asks for the shaders, so the driver can build them side by side instead of one at a time as the first draw meets them.
   if (!warm) { warm = 1; void view.renderer.compileAsync(view.scene, view.camera).finally(() => { warm = 2; intro?.progress(); }); }
   if (warm < 2) return;
@@ -678,7 +683,7 @@ view.renderer.setAnimationLoop((now) => {
     warmDraw(view.scene, () => view.renderer.render(view.scene, view.camera));
     view.renderer.shadowMap.needsUpdate = true;
     sound.prime(); // (and the audio graph, not at the first touch)
-    view.scene.remove(standIns); standIns.traverse((o) => (o instanceof BatchedMesh ? o.dispose() : (o as Mesh).geometry?.dispose())); standIns = null;
+    dropStandIns();
   }
   if (!photo.render()) { view.renderer.render(view.scene, view.camera); book.afterRender(); } // (#78)
   if (uncover) { requestAnimationFrame(uncover); uncover = undefined; } // (one frame on, when that picture is on the screen)

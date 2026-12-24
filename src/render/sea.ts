@@ -13,6 +13,7 @@ import { iceHutGeometry, iceHutMaterial } from './icehuts';
 import { MOUTH_OVERLAP, mouthChannel, mouthSd, type MouthChannel } from './mouth';
 import { RIVER_TINT } from './town/shader';
 import { MOUTH_D } from '../modules/layout';
+import { standIn } from './standins';
 const MOUTH_D_STR = MOUTH_D.toFixed(3);
 
 /**
@@ -453,6 +454,8 @@ export function createSea(scene: Scene, initial: Grid, discRadius: number, bedMa
       rings.instanceMatrix.needsUpdate = true;
     },
     /** Foam ribbons along the waterline of the causeway embankments: per wall a polyline of stations (world x, z) with the inner and outer point of the band. */
+    /** The ribbon is made by the first embankment: its shader is built under the map (standins.ts). */
+    standIns: () => [standIn(ribbonMat, { position: 3, aRib: 2 })],
     setFoam(lines: { x: number; z: number; ox: number; oz: number }[][]) {
       if (ribbons) { scene.remove(ribbons); ribbons.geometry.dispose(); ribbons = null; }
       const pos: number[] = [], rib: number[] = [], idx: number[] = [], y = SEA_Y + 0.012;
