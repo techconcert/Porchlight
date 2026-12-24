@@ -236,32 +236,31 @@ export function pierLayer(T: Tris, s: States, o: PierOpts): { x: number; y: numb
 
 /**
  * Cloudrest's docks are held from the island and the air, never from below. Per pier quadrant: a girder and a cross beam under the planks, now and then a rope with a tassel or a lantern; where a neighbouring
- * corner is land, a curved timber bracket braces from under the deck back into the island's rock; a `hang` vertex (out over open cloud) hangs on ropes from small striped lift balloons, at the round outer
+ * corner is land, a curved timber bracket drops below the grass lip and braces back into the island's rock; a `hang` vertex (out over open cloud) hangs on ropes from small striped lift balloons, at the round outer
  * corners of an end and along both sides of a run. Heights are metres.
  */
 function hungQuadrant(K: Kit, at: (u: number, t: number, z: number) => V3, a: boolean, b: boolean, k: number, s: States, o: PierOpts): void {
   const Z = DECK_Z - SLAB, far = !!o.lod, id = o.seed * 7 + k, m = 2 / QUAD; // (m: metres to quadrant units)
   const arm = (i: number) => (l: number, c: number, z: number) => (i === 0 ? at(l, c, z) : at(c, l, z));
   const arms = [...(a ? [arm(0)] : []), ...(b ? [arm(1)] : [])];
-  if (!far) arms.forEach((f, i) => {
-    bar(K, f(0, HQ * 0.72, Z - 0.02), f(1, HQ * 0.72, Z - 0.02), 0.035, 0.04, SLOT.TIMBER, 0.85, 4); // girder
-    bar(K, f(0.55, 0, Z - 0.045), f(0.55, HQ + 0.06, Z - 0.045), 0.04, 0.035, SLOT.TIMBER, 1, 4); // cross beam, its end standing proud
+  arms.forEach((f, i) => { // (ground cells are only ever built far, so these may not be left to the near copy; pale and deep enough to read against the dark underside)
+    bar(K, f(0, HQ * 0.72, Z - 0.04), f(1, HQ * 0.72, Z - 0.04), 0.06, 0.07, SLOT.PLANK, 0.8, 4); // girder
+    bar(K, f(0.55, 0, Z - 0.11), f(0.55, HQ + 0.08, Z - 0.11), 0.065, 0.055, SLOT.PLANK, 0.95, 4); // cross beam under it, its end standing proud
     const h = rnd(id, 51 + i);
-    if (h > 0.55) return;
-    const top = f(0.55, HQ + 0.05, Z - 0.05), drop = 0.13 + 0.3 * h, end: V3 = [top[0], top[1], top[2] - drop];
-    bar(K, top, end, 0.012, 0.012, SLOT.PLANK, 1, 4);
-    const lamp = h < 0.16;
-    K.prism(end[0], end[1], lamp ? 0.035 : 0.022, end[2] - (lamp ? 0.07 : 0.055), end[2], lamp ? SLOT.LAMP : SLOT.SIGNAL, 0.012, 1);
-    if (lamp) K.prism(end[0], end[1], 0.045, end[2], end[2] + 0.018, SLOT.TIMBER, 0.012, 1);
+    if (h > 0.6) return;
+    const top = f(0.55, HQ + 0.06, Z - 0.13), lamp = h < 0.22, drop = 0.13 + 0.3 * (lamp ? h / 2 : h), end: V3 = [top[0], top[1], top[2] - drop];
+    bar(K, top, end, 0.018, 0.018, SLOT.PLANK, 1, 4);
+    K.prism(end[0], end[1], lamp ? 0.045 : 0.028, end[2] - (lamp ? 0.095 : 0.065), end[2], lamp ? SLOT.LAMP : SLOT.SIGNAL, 0.014, 1);
+    if (lamp) K.prism(end[0], end[1], 0.058, end[2], end[2] + 0.025, SLOT.TIMBER, 0.014, 1);
   });
 
   // ---- The island end: a curved bracket from under the deck back and down into the rock under the land corner.
   for (const [j, f] of [[1, arm(0)], [3, arm(1)]] as const) {
     const n = s[(k + j) % 4]!;
     if (n === 5 || n === 6 || n === 7) continue;
-    const c = HQ * 0.5, pts = ([[0.04, Z], [0.55, Z - 0.1], [0.92, Z - 0.3], [1.15, Z - 0.66]] as const).map(([l, z]) => f(l, c, z));
-    for (let i = 0; i + 1 < pts.length; i++) bar(K, pts[i]!, pts[i + 1]!, 0.075 + 0.012 * i, 0.075 + 0.012 * i, SLOT.TIMBER, 0.95, far ? 4 : 8);
-    if (!far) bar(K, f(0.55, c, Z - 0.1), f(0.55, c, Z), 0.04, 0.04, SLOT.TIMBER, 0.9, 4);
+    const c = HQ * 0.5, pts = ([[0.02, Z - 0.04], [0.12, Z - 0.45], [0.45, Z - 0.8], [1.15, Z - 1]] as const).map(([l, z]) => f(l, c, z));
+    for (let i = 0; i + 1 < pts.length; i++) bar(K, pts[i]!, pts[i + 1]!, 0.11 + 0.018 * i, 0.11 + 0.018 * i, SLOT.TIMBER, 0.75, far ? 4 : 8);
+    bar(K, f(0.12, c, Z - 0.45), f(0.7, c, Z - 0.04), 0.075, 0.075, SLOT.TIMBER, 0.7, 4); // strut back up under the deck
   }
 
   // ---- The air end: a little striped balloon outboard of the deck, its ropes down to the rim.
