@@ -148,7 +148,7 @@ Everything a player does has a control on screen, so no keyboard is needed; the 
 ## Phones and the app
 The game plays by touch in both orientations. Held upright, the tools are a grid at the bottom and panels slide up from below. On its side, the tools are on the left, the trays on the right and panels open at the side. A phone starts zoomed in closer and draws at most 30 frames a second. It has been tested in an emulated phone browser only, not on real phones.
 
-An iPhone and Android app (a Capacitor shell round the same web game, working offline) is in `ios/` and `android/`. Its web side is built and tested; neither app has been compiled yet. See [docs/mobile-app.md](docs/mobile-app.md).
+An iPhone and Android app (a Capacitor shell round the same web game, working offline) is in `ios/` and `android/`. The iPhone app runs in the iOS simulator; no real phone has been tried yet, and the Android app has not been compiled. See [docs/mobile-app.md](docs/mobile-app.md).
 
 ## How the living world starts
 Place a few houses beside a road, then at least one shop. A house gets a door only on a wall facing a sidewalk. Residents are given the nearest reachable workplace, walk to it in the morning and home in the evening, and one household in three owns a car. Rivers need bridges to be crossed. Nothing ever blocks building: people and cars re-route around your edits.
