@@ -158,7 +158,7 @@ Each sheet gives the promise, colours (dominant, support, accent), what must rea
 | **Wildwood** | An old forest that belongs to its animals. Moss `#6F8F4E`, bark `#6B5140`, fern `#8CA860`, accent berry red and mushroom cream. | layered woodland with huge old trees, light shafts, ferns and logs, each den recognisably different, animals in view | open lawn instead of forest; lime crowns; smooth mounds; muddy night |
 
 ### Cloudrest: islands and bridges
-The world starts as one main island and four to eight smaller ones, 0.5 to 2 storeys apart in height, with clear gaps of cloud. The player can **make land** (grow an island or start a new one), **break land** (split an island: each part floats on its own), and **stretch a sky bridge** between two islands. Bridges sag, sway a little, have rope rails, lanterns and planted posts, and people cross them. Removing the land under a bridge end removes the bridge. Every island has a finished underside from any angle.
+The world starts as one main island and four to eight smaller ones, 0.5 to 2 storeys apart in height, with clear gaps of cloud. The player can **make land** (grow an island or start a new one), **break land** (split an island: each part floats on its own), and **stretch a sky bridge** between two islands. Bridges sag, sway a little, have rope rails, lanterns and planted posts, and people cross them. Removing the land under a bridge end removes the bridge. Every island has a finished underside from any angle. Docks and houses over the edge hang from brackets and small striped balloons; nothing stands on legs through the cloud.
 
 ## 12. Performance
 

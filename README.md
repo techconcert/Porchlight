@@ -5,7 +5,7 @@ A small, cozy web town-builder, played in worlds. All nine worlds are playable: 
 ![Porchlight Bay, a generated island town in the late afternoon](docs/pictures/hero.jpg)
 
 ## Worlds
-The game opens with a short intro splash (a porch lamp warming up), then a painted map of all nine worlds. Point at, tap or arrow-key to a world to select it; the panel at the bottom shows its name, one sentence and Play (or Continue for the world you played last). A tap on the selected world plays too, and the map zooms into that land while it loads. On a phone held upright the map swipes sideways. The Worlds entry in the menu returns to the map, and your town is saved first. Each world has its own autosave, memory book and beach finds. The picture and each world's place on it are in `src/ui/worldmap.ts`.
+The game opens with a short intro splash (a porch lamp warming up), then a painted map of all nine worlds. Point at, tap or arrow-key to a world to select it; the panel at the bottom shows its name, one sentence and Play (or Continue for the world you played last). A tap on the selected world plays too, and the map zooms into that land while it loads. The whole map is on screen at any size, with its own upright painting for a phone held upright. The Worlds entry in the menu returns to the map, and your town is saved first. Each world has its own autosave, memory book and beach finds. The picture and each world's place on it are in `src/ui/worldmap.ts`.
 
 **The worlds** (all free, nothing is locked):
 - **Porchlight Bay**: the island town described below.
