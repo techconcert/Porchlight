@@ -137,7 +137,7 @@ export function showDetail(id: WorldId): void {
 export interface IntroResult {
   /** The world the player chose. */
   id: WorldId;
-  /** The game is up: fade the picker away. */
+  /** The town is on screen: fade the picker away. */
   done: () => void;
 }
 
@@ -145,7 +145,7 @@ const svgEl = (tag: string, attrs: Record<string, string>) => { const e = docume
 
 /**
  * The start of a page (R9-WP-05): the map (under the splash when `full`), resolved with the chosen playable world once the player plays or continues. The map zooms into that land and stays up,
- * showing the busy button, until `done()` is called after the game has built its scene.
+ * showing the busy button, until `done()` is called once the town's first frame is drawn (or the start fails).
  */
 export async function runIntro(mode: 'picker' | 'full'): Promise<IntroResult> {
   style();
@@ -241,7 +241,24 @@ export async function runIntro(mode: 'picker' | 'full'): Promise<IntroResult> {
         stage.style.transform = 'scale(2.4)';
       }
       // the zoom is under way (the compositor carries it on) before the game's long build blocks the page
-      window.setTimeout(() => resolve({ id: w.id, done: () => { root.classList.add('gone'); window.setTimeout(() => root.remove(), 450); } }), still ? 120 : 650);
+      window.setTimeout(() => resolve({ id: w.id, done: cover() }), still ? 120 : 650);
+    };
+    /** Lifts the map off the game; also by itself if the start fails, the page goes to the background or no frame ever comes, so it cannot stay up. */
+    const cover = () => {
+      const gone = new AbortController(), { signal } = gone;
+      const done = () => {
+        if (signal.aborted) return;
+        gone.abort();
+        window.clearTimeout(late);
+        root.classList.add('gone');
+        window.setTimeout(() => root.remove(), 450);
+      };
+      const late = window.setTimeout(done, 15_000); // (counted from the choice; the build blocks the page, so it cannot fire during it)
+      window.addEventListener('error', (e) => { if (e.error) done(); }, { signal }); // (not the browser's ResizeObserver notice)
+      window.addEventListener('unhandledrejection', done, { signal });
+      document.addEventListener('visibilitychange', () => { if (document.hidden) done(); }, { signal });
+      if (document.hidden) done();
+      return done;
     };
     let busy = false, hover = 0;
     const activate = () => { const w = worlds[at]!; if (!busy && playable(w.id)) { busy = true; finish(w); } };

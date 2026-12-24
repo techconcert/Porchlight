@@ -571,6 +571,8 @@ native?.attach({
   pause: () => { void sound.engine?.ctx.suspend(); sound.engine?.track?.pause(); void share.flush(); },
   resume: () => { document.dispatchEvent(new Event('visibilitychange')); }, // (the sound's own way back)
 });
+/** The picker stays over the game until the town's first frame is drawn (R9-WP-05): until then there are only buttons on an empty page. */
+let uncover = intro?.done;
 let lastNow = 0, ringTown: unknown = null, ringVersion = -1, warm = 0; // 0 shaders not asked for, 1 compiling, 2 ready
 view.renderer.setAnimationLoop((now) => {
   if (document.hidden || native?.held) return;
@@ -666,6 +668,7 @@ view.renderer.setAnimationLoop((now) => {
   if (!warm) { warm = 1; void view.renderer.compileAsync(view.scene, view.camera).finally(() => { warm = 2; }); }
   if (warm < 2) return;
   if (!photo.render()) { view.renderer.render(view.scene, view.camera); book.afterRender(); } // (#78)
+  if (uncover) { requestAnimationFrame(uncover); uncover = undefined; } // (one frame on, when that picture is on the screen)
 });
 
 /** Screen position (CSS px) of a vertex at height y; used by the browser verification script. */
@@ -697,8 +700,6 @@ if (import.meta.env.DEV) {
   Object.assign(handle, { beachFinds }); // (#81)
   Object.assign(handle, { ferry }); // (#82)
 }
-
-intro?.done(); // (R9-WP-05) the scene is built: the picker fades away
 
 // A phone may take the graphics memory away (#233). Restoring every buffer in place is not worth trusting: save, and reload into the same world and view.
 const CAM_KEY = 'porchlight.camera';
