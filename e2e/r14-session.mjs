@@ -76,7 +76,7 @@ async function session(world, vp) {
   const booted = async () => { await page.waitForFunction(() => window.porchlight, null, { timeout: 180000 }); await ratio(0.2); };
   const frames = (n = 2) => page.evaluate((n) => new Promise((r) => { const step = () => (n-- > 0 ? requestAnimationFrame(step) : r()); step(); }), n);
   const settle = async () => { await frames(2); await page.waitForTimeout(250); await frames(1); };
-  const layout = async (where) => { const l = await page.evaluate(LAYOUT); check(!l.length, `layout (${where}): ${l.slice(0, 3).join('; ')}`); };
+  const layout = async (where) => { await page.waitForTimeout(250); const l = await page.evaluate(LAYOUT); check(!l.length, `layout (${where}): ${l.slice(0, 3).join('; ')}`); };
 
   // ---- input
   const tap = (x, y) => (vp.touch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
@@ -85,6 +85,8 @@ async function session(world, vp) {
     if (!vp.touch) return page.mouse.click(x, y, { button: 'right' });
     await touches('touchStart', [[x, y]]); await page.waitForTimeout(800); await frames(1); await touches('touchEnd', []);
   };
+  /** A tap on the island beside an open panel: a phone's menu and weather panel are sheets from below that cover the middle of the screen. */
+  const tapOutside = async (sel) => { await page.waitForTimeout(250); const b = await page.locator(sel).boundingBox(); await (vp.touch ? tap(vp.width / 2, Math.min(vp.height / 2, b.y - 20)) : tap(20, vp.height / 2)); };
   const press = async (sel) => { const l = page.locator(sel).first(); await (vp.touch ? l.tap() : l.click()); };
 
   await page.goto(`http://localhost:${PORT}/?world=${world}`);
@@ -336,7 +338,7 @@ async function session(world, vp) {
   await press('#morebtn');
   check(!(await menuOpen()), 'the menu button did not close the menu');
   await openMenu();
-  await tap(20, vp.height / 2);
+  await tapOutside('#menu');
   check(!(await menuOpen()), 'a tap outside did not close the menu');
   if (!vp.touch) { await openMenu(); await page.keyboard.press('Escape'); check(!(await menuOpen()), 'Escape did not close the menu'); }
   const items = await page.$$eval('#menu button', (b) => b.map((x) => x.dataset.item));
@@ -351,13 +353,19 @@ async function session(world, vp) {
         check(await page.evaluate(() => window.porchlight.sky.picks.weather === 'rain' && window.porchlight.sky.picks.season === 'winter'), 'weather and season picks did not stick');
         await layout('weather panel');
         await press('#skypanel [data-pick="auto"]');
-        await tap(20, vp.height / 2);
+        await tapOutside('#skypanel');
         check(!(await page.locator('#skypanel').isVisible()), 'a tap outside did not close the weather panel');
         await page.evaluate(() => { window.porchlight.sky.picks.season = 'auto'; });
       }
     } else if (id === 'sound' || id === 'music') {
       check(await menuOpen(), `${id} closed the menu`);
       await press(`#menu-${id}`);
+      await press('#morebtn');
+    } else if (id === 'graphics') { // a setting that steps through its choices and leaves the menu open: round to where it was
+      const label = () => page.locator('#menu-graphics').textContent(), was = await label();
+      check(await menuOpen(), `${id} closed the menu`);
+      for (let i = 0; i < 4 && (i === 0 || (await label()) !== was); i++) await press('#menu-graphics');
+      check((await label()) === was, 'graphics did not come back round to where it was');
       await press('#morebtn');
     } else if (id === 'ideas') {
       await openMenu(); await press('#menu-ideas'); // and back on
