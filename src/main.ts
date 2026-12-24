@@ -600,7 +600,7 @@ view.renderer.setAnimationLoop((now) => {
   seaLife.update(now / 1000, 1 - Math.max(0, Math.min(1, (2.3 - light.sunI) / 1)), view.camera.position);
   refreshClock();
   view.controls.update();
-  view.followCamera();
+  view.followCamera(resting);
   // (#84) the season colours the town and dresses its people; lying snow turns showers into snowfall
   const season = seasonAt(sky.picks.season, days.tick(clock.hour));
   const snow = updateSeason(season, dtMs / 1000);

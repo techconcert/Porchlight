@@ -71,6 +71,16 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
     renderer.shadowMap.needsUpdate = true;
   }
 
+  /**
+   * With `shadowEvery` > 1 the map and its matrix are redrawn together (three updates neither in between), so shadows never swim; only movers lag a
+   * frame or two. `resting` (paused and untouched, main.ts): nothing moves and the camera is still, so it is left alone, but for one redraw in 30 frames for anything late.
+   */
+  function redrawShadow(resting: boolean) {
+    const every = resting ? 30 : shadowEvery;
+    renderer.shadowMap.autoUpdate = every === 1;
+    if (every > 1 && frameNo++ % every === 0) renderer.shadowMap.needsUpdate = true;
+  }
+
   // Sky dome: Dawn Sky at the horizon fading to a clearer blue overhead. It follows the camera.
   const R = extent * 9;
   const domeGeo = new SphereGeometry(R, 48, 32);
@@ -389,5 +399,5 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   /** Hover colour: warm while building, red while demolishing. */
   const setHoverColor = (demolish: boolean) => hoverMat.color.set(demolish ? theme().palette.dangerGlow : theme().palette.hover);
 
-  return { setQuality, renderer, scene, camera, controls, gestures, sea, get ground() { return ground; }, setGrid, setHole, setTerrain, setHoverColor, setHover, setTime, weather, shadow, follow, followCamera: () => { if (shadowEvery > 1 && frameNo++ % shadowEvery === 0) renderer.shadowMap.needsUpdate = true; followSurface(); dome.position.copy(camera.position); aurora?.object.position.copy(camera.position); mars?.object.position.copy(camera.position); wsky?.object.position.set(camera.position.x, 0, camera.position.z); fitShadow(); skyHaze(); } };
+  return { setQuality, renderer, scene, camera, controls, gestures, sea, get ground() { return ground; }, setGrid, setHole, setTerrain, setHoverColor, setHover, setTime, weather, shadow, follow, followCamera: (resting = false) => { redrawShadow(resting); followSurface(); dome.position.copy(camera.position); aurora?.object.position.copy(camera.position); mars?.object.position.copy(camera.position); wsky?.object.position.set(camera.position.x, 0, camera.position.z); fitShadow(); skyHaze(); } };
 }
