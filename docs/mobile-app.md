@@ -49,6 +49,6 @@ The start screen's porch lamp in its colours, drawn by `scripts/app-art.mjs` (`C
 
 ## Not tested yet
 
-- Neither app has been compiled: the cloud machine has no Android SDK (its download host is blocked) and no Mac.
-- So on a device: launch and icon, airplane mode, rotation, notch spacing, saves after a phone restart, a call or lock, the silent switch, Android back, the share sheet, photo sharing, haptics.
+- The iPhone app runs in the simulator (Xcode 27.3 shows it in its Device Hub window); see [qa/r15-results.md](qa/r15-results.md). The Android app has not been compiled: it needs Java and Android Studio.
+- On a real phone, nothing yet: launch and icon, airplane mode, rotation, notch spacing, saves after a phone restart, a call or lock, the silent switch, Android back, the share sheet, photo sharing, haptics.
 - Not included: signing for release, store listings, opening `#i=` web links in the app.
