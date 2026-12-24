@@ -33,7 +33,6 @@ export function pierLayer(T: Tris, s: States, o: PierOpts): { x: number; y: numb
   const look = theme().piers, K2 = new Tris(), K = new Kit(K2), posts: { x: number; y: number; z: number; top: number }[] = [];
   const sides = o.lod ? 6 : 8, NA = o.lod ? 3 : 8, NB = o.lod ? 2 : BOARDS, PN = o.lod ? 1 : 2; // (a round post has PN + 1 segments per quarter)
   const hT = HQ - BEVEL_U, rf = FILLET, c = HQ + rf, PAD = !!look?.pad, TOP = !PAD ? SLOT.PLANK : look?.moon ? SLOT.SIDEWALK : SLOT.ROAD; // (a pad in the walk colour vanished into the dust it lies on, leaving its berm lines)
-  const H = new Tris(), HK = new Kit(H); // (the hanging gear of a `hung` dock, in metres throughout)
   for (let k = 0; k < 4; k++) {
     if (s[k] !== 7) continue;
     const a = ((o.edges >> k) & 1) === 1, b = ((o.edges >> ((k + 3) % 4)) & 1) === 1;
@@ -129,7 +128,7 @@ export function pierLayer(T: Tris, s: States, o: PierOpts): { x: number; y: numb
     if (look?.racks && a && !b && rnd(o.seed + k, 41) < 0.4) rack(K, (u, t) => mt(u, t, 0), HQ - 0.07, PN + 1);
     if (look?.boats && !o.lod && a && !b && rnd(o.seed + k, 43) < 0.3) moored(K, (u, t, z) => mt(u, t, z), HQ + 0.17);
 
-    if (look?.hung) hungQuadrant(HK, mt, a, b, k, s, o);
+    if (look?.hung) hungQuadrant(K, mt, a, b, k, s, o);
 
     // ---- Rail: a chamfered top rail (and a slim mid rail) along every open edge, on posts that run down to the seabed. The rail line is the outline moved in by RAIL_IN.
     const hr = HQ - RAIL_IN / (QUAD / 2);
@@ -167,9 +166,9 @@ export function pierLayer(T: Tris, s: States, o: PierOpts): { x: number; y: numb
         const p = mt(u, t, 0), pc = pt(u, t, 0);
         // Period piers: heavy round piles standing out of the deck edge, every top at its own height and cut on a slant.
         const top = look?.plain ? DECK_Z + 0.06 + 0.15 * rnd(Math.round(p[0] * 997) + k, Math.round(p[1] * 991) + pi) : DECK_Z + RAIL_H - 0.02;
-        post(K, p[0], p[1], look?.hung ? -0.3 : -STILT_DEPTH, top, look?.plain ? POST_R * 1.35 : POST_R, look?.plain ? POST_R * 1.25 : 0.03, SLOT.DARK, PN + 1, 2);
+        post(K, p[0], p[1], look?.hung ? -0.08 : -STILT_DEPTH, top, look?.plain ? POST_R * 1.35 : POST_R, look?.plain ? POST_R * 1.25 : 0.03, SLOT.DARK, PN + 1, 2);
         if (look?.plain) K.prism(p[0], p[1], POST_R * 1.3, top, top + 0.012, SLOT.TIMBER, 0.02, 1);
-        if (look?.hung) { if (!o.lod) K.prism(p[0], p[1], POST_R * 1.55, -0.36, -0.28, SLOT.TIMBER, 0.02, 1); return; } // (a hung dock has stubs, no piles: each capped underneath, nothing to foam round)
+        if (look?.hung) { if (!o.lod) K.prism(p[0], p[1], POST_R * 1.55, -0.13, -0.07, SLOT.TIMBER, 0.02, 1); return; } // (a hung dock has stubs, no piles: each capped underneath, nothing to foam round)
         posts.push({ x: pc[0], y: pc[1], z: -STILT_DEPTH / FH, top: top / FH });
       });
       if (!PAD && !look?.plain && ((isA && stop) || (isB && stopB))) {
@@ -231,12 +230,9 @@ export function pierLayer(T: Tris, s: States, o: PierOpts): { x: number; y: numb
   }
   // The Kit's parts are in floor units vertically; this layer is in metres.
   for (let i = 2; i < K2.pos.length; i += 3) K2.pos[i]! *= FH;
-  append(T, H);
   T.pos.push(...K2.pos); T.slot.push(...K2.slot); T.shade.push(...K2.shade); T.nrm.push(...K2.nrm); T.fad.push(...K2.fad); T.hasN ||= K2.hasN;
   return posts;
 }
-
-const append = (T: Tris, H: Tris): void => { T.pos.push(...H.pos); T.slot.push(...H.slot); T.shade.push(...H.shade); T.nrm.push(...H.nrm); T.fad.push(...H.fad); T.hasN ||= H.hasN; };
 
 /**
  * Cloudrest's docks are held from the island and the air, never from below. Per pier quadrant: a girder and a cross beam under the planks, now and then a rope with a tassel or a lantern; where a neighbouring
@@ -253,7 +249,7 @@ function hungQuadrant(K: Kit, at: (u: number, t: number, z: number) => V3, a: bo
     const h = rnd(id, 51 + i);
     if (h > 0.55) return;
     const top = f(0.55, HQ + 0.05, Z - 0.05), drop = 0.13 + 0.3 * h, end: V3 = [top[0], top[1], top[2] - drop];
-    bar(K, top, end, 0.012, 0.012, SLOT.STEP, 1, 4);
+    bar(K, top, end, 0.012, 0.012, SLOT.PLANK, 1, 4);
     const lamp = h < 0.16;
     K.prism(end[0], end[1], lamp ? 0.035 : 0.022, end[2] - (lamp ? 0.07 : 0.055), end[2], lamp ? SLOT.LAMP : SLOT.SIGNAL, 0.012, 1);
     if (lamp) K.prism(end[0], end[1], 0.045, end[2], end[2] + 0.018, SLOT.TIMBER, 0.012, 1);
@@ -271,11 +267,11 @@ function hungQuadrant(K: Kit, at: (u: number, t: number, z: number) => V3, a: bo
   // ---- The air end: a little striped balloon outboard of the deck, its ropes down to the rim.
   const round = !a && !b, tip = ((o.hang! >> (4 + k)) & 1) === 1;
   if (!((o.hang! >> k) & 1) || (tip ? !round : !(round || (a && !b)))) return;
-  const out = HQ + 0.18 * m, H = DECK_Z + 0.78 + 0.1 * rnd(id, 57), q = out * Math.SQRT1_2;
+  const out = HQ + 0.18 * m, H = DECK_Z + 0.86 + 0.1 * rnd(id, 57), q = out * Math.SQRT1_2;
   const [bu, bt] = round ? [q, q] : [0, out], c = at(bu, bt, H);
   const feet = round ? [0.25, Math.PI / 2 - 0.25].map((th) => at(HQ * Math.cos(th), HQ * Math.sin(th), DECK_Z)) : [at(0, HQ, DECK_Z), at(0.32, HQ, DECK_Z)];
   const neck: V3 = [c[0], c[1], H - 0.25];
-  for (const p of feet) bar(K, p, neck, 0.016, 0.016, SLOT.STEP, 1, 4);
+  for (const p of feet) bar(K, p, neck, 0.016, 0.016, SLOT.PLANK, 1, 4);
   lift(K, c[0], c[1], H, 0.21, far);
 }
 
