@@ -23,8 +23,16 @@ for (const world of (process.env.WORLD ?? 'bay').split(',')) {
       const all = Array.from({ length: grid.vertexCount }, (_, k) => k), far = (u) => Math.hypot(P[u * 2], P[u * 2 + 1]), mid = [...all].sort((a, b) => far(a) - far(b));
       return defs.map((def, i) => {
         if (def.where === 'stream') for (const u of all.filter((u) => Math.abs(P[u * 2] - 6) < 1 && Math.abs(P[u * 2 + 1]) < 5)) edit(u, 'add', () => occ.addRiver(u));
-        let v = def.where === 'beach' || def.where === 'edge' || def.id === 'sandcastle' ? all.filter((k) => grid.terrain[k] === 0 && Math.abs(P[k * 2]) < 8).sort((a, b) => P[a * 2 + 1] - P[b * 2 + 1]).find((k) => h.add(k, i)) ?? -1 : h.place(i);
-        if (v < 0) for (const u of mid.slice(0, 60)) { if (!edit(u, 'add', () => occ.addHouse(u))) continue; v = h.place(i); if (v >= 0) break; }
+        // a spot counts only if every standing prop keeps a way in (one with none cannot play, and its scene would be missed)
+        const open = () => h.list.every((p) => p.entry != null), ok = (k) => { if (!h.add(k, i)) return false; if (open()) return true; h.remove(k); return false; };
+        const front = def.where === 'beach' || def.where === 'edge' || def.id === 'sandcastle' ? all.filter((k) => grid.terrain[k] === 0 && Math.abs(P[k * 2]) < 8).sort((a, b) => P[a * 2 + 1] - P[b * 2 + 1]) : mid;
+        let v = front.find(ok) ?? -1;
+        if (v < 0) for (const u of mid.slice(0, 60)) { // a cottage for it: kept only if it takes no earlier prop's way in and gives this one a spot
+          if (!edit(u, 'add', () => occ.addHouse(u))) continue;
+          if (open()) v = mid.find(ok) ?? -1;
+          if (v >= 0) break;
+          edit(u, 'remove', () => occ.removeTop(u));
+        }
         return { i, v, id: def.id, length: def.length };
       });
     });
@@ -43,6 +51,28 @@ for (const world of (process.env.WORLD ?? 'bay').split(',')) {
     for (const s of two) await page.evaluate(([v, t]) => window.porchlight.stories.hold(v, t), [s.v, s.length * 0.5]);
     await wait(1500);
     console.log(world, 'props', stand.length, 'scenes', stand.map((s) => `${s.id}:${s.tri}`).join(' '), 'held', two.map((s) => s.id).join('+'), JSON.stringify(await page.evaluate(() => window.porchlight.stories.triangles())));
+  }
+  if (process.env.WHERE) {
+    await view(...CAMS.mid); await at(12); await wait(1500);
+    console.log(await page.evaluate(() => new Promise((done) => {
+      const r = window.porchlight.renderer, was = r.renderBufferDirect, sum = {};
+      r.renderBufferDirect = function (cam, scene, geo, mat, obj, group) {
+        const before = r.info.render.triangles; was.call(this, cam, scene, geo, mat, obj, group);
+        const names = []; for (let o = obj; o && o.type !== 'Scene'; o = o.parent) names.push(o.name || o.type);
+        const key = `${cam.isOrthographicCamera ? 'shadow' : 'colour'} ${names.join('<')} ${mat.name || mat.type} ${obj.isInstancedMesh ? 'inst ' + Math.round((r.info.render.triangles - before) / Math.max(1, obj.count)) + 'x' : ''} ${geo.attributes.srf ? 'srf' : ''}${geo.attributes.tq ? ' tq' : ''}${geo.attributes.aLeaf ? ' leaf' : ''}`;
+        sum[key] = (sum[key] ?? 0) + r.info.render.triangles - before;
+      };
+      requestAnimationFrame(() => requestAnimationFrame(() => { r.renderBufferDirect = was; done(Object.entries(sum).sort((a, b) => b[1] - a[1]).slice(0, 30).map(([k, v]) => `${v} ${k}`).join('\n')); }));
+    })));
+  }
+  // SHOT=<dir>: the mid view as it is, with every shadow drawn in full, and with the tier 1 ring at 28
+  if (process.env.SHOT) {
+    const shot = async (name) => { await page.evaluate(() => window.porchlight.town.flush()); await wait(4000); await page.screenshot({ path: `${process.env.SHOT}/${world}-${name}.png` }); console.log(world, name, JSON.stringify(await f.stats())); };
+    await view(...CAMS.mid); await at(15); await shot('now');
+    await page.evaluate(() => window.porchlight.view.scene.traverse((o) => { if (Object.hasOwn(o, 'onBeforeShadow')) { o.userData.cut = o.onBeforeShadow; o.onBeforeShadow = () => {}; } })); await shot('fullshadow');
+    await page.evaluate(() => { window.porchlight.view.scene.traverse((o) => { if (o.userData.cut) o.onBeforeShadow = o.userData.cut; }); window.porchlight.config.TIERS.r1 = 28; });
+    await view([18.1, 13, 22], CAMS.mid[1]); await wait(500); await view(...CAMS.mid); await shot('r28');
+    await page.evaluate(() => { window.porchlight.config.TIERS.r1 = 27; });
   }
   for (const hour of [12, 22]) for (const [name, [pos, target]] of Object.entries(CAMS)) {
     await view(pos, target); await at(hour); await wait(700);
