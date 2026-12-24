@@ -47,9 +47,9 @@ export function field(g: G, x: number, y: number, w: number, h: number, sk: numb
 }
 export function tufts(g: G): void {
   for (let i = 0; i < 3400; i++) {
-    const x = hash(i, 80) * 1080, y = 800 + hash(80, i) * 730;
+    const x = hash(i, 80) * 1350 - 270, y = 800 + hash(80, i) * 730;
     if (sd(x, y) < 20 || wet(x, y) < 10) continue;
-    if (x > 600 && y < 1200) { if (i % 2) ellipse(g, x, y, 1.8, 1, 'rgba(150,96,50,0.45)'); continue; }
+    if (x > 600 && y < 1140) { if (i % 2) ellipse(g, x, y, 1.8, 1, 'rgba(150,96,50,0.45)'); continue; }
     if (i % 29 === 0) for (let j = 0; j < 4; j++) ellipse(g, x + hash(i, j) * 22, y + hash(j, i) * 12, 2.4, 2, ['#f8eedc', '#d98a9a', '#e8b848', '#b49ac8'][(i >> 2) % 4]!);
     else tuft(g, x, y, i % 3 ? 'rgba(76,88,36,0.5)' : 'rgba(232,212,120,0.5)');
   }

@@ -9,8 +9,7 @@ import { chromium } from '../../../../node_modules/playwright-core/index.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url)), out = path.resolve(process.argv[2] ?? 'map.png');
 // ../02/worlds.ts keeps its drawing helpers private: export the ones used here at bundle time, without editing the file.
 const want = ['redDust', 'paddies', 'fern', 'jetty', 'put', 'flush', 'lanternString'];
-// In the portrait sea the cove of ../02/kelp.ts has no far shore of its own: it opens into the sea behind it.
-const expose = { name: 'expose', transform(code, id) { if (/02[\\/]kelp\.ts$/.test(id)) return code.replace(/open\(-7\);[^\n]*/, '').replace(/open\(-2\);[^\n]*/, '').replace("addColorStop(0, '#96d2c2'); top.addColorStop(0.45, '#5cb0b0')", "addColorStop(0.08, 'rgba(92,176,176,0)'); top.addColorStop(0.62, 'rgba(92,176,176,0.95)')"); return /02[\\/]worlds\.ts$/.test(id) ? `${code}\nexport { ${want.filter((n) => new RegExp(`(function|const) ${n}\\b`).test(code)).join(', ')} };` : null; } };
+const expose = { name: 'expose', transform(code, id) { return /02[\\/]worlds\.ts$/.test(id) ? `${code}\nexport { ${want.filter((n) => new RegExp(`(function|const) ${n}\\b`).test(code)).join(', ')} };` : null; } };
 const bundle = await rolldown({ input: path.join(here, 'main.ts'), logLevel: 'silent', plugins: [expose] });
 const code = (await bundle.generate({ format: 'iife' })).output[0].code;
 await bundle.close();

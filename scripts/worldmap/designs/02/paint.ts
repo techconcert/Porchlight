@@ -56,9 +56,9 @@ export function wash(g: G, x: number, y: number, rx: number, ry: number, color: 
 // ---------------------------------------------------------------- the land mass
 /** The coast as one polygon (the kelp lagoon and the bay's harbour are bitten out of it). */
 export const COAST: P[] = [
-  [-60, 215], [110, 205], [250, 222], [380, 205], [520, 232], [640, 298], [760, 306], [900, 296], [1050, 308], [1200, 296], [1330, 340], [1450, 362], [1560, 392], [1700, 400], [1820, 386], [1878, 420], [1890, 470],
+  [-95, 248], [-60, 215], [110, 205], [250, 222], [380, 205], [520, 232], [640, 298], [760, 306], [900, 296], [1050, 308], [1200, 296], [1330, 340], [1450, 362], [1560, 392], [1700, 400], [1820, 386], [1878, 420], [1890, 470],
   [1855, 560], [1872, 660], [1905, 740], [1870, 860], [1900, 980], [1840, 1045], [1700, 1062], [1560, 1040], [1420, 1062], [1290, 1035], [1232, 1100], [1198, 1000], [1188, 895], [1140, 815], [1070, 772], [955, 756], [848, 768], [762, 812], [712, 888], [706, 985], [668, 1100], [620, 1062],
-  [530, 1058], [535, 985], [525, 902], [455, 852], [345, 866], [292, 940], [300, 1030], [262, 1068], [180, 1045], [80, 1055], [45, 990], [66, 900], [40, 815], [80, 745], [42, 660], [62, 560], [35, 470], [72, 385], [20, 330], [-60, 320],
+  [532, 1058], [534, 985], [534, 876], [506, 856], [322, 856], [300, 882], [300, 960], [300, 1040], [262, 1068], [180, 1045], [80, 1055], [45, 990], [66, 900], [40, 815], [80, 745], [42, 660], [62, 560], [35, 470], [72, 385], [20, 330], [-60, 320], [-88, 290],
 ];
 export const LAGOON = { x: 945, y: 920, rx: 1, ry: 1 };
 export const ISLETS: [number, number, number][] = [[22, 570, 16], [760, 1050, 14], [1145, 1035, 18], [1885, 1055, 16], [700, 250, 12]];
@@ -90,21 +90,23 @@ export const RIVERS: [P[], number, number][] = [
   [[[505, 330], [462, 362], [428, 398], [456, 450], [398, 504], [422, 572], [358, 628], [384, 694], [462, 732], [490, 800], [462, 850], [446, 905]], 5, 30],
   [[[1770, 788], [1720, 812], [1668, 838], [1640, 884], [1670, 932], [1622, 972], [1650, 1020], [1630, 1110]], 4, 34],
 ];
-let field: Float32Array | null = null;
-/** Signed distance to the nearest river bank (negative in the water). */
-export function riverField(): Float32Array {
-  if (field) return field;
-  field = new Float32Array(W * H).fill(99);
+const fields = new Map<string, Float32Array>();
+/** Signed distance to the nearest river bank (negative in the water); ox, oy pad the picture for the bleed. */
+export function riverField(ox = 0, oy = 0): Float32Array {
+  const key = `${ox},${oy}`, have = fields.get(key);
+  if (have) return have;
+  const fw = W + 2 * ox, fh = H + 2 * oy, field = new Float32Array(fw * fh).fill(99);
   for (const [pts, w0, w1] of RIVERS) {
     const d = spline(pts, 40);
     d.forEach(([px, py], i) => {
       const t = i / (d.length - 1), r = (w0 + (w1 - w0) * t + w1 * 1.1 * Math.pow(t, 10)) / 2 * (0.86 + vnoise(i / 26, w1) * 0.28), R = Math.ceil(r + 16);
-      for (let y = Math.max(0, Math.floor(py - R)); y < Math.min(H, py + R); y++) for (let x = Math.max(0, Math.floor(px - R)); x < Math.min(W, px + R); x++) {
-        const q = Math.hypot(x - px, y - py) - r, k = y * W + x;
-        if (q < field![k]!) field![k] = q;
+      for (let y = Math.max(-oy, Math.floor(py - R)); y < Math.min(H + oy, py + R); y++) for (let x = Math.max(-ox, Math.floor(px - R)); x < Math.min(W + ox, px + R); x++) {
+        const q = Math.hypot(x - px, y - py) - r, k = (y + oy) * fw + x + ox;
+        if (q < field[k]!) field[k] = q;
       }
     });
   }
+  fields.set(key, field);
   return field;
 }
 export const wet = (x: number, y: number) => riverField()[Math.max(0, Math.min(H - 1, Math.round(y))) * W + Math.max(0, Math.min(W - 1, Math.round(x)))]!;
@@ -121,16 +123,19 @@ export function riverShine(g: G): void {
 }
 
 /** Sea, coast and biome colours, pixel by pixel, painted at picture size. */
-export function ground(): HTMLCanvasElement {
-  const c = document.createElement('canvas'); c.width = W; c.height = H;
-  const g = c.getContext('2d')!, img = g.createImageData(W, H), d = img.data;
+export function ground(ox = 0, oy = 0): HTMLCanvasElement {
+  const GW = W + 2 * ox, GH = H + 2 * oy, c = document.createElement('canvas'); c.width = GW; c.height = GH;
+  const g = c.getContext('2d')!, img = g.createImageData(GW, GH), d = img.data;
   const bio = BIOMES.map((b) => ({ ...b, ca: hex(b.a), cb: hex(b.b) }));
   const mix = (o: number[], k: number[], t: number) => { o[0]! += 0; for (let i = 0; i < 3; i++) o[i] = o[i]! + (k[i]! - o[i]!) * t; };
   const shallow = hex('#8fc4b4'), mid = hex('#4f9aa0'), deep = hex('#33667e'), beach = hex('#e6c890'), snowshore = hex('#bccada'), cliff = hex('#a8764c');
   const weights = new Array<number>(bio.length), edge: number[] = [];
-  const rf = riverField(), rwater = hex('#4f929c'), rdeep = hex('#397684'), rbank = hex('#8a7448');
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const wx = x + (fbm(x / 70, y / 70) - 0.5) * 52 + (vnoise(x / 13, y / 13) - 0.5) * 8, wy = y + (fbm(x / 70 + 31, y / 70) - 0.5) * 46 + (vnoise(x / 13 + 5, y / 13) - 0.5) * 8;
+  const rf = riverField(ox, oy), rwater = hex('#4f929c'), rdeep = hex('#397684'), rbank = hex('#8a7448');
+  for (let y = -oy; y < H + oy; y++) for (let x = -ox; x < W + ox; x++) {
+    const at = (y + oy) * GW + x + ox;
+    // the coast wanders, but not along the stone quay, and less along the forest shore
+    const calm = 1 - 0.95 * smooth(262, 290, x) * smooth(580, 548, x) * smooth(815, 845, y) - 0.6 * smooth(1220, 1300, x) * smooth(1860, 1800, x) * smooth(960, 1010, y);
+    const wx = x + calm * ((fbm(x / 70, y / 70) - 0.5) * 52 + (vnoise(x / 13, y / 13) - 0.5) * 8), wy = y + calm * ((fbm(x / 70 + 31, y / 70) - 0.5) * 46 + (vnoise(x / 13 + 5, y / 13) - 0.5) * 8);
     let s = sdPoly(wx, wy, COAST);
     for (const [ix, iy, r] of ISLETS) s = Math.max(s, r - Math.hypot(wx - ix, (wy - iy) * 1.5));
     const col = [0, 0, 0];
@@ -162,43 +167,43 @@ export function ground(): HTMLCanvasElement {
     } else {
       const o = -s;
       col[0] = shallow[0]; col[1] = shallow[1]; col[2] = shallow[2];
-      const reach = o + (fbm(x / 46, y / 34) - 0.5) * 34;
-      mix(col, [158, 214, 190], smooth(18, 4, reach)); mix(col, mid, smooth(16, 44, reach)); mix(col, deep, smooth(46, 120, reach + (fbm(x / 120, y / 90) - 0.5) * 60)); mix(col, [34, 74, 108], smooth(110, 230, reach));
-      if (o > 8 && o < 46) mix(col, [62, 122, 118], 0.5 * smooth(0.66, 0.76, fbm(x / 17 + 9, y / 11)));
+      const reach = o + (fbm(x / 46, y / 34) - 0.5) * 22;
+      mix(col, [134, 200, 184], smooth(12, 3, reach)); mix(col, mid, smooth(9, 30, reach)); mix(col, deep, smooth(40, 110, reach + (fbm(x / 120, y / 90) - 0.5) * 60)); mix(col, [34, 74, 108], smooth(110, 230, reach));
+      if (o > 24 && o < 56) mix(col, [62, 122, 118], 0.4 * smooth(0.66, 0.76, fbm(x / 17 + 9, y / 11)));
       const m = (fbm(x / 70, y / 50) - 0.5) * 14;
       for (let k = 0; k < 3; k++) col[k]! += m;
-      const white = [250, 253, 246], near = smooth(2, 12, rf[y * W + x]!);
-      if (o < 3.2) mix(col, white, 0.86 * near);
-      else if (o > 8 && o < 10.6) mix(col, white, 0.6 * smooth(0.36, 0.6, vnoise(x / 34, y / 34)) * near);
-      else if (o > 19 && o < 21) mix(col, white, 0.3 * smooth(0.5, 0.7, vnoise(x / 40 + 7, y / 40)) * near);
+      const white = [252, 254, 248], near = smooth(2, 12, rf[at]!);
+      mix(col, white, 0.95 * smooth(0, 0.8, o) * smooth(5, 4, o) * near);
+      mix(col, white, 0.62 * smooth(12, 13, o) * smooth(15.6, 14.4, o) * smooth(0.3, 0.45, vnoise(x / 30, y / 30)) * near);
     }
-    const rd = rf[y * W + x]!;
+    const rd = rf[at]!;
     if (s > 0 && rd < 6) {
       const sea = smooth(36, 0, s), wc = [0, 1, 2].map((k) => rwater[k]! + (rdeep[k]! - rwater[k]!) * smooth(0, -12, rd));
       mix(wc, mid, sea * 0.3); mix(wc, shallow, sea * 0.7);
       if (rd < 0) { mix(col, wc, smooth(0.6, -0.8, rd)); if (rd > -2.4) mix(col, [222, 238, 220], 0.45); }
       else mix(col, rbank, 0.75 * smooth(6, 0, rd) * (1 - sea));
     }
-    if (Math.abs(s) < 4.5) edge.push(y * W + x);
+    if (Math.abs(s) < 1.5) edge.push(at);
     const grain = (hash(x, y) - 0.5) * 7 + (vnoise(x / 2.6, y / 2.6) - 0.5) * 7;
-    const p = (y * W + x) * 4;
+    const p = at * 4;
     d[p] = col[0]! + grain; d[p + 1] = col[1]! + grain; d[p + 2] = col[2]! + grain; d[p + 3] = 255;
   }
   // soften the coast, which is decided pixel by pixel above
-  for (let pass = 0; pass < 2; pass++) {
+  for (let pass = 0; pass < 1; pass++) {
     const src = d.slice();
-    for (const q of edge) { if (q < W || q >= W * (H - 1)) continue; for (let c = 0; c < 3; c++) { let v = 0; for (const o of [-W - 1, -W, -W + 1, -1, 0, 1, W - 1, W, W + 1]) v += src[(q + o) * 4 + c]!; d[q * 4 + c] = v / 9; } }
+    for (const q of edge) { if (q < GW || q >= GW * (GH - 1)) continue; for (let c = 0; c < 3; c++) { let v = 0; for (const o of [-GW - 1, -GW, -GW + 1, -1, 0, 1, GW - 1, GW, GW + 1]) v += src[(q + o) * 4 + c]!; d[q * 4 + c] = v / 9; } }
   }
   g.putImageData(img, 0, 0);
   // gouache body: soft round mottling and dry stipple, with no direction, so nothing reads as rain
-  for (let i = 0; i < 9000; i++) {
-    const x = Math.floor(hash(i, 201) * W), y = Math.floor(hash(202, i) * H), p = (y * W + x) * 4;
-    const sea = d[p + 2]! > d[p]! + 20, big = i < 3000;
+  for (let i = 0; i < (ox || oy ? 18000 : 9000); i++) {
+    const own = i < 9000, x = Math.floor(own ? hash(i, 201) * W : hash(i, 201) * GW - ox), y = Math.floor(own ? hash(202, i) * H : hash(202, i) * GH - oy), p = ((y + oy) * GW + x + ox) * 4;
+    if (!own && x >= 0 && x < W && y >= 0 && y < H) continue;
+    const sea = d[p + 2]! > d[p]! + 20, big = own ? i < 3000 : i % 3 === 0;
     const k = (hash(i, 203) - 0.5) * (sea ? 10 : 34), warm = sea ? 0 : (hash(i, 204) - 0.5) * 18, r = big ? 9 + hash(i, 205) * 20 : 1.5 + hash(i, 205) * 3.5;
     const col = `${d[p]! + k + warm},${d[p + 1]! + k},${d[p + 2]! + k - warm}`;
-    if (big) { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(${col},0.45)`); gr.addColorStop(1, `rgba(${col},0)`); g.fillStyle = gr; }
+    if (big) { const gr = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r); gr.addColorStop(0, `rgba(${col},0.45)`); gr.addColorStop(1, `rgba(${col},0)`); g.fillStyle = gr; }
     else g.fillStyle = `rgba(${col},0.55)`;
-    g.beginPath(); g.ellipse(x, y, r, r * (big ? 0.6 : 0.7), 0, 0, 7); g.fill();
+    g.beginPath(); g.ellipse(x + ox, y + oy, r, r * (big ? 0.6 : 0.7), 0, 0, 7); g.fill();
   }
   return c;
 }
@@ -206,19 +211,22 @@ export function ground(): HTMLCanvasElement {
 export const land = (x: number, y: number) => sdPoly(x, y, COAST);
 
 // ---------------------------------------------------------------- the sky band: aurora, day, night
-export function sky(g: G): void {
-  const top = document.createElement('canvas'); top.width = W; top.height = 340;
-  const s = top.getContext('2d')!;
+export function sky(g: G, ox = 0, oy = 0): void {
+  const top = document.createElement('canvas'); top.width = W + 2 * ox; top.height = 340 + oy;
+  const s = top.getContext('2d')!; s.translate(ox, oy);
+  const all = () => s.fillRect(-ox, -oy, W + 2 * ox, 340 + oy);
   const hz = s.createLinearGradient(0, 0, W, 0);
   for (const [t, c] of [[0, '#1f3a5e'], [0.16, '#365f88'], [0.3, '#8cc4e2'], [0.5, '#a8d8ee'], [0.66, '#a9bfe0'], [0.77, '#4b4a86'], [0.9, '#1b1d45'], [1, '#121433']] as const) hz.addColorStop(t, c);
-  s.fillStyle = hz; s.fillRect(0, 0, W, 340);
+  s.fillStyle = hz; all();
   const low = s.createLinearGradient(0, 60, 0, 300);
   low.addColorStop(0, 'rgba(255,236,210,0)'); low.addColorStop(1, 'rgba(255,232,205,0.55)');
-  s.fillStyle = low; s.fillRect(0, 0, W, 340);
+  s.fillStyle = low; all();
   // aurora: soft ribbons with a few gentle rays
   s.save(); s.globalCompositeOperation = 'screen';
-  for (const [y0, col, a, ph, th] of [[52, '#5dffb0', 0.55, 0, 46], [92, '#63d8ff', 0.34, 2, 30], [30, '#b58cff', 0.34, 4, 30]] as const)
-    for (let x = -10; x < 660; x += 1) {
+  const bands: [number, string, number, number, number][] = [[52, '#5dffb0', 0.55, 0, 46], [92, '#63d8ff', 0.34, 2, 30], [30, '#b58cff', 0.34, 4, 30]];
+  if (oy) bands.push([-62, '#5dffb0', 0.36, 1.4, 56], [-118, '#b58cff', 0.3, 3.1, 40]);
+  for (const [y0, col, a, ph, th] of bands)
+    for (let x = -10 - ox; x < 660; x += 1) {
       const y = y0 + Math.sin(x / 105 + ph) * 26 + Math.sin(x / 47 + ph) * 8, h = th * (1 + vnoise(x / 34, ph) * 0.8), gr = s.createLinearGradient(0, y - h, 0, y + 12);
       const k = a * (0.7 + vnoise(x / 22, ph + 3) * 0.5) * smooth(660, 380, x);
       gr.addColorStop(0, rgba(col, 0)); gr.addColorStop(0.78, rgba(col, k)); gr.addColorStop(1, rgba(col, 0));
@@ -230,12 +238,19 @@ export function sky(g: G): void {
     ellipse(s, x, y, 0.5 + hash(i, 7) * 0.9, 0.5 + hash(i, 7) * 0.9, rgba('#fff6e0', 0.35 + hash(i, 9) * 0.6));
     if (i % 37 === 0) { line(s, [[x - 5, y], [x + 5, y]], 'rgba(255,246,224,0.7)', 0.8); line(s, [[x, y - 5], [x, y + 5]], 'rgba(255,246,224,0.7)', 0.8); }
   }
+  if (ox || oy) for (let i = 0; i < 520; i++) {
+    const x = hash(i, 401) * (W + 2 * ox) - ox, y = hash(402, i) * (240 + oy) - oy;
+    if ((x >= 0 && x < W && y >= 0) || (x > 560 && x < 1260)) continue;
+    const r = 0.5 + hash(i, 403) * 0.9; ellipse(s, x, y, r, r, rgba('#fff6e0', 0.35 + hash(i, 404) * 0.6));
+    if (i % 31 === 0) { line(s, [[x - 5, y], [x + 5, y]], 'rgba(255,246,224,0.7)', 0.8); line(s, [[x, y - 5], [x, y + 5]], 'rgba(255,246,224,0.7)', 0.8); }
+  }
+  if (oy) { wash(s, 1600, -90, 260, 70, '#8a5aa8', 0.22, 14); wash(s, 2040, 60, 150, 90, '#4a5ac0', 0.25, 18); }
   wash(s, 1470, 70, 170, 60, '#a45fb0', 0.3, 4); wash(s, 1820, 230, 150, 70, '#5a6ad0', 0.28, 8);
   // fade into the land below
   s.globalCompositeOperation = 'destination-in';
   const fade = s.createLinearGradient(0, 225, 0, 318); fade.addColorStop(0, '#000'); fade.addColorStop(1, 'rgba(0,0,0,0)');
-  s.fillStyle = fade; s.fillRect(0, 0, W, 340);
-  g.drawImage(top, 0, 0);
+  s.fillStyle = fade; all();
+  g.drawImage(top, -ox, -oy);
 }
 
 /** A drawn mountain: lit left face, shaded right face, ragged snow cap, ridge strokes. */
@@ -261,6 +276,16 @@ function peakArt(g: G, x: number, base: number, w: number, h: number, s: number,
     poly(g, cap, '#fbfdff');
     poly(g, [peak, spine[1]!, [px - w * 0.02, base - h * 0.55], [px + w * 0.05, base - h * 0.38], [px + w * 0.11, base - h * 0.54], [R[k - 1]![0] - w * 0.06, R[k - 1]![1] - h * 0.02], ...R.slice(0, k).reverse()], '#c3d3ec');
   }
+  g.save(); g.beginPath(); [peak, ...L, [x - w / 2, base], [x + w / 2, base], ...R.slice().reverse()].forEach((p, i) => (i ? g.lineTo(p[0]!, p[1]!) : g.moveTo(p[0]!, p[1]!))); g.clip();
+  // ridges running down from the peak, gullies between them, ice tongues below the cap and scree at the foot
+  for (let i = 0; i < 6; i++) {
+    const d = i % 2 ? 1 : -1, u = 0.1 + Math.floor(i / 2) * 0.13 + hash(s, i + 20) * 0.05, a: P = [px + d * w * u * 0.35, base - h * (0.72 - u * 0.7)], b: P = [px + d * w * u, base - h * 0.3], c: P = [px + d * w * u * 1.35, base - h * 0.02];
+    poly(g, [a, [b[0] + w * 0.06, b[1] + h * 0.04], [c[0] + w * 0.07, c[1]], [c[0], c[1]], b], rgba('#474a6c', d > 0 ? 0.3 : 0.2));
+    line(g, [a, b, c], 'rgba(240,238,248,0.55)', 1.4);
+  }
+  if (o.snow !== false) for (const [dx, t, len] of [[-0.13, 0.55, 0.2], [-0.035, 0.52, 0.27], [0.08, 0.53, 0.22], [0.17, 0.5, 0.14]] as const) poly(g, [[px + w * dx - w * 0.025, base - h * (t + 0.05)], [px + w * dx + w * 0.02, base - h * (t + 0.04)], [px + w * dx + w * 0.004, base - h * (t - len)]], dx < 0 ? '#eef4fd' : '#bccfea');
+  for (let i = 0; i < w * 0.5; i++) { const u = x + (hash(i, s + 31) - 0.5) * w * 0.8, v = base - hash(s + 31, i) ** 2 * h * 0.34; ellipse(g, u, v, 1 + hash(i, 3) * 1.8, 0.8 + hash(3, i), i % 3 ? 'rgba(80,82,112,0.45)' : 'rgba(236,236,244,0.55)'); }
+  g.restore();
   line(g, spine.slice(0, 4), rgba('#4a4a68', 0.5), 1.1);
   for (let i = 0; i < 6; i++) { const t = 0.35 + hash(s, i) * 0.5, dx = (i % 2 ? 1 : -1) * w * 0.09 * (1 + hash(i, s)); line(g, [[px + dx, base - h * (1 - t)], [px + dx * 1.7, base - h * (1 - t) + h * 0.14]], rgba('#4a4a68', 0.3), 1); }
   g.beginPath(); g.moveTo(...L[6]!); for (let i = 5; i >= 0; i--) g.lineTo(...L[i]!); g.lineTo(...peak); R.forEach((p) => g.lineTo(...p)); 
