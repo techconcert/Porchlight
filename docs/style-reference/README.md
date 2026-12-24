@@ -8,7 +8,8 @@ This is the bar for every polish milestone and for all building modules.
 - `ref-01-cottage-kit.png`: user reference, a kit of stylized cottages (slate shingles, cobble plinths, timber framing).
 - `ref-02-cottage-kit.png`: user reference, a second sheet of the same cottage kit (more roof and porch variants).
 - `game-icon.jpg`: the official game icon, a style target for the town as a whole (see below).
-- `issue-sloped-low-roof.png`: screenshot of issue #8, a lower roof sloping up into a taller part; the intended fix is a flat terrace (spec section 2.3).
+- `ref-enclosed-gardens.png`, `ref-stilts-bridge.png`, `ref-stilts-frame.png`: user references for enclosed gardens and stilt buildings.
+- `stone-wall.png`: a stone wall picture (a stock image; reference only).
 
 ## What the references show
 - **Kit of parts:** each house is assembled from reusable parts (walls, timber frames, roof sheets, dormers, porches, chimneys). Six distinct houses come from the same kit. This matches our modular WFC approach.
