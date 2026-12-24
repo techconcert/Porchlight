@@ -290,10 +290,10 @@ const golfTee: StoryProp = {
   cast: { golfer: { person: redCast[0]! }, pal: { person: redCast[1]! }, rover: { thing: (b) => fetcher(b, 0) }, iron: { thing: club } },
   play(s, t) {
     const [x, z] = TEE, home: V = [x + 0.2, 0.05 + BR, z];
-    const g = s.actor('golfer'), pal = s.actor('pal'), stand: Point = [x + 0.02, z + 0.06];
+    const g = s.actor('golfer'), pal = s.actor('pal'), stand: Point = [home[0] - 0.22, z]; // (side-on to the camera, so the whole swing shows)
     g.walk(0.2, 4, [s.entry(), [x + 0.1, z + 0.4], stand]).look(home[0], home[2], 4).hold('iron', 0, 30);
-    // two waggles, a long look, and the swing: a full turn with a hop
-    g.pose('point', 4.8, 5.4).pose('point', 5.8, 6.4).pose('reach', 7, 8.8).pose('cheer', 8.9, 10.6).hop(8.9, 1);
+    // two waggles, a long look, and the swing: back and up, through the ball, and a held follow-through
+    g.pose('point', 4.8, 5.4).pose('point', 5.8, 6.4).pose('backswing', 7.1, 9.02).pose('followthrough', 8.78, 10.8);
     pal.walk(0.6, 4.4, [s.entry(undefined, 0.4), [0.3, 0.75]]).look(x, z, 4.4);
     // the ball: a slow arc that stays in the picture, ping off the dome's near side, up again and down behind it
     const land: V = [-0.02, BR, -0.78];
@@ -304,7 +304,7 @@ const golfTee: StoryProp = {
     [0.22, 0.44, 0.66].forEach((lag, i) => { const q = fly(t - lag); s.part(`trail${i}`).hide(0, 8.9 + lag).hide(15.2, 30).move(0, 0, q[0] - home[0], q[1] - home[1], q[2] - home[2]); });
     s.part('ping').hide(0, 12.4).hide(13.9, 30);
     s.sound('whoosh', 8.9); s.sound('bonk', 12.4); s.puff(HIT_AT[0], HIT_AT[1], HIT_AT[2], 12.4, 'spark'); s.puff(land[0], 0.02, land[2], 15.2, 'dust');
-    g.look(DOME[0], DOME[1], 9.4).say('question', 10.6).say('alarm', 12.5);
+    g.look(DOME[0], DOME[1], 10.4).say('question', 10.6).say('alarm', 12.5);
     pal.look(DOME[0], DOME[1], 9.4).say('happy', 9.8).say('alarm', 12.6).hop(12.6, 1);
     // the rover trundles in, scoops the ball up and brings it back to the tee
     const r = s.actor('rover'), grab: Point = [rest[0], rest[1] + 0.21], drop: Point = [home[0] + 0.22, home[2]];

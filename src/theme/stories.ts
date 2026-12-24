@@ -7,7 +7,7 @@ import type { Character } from './people';
 
 export type Point = [x: number, z: number];
 export type Point3 = [x: number, y: number, z: number];
-export type PoseName = 'sit' | 'crouch' | 'reach' | 'cheer' | 'sleep' | 'eat' | 'point' | 'fall' | 'swim';
+export type PoseName = 'sit' | 'crouch' | 'reach' | 'cheer' | 'sleep' | 'eat' | 'point' | 'fall' | 'swim' | 'backswing' | 'followthrough';
 export type PuffKind = 'smoke' | 'splash' | 'dust' | 'spark' | 'heart' | 'alarm' | 'wisp' | 'steam' | 'sand';
 /** What `say` shows: the game's own mood bubbles. */
 export type SayMood = 'alarm' | 'heart' | 'happy' | 'question' | 'angry' | 'music' | 'sleep';
