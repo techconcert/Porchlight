@@ -112,11 +112,12 @@ npm run build        # typecheck, then production build to dist/
 - Browser scripts in `e2e/` drive the running game through playwright-core. Set `CHROME_PATH` to a Chromium (software GL, so each takes minutes) and see the header of each script for its arguments and output folder (under `/mnt/project-files/` or `/tmp/`). Shared helpers are in `e2e/fixtures.mjs`.
   - `r5-audit.mjs <tag> [--dry] [--port=N]`: the visual audit matrix (Bay parity baseline) into `docs/qa/r5-audit/<tag>/`; `contact-sheet.py <tag>` makes contact sheets. Method and findings: [docs/qa/r5-audit.md](docs/qa/r5-audit.md). The `docs/qa/r5-audit/` folder is gitignored.
   - `views.mjs` (`WORLD=<id>`): the fixed views of the visual guide section 13 for one world, a contact sheet and the saturation and value numbers of the noon and night views.
-  - `r7-perf-review.mjs <frames|cpu|gen|parts|leak|load|shots>`: the performance and memory method; latest results in [docs/qa/r15-results.md](docs/qa/r15-results.md) and [docs/qa/r15-perf.md](docs/qa/r15-perf.md), method in [docs/qa/r7-perf.md](docs/qa/r7-perf.md).
+  - `r7-perf-review.mjs <frames|cpu|gen|parts|leak|load|shots>`: the performance and memory method; latest results in [docs/qa/r16-results.md](docs/qa/r16-results.md), method in [docs/qa/r7-perf.md](docs/qa/r7-perf.md).
   - `r9-proof.mjs`: a world smoke test on the developer-only proof world (the pattern named in [docs/specs/themes.md](docs/specs/themes.md)).
   - `r14-session.mjs`: a player's session in every world by real pointer events (mouse landscape and touch portrait). `r14-random.mjs`: seeded random towns built with the player's tools, checked for faults, with a contact sheet per world.
   - `r14-cloud.mjs`: Cloudrest islands and sky bridges. `r14-people.mjs`: turnaround sheets of people, animals and vehicles. `standing.mjs`: nobody stands inside or above something. `outside.mjs`: how many residents are out by the hour. `budget.mjs`: draw calls and triangles (`PROPS=1` adds all five story props).
   - `r15-stories.mjs` (`WORLD=<id>`): story prop strips. `r15-touch.mjs`: a phone by touch alone. `r15-picker.mjs`: the world picker at nine window sizes. `r15-layouts.mjs`: every screen at phone and tablet sizes.
+  - `r16-touch.mjs`: aimed taps with a wobbling finger, and camera gestures that must build nothing. `r16-soak.mjs`: a long session over several worlds, checked for leaks. `r16-battery.mjs`: frame caps, rest and a hidden page. `phone-probe.mjs`: frame cost at phone size, to run on a real graphics card.
 - `e2e/holes.mjs` checks the built town for gaps and holes.
 
 ## Controls
@@ -140,13 +141,13 @@ Everything a player does has a control on screen, so no keyboard is needed; the 
 | Scroll or pinch | Zoom |
 | Two-finger twist | Turn the view |
 | Clock (pause, 1x, 4x) | Top right; one game day is 240 s at 1x |
-| Menu (hamburger) | Top right. Weather and season (Weather: Auto, Clear, Rain / Snow, Sea Fog; Season: Auto, Spring, Summer, Autumn, Winter), Generate (tap twice to fill the island; again for a new seed), Reset map (tap twice to clear and roll a new island), Sound and Music on or off with a volume slider each, Graphics quality, Photo, Beach finds, Memory book, Share this island, Load an island, Ideas on or off, Worlds (back to the picker). Settings are remembered. Sound starts after your first click or key press |
+| Menu (hamburger) | Top right. Weather and season (Weather: Auto, Clear, Rain / Snow, Sea Fog; Season: Auto, Spring, Summer, Autumn, Winter), Generate (tap twice to fill the island; again for a new seed), Reset map (tap twice to clear and roll a new island), Sound and Music on or off with a volume slider each, Graphics quality, Show speed (a small frame-rate line), Photo, Beach finds, Memory book, Share this island, Load an island, Ideas on or off, Worlds (back to the picker). Settings are remembered. Sound starts after your first click or key press |
 | Photo (menu) or P | Photo mode: time pauses. Drag to frame, tap to set the focus, choose a look, orbit, postcard frame and caption, then Save. Done, Esc or P exits |
 | Android back | Closes the top open layer |
 | G (developers) | Toggle the debug overlay (road and sidewalk graphs, parking spots, counts) |
 
 ## Phones and the app
-The game plays by touch in both orientations. Held upright, the tools are a grid at the bottom and panels slide up from below. On its side, the tools are on the left, the trays on the right and panels open at the side. A phone starts zoomed in closer and draws at most 30 frames a second. It has been tested in an emulated phone browser only, not on real phones.
+The game plays by touch in both orientations. Held upright, the tools are a grid at the bottom and panels slide up from below. On its side, the tools are on the left, the trays on the right and panels open at the side. A phone starts zoomed in closer. Graphics on Auto aims for 60 frames a second there with slightly simpler shading, and settles at a steady 30 when the phone cannot keep that up or gets warm. The world map appears after about 17 kB of code; the game loads behind it. Tested in an emulated phone browser, the iPhone simulator and an Android emulator, not yet on real phones.
 
 An iPhone and Android app (a Capacitor shell round the same web game, working offline) is in `ios/` and `android/`. The iPhone app runs in the iOS simulator and the Android app on an emulator; no real phone has been tried yet. See [docs/mobile-app.md](docs/mobile-app.md).
 
@@ -161,7 +162,8 @@ The town is saved in the browser a moment after each change and comes back when 
 src/
   config.ts   every tunable: scale, MAX_FLOORS, day length, budgets
   world.ts    one world per map: grid, occupancy, renderer, graphs, cars, walkers
-  main.ts     wiring: scene, tools, input, animation loop
+  entry.ts    the start: splash and world map, then loads the game
+  main.ts     the game's wiring: scene, tools, input, animation loop
   beach.ts    wires up the beach finds
   theme/      the world registry and one folder per world (bay/, hearthmoor/, frostfjord/, lantern/, oasis/, cloud/, reddust/, kelp/, wildwood/): palette, building kit, props, vehicles, residents, sound, tools and text
   audio/      ambient soundscape and chimes (WebAudio, synthesized) and the background music player (track in public/audio/)
@@ -181,6 +183,6 @@ The art and design are original, inspired by the genre and not copied from any g
 - Releases and what changed in each: [GitHub releases](https://github.com/techconcert/Porchlight/releases)
 - Visual guide: [docs/visual-guide.md](docs/visual-guide.md)
 - Engine notes: [docs/engine-notes.md](docs/engine-notes.md)
-- Latest results: [docs/qa/r15-results.md](docs/qa/r15-results.md); visual scores by world: [docs/qa/r14-results.md](docs/qa/r14-results.md)
+- Latest results: [docs/qa/r16-results.md](docs/qa/r16-results.md); visual scores by world: [docs/qa/r14-results.md](docs/qa/r14-results.md)
 - Open work: [GitHub issues](https://github.com/techconcert/Porchlight/issues)
 - Project decisions: [CLAUDE.md](CLAUDE.md)
