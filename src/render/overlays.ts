@@ -1,4 +1,4 @@
-import { BufferGeometry, DoubleSide, Float32BufferAttribute, Line, LineBasicMaterial, LineSegments, Mesh, MeshLambertMaterial, Points, PointsMaterial, type Scene } from 'three';
+import { BufferGeometry, DoubleSide, Float32BufferAttribute, Line, LineBasicMaterial, LineSegments, Mesh, MeshDepthMaterial, MeshLambertMaterial, Points, PointsMaterial, type Scene } from 'three';
 import { BAY_L, BAY_W, SIDEWALK_M } from '../config';
 import { theme } from '../theme';
 import { Builder } from '../theme/geo';
@@ -8,6 +8,7 @@ import type { Graph } from '../town/graph';
 import type { Pedestrians, Walker } from '../town/walkers';
 import type { Car, Traffic } from '../town/traffic';
 import { withSkyOcc } from './skyocc';
+import { standIn } from './standins';
 
 const LINE_W = 0.03, BAY_Y = 0.03;
 /** Surface height of a graph at a grid point (0 on a flat town). */
@@ -19,7 +20,8 @@ export function createBays(scene: Scene) {
   let mesh: Mesh | null = null;
   const hitch = theme().build.lane && theme().props.hitch;
   const hmat = hitch ? withSkyOcc(new MeshLambertMaterial({ vertexColors: true })) : null;
-  return (data: TownData) => {
+  const hdepth = hmat ? new MeshDepthMaterial() : undefined; // (its own, so its depth shader is built by the stand-in, see standins.ts)
+  const draw = (data: TownData) => {
     if (mesh) { scene.remove(mesh); mesh.geometry.dispose(); mesh = null; }
     if (hitch && hmat) {
       // An unpaved lane (Hearthmoor): a bay is a hitching rail and a trough on the verge side of the lane, built by the theme in a local frame (x along the bay, z towards the road, y up).
@@ -30,7 +32,7 @@ export function createBays(scene: Scene) {
         b.xf = (p) => { const gx = s.x + s.dx * m * p[0] - s.nx * p[2], gy = s.y + s.dy * m * p[0] - s.ny * p[2]; return xf0([gx, p[1] + hAt(data.roads, s.x, s.y), -gy]); };
         hitch(b, (s.x * 7 + s.y * 13) | 0);
       }
-      if (b.triangles) { mesh = new Mesh(b.geometry(), hmat); mesh.castShadow = true; mesh.receiveShadow = true; scene.add(mesh); }
+      if (b.triangles) { mesh = new Mesh(b.geometry(), hmat); mesh.castShadow = true; mesh.receiveShadow = true; mesh.customDepthMaterial = hdepth; scene.add(mesh); }
       return;
     }
     const pos: number[] = [];
@@ -54,6 +56,7 @@ export function createBays(scene: Scene) {
     mesh.receiveShadow = true;
     scene.add(mesh);
   };
+  return Object.assign(draw, { standIns: () => (hmat ? [Object.assign(standIn(hmat, { position: 3, normal: 3, color: 3 }, true, true), { customDepthMaterial: hdepth })] : []) });
 }
 
 /** Zebra crossings: cream stripes along the road, laid across it, on every walk-graph edge that crosses a street. One small mesh. */

@@ -3,13 +3,14 @@
  * footprint (render/region.ts), so bent and joined buildings have no creases or gaps. The world's `ShellKit` (theme data and geometry) paints each region; this file owns the merged meshes, the materials, the three
  * levels of detail (same model, fewer segments) and picking. Each region is built three times and the index buffer rewritten with the level its distance asks for.
  */
-import { BackSide, BufferAttribute, BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Frustum, Group, Int16BufferAttribute, Int8BufferAttribute, Matrix3, Matrix4, Mesh, MeshBasicMaterial, MeshPhongMaterial, ShaderMaterial, Uint16BufferAttribute, Uint8BufferAttribute, UniformsLib, UniformsUtils, Vector3, type Camera, type Scene } from 'three';
+import { BackSide, BufferAttribute, BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Frustum, Group, Int16BufferAttribute, Int8BufferAttribute, Matrix3, Matrix4, Mesh, MeshBasicMaterial, MeshDepthMaterial, MeshPhongMaterial, type Material, ShaderMaterial, Uint16BufferAttribute, Uint8BufferAttribute, UniformsLib, UniformsUtils, Vector3, type Camera, type Scene } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Grid } from '../grid/grid';
 import { band, deck, ringOf, skin, vaultOf } from './shellparts';
 import type { Occupancy } from '../grid/occupancy';
 import { FLOOR_HEIGHT } from '../config';
 import { theme } from '../theme';
+import { standIn } from './standins';
 import { planRegion, roofRegions, select, selectable, type Levels, type Loop, type Plan, type Region, type Sel } from './region';
 import { withPools } from './pools';
 import { GLASS_FRAG, GLASS_VERT } from './glass';
@@ -201,6 +202,7 @@ export function createShellView(scene: Scene, town: () => { wallColour: (v: numb
   // the plain copy: drawn into the shadow map only (nothing in the picture), and what a click hits
   const proxy = new Mesh(new BufferGeometry(), new MeshBasicMaterial({ side: DoubleSide, colorWrite: false, depthWrite: false }));
   proxy.castShadow = true; proxy.frustumCulled = false;
+  proxy.customDepthMaterial = new MeshDepthMaterial(); // (its own, so its two-sided depth shader is built by the stand-in and not at the first house)
   proxy.onBeforeShadow = () => proxy.geometry.setDrawRange(0, Infinity);
   proxy.onAfterShadow = () => proxy.geometry.setDrawRange(0, 0);
   group.add(proxy);
@@ -289,6 +291,11 @@ export function createShellView(scene: Scene, town: () => { wallColour: (v: numb
 
   return {
     group, pickMesh: proxy, sync,
+    standIns: () => [
+      standIn(solid, { position: 3, normal: 3, color: 3, aS: 1, aGlow: 1 }, false, true),
+      Object.assign(standIn(proxy.material as Material, { position: 3 }, true), { customDepthMaterial: proxy.customDepthMaterial }),
+      ...(glass ? [standIn(glass, { position: 3, normal: 3, aRib: 1 })] : []),
+    ],
     /** Per frame: windows and lamps glow with `light` (0 by day, 1 at night); each unit shows the level of detail its distance asks for, if it is in view. */
     update(camera: Camera, light: number) {
       night.value = light;

@@ -2,6 +2,7 @@ import { BoxGeometry, BufferGeometry, CylinderGeometry, Group, Matrix4, Mesh, Me
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Grid } from '../grid/grid';
 import type { Occupancy } from '../grid/occupancy';
+import { standIn } from './standins';
 import { FLOOR_HEIGHT } from '../config';
 import { theme } from '../theme';
 
@@ -138,6 +139,7 @@ export function createTubeView(scene: Scene) {
 
   return {
     group, sync, dispose,
+    standIns: () => [steel, glass].map((m) => standIn(m, { position: 3, normal: 3, uv: 2 })),
     /** `day` 0..1 (the sun's strength) dims the glass tint toward dusk and fades in the warm inner glow at night. */
     setLight(day: number) { const n = 1 - Math.min(1, day); glass.uniforms.uLight!.value = 0.45 + 0.55 * Math.min(1, day); glass.uniforms.uNight!.value = n; for (const m of [steel, plate, ...ringMats]) m?.emissive.set(0x2a6a6a).multiplyScalar(n * 0.6); },
     get count() { return meshes.length; },

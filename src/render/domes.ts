@@ -6,6 +6,7 @@ import { theme } from '../theme';
 import { uw } from './underwater';
 import { GLASS_FRAG, GLASS_VERT } from './glass';
 import { vaultHeight } from './vault';
+import { standIn } from './standins';
 import { planRegion, roofRegions, select, selectable, SEG_EPS, SP, type Levels, type Loop, type LoopPoint, type PV, type Region, type Sel } from './region';
 import { PART, SEAT_H } from '../theme/people';
 import { Builder, col } from '../theme/geo';
@@ -573,6 +574,7 @@ export function createDomeView(scene: Scene) {
   }
 
   return {
+    standIns: () => [standIn(solid, { position: 3, normal: 3, color: 3, aAnchor: 1, aPace: 1, aGlow: 1 }, false, true), standIn(glass, { position: 3, normal: 3, aRib: 1 })],
     group, sync, dispose,
     /** Per frame: the glass dims toward dusk and glows warm from inside at night; each unit shows the level of detail its distance asks for, if it is in view. */
     update(camera: Camera) {

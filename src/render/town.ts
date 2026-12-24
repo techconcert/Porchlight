@@ -149,7 +149,7 @@ export class Town {
     this.occTex.needsUpdate = true;
     this.glow.uOcc.value = this.occTex;
     this.glow.uOccN.value.set(OCC_WIDTH, occRows);
-    patchTownMaterial(this.material, this.glow, null, null);
+    patchTownMaterial(this.material, this.glow, null, { value: new Vector4() }); // (a zero tint: the popping cells then share the near meshes' shader)
     this.slots = occ.maxFloors + 2; // ground slot + levels 0..maxFloors (top level is the roof)
     const byKey = new Map<string, Chunk>();
     this.chunkOf = new Array<number>(grid.quadCount);
@@ -665,6 +665,24 @@ export class Town {
     if (theme().id === 'frostfjord') mesh.customDepthMaterial = capDepthMaterial();
     mesh.position.set(ox, oy, oz);
     return mesh;
+  }
+
+  /**
+   * One stand-in per way a building is drawn (the popping cells, the far copy, both near meshes), made as the real ones are, with all corners in one point: nothing shows.
+   * An empty town has none of these meshes, so without them the shaders are built at the first house, which freezes a phone for seconds. Draw them once, under the map.
+   */
+  standIns(): Group {
+    const g = newGeo();
+    for (const [, key, size] of QATTRS) g[key].push(...new Array<number>(3 * size).fill(0));
+    const popping = this.toMesh(g)!, geo = popping.geometry.clone();
+    geo.setAttribute('tq', new Float32BufferAttribute(new Float32Array(3), 1));
+    const far = new Mesh(geo, this.chunkMat);
+    far.receiveShadow = true; far.castShadow = popping.castShadow;
+    const near = this.near.map(({ mesh }) => { const m = new Mesh(popping.geometry, mesh.material); m.receiveShadow = true; m.castShadow = mesh.castShadow; return m; });
+    const out = new Group();
+    out.add(popping, far, ...near);
+    for (const m of out.children) m.frustumCulled = false;
+    return out;
   }
 
   /** Camera position, for the distance tiers. */
