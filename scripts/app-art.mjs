@@ -18,7 +18,7 @@ async function png(path, size, tall, o = {}) {
   await page.screenshot({ path, omitBackground: !o.paper && o.paper !== undefined ? true : !!o.round });
 }
 await png('ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png', 1024, 0.72);
-await png('ios/App/App/Assets.xcassets/Splash.imageset/splash.png', 2732, 0.2);
+await png('ios/App/App/Assets.xcassets/Splash.imageset/splash.png', 2048, 0.2);
 for (const [d, k] of [['mdpi', 1], ['hdpi', 1.5], ['xhdpi', 2], ['xxhdpi', 3], ['xxxhdpi', 4]]) {
   const dir = `android/app/src/main/res/mipmap-${d}`;
   await png(`${dir}/ic_launcher.png`, 48 * k, 0.74, { round: 0.2 });

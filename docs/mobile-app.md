@@ -35,7 +35,7 @@ The web build does not contain `src/native/`: its total size was unchanged (6,76
 
 ## Icon and launch screen
 
-The start screen's porch lamp in its colours, drawn by `scripts/app-art.mjs` (`CHROME_PATH=... node scripts/app-art.mjs`).
+The start screen's porch lamp in its colours, drawn by `scripts/app-art.mjs` (`CHROME_PATH=... node scripts/app-art.mjs`). The iOS launch picture is 2048x2048: iOS rejects a larger one (2732x2732 was over its 25 MB limit) and the app then opens black.
 
 ## Facts relied on (checked 2026-12-23)
 
