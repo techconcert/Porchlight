@@ -13,17 +13,17 @@ import { GRID, areaPath, centre, fitMap, pickPicture, step, type Fit, type Pictu
 const css = `
 #worlds { --ink: #3f2f49; --paper: #fff6e3; --edge: #c59a68; --ember: #ffc66b; position: fixed; inset: 0; z-index: 30; overflow: hidden; background: #6f9aa6; color: var(--ink); font: 600 .875rem/1.35 ui-rounded, 'SF Pro Rounded', system-ui, sans-serif; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; transition: opacity .4s ease-out; }
 #worlds.gone { opacity: 0; pointer-events: none; }
-#worlds .back { position: absolute; inset: -32px; background-size: 100% 100%; filter: blur(14px) brightness(.9); }
-#worlds .stage { position: absolute; background-size: 100% 100%; transition: transform 1.1s cubic-bezier(.5, 0, .7, .4), opacity .5s; }
-#worlds .stage > img, #worlds .stage > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+#worlds .stage { position: absolute; transition: transform 1.1s cubic-bezier(.5, 0, .7, .4), opacity .5s; }
+#worlds .stage > img, #worlds .stage > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+#worlds .stage > img { inset: auto; max-width: none; }
 #worlds .stage > img { transition: opacity .4s; }
 #worlds .stage > img.loading { opacity: 0; }
 #worlds svg .land { fill: transparent; cursor: pointer; }
 #worlds svg .fx { pointer-events: none; }
 #worlds svg .dim { fill: rgb(30 18 52 / 24%); fill-rule: evenodd; filter: url(#soft); }
 #worlds svg .lift { fill: rgb(255 236 180 / 34%); mix-blend-mode: soft-light; }
-#worlds svg .glow { fill: none; stroke: #ffc15e; stroke-width: 18; opacity: .85; filter: url(#soft); }
-#worlds svg .line { fill: none; stroke: #fff3cf; stroke-width: 3; opacity: .9; }
+#worlds svg .glow { fill: none; stroke: #ffc15e; stroke-width: 26; opacity: .8; filter: url(#halo); }
+#worlds svg .line { fill: none; stroke: #fff3cf; stroke-width: 3; stroke-linejoin: round; opacity: .7; }
 #worlds svg .mist { fill: rgb(240 244 248 / 62%); filter: url(#soft); }
 #worlds .lbl { position: absolute; transform: translate(-50%, -50%); display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; margin: 0; padding: 0 9px; border: 0; background: none; color: inherit; font-family: inherit; font-size: .875rem; font-weight: 700; line-height: 1.2; white-space: nowrap; cursor: pointer; touch-action: manipulation; transition: opacity .3s; }
 #worlds .lbl span { position: relative; display: block; padding: .28em .7em .32em; border-radius: .5em; background: var(--paper); box-shadow: inset 0 0 0 1.5px var(--edge), 0 2px 6px rgb(45 25 40 / 38%); transition: transform .15s, background .15s; }
@@ -46,8 +46,6 @@ const css = `
 #worlds .panel { position: absolute; left: 50%; bottom: max(12px, env(safe-area-inset-bottom)); transform: translateX(-50%); box-sizing: border-box; display: flex; align-items: center; gap: 20px; width: min(600px, calc(100% - 24px)); padding: 12px 14px 12px 22px; border-radius: 24px; background: var(--paper); box-shadow: inset 0 0 0 1.5px var(--edge), inset 0 0 0 5px var(--paper), inset 0 0 0 6px rgb(197 154 104 / 45%), 0 8px 26px rgb(40 22 40 / 36%); }
 #worlds .panel .txt { flex: 1; min-width: 0; }
 #worlds h2 { margin: 0; font-size: 1.3125rem; line-height: 1.2; }
-#worlds .stage.sides > img, #worlds .stage.sides > svg { mask-image: linear-gradient(90deg, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
-#worlds .stage.ends > img, #worlds .stage.ends > svg { mask-image: linear-gradient(transparent, #000 28px, #000 calc(100% - 28px), transparent); }
 #worlds .panel p { margin: 2px 0 0; font-size: .9375rem; font-weight: 500; text-wrap: balance; }
 #worlds .go { flex: none; min-width: 132px; min-height: 48px; padding: 0 26px; border: 0; border-radius: 999px; background: var(--ink); color: var(--paper); font-family: inherit; font-size: 1.0625rem; font-weight: 700; box-shadow: 0 3px 8px rgb(40 22 40 / 30%); cursor: pointer; touch-action: manipulation; }
 #worlds .go:hover { background: #5a4468; }
@@ -69,15 +67,16 @@ const css = `
   #worlds .panel p { margin: 0; font-size: .875rem; }
   #worlds .go { min-height: 44px; }
 }
-@media (orientation: landscape) and (max-height: 500px) {
+@media (orientation: landscape) and (max-height: 479px) {
   #worlds header { padding: 4px 12px 4px 9px; gap: 7px; border-radius: 13px; }
   #worlds header svg { width: 18px; height: 26px; }
   #worlds h1 { font-size: 1rem; }
   #worlds header p { font-size: .6875rem; }
-  #worlds .panel { bottom: max(6px, env(safe-area-inset-bottom)); width: min(540px, calc(100% - 24px)); padding: 7px 8px 7px 18px; gap: 12px; border-radius: 20px; }
-  #worlds h2 { font-size: 1.0625rem; }
-  #worlds .panel p { font-size: .8125rem; margin: 0; }
-  #worlds .go { min-height: 44px; min-width: 112px; }
+  #worlds .panel { bottom: max(2px, env(safe-area-inset-bottom)); width: max-content; max-width: calc(100% - 12px); height: 48px; padding: 2px 2px 2px 18px; gap: 14px; border-radius: 999px; box-shadow: inset 0 0 0 1.5px var(--edge), 0 3px 10px rgb(40 22 40 / 36%); }
+  #worlds .panel .txt { display: flex; align-items: center; gap: 10px; }
+  #worlds h2 { flex: none; font-size: 1rem; }
+  #worlds .panel p { min-width: 0; margin: 0; font-size: .75rem; line-height: 1.2; }
+  #worlds .go { min-height: 44px; min-width: 96px; padding: 0 20px; }
 }
 @media (prefers-reduced-motion: reduce) { #worlds, #worlds .stage, #worlds .lbl, #worlds .lbl span { transition: opacity .3s; } }
 `;
@@ -155,22 +154,20 @@ export async function runIntro(mode: 'picker' | 'full'): Promise<IntroResult> {
   const worlds = GRID.map((id) => world(id));
 
   const img = el('img', { alt: '', draggable: false, decoding: 'async' });
-  img.onload = () => { img.classList.remove('loading'); window.setTimeout(() => { stage.style.backgroundImage = ''; }, 500); }; // (the tiny copy goes once the picture has faded in)
+  img.onload = () => img.classList.remove('loading');
   const svg = svgEl('svg', { preserveAspectRatio: 'none', 'aria-hidden': 'true' });
-  const soft = svgEl('filter', { id: 'soft', x: '-20%', y: '-20%', width: '140%', height: '140%' });
-  soft.append(svgEl('feGaussianBlur', { stdDeviation: '9' }));
+  const blur = (id: string, by: string) => { const f = svgEl('filter', { id, x: '-20%', y: '-20%', width: '140%', height: '140%' }); f.append(svgEl('feGaussianBlur', { stdDeviation: by })); return f; };
   const fx = (cls: string) => svgEl('path', { class: `fx ${cls}` });
   const dim = fx('dim'), lift = fx('lift'), glow = fx('glow'), line = fx('line');
   const mist = worlds.map((w) => (playable(w.id) ? null : svgEl('path', { class: 'fx mist' })));
   const lands = GRID.map((id) => svgEl('path', { class: 'land', 'data-world': id }));
-  svg.append(soft, ...mist.filter((m) => !!m), dim, lift, glow, line, ...lands);
+  svg.append(blur('soft', '9'), blur('halo', '15'), ...mist.filter((m) => !!m), dim, lift, glow, line, ...lands);
   const labels = worlds.map((w) => {
     const b = el('button', { type: 'button', className: 'lbl' }, el('span', { textContent: w.name }));
     b.dataset['world'] = w.id;
     return b;
   });
   const stage = el('div', { className: 'stage' }, img, svg, ...labels);
-  const back = el('div', { className: 'back' });
   const mark = el('span');
   mark.innerHTML = LAMP;
   const name = el('h2'), sentence = el('p'), go = el('button', { type: 'button', className: 'go' });
@@ -178,7 +175,7 @@ export async function runIntro(mode: 'picker' | 'full'): Promise<IntroResult> {
   txt.setAttribute('aria-live', 'polite');
   const panel = el('div', { className: 'panel' }, txt, go);
   const title = el('header', {}, mark, el('div', {}, el('h1', { textContent: 'Porchlight' }), el('p', { textContent: 'Choose a world' })));
-  const root = el('div', { id: 'worlds' }, back, stage, title, panel);
+  const root = el('div', { id: 'worlds' }, stage, title, panel);
   root.setAttribute('role', 'region');
   root.setAttribute('aria-label', 'Choose a world');
   document.body.appendChild(root);
@@ -188,9 +185,9 @@ export async function runIntro(mode: 'picker' | 'full'): Promise<IntroResult> {
   const show = (p: Picture) => {
     pic = p;
     root.classList.toggle('tall', p.h > p.w);
-    stage.style.backgroundImage = back.style.backgroundImage = `url(${p.tiny})`;
     img.classList.add('loading');
     img.src = BASE + p.src;
+    Object.assign(img.style, { left: `${(-p.off[0] / p.w) * 100}%`, top: `${(-p.off[1] / p.h) * 100}%`, width: `${(p.full[0] / p.w) * 100}%`, height: `${(p.full[1] / p.h) * 100}%` });
     svg.setAttribute('viewBox', `0 0 ${p.w} ${p.h}`);
     GRID.forEach((id, i) => {
       const { label: [x, y], area } = p.places[id], d = areaPath(area);
@@ -206,16 +203,13 @@ export async function runIntro(mode: 'picker' | 'full'): Promise<IntroResult> {
     if (next !== pic) show(next);
     const p = pic!, half = labels.map((b) => (b.firstElementChild as HTMLElement).offsetWidth * 0.55); // (the chosen one is a tenth larger)
     fit = fitMap(p, vw, vh, panel.offsetHeight + parseFloat(getComputedStyle(panel).bottom) + 6, half, [title.offsetLeft + title.offsetWidth, title.offsetTop + title.offsetHeight]);
-    const w = p.w * fit.s, h = p.h * fit.s;
-    stage.classList.toggle('sides', fit.x > 1); // (a picture short of the screen's edge fades into its own blur)
-    stage.classList.toggle('ends', fit.y > 1 || fit.y + h < vh - 1);
-    Object.assign(stage.style, { left: `${fit.x}px`, top: `${fit.y}px`, width: `${w}px`, height: `${h}px` });
+    Object.assign(stage.style, { left: `${fit.x}px`, top: `${fit.y}px`, width: `${p.w * fit.s}px`, height: `${p.h * fit.s}px` });
   };
   function select(i: number, o: { focus?: boolean; preview?: boolean } = {}): void {
     const changed = i !== at, w = worlds[i]!, d = areaPath(pic!.places[GRID[i]!].area);
     at = i;
     labels.forEach((b, k) => { b.tabIndex = k === i ? 0 : -1; b.setAttribute('aria-pressed', String(k === i)); });
-    dim.setAttribute('d', `M-99-99H${pic!.w + 99}V${pic!.h + 99}H-99Z${d}`);
+    dim.setAttribute('d', `M${-pic!.off[0] - 99} ${-pic!.off[1] - 99}h${pic!.full[0] + 198}v${pic!.full[1] + 198}h${-pic!.full[0] - 198}Z${d}`);
     for (const p of [lift, glow, line]) p.setAttribute('d', d);
     name.textContent = w.name;
     sentence.textContent = w.pitch;
