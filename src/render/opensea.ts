@@ -16,13 +16,14 @@ import { figureGeometry } from '../theme/people';
 import { ball, bake, hull, lathe, rbox, sstep, tf, tri } from './seageo';
 export { ball, bake, tf };
 import { jettyOf } from '../town/ferry';
+import { rigidParts } from './rigid';
 
 /**
  * The open sea (v3 #39, docs/engine-notes.md 6 and 7): unbuildable scenery beyond the deep-water limit, five draw calls in all.
  *  - static (1): the distant islets (polar mesh with a sand rim, grass and rock by vertex colour), their trees and bushes, a few tiny cottages and the lighthouse, merged;
  *  - glass (1): the cottage windows and the lantern, one unlit material that warms at night;
  *  - beam (1): the lighthouse beam, two additive cones turning slowly, drawn only at night;
- *  - boats (1): every boat (rowing boat, sailboat, fishing boat) merged into one dynamic mesh, re-posed each frame on a smooth loop in deep water, bobbing;
+ *  - boats (1): every boat (rowing boat, sailboat, fishing boat) merged into one mesh, posed in the vertex shader on a smooth loop in deep water, bobbing;
  *  - halo (1): the turquoise shallows and the foam round each islet, and the soft wake behind each boat.
  * Everything is a pure function of the map seed (`planOpenSea`): Reset map gives a new set. Islets are placed outside the camera's play area (the farthest buildable vertex plus the camera's
  * maximum distance), so the camera never ends up inside one, and they are hazed by their own, longer fog (`haze`) than the scene's (the scene fog would hide anything this far).
@@ -76,6 +77,7 @@ export interface Plan {
   lamp: { x: number; y: number; z: number } | null;
 }
 const BOAT_KINDS: (0 | 1 | 2)[] = [1, 2, 0, 1];
+const MAX_BOATS = 4;
 /** Where the islets sit round the circle, from the side opposite the default camera (it looks from azimuth 0.62 rad, scene.ts), so the first two are in the default view. */
 const FAR_SIDE = Math.atan2(-Math.cos(0.62), -Math.sin(0.62));
 const ISLET_ANGLES = [-0.55, 0.5, 2.1, -2.1, 3.3];
@@ -423,10 +425,10 @@ export function createOpenSea(scene: Scene): OpenSea {
   const glassDay = new Color(theme().palette.glass), glassNight = new Color(theme().palette.lamp);
   const fireMat = new MeshBasicMaterial({ vertexColors: true, fog: false });
   const glowMat = new SpriteMaterial({ map: null, color: 0xff9a3c, blending: AdditiveBlending, transparent: true, depthWrite: false, fog: false, opacity: 0 });
+  const boatPart = rigidParts(boatMat, MAX_BOATS);
+  const q = new Quaternion(), qa = new Quaternion(), at = new Vector3(), X = new Vector3(1, 0, 0), Z = new Vector3(0, 0, 1), ONE = new Vector3(1, 1, 1);
   const mats: Material[] = [staticMat, glassMat, boatMat, haloMat, beamMat, fireMat, glowMat];
   let meshes: Mesh[] = [], beam: Mesh | null = null, fire: Mesh | null = null, glow: Sprite | null = null, glowSize = 1, flicker = false, night = 0, statics: Mesh | null = null, glazing: Mesh | null = null;
-  // Boats: the source geometry of each (posed every frame into one buffer), and the halo/wake buffer.
-  let boatSrc: { pos: Float32Array; nrm: Float32Array; start: number; count: number }[] = [], boatPos: Float32Array | null = null, boatNrm: Float32Array | null = null, boatGeo: BufferGeometry | null = null;
   let haloGeo: BufferGeometry | null = null, haloFixed = 0;
   const api: OpenSea = {
     group, plan: null,
@@ -444,21 +446,17 @@ export function createOpenSea(scene: Scene): OpenSea {
       const add = (g: BufferGeometry, m: Material, order = 0) => { const o = new Mesh(g, m); o.renderOrder = order; o.frustumCulled = g === built.statics; group.add(o); meshes.push(o); return o; };
       statics = built.statics.getAttribute('position') ? add(built.statics, staticMat) : null; // (no islets: nothing static to draw)
       glazing = built.glass.getAttribute('position') ? add(built.glass, glassMat, 1) : null;
-      // Boats.
-      const sources = plan.boats.map((b) => theme().openSea.boat?.(b) ?? boatGeometry(b));
-      let total = 0;
-      boatSrc = sources.map((g) => { const count = g.getAttribute('position')!.count; const s = { pos: Float32Array.from(g.getAttribute('position')!.array), nrm: Float32Array.from(g.getAttribute('normal')!.array), start: total, count }; total += count; return s; });
-      if (total) {
-        const col = new Float32Array(total * 3);
-        sources.forEach((g, n) => col.set(g.getAttribute('color')!.array as Float32Array, boatSrc[n]!.start * 3));
-        boatGeo = new BufferGeometry();
-        boatGeo.setAttribute('position', new Float32BufferAttribute(total * 3, 3).setUsage(DynamicDrawUsage));
-        boatGeo.setAttribute('normal', new Float32BufferAttribute(total * 3, 3).setUsage(DynamicDrawUsage));
-        boatPos = boatGeo.getAttribute('position').array as Float32Array; boatNrm = boatGeo.getAttribute('normal').array as Float32Array; // (the attributes copy what they are given: pose into their own arrays)
-        boatGeo.setAttribute('color', new Float32BufferAttribute(col, 3));
-        add(boatGeo, boatMat, 2);
+      // Boats: one mesh in their own frames, `part` = which boat (posed in the vertex shader, render/rigid.ts).
+      const sources = plan.boats.slice(0, MAX_BOATS).map((b, n) => {
+        const g = theme().openSea.boat?.(b) ?? boatGeometry(b), count = g.getAttribute('position')!.count, own = new BufferGeometry();
+        for (const name of ['position', 'normal', 'color']) own.setAttribute(name, g.getAttribute(name)!);
+        own.setAttribute('part', new Float32BufferAttribute(new Float32Array(count).fill(n), 1));
+        return g.index ? own.setIndex(g.index).toNonIndexed() : own;
+      });
+      if (sources.length) {
+        add(mergeGeometries(sources, false)!, boatMat, 2);
+        for (const g of sources) g.dispose();
       }
-      for (const g of sources) g.dispose();
       // Halo (static rows) then wakes (3 vertices a section, rewritten every frame).
       const hp: number[] = [], hc: number[] = [], hi: number[] = [], tint = theme().openSea.halo;
       const haloRows = (tint ? HALO_ROWS.map((row) => (row[0]! > 1.05 ? [row[0], tint[0], tint[1], tint[2], row[4]] : row)) : HALO_ROWS) as [number, number, number, number, number][];
@@ -509,23 +507,11 @@ export function createOpenSea(scene: Scene): OpenSea {
     update(t) {
       const plan = api.plan;
       if (!plan) return;
-      if (boatGeo && boatPos && boatNrm) {
-        const bp = boatPos, bn = boatNrm;
-        const q = new Quaternion(), qa = new Quaternion(), v = new Vector3(), X = new Vector3(1, 0, 0), Z = new Vector3(0, 0, 1);
-        plan.boats.forEach((b, n) => {
-          const s = boatSrc[n]!, pose = boatPose(b, t), k = b.kind === 2 ? 1.3 : 1;
-          q.setFromAxisAngle(UPV, pose.yaw).multiply(qa.setFromAxisAngle(Z, 0.035 * Math.sin(t * 1.1 + b.bob))).multiply(qa.setFromAxisAngle(X, 0.05 * Math.sin(t * 0.9 + b.bob * 2)));
-          const oy = SEA_Y + 0.05 * Math.sin(t * 1.4 + b.bob) * k;
-          for (let n3 = 0; n3 < s.count; n3++) {
-            const o = (s.start + n3) * 3;
-            v.set(s.pos[n3 * 3]!, s.pos[n3 * 3 + 1]!, s.pos[n3 * 3 + 2]!).applyQuaternion(q);
-            bp[o] = v.x + pose.x; bp[o + 1] = v.y + oy; bp[o + 2] = v.z + pose.z;
-            v.set(s.nrm[n3 * 3]!, s.nrm[n3 * 3 + 1]!, s.nrm[n3 * 3 + 2]!).applyQuaternion(q);
-            bn[o] = v.x; bn[o + 1] = v.y; bn[o + 2] = v.z;
-          }
-        });
-        boatGeo.getAttribute('position')!.needsUpdate = true; boatGeo.getAttribute('normal')!.needsUpdate = true;
-      }
+      plan.boats.forEach((b, n) => {
+        const pose = boatPose(b, t), k = b.kind === 2 ? 1.3 : 1;
+        q.setFromAxisAngle(UPV, pose.yaw).multiply(qa.setFromAxisAngle(Z, 0.035 * Math.sin(t * 1.1 + b.bob))).multiply(qa.setFromAxisAngle(X, 0.05 * Math.sin(t * 0.9 + b.bob * 2)));
+        boatPart[n]!.compose(at.set(pose.x, SEA_Y + 0.05 * Math.sin(t * 1.4 + b.bob) * k, pose.z), q, ONE);
+      });
       if (haloGeo) {
         const a = haloGeo.getAttribute('position')!.array as Float32Array;
         plan.boats.forEach((b, n) => {
@@ -538,7 +524,8 @@ export function createOpenSea(scene: Scene): OpenSea {
             a[o] = x + nx * w; a[o + 2] = z + nz * w; a[o + 3] = x; a[o + 5] = z; a[o + 6] = x - nx * w; a[o + 8] = z - nz * w;
           }
         });
-        haloGeo.getAttribute('position')!.needsUpdate = true;
+        const hp = haloGeo.getAttribute('position') as Float32BufferAttribute; // (only the wakes move: upload just them)
+        hp.clearUpdateRanges(); hp.addUpdateRange(haloFixed * 3, plan.boats.length * WAKE_N * 9); hp.needsUpdate = true;
       }
       if (flicker) {
         // A beacon fire: no sweep; the flame and its glow breathe on a few incommensurate sines (no allocation).
@@ -566,7 +553,7 @@ export function createOpenSea(scene: Scene): OpenSea {
   function clear() {
     for (const m of meshes) { group.remove(m); m.geometry.dispose(); }
     if (glow) group.remove(glow);
-    meshes = []; beam = null; fire = null; glow = null; statics = null; glazing = null; boatGeo = null; haloGeo = null; boatPos = null; boatNrm = null; boatSrc = []; api.plan = null;
+    meshes = []; beam = null; fire = null; glow = null; statics = null; glazing = null; haloGeo = null; api.plan = null;
     scene.remove(group);
   }
   return api;

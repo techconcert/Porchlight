@@ -6,12 +6,13 @@ import { BUILD_DEPTH, SEA_Y } from '../config';
 import { themed } from '../theme';
 import { hasOpenSea } from '../theme/surround';
 import type { Grid } from '../grid/grid';
+import { rigidParts } from './rigid';
 import { DEEP_LIMIT, ball, bake, boatPose, mulberry, reachOf, sstep, type Plan } from './opensea';
 
 /**
  * Sea life (v3 #40): rare, calm, readable events over the open sea, two draw calls in all.
  *  - solid (1): dolphin pods leaping in deep water, a whale that surfaces with a spout, a fish that jumps in the shallows, and gulls circling the lighthouse and a boat (by day);
- *    every creature is a rigid part re-posed each frame into one dynamic buffer (the same way the boats of render/opensea.ts are);
+ *    every creature is a rigid part posed in the vertex shader (render/rigid.ts, as the boats of render/opensea.ts are);
  *  - soft (1): splash rings where a creature leaves or enters the water, and the shadows of small fish schools drifting over the shallows.
  * Every event is a pure function of the map seed and a time slot (`SeaPlan.dolphin(n)` and so on): positions are sampled from the seabed (dolphins and whales only where the water is deep, well
  * past the deep limit; fish only in the buildable shallows), so the same seed always gives the same sea. Only one event of a kind is ever in progress. Rounded blobs in the game's palette, no realism.
@@ -61,26 +62,28 @@ export function planSeaLife(seed: number, grid: Grid, open: Plan | null): SeaPla
   const gulls: Gull[] = [];
   if (open?.lamp) for (let i = 0; i < 3; i++) gulls.push({ cx: open.lamp.x, cz: open.lamp.z, y: open.lamp.y + 0.5 + i * 0.9, r: 7 + i * 1.6, w: 0.5 * (i % 2 ? 0.85 : 1), phase: i * 2.1, boat: -1, flap: 5 + i });
   if (open && open.boats.length) for (let i = 0; i < 2; i++) gulls.push({ cx: 0, cz: 0, y: 2.6 + i * 0.5, r: 2.4 + i * 0.9, w: 0.9, phase: i * 3.1, boat: 0, flap: 6 + i });
+  /** An event is asked for every frame, and finding its spot samples the seabed: keep the last slot. */
+  const last = <T>(f: (n: number) => T) => { let at = NaN, v: T; return (n: number) => (n === at ? v : (v = f((at = n)))); };
   return {
     seed, schools, gulls,
-    dolphin(n) {
+    dolphin: last((n) => {
       const r = rngFor(1, n);
       if (r() > 0.7) return null;
       const t0 = n * DOLPHIN_PERIOD + r() * 22, count = 2 + Math.floor(r() * 2), dur = DOLPHIN_JUMP + (count - 1) * DOLPHIN_GAP, p = deepPoint(r, reach + 22, reach + 95, 8);
       return p && !boatNear(p[0], p[1], t0, dur, 12) ? { t0, dur, x: p[0], z: p[1], yaw: r() * TAU, count } : null;
-    },
-    whale(n) {
+    }),
+    whale: last((n) => {
       const r = rngFor(2, n);
       if (r() > 0.6) return null;
       const t0 = n * WHALE_PERIOD + r() * 40, p = deepPoint(r, reach + 60, reach + 125, 30);
       return p && !boatNear(p[0], p[1], t0, WHALE_DUR, 16) ? { t0, dur: WHALE_DUR, x: p[0], z: p[1], yaw: r() * TAU } : null;
-    },
-    jump(n) {
+    }),
+    jump: last((n) => {
       const r = rngFor(3, n);
       if (r() > 0.8) return null;
       const p = shallowPoint(r);
       return p ? { t0: n * JUMP_PERIOD + r() * 6, dur: JUMP_FISH, x: p[0], z: p[1], yaw: r() * TAU } : null;
-    },
+    }),
   };
 }
 
@@ -179,7 +182,8 @@ const gullWing = (): Src => merged([tube(along(8, (s) => [0.03 - 0.3 * s * s, 0.
 
 // ---------------------------------------------------------------- scene object
 
-interface Prim { src: Src; start: number }
+/** Posed parts: 3 dolphins, the whale, the fish and three gulls of up to 5 (body and two wings). */
+const MAX_PARTS = 20;
 const RINGS = 10, RING_SEG = 16, RING_VERTS = RING_SEG * 3, SHADOWS = 18, SHADOW_VERTS = 7, PUFFS = 10, PUFF_VERTS = 25, PUFF_BASE = RINGS * RING_VERTS + SHADOWS * SHADOW_VERTS, WATER_Y = SEA_Y + 0.05;
 
 export interface SeaLife {
@@ -201,26 +205,14 @@ export function createSeaLife(scene: Scene): SeaLife {
   const softMat = new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
   const mats: Material[] = [solidMat, softMat];
   let meshes: Mesh[] = [], openRef: Plan | null = null;
-  let prims: Prim[] = [], shown: boolean[] = [], pos: Float32Array = new Float32Array(0), nrm: Float32Array = new Float32Array(0), solidGeo: BufferGeometry | null = null;
+  let solidGeo: BufferGeometry | null = null;
   let softPos: Float32Array = new Float32Array(0), softCol: Float32Array = new Float32Array(0), softGeo: BufferGeometry | null = null, ringsUsed = 0;
   // Prim slots: [0..2] dolphins, [3] whale, [4] jumping fish, then per gull (body, left wing, right wing).
   const D0 = 0, W0 = 3, F0 = 4, G0 = 5;
-  const M = new Matrix4(), Q = new Quaternion(), Qa = new Quaternion(), V = new Vector3(), S = new Vector3(), ONE = new Vector3(1.4, 1.4, 1.4), UP = new Vector3(0, 1, 0), X = new Vector3(1, 0, 0), Z = new Vector3(0, 0, 1);
-  const put = (k: number, m: Matrix4) => {
-    const p = prims[k]!, s = p.src;
-    for (let i = 0; i < s.count; i++) {
-      const o = (p.start + i) * 3;
-      V.set(s.pos[i * 3]!, s.pos[i * 3 + 1]!, s.pos[i * 3 + 2]!).applyMatrix4(m); pos[o] = V.x; pos[o + 1] = V.y; pos[o + 2] = V.z;
-      V.set(s.nrm[i * 3]!, s.nrm[i * 3 + 1]!, s.nrm[i * 3 + 2]!).transformDirection(m); nrm[o] = V.x; nrm[o + 1] = V.y; nrm[o + 2] = V.z;
-    }
-    shown[k] = true;
-  };
-  const hide = (k: number) => {
-    if (!shown[k]) return;
-    const p = prims[k]!;
-    pos.fill(0, p.start * 3, (p.start + p.src.count) * 3);
-    shown[k] = false;
-  };
+  const M = new Matrix4(), Q = new Quaternion(), Qa = new Quaternion(), Qw = new Quaternion(), V = new Vector3(), S = new Vector3(), ONE = new Vector3(1.4, 1.4, 1.4), UP = new Vector3(0, 1, 0), X = new Vector3(1, 0, 0), Z = new Vector3(0, 0, 1);
+  const part = rigidParts(solidMat, MAX_PARTS);
+  const put = (k: number, m: Matrix4) => { part[k]!.copy(m); };
+  const hide = (k: number) => { part[k]!.elements.fill(0); };
   /** Pose prim k at (x, y, z) heading `yaw` (+x forward), pitched about z, rolled about x, uniformly scaled. */
   const pose = (k: number, x: number, y: number, z: number, yaw: number, pitch = 0, roll = 0, scale = 1) => {
     Q.setFromAxisAngle(UP, yaw).multiply(Qa.setFromAxisAngle(Z, pitch)).multiply(Qa.setFromAxisAngle(X, roll));
@@ -256,16 +248,13 @@ export function createSeaLife(scene: Scene): SeaLife {
       const wing = gullWing(), body = gullBody();
       for (let i = 0; i < plan.gulls.length; i++) srcs.push(body, wing, wing);
       let total = 0;
-      prims = srcs.map((src) => { const p = { src, start: total }; total += src.count; return p; });
-      shown = prims.map(() => false);
-      pos = new Float32Array(total * 3); nrm = new Float32Array(total * 3);
-      const col = new Float32Array(total * 3);
-      prims.forEach((p) => col.set(p.src.col, p.start * 3));
+      for (const src of srcs) total += src.count;
+      const pos = new Float32Array(total * 3), nrm = new Float32Array(total * 3), col = new Float32Array(total * 3), ids = new Float32Array(total);
+      let start = 0;
+      srcs.forEach((src, k) => { pos.set(src.pos, start * 3); nrm.set(src.nrm, start * 3); col.set(src.col, start * 3); ids.fill(k, start, start + src.count); start += src.count; });
+      for (const m of part) m.elements.fill(0); // (hidden until posed)
       solidGeo = new BufferGeometry();
-      solidGeo.setAttribute('position', new Float32BufferAttribute(pos, 3).setUsage(DynamicDrawUsage));
-      solidGeo.setAttribute('normal', new Float32BufferAttribute(nrm, 3).setUsage(DynamicDrawUsage));
-      solidGeo.setAttribute('color', new Float32BufferAttribute(col, 3));
-      pos = solidGeo.getAttribute('position').array as Float32Array; nrm = solidGeo.getAttribute('normal').array as Float32Array; // (attributes copy what they are given: pose into their own arrays)
+      for (const [name, a, size] of [['position', pos, 3], ['normal', nrm, 3], ['color', col, 3], ['part', ids, 1]] as const) solidGeo.setAttribute(name, new Float32BufferAttribute(a, size));
       // Soft mesh: rings then shadows, all white with a per-vertex alpha (dark for the shadows).
       const nv = PUFF_BASE + PUFFS * PUFF_VERTS, idx: number[] = [];
       softCol = new Float32Array(nv * 4);
@@ -344,8 +333,8 @@ export function createSeaLife(scene: Scene): SeaLife {
         Q.setFromAxisAngle(UP, yaw).multiply(Qa.setFromAxisAngle(X, bank));
         put(k, M.compose(V.set(x, y, z), Q, ONE));
         for (const side of [0, 1]) {
-          const q2 = new Quaternion().copy(Q).multiply(Qa.setFromAxisAngle(X, side ? Math.PI - flap : flap));
-          put(k + 1 + side, M.compose(V.set(x, y, z), q2, ONE));
+          Qw.copy(Q).multiply(Qa.setFromAxisAngle(X, side ? Math.PI - flap : flap));
+          put(k + 1 + side, M.compose(V.set(x, y, z), Qw, ONE));
         }
       });
       // Fish shadows over the shallows: small soft ellipses circling inside their school.
@@ -359,7 +348,6 @@ export function createSeaLife(scene: Scene): SeaLife {
         for (let q = 0; q < 6; q++) { const ang = (q / 6) * TAU; put2(1 + q, Math.cos(ang) * f.size, Math.sin(ang) * f.size * 0.38, 0); }
         sh++;
       }
-      solidGeo.getAttribute('position').needsUpdate = true; solidGeo.getAttribute('normal').needsUpdate = true;
       softGeo.getAttribute('position').needsUpdate = true; softGeo.getAttribute('color').needsUpdate = true;
     },
     stats() {
@@ -371,7 +359,7 @@ export function createSeaLife(scene: Scene): SeaLife {
   };
   function clear() {
     for (const m of meshes) { group.remove(m); m.geometry.dispose(); }
-    meshes = []; solidGeo = null; softGeo = null; prims = []; shown = []; api.plan = null;
+    meshes = []; solidGeo = null; softGeo = null; api.plan = null;
     scene.remove(group);
   }
   return api;
