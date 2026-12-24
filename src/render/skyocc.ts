@@ -4,6 +4,7 @@ import { SEA, type Occupancy } from '../grid/occupancy';
 import { canopyRadius } from '../town/props';
 import { FLOOR_HEIGHT, SEA_Y, WATER_Y } from '../config';
 import { theme } from '../theme';
+import { withLite } from './lite';
 
 /**
  * Height-map occlusion (docs/visual-guide.md 4), no extra render pass: one top-down map of the island holds the ground height (red), the height of what stands there, lightly blurred (green) and widely
@@ -22,8 +23,8 @@ const uniforms = {
 uniforms.uSky.value.minFilter = uniforms.uSky.value.magFilter = LinearFilter;
 
 const f = (x: number) => x.toFixed(3);
-/** One ring of four taps at radius `r`, turned by `a`, reading channel `c`. */
-const ring = (r: number, a: number, c: 'g' | 'b') => [0, 1, 2, 3].map((k) => `o += skyTap(p, n, vec2(${f(r * Math.cos(a + (k * Math.PI) / 2))}, ${f(r * Math.sin(a + (k * Math.PI) / 2))})).${c};`).join('\n  ');
+/** One ring of `count` taps at radius `r`, turned by `a`, reading channel `c`, each counted `w` times. */
+const ring = (r: number, a: number, c: 'g' | 'b', count = 4, w = 1) => Array.from({ length: count }, (_, k) => { const t = a + (k * 2 * Math.PI) / count; return `o += ${f(w)} * skyTap(p, n, vec2(${f(r * Math.cos(t))}, ${f(r * Math.sin(t))})).${c};`; }).join('\n    ');
 const PARS = `uniform sampler2D uSky; uniform vec3 uSkyMap;
 /** How much of the sky the occluder seen at horizontal offset q takes: its elevation over the surface's own plane (so slopes and walls never darken themselves). */
 vec3 skyTap(vec3 p, vec3 n, vec2 q) {
@@ -36,9 +37,14 @@ vec3 skyTap(vec3 p, vec3 n, vec2 q) {
 }
 float skyOcc(vec3 p, vec3 n) {
   float o = 0.0;
-  ${ring(0.3, 0.3, 'g')}
-  ${ring(0.8, 1.1, 'b')}
-  ${ring(1.6, 0.7, 'b')}
+  if (uLite < 0.5) {
+    ${ring(0.3, 0.3, 'g')}
+    ${ring(0.8, 1.1, 'b')}
+    ${ring(1.6, 0.7, 'b')}
+  } else { /* five taps for the twelve, weighted to the same average darkening (measured over a generated town's ground and walls) */
+    ${ring(0.25, 1.9, 'g', 2, 2)}
+    ${ring(1.1, 0.9, 'b', 3, 8 / 3)}
+  }
   o = clamp(o * 0.17, 0.0, 1.0);
   vec4 t = texture2D(uSky, (p.xz - uSkyMap.xy) * uSkyMap.z);
   float crown = t.a * 0.6 * (1.0 - smoothstep(0.1, 1.1, p.y - (t.r * ${f(SPAN)} - ${f(LOW)})));
@@ -58,6 +64,7 @@ export function withSkyOcc<M extends Material>(m: M, water = false, ground = wat
   m.onBeforeCompile = (sh, r) => {
     before.call(m, sh, r);
     Object.assign(sh.uniforms, uniforms);
+    withLite(sh);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vSkyW;')
       .replace('#include <fog_vertex>', `#include <fog_vertex>

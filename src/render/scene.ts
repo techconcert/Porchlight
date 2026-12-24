@@ -8,6 +8,7 @@ import { LAND, type Grid } from '../grid/grid';
 import { makeSampler } from '../grid/terrain';
 import { theme } from '../theme';
 import { Plinth } from './plinth';
+import { lite } from './lite';
 import { createAurora } from './aurora';
 import { createMarsSky } from './marssky';
 import { createWaterSky, uw, withCaustics } from './underwater';
@@ -61,7 +62,8 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   const shadow = { half: -1, last: 0 };
   /** Quality (render/quality.ts): pixel ratio, shadow map size, and frames per shadow update. */
   let shadowEvery = 1, frameNo = 0;
-  function setQuality(ratio: number, size: number, every: number) {
+  function setQuality(ratio: number, size: number, every: number, liteOn = false) {
+    lite.value = liteOn ? 1 : 0; // (cheaper shading, render/lite.ts: a uniform, nothing recompiles)
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, ratio)); // (also redraws at the new size)
     if (sun.shadow.mapSize.x !== size) { sun.shadow.mapSize.set(size, size); sun.shadow.map?.dispose(); sun.shadow.map = null; shadow.last = 0; }
     shadowEvery = every;
