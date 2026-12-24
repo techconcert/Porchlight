@@ -30,7 +30,7 @@ const BAY_ROOFS = { deckShare: 0.3, rise: 1.25 };
 /** The Bay: a large merged block takes several roof and wall colours, one per parcel (town/palette.ts). (By id, as other worlds spread the Bay's build rules.) */
 const parcels = () => theme().id === 'bay';
 /** A chunk of quads: `lod` is its far copy (ground and tier 2, merged from the per-quad parts); `merge` marks it for re-merging. */
-interface Chunk { quads: number[]; lod: Mesh | null; merge?: boolean; /** The far copy draws its small parts (all of it) now; see `updateDetail`. */ full?: boolean }
+interface Chunk { quads: number[]; lod: Mesh | null; merge?: boolean; /** The far copy draws its small parts (all of it) now; see `updateDetail`. */ full?: boolean; /** Beyond the closest look: its small parts cast no shadow. */ coarse?: boolean }
 interface Anim { mesh: Mesh; t0: number; dur: number; add: boolean; cells: number[] }
 
 const baked = () => theme().palette.baked;
@@ -167,8 +167,17 @@ export class Town {
         this.chunks.push(c);
       }
       c.quads.push(q);
-      this.chunkOf[q] = this.chunks.indexOf(c);
     }
+    // Slivers at the grid's rim would cost two draw calls apiece (far copy and its shadow) for a few quads: they join the nearest full chunk.
+    const full = Math.max(...this.chunks.map((c) => c.quads.length)) / 2;
+    const centre = (c: Chunk) => [0, 1].map((a) => c.quads.reduce((sum, q) => sum + [0, 1, 2, 3].reduce((t, k) => t + grid.positions[grid.quads[q * 4 + k]! * 2 + a]!, 0) / 4, 0) / c.quads.length);
+    const big = this.chunks.filter((c) => c.quads.length >= full).map((c) => ({ c, at: centre(c) }));
+    for (const c of this.chunks.filter((c) => c.quads.length < full)) {
+      const [x, y] = centre(c), d = (at: number[]) => Math.hypot(at[0]! - x!, at[1]! - y!);
+      big.reduce((a, b) => (d(b.at) < d(a.at) ? b : a)).c.quads.push(...c.quads);
+      this.chunks.splice(this.chunks.indexOf(c), 1);
+    }
+    this.chunks.forEach((c, i) => { for (const q of c.quads) this.chunkOf[q] = i; });
     this.colourSig = new Int32Array(grid.vertexCount);
     this.tallAt = new Uint8Array(grid.vertexCount);
     this.vertexNeighbors = vertexNeighbors(grid);
@@ -768,6 +777,9 @@ export class Town {
     c.full = undefined;
     if (c.lod) {
       c.lod.receiveShadow = true; c.lod.castShadow = !theme().build.shells?.bareCells;
+      // away from the closest look, the far copy's small parts cast no shadow: their shadows do not show, and the shadow pass is the town's biggest cost
+      c.lod.onBeforeShadow = () => { if (c.coarse) geo.setDrawRange(0, core); };
+      c.lod.onAfterShadow = () => geo.setDrawRange(0, c.full === false ? core : Infinity);
       this.group.add(c.lod);
     } else geo.dispose();
   }
@@ -1004,6 +1016,7 @@ export class Town {
       const m = ch.lod; if (!m) continue;
       const bs = m.geometry.boundingSphere!, d = Math.hypot(bs.center.x - c.x, bs.center.y - c.y, bs.center.z - c.z) - bs.radius * 0.7;
       const full = d < TIERS.detail * (ch.full ? 1 + TIERS.hyst : 1 - TIERS.hyst);
+      ch.coarse = d > TIERS.r0;
       if (full !== ch.full || ch.full === undefined) { ch.full = full; m.geometry.setDrawRange(0, full ? Infinity : (m.geometry.userData.core as number)); }
     }
   }

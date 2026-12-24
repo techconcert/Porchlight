@@ -1,6 +1,6 @@
 import { theme } from '../theme';
+import { uiVars } from './sheet';
 
-const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 
 /**
  * Tube level picker (R13): a segmented control above the toolbar with one button per level (1 to `Theme.build.tubes.maxLevel`), shown only while the Road tool is chosen in a world with tubes.
@@ -14,13 +14,13 @@ export function createLevelPicker(parent: HTMLElement, onChange: (level: number)
   bar.id = 'levels';
   bar.setAttribute('role', 'group');
   bar.setAttribute('aria-label', rules.levelLabel ?? 'Level');
-  bar.style.cssText = `position:fixed;left:50%;bottom:calc(max(16px, env(safe-area-inset-bottom)) + 70px);transform:translateX(-50%);display:none;gap:2px;padding:2px 6px;border-radius:22px;align-items:center;background:color-mix(in srgb, ${hex(theme().palette.uiBg)} 82%, transparent);backdrop-filter:blur(6px);box-shadow:0 2px 10px rgb(60 40 20 / 18%);font:600 13px/1 system-ui,sans-serif;color:${hex(theme().palette.ui)};user-select:none`;
+  bar.style.display = 'none';
+  uiVars(bar);
   const label = document.createElement('span');
   label.textContent = rules.levelLabel ?? 'Level';
-  label.style.cssText = 'padding:0 8px';
   bar.appendChild(label);
   const buttons: HTMLButtonElement[] = [];
-  const apply = (l: number) => { current = l; buttons.forEach((b, i) => { b.setAttribute('aria-pressed', String(i + 1 === l)); b.style.background = i + 1 === l ? hex(theme().palette.hover) : 'transparent'; }); };
+  const apply = (l: number) => { current = l; buttons.forEach((b, i) => { b.setAttribute('aria-pressed', String(i + 1 === l)); }); };
   const select = (l: number) => { l = Math.min(Math.max(l, 1), rules.maxLevel); apply(l); onChange(l); };
   for (let l = 1; l <= rules.maxLevel; l++) {
     const b = document.createElement('button');
@@ -28,7 +28,6 @@ export function createLevelPicker(parent: HTMLElement, onChange: (level: number)
     b.dataset.level = String(l);
     b.textContent = String(l);
     b.title = `${rules.levelLabel ?? 'Level'} ${l}`;
-    b.style.cssText = 'width:40px;height:40px;border:0;border-radius:999px;color:inherit;font:inherit;cursor:pointer;touch-action:manipulation';
     b.addEventListener('click', () => select(l));
     buttons.push(b);
     bar.appendChild(b);

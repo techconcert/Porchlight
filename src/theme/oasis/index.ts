@@ -15,6 +15,7 @@ import { props, events } from './props';
 import { sites } from './sites';
 import { building, ground } from './kit';
 import { shells } from './shells';
+import { stories } from './stories';
 
 const sky: SkyKit = { kind: 'dome', keys: palette.skyKeys };
 /** Rolling dunes into the heat haze, running out of the land's own ground (`dunes`, render/surround.ts). No water of any kind beyond the island. */
@@ -35,4 +36,5 @@ export const oasisTheme: Theme = {
   build: { ...bayTheme.build, spires: false, chimney: { gable: 0, hip: 0 }, floorsAt, lane: { unpaved: true }, shells },
   props,
   sites,
+  stories,
 };

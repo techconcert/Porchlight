@@ -13,6 +13,7 @@ import { events } from './events';
 import { keeps } from './keeps';
 import { rules } from './rules';
 import { sites } from './sites';
+import { bayStories } from './stories';
 import { mobility, openSea, residents, sky, surround } from './parts';
 import { tools } from './tools';
 import { sound } from './sound';
@@ -40,4 +41,5 @@ export const bayTheme: Theme = {
   text,
   keeps,
   kit: { building: buildingTemplate, ground: groundTemplate, pier: pierTemplate, stilt: stiltTemplate },
+  stories: bayStories,
 };

@@ -4,6 +4,7 @@ import { WATERLINE } from '../grid/seabed';
 import type { Grid } from '../grid/grid';
 import { vertexNeighbors } from '../grid/grid';
 import type { Occupancy } from '../grid/occupancy';
+import { cross, segDist } from '../grid/segments';
 
 export const BRIDGE_MIN = 2, BRIDGE_MAX = 21, BRIDGE_W = 0.46;
 /** Steepest allowed mean slope of a span (rise over run). */
@@ -66,16 +67,7 @@ export function landingOk(grid: Grid, occ: Occupancy, v: number): boolean {
   return occ.buildable(v) && grid.terrain[v] === 0 && occ.floors(v) === 0 && !occ.hasRiver(v) && !occ.hasPier(v);
 }
 
-const cross = (ax: number, ay: number, bx: number, by: number, cx: number, cy: number, dx: number, dy: number): boolean => {
-  const o = (px: number, py: number, qx: number, qy: number, rx: number, ry: number) => Math.sign((qx - px) * (ry - py) - (qy - py) * (rx - px));
-  return o(ax, ay, bx, by, cx, cy) * o(ax, ay, bx, by, dx, dy) < 0 && o(cx, cy, dx, dy, ax, ay) * o(cx, cy, dx, dy, bx, by) < 0;
-};
-const segDist = (px: number, py: number, ax: number, ay: number, bx: number, by: number): number => {
-  const dx = bx - ax, dy = by - ay, t = Math.min(1, Math.max(0, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy || 1)));
-  return Math.hypot(px - ax - dx * t, py - ay - dy * t);
-};
-
-/** May a and b be joined by a bridge? Different islands, a clean span of a sensible length and slope, no house under its ends, not across another bridge. */
+/** May a and b be joined by a bridge? Different islands, a clean span of a sensible length and slope, no house under its ends, not across another bridge or a dock. */
 export function canBridge(grid: Grid, occ: Occupancy, isle: Int32Array, a: number, b: number): boolean {
   if (a === b || !landingOk(grid, occ, a) || !landingOk(grid, occ, b) || isle[a] === isle[b]) return false;
   const [ax, ay] = at(grid, a), [bx, by] = at(grid, b), len = Math.hypot(bx - ax, by - ay);
@@ -86,6 +78,7 @@ export function canBridge(grid: Grid, occ: Occupancy, isle: Int32Array, a: numbe
     const [cx, cy] = at(grid, br.a), [dx, dy] = at(grid, br.b);
     if (cross(ax, ay, bx, by, cx, cy, dx, dy)) return false;
   }
+  for (let v = 0; v < grid.vertexCount; v++) if (occ.hasPier(v) && occ.dockMeets(v, a, b)) return false;
   for (let v = 0; v < grid.vertexCount; v++) if (occ.floors(v) > 0) { const [x, y] = at(grid, v); if (segDist(x, y, ax, ay, bx, by) < 0.9) return false; }
   return true;
 }

@@ -11,10 +11,10 @@ const BIRD_R = 70, DUCK_R = 50, FISH_R = 35;
 
 /** Instance tints (multiply the baked colours): a little variety per bird. */
 const BIRD_TINT = [0xffffff, 0xffc8a8, 0xd8f0d0, 0xf0e0b0].map((h) => new Color(h));
-/** Ducks and birds are drawn a little larger than life, so they read from the play view. */
-const BIRD_SIZE = 1.15, DUCK_SIZE = 1.1;
+/** Birds are drawn at their model size, in proportion to people (docs/visual-guide.md 10a). */
+const BIRD_SIZE = 1, DUCK_SIZE = 1;
 /** How deep a swimming duck sits (its legs and belly under water). */
-const DRAUGHT = 0.042;
+const DRAUGHT = 0.026;
 
 /** Above this camera height (the play view) they are drawn light. */
 const LIGHT_ABOVE = 9;

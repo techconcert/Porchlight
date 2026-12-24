@@ -13,6 +13,7 @@ import { tradeKit } from './trades';
 import { mobility } from './mobility';
 import { residents } from './residents';
 import { props } from './props';
+import { wildwoodStories } from './stories';
 import { building, ground, stilt } from './kit';
 
 const sky: SkyKit = { kind: 'dome', keys: palette.skyKeys };
@@ -30,6 +31,7 @@ export const wildwoodTheme: Theme = {
   sites: undefined, // (the Bay's pots, nets, smokehouse and allotments are human work: no sites until the animals' own jobs)
   palette, sky, surround, openSea, sound, tools, text, keeps, ambience, mobility, residents, props,
   trades: tradeKit,
+  stories: wildwoodStories,
   kit: { ...bayTheme.kit, building, ground, stilt },
   build: { ...bayTheme.build, roofRise: bayTheme.build.roofRise * 0.6, spires: false, chimney: { gable: 0, hip: 0 }, floorsAt, plots: { max: 2, rare: 0.3 }, lane: { unpaved: true }, terraces: false, tiers: true },
   piers: { plain: true, dam: true },

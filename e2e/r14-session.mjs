@@ -76,7 +76,7 @@ async function session(world, vp) {
   const booted = async () => { await page.waitForFunction(() => window.porchlight, null, { timeout: 180000 }); await ratio(0.2); };
   const frames = (n = 2) => page.evaluate((n) => new Promise((r) => { const step = () => (n-- > 0 ? requestAnimationFrame(step) : r()); step(); }), n);
   const settle = async () => { await frames(2); await page.waitForTimeout(250); await frames(1); };
-  const layout = async (where) => { const l = await page.evaluate(LAYOUT); check(!l.length, `layout (${where}): ${l.slice(0, 3).join('; ')}`); };
+  const layout = async (where) => { await page.waitForTimeout(250); const l = await page.evaluate(LAYOUT); check(!l.length, `layout (${where}): ${l.slice(0, 3).join('; ')}`); };
 
   // ---- input
   const tap = (x, y) => (vp.touch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
@@ -85,6 +85,8 @@ async function session(world, vp) {
     if (!vp.touch) return page.mouse.click(x, y, { button: 'right' });
     await touches('touchStart', [[x, y]]); await page.waitForTimeout(800); await frames(1); await touches('touchEnd', []);
   };
+  /** A tap on the island beside an open panel: a phone's menu and weather panel are sheets from below that cover the middle of the screen. */
+  const tapOutside = async (sel) => { await page.waitForTimeout(250); const b = await page.locator(sel).boundingBox(); await (vp.touch ? tap(vp.width / 2, Math.min(vp.height / 2, b.y - 20)) : tap(20, vp.height / 2)); };
   const press = async (sel) => { const l = page.locator(sel).first(); await (vp.touch ? l.tap() : l.click()); };
 
   await page.goto(`http://localhost:${PORT}/?world=${world}`);
@@ -336,7 +338,7 @@ async function session(world, vp) {
   await press('#morebtn');
   check(!(await menuOpen()), 'the menu button did not close the menu');
   await openMenu();
-  await tap(20, vp.height / 2);
+  await tapOutside('#menu');
   check(!(await menuOpen()), 'a tap outside did not close the menu');
   if (!vp.touch) { await openMenu(); await page.keyboard.press('Escape'); check(!(await menuOpen()), 'Escape did not close the menu'); }
   const items = await page.$$eval('#menu button', (b) => b.map((x) => x.dataset.item));
@@ -351,13 +353,19 @@ async function session(world, vp) {
         check(await page.evaluate(() => window.porchlight.sky.picks.weather === 'rain' && window.porchlight.sky.picks.season === 'winter'), 'weather and season picks did not stick');
         await layout('weather panel');
         await press('#skypanel [data-pick="auto"]');
-        await tap(20, vp.height / 2);
+        await tapOutside('#skypanel');
         check(!(await page.locator('#skypanel').isVisible()), 'a tap outside did not close the weather panel');
         await page.evaluate(() => { window.porchlight.sky.picks.season = 'auto'; });
       }
     } else if (id === 'sound' || id === 'music') {
       check(await menuOpen(), `${id} closed the menu`);
       await press(`#menu-${id}`);
+      await press('#morebtn');
+    } else if (id === 'graphics') { // a setting that steps through its choices and leaves the menu open: round to where it was
+      const label = () => page.locator('#menu-graphics').textContent(), was = await label();
+      check(await menuOpen(), `${id} closed the menu`);
+      for (let i = 0; i < 4 && (i === 0 || (await label()) !== was); i++) await press('#menu-graphics');
+      check((await label()) === was, 'graphics did not come back round to where it was');
       await press('#morebtn');
     } else if (id === 'ideas') {
       await openMenu(); await press('#menu-ideas'); // and back on
@@ -387,21 +395,21 @@ async function session(world, vp) {
   await openMenu(); await press('#menu-reset'); await press('#menu-reset'); await settle();
   check((await houses()) === 0, 'Reset map left houses standing');
 
-  // ---- the world picker: Worlds, then the next world's card
+  // ---- the world picker: Worlds, then the next world's name
   const next = ALL[(ALL.indexOf(world) + 1) % ALL.length];
   await openMenu();
   await press('#menu-worlds');
-  await page.waitForSelector('#worlds .card', { timeout: 120000 });
+  await page.waitForSelector('#worlds .lbl', { timeout: 120000 });
   await page.waitForTimeout(600);
-  const cards = await page.$$eval('#worlds .card .name', (n) => n.map((x) => x.textContent));
+  const cards = await page.$$eval('#worlds .lbl', (n) => n.map((x) => x.textContent));
   check(cards.length === 9, `the picker shows ${cards.length} worlds`);
-  check(await page.evaluate(() => [...document.querySelectorAll('#worlds img')].every((i) => i.complete && i.naturalWidth > 0)), 'a picker card picture is missing');
+  check(await page.evaluate(() => [...document.querySelectorAll('#worlds img')].every((i) => i.complete && i.naturalWidth > 0)), 'the map picture is missing');
   const goBox = await page.locator('#worlds .go').boundingBox();
   check(goBox && goBox.y + goBox.height <= vp.height + 1 && goBox.x >= -1 && goBox.x + goBox.width <= vp.width + 1, 'the picker button is off screen');
   check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'the picker scrolls sideways');
   const name = await page.evaluate(async (id) => (await import('/src/theme/registry.ts')).WORLDS.find((w) => w.id === id).name, next);
-  const card = page.locator('#worlds .card', { has: page.locator('.name', { hasText: name }) });
-  await (vp.touch ? card.tap() : card.click());
+  await press(`#worlds .lbl[data-world="${next}"]`); // (selects it; Play takes us there)
+  await press('#worlds .go');
   await booted();
   await page.waitForFunction((n) => document.title === n, name, { timeout: 120000 }).then(() => checks++, () => check(false, `the picker did not take us to ${name}`));
 

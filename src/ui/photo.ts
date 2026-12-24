@@ -4,6 +4,8 @@ import type { createScene } from '../render/scene';
 import type { Clock } from '../sim/clock';
 import { theme } from '../theme';
 import type { GradeName } from '../theme/types';
+import { slop } from '../input/gesture';
+import { backStack } from './back';
 import { gradeParams, islandName, postcardLayout } from './photo-logic';
 
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
@@ -12,14 +14,13 @@ const GRADES: GradeName[] = ['none', 'golden', 'soft', 'dusk'];
 const BLUR = 0.010;
 /** Longest side of a saved picture (px). */
 const MAX_SIDE = 4096;
-const TAP_PX = 6;
 const RING_MS = 1600;
 const CAPTION_MAX = 60;
 
 const css = `
 body.photo #tools, body.photo #colours, body.photo #topright, body.photo #debug { display: none !important; }
 #photobtn svg { display: block; width: 20px; height: 20px; }
-#photobar { position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: none; flex-direction: column; align-items: stretch; gap: 2px; width: max-content; max-width: calc(100vw - 16px); padding: 4px; border-radius: 28px; background: color-mix(in srgb, var(--paper) 82%, transparent); backdrop-filter: blur(6px); box-shadow: 0 2px 10px rgb(60 40 20 / 18%); color: var(--ink); font: 600 13px/1 system-ui, sans-serif; user-select: none; -webkit-user-select: none; }
+#photobar { position: fixed; left: 50%; bottom: calc(max(16px, env(safe-area-inset-bottom)) + var(--kb, 0px)); transform: translateX(-50%); display: none; flex-direction: column; align-items: stretch; gap: 2px; width: max-content; max-width: calc(100vw - 16px); padding: 4px; border-radius: 28px; background: color-mix(in srgb, var(--paper) 82%, transparent); backdrop-filter: blur(6px); box-shadow: 0 2px 10px rgb(60 40 20 / 18%); color: var(--ink); font: 600 13px/1 system-ui, sans-serif; user-select: none; -webkit-user-select: none; }
 body.photo #photobar { display: flex; }
 #photobar .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px; }
 #photobar button { min-width: 56px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 22px; background: transparent; color: var(--ink); font: inherit; cursor: pointer; touch-action: manipulation; }
@@ -105,11 +106,13 @@ export function createPhoto({ view, clock, seed }: Options) {
     slider.value = String(clock.hour); out.textContent = clock.text;
     sync();
     document.body.classList.add('photo');
+    backStack().open('photo', exit);
   }
   function exit() {
     if (!active) return;
     active = false;
     document.body.classList.remove('photo');
+    backStack().closed('photo');
     pass?.release();
     view.controls.autoRotate = false;
     clock.speed = savedSpeed; clock.hour = savedHour;
@@ -128,7 +131,7 @@ export function createPhoto({ view, clock, seed }: Options) {
   canvas.addEventListener('pointerdown', (e) => { down = active && e.isPrimary ? { x: e.clientX, y: e.clientY, id: e.pointerId } : null; });
   canvas.addEventListener('pointerup', (e) => {
     const d = down; down = null;
-    if (!active || !d || d.id !== e.pointerId || Math.hypot(e.clientX - d.x, e.clientY - d.y) > TAP_PX) return;
+    if (!active || !d || d.id !== e.pointerId || Math.hypot(e.clientX - d.x, e.clientY - d.y) > slop(e.pointerType)) return;
     const r = canvas.getBoundingClientRect(), u = (e.clientX - r.left) / r.width, v = 1 - (e.clientY - r.top) / r.height;
     const dist = pass?.distanceAt(u, v) ?? -1, cam = view.camera;
     if (!(dist > 0) || dist > cam.far * 0.6) return; // (the sky is not a subject)

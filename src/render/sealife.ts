@@ -198,7 +198,7 @@ export function createSeaLife(scene: Scene): SeaLife {
   if (!hasOpenSea('seaLife')) return { group: new Group(), plan: null, set: () => null, update() {}, stats: () => ({ calls: 0, triangles: 0 }), dispose() {} };
   const group = new Group();
   const solidMat = new MeshLambertMaterial({ vertexColors: true });
-  const softMat = new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+  const softMat = new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
   const mats: Material[] = [solidMat, softMat];
   let meshes: Mesh[] = [], openRef: Plan | null = null;
   let prims: Prim[] = [], shown: boolean[] = [], pos: Float32Array = new Float32Array(0), nrm: Float32Array = new Float32Array(0), solidGeo: BufferGeometry | null = null;

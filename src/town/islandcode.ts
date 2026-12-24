@@ -33,6 +33,8 @@ export interface IslandState {
   grid: Grid;
   occ: Occupancy;
   planted: Map<number, 0 | 1 | 2>;
+  /** Story props by vertex (R15). */
+  stories?: Map<number, number>;
   /** Vertices of the player's fields (worlds with a Field tool; absent or empty elsewhere). */
   fields?: Set<number>;
   names: Map<number, string>;
@@ -154,7 +156,7 @@ function encodeAgainst(s: IslandState, gen: number): BitWriter {
   }
   const tubes = theme().build.tubes ? occ.tubeList() : [];
   const bridgeKey = (l: Occupancy['bridges']) => l.map((b) => `${b.a},${b.b},${+b.generated}`).join(';');
-  const edits = changed.length > 0 || s.planted.size > 0 || !!s.fields?.size || s.names.size > 0 || s.signs.size > 0 || tubes.length > 0 || bridgeKey(occ.bridges) !== bridgeKey(base.bridges);
+  const edits = changed.length > 0 || s.planted.size > 0 || !!s.fields?.size || s.names.size > 0 || s.signs.size > 0 || !!s.stories?.size || tubes.length > 0 || bridgeKey(occ.bridges) !== bridgeKey(base.bridges);
   const wideSeed = s.seed >= 2 ** SEED_BITS, wideGen = gen >= 2 ** GEN_BITS, id = s.world ?? activeWorld().id;
   if (id !== 'bay') { w.put(TAG, 5); w.put(WORLDS.findIndex((x) => x.id === id), 4); }
   if (grid.islands) w.put(TAG, 5); // (#203: a second escape marks the archipelago layout)
@@ -199,9 +201,11 @@ function encodeAgainst(s: IslandState, gen: number): BitWriter {
   list(s.planted, (k) => w.put(k, 2));
   list(s.names, (name) => { const b = new TextEncoder().encode(name); w.gamma(b.length); for (const x of b) w.put(x, 8); });
   list(s.signs, (t) => w.put(t, 6));
-  if (s.fields?.size || (tubes.length && theme().sites?.buildable)) list(new Map([...(s.fields ?? [])].map((v) => [v, 0] as const)), () => {}); // (a fifth list only when there are fields: every other code is unchanged; with tubes it is there, maybe empty, so the reader knows where they start)
-  if (tubes.length) list(new Map(tubes), (m) => w.put(m, theme().build.tubes!.maxLevel)); // (R13: a sixth list only in a world with tubes, only when there are some)
+  const props = !!s.stories?.size; // (the props come last: the lists before them are then there, maybe empty)
+  if (s.fields?.size || ((tubes.length || props) && theme().sites?.buildable)) list(new Map([...(s.fields ?? [])].map((v) => [v, 0] as const)), () => {}); // (a fifth list only when there are fields: every other code is unchanged; with tubes it is there, maybe empty, so the reader knows where they start)
+  if (tubes.length || (props && theme().build.tubes)) list(new Map(tubes), (m) => w.put(m, theme().build.tubes!.maxLevel)); // (R13: a sixth list only in a world with tubes, only when there are some)
   if (grid.islands) { w.gamma(occ.bridges.length + 1); for (const b of occ.bridges) { w.gamma(b.a + 1); w.gamma(b.b + 1); w.put(+b.generated, 1); } }
+  if (props) list(s.stories!, (i) => w.put(i, 4));
   return w;
 }
 
@@ -293,6 +297,8 @@ export function applyIsland(u: Unpacked, s: IslandState): void {
         occ.bridgeVersion++;
       }
     }
+    const kit = theme().stories;
+    if (kit && u.bits.slice(r.at).some((b) => b === 1)) list((v) => { const k = r.get(4); check((k & 7) < kit.props.length); (s.stories ??= new Map()).set(v, k); });
   } else check(occ.sound());
   check(u.bits.length - r.at < 5 && u.bits.slice(r.at).every((b) => b === 0)); // (only the padding of the last character is left)
   s.treeSeed = u.treeSeed;

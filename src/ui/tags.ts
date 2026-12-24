@@ -3,6 +3,7 @@ import { theme } from '../theme';
 import type { Building } from '../town/buildings';
 import { NAME_MAX, cleanName, entryOf, setEntry, storyOf } from '../town/names';
 import type { World } from '../world';
+import { showNote } from './finds';
 import { addCss, button, closeSheet, el, openSheet, uiVars } from './sheet';
 
 /** Where there is no hover (touch), the name stays this long after the finger lifts. */
@@ -30,13 +31,10 @@ export function createTags({ colours, world, hour, changed }: Options) {
   document.body.appendChild(tip);
 
   let on = false, px = 0, py = 0, timer = 0;
-  const toggle = button('', () => set(!on), { id: 'tagbtn', title: t.button.hint, ariaLabel: t.button.hint, hidden: true });
+  const toggle = button('', () => { set(!on); if (on && window.matchMedia('(hover: none)').matches) showNote(t.button.hint); }, { id: 'tagbtn', title: t.button.hint, ariaLabel: t.button.hint, hidden: true });
   toggle.innerHTML = t.button.icon; // (the theme's own svg)
   toggle.setAttribute('aria-pressed', 'false');
   colours.appendChild(toggle);
-  // The swatch bar (and so this button) and the level bar stay above the toolbar however many rows it wraps to on a phone.
-  const tools = document.getElementById('tools');
-  if (tools) new ResizeObserver(() => { for (const bar of [colours, document.getElementById('levels')]) if (bar) bar.style.bottom = `${window.innerHeight - tools.getBoundingClientRect().top + 8}px`; }).observe(tools); // (the tube level bar too: it lay under the toolbar on a phone)
   const set = (v: boolean) => { if (on && !v) closeSheet(); on = v; toggle.setAttribute('aria-pressed', String(v)); };
   colours.addEventListener('click', (e) => { if (!toggle.contains(e.target as Node)) set(false); }); // (picking a colour goes back to painting)
   for (const type of ['pointermove', 'pointerdown'] as const) window.addEventListener(type, (e) => { px = e.clientX; py = e.clientY; }, true);

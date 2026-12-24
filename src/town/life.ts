@@ -10,7 +10,7 @@ export type CoreAct = 'work-walk' | 'home-walk' | 'work-drive' | 'home-drive' | 
 export interface Actor { key: number; x: number; y: number; z: number; act: Act }
 
 /** Bubble icons. `chat` and `wave` are the greeting bubbles (#69). */
-export type Mood = 'cup' | 'bread' | 'zzz' | 'drop' | 'book' | 'flower' | 'note' | 'heart' | 'chat' | 'wave';
+export type Mood = 'cup' | 'bread' | 'zzz' | 'drop' | 'book' | 'flower' | 'note' | 'heart' | 'chat' | 'wave' | 'alarm' | 'happy' | 'question' | 'angry';
 
 /** Mood for an activity at an hour, or null when the activity has none. Pure: the same routine always reads the same. */
 export function moodOf(act: Act, hour: number): Mood | null {
@@ -25,7 +25,7 @@ export function moodOf(act: Act, hour: number): Mood | null {
 /** At most this many bubbles at once; one is tried every BUBBLE_EVERY game seconds and kept for BUBBLE_SECONDS; only residents within BUBBLE_RANGE (grid units) of the camera qualify. */
 export const MAX_BUBBLES = 6, BUBBLE_EVERY = 1.5, BUBBLE_CHANCE = 0.6, BUBBLE_SECONDS = [4, 6] as const, BUBBLE_RANGE = 24;
 
-export interface Bubble { key: number; icon: Mood; x: number; y: number; z: number; t: number; dur: number }
+export interface Bubble { /** A story scene's: larger from far away. */ big?: boolean; key: number; icon: Mood; x: number; y: number; z: number; t: number; dur: number; /** Stretches the fade distances (story scenes are watched from further off). */ range?: number }
 
 /** The bubbles currently shown. They follow their resident by key and end with their time or when the resident is gone. */
 export class Bubbles {

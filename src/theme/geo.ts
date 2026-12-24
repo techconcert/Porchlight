@@ -52,6 +52,9 @@ export class Builder {
   /** 1 while adding foliage: the leaf shader (render/foliage.ts) reads it as `aLeaf`. */
   leaf = 0;
   private leafOf: number[] = [];
+  /** How brightly the vertices added next shine by themselves (flames, embers, glowing caps): read by the story material as `aGlow`. */
+  glow = 0;
+  private glowOf: number[] = [];
   private groups = new Map<string, number>();
 
   get triangles() { return this.idx.length / 3; }
@@ -101,6 +104,7 @@ export class Builder {
       this.colr.push(c[0], c[1], c[2]);
       this.groupOf.push(gid);
       this.leafOf.push(this.leaf);
+      this.glowOf.push(this.glow);
       if (this.rig) this.rigOf.push(...this.rig(P[Math.floor(k / C)]![k % C]!));
     }
     for (let t = 0; t < tris.length; t += 3) {
@@ -133,6 +137,7 @@ export class Builder {
     g.setAttribute('color', new Float32BufferAttribute(this.colr, 3));
     g.setIndex(this.idx);
     if (this.leafOf.some((l) => l > 0)) g.setAttribute('aLeaf', new Float32BufferAttribute(this.leafOf, 1));
+    if (this.glowOf.some((l) => l > 0)) g.setAttribute('aGlow', new Float32BufferAttribute(this.glowOf, 1));
     if (this.rigOf.length && this.rigOf.length === n * 4) g.setAttribute('aRig', new Float32BufferAttribute(this.rigOf, 4));
     return g;
   }

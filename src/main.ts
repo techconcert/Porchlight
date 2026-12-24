@@ -1,5 +1,5 @@
 import { YARD } from './theme/yard';
-import { Raycaster, Vector2, Vector3 } from 'three';
+import { Raycaster, Vector2, Vector3, type InstancedMesh } from 'three';
 import { locateQuad, locateVertex, quadParams, vertexNeighbors, type Grid } from './grid/grid';
 import { makeWorldGrid } from './grid/worldgrid';
 import { breakIsland, raiseIsland } from './town/islands';
@@ -10,8 +10,10 @@ import { levelOfHit, vertexOfHit } from './grid/pick';
 import { SEA } from './grid/occupancy';
 import { liftTerrain } from './town/raise';
 import { createScene } from './render/scene';
-import { attachPointer } from './input/pointer';
+import { createQuality } from './render/quality';
+import { attachPointer, buzz } from './input/pointer';
 import { createToolbar } from './ui/tools';
+import { trackToolbar } from './ui/layout';
 import { createLevelPicker } from './ui/levels';
 import { createTubeClearance, createTubeView } from './render/tubes';
 import { createDomeView } from './render/domes';
@@ -19,6 +21,9 @@ import { createShellView } from './render/shells';
 import { clearGenerated, generateTown } from './town/generate';
 import { createClockPanel } from './ui/clock';
 import { createColourPicker } from './ui/colours';
+import { createPropTray } from './ui/props';
+import { StoryShow, clearStages, standY, type Standing } from './town/stories';
+import { createStories } from './render/stories';
 import { createPhoto } from './ui/photo';
 import { Clock } from './sim/clock';
 import { createCars, createPeds } from './render/figures';
@@ -32,7 +37,7 @@ import { createWildlife } from './render/wildlife';
 import { createOpenSea } from './render/opensea';
 import { createSeaLife } from './render/sealife';
 import { buildHabitat } from './town/wildlife';
-import { canPlant, clearYard, placeProps, prunePlanted } from './town/props';
+import { canPlant, canopyRadius, clearYard, placeProps, prunePlanted } from './town/props';
 import { buildSpots, gardenStand, gardenRoute } from './town/outdoors';
 import { createBays, createCrossings, createDebug } from './render/overlays';
 import { TownEvents } from './town/events';
@@ -72,6 +77,8 @@ import { createIdeas } from './ui/ideas';
 import { GEN_BITS, newSeed } from './town/islandcode';
 import { closeSheet } from './ui/sheet';
 
+// The iPhone and Android app (src/native/): saves are restored here, before anything reads them. Not in the web build.
+const native = import.meta.env.MODE === 'native' ? await (await import('./native')).boot() : null;
 // The theme is fixed at boot (src/theme/boot.ts): the world's loader is awaited and setTheme called here, before anything reads theme().
 // R9-WP-05: a cold load shows the splash and the picker first (skipped for direct `?world=` links, island links and automated browsers, see ui/worlds-flow.ts); the choice is stored and boot goes on in this page.
 const intro = await (async () => {
@@ -122,15 +129,22 @@ const eventsView = createEventsView(view.scene);
 const village = createVillageView(view.scene);
 /** Work sites on open land and the trodden paths to them (worlds with `Theme.sites`). */
 const sitesView = createSitesView(view.scene);
+/** Story props (R15 #220; worlds with `Theme.stories`). */
+const newShow = () => { const k = theme().stories; return k ? new StoryShow(w.stories, k.props, { grid: w.grid, occ: w.occ, nbrs, planted: w.planted }) : null; };
+let show = newShow();
+const storyView = createStories(view.scene, (x, y) => w.groundAt(x, y), (name, x, y, z) => sound.story(name, x, y, z));
 /** Set once the share panel exists (R8 #96). */
 let autosave = () => {};
 /** Trees, gardens and lamps from the current town (after any edit or reset); planted trees whose vertex got built on are forgotten. */
 const refreshProps = () => {
   autosave(); // (R8 #96 autosave: every edit, reset, generate and load ends here)
   const set = placeProps(w.grid, w.occ, nbrs, w.data.buildings, w.planted, w.treeSeed, w.data.siteVerts);
+  if (show) show.land.rocks = set.yard.filter((o) => o.kind === YARD.rock);
+  show?.sync();
   set.yard = clearYard(set.yard, [...w.data.sites.flatMap((s) => s.spots), ...set.gardens.map(gardenStand)]);
   sitesView.set(w.data.sites, w.groundAt);
-  prunePlanted(w.planted, set);
+  prunePlanted(w.planted, set); // (before the stages are cleared: a tree under a prop's stage is only put away)
+  clearStages(set, [...(show?.standing.values() ?? [])], { tall: theme().props.wild ? 1.5 : 0, crown: canopyRadius, small: theme().props.wild ? [YARD.flowers, YARD.tuft, YARD.fence] : [YARD.flowers, YARD.tuft], rock: YARD.rock });
   pruneEntries(w.occ, w.names); pruneEntries(w.occ, w.town.signs); // (#74)
   props.set(set);
   skyOcc.set({ grid: w.grid, occ: w.occ, trees: set.trees });
@@ -149,7 +163,7 @@ const refreshProps = () => {
 };
 /** Kind of the next planted tree: round, conifer, blossom in turn. */
 let nextTree: 0 | 1 | 2 = 0;
-const treeAt = (v: number) => canPlant(w.grid, w.occ, nbrs, props.items, v, w.data.siteVerts);
+const treeAt = (v: number) => !show?.at(v) && canPlant(w.grid, w.occ, nbrs, props.items, v, w.data.siteVerts);
 /** May the Field tool lay a strip field at v? Run the site placement with the new mark: it stands if the field is among the sites. */
 const fieldAt = (v: number) => !w.fields.has(v) && !!theme().sites?.buildable && placeSites(w.grid, w.occ, nbrs, w.data.walks, w.data.buildings, w.treeSeed, new Set(w.planted.keys()), new Set([...w.fields, v])).some((s) => s.mark === v);
 refreshProps();
@@ -174,7 +188,9 @@ const domesView = theme().build.domes ? createDomeView(view.scene) : null;
 /** Shell buildings (R14; worlds with `Theme.build.shells`). */
 const shellsView = theme().build.shells ? createShellView(view.scene, () => w.town) : null;
 const levels = createLevelPicker(document.body);
-const toolbar = createToolbar(document.body, (t) => { bridgeFrom = -1; levels.show(!!tubeRules && t === 'road'); colours.show(t === 'house' || t === 'shop' || t === 'paint'); tags.tool(t === 'paint'); refreshHover(); });
+const propTray = createPropTray(document.body, () => { if (show) refreshHover(); });
+const toolbar = createToolbar(document.body, (t) => { bridgeFrom = -1; propTray.show(t === 'props'); levels.show(!!tubeRules && t === 'road'); colours.show(t === 'house' || t === 'shop' || t === 'paint'); tags.tool(t === 'paint'); refreshHover(); });
+trackToolbar();
 // R7 #74: names and shop signs
 const tags = createTags({ colours: document.querySelector<HTMLElement>('#colours')!, world: () => w, hour: () => clock.hour, changed: () => { sound.chime('paint'); share.changed(); } });
 
@@ -188,6 +204,7 @@ function resetMap(seed?: number, grid?: Grid) {
   openSea.set(w.seed, w.grid, view.controls.maxDistance);
   seaLife.set(w.seed, w.grid, openSea.plan);
   nbrs = vertexNeighbors(w.grid);
+  show = newShow(); storyView.clear();
   events.clear();
   nextTree = 0;
   colours.reset();
@@ -219,9 +236,12 @@ function reland(v: number, up: boolean) {
   for (const [k, x] of old.planted) if (next.grid.terrain[k] === 0) next.planted.set(k, x);
   for (const [k, x] of old.names) next.names.set(k, x);
   for (const [k, x] of old.town.signs) next.town.signs.set(k, x);
+  for (const [k, x] of old.stories) next.stories.set(k, x);
   next.treeSeed = old.treeSeed;
   next.genSeed = old.genSeed;
   w = next;
+  nbrs = vertexNeighbors(w.grid);
+  show = newShow(); storyView.clear();
   view.setGrid(w.grid);
   weather.setGrid(w.grid);
   events.clear();
@@ -266,12 +286,14 @@ function bridgeTap(v: number) {
 }
 /** Generate: remove what the generator placed before (if anything) and fill the empty island with a new seeded town around the player's builds. */
 function generate(seed = newSeed(GEN_BITS)) { // (short seeds make short island codes, R8 #99)
-  clearGenerated(w.grid, w.occ);
-  generateTown(w.grid, w.occ, nbrs, seed);
+  clearGenerated(w.grid, w.occ, w.stories);
+  show?.sync();
+  generateTown(w.grid, w.occ, nbrs, seed, show?.reserved());
   w.treeSeed = seed;
   w.genSeed = seed;
   w.town.rebuildAll();
   refreshProps();
+  if (show?.scatter(seed)) refreshProps(); // (again: trees and lawn things make room)
   hovered = -1;
   refreshHover();
 }
@@ -282,6 +304,8 @@ view.weather.grade = weather.grade;
 const sky = createSkyPanel(topRight);
 const days = new Days();
 const sound = createSoundscape({ camera: view.camera, target: view.controls.target, world: () => w, hour: () => clock.hour, rain: () => (seasonAt(sky.picks.season, days.day) === 'winter' ? 0 : weather.now.rain) });
+const chime = sound.chime.bind(sound);
+sound.chime = (kind) => { buzz(); chime(kind); }; // (every edit chimes, so a finger's edit also shakes)
 const photo = createPhoto({ view, clock, seed: () => w.seed });
 
 // R7 #81 beach finds
@@ -297,6 +321,7 @@ autosave = share.changed;
 const book = createBook({ world: () => w, canvas: view.renderer.domElement }); // (#78)
 const ideas = createIdeas({ world: () => w, below: topRight, target: view.controls.target, hour: () => clock.hour, following: () => following >= 0, photo: () => photo.active }); // (#77)
 const mk = theme().keeps.menu.icons;
+const GRAPHICS_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="3"/><path d="M8 20h8M12 16v4"/></svg>';
 createMenu(topRight, [
   { id: 'sky', label: () => theme().ambience.text.button, icon: mk.weather, run: () => sky.toggle() },
   { id: 'generate', label: () => theme().text.generate.label, icon: mk.generate, run: () => generate(), confirm: true },
@@ -309,9 +334,26 @@ createMenu(topRight, [
   { id: 'share', label: () => theme().keeps.share.item, icon: mk.share, run: () => share.openShare() },
   { id: 'load', label: () => theme().keeps.share.loadItem, icon: mk.load, run: () => share.openLoad() },
   { id: 'ideas', label: () => (ideas.off ? theme().keeps.ideas.off : theme().keeps.ideas.on), icon: mk.ideas, run: () => { ideas.toggle(); closeSheet(); } },
+  { id: 'graphics', label: () => `Graphics: ${quality.choice[0]!.toUpperCase()}${quality.choice.slice(1)}`, icon: GRAPHICS_ICON, run: () => quality.cycle(), keepOpen: true },
   // R9-WP-05: save the town and go back to the picker (a fresh page, so the next world boots clean)
-  { id: 'worlds', label: () => 'Worlds', icon: WORLDS_ICON, run: () => void share.flush().then(() => location.assign(pickerUrl(location.href))) },
+  { id: 'worlds', label: () => 'Worlds', icon: WORLDS_ICON, run: () => void share.flush().then(() => window.setTimeout(() => location.assign(pickerUrl(location.href)), 150)) }, // (after the menu's history entry is gone)
 ]);
+
+// Quality and rest (#233). A phone draws at most 30 frames a second.
+const phone = matchMedia('(pointer: coarse)').matches;
+const tiers = { r0: config.TIERS.r0, r1: config.TIERS.r1, cap0: config.TIERS.cap0, cap1: config.TIERS.cap1 };
+const quality = createQuality((l) => {
+  view.setQuality(l.ratio, l.shadow, l.shadowEvery);
+  for (const k of ['r0', 'r1', 'cap0', 'cap1'] as const) config.TIERS[k] = tiers[k] * l.detail; // (taken up at the next camera move or edit)
+}, phone ? 1000 / 30 : 1000 / 60);
+/** The first `crowd` share of a list of people; the one being followed always stays. */
+function* some<T extends { key?: number }>(all: Iterable<T>, size: number): Iterable<T> {
+  let left = Math.ceil(size * quality.levers.crowd);
+  for (const p of all) if (left-- > 0 || (p.key !== undefined && p.key === following)) yield p;
+}
+let pointers = 0, lastInput = 0;
+for (const [type, d] of [['pointerdown', 1], ['pointerup', -1], ['pointercancel', -1]] as const) window.addEventListener(type, () => { pointers = Math.max(0, pointers + d); }, true);
+for (const type of ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'keydown'] as const) window.addEventListener(type, () => { lastInput = performance.now(); }, { capture: true, passive: true });
 
 const ray = new Raycaster();
 const ndc = new Vector2();
@@ -381,6 +423,8 @@ function refreshHover() {
     if (toolbar.tool === 'lower' && w.grid.terrain[hovered] !== 0) return view.setHover(-1, 0);
     return view.setHover(hovered, g, g + 0.14);
   }
+  if (toolbar.tool === 'props') return view.setHover(show?.canAdd(hovered, propTray.index) ? hovered : -1, 0, 0.12, true);
+  if (toolbar.tool === 'demolish' && show?.at(hovered)) return view.setHover(hovered, 0, 0.12, true);
   if (toolbar.tool === 'field') return view.setHover(fieldAt(hovered) ? hovered : -1, 0, 0.12, true);
   if (toolbar.tool === 'tree') return view.setHover(treeAt(hovered) ? hovered : -1, 0, 0.12, true); // warm where a tree can go, nothing where it cannot
   if (toolbar.tool === 'raise' || toolbar.tool === 'lower') return view.setHover(toolbar.tool === 'raise' ? (occ.canRaise(hovered) ? hovered : -1) : (occ.canLower(hovered) ? hovered : -1), 0, 0.12, true);
@@ -400,6 +444,7 @@ function refreshHover() {
 /** Birds near an edit take off. */
 const scatter = (v: number) => w.wildlife.scatter(w.grid.positions[v * 2]!, w.grid.positions[v * 2 + 1]!);
 const remove = (v: number) => {
+  if (show?.remove(v)) { sound.chime('demolish'); refreshProps(); return refreshHover(); } // a story prop goes first, its scene with it
   if (w.occ.removeBridges((b) => b.a === v || b.b === v)) { w.data.invalidate(); sound.chime('demolish'); share.changed(); return refreshHover(); } // a bridge goes at either of its ends
   const marks = fieldMarksAt(w.data.sites, v);
   if (marks.length) { for (const m of marks) w.fields.delete(m); w.data.invalidate(); sound.chime('demolish'); refreshProps(); return refreshHover(); } // a field the player laid out goes with one click
@@ -444,10 +489,10 @@ const startFollow = (key: number) => {
 };
 window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && following >= 0) stopFollow(); });
 /** The resident whose figure is within FOLLOW_PICK px of a screen point (nearest on screen), or -1. */
-const FOLLOW_PICK = 30;
-function residentAt(clientX: number, clientY: number): number {
+const FOLLOW_PICK = 30, FOLLOW_TOUCH = 36;
+function residentAt(clientX: number, clientY: number, radius = FOLLOW_PICK): number {
   const r = view.renderer.domElement.getBoundingClientRect(), p = new Vector3();
-  let best = -1, bd = FOLLOW_PICK;
+  let best = -1, bd = radius;
   for (const a of w.peds.actors()) {
     p.set(a.x, 0.07 + a.z + 0.14, -a.y).project(view.camera);
     if (p.z > 1) continue;
@@ -457,12 +502,28 @@ function residentAt(clientX: number, clientY: number): number {
   return best;
 }
 
+/** The standing story prop drawn within 36 px of a screen point. */
+function propAt(clientX: number, clientY: number): Standing | undefined {
+  const r = view.renderer.domElement.getBoundingClientRect(), p = new Vector3();
+  let best: Standing | undefined, bd = 36;
+  for (const s of show?.standing.values() ?? []) {
+    p.set(s.spot.x, standY(show!.land, s.spot.x, s.spot.z, w.groundAt) + 0.25, s.spot.z).project(view.camera);
+    const d = Math.hypot(((p.x + 1) / 2) * r.width + r.left - clientX, ((1 - p.y) / 2) * r.height + r.top - clientY);
+    if (p.z < 1 && d < bd) { bd = d; best = s; }
+  }
+  return best;
+}
+
 attachPointer({
   dom: view.renderer.domElement,
   pick,
-  tap(x, y) {
+  ...view.gestures,
+  holds: () => !photo.active,
+  tap(x, y, touch) {
     if (!photo.active && beachFinds.tap(x, y)) return true; // (#81)
-    const k = residentAt(x, y);
+    const prop = !photo.active && toolbar.tool !== 'demolish' && toolbar.tool !== 'props' ? propAt(x, y) : undefined;
+    if (prop) { show!.play(prop.v); return true; } // (R15: a tap plays its scene; nothing more while it runs)
+    const k = residentAt(x, y, touch ? FOLLOW_TOUCH : FOLLOW_PICK);
     if (k >= 0) { startFollow(k); return true; }
     if (following < 0) return false;
     stopFollow(); // (clicking empty ground stops following and does not build)
@@ -483,6 +544,10 @@ attachPointer({
     const tool = toolbar.tool;
     if (tool === 'paint' && tags.active) return tags.edit(v);
     if (tool === 'paint') { if (occ.floors(v) > 0) { w.town.paintBuilding(v, colours.family); sound.chime('paint'); share.changed(); } return refreshHover(); }
+    if (tool === 'props') {
+      if (show?.add(v, propTray.index)) { sound.chime('tree'); refreshProps(); }
+      return refreshHover();
+    }
     if (tool === 'field') {
       if (fieldAt(v)) { w.fields.add(v); w.data.invalidate(); refreshProps(); sound.chime('field'); }
       return refreshHover();
@@ -501,8 +566,19 @@ attachPointer({
   onRemove: (v) => photo.active || (toolbar.tool === 'raise' || toolbar.tool === 'lower' ? lift(v, toolbar.tool === 'lower') : remove(v)), // (right-click or long-press: the inverse of the tool)
 });
 
+// Lock, call or app switch in the app: stop the picture, the sound and the music, and save.
+native?.attach({
+  pause: () => { void sound.engine?.ctx.suspend(); sound.engine?.track?.pause(); void share.flush(); },
+  resume: () => { document.dispatchEvent(new Event('visibilitychange')); }, // (the sound's own way back)
+});
 let lastNow = 0, ringTown: unknown = null, ringVersion = -1, warm = 0; // 0 shaders not asked for, 1 compiling, 2 ready
 view.renderer.setAnimationLoop((now) => {
+  if (document.hidden || native?.held) return;
+  // Paused and untouched: 10 frames a second are enough for the water. (Not in an automated browser, which stops the clock for pictures.)
+  const resting = !navigator.webdriver && clock.speed === 0 && pointers === 0 && now - lastInput > 10_000;
+  const gap = now - lastNow;
+  if (gap < (resting ? 95 : phone && !navigator.webdriver ? 31 : 0)) return;
+  if (!resting) quality.frame(gap, pointers > 0);
   const dtMs = Math.min(now - lastNow, 100);
   clock.update(dtMs);
   sound.update(now);
@@ -540,6 +616,7 @@ view.renderer.setAnimationLoop((now) => {
     beachFinds.prune(); // (#81)
   }
   w.peds.season = season;
+  w.peds.around.keep = show?.keepOut() ?? [];
   w.peds.update(clock.hour, (dtMs / 1000) * clock.speed);
   w.traffic.update((dtMs / 1000) * clock.speed);
   book.update((dtMs / 1000) * clock.speed); // (#78)
@@ -554,12 +631,13 @@ view.renderer.setAnimationLoop((now) => {
   if (shellsView) { shellsView.sync(w.grid, w.occ); shellsView.update(view.camera, light.home); }
   village.update(view.camera.position, now / 1000, { town: w.town, hour: clock.hour, season });
   sitesView.update(view.camera.position, season, clock.hour);
-  figures.draw(w.peds.walkers.values(), w.peds.outdoors.outings, w.peds.strolls.walkers, events.guests, w.peds.crew.workers, w.peds.around.list);
+  if (quality.levers.crowd === 1) figures.draw(w.peds.walkers.values(), w.peds.outdoors.outings, w.peds.strolls.walkers, events.guests, w.peds.crew.workers, w.peds.around.list);
+  else figures.draw(some(w.peds.walkers.values(), w.peds.walkers.size), w.peds.outdoors.outings, w.peds.strolls.walkers, [...some(events.guests, events.guests.length)], w.peds.crew.workers, [...some(w.peds.around.list, w.peds.around.list.length)]);
   glows.set(figures.mesh.lanterns, light.home);
   for (const e of w.peds.greet.events.splice(0)) { const a = w.peds.actor(e.key); if (a) bubbles.add(a, e.icon, e.dur); }
   for (const e of events.takeBubbles()) { const a = events.actor(e.key); if (a) bubbles.add(a, e.icon, e.dur); }
   bubbles.update((dtMs / 1000) * clock.speed, clock.hour, (k) => (k < 0 ? events.actor(k) : w.peds.actor(k)), () => w.peds.actors(), [view.controls.target.x, -view.controls.target.z]);
-  bubbleView.draw(bubbles.list);
+  bubbleView.draw(storyView.bubbles.length ? [...storyView.bubbles, ...bubbles.list] : bubbles.list);
   if (following >= 0) {
     const p = w.peds.where(following);
     if (!p) stopFollow();
@@ -569,9 +647,16 @@ view.renderer.setAnimationLoop((now) => {
   carMeshes.setNight(light.home);
   w.wildlife.update(Math.min(dtMs / 1000, 0.1) * clock.speed, clock.hour);
   wild.draw(w.wildlife);
+  if (quality.levers.crowd < 1) for (const m of wild.group.children as InstancedMesh[]) m.count = Math.ceil(m.count * quality.levers.crowd);
   props.update(view.camera.position.x, view.camera.position.y, view.camera.position.z);
   props.setNight(light.home);
   beachFinds.update(dtMs / 1000, now / 1000); // (#81)
+  if (show) { // (R15: the scene clock pauses with the game clock but keeps its own speed)
+    const dt = clock.speed > 0 ? dtMs / 1000 : 0, cam = view.camera.position;
+    const wet = weather.now.rain > 0.2, kind = wet ? (snow > 0.5 ? 'snow' : 'rain') : 'clear'; // (the game has no wind of its own: a clear sky counts as windy too)
+    show.update(dt, { hour: clock.hour, season, weather: kind, near: (s) => Math.hypot(cam.x - s.x, cam.y, cam.z - s.z) < 60 });
+    storyView.update(show, season, cam, dt);
+  }
   if (ferryTown !== w.town || ferryVersion !== w.town.version) { ferryTown = w.town; ferryVersion = w.town.version; if (ferry.refresh(w.grid, w.occ)) showNote(theme().ferry.note); } // (#82)
   ferry.update((dtMs / 1000) * clock.speed, now / 1000); // (#82)
   if (w.peds.occupiedChanged) { w.peds.occupiedChanged = false; w.town.setHomeOccupied(w.peds.occupied); pools.touch(); }
@@ -591,7 +676,22 @@ const project = (v: number, y = 0): [number, number] => {
 };
 
 if (import.meta.env.DEV) {
-  const handle = { weather, sky, days, events, eventsView, village, sitesView, tags, share, book, ideas, sound, photo, bubbles, follow: { start: startFollow, stop: stopFollow, get key() { return following; }, residentAt }, openSea, seaLife, colours, config, wild, ray, V3: Vector3, figures, carMeshes, props, debug, view, toolbar, renderer: view.renderer, project, pick, resetMap, generate, edit: (v: number, mode: 'add' | 'remove', fn: () => boolean) => w.town.edit(v, mode, fn, performance.now()), clock };
+  const stories = {
+    get list() { return [...(show?.standing.values() ?? [])].map((s) => ({ v: s.v, i: s.i, id: s.prop.id, length: s.prop.length, t: s.t, x: s.spot.x, z: s.spot.z, yaw: s.spot.yaw, entry: s.spot.entry, y: standY(show!.land, s.spot.x, s.spot.z, w.groundAt) })); },
+    props: () => theme().stories?.props.map((p) => ({ id: p.id, length: p.length, where: p.where })) ?? [],
+    add: (v: number, i: number) => { const ok = !!show?.add(v, i); if (ok) refreshProps(); return ok; },
+    /** Put prop i near the middle, in open sight and apart from the others (`StoryShow.find`); returns the vertex or -1. */
+    place: (i: number) => {
+      const p = w.grid.positions, far = (v: number) => Math.hypot(p[v * 2]!, p[v * 2 + 1]!);
+      const v = show?.find(Array.from({ length: w.grid.vertexCount }, (_, k) => k).sort((a, b) => far(a) - far(b)), i) ?? -1;
+      return v >= 0 && stories.add(v, i) ? v : -1;
+    },
+    play: (v: number) => !!show?.play(v),
+    hold: (v: number, t: number) => !!show?.hold(v, t),
+    remove,
+    triangles: () => storyView.triangles(),
+  };
+  const handle = { stories, weather, sky, days, events, eventsView, village, sitesView, tags, share, book, ideas, sound, photo, bubbles, follow: { start: startFollow, stop: stopFollow, get key() { return following; }, residentAt }, openSea, seaLife, colours, config, wild, ray, V3: Vector3, figures, carMeshes, props, debug, view, toolbar, renderer: view.renderer, project, pick, resetMap, generate, edit: (v: number, mode: 'add' | 'remove', fn: () => boolean) => w.town.edit(v, mode, fn, performance.now()), clock };
   for (const k of ['grid', 'occ', 'town', 'data', 'peds', 'traffic', 'planted', 'fields', 'wildlife', 'seed', 'genSeed', 'treeSeed', 'names'] as const) Object.defineProperty(handle, k, { get: () => w[k], enumerable: true });
   Object.assign(window, { porchlight: handle });
   Object.assign(handle, { beachFinds }); // (#81)
@@ -599,3 +699,23 @@ if (import.meta.env.DEV) {
 }
 
 intro?.done(); // (R9-WP-05) the scene is built: the picker fades away
+
+// A phone may take the graphics memory away (#233). Restoring every buffer in place is not worth trusting: save, and reload into the same world and view.
+const CAM_KEY = 'porchlight.camera';
+const kept = sessionStorage.getItem(CAM_KEY);
+if (kept) {
+  sessionStorage.removeItem(CAM_KEY);
+  const [p, t] = JSON.parse(kept) as [number[], number[]];
+  view.camera.position.fromArray(p);
+  view.controls.target.fromArray(t);
+  view.controls.update();
+}
+view.renderer.domElement.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault();
+  view.renderer.setAnimationLoop(null);
+  sessionStorage.setItem(CAM_KEY, JSON.stringify([view.camera.position.toArray(), view.controls.target.toArray()]));
+  const url = new URL(location.href);
+  url.searchParams.set('world', activeWorld().id);
+  url.hash = '';
+  void share.flush().finally(() => location.replace(url));
+});

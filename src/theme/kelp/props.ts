@@ -1,6 +1,7 @@
 // Kelp Hollow props (R13 #138 #143 first pass): nothing of the Bay's gardens survives. Glow lamps (a glass-free pod lamp on a steel stalk) in place of street lamps, a fringe of sea grass and pebbles in place of fences, floats and
 // cargo boxes, sea-grass and rock patches in place of garden beds, anemone clusters in place of flowers, a steel seat, a sealed tank for the pond and fountain, a marked sub bay, and kelp stalks, sea fans and coral heads that
 // stand in for trees. Same builder contract as the Bay's (src/theme/bay/props.ts); a person is 0.26 tall.
+import { CAR_W } from '../../config';
 import { Builder, V, col, mulc, rnd, roundRect, circleSec, sweep, blob, beam } from '../geo';
 import type { DecorKind, DecorKit, EventKit, PropKit, TreeKind } from '../types';
 import { events as bayEvents } from '../bay/events';
@@ -11,7 +12,7 @@ import { vents } from './vents';
 import { reefStyle, kelpStand, staghorn, seaFan } from './reef';
 
 const bayProps = bayTheme.props;
-const reg = col(0x7a8a86), printedD = col(0x8a9a94), alu = col(0xe8f4f6), aluD = col(0x5f6b73), white = col(0xe8f4f6), orange = col(0xff7aa8), panel = col(0x2e7d7a), rockC = col(0x7e8c86), lampC = col(0xffd9a0);
+const printedD = col(0x8a9a94), alu = col(0xe8f4f6), aluD = col(0x5f6b73), white = col(0xe8f4f6), orange = col(0xff7aa8), panel = col(0x2e7d7a), rockC = col(0x7e8c86), lampC = col(0xffd9a0);
 
 /** A glow lamp on a short steel stalk (about 0.4 high): a ballast stone, a thin stalk, a rounded translucent pod; the glow is warm (the only warm light in the water). Returns the halo position. */
 function padLight(b: Builder, g: Builder, x: number, z: number): V {
@@ -97,14 +98,13 @@ function tank(b: Builder, _w: Builder, r: number, h: number): void {
 }
 const pond = (b: Builder, w: Builder): void => tank(b, w, 0.34, 0.14);
 const fountain = (b: Builder, w: Builder): void => tank(b, w, 0.2, 0.2);
-/** A rover bay in place of the parking bay (bay frame: x along the bay, z towards the road, y up; the verge side is -z): a berm at the back and a charging post with a cable, and an orange marker at each end. */
+/** A sub bay in place of the parking bay (bay frame: x along the bay, z towards the road, y up; the verge side is -z): a charging post and an orange marker at each end, all just off the lane, so nothing lies under a parked sub. */
 function bay(b: Builder, seed: number): void {
-  const zs = -0.1, flip = rnd(seed, 2) < 0.5 ? 1 : -1;
-  sweep(b, [[-0.32, 0.0, zs], [0, 0.035, zs], [0.32, 0.0, zs]], roundRect(0.1, 0.06, 0.025, 1), (t) => mulc(reg, 0.9 + 0.15 * rnd(Math.round(t * 10), 7)), { up: [0, 1, 0], round: 0.7, scale: (t) => 0.7 + 0.5 * Math.sin(Math.PI * t) });
+  const zs = -0.75 * CAR_W - 0.01, flip = rnd(seed, 2) < 0.5 ? 1 : -1;
   const cx = 0.2 * flip;
-  sweep(b, [[cx, 0, zs + 0.08], [cx, 0.1, zs + 0.08], [cx, 0.18, zs + 0.08]], roundRect(0.04, 0.04, 0.015, 1), () => white, { up: [1, 0, 0], round: 0.5 });
-  blob(b, [cx, 0.19, zs + 0.1], [0.012, 0.012, 0.012], () => orange, { rows: 2, cols: 5 });
-  for (const sx of [-0.33, 0.33]) sweep(b, [[sx, 0.0, zs + 0.12], [sx, 0.07, zs + 0.12]], circleSec(0.01, 5), () => orange, { up: [1, 0, 0], round: 0.4 });
+  sweep(b, [[cx, 0, zs], [cx, 0.1, zs], [cx, 0.18, zs]], roundRect(0.04, 0.04, 0.015, 1), () => white, { up: [1, 0, 0], round: 0.5 });
+  blob(b, [cx, 0.19, zs + 0.02], [0.012, 0.012, 0.012], () => orange, { rows: 2, cols: 5 });
+  for (const sx of [-0.33, 0.33]) sweep(b, [[sx, 0.0, zs], [sx, 0.07, zs]], circleSec(0.01, 5), () => orange, { up: [1, 0, 0], round: 0.4 });
 }
 
 // ---------------------------------------------------------------------------------------------- trees: kelp, sea fans and coral heads

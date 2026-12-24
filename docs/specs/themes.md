@@ -4,7 +4,7 @@ A world is a registry entry, a theme folder and a lazy chunk. The engine (grid, 
 
 ## What a world is
 
-1. **Registry entry** in `src/theme/registry.ts` (`WORLDS`): `id` (a `WorldId` union member), working `name`, `pitch`, three `highlights`, `status` (`playable` or `comingSoon`), card `art` path, `accent` colour, optional `music: { title, file }`, `load` (a dynamic import returning the `Theme`), and the optional flags `locked` and `dev`. A coming soon world has no `load`. Names, pitches and tracks are data: renaming is a one-line change, nothing else holds a literal.
+1. **Registry entry** in `src/theme/registry.ts` (`WORLDS`): `id` (a `WorldId` union member), working `name`, `pitch` (one sentence, at most 60 characters), `status` (`playable` or `comingSoon`), `accent` colour, optional `music: { title, file }`, `load` (a dynamic import returning the `Theme`), and the optional flags `locked` and `dev`. A coming soon world has no `load`. Names, sentences and tracks are data: renaming is a one-line change, nothing else holds a literal.
 2. **Theme folder** `src/theme/<id>/` with an `index.ts` exporting the `Theme`. The Bay is `src/theme/bay/` (`bayTheme`); the developer-only proof world is `src/theme/proof/`.
 3. **Lazy chunk**: `load: () => import('./<id>').then((m) => m.<id>Theme)`. Each world is its own chunk, so the first load carries only the chosen world.
 
@@ -57,7 +57,7 @@ The Bay's `index.ts` shows the assembly: one object literal naming every field.
 
 - Per world, in localStorage under `porchlight.<world>.<name>` (`slot(name)` in `src/saves.ts`): `town` (autosave), `book` (memory book), `ideas`, `finds.<seed>`. Global keys stay global: sound, music, volumes, weather, season, and `porchlight.world`.
 - `migrateLegacy()` runs after boot and moves the Release 8 keys (`porchlight.town`, `.book`, `.ideas`, `.finds.<seed>`) into the Bay's slot: copy, read back, then remove the old key; a different existing value leaves the old key alone.
-- Island codes (`src/town/islandcode.ts`): Bay codes carry no world tag and are byte-identical to Release 8. A code for any other world starts with an escape (5 bits `00100`) then a 4-bit index of the world in `WORLDS`, then the normal header. Old base32 and `PL1` codes load into the Bay. A code of another world reloads into that world if playable, else opens its detail sheet.
+- Island codes (`src/town/islandcode.ts`): Bay codes carry no world tag and are byte-identical to Release 8. A code for any other world starts with an escape (5 bits `00100`) then a 4-bit index of the world in `WORLDS`, then the normal header. Old base32 and `PL1` codes load into the Bay. A code of another world reloads into that world if playable, else says it is coming soon.
 - **The order of `WORLDS` is a contract: append only.** The index is baked into players' codes. Never reorder or delete an entry; `proof` is last for this reason.
 
 ## Work sites
@@ -93,7 +93,7 @@ Engine feature for stacked walkways (R13; Kelp Hollow uses it, #140 #141). It is
 
 Start with a recolour (this is what `src/theme/proof/index.ts` does, on top of the Bay).
 
-1. **Registry**: add the id to `WorldId`, append an entry to `WORLDS` (fill the data; set `status: 'playable'` and a `load`; add `dev: true` while testing so it needs `?worlds=all` and stays out of the picker). Put card art at `public/art/worlds/<id>.webp` and `<id>@2x.webp`.
+1. **Registry**: add the id to `WorldId`, append an entry to `WORLDS` (fill the data; set `status: 'playable'` and a `load`; add `dev: true` while testing so it needs `?worlds=all` and stays out of the picker). Give it a place on the world map (`places` of both pictures and `GRID` in `src/ui/worldmap.ts`, and on `public/art/map.webp` and `map-portrait.webp`: [world_map_creation_spec.md](world_map_creation_spec.md)).
 2. **Folder**: create `src/theme/<id>/index.ts` that imports `bayTheme` and exports `{ ...bayTheme, id: '<id>', palette, ... }`. Every field you do not override is the Bay's.
 3. **Recolour**: build a `Palette` from `bayTheme.palette`: new `wallFamilies`, `roofColours` (and `roofs`), `skyKeys` (reflected in `sky: { kind: 'dome', keys }`), `ground`, `cars`, `coats`, and `baked` (`wall` and `roof` arrays must match the family counts; hue-turning the Bay's values looks garish, hand-pick). Set `colourExclusions` to match your names.
 4. **Props and words**: override `props` (keep `treeSizes` and the kinds), `text`, `keeps`, `tools` (labels, icons, `hidden`), `ambience.text`, `trades`. Add a `mobility` list and `residents.acts` with hours, a mood, a sentence and an optional hand prop. Write a `sound` recipe (filter the Bay's layers, add your own).
@@ -115,7 +115,7 @@ Acceptance for a recolour world: steps 1 to 3 with `?world=<id>&worlds=all` boot
 
 Copy into the world's milestone and tick each:
 
-- [ ] Registry data: id, name, pitch, three highlights, status, accent, art (1x and 2x), `load`, appended last
+- [ ] Registry data: id, name, sentence, status, accent, `load`, appended last; its place on the world map
 - [ ] Palette and light: wall and roof families, exclusions, ground, `baked`, sky keys by hour, photo grades
 - [ ] Sky kind (`dome`, or implement a stub)
 - [ ] Surround kind (`sea`, `plain`, or implement a stub) and colours

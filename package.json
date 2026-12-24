@@ -7,12 +7,24 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "build:native": "tsc --noEmit && vite build --mode native --outDir dist-native && cap sync",
+    "ios": "npm run build:native && cap run ios",
+    "android": "npm run build:native && cap run android"
   },
   "dependencies": {
+    "@capacitor/app": "^9.0.3",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/haptics": "^9.0.0",
+    "@capacitor/preferences": "^9.0.3",
+    "@capacitor/share": "^9.0.3",
     "three": "0.187.0"
   },
   "devDependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/cli": "^9.2.1",
+    "@capacitor/ios": "^9.2.1",
     "@types/three": "0.187.0",
     "playwright-core": "^1.65.1",
     "typescript": "7.0.2",

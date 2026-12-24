@@ -56,8 +56,14 @@ export interface Creature {
   /** Coat and belly; `paint` adds markings (up: 1 on the back, -1 under the belly; s: station). */
   coat: RGB; belly: RGB;
   paint?: (c: RGB, p: V, up: number, s: number) => RGB;
+  /** Draw it this much smaller or larger than its stations are written (birds: a gull beside a person). */
+  size?: number;
+  /** A big animal the player looks at closely: more segments near. */
+  fine?: boolean;
+  /** How far up it sits on its haunches (1: just so the forelegs stand straight). */
+  sits?: number;
   /** Legs: hip height, radius, half stance, front and hind z, colour, foot colour; `biped` has one pair; `hop` moves pairs together. */
-  legs?: { hip: number; r: number; x: number; front: number; hind: number; colour: RGB; foot?: RGB; biped?: boolean; hop?: boolean; hoof?: boolean; web?: boolean };
+  legs?: { hip: number; r: number; x: number; front: number; hind: number; colour: RGB; foot?: RGB; biped?: boolean; hop?: boolean; hoof?: boolean; web?: boolean; claws?: RGB };
   /** Ears, tail, antlers, spines and the face. */
   extra(c: Ctx): void;
 }
@@ -85,7 +91,8 @@ const COLS = [18, 12, 5], SUBS = [3, 2, 1];
  * Build one animal into `b` (through its current transform). `fwd` says which builder axis the animal's +z ends up on, for the rig pivots; inside a vehicle the rig is given in the finished (turned) frame.
  */
 export function buildCreature(b: Builder, c: Creature, lod: number, fwd: Forward = 2): void {
-  const st = c.body, prev = b.rig, L = c.legs;
+  const st = c.body, prev = b.rig, L = c.legs, xf = b.xf, size = c.size ?? 1;
+  if (size !== 1) b.xf = (p) => xf([p[0] * size, p[1] * size, p[2] * size]);
   /** A local point in the finished frame: [forward, up]. */
   const fin = (y: number, z: number): [number, number] => { const q = b.xf([0, y, z]); return [q[fwd], q[1]]; };
   const [n0, n1] = c.neck;
@@ -100,7 +107,7 @@ export function buildCreature(b: Builder, c: Creature, lod: number, fwd: Forward
   };
 
   const onWing = (sx: number, x: number, y: number) => { const q = b.xf([x * sx, y, 0]); b.rig = () => [RIG.WING, sx, q[2 - fwd]!, q[1]]; };
-  const cols = COLS[lod]!, subs = SUBS[lod]!;
+  const more = c.fine && lod === 0, cols = more ? 28 : COLS[lod]!, subs = more ? 5 : SUBS[lod]!;
   const surf: Surf = (s, a, out = 1) => {
     const r = ringAt(st, s), sa = Math.sin(a), ca = Math.cos(a);
     const p: V = [r.rx * sa * out, r.y + r.uy * r.ry * ca * out, r.z + r.uz * r.ry * ca * out];
@@ -170,6 +177,7 @@ export function buildCreature(b: Builder, c: Creature, lod: number, fwd: Forward
         const x = sx * L.x, top = L.hip + L.r * 1.2, fr = L.r * (L.hoof ? 0.95 : 1.2), fh = fr * (L.hoof ? 0.8 : 0.62);
         tube([[x, top, z], [x, L.hip * 0.55 + fh * 0.4, z + (pair ? -1 : 1) * L.r * 0.15], [x, fh, z]], [L.r * 1.25, L.r, L.r * 0.86], L.colour);
         const foot = L.foot ?? L.colour;
+        if (L.claws && lod === 0) for (const d of [-0.55, 0, 0.55]) blob(b, [x + d * fr, fh * 0.55, z + fr * (1.45 - 0.2 * Math.abs(d))], [fr * 0.13, fr * 0.13, fr * 0.26], () => L.claws!, { rows: 4, cols: 6 });
         if (L.web) leaf([x, fh * 0.5, z - fr * 0.4], [x, fh * 0.35, z + fr * 2.6], fr * 1.6, fh * 0.45, foot, [0, 1, 0]);
         else blob(b, [x, fh, z + (L.hoof ? 0 : fr * 0.35)], [fr, fh, fr * (L.hoof ? 1 : 1.3)], () => foot, { rows: [5, 3, 2][lod]!, cols: [10, 7, 5][lod]! });
       }
@@ -180,6 +188,7 @@ export function buildCreature(b: Builder, c: Creature, lod: number, fwd: Forward
   const ctx: Ctx = { b, lod, surf, stations: st, onBody, onHead, onTail, onWing, ball, tube, leaf, eyes };
   c.extra(ctx);
   b.rig = prev;
+  b.xf = xf;
 }
 
 // ---------------------------------------------------------------------------------------------- the shape shared by four-legged animals
@@ -245,6 +254,22 @@ const fox = (): Creature => {
       c.eyes(6.55, 0.72, 0.0135); nose(c, 0.0125);
       ears(c, { a: 0.62, len: 0.074, w: 0.026, out: 0.016, colour: orange, inner: cream, tip: sock });
       tail(c, [[0, 0, 0.02], [0, 0.012, -0.055], [0, 0.04, -0.11], [0, 0.085, -0.145]], [0.022, 0.048, 0.046, 0.008], (t) => (t > 0.7 ? cream : orange));
+    },
+  };
+};
+
+/** A desert fox: small, sand-pale, with ears as long as its head is wide and a dark-tipped brush. */
+const fennec = (): Creature => {
+  const q = quad({ len: 0.13, w: 0.048, h: 0.048, hip: 0.06, head: 0.058, up: 0.064, reach: 0.032, muzzle: 0.036, snout: 0.015 });
+  const fur = col(0xdc8c3e), cream = col(0xfff4e0), tip = col(0x5a3a28);
+  return {
+    body: q.body, neck: q.neck, coat: fur, belly: cream,
+    paint: (k, p, up, s) => (s > 5.4 ? mixc(k, cream, smooth(q.hy - 0.004, q.hy - 0.028, p[1])) : mixc(k, cream, smooth(2.6, 3.6, s) * smooth(0.3, -0.2, up))),
+    legs: { hip: 0.06, r: 0.012, x: 0.03, front: 0.042, hind: -0.046, colour: fur, foot: cream },
+    extra: (c) => {
+      c.eyes(6.55, 0.72, 0.012); nose(c, 0.0095);
+      ears(c, { a: 0.72, len: 0.11, w: 0.038, out: 0.046, colour: fur, inner: col(0x5c2c22), tip: fur });
+      tail(c, [[0, 0, 0.016], [0, 0.006, -0.045], [0, 0.03, -0.09], [0, 0.065, -0.115]], [0.018, 0.034, 0.032, 0.006], (t) => (t > 0.72 ? tip : fur));
     },
   };
 };
@@ -459,27 +484,44 @@ const boar = (): Creature => {
   };
 };
 
+/** A brown bear: one smooth body with a high shoulder hump that flows into a broad head, a short pale muzzle, round ears set wide on top, brows over bright eyes, heavy paws with claws. */
 const bear = (): Creature => {
-  const q = quad({ len: 0.25, w: 0.112, h: 0.108, hip: 0.085, head: 0.096, up: 0.06, reach: 0.05, muzzle: 0.036, snout: 0.038, withers: 0.026, neck: 0.076 });
-  const fur = col(0x8a5a38), tan = col(0xd0a878);
+  const fur = col(0x8d5a34), tan = col(0xdcb482), dark = col(0x4e3020);
+  const body: Station[] = [
+    [-0.14, 0.168, 0.072, 0.072], [-0.082, 0.174, 0.106, 0.103], [-0.008, 0.176, 0.11, 0.108], [0.068, 0.19, 0.109, 0.116],
+    [0.128, 0.206, 0.095, 0.097], [0.168, 0.221, 0.093, 0.088], [0.208, 0.226, 0.096, 0.089], [0.244, 0.215, 0.078, 0.072], [0.276, 0.196, 0.048, 0.042], [0.304, 0.19, 0.031, 0.027],
+  ];
   return {
-    body: q.body, neck: q.neck, coat: fur, belly: mulc(fur, 1.1),
-    paint: (k, p, _up, s) => (s > 7 ? mixc(k, tan, smooth(7, 7.6, s)) : s > 1.8 && s < 3.6 ? mixc(k, tan, 0.5 * smooth(q.cy - 0.02, q.cy - 0.07, p[1]) * smooth(0.06, 0.1, p[2])) : k),
-    legs: { hip: 0.085, r: 0.036, x: 0.068, front: 0.082, hind: -0.082, colour: fur, foot: mulc(fur, 0.75) },
+    body, neck: [3, 5.4], coat: fur, belly: mixc(fur, tan, 0.45), fine: true, sits: 1.3,
+    paint: (k, p, up, s) => {
+      // soft clumps of lighter and darker fur, a darker saddle over the hump, a pale muzzle and chest
+      const tone = Math.sin(p[0] * 71 + p[2] * 43) * Math.sin(p[1] * 67 - p[2] * 31) * 0.6 + Math.sin(p[0] * 29 - p[1] * 41 + p[2] * 53) * 0.4;
+      k = mixc(mulc(k, 1 + 0.07 * tone), dark, 0.25 * smooth(0.55, 1, up) * (1 - smooth(4, 5.5, s)));
+      if (s > 2.4 && s < 5) k = mixc(k, tan, 0.55 * smooth(-0.35, -0.85, up));
+      return mixc(k, tan, smooth(7.15, 7.75, s) * smooth(0.236, 0.214, p[1]));
+    },
+    legs: { hip: 0.085, r: 0.037, x: 0.061, front: 0.078, hind: -0.085, colour: mulc(fur, 0.9), foot: mulc(fur, 0.7), claws: col(0xf0dfc0) },
     extra: (c) => {
-      c.eyes(6.6, 0.68, 0.0135); nose(c, 0.021);
-      ears(c, { s: 5.6, a: 0.82, len: 0.046, w: 0.033, out: 0.022, colour: fur, inner: tan });
-      tail(c, [[0, 0.02, 0.01], [0, 0.012, -0.03]], [0.026, 0.02], fur);
+      c.eyes(6.9, 0.6, 0.0125); nose(c, 0.022);
+      for (const sx of [-1, 1]) {
+        const brow = c.surf(6.75, sx * 0.6, 1.0), e = c.surf(5.55, sx * 0.78, 0.98);
+        c.ball([brow.p[0], brow.p[1] + 0.006, brow.p[2]], [0.019, 0.008, 0.012], mulc(fur, 1.3), 0.7);
+        // round ears, cupped to the front
+        c.ball([e.p[0] + sx * 0.006, e.p[1] + 0.018, e.p[2]], [0.031, 0.032, 0.017], fur);
+        c.ball([e.p[0] + sx * 0.006, e.p[1] + 0.019, e.p[2] + 0.011], [0.019, 0.02, 0.009], tan, 0.8);
+      }
+      c.tube([[0, 0.175, 0.29], [0, 0.173, 0.3]], [0.004, 0.003], dark, 0.5); // the mouth
+      tail(c, [[0, 0.02, 0.012], [0, 0.016, -0.024]], [0.028, 0.022], fur);
     },
   };
 };
 
 // ---------------------------------------------------------------------------------------------- birds
 
-interface Bird { coat: RGB; belly: RGB; head: RGB; beak: RGB; feet: RGB; wing: RGB; /** Body length, half sizes, hip, head radius and height over the body, beak length and width. */ len: number; w: number; h: number; hip: number; r: number; up: number; beakL: number; beakW: number; paint?: Creature['paint']; flying?: boolean; web?: boolean; tailUp?: number; crest?: RGB }
+export interface Bird { coat: RGB; belly: RGB; head: RGB; beak: RGB; feet: RGB; wing: RGB; /** Body length, half sizes, hip, head radius and height over the body, beak length and width. */ len: number; w: number; h: number; hip: number; r: number; up: number; beakL: number; beakW: number; paint?: Creature['paint']; flying?: boolean; web?: boolean; tailUp?: number; crest?: RGB; size?: number }
 
 /** A bird: tail, round breast, neck, a big head and the beak, all one loft; folded wings on the flanks, or spread ones that beat. */
-const fowl = (o: Bird): Creature => {
+export const fowl = (o: Bird): Creature => {
   const cy = o.hip + o.h * 0.8, hy = cy + o.up, hz = o.len * 0.42, r = o.r;
   const body: Station[] = [
     [-o.len * 0.62, cy + o.h * (o.tailUp ?? 0.5), o.w * 0.3, o.h * 0.16],
@@ -494,7 +536,7 @@ const fowl = (o: Bird): Creature => {
     [hz + r * 0.9 + o.beakL, hy - r * 0.3, o.beakW * 0.55, o.beakW * 0.28],
   ];
   return {
-    body, neck: [3, 5], coat: o.coat, belly: o.belly,
+    body, neck: [3, 5], coat: o.coat, belly: o.belly, size: o.size,
     paint: (k, p, up, s) => {
       if (s > 7.35) return o.beak;
       if (s > 4) k = mixc(k, o.head, smooth(4, 4.5, s));
@@ -520,16 +562,43 @@ const fowl = (o: Bird): Creature => {
   };
 };
 
-const songbird = (flying = false): Creature => fowl({ len: 0.11, w: 0.046, h: 0.044, hip: 0.022, r: 0.038, up: 0.036, beakL: 0.02, beakW: 0.011, coat: col(0x5a7fb8), belly: col(0xfae8d0), head: col(0x4f70ac), beak: col(0xf5a630), feet: col(0x8a6248), wing: col(0x3c5a8c), flying, tailUp: 0.75 });
-const duckShape = { len: 0.19, w: 0.066, h: 0.052, hip: 0.028, r: 0.043, up: 0.082, beakL: 0.032, beakW: 0.022, feet: col(0xf08a24), web: true, tailUp: 0.75 };
+const songbird = (flying = false): Creature => fowl({ size: 0.4, len: 0.11, w: 0.046, h: 0.044, hip: 0.022, r: 0.038, up: 0.036, beakL: 0.02, beakW: 0.011, coat: col(0x5a7fb8), belly: col(0xfae8d0), head: col(0x4f70ac), beak: col(0xf5a630), feet: col(0x8a6248), wing: col(0x3c5a8c), flying, tailUp: 0.75 });
+const duckShape = { size: 0.66, len: 0.19, w: 0.066, h: 0.052, hip: 0.028, r: 0.043, up: 0.082, beakL: 0.032, beakW: 0.022, feet: col(0xf08a24), web: true, tailUp: 0.75 };
 /** A mallard drake: glossy green head, white collar, chestnut breast, grey flanks, yellow bill. */
 const drake = (): Creature => fowl({ ...duckShape, coat: col(0xb9bcc0), belly: col(0xece8e0), head: col(0x1f8a5c), beak: col(0xf6c02c), wing: col(0x808790),
   paint: (k, p, _up, s) => (s > 3.7 && s < 4.25 ? WHITE : s > 2.3 && s <= 3.7 ? mixc(k, col(0x8a4a30), smooth(2.3, 2.9, s)) : p[2] < -0.085 ? col(0x2c2a30) : k) });
 /** A white farm duck with an orange bill. */
 const duck = (): Creature => fowl({ ...duckShape, coat: col(0xfaf7ee), belly: col(0xefe8da), head: col(0xfbf9f2), beak: col(0xf79a1e), wing: col(0xe6e0d2) });
-const duckling = (): Creature => fowl({ ...duckShape, len: 0.14, hip: 0.022, r: 0.047, up: 0.062, beakL: 0.022, coat: col(0xffd84a), belly: col(0xffe98a), head: col(0xffdc52), beak: col(0xf08a24), wing: col(0xf2c230) });
-const heron = (): Creature => fowl({ len: 0.17, w: 0.048, h: 0.05, hip: 0.14, r: 0.036, up: 0.155, beakL: 0.085, beakW: 0.012, coat: col(0x7f93b8), belly: col(0xe8e8e8), head: col(0xf4f3ee), beak: col(0xeaa630), feet: col(0x9a8660), wing: col(0x54648a), crest: col(0x2e3448), tailUp: 0 });
-const cormorant = (): Creature => fowl({ len: 0.15, w: 0.046, h: 0.05, hip: 0.025, r: 0.033, up: 0.11, beakL: 0.05, beakW: 0.012, coat: col(0x2c3440), belly: col(0x3c4652), head: col(0x2a303c), beak: col(0xe0a640), feet: col(0x3a3438), wing: col(0x1e242e), web: true, tailUp: 0.1 });
+const duckling = (): Creature => fowl({ ...duckShape, size: 0.45, len: 0.14, hip: 0.022, r: 0.047, up: 0.062, beakL: 0.022, coat: col(0xffd84a), belly: col(0xffe98a), head: col(0xffdc52), beak: col(0xf08a24), wing: col(0xf2c230) });
+const heron = (): Creature => fowl({ size: 0.65, len: 0.17, w: 0.048, h: 0.05, hip: 0.14, r: 0.036, up: 0.155, beakL: 0.085, beakW: 0.012, coat: col(0x7f93b8), belly: col(0xe8e8e8), head: col(0xf4f3ee), beak: col(0xeaa630), feet: col(0x9a8660), wing: col(0x54648a), crest: col(0x2e3448), tailUp: 0 });
+const cormorant = (): Creature => fowl({ size: 0.65, len: 0.15, w: 0.046, h: 0.05, hip: 0.025, r: 0.033, up: 0.11, beakL: 0.05, beakW: 0.012, coat: col(0x2c3440), belly: col(0x3c4652), head: col(0x2a303c), beak: col(0xe0a640), feet: col(0x3a3438), wing: col(0x1e242e), web: true, tailUp: 0.1 });
+
+/** A herring gull: white with grey wings, a yellow bill with a red spot, pink-orange webbed feet. */
+const gull = (flying = false): Creature => fowl({ size: 0.72, len: 0.15, w: 0.054, h: 0.05, hip: 0.038, r: 0.04, up: 0.062, beakL: 0.04, beakW: 0.017, coat: col(0xfbfaf6), belly: col(0xffffff), head: col(0xffffff), beak: col(0xf8b81c), feet: col(0xf0884a), web: true, wing: col(0x8b9bb4), flying, tailUp: 0.4 });
+/** A shore crab: a wide red shell, eyes on stalks, two big claws held up, three thin legs a side and two that step. */
+const crab = (): Creature => {
+  const red = col(0xe8502e), deep = col(0xb83420), pale = col(0xf8b08a);
+  const body: Station[] = [[-0.05, 0.05, 0.035, 0.014], [-0.032, 0.056, 0.084, 0.03], [0, 0.06, 0.1, 0.037], [0.03, 0.056, 0.078, 0.03], [0.05, 0.05, 0.03, 0.014]];
+  return {
+    body, neck: [3, 4], coat: red, belly: pale,
+    paint: (k, p, up) => (up > 0.5 && Math.sin(p[0] * 120) * Math.sin(p[2] * 130) > 0.5 ? deep : k),
+    legs: { hip: 0.045, r: 0.011, x: 0.06, front: 0.018, hind: -0.028, colour: deep },
+    extra: (c) => {
+      c.onBody();
+      for (const sx of [-1, 1]) {
+        c.tube([[sx * 0.025, 0.075, 0.035], [sx * 0.03, 0.125, 0.045]], [0.008, 0.007], red);
+        c.ball([sx * 0.03, 0.135, 0.046], [0.017, 0.017, 0.017], WHITE);
+        c.ball([sx * 0.03, 0.137, 0.061], [0.008, 0.009, 0.005], DARK, 0.7);
+        for (const z of [-0.03, 0.0]) c.tube([[sx * 0.08, 0.055, z], [sx * 0.135, 0.058, z - 0.008], [sx * 0.165, 0.008, z - 0.012]], [0.012, 0.009, 0.005], deep, 0.7);
+        // the claw: an arm out and up, a fat palm and two fingers
+        c.tube([[sx * 0.07, 0.055, 0.03], [sx * 0.125, 0.065, 0.062], [sx * 0.12, 0.1, 0.085]], [0.014, 0.013, 0.013], red);
+        c.ball([sx * 0.12, 0.118, 0.09], [0.033, 0.035, 0.026], red);
+        for (const d of [-1, 1]) c.tube([[sx * 0.12 + d * 0.016, 0.135, 0.092], [sx * 0.12 + d * 0.022, 0.166, 0.095], [sx * 0.12 + d * 0.004, 0.182, 0.096]], [0.012, 0.009, 0.003], d * sx > 0 ? red : pale, 0.7);
+      }
+      c.onHead();
+    },
+  };
+};
 
 // ---------------------------------------------------------------------------------------------- water
 
@@ -613,6 +682,26 @@ const sheep = (lamb = false): Creature => {
       const n = c.lod === 0 ? 46 : c.lod === 1 ? 10 : 6, r = (c.lod === 2 ? 0.046 : 0.03) * k;
       for (let i = 0; i < n; i++) { const u = (i + 0.5) / n, e = c.surf(0.25 + u * 2.9, ((i * 0.618034) % 1) * 4 - 2, 0.9).p; c.ball(e, [r, r * 0.92, r], mulc(wool, 0.96 + 0.06 * ((i * 7) % 3) / 2), 0.6); }
       tail(c, [[0, 0, 0.004], [0, -0.012, -0.022]], [0.022, 0.018], wool);
+    },
+  };
+};
+
+/** A desert goat: lean, a short raised tail, curved horns, long hanging ears and a beard. */
+const goat = (coatHex: number, patchHex: number): Creature => {
+  const q = quad({ len: 0.15, w: 0.056, h: 0.058, hip: 0.07, head: 0.046, up: 0.074, reach: 0.036, muzzle: 0.03, snout: 0.018 });
+  const coat = col(coatHex), patch = col(patchHex), horn = col(0xd8c094), dark = col(0x2c2224);
+  return {
+    body: q.body, neck: q.neck, coat, belly: mixc(coat, WHITE, 0.25),
+    paint: (k, p, _up, s) => mixc(k, patch, Math.max(smooth(1.2, 1.8, s) * (1 - smooth(2.6, 3.2, s)), s > 6.8 ? smooth(q.hy, q.hy - 0.02, p[1]) : 0)),
+    legs: { hip: 0.07, r: 0.012, x: 0.034, front: 0.05, hind: -0.052, colour: coat, foot: dark, hoof: true },
+    extra: (c) => {
+      c.eyes(6.45, 0.85, 0.009); nose(c, 0.0085, dark);
+      for (const sx of [-1, 1]) {
+        const e = c.surf(5.5, sx * 1.15, 0.9).p; c.leaf(e, [e[0] + sx * 0.044, e[1] - 0.022, e[2] - 0.004], 0.017, 0.007, patch);
+        const h = c.surf(6, sx * 0.4, 0.9).p; c.tube([h, [h[0] + sx * 0.012, h[1] + 0.044, h[2] - 0.012], [h[0] + sx * 0.026, h[1] + 0.052, h[2] - 0.05]], [0.011, 0.008, 0.002], horn, 0.7);
+      }
+      c.leaf([0, q.hy - 0.038, q.hz + 0.028], [0, q.hy - 0.085, q.hz + 0.018], 0.012, 0.007, patch, [1, 0, 0]);
+      tail(c, [[0, 0.02, 0.004], [0, 0.05, -0.022], [0, 0.066, -0.016]], [0.014, 0.012, 0.004], patch);
     },
   };
 };
@@ -725,15 +814,144 @@ const reindeer = (tack?: RGB): Creature => {
   };
 };
 
+// ---------------------------------------------------------------------------------------------- story creatures (R15, Hearthmoor)
+
+/** A tiny round dragon: moss green, cream belly, stubby horns, small wings and a spade on its tail. */
+const dragon = (): Creature => {
+  const q = quad({ len: 0.09, w: 0.062, h: 0.066, hip: 0.03, head: 0.064, up: 0.078, reach: 0.018, muzzle: 0.028, snout: 0.028, neck: 0.042 });
+  const moss = col(0x5f9a3a), cream = col(0xf6e6b4), deep = col(0x3c6a2a), wing = col(0xe8a23c);
+  return {
+    body: q.body, neck: q.neck, coat: moss, belly: cream,
+    paint: (k, p, up, s) => (s > 6.6 ? mixc(k, cream, smooth(q.hy - 0.01, q.hy - 0.032, p[1])) : mixc(k, cream, smooth(1.2, 2.6, s) * smooth(0.5, -0.1, up))),
+    legs: { hip: 0.03, r: 0.021, x: 0.042, front: 0.032, hind: -0.034, colour: moss, foot: deep },
+    extra: (c) => {
+      c.eyes(6.4, 0.8, 0.016);
+      const t = c.stations[c.stations.length - 1]!;
+      for (const sx of [-1, 1]) {
+        c.ball([sx * 0.012, t[1] + t[3] * 0.7, t[0] + t[3] * 0.4], [0.006, 0.006, 0.005], DARK, 0.6);
+        const e = c.surf(5.7, sx * 0.55, 0.9).p;
+        c.tube([e, [e[0] + sx * 0.014, e[1] + 0.032, e[2] - 0.012], [e[0] + sx * 0.02, e[1] + 0.052, e[2] - 0.034]], [0.013, 0.008, 0.002], cream);
+      }
+      c.onBody();
+      for (const sx of [-1, 1]) {
+        const root: V = [sx * 0.044, q.cy + 0.045, -0.004];
+        for (const [dx, dy, dz] of [[0.082, 0.078, -0.03], [0.09, 0.036, -0.062], [0.07, 0.004, -0.074]] as const) c.leaf(root, [root[0] + sx * dx, root[1] + dy, root[2] + dz], 0.026, 0.006, wing, [0, 0, 1]);
+        c.tube([root, [root[0] + sx * 0.082, root[1] + 0.078, root[2] - 0.03]], [0.009, 0.004], deep, 0.6);
+      }
+      for (let i = 0; i < 4; i++) { const e = c.surf(0.6 + i, 0, 0.92).p; c.tube([e, [0, e[1] + 0.032, e[2] - 0.012]], [0.014, 0.002], wing, 0.6); }
+      tail(c, [[0, -0.004, 0.02], [0, -0.022, -0.05], [0.02, -0.012, -0.1], [0.038, 0.03, -0.114]], [0.034, 0.022, 0.012, 0.006], moss);
+      c.onTail(c.stations[0]![0], c.stations[0]![1]);
+      const r = c.stations[0]!;
+      c.leaf([0.036, r[1] + 0.024, r[0] - 0.112], [0.046, r[1] + 0.078, r[0] - 0.12], 0.024, 0.008, wing, [0, 0, 1]);
+      c.onHead();
+    },
+  };
+};
+
+/** A farmyard hen. */
+const hen = (coat: number): Creature => {
+  const q = quad({ len: 0.065, w: 0.046, h: 0.048, hip: 0.036, head: 0.03, up: 0.07, reach: 0.018, muzzle: 0.01, snout: 0.008, neck: 0.022 });
+  const feather = col(coat), red = col(0xd8342a), beak = col(0xf0a828);
+  return {
+    body: q.body, neck: q.neck, coat: feather, belly: mulc(feather, 1.12), size: 0.64,
+    legs: { hip: 0.036, r: 0.007, x: 0.018, front: 0.0, hind: 0, colour: beak, foot: beak, biped: true },
+    extra: (c) => {
+      c.eyes(6.4, 0.9, 0.0065);
+      const t = c.stations[c.stations.length - 1]!;
+      c.tube([[0, t[1], t[0]], [0, t[1] - 0.008, t[0] + 0.022]], [0.01, 0.0015], beak, 0.6);
+      for (const [dz, r] of [[0.012, 0.01], [-0.004, 0.013], [-0.018, 0.009]] as const) c.ball([0, q.hy + 0.03, q.hz + dz], [0.006, r, r], red, 0.6);
+      c.ball([0, t[1] - 0.022, t[0] - 0.012], [0.006, 0.012, 0.007], red, 0.5);
+      c.onBody();
+      for (const sx of [-1, 1]) c.leaf([sx * 0.046, q.cy + 0.012, 0.016], [sx * 0.042, q.cy + 0.004, -0.05], 0.024, 0.01, mulc(feather, 0.82), [1, 0, 0]);
+      for (const a of [-0.022, 0, 0.022]) c.leaf([a * 0.4, q.cy + 0.01, -0.03], [a, q.cy + 0.082, -0.07], 0.018, 0.007, mulc(feather, 0.75));
+    },
+  };
+};
+
+// ---------------------------------------------------------------------------------------------- story creatures (R15, Frostfjord)
+
+/** A seal propped up on its chest: one smooth body from the hind flippers to a round whiskered head. Its fore flippers are the scene's own (they clap). */
+const seal = (): Creature => {
+  const grey = col(0x66727f), pale = col(0xd8d4c8), spot = col(0x3c4450);
+  return {
+    body: [[-0.19, 0.022, 0.018, 0.014], [-0.13, 0.045, 0.052, 0.042], [-0.05, 0.072, 0.088, 0.074], [0.025, 0.11, 0.084, 0.082], [0.062, 0.17, 0.062, 0.062], [0.078, 0.218, 0.06, 0.056], [0.096, 0.254, 0.074, 0.068], [0.124, 0.252, 0.062, 0.052], [0.164, 0.236, 0.04, 0.03], [0.188, 0.234, 0.022, 0.017]],
+    neck: [3, 5], coat: grey, belly: pale, fine: true,
+    paint: (k, p, up) => (up > 0.25 && Math.sin(p[0] * 120 + p[2] * 45) * Math.sin(p[2] * 98 - p[1] * 70) > 0.45 ? mixc(k, spot, 0.8) : k),
+    extra: (c) => {
+      c.eyes(6.6, 0.75, 0.0165); nose(c, 0.014);
+      for (const sx of [-1, 1]) {
+        c.ball([sx * 0.02, 0.224, 0.182], [0.022, 0.018, 0.018], pale, 0.7); // the whisker pads
+        for (const dy of [0.008, -0.006]) c.tube([[sx * 0.03, 0.224 + dy, 0.19], [sx * 0.082, 0.22 + dy * 2.4, 0.182]], [0.0024, 0.001], WHITE, 0.4);
+      }
+      c.onBody();
+      for (const sx of [-1, 1]) c.leaf([sx * 0.008, 0.022, -0.18], [sx * 0.072, 0.014, -0.258], 0.032, 0.01, spot, [0, 1, 0]);
+      c.onHead();
+    },
+  };
+};
+
+/** A raven: glossy black, a heavy beak, a shaggy throat and a wedge tail; `flying` spreads its wings. */
+const raven = (flying = false): Creature => {
+  const black = col(0x23242c), sheen = col(0x39446a), bill = col(0x4a4a52);
+  return {
+    body: [[-0.058, 0.056, 0.012, 0.009], [-0.032, 0.062, 0.031, 0.03], [0, 0.07, 0.042, 0.042], [0.024, 0.085, 0.034, 0.035], [0.036, 0.102, 0.026, 0.027], [0.046, 0.119, 0.029, 0.028], [0.06, 0.121, 0.024, 0.022], [0.072, 0.118, 0.014, 0.013]],
+    neck: [3, 5], coat: black, belly: mulc(black, 1.15), size: 1.15,
+    paint: (k, _p, up) => mixc(k, sheen, smooth(0.35, 1, up) * 0.55),
+    legs: flying ? undefined : { hip: 0.038, r: 0.0065, x: 0.019, front: 0.004, hind: 0, colour: bill, foot: bill, biped: true },
+    extra: (c) => {
+      c.eyes(5.9, 0.95, 0.0075);
+      c.tube([[0, 0.121, 0.07], [0, 0.12, 0.094], [0, 0.106, 0.114]], [0.014, 0.0095, 0.0018], bill);
+      c.tube([[0, 0.096, 0.052], [0, 0.078, 0.056]], [0.012, 0.002], black, 0.6);
+      c.onBody();
+      for (const sx of [-1, 1]) {
+        if (flying) for (const [dx, dz] of [[0.14, -0.01], [0.128, -0.038], [0.1, -0.056]] as const) c.leaf([sx * 0.026, 0.084, 0.006], [sx * dx, 0.104, dz], 0.024, 0.006, mixc(black, sheen, 0.35), [0, 1, 0]);
+        else c.leaf([sx * 0.038, 0.088, 0.018], [sx * 0.026, 0.066, -0.084], 0.024, 0.01, mixc(black, sheen, 0.3), [1, 0, 0]);
+      }
+      for (const a of [-0.022, 0, 0.022]) c.leaf([a * 0.3, 0.062, -0.048], [a, 0.056, -0.122 + Math.abs(a) * 0.4], 0.016, 0.005, black, [0, 1, 0]);
+    },
+  };
+};
+
+/** Lantern Valley's raccoon dog (tanuki): round and low, a dark mask round the eyes, pale muzzle and brow, dark stockings, a thick ringed tail and its straw travelling hat pushed back off its face. */
+const tanuki = (): Creature => {
+  const q = quad({ len: 0.11, w: 0.084, h: 0.08, hip: 0.052, head: 0.072, up: 0.085, reach: 0.034, muzzle: 0.028, snout: 0.024, rump: 0.01 });
+  const fur = col(0x8c6a4c), cream = col(0xf6ead2), dark = col(0x32231d), straw = col(0xe6c468);
+  return {
+    body: q.body, neck: q.neck, coat: fur, belly: cream, fine: true,
+    paint: (k, p, up, s) => {
+      if (s <= 5.2) return mixc(mixc(k, cream, smooth(0, -0.6, up)), dark, smooth(2.2, 3, s) * smooth(4.4, 3.4, s) * smooth(0.2, 0.7, up) * 0.6); // pale belly, a dark saddle over the shoulders
+      const eye = Math.hypot((Math.abs(p[0]) - 0.036) * 0.75, p[1] - q.hy + 0.002);
+      const face = mixc(k, cream, Math.max(smooth(q.hy - 0.014, q.hy - 0.03, p[1]), smooth(7.1, 7.9, s), smooth(q.hy + 0.02, q.hy + 0.034, p[1]) * smooth(5.6, 6.2, s)));
+      return mixc(face, dark, smooth(0.038, 0.026, eye));
+    },
+    legs: { hip: 0.052, r: 0.025, x: 0.048, front: 0.038, hind: -0.04, colour: dark, foot: dark },
+    extra: (c) => {
+      c.eyes(6.5, 0.74, 0.0135); nose(c, 0.013);
+      ears(c, { s: 5.5, a: 1.3, len: 0.034, w: 0.027, out: 0.032, colour: dark, inner: cream });
+      // a woven hat sitting back on the crown: wide brim, red band, round top
+      const y = q.hy + 0.062, z = q.hz - 0.024;
+      c.ball([0, y, z], [0.068, 0.009, 0.066], mulc(straw, 0.86), 1.2);
+      c.ball([0, y + 0.01, z - 0.004], [0.044, 0.016, 0.044], col(0xc03a24), 1.2);
+      c.ball([0, y + 0.018, z - 0.006], [0.038, 0.028, 0.038], straw, 1.2);
+      tail(c, [[0, 0, 0.02], [0, 0.006, -0.035], [0, 0.026, -0.07], [0, 0.052, -0.092], [0, 0.07, -0.098]], [0.03, 0.048, 0.052, 0.04, 0.024], (t) => (t > 0.78 ? dark : mixc(fur, dark, smooth(0.4, 0.55, Math.sin(t * 19)))));
+    },
+  };
+};
+
 /** Wildwood's species in the order of `residents.species` (household kinds), then the herd animals that are not households. */
 export const WILD = ['fox', 'rabbit', 'badger', 'hedgehog', 'squirrel', 'beaver', 'deer', 'otter', 'owl', 'mole', 'boar', 'bear'] as const;
 export type WildName = (typeof WILD)[number];
 export const CREATURES = {
-  fox, rabbit, badger, hedgehog, squirrel, beaver, deer: () => deer('doe'), otter, owl, mole, boar, bear,
+  fennec, fox, rabbit, badger, hedgehog, squirrel, beaver, deer: () => deer('doe'), otter, owl, mole, boar, bear,
   stag: () => deer('stag'), fawn: () => deer('fawn'),
   bird: () => songbird(), 'bird-flying': () => songbird(true), drake, duck, duckling, heron, cormorant,
   fish: () => fish(col(0xf08a5a), col(0xffe2c4)), schoolfish: () => fish(col(0xe8e8e8), col(0xffffff)), turtle, // (schoolfish: pale, tinted per school)
-  dog, sheep: () => sheep(), lamb: () => sheep(true), pig, reindeer: () => reindeer(),
+  gull: () => gull(), 'gull-flying': () => gull(true), crab,
+  dog, sheep: () => sheep(), lamb: () => sheep(true), pig,
+  goat: () => goat(0xf2ebdd, 0x6a4028), 'goat-black': () => goat(0x3a2e2c, 0xe8dcc4), 'goat-brown': () => goat(0xa8642e, 0xf0e2c8), reindeer: () => reindeer(),
+  dragon, hen: () => hen(0xf4efe2), 'hen-brown': () => hen(0xb8622c),
+  seal, raven: () => raven(), 'raven-flying': () => raven(true),
+  tanuki, koi: () => fish(col(0xfbf6ec), col(0xfff2dc), col(0xf2641e), 0.3), 'koi-gold': () => fish(col(0xfcb528), col(0xffe6a0), col(0xfbf6ec), 0.27),
 } satisfies Record<string, () => Creature>;
 export type CreatureName = keyof typeof CREATURES;
 

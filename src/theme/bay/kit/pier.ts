@@ -1,6 +1,6 @@
 import { FLOOR_HEIGHT, QUAD, SIDEWALK_M, STILT_DEPTH } from '../../../config';
 import { Kit, mid, P, rnd, SLOT, Tris, type Template, type V3 } from '../../../modules/kit';
-import { bar, post } from './stilts';
+import { bar, lift, post } from './stilts';
 import type { States } from '../../../modules/select';
 import { theme } from '../../index';
 import { DECK_Z, STAIR_HW, STAIR_RUN, stairFrame, type PierOpts } from '../../../modules/layout';
@@ -10,7 +10,7 @@ import { DECK_Z, STAIR_HW, STAIR_RUN, stairFrame, type PierOpts } from '../../..
  * shore joint) is a strip of two sidewalk widths (two people side by side), whose top is the sidewalk top so a pier joins a sidewalk flush. The deck is the union of a strip along every such edge and a disc at
  * every pier vertex, so it is round at the ends and on the outside of every bend, and an inner corner (a bend, a T) is filled with a fillet. Authored per pier corner (a quadrant of the cell, u toward the next
  * corner, t toward the previous one, both from 0 at the vertex to 1 at the edge midpoint), so straight, bend, T, cross and end all fall out of the corner pattern; the end detail is the only part chosen by hash.
- * Everything is timber in the stilt kit: light weathered planks on a dark frame, a chamfered top rail on posts that run down to the seabed (a foam ring marks each where it meets the sea).
+ * Everything is timber in the stilt kit: light weathered planks on a dark frame, a chamfered top rail on posts that run down to the seabed (a foam ring marks each where it meets the sea); a `hung` theme has no posts below the deck (see `hungQuadrant`).
  * Z is in metres here (ground cells author z in metres, unlike the Kit's floor units: the parts are scaled on the way out).
  */
 const SLAB = 0.07, BEVEL_Z = 0.02, BEVEL_U = 0.023, GAP_U = 0.013, RAIL_H = 0.22, RAIL_IN = 0.035, POST_R = 0.04, FILLET = 0.24, BOARDS = 4;
@@ -128,6 +128,8 @@ export function pierLayer(T: Tris, s: States, o: PierOpts): { x: number; y: numb
     if (look?.racks && a && !b && rnd(o.seed + k, 41) < 0.4) rack(K, (u, t) => mt(u, t, 0), HQ - 0.07, PN + 1);
     if (look?.boats && !o.lod && a && !b && rnd(o.seed + k, 43) < 0.3) moored(K, (u, t, z) => mt(u, t, z), HQ + 0.17);
 
+    if (look?.hung) hungQuadrant(K, mt, a, b, k, s, o);
+
     // ---- Rail: a chamfered top rail (and a slim mid rail) along every open edge, on posts that run down to the seabed. The rail line is the outline moved in by RAIL_IN.
     const hr = HQ - RAIL_IN / (QUAD / 2);
     const rail = outlines(a, b, hr, c, NA);
@@ -164,14 +166,10 @@ export function pierLayer(T: Tris, s: States, o: PierOpts): { x: number; y: numb
         const p = mt(u, t, 0), pc = pt(u, t, 0);
         // Period piers: heavy round piles standing out of the deck edge, every top at its own height and cut on a slant.
         const top = look?.plain ? DECK_Z + 0.06 + 0.15 * rnd(Math.round(p[0] * 997) + k, Math.round(p[1] * 991) + pi) : DECK_Z + RAIL_H - 0.02;
-        post(K, p[0], p[1], look?.brackets ? -9.5 : -STILT_DEPTH, top, look?.plain ? POST_R * 1.35 : POST_R, look?.plain ? POST_R * 1.25 : 0.03, SLOT.DARK, PN + 1, 2);
+        post(K, p[0], p[1], look?.hung ? -0.08 : -STILT_DEPTH, top, look?.plain ? POST_R * 1.35 : POST_R, look?.plain ? POST_R * 1.25 : 0.03, SLOT.DARK, PN + 1, 2);
         if (look?.plain) K.prism(p[0], p[1], POST_R * 1.3, top, top + 0.012, SLOT.TIMBER, 0.02, 1);
-        if (look?.brackets && !o.lod) { // knee brackets under the deck: a diagonal from low on the post back in to the underside, and a cross tie down the post
-          const l = Math.hypot(p[0], p[1]) || 1, ix = -p[0] / l, iy = -p[1] / l;
-          K.beam([p[0], p[1], -0.62], [p[0] + ix * 0.42, p[1] + iy * 0.42, DECK_Z - 0.04], [0, 0, 1], 0.07, 0.05, SLOT.TIMBER, 0.9, 0.012);
-          K.beam([p[0], p[1], -1.05], [p[0] + ix * 0.3, p[1] + iy * 0.3, -0.55], [0, 0, 1], 0.06, 0.04, SLOT.TIMBER, 0.85, 0.01);
-        }
-        posts.push({ x: pc[0], y: pc[1], z: (look?.brackets ? -9.5 : -STILT_DEPTH) / FH, top: top / FH });
+        if (look?.hung) { if (!o.lod) K.prism(p[0], p[1], POST_R * 1.55, -0.13, -0.07, SLOT.TIMBER, 0.02, 1); return; } // (a hung dock has stubs, no piles: each capped underneath, nothing to foam round)
+        posts.push({ x: pc[0], y: pc[1], z: -STILT_DEPTH / FH, top: top / FH });
       });
       if (!PAD && !look?.plain && ((isA && stop) || (isB && stopB))) {
         const e = pts[pts.length - 1]!, p = mt(e[0], e[1], 0);
@@ -234,6 +232,46 @@ export function pierLayer(T: Tris, s: States, o: PierOpts): { x: number; y: numb
   for (let i = 2; i < K2.pos.length; i += 3) K2.pos[i]! *= FH;
   T.pos.push(...K2.pos); T.slot.push(...K2.slot); T.shade.push(...K2.shade); T.nrm.push(...K2.nrm); T.fad.push(...K2.fad); T.hasN ||= K2.hasN;
   return posts;
+}
+
+/**
+ * Cloudrest's docks are held from the island and the air, never from below. Per pier quadrant: a girder and a cross beam under the planks, now and then a rope with a tassel or a lantern; where a neighbouring
+ * corner is land, a curved timber bracket drops below the grass lip and braces back into the island's rock; a `hang` vertex (out over open cloud) hangs on ropes from small striped lift balloons, at the round outer
+ * corners of an end and along both sides of a run. Heights are metres.
+ */
+function hungQuadrant(K: Kit, at: (u: number, t: number, z: number) => V3, a: boolean, b: boolean, k: number, s: States, o: PierOpts): void {
+  const Z = DECK_Z - SLAB, far = !!o.lod, id = o.seed * 7 + k, m = 2 / QUAD; // (m: metres to quadrant units)
+  const arm = (i: number) => (l: number, c: number, z: number) => (i === 0 ? at(l, c, z) : at(c, l, z));
+  const arms = [...(a ? [arm(0)] : []), ...(b ? [arm(1)] : [])];
+  arms.forEach((f, i) => { // (ground cells are only ever built far, so these may not be left to the near copy; pale and deep enough to read against the dark underside)
+    bar(K, f(0, HQ * 0.72, Z - 0.04), f(1, HQ * 0.72, Z - 0.04), 0.06, 0.07, SLOT.PLANK, 0.8, 4); // girder
+    bar(K, f(0.55, 0, Z - 0.11), f(0.55, HQ + 0.08, Z - 0.11), 0.065, 0.055, SLOT.PLANK, 0.95, 4); // cross beam under it, its end standing proud
+    const h = rnd(id, 51 + i);
+    if (h > 0.6) return;
+    const top = f(0.55, HQ + 0.06, Z - 0.13), lamp = h < 0.22, drop = 0.13 + 0.3 * (lamp ? h / 2 : h), end: V3 = [top[0], top[1], top[2] - drop];
+    bar(K, top, end, 0.018, 0.018, SLOT.PLANK, 1, 4);
+    K.prism(end[0], end[1], lamp ? 0.045 : 0.028, end[2] - (lamp ? 0.095 : 0.065), end[2], lamp ? SLOT.LAMP : SLOT.SIGNAL, 0.014, 1);
+    if (lamp) K.prism(end[0], end[1], 0.058, end[2], end[2] + 0.025, SLOT.TIMBER, 0.014, 1);
+  });
+
+  // ---- The island end: a curved bracket from under the deck back and down into the rock under the land corner.
+  for (const [j, f] of [[1, arm(0)], [3, arm(1)]] as const) {
+    const n = s[(k + j) % 4]!;
+    if (n === 5 || n === 6 || n === 7) continue;
+    const c = HQ * 0.5, pts = ([[0.02, Z - 0.04], [0.12, Z - 0.45], [0.45, Z - 0.8], [1.15, Z - 1]] as const).map(([l, z]) => f(l, c, z));
+    for (let i = 0; i + 1 < pts.length; i++) bar(K, pts[i]!, pts[i + 1]!, 0.11 + 0.018 * i, 0.11 + 0.018 * i, SLOT.TIMBER, 0.75, far ? 4 : 8);
+    bar(K, f(0.12, c, Z - 0.45), f(0.7, c, Z - 0.04), 0.075, 0.075, SLOT.TIMBER, 0.7, 4); // strut back up under the deck
+  }
+
+  // ---- The air end: a little striped balloon outboard of the deck, its ropes down to the rim.
+  const round = !a && !b, tip = ((o.hang! >> (4 + k)) & 1) === 1;
+  if (!((o.hang! >> k) & 1) || (tip ? !round : !(round || (a && !b)))) return;
+  const out = HQ + 0.18 * m, H = DECK_Z + 0.86 + 0.1 * rnd(id, 57), q = out * Math.SQRT1_2;
+  const [bu, bt] = round ? [q, q] : [0, out], c = at(bu, bt, H);
+  const feet = round ? [0.25, Math.PI / 2 - 0.25].map((th) => at(HQ * Math.cos(th), HQ * Math.sin(th), DECK_Z)) : [at(0, HQ, DECK_Z), at(0.32, HQ, DECK_Z)];
+  const neck: V3 = [c[0], c[1], H - 0.25];
+  for (const p of feet) bar(K, p, neck, 0.016, 0.016, SLOT.PLANK, 1, 4);
+  lift(K, c[0], c[1], H, 0.21, far);
 }
 
 /**

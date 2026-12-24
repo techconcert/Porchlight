@@ -1,4 +1,5 @@
 import { theme } from '../theme';
+import { backStack } from './back';
 import { WEATHER_PICKS, type WeatherPick } from '../town/weather';
 import { SEASON_PICKS, type SeasonPick } from '../town/season';
 
@@ -6,6 +7,7 @@ const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 const CSS = `#skypanel { position: fixed; right: 12px; display: grid; gap: 6px; max-width: calc(100vw - 24px); padding: 10px; border-radius: 22px; background: color-mix(in srgb, var(--paper) 92%, transparent); backdrop-filter: blur(6px); box-shadow: 0 2px 10px rgb(60 40 20 / 18%); color: var(--ink); font: 600 13px/1 system-ui, sans-serif; user-select: none; -webkit-user-select: none; z-index: 5; }
 #skypanel[hidden] { display: none; }
 #skypanel div { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 2px; }
+#skypanel button.x { justify-self: end; min-width: 44px; min-height: 44px; margin: -4px; font-size: 24px; font-weight: 400; }
 #skypanel b { margin: 0 auto 0 6px; padding-right: 10px; }
 #skypanel button { min-height: 40px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent; color: var(--ink); font: inherit; cursor: pointer; touch-action: manipulation; }
 #skypanel button[aria-pressed="true"] { background: var(--ember); }
@@ -44,9 +46,16 @@ export function createSkyPanel(parent: HTMLElement) {
   row(a.season, SEASON_PICKS, a.seasons, () => picks.season, (v) => { picks.season = v; localStorage.setItem(SEASON_KEY, v); });
   const open = (on: boolean) => {
     panel.hidden = !on;
+    if (on) backStack().open('sky', () => open(false));
+    else backStack().closed('sky');
     if (on) panel.style.top = `${anchor.getBoundingClientRect().bottom + 8}px`;
   };
-  open(false);
+  const close = document.createElement('button');
+  close.type = 'button'; close.textContent = '×'; close.className = 'x';
+  close.setAttribute('aria-label', theme().keeps.menu.close);
+  close.addEventListener('click', () => open(false));
+  panel.prepend(close);
+  panel.hidden = true;
   window.addEventListener('pointerdown', (e) => { if (!panel.hidden && !panel.contains(e.target as Node)) open(false); }, { capture: true });
   window.addEventListener('keydown', (e) => { if (e.key === 'Escape') open(false); });
   document.body.appendChild(panel);

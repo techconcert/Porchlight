@@ -117,8 +117,17 @@ export function groundSpec(ctx: TownCtx, q: number, pick: Pick, vid: number[], t
     // The stair of a stilt house door in this cell: the rail leaves a gap exactly there.
     const stairs: PierStair[] = [];
     for (const e of ctx.doors.get(q * ctx.slots + 2) ?? []) { const de = armOf(ctx, e, vid); if (de >= 0) stairs.push({ arm: de, owner: ctx.occ.stilted(vid[de]!, 0) ? de : (de + 1) % 4 }); }
-    pier = { edges, ends, endVar, seed: hash(q, 5) % 16, lod: tier === 2, stairs };
-    pk = `:p${edges}.${ends}.${endVar}.${pier.seed}.${tier === 2 ? 1 : 0}.${stairs.map((s) => s.arm * 4 + s.owner).join(',')}`;
+    // Hung docks: a vertex clear of land and houses hangs from balloons at an end, a junction, and every so often along a run (where its hash tops its deck neighbours').
+    let hang = 0;
+    if (theme().piers?.hung) vid.forEach((v, k) => {
+      if (!occ.hasPier(v)) return;
+      const near = ctx.vertexNeighbors[v]!, on = near.filter((n) => link(v, n));
+      if (near.some((n) => occ.floors(n) > 0 || (ctx.grid.terrain[n] === LAND && !occ.hasPier(n)))) return;
+      if (on.length <= 1) hang |= 17 << k;
+      else if (on.length > 2 || on.every((n) => hash(n, 67) < hash(v, 67))) hang |= 1 << k;
+    });
+    pier = { edges, ends, endVar, hang, seed: hash(q, 5) % 16, lod: tier === 2, stairs };
+    pk = `:p${edges}.${ends}.${endVar}.${pier.seed}.${hang}.${tier === 2 ? 1 : 0}.${stairs.map((s) => s.arm * 4 + s.owner).join(',')}`;
   }
   const head = vid.reduce((m, v, k) => m | (ctx.headAt.has(v) ? 1 << k : 0), 0);
   // Waterfall edges (render/falls.ts): the code of each canonical edge, base 3.
@@ -257,9 +266,9 @@ export function stiltSpecs(ctx: TownCtx, q: number, slot: number, tier: number):
   for (let k = 0; k < 4; k++) if ((open >> k) & 1 && ownsOutline(as(k), k)) posts |= 1 << k;
   const lt = Math.min(...[0, 1, 2, 3].filter((k) => (open >> k) & 1).map(carried));
   const up = states(ctx, q, lt + 1).map((x, k) => (((open >> k) & 1) ? 2 : x)) as unknown as States;
-  const sink = open & wet;
-  const key = `${theme().id}:s${open}:${above}:${posts}:${low.join('')}:${up.join('')}:${foot ? 1 : 0}:${sink}:${tier}`;
-  out.push({ key, make: () => theme().kit.stilt(open, above, up, low, { ground: foot, lod: tier === 2, mid: tier === 1, posts, sink }), pick: { kind: 0, perm: [0, 1, 2, 3], mirror: false, canon: up }, vid });
+  const sink = open & wet, shore = theme().piers?.hung && level === 0 && sink ? 15 & ~wet : 0;
+  const key = `${theme().id}:s${open}:${above}:${posts}:${low.join('')}:${up.join('')}:${foot ? 1 : 0}:${sink}:${shore}:${tier}`;
+  out.push({ key, make: () => theme().kit.stilt(open, above, up, low, { ground: foot, lod: tier === 2, mid: tier === 1, posts, sink, shore }), pick: { kind: 0, perm: [0, 1, 2, 3], mirror: false, canon: up }, vid });
   return out;
 }
 

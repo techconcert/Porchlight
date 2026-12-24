@@ -209,7 +209,7 @@ export interface EventKit {
   pole(b: Builder, h: number): void;
 }
 
-export type Tool = 'house' | 'road' | 'pier' | 'shop' | 'river' | 'demolish' | 'tree' | 'paint' | 'raise' | 'lower' | 'field' | 'bridge';
+export type Tool = 'house' | 'road' | 'pier' | 'shop' | 'river' | 'demolish' | 'tree' | 'paint' | 'raise' | 'lower' | 'field' | 'bridge' | 'props';
 
 /** Words of the theme (the tool ids and their labels and icons are `Theme.tools`). */
 export interface ThemeText {
@@ -255,8 +255,8 @@ export interface PierLook {
   racks?: boolean;
   /** Small boats moored beside the deck (Frostfjord). */
   boats?: boolean;
-  /** Cloudrest: posts run long (down the cliff) and a knee bracket under the deck leans on every post. */
-  brackets?: boolean;
+  /** Cloudrest: nothing reaches down. The deck braces back to the island's rock at its land end and hangs from small striped balloons further out; stilt houses over the edge are held the same way. */
+  hung?: boolean;
   /** Red Dust: a sintered landing pad on a solid footing, a blast berm round its open edges, pad lights; no planks, rails or piles. */
   pad?: boolean;
   /** Kelp Hollow: a moon pool at the end of a pad pier: a round open pool with a raised steel rim and a lit inner ring, a small sub docked in it (needs `pad`). */
@@ -308,6 +308,8 @@ export interface Theme {
   tools: ToolsKit;
   /** Words: title, tool labels and icons, photo mode, the follow card. */
   text: ThemeText;
+  /** Story props (R15 #220, docs/specs/story-props.md): five things the player places that play short scenes. Absent: no Props tool. */
+  stories?: import('./stories').StoryKit;
   /** Words of the keepsake features (R7 names, island codes, memory book, ideas). */
   keeps: KeepsText;
 }

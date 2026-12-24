@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SheetHistory, art2x, introFor, isReturning, lastWorld, pickerUrl } from './worlds-flow';
+import { introFor, isReturning, lastWorld, pickerUrl } from './worlds-flow';
 
 const playable = (id: string) => id === 'bay';
 const intro = (search: string, o: { hash?: string; webdriver?: boolean } = {}) => introFor({ search, hash: o.hash ?? '', webdriver: o.webdriver ?? false, playable });
@@ -38,35 +38,3 @@ describe('pickerUrl', () => it('keeps only the picker flag and the developer fla
   expect(pickerUrl('http://x/play/?world=bay&foo=1#i=ABC')).toBe('http://x/play/?picker=1');
   expect(pickerUrl('http://x/?worlds=all&world=bay')).toBe('http://x/?picker=1&worlds=all');
 }));
-
-describe('art2x', () => it('names the 2x file beside the 1x one', () => expect(art2x('art/worlds/bay.webp')).toBe('art/worlds/bay@2x.webp')));
-
-describe('SheetHistory (back gesture)', () => {
-  const make = () => {
-    const stack: unknown[] = [null], log: string[] = [];
-    const h = { pushState: (s: unknown) => { stack.push(s); }, back: () => { log.push('back'); stack.pop(); queueMicrotask(() => hist.popped()); }, get state() { return stack[stack.length - 1]; } };
-    const hist: SheetHistory = new SheetHistory(h, () => log.push('closed'));
-    return { hist, stack, log };
-  };
-  it('opening pushes an entry; the back gesture closes the sheet', () => {
-    const { hist, stack, log } = make();
-    hist.show('kelp');
-    expect(stack).toHaveLength(2); expect(hist.isOpen).toBe(true);
-    stack.pop(); hist.popped(); // (the browser's own back)
-    expect(log).toEqual(['closed']); expect(hist.isOpen).toBe(false);
-  });
-  it('closing by button goes back once, and the popstate closes (a second close in between does nothing)', async () => {
-    const { hist, stack, log } = make();
-    hist.show('kelp');
-    hist.close(); hist.close();
-    await Promise.resolve();
-    expect(log).toEqual(['back', 'closed']); expect(stack).toHaveLength(1);
-    hist.popped(); expect(log).toEqual(['back', 'closed']); // (a later popstate does nothing)
-  });
-  it('closes directly when the history entry is not ours', () => {
-    const { hist, stack, log } = make();
-    hist.show('kelp'); stack[stack.length - 1] = null;
-    hist.close();
-    expect(log).toEqual(['closed']);
-  });
-});

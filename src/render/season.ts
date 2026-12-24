@@ -28,7 +28,7 @@ export function capDepthMaterial(): MeshDepthMaterial {
 }
 
 /** What a material draws, which decides how the season takes to it. */
-export type SeasonKind = 'ground' | 'town' | 'leaf' | 'blossom' | 'conifer' | 'prop' | 'snow';
+export type SeasonKind = 'ground' | 'town' | 'leaf' | 'blossom' | 'conifer' | 'prop' | 'story' | 'snow';
 
 const PARS = `uniform float uRiverIce, uSeasonSnow, uSeasonMeadowK, uSeasonLeafK, uSeasonBlossom; uniform vec3 uSeasonSnowColor, uSeasonMeadow, uSeasonLeaf0, uSeasonLeaf1, uSeasonLeaf2, uSeasonPetal;
 float seasonGreen(vec3 c) { return smoothstep(1.08, 1.35, c.g / max(max(c.r, c.b), 0.001)); }
@@ -58,6 +58,8 @@ else if (vLit == 0.0) { ${MEADOW('0.7')} ${SNOW('0.55', '0.6', '0.95')} }`,
   blossom: `${FOLIAGE('smoothstep(0.24, 0.34, max(diffuseColor.r, diffuseColor.g))')}\n${SNOW('0.85', '0.05', '0.75')}`,
   conifer: SNOW('0.7', '-0.05', '0.45'),
   prop: `${MEADOW('0.8')}\n${SNOW('0.7', '0.5', '0.95')}`,
+  // standing story props: a light dusting on real tops only; strong colours (water, a red cloth, a carrot) stay clean
+  story: `${MEADOW('0.8')}\n${SNOW('0.3 * (1.0 - smoothstep(0.83, 0.9, 1.0 - min(min(diffuseColor.r, diffuseColor.g), diffuseColor.b) / max(max(max(diffuseColor.r, diffuseColor.g), diffuseColor.b), 0.001)))', '0.8', '0.98')}`,
   snow: SNOW('0.6', '0.5', '0.95'), // painted things and paving: snow lies on them, their colours stay
 };
 

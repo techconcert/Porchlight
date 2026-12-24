@@ -109,6 +109,10 @@ export class Around {
   private G: (x: number, y: number) => number = () => 0;
   private ok: (x: number, y: number) => boolean = () => true;
 
+  /** Rounds (grid x, y) no animal stands in: the standing story props, and the whole stage while a scene plays (`StoryShow.keepOut`). */
+  keep: readonly { x: number; y: number; r: number }[] = [];
+  private kept(x: number, y: number, margin = 0): boolean { return this.keep.some((k) => Math.hypot(k.x - x, k.y - y) < k.r + margin); }
+
   get(key: number): Roamer | undefined { return this.byKey.get(key); }
   clear(): void { this.list.length = 0; this.byKey.clear(); this.held.clear(); this.used.clear(); }
 
@@ -130,7 +134,7 @@ export class Around {
       let best = Infinity;
       this.places.forEach((p, n) => {
         const rank = likes.indexOf(p.kind);
-        if (rank < 0 || this.used.has(n)) return;
+        if (rank < 0 || this.used.has(n) || this.kept(p.x, p.y, APART)) return;
         // (a place in the open wins over a nearer one under the crowns, so the animals are seen)
         const d = Math.hypot(p.x - at[0], p.y - at[1]) + rank * 2.5 + (p.cover ?? 0) * 3;
         if (d < best) { best = d; i = n; }
@@ -162,6 +166,8 @@ export class Around {
       const p = this.claim(fk, at, habit.likes);
       if (!p) continue;
       alive.add(fk);
+      // (a story prop or its scene has the spot: they slip indoors, and come back to the same place after)
+      if (this.kept(p.x, p.y) || (e && this.kept(e.x, e.y))) continue;
       if (!e || Math.hypot(e.px - p.x, e.py - p.y) > 1) {
         const i = member % FAMILY, a = ((h >>> 4) % 628) / 100;
         // at the water the family lines the bank; elsewhere they stand round about
@@ -170,7 +176,9 @@ export class Around {
         const oy = p.kind === 'water' || p.kind === 'dam' ? p.dx * side * APART : i ? Math.sin(a + i * 2.1) * APART : 0;
         // (no room there: closer in)
         const k = [1, 0.6, 0.3].find((f) => this.ok(p.x + ox * f, p.y + oy * f)) ?? 0;
-        const x = p.x + ox * k, y = p.y + oy * k, face: [number, number] = p.dx || p.dy ? [p.dx, p.dy] : [Math.cos(a + i * 1.7), Math.sin(a + i * 1.7)];
+        const x = p.x + ox * k, y = p.y + oy * k;
+        if (this.kept(x, y)) continue;
+        const face: [number, number] = p.dx || p.dy ? [p.dx, p.dy] : [Math.cos(a + i * 1.7), Math.sin(a + i * 1.7)];
         e = { key: w.key, home: w.home, state: 'walk', look: w.look, x, y, z: this.G(x, y), dx: face[0], dy: face[1], sc: 0, phase: 0, squash: 1, act: '', young: i === 2, px: x, py: y, tx: x, ty: y, wait: ((w.key * 7) % 50) / 10, face, going: false, n: w.key };
         this.byKey.set(w.key, e);
       }
@@ -195,7 +203,7 @@ export class Around {
       if ((e.wait -= dt) > 0) return;
       const h = hash(e.key, ++e.n), a = (h % 628) / 100, r = ((h >>> 10) % 100) / 100 * ROAM;
       const tx = e.px + Math.cos(a) * r, ty = e.py + Math.sin(a) * r;
-      if (!this.ok(tx, ty) || !this.ok((e.x + tx) / 2, (e.y + ty) / 2)) { e.wait = 1; return; }
+      if (!this.ok(tx, ty) || !this.ok((e.x + tx) / 2, (e.y + ty) / 2) || this.kept(tx, ty)) { e.wait = 1; return; }
       e.tx = tx; e.ty = ty; e.going = true;
       return;
     }

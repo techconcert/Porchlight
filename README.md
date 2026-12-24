@@ -5,7 +5,9 @@ A small, cozy web town-builder, played in worlds. All nine worlds are playable: 
 ![Porchlight Bay, a generated island town in the late afternoon](docs/pictures/hero.jpg)
 
 ## Worlds
-The game opens with a short intro splash (a porch lamp warming up), then a world picker with a card for each world: art, name, a one-line pitch and a ribbon for its status. Pick a card and press Play (or Continue when you have played before). About this world shows what to expect. On a phone the picker is one large card you swipe. The Worlds entry in the menu returns to the picker, and your town is saved first. Each world has its own autosave, memory book and beach finds.
+![The world map: all nine worlds in one painting](docs/pictures/worlds.jpg)
+
+The game opens with a short intro splash (a porch lamp warming up), then a painted map of all nine worlds. Point at, tap or arrow-key to a world to select it; the panel at the bottom shows its name, one sentence and Play (or Continue for the world you played last). A tap on the selected world plays too, and the map zooms into that land while it loads. The whole map is on screen at any size, with its own upright painting for a phone held upright. The Worlds entry in the menu returns to the map, and your town is saved first. Each world has its own autosave, memory book and beach finds. The picture and each world's place on it are in `src/ui/worldmap.ts`.
 
 **The worlds** (all free, nothing is locked):
 - **Porchlight Bay**: the island town described below.
@@ -28,7 +30,7 @@ The game opens with a short intro splash (a porch lamp warming up), then a world
 
   ![Palm Oasis](docs/pictures/oasis.jpg)
 
-- **Cloudrest**: many floating islands above a sea of clouds, joined by rope sky bridges. Raise new ground with Island (it joins an island it touches), cut an island in two with Break, and tie your own bridges with Bridge (key 0): tap the edge of one island, then another. Timber chalets on stone bases under steep roofs, wind-bent mountain pines, plank walks on brackets, streams that spill over the edge as waterfalls, a windmill and mast, and airships that moor at timber docks. Residents tend fog nets, keep bees, work terrace plots and twist rope. Tools: House, Shop, Walk, Dock, Stream, Pine, Bridge, Island, Break.
+- **Cloudrest**: many floating islands above a sea of clouds, joined by rope sky bridges. Raise new ground with Island (it joins an island it touches), cut an island in two with Break, and tie your own bridges with Bridge (key 0): tap the edge of one island, then another. Timber chalets on stone bases under steep roofs, wind-bent mountain pines, plank walks on brackets, streams that spill over the edge as waterfalls, a windmill and mast, and airships that moor at timber docks. Docks and houses that reach past an island's edge hang from brackets on the island and small striped balloons. Residents tend fog nets, keep bees, work terrace plots and twist rope. Tools: House, Shop, Walk, Dock, Stream, Pine, Bridge, Island, Break.
 
   ![Cloudrest](docs/pictures/cloudrest.jpg)
 
@@ -47,6 +49,25 @@ Each world has its own palette, buildings, vehicles, residents' tasks, sounds (g
 - **Wildwood**: a forest with no humans and no buildings. Twelve animal species are the residents, each household one species with its own kind of den (setts, warrens, dreys, hollow trees, beaver lodges, rock outcrops) and its own day, from dusk foxes to night hedgehogs. They walk game trails trodden into the earth, drink at streams, work beaver dams and go to feeding spots (berries, acorn oaks, fishing pools, beehive trees, mushroom rings). Strong seasons with red autumn leaves and snow, and fireflies at night. Tools: Den, Feeding spot, Trail, Dam, Stream, Tree.
 
   ![Wildwood](docs/pictures/wildwood.jpg)
+
+## Story props
+Every world has five story props of its own. Choose **Props** on the toolbar (or press O), pick one of the five in the tray, then click or tap a glowing spot. Some need a certain place (water, a stream, the island's edge) or something near (a home, a street, a rock). A town holds up to 12, and Generate puts down one or two.
+
+A prop plays a short scene, about half a minute. It starts by itself now and then, while the camera is near enough and the hour, season and weather suit it. A click or tap on the prop (with any tool but Props and Demolish) plays it at once, whatever the hour or weather. At most two scenes run together. Demolish, right-click or long-press removes a prop.
+
+![Wildwood's campsite, zoomed in: a bear visits the picnic](docs/pictures/story-props.jpg)
+
+| World | The five props | One scene |
+|---|---|---|
+| Porchlight Bay | Picnic blanket, Ice cream cart, Busker corner, Sandcastle, Kite spot | A dog makes off with the ice cream cone |
+| Hearthmoor | Tilting post, Archery butts, Pie table, Maypole, Dragon cave | The sandbag swings round and knocks the knight into the hay |
+| Frostfjord | Ice fishing, Snowman, Steaming pool, Feast table, Sledging slope | A seal comes up the fishing hole and takes the catch |
+| Lantern Valley | Dumpling stall, Koi pond, Lion drum, Floating lanterns, Fireworks | The lion dozes off, and a drum boom sends its head flying |
+| Palm Oasis | Goat tree, Camel race, Rug line, Storyteller's fire, Buried pot | The favourite camel stops for a snack and the slow one wins |
+| Cloudrest | Rain cloud jar, Balloon basket, Cloud fishing pier, Pigeon post, Windsock | A sky whale rises to look at the fisher |
+| Red Dust Outpost | Golf tee, Survey robot, Meteor watch, Supply drop, Odd little hatch | A little green visitor climbs out with a giant flower |
+| Kelp Hollow | Treasure chest, Giant clam, Old shipwreck, Gramophone, Bubble ring vent | An octopus slams the chest, then offers one coin |
+| Wildwood | Campsite, Honey tree, Mushroom ring, Acorn stash, Log bridge | A bear eats the campers' picnic while they hide in the tent |
 
 ## Porchlight Bay
 - **An island with a coastline**: an irregular, relaxed quad grid (not a square lattice) on hilly ground with five levels, a sandy beach, shallows and open sea. Reset map rolls a new island; Generate fills it with a town.
@@ -87,40 +108,53 @@ npm run build        # typecheck, then production build to dist/
 `npm run typecheck` runs the type check alone.
 
 ## Testing
-- `npm test` (`npx vitest run`) runs the unit tests (about 90 files, the slow Bay suites build whole towns, so a full run takes several minutes). `npm run typecheck` runs `tsc --noEmit`.
-- Browser scripts in `e2e/` drive the running game through playwright-core. Set `CHROME_PATH` to a Chromium (software GL, so each takes minutes) and see the header of each script for its arguments and output folder (under `/mnt/project-files/`). Shared helpers are in `e2e/fixtures.mjs`.
+- `npm test` (`npx vitest run`) runs the unit tests (over 100 files, the slow Bay suites build whole towns, so a full run takes several minutes). `npm run typecheck` runs `tsc --noEmit`.
+- Browser scripts in `e2e/` drive the running game through playwright-core. Set `CHROME_PATH` to a Chromium (software GL, so each takes minutes) and see the header of each script for its arguments and output folder (under `/mnt/project-files/` or `/tmp/`). Shared helpers are in `e2e/fixtures.mjs`.
   - `r5-audit.mjs <tag> [--dry] [--port=N]`: the visual audit matrix (Bay parity baseline) into `docs/qa/r5-audit/<tag>/`; `contact-sheet.py <tag>` makes contact sheets. Method and findings: [docs/qa/r5-audit.md](docs/qa/r5-audit.md). The `docs/qa/r5-audit/` folder is gitignored.
   - `views.mjs` (`WORLD=<id>`): the fixed views of the visual guide section 13 for one world, a contact sheet and the saturation and value numbers of the noon and night views.
-  - `r7-perf-review.mjs <frames|cpu|gen|parts|leak|load|shots>`: the performance and memory method; Release 14 results in [docs/qa/r14-results.md](docs/qa/r14-results.md), method in [docs/qa/r7-perf.md](docs/qa/r7-perf.md).
-  - World checks: `r10-hearthmoor.mjs`, `r10-frostfjord.mjs`, `r10-sea.mjs`, `r10-review.mjs`, `r11-oasis.mjs`, `r11-sites.mjs`, `r12-cloud.mjs`, `r12-mars.mjs`, `r12-sweep.mjs`, `r13-kelp.mjs`, `r13-lantern.mjs`, `r13-reddust.mjs`, `r13-tubes.mjs`, `r13-wild.mjs`, and `r9-proof.mjs` (the developer-only proof world).
+  - `r7-perf-review.mjs <frames|cpu|gen|parts|leak|load|shots>`: the performance and memory method; latest results in [docs/qa/r15-results.md](docs/qa/r15-results.md) and [docs/qa/r15-perf.md](docs/qa/r15-perf.md), method in [docs/qa/r7-perf.md](docs/qa/r7-perf.md).
+  - `r9-proof.mjs`: a world smoke test on the developer-only proof world (the pattern named in [docs/specs/themes.md](docs/specs/themes.md)).
   - `r14-session.mjs`: a player's session in every world by real pointer events (mouse landscape and touch portrait). `r14-random.mjs`: seeded random towns built with the player's tools, checked for faults, with a contact sheet per world.
-  - `r14-cloud.mjs`: Cloudrest islands and sky bridges. `r14-people.mjs`: turnaround sheets of people, animals and vehicles. `standing.mjs`: nobody stands inside or above something. `outside.mjs`: how many residents are out by the hour. `budget.mjs`: draw calls and triangles.
-- `scripts/` holds the picker card art generator (`world-card.mjs`). `e2e/holes.mjs` checks the built town for gaps and holes.
+  - `r14-cloud.mjs`: Cloudrest islands and sky bridges. `r14-people.mjs`: turnaround sheets of people, animals and vehicles. `standing.mjs`: nobody stands inside or above something. `outside.mjs`: how many residents are out by the hour. `budget.mjs`: draw calls and triangles (`PROPS=1` adds all five story props).
+  - `r15-stories.mjs` (`WORLD=<id>`): story prop strips. `r15-touch.mjs`: a phone by touch alone. `r15-picker.mjs`: the world picker at nine window sizes. `r15-layouts.mjs`: every screen at phone and tablet sizes.
+- `e2e/holes.mjs` checks the built town for gaps and holes.
 
 ## Controls
+Everything a player does has a control on screen, so no keyboard is needed; the keys are shortcuts.
+
 | Input | Action |
 |---|---|
-| Toolbar or number keys | (names change per world) House (1), Shop (2), Road (3), Pier (4), River (5), Tree (6), Field (0, Hearthmoor only), Bridge (0, Cloudrest only), Raise (7), Lower (8), Paint (9), Demolish (X, Backspace or Delete) |
-| Click or tap | Build with the current tool on the hovered vertex. Demolish removes the storey, road, river or planted tree there |
+| Toolbar or keys | (names change per world) House (1), Shop (2), Road (3), Pier (4), River (5), Tree (6), Props (O), Field (0, Hearthmoor only), Bridge (0, Cloudrest only), Raise (7), Lower (8), Paint (9), Demolish (X, Backspace or Delete) |
+| Click or tap | Build with the current tool on the hovered vertex. Demolish removes the storey, road, river, planted tree or story prop there |
+| Click or tap a story prop | Play its scene (not with the Props or Demolish tool) |
 | Click or tap a resident | Follow them. Esc, the card's close button or a click elsewhere stops (that click does not build) |
-| Right-click or long-press | Remove, whatever the tool |
+| Right-click or long-press | Remove, whatever the tool (with Raise or Lower: the opposite). A ring fills round a held finger first |
 | Hover (touch: finger down) | A soft glow previews the change: warm for building, red for Demolish |
 | Colour swatches | Shown above the toolbar for House, Shop and Paint. Paint recolours the building you click |
+| Props tray | Shown with the Props tool: the world's five story props |
+| Level buttons or [ and ] | Kelp Hollow, Road tool: the deck level of a tube |
 | Tag button | At the end of the swatches with Paint selected. While on, tap a house to name it or a shop to pick its sign |
 | Click or tap a beach find | Keep it |
-| Drag | Orbit |
+| Drag (one finger) | Orbit |
 | Right-drag or two-finger drag | Pan |
 | Scroll or pinch | Zoom |
+| Two-finger twist | Turn the view |
 | Clock (pause, 1x, 4x) | Top right; one game day is 240 s at 1x |
-| G | Toggle the debug overlay (road and sidewalk graphs, parking spots, counts) |
-| Menu (hamburger) | Top right. Drops down with: Weather and season (Weather: Auto, Clear, Rain / Snow, Sea Fog; Season: Auto, Spring, Summer, Autumn, Winter), Generate (tap twice to fill the island; again for a new seed), Reset map (tap twice to clear and roll a new island), Sound and Music on or off with a volume slider each, Photo, Beach finds, Memory book, Share this island, Load an island, Ideas on or off, Worlds (back to the picker). Settings are remembered. Sound starts after your first click or key press |
-| Photo (menu) or P | Photo mode: time pauses. Drag to frame, tap to set the focus, choose a look, orbit, postcard frame and caption, then Save. Esc, P or Done exits |
+| Menu (hamburger) | Top right. Weather and season (Weather: Auto, Clear, Rain / Snow, Sea Fog; Season: Auto, Spring, Summer, Autumn, Winter), Generate (tap twice to fill the island; again for a new seed), Reset map (tap twice to clear and roll a new island), Sound and Music on or off with a volume slider each, Graphics quality, Photo, Beach finds, Memory book, Share this island, Load an island, Ideas on or off, Worlds (back to the picker). Settings are remembered. Sound starts after your first click or key press |
+| Photo (menu) or P | Photo mode: time pauses. Drag to frame, tap to set the focus, choose a look, orbit, postcard frame and caption, then Save. Done, Esc or P exits |
+| Android back | Closes the top open layer |
+| G (developers) | Toggle the debug overlay (road and sidewalk graphs, parking spots, counts) |
+
+## Phones and the app
+The game plays by touch in both orientations. Held upright, the tools are a grid at the bottom and panels slide up from below. On its side, the tools are on the left, the trays on the right and panels open at the side. A phone starts zoomed in closer and draws at most 30 frames a second. It has been tested in an emulated phone browser only, not on real phones.
+
+An iPhone and Android app (a Capacitor shell round the same web game, working offline) is in `ios/` and `android/`. Its web side is built and tested; neither app has been compiled yet. See [docs/mobile-app.md](docs/mobile-app.md).
 
 ## How the living world starts
 Place a few houses beside a road, then at least one shop. A house gets a door only on a wall facing a sidewalk. Residents are given the nearest reachable workplace, walk to it in the morning and home in the evening, and one household in three owns a car. Rivers need bridges to be crossed. Nothing ever blocks building: people and cars re-route around your edits.
 
 ## What is saved
-The town is saved in the browser a moment after each change and comes back when you reload the page (a `#i=` link in the address bar wins over the saved town; Reset map starts a fresh save). Every world keeps its own save. Use Share this island to keep a copy or send it to someone (island codes have only been checked in Chrome). A code holds the island and what is built on it, including house names and shop signs, but not the time of day or the memory book. Sound, music and their volumes, weather, season, the ideas setting, memory book pages and beach finds are remembered in the browser.
+The town is saved in the browser a moment after each change and comes back when you reload the page (a `#i=` link in the address bar wins over the saved town; Reset map starts a fresh save). Every world keeps its own save. Story props are saved with the town and travel in its island code. Use Share this island to keep a copy or send it to someone (island codes have only been checked in Chrome). A code holds the island and what is built on it, including house names and shop signs, but not the time of day or the memory book. Sound, music and their volumes, weather, season, the ideas setting, memory book pages and beach finds are remembered in the browser.
 
 ## Project structure
 ```
@@ -131,7 +165,11 @@ src/
   beach.ts    wires up the beach finds
   theme/      the world registry and one folder per world (bay/, hearthmoor/, frostfjord/, lantern/, oasis/, cloud/, reddust/, kelp/, wildwood/): palette, building kit, props, vehicles, residents, sound, tools and text
   audio/      ambient soundscape and chimes (WebAudio, synthesized) and the background music player (track in public/audio/)
-  grid/ modules/ render/ town/ input/ ui/ sim/   (ui/ holds the splash and world picker)
+  grid/ modules/ render/ town/ input/ ui/ sim/   (ui/ holds the splash and world map)
+  native/     what only the iPhone and Android app needs
+  qa/         checks on the built meshes
+ios/ android/ the native app projects (Capacitor, capacitor.config.ts)
+scripts/      app icon and world map pictures
 e2e/          browser check scripts and the visual audit harness (see Testing)
 docs/         visual guide, engine notes, specs, QA results and style references
 ```
@@ -143,5 +181,6 @@ The art and design are original, inspired by the genre and not copied from any g
 - Releases and what changed in each: [GitHub releases](https://github.com/techconcert/Porchlight/releases)
 - Visual guide: [docs/visual-guide.md](docs/visual-guide.md)
 - Engine notes: [docs/engine-notes.md](docs/engine-notes.md)
+- Latest results: [docs/qa/r15-results.md](docs/qa/r15-results.md); visual scores by world: [docs/qa/r14-results.md](docs/qa/r14-results.md)
 - Open work: [GitHub issues](https://github.com/techconcert/Porchlight/issues)
 - Project decisions: [CLAUDE.md](CLAUDE.md)

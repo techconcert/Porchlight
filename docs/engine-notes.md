@@ -39,3 +39,26 @@ How the shared engine behaves, for anyone changing it. What things should look l
 - The grid covers the whole disc; land is a mask the player edits (`src/town/islands.ts`). Each island floats at its own height (`grid.lift`), and ground that joins up takes one height.
 - A land edit changes the grid in place, then makes the world's occupancy and graphs again over it, pruning what may no longer stand. Sky bridges are pairs of landing vertices (`src/town/bridges.ts`).
 - Codes and saves made before the islands load onto the old single island.
+
+## Story props
+- Rules, contract and draw cost: [specs/story-props.md](specs/story-props.md). Placement and the scene clock are `src/town/stories.ts` (no three.js), drawing is `src/render/stories.ts`, a world's five are `Theme.stories`.
+- A scene is a pure function of time, so tests and screenshots can jump to any second.
+
+## Shadow copies
+- `withShadowCopy` (`src/render/shadowlod.ts`) keeps a coarse copy in the same geometry: the colour pass draws the full one, the shadow pass the coarse one, still one draw call each. Story props use it at mid distance, for standing props and running scenes.
+- A town chunk's far copy casts no shadow from its small parts past `TIERS.r0` (`render/town.ts`).
+
+## Quality levels
+- `src/render/quality.ts`: High, Medium, Low or Auto (default), one saved choice for all worlds; `?quality=` overrides it. The levers are resolution, shadow map size and update rate, detail distance, and how many people and animals are drawn.
+- Auto starts from a guess about the device and follows the measured frame time one step at a time, never while a finger or button is down. It does not climb back past a step that proved too slow. An automated browser stays on High.
+- Phones (coarse pointer) draw at most 30 frames a second; paused and untouched for 10 s, 10 a second; nothing while hidden.
+- A lost WebGL context saves and reloads into the same world and camera.
+
+## Touch and phones
+- `src/input/pointer.ts` and `gesture.ts`. A finger shows the glow while it is down and acts where it landed; a 500 ms hold removes, with a ring filling round the finger. A move of more than 12 px (mouse 6) is a drag and turns the camera. A second finger makes the whole gesture a camera one: pinch, pan, twist.
+- A phone starts close enough that a cell is 42 px wide, and turning it keeps things the same size (`render/scene.ts`).
+- The system Back action closes the topmost open layer (`src/ui/back.ts`). Where the bars sit is `src/ui/layout.css`.
+
+## World picker
+- One painting, two compositions (wide and tall) with bleed, chosen by the window's shape; only that one is loaded and nothing scrolls. Positions, land outlines and the fitting are in `src/ui/worldmap.ts` (no DOM, unit tested), the screen in `src/ui/picker.ts`.
+- How to remake or extend the painting: [specs/world_map_creation_spec.md](specs/world_map_creation_spec.md).
