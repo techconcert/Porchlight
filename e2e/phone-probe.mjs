@@ -9,7 +9,9 @@ const E = process.env, PORT = +(E.PORT ?? 5391), N = +(E.N ?? 30), list = (s) =>
 const server = await createServer({ server: { port: PORT, watch: null, hmr: false }, logLevel: 'silent' }); await server.listen();
 const browser = await chromium.launch({ headless: true, ...(E.CHROME_PATH ? { executablePath: E.CHROME_PATH } : { channel: 'chrome' }), args: ['--ignore-gpu-blocklist', '--enable-gpu', ...(process.platform === 'darwin' ? ['--use-angle=metal'] : ['--enable-unsafe-swiftshader'])] });
 const med = (a) => [...a].sort((x, y) => x - y)[a.length >> 1];
-// Variants: full, noshadow (no shadow pass), nosky (no occlusion taps), nosurf (no procedural surface), nomsaa, cheap (nosky+nosurf), basic (cheap+nomsaa+noshadow), r1/r15 (pixel ratio), sh2048, low/medium (game levels)
+// Variants: full, noshadow (no shadow pass), nosky (no occlusion taps), nosurf (no procedural surface), nomsaa, cheap (nosky+nosurf), basic (cheap+nomsaa+noshadow), r1/r15 (pixel ratio), sh2048, low/medium (game levels),
+// lite (High with the cheaper shading), auto60 (a phone's starting step: ratio 1.5, shadow 2048 every 2nd frame, lite).
+// ms is over real frames: with shadows every Nth frame the redraws are in the average ("shadows" says which). CPU=1 adds the update time by part.
 for (const world of list(E.WORLDS ?? 'bay')) for (const variant of list(E.VARIANTS ?? 'full')) {
   const page = await browser.newPage({ viewport: { width: 414, height: 896 }, deviceScaleFactor: 2 });
   const errs = []; page.on('pageerror', (e) => errs.push(String(e))); page.on('console', (m) => m.type() === 'error' && errs.push(m.text().slice(0, 300)));
@@ -28,7 +30,7 @@ for (const world of list(E.WORLDS ?? 'bay')) for (const variant of list(E.VARIAN
   await page.goto(`http://localhost:${PORT}/?world=${world}&worlds=all&quality=${q}`);
   await page.waitForFunction(() => window.porchlight, null, { timeout: 180000 });
   await page.evaluate((v) => { const p = window.porchlight; p.resetMap(5); p.generate(77); p.peds.reset(8); p.clock.hour = 8; p.clock.speed = 4;
-    if (v === 'r1') p.view.setQuality(1, 4096, 1); if (v === 'r15') p.view.setQuality(1.5, 4096, 1); if (v === 'sh2048') p.view.setQuality(2, 2048, 1); }, variant);
+    const set = { r1: [1, 4096, 1], r15: [1.5, 4096, 1], sh2048: [2, 2048, 1], lite: [2, 4096, 1, true], auto60: [1.5, 2048, 2, true] }[v]; if (set) p.view.setQuality(...set); }, variant);
   await page.waitForTimeout(+(E.WARM ?? 8000));
   // Portrait phone cameras: the whole town, the usual building view, a street.
   const cams = { far: [[30, 38, 36], [0, 0, 0]], mid: [[14, 14, 17], [0, 0.5, 0]], near: [[5, 5, 7], [0, 0.5, 0]] };
@@ -37,10 +39,12 @@ for (const world of list(E.WORLDS ?? 'bay')) for (const variant of list(E.VARIAN
     await page.waitForTimeout(1500); await page.evaluate(() => window.porchlight.town.flush()); await page.waitForTimeout(1500);
     const r = await page.evaluate(async ([v, N, scene]) => {
       const p = window.porchlight, { renderer: R, view: { scene: S, camera: C } } = p, gl = R.getContext(), px = new Uint8Array(4), sync = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
-      const auto = R.shadowMap.autoUpdate; if (['noshadow', 'basic'].includes(v)) R.shadowMap.autoUpdate = false;
-      const runs = [], subs = []; for (let k = 0; k < 5; k++) { for (let i = 0; i < 2; i++) R.render(S, C); sync(); const t = performance.now(); let sub = 0; for (let i = 0; i < N; i++) { const a = performance.now(); R.render(S, C); sub += performance.now() - a; sync(); } runs.push((performance.now() - t) / N); subs.push(sub / N); }
+      const off_ = ['noshadow', 'basic'].includes(v), every = off_ ? 0 : v === 'auto60' ? 2 : v === 'medium' ? 2 : v === 'low' ? 4 : 1;
+      const auto = R.shadowMap.autoUpdate; if (every !== 1) R.shadowMap.autoUpdate = false;
+      let frame = 0; const draw = () => { if (every > 1 && frame++ % every === 0) R.shadowMap.needsUpdate = true; R.render(S, C); };
+      const runs = [], subs = []; for (let k = 0; k < 5; k++) { for (let i = 0; i < 2; i++) draw(); sync(); const t = performance.now(); let sub = 0; for (let i = 0; i < N; i++) { const a = performance.now(); draw(); sub += performance.now() - a; sync(); } runs.push((performance.now() - t) / N); subs.push(sub / N); }
       R.shadowMap.autoUpdate = auto;
-      const i = R.info.render, out = { ms: runs.map((x) => +x.toFixed(2)), submit: subs.map((x) => +x.toFixed(2)), calls: i.calls, tris: i.triangles, size: [gl.drawingBufferWidth, gl.drawingBufferHeight], walkers: p.figures.mesh.count, cars: p.traffic.cars.size, hits: window.__hits, gl: gl.getParameter(gl.RENDERER) };
+      const i = R.info.render, out = { shadows: every === 0 ? 'none' : every === 1 ? 'every frame' : `every ${every} frames, in ms`, ms: runs.map((x) => +x.toFixed(2)), submit: subs.map((x) => +x.toFixed(2)), calls: i.calls, tris: i.triangles, size: [gl.drawingBufferWidth, gl.drawingBufferHeight], walkers: p.figures.mesh.count, cars: p.traffic.cars.size, hits: window.__hits, gl: gl.getParameter(gl.RENDERER) };
       if (scene) {
         // who draws what, per pass, from the WebGL calls themselves; and how much of it lies outside the picture
         const rows = new Map(); let cur = null, pass = 'colour';
@@ -71,6 +75,9 @@ for (const world of list(E.WORLDS ?? 'bay')) for (const variant of list(E.VARIAN
     await page.waitForTimeout(3000); await page.evaluate(() => { window.__f.length = 0; }); await cdp.send('Profiler.start'); await page.waitForTimeout(10000);
     const { profile } = await cdp.send('Profiler.stop'), f = await page.evaluate(() => window.__f), tot = new Map(), by = new Map(profile.nodes.map((n) => [n.id, n])), par = new Map(); for (const n of profile.nodes) for (const c of n.children ?? []) par.set(c, n.id);
     profile.samples.forEach((id, i) => { const dt = profile.timeDeltas[i] / 1000, seen = new Set(); for (let n = id; n; n = par.get(n)) { const c = by.get(n).callFrame; if (c.url.includes('/src/')) seen.add(`${c.functionName || 'anon'} ${c.url.split('/').pop().split('?')[0]}`); } for (const s of seen) tot.set(s, (tot.get(s) ?? 0) + dt); });
+    // self time by file: which part of the update costs what
+    const part = new Map(); profile.samples.forEach((id, i) => { let n = id; while (n && !by.get(n).callFrame.url.includes('/src/')) n = par.get(n); const k = n ? by.get(n).callFrame.url.split('/src/')[1].split('?')[0] : '(outside src)'; if (!['(idle)', '(program)'].includes(by.get(id).callFrame.functionName)) part.set(k, (part.get(k) ?? 0) + profile.timeDeltas[i] / 1000); });
+    console.log(' cpu by part, ms a frame', JSON.stringify([...part].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([k, v]) => [k, +(v / f.length).toFixed(3)])));
     console.log(' cpu frames', f.length, 'median', med(f).toFixed(2), 'p95', [...f].sort((a, b) => a - b)[Math.floor(f.length * 0.95)]?.toFixed(2), 'mean', (f.reduce((a, b) => a + b, 0) / f.length).toFixed(2));
     for (const [k, v] of [...tot].sort((a, b) => b[1] - a[1]).slice(0, 16)) console.log('  ', (v / f.length).toFixed(3), k);
   }

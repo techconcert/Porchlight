@@ -357,7 +357,7 @@ async function session(world, vp) {
         check(!(await page.locator('#skypanel').isVisible()), 'a tap outside did not close the weather panel');
         await page.evaluate(() => { window.porchlight.sky.picks.season = 'auto'; });
       }
-    } else if (id === 'sound' || id === 'music') {
+    } else if (id === 'sound' || id === 'music' || id === 'speed') { // (a switch that leaves the menu open: back off again)
       check(await menuOpen(), `${id} closed the menu`);
       await press(`#menu-${id}`);
       await press('#morebtn');
