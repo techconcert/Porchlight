@@ -255,8 +255,8 @@ export interface PierLook {
   racks?: boolean;
   /** Small boats moored beside the deck (Frostfjord). */
   boats?: boolean;
-  /** Cloudrest: posts run long (down the cliff) and a knee bracket under the deck leans on every post. */
-  brackets?: boolean;
+  /** Cloudrest: nothing reaches down. The deck braces back to the island's rock at its land end and hangs from small striped balloons further out; stilt houses over the edge are held the same way. */
+  hung?: boolean;
   /** Red Dust: a sintered landing pad on a solid footing, a blast berm round its open edges, pad lights; no planks, rails or piles. */
   pad?: boolean;
   /** Kelp Hollow: a moon pool at the end of a pad pier: a round open pool with a raised steel rim and a lit inner ring, a small sub docked in it (needs `pad`). */
