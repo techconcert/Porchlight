@@ -181,5 +181,6 @@ The art and design are original, inspired by the genre and not copied from any g
 - Releases and what changed in each: [GitHub releases](https://github.com/techconcert/Porchlight/releases)
 - Visual guide: [docs/visual-guide.md](docs/visual-guide.md)
 - Engine notes: [docs/engine-notes.md](docs/engine-notes.md)
+- Latest results: [docs/qa/r15-results.md](docs/qa/r15-results.md); visual scores by world: [docs/qa/r14-results.md](docs/qa/r14-results.md)
 - Open work: [GitHub issues](https://github.com/techconcert/Porchlight/issues)
 - Project decisions: [CLAUDE.md](CLAUDE.md)
