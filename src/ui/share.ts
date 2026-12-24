@@ -71,8 +71,9 @@ export function createShare({ world, reset, loaded }: Options) {
 
   function openLoad(text = ''): void {
     const body = openSheet(t().loadItem, close());
-    const box = el('textarea', { rows: 4, value: text, placeholder: t().paste, spellcheck: false });
-    box.setAttribute('aria-label', t().paste);
+    const words = import.meta.env.MODE === 'native' ? t().paste.replace('a link or code', 'a code') : t().paste; // (the app has no links)
+    const box = el('textarea', { rows: 4, value: text, placeholder: words, spellcheck: false });
+    box.setAttribute('aria-label', words);
     const note = el('p', { textContent: t().loadHint });
     let armed = 0;
     const go = button(t().load, async () => {

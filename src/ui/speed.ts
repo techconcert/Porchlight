@@ -3,8 +3,17 @@
 import { addCss, el } from './sheet';
 
 const KEY = 'porchlight.speed';
-const css = `#speed { position: fixed; z-index: 7; top: calc(env(safe-area-inset-top, 0px) + 2px); left: calc(env(safe-area-inset-left, 0px) + 4px); padding: 1px 5px; border-radius: 6px; background: rgb(0 0 0 / 45%); color: #fff; font: 10px/1.4 ui-monospace, monospace; white-space: pre; pointer-events: none; user-select: none; -webkit-user-select: none; }
-body.photo #speed { display: none; }`;
+const css = `#speed { position: fixed; z-index: 7; top: calc(env(safe-area-inset-top, 0px) + 2px); left: calc(env(safe-area-inset-left, 0px) + 4px); padding: 1px 5px; border-radius: 6px; background: rgb(0 0 0 / 45%); color: #fff; font: 10px/1.4 ui-monospace, monospace; white-space: pre-wrap; pointer-events: none; user-select: none; -webkit-user-select: none; }
+body.photo #speed { display: none; }
+/* Phone held upright: under the clock bar, above the sheets; the cards on the left move down to make room. */
+@media (max-width: 600px) {
+  #speed { top: calc(max(12px, var(--sat)) + 54px); left: auto; right: max(12px, var(--sar)); max-width: calc(100vw - 24px - var(--sal) - var(--sar)); box-sizing: border-box; }
+  body:has(#speed) #follow, body:has(#speed) #idea { top: calc(max(12px, var(--sat)) + 86px) !important; }
+}
+/* Phone on its side: along the bottom, between the tool column and a sheet or the menu. */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  #speed { top: auto; bottom: max(2px, var(--sab)); right: auto; left: calc(max(8px, var(--sal)) + 134px); max-width: calc(100vw - max(8px, var(--sal)) - 138px - min(340px, 50vw)); }
+}`;
 
 export function createSpeed(info: () => { fps: number; step: number; width: number; height: number }) {
   let line: HTMLElement | null = null, last = 0, since = 0, frames = 0, worst = 0;
