@@ -677,6 +677,7 @@ view.renderer.setAnimationLoop((now) => {
     view.renderer.shadowMap.needsUpdate = true;
     warmDraw(view.scene, () => view.renderer.render(view.scene, view.camera));
     view.renderer.shadowMap.needsUpdate = true;
+    sound.prime(); // (and the audio graph, not at the first touch)
     view.scene.remove(standIns); standIns.traverse((o) => (o instanceof BatchedMesh ? o.dispose() : (o as Mesh).geometry?.dispose())); standIns = null;
   }
   if (!photo.render()) { view.renderer.render(view.scene, view.camera); book.afterRender(); } // (#78)

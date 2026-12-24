@@ -13,13 +13,13 @@ const TICK_MS = 250, TAU = 1.5;
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 
 /**
- * The ambient soundscape (R6 #83): a speaker toggle (state in localStorage, on by default), the audio graph started on the first user gesture (autoplay rules), and a 4 Hz tick (`update`, call it
+ * The ambient soundscape (R6 #83): a speaker toggle (state in localStorage, on by default), the audio graph built under the map (`prime`) and started on the first user gesture (autoplay rules), and a 4 Hz tick (`update`, call it
  * every frame) that reads the camera and the world around the view centre, mixes (mix.ts) and sets the layer gains. `chime` and `pop` voice the build actions.
  */
 export function createSoundscape(opts: { camera: Camera; target: Vector3; world: () => Sensed; hour: () => number; rain?: () => number }) {
   let on = read(KEY) !== 'off', musicOn = hasMusic() && read(MUSIC_KEY) !== 'off'; // (R8 #101) music is on by default too; a world without a track has none (R9-TS-09)
   let vol = parseVolume(read(VOL_KEY)), musicVol = parseVolume(read(MUSIC_VOL_KEY));
-  let engine: Engine | null = null;
+  let engine: Engine | null = null, woken = false;
   const kit = theme().sound, cur: Mix = { layers: {}, rates: {} }, target: Mix = { layers: {}, rates: {} }, reading: Sense = { coast: 0, river: 0, fall: 0, walkers: 0 };
   const input: MixInput = { dist: 0, coast: 0, river: 0, fall: 0, walkers: 0, hour: 0 };
   for (const l of kit.layers) cur.layers[l.id] = 0;
@@ -33,18 +33,26 @@ export function createSoundscape(opts: { camera: Camera; target: Vector3; world:
     engine.run(s || m);
     if (s || m || engine.track) engine.playMusic(m);
   };
+  /** Build the graph (the context stays suspended until a gesture resumes it). */
+  const prime = () => {
+    if (!on && !musicOn) return;
+    try { engine ??= createEngine(kit); } catch { on = musicOn = false; } // (no WebAudio: stay silent)
+  };
   /** Start (or resume) the audio from inside a user gesture. */
   const wake = () => {
-    if (!on && !musicOn) return;
-    try { engine ??= createEngine(kit); } catch { on = musicOn = false; return; } // (no WebAudio: stay silent)
+    prime();
+    if (!engine || (!on && !musicOn)) return;
+    woken = true;
     sync();
   };
   // (R8 #97) silent in a background tab; the saved setting is untouched
   document.addEventListener('visibilitychange', sync);
-  for (const e of ['pointerup', 'keydown', 'touchend']) window.addEventListener(e, () => { if (!engine || engine.ctx.state === 'suspended' || (musicOn && engine.track?.paused && audible(musicOn, document.visibilityState))) wake(); }, { capture: true, passive: true });
+  for (const e of ['pointerup', 'keydown', 'touchend']) window.addEventListener(e, () => { if (!woken || engine!.ctx.state === 'suspended' || (musicOn && engine!.track?.paused && audible(musicOn, document.visibilityState))) wake(); }, { capture: true, passive: true });
   let last = 0;
   const at = new Vector3();
   return {
+    /** Under the map: the context and its graph, so that the first touch only has to resume them (a phone stalls on the set-up). */
+    prime,
     /** The speaker row of the island menu (R8 #98): flip the saved setting. */
     toggle() { on = !on; save(KEY, on ? 'on' : 'off'); on ? wake() : sync(); },
     get on() { return on; },
