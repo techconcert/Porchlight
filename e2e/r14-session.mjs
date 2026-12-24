@@ -408,8 +408,10 @@ async function session(world, vp) {
   check(goBox && goBox.y + goBox.height <= vp.height + 1 && goBox.x >= -1 && goBox.x + goBox.width <= vp.width + 1, 'the picker button is off screen');
   check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'the picker scrolls sideways');
   const name = await page.evaluate(async (id) => (await import('/src/theme/registry.ts')).WORLDS.find((w) => w.id === id).name, next);
-  await press(`#worlds .lbl[data-world="${next}"]`); // (selects it; Play takes us there)
-  await press('#worlds .go');
+  // (a first tap selects and Play takes us there; a tap on the world already selected, such as the default Bay, opens it at once)
+  const chosen = await page.locator(`#worlds .lbl[data-world="${next}"]`).getAttribute('aria-pressed');
+  await press(`#worlds .lbl[data-world="${next}"]`);
+  if (chosen !== 'true') await press('#worlds .go');
   await booted();
   await page.waitForFunction((n) => document.title === n, name, { timeout: 120000 }).then(() => checks++, () => check(false, `the picker did not take us to ${name}`));
 
