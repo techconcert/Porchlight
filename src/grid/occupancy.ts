@@ -1,6 +1,7 @@
 import { LAND, SHALLOW, vertexNeighbors, type Grid } from './grid';
 import { LEVEL_H, MAX_LEVEL, ROAD_DEPTH, SEA_Y } from '../config';
 import { levelPairOk } from './terrain';
+import { cross, segDist } from './segments';
 
 /** Corner states (vertex x level). Road and river exist only at ground level; a road on a river vertex is a bridge (water keeps flowing under it). */
 export const EMPTY = 0, HOUSE = 1, ROAD = 2, RIVER = 3, BRIDGE = 4;
@@ -16,6 +17,8 @@ export const CAUSEWAY = 8;
 export const PIER_WET = 0.2;
 /** The shore joint stands on the sand or in the water, never up on the grass: its seabed is at least this far under the meadow (the land edge is at about 0). */
 export const JOINT_BED = -0.04;
+/** A sky bridge keeps this far from a dock's vertex: half the two decks side by side. */
+const DOCK_CLEAR = 0.75;
 
 export interface RawCell { floors: number; road: boolean; river: boolean; pier: boolean; generated: boolean; level: number; shop: number; gap: number }
 
@@ -252,7 +255,13 @@ export class Occupancy {
    * Nothing else may stand there.
    */
   private pierSite(v: number): boolean {
-    return !this.pier_[v] && this.floors_[v] === 0 && !this.road_[v] && !this.river_[v] && this.shoreSite(v) && !this.riverNear(v);
+    return !this.pier_[v] && this.floors_[v] === 0 && !this.road_[v] && !this.river_[v] && this.shoreSite(v) && !this.riverNear(v) && !this.bridges.some((br) => this.dockMeets(v, br.a, br.b));
+  }
+  /** Would a dock at v, or a stretch of its deck, meet a sky bridge from a to b? Asked by both sides when building; never by `sound()`, so older towns with such a crossing load whole. */
+  dockMeets(v: number, a: number, b: number): boolean {
+    const P = this.grid.positions, x = (u: number) => P[u * 2]!, y = (u: number) => P[u * 2 + 1]!;
+    return segDist(x(v), y(v), x(a), y(a), x(b), y(b)) < DOCK_CLEAR
+      || this.nbrs_[v]!.some((n) => (this.pier_[n] === 1 || this.isLandRoad(n)) && cross(x(a), y(a), x(b), y(b), x(v), y(v), x(n), y(n)));
   }
   /** A wet vertex, or the one dry sandy vertex beside the water (the shore joint): where a pier or a causeway may stand. */
   private shoreSite(v: number): boolean {
