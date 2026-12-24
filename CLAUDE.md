@@ -24,11 +24,11 @@ A small, cozy web town-builder: click/tap to build, Wave Function Collapse (WFC)
 4. Traffic v1: drive on the right, all-way stop and yield at intersections (first come first served), park only in marked curb spots. Lights later.
 5. Platform and art: desktop browser first, touch-friendly input. Soft, rounded, cartoony procedural kit (docs/visual-guide.md), original palette, short day/night cycle.
 
-## Status (2026-12-23)
+## Status (2026-12-24)
 
-Releases 1 to 14 are shipped: nine playable worlds (Porchlight Bay, Hearthmoor, Frostfjord, Lantern Valley, Palm Oasis, Cloudrest, Red Dust Outpost, Kelp Hollow, Wildwood; only `proof` stays dev). What each release held is on the GitHub releases page and in git. Release 14 was the visual uplift of all nine worlds and Cloudrest's floating islands with sky bridges. Lantern Valley and Hearthmoor are within 1% of the triangle limit: anything added there must take something away.
+Releases 1 to 15 are shipped: nine playable worlds (Porchlight Bay, Hearthmoor, Frostfjord, Lantern Valley, Palm Oasis, Cloudrest, Red Dust Outpost, Kelp Hollow, Wildwood; only `proof` stays dev). What each release held is on the GitHub releases page and in git. Release 15 brought the painted world map, five story props per world, full play by touch in both orientations and the iPhone and Android app shell (docs/mobile-app.md; not yet compiled or tried on a real phone). Lantern Valley and Hearthmoor are within 1% of the triangle limit: anything added there must take something away.
 
-Next is Release 15: the open issues in its milestone.
+Next: nothing is planned yet. Leftovers are in docs/qa/r15-results.md.
 
 World direction from the user, which wins over older specs: Hearthmoor truly medieval (no glass, paved roads, terraces or concrete; only stone is multi-storey). Frostfjord Viking construction. Lantern Valley 18th century Japan and China, curved tile roofs, timber, pagodas (allowed here only). Red Dust metallic and futuristic with astronauts at work. Kelp Hollow all habitats under round see-through glass with life inside. Wildwood no people and no buildings, at least 10 to 12 species with their own dens. It is a game: vehicles and acts may bend, construction may not.
 
@@ -40,6 +40,8 @@ World direction from the user, which wins over older specs: Hearthmoor truly med
 - docs/specs/world-references.md and r10-references.md: real-world references and never-lists per world.
 - docs/specs/r9-requirements.md: requirements per world, one heading per GitHub issue.
 - docs/style-reference/: the user's quality targets (reference only, never copy).
+- docs/specs/world_map_creation_spec.md: how the world map was painted and how to add a world to it.
+- docs/specs/story-props.md: the props and their scenes.
 - docs/qa/: how we test and the latest results.
 
 ## Street and facade rules (user, 2026-11-28)

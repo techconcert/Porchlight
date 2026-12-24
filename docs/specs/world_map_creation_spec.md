@@ -214,6 +214,14 @@ Give this list to every painter. Each was found in several designs.
 - A soft blur halo round coasts and islands.
 - Repair of one fault that quietly breaks a neighbour. Look at the whole picture again after each fix.
 
+### What the five rounds taught
+
+- Late rounds gain little (0.1 to 0.4 each). They pay off only as a short list of located repairs; a late rewrite of a whole area costs as much as it wins.
+- End with a repair round that is proved by a difference image against the last picture: only the repaired places may differ.
+- Paint the bleed as carefully as the core. Wide windows show it, and copied or stretched edges are seen at once.
+- Rice terraces work when each step follows the hill's outline and has an earth edge and water. Mountains work as one range with light and shadow sides and a rocky foot, not as separate cones.
+- Check names in the real screen, not in the painting: the screen moved four of the painters' name spots.
+
 ## 9. Prompts to reuse
 
 Replace the parts in `<angle brackets>`. Give each agent the path of this file; do not paste it.
@@ -304,6 +312,10 @@ e2e/r15-picker.mjs, look at every screenshot yourself and move names that cover 
 | 2026-12-23 | 3D render from the game's own models | Rejected: too large, wrong angle, too isometric |
 | 2026-12-23 | Ten designs, three rounds, one reviewer | Sunrise panorama passed at 8.8; autumn map scored 7.8 |
 | 2026-12-23 | User's choice | Autumn map, with the two changes in section 2 |
-| 2026-12-23 | Refinement of the autumn map | Underwater cutaway and a portrait picture added in the first round |
+| 2026-12-23 | Refinement round 1 | Underwater cutaway and a portrait picture added. Scores (landscape / portrait) 8.1 / 7.8 |
+| 2026-12-23 | Refinement rounds 2 to 5 | 8.4 / 8.1, then 8.5 / 8.5 in round 4 and 8.75 / 8.75 in round 5. The target of 9 was not reached within the five rounds the user allowed |
+| 2026-12-24 | Last repairs | The faults in the final review repaired locally and checked with a difference image; not scored again |
+
+Known weak spots, to repair first in the next round: the fjord in the portrait picture bends back sharply (the river needs redrawing), a few people are nearly as tall as doors, and on the smallest phones the name "Porchlight Bay" covers some cottages.
 
 The nine designs that were not chosen are in git history on the branch `r15-map` (`scripts/worldmap/designs/`).
