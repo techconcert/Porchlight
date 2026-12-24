@@ -52,12 +52,25 @@ describe('auto quality on a phone', () => {
   });
   it('goes to a steady 30 with a good step when 60 does not hold, within seconds', () => {
     const a = phoneAuto();
-    run_(a, 12, () => 22);
+    run_(a, 15, () => 22);
     expect(a.step).toBe(at30);
     expect(PHONE[a.step]).toMatchObject({ ratio: 1.5, fps: 30 });
   });
-  it('ends at the same good step under Low Power Mode (30 Hz calls, whatever the load)', () => {
+  it('does not lose 60 to a single slow window on the last 60 step', () => {
+    const a = createAuto(at30 - 1, 1000 / 60, true);
+    run(a, 16, 3); // (the seconds skipped at the start)
+    run(a, 40, 3.05);
+    run(a, 16, 30);
+    run(a, 40, 3.05);
+    run(a, 16, 30);
+    expect(a.step).toBe(at30 - 1);
+    run(a, 40, 9);
+    expect(a.step).toBe(at30);
+  });
+  it('ends at the same good step under Low Power Mode (30 Hz calls, whatever the load) within 15 s', () => {
     const a = phoneAuto();
+    run_(a, 15, () => 8, 30);
+    expect(a.step).toBe(at30);
     run_(a, 300, () => 8, 30);
     expect(a.step).toBe(at30);
   });

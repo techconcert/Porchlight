@@ -4,7 +4,7 @@
  * resolution, shadow map size and update rate, detail distance, people and animals drawn. High is the desktop look.
  *
  * Phones have their own ladder (PHONE): 60 frames a second first, never under pixel ratio 1.25, and if that does not hold a steady 30 with a
- * better-looking step, for the rest of the session (heat). Low Power Mode draws at 30 whatever the load, and so ends there too.
+ * better-looking step, for the rest of the session (heat). Leaving 60 takes two slow windows in a row on the last 60 step. Low Power Mode draws at 30 whatever the load, and so ends there too.
  */
 export interface Levers { ratio: number; shadow: number; shadowEvery: number; detail: number; crowd: number; lite?: boolean; fps?: 30 | 60 }
 const L = (ratio: number, shadow: number, shadowEvery: number, detail: number, crowd: number, lite = false): Levers => ({ ratio, shadow, shadowEvery, detail, crowd, lite });
@@ -29,7 +29,7 @@ export const guess = (d: Device): number => (!d.coarse ? 0 : (d.memory ?? 4) <= 
 /** The auto ladder's memory: the step held, and how good it may get again. `phone`: the PHONE ladder, which reacts sooner and skips the loading seconds. */
 export function createAuto(step: number, frameCap: number, phone = false) {
   const ladder = phone ? PHONE : LADDER, window_ = phone ? 3000 : 5000, patience = phone ? 10 : 6;
-  let sum = 0, n = 0, calm = 0, ceiling = 0, skip = phone ? 3000 : 0;
+  let sum = 0, n = 0, calm = 0, slow = 0, ceiling = 0, skip = phone ? 3000 : 0;
   return {
     get step() { return step; },
     /** `ms`: time since the last drawn frame. True when the step changed. */
@@ -40,7 +40,9 @@ export function createAuto(step: number, frameCap: number, phone = false) {
       if (sum < window_ || busy) return false;
       const mean = sum / n, was = step, fps = ladder[step]!.fps, cap = fps ? 1000 / fps : frameCap;
       sum = n = 0;
-      if (mean > cap * 1.2) { calm = 0; if (step < ladder.length - 1) { step++; ceiling = step; } } // too slow: down, and never back up past here
+      const toThirty = fps === 60 && ladder[step + 1]?.fps === 30; // (a town being built or a world loading is one slow window: it must not cost 60 for the session)
+      slow = mean > cap * 1.2 ? slow + 1 : 0;
+      if (slow) { calm = 0; if (step < ladder.length - 1 && (!toThirty || slow > 1)) { step++; ceiling = step; slow = 0; } } // too slow: down, and never back up past here
       else if (mean < cap * 1.05) { if (++calm >= patience && step > ceiling) { step--; calm = 0; } } // half a minute without a slow window: up
       else calm = 0;
       return step !== was;
