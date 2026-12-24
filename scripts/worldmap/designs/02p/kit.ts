@@ -1,7 +1,7 @@
 // The queue, the woods and the small pieces for the portrait land.
 import { type G, type P, hash, rand, line, ellipse, poly, tuft, glow } from '../02/paint';
 import * as F from '../02/flat';
-import { sd, wet } from './land';
+import { sd, wet, wet0, COAST0 } from './land';
 
 let items: { y: number; draw: (g: G) => void }[] = [];
 export const deco = (y: number, draw: (g: G) => void) => items.push({ y, draw });
@@ -10,7 +10,7 @@ export function cluster(x: number, y: number, rx: number, ry: number, n: number,
   const out: P[] = [];
   for (let i = 0; i < n * 40 && out.length < n; i++) {
     const a = rand(0, 6.283), r = Math.sqrt(rand()), px = x + Math.cos(a) * r * rx, py = y + Math.sin(a) * r * ry;
-    if (sd(px, py) < 12 || wet(px, py) < 14 || out.some(([u, v]) => Math.hypot(u - px, (v - py) * 1.5) < gap)) continue;
+    if (sd(px, py, COAST0) < 12 || wet0(px, py) < 14 || out.some(([u, v]) => Math.hypot(u - px, (v - py) * 1.5) < gap)) continue;
     out.push([px, py]);
   }
   return out;
@@ -18,7 +18,8 @@ export function cluster(x: number, y: number, rx: number, ry: number, n: number,
 export type Kind = [F.Tree, ('green' | 'autumn' | 'deep')?];
 export function woods(mix: Kind[], spots: P[], h: number): void {
   for (const [x, y] of spots) {
-    if (wet(x, y) < 12) continue;
+    // nothing in the water, in the fjord's mouth, or behind the keep's tower where a crown would sit on its battlements
+    if (wet(x, y) < 12 || sd(x, y) < 6 || (x > 552 && x < 642 && y > 1052 && y < 1204)) continue;
     const s = Math.floor(hash(x, y) * 997), [kind, tone] = mix[Math.floor(hash(y, x * 3) * mix.length)]!;
     deco(y, (g) => F.tree(g, x, y, h * (0.72 + hash(y, x) * 0.56) * (kind === 'bush' ? 0.5 : kind === 'poplar' ? 1.2 : 1), kind, s, tone ?? 'green'));
   }
@@ -27,7 +28,7 @@ export const COUNTRY: Kind[] = [['oak'], ['oak'], ['oak', 'autumn'], ['poplar'],
 /** Draw a fixed-size thing k times larger, standing on (x, y). */
 export function big(g: G, x: number, y: number, k: number, draw: () => void): void { g.save(); g.translate(x, y); g.scale(k, k); g.translate(-x, -y); draw(); g.restore(); }
 export const later = (x: number, y: number, k: number, draw: (g: G) => void) => deco(y, (g) => big(g, x, y, k, () => draw(g)));
-export const folks = (spots: [number, number][], base: number, h = 22) => spots.forEach(([x, y], i) => deco(y, (g) => F.person(g, x, y, base + i, h)));
+export const folks = (spots: [number, number][], base: number, h = 19) => spots.forEach(([x, y], i) => deco(y, (g) => F.person(g, x, y, base + i, h)));
 export const fence = (pts: P[]) => pts.slice(1).forEach((b, i) => {
   const a = pts[i]!, n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 12);
   deco(Math.max(a[1], b[1]), (g) => {

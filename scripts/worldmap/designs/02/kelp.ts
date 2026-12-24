@@ -20,7 +20,7 @@ function weed(g: G, x: number, y: number, h: number, s: number, color: string, k
   line(g, stem, color, 2.4 * k);
   for (let i = 1; i < 8; i++) { const [u, v] = stem[i]!, d = i % 2 ? 1 : -1; ellipse(g, u + d * 6 * k, v - 2 * k, (8.5 - i * 0.6) * k, 2.6 * k, color, d * -0.65); ellipse(g, u - d * 4 * k, v + 4 * k, (6 - i * 0.4) * k, 2 * k, color, d * 0.7); }
 }
-function coralBush(g: G, x: number, y: number, s: number, r: number): void {
+export function coralBush(g: G, x: number, y: number, s: number, r: number): void {
   const c = ['#d98478', '#b66c98', '#d2a45c', '#8878b8', '#4aa89c', '#dc9474'][s % 6]!;
   if (s % 3 === 0) { for (let i = -2; i <= 2; i++) { const tx = x + i * r * 0.45, ty = y - r * (1.3 - Math.abs(i) * 0.16); line(g, [[x, y], [x + i * r * 0.2, y - r * 0.6], [tx, ty]], c, 3); line(g, [[x + i * r * 0.2, y - r * 0.6], [x + i * r * 0.2 + r * 0.25, y - r]], c, 2); circle(g, tx, ty, 2.2, '#f0d4c0'); } }
   else if (s % 3 === 1) { g.beginPath(); g.ellipse(x, y, r, r * 0.8, 0, Math.PI, 0); g.fillStyle = c; g.fill(); for (let i = 0; i < 5; i++) line(g, [[x - r * 0.75 + i * r * 0.36, y - 1], [x - r * 0.55 + i * r * 0.3, y - r * 0.45], [x - r * 0.45 + i * r * 0.26, y - r * 0.68]], 'rgba(255,232,210,0.45)', 1.2); }
@@ -128,10 +128,10 @@ export function kelpCove(g: G, x0: number, y0: number, w: number, h: number): vo
   for (let i = 0; i < 46; i++) { const u = X(hash(i, 5)), v = 8 + hash(5, i) * (wl - 12), l = 4 + (v / wl) * 14 * (0.5 + hash(i, i)); line(g, [[u - l, v + 1], [u, v - 1.6], [u + l, v + 1]], i % 3 ? 'rgba(232,252,240,0.6)' : 'rgba(30,96,118,0.45)', 1.4); }
   g.restore();
   // ---- everything under the line
-  const body = () => { g.beginPath(); g.moveTo(14, wl); g.lineTo(W - 12, wl); g.bezierCurveTo(W - 2, Y(0.3), W + 8, Y(0.6), W + 14, H + 8); g.lineTo(-14, H + 8); g.bezierCurveTo(-8, Y(0.6), 4, Y(0.3), 14, wl); g.closePath(); };
+  const body = () => { g.beginPath(); g.moveTo(14, wl); g.lineTo(W - 12, wl); g.bezierCurveTo(W - 2, Y(0.3), W + 8, Y(0.6), W + 14, H + 62); g.lineTo(-14, H + 62); g.bezierCurveTo(-8, Y(0.6), 4, Y(0.3), 14, wl); g.closePath(); };
   g.save(); body(); g.clip();
   const water = g.createLinearGradient(0, wl, 0, H); for (const [t, c] of SEA_DEEP) water.addColorStop(t, `rgb(${c.join(',')})`);
-  g.fillStyle = water; g.fillRect(-20, wl, W + 40, D + 20);
+  g.fillStyle = water; g.fillRect(-20, wl, W + 40, D + 70);
   // far reef lost in blue haze
   for (let i = 0; i < 9; i++) reefRock(g, X(i / 8) + (hash(i, 2) - 0.5) * 40, Y(0.82 - hash(2, i) * 0.14), 34 + hash(i, 3) * 40, 30 + hash(3, i) * 48, i + 40, 1);
   for (let i = 0; i < 26; i++) weed(g, X(hash(i, 8)), Y(0.86), 50 + hash(8, i) * 100, i, i % 2 ? 'rgba(20,92,120,0.5)' : 'rgba(34,112,128,0.45)', 0.8);
@@ -154,14 +154,14 @@ export function kelpCove(g: G, x0: number, y0: number, w: number, h: number): vo
   for (const [u, v, hh] of [[0.035, 0.42, 92], [0.075, 0.6, 70], [0.01, 0.55, 60], [0.965, 0.44, 100], [0.93, 0.62, 66], [0.995, 0.5, 74]] as const) weed(g, X(u), Y(v), hh, u * 40, '#3f8468');
   // sea floor
   const sand = g.createLinearGradient(0, Y(0.76), 0, H); sand.addColorStop(0, '#5f968c'); sand.addColorStop(0.4, '#356a78'); sand.addColorStop(1, '#173c60');
-  g.beginPath(); g.moveTo(-20, H + 8); g.lineTo(-20, Y(0.8)); curve(g, [[-20, Y(0.8)], [X(0.18), Y(0.77)], [X(0.4), Y(0.83)], [X(0.62), Y(0.76)], [X(0.84), Y(0.81)], [W + 20, Y(0.78)]]); g.lineTo(W + 20, H + 8); g.closePath(); g.fillStyle = sand; g.fill();
+  g.beginPath(); g.moveTo(-20, H + 62); g.lineTo(-20, Y(0.8)); curve(g, [[-20, Y(0.8)], [X(0.18), Y(0.77)], [X(0.4), Y(0.83)], [X(0.62), Y(0.76)], [X(0.84), Y(0.81)], [W + 20, Y(0.78)]]); g.lineTo(W + 20, H + 62); g.closePath(); g.fillStyle = sand; g.fill();
   for (let i = 0; i < 70; i++) { const u = X(hash(i, 21)), v = Y(0.82 + hash(21, i) * 0.17), r = 8 + hash(i, 22) * 14; line(g, [[u - r, v], [u, v - 3.4], [u + r, v]], i % 3 ? 'rgba(186,240,216,0.28)' : 'rgba(8,36,62,0.4)', 1.5); }
   // rock ledges that carry the town
   const homes: [number, number, number, number, Hab, number][] = [
-    [0.27, 0.42, 108, 44, 'capsule', 3], [0.73, 0.53, 50, 90, 'tower', 4], [0.5, 0.59, 128, 96, 'stack', 5], [0.135, 0.66, 66, 44, 'dome', 1], [0.875, 0.68, 80, 48, 'dome', 7], [0.335, 0.72, 90, 34, 'capsule', 6]];
+    [0.27, 0.42, 108, 44, 'capsule', 3], [0.73, 0.53, 50, 90, 'tower', 4], [0.5, 0.59, 128, 96, 'stack', 5], [0.135, 0.66, 66, 44, 'dome', 1], [0.848, 0.68, 80, 48, 'dome', 7], [0.335, 0.72, 90, 34, 'capsule', 6]];
   for (const [u, v, rw, , , s] of homes) { const cy = (Y(v) + Y(0.9)) / 2 + 6; reefRock(g, X(u), cy, rw * 0.52, Math.max(16, (Y(0.9) - Y(v)) / 2 + 4), s + 11); shape(g, blobPts(X(u), Y(v) + 7, rw * 0.62, 8, s, 0.2, 16), '#3f7a76'); line(g, [[X(u) - rw * 0.5, Y(v) + 3], [X(u), Y(v) + 1], [X(u) + rw * 0.5, Y(v) + 3]], 'rgba(176,236,212,0.55)', 2); }
   tube(g, [X(0.35), Y(0.38)], [X(0.4), Y(0.34)], [X(0.43), Y(0.4)]); tube(g, [X(0.59), Y(0.45)], [X(0.66), Y(0.33)], [X(0.71), Y(0.4)]);
-  tube(g, [X(0.17), Y(0.6)], [X(0.17), Y(0.45)], [X(0.21), Y(0.36)]); tube(g, [X(0.76), Y(0.5)], [X(0.84), Y(0.5)], [X(0.86), Y(0.62)]);
+  tube(g, [X(0.17), Y(0.6)], [X(0.17), Y(0.45)], [X(0.21), Y(0.36)]); tube(g, [X(0.76), Y(0.5)], [X(0.82), Y(0.5)], [X(0.835), Y(0.62)]);
   for (const [u, v, rw, rh, kind, s] of homes) habitat(g, X(u), Y(v), rw, rh, kind, s);
   // reef garden and kelp in front
   for (let i = 0; i < 46; i++) { const u = [0.08, 0.23, 0.43, 0.62, 0.79, 0.95][i % 6]! + (hash(i, 31) - 0.5) * 0.1, v = 0.82 + hash(31, i) * 0.14 + (i % 6 === 2 ? 0.02 : 0); coralBush(g, X(u), Y(v), i, 9 + hash(i, 32) * 10); }
@@ -172,7 +172,7 @@ export function kelpCove(g: G, x0: number, y0: number, w: number, h: number): vo
   school(g, X(0.93), Y(0.74), 3, 1, -1, '#b8e0d8');
   // bubbles rise from the domes and gather under the surface
   const bubble = (u: number, v: number, r: number) => { g.beginPath(); g.arc(u, v, r, 0, 7); g.fillStyle = 'rgba(180,245,240,0.22)'; g.fill(); g.strokeStyle = 'rgba(224,255,250,0.85)'; g.lineWidth = 1; g.stroke(); circle(g, u - r * 0.35, v - r * 0.35, r * 0.3, '#ffffff'); };
-  for (const [u, v] of [[0.27, 0.42], [0.5, 0.24], [0.73, 0.2], [0.875, 0.55]] as const) for (let i = 0; i < 13; i++) { const t = i / 13; bubble(X(u) + Math.sin(i * 1.7 + u * 9) * (4 + t * 8), Y(v - 0.04) - t * (D * (v - 0.06)), 1.2 + hash(i, u * 9) * 2.6 * (0.4 + t)); }
+  for (const [u, v] of [[0.27, 0.42], [0.5, 0.24], [0.73, 0.2], [0.848, 0.55]] as const) for (let i = 0; i < 13; i++) { const t = i / 13; bubble(X(u) + Math.sin(i * 1.7 + u * 9) * (4 + t * 8), Y(v - 0.04) - t * (D * (v - 0.06)), 1.2 + hash(i, u * 9) * 2.6 * (0.4 + t)); }
   for (let i = 0; i < 46; i++) bubble(X(hash(i, 44)), wl + 7 + hash(44, i) ** 2 * 16, 1 + hash(i, 45) * 2.2);
   underHull(g, X(0.77), wl);
   g.restore();

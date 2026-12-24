@@ -9,6 +9,12 @@ import { deco, flush, cluster, woods, folks, later, birds } from './kit';
 export function frost(g: G): void {
   // one connected range; where it runs out over the sea it stands on a low rocky shore
   range(g, -268, 510, 562, 215, 3);
+  // the last slope runs on down into the snowfield, so the range has no cut edge
+  { const gr = g.createLinearGradient(0, 510, 0, 590); gr.addColorStop(0, '#e6edf7'); gr.addColorStop(1, '#eef0f5'); g.beginPath(); g.moveTo(486, 512); g.bezierCurveTo(502, 528, 512, 552, 532, 570); g.lineTo(520, 580); g.lineTo(504, 576); g.lineTo(486, 586); g.lineTo(452, 582); g.quadraticCurveTo(478, 560, 486, 512); g.fillStyle = gr; g.fill(); }
+  // it meets the sea in a few rocks and one thin line of foam
+  for (const [x, y, r] of [[528, 573, 7], [516, 580, 5.5], [538, 578, 4], [502, 580, 6]] as const) stone(g, x, y, r, x + y, '#9aa2ba');
+  for (const [x, y, r] of [[512, 572, 12], [492, 580, 14], [470, 582, 16]] as const) shape(g, blobPts(x, y, r, r * 0.4, x, 0.4, 12), '#eef0f5');
+  line(g, [[492, 590], [506, 587], [520, 587], [534, 584], [545, 578]], 'rgba(250,254,248,0.85)', 2.2, [14, 5]);
   const shore: P[] = Array.from({ length: 16 }, (_, i): P => [-274 + i * 11.5, 570 + vnoise(i * 0.8, 4) * 10 + (i < 2 ? -6 : 0)]);
   line(g, shore.map(([u, v]): P => [u, v + 7]), 'rgba(250,254,248,0.85)', 2.4, [18, 6]); line(g, shore.map(([u, v]): P => [u + 3, v + 14]), 'rgba(240,250,244,0.5)', 2, [16, 9]);
   poly(g, [...shore.map(([u, v]): P => [u, v - 11]), ...shore.slice().reverse().map(([u, v]): P => [u, v + 3])], '#6d7590');
@@ -17,7 +23,7 @@ export function frost(g: G): void {
   // drifted snow takes the foot of the range into the snowfield
   for (let i = 0; i < 46; i++) { const x = -120 + i * 13.4 + hash(i, 12) * 8, y = 570 + hash(12, i) * 9; shape(g, blobPts(x, y, 14 + hash(i, 13) * 18, 5 + hash(13, i) * 6, i + 2, 0.4, 12), i % 4 === 1 ? '#e4e9f2' : '#eef0f5'); }
   woods([['fir', 'deep'], ['fir']], [[30, 576], [128, 570], [146, 574], [262, 572], [354, 578], [446, 586]], 30);
-  for (const [x, y, r] of [[40, 690, 10], [70, 722, 7], [340, 700, 8], [180, 722, 6]] as const) shape(g, blobPts(x, y, r, r * 0.45, x, 0.3, 9), '#f4fbff');
+  for (const [x, y, r] of [[40, 690, 10], [70, 722, 7], [296, 686, 8], [180, 712, 6]] as const) shape(g, blobPts(x, y, r, r * 0.45, x, 0.3, 9), '#f4fbff');
   path(g, [[78, 616], [120, 640], [220, 660], [330, 640], [420, 610]], 7, '#c6d0e0');
   path(g, [[82, 770], [130, 776], [250, 790], [360, 750], [424, 724]], 7, '#c6d0e0');
   const bowed = (x: number, y: number, w: number, s: number) => { deco(y, (q) => longhouse(q, x, y, w, s)); if (s % 3 === 1) deco(y + 1, (q) => smoke(q, x + w * 0.08, y - w * 0.42, s)); };
@@ -26,7 +32,17 @@ export function frost(g: G): void {
   hall(80, 768, 1.55, 3, 3); bowed(200, 778, 132, 4); hall(330, 758, 1.5, 1, 1); hall(424, 720, 1.2, 4, 0);
   woods([['fir', 'deep'], ['fir', 'deep'], ['fir'], ['pine', 'deep']], [...cluster(30, 588, 24, 22, 4, 13), ...cluster(466, 600, 30, 30, 7, 14), ...cluster(440, 780, 34, 24, 6, 14), ...cluster(28, 800, 26, 20, 4, 14), ...cluster(268, 800, 24, 10, 3, 14), ...cluster(150, 590, 14, 6, 2, 14)], 46);
   for (const [x, y] of [[138, 796], [396, 778]] as const) later(x, y, 1.4, (q) => { line(q, [[x - 14, y], [x - 9, y - 17], [x - 4, y]], '#6a4426', 1.8); line(q, [[x + 4, y], [x + 9, y - 17], [x + 14, y]], '#6a4426', 1.8); line(q, [[x - 11, y - 15], [x + 11, y - 15]], '#6a4426', 1.8); for (let i = -3; i <= 3; i++) ellipse(q, x + i * 2.8, y - 10, 1.2, 4, '#d9d2bc'); });
-  folks([[130, 645], [232, 648], [336, 646], [140, 772], [268, 768], [384, 750]], 7);
+  // a spring between stones, where the valley's river begins
+  for (const [x, y, r] of [[441, 748, 7], [458, 746, 8.5], [450, 739, 6], [436, 757, 4.5], [463, 757, 5]] as const) stone(g, x, y, r, x, '#9aa2ba');
+  // a plank bridge takes the snow path over the stream
+  { const a: P = [212, 659], b: P = [256, 656];
+    line(g, [[a[0], a[1] + 9], [b[0], b[1] + 9]], 'rgba(20,50,70,0.3)', 6);
+    poly(g, [[a[0], a[1] - 6], [b[0], b[1] - 6], [b[0], b[1] + 5], [a[0], a[1] + 5]], '#b98a55');
+    for (let u = a[0] + 4; u < b[0]; u += 5) line(g, [[u, a[1] - 6], [u, a[1] + 4]], 'rgba(90,58,36,0.65)', 1.2);
+    line(g, [[a[0], a[1] + 5], [b[0], b[1] + 5]], '#6e482a', 2.4);
+    for (const u of [a[0] + 1, (a[0] + b[0]) / 2, b[0] - 1]) line(g, [[u, a[1] - 5], [u, a[1] - 13]], '#5e3f24', 2);
+    line(g, [[a[0], a[1] - 12], [b[0], b[1] - 12]], '#8a6238', 1.6); }
+  folks([[130, 645], [264, 655], [336, 646], [140, 772], [268, 768], [384, 750]], 7);
   deco(692, (q) => longship(q, 112, 706, 82, '#a83a30'));
   deco(706, (q) => longship(q, 252, 712, 66, '#3f5f86', -1));
   birds(g, 300, 400, 3, '#dfeaf8');
@@ -38,7 +54,7 @@ export async function planet(g: G): Promise<void> {
 }
 
 export function cloudrest(g: G): void {
-  cloud(g, 505, 800, 130, 3, 0.95); cloud(g, 1045, 752, 110, 5, 0.95); cloud(g, 790, 815, 150, 9, 0.9); cloud(g, 540, 560, 90, 2, 0.8);
+  cloud(g, 505, 800, 130, 3, 0.95); cloud(g, 1045, 752, 110, 5, 0.95); cloud(g, 790, 815, 150, 9, 0.9); cloud(g, 536, 562, 90, 2, 1);
   const isle = (x: number, y: number, r: number, s: number, fall: number) => {
     const d = r * 1.05;
     const water = () => { if (fall) {
@@ -92,7 +108,7 @@ export function cloudrest(g: G): void {
   woods([['oak'], ['bush'], ['poplar'], ['oak', 'autumn']], [[556, 704], [612, 720], [706, 700], [806, 712], [878, 712], [1020, 690], [918, 682], [610, 682], [574, 590], [1008, 586]], 30);
   woods([['fir', 'deep']], [[608, 678], [664, 674], [976, 682], [758, 724]], 32);
   flush(g);
-  folks([[610, 726], [668, 730], [794, 744], [916, 718], [970, 722]], 3, 17);
+  folks([[610, 726], [668, 730], [794, 735], [916, 718], [970, 722]], 3, 17);
   flush(g);
   later(520, 660, 1, (q) => F.balloon(q, 515, 668, 22, '#c8503c', '#f8e8c4'));
   later(1020, 480, 1, (q) => F.balloon(q, 1015, 482, 18, '#3f7a6c', '#f2d28a'));

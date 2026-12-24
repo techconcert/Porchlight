@@ -6,12 +6,18 @@ export const W = 1080, H = 2160;
 export const BL = 270, FW = W + BL * 2;
 export const COAST: P[] = [
   [-130, 540], [-80, 515], [60, 505], [190, 525], [330, 500], [450, 545], [515, 640], [490, 740], [520, 830], [600, 880], [720, 885], [850, 860], [960, 875], [1035, 920], [1100, 1010], [1062, 1095], [992, 1160], [1040, 1215], [1092, 1310], [1048, 1375], [1052, 1445],
-  [960, 1470], [830, 1455], [720, 1472], [600, 1462], [500, 1452], [430, 1468], [385, 1462], [330, 1462], [270, 1478], [190, 1482], [115, 1468], [64, 1494], [18, 1484], [2, 1390], [30, 1270], [92, 1190], [20, 1110], [-48, 1005], [-2, 915], [8, 840], [18, 764], [-62, 772], [-146, 746], [-185, 625],
+  [960, 1470], [830, 1455], [720, 1472], [600, 1462], [500, 1452], [430, 1468], [385, 1462], [330, 1462], [270, 1478], [190, 1482], [115, 1468], [64, 1494], [18, 1484], [2, 1390], [30, 1270], [92, 1190], [20, 1110], [-48, 1005], [-2, 915], [8, 840], [-8, 814], [20, 790], [2, 766], [30, 752], [24, 738], [46, 730], [84, 722], [84, 700], [30, 690], [-55, 670], [-150, 656], [-185, 625],
 ];
-export const ISLETS: [number, number, number][] = [[-185, 1060, 34], [-110, 1385, 24], [-215, 900, 14], [1225, 1130, 40], [1190, 690, 20], [1265, 1405, 24], [1160, 1215, 12]];
-export const RIVERS: [P[], number, number][] = [
+/** The coast and rivers that the scattered trees were first placed by: kept so that no tree moves when the shore is repaired. */
+export const COAST0: P[] = [...COAST.slice(0, COAST.findIndex((p) => p[0] === 8 && p[1] === 840)), [8, 840], [18, 764], [-62, 772], [-146, 746], [-185, 625]];
+const RIVERS0: [P[], number, number][] = [
   [[[236, 548], [228, 596], [234, 648], [330, 690], [230, 705], [110, 690], [20, 712], [-75, 706], [-142, 700]], 4, 50],
   [[[470, 660], [430, 750], [480, 850], [535, 955], [470, 1040], [428, 1100], [384, 1170], [394, 1260], [376, 1340], [412, 1405], [422, 1500]], 4, 30],
+];
+export const ISLETS: [number, number, number][] = [[-185, 1060, 34], [-110, 1385, 24], [-215, 900, 14], [1225, 1130, 40], [1190, 690, 20], [1265, 1405, 24], [1160, 1215, 12]];
+export const RIVERS: [P[], number, number, number?][] = [
+  [[[236, 548], [228, 596], [234, 648], [284, 668], [310, 690], [282, 708], [200, 707], [120, 698], [66, 710], [20, 712]], 4, 46, 0.3],
+  [[[450, 750], [444, 778], [458, 812], [480, 850], [535, 955], [470, 1040], [428, 1100], [384, 1170], [394, 1260], [376, 1340], [412, 1405], [422, 1500]], 4, 30],
 ];
 export const sd = (x: number, y: number, p: P[] = COAST) => {
   let odd = false, d = 1e9;
@@ -32,23 +38,25 @@ const BIOMES = [
   [945, 1310, 230, 195, '#4f6b40', '#3d5836'], // wild
 ] as const;
 
-let field: Float32Array | null = null;
-function riverField(): Float32Array {
-  if (field) return field;
-  field = new Float32Array(FW * H).fill(99);
-  for (const [pts, w0, w1] of RIVERS) {
+let field: Float32Array | null = null, field0: Float32Array | null = null;
+const riverField = () => (field ??= makeField(RIVERS));
+function makeField(rivers: [P[], number, number, number?][]): Float32Array {
+  const field = new Float32Array(FW * H).fill(99);
+  for (const [pts, w0, w1, flare = 1.1] of rivers) {
     const d = spline(pts, 40);
     d.forEach(([px, py], i) => {
-      const t = i / (d.length - 1), r = (w0 + (w1 - w0) * t + w1 * 1.1 * Math.pow(t, 10)) / 2 * (0.86 + vnoise(i / 26, w1) * 0.28), R = Math.ceil(r + 16);
+      const t = i / (d.length - 1), r = (w0 + (w1 - w0) * t + w1 * flare * Math.pow(t, 10)) / 2 * (0.86 + vnoise(i / 26, w1) * 0.28), R = Math.ceil(r + 16);
       for (let y = Math.max(0, Math.floor(py - R)); y < Math.min(H, py + R); y++) for (let x = Math.max(-BL, Math.floor(px - R)); x < Math.min(W + BL, px + R); x++) {
         const q = Math.hypot(x - px, y - py) - r, k = y * FW + x + BL;
-        if (q < field![k]!) field![k] = q;
+        if (q < field[k]!) field[k] = q;
       }
     });
   }
   return field;
 }
-export const wet = (x: number, y: number) => riverField()[Math.max(0, Math.min(H - 1, Math.round(y))) * FW + Math.max(0, Math.min(FW - 1, Math.round(x) + BL))]!;
+const at = (f: Float32Array, x: number, y: number) => f[Math.max(0, Math.min(H - 1, Math.round(y))) * FW + Math.max(0, Math.min(FW - 1, Math.round(x) + BL))]!;
+export const wet = (x: number, y: number) => at(riverField(), x, y);
+export const wet0 = (x: number, y: number) => at((field0 ??= makeField(RIVERS0)), x, y);
 export function riverShine(g: G): void {
   for (const [pts, w0, w1] of RIVERS) {
     const d = spline(pts, 40), n = d.length;

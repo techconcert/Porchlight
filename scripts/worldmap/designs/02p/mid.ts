@@ -41,7 +41,7 @@ export function oasis(g: G): void {
     g.beginPath(); g.moveTo(x + w * 0.08, top); g.bezierCurveTo(x - w * 0.02, top + h * 0.6, x + w * 0.16, y, x + w * 0.1, y + h * 0.45); g.quadraticCurveTo(x + w * 0.4, y + h * 0.4, x + w * 0.6, y + h * 0.1); g.bezierCurveTo(x + w * 0.35, y, x + w * 0.22, top + h * 0.4, x + w * 0.08, top); g.fillStyle = sh; g.fill();
     line(g, [[x - w * 0.3, y - h * 0.3], [x - w * 0.12, y - h * 0.84], [x + w * 0.08, top]], rgba('#a86c34', 0.7), 2);
   };
-  dune(650, 985, 150, 30); dune(960, 1000, 180, 34); dune(1010, 1140, 130, 40); dune(600, 1100, 120, 26);
+  dune(650, 985, 150, 30); dune(960, 1000, 180, 34); dune(955, 1140, 100, 32); dune(600, 1100, 120, 26);
   path(g, [[580, 1060], [650, 1075], [690, 1120], [800, 1150], [920, 1140], [990, 1100], [1040, 1095]], 9, '#f4dca6');
   path(g, [[690, 1120], [670, 1040], [750, 1000], [880, 995], [960, 1040], [990, 1100]], 6, '#f4dca6');
   g.save(); g.translate(825, 1073); g.scale(1.14, 1.14); g.translate(-1562, -530);
@@ -87,7 +87,7 @@ export function oasis(g: G): void {
   ([[716, 1066], [736, 1042], [806, 1024], [932, 1066], [944, 1092], [714, 1074], [906, 1110], [590, 1068], [892, 1004], [768, 1000], [578, 1012], [890, 1036]] as const).forEach(([x, y], i) => put(palms[i % palms.length]!, x, y, { shadow: 0.55, k: 0.8 + hash(x, y) * 0.35 }));
   flushModels(g);
   ([[938, 1114, 1.6], [1000, 1108, 1.45]] as const).forEach(([x, y, k]) => deco(y, (q) => F.camel(q, x, y, -1, k, true)));
-  folks([[952, 1184], [996, 1180], [668, 1188], [748, 1140], [890, 1128], [1040, 1124]], 5);
+  folks([[874, 1150], [996, 1180], [668, 1188], [748, 1140], [890, 1128], [1040, 1124]], 5);
   flush(g);
   g.restore();
 }
@@ -109,7 +109,7 @@ export function hearth(g: G): void {
   fence([[674, 1350], [764, 1340], [778, 1384], [688, 1394], [674, 1350]]);
   ([[700, 1368], [730, 1360], [756, 1374], [720, 1386]] as const).forEach(([x, y], i) => deco(y, (q) => F.sheep(q, x, y, i + 1, 1.45)));
   woods(COUNTRY, [...cluster(446, 1244, 14, 24, 3), ...cluster(680, 1180, 14, 14, 2), ...cluster(440, 1400, 18, 20, 3), ...cluster(570, 1438, 30, 6, 2), ...cluster(690, 1438, 40, 6, 3), ...cluster(530, 1150, 14, 20, 2)], 42);
-  folks([[598, 1252], [668, 1278], [548, 1272], [560, 1392], [470, 1244]], 0);
+  folks([[598, 1252], [668, 1278], [548, 1272], [560, 1392], [553, 1296]], 0);
   deco(1246, (q) => { big(q, 590, 1246, 1.4, () => { F.hen(q, 590, 1246); F.hen(q, 600, 1250, '#b06838', -1); }); });
   flush(g);
 }
@@ -153,7 +153,7 @@ export function bay(g: G): void {
   // a net hung to dry and crates
   line(g, [[250, 1446], [250, 1424]], '#6a4426', 2.4); line(g, [[272, 1442], [272, 1422]], '#6a4426', 2.4); poly(g, [[250, 1426], [272, 1423], [270, 1440], [261, 1445], [252, 1439]], 'rgba(72,92,84,0.55)'); for (let i = 1; i < 6; i++) line(g, [[250 + i * 3.7, 1426], [251 + i * 3.4, 1442]], 'rgba(40,52,48,0.7)', 0.8); for (const u of [252, 261, 270]) ellipse(g, u, 1425, 1.8, 2.4, '#d8583c');
   for (const [u, v] of [[148, 1456], [159, 1458], [154, 1449]] as const) { g.fillStyle = '#b0804c'; g.fillRect(u - 5, v - 9, 10, 9); g.strokeStyle = '#6a4426'; g.lineWidth = 1; g.strokeRect(u - 5, v - 9, 10, 9); }
-  folks([[102, 1452], [190, 1467], [282, 1455], [140, 1356], [270, 1360]], 2);
+  folks([[102, 1452], [190, 1467], [282, 1455], [216, 1352], [270, 1360]], 2);
   // where the river must be crossed
   flush(g); arch(g, [384, 1433], [452, 1428], 13, 15); arch(g, [370, 1241], [430, 1222], 11, 12);
   // the point and its lighthouse
@@ -202,14 +202,16 @@ export function wild(g: G): void {
   const edge: P[] = [];
   for (let y = 1200; y < 1445; y += 17) { let x = 1120; while (x > 900 && sd(x, y) < 6) x -= 2; edge.push([x, y]); }
   for (let x = 800; x < 1040; x += 17) { let y = 1500; while (y > 1380 && sd(x, y) < 6) y -= 2; edge.push([x, y]); }
+  // a natural shore: bare sand with a few stones and roots, three clumps of reed at the water and one leaning tree
   edge.forEach(([px, py], i) => {
-    if (hash(i, 91) < 0.16) return;
-    const x = px + (hash(i, 92) - 0.5) * 10, y = py + (hash(92, i) - 0.5) * 8;
-    shape(g, blobPts(x, y - 2, 9 + hash(i, 93) * 10, 6, i, 0.35, 10), '#5c4430'); shape(g, blobPts(x - 1, y - 7, 11, 4.5, i + 3, 0.35, 10), '#5a7030');
-    if (i % 3 === 0) for (const d of [-1, 0.2, 1]) line(g, [[x, y - 8], [x + d * 7, y - 1], [x + d * 11 + 2, y + 9]], '#4a3224', 2.6 - Math.abs(d));
-    if (i % 3 === 1) { stone(g, x, y + 3, 6 + hash(i, 5) * 4, i, '#8a8678'); stone(g, x + 8, y + 7, 3.4, i + 9, '#6e6c66'); }
-    if (i % 3 === 2) for (let j = -3; j <= 3; j++) { const u = x + j * 3, hh = 12 + hash(i, j + 4) * 10; line(g, [[u, y + 5], [u + j * 0.8, y + 5 - hh * 0.6], [u + j * 1.8, y + 5 - hh]], j % 2 ? '#a8a84c' : '#6e8a38', 1.5); if (j % 2 === 0) ellipse(g, u + j * 1.8, y + 5 - hh, 1.5, 3.6, '#7a4a28'); }
+    if (py < 1225) return;
+    const x = px + (hash(i, 92) - 0.5) * 10, y = py + (hash(92, i) - 0.5) * 6, r = hash(i, 93);
+    if (i % 3 === 0) { stone(g, x - 2, y - 1, 3.5 + r * 6, i, i % 2 ? '#8a8678' : '#a49c8c'); if (r > 0.5) stone(g, x + 7, y + 3, 2.5 + r * 2, i + 9, '#6e6c66'); }
+    else if (i % 7 === 4) for (const d of [-1, 0.1, 0.9]) line(g, [[x - 6, y - 9], [x + d * 6, y - 3], [x + d * 12 + 2, y + 2 + r * 4]], '#5c4430', 3 - Math.abs(d) * 1.2);
   });
+  const reeds = (x: number, y: number, k: number, n: number, seed: number) => { for (let j = 0; j < n; j++) { const u = x + (j - (n - 1) / 2) * 3.4 * k + (hash(seed, j) - 0.5) * 3, v = y + (hash(j, seed) - 0.5) * 5, hh = (11 + hash(seed, j + 4) * 13) * k, d = (j - (n - 1) / 2) * 1.1; line(g, [[u, v], [u + d * 0.5, v - hh * 0.6], [u + d * 1.3, v - hh]], j % 2 ? '#a8a84c' : '#6e8a38', 1.6); if (j % 3 === 0) ellipse(g, u + d * 1.3, v - hh, 1.6 * k, 3.8 * k, '#7a4a28'); } };
+  for (const [at, k, n] of [[2, 1.15, 9], [8, 0.75, 5], [20, 1, 7]] as const) { const p = edge[Math.min(edge.length - 1, at)]!; reeds(p[0] - 2, p[1] + 2, k, n, at); }
+  { const [x, y] = edge[11]!; g.save(); g.translate(x - 8, y); g.rotate(0.55); F.tree(g, 0, 0, 56, 'pine', 4, 'deep'); g.restore(); stone(g, x - 10, y + 1, 7, 3, '#8a8678'); stone(g, x - 1, y + 4, 4, 5, '#6e6c66'); }
   for (let i = 0; i < 46; i++) ellipse(g, 815 + hash(i, 33) * 230, 1260 + hash(33, i) * 170, 1.5, 1.5, 'rgba(255,230,150,0.85)');
 }
 export { poly, stone };
