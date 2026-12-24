@@ -107,14 +107,11 @@ Debug build, Pixel 8a emulator, Android 17, WebView 149.0.7827.5, the Mac's GPU,
 
 The emulator is not a phone: it says nothing about speed, heat or battery.
 
-Faults seen, not fixed:
-
-- The share panel says "link" and has a "Copy link" button, but the app copies the bare code (`src/ui/share.ts`, text in `src/theme/bay/keeps.ts`).
-- At night a town without lamps or string lights still draws their empty halos (`src/render/props.ts`, `halo.visible`). The log fills with "Render count or primcount is 0"; nothing looks wrong. The web game runs the same code.
+Two faults seen in that run were fixed in code afterwards: the app's share panel offered a link it did not copy, and towns without lamps drew empty halos at night.
 
 ## Not tested yet
 
-- The iPhone app runs in the simulator (Xcode 27.3 shows it in its Device Hub window); see [qa/r15-results.md](qa/r15-results.md).
+- The iPhone app runs in the simulator (Xcode 27.3 shows it in its Device Hub window); see [qa/r16-results.md](qa/r16-results.md).
 - On a real phone, nothing yet: launch and icon, airplane mode, rotation, notch spacing, saves after a phone restart, a call or lock, the silent switch, Android back, the share sheet, photo sharing, haptics.
 - On the Android emulator, not checked: a call or lock, photo sharing, haptics, sound by ear, `npm run android` and Android Studio.
 - Not included: signing for release, store listings, opening `#i=` web links in the app.

@@ -1,5 +1,6 @@
 // Gap and hole check on the real generated town (R14): the structures (town chunks and near meshes, shells, domes, tubes, sky bridges, ground) are drawn with a debug material that
 // paints front faces white and back faces magenta, both sides drawn, depth tested. A magenta pixel means the nearest surface is a back face: the view goes into a shell through a gap, or a face is flipped.
+// The counts are back faces, not holes: everything built is drawn on both sides, so judge the crops (a dark inside, sky or ground where a surface should be).
 // Props, people, animals, vehicles (instanced or batched) and everything transparent are left out; DOUBLE below lists what is meant to be seen from both sides.
 // Cameras: round 4 spots, 8 headings at 2 heights, at 8 (shell near tier), 12, 20 and 34 units; the town is pinned to tier 0 at 8 and 12, tier 1 at 20, its own tiers at 34.
 // Run: CHROME_PATH=/opt/pw-browsers/chromium node e2e/holes.mjs [world...]   PORT=5183 SEEDS=1,2 OUT=/tmp/holes/ CROPS=8 SPOTS=3 SCALE=0.5 DISTS=8,12,20,34 FULL=24

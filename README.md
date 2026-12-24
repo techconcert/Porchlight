@@ -163,11 +163,13 @@ src/
   config.ts   every tunable: scale, MAX_FLOORS, day length, budgets
   world.ts    one world per map: grid, occupancy, renderer, graphs, cars, walkers
   entry.ts    the start: splash and world map, then loads the game
+  start.ts    what entry.ts hands to the game
+  saves.ts    the saved towns, one slot per world
   main.ts     the game's wiring: scene, tools, input, animation loop
   beach.ts    wires up the beach finds
   theme/      the world registry and one folder per world (bay/, hearthmoor/, frostfjord/, lantern/, oasis/, cloud/, reddust/, kelp/, wildwood/): palette, building kit, props, vehicles, residents, sound, tools and text
   audio/      ambient soundscape and chimes (WebAudio, synthesized) and the background music player (track in public/audio/)
-  grid/ modules/ render/ town/ input/ ui/ sim/   (ui/ holds the splash and world map)
+  grid/ modules/ render/ town/ input/ ui/ sim/   (ui/ holds the splash, world map, speed line and load-failed screen; render/ the quality levels, cheaper phone shading and rigid sea parts)
   native/     what only the iPhone and Android app needs
   qa/         checks on the built meshes
 ios/ android/ the native app projects (Capacitor, capacitor.config.ts)
