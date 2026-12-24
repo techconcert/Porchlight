@@ -4,9 +4,11 @@ import { oasisTheme } from '../../../../src/theme/oasis';
 import { wildwoodTheme } from '../../../../src/theme/wildwood';
 import { CREATURES, placeCreature, type CreatureName } from '../../../../src/theme/creatures';
 import { sprite, build, type Sprite } from './sprites';
-import { COAST, W, H, type P, type G, hash, vnoise, rand, rgba, INK, curve, blobPts, shape, poly, line, ellipse, glow, wash, ground, land, sky, mountain, tuft, flower, stone, river, path, cloud, spline } from './paint';
+import { COAST, W, H, type P, type G, hash, vnoise, rand, rgba, INK, curve, blobPts, shape, poly, line, ellipse, glow, wash, ground, land, sky, tuft, flower, stone, river, path, cloud, spline } from './paint';
 import { paintPoly, smoke, thatch, keep, longhouse, longship, adobe } from './houses2d';
 import * as F from './flat';
+import { terraces } from './terraces';
+import { range } from './range';
 import { kelpCove } from './kelp';
 import * as B from './beasts';
 import { riverShine, wet, riverField, smooth } from './paint';
@@ -146,41 +148,11 @@ async function frost(g: G): Promise<void> {
   deco(352, (q) => longship(q, 192, 346, 44, '#3f5f86', -1));
 }
 
-/** A terraced hill: grass flanks with a soft irregular foot, narrow fields that follow its contours and shrink uphill, each held by an earth bank, grass and trees on top. */
-export function paddies(g: G, x: number, y: number, w: number, h: number): void {
-  const L = x - w / 2, R = x + w / 2;
-  const foot: P[] = [[L - 30, y + 6], [L - 8, y - h * 0.24], [L + w * 0.12, y - h * 0.56], [L + w * 0.3, y - h * 0.9], [L + w * 0.5, y - h * 1.08], [L + w * 0.68, y - h * 0.98], [L + w * 0.86, y - h * 0.62], [R + 12, y - h * 0.3], [R + 34, y], [R + 2, y + 13], [L + w * 0.62, y + 19], [L + w * 0.3, y + 13], [L, y + 17]];
-  ellipse(g, x + 24, y + 9, w * 0.62, 14, 'rgba(52,34,70,0.24)');
-  const body = g.createLinearGradient(L, y - h, R, y); body.addColorStop(0, '#aab054'); body.addColorStop(0.55, '#849246'); body.addColorStop(1, '#566c3c');
-  shape(g, foot, body);
-  g.save(); g.beginPath(); curve(g, foot, true); g.clip();
-  for (let i = 0; i < 5; i++) {
-    // a contour: a crooked ring round the hill, only its near side seen
-    const cx = x + [0, -7, 5, -3, 4][i]!, cy = y - h * 0.2 - i * h * 0.165, rx = w * (0.6 - i * 0.078), ry = h * (0.24 - i * 0.02);
-    const front: P[] = Array.from({ length: 13 }, (_, j): P => { const a = Math.PI * (1.08 - (j / 12) * 1.16), n = vnoise(j * 0.65, i * 9 + 2) - 0.5; return [cx + Math.cos(a) * rx * (1 + n * 0.3), cy + Math.sin(a) * ry + n * 11]; });
-    const depth = (j: number) => Math.sin((j / 12) * Math.PI), back = (k: number): P[] => front.map(([u, v], j): P => [u, v - 3 - depth(j) * k]);
-    poly(g, [...front.map(([u, v], j): P => [u, v + 2 + depth(j) * 5]), ...back(2).reverse()], '#7a5630');
-    line(g, front.map(([u, v], j): P => [u, v + 2 + depth(j) * 5]), 'rgba(50,56,30,0.6)', 2);
-    const col = ['#b9b650', '#74aca6', '#d8b84c', '#8ea642', '#86bab0'][i]!;
-    poly(g, [...front, ...back(13 - i).reverse()], col);
-    const water = i === 1 || i === 4;
-    for (let j = 1; j < 24; j++) { const t = j / 2, k = Math.floor(t), f = t - k, u = front[k]![0] + (front[Math.min(12, k + 1)]![0] - front[k]![0]) * f, v = front[k]![1] + (front[Math.min(12, k + 1)]![1] - front[k]![1]) * f - 3 - depth(k + f) * (3 + (j % 2) * (6 - i));
-      if (water && j % 2) line(g, [[u - 5, v], [u + 5, v]], 'rgba(240,252,244,0.75)', 1.1); else line(g, [[u, v + 1], [u + 0.8, v - 3.5]], water ? '#4f7a34' : i === 2 ? '#8a6a20' : '#55762a', 1.3); }
-    line(g, front, '#ece08a', 1.3);
-    // the field runs out into grass at its two ends
-    for (const j of [0, 1, 11, 12]) { const [u, v] = front[j]!; shape(g, blobPts(u + (j < 6 ? -3 : 3), v - 1, 8, 5, i + j, 0.45, 9), j < 6 ? '#94a04a' : '#6c823e'); }
-  }
-  const lit = g.createLinearGradient(L, y - h, R + 20, y); lit.addColorStop(0, 'rgba(255,224,140,0.24)'); lit.addColorStop(0.55, 'rgba(255,224,140,0)'); lit.addColorStop(1, 'rgba(50,30,70,0.3)'); g.fillStyle = lit; g.fillRect(L - 40, y - h - 20, w + 100, h + 50);
-  g.restore();
-  line(g, foot.slice(0, 5), 'rgba(232,226,130,0.7)', 2); line(g, foot.slice(4, 10), 'rgba(52,58,40,0.45)', 2.4);
-  // bushes on the flanks and between the fields, so no two steps end alike
-  for (const [u, v, k] of [[0.16, 0.5, 0.62], [0.87, 0.5, 0.7], [0.27, 0.68, 0.55], [0.8, 0.2, 0.6], [0.1, 0.12, 0.55], [0.66, 0.66, 0.45]] as const) F.tree(g, L + u * w, y - v * h, 24 * k, 'bush', Math.floor(hash(u, v) * 90), k > 0.58 ? 'deep' : 'autumn');
-  for (let i = 0; i < 22; i++) tuft(g, L - 26 + (w + 56) * (i / 21), y + 8 + Math.sin((i / 21) * Math.PI) * 9 + (i % 3) * 2, i % 2 ? '#66763a' : '#a8ac4c');
-  for (const [u, v, k] of [[0.42, 0.96, 1], [0.52, 1.04, 1.3], [0.63, 0.98, 1.05], [0.33, 0.83, 0.8], [0.74, 0.83, 0.85], [0.06, 0.28, 0.9], [0.94, 0.3, 0.95], [1.06, 0.08, 0.75], [-0.08, 0.02, 0.8]] as const) F.tree(g, L + u * w, y - v * h, 26 * k, k > 1.1 ? 'blossom' : k > 0.9 ? 'pine' : 'bush', Math.floor(hash(v, u) * 90), 'deep');
-}
+/** Rice terraces (kept under its old name for the portrait picture). */
+export function paddies(g: G, x: number, y: number, w: number, h: number): void { terraces(g, x, y, w, h); }
 
 async function lanternValley(g: G): Promise<void> {
-  deco(540, (q) => paddies(q, 176, 540, 164, 100));
+  deco(540, (q) => paddies(q, 180, 542, 184, 118));
   woods([['bush'], ['bush', 'autumn'], ['pine', 'deep'], ['bush', 'deep']], [[76, 540], [82, 514], [272, 484], [258, 462]], 24);
     deco(336, (q) => { for (const [x, y, r] of [[496, 330, 9], [516, 332, 10], [506, 322, 8], [524, 340, 6], [490, 340, 5]] as const) { stone(q, x, y, r, x, '#9a9698'); ellipse(q, x, y - r * 0.45, r * 0.7, r * 0.25, '#f6f8fc'); } });
   path(g, [[76, 610], [132, 636], [196, 646], [262, 636], [340, 618], [408, 578], [470, 562], [540, 620], [640, 565]], 6);
@@ -239,12 +211,19 @@ async function hearth(g: G): Promise<void> {
   });
   for (const [x, y, r] of [[660, 708, 7], [674, 714, 6], [925, 690, 6], [1190, 448, 7], [1093, 452, 5], [800, 420, 6]] as const) hay(x, y, r);
   // the village green with its pond and well
-  wash(g, 935, 570, 112, 40, '#8c9a48', 0.9, 11);
+  wash(g, 935, 570, 112, 40, '#8c9a48', 0.55, 11);
+  for (const [u, v, rx, ry, c] of [[872, 566, 30, 11, '#a4ac50'], [992, 574, 36, 13, '#74843a'], [930, 606, 44, 12, '#b4a85c'], [850, 596, 22, 9, '#7c8c3e'], [1022, 602, 26, 10, '#a89c54']] as const) wash(g, u, v, rx, ry, c, 0.8, u);
+  for (let i = 0; i < 90; i++) { const u = 846 + hash(i, 141) * 190, v = 552 + hash(141, i) * 66; tuft(g, u, v, i % 3 ? 'rgba(96,110,40,0.55)' : 'rgba(222,208,110,0.65)'); }
   path(g, [[640, 565], [720, 582], [790, 562], [840, 540], [900, 524], [970, 524], [1030, 540], [1084, 560], [1200, 552], [1300, 540]], 7);
-  path(g, [[840, 540], [866, 600], [930, 622], [1010, 606], [1030, 540]], 6); path(g, [[930, 622], [916, 650], [911, 690], [902, 734], [888, 756]], 6); path(g, [[935, 524], [942, 508]], 6); path(g, [[790, 562], [776, 502], [773, 472], [762, 458], [756, 450]], 4); path(g, [[1084, 560], [1102, 608], [1122, 628], [1134, 640]], 4);
+  path(g, [[842, 540], [868, 566], [912, 582], [944, 606], [930, 622]], 4.5); path(g, [[930, 622], [990, 610], [1018, 586], [1030, 540]], 3); path(g, [[930, 622], [916, 650], [911, 690], [902, 734], [888, 756]], 6); path(g, [[935, 524], [942, 508]], 6); path(g, [[790, 562], [776, 502], [773, 472], [762, 458], [756, 450]], 4); path(g, [[1084, 560], [1102, 608], [1122, 628], [1134, 640]], 4);
   shape(g, blobPts(974, 541, 34, 14, 8, 0.25, 14), '#6e7a38'); shape(g, blobPts(974, 540, 29, 11.5, 8, 0.25, 14), '#cbb27a'); shape(g, blobPts(974, 541, 25, 9, 8, 0.25, 14), '#4f929a'); line(g, [[958, 544], [968, 545]], 'rgba(226,246,236,0.7)', 1.2);
   for (const [u, v] of [[947, 541], [952, 547], [999, 536], [994, 531], [1001, 544]] as const) for (let j = -1; j <= 1; j++) { line(g, [[u + j * 2.4, v], [u + j * 4, v - 10 - (j ? 0 : 4)]], '#5c7a2c', 1.3); if (!j) ellipse(g, u, v - 14, 1.4, 3, '#7a4a28'); }
   for (const [u, v, f] of [[970, 539, 1], [985, 543, -1]] as const) { line(g, [[u - 7, v + 3], [u + 7, v + 3]], 'rgba(226,246,236,0.7)', 1); ellipse(g, u, v, 5.4, 3, '#f8f0dc'); ellipse(g, u + f * 4.4, v - 3.4, 2.4, 2.4, f > 0 ? '#3f6a4a' : '#f8f0dc'); poly(g, [[u + f * 6, v - 4], [u + f * 9.4, v - 3], [u + f * 6, v - 2]], '#e09030'); }
+  deco(628, (q) => { // the market cross, and geese
+    ellipse(q, 988, 627, 12, 3, 'rgba(50,30,40,0.3)'); poly(q, [[977, 627], [999, 627], [995, 622], [981, 622]], '#8f8678'); poly(q, [[981, 622], [995, 622], [993, 618], [983, 618]], '#b4aa98');
+    q.fillStyle = '#c4baa6'; q.fillRect(986, 596, 4, 22); q.fillRect(981, 600, 14, 3.6); q.fillStyle = 'rgba(70,50,60,0.3)'; q.fillRect(988, 596, 2, 22);
+    for (const [u, v, f] of [[958, 626, 1], [971, 631, 1], [946, 633, -1]] as const) { ellipse(q, u + 1, v + 4, 7, 1.8, 'rgba(50,30,40,0.3)'); line(q, [[u - 1, v + 1], [u - 1, v + 4]], '#d8862c', 1.2); ellipse(q, u, v - 1, 6, 3.6, '#f6f0e2'); line(q, [[u + f * 4, v - 2], [u + f * 6, v - 9]], '#f6f0e2', 2.6); ellipse(q, u + f * 6.4, v - 9.6, 2.2, 2, '#f6f0e2'); poly(q, [[u + f * 8, v - 10.4], [u + f * 11.4, v - 9], [u + f * 8, v - 8.4]], '#e09030'); }
+  });
   deco(544, (q) => { q.fillStyle = '#a89c8a'; q.fillRect(886, 534, 14, 10); line(q, [[888, 535], [888, 520]], '#6a4426', 1.8); line(q, [[898, 535], [898, 520]], '#6a4426', 1.8); poly(q, [[882, 522], [893, 512], [904, 522]], '#b8862e'); });
   cast(940, 505, 110, 20); deco(505, (q) => keep(q, 930, 505));
   // tight groups, roofs overlapping: [x, y, size, kind]
@@ -298,8 +277,8 @@ async function oasis(g: G): Promise<void> {
   shape(g, blobPts(1562, 529, 82, 35, 5, 0.26, 18), '#8cc4a0');
   const gr = g.createRadialGradient(1550, 526, 8, 1562, 530, 82); gr.addColorStop(0, '#1d8c96'); gr.addColorStop(0.7, '#3fb0a8'); gr.addColorStop(1, '#a4dcc0');
   shape(g, pool, gr);
-  run([[1560, 556], [1558, 570], [1562, 586]], 24, 9, '#8cc4a0');
-  run(stream, 11, 7, '#52b4aa'); ditches.forEach((d) => run(d, 5, 1.2, '#52b4aa'));
+  { const mouth = g.createLinearGradient(0, 554, 0, 568); mouth.addColorStop(0, 'rgba(82,180,170,0)'); mouth.addColorStop(1, '#52b4aa'); g.beginPath(); g.moveTo(1540, 556); g.quadraticCurveTo(1555, 563, 1554, 578); g.lineTo(1564, 578); g.quadraticCurveTo(1565, 563, 1582, 556); g.closePath(); g.fillStyle = mouth; g.fill(); }
+  run([[1559, 574], ...stream.slice(2)], 10.4, 7, '#52b4aa'); ditches.forEach((d) => run(d, 5, 1.2, '#52b4aa'));
   line(g, stream.slice(1), 'rgba(226,252,240,0.75)', 1.3, [7, 12]);
   for (let i = 0; i < 12; i++) { const x = 1505 + hash(i, 40) * 105, y = 514 + hash(40, i) * 32; line(g, [[x, y], [x + 8, y]], i % 3 ? 'rgba(235,250,240,0.75)' : 'rgba(250,208,140,0.8)', 1.2); }
   for (const [u, v] of [[1540, 560], [1580, 562], [1548, 604], [1586, 608], [1544, 648], [1580, 682]] as const) tuft(g, u, v, '#5c7428');
@@ -355,7 +334,7 @@ function quayLife(g: G): void {
     for (const k of [-5, 1, 7]) ellipse(q, u + k, v - 11 + k * 0.2, 1.8, 2.4, '#d8583c');
   });
   for (const [u, v] of [[326, 880], [516, 876]] as const) deco(v, (q) => { for (const [dx, dy] of [[0, 0], [10, 1], [5, -8]] as const) { q.fillStyle = '#b0804c'; q.fillRect(u + dx - 4.5, v + dy - 8, 9, 8); q.strokeStyle = '#6a4426'; q.lineWidth = 1; q.strokeRect(u + dx - 4.5, v + dy - 8, 9, 8); } });
-  folks([[298, 962], [532, 922], [392, 858]], 4, 17);
+  folks([[298, 962], [532, 922], [384, 852]], 4, 17);
 }
 
 async function bay(g: G): Promise<void> {
@@ -386,79 +365,71 @@ async function bay(g: G): Promise<void> {
   for (const [x, y, w, f, hull, sail] of [[332, 1032, 34, 1, '#b84a3a', '#f8eeda'], [501, 1040, 42, -1, '#3f6f98', '#f2d8a0'], [408, 1064, 34, 1, '#d9a43c', '#e8886a']] as const) deco(y, (q) => F.boat(q, x, y, w, hull, sail, f));
   woods(COUNTRY, [...cluster(68, 940, 12, 30, 4, 12), ...cluster(520, 776, 60, 8, 8, 13), ...cluster(150, 812, 80, 16, 10, 13), [152, 968], [66, 1030], [252, 1036], [600, 862], [612, 888], [590, 1010], [602, 1030], [62, 870]], 28);
   woods([['fir', 'deep'], ['pine', 'deep']], [...cluster(70, 778, 40, 26, 8, 11), ...cluster(615, 800, 40, 20, 6, 11)], 30);
-  folks([[238, 886], [276, 920], [150, 972], [310, 854], [196, 874], [394, 884], [552, 900], [160, 1018]], 2);
+  folks([[238, 886], [276, 920], [150, 972], [310, 854], [196, 874], [374, 861], [552, 900], [160, 1018]], 2);
 }
 
 // ---------------------------------------------------------------- Kelp Hollow: a cutaway of the sea (kelp.ts)
 /** One side of the cove as a sloping rock face: broad painted strata, warm above the sea and blue below, widening onto the sea floor. */
-function cliff(out2: G, top: P[], out: P[], inn: P[], side: number): void {
-  const all = [...top, ...out, ...inn], x0 = Math.min(...all.map((p) => p[0])) - 50, y0 = Math.min(...all.map((p) => p[1])) - 30, cw = Math.max(...all.map((p) => p[0])) + 50 - x0, ch = 1150 - y0, wl = 806;
-  const c = document.createElement('canvas'); c.width = Math.ceil(cw * 2); c.height = Math.ceil(ch * 2);
-  const g = c.getContext('2d')!; g.scale(2, 2); g.translate(-x0, -y0);
-  const rough = (pts: P[], s: number): P[] => spline(pts, 8).map(([u, v], i): P => [u + (vnoise(i / 3.2, s) - 0.5) * 11, v]);
-  const left = rough(side < 0 ? out : inn, side + 3), right = rough(side < 0 ? inn : out, side + 8);
-  const trace = () => { g.beginPath(); [...top, ...right, ...left.slice().reverse()].forEach((p, i) => (i ? g.lineTo(...p) : g.moveTo(...p))); g.closePath(); };
-  const gr = g.createLinearGradient(0, y0 + 20, 0, 1095);
-  const at = (y: number) => (y - y0 - 20) / (1095 - y0 - 20);
-  for (const [y, col] of [[y0 + 20, '#c29a6a'], [wl - 4, '#96755a'], [wl + 6, '#5f8088'], [900, '#44708a'], [1000, '#2d5478'], [1095, '#19385c']] as const) gr.addColorStop(at(y), col);
-  trace(); g.fillStyle = gr; g.fill();
+function cliff(g: G, top: P[], out: P[], inn: P[], side: number): void {
+  const all = [...top, ...out, ...inn], x0 = Math.min(...all.map((p) => p[0])) - 30, x1 = Math.max(...all.map((p) => p[0])) + 30, cw = x1 - x0;
+  const rough = (pts: P[], s: number, a: number): P[] => spline(pts, 6).map(([u, v], i): P => [u + (vnoise(i / 2.4, s) - 0.5) * a, v]);
+  const outer = rough(out, side + 3, 9), inner = rough(inn, side + 8, 11);
+  const trace = () => { g.beginPath(); (side < 0 ? [...top, ...inner, ...outer.slice().reverse()] : [...top, ...outer, ...inner.slice().reverse()]).forEach((p, i) => (i ? g.lineTo(...p) : g.moveTo(...p))); g.closePath(); };
+  // shadow the bank throws on the ground beside it
+  line(g, outer.map(([u, v]): P => [u + side * 7, v + 5]), 'rgba(48,30,50,0.3)', 12);
+  trace(); g.fillStyle = '#9a7a5e'; g.fill();
   g.save(); trace(); g.clip();
-  // strata: broad layers that dip and swell, their ledges broken, never a ruled stripe
-  let y = 800;
-  for (let i = 0; y < 1085; i++) {
-    const tilt = -side * (0.3 + hash(side + 9, i) * 0.22), edge: P[] = Array.from({ length: 16 }, (_, j): P => { const u = x0 + (cw * j) / 15; return [u, y + (u - x0 - cw / 2) * tilt + (vnoise(j * 0.45, i * 3.7 + side) - 0.5) * 38 + (hash(j, i + side) - 0.5) * 7]; });
-    const dry = y < wl - 6, h = 34 + hash(i, side + 40) * 36;
-    poly(g, [...edge, ...edge.slice().reverse().map(([u, v]): P => [u, v + h])], i % 2 ? (dry ? 'rgba(255,226,170,0.18)' : 'rgba(150,200,205,0.12)') : 'rgba(8,24,44,0.07)');
-    for (let k = 0; k < 3; k++) { const a = Math.floor(hash(i * 3 + k, side + 4) * 11) + k, part = edge.slice(Math.min(a, 11), Math.min(a, 11) + 3 + (k % 2) * 2);
-      line(g, part.map(([u, v]): P => [u, v + 6]), 'rgba(8,24,44,0.24)', 6); line(g, part, dry ? 'rgba(255,232,186,0.75)' : 'rgba(160,220,218,0.45)', 2.4);
-      if (k !== 1) { const [u, v] = part[1]!; shape(g, blobPts(u, v - 2, 11 + hash(k, i + 9) * 9, 4.2, i + k, 0.45, 10), dry ? '#7f9444' : '#3f7468'); line(g, [[u - 7, v - 5], [u + 6, v - 5]], dry ? '#b8bc58' : '#6aa486', 1.8); } }
-    // blocks of rock standing proud of the layer
-    for (let k = 0; k < 3; k++) { const u = x0 + 34 + hash(i * 7 + k, side + 2) * (cw - 68), v = y + (u - x0 - cw / 2) * tilt + h * (0.45 + hash(k, i) * 0.3), r = 11 + hash(i, k + 30) * 15;
-      shape(g, blobPts(u + 3, v + 5, r, r * 0.8, i * 3 + k, 0.45, 8), 'rgba(8,24,44,0.3)'); shape(g, blobPts(u, v, r, r * 0.75, i * 3 + k, 0.45, 8), dry ? 'rgba(206,168,118,0.6)' : 'rgba(92,142,162,0.34)'); line(g, [[u - r * 0.7, v - r * 0.25], [u - r * 0.1, v - r * 0.66], [u + r * 0.55, v - r * 0.4]], dry ? 'rgba(255,236,190,0.7)' : 'rgba(176,230,226,0.4)', 2); }
+  // rock in four tones, the beds dipping towards the water, each with a lit ledge and its shadow
+  const tones = ['#c29e70', '#8d7668', '#b4875a', '#a39480', '#76646a', '#9c7c5c', '#66606c', '#7c6c66'];
+  const bed = (y: number, i: number): P[] => Array.from({ length: 13 }, (_, j): P => { const u = x0 + (cw * j) / 12; return [u, y - side * (u - x0 - cw / 2) * 0.22 + (vnoise(j * 0.8, i * 3.1 + side) - 0.5) * 17]; });
+  let y = 792;
+  for (let i = 0; y < 1100; i++) {
+    const h = 26 + hash(i, side + 40) * 24, e = bed(y, i);
+    poly(g, [...e, [x1, 1150], [x0, 1150]], tones[i % tones.length]!);
+    if (i) { line(g, e.map(([u, v]): P => [u, v + 5]), 'rgba(52,30,40,0.42)', 6); line(g, e, 'rgba(255,230,190,0.65)', 2); }
+    for (let k = 0; k < 4; k++) { const u = x0 + 16 + hash(i * 5 + k, side + 2) * (cw - 32), v = y - side * (u - x0 - cw / 2) * 0.22 + 8;
+      line(g, [[u, v], [u + (hash(k, i) - 0.5) * 9, v + h * 0.45], [u + (hash(i, k) - 0.5) * 14, v + h * 0.8]], 'rgba(50,30,40,0.5)', 1.4);
+      line(g, [[u + 3, v + 2], [u + 14, v + 1]], 'rgba(255,232,196,0.4)', 1.4); }
     y += h;
   }
-  // the face turned away from the light
-  const sh = g.createLinearGradient(x0 + 50, 0, x0 + cw - 50, 0); sh.addColorStop(0, side < 0 ? 'rgba(220,240,220,0.12)' : 'rgba(8,22,44,0.05)'); sh.addColorStop(0.55, 'rgba(8,22,44,0)'); sh.addColorStop(1, 'rgba(8,22,44,0.34)'); g.fillStyle = sh; g.fillRect(x0, y0, cw, ch);
-  line(g, side < 0 ? right : left, 'rgba(170,230,226,0.35)', 4);
+  // cooler and darker towards the sea floor
+  const cool = g.createLinearGradient(0, 900, 0, 1095); cool.addColorStop(0, 'rgba(30,56,90,0)'); cool.addColorStop(1, 'rgba(24,52,86,0.72)'); g.fillStyle = cool; g.fillRect(x0, 900, cw, 250);
+  // where the water of the cove laps the rock
+  const wetPart = inner.filter(([, v]) => v > 808);
+  line(g, wetPart, 'rgba(38,128,140,0.42)', 30); line(g, wetPart, 'rgba(46,150,160,0.5)', 14); line(g, wetPart, 'rgba(190,240,230,0.6)', 3);
+  // the cut through the ground: brown earth under the turf along the whole outer edge
+  line(g, outer, 'rgba(46,24,24,0.3)', 46); line(g, outer, '#6e452c', 34); line(g, outer, '#8a5a36', 22);
+  for (let i = 0; i < outer.length; i += 2) { const [u, v] = outer[i]!; ellipse(g, u - side * (9 + hash(i, side) * 8), v + hash(side, i) * 6, 2 + hash(i, 3) * 3, 1.6 + hash(3, i) * 2, i % 4 ? '#b08a62' : '#4c2e22'); if (i % 6 === 0) line(g, [[u - side * 4, v], [u - side * 14, v + 9], [u - side * 17, v + 19]], '#c8a474', 1.3); }
   g.restore();
+  // turf lip with grass hanging over the edge
+  line(g, outer, '#5f7430', 8); line(g, outer.map(([u, v]): P => [u + side * 1.5, v - 1]), '#98a448', 4);
+  for (let i = 0; i < outer.length; i++) { const [u, v] = outer[i]!; const len = 6 + hash(i, side + 7) * 11; line(g, [[u, v - 2], [u - side * len * 0.6, v + len * 0.3], [u - side * len * 0.7, v + len]], i % 2 ? '#6f8434' : '#a8b050', 1.6); if (i % 2) tuft(g, u + side * 4, v + 2, i % 4 === 1 ? '#c0bc58' : '#5f7430'); }
   // weed rooted on the rock, leaning into the water
-  for (let i = 0; i < 6; i++) { const e = side < 0 ? right : left, [u, v] = e[Math.floor((0.2 + i * 0.13) * (e.length - 1))]!, hh = 24 + hash(i, side) * 30, x = u + side * 5; line(g, [[x, v], [x - side * 9, v - hh * 0.5], [x - side * 5, v - hh]], i % 2 ? '#4f8a5c' : '#6a9050', 3); for (let j = 1; j < 4; j++) ellipse(g, x - side * (6 + (j % 2) * 4), v - (hh * j) / 4, 5.4, 2.3, '#5f9a62', side * (j % 2 ? 0.6 : -0.6)); }
-  // rubble where it meets the floor
-  const feet: P[] = [out[out.length - 1]!, inn[inn.length - 1]!];
-  for (let i = 0; i < 16; i++) { const t = hash(i, side + 60), u = feet[0]![0] + (feet[1]![0] - feet[0]![0]) * t, v = 1076 + hash(side + 61, i) * 20, r = 6 + hash(i, side + 62) * 13; shape(g, blobPts(u, v, r, r * 0.62, i + side * 7, 0.45, 9), i % 3 ? '#27496a' : '#315a76'); line(g, [[u - r * 0.6, v - r * 0.2], [u - r * 0.1, v - r * 0.52], [u + r * 0.45, v - r * 0.3]], 'rgba(150,196,202,0.3)', 1.4); }
-  g.globalCompositeOperation = 'destination-out';
-  const fade = g.createLinearGradient(0, 1072, 0, 1125); fade.addColorStop(0, 'rgba(0,0,0,0)'); fade.addColorStop(1, 'rgba(0,0,0,1)'); g.fillStyle = fade; g.fillRect(x0, 1072, cw, 90);
-  g.globalCompositeOperation = 'source-over';
-  // grass lies over the lip and hangs down it
+  for (let i = 0; i < 4; i++) { const [u, v] = inner[Math.floor((0.35 + i * 0.16) * (inner.length - 1))]!, hh = 22 + hash(i, side) * 26, x = u - side * 3; line(g, [[x, v], [x - side * 9, v - hh * 0.5], [x - side * 5, v - hh]], i % 2 ? '#4f8a5c' : '#6a9050', 3); for (let j = 1; j < 4; j++) ellipse(g, x - side * (6 + (j % 2) * 4), v - (hh * j) / 4, 5.4, 2.3, '#5f9a62', side * (j % 2 ? 0.6 : -0.6)); }
   const lip = [...spline(top, 6).map(([u, v]): P => [u, v - 5]), ...spline(top, 6).reverse().map(([u, v], i): P => [u, v + 7 + (i % 3) * 4 + vnoise(i / 2, side) * 6])];
-  poly(g, lip.map(([u, v]): P => [u + 1, v + 4]), 'rgba(40,30,30,0.3)'); poly(g, lip, '#7f9444');
+  poly(g, lip.map(([u, v]): P => [u + 1, v + 6]), 'rgba(40,24,24,0.4)'); poly(g, lip, '#7f9444');
   line(g, top.map(([u, v]): P => [u, v - 3]), '#b0b654', 4);
   for (let i = 0; i < top.length - 1; i++) for (let j = 0; j < 5; j++) { const t = j / 5, a = top[i]!, b = top[i + 1]!; tuft(g, a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - 1 + (j % 2) * 3, j % 2 ? '#5f7430' : '#a8b050'); }
-  out2.drawImage(c, x0, y0, cw, ch);
 }
-/** The seabed below Kelp Hollow: sand running down from the cutaway and fading into the dark, its edges feathered into the sea. */
-function reefBelow(g: G): void {
-  const bottom = H + OY, c = document.createElement('canvas'); c.width = W; c.height = bottom - 1040; const q = c.getContext('2d')!; q.translate(0, -1040);
-  const bed = q.createLinearGradient(0, 1050, 0, bottom); for (const [t, col] of [[0, 'rgba(26,66,98,0)'], [0.15, 'rgba(26,64,96,1)'], [0.55, '#1a3f62'], [1, '#0b1d3a']] as const) bed.addColorStop(t, col);
-  q.fillStyle = bed; q.fillRect(0, 1050, W, bottom - 1050);
-  // sand banks: a few long low swellings, lit along the crest
-  for (const [x, y, rx] of [[760, 1136, 150], [1070, 1152, 190], [890, 1196, 230], [1230, 1208, 140], [650, 1216, 130], [1010, 1244, 210]] as const) {
-    const sg = q.createLinearGradient(0, y - 14, 0, y + 30); sg.addColorStop(0, 'rgba(104,150,142,0.4)'); sg.addColorStop(1, 'rgba(104,150,142,0)');
-    shape(q, [[x - rx, y + 16], [x - rx * 0.5, y - 4], [x - rx * 0.05, y - 13], [x + rx * 0.45, y - 2], [x + rx, y + 14], [x + rx * 0.3, y + 32], [x - rx * 0.4, y + 30]], sg);
-    line(q, [[x - rx * 0.6, y - 1], [x - rx * 0.05, y - 13], [x + rx * 0.5, y - 1]], 'rgba(176,214,196,0.3)', 1.6);
-    for (let i = 0; i < 16; i++) { const u = x + (hash(i, x) - 0.5) * rx * 1.3, v = y + 1 + hash(x, i) * 22, r = 6 + hash(i, y) * 11; line(q, [[u - r, v + 2], [u - r * 0.3, v - 1.6], [u + r, v + 1]], i % 3 ? 'rgba(168,204,184,0.28)' : 'rgba(4,18,40,0.4)', 1.5); } }
-  // stones in small heaps, matt, half sunk in the sand
-  for (const [x, y, r] of [[660, 1100, 17], [682, 1110, 9], [648, 1112, 7], [812, 1134, 13], [830, 1140, 7], [1052, 1114, 9], [1070, 1120, 16], [1188, 1150, 12], [1206, 1156, 7], [930, 1176, 18], [954, 1184, 9], [1250, 1100, 14]] as const) { ellipse(q, x + 4, y + r * 0.4, r * 1.4, r * 0.4, 'rgba(4,16,36,0.45)'); shape(q, blobPts(x, y, r, r * 0.6, x, 0.4, 9), y > 1140 ? '#2b4b66' : '#43687a'); line(q, [[x - r * 0.6, y - r * 0.2], [x - r * 0.1, y - r * 0.5], [x + r * 0.4, y - r * 0.3]], 'rgba(160,200,200,0.35)', 1.4); }
-  for (const [x, y] of [[730, 1106], [884, 1116], [1000, 1098], [1120, 1114], [612, 1134]] as const) { ellipse(q, x, y + 1, 15, 4, 'rgba(8,28,50,0.55)'); for (let j = -2; j <= 2; j++) line(q, [[x + j * 3, y], [x + j * 6, y - 9 - (2 - Math.abs(j)) * 4], [x + j * 10, y - 14 - (2 - Math.abs(j)) * 7]], j % 2 ? '#3f7a6a' : '#6e5a84', 2.6); }
-  q.globalCompositeOperation = 'destination-in';
-  const side = q.createLinearGradient(520, 0, 1380, 0); side.addColorStop(0, 'rgba(0,0,0,0)'); side.addColorStop(0.18, '#000'); side.addColorStop(0.82, '#000'); side.addColorStop(1, 'rgba(0,0,0,0)'); q.fillStyle = side; q.fillRect(0, 1040, W, c.height);
-  g.drawImage(c, 0, 1040);
+/** The front of the cutaway: a sand floor, a thin rock foot, and the one foam line that carries the shore across to the other side. */
+function coveFoot(g: G): void {
+  const foot: P[] = [[566, 1080], [640, 1087], [715, 1079], [790, 1085], [868, 1096], [955, 1087], [1040, 1097], [1126, 1087], [1210, 1091], [1300, 1080]];
+  const edge = spline(foot, 8);
+  const floor: P[] = [[752, 1064], [830, 1052], [920, 1060], [1020, 1048], [1100, 1060], [1152, 1058]];
+  const sand = g.createLinearGradient(0, 1046, 0, 1090); sand.addColorStop(0, 'rgba(150,158,126,0)'); sand.addColorStop(0.4, '#8f9a7c'); sand.addColorStop(1, '#57706c');
+  shape(g, [...floor, ...foot.slice(3, 8).reverse()], sand);
+  for (let i = 0; i < 40; i++) { const u = 770 + hash(i, 91) * 370, v = 1064 + hash(91, i) * 18; line(g, [[u - 6, v + 1], [u, v - 1.4], [u + 7, v + 1]], i % 3 ? 'rgba(214,220,180,0.5)' : 'rgba(30,52,60,0.45)', 1.3); }
+  poly(g, [...edge, ...edge.slice().reverse().map(([u, v], i): P => [u, v + 9 + vnoise(i / 3, 5) * 8])], '#4a4652');
+  line(g, edge, 'rgba(206,200,170,0.7)', 2);
+  for (let i = 0; i < 34; i++) { const [u, v] = edge[Math.floor((i / 34) * (edge.length - 1))]!; stone(g, u + hash(i, 3) * 8, v + 5 + hash(3, i) * 5, 4 + hash(i, 8) ** 2 * 8, i, ['#6e6468', '#85766a', '#55525e'][i % 3]!); }
+  line(g, edge.map(([u, v], i): P => [u, v + 19 + vnoise(i / 4, 2) * 5]), 'rgba(238,250,246,0.9)', 2.8);
+  line(g, edge.map(([u, v], i): P => [u, v + 27 + vnoise(i / 5, 7) * 6]), 'rgba(210,240,236,0.5)', 1.6, [22, 13]);
 }
 async function kelp(g: G): Promise<void> {
   kelpCove(g, 678, 740, 552, 340);
-  reefBelow(g);
-  cliff(g, [[616, 794], [640, 774], [668, 768], [694, 776], [714, 794]], [[616, 794], [634, 852], [610, 922], [596, 1000], [556, 1092]], [[714, 794], [709, 852], [699, 915], [710, 982], [728, 1030], [762, 1064], [830, 1096]], -1);
-  cliff(g, [[1198, 798], [1216, 784], [1240, 780], [1258, 792]], [[1258, 792], [1246, 858], [1272, 932], [1270, 1008], [1306, 1092]], [[1198, 798], [1194, 862], [1208, 920], [1205, 984], [1186, 1032], [1150, 1068], [1100, 1096]], 1);
+  coveFoot(g);
+  cliff(g, [[616, 794], [640, 774], [668, 768], [694, 776], [714, 794]], [[616, 794], [627, 832], [604, 846], [612, 896], [586, 912], [596, 966], [570, 984], [581, 1036], [560, 1052], [566, 1082]], [[714, 794], [709, 852], [699, 915], [710, 982], [728, 1030], [762, 1064], [796, 1086]], -1);
+  cliff(g, [[1198, 798], [1216, 784], [1240, 780], [1258, 792]], [[1258, 792], [1248, 832], [1271, 848], [1262, 900], [1287, 918], [1275, 968], [1299, 988], [1287, 1036], [1309, 1052], [1300, 1082]], [[1198, 798], [1194, 862], [1208, 920], [1205, 984], [1186, 1032], [1150, 1068], [1122, 1090]], 1);
   woods(COUNTRY, [[646, 772], [668, 766], [1232, 780], [1248, 788]], 26);
 }
 
@@ -469,7 +440,7 @@ export function fern(g: G, x: number, y: number, r: number, c = '#6c8a3a'): void
 /** Where forest meets sea: a dark earth bank, roots reaching into the water, wet rocks and reeds. */
 function forestShore(g: G): void {
   const edge: P[] = [];
-  for (let x = 1248; x <= 1826; x += 17) { let y = 1110; while (y > 960 && land(x, y) < 2) y -= 2; if (Math.abs(x - (1650 - (y - 920) * 0.1)) > 44) edge.push([x, y]); }
+  for (let x = 1316; x <= 1826; x += 17) { let y = 1110; while (y > 960 && land(x, y) < 2) y -= 2; if (Math.abs(x - (1650 - (y - 920) * 0.1)) > 44) edge.push([x, y]); }
   edge.forEach(([x, y], i) => deco(y + 3, (q) => {
     shape(q, blobPts(x, y - 2, 13, 5.5, i, 0.35, 10), '#5c4430'); shape(q, blobPts(x - 1, y - 6, 11, 4, i + 3, 0.35, 10), '#5a7030');
     if (i % 3 === 0) for (const d of [-1, 0.2, 1]) line(q, [[x, y - 8], [x + d * 7, y - 1], [x + d * 11 + 2, y + 9]], '#4a3224', 2.6 - Math.abs(d));
@@ -524,6 +495,13 @@ async function wild(g: G): Promise<void> {
   for (const [x, y, r] of [[1356, 1012, 14], [1446, 1020, 10], [1300, 988, 18], [1480, 1044, 17], [1600, 1048, 16], [1716, 1040, 14], [1384, 884, 13], [1620, 884, 11], [1724, 858, 12], [1532, 1016, 9]] as const) deco(y, (q) => { fern(q, x, y, r, '#5c7c34'); fern(q, x + 7, y + 3, r * 0.65, '#a4ac4c'); });
   deco(1040, (q) => { for (const [x, y] of [[1338, 1022], [1348, 1027], [1520, 1020], [1528, 1025]] as const) { line(q, [[x, y], [x, y - 5]], '#f4ead8', 2); ellipse(q, x, y - 6, 4, 2.6, '#c84a38'); ellipse(q, x - 1, y - 7, 0.9, 0.7, '#fff'); } });
   forestShore(g);
+  deco(846, (q) => {
+    const sx = 1700, sy = 826;
+    F.tree(q, sx + 14, sy - 14, 46, 'oak', 2, 'deep'); F.tree(q, sx - 6, sy - 17, 34, 'bush', 5, 'deep');
+    ellipse(q, sx, sy + 1, 17, 7, '#3f5a34'); ellipse(q, sx - 1, sy + 2, 12, 5, '#5c9ea4'); line(q, [[sx - 6, sy + 2], [sx + 3, sy + 2]], 'rgba(232,250,244,0.85)', 1.2);
+    for (const [u, v, r] of [[-15, 0, 7], [13, -2, 8], [2, -7, 9], [-8, -6, 6], [15, 7, 4.5]] as const) stone(q, sx + u, sy + v, r, u + 40, '#8c887a');
+    fern(q, sx - 20, sy + 6, 10, '#5c7c34'); fern(q, sx + 22, sy + 4, 9, '#a4ac4c');
+  });
   // shafts of low sun fall through the canopy into the clearing
   deco(2000, (q) => {
     q.save(); q.globalCompositeOperation = 'screen';
@@ -539,7 +517,7 @@ async function wild(g: G): Promise<void> {
 async function cloudrest(g: G): Promise<void> {
   cloud(g, 660, 240, 110, 3, 0.95); cloud(g, 1172, 252, 100, 5, 0.95); cloud(g, 900, 286, 160, 9, 0.9); cloud(g, 752, 76, 70, 2, 0.8); cloud(g, 1215, 92, 80, 4, 0.8);
   const isle = (x: number, y: number, r: number, s: number, fall: number) => {
-    const d = r * 1.05;
+    const d = r * (s === 6 ? 0.72 : 1.05);
     const water = () => { if (fall) {
       const fx = x - r * 0.42, sheet = () => { g.beginPath(); g.moveTo(fx - 6, y + 4); g.quadraticCurveTo(fx - 7, y + fall * 0.5, fx - 12, y + fall); g.lineTo(fx + 12, y + fall); g.quadraticCurveTo(fx + 7, y + fall * 0.5, fx + 6, y + 4); g.closePath(); };
       const gr = g.createLinearGradient(0, y, 0, y + fall); gr.addColorStop(0, '#e4f8ff'); gr.addColorStop(0.3, '#86c8ea'); gr.addColorStop(1, 'rgba(190,228,248,0)');
@@ -665,8 +643,7 @@ function shallows(g: G, x: number, y: number, rx: number, ry: number, s: number,
   for (const [k, c] of [[1.35, `rgba(120,196,186,${a * 0.6})`], [1, `rgba(166,222,200,${a})`]] as const) { const px = x + (k - 1) * 20; g.save(); g.translate(px, y); g.scale(1, ry / rx); glow(g, 0, 0, rx * k * 1.05, '#9cdcc4', a * 0.45); g.restore(); shape(g, blobPts(px, y, rx * k * 0.82, ry * k * 0.8, s + k * 7, 0.6, 17), c.replace(/[\d.]+\)$/, `${a * 0.3})`)); }
 }
 function farAbove(g: G): void {
-  for (const [x, b, w, h, s] of [[-150, 228, 210, 126, 21], [-48, 238, 170, 92, 23], [-205, 244, 130, 66, 27]] as const) mountain(g, x, b, w, h, s);
-  for (const [x, b, w, h, s] of [[2085, 236, 210, 74, 31], [1985, 240, 130, 46, 33]] as const) mountain(g, x, b, w, h, s, { rock: '#4c4c7a', shade: '#343460' });
+  range(g, 1900, 2140, 236, 76, 31, { night: true, foot: false });
   // the far peaks stand on low rocky capes: rounded foothills, a broken shoreline, foam at the water
   for (const [x0, x1, hill, rock] of [[-215, 30, '#7f8cab', '#a4aec4'], [1905, 2130, '#454670', '#5c5a82']] as const) {
     const n = 7;
@@ -684,7 +661,7 @@ function farAbove(g: G): void {
 }
 function seaLife(g: G): void {
   // long swell lines on the open water
-  for (let i = 0; i < 700; i++) { const x = hash(i, 501) * (W + 2 * OX) - OX, y = 300 + hash(502, i) * (H + OY - 300); if ((x > -20 && x < W + 20 && y < H + 10) || (x > 560 && x < 1340 && y > 1060)) continue; const r = 7 + hash(i, 503) * 13; line(g, [[x - r, y + 1], [x, y - 2.6], [x + r, y + 1]], i % 3 ? 'rgba(226,246,240,0.32)' : 'rgba(12,44,78,0.35)', 1.4); }
+  for (let i = 0; i < 700; i++) { const x = hash(i, 501) * (W + 2 * OX) - OX, y = 300 + hash(502, i) * (H + OY - 300); if (x > -20 && x < W + 20 && y < H + 10) continue; const r = 7 + hash(i, 503) * 13; line(g, [[x - r, y + 1], [x, y - 2.6], [x + r, y + 1]], i % 3 ? 'rgba(226,246,240,0.32)' : 'rgba(12,44,78,0.35)', 1.4); }
   const whale = (x: number, y: number, k: number, f: number) => { g.save(); g.translate(x, y); g.scale(k * f, k);
     ellipse(g, 0, 8, 62, 9, 'rgba(14,44,70,0.35)');
     g.beginPath(); g.moveTo(-46, 6); g.bezierCurveTo(-34, -26, 30, -30, 46, 6); g.closePath(); g.fillStyle = '#2f5576'; g.fill();
@@ -718,7 +695,7 @@ function deepBelow(g: G): void {
     for (let i = 0; i < 4; i++) { const u = x + (hash(i, x + 1) - 0.5) * rx * 1.4, v = y + (hash(x + 1, i) - 0.5) * rx * 0.4; line(g, [[u - 11, v + 1], [u - 3, v - 3], [u + 4, v + 1], [u + 12, v - 2]], 'rgba(232,248,242,0.55)', 1.5); }
   }
   // the swell carries on round the seabed
-  for (let i = 0; i < 260; i++) { const x = hash(i, 531) * (W + 2 * OX) - OX, y = 1105 + hash(532, i) * (bottom - 1110); if (x > 570 && x < 1330) continue; const r = 8 + hash(i, 533) * 16; line(g, [[x - r, y + 1], [x, y - 3], [x + r, y + 1]], i % 3 ? 'rgba(214,240,236,0.3)' : 'rgba(6,26,54,0.45)', 1.6); }
+  for (let i = 0; i < 260; i++) { const x = hash(i, 531) * (W + 2 * OX) - OX, y = 1105 + hash(532, i) * (bottom - 1110); const r = 8 + hash(i, 533) * 16; line(g, [[x - r, y + 1], [x, y - 3], [x + r, y + 1]], i % 3 ? 'rgba(214,240,236,0.3)' : 'rgba(6,26,54,0.45)', 1.6); }
   wake(g, 300, 1180, 64); F.boat(g, 300, 1180, 44, '#b84a3a', '#f2e4c0', 1);
   // tumbled rocks under the southern shores, in uneven heaps
   for (const [a, b] of [[60, 290], [1300, 1850]] as const) for (let x = a; x <= b; x += 11) {
@@ -737,7 +714,7 @@ export async function compose(g: G): Promise<void> {
   seaLife(g);
   farAbove(g);
   // mountains only behind the fjord; between beach and meadow one soft distant ridge
-  for (const [x, b, w, h, s] of [[46, 234, 190, 104, 2], [140, 246, 130, 58, 11], [214, 222, 210, 108, 4], [356, 236, 250, 134, 6], [456, 248, 120, 64, 13], [520, 264, 170, 82, 8], [600, 296, 120, 46, 15]] as const) mountain(g, x, b, w, h, s, { far: s > 10 ? 0.3 : 0 });
+  range(g, -225, 668, 252, 150, 3);
   // low hills, solid, their feet on the meadow behind the coast
   for (const [x, y, rx, h, c] of [[660, 330, 74, 30, '#8a9a6c'], [760, 336, 100, 40, '#98a062'], [884, 332, 92, 34, '#8c9a68'], [966, 334, 66, 24, '#a2a258'], [1270, 348, 88, 28, '#a8a25c'], [1356, 368, 74, 24, '#b8a464']] as const) {
     const gr = g.createLinearGradient(0, y - h, 0, y + 9); gr.addColorStop(0, '#c6bc74'); gr.addColorStop(0.45, c); gr.addColorStop(0.7, rgba('#8a9456', 0.9)); gr.addColorStop(1, rgba('#98985a', 0));
@@ -760,7 +737,7 @@ export async function compose(g: G): Promise<void> {
     else tuft(g, x, y, i % 3 ? 'rgba(76,88,36,0.5)' : 'rgba(232,212,120,0.5)');
   }
   for (let i = 0; i < 170; i++) { const x = hash(i, 90) * W, y = 340 + hash(90, i) * 740; const d = land(x, y); if (d > 4 && d < 13 && wet(x, y) > 12) stone(g, x, y, 2 + hash(i, 91) * 4, i); }
-  for (const [x, y, r] of [[14, 760, 12], [32, 770, 7], [1900, 700, 11], [24, 455, 9]] as const) stone(g, x, y, r, x + 1);
+  for (const [x, y, r] of [[117, 1052, 8], [14, 760, 12], [32, 770, 7], [1900, 700, 11], [24, 455, 9]] as const) stone(g, x, y, r, x + 1);
   g.save(); g.beginPath(); curve(g, COAST, true); g.clip();
   const patch = (x: number, y: number, rx: number, ry: number, c: string, a: number) => { if (wet(x, y) > 14) soft(g, x, y, rx * 1.35, ry * 1.35, c, a); };
   for (const [x, y, rx, ry] of [[640, 460, 60, 34], [610, 690, 74, 30], [1230, 620, 62, 40], [1130, 730, 84, 26], [830, 742, 70, 16], [210, 756, 100, 20], [400, 450, 40, 24], [1250, 440, 56, 30]] as const) { patch(x, y, rx, ry, '#b87a34', 0.5); patch(x - rx * 0.5, y - ry * 0.3, rx * 0.6, ry * 0.6, '#d8b450', 0.45); }
@@ -777,8 +754,8 @@ export async function compose(g: G): Promise<void> {
   deco(580, (q) => F.horseCart(q, 668, 580));
   flush(g);
   await cloudrest(g);
-  g.save(); g.translate(RP.x - 134, RP.y - 14); g.scale(0.92, 0.92); /* inside the 4:3 crop */ g.translate(-RP.x, -RP.y); await redDust(g); g.restore();
-  birds(g, 1240, 870, 3); birds(g, 620, 950, 3); birds(g, 45, 690, 3);
+  g.save(); g.translate(RP.x - 134, RP.y - 41); g.scale(0.85, 0.85); /* inside the 4:3 crop */ g.translate(-RP.x, -RP.y); await redDust(g); g.restore();
+  birds(g, 1240, 870, 3); birds(g, 45, 690, 3);
   F.boat(g, 1893, 648, 28, '#b84a3a', '#f8eeda', -1);
   // late autumn afternoon: warm low light from the upper left, cool far corner, a last pass of dry brush
   g.save(); g.globalCompositeOperation = 'soft-light';

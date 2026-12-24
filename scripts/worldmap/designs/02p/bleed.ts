@@ -1,5 +1,5 @@
 // What lies beside the core on wider screens: more mountains, islets, a whale, far boats and the swell. Nothing here matters.
-import { type G, hash, line, ellipse, shape, blobPts, mountain } from '../02/paint';
+import { type G, hash, line, ellipse, shape, blobPts } from '../02/paint';
 import * as F from '../02/flat';
 import { ISLETS, sd, H } from './land';
 
@@ -11,10 +11,8 @@ export function openSea(g: G): void {
   }
 }
 export function farCountry(g: G): void {
-  // the range goes on to the left; a far one stands over the sea to the right
-  for (const [x, b, w, h, s, far] of [[-215, 556, 240, 176, 21, 0.15], [-95, 540, 210, 130, 22, 0.25], [1155, 640, 190, 92, 23, 0.55], [1290, 648, 220, 128, 24, 0.45]] as const) mountain(g, x, b, w, h, s, { far });
   for (const [x, y, r] of ISLETS) for (let i = 0; i < Math.floor(r / 6); i++) { const u = x + (hash(i, x) - 0.5) * r * 1.2, v = y + (hash(x, i) - 0.5) * r * 0.5; F.tree(g, u, v, 24 + hash(i, y) * 18, i % 2 ? 'pine' : 'fir', i + r, 'deep'); }
-  for (let i = 0; i < 90; i++) { const x = -190 + hash(i, 71) * 215, y = 545 + hash(71, i) * 190; if (sd(x, y) > 14 && !(y > 672 && y < 735)) { if (i % 6 === 0) shape(g, blobPts(x, y, 9 + hash(i, 72) * 9, 5, i, 0.35, 9), '#aab4c8'); else F.tree(g, x, y, 22 + hash(i, y) * 26, i % 3 ? 'fir' : 'pine', i, 'deep'); } }
+  for (let i = 0; i < 90; i++) { const x = -190 + hash(i, 71) * 215, y = 545 + hash(71, i) * 190; if (sd(x, y) > 14 && !(y > 672 && y < 735) && y > 600) { if (i % 6 === 0) shape(g, blobPts(x, y, 9 + hash(i, 72) * 9, 5, i, 0.35, 9), '#aab4c8'); else F.tree(g, x, y, 22 + hash(i, y) * 26, i % 3 ? 'fir' : 'pine', i, 'deep'); } }
   F.boat(g, -150, 1215, 34, '#3f6f98', '#f8eeda', 1); F.boat(g, -205, 810, 22, '#b84a3a', '#f2d8a0', -1);
   // a whale
   const x = 1220, y = 1315;

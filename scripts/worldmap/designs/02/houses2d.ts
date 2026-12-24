@@ -82,7 +82,9 @@ export function keep(g: G, x: number, y: number): void {
   block(x - 27, 18, 46, '#bdb29f', 6);
   door(g, x, y, 12, 17, '#4c2e20');
   for (const [u, v] of [[-8, 52], [8, 52], [0, 34], [-27, 30]] as const) { g.fillStyle = '#3a2a26'; g.fillRect(x + u - 1.5, y - v - 9, 3, 9); }
-  for (const u of [26, 40, 52]) win(g, x + u, y - 14, 5, 7, u === 40);
+  // no glass here: narrow slits, and one wooden shutter left ajar
+  for (const u of [26, 52]) { g.fillStyle = '#3a2a26'; g.fillRect(x + u - 1.5, y - 23, 3, 10); }
+  g.fillStyle = '#3a2a26'; g.fillRect(x + 36.5, y - 22, 7, 9); g.fillStyle = '#8a5a34'; g.fillRect(x + 36.5, y - 22, 3.4, 9); g.fillRect(x + 44, y - 22.5, 3, 10); g.fillStyle = 'rgba(50,28,20,0.7)'; g.fillRect(x + 36.5, y - 19, 3.4, 1); g.fillRect(x + 36.5, y - 16, 3.4, 1);
   line(g, [[x, y - 72], [x, y - 98]], '#4a3428', 1.8);
   poly(g, [[x + 1, y - 98], [x + 20, y - 94], [x + 14, y - 91], [x + 20, y - 87], [x + 1, y - 85]], '#a83a30');
 }

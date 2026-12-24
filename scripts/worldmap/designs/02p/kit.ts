@@ -58,3 +58,15 @@ export function birds(g: G, x: number, y: number, n: number, color = '#4a3a50'):
   for (let i = 0; i < n; i++) { const bx = x + i * 20 + hash(i, x) * 12, by = y + (i % 2) * 11 + hash(x, i) * 8, s = 5 + hash(i, y) * 2; line(g, [[bx - s, by - 3], [bx - s * 0.4, by - 4], [bx, by], [bx + s * 0.4, by - 4], [bx + s, by - 3]], color, 1.6); }
 }
 export function lanterns(g: G, pts: [number, number][]): void { for (const [x, y] of pts) { F.lamp(g, x, y, 3.6); glow(g, x, y + 10, 8, '#ffbe6e', 0.4); } }
+/** A small arched stone footbridge from a to b, carrying a path over a river. */
+export function arch(g: G, a: P, b: P, rise = 12, w = 13): void {
+  const at = (t: number, dy = 0): P => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - Math.sin(t * Math.PI) * rise + dy];
+  const run = (dy: number): P[] => Array.from({ length: 13 }, (_, i) => at(i / 12, dy));
+  ellipse(g, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + w, (b[0] - a[0]) * 0.34, 5, 'rgba(14,46,60,0.35)');
+  // the near wall with its arch opening onto the water
+  const under: P[] = Array.from({ length: 9 }, (_, i): P => { const t = 0.2 + (i / 8) * 0.6; return [at(t)[0], a[1] + (b[1] - a[1]) * t + w * 0.9 - Math.sin((i / 8) * Math.PI) * (rise * 0.9)]; });
+  poly(g, [...run(w * 0.3), [b[0], b[1] + w * 0.9], ...under.reverse(), [a[0], a[1] + w * 0.9]], '#8f7f6a');
+  poly(g, [...run(-w * 0.45), ...run(w * 0.35).reverse()], '#dcc9a0');
+  line(g, run(w * 0.4), '#f2e2bc', 2.4); line(g, run(-w * 0.55), '#a8987c', 3.4); line(g, run(-w * 0.55 - 1.6), '#f4e6c4', 1.4);
+  for (let i = 1; i < 8; i++) line(g, [at(i / 8, w * 0.45), at(i / 8, w * 0.8)], 'rgba(60,44,40,0.45)', 1.2);
+}

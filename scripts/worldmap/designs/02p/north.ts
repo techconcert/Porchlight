@@ -1,18 +1,25 @@
 // The far half: Frostfjord, Red Dust and Cloudrest.
-import { type G, type P, hash, rgba, shape, poly, line, ellipse, glow, wash, mountain, cloud, path, tuft, stone, blobPts, INK } from '../02/paint';
+import { type G, type P, hash, rgba, shape, poly, line, ellipse, glow, wash, vnoise, cloud, path, tuft, stone, blobPts, INK } from '../02/paint';
 import { smoke, longhouse, longship } from '../02/houses2d';
 import * as F from '../02/flat';
 import { redDust } from './planet';
+import { range } from '../02/range';
 import { deco, flush, cluster, woods, folks, later, birds } from './kit';
 
 export function frost(g: G): void {
-  for (const [x, b, w, h, s] of [[30, 548, 250, 170, 2], [150, 552, 190, 96, 11], [225, 522, 290, 200, 4], [360, 556, 280, 165, 6], [455, 570, 130, 80, 13]] as const) mountain(g, x, b, w, h, s, { far: s > 10 ? 0.3 : 0 });
-  // foothills and a snowy foot under the range; the river comes out between two of them
-  for (const [x, b, w, h, s] of [[-20, 572, 130, 52, 31], [88, 566, 120, 44, 32], [184, 560, 96, 56, 33], [296, 566, 110, 62, 34], [400, 574, 130, 48, 35], [498, 580, 90, 36, 36]] as const) { mountain(g, x, b, w, h, s, {}); shape(g, blobPts(x, b - 1, w * 0.5, 9, s, 0.25, 14), '#e9eef6'); }
+  // one connected range; where it runs out over the sea it stands on a low rocky shore
+  range(g, -268, 510, 562, 215, 3);
+  const shore: P[] = Array.from({ length: 16 }, (_, i): P => [-274 + i * 11.5, 570 + vnoise(i * 0.8, 4) * 10 + (i < 2 ? -6 : 0)]);
+  line(g, shore.map(([u, v]): P => [u, v + 7]), 'rgba(250,254,248,0.85)', 2.4, [18, 6]); line(g, shore.map(([u, v]): P => [u + 3, v + 14]), 'rgba(240,250,244,0.5)', 2, [16, 9]);
+  poly(g, [...shore.map(([u, v]): P => [u, v - 11]), ...shore.slice().reverse().map(([u, v]): P => [u, v + 3])], '#6d7590');
+  for (let i = 0; i < 16; i += 2) shape(g, blobPts(shore[i]![0] + hash(i, 8) * 8, shore[i]![1] - 9 - hash(8, i) * 5, 13 + hash(i, 9) * 12, 5 + hash(9, i) * 3, i, 0.4, 12), '#e6ebf4');
+  for (let i = 0; i < 12; i++) stone(g, -262 + i * 14 + hash(i, 3) * 8, 569 + hash(3, i) * 9, 4 + hash(i, i) * 6, i, i % 2 ? '#7d849e' : '#9aa2ba');
+  // drifted snow takes the foot of the range into the snowfield
+  for (let i = 0; i < 46; i++) { const x = -120 + i * 13.4 + hash(i, 12) * 8, y = 570 + hash(12, i) * 9; shape(g, blobPts(x, y, 14 + hash(i, 13) * 18, 5 + hash(13, i) * 6, i + 2, 0.4, 12), i % 4 === 1 ? '#e4e9f2' : '#eef0f5'); }
   woods([['fir', 'deep'], ['fir']], [[30, 576], [128, 570], [146, 574], [262, 572], [354, 578], [446, 586]], 30);
   for (const [x, y, r] of [[40, 690, 10], [70, 722, 7], [340, 700, 8], [180, 722, 6]] as const) shape(g, blobPts(x, y, r, r * 0.45, x, 0.3, 9), '#f4fbff');
-  path(g, [[30, 645], [120, 640], [220, 660], [330, 640], [420, 610]], 7, '#c6d0e0');
-  path(g, [[30, 790], [130, 770], [250, 790], [360, 750], [440, 700], [470, 640]], 7, '#c6d0e0');
+  path(g, [[78, 616], [120, 640], [220, 660], [330, 640], [420, 610]], 7, '#c6d0e0');
+  path(g, [[82, 770], [130, 776], [250, 790], [360, 750], [424, 724]], 7, '#c6d0e0');
   const bowed = (x: number, y: number, w: number, s: number) => { deco(y, (q) => longhouse(q, x, y, w, s)); if (s % 3 === 1) deco(y + 1, (q) => smoke(q, x + w * 0.08, y - w * 0.42, s)); };
   const hall = (x: number, y: number, k: number, kind: number, s: number) => deco(y, (q) => F.nordic(q, x, y, k, kind, s));
   hall(76, 612, 1.35, 1, 2); bowed(162, 634, 118, 1); hall(300, 608, 1.45, 3, 0); hall(384, 626, 1.3, 2, 5); deco(627, (q) => smoke(q, 400, 578, 2));

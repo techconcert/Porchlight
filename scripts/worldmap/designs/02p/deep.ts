@@ -154,14 +154,19 @@ export function kelpDeep(g: G): void {
   const homes: [number, number, number, number, Hab, number][] = [
     [0.27, 154, 108, 44, 'capsule', 3], [0.745, 184, 50, 90, 'tower', 4], [0.515, 198, 128, 92, 'stack', 5], [0.125, 188, 66, 44, 'dome', 1], [0.9, 190, 80, 48, 'dome', 7], [0.31, 200, 90, 34, 'capsule', 6]];
   const X = (u: number) => u * 731;
-  for (const [u, v, rw, , , s] of homes) { const foot = 236, cy = (v + foot) / 2 + 4; reefRock(g, X(u), cy, rw * 0.5, Math.max(14, (foot - v) / 2 + 6), s + 11); shape(g, blobPts(X(u), v + 7, rw * 0.62, 8, s, 0.2, 16), '#3f7a76'); line(g, [[X(u) - rw * 0.5, v + 3], [X(u), v + 1], [X(u) + rw * 0.5, v + 3]], 'rgba(176,236,212,0.55)', 2); }
-  tube(g, [X(0.34), 138], [X(0.39), 126], [X(0.44), 150]); tube(g, [X(0.59), 172], [X(0.66), 130], [X(0.72), 140]);
+  for (const [u, v, rw, , , s] of homes) {
+    const x = X(u), w = rw * 0.46, side = (d: number): P[] => Array.from({ length: 8 }, (_, i): P => { const t = i / 7, y = v + 6 + t * (296 - v - 6); return [x + d * w * (1 + t * t * 0.6 + (hash(i + s * 9, d + 3) - 0.5) * 0.42 * (i ? 1 : 0)), y]; }), pts: P[] = [...side(-1), ...side(1).reverse()];
+    const gr = g.createLinearGradient(x - w, v, x + w * 0.6, 280); gr.addColorStop(0, '#5f9a94'); gr.addColorStop(0.4, '#2f6272'); gr.addColorStop(1, '#173c5a');
+    poly(g, pts, gr);
+    for (let i = 0; i < 6; i++) { const px = x + (hash(i, s) - 0.5) * w * 1.6, py = v + 14 + hash(s, i) * (250 - v); line(g, [[px - 8, py], [px - 1, py + 3], [px + 9, py + 1]], i % 2 ? 'rgba(6,24,50,0.35)' : 'rgba(150,215,200,0.25)', 2); }
+    for (let i = 0; i < 9; i++) { const px = x + (hash(i, s + 4) - 0.5) * w * 2, py = v + 14 + hash(s + 4, i) * (250 - v), r = 5 + hash(i, s + 2) * 9; shape(g, blobPts(px, py, r, r * 0.6, i + s, 0.3, 10), i % 2 ? 'rgba(96,160,150,0.4)' : 'rgba(10,34,62,0.45)'); if (i % 4 === 0) coralBush(g, px, py - r * 0.3, i + s, 5); }
+    shape(g, blobPts(x, v + 7, rw * 0.62, 8, s, 0.2, 16), '#3f7a76'); line(g, [[x - rw * 0.5, v + 3], [x, v + 1], [x + rw * 0.5, v + 3]], 'rgba(176,236,212,0.55)', 2);
+  }
+  tube(g, [X(0.34), 138], [X(0.4), 124], [X(0.48), 162]); tube(g, [X(0.59), 176], [X(0.66), 184], [X(0.72), 146]);
   tube(g, [X(0.155), 160], [X(0.15), 125], [X(0.2), 135]); tube(g, [X(0.775), 160], [X(0.85), 150], [X(0.875), 160]);
   for (const [u, v, rw, rh, kind, s] of homes) habitat(g, X(u), v, rw, rh, kind, s);
-  // reef garden at the town's feet
-  for (let i = 0; i < 40; i++) { const u = [0.07, 0.2, 0.41, 0.63, 0.82, 0.96][i % 6]! + (hash(i, 31) - 0.5) * 0.09; coralBush(g, X(u), 224 + hash(31, i) * 16, i, 8 + hash(i, 32) * 9); }
   for (const [u, v, hh, s] of [[-0.14, 262, 130, 1], [-0.09, 270, 80, 2], [0.04, 244, 92, 3], [0.6, 240, 60, 4], [0.97, 246, 104, 5], [1.14, 266, 120, 6], [1.18, 272, 76, 8]] as const) weed(g, X(u), v, hh, s, ['#4f8c58', '#6a8c48', '#3f7c62'][s % 3]!, 1.15);
-  sub(g, X(0.63), 112);
+  sub(g, X(0.655), 144);
   turtleBig(g, X(0.12), 108, 1.9, 1); turtleBig(g, X(0.43), 214, 1, -1);
   school(g, X(0.45), 100, 7, 1.3, 1, '#f2a455'); school(g, X(0.86), 114, 6, 1.15, -1, '#f4cc58'); school(g, X(0.24), 172, 3, 1.1, 1, '#ee8468'); school(g, X(0.68), 208, 4, 1.05, -1, '#f6d46a');
   school(g, -90, 140, 5, 0.9, 1, '#b8e0d8'); school(g, 850, 150, 4, 0.9, -1, '#b8e0d8');
@@ -173,23 +178,36 @@ export function kelpDeep(g: G): void {
   const rock = (x: number, y: number, rx: number, ry: number, s: number, a: string, b: string) => { const gr = g.createLinearGradient(x, y - ry, x, y + ry); gr.addColorStop(0, a); gr.addColorStop(1, b); shape(g, blobPts(x, y, rx, ry, s, 0.22, 16), gr); };
   const ridges = (y0: number, y1: number, n: number, a: number, seed: number) => { for (let i = 0; i < n; i++) { const u = LX + hash(i, seed) * (RX - LX), v = y0 + hash(seed, i) * (y1 - y0), r = 26 + hash(i, seed + 1) * 48; line(g, [[u - r, v + 1.5], [u - r * 0.3, v - 1], [u + r * 0.3, v - 1], [u + r, v + 1.5]], `rgba(150,200,196,${a})`, 2.4); line(g, [[u - r * 0.7, v + 4], [u, v + 2.4], [u + r * 0.7, v + 4]], `rgba(4,18,40,${a * 1.6})`, 2.4); } };
   ridges(270, 322, 40, 0.18, 71);
-  // [x, y, size, depth fade]
-  for (const [x, y, k, f, s] of [[70, 1842, 1.2, 1, 1], [330, 1868, 0.9, 0.9, 2], [455, 1822, 0.75, 0.9, 3], [640, 1885, 1.25, 0.8, 4], [1010, 1845, 1.15, 0.95, 5], [180, 1925, 0.8, 0.6, 6], [760, 1835, 0.7, 0.9, 7], [-140, 1870, 1.1, 0.8, 8], [1210, 1890, 1, 0.7, 9], [520, 1960, 0.7, 0.45, 10]] as const) {
-    const u = lx(x), v = ly(y);
+  // sand drifted over the foot of whatever stands on the bed
+  const drift = (u: number, v: number, w: number, c: string) => {
+    const gr = g.createLinearGradient(0, v - 5, 0, v + 13); gr.addColorStop(0, rgba(c, 1)); gr.addColorStop(0.45, rgba(c, 0.85)); gr.addColorStop(1, rgba(c, 0));
+    g.beginPath(); g.moveTo(u - w, v + 6); g.bezierCurveTo(u - w * 0.6, v - 1, u - w * 0.3, v + 2, u - w * 0.05, v - 3); g.bezierCurveTo(u + w * 0.3, v - 6, u + w * 0.6, v + 1, u + w, v + 5); g.quadraticCurveTo(u + w * 0.2, v + 18, u - w, v + 6); g.fillStyle = gr; g.fill();
+    line(g, [[u - w * 0.7, v + 1], [u - w * 0.25, v], [u, v - 2.6], [u + w * 0.35, v - 2.4]], 'rgba(170,224,210,0.35)', 1.4);
+  };
+  const flat = (u: number, v: number, w: number, h: number, a: string, b: string) => { poly(g, [[u - w, v + 2], [u - w * 0.72, v - h * 0.7], [u - w * 0.15, v - h], [u + w * 0.3, v - h * 0.72], [u + w * 0.74, v - h * 0.82], [u + w, v + 1], [u + w * 0.5, v + 4], [u - w * 0.5, v + 5]], b); poly(g, [[u - w * 0.72, v - h * 0.7], [u - w * 0.15, v - h], [u + w * 0.3, v - h * 0.72], [u + w * 0.74, v - h * 0.82], [u + w * 0.5, v - h * 0.3], [u - w * 0.45, v - h * 0.25]], a); };
+  // [x, y, size, depth fade]; the first six grow at the town's feet
+  for (const [x, y, k, f, s] of [[60, 1832, 1.1, 1, 1], [240, 1846, 0.85, 1, 11], [455, 1838, 0.8, 1, 3], [690, 1852, 1.05, 1, 12], [850, 1834, 0.75, 1, 7], [1030, 1842, 1.1, 1, 5], [330, 1884, 0.95, 0.9, 2], [180, 1925, 0.8, 0.6, 6], [640, 1900, 1.1, 0.8, 4], [-140, 1870, 1.1, 0.8, 8], [1210, 1890, 1, 0.7, 9], [520, 1968, 0.7, 0.45, 10]] as const) {
+    const u = lx(x), v = ly(y) + 6, sand = y < 1880 ? '#24506f' : y < 1930 ? '#1b4064' : '#143354';
     g.save(); g.globalAlpha = f;
-    rock(u, v + 6, 34 * k, 13 * k, s + 80, '#35687a', '#132c4a');
-    weed(g, u - 18 * k, v + 4, 62 * k, s, ['#4f8c58', '#6a8c48', '#3f7c62'][s % 3]!, 1.1 * k); weed(g, u + 22 * k, v + 6, 40 * k, s + 3, '#3f7c62', k);
-    for (let i = 0; i < 4; i++) coralBush(g, u + [-9, 11, 1, 27][i]! * k, v + [2, 4, 9, 9][i]!, s + i * 2 + (i === 2 ? 1 : 0), [21, 13, 10, 9][i]! * k);
+    ellipse(g, u + 3 * k, v + 3, 48 * k, 9 * k, 'rgba(4,16,36,0.5)');
+    flat(u - 14 * k, v, 25 * k, 11 * k, '#3f7282', '#234a62'); flat(u + 20 * k, v + 2, 22 * k, 8 * k, '#356678', '#1d4058');
+    weed(g, u - 18 * k, v - 4, 58 * k, s, ['#4f8c58', '#6a8c48', '#3f7c62'][s % 3]!, 1.1 * k); weed(g, u + 22 * k, v - 2, 38 * k, s + 3, '#3f7c62', k);
+    for (let i = 0; i < 4; i++) coralBush(g, u + [-9, 13, 2, 29][i]! * k, v + [-6, -3, 1, 1][i]!, s + i * 2 + (i === 2 ? 1 : 0), [20, 13, 10, 9][i]! * k);
+    flat(u - 2 * k, v + 4, 11 * k, 5 * k, '#4a8088', '#284e66'); flat(u + 33 * k, v + 4, 9 * k, 5 * k, '#3f7282', '#234a62');
+    drift(u + 4 * k, v + 4, 50 * k, sand);
     g.restore();
   }
-  // one small ship, listing and half sunk in the sand
-  g.save(); g.translate(lx(860), ly(1975)); g.rotate(-0.3); g.scale(0.55, 0.55); const wood = '#4a7694', dim = 'rgba(150,196,220,0.4)';
-  line(g, [[-6, 0], [10, -68]], wood, 6); line(g, [[-20, -46], [34, -38]], wood, 4); line(g, [[44, 0], [62, -40]], wood, 5);
-  g.beginPath(); g.moveTo(-96, -26); g.quadraticCurveTo(-70, -8, -30, -10); g.lineTo(-18, -2); g.lineTo(-4, -14); g.lineTo(40, -8); g.quadraticCurveTo(70, -10, 90, -34); g.quadraticCurveTo(92, 16, 50, 30); g.quadraticCurveTo(-30, 40, -72, 18); g.closePath(); g.fillStyle = wood; g.fill();
-  for (const v of [6, 18]) line(g, [[-78 + v, v - 6], [0, v + 4], [82 - v * 0.5, v - 16]], dim, 2);
-  for (const u of [-46, -20, 6, 32]) ellipse(g, u, 6, 4, 4, '#0e2038');
-  g.restore();
-  rock(lx(890), ly(1996), 62, 14, 90, '#24486a', '#112c50'); rock(lx(818), ly(1998), 36, 10, 91, '#2a5070', '#112c50');
+  // the bones of one small ship, keeled over, its lower half under the sand
+  { const x = lx(860), y = ly(1968), wood = '#356288', dark = '#21466a', lit = 'rgba(130,180,205,0.4)';
+    ellipse(g, x, y + 9, 66, 9, 'rgba(4,16,36,0.55)');
+    g.save(); g.translate(x, y); g.rotate(-0.34);
+    g.beginPath(); g.moveTo(-52, -18); g.quadraticCurveTo(-42, 2, -10, 6); g.lineTo(36, 4); g.quadraticCurveTo(50, -6, 54, -24); g.lineTo(40, -15); g.lineTo(30, -19); g.lineTo(22, -7); g.lineTo(2, -10); g.lineTo(-6, -4); g.lineTo(-22, -13); g.lineTo(-34, -9); g.closePath(); g.fillStyle = dark; g.fill(); g.strokeStyle = wood; g.lineWidth = 2; g.stroke(); for (const v of [-5, 0]) line(g, [[-38, v - 3], [-4, v + 1], [38, v - 4]], 'rgba(8,24,46,0.7)', 1.2);
+    for (const [u, h] of [[-36, 22], [-20, 30], [-2, 26], [15, 33], [31, 24]] as const) { g.beginPath(); g.moveTo(u + 5, 2); g.quadraticCurveTo(u - 5, -h * 0.5, u + 1, -h); g.strokeStyle = wood; g.lineWidth = 3.6; g.lineCap = 'round'; g.stroke(); }
+    line(g, [[-50, -15], [-24, -10], [-8, -13]], wood, 3.4); line(g, [[20, -10], [38, -17], [52, -22]], wood, 3.4); line(g, [[-44, -2], [0, 2], [42, -4]], wood, 4); line(g, [[-48, -16], [-24, -11]], lit, 1.2);
+    line(g, [[6, -4], [14, -52]], wood, 4.4); line(g, [[14, -52], [17, -47], [19, -55]], wood, 1.8); line(g, [[2, -38], [28, -33]], dark, 2.6);
+    g.restore();
+    flat(x - 46, y + 8, 14, 7, '#2f5c74', '#1a3c56'); flat(x + 40, y + 7, 10, 6, '#2f5c74', '#1a3c56');
+    drift(x - 6, y + 8, 74, '#123152'); }
   bank(352, 30, '#14345a', '#0a1d38', 7);
   ridges(358, 420, 24, 0.1, 73);
   for (let i = 0; i < 70; i++) { const u = LX + hash(i, 75) * (RX - LX), v = 290 + hash(75, i) * 150, r = 3 + hash(i, 76) ** 2 * 12, f = 1 - (v - 290) / 190; rock(u, v, r, r * 0.6, i, `rgba(70,120,140,${0.8 * f})`, `rgba(10,30,56,${0.8 * f})`); }

@@ -6,11 +6,11 @@ export const W = 1080, H = 2160;
 export const BL = 270, FW = W + BL * 2;
 export const COAST: P[] = [
   [-130, 540], [-80, 515], [60, 505], [190, 525], [330, 500], [450, 545], [515, 640], [490, 740], [520, 830], [600, 880], [720, 885], [850, 860], [960, 875], [1035, 920], [1100, 1010], [1062, 1095], [992, 1160], [1040, 1215], [1092, 1310], [1048, 1375], [1052, 1445],
-  [960, 1470], [830, 1455], [720, 1472], [600, 1462], [500, 1452], [430, 1468], [385, 1462], [330, 1462], [270, 1478], [190, 1482], [115, 1468], [64, 1494], [18, 1484], [2, 1390], [30, 1270], [92, 1190], [20, 1110], [-48, 1005], [-2, 915], [8, 840], [18, 760], [-60, 748], [-125, 715], [-185, 625],
+  [960, 1470], [830, 1455], [720, 1472], [600, 1462], [500, 1452], [430, 1468], [385, 1462], [330, 1462], [270, 1478], [190, 1482], [115, 1468], [64, 1494], [18, 1484], [2, 1390], [30, 1270], [92, 1190], [20, 1110], [-48, 1005], [-2, 915], [8, 840], [18, 764], [-62, 772], [-146, 746], [-185, 625],
 ];
 export const ISLETS: [number, number, number][] = [[-185, 1060, 34], [-110, 1385, 24], [-215, 900, 14], [1225, 1130, 40], [1190, 690, 20], [1265, 1405, 24], [1160, 1215, 12]];
 export const RIVERS: [P[], number, number][] = [
-  [[[236, 548], [228, 596], [234, 648], [330, 690], [230, 705], [110, 690], [20, 715], [-160, 700]], 4, 50],
+  [[[236, 548], [228, 596], [234, 648], [330, 690], [230, 705], [110, 690], [20, 712], [-75, 706], [-142, 700]], 4, 50],
   [[[470, 660], [430, 750], [480, 850], [535, 955], [470, 1040], [428, 1100], [384, 1170], [394, 1260], [376, 1340], [412, 1405], [422, 1500]], 4, 30],
 ];
 export const sd = (x: number, y: number, p: P[] = COAST) => {
@@ -88,13 +88,15 @@ export function ground(): HTMLCanvasElement {
     } else {
       const o = -s;
       col[0] = shallow[0]; col[1] = shallow[1]; col[2] = shallow[2];
-      mix(col, mid, smooth(8, 55, o)); mix(col, deep, smooth(60, 230, o + (fbm(x / 120, y / 90) - 0.5) * 90) * smooth(700, 900, y));
+      const reach = o + (fbm(x / 46, y / 34) - 0.5) * 22;
+      mix(col, [134, 200, 184], smooth(12, 3, reach)); mix(col, mid, smooth(9, 30, reach)); mix(col, deep, smooth(40, 130, reach + (fbm(x / 120, y / 90) - 0.5) * 60) * smooth(700, 900, y));
+      if (o > 24 && o < 56) mix(col, [62, 122, 118], 0.4 * smooth(0.66, 0.76, fbm(x / 17 + 9, y / 11)));
       mix(col, far, smooth(820, 560, y) * smooth(2, 30, o)); // the far sea pales towards the horizon
       const m = (fbm(x / 70, y / 50) - 0.5) * 14;
       for (let k = 0; k < 3; k++) col[k]! += m;
-      const white = [250, 253, 246], near = smooth(2, 12, rf[at]!);
-      if (o < 3.6) mix(col, white, 0.86 * near);
-      else if (o > 10 && o < 12.4) mix(col, white, 0.34 * smooth(0.3, 0.6, vnoise(x / 60, y / 60)) * near);
+      const white = [252, 254, 248], near = smooth(2, 12, rf[at]!);
+      mix(col, white, 0.95 * smooth(0, 0.8, o) * smooth(5, 4, o) * near);
+      mix(col, white, 0.62 * smooth(12, 13, o) * smooth(15.6, 14.4, o) * smooth(0.3, 0.45, vnoise(x / 30, y / 30)) * near);
     }
     const rd = rf[at]!;
     if (s > 0 && rd < 6) {
@@ -103,11 +105,11 @@ export function ground(): HTMLCanvasElement {
       if (rd < 0) { mix(col, wc, smooth(0.6, -0.8, rd)); if (rd > -2.4) mix(col, [222, 238, 220], 0.45); }
       else mix(col, rbank, 0.75 * smooth(6, 0, rd) * (1 - sea));
     }
-    if (Math.abs(s) < 4.5) edge.push(at);
+    if (Math.abs(s) < 1.5) edge.push(at);
     const grain = (hash(x, y) - 0.5) * 7 + (vnoise(x / 2.6, y / 2.6) - 0.5) * 7, p = at * 4;
     d[p] = col[0]! + grain; d[p + 1] = col[1]! + grain; d[p + 2] = col[2]! + grain; d[p + 3] = 255;
   }
-  for (let pass = 0; pass < 2; pass++) {
+  for (let pass = 0; pass < 1; pass++) {
     const src = d.slice();
     for (const q of edge) { if (q < FW || q >= FW * (H - 1)) continue; for (let c = 0; c < 3; c++) { let v = 0; for (const o of [-FW - 1, -FW, -FW + 1, -1, 0, 1, FW - 1, FW, FW + 1]) v += src[(q + o) * 4 + c]!; d[q * 4 + c] = v / 9; } }
   }
