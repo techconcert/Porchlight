@@ -1,5 +1,6 @@
 // The entry: the splash and the world map only. The game (main.ts: three.js and the town) is a separate download, fetched behind the map.
 import { start } from './start';
+import { showLoadFailed } from './ui/retry';
 import { worldAccess } from './theme/access';
 import { introFor } from './ui/worlds-flow';
 
@@ -15,4 +16,11 @@ const intro = await (async () => {
 })();
 start({ native, intro });
 intro?.progress(); // (the choice is made: the cover's fallback counts the download from here)
-await import('./main');
+// A lost signal leaves no game: say so over the map. A failed import stays failed for its address, so trying again is a new page, in the chosen world.
+try {
+  await import('./main');
+} catch (e) {
+  console.error(e);
+  showLoadFailed(intro?.id);
+  intro?.done();
+}
