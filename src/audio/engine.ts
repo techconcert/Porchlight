@@ -135,6 +135,7 @@ export function createEngine(kit: SoundKit) {
   };
 
   let lastChime = -1;
+  let suspending = 0;
   return {
     ctx,
     layers,
@@ -176,9 +177,10 @@ export function createEngine(kit: SoundKit) {
     },
     get track() { return track; },
     get music() { return musicBus.gain; },
-    /** Resume the context, or suspend it once everything has faded out. */
+    /** Resume the context, or suspend it when the fade out is over (by the clock: the faded gain never quite reaches zero). */
     run(on: boolean) {
-      if (on) void ctx.resume(); else window.setTimeout(() => { if (master.gain.value < 0.001 && musicBus.gain.value < 0.001) void ctx.suspend(); }, 700);
+      window.clearTimeout(suspending);
+      if (on) void ctx.resume(); else suspending = window.setTimeout(() => void ctx.suspend(), 700);
     },
   };
 }

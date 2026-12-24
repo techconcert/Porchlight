@@ -1,4 +1,4 @@
-// Everything that only the iPhone and Android app needs. main.ts loads it in `--mode native` builds alone, so the web build does not carry it.
+// Everything that only the iPhone and Android app needs. entry.ts loads it in `--mode native` builds alone, so the web build does not carry it.
 // Where the web has an API (vibrate, share, download) the app provides it, so the game's own code stays as it is.
 import { App } from '@capacitor/app';
 import { Directory, Filesystem } from '@capacitor/filesystem';
