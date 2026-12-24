@@ -6,7 +6,6 @@ import { saveWorld, savedWorld } from '../theme/boot';
 import { worldAccess } from '../theme/access';
 import { WORLDS, world, type World, type WorldId } from '../theme/registry';
 import { LAMP, showSplash } from './splash';
-import { chooseWorld, log } from '../trace';
 import { addCss, el, openSheet } from './sheet';
 import { isReturning, lastWorld } from './worlds-flow';
 import { GRID, areaPath, centre, fitMap, pickPicture, step, type Fit, type Picture } from './worldmap';
@@ -158,7 +157,7 @@ export async function runIntro(mode: 'picker' | 'full'): Promise<IntroResult> {
   const worlds = GRID.map((id) => world(id));
 
   const img = el('img', { alt: '', draggable: false, decoding: 'async' });
-  img.onload = () => { img.classList.remove('loading'); requestAnimationFrame(() => log('page start to map shown', performance.now())); };
+  img.onload = () => img.classList.remove('loading');
   const svg = svgEl('svg', { preserveAspectRatio: 'none', 'aria-hidden': 'true' });
   const blur = (id: string, by: string) => { const f = svgEl('filter', { id, x: '-20%', y: '-20%', width: '140%', height: '140%' }); f.append(svgEl('feGaussianBlur', { stdDeviation: by })); return f; };
   const fx = (cls: string) => svgEl('path', { class: `fx ${cls}` });
@@ -229,7 +228,6 @@ export async function runIntro(mode: 'picker' | 'full'): Promise<IntroResult> {
 
   return new Promise<IntroResult>((resolve) => {
     const finish = (w: World) => {
-      chooseWorld();
       preview.stop(true);
       saveWorld(w.id);
       const u = new URL(location.href);
