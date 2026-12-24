@@ -176,6 +176,8 @@ function solid(build: (b: Builder) => void): Rigged {
   return { geo: g, kind: 'thing', scale: 1, H: 0, pivots: [[0, 0, 0], foot], parents: [-1, 0] };
 }
 
+/** A held thing against its forearm: undoes the bend of the hand held out (0.45 + 0.22 + 0.55). */
+const cocked = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), 1.22);
 const turnX = (bone: Object3D, a: number) => { bone.rotation.x = a; };
 /** Pose a person's bones (the angles of the figure shader, render/figures.ts). `bones[0]` is placed by the caller. */
 function posePerson(bones: Bone[], rest: Rigged, p: ActorPose, t: number): void {
@@ -192,6 +194,10 @@ function posePerson(bones: Bone[], rest: Rigged, p: ActorPose, t: number): void 
     let fore = -0.22 - 0.2 * walk * Math.max(0, s * sw) - 0.5 * sit - 0.2 * reach;
     if (s > 0 && p.holding) { up -= 0.45; fore -= 0.55; } // the hand is held out with what it carries
     if (s > 0) { up += -1.45 * point - 0.8 * eat; fore += -1.4 * eat - 0.25 * Math.sin(t * 9) * eat; }
+    // a club swing: both arms together, up behind and then through to up in front
+    const back = w('backswing'), through = w('followthrough');
+    up += (2.2 - up) * back; up += (-2.5 - up) * through;
+    fore += (-0.5 - fore) * Math.max(back, through);
     if (swim) { const c = Math.sin(t * 6 + s * 1.57); up += swim * (-1.9 + 1.2 * c - up); turnX(bones[leg]!, thigh + swim * 0.3 * s * Math.sin(t * 9)); }
     turnX(bones[arm]!, up); turnX(bones[arm + 1]!, fore);
     bones[arm]!.rotation.z = s * (0.25 * cheer);
@@ -440,7 +446,9 @@ export function createStories(scene: Scene, groundAt: (x: number, y: number) => 
       const thing = sc.rigs.find((x) => x.name === a.holding), { bone, at } = r.rig.grip, pivot = r.rig.pivots[bone]!;
       if (!thing) continue;
       v.set(at[0] - pivot[0], at[1] - pivot[1], at[2] - pivot[2]).applyMatrix4(r.bones[bone]!.matrixWorld);
-      thing.bones[0]!.position.copy(v); thing.bones[0]!.scale.setScalar(1); r.bones[0]!.getWorldQuaternion(q); thing.bones[0]!.quaternion.copy(q);
+      thing.bones[0]!.position.copy(v); thing.bones[0]!.scale.setScalar(1); r.bones[0]!.getWorldQuaternion(q);
+      if (a.poses.backswing || a.poses.followthrough) r.bones[bone]!.getWorldQuaternion(q).multiply(cocked); // (a swung club turns with the forearm, as it lay when held out)
+      thing.bones[0]!.quaternion.copy(q);
     }
     for (const f of p.puffs) {
       const [X, Y, Z] = world(f.x, f.z);

@@ -53,12 +53,12 @@ body #skypanel { right: max(12px, var(--sar)); }
 @media (max-width: 600px) {
   body #tools, body #colours { left: max(8px, var(--sal)); right: max(8px, var(--sar)); transform: none; box-sizing: border-box; width: auto; max-width: none; }
   body #tools { grid-template-columns: repeat(6, 1fr); bottom: max(8px, var(--sab)); }
-  body #colours { flex-wrap: nowrap; justify-content: safe center; overflow-x: auto; scrollbar-width: none; gap: 0; padding: 2px 4px; border-radius: 26px; }
+  body #colours { flex-wrap: wrap; gap: 0; padding: 2px 4px; border-radius: 26px; } /* every swatch in sight: two rows */
   body #proptray { width: max-content; max-width: calc(100vw - 16px - var(--sal) - var(--sar)); padding: 4px; }
   body #proptray button { flex: 0 1 64px; min-width: 0; padding: 4px 2px; font-size: 11px; line-height: 1.1; text-align: center; }
   body #follow, body #idea { top: calc(max(12px, var(--sat)) + 60px) !important; left: max(12px, var(--sal)); }
   body #follow { max-width: calc(100vw - 24px); }
-  body #note { top: auto; bottom: calc(var(--above, 120px) + 62px); }
+  body #note { top: auto; bottom: calc(var(--above, 120px) + 106px); } /* clear of two rows of swatches */
   body #photobar { width: calc(100vw - 16px); box-sizing: border-box; }
   body #photobar button { min-width: 48px; padding: 0 8px; }
   /* Sheets, the menu and the weather panel come up from the bottom. */

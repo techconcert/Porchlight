@@ -20,7 +20,8 @@ const css = `
 #worlds .stage > img.loading { opacity: 0; }
 #worlds svg .land { fill: transparent; cursor: pointer; }
 #worlds svg .fx { pointer-events: none; }
-#worlds svg .dim { fill: rgb(30 18 52 / 24%); fill-rule: evenodd; filter: url(#soft); }
+#worlds svg .dim { fill: rgb(30 18 52 / 8%); fill-rule: evenodd; filter: url(#soft); opacity: 0; transition: opacity .4s; }
+#worlds.picking svg .dim { opacity: 1; }
 #worlds svg .lift { fill: rgb(255 236 180 / 34%); mix-blend-mode: soft-light; }
 #worlds svg .glow { fill: none; stroke: #ffc15e; stroke-width: 26; opacity: .8; filter: url(#halo); }
 #worlds svg .line { fill: none; stroke: #fff3cf; stroke-width: 3; stroke-linejoin: round; opacity: .7; }
@@ -208,6 +209,7 @@ export async function runIntro(mode: 'picker' | 'full'): Promise<IntroResult> {
   function select(i: number, o: { focus?: boolean; preview?: boolean } = {}): void {
     const changed = i !== at, w = worlds[i]!, d = areaPath(pic!.places[GRID[i]!].area);
     at = i;
+    if (changed) root.classList.add('picking'); // (at the start the whole painting keeps its light)
     labels.forEach((b, k) => { b.tabIndex = k === i ? 0 : -1; b.setAttribute('aria-pressed', String(k === i)); });
     dim.setAttribute('d', `M${-pic!.off[0] - 99} ${-pic!.off[1] - 99}h${pic!.full[0] + 198}v${pic!.full[1] + 198}h${-pic!.full[0] - 198}Z${d}`);
     for (const p of [lift, glow, line]) p.setAttribute('d', d);
