@@ -58,7 +58,7 @@ export function wash(g: G, x: number, y: number, rx: number, ry: number, color: 
 export const COAST: P[] = [
   [-95, 248], [-60, 215], [110, 205], [250, 222], [380, 205], [520, 232], [640, 298], [760, 306], [900, 296], [1050, 308], [1200, 296], [1330, 340], [1450, 362], [1560, 392], [1700, 400], [1820, 386], [1878, 420], [1890, 470],
   [1855, 560], [1872, 660], [1905, 740], [1870, 860], [1900, 980], [1840, 1045], [1700, 1062], [1560, 1040], [1420, 1062], [1290, 1035], [1232, 1100], [1198, 1000], [1188, 895], [1140, 815], [1070, 772], [955, 756], [848, 768], [762, 812], [712, 888], [706, 985], [668, 1100], [620, 1062],
-  [532, 1058], [534, 985], [534, 876], [506, 856], [322, 856], [300, 882], [300, 960], [300, 1040], [262, 1068], [180, 1045], [80, 1055], [45, 990], [66, 900], [40, 815], [80, 745], [42, 660], [62, 560], [35, 470], [72, 385], [20, 330], [-60, 320], [-88, 290],
+  [556, 1058], [541, 1008], [540, 954], [527, 908], [501, 876], [470, 858], [430, 854], [388, 858], [350, 872], [322, 898], [303, 934], [296, 978], [298, 1024], [284, 1058], [258, 1070], [180, 1045], [80, 1055], [45, 990], [66, 900], [40, 815], [80, 745], [42, 660], [62, 560], [35, 470], [72, 385], [20, 330], [-60, 320], [-88, 290],
 ];
 export const LAGOON = { x: 945, y: 920, rx: 1, ry: 1 };
 export const ISLETS: [number, number, number][] = [[22, 570, 16], [760, 1050, 14], [1145, 1035, 18], [1885, 1055, 16], [700, 250, 12]];
@@ -216,8 +216,10 @@ export function sky(g: G, ox = 0, oy = 0): void {
   const s = top.getContext('2d')!; s.translate(ox, oy);
   const all = () => s.fillRect(-ox, -oy, W + 2 * ox, 340 + oy);
   const hz = s.createLinearGradient(0, 0, W, 0);
-  for (const [t, c] of [[0, '#1f3a5e'], [0.16, '#365f88'], [0.3, '#8cc4e2'], [0.5, '#a8d8ee'], [0.66, '#a9bfe0'], [0.77, '#4b4a86'], [0.9, '#1b1d45'], [1, '#121433']] as const) hz.addColorStop(t, c);
-  s.fillStyle = hz; all();
+  for (const [t, c] of [[0, '#1f3a5e'], [0.14, '#365f88'], [0.33, '#8cc4e2'], [0.5, '#a8d8ee'], [0.62, '#a9bfe0'], [0.71, '#8b86bc'], [0.79, '#4b4a86'], [0.92, '#1b1d45'], [1, '#121433']] as const) hz.addColorStop(t, c);
+  s.fillStyle = hz;
+  // the seams between night, day and night lean over and wander, row by row
+  for (let y = -oy; y < 340; y += 2) { const dx = (110 - y) * 0.85 + (vnoise(y / 46, 3) - 0.5) * 120 + (vnoise(y / 13, 9) - 0.5) * 30; s.save(); s.translate(dx, 0); s.fillRect(-ox - dx, y, W + 2 * ox, 2.5); s.restore(); }
   const low = s.createLinearGradient(0, 60, 0, 300);
   low.addColorStop(0, 'rgba(255,236,210,0)'); low.addColorStop(1, 'rgba(255,232,205,0.55)');
   s.fillStyle = low; all();
@@ -244,6 +246,10 @@ export function sky(g: G, ox = 0, oy = 0): void {
     const r = 0.5 + hash(i, 403) * 0.9; ellipse(s, x, y, r, r, rgba('#fff6e0', 0.35 + hash(i, 404) * 0.6));
     if (i % 31 === 0) { line(s, [[x - 5, y], [x + 5, y]], 'rgba(255,246,224,0.7)', 0.8); line(s, [[x, y - 5], [x, y + 5]], 'rgba(255,246,224,0.7)', 0.8); }
   }
+  // violet mist and torn cloud lie along both seams
+  const mist = (x: number, y: number, rx: number, ry: number, c: string, a: number) => { s.save(); s.translate(x, y); s.rotate(-0.55); s.scale(1, ry / rx); glow(s, 0, 0, rx, c, a); s.restore(); };
+  for (let i = 0; i < 16; i++) { const y = -oy + 20 + i * (oy + 230) / 16, x = 1430 + (110 - y) * 0.85; mist(x + (hash(i, 61) - 0.5) * 170, y, 90 + hash(61, i) * 90, 22 + hash(i, 62) * 18, ['#b08ac4', '#8a78b8', '#d8a8c0'][i % 3]!, 0.42);
+    mist(520 + (110 - y) * 0.85 + (hash(i, 63) - 0.5) * 190, y, 80 + hash(63, i) * 80, 18 + hash(i, 64) * 16, i % 2 ? '#7aa8c8' : '#5a86a8', 0.34); }
   if (oy) { wash(s, 1600, -90, 260, 70, '#8a5aa8', 0.22, 14); wash(s, 2040, 60, 150, 90, '#4a5ac0', 0.25, 18); }
   wash(s, 1470, 70, 170, 60, '#a45fb0', 0.3, 4); wash(s, 1820, 230, 150, 70, '#5a6ad0', 0.28, 8);
   // fade into the land below

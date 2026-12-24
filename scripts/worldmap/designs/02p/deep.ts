@@ -168,22 +168,33 @@ export function kelpDeep(g: G): void {
   const bubble = (u: number, v: number, r: number) => { g.beginPath(); g.arc(u, v, r, 0, 7); g.fillStyle = 'rgba(180,245,240,0.22)'; g.fill(); g.strokeStyle = 'rgba(224,255,250,0.85)'; g.lineWidth = 1; g.stroke(); circle(g, u - r * 0.35, v - r * 0.35, r * 0.3, '#ffffff'); };
   for (const [u, v] of [[0.27, 110], [0.5, 104], [0.745, 92], [0.9, 140]] as const) for (let i = 0; i < 10; i++) { const t = i / 10; bubble(X(u) + Math.sin(i * 1.7 + u * 9) * (4 + t * 8), v - t * (v - wl - 8), 1.2 + hash(i, u * 9) * 2.6 * (0.4 + t)); }
   for (let i = 0; i < 70; i++) bubble(LX + hash(i, 44) * (RX - LX), wl + 7 + hash(44, i) ** 2 * 16, 1 + hash(i, 45) * 2.2);
-  // ---- the floor below the town: a few large quiet things sinking into the dark
-  bank(268, 36, '#2a5878', '#112c50', 4);
+  // ---- the floor below the town: reef in uneven groups, sand ridges and stones fading into the dark
+  bank(266, 36, '#2a5878', '#112c50', 4);
   const rock = (x: number, y: number, rx: number, ry: number, s: number, a: string, b: string) => { const gr = g.createLinearGradient(x, y - ry, x, y + ry); gr.addColorStop(0, a); gr.addColorStop(1, b); shape(g, blobPts(x, y, rx, ry, s, 0.22, 16), gr); };
-  rock(lx(130), ly(1925), 120, 52, 61, '#2c5a78', '#10294a'); rock(lx(225), ly(1955), 56, 26, 62, '#27516e', '#0f2644');
-  bank(330, 44, '#173a5e', '#0a1d38', 7);
-  rock(lx(1140), ly(2030), 130, 62, 63, '#17385a', '#081830'); rock(lx(-90), ly(2045), 150, 70, 64, '#17385a', '#081830'); rock(lx(520), ly(2085), 110, 36, 65, '#122e4e', '#081830');
-  // one sunken ship asleep on its side, and an old anchor far from it
-  g.save(); g.translate(lx(850), ly(1945)); g.rotate(-0.13); const wood = '#2d5070', dim = 'rgba(140,186,210,0.34)';
+  const ridges = (y0: number, y1: number, n: number, a: number, seed: number) => { for (let i = 0; i < n; i++) { const u = LX + hash(i, seed) * (RX - LX), v = y0 + hash(seed, i) * (y1 - y0), r = 26 + hash(i, seed + 1) * 48; line(g, [[u - r, v + 1.5], [u - r * 0.3, v - 1], [u + r * 0.3, v - 1], [u + r, v + 1.5]], `rgba(150,200,196,${a})`, 2.4); line(g, [[u - r * 0.7, v + 4], [u, v + 2.4], [u + r * 0.7, v + 4]], `rgba(4,18,40,${a * 1.6})`, 2.4); } };
+  ridges(270, 322, 40, 0.18, 71);
+  // [x, y, size, depth fade]
+  for (const [x, y, k, f, s] of [[70, 1842, 1.2, 1, 1], [330, 1868, 0.9, 0.9, 2], [455, 1822, 0.75, 0.9, 3], [640, 1885, 1.25, 0.8, 4], [1010, 1845, 1.15, 0.95, 5], [180, 1925, 0.8, 0.6, 6], [760, 1835, 0.7, 0.9, 7], [-140, 1870, 1.1, 0.8, 8], [1210, 1890, 1, 0.7, 9], [520, 1960, 0.7, 0.45, 10]] as const) {
+    const u = lx(x), v = ly(y);
+    g.save(); g.globalAlpha = f;
+    rock(u, v + 6, 34 * k, 13 * k, s + 80, '#35687a', '#132c4a');
+    weed(g, u - 18 * k, v + 4, 62 * k, s, ['#4f8c58', '#6a8c48', '#3f7c62'][s % 3]!, 1.1 * k); weed(g, u + 22 * k, v + 6, 40 * k, s + 3, '#3f7c62', k);
+    for (let i = 0; i < 4; i++) coralBush(g, u + [-9, 11, 1, 27][i]! * k, v + [2, 4, 9, 9][i]!, s + i * 2 + (i === 2 ? 1 : 0), [21, 13, 10, 9][i]! * k);
+    g.restore();
+  }
+  // one small ship, listing and half sunk in the sand
+  g.save(); g.translate(lx(860), ly(1975)); g.rotate(-0.3); g.scale(0.55, 0.55); const wood = '#4a7694', dim = 'rgba(150,196,220,0.4)';
   line(g, [[-6, 0], [10, -68]], wood, 6); line(g, [[-20, -46], [34, -38]], wood, 4); line(g, [[44, 0], [62, -40]], wood, 5);
   g.beginPath(); g.moveTo(-96, -26); g.quadraticCurveTo(-70, -8, -30, -10); g.lineTo(-18, -2); g.lineTo(-4, -14); g.lineTo(40, -8); g.quadraticCurveTo(70, -10, 90, -34); g.quadraticCurveTo(92, 16, 50, 30); g.quadraticCurveTo(-30, 40, -72, 18); g.closePath(); g.fillStyle = wood; g.fill();
   for (const v of [6, 18]) line(g, [[-78 + v, v - 6], [0, v + 4], [82 - v * 0.5, v - 16]], dim, 2);
   for (const u of [-46, -20, 6, 32]) ellipse(g, u, 6, 4, 4, '#0e2038');
   g.restore();
-  g.save(); g.translate(lx(170), ly(1985)); g.rotate(0.35); const iron = '#2d5070'; line(g, [[0, -52], [0, 12]], iron, 8); line(g, [[-17, -40], [17, -40]], iron, 7); g.beginPath(); g.arc(0, -61, 9, 0, 7); g.strokeStyle = iron; g.lineWidth = 5; g.stroke(); line(g, [[-30, -10], [-19, 9], [0, 15], [19, 9], [30, -10]], iron, 8); g.restore();
-  for (const [x, y, hh, s] of [[60, 1930, 70, 1], [100, 1945, 46, 2], [1010, 2010, 84, 3], [-130, 2000, 90, 4], [640, 2040, 44, 5]] as const) weed(g, lx(x), ly(y), hh, s, 'rgba(36,96,100,0.75)', 1.2);
-  bank(408, 40, '#0c2644', '#061224', 9);
+  rock(lx(890), ly(1996), 62, 14, 90, '#24486a', '#112c50'); rock(lx(818), ly(1998), 36, 10, 91, '#2a5070', '#112c50');
+  bank(352, 30, '#14345a', '#0a1d38', 7);
+  ridges(358, 420, 24, 0.1, 73);
+  for (let i = 0; i < 70; i++) { const u = LX + hash(i, 75) * (RX - LX), v = 290 + hash(75, i) * 150, r = 3 + hash(i, 76) ** 2 * 12, f = 1 - (v - 290) / 190; rock(u, v, r, r * 0.6, i, `rgba(70,120,140,${0.8 * f})`, `rgba(10,30,56,${0.8 * f})`); }
+  rock(lx(-90), ly(2070), 120, 44, 64, '#112c4c', '#081830'); rock(lx(1140), ly(2090), 100, 40, 63, '#112c4c', '#081830');
+  bank(422, 30, '#0a1f3c', '#061224', 9);
   // ---- the waterline: a thin glassy lip right across the bay
   const wave = (u: number) => wl + Math.sin(u / 19) * 2.6 + Math.sin(u / 7.3) * 1;
   const run = (dy: number): P[] => Array.from({ length: Math.ceil((RX - LX) / 9) + 1 }, (_, i): P => { const u = LX + i * 9; return [u, wave(u) + dy]; });

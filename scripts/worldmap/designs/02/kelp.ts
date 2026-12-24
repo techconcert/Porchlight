@@ -187,15 +187,5 @@ export function kelpCove(g: G, x0: number, y0: number, w: number, h: number): vo
   snorkeller(g, X(0.3), wave(X(0.3)));
   for (const u of [X(0.3) + 2, X(0.77) - 30, X(0.77) + 30]) line(g, [[u - 11, wave(u) - 1], [u, wave(u) - 3.4], [u + 13, wave(u) - 1]], '#ffffff', 2.4);
   for (const u of [16, W - 14]) for (let i = 0; i < 7; i++) circle(g, u + (hash(i, u) - 0.5) * 22, wl - 2 + (hash(u, i) - 0.5) * 9, 2 + hash(i, i) * 3, '#f4fbf4');
-  // the cut ends of the land: stacked rocks, earthy at the top and drowned blue lower down
-  const mixc = (t: number) => { const a = [168, 142, 104], b = [34, 70, 100], m = Math.min(1, t * 1.7); return `rgb(${a.map((c, i) => Math.round(c + (b[i]! - c) * m)).join(',')})`; };
-  for (const side of [0, 1]) for (let i = 0; i < 13; i++) {
-    const t = i / 12, edge = side ? W - 12 + Math.sin(t * 2.6) * 24 : 14 - Math.sin(t * 2.6) * 27, u = edge + (side ? 1 : -1) * (hash(i, side + 3) * 9 - 1), v = wl + t * D + 4, r = 11 + hash(side + 5, i) * 17 + t * 8;
-    const rock: P[] = Array.from({ length: 7 }, (_, j): P => { const a = (j / 7) * 6.283 + hash(i, side) * 1.2, q = r * (0.72 + hash(i + j * 3, side + j) * 0.55); return [u + Math.cos(a) * q, v + Math.sin(a) * q * 1.1]; });
-    poly(g, rock.map(([a, b]): P => [a + 2, b + 4]), 'rgba(8,28,48,0.4)'); poly(g, rock, mixc(t)); poly(g, [rock[3]!, rock[4]!, rock[5]!, rock[6]!, [u - r * 0.1, v - r * 0.1]], `rgba(214,236,206,${0.22 * (1 - t * 0.6)})`); poly(g, [rock[0]!, rock[1]!, rock[2]!, [u + r * 0.1, v + r * 0.1]], 'rgba(10,26,48,0.3)'); line(g, [[u - r * 0.4, v - r * 0.1], [u, v + r * 0.2], [u + r * 0.2, v + r * 0.7]], 'rgba(10,26,48,0.35)', 1.2);
-    if (i % 3 === 1) weed(g, u + (side ? -r * 0.5 : r * 0.5), v, 26 + hash(i, side) * 26, i + side, '#4f8a5c', 0.7);
-  }
-  // headland rocks and weed closing the ends of the waterline
-  for (const [u, v, r, s] of [[8, wl - 9, 12, 2], [22, wl - 1, 7, 3], [W - 8, wl - 8, 13, 4], [W - 21, wl, 7, 5]] as const) { shape(g, blobPts(u, v, r, r * 0.72, s, 0.3, 10), '#9a9488'); ellipse(g, u - r * 0.2, v - r * 0.3, r * 0.5, r * 0.22, '#c8c2ae'); }
   g.restore();
 }

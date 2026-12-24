@@ -130,7 +130,7 @@ export function longship(g: G, x: number, y: number, w: number, stripe: string, 
   for (let i = 0; i < 6; i++) ellipse(g, x + (-0.27 + i * 0.108) * w * flip, y + 0.005 * w, w * 0.035, w * 0.035, ['#a83a30', '#e8d8a8', '#3f6a86'][i % 3]!);
   line(g, [q(-0.4, 0.12), q(0.4, 0.12)], 'rgba(240,248,255,0.7)', 1.2);
 }
-/** Pale mudbrick house: flat roof with parapet. kind 0 low, 1 two-storey with a setback, 2 domed, 3 wind tower, 4 long courtyard house. */
+/** Pale mudbrick house: flat roof with parapet. kind 0 low, 1 two-storey with a setback, 2 roof terrace, 3 wind tower, 4 long courtyard house. */
 export function adobe(g: G, x: number, y: number, k: number, kind: number, s: number): void {
   const w = [30, 34, 28, 22, 52][kind]! * k, h = [21, 24, 19, 30, 19][kind]! * k;
   const c = ['#f3dfb8', '#e9c28c', '#d99f6c', '#f7ead0', '#e2b078'][s % 5]!;
@@ -146,7 +146,11 @@ export function adobe(g: G, x: number, y: number, k: number, kind: number, s: nu
   if (kind === 3) { box(x + 10 * k, y, 24 * k, 17 * k, s + 1); box(x - 4 * k, y, w * 0.7, h + 8 * k, s); for (const u of [-6, -1, 4]) { g.fillStyle = '#6a3c28'; g.fillRect(x + (u - 4) * k, y - h - 4 * k, 2.6 * k, 9 * k); } }
   else box(x, y, w, h, s);
   if (kind === 1) { box(x - w * 0.14, y - h - 3, w * 0.58, 15 * k, s + 2); door(g, x - w * 0.14, y - h - 3, 4.5 * k, 8 * k); line(g, [[x + w * 0.2, y - h - 4], [x + w * 0.2, y - h - 16 * k]], '#7a4a30', 1.2); line(g, [[x + w * 0.45, y - h - 4], [x + w * 0.45, y - h - 16 * k]], '#7a4a30', 1.2); poly(g, [[x + w * 0.14, y - h - 16 * k], [x + w * 0.5, y - h - 16 * k], [x + w * 0.54, y - h - 12 * k], [x + w * 0.18, y - h - 12 * k]], s % 2 ? '#b8503c' : '#3f7890'); }
-  if (kind === 2) { g.beginPath(); g.ellipse(x, y - h - 4, w * 0.34, 12 * k, 0, Math.PI, 0); g.fillStyle = s % 2 ? '#f8ecd2' : '#6ea6a0'; g.fill(); g.beginPath(); g.ellipse(x + 1, y - h - 4, w * 0.34, 12 * k, 0, Math.PI * 1.55, 0); g.lineTo(x, y - h - 4); g.fillStyle = 'rgba(120,70,60,0.28)'; g.fill(); line(g, [[x, y - h - 4 - 12 * k], [x, y - h - 9 - 12 * k]], '#8a5a30', 1.2); ellipse(g, x, y - h - 10 - 12 * k, 1.6, 1.6, '#d9a43a'); }
+  if (kind === 2) { // a roof terrace with a stepped stair tower and a cloth awning
+    box(x + w * 0.18, y - h - 3, w * 0.46, 11 * k, s + 3); box(x + w * 0.24, y - h - 3 - 11 * k, w * 0.26, 7 * k, s + 4);
+    for (const u of [-0.46, -0.08]) line(g, [[x + w * u, y - h - 3], [x + w * u, y - h - 13 * k]], '#7a4a30', 1.2);
+    for (let j = 0; j < 4; j++) poly(g, [[x + w * (-0.5 + j * 0.115), y - h - 14 * k], [x + w * (-0.385 + j * 0.115), y - h - 14 * k], [x + w * (-0.355 + j * 0.115), y - h - 9 * k], [x + w * (-0.47 + j * 0.115), y - h - 9 * k]], j % 2 ? '#f8e8c8' : s % 2 ? '#3f7890' : '#b8503c');
+  }
   door(g, x + (kind === 4 ? -w * 0.22 : -w * 0.1), y, 7 * k, 12 * k, s % 2 ? '#3f7890' : '#7a4a2c');
   win(g, x + w * 0.24, y - 8 * k, 4 * k, 6 * k, s % 4 === 0, '#8a5030');
   if (kind === 4) { win(g, x + w * 0.04, y - 8 * k, 4 * k, 6 * k, false, '#8a5030'); g.fillStyle = 'rgba(100,50,30,0.55)'; g.beginPath(); g.arc(x + w * 0.38, y - 8 * k, 4 * k, Math.PI, 0); g.fillRect(x + w * 0.38 - 4 * k, y - 8 * k, 8 * k, 8 * k); g.fill(); }

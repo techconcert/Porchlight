@@ -17,12 +17,12 @@ export async function compose(g: G): Promise<void> {
   frost(g);
   await planet(g);
   // where snow gives way to the valley and the valley to the sand
-  woods([['fir', 'deep'], ['fir'], ['pine']], [...cluster(150, 828, 110, 20, 12, 15), ...cluster(370, 826, 70, 22, 9, 15), ...cluster(470, 866, 26, 20, 3, 15), ...cluster(575, 935, 30, 30, 4, 15)], 42);
+  woods([['fir', 'deep'], ['fir'], ['pine']], [...cluster(150, 828, 110, 20, 12, 15), ...cluster(370, 826, 70, 22, 9, 15), ...cluster(470, 866, 26, 20, 3, 15), ...cluster(545, 925, 16, 22, 3, 15)], 42);
   flush(g);
   lanternValley(g); oasis(g); hearth(g); wild(g); bay(g);
   woods(COUNTRY, [...cluster(360, 1175, 14, 24, 2), ...cluster(150, 1190, 80, 12, 6), ...cluster(560, 1070, 30, 30, 4), ...cluster(748, 1140, 24, 30, 5, 14), ...cluster(520, 1130, 30, 16, 3)], 42);
   flush(g);
-  g.save(); g.translate(0, -44); cloudrest(g); g.restore();
+  cloudrest(g);
   birds(g, 40, 900, 3); birds(g, 950, 930, 3);
   // Kelp Hollow: the sea cut open across the whole front, down to its floor
   kelpDeep(g);
