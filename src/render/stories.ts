@@ -372,7 +372,7 @@ export function createStories(scene: Scene, groundAt: (x: number, y: number) => 
     if (idle?.key !== next) {
       if (idle) drop(idle);
       // (names carry the prop's number, so that each part finds its own pose)
-      idle = of.length ? { ...skinned(of.flatMap((s, i) => partItems(s, lodOf(s)).map((it) => ({ ...it, name: `${i} ${it.name}` })))), key: next, of } : null;
+      idle = of.length ? { ...skinned(of.flatMap((s, i) => partItems(s, lodOf(s)).filter((it) => restVisible(s.prop, it.name)).map((it) => ({ ...it, name: `${i} ${it.name}` })))), key: next, of } : null;
       if (idle) idle.mesh.castShadow = false; // (flames and flags: not worth a second draw)
     }
     if (!idle) return;
