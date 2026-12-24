@@ -3,6 +3,7 @@ import { CREATURES } from '../creatures';
 import { beam, circleSec, col, mulc, sweep, type Builder, type RGB, type V } from '../geo';
 import type { Character } from '../people';
 import type { Point, StoryKit, StoryProp } from '../stories';
+import { thinned } from '../storylod';
 import { fireBase, fireLife, fireParts } from '../fire';
 import * as hair from '../hairkit';
 import { acornStash, honeyTree, logBridge, mushroomRing } from './storyanimals';
@@ -169,4 +170,4 @@ function toaster(b: Builder): void {
   ball(b, [0, 0.074, 0.315], [0.026, 0.024, 0.03], MALLOW, 8, 12);
 }
 
-export const wildwoodStories: StoryKit = { props: [campsite, honeyTree, mushroomRing, acornStash, logBridge] };
+export const wildwoodStories: StoryKit = { props: [campsite, honeyTree, mushroomRing, acornStash, logBridge].map(thinned) };

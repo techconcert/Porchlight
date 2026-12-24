@@ -8,13 +8,16 @@ import { buildPerson, castMember, PART } from '../theme/people';
 import { buildCreature, RIG } from '../theme/creatures';
 import type { Actor, StoryProp, StorySound } from '../theme/stories';
 import type { Bubble } from '../town/life';
+import { thin } from '../theme/storylod';
+import { withShadowCopy } from './shadowlod';
 import { pose, SAY_SECONDS, standY, toWorld, type ActorPose, type PartPose, type Pose, type Puff, type Standing, type StoryShow } from '../town/stories';
 import type { Season } from '../town/season';
 import { poolUniforms, withPools } from './pools';
 import { withSeason } from './season';
 import { withSkyOcc } from './skyocc';
 
-const PEOPLE_SCALE = 1.1, FAR = 60, PUFFS = 96, FIRES = 4;
+/** Past MID a scene's people and animals are the far figures (the town's own walkers are, from PROP_RINGS.person[1] on); past FAR no scene is drawn. */
+const PEOPLE_SCALE = 1.1, MID = 24, FAR = 60, PUFFS = 96, FIRES = 4;
 const PUFF: Record<Puff['kind'], { colour: number; n: number; rise: number; spread: number; size: number; life: number; alpha: number; tall?: number }> = {
   smoke: { colour: 0xd8d2ce, n: 2, rise: 0.5, spread: 0.07, size: 0.04, life: 2, alpha: 0.4 },
   dust: { colour: 0xd8c29a, n: 4, rise: 0.09, spread: 0.14, size: 0.028, life: 0.8, alpha: 0.6 },
@@ -28,6 +31,8 @@ const PUFF: Record<Puff['kind'], { colour: number; n: number; rise: number; spre
   // one soft body of whirling sand: overlapping many of them (with `size` growing upwards) makes a dust devil
   sand: { colour: 0xb47a3c, n: 1, rise: 0.05, spread: 0.02, size: 0.1, life: 0.9, alpha: 0.48 },
 };
+/** Triangles the colour pass draws. */
+const drawn = (g: BufferGeometry): number => Math.min(g.drawRange.count, g.index!.count) / 3;
 /** Every story geometry has the glow attribute, so that any two can be merged. */
 const withGlow = (g: BufferGeometry): BufferGeometry => {
   if (!g.getAttribute('aGlow')) g.setAttribute('aGlow', new Float32BufferAttribute(new Float32Array(g.getAttribute('position')!.count), 1));
@@ -63,7 +68,7 @@ function fireDisc(): BufferGeometry {
 
 /** A cast member lit by its scene (`StoryProp.lit`): that share of its own colour shines. */
 function shine<T extends { rig: Rigged }>(it: T, lit?: number): T {
-  if (lit) (it.rig.geo.getAttribute('aGlow').array as Float32Array).fill(lit);
+  if (lit) for (const g of [it.rig.geo, it.rig.low]) (g?.getAttribute('aGlow').array as Float32Array | undefined)?.fill(lit);
   return it;
 }
 
@@ -75,7 +80,9 @@ shadowDepth.onBeforeCompile = (sh) => {
 
 /** Bones of one actor: the rest pivots and parents (within the actor), and the skin of its geometry. */
 interface Rigged {
-  geo: BufferGeometry; pivots: [number, number, number][]; parents: number[];
+  geo: BufferGeometry;
+  /** A coarse copy that casts the shadow (scenes at mid distance). */
+  low?: BufferGeometry; pivots: [number, number, number][]; parents: number[];
   /** What the pose function needs to know. */
   kind: 'person' | 'beast' | 'thing'; scale: number; H: number;
   /** An animal's `Creature.sits`. */
@@ -274,25 +281,45 @@ export function createStories(scene: Scene, groundAt: (x: number, y: number) => 
     key = next;
     if (standing) { scene.remove(standing); standing.geometry.dispose(); standing = null; }
     if (!list.length) return;
-    const parts = list.map((s) => {
-      const b = new Builder(), lod = lodOf(s);
-      s.prop.build(b, { lod, season, variant: s.v % 4 });
-      if (s.t < 0 && lod < 2 && !idles(s, lod)) for (const [name, build] of Object.entries(s.prop.moving ?? {})) if (restVisible(s.prop, name)) build(b, { lod: lod as 0 | 1 });
-      const g = b.geometry();
-      g.deleteAttribute('aRig'); g.deleteAttribute('aLeaf');
-      return withGlow(g).applyMatrix4(m.makeRotationY(s.spot.yaw).setPosition(s.spot.x, heightAt(s.spot.x, s.spot.z), s.spot.z));
-    });
-    const mesh = new Mesh(mergeGeometries(parts)!, still);
+    // near props cast their own shadow; further off a thinned copy does it
+    const near: BufferGeometry[] = [], far: BufferGeometry[] = [], shadows: BufferGeometry[] = [];
+    for (const s of list) {
+      const lod = lodOf(s);
+      const part = (coarse: boolean) => {
+        const b = new Builder();
+        const draw = () => {
+          s.prop.build(b, { lod, season, variant: s.v % 4 });
+          if (s.t < 0 && lod < 2 && !idles(s, lod)) for (const [name, build] of Object.entries(s.prop.moving ?? {})) if (restVisible(s.prop, name)) build(b, { lod: lod as 0 | 1 });
+        };
+        if (coarse) thin(b, 2, draw); else draw();
+        const g = b.geometry();
+        g.deleteAttribute('aRig'); g.deleteAttribute('aLeaf');
+        return withGlow(g).applyMatrix4(m.makeRotationY(s.spot.yaw).setPosition(s.spot.x, heightAt(s.spot.x, s.spot.z), s.spot.z));
+      };
+      if (lod === 0) near.push(part(false)); else { far.push(part(false)); shadows.push(part(true)); }
+    }
+    const seen = [...far, ...near], farCount = far.reduce((n, g) => n + g.index!.count, 0);
+    const cheap = withShadowCopy(seen, shadows, (total) => total - farCount);
+    const mesh = new Mesh(cheap.geo, still);
+    cheap.onMesh(mesh);
     mesh.castShadow = true; mesh.receiveShadow = true; mesh.raycast = () => {};
     scene.add(mesh);
     standing = mesh;
   }
 
   const partItems = (s: Standing, lod: number): Item[] => Object.entries(s.prop.moving ?? {}).map(([name, build]) => ({ name, part: true, rig: solid((b) => build(b, { lod: lod as 0 | 1 })) }));
-  const open = (s: Standing, lod: number): Scene3 => ({
-    ...skinned([...partItems(s, lod), ...Object.entries(s.prop.cast).map(([name, a]) => ({ name, part: false, rig: 'person' in a ? person(a, lod) : 'beast' in a ? beast(a, lod) : solid((b) => a.thing(b, { lod: lod as 0 | 1 })) })).map((it) => shine(it, s.prop.lit))]),
-    seed: s.seed, lod,
-  });
+  /** A scene's actors and moving parts; at mid distance each carries the coarse copy that casts its shadow. */
+  const sceneItems = (s: Standing, lod: number): Item[] => {
+    const rigged = (a: Actor, l: number): Rigged => ('person' in a ? person(a, l) : 'beast' in a ? beast(a, l) : solid((b) => a.thing(b, { lod: Math.min(l, 1) as 0 | 1 })));
+    const coarse = (build: (b: Builder, o: { lod: 0 | 1 }) => void) => solid((b) => thin(b, 2, () => build(b, { lod: 1 }))).geo;
+    const items = [...partItems(s, Math.min(lod, 1)), ...Object.entries(s.prop.cast).map(([name, a]) => ({ name, part: false, rig: rigged(a, lod) }))];
+    if (lod > 0) for (const it of items) {
+      const a = it.part ? undefined : s.prop.cast[it.name]!;
+      it.rig.low = !a ? coarse(s.prop.moving![it.name]!) : 'thing' in a ? coarse(a.thing) : lod === 2 ? undefined : rigged(a, 2).geo; // (a far figure casts its own)
+    }
+    return items.map((it) => shine(it, s.prop.lit));
+  };
+  const open = (s: Standing, lod: number): Scene3 => ({ ...skinned(sceneItems(s, lod)), seed: s.seed, lod });
 
   function skinned(items: Item[]): Skinned {
     const all: Bone[] = [], roots: Bone[] = [];
@@ -305,11 +332,17 @@ export function createStories(scene: Scene, groundAt: (x: number, y: number) => 
       });
       bones.forEach((bone, i) => { const up = it.rig.parents[i]!; if (up >= 0) bones[up]!.add(bone); else roots.push(bone); });
       all.push(...bones);
-      const si = it.rig.geo.getAttribute('skinIndex') as BufferAttribute;
-      for (let i = 0; i < si.array.length; i++) si.array[i] = si.array[i]! + base;
+      for (const g of [it.rig.geo, it.rig.low]) {
+        const si = g?.getAttribute('skinIndex') as BufferAttribute | undefined;
+        if (si) for (let i = 0; i < si.array.length; i++) si.array[i] = si.array[i]! + base;
+      }
       return { ...it, bones };
     });
-    const mesh = new SkinnedMesh(mergeGeometries(rigs.map((r) => r.rig.geo))!, mat);
+    const full = rigs.map((r) => r.rig.geo), low = rigs.flatMap((r) => r.rig.low ?? []);
+    const fullCount = full.reduce((n, g) => n + g.index!.count, 0);
+    const cheap = low.length ? withShadowCopy(full, low, (total) => total - fullCount) : null;
+    const mesh = new SkinnedMesh(cheap?.geo ?? mergeGeometries(full)!, mat);
+    cheap?.onMesh(mesh);
     mesh.add(...roots);
     mesh.updateMatrixWorld(true);
     mesh.bind(new Skeleton(all), new Matrix4());
@@ -461,7 +494,7 @@ export function createStories(scene: Scene, groundAt: (x: number, y: number) => 
       for (const s of show.running()) {
         const d = dist(s);
         if (d >= FAR) continue;
-        const lod = d < 18 ? 0 : 1;
+        const lod = d < 18 ? 0 : d < MID ? 1 : 2;
         if (scenes.get(s.v)?.lod !== lod && scenes.has(s.v)) close(s.v);
         let sc = scenes.get(s.v);
         if (!sc) { sc = open(s, lod); scenes.set(s.v, sc); Object.assign(sc.mesh.userData, { x: s.spot.x, y: heightAt(s.spot.x, s.spot.z), z: s.spot.z }); }
@@ -472,7 +505,7 @@ export function createStories(scene: Scene, groundAt: (x: number, y: number) => 
     },
     /** Triangles of the standing mesh and of each running scene (for the budget). */
     bubbles,
-    triangles: () => ({ idle: (idle?.mesh.geometry.index?.count ?? 0) / 3, standing: (standing?.geometry.index?.count ?? 0) / 3, scenes: [...scenes.values()].map((s) => s.mesh.geometry.index!.count / 3) }),
+    triangles: () => ({ idle: (idle?.mesh.geometry.index?.count ?? 0) / 3, standing: standing ? drawn(standing.geometry) : 0, scenes: [...scenes.values()].map((s) => drawn(s.mesh.geometry)) }),
     /** Drop everything (a new world). */
     clear(): void { for (const v0 of [...scenes.keys()]) close(v0); if (idle) drop(idle); idle = null; heard.clear(); bubbles.length = 0; key = ''; if (standing) { scene.remove(standing); standing.geometry.dispose(); standing = null; } cuts.length = 0; puffs.count = 0; discs.count = 0; },
   };
