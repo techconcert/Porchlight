@@ -5,7 +5,6 @@ import * as F from '../landscape/flat';
 import { oasisTheme } from '../../../src/theme/oasis';
 import * as B from '../landscape/beasts';
 import { sprite, build } from '../landscape/sprites';
-// @ts-ignore exported at bundle time, see render.mjs
 import { paddies, fern, jetty, put, flush as flushModels, lanternString } from '../landscape/worlds';
 import { sd } from './land';
 import { deco, flush, cluster, woods, folks, later, big, fence, arch, field, COUNTRY, type Kind } from './kit';

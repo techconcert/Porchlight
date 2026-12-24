@@ -1,4 +1,4 @@
-// The portrait land, sea and sky (1080x2160): the same paint as ../02/paint.ts, with its own coast, rivers and lands.
+// The portrait land, sea and sky (1080x2160): the same paint as ../landscape/paint.ts, with its own coast, rivers and lands.
 import { type G, type P, hash, vnoise, fbm, clamp, smooth, hex, rgba, spline, ellipse, line, wash, curve } from '../landscape/paint';
 
 export const W = 1080, H = 2160;

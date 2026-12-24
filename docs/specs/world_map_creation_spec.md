@@ -101,13 +101,38 @@ Both pictures show the same land with the same drawings, light and colours. The 
 
 | What | Where |
 |---|---|
-| Painting code | `scripts/worldmap/` (`render.mjs` writes a PNG; drawing functions per kind of object; one layout for each picture) |
+| Painting code | `scripts/worldmap/landscape/` and `scripts/worldmap/portrait/` (the next table) |
+| Painted pictures | `node scripts/worldmap/render.mjs <folder>` writes `landscape.png` and `portrait.png` there (set `CHROME_PATH` as for `e2e/`; about a minute) |
 | Pictures the game loads | `public/art/map.webp`, `public/art/map-portrait.webp` (only the needed one is loaded; aim under 700 kB each) |
 | New pictures into the game | `node scripts/worldmap/export.mjs <folder with landscape.png and portrait.png>` (WebP under 700 kB each) |
 | Positions of names, and a polygon round each land | `src/ui/worldmap.ts` |
 | The screen itself | `src/ui/picker.ts` |
 | Names and sentences | the world registry in `src/theme/registry.ts` |
 | Screen checks | `e2e/r15-picker.mjs` |
+
+The source files, under `scripts/worldmap/`. The portrait picture imports the drawing functions of `landscape/`, so a change there shows in both.
+
+| File | What it draws |
+|---|---|
+| `landscape/main.ts` | Entry: the canvas with its bleed |
+| `landscape/worlds.ts` | The wide layout: all nine places, Cloudrest's islands, the red planet, the bleed |
+| `landscape/paint.ts` | Brush primitives, coast, rivers, land, sea, sky, trees' ground cover and clouds |
+| `landscape/flat.ts` | Cottages, Lantern Valley houses and pagoda, trees, people, animals on farms, boats, vehicles, lighthouse, windmill, airship, fish |
+| `landscape/houses2d.ts` | Thatched cottages, stone keep, Viking longhouses and longships, mudbrick houses, smoke |
+| `landscape/beasts.ts` | Wildwood's wild animals |
+| `landscape/kelp.ts` | Kelp Hollow under water (wide picture), glass habitats and coral |
+| `landscape/terraces.ts` | Rice terraces |
+| `landscape/range.ts` | The snow mountain range |
+| `landscape/sprites.ts` | Cut-outs rendered from the game's own models |
+| `portrait/main.ts` | Entry: the upright canvas |
+| `portrait/scene.ts` | The order the upright picture is painted in |
+| `portrait/land.ts` | Upright coast, rivers, land, sea and sky |
+| `portrait/north.ts` | Frostfjord, Cloudrest and the placing of Red Dust |
+| `portrait/planet.ts` | The red planet with its base |
+| `portrait/mid.ts` | Lantern Valley, Palm Oasis, Hearthmoor, Porchlight Bay, Wildwood |
+| `portrait/deep.ts` | Kelp Hollow under water |
+| `portrait/kit.ts` | Draw queue, woods, fences, fields, footbridge, birds |
+| `portrait/bleed.ts` | Scenery beside the core for wider screens |
 
 The pictures are **drawn with code** (canvas 2D in Chromium, seeded random, no downloaded images or fonts). This keeps them original, free of licence questions and repeatable, and it lets a later world reuse the same trees, houses and water. Change the code and render again; never paint over the PNG.
 
@@ -197,7 +222,7 @@ Replace the parts in `<angle brackets>`. Give each agent the path of this file; 
 
 ```text
 You are the painter of Porchlight's world map. Read docs/specs/world_map_creation_spec.md in full,
-then open public/art/map.webp and public/art/map-portrait.webp and look at them closely.
+then open public/art/map.webp and public/art/map-portrait.webp and look at them closely. Section 5 lists the source files.
 Task: add the world "<name>" (<id>) to the <landscape | portrait> picture at <place>, in exactly the
 existing hand: same light, palette, line, scale and surface. Its sheet:
 must show: <five items>; palette: <colours>; never: <items>.

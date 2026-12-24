@@ -1,4 +1,4 @@
-// Kelp Hollow for the portrait: the pieces of ../02/kelp.ts (copied, as they are private there), laid out again across the full width, down to the sea floor.
+// Kelp Hollow for the portrait: the pieces of ../landscape/kelp.ts (copied, as they are private there), laid out again across the full width, down to the sea floor.
 import { type G, type P, hash, rgba, shape, poly, line, ellipse, glow, blobPts, curve } from '../landscape/paint';
 import * as F from '../landscape/flat';
 

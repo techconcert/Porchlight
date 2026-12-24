@@ -1,4 +1,4 @@
-// Red Dust for the portrait: ../02's planet with its base composed so that nothing reads as a face.
+// Red Dust for the portrait: ../landscape/worlds.ts's planet with its base composed so that nothing reads as a face.
 import { type G, type P, hash, vnoise, poly, line, ellipse, glow, path } from '../landscape/paint';
 import * as F from '../landscape/flat';
 import { deco, flush } from './kit';
