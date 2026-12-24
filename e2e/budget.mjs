@@ -32,7 +32,8 @@ for (const world of (process.env.WORLD ?? 'bay').split(',')) {
     if (missing.length) { over = true; console.log(world, 'props without a spot', missing); }
     const stand = ids.filter((s) => s.v >= 0);
     for (const s of stand) { // weigh each scene by itself, then put the prop back at rest
-      await page.evaluate(([v, t]) => window.porchlight.stories.hold(v, t), [s.v, s.length * 0.5]);
+      const why = await page.evaluate(([v, t]) => { const h = window.porchlight.stories; if (h.hold(v, t)) return null; const at = h.list.find((p) => p.v === v); return JSON.stringify({ gone: !at, entry: at?.entry, running: h.list.filter((p) => p.t >= 0).map((p) => p.id) }); }, [s.v, s.length * 0.5]);
+      if (why) console.log(world, s.id, 'would not play', why);
       await wait(1200);
       s.tri = await page.evaluate(() => window.porchlight.stories.triangles().scenes[0] ?? 0);
       await page.evaluate(([v, i]) => { const h = window.porchlight.stories; h.remove(v); h.add(v, i); }, [s.v, s.i]);
