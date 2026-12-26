@@ -1,6 +1,6 @@
-// R16 session soak (#233): a phone-sized touch page opens a world, plays it (generate, orbit, build, remove, night and day), goes back to the map and opens the next one.
+// Session soak: a phone-sized touch page opens a world, plays it (generate, orbit, build, remove, night and day), goes back to the map and opens the next one.
 // Prints JS heap after GC and three.js resource counts per cycle. Fails on a page error, a lost context, an unexpected reload or growth that goes on from cycle to cycle.
-// `node e2e/r16-soak.mjs`; WORLDS=bay,kelp,lantern, CYCLES=3 per world, or MINUTES=20 for the whole session (shared between the worlds); PORT, CHROME_PATH.
+// `node e2e/soak.mjs`; WORLDS=bay,kelp,lantern, CYCLES=3 per world, or MINUTES=20 for the whole session (shared between the worlds); PORT, CHROME_PATH.
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
 import { keepsGrowing } from './pagekit.mjs';

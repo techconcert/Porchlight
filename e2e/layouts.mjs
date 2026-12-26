@@ -1,11 +1,11 @@
-// R15 layouts (#232): every screen at phone, tablet and desktop sizes, checked automatically, with one contact sheet per world. `node e2e/r15-layouts.mjs [outDir]`; PORT, WORLDS, SIZES, CHROME_PATH.
-// One world at the six phone and tablet sizes is about ten minutes on a shared machine: PART=1 and PART=2 are halves of a few minutes each. Other worlds (WORLDS) and 1400x880 (SIZES) on request. The world picker has its own run, e2e/r15-picker.mjs.
+// Layouts: every screen at phone, tablet and desktop sizes, checked automatically, with one contact sheet per world. `node e2e/layouts.mjs [outDir]`; PORT, WORLDS, SIZES, CHROME_PATH.
+// One world at the six phone and tablet sizes is about ten minutes on a shared machine: PART=1 and PART=2 are halves of a few minutes each. Other worlds (WORLDS) and 1400x880 (SIZES) on request. The world picker has its own run, e2e/picker.mjs.
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 
-const port = Number(process.env.PORT ?? 5193), out = process.argv[2] ?? '/mnt/project-files/r15/layouts', tmp = '/tmp/r15-layouts';
+const port = Number(process.env.PORT ?? 5193), out = process.argv[2] ?? '/tmp/layouts', tmp = '/tmp/layouts-shots';
 const worlds = (process.env.WORLDS ?? 'hearthmoor').split(',');
 const parts = ['360x640,390x844,844x390', '932x430,768x1024,1024x768'];
 const sizes = (process.env.SIZES ?? parts[process.env.PART - 1] ?? parts.join()).split(',');

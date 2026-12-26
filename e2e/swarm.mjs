@@ -50,11 +50,10 @@ function sheet(what) {
   const [k, v] = what.split('=');
   const files = records().filter((r) => !k || String(r[k]) === v).flatMap((r) => r.pictures ?? []).filter((p) => existsSync(p));
   if (!files.length) return console.log('no pictures match; use world=<id>, tester=<n> or group=<name>');
-  // (contact-sheet.py reads docs/qa/r5-audit/<tag>/*.png: give it a scratch tree of that shape under OUT)
-  const root = `${OUT}/sheet`, dir = `${root}/docs/qa/r5-audit/${(what || 'all').replace('=', '-')}`;
+  const dir = `${OUT}/sheet/${(what || 'all').replace('=', '-')}`;
   rmSync(dir, { recursive: true, force: true }); mkdirSync(dir, { recursive: true });
   for (const f of files.slice(0, 240)) symlinkSync(f, `${dir}/${f.split('/').pop().replace('.jpg', '.png')}`);
-  const out = spawnSync('python3', [new URL('./contact-sheet.py', import.meta.url).pathname, (what || 'all').replace('=', '-')], { cwd: root, encoding: 'utf8' });
+  const out = spawnSync('python3', [new URL('./contact-sheet.py', import.meta.url).pathname, dir], { encoding: 'utf8' });
   console.log(out.stdout || out.stderr, `(under ${dir}/sheets)`);
 }
 

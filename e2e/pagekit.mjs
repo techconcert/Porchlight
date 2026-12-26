@@ -1,6 +1,6 @@
-// Page-side checks and helpers shared by the e2e scripts (r14-session, r14-random, holes, r16-soak, swarm). Functions named in capitals run in the page (page.evaluate).
+// Page-side checks and helpers shared by the e2e scripts (holes, soak, swarm). Functions named in capitals run in the page (page.evaluate).
 
-/** Growth over measured rounds (R16 soak): no later value comes back down and the sum is more than `slack`. */
+/** Growth over measured rounds (soak.mjs): no later value comes back down and the sum is more than `slack`. */
 export const keepsGrowing = (v, slack) => v.length > 1 && v.every((x, i) => !i || x >= v[i - 1]) && v.at(-1) - v[0] > slack;
 
 /** In the page: the screen point where the current tool picks vertex v (the ground, or the top of what stands there), and nothing else would take the tap. */

@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
-"""Contact sheets for an R5 audit run. Usage: python3 e2e/contact-sheet.py <tag>
-Reads docs/qa/r5-audit/<tag>/*.png, writes 3x4 sheets (460 px thumbnails, filename caption under each) to docs/qa/r5-audit/<tag>/sheets/."""
+"""Contact sheets of a folder of pictures. Usage: python3 e2e/contact-sheet.py <dir>
+Reads <dir>/*.png, writes 3x4 sheets (460 px thumbnails, filename caption under each) to <dir>/sheets/."""
 import sys, glob, os
 from PIL import Image, ImageDraw, ImageFont
 
 COLS, ROWS, TW, CAP, PAD = 3, 4, 460, 22, 6
-tag = sys.argv[1] if len(sys.argv) > 1 else 'baseline'
-root = os.path.join('docs', 'qa', 'r5-audit', tag)
+root = sys.argv[1]
 out = os.path.join(root, 'sheets')
 os.makedirs(out, exist_ok=True)
 for old in glob.glob(os.path.join(out, 'sheet-*.png')):

@@ -1,4 +1,4 @@
-// The save manager (#241): save, rename, load here and across worlds, delete, a damaged entry, full storage, and the sheet at desktop and phone sizes. `node e2e/saves.mjs [outDir]`; PORT, CHROME_PATH.
+// The save manager: save, rename, load here and across worlds, delete, a damaged entry, full storage, and the sheet at desktop and phone sizes. `node e2e/saves.mjs [outDir]`; PORT, CHROME_PATH.
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';

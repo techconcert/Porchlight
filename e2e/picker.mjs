@@ -1,10 +1,10 @@
-// The world picker (#218, #232) at phone, tablet and desktop sizes: all nine on screen with nothing to scroll, readable names, 44 px targets, one map picture loaded, and the choice kept on turning.
-// `node e2e/r15-picker.mjs [outDir]`; PORT, SIZES, CHROME_PATH.
+// The world picker at phone, tablet and desktop sizes: all nine on screen with nothing to scroll, readable names, 44 px targets, one map picture loaded, and the choice kept on turning.
+// `node e2e/picker.mjs [outDir]`; PORT, SIZES, CHROME_PATH.
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
 import { mkdirSync } from 'node:fs';
 
-const port = Number(process.env.PORT ?? 5193), out = process.argv[2] ?? '/mnt/project-files/r15/layouts';
+const port = Number(process.env.PORT ?? 5193), out = process.argv[2] ?? '/tmp/picker';
 const sizes = (process.env.SIZES ?? '360x640,390x844,667x375,844x390,932x430,768x1024,1024x768,1400x880,2560x1080').split(',');
 mkdirSync(out, { recursive: true });
 const server = await createServer({ server: { port, watch: null, hmr: false }, logLevel: 'silent' });

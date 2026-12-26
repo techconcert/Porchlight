@@ -1,4 +1,4 @@
-// Gap and hole check on the real generated town (R14): the structures (town chunks and near meshes, shells, domes, tubes, sky bridges, ground) are drawn with a debug material that
+// Gap and hole check on the real generated town: the structures (town chunks and near meshes, shells, domes, tubes, sky bridges, ground) are drawn with a debug material that
 // paints front faces white and back faces magenta, both sides drawn, depth tested. A magenta pixel means the nearest surface is a back face: the view goes into a shell through a gap, or a face is flipped.
 // The counts are back faces, not holes: everything built is drawn on both sides, so judge the crops (a dark inside, sky or ground where a surface should be).
 // Props, people, animals, vehicles (instanced or batched) and everything transparent are left out; DOUBLE below lists what is meant to be seen from both sides.

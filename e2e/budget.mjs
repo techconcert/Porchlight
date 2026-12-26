@@ -1,4 +1,4 @@
-// Draw calls and triangles against the budget (<= 160 calls, <= 1.0M triangles): the town and cameras of r7-perf-review `frames`, far and mid, at noon and 22h, in about a minute.
+// Draw calls and triangles against the budget (<= 160 calls, <= 1.0M triangles): a generated town (seed 77), far and mid, at noon and 22h, in about a minute.
 // TUBES=30 lays that many tube cells first (worlds with tubes); VENTS=30 as many river cells (vent lines).
 // PROPS=1 stands all of the world's story props and runs the two with the heaviest scenes.
 // Run: WORLD=bay PORT=5183 CHROME_PATH=/opt/pw-browsers/chromium node e2e/budget.mjs   (WORLD takes a comma-separated list; exit code 1 when one is over)
