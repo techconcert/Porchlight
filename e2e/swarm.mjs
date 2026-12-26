@@ -146,13 +146,13 @@ const stuckFindings = async (page) => {
   return found;
 };
 
-/** Four times the same town: heap, geometries and textures must not keep growing (the first round fills caches). */
+/** Six times the same town, garbage collected before each sample: heap, geometries and textures must not keep growing (the first round fills caches). */
 const growthFindings = async (page, cdp) => {
   const rows = [];
-  for (let c = 0; c < 4; c++) {
+  for (let c = 0; c < 6; c++) {
     await page.evaluate(() => { window.porchlight.resetMap(4242); window.porchlight.generate(4242); });
     await page.evaluate(() => new Promise((r) => { let n = 8; const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); }));
-    await cdp.send('HeapProfiler.collectGarbage');
+    for (let i = 0; i < 2; i++) await cdp.send('HeapProfiler.collectGarbage'); // (twice: what a first pass only lets go of)
     rows.push({ heap: (await cdp.send('Runtime.getHeapUsage')).usedSize / 1e6, ...(await page.evaluate(() => { const m = window.porchlight.renderer.info.memory; return { geometries: m.geometries, textures: m.textures }; })) });
   }
   const found = [['heap', 8], ['geometries', 8], ['textures', 2]].filter(([key, slack]) => keepsGrowing(rows.slice(1).map((r) => r[key]), slack)).map(([key]) => ['growth', `${key} keeps growing`, rows.map((r) => Math.round(r[key])).join(' ')]);
