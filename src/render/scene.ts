@@ -229,7 +229,8 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   }
   function frame() {
     const halfW = Math.atan(Math.tan((camera.fov * Math.PI) / 360) * camera.aspect);
-    place(Math.min((islandR * 0.5) / Math.sin(halfW), controls.maxDistance), 0.85);
+    // (under water the fog ends at fogK[1] extents: so stay where the town is only half into it)
+    place(Math.min((islandR * 0.5) / Math.sin(halfW), under ? extent * 1.3 : controls.maxDistance), 0.85);
   }
 
   function resize() {
@@ -238,7 +239,7 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     const narrow = camera.aspect < 1;
-    if (!touchDevice.matches) { if (narrow && portrait !== true) frame(); }
+    if (!touchDevice.matches) { if (narrow && portrait !== true) { if (Math.min(w, h) <= 500) framePhone(h); else frame(); } } // (a phone-sized window opens as a phone does, mouse or finger)
     else if (portrait === null) { if (Math.min(w, h) <= 500) framePhone(h); else if (narrow) frame(); }
     else if (narrow !== portrait) turn(h);
     portrait = narrow;
