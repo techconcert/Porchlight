@@ -104,6 +104,22 @@ describe('tube layers (R13, #140)', () => {
     setTheme(bayTheme);
     expect(await encodeIsland(state(plain))).toBe(bareCode);
   });
+  it('every town the editor can leave loads again, also with a house over a ground tube or a storey gone that a tube ran through', async () => {
+    setTheme(withTubes);
+    const state = (o: Occupancy): IslandState => ({ seed: GRID_SEED, gen: -1, treeSeed: GRID_SEED, grid, occ: o, planted: new Map(), names: new Map(), signs: new Map() });
+    const fresh = () => new Occupancy(grid, MAX_FLOORS, makeTerrain(grid, GRID_SEED));
+    const occ = fresh();
+    const [a, b] = Array.from({ length: grid.vertexCount }, (_, v) => v).filter((v) => occ.canAddTube(v, 0, 3) && occ.canAdd(v, 'house'));
+    occ.addTube(a!, 0, 3);
+    expect(occ.addHouse(a!)).toBe(true);
+    occ.addHouse(b!); occ.addHouse(b!); occ.addHouse(b!);
+    expect(occ.addTube(b!, 1, 3)).toBe(true);
+    expect(occ.removeAt(b!, 1)).toBe(true);
+    const code = await encodeIsland(state(occ)), back = state(fresh());
+    applyIsland(await unpack(code), back);
+    expect(back.occ.tubeList()).toEqual(occ.tubeList());
+    expect(await encodeIsland(back)).toBe(code);
+  });
   it('bench: 200 routes on a generated town with tubes stay in the sim budget', () => {
     const occ = new Occupancy(grid, MAX_FLOORS, makeTerrain(grid, GRID_SEED));
     generateTown(grid, occ, nbrs, 7);

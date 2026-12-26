@@ -32,7 +32,7 @@ export function createShare({ world, reset, loaded, taken }: Options) {
   async function load(text: string): Promise<boolean> {
     try {
       const u = await unpack(text);
-      if (u.world !== activeWorld().id) { openCodeInWorld(u.world, extractCode(text)!); return true; } // (R9-TS-13) a code of another world: open that world, or its detail sheet
+      if (u.world !== activeWorld().id) { await flush(); openCodeInWorld(u.world, extractCode(text)!); return true; } // (R9-TS-13) a code of another world: open that world, or its detail sheet
       const make = () => { const g = makeWorldGrid(u.seed, !u.arch); applyLand(u, g); return g; };
       const grid = make();
       applyIsland(u, { seed: u.seed, gen: -1, treeSeed: u.seed, grid, occ: new Occupancy(grid, MAX_FLOORS, levelsFor(grid, u.seed)), planted: new Map(), fields: new Set(), names: new Map(), signs: new Map(), stories: new Map() });
@@ -101,7 +101,7 @@ export function createShare({ world, reset, loaded, taken }: Options) {
   // Autosave (R8 #96): the full code in localStorage, written 1.5 s after the last edit (and no later than 6 s after the first unsaved one) and when the page is hidden or left. Off until the start-up restore is done, so the fresh map never overwrites the save.
   let ready = false, timer = 0, since = 0;
   const read = () => readStore(slot('town')) ?? '';
-  const write = (c: string | null) => { writeStore(slot('town'), c); };
+  const write = (c: string) => { writeStore(slot('town'), c); };
   // (nothing here waits: a closing page gets no further turn, #252)
   const save = (): void => {
     window.clearTimeout(timer);
@@ -125,7 +125,7 @@ export function createShare({ world, reset, loaded, taken }: Options) {
   const first = fromHash(), saved = read();
   const start = async () => {
     const linked = !!first && (await load(first)); // (a link wins over the saved town; a bad one leaves the saved town)
-    if (!linked && saved && !(await load(saved))) write(null); // (a corrupt save: fresh start)
+    if (!linked && saved && !(await load(saved))) writeStore(`${slot('town')}.unread`, saved); // (a save that does not load: fresh start, but the town is kept for a release that can read it, never deleted)
     if (first) { if (!taken?.(first, linked) && !linked) openLoad(first); clearHash(); }
     ready = true;
     changed();

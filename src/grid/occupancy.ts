@@ -524,20 +524,12 @@ export class Occupancy {
   }
   /** Write the tubes of v with no rules applied (island codes); check `tubesSound` afterwards. */
   setTubes(v: number, mask: number): void { this.tubes_[v] = mask; this.tubeVersion++; }
-  /** Do all stored tubes satisfy the rules? */
+  /**
+   * Is every stored tube one the editor could have left there? Only its storey and its ground are checked: the rules of `canAddTube` hold at the moment a tube is laid, and a later build
+   * or demolish may break them (a house over a ground tube, a demolished storey a tube ran through). Such a town is the player's and must load.
+   */
   tubesSound(max: number): boolean {
-    for (let v = 0; v < this.tubes_.length; v++) {
-      const m = this.tubes_[v]!;
-      if (!m) continue;
-      if (m >> max || (!this.buildable(v) && !this.shallow(v))) return false;
-      for (let s = 0; s < max; s++) if (this.hasTube(v, s)) {
-        this.tubes_[v]! &= ~(1 << s);
-        const ok = this.canAddTube(v, s, max);
-        this.tubes_[v]! |= 1 << s;
-        if (!ok) return false;
-      }
-    }
-    return true;
+    return this.tubes_.every((m, v) => !m || (!(m >> max) && (this.buildable(v) || this.shallow(v))));
   }
 
   /** The stored state of v, for island codes (#80). */

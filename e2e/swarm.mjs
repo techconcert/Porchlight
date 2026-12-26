@@ -675,7 +675,8 @@ async function session(browser, base, tester, world, round) {
       if (rng() < 0.7) await ACTIONS.build();
       await go(world);
       toolList = await tools();
-      if ((await code()) !== c) await find('lost-town', 'town differs after visiting another world', `via ${next}`);
+      const back = await code();
+      if (back !== c) await find('lost-town', 'town differs after visiting another world', `via ${next}: ${c.slice(0, 120)} -> ${back.slice(0, 120)}`);
       return next;
     },
   };
