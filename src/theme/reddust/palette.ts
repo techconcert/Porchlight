@@ -38,7 +38,7 @@ const colours = {
 };
 
 /** Light keys: a thin butterscotch noon with a small sun, the blue-grey dusk of fine dust, a near-black night. (hemisphere light stays warm and low: nothing blue by day.) */
-const NIGHT = { horizon: 0x1a1214, top: 0x07060a, sun: 0x8f9ac0, sunI: 0.9, hemiSky: 0x4a4458, hemiGround: 0x2c2024, hemiI: 1.05, water: 0x1c1820, exp: 1.15 };
+const NIGHT = { horizon: 0x222446, top: 0x080a22, sun: 0xa8b4e4, sunI: 1.35, hemiSky: 0x7a82b4, hemiGround: 0x5c4c58, hemiI: 1.85, water: 0x322c40, exp: 1.3 };
 const NOON = { horizon: 0xc9a27e, top: 0xb88e66, sun: 0xfff0dc, sunI: 2.5, hemiSky: 0xdcb890, hemiGround: 0xa86a48, hemiI: 1.35, water: 0x8a7a68, exp: 1.08 };
 const skyKeys: SkyKey[] = [
   { h: 0, ...NIGHT },
@@ -48,8 +48,8 @@ const skyKeys: SkyKey[] = [
   { h: 10.5, ...NOON },
   { h: 14, ...NOON },
   { h: 16.8, horizon: 0xd0a07a, top: 0xb08460, sun: 0xffd8a8, sunI: 2.3, hemiSky: 0xd4ac88, hemiGround: 0x9c6444, hemiI: 1.3, water: 0x8a7a68, exp: 1.08 },
-  { h: 18.4, horizon: 0x6f86a8, top: 0x6a5460, sun: 0xe8c8b0, sunI: 1.7, hemiSky: 0xb8a0a0, hemiGround: 0x84543e, hemiI: 1.15, water: 0x6a6a72, exp: 1.14 },
-  { h: 19.6, horizon: 0x3a4262, top: 0x2a1e2a, sun: 0xb8a8b8, sunI: 1.2, hemiSky: 0x7a6878, hemiGround: 0x4a3030, hemiI: 1.05, water: 0x2c2a38, exp: 1.18 },
+  { h: 18.4, horizon: 0x6f86a8, top: 0x6a5460, sun: 0xe8c8b0, sunI: 1.7, hemiSky: 0xc0acb0, hemiGround: 0x946048, hemiI: 1.5, water: 0x6a6a72, exp: 1.22 },
+  { h: 19.6, horizon: 0x3a4262, top: 0x2a1e2a, sun: 0xb8a8b8, sunI: 1.5, hemiSky: 0x9a90b0, hemiGround: 0x745458, hemiI: 1.8, water: 0x3c3848, exp: 1.34 },
   { h: 20.8, ...NIGHT },
   { h: 24, ...NIGHT },
 ];

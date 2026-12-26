@@ -12,7 +12,7 @@ import type { Occupancy } from '../grid/occupancy';
 import { FLOOR_HEIGHT } from '../config';
 import { theme } from '../theme';
 import { standIn } from './standins';
-import { planRegion, roofRegions, select, selectable, type Levels, type Loop, type Plan, type Region, type Sel } from './region';
+import { planRegion, roofRegions, selectRings, selectable, type Levels, type Loop, type Plan, type Region, type Sel } from './region';
 import { withPools } from './pools';
 import { GLASS_FRAG, GLASS_VERT } from './glass';
 
@@ -196,6 +196,9 @@ function proxyOf(c: ShellCtx, k: ShellKit['roof']): BufferGeometry {
   return g;
 }
 
+/** Shell triangles in one picture above which a town counts as packed: a generated or hand-built town draws about 0.2M (#250). */
+const PACKED_SHELLS = 550_000;
+
 export function createShellView(scene: Scene, town: () => { wallColour: (v: number, level: number) => RGB3; doorSpots: () => { x: number; z: number; nx: number; nz: number; v: number; level: number; garage: boolean }[]; version: number }) {
   const kit = theme().build.shells!;
   const group = new Group();
@@ -214,7 +217,7 @@ export function createShellView(scene: Scene, town: () => { wallColour: (v: numb
   proxy.onBeforeShadow = () => proxy.geometry.setDrawRange(0, Infinity);
   proxy.onAfterShadow = () => proxy.geometry.setDrawRange(0, 0);
   group.add(proxy);
-  let key = '', meshes: Sel[] = [], lastOcc: Occupancy | null = null, cacheGrid: Grid | null = null;
+  let key = '', meshes: Sel[] = [], rings = 0, lastOcc: Occupancy | null = null, cacheGrid: Grid | null = null;
   const cache = new Map<string, Built>();
   const geos = (b: Built) => [...b.solid.flat(), ...(b.glass?.flat() ?? []), b.proxy];
   const dropCache = () => { for (const b of cache.values()) for (const g of geos(b)) g.dispose(); cache.clear(); };
@@ -311,7 +314,7 @@ export function createShellView(scene: Scene, town: () => { wallColour: (v: numb
       camera.updateMatrixWorld();
       frustum.setFromProjectionMatrix(proj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorld.clone().invert()));
       eye.setFromMatrixPosition(camera.matrixWorld);
-      for (const s of meshes) select(s, eye, frustum, NEAR, MID);
+      rings = selectRings(meshes, eye, frustum, NEAR, MID, rings, PACKED_SHELLS);
     },
   };
 }

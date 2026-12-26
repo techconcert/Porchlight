@@ -1,4 +1,4 @@
-import { AdditiveBlending, BufferGeometry, CanvasTexture, Color, Float32BufferAttribute, InstancedMesh, type Material, MeshBasicMaterial, MeshLambertMaterial, Object3D, Points, PointsMaterial, type Scene } from 'three';
+import { AdditiveBlending, BatchedMesh, BufferGeometry, CanvasTexture, Color, Float32BufferAttribute, InstancedMesh, type Material, MeshBasicMaterial, MeshLambertMaterial, Object3D, Points, PointsMaterial, type Scene } from 'three';
 import { PROP_RINGS } from '../config';
 import { ANCHOR_H } from '../town/decor';
 import { theme } from '../theme';
@@ -100,6 +100,9 @@ export function createProps(scene: Scene) {
     return b.geometry();
   }), new MeshLambertMaterial({ colorWrite: false, depthWrite: false }), TREE_CAP, true);
   proxy.mesh.receiveShadow = false;
+  // It draws nothing in the picture, so it is left out of the colour pass (up to 0.1M triangles in a wood, #247); the shadow pass calls this with no scene.
+  const fill = proxy.mesh.onBeforeRender;
+  proxy.mesh.onBeforeRender = function (this: BatchedMesh, ...a) { fill.apply(this, a); if (a[1]) (this as unknown as { _multiDrawCount: number })._multiDrawCount = 0; };
   // Night glow shells of a theme's trees (Red Dust pods): additive, opacity follows the night; the same placement as the trees.
   const glowTreeMat = new MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false, fog: false });
   const glowModels = theme().props.treeGlow ? KINDS.map((k) => [0, 1, 2].flatMap((lod) => Array.from({ length: NV }, () => { const b = new Builder(); return theme().props.treeGlow!(b, k, lod) ? b.geometry() : null; }))) : null;
@@ -200,11 +203,13 @@ export function createProps(scene: Scene) {
   /** A halo is unseen by day and, with no point in it, empty at night: either way it is not drawn (a draw call each, and Android warns of empty ones). */
   function lightHalos() { for (const h of [halo, stringHalo]) h.visible = night > 0 && (h.geometry.getAttribute('position')?.count ?? 0) > 0; }
 
-  /** Re-bucket trees and gardens by distance from the camera (only when it moved or the set changed). */
-  function update(cx: number, cy: number, cz: number) {
+  /** Re-bucket trees and gardens by distance from the camera (only when it moved or the set changed). `rings` pulls every detail ring in (a packed picture, #247). */
+  let ringK = 1;
+  function update(cx: number, cy: number, cz: number, rings = 1) {
+    if (rings !== ringK) { ringK = rings; dirty = true; }
     if (!dirty && Math.hypot(cx - lastCam[0], cy - lastCam[1], cz - lastCam[2]) < 0.3) return;
     dirty = false; lastCam = [cx, cy, cz];
-    const d = (x: number, y: number, hh: number) => Math.hypot(cx - x, cy - hh, cz + y);
+    const d = (x: number, y: number, hh: number) => Math.hypot(cx - x, cy - hh, cz + y) / ringK;
     vents?.update(cx, cy, cz);
     for (const p of [...trees, ...glows, proxy]) p?.begin();
     set_.trees.forEach((t, i) => {

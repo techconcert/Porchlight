@@ -475,7 +475,7 @@ function feature(K: Kit, c: States, k: number, home: number, seed: number, xy: (
     for (let i = 0; i < 14; i++) { const a = r(60 + i) * 6.2832, l = 0.3 + 0.12 * r(80 + i), cx = nst[0] + Math.cos(a) * 0.2, cy = nst[1] + Math.sin(a) * 0.17, z0 = nst[2] + 0.06 + 0.08 * r(90 + i), t = a + 1.2 + r(70 + i) * 2; T(K, [cx - Math.cos(t) * l / 2, cy - Math.sin(t) * l / 2, z0], [cx + Math.cos(t) * l / 2, cy + Math.sin(t) * l / 2, z0 + 0.05 * r(105 + i)], 0.018, 0.012, SLOT.TIMBER, 4, 0.8 + 0.3 * r(110 + i)); }
   } else if (home === 10) { // hedgehog: a heap of russet leaves tucked against a fallen log
     const p = at(0.45, 0.45), a = r(1) * 3.1416, ux = Math.cos(a), uy = Math.sin(a);
-    const heap = (x: number, y: number) => fz(x, y) + 0.19 * Math.max(0, 1 - (Math.hypot(x - p[0], y - p[1]) / 0.34) ** 2);
+    const heap = (x: number, y: number) => Math.max(fz(x, y), p[2] - 0.04 + 0.19 * Math.sqrt(Math.max(0, 1 - ((x - p[0]) / 0.32) ** 2 - ((y - p[1]) / 0.29) ** 2))); // (the dome below: leaves lie on it, not in the air over its rim or a slope)
     dome(K, p[0], p[1], p[2] - 0.02, 0.32, 0.29, 0.2, SLOT.PLANK, 1.0, 4, 12, 0.3, id);
     strew(K, p[0], p[1], heap, 0.36, 60, 0.055, SLOT.PLANK, 1.7, id); strew(K, p[0], p[1], heap, 0.36, 30, 0.05, SLOT.TIMBER, 1.5, id + 3);
     strew(K, p[0], p[1], fz, 0.55, 20, 0.04, SLOT.PLANK, 1.5, id + 5);
@@ -516,7 +516,7 @@ function feature(K: Kit, c: States, k: number, home: number, seed: number, xy: (
     T(K, [p[0], p[1], hz + 0.06], [hx + dd[0] * 0.06, hy + dd[1] * 0.06, hz + 0.18], 0.045, 0.025, SLOT.TIMBER, 6);
     for (let i = 0; i < 5; i++) { const w = [0.07, 0.115, 0.125, 0.1, 0.055][i]!; ball(K, hx, hy, hz + 0.09 - 0.062 * i, w, w, 0.045, SLOT.PLANK, i % 2 ? 1.25 : 1.6, 2, 12, 0.04, id + 5 + i); }
     dome(K, hx + dd[0] * 0.115, hy + dd[1] * 0.115, hz - 0.08, 0.025, 0.025, 0.035, SLOT.DARK, 1, 2, 7);
-    for (let i = 0; i < (thin ? 0 : 9); i++) { const a = r(70 + i) * 6.2832; ball(K, hx + Math.cos(a) * 0.22, hy + Math.sin(a) * 0.22, hz + 0.2 * (r(80 + i) - 0.4), 0.016, 0.014, 0.012, i % 2 ? SLOT.DARK : SLOT.AWNINGB + k, 1.3, 2, 5); }
+    for (let i = 0; i < (thin ? 0 : 9); i++) { const a = r(70 + i) * 6.2832, l = i % 5, w = [0.07, 0.115, 0.125, 0.1, 0.055][l]!; ball(K, hx + Math.cos(a) * w, hy + Math.sin(a) * w, hz + 0.09 - 0.062 * l, 0.016, 0.014, 0.012, i % 2 ? SLOT.DARK : SLOT.AWNINGB + k, 1.3, 2, 5); } // (bees crawling on the comb: hung in the air round it they read as floating berries, #253)
     for (let i = 0; i < 4; i++) { const q = at(0.15 + 0.7 * r(90 + i), 0.15 + 0.7 * r(95 + i)); flowers(K, q[0], q[1], q[2], 0.09, k, id + i); }
   } else if (home === 16) { // clover patch with a mushroom ring: a thick cushion of three-leaved clover, white heads, a ring of toadstools
     const p = at(0.45, 0.45);

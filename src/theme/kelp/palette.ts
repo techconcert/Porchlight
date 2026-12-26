@@ -38,7 +38,7 @@ const colours = {
   coats, pants, cars, tail: 0xff5a3a, road: 0x5e7e8c, sidewalk: 0x7898a4, curb: 0x3e5662, line: 0xb8d0d4, sun: 0xfff0cc, skyLight: 0x9fd8e8, groundLight: 0x3a6a80, ui: 0x0b3c5d, uiBg: 0xe4f2f2,
 };
 
-const NIGHT = { horizon: 0x051624, top: 0x030c16, sun: 0x6aa0c8, sunI: 0.7, hemiSky: 0x3a6488, hemiGround: 0x1a3450, hemiI: 1.15, water: 0x061c2c, exp: 1.2 };
+const NIGHT = { horizon: 0x0c2c48, top: 0x061a30, sun: 0x8cc0e8, sunI: 0.75, hemiSky: 0x40709c, hemiGround: 0x20405a, hemiI: 1.05, water: 0x0a263e, exp: 1.16 };
 // (day: a warm-white sun through the surface, a deep blue-teal fill, so painted hulls keep their colour and the far water falls to a dark blue-teal)
 const NOON = { horizon: 0x145a78, top: 0x0f4a6c, sun: 0xfff0cc, sunI: 2.5, hemiSky: 0xa4d4e4, hemiGround: 0x3a6478, hemiI: 1.15, water: 0x1a7a98, exp: 1.08 };
 const skyKeys: SkyKey[] = [

@@ -10,7 +10,7 @@ const GLOW_F = `uniform vec3 uCol; uniform float uI; varying vec2 vUv;
 void main() { float d = length(vUv - 0.5) * 2.0; float core = smoothstep(0.1, 0.0, d - 0.04); float halo = pow(max(0.0, 1.0 - d), 2.4) * 0.8 + pow(max(0.0, 1.0 - d), 8.0) * 0.6;
   gl_FragColor = vec4(uCol * (halo + core * 1.4) * uI, 1.0); }`;
 
-export interface MarsSky { object: Object3D; update(hour: number, sunI: number): void }
+export interface MarsSky { object: Object3D; update(hour: number, night: number): void }
 const sstep = (a: number, b: number, x: number): number => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 export function createMarsSky(R: number): MarsSky {
@@ -55,8 +55,8 @@ export function createMarsSky(R: number): MarsSky {
   group.visible = false;
   return {
     object: group,
-    update(hour, sunI) {
-      const h = ((hour % 24) + 24) % 24, night = 1 - sstep(1.0, 1.9, sunI);
+    update(hour, night) {
+      const h = ((hour % 24) + 24) % 24;
       group.visible = true;
       starMat.opacity = night;
       // sun along the day arc (as render/daylight.ts: sun from 6 to 18); the glow is blue when it is low

@@ -308,8 +308,17 @@ function beamGeometry(): BufferGeometry {
   }
   const g = mergeGeometries(cones, false)!;
   for (const c of cones) c.dispose();
-  g.deleteAttribute('uv'); g.deleteAttribute('normal');
+  g.deleteAttribute('uv');
   return g;
+}
+
+/** The beam is air catching light: it thins to nothing towards its sides (no hard outline, never a solid bar) and close to the camera (never a patch in front of the view). */
+function softBeam(m: MeshBasicMaterial): MeshBasicMaterial {
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = 'varying vec3 vBeamN, vBeamV;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  vBeamN = normalMatrix * normal; vBeamV = -mvPosition.xyz;');
+    s.fragmentShader = 'varying vec3 vBeamN, vBeamV;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n  float beamFace = abs(dot(normalize(vBeamN), normalize(vBeamV)));\n  diffuseColor.a *= beamFace * beamFace * smoothstep(12.0, 45.0, length(vBeamV));');
+  };
+  return m;
 }
 
 /** A beacon's flame (R10): three nested tapering cones (a hot core in a yellow and an orange tongue), unlit, vertex-coloured, base at the origin, `size` tall. */
@@ -388,7 +397,7 @@ export interface OpenSea {
   /** Advance the animation: boats, wakes, beam (seconds). */
   update(t: number): void;
   /** Light the lamp and the windows and dim the foam from the day light. */
-  setLight(light: Pick<Daylight, 'sunI'>): void;
+  setLight(light: Pick<Daylight, 'night'>): void;
   /** Pose of boat `i` at time t (seconds). */
   boatPose(i: number, t: number): { x: number; z: number; yaw: number };
   /** Draw calls and triangles the feature adds (every mesh counted, the beam too). */
@@ -421,7 +430,7 @@ export function createOpenSea(scene: Scene): OpenSea {
   const glassMat = haze(new MeshBasicMaterial({ color: theme().palette.glass, vertexColors: true }), near, far);
   const boatMat = haze(new MeshLambertMaterial({ vertexColors: true }), near, far);
   const haloMat = haze(new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), near, far);
-  const beamMat = new MeshBasicMaterial({ vertexColors: true, transparent: true, blending: AdditiveBlending, depthWrite: false, side: DoubleSide, forceSinglePass: true, fog: false, opacity: 0 });
+  const beamMat = softBeam(new MeshBasicMaterial({ vertexColors: true, transparent: true, blending: AdditiveBlending, depthWrite: false, side: DoubleSide, forceSinglePass: true, fog: false, opacity: 0 }));
   const glassDay = new Color(theme().palette.glass), glassNight = new Color(theme().palette.lamp);
   const fireMat = new MeshBasicMaterial({ vertexColors: true, fog: false });
   const glowMat = new SpriteMaterial({ map: null, color: 0xff9a3c, blending: AdditiveBlending, transparent: true, depthWrite: false, fog: false, opacity: 0 });
@@ -535,10 +544,10 @@ export function createOpenSea(scene: Scene): OpenSea {
       } else if (beam) beam.rotation.y = t * 0.52; // about one turn in 12 s
     },
     setLight(light) {
-      night = 1 - sstep(1.3, 2.3, light.sunI);
+      night = light.night; // (by the clock, not the sun's strength: rain and fog are not night, #249)
       glassMat.color.copy(glassDay).lerp(glassNight, night);
       if (beam) { beamMat.opacity = night; beam.visible = night > 0.01; }
-      if (glow) { glowMat.opacity = 0.85 * (1 - sstep(1.2, 1.8, light.sunI)); glow.visible = glowMat.opacity > 0.01; }
+      if (glow) { glowMat.opacity = 0.85 * night; glow.visible = glowMat.opacity > 0.01; }
       const day = 1 - night;
       haloMat.color.setRGB(1, 1, 1).multiplyScalar(0.3 + 0.7 * day);
     },
