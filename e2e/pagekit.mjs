@@ -14,7 +14,9 @@ export const AIM = ([v, level]) => {
     const p = new P.V3(x0 + dx * S, h, -(y0 + dy * S)).project(view.camera);
     if (p.z > 1) continue;
     const r = dom.getBoundingClientRect(), x = Math.round(((p.x + 1) / 2) * r.width + r.left), y = Math.round(((1 - p.y) / 2) * r.height + r.top);
-    if (document.elementFromPoint(x, y) !== dom || P.follow.residentAt(x, y) >= 0) continue;
+    // (a finger tap within a few px of a button goes to the button: the browser's touch adjustment, as on a phone)
+    const near = matchMedia('(pointer: coarse)').matches ? [[0, 0], [16, 0], [-16, 0], [0, 16], [0, -16]] : [[0, 0]];
+    if (document.elementFromPoint(x, y) !== dom || near.some(([i, j]) => { const e = document.elementFromPoint(x + i, y + j); return e && e !== dom; }) || P.follow.residentAt(x, y) >= 0) continue;
     if (P.pick(x, y) === v) return [x, y];
   }
   return null;
