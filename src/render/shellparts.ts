@@ -82,7 +82,9 @@ export function skin<T>(c: ShellCtx, from: number, vert: (p: PV) => T, tri: (a: 
 /** A flat floor at height y inside the outline (from `from` in), facing up. */
 export function deck(c: ShellCtx, y: number, col: Tint | ((x: number, z: number) => Tint), from = 0, surf: Surf = {}): void {
   const S = c.sink;
-  skin<SV>(c, from, (p) => S.v(p.x, y, p.z, 0, 1, 0, typeof col === 'function' ? col(p.x, p.z) : col, surf), (a, b, d) => S.tri(a, b, d), FLAT[c.lod]!);
+  // (the rim cuts add nothing to a flat floor of one colour and more than double its triangles, in the picture and in the shadow map (#247): only a varying tint needs them)
+  const q = FLAT[c.lod]!;
+  skin<SV>(c, from, (p) => S.v(p.x, y, p.z, 0, 1, 0, typeof col === 'function' ? col(p.x, p.z) : col, surf), (a, b, d) => S.tri(a, b, d), typeof col === 'function' ? q : { sp: q.sp, bands: [] });
 }
 
 const m = new Matrix4(), X = new Vector3(), Y = new Vector3(), Z = new Vector3();
