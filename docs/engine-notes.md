@@ -34,6 +34,7 @@ How the shared engine behaves, for anyone changing it. What things should look l
 
 ## Saves and codes
 - Each world has its own save. Island codes hold the seed plus the differences and must always load, including codes from older releases. The order of `WORLDS` in the registry is part of the format: only append.
+- My towns (`src/townsaves.ts`, `ui/towns.ts`): one key per save, `porchlight.save.<id>` (versioned JSON holding the island code, time, name and a 240x160 JPEG), and `porchlight.<world>.savelink` for the save the town on screen came from. The autosave is separate. As with island codes, the memory book and beach finds stay per world.
 
 ## Floating islands (Cloudrest, `Theme.islands`)
 - The grid covers the whole disc; land is a mask the player edits (`src/town/islands.ts`). Each island floats at its own height (`grid.lift`), and ground that joins up takes one height.

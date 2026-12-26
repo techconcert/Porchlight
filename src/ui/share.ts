@@ -20,9 +20,11 @@ interface Options {
   reset: (seed: number, grid?: Grid) => void;
   /** Redraw everything after the world's contents were written. */
   loaded: () => void;
+  /** A code the player brought in (a link, the load panel, a save of another world) was loaded, or failed to. True: the failure has been told. */
+  taken?: (code: string, ok: boolean) => boolean;
 }
 
-export function createShare({ world, reset, loaded }: Options) {
+export function createShare({ world, reset, loaded, taken }: Options) {
   const t = () => theme().keeps.share, close = () => theme().keeps.menu.close;
 
   /** Load a code or link. The whole code is checked on a spare occupancy first, so a bad one leaves the town untouched. */
@@ -87,7 +89,8 @@ export function createShare({ world, reset, loaded }: Options) {
       armed = 0;
       go.textContent = t().load;
       go.setAttribute('aria-pressed', 'false');
-      if (await load(box.value)) closeSheet();
+      const text = box.value;
+      if (await load(text)) { taken?.(text, true); closeSheet(); }
       else note.textContent = t().bad;
     }, { className: 'go' });
     const paste = navigator.clipboard?.readText ? button('Paste', () => void navigator.clipboard.readText().then((s) => { box.value = s; }, () => box.focus())) : null; // (refused: the field takes a long-press paste)
@@ -119,8 +122,9 @@ export function createShare({ world, reset, loaded }: Options) {
   // A link opened at start loads at once (there is no town to lose); one pasted into a running game asks first.
   const first = fromHash(), saved = read();
   const start = async () => {
-    if (first) { if (!(await load(first))) openLoad(first); clearHash(); } // (a link wins over the saved town)
-    else if (saved && !(await load(saved))) write(null); // (a corrupt save: fresh start)
+    const linked = !!first && (await load(first)); // (a link wins over the saved town; a bad one leaves the saved town)
+    if (!linked && saved && !(await load(saved))) write(null); // (a corrupt save: fresh start)
+    if (first) { if (!taken?.(first, linked) && !linked) openLoad(first); clearHash(); }
     ready = true;
     changed();
   };

@@ -118,6 +118,7 @@ npm run build        # typecheck, then production build to dist/
   - `r14-cloud.mjs`: Cloudrest islands and sky bridges. `r14-people.mjs`: turnaround sheets of people, animals and vehicles. `standing.mjs`: nobody stands inside or above something. `outside.mjs`: how many residents are out by the hour. `budget.mjs`: draw calls and triangles (`PROPS=1` adds all five story props).
   - `r15-stories.mjs` (`WORLD=<id>`): story prop strips. `r15-touch.mjs`: a phone by touch alone. `r15-picker.mjs`: the world picker at nine window sizes. `r15-layouts.mjs`: every screen at phone and tablet sizes.
   - `r16-touch.mjs`: aimed taps with a wobbling finger, and camera gestures that must build nothing. `r16-soak.mjs`: a long session over several worlds, checked for leaks. `r16-battery.mjs`: frame caps, rest and a hidden page. `phone-probe.mjs`: frame cost at phone size, to run on a real graphics card.
+  - `saves.mjs [outDir]`: the save manager in a real page, with pictures of its sheet at desktop and phone sizes.
 - `e2e/holes.mjs` checks the built town for gaps and holes.
 
 ## Controls
@@ -141,7 +142,7 @@ Everything a player does has a control on screen, so no keyboard is needed; the 
 | Scroll or pinch | Zoom |
 | Two-finger twist | Turn the view |
 | Clock (pause, 1x, 4x) | Top right; one game day is 240 s at 1x |
-| Menu (hamburger) | Top right. Weather and season (Weather: Auto, Clear, Rain / Snow, Sea Fog; Season: Auto, Spring, Summer, Autumn, Winter), Generate Town (tap twice to fill the island; again for a new seed), Reset map (tap twice to clear and roll a new island), Sound and Music on or off with a volume slider each, Graphics quality, Show speed (a small frame-rate line), Photo, Beach finds, Memory book, Share this island, Load an island, Ideas on or off, Worlds (back to the picker). Settings are remembered. Sound starts after your first click or key press |
+| Menu (hamburger) | Top right. Weather and season (Weather: Auto, Clear, Rain / Snow, Sea Fog; Season: Auto, Spring, Summer, Autumn, Winter), Generate Town (tap twice to fill the island; again for a new seed), Reset map (tap twice to clear and roll a new island), Sound and Music on or off with a volume slider each, Graphics quality, Show speed (a small frame-rate line), Photo, Beach finds, Memory book, My towns (the save manager), Share this island, Load an island, Ideas on or off, Worlds (back to the picker). Settings are remembered. Sound starts after your first click or key press |
 | Photo (menu) or P | Photo mode: time pauses. Drag to frame, tap to set the focus, choose a look, orbit, postcard frame and caption, then Save. Done, Esc or P exits |
 | Android back | Closes the top open layer |
 | G (developers) | Toggle the debug overlay (road and sidewalk graphs, parking spots, counts) |
@@ -157,6 +158,8 @@ Place a few houses beside a road, then at least one shop. A house gets a door on
 ## What is saved
 The town is saved in the browser a moment after each change and comes back when you reload the page (a `#i=` link in the address bar wins over the saved town; Reset map starts a fresh save). Every world keeps its own save. Story props are saved with the town and travel in its island code. Use Share this island to keep a copy or send it to someone (island codes have only been checked in Chrome). A code holds the island and what is built on it, including house names and shop signs, but not the time of day or the memory book. Sound, music and their volumes, weather, season, the ideas setting, memory book pages and beach finds are remembered in the browser.
 
+**My towns** (in the menu) keeps as many towns as the browser has room for, from every world, newest first, each with a picture, the world, the date and time and a name if you give it one. Save this town needs no name; a town loaded or saved there can be Updated or saved as new until the map is reset, generated from empty or replaced by a code. Loading a town of another world goes there and replaces that world's current town; you are asked first when the town about to be replaced is not one of your saves. Delete asks twice. The saves stay on this device.
+
 ## Project structure
 ```
 src/
@@ -164,7 +167,8 @@ src/
   world.ts    one world per map: grid, occupancy, renderer, graphs, cars, walkers
   entry.ts    the start: splash and world map, then loads the game
   start.ts    what entry.ts hands to the game
-  saves.ts    the saved towns, one slot per world
+  saves.ts    the autosaved towns, one slot per world
+  townsaves.ts  the save manager's store (the sheet is ui/towns.ts)
   main.ts     the game's wiring: scene, tools, input, animation loop
   beach.ts    wires up the beach finds
   theme/      the world registry and one folder per world (bay/, hearthmoor/, frostfjord/, lantern/, oasis/, cloud/, reddust/, kelp/, wildwood/): palette, building kit, props, vehicles, residents, sound, tools and text

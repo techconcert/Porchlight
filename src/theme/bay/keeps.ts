@@ -30,12 +30,19 @@ export const keeps: KeepsText = {
       book: svg('<path d="M5 5.5A2 2 0 0 1 7 4h12v14H7a2 2 0 0 0-2 2z"/><path d="M5 5.5V20M9 8h6"/>'),
       share: svg('<path d="M12 15V4M8 8l4-4 4 4"/><path d="M5 12v7h14v-7"/>'),
       load: svg('<path d="M12 4v11M8 11l4 4 4-4"/><path d="M5 12v7h14v-7"/>'),
+      towns: svg('<path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><path d="M9 16.5V13l3-2.2 3 2.2v3.500z"/>'),
       ideas: svg('<path d="M9 17.5h6M10 20.5h4"/><path d="M12 3.5a5.5 5.5 0 0 0-3 10.1c.6.5 1 1.1 1 1.9h4c0-.8.4-1.4 1-1.9a5.5 5.5 0 0 0-3-10.1z"/>'),
     } },
   share: {
     item: 'Share this island', loadItem: 'Load an island', hint: 'Anyone with this link gets a copy of your island as it is now.',
     copyLink: 'Copy link', copyCode: 'Copy code', copied: 'Copied', making: 'Packing the island...',
     paste: 'Paste a link or code', load: 'Load island', loadHint: 'This replaces the town you have now.', bad: 'That code does not open an island.',
+  },
+  towns: {
+    item: 'My towns', save: 'Save this town', update: 'Update', saveNew: 'Save as new', empty: 'No saved towns yet. Save this one and it will wait for you here.',
+    load: 'Load', rename: 'Rename', del: 'Delete', unreadable: 'A save that cannot be read', placeholder: 'Name it, if you like', nameLabel: 'Name for {what}', label: '{action}: {what}',
+    saved: 'Saved.', updated: 'Updated.', full: 'That could not be saved: the browser has no room left or is not allowing storage. Your other saves are untouched.',
+    failed: 'That town could not be loaded. Nothing has changed.', lost: 'Your unsaved town in {world} will be lost.',
   },
   tags: {
     button: { hint: 'Names and signs: tap a house to name it, a shop to pick its sign', icon: svg('<path d="M4 4h7l9 9-7 7-9-9z"/><circle cx="8.5" cy="8.5" r="1.4"/>') },
