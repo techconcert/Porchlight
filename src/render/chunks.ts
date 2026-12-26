@@ -119,7 +119,7 @@ const RINGS: [near: number, mid: number][] = [[1, 1], [0.7, 0.7], [0.5, 0.5], [0
 const FRAME = 12, AT_EDIT = 40;
 
 /** The pieces of a town in their pools: what is built, when, and which level of each is drawn. `packed`: the triangles in one picture above which the rings pull in (#247, #250). */
-export function createChunks(pools: Pool[], near: number, mid: number, packed: number) {
+export function createChunks(pools: Pool[], near: number, mid: number, packed: number, rings = RINGS) {
   const recs = new Map<string, Rec>();
   let ring = 0, changed = false;
   let plan: Generator<void, Piece[]> | null = null;
@@ -128,7 +128,7 @@ export function createChunks(pools: Pool[], near: number, mid: number, packed: n
   const free = (slots: (Slot | null)[] | null | undefined) => { slots?.forEach((s, i) => { if (s) pools[i % pools.length]!.remove(s); }); };
   const wantTier = (r: Rec, k: number) => {
     const d = seen ? r.p.box.distanceToPoint(eye) : near * 1.5, h = (t: number) => (r.tier <= t ? 1.05 : 0.95);
-    return d < near * RINGS[k]![0] * h(0) ? 0 : d < mid * RINGS[k]![1] * h(1) ? 1 : 2;
+    return d < near * rings[k]![0] * h(0) ? 0 : d < mid * rings[k]![1] * h(1) ? 1 : 2;
   };
   const build = (r: Rec, lod: 0 | 1 | 2) => {
     r.levels[lod] = r.p.build(lod).map((g, i) => (g ? pools[i]!.add(g) : null));
@@ -199,7 +199,7 @@ export function createChunks(pools: Pool[], near: number, mid: number, packed: n
       }
       return n / 3;
     };
-    while (ring < RINGS.length - 1 && cost(ring) > packed) ring++;
+    while (ring < rings.length - 1 && cost(ring) > packed) ring++;
     while (ring > 0 && cost(ring - 1) < packed * 0.9) ring--; // (the gap keeps it from flickering)
     for (const r of recs.values()) {
       r.tier = wantTier(r, ring);

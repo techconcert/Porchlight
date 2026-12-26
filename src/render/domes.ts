@@ -40,8 +40,12 @@ const COUCH = [0xe0705a, 0x3f9aa0, 0xd9a24a, 0x8d7bc4], LEAF = [0x2f8a68, 0x4aa5
 
 /** The vault's plan: the rim sits INSET inside an open wall line and on the line itself against a taller neighbour; SP is the sample lattice; BANDS are extra contour cuts near the rim, where the glass is steep. */
 const INSET = 0.045, FLOOR_UP = 0.05, NEAR = 10, MID = 40;
-/** Triangles in one picture above which a town counts as packed: Generate Town and ordinary building stay well under it (#247). */
-const PACKED = 800_000;
+/**
+ * Habitat triangles in one picture above which a town counts as packed (#247): the rest of a Kelp view is up to about 540k. A packed town pulls in the middle ring only, so what is close
+ * stays as it is and only the back of the town takes the far level sooner; the last step, for towns far past any ordinary one, pulls the near ring too.
+ */
+const PACKED = 440_000;
+const RINGS: [near: number, mid: number][] = [[1, 1], [1, 0.75], [1, 0.62], [1, 0.5], [0.7, 0.45], [0, 0.35]];
 const RUG = [0xc96a58, 0x3d8890, 0xd3a24c, 0x8676ac, 0x689a66, 0xcf8794, 0x4f6f9e];
 /** Floor materials, one per room: warm planks, pale deck boards, slate tile, cork, sea-green lino. */
 const FLOOR = [{ hex: 0xc4946a, planks: true }, { hex: 0xd9bf94, planks: true }, { hex: 0x8fa3a8, planks: false }, { hex: 0xb98d6c, planks: false }, { hex: 0x93b3a2, planks: false }];
@@ -191,7 +195,7 @@ export function createDomeView(scene: Scene) {
   };
   const pools = [new Pool(solid, 0), new Pool(solid, 0), new Pool(glass, 6)];
   for (const p of pools) group.add(p.mesh);
-  const chunks = createChunks(pools, NEAR, MID, PACKED);
+  const chunks = createChunks(pools, NEAR, MID, PACKED, RINGS);
   let key = '', lastOcc: Occupancy | null = null, cacheGrid: Grid | null = null;
   /** Plans by region signature (cells, floors, base height, taller neighbours): an edit elsewhere in the town plans only the regions it touched. */
   const cache = new Map<string, Planned | null>();
