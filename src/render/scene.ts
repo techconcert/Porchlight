@@ -1,8 +1,7 @@
 import {
   AlwaysStencilFunc, AmbientLight, BackSide, BufferGeometry, Color, DirectionalLight, DoubleSide, Fog, Float32BufferAttribute, FrontSide, Group, HemisphereLight, DecrementWrapStencilOp, IncrementWrapStencilOp, NotEqualStencilFunc, ZeroStencilOp,
   LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshLambertMaterial, NeutralToneMapping, PCFShadowMap,
-  PerspectiveCamera, RingGeometry, Scene, SphereGeometry, Spherical, Vector3, WebGLRenderer, MOUSE, TOUCH, type Side, type StencilOp,
-} from 'three';
+  PerspectiveCamera, RingGeometry, Scene, SphereGeometry, Spherical, Vector3, WebGLRenderer, MOUSE, TOUCH, type Side, type StencilOp, SRGBColorSpace } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { LAND, type Grid } from '../grid/grid';
 import { makeSampler } from '../grid/terrain';
@@ -137,12 +136,13 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   const HOVER_LIFT = 0.02; // the volume's top sits clear of what it covers: a terrace deck or flat roof lies exactly at y1 (flags pillow up to 0.006)
   const HOVER_DROP = 0.12; // and its bottom below it, so the surface under it is inside (deeper for flat tiles: river water and roads lie under the ground field)
   const CREAM = new Color(0xfff4d8);
+  const hsl = { h: 0, s: 0, l: 0 };
   const hoverGeo = new BufferGeometry();
   const hoverPos = new Float32BufferAttribute(new Float32Array(8 * 36 * 3), 3);
   hoverGeo.setAttribute('position', hoverPos);
   hoverGeo.setDrawRange(0, 0);
   const mark = (side: Side, zFail: StencilOp) => new MeshBasicMaterial({ side, transparent: true, colorWrite: false, depthWrite: false, stencilWrite: true, stencilFunc: AlwaysStencilFunc, stencilZFail: zFail });
-  const hoverMat = new MeshBasicMaterial({ color: theme().palette.hover, side: BackSide, transparent: true, opacity: 0.5, depthTest: false, depthWrite: false, fog: false, toneMapped: false, stencilWrite: true, stencilFunc: NotEqualStencilFunc, stencilZPass: ZeroStencilOp });
+  const hoverMat = new MeshBasicMaterial({ side: BackSide, transparent: true, opacity: 0.66, depthTest: false, depthWrite: false, fog: false, toneMapped: false, stencilWrite: true, stencilFunc: NotEqualStencilFunc, stencilZPass: ZeroStencilOp });
   const rimGeo = new BufferGeometry();
   const rimPos = new Float32BufferAttribute(new Float32Array(8 * 24 * 3), 3);
   const rimCol = new Float32BufferAttribute(new Float32Array(8 * 24 * 4), 4);
@@ -150,8 +150,6 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   rimGeo.setAttribute('color', rimCol);
   const rimMat = new MeshBasicMaterial({ vertexColors: true, side: DoubleSide, transparent: true, depthWrite: false, fog: false, toneMapped: false });
   
-  hoverMat.color.lerp(CREAM, 0.3);
-  rimMat.color.copy(hoverMat.color).lerp(CREAM, 0.5);
   const hover = new Group();
   [mark(BackSide, IncrementWrapStencilOp), mark(FrontSide, DecrementWrapStencilOp), hoverMat].forEach((m, i) => { const mesh = new Mesh(hoverGeo, m); mesh.frustumCulled = false; mesh.renderOrder = 10 + i * 0.1; hover.add(mesh); });
   const rim = new Mesh(rimGeo, rimMat);
@@ -422,8 +420,14 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
     t.y += dy; camera.position.y += dy;
   }
 
-  /** Hover colour: warm while building, red while demolishing. */
-  const setHoverColor = (demolish: boolean) => { hoverMat.color.set(demolish ? theme().palette.dangerGlow : theme().palette.hover); if (!demolish) hoverMat.color.lerp(CREAM, 0.3); rimMat.color.copy(hoverMat.color).lerp(CREAM, demolish ? 0.1 : 0.5); }; // (towards cream, so it lifts red and orange roofs too)
+  /** Hover colour: the world's accent (red while demolishing), at full saturation and mid lightness, so it reads on pale domes and red roofs alike and never burns to white. */
+  const setHoverColor = (demolish: boolean) => {
+    hoverMat.color.set(demolish ? theme().palette.dangerGlow : theme().palette.hover).getHSL(hsl, SRGBColorSpace);
+    // A warm accent is pushed on to gold: an orange or amber tint vanished on tile and thatch.
+    hoverMat.color.setHSL(!demolish && hsl.h < 0.2 ? 0.14 : hsl.h, 1, demolish ? 0.46 : 0.55, SRGBColorSpace);
+    rimMat.color.copy(hoverMat.color).lerp(CREAM, demolish ? 0.1 : 0.4); // (the ground line, a shade lighter)
+  };
+  setHoverColor(false);
 
   return { setQuality, renderer, scene, camera, controls, gestures, sea, get ground() { return ground; }, setGrid, setHole, setTerrain, setHoverColor, setHover, setTime, weather, shadow, follow, followCamera: (resting = false) => { redrawShadow(resting); followSurface(); dome.position.copy(camera.position); aurora?.object.position.copy(camera.position); mars?.object.position.copy(camera.position); wsky?.object.position.set(camera.position.x, 0, camera.position.z); fitShadow(); skyHaze(); } };
 }
