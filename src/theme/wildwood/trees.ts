@@ -59,8 +59,8 @@ function canopy(b: Builder, list: readonly Clump[], far: number, lod: number, t:
 
 /** A trunk or bough along `path`: bark ridged at full detail, mossy and dark at the foot, lighter upward, flaring into the ground. */
 function limb(b: Builder, path: V[], r: number, lod: number, o: { bark?: RGB; taper?: number; flare?: number; moss?: number } = {}): void {
-  const n = lod >= 2 ? 5 : lod ? 7 : 12, bark = o.bark ?? BARK, taper = o.taper ?? 0.45, flare = o.flare ?? 0, moss = o.moss ?? 0;
-  sweep(b, path, circleSec(r, n), (t, m) => {
+  const n = lod >= 2 ? 4 : lod ? 7 : 12, bark = o.bark ?? BARK, taper = o.taper ?? 0.45, flare = o.flare ?? 0, moss = o.moss ?? 0;
+  sweep(b, lod >= 2 && path.length > 3 ? path.filter((_, i) => i !== 1) : path, circleSec(r, n), (t, m) => { // (the far tree stands for thousands of others: four sides and one bend fewer, under its crown, #247)
     const k = mulc(bark, (0.72 + 0.4 * smooth(0, 0.7, t)) * (lod || m % 2 ? 1.04 : 0.8));
     return moss ? mixc(k, mulc(C.moss, 0.9), clamp((1 - smooth(0.05, 0.55, t)) * moss * (0.5 + rnd(m, Math.round(t * 9))))) : k;
   }, { up: [0.02, 0, 1], round: 0.35, scale: (t) => (1 - taper * t) * (1 + flare * Math.exp(-t * 11)) });
