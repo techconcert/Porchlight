@@ -10,6 +10,7 @@ import { levelOfHit, vertexOfHit } from './grid/pick';
 import { SEA } from './grid/occupancy';
 import { liftTerrain } from './town/raise';
 import { createScene } from './render/scene';
+import { createArrival } from './render/arrival';
 import { createQuality, minGap } from './render/quality';
 import { attachPointer, buzz } from './input/pointer';
 import { createToolbar } from './ui/tools';
@@ -575,6 +576,8 @@ native?.attach({
 });
 /** The picker stays over the game until the town's first frame is drawn (R9-WP-05): until then there are only buttons on an empty page. */
 let uncover = intro?.done;
+/** The camera's settle into the town as the map lifts (#239); none without the map's zoom. Set up at the end, once the opening view stands. */
+let arrival: ReturnType<typeof createArrival> | null = null;
 intro?.progress(); // (the town is built)
 let lastNow = 0, ringTown: unknown = null, ringVersion = -1, warm = 0; // 0 shaders not asked for, 1 compiling, 2 ready
 /** The town whose building shaders have been asked for, and its stand-ins until the frame that warm-draws them and the whole scene (a new map brings a new town). */
@@ -606,6 +609,7 @@ view.renderer.setAnimationLoop((now) => {
   seaLife.update(now / 1000, 1 - Math.max(0, Math.min(1, (2.3 - light.sunI) / 1)), view.camera.position);
   refreshClock();
   view.controls.update();
+  arrival?.step(dtMs);
   view.followCamera(resting);
   // (#84) the season colours the town and dresses its people; lying snow turns showers into snowfall
   const season = seasonAt(sky.picks.season, days.tick(clock.hour));
@@ -687,7 +691,7 @@ view.renderer.setAnimationLoop((now) => {
     dropStandIns();
   }
   if (!photo.render()) { view.renderer.render(view.scene, view.camera); book.afterRender(); } // (#78)
-  if (uncover) { requestAnimationFrame(uncover); uncover = undefined; } // (one frame on, when that picture is on the screen)
+  if (uncover) { const done = uncover; requestAnimationFrame(() => done(arrival?.begin)); uncover = undefined; } // (one frame on, when that picture is on the screen)
 });
 
 /** Screen position (CSS px) of a vertex at height y; used by the browser verification script. */
@@ -730,8 +734,10 @@ if (kept) {
   view.controls.target.fromArray(t);
   view.controls.update();
 }
+if (intro?.zoom && !kept) arrival = createArrival(view.camera, view.controls, window); // (a view kept over a lost context is shown as it was)
 view.renderer.domElement.addEventListener('webglcontextlost', (e) => {
   e.preventDefault();
+  arrival?.end(true);
   view.renderer.setAnimationLoop(null);
   sessionStorage.setItem(CAM_KEY, JSON.stringify([view.camera.position.toArray(), view.controls.target.toArray()]));
   const url = new URL(location.href);

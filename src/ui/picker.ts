@@ -8,12 +8,14 @@ import { WORLDS, world, type World, type WorldId } from '../theme/registry';
 import { LAMP, showSplash } from './splash';
 import { addCss, el, openSheet } from './sheet';
 import { isReturning, lastWorld } from './worlds-flow';
+import { ARRIVE, moveEasing, zoomFor } from './arrival';
 import { GRID, areaPath, centre, fitMap, pickPicture, step, type Fit, type Picture } from './worldmap';
 
 const css = `
-#worlds { --ink: #3f2f49; --paper: #fff6e3; --edge: #c59a68; --ember: #ffc66b; position: fixed; inset: 0; z-index: 30; overflow: hidden; background: #6f9aa6; color: var(--ink); font: 600 .875rem/1.35 ui-rounded, 'SF Pro Rounded', system-ui, sans-serif; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; transition: opacity .4s ease-out; }
+#worlds { --ink: #3f2f49; --paper: #fff6e3; --edge: #c59a68; --ember: #ffc66b; position: fixed; inset: 0; z-index: 30; overflow: hidden; background: #6f9aa6; color: var(--ink); font: 600 .875rem/1.35 ui-rounded, 'SF Pro Rounded', system-ui, sans-serif; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; transition: opacity ${ARRIVE.fadeMs}ms ease-out; }
 #worlds.gone { opacity: 0; pointer-events: none; }
-#worlds .stage { position: absolute; transition: transform 1.1s cubic-bezier(.5, 0, .7, .4), opacity .5s; }
+#worlds .view { position: absolute; inset: 0; }
+#worlds .stage { position: absolute; transition: opacity .5s; }
 #worlds .stage > img, #worlds .stage > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 #worlds .stage > img { inset: auto; max-width: none; }
 #worlds .stage > img { transition: opacity .4s; }
@@ -137,8 +139,10 @@ export function showDetail(id: WorldId): void {
 export interface IntroResult {
   /** The world the player chose. */
   id: WorldId;
-  /** The town is on screen: fade the picker away. */
-  done: () => void;
+  /** The map zooms in (not with reduced motion): the game camera then settles in too. */
+  zoom: boolean;
+  /** The town is on screen: fade the picker away, once its zoom is over. `lifting` is called as it starts to fade. */
+  done: (lifting?: () => void) => void;
   /** A stage of the start is over: the fallback that lifts a stuck map counts from here again. */
   progress: () => void;
 }
@@ -146,7 +150,7 @@ export interface IntroResult {
 const svgEl = (tag: string, attrs: Record<string, string>) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
 
 /**
- * The start of a page (R9-WP-05): the map (under the splash when `full`), resolved with the chosen playable world once the player plays or continues. The map zooms into that land and stays up,
+ * The start of a page (R9-WP-05): the map (under the splash when `full`), resolved with the chosen playable world once the player plays or continues. The map comes down on that land and stays up,
  * showing the busy button, until `done()` is called once the town's first frame is drawn (or the start fails).
  */
 export async function runIntro(mode: 'picker' | 'full', painted?: () => void): Promise<IntroResult> {
@@ -181,7 +185,8 @@ export async function runIntro(mode: 'picker' | 'full', painted?: () => void): P
   txt.setAttribute('aria-live', 'polite');
   const panel = el('div', { className: 'panel' }, txt, go);
   const title = el('header', {}, mark, el('div', {}, el('h1', { textContent: 'Porchlight' }), el('p', { textContent: 'Choose a world' })));
-  const root = el('div', { id: 'worlds' }, stage, title, panel);
+  const view = el('div', { className: 'view' }, stage);
+  const root = el('div', { id: 'worlds' }, view, title, panel);
   root.setAttribute('role', 'region');
   root.setAttribute('aria-label', 'Choose a world');
   document.body.appendChild(root);
@@ -210,7 +215,25 @@ export async function runIntro(mode: 'picker' | 'full', painted?: () => void): P
     const p = pic!, half = labels.map((b) => (b.firstElementChild as HTMLElement).offsetWidth * 0.55); // (the chosen one is a tenth larger)
     fit = fitMap(p, vw, vh, panel.offsetHeight + parseFloat(getComputedStyle(panel).bottom) + 6, half, [title.offsetLeft + title.offsetWidth, title.offsetTop + title.offsetHeight]);
     Object.assign(stage.style, { left: `${fit.x}px`, top: `${fit.y}px`, width: `${p.w * fit.s}px`, height: `${p.h * fit.s}px` });
+    if (moving) { const t = moving.currentTime; moving.cancel(); moving = move(); moving.currentTime = t; } // (the window turned on the way down)
   };
+  /**
+   * The way down on the chosen land (#239), then a slow creep on. Transform only, so the compositor carries it on while the town's build blocks the page.
+   * No `will-change`: the browser then paints the layer for the size it ends at, not the size it starts at.
+   */
+  let moving: Animation | undefined;
+  function move(): Animation {
+    const vw = root.clientWidth, vh = root.clientHeight, z = zoomFor(pic!, fit, centre(pic!.places[GRID[at]!].area), vw, vh);
+    stage.style.transformOrigin = `${z.origin[0]}px ${z.origin[1]}px`;
+    view.style.transformOrigin = `${fit.x + z.origin[0] + z.dx}px ${fit.y + z.origin[1] + z.dy}px`;
+    const to = (k: number) => `translate(${z.dx}px, ${z.dy}px) scale(${z.scale * k})`;
+    const total = ARRIVE.moveMs + ARRIVE.driftMs;
+    return stage.animate([
+      { transform: 'translate(0px, 0px) scale(1)', easing: moveEasing(z.scale) },
+      { transform: to(1), offset: ARRIVE.moveMs / total },
+      { transform: to(1 + ARRIVE.drift) },
+    ], { duration: total, fill: 'forwards' });
+  }
   function select(i: number, o: { focus?: boolean; preview?: boolean } = {}): void {
     const changed = i !== at, w = worlds[i]!, d = areaPath(pic!.places[GRID[i]!].area);
     at = i;
@@ -238,34 +261,46 @@ export async function runIntro(mode: 'picker' | 'full', painted?: () => void): P
       history.replaceState(history.state, '', u.pathname + u.search + u.hash);
       root.classList.add('busy');
       go.textContent = 'Opening…';
-      const still = reduced();
+      const still = reduced(), start = performance.now();
       if (still) stage.style.opacity = '.35';
       else {
-        const [x, y] = centre(pic!.places[GRID[at]!].area);
-        stage.style.transformOrigin = `${x * fit.s}px ${y * fit.s}px`;
-        stage.style.transform = 'scale(2.4)';
+        moving = move();
+        for (const e of [svg, title, ...labels]) (e as HTMLElement).animate([{ opacity: getComputedStyle(e).opacity }, { opacity: 0 }], { duration: ARRIVE.clearMs, fill: 'forwards' });
       }
       // the zoom is under way (the compositor carries it on) before the game's long build blocks the page
-      window.setTimeout(() => resolve({ id: w.id, ...cover() }), still ? 120 : 650);
+      window.setTimeout(() => resolve({ id: w.id, zoom: !still, ...cover(still ? 0 : start + ARRIVE.moveMs) }), still ? 120 : ARRIVE.loadMs);
     };
-    /** Lifts the map off the game; also by itself if the start fails, the page goes to the background or no frame ever comes, so it cannot stay up. */
-    const cover = () => {
+    /**
+     * Lifts the map off the game, not before `arrived` (the end of the zoom); also by itself and at once if the start fails, the page goes to the background
+     * or no frame ever comes, so it cannot stay up.
+     */
+    const cover = (arrived: number) => {
       const gone = new AbortController(), { signal } = gone;
-      const done = () => {
+      let late = 0, wait = 0, then: (() => void) | undefined;
+      const lift = () => {
         if (signal.aborted) return;
         gone.abort();
         window.clearTimeout(late);
+        window.clearTimeout(wait);
         root.classList.add('gone');
-        window.setTimeout(() => root.remove(), 450);
+        if (arrived) view.animate([{ transform: 'scale(1)' }, { transform: `scale(${1 + ARRIVE.liftGrow})` }], { duration: ARRIVE.fadeMs, easing: 'ease-in', fill: 'forwards' });
+        then?.();
+        window.setTimeout(() => root.remove(), ARRIVE.fadeMs + 50);
       };
-      let late = 0;
+      const done = (lifting?: () => void) => {
+        if (signal.aborted) return lifting?.();
+        then = lifting;
+        window.clearTimeout(late); // (the town is up: only the zoom is left to wait for)
+        window.clearTimeout(wait);
+        wait = window.setTimeout(lift, Math.max(0, arrived - performance.now()));
+      };
       // Only a hang counts: the time starts over after each stage (a slow phone takes longer than this to build a town).
-      const progress = () => { window.clearTimeout(late); if (!signal.aborted) late = window.setTimeout(done, 15_000); };
+      const progress = () => { window.clearTimeout(late); if (!signal.aborted) late = window.setTimeout(lift, 15_000); };
       progress();
-      window.addEventListener('error', (e) => { if (e.error) done(); }, { signal }); // (not the browser's ResizeObserver notice)
-      window.addEventListener('unhandledrejection', done, { signal });
-      document.addEventListener('visibilitychange', () => { if (document.hidden) done(); }, { signal });
-      if (document.hidden) done();
+      window.addEventListener('error', (e) => { if (e.error) lift(); }, { signal }); // (not the browser's ResizeObserver notice)
+      window.addEventListener('unhandledrejection', lift, { signal });
+      document.addEventListener('visibilitychange', () => { if (document.hidden) lift(); }, { signal });
+      if (document.hidden) lift();
       return { done, progress };
     };
     let busy = false, hover = 0;

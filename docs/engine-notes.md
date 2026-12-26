@@ -63,3 +63,4 @@ How the shared engine behaves, for anyone changing it. What things should look l
 ## World picker
 - One painting, two compositions (wide and tall) with bleed, chosen by the window's shape; only that one is loaded and nothing scrolls. Positions, land outlines and the fitting are in `src/ui/worldmap.ts` (no DOM, unit tested), the screen in `src/ui/picker.ts`.
 - How to remake or extend the painting: [specs/world_map_creation_spec.md](specs/world_map_creation_spec.md).
+- Choosing a world comes down on its land (`src/ui/arrival.ts`, all the timings): a transform-only animation the compositor carries through the town's build, then a slow creep. The map lifts no earlier than the end of the move, and the game camera settles from further out into the opening view (`src/render/arrival.ts`, any input ends it). Reduced motion only fades.
