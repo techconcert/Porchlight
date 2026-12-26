@@ -209,7 +209,7 @@ function proxyOf(c: ShellCtx, k: ShellKit['roof']): BufferGeometry {
 }
 
 /** Shell triangles in one picture above which a town counts as packed: a generated or hand-built town draws about 0.2M (#250). */
-const PACKED_SHELLS = 550_000;
+const PACKED_SHELLS = 420_000;
 
 export function createShellView(scene: Scene, town: () => { wallColour: (v: number, level: number) => RGB3; doorSpots: () => { x: number; z: number; nx: number; nz: number; v: number; level: number; garage: boolean }[]; version: number }) {
   const kit = theme().build.shells!;
