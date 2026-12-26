@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { centreVertex } from './testing';
 import { buildGrid, locateVertex } from './grid';
 import { Occupancy } from './occupancy';
-import { levelOfHit, vertexOfHit } from './pick';
+import { levelOfHit, stackOnRay, vertexOfHit } from './pick';
 import { FLOOR_HEIGHT, GRID_RADIUS, GRID_SEED, LATTICE_EDGE, MAX_FLOORS, RELAX_ITERATIONS } from '../config';
 
 const g = buildGrid({ radius: GRID_RADIUS, seed: GRID_SEED, edge: LATTICE_EDGE, relaxIterations: RELAX_ITERATIONS });
@@ -68,5 +68,19 @@ describe('picking under a stilted gap (#43)', () => {
     expect(o.isShopCell(inner, 1)).toBe(true);
     expect(o.floors(inner)).toBe(4);
     expect(o.fillGap(inner, 1)).toBe(false);
+  });
+});
+
+describe('stackOnRay', () => {
+  it('finds a built stack by its cell, from above and from the side, and not the empty ground', () => {
+    const o = new Occupancy(g, MAX_FLOORS);
+    const x = g.positions[inner * 2]!, z = -g.positions[inner * 2 + 1]!, y = o.groundY(inner);
+    const down = { x: 0, y: -1, z: 0 }, slant = { x: Math.SQRT1_2, y: -Math.SQRT1_2, z: 0 };
+    expect(stackOnRay(g, o, { x, y: y + 5, z }, down, Infinity)).toBeNull();
+    o.addHouse(inner);
+    expect(stackOnRay(g, o, { x, y: y + 5, z }, down, Infinity)).toMatchObject({ v: inner, roof: true });
+    const h = y + FLOOR_HEIGHT / 2;
+    expect(stackOnRay(g, o, { x: x - 3, y: h + 3, z }, slant, Infinity)?.v).toBe(inner);
+    expect(stackOnRay(g, o, { x, y: y + 5, z }, down, 1)).toBeNull(); // (something nearer was hit)
   });
 });

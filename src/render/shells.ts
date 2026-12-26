@@ -229,6 +229,12 @@ export function createShellView(scene: Scene, town: () => { wallColour: (v: numb
   proxy.onBeforeShadow = () => proxy.geometry.setDrawRange(0, Infinity);
   proxy.onAfterShadow = () => proxy.geometry.setDrawRange(0, 0);
   group.add(proxy);
+  // Picking casts at the proxy too, and three.js keeps a raycast to the draw range, which is empty outside the shadow pass.
+  proxy.raycast = (ray, hits) => {
+    proxy.geometry.setDrawRange(0, Infinity);
+    Mesh.prototype.raycast.call(proxy, ray, hits);
+    proxy.geometry.setDrawRange(0, 0);
+  };
   const pools = [new Pool(solid, 0), ...(glass ? [new Pool(glass, 6)] : [])];
   for (const p of pools) { if (p.mesh.material === solid) p.mesh.receiveShadow = true; group.add(p.mesh); }
   const chunks = createChunks(pools, NEAR, MID, PACKED_SHELLS);

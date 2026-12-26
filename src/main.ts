@@ -6,7 +6,7 @@ import { breakIsland, raiseIsland } from './town/islands';
 import { bridgeShape, canBridge, gapOf, islandsOf, snapLanding, tieBridge } from './town/bridges';
 import { createSkyBridges } from './render/skybridge';
 import { createWorld } from './world';
-import { levelOfHit, vertexOfHit } from './grid/pick';
+import { levelOfHit, stackOnRay, vertexOfHit } from './grid/pick';
 import { SEA } from './grid/occupancy';
 import { liftTerrain } from './town/raise';
 import { createScene } from './render/scene';
@@ -408,6 +408,13 @@ function pick(clientX: number, clientY: number): number {
     }
     pickedY = 0; pickedLevel = 0;
     return w.grid.boundary[v] ? -1 : v;
+  }
+  // (Kelp's habitats are drawn outside these meshes: the ray finds them by their cells.)
+  const stack = domesView ? stackOnRay(grid, occ, ray.ray.origin, ray.ray.direction, hit?.distance ?? Infinity) : null;
+  if (stack) {
+    pickedY = stack.roof ? occ.floors(stack.v) * FLOOR_HEIGHT : stack.y - occ.groundY(stack.v);
+    pickedLevel = levelOfHit(pickedY, stack.roof ? 1 : 0);
+    return occ.buildable(stack.v) || occ.shallow(stack.v) ? stack.v : -1;
   }
   if (!hit) return -1;
   // Building hit: a wall or roof standing more than 0.3 above the ground under it (a slope is not a building).
