@@ -7,6 +7,7 @@
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
 import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
+import { TOWN_CHECK as CHECK } from './pagekit.mjs';
 
 const ALL = ['bay', 'hearthmoor', 'frostfjord', 'lantern', 'oasis', 'cloudrest', 'reddust', 'kelp', 'wildwood'];
 const PORT = +(process.env.PORT ?? 5183), OUT = (process.env.OUT ?? '/tmp/qa/random/').replace(/\/?$/, '/');
@@ -77,56 +78,6 @@ const BUILD = async ([seed, actions]) => {
   return { centre, actions, used, houses, roads, rivers, piers, levels: levels.size };
 };
 
-/** In the page: what is wrong with the town that stands. */
-const CHECK = async (centre) => {
-  const P = window.porchlight, { grid, occ, town, view } = P, pos = grid.positions, N = grid.vertexCount, out = {};
-  town.flush();
-  // NaN or infinity anywhere in what is drawn
-  let nan = 0;
-  view.scene.traverse((o) => {
-    const g = o.geometry, a = g?.attributes?.position; if (!a) return;
-    const n = Math.min(a.count, (g.drawRange.start + g.drawRange.count) || a.count);
-    for (const name of ['position', 'normal']) { const at = g.attributes[name]; if (!at?.array) continue; for (let i = 0; i < n * at.itemSize; i++) if (!Number.isFinite(at.array[i])) { nan++; break; } }
-  });
-  if (nan) out.nan = nan;
-  // open roof borders and floating parts in windows over the cluster
-  const M = await import('/src/qa/meshcheck.ts');
-  const w = { grid, occ, town, groundAt: (await import('/src/grid/terrain.ts')).makeGroundAt(grid, occ) };
-  const dist = (q) => Math.hypot(...[0, 1].map((c) => [0, 1, 2, 3].reduce((s, k) => s + pos[grid.quads[q * 4 + k] * 2 + c] / 4, 0) - pos[centre * 2 + c]));
-  const built = []; for (let q = 0; q < grid.quadCount; q++) if ([0, 1, 2, 3].some((k) => occ.floors(grid.quads[q * 4 + k]) > 0) && dist(q) < 9) built.push(q);
-  built.sort((x, y) => dist(x) - dist(y));
-  const inQuad = (q, x, y) => [0, 1, 2, 3].every((k) => { const u = grid.quads[q * 4 + k], v = grid.quads[q * 4 + (k + 1) % 4]; return (pos[v * 2] - pos[u * 2]) * (y - pos[u * 2 + 1]) - (pos[v * 2 + 1] - pos[u * 2 + 1]) * (x - pos[u * 2]) >= -1e-9; });
-  let roof = 0, floating = 0, windows = 0; const spots = [];
-  for (const q of built.filter((_, i) => i % 3 === 0).slice(0, 4)) {
-    const c = new M.Checker(M.buildSoup(w, M.windowOf(w, q), 0), w, (x, z) => inQuad(q, x, -z), { world: '', town: 0, win: q, tier: 0 }, 200);
-    c.edges(); c.floating(); windows++;
-    for (const f of c.out) {
-      if (f.check === 'floating' && f.size > 0.05) { floating++; spots.push({ check: 'floating', part: f.part, x: f.x, y: f.y, z: f.z, note: f.note }); }
-      if ((f.check === 'hole' || f.check === 'crack') && f.cls.endsWith('seethrough') && /^roof2:ROOF/.test(f.part) && f.size > 0.05) { roof++; spots.push({ check: 'roof-open', part: f.part, x: f.x, y: f.y, z: f.z, size: f.size }); }
-    }
-  }
-  out.windows = windows; if (roof) out.roofOpen = roof; if (floating) out.floating = floating; if (spots.length) out.spots = spots.slice(0, 6);
-  // a minute of the morning, when people set out: who is where
-  P.data.update(); P.clock.hour = 7.2; P.peds.reset(7.2);
-  const nearest = (x, y) => { let best = -1, d = Infinity; for (let v = 0; v < N; v++) { const e = (pos[v * 2] - x) ** 2 + (pos[v * 2 + 1] - y) ** 2; if (e < d) { d = e; best = v; } } return best; };
-  const nbrs = Array.from({ length: N }, () => new Set());
-  for (let q = 0; q < grid.quadCount; q++) for (let k = 0; k < 4; k++) { const x = grid.quads[q * 4 + k], y = grid.quads[q * 4 + (k + 1) % 4]; nbrs[x].add(y); nbrs[y].add(x); }
-  const way = (v) => occ.hasRoad(v) || occ.hasPier(v) || (occ.tubeMask?.(v) ?? 0) > 0;
-  const bad = { walker: [], car: [] }; let walkers = 0, cars = 0;
-  // The trodden paths from the sidewalk out to the work sites (town/sites.ts attachSites): a resident may walk these over open land, never over water, a river or a building.
-  const trodden = (p) => { const w = P.data.walks; return (P.data.sites ?? []).some((st) => (st.nodes ?? []).some((n) => { const ax = w.x[st.approach], ay = w.y[st.approach], dx = w.x[n] - ax, dy = w.y[n] - ay, t = Math.max(0, Math.min(1, ((p.x - ax) * dx + (p.y - ay) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(p.x - ax - dx * t, p.y - ay - dy * t) < 0.5; })); };
-  for (let s = 1; s <= 240; s++) {
-    const hour = 7.2 + s * 0.006;
-    P.data.update(); P.peds.update(hour, 0.25); P.traffic.update(0.25);
-    if (s % 40) continue;
-    for (const p of P.peds.walkers.values()) { if (p.state !== 'walk') continue; walkers++; if (!Number.isFinite(p.x + p.y + p.z)) { bad.walker.push('nan'); continue; } const v = nearest(p.x, p.y); if (!way(v) && ![...nbrs[v]].some(way) && !(occ.bridges?.length) && !(trodden(p) && grid.terrain[v] === 0 && !occ.hasRiver(v) && occ.floors(v) === 0)) bad.walker.push(v); }
-    for (const c of P.traffic.cars.values()) { if (c.state !== 'drive') continue; cars++; if (!Number.isFinite(c.x + c.y + c.z)) { bad.car.push('nan'); continue; } const v = nearest(c.x, c.y); if (!way(v) && !(occ.bridges?.length)) bad.car.push(v); }
-  }
-  out.walkers = walkers; out.cars = cars;
-  if (bad.walker.length) out.walkerOff = bad.walker.length;
-  if (bad.car.length) out.carOff = bad.car.length;
-  return out;
-};
 
 const FAULTS = ['errors', 'nan', 'roofOpen', 'floating', 'walkerOff', 'carOff'];
 const totals = [];

@@ -23,7 +23,8 @@ for s in range(0, len(files), per):
     sheet = Image.new('RGB', (COLS * (TW + PAD) + PAD, ROWS * (th + CAP + PAD) + PAD), (30, 30, 30))
     d = ImageDraw.Draw(sheet)
     for i, p in enumerate(chunk):
-        im = Image.open(p).convert('RGB').resize((TW, th), Image.LANCZOS)
+        im = Image.open(p).convert('RGB')
+        im.thumbnail((TW, th), Image.LANCZOS)  # (keeps the shape: a phone's picture stays upright)
         x, y = PAD + (i % COLS) * (TW + PAD), PAD + (i // COLS) * (th + CAP + PAD)
         sheet.paste(im, (x, y))
         d.text((x + 2, y + th + 4), os.path.basename(p)[:-4], fill=(235, 235, 235), font=font)

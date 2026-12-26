@@ -3,6 +3,7 @@
 // `node e2e/r16-soak.mjs`; WORLDS=bay,kelp,lantern, CYCLES=3 per world, or MINUTES=20 for the whole session (shared between the worlds); PORT, CHROME_PATH.
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
+import { keepsGrowing } from './pagekit.mjs';
 
 const port = Number(process.env.PORT ?? 5196), worlds = (process.env.WORLDS ?? 'bay,kelp,lantern').split(',');
 const cycles = Number(process.env.CYCLES ?? 3), perWorld = process.env.MINUTES ? (Number(process.env.MINUTES) * 60_000) / worlds.length : 0;
@@ -102,7 +103,7 @@ try {
     // The first cycle warms up (shaders, pools, the town itself). Growth is steady when no later cycle comes back down and the sum is more than noise.
     const later = rows.slice(1);
     for (const [key, slack] of [['heap', 8], ['geometries', 8], ['textures', 2], ['programs', 2]]) {
-      const v = later.map((r) => r[key]), grew = v.length > 1 && v.every((x, i) => !i || x >= v[i - 1]) && v.at(-1) - v[0] > slack;
+      const v = later.map((r) => r[key]), grew = keepsGrowing(v, slack);
       check(`${id}: ${key} does not keep growing`, !grew, v.map((x) => Math.round(x)).join(' '));
     }
   }

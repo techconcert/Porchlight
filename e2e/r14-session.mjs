@@ -6,6 +6,7 @@
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
 import { mkdirSync } from 'node:fs';
+import { AIM, LAYOUT } from './pagekit.mjs';
 
 const ALL = ['bay', 'hearthmoor', 'frostfjord', 'lantern', 'oasis', 'cloudrest', 'reddust', 'kelp', 'wildwood'];
 const PORT = +(process.env.PORT ?? 5183), OUT = (process.env.OUT ?? '/mnt/project-files/r14/restart/qa/').replace(/\/?$/, '/');
@@ -17,48 +18,6 @@ const server = await createServer({ server: { port: PORT, strictPort: true, watc
 await server.listen();
 const browser = await chromium.launch({ ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' }), args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 let failed = 0;
-
-/** In the page: the screen point where the current tool picks vertex v (the ground, or the top of what stands there), and nothing else would take the tap. */
-const AIM = ([v, level]) => {
-  const P = window.porchlight, { grid, occ, config, view } = P, dom = view.renderer.domElement;
-  view.camera.updateMatrixWorld();
-  const g = occ.groundY(v), f = occ.floors(v), H = config.FLOOR_HEIGHT;
-  const heights = level === 'ground' || !f ? [g + 0.02, g + 0.1] : [g + f * H, g + f * H + 0.1, g + (f - 0.5) * H, g + f * H + 0.25, g + 0.3];
-  const x0 = grid.positions[v * 2], y0 = grid.positions[v * 2 + 1], S = config.LATTICE_EDGE / 2;
-  for (const h of heights) for (const [dx, dy] of [[0, 0], [0.2, 0], [-0.2, 0], [0, 0.2], [0, -0.2], [0.3, 0.3], [-0.3, -0.3]]) {
-    const p = new P.V3(x0 + dx * S, h, -(y0 + dy * S)).project(view.camera);
-    if (p.z > 1) continue;
-    const r = dom.getBoundingClientRect(), x = Math.round(((p.x + 1) / 2) * r.width + r.left), y = Math.round(((1 - p.y) / 2) * r.height + r.top);
-    if (document.elementFromPoint(x, y) !== dom || P.follow.residentAt(x, y) >= 0) continue;
-    if (P.pick(x, y) === v) return [x, y];
-  }
-  return null;
-};
-
-/** In the page: what is wrong with the panels as they stand. */
-const LAYOUT = () => {
-  const vw = window.innerWidth, vh = window.innerHeight, out = [], shown = (e) => { const s = getComputedStyle(e); return !e.hidden && s.display !== 'none' && s.visibility !== 'hidden' && +s.opacity > 0.1 && e.getBoundingClientRect().width > 0; };
-  const panels = ['#tools', '#colours', '#levels', '#clock', '#morebtn', '#follow', '#idea'].map((s) => [s, document.querySelector(s)]).filter(([, e]) => e && shown(e));
-  const off = (r) => r.left < -1 || r.top < -1 || r.right > vw + 1 || r.bottom > vh + 1;
-  for (const [s, e] of [...panels, ...['#menu', '#sheet', '#skypanel', '#photobar'].map((s) => [s, document.querySelector(s)]).filter(([, e]) => e && shown(e))]) {
-    const r = e.getBoundingClientRect();
-    if (off(r)) out.push(`${s} off screen [${r.left | 0},${r.top | 0},${r.right | 0},${r.bottom | 0}]`);
-  }
-  for (let i = 0; i < panels.length; i++) for (let j = i + 1; j < panels.length; j++) {
-    const a = panels[i][1].getBoundingClientRect(), b = panels[j][1].getBoundingClientRect();
-    if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2) out.push(`${panels[i][0]} overlaps ${panels[j][0]}`);
-  }
-  const over = ['#menu.open', '#sheet', '#skypanel:not([hidden])'].some((s) => document.querySelector(s));
-  if (!over) for (const [s, e] of panels) for (const b of e.matches('button') ? [e] : e.querySelectorAll('button')) {
-    if (!shown(b)) continue;
-    const r = b.getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-    if (off(r)) out.push(`${s} button "${b.textContent || b.title}" off screen`);
-    else if (!hit || !(b === hit || b.contains(hit))) out.push(`${s} button "${b.textContent || b.title}" covered by ${hit?.id || hit?.tagName}`);
-  }
-  if (document.documentElement.scrollWidth > vw + 1) out.push('page scrolls sideways');
-  if ([...document.querySelectorAll('button')].some((b) => /undo/i.test(b.textContent + b.title))) out.push('an undo button appeared: add it to this script');
-  return out;
-};
 
 async function session(world, vp) {
   const t0 = Date.now();
