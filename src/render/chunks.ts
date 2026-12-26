@@ -165,7 +165,7 @@ export function createChunks(pools: Pool[], near: number, mid: number, packed: n
   }
 
   /** Build what is missing until `ms` have passed (at least one thing): changed pieces first, then the middle and far levels, then the near one; nearest first, in view first. */
-  function work(ms: number): void {
+  function work(ms: number, opening = false): void {
     const end = performance.now() + ms;
     if (plan) {
       for (;;) {
@@ -178,7 +178,7 @@ export function createChunks(pools: Pool[], near: number, mid: number, packed: n
     for (const r of recs.values()) {
       const t = wantTier(r, ring), d = seen ? r.p.box.distanceToPoint(eye) + (frustum.intersectsBox(r.p.box) ? 0 : 1000) : 0;
       if (r.stale) queue.push([d - 1e6, r, t]);
-      for (const l of [1, 2] as const) if (!r.levels[l] && !(r.stale && l === t)) queue.push([d + l * 1e4, r, l]);
+      for (const l of (opening ? [1] : [1, 2]) as (1 | 2)[]) if (!r.levels[l] && !(r.stale && l === t)) queue.push([d + l * 1e4, r, l]);
       if (t === 0 && !r.levels[0] && !r.stale) queue.push([d, r, 0]);
     }
     queue.sort((a, b) => a[0] - b[0]);
@@ -223,7 +223,8 @@ export function createChunks(pools: Pool[], near: number, mid: number, packed: n
     /** The town changed: `steps` plans the new pieces. Onto an empty map they are built whole; an edit is taken up over the next frames. */
     set(steps: Generator<void, Piece[]>): void {
       plan = steps;
-      work(recs.size ? AT_EDIT : Infinity);
+      // (onto an empty map only the middle level at once: the far one, and the near one, follow over the next frames)
+      if (recs.size) work(AT_EDIT); else work(Infinity, true);
     },
     update(at: Vector3, view: Frustum): void {
       eye.copy(at); frustum.copy(view); seen = true;
