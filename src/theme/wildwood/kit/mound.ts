@@ -65,8 +65,13 @@ function patch(K: Kit, x: number, y: number, fz: (x: number, y: number) => numbe
 /** Small flat things strewn on the ground (dry leaves, straw, feathers, nut shells): pointed diamonds, lying just over the earth patches (`patch`, up to 0.02). */
 function strew(K: Kit, x: number, y: number, fz: (x: number, y: number) => number, rad: number, n: number, L: number, slot: number, tone: number, id: number): void {
   for (let i = 0; i < (thin ? n / 4 : K.mid ? n / 2 : n); i++) {
-    const a = i * 2.39996 + id, q = rad * Math.sqrt((i + 0.5) / n) * (0.7 + 0.6 * rnd(id, i + 5)), px = x + Math.cos(a) * q, py = y + Math.sin(a) * q, z = fz(px, py) + 0.021 + 0.004 * rnd(id, i + 9), t = rnd(id, i + 13) * 6.28, l = L * (thin ? 2 : 1), c = Math.cos(t) * l, s = Math.sin(t) * l, tn = tone * (0.8 + 0.4 * rnd(id, i + 17));
-    K.quad([px - c, py - s, z], [px + s * 0.45, py - c * 0.45, z + 0.008], [px + c, py + s, z], [px - s * 0.45, py + c * 0.45, z + 0.008], slot, [0, 0, 1], [tn, tn, tn * 1.1, tn]);
+    const a = i * 2.39996 + id, q = rad * Math.sqrt((i + 0.5) / n) * (0.7 + 0.6 * rnd(id, i + 5)), px = x + Math.cos(a) * q, py = y + Math.sin(a) * q, lift = 0.021 + 0.004 * rnd(id, i + 9), t = rnd(id, i + 13) * 6.28, l = L * (thin ? 2 : 1), c = Math.cos(t) * l, s = Math.sin(t) * l, tn = tone * (0.8 + 0.4 * rnd(id, i + 17));
+    // (every corner lies on the ground under it; a leaf past the half cell round its own vertex would hang where that ground falls away, so it is left out, #253)
+    const flat: [number, number, number][] = [[px - c, py - s, 0], [px + s * 0.45, py - c * 0.45, 0.008], [px + c, py + s, 0], [px - s * 0.45, py + c * 0.45, 0.008]];
+    const vx = Math.round(x / QUAD) * QUAD, vy = Math.round(y / QUAD) * QUAD;
+    if (flat.some(([u, v]) => Math.abs(u - vx) > 0.5 * QUAD || Math.abs(v - vy) > 0.5 * QUAD || u < 0 || v < 0 || u > QUAD || v > QUAD)) continue;
+    const [p0, p1, p2, p3] = flat.map(([u, v, h]): V3 => [u, v, fz(u, v) + lift + h]) as [V3, V3, V3, V3];
+    K.quad(p0, p1, p2, p3, slot, [0, 0, 1], [tn, tn, tn * 1.1, tn]);
   }
 }
 /** A boulder: a smooth lumpy stone dark at the foot, with a moss cap that hugs its crown. */
