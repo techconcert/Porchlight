@@ -19,7 +19,7 @@ type Clump = readonly [number, number, number, number];
  * so it shades as one mass. The far level draws the first `far` clumps, a little bigger, with few faces.
  */
 function canopy(b: Builder, list: readonly Clump[], far: number, lod: number, t: Tones, seed: number, squash = 0.82): void {
-  const n = lod >= 2 ? far : list.length, grow = lod >= 2 ? 1.12 : 1, rows = lod >= 2 ? 4 : lod ? 5 : 8, cols = lod >= 2 ? 6 : lod ? 9 : 13;
+  const n = lod >= 2 ? far : list.length, grow = lod >= 2 ? 1.12 : 1, rows = lod >= 2 ? 3 : lod ? 5 : 8, cols = lod >= 2 ? 6 : lod ? 9 : 13;
   let y0 = 1e9, y1 = -1e9, cx = 0, cy = 0, cz = 0;
   for (const [x, y, z, r] of list) { y0 = Math.min(y0, y - r * squash); y1 = Math.max(y1, y + r * squash); cx += x / list.length; cy += y / list.length; cz += z / list.length; }
   const mid: V = [cx, cy - (y1 - y0) * 0.12, cz], was = b.leaf;
