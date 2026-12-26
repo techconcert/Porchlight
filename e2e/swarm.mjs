@@ -180,6 +180,8 @@ async function session(browser, base, tester, world, round) {
   const t0 = Date.now(), setup = setupOf(tester, world, round), rng = rngOf(`play|${tester.id}|${world}|${round}`);
   const rec = { tester: tester.id, group: tester.group, world, round, setup, seconds: 0, actions: [], findings: [], metrics: {}, code: '', pictures: [] };
   const name = `t${String(tester.id).padStart(2, '0')}-${world}-r${round}`;
+  // (the setup is in every picture's name, which is its caption on a contact sheet)
+  const tag = (hour) => `${name}-${hour}h-${setup.weather}-${setup.season}-${setup.town}-${setup.width}x${setup.height}`;
   let context, page, cdp, after = 'load', errors = [], lost = 0, worstTaken = false, expectDialog = false;
   const log = (s) => { if (process.env.VERBOSE) console.log(`   ${((Date.now() - t0) / 1000).toFixed(1)}s ${s}`); };
   const find = async (kind, sig, detail) => {
@@ -193,15 +195,51 @@ async function session(browser, base, tester, world, round) {
   const report_ = async (found) => { for (const f of found) await find(...f); };
   const ev = (fn, arg) => page.evaluate(fn, arg);
   const frames = (n = 2) => ev((n) => new Promise((r) => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); }), n);
-  const picture = async (label) => {
-    const path = `${PICS}/${name}-${label}.jpg`;
+  const picture = async (label, hour = setup.hour) => {
+    const path = `${PICS}/${tag(hour)}-${label}.jpg`;
     try {
-      await page.evaluate(() => { window.porchlight?.town.flush(); window.__draw = true; return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); });
+      // (no GL draw ran until now, so the shadow map is asked for again)
+      await page.evaluate(() => { const P = window.porchlight; P?.town.flush(); if (P) P.renderer.shadowMap.needsUpdate = true; window.__draw = true; return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); });
       await page.evaluate(() => { window.__draw = false; });
-      await page.screenshot({ path, type: 'jpeg', quality: 55, scale: 'css', timeout: 30000 });
+      for (const quality of [60, 45, 32, 20]) if ((await page.screenshot({ path, type: 'jpeg', quality, scale: 'css', timeout: 60000 })).length < 150_000) break;
       rec.pictures.push(path);
       return path;
     } catch (e) { log(`picture failed: ${String(e).split('\n')[0]}`); return undefined; }
+  };
+
+  /** Every vertex with something on it: [v, weight]. */
+  const standing = () => ev(() => { const { occ, grid, planted, fields } = window.porchlight, out = []; for (let v = 0; v < grid.vertexCount; v++) { const w = occ.floors(v) > 0 ? 3 : +(occ.hasRoad(v) || occ.hasRiver(v) || occ.hasPier(v)) || (planted.has(v) || fields.has(v) ? 0.3 : 0); if (w) out.push([v, w]); } return out; });
+  /** The pictures a person judges: the game's own opening tilt and distance over what this tester built (or else the town), at the session's hour, weather and season, with the interface as it is. */
+  const shots = async (opening, start) => {
+    const now = await standing(), had = new Set(start.map(([v]) => v)), added = now.filter(([v]) => !had.has(v));
+    const centre = await ev((l) => {
+      const { grid } = window.porchlight, at = (v) => [grid.positions[v * 2], grid.positions[v * 2 + 1]];
+      let best = null, score = -1;
+      for (const [v] of l) { const [x, y] = at(v), n = l.reduce((s, [u, w]) => s + (Math.hypot(at(u)[0] - x, at(u)[1] - y) < 4 ? w : 0), 0); if (n > score) { best = v; score = n; } }
+      return best;
+    }, added.length ? added : now);
+    const settle = async (hour) => {
+      await ev(([hour, w, s]) => { const P = window.porchlight; P.sky.picks.weather = w; P.sky.picks.season = s; P.clock.hour = hour; P.peds.reset(hour); P.clock.speed = 1; }, [hour, setup.weather, setup.season]);
+      await page.waitForTimeout(4000); // (rain, fog and snow ease in; people set out)
+      await ev((hour) => { const P = window.porchlight; P.clock.speed = 0; P.clock.hour = hour; }, hour);
+    };
+    /** `far` scales the opening distance; `pitch` (below level) replaces the opening tilt. */
+    const view = (far, pitch) => ev(([centre, opening, touch, far, pitch]) => {
+      const P = window.porchlight, { grid, occ, view } = P, T = view.controls.target;
+      const [ox, oy, oz] = opening.off, flat = Math.hypot(ox, oz), len = Math.hypot(flat, oy), tilt = pitch ?? Math.atan2(oy, flat);
+      const d = pitch === undefined ? Math.min(view.controls.maxDistance, len * far * (touch ? innerHeight / opening.h : 1)) : 6.5;
+      view.follow.on = true;
+      if (centre === null) T.set(0, 0, 0); else T.set(grid.positions[centre * 2], occ.groundY(centre), -grid.positions[centre * 2 + 1]);
+      view.camera.position.set(T.x + (ox / flat) * Math.cos(tilt) * d, T.y + Math.sin(tilt) * d, T.z + (oz / flat) * Math.cos(tilt) * d);
+      view.controls.update(); view.camera.updateMatrixWorld();
+    }, [centre, opening, setup.touch, far, pitch]);
+    const take = async (label, far, pitch, hour) => { await view(far, pitch); await frames(40); await picture(label, hour); };
+    const judged = ['critic', 'inspector'].includes(tester.group);
+    await settle(setup.hour);
+    await take('play', 1);
+    if (judged) { await take('street', 1, 0.25); await take('far', 2.2); }
+    if (tester.group === 'inspector') { await settle(22); await take('night', 1, undefined, 22); }
+    await ev(() => { window.porchlight.clock.speed = 1; });
   };
 
   const open = async () => {
@@ -396,7 +434,7 @@ async function session(browser, base, tester, world, round) {
         await zoom(dir, setup.touch ? 6 : 14); await page.waitForTimeout(300);
         const c = await ev(() => { const { view } = window.porchlight; const d = view.camera.position.distanceTo(view.controls.target); return { d, min: view.controls.minDistance, max: view.controls.maxDistance, y: view.camera.position.y }; });
         if (!(c.d >= c.min * 0.9 && c.d <= c.max * 1.1 && c.y > 0)) await find('zoom-limit', `camera out of its limits zooming ${dir < 0 ? 'in' : 'out'}`, JSON.stringify(c));
-        if (tester.group === 'inspector' && rng() < 0.3) await picture(dir < 0 ? 'near' : 'far');
+        if (tester.group === 'inspector' && rng() < 0.3) await picture(dir < 0 ? 'zoomin' : 'zoomout');
       }
       await zoom(-1, 3);
     },
@@ -650,12 +688,14 @@ async function session(browser, base, tester, world, round) {
     }
     rec.metrics.load = +((Date.now() - t0) / 1000).toFixed(1);
     toolList = await tools();
+    const opening = await ev(() => { const { view } = window.porchlight; return { off: view.camera.position.clone().sub(view.controls.target).toArray(), h: innerHeight }; });
     await layout('start');
     await ev((s) => { const P = window.porchlight; P.resetMap(s); }, setup.seed);
     if (setup.town === 'generate') await ev((s) => window.porchlight.generate(s), setup.seed % 4096);
     else if (setup.town !== 'empty') { await ({ dense: denseTown, river: riverTown, village: villageTown })[setup.town](page); }
     await ev((h) => { const P = window.porchlight; P.clock.hour = h; P.share.changed(); }, setup.hour);
     await frames(4);
+    const start = await standing();
     // the weighted pick of this tester's habits
     const mix = Object.entries(tester.mix).filter(([k]) => ACTIONS[k]), total = mix.reduce((s, [, w]) => s + w, 0);
     for (let i = 0; i < tester.n; i++) {
@@ -682,13 +722,19 @@ async function session(browser, base, tester, world, round) {
     // ---- the checks of every session
     after = 'end checks';
     await clear();
+    log('phase freeze');
     await report_(await freezeFindings(page));
     const info = await ev(async () => { const P = window.porchlight, R = P.renderer; let calls = 0, triangles = 0; for (let i = 0; i < 3; i++) { R.shadowMap.needsUpdate = true; await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); calls = Math.max(calls, R.info.render.calls); triangles = Math.max(triangles, R.info.render.triangles); } return { calls, triangles, geometries: R.info.memory.geometries, textures: R.info.memory.textures }; });
     Object.assign(rec.metrics, info);
     if (info.calls > LIMITS.calls) await find('over-budget', `draw calls over ${LIMITS.calls}`, `${info.calls} calls, ${setup.town} town`);
     if (info.triangles > LIMITS.triangles) await find('over-budget', 'triangles over 1.0M', `${info.triangles}, ${setup.town} town`);
+    log('phase budget');
     const centre = (await spots(BUILT, -1, 1))[0] ?? (await spots('return true;', -1, 1))[0];
+    log('phase pictures');
+    await shots(opening, start);
+    log('phase pre-town');
     await report_(await townFindings(page, centre, world));
+    log('phase pre-stuck');
     await report_(await stuckFindings(page));
     if (tester.cycle) {
       const { rows, found } = await growthFindings(page, cdp);
@@ -716,10 +762,6 @@ async function session(browser, base, tester, world, round) {
         }
       }
     }
-    // the normal play view (the opening distance, over the town)
-    await lookAt(centre, ['critic', 'inspector'].includes(tester.group) ? 2.6 : 2);
-    await frames(2);
-    await picture('play');
     // round trip and reload
     const c = await code();
     rec.code = c;
