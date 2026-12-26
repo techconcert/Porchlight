@@ -28,7 +28,7 @@ const cars = [0xe8f4f6, 0xd8a050, 0x2e7d7a, 0xe8837a];
 
 const colours = {
   ...bp,
-  sky: 0x3a8fa0, water: 0x2a7a8a, hover: KH.glow, roofs: [0x34424c, 0x1c5c62, 0x8a4a38],
+  sky: 0x3a8fa0, water: 0x2a7a8a, hover: KH.lamp, roofs: [0x34424c, 0x1c5c62, 0x8a4a38],
   timber: KH.steel, beam: 0x2e3a42, plank: 0x8a9a94, stone: 0x6a7a78, mortar: 0x2e3a42, stones,
   iron: 0x2e3a42, rib: KH.brass, trim: 0x34424c, glass: 0xf0a640, door: 0x1f5f66, garage: 0x2e7d7a, shutter: 0x3e4a52, chimney: KH.steel,
   leaf: KH.kelp, awning: KH.coral, bay: KH.sand, lamp: 0xffc468, // (portholes glow warm amber: day softly, night strongly)
