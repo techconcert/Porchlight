@@ -46,7 +46,7 @@ export const keeps: KeepsText = {
   },
   tags: {
     button: { hint: 'Names and signs: tap a house to name it, a shop to pick its sign', icon: svg('<path d="M4 4h7l9 9-7 7-9-9z"/><circle cx="8.5" cy="8.5" r="1.4"/>') },
-    title: 'Names and signs', sign: 'Shop sign', auto: 'Auto', name: 'House name', placeholder: 'e.g. Honeysuckle', save: 'Save', nothing: 'Tap a house or a shop',
+    title: 'Names and signs', sign: 'Shop sign', auto: 'Auto', name: 'House name', placeholder: 'e.g. Honeysuckle', save: 'Save',
     nobody: 'Nobody has moved in yet',
     story: {
       early: '{who} leaves for work around {out}',

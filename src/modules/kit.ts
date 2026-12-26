@@ -246,7 +246,6 @@ export const SLOT = {
 } as const;
 /** The sand mix f (0..1) a vertex of a MEADOW, BANKMIX or BANKWET triangle carries in its baked shade, and the shade that carries it. Linear, so subdividing and refining a template keep it right. */
 export const sandMix = (shade: number): number => Math.min(1, Math.max(0, shade - 1));
-export const mixShade = (f: number): number => 1 + f;
 
 /** Stone palette (docs/visual-guide.md, "Stone"): the slots of the tones, cool first; colours in the theme palette `stones`. */
 export const STONE_SLOTS: readonly number[] = [SLOT.STONE, SLOT.STONE1, SLOT.STONE2, SLOT.STONE3, SLOT.STONE4, SLOT.STONE5];

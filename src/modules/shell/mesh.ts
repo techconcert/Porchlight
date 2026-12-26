@@ -1,5 +1,5 @@
 // Kit v2 shell helpers (M0): an indexed triangle mesh with closedness and winding checks, prisms, outline sweeps and tube sweeps. World space (x, y up, z).
-import { area2, ccw, earClip, mitre, type V2 } from './poly';
+import { ccw, earClip, mitre, type V2 } from './poly';
 
 export type V3 = [number, number, number];
 
@@ -93,4 +93,3 @@ export function tubeSweep(path: readonly V3[], radius: number, sides = 8, closed
   return outward(m);
 }
 
-export { area2 };

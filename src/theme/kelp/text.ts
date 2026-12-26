@@ -43,7 +43,7 @@ export const keeps: KeepsText = {
   },
   tags: {
     ...bayKeeps.tags,
-    title: 'Names and signs', name: 'Habitat name', placeholder: 'e.g. Pearl House', nothing: 'Tap a habitat or a workshop',
+    title: 'Names and signs', name: 'Habitat name', placeholder: 'e.g. Pearl House',
     story: {
       ...bayKeeps.tags.story,
       'work-drive': '{who} is piloting a sub to work', 'home-drive': '{who} is piloting a sub home',

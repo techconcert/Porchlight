@@ -1,5 +1,5 @@
 // Shared by the period worlds' open sea (R10): the plank-and-pile jetty of the ferry landing, and small helpers. The Bay keeps its own (theme/bay/ferry.ts).
-import { Builder, RGB, V, circleSec, col, mulc, rnd, roundRect, sweep } from './geo';
+import { Builder, RGB, circleSec, mulc, rnd, roundRect, sweep } from './geo';
 
 /** A timber landing: uneven planks laid across heavy beams, thick piles with irregular tops, a mooring post at the sea end. x = 0 on the beach, deck top at y = 0, piles `depth` down. */
 export function timberJetty(b: Builder, length: number, depth: number, plank: RGB, pile: RGB, seed = 1): void {
@@ -17,5 +17,3 @@ export function timberJetty(b: Builder, length: number, depth: number, plank: RG
     sweep(b, [[x, -depth, s * 0.66], [x, top, s * 0.66]], circleSec(i === bays ? 0.13 : 0.11, 7), (t) => mulc(pile, 0.85 + 0.2 * t), { up: [1, 0, 0], full: true, round: 0.35 });
   }
 }
-export const wood = (hex: number): RGB => col(hex);
-export type { V };

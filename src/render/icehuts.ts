@@ -1,4 +1,4 @@
-import { Mesh, MeshLambertMaterial, type BufferGeometry } from 'three';
+import { MeshLambertMaterial, type BufferGeometry } from 'three';
 import { Builder, col, mulc, roundRect, sweep, rnd } from '../theme/geo';
 import { SEA_Y } from '../config';
 import type { Grid } from '../grid/grid';
@@ -29,4 +29,3 @@ export function iceHutGeometry(grid: Grid, max = 7): BufferGeometry | null {
 }
 
 export const iceHutMaterial = () => new MeshLambertMaterial({ vertexColors: true });
-export type IceHutMesh = Mesh;

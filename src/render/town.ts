@@ -1,4 +1,4 @@
-import { BufferGeometry, Color, DataTexture, Float32BufferAttribute, Group, NearestFilter, RedFormat, Mesh, MeshLambertMaterial, Vector2, Vector4, type Scene } from 'three';
+import { BufferGeometry, Color, DataTexture, Float32BufferAttribute, Group, NearestFilter, RedFormat, Mesh, MeshLambertMaterial, Vector2, type Scene } from 'three';
 import type { Grid } from '../grid/grid';
 import { SEA, type Occupancy } from '../grid/occupancy';
 import type { Template } from '../modules/kit';
@@ -126,7 +126,6 @@ export class Town {
   private near!: [NearMesh, NearMesh];
   private tierData: Uint8Array<ArrayBuffer> = new Uint8Array(0);
   private tierTex!: DataTexture;
-  private tints!: { value: Vector4 }[];
   private pinned: number | null = null;
   private assignCam = { x: 1e9, y: 0, z: 0 };
   private assignDirty = true;
@@ -149,7 +148,7 @@ export class Town {
     this.occTex.needsUpdate = true;
     this.glow.uOcc.value = this.occTex;
     this.glow.uOccN.value.set(OCC_WIDTH, occRows);
-    patchTownMaterial(this.material, this.glow, null, { value: new Vector4(0, 0, 0, 0) }); // (a zero tint: the popping cells then share the near meshes' shader; `new Vector4()` has w = 1, which paints them black)
+    patchTownMaterial(this.material, this.glow, null);
     this.slots = occ.maxFloors + 2; // ground slot + levels 0..maxFloors (top level is the roof)
     const byKey = new Map<string, Chunk>();
     this.chunkOf = new Array<number>(grid.quadCount);
@@ -711,10 +710,9 @@ export class Town {
     this.tierTex.needsUpdate = true;
     this.glow.uTier.value = this.tierTex;
     this.glow.uTierN.value = Q + 1;
-    this.tints = [0, 1, 2].map(() => ({ value: new Vector4(0, 0, 0, 0) }));
-    const tex = TIER_MODE === 'texture', mat = (clip: number | null, tint: { value: Vector4 }) => { const m = new MeshLambertMaterial({ vertexColors: true }); patchTownMaterial(m, this.glow, clip, tint); return m; };
-    const m0 = mat(null, this.tints[0]!), m1 = mat(null, this.tints[1]!);
-    this.chunkMat = mat(tex ? 0.25 : null, this.tints[2]!);
+    const tex = TIER_MODE === 'texture', mat = (clip: number | null) => { const m = new MeshLambertMaterial({ vertexColors: true }); patchTownMaterial(m, this.glow, clip); return m; };
+    const m0 = mat(null), m1 = mat(null);
+    this.chunkMat = mat(tex ? 0.25 : null);
     // Shadows come from the far copy (cheapest geometry, a whole silhouette) everywhere; only in chunk mode, where a finer chunk hides its far copy, do the near meshes cast.
     this.near = [new NearMesh(m0, !tex), new NearMesh(m1, !tex)];
     this.group.add(this.near[0].mesh, this.near[1].mesh);
@@ -905,11 +903,6 @@ export class Town {
   /** Tier of each quad column shown now and wanted (debug and tests). */
   get tiers(): { shown: Uint8Array; want: Uint8Array } { return { shown: this.qTier, want: this.qWant }; }
 
-  /** Colour the town by tier: 0 red, 1 yellow, 2 blue (flat tint over the shading). */
-  tierDebug(on: boolean): void {
-    const cols = [[1, 0.2, 0.15], [1, 0.85, 0.15], [0.25, 0.5, 1]];
-    this.tints.forEach((t, i) => t.value.set(cols[i]![0]!, cols[i]![1]!, cols[i]![2]!, on ? 0.55 : 0));
-  }
 
   /** The shop signs the player picked, by vertex (#74); call `resign` after changing them. */
   readonly signs = new Map<number, number>();

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MeshLambertMaterial, Scene, ShaderLib, ShaderMaterial, Vector4, type Material, type Mesh } from 'three';
+import { MeshLambertMaterial, Scene, ShaderLib, ShaderMaterial, type Material, type Mesh } from 'three';
 import { buildGrid } from '../grid/grid';
 import { GRID_RADIUS, LATTICE_EDGE } from '../config';
 import { createSea } from './sea';
@@ -27,7 +27,7 @@ const check = (m: Material) => {
 
 describe('patched shaders declare nothing twice', () => {
   it('town materials', () => {
-    for (const [clip, tint] of [[null, null], [0.25, { value: new Vector4() }]] as const) { const m = new MeshLambertMaterial(); patchTownMaterial(m, {}, clip, tint); check(m); }
+    for (const clip of [null, 0.25]) { const m = new MeshLambertMaterial(); patchTownMaterial(m, {}, clip); check(m); }
   });
   it('shore, seabed and sea', () => {
     const scene = new Scene(), bed = new MeshLambertMaterial();

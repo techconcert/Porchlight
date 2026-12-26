@@ -226,12 +226,10 @@ export class SiteCrew {
   private byKey = new Map<number, SiteWorker>();
   private slots = new Map<number, { spot: PlacedSpot; kind: number }>();
   private picks: (SiteAct | undefined)[] = [];
-  private sites: readonly Site[] = [];
 
   get active(): boolean { return this.slots.size > 0; }
 
   setSites(sites: readonly Site[]): void {
-    this.sites = sites;
     this.slots.clear();
     for (const s of sites) for (const p of s.spots) this.slots.set(p.id, { spot: p, kind: s.kind });
     for (const [k, w] of this.byKey) if (!this.slots.has(slotOfKey.get(w) ?? -1)) this.byKey.delete(k);
@@ -274,7 +272,6 @@ export class SiteCrew {
 
   /** Where a resident working at slot `id` stands (their spot), or undefined. */
   spotOf(id: number): PlacedSpot | undefined { return this.slots.get(id)?.spot; }
-  get siteList(): readonly Site[] { return this.sites; }
 }
 const slotOfKey = new WeakMap<SiteWorker, number>();
 

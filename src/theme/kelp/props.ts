@@ -185,6 +185,6 @@ export const events: EventKit = { ...bayEvents, stalls: 4, stall, boxes: 1, wind
 export const props: PropKit = {
   ...bayProps,
   coats: coatsRGB,
-  yard: reefStyle({ sponge, anemone, clam }), treeVariants: 1,
+  yard: reefStyle({ sponge, clam }), treeVariants: 1,
   sway: true, plantKind: 1, vents, tree, treeGlow, lamp: padLight, fence: fringe, barrel: drum, crate: (b: Builder, x: number, y: number, z: number, sz: number) => clam(b, x, y, z, sz * 9, 0, Math.round((x + z) * 100)), vegBed: rocks, flowers: pebbles, bench: seat, pond, fountain, hitch: bay, decor,
 };

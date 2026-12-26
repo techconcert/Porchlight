@@ -20,7 +20,7 @@ export const keeps: KeepsText = {
   },
   tags: {
     ...bay.tags,
-    title: 'Names and signs', name: 'House name', placeholder: 'e.g. Plum Blossom House', nothing: 'Tap a house or a shop',
+    title: 'Names and signs', name: 'House name', placeholder: 'e.g. Plum Blossom House',
     story: {
       ...bay.tags.story,
       'work-drive': '{who} is being carried to work', 'home-drive': '{who} is being carried home',

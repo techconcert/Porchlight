@@ -43,7 +43,7 @@ export const keeps: KeepsText = {
   },
   tags: {
     ...bayKeeps.tags,
-    title: 'Names and signs', name: 'House name', placeholder: 'e.g. Windward Lodge', nothing: 'Tap a house or a shop',
+    title: 'Names and signs', name: 'House name', placeholder: 'e.g. Windward Lodge',
     story: {
       ...bayKeeps.tags.story,
       'work-drive': '{who} is flying to work', 'home-drive': '{who} is flying home',

@@ -22,9 +22,7 @@ export const FALL_BAND = 0.16;
 export const ROAD_STEP = 1;
 export const CAR_L = 2.3 * P;
 export const CAR_W = 0.98 * P;
-export const CAR_H = 0.8 * P;
 export const VAN_L = 2.65 * P;
-export const VAN_H = 1.09 * P;
 /** Driving lane width (the worlds' vehicles are up to 1.5 CAR_W wide, so two pass without touching), and the bay (car footprint plus margin) that fits fully outside both lanes. */
 export const LANE_W = 1.45 * CAR_W;
 export const BAY_W = CAR_W + 0.04;

@@ -353,11 +353,4 @@ function pointTri(p: number[], t: number[][]): number {
   return Math.hypot(ap[0]! - ab[0]! * v - ac[0]! * w, ap[1]! - ab[1]! * v - ac[1]! * w, ap[2]! - ab[2]! * v - ac[2]! * w);
 }
 
-/** Centre quads worth checking: building or road content, and a few random ones. */
-export function pickCentres(w: World, rng: () => number, n: number): number[] {
-  const { grid, occ } = w, rich: number[] = [];
-  for (let q = 0; q < grid.quadCount; q++) { let f = 0, g = 0; for (let k = 0; k < 4; k++) { const v = grid.quads[q * 4 + k]!; f += occ.floors(v); g += occ.ground(v) !== 0 ? 1 : 0; } if (f + g > 0) rich.push(q); }
-  const out: number[] = []; for (let i = 0; i < n && rich.length; i++) out.push(rich[Math.floor(rng() * rich.length)]!);
-  return out;
-}
 export { createWorld, Scene, vertexNeighbors };

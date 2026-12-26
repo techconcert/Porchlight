@@ -6,7 +6,6 @@ import type { Palette, RoofColour, SkyKey, WallFamily } from '../types';
 import { bayTheme } from '../bay';
 
 /** The named colours of the world (docs/specs/r9-requirements.md R9-FF-01). */
-export const NAMED = { barn: 0xa63a2e, ochre: 0xd29a3a, timber: 0xefeae0, snow: 0xf4f7fa, ice: 0xbfd9e6, fir: 0x2e5240, aurora: 0x6ee7b7 } as const;
 
 const bp = bayTheme.palette;
 

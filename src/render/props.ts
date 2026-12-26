@@ -9,7 +9,7 @@ import { withSway } from './underwater';
 import { createVents } from './vents';
 import { Builder, V, blob, circleSec, sweep } from '../theme/geo';
 import type { TreeKind } from '../theme/types';
-import type { PlacedDecor, PlacedGarden, PlacedLamp, PlacedString, PlacedTree, PropSet } from '../town/props';
+import type { PlacedString, PlacedTree, PropSet } from '../town/props';
 import type { DecorKind } from '../theme/types';
 import { withSkyOcc } from './skyocc';
 import { withLeaves } from './foliage';
@@ -329,5 +329,3 @@ export function createProps(scene: Scene) {
   const triangles = () => meshes().reduce((s, m) => s + (m.geometry.index ? m.geometry.index.count / 3 : 0) * m.count, 0);
   return { set, update, setNight, setWater, triangles, standIns: () => trees.map((t) => t.standIn()), group, get items() { return set_; }, dispose: () => { scene.remove(group); } };
 }
-export type Props = ReturnType<typeof createProps>;
-export type { PlacedDecor, PlacedGarden, PlacedLamp, PlacedString, PlacedTree };

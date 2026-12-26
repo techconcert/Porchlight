@@ -31,7 +31,7 @@ export interface KeepsText {
   /** Names and shop signs (#74). `story` is one line about a resident by what they are doing: `{who}` their first name, `{out}` and `{back}` their work hours. */
   tags: {
     button: { hint: string; icon: string };
-    title: string; sign: string; auto: string; name: string; placeholder: string; save: string; nothing: string;
+    title: string; sign: string; auto: string; name: string; placeholder: string; save: string;
     nobody: string;
     /** By act id (the engine's `CoreAct`s, `early` and `idle`, and any act of the theme); an act without a line reads `{who}: ` plus its follow-card sentence. */
     story: Readonly<Record<string, string>>;

@@ -107,4 +107,3 @@ export function createSitesView(scene: Scene) {
   }
   return { set, update, get count() { return sites.length; }, get sites() { return sites; }, get paths() { return !!pathMesh; }, seasons: SEASONS };
 }
-export type SitesView = ReturnType<typeof createSitesView>;
