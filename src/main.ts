@@ -613,7 +613,7 @@ view.renderer.setAnimationLoop((now) => {
   view.sea.update(light.water, now / 1000, light.horizon);
   openSea.update(now / 1000);
   openSea.setLight(light);
-  seaLife.update(now / 1000, 1 - Math.max(0, Math.min(1, (2.3 - light.sunI) / 1)), view.camera.position);
+  seaLife.update(now / 1000, 1 - light.night, view.camera.position);
   refreshClock();
   view.controls.update();
   arrival?.step(dtMs);

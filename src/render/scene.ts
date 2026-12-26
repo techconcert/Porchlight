@@ -335,8 +335,8 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
       domeCol.setXYZ(i, c.r, c.g, c.b);
     }
     domeCol.needsUpdate = true;
-    aurora?.setNight(1 - sstep(1.25, 1.45, light.sunI));
-    mars?.update(hour, light.sunI);
+    aurora?.setNight(light.night);
+    mars?.update(hour, light.night);
     if (wsky) { uw.uNight.value = 1 - sstep(0.6, 1.6, light.sunI); uw.uCaK.value = 1.6 * (1 - uw.uNight.value) * (1 - 0.7 * uw.uStorm.value); wsky.update(hour, light.sunI, light.horizon, light.top, camera.position); }
     (scene.background as Color).copy(light.horizon);
     scene.fog!.color.copy(light.horizon);
