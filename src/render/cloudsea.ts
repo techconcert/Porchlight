@@ -28,8 +28,8 @@ const rgb = (hex: number): number[] => { const c = new Color(hex); return [c.r, 
 export const CLOUD_Y = -10;
 const ROCK = [rgb(0xa08c7a), rgb(0xbfa688), rgb(0x8d7b70), rgb(0xcdb394)], ROCK_DARK = rgb(0x55474a), MOSS = rgb(0x6e8b4e), MOSS_D = rgb(0x587640), CREAM = new Color(0xf3eee8), MOON = new Color(0x55679c), ROOT = rgb(0x6a4a30), GRASS = rgb(0x7da35a);
 
-/** One closed outline of an island (or of a hole in it): points on the cloud line in world (x, z), outward normals, the height the island stands at, and how far inward the rock may step there. */
-export interface Outline { pts: [number, number][]; nrm: [number, number][]; y: number; room: number[]; area: number }
+/** One closed outline of an island (or of a hole in it): points on the cloud line in world (x, z), outward normals, the height the island stands at (`y` on average, `ys` under each point: two islands of different heights may share one outline), and how far inward the rock may step there. */
+export interface Outline { pts: [number, number][]; nrm: [number, number][]; y: number; ys: number[]; room: number[]; area: number }
 
 const CELL = 0.45;
 /** Marching squares over the shore field: the outlines of every island, and (into `top`) the ground triangles of the band just inside them. */
@@ -87,7 +87,8 @@ function survey(grid: Grid, top?: number[]): Outline[] {
     const res: [number, number][] = [];
     for (let i = 0; i < q.length; i++) { const p = q[i]!; if (!res.length || Math.hypot(p[0] - res[res.length - 1]![0], p[1] - res[res.length - 1]![1]) > 0.36) res.push(p); }
     q = res;
-    let area = 0, ys = 0;
+    let area = 0;
+    const at: number[] = [];
     const nrm: [number, number][] = [], room: number[] = [];
     q.forEach((p, i) => {
       const a = q[(i + q.length - 1) % q.length]!, b = q[(i + 1) % q.length]!;
@@ -98,11 +99,12 @@ function survey(grid: Grid, top?: number[]): Outline[] {
       for (; r < 14; r += 0.3) { const d = dist(p[0] - nx * r, p[1] - ny * r); if (d > deep - 0.05) break; deep = d; }
       room.push(r);
       nrm.push([nx, -ny]);
-      ys += liftAt(p[0] - nx * 0.8, p[1] - ny * 0.8);
+      at.push(liftAt(p[0] - nx * 0.8, p[1] - ny * 0.8));
       void a;
     });
     const smoothRoom = room.map((_, i) => { let m = 0; for (let k = -4; k <= 4; k++) m += room[(i + k + room.length) % room.length]!; return Math.min(room[i]! + 0.3, m / 9); });
-    out.push({ pts: q.map((p) => [p[0], -p[1]] as [number, number]), nrm, y: ys / q.length, room: smoothRoom, area });
+    const ys = at.map((_, i) => { let m = 0; for (let k = -2; k <= 2; k++) m += at[(i + k + at.length) % at.length]!; return m / 5; }); // (eased where one height meets another)
+    out.push({ pts: q.map((p) => [p[0], -p[1]] as [number, number]), nrm, y: at.reduce((a, b) => a + b, 0) / q.length, ys, room: smoothRoom, area });
   }
   return out.sort((a, b) => b.area - a.area);
 }
@@ -118,7 +120,7 @@ function lobesOf(o: Outline, li: number): Lobe[] {
   const n = o.pts.length, D = depthOf(o), out: Lobe[] = [];
   const hang = (i: number, inward: number, u: number, r: number, len: number) => {
     const [x, z] = o.pts[i]!, [nx, nz] = o.nrm[i]!, rr = Math.min(r, o.room[i]! * 0.55), d = Math.min(o.room[i]!, Math.max(inward, rr * 1.05));
-    if (rr > 0.25) out.push({ x: x - nx * d, y: o.y - D * u, z: z - nz * d, r: rr, len });
+    if (rr > 0.25) out.push({ x: x - nx * d, y: o.ys[i]! - D * u, z: z - nz * d, r: rr, len });
   };
   let widest = 0;
   o.room.forEach((r, i) => { if (r > o.room[widest]!) widest = i; });
@@ -166,7 +168,7 @@ function rockGeometry(outlines: Outline[], posts: Lobe[] = []): BufferGeometry {
     lathe(pos, colr, idx, PROFILE.length, n, (m, i) => {
       const [u, inset] = PROFILE[m]!, [x, z] = o.pts[i]!, [nx, nz] = o.nrm[i]!, big = vnoise(x * 0.3 + li, z * 0.3);
       const step = o.room[i]! * Math.min(0.97, inset * (0.85 + 0.3 * big)) - sst(0.05, 0.2, u) * (vnoise(x * 0.6, z * 0.6 + u * 3) - 0.4) * 0.6 * (1 - u);
-      return [x - nx * step, o.y - 0.03 - D * u * (0.8 + 0.4 * big), z - nz * step];
+      return [x - nx * step, o.ys[i]! - 0.03 - D * u * (0.8 + 0.4 * big), z - nz * step];
     }, (m, i, y) => {
       const u = PROFILE[m]![0], [x, z] = o.pts[i]!;
       return lerpC(ROCK[Math.floor(vnoise(x * 0.3 + y * 0.7, z * 0.3) * 3.99)]!, ROCK_DARK, 0.35 * sst(0.4, 1, u) + 0.4 * sst(0.14, 0.03, u));
@@ -176,7 +178,7 @@ function rockGeometry(outlines: Outline[], posts: Lobe[] = []): BufferGeometry {
     const LIP: [number, number, number][] = [[-0.12, -0.025, 0], [0.06, -0.02, 0], [0.18, -0.06, 0.15], [0.23, -0.14, 0.5], [0.2, -0.23, 1], [0.1, -0.28, 0.9], [-0.04, -0.27, 0.4]];
     lathe(pos, colr, idx, LIP.length, n, (m, i) => {
       const [out, dy, wave] = LIP[m]!, [x, z] = o.pts[i]!, [nx, nz] = o.nrm[i]!, dip = wave * 0.32 * sst(0.35, 0.8, vnoise(x * 1.1, z * 1.1));
-      return [x + nx * out, o.y + dy - dip, z + nz * out];
+      return [x + nx * out, o.ys[i]! + dy - dip, z + nz * out];
     }, (m) => (m < 3 ? lerpC(grass, GRASS, 0.3) : lerpC(GRASS, MOSS_D, Math.min(1, (m - 2) / 3))), flip);
     if (o.area < 0) return;
     // the root: a fan to a point under the middle where the whole rim can see it; else (a bent or joined island) the fan would hang outside, so the rim itself is closed
@@ -207,8 +209,8 @@ function hangings(b: Builder, o: Outline, li: number): void {
   if (o.area < 0) return;
   for (let i = 0; i < o.pts.length; i += 3) {
     const k = hash2(li * 31 + i, 5), [x, z] = o.pts[i]!, [nx, nz] = o.nrm[i]!;
-    if (k < 0.3) vine(b, x + nx * 0.22, o.y - 0.2, z + nz * 0.22, 0.45 + 1.1 * hash2(i, li), i + li * 7);
-    else if (k > 0.93) root(b, x, o.y - 0.5, z, 1 + 2 * hash2(li, i), i * 3 + li, [nx * 0.4, nz * 0.4]);
+    if (k < 0.3) vine(b, x + nx * 0.22, o.ys[i]! - 0.2, z + nz * 0.22, 0.45 + 1.1 * hash2(i, li), i + li * 7);
+    else if (k > 0.93) root(b, x, o.ys[i]! - 0.5, z, 1 + 2 * hash2(li, i), i * 3 + li, [nx * 0.4, nz * 0.4]);
   }
 }
 function vine(b: Builder, x: number, y: number, z: number, len: number, seed: number): void {
@@ -238,7 +240,7 @@ function islet(b: Builder, x: number, y: number, z: number, r: number, seed: num
     const a = hash2(seed, k) * 6.283, d = r * 0.65 * Math.sqrt(hash2(k, seed)), h = 0.35 + 0.4 * hash2(k, seed + 3);
     blob(b, [x + Math.cos(a) * d, y + h * 0.8, z + Math.sin(a) * d], [h * 0.8, h, h * 0.8], (_i, _j, p) => lerpC(MOSS_D, MOSS, sst(y + h * 0.5, y + h * 1.7, p[1])) as [number, number, number], { rows: 5, cols: 8 });
   }
-  return { pts, nrm, y, room: pts.map(() => r * 0.85), area: Math.PI * r * r };
+  return { pts, nrm, y, ys: pts.map(() => y), room: pts.map(() => r * 0.85), area: Math.PI * r * r };
 }
 
 /** The ground just inside each outline (the plinth is cut out under the coast cells), in the meadow's own colours. */
@@ -380,11 +382,11 @@ export function createCloudSea(scene: Scene, first: Grid, discRadius: number, be
     const b = new Builder(), lm = theme().surround.landmarks, main = outlines[0];
     outlines.forEach((o, li) => hangings(b, o, li));
     if (lm && main && main.pts.length > 20) {
-      const rim = (f: number) => { const i = Math.floor(f * (main.pts.length - 1)); return { x: main.pts[i]![0], z: main.pts[i]![1], nx: main.nrm[i]![0], nz: main.nrm[i]![1] }; };
+      const rim = (f: number) => { const i = Math.floor(f * (main.pts.length - 1)); return { x: main.pts[i]![0], y: main.ys[i]!, z: main.pts[i]![1], nx: main.nrm[i]![0], nz: main.nrm[i]![1] }; };
       [[0.12, lm.mooring], [0.58, lm.mill]].forEach(([f, fn], n) => {
         const e = rim(f as number), ex = e.x + e.nx * 0.9, ez = e.z + e.nz * 0.9;
-        posts.push({ x: ex, y: main.y - 0.3, z: ez, r: 0.85, len: 4.5 + n });
-        inFrame([b], [ex, main.y - 0.04, ez], Math.atan2(e.nx, e.nz) + (n ? 0 : Math.PI / 2), () => (fn as (b: Builder, l: number) => void)(b, 0));
+        posts.push({ x: ex, y: e.y - 0.3, z: ez, r: 0.85, len: 4.5 + n });
+        inFrame([b], [ex, e.y - 0.04, ez], Math.atan2(e.nx, e.nz) + (n ? 0 : Math.PI / 2), () => (fn as (b: Builder, l: number) => void)(b, 0));
       });
       if (lm.net) for (const f of [0.22, 0.31, 0.43, 0.7, 0.85]) { // fog nets on the rim ridges, facing the weather
         const e = rim(f), v = locateVertex(grid, e.x - e.nx * 1.1, -(e.z - e.nz * 1.1));
