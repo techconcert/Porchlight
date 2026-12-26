@@ -83,6 +83,8 @@ export const TOWN_CHECK = async (centre) => {
   for (let q = 0; q < grid.quadCount; q++) for (let k = 0; k < 4; k++) { const x = grid.quads[q * 4 + k], y = grid.quads[q * 4 + (k + 1) % 4]; nbrs[x].add(y); nbrs[y].add(x); }
   const way = (v) => occ.hasRoad(v) || occ.hasPier(v) || (occ.tubeMask?.(v) ?? 0) > 0;
   const bad = { walker: [], car: [] }; let walkers = 0, cars = 0;
+  // A car going into or coming out of its garage is on the house's own ground, shrunk into the door (town/traffic.ts).
+  const atGarage = (c) => [c.spot, c.pending?.dest].some((k) => { const s = P.traffic.spotBy?.get(k); return s?.garage && Math.hypot(c.x - s.x, c.y - s.y) < 1; });
   // The trodden paths from the sidewalk out to the work sites (town/sites.ts attachSites): a resident may walk these over open land, never over water, a river or a building.
   const trodden = (p) => { const w = P.data.walks; return (P.data.sites ?? []).some((st) => (st.nodes ?? []).some((n) => { const ax = w.x[st.approach], ay = w.y[st.approach], dx = w.x[n] - ax, dy = w.y[n] - ay, t = Math.max(0, Math.min(1, ((p.x - ax) * dx + (p.y - ay) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(p.x - ax - dx * t, p.y - ay - dy * t) < 0.5; })); };
   for (let s = 1; s <= 240; s++) {
@@ -90,7 +92,7 @@ export const TOWN_CHECK = async (centre) => {
     P.data.update(); P.peds.update(hour, 0.25); P.traffic.update(0.25);
     if (s % 40) continue;
     for (const p of P.peds.walkers.values()) { if (p.state !== 'walk') continue; walkers++; if (!Number.isFinite(p.x + p.y + p.z)) { bad.walker.push('nan'); continue; } const v = nearest(p.x, p.y); if (!way(v) && ![...nbrs[v]].some(way) && !(occ.bridges?.length) && !(trodden(p) && grid.terrain[v] === 0 && !occ.hasRiver(v) && occ.floors(v) === 0)) bad.walker.push(v); }
-    for (const c of P.traffic.cars.values()) { if (c.state !== 'drive') continue; cars++; if (!Number.isFinite(c.x + c.y + c.z)) { bad.car.push('nan'); continue; } const v = nearest(c.x, c.y); if (!way(v) && !(occ.bridges?.length)) bad.car.push(v); }
+    for (const c of P.traffic.cars.values()) { if (c.state !== 'drive') continue; cars++; if (!Number.isFinite(c.x + c.y + c.z)) { bad.car.push('nan'); continue; } const v = nearest(c.x, c.y); if (!way(v) && !atGarage(c) && !(occ.bridges?.length)) bad.car.push(v); }
   }
   out.walkers = walkers; out.cars = cars;
   if (bad.walker.length) out.walkerOff = bad.walker.length;
