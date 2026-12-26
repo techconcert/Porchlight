@@ -222,15 +222,17 @@ async function session(browser, base, tester, world, round) {
   };
 
   // ---- input
-  const press = async (sel) => { const l = page.locator(sel).first(); await (setup.touch ? l.tap({ timeout: 30000 }) : l.click({ timeout: 30000 })); }; // (a tap returns when its handler has: Generate on a heavy town takes seconds in software GL)
+  const press = async (sel, timeout = 30000) => { const l = page.locator(sel).first(); await (setup.touch ? l.tap({ timeout }) : l.click({ timeout })); }; // (a tap returns when its handler has: Generate on a heavy town takes seconds in software GL)
   const touch = (type, pts = []) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
   const tap = (x, y) => (setup.touch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
   const removeAt = async (x, y) => {
     if (!setup.touch) return page.mouse.click(x, y, { button: 'right' });
     await touch('touchStart', [[x, y]]); await page.waitForTimeout(650); await frames(1); await touch('touchEnd');
   };
+  /** Fingers stand still before they lift: an injected swipe otherwise counts as a fling, and Chromium takes the next tap, on a button too, as the one that stops it. */
+  const rest = async (pts) => { await page.waitForTimeout(100); await touch('touchMove', pts); };
   const drag = async (x, y, dx, dy, steps = 5) => {
-    if (setup.touch) { await touch('touchStart', [[x, y]]); for (let i = 1; i <= steps; i++) await touch('touchMove', [[x + (dx * i) / steps, y + (dy * i) / steps]]); await touch('touchEnd'); } else { await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + dx, y + dy, { steps }); await page.mouse.up(); }
+    if (setup.touch) { await touch('touchStart', [[x, y]]); for (let i = 1; i <= steps; i++) await touch('touchMove', [[x + (dx * i) / steps, y + (dy * i) / steps]]); await rest([[x + dx, y + dy]]); await touch('touchEnd'); } else { await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + dx, y + dy, { steps }); await page.mouse.up(); }
   };
   const pinch = async (from, to) => {
     const cx = setup.width / 2, cy = setup.height / 2, at = (r) => [[cx - r, cy], [cx + r, cy]];
@@ -291,11 +293,14 @@ async function session(browser, base, tester, world, round) {
   const twice = async (item) => { await press('#morebtn'); await press(`#menu-${item}`); await press(`#menu-${item}`); await frames(3); };
   const hasItem = (id) => ev((id) => !!document.querySelector(`#menu-${id}`), id);
 
+  /** Zoomed in, the view glides up to the height of what is under it: a spot aimed at during the glide is somewhere else when the tap lands (frames are slow here). */
+  const rested = () => page.waitForFunction(() => { const y = window.porchlight.view.camera.position.y, was = window.__y; window.__y = y; return was !== undefined && Math.abs(y - was) < 0.003; }, null, { timeout: 8000, polling: 120 }).catch(() => {});
   /** One build or remove at a spot, checked: the cell must change. */
   const edit = async (tool, test, { level = 'top', remove = false, near = -1, check = true } = {}) => {
     if (!(await select(tool))) return -1;
     let cands = await spots(test, near);
     if (!cands.length) return -1;
+    await rested();
     let hit = await aimAt(cands, level);
     if (!hit) { await lookAt(cands[0]); await frames(2); hit = await aimAt(cands, level); }
     if (!hit) return -1;
@@ -382,7 +387,7 @@ async function session(browser, base, tester, world, round) {
       const k = rng.int(4), cx = setup.width / 2, cy = setup.height / 2, n = await built();
       if (k < 2) await drag(cx, cy, (rng() - 0.5) * setup.width * 0.7, (rng() - 0.5) * 120);
       else if (k === 2) await zoom(rng() < 0.6 ? -1 : 1);
-      else if (setup.touch) { await touch('touchStart', [[cx - 60, cy], [cx + 60, cy]]); for (let i = 1; i <= 5; i++) await touch('touchMove', [[cx - 60 + i * 8, cy - i * 16], [cx + 60 - i * 8, cy + i * 16]]); await touch('touchEnd'); } else await zoom(-1, 2);
+      else if (setup.touch) { await touch('touchStart', [[cx - 60, cy], [cx + 60, cy]]); for (let i = 1; i <= 5; i++) await touch('touchMove', [[cx - 60 + i * 8, cy - i * 16], [cx + 60 - i * 8, cy + i * 16]]); await rest([[cx - 20, cy - 80], [cx + 20, cy + 80]]); await touch('touchEnd'); } else await zoom(-1, 2);
       await frames(2);
       if ((await built()) !== n) await find('gesture-edited', 'a camera gesture built or removed', `kind ${k}: ${n} -> ${await built()}`);
     },
@@ -533,7 +538,7 @@ async function session(browser, base, tester, world, round) {
         const k = rng.int(7), x = w * (0.2 + rng() * 0.6), y = h * (0.25 + rng() * 0.5);
         if (k === 0) await tap(x, y); else if (k === 1) await drag(x, y, rng() * 80 - 40, rng() * 80 - 40, 2);
         else if (k === 2) await page.keyboard.press(rng.of(['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', 'x', 'o', 'p', 'g', 'Escape', 'Enter', 'Tab', ']', '[', ' ']));
-        else if (k === 3) await press(`#tools button >> nth=${rng.int(toolList.length)}`).catch(() => {});
+        else if (k === 3) await press(`#tools button >> nth=${rng.int(toolList.length)}`, 800).catch(() => {}); // (in photo mode or under a sheet the tool row is hidden: a player cannot press it either)
         else if (k === 4) { const b = page.locator('#clock button, #morebtn, #menu.open button:not(#menu-worlds), #sheet header button, #photobar button.go, #follow button'); const n = await b.count(); if (n) await b.nth(rng.int(n)).click({ timeout: 800, force: true }).catch(() => {}); }
         else if (k === 5 && !setup.touch) await page.mouse.wheel(0, rng() * 800 - 400); else await tap(x, y);
       }
