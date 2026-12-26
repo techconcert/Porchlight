@@ -386,6 +386,8 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
     else slab(K, S, NF!, slot, K.mid ? (extras().eastern ? 4 : 3) : extras().eastern ? 6 : 4, (p) => (K.mid ? 0.95 : 0.74) * (0.85 + 0.15 * clamp(p[2] / RM + 0.1)) * aoAt(p));
   }
 
+  // The window's two halves come from two cells, whose roofs may differ: its size and height are the same whatever the roof, and each half asks only whether all of it shows under its own rake.
+  const WIN_Z = 0.17, WIN_R = 0.075;
   /** Gable end: king post, collar beam and a strut (half round timber sweeps), and a half diamond or round window (`win` 1 or 2, glows like the others) on the centre line. Each cell draws its half; the two meet at u = 0. */
   const gableFrame = (edge: (u: number, ext?: number) => V3, dirOut: V3, win: number, valley: boolean, inShell = false) => {
     const e0 = edge(0), e1 = edge(1), hw = Math.hypot(e1[0] - e0[0], e1[1] - e0[1]), H = e0[2];
@@ -402,7 +404,7 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
       // Kit v2 layout: king post on the centre line, a collar at half height, one upright from the floor line to the rake, the window (if any) under the collar on the post.
       const tim = (pts: V3[], r: number) => roll(K, pts, null, r, -0.1, Math.PI + 0.1, SLOT.TIMBER, (_i, phi) => 0.78 + 0.32 * Math.sin(phi), false, nn, 0);
       const run = (d0: number, z0: number, d1: number, z1: number, r: number) => tim(Array.from({ length: 5 }, (_, i) => W(d0 + ((d1 - d0) * i) / 4, z0 + ((z1 - z0) * i) / 4, 0.002)), r);
-      const top = gableTop(H), r = Math.min(0.095, 0.2 * H), zw = 0.36 * H, glass = win > 0 && !valley && r > 0.05 && H > 0.34;
+      const top = gableTop(H), r = WIN_R, zw = WIN_Z, glass = win > 0 && !valley && H > 0.34 && gableTop(zAt(r)) > zw + r + 0.04;
       if (glass) {
         const pts: [number, number][] = win === 2 ? Array.from({ length: 9 }, (_, i) => [r * Math.sin((i / 8) * Math.PI), zw + r * Math.cos((i / 8) * Math.PI)] as [number, number]) : [[0, zw + r], [r, zw], [0, zw - r]];
         for (let i = 0; i + 1 < pts.length; i++) K.tri(W(0, zw, 0.006), W(pts[i]![0], pts[i]![1], 0.006), W(pts[i + 1]![0], pts[i + 1]![1], 0.006), SLOT.GLASS, nn, 1, 0.9, 0.9);
@@ -439,7 +441,7 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
       K.prism(head[0] + dx * 0.004, head[1] + dy * 0.004, 0.014, head[2] + 0.014, head[2] + 0.04, SLOT.TIMBER, 0.004, 0.9); // the eye socket, dark
       return;
     }
-    const r = Math.min(0.1, 0.22 * H), zw = 0.5 * H;
+    let r = Math.min(0.1, 0.22 * H), zw = 0.5 * H;
     if (win && extras().rustic && !valley && zw + r < H - 0.04 && zAt(0.03) > zw + 0.1 && r > 0.04) {
       // Medieval gable (no glass): a narrow dark vent slit on the post (each cell draws its half), with a timber lintel; it glows warm at night like the wall slits.
       const hs = 0.022, h0 = zw - r * 0.5, h1 = zw + r * 0.6;
@@ -447,7 +449,8 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
       sw([W(hs + 0.008, h0), W(hs + 0.008, h1), W(0, h1 + 0.012)], 0.009);
       return;
     }
-    if (win && !extras().rustic && !valley && zw + r < H - 0.04 && zAt(r) > zw + 0.02 && r > 0.04) {
+    r = WIN_R; zw = WIN_Z;
+    if (win && !extras().rustic && !valley && H > 0.34 && zAt(r) > zw + r + 0.04) {
       // Window on the post: a half diamond or round (the post is its mullion), glowing like the other windows.
       const pts: [number, number][] = win === 2 ? Array.from({ length: 7 }, (_, i) => [r * Math.sin((i / 6) * Math.PI), zw + r * Math.cos((i / 6) * Math.PI)] as [number, number]) : [[0, zw + r], [r, zw], [0, zw - r]];
       for (let i = 0; i + 1 < pts.length; i++) K.tri(W(0, zw, 0.003), W(pts[i]![0], pts[i]![1], 0.003), W(pts[i + 1]![0], pts[i + 1]![1], 0.003), SLOT.GLASS, nn, 1, 0.9, 0.9);
