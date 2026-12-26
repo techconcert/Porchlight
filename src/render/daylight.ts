@@ -27,6 +27,18 @@ const smooth = (a: number, b: number, x: number) => {
 const c = new Color();
 const lerp = (out: Color, a: number, b: number, t: number) => out.set(a).lerp(c.set(b), t);
 
+const river = new Color();
+/**
+ * The colour of streams, canals, pools and falls. They are drawn unlit, so round dawn and dusk, when the sun on the land is low or gone, the water's own tint (which is pale then)
+ * stood out flat white. It takes a soft rose from the sky and dims with the town instead. Call it after the weather has graded `l`. Under water it is left alone.
+ */
+export function riverColour(l: Daylight, hour: number): Color {
+  river.copy(l.water);
+  if (theme().sky.kind === 'waterSurface') return river;
+  const h = ((hour % 24) + 24) % 24, low = Math.max(1 - smooth(0, 2.4, Math.abs(h - 6.2)), 1 - smooth(0, 2.6, Math.abs(h - 18.8)));
+  return river.lerp(l.horizon, 0.2 * low).lerp(c.set(0xb98490), 0.3 * low).multiplyScalar(1 - 0.45 * low);
+}
+
 /** Lighting and sky for an hour of the day (0..24), written into `out`. */
 export function daylight(hour: number, out: Daylight): Daylight {
   const h = ((hour % 24) + 24) % 24;

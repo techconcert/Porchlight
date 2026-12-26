@@ -29,7 +29,7 @@ export interface Surround {
   setPosts(points: { x: number; z: number }[]): void;
   standIns?(): Mesh[];
   setFoam(lines: { x: number; z: number; ox: number; oz: number }[][]): void;
-  update(water: Color, seconds: number, cloud?: Color): void;
+  update(water: Color, seconds: number, cloud?: Color, river?: Color): void;
   /** Frozen shallows (a theme with `surround.ice`): how frozen (0..1), and whether the ice-fishing huts show. */
   setIce(k: number): void;
   setHuts(on: boolean): void;

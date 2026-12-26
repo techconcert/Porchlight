@@ -482,7 +482,7 @@ export function createSea(scene: Scene, initial: Grid, discRadius: number, bedMa
     /** Show the ice-fishing huts (only while the shallows are frozen hard). */
     setHuts(on: boolean) { if (huts) huts.visible = on; },
     /** Tint the sea for the time of day (`water` is the game's daylight water colour) and advance the ripples. */
-    update(water: Color, seconds: number) {
+    update(water: Color, seconds: number, _cloud?: Color, river: Color = water) {
       k.setRGB(water.r / day.r, water.g / day.g, water.b / day.b);
       uniforms.uShallow!.value.set(theme().surround.water.shallow).multiply(k);
       uniforms.uMid!.value.set(theme().surround.water.mid).multiply(k);
@@ -490,7 +490,7 @@ export function createSea(scene: Scene, initial: Grid, discRadius: number, bedMa
       const f = Math.min(1, ((k.r + k.g + k.b) / 3) * 1.1);
       uniforms.uFoam!.value.setRGB(f, f, f);
       uniforms.uTime!.value = seconds;
-      (uniforms.uWater!.value as Color).copy(water);
+      (uniforms.uWater!.value as Color).copy(river); // (the river mouths: the river tiles' colour)
     },
     dispose() {
       scene.remove(sea); sea.geometry.dispose(); seaMat.dispose();
