@@ -1,6 +1,7 @@
 // The tester swarm (#243): 50 scripted testers (e2e/swarm-testers.mjs), each playing each of the nine worlds 10 times through real mouse, touch and key input.
 // Run:    node e2e/swarm.mjs                         TESTERS=1-50 WORLDS=bay,kelp ROUNDS=1-10 JOBS=3 LIMIT_S=540 OUT=/tmp/w/swarm PORT=5231
 // Replay: TESTER=17 WORLD=kelp ROUND=3 node e2e/swarm.mjs        (VERBOSE=1 prints each action)
+// Prove the checks can fire: node e2e/swarm.mjs selftest
 // Report: node e2e/swarm.mjs report        Pictures: node e2e/swarm.mjs sheet world=kelp | tester=17 | group=critic
 // Sessions already in <OUT>/results.jsonl are skipped, so a run may be stopped at any time. HOLES=1 adds the inspectors' back-face view (suspects only). On a Mac: CHROME_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" (real GPU, no SwiftShader flags).
 // Nothing is drawn except for pictures and the holes check: the GL draw calls are dropped (a software frame takes about a second), while three.js still counts draw calls and triangles and picking still works.
@@ -114,6 +115,66 @@ const STUCK = () => {
   return out;
 };
 
+// ------------------------------------------------------------------ the checks `selftest` proves (below): each gives [kind, sig, detail] for what it finds
+const textFindings = async (page, touch, where) => (await page.evaluate(TEXT, touch)).map((l) => [l.startsWith('small') ? 'small-target' : 'cut-text', l.replace(/\d+x\d+/, ''), `${where}: ${l}`]);
+
+/** The game's own frames (not the page's: those go on when the game's loop has died) and its clock must move. */
+const freezeFindings = async (page, timeout = 20000) => {
+  const found = [];
+  const f0 = await page.evaluate(() => window.porchlight.renderer.info.render.frame);
+  await page.waitForFunction((f0) => window.porchlight.renderer.info.render.frame > f0 + 3, f0, { timeout, polling: 100 }).catch(() => found.push(['freeze', 'no frames', '']));
+  const h0 = await page.evaluate(() => { const P = window.porchlight; P.clock.speed = 1; return P.clock.hour; });
+  await page.waitForFunction((h) => window.porchlight.clock.hour !== h, h0, { timeout, polling: 100 }).catch(() => found.push(['freeze', 'the clock does not move', '']));
+  return found;
+};
+
+/** Frostfjord's turf roofs and Lantern Valley's tile ends are open borders by design: the open-roof suspect says nothing there. */
+const OPEN_ROOFS = ['frostfjord', 'lantern'];
+const townFindings = async (page, centre, world) => {
+  const town = await page.evaluate(TOWN_CHECK, centre), found = [];
+  if (town.nan) found.push(['nan', 'NaN in geometry', `${town.nan} geometries`]);
+  if (town.walkerOff) found.push(['off-ground', 'resident on illegal ground', `${town.walkerOff} of ${town.walkers} samples`]);
+  if (town.carOff) found.push(['off-ground', 'car off the road', `${town.carOff} of ${town.cars} samples`]);
+  if (town.floating) found.push(['mesh', `floating part ${town.spots?.find((s) => s.check === 'floating')?.part}`, JSON.stringify(town.spots)]);
+  if (town.roofOpen && !OPEN_ROOFS.includes(world)) found.push(['mesh-suspect', `open roof border ${town.spots?.find((s) => s.check === 'roof-open')?.part}`, JSON.stringify(town.spots)]);
+  return found;
+};
+
+const stuckFindings = async (page) => {
+  const stuck = await page.evaluate(STUCK), found = [];
+  if (stuck.resident) found.push(['stuck', 'resident walking on the spot for 45 s', stuck.at.join('; ')]);
+  if (stuck.car) found.push(['stuck', 'car driving on the spot for 45 s', stuck.at.join('; ')]);
+  return found;
+};
+
+/** Four times the same town: heap, geometries and textures must not keep growing (the first round fills caches). */
+const growthFindings = async (page, cdp) => {
+  const rows = [];
+  for (let c = 0; c < 4; c++) {
+    await page.evaluate(() => { window.porchlight.resetMap(4242); window.porchlight.generate(4242); });
+    await page.evaluate(() => new Promise((r) => { let n = 8; const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); }));
+    await cdp.send('HeapProfiler.collectGarbage');
+    rows.push({ heap: (await cdp.send('Runtime.getHeapUsage')).usedSize / 1e6, ...(await page.evaluate(() => { const m = window.porchlight.renderer.info.memory; return { geometries: m.geometries, textures: m.textures }; })) });
+  }
+  const found = [['heap', 8], ['geometries', 8], ['textures', 2]].filter(([key, slack]) => keepsGrowing(rows.slice(1).map((r) => r[key]), slack)).map(([key]) => ['growth', `${key} keeps growing`, rows.map((r) => Math.round(r[key])).join(' ')]);
+  return { rows, found };
+};
+
+/** The town `c` reaches the autosave, and is the town again after a reload. */
+const reloadFindings = async (page, c, world, ready, timeout = 90000) => {
+  const found = [], key = `porchlight.${world}.town`, asked = Date.now(); // (a heavy town takes several seconds to load, encode and write in software GL)
+  const saved = await page.waitForFunction(([c, k]) => localStorage.getItem(k) === c, [c, key], { timeout, polling: 200 }).catch(() => null);
+  const seconds = +((Date.now() - asked) / 1000).toFixed(1);
+  if (!saved) found.push(['autosave', 'autosave is not the town 90 s after the last change', await page.evaluate(([c, k]) => `town ${c.length} chars, saved ${localStorage.getItem(k)?.length}: ${c.slice(0, 60)} / ${localStorage.getItem(k)?.slice(0, 60)}`, [c, key])]);
+  else {
+    if (seconds > 20) found.push(['autosave-slow', 'autosave took over 20 s to reach storage', `${seconds} s (software GL: measure on a real machine)`]);
+    await page.reload(); await ready();
+    const now = await page.evaluate(() => window.porchlight.share.code());
+    if (now !== c) found.push(['lost-town', 'town after a reload differs', `${c.slice(0, 80)} -> ${now.slice(0, 80)}`]);
+  }
+  return { seconds, found };
+};
+
 // ------------------------------------------------------------------ one session
 async function session(browser, base, tester, world, round) {
   const t0 = Date.now(), setup = setupOf(tester, world, round), rng = rngOf(`play|${tester.id}|${world}|${round}`);
@@ -129,6 +190,7 @@ async function session(browser, base, tester, world, round) {
     if (!worstTaken) { worstTaken = true; f.picture = await picture('worst'); }
   };
 
+  const report_ = async (found) => { for (const f of found) await find(...f); };
   const ev = (fn, arg) => page.evaluate(fn, arg);
   const frames = (n = 2) => ev((n) => new Promise((r) => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); }), n);
   const picture = async (label) => {
@@ -211,7 +273,7 @@ async function session(browser, base, tester, world, round) {
   const layout = async (where) => {
     await frames(2); await page.waitForTimeout(220); // (the panels' own 150 ms transitions)
     for (const l of await ev(LAYOUT)) await find('layout', l.replace(/\[.*\]/, ''), `${where}: ${l} at ${setup.width}x${setup.height}`);
-    for (const l of await ev(TEXT, setup.touch)) await find(l.startsWith('small') ? 'small-target' : 'cut-text', l.replace(/\d+x\d+/, ''), `${where}: ${l} at ${setup.width}x${setup.height}`);
+    await report_(await textFindings(page, setup.touch, `${where} at ${setup.width}x${setup.height}`));
   };
   /** A phone's menu is a sheet that covers its own button: Back closes it there, Escape at a desk. */
   const closeMenu = () => (setup.touch ? ev(() => history.back()) : page.keyboard.press('Escape'));
@@ -615,32 +677,17 @@ async function session(browser, base, tester, world, round) {
     // ---- the checks of every session
     after = 'end checks';
     await clear();
-    const f0 = await ev(() => window.__frames);
-    await page.waitForFunction((f0) => window.__frames > f0 + 3, f0, { timeout: 8000 }).catch(() => find('freeze', 'no frames', ''));
-    const h0 = await ev(() => { const P = window.porchlight; P.clock.speed = 1; return P.clock.hour; });
-    await page.waitForFunction((h) => window.porchlight.clock.hour !== h, h0, { timeout: 8000 }).catch(() => find('freeze', 'the clock does not move', ''));
+    await report_(await freezeFindings(page));
     const info = await ev(async () => { const P = window.porchlight, R = P.renderer; let calls = 0, triangles = 0; for (let i = 0; i < 3; i++) { R.shadowMap.needsUpdate = true; await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); calls = Math.max(calls, R.info.render.calls); triangles = Math.max(triangles, R.info.render.triangles); } return { calls, triangles, geometries: R.info.memory.geometries, textures: R.info.memory.textures }; });
     Object.assign(rec.metrics, info);
     if (info.calls > LIMITS.calls) await find('over-budget', `draw calls over ${LIMITS.calls}`, `${info.calls} calls, ${setup.town} town`);
     if (info.triangles > LIMITS.triangles) await find('over-budget', 'triangles over 1.0M', `${info.triangles}, ${setup.town} town`);
     const centre = (await spots(BUILT, -1, 1))[0] ?? (await spots('return true;', -1, 1))[0];
-    const town = await ev(TOWN_CHECK, centre);
-    if (town.nan) await find('nan', 'NaN in geometry', `${town.nan} geometries`);
-    if (town.walkerOff) await find('off-ground', 'resident on illegal ground', `${town.walkerOff} of ${town.walkers} samples`);
-    if (town.carOff) await find('off-ground', 'car off the road', `${town.carOff} of ${town.cars} samples`);
-    if (town.floating) await find('mesh', `floating part ${town.spots?.find((s) => s.check === 'floating')?.part}`, JSON.stringify(town.spots));
-    if (town.roofOpen) await find('mesh-suspect', `open roof border ${town.spots?.find((s) => s.check === 'roof-open')?.part}`, JSON.stringify(town.spots));
-    const stuck = await ev(STUCK);
-    if (stuck.resident) await find('stuck', 'resident walking on the spot for 45 s', stuck.at.join('; '));
-    if (stuck.car) await find('stuck', 'car driving on the spot for 45 s', stuck.at.join('; '));
+    await report_(await townFindings(page, centre, world));
+    await report_(await stuckFindings(page));
     if (tester.cycle) {
-      const cdpHeap = async () => { await cdp.send('HeapProfiler.collectGarbage'); return (await cdp.send('Runtime.getHeapUsage')).usedSize / 1e6; };
-      const rows = [];
-      for (let c = 0; c < 4; c++) {
-        await ev(() => { window.porchlight.resetMap(4242); window.porchlight.generate(4242); }); await frames(8);
-        rows.push({ heap: await cdpHeap(), ...(await ev(() => { const m = window.porchlight.renderer.info.memory; return { geometries: m.geometries, textures: m.textures }; })) });
-      }
-      for (const [key, slack] of [['heap', 8], ['geometries', 8], ['textures', 2]]) if (keepsGrowing(rows.slice(1).map((r) => r[key]), slack)) await find('growth', `${key} keeps growing`, rows.map((r) => Math.round(r[key])).join(' '));
+      const { rows, found } = await growthFindings(page, cdp);
+      await report_(found);
       rec.metrics.cycles = rows.map((r) => [Math.round(r.heap), r.geometries, r.textures]);
     }
     await cdp.send('HeapProfiler.collectGarbage');
@@ -675,16 +722,9 @@ async function session(browser, base, tester, world, round) {
     if (!same) await find('code-roundtrip', 'loading the town\'s own code gave another town', c.slice(0, 200));
     else if (!setup.blocked) {
       after = 'final reload';
-      const asked = Date.now(); // (a heavy town takes several seconds to load, encode and write in software GL)
-      const saved = await page.waitForFunction(([c, k]) => localStorage.getItem(k) === c, [c, `porchlight.${world}.town`], { timeout: 90000, polling: 200 }).catch(() => null);
-      rec.metrics.autosave = +((Date.now() - asked) / 1000).toFixed(1);
-      if (!saved) await find('autosave', 'autosave is not the town 90 s after the last change', await ev(([c, k]) => `town ${c.length} chars, saved ${localStorage.getItem(k)?.length}: ${c.slice(0, 60)} / ${localStorage.getItem(k)?.slice(0, 60)}`, [c, `porchlight.${world}.town`]));
-      else {
-        if (rec.metrics.autosave > 20) await find('autosave-slow', 'autosave took over 20 s to reach storage', `${rec.metrics.autosave} s, ${setup.town} town (software GL: measure on a real machine)`);
-        await page.reload(); await ready();
-        const now = await code();
-        if (now !== c) await find('lost-town', 'town after a reload differs', `${c.slice(0, 80)} -> ${now.slice(0, 80)}`);
-      }
+      const { seconds, found } = await reloadFindings(page, c, world, ready);
+      rec.metrics.autosave = seconds;
+      await report_(found);
     }
   } catch (e) {
     if (String(e.message) !== 'no boot') await find('harness', String(e).split('\n')[0], `${e.stack ?? e}`.slice(0, 600));
@@ -695,11 +735,76 @@ async function session(browser, base, tester, world, round) {
   return rec;
 }
 
+// ------------------------------------------------------------------ selftest: break each thing on purpose and see that its check says so, and says nothing about an unbroken page
+async function selftest(browser, base) {
+  const rows = [];
+  const open = async (touch = false) => {
+    const context = await browser.newContext({ viewport: touch ? { width: 390, height: 844 } : { width: 1280, height: 720 }, hasTouch: touch, isMobile: touch });
+    await context.addInitScript(INIT, ['clear', 'summer', false]);
+    const page = await context.newPage();
+    page.setDefaultTimeout(120000);
+    const ready = () => page.waitForFunction(() => window.porchlight && !document.querySelector('#splash, #worlds'), null, { timeout: 180000, polling: 100 });
+    await page.goto(`${base}/?world=bay&quality=low`); await ready();
+    await page.evaluate(() => window.porchlight.resetMap(4242)); await villageTown(page);
+    await page.evaluate(() => { window.porchlight.clock.hour = 8; window.porchlight.share.changed(); });
+    await page.waitForTimeout(500);
+    return { context, page, ready, cdp: await context.newCDPSession(page) };
+  };
+  /** `run` gives a check's findings; with `break_` done first they must hold `want`, without it nothing. */
+  const prove = async (name, want, run, break_, touch) => {
+    for (const broken of [false, true]) {
+      if (process.env.ONLY && !name.includes(process.env.ONLY)) return;
+      const t = await open(touch);
+      let found, error;
+      try { if (broken) await break_(t); found = await run(t); } catch (e) { error = String(e).split('\n')[0]; }
+      await t.context.close();
+      const sigs = (found ?? []).map((f) => `${f[0]}: ${f[1]}`), ok = !error && (broken ? sigs.some((x) => want.test(x)) : !sigs.length);
+      rows.push(ok);
+      console.log(`${ok ? 'ok  ' : 'FAIL'} ${name} ${broken ? 'broken' : 'unbroken'}: ${error ?? (sigs.join(' | ') || 'no findings')}`);
+    }
+  };
+  const inPage = (fn) => (t) => t.page.evaluate(fn);
+  const town = (t) => t.page.evaluate(() => { const P = window.porchlight; for (let v = 0; v < P.grid.vertexCount; v++) if (P.occ.floors(v) > 0) return v; }).then((v) => townFindings(t.page, v, 'bay'));
+  /** Residents and cars some way into the morning, then `then` run on the simulation. */
+  const morning = (then) => async (t) => { await t.page.evaluate(() => { const P = window.porchlight; P.data.update(); P.clock.hour = 7.2; P.peds.reset(7.2); for (let s = 0; s < 120; s++) { P.peds.update(7.2 + s * 0.006, 0.25); P.traffic.update(0.25); } P.peds.reset = () => {}; }); await t.page.evaluate(then); };
+  const text = (touch) => (t) => textFindings(t.page, touch, 'selftest');
+
+  await prove('stuck', /stuck: resident/, (t) => stuckFindings(t.page), morning(() => { const P = window.porchlight; P.peds.update = () => {}; P.traffic.update = () => {}; }));
+  await prove('NaN', /nan: NaN/, town, inPage(() => { const P = window.porchlight; P.town.flush(); let done = false; P.view.scene.traverse((o) => { const a = o.geometry?.attributes?.position; if (!done && o.isMesh && a?.array instanceof Float32Array && a.count) { a.array[0] = NaN; done = true; } }); }));
+  await prove('off-ground resident', /off-ground: resident/, town, inPage(() => { const P = window.porchlight, run = P.peds.update.bind(P.peds); P.peds.update = (...a) => { run(...a); for (const w of P.peds.walkers.values()) if (w.state === 'walk') { w.x = 500; w.y = 500; } }; }));
+  await prove('off-ground car', /off-ground: car/, town, inPage(() => { const P = window.porchlight; P.renderer.setAnimationLoop(null); P.traffic.update = () => { P.traffic.cars.clear(); P.traffic.cars.set(-1, { state: 'drive', x: 500, y: 500, z: 0 }); }; })); // (the village may have no car out; the fake one is not for drawing)
+  const growth = async (t) => (await growthFindings(t.page, t.cdp)).found;
+  for (const [what, leak] of [['heap', 'heap'], ['geometries', 'geometries'], ['textures', 'textures']]) {
+    await prove(`growth ${what}`, new RegExp(`growth: ${what}`), growth, (t) => t.page.evaluate(async (leak) => {
+      const P = window.porchlight, THREE = await import('/node_modules/.vite/deps/three.js'), generate = P.generate, kept = (window.__leak = []);
+      P.generate = (...a) => {
+        const out = generate(...a);
+        if (leak === 'heap') kept.push(new Array(2_500_000).fill(1.5));
+        for (let i = 0; i < 6; i++) {
+          if (leak === 'geometries') { const m = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.01, 0.01), new THREE.MeshBasicMaterial()); m.frustumCulled = false; P.view.scene.add(m); }
+          if (leak === 'textures') { const x = new THREE.DataTexture(new Uint8Array(4), 1, 1); x.needsUpdate = true; P.renderer.initTexture(x); }
+        }
+        return out;
+      };
+    }, leak));
+  }
+  await prove('cut text', /cut-text: cut text/, text(false), inPage(() => { const e = document.querySelector('#tools span'); e.style.cssText += ';display:block;width:6px;overflow:hidden;white-space:nowrap'; }));
+  await prove('small target', /small-target: small target/, text(true), inPage(() => { const s = document.createElement('style'); s.textContent = 'body #tools button { min-width: 0 !important; width: 20px !important; min-height: 0 !important; height: 20px !important; }'; document.head.appendChild(s); }), true);
+  await prove('freeze frames', /freeze: no frames/, (t) => freezeFindings(t.page, 8000), inPage(() => window.porchlight.renderer.setAnimationLoop(null)));
+  await prove('freeze clock', /freeze: the clock/, (t) => freezeFindings(t.page, 8000), inPage(() => { Object.defineProperty(window.porchlight.clock, 'hour', { configurable: true, get: () => 12, set: () => {} }); }));
+  const reload = async (t) => (await reloadFindings(t.page, await t.page.evaluate(() => window.porchlight.share.code()), 'bay', t.ready, 60000)).found.filter((f) => f[0] !== 'autosave-slow');
+  await prove('reload differs', /lost-town/, reload, (t) => t.page.addInitScript(() => localStorage.removeItem('porchlight.bay.town')));
+  console.log(`${rows.filter(Boolean).length} of ${rows.length} ok`);
+  return rows.every(Boolean);
+}
+
 // ------------------------------------------------------------------ the run
+const proving = process.argv[2] === 'selftest';
 const one = process.env.TESTER;
 const testers = list(process.env.TESTERS, TESTERS.map((t) => t.id)), worlds = list(process.env.WORLDS, WORLDS), rounds = list(process.env.ROUNDS, Array.from({ length: 10 }, (_, i) => i + 1));
 let queue = [];
-if (one) queue = [{ tester: TESTERS[+one - 1], world: process.env.WORLD ?? 'bay', round: +(process.env.ROUND ?? 1) }];
+if (proving) queue = [];
+else if (one) queue = [{ tester: TESTERS[+one - 1], world: process.env.WORLD ?? 'bay', round: +(process.env.ROUND ?? 1) }];
 else {
   const done = new Set(records().map(keyOf));
   // (50 and 9 share no factor, so stepping both together pairs every tester with every world; groups are interleaved in ORDER)
@@ -707,7 +812,7 @@ else {
   if (process.env.COUNT) queue = queue.slice(0, +process.env.COUNT);
 }
 mkdirSync(PICS, { recursive: true });
-if (!queue.length) { console.log('nothing left to do'); process.exit(0); }
+if (!queue.length && !proving) { console.log('nothing left to do'); process.exit(0); }
 
 const server = await createServer({ server: { port: PORT, strictPort: true, watch: null, hmr: false }, logLevel: 'silent' });
 await server.listen();
@@ -719,6 +824,8 @@ const launch = () => chromium.launch({
 });
 // warm the server once: a first visit can make Vite optimise dependencies and reload the page under a tester
 { const b = await launch(), p = await b.newPage(); await p.addInitScript(INIT, ['auto', 'auto', false]); await p.goto(`${base}/?world=bay&quality=low`); await p.waitForFunction(() => window.porchlight, null, { timeout: 180000 }); await p.evaluate(async () => { await import('/node_modules/.vite/deps/three.js'); await import('/src/qa/meshcheck.ts'); await import('/src/grid/terrain.ts'); }); await b.close(); }
+
+if (proving) { const b = await launch(), ok = await selftest(b, base); await b.close(); await server.close(); process.exit(ok ? 0 : 1); }
 
 const start = Date.now(), times = [];
 let ran = 0, next = 0;
