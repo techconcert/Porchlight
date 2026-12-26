@@ -1,4 +1,5 @@
 // Island codes in the UI (R7 #80): the share panel, the load panel, and links (`#i=<code>`) opened at start or pasted into the address bar.
+import { readStore, writeStore } from '../storage';
 import { MAX_FLOORS } from '../config';
 import type { Grid } from '../grid/grid';
 import { levelsFor, makeWorldGrid } from '../grid/worldgrid';
@@ -99,8 +100,8 @@ export function createShare({ world, reset, loaded, taken }: Options) {
 
   // Autosave (R8 #96): the full code in localStorage, written 1.5 s after the last edit and when the tab is hidden. Off until the start-up restore is done, so the fresh map never overwrites the save.
   let ready = false, timer = 0, saving = false, again = false;
-  const read = () => { try { return localStorage.getItem(slot('town')) ?? ''; } catch { return ''; } };
-  const write = (c: string | null) => { try { if (c === null) localStorage.removeItem(slot('town')); else localStorage.setItem(slot('town'), c); } catch { /* (full or blocked) */ } };
+  const read = () => readStore(slot('town')) ?? '';
+  const write = (c: string | null) => { writeStore(slot('town'), c); };
   async function save(): Promise<void> {
     window.clearTimeout(timer);
     timer = 0;

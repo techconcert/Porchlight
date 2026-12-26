@@ -1,4 +1,5 @@
 // The idea card (#77): one at a time, at most three a session, skippable, and off for good with one tap.
+import { readStore, writeStore } from '../storage';
 import { slot } from '../saves';
 import { theme } from '../theme';
 import type { Idea } from '../theme/keeps';
@@ -24,8 +25,7 @@ interface Options { world: () => World; below: HTMLElement; target: { x: number;
 export function createIdeas({ world, below, target, hour, following, photo }: Options) {
   addCss(css);
   const t = () => theme().keeps.ideas;
-  let off = false;
-  try { off = localStorage.getItem(slot('ideas')) === 'off'; } catch { /* (storage blocked) */ }
+  let off = readStore(slot('ideas')) === 'off';
   const queue = pickIdeas(Math.random);
   let current: { id: Idea; then: Now; done: number } | null = null, wait = FIRST, tick = 0;
 
@@ -34,7 +34,7 @@ export function createIdeas({ world, below, target, hour, following, photo }: Op
   const close = () => { current = null; wait = GAP; card.hidden = true; };
   const setOff = (v: boolean) => {
     off = v;
-    try { if (v) localStorage.setItem(slot('ideas'), 'off'); else localStorage.removeItem(slot('ideas')); } catch { /* (storage blocked) */ }
+    writeStore(slot('ideas'), v ? 'off' : null);
     if (v) close();
   };
   row.append(button(t().skip, close), button(t().never, () => setOff(true)));

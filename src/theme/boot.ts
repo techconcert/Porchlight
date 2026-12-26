@@ -1,15 +1,16 @@
 // Boot-time world choice (R9-TS-02). The theme is fixed for a page's lifetime: the id comes from `?world=` or the saved choice, `bootWorld` awaits the world's loader and calls `setTheme` before anything
 // reads `theme()`. Switching worlds stores the id and reloads the page.
+import { readStore, writeStore } from '../storage';
 import { setTheme } from './index';
 import { worldAccess } from './access';
 import { isWorldId, setActiveWorld, world, type WorldId } from './registry';
 
 const KEY = 'porchlight.world';
-const read = (): string | null => { try { return localStorage.getItem(KEY); } catch { return null; } };
+const read = (): string | null => readStore(KEY);
 /** The world the player chose last (saved by the picker and by `switchWorld`), or null. */
 export const savedWorld = read;
 /** Remember the chosen world (the picker calls it when a card is played). */
-export const saveWorld = (id: WorldId): void => { try { localStorage.setItem(KEY, id); } catch { /* (private mode) */ } };
+export const saveWorld = (id: WorldId): void => { writeStore(KEY, id); };
 
 /** The world asked for: the `?world=` parameter, else the saved choice, else null. */
 export function requestedWorld(search: string = location.search): string | null {
@@ -39,7 +40,7 @@ export async function bootWorld(): Promise<WorldId> {
 
 /** Choose another world: store the id (saved choice and `?world=` in the address) and reload; `hash` (`#i=<code>`) is kept in the address so the new page opens that island. */
 export function switchWorld(id: WorldId, hash = ''): void {
-  try { localStorage.setItem(KEY, id); } catch { /* (private mode: the URL still carries it) */ }
+  writeStore(KEY, id); // (not written: the URL still carries it)
   const u = new URL(location.href);
   u.searchParams.set('world', id);
   u.hash = hash;

@@ -1,3 +1,4 @@
+import { readStore, writeStore } from '../storage';
 import { Vector3, type Camera } from 'three';
 import type { StorySound } from '../theme/stories';
 import type { Tool } from '../theme/types';
@@ -7,8 +8,6 @@ import { audible, fires, mix, parseVolume, slew, sliderGain, type Mix, type MixI
 import { sense, type Sense, type Sensed } from './sense';
 
 const KEY = 'porchlight.sound', MUSIC_KEY = 'porchlight.music', VOL_KEY = 'porchlight.vol.sound', MUSIC_VOL_KEY = 'porchlight.vol.music';
-const read = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
-const save = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* (private mode: not saved) */ } };
 const TICK_MS = 250, TAU = 1.5;
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 
@@ -17,8 +16,8 @@ const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
  * every frame) that reads the camera and the world around the view centre, mixes (mix.ts) and sets the layer gains. `chime` and `pop` voice the build actions.
  */
 export function createSoundscape(opts: { camera: Camera; target: Vector3; world: () => Sensed; hour: () => number; rain?: () => number }) {
-  let on = read(KEY) !== 'off', musicOn = hasMusic() && read(MUSIC_KEY) !== 'off'; // (R8 #101) music is on by default too; a world without a track has none (R9-TS-09)
-  let vol = parseVolume(read(VOL_KEY)), musicVol = parseVolume(read(MUSIC_VOL_KEY));
+  let on = readStore(KEY) !== 'off', musicOn = hasMusic() && readStore(MUSIC_KEY) !== 'off'; // (R8 #101) music is on by default too; a world without a track has none (R9-TS-09)
+  let vol = parseVolume(readStore(VOL_KEY)), musicVol = parseVolume(readStore(MUSIC_VOL_KEY));
   let engine: Engine | null = null, woken = false;
   const kit = theme().sound, cur: Mix = { layers: {}, rates: {} }, target: Mix = { layers: {}, rates: {} }, reading: Sense = { coast: 0, river: 0, fall: 0, walkers: 0 };
   const input: MixInput = { dist: 0, coast: 0, river: 0, fall: 0, walkers: 0, hour: 0 };
@@ -54,18 +53,18 @@ export function createSoundscape(opts: { camera: Camera; target: Vector3; world:
     /** Under the map: the context and its graph, so that the first touch only has to resume them (a phone stalls on the set-up). */
     prime,
     /** The speaker row of the island menu (R8 #98): flip the saved setting. */
-    toggle() { on = !on; save(KEY, on ? 'on' : 'off'); on ? wake() : sync(); },
+    toggle() { on = !on; writeStore(KEY, on ? 'on' : 'off'); on ? wake() : sync(); },
     get on() { return on; },
     /** Does this world have music at all (R9-TS-09)? If not, the menu hides the Music row. */
     get hasMusic() { return hasMusic(); },
     /** The music row (R8 #101). */
-    toggleMusic() { musicOn = !musicOn; save(MUSIC_KEY, musicOn ? 'on' : 'off'); musicOn ? wake() : sync(); },
+    toggleMusic() { musicOn = !musicOn; writeStore(MUSIC_KEY, musicOn ? 'on' : 'off'); musicOn ? wake() : sync(); },
     get musicOn() { return musicOn; },
     /** The two volume sliders, 0..1 (R8 #101). */
     get volume() { return vol; },
-    set volume(v: number) { vol = Math.min(1, Math.max(0, v)); save(VOL_KEY, String(vol)); sync(); },
+    set volume(v: number) { vol = Math.min(1, Math.max(0, v)); writeStore(VOL_KEY, String(vol)); sync(); },
     get musicVolume() { return musicVol; },
-    set musicVolume(v: number) { musicVol = Math.min(1, Math.max(0, v)); save(MUSIC_VOL_KEY, String(musicVol)); sync(); },
+    set musicVolume(v: number) { musicVol = Math.min(1, Math.max(0, v)); writeStore(MUSIC_VOL_KEY, String(musicVol)); sync(); },
     /** Call every frame with the frame time (ms); works four times a second. */
     update(nowMs: number) {
       if (!engine || !audible(on, document.visibilityState) || nowMs - last < TICK_MS) return;

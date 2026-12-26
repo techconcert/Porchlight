@@ -1,3 +1,5 @@
+import { readStore, writeStore } from '../storage';
+
 /**
  * Quality level (#233): High, Medium, Low, or Auto (default), saved for all worlds. Auto starts from a cheap guess about the device and then
  * follows the measured frame time, one step at a time, never while a finger or button is down. Levers in order of cost to the look: render
@@ -52,7 +54,7 @@ export function createAuto(step: number, frameCap: number, phone = false) {
 
 export function createQuality(apply: (l: Levers) => void, frameCap: number, search = location.search) {
   const asked = new URLSearchParams(search).get('quality') as Choice | null;
-  const saved = localStorage.getItem(KEY) as Choice | null;
+  const saved = readStore(KEY) as Choice | null;
   // An automated browser (tests, screenshots) stays on High unless the URL says otherwise.
   let choice: Choice = asked && CHOICES.includes(asked) ? asked : navigator.webdriver ? 'high' : saved && CHOICES.includes(saved) ? saved : 'auto';
   const phone = matchMedia('(pointer: coarse)').matches;
@@ -69,7 +71,7 @@ export function createQuality(apply: (l: Levers) => void, frameCap: number, sear
     get choice() { return choice; },
     /** The rung of the ladder in use (of the desktop's, for a fixed choice). */
     get step() { return choice === 'auto' ? auto.step : FIXED[choice]; },
-    cycle() { choice = CHOICES[(CHOICES.indexOf(choice) + 1) % CHOICES.length]!; localStorage.setItem(KEY, choice); use(); },
+    cycle() { choice = CHOICES[(CHOICES.indexOf(choice) + 1) % CHOICES.length]!; writeStore(KEY, choice); use(); },
     frame(ms: number, busy: boolean) { if (choice === 'auto' && auto.sample(ms, busy)) use(); },
   };
 }

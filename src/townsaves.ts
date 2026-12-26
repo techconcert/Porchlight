@@ -1,5 +1,6 @@
 // The save manager's store (#241): one localStorage key per save, `porchlight.save.<id>`, so a damaged one never hides the others, and per world a note of which save the town on screen came from.
 // The autosave (saves.ts, ui/share.ts) is separate and unchanged. No DOM here, so it is unit tested.
+import { storage } from './storage';
 import { slot } from './saves';
 import { isWorldId, type WorldId } from './theme/registry';
 
@@ -24,7 +25,7 @@ function parse(id: string, text: string | null): TownSave | null {
   }
 }
 
-export function createTownSaves(store: Store | null = (() => { try { return localStorage; } catch { return null; } })()) {
+export function createTownSaves(store: Store | null = storage()) {
   const read = (key: string) => { try { return store?.getItem(key) ?? null; } catch { return null; } };
   /** False when storage is full or blocked: what was there before stays. */
   const write = ({ id, ...s }: TownSave) => { try { store!.setItem(PREFIX + id, JSON.stringify({ v: VERSION, ...s })); return true; } catch { return false; } };

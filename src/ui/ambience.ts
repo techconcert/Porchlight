@@ -1,5 +1,6 @@
 import { theme } from '../theme';
 import { backStack } from './back';
+import { readStore, writeStore } from '../storage';
 import { WEATHER_PICKS, type WeatherPick } from '../town/weather';
 import { SEASON_PICKS, type SeasonPick } from '../town/season';
 
@@ -14,7 +15,7 @@ const CSS = `#skypanel { position: fixed; right: 12px; display: grid; gap: 6px; 
 #skypanel button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }`;
 
 const KEY = 'porchlight.weather', SEASON_KEY = 'porchlight.season';
-const stored = <T extends string>(key: string, ids: readonly T[]): T => { const s = localStorage.getItem(key) as T | null; return s && ids.includes(s) ? s : ids[0]!; };
+const stored = <T extends string>(key: string, ids: readonly T[]): T => { const s = readStore(key) as T | null; return s && ids.includes(s) ? s : ids[0]!; };
 
 /** The weather and season panel (opened from the island menu, R8 #98) with the weather and season choices, kept in localStorage (default Auto: mostly clear, starting in summer). */
 export function createSkyPanel(parent: HTMLElement) {
@@ -42,8 +43,8 @@ export function createSkyPanel(parent: HTMLElement) {
     paint();
     panel.appendChild(r);
   };
-  row(a.weather, WEATHER_PICKS, a.weathers, () => picks.weather, (v) => { picks.weather = v; localStorage.setItem(KEY, v); });
-  row(a.season, SEASON_PICKS, a.seasons, () => picks.season, (v) => { picks.season = v; localStorage.setItem(SEASON_KEY, v); });
+  row(a.weather, WEATHER_PICKS, a.weathers, () => picks.weather, (v) => { picks.weather = v; writeStore(KEY, v); });
+  row(a.season, SEASON_PICKS, a.seasons, () => picks.season, (v) => { picks.season = v; writeStore(SEASON_KEY, v); });
   const open = (on: boolean) => {
     panel.hidden = !on;
     if (on) backStack().open('sky', () => open(false));

@@ -1,5 +1,6 @@
 // Saves per world (R9-TS-13): each world has its own autosave slot, memory book, beach finds and ideas state, under `porchlight.<world>.<name>` in localStorage.
 // Release 8 kept them under `porchlight.<name>`; `migrateLegacy` moves those into the Bay's slot once. What is global stays global: sound, music, volume, weather and season picks, the chosen world.
+import { storage } from './storage';
 import { activeWorld } from './theme/registry';
 
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem' | 'key' | 'length'>;
@@ -13,7 +14,7 @@ const LEGACY = /^porchlight\.(town|book|ideas|finds\.\d+)$/;
  * Move the Release 8 keys (`porchlight.town`, `.book`, `.ideas`, `.finds.<seed>`) into the Bay's slot. Safe to run on every start: a key is copied, read back, and only then removed; if the Bay
  * already holds a different value the old key stays untouched (nothing is ever overwritten or lost); storage that is full or blocked changes nothing.
  */
-export function migrateLegacy(store: Store | null = (() => { try { return localStorage; } catch { return null; } })()): void {
+export function migrateLegacy(store: Store | null = storage()): void {
   if (!store) return;
   try {
     const old: string[] = [];

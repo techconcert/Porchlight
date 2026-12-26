@@ -1,4 +1,5 @@
 // Wires the beach finds (R7 #81) to the world: main.ts only creates it, resets it with the map, and calls it each frame and on a tap.
+import { storage } from './storage';
 import type { PerspectiveCamera, Scene } from 'three';
 import { SEA_Y } from './config';
 import { theme } from './theme';
@@ -15,7 +16,7 @@ const HERON_SEEN = 60, WHALE_SEEN = 260;
 
 export function createBeach(o: { scene: Scene; camera: PerspectiveCamera; dom: HTMLElement; world: () => World; seaLife: SeaLife; found?: () => void }) {
   const view = createFindsView(o.scene);
-  const store = (() => { try { return window.localStorage; } catch { return null; } })();
+  const store = storage();
   let finds!: BeachFinds, kept!: Collection;
   const reset = () => { const w = o.world(); finds = new BeachFinds(w.grid, w.occ, w.seed); kept = loadCollection(w.seed, store); };
   const keep = (k: KeepKind) => { kept[k]++; saveCollection(o.world().seed, kept, store); showNote(theme().finds.text.found[k]); o.found?.(); };

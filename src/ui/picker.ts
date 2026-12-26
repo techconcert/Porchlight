@@ -1,5 +1,6 @@
 // The world picker (R15 #218): one painted map of all nine worlds with their names on it, a panel with the chosen one's sentence and Play, and a short music preview.
 // It runs before the game scene is built (entry.ts awaits `runIntro`, and meanwhile fetches the game), so choosing a world only stores it and lets the boot go on; the Worlds menu entry reloads into it. Plain DOM, SVG and CSS.
+import { readStore, storage } from '../storage';
 import { MUSIC_GAIN, trackUrl } from '../audio/engine';
 import { parseVolume, sliderGain } from '../audio/mix';
 import { saveWorld, savedWorld } from '../theme/boot';
@@ -85,7 +86,6 @@ const css = `
 `;
 
 const BASE = import.meta.env.BASE_URL;
-const ls = (k: string): string | null => { try { return localStorage.getItem(k); } catch { return null; } };
 const playable = (id: string) => worldAccess(id) === 'playable';
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -98,11 +98,11 @@ class Preview {
   /** After a short pause (so tabbing past a world or a click that starts the game stays silent) play `w`'s track. */
   queue(w: World): void {
     this.stop();
-    if (!w.music || ls('porchlight.music') === 'off') return;
+    if (!w.music || readStore('porchlight.music') === 'off') return;
     this.wait = window.setTimeout(() => this.play(w), 350);
   }
   private play(w: World): void {
-    const gain = Math.min(1, 0.45 * MUSIC_GAIN * sliderGain(parseVolume(ls('porchlight.vol.music'))));
+    const gain = Math.min(1, 0.45 * MUSIC_GAIN * sliderGain(parseVolume(readStore('porchlight.vol.music'))));
     if (gain <= 0.001) return;
     const a = (this.audio = new Audio(trackUrl(w.music!.file)));
     a.volume = 0;
@@ -155,7 +155,7 @@ const svgEl = (tag: string, attrs: Record<string, string>) => { const e = docume
  */
 export async function runIntro(mode: 'picker' | 'full', painted?: () => void): Promise<IntroResult> {
   style();
-  const returning = isReturning((() => { try { return localStorage; } catch { return null; } })(), savedWorld());
+  const returning = isReturning(storage(), savedWorld());
   const last = lastWorld(savedWorld(), playable);
   const preview = new Preview();
   const worlds = GRID.map((id) => world(id));

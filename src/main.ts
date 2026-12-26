@@ -81,6 +81,7 @@ import { createBook } from './ui/book';
 import { createIdeas } from './ui/ideas';
 import { GEN_BITS, newSeed } from './town/islandcode';
 import { closeSheet } from './ui/sheet';
+import { readStore, writeStore } from './storage';
 
 // The entry (entry.ts) has restored the app's saves and shown the world map; this waits for the player's choice.
 const { native, intro } = await started;
@@ -732,9 +733,9 @@ if (import.meta.env.DEV) {
 
 // A phone may take the graphics memory away (#233). Restoring every buffer in place is not worth trusting: save, and reload into the same world and view.
 const CAM_KEY = 'porchlight.camera';
-const kept = sessionStorage.getItem(CAM_KEY);
+const kept = readStore(CAM_KEY, 'session');
 if (kept) {
-  sessionStorage.removeItem(CAM_KEY);
+  writeStore(CAM_KEY, null, 'session');
   const [p, t] = JSON.parse(kept) as [number[], number[]];
   view.camera.position.fromArray(p);
   view.controls.target.fromArray(t);
@@ -745,7 +746,7 @@ view.renderer.domElement.addEventListener('webglcontextlost', (e) => {
   e.preventDefault();
   arrival?.end(true);
   view.renderer.setAnimationLoop(null);
-  sessionStorage.setItem(CAM_KEY, JSON.stringify([view.camera.position.toArray(), view.controls.target.toArray()]));
+  writeStore(CAM_KEY, JSON.stringify([view.camera.position.toArray(), view.controls.target.toArray()]), 'session');
   const url = new URL(location.href);
   url.searchParams.set('world', activeWorld().id);
   url.hash = '';
