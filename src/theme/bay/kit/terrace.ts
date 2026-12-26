@@ -162,6 +162,7 @@ const parasol: Dress = (K, x, y, dir, k, id) => {
 const pergola: Dress = (K, x, y, dir, _k, id) => {
   const F = new Frame([x, y, 0], dir[0], dir[1]), w = 0.23, d = 0.18;
   for (const [a, b] of [[-w, -d], [w, -d], [-w, d], [w, d]] as const) K.box(F, [a - 0.014, b - 0.014, 0], [a + 0.014, b + 0.014, 0.3], SLOT.DOOR, 1, 'b');
+  for (const b of [-d - 0.022, d + 0.022]) K.box(F, [-w - 0.016, b - 0.02, 0.27], [w + 0.016, b + 0.02, 0.3], SLOT.DOOR, 0.92, 'b'); // (a rail on each pair of posts carries the three slats between them)
   for (let i = 0; i < 5; i++) { const a = -w + (i * w) / 2; K.box(F, [a - 0.016, -d - 0.04, 0.3], [a + 0.016, d + 0.04, 0.325], SLOT.DOOR, 1.05, 'b'); }
   // the vine has taken one side: round clumps of unequal size, a few blooms, the slats still showing on the other
   for (let i = 0; i < 7; i++) { const p = F.at(-w + rnd(id, 70 + i) * w * 1.3, (rnd(id, 80 + i) - 0.5) * 2 * d, 0), r = 0.04 + 0.03 * rnd(id, 84 + i); K.prism(p[0], p[1], r, 0.31, 0.32 + r, SLOT.LEAF, r * 0.7, 0.85 + 0.06 * i); if (i < 3) K.prism(p[0] + 0.02, p[1], 0.022, 0.31 + r, 0.335 + r, SLOT.BLOOM, 0.01, 1.1); }
