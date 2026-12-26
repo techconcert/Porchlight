@@ -142,10 +142,10 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   hoverGeo.setAttribute('position', hoverPos);
   hoverGeo.setDrawRange(0, 0);
   const mark = (side: Side, zFail: StencilOp) => new MeshBasicMaterial({ side, transparent: true, colorWrite: false, depthWrite: false, stencilWrite: true, stencilFunc: AlwaysStencilFunc, stencilZFail: zFail });
-  const hoverMat = new MeshBasicMaterial({ side: BackSide, transparent: true, opacity: 0.66, depthTest: false, depthWrite: false, fog: false, toneMapped: false, stencilWrite: true, stencilFunc: NotEqualStencilFunc, stencilZPass: ZeroStencilOp });
+  const hoverMat = new MeshBasicMaterial({ side: BackSide, transparent: true, opacity: 0.45, depthTest: false, depthWrite: false, fog: false, toneMapped: false, stencilWrite: true, stencilFunc: NotEqualStencilFunc, stencilZPass: ZeroStencilOp });
   const rimGeo = new BufferGeometry();
-  const rimPos = new Float32BufferAttribute(new Float32Array(8 * 24 * 3), 3);
-  const rimCol = new Float32BufferAttribute(new Float32Array(8 * 24 * 4), 4);
+  const rimPos = new Float32BufferAttribute(new Float32Array(8 * 36 * 3), 3);
+  const rimCol = new Float32BufferAttribute(new Float32Array(8 * 36 * 4), 4);
   rimGeo.setAttribute('position', rimPos);
   rimGeo.setAttribute('color', rimCol);
   const rimMat = new MeshBasicMaterial({ vertexColors: true, side: DoubleSide, transparent: true, depthWrite: false, fog: false, toneMapped: false });
@@ -291,9 +291,9 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
       for (const i of [0, 1, 2, 0, 2, 3]) put(ring[i]!, y1);
       for (const i of [0, 2, 1, 0, 3, 2]) put(ring[i]!, low);
       for (let i = 0; i < 4; i++) { const a = ring[i]!, b = ring[(i + 1) % 4]!; put(b, y1); put(a, y1); put(a, low); put(b, y1); put(a, low); put(b, low); }
-      // The line: along the two outer edges, soft on both sides.
+      // The line: along the two outer edges, a solid core with a short fade outside and a longer glow inside.
       for (const [e0, e1] of [[mx, c], [c, mz]] as const) {
-        for (const [s0, a0, s1, a1] of [[1.02, 0, 0.93, 1], [0.93, 1, 0.72, 0]] as const) {
+        for (const [s0, a0, s1, a1] of [[1.01, 0, 0.97, 1], [0.97, 1, 0.89, 1], [0.89, 0.55, 0.7, 0]] as const) {
           line(toward(e0, s0), a0); line(toward(e1, s0), a0); line(toward(e1, s1), a1);
           line(toward(e0, s0), a0); line(toward(e1, s1), a1); line(toward(e0, s1), a1);
         }
@@ -420,12 +420,12 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
     t.y += dy; camera.position.y += dy;
   }
 
-  /** Hover colour: the world's accent (red while demolishing), at full saturation and mid lightness, so it reads on pale domes and red roofs alike and never burns to white. */
+  /** Hover colour: lamplight amber leaning to the world's accent (red while demolishing), see-through so tiles and windows read under it. */
   const setHoverColor = (demolish: boolean) => {
     hoverMat.color.set(demolish ? theme().palette.dangerGlow : theme().palette.hover).getHSL(hsl, SRGBColorSpace);
-    // A warm accent is pushed on to gold: an orange or amber tint vanished on tile and thatch.
-    hoverMat.color.setHSL(!demolish && hsl.h < 0.2 ? 0.14 : hsl.h, 1, demolish ? 0.46 : 0.55, SRGBColorSpace);
-    rimMat.color.copy(hoverMat.color).lerp(CREAM, demolish ? 0.1 : 0.4); // (the ground line, a shade lighter)
+    // Accents are held between honey and amber: yellow read as lemon paint, orange vanished on tiles.
+    hoverMat.color.setHSL(demolish ? hsl.h : Math.min(0.105, Math.max(0.09, hsl.h)), 1, demolish ? 0.48 : 0.6, SRGBColorSpace);
+    rimMat.color.copy(hoverMat.color).lerp(CREAM, demolish ? 0.25 : 0.55); // (the ground line, a shade lighter)
   };
   setHoverColor(false);
 
