@@ -62,10 +62,10 @@ function patch(K: Kit, x: number, y: number, fz: (x: number, y: number) => numbe
   const c: V3 = [x, y, fz(x, y) + 0.02];
   for (let i = 0; i < n; i++) { K.tri(at(0.6, i), at(0.6, i + 1), c, slot, [0, 0, 1], tone, tone, tone * 1.05, [up, up, up]); K.quad(at(0.6, i), at(1, i), at(1, i + 1), at(0.6, i + 1), slot, [0, 0, 1], [tone, tone * 0.82, tone * 0.82, tone], [up, up, up, up]); }
 }
-/** Small flat things strewn on the ground (dry leaves, straw, feathers, nut shells): pointed diamonds. */
+/** Small flat things strewn on the ground (dry leaves, straw, feathers, nut shells): pointed diamonds, lying just over the earth patches (`patch`, up to 0.02). */
 function strew(K: Kit, x: number, y: number, fz: (x: number, y: number) => number, rad: number, n: number, L: number, slot: number, tone: number, id: number): void {
   for (let i = 0; i < (thin ? n / 4 : K.mid ? n / 2 : n); i++) {
-    const a = i * 2.39996 + id, q = rad * Math.sqrt((i + 0.5) / n) * (0.7 + 0.6 * rnd(id, i + 5)), px = x + Math.cos(a) * q, py = y + Math.sin(a) * q, z = fz(px, py) + 0.025 + 0.02 * rnd(id, i + 9), t = rnd(id, i + 13) * 6.28, l = L * (thin ? 2 : 1), c = Math.cos(t) * l, s = Math.sin(t) * l, tn = tone * (0.8 + 0.4 * rnd(id, i + 17));
+    const a = i * 2.39996 + id, q = rad * Math.sqrt((i + 0.5) / n) * (0.7 + 0.6 * rnd(id, i + 5)), px = x + Math.cos(a) * q, py = y + Math.sin(a) * q, z = fz(px, py) + 0.021 + 0.004 * rnd(id, i + 9), t = rnd(id, i + 13) * 6.28, l = L * (thin ? 2 : 1), c = Math.cos(t) * l, s = Math.sin(t) * l, tn = tone * (0.8 + 0.4 * rnd(id, i + 17));
     K.quad([px - c, py - s, z], [px + s * 0.45, py - c * 0.45, z + 0.008], [px + c, py + s, z], [px - s * 0.45, py + c * 0.45, z + 0.008], slot, [0, 0, 1], [tn, tn, tn * 1.1, tn]);
   }
 }
