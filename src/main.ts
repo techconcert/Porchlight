@@ -461,7 +461,7 @@ const remove = (v: number) => {
   if (w.occ.ground(v) === 0 && w.planted.delete(v)) { sound.chime('demolish'); refreshProps(); return refreshHover(); } // a planted tree goes only when nothing else stands there
   if (tubeRules && w.occ.tubeMask(v)) { if (w.town.edit(v, 'remove', () => w.occ.removeTube(v), performance.now())) { sound.chime('demolish'); share.changed(); } return refreshHover(); } // (a tube goes before what stands under it)
   const level = storey(v);
-  if (w.town.edit(v, 'remove', () => w.occ.removeAt(v, level), performance.now())) { scatter(v); sound.chime('demolish'); }
+  if (w.town.edit(v, 'remove', () => w.occ.removeAt(v, level), performance.now())) { scatter(v); sound.chime('demolish'); share.changed(); }
   refreshHover();
 };
 
@@ -570,7 +570,7 @@ attachPointer({
       if (w.town.edit(v, 'add', () => occ.addTube(v, levels.level - 1, tubeRules.maxLevel), performance.now())) { sound.chime('road'); share.changed(); }
       return refreshHover();
     }
-    if (w.town.edit(v, 'add', () => (tool === 'road' ? occ.addRoad(v) : tool === 'river' ? occ.addRiver(v) : tool === 'pier' ? occ.addPier(v) : addFloor(v, tool === 'shop')), performance.now())) { scatter(v); sound.chime(tool); }
+    if (w.town.edit(v, 'add', () => (tool === 'road' ? occ.addRoad(v) : tool === 'river' ? occ.addRiver(v) : tool === 'pier' ? occ.addPier(v) : addFloor(v, tool === 'shop')), performance.now())) { scatter(v); sound.chime(tool); share.changed(); } // (at once, not at the next frame: the page may be closed before it)
     refreshHover();
   },
   onRemove: (v) => photo.active || (toolbar.tool === 'raise' || toolbar.tool === 'lower' ? lift(v, toolbar.tool === 'lower') : remove(v)), // (right-click or long-press: the inverse of the tool)

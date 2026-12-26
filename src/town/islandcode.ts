@@ -135,6 +135,11 @@ function baseline(grid: Grid, seed: number, gen: number): Occupancy {
 
 /** The code of `s`: written against the island its seed makes and against the one its last Generate seed makes, whichever is shorter wins (both are lossless). */
 export async function encodeIsland(s: IslandState): Promise<string> {
+  return encodeIslandNow(s);
+}
+
+/** The same without waiting: a page that is closing gets no further turn, and the autosave must be written before it goes (#252). */
+export function encodeIslandNow(s: IslandState): string {
   const a = encodeAgainst(s, -1);
   if (s.gen < 0) return pretty(a);
   const b = encodeAgainst(s, s.gen);

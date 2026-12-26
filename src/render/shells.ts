@@ -3,6 +3,7 @@
  * footprint (render/region.ts), so bent and joined buildings have no creases or gaps. The world's `ShellKit` (theme data and geometry) paints each region; this file owns the merged meshes, the materials, the three
  * levels of detail (same model, fewer segments) and picking. Each region is built three times and the index buffer rewritten with the level its distance asks for.
  */
+import { quantise } from './quant';
 import { BackSide, BufferAttribute, BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Frustum, Group, Int16BufferAttribute, Int8BufferAttribute, Matrix3, Matrix4, Mesh, MeshBasicMaterial, MeshDepthMaterial, MeshPhongMaterial, type Material, ShaderMaterial, Uint16BufferAttribute, Uint8BufferAttribute, UniformsLib, UniformsUtils, Vector3, type Camera, type Scene } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Grid } from '../grid/grid';
@@ -65,10 +66,10 @@ export class Sink {
   geometry(): BufferGeometry {
     const g = new BufferGeometry();
     g.setAttribute('position', new Float32BufferAttribute(this.p, 3));
-    g.setAttribute('normal', new Int8BufferAttribute(Int8Array.from(this.n, (x) => Math.round(x * 127)), 3, true));
-    g.setAttribute('color', new Uint16BufferAttribute(Uint16Array.from(this.c, (x) => Math.round(Math.min(1, Math.max(0, x)) * 65535)), 3, true));
-    g.setAttribute('aS', new Int16BufferAttribute(Int16Array.from(this.s, (x) => Math.round(Math.max(-1, Math.min(1, x)) * 32767)), 4, true));
-    g.setAttribute('aGlow', new Uint8BufferAttribute(Uint8Array.from(this.g, (x) => Math.round(Math.min(1, x / 2) * 255)), 1, true));
+    g.setAttribute('normal', new Int8BufferAttribute(quantise(Int8Array, this.n, 127), 3, true));
+    g.setAttribute('color', new Uint16BufferAttribute(quantise(Uint16Array, this.c, 65535, 0, 1), 3, true));
+    g.setAttribute('aS', new Int16BufferAttribute(quantise(Int16Array, this.s, 32767, -1, 1), 4, true));
+    g.setAttribute('aGlow', new Uint8BufferAttribute(quantise(Uint8Array, this.g, 127.5, -Infinity, 2), 1, true));
     g.setIndex(this.ix);
     return g;
   }

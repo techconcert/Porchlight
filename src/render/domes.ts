@@ -1,4 +1,5 @@
 import { BoxGeometry, BufferGeometry, CircleGeometry, Color, CylinderGeometry, Float32BufferAttribute, Frustum, Int16BufferAttribute, Int8BufferAttribute, LatheGeometry, Uint16BufferAttribute, Uint8BufferAttribute, Vector2, type Camera, FrontSide, DoubleSide, Group, Matrix4, MeshLambertMaterial, ShaderMaterial, SphereGeometry, UniformsLib, UniformsUtils, Vector3, type Scene } from 'three';
+import { quantise } from './quant';
 import type { Grid } from '../grid/grid';
 import type { Occupancy } from '../grid/occupancy';
 import { FLOOR_HEIGHT } from '../config';
@@ -64,11 +65,11 @@ function padGeo(w: number, h: number, p: number): BufferGeometry {
 
 /** The attributes of the solid material in small types: the town holds millions of vertices (anchor / 64, pace / 8, glow / 2, all normalised). */
 function pack(g: BufferGeometry, nrm: ArrayLike<number>, col: ArrayLike<number>, an: ArrayLike<number>, pc: ArrayLike<number>, gl: ArrayLike<number>): void {
-  g.setAttribute('normal', new Int8BufferAttribute(Int8Array.from(nrm, (x) => Math.round(x * 127)), 3, true));
-  g.setAttribute('color', new Uint16BufferAttribute(Uint16Array.from(col, (x) => Math.round(Math.min(1, Math.max(0, x)) * 65535)), 3, true));
-  g.setAttribute('aAnchor', new Int16BufferAttribute(Int16Array.from(an, (x) => Math.round((x / 64) * 32767)), 3, true));
-  g.setAttribute('aPace', new Int16BufferAttribute(Int16Array.from(pc, (x) => Math.round((x / 8) * 32767)), 4, true));
-  g.setAttribute('aGlow', new Uint8BufferAttribute(Uint8Array.from(gl, (x) => Math.round(Math.min(1, x / 2) * 255)), 1, true));
+  g.setAttribute('normal', new Int8BufferAttribute(quantise(Int8Array, nrm, 127), 3, true));
+  g.setAttribute('color', new Uint16BufferAttribute(quantise(Uint16Array, col, 65535, 0, 1), 3, true));
+  g.setAttribute('aAnchor', new Int16BufferAttribute(quantise(Int16Array, an, 32767 / 64), 3, true));
+  g.setAttribute('aPace', new Int16BufferAttribute(quantise(Int16Array, pc, 32767 / 8), 4, true));
+  g.setAttribute('aGlow', new Uint8BufferAttribute(quantise(Uint8Array, gl, 127.5, -Infinity, 2), 1, true));
 }
 
 /** A triangle in one point, packed like the real hulls and rooms. */
@@ -90,8 +91,9 @@ class Sink {
     return { p: [x, y, z], n: [nx / l, ny / l, nz / l], c: [col.r, col.g, col.b], g: lit };
   }
   tri(a: SV, b: SV, c: SV): void {
-    const u = [0, 1, 2].map((i) => b.p[i]! - a.p[i]!), w = [0, 1, 2].map((i) => c.p[i]! - a.p[i]!);
-    const d = [u[1]! * w[2]! - u[2]! * w[1]!, u[2]! * w[0]! - u[0]! * w[2]!, u[0]! * w[1]! - u[1]! * w[0]!].reduce((s, x, i) => s + x * (a.n[i]! + b.n[i]! + c.n[i]!), 0);
+    // (no arrays made here: this runs for every triangle of a packed town)
+    const ux = b.p[0]! - a.p[0]!, uy = b.p[1]! - a.p[1]!, uz = b.p[2]! - a.p[2]!, wx = c.p[0]! - a.p[0]!, wy = c.p[1]! - a.p[1]!, wz = c.p[2]! - a.p[2]!;
+    const d = (uy * wz - uz * wy) * (a.n[0]! + b.n[0]! + c.n[0]!) + (uz * wx - ux * wz) * (a.n[1]! + b.n[1]! + c.n[1]!) + (ux * wy - uy * wx) * (a.n[2]! + b.n[2]! + c.n[2]!);
     for (const q of d < 0 ? [a, c, b] : [a, b, c]) {
       if (q.key !== this.gen) { q.key = this.gen; q.i = this.g.length; this.p.push(...q.p); this.n.push(...q.n); this.c.push(...q.c); this.g.push(q.g); }
       this.ix.push(q.i!);
@@ -108,6 +110,29 @@ class Sink {
     this.push(g);
     this.p = []; this.n = []; this.c = []; this.g = []; this.ix = []; this.gen++;
   }
+}
+
+/** How far a lamp's pool of light reaches on the furniture round it. */
+const POOL = 0.6;
+
+/**
+ * The points that may lie within `r` of (x, z): those of the 3x3 cells of side `r` round it. A packed town is one
+ * region with hundreds of lamps, and testing every vertex against every lamp froze the game for seconds (#252).
+ * The index is made at the first question, so the list is filled first.
+ */
+export function buckets(points: readonly [number, number][], r: number): (x: number, z: number) => readonly [number, number][] {
+  const near = new Map<number, [number, number][]>(), at = (i: number, j: number) => i * 100_003 + j, none: [number, number][] = [];
+  let made = false;
+  return (x, z) => {
+    if (!made) {
+      made = true;
+      for (const p of points) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+        const k = at(Math.floor(p[0] / r) + i, Math.floor(p[1] / r) + j), l = near.get(k);
+        if (l) l.push(p); else near.set(k, [p]);
+      }
+    }
+    return near.get(at(Math.floor(x / r), Math.floor(z / r))) ?? none;
+  };
 }
 
 export function createDomeView(scene: Scene) {
@@ -161,7 +186,7 @@ export function createDomeView(scene: Scene) {
       if (!l) built.solid.set(k, (l = [[], [], []]));
       l[lod]!.push(g);
     };
-    const lamps: [number, number][] = [];
+    const lamps: [number, number][] = [], lampsNear = buckets(lamps, POOL);
     let SCL = 1, AX = 0, AZ = 0; // (props are drawn round their own anchor, then scaled up by SCL so they read from above)
     const plan = planRegion(grid, reg, INSET), { segs, read, sdB, nodeU, uMax, mx, mz, bands } = plan;
     if (uMax <= 0.004) return built;
@@ -183,7 +208,7 @@ export function createDomeView(scene: Scene) {
         if (limbs) pc[i * 4 + 3] = limbs[i]!;
         let pool = 0;
         const x = p.getX(i) + (anchor?.[0] ?? 0), z = p.getZ(i) + (anchor?.[2] ?? 0);
-        for (const [lx, lz] of lamps) { const d = Math.hypot(x - lx, z - lz); if (d < 0.6) pool = Math.max(pool, (1 - d / 0.6) ** 1.5); }
+        for (const [lx, lz] of lampsNear(x, z)) { const d = Math.hypot(x - lx, z - lz); if (d < POOL) pool = Math.max(pool, (1 - d / POOL) ** 1.5); }
         gl[i] = lit ?? 0.3 + 0.85 * pool;
       }
       pack(g, g.getAttribute('normal').array, col, an, pc, gl);

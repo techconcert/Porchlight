@@ -6,7 +6,7 @@ import { levelsFor, makeWorldGrid } from '../grid/worldgrid';
 import { Occupancy } from '../grid/occupancy';
 import { slot } from '../saves';
 import { theme } from '../theme';
-import { applyIsland, applyLand, encodeIsland, extractCode, unpack, type IslandState } from '../town/islandcode';
+import { applyIsland, applyLand, encodeIsland, encodeIslandNow, extractCode, unpack, type IslandState } from '../town/islandcode';
 import { openCodeInWorld } from '../theme/boot';
 import { activeWorld } from '../theme/registry';
 import type { World } from '../world';
@@ -98,25 +98,26 @@ export function createShare({ world, reset, loaded, taken }: Options) {
     body.append(box, note, el('div', { className: 'row' }, ...(paste ? [paste] : []), go));
   }
 
-  // Autosave (R8 #96): the full code in localStorage, written 1.5 s after the last edit and when the tab is hidden. Off until the start-up restore is done, so the fresh map never overwrites the save.
-  let ready = false, timer = 0, saving = false, again = false;
+  // Autosave (R8 #96): the full code in localStorage, written 1.5 s after the last edit (and no later than 6 s after the first unsaved one) and when the page is hidden or left. Off until the start-up restore is done, so the fresh map never overwrites the save.
+  let ready = false, timer = 0, since = 0;
   const read = () => readStore(slot('town')) ?? '';
   const write = (c: string | null) => { writeStore(slot('town'), c); };
-  async function save(): Promise<void> {
+  // (nothing here waits: a closing page gets no further turn, #252)
+  const save = (): void => {
     window.clearTimeout(timer);
     timer = 0;
-    if (saving) { again = true; return; }
-    saving = true;
-    try { write(await code()); } catch { /* (never break the game) */ }
-    saving = false;
-    if (again) { again = false; void save(); }
-  }
-  /** Save now and resolve once it is written (the Worlds menu entry leaves the page after it). Does nothing before the start-up restore is done. */
-  const flush = async (): Promise<void> => { if (!ready) return; while (saving) await new Promise((r) => setTimeout(r, 20)); await save(); };
+    try { write(encodeIslandNow(stateOf(world()))); } catch { /* (never break the game) */ }
+  };
+  /** Save now (the Worlds menu entry leaves the page after it). Does nothing before the start-up restore is done. */
+  const flush = async (): Promise<void> => { if (ready) save(); };
   /** Something the code holds changed: save soon. */
-  const changed = () => { if (!ready) return; window.clearTimeout(timer); timer = window.setTimeout(() => void save(), 1500); };
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && timer) void save(); });
-  window.addEventListener('pagehide', () => { if (timer) void save(); });
+  const changed = () => {
+    if (!ready) return;
+    if (timer) window.clearTimeout(timer); else since = performance.now();
+    timer = window.setTimeout(save, Math.max(0, Math.min(1500, since + 6000 - performance.now())));
+  };
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && timer) save(); });
+  window.addEventListener('pagehide', () => { if (timer) save(); });
 
   const fromHash = () => (location.hash.startsWith('#i=') ? location.hash : '');
   const clearHash = () => history.replaceState(null, '', location.pathname + location.search);
