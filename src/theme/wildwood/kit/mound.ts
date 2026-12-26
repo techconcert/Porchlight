@@ -62,6 +62,8 @@ function patch(K: Kit, x: number, y: number, fz: (x: number, y: number) => numbe
   const c: V3 = [x, y, fz(x, y) + 0.02];
   for (let i = 0; i < n; i++) { K.tri(at(0.6, i), at(0.6, i + 1), c, slot, [0, 0, 1], tone, tone, tone * 1.05, [up, up, up]); K.quad(at(0.6, i), at(1, i), at(1, i + 1), at(0.6, i + 1), slot, [0, 0, 1], [tone, tone * 0.82, tone * 0.82, tone], [up, up, up, up]); }
 }
+/** Height of the mound as it is drawn (flat facets between grid points, or the bare ground) under (x, y), for the corner being dressed; set by `mound`. */
+let drawnAt: (x: number, y: number) => number = () => 0;
 /** Small flat things strewn on the ground (dry leaves, straw, feathers, nut shells): pointed diamonds, lying just over the earth patches (`patch`, up to 0.02). */
 function strew(K: Kit, x: number, y: number, fz: (x: number, y: number) => number, rad: number, n: number, L: number, slot: number, tone: number, id: number): void {
   for (let i = 0; i < (thin ? n / 4 : K.mid ? n / 2 : n); i++) {
@@ -70,6 +72,7 @@ function strew(K: Kit, x: number, y: number, fz: (x: number, y: number) => numbe
     const flat: [number, number, number][] = [[px - c, py - s, 0], [px + s * 0.45, py - c * 0.45, 0.008], [px + c, py + s, 0], [px - s * 0.45, py + c * 0.45, 0.008]];
     const vx = Math.round(x / QUAD) * QUAD, vy = Math.round(y / QUAD) * QUAD;
     if (flat.some(([u, v]) => Math.abs(u - vx) > 0.5 * QUAD || Math.abs(v - vy) > 0.5 * QUAD || u < 0 || v < 0 || u > QUAD || v > QUAD)) continue;
+    if (flat.some(([u, v]) => fz(u, v) - drawnAt(u, v) > 0.012)) continue; // (the drawn facets cut under the round field at a crest, and flat dens draw no mound: a leaf there would hang)
     const [p0, p1, p2, p3] = flat.map(([u, v, h]): V3 => [u, v, fz(u, v) + lift + h]) as [V3, V3, V3, V3];
     K.quad(p0, p1, p2, p3, slot, [0, 0, 1], [tn, tn, tn * 1.1, tn]);
   }
@@ -191,6 +194,14 @@ export function mound(c: States, o: BuildingOpts = {}): Template {
       }
     }
     if (pool(k)) pond(K, skel[k]!.filter(([, b]) => b === skel[k]![0]![0] || [1, 3].some((d) => { const nb = (k + d) % 4; return pool(nb) && Math.hypot(b[0] - (P[k]![0] + P[nb]![0]) / 2 * QUAD, b[1] - (P[k]![1] + P[nb]![1]) / 2 * QUAD) < 1e-6; })), (s, t) => xy(k, s, t), lod ? 4 : mid1 ? 6 : 9, (o.seed ?? 0) * 31 + k, mid1 || lod, lod);
+    drawnAt = (x, y) => {
+      if (flat) return 0;
+      const A = P[k]!, Ma = mid(k), Mb = mid((k + 3) % 4), px = x / QUAD - A[0], py = y / QUAD - A[1];
+      const s = (px * (Ma[0] - A[0]) + py * (Ma[1] - A[1])) / ((Ma[0] - A[0]) ** 2 + (Ma[1] - A[1]) ** 2), t = (px * (Mb[0] - A[0]) + py * (Mb[1] - A[1])) / ((Mb[0] - A[0]) ** 2 + (Mb[1] - A[1]) ** 2);
+      const i = Math.min(n - 1, Math.max(0, Math.floor(s * n))), j = Math.min(n - 1, Math.max(0, Math.floor(t * n))), u = s * n - i, v = t * n - j;
+      const za = g[i]![j]!.p[2], zb = g[i + 1]![j]!.p[2], zc = g[i + 1]![j + 1]!.p[2], zd = g[i]![j + 1]!.p[2];
+      return u >= v ? za + u * (zb - za) + v * (zc - zb) : za + v * (zd - za) + u * (zc - zd); // (the two triangles `quad` draws)
+    };
     feature(K, c, k, code(k), o.seed ?? 0, (s, t) => xy(k, s, t), (x, y) => field(x, y, k), mid1 || lod, lod); // (also in the far tier, thinned: the doorstep, dark entrance and big silhouettes must read from the overview)
   }
 
