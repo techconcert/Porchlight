@@ -1,5 +1,6 @@
 import { theme } from '../theme';
 import { backStack } from './back';
+import { dismissals } from '../input/gesture';
 import { readStore, writeStore } from '../storage';
 import { WEATHER_PICKS, type WeatherPick } from '../town/weather';
 import { SEASON_PICKS, type SeasonPick } from '../town/season';
@@ -57,7 +58,7 @@ export function createSkyPanel(parent: HTMLElement) {
   close.addEventListener('click', () => open(false));
   panel.prepend(close);
   panel.hidden = true;
-  window.addEventListener('pointerdown', (e) => { if (!panel.hidden && !panel.contains(e.target as Node)) open(false); }, { capture: true });
+  window.addEventListener('pointerdown', (e) => { if (!panel.hidden && !panel.contains(e.target as Node)) { dismissals.add(e); open(false); } }, { capture: true });
   window.addEventListener('keydown', (e) => { if (e.key === 'Escape') open(false); });
   document.body.appendChild(panel);
   return { picks, toggle: () => open(!!panel.hidden), label: a.button };

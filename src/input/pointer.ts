@@ -1,4 +1,4 @@
-import { LONG_PRESS_MS, createTwist, moved } from './gesture';
+import { LONG_PRESS_MS, createTwist, dismissals, moved } from './gesture';
 
 interface Options {
   dom: HTMLElement;
@@ -70,6 +70,8 @@ export function attachPointer(o: Options): void {
       o.onHover(-1);
       return;
     }
+    // A press that closed a panel is only that: it may still drag the camera, never edit. (It counts as a finger, so a second one makes a camera gesture.)
+    if (dismissals.has(ev)) { down = null; return; }
     const d = { x: ev.clientX, y: ev.clientY, id: ev.pointerId, moved: false, handled: false };
     down = d;
     if (ev.pointerType === 'touch') {
