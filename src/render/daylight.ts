@@ -36,7 +36,7 @@ export function riverColour(l: Daylight, hour: number): Color {
   river.copy(l.water);
   if (theme().sky.kind === 'waterSurface') return river;
   const h = ((hour % 24) + 24) % 24, low = Math.max(1 - smooth(0, 2.4, Math.abs(h - 6.2)), 1 - smooth(0, 2.6, Math.abs(h - 18.8)));
-  return river.lerp(l.horizon, 0.2 * low).lerp(c.set(0xb98490), 0.3 * low).multiplyScalar(1 - 0.45 * low);
+  return river.lerp(l.horizon, 0.22 * low).lerp(c.set(0xcc949c), 0.24 * low).multiplyScalar(1 - 0.34 * low);
 }
 
 /** Lighting and sky for an hour of the day (0..24), written into `out`. */
