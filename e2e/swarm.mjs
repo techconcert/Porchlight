@@ -4,16 +4,17 @@
 // Prove the checks can fire: node e2e/swarm.mjs selftest
 // Report: node e2e/swarm.mjs report        Pictures: node e2e/swarm.mjs sheet world=kelp | tester=17 | group=critic
 // Sessions already in <OUT>/results.jsonl are skipped, so a run may be stopped at any time. HOLES=1 adds the inspectors' back-face view (suspects only). On a Mac: CHROME_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" (real GPU, no SwiftShader flags).
-// Nothing is drawn except for pictures and the holes check: the GL draw calls are dropped (a software frame takes about a second), while three.js still counts draw calls and triangles and picking still works.
+// The game is built once at the start into <OUT>/dist (e2e/bundle.mjs) and served from memory, so a run keeps one version of the code. Nothing is drawn except for pictures and the holes check: the GL draw calls are dropped
+// (a software frame takes about a second), and outside the end checks three.js walks the scene on every 6th frame only; picking still works.
 // Dev handles (window.porchlight) read state, aim, and set the hour and the starting town; every action is a real click, tap, drag or key.
 import { chromium } from 'playwright-core';
-import { createServer } from 'vite';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { AIM, LAYOUT, TOWN_CHECK, HOLES_INSTALL, DOUBLE, keepsGrowing } from './pagekit.mjs';
 import { denseTown, riverTown, villageTown } from './fixtures.mjs';
 import { TESTERS, ORDER, WORLDS, rngOf, setupOf } from './swarm-testers.mjs';
+import { serveBundle } from './bundle.mjs';
 
 const OUT = resolve(process.env.OUT ?? '/tmp/w/swarm'), PICS = `${OUT}/pics`, RESULTS = `${OUT}/results.jsonl`;
 if (!OUT.startsWith('/tmp') && OUT.startsWith(resolve(new URL('..', import.meta.url).pathname))) throw new Error('OUT must be outside the repository');
@@ -63,6 +64,14 @@ function sheet(what) {
 const INIT = ([weather, season, blocked]) => {
   window.__draw = false;
   window.__frames = 0;
+  // While nothing is looked at or measured (`__lite`), the scene is walked on every 6th frame only; the others are counted and no more (a full walk each frame is most of a session's idle cost).
+  window.__lite = true;
+  Object.defineProperty(window, 'porchlight', { configurable: true, enumerable: true, set(handle) {
+    Object.defineProperty(window, 'porchlight', { configurable: true, enumerable: true, writable: true, value: handle });
+    const R = handle.renderer, render = R.render;
+    let n = 0;
+    R.render = function (...a) { if (window.__lite && !window.__draw && R.info.render.triangles < 780_000 && ++n % 6) { R.info.render.frame++; return; } return render.apply(this, a); }; // (a heavy picture is walked every frame: the game reads the count to pull its detail rings in, #247)
+  }, get() { return undefined; } });
   const tick = () => { window.__frames++; requestAnimationFrame(tick); };
   requestAnimationFrame(tick);
   const G = WebGL2RenderingContext.prototype;
@@ -726,6 +735,7 @@ async function session(browser, base, tester, world, round) {
     await clear();
     log('phase freeze');
     await report_(await freezeFindings(page));
+    await ev(() => { window.__lite = false; }); // (the counts below are of whole frames)
     const info = await ev(async () => { const P = window.porchlight, R = P.renderer; let calls = 0, triangles = 0; for (let i = 0; i < 3; i++) { R.shadowMap.needsUpdate = true; await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); calls = Math.max(calls, R.info.render.calls); triangles = Math.max(triangles, R.info.render.triangles); } return { calls, triangles, geometries: R.info.memory.geometries, textures: R.info.memory.textures }; });
     Object.assign(rec.metrics, info);
     if (info.calls > LIMITS.calls) await find('over-budget', `draw calls over ${LIMITS.calls}`, `${info.calls} calls, ${setup.town} town`);
@@ -733,7 +743,9 @@ async function session(browser, base, tester, world, round) {
     log('phase budget');
     const centre = (await spots(BUILT, -1, 1))[0] ?? (await spots('return true;', -1, 1))[0];
     log('phase pictures');
+    await ev(() => { window.__lite = true; });
     await shots(opening, start);
+    await ev(() => { window.__lite = false; });
     log('phase pre-town');
     await report_(await townFindings(page, centre, world));
     log('phase pre-stuck');
@@ -743,6 +755,7 @@ async function session(browser, base, tester, world, round) {
       await report_(found);
       rec.metrics.cycles = rows.map((r) => [Math.round(r.heap), r.geometries, r.textures]);
     }
+    await ev(() => { window.__lite = true; });
     await cdp.send('HeapProfiler.collectGarbage');
     rec.metrics.heap = Math.round((await cdp.send('Runtime.getHeapUsage')).usedSize / 1e6);
     if (process.env.HOLES && tester.group === 'inspector' && !setup.blocked) { // opt-in: ordinary towns show back faces too (holes.mjs), so it flags often
@@ -794,6 +807,7 @@ async function selftest(browser, base) {
     page.setDefaultTimeout(120000);
     const ready = () => page.waitForFunction(() => window.porchlight && !document.querySelector('#splash, #worlds'), null, { timeout: 180000, polling: 100 });
     await page.goto(`${base}/?world=bay&quality=low`); await ready();
+    await page.evaluate(() => { window.__lite = false; });
     await page.evaluate(() => window.porchlight.resetMap(4242)); await villageTown(page);
     await page.evaluate(() => { window.porchlight.clock.hour = 8; window.porchlight.share.changed(); });
     await page.waitForTimeout(500);
@@ -863,17 +877,13 @@ else {
 mkdirSync(PICS, { recursive: true });
 if (!queue.length && !proving) { console.log('nothing left to do'); process.exit(0); }
 
-const server = await createServer({ server: { port: PORT, strictPort: true, watch: null, hmr: false }, logLevel: 'silent' });
-await server.listen();
+const server = await serveBundle(`${OUT}/dist`, PORT); // (the tree as it is now: a run does not change under the testers)
 const base = `http://localhost:${PORT}`;
 const mac = process.platform === 'darwin';
 const launch = () => chromium.launch({
   executablePath: process.env.CHROME_PATH ?? (existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined), ...(mac && !process.env.CHROME_PATH ? { channel: 'chrome' } : {}),
   args: mac ? ['--ignore-gpu-blocklist', '--use-angle=metal'] : ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
 });
-// warm the server once: a first visit can make Vite optimise dependencies and reload the page under a tester
-{ const b = await launch(), p = await b.newPage(); await p.addInitScript(INIT, ['auto', 'auto', false]); await p.goto(`${base}/?world=bay&quality=low`); await p.waitForFunction(() => window.porchlight, null, { timeout: 180000 }); await p.evaluate(async () => { await import('/node_modules/.vite/deps/three.js'); await import('/src/qa/meshcheck.ts'); await import('/src/grid/terrain.ts'); }); await b.close(); }
-
 if (proving) { const b = await launch(), ok = await selftest(b, base); await b.close(); await server.close(); process.exit(ok ? 0 : 1); }
 
 const start = Date.now(), times = [];
