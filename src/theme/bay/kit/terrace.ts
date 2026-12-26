@@ -150,6 +150,7 @@ const parasol: Dress = (K, x, y, dir, k, id) => {
   K.prism(x, y, 0.012, 0, 0.32, SLOT.DOOR, 0.003, 1);
   K.prism(x, y, 0.085, 0.085, 0.105, SLOT.PLANK, 0.008, 1.1);
   for (const e of [-0.14, 0.14]) K.prism(x + dir[0] * e, y + dir[1] * e, 0.035, 0, 0.06, SLOT.DOOR, 0.012, 1);
+  K.box(new Frame([x, y, 0], 1, 0), [-0.007, -0.007, 0.1], [0.007, 0.007, 0.388], SLOT.PLANK, 1, 'b'); // (the pole: without it the canopy hangs over the table, #253)
   const n = 8, R = 0.21, apex: V3 = [x, y, 0.39], at = (i: number): V3 => [x + R * Math.cos((i / n) * 2 * Math.PI + id), y + R * Math.sin((i / n) * 2 * Math.PI + id), 0.29];
   for (let i = 0; i < n; i++) {
     const a = at(i), b = at(i + 1), slot = i % 2 ? SLOT.RIB : SLOT.AWNINGB + k;
