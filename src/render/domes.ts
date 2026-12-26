@@ -582,7 +582,7 @@ export function createDomeView(scene: Scene) {
     for (const s of meshes) group.add(s.mesh);
   }
 
-  let ring = 1;
+  let ring = 0;
   return {
     standIns: () => [standIn(solid, onePoint(), false, true), standIn(glass, { position: 3, normal: 3, aRib: 1 })],
     group, sync, dispose,

@@ -248,10 +248,25 @@ export function planRegion(grid: Grid, reg: Region, inset: number, blur = BLUR) 
 
 /** Triangles of shells or domes in one picture above which a town counts as packed: Generate Town and ordinary building stay well under it (#247). */
 const PACKED = 800_000;
+/** How far a packed town may pull its rings in, gentlest first: the near and mid ring as shares of their normal size. */
+const RINGS: [near: number, mid: number][] = [[1, 1], [0.7, 0.7], [0.5, 0.5], [0, 0.7], [0, 0.35]]; // (near 0: even the closest block takes the middle level; the far level never comes close)
 
-/** `select` for a world's meshes at `k` times its rings; the answer is the `k` for the next frame. A packed town pulls its rings in, any other keeps them. */
-export function selectRings(meshes: Sel[], eye: Vector3, frustum: Frustum, near: number, mid: number, k: number): number {
-  for (const s of meshes) select(s, eye, frustum, near * k, mid * k);
-  const triangles = meshes.reduce((n, s) => n + s.mesh.geometry.drawRange.count, 0) / 3;
-  return triangles > PACKED ? 0.7 : triangles < PACKED * 0.6 ? 1 : k; // (the gap between the two keeps it from flickering)
+/** Triangles the meshes would draw with rings `near` and `mid` (nothing is written). */
+function cost(meshes: Sel[], eye: Vector3, frustum: Frustum, near: number, mid: number): number {
+  let n = 0;
+  for (const s of meshes) for (const u of s.units) {
+    if (!frustum.intersectsBox(u.box)) continue;
+    const d = u.box.distanceToPoint(eye);
+    n += u.count[d < near ? 0 : d < mid ? 1 : 2]!;
+  }
+  return n / 3;
+}
+
+/** `select` for a world's meshes at ring step `i` (0 to begin with); the answer is the step for the next frame. A packed town pulls its rings in until it is under `packed`, any other keeps them (#247, #250). */
+export function selectRings(meshes: Sel[], eye: Vector3, frustum: Frustum, near: number, mid: number, i: number, packed = PACKED): number {
+  const at = (k: number) => cost(meshes, eye, frustum, near * RINGS[k]![0], mid * RINGS[k]![1]);
+  while (i < RINGS.length - 1 && at(i) > packed) i++;
+  while (i > 0 && at(i - 1) < packed * 0.9) i--; // (the gap keeps it from flickering)
+  for (const s of meshes) select(s, eye, frustum, near * RINGS[i]![0], mid * RINGS[i]![1]);
+  return i;
 }
