@@ -99,17 +99,21 @@ Start with a recolour (this is what `src/theme/proof/index.ts` does, on top of t
 4. **Props and words**: override `props` (keep `treeSizes` and the kinds), `text`, `keeps`, `tools` (labels, icons, `hidden`), `ambience.text`, `trades`. Add a `mobility` list and `residents.acts` with hours, a mood, a sentence and an optional hand prop. Write a `sound` recipe (filter the Bay's layers, add your own).
 5. **Surround and open sea**: choose `surround.kind` (`sea` or `plain`) and set the `openSea` flags. With `plain` (no water) set every flag false; the engine then builds no sea, surf, finds, boats, ferry or piers, and Generate places no piers or stilt houses. Hide Pier in `tools.hidden`.
 6. **Kit factories** (new buildings, ground): provide `kit.building`, `ground`, `pier`, `stilt` with the signatures in `Kit` (`src/theme/types.ts`). They receive corner states and options and return a `Template`; the engine does the rest. Expect real work per building family; keep the rounded-edges rule and the facade rules.
-7. **Sky and surround kinds still stubbed**: `space`, `waterSurface` (sky) and `cloudSea`, `seaFloor` (surround) are typed but not built; `createScene` and `createSurround` throw on them. Implementing one means: add the branch in `render/scene.ts` or `render/surround.ts`, build the mesh and shaders there, keep the interface the engine already calls (for a surround: the water and river-mouth hooks as no-ops or real), update `hasWater`/`hasOpenSea` if it has no waterline, and replace the stub-throw test in `src/render/surround.test.ts`. The design notes are in the doc comments of `SkyKit` and `SurroundKit` in `kits.ts`.
+7. **Sky and surround kinds**: every kind of `SkyKit` and `SurroundKit` in `kits.ts` is built; their doc comments say what each draws. A new kind needs its branch in `render/scene.ts` or `render/surround.ts`.
 8. **Keep in mind**: a vehicle with `parks: false` is hidden at its bay and drives like any car; `PropKit.treeSizes` is placement data; template cache keys are prefixed with the theme id, so themes never share cached geometry.
 
 Acceptance for a recolour world: steps 1 to 3 with `?world=<id>&worlds=all` boot and play with no console errors.
 
+## Business decision
+
+Porchlight Bay is free; the other worlds are to unlock together with one one-time purchase later (agreed 2026-12-08). Nothing is locked or sold today: `worldAccess` is the only place the game asks.
+
 ## Checks
 
 - `npx tsc --noEmit` and `npx vitest run` (vitest sets the Bay via `src/theme/testsetup.ts`; test a world's data with `src/theme/testing.ts` wrappers or a stub theme as `src/render/surround.test.ts` does). Registry and access tests are in `src/theme/registry.test.ts`.
-- `node e2e/r9-proof.mjs` (needs `CHROME_PATH`; about 3 to 5 minutes at software GL): the pattern for a world smoke test: boots `?world=<id>&worlds=all`, runs a game day at speed, checks vehicles, acts and no console errors, screenshots day and night, then switches worlds and checks each keeps its own town.
-- `node e2e/r5-audit.mjs [tag] [--only=subject/zoom] [--scenes=...] [--hours=...] [--port=N]`: the visual audit. Animation time is frozen (one fixed timestamp per frame), so two runs of the same code give the same shots and a diff is meaningful; compare against the previous tag in `docs/qa/r5-audit/`. Use `--dry` for 10 shots.
-- Performance: compare against the Release 7 method in `docs/qa/r7-perf.md` (frame time, update CPU and allocations, `renderer.info`, heap, load time, Generate time) and the first-load bundle (`npx vite build`, gzip per chunk; the Release 9 limit was 5 percent over Release 8's first load). A world is its own chunk, so it adds nothing to the first load of another.
+- `WORLDS=<id> node e2e/swarm.mjs`: scripted testers play the world by real input (see its header; a full run is long, so narrow it with `TESTERS`).
+- `WORLD=<id> node e2e/views.mjs`: the fixed views of the visual guide, to compare with the last release. `WORLD=<id> node e2e/budget.mjs`: draw calls and triangles.
+- Performance: the baselines in [../qa/baselines.md](../qa/baselines.md) and the first-load bundle (`npx vite build`, gzip per chunk). A world is its own chunk, so it adds nothing to the first load of another.
 
 ## Per-world checklist
 
@@ -117,8 +121,8 @@ Copy into the world's milestone and tick each:
 
 - [ ] Registry data: id, name, sentence, status, accent, `load`, appended last; its place on the world map
 - [ ] Palette and light: wall and roof families, exclusions, ground, `baked`, sky keys by hour, photo grades
-- [ ] Sky kind (`dome`, or implement a stub)
-- [ ] Surround kind (`sea`, `plain`, or implement a stub) and colours
+- [ ] Sky kind
+- [ ] Surround kind and colours
 - [ ] Open sea and wildlife flags (islets, cottages, lighthouse, boats, seaLife, wildlife, ferry)
 - [ ] Buildings: `kit` factories, `build` rules, facade rules, trades
 - [ ] Props: trees, lamps, decor, street furniture, events
@@ -130,4 +134,4 @@ Copy into the world's milestone and tick each:
 - [ ] Music track in the registry (or none)
 - [ ] Words: `text`, `keeps`, island names
 - [ ] Saves and codes: a code round trip, its own autosave slot
-- [ ] Checks: tsc, vitest, a world e2e like `r9-proof.mjs`, audit run compared with the last tag, perf and bundle against the budget
+- [ ] Checks: tsc, vitest, swarm and views runs compared with the last tag, perf and bundle against the budget

@@ -51,4 +51,4 @@ The `Stage` verbs are in `src/theme/stories.ts` (the source of truth); `src/them
 - `World.stories: Map<vertex, propIndex>`. Saved with the town. In island codes it is one more list at the end, written only when there is a prop (four bits each: the number, plus 8 when Generate placed it), so every old code still loads and a town without props keeps its old code. The order of a world's five props is part of the format.
 
 ## Developer handle
-`window.porchlight.stories`: `list`, `add(v, i)`, `place(i)` (first good spot near the middle), `play(v)`, `hold(v, t)` (freeze a scene at second t). `node e2e/r15-stories.mjs` with `WORLD=<id>` places each prop and writes a strip of 6 frames per scene from the play view (34 units) and close (8 units).
+`window.porchlight.stories`: `list`, `add(v, i)`, `place(i)` (first good spot near the middle), `play(v)`, `hold(v, t)` (freeze a scene at second t). `node e2e/stories.mjs` with `WORLD=<id>` places each prop and writes a strip of 6 frames per scene from the play view (34 units) and close (8 units).

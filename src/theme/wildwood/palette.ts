@@ -1,4 +1,4 @@
-// Wildwood palette and light (R13, #169): moss, earth, rock, bark, fern, berry, firefly (docs/specs/r9-requirements.md R9-WW-01) under dappled forest light: pale dawn mist, green-gold noon, a long amber dusk, blue moonlight.
+// Wildwood palette and light (R13, #169): moss, earth, rock, bark, fern, berry, firefly (docs/specs/world-references.md) under dappled forest light: pale dawn mist, green-gold noon, a long amber dusk, blue moonlight.
 import { SLOT } from '../../modules/kit';
 import { col, type RGB } from '../geo';
 import type { Baked, Palette, RoofColour, SkyKey, WallFamily } from '../types';

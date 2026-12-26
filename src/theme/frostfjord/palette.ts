@@ -5,7 +5,7 @@ import { col, type RGB } from '../geo';
 import type { Palette, RoofColour, SkyKey, WallFamily } from '../types';
 import { bayTheme } from '../bay';
 
-/** The named colours of the world (docs/specs/r9-requirements.md R9-FF-01). */
+/** The named colours of the world. */
 
 const bp = bayTheme.palette;
 

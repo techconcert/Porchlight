@@ -109,17 +109,16 @@ npm run build        # typecheck, then production build to dist/
 
 ## Testing
 - `npm test` (`npx vitest run`) runs the unit tests (over 100 files, the slow Bay suites build whole towns, so a full run takes several minutes). `npm run typecheck` runs `tsc --noEmit`.
-- Browser scripts in `e2e/` drive the running game through playwright-core. Set `CHROME_PATH` to a Chromium (software GL, so each takes minutes) and see the header of each script for its arguments and output folder (under `/mnt/project-files/` or `/tmp/`). Shared helpers are in `e2e/fixtures.mjs`.
-  - `r5-audit.mjs <tag> [--dry] [--port=N]`: the visual audit matrix (Bay parity baseline) into `docs/qa/r5-audit/<tag>/`; `contact-sheet.py <tag>` makes contact sheets. Method and findings: [docs/qa/r5-audit.md](docs/qa/r5-audit.md). The `docs/qa/r5-audit/` folder is gitignored.
+- Browser scripts in `e2e/` drive the running game through playwright-core. Set `CHROME_PATH` to a Chromium (software GL, so each takes minutes) and see the header of each script for its arguments and output folder. Shared helpers are in `e2e/fixtures.mjs` (launch, ready-made towns) and `e2e/pagekit.mjs` (page-side checks).
+  - `swarm.mjs`: 50 scripted testers play every world by real mouse, touch and key input (testers in `swarm-testers.mjs`; `contact-sheet.py <dir>` makes its contact sheets).
   - `views.mjs` (`WORLD=<id>`): the fixed views of the visual guide section 13 for one world, a contact sheet and the saturation and value numbers of the noon and night views.
-  - `r7-perf-review.mjs <frames|cpu|gen|parts|leak|load|shots>`: the performance and memory method; latest results in [docs/qa/r16-results.md](docs/qa/r16-results.md), method in [docs/qa/r7-perf.md](docs/qa/r7-perf.md).
-  - `r9-proof.mjs`: a world smoke test on the developer-only proof world (the pattern named in [docs/specs/themes.md](docs/specs/themes.md)).
-  - `r14-session.mjs`: a player's session in every world by real pointer events (mouse landscape and touch portrait). `r14-random.mjs`: seeded random towns built with the player's tools, checked for faults, with a contact sheet per world.
-  - `r14-cloud.mjs`: Cloudrest islands and sky bridges. `r14-people.mjs`: turnaround sheets of people, animals and vehicles. `standing.mjs`: nobody stands inside or above something. `outside.mjs`: how many residents are out by the hour. `budget.mjs`: draw calls and triangles (`PROPS=1` adds all five story props).
-  - `r15-stories.mjs` (`WORLD=<id>`): story prop strips. `r15-touch.mjs`: a phone by touch alone. `r15-picker.mjs`: the world picker at nine window sizes. `r15-layouts.mjs`: every screen at phone and tablet sizes.
-  - `r16-touch.mjs`: aimed taps with a wobbling finger, and camera gestures that must build nothing. `r16-soak.mjs`: a long session over several worlds, checked for leaks. `r16-battery.mjs`: frame caps, rest and a hidden page. `phone-probe.mjs`: frame cost at phone size, to run on a real graphics card.
-  - `saves.mjs [outDir]`: the save manager in a real page, with pictures of its sheet at desktop and phone sizes.
-- `e2e/holes.mjs` checks the built town for gaps and holes.
+  - `holes.mjs`: gaps and holes in the built town. `standing.mjs`: nobody stands inside or above something. `outside.mjs`: how many residents are out by the hour.
+  - `budget.mjs`: draw calls and triangles (`PROPS=1` adds all five story props). `phone-probe.mjs`: frame cost at phone size, to run on a real graphics card.
+  - `characters.mjs`: turnaround sheets of people, animals and vehicles. `stories.mjs` (`WORLD=<id>`): story prop strips.
+  - `layouts.mjs`: every screen at phone and tablet sizes. `picker.mjs`: the world picker at nine window sizes. `saves.mjs [outDir]`: the save manager, with pictures of its sheet.
+  - `touch-gestures.mjs`: a phone by touch alone. `touch-aim.mjs`: aimed taps with a wobbling finger, and camera gestures that must build nothing.
+  - `soak.mjs`: a long session over several worlds, checked for leaks. `battery.mjs`: frame caps, rest and a hidden page.
+- Latest measured results: [docs/qa/r16-results.md](docs/qa/r16-results.md); older baselines still compared against: [docs/qa/baselines.md](docs/qa/baselines.md).
 
 ## Controls
 Everything a player does has a control on screen, so no keyboard is needed; the keys are shortcuts.
@@ -171,6 +170,7 @@ src/
   townsaves.ts  the save manager's store (the sheet is ui/towns.ts)
   main.ts     the game's wiring: scene, tools, input, animation loop
   beach.ts    wires up the beach finds
+  util.ts     small shared helpers
   theme/      the world registry and one folder per world (bay/, hearthmoor/, frostfjord/, lantern/, oasis/, cloud/, reddust/, kelp/, wildwood/): palette, building kit, props, vehicles, residents, sound, tools and text
   audio/      ambient soundscape and chimes (WebAudio, synthesized) and the background music player (track in public/audio/)
   grid/ modules/ render/ town/ input/ ui/ sim/   (ui/ holds the splash, world map, speed line and load-failed screen; render/ the quality levels, cheaper phone shading and rigid sea parts)
@@ -189,6 +189,6 @@ The art and design are original, inspired by the genre and not copied from any g
 - Releases and what changed in each: [GitHub releases](https://github.com/techconcert/Porchlight/releases)
 - Visual guide: [docs/visual-guide.md](docs/visual-guide.md)
 - Engine notes: [docs/engine-notes.md](docs/engine-notes.md)
-- Latest results: [docs/qa/r16-results.md](docs/qa/r16-results.md); visual scores by world: [docs/qa/r14-results.md](docs/qa/r14-results.md)
+- Latest results: [docs/qa/r16-results.md](docs/qa/r16-results.md); visual scores by world: [docs/qa/baselines.md](docs/qa/baselines.md)
 - Open work: [GitHub issues](https://github.com/techconcert/Porchlight/issues)
 - Project decisions: [CLAUDE.md](CLAUDE.md)

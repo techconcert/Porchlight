@@ -1,4 +1,4 @@
-// Hearthmoor props (reworked to docs/specs/r10-references.md): a medieval village has torches and braziers, not street lamps; wattle hurdles, log benches, a stone well, woodpiles, haystacks, hitching rails
+// Hearthmoor props (docs/specs/world-references.md): a medieval village has torches and braziers, not street lamps; wattle hurdles, log benches, a stone well, woodpiles, haystacks, hitching rails
 // and troughs. Same builder contract as the Bay's (src/theme/bay/props.ts); local units about 1 per metre of the scale bible (a person is 0.26 tall).
 import { Builder, V, col, mulc, mixc, rnd, roundRect, circleSec, sweep, blob, dome } from '../geo';
 import type { DecorKind, DecorKit, EventKit, PropKit } from '../types';

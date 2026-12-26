@@ -143,7 +143,7 @@ The big change of Release 14. Tile, stone and plank detail moves from thousands 
 
 ## 11. World sheets
 
-Each sheet gives the promise, colours (dominant, support, accent), what must read in the play view, and the main faults to fix. Building facts and never-lists stay in `docs/specs/world-references.md` and `docs/specs/r10-references.md`.
+Each sheet gives the promise, colours (dominant, support, accent), what must read in the play view, and the main faults to fix. Building facts and never-lists stay in `docs/specs/world-references.md`.
 
 | World | Promise and colours | Must read from the play view | Fix first |
 |---|---|---|---|

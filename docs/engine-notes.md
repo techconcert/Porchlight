@@ -1,6 +1,6 @@
 # Engine notes
 
-How the shared engine behaves, for anyone changing it. What things should look like is in [visual-guide.md](visual-guide.md); how a world plugs in is in [specs/themes.md](specs/themes.md). Every number lives in `src/config.ts`. The specs of shipped releases (R3 to R10, art rollout, kit v2) were removed in Release 14: read them with `git show 6d60948:docs/specs/<name>.md`.
+How the shared engine behaves, for anyone changing it. What things should look like is in [visual-guide.md](visual-guide.md); how a world plugs in is in [specs/themes.md](specs/themes.md). Every number lives in `src/config.ts`. The specs of shipped releases (R3 to R10, art rollout, kit v2) were removed in Release 14: read them with `git show 6d60948:docs/specs/<name>.md`. The Release 9 requirements went after Release 16 (`git show fa496fa:docs/specs/r9-requirements.md`; the `R9-` numbers in comments point there and to the GitHub issues).
 
 ## Grid and modules
 - The land is an irregular relaxed grid of quads. The player builds on vertices; a building cell is a vertex and a storey. Boundary vertices cannot be built on.

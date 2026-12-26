@@ -1,4 +1,4 @@
-// Hearthmoor buildings (R9-HM-02, #150; reworked to docs/specs/r10-references.md): the Bay's cottage kit with a medieval look, through the `look` hooks of the Bay builders (src/theme/bay/kit; every option defaults to the Bay's output).
+// Hearthmoor buildings (R9-HM-02, #150; docs/specs/world-references.md): the Bay's cottage kit with a medieval look, through the `look` hooks of the Bay builders (src/theme/bay/kit; every option defaults to the Bay's output).
 // One storey is a peasant cottage: hand-plastered wattle and daub (limewash or ochre) in a dark timber frame on a low rubble footing, steep thatch with a smoke louvre on the ridge, no chimney, no glass (small openings
 // with plank shutters, open or closed), plank doors; no jetties and no terraces. Anything of two or more storeys is stone throughout (tower house, small keep: the engine marks it, BuildRules.tall) with slate roofs; a cluster
 // of tall cells is a castle keep (crenellated tops, corner turrets, a banner). A lower roof beside a taller wall is a pitched lean-to (BuildRules.terraces false), never a deck.
