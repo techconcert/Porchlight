@@ -3,13 +3,13 @@ import { theme } from '../theme';
 import { MAX_STROLL } from '../town/strolls';
 import { MAX_GUESTS } from '../town/gathering';
 import { MAX_BUBBLES, type Bubble, type Mood } from '../town/life';
+import { hex } from '../util';
 
 /**
  * Mood and chat bubbles over residents (#68, #69): a rounded cream bubble with a small tail and a flat icon in palette colours, billboarded sprites from a small pool.
  * Each icon is drawn once on a canvas. The bubble keeps about the same size on screen (it grows with distance, clamped) and fades out between FADE_FROM and FADE_TO world units from the camera.
  */
 const SIZE = 96, FADE_FROM = 14, FADE_TO = 24, HEAD = 0.36, MIN_W = 0.18, MAX_W = 0.8, BIG_W = 1.1, PER_UNIT = 0.045;
-const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 const rr = (c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) => { c.beginPath(); c.roundRect(x, y, w, h, r); };
 
 type Draw = (c: CanvasRenderingContext2D, ink: string) => void;

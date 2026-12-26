@@ -1,7 +1,7 @@
-import { Color } from 'three';
 import { SLOT } from '../../modules/kit';
 import type { RGB } from '../geo';
 import type { Baked, Palette, RoofColour, SkyKey, WallFamily } from '../types';
+import { col } from '../geo';
 
 /**
  * Named palettes (stage 4, spec 5.2). Wall families carry the variety: three close tones each (picked per vertex), a selection weight, and cool
@@ -124,7 +124,6 @@ const ground = { grass: 0x86a95b, warm: 0x95b265, cool: 0x769a52, gridLine: 0x67
 /** Sea, sand and seabed colours (docs/visual-guide.md "v3: sea and coast"): sea shallows (the buildable band), clear mid, deep limit, and the day water tone; the dry beach, wet sand at the water, and seabed. */
 const sea = { shallow: 0x68ddd0, mid: 0x3fb4cf, deep: 0x1c5fae, day: 0x66bfd0 };
 
-const rgb = (hex: number) => new Color(hex).toArray() as RGB;
 const sand = 0xf1dcaa, wet = 0xcfb888;
 /** Roof colours are lifted; the baked tile tone then varies around 1. */
 const ROOF_LIFT = 1.16;
@@ -132,16 +131,16 @@ const ROOF_LIFT = 1.16;
 /** The colours the town bakes into its vertices (linear RGB): one per fixed slot, the family tones of walls, roofs and stone, and what the sand mix of a river bank and the meadow blends toward. */
 const baked: Baked = {
   slots: {
-    [SLOT.TRIM]: rgb(colours.trim), [SLOT.GLASS]: rgb(colours.glass), [SLOT.SHOPGLASS]: rgb(colours.glass), [SLOT.AWNING]: rgb(colours.awning), [SLOT.DOOR]: rgb(colours.door),
-    [SLOT.SHUTTER]: rgb(colours.shutter), [SLOT.TIMBER]: rgb(colours.timber), [SLOT.IRON]: rgb(colours.iron), [SLOT.STEP]: rgb(colours.stone), [SLOT.STONE]: rgb(colours.stone), [SLOT.CHIMNEY]: rgb(colours.chimney), [SLOT.ROAD]: rgb(colours.road),
-    [SLOT.GARAGE]: rgb(colours.garage), [SLOT.RIB]: rgb(colours.rib), [SLOT.SIDEWALK]: rgb(colours.sidewalk), [SLOT.CURB]: rgb(colours.curb), [SLOT.LINE]: rgb(colours.line), [SLOT.WATER]: rgb(colours.water), [SLOT.LEAF]: rgb(colours.leaf), [SLOT.RAIL]: rgb(colours.beam), [SLOT.BLOOM]: rgb(0xf08aa8), [SLOT.LAMP]: rgb(0xffcf80), [SLOT.DARK]: rgb(colours.beam), [SLOT.PLANK]: rgb(colours.plank), [SLOT.SAND]: rgb(sand),
-    [SLOT.BANKMIX]: rgb(colours.stone), [SLOT.BANKWET]: rgb(colours.stone).map((x) => x * 0.62) as RGB,
-    [SLOT.STONE1]: rgb(colours.stones[0]!), [SLOT.STONE2]: rgb(colours.stones[1]!), [SLOT.STONE3]: rgb(colours.stones[2]!), [SLOT.STONE4]: rgb(colours.stones[3]!), [SLOT.STONE5]: rgb(colours.stones[4]!), [SLOT.MORTAR]: rgb(colours.mortar),
+    [SLOT.TRIM]: col(colours.trim), [SLOT.GLASS]: col(colours.glass), [SLOT.SHOPGLASS]: col(colours.glass), [SLOT.AWNING]: col(colours.awning), [SLOT.DOOR]: col(colours.door),
+    [SLOT.SHUTTER]: col(colours.shutter), [SLOT.TIMBER]: col(colours.timber), [SLOT.IRON]: col(colours.iron), [SLOT.STEP]: col(colours.stone), [SLOT.STONE]: col(colours.stone), [SLOT.CHIMNEY]: col(colours.chimney), [SLOT.ROAD]: col(colours.road),
+    [SLOT.GARAGE]: col(colours.garage), [SLOT.RIB]: col(colours.rib), [SLOT.SIDEWALK]: col(colours.sidewalk), [SLOT.CURB]: col(colours.curb), [SLOT.LINE]: col(colours.line), [SLOT.WATER]: col(colours.water), [SLOT.LEAF]: col(colours.leaf), [SLOT.RAIL]: col(colours.beam), [SLOT.BLOOM]: col(0xf08aa8), [SLOT.LAMP]: col(0xffcf80), [SLOT.DARK]: col(colours.beam), [SLOT.PLANK]: col(colours.plank), [SLOT.SAND]: col(sand),
+    [SLOT.BANKMIX]: col(colours.stone), [SLOT.BANKWET]: col(colours.stone).map((x) => x * 0.62) as RGB,
+    [SLOT.STONE1]: col(colours.stones[0]!), [SLOT.STONE2]: col(colours.stones[1]!), [SLOT.STONE3]: col(colours.stones[2]!), [SLOT.STONE4]: col(colours.stones[3]!), [SLOT.STONE5]: col(colours.stones[4]!), [SLOT.MORTAR]: col(colours.mortar),
   },
-  mixTo: { [SLOT.MEADOW]: rgb(sand), [SLOT.BANKMIX]: rgb(sand), [SLOT.BANKWET]: rgb(wet) },
-  stone: [colours.stone, ...colours.stones].map(rgb),
-  wall: wallFamilies.map((f) => f.tones.map(rgb)),
-  roof: roofColours.map((r) => rgb(r.rgb).map((x) => Math.min(1, x * ROOF_LIFT)) as RGB),
+  mixTo: { [SLOT.MEADOW]: col(sand), [SLOT.BANKMIX]: col(sand), [SLOT.BANKWET]: col(wet) },
+  stone: [colours.stone, ...colours.stones].map(col),
+  wall: wallFamilies.map((f) => f.tones.map(col)),
+  roof: roofColours.map((r) => col(r.rgb).map((x) => Math.min(1, x * ROOF_LIFT)) as RGB),
 };
 
 export const palette: Palette = {

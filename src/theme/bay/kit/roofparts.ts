@@ -1,12 +1,12 @@
 import { QUAD } from '../../../config';
-import { clamp, cross, dot, Kit, mid, norm, P, sub, type NV, type V3 } from '../../../modules/kit';
+import { cross, dot, Kit, mid, norm, P, sub, type NV, type V3 } from '../../../modules/kit';
 import type { RoofSurf } from './roof';
+import { sstep } from '../../../util';
 
 /**
  * Surface parts shared by roofs, terraces and timber (walls.ts): smooth normals from the analytic height field, a slab patch, the rolled rim, and the round roll (ridge and hip caps, timber sweeps).
  * Normals are in the cell's metric frame (see `Template.nrm`); the renderer maps them onto the real quad.
  */
-const sstep = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 
 /** Width of the band (in s or t units) in which the cross-border slope fades out at a cell border. */
 export const FADE = 0.22;

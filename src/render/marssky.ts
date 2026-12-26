@@ -1,4 +1,5 @@
 import { AdditiveBlending, BufferGeometry, Color, Float32BufferAttribute, Mesh, MeshBasicMaterial, PlaneGeometry, Points, PointsMaterial, ShaderMaterial, SphereGeometry, Vector3, type Object3D } from 'three';
+import { sstep } from '../util';
 
 /**
  * The Mars sky (R12, Red Dust `sky.kind: 'space'`): over the dome the scene already draws, a small sun disc with a glow that turns BLUE near the horizon at sunrise and sunset (fine dust scatters red light
@@ -11,7 +12,6 @@ void main() { float d = length(vUv - 0.5) * 2.0; float core = smoothstep(0.1, 0.
   gl_FragColor = vec4(uCol * (halo + core * 1.4) * uI, 1.0); }`;
 
 export interface MarsSky { object: Object3D; update(hour: number, night: number): void }
-const sstep = (a: number, b: number, x: number): number => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 export function createMarsSky(R: number): MarsSky {
   const group = new Mesh();

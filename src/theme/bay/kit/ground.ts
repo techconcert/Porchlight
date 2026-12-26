@@ -3,6 +3,7 @@ import { Kit, mid, P, SLOT, rnd, type Tris, type V3 } from '../../../modules/kit
 import { stoneWall } from './stone';
 import type { States } from '../../../modules/select';
 import { MOUTH_D, isRiver, isSea, mouthCorner } from '../../../modules/layout';
+import { sstep } from '../../../util';
 
 
 
@@ -61,7 +62,6 @@ const bn = (n: readonly [number, number], out: number, up: number): V3 => { cons
 const N_LIP = [0.64, 0.77] as const, N_LEDGE_IN = [0, 1] as const, N_LEDGE_OUT = [0.45, 0.89] as const, N_WET_TOP = [0.8, 0.6] as const, N_FOOT = [1, 0] as const;
 /** Where a river wall ends at a mouth: its length (half-edge units), how far it curves out under the beach, and its segments. */
 const TAPER_L = 0.55, TAPER_N = 12, SHIFT = 0.2;
-const sstep = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 
 /**

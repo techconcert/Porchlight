@@ -13,10 +13,11 @@ import { bedAt } from '../grid/seabed';
 import type { Daylight } from './daylight';
 import { Builder, col } from '../theme/geo';
 import { figureGeometry } from '../theme/people';
-import { ball, bake, hull, lathe, rbox, sstep, tf, tri } from './seageo';
+import { ball, bake, hull, lathe, rbox, tf, tri } from './seageo';
 export { ball, bake, tf };
 import { jettyOf } from '../town/ferry';
 import { rigidParts } from './rigid';
+import { sstep } from '../util';
 
 /**
  * The open sea (v3 #39, docs/engine-notes.md 6 and 7): unbuildable scenery beyond the deep-water limit, five draw calls in all.

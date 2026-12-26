@@ -1,6 +1,7 @@
 import { QUAD } from '../../../config';
 import { P, type Tris } from '../../../modules/kit';
 import type { States } from '../../../modules/select';
+import { sstep } from '../../../util';
 
 /**
  * Rounded building outlines (issue #28). The plan of a building follows the grid: walls, plinth, eave and roof edge meet at the cell centre in a hard
@@ -17,7 +18,6 @@ export const setRoundR = (r: number): void => { ROUND_R = r; };
 /** The map is full strength up to F0 (metres of ring radius) beyond the arc and gone at F1: a building keeps its far side nearly still, the paving round a corner needs the kerb strip (about 0.35 m) inside it. */
 export type Fade = readonly [number, number];
 export const FADE_BUILDING: Fade = [0.15, 0.5], FADE_GROUND: Fade = [0.4, 0.9];
-const sstep = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 /** The corner of the cell whose quadrant is rounded at the cell centre, or -1: a lone solid corner (convex outline) or a lone free one (inner corner). Walls decide first, roofs second. */
 export function roundQuadrant(c: States): number {

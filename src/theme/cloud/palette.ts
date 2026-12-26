@@ -1,6 +1,5 @@
 // Cloudrest palette and light (R12, #164): canvas, timber, brass, riveted steel, rope, slate, cream plaster, moss and sky (docs/specs/world-references.md "Cloudrest").
 // Crisp high-altitude noon, a pink and gold cloud sea at sunset (the sky key's `water` colour is the cloud tint), a cold starry night.
-import { Color } from 'three';
 import { SLOT } from '../../modules/kit';
 import { col, type RGB } from '../geo';
 import type { Baked, Palette, RoofColour, SkyKey, WallFamily } from '../types';
@@ -8,7 +7,6 @@ import { bayTheme } from '../bay';
 
 export const CL = { canvas: 0xe9dcc0, timber: 0x7a5230, brass: 0xb5893a, steel: 0x4e5a63, rope: 0xc9a66b, slate: 0x4a5561, cream: 0xf4eedc, moss: 0x6e8b4e, sky: 0x9cc9e8, lamp: 0xffc470 } as const;
 const bp = bayTheme.palette;
-const rgb = (hex: number) => new Color(hex).toArray() as RGB;
 
 // Pale plaster under soft blue, coral and cream roofs: light, airy colours no other world uses.
 export const wallFamilies: readonly WallFamily[] = [
@@ -56,15 +54,15 @@ const wet = 0x8a8880;
 const baked: Baked = {
   ...bp.baked,
   slots: { ...bp.baked.slots,
-    [SLOT.TIMBER]: rgb(colours.timber), [SLOT.RAIL]: rgb(colours.beam), [SLOT.DARK]: rgb(colours.beam), [SLOT.STONE]: rgb(0x9a9890), [SLOT.SHUTTER]: rgb(colours.shutter),
-    [SLOT.CHIMNEY]: rgb(colours.chimney), [SLOT.DOOR]: rgb(colours.door), [SLOT.GARAGE]: rgb(colours.garage), [SLOT.AWNING]: rgb(colours.awning), [SLOT.RIB]: rgb(colours.rib), [SLOT.TRIM]: rgb(colours.trim),
-    [SLOT.ROAD]: rgb(colours.road), [SLOT.SIDEWALK]: rgb(colours.sidewalk), [SLOT.CURB]: rgb(colours.curb), [SLOT.LINE]: rgb(colours.line), [SLOT.LEAF]: rgb(colours.leaf), [SLOT.PLANK]: rgb(0xb89868), [SLOT.SAND]: rgb(SAND), [SLOT.LAMP]: rgb(CL.lamp), [SLOT.SIGNAL]: rgb(0xd0442f),
-    [SLOT.STONE1]: rgb(stones[0]!), [SLOT.STONE2]: rgb(stones[1]!), [SLOT.STONE3]: rgb(stones[2]!), [SLOT.STONE4]: rgb(stones[3]!), [SLOT.STONE5]: rgb(stones[4]!), [SLOT.MORTAR]: rgb(colours.mortar),
+    [SLOT.TIMBER]: col(colours.timber), [SLOT.RAIL]: col(colours.beam), [SLOT.DARK]: col(colours.beam), [SLOT.STONE]: col(0x9a9890), [SLOT.SHUTTER]: col(colours.shutter),
+    [SLOT.CHIMNEY]: col(colours.chimney), [SLOT.DOOR]: col(colours.door), [SLOT.GARAGE]: col(colours.garage), [SLOT.AWNING]: col(colours.awning), [SLOT.RIB]: col(colours.rib), [SLOT.TRIM]: col(colours.trim),
+    [SLOT.ROAD]: col(colours.road), [SLOT.SIDEWALK]: col(colours.sidewalk), [SLOT.CURB]: col(colours.curb), [SLOT.LINE]: col(colours.line), [SLOT.LEAF]: col(colours.leaf), [SLOT.PLANK]: col(0xb89868), [SLOT.SAND]: col(SAND), [SLOT.LAMP]: col(CL.lamp), [SLOT.SIGNAL]: col(0xd0442f),
+    [SLOT.STONE1]: col(stones[0]!), [SLOT.STONE2]: col(stones[1]!), [SLOT.STONE3]: col(stones[2]!), [SLOT.STONE4]: col(stones[3]!), [SLOT.STONE5]: col(stones[4]!), [SLOT.MORTAR]: col(colours.mortar),
   },
-  mixTo: { [SLOT.MEADOW]: rgb(SAND), [SLOT.BANKMIX]: rgb(SAND), [SLOT.BANKWET]: rgb(wet) },
-  stone: [colours.stone, ...stones].map(rgb),
-  wall: wallFamilies.map((f) => f.tones.map(rgb)),
-  roof: roofColours.map((r) => rgb(r.rgb)),
+  mixTo: { [SLOT.MEADOW]: col(SAND), [SLOT.BANKMIX]: col(SAND), [SLOT.BANKWET]: col(wet) },
+  stone: [colours.stone, ...stones].map(col),
+  wall: wallFamilies.map((f) => f.tones.map(col)),
+  roof: roofColours.map((r) => col(r.rgb)),
 };
 
 export const palette: Palette = {

@@ -1,5 +1,6 @@
 import type { Grid } from '../grid/grid';
 import { QUAD } from '../config';
+import { sstep } from '../util';
 
 /**
  * River mouths (v3 #38): the channel a river opens in the shore and the sea. Each mouth is a rounded trapezoid, a capsule whose radius grows seaward, that starts on the edges of the river vertex to its two land neighbours
@@ -38,7 +39,6 @@ export function mouthChannel(g: Grid, v: number, w: number): MouthChannel {
   return { ax, az, bx, bz, mx: vx, mz: vz, n1x: n1[0]!, n1z: n1[1]!, n2x: n2[0]!, n2z: n2[1]!, lx, lz, r0, r1: Math.max(MOUTH_R1, r0 + 1), flare: Math.min(0.95, Math.max(0, ((wx - ax) * dx + (wz - az) * dz) / len)) }; // (the channel keeps its width until it is past the sea vertex, where the land beside it ends, then opens out)
 }
 
-const sstep = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** Signed distance from world (x, z) to the channel (negative inside), the distance along it from the river end, and the distance without the river-end cut-off: the same maths as the shaders' `mouth()`. */
 export function mouthSd(c: MouthChannel, x: number, z: number): { sd: number; along: number; cap: number } {
   const bax = c.bx - c.ax, baz = c.bz - c.az, L = Math.hypot(bax, baz), dx = bax / L, dz = baz / L, pax = x - c.ax, paz = z - c.az, d = pax * dx + paz * dz;

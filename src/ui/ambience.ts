@@ -4,8 +4,8 @@ import { dismissals } from '../input/gesture';
 import { readStore, writeStore } from '../storage';
 import { WEATHER_PICKS, type WeatherPick } from '../town/weather';
 import { SEASON_PICKS, type SeasonPick } from '../town/season';
+import { hex } from '../util';
 
-const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 const CSS = `#skypanel { position: fixed; right: 12px; display: grid; gap: 6px; max-width: calc(100vw - 24px); padding: 10px; border-radius: 22px; background: color-mix(in srgb, var(--paper) 92%, transparent); backdrop-filter: blur(6px); box-shadow: 0 2px 10px rgb(60 40 20 / 18%); color: var(--ink); font: 600 13px/1 system-ui, sans-serif; user-select: none; -webkit-user-select: none; z-index: 5; }
 #skypanel[hidden] { display: none; }
 #skypanel div { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 2px; }

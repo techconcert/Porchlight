@@ -1,8 +1,8 @@
 // Kelp Hollow tool map: House = Habitat, Shop = Workshop, Road = Tube, Pier = Moon pool, River = Vent, Tree = Kelp (the engine's tool ids and keys stay).
 import type { ToolsKit } from '../kits';
 import { tools as bay } from '../bay/tools';
+import { svg } from '../../util';
 
-const svg = (d: string) => `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 const t = bay.tools;
 export const tools: ToolsKit = {
   hidden: [],

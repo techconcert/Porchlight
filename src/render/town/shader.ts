@@ -83,7 +83,7 @@ export const BANK_LIT = 151;
  * above which a column is not drawn: its triangles are collapsed in the vertex shader (tier texture, indexed by the `tq` attribute), so no fragment ever discards.
  */
 export function patchTownMaterial(m: MeshLambertMaterial, glow: Record<string, { value: unknown }>, clip: number | null): void {
-  // Frostfjord (#188): snow roofs and eaves have no closed underside, so the default back-face shadow pass left only a ring outline with a lit middle; render both faces there (other worlds keep the default, Bay stays byte-identical).
+  // Frostfjord (#188): snow roofs and eaves have no closed underside, so the default back-face shadow pass left only a ring outline with a lit middle; render both faces there (other worlds keep the default).
   Object.defineProperty(m, 'shadowSide', { get: () => (theme().id === 'frostfjord' ? DoubleSide : BackSide), set: () => {}, configurable: true });
   // Both sides are drawn, so the back of a thin edge is never a gap; the back is lit like the front (no flipped normal), which also keeps leaves modelled with two faces one colour.
   m.side = DoubleSide;

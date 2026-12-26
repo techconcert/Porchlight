@@ -1,4 +1,5 @@
 import { AdditiveBlending, Color, DoubleSide, FrontSide, Mesh, MeshBasicMaterial, PlaneGeometry, ShaderMaterial, Vector3, type Material, type Object3D } from 'three';
+import { sstep } from '../util';
 
 /**
  * Underwater look (R13, Kelp Hollow `sky.kind: 'waterSurface'`): the shared clock and strengths of the effects, the caustic term, the tree sway, and the water-surface sky (a rippling bright surface seen from below
@@ -72,7 +73,6 @@ const GLOW_F = `uniform vec3 uCol; uniform float uI; varying vec2 vUv;
 void main() { float d = length(vUv - 0.5) * 2.0; float halo = pow(max(0.0, 1.0 - d), 2.0) * 0.55 + pow(max(0.0, 1.0 - d), 6.0) * 0.7; gl_FragColor = vec4(uCol * halo * uI, 1.0); }`;
 
 export interface WaterSky { object: Object3D; update(hour: number, sunI: number, horizon: Color, top: Color, camera: Vector3): void }
-const sstep = (a: number, b: number, x: number): number => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 /**
  * The water surface seen from below (R13 #138): one big plane above the whole town, facing down (culled from above, so an overview camera sees straight through it), with a ripple shader (bright caustic-like crests

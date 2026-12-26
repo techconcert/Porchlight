@@ -1,5 +1,6 @@
 import { BEACH_DROP, BUILD_DEPTH, LAND_BED, QUAD, SEA_Y, SHALLOW_QUADS } from '../config';
 import { locateVertex, type Grid } from './grid';
+import { sstep } from '../util';
 
 /**
  * The seabed (docs/engine-notes.md 2): height of the ground under and around the island by a smooth signed distance `s` to the land (negative on land).
@@ -19,7 +20,6 @@ export interface Seabed {
   bounds: { x0: number; y0: number; x1: number; y1: number };
 }
 
-const sstep = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 export const SHALLOW_REACH = SHALLOW_QUADS * QUAD;
 const DEEP_DROP = 4.4, DEEP_REACH = 12;
 /** Raster of the field: cell size, and the margin round the grid (the sea texture reaches 30 beyond the grid, so a little more). */

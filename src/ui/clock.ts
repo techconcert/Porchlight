@@ -1,8 +1,8 @@
 import type { Clock } from '../sim/clock';
 import { theme } from '../theme';
 import { showNote } from './finds';
+import { hex } from '../util';
 
-const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 const SPEEDS = [{ label: '❚❚', speed: 0, title: 'Pause' }, { label: '1×', speed: 1, title: 'Normal speed' }, { label: '4×', speed: 4, title: 'Fast' }];
 
 /** Small clock readout with pause / 1x / 4x, in the top-right row beside the Reset map pill. Returns a per-frame refresh. */

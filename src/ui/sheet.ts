@@ -1,8 +1,8 @@
 // The one small panel of the keepsake features (names, island codes, memory book): a rounded card in the toolbar's look, one open at a time.
 import { theme } from '../theme';
 import { backStack } from './back';
+import { hex } from '../util';
 
-const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 
 /** The look of the pills as CSS variables (--ink, --paper, --ember, --danger). */
 export function uiVars(el: HTMLElement): void {

@@ -72,15 +72,14 @@ const sea = { shallow: 0x86a9bd, mid: 0x4a6f8c, deep: 0x27486a, day: 0x5f86a6 };
 /** A pale shingle beach with frost. */
 const sand = 0xd4d8d6, wet = 0x9aa4a8, bed = 0xb8c0c4;
 
-const rgb = (hex: number): RGB => col(hex);
 const slots = (): Record<number, RGB> => ({
   ...bp.baked.slots,
-  [SLOT.TRIM]: rgb(colours.trim), [SLOT.GLASS]: rgb(colours.glass), [SLOT.SHOPGLASS]: rgb(colours.glass), [SLOT.AWNING]: rgb(colours.awning), [SLOT.DOOR]: rgb(colours.door),
-  [SLOT.SHUTTER]: rgb(colours.shutter), [SLOT.TIMBER]: rgb(colours.timber), [SLOT.IRON]: rgb(colours.iron), [SLOT.STEP]: rgb(colours.stone), [SLOT.STONE]: rgb(colours.stone), [SLOT.CHIMNEY]: rgb(colours.chimney), [SLOT.ROAD]: rgb(colours.road),
-  [SLOT.GARAGE]: rgb(colours.garage), [SLOT.RIB]: rgb(colours.rib), [SLOT.SIDEWALK]: rgb(colours.sidewalk), [SLOT.CURB]: rgb(colours.curb), [SLOT.LINE]: rgb(colours.line), [SLOT.WATER]: rgb(colours.water), [SLOT.LEAF]: rgb(colours.leaf),
-  [SLOT.RAIL]: rgb(colours.beam), [SLOT.DARK]: rgb(colours.beam), [SLOT.PLANK]: rgb(colours.plank), [SLOT.SAND]: rgb(sand),
-  [SLOT.SNOWCAP]: rgb(0xf2f7ff), [SLOT.BANKMIX]: rgb(colours.stone), [SLOT.BANKWET]: rgb(colours.stone).map((x) => x * 0.62) as RGB,
-  [SLOT.STONE1]: rgb(colours.stones[0]!), [SLOT.STONE2]: rgb(colours.stones[1]!), [SLOT.STONE3]: rgb(colours.stones[2]!), [SLOT.STONE4]: rgb(colours.stones[3]!), [SLOT.STONE5]: rgb(colours.stones[4]!), [SLOT.MORTAR]: rgb(colours.mortar),
+  [SLOT.TRIM]: col(colours.trim), [SLOT.GLASS]: col(colours.glass), [SLOT.SHOPGLASS]: col(colours.glass), [SLOT.AWNING]: col(colours.awning), [SLOT.DOOR]: col(colours.door),
+  [SLOT.SHUTTER]: col(colours.shutter), [SLOT.TIMBER]: col(colours.timber), [SLOT.IRON]: col(colours.iron), [SLOT.STEP]: col(colours.stone), [SLOT.STONE]: col(colours.stone), [SLOT.CHIMNEY]: col(colours.chimney), [SLOT.ROAD]: col(colours.road),
+  [SLOT.GARAGE]: col(colours.garage), [SLOT.RIB]: col(colours.rib), [SLOT.SIDEWALK]: col(colours.sidewalk), [SLOT.CURB]: col(colours.curb), [SLOT.LINE]: col(colours.line), [SLOT.WATER]: col(colours.water), [SLOT.LEAF]: col(colours.leaf),
+  [SLOT.RAIL]: col(colours.beam), [SLOT.DARK]: col(colours.beam), [SLOT.PLANK]: col(colours.plank), [SLOT.SAND]: col(sand),
+  [SLOT.SNOWCAP]: col(0xf2f7ff), [SLOT.BANKMIX]: col(colours.stone), [SLOT.BANKWET]: col(colours.stone).map((x) => x * 0.62) as RGB,
+  [SLOT.STONE1]: col(colours.stones[0]!), [SLOT.STONE2]: col(colours.stones[1]!), [SLOT.STONE3]: col(colours.stones[2]!), [SLOT.STONE4]: col(colours.stones[3]!), [SLOT.STONE5]: col(colours.stones[4]!), [SLOT.MORTAR]: col(colours.mortar),
 });
 
 export const palette: Palette = {
@@ -95,9 +94,9 @@ export const palette: Palette = {
   skyKeys, ground, sea, sand, wet, bed, grades,
   baked: {
     slots: slots(),
-    mixTo: { [SLOT.MEADOW]: rgb(sand), [SLOT.BANKMIX]: rgb(sand), [SLOT.BANKWET]: rgb(wet) },
-    stone: [colours.stone, ...colours.stones].map(rgb),
-    wall: wallFamilies.map((f) => f.tones.map(rgb)),
-    roof: roofColours.map((r) => rgb(r.rgb).map((x) => Math.min(1, x * 1.1)) as RGB),
+    mixTo: { [SLOT.MEADOW]: col(sand), [SLOT.BANKMIX]: col(sand), [SLOT.BANKWET]: col(wet) },
+    stone: [colours.stone, ...colours.stones].map(col),
+    wall: wallFamilies.map((f) => f.tones.map(col)),
+    roof: roofColours.map((r) => col(r.rgb).map((x) => Math.min(1, x * 1.1)) as RGB),
   },
 };

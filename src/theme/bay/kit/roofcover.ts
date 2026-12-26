@@ -1,6 +1,7 @@
 import { QUAD } from '../../../config';
 import { clamp, Kit, norm, SLOT, type NV, type V3 } from '../../../modules/kit';
 import type { RoofSurf } from './roof';
+import { sstep } from '../../../util';
 
 /**
  * Roof coverings and snow for worlds that ask for them (extras.ts; R10 Frostfjord): sod (lumpy turf), plank (standing seams), a thick snow cap that overhangs the eaves, and a hoist beam on a gable.
@@ -8,7 +9,6 @@ import type { RoofSurf } from './roof';
  */
 const HALF = QUAD * 0.5;
 const UP: V3 = [0, 0, 1];
-const sstep = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 /** Smooth value noise stand-in: a few sines, in -1..1. */
 const wob = (a: number, b: number, id: number) => (Math.sin(a * 11.3 + id) + Math.sin(b * 9.1 - id * 1.7) + Math.sin((a + b) * 7.3 + id * 0.6)) / 3;
 

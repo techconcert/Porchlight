@@ -11,9 +11,7 @@ import type { Haunt } from '../town/around';
 /**
  * Sky (R9-TS-05). Engine-owned: the dome, fog, sun and moon objects, the light rig, the hour-to-keyframe blend (render/daylight.ts) and weather tinting.
  * Theme-owned: which kind of sky it is and its keyframes by hour (horizon, zenith, sun, hemisphere light, water tint, exposure).
- * (R9-TS-05 done: render/daylight.ts and render/scene.ts read `sky.keys`; `render/scene.ts` `assertSky` throws on a kind that is not built yet.)
- * Kinds: `dome` is today's. Stubs, not built: `space` (black-violet dome with stars and a planet, no horizon haze, fog near black, the "sun" a hard white key light and no moon) and
- * `waterSurface` (a rippling surface seen from below: caustic light on the ground, fog the water tint, the dome replaced by a bright surface plane).
+ * Kinds: `dome`; `space`, the Mars sky (render/marssky.ts); `waterSurface`, the sea's surface seen from below (render/underwater.ts). `assertSky` (render/scene.ts) throws on any other.
  */
 export interface SkyKit {
   kind: 'dome' | 'space' | 'waterSurface';

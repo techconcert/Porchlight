@@ -2,7 +2,7 @@
 // ferry, turf longhouses on the islets and a steel-green fjord. Shared geometry helpers are render/seageo.ts; the Bay's lighthouse, sailboats and motor ferry are not used here.
 import { BufferGeometry, Color, CylinderGeometry, Matrix4 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { ball, bake, hull, rbox, rod, sail, sstep, tf, tri, tube } from '../../render/seageo';
+import { ball, bake, hull, rbox, rod, sail, tf, tri, tube } from '../../render/seageo';
 import type { OpenSeaKit, SeaBoat } from '../kits';
 import type { FerryKit } from '../ferry';
 import type { Theme } from '../types';
@@ -12,6 +12,7 @@ import { timberJetty } from '../seashared';
 import { palette } from './palette';
 import { residents } from './residents';
 import { figureGeometry, placeFigure } from '../people';
+import { sstep } from '../../util';
 
 const SLATE = 0x8a949c, TURF = 0x5f7e3f, PLANK = 0x4a3626, OAK = 0x8a6a44, OAK_D = 0x5a4532, CREAM = 0xf1e8d2, RED = 0xb53a2c, IRON = 0x34333a;
 const SHIELDS = [0xd7b13f, RED, CREAM, 0x3a5a86, RED, 0xd7b13f];

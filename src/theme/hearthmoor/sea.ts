@@ -2,7 +2,7 @@
 // the islets, and a grey-green North Sea. Everything builds from the shared geometry helpers (render/seageo.ts); the Bay's lighthouse, sailboats and motor ferry are not used here.
 import { BufferGeometry, Color, CylinderGeometry, Matrix4 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { ball, bake, hull, lathe, rbox, rod, sail, sstep, tf, tri } from '../../render/seageo';
+import { ball, bake, hull, lathe, rbox, rod, sail, tf, tri } from '../../render/seageo';
 import type { OpenSeaKit, SeaBoat, SurroundKit } from '../kits';
 import type { FerryKit } from '../ferry';
 import type { SkyKey, Theme } from '../types';
@@ -13,6 +13,7 @@ import { palette } from './palette';
 import { residents } from './residents';
 import { figureGeometry, placeFigure } from '../people';
 import { HM } from './palette';
+import { sstep } from '../../util';
 
 const DAUB = 0xeadbb8, TIMBER = HM.timber, THATCH = HM.thatch, STONE = HM.stone, IRON = 0x35323a, OAK = 0x8a6a44, OAK_D = 0x6a4c30, CREAM = 0xf1e8d2, BANNER = HM.banner;
 const PLANK_L = 0xa88050, PLANK_D = 0x765636;

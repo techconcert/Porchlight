@@ -15,7 +15,7 @@ import { createWaterSky, uw, withCaustics } from './underwater';
 import { createSurround, patchGround } from './surround';
 import type { Daylight } from './daylight';
 import { daylight, newDaylight } from './daylight';
-const sstep = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+import { sstep } from '../util';
 
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
 const UP = new Vector3(0, 1, 0);
