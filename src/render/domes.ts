@@ -295,7 +295,7 @@ export function createDomeView(scene: Scene) {
       solidPart(new SphereGeometry(1, w, h), hex, at(x, y, z, sx, sy, sz, ry));
     };
     const tube = (x: number, y: number, z: number, hex: number, r0: number, r1: number, h: number, n = 6, open = true) => {
-      if (!on || (lod === 2 && Math.max(r0, r1) * SCL < 0.03)) return;
+      if (!on) return; // (never left out, however far: every tube here holds something up)
       solidPart(new CylinderGeometry(r0, r1, h, lod === 2 ? 3 : lod ? Math.min(n, 4) : Math.max(8, n + 4), 1, open), hex, at(x, y + h / 2, z));
     };
     /** A rounded box of half size (sx, sy, sz): cushions, mattresses, feet. */
