@@ -1,4 +1,4 @@
-import { BoxGeometry, BufferGeometry, CircleGeometry, Color, CylinderGeometry, Float32BufferAttribute, Frustum, Int16BufferAttribute, Int8BufferAttribute, LatheGeometry, Uint16BufferAttribute, Uint8BufferAttribute, Vector2, type Camera, FrontSide, DoubleSide, Group, Matrix4, MeshLambertMaterial, ShaderMaterial, SphereGeometry, UniformsLib, UniformsUtils, Vector3, type Scene } from 'three';
+import { Box3, BoxGeometry, BufferGeometry, CircleGeometry, Color, CylinderGeometry, Float32BufferAttribute, Frustum, Int16BufferAttribute, Int8BufferAttribute, LatheGeometry, Uint16BufferAttribute, Uint8BufferAttribute, Vector2, type Camera, FrontSide, DoubleSide, Group, Matrix4, MeshLambertMaterial, ShaderMaterial, SphereGeometry, UniformsLib, UniformsUtils, Vector3, type Scene } from 'three';
 import { quantise } from './quant';
 import type { Grid } from '../grid/grid';
 import type { Occupancy } from '../grid/occupancy';
@@ -8,16 +8,22 @@ import { uw } from './underwater';
 import { GLASS_FRAG, GLASS_VERT } from './glass';
 import { vaultHeight } from './vault';
 import { standIn } from './standins';
-import { planRegion, roofRegions, selectRings, selectable, SEG_EPS, SP, type Levels, type Loop, type LoopPoint, type PV, type Region, type Sel } from './region';
+import { planSteps, roofRegions, SEG_EPS, SP, type Loop, type LoopPoint, type Plan, type PV, type Region } from './region';
+import { createChunks, Pool, windowOf, type Piece, type Win } from './chunks';
+import { squaresOf } from './squares';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PART, SEAT_H } from '../theme/people';
 import { Builder, col } from '../theme/geo';
-interface Built { solid: Map<string, Levels>; glass: Levels }
+/** What a window of a region is made of: hulls and rooms, the pacing residents (the only ones with a walk to carry), the glass. */
+export interface Built { solid: BufferGeometry[]; walk: BufferGeometry[]; glass: BufferGeometry[] }
+/** A region planned: its vault field, its outline, the hull's points and the lamps, found once for all its windows. */
+export interface Planned { reg: Region; plan: Plan; loops: Loop[]; squares: Map<string, number>; lamps: [number, number][] | null; rings: Map<string, LoopPoint[]> }
 
 /**
  * Glass vault habitats (R14; Kelp Hollow): every habitat is one smooth pressure hull capped by clear acrylic. Hulls of the same height that touch share ONE hull and ONE vault over the whole roof region. The vault's shape is
  * the solution of a membrane equation over the footprint (render/vault.ts): a circle gives a dome, a strip an elliptical barrel, any outline a smooth vault with no creases, with a vertical tangent at the rim. The same
  * outline, as smooth closed loops, carries the hull wall (skirt, plate courses, rim band, portholes; the kit only adds the hatches). Under the glass: rooms with their own floors and rugs, furniture, plants, lamps and residents,
- * some pacing about (animated in the vertex shader). Solid and glass are one mesh each, holding three levels of detail side by side; the index buffer is rewritten with the level each unit (a hull, or a square of one hull's interior) needs for its distance, and only the units in view.
+ * some pacing about (animated in the vertex shader). Hulls and rooms, the pacing residents and the glass are one mesh each (render/chunks.ts): a region is built square by square and level by level, and each square shows the level its distance asks for.
  */
 /** Furniture, floor and residents share one material: pacing residents move in the vertex shader (aAnchor, aPace = walk vector, phase, limb swing), and at night every surface glows its own colour, more near a lamp (aGlow). */
 const SOLID_PARS = `attribute vec3 aAnchor; attribute vec4 aPace; attribute float aGlow; uniform float uT; varying float vGlow;
@@ -33,7 +39,9 @@ const hash = (a: number, b: number) => { let x = (Math.imul(a + 1, 374761393) + 
 const COUCH = [0xe0705a, 0x3f9aa0, 0xd9a24a, 0x8d7bc4], LEAF = [0x2f8a68, 0x4aa56a, 0x3b7f5a], SHIRT = [0xe0705a, 0x3f9aa0, 0xd9a24a, 0x8d7bc4, 0xf0e6c8, 0x5a7fc4];
 
 /** The vault's plan: the rim sits INSET inside an open wall line and on the line itself against a taller neighbour; SP is the sample lattice; BANDS are extra contour cuts near the rim, where the glass is steep. */
-const INSET = 0.045, FLOOR_UP = 0.05, CHUNK = 5, NEAR = 10, MID = 40;
+const INSET = 0.045, FLOOR_UP = 0.05, NEAR = 10, MID = 40;
+/** Triangles in one picture above which a town counts as packed: Generate Town and ordinary building stay well under it (#247). */
+const PACKED = 800_000;
 const RUG = [0xc96a58, 0x3d8890, 0xd3a24c, 0x8676ac, 0x689a66, 0xcf8794, 0x4f6f9e];
 /** Floor materials, one per room: warm planks, pale deck boards, slate tile, cork, sea-green lino. */
 const FLOOR = [{ hex: 0xc4946a, planks: true }, { hex: 0xd9bf94, planks: true }, { hex: 0x8fa3a8, planks: false }, { hex: 0xb98d6c, planks: false }, { hex: 0x93b3a2, planks: false }];
@@ -64,19 +72,19 @@ function padGeo(w: number, h: number, p: number): BufferGeometry {
 }
 
 /** The attributes of the solid material in small types: the town holds millions of vertices (anchor / 64, pace / 8, glow / 2, all normalised). */
-function pack(g: BufferGeometry, nrm: ArrayLike<number>, col: ArrayLike<number>, an: ArrayLike<number>, pc: ArrayLike<number>, gl: ArrayLike<number>): void {
+function pack(g: BufferGeometry, nrm: ArrayLike<number>, col: ArrayLike<number>, an: ArrayLike<number> | null, pc: ArrayLike<number> | null, gl: ArrayLike<number>): void {
   g.setAttribute('normal', new Int8BufferAttribute(quantise(Int8Array, nrm, 127), 3, true));
   g.setAttribute('color', new Uint16BufferAttribute(quantise(Uint16Array, col, 65535, 0, 1), 3, true));
-  g.setAttribute('aAnchor', new Int16BufferAttribute(quantise(Int16Array, an, 32767 / 64), 3, true));
-  g.setAttribute('aPace', new Int16BufferAttribute(quantise(Int16Array, pc, 32767 / 8), 4, true));
+  if (an) g.setAttribute('aAnchor', new Int16BufferAttribute(quantise(Int16Array, an, 32767 / 64), 3, true));
+  if (pc) g.setAttribute('aPace', new Int16BufferAttribute(quantise(Int16Array, pc, 32767 / 8), 4, true));
   g.setAttribute('aGlow', new Uint8BufferAttribute(quantise(Uint8Array, gl, 127.5, -Infinity, 2), 1, true));
 }
 
-/** A triangle in one point, packed like the real hulls and rooms. */
-function onePoint(): BufferGeometry {
+/** A triangle in one point, packed like the real hulls and rooms (or, `walk`, like the pacing residents). */
+function onePoint(walk: boolean): BufferGeometry {
   const g = new BufferGeometry(), z = new Float32Array(9);
   g.setAttribute('position', new Float32BufferAttribute(z, 3));
-  pack(g, z, z, z, new Float32Array(12), new Float32Array(3));
+  pack(g, z, z, walk ? z : null, walk ? new Float32Array(12) : null, new Float32Array(3));
   g.setIndex([0, 1, 2]);
   return g;
 }
@@ -105,7 +113,7 @@ class Sink {
     if (!n) return;
     const g = new BufferGeometry();
     g.setAttribute('position', new Float32BufferAttribute(this.p, 3));
-    pack(g, this.n, this.c, new Float32Array(n * 3), new Float32Array(n * 4), this.g);
+    pack(g, this.n, this.c, null, null, this.g);
     g.setIndex(this.ix);
     this.push(g);
     this.p = []; this.n = []; this.c = []; this.g = []; this.ix = []; this.gen++;
@@ -134,6 +142,21 @@ export function buckets(points: readonly [number, number][], r: number): (x: num
     return near.get(at(Math.floor(x / r), Math.floor(z / r))) ?? none;
   };
 }
+
+/**
+ * A region planned and cut into squares: each square with a hash of what its geometry comes from (the outline points and vault field there, the cells in and round it, the taller walls), so a square that an edit did
+ * not reach is not built again.
+ */
+export function* planRegionOf(grid: Grid, r: Region): Generator<void, Planned | null> {
+  const plan = yield* planSteps(grid, r, INSET);
+  if (plan.uMax <= 0.004) return null;
+  yield* plan.prepare();
+  const squares = yield* squaresOf(grid, r, plan, plan.loops());
+  return { reg: r, plan, loops: plan.loops(), squares, lamps: null, rings: new Map() };
+}
+
+/** The builder of a dome view on its own (tests). */
+export const habitats = (scene: Scene) => createDomeView(scene).buildRegion;
 
 export function createDomeView(scene: Scene) {
   const group = new Group();
@@ -166,30 +189,33 @@ export function createDomeView(scene: Scene) {
     }
     return f;
   };
-  let key = '', meshes: Sel[] = [], lastOcc: Occupancy | null = null, cacheGrid: Grid | null = null;
-  /** Built geometry per region signature (cells, floors, base height, taller neighbours): an edit elsewhere in the town rebuilds only the vaults it touched. */
-  const cache = new Map<string, Built>();
-  const geos = (b: Built) => [...[...b.solid.values()].flat(2), ...b.glass.flat()];
-  const dropCache = () => { for (const b of cache.values()) for (const g of geos(b)) g.dispose(); cache.clear(); };
-  const dispose = () => { for (const s of meshes) { group.remove(s.mesh); s.mesh.geometry.dispose(); } meshes = []; };
+  const pools = [new Pool(solid, 0), new Pool(solid, 0), new Pool(glass, 6)];
+  for (const p of pools) group.add(p.mesh);
+  const chunks = createChunks(pools, NEAR, MID, PACKED);
+  let key = '', lastOcc: Occupancy | null = null, cacheGrid: Grid | null = null;
+  /** Plans by region signature (cells, floors, base height, taller neighbours): an edit elsewhere in the town plans only the regions it touched. */
+  const cache = new Map<string, Planned | null>();
+  const dispose = () => { chunks.clear(); key = ''; lastOcc = null; };
   const frustum = new Frustum(), proj = new Matrix4(), eye = new Vector3();
 
-  /** One roof region: the vault, its flashing, floor, furniture and residents. Plan coordinates are (x, z) with z = -grid y. */
-  function buildRegion(grid: Grid, reg: Region, id: number): Built {
-    const inReg = new Set(reg.cells), P = grid.positions;
-    const built: Built = { solid: new Map(), glass: [[], [], []] };
-    let lod = 0; // (0 full, 1 mid, 2 far: the same layout, fewer sides and small parts left out)
-    /** Without a place the part belongs to the region's hull. */
-    const push = (g: BufferGeometry, x?: number, z?: number) => {
-      const k = x === undefined ? 'hull' : `${Math.floor(x / CHUNK)},${Math.floor(z! / CHUNK)}`;
-      let l = built.solid.get(k);
-      if (!l) built.solid.set(k, (l = [[], [], []]));
-      l[lod]!.push(g);
-    };
+  /**
+   * One level of detail of what a roof region has inside a window: the vault, its flashing, floor, furniture and residents. Plan coordinates are (x, z) with z = -grid y. A thing belongs to the window of the cell or
+   * the point of the outline it stands at, so windows that tile the plane give the whole region once. The layout (what fits where) is worked out for the cells round the window too, so it is the same in every window.
+   */
+  function buildRegion(grid: Grid, at_: Planned, lod: 0 | 1 | 2, win: Win): Built {
+    const { reg, plan } = at_, id = reg.cells[0]!, P = grid.positions;
+    const built: Built = { solid: [], walk: [], glass: [] };
+    const push = (g: BufferGeometry) => { (g.getAttribute('aPace') ? built.walk : built.solid).push(g); };
+    const here = (v: number) => win.has(P[v * 2]!, -P[v * 2 + 1]!);
+    /** Cells whose things can matter to the window's (props of neighbouring cells keep clear of each other). */
+    const round = reg.cells.filter((v) => P[v * 2]! >= win.x0 - 2 && P[v * 2]! < win.x1 + 2 && -P[v * 2 + 1]! >= win.z0 - 2 && -P[v * 2 + 1]! < win.z1 + 2);
+    let inReg: Set<number> | null = null;
+    const inRegion = (v: number) => (inReg ??= new Set(reg.cells)).has(v);
+    /** Off: the layout goes on, nothing is drawn. */
+    let on = true;
     const lamps: [number, number][] = [], lampsNear = buckets(lamps, POOL);
     let SCL = 1, AX = 0, AZ = 0; // (props are drawn round their own anchor, then scaled up by SCL so they read from above)
-    const plan = planRegion(grid, reg, INSET), { segs, read, sdB, nodeU, uMax, mx, mz, bands } = plan;
-    if (uMax <= 0.004) return built;
+    const { segs, read, sdB, nodeU, uMax, mx, mz, bands } = plan;
     const zMax = Math.sqrt(2 * uMax), y0 = reg.base + 0.012, yf = y0 + FLOOR_UP;
     const hf = (x: number, z: number) => vaultHeight(Math.sqrt(Math.max(0, 2 * read(nodeU, x, z))), zMax)[0];
     const normalAt = (x: number, z: number, rim: boolean): [number, number, number] => {
@@ -200,12 +226,12 @@ export function createDomeView(scene: Scene) {
     const geo = (pos: number[], nrm: number[]) => { const g = new BufferGeometry(); g.setAttribute('position', new Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new Float32BufferAttribute(nrm, 3)); return g; };
     /** Vertex colours plus the walk and glow attributes of the solid material (the night glow is strongest in a pool round each lamp). */
     const dress = (g: BufferGeometry, hex: number | ArrayLike<number>, anchor?: [number, number, number], pace?: [number, number, number, number], lit?: number, limbs?: Float32Array) => {
-      const p = g.getAttribute('position'), n = p.count, col = new Float32Array(n * 3), an = new Float32Array(n * 3), pc = new Float32Array(n * 4), gl = new Float32Array(n);
+      const p = g.getAttribute('position'), n = p.count, col = new Float32Array(n * 3), an = pace ? new Float32Array(n * 3) : null, pc = pace ? new Float32Array(n * 4) : null, gl = new Float32Array(n);
       if (typeof hex === 'number') { const c = new Color(hex); for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3); } else col.set(hex);
       for (let i = 0; i < n; i++) {
-        if (anchor) an.set(anchor, i * 3);
-        if (pace) pc.set(pace, i * 4);
-        if (limbs) pc[i * 4 + 3] = limbs[i]!;
+        if (anchor) an?.set(anchor, i * 3);
+        if (pace) pc!.set(pace, i * 4);
+        if (limbs && pc) pc[i * 4 + 3] = limbs[i]!;
         let pool = 0;
         const x = p.getX(i) + (anchor?.[0] ?? 0), z = p.getZ(i) + (anchor?.[2] ?? 0);
         for (const [lx, lz] of lampsNear(x, z)) { const d = Math.hypot(x - lx, z - lz); if (d < POOL) pool = Math.max(pool, (1 - d / POOL) ** 1.5); }
@@ -217,13 +243,13 @@ export function createDomeView(scene: Scene) {
     /** Everything solid is indexed (shared vertices are stored once). */
     const flat = (g: BufferGeometry) => { g.deleteAttribute('uv'); if (!g.index) g.setIndex([...Array(g.getAttribute('position').count).keys()]); return g; };
     const at = (x: number, y: number, z: number, sx = 1, sy = sx, sz = sx, ry = 0) => new Matrix4().makeRotationY(ry).setPosition(x, y, z).multiply(new Matrix4().makeScale(sx, sy, sz));
-    const solidPart = (g: BufferGeometry, hex: number, m?: Matrix4, onHull = false) => {
+    const solidPart = (g: BufferGeometry, hex: number, m?: Matrix4) => {
+      if (!on) return;
       const f = flat(g); if (m) f.applyMatrix4(m);
       if (SCL !== 1) { f.translate(-AX, -yf, -AZ); f.scale(SCL, SCL, SCL); f.translate(AX, yf, AZ); }
-      const p = f.getAttribute('position');
-      if (onHull) push(dress(f, hex)); else push(dress(f, hex), p.getX(0), p.getZ(0));
+      push(dress(f, hex));
     };
-    const lampPart = (g: BufferGeometry, m: Matrix4) => { const f = flat(g); f.applyMatrix4(m); const p = f.getAttribute('position'); push(dress(f, rules.lamp, undefined, undefined, 1.9), p.getX(0), p.getZ(0)); };
+    const lampPart = (g: BufferGeometry, m: Matrix4) => { if (!on) return; const f = flat(g); f.applyMatrix4(m); push(dress(f, rules.lamp, undefined, undefined, 1.9)); };
     // ---- the glass skin; its ribs fade out where lobes meet (the membrane is a saddle there, and straight plan ribs would kink)
     {
       const gp: number[] = [], gn: number[] = [], gr: number[] = [];
@@ -240,16 +266,16 @@ export function createDomeView(scene: Scene) {
         if (i === undefined) { const rim = p.d <= 1e-6; ids.set(k, (i = gr.length)); gp.push(p.x, y0 + 0.012 + (rim ? 0 : hf(p.x, p.z)), p.z); gn.push(...normalAt(p.x, p.z, rim)); gr.push(rib(p.x, p.z)); }
         ix.push(i);
       };
-      GLASS_LOD.forEach((q, level) => {
-        ids.clear(); ix.length = gp.length = gn.length = gr.length = 0;
-        bands(q.sp, q.bands, (a, b, c) => { vert(a); vert(b); vert(c); });
+      const q = GLASS_LOD[lod]!;
+      bands(q.sp, q.bands, (a, b, c) => { vert(a); vert(b); vert(c); }, undefined, win);
+      if (ix.length) {
         const g = geo(gp, gn);
         g.setAttribute('aRib', new Float32BufferAttribute(gr, 1));
-        g.setIndex(ix.slice());
-        built.glass[level]!.push(g);
-      });
+        g.setIndex(ix);
+        built.glass.push(g);
+      }
     }
-    const loops = plan.loops();
+    const loops = at_.loops;
     const tallSegs = segs.filter((q) => q[4] === 0);
     const nearTall = (x: number, z: number) => tallSegs.some((q) => { const dx = q[2]! - q[0]!, dz = q[3]! - q[1]!, t = Math.max(0, Math.min(1, ((x - q[0]!) * dx + (z - q[1]!) * dz) / (dx * dx + dz * dz + SEG_EPS))); return Math.hypot(x - q[0]! - dx * t, z - q[1]! - dz * t) < 0.09; });
     // ---- furniture: the glass above a point must clear the prop with a hand to spare
@@ -258,39 +284,40 @@ export function createDomeView(scene: Scene) {
     const free = (x: number, z: number, r: number) => placed.every(([px, pz, pr]) => Math.hypot(x - px, z - pz) >= r + pr);
     const pick = <T,>(a: T[], k: number, salt: number): T => a[Math.floor(hash(k, salt) * a.length)]!;
     /** A sphere or ellipsoid: rounder the bigger it is up close; far off, the smallest are left out. */
-    const ball = (x: number, y: number, z: number, hex: number, sx: number, sy = sx, sz = sx, ry = 0, onHull = false) => {
+    const ball = (x: number, y: number, z: number, hex: number, sx: number, sy = sx, sz = sx, ry = 0) => {
       const r = Math.max(sx, sy, sz) * SCL;
-      if (lod === 2 && r < 0.045) return;
+      if (!on || (lod === 2 && r < 0.045)) return;
       const [w, h] = lod === 2 ? [4, 2] : lod ? (r < 0.03 ? [4, 3] : [5, 3]) : r >= 0.09 ? [12, 8] : r >= 0.04 ? [9, 6] : [6, 4];
-      solidPart(new SphereGeometry(1, w, h), hex, at(x, y, z, sx, sy, sz, ry), onHull);
+      solidPart(new SphereGeometry(1, w, h), hex, at(x, y, z, sx, sy, sz, ry));
     };
     const tube = (x: number, y: number, z: number, hex: number, r0: number, r1: number, h: number, n = 6, open = true) => {
-      if (lod === 2 && Math.max(r0, r1) * SCL < 0.03) return;
+      if (!on || (lod === 2 && Math.max(r0, r1) * SCL < 0.03)) return;
       solidPart(new CylinderGeometry(r0, r1, h, lod === 2 ? 3 : lod ? Math.min(n, 4) : Math.max(8, n + 4), 1, open), hex, at(x, y + h / 2, z));
     };
     /** A rounded box of half size (sx, sy, sz): cushions, mattresses, feet. */
-    const pad = (x: number, y: number, z: number, hex: number, sx: number, sy: number, sz: number, ry: number) => solidPart(lod === 2 ? new BoxGeometry(1.8, 1.8, 1.8) : padGeo(lod ? 6 : 12, lod ? 4 : 8, 0.42), hex, at(x, y, z, sx, sy, sz, ry));
+    const pad = (x: number, y: number, z: number, hex: number, sx: number, sy: number, sz: number, ry: number) => on && solidPart(lod === 2 ? new BoxGeometry(1.8, 1.8, 1.8) : padGeo(lod ? 6 : 12, lod ? 4 : 8, 0.42), hex, at(x, y, z, sx, sy, sz, ry));
     /** A turned piece from a profile of [radius, height] (pots, table, stools, lamp foot, a coat). */
     const turned = (profile: [number, number][], n: number) => {
       let q = profile;
       if (lod === 2) { let w = 0; profile.forEach((p, i) => { if (p[0] > profile[w]![0]) w = i; }); q = [profile[1] ?? profile[0]!, profile[w]!, profile[profile.length - 1]!]; }
       return new LatheGeometry(q.map(([r, h]) => new Vector2(r, h)), lod === 2 ? 4 : lod ? 5 : n);
     };
-    const lathe = (x: number, y: number, z: number, hex: number, profile: [number, number][], n = 14) => solidPart(turned(profile, n), hex, at(x, y, z));
+    const lathe = (x: number, y: number, z: number, hex: number, profile: [number, number][], n = 14) => on && solidPart(turned(profile, n), hex, at(x, y, z));
     const pot = (x: number, y: number, z: number, size: number, k: number) => lathe(x, y, z, pick(POT_HEX, k, 31), pick(POTS, k, 32).map(([r, h]): [number, number] => [r * size, h * size]));
     /** A resident at (x, z) facing `ry`: standing, seated with the seat `seat` above the floor, or pacing (`walk`: the anchor's reach and phase). */
     const person = (x: number, z: number, k: number, size: number, seat: number, ry: number, walk?: [number, number, number]) => {
+      if (!on) return;
       const s = size * 0.9, y = seat ? seat - SEAT_H * s : 0, m = walk ? at(0, 0, 0, s) : at(x, yf + y, z, s, s, s, ry);
       const pace = walk && ([walk[0], walk[1], walk[2], 0] as [number, number, number, number]), anchor: [number, number, number] | undefined = walk && [x, yf, z];
       if (lod === 2) { // too small to tell apart: a body and a head
-        const stub = (g: BufferGeometry, hex: number, h: number) => { const f = flat(g); f.translate(0, h, 0); f.applyMatrix4(m); push(dress(f, hex, anchor, pace), x, z); };
+        const stub = (g: BufferGeometry, hex: number, h: number) => { const f = flat(g); f.translate(0, h, 0); f.applyMatrix4(m); push(dress(f, hex, anchor, pace)); };
         stub(new CylinderGeometry(0.035, 0.055, 0.23, 4, 1, true), pick(SHIRT, k, 61), 0.115);
         stub(new SphereGeometry(0.066, 4, 2), 0xc98a62, 0.3);
         return;
       }
       const fig = resident(1 + Math.floor(hash(k, 62) * 8), lod + 1, !!seat), g = fig.g.clone();
       g.applyMatrix4(m);
-      push(dress(g, fig.colours, anchor, pace, undefined, walk && fig.limbs), x, z);
+      push(dress(g, fig.colours, anchor, pace, undefined, walk && fig.limbs));
     };
     const prop = (x: number, z: number, kind: number, k: number) => {
       const a = hash(k, 3) * 6.283, ca = Math.cos(a), sa = Math.sin(a), c = pick(COUCH, k, 6);
@@ -331,7 +358,7 @@ export function createDomeView(scene: Scene) {
         const n = lod === 2 ? 4 : 7;
         for (let i = 0; i < n; i++) {
           const t = (i / n) * 6.283 + a;
-          const frond = (r: number, y: number, len: number, wide: number, droop: number) => solidPart(new SphereGeometry(1, lod === 2 ? 4 : lod ? 5 : 8, lod === 2 ? 2 : lod ? 3 : 5), leaf, at(x + Math.cos(t) * r, yf + y, z - Math.sin(t) * r, 1, 1, 1, t).multiply(new Matrix4().makeRotationZ(-droop)).multiply(new Matrix4().makeScale(len, 0.011, wide)));
+          const frond = (r: number, y: number, len: number, wide: number, droop: number) => on && solidPart(new SphereGeometry(1, lod === 2 ? 4 : lod ? 5 : 8, lod === 2 ? 2 : lod ? 3 : 5), leaf, at(x + Math.cos(t) * r, yf + y, z - Math.sin(t) * r, 1, 1, 1, t).multiply(new Matrix4().makeRotationZ(-droop)).multiply(new Matrix4().makeScale(len, 0.011, wide)));
           if (lod === 2) frond(0.09, 0.28, 0.1, 0.035, 0.25);
           else { frond(0.055, 0.296, 0.065, 0.03, -0.25); frond(0.14, 0.284, 0.06, 0.024, 0.55); }
         }
@@ -348,10 +375,12 @@ export function createDomeView(scene: Scene) {
       }
     };
     const lamp = (x: number, z: number) => {
+      on = win.has(x, z);
       lathe(x, yf, z, 0x6f8790, [[0, 0], [0.042, 0], [0.04, 0.008], [0.015, 0.018], [0.008, 0.04], [0.007, 0.215], [0.02, 0.222]], 10);
       lampPart(new SphereGeometry(1, lod === 2 ? 4 : lod ? 5 : 12, lod === 2 ? 2 : lod ? 3 : 8), at(x, yf + 0.252, z, 0.045, 0.04, 0.045));
       if (lod === 0) lathe(x, yf, z, 0x4f7480, [[0.05, 0.27], [0.036, 0.29], [0.012, 0.3], [0, 0.308]], 12);
       placed.push([x, z, 0.04]);
+      on = true;
     };
     const cellSpots = (v: number): [number, number][] => grid.vertexQuads[v]!.map((q) => {
       const c = [0, 1, 2, 3].map((j) => grid.quads[q * 4 + j]!), vx = P[v * 2]!, vz = -P[v * 2 + 1]!;
@@ -361,7 +390,7 @@ export function createDomeView(scene: Scene) {
     function hull(): void {
       const H = reg.f * FLOOR_HEIGHT, G = reg.base - H, paint = new Color(PAINT[Math.floor(hash(id, 17) * PAINT.length)]!), c = new Color(), moss = new Color(0x53705a);
       const trim = new Color(0xc3c9c2), brass = new Color(0xa29476), gasket = new Color(0x34454c), seam = paint.clone().multiplyScalar(0.72), foot = new Color(0x58696f);
-      const sink = new Sink((g) => push(g));
+      const sink = new Sink(push);
       /** Paint at a height above the sand, a little uneven and greened toward the foot. */
       const tint = (base: Color, x: number, y: number, z: number) => {
         const k = 1 + 0.035 * Math.sin(x * 7.3 + y * 5.1) * Math.sin(z * 6.7 - y * 3.3), wet = Math.max(0, 1 - (y - G) / 0.3);
@@ -392,23 +421,33 @@ export function createDomeView(scene: Scene) {
         }
         return out.length >= 6 ? out : Array.from({ length: 8 }, (_, i) => L.at((i / 8) * L.len));
       };
-      for (const L of loops) {
-        const ring = sample(L), n = ring.length, ledge = ring.map((p) => nearTall(p.x, p.z));
+      loops.forEach((L, li) => {
+        const key = `${li},${lod}`;
+        let all = at_.rings.get(key);
+        if (!all) at_.rings.set(key, (all = sample(L)));
+        // the steps of the ring that start in the window, and the points at their ends
+        const steps: number[] = [];
+        all.forEach((p, i) => { if (win.has(p.x, p.z)) steps.push(i); });
+        const at2 = new Map<number, number>(), ring: LoopPoint[] = [];
+        const end = (i: number) => { let k = at2.get(i); if (k === undefined) { at2.set(i, (k = ring.length)); ring.push(all![i]!); } return k; };
+        const spans = steps.map((i) => [end(i), end((i + 1) % all!.length)] as const), ledge = ring.map((p) => nearTall(p.x, p.z));
         for (const band of course) {
+          if (!spans.length) break;
           const R = band.rows, nr = R.map((_r, k): [number, number] => { const a = R[Math.max(0, k - 1)]!, b = R[Math.min(R.length - 1, k + 1)]!, dO = b[0] - a[0], dY = b[1] - a[1], l = Math.hypot(dO, dY) || 1; return [dY / l, -dO / l]; });
           const vs = R.map(([o, y], k) => ring.map((p, e) => {
             const oo = o + (ledge[e] && y > T - 0.05 && o > -0.02 ? 0.05 : 0), x = p.x + p.nx * oo, z = p.z + p.nz * oo;
             return sink.v(x, G + y, z, p.nx * nr[k]![0], nr[k]![1], p.nz * nr[k]![0], tint(band.col, x, G + y, z));
           }));
-          for (let i = 0; i < n; i++) for (let k = 0, j = (i + 1) % n; k < R.length - 1; k++) sink.quad(vs[k]![i]!, vs[k]![j]!, vs[k + 1]![j]!, vs[k + 1]![i]!);
+          for (const [i, j] of spans) for (let k = 0; k < R.length - 1; k++) sink.quad(vs[k]![i]!, vs[k]![j]!, vs[k + 1]![j]!, vs[k + 1]![i]!);
         }
         // portholes at even spacing, a riveted seam midway between each pair
         const cnt = Math.max(1, Math.floor(L.len / 0.56)), gap = L.len / cnt;
         for (let k = 0; k < cnt; k++) {
           const p = L.at((k + 0.5) * gap), q = L.at((k + 0.5) * gap - 0.09), r = L.at((k + 0.5) * gap + 0.09), flat = q.nx * r.nx + q.nz * r.nz > 0.9 && !nearTall(p.x, p.z);
-          if (flat) for (let f = 0; f < reg.f; f++) porthole(sink, p, G + f * FLOOR_HEIGHT + (f ? 0.5 : 0.56) * FLOOR_HEIGHT, f, trim, gasket);
+          if (flat && win.has(p.x, p.z)) for (let f = 0; f < reg.f; f++) porthole(sink, p, G + f * FLOOR_HEIGHT + (f ? 0.5 : 0.56) * FLOOR_HEIGHT, f, trim, gasket);
           if (lod) continue;
           const m = L.at(k * gap), rows: Row[] = [];
+          if (!win.has(m.x, m.z)) continue;
           for (let f = 0; f < reg.f; f++) {
             const z0 = f ? f * FLOOR_HEIGHT + 0.052 : 0.16, z1 = (f + 1) * FLOOR_HEIGHT - 0.06;
             rows.length = 0;
@@ -426,19 +465,21 @@ export function createDomeView(scene: Scene) {
         // a ladder up a tall hull
         if (!lod && reg.f >= 3 && L === loops[0]) {
           const p = L.at(gap), tx = -p.nz, tz = p.nx, o = BULGE + 0.028;
-          for (const w of [-0.045, 0.045]) solidPart(new CylinderGeometry(0.007, 0.007, H, 5, 1, true), 0xa9b4b4, at(p.x + p.nx * o + tx * w, G + H / 2, p.z + p.nz * o + tz * w), true);
-          for (let y = 0.12; y < H; y += 0.13) solidPart(new CylinderGeometry(0.005, 0.005, 0.09, 4, 1, true).rotateZ(Math.PI / 2), 0xa9b4b4, at(p.x + p.nx * o, G + y, p.z + p.nz * o, 1, 1, 1, Math.atan2(-tz, tx)), true);
+          on = win.has(p.x, p.z);
+          for (const w of [-0.045, 0.045]) solidPart(new CylinderGeometry(0.007, 0.007, H, 5, 1, true), 0xa9b4b4, at(p.x + p.nx * o + tx * w, G + H / 2, p.z + p.nz * o + tz * w));
+          for (let y = 0.12; y < H; y += 0.13) solidPart(new CylinderGeometry(0.005, 0.005, 0.09, 4, 1, true).rotateZ(Math.PI / 2), 0xa9b4b4, at(p.x + p.nx * o, G + y, p.z + p.nz * o, 1, 1, 1, Math.atan2(-tz, tx)));
+          on = true;
         }
         // reef growth where the skirt meets the sand
         if (!lod) for (let s = 0.4, k = 0; s < L.len; s += 0.9, k++) {
           const p = L.at(s), h = hash(id * 31 + k, 93);
-          if (h > 0.55) continue;
+          if (h > 0.55 || !win.has(p.x, p.z)) continue;
           const x = p.x + p.nx * 0.12, z = p.z + p.nz * 0.12, tx = -p.nz, tz = p.nx;
-          if (h < 0.2) { for (let i = 0; i < 3; i++) ball(x + tx * (i - 1) * 0.04, G + 0.03 + (i === 1 ? 0.025 : 0), z + tz * (i - 1) * 0.04, 0xc77466, 0.028, 0.042, 0.028, 0, true); }
-          else if (h < 0.38) ball(x, G + 0.02, z, 0xc2a262, 0.065, 0.045, 0.055, h * 30, true);
-          else for (let i = 0; i < 4; i++) ball(x + tx * (i - 1.5) * 0.028, G + 0.07 + (i % 2) * 0.04, z + tz * (i - 1.5) * 0.028, pick(LEAF, k + i, 94), 0.012, 0.085 + (i % 2) * 0.035, 0.012, 0, true);
+          if (h < 0.2) { for (let i = 0; i < 3; i++) ball(x + tx * (i - 1) * 0.04, G + 0.03 + (i === 1 ? 0.025 : 0), z + tz * (i - 1) * 0.04, 0xc77466, 0.028, 0.042, 0.028, 0); }
+          else if (h < 0.38) ball(x, G + 0.02, z, 0xc2a262, 0.065, 0.045, 0.055, h * 30);
+          else for (let i = 0; i < 4; i++) ball(x + tx * (i - 1.5) * 0.028, G + 0.07 + (i % 2) * 0.04, z + tz * (i - 1.5) * 0.028, pick(LEAF, k + i, 94), 0.012, 0.085 + (i % 2) * 0.035, 0.012);
         }
-      }
+      });
       sink.flush();
     }
     /** A porthole standing out of the hull: a thick ring with depth (outer slope, crown, inner throat), a gasket and a domed pane that glows at night. */
@@ -464,7 +505,7 @@ export function createDomeView(scene: Scene) {
     }
     /** Floors: each cell is a room with its own material (plank joints or mosaic tiles), a brass threshold where two materials meet. */
     function floor(): void {
-      const sink = new Sink((g) => push(g)), mat = (v: number) => FLOOR[Math.floor(hash(v, id + 55) * FLOOR.length)]!, col = new Color(), line = new Color();
+      const sink = new Sink(push), mat = (v: number) => FLOOR[Math.floor(hash(v, id + 55) * FLOOR.length)]!, col = new Color(), line = new Color();
       type F = [number, number];
       const INS = 0.04;
       /** A flat triangle at height y, clipped to the inside of the rim. */
@@ -498,7 +539,8 @@ export function createDomeView(scene: Scene) {
           sink.quad(v(p, -1), v(q, -1), v(q, 1), v(p, 1));
         }
       };
-      for (const v of reg.cells) {
+      for (const v of round) {
+        if (!here(v)) continue;
         const vx = P[v * 2]!, vz = -P[v * 2 + 1]!, m = mat(v), ang = hash(v, id + 56) * Math.PI, ca = Math.cos(ang), sa = Math.sin(ang);
         col.setHex(m.hex); line.copy(col).multiplyScalar(0.8);
         for (const q of grid.vertexQuads[v]!) {
@@ -508,7 +550,7 @@ export function createDomeView(scene: Scene) {
           const tone = lod || m.planks ? col : col.clone().multiplyScalar(1.07);
           flatTri([vx, vz], a, o, yf, col, lod === 2 ? 0 : 1); flatTri([vx, vz], o, b, yf, tone, lod === 2 ? 0 : 1);
           if (lod) continue;
-          for (const [u, e] of [[u1, a], [u3, b]] as const) if (inReg.has(u) && mat(u) !== m) strip(e, o, 0.011, yf + 0.003, new Color(0xb4925c));
+          for (const [u, e] of [[u1, a], [u3, b]] as const) if (inRegion(u) && mat(u) !== m) strip(e, o, 0.011, yf + 0.003, new Color(0xb4925c));
           // joints: planks run one way per room; tiles cross
           const pts: F[] = [[vx, vz], a, o, b];
           for (const [dx, dz] of m.planks ? [[ca, sa]] : [[ca, sa], [-sa, ca]]) {
@@ -526,24 +568,27 @@ export function createDomeView(scene: Scene) {
       if (!lod) for (const L of loops) for (let s = 0, k = 0; s < L.len; s += 0.2, k++) {
         if (hash(id * 7 + Math.floor(k / 4), 57) > 0.17) continue;
         const p = L.at(s), x = p.x - p.nx * 0.14, z = p.z - p.nz * 0.14;
-        if (!room(x, z, 0.12, 0.09) || !free(x, z, 0.03)) continue;
+        if (!win.has(x, z) || !room(x, z, 0.12, 0.09) || !free(x, z, 0.03)) continue;
         pot(x, yf, z, 0.048, k + id);
         ball(x, yf + 0.062, z, pick(LEAF, k, 58), 0.05, 0.044, 0.05);
         if (hash(k, 59) < 0.5) ball(x + 0.02, yf + 0.102, z, pick(RUG, k, 60), 0.015);
       }
     }
     // lamps first (their pools are baked into everything built after them)
-    for (const v of reg.cells) {
-      if (reg.cells.length > 2 && hash(v, id + 71) < 0.5) continue;
-      const vx = P[v * 2]!, vz = -P[v * 2 + 1]!;
-      if (room(vx, vz, 0.3, 0.1)) lamps.push([vx, vz]);
+    if (!at_.lamps) {
+      at_.lamps = [];
+      for (const v of reg.cells) {
+        if (reg.cells.length > 2 && hash(v, id + 71) < 0.5) continue;
+        const vx = P[v * 2]!, vz = -P[v * 2 + 1]!;
+        if (room(vx, vz, 0.3, 0.1)) at_.lamps.push([vx, vz]);
+      }
     }
-    for (lod = 0; lod < 3; lod++) {
-    placed.length = 0;
+    for (const l of at_.lamps) if (l[0] >= win.x0 - 2 && l[0] < win.x1 + 2 && l[1] >= win.z0 - 2 && l[1] < win.z1 + 2) lamps.push(l);
     hull();
     for (const [x, z] of lamps) lamp(x, z);
     floor();
-    for (const v of reg.cells) {
+    for (const v of round) {
+      if (!here(v)) continue;
       const vx = P[v * 2]!, vz = -P[v * 2 + 1]!, k = v * 13 + id;
       if (hash(k, 70) < 0.8 && sdB(vx, vz) > 0.17) {
         const r = Math.min(0.27, sdB(vx, vz) - 0.02), col = pick(RUG, k, 71), lift = yf + 0.004 + (v % 3) * 0.0012;
@@ -552,8 +597,9 @@ export function createDomeView(scene: Scene) {
       }
     }
     const heights = [0.2, 0.17, 0.22, 0.33, 0.17], widths = [0.2, 0.17, 0.16, 0.11, 0.11];
-    for (const v of reg.cells) {
+    for (const v of round) {
       const k = v * 7 + id;
+      on = here(v);
       cellSpots(v).forEach(([x, z], n) => {
         if (hash(k, 40 + n) >= 0.75) return;
         const kind = Math.floor(hash(k, 20 + n) * 5);
@@ -566,7 +612,8 @@ export function createDomeView(scene: Scene) {
       });
     }
     // residents pacing where the floor is clear
-    for (const v of reg.cells) {
+    for (const v of round) {
+      on = here(v);
       const k = v * 11 + id;
       if (hash(k, 80) > 0.65) continue;
       const vx = P[v * 2]!, vz = -P[v * 2 + 1]!;
@@ -577,41 +624,59 @@ export function createDomeView(scene: Scene) {
         break;
       }
     }
+    on = win.has(mx, mz);
     if (reg.f >= 3) { // buoy mast on the crown
       const my = y0 + hf(mx, mz);
       tube(mx, my - 0.02, mz, 0x6f8790, 0.009, 0.012, 0.42, 6); ball(mx, my + 0.4, mz, 0xe0705a, 0.05); lampPart(new SphereGeometry(1, lod ? 4 : 8, lod ? 2 : 5), at(mx, my + 0.47, mz, 0.022));
     }
-    }
     return built;
+  }
+
+  /** The pieces of the town as it stands: each region cut into its squares. */
+  function* pieces(grid: Grid, regions: Region[]): Generator<void, Piece[]> {
+    const out: Piece[] = [], used = new Set<string>();
+    for (const r of regions) {
+      const sig = `${r.f}|${r.base.toFixed(3)}|${r.cells.join(',')}|${[...r.tall].sort((a, c) => a - c).join(',')}`;
+      let a = cache.get(sig);
+      if (a === undefined) {
+        a = yield* planRegionOf(grid, r);
+        cache.set(sig, a);
+        yield;
+      }
+      used.add(sig);
+      if (!a) continue;
+      for (const [sq, h] of a.squares) out.push(piece(grid, a, sq, h));
+    }
+    for (const s of cache.keys()) if (!used.has(s)) cache.delete(s);
+    return out;
+  }
+
+  function piece(grid: Grid, a: Planned, sq: string, h: number): Piece {
+    const [i, j] = sq.split(',').map(Number) as [number, number], win = windowOf(i, j), { reg } = a;
+    const box = new Box3(new Vector3(win.x0 - 0.4, reg.base - reg.f * FLOOR_HEIGHT - 0.4, win.z0 - 0.4), new Vector3(win.x1 + 0.4, reg.base + 1.9, win.z1 + 0.4));
+    return {
+      id: `${reg.cells[0]}|${sq}`,
+      sig: `${reg.f}|${reg.base.toFixed(3)}|${h}`,
+      box,
+      build: (lod) => {
+        const b = buildRegion(grid, a, lod, win);
+        return [b.solid, b.walk, b.glass].map((l) => (l.length ? mergeGeometries(l, false) : null));
+      },
+    };
   }
 
   function sync(grid: Grid, occ: Occupancy, version: number): void {
     const k = `${version}`;
     if (k === key && occ === lastOcc) return;
     key = k; lastOcc = occ;
-    dispose();
-    if (cacheGrid !== grid) { dropCache(); cacheGrid = grid; }
-    const regions = roofRegions(grid, occ);
-    const units = new Map<string, Levels>(), glassUnits: Levels[] = [], used = new Set<string>();
-    for (const r of regions) {
-      const sig = `${r.f}|${r.base.toFixed(3)}|${r.cells.join(',')}|${[...r.tall].sort((a, c) => a - c).join(',')}`;
-      let b = cache.get(sig);
-      if (!b) { b = buildRegion(grid, r, r.cells[0]!); cache.set(sig, b); }
-      used.add(sig);
-      if (b.glass[0].length) glassUnits.push(b.glass);
-      for (const [k, l] of b.solid) units.set(`${r.cells[0]}|${k}`, l);
-    }
-    if (cache.size > used.size + 400) for (const [s, b] of cache) if (!used.has(s)) { for (const g of geos(b)) g.dispose(); cache.delete(s); }
-    if (units.size) meshes.push(selectable([...units.values()], solid, 0));
-    if (glassUnits.length) meshes.push(selectable(glassUnits, glass, 6));
-    for (const s of meshes) group.add(s.mesh);
+    if (cacheGrid !== grid) { chunks.clear(); cache.clear(); cacheGrid = grid; }
+    chunks.set(pieces(grid, roofRegions(grid, occ)));
   }
 
-  let ring = 0;
   return {
-    standIns: () => [standIn(solid, onePoint(), false, true), standIn(glass, { position: 3, normal: 3, aRib: 1 })],
-    group, sync, dispose,
-    /** Per frame: the glass dims toward dusk and glows warm from inside at night; each unit shows the level of detail its distance asks for, if it is in view. */
+    standIns: () => [standIn(solid, onePoint(false), false, true), standIn(solid, onePoint(true), false, true), standIn(glass, { position: 3, normal: 3, aRib: 1 })],
+    group, sync, dispose, buildRegion,
+    /** Per frame: the glass dims toward dusk and glows warm from inside at night; what an edit changed is built a little at a time, and each square shows the level of detail its distance asks for, if it is in view. */
     update(camera: Camera) {
       const night = uw.uNight.value; // (the world's own day and night blend, 0 by day)
       glass.uniforms.uLight!.value = 1 - 0.5 * night; glass.uniforms.uNight!.value = night;
@@ -619,8 +684,9 @@ export function createDomeView(scene: Scene) {
       camera.updateMatrixWorld();
       frustum.setFromProjectionMatrix(proj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorld.clone().invert()));
       eye.setFromMatrixPosition(camera.matrixWorld);
-      ring = selectRings(meshes, eye, frustum, NEAR, MID, ring);
+      chunks.update(eye, frustum);
     },
-    get count() { return meshes.length; },
+    get pending() { return chunks.pending; },
   };
 }
+

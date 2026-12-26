@@ -1,11 +1,10 @@
 // Roof regions of a town and their plan (split from render/domes.ts, shared with render/shells.ts): touching cells of one storey count and deck height, the signed distance to their outline, the membrane (vault) solved over it,
-// the outline as smooth closed loops, and one merged mesh that shows each unit at the level of detail its distance asks for.
-import { Box3, BufferAttribute, DynamicDrawUsage, Frustum, Mesh, Uint32BufferAttribute, Vector3, type BufferGeometry, type Material } from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+// the outline as smooth closed loops. The meshes they end up in are render/chunks.ts.
 import type { Grid } from '../grid/grid';
 import type { Occupancy } from '../grid/occupancy';
 import { FLOOR_HEIGHT } from '../config';
-import { solveVault } from './vault';
+import { vaultSteps } from './vault';
+import type { Win } from './chunks';
 
 /** SP is the sample lattice of the plan. */
 export const BLUR = 6, SP = 0.06, DMAX = 0.6, BK = 0.9, SEG_EPS = 1e-9;
@@ -36,67 +35,6 @@ export function makeLoop(ring: [number, number][], outward: (x: number, z: numbe
 }
 
 export interface Region { cells: number[]; f: number; base: number; tall: Set<number> }
-/** Everything is built three times (full, mid, far) and kept by unit: a region's hull and glass as one, its interior in squares of the plan. */
-export type Levels = [BufferGeometry[], BufferGeometry[], BufferGeometry[]];
-/** A unit of the merged mesh: its index range at each level, its bounds and the level shown (-1 out of view). */
-interface Unit { start: number[]; count: number[]; box: Box3; tier: number; show: number }
-export interface Sel { mesh: Mesh; units: Unit[]; all: Uint32Array }
-
-/** One mesh over all units: the vertices of every level, and an index rewritten with the levels in use. */
-export function selectable(units: Levels[], mat: Material, order: number): Sel {
-  const parts: BufferGeometry[] = [], out: Unit[] = [];
-  let at = 0, max = 0;
-  for (const l of units) {
-    const u: Unit = { start: [], count: [], box: new Box3(), tier: 1, show: -2 }, v = new Vector3();
-    for (const lv of l) {
-      u.start.push(at);
-      for (const g of lv) {
-        parts.push(g); at += g.index!.count;
-        const p = g.getAttribute('position'), a = g.getAttribute('aAnchor') as BufferAttribute | undefined;
-        for (let i = 0; i < p.count; i += 3) { v.fromBufferAttribute(p as BufferAttribute, i); if (a) { v.x += a.getX(i) * 64; v.y += a.getY(i) * 64; v.z += a.getZ(i) * 64; } u.box.expandByPoint(v); }
-      }
-      u.count.push(at - u.start[u.start.length - 1]!);
-    }
-    u.box.expandByScalar(0.4);
-    max += Math.max(...u.count);
-    out.push(u);
-  }
-  const g = mergeGeometries(parts, false);
-  // The cached parts now read their vertices out of the merged buffers, so the town is held once, not twice.
-  let base = 0;
-  for (const part of parts) {
-    const n = part.getAttribute('position').count;
-    for (const [name, a] of Object.entries(part.attributes) as [string, BufferAttribute][]) a.array = (g.getAttribute(name).array as Float32Array).subarray(base * a.itemSize, (base + n) * a.itemSize);
-    base += n;
-  }
-  const all = Uint32Array.from(g.index!.array), ix = new Uint32BufferAttribute(new Uint32Array(max), 1);
-  ix.setUsage(DynamicDrawUsage);
-  g.setIndex(ix);
-  g.computeBoundingSphere();
-  g.boundingSphere!.radius += 1; // (walking residents are stored round their own anchor)
-  const m = new Mesh(g, mat);
-  m.renderOrder = order; m.frustumCulled = false; m.raycast = () => {};
-  g.setDrawRange(0, 0);
-  return { mesh: m, units: out, all };
-}
-
-/** Pick each unit's level from the camera distance (with a little hysteresis) and the view, and rewrite the index when a choice changed. */
-export function select(s: Sel, eye: Vector3, frustum: Frustum, near: number, mid: number): void {
-  let changed = false;
-  for (const u of s.units) {
-    const d = u.box.distanceToPoint(eye), h = (t: number) => (u.tier <= t ? 1.05 : 0.95);
-    u.tier = d < near * h(0) ? 0 : d < mid * h(1) ? 1 : 2;
-    const show = frustum.intersectsBox(u.box) ? u.tier : -1;
-    if (show !== u.show) { u.show = show; changed = true; }
-  }
-  if (!changed) return;
-  const ix = s.mesh.geometry.index!, arr = ix.array as Uint32Array;
-  let n = 0;
-  for (const u of s.units) if (u.show >= 0) { arr.set(s.all.subarray(u.start[u.show]!, u.start[u.show]! + u.count[u.show]!), n); n += u.count[u.show]!; }
-  s.mesh.geometry.setDrawRange(0, n);
-  ix.clearUpdateRanges(); ix.addUpdateRange(0, n); ix.needsUpdate = true;
-}
-
 /** Roof regions: touching cells of the same storey count and deck height. `byStilts`: houses on stilts over the water are regions of their own (their walls start a storey up). */
 export function roofRegions(grid: Grid, occ: Occupancy, byStilts = false): Region[] {
     // ---- roof regions: touching cells of the same storey count and deck height
@@ -132,6 +70,11 @@ export type Plan = ReturnType<typeof planRegion>;
 
 /** The plan of one region, in (x, z) with z = -grid y. The outline lies `inset` inside an open wall line and on the line itself against a taller neighbour. */
 export function planRegion(grid: Grid, reg: Region, inset: number, blur = BLUR) {
+  const g = planSteps(grid, reg, inset, blur);
+  for (;;) { const r = g.next(); if (r.done) return r.value; }
+}
+/** `planRegion` in slices: it pauses often enough that the plan of a whole packed town does not hold up a frame. */
+export function* planSteps(grid: Grid, reg: Region, inset: number, blur = BLUR) {
   const inReg = new Set(reg.cells), P = grid.positions;
   // ---- outline: quadrant polygons (vertex, edge mid, centre, edge mid) of every cell, and the wall segments (mid to centre) where the neighbour is not in the region
   const quads: number[][] = [], segs: number[][] = [];
@@ -153,6 +96,7 @@ export function planRegion(grid: Grid, reg: Region, inset: number, blur = BLUR) 
   const put = (m: Map<number, number[]>, i: number, x0: number, z0: number, x1: number, z1: number, pad: number) => {
     for (let bx = Math.floor((x0 - pad) / BK); bx <= Math.floor((x1 + pad) / BK); bx++) for (let bz = Math.floor((z0 - pad) / BK); bz <= Math.floor((z1 + pad) / BK); bz++) { const k = bx * 8192 + bz, a = m.get(k); if (a) a.push(i); else m.set(k, [i]); }
   };
+  yield;
   quads.forEach((q, i) => put(bq, i, Math.min(q[0]!, q[2]!, q[4]!, q[6]!), Math.min(q[1]!, q[3]!, q[5]!, q[7]!), Math.max(q[0]!, q[2]!, q[4]!, q[6]!), Math.max(q[1]!, q[3]!, q[5]!, q[7]!), 0));
   segs.forEach((s, i) => put(bs, i, Math.min(s[0]!, s[2]!), Math.min(s[1]!, s[3]!), Math.max(s[0]!, s[2]!), Math.max(s[1]!, s[3]!), DMAX));
   const inTri = (px: number, pz: number, ax: number, az: number, bx: number, bz: number, cx: number, cz: number) => {
@@ -175,12 +119,16 @@ export function planRegion(grid: Grid, reg: Region, inset: number, blur = BLUR) 
   // ---- lattice of samples: the signed distance, blurred so that corners round off like the hull's, then the membrane solved over it
   const MARGIN = 6, i0 = Math.floor(minX / SP) - MARGIN, j0 = Math.floor(minZ / SP) - MARGIN, W = (Math.ceil((Math.ceil(maxX / SP) + MARGIN - i0) / 4)) * 4 + 1, Hh = (Math.ceil((Math.ceil(maxZ / SP) + MARGIN - j0) / 4)) * 4 + 1;
   const nodeSd = new Float32Array(W * Hh), tmp = new Float32Array(W * Hh);
-  for (let j = 0; j < Hh; j++) for (let i = 0; i < W; i++) nodeSd[j * W + i] = Math.max(-0.3, sd((i0 + i) * SP, (j0 + j) * SP));
+  for (let j = 0; j < Hh; j++) {
+    for (let i = 0; i < W; i++) nodeSd[j * W + i] = Math.max(-0.3, sd((i0 + i) * SP, (j0 + j) * SP));
+    if (W > 200 && j % 8 === 7) yield;
+  }
   for (let pass = 0; pass < blur; pass++) {
     for (let j = 0; j < Hh; j++) for (let i = 0; i < W; i++) { const k = j * W + i; tmp[k] = (nodeSd[j * W + Math.max(0, i - 1)]! + 2 * nodeSd[k]! + nodeSd[j * W + Math.min(W - 1, i + 1)]!) / 4; }
+    if (W > 200) yield;
     for (let j = 0; j < Hh; j++) for (let i = 0; i < W; i++) { const k = j * W + i; nodeSd[k] = (tmp[Math.max(0, j - 1) * W + i]! + 2 * tmp[k]! + tmp[Math.min(Hh - 1, j + 1) * W + i]!) / 4; }
   }
-  const nodeU = solveVault(nodeSd, W, Hh, SP);
+  const nodeU = yield* vaultSteps(nodeSd, W, Hh, SP);
   const read = (a: Float32Array, x: number, z: number): number => {
     const fx = x / SP - i0, fz = z / SP - j0, i = Math.max(0, Math.min(W - 2, Math.floor(fx))), j = Math.max(0, Math.min(Hh - 2, Math.floor(fz))), tx = Math.max(0, Math.min(1, fx - i)), tz = Math.max(0, Math.min(1, fz - j));
     return (a[j * W + i]! * (1 - tx) + a[j * W + i + 1]! * tx) * (1 - tz) + (a[(j + 1) * W + i]! * (1 - tx) + a[(j + 1) * W + i + 1]! * tx) * tz;
@@ -192,9 +140,20 @@ export function planRegion(grid: Grid, reg: Region, inset: number, blur = BLUR) 
     const e = SP, gx = sdB(x + e, z) - sdB(x - e, z), gz = sdB(x, z + e) - sdB(x, z - e), l = Math.hypot(gx, gz) || 1; return [-gx / l, -gz / l];
   };
   /** The part of each lattice triangle with lo <= d <= hi (exact crossings, so the rim and band lines are clean polylines). `edge` receives the segments lying on d = lo. */
-  const bands = (sp: number, levels: number[], tri: (p: PV, q: PV, r: PV) => void, edge?: (p: PV, q: PV) => void) => {
-    const ci0 = Math.floor(minX / sp) - 1, ci1 = Math.ceil(maxX / sp) + 1, cj0 = Math.floor(minZ / sp) - 1, cj1 = Math.ceil(maxZ / sp) + 1, CW = ci1 - ci0 + 1, CH = cj1 - cj0 + 1, nodes: PV[] = [];
-    for (let j = 0; j < CH; j++) for (let i = 0; i < CW; i++) { const x = (ci0 + i) * sp, z = (cj0 + j) * sp; nodes.push({ x, z, d: sdB(x, z), on: -1 }); }
+  const bands = (sp: number, levels: number[], tri: (p: PV, q: PV, r: PV) => void, edge?: (p: PV, q: PV) => void, win?: Win) => {
+    const g = bandSteps(sp, levels, tri, edge, win);
+    while (!g.next().done);
+  };
+  /** `bands` in slices. With a window, only the lattice squares whose lower corner lies in it (so windows that tile the plane give each triangle once). */
+  const bandSteps = function* (sp: number, levels: number[], tri: (p: PV, q: PV, r: PV) => void, edge?: (p: PV, q: PV) => void, win?: Win) {
+    let ci0 = Math.floor(minX / sp) - 1, ci1 = Math.ceil(maxX / sp) + 1, cj0 = Math.floor(minZ / sp) - 1, cj1 = Math.ceil(maxZ / sp) + 1;
+    if (win) { ci0 = Math.max(ci0, Math.ceil(win.x0 / sp)); cj0 = Math.max(cj0, Math.ceil(win.z0 / sp)); ci1 = Math.min(ci1, Math.ceil(win.x1 / sp)); cj1 = Math.min(cj1, Math.ceil(win.z1 / sp)); }
+    const CW = ci1 - ci0 + 1, CH = cj1 - cj0 + 1, nodes: PV[] = [];
+    if (CW < 2 || CH < 2) return;
+    for (let j = 0; j < CH; j++) {
+      for (let i = 0; i < CW; i++) { const x = (ci0 + i) * sp, z = (cj0 + j) * sp; nodes.push({ x, z, d: sdB(x, z), on: -1 }); }
+      if (CW > 200 && j % 16 === 15) yield;
+    }
     const cut = (poly: PV[], lvl: number, sign: number, on: number): PV[] => {
       const out: PV[] = [];
       for (let e = 0; e < poly.length; e++) {
@@ -215,19 +174,22 @@ export function planRegion(grid: Grid, reg: Region, inset: number, blur = BLUR) 
         if (b === 0 && edge) for (let e = 0; e < poly.length; e++) { const p = poly[e]!, q = poly[(e + 1) % poly.length]!; if (p.on === 0 && q.on === 0) edge(p, q); }
       }
     };
-    for (let j = 0; j < CH - 1; j++) for (let i = 0; i < CW - 1; i++) {
-      const a = nodes[j * CW + i]!, b = nodes[j * CW + i + 1]!, c = nodes[(j + 1) * CW + i + 1]!, d = nodes[(j + 1) * CW + i]!;
-      if (a.d <= 0 && b.d <= 0 && c.d <= 0 && d.d <= 0) continue;
-      clip([a, c, b]); clip([a, d, c]);
+    for (let j = 0; j < CH - 1; j++) {
+      for (let i = 0; i < CW - 1; i++) {
+        const a = nodes[j * CW + i]!, b = nodes[j * CW + i + 1]!, c = nodes[(j + 1) * CW + i + 1]!, d = nodes[(j + 1) * CW + i]!;
+        if (a.d <= 0 && b.d <= 0 && c.d <= 0 && d.d <= 0) continue;
+        clip([a, c, b]); clip([a, d, c]);
+      }
+      if (CW > 200 && j % 8 === 7) yield;
     }
   };
   /** The outline as closed smooth loops. */
-  const loops = (): Loop[] => {
+  const loopSteps = function* (): Generator<void, Loop[]> {
     const loops: Loop[] = [];
     {
       const key = (p: { x: number; z: number }) => `${Math.round(p.x * 1e4)},${Math.round(p.z * 1e4)}`;
       const pt = new Map<string, [number, number]>(), link = new Map<string, string[]>();
-      bands(0.11, [], () => {}, (p, q) => {
+      yield* bandSteps(0.11, [], () => {}, (p, q) => {
         const a = key(p), b = key(q);
         if (a === b) return;
         pt.set(a, [p.x, p.z]); pt.set(b, [q.x, q.z]);
@@ -238,35 +200,13 @@ export function planRegion(grid: Grid, reg: Region, inset: number, blur = BLUR) 
         if (seen.has(start)) continue;
         const ring: [number, number][] = [];
         for (let k: string | undefined = start; k; k = link.get(k)!.find((n) => !seen.has(n))) { seen.add(k); ring.push(pt.get(k)!); }
-        if (ring.length >= 6) loops.push(makeLoop(ring, outward));
+        if (ring.length >= 6) { loops.push(makeLoop(ring, outward)); if (ring.length > 400) yield; }
       }
     }
     return loops;
   };
-  return { quads, segs, minX, maxX, minZ, maxZ, i0, j0, W, Hh, nodeSd, nodeU, read, sdB, uMax, mx, mz, outward, bands, loops };
-}
-
-/** Triangles of shells or domes in one picture above which a town counts as packed: Generate Town and ordinary building stay well under it (#247). */
-const PACKED = 800_000;
-/** How far a packed town may pull its rings in, gentlest first: the near and mid ring as shares of their normal size. */
-const RINGS: [near: number, mid: number][] = [[1, 1], [0.7, 0.7], [0.5, 0.5], [0, 0.7], [0, 0.35]]; // (near 0: even the closest block takes the middle level; the far level never comes close)
-
-/** Triangles the meshes would draw with rings `near` and `mid` (nothing is written). */
-function cost(meshes: Sel[], eye: Vector3, frustum: Frustum, near: number, mid: number): number {
-  let n = 0;
-  for (const s of meshes) for (const u of s.units) {
-    if (!frustum.intersectsBox(u.box)) continue;
-    const d = u.box.distanceToPoint(eye);
-    n += u.count[d < near ? 0 : d < mid ? 1 : 2]!;
-  }
-  return n / 3;
-}
-
-/** `select` for a world's meshes at ring step `i` (0 to begin with); the answer is the step for the next frame. A packed town pulls its rings in until it is under `packed`, any other keeps them (#247, #250). */
-export function selectRings(meshes: Sel[], eye: Vector3, frustum: Frustum, near: number, mid: number, i: number, packed = PACKED): number {
-  const at = (k: number) => cost(meshes, eye, frustum, near * RINGS[k]![0], mid * RINGS[k]![1]);
-  while (i < RINGS.length - 1 && at(i) > packed) i++;
-  while (i > 0 && at(i - 1) < packed * 0.9) i--; // (the gap keeps it from flickering)
-  for (const s of meshes) select(s, eye, frustum, near * RINGS[i]![0], mid * RINGS[i]![1]);
-  return i;
+  let outline: Loop[] | null = null;
+  function* prepare() { outline ??= yield* loopSteps(); }
+  const loops = (): Loop[] => { if (!outline) { const g = prepare(); while (!g.next().done); } return outline!; };
+  return { quads, segs, minX, maxX, minZ, maxZ, i0, j0, W, Hh, nodeSd, nodeU, read, sdB, uMax, mx, mz, outward, bands, loops, prepare };
 }

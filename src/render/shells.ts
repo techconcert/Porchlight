@@ -1,10 +1,10 @@
 /**
  * Shell buildings (R14; Red Dust and Palm Oasis), the Kelp Hollow recipe for any material: every block of touching cells of one height is ONE shell, its wall swept along the real outline and its roof built over the same
- * footprint (render/region.ts), so bent and joined buildings have no creases or gaps. The world's `ShellKit` (theme data and geometry) paints each region; this file owns the merged meshes, the materials, the three
- * levels of detail (same model, fewer segments) and picking. Each region is built three times and the index buffer rewritten with the level its distance asks for.
+ * footprint (render/region.ts), so bent and joined buildings have no creases or gaps. The world's `ShellKit` (theme data and geometry) paints each region; this file owns the materials, the three
+ * levels of detail (same model, fewer segments) and picking. A region is painted square by square and level by level, into one mesh per material (render/chunks.ts).
  */
 import { quantise } from './quant';
-import { BackSide, BufferAttribute, BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Frustum, Group, Int16BufferAttribute, Int8BufferAttribute, Matrix3, Matrix4, Mesh, MeshBasicMaterial, MeshDepthMaterial, MeshPhongMaterial, type Material, ShaderMaterial, Uint16BufferAttribute, Uint8BufferAttribute, UniformsLib, UniformsUtils, Vector3, type Camera, type Scene } from 'three';
+import { BackSide, Box3, BufferAttribute, BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Frustum, Group, Int16BufferAttribute, Int8BufferAttribute, Matrix3, Matrix4, Mesh, MeshBasicMaterial, MeshDepthMaterial, MeshPhongMaterial, type Material, ShaderMaterial, Uint16BufferAttribute, Uint8BufferAttribute, UniformsLib, UniformsUtils, Vector3, type Camera, type Scene } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Grid } from '../grid/grid';
 import { band, deck, ringOf, skin, vaultOf } from './shellparts';
@@ -12,7 +12,9 @@ import type { Occupancy } from '../grid/occupancy';
 import { FLOOR_HEIGHT } from '../config';
 import { theme } from '../theme';
 import { standIn } from './standins';
-import { planRegion, roofRegions, selectRings, selectable, type Levels, type Loop, type Plan, type Region, type Sel } from './region';
+import { planSteps, roofRegions, type Loop, type Plan, type Region } from './region';
+import { createChunks, mix, Pool, SHELL_SQ, squareKey, windowOf, type Piece, type Win } from './chunks';
+import { squaresOf } from './squares';
 import { withPools } from './pools';
 import { GLASS_FRAG, GLASS_VERT } from './glass';
 
@@ -33,6 +35,13 @@ const rgb = (t: Tint): RGB3 => (typeof t === 'number' ? (tmp.setHex(t), [tmp.r, 
 /** Indexed triangles with vertex colour, surface coordinates and night glow; every triangle is wound to agree with its normals. */
 export class Sink {
   p: number[] = []; n: number[] = []; c: number[] = []; s: number[] = []; g: number[] = []; ix: number[] = []; private gen = 1;
+  /** Only what lies in this window is kept (none: everything): a triangle by its middle, a placed thing (`take`) whole by where it stands. */
+  win: Win | null = null;
+  /** On while the parts of a thing already taken are drawn. */
+  whole = false;
+  /** Told where every placed thing stands, kept or not. */
+  note: ((x: number, y: number, z: number) => void) | null = null;
+  take(x: number, y: number, z: number): boolean { this.note?.(x, y, z); return this.whole || !this.win || this.win.has(x, z); }
   v(x: number, y: number, z: number, nx: number, ny: number, nz: number, col: Tint, o: Surf = {}): SV {
     const l = Math.hypot(nx, ny, nz) || 1;
     return { p: [x, y, z], n: [nx / l, ny / l, nz / l], c: rgb(col), s: surf(o), g: o.glow ?? 0 };
@@ -42,6 +51,7 @@ export class Sink {
     return q.i!;
   }
   tri(a: SV, b: SV, c: SV): void {
+    if (this.win && !this.whole && !this.win.has((a.p[0]! + b.p[0]! + c.p[0]!) / 3, (a.p[2]! + b.p[2]! + c.p[2]!) / 3)) return;
     const ux = b.p[0]! - a.p[0]!, uy = b.p[1]! - a.p[1]!, uz = b.p[2]! - a.p[2]!, wx = c.p[0]! - a.p[0]!, wy = c.p[1]! - a.p[1]!, wz = c.p[2]! - a.p[2]!;
     const d = (uy * wz - uz * wy) * (a.n[0]! + b.n[0]! + c.n[0]!) + (uz * wx - ux * wz) * (a.n[1]! + b.n[1]! + c.n[1]!) + (ux * wy - uy * wx) * (a.n[2]! + b.n[2]! + c.n[2]!);
     const i = this.push(a), j = this.push(b), k = this.push(c);
@@ -50,6 +60,7 @@ export class Sink {
   quad(a: SV, b: SV, c: SV, d: SV): void { this.tri(a, b, c); this.tri(a, c, d); }
   /** A ready-made shape (three.js geometry, its own normals) placed by `m`, in one colour. */
   shape(g: BufferGeometry, m: Matrix4, col: Tint, o: Surf = {}): void {
+    if (!this.take(m.elements[12]!, m.elements[13]!, m.elements[14]!)) return;
     const P = g.getAttribute('position'), N = g.getAttribute('normal'), nm = new Matrix3().getNormalMatrix(m), c = rgb(col), s = surf(o);
     const v = new Vector3(), w = new Vector3(), at = this.g.length, flip = m.determinant() < 0;
     for (let i = 0; i < P.count; i++) {
@@ -182,7 +193,8 @@ function shellMaterial(k: ShellKit, night: { value: number }): MeshPhongMaterial
 
 const NEAR = 9, MID = 30;
 
-interface Built { solid: Levels; glass: Levels | null; proxy: BufferGeometry }
+/** A region planned: everything a window of it is painted from, the squares it reaches (hashed) and its plain stand-in. */
+interface Planned { ctx: Omit<ShellCtx, 'lod' | 'sink' | 'glass'>; squares: Map<string, number>; proxy: BufferGeometry }
 
 /** The plain shape of a region (wall round the outline, roof over it): a few dozen triangles that cast the shadow and take the clicks. */
 function proxyOf(c: ShellCtx, k: ShellKit['roof']): BufferGeometry {
@@ -217,40 +229,47 @@ export function createShellView(scene: Scene, town: () => { wallColour: (v: numb
   proxy.onBeforeShadow = () => proxy.geometry.setDrawRange(0, Infinity);
   proxy.onAfterShadow = () => proxy.geometry.setDrawRange(0, 0);
   group.add(proxy);
-  let key = '', meshes: Sel[] = [], rings = 0, lastOcc: Occupancy | null = null, cacheGrid: Grid | null = null;
-  const cache = new Map<string, Built>();
-  const geos = (b: Built) => [...b.solid.flat(), ...(b.glass?.flat() ?? []), b.proxy];
-  const dropCache = () => { for (const b of cache.values()) for (const g of geos(b)) g.dispose(); cache.clear(); };
-  const dispose = () => { for (const s of meshes) { group.remove(s.mesh); s.mesh.geometry.dispose(); } meshes = []; proxy.geometry.dispose(); proxy.geometry = new BufferGeometry(); };
+  const pools = [new Pool(solid, 0), ...(glass ? [new Pool(glass, 6)] : [])];
+  for (const p of pools) { if (p.mesh.material === solid) p.mesh.receiveShadow = true; group.add(p.mesh); }
+  const chunks = createChunks(pools, NEAR, MID, PACKED_SHELLS);
+  let key = '', lastOcc: Occupancy | null = null, cacheGrid: Grid | null = null;
+  const cache = new Map<string, Planned | null>();
+  /** Who stands over whom, as of the last sync: the walls ask it where a window faces open space. */
+  let open: ShellCtx['open'] = () => true;
   const frustum = new Frustum(), proj = new Matrix4(), eye = new Vector3();
 
-  function build(c: Omit<ShellCtx, 'lod' | 'sink' | 'glass'>): Built {
-    const out: Built = { solid: [[], [], []], glass: null, proxy: proxyOf({ ...c, lod: 2, sink: new Sink(), glass: () => {} }, kit.roof) };
-    for (const lod of [0, 1, 2] as const) {
-      const sink = new Sink();
-      kit.paint({
-        ...c, lod, sink,
-        glass: (pos, nrm, rib, ix) => {
-          const g = new BufferGeometry();
-          g.setAttribute('position', new Float32BufferAttribute(pos, 3));
-          g.setAttribute('normal', new Float32BufferAttribute(nrm, 3));
-          g.setAttribute('aRib', new Float32BufferAttribute(rib, 1));
-          g.setIndex(ix);
-          (out.glass ??= [[], [], []])[lod]!.push(g);
-        },
-      });
-      if (sink.ix.length) out.solid[lod]!.push(sink.geometry());
-    }
-    return out;
+  /** One level of one window of a region: the solid shell and the clear acrylic. */
+  function paint(c: Planned['ctx'], lod: 0 | 1 | 2, win: Win): [BufferGeometry | null, BufferGeometry | null] {
+    const sink = new Sink(), glassParts: BufferGeometry[] = [];
+    sink.win = win;
+    kit.paint({
+      ...c, open, lod, sink,
+      glass: (pos, nrm, rib, ix) => {
+        if (!ix.length) return;
+        const g = new BufferGeometry();
+        g.setAttribute('position', new Float32BufferAttribute(pos, 3));
+        g.setAttribute('normal', new Float32BufferAttribute(nrm, 3));
+        g.setAttribute('aRib', new Float32BufferAttribute(rib, 1));
+        g.setIndex(ix);
+        glassParts.push(g);
+      },
+    });
+    return [sink.ix.length ? sink.geometry() : null, glassParts.length ? mergeGeometries(glassParts, false) : null];
   }
 
-  function sync(grid: Grid, occ: Occupancy): void {
-    const t = town(), k = `${t.version}`;
-    if (k === key && occ === lastOcc) return;
-    key = k; lastOcc = occ;
-    dispose();
-    if (cacheGrid !== grid) { dropCache(); cacheGrid = grid; }
-    const P = grid.positions, regions = roofRegions(grid, occ, true), spots = t.doorSpots();
+  function piece(a: Planned, sq: string, h: number): Piece {
+    const [i, j] = sq.split(',').map(Number) as [number, number], win = windowOf(i, j, SHELL_SQ), c = a.ctx;
+    return {
+      id: `${c.id}|${sq}`,
+      sig: `${c.reg.f}|${c.ground.toFixed(3)}|${c.deck.toFixed(3)}|${h}`,
+      box: new Box3(new Vector3(win.x0 - 0.4, c.ground - 0.6, win.z0 - 0.4), new Vector3(win.x1 + 0.4, c.deck + 1.9, win.z1 + 0.4)),
+      build: (lod) => paint(c, lod, win).slice(0, pools.length),
+    };
+  }
+
+  /** The pieces of the town as it stands, region by region; the stand-in for shadows and picking is put together at the end. */
+  function* pieces(grid: Grid, occ: Occupancy): Generator<void, Piece[]> {
+    const t = town(), P = grid.positions, regions = roofRegions(grid, occ, true), spots = t.doorSpots();
     const byCell = new Map<number, typeof spots>();
     for (const d of spots) (byCell.get(d.v) ?? byCell.set(d.v, []).get(d.v)!).push(d);
     // the storeys standing over a point (for "does this window face open space")
@@ -258,46 +277,66 @@ export function createShellView(scene: Scene, town: () => { wallColour: (v: numb
     for (const r of regions) for (const v of r.cells) tops.set(v, r.base);
     const buckets = new Map<string, number[]>();
     for (const v of tops.keys()) { const at = `${Math.floor(P[v * 2]!)},${Math.floor(P[v * 2 + 1]!)}`; (buckets.get(at) ?? buckets.set(at, []).get(at)!).push(v); }
-    const open = (x: number, z: number, y: number): boolean => {
+    open = (x: number, z: number, y: number): boolean => {
       const gx = x, gy = -z;
       for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const v of buckets.get(`${Math.floor(gx) + i},${Math.floor(gy) + j}`) ?? []) if (tops.get(v)! > y && Math.hypot(P[v * 2]! - gx, P[v * 2 + 1]! - gy) < 0.42) return false;
       return true;
     };
-    const units: Levels[] = [], glassUnits: Levels[] = [], proxies: BufferGeometry[] = [], used = new Set<string>();
+    const out: Piece[] = [], proxies: BufferGeometry[] = [], used = new Set<string>();
     for (const r of regions) {
       const colour = t.wallColour(r.cells[0]!, 0), doors = r.cells.flatMap((v) => byCell.get(v) ?? []);
       const near = r.cells.flatMap((v) => [...(buckets.get(`${Math.floor(P[v * 2]!)},${Math.floor(P[v * 2 + 1]!)}`) ?? [])]).length;
       const sig = `${occ.stilted(r.cells[0]!, 0) ? 's' : ''}${r.f}|${r.base.toFixed(3)}|${r.cells.join(',')}|${[...r.tall].sort((a, c) => a - c).join(',')}|${colour.join(',')}|${doors.map((d) => `${d.x.toFixed(2)},${d.z.toFixed(2)},${d.level}`).join(';')}|${near}`;
-      let b = cache.get(sig);
-      if (!b) {
-        const plan = planRegion(grid, r, kit.inset, kit.blur);
-        if (plan.uMax <= 0.004) continue;
-        const stilts = occ.stilted(r.cells[0]!, 0), loops = plan.loops(), height = (r.f - (stilts ? 1 : 0)) * FLOOR_HEIGHT; // (over water the lowest storey is the open stilts)
-        const snapped: DoorSpot[] = [];
-        for (const d of doors) {
-          let best = 0.3, li = -1, s = 0;
-          loops.forEach((L, i) => { for (let a = 0; a < L.len; a += 0.02) { const p = L.at(a), e = Math.hypot(p.x - d.x, p.z - d.z); if (e < best && p.nx * d.nx + p.nz * d.nz > 0.3) { best = e; li = i; s = a; } } });
-          if (li >= 0) snapped.push({ loop: li, s, garage: d.garage, level: d.level });
-        }
-        b = build({ grid, reg: stilts ? { ...r, f: r.f - 1 } : r, plan, loops, id: r.cells[0]!, ground: r.base - height, deck: r.base, height, stilts, colour, doors: snapped, open });
-        cache.set(sig, b);
+      let a = cache.get(sig);
+      if (a === undefined) {
+        a = yield* planOf(grid, r, occ.stilted(r.cells[0]!, 0), colour, doors);
+        cache.set(sig, a);
+        yield;
       }
       used.add(sig);
-      units.push(b.solid);
-      proxies.push(b.proxy);
-      if (b.glass) glassUnits.push(b.glass);
+      if (!a) continue;
+      proxies.push(a.proxy);
+      for (const [sq, h] of a.squares) out.push(piece(a, sq, h));
     }
-    if (cache.size > used.size + 400) for (const [s, b] of cache) if (!used.has(s)) { for (const g of geos(b)) g.dispose(); cache.delete(s); }
-    if (units.length) {
-      const sel = selectable(units, solid, 0);
-      sel.mesh.receiveShadow = true;
-      meshes.push(sel);
-      proxy.geometry = mergeGeometries(proxies, false);
-      proxy.geometry.computeBoundingSphere();
-      proxy.geometry.setDrawRange(0, 0);
+    for (const [s, a] of cache) if (!used.has(s)) { a?.proxy.dispose(); cache.delete(s); }
+    proxy.geometry.dispose();
+    proxy.geometry = proxies.length ? mergeGeometries(proxies, false) : new BufferGeometry();
+    if (proxies.length) proxy.geometry.computeBoundingSphere();
+    proxy.geometry.setDrawRange(0, 0);
+    return out;
+  }
+
+  function* planOf(grid: Grid, r: Region, stilts: boolean, colour: RGB3, doors: ReturnType<ReturnType<typeof town>['doorSpots']>): Generator<void, Planned | null> {
+    const plan = yield* planSteps(grid, r, kit.inset, kit.blur);
+    if (plan.uMax <= 0.004) return null;
+    yield* plan.prepare();
+    const loops = plan.loops(), height = (r.f - (stilts ? 1 : 0)) * FLOOR_HEIGHT; // (over water the lowest storey is the open stilts)
+    const snapped: DoorSpot[] = [];
+    for (const d of doors) {
+      let best = 0.3, li = -1, s = 0;
+      loops.forEach((L, i) => { for (let a = 0; a < L.len; a += 0.02) { const p = L.at(a), e = Math.hypot(p.x - d.x, p.z - d.z); if (e < best && p.nx * d.nx + p.nz * d.nz > 0.3) { best = e; li = i; s = a; } } });
+      if (li >= 0) snapped.push({ loop: li, s, garage: d.garage, level: d.level });
+      yield;
     }
-    if (glass && glassUnits.length) meshes.push(selectable(glassUnits, glass, 6));
-    for (const s of meshes) group.add(s.mesh);
+    const ctx: Planned['ctx'] = { grid, reg: stilts ? { ...r, f: r.f - 1 } : r, plan, loops, id: r.cells[0]!, ground: r.base - height, deck: r.base, height, stilts, colour, doors: snapped, open: (x, z, y) => open(x, z, y) };
+    const squares = yield* squaresOf(grid, r, plan, loops, undefined, SHELL_SQ);
+    // where the painter puts its things, from a run that keeps nothing: a square is built again when anything on it moved
+    const sink = new Sink();
+    sink.win = { x0: 0, x1: 0, z0: 0, z1: 0, has: () => false };
+    sink.note = (x, y, z) => { const k = squareKey(x, z, SHELL_SQ), h = squares.get(k); if (h !== undefined) squares.set(k, mix(mix(mix(h, Math.round(x * 200)), Math.round(y * 200)), Math.round(z * 200))); };
+    kit.paint({ ...ctx, lod: 1, sink, glass: () => {} });
+    const whole = mix(mix(mix(Math.min(5, r.cells.length), Math.round(plan.mx * 50)), Math.round(plan.mz * 50)), Math.round(plan.uMax * 100));
+    for (const [k, h] of squares) squares.set(k, mix(h, whole));
+    yield;
+    return { ctx, squares, proxy: proxyOf({ ...ctx, lod: 2, sink: new Sink(), glass: () => {} }, kit.roof) };
+  }
+
+  function sync(grid: Grid, occ: Occupancy): void {
+    const k = `${town().version}`;
+    if (k === key && occ === lastOcc) return;
+    key = k; lastOcc = occ;
+    if (cacheGrid !== grid) { chunks.clear(); for (const a of cache.values()) a?.proxy.dispose(); cache.clear(); cacheGrid = grid; }
+    chunks.set(pieces(grid, occ));
   }
 
   return {
@@ -314,8 +353,9 @@ export function createShellView(scene: Scene, town: () => { wallColour: (v: numb
       camera.updateMatrixWorld();
       frustum.setFromProjectionMatrix(proj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorld.clone().invert()));
       eye.setFromMatrixPosition(camera.matrixWorld);
-      rings = selectRings(meshes, eye, frustum, NEAR, MID, rings, PACKED_SHELLS);
+      chunks.update(eye, frustum);
     },
+    get pending() { return chunks.pending; },
   };
 }
 

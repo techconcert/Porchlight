@@ -45,6 +45,11 @@ How the shared engine behaves, for anyone changing it. What things should look l
 - Rules, contract and draw cost: [specs/story-props.md](specs/story-props.md). Placement and the scene clock are `src/town/stories.ts` (no three.js), drawing is `src/render/stories.ts`, a world's five are `Theme.stories`.
 - A scene is a pure function of time, so tests and screenshots can jump to any second.
 
+## Buildings in pieces (Kelp Hollow, Red Dust, Palm Oasis)
+- A block of touching houses is one shape, but it is built in pieces (`render/chunks.ts`): what a region has inside a square of the plan (4 units for habitats, 12 for shells), one level of detail at a time, all in one mesh per material. An edit rebuilds only the squares whose hash changed (`render/squares.ts`), a few per frame; the old piece shows until then. The finest level exists only near the camera.
+- A builder must give the same triangles whether it builds a window or the whole: anything placed by a choice over the whole region has to make that choice in every window (`chunks.test.ts`).
+- `porchlight.building()` is above zero while pieces for the view are missing: wait for it before judging a screenshot.
+
 ## Shadow copies
 - `withShadowCopy` (`src/render/shadowlod.ts`) keeps a coarse copy in the same geometry: the colour pass draws the full one, the shadow pass the coarse one, still one draw call each. Story props use it at mid distance, for standing props and running scenes.
 - A town chunk's far copy casts no shadow from its small parts past `TIERS.r0` (`render/town.ts`).
