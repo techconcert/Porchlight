@@ -60,7 +60,15 @@ export function daylight(hour: number, out: Daylight): Daylight {
   out.hemiSky.lerp(c.set(0xc2c8d6), 0.4).lerp(c.set(0x86a0e8), 0.75 * night);
   out.hemiGround.lerp(c.set(0x56669c), 0.85 * night);
   out.sun.lerp(c.set(0xa4baf4), 0.7 * night);
-  out.hemiI += (Math.max(out.hemiI, 1.4) - out.hemiI) * night;
+  out.hemiI += (Math.max(out.hemiI, 1.8) - out.hemiI) * night;
+  // A storybook night (#254): deep blue sky and sea, never grey or black, moonlight that reads on the roofs, and a little more exposure. All of it scales with the night: noon is untouched.
+  out.horizon.lerp(c.set(0x3c5292), 0.5 * night);
+  out.top.lerp(c.set(0x1c2c66), 0.5 * night);
+  out.water.lerp(c.set(0x3a5c94), 0.4 * night);
+  out.sunI *= 1 + 0.3 * night;
+  out.exposure *= 1 + 0.12 * night;
+  // Dawn and dusk hand the light from moon to sun at the horizon, where neither shines: the sky fill carries the town through (06:00 was nearly black).
+  if (air) out.hemiI *= 1 + 0.5 * (1 - Math.min(1, Math.abs(sy) * 8));
   out.home = h < 12 ? 1 - smooth(5, 7, h) : smooth(18.3, 22, h);
   out.shop = h < 12 ? 0 : smooth(17.3, 19.2, h) * (1 - smooth(20, 21, h));
   return out;

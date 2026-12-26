@@ -85,7 +85,7 @@ export function createWeather(scene: Scene) {
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: `uniform float uAlpha; uniform vec3 uColor; varying vec2 vUv; varying float vFade;
-      void main() { float d = length(vUv) * 2.0; gl_FragColor = vec4(uColor, (1.0 - smoothstep(0.1, 1.0, d)) * uAlpha * vFade); }`,
+      void main() { float d = length(vUv) * 2.0; gl_FragColor = vec4(uColor, (1.0 - smoothstep(0.0, 1.0, d)) * uAlpha * vFade); }`,
   }));
   banks.frustumCulled = false; banks.visible = false; banks.renderOrder = 7;
   scene.add(banks);
@@ -99,12 +99,18 @@ export function createWeather(scene: Scene) {
   }
 
   const grey = new Color(), top = new Color(), water = new Color();
+  /** At night the fog is a thin blue veil and the sea's banks a moonlit mist, never the day's grey or brown dimmed (#254). */
+  const veil = new Color(0x46598c), mist = new Color(0x8496c4);
+  let night = 0;
   /** Overcast and fog colour the hour's light; at night they stay as dark as the hour. */
   function grade(l: Daylight): void {
     const k = Math.max(now.rain, now.fog * 0.75);
     const day = Math.min(1, lum(l.horizon) / 0.75);
+    night = l.night;
     if (k > 0.001) {
-      l.horizon.lerp(grey.set(now.fog > now.rain ? kit.fog : kit.overcast).multiplyScalar(day), k * 0.85);
+      grey.set(now.fog > now.rain ? kit.fog : kit.overcast).multiplyScalar(day);
+      if (now.fog > now.rain && theme().sky.kind !== 'waterSurface') grey.lerp(veil, night);
+      l.horizon.lerp(grey, k * 0.85);
       l.top.lerp(top.set(kit.overcastTop).multiplyScalar(day), k * 0.8);
       l.water.lerp(water.set(kit.water).multiplyScalar(day), k * 0.5);
       l.sunI *= 1 - 0.62 * now.rain - 0.2 * now.fog;
@@ -112,7 +118,7 @@ export function createWeather(scene: Scene) {
     }
     wet.uRainSky.value.copy(l.horizon).lerp(l.top, 0.35);
     rainU.uColor.value.set(flakesOn() ? theme().ambience.snow : kit.rain).multiplyScalar(0.45 + 0.55 * day);
-    bankU.uColor.value.set(kit.fog).multiplyScalar(0.25 + 0.75 * day);
+    bankU.uColor.value.set(kit.fog).multiplyScalar(0.25 + 0.75 * day).lerp(mist, night);
   }
 
   /** Ease towards `want` and draw it. `base` is the scene's clear-weather fog range. */
@@ -124,8 +130,8 @@ export function createWeather(scene: Scene) {
     if (now.fog < 0.002 && !want.fog) now.fog = 0;
     uw.uStorm.value = now.rain; // (Kelp Hollow: a storm surge darkens the surface overhead; nothing else reads it)
     const d = camera.position.distanceTo(target), fog = scene.fog as Fog, mix = (a: number, b: number, t: number) => a + (b - a) * t;
-    fog.near = mix(mix(base.near, d + 12, now.rain), d * 0.55, now.fog);
-    fog.far = mix(mix(base.far, d + 110, now.rain), d + 48, now.fog);
+    fog.near = mix(mix(base.near, d + 12, now.rain), d * (0.55 + 0.25 * night), now.fog); // (at night the veil is thinner: the lamps and windows glow through it)
+    fog.far = mix(mix(base.far, d + 110, now.rain), d + 48 + 46 * night, now.fog);
     rain.visible = now.rain > 0 && !flakesOn();
     flakes.visible = now.rain > 0 && flakesOn();
     if (now.rain > 0) {
@@ -133,7 +139,7 @@ export function createWeather(scene: Scene) {
       rainGeo.setDrawRange(0, Math.ceil(DROPS * now.rain) * 2);
     }
     banks.visible = now.fog > 0 && kit.dress.fog === 'banks';
-    bankU.uTime.value = seconds; bankU.uAlpha.value = 0.7 * now.fog;
+    bankU.uTime.value = seconds; bankU.uAlpha.value = (0.5 - 0.22 * night) * now.fog;
     wet.uRain.value = now.rain * (kit.dress.precip === 'flakes' ? 0 : 1 - snow); wet.uRainTime.value = seconds;
   }
   return { now, setGrid, grade, update };

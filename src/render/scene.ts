@@ -310,8 +310,9 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   /** The weather's say on the light (R7 #85, render/weather.ts), and the fog range of a clear day. */
   const weather = { grade: null as ((l: Daylight) => void) | null, get fog() {
     // Air (docs/visual-guide.md 4): the fade starts at what the camera looks at, so the far side of the island is lighter and calmer at every zoom. Under water the thick fog stays as it is.
-    if (under) return { near: extent * fogK[0], far: extent * fogK[1] };
     const d = camera.position.distanceTo(controls.target);
+    // Under water the thick fog stays up close; from further out it opens behind the town, so a wide window's opening view still shows it (#254).
+    if (under) return { near: Math.max(extent * fogK[0], d - extent * 0.8), far: Math.max(extent * fogK[1], d + extent * 1.5) };
     return { near: d * 0.9, far: d + extent * 2.4 };
   } };
   const light = newDaylight(), skyMid = new Color();
@@ -337,11 +338,11 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
     domeCol.needsUpdate = true;
     aurora?.setNight(light.night);
     mars?.update(hour, light.night);
-    if (wsky) { uw.uNight.value = 1 - sstep(0.6, 1.6, light.sunI); uw.uCaK.value = 1.6 * (1 - uw.uNight.value) * (1 - 0.7 * uw.uStorm.value); wsky.update(hour, light.sunI, light.horizon, light.top, camera.position); }
+    if (wsky) { uw.uNight.value = light.night; uw.uCaK.value = 1.6 * (1 - uw.uNight.value) * (1 - 0.7 * uw.uStorm.value); wsky.update(hour, light.sunI, light.horizon, light.top, camera.position); }
     (scene.background as Color).copy(light.horizon);
     scene.fog!.color.copy(light.horizon);
     // Moonlit grass turns blue-grey instead of staying a saturated green.
-    groundMat.color.setRGB(1, 1, 1).lerp(nightTint, 1 - sstep(1.1, 2.2, light.sunI));
+    groundMat.color.setRGB(1, 1, 1).lerp(nightTint, light.night);
     sea.shoreMaterial.color.copy(groundMat.color); // the shore plane is meadow too: same night tint
     // Grid lines are unlit, so tint them like the lit meadow: the line-to-ground contrast stays constant (subtle) all day.
     const k = (a: number, b: number, i: 'r' | 'g' | 'b') => Math.min(1, a * 0.5 * light.hemiI * light.hemiSky[i] + b * 0.28 * light.sunI * light.sun[i]);

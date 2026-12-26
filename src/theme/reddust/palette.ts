@@ -38,7 +38,7 @@ const colours = {
 };
 
 /** Light keys: a thin butterscotch noon with a small sun, the blue-grey dusk of fine dust, a near-black night. (hemisphere light stays warm and low: nothing blue by day.) */
-const NIGHT = { horizon: 0x2c2c50, top: 0x12143a, sun: 0xb0bce8, sunI: 1.6, hemiSky: 0x8a90c0, hemiGround: 0x6a5a68, hemiI: 2.1, water: 0x3a3448, exp: 1.45 };
+const NIGHT = { horizon: 0x222446, top: 0x080a22, sun: 0xa8b4e4, sunI: 1.35, hemiSky: 0x7a82b4, hemiGround: 0x5c4c58, hemiI: 1.85, water: 0x322c40, exp: 1.3 };
 const NOON = { horizon: 0xc9a27e, top: 0xb88e66, sun: 0xfff0dc, sunI: 2.5, hemiSky: 0xdcb890, hemiGround: 0xa86a48, hemiI: 1.35, water: 0x8a7a68, exp: 1.08 };
 const skyKeys: SkyKey[] = [
   { h: 0, ...NIGHT },
