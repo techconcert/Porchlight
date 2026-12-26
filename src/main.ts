@@ -586,6 +586,7 @@ let uncover = intro?.done;
 /** The camera's settle into the town as the map lifts (#239); none without the map's zoom. Set up at the end, once the opening view stands. */
 let arrival: ReturnType<typeof createArrival> | null = null;
 intro?.progress(); // (the town is built)
+let propRings = 1;
 let lastNow = 0, ringTown: unknown = null, ringVersion = -1, warm = 0; // 0 shaders not asked for, 1 compiling, 2 ready
 /** The town whose building shaders have been asked for, and its stand-ins until the frame that warm-draws them and the whole scene (a new map brings a new town). */
 let warmTown: typeof w.town | null = null, standIns: Group | null = null;
@@ -648,7 +649,7 @@ view.renderer.setAnimationLoop((now) => {
   events.update(clock.hour, (dtMs / 1000) * clock.speed);
   eventsView.update(events, view.camera.position, now / 1000, light.home);
   tubesView.sync(w.grid, w.occ, w.town.version);
-  tubesView.setLight(light.sunI);
+  tubesView.setLight(1 - light.night);
   skyBridges.sync(w.grid, w.occ, w.town.version);
   skyBridges.setNight(light.home);
   if (domesView) { domesView.sync(w.grid, w.occ, w.town.version); domesView.update(view.camera); }
@@ -672,7 +673,10 @@ view.renderer.setAnimationLoop((now) => {
   w.wildlife.update(Math.min(dtMs / 1000, 0.1) * clock.speed, clock.hour);
   wild.draw(w.wildlife);
   if (quality.levers.crowd < 1) for (const m of wild.group.children as InstancedMesh[]) m.count = Math.ceil(m.count * quality.levers.crowd);
-  props.update(view.camera.position.x, view.camera.position.y, view.camera.position.z);
+  // (#247) a picture near the triangle limit draws its trees and yards in less detail from a little closer; back to full once there is room again
+  const drawn = view.renderer.info.render.triangles;
+  if (drawn > 970_000) propRings = 0.7; else if (drawn < 780_000) propRings = 1;
+  props.update(view.camera.position.x, view.camera.position.y, view.camera.position.z, propRings);
   props.setNight(light.home);
   beachFinds.update(dtMs / 1000, now / 1000); // (#81)
   if (show) { // (R15: the scene clock pauses with the game clock but keeps its own speed)
