@@ -312,6 +312,7 @@ async function session(browser, base, tester, world, round) {
   };
   const layout = async (where) => {
     await frames(2); await page.waitForTimeout(220); // (the panels' own 150 ms transitions)
+    await ev(() => document.getAnimations().forEach((a) => a.effect?.getTiming().iterations !== Infinity && a.finish())); // (a slide-in that starts again on rotating is mid-way for a few slow frames: that is not a panel off the screen)
     for (const l of await ev(LAYOUT)) await find('layout', l.replace(/\[.*\]/, ''), `${where}: ${l} at ${setup.width}x${setup.height}`);
     await report_(await textFindings(page, setup.touch, `${where} at ${setup.width}x${setup.height}`));
   };

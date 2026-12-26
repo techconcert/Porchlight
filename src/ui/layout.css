@@ -82,7 +82,10 @@ body #skypanel { right: max(12px, var(--sar)); }
   body #proptray button { flex: none; width: 100%; min-width: 0; padding: 3px 2px; font-size: 11px; text-align: center; }
   body #topright { top: max(8px, var(--sat)); right: max(8px, var(--sar)); }
   body #follow, body #idea { left: calc(max(8px, var(--sal)) + 134px); top: max(8px, var(--sat)) !important; }
-  body #follow { max-width: 280px; }
+  /* It ends short of the clock row (254 px with the menu button), on the narrowest phones too; its lines wrap. */
+  body #follow { box-sizing: border-box; max-width: min(300px, calc(100vw - 142px - max(8px, var(--sal)) - max(8px, var(--sar)) - 262px)); }
+  #follow > div { min-width: 0; }
+  body #follow small { white-space: normal; }
   body #photobar { bottom: calc(max(8px, var(--sab)) + var(--kb, 0px)); }
   /* Sheets, the menu and the weather panel open at the side. */
   body #sheet, body #menu, body #skypanel { position: fixed; z-index: 6; left: auto; right: 0 !important; top: 0 !important; bottom: var(--kb, 0px); transform: none; box-sizing: border-box; width: min(340px, 50vw); max-width: none; max-height: none !important; overflow-y: auto; border-radius: 26px 0 0 26px; padding-top: max(10px, var(--sat)); padding-right: max(14px, var(--sar)); padding-bottom: max(10px, var(--sab)); animation: slide-in .2s ease-out; }
