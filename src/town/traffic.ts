@@ -398,7 +398,9 @@ export class Traffic {
     car.v = vt > car.v ? Math.min(vt, car.v + ACCEL * h) : Math.max(vt, car.v - BRAKE * h);
     car.s += car.v * h;
     if (car.s >= car.route.cum[car.route.cum.length - 1]! - 1e-6) {
-      const spot = this.spotBy.get(car.pending!.dest)!;
+      const spot = this.spotBy.get(car.pending!.dest);
+      // (the bay went while the car was pulling into it, too late to re-route: fade and take the nearest free one)
+      if (!spot) return this.startFade(car, true);
       this.leave(car);
       Object.assign(car, { state: 'parked', spot: spot.key, pending: null, ...parkedAt(spot), dx: spot.dx, dy: spot.dy, v: 0, leaving: false, sc: this.hidden(car, spot.key) ? 0 : 1 });
     } else {
