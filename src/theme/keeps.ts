@@ -6,7 +6,7 @@ export type Built = 'homes' | 'shops' | 'roads' | 'rivers' | 'piers' | 'trees' |
 /** The ideas (see town/ideas.ts). */
 export type Idea = 'grove' | 'bridge' | 'sunset' | 'pier' | 'name' | 'paint' | 'hill' | 'follow' | 'photo';
 
-export type MenuIcon = 'weather' | 'generate' | 'reset' | 'soundOn' | 'soundOff' | 'musicOn' | 'musicOff' | 'book' | 'share' | 'load' | 'ideas';
+export type MenuIcon = 'weather' | 'generate' | 'reset' | 'soundOn' | 'soundOff' | 'musicOn' | 'musicOff' | 'book' | 'share' | 'load' | 'towns' | 'ideas';
 
 export interface KeepsText {
   /** Optional ideas (#77). `on` and `off` are the menu item in each state. */
@@ -22,6 +22,11 @@ export interface KeepsText {
   share: {
     item: string; loadItem: string; hint: string; copyLink: string; copyCode: string; copied: string; making: string;
     paste: string; load: string; loadHint: string; bad: string;
+  };
+  /** The save manager (#241). `{world}` a world's name, `{what}` the save a control acts on (its name, or its world and date). */
+  towns: {
+    item: string; save: string; update: string; saveNew: string; empty: string; load: string; rename: string; del: string; unreadable: string; placeholder: string; nameLabel: string; label: string;
+    saved: string; updated: string; full: string; failed: string; lost: string;
   };
   /** Names and shop signs (#74). `story` is one line about a resident by what they are doing: `{who}` their first name, `{out}` and `{back}` their work hours. */
   tags: {

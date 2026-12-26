@@ -72,6 +72,7 @@ import { showNote } from './ui/finds';
 import { createTags } from './ui/tags';
 import { pruneEntries } from './town/names';
 import { createShare } from './ui/share';
+import { createTowns } from './ui/towns';
 import { createMenu, type MenuItem } from './ui/menu';
 import { createSpeed } from './ui/speed';
 import { createBook } from './ui/book';
@@ -194,6 +195,7 @@ const tags = createTags({ colours: document.querySelector<HTMLElement>('#colours
 
 /** Clear the whole town: dispose the old world, build a fresh grid with a new seed, reset the clock and overlays. */
 function resetMap(seed?: number, grid?: Grid) {
+  if (seed === undefined) towns.unlink(); // (#241: Reset map; a load names its seed)
   w.dispose();
   bridgeFrom = -1;
   w = createWorld(view.scene, typeof seed === 'number' ? seed : newSeed(), START_HOUR, grid, (q, on) => view.setHole(q, on));
@@ -284,6 +286,7 @@ function bridgeTap(v: number) {
 }
 /** Generate: remove what the generator placed before (if anything) and fill the empty island with a new seeded town around the player's builds. */
 function generate(seed = newSeed(GEN_BITS)) { // (short seeds make short island codes, R8 #99)
+  towns.generating();
   clearGenerated(w.grid, w.occ, w.stories);
   show?.sync();
   generateTown(w.grid, w.occ, nbrs, seed, show?.reserved());
@@ -314,8 +317,10 @@ const ferry = createFerry(view.scene, openSea);
 let ferryTown: unknown = null, ferryVersion = -1;
 
 // R7 #80: island codes, and the island menu
-const share = createShare({ world: () => w, reset: resetMap, loaded: () => { view.setTerrain(); w.town.rebuildAll(); refreshProps(); } });
+const share = createShare({ world: () => w, reset: resetMap, loaded: () => { view.setTerrain(); w.town.rebuildAll(); refreshProps(); }, taken: (code, ok) => towns.taken(code, ok) });
 autosave = share.changed;
+// #241: the save manager
+const towns = createTowns({ share, draw: () => { view.setHover(-1, 0); view.renderer.render(view.scene, view.camera); return view.renderer.domElement; }, built: () => Array.from({ length: w.grid.vertexCount }, (_, v) => v).some((v) => w.occ.floors(v) > 0) });
 const book = createBook({ world: () => w, canvas: view.renderer.domElement }); // (#78)
 const ideas = createIdeas({ world: () => w, below: topRight, target: view.controls.target, hour: () => clock.hour, following: () => following >= 0, photo: () => photo.active }); // (#77)
 const mk = theme().keeps.menu.icons;
@@ -329,6 +334,7 @@ createMenu(topRight, [
   ...(sound.hasMusic ? [{ id: 'music', label: () => theme().keeps.menu.music[sound.musicOn ? 'on' : 'off'], icon: () => (sound.musicOn ? mk.musicOn : mk.musicOff), run: () => sound.toggleMusic(), keepOpen: true, slider: { label: () => theme().keeps.menu.volume.music, get: () => sound.musicVolume, set: (v) => { sound.musicVolume = v; }, enabled: () => sound.musicOn } }] as MenuItem[] : []),
   { id: 'photo', label: () => theme().text.photo.button.label, icon: theme().text.photo.button.icon, run: () => photo.enter() },
   ...(hasWater() ? [{ id: 'finds', label: () => theme().finds.text.button.hint, icon: theme().finds.text.button.icon, run: () => beachFinds.open() }] : []), // (no beach finds without water)
+  { id: 'towns', label: () => theme().keeps.towns.item, icon: mk.towns, run: () => towns.open() },
   { id: 'book', label: () => theme().keeps.book.item, icon: mk.book, run: () => book.open() },
   { id: 'share', label: () => theme().keeps.share.item, icon: mk.share, run: () => share.openShare() },
   { id: 'load', label: () => theme().keeps.share.loadItem, icon: mk.load, run: () => share.openLoad() },
