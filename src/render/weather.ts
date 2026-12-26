@@ -8,7 +8,7 @@ import { wet } from './wet';
 import { uw } from './underwater';
 
 /** Rain drops at full strength, and the soft banks of the sea fog. */
-const DROPS = 1600, BANKS = 44;
+const DROPS = 2600, BANKS = 44;
 const lum = (c: Color) => c.r * 0.3 + c.g * 0.59 + c.b * 0.11;
 const rand = (i: number, k: number) => { const s = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s); };
 
@@ -24,7 +24,8 @@ export function createWeather(scene: Scene) {
   /** Does precipitation fall as flakes: a snowy season, or a theme that dresses it so (R9-TS-12). */
   const flakesOn = () => snowy > 0.5 || kit.dress.precip === 'flakes';
 
-  // Rain: each drop is a short line that falls through a box round the camera target and wraps.
+  // Rain: each drop is a short line that falls through a box round the camera target and wraps. The box is wider than the view at every zoom, and drops fade
+  // towards its rim and top, so no edge or corner of it ever shows.
   const pos = new Float32Array(DROPS * 6), seed = new Float32Array(DROPS * 8);
   for (let i = 0; i < DROPS; i++) for (let e = 0; e < 2; e++) seed.set([rand(i, 1), rand(i, 2), rand(i, 3), e], (i * 2 + e) * 4);
   const rainGeo = new BufferGeometry();
@@ -37,9 +38,10 @@ export function createWeather(scene: Scene) {
       void main() {
         float H = uBox * 0.55, y = fract(seed.y - uTime * (0.55 + 0.2 * seed.z) * 14.0 / H) * H;
         vec2 xz = uCenter + (fract(vec2(seed.x, seed.z) - uCenter / uBox) - 0.5) * uBox; // (the drops stay put in the world while the view pans)
-        float len = uBox * 0.018;
+        float len = uBox * 0.01;
+        float rim = 1.0 - smoothstep(0.55, 1.0, length(xz - uCenter) / (uBox * 0.5));
         vec3 p = vec3(xz.x + seed.w * len * 0.18, y + seed.w * len, xz.y);
-        vA = (0.4 + 0.6 * seed.w) * (1.0 - smoothstep(0.75, 1.0, y / H));
+        vA = (0.4 + 0.6 * seed.w) * (1.0 - smoothstep(0.45, 1.0, y / H)) * rim;
         gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
       }`,
     fragmentShader: `uniform float uAlpha; uniform vec3 uColor; varying float vA;
@@ -55,7 +57,7 @@ export function createWeather(scene: Scene) {
       void main() {
         float H = uBox * 0.55, y = fract(seed.y - uTime * (0.55 + 0.4 * seed.z) * 1.4 / H) * H;
         vec2 xz = uCenter + (fract(vec2(seed.x, seed.z) - uCenter / uBox) - 0.5) * uBox + 0.35 * vec2(sin(uTime * 0.8 + seed.y * 40.0), cos(uTime * 0.6 + seed.x * 40.0));
-        vA = 1.0 - smoothstep(0.75, 1.0, y / H);
+        vA = (1.0 - smoothstep(0.45, 1.0, y / H)) * (1.0 - smoothstep(0.55, 1.0, length(xz - uCenter) / (uBox * 0.5)));
         vec4 mv = viewMatrix * vec4(xz.x, y, xz.y, 1.0);
         gl_PointSize = clamp(60.0 / -mv.z, 2.0, 7.0);
         gl_Position = projectionMatrix * mv;
@@ -135,7 +137,7 @@ export function createWeather(scene: Scene) {
     rain.visible = now.rain > 0 && !flakesOn();
     flakes.visible = now.rain > 0 && flakesOn();
     if (now.rain > 0) {
-      rainU.uTime.value = seconds; rainU.uCenter.value = [target.x, target.z]; rainU.uBox.value = Math.min(70, Math.max(14, d * 1.3)); rainU.uAlpha.value = 0.55 * now.rain;
+      rainU.uTime.value = seconds; rainU.uCenter.value = [target.x, target.z]; rainU.uBox.value = Math.max(20, d * 2.4); rainU.uAlpha.value = 0.65 * now.rain * (1 - 0.4 * Math.min(1, Math.max(0, (d - 50) / 80))); // (thinner from far)
       rainGeo.setDrawRange(0, Math.ceil(DROPS * now.rain) * 2);
     }
     banks.visible = now.fog > 0 && kit.dress.fog === 'banks';
