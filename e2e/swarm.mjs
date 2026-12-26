@@ -139,6 +139,52 @@ const townFindings = async (page, centre, world) => {
   return found;
 };
 
+/**
+ * The real mouse over the roof of a building that stands, seen at 45 degrees: the game's own hover (the Demolish tool's) must land on that cell, not on the ground behind (#258).
+ * The tallest buildings with no taller neighbour, so nothing is in the way; up to three are tried. No random numbers: older sessions replay as they did.
+ */
+const pickFindings = async (page) => {
+  const tools = await page.evaluate(() => [window.porchlight.toolbar.tool, !!document.querySelector('#tools button[data-tool="demolish"]')]);
+  const cands = await page.evaluate(() => {
+    const { grid, occ } = window.porchlight, high = new Array(grid.vertexCount).fill(0);
+    for (let q = 0; q < grid.quadCount; q++) { const c = [0, 1, 2, 3].map((k) => grid.quads[q * 4 + k]), top = Math.max(...c.map((v) => occ.floors(v))); for (const v of c) high[v] = Math.max(high[v], top); }
+    const out = [];
+    for (let v = 0; v < grid.vertexCount; v++) if (!grid.boundary[v] && occ.floors(v) > 0 && occ.floors(v) >= high[v]) out.push([occ.floors(v), Math.hypot(grid.positions[v * 2], grid.positions[v * 2 + 1]), v]);
+    return out.sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, 3).map((c) => c[2]);
+  });
+  if (!tools[1] || !cands.length) return [];
+  const frames = () => page.evaluate(() => new Promise((r) => { let n = 3; const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); }));
+  await page.evaluate(() => { const view = window.porchlight.view, was = view.setHover; window.__setHover = was; view.setHover = (v, ...a) => { window.__hover = v; return was.call(view, v, ...a); }; });
+  await page.evaluate(() => document.querySelector('#tools button[data-tool="demolish"]').click());
+  const missed = [];
+  let hit = false;
+  for (const v of cands) {
+    const aim = ([v, place]) => {
+      const P = window.porchlight, { grid, occ, view, config } = P, x = grid.positions[v * 2], z = -grid.positions[v * 2 + 1], y = occ.groundY(v) + occ.floors(v) * config.FLOOR_HEIGHT;
+      if (place) { view.follow.on = false; view.controls.target.set(x, y, z); view.camera.position.set(x, y + 6, z + 6); view.controls.update(); }
+      view.camera.updateMatrixWorld();
+      const p = new P.V3(x, y, z).project(view.camera), dom = view.renderer.domElement, r = dom.getBoundingClientRect(), px = Math.round(((p.x + 1) / 2) * r.width + r.left), py = Math.round(((1 - p.y) / 2) * r.height + r.top);
+      return document.elementFromPoint(px, py) === dom ? [px, py] : null;
+    };
+    await page.evaluate(aim, [v, true]);
+    // (the view glides up to the height of what is under it: the point is read only once the camera has stopped)
+    await page.evaluate(() => new Promise((done) => { let was, still = 0, n = 600; const f = () => { const p = window.porchlight.view.camera.position; still = was && p.distanceTo(was) < 0.002 ? still + 1 : 0; was = p.clone(); if (still >= 5 || !n--) done(); else requestAnimationFrame(f); }; f(); }));
+    const at = await page.evaluate(aim, [v, false]);
+    if (!at) continue;
+    await frames();
+    await page.mouse.move(at[0] + 8, at[1]);
+    await page.evaluate(() => { window.__hover = undefined; });
+    await page.mouse.move(at[0], at[1]);
+    await frames();
+    const got = await page.evaluate(() => window.__hover);
+    if (got === v) { hit = true; break; }
+    missed.push(`roof of ${v} at ${at}: picked ${got}`);
+  }
+  await page.mouse.move(1, 1);
+  await page.evaluate((t) => { const view = window.porchlight.view; view.setHover = window.__setHover; document.querySelector(`#tools button[data-tool="${t}"]`)?.click(); view.setHover(-1, 0); }, tools[0]);
+  return !hit && missed.length ? [['pick', 'the pointer on a building picks another cell', missed.join('; ')]] : [];
+};
+
 const stuckFindings = async (page) => {
   const stuck = await page.evaluate(STUCK), found = [];
   if (stuck.resident) found.push(['stuck', 'resident walking on the spot for 45 s', stuck.at.join('; ')]);
@@ -732,6 +778,7 @@ async function session(browser, base, tester, world, round) {
     if (info.calls > LIMITS.calls) await find('over-budget', `draw calls over ${LIMITS.calls}`, `${info.calls} calls, ${setup.town} town`);
     if (info.triangles > LIMITS.triangles) await find('over-budget', 'triangles over 1.0M', `${info.triangles}, ${setup.town} town`);
     log('phase budget');
+    await report_(await pickFindings(page));
     const centre = (await spots(BUILT, -1, 1))[0] ?? (await spots('return true;', -1, 1))[0];
     log('phase pictures');
     await shots(opening, start);
@@ -819,6 +866,7 @@ async function selftest(browser, base) {
   const morning = (then) => async (t) => { await t.page.evaluate(() => { const P = window.porchlight; P.data.update(); P.clock.hour = 7.2; P.peds.reset(7.2); for (let s = 0; s < 120; s++) { P.peds.update(7.2 + s * 0.006, 0.25); P.traffic.update(0.25); } P.peds.reset = () => {}; }); await t.page.evaluate(then); };
   const text = (touch) => (t) => textFindings(t.page, touch, 'selftest');
 
+  await prove('pick', /pick: the pointer/, (t) => pickFindings(t.page), inPage(() => window.porchlight.view.scene.traverse((o) => { o.raycast = () => {}; })));
   await prove('stuck', /stuck: resident/, (t) => stuckFindings(t.page), morning(() => { const P = window.porchlight; P.peds.update = () => {}; P.traffic.update = () => {}; }));
   await prove('NaN', /nan: NaN/, town, inPage(() => { const P = window.porchlight; P.town.flush(); let done = false; P.view.scene.traverse((o) => { const a = o.geometry?.attributes?.position; if (!done && o.isMesh && a?.array instanceof Float32Array && a.count) { a.array[0] = NaN; done = true; } }); }));
   await prove('off-ground resident', /off-ground: resident/, town, inPage(() => { const P = window.porchlight, run = P.peds.update.bind(P.peds); P.peds.update = (...a) => { run(...a); for (const w of P.peds.walkers.values()) if (w.state === 'walk') { w.x = 500; w.y = 500; } }; }));
