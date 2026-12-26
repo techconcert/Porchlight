@@ -245,3 +245,13 @@ export function planRegion(grid: Grid, reg: Region, inset: number, blur = BLUR) 
   };
   return { quads, segs, minX, maxX, minZ, maxZ, i0, j0, W, Hh, nodeSd, nodeU, read, sdB, uMax, mx, mz, outward, bands, loops };
 }
+
+/** Triangles of shells or domes in one picture above which a town counts as packed: Generate Town and ordinary building stay well under it (#247). */
+const PACKED = 800_000;
+
+/** `select` for a world's meshes at `k` times its rings; the answer is the `k` for the next frame. A packed town pulls its rings in, any other keeps them. */
+export function selectRings(meshes: Sel[], eye: Vector3, frustum: Frustum, near: number, mid: number, k: number): number {
+  for (const s of meshes) select(s, eye, frustum, near * k, mid * k);
+  const triangles = meshes.reduce((n, s) => n + s.mesh.geometry.drawRange.count, 0) / 3;
+  return triangles > PACKED ? 0.7 : triangles < PACKED * 0.6 ? 1 : k; // (the gap between the two keeps it from flickering)
+}

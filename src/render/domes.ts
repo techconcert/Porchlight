@@ -7,7 +7,7 @@ import { uw } from './underwater';
 import { GLASS_FRAG, GLASS_VERT } from './glass';
 import { vaultHeight } from './vault';
 import { standIn } from './standins';
-import { planRegion, roofRegions, select, selectable, SEG_EPS, SP, type Levels, type Loop, type LoopPoint, type PV, type Region, type Sel } from './region';
+import { planRegion, roofRegions, selectRings, selectable, SEG_EPS, SP, type Levels, type Loop, type LoopPoint, type PV, type Region, type Sel } from './region';
 import { PART, SEAT_H } from '../theme/people';
 import { Builder, col } from '../theme/geo';
 interface Built { solid: Map<string, Levels>; glass: Levels }
@@ -582,6 +582,7 @@ export function createDomeView(scene: Scene) {
     for (const s of meshes) group.add(s.mesh);
   }
 
+  let ring = 1;
   return {
     standIns: () => [standIn(solid, onePoint(), false, true), standIn(glass, { position: 3, normal: 3, aRib: 1 })],
     group, sync, dispose,
@@ -593,7 +594,7 @@ export function createDomeView(scene: Scene) {
       camera.updateMatrixWorld();
       frustum.setFromProjectionMatrix(proj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorld.clone().invert()));
       eye.setFromMatrixPosition(camera.matrixWorld);
-      for (const s of meshes) select(s, eye, frustum, NEAR, MID);
+      ring = selectRings(meshes, eye, frustum, NEAR, MID, ring);
     },
     get count() { return meshes.length; },
   };
