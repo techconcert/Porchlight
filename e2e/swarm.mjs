@@ -331,16 +331,18 @@ async function session(browser, base, tester, world, round) {
   const twice = async (item) => { await press('#morebtn'); await press(`#menu-${item}`); await press(`#menu-${item}`); await frames(3); };
   const hasItem = (id) => ev((id) => !!document.querySelector(`#menu-${id}`), id);
 
-  /** Zoomed in, the view glides up to the height of what is under it: a spot aimed at during the glide is somewhere else when the tap lands (frames are slow here). */
-  const rested = () => page.waitForFunction(() => { const y = window.porchlight.view.camera.position.y, was = window.__y; window.__y = y; return was !== undefined && Math.abs(y - was) < 0.003; }, null, { timeout: 8000, polling: 120 }).catch(() => {});
+  /** After a swipe the view glides on, and zoomed in it glides up to the height of what is under it: a spot aimed at during the glide is somewhere else when the tap lands (frames are slow here). */
+  // (judged from one drawn frame to the next: between two polls no frame may have run at all, and nothing moving then means nothing)
+  const rested = () => page.waitForFunction(() => { const P = window.porchlight, f = P.renderer.info.render.frame, p = P.view.camera.position, was = window.__at; if (was && f < was[3] + 2) return false; window.__at = [p.x, p.y, p.z, f]; return !!was && Math.hypot(p.x - was[0], p.y - was[1], p.z - was[2]) < 0.003; }, null, { timeout: 8000, polling: 120 }).catch(() => {});
   /** One build or remove at a spot, checked: the cell must change. */
   const edit = async (tool, test, { level = 'top', remove = false, near = -1, check = true } = {}) => {
     if (!(await select(tool))) return -1;
     let cands = await spots(test, near);
     if (!cands.length) return -1;
+    await ev(() => { delete window.__at; });
     await rested();
     let hit = await aimAt(cands, level);
-    if (!hit) { await lookAt(cands[0]); await frames(2); hit = await aimAt(cands, level); }
+    if (!hit) { await lookAt(cands[0]); await frames(2); await ev(() => { delete window.__at; }); await rested(); hit = await aimAt(cands, level); }
     if (!hit) return -1;
     const [v, x, y] = hit, before = await cellState(v);
     const eats = await ev(([x, y]) => { const P = window.porchlight; return P.follow.key >= 0 || P.stories.list.some((s) => { const p = new P.V3(s.x, s.y + 0.25, s.z).project(P.view.camera), r = P.renderer.domElement.getBoundingClientRect(); return Math.hypot(((p.x + 1) / 2) * r.width + r.left - x, ((1 - p.y) / 2) * r.height + r.top - y) < 60; }); }, [x, y]); // (a tap there plays a scene or ends a follow)
@@ -423,7 +425,7 @@ async function session(browser, base, tester, world, round) {
     },
     async camera() {
       const k = rng.int(4), cx = setup.width / 2, cy = setup.height / 2, n = await built();
-      if (k < 2) await drag(cx, cy, (rng() - 0.5) * setup.width * 0.7, (rng() - 0.5) * 120);
+      if (k < 2) { let dx = (rng() - 0.5) * setup.width * 0.7; const dy = (rng() - 0.5) * 120; if (Math.hypot(dx, dy) < 30) dx = dx < 0 ? -30 : 30; await drag(cx, cy, dx, dy); } // (a swipe inside the tap slop, 12 px, is a tap: it builds)
       else if (k === 2) await zoom(rng() < 0.6 ? -1 : 1);
       else if (setup.touch) { await touch('touchStart', [[cx - 60, cy], [cx + 60, cy]]); for (let i = 1; i <= 5; i++) await touch('touchMove', [[cx - 60 + i * 8, cy - i * 16], [cx + 60 - i * 8, cy + i * 16]]); await rest([[cx - 20, cy - 80], [cx + 20, cy + 80]]); await touch('touchEnd'); } else await zoom(-1, 2);
       await frames(2);
