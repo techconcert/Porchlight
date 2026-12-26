@@ -73,6 +73,7 @@ import { createTags } from './ui/tags';
 import { pruneEntries } from './town/names';
 import { createShare } from './ui/share';
 import { createMenu, type MenuItem } from './ui/menu';
+import { GENERATE_LABEL } from './ui/text';
 import { createSpeed } from './ui/speed';
 import { createBook } from './ui/book';
 import { createIdeas } from './ui/ideas';
@@ -323,7 +324,7 @@ const SPEED_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 const GRAPHICS_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="3"/><path d="M8 20h8M12 16v4"/></svg>';
 createMenu(topRight, [
   { id: 'sky', label: () => theme().ambience.text.button, icon: mk.weather, run: () => sky.toggle() },
-  { id: 'generate', label: () => theme().text.generate.label, icon: mk.generate, run: () => generate(), confirm: true },
+  { id: 'generate', label: () => GENERATE_LABEL, icon: mk.generate, run: () => generate(), confirm: true },
   { id: 'reset', label: () => theme().text.reset.label, icon: mk.reset, run: () => resetMap(), confirm: true },
   { id: 'sound', label: () => theme().keeps.menu.sound[sound.on ? 'on' : 'off'], icon: () => (sound.on ? mk.soundOn : mk.soundOff), run: () => sound.toggle(), keepOpen: true, slider: { label: () => theme().keeps.menu.volume.sound, get: () => sound.volume, set: (v) => { sound.volume = v; }, enabled: () => sound.on } },
   ...(sound.hasMusic ? [{ id: 'music', label: () => theme().keeps.menu.music[sound.musicOn ? 'on' : 'off'], icon: () => (sound.musicOn ? mk.musicOn : mk.musicOff), run: () => sound.toggleMusic(), keepOpen: true, slider: { label: () => theme().keeps.menu.volume.music, get: () => sound.musicVolume, set: (v) => { sound.musicVolume = v; }, enabled: () => sound.musicOn } }] as MenuItem[] : []),

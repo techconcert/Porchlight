@@ -214,7 +214,7 @@ export type Tool = 'house' | 'road' | 'pier' | 'shop' | 'river' | 'demolish' | '
 /** Words of the theme (the tool ids and their labels and icons are `Theme.tools`). */
 export interface ThemeText {
   reset: { label: string; hint: string };
-  generate: { label: string; hint: string };
+  generate: { hint: string };
   /** Top-right sound toggle: tooltip when sound is on and when it is off. */
   sound: { on: string; off: string };
   /** Shown on a two-step confirm button once armed. */

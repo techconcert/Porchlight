@@ -7,7 +7,7 @@ import { keeps as bayKeeps } from '../bay/keeps';
 export const text: ThemeText = {
   ...bayText,
   reset: { label: 'Clear the reef', hint: 'Clear the village and start a new reef' },
-  generate: { label: 'Survey a reef', hint: 'Fill the sand flats with a random village around your builds; again for a new one (your builds stay)' },
+  generate: { hint: 'Fill the sand flats with a random village around your builds; again for a new one (your builds stay)' },
   photo: {
     ...bayText.photo,
     islandNames: {

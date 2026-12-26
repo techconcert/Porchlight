@@ -7,7 +7,7 @@ import { keeps as bayKeeps } from '../bay/keeps';
 export const text: ThemeText = {
   ...bayText,
   reset: { label: 'Clear the site', hint: 'Clear the outpost and start a new map' },
-  generate: { label: 'Survey a site', hint: 'Fill the plain with a random outpost around your builds; again for a new one (your builds stay)' },
+  generate: { hint: 'Fill the plain with a random outpost around your builds; again for a new one (your builds stay)' },
   photo: {
     ...bayText.photo,
     islandNames: {

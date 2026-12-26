@@ -30,7 +30,7 @@ The theme is fixed for a page's lifetime: `bootWorld` calls `setTheme(...)` befo
 | `events` | Market stalls, window boxes, festival lanterns and poles | Calendar and placement | Builders | `bay/events.ts` |
 | `sound` | Layers (gain from `Readings`, voices), rates and events | Audio graph, master chain, readings, sliders, mute (`audio/`) | The recipe | `bay/sound.ts` |
 | `tools` | Per tool a label, icon (inline svg, 24 px grid) and `places` words; `hidden` tools | Ids, keys, order (`ui/tools.ts`) | Words and icons | `bay/tools.ts` |
-| `text` | Reset and Generate labels, photo mode words and island names, follow card words | UI layout | Words | `bay/text.ts` |
+| `text` | Reset label and Generate hint (the row is "Generate Town" in every world, `src/ui/text.ts`), photo mode words and island names, follow card words | UI layout | Words | `bay/text.ts` |
 | `keeps` | Words of names, island codes, memory book, ideas | The features | Words | `bay/keeps.ts` |
 
 The Bay's `index.ts` shows the assembly: one object literal naming every field.

@@ -7,7 +7,7 @@ import { keeps as bayKeeps } from '../bay/keeps';
 export const text: ThemeText = {
   ...bayText,
   reset: { label: 'Clear the wood', hint: 'Clear the forest and start a new map' },
-  generate: { label: 'Grow a wood', hint: 'Fill the island with a random forest around your builds; again for a new one (your builds stay)' },
+  generate: { hint: 'Fill the island with a random forest around your builds; again for a new one (your builds stay)' },
   photo: {
     ...bayText.photo,
     islandNames: {

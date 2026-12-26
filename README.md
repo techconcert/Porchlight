@@ -70,7 +70,7 @@ A prop plays a short scene, about half a minute. It starts by itself now and the
 | Wildwood | Campsite, Honey tree, Mushroom ring, Acorn stash, Log bridge | A bear eats the campers' picnic while they hide in the tent |
 
 ## Porchlight Bay
-- **An island with a coastline**: an irregular, relaxed quad grid (not a square lattice) on hilly ground with five levels, a sandy beach, shallows and open sea. Reset map rolls a new island; Generate fills it with a town.
+- **An island with a coastline**: an irregular, relaxed quad grid (not a square lattice) on hilly ground with five levels, a sandy beach, shallows and open sea. Reset map rolls a new island; Generate Town fills it with a town.
 - **Shape the land**: Raise and Lower build hills one level at a time. Roads, sidewalks, bridges and buildings sit on slopes, and buildings stand on stone foundations cut into the hillside.
 - **Houses and shops** stack up to 10 storeys (`MAX_FLOORS` in `src/config.ts`). They are generated from a kit of soft, rounded parts: plaster walls, timber framing, stone plinths, shingle roofs in several colours, hub roofs (star, bell, lantern, courtyard garden, crossing gables), terraces with sand-stone paving, and timber stilts when you remove a middle storey.
 - **Rivers run downhill** from the hills to the sea. Gentle drops become rapids, and bigger drops become waterfalls with plunge pools. The stone banks read as one smooth kerb, and each river ends in a rounded tongue of stone where the beach takes over.
@@ -141,7 +141,7 @@ Everything a player does has a control on screen, so no keyboard is needed; the 
 | Scroll or pinch | Zoom |
 | Two-finger twist | Turn the view |
 | Clock (pause, 1x, 4x) | Top right; one game day is 240 s at 1x |
-| Menu (hamburger) | Top right. Weather and season (Weather: Auto, Clear, Rain / Snow, Sea Fog; Season: Auto, Spring, Summer, Autumn, Winter), Generate (tap twice to fill the island; again for a new seed), Reset map (tap twice to clear and roll a new island), Sound and Music on or off with a volume slider each, Graphics quality, Show speed (a small frame-rate line), Photo, Beach finds, Memory book, Share this island, Load an island, Ideas on or off, Worlds (back to the picker). Settings are remembered. Sound starts after your first click or key press |
+| Menu (hamburger) | Top right. Weather and season (Weather: Auto, Clear, Rain / Snow, Sea Fog; Season: Auto, Spring, Summer, Autumn, Winter), Generate Town (tap twice to fill the island; again for a new seed), Reset map (tap twice to clear and roll a new island), Sound and Music on or off with a volume slider each, Graphics quality, Show speed (a small frame-rate line), Photo, Beach finds, Memory book, Share this island, Load an island, Ideas on or off, Worlds (back to the picker). Settings are remembered. Sound starts after your first click or key press |
 | Photo (menu) or P | Photo mode: time pauses. Drag to frame, tap to set the focus, choose a look, orbit, postcard frame and caption, then Save. Done, Esc or P exits |
 | Android back | Closes the top open layer |
 | G (developers) | Toggle the debug overlay (road and sidewalk graphs, parking spots, counts) |
