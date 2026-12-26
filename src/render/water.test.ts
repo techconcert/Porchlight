@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from 'vitest';
-import { Color, SRGBColorSpace } from 'three';
+import { SRGBColorSpace } from 'three';
 import { daylight, newDaylight, riverColour } from './daylight';
 import { setTheme } from '../theme';
 import { bayTheme } from '../theme/bay';
