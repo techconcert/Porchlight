@@ -675,7 +675,7 @@ view.renderer.setAnimationLoop((now) => {
   if (quality.levers.crowd < 1) for (const m of wild.group.children as InstancedMesh[]) m.count = Math.ceil(m.count * quality.levers.crowd);
   // (#247) a picture near the triangle limit draws its trees and yards in less detail from a little closer; back to full once there is room again
   const drawn = view.renderer.info.render.triangles;
-  if (drawn > 970_000) propRings = 0.7; else if (drawn < 780_000) propRings = 1;
+  if (drawn > 970_000) propRings = propRings === 1 ? 0.7 : 0.5; else if (drawn < 780_000) propRings = 1;
   props.update(view.camera.position.x, view.camera.position.y, view.camera.position.z, propRings);
   props.setNight(light.home);
   beachFinds.update(dtMs / 1000, now / 1000); // (#81)
