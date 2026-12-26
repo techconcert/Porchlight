@@ -1,4 +1,4 @@
-import { BufferGeometry, Color, DataTexture, Float32BufferAttribute, Group, NearestFilter, RedFormat, Mesh, MeshLambertMaterial, Vector2, type Scene } from 'three';
+import { BackSide, BufferGeometry, Color, DataTexture, Float32BufferAttribute, Group, NearestFilter, RedFormat, Mesh, MeshLambertMaterial, Vector2, type Scene } from 'three';
 import type { Grid } from '../grid/grid';
 import { SEA, type Occupancy } from '../grid/occupancy';
 import type { Template } from '../modules/kit';
@@ -15,6 +15,7 @@ import { theme, themed } from '../theme';
 import { MAT } from '../theme/surfaces';
 import { smoothNormals } from './surface';
 import { assignTiers, NearMesh, QATTRS, vertsOf, type QGeo } from './tiers';
+import { upRuns } from './shadowlod';
 import { assignColours, parcelColours, type BuildingInfo, type Colours } from '../town/palette';
 import { districtOf, shingleOfDistrict } from '../town/district';
 import { angularRing, makeRoofs, type Roofs } from '../town/roofs';
@@ -778,19 +779,28 @@ export class Town {
     let n = 0;
     for (const p of parts) n += vertsOf(p);
     // Order: the core of every part, then the small parts of every part (DETAIL_SLOTS); drawing only the first `core` vertices leaves them out.
+    // Within that, the faces looking up come first in the core and last in the small parts, so the shadow pass can draw the one stretch without them (upRuns).
     const coreOf = (p: QGeo) => p.core ?? vertsOf(p);
-    let core = 0;
-    for (const p of parts) core += coreOf(p);
+    const split = parts.map((p) => ({ core: upRuns(p.pos, 0, coreOf(p)), small: upRuns(p.pos, coreOf(p), vertsOf(p)) }));
+    const order: [part: number, from: number, to: number][] = [];
+    const ends = ([['core', 'up'], ['core', 'rest'], ['small', 'rest'], ['small', 'up']] as const).map(([a, b]) => {
+      split.forEach((r, i) => { for (const [from, to] of r[a][b]) order.push([i, from, to]); });
+      return order.reduce((s, [, from, to]) => s + to - from, 0);
+    });
+    const coreUp = ends[0]!, core = ends[1]!, cast = ends[2]!;
+    const copy = (arr: Float32Array, size: number, from: (part: number) => Float32Array) => {
+      let o = 0;
+      for (const [i, a, b] of order) { arr.set(from(i).subarray(a * size, b * size), o); o += (b - a) * size; }
+    };
     for (const [name, key, size] of QATTRS) {
       const arr = new Float32Array(n * size);
-      let o = 0, od = core * size;
-      for (const p of parts) { const k = coreOf(p) * size; arr.set(p[key].subarray(0, k), o); arr.set(p[key].subarray(k), od); o += k; od += p[key].length - k; }
+      copy(arr, size, (i) => parts[i]![key]);
       geo.setAttribute(name, new Float32BufferAttribute(arr, size));
     }
     if (TIER_MODE === 'texture') {
       const tq = new Float32Array(n);
-      let o = 0, od = core;
-      parts.forEach((p, i) => { const k = coreOf(p), m = vertsOf(p) - k; tq.fill(ids[i]!, o, o + k); tq.fill(ids[i]!, od, od + m); o += k; od += m; });
+      let o = 0;
+      for (const [i, a, b] of order) { tq.fill(ids[i]!, o, o + b - a); o += b - a; }
       geo.setAttribute('tq', new Float32BufferAttribute(tq, 1));
     }
     geo.userData.core = core;
@@ -801,7 +811,9 @@ export class Town {
     if (c.lod) {
       c.lod.receiveShadow = true; c.lod.castShadow = !theme().build.shells?.bareCells;
       // away from the closest look, the far copy's small parts cast no shadow: their shadows do not show, and the shadow pass is the town's biggest cost
-      c.lod.onBeforeShadow = () => { if (c.coarse) geo.setDrawRange(0, core); };
+      // (Frostfjord casts both faces, so its level faces stay in)
+      const skip = this.chunkMat.shadowSide === BackSide ? coreUp : 0, end = skip ? cast : n;
+      c.lod.onBeforeShadow = () => geo.setDrawRange(skip, (c.coarse || c.full === false ? core : end) - skip);
       c.lod.onAfterShadow = () => geo.setDrawRange(0, c.full === false ? core : Infinity);
       this.group.add(c.lod);
     } else geo.dispose();
