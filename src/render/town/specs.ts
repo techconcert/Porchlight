@@ -252,6 +252,8 @@ export function footingOf(ctx: TownCtx, q: number, pick: Pick, vid: number[], do
 export function stiltSpecs(ctx: TownCtx, q: number, slot: number, tier: number): { key: string; make: () => Template; pick: Pick; vid: number[] }[] {
   const level = slot - 1, { quads, terrain } = ctx.grid, vid = [0, 1, 2, 3].map((k) => quads[q * 4 + k]!);
   const out: { key: string; make: () => Template; pick: Pick; vid: number[] }[] = [];
+  // A world of glass habitats (render/domes.ts): the hull wall runs from the ground to the roof whatever stands under the floors, so a frame would be hidden inside it, all but its girders, which cut through the hull.
+  if (theme().build.domes) return out;
   // Corners standing in water (or on the dry beach of the shallows): their posts run to the seabed instead of standing on a deck or the meadow.
   const wet = level === 0 ? vid.reduce((m, v, k) => m | (terrain[v] !== LAND ? 1 << k : 0), 0) : 0;
   let open = 0, above = 0;
