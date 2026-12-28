@@ -2,6 +2,9 @@
 
 /** Triangles a picture is steered under (the limit is 1.0M). */
 export const BUDGET = 950_000;
+/** A frame drawn over this trims the detail of trees and yards (#247); the peak of the frames under `PROP_RESTORE_UNDER` gives it back. */
+export const PROP_TRIM_OVER = 970_000;
+export const PROP_RESTORE_UNDER = 780_000;
 /** Frames a peak is held for, at least: the shadow map is redrawn only every few frames (30 at rest), and only those frames show what a picture really costs. */
 const HOLD = 40;
 

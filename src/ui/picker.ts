@@ -249,8 +249,9 @@ export async function runIntro(mode: 'picker' | 'full', painted?: () => void): P
     if (changed && o.preview !== false) preview.queue(w);
   }
   layout();
-  new ResizeObserver(layout).observe(root);
-  new ResizeObserver(layout).observe(panel);
+  const resized = new ResizeObserver(layout);
+  resized.observe(root);
+  resized.observe(panel);
 
   return new Promise<IntroResult>((resolve) => {
     const finish = (w: World) => {
@@ -285,7 +286,7 @@ export async function runIntro(mode: 'picker' | 'full', painted?: () => void): P
         root.classList.add('gone');
         if (arrived) view.animate([{ transform: 'scale(1)' }, { transform: `scale(${1 + ARRIVE.liftGrow})` }], { duration: ARRIVE.fadeMs, easing: 'ease-in', fill: 'forwards' });
         then?.();
-        window.setTimeout(() => root.remove(), ARRIVE.fadeMs + 50);
+        window.setTimeout(() => { resized.disconnect(); root.remove(); }, ARRIVE.fadeMs + 50);
       };
       const done = (lifting?: () => void) => {
         if (signal.aborted) return lifting?.();

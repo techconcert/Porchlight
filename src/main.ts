@@ -20,7 +20,7 @@ import { createLevelPicker } from './ui/levels';
 import { createTubeClearance, createTubeView } from './render/tubes';
 import { warmDraw } from './render/standins';
 import { createDomeView } from './render/domes';
-import { BUDGET, createPeak } from './render/budget';
+import { BUDGET, PROP_RESTORE_UNDER, PROP_TRIM_OVER, createPeak } from './render/budget';
 import { createShellView } from './render/shells';
 import { clearGenerated, generateTown } from './town/generate';
 import { createClockPanel } from './ui/clock';
@@ -690,7 +690,7 @@ view.renderer.setAnimationLoop((now) => {
   wild.draw(w.wildlife);
   if (quality.levers.crowd < 1) for (const m of wild.group.children as InstancedMesh[]) m.count = Math.ceil(m.count * quality.levers.crowd);
   // (#247) a picture near the triangle limit draws its trees and yards in less detail from a little closer; back to full once there is room again
-  if (drawn > 970_000) propRings = propRings === 1 ? 0.7 : 0.5; else if (total < 780_000) propRings = 1; // (the peak: a frame that skips the shadow pass is not room)
+  if (drawn > PROP_TRIM_OVER) propRings = propRings === 1 ? 0.7 : 0.5; else if (total < PROP_RESTORE_UNDER) propRings = 1; // (the peak: a frame that skips the shadow pass is not room)
   props.update(view.camera.position.x, view.camera.position.y, view.camera.position.z, propRings);
   props.setNight(light.home);
   beachFinds.update(dtMs / 1000, now / 1000); // (#81)
