@@ -95,6 +95,10 @@ body #skypanel { right: max(12px, var(--sar)); }
   body #skypanel div { justify-content: flex-start; }
   body #skypanel b { flex-basis: 100%; margin: 6px 0 2px 12px; }
 }
+/* A low one: a third swatch column, so that the last button (names and signs) is not scrolled out of sight. */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 400px) {
+  body #colours { grid-template-columns: repeat(3, 44px); }
+}
 @keyframes slide-up { from { translate: 0 40px; opacity: 0; } }
 @keyframes slide-in { from { translate: 40px 0; opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { body #sheet, body #menu, body #skypanel { animation: none; } }
