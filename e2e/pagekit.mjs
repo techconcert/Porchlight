@@ -61,6 +61,7 @@ export const TOWN_CHECK = async (centre) => {
   if (nan) out.nan = nan;
   // open roof borders and floating parts in windows over the cluster
   const M = await import('/src/qa/meshcheck.ts');
+  const took = (k, t) => { (out.ms ??= {})[k] = Math.round(((out.ms ??= {})[k] ?? 0) + performance.now() - t); };
   const w = { grid, occ, town, groundAt: (await import('/src/grid/terrain.ts')).makeGroundAt(grid, occ) };
   const dist = (q) => Math.hypot(...[0, 1].map((c) => [0, 1, 2, 3].reduce((s, k) => s + pos[grid.quads[q * 4 + k] * 2 + c] / 4, 0) - pos[centre * 2 + c]));
   const built = []; for (let q = 0; q < grid.quadCount; q++) if ([0, 1, 2, 3].some((k) => occ.floors(grid.quads[q * 4 + k]) > 0) && dist(q) < 9) built.push(q);
@@ -68,8 +69,11 @@ export const TOWN_CHECK = async (centre) => {
   const inQuad = (q, x, y) => [0, 1, 2, 3].every((k) => { const u = grid.quads[q * 4 + k], v = grid.quads[q * 4 + (k + 1) % 4]; return (pos[v * 2] - pos[u * 2]) * (y - pos[u * 2 + 1]) - (pos[v * 2 + 1] - pos[u * 2 + 1]) * (x - pos[u * 2]) >= -1e-9; });
   let roof = 0, floating = 0, windows = 0; const spots = [];
   for (const q of built.filter((_, i) => i % 3 === 0).slice(0, 4)) {
-    const c = new M.Checker(M.buildSoup(w, M.windowOf(w, q), 0), w, (x, z) => inQuad(q, x, -z), { world: '', town: 0, win: q, tier: 0 }, 200);
-    c.edges(); c.floating(); windows++;
+    let t = performance.now();
+    const soup = M.buildSoup(w, M.windowOf(w, q), 0); took('soup', t); t = performance.now();
+    const c = new M.Checker(soup, w, (x, z) => inQuad(q, x, -z), { world: '', town: 0, win: q, tier: 0 }, 200); took('bins', t); t = performance.now();
+    c.edges(); took('edges', t); t = performance.now();
+    c.floating(); took('floating', t); windows++;
     for (const f of c.out) {
       if (f.check === 'floating' && f.size > 0.05) { floating++; spots.push({ check: 'floating', part: f.part, x: f.x, y: f.y, z: f.z, note: f.note }); }
       if ((f.check === 'hole' || f.check === 'crack') && f.cls.endsWith('seethrough') && /^roof2:ROOF/.test(f.part) && f.size > 0.05) { roof++; spots.push({ check: 'roof-open', part: f.part, x: f.x, y: f.y, z: f.z, size: f.size }); }
@@ -77,6 +81,7 @@ export const TOWN_CHECK = async (centre) => {
   }
   out.windows = windows; if (roof) out.roofOpen = roof; if (floating) out.floating = floating; if (spots.length) out.spots = spots.slice(0, 6);
   // a minute of the morning, when people set out: who is where
+  const sim = performance.now();
   P.data.update(); P.clock.hour = 7.2; P.peds.reset(7.2);
   const nearest = (x, y) => { let best = -1, d = Infinity; for (let v = 0; v < N; v++) { const e = (pos[v * 2] - x) ** 2 + (pos[v * 2 + 1] - y) ** 2; if (e < d) { d = e; best = v; } } return best; };
   const nbrs = Array.from({ length: N }, () => new Set());
@@ -94,7 +99,7 @@ export const TOWN_CHECK = async (centre) => {
     for (const p of P.peds.walkers.values()) { if (p.state !== 'walk') continue; walkers++; if (!Number.isFinite(p.x + p.y + p.z)) { bad.walker.push('nan'); continue; } const v = nearest(p.x, p.y); if (!way(v) && ![...nbrs[v]].some(way) && !(occ.bridges?.length) && !(trodden(p) && grid.terrain[v] === 0 && !occ.hasRiver(v) && occ.floors(v) === 0)) bad.walker.push(v); }
     for (const c of P.traffic.cars.values()) { if (c.state !== 'drive') continue; cars++; if (!Number.isFinite(c.x + c.y + c.z)) { bad.car.push('nan'); continue; } const v = nearest(c.x, c.y); if (!way(v) && !atGarage(c) && !(occ.bridges?.length)) bad.car.push(v); }
   }
-  out.walkers = walkers; out.cars = cars;
+  out.walkers = walkers; out.cars = cars; took('sim', sim);
   if (bad.walker.length) out.walkerOff = bad.walker.length;
   if (bad.car.length) out.carOff = bad.car.length;
   return out;

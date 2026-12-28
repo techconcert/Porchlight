@@ -131,6 +131,7 @@ const freezeFindings = async (page, timeout = 20000) => {
 const OPEN_ROOFS = ['frostfjord', 'lantern'];
 const townFindings = async (page, centre, world) => {
   const town = await page.evaluate(TOWN_CHECK, centre), found = [];
+  if (process.env.VERBOSE) console.log(`   town check ms ${JSON.stringify(town.ms)}`);
   if (town.nan) found.push(['nan', 'NaN in geometry', `${town.nan} geometries`]);
   if (town.walkerOff) found.push(['off-ground', 'resident on illegal ground', `${town.walkerOff} of ${town.walkers} samples`]);
   if (town.carOff) found.push(['off-ground', 'car off the road', `${town.carOff} of ${town.cars} samples`]);
@@ -227,7 +228,7 @@ const reloadFindings = async (page, c, world, ready, timeout = 90000) => {
 const CELLS = () => { const { occ, grid, planted, fields } = window.porchlight, out = []; for (let v = 0; v < grid.vertexCount; v++) out.push([occ.floors(v), +occ.hasRoad(v), +occ.hasRiver(v), +occ.hasPier(v), +planted.has(v), +fields.has(v), grid.terrain[v]].join()); return out.join(';'); };
 
 // ------------------------------------------------------------------ one session
-async function session(browser, base, tester, world, round) {
+async function session(browser, base, tester, world, round, at = {}) {
   const t0 = Date.now(), setup = setupOf(tester, world, round), rng = rngOf(`play|${tester.id}|${world}|${round}`);
   const rec = { tester: tester.id, group: tester.group, world, round, setup, seconds: 0, actions: [], findings: [], metrics: {}, code: '', pictures: [] };
   const name = `t${String(tester.id).padStart(2, '0')}-${world}-r${round}`;
@@ -403,7 +404,7 @@ async function session(browser, base, tester, world, round) {
     const followed = await ev(() => window.porchlight.follow.key >= 0); // (a finger follows a resident from a little further than AIM keeps clear)
     if (check && !eats && !followed && (await cellState(v)) === before) {
       await page.waitForTimeout(400); await frames(2);
-      if ((await cellState(v)) === before) await find('tap-no-effect', `${remove ? 'remove' : 'tap'} with ${tool} changed nothing`, `vertex ${v} at ${x},${y} stayed ${before}`);
+      if ((await cellState(v)) === before) await find('tap-no-effect', `${remove ? 'remove' : 'tap'} with ${tool} changed nothing`, `vertex ${v} at ${x},${y} stayed ${before}; the pointer there now picks ${await ev(([x, y]) => window.porchlight.pick(x, y), [x, y])}`);
     }
     return v;
   };
@@ -722,15 +723,22 @@ async function session(browser, base, tester, world, round) {
       if (setup.blocked) return;
       const c = await code(), next = rng.of(WORLDS.filter((w) => w !== world));
       const go = async (to) => {
+        let t = Date.now();
+        const took = (step) => { log(`  to ${to}: ${step} ${Date.now() - t}ms`); t = Date.now(); };
         // (the game saves, then leaves for the map 150 ms after the tap: nothing may be asked of the old page)
         await press('#morebtn');
         const left = page.waitForEvent('load', { timeout: 90000 });
         await Promise.all([left, press('#menu-worlds')]);
+        took('left for the map');
         await page.waitForSelector(`#worlds .lbl[data-world="${to}"]`, { timeout: 40000 });
+        took('map up');
         await frames(2); await layout('map picker');
+        took('picker checked');
         await press(`#worlds .lbl[data-world="${to}"]`);
         if (await page.locator('#worlds:not(.busy) .go').count()) await press('#worlds .go').catch(() => {});
+        took('picked');
         await ready().catch(() => find('freeze', 'the map never lifted', `to ${to}`));
+        took('world ready');
         await page.waitForTimeout(700); // (the camera's settle)
         if (!(await ev(() => { const p = window.porchlight.view.camera.position; return Number.isFinite(p.x + p.y + p.z); }))) await find('nan', 'camera after arriving', to);
       };
@@ -768,7 +776,7 @@ async function session(browser, base, tester, world, round) {
     for (let i = 0; i < tester.n; i++) {
       let r = rng() * total;
       const [act] = mix.find(([, w]) => (r -= w) < 0) ?? mix[0];
-      after = `#${i} ${act}`;
+      at.step = after = `#${i} ${act}`;
       const n = errors.length, t = Date.now();
       try {
         const note = await ACTIONS[act]();
@@ -787,7 +795,7 @@ async function session(browser, base, tester, world, round) {
     }
 
     // ---- the checks of every session
-    after = 'end checks';
+    at.step = after = 'end checks';
     await clear();
     log('phase freeze');
     await report_(await freezeFindings(page));
@@ -952,11 +960,12 @@ await Promise.all(Array.from({ length: Math.min(JOBS, queue.length) }, async () 
     if (LIMIT && Date.now() - start + typical * 1.3 > LIMIT) break;
     const q = queue[next++], t = Date.now();
     let timer;
-    const rec = await Promise.race([session(browser, base, q.tester, q.world, q.round), new Promise((r) => { timer = setTimeout(() => r(null), +(process.env.SESSION_S ?? 240) * 1000); })]);
+    const at = { step: 'load' };
+    const rec = await Promise.race([session(browser, base, q.tester, q.world, q.round, at), new Promise((r) => { timer = setTimeout(() => r(null), +(process.env.SESSION_S ?? 240) * 1000); })]);
     clearTimeout(timer);
     times.push(Date.now() - t);
     if (!rec) { await browser.close().catch(() => {}); browser = await launch(); }
-    const out = rec ?? { tester: q.tester.id, group: q.tester.group, world: q.world, round: q.round, setup: setupOf(q.tester, q.world, q.round), seconds: (Date.now() - t) / 1000, actions: [], findings: [{ kind: 'session-timeout', sig: 'session did not end', detail: 'no result in time: a hang, or a very slow machine', after: '?' }], metrics: {}, code: '', pictures: [] };
+    const out = rec ?? { tester: q.tester.id, group: q.tester.group, world: q.world, round: q.round, setup: setupOf(q.tester, q.world, q.round), seconds: (Date.now() - t) / 1000, actions: [], findings: [{ kind: 'session-timeout', sig: 'session did not end', detail: `no result in time: a hang, or a very slow machine (last step begun: ${at.step})`, after: at.step }], metrics: {}, code: '', pictures: [] };
     if (!one) appendFileSync(RESULTS, `${JSON.stringify(out)}\n`);
     ran++;
     console.log(`[${ran}] t${out.tester} ${out.group} ${out.world} r${out.round} ${out.setup.width}x${out.setup.height}${out.setup.touch ? ' touch' : ''} ${out.setup.town}: ${out.seconds.toFixed(0)} s${out.findings.length ? `  ${out.findings.map((f) => `${f.kind}(${f.sig.slice(0, 60)})`).join(' ')}` : ''}`);
