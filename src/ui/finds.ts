@@ -2,7 +2,7 @@
 import { theme } from '../theme';
 import { KEEP_KINDS, FIND_KINDS, type KeepKind } from '../theme/finds';
 import type { Collection } from '../town/finds';
-import { clearSpot } from './layout';
+import { floating } from './layout';
 import { addCss, el, openSheet, uiVars } from './sheet';
 
 const NOTE_MS = 3200;
@@ -16,7 +16,7 @@ body.photo #note { display: none; }
 `;
 
 /** A calm note near the top of the screen that fades by itself (shared by the finds and the ferry). */
-let noteEl: HTMLElement | null = null, noteTimer = 0;
+let noteEl: HTMLElement | null = null, noteTimer = 0, place: (fresh: boolean) => void;
 export function showNote(text: string): void {
   if (!noteEl) {
     addCss(css);
@@ -24,14 +24,18 @@ export function showNote(text: string): void {
     noteEl.setAttribute('role', 'status');
     uiVars(noteEl);
     document.body.appendChild(noteEl);
+    const n = noteEl, s = n.style;
+    place = floating({
+      el: n,
+      up: () => s.opacity === '1',
+      // Where the style sheet puts it, unless a panel is there (a phone held sideways has its bars at the sides and top).
+      home: () => { s.left = s.top = s.bottom = s.transform = ''; const r = n.getBoundingClientRect(); return [r.left, r.top]; },
+      move: (x, y) => { const r = n.getBoundingClientRect(); if (Math.abs(x - r.left) > 1 || Math.abs(y - r.top) > 1) { s.left = `${x}px`; s.top = `${y}px`; s.bottom = 'auto'; s.transform = 'none'; } },
+    });
   }
   noteEl.textContent = text;
-  // Where the style sheet puts it, unless a panel is there (a phone held sideways has its bars at the sides and top).
-  const s = noteEl.style;
-  s.left = s.top = s.bottom = s.transform = '';
-  const r = noteEl.getBoundingClientRect(), [x, y] = clearSpot(noteEl, r.left, r.top, r.width, r.height);
-  if (Math.abs(x - r.left) > 1 || Math.abs(y - r.top) > 1) { s.left = `${x}px`; s.top = `${y}px`; s.bottom = 'auto'; s.transform = 'none'; }
   noteEl.style.opacity = '1';
+  place(true);
   window.clearTimeout(noteTimer);
   noteTimer = window.setTimeout(() => { noteEl!.style.opacity = '0'; }, NOTE_MS);
 }

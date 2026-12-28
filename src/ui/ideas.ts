@@ -67,6 +67,7 @@ export function createIdeas({ world, below, target, hour, following, photo }: Op
     /** Once per frame with real seconds; looks at the town once a second. */
     update(dt: number): void {
       if (off) return;
+      if (following()) card.hidden = true; // (the follow card takes its corner at once)
       if ((tick += dt) < 1) return;
       const step = tick;
       tick = 0;
