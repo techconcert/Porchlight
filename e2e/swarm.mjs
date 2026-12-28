@@ -220,6 +220,9 @@ const reloadFindings = async (page, c, world, ready, timeout = 90000) => {
   return { seconds, found };
 };
 
+/** In the page: what stands on every vertex (floors, road, river, pier, tree, field, height of land), as one string. */
+const CELLS = () => { const { occ, grid, planted, fields } = window.porchlight, out = []; for (let v = 0; v < grid.vertexCount; v++) out.push([occ.floors(v), +occ.hasRoad(v), +occ.hasRiver(v), +occ.hasPier(v), +planted.has(v), +fields.has(v), grid.terrain[v]].join()); return out.join(';'); };
+
 // ------------------------------------------------------------------ one session
 async function session(browser, base, tester, world, round) {
   const t0 = Date.now(), setup = setupOf(tester, world, round), rng = rngOf(`play|${tester.id}|${world}|${round}`);
@@ -686,11 +689,20 @@ async function session(browser, base, tester, world, round) {
       if (k === 2) { await press('#morebtn'); await press('#menu-generate'); await press('#menu-generate'); }
       if (k === 3) { await menu('share'); }
       const before = await code();
+      // A held finger is a long press: half a second on, it removes under itself, maybe after `before` was read and before the page is gone. So note the town as the page leaves it.
+      const cells = k === 1 ? await ev(CELLS) : '';
+      if (k === 1) await ev((f) => { sessionStorage.removeItem('swarm.left'); addEventListener('pagehide', () => sessionStorage.setItem('swarm.left', new Function(`return (${f})()`)())); }, String(CELLS));
       await page.reload(); await ready();
       if (k === 1 && !setup.touch) await page.mouse.up();
       if (k === 1 && setup.touch) await touch('touchEnd').catch(() => {});
       const now = await code();
-      if (now !== before && now !== c0) await find('lost-town', 'town after a reload is neither the old nor the new', `case ${k}`);
+      if (k === 1) {
+        const left = await ev(() => sessionStorage.getItem('swarm.left')), back = await ev(CELLS), diff = (a, b) => { const x = a.split(';'), y = b.split(';'); return x.map((c, v) => (c === y[v] ? '' : `vertex ${v}: ${c} -> ${y[v]}`)).filter(Boolean).join(', '); };
+        log(`held ${setup.touch ? 'finger' : 'mouse'}: changed before leaving [${left ? diff(cells, left) : '?'}], changed by the reload [${left ? diff(left, back) : '?'}], code ${now === before ? 'same' : 'differs'}`);
+        if (left === null) await find('harness', 'the town at leaving was not noted', `case ${k}`);
+        else if (left !== back) await find('lost-town', 'town after a reload is not the town that was left', diff(left, back));
+      }
+      else if (now !== before && now !== c0) await find('lost-town', 'town after a reload is neither the old nor the new', `case ${k}`);
       else if (now !== before) await find('lost-edit', `an edit made just before a reload is gone (${['one tap', 'held pointer', 'Generate', 'sheet open'][k]})`, `reload at once after the change: the old town came back`);
       return `case ${k}`;
     },
