@@ -75,8 +75,9 @@ All of these GitHub issues are closed.
 | #266 | A small spike poked out of Hearthmoor keep roofs | The hidden little roof is not drawn |
 | #267 | Residents walked through houses on the way to some work spots | No walk out to a work spot goes through a house or a river |
 | #268 | Black lane edges in Kelp Hollow and Red Dust, and a black band across low portholes | The kerb beside open ground is near the sidewalk's colour, and the hidden stilt frame is gone |
-| #269 | On a phone held sideways, name labels covered the tools and the tool column was too wide on the smallest screens | Labels and notes go in the free space between the panels. Not tried on a real phone |
+| #269 | On a phone held sideways, name labels covered the tools and the tool column was too wide on the smallest screens | Labels and notes go in the free space between the panels and cards, also when a card opens later. Not tried on a real phone |
 | #270 | Opening a town code of another world could leave you where you were | The switch to the other world is no longer cut off |
+| #271 | In large Red Dust and Palm Oasis towns, some windows were buried in the wall | Windows and doors stand on the wall as each detail level draws it |
 
 Lessons:
 
@@ -144,6 +145,8 @@ Known and left as they are:
 
 - Generating a town gives one long pause of a single frame.
 - Kerbs in Kelp Hollow end square.
+- At the closest zoom and lowest tilt the camera can end up inside a house. Nothing keeps it out, in this release or before.
+- Blocks packed solid merge into one large plain roof.
 - Older towns keep badly placed props where they stand.
 - A town that lost a prop to the camel race bug (#263) and was saved again has still lost it.
 - The Bay sandcastle and the Cloudrest cloud pier have no fitting spot in a few generated towns (1 and 4 of 20).
