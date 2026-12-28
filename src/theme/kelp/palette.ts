@@ -33,7 +33,7 @@ const colours = {
   iron: 0x2e3a42, rib: KH.brass, trim: 0x34424c, glass: 0xf0a640, door: 0x1f5f66, garage: 0x2e7d7a, shutter: 0x3e4a52, chimney: KH.steel,
   leaf: KH.kelp, awning: KH.coral, bay: KH.sand, lamp: 0xffc468, // (portholes glow warm amber: day softly, night strongly)
   pool: 0xffd8a4,
-  coats, pants, cars, tail: 0xff5a3a, road: 0x5e7e8c, sidewalk: 0x7898a4, curb: 0x3e5662, line: 0xb8d0d4, sun: 0xfff0cc, skyLight: 0x9fd8e8, groundLight: 0x3a6a80, ui: 0x0b3c5d, uiBg: 0xe4f2f2,
+  coats, pants, cars, tail: 0xff5a3a, road: 0x5e7e8c, sidewalk: 0x7898a4, curb: 0x6c8a97, line: 0xb8d0d4, sun: 0xfff0cc, skyLight: 0x9fd8e8, groundLight: 0x3a6a80, ui: 0x0b3c5d, uiBg: 0xe4f2f2,
 };
 
 const NIGHT = { horizon: 0x0c2c48, top: 0x061a30, sun: 0x8cc0e8, sunI: 0.75, hemiSky: 0x40709c, hemiGround: 0x20405a, hemiI: 1.05, water: 0x0a263e, exp: 1.16 };
