@@ -156,7 +156,8 @@ const townFindings = async (page, centre, world) => {
 
 /**
  * The real mouse over the roof of a building that stands, seen at 45 degrees: the game's own hover (the Demolish tool's) must land on that cell, not on the ground behind (#258).
- * The tallest buildings with no taller neighbour, so nothing is in the way; up to three are tried. No random numbers: older sessions replay as they did.
+ * The pointer goes on the top of what is drawn over the cell (a steep roof stands well over its floors), and only where the eye can see that spot: a taller house or roof in front means the
+ * pointer is on that one, and picking it is right. The tallest buildings with no taller neighbour first; up to three seen ones are tried. No random numbers: older sessions replay as they did.
  */
 const pickFindings = async (page) => {
   const tools = await page.evaluate(() => [window.porchlight.toolbar.tool, !!document.querySelector('#tools button[data-tool="demolish"]')]);
@@ -165,7 +166,7 @@ const pickFindings = async (page) => {
     for (let q = 0; q < grid.quadCount; q++) { const c = [0, 1, 2, 3].map((k) => grid.quads[q * 4 + k]), top = Math.max(...c.map((v) => occ.floors(v))); for (const v of c) high[v] = Math.max(high[v], top); }
     const out = [];
     for (let v = 0; v < grid.vertexCount; v++) if (!grid.boundary[v] && occ.floors(v) > 0 && occ.floors(v) >= high[v]) out.push([occ.floors(v), Math.hypot(grid.positions[v * 2], grid.positions[v * 2 + 1]), v]);
-    return out.sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, 3).map((c) => c[2]);
+    return out.sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, 12).map((c) => c[2]);
   });
   if (!tools[1] || !cands.length) return [];
   const frames = () => page.evaluate(() => new Promise((r) => { let n = 3; const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); }));
@@ -174,14 +175,19 @@ const pickFindings = async (page) => {
   const missed = [];
   let hit = false;
   for (const v of cands) {
+    if (missed.length >= 3) break;
     const aim = async ([v, place]) => {
       const P = window.porchlight, { grid, occ, view, config } = P, x = grid.positions[v * 2], z = -grid.positions[v * 2 + 1];
       let y = occ.groundY(v) + occ.floors(v) * config.FLOOR_HEIGHT;
-      // (Wildwood's dens are not as tall as their floors: a point at that height is in the air and the ray passes over, so the pointer goes on what is drawn there)
-      if (new URLSearchParams(location.search).get('world') === 'wildwood') { const T = await import('/@id/three'), top = new T.Raycaster(new T.Vector3(x, 20, z), new T.Vector3(0, -1, 0)).intersectObject(P.town.group, true)[0]; if (top) y = top.point.y; }
+      // (the point is on what is drawn there: a steep roof stands well over the floors, and Wildwood's dens are not as tall as theirs)
+      const T = await import('/@id/three'), solid = [view.ground, view.sea.shore, P.town.group, ...(P.shells ? [P.shells.pickMesh] : [])];
+      const top = new T.Raycaster(new T.Vector3(x, y + 20, z), new T.Vector3(0, -1, 0)).intersectObject(P.town.group, true)[0] ?? (P.shells && new T.Raycaster(new T.Vector3(x, y + 20, z), new T.Vector3(0, -1, 0)).intersectObject(P.shells.pickMesh, true)[0]);
+      if (top) y = new URLSearchParams(location.search).get('world') === 'wildwood' ? top.point.y : Math.max(y, top.point.y);
       if (place) { view.follow.on = false; view.controls.target.set(x, y, z); view.camera.position.set(x, y + 6, z + 6); view.controls.update(); }
       view.camera.updateMatrixWorld();
-      const p = new P.V3(x, y, z).project(view.camera), dom = view.renderer.domElement, r = dom.getBoundingClientRect(), px = Math.round(((p.x + 1) / 2) * r.width + r.left), py = Math.round(((1 - p.y) / 2) * r.height + r.top);
+      const at = new P.V3(x, y, z), eye = view.camera.position, far = eye.distanceTo(at), front = new T.Raycaster(eye.clone(), at.clone().sub(eye).normalize()).intersectObjects(solid, true)[0];
+      if (!place && front && front.distance < far - 0.15) return null; // (something else stands in front of the spot)
+      const p = at.project(view.camera), dom = view.renderer.domElement, r = dom.getBoundingClientRect(), px = Math.round(((p.x + 1) / 2) * r.width + r.left), py = Math.round(((1 - p.y) / 2) * r.height + r.top);
       return document.elementFromPoint(px, py) === dom ? [px, py] : null;
     };
     await page.evaluate(aim, [v, true]);
