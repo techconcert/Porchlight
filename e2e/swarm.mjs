@@ -436,8 +436,12 @@ async function session(browser, base, tester, world, round, at = {}) {
     await frames(1);
     const followed = await ev(() => window.porchlight.follow.key >= 0); // (a finger follows a resident from a little further than AIM keeps clear)
     if (check && !eats && !followed && (await cellState(v)) === before) {
+    const all = check ? await ev(CELLS) : '';
       await page.waitForTimeout(400); await frames(2);
-      if ((await cellState(v)) === before) await find('tap-no-effect', `${remove ? 'remove' : 'tap'} with ${tool} changed nothing`, `vertex ${v} at ${x},${y} stayed ${before}; the pointer there now picks ${await ev(([x, y]) => window.porchlight.pick(x, y), [x, y])}`);
+      if ((await cellState(v)) === before) {
+        const was = all.split(';'), other = (await ev(CELLS)).split(';').flatMap((c, u) => (c === was[u] ? [] : [u])); // (a tap that built elsewhere is another matter than one that did nothing)
+        await find('tap-no-effect', `${remove ? 'remove' : 'tap'} with ${tool} changed nothing`, `vertex ${v} at ${x},${y} stayed ${before}; the pointer there now picks ${await ev(([x, y]) => window.porchlight.pick(x, y), [x, y])}; changed instead: ${other.slice(0, 8).join(' ') || 'nothing'}`);
+      }
     }
     return v;
   };

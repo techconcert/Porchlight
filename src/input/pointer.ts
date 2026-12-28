@@ -43,7 +43,7 @@ function createRing() {
 /** Pointer-event input: hover, click or tap to add, right-click / long-press to remove, two-finger twist. */
 export function attachPointer(o: Options): void {
   const active = new Map<number, { x: number; y: number; touch: boolean }>();
-  let down: { x: number; y: number; id: number; moved: boolean; handled: boolean } | null = null;
+  let down: { x: number; y: number; id: number; v: number; moved: boolean; handled: boolean } | null = null;
   let timer = 0;
   let pending: PointerEvent | null = null;
   const ring = createRing(), twist = createTwist();
@@ -72,11 +72,12 @@ export function attachPointer(o: Options): void {
     }
     // A press that closed a panel is only that: it may still drag the camera, never edit. (It counts as a finger, so a second one makes a camera gesture.)
     if (dismissals.has(ev)) { down = null; return; }
-    const d = { x: ev.clientX, y: ev.clientY, id: ev.pointerId, moved: false, handled: false };
+    const d = { x: ev.clientX, y: ev.clientY, id: ev.pointerId, v: -1, moved: false, handled: false };
     down = d;
     if (ev.pointerType === 'touch') {
       o.orbit?.(false);
-      const v = o.pick(d.x, d.y);
+      // Picked once, as the finger lands: the view may still be gliding, and a second pick on release could act on another cell than the one that glows.
+      const v = (d.v = o.pick(d.x, d.y));
       o.onHover(v); // the glow shows what a tap (or a long press) will change while the finger is down
       if (v < 0 || o.holds?.() === false) return;
       ring.show(d.x, d.y);
@@ -85,8 +86,7 @@ export function attachPointer(o: Options): void {
         if (down === d && !d.moved) {
           d.handled = true;
           ring.hide();
-          const v = o.pick(d.x, d.y);
-          if (v >= 0) o.onRemove(v);
+          o.onRemove(v);
         }
       }), LONG_PRESS_MS);
     }
@@ -124,7 +124,7 @@ export function attachPointer(o: Options): void {
     // A finger acts where it landed (what glowed); the mouse where it was released.
     const touch = ev.pointerType === 'touch', x = touch ? d.x : ev.clientX, y = touch ? d.y : ev.clientY;
     if (ev.button === 0 && o.tap?.(x, y, touch)) return;
-    const v = o.pick(x, y);
+    const v = touch ? d.v : o.pick(x, y);
     if (v < 0) return;
     if (ev.button === 0) o.onAdd(v);
     else if (ev.button === 2) o.onRemove(v);
