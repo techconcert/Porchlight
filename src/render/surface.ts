@@ -124,10 +124,12 @@ vec3 surfaceAt(int k, vec2 p, vec2 f, vec3 w, bool flat_) {
     float a = sn(w.xz * 0.8 + 2.0) - 0.5, b = sn(w.xz * 3.5) - 0.5, fb = vis(0.3, max(f.x, f.y), 1.5);
     r = vec3(1.0 + a * 0.07 + b * 0.04 * fb + dots(w.xz * 18.0, 0.975) * 0.12 * vis(0.05, max(f.x, f.y), 1.2), (sfine(w.xz * 2.2) - 0.5) * 0.45, (sfine(w.xz * 2.2 + 8.0) - 0.5) * 0.45);
   } else if (k == ${MAT.sand}) {
-    float a = sn(w.xz * 0.7) - 0.5, ph = dot(w.xz, vec2(11.0, 6.0)) + sn(w.xz * 1.3) * 9.0;
+    /* wind ripples: crests across the wind, bent gently (a warp steeper than the wave folds them back into a herringbone), in uneven fields, on long soft dunes; the noise is turned off the world axes so no grid shows */
+    vec2 q = mat2(0.8, 0.6, -0.6, 0.8) * w.xz;
+    float a = sn(q * vec2(0.32, 0.8)) - 0.5, bend = sn(q * 0.45 + 31.0), ph = dot(w.xz, vec2(9.5, 5.0)) + bend * 7.0 + sn(q.yx * 1.15 + 7.0) * 3.0;
     float fr = vis(0.5, max(f.x, f.y), 2.0), peb = dots(w.xz * 10.0, 0.95) * vis(0.08, max(f.x, f.y), 1.2);
-    float rip = sin(ph) * fr * smoothstep(0.35, 0.65, sn(w.xz * 0.45 + 17.0));
-    r = vec3(1.0 + a * 0.16 + (sn(w.xz * 3.0) - 0.5) * 0.08 + rip * 0.06 - peb * 0.25, rip * 0.3, rip * 0.2);
+    float rip = sin(ph) * fr * smoothstep(0.3, 0.75, sn(q * 0.6 + 17.0)) * (0.5 + bend);
+    r = vec3(1.0 + a * 0.18 - peb * 0.25 + rip * 0.05, rip * 0.24 + a * 0.12, rip * 0.13);
   }
   r.x *= 1.0 + slow;
   return r;
