@@ -313,6 +313,14 @@ export class Checker {
           const d = pointTri(p, this.tri[j]!); if (d < near) near = d; if (near < 0.002) break outer;
         }
       }
+      // (vertices alone miss a long board that lies across another, or a soffit whose wall stands in from its rim: measure the drawn surfaces themselves, edges and crossings included)
+      if (near >= 0.012) surfaces: for (const i of tris) {
+        const t = this.tri[i]!, xs = t.map((p) => p[0]!), zs = t.map((p) => p[2]!);
+        for (let bx = Math.floor((Math.min(...xs) - 0.012) / this.BIN); bx <= Math.floor((Math.max(...xs) + 0.012) / this.BIN); bx++) for (let bz = Math.floor((Math.min(...zs) - 0.012) / this.BIN); bz <= Math.floor((Math.max(...zs) + 0.012) / this.BIN); bz++) for (const j of this.bins.get(bx * 100003 + bz) ?? []) {
+          if (find(j) === r) continue;
+          const d = triTri(t, this.tri[j]!); if (d < near) near = d; if (near < 0.012) break surfaces;
+        }
+      }
       if (near >= 0.012) {
         const tip = this.tri[tris[0]!]![0]!;
         if (!this.inside(tip, (i) => find(i) === r)) this.push('floating', 'detached-part', tris[0]!, cen, near, `${tris.length} tris, gap ${(near / PERSON * 1.7 * 1000).toFixed(0)} mm`);
@@ -339,6 +347,26 @@ export class Checker {
     for (const [k, f] of [['degenerate', () => this.degenerate()], ['edges', () => this.edges()], ['zfight', () => this.zfight()], ['poke', () => this.poke()], ['floating', () => this.floating()], ['inverted', () => this.inverted()], ...(this.strictEdges ? [['bitIdentity', () => this.bitIdentity()] as const] : [])] as const) { const t = performance.now(); f(); this.ms[k] = performance.now() - t; }
     return this.out;
   }
+}
+
+/** Least distance between two triangles: 0 where an edge of one passes through the other, else the nearest vertex to face or edge to edge. */
+export function triTri(s: number[][], t: number[][]): number {
+  let d = Infinity;
+  for (const [a, b] of [[s, t], [t, s]] as const) for (let i = 0; i < 3; i++) {
+    const p = a[i]!, q = a[(i + 1) % 3]!, n = cross(sub(b[1]!, b[0]!), sub(b[2]!, b[0]!)), dp = dot(n, sub(p, b[0]!)), dq = dot(n, sub(q, b[0]!));
+    if (dp * dq < 0) { const f = dp / (dp - dq); if (pointTri([0, 1, 2].map((k) => p[k]! + (q[k]! - p[k]!) * f), b) < 1e-7) return 0; }
+    d = Math.min(d, pointTri(p, b));
+    for (let j = 0; j < 3; j++) d = Math.min(d, segSeg(p, q, b[j]!, b[(j + 1) % 3]!));
+  }
+  return d;
+}
+/** Least distance between the segments pq and rs. */
+function segSeg(p: number[], q: number[], r: number[], s: number[]): number {
+  const u = sub(q, p), v = sub(s, r), w = sub(p, r), a = dot(u, u), b = dot(u, v), c = dot(v, v), d = dot(u, w), e = dot(v, w), den = a * c - b * b, clamp = (x: number) => Math.min(1, Math.max(0, x));
+  let k = den > 1e-12 ? clamp((b * e - c * d) / den) : 0;
+  const l = c > 1e-12 ? clamp((b * k + e) / c) : 0;
+  k = a > 1e-12 ? clamp((b * l - d) / a) : 0;
+  return Math.hypot(w[0]! + u[0]! * k - v[0]! * l, w[1]! + u[1]! * k - v[1]! * l, w[2]! + u[2]! * k - v[2]! * l);
 }
 
 function pointTri(p: number[], t: number[][]): number {
