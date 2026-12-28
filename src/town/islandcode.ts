@@ -74,7 +74,7 @@ async function pipe(bytes: Uint8Array, stream: CompressionStream | Decompression
 }
 
 /** A code read as far as its header: the seeds say which island to build before the rest can be read. `v1` holds the inflated bytes, `v2` the bits and where the diff starts. */
-export type Unpacked = { v: 1; world: WorldId; seed: number; gen: number; treeSeed: number; bytes: Uint8Array; arch?: undefined } | { v: 2; world: WorldId; seed: number; gen: number; treeSeed: number; bits: Uint8Array; at: number; edits: boolean;
+export type Unpacked = { v: 1; world: WorldId; seed: number; gen: number; treeSeed: number; bytes: Uint8Array; arch?: undefined; old?: undefined } | { v: 2; world: WorldId; seed: number; gen: number; treeSeed: number; bits: Uint8Array; at: number; edits: boolean;
   /** An archipelago island (#203); absent in older codes, which keep the one-island layout. */
   arch?: LandDiff;
   /** Set by `readable` for a broken code of an older release: how to read it (see there). */
