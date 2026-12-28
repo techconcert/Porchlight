@@ -294,7 +294,7 @@ export function createStories(scene: Scene, groundAt: (x: number, y: number) => 
       const part = (coarse: boolean) => {
         const b = new Builder();
         const draw = () => {
-          s.prop.build(b, { lod, season, variant: s.v % 4 });
+          s.prop.build(b, { lod, season: (theme().ambience.seasons[season].snow >= 0.3 ? 'winter' : season), variant: s.v % 4 }); // (lying snow dresses a prop for winter: Frostfjord's thaw and first snow too)
           if (s.t < 0 && lod < 2 && !idles(s, lod)) for (const [name, build] of Object.entries(s.prop.moving ?? {})) if (restVisible(s.prop, name)) build(b, { lod: lod as 0 | 1 });
         };
         if (coarse) thin(b, 2, draw); else draw();
