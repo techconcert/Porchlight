@@ -162,6 +162,8 @@ The town is saved in the browser a moment after each change and comes back when 
 
 **My towns** (in the menu) keeps as many towns as the browser has room for, from every world, newest first, each with a picture, the world, the date and time and a name if you give it one. Save this town needs no name; a town loaded or saved there can be Updated or saved as new until the map is reset, generated from empty or replaced by a code. Loading a town replaces the current town of its world (going to that world first if need be); you are asked first when the town about to be replaced is not one of your saves. Delete asks twice. The saves stay on this device.
 
+![The My towns sheet with four saved towns from four worlds, each with a picture, a name and Load, Rename and Delete](docs/pictures/towns.jpg)
+
 ## Project structure
 ```
 src/
