@@ -307,6 +307,9 @@ export class Checker {
       if (!this.inner(cen[0]!, cen[2]!)) continue;
       // A world of shell houses draws walls, floors and roofs apart from these cells (render/shells.ts), so the underside of a floor on stilts has nothing here to hang on: in the middle of a wide house no post reaches it inside the window.
       if (theme().build.shells?.bareCells && tris.every((i) => s.cells[s.cell[i]!]!.kind === 'stilt' && this.nrm[i]![1]! < -0.99)) continue;
+      // In the middle of a wide house on stilts, the floor's underside has no post of its own: all four corners of its cells stand on the same stilts, and the posts are round the rim, which may be outside the window.
+      const { grid, occ } = this.w;
+      if (tris.every((i) => { const c = s.cells[s.cell[i]!]!; return c.kind === 'stilt' && this.nrm[i]![1]! < -0.99 && [0, 1, 2, 3].every((k) => occ.isGap(grid.quads[c.q * 4 + k]!, c.s - 1)); })) continue;
       if (s.cells[s.cell[tris[0]!]!]!.kind === 'ground' && tris.every((i) => s.cells[s.cell[i]!]!.kind === 'ground')) continue;
       let near = Infinity;
       outer: for (const i of tris) for (const p of this.tri[i]!) {
