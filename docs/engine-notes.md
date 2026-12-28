@@ -49,6 +49,7 @@ How the shared engine behaves, for anyone changing it. What things should look l
 - A block of touching houses is one shape, but it is built in pieces (`render/chunks.ts`): what a region has inside a square of the plan (4 units for habitats, 12 for shells), one level of detail at a time, all in one mesh per material. An edit rebuilds only the squares whose hash changed (`render/squares.ts`), a few per frame; the old piece shows until then. The finest level exists only near the camera.
 - A builder must give the same triangles whether it builds a window or the whole: anything placed by a choice over the whole region has to make that choice in every window (`chunks.test.ts`).
 - `porchlight.building()` is above zero while pieces for the view are missing: wait for it before judging a screenshot.
+- A picture is steered under 950k triangles (`render/budget.ts`): the pieces may take what the rest of the last frames leaves, and their rings pull in only that far. On an empty map every far level is built at once with the near middle ones, so a town just made is never drawn all at the middle level (#247). Measure while it builds, not only once `building()` is zero.
 
 ## Shadow copies
 - `withShadowCopy` (`src/render/shadowlod.ts`) keeps a coarse copy in the same geometry: the colour pass draws the full one, the shadow pass the coarse one, still one draw call each. Story props use it at mid distance, for standing props and running scenes.

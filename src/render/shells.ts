@@ -208,9 +208,6 @@ function proxyOf(c: ShellCtx, k: ShellKit['roof']): BufferGeometry {
   return g;
 }
 
-/** Shell triangles in one picture above which a town counts as packed: a generated or hand-built town draws about 0.2M (#250). */
-const PACKED_SHELLS = 420_000;
-
 export function createShellView(scene: Scene, town: () => { wallColour: (v: number, level: number) => RGB3; doorSpots: () => { x: number; z: number; nx: number; nz: number; v: number; level: number; garage: boolean }[]; version: number }) {
   const kit = theme().build.shells!;
   const group = new Group();
@@ -237,7 +234,7 @@ export function createShellView(scene: Scene, town: () => { wallColour: (v: numb
   };
   const pools = [new Pool(solid, 0), ...(glass ? [new Pool(glass, 6)] : [])];
   for (const p of pools) { if (p.mesh.material === solid) p.mesh.receiveShadow = true; group.add(p.mesh); }
-  const chunks = createChunks(pools, NEAR, MID, PACKED_SHELLS);
+  const chunks = createChunks(pools, NEAR, MID);
   let key = '', lastOcc: Occupancy | null = null, cacheGrid: Grid | null = null;
   const cache = new Map<string, Planned | null>();
   /** Who stands over whom, as of the last sync: the walls ask it where a window faces open space. */
@@ -353,15 +350,16 @@ export function createShellView(scene: Scene, town: () => { wallColour: (v: numb
       ...(glass ? [standIn(glass, { position: 3, normal: 3, aRib: 1 })] : []),
     ],
     /** Per frame: windows and lamps glow with `light` (0 by day, 1 at night); each unit shows the level of detail its distance asks for, if it is in view. */
-    update(camera: Camera, light: number) {
+    update(camera: Camera, light: number, allow: number) {
       night.value = light;
       if (glass) { glass.uniforms.uLight!.value = 1 - 0.5 * light; glass.uniforms.uNight!.value = light; }
       camera.updateMatrixWorld();
       frustum.setFromProjectionMatrix(proj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorld.clone().invert()));
       eye.setFromMatrixPosition(camera.matrixWorld);
-      chunks.update(eye, frustum);
+      chunks.update(eye, frustum, allow);
     },
     get pending() { return chunks.pending; },
+    get triangles() { return chunks.triangles; },
   };
 }
 

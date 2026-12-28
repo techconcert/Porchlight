@@ -1,6 +1,7 @@
 // The buildings of shells.ts and domes.ts in pieces (#255). One piece is what a roof region has inside one square of the plan, so an edit rebuilds only the squares it changed, over several frames. All pieces of one
 // material share one mesh (a pool: one draw call, filled and freed in place, only the changed part uploaded). The finest level of detail is built only near the camera and dropped again.
 import { Box3, BufferAttribute, BufferGeometry, DynamicDrawUsage, Float32BufferAttribute, Frustum, Mesh, Uint32BufferAttribute, Vector3, type Material } from 'three';
+import { chooseRing } from './budget';
 
 /** Side of a square of the plan. Shells take larger ones: painting any window of a region costs a walk over all of it. */
 export const SQ = 4, SHELL_SQ = 12;
@@ -118,8 +119,8 @@ const RINGS: [near: number, mid: number][] = [[1, 1], [0.7, 0.7], [0.5, 0.5], [0
 /** Milliseconds a frame may spend building, and the longer slice taken at the edit itself. */
 const FRAME = 12, AT_EDIT = 40;
 
-/** The pieces of a town in their pools: what is built, when, and which level of each is drawn. `packed`: the triangles in one picture above which the rings pull in (#247, #250). */
-export function createChunks(pools: Pool[], near: number, mid: number, packed: number, rings = RINGS) {
+/** The pieces of a town in their pools: what is built, when, and which level of each is drawn. The rings pull in when the pieces in view would cost more than `update` allows them (#247, #250). */
+export function createChunks(pools: Pool[], near: number, mid: number, rings = RINGS) {
   const recs = new Map<string, Rec>();
   let ring = 0, changed = false;
   let plan: Generator<void, Piece[]> | null = null;
@@ -164,7 +165,10 @@ export function createChunks(pools: Pool[], near: number, mid: number, packed: n
     for (const l of gone.values()) free(l);
   }
 
-  /** Build what is missing until `ms` have passed (at least one thing): changed pieces first, then the middle and far levels, then the near one; nearest first, in view first. */
+  /**
+   * Build what is missing until `ms` have passed (at least one thing): changed pieces first, then each piece's wanted level and the other middle and far ones, then the near one; nearest first, in view first.
+   * `opening` (an empty map): every far level and the middle ones within their ring, so the first picture can already leave the back of a large town at the far level (#247: it was all drawn at the middle one until built).
+   */
   function work(ms: number, opening = false): void {
     const end = performance.now() + ms;
     if (plan) {
@@ -178,7 +182,7 @@ export function createChunks(pools: Pool[], near: number, mid: number, packed: n
     for (const r of recs.values()) {
       const t = wantTier(r, ring), d = seen ? r.p.box.distanceToPoint(eye) + (frustum.intersectsBox(r.p.box) ? 0 : 1000) : 0;
       if (r.stale) queue.push([d - 1e6, r, t]);
-      for (const l of (opening ? [1] : [1, 2]) as (1 | 2)[]) if (!r.levels[l] && !(r.stale && l === t)) queue.push([d + l * 1e4, r, l]);
+      for (const l of (opening && t === 2 ? [2] : [1, 2]) as (1 | 2)[]) if (!r.levels[l] && !(r.stale && l === t)) queue.push([d + (l === t ? 0 : l * 1e4), r, l]);
       if (t === 0 && !r.levels[0] && !r.stale) queue.push([d, r, 0]);
     }
     queue.sort((a, b) => a[0] - b[0]);
@@ -189,18 +193,17 @@ export function createChunks(pools: Pool[], near: number, mid: number, packed: n
   }
 
   /** Choose each piece's level and rewrite the pools' indices if anything changed. */
-  function select(): void {
+  function select(allow: number): void {
     const cost = (k: number) => {
       let n = 0;
       for (const r of recs.values()) {
         if (!frustum.intersectsBox(r.p.box)) continue;
-        const t = wantTier(r, k), l = r.levels[t] ?? r.levels[1];
+        const t = wantTier(r, k), l = r.levels[t] ?? r.levels[1] ?? r.levels[2];
         for (const s of l ?? []) if (s) n += s.count * (t === 0 && !r.levels[0] ? 3.5 : 1);
       }
       return n / 3;
     };
-    while (ring < rings.length - 1 && cost(ring) > packed) ring++;
-    while (ring > 0 && cost(ring - 1) < packed * 0.9) ring--; // (the gap keeps it from flickering)
+    ring = chooseRing(ring, rings.length, cost, allow);
     for (const r of recs.values()) {
       r.tier = wantTier(r, ring);
       // (the near level of a piece far off is let go)
@@ -226,11 +229,14 @@ export function createChunks(pools: Pool[], near: number, mid: number, packed: n
       // (onto an empty map only the middle level at once: the far one, and the near one, follow over the next frames)
       if (recs.size) work(AT_EDIT); else work(Infinity, true);
     },
-    update(at: Vector3, view: Frustum): void {
+    /** `allow`: the triangles the pieces may take of this picture (render/budget.ts). */
+    update(at: Vector3, view: Frustum, allow: number): void {
       eye.copy(at); frustum.copy(view); seen = true;
       work(FRAME);
-      select();
+      select(allow);
     },
+    /** Triangles of the pieces as drawn. */
+    get triangles(): number { let n = 0; for (const p of pools) n += p.triangles; return n; },
     /** Is anything still to be built for the view? (tests and screenshots) */
     get pending(): number {
       let n = plan ? 1 : 0;

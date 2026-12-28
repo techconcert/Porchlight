@@ -20,6 +20,7 @@ import { createLevelPicker } from './ui/levels';
 import { createTubeClearance, createTubeView } from './render/tubes';
 import { warmDraw } from './render/standins';
 import { createDomeView } from './render/domes';
+import { BUDGET, createPeak } from './render/budget';
 import { createShellView } from './render/shells';
 import { clearGenerated, generateTown } from './town/generate';
 import { createClockPanel } from './ui/clock';
@@ -596,6 +597,8 @@ let uncover = intro?.done;
 let arrival: ReturnType<typeof createArrival> | null = null;
 intro?.progress(); // (the town is built)
 let propRings = 1;
+/** (#247) Highest of the last frames: the whole picture, and what in it the buildings' pieces cannot give up. */
+const totalPeak = createPeak(), restPeak = createPeak();
 let lastNow = 0, ringTown: unknown = null, ringVersion = -1, warm = 0; // 0 shaders not asked for, 1 compiling, 2 ready
 /** The town whose building shaders have been asked for, and its stand-ins until the frame that warm-draws them and the whole scene (a new map brings a new town). */
 let warmTown: typeof w.town | null = null, standIns: Group | null = null;
@@ -662,8 +665,11 @@ view.renderer.setAnimationLoop((now) => {
   tubesView.setLight(1 - light.night);
   skyBridges.sync(w.grid, w.occ, w.town.version);
   skyBridges.setNight(light.home);
-  if (domesView) { domesView.sync(w.grid, w.occ, w.town.version); domesView.update(view.camera); }
-  if (shellsView) { shellsView.sync(w.grid, w.occ); shellsView.update(view.camera, light.home); }
+  // (#247) the last picture, read before the pieces are chosen again
+  const drawn = view.renderer.info.render.triangles, total = totalPeak(drawn);
+  const allow = BUDGET - restPeak(drawn - (domesView?.triangles ?? 0) - (shellsView?.triangles ?? 0));
+  if (domesView) { domesView.sync(w.grid, w.occ, w.town.version); domesView.update(view.camera, allow); }
+  if (shellsView) { shellsView.sync(w.grid, w.occ); shellsView.update(view.camera, light.home, allow); }
   village.update(view.camera.position, now / 1000, { town: w.town, hour: clock.hour, season });
   sitesView.update(view.camera.position, season, clock.hour);
   if (quality.levers.crowd === 1) figures.draw(w.peds.walkers.values(), w.peds.outdoors.outings, w.peds.strolls.walkers, events.guests, w.peds.crew.workers, w.peds.around.list);
@@ -684,8 +690,7 @@ view.renderer.setAnimationLoop((now) => {
   wild.draw(w.wildlife);
   if (quality.levers.crowd < 1) for (const m of wild.group.children as InstancedMesh[]) m.count = Math.ceil(m.count * quality.levers.crowd);
   // (#247) a picture near the triangle limit draws its trees and yards in less detail from a little closer; back to full once there is room again
-  const drawn = view.renderer.info.render.triangles;
-  if (drawn > 970_000) propRings = propRings === 1 ? 0.7 : 0.5; else if (drawn < 780_000) propRings = 1;
+  if (drawn > 970_000) propRings = propRings === 1 ? 0.7 : 0.5; else if (total < 780_000) propRings = 1; // (the peak: a frame that skips the shadow pass is not room)
   props.update(view.camera.position.x, view.camera.position.y, view.camera.position.z, propRings);
   props.setNight(light.home);
   beachFinds.update(dtMs / 1000, now / 1000); // (#81)
