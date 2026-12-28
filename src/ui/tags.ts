@@ -4,6 +4,7 @@ import type { Building } from '../town/buildings';
 import { NAME_MAX, cleanName, entryOf, setEntry, storyOf } from '../town/names';
 import type { World } from '../world';
 import { showNote } from './finds';
+import { clearSpot } from './layout';
 import { addCss, button, closeSheet, el, openSheet, uiVars } from './sheet';
 
 /** Where there is no hover (touch), the name stays this long after the finger lifts. */
@@ -56,8 +57,8 @@ export function createTags({ colours, world, hour, changed }: Options) {
     name.textContent = nameOf(home);
     story.textContent = storyOf(world().peds, home, hour());
     tip.hidden = false;
-    const r = tip.getBoundingClientRect(), x = Math.min(px + 16, window.innerWidth - r.width - 8), y = py - r.height - 14;
-    tip.style.transform = `translate(${Math.max(8, x)}px, ${y > 8 ? y : py + 20}px)`;
+    const r = tip.getBoundingClientRect(), y = py - r.height - 14, [x, top] = clearSpot(tip, px + 16, y > 8 ? y : py + 20, r.width, r.height);
+    tip.style.transform = `translate(${x}px, ${top}px)`;
   }
 
   /** The card for the building(s) at vertex v: a sign list for a shop, a name field for a home. */

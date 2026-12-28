@@ -72,7 +72,7 @@ body #skypanel { right: max(12px, var(--sar)); }
 
 /* Phone on its side. A short desktop window is not one (pointer: coarse). */
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
-  body #tools { left: max(8px, var(--sal)); bottom: auto; top: 50%; transform: translateY(-50%); grid-template-columns: repeat(2, 56px); }
+  body #tools { left: max(8px, var(--sal)); right: auto; bottom: auto; top: 50%; transform: translateY(-50%); grid-template-columns: repeat(2, 56px); }
   body #colours, body #levels, body #proptray { left: auto; right: max(8px, var(--sar)); top: calc(max(8px, var(--sat)) + 60px); bottom: auto; transform: none; box-sizing: border-box; max-height: calc(100dvh - max(8px, var(--sat)) - 68px - var(--sab)); overflow-y: auto; scrollbar-width: none; border-radius: 24px; }
   body #colours { display: grid; grid-template-columns: repeat(2, 44px); gap: 0; padding: 4px; }
   body #colours button#tagbtn { margin: 0; }
@@ -85,6 +85,8 @@ body #skypanel { right: max(12px, var(--sar)); }
   /* It ends short of the clock row (254 px with the menu button), on the narrowest phones too; its lines wrap. */
   body #follow { box-sizing: border-box; max-width: min(300px, calc(100vw - 142px - max(8px, var(--sal)) - max(8px, var(--sar)) - 262px)); }
   #follow > div { min-width: 0; }
+  /* A note keeps to the gap between the two side columns (ui/layout.ts clearSpot finds its place there). */
+  body #note { top: 68px; bottom: auto; max-width: calc(100vw - 300px - var(--sal) - var(--sar)); border-radius: 22px; }
   body #follow small { white-space: normal; }
   body #photobar { bottom: calc(max(8px, var(--sab)) + var(--kb, 0px)); }
   /* Sheets, the menu and the weather panel open at the side. */

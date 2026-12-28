@@ -2,6 +2,7 @@
 import { theme } from '../theme';
 import { KEEP_KINDS, FIND_KINDS, type KeepKind } from '../theme/finds';
 import type { Collection } from '../town/finds';
+import { clearSpot } from './layout';
 import { addCss, el, openSheet, uiVars } from './sheet';
 
 const NOTE_MS = 3200;
@@ -25,6 +26,11 @@ export function showNote(text: string): void {
     document.body.appendChild(noteEl);
   }
   noteEl.textContent = text;
+  // Where the style sheet puts it, unless a panel is there (a phone held sideways has its bars at the sides and top).
+  const s = noteEl.style;
+  s.left = s.top = s.bottom = s.transform = '';
+  const r = noteEl.getBoundingClientRect(), [x, y] = clearSpot(noteEl, r.left, r.top, r.width, r.height);
+  if (Math.abs(x - r.left) > 1 || Math.abs(y - r.top) > 1) { s.left = `${x}px`; s.top = `${y}px`; s.bottom = 'auto'; s.transform = 'none'; }
   noteEl.style.opacity = '1';
   window.clearTimeout(noteTimer);
   noteTimer = window.setTimeout(() => { noteEl!.style.opacity = '0'; }, NOTE_MS);

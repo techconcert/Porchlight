@@ -42,6 +42,14 @@ export const LAYOUT = () => {
     if (off(r)) out.push(`${s} button "${b.textContent || b.title}" off screen`);
     else if (!hit || !(b === hit || b.contains(hit))) out.push(`${s} button "${b.textContent || b.title}" covered by ${hit?.id || hit?.tagName}`);
   }
+  // (the name label and the notes take no taps, but must not lie over the panels)
+  for (const s of ['#tagtip', '#note']) {
+    const e = document.querySelector(s);
+    if (over || !e || !shown(e)) continue;
+    const a = e.getBoundingClientRect();
+    if (off(a)) out.push(`${s} off screen [${a.left | 0},${a.top | 0},${a.right | 0},${a.bottom | 0}]`);
+    for (const [p, q] of [...panels, ...(s === '#tagtip' ? [['#note', document.querySelector('#note')]] : [])].filter(([, q]) => q && shown(q))) { const b = q.getBoundingClientRect(); if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2) out.push(`${s} overlaps ${p}`); }
+  }
   if (document.documentElement.scrollWidth > vw + 1) out.push('page scrolls sideways');
   if ([...document.querySelectorAll('button')].some((b) => /undo/i.test(b.textContent + b.title))) out.push('an undo button appeared: add it to this script');
   return out;

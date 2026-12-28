@@ -517,6 +517,8 @@ async function session(browser, base, tester, world, round, at = {}) {
       }
       await clear();
       if (await page.locator('#tagbtn').isVisible() && (await page.locator('#tagbtn').getAttribute('aria-pressed')) === 'true') await press('#tagbtn');
+      // (the name label itself: the pointer on the named house, a finger's tap with the paint tool)
+      if (hit) { await (setup.touch ? tap(hit[1], hit[2]) : page.mouse.move(hit[1], hit[2])); await frames(2); await layout('name label'); }
     },
     async camera() {
       const k = rng.int(4), cx = setup.width / 2, cy = setup.height / 2, n = await built();
@@ -964,6 +966,8 @@ async function selftest(browser, base) {
     }, leak));
   }
   await prove('cut text', /cut-text: cut text/, text(false), inPage(() => { const e = document.querySelector('#tools span'); e.style.cssText += ';display:block;width:6px;overflow:hidden;white-space:nowrap'; }));
+  const panels = async (t) => (await t.page.evaluate(LAYOUT)).map((l) => ['layout', l]);
+  await prove('label over a panel', /layout: #note overlaps #tools/, panels, inPage(() => { const n = document.body.appendChild(document.createElement('div')), r = document.querySelector('#tools').getBoundingClientRect(); n.id = 'note'; n.style.cssText = `position:fixed;left:${r.left}px;top:${r.top}px;width:80px;height:30px`; n.textContent = 'x'; }));
   await prove('small target', /small-target: small target/, text(true), inPage(() => { const s = document.createElement('style'); s.textContent = 'body #tools button { min-width: 0 !important; width: 20px !important; min-height: 0 !important; height: 20px !important; }'; document.head.appendChild(s); }), true);
   await prove('freeze frames', /freeze: no frames/, (t) => freezeFindings(t.page, 8000), inPage(() => window.porchlight.renderer.setAnimationLoop(null)));
   await prove('freeze clock', /freeze: the clock/, (t) => freezeFindings(t.page, 8000), inPage(() => { Object.defineProperty(window.porchlight.clock, 'hour', { configurable: true, get: () => 12, set: () => {} }); }));
