@@ -90,6 +90,9 @@ const INIT = ([weather, season, blocked]) => {
   try { if (!localStorage.getItem('porchlight.weather')) localStorage.setItem('porchlight.weather', weather); if (!localStorage.getItem('porchlight.season')) localStorage.setItem('porchlight.season', season); } catch { /* */ }
 };
 
+/** In the page: GL draws are on while the next click is handled, and off again after it. */
+const drawNextClick = () => addEventListener('click', () => { window.__draw = true; setTimeout(() => { window.__draw = false; }); }, { capture: true, once: true });
+
 /** In the page: cut text and (by touch) small targets on the panels that are up. */
 const TEXT = (touch) => {
   const out = [], vw = innerWidth, vh = innerHeight;
@@ -185,6 +188,7 @@ const pickFindings = async (page) => {
       const top = new T.Raycaster(new T.Vector3(x, y + 20, z), new T.Vector3(0, -1, 0)).intersectObject(P.town.group, true)[0] ?? (P.shells && new T.Raycaster(new T.Vector3(x, y + 20, z), new T.Vector3(0, -1, 0)).intersectObject(P.shells.pickMesh, true)[0]);
       if (top) y = new URLSearchParams(location.search).get('world') === 'wildwood' ? top.point.y : Math.max(y, top.point.y);
       if (place) { view.follow.on = false; view.controls.target.set(x, y, z); view.camera.position.set(x, y + 6, z + 6); view.controls.update(); }
+      if (place) return null;
       view.camera.updateMatrixWorld();
       const dom = view.renderer.domElement, r = dom.getBoundingClientRect(), ray = new T.Raycaster();
       const pixel = (h) => { const p = new P.V3(x, h, z).project(view.camera); return [Math.round(((p.x + 1) / 2) * r.width + r.left), Math.round(((1 - p.y) / 2) * r.height + r.top)]; };
@@ -432,11 +436,11 @@ async function session(browser, base, tester, world, round, at = {}) {
     if (!hit) return -1;
     const [v, x, y] = hit, before = await cellState(v);
     const eats = await ev(([x, y]) => { const P = window.porchlight; return P.follow.key >= 0 || P.stories.list.some((s) => { const p = new P.V3(s.x, s.y + 0.25, s.z).project(P.view.camera), r = P.renderer.domElement.getBoundingClientRect(); return Math.hypot(((p.x + 1) / 2) * r.width + r.left - x, ((1 - p.y) / 2) * r.height + r.top - y) < 60; }); }, [x, y]); // (a tap there plays a scene or ends a follow)
+    const all = check ? await ev(CELLS) : '';
     await (remove ? removeAt : tap)(x, y);
     await frames(1);
     const followed = await ev(() => window.porchlight.follow.key >= 0); // (a finger follows a resident from a little further than AIM keeps clear)
     if (check && !eats && !followed && (await cellState(v)) === before) {
-    const all = check ? await ev(CELLS) : '';
       await page.waitForTimeout(400); await frames(2);
       if ((await cellState(v)) === before) {
         const was = all.split(';'), other = (await ev(CELLS)).split(';').flatMap((c, u) => (c === was[u] ? [] : [u])); // (a tap that built elsewhere is another matter than one that did nothing)
@@ -560,7 +564,14 @@ async function session(browser, base, tester, world, round, at = {}) {
       for (let i = 0; i < 2; i++) { const k = rng.int(n - 2); await press(`#photobar .row button >> nth=${k}`); }
       await layout('photo mode');
       if (rng() < 0.3) await tap(setup.width / 2, setup.height / 3);
-      if (rng() < 0.15 && tester.group !== 'breaker') { await ev(() => { window.__draw = true; }); const d = page.waitForEvent('download', { timeout: 60000 }).catch(() => null); await page.locator('#photobar .row button').nth(n - 2).click({ timeout: 45000 }); if (!(await d)) await find('photo-save', 'Save gave no picture', ''); await ev(() => { window.__draw = false; }); }
+      if (rng() < 0.15 && tester.group !== 'breaker') {
+        // (the picture is drawn inside the click, so only that is drawn: see `towns`. An undrawn canvas still saves, as a blank PNG of about 0.02 bytes a pixel against 0.6)
+        await ev(drawNextClick);
+        const d = page.waitForEvent('download', { timeout: 60000 }).catch(() => null);
+        await page.locator('#photobar .row button').nth(n - 2).click({ timeout: 45000 });
+        const file = await (await d)?.path(), png = file ? readFileSync(file) : null, perPixel = png ? png.length / (png.readUInt32BE(16) * png.readUInt32BE(20)) : 0;
+        if (perPixel < 0.08) await find('photo-save', png ? 'Save gave a blank picture' : 'Save gave no picture', png ? `${png.length} bytes, ${perPixel.toFixed(3)} a pixel` : '');
+      }
       await clear();
     },
     async menu() {
@@ -627,7 +638,7 @@ async function session(browser, base, tester, world, round, at = {}) {
       await menu('towns');
       const acts = await page.locator('#sheet .acts button').count();
       // (the thumbnail is read from a draw made inside the click. Drawing left on all the time, a 1920x1080 software frame takes seconds and the click itself ran past its 30 s)
-      await ev(() => addEventListener('click', () => { window.__draw = true; setTimeout(() => { window.__draw = false; }); }, { capture: true, once: true }));
+      await ev(drawNextClick);
       await press(`#sheet .acts button >> nth=${acts > 1 ? rng.int(2) : 0}`);
       await page.waitForFunction(() => document.querySelector('#sheet [role="status"]')?.textContent, null, { timeout: 15000 }).catch(() => find('towns', 'saving said nothing', ''));
       const rows = await page.locator('#sheet .towns li:has(input)').count();
@@ -930,6 +941,8 @@ async function selftest(browser, base) {
   const text = (touch) => (t) => textFindings(t.page, touch, 'selftest');
 
   await prove('pick', /pick: the pointer/, (t) => pickFindings(t.page), inPage(() => window.porchlight.view.scene.traverse((o) => { o.raycast = () => {}; })));
+  // (the game's own ray sees only the ground and the shore, as in #258; the check aims with rays of its own)
+  await prove('pick through', /pick: the pointer/, (t) => pickFindings(t.page), inPage(() => { const { ray } = window.porchlight, run = ray.intersectObjects; ray.intersectObjects = (objects, deep) => run.call(ray, objects.slice(0, 2), deep); }));
   await prove('stuck', /stuck: resident/, (t) => stuckFindings(t.page), morning(() => { const P = window.porchlight; P.peds.update = () => {}; P.traffic.update = () => {}; }));
   await prove('NaN', /nan: NaN/, town, inPage(() => { const P = window.porchlight; P.town.flush(); let done = false; P.view.scene.traverse((o) => { const a = o.geometry?.attributes?.position; if (!done && o.isMesh && a?.array instanceof Float32Array && a.count) { a.array[0] = NaN; done = true; } }); }));
   await prove('off-ground resident', /off-ground: resident/, town, inPage(() => { const P = window.porchlight, run = P.peds.update.bind(P.peds); P.peds.update = (...a) => { run(...a); for (const w of P.peds.walkers.values()) if (w.state === 'walk') { w.x = 500; w.y = 500; } }; }));
@@ -945,8 +958,6 @@ async function selftest(browser, base) {
           if (leak === 'geometries') { const m = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.01, 0.01), new THREE.MeshBasicMaterial()); m.frustumCulled = false; P.view.scene.add(m); }
           if (leak === 'textures') { const x = new THREE.DataTexture(new Uint8Array(4), 1, 1); x.needsUpdate = true; P.renderer.initTexture(x); }
         }
-  // (the game's own ray sees only the ground and the shore, as in #258; the check aims with rays of its own)
-  await prove('pick through', /pick: the pointer/, (t) => pickFindings(t.page), inPage(() => { const { ray } = window.porchlight, run = ray.intersectObjects; ray.intersectObjects = (objects, deep) => run.call(ray, objects.slice(0, 2), deep); }));
         return out;
       };
     }, leak));
