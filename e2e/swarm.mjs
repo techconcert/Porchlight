@@ -38,11 +38,25 @@ function report() {
   table('world', (r) => r.world, WORLDS);
   table('group', (r) => r.group, [...new Set(TESTERS.map((t) => t.group))]);
   const by = new Map();
-  for (const r of all) for (const f of r.findings) { const k = `${f.kind} | ${f.sig}`; const g = by.get(k) ?? by.set(k, { n: 0, worlds: new Set(), ex: null }).get(k); g.n++; g.worlds.add(r.world); g.ex ??= { r, f }; }
-  console.log(`\n${by.size} finding signatures (sessions, worlds, example)`);
+  for (const r of all) for (const f of r.findings) { const k = `${f.kind} | ${f.sig}`; const g = by.get(k) ?? by.set(k, { n: 0, worlds: new Set(), last: 0, ex: null }).get(k); g.n++; g.worlds.add(r.world); g.last = Math.max(g.last, r.round); g.ex ??= { r, f }; }
+  const kinds = new Map();
+  for (const r of all) for (const kind of new Set(r.findings.map((f) => f.kind))) { const g = kinds.get(kind) ?? kinds.set(kind, { n: 0, sigs: new Set(), last: 0 }).get(kind); g.n++; g.last = Math.max(g.last, r.round); for (const f of r.findings) if (f.kind === kind) g.sigs.add(f.sig); }
+  console.log(`\n${'finding kind'.padEnd(16)} sessions  distinct  last round`);
+  for (const [kind, g] of [...kinds].sort((a, b) => b[1].n - a[1].n)) console.log(`${kind.padEnd(16)} ${String(g.n).padStart(8)} ${String(g.sigs.size).padStart(9)} ${String(g.last).padStart(11)}`);
+  console.log(`\nworst triangles (limit ${LIMITS.triangles})`);
+  for (const [name, is] of [['dense towns', (r) => r.setup.town === 'dense'], ['other towns', (r) => r.setup.town !== 'dense']]) {
+    const w = all.filter((r) => is(r) && r.metrics.triangles).sort((a, b) => b.metrics.triangles - a.metrics.triangles)[0];
+    if (w) console.log(`${name.padEnd(12)} ${String(w.metrics.triangles).padStart(8)}  ${w.world}, ${w.setup.town} town: TESTER=${w.tester} WORLD=${w.world} ROUND=${w.round}`);
+  }
+  console.log(`\n${'load time'.padEnd(12)} median s  worst s`);
+  for (const world of WORLDS) {
+    const l = all.filter((r) => r.world === world && r.metrics.load !== undefined).map((r) => r.metrics.load).sort((a, b) => a - b);
+    if (l.length) console.log(`${world.padEnd(12)} ${((l[(l.length - 1) >> 1] + l[l.length >> 1]) / 2).toFixed(1).padStart(8)} ${l.at(-1).toFixed(1).padStart(8)}`);
+  }
+  console.log(`\n${by.size} finding signatures (sessions, worlds, last round, example)`);
   for (const [k, g] of [...by].sort((a, b) => b[1].n - a[1].n)) {
     const { r, f } = g.ex;
-    console.log(`\n${g.n}x ${k}\n    worlds: ${[...g.worlds].join(' ')}\n    replay: TESTER=${r.tester} WORLD=${r.world} ROUND=${r.round} node e2e/swarm.mjs   (after: ${f.after})\n    detail: ${f.detail.slice(0, 300)}\n    picture: ${f.picture ?? r.pictures?.[0] ?? '-'}`);
+    console.log(`\n${g.n}x ${k}\n    worlds: ${[...g.worlds].join(' ')}\n    last round: ${g.last}\n    replay: TESTER=${r.tester} WORLD=${r.world} ROUND=${r.round} node e2e/swarm.mjs   (after: ${f.after})\n    detail: ${f.detail.slice(0, 300)}\n    picture: ${f.picture ?? r.pictures?.[0] ?? '-'}`);
   }
 }
 
