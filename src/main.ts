@@ -70,7 +70,7 @@ import { seasonAt } from './town/season';
 import { createBeach } from './beach';
 // R7 #82 ferry
 import { createFerry } from './render/ferry';
-import { showNote } from './ui/finds';
+import { hideNote, showNote } from './ui/finds';
 // R7 keepsakes (#74)
 import { createTags } from './ui/tags';
 import { pruneEntries } from './town/names';
@@ -442,7 +442,7 @@ function refreshHover() {
     if (toolbar.tool === 'lower' && w.grid.terrain[hovered] !== 0) return view.setHover(-1, 0);
     return view.setHover(hovered, g, g + 0.14);
   }
-  if (toolbar.tool === 'props') return view.setHover(show?.canAdd(hovered, propTray.index) ? hovered : -1, 0, 0.12, true);
+  if (toolbar.tool === 'props') return previewProp(hovered);
   if (toolbar.tool === 'demolish' && show?.at(hovered)) return view.setHover(hovered, 0, 0.12, true);
   if (toolbar.tool === 'field') return view.setHover(fieldAt(hovered) ? hovered : -1, 0, 0.12, true);
   if (toolbar.tool === 'tree') return view.setHover(treeAt(hovered) ? hovered : -1, 0, 0.12, true); // warm where a tree can go, nothing where it cannot
@@ -459,6 +459,21 @@ function refreshHover() {
   if (flat) view.setHover(hovered, 0, 0.12, true);
   // Adding tints the storey under the new one too: the roof alone was too little to see from the play view.
   else view.setHover(hovered, g + Math.max(0, top - (toolbar.tool === 'demolish' ? 1 : 2)) * FLOOR_HEIGHT, g + (top + (toolbar.tool === 'demolish' && top === f ? theme().build.roofRise : 0)) * FLOOR_HEIGHT);
+}
+
+/** Story props: the glow shows the plot the prop will go to (the one under the pointer, or one close by); red with the reason where it cannot. */
+let refusal = '';
+function previewProp(v: number) {
+  if (!show || show.at(v)) return view.setHover(-1, 0); // (a standing prop is in sight by itself)
+  const at = show.near(v, propTray.index);
+  hideNote(refusal);
+  refusal = '';
+  if (at < 0) {
+    show.canAdd(v, propTray.index, (reason) => { refusal = reason; });
+    view.setHoverColor(true);
+    showNote(refusal);
+  }
+  view.setHover(at < 0 ? v : at, 0, 0.12, true);
 }
 
 /** Birds near an edit take off. */
@@ -565,7 +580,9 @@ attachPointer({
     if (tool === 'paint' && tags.active) return tags.edit(v);
     if (tool === 'paint') { if (occ.floors(v) > 0) { w.town.paintBuilding(v, colours.family); sound.chime('paint'); share.changed(); } return refreshHover(); }
     if (tool === 'props') {
-      if (show?.add(v, propTray.index)) { sound.chime('tree'); refreshProps(); }
+      const at = show?.near(v, propTray.index) ?? -1;
+      if (at >= 0 && show!.add(at, propTray.index)) { sound.chime('tree'); refreshProps(); }
+      else hovered = v; // (a touch has no hover: a refused tap still shows its red plot and reason)
       return refreshHover();
     }
     if (tool === 'field') {

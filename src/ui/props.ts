@@ -1,6 +1,13 @@
 import { theme } from '../theme';
 import { uiVars } from './sheet';
+import { showNote } from './finds';
+import type { StoryProp } from '../theme/stories';
 
+
+const WHERE = { grass: 'on open ground', land: 'on open ground', water: 'on open water', stream: 'on a river', beach: 'near the shore', edge: "at the water's edge", slope: 'on a slope' } as const;
+const NEAR = { walk: 'road', home: 'house', tree: 'tree', rock: 'rock or slope' } as const;
+/** Where a prop can go, in a few words. */
+const needs = (p: StoryProp): string => `goes ${WHERE[p.where]}${p.near ? `, close to a ${NEAR[p.near]}` : ''}`;
 
 /** Story prop tray (R15 #220): the world's five props as icon and word, above the toolbar while the Props tool is chosen (the look of ui/levels.ts). No element in a world without stories. */
 export function createPropTray(parent: HTMLElement, onChange: () => void = () => {}) {
@@ -18,7 +25,7 @@ export function createPropTray(parent: HTMLElement, onChange: () => void = () =>
     current = Math.min(Math.max(i, 0), props.length - 1);
     buttons.forEach((b, k) => { b.setAttribute('aria-pressed', String(k === current)); });
   };
-  const select = (i: number) => { apply(i); onChange(); };
+  const select = (i: number) => { apply(i); onChange(); const p = props[current]!; showNote(`${p.label}: ${needs(p)}`); }; // (said before the first tap: a finger has no hover)
   props.forEach((p, i) => {
     const b = document.createElement('button');
     b.type = 'button';

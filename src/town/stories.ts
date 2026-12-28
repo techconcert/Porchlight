@@ -81,14 +81,30 @@ function free(l: StoryLand, v: number, where: StoryProp['where']): boolean {
   if (where === 'stream') return occ.hasRiver(v) && !occ.hasRoad(v);
   return occ.buildable(v) && occ.ground(v) === 0;
 }
+const NEAR = { walk: 'road', home: 'house', tree: 'tree', rock: 'rock or slope' } as const;
+const CROWDED = 'Too hemmed in here';
+/** Why `free` said no. */
+function unfree(l: StoryLand, v: number, where: StoryProp['where']): string {
+  const { grid, occ } = l;
+  if (grid.boundary[v]) return 'Too near the edge of the map';
+  if (occ.floors(v) > 0) return 'A building stands here';
+  if (l.planted.has(v)) return 'A tree stands here';
+  if (where === 'water') return grid.terrain[v] === LAND ? 'Needs open water' : 'Not on a pier or road';
+  if (occ.hasRoad(v) || occ.hasPier(v)) return 'Not on a road';
+  if (where === 'stream') return 'Needs a river';
+  if (grid.terrain[v] !== LAND) return 'Needs dry land';
+  return occ.hasRiver(v) ? 'Not in a river' : 'Needs open ground';
+}
 /** May the prop stand at v? Null when not. `taken`: vertices under other props. A prop already standing stays when what it was near has gone, or when every entry is built on (it rests). */
-export function spotAt(l: StoryLand, v: number, prop: StoryProp, taken: ReadonlySet<number> = new Set(), standing = false): Spot | null {
-  const { grid, occ, nbrs } = l, P = grid.positions;
-  if (v < 0 || v >= grid.vertexCount || taken.has(v) || !free(l, v, prop.where)) return null;
-  if (prop.where === 'water' && nbrs[v]!.some((u) => grid.terrain[u] === LAND)) return null; // (open water: beside the shore the sand stands above it)
-  if (prop.where === 'beach' && within(nbrs, v, 2, (u) => grid.terrain[u] !== LAND) < 0) return null;
-  if (prop.where === 'edge' && !nbrs[v]!.some((u) => grid.terrain[u] !== LAND || grid.boundary[u])) return null;
-  if (prop.where === 'slope' && !nbrs[v]!.some((u) => occ.groundY(u) !== occ.groundY(v))) return null;
+export function spotAt(l: StoryLand, v: number, prop: StoryProp, taken: ReadonlySet<number> = new Set(), standing = false, why?: (reason: string) => void): Spot | null {
+  const { grid, occ, nbrs } = l, P = grid.positions, no = (reason: string): null => { why?.(reason); return null; };
+  if (v < 0 || v >= grid.vertexCount) return null;
+  if (taken.has(v)) return no('Another prop stands here');
+  if (!free(l, v, prop.where)) return no(unfree(l, v, prop.where));
+  if (prop.where === 'water' && nbrs[v]!.some((u) => grid.terrain[u] === LAND)) return no('Needs open water, away from the shore'); // (open water: beside the shore the sand stands above it)
+  if (prop.where === 'beach' && within(nbrs, v, 2, (u) => grid.terrain[u] !== LAND) < 0) return no('Needs the shore close by');
+  if (prop.where === 'edge' && !nbrs[v]!.some((u) => grid.terrain[u] !== LAND || grid.boundary[u])) return no("Needs to stand at the water's edge");
+  if (prop.where === 'slope' && !nbrs[v]!.some((u) => occ.groundY(u) !== occ.groundY(v))) return no('Needs a slope');
   const cells = [v];
   let x = P[v * 2]!, z = -P[v * 2 + 1]!;
   let axis: Point | null = null;
@@ -96,7 +112,7 @@ export function spotAt(l: StoryLand, v: number, prop: StoryProp, taken: Readonly
     // the neighbour most nearly across the view, so that what passes between the two ends is seen from the side
     const across = (n: number): number => Math.abs(P[n * 2]! - x) / Math.hypot(P[n * 2]! - x, P[n * 2 + 1]! + z);
     const u = nbrs[v]!.filter((n) => !taken.has(n) && free(l, n, prop.where)).sort((a, b) => across(b) - across(a))[0];
-    if (u === undefined) return null;
+    if (u === undefined) return no('Needs two free plots side by side');
     cells.push(u);
     axis = [P[u * 2]! - x, -P[u * 2 + 1]! - z];
     x += axis[0] / 2; z += axis[1] / 2;
@@ -111,7 +127,7 @@ export function spotAt(l: StoryLand, v: number, prop: StoryProp, taken: Readonly
     const r = l.rocks?.find((o) => { const d = Math.hypot(o.x - x, -o.y - z); return d > CLEARED && d < ROCK_REACH; });
     near = r ? [r.x, -r.y] : vertex((u) => grid.terrain[u] === LAND && occ.groundY(u) !== occ.groundY(v));
   }
-  if (prop.near && !near && !standing) return null;
+  if (prop.near && !near && !standing) return no(`Needs a ${NEAR[prop.near]} close by`);
   let yaw = near ? Math.atan2(near[0] - x, near[1] - z) + (prop.face === 'away' ? Math.PI : 0) : 0; // (otherwise the default view)
   // (a front turned away is still kept toward the default view, or a cave's mouth is seen edge on)
   if (prop.face === 'away') yaw = Math.max(-0.6, Math.min(0.6, Math.atan2(Math.sin(yaw), Math.cos(yaw))));
@@ -127,11 +143,11 @@ export function spotAt(l: StoryLand, v: number, prop: StoryProp, taken: Readonly
   }
   if (prop.where === 'edge' && grid.islands) { // out to the real rim, so that what reaches forward hangs over the open sky
     const rim = islandRim(grid, x, z);
-    if (!rim) return null;
+    if (!rim) return no("Needs to stand at the water's edge");
     ({ x, z, yaw } = rim);
     for (const k of [0, 0.9]) { // (a tap on the prop finds it)
       const u = locateVertex(grid, x + Math.sin(yaw) * k, -(z + Math.cos(yaw) * k));
-      if (u >= 0 && !cells.includes(u)) { if (taken.has(u) || occ.floors(u) > 0) return null; cells.push(u); }
+      if (u >= 0 && !cells.includes(u)) { if (taken.has(u) || occ.floors(u) > 0) return no(CROWDED); cells.push(u); }
     }
   }
   if (axis) { // two cells: the stage's x axis runs along them, the front to the nearer side
@@ -148,7 +164,7 @@ export function spotAt(l: StoryLand, v: number, prop: StoryProp, taken: Readonly
     return true;
   };
   const entry = ENTRIES.find(clear) ?? null;
-  return entry === null && !standing ? null : { x, z, yaw, entry, cells };
+  return entry === null && !standing ? no(CROWDED) : { x, z, yaw, entry, cells };
 }
 /** How far towards the default camera (+z, about three cells) a building hides a stage, and half the width that is watched. */
 const SIGHT = 5.5, SIGHT_HALF = 1.6;
@@ -342,14 +358,29 @@ export class StoryShow {
       order = [left, ...order.filter((v) => v !== left)];
     }
   }
-  /** Where prop i could be put, or null. */
-  canAdd(v: number, i: number): Spot | null {
-    const p = this.props[i], taken = new Set([...this.standing.values()].flatMap((s) => s.spot.cells));
-    if (!p || this.list.size >= MAX_STORIES || this.list.has(v) || !spotAt(this.land, v, p, taken)) return null;
+  /** Where prop i could be put, or null (`why` is then told what is in the way). */
+  canAdd(v: number, i: number, why?: (reason: string) => void): Spot | null {
+    const p = this.props[i], taken = new Set([...this.standing.values()].flatMap((s) => s.spot.cells)), no = (reason: string): null => { why?.(reason); return null; };
+    if (!p) return null;
+    if (this.list.size >= MAX_STORIES) return no('No room for more props: take one down first');
+    if (this.list.has(v)) return no('Another prop stands here');
+    if (!spotAt(this.land, v, p, taken, false, why)) return null;
     const after = this.layout(new Map([...this.list, [v, i]]));
     const s = after.get(v);
     // (and none of those standing is crowded out. What the prop covers is asked only when it is put up, not of one already standing: older codes hold props that would no longer fit)
-    return s && [...after.values()].every((o) => o) && !fouls(this.land, s, p) ? s : null;
+    if (!s || ![...after.values()].every((o) => o)) return no('Too close to another prop');
+    const hit = fouls(this.land, s, p);
+    return hit ? no(hit === 'off the map' ? 'Too near the edge of the map' : `Too close to ${hit === 'water' ? 'the water' : `a ${hit}`}`) : s;
+  }
+  /** Where a tap at v puts prop i: v itself, or else the nearest spot within two plots that takes it; -1 when none does. */
+  near(v: number, i: number): number {
+    if (v < 0 || this.canAdd(v, i)) return v;
+    if (this.list.size >= MAX_STORIES || this.at(v)) return -1; // (a tap on a standing prop puts no second one beside it)
+    const P = this.land.grid.positions, seen = new Set([v]);
+    for (let ring = [v], h = 0; h < 2; h++) ring = ring.flatMap((a) => this.land.nbrs[a]!.filter((u) => !seen.has(u) && !!seen.add(u)));
+    seen.delete(v);
+    const far = (u: number) => Math.hypot(P[u * 2]! - P[v * 2]!, P[u * 2 + 1]! - P[v * 2 + 1]!);
+    return [...seen].sort((a, b) => far(a) - far(b)).find((u) => this.canAdd(u, i)) ?? -1;
   }
   add(v: number, i: number): boolean {
     if (!this.canAdd(v, i)) return false;

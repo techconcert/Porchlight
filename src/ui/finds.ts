@@ -30,6 +30,11 @@ export function showNote(text: string): void {
   noteTimer = window.setTimeout(() => { noteEl!.style.opacity = '0'; }, NOTE_MS);
 }
 
+/** Take a note down early, if it is still the one showing. */
+export function hideNote(text: string): void {
+  if (text && noteEl?.textContent === text) noteEl.style.opacity = '0';
+}
+
 /** The beach finds panel (opened from the island menu, R8 #98). */
 export function openFinds(c: Collection): void {
   const t = theme().finds.text;
