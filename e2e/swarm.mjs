@@ -254,9 +254,12 @@ const reloadFindings = async (page, c, world, ready, timeout = 90000) => {
   if (!saved) found.push(['autosave', 'autosave is not the town 90 s after the last change', await page.evaluate(([c, k]) => `town ${c.length} chars, saved ${localStorage.getItem(k)?.length}: ${c.slice(0, 60)} / ${localStorage.getItem(k)?.slice(0, 60)}`, [c, key])]);
   else {
     if (seconds > 20) found.push(['autosave-slow', 'autosave took over 20 s to reach storage', `${seconds} s (software GL: measure on a real machine)`]);
+    const where = () => page.evaluate(() => `${location.search} saved world ${localStorage.getItem('porchlight.world')}, page "${document.title}"`);
+    const before = await where();
     await page.reload(); await ready();
     const now = await page.evaluate(() => window.porchlight.share.code());
-    if (now !== c) found.push(['lost-town', 'town after a reload differs', `${c.slice(0, 80)} -> ${now.slice(0, 80)}`]);
+    if (process.env.VERBOSE) console.log(`   reload: before ${before}; after ${await where()}`);
+    if (now !== c) found.push(['lost-town', 'town after a reload differs', `${c.slice(0, 80)} -> ${now.slice(0, 80)} (before: ${before}; after: ${await where()})`]);
   }
   return { seconds, found };
 };
@@ -619,6 +622,9 @@ async function session(browser, base, tester, world, round, at = {}) {
       const c = await code(), k = rng.int(7), at = Math.floor(rng() * c.length);
       const bad = [c.slice(0, at), c.slice(0, at) + rng.of('ABZ019-_') + c.slice(at + 1), c + c.slice(at), 'ZZZZ', '#i=', 'https://example.invalid/#i=%%%', c.slice(0, 4) + 'A'.repeat(4000)][k];
       if (rng() < 0.6) {
+        // (a changed letter may name another world: the game then rightly leaves for that world, which this session cannot follow)
+        const away = await ev(async (bad) => { const I = await import('/src/town/islandcode.ts'), R = await import('/src/theme/registry.ts'); return I.unpack(bad).then((u) => u.world !== R.activeWorld().id, () => false); }, bad);
+        if (away) return `variant ${k}: another world`;
         await menu('load');
         await page.locator('#sheet textarea').fill(bad);
         await press('#sheet .row button.go'); await press('#sheet .row button.go'); await frames(4); await page.waitForTimeout(400);

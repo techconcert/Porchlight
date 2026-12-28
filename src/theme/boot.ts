@@ -1,6 +1,7 @@
 // Boot-time world choice (R9-TS-02). The theme is fixed for a page's lifetime: the id comes from `?world=` or the saved choice, `bootWorld` awaits the world's loader and calls `setTheme` before anything
 // reads `theme()`. Switching worlds stores the id and reloads the page.
 import { readStore, writeStore } from '../storage';
+import { backStack } from '../ui/back';
 import { setTheme } from './index';
 import { worldAccess } from './access';
 import { isWorldId, setActiveWorld, world, type WorldId } from './registry';
@@ -44,7 +45,7 @@ export function switchWorld(id: WorldId, hash = ''): void {
   const u = new URL(location.href);
   u.searchParams.set('world', id);
   u.hash = hash;
-  location.assign(u.toString());
+  backStack().leave(() => location.assign(u.toString())); // (the Load sheet closes right after: its history.back() would abort the navigation)
 }
 
 /**
