@@ -138,8 +138,8 @@ export const fishing: StoryProp = {
   icon: icon('M3 18h18M7 18a5 2 0 0 0 10 0M4 4l12 3v9M16 14c-2 0-2 3 0 3'),
   // on the ice plate (the seal and the fish stay at the water's level in the hole)
   deck: (x, z) => { const r = Math.hypot(x - HOLE[0], z - HOLE[1]); return r > 0.34 && r < 0.82 ? iceAt(r) : undefined; },
-  build(b, { lod, season }) {
-    const winter = season === 'winter';
+  build(b, { lod }) {
+    const winter = true; // (the ground here is snow-white all year: an earth look shows as a brown patch)
     lake(b, lod, winter);
     const y = onIce(STOOL[0], STOOL[1], 0)[1], xf = b.xf;
     b.xf = (p) => xf([p[0], p[1] + y, p[2]]);

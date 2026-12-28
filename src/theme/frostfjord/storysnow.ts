@@ -197,8 +197,8 @@ export const sledging: StoryProp = {
   id: 'sledging', label: 'Sledging slope', cells: 1, where: 'land', rest: [70, 160], length: 31, seasons: ['winter'], hours: [[9, 16]],
   icon: icon('M2 8l20 11H2zM9 7h6l2 4M8 7l2 3'),
   deck: (x, z) => (x > -1.75 && x < 0.5 && Math.abs(z) < half(x) ? hill(x, z) : undefined),
-  build(b, { lod, season }) {
-    const NX = lod === 2 ? 8 : lod ? 14 : 18, winter = season === 'winter';
+  build(b, { lod }) {
+    const NX = lod === 2 ? 8 : lod ? 14 : 18;
     // across: fixed lines in the middle (the sled's tracks), the rest spread out to the foot
     const lines = lod === 2 ? [-1, -0.5, 0, 0.5, 1] : [-1, -0.82, -0.6, -0.36, -0.13, -0.06, 0, 0.06, 0.13, 0.36, 0.6, 0.82, 1], NZ = lines.length - 1;
     const at = (i: number, j: number): V => {
@@ -207,13 +207,13 @@ export const sledging: StoryProp = {
       return [x, hill(x, z) - 0.006, z];
     };
     b.add(Array.from({ length: NX + 1 }, (_, i) => Array.from({ length: NZ + 1 }, (_, j) => at(i, j))),
-      (i, j) => { const [x, , z] = at(i, j), run = Math.abs(Math.abs(z) - 0.1) < 0.045 && x > -0.9; return winter ? (run ? SNOWD : SNOW) : (run ? col(0x8a7a52) : col(0x8fa46a)); }, { out: [0, 1, 0] });
+      (i, j) => { const [x, , z] = at(i, j), run = Math.abs(Math.abs(z) - 0.1) < 0.045 && x > -0.9; return run ? SNOWD : SNOW; }, { out: [0, 1, 0] });
     // the deep drift at the bottom (over a rider's shoulders): one wind-blown bank, highest off centre, its foot ragged
     const M = lod === 2 ? 8 : lod ? 12 : 20, F = lod === 2 ? [0, 0.6, 1] : [0, 0.25, 0.5, 0.72, 0.88, 1];
     b.add(F.map((f) => Array.from({ length: M + 1 }, (_, j): V => {
       const a = ((j % M) / M) * TAU, R = 0.4 * (1 + 0.16 * Math.sin(a * 2 + 1) + 0.1 * Math.sin(a * 5)), x = 0.93 + Math.sin(a) * R * f * 1.05 - 0.05 * (1 - f), z = -0.01 + Math.cos(a) * R * f * 0.85;
       return [x, f === 1 ? -0.006 : 0.34 * (1 - f * f) ** 0.8 * (1 + 0.14 * Math.sin(x * 17 + z * 5) * Math.sin(z * 13)), z];
-    })), () => (winter ? SNOW : STRAW), { out: [0, 1, 0] });
+    })), () => SNOW, { out: [0, 1, 0] }); // (snow in every season: the ground here is snow-white all year)
     // red-capped marker poles down the run, and a flag at the top
     if (lod === 0) for (const x of [-0.5, 0.2]) for (const d of [-0.36, 0.36]) { const y = hill(x, d); rod(b, [x, y - 0.03, d], [x, y + 0.19, d], 0.03, STICK); rod(b, [x, y + 0.17, d], [x, y + 0.25, d], 0.045, RED, 0.8); }
     rod(b, [-1.08, 0.4, -0.27], [-1.08, 1.0, -0.27], 0.035, STICK);
