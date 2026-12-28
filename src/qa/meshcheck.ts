@@ -7,6 +7,7 @@ import { vertexNeighbors } from '../grid/grid';
 import { createWorld, type World } from '../world';
 import { newGeo, type Geo } from '../render/town/place';
 import { shellOn } from '../theme/bay/kit/roof2';
+import { theme } from '../theme';
 
 export const SLOT_NAME: Record<number, string> = {};
 for (const [k, v] of Object.entries(SLOT)) SLOT_NAME[v] = k;
@@ -304,6 +305,8 @@ export class Checker {
       if (tris.length > 600) continue;
       const cen = [0, 1, 2].map((a) => tris.reduce((m, i) => m + (this.tri[i]![0]![a]! + this.tri[i]![1]![a]! + this.tri[i]![2]![a]!) / 3, 0) / tris.length);
       if (!this.inner(cen[0]!, cen[2]!)) continue;
+      // A world of shell houses draws walls, floors and roofs apart from these cells (render/shells.ts), so the underside of a floor on stilts has nothing here to hang on: in the middle of a wide house no post reaches it inside the window.
+      if (theme().build.shells?.bareCells && tris.every((i) => s.cells[s.cell[i]!]!.kind === 'stilt' && this.nrm[i]![1]! < -0.99)) continue;
       if (s.cells[s.cell[tris[0]!]!]!.kind === 'ground' && tris.every((i) => s.cells[s.cell[i]!]!.kind === 'ground')) continue;
       let near = Infinity;
       outer: for (const i of tris) for (const p of this.tri[i]!) {
