@@ -148,7 +148,7 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   const rimCol = new Float32BufferAttribute(new Float32Array(8 * 36 * 4), 4);
   rimGeo.setAttribute('position', rimPos);
   rimGeo.setAttribute('color', rimCol);
-  const rimMat = new MeshBasicMaterial({ vertexColors: true, side: DoubleSide, transparent: true, depthWrite: false, fog: false, toneMapped: false });
+  const rimMat = new MeshBasicMaterial({ vertexColors: true, side: DoubleSide, forceSinglePass: true, transparent: true, depthWrite: false, fog: false, toneMapped: false });
   
   const hover = new Group();
   [mark(BackSide, IncrementWrapStencilOp), mark(FrontSide, DecrementWrapStencilOp), hoverMat].forEach((m, i) => { const mesh = new Mesh(hoverGeo, m); mesh.frustumCulled = false; mesh.renderOrder = 10 + i * 0.1; hover.add(mesh); });
