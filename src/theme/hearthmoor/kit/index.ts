@@ -11,6 +11,7 @@ import type { PierOpts } from '../../../modules/layout';
 import { roundQuadrant, roundUnit } from '../../bay/kit/round';
 import { post } from '../../bay/kit/walls';
 import { withExtras } from '../../bay/kit/extras';
+import { shellOn } from '../../bay/kit/roof2';
 
 const TURRET_R = 0.15;
 
@@ -69,6 +70,7 @@ export function building(c: States, variant: number, o: BuildingOpts = {}): Temp
     stone: stone || undefined,
     frame: stone ? 0 : [2, 3, 2, 3][seed & 3]!,
     crenel: tall.keep ? true : undefined,
+    roofed: shellOn() ? topKeep & ~(o.terr ?? 0) : 0, // (the town roofs these; `o.terr` are the real decks)
     rustic: true,
   };
   // Towers and keeps are roofed in slate (the engine passes the slate colour for their roofs; the style follows).

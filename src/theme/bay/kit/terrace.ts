@@ -20,7 +20,7 @@ const WALL_FOOT = 0.06;
 const sign = (a: number, b: number) => Math.sign(b - a);
 
 /** `crenel`: the open borders carry a low stone parapet with rounded-chamfer merlons instead of the coping and iron rail (Hearthmoor keeps). */
-export function terraceCorner(K: Kit, S: RoofSurf, c: States, k: number, terr: number, seed: number, lod: boolean, crenel = false): void {
+export function terraceCorner(K: Kit, S: RoofSurf, c: States, k: number, terr: number, seed: number, lod: boolean, crenel = false, roofed = false): void {
   const k1 = (k + 1) % 4, k3 = (k + 3) % 4;
   const A = P[k]!, Ma = mid(k), Mb = mid(k3);
   const dirS: V3 = [sign(A[0], Ma[0]), sign(A[1], Ma[1]), 0], dirT: V3 = [sign(A[0], Mb[0]), sign(A[1], Mb[1]), 0];
@@ -106,7 +106,7 @@ export function terraceCorner(K: Kit, S: RoofSurf, c: States, k: number, terr: n
   if (openS && openT && !mud && !crenel) { const p = S.p3(1, 1); K.prism(p[0], p[1], 0.068, -0.02, 0.14, SLOT.WALL + k, 0.025, 1); K.prism(p[0], p[1], 0.078, 0.13, 0.175, SLOT.STONE, 0.02, 1.1); }
 
   // A keep top has no props: a slate roof (a flared pyramid on every vertex) stands inside the parapet, with a flagged wall-walk round it.
-  if (crenel) { keepRoof(K, S, slot, lod, !!K.mid); return; }
+  if (crenel) { if (!roofed) keepRoof(K, S, slot, lod, !!K.mid); return; } // (`roofed`: the building's shell roof lies over this deck; the little pyramid's tip stuck out of it as a spike)
   if (mud) {
     // Rooftop life, all cheap: the stepped parapet horn at an outer corner, a stair hut or upper room, a drying mat.
     if (lod) return;

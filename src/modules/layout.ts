@@ -158,6 +158,8 @@ export interface BuildLook {
   frame?: number;
   /** Terrace decks of this cell are crenellated. */
   crenel?: boolean;
+  /** Bit k: the deck of corner k lies under the building's shell roof. */
+  roofed?: number;
   /** Medieval peasant building (Hearthmoor): daub walls on a rubble footing, no glass (dark openings, plank shutters), a counter hatch for a shop, a smoke louvre in place of the chimney, no awning or lantern. */
   rustic?: boolean;
 }

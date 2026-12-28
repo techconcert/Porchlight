@@ -92,6 +92,8 @@ export interface RoofCtx {
   stone?: number;
   /** Terrace decks of this cell are crenellated (merlons) instead of railed (Hearthmoor keeps). */
   crenel?: boolean;
+  /** Bit k: corner k is a deck only under the building's shell roof (a Hearthmoor keep the town did not mark as a terrace). */
+  roofed?: number;
 }
 
 /** Footprints (centre and radius, metres in the cell frame) of the things that stand on the roofs of one cell, for the overlap tests. */
@@ -332,7 +334,7 @@ export function roofCorner(K: Kit, c: States, k: number, o: RoofCtx, eaveArmBlin
   const thatch = o.shingle?.[k] === 3 && ((o.tower ?? 0) >> k & 1) === 0;
   const S = roofSurface(c, k, o.gable, o.terr, o.rise, { valley: o.valley ?? 0, shoulder: o.shoulder ?? 0, tower: o.tower ?? 0, prof: o.prof ?? 0, half: o.half ?? 0, wide: o.wide ?? 0, bell: o.bell ?? 0, ov: (thatch ? THATCH_OV : extras().alpine ? 0.11 : 0) + (o.shell ? SHELL_OV : 0) });
   if (S.terrace) {
-    terraceCorner(K, S, c, k, o.terr, o.seed, o.lod, o.crenel);
+    terraceCorner(K, S, c, k, o.terr, o.seed, o.lod, o.crenel, !!(((o.roofed ?? 0) >> k) & 1));
     return { hf: () => 0, xy: S.xy, chimAt: [0.38, 0.38] };
   }
   const slot = SLOT.ROOF + k;
