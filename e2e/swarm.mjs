@@ -157,7 +157,8 @@ const townFindings = async (page, centre, world) => {
 /**
  * The real mouse over the roof of a building that stands, seen at 45 degrees: the game's own hover (the Demolish tool's) must land on that cell, not on the ground behind (#258).
  * The pointer goes on the top of what is drawn over the cell (a steep roof stands well over its floors), and only where the eye can see that spot: a taller house or roof in front means the
- * pointer is on that one, and picking it is right. The tallest buildings with no taller neighbour first; up to three seen ones are tried. No random numbers: older sessions replay as they did.
+ * pointer is on that one, and picking it is right. A rounded den's very top is a point the pointer's ray only grazes, so the pointer may go a little lower,
+ * to a pixel whose own ray (the check's, not the game's pick) lands on what is drawn over that cell. The tallest buildings with no taller neighbour first; up to three seen ones are tried. No random numbers: older sessions replay as they did.
  */
 const pickFindings = async (page) => {
   const tools = await page.evaluate(() => [window.porchlight.toolbar.tool, !!document.querySelector('#tools button[data-tool="demolish"]')]);
@@ -185,10 +186,13 @@ const pickFindings = async (page) => {
       if (top) y = new URLSearchParams(location.search).get('world') === 'wildwood' ? top.point.y : Math.max(y, top.point.y);
       if (place) { view.follow.on = false; view.controls.target.set(x, y, z); view.camera.position.set(x, y + 6, z + 6); view.controls.update(); }
       view.camera.updateMatrixWorld();
-      const at = new P.V3(x, y, z), eye = view.camera.position, far = eye.distanceTo(at), front = new T.Raycaster(eye.clone(), at.clone().sub(eye).normalize()).intersectObjects(solid, true)[0];
-      if (!place && front && front.distance < far - 0.15) return null; // (something else stands in front of the spot)
-      const p = at.project(view.camera), dom = view.renderer.domElement, r = dom.getBoundingClientRect(), px = Math.round(((p.x + 1) / 2) * r.width + r.left), py = Math.round(((1 - p.y) / 2) * r.height + r.top);
-      return document.elementFromPoint(px, py) === dom ? [px, py, top ? `drawn top ${top.point.y.toFixed(2)}` : 'NOTHING DRAWN over the cell'] : null;
+      const dom = view.renderer.domElement, r = dom.getBoundingClientRect(), ray = new T.Raycaster();
+      const pixel = (h) => { const p = new P.V3(x, h, z).project(view.camera); return [Math.round(((p.x + 1) / 2) * r.width + r.left), Math.round(((1 - p.y) / 2) * r.height + r.top)]; };
+      // (does the ray through that very pixel meet a building first, over this cell? Else it misses the spot, or something else stands in front)
+      const onIt = ([px, py]) => { ray.setFromCamera(new T.Vector2(((px - r.left) / r.width) * 2 - 1, -((py - r.top) / r.height) * 2 + 1), view.camera); const h = ray.intersectObjects(solid, true)[0]; return !!h && h.object !== view.ground && h.object !== view.sea.shore && Math.hypot(h.point.x - x, h.point.z - z) < 0.17 * config.LATTICE_EDGE; };
+      // (nothing drawn over the cell, or nothing to be hit at all: aim where the floors are, and let the miss be reported)
+      const at = top ? [0, 0.04, 0.1, 0.18, 0.3].map((d) => pixel(y - d)).find(onIt) : pixel(y);
+      return at && document.elementFromPoint(...at) === dom ? [...at, top ? `drawn top ${top.point.y.toFixed(2)}` : 'NOTHING DRAWN over the cell'] : null;
     };
     await page.evaluate(aim, [v, true]);
     // (the view glides up to the height of what is under it: the point is read only once the camera has stopped)
@@ -937,6 +941,8 @@ async function selftest(browser, base) {
           if (leak === 'geometries') { const m = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.01, 0.01), new THREE.MeshBasicMaterial()); m.frustumCulled = false; P.view.scene.add(m); }
           if (leak === 'textures') { const x = new THREE.DataTexture(new Uint8Array(4), 1, 1); x.needsUpdate = true; P.renderer.initTexture(x); }
         }
+  // (the game's own ray sees only the ground and the shore, as in #258; the check aims with rays of its own)
+  await prove('pick through', /pick: the pointer/, (t) => pickFindings(t.page), inPage(() => { const { ray } = window.porchlight, run = ray.intersectObjects; ray.intersectObjects = (objects, deep) => run.call(ray, objects.slice(0, 2), deep); }));
         return out;
       };
     }, leak));
