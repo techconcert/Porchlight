@@ -54,7 +54,7 @@ Each world has its own palette, buildings, vehicles, residents' tasks, sounds (g
 **Generate Town** in the menu (tap twice) fills the map with a town, in every world. It builds round what you have built yourself. Doing it again swaps the generated town for a new one and keeps your own building. Reset map clears everything.
 
 ## Story props
-Every world has five story props of its own. Choose **Props** on the toolbar (or press O), pick one of the five in the tray, then click or tap a glowing spot. Some need a certain place (water, a stream, the island's edge) or something near (a home, a street, a rock). A town holds up to 12, and Generate puts down one or two.
+Every world has five story props of its own. Choose **Props** on the toolbar (or press O), pick one of the five in the tray, then click or tap a glowing spot. A tap takes the nearest spot close by that fits. Some need a certain place (water, a stream, the island's edge) or something near (a home, a street, a rock). A town holds up to 12, and Generate puts down one or two.
 
 A prop plays a short scene, about half a minute. It starts by itself now and then, while the camera is near enough and the hour, season and weather suit it. A click or tap on the prop (with any tool but Props and Demolish) plays it at once, whatever the hour or weather. At most two scenes run together. Demolish, right-click or long-press removes a prop.
 
