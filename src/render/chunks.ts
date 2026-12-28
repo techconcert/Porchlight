@@ -237,12 +237,6 @@ export function createChunks(pools: Pool[], near: number, mid: number, rings = R
     },
     /** Triangles of the pieces as drawn. */
     get triangles(): number { let n = 0; for (const p of pools) n += p.triangles; return n; },
-    /** Is anything still to be built for the view? (tests and screenshots) */
-    get pending(): number {
-      let n = plan ? 1 : 0;
-      for (const r of recs.values()) if (r.stale || !r.levels[1] || !r.levels[2] || (r.tier === 0 && !r.levels[0])) n++;
-      return n;
-    },
     clear(): void { plan = null; ring = 0; recs.clear(); for (const p of pools) p.dispose(); },
   };
 }

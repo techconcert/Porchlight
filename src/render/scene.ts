@@ -1,7 +1,8 @@
 import {
   AlwaysStencilFunc, AmbientLight, BackSide, BufferGeometry, Color, DirectionalLight, DoubleSide, Fog, Float32BufferAttribute, FrontSide, Group, HemisphereLight, DecrementWrapStencilOp, IncrementWrapStencilOp, NotEqualStencilFunc, ZeroStencilOp,
   LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshLambertMaterial, NeutralToneMapping, PCFShadowMap,
-  PerspectiveCamera, RingGeometry, Scene, SphereGeometry, Spherical, Vector3, WebGLRenderer, MOUSE, TOUCH, type Side, type StencilOp, SRGBColorSpace } from 'three';
+  PerspectiveCamera, RingGeometry, Scene, SphereGeometry, Spherical, Vector3, WebGLRenderer, MOUSE, TOUCH, type Side, type StencilOp, SRGBColorSpace,
+} from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { LAND, type Grid } from '../grid/grid';
 import { makeSampler } from '../grid/terrain';
@@ -149,7 +150,6 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   rimGeo.setAttribute('position', rimPos);
   rimGeo.setAttribute('color', rimCol);
   const rimMat = new MeshBasicMaterial({ vertexColors: true, side: DoubleSide, forceSinglePass: true, transparent: true, depthWrite: false, fog: false, toneMapped: false });
-  
   const hover = new Group();
   [mark(BackSide, IncrementWrapStencilOp), mark(FrontSide, DecrementWrapStencilOp), hoverMat].forEach((m, i) => { const mesh = new Mesh(hoverGeo, m); mesh.frustumCulled = false; mesh.renderOrder = 10 + i * 0.1; hover.add(mesh); });
   const rim = new Mesh(rimGeo, rimMat);
@@ -159,7 +159,7 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   hover.visible = false; // (hidden, it costs no draw calls)
   scene.add(hover);
 
-  // A fingertip covers a whole cell at the phone's zoom: under a finger a thin halo of fixed screen size rings the glowing cell (drawn over everything).
+  // A fingertip covers a whole cell at the phone's zoom: under a finger a thin halo of fixed screen size rings the hovered cell (drawn over everything).
   const haloMat = new MeshBasicMaterial({ transparent: true, opacity: 0.85, depthTest: false, depthWrite: false, fog: false, toneMapped: false });
   const halo = new Mesh(new RingGeometry(0.84, 1, 48).rotateX(-Math.PI / 2), haloMat);
   halo.visible = false;

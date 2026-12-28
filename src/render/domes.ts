@@ -686,8 +686,6 @@ export function createDomeView(scene: Scene) {
       eye.setFromMatrixPosition(camera.matrixWorld);
       chunks.update(eye, frustum, allow);
     },
-    get pending() { return chunks.pending; },
     get triangles() { return chunks.triangles; },
   };
 }
-

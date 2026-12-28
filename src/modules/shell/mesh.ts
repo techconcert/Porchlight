@@ -92,4 +92,3 @@ export function tubeSweep(path: readonly V3[], radius: number, sides = 8, closed
   }
   return outward(m);
 }
-

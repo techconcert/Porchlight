@@ -358,7 +358,6 @@ export function createShellView(scene: Scene, town: () => { wallColour: (v: numb
       eye.setFromMatrixPosition(camera.matrixWorld);
       chunks.update(eye, frustum, allow);
     },
-    get pending() { return chunks.pending; },
     get triangles() { return chunks.triangles; },
   };
 }

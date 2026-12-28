@@ -4,6 +4,7 @@ import { activeWorld, world as worldById } from '../theme/registry';
 import { extractCode, unpack } from '../town/islandcode';
 import { createTownSaves, MAX_SAVE_NAME, type Entry, type TownSave } from '../townsaves';
 import { slot } from '../saves';
+import { readStore, writeStore } from '../storage';
 import type { createShare } from './share';
 import { addCss, button, closeSheet, el, openSheet } from './sheet';
 
@@ -132,7 +133,7 @@ export function createTowns({ share, draw, built }: Options) {
         closeSheet();
         await new Promise((r) => setTimeout(r, 150)); // (after the sheet's history entry is gone: the load leaves the page)
         await share.flush();
-        try { sessionStorage.setItem(ARRIVING, s.id); } catch { /* (no Update over there) */ }
+        writeStore(ARRIVING, s.id, 'session'); // (not written: no Update over there)
         ok = (await unpack(s.code).then((u) => u.world === s.world, () => false)) && (await share.load(s.code));
         if (!ok) open(t().failed);
         return;
@@ -144,7 +145,7 @@ export function createTowns({ share, draw, built }: Options) {
     async function atRisk(s: TownSave): Promise<string | null> {
       let code: string | null = null;
       if (s.world === here()) code = await share.code();
-      else try { code = localStorage.getItem(slot('town', s.world)); } catch { /* (blocked) */ } // (that world's autosave)
+      else code = readStore(slot('town', s.world)); // (that world's autosave)
       if (!code || !(await worthKeeping(code))) return null;
       return saves.list().some((e) => !('broken' in e) && e.world === s.world && e.code === code) ? null : t().lost.replace('{world}', worldById(s.world).name);
     }
@@ -227,8 +228,8 @@ export function createTowns({ share, draw, built }: Options) {
     generating: () => { if (!built()) saves.link(here(), null); },
     /** A code the player brought in was loaded or failed (ui/share.ts). True: the failure is told here. */
     taken(code: string, ok: boolean): boolean {
-      let id: string | null = null;
-      try { id = sessionStorage.getItem(ARRIVING); sessionStorage.removeItem(ARRIVING); } catch { /* (blocked) */ }
+      const id = readStore(ARRIVING, 'session');
+      writeStore(ARRIVING, null, 'session');
       const s = id ? saves.get(id) : null, ours = !!s && extractCode(code) === extractCode(s.code);
       if (ok) {
         // (a code of another world leaves this page: that world's link is dealt with over there)

@@ -915,7 +915,6 @@ export class Town {
   /** Tier of each quad column shown now and wanted (debug and tests). */
   get tiers(): { shown: Uint8Array; want: Uint8Array } { return { shown: this.qTier, want: this.qWant }; }
 
-
   /** The shop signs the player picked, by vertex (#74); call `resign` after changing them. */
   readonly signs = new Map<number, number>();
   resign(): void {
