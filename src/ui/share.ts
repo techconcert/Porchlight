@@ -6,7 +6,8 @@ import { levelsFor, makeWorldGrid } from '../grid/worldgrid';
 import { Occupancy } from '../grid/occupancy';
 import { slot } from '../saves';
 import { theme } from '../theme';
-import { applyIsland, applyLand, encodeIsland, encodeIslandNow, extractCode, unpack, type IslandState } from '../town/islandcode';
+import { applyIsland, applyLand, encodeIsland, encodeIslandNow, extractCode, readable, unpack, type IslandState, type Unpacked } from '../town/islandcode';
+import { keepUnread, rescueUnread } from '../unread';
 import { openCodeInWorld } from '../theme/boot';
 import { activeWorld } from '../theme/registry';
 import type { World } from '../world';
@@ -28,14 +29,20 @@ interface Options {
 export function createShare({ world, reset, loaded, taken }: Options) {
   const t = () => theme().keeps.share, close = () => theme().keeps.menu.close;
 
-  /** Load a code or link. The whole code is checked on a spare occupancy first, so a bad one leaves the town untouched. */
-  async function load(text: string): Promise<boolean> {
+  const gridFor = (u: Unpacked) => { const g = makeWorldGrid(u.seed, !u.arch); applyLand(u, g); return g; };
+  /** Read a code of this world on spare states: how to read it, and a grid with its land. Throws when it cannot be read. */
+  function check(u: Unpacked): { u: Unpacked; grid: Grid } {
+    let grid!: Grid;
+    const read = readable(u, () => { grid = gridFor(u); return { seed: u.seed, gen: -1, treeSeed: u.seed, grid, occ: new Occupancy(grid, MAX_FLOORS, levelsFor(grid, u.seed)), planted: new Map(), fields: new Set(), names: new Map(), signs: new Map(), stories: new Map() }; });
+    return { u: read, grid };
+  }
+
+  /** Load a code or link. The whole code is checked on a spare occupancy first, so a bad one leaves the town untouched. `read` is told how it was read. */
+  async function load(text: string, read?: (u: Unpacked) => void): Promise<boolean> {
     try {
-      const u = await unpack(text);
-      if (u.world !== activeWorld().id) { await flush(); openCodeInWorld(u.world, extractCode(text)!); return true; } // (R9-TS-13) a code of another world: open that world, or its detail sheet
-      const make = () => { const g = makeWorldGrid(u.seed, !u.arch); applyLand(u, g); return g; };
-      const grid = make();
-      applyIsland(u, { seed: u.seed, gen: -1, treeSeed: u.seed, grid, occ: new Occupancy(grid, MAX_FLOORS, levelsFor(grid, u.seed)), planted: new Map(), fields: new Set(), names: new Map(), signs: new Map(), stories: new Map() });
+      const head = await unpack(text);
+      if (head.world !== activeWorld().id) { await flush(); openCodeInWorld(head.world, extractCode(text)!); return true; } // (R9-TS-13) a code of another world: open that world, or its detail sheet
+      const { u, grid } = check(head);
       reset(u.seed, grid);
       const w = world(), s = stateOf(w);
       applyIsland(u, s);
@@ -43,11 +50,17 @@ export function createShare({ world, reset, loaded, taken }: Options) {
       w.genSeed = s.gen;
       w.data.invalidate(); // (the fields of the code)
       loaded();
+      read?.(u);
       return true;
     } catch {
       return false;
     }
   }
+
+  /** Can the autosave `code` of this world be read in full? */
+  const readsWell = async (code: string) => {
+    try { const u = await unpack(code); return u.world === activeWorld().id && check(u).u.old !== 'salvage'; } catch { return false; }
+  };
 
   const code = () => encodeIsland(stateOf(world()));
   const linkOf = (c: string) => `${location.origin}${location.pathname}#i=${c}`;
@@ -124,10 +137,15 @@ export function createShare({ world, reset, loaded, taken }: Options) {
   // A link opened at start loads at once (there is no town to lose); one pasted into a running game asks first.
   const first = fromHash(), saved = read();
   const start = async () => {
+    await rescueUnread(activeWorld().id, async (c) => { try { const u = await unpack(c); if (u.world !== activeWorld().id) return false; check(u); return true; } catch { return false; } });
     const linked = !!first && (await load(first)); // (a link wins over the saved town; a bad one leaves the saved town)
-    if (!linked && saved && !(await load(saved))) writeStore(`${slot('town')}.unread`, saved); // (a save that does not load: fresh start, but the town is kept for a release that can read it, never deleted)
+    // A save that does not load in full is about to be written over: it is kept first, and if it cannot be kept, nothing is autosaved over it.
+    let whole = true;
+    if (saved && !linked) whole = (await load(saved, (u) => { whole = u.old !== 'salvage'; })) && whole;
+    else if (saved) whole = await readsWell(saved);
+    const safe = whole || keepUnread(activeWorld().id, saved);
     if (first) { if (!taken?.(first, linked) && !linked) openLoad(first); clearHash(); }
-    ready = true;
+    ready = safe;
     changed();
   };
   void start();

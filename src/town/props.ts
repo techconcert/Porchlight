@@ -151,6 +151,19 @@ export function clusterSpots(grid: Grid, nbrs: number[][], seed: number): Map<nu
   return spots;
 }
 
+/**
+ * Old codes only (before d2f7d87): a land edit left the spots of the land as it was before in the cache, and the code was written against a town generated with them.
+ * `primeSpots` puts the spots of `terrain` there for the land as it is now; `forgetSpots` must follow, so nothing later is drawn or written with them.
+ */
+export function primeSpots(grid: Grid, nbrs: number[][], seed: number, terrain: Uint8Array): void {
+  const now = grid.terrain;
+  grid.terrain = terrain;
+  spotCache.delete(grid);
+  try { clusterSpots(grid, nbrs, seed); } finally { grid.terrain = now; }
+  spotCache.get(grid)!.terrain = now;
+}
+export const forgetSpots = (grid: Grid) => { spotCache.delete(grid); };
+
 /** Clearance rule for a procedural or cluster tree: its vertex is free meadow (so every neighbour is land too, one vertex from the shore) and no neighbour is built on or paved (one vertex from every building, road, sidewalk, river and bridge). */
 export const treeClear = (grid: Grid, occ: Occupancy, nbrs: number[][], v: number) =>
   isFreeMeadow(grid, occ, nbrs, v) && nbrs[v]!.every((n) => occ.floors(n) === 0 && occ.ground(n) === 0);

@@ -470,10 +470,12 @@ export class Occupancy {
       for (let v = 0; v < this.grid.vertexCount; v++) {
         if (this.soundAt(v)) continue;
         let n = this.floors_[v]!;
+        const sink = this.level_[v]! > 1 && this.pinned(v);
+        const had = sink || n > 0 || this.gap_[v]! + this.shop_[v]! + this.road_[v]! + this.river_[v]! + this.pier_[v]! > 0;
         while (n > 0) this.clearLevel(v, --n);
-        this.floors_[v] = 0; this.gap_[v] = 0; this.road_[v] = 0; this.river_[v] = 0; this.pier_[v] = 0;
-        if (this.level_[v]! > 1 && this.pinned(v)) { this.level_[v] = 1; this.raised_--; }
-        again = true;
+        this.floors_[v] = 0; this.gap_[v] = 0; this.shop_[v] = 0; this.road_[v] = 0; this.river_[v] = 0; this.pier_[v] = 0;
+        if (sink) { this.level_[v] = 1; this.raised_--; }
+        if (had) again = true; // (nothing left to clear: what is still unsound is for `sound()` to say)
       }
     }
   }
