@@ -136,3 +136,41 @@ it('a saved oasis town with a prop beside a two-cell one opens with every prop',
   expect(s.stories!.size).toBe(3);
   expect(await encodeIsland(s)).toBe(code);
 });
+
+// A two-cell prop's second plot is not in a code. Whatever is built on or beside it afterwards, the town and the code of it must agree on where the props stand.
+describe('building on or beside the second plot of a prop, then loading', () => {
+  const two = WORLDS.filter(([, t]) => t.stories!.props.some((p) => p.cells === 2));
+  it.each(two)('%s', async (id, t) => {
+    setTheme(t); setActiveWorld(id);
+    const grid = makeWorldGrid(11), nbrs = vertexNeighbors(grid), rng = makeRng(243);
+    let done = 0, moved = 0, lost = 0;
+    for (const [i, prop] of t.stories!.props.entries()) {
+      if (prop.cells !== 2) continue;
+      for (let at = 0, tries = 0; at < 4 && tries < 3000; tries++) {
+        const v = Math.floor(rng() * grid.vertexCount), start = fresh(11, grid), first = showOf(start);
+        if (!first.add(v, i)) continue;
+        at++;
+        const second = first.standing.get(v)!.spot.cells[1]!;
+        for (const u of [second, ...nbrs[second]!]) for (const build of ['house', 'road', 'river'] as const) {
+          const s = fresh(11, grid), show = showOf(s);
+          expect(show.add(v, i)).toBe(true);
+          if (at % 2 === 0) for (let k = 0, w = u; k < 40 && s.stories!.size < 3; k++) { w = nbrs[w]![Math.floor(rng() * nbrs[w]!.length)]!; show.add(w, Math.floor(rng() * t.stories!.props.length)); } // (with neighbours that want the same ground)
+          if (!(build === 'house' ? s.occ.addHouse(u, false) : build === 'road' ? s.occ.addRoad(u) : s.occ.addRiver(u))) continue;
+          settle(s, show);
+          done++;
+          if (!show.standing.has(v)) lost++; else if (show.standing.get(v)!.spot.cells[1] !== second) moved++;
+          const code = await encodeIsland(s), loaded = await unpack(code), back = fresh(loaded.seed, grid);
+          applyIsland(loaded, back);
+          const shown = showOf(back);
+          settle(back, shown);
+          const where = `${id} ${prop.id} at ${v}, ${build} on ${u}: ${code}`;
+          expect(cellsOf(shown), where).toEqual(cellsOf(show));
+          expect(dump(back), where).toEqual(dump(s));
+        }
+      }
+    }
+    expect(done).toBeGreaterThan(20);
+    expect(moved).toBeGreaterThan(0); // (the edits did reach second plots)
+    console.log(id, 'edits', done, 'second plot moved', moved, 'prop gone', lost);
+  });
+});
