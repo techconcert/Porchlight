@@ -75,8 +75,8 @@ describe('a town loads from its own code exactly, in every world', () => {
     const rng = makeRng(id.length * 7919 + id.charCodeAt(0)), grids = new Map<number, Grid>(), seeds = [11, 4321];
     const gridOf = (seed: number) => grids.get(seed) ?? grids.set(seed, makeWorldGrid(seed)).get(seed)!;
     for (let n = 0; n < TOWNS; n++) {
-      const seed = seeds[n % 2]!, land = !!t.islands && n % 8 === 0;
-      const s = play(fresh(seed, land ? makeWorldGrid(seed) : gridOf(seed)), rng, n === 0 ? 0 : 20 + Math.floor(rng() * 400), land, n % 12 === 5);
+      const seed = seeds[n % 2]!, land = !!t.islands && n % 4 === 0;
+      const s = play(fresh(seed, land ? makeWorldGrid(seed) : gridOf(seed)), rng, n === 0 ? 0 : 20 + Math.floor(rng() * 400), land, n % 12 === 5 || (land && n % 8 === 0)); // (a generated town whose land is edited afterwards, too)
       const code = await encodeIsland(s), u = await unpack(code);
       const grid = u.arch && (u.arch.flip.length || u.arch.step.length) ? makeWorldGrid(u.seed, !u.arch) : gridOf(u.seed);
       applyLand(u, grid);

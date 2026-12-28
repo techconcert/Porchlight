@@ -117,11 +117,11 @@ export const CLUSTER_CELL = 10;
 const CLUSTER_CHANCE = 0.62, CLUSTER_RADIUS = [3.2, 6], CLUSTER_SPACING = [1.5, 2];
 /** A grove spot: a clump of 3 to 4 small trees inside one vertex's dual cell. */
 export type TreeSpot = ClumpTree[];
-const spotCache = new WeakMap<Grid, { seed: number; spots: Map<number, TreeSpot> }>();
+const spotCache = new WeakMap<Grid, { seed: number; terrain: Uint8Array; spots: Map<number, TreeSpot> }>(); // (`terrain`: an archipelago's land is edited in place, #203)
 
 export function clusterSpots(grid: Grid, nbrs: number[][], seed: number): Map<number, TreeSpot> {
   const hit = spotCache.get(grid);
-  if (hit && hit.seed === seed) return hit.spots;
+  if (hit && hit.seed === seed && hit.terrain === grid.terrain) return hit.spots;
   const P = grid.positions, spots = new Map<number, TreeSpot>(), taken: { x: number; y: number; r: number }[] = [], ok = (v: number) => !grid.boundary[v] && grid.terrain[v] === LAND && nbrs[v]!.every((n) => grid.terrain[n] === LAND);
   const land: number[] = [];
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
@@ -147,7 +147,7 @@ export function clusterSpots(grid: Grid, nbrs: number[][], seed: number): Map<nu
       }
     }
   }
-  spotCache.set(grid, { seed, spots });
+  spotCache.set(grid, { seed, terrain: grid.terrain, spots });
   return spots;
 }
 
