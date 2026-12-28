@@ -707,7 +707,10 @@ async function session(browser, base, tester, world, round) {
       if (setup.blocked) return;
       const c = await code(), next = rng.of(WORLDS.filter((w) => w !== world));
       const go = async (to) => {
-        await menu('worlds');
+        // (the game saves, then leaves for the map 150 ms after the tap: nothing may be asked of the old page)
+        await press('#morebtn');
+        const left = page.waitForEvent('load', { timeout: 90000 });
+        await Promise.all([left, press('#menu-worlds')]);
         await page.waitForSelector(`#worlds .lbl[data-world="${to}"]`, { timeout: 40000 });
         await frames(2); await layout('map picker');
         await press(`#worlds .lbl[data-world="${to}"]`);
