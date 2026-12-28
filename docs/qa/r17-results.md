@@ -67,6 +67,17 @@ All of these GitHub issues are closed.
 | #258 | Glaring hover box, visible rain box, white water, floating trees | A soft hover tint, a wider rain box, soft water at dawn and dusk, the island rock and leaves repaired |
 | #259 | Pointing at a building picked the ground behind it in Kelp Hollow, Palm Oasis and Red Dust | The pointer hits these buildings |
 | #260 | Cloudrest grass showed through the wall beside windows on twisted houses | The window trim is kept |
+| #261 | A generated Cloudrest town could not be opened again after its islands were edited | New saves open, and so do the old broken ones. Some Release 16 codes open with small differences |
+| #262 | On touch, the spot that glowed was not the spot built on when the view moved under the finger | The spot is picked once, as the finger lands. Not tried on a real phone |
+| #263 | A Palm Oasis town lost a story prop (the camel race) when opened again | Where a prop stands no longer depends on the order they were put up. A town already opened and saved again has lost it |
+| #264 | Hard-edged ground patches on snow, and a cloth-like pattern in winter ground | Soft worn ground, snow on site objects and props, snow drifts and dunes without the pattern |
+| #265 | Story props could stand across a stream, road or building | A new prop keeps off them by all it covers. Older towns keep their props where they stand |
+| #266 | A small spike poked out of Hearthmoor keep roofs | The hidden little roof is not drawn |
+
+Lessons:
+
+- A town's code must load the same town after every edit, not only for towns as generated.
+- The pictures found faults that the numeric checks missed.
 
 ## Results
 
