@@ -159,8 +159,11 @@ const pickFindings = async (page) => {
   const missed = [];
   let hit = false;
   for (const v of cands) {
-    const aim = ([v, place]) => {
-      const P = window.porchlight, { grid, occ, view, config } = P, x = grid.positions[v * 2], z = -grid.positions[v * 2 + 1], y = occ.groundY(v) + occ.floors(v) * config.FLOOR_HEIGHT;
+    const aim = async ([v, place]) => {
+      const P = window.porchlight, { grid, occ, view, config } = P, x = grid.positions[v * 2], z = -grid.positions[v * 2 + 1];
+      let y = occ.groundY(v) + occ.floors(v) * config.FLOOR_HEIGHT;
+      // (Wildwood's dens are not as tall as their floors: a point at that height is in the air and the ray passes over, so the pointer goes on what is drawn there)
+      if (new URLSearchParams(location.search).get('world') === 'wildwood') { const T = await import('/@id/three'), top = new T.Raycaster(new T.Vector3(x, 20, z), new T.Vector3(0, -1, 0)).intersectObject(P.town.group, true)[0]; if (top) y = top.point.y; }
       if (place) { view.follow.on = false; view.controls.target.set(x, y, z); view.camera.position.set(x, y + 6, z + 6); view.controls.update(); }
       view.camera.updateMatrixWorld();
       const p = new P.V3(x, y, z).project(view.camera), dom = view.renderer.domElement, r = dom.getBoundingClientRect(), px = Math.round(((p.x + 1) / 2) * r.width + r.left), py = Math.round(((1 - p.y) / 2) * r.height + r.top);
