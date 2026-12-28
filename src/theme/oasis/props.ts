@@ -240,5 +240,5 @@ function felucca(b: Builder): void {
 export const props: PropKit = {
   ...bayProps,
   coats: coatsRGB, waterTrees: 3, banks: true,
-  shaft, gate, moored: [reedRaft, felucca], tree, yard: { ...YARDS, own: { [YARD.hedge]: gardenPool } }, lamp: lampPost, fence: frondFence, barrel: jar, crate: palmLogs, vegBed: bed, flowers: tufts, bench: mudBench, pond, fountain: well, hitch, decor,
+  shaft, gate, moored: [reedRaft, felucca], tree, leanTrees: true, yard: { ...YARDS, own: { [YARD.hedge]: gardenPool } }, lamp: lampPost, fence: frondFence, barrel: jar, crate: palmLogs, vegBed: bed, flowers: tufts, bench: mudBench, pond, fountain: well, hitch, decor,
 };

@@ -167,6 +167,8 @@ export interface PropKit {
   treeGlow?(b: Builder, kind: TreeKind, lod: number): boolean;
   /** Mesh variants per tree species (`tree` is called with seed 1..n); default 1. */
   treeVariants?: number;
+  /** `tree` also takes lod 3: a leaner far shape, used only when the picture is over its triangle budget (render/budget.ts). */
+  leanTrees?: boolean;
   /** Soft contact shade on the ground under every tree and garden (Wildwood): its ink (hex). */
   groundShade?: number;
   /** Returns the halo position. */

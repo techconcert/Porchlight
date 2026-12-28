@@ -615,7 +615,7 @@ let uncover = intro?.done;
 /** The camera's settle into the town as the map lifts (#239); none without the map's zoom. Set up at the end, once the opening view stands. */
 let arrival: ReturnType<typeof createArrival> | null = null;
 intro?.progress(); // (the town is built)
-let propRings = 1;
+let propRings = 1, leanTrees = false;
 /** (#247) Highest of the last frames: the whole picture, and what in it the buildings' pieces cannot give up. */
 const totalPeak = createPeak(), restPeak = createPeak();
 let lastNow = 0, ringTown: unknown = null, ringVersion = -1, warm = 0; // 0 shaders not asked for, 1 compiling, 2 ready
@@ -709,8 +709,9 @@ view.renderer.setAnimationLoop((now) => {
   wild.draw(w.wildlife);
   if (quality.levers.crowd < 1) for (const m of wild.group.children as InstancedMesh[]) m.count = Math.ceil(m.count * quality.levers.crowd);
   // (#247) a picture near the triangle limit draws its trees and yards in less detail from a little closer; back to full once there is room again
-  if (drawn > PROP_TRIM_OVER) propRings = propRings === 1 ? 0.7 : 0.5; else if (total < PROP_RESTORE_UNDER) propRings = 1; // (the peak: a frame that skips the shadow pass is not room)
-  props.update(view.camera.position.x, view.camera.position.y, view.camera.position.z, propRings);
+  // (the peak: a frame that skips the shadow pass is not room)
+  if (drawn > PROP_TRIM_OVER) { leanTrees = propRings === 0.5; propRings = propRings === 1 ? 0.7 : 0.5; } else if (total < PROP_RESTORE_UNDER) { propRings = 1; leanTrees = false; }
+  props.update(view.camera.position.x, view.camera.position.y, view.camera.position.z, propRings, leanTrees);
   props.setNight(light.home);
   beachFinds.update(dtMs / 1000, now / 1000); // (#81)
   if (show) { // (R15: the scene clock pauses with the game clock but keeps its own speed)

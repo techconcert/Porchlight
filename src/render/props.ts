@@ -88,7 +88,8 @@ export function createProps(scene: Scene) {
   const white = new Color(1, 1, 1), tint = new Color();
   if (sway) { withSway(treeMats.conifer); withSway(treeMats.blossom); }
   const NV = theme().props.treeVariants ?? 1;
-  const models = KINDS.map((k) => [0, 1, 2].flatMap((lod) => Array.from({ length: NV }, (_, v) => { const b = new Builder(); theme().props.tree(b, k, 0, 0, 1, lod, 1 + v); return b.geometry(); })));
+  const lods = theme().props.leanTrees ? [0, 1, 2, 3] : [0, 1, 2]; // (3: the lean far shape of a packed picture)
+  const models = KINDS.map((k) => lods.flatMap((lod) => Array.from({ length: NV }, (_, v) => { const b = new Builder(); theme().props.tree(b, k, 0, 0, 1, lod, 1 + v); return b.geometry(); })));
   const batch = (geos: BufferGeometry[], material: Material, cap: number, cast: boolean) => { const p = createBatch(geos, material, cap); p.mesh.castShadow = cast; p.mesh.receiveShadow = material !== glowMat; group.add(p.mesh); return p; };
   const trees = KINDS.map((k, i) => batch(models[i]!, treeMats[k], TREE_CAP, false));
   // Tree shadows: one low-poly stand-in per kind, sized from the far model, instead of a shadow pass over every tree. It sits inside the crown and draws no pixels of its own.
@@ -204,9 +205,9 @@ export function createProps(scene: Scene) {
   function lightHalos() { for (const h of [halo, stringHalo]) h.visible = night > 0 && (h.geometry.getAttribute('position')?.count ?? 0) > 0; }
 
   /** Re-bucket trees and gardens by distance from the camera (only when it moved or the set changed). `rings` pulls every detail ring in (a packed picture, #247). */
-  let ringK = 1;
-  function update(cx: number, cy: number, cz: number, rings = 1) {
-    if (rings !== ringK) { ringK = rings; dirty = true; }
+  let ringK = 1, leanK = false;
+  function update(cx: number, cy: number, cz: number, rings = 1, lean = false) {
+    if (rings !== ringK || lean !== leanK) { ringK = rings; leanK = lean; dirty = true; }
     if (!dirty && Math.hypot(cx - lastCam[0], cy - lastCam[1], cz - lastCam[2]) < 0.3) return;
     dirty = false; lastCam = [cx, cy, cz];
     const d = (x: number, y: number, hh: number) => Math.hypot(cx - x, cy - hh, cz + y) / ringK;
@@ -217,7 +218,7 @@ export function createProps(scene: Scene) {
       let lod = dist < TREE_LOD[0]! ? 0 : dist < TREE_LOD[1]! ? 1 : 2;
       if (prev !== 255 && Math.abs(lod - prev) === 1) { const edge = TREE_LOD[Math.min(lod, prev)]!; if (Math.abs(dist - edge) < HYST) lod = prev; } // hysteresis at the ring edge
       treeLod[i] = lod;
-      const model = lod * NV + (Math.abs(t.seed) % NV), j = jit(t), w = ((t.seed * 53) % 100) / 100 - 0.5, l = 1 + (((t.seed * 29) % 100) / 100 - 0.5) * 0.24;
+      const model = (lod === 2 && leanK && lods.length > 3 ? 3 : lod) * NV + (Math.abs(t.seed) % NV), j = jit(t), w = ((t.seed * 53) % 100) / 100 - 0.5, l = 1 + (((t.seed * 29) % 100) / 100 - 0.5) * 0.24;
       o.position.set(t.x, t.z ?? 0, -t.y); o.rotation.set(0, j.yaw, 0); o.scale.set(j.sx, j.sy, j.sx); o.updateMatrix();
       trees[t.kind]!.put(model, o.matrix, models[t.kind]![model]!.getAttribute('aLeaf') ? tint.setRGB(l * (1 + w * 0.2), l, l * (1 - w * 0.16)) : white);
       glows[t.kind]?.put(model, o.matrix);
