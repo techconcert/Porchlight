@@ -188,7 +188,7 @@ const pickFindings = async (page) => {
       const at = new P.V3(x, y, z), eye = view.camera.position, far = eye.distanceTo(at), front = new T.Raycaster(eye.clone(), at.clone().sub(eye).normalize()).intersectObjects(solid, true)[0];
       if (!place && front && front.distance < far - 0.15) return null; // (something else stands in front of the spot)
       const p = at.project(view.camera), dom = view.renderer.domElement, r = dom.getBoundingClientRect(), px = Math.round(((p.x + 1) / 2) * r.width + r.left), py = Math.round(((1 - p.y) / 2) * r.height + r.top);
-      return document.elementFromPoint(px, py) === dom ? [px, py] : null;
+      return document.elementFromPoint(px, py) === dom ? [px, py, top ? `drawn top ${top.point.y.toFixed(2)}` : 'NOTHING DRAWN over the cell'] : null;
     };
     await page.evaluate(aim, [v, true]);
     // (the view glides up to the height of what is under it: the point is read only once the camera has stopped)
@@ -202,7 +202,16 @@ const pickFindings = async (page) => {
     await frames();
     const got = await page.evaluate(() => window.__hover);
     if (got === v) { hit = true; break; }
-    missed.push(`roof of ${v} at ${at}: picked ${got}`);
+    // (was the building in the pick meshes at that moment, or did the check aim into the air? A straight ray down the cell now, and what the pointer's own ray hits)
+    const why = await page.evaluate(async ([v, px, py]) => {
+      const P = window.porchlight, { grid, view } = P, T = await import('/@id/three'), meshes = [P.town.group, ...(P.shells ? [P.shells.pickMesh] : [])];
+      const down = new T.Raycaster(new T.Vector3(grid.positions[v * 2], 60, -grid.positions[v * 2 + 1]), new T.Vector3(0, -1, 0)).intersectObjects(meshes, true)[0];
+      const r = view.renderer.domElement.getBoundingClientRect(), ray = new T.Raycaster();
+      ray.setFromCamera(new T.Vector2(((px - r.left) / r.width) * 2 - 1, -((py - r.top) / r.height) * 2 + 1), view.camera);
+      const hit = ray.intersectObjects([view.ground, view.sea.shore, ...meshes], true)[0];
+      return `straight down ${down ? down.point.y.toFixed(2) : 'misses the meshes'}, pointer ray ${hit ? `${hit.object === view.ground ? 'ground' : hit.object === view.sea.shore ? 'shore' : 'building'} at ${hit.point.y.toFixed(2)}` : 'hits nothing'}, pick ${P.pick(px, py)}`;
+    }, [v, at[0], at[1]]);
+    missed.push(`roof of ${v} at ${at[0]},${at[1]}: picked ${got} (at aim: ${at[2]}; after: ${why})`);
   }
   await page.mouse.move(1, 1);
   await page.evaluate((t) => { const view = window.porchlight.view; view.setHover = window.__setHover; document.querySelector(`#tools button[data-tool="${t}"]`)?.click(); view.setHover(-1, 0); }, tools[0]);
