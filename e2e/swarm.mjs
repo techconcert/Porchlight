@@ -409,8 +409,9 @@ async function session(browser, base, tester, world, round, at = {}) {
   const closeMenu = () => (setup.touch ? ev(() => history.back()) : page.keyboard.press('Escape'));
   /** Back to the plain game: whatever is open is closed the way a player would. */
   const clear = async () => {
+    // (photo mode first: it hides whatever is open behind it, menu and sheet alike, and those are there again once it is left)
     for (let i = 0; i < 4; i++) {
-      const up = await ev(() => (document.querySelector('#sheet') ? '#sheet header button' : document.querySelector('#menu.open') ? '#morebtn' : document.querySelector('#skypanel:not([hidden])') ? '#skypanel button.x' : document.body.classList.contains('photo') ? '#photobar button.go' : document.querySelector('#follow:not([hidden])') ? '#follow button' : null));
+      const up = await ev(() => (document.body.classList.contains('photo') ? '#photobar button.go' : document.querySelector('#sheet') ? '#sheet header button' : document.querySelector('#menu.open') ? '#morebtn' : document.querySelector('#skypanel:not([hidden])') ? '#skypanel button.x' : document.querySelector('#follow:not([hidden])') ? '#follow button' : null));
       if (!up) return;
       if (up === '#morebtn') await closeMenu(); else await press(up);
       await frames(2); await page.waitForTimeout(80);
