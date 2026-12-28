@@ -589,10 +589,10 @@ async function session(browser, base, tester, world, round, at = {}) {
     async towns(odd) {
       await menu('towns');
       const acts = await page.locator('#sheet .acts button').count();
-      await ev(() => { window.__draw = true; }); // (the thumbnail is read from the canvas)
+      // (the thumbnail is read from a draw made inside the click. Drawing left on all the time, a 1920x1080 software frame takes seconds and the click itself ran past its 30 s)
+      await ev(() => addEventListener('click', () => { window.__draw = true; setTimeout(() => { window.__draw = false; }); }, { capture: true, once: true }));
       await press(`#sheet .acts button >> nth=${acts > 1 ? rng.int(2) : 0}`);
       await page.waitForFunction(() => document.querySelector('#sheet [role="status"]')?.textContent, null, { timeout: 15000 }).catch(() => find('towns', 'saving said nothing', ''));
-      await ev(() => { window.__draw = false; });
       const rows = await page.locator('#sheet .towns li:has(input)').count();
       if (rows) {
         const field = page.locator('#sheet .towns li input:not([hidden])').first();
