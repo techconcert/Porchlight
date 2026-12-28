@@ -671,7 +671,7 @@ view.renderer.setAnimationLoop((now) => {
   if (domesView) { domesView.sync(w.grid, w.occ, w.town.version); domesView.update(view.camera, allow); }
   if (shellsView) { shellsView.sync(w.grid, w.occ); shellsView.update(view.camera, light.home, allow); }
   village.update(view.camera.position, now / 1000, { town: w.town, hour: clock.hour, season });
-  sitesView.update(view.camera.position, season, clock.hour);
+  sitesView.update(view.camera.position, season, clock.hour, snow);
   if (quality.levers.crowd === 1) figures.draw(w.peds.walkers.values(), w.peds.outdoors.outings, w.peds.strolls.walkers, events.guests, w.peds.crew.workers, w.peds.around.list);
   else figures.draw(some(w.peds.walkers.values(), w.peds.walkers.size), w.peds.outdoors.outings, w.peds.strolls.walkers, [...some(events.guests, events.guests.length)], w.peds.crew.workers, [...some(w.peds.around.list, w.peds.around.list.length)]);
   glows.set(figures.mesh.lanterns, light.home);

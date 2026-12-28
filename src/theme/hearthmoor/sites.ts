@@ -4,6 +4,7 @@
 import { BEASTS, CREATURES, placeCreature } from '../creatures';
 import { Builder, V, col, mulc, mixc, rnd, circleSec, roundRect, sweep, blob, beam } from '../geo';
 import type { SiteAct, SiteKind, SiteBuild, WorkSiteKit } from '../sites';
+import { groundPatch } from '../sites';
 
 const ridgeC = col(0x6b4e38), grass = col(0x6f8a45), grassD = col(0x587238), gold = col(0xd3b157), green = col(0x8fa84c), stubble = col(0xc2a460), snow = col(0xeef3f6);
 const stoneA = col(0x8a8478), stoneB = col(0x9a9488), stoneC = col(0x7d786c), oak = col(0x7a5234), oakD = col(0x5a3e2b), wattle = col(0x9a7a52), thatch = col(0xb08a3c), clay = col(0xb8795a), steel = col(0x9a9aa2);
@@ -40,7 +41,7 @@ function field(b: Builder, { lod, season }: SiteBuild): void {
 
 /** The village well: a dry-stone ring, two oak posts with a windlass and a rope and bucket, a little thatched cap, a stone trough and a cobbled apron. */
 function well(b: Builder, { lod }: SiteBuild): void {
-  blob(b, [0, 0.01, 0], [0.62, 0.025, 0.62], () => mulc(stoneB, 0.9), { rows: 2, cols: lod ? 10 : 24 });
+  groundPatch(b, 0.62, 0.62, mulc(stoneB, 0.9));
   const seg = lod ? 12 : 20, ring: V[] = Array.from({ length: seg + 1 }, (_, i) => { const a = (i / seg) * Math.PI * 2; return [Math.cos(a) * 0.26, 0.1, Math.sin(a) * 0.26] as V; });
   sweep(b, ring, roundRect(0.12, 0.2, 0.04), (t, m) => mulc([stoneA, stoneB, stoneC][Math.floor(t * 9) % 3]!, 0.9 + 0.2 * rnd(Math.floor(t * 18), m)), { up: [0, 1, 0], round: 0.5 });
   blob(b, [0, 0.17, 0], [0.19, 0.012, 0.19], () => water, { rows: 2, cols: 10 });
@@ -59,7 +60,7 @@ function well(b: Builder, { lod }: SiteBuild): void {
 
 /** The communal bake oven: a clay dome on a stone base with an arched mouth, under a thatched lean-to on four posts, with a woodstack alongside. */
 function oven(b: Builder, { lod }: SiteBuild): void {
-  blob(b, [0, 0.01, 0], [0.75, 0.025, 0.7], () => mulc(stoneB, 0.88), { rows: 2, cols: lod ? 8 : 12 });
+  groundPatch(b, 0.75, 0.7, mulc(stoneB, 0.88));
   blob(b, [0, 0.1, 0], [0.4, 0.12, 0.34], (i, j) => mulc([stoneA, stoneB, stoneC][(i + j) % 3]!, 0.9), { rows: 3, cols: 10 });
   blob(b, [0, 0.3, 0], [0.34, 0.26, 0.3], (i) => mulc(clay, 0.92 + 0.05 * (3 - i)), { rows: lod ? 3 : 5, cols: lod ? 8 : 12 });
   blob(b, [0, 0.27, 0.27], [0.1, 0.085, 0.05], () => col(0x24201c), { rows: 3, cols: 8 }); // the mouth

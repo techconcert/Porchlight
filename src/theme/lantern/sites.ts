@@ -5,6 +5,7 @@ import { CREATURES, placeCreature } from '../creatures';
 import { placeFigure } from '../people';
 import { residents } from './residents';
 import type { SiteAct, SiteKind, SiteBuild, WorkSiteKit } from '../sites';
+import { groundPatch } from '../sites';
 
 const teaG = col(0x3d6a3a), teaT = col(0x9cbb52), teaD = col(0x2f5230), earth = col(0x6e583c), bund = col(0x8a7650), bamboo = col(0xb4a15a), bambooG = col(0x7f9a4a), straw = col(0xc9a86a), strawD = col(0xa88a4c), timber = col(0x6b4a2e), timberD = col(0x45301f);
 const paper = col(0xf1ecd8), stone = col(0x8a8d88), stoneD = col(0x686b68), snow = col(0xeef3f6), riceG = col(0x6fa04a), riceL = col(0x9cc060), riceGold = col(0xd2a93c), stubble = col(0xb09a5a), leaf = col(0x6b9a3c), cocoon = col(0xf4eed8), hat = col(0xd4b878), water = col(0x7f9a8c), mud = col(0x8a7a5a);
@@ -15,7 +16,6 @@ const post = (b: Builder, x: number, z: number, y0: number, y1: number, r: numbe
 const pole = (b: Builder, a: V, c: V, r: number, col2 = bamboo) => sweep(b, [a, c], circleSec(r, 6), (t) => mulc(col2, 0.88 + 0.2 * t), { up: [0, 1, 0], round: 0.6 });
 /** A flat rounded slab (earth, bund, floor): x0..x1 by z0..z1, h thick. */
 const slab = (b: Builder, x0: number, x1: number, z0: number, z1: number, h: number, c: ReturnType<typeof col>, r = 0.03) => beam(b, [x0, h / 2, (z0 + z1) / 2], [x1, h / 2, (z0 + z1) / 2], z1 - z0, h, Math.min(r, h * 0.45), (t, m) => mulc(c, 0.94 + 0.1 * rnd(Math.round(t * 9), m)), { up: [0, 1, 0] });
-const patch = (b: Builder, rx: number, rz: number, c: ReturnType<typeof col>, lod: number) => blob(b, [0, 0.012, 0], [rx, 0.03, rz], (i) => mulc(c, 0.92 + 0.04 * i), { rows: 2, cols: lod ? 10 : 28 });
 
 /** Tea rows: long domed bushes in lines with a trodden path between, fresh pale tips in spring (picking) and a second flush in summer, dull in autumn, snow caps in winter; a bamboo basket at the end of a row. */
 function tea(b: Builder, { lod, season }: SiteBuild): void {
@@ -62,7 +62,7 @@ function paddy(b: Builder, { lod, season }: SiteBuild): void {
 
 /** A silkworm house: a thatched open shelter on four posts over a stone floor, three tiers of round bamboo trays on a rack (mulberry leaves in spring and summer, white cocoons in autumn), a bamboo ladder, and a young mulberry beside it. */
 function silk(b: Builder, { lod, season }: SiteBuild): void {
-  patch(b, 1.0, 0.8, ground(season, mixc(earth, stone, 0.4)), lod);
+  groundPatch(b, 1.0, 0.8, ground(season, mixc(earth, stone, 0.4)));
   slab(b, -0.7, 0.7, -0.5, 0.5, 0.05, ground(season, stoneD, 0.6), 0.03);
   const roof = ground(season, straw, 0.8);
   if (lod === 2) { blob(b, [0, 0.4, 0], [0.82, 0.3, 0.62], () => roof, { rows: 3, cols: 8 }); return; }
@@ -89,7 +89,7 @@ function silk(b: Builder, { lod, season }: SiteBuild): void {
 
 /** A paper-drying yard: boards leaning on a frame with a sheet brushed on each, a timber vat of pulp by the stream with a mould frame laid across it, and a stack of finished sheets under a stone. */
 function paperYard(b: Builder, { lod, season }: SiteBuild): void {
-  patch(b, 1.3, 0.8, ground(season, mixc(earth, stone, 0.35)), lod);
+  groundPatch(b, 1.3, 0.8, ground(season, mixc(earth, stone, 0.35)));
   if (lod === 2) { beam(b, [-0.5, 0.3, -0.1], [0.5, 0.3, -0.1], 1.0, 0.04, 0.02, () => paper, { up: [0, 0, 1] }); blob(b, [-0.9, 0.12, 0.2], [0.2, 0.12, 0.2], () => timber, { rows: 2, cols: 6 }); return; }
   for (let i = 0; i < (lod ? 2 : 3); i++) { // boards on a tilted frame, the paper side to the sun
     const x = -0.15 + i * 0.5;
@@ -109,7 +109,7 @@ function paperYard(b: Builder, { lod, season }: SiteBuild): void {
 
 /** A bank on the canal: a flat stone seat at the water's edge, a bamboo rod rested in a forked stick, a woven creel with a fish, and a cormorant on its mooring post. */
 function bank(b: Builder, { lod, season }: SiteBuild): void {
-  patch(b, 0.5, 0.4, ground(season, mixc(earth, stone, 0.5)), lod);
+  groundPatch(b, 0.5, 0.4, ground(season, mixc(earth, stone, 0.5)));
   blob(b, [0.18, 0.06, 0.28], [0.16, 0.06, 0.12], (i) => mulc(stone, 0.9 + 0.05 * i), { rows: 3, cols: lod ? 6 : 9, rot: 0.3 });
   if (lod === 2) { post(b, 0.38, -0.3, 0, 0.3, 0.03, timberD); return; }
   for (const sg of [-1, 1]) pole(b, [-0.3 + sg * 0.02, 0.0, -0.1], [-0.3 + sg * 0.07, 0.3, -0.16], 0.012, timberD);

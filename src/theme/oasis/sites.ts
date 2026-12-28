@@ -2,6 +2,7 @@
 // Mudbrick, palm trunk and palm frond only: no glass, no wheels, no pitched tiles. Local frame: x along the long side, z toward the front (the sidewalk), y up; a person is about 0.3 tall.
 import { Builder, V, col, mulc, mixc, rnd, circleSec, roundRect, sweep, blob, beam } from '../geo';
 import type { SiteAct, SiteKind, SiteBuild, WorkSiteKit } from '../sites';
+import { groundPatch } from '../sites';
 
 const mudC = col(0xc89a6a), mudD = col(0x8a5a3c), palmW = col(0xb98a4e), palmWD = col(0x7a5a30), frond = col(0x6f7b4a), frondD = col(0x56633a), sand = col(0xebcf98), salt = col(0xe4ded0), water = col(0x6f8a6a), dateD = col(0x7a4a2a), dateF = col(0xd08a30), spathe = col(0xe8dcb0);
 const pom = col(0xb83a2a), veg = col(0x6a8a3a), vegL = col(0x8aa84a), fig = col(0x5a7a3a), matC = col(0xc9a65e), matD = col(0xa88a48), clay = col(0xb8643a), clayD = col(0x8a4a2c), black = col(0x2a2622), rope = col(0xb89a68), snowish = col(0xeef0ea);
@@ -9,7 +10,6 @@ const WORK: readonly (readonly [number, number])[] = [[8.5, 15.5]];
 const post = (b: Builder, x: number, z: number, y0: number, y1: number, r: number, c = palmW) => sweep(b, [[x, y0, z], [x, y1, z]], circleSec(r, 6), (t) => mulc(c, 0.85 + 0.25 * t), { up: [1, 0, 0], round: 0.6 });
 const pole = (b: Builder, a: V, c: V, r: number, c2 = palmW) => sweep(b, [a, c], circleSec(r, 6), (t) => mulc(c2, 0.88 + 0.2 * t), { up: [0, 1, 0], round: 0.6 });
 const slab = (b: Builder, x0: number, x1: number, z0: number, z1: number, h: number, c: ReturnType<typeof col>, r = 0.03) => beam(b, [x0, h / 2, (z0 + z1) / 2], [x1, h / 2, (z0 + z1) / 2], z1 - z0, h, Math.min(r, h * 0.45), (t, m) => mulc(c, 0.94 + 0.1 * rnd(Math.round(t * 9), m)), { up: [0, 1, 0] });
-const patch = (b: Builder, rx: number, rz: number, c: ReturnType<typeof col>, lod: number) => blob(b, [0, 0.012, 0], [rx, 0.03, rz], (i) => mulc(c, 0.92 + 0.04 * i), { rows: 2, cols: lod ? 10 : 28 });
 /** Bare earth: oasis ground is dry sand-earth all year; winter only dulls it a little. */
 const earth = (season: SiteBuild['season']) => (season === 'winter' ? mixc(sand, col(0xb8b09a), 0.4) : mixc(sand, mudC, 0.35));
 
@@ -55,7 +55,7 @@ function garden(b: Builder, { lod, season }: SiteBuild): void {
 
 /** A seguia gate: a stretch of narrow earth channel with water in it, two mud pillars and a slotted palm-plank slide gate (up in summer's flood share, down otherwise), a stone to mark the share, the keeper's hoe leaning on a pillar. */
 function gate(b: Builder, { lod, season }: SiteBuild): void {
-  patch(b, 0.9, 0.6, earth(season), lod);
+  groundPatch(b, 0.9, 0.6, earth(season));
   const L = 1.5;
   slab(b, -L / 2, L / 2, -0.17, 0.17, 0.05, mixc(mudC, mudD, 0.55), 0.03); // the channel bed and its banks
   slab(b, -L / 2 + 0.03, L / 2 - 0.03, -0.1, 0.1, 0.06, mixc(water, mudD, 0.12), 0.02);
@@ -76,7 +76,7 @@ function gate(b: Builder, { lod, season }: SiteBuild): void {
 
 /** A shaduf well: a pit lined with mud, two mud pillars carrying a palm-trunk pole that swings on a crosspiece, a clay counterweight at the short end and a bucket on a rope at the long end, a trough and a small bed it waters. */
 function shaduf(b: Builder, { lod, season }: SiteBuild): void {
-  patch(b, 1.0, 0.8, earth(season), lod);
+  groundPatch(b, 1.0, 0.8, earth(season));
   blob(b, [0.45, 0.05, -0.1], [0.3, 0.05, 0.3], () => mixc(mudC, mudD, 0.5), { rows: 2, cols: lod ? 8 : 14 }); // the rim of the pit
   blob(b, [0.45, 0.075, -0.1], [0.22, 0.01, 0.22], () => water, { rows: 2, cols: lod ? 8 : 12 });
   if (lod === 2) { blob(b, [-0.3, 0.22, 0], [0.12, 0.22, 0.12], () => mudC, { rows: 2, cols: 6 }); return; }
@@ -94,7 +94,7 @@ function shaduf(b: Builder, { lod, season }: SiteBuild): void {
 
 /** A pottery yard: a domed mud kiln with a fire mouth and a smoke hole, a low wheel with a lump of clay, drying jars in rows on a mat, a clay heap and a stack of palm fuel; in winter a thin smoke plume. */
 function pottery(b: Builder, { lod, season }: SiteBuild): void {
-  patch(b, 1.5, 0.8, earth(season), lod);
+  groundPatch(b, 1.5, 0.8, earth(season));
   blob(b, [-0.95, 0.19, -0.2], [0.34, 0.26, 0.34], (i) => mulc(mudC, 0.88 + 0.05 * i), { rows: 4, cols: lod ? 8 : 14 }); // the kiln dome
   if (lod === 2) { blob(b, [0.5, 0.06, 0.1], [0.5, 0.06, 0.3], () => clay, { rows: 2, cols: 6 }); return; }
   blob(b, [-0.95, 0.07, 0.1], [0.11, 0.07, 0.06], () => black, { rows: 2, cols: lod ? 6 : 8 }); // fire mouth
@@ -117,7 +117,7 @@ function pottery(b: Builder, { lod, season }: SiteBuild): void {
 
 /** Date drying mats: woven palm-frond mats laid flat in the sun, in autumn covered with rows of dates brown and amber; in spring rolled and stacked at the side; bare and weathered otherwise, with a pile of green fronds to weave. */
 function mats(b: Builder, { lod, season }: SiteBuild): void {
-  patch(b, 1.8, 0.85, earth(season), lod);
+  groundPatch(b, 1.8, 0.85, earth(season));
   const L = 3.1, W = 1.4, n = 3, laid = season !== 'spring';
   if (lod === 2) { slab(b, -L / 2 + 0.2, L / 2 - 0.2, -W / 2, W / 2, 0.02, season === 'autumn' ? dateD : matC, 0.008); return; }
   if (laid) for (let i = 0; i < n; i++) {
