@@ -321,12 +321,33 @@ export class StoryShow {
   /** Bumped when a prop, its spot or the set of running scenes changes (the renderer rebuilds then). */
   version = 0;
   constructor(readonly list: Map<number, number>, readonly props: readonly StoryProp[], readonly land: StoryLand, readonly random: () => number = Math.random) {}
-  private taken(but = -1): Set<number> { return new Set([...this.standing.values()].filter((s) => s.v !== but).flatMap((s) => s.spot.cells)); }
   private rest(p: StoryProp): number { return p.rest[0] + (p.rest[1] - p.rest[0]) * this.random(); }
+  /**
+   * The spots of a list of props (null: it cannot stand). This must depend on the list and the town alone, never on the order the props were put up in: a code holds only the list, and
+   * a two-cell prop's second cell is not in it. So every prop's own vertex is kept for it, second cells are picked in vertex order, and a prop left without one is let pick first.
+   */
+  private layout(list: ReadonlyMap<number, number>): Map<number, Spot | null> {
+    const spot = (v: number, taken: Set<number>): Spot | null => { const p = this.props[list.get(v)! & (GENERATED - 1)]; taken.delete(v); return (p && spotAt(this.land, v, p, taken, true)) || null; };
+    const anchors = [...list.keys()].sort((a, b) => a - b), first = new Set<number>();
+    for (let order = anchors; ;) {
+      const made = new Map<number, Spot | null>(), used: number[] = [];
+      for (const v of order) { const s = spot(v, new Set([...anchors, ...used])); made.set(v, s); if (s) used.push(...s.cells); }
+      const left = order.find((v) => !made.get(v) && !first.has(v));
+      if (left === undefined) { // (once more with every cell known, so that no entry leads over another prop)
+        for (const v of order) { const s = made.get(v); if (s) made.set(v, spot(v, new Set([...anchors, ...[...made].flatMap(([u, o]) => (u !== v && o ? o.cells : []))])) ?? s); }
+        return made;
+      }
+      first.add(left);
+      order = [left, ...order.filter((v) => v !== left)];
+    }
+  }
   /** Where prop i could be put, or null. */
   canAdd(v: number, i: number): Spot | null {
-    const p = this.props[i];
-    return p && this.list.size < MAX_STORIES ? spotAt(this.land, v, p, this.taken()) : null;
+    const p = this.props[i], taken = new Set([...this.standing.values()].flatMap((s) => s.spot.cells));
+    if (!p || this.list.size >= MAX_STORIES || this.list.has(v) || !spotAt(this.land, v, p, taken)) return null;
+    const after = this.layout(new Map([...this.list, [v, i]]));
+    const s = after.get(v);
+    return s && [...after.values()].every((o) => o) ? s : null; // (and none of those standing is crowded out)
   }
   add(v: number, i: number): boolean {
     if (!this.canAdd(v, i)) return false;
@@ -376,9 +397,14 @@ export class StoryShow {
   sync(): void {
     let changed = false;
     for (const v of [...this.standing.keys()]) if (this.list.get(v) !== this.standing.get(v)!.i) { this.standing.delete(v); changed = true; }
+    let spots = this.layout(this.list);
+    for (let gone = true; gone;) { // (without the ones that fell, so that it is the layout a code of this list gives)
+      gone = false;
+      for (const [v, s] of spots) if (!s) { this.list.delete(v); if (this.standing.delete(v)) changed = true; gone = true; }
+      if (gone) spots = this.layout(this.list);
+    }
     for (const [v, i] of this.list) {
-      const prop = this.props[i & (GENERATED - 1)], old = this.standing.get(v), spot = prop && spotAt(this.land, v, prop, this.taken(v), true);
-      if (!prop || !spot) { this.list.delete(v); if (old) { this.standing.delete(v); changed = true; } continue; }
+      const prop = this.props[i & (GENERATED - 1)]!, old = this.standing.get(v), spot = spots.get(v)!;
       if (!old) { this.standing.set(v, { v, i, prop, spot, t: -1, seed: 0, wait: this.rest(prop) * 0.15, held: false }); changed = true; }
       else {
         if (JSON.stringify(old.spot) !== JSON.stringify(spot)) changed = true;
