@@ -7,6 +7,7 @@ import type { Occupancy } from '../grid/occupancy';
 import type { PoseName, PuffKind, Point, Stage, StoryProp, StoryWeather, ActorVerbs, PartVerbs, SayMood, StorySound } from '../theme/stories';
 import type { Mood } from './life';
 import type { Season } from './season';
+import { fouls } from './footprint';
 
 export const STORY_RIM = 2.4, MAX_STORIES = 12, MAX_SCENES = 2;
 /** Growing in and out at the rim, seconds. */
@@ -347,7 +348,8 @@ export class StoryShow {
     if (!p || this.list.size >= MAX_STORIES || this.list.has(v) || !spotAt(this.land, v, p, taken)) return null;
     const after = this.layout(new Map([...this.list, [v, i]]));
     const s = after.get(v);
-    return s && [...after.values()].every((o) => o) ? s : null; // (and none of those standing is crowded out)
+    // (and none of those standing is crowded out. What the prop covers is asked only when it is put up, not of one already standing: older codes hold props that would no longer fit)
+    return s && [...after.values()].every((o) => o) && !fouls(this.land, s, p) ? s : null;
   }
   add(v: number, i: number): boolean {
     if (!this.canAdd(v, i)) return false;
