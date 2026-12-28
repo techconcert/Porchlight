@@ -29,7 +29,7 @@ How the shared engine behaves, for anyone changing it. What things should look l
 
 ## Interaction
 - No fail states, scores or timers. Every action can be undone by its opposite. Right-click or long-press removes, whatever the tool.
-- The hover glow shows exactly what a click will change. Reset and Generate need a second tap within three seconds.
+- The hover tint shows exactly what a click will change. Reset and Generate need a second tap within three seconds.
 - Building pops in within about 220 ms, removal takes 120 ms. Nothing blinks or loops loudly.
 
 ## Saves and codes

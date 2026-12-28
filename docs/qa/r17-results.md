@@ -1,0 +1,128 @@
+# Release 17 results (draft)
+
+Release 17 brought Generate Town in every world, My towns (saves on the device) and the zoom from the map into a town. It was then tested by a swarm of 50 scripted testers (#243). The run is not finished. The final numbers are marked TODO.
+
+## What the testers do
+
+The testers are scripts, not people. They play the real game in a browser with real mouse, touch and key input. Their habits are data in `e2e/swarm-testers.mjs`. The checks are in `e2e/swarm.mjs`.
+
+Each tester plays each of the nine worlds 10 times. That is 4500 sessions. The rounds differ in screen size, starting town, hour, weather and season.
+
+| Group | Testers | Actions a session | What they do |
+|---|---|---|---|
+| casual | 12 | 9 | Tap about, move the view, follow residents, take photos, open menus, save a first town |
+| builder | 10 | 18 | Dense blocks, towers, long streets, hills, rivers, bridges, story props, several saved towns |
+| breaker | 10 | 16 | Very fast input, two fingers, damaged codes and saves, full or blocked storage, reloads, lost graphics, odd names, world hopping |
+| inspector | 8 | 7 | Close and far views, zoom limits, every weather and season, text and panels at every size, night |
+| perf | 6 | 7 | Packed towns, the same town again and again, 4x speed in rain, world changes |
+| critic | 4 | 16 | First minute, town life, surprises, a calm evening. Their pictures are judged |
+
+Some things are checked as they happen: errors in the console, a tap that does nothing, a camera move that builds, text that is cut off, panels off the screen, touch buttons that are too small, and a town that is lost.
+
+Every session ends with more checks:
+
+- The game still draws and the clock still moves.
+- At most 160 draw calls and 1.0M triangles.
+- The pointer on a roof picks that building.
+- No broken numbers in the models, no floating parts, no open roofs.
+- Residents and cars are on legal ground and are not stuck.
+- The town's code loads the same town.
+- The autosave brings the town back after a reload.
+- Some perf testers also check that memory does not keep growing.
+
+The game is not drawn while the testers play, except for pictures. A frame takes about a second without a graphics card.
+
+## How to run it again
+
+```
+node e2e/swarm.mjs                                     # the whole run; it can be stopped and started again
+TESTERS=1-50 WORLDS=bay,kelp ROUNDS=1-10 node e2e/swarm.mjs
+TESTER=17 WORLD=kelp ROUND=3 node e2e/swarm.mjs        # replay one session (VERBOSE=1 prints each action)
+node e2e/swarm.mjs selftest                            # break things on purpose and see that the checks notice
+node e2e/swarm.mjs report                              # sum up a run
+node e2e/swarm.mjs sheet world=kelp                    # contact sheets (also tester=17 or group=critic)
+```
+
+Results go to `/tmp/w/swarm` (`OUT=` changes it). `CHROME_PATH` picks the browser. A replay makes the same choices, but timing can differ on another machine.
+
+## Bugs found and fixed
+
+All of these GitHub issues are closed.
+
+| Issue | What was wrong | What was done |
+|---|---|---|
+| #245 | The game did not start when the browser blocked storage | Storage is read and written safely. The game plays on |
+| #246 | On touch, the tap that closed the menu also built | That tap only closes the menu |
+| #247 | Dense and some ordinary towns drew more than 1.0M triangles | Less detail far away, set by a triangle budget. Towns packed to the edge by hand can still go over |
+| #248 | The toolbar ran off the screen at 768 px wide | The toolbar fits |
+| #249 | A glaring white and yellow patch hung over the Bay by day | The lighthouse beam follows the clock and is soft |
+| #250 | A full Red Dust town drew up to 6 million triangles | Full towns draw their closest blocks in less detail |
+| #251 | Cars seemed to stand off the road | The check was wrong: a car in its garage door is on legal ground |
+| #252 | The autosave took very long in full towns | The save is written at once, and before the page closes. Full towns rebuild faster |
+| #253 | Floating awnings, leaves and other parts in Wildwood and the Bay | The parts rest on what holds them |
+| #254 | Night and fog were too dark | Brighter nights and a thin blue night fog |
+| #255 | Editing a full Kelp Hollow or Red Dust town froze the game and used much memory | Buildings are built in pieces. An edit rebuilds only its surroundings |
+| #256 | Some Kelp Hollow towns were lost after a reload | They load. A save that cannot be read is kept, not deleted |
+| #257 | The game stopped when a car lost its parking spot while pulling in | The car fades out and takes another spot |
+| #258 | Glaring hover box, visible rain box, white water, floating trees | A soft hover tint, a wider rain box, soft water at dawn and dusk, the island rock and leaves repaired |
+| #259 | Pointing at a building picked the ground behind it in Kelp Hollow, Palm Oasis and Red Dust | The pointer hits these buildings |
+| #260 | Cloudrest grass showed through the wall beside windows on twisted houses | The window trim is kept |
+
+## Results
+
+`node e2e/swarm.mjs report` prints these numbers. A finding is not always a bug. A slow or busy machine can cause some of them.
+
+| What | Result |
+|---|---|
+| Sessions run | TODO of 4500 |
+| Sessions per world | TODO |
+| Sessions per group (casual, builder, breaker, inspector, perf, critic) | TODO |
+| Findings by kind: how many, how many different, last round seen | TODO |
+| Worst triangles, dense towns | TODO |
+| Worst triangles, other towns | TODO |
+| Load time per world, median and worst | TODO |
+| Unit tests, type check, build | TODO |
+
+Known:
+
+- Generate Town has one long frame.
+- Entering Kelp Hollow has one long frame.
+- All times were measured on a busy machine without a graphics card. They say little about a real computer or phone.
+
+## Fun review, Release 17 (draft)
+
+Claude's own judgement from the critics' pictures of all nine worlds (rounds 1 to 5) and the session logs. No person played, so take the scores as a sorted list, not a measurement. 1 to 10.
+
+| World | First minute | Building | Life to watch | Surprises | Calm | Come back | Best moment | Dullest moment |
+|---|---|---|---|---|---|---|---|---|
+| Porchlight Bay | 6 | 9 | 8 | 7 | 9 | 8 | Lit windows over a wet street at night | The first house is a speck on a wide island |
+| Hearthmoor | 6 | 8 | 8 | 7 | 9 | 8 | A stone keep over thatched roofs in autumn | Mud and grass share one colour from far away |
+| Frostfjord | 7 | 8 | 7 | 7 | 9 | 8 | Snowy firs round a turf roof at dusk | Few people outside in the large white areas |
+| Lantern Valley | 7 | 9 | 8 | 7 | 10 | 9 | Ducks on the canal below curved roofs at sunset | Roofs hide the life from above |
+| Palm Oasis | 6 | 8 | 8 | 7 | 8 | 7 | Torch light on mud walls in the evening | Empty sand, grey at night |
+| Cloudrest | 8 | 9 | 8 | 9 | 9 | 9 | Rope bridges and balloon docks between islands | Far islands look alike |
+| Red Dust Outpost | 5 | 7 | 7 | 7 | 7 | 7 | Rovers and a silver dome in low light | An empty start: dots on brown ground |
+| Kelp Hollow | 6 | 9 | 9 | 9 | 9 | 9 | Looking into the glass domes at people at home | From far away the town sinks into the blue |
+| Wildwood | 7 | 7 | 9 | 9 | 10 | 8 | Meeting a deer at its own height | Dens are hard to find under the trees |
+
+The pattern is the same everywhere: the game is at its best close to the ground and at its weakest in the first minute, because the desktop camera starts far away. Phones start closer and do better.
+
+### Ideas to choose from (not built)
+
+1. Start closer on large screens, or glide in on the first house.
+2. A street view button that puts the camera at eye level.
+3. Big solid blocks open up into courtyards by themselves.
+4. A gentle hint towards the first resident, animal or surprise in a new town.
+5. A little more life outside in Frostfjord and on the open sand of Palm Oasis and Red Dust.
+
+## Not checked
+
+- A real graphics card.
+- Real phones: speed, heat, battery, touch in the hand.
+- Safari.
+- The iPhone and Android app builds.
+- A screen reader.
+- Waterfalls at dawn.
+- Whether it is fun. No person has played and judged it.
+
+Older results: frame times and phone checks are in [r16-results.md](r16-results.md), visual scores in [baselines.md](baselines.md).
