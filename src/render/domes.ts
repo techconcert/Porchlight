@@ -8,6 +8,7 @@ import { uw } from './underwater';
 import { GLASS_FRAG, GLASS_VERT } from './glass';
 import { vaultHeight } from './vault';
 import { standIn } from './standins';
+import { onWall, type Ring } from './shellparts';
 import { planSteps, roofRegions, SEG_EPS, SP, type Loop, type LoopPoint, type Plan, type PV, type Region } from './region';
 import { createChunks, Pool, windowOf, type Piece, type Win } from './chunks';
 import { squaresOf } from './squares';
@@ -17,7 +18,7 @@ import { Builder, col } from '../theme/geo';
 /** What a window of a region is made of: hulls and rooms, the pacing residents (the only ones with a walk to carry), the glass. */
 export interface Built { solid: BufferGeometry[]; walk: BufferGeometry[]; glass: BufferGeometry[] }
 /** A region planned: its vault field, its outline, the hull's points and the lamps, found once for all its windows. */
-export interface Planned { reg: Region; plan: Plan; loops: Loop[]; squares: Map<string, number>; lamps: [number, number][] | null; rings: Map<string, LoopPoint[]> }
+export interface Planned { reg: Region; plan: Plan; loops: Loop[]; squares: Map<string, number>; lamps: [number, number][] | null; rings: Map<string, Ring[]> }
 
 /**
  * Glass vault habitats (R14; Kelp Hollow): every habitat is one smooth pressure hull capped by clear acrylic. Hulls of the same height that touch share ONE hull and ONE vault over the whole roof region. The vault's shape is
@@ -413,13 +414,13 @@ export function createDomeView(scene: Scene) {
       // the floor lip, just inside the glass
       course.push({ col: brass, rows: lod ? [[-0.038, T + 0.022], [-0.062, T + 0.08], [-0.086, T + 0.045]] : [[-0.038, T + 0.022], [-0.043, T + 0.07], [-0.062, T + 0.08], [-0.082, T + 0.07], [-0.086, T + 0.045]] });
       /** Points along the outline where it turns, few on the straights. */
-      const sample = (L: Loop): LoopPoint[] => {
-        const q = HULL_LOD[lod]!, out = [L.at(0)], cos = Math.cos(q.turn);
+      const sample = (L: Loop): Ring[] => {
+        const q = HULL_LOD[lod]!, out = [{ ...L.at(0), s: 0 }], cos = Math.cos(q.turn);
         for (let s = 0.03, last = 0; s < L.len - 0.02; s += 0.03) {
           const p = L.at(s), o = out[out.length - 1]!;
-          if (s - last >= q.len || p.nx * o.nx + p.nz * o.nz < cos) { out.push(p); last = s; }
+          if (s - last >= q.len || p.nx * o.nx + p.nz * o.nz < cos) { out.push({ ...p, s }); last = s; }
         }
-        return out.length >= 6 ? out : Array.from({ length: 8 }, (_, i) => L.at((i / 8) * L.len));
+        return out.length >= 6 ? out : Array.from({ length: 8 }, (_, i) => ({ ...L.at((i / 8) * L.len), s: (i / 8) * L.len }));
       };
       loops.forEach((L, li) => {
         const key = `${li},${lod}`;
@@ -444,7 +445,7 @@ export function createDomeView(scene: Scene) {
         const cnt = Math.max(1, Math.floor(L.len / 0.56)), gap = L.len / cnt;
         for (let k = 0; k < cnt; k++) {
           const p = L.at((k + 0.5) * gap), q = L.at((k + 0.5) * gap - 0.09), r = L.at((k + 0.5) * gap + 0.09), flat = q.nx * r.nx + q.nz * r.nz > 0.9 && !nearTall(p.x, p.z);
-          if (flat && win.has(p.x, p.z)) for (let f = 0; f < reg.f; f++) porthole(sink, p, G + f * FLOOR_HEIGHT + (f ? 0.5 : 0.56) * FLOOR_HEIGHT, f, trim, gasket);
+          if (flat && win.has(p.x, p.z)) for (let f = 0; f < reg.f; f++) porthole(sink, onWall(all!, L, (k + 0.5) * gap, PORT_R * 1.5), G + f * FLOOR_HEIGHT + (f ? 0.5 : 0.56) * FLOOR_HEIGHT, f, trim, gasket);
           if (lod) continue;
           const m = L.at(k * gap), rows: Row[] = [];
           if (!win.has(m.x, m.z)) continue;

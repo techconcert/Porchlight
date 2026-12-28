@@ -3,7 +3,7 @@
 import { BoxGeometry, Color, CylinderGeometry, Matrix4, Quaternion, SphereGeometry, Vector3 } from 'three';
 import { FLOOR_HEIGHT } from '../../config';
 import { SMAT, type ShellCtx, type ShellKit, type SV, type Surf, type Tint } from '../../render/shells';
-import { archOutline, band, deck, hash, moulding, pane, ringOf, wallFrame, type Ring, type Row } from '../../render/shellparts';
+import { archOutline, band, deck, hash, moulding, onWall, pane, ringOf, wallFrame, type Ring, type Row } from '../../render/shellparts';
 
 const LIME = 0xefe6d2, WOOD = 0x6a4a30, WOOD_L = 0x9a7650, DARK = 0x3a2a20, INDIGO = 0x2f4a78, TURQ = 0x2f7a7c, STRAW = 0xd2ae68, DATE = 0x9a4a24, LAMP = 0xffb04a;
 const DOORS = [INDIGO, TURQ, 0x6a4a30, TURQ], CLOTHS = [0xb7573a, 0x2f4a78, 0xd59a3a, 0x3f7a70, 0x9a4a5a], RUGS = [0xa8432e, 0x2f4a6a, 0xc8883a, 0x6a3a4a], POTS = [0xc0714a, 0x9a553a, 0xd6a548, 0x4a7a8a];
@@ -198,7 +198,7 @@ function walls(c: ShellCtx, ring: Ring[], li: number, body: Color): void {
   }
   // doors, then windows at even spacing: small arches low down, a loggia here and there higher up
   const doors = c.doors.filter((d) => d.loop === li);
-  for (const d of doors) door(c, { ...L.at(d.s), s: d.s }, id + Math.round(d.s * 10), d.garage);
+  for (const d of doors) door(c, onWall(ring, L, d.s, d.garage ? 0.25 : 0.19), id + Math.round(d.s * 10), d.garage);
   const cnt = Math.floor(L.len / 0.6), gap = L.len / Math.max(1, cnt), wood = hash(id, 8) < 0.5 ? TURQ : hash(id, 8) < 0.8 ? INDIGO : WOOD_L;
   for (let k = 0; k < cnt; k++) {
     const s = (k + 0.5) * gap, p = L.at(s), a = L.at(s - 0.13), b = L.at(s + 0.13);
@@ -207,7 +207,8 @@ function walls(c: ShellCtx, ring: Ring[], li: number, body: Color): void {
       const y = G + f * FLOOR_HEIGHT + 0.22, h = hash(id * 31 + k * 7 + li, f);
       if (f === 0 && doors.some((d) => { const e = Math.abs(d.s - s); return Math.min(e, L.len - e) < (d.garage ? 0.36 : 0.28); })) continue;
       if (!c.open(p.x + p.nx * 0.3, p.z + p.nz * 0.3, y)) continue;
-      const o = out(y + 0.1), wall: Ring = { ...p, s, x: p.x + p.nx * o, z: p.z + p.nz * o };
+      // (out as far as the tapered wall stands at the sill, on the wall as this level draws it)
+      const o = out(y - 0.05), q = onWall(ring, L, s, 0.2), wall: Ring = { ...q, x: q.x + q.nx * o, z: q.z + q.nz * o };
       if (f === c.reg.f - 1 && c.reg.f > 1 && h < 0.34) loggia(c, wall, y - 0.04);
       else if (f === 0 ? h < 0.3 : h < 0.82) window_(c, wall, y, f === 0 ? 0.045 : 0.064, f === 0 ? 0.06 : 0.11, wood);
     }

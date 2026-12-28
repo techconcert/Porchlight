@@ -3,7 +3,7 @@
 import { BoxGeometry, Color, CylinderGeometry, Matrix4, Quaternion, SphereGeometry, Vector3, type BufferGeometry } from 'three';
 import { FLOOR_HEIGHT } from '../../config';
 import { SMAT, type ShellCtx, type ShellKit, type SV, type Surf, type Tint } from '../../render/shells';
-import { archOutline, band, deck, hash, moulding, pane, ringOf, roundOutline, skin, vaultOf, wallFrame, type Ring, type Row } from '../../render/shellparts';
+import { archOutline, band, deck, hash, moulding, onWall, pane, ringOf, roundOutline, skin, vaultOf, wallFrame, type Ring, type Row } from '../../render/shellparts';
 
 const ALU = 0xc4cdd6, BRIGHT = 0xe9eef2, GRAPHITE = 0x4b5157, DARK = 0x2c3036, ORANGE = 0xe0702c, WHITE = 0xf1efe9, PANEL = 0x24386a, GLASSBLUE = 0x2d5c7e, LAMP = 0xffc27a, RED = 0xff5a3a, SOIL = 0x6a4838, LEAF = [0x4f9a58, 0x6fb25c, 0x2f7a58, 0x9ac060];
 
@@ -95,7 +95,8 @@ function vent(P: Parts, x: number, y: number, z: number, h: number): void {
 // ---- walls ----
 /** A framed round port: a thick ring standing out of the wall, a domed pane that glows at night. */
 function port(c: ShellCtx, p: Ring, y: number, frame: number): void {
-  const f = wallFrame(p, y, 0.006), n = c.lod ? (c.lod === 2 ? 5 : 8) : 18, path = roundOutline(0.095, 0.078, 3, n);
+  // (the wall between foot and rim swells out by up to 0.016, except at the far level)
+  const f = wallFrame(p, y, c.lod === 2 ? 0.006 : 0.022), n = c.lod ? (c.lod === 2 ? 5 : 8) : 18, path = roundOutline(0.095, 0.078, 3, n);
   moulding(c, f, path, c.lod === 2 ? [[0.036, 0], [0, 0.028]] : c.lod ? [[0.038, 0], [0.026, 0.03], [0, 0.02]] : [[0.042, -0.004], [0.036, 0.026], [0.016, 0.036], [0.002, 0.028], [0, 0.01]], frame);
   const pale = new Color(0x8fd0e0), deep = new Color(GLASSBLUE), tmp = new Color();
   pane(c, f, path, c.lod === 2 ? 0.026 : 0.014, (yy) => tmp.copy(deep).lerp(pale, Math.max(0, yy / 0.078) * 0.6), 1.3, 0.012);
@@ -132,7 +133,7 @@ function walls(c: ShellCtx, ring: Ring[], li: number, body: Color, stripe: numbe
   if (lod === 0) sweep([[0.07, G - 0.0], [0.084, G + 0.012], [0.07, G + 0.026]], ORANGE);
   // ports at even spacing, airlocks where the doors are
   const doors = c.doors.filter((d) => d.loop === li);
-  for (const d of doors) airlock(c, { ...L.at(d.s), s: d.s }, d.garage);
+  for (const d of doors) airlock(c, onWall(ring, L, d.s, d.garage ? 0.27 : 0.21), d.garage);
   const cnt = Math.floor(L.len / 0.52), gap = L.len / Math.max(1, cnt);
   for (let k = 0; k < cnt; k++) {
     const s = (k + 0.5) * gap, p = L.at(s), a = L.at(s - 0.12), b = L.at(s + 0.12);
@@ -140,10 +141,10 @@ function walls(c: ShellCtx, ring: Ring[], li: number, body: Color, stripe: numbe
     for (let f = 0; f < c.reg.f; f++) {
       const y = G + f * FLOOR_HEIGHT + 0.3;
       if (f === 0 && doors.some((d) => { const e = Math.abs(d.s - s); return Math.min(e, L.len - e) < (d.garage ? 0.34 : 0.27); })) continue;
-      if (c.open(p.x + p.nx * 0.3, p.z + p.nz * 0.3, y)) port(c, { ...p, s }, y, frame);
+      if (c.open(p.x + p.nx * 0.3, p.z + p.nz * 0.3, y)) port(c, onWall(ring, L, s, 0.14), y, frame);
     }
     // a service box or a pipe riser between two ports, low on the wall
-    const m = L.at(k * gap), h = hash(c.id * 31 + k, 11 + li);
+    const m = onWall(ring, L, k * gap, 0.07), h = hash(c.id * 31 + k, 11 + li);
     if (lod < 2 && h < 0.3 && !doors.some((d) => Math.abs(d.s - k * gap) < 0.28) && c.open(m.x + m.nx * 0.3, m.z + m.nz * 0.3, G + 0.2)) {
       const P = parts(c), ry = Math.atan2(m.nx, m.nz), x = m.x + m.nx * 0.035, z = m.z + m.nz * 0.035;
       if (h < 0.14) { P.box(x, G + 0.2, z, 0.13, 0.15, 0.06, ry, ALU); if (!lod) for (let i = 0; i < 3; i++) P.box(x + m.nx * 0.032, G + 0.16 + i * 0.035, z + m.nz * 0.032, 0.1, 0.012, 0.008, ry, DARK); }

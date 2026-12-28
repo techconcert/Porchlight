@@ -24,6 +24,29 @@ function sample(L: Loop, lod: number): Ring[] {
   return out.length >= 6 ? out : Array.from({ length: 8 }, (_, i) => ({ ...L.at((i / 8) * L.len), s: (i / 8) * L.len }));
 }
 
+/**
+ * The wall as it is DRAWN at arc length s, for a thing `half` wide to either side. A level's ring cuts across the curve with straight steps (up to 1.8 long at the far one), which stand in front
+ * of the true curve where the wall turns inwards: an opening placed on the curve is buried there. So: square to the drawn wall across its width, and out as far as the foremost of it.
+ */
+export function onWall(ring: readonly Ring[], L: Loop, s: number, half: number): Ring {
+  const n = ring.length, len = L.len, wrap = (t: number) => ((t % len) + len) % len;
+  const at = (t: number): [number, number] => {
+    const u = wrap(t);
+    let i = n - 1;
+    while (i > 0 && ring[i]!.s > u) i--;
+    const a = ring[i]!, b = ring[(i + 1) % n]!, k = (u - a.s) / ((i === n - 1 ? len : b.s) - a.s || 1);
+    return [a.x + (b.x - a.x) * k, a.z + (b.z - a.z) * k];
+  };
+  const [cx, cz] = at(s), a = at(s - half), b = at(s + half), o = L.at(s), l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  let nx = l > 1e-6 ? (b[1] - a[1]) / l : o.nx, nz = l > 1e-6 ? -(b[0] - a[0]) / l : o.nz;
+  if (nx * o.nx + nz * o.nz < 0) { nx = -nx; nz = -nz; }
+  let out = 0;
+  const reach = (x: number, z: number) => { out = Math.max(out, (x - cx) * nx + (z - cz) * nz); };
+  reach(...a); reach(...b);
+  for (const p of ring) { const d = wrap(p.s - s); if (d < half || d > len - half) reach(p.x, p.z); }
+  return { x: cx + nx * out, z: cz + nz * out, nx, nz, s };
+}
+
 /** A profile row: distance out of the outline (negative in), and height. */
 export type Row = [o: number, y: number];
 /** A band swept round an outline: smooth across its rows, one colour. `col` may vary by row. */
