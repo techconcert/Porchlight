@@ -473,7 +473,9 @@ function previewProp(v: number) {
     view.setHoverColor(true);
     showNote(refusal);
   }
-  view.setHover(at < 0 ? v : at, 0, 0.12, true);
+  const u = at < 0 ? v : at, floors = w.occ.floors(u), g = w.occ.groundY(u);
+  if (floors) view.setHover(u, g, g + floors * FLOOR_HEIGHT); // (a flat tile under a house would not be seen)
+  else view.setHover(u, 0, 0.12, true);
 }
 
 /** Birds near an edit take off. */
