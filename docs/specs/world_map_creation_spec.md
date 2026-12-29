@@ -317,5 +317,3 @@ e2e/picker.mjs, look at every screenshot yourself and move names that cover a ho
 | 2026-12-24 | Last repairs | The faults in the final review repaired locally and checked with a difference image; not scored again |
 
 Known weak spots, to repair first in the next round: the fjord in the portrait picture bends back sharply (the river needs redrawing), a few people are nearly as tall as doors, and on the smallest phones the name "Porchlight Bay" covers some cottages.
-
-The nine designs that were not chosen are in git history on the branch `r15-map` (`scripts/worldmap/designs/`).
