@@ -1,6 +1,6 @@
-# Release 17 results (draft)
+# Release 17 results
 
-Release 17 brought Generate Town in every world, My towns (saves on the device) and the zoom from the map into a town. It was then tested by a swarm of 50 scripted testers (#243). The run is not finished. The final numbers are marked TODO.
+Release 17 brought Generate Town in every world, My towns (saves on the device) and the zoom from the map into a town. It was then tested by a swarm of 50 scripted testers (#243). All 4500 sessions were played, and the bugs found on the way were fixed while the run went on.
 
 ## What the testers do
 
@@ -90,14 +90,44 @@ Lessons:
 
 | What | Result |
 |---|---|
-| Sessions run | TODO of 4500 |
-| Sessions per world | TODO |
-| Sessions per group (casual, builder, breaker, inspector, perf, critic) | TODO |
-| Findings by kind: how many, how many different, last round seen | TODO |
-| Worst triangles, dense towns | TODO |
-| Worst triangles, other towns | TODO |
-| Load time per world, median and worst | TODO |
-| Unit tests, type check, build | TODO |
+| Sessions run | 4500 of 4500: 50 testers, 9 worlds, 10 rounds. About 54,900 actions in 100 hours of play |
+| Sessions per world | 500 |
+| Sessions per group | casual 1080, builder 900, breaker 900, inspector 720, perf 540, critic 360 |
+| Load time, median and worst | 3.6 to 4.2 s, worst 9.1 s (Cloudrest) |
+| Unit tests, type check, build | 892 unit tests in 134 files pass, type check and build are clean, the testers' own self-test passes 30 of 30 |
+
+The game changed during the run, so the early sessions tested older code than the late ones. 18 sessions that were cut off (a crashed or timed out browser) were played again.
+
+| Findings | Whole run (4500) | Last 1000 sessions |
+|---|---|---|
+| Over the triangle or draw call limit | 114 | 12 |
+| Pointer picks another cell than the building under it | 31 | 1, a berry bush beside the middle of its cell: no fault |
+| Floating or broken parts | 25 | 0 |
+| Panels over each other | 13 | 4, fixed after them (#269) |
+| Autosave slow | 9 | 0 |
+| Car or resident off the road | 7 | 0 |
+| Action failed, or a tap did nothing | 10 | 1, the tap built on the dome in front: no fault |
+| Town lost after a reload | 4 | 0 |
+| Town code gave another town | 4 | 0 |
+| Text cut off | 3 | 0 |
+| A camera move built or removed something | 3 | 1, a second finger that arrived late on a slow machine: no fault |
+| Memory growth, script fault, console error | 4 | 0 |
+
+Most triangles in the last 1000 sessions (the limit is 1.0M):
+
+| World | Towns packed full | Other towns |
+|---|---|---|
+| Porchlight Bay | 755k | 933k |
+| Hearthmoor | 1,090k | 964k |
+| Frostfjord | 1,071k | 849k |
+| Lantern Valley | 838k | 973k |
+| Palm Oasis | 826k | 941k |
+| Cloudrest | 909k | 763k |
+| Red Dust Outpost | 940k | 912k |
+| Kelp Hollow | 1,065k | 913k |
+| Wildwood | 1,132k | 934k |
+
+Before the fixes the worst were 6.0M (a full Red Dust town) and 1.3M (an ordinary Wildwood). One Bay town drew 165 calls right after Generate Town, against a limit of 160.
 
 Known:
 
@@ -105,9 +135,9 @@ Known:
 - Entering Kelp Hollow has one long frame.
 - All times were measured on a busy machine without a graphics card. They say little about a real computer or phone.
 
-## Fun review, Release 17 (draft)
+## Fun review, Release 17
 
-Claude's own judgement from the critics' pictures of all nine worlds (rounds 1 to 5) and the session logs. No person played, so take the scores as a sorted list, not a measurement. 1 to 10.
+Claude's own judgement from the critics' pictures of all nine worlds (rounds 1 to 5, and a sample of rounds 9 and 10) and the session logs. No person played, so take the scores as a sorted list, not a measurement. 1 to 10.
 
 | World | First minute | Building | Life to watch | Surprises | Calm | Come back | Best moment | Dullest moment |
 |---|---|---|---|---|---|---|---|---|
@@ -143,14 +173,11 @@ The pattern is the same everywhere: the game is at its best close to the ground 
 
 Known and left as they are:
 
-- Generating a town gives one long pause of a single frame.
 - Kerbs in Kelp Hollow end square.
 - At the closest zoom and lowest tilt the camera can end up inside a house. Nothing keeps it out, in this release or before.
 - Blocks packed solid merge into one large plain roof.
 - Older towns keep badly placed props where they stand.
 - A town that lost a prop to the camel race bug (#263) and was saved again has still lost it.
 - The Bay sandcastle and the Cloudrest cloud pier have no fitting spot in a few generated towns (1 and 4 of 20).
-
-TODO: final numbers.
 
 Older results: frame times and phone checks are in [r16-results.md](r16-results.md), visual scores in [baselines.md](baselines.md).
