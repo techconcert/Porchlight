@@ -1,8 +1,8 @@
-// R14 people (#206) and animals and vehicles (#207): one turnaround sheet per world, drawn with the game's own instanced meshes and shaders.
+// Turnaround sheets of people, animals and vehicles: one turnaround sheet per world, drawn with the game's own instanced meshes and shaders.
 // People (default): the world's eight characters from the front, side and back, then walking, at work (with the tool) and sitting.
 // SHEET=animals: every animal and vehicle of the world from four sides-ish: three quarter, side, walking/rolling, and far (the light version); Wildwood's species also lying down, grazing and with a young one.
 // SHEET=vehicles: every vehicle and boat in large cells (ONLY=id,id draws just those rows).
-// Run: WORLD=bay|hearthmoor|frostfjord|lantern|oasis|cloudrest|reddust|kelp|wildwood CHROME_PATH=/opt/pw-browsers/chromium PORT=5181 [SHEET=animals|vehicles] [FAR=1] node e2e/r14-people.mjs  -> $OUT<world>.jpg (default /tmp/people/ or /tmp/animals/)
+// Run: WORLD=bay|hearthmoor|frostfjord|lantern|oasis|cloudrest|reddust|kelp|wildwood CHROME_PATH=/opt/pw-browsers/chromium PORT=5181 [SHEET=animals|vehicles] [FAR=1] node e2e/characters.mjs  -> $OUT<world>.jpg (default /tmp/people/ or /tmp/animals/)
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { launch } from './fixtures.mjs';
 const world = process.env.WORLD ?? 'bay', sheet = process.env.SHEET ?? 'people', OUT = process.env.OUT ?? `/tmp/${sheet}/`;

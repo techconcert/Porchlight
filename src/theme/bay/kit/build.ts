@@ -27,7 +27,6 @@ export type { Template };
 
 const UP: V3 = [0, 0, 1];
 
-export type { Opening } from './walls';
 
 /** Options of the ground template a world may ask for (the Bay passes none). */
 export interface GroundLook { /** Wildwood: a land road is a narrow worn earth path feathered into the grass (`trailPatch`): no kerbs, strips or ruts. */ trail?: boolean; /** Rope bridge (Cloudrest): rope handrails on posts, a plank deck, no stone parapet or arch. */ rope?: boolean; /** Packed-earth lane: soft verge edge, wheel ruts, no paint. */ unpaved?: boolean; /** An unpaved lane laid with stone flags: rows of slightly different slabs with dark joints instead of earth blotches and ruts (Lantern Valley). */ flags?: boolean; /** Wildwood (R13): river banks are plain trodden earth, not a stone kerb. */ earth?: boolean; /** Palm Oasis: rivers are a narrow channel with earth either side. */ narrow?: boolean; /** Red Dust (R12): a river cell is a dry trench of regolith with an insulated water pipe on low trestles along the river path (no water surface, no banks). */ pipeline?: boolean; /** Kelp Hollow (R13): a river cell is bare sand with a cracked vent seam (no water surface, no banks); the bubbles are the surround's. */ vent?: boolean }
@@ -125,7 +124,7 @@ export function buildingTemplate(c: States, variant: number, o: BuildingOpts = {
     if (c[k] !== 1) continue;
     const eaveS = c[(k + 1) % 4] === 0 && !((gable >> k) & 1), arm = eaveS ? k : (k + 3) % 4;
     const hasChimney = chimneyAt(k);
-    const r = roofCorner(K, c, k, { lod, seed, gable, blind, chimney: hasChimney, terr, rise: o.rise, valley: o.valley, shoulder: o.shoulder, tower: o.tower, finial: o.finial === k, chimMode, chimSide: o.chimSide, shingle: o.shingle, cell, prof: o.prof, bell: o.bell, half: o.half, wide: o.wide, cupola: o.cupola === k, dormerP: o.dormerP, gw: o.gw, crenel: look.crenel, stone: look.stone, shell: shellOn() }, ((blind >> arm) & 1) === 1);
+    const r = roofCorner(K, c, k, { lod, seed, gable, blind, chimney: hasChimney, terr, rise: o.rise, valley: o.valley, shoulder: o.shoulder, tower: o.tower, finial: o.finial === k, chimMode, chimSide: o.chimSide, shingle: o.shingle, cell, prof: o.prof, bell: o.bell, half: o.half, wide: o.wide, cupola: o.cupola === k, dormerP: o.dormerP, gw: o.gw, crenel: look.crenel, roofed: look.roofed, stone: look.stone, shell: shellOn() }, ((blind >> arm) & 1) === 1);
     if (hasChimney) {
       const [x, y] = r.xy(r.chimAt[0], r.chimAt[1]), hz = r.hf(r.chimAt[0], r.chimAt[1]) * FLOOR_HEIGHT;
       cell.chimneys.push({ x, y, r: 0.1 });

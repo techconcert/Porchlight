@@ -3,6 +3,8 @@ import { rowPose } from '../town/sites';
 import { SEA_Y } from '../config';
 import { Builder } from '../theme/geo';
 import { theme } from '../theme';
+import { patchesOf, type GroundPatch } from '../theme/sites';
+import { withSeason } from './season';
 import { withPools } from './pools';
 import type { Site } from '../town/sites';
 import type { Season } from '../town/season';
@@ -13,11 +15,12 @@ const RINGS = [14, 40] as const, FAR = 120, CAP = 12;
 const SEASONS: readonly Season[] = ['spring', 'summer', 'autumn', 'winter'];
 
 /**
- * Work sites (R9-TS-18): one instanced mesh per (kind, level of detail, variant), the geometry per season built once on demand and swapped when the season turns; plus one merged mesh of the trodden paths.
+ * Work sites (R9-TS-18): one instanced mesh per (kind, level of detail, variant), the geometry per season built once on demand and swapped when the season turns; plus one merged see-through mesh of the trodden paths and worn patches (fading under snow).
  * Per frame: a distance per site and, only when a site changes level of detail or the season turns, a rewrite of a handful of matrices.
  */
 export function createSitesView(scene: Scene) {
-  const kit = theme().sites, o = new Object3D(), mat = withSkyOcc(withPools(new MeshLambertMaterial({ vertexColors: true })));
+  const kit = theme().sites, o = new Object3D(), mat = withSkyOcc(withSeason(withPools(new MeshLambertMaterial({ vertexColors: true })), 'snow'));
+  const wearMat = withSkyOcc(withSeason(withPools(new MeshLambertMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })), 'prop'));
   type Slot = { mesh: InstancedMesh; kind: number; lod: number; variant: number; geo: Map<Season, BufferGeometry>; n: number };
   const slots: Slot[] = [];
   const geoOf = (s: Slot, season: Season): BufferGeometry => {
@@ -38,34 +41,56 @@ export function createSitesView(scene: Scene) {
     const b = new Builder(); k.row.build(b, { lod: lod as 0 | 1 | 2 });
     const m = new InstancedMesh(b.geometry(), mat, 4); m.frustumCulled = false; m.count = 0; m.visible = false; m.castShadow = lod < 1; scene.add(m); boats.push({ mesh: m, kind: ki, lod });
   } });
-  let sites: readonly Site[] = [], lods: number[] = [], season: Season = 'summer', pathMesh: Mesh | null = null, dirty = true;
+  let sites: readonly Site[] = [], lods: number[] = [], season: Season = 'summer', pathMesh: Mesh | null = null, dirty = true, ground: (x: number, y: number) => number = () => 0;
+  const patchCache = new Map<string, readonly GroundPatch[]>();
+  const patchList = (s: Site): readonly GroundPatch[] => {
+    const id = `${s.kind}|${s.variant}|${season}`;
+    let l = patchCache.get(id);
+    if (!l) { const b = new Builder(); kit!.kinds[s.kind]!.build(b, { lod: 0, season, variant: s.variant }); patchCache.set(id, l = patchesOf(b)); }
+    return l;
+  };
   const lodOf = (cam: Vector3, s: Site) => { const d = Math.hypot(cam.x - s.x, cam.y - s.z, cam.z + s.y); return d < RINGS[0] ? 0 : d < RINGS[1] ? 1 : d < FAR ? 2 : -1; };
 
-  /** The trodden path: a soft ribbon of bare earth from the sidewalk to the spot, a little above the ground. */
-  function paths(list: readonly Site[], groundAt: (x: number, y: number) => number): void {
+  /** Worn ground: a soft ribbon of bare earth from the sidewalk to each site and the patches under it, a little above the ground, all with rims that fade into it. */
+  function wear(): void {
     if (pathMesh) { scene.remove(pathMesh); pathMesh.geometry.dispose(); pathMesh = null; }
-    if (!kit || !list.length) return;
-    const pos: number[] = [], col: number[] = [], c = new Color(kit.path), W = 0.11;
-    for (const s of list) {
+    if (!kit || !sites.length) return;
+    const pos: number[] = [], col: number[] = [], c = new Color(kit.path), W = 0.15;
+    type P = [number, number, number, number]; // (x, y, z, how solid)
+    const tri = (pts: readonly P[], k: { r: number; g: number; b: number }) => { for (const [x, y, z, a] of pts) { pos.push(x, y, z); col.push(k.r, k.g, k.b, a); } };
+    for (const s of sites) {
       if (kit.kinds[s.kind]?.rule.near === 'pier') continue; // (the deck is the path)
       const tx = s.x - s.ax, ty = s.y - s.ay, l = Math.hypot(tx, ty) || 1, nx = -ty / l * W, ny = tx / l * W, N = Math.max(2, Math.ceil(l / 0.3));
       for (let i = 0; i < N; i++) {
-        const a = i / N, b = (i + 1) / N, w0 = Math.sin(Math.PI * Math.min(1, a * 2.2 + 0.15)) * 0.4 + 0.65, w1 = Math.sin(Math.PI * Math.min(1, b * 2.2 + 0.15)) * 0.4 + 0.65;
-        const p = (t: number, w: number, sg: number) => { const x = s.ax + tx * t + sg * nx * w, y = s.ay + ty * t + sg * ny * w; return [x, groundAt(x, y) + 0.028, -y]; };
-        const q = [p(a, w0, -1), p(a, w0, 1), p(b, w1, 1), p(b, w1, -1)], k = 0.9 + 0.2 * ((i * 7 + s.id) % 5) / 5;
-        for (const t of [[0, 2, 1], [0, 3, 2]]) for (const j of t) { pos.push(...q[j]!); col.push(c.r * k, c.g * k, c.b * k); }
+        const p = (j: number, sg: number): P => { const t = j / N, w = Math.sin(Math.PI * Math.min(1, t * 2.2 + 0.15)) * 0.4 + 0.65, x = s.ax + tx * t + sg * nx * w, y = s.ay + ty * t + sg * ny * w; return [x, ground(x, y) + 0.028, -y, sg ? 0 : 0.95]; };
+        const k = 0.9 + 0.2 * ((i * 7 + s.id) % 5) / 5, kc = { r: c.r * k, g: c.g * k, b: c.b * k };
+        for (const sg of [-1, 1]) { const q = sg < 0 ? [p(i, -1), p(i, 0), p(i + 1, 0), p(i + 1, -1)] : [p(i, 0), p(i, 1), p(i + 1, 1), p(i + 1, 0)]; tri([q[0]!, q[2]!, q[1]!], kc); tri([q[0]!, q[3]!, q[2]!], kc); }
+      }
+      // the patches: a solid heart, a ragged rim that fades out
+      const ca = Math.cos(s.a), sa = Math.sin(s.a), N2 = 24;
+      for (const { rx, rz, c: pc } of patchList(s)) {
+        const at = (j: number, f: number, a: number): P => {
+          const t = ((j % N2) / N2) * Math.PI * 2, rag = 1 + f * (0.09 * Math.sin(t * 3 + s.id) + 0.07 * Math.sin(t * 7 + s.id * 2.1));
+          const lx = Math.cos(t) * rx * f * rag, lz = Math.sin(t) * rz * f * rag;
+          return [s.x + lx * ca + lz * sa, s.z + 0.026, -s.y - lx * sa + lz * ca, a];
+        };
+        const mid: P = [s.x, s.z + 0.026, -s.y, 0.9], kc = { r: pc[0], g: pc[1], b: pc[2] };
+        for (let j = 0; j < N2; j++) {
+          tri([mid, at(j + 1, 0.65, 0.9), at(j, 0.65, 0.9)], kc);
+          tri([at(j, 0.65, 0.9), at(j + 1, 1.18, 0), at(j, 1.18, 0)], kc);
+          tri([at(j, 0.65, 0.9), at(j + 1, 0.65, 0.9), at(j + 1, 1.18, 0)], kc);
+        }
       }
     }
     const g = new BufferGeometry();
-    g.setAttribute('position', new Float32BufferAttribute(pos, 3)); g.setAttribute('color', new Float32BufferAttribute(col, 3));
-    g.computeVertexNormals();
-    const nrm = g.getAttribute('normal'); for (let i = 0; i < nrm.count; i++) nrm.setXYZ(i, 0, 1, 0);
-    pathMesh = new Mesh(g, mat); pathMesh.receiveShadow = true; pathMesh.frustumCulled = false; scene.add(pathMesh);
+    g.setAttribute('position', new Float32BufferAttribute(pos, 3)); g.setAttribute('color', new Float32BufferAttribute(col, 4));
+    g.setAttribute('normal', new Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+    pathMesh = new Mesh(g, wearMat); pathMesh.receiveShadow = true; pathMesh.frustumCulled = false; pathMesh.raycast = () => {}; scene.add(pathMesh);
   }
 
   function set(list: readonly Site[], groundAt: (x: number, y: number) => number): void {
-    sites = list; lods = list.map(() => -2); dirty = true;
-    paths(list, groundAt);
+    sites = list; lods = list.map(() => -2); dirty = true; ground = groundAt;
+    wear();
   }
 
   function rowBoats(cam: Vector3, hour: number): void {
@@ -84,10 +109,11 @@ export function createSitesView(scene: Scene) {
   }
 
   /** Pick the level of detail of each site by the camera and (re)write the instance matrices when anything changed. */
-  function update(cam: Vector3, now: Season, hour = 12): void {
+  function update(cam: Vector3, now: Season, hour = 12, snow = 0): void {
     if (!kit) return;
     if (boats.length) rowBoats(cam, hour);
-    if (now !== season) { season = now; dirty = true; }
+    wearMat.opacity = 1 - 0.92 * snow; // (under snow the ground is just snow)
+    if (now !== season) { season = now; dirty = true; wear(); }
     for (let i = 0; i < sites.length; i++) { const l = lodOf(cam, sites[i]!); if (l !== lods[i]) { lods[i] = l; dirty = true; } }
     if (!dirty) return;
     dirty = false;
@@ -107,4 +133,3 @@ export function createSitesView(scene: Scene) {
   }
   return { set, update, get count() { return sites.length; }, get sites() { return sites; }, get paths() { return !!pathMesh; }, seasons: SEASONS };
 }
-export type SitesView = ReturnType<typeof createSitesView>;

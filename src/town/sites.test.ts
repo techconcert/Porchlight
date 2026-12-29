@@ -8,6 +8,7 @@ import { hearthmoorTheme } from '../theme/hearthmoor';
 import { frostfjordTheme } from '../theme/frostfjord';
 import { lanternTheme } from '../theme/lantern';
 import { oasisTheme } from '../theme/oasis';
+import { reddustTheme } from '../theme/reddust';
 import { deriveBuildings } from './buildings';
 import { generateTown } from './generate';
 import { components } from './graph';
@@ -144,5 +145,29 @@ describe('fishing sites in Frostfjord (#183)', () => {
     expect(Math.hypot(mid.x, mid.y)).toBeGreaterThan(2.5);
     expect(rowPose({ ...fake, wend: 3 } as Site, row, 12)).toBeUndefined();
     for (const lod of [0, 1, 2] as const) { const b = new Builder(); row.build(b, { lod }); expect(b.geometry().getAttribute('position').count / 3).toBeLessThan([6000, 2500, 400][lod]!); }
+  });
+});
+
+// A resident walks straight from the sidewalk node to their spot, and a spot may lie well outside the site's own plots (a landing pad, a fold): the test swarm found one walking into a house (Red Dust).
+describe.each([['reddust', reddustTheme], ['frostfjord', frostfjordTheme]] as const)('the paths out to the work spots in %s', (_name, th) => {
+  beforeAll(() => setTheme(th));
+  afterAll(() => setTheme(bayTheme));
+
+  it('cross no building and no river, and every spot stands clear of them', () => {
+    const P = grid.positions;
+    let paths = 0;
+    for (let seed = 1; seed <= 8; seed++) {
+      const t = town(seed);
+      for (const s of t.sites) for (const p of s.spots) {
+        paths++;
+        for (let k = 6; k <= 40; k++) {
+          const x = s.ax + ((p.x - s.ax) * k) / 40, y = s.ay + ((p.y - s.ay) * k) / 40;
+          let v = 0;
+          for (let u = 1; u < grid.vertexCount; u++) if (Math.hypot(P[u * 2]! - x, P[u * 2 + 1]! - y) < Math.hypot(P[v * 2]! - x, P[v * 2 + 1]! - y)) v = u;
+          expect([seed, s.id, p.slot, t.occ.floors(v), t.occ.hasRiver(v)]).toEqual([seed, s.id, p.slot, 0, false]);
+        }
+      }
+    }
+    expect(paths).toBeGreaterThan(0);
   });
 });

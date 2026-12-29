@@ -47,7 +47,7 @@ describe('surround kinds and absent open sea (R9-TS-04, R9-TS-06)', () => {
     ferry.update(1, 1);
     const wild = createWildlife(scene, new PerspectiveCamera());
     wild.draw(w.wildlife); expect(wild.drawCalls()).toBe(0);
-    open.update(1); open.setLight({ sunI: 0 }); expect(open.stats().triangles).toBeGreaterThanOrEqual(0);
+    open.update(1); open.setLight({ night: 1 }); expect(open.stats().triangles).toBeGreaterThanOrEqual(0);
     open.dispose();
   });
 

@@ -1,4 +1,4 @@
-// Hearthmoor buildings (R9-HM-02, #150; reworked to docs/specs/r10-references.md): the Bay's cottage kit with a medieval look, through the `look` hooks of the Bay builders (src/theme/bay/kit; every option defaults to the Bay's output).
+// Hearthmoor buildings (R9-HM-02, #150; docs/specs/world-references.md): the Bay's cottage kit with a medieval look, through the `look` hooks of the Bay builders (src/theme/bay/kit; every option defaults to the Bay's output).
 // One storey is a peasant cottage: hand-plastered wattle and daub (limewash or ochre) in a dark timber frame on a low rubble footing, steep thatch with a smoke louvre on the ridge, no chimney, no glass (small openings
 // with plank shutters, open or closed), plank doors; no jetties and no terraces. Anything of two or more storeys is stone throughout (tower house, small keep: the engine marks it, BuildRules.tall) with slate roofs; a cluster
 // of tall cells is a castle keep (crenellated tops, corner turrets, a banner). A lower roof beside a taller wall is a pitched lean-to (BuildRules.terraces false), never a deck.
@@ -11,6 +11,7 @@ import type { PierOpts } from '../../../modules/layout';
 import { roundQuadrant, roundUnit } from '../../bay/kit/round';
 import { post } from '../../bay/kit/walls';
 import { withExtras } from '../../bay/kit/extras';
+import { shellOn } from '../../bay/kit/roof2';
 
 const TURRET_R = 0.15;
 
@@ -69,6 +70,7 @@ export function building(c: States, variant: number, o: BuildingOpts = {}): Temp
     stone: stone || undefined,
     frame: stone ? 0 : [2, 3, 2, 3][seed & 3]!,
     crenel: tall.keep ? true : undefined,
+    roofed: shellOn() ? topKeep & ~(o.terr ?? 0) : 0, // (the town roofs these; `o.terr` are the real decks)
     rustic: true,
   };
   // Towers and keeps are roofed in slate (the engine passes the slate colour for their roofs; the style follows).

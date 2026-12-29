@@ -5,7 +5,12 @@
 
 /** `sd`: signed distance samples (positive inside) on a W by H lattice of spacing `h`. Returns u; samples just outside carry negative values so that bilinear reads cross zero on the outline. */
 export function solveVault(sd: Float32Array, W: number, H: number, h: number): Float32Array {
-  const level = (step: number, coarse: { u: Float32Array; W: number; step: number } | null) => {
+  const g = vaultSteps(sd, W, H, h);
+  for (;;) { const r = g.next(); if (r.done) return r.value; }
+}
+/** `solveVault` in slices: it pauses between sweeps, so a large town can be solved over several frames. */
+export function* vaultSteps(sd: Float32Array, W: number, H: number, h: number): Generator<void, Float32Array> {
+  const level = function* (step: number, coarse: { u: Float32Array; W: number; step: number } | null) {
     const w = Math.floor((W - 1) / step) + 1, ht = Math.floor((H - 1) / step) + 1, u = new Float32Array(w * ht), idx: number[] = [], diag: number[] = [];
     const at = (i: number, j: number) => sd[j * step * W + i * step]!;
     for (let j = 1; j < ht - 1; j++) for (let i = 1; i < w - 1; i++) {
@@ -21,13 +26,16 @@ export function solveVault(sd: Float32Array, W: number, H: number, h: number): F
       }
     }
     const h2 = (h * step) ** 2, iters = coarse ? 40 : 120, om = 1.82;
-    for (let it = 0; it < iters; it++) for (let n = 0; n < idx.length; n++) {
-      const k = idx[n]!, v = (u[k - 1]! + u[k + 1]! + u[k - w]! + u[k + w]! + h2) / diag[n]!;
-      u[k] = u[k]! + om * (v - u[k]!);
+    for (let it = 0; it < iters; it++) {
+      for (let n = 0; n < idx.length; n++) {
+        const k = idx[n]!, v = (u[k - 1]! + u[k + 1]! + u[k - w]! + u[k + w]! + h2) / diag[n]!;
+        u[k] = u[k]! + om * (v - u[k]!);
+      }
+      if (idx.length > 2000) yield;
     }
     return { u, W: w, step };
   };
-  const u = level(1, level(2, level(4, null))).u;
+  const u = (yield* level(1, yield* level(2, yield* level(4, null)))).u;
   const out = u.slice();
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
     const k = j * W + i, d = sd[k]!;

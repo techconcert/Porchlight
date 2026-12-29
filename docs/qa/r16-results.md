@@ -7,12 +7,12 @@ Release 16 is about phones (#230, #233, #234). Nothing was measured on a real ph
 | What | Result |
 |---|---|
 | Tests | 113 files, 784 tests pass; type check and production build pass |
-| Touch (`e2e/r16-touch.mjs`) | 20 of 20 aimed taps right in four setups; 130 camera gestures build nothing |
-| Battery (`e2e/r16-battery.mjs`) | Auto draws at most 60 a second, a steady 30 after slow frames, 10 when paused and untouched; nothing drawn and no sound when hidden |
-| Long session (`e2e/r16-soak.mjs`) | Three cycles of Bay, Kelp Hollow and Lantern Valley: no leak, no errors |
+| Touch (`e2e/touch-aim.mjs`) | 20 of 20 aimed taps right in four setups; 130 camera gestures build nothing |
+| Battery (`e2e/battery.mjs`) | Auto draws at most 60 a second, a steady 30 after slow frames, 10 when paused and untouched; nothing drawn and no sound when hidden |
+| Long session (`e2e/soak.mjs`) | Three cycles of Bay, Kelp Hollow and Lantern Valley: no leak, no errors |
 | Android app, Pixel_8a emulator, airplane mode | 11 checks passed: launch from the icon, map in both orientations, Bay and Kelp Hollow, building, removing, Back, the town survives a force stop and a reboot, share sheet, drawing and sound stop at home. Details: [../mobile-app.md](../mobile-app.md) |
 
-Play session (`e2e/r14-session.mjs`, every tool, menu entry and the way to the next world): phone size, all nine worlds, 103 to 120 checks each, 0 failed; desktop size, Palm Oasis and Lantern Valley, 0 failed.
+Play session (every tool, menu entry and the way to the next world, now covered by `e2e/swarm.mjs`): phone size, all nine worlds, 103 to 120 checks each, 0 failed; desktop size, Palm Oasis and Lantern Valley, 0 failed.
 
 Both apps, Android emulator (Pixel 8a) and iPhone 17 simulator: icon to map, Bay and Lantern Valley, menu, Generate, build and remove, share, second world, home and back, saves survive a kill. All pass. Five minutes of play found a freeze near an idle dumpling stall in Lantern Valley (there since Release 15, on the web too); fixed, with a test over every world's props. Also fixed: the Pause button did not light up, the speed line covered the clock bar, the app's load box asked for a link. Memory over the five minutes: Android 603 to 820 MB, iPhone 240 to 352 MB, app and web view together; too short to rule out a leak there (the browser soak shows none).
 

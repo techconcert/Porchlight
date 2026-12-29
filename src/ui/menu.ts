@@ -2,6 +2,7 @@
 import { theme } from '../theme';
 import { addCss, el, uiVars } from './sheet';
 import { backStack } from './back';
+import { dismissals } from '../input/gesture';
 
 const css = `
 #morebtn { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--paper) 82%, transparent); backdrop-filter: blur(6px); box-shadow: 0 2px 10px rgb(60 40 20 / 18%); color: var(--ink); cursor: pointer; touch-action: manipulation; }
@@ -122,7 +123,7 @@ export function createMenu(parent: HTMLElement, items: MenuItem[]): void {
   }
   menu.append(...rows.flatMap((r) => [r.row, ...sliders.filter((s) => s.sl === r.it.slider).map((s) => s.wrap)]));
   b.addEventListener('click', () => set(!isOpen));
-  window.addEventListener('pointerdown', (e) => { if (isOpen && !menu.contains(e.target as Node) && !b.contains(e.target as Node)) set(false); }, { capture: true });
+  window.addEventListener('pointerdown', (e) => { if (isOpen && !menu.contains(e.target as Node) && !b.contains(e.target as Node)) { dismissals.add(e); set(false); } }, { capture: true });
   window.addEventListener('keydown', (e) => {
     if (!isOpen) return;
     if (e.key === 'Escape') return set(false, true);

@@ -1,5 +1,5 @@
-// R16 battery (#233): a phone draws at most 60 frames a second on Auto (then a steady 30 when 60 does not hold), 10 when paused and untouched, nothing while hidden, and the sound and music stop with the page.
-// `node e2e/r16-battery.mjs`; PORT, CHROME_PATH. Visibility is faked (headless has no app switch), and so is `navigator.webdriver` (the game neither caps nor rests in an automated browser).
+// Battery: a phone draws at most 60 frames a second on Auto (then a steady 30 when 60 does not hold), 10 when paused and untouched, nothing while hidden, and the sound and music stop with the page.
+// `node e2e/battery.mjs`; PORT, CHROME_PATH. Visibility is faked (headless has no app switch), and so is `navigator.webdriver` (the game neither caps nor rests in an automated browser).
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
 

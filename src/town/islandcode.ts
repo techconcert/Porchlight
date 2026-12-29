@@ -3,8 +3,8 @@
 // R9-TS-13: a code can name its world. A code for any world but the Bay starts with an escape (the flag bits 00100, which no Release 8 code has: it would mean a wide Generate seed without a Generate seed)
 // and the world's index in the registry list (4 bits; the list only ever grows at the end); a Bay code has no tag, so it stays what it was in Release 8 and old codes load into the Bay.
 // A code is untrusted input: sizes are capped, every number is range-checked, names are cleaned, and the contents must pass the building rules (Occupancy.sound).
-import { MAX_FLOORS } from '../config';
-import { vertexNeighbors, type Grid } from '../grid/grid';
+import { MAX_FLOORS, MAX_LEVEL } from '../config';
+import { LAND, SHALLOW, vertexNeighbors, type Grid } from '../grid/grid';
 import { Occupancy, type RawCell } from '../grid/occupancy';
 import { levelsFor } from '../grid/worldgrid';
 import { landOf, setLandKeeping } from './islands';
@@ -12,6 +12,7 @@ import { theme } from '../theme';
 import { WORLDS, activeWorld, type WorldId } from '../theme/registry';
 import { cleanName } from './names';
 import { generateTown } from './generate';
+import { forgetSpots, primeSpots } from './props';
 
 export const PREFIX = 'PL1-';
 /** Caps on a code's text, on what it may inflate to, and on a name's bytes. */
@@ -73,9 +74,11 @@ async function pipe(bytes: Uint8Array, stream: CompressionStream | Decompression
 }
 
 /** A code read as far as its header: the seeds say which island to build before the rest can be read. `v1` holds the inflated bytes, `v2` the bits and where the diff starts. */
-export type Unpacked = { v: 1; world: WorldId; seed: number; gen: number; treeSeed: number; bytes: Uint8Array; arch?: undefined } | { v: 2; world: WorldId; seed: number; gen: number; treeSeed: number; bits: Uint8Array; at: number; edits: boolean;
+export type Unpacked = { v: 1; world: WorldId; seed: number; gen: number; treeSeed: number; bytes: Uint8Array; arch?: undefined; old?: undefined } | { v: 2; world: WorldId; seed: number; gen: number; treeSeed: number; bits: Uint8Array; at: number; edits: boolean;
   /** An archipelago island (#203); absent in older codes, which keep the one-island layout. */
-  arch?: LandDiff };
+  arch?: LandDiff;
+  /** Set by `readable` for a broken code of an older release: how to read it (see there). */
+  old?: 'spots' | 'salvage' };
 
 /** Raise and break the land of a fresh archipelago grid as a code says. Call before an Occupancy is made over the grid. */
 export function applyLand(u: Unpacked, grid: Grid): void {
@@ -135,6 +138,11 @@ function baseline(grid: Grid, seed: number, gen: number): Occupancy {
 
 /** The code of `s`: written against the island its seed makes and against the one its last Generate seed makes, whichever is shorter wins (both are lossless). */
 export async function encodeIsland(s: IslandState): Promise<string> {
+  return encodeIslandNow(s);
+}
+
+/** The same without waiting: a page that is closing gets no further turn, and the autosave must be written before it goes (#252). */
+export function encodeIslandNow(s: IslandState): string {
   const a = encodeAgainst(s, -1);
   if (s.gen < 0) return pretty(a);
   const b = encodeAgainst(s, s.gen);
@@ -241,12 +249,33 @@ export async function unpack(text: string): Promise<Unpacked> {
   return { v: 2, world, seed, gen, treeSeed, bits, at: r.at, edits, arch };
 }
 
+/**
+ * How to read `u`: tried on a spare state from `spare` (a fresh grid with `applyLand`, empty maps) each time. Returns what `applyIsland` then takes; throws when it cannot be read.
+ *
+ * Before d2f7d87 (Release 16 too) an archipelago town that was generated and then raised or broken was written against a town with the grove spots of the earlier land, and a fresh load refused it.
+ * Only such a code (generated, land edited, edits) gets two more tries after the normal reading failed: 'spots' rebuilds the grove spots of the unedited land, which restores the town exactly when Generate
+ * ran on that land; 'salvage' (Generate ran on land already edited, which no code holds) reads the same bits and drops the cells that are then unsound, if they are few.
+ */
+export function readable(u: Unpacked, spare: () => IslandState): Unpacked {
+  const tries: Unpacked[] = u.v === 2 && u.gen >= 0 && u.edits && u.arch?.flip.length ? [u, { ...u, old: 'spots' }, { ...u, old: 'salvage' }] : [u];
+  let first: unknown;
+  for (const t of tries) {
+    try { applyIsland(t, spare()); return t; } catch (e) { first ??= e; }
+  }
+  throw first;
+}
+
 /** Write an unpacked code into `s`, whose grid is the one of its seed and whose occupancy and maps are fresh. Throws on any fault; `s` is then half written and must be thrown away. */
 export function applyIsland(u: Unpacked, s: IslandState): void {
   if (u.v === 1) return applyV1(u, s);
   const { grid, occ } = s, V = grid.vertexCount, r = new BitReader(u.bits, u.at), pb = bitsFor(theme().palette.wallFamilies.length);
   const check = (ok: boolean) => { if (!ok) throw new Error('bad value'); };
-  if (u.gen >= 0) generateTown(grid, occ, vertexNeighbors(grid), u.gen);
+  const salvage = u.old === 'salvage';
+  if (u.gen >= 0) {
+    const nbrs = vertexNeighbors(grid);
+    if (u.old === 'spots') primeSpots(grid, nbrs, u.gen, Uint8Array.from(grid.islands!.base, (l) => (l ? LAND : SHALLOW)));
+    try { generateTown(grid, occ, nbrs, u.gen); } finally { if (u.old) forgetSpots(grid); }
+  }
   if (u.edits) {
     const n = r.gamma() - 1;
     check(n <= V);
@@ -263,6 +292,7 @@ export function applyIsland(u: Unpacked, s: IslandState): void {
         if (more[1]) c.level += unzig(r.gamma() - 1);
         if (more[2]) c.shop = r.get(MAX_FLOORS);
         if (more[3]) c.gap = r.get(MAX_FLOORS);
+        if (salvage) c.level = Math.max(1, Math.min(MAX_LEVEL, c.level)); // (a difference from another cell than the writer's)
         check(c.floors <= occ.maxFloors && c.level >= 1 && c.level <= 255);
         if (more[4]) for (let l = 0; l < c.floors; l++) if (r.get(1)) { const p = r.get(pb) - 1; check(p < theme().palette.wallFamilies.length); paints.push([l, p]); }
       }
@@ -270,6 +300,7 @@ export function applyIsland(u: Unpacked, s: IslandState): void {
       if (c.floors !== floors0) for (let l = c.floors; l < occ.maxFloors; l++) occ.setPaint(v, l, -1);
       for (const [l, p] of paints) occ.setPaint(v, l, p);
     }
+    if (salvage) dropUnsound(occ, V);
     check(occ.sound());
     const list = (read: (v: number) => void) => { const n = r.gamma() - 1; check(n <= V); let p = -1; for (let i = 0; i < n; i++) { p += r.gamma(); check(p < V); read(p); } };
     list((v) => { const k = r.get(2); check(k <= 2); s.planted.set(v, k as 0 | 1 | 2); });
@@ -292,7 +323,9 @@ export function applyIsland(u: Unpacked, s: IslandState): void {
       check(n <= 200);
       for (let i = 0; i < n; i++) {
         const a = r.gamma() - 1, b = r.gamma() - 1, generated = r.get(1) === 1;
-        check(a < V && b < V && a !== b && grid.terrain[a] === 0 && grid.terrain[b] === 0);
+        check(a < V && b < V && a !== b);
+        if (salvage && (grid.terrain[a] !== LAND || grid.terrain[b] !== LAND)) continue;
+        check(grid.terrain[a] === LAND && grid.terrain[b] === LAND);
         occ.bridges.push({ a, b, generated });
         occ.bridgeVersion++;
       }
@@ -303,6 +336,14 @@ export function applyIsland(u: Unpacked, s: IslandState): void {
   check(u.bits.length - r.at < 5 && u.bits.slice(r.at).every((b) => b === 0)); // (only the padding of the last character is left)
   s.treeSeed = u.treeSeed;
   s.gen = u.gen;
+}
+
+/** The most cells a salvaged town may lose: more than this and the code is damaged, not merely old. */
+const MAX_DROPPED = 40;
+function dropUnsound(occ: Occupancy, V: number): void {
+  const before = Array.from({ length: V }, (_, v) => JSON.stringify(occ.raw(v)));
+  occ.prune();
+  if (before.filter((c, v) => c !== JSON.stringify(occ.raw(v))).length > MAX_DROPPED) throw new Error('bad value');
 }
 
 function applyV1({ bytes, treeSeed }: Extract<Unpacked, { v: 1 }>, s: IslandState): void {

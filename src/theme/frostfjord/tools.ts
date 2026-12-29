@@ -2,8 +2,8 @@
 import type { ToolsKit } from '../kits';
 import type { Tool } from '../types';
 import { bayTheme } from '../bay';
+import { svg } from '../../util';
 
-const svg = (d: string) => `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 const bay = bayTheme.tools.tools;
 
 const own: Partial<Record<Tool, { label: string; icon: string; places: string }>> = {

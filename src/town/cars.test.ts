@@ -162,6 +162,16 @@ describe('driving', () => {
     expect(went).toEqual(joined);
     expect([a.state, b.state]).toEqual(['parked', 'parked']);
   });
+  it('a bay that goes while its car is pulling in: the car fades and takes another, nothing throws', () => {
+    const own = cross(), tr = new Traffic(own), car = trip(own, tr, 1, arms[0]![2]!, arms[2]![2]!), dest = car.pending!.dest;
+    const pullIn = car.zones[car.zones.length - 1]!.s0;
+    while (car.s <= pullIn) tr.update(0.05);
+    expect(car.state).toBe('drive');
+    own.roads.spots = own.roads.spots.filter((x) => x.key !== dest); // (a house or an edit takes the bay: too late to re-route)
+    tr.rebuild(new Set([1]));
+    run(tr, 10);
+    expect([car.state, car.pending, car.spot !== dest]).toEqual(['parked', null, true]);
+  });
   it('yields to a pedestrian on the crossing, then goes on', () => {
     const tr = new Traffic(w), car = trip(w, tr, 1, arms[0]![2]!, arms[2]![2]!);
     run(tr, 3);

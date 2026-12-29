@@ -1,6 +1,5 @@
 // Lantern Valley palette and light (R9-LV-01, #144): lime plaster and dark timber walls under black and grey tile or golden thatch, lantern red and lacquer accents, pine green, blossom pink, a grey-jade water.
 // Hand-picked families on top of the Bay's table; the baked arrays match the family counts. Golden-hour sky keys, paper lantern warm pools at night.
-import { Color } from 'three';
 import { SLOT } from '../../modules/kit';
 import { col, type RGB } from '../geo';
 import type { Baked, Palette, RoofColour, SkyKey, WallFamily } from '../types';
@@ -10,7 +9,6 @@ import { bayTheme } from '../bay';
 export const LV = { plaster: 0xefebe0, blackTile: 0x2b2f33, greyTile: 0x5c6266, timber: 0x6b4a2e, thatch: 0xc9a86a, red: 0xc84a2e, lacquer: 0x7a2420, pine: 0x3f6b4a, blossom: 0xf4c3cf, water: 0x6b8f94, lantern: 0xffa850 } as const;
 
 const bp = bayTheme.palette;
-const rgb = (hex: number) => new Color(hex).toArray() as RGB;
 
 // Chinese district: lime plaster (the lime wash weathers grey at the foot); Japanese district: dark and mid timber, earth plaster. The engine's islet cottages use families 0 to 5 and roofs 0 to 4.
 export const wallFamilies: readonly WallFamily[] = [
@@ -78,16 +76,16 @@ const lift = 1.1;
 const baked: Baked = {
   ...bp.baked,
   slots: { ...bp.baked.slots,
-    [SLOT.TIMBER]: rgb(colours.timber), [SLOT.RAIL]: rgb(colours.beam), [SLOT.DARK]: rgb(colours.beam), [SLOT.STEP]: rgb(colours.stone), [SLOT.STONE]: rgb(colours.stone), [SLOT.SHUTTER]: rgb(colours.shutter),
-    [SLOT.CHIMNEY]: rgb(colours.chimney), [SLOT.DOOR]: rgb(colours.door), [SLOT.GARAGE]: rgb(colours.garage), [SLOT.AWNING]: rgb(colours.awning), [SLOT.RIB]: rgb(colours.rib), [SLOT.TRIM]: rgb(colours.trim), [SLOT.GLASS]: rgb(colours.glass), [SLOT.SHOPGLASS]: rgb(colours.glass),
-    [SLOT.ROAD]: rgb(colours.road), [SLOT.SIDEWALK]: rgb(colours.sidewalk), [SLOT.CURB]: rgb(colours.curb), [SLOT.LINE]: rgb(colours.line), [SLOT.LEAF]: rgb(colours.leaf), [SLOT.PLANK]: rgb(colours.plank), [SLOT.SAND]: rgb(sand), [SLOT.LAMP]: rgb(0xffb868),
-    [SLOT.BANKMIX]: rgb(colours.stone), [SLOT.BANKWET]: rgb(colours.stone).map((x) => x * 0.62) as RGB,
-    [SLOT.STONE1]: rgb(stones[0]!), [SLOT.STONE2]: rgb(stones[1]!), [SLOT.STONE3]: rgb(stones[2]!), [SLOT.STONE4]: rgb(stones[3]!), [SLOT.STONE5]: rgb(stones[4]!), [SLOT.MORTAR]: rgb(colours.mortar),
+    [SLOT.TIMBER]: col(colours.timber), [SLOT.RAIL]: col(colours.beam), [SLOT.DARK]: col(colours.beam), [SLOT.STEP]: col(colours.stone), [SLOT.STONE]: col(colours.stone), [SLOT.SHUTTER]: col(colours.shutter),
+    [SLOT.CHIMNEY]: col(colours.chimney), [SLOT.DOOR]: col(colours.door), [SLOT.GARAGE]: col(colours.garage), [SLOT.AWNING]: col(colours.awning), [SLOT.RIB]: col(colours.rib), [SLOT.TRIM]: col(colours.trim), [SLOT.GLASS]: col(colours.glass), [SLOT.SHOPGLASS]: col(colours.glass),
+    [SLOT.ROAD]: col(colours.road), [SLOT.SIDEWALK]: col(colours.sidewalk), [SLOT.CURB]: col(colours.curb), [SLOT.LINE]: col(colours.line), [SLOT.LEAF]: col(colours.leaf), [SLOT.PLANK]: col(colours.plank), [SLOT.SAND]: col(sand), [SLOT.LAMP]: col(0xffb868),
+    [SLOT.BANKMIX]: col(colours.stone), [SLOT.BANKWET]: col(colours.stone).map((x) => x * 0.62) as RGB,
+    [SLOT.STONE1]: col(stones[0]!), [SLOT.STONE2]: col(stones[1]!), [SLOT.STONE3]: col(stones[2]!), [SLOT.STONE4]: col(stones[3]!), [SLOT.STONE5]: col(stones[4]!), [SLOT.MORTAR]: col(colours.mortar),
   },
-  mixTo: { [SLOT.MEADOW]: rgb(sand), [SLOT.BANKMIX]: rgb(sand), [SLOT.BANKWET]: rgb(wet) },
-  stone: [colours.stone, ...stones].map(rgb),
-  wall: wallFamilies.map((f) => f.tones.map(rgb)),
-  roof: roofColours.map((r) => rgb(r.rgb).map((x) => Math.min(1, x * lift)) as RGB),
+  mixTo: { [SLOT.MEADOW]: col(sand), [SLOT.BANKMIX]: col(sand), [SLOT.BANKWET]: col(wet) },
+  stone: [colours.stone, ...stones].map(col),
+  wall: wallFamilies.map((f) => f.tones.map(col)),
+  roof: roofColours.map((r) => col(r.rgb).map((x) => Math.min(1, x * lift)) as RGB),
 };
 
 export const palette: Palette = {

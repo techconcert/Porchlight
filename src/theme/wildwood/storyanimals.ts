@@ -121,8 +121,8 @@ export const acornStash: StoryProp = {
     beam(b, [ASH[0], 0.55, ASH[2]], [PERCH[0] + 0.14, PERCH[1] - 0.05, PERCH[2]], 0.11, 0.1, 0.045, () => mulc(C.bark, 1.1), { round: 0.9 });
     crown(b, [ASH[0] - 0.08, 1.4, ASH[2] - 0.1], 0.46, lod, 21);
     ball(b, [ASH[0] + 0.05, 0.26, ASH[2] + 0.185], [0.075, 0.1, 0.03], DARK, 4, 8);
-    // the stash: a ring of turned earth with the winter's acorns beside it
-    ball(b, [HOLE[0], 0.004, HOLE[1]], [0.24, 0.022, 0.2], EARTH, 3, 10);
+    // the stash: a ring of turned clods with the winter's acorns beside it (not one flat disc: under snow that was a pale plate)
+    for (let k = 0; k < 11; k++) { const a = k * 2.4, d = 0.05 + 0.15 * Math.sqrt((k + 1) / 11), r = 0.04 + 0.014 * ((k * 7) % 4); ball(b, [HOLE[0] + Math.cos(a) * d, 0.004, HOLE[1] + Math.sin(a) * d * 0.85], [r, r * 0.42, r * 0.85], mulc(EARTH, 0.9 + 0.07 * (k % 4)), 3, 6); }
     for (const [dx, dz] of [[-0.3, 0.06], [-0.24, 0.17], [-0.35, 0.18]] as const) acorn(b, HOLE[0] + dx, 0, HOLE[1] + dz, 0.7);
   },
   moving: {

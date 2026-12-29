@@ -63,9 +63,3 @@ export const curls: Hair = (c) => {
   const at: [number, number][] = [[0, 0.82], [0.55, 0.62], [-0.55, 0.62], [1.2, 0.5], [-1.2, 0.5], [1.7, 0.1], [-1.7, 0.1], [2.4, 0.4], [-2.4, 0.4], [3.14, 0.65], [2.6, -0.2], [-2.6, -0.2], [0.3, 1.25], [-2.2, 1.0], [2.2, 1.0]];
   for (const [az, el] of c.lod === 2 ? at.filter((_, i) => i % 3 === 0) : at) c.knot(c.headPt(az, el, 1.12), [c.hr * 0.3, c.hr * 0.28, c.hr * 0.3], mulc(c.hair(), el > 0.6 ? 1.06 : 0.96), 0.62);
 };
-/** A ridge of short hair from brow to nape over a shaved head. */
-export const crest: Hair = (c) => {
-  cap(c, { front: 0.7, side: 0.35, back: -0.3 }, 1.03);
-  const els = [0.75, 1.15, 1.57, 1.15, 0.7, 0.25];
-  els.forEach((el, i) => c.knot(c.headPt(i < 3 ? 0 : Math.PI, el, 1.1), [c.hr * 0.2, c.hr * 0.28, c.hr * 0.34], c.hair(1.05), 0.55));
-};

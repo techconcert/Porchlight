@@ -4,18 +4,18 @@ import { Builder, V, col, mulc, mixc, rnd, circleSec, roundRect, sweep, blob, be
 import { placeFigure } from '../people';
 import { residents } from './residents';
 import type { SiteAct, SiteKind, SiteBuild, WorkSiteKit } from '../sites';
+import { groundPatch } from '../sites';
 
 const linen = col(0xd8d0bc), basketC = col(0x9a7a4a), wood = col(0x8a6a48), woodD = col(0x4d3b2c), grey = col(0x8e8b81), fresh = col(0xc9a27a), cod = col(0xd8c9a8), codD = col(0x9a8a6a), rope = col(0xb8a070), hay = col(0xc9a65e), hayD = col(0xa88a48), turf = col(0x56743a), gravel = col(0x8c8678), steel = col(0xaeb8c0), logEnd = col(0xe0c08a), bark = col(0x6a4a30);
 const WORK: readonly (readonly [number, number])[] = [[9, 15.5]];
 const ground = (season: SiteBuild['season'], base: ReturnType<typeof col>) => (season === 'winter' ? mixc(base, col(0xdde5e0), 0.95) : base);
 const post = (b: Builder, x: number, z: number, y0: number, y1: number, r: number, c = wood) => sweep(b, [[x, y0, z], [x, y1, z]], circleSec(r, 6), (t) => mulc(c, 0.85 + 0.25 * t), { up: [1, 0, 0], round: 0.6 });
 const pole = (b: Builder, a: V, c: V, r: number, col2 = wood) => sweep(b, [a, c], circleSec(r, 6), (t) => mulc(col2, 0.88 + 0.2 * t), { up: [0, 1, 0], round: 0.6 });
-const patch = (b: Builder, rx: number, rz: number, c: ReturnType<typeof col>, lod: number) => blob(b, [0, 0.012, 0], [rx, 0.03, rz], (i) => mulc(c, 0.92 + 0.04 * i), { rows: 2, cols: lod ? 10 : 28 });
 
 /** A stockfish rack (hjell): A-frames of poles carrying long rails, cod hung in pairs over them by the tails in winter and spring, bare in summer and autumn. */
 function rack(b: Builder, { lod, season }: SiteBuild): void {
   const L = 2.6, frames = 4, loaded = season === 'winter' || season === 'spring';
-  patch(b, L / 2 + 0.2, 0.75, ground(season, gravel), lod);
+  groundPatch(b, L / 2 + 0.2, 0.75, ground(season, gravel));
   if (lod === 2) { beam(b, [-L / 2, 0.3, 0], [L / 2, 0.3, 0], 0.3, 0.5, 0.05, () => (loaded ? cod : wood), { up: [0, 1, 0] }); return; }
   for (let f = 0; f < frames; f++) {
     const x = -L / 2 + (f / (frames - 1)) * L;
@@ -36,7 +36,7 @@ function rack(b: Builder, { lod, season }: SiteBuild): void {
 
 /** A woodpile: a long stack of split logs showing their pale ends under a bark and turf lean-to, a chopping block with an axe in it, a few whole logs and chips. */
 function woodpile(b: Builder, { lod, season }: SiteBuild): void {
-  patch(b, 1.05, 0.85, ground(season, mulc(gravel, 0.8)), lod);
+  groundPatch(b, 1.05, 0.85, ground(season, mulc(gravel, 0.8)));
   if (lod === 2) { beam(b, [-0.9, 0.17, -0.1], [0.1, 0.17, -0.1], 0.5, 0.34, 0.1, () => bark, { up: [0, 1, 0] }); return; }
   const rows = lod ? 3 : 5, per = lod ? 6 : 10;
   for (let r = 0; r < rows; r++) for (let k = 0; k < per - (r % 2); k++) {
@@ -60,7 +60,7 @@ function woodpile(b: Builder, { lod, season }: SiteBuild): void {
 /** A hay meadow: the cut or standing grass, hesje wires strung between posts carrying hay in summer and autumn, and haycocks on poles. */
 function meadow(b: Builder, { lod, season }: SiteBuild): void {
   const L = 3.1, W = 1.4, gr = season === 'summer' ? mixc(turf, col(0x7aa045), 0.5) : season === 'autumn' ? mixc(hayD, turf, 0.3) : turf;
-  patch(b, L / 2 + 0.1, W / 2 + 0.1, ground(season, gr), lod);
+  groundPatch(b, L / 2 + 0.1, W / 2 + 0.1, ground(season, gr));
   if (lod === 2) return;
   const loaded = season === 'summer' || season === 'autumn', mowed = season === 'autumn';
   if (season === 'summer' && !lod) for (let i = 0; i < 6; i++) beam(b, [-L / 2 + 0.1, 0.045, -0.5 + i * 0.2], [L / 2 - 0.1, 0.045, -0.5 + i * 0.2], 0.07, 0.05, 0.02, (t) => mulc(mixc(hay, turf, 0.2 + 0.3 * rnd(i, Math.round(t * 9))), 0.95), { up: [0, 1, 0] }); // swaths on the lower half
@@ -82,7 +82,7 @@ function meadow(b: Builder, { lod, season }: SiteBuild): void {
 /** A boat slip: a clinker hull on stocks, the lower strakes laid on both sides and the upper ones only on the far side so the ribs show, stems curving up at the ends, planks stacked and a steaming trough beside it. */
 function slip(b: Builder, { lod, season }: SiteBuild): void {
   const L = 2.5;
-  patch(b, L / 2 + 0.25, 0.85, ground(season, gravel), lod);
+  groundPatch(b, L / 2 + 0.25, 0.85, ground(season, gravel));
   const half = (u: number, k: number) => (0.1 + 0.042 * k) * Math.pow(Math.max(0, 1 - u * u), 0.55);
   const rise = (u: number, k: number) => 0.2 + 0.052 * k + 0.2 * Math.pow(Math.abs(u), 4);
   if (lod === 2) { blob(b, [0, 0.22, 0], [L / 2, 0.16, 0.34], () => fresh, { rows: 3, cols: 8 }); return; }
@@ -123,7 +123,7 @@ function jettyEnd(b: Builder, { lod, season }: SiteBuild): void {
 
 /** A fishing place on the bank of a stream or the shore: a flat stone to sit on, a forked stick for the rod and a creel; the grass trodden bare. */
 function bankSpot(b: Builder, { lod, season }: SiteBuild): void {
-  patch(b, 0.42, 0.34, ground(season, mixc(turf, gravel, 0.8)), lod);
+  groundPatch(b, 0.42, 0.34, ground(season, mixc(turf, gravel, 0.8)));
   blob(b, [0.2, 0.06, 0.28], [0.15, 0.07, 0.12], (i) => mulc(grey, 0.9 + 0.05 * i), { rows: 3, cols: lod ? 6 : 9, rot: 0.4 });
   if (lod === 2) return;
   for (const sg of [-1, 1]) pole(b, [-0.35 + sg * 0.02, 0.0, -0.1], [-0.35 + sg * 0.07, 0.3, -0.16], 0.012, woodD); // the forked rest
@@ -135,7 +135,7 @@ function bankSpot(b: Builder, { lod, season }: SiteBuild): void {
 /** A rowing boat drawn up on the shore (a small clinker faering): both sides planked, a thwart, two oars shipped, with a hand net spread to dry on stakes beside it. */
 function faering(b: Builder, { lod, season }: SiteBuild): void {
   const L = 1.05;
-  patch(b, L / 2 + 0.4, 0.5, ground(season, mixc(gravel, turf, 0.35)), lod);
+  groundPatch(b, L / 2 + 0.4, 0.5, ground(season, mixc(gravel, turf, 0.35)));
   const half = (u: number, k: number) => (0.075 + 0.03 * k) * Math.pow(Math.max(0, 1 - u * u), 0.55);
   const rise = (u: number, k: number) => 0.06 + 0.03 * k + 0.1 * Math.pow(Math.abs(u), 3);
   if (lod === 2) { blob(b, [0, 0.16, -0.1], [L / 2, 0.12, 0.26], () => fresh, { rows: 3, cols: 8 }); return; }

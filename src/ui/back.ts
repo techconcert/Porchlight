@@ -6,7 +6,7 @@ const ours = (s: unknown) => !!s && typeof s === 'object' && 'plLayer' in s;
 /** `later` defers the history update, so closing one layer and opening another in the same tap leaves the entry alone. */
 export function createBackStack(h: () => HistoryLike, later: (f: () => void) => void) {
   const layers: { id: string; close: () => void }[] = [];
-  let guard = false, leaving = false, queued = false;
+  let guard = false, leaving = false, queued = false, then: (() => void) | null = null;
   const sync = () => {
     queued = false;
     if (leaving) return;
@@ -19,9 +19,24 @@ export function createBackStack(h: () => HistoryLike, later: (f: () => void) => 
     /** Layer `id` is now open; `close` closes it (and should report it with `closed`). */
     open(id: string, close: () => void): void { drop(id); layers.push({ id, close }); schedule(); },
     closed(id: string): void { if (drop(id)) schedule(); },
+    /**
+     * Leave the page: `go` (a navigation) runs once our history entry is gone. A `back()` made after `location.assign` aborts it, so whatever closes a layer on the way out
+     * must not be left to go back later.
+     */
+    leave(go: () => void): void {
+      layers.length = 0;
+      if (!leaving && guard && ours(h().state)) { leaving = true; h().back(); }
+      guard = false;
+      if (leaving) then = go; else go();
+    },
     /** From the `popstate` listener. */
     popped(): void {
-      if (leaving) { leaving = false; return sync(); }
+      if (leaving) {
+        leaving = false;
+        const go = then;
+        then = null;
+        return go ? go() : sync();
+      }
       if (!guard || ours(h().state)) return; // (another sheet's own entry above ours went away)
       guard = false;
       layers.pop()?.close();

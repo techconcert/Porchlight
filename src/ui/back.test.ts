@@ -39,4 +39,19 @@ describe('back stack', () => {
     s.userBack();
     expect(log).toEqual(['sheet']);
   });
+  it('leaving the page goes only after our entry is gone, and no later back() follows to abort it', () => {
+    const s = setup(), went: number[] = [];
+    s.open('sheet', []); s.run();
+    s.stack.leave(() => went.push(s.entries.length));
+    s.stack.closed('sheet'); // (the sheet closes right after, as after a load)
+    expect(went).toEqual([]);
+    s.run();
+    expect(went).toEqual([1]);
+    expect(s.entries.length).toBe(1);
+  });
+  it('leaving with nothing open goes at once', () => {
+    const s = setup(), went: number[] = [];
+    s.stack.leave(() => went.push(1));
+    expect(went).toEqual([1]);
+  });
 });

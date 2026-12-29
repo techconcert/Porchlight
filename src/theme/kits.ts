@@ -11,9 +11,7 @@ import type { Haunt } from '../town/around';
 /**
  * Sky (R9-TS-05). Engine-owned: the dome, fog, sun and moon objects, the light rig, the hour-to-keyframe blend (render/daylight.ts) and weather tinting.
  * Theme-owned: which kind of sky it is and its keyframes by hour (horizon, zenith, sun, hemisphere light, water tint, exposure).
- * (R9-TS-05 done: render/daylight.ts and render/scene.ts read `sky.keys`; `render/scene.ts` `assertSky` throws on a kind that is not built yet.)
- * Kinds: `dome` is today's. Stubs, not built: `space` (black-violet dome with stars and a planet, no horizon haze, fog near black, the "sun" a hard white key light and no moon) and
- * `waterSurface` (a rippling surface seen from below: caustic light on the ground, fog the water tint, the dome replaced by a bright surface plane).
+ * Kinds: `dome`; `space`, the Mars sky (render/marssky.ts); `waterSurface`, the sea's surface seen from below (render/underwater.ts). `assertSky` (render/scene.ts) throws on any other.
  */
 export interface SkyKit {
   kind: 'dome' | 'space' | 'waterSurface';
@@ -219,15 +217,8 @@ export interface ToolsKit {
   tools: Readonly<Record<Exclude<Tool, 'field' | 'bridge' | 'props'>, { label: string; icon: string; places: string }>> & { /** The sky bridge tool (#203, a world with `islands`). */ bridge?: { label: string; icon: string; places: string }; /** The Field tool (a world with `sites.buildable`). */ field?: { label: string; icon: string; places: string } };
 }
 
-/**
- * Facade rules (R9-TS-11): which wall kinds may face what. Engine-owned: the door, garage and window search (town/buildings.ts, render/town/specs.ts). Theme-owned: the rules, so a world can say burrow mouths face trails.
- * Only `windowsOnOpenWallsOnly` is read today (blindArms). TODO(R9-TS-11, a world that needs it): town/buildings.ts reads `doorsFaceSidewalk` and `garagesFaceStreet` when it picks door and garage walls.
- */
+/** Facade rules of a world, read by the window search (render/town/specs.ts). Doors face sidewalks and garages face streets in every world (town/buildings.ts). */
 export interface FacadeRules {
-  /** Doors face sidewalks only. */
-  doorsFaceSidewalk: boolean;
-  /** Garage entrances face streets only. */
-  garagesFaceStreet: boolean;
   /** Windows only on walls facing open space (none on walls that face or touch another building). */
   windowsOnOpenWallsOnly: boolean;
 }
@@ -264,8 +255,8 @@ export interface BuildRules {
   facade: FacadeRules;
   /** Roof rise above the top floor, in floors; shared by every roof piece so neighbours meet. */
   roofRise: number;
-  /** Terraces: coping height and overhang, rail height, chance of a prop per quadrant, the highest point of anything on a deck (world units). */
-  terrace: { copeH: number; copeOver: number; railH: number; propChance: number; maxH: number };
+  /** Terraces: coping overhang, chance of a prop per quadrant, the highest point of anything on a deck (world units). */
+  terrace: { copeOver: number; propChance: number; maxH: number };
   /** Window columns on a tower face. */
   towerWindowCols: number;
   /** Shingle style weights per district (percent) and columns per quadrant side. */
@@ -334,7 +325,6 @@ export interface LaneRules {
 export interface VillageKit {
   wheel: (b: Builder, lod: number) => void;
   frame: (b: Builder, lod: number) => void;
-  wheelR: number;
   axleY: number;
   cobble: RGB[];
   cobbleRadius: number;

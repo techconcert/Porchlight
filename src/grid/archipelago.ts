@@ -1,6 +1,5 @@
 // Cloudrest (#203): an archipelago of floating islands instead of one island. A main island and 5 to 7 smaller ones round it, each with its own height (`lift`), over an open sea of cloud.
 // The grid covers the whole disc (the player can raise new land anywhere in it). Pure: seeded, no Three.js, no theme.
-import { LEVEL_H } from '../config';
 import { makeRng } from './rng';
 
 export interface Isle { x: number; y: number; r: number; lift: number }
@@ -35,4 +34,3 @@ export function makeArchipelago(seed: number): Archipelago {
 }
 
 /** World height of one lift step. */
-export const LIFT_H = LEVEL_H;

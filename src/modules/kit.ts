@@ -22,6 +22,8 @@ export interface Template {
   /** Footprints of dormers and chimneys on the roofs of a building cell (metres, cell frame), for the overlap tests. */
   /** Posts of a stilt cell: centre (cell units, after the corner rounding) and base height (floors above the cell's floor line). */
   posts?: { x: number; y: number; z: number; top?: number }[];
+  /** The TRIM of this template lines its openings (the alpine window reveals and frames): a twisted quad must not drop it (render/town/place.ts). */
+  keepTrim?: boolean;
   /** Foam ribbons along the waterline of a causeway's embankment: per wall a polyline of stations, each with its inner (x, y) and outer (ox, oy) point (cell units); the sea draws a soft band between them. */
   foam?: { x: number; y: number; ox: number; oy: number }[][];
   marks?: { dormers: { x: number; y: number; r: number }[]; chimneys: { x: number; y: number; r: number }[] };
@@ -246,7 +248,6 @@ export const SLOT = {
 } as const;
 /** The sand mix f (0..1) a vertex of a MEADOW, BANKMIX or BANKWET triangle carries in its baked shade, and the shade that carries it. Linear, so subdividing and refining a template keep it right. */
 export const sandMix = (shade: number): number => Math.min(1, Math.max(0, shade - 1));
-export const mixShade = (f: number): number => 1 + f;
 
 /** Stone palette (docs/visual-guide.md, "Stone"): the slots of the tones, cool first; colours in the theme palette `stones`. */
 export const STONE_SLOTS: readonly number[] = [SLOT.STONE, SLOT.STONE1, SLOT.STONE2, SLOT.STONE3, SLOT.STONE4, SLOT.STONE5];

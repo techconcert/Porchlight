@@ -7,7 +7,7 @@ A small, cozy web town-builder, played in worlds. All nine worlds are playable: 
 ## Worlds
 ![The world map: all nine worlds in one painting](docs/pictures/worlds.jpg)
 
-The game opens with a short intro splash (a porch lamp warming up), then a painted map of all nine worlds. Point at, tap or arrow-key to a world to select it; the panel at the bottom shows its name, one sentence and Play (or Continue for the world you played last). A tap on the selected world plays too, and the map zooms into that land while it loads. The whole map is on screen at any size, with its own upright painting for a phone held upright. The Worlds entry in the menu returns to the map, and your town is saved first. Each world has its own autosave, memory book and beach finds. The picture and each world's place on it are in `src/ui/worldmap.ts`.
+The game opens with a short intro splash (a porch lamp warming up), then a painted map of all nine worlds. Point at, tap or arrow-key to a world to select it; the panel at the bottom shows its name, one sentence and Play (or Continue for the world you played last). A tap on the selected world plays too. The map comes down on that land while it loads, then lifts while the camera glides the last bit into the town. A click, tap, key or scroll ends the glide, and with reduced motion there is no zoom. The whole map is on screen at any size, with its own upright painting for a phone held upright. The Worlds entry in the menu returns to the map, and your town is saved first. Each world has its own autosave, memory book and beach finds. The picture and each world's place on it are in `src/ui/worldmap.ts`.
 
 **The worlds** (all free, nothing is locked):
 - **Porchlight Bay**: the island town described below.
@@ -38,10 +38,6 @@ The game opens with a short intro splash (a porch lamp warming up), then a paint
 
   ![Red Dust Outpost](docs/pictures/reddust.jpg)
 
-**Work sites**: in every world residents do real jobs at work sites on free land and walk there in working hours. Bay: lobster pots, nets, a smokehouse, allotments, laundry lines and kelp. Hearthmoor: strip fields you lay out yourself with the Field tool, a well, a bread oven and a sheep fold. Frostfjord: fish-drying racks, a woodpile, hay, a boat slip, fishing from jetties, and banks with rowing boats. Lantern Valley: tea rows, a rice paddy, a silk house, a paper yard and a canal bank. Palm Oasis: a palm garden, seguia gates, a shaduf well, a pottery yard and date mats. Cloudrest: fog nets, terrace plots, beehives, a rope-walk and a weather post. Kelp Hollow: kelp lines, mussel nets, coral nurseries, urchin culling and reef surveys. Red Dust: solar arrays, an ice pit, a print yard, a weather mast, the crater rim, the landing pad and the reactor.
-
-Each world has its own palette, buildings, vehicles, residents' tasks, sounds (geese, roosters, church bell and blacksmith in Hearthmoor; ravens, sled bells and cracking ice in Frostfjord), weather and season names, and island names.
-
 - **Kelp Hollow**: a reef village under the sea. Glass-bubble habitats with round viewports and reef growing on them, joined by multi-level walk-through acrylic tubes (pick a deck level 1 to 3 with [ and ]), moon pools with longline buoys, kelp forests, vents with rising bubbles, rippling surface light, caustics on the sand and glowing plankton at night. Pod subs and divers move through the village, with jellyfish, rays and turtles around it. Residents work reef sites: kelp lines, mussel nets, coral nurseries, urchin culling and reef surveys. Tools: Habitat, Workshop, Tube, Moon pool, Vent, Kelp.
 
   ![Kelp Hollow](docs/pictures/kelp.jpg)
@@ -50,8 +46,15 @@ Each world has its own palette, buildings, vehicles, residents' tasks, sounds (g
 
   ![Wildwood](docs/pictures/wildwood.jpg)
 
+**Work sites**: in every world residents do real jobs at work sites on free land and walk there in working hours. Bay: lobster pots, nets, a smokehouse, allotments, laundry lines and kelp. Hearthmoor: strip fields you lay out yourself with the Field tool, a well, a bread oven and a sheep fold. Frostfjord: fish-drying racks, a woodpile, hay, a boat slip, fishing from jetties, and banks with rowing boats. Lantern Valley: tea rows, a rice paddy, a silk house, a paper yard and a canal bank. Palm Oasis: a palm garden, seguia gates, a shaduf well, a pottery yard and date mats. Cloudrest: fog nets, terrace plots, beehives, a rope-walk and a weather post. Kelp Hollow: kelp lines, mussel nets, coral nurseries, urchin culling and reef surveys. Red Dust: solar arrays, an ice pit, a print yard, a weather mast, the crater rim, the landing pad and the reactor.
+
+Each world has its own palette, buildings, vehicles, residents' tasks, sounds (geese, roosters, church bell and blacksmith in Hearthmoor; ravens, sled bells and cracking ice in Frostfjord), weather and season names, and island names.
+
+## Generate Town
+**Generate Town** in the menu (tap twice) fills the map with a town, in every world. It builds round what you have built yourself. Doing it again swaps the generated town for a new one and keeps your own building. Reset map clears everything.
+
 ## Story props
-Every world has five story props of its own. Choose **Props** on the toolbar (or press O), pick one of the five in the tray, then click or tap a glowing spot. Some need a certain place (water, a stream, the island's edge) or something near (a home, a street, a rock). A town holds up to 12, and Generate puts down one or two.
+Every world has five story props of its own. Choose **Props** on the toolbar (or press O), pick one of the five in the tray, then click or tap a glowing spot. A tap takes the nearest spot close by that fits. Some need a certain place (water, a stream, the island's edge) or something near (a home, a street, a rock). A town holds up to 12, and Generate puts down one or two.
 
 A prop plays a short scene, about half a minute. It starts by itself now and then, while the camera is near enough and the hour, season and weather suit it. A click or tap on the prop (with any tool but Props and Demolish) plays it at once, whatever the hour or weather. At most two scenes run together. Demolish, right-click or long-press removes a prop.
 
@@ -70,7 +73,7 @@ A prop plays a short scene, about half a minute. It starts by itself now and the
 | Wildwood | Campsite, Honey tree, Mushroom ring, Acorn stash, Log bridge | A bear eats the campers' picnic while they hide in the tent |
 
 ## Porchlight Bay
-- **An island with a coastline**: an irregular, relaxed quad grid (not a square lattice) on hilly ground with five levels, a sandy beach, shallows and open sea. Reset map rolls a new island; Generate fills it with a town.
+- **An island with a coastline**: an irregular, relaxed quad grid (not a square lattice) on hilly ground with five levels, a sandy beach, shallows and open sea. Reset map rolls a new island; Generate Town fills it with a town.
 - **Shape the land**: Raise and Lower build hills one level at a time. Roads, sidewalks, bridges and buildings sit on slopes, and buildings stand on stone foundations cut into the hillside.
 - **Houses and shops** stack up to 10 storeys (`MAX_FLOORS` in `src/config.ts`). They are generated from a kit of soft, rounded parts: plaster walls, timber framing, stone plinths, shingle roofs in several colours, hub roofs (star, bell, lantern, courtyard garden, crossing gables), terraces with sand-stone paving, and timber stilts when you remove a middle storey.
 - **Rivers run downhill** from the hills to the sea. Gentle drops become rapids, and bigger drops become waterfalls with plunge pools. The stone banks read as one smooth kerb, and each river ends in a rounded tongue of stone where the beach takes over.
@@ -101,24 +104,24 @@ Needs Node.js 20.19 or newer (22.12+ also works), npm, and a modern desktop brow
 ```
 npm install
 npm run dev          # Vite dev server, http://localhost:5173
+                     # add ?world=<id> to the address to open a world directly, skipping the intro
 npm test             # Vitest unit tests
-                     # ?world=<id> opens a world directly, skipping the intro
 npm run build        # typecheck, then production build to dist/
 ```
 `npm run typecheck` runs the type check alone.
 
 ## Testing
 - `npm test` (`npx vitest run`) runs the unit tests (over 100 files, the slow Bay suites build whole towns, so a full run takes several minutes). `npm run typecheck` runs `tsc --noEmit`.
-- Browser scripts in `e2e/` drive the running game through playwright-core. Set `CHROME_PATH` to a Chromium (software GL, so each takes minutes) and see the header of each script for its arguments and output folder (under `/mnt/project-files/` or `/tmp/`). Shared helpers are in `e2e/fixtures.mjs`.
-  - `r5-audit.mjs <tag> [--dry] [--port=N]`: the visual audit matrix (Bay parity baseline) into `docs/qa/r5-audit/<tag>/`; `contact-sheet.py <tag>` makes contact sheets. Method and findings: [docs/qa/r5-audit.md](docs/qa/r5-audit.md). The `docs/qa/r5-audit/` folder is gitignored.
-  - `views.mjs` (`WORLD=<id>`): the fixed views of the visual guide section 13 for one world, a contact sheet and the saturation and value numbers of the noon and night views.
-  - `r7-perf-review.mjs <frames|cpu|gen|parts|leak|load|shots>`: the performance and memory method; latest results in [docs/qa/r16-results.md](docs/qa/r16-results.md), method in [docs/qa/r7-perf.md](docs/qa/r7-perf.md).
-  - `r9-proof.mjs`: a world smoke test on the developer-only proof world (the pattern named in [docs/specs/themes.md](docs/specs/themes.md)).
-  - `r14-session.mjs`: a player's session in every world by real pointer events (mouse landscape and touch portrait). `r14-random.mjs`: seeded random towns built with the player's tools, checked for faults, with a contact sheet per world.
-  - `r14-cloud.mjs`: Cloudrest islands and sky bridges. `r14-people.mjs`: turnaround sheets of people, animals and vehicles. `standing.mjs`: nobody stands inside or above something. `outside.mjs`: how many residents are out by the hour. `budget.mjs`: draw calls and triangles (`PROPS=1` adds all five story props).
-  - `r15-stories.mjs` (`WORLD=<id>`): story prop strips. `r15-touch.mjs`: a phone by touch alone. `r15-picker.mjs`: the world picker at nine window sizes. `r15-layouts.mjs`: every screen at phone and tablet sizes.
-  - `r16-touch.mjs`: aimed taps with a wobbling finger, and camera gestures that must build nothing. `r16-soak.mjs`: a long session over several worlds, checked for leaks. `r16-battery.mjs`: frame caps, rest and a hidden page. `phone-probe.mjs`: frame cost at phone size, to run on a real graphics card.
-- `e2e/holes.mjs` checks the built town for gaps and holes.
+- Browser scripts in `e2e/` drive the running game through playwright-core. Set `CHROME_PATH` to a Chromium (software GL, so each takes minutes) and see the header of each script for its arguments and output folder. Shared helpers are in `e2e/fixtures.mjs` (launch, ready-made towns) and `e2e/pagekit.mjs` (page-side checks).
+  - `swarm.mjs`: 50 scripted testers play every world by real mouse, touch and key input (testers in `swarm-testers.mjs`). `swarm.mjs report` sums up a run, `swarm.mjs sheet` makes contact sheets (with `contact-sheet.py`), `swarm.mjs selftest` proves its checks can fire.
+  - `views.mjs` (`WORLD=<id>`): the fixed views of the visual guide section 13 for one world, a contact sheet and the saturation and value numbers of the noon and night views (written to `/tmp/views/<world>/`).
+  - `holes.mjs`: gaps and holes in the built town. `standing.mjs`: nobody stands inside or above something. `outside.mjs`: how many residents are out by the hour.
+  - `budget.mjs`: draw calls and triangles (`PROPS=1` adds all five story props). `phone-probe.mjs`: frame cost at phone size, to run on a real graphics card.
+  - `characters.mjs`: turnaround sheets of people, animals and vehicles. `stories.mjs` (`WORLD=<id>`): story prop strips.
+  - `layouts.mjs`: every screen at phone and tablet sizes. `picker.mjs`: the world picker at nine window sizes. `saves.mjs [outDir]`: the save manager, with pictures of its sheet.
+  - `touch-gestures.mjs`: a phone by touch alone. `touch-aim.mjs`: aimed taps with a wobbling finger, and camera gestures that must build nothing.
+  - `soak.mjs`: a long session over several worlds, checked for leaks. `battery.mjs`: frame caps, rest and a hidden page.
+- Latest results: [docs/qa/r17-results.md](docs/qa/r17-results.md) (the tester swarm); phone and frame time measurements: [docs/qa/r16-results.md](docs/qa/r16-results.md); older baselines still compared against: [docs/qa/baselines.md](docs/qa/baselines.md).
 
 ## Controls
 Everything a player does has a control on screen, so no keyboard is needed; the keys are shortcuts.
@@ -130,7 +133,7 @@ Everything a player does has a control on screen, so no keyboard is needed; the 
 | Click or tap a story prop | Play its scene (not with the Props or Demolish tool) |
 | Click or tap a resident | Follow them. Esc, the card's close button or a click elsewhere stops (that click does not build) |
 | Right-click or long-press | Remove, whatever the tool (with Raise or Lower: the opposite). A ring fills round a held finger first |
-| Hover (touch: finger down) | A soft glow previews the change: warm for building, red for Demolish |
+| Hover (touch: finger down) | A see-through tint and a line on the ground preview the change: amber for building, red for Demolish |
 | Colour swatches | Shown above the toolbar for House, Shop and Paint. Paint recolours the building you click |
 | Props tray | Shown with the Props tool: the world's five story props |
 | Level buttons or [ and ] | Kelp Hollow, Road tool: the deck level of a tube |
@@ -141,7 +144,7 @@ Everything a player does has a control on screen, so no keyboard is needed; the 
 | Scroll or pinch | Zoom |
 | Two-finger twist | Turn the view |
 | Clock (pause, 1x, 4x) | Top right; one game day is 240 s at 1x |
-| Menu (hamburger) | Top right. Weather and season (Weather: Auto, Clear, Rain / Snow, Sea Fog; Season: Auto, Spring, Summer, Autumn, Winter), Generate (tap twice to fill the island; again for a new seed), Reset map (tap twice to clear and roll a new island), Sound and Music on or off with a volume slider each, Graphics quality, Show speed (a small frame-rate line), Photo, Beach finds, Memory book, Share this island, Load an island, Ideas on or off, Worlds (back to the picker). Settings are remembered. Sound starts after your first click or key press |
+| Menu (hamburger) | Top right. Weather and season (Weather: Auto, Clear, Rain / Snow, Sea Fog; Season: Auto, Spring, Summer, Autumn, Winter), Generate Town (tap twice to fill the island; again for a new seed), Reset map (tap twice to clear and roll a new island), Sound and Music on or off with a volume slider each, Graphics quality, Show speed (a small frame-rate line), Photo, Beach finds, Memory book, My towns (the save manager), Share this island, Load an island, Ideas on or off, Worlds (back to the picker). Settings are remembered. Sound starts after your first click or key press |
 | Photo (menu) or P | Photo mode: time pauses. Drag to frame, tap to set the focus, choose a look, orbit, postcard frame and caption, then Save. Done, Esc or P exits |
 | Android back | Closes the top open layer |
 | G (developers) | Toggle the debug overlay (road and sidewalk graphs, parking spots, counts) |
@@ -157,6 +160,10 @@ Place a few houses beside a road, then at least one shop. A house gets a door on
 ## What is saved
 The town is saved in the browser a moment after each change and comes back when you reload the page (a `#i=` link in the address bar wins over the saved town; Reset map starts a fresh save). Every world keeps its own save. Story props are saved with the town and travel in its island code. Use Share this island to keep a copy or send it to someone (island codes have only been checked in Chrome). A code holds the island and what is built on it, including house names and shop signs, but not the time of day or the memory book. Sound, music and their volumes, weather, season, the ideas setting, memory book pages and beach finds are remembered in the browser.
 
+**My towns** (in the menu) keeps as many towns as the browser has room for, from every world, newest first, each with a picture, the world, the date and time and a name if you give it one. Save this town needs no name; a town loaded or saved there can be Updated or saved as new until the map is reset, generated from empty or replaced by a code. Loading a town replaces the current town of its world (going to that world first if need be); you are asked first when the town about to be replaced is not one of your saves. Delete asks twice. The saves stay on this device.
+
+![The My towns sheet with four saved towns from four worlds, each with a picture, a name and Load, Rename and Delete](docs/pictures/towns.jpg)
+
 ## Project structure
 ```
 src/
@@ -164,9 +171,12 @@ src/
   world.ts    one world per map: grid, occupancy, renderer, graphs, cars, walkers
   entry.ts    the start: splash and world map, then loads the game
   start.ts    what entry.ts hands to the game
-  saves.ts    the saved towns, one slot per world
+  saves.ts    the autosaved towns, one slot per world
+  storage.ts  browser storage that may be blocked or full
+  townsaves.ts  the save manager's store (the sheet is ui/towns.ts)
   main.ts     the game's wiring: scene, tools, input, animation loop
   beach.ts    wires up the beach finds
+  util.ts     small shared helpers
   theme/      the world registry and one folder per world (bay/, hearthmoor/, frostfjord/, lantern/, oasis/, cloud/, reddust/, kelp/, wildwood/): palette, building kit, props, vehicles, residents, sound, tools and text
   audio/      ambient soundscape and chimes (WebAudio, synthesized) and the background music player (track in public/audio/)
   grid/ modules/ render/ town/ input/ ui/ sim/   (ui/ holds the splash, world map, speed line and load-failed screen; render/ the quality levels, cheaper phone shading and rigid sea parts)
@@ -185,6 +195,6 @@ The art and design are original, inspired by the genre and not copied from any g
 - Releases and what changed in each: [GitHub releases](https://github.com/techconcert/Porchlight/releases)
 - Visual guide: [docs/visual-guide.md](docs/visual-guide.md)
 - Engine notes: [docs/engine-notes.md](docs/engine-notes.md)
-- Latest results: [docs/qa/r16-results.md](docs/qa/r16-results.md); visual scores by world: [docs/qa/r14-results.md](docs/qa/r14-results.md)
+- Latest results: [docs/qa/r17-results.md](docs/qa/r17-results.md); visual scores by world: [docs/qa/baselines.md](docs/qa/baselines.md)
 - Open work: [GitHub issues](https://github.com/techconcert/Porchlight/issues)
 - Project decisions: [CLAUDE.md](CLAUDE.md)

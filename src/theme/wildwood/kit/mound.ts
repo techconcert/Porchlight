@@ -62,11 +62,19 @@ function patch(K: Kit, x: number, y: number, fz: (x: number, y: number) => numbe
   const c: V3 = [x, y, fz(x, y) + 0.02];
   for (let i = 0; i < n; i++) { K.tri(at(0.6, i), at(0.6, i + 1), c, slot, [0, 0, 1], tone, tone, tone * 1.05, [up, up, up]); K.quad(at(0.6, i), at(1, i), at(1, i + 1), at(0.6, i + 1), slot, [0, 0, 1], [tone, tone * 0.82, tone * 0.82, tone], [up, up, up, up]); }
 }
-/** Small flat things strewn on the ground (dry leaves, straw, feathers, nut shells): pointed diamonds. */
+/** Height of the mound as it is drawn (flat facets between grid points, or the bare ground) under (x, y), for the corner being dressed; set by `mound`. */
+let drawnAt: (x: number, y: number) => number = () => 0;
+/** Small flat things strewn on the ground (dry leaves, straw, feathers, nut shells): pointed diamonds, lying just over the earth patches (`patch`, up to 0.02). */
 function strew(K: Kit, x: number, y: number, fz: (x: number, y: number) => number, rad: number, n: number, L: number, slot: number, tone: number, id: number): void {
   for (let i = 0; i < (thin ? n / 4 : K.mid ? n / 2 : n); i++) {
-    const a = i * 2.39996 + id, q = rad * Math.sqrt((i + 0.5) / n) * (0.7 + 0.6 * rnd(id, i + 5)), px = x + Math.cos(a) * q, py = y + Math.sin(a) * q, z = fz(px, py) + 0.025 + 0.02 * rnd(id, i + 9), t = rnd(id, i + 13) * 6.28, l = L * (thin ? 2 : 1), c = Math.cos(t) * l, s = Math.sin(t) * l, tn = tone * (0.8 + 0.4 * rnd(id, i + 17));
-    K.quad([px - c, py - s, z], [px + s * 0.45, py - c * 0.45, z + 0.008], [px + c, py + s, z], [px - s * 0.45, py + c * 0.45, z + 0.008], slot, [0, 0, 1], [tn, tn, tn * 1.1, tn]);
+    const a = i * 2.39996 + id, q = rad * Math.sqrt((i + 0.5) / n) * (0.7 + 0.6 * rnd(id, i + 5)), px = x + Math.cos(a) * q, py = y + Math.sin(a) * q, lift = 0.021 + 0.004 * rnd(id, i + 9), t = rnd(id, i + 13) * 6.28, l = L * (thin ? 2 : 1), c = Math.cos(t) * l, s = Math.sin(t) * l, tn = tone * (0.8 + 0.4 * rnd(id, i + 17));
+    // (every corner lies on the ground under it; a leaf past the half cell round its own vertex would hang where that ground falls away, so it is left out, #253)
+    const flat: [number, number, number][] = [[px - c, py - s, 0], [px + s * 0.45, py - c * 0.45, 0.008], [px + c, py + s, 0], [px - s * 0.45, py + c * 0.45, 0.008]];
+    const vx = Math.round(x / QUAD) * QUAD, vy = Math.round(y / QUAD) * QUAD;
+    if (flat.some(([u, v]) => Math.abs(u - vx) > 0.5 * QUAD || Math.abs(v - vy) > 0.5 * QUAD || u < 0 || v < 0 || u > QUAD || v > QUAD)) continue;
+    if (flat.some(([u, v]) => fz(u, v) - drawnAt(u, v) > 0.012)) continue; // (the drawn facets cut under the round field at a crest, and flat dens draw no mound: a leaf there would hang)
+    const [p0, p1, p2, p3] = flat.map(([u, v, h]): V3 => [u, v, fz(u, v) + lift + h]) as [V3, V3, V3, V3];
+    K.quad(p0, p1, p2, p3, slot, [0, 0, 1], [tn, tn, tn * 1.1, tn]);
   }
 }
 /** A boulder: a smooth lumpy stone dark at the foot, with a moss cap that hugs its crown. */
@@ -186,6 +194,14 @@ export function mound(c: States, o: BuildingOpts = {}): Template {
       }
     }
     if (pool(k)) pond(K, skel[k]!.filter(([, b]) => b === skel[k]![0]![0] || [1, 3].some((d) => { const nb = (k + d) % 4; return pool(nb) && Math.hypot(b[0] - (P[k]![0] + P[nb]![0]) / 2 * QUAD, b[1] - (P[k]![1] + P[nb]![1]) / 2 * QUAD) < 1e-6; })), (s, t) => xy(k, s, t), lod ? 4 : mid1 ? 6 : 9, (o.seed ?? 0) * 31 + k, mid1 || lod, lod);
+    drawnAt = (x, y) => {
+      if (flat) return 0;
+      const A = P[k]!, Ma = mid(k), Mb = mid((k + 3) % 4), px = x / QUAD - A[0], py = y / QUAD - A[1];
+      const s = (px * (Ma[0] - A[0]) + py * (Ma[1] - A[1])) / ((Ma[0] - A[0]) ** 2 + (Ma[1] - A[1]) ** 2), t = (px * (Mb[0] - A[0]) + py * (Mb[1] - A[1])) / ((Mb[0] - A[0]) ** 2 + (Mb[1] - A[1]) ** 2);
+      const i = Math.min(n - 1, Math.max(0, Math.floor(s * n))), j = Math.min(n - 1, Math.max(0, Math.floor(t * n))), u = s * n - i, v = t * n - j;
+      const za = g[i]![j]!.p[2], zb = g[i + 1]![j]!.p[2], zc = g[i + 1]![j + 1]!.p[2], zd = g[i]![j + 1]!.p[2];
+      return u >= v ? za + u * (zb - za) + v * (zc - zb) : za + v * (zd - za) + u * (zc - zd); // (the two triangles `quad` draws)
+    };
     feature(K, c, k, code(k), o.seed ?? 0, (s, t) => xy(k, s, t), (x, y) => field(x, y, k), mid1 || lod, lod); // (also in the far tier, thinned: the doorstep, dark entrance and big silhouettes must read from the overview)
   }
 
@@ -475,7 +491,7 @@ function feature(K: Kit, c: States, k: number, home: number, seed: number, xy: (
     for (let i = 0; i < 14; i++) { const a = r(60 + i) * 6.2832, l = 0.3 + 0.12 * r(80 + i), cx = nst[0] + Math.cos(a) * 0.2, cy = nst[1] + Math.sin(a) * 0.17, z0 = nst[2] + 0.06 + 0.08 * r(90 + i), t = a + 1.2 + r(70 + i) * 2; T(K, [cx - Math.cos(t) * l / 2, cy - Math.sin(t) * l / 2, z0], [cx + Math.cos(t) * l / 2, cy + Math.sin(t) * l / 2, z0 + 0.05 * r(105 + i)], 0.018, 0.012, SLOT.TIMBER, 4, 0.8 + 0.3 * r(110 + i)); }
   } else if (home === 10) { // hedgehog: a heap of russet leaves tucked against a fallen log
     const p = at(0.45, 0.45), a = r(1) * 3.1416, ux = Math.cos(a), uy = Math.sin(a);
-    const heap = (x: number, y: number) => fz(x, y) + 0.19 * Math.max(0, 1 - (Math.hypot(x - p[0], y - p[1]) / 0.34) ** 2);
+    const heap = (x: number, y: number) => Math.max(fz(x, y), p[2] - 0.04 + 0.19 * Math.sqrt(Math.max(0, 1 - ((x - p[0]) / 0.32) ** 2 - ((y - p[1]) / 0.29) ** 2))); // (the dome below: leaves lie on it, not in the air over its rim or a slope)
     dome(K, p[0], p[1], p[2] - 0.02, 0.32, 0.29, 0.2, SLOT.PLANK, 1.0, 4, 12, 0.3, id);
     strew(K, p[0], p[1], heap, 0.36, 60, 0.055, SLOT.PLANK, 1.7, id); strew(K, p[0], p[1], heap, 0.36, 30, 0.05, SLOT.TIMBER, 1.5, id + 3);
     strew(K, p[0], p[1], fz, 0.55, 20, 0.04, SLOT.PLANK, 1.5, id + 5);
@@ -516,7 +532,7 @@ function feature(K: Kit, c: States, k: number, home: number, seed: number, xy: (
     T(K, [p[0], p[1], hz + 0.06], [hx + dd[0] * 0.06, hy + dd[1] * 0.06, hz + 0.18], 0.045, 0.025, SLOT.TIMBER, 6);
     for (let i = 0; i < 5; i++) { const w = [0.07, 0.115, 0.125, 0.1, 0.055][i]!; ball(K, hx, hy, hz + 0.09 - 0.062 * i, w, w, 0.045, SLOT.PLANK, i % 2 ? 1.25 : 1.6, 2, 12, 0.04, id + 5 + i); }
     dome(K, hx + dd[0] * 0.115, hy + dd[1] * 0.115, hz - 0.08, 0.025, 0.025, 0.035, SLOT.DARK, 1, 2, 7);
-    for (let i = 0; i < (thin ? 0 : 9); i++) { const a = r(70 + i) * 6.2832; ball(K, hx + Math.cos(a) * 0.22, hy + Math.sin(a) * 0.22, hz + 0.2 * (r(80 + i) - 0.4), 0.016, 0.014, 0.012, i % 2 ? SLOT.DARK : SLOT.AWNINGB + k, 1.3, 2, 5); }
+    for (let i = 0; i < (thin ? 0 : 9); i++) { const a = r(70 + i) * 6.2832, l = i % 5, w = [0.07, 0.115, 0.125, 0.1, 0.055][l]!; ball(K, hx + Math.cos(a) * w, hy + Math.sin(a) * w, hz + 0.09 - 0.062 * l, 0.016, 0.014, 0.012, i % 2 ? SLOT.DARK : SLOT.AWNINGB + k, 1.3, 2, 5); } // (bees crawling on the comb: hung in the air round it they read as floating berries, #253)
     for (let i = 0; i < 4; i++) { const q = at(0.15 + 0.7 * r(90 + i), 0.15 + 0.7 * r(95 + i)); flowers(K, q[0], q[1], q[2], 0.09, k, id + i); }
   } else if (home === 16) { // clover patch with a mushroom ring: a thick cushion of three-leaved clover, white heads, a ring of toadstools
     const p = at(0.45, 0.45);

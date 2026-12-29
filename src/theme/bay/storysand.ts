@@ -11,7 +11,7 @@ const child = bayCast[1]!;
 const GIRL: Character = { ...child, name: 'beach girl', dress: (c) => c.hat(1.05, 0.55, 1.75, 0.6, col(0xf0d488), RED) };
 const BOY: Character = { ...child, name: 'beach boy', dress: (c) => c.hat(1.08, 0.5, 1.35, 0.3, col(0x3a80d0), WHITE) };
 
-const SAND = col(0xf0d49a), BEACH = col(0xf1dcaa), WET = col(0xe2b064), WETTER = col(0xc28c48), HOLE = col(0x7a5228), POLE: V = [0, 0.52, -0.1];
+const SAND = col(0xf0d49a), BEACH = col(0xf1dcaa), WET = col(0xe2b064), WETTER = col(0xc28c48), HOLE = col(0x7a5228), DRIFT = col(0xc6d2e4), POLE: V = [0, 0.52, -0.1];
 /** Grains: a little light and shade over the sand. */
 const grain = (x: number, z: number) => 1 + 0.05 * Math.sin(x * 41 + z * 17) * Math.sin(z * 37 - x * 13);
 /** Where the patch's rim is, at angle `a`, in units of its size (k 1: the edge). The side towards the sea (+z) is squarer and longer, so the sand runs down to the water. */
@@ -20,10 +20,10 @@ function outline(a: number, k: number): [number, number] {
   return [Math.sign(s) * Math.abs(s) ** (1 - 0.3 * f) * 1.3 * w, 0.05 + Math.sign(c) * Math.abs(c) ** (1 - 0.25 * f) * (c > 0 ? 1.5 : 1.05) * w];
 }
 /** The sand patch: a low mound with a rounded shoulder that goes steeply into the grass (an even edge), grains strewn past it, paler towards the beach (+z). */
-function beach(b: Builder, lod: number): void {
+function beach(b: Builder, lod: number, winter: boolean): void {
   // (size, height) from the middle out; the rim goes under the ground at a slant, so the outline stays clean
   const rows: [number, number][] = [[0, 0.022], [0.3, 0.022], [0.55, 0.022], [0.74, 0.022], [0.86, 0.025], [0.93, 0.026], [0.975, 0.018], [1, -0.02]];
-  const C = lod === 0 ? 48 : 28, paint = (x: number, z: number) => mulc(mixc(SAND, BEACH, Math.min(1, Math.max(0, z - 0.5))), grain(x, z));
+  const C = lod === 0 ? 48 : 28, paint = (x: number, z: number) => mulc(mixc(mixc(SAND, BEACH, Math.min(1, Math.max(0, z - 0.5))), DRIFT, winter ? 0.9 : 0), grain(x, z)); // (snow lies on the sand too)
   b.add(rows.map(([k, y]) => Array.from({ length: C + 1 }, (_, j): V => {
     const [x, z] = outline((j / C) * TAU, k);
     // (towards the beach it lies down flat, to run into the beach's own sand)
@@ -86,8 +86,8 @@ function wave(b: Builder): void {
   for (let k = 0; k <= 28; k++) { const i = (k / 28) * NX, a = at(i, 0), c = at(Math.min(NX, Math.max(0, i + (k % 2 ? 0.7 : -0.7))), 5); ball(b, [a[0], 0.02, a[2]], 0.018 + 0.008 * (k % 3), WHITE, 4, 7); if (k % 2) ball(b, [c[0], c[1] + 0.008, c[2]], [0.035, 0.022, 0.028], WHITE, 4, 8); }
 }
 /** The castle from far off: the sand, the keep, its towers and the bucket. */
-function farCastle(b: Builder): void {
-  blob(b, [0, -0.002, 0.3], [1.3, 0.024, 1.3], () => SAND, { rows: 3, cols: 12 });
+function farCastle(b: Builder, winter: boolean): void {
+  blob(b, [0, -0.002, 0.3], [1.3, 0.024, 1.3], () => (winter ? DRIFT : SAND), { rows: 3, cols: 12 });
   const tower = (x: number, z: number, r: number, h: number) => b.add([[0, 1.2], [h * 0.82, 0.92], [h, 1.05], [h, 0.02]].map(([y, k]) => Array.from({ length: 7 }, (_, j): V => [x + Math.sin((j / 6) * TAU) * r * k!, y!, z + Math.cos((j / 6) * TAU) * r * k!])), () => WET, { inside: [x, h / 2, z] });
   tower(0, -0.14, 0.17, 0.52); tower(0, -0.14, 0.09, 0.62);
   for (const x of [-0.3, 0.3]) tower(x, 0.1, 0.1, 0.3);
@@ -98,9 +98,9 @@ const CRABT: V = [0.64, 0, 0.14];
 export const sandcastle: StoryProp = {
   id: 'sandcastle', label: 'Sandcastle', cells: 1, where: 'edge', rest: [60, 140], length: 36, hours: [[9, 19]], seasons: ['spring', 'summer', 'autumn'], weather: ['clear', 'windy'],
   icon: icon('M3 21V11h3v2h2v-2h3V9h2v2h3v-1h0v3h2v-2h3v10H3zM11 9V3l5 2-5 2M10 21v-4a2 2 0 0 1 4 0v4'),
-  build(b, { lod }) {
-    if (lod === 2) return farCastle(b);
-    beach(b, lod);
+  build(b, { lod, season }) {
+    if (lod === 2) return farCastle(b, season === 'winter');
+    beach(b, lod, season === 'winter');
     // the keep on its mound, four towers and walls between, a moat ring of wet sand
     blob(b, [0, 0.005, -0.1], [0.5, 0.055, 0.4], (_i, _j, p) => mulc(WET, grain(p[0], p[2])), { rows: 6, cols: lod ? 14 : 28 });
     sweep(b, Array.from({ length: 33 }, (_, i): V => { const a = (i / 32) * TAU; return [Math.sin(a) * 0.58, 0.012, -0.1 + Math.cos(a) * 0.46]; }), circleSec(0.028, 5), () => WETTER, { up: [0, 1, 0], round: 0.4 });

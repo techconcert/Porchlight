@@ -130,4 +130,3 @@ export function createVillageView(scene: Scene) {
   }
   return { set, update, get sites() { return sites; }, get patches() { return patches.length; }, get vents() { return smoke?.count ?? 0; }, ventList: () => Array.from(smoke?.list ?? []), ventIds: () => smoke?.ids ?? [], patchList: () => patches.map((p) => ({ x: p.x, y: p.y })) };
 }
-export type VillageView = ReturnType<typeof createVillageView>;

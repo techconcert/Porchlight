@@ -108,7 +108,7 @@ Both pictures show the same land with the same drawings, light and colours. The 
 | Positions of names, and a polygon round each land | `src/ui/worldmap.ts` |
 | The screen itself | `src/ui/picker.ts` |
 | Names and sentences | the world registry in `src/theme/registry.ts` |
-| Screen checks | `e2e/r15-picker.mjs` |
+| Screen checks | `e2e/picker.mjs` |
 
 The source files, under `scripts/worldmap/`. The portrait picture imports the drawing functions of `landscape/`, so a change there shows in both.
 
@@ -291,12 +291,12 @@ Read docs/specs/world_map_creation_spec.md sections 5, 6 and 10. New pictures: <
 <json paths>. Export both to WebP (under about 700 kB each) into public/art/, update the positions in
 src/ui/worldmap.ts (area and name spot of every world in both pictures, and the order for arrow keys),
 add the world's sentence (60 characters at most) to the registry. Run the picker's unit tests and
-e2e/r15-picker.mjs, look at every screenshot yourself and move names that cover a house or landmark.
+e2e/picker.mjs, look at every screenshot yourself and move names that cover a house or landmark.
 ```
 
 ## 10. Checks before release
 
-- `e2e/r15-picker.mjs` passes at 360x640, 390x844, 667x375, 844x390, 932x430, 768x1024, 1024x768, 1400x880 and 2560x1080: every name visible in full, no overlaps, touch targets of at least 44 px, nothing scrolls, only one picture loaded.
+- `e2e/picker.mjs` passes at 360x640, 390x844, 667x375, 844x390, 932x430, 768x1024, 1024x768, 1400x880 and 2560x1080: every name visible in full, no overlaps, touch targets of at least 44 px, nothing scrolls, only one picture loaded.
 - Names and the panel have a contrast of at least 4.5:1 over the picture.
 - Selecting a world brightens exactly its land in both pictures.
 - Mouse, touch, arrow keys with Enter, and a screen reader can each choose every world. Turning the phone keeps the selection.

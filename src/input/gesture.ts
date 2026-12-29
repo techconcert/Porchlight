@@ -5,6 +5,9 @@ export const slop = (pointerType: string): number => (pointerType === 'mouse' ? 
 
 export const LONG_PRESS_MS = 500;
 
+/** Presses that only closed something (the menu, the weather panel). The island hears them after the window does, and must not build or remove with them (#246). */
+export const dismissals = new WeakSet<Event>();
+
 export interface Pt { x: number; y: number }
 
 export const moved = (from: Pt, to: Pt, pointerType: string): boolean => Math.hypot(to.x - from.x, to.y - from.y) > slop(pointerType);

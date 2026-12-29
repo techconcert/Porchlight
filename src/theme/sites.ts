@@ -1,4 +1,4 @@
-import type { Builder } from './geo';
+import type { Builder, RGB } from './geo';
 import type { ActDef } from './kits';
 import type { Season } from '../town/season';
 
@@ -78,3 +78,9 @@ export interface WorkSiteKit {
   /** Colour (hex) of the trodden path from the sidewalk to the site. */
   path: number;
 }
+
+/** A patch of worn ground under a site (local frame, half sizes). Not part of the site's geometry: the renderer draws all of them in one see-through layer with a soft ragged rim, fading out under snow. */
+export interface GroundPatch { rx: number; rz: number; c: RGB }
+const patches = new WeakMap<Builder, GroundPatch[]>();
+export function groundPatch(b: Builder, rx: number, rz: number, c: RGB): void { patches.set(b, [...patchesOf(b), { rx, rz, c }]); }
+export const patchesOf = (b: Builder): readonly GroundPatch[] => patches.get(b) ?? [];

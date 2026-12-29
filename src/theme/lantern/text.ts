@@ -5,7 +5,7 @@ import { text as bay } from '../bay/text';
 export const text: ThemeText = {
   ...bay,
   reset: { label: 'Clear the valley', hint: 'Clear the town and start a new map' },
-  generate: { label: 'Found a village', hint: 'Fill the island with a random village around your builds; again for a new one (your builds stay)' },
+  generate: { hint: 'Fill the island with a random village around your builds; again for a new one (your builds stay)' },
   photo: {
     ...bay.photo,
     islandNames: {

@@ -14,6 +14,7 @@ import { MOUTH_OVERLAP, mouthChannel, mouthSd, type MouthChannel } from './mouth
 import { RIVER_TINT } from './town/shader';
 import { MOUTH_D } from '../modules/layout';
 import { standIn } from './standins';
+import { sstep } from '../util';
 const MOUTH_D_STR = MOUTH_D.toFixed(3);
 
 /**
@@ -60,7 +61,6 @@ const MOUTH_GLSL = `
     }
     return vec3(best, al, cap);
   }`;
-const sstep = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** Smooth maximum, as in the shaders (`smax`). */
 const smaxJS = (a: number, b: number, k: number) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.max(a, b) + h * h * k * 0.25; };
 /** The beach profile as a table for the sea shader: depth of the water over the bed (in units of DEPTH_RANGE, from DEPTH_MIN) at shore distance s, over the same range as the distance texture. */
@@ -482,7 +482,7 @@ export function createSea(scene: Scene, initial: Grid, discRadius: number, bedMa
     /** Show the ice-fishing huts (only while the shallows are frozen hard). */
     setHuts(on: boolean) { if (huts) huts.visible = on; },
     /** Tint the sea for the time of day (`water` is the game's daylight water colour) and advance the ripples. */
-    update(water: Color, seconds: number) {
+    update(water: Color, seconds: number, _cloud?: Color, river: Color = water) {
       k.setRGB(water.r / day.r, water.g / day.g, water.b / day.b);
       uniforms.uShallow!.value.set(theme().surround.water.shallow).multiply(k);
       uniforms.uMid!.value.set(theme().surround.water.mid).multiply(k);
@@ -490,7 +490,7 @@ export function createSea(scene: Scene, initial: Grid, discRadius: number, bedMa
       const f = Math.min(1, ((k.r + k.g + k.b) / 3) * 1.1);
       uniforms.uFoam!.value.setRGB(f, f, f);
       uniforms.uTime!.value = seconds;
-      (uniforms.uWater!.value as Color).copy(water);
+      (uniforms.uWater!.value as Color).copy(river); // (the river mouths: the river tiles' colour)
     },
     dispose() {
       scene.remove(sea); sea.geometry.dispose(); seaMat.dispose();

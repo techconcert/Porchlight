@@ -1,7 +1,7 @@
 import {
-  AdditiveBlending, AmbientLight, BackSide, BufferGeometry, Color, DirectionalLight, DoubleSide, Fog, Float32BufferAttribute, HemisphereLight,
+  AlwaysStencilFunc, AmbientLight, BackSide, BufferGeometry, Color, DirectionalLight, DoubleSide, Fog, Float32BufferAttribute, FrontSide, Group, HemisphereLight, DecrementWrapStencilOp, IncrementWrapStencilOp, NotEqualStencilFunc, ZeroStencilOp,
   LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshLambertMaterial, NeutralToneMapping, PCFShadowMap,
-  PerspectiveCamera, RingGeometry, Scene, SphereGeometry, Spherical, Vector3, WebGLRenderer, MOUSE, TOUCH,
+  PerspectiveCamera, RingGeometry, Scene, SphereGeometry, Spherical, Vector3, WebGLRenderer, MOUSE, TOUCH, type Side, type StencilOp, SRGBColorSpace,
 } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { LAND, type Grid } from '../grid/grid';
@@ -15,7 +15,7 @@ import { createWaterSky, uw, withCaustics } from './underwater';
 import { createSurround, patchGround } from './surround';
 import type { Daylight } from './daylight';
 import { daylight, newDaylight } from './daylight';
-const sstep = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+import { sstep } from '../util';
 
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
 const UP = new Vector3(0, 1, 0);
@@ -26,7 +26,7 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   /** Island extent: a little beyond the farthest land vertex (it sizes the fog, the dome, the shadow window and the camera limits). Follows the coastline of each grid. */
   const extentOf = (g: Grid) => { let r = 0; for (let v = 0; v < g.vertexCount; v++) if (g.terrain[v] === LAND) r = Math.max(r, Math.hypot(g.positions[v * 2]!, g.positions[v * 2 + 1]!)); return r * 1.14; };
   let extent = extentOf(grid);
-  const renderer = new WebGLRenderer({ antialias: true });
+  const renderer = new WebGLRenderer({ antialias: true, stencil: true }); // (stencil: the hover tint)
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
@@ -130,24 +130,36 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
     plinth.setTerrain(quads);
   }
 
-  // Hover glow: a soft volume over the dual cell of a vertex (its share of each quad around it, up to 8 quads) for the floor, road or tile an edit
-  // changes: a bright rim on the outer edges fading towards the middle and the base, additive and depth tested (one extra draw, no extra pass).
+  // Hover: a gentle warm tint on whatever lies inside the dual cell of a vertex (its share of each quad around it, up to 8 quads) between two heights, that is
+  // the building, roof or ground an edit changes, plus a soft line round the cell on the ground (which also marks empty spots). The volume itself is never
+  // drawn: it only marks pixels in the stencil (depth-fail, so it works with the camera inside), so no face shows in the air. Blended, not additive: never white.
   const HOVER_GROW = 1.1;
-  const HOVER_LIFT = 0.02; // the glow's top sits clear of what it covers: a terrace deck or flat roof lies exactly at y1 (flags pillow up to 0.006), and a cap in the same plane z-fights with it
+  const HOVER_LIFT = 0.02; // the volume's top sits clear of what it covers: a terrace deck or flat roof lies exactly at y1 (flags pillow up to 0.006)
+  const HOVER_DROP = 0.12; // and its bottom below it, so the surface under it is inside (deeper for flat tiles: river water and roads lie under the ground field)
+  const CREAM = new Color(0xfff4d8);
+  const hsl = { h: 0, s: 0, l: 0 };
   const hoverGeo = new BufferGeometry();
-  const hoverPos = new Float32BufferAttribute(new Float32Array(8 * 18 * 3), 3);
-  const hoverCol = new Float32BufferAttribute(new Float32Array(8 * 18 * 4), 4);
+  const hoverPos = new Float32BufferAttribute(new Float32Array(8 * 36 * 3), 3);
   hoverGeo.setAttribute('position', hoverPos);
-  hoverGeo.setAttribute('color', hoverCol);
   hoverGeo.setDrawRange(0, 0);
-  const hoverMat = new MeshBasicMaterial({ color: theme().palette.hover, vertexColors: true, transparent: true, blending: AdditiveBlending, side: DoubleSide, depthWrite: false, fog: false });
-  const hover = new Mesh(hoverGeo, hoverMat);
-  hover.frustumCulled = false;
-  hover.renderOrder = 10;
-  hover.visible = false; // (an empty glow still costs two draw calls: transparent, both sides)
+  const mark = (side: Side, zFail: StencilOp) => new MeshBasicMaterial({ side, transparent: true, colorWrite: false, depthWrite: false, stencilWrite: true, stencilFunc: AlwaysStencilFunc, stencilZFail: zFail });
+  const hoverMat = new MeshBasicMaterial({ side: BackSide, transparent: true, opacity: 0.45, depthTest: false, depthWrite: false, fog: false, toneMapped: false, stencilWrite: true, stencilFunc: NotEqualStencilFunc, stencilZPass: ZeroStencilOp });
+  const rimGeo = new BufferGeometry();
+  const rimPos = new Float32BufferAttribute(new Float32Array(8 * 36 * 3), 3);
+  const rimCol = new Float32BufferAttribute(new Float32Array(8 * 36 * 4), 4);
+  rimGeo.setAttribute('position', rimPos);
+  rimGeo.setAttribute('color', rimCol);
+  const rimMat = new MeshBasicMaterial({ vertexColors: true, side: DoubleSide, forceSinglePass: true, transparent: true, depthWrite: false, fog: false, toneMapped: false });
+  const hover = new Group();
+  [mark(BackSide, IncrementWrapStencilOp), mark(FrontSide, DecrementWrapStencilOp), hoverMat].forEach((m, i) => { const mesh = new Mesh(hoverGeo, m); mesh.frustumCulled = false; mesh.renderOrder = 10 + i * 0.1; hover.add(mesh); });
+  const rim = new Mesh(rimGeo, rimMat);
+  rim.frustumCulled = false;
+  rim.renderOrder = 10.4;
+  hover.add(rim);
+  hover.visible = false; // (hidden, it costs no draw calls)
   scene.add(hover);
 
-  // A fingertip covers a whole cell at the phone's zoom: under a finger a thin halo of fixed screen size rings the glowing cell (drawn over everything).
+  // A fingertip covers a whole cell at the phone's zoom: under a finger a thin halo of fixed screen size rings the hovered cell (drawn over everything).
   const haloMat = new MeshBasicMaterial({ transparent: true, opacity: 0.85, depthTest: false, depthWrite: false, fog: false, toneMapped: false });
   const halo = new Mesh(new RingGeometry(0.84, 1, 48).rotateX(-Math.PI / 2), haloMat);
   halo.visible = false;
@@ -229,7 +241,8 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   }
   function frame() {
     const halfW = Math.atan(Math.tan((camera.fov * Math.PI) / 360) * camera.aspect);
-    place(Math.min((islandR * 0.5) / Math.sin(halfW), controls.maxDistance), 0.85);
+    // (under water the fog ends at fogK[1] extents: so stay where the town is only half into it)
+    place(Math.min((islandR * 0.5) / Math.sin(halfW), under ? extent * 1.3 : controls.maxDistance), 0.85);
   }
 
   function resize() {
@@ -238,7 +251,7 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     const narrow = camera.aspect < 1;
-    if (!touchDevice.matches) { if (narrow && portrait !== true) frame(); }
+    if (!touchDevice.matches) { if (narrow && portrait !== true) { if (Math.min(w, h) <= 500) framePhone(h); else frame(); } } // (a phone-sized window opens as a phone does, mouse or finger)
     else if (portrait === null) { if (Math.min(w, h) <= 500) framePhone(h); else if (narrow) frame(); }
     else if (narrow !== portrait) turn(h);
     portrait = narrow;
@@ -247,9 +260,9 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   window.addEventListener('resize', resize);
   resize();
 
-  /** Glow over the dual cell of vertex v between heights y0 and top; v < 0 hides it. `follow`: heights are above the ground surface (a flat tile that follows the slope); otherwise absolute (a stack standing on its level). */
+  /** Mark the dual cell of vertex v between heights y0 and top; v < 0 hides it. `follow`: heights are above the ground surface (a flat tile that follows the slope); otherwise absolute (a stack standing on its level). */
   function setHover(v: number, y0 = 0, top = 0, follow = false) {
-    const y1 = top + HOVER_LIFT;
+    const y1 = top + HOVER_LIFT, low = y0 - (follow && y0 === 0 ? 0.45 : HOVER_DROP);
     halo.visible = v >= 0 && controls.zoomToCursor; // (set by a touch pointer, above)
     if (halo.visible) {
       halo.position.set(grid.positions[v * 2]!, y1 + (follow ? groundY(v) : 0), -grid.positions[v * 2 + 1]!);
@@ -261,22 +274,32 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
       hoverGeo.setDrawRange(0, 0);
       return;
     }
-    let n = 0;
-    const at = follow ? makeSampler(grid, (u) => groundY(u)) : () => 0;
-    const put = (x: number, y: number, z: number, a: number) => { hoverPos.setXYZ(n, x, y + at(x, -z), z); hoverCol.setXYZW(n++, 1, 1, 1, a); };
-    const tri = (p: readonly (readonly number[])[], ys: number[], as: number[]) => p.forEach((q, i) => put(q[0]!, ys[i]!, q[1]!, as[i]!));
+    let n = 0, r = 0;
+    const ground = makeSampler(grid, (u) => groundY(u));
+    const put = (p: readonly number[], y: number) => hoverPos.setXYZ(n++, p[0]!, y + (follow ? ground(p[0]!, -p[1]!) : 0), p[1]!);
+    const line = (p: readonly number[], a: number) => { rimPos.setXYZ(r, p[0]!, ground(p[0]!, -p[1]!) + 0.07, p[1]!); rimCol.setXYZW(r++, 1, 1, 1, a); };
     for (const q of grid.vertexQuads[v]!) {
       const k = [0, 1, 2, 3].find((i) => grid.quads[q * 4 + i] === v)!;
       const at = (i: number) => P(grid.quads[q * 4 + (i + 4) % 4]!);
       const A = at(k), B = at(k + 1), D = at(k - 1), C = at(k + 2);
-      const out = (x: number, z: number) => [A[0] + (x - A[0]) * HOVER_GROW, A[1] + (z - A[1]) * HOVER_GROW]; // a little wider than the cell so the glow clears the swollen walls
+      const toward = (p: readonly number[], s: number) => [A[0] + (p[0]! - A[0]) * s, A[1] + (p[1]! - A[1]) * s];
+      const out = (x: number, z: number) => toward([x, z], HOVER_GROW); // a little wider than the cell, so the swollen walls are inside
       const mx = out((A[0] + B[0]) / 2, (A[1] + B[1]) / 2), mz = out((A[0] + D[0]) / 2, (A[1] + D[1]) / 2), c = out((A[0] + B[0] + C[0] + D[0]) / 4, (A[1] + B[1] + C[1] + D[1]) / 4);
-      tri([A, mx, c, A, c, mz], Array(6).fill(y1), [0.15, 0.4, 0.4, 0.15, 0.4, 0.4]); // top: rim brighter than the middle
-      for (const [e0, e1] of [[mx, c], [c, mz]] as const) tri([e0, e1, e1, e0, e1, e0], [y0, y0, y1, y0, y1, y1], [0.1, 0.1, 0.4, 0.1, 0.4, 0.4]); // sides: glow rises to the top edge
+      // A closed prism over this share, every face wound the same way round (whichever way the quad itself runs).
+      const flip = (mx[0]! - A[0]) * (c[1]! - A[1]) - (mx[1]! - A[1]) * (c[0]! - A[0]) < 0;
+      const ring = flip ? [A, mz, c, mx] : [A, mx, c, mz];
+      for (const i of [0, 1, 2, 0, 2, 3]) put(ring[i]!, y1);
+      for (const i of [0, 2, 1, 0, 3, 2]) put(ring[i]!, low);
+      for (let i = 0; i < 4; i++) { const a = ring[i]!, b = ring[(i + 1) % 4]!; put(b, y1); put(a, y1); put(a, low); put(b, y1); put(a, low); put(b, low); }
+      // The line: along the two outer edges, a solid core with a short fade outside and a longer glow inside.
+      for (const [e0, e1] of [[mx, c], [c, mz]] as const) {
+        for (const [s0, a0, s1, a1] of [[1.01, 0, 0.97, 1], [0.97, 1, 0.89, 1], [0.89, 0.55, 0.7, 0]] as const) {
+          line(toward(e0, s0), a0); line(toward(e1, s0), a0); line(toward(e1, s1), a1);
+          line(toward(e0, s0), a0); line(toward(e1, s1), a1); line(toward(e0, s1), a1);
+        }
+      }
     }
-    hoverPos.needsUpdate = true;
-    hoverCol.needsUpdate = true;
-    hoverGeo.setDrawRange(0, n);
+    for (const [geo, count, attrs] of [[hoverGeo, n, [hoverPos]], [rimGeo, r, [rimPos, rimCol]]] as const) { for (const a of attrs) a.needsUpdate = true; geo.setDrawRange(0, count); }
   }
 
   /**
@@ -309,8 +332,9 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
   /** The weather's say on the light (R7 #85, render/weather.ts), and the fog range of a clear day. */
   const weather = { grade: null as ((l: Daylight) => void) | null, get fog() {
     // Air (docs/visual-guide.md 4): the fade starts at what the camera looks at, so the far side of the island is lighter and calmer at every zoom. Under water the thick fog stays as it is.
-    if (under) return { near: extent * fogK[0], far: extent * fogK[1] };
     const d = camera.position.distanceTo(controls.target);
+    // Under water the thick fog stays up close; from further out it opens behind the town, so a wide window's opening view still shows it (#254).
+    if (under) return { near: Math.max(extent * fogK[0], d - extent * 0.8), far: Math.max(extent * fogK[1], d + extent * 1.5) };
     return { near: d * 0.9, far: d + extent * 2.4 };
   } };
   const light = newDaylight(), skyMid = new Color();
@@ -334,13 +358,13 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
       domeCol.setXYZ(i, c.r, c.g, c.b);
     }
     domeCol.needsUpdate = true;
-    aurora?.setNight(1 - sstep(1.25, 1.45, light.sunI));
-    mars?.update(hour, light.sunI);
-    if (wsky) { uw.uNight.value = 1 - sstep(0.6, 1.6, light.sunI); uw.uCaK.value = 1.6 * (1 - uw.uNight.value) * (1 - 0.7 * uw.uStorm.value); wsky.update(hour, light.sunI, light.horizon, light.top, camera.position); }
+    aurora?.setNight(light.night);
+    mars?.update(hour, light.night);
+    if (wsky) { uw.uNight.value = light.night; uw.uCaK.value = 1.6 * (1 - uw.uNight.value) * (1 - 0.7 * uw.uStorm.value); wsky.update(hour, light.sunI, light.horizon, light.top, camera.position); }
     (scene.background as Color).copy(light.horizon);
     scene.fog!.color.copy(light.horizon);
     // Moonlit grass turns blue-grey instead of staying a saturated green.
-    groundMat.color.setRGB(1, 1, 1).lerp(nightTint, 1 - sstep(1.1, 2.2, light.sunI));
+    groundMat.color.setRGB(1, 1, 1).lerp(nightTint, light.night);
     sea.shoreMaterial.color.copy(groundMat.color); // the shore plane is meadow too: same night tint
     // Grid lines are unlit, so tint them like the lit meadow: the line-to-ground contrast stays constant (subtle) all day.
     const k = (a: number, b: number, i: 'r' | 'g' | 'b') => Math.min(1, a * 0.5 * light.hemiI * light.hemiSky[i] + b * 0.28 * light.sunI * light.sun[i]);
@@ -396,8 +420,14 @@ export function createScene(canvasParent: HTMLElement, initial: Grid) {
     t.y += dy; camera.position.y += dy;
   }
 
-  /** Hover colour: warm while building, red while demolishing. */
-  const setHoverColor = (demolish: boolean) => hoverMat.color.set(demolish ? theme().palette.dangerGlow : theme().palette.hover);
+  /** Hover colour: lamplight amber leaning to the world's accent (red while demolishing), see-through so tiles and windows read under it. */
+  const setHoverColor = (demolish: boolean) => {
+    hoverMat.color.set(demolish ? theme().palette.dangerGlow : theme().palette.hover).getHSL(hsl, SRGBColorSpace);
+    // Accents are held between honey and amber: yellow read as lemon paint, orange vanished on tiles.
+    hoverMat.color.setHSL(demolish ? hsl.h : Math.min(0.105, Math.max(0.09, hsl.h)), 1, demolish ? 0.48 : 0.6, SRGBColorSpace);
+    rimMat.color.copy(hoverMat.color).lerp(CREAM, demolish ? 0.25 : 0.55); // (the ground line, a shade lighter)
+  };
+  setHoverColor(false);
 
   return { setQuality, renderer, scene, camera, controls, gestures, sea, get ground() { return ground; }, setGrid, setHole, setTerrain, setHoverColor, setHover, setTime, weather, shadow, follow, followCamera: (resting = false) => { redrawShadow(resting); followSurface(); dome.position.copy(camera.position); aurora?.object.position.copy(camera.position); mars?.object.position.copy(camera.position); wsky?.object.position.set(camera.position.x, 0, camera.position.z); fitShadow(); skyHaze(); } };
 }

@@ -97,7 +97,7 @@ const hubs: Fill = (grid, occ, nbrs) => {
     n++; v += 12;
   }
 };
-/** The courtyard scene of docs/screenshots/b23-courtyard.png: six empty vertices, each ringed by one floor of houses. */
+/** A courtyard scene: six empty vertices, each ringed by one floor of houses. */
 const courtyards: Fill = (grid, occ, nbrs) => {
   const P = (grid as unknown as { positions: Float32Array }).positions;
   const cands: number[] = [];

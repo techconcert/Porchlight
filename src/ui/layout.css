@@ -20,7 +20,9 @@ body #tools { bottom: max(16px, var(--sab)); }
 body #photobar { bottom: calc(max(16px, var(--sab)) + var(--kb, 0px)); }
 body #skypanel { right: max(12px, var(--sar)); }
 
-@media (max-width: 760px) { #tools { gap: 0; max-width: calc(100vw - 8px); } #tools button { min-width: 44px; padding: 0 4px; font-size: 11px; white-space: nowrap; } #tools i { margin: 8px 2px; } #colours button { width: 38px; height: 38px; } #colours button::before { inset: 8px; } }
+/* The full-size bar is up to 871 px wide (Hearthmoor and Cloudrest): narrower windows get the compact one (#248). */
+@media (max-width: 900px) { #tools { gap: 0; max-width: calc(100vw - 8px); } #tools button { min-width: 44px; padding: 0 4px; font-size: 11px; white-space: nowrap; } #tools i { margin: 8px 2px; } }
+@media (max-width: 760px) { #colours button { width: 38px; height: 38px; } #colours button::before { inset: 8px; } }
 
 /* Fingers: every target at least 44 px. */
 @media (pointer: coarse) {
@@ -70,7 +72,7 @@ body #skypanel { right: max(12px, var(--sar)); }
 
 /* Phone on its side. A short desktop window is not one (pointer: coarse). */
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
-  body #tools { left: max(8px, var(--sal)); bottom: auto; top: 50%; transform: translateY(-50%); grid-template-columns: repeat(2, 56px); }
+  body #tools { left: max(8px, var(--sal)); right: auto; bottom: auto; top: 50%; transform: translateY(-50%); grid-template-columns: repeat(2, 56px); }
   body #colours, body #levels, body #proptray { left: auto; right: max(8px, var(--sar)); top: calc(max(8px, var(--sat)) + 60px); bottom: auto; transform: none; box-sizing: border-box; max-height: calc(100dvh - max(8px, var(--sat)) - 68px - var(--sab)); overflow-y: auto; scrollbar-width: none; border-radius: 24px; }
   body #colours { display: grid; grid-template-columns: repeat(2, 44px); gap: 0; padding: 4px; }
   body #colours button#tagbtn { margin: 0; }
@@ -80,7 +82,12 @@ body #skypanel { right: max(12px, var(--sar)); }
   body #proptray button { flex: none; width: 100%; min-width: 0; padding: 3px 2px; font-size: 11px; text-align: center; }
   body #topright { top: max(8px, var(--sat)); right: max(8px, var(--sar)); }
   body #follow, body #idea { left: calc(max(8px, var(--sal)) + 134px); top: max(8px, var(--sat)) !important; }
-  body #follow { max-width: 280px; }
+  /* Both cards end short of the clock row (254 px with the menu button), on the narrowest phones too; their lines wrap. */
+  body #follow, body #idea { box-sizing: border-box; max-width: min(300px, calc(100vw - 142px - max(8px, var(--sal)) - max(8px, var(--sar)) - 262px)); }
+  #follow > div { min-width: 0; }
+  /* A note keeps to the gap between the two side columns (ui/layout.ts finds its place there). */
+  body #note { top: 68px; bottom: auto; max-width: calc(100vw - 300px - var(--sal) - var(--sar)); border-radius: 22px; }
+  body #follow small { white-space: normal; }
   body #photobar { bottom: calc(max(8px, var(--sab)) + var(--kb, 0px)); }
   /* Sheets, the menu and the weather panel open at the side. */
   body #sheet, body #menu, body #skypanel { position: fixed; z-index: 6; left: auto; right: 0 !important; top: 0 !important; bottom: var(--kb, 0px); transform: none; box-sizing: border-box; width: min(340px, 50vw); max-width: none; max-height: none !important; overflow-y: auto; border-radius: 26px 0 0 26px; padding-top: max(10px, var(--sat)); padding-right: max(14px, var(--sar)); padding-bottom: max(10px, var(--sab)); animation: slide-in .2s ease-out; }
@@ -89,6 +96,10 @@ body #skypanel { right: max(12px, var(--sar)); }
   body #skypanel { align-content: start; }
   body #skypanel div { justify-content: flex-start; }
   body #skypanel b { flex-basis: 100%; margin: 6px 0 2px 12px; }
+}
+/* A low one: a third swatch column, so that the last button (names and signs) is not scrolled out of sight. */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 400px) {
+  body #colours { grid-template-columns: repeat(3, 44px); }
 }
 @keyframes slide-up { from { translate: 0 40px; opacity: 0; } }
 @keyframes slide-in { from { translate: 40px 0; opacity: 0; } }

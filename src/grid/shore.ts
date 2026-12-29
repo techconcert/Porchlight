@@ -1,5 +1,6 @@
 import { ISLAND_SCALE, LEGACY_RIM, QUAD } from '../config';
 import { makeRng } from './rng';
+import { sstep } from '../util';
 
 /**
  * The coastline (docs/engine-notes.md 1): one seeded scalar field, negative on land, zero at the waterline, growing seaward (distance-like, not an exact distance).
@@ -8,7 +9,6 @@ import { makeRng } from './rng';
  */
 export type ShoreField = (x: number, y: number) => number;
 
-const sstep = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** Polynomial smooth minimum: never larger than min(a, b). */
 const smin = (a: number, b: number, k: number) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
 function segDist(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {

@@ -9,7 +9,6 @@ import type { PlacedYard } from '../../town/props';
 /** The models of props.ts that the reef reuses. */
 export interface ReefParts {
   sponge(b: Builder, x: number, z: number, s: number, lod: number, seed?: number): void;
-  anemone(b: Builder, x: number, z: number, s: number, lod: number, seed?: number): void;
   clam(b: Builder, x: number, y: number, z: number, s: number, lod?: number, seed?: number): void;
 }
 

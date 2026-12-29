@@ -1,6 +1,6 @@
 # Engine notes
 
-How the shared engine behaves, for anyone changing it. What things should look like is in [visual-guide.md](visual-guide.md); how a world plugs in is in [specs/themes.md](specs/themes.md). Every number lives in `src/config.ts`. The specs of shipped releases (R3 to R10, art rollout, kit v2) were removed in Release 14: read them with `git show 6d60948:docs/specs/<name>.md`.
+How the shared engine behaves, for anyone changing it. What things should look like is in [visual-guide.md](visual-guide.md); how a world plugs in is in [specs/themes.md](specs/themes.md). Every number lives in `src/config.ts`. The specs of shipped releases (R3 to R10, art rollout, kit v2) were removed in Release 14: read them with `git show 6d60948:docs/specs/<name>.md`. The Release 9 requirements went after Release 16 (`git show fa496fa:docs/specs/r9-requirements.md`; the `R9-` numbers in comments point there and to the GitHub issues).
 
 ## Grid and modules
 - The land is an irregular relaxed grid of quads. The player builds on vertices; a building cell is a vertex and a storey. Boundary vertices cannot be built on.
@@ -29,11 +29,12 @@ How the shared engine behaves, for anyone changing it. What things should look l
 
 ## Interaction
 - No fail states, scores or timers. Every action can be undone by its opposite. Right-click or long-press removes, whatever the tool.
-- The hover glow shows exactly what a click will change. Reset and Generate need a second tap within three seconds.
+- The hover tint shows exactly what a click will change. Reset and Generate need a second tap within three seconds.
 - Building pops in within about 220 ms, removal takes 120 ms. Nothing blinks or loops loudly.
 
 ## Saves and codes
 - Each world has its own save. Island codes hold the seed plus the differences and must always load, including codes from older releases. The order of `WORLDS` in the registry is part of the format: only append.
+- My towns (`src/townsaves.ts`, `ui/towns.ts`): one key per save, `porchlight.save.<id>` (versioned JSON holding the island code, time, name and a 240x160 JPEG), and `porchlight.<world>.savelink` for the save the town on screen came from. The autosave is separate. As with island codes, the memory book and beach finds stay per world.
 
 ## Floating islands (Cloudrest, `Theme.islands`)
 - The grid covers the whole disc; land is a mask the player edits (`src/town/islands.ts`). Each island floats at its own height (`grid.lift`), and ground that joins up takes one height.
@@ -43,6 +44,13 @@ How the shared engine behaves, for anyone changing it. What things should look l
 ## Story props
 - Rules, contract and draw cost: [specs/story-props.md](specs/story-props.md). Placement and the scene clock are `src/town/stories.ts` (no three.js), drawing is `src/render/stories.ts`, a world's five are `Theme.stories`.
 - A scene is a pure function of time, so tests and screenshots can jump to any second.
+
+## Buildings in pieces (Kelp Hollow, Red Dust, Palm Oasis)
+- A block of touching houses is one shape, but it is built in pieces (`render/chunks.ts`): what a region has inside a square of the plan (4 units for habitats, 12 for shells), one level of detail at a time, all in one mesh per material. An edit rebuilds only the squares whose hash changed (`render/squares.ts`), a few per frame; the old piece shows until then. The finest level exists only near the camera.
+- A level of a shell or hull wall is straight steps (up to 1.8 units long at the far one), not the true curve: whatever sits on a wall is placed with `onWall` (`render/shellparts.ts`) on the wall as that level draws it (`render/openings.test.ts`).
+- A builder must give the same triangles whether it builds a window or the whole: anything placed by a choice over the whole region has to make that choice in every window (`chunks.test.ts`).
+- `porchlight.building()` is above zero while pieces for the view are missing: wait for it before judging a screenshot.
+- A picture is steered under 950k triangles (`render/budget.ts`): the pieces may take what the rest of the last frames leaves, and their rings pull in only that far. On an empty map every far level is built at once with the near middle ones, so a town just made is never drawn all at the middle level (#247). Measure while it builds, not only once `building()` is zero.
 
 ## Shadow copies
 - `withShadowCopy` (`src/render/shadowlod.ts`) keeps a coarse copy in the same geometry: the colour pass draws the full one, the shadow pass the coarse one, still one draw call each. Story props use it at mid distance, for standing props and running scenes.
@@ -63,3 +71,4 @@ How the shared engine behaves, for anyone changing it. What things should look l
 ## World picker
 - One painting, two compositions (wide and tall) with bleed, chosen by the window's shape; only that one is loaded and nothing scrolls. Positions, land outlines and the fitting are in `src/ui/worldmap.ts` (no DOM, unit tested), the screen in `src/ui/picker.ts`.
 - How to remake or extend the painting: [specs/world_map_creation_spec.md](specs/world_map_creation_spec.md).
+- Choosing a world comes down on its land (`src/ui/arrival.ts`, all the timings): a transform-only animation the compositor carries through the town's build, then a slow creep. The map lifts no earlier than the end of the move, and the game camera settles from further out into the opening view (`src/render/arrival.ts`, any input ends it). Reduced motion only fades.

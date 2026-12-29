@@ -7,8 +7,8 @@ import type { GradeName } from '../theme/types';
 import { slop } from '../input/gesture';
 import { backStack } from './back';
 import { gradeParams, islandName, postcardLayout } from './photo-logic';
+import { hex } from '../util';
 
-const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 const GRADES: GradeName[] = ['none', 'golden', 'soft', 'dusk'];
 /** Blur radius at full circle of confusion, as a fraction of the image height. */
 const BLUR = 0.010;

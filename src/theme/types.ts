@@ -167,6 +167,8 @@ export interface PropKit {
   treeGlow?(b: Builder, kind: TreeKind, lod: number): boolean;
   /** Mesh variants per tree species (`tree` is called with seed 1..n); default 1. */
   treeVariants?: number;
+  /** `tree` also takes lod 3: a leaner far shape, used only when the picture is over its triangle budget (render/budget.ts). */
+  leanTrees?: boolean;
   /** Soft contact shade on the ground under every tree and garden (Wildwood): its ink (hex). */
   groundShade?: number;
   /** Returns the halo position. */
@@ -214,7 +216,7 @@ export type Tool = 'house' | 'road' | 'pier' | 'shop' | 'river' | 'demolish' | '
 /** Words of the theme (the tool ids and their labels and icons are `Theme.tools`). */
 export interface ThemeText {
   reset: { label: string; hint: string };
-  generate: { label: string; hint: string };
+  generate: { hint: string };
   /** Top-right sound toggle: tooltip when sound is on and when it is off. */
   sound: { on: string; off: string };
   /** Shown on a two-step confirm button once armed. */

@@ -2,10 +2,10 @@
 // a washing line, kelp gathered on the beach. Painted timber, rope and buoys; rounded edges, soft colours. Local frame: x along the long side, z toward the front (the sidewalk), origin on the ground, y up; a person is about 0.3 tall.
 import { Builder, V, col, mulc, mixc, rnd, circleSec, sweep, blob, beam } from '../geo';
 import type { SiteAct, SiteKind, SiteBuild, WorkSiteKit } from '../sites';
+import { groundPatch } from '../sites';
 
 const cream = col(0xfbe2ae), sky = col(0x8ec8e0), peach = col(0xf6a872), buoyRed = col(0xe05a48), wood = col(0x9a7a56), woodD = col(0x5a4636), rope = col(0xcdb98a), linen = col(0xf6f6f2), slate = col(0x5f7388), gravel = col(0xc9bfa0), turf = col(0x7fa05a), soil = col(0x6b4f3a), kelpC = col(0x4f6b3a), leaf = col(0x4d9a4a), cabbage = col(0x8fbf6a), wire = col(0xa8b0b4), seafoam = col(0x7cc4b0);
 const DAY: readonly (readonly [number, number])[] = [[8, 16.5]];
-const patch = (b: Builder, rx: number, rz: number, c: ReturnType<typeof col>, lod: number) => blob(b, [0, 0.012, 0], [rx, 0.03, rz], (i) => mulc(c, 0.92 + 0.04 * i), { rows: 2, cols: lod ? 10 : 28 });
 const pole = (b: Builder, a: V, c: V, r: number, col2 = wood) => sweep(b, [a, c], circleSec(r, 6), (t) => mulc(col2, 0.88 + 0.2 * t), { up: [0, 1, 0], round: 0.6 });
 const buoy = (b: Builder, x: number, y: number, z: number, c = buoyRed, lod = 0) => blob(b, [x, y, z], [0.045, 0.05, 0.045], (i) => (i < 2 ? c : linen), { rows: 3, cols: lod ? 6 : 9 });
 
@@ -22,7 +22,7 @@ function pots(b: Builder, { lod }: SiteBuild): void {
 
 /** A fishermen's quay corner: a painted bench, a rack of nets drying on poles, a rope coil and floats. */
 function netQuay(b: Builder, { lod }: SiteBuild): void {
-  patch(b, 1.4, 0.7, gravel, lod);
+  groundPatch(b, 1.4, 0.7, gravel);
   if (lod === 2) { beam(b, [-0.8, 0.3, -0.1], [0.8, 0.3, -0.1], 0.55, 0.5, 0.05, () => rope, { up: [0, 1, 0] }); return; }
   for (const x of [-0.85, 0, 0.85]) for (const sg of [-1, 1]) pole(b, [x, 0, -0.1 + sg * 0.08], [x, 0.55, -0.1 + sg * 0.01], 0.025, sky);
   beam(b, [-0.88, 0.54, -0.1], [0.88, 0.54, -0.1], 0.05, 0.05, 0.02, () => woodD, { up: [0, 1, 0] });
@@ -32,7 +32,7 @@ function netQuay(b: Builder, { lod }: SiteBuild): void {
 
 /** A smokehouse: a small painted timber hut (cream boards, slate roof, brick chimney) with split fish hung on a rack beside it. */
 function smokehouse(b: Builder, { lod }: SiteBuild): void {
-  patch(b, 1.6, 0.8, gravel, lod);
+  groundPatch(b, 1.6, 0.8, gravel);
   beam(b, [-0.75, 0.02, -0.15], [-0.75, 0.52, -0.15], 0.56, 0.46, 0.07, (t) => mulc(cream, 0.92 + 0.1 * t), { up: [0, 0, 1] }); // the hut (rounded)
   beam(b, [-1.08, 0.58, -0.15], [-0.42, 0.58, -0.15], 0.58, 0.1, 0.04, () => slate, { up: [0, 1, 0] });
   if (lod === 2) return;
@@ -45,7 +45,7 @@ function smokehouse(b: Builder, { lod }: SiteBuild): void {
 
 /** Allotment beds behind the cottages: three raised beds with rows of cabbages and bean canes, a watering can. */
 function allotment(b: Builder, { lod }: SiteBuild): void {
-  patch(b, 1.5, 0.78, mixc(turf, soil, 0.35), lod);
+  groundPatch(b, 1.5, 0.78, mixc(turf, soil, 0.35));
   for (const [i, z] of [-0.3, 0.1, 0.5].entries()) {
     beam(b, [-1.0, 0.035, z], [1.0, 0.035, z], 0.26, 0.26, 0.04, () => soil, { up: [0, 1, 0] });
     if (lod === 2) continue;
@@ -58,7 +58,7 @@ function allotment(b: Builder, { lod }: SiteBuild): void {
 
 /** A washing line between two painted posts: sheets and shirts pegged out. */
 function laundry(b: Builder, { lod }: SiteBuild): void {
-  patch(b, 0.9, 0.5, turf, lod);
+  groundPatch(b, 0.9, 0.5, turf);
   if (lod === 2) { beam(b, [-0.7, 0.4, 0], [0.7, 0.4, 0], 0.5, 0.5, 0.02, () => linen, { up: [0, 0, 1] }); return; }
   for (const sg of [-1, 1]) pole(b, [sg * 0.8, 0, 0], [sg * 0.8, 0.62, 0], 0.03, sky);
   beam(b, [-0.8, 0.6, 0], [0.8, 0.6, 0], 0.012, 0.012, 0.005, () => rope, { up: [0, 1, 0] });
@@ -69,7 +69,7 @@ function laundry(b: Builder, { lod }: SiteBuild): void {
 
 /** The beach at low tide: heaps of dark kelp, a woven basket and a handcart's worth of wet weed on the sand. */
 function kelp(b: Builder, { lod }: SiteBuild): void {
-  patch(b, 0.75, 0.55, col(0xdac79a), lod);
+  groundPatch(b, 0.75, 0.55, col(0xdac79a));
   for (const [x, z, s] of [[-0.3, -0.05, 1], [0.15, 0.1, 0.8], [0.35, -0.2, 0.6]] as const) blob(b, [x, 0.04 * s, z], [0.2 * s, 0.07 * s, 0.14 * s], (i) => mulc(kelpC, 0.85 + 0.1 * i), { rows: 3, cols: lod ? 6 : 11 });
   if (lod === 2) return;
   blob(b, [-0.5, 0.07, 0.25], [0.1, 0.07, 0.1], () => col(0x9a7a4a), { rows: 3, cols: lod ? 7 : 10 });

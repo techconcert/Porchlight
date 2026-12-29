@@ -26,10 +26,10 @@ export async function mirrorStorage(proto: Proto, store: Storage, native: Native
       if (ours(key) && !saved.has(key)) await native.set({ key, value: store.getItem(key)! });
     }
   } catch { lost(); }
-  // Each write is sent at once, not queued behind the last one: a page reload must not drop it.
+  // Each write is sent at once, not queued behind the last one: a page reload must not drop it. The page's store goes first: a write it refuses (full) must not reach the native copy.
   proto.setItem = function (this: Storage, key: string, value: string) {
-    if (this === store && ours(key)) void native.set({ key, value: String(value) }).catch(lost);
     setItem.call(this, key, value);
+    if (this === store && ours(key)) void native.set({ key, value: String(value) }).catch(lost);
   };
   proto.removeItem = function (this: Storage, key: string) {
     if (this === store && ours(key)) void native.remove({ key }).catch(lost);

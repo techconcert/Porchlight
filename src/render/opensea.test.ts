@@ -55,7 +55,7 @@ describe('open sea (v3 #39)', () => {
     const s = os.stats();
     expect(s.calls).toBeLessThanOrEqual(OPENSEA_CALL_BUDGET);
     expect(s.triangles).toBeLessThan(16000);
-    os.update(12.5); os.setLight({ sunI: 1 });
+    os.update(12.5); os.setLight({ night: 1 });
     const mobile = planOpenSea(1, gridOf(1), MAX_DISTANCE, OPENSEA_QUALITY.mobile);
     expect(mobile.islets.length).toBeLessThan(OPENSEA_QUALITY.desktop.islets);
     expect(mobile.boats.length).toBeLessThan(OPENSEA_QUALITY.desktop.boats);

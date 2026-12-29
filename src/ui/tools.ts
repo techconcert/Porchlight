@@ -1,6 +1,7 @@
 import { theme } from '../theme';
 
 import type { Tool } from '../theme/types';
+import { hex } from '../util';
 
 export type { Tool };
 /** Number keys follow toolbar order; Demolish keeps a fixed key (X, or Backspace / Delete). Dividers sit before Road, River and Paint. Key hints are not shown. */
@@ -36,7 +37,6 @@ export function visibleTools(hidden: readonly Tool[], hasField = !!theme().tools
 /** The Props button (R15) reads the same in every world. */
 const PROPS_BUTTON = { label: 'Props', icon: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.6 5.5 6 .8-4.4 4.2 1.1 6-5.3-2.9-5.3 2.9 1.1-6-4.4-4.2 6-.8z"/></svg>' };
 
-const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 
 /** Small bottom-centre tool switch (a theme may hide some tools: no button, and their keys do nothing) with icons (House, Shop | Road, Pier | River, Tree, Props, Raise, Lower | Paint, Demolish); number keys follow toolbar order, X demolishes. */
 export function createToolbar(parent: HTMLElement, onChange: (t: Tool) => void) {

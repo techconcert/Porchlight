@@ -6,10 +6,12 @@ import { breakIsland, raiseIsland } from './town/islands';
 import { bridgeShape, canBridge, gapOf, islandsOf, snapLanding, tieBridge } from './town/bridges';
 import { createSkyBridges } from './render/skybridge';
 import { createWorld } from './world';
-import { levelOfHit, vertexOfHit } from './grid/pick';
+import { levelOfHit, stackOnRay, vertexOfHit } from './grid/pick';
 import { SEA } from './grid/occupancy';
 import { liftTerrain } from './town/raise';
 import { createScene } from './render/scene';
+import { riverColour } from './render/daylight';
+import { createArrival } from './render/arrival';
 import { createQuality, minGap } from './render/quality';
 import { attachPointer, buzz } from './input/pointer';
 import { createToolbar } from './ui/tools';
@@ -18,6 +20,7 @@ import { createLevelPicker } from './ui/levels';
 import { createTubeClearance, createTubeView } from './render/tubes';
 import { warmDraw } from './render/standins';
 import { createDomeView } from './render/domes';
+import { BUDGET, PROP_RESTORE_UNDER, PROP_TRIM_OVER, createPeak } from './render/budget';
 import { createShellView } from './render/shells';
 import { clearGenerated, generateTown } from './town/generate';
 import { createClockPanel } from './ui/clock';
@@ -67,17 +70,20 @@ import { seasonAt } from './town/season';
 import { createBeach } from './beach';
 // R7 #82 ferry
 import { createFerry } from './render/ferry';
-import { showNote } from './ui/finds';
+import { hideNote, showNote } from './ui/finds';
 // R7 keepsakes (#74)
 import { createTags } from './ui/tags';
 import { pruneEntries } from './town/names';
 import { createShare } from './ui/share';
+import { createTowns } from './ui/towns';
 import { createMenu, type MenuItem } from './ui/menu';
+import { GENERATE_LABEL } from './ui/text';
 import { createSpeed } from './ui/speed';
 import { createBook } from './ui/book';
 import { createIdeas } from './ui/ideas';
 import { GEN_BITS, newSeed } from './town/islandcode';
 import { closeSheet } from './ui/sheet';
+import { readStore, writeStore } from './storage';
 
 // The entry (entry.ts) has restored the app's saves and shown the world map; this waits for the player's choice.
 const { native, intro } = await started;
@@ -194,6 +200,7 @@ const tags = createTags({ colours: document.querySelector<HTMLElement>('#colours
 
 /** Clear the whole town: dispose the old world, build a fresh grid with a new seed, reset the clock and overlays. */
 function resetMap(seed?: number, grid?: Grid) {
+  if (seed === undefined) towns.unlink(); // (#241: Reset map; a load names its seed)
   w.dispose();
   bridgeFrom = -1;
   w = createWorld(view.scene, typeof seed === 'number' ? seed : newSeed(), START_HOUR, grid, (q, on) => view.setHole(q, on));
@@ -284,6 +291,7 @@ function bridgeTap(v: number) {
 }
 /** Generate: remove what the generator placed before (if anything) and fill the empty island with a new seeded town around the player's builds. */
 function generate(seed = newSeed(GEN_BITS)) { // (short seeds make short island codes, R8 #99)
+  towns.generating();
   clearGenerated(w.grid, w.occ, w.stories);
   show?.sync();
   generateTown(w.grid, w.occ, nbrs, seed, show?.reserved());
@@ -314,8 +322,10 @@ const ferry = createFerry(view.scene, openSea);
 let ferryTown: unknown = null, ferryVersion = -1;
 
 // R7 #80: island codes, and the island menu
-const share = createShare({ world: () => w, reset: resetMap, loaded: () => { view.setTerrain(); w.town.rebuildAll(); refreshProps(); } });
+const share = createShare({ world: () => w, reset: resetMap, loaded: () => { view.setTerrain(); w.town.rebuildAll(); refreshProps(); }, taken: (code, ok) => towns.taken(code, ok) });
 autosave = share.changed;
+// #241: the save manager
+const towns = createTowns({ share, draw: () => { view.setHover(-1, 0); view.renderer.render(view.scene, view.camera); return view.renderer.domElement; }, built: () => Array.from({ length: w.grid.vertexCount }, (_, v) => v).some((v) => w.occ.floors(v) > 0) });
 const book = createBook({ world: () => w, canvas: view.renderer.domElement }); // (#78)
 const ideas = createIdeas({ world: () => w, below: topRight, target: view.controls.target, hour: () => clock.hour, following: () => following >= 0, photo: () => photo.active }); // (#77)
 const mk = theme().keeps.menu.icons;
@@ -323,12 +333,13 @@ const SPEED_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 const GRAPHICS_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="3"/><path d="M8 20h8M12 16v4"/></svg>';
 createMenu(topRight, [
   { id: 'sky', label: () => theme().ambience.text.button, icon: mk.weather, run: () => sky.toggle() },
-  { id: 'generate', label: () => theme().text.generate.label, icon: mk.generate, run: () => generate(), confirm: true },
+  { id: 'generate', label: () => GENERATE_LABEL, icon: mk.generate, run: () => generate(), confirm: true },
   { id: 'reset', label: () => theme().text.reset.label, icon: mk.reset, run: () => resetMap(), confirm: true },
   { id: 'sound', label: () => theme().keeps.menu.sound[sound.on ? 'on' : 'off'], icon: () => (sound.on ? mk.soundOn : mk.soundOff), run: () => sound.toggle(), keepOpen: true, slider: { label: () => theme().keeps.menu.volume.sound, get: () => sound.volume, set: (v) => { sound.volume = v; }, enabled: () => sound.on } },
   ...(sound.hasMusic ? [{ id: 'music', label: () => theme().keeps.menu.music[sound.musicOn ? 'on' : 'off'], icon: () => (sound.musicOn ? mk.musicOn : mk.musicOff), run: () => sound.toggleMusic(), keepOpen: true, slider: { label: () => theme().keeps.menu.volume.music, get: () => sound.musicVolume, set: (v) => { sound.musicVolume = v; }, enabled: () => sound.musicOn } }] as MenuItem[] : []),
   { id: 'photo', label: () => theme().text.photo.button.label, icon: theme().text.photo.button.icon, run: () => photo.enter() },
   ...(hasWater() ? [{ id: 'finds', label: () => theme().finds.text.button.hint, icon: theme().finds.text.button.icon, run: () => beachFinds.open() }] : []), // (no beach finds without water)
+  { id: 'towns', label: () => theme().keeps.towns.item, icon: mk.towns, run: () => towns.open() },
   { id: 'book', label: () => theme().keeps.book.item, icon: mk.book, run: () => book.open() },
   { id: 'share', label: () => theme().keeps.share.item, icon: mk.share, run: () => share.openShare() },
   { id: 'load', label: () => theme().keeps.share.loadItem, icon: mk.load, run: () => share.openLoad() },
@@ -399,6 +410,13 @@ function pick(clientX: number, clientY: number): number {
     pickedY = 0; pickedLevel = 0;
     return w.grid.boundary[v] ? -1 : v;
   }
+  // (Kelp's habitats are drawn outside these meshes: the ray finds them by their cells.)
+  const stack = domesView ? stackOnRay(grid, occ, ray.ray.origin, ray.ray.direction, hit?.distance ?? Infinity) : null;
+  if (stack) {
+    pickedY = stack.roof ? occ.floors(stack.v) * FLOOR_HEIGHT : stack.y - occ.groundY(stack.v);
+    pickedLevel = levelOfHit(pickedY, stack.roof ? 1 : 0);
+    return occ.buildable(stack.v) || occ.shallow(stack.v) ? stack.v : -1;
+  }
   if (!hit) return -1;
   // Building hit: a wall or roof standing more than 0.3 above the ground under it (a slope is not a building).
   const building = hit.object !== view.ground && hit.object !== view.sea.shore && !!hit.face && (hit.face.normal.y < 0.9 || hit.point.y - w.groundAt(hit.point.x, -hit.point.z) > 0.3);
@@ -424,7 +442,7 @@ function refreshHover() {
     if (toolbar.tool === 'lower' && w.grid.terrain[hovered] !== 0) return view.setHover(-1, 0);
     return view.setHover(hovered, g, g + 0.14);
   }
-  if (toolbar.tool === 'props') return view.setHover(show?.canAdd(hovered, propTray.index) ? hovered : -1, 0, 0.12, true);
+  if (toolbar.tool === 'props') return previewProp(hovered);
   if (toolbar.tool === 'demolish' && show?.at(hovered)) return view.setHover(hovered, 0, 0.12, true);
   if (toolbar.tool === 'field') return view.setHover(fieldAt(hovered) ? hovered : -1, 0, 0.12, true);
   if (toolbar.tool === 'tree') return view.setHover(treeAt(hovered) ? hovered : -1, 0, 0.12, true); // warm where a tree can go, nothing where it cannot
@@ -439,7 +457,25 @@ function refreshHover() {
   const flat = toolbar.tool === 'road' || toolbar.tool === 'river' || toolbar.tool === 'pier' || (toolbar.tool === 'demolish' && f === 0);
   const top = toolbar.tool === 'demolish' ? storey(hovered) + 1 : f + 1;
   if (flat) view.setHover(hovered, 0, 0.12, true);
-  else view.setHover(hovered, g + (top - 1) * FLOOR_HEIGHT, g + (top + (toolbar.tool === 'demolish' && top === f ? theme().build.roofRise : 0)) * FLOOR_HEIGHT);
+  // Adding tints the storey under the new one too: the roof alone was too little to see from the play view.
+  else view.setHover(hovered, g + Math.max(0, top - (toolbar.tool === 'demolish' ? 1 : 2)) * FLOOR_HEIGHT, g + (top + (toolbar.tool === 'demolish' && top === f ? theme().build.roofRise : 0)) * FLOOR_HEIGHT);
+}
+
+/** Story props: the glow shows the plot the prop will go to (the one under the pointer, or one close by); red with the reason where it cannot. */
+let refusal = '';
+function previewProp(v: number) {
+  if (!show || show.at(v)) return view.setHover(-1, 0); // (a standing prop is in sight by itself)
+  const at = show.near(v, propTray.index);
+  hideNote(refusal);
+  refusal = '';
+  if (at < 0) {
+    show.canAdd(v, propTray.index, (reason) => { refusal = reason; });
+    view.setHoverColor(true);
+    showNote(refusal);
+  }
+  const u = at < 0 ? v : at, floors = w.occ.floors(u), g = w.occ.groundY(u);
+  if (floors) view.setHover(u, g, g + floors * FLOOR_HEIGHT); // (a flat tile under a house would not be seen)
+  else view.setHover(u, 0, 0.12, true);
 }
 
 /** Birds near an edit take off. */
@@ -452,7 +488,7 @@ const remove = (v: number) => {
   if (w.occ.ground(v) === 0 && w.planted.delete(v)) { sound.chime('demolish'); refreshProps(); return refreshHover(); } // a planted tree goes only when nothing else stands there
   if (tubeRules && w.occ.tubeMask(v)) { if (w.town.edit(v, 'remove', () => w.occ.removeTube(v), performance.now())) { sound.chime('demolish'); share.changed(); } return refreshHover(); } // (a tube goes before what stands under it)
   const level = storey(v);
-  if (w.town.edit(v, 'remove', () => w.occ.removeAt(v, level), performance.now())) { scatter(v); sound.chime('demolish'); }
+  if (w.town.edit(v, 'remove', () => w.occ.removeAt(v, level), performance.now())) { scatter(v); sound.chime('demolish'); share.changed(); }
   refreshHover();
 };
 
@@ -546,7 +582,9 @@ attachPointer({
     if (tool === 'paint' && tags.active) return tags.edit(v);
     if (tool === 'paint') { if (occ.floors(v) > 0) { w.town.paintBuilding(v, colours.family); sound.chime('paint'); share.changed(); } return refreshHover(); }
     if (tool === 'props') {
-      if (show?.add(v, propTray.index)) { sound.chime('tree'); refreshProps(); }
+      const at = show?.near(v, propTray.index) ?? -1;
+      if (at >= 0 && show!.add(at, propTray.index)) { sound.chime('tree'); refreshProps(); }
+      else hovered = v; // (a touch has no hover: a refused tap still shows its red plot and reason)
       return refreshHover();
     }
     if (tool === 'field') {
@@ -561,7 +599,7 @@ attachPointer({
       if (w.town.edit(v, 'add', () => occ.addTube(v, levels.level - 1, tubeRules.maxLevel), performance.now())) { sound.chime('road'); share.changed(); }
       return refreshHover();
     }
-    if (w.town.edit(v, 'add', () => (tool === 'road' ? occ.addRoad(v) : tool === 'river' ? occ.addRiver(v) : tool === 'pier' ? occ.addPier(v) : addFloor(v, tool === 'shop')), performance.now())) { scatter(v); sound.chime(tool); }
+    if (w.town.edit(v, 'add', () => (tool === 'road' ? occ.addRoad(v) : tool === 'river' ? occ.addRiver(v) : tool === 'pier' ? occ.addPier(v) : addFloor(v, tool === 'shop')), performance.now())) { scatter(v); sound.chime(tool); share.changed(); } // (at once, not at the next frame: the page may be closed before it)
     refreshHover();
   },
   onRemove: (v) => photo.active || (toolbar.tool === 'raise' || toolbar.tool === 'lower' ? lift(v, toolbar.tool === 'lower') : remove(v)), // (right-click or long-press: the inverse of the tool)
@@ -574,7 +612,12 @@ native?.attach({
 });
 /** The picker stays over the game until the town's first frame is drawn (R9-WP-05): until then there are only buttons on an empty page. */
 let uncover = intro?.done;
+/** The camera's settle into the town as the map lifts (#239); none without the map's zoom. Set up at the end, once the opening view stands. */
+let arrival: ReturnType<typeof createArrival> | null = null;
 intro?.progress(); // (the town is built)
+let propRings = 1, leanTrees = false;
+/** (#247) Highest of the last frames: the whole picture, and what in it the buildings' pieces cannot give up. */
+const totalPeak = createPeak(), restPeak = createPeak();
 let lastNow = 0, ringTown: unknown = null, ringVersion = -1, warm = 0; // 0 shaders not asked for, 1 compiling, 2 ready
 /** The town whose building shaders have been asked for, and its stand-ins until the frame that warm-draws them and the whole scene (a new map brings a new town). */
 let warmTown: typeof w.town | null = null, standIns: Group | null = null;
@@ -597,14 +640,16 @@ view.renderer.setAnimationLoop((now) => {
   lastNow = now;
   const light = view.setTime(clock.hour);
   w.town.setNight(light.home, light.shop);
-  w.town.setWater(light.water);
-  props.setWater(light.water, now / 1000);
-  view.sea.update(light.water, now / 1000, light.horizon);
+  const river = riverColour(light, clock.hour);
+  w.town.setWater(river);
+  props.setWater(river, now / 1000);
+  view.sea.update(light.water, now / 1000, light.horizon, river);
   openSea.update(now / 1000);
   openSea.setLight(light);
-  seaLife.update(now / 1000, 1 - Math.max(0, Math.min(1, (2.3 - light.sunI) / 1)), view.camera.position);
+  seaLife.update(now / 1000, 1 - light.night, view.camera.position);
   refreshClock();
   view.controls.update();
+  arrival?.step(dtMs);
   view.followCamera(resting);
   // (#84) the season colours the town and dresses its people; lying snow turns showers into snowfall
   const season = seasonAt(sky.picks.season, days.tick(clock.hour));
@@ -636,13 +681,16 @@ view.renderer.setAnimationLoop((now) => {
   events.update(clock.hour, (dtMs / 1000) * clock.speed);
   eventsView.update(events, view.camera.position, now / 1000, light.home);
   tubesView.sync(w.grid, w.occ, w.town.version);
-  tubesView.setLight(light.sunI);
+  tubesView.setLight(1 - light.night);
   skyBridges.sync(w.grid, w.occ, w.town.version);
   skyBridges.setNight(light.home);
-  if (domesView) { domesView.sync(w.grid, w.occ, w.town.version); domesView.update(view.camera); }
-  if (shellsView) { shellsView.sync(w.grid, w.occ); shellsView.update(view.camera, light.home); }
+  // (#247) the last picture, read before the pieces are chosen again
+  const drawn = view.renderer.info.render.triangles, total = totalPeak(drawn);
+  const allow = BUDGET - restPeak(drawn - (domesView?.triangles ?? 0) - (shellsView?.triangles ?? 0));
+  if (domesView) { domesView.sync(w.grid, w.occ, w.town.version); domesView.update(view.camera, allow); }
+  if (shellsView) { shellsView.sync(w.grid, w.occ); shellsView.update(view.camera, light.home, allow); }
   village.update(view.camera.position, now / 1000, { town: w.town, hour: clock.hour, season });
-  sitesView.update(view.camera.position, season, clock.hour);
+  sitesView.update(view.camera.position, season, clock.hour, snow);
   if (quality.levers.crowd === 1) figures.draw(w.peds.walkers.values(), w.peds.outdoors.outings, w.peds.strolls.walkers, events.guests, w.peds.crew.workers, w.peds.around.list);
   else figures.draw(some(w.peds.walkers.values(), w.peds.walkers.size), w.peds.outdoors.outings, w.peds.strolls.walkers, [...some(events.guests, events.guests.length)], w.peds.crew.workers, [...some(w.peds.around.list, w.peds.around.list.length)]);
   glows.set(figures.mesh.lanterns, light.home);
@@ -660,7 +708,10 @@ view.renderer.setAnimationLoop((now) => {
   w.wildlife.update(Math.min(dtMs / 1000, 0.1) * clock.speed, clock.hour);
   wild.draw(w.wildlife);
   if (quality.levers.crowd < 1) for (const m of wild.group.children as InstancedMesh[]) m.count = Math.ceil(m.count * quality.levers.crowd);
-  props.update(view.camera.position.x, view.camera.position.y, view.camera.position.z);
+  // (#247) a picture near the triangle limit draws its trees and yards in less detail from a little closer; back to full once there is room again
+  // (the peak: a frame that skips the shadow pass is not room)
+  if (drawn > PROP_TRIM_OVER) { leanTrees = propRings === 0.5; propRings = propRings === 1 ? 0.7 : 0.5; } else if (total < PROP_RESTORE_UNDER) { propRings = 1; leanTrees = false; }
+  props.update(view.camera.position.x, view.camera.position.y, view.camera.position.z, propRings, leanTrees);
   props.setNight(light.home);
   beachFinds.update(dtMs / 1000, now / 1000); // (#81)
   if (show) { // (R15: the scene clock pauses with the game clock but keeps its own speed)
@@ -686,7 +737,7 @@ view.renderer.setAnimationLoop((now) => {
     dropStandIns();
   }
   if (!photo.render()) { view.renderer.render(view.scene, view.camera); book.afterRender(); } // (#78)
-  if (uncover) { requestAnimationFrame(uncover); uncover = undefined; } // (one frame on, when that picture is on the screen)
+  if (uncover) { const done = uncover; requestAnimationFrame(() => done(arrival?.begin)); uncover = undefined; } // (one frame on, when that picture is on the screen)
 });
 
 /** Screen position (CSS px) of a vertex at height y; used by the browser verification script. */
@@ -712,7 +763,7 @@ if (import.meta.env.DEV) {
     remove,
     triangles: () => storyView.triangles(),
   };
-  const handle = { stories, weather, sky, days, events, eventsView, village, sitesView, tags, share, book, ideas, sound, photo, bubbles, follow: { start: startFollow, stop: stopFollow, get key() { return following; }, residentAt }, openSea, seaLife, colours, config, wild, ray, V3: Vector3, figures, carMeshes, props, debug, view, toolbar, renderer: view.renderer, project, pick, resetMap, generate, edit: (v: number, mode: 'add' | 'remove', fn: () => boolean) => w.town.edit(v, mode, fn, performance.now()), clock };
+  const handle = { shells: shellsView, stories, weather, sky, days, events, eventsView, village, sitesView, tags, share, book, ideas, sound, photo, bubbles, follow: { start: startFollow, stop: stopFollow, get key() { return following; }, residentAt }, openSea, seaLife, colours, config, wild, ray, V3: Vector3, figures, carMeshes, props, debug, view, toolbar, renderer: view.renderer, project, pick, resetMap, generate, edit: (v: number, mode: 'add' | 'remove', fn: () => boolean) => w.town.edit(v, mode, fn, performance.now()), clock };
   for (const k of ['grid', 'occ', 'town', 'data', 'peds', 'traffic', 'planted', 'fields', 'wildlife', 'seed', 'genSeed', 'treeSeed', 'names'] as const) Object.defineProperty(handle, k, { get: () => w[k], enumerable: true });
   Object.assign(window, { porchlight: handle });
   Object.assign(handle, { beachFinds }); // (#81)
@@ -721,18 +772,20 @@ if (import.meta.env.DEV) {
 
 // A phone may take the graphics memory away (#233). Restoring every buffer in place is not worth trusting: save, and reload into the same world and view.
 const CAM_KEY = 'porchlight.camera';
-const kept = sessionStorage.getItem(CAM_KEY);
+const kept = readStore(CAM_KEY, 'session');
 if (kept) {
-  sessionStorage.removeItem(CAM_KEY);
+  writeStore(CAM_KEY, null, 'session');
   const [p, t] = JSON.parse(kept) as [number[], number[]];
   view.camera.position.fromArray(p);
   view.controls.target.fromArray(t);
   view.controls.update();
 }
+if (intro?.zoom && !kept) arrival = createArrival(view.camera, view.controls, window); // (a view kept over a lost context is shown as it was)
 view.renderer.domElement.addEventListener('webglcontextlost', (e) => {
   e.preventDefault();
+  arrival?.end(true);
   view.renderer.setAnimationLoop(null);
-  sessionStorage.setItem(CAM_KEY, JSON.stringify([view.camera.position.toArray(), view.controls.target.toArray()]));
+  writeStore(CAM_KEY, JSON.stringify([view.camera.position.toArray(), view.controls.target.toArray()]), 'session');
   const url = new URL(location.href);
   url.searchParams.set('world', activeWorld().id);
   url.hash = '';

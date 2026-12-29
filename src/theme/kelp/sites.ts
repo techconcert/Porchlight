@@ -3,19 +3,19 @@
 // no brown. Local frame: x along the long side, z toward the front (the tube side), y up; a person is about 0.3 tall. Act ids start with `kh-` (unique per theme).
 import { Builder, V, col, mulc, mixc, rnd, circleSec, roundRect, sweep, blob, beam } from '../geo';
 import type { SiteAct, SiteKind, SiteBuild, WorkSiteKit } from '../sites';
+import { groundPatch } from '../sites';
 
 const steel = col(0x7e8d95), steelD = col(0x4a5a64), alu = col(0xe8f4f6), rope = col(0xd8e8e4), ropeD = col(0x9ab8b4), floatC = col(0xff6aa0), floatW = col(0xe8f4f6);
 const kelpA = col(0x2f8a68), kelpB = col(0x3fae80), shell = col(0x24384a), shellL = col(0x4a6a84), pearl = col(0xf0f4f8), coral = [col(0xff6a9a), col(0x9a8ae0), col(0xf08ab8), col(0x70e0d8)];
 const sand = col(0xc4d8d0), sandD = col(0x9ab8b0), tankC = col(0xd8e6ea), teal = col(0x2e7d7a), orange = col(0xff6aa0), net = col(0x8fc0b8);
 const WORK: readonly (readonly [number, number])[] = [[8.5, 15.5]];
 const rod = (b: Builder, a: V, c: V, r: number, k = steel, sides = 6) => sweep(b, [a, c], circleSec(r, sides), (t) => mulc(k, 0.9 + 0.15 * t), { up: [0, 0, 1], round: 0.6 });
-const pad = (b: Builder, rx: number, rz: number, lod: number) => blob(b, [0, 0.012, 0], [rx, 0.03, rz], (i) => mulc(sand, 0.94 + 0.04 * i), { rows: 2, cols: lod ? 10 : 24 });
 const anchor = (b: Builder, x: number, z: number, lod: number) => blob(b, [x, 0.05, z], [0.1, 0.06, 0.1], (i) => mulc(sandD, 0.9 + 0.08 * i), { rows: 2, cols: lod ? 5 : 8 });
 const floatB = (b: Builder, x: number, y: number, z: number, r: number, i: number, lod: number) => blob(b, [x, y, z], [r, r, r], () => (i % 2 ? floatC : floatW), { rows: lod ? 2 : 3, cols: lod ? 5 : 8 });
 
 /** Longline: two anchor stones, two risers and a taut line at about 0.7 with floats, hanging kelp seedling ropes; in spring the ropes are long and full (ready to cut), later short. */
 function longline(b: Builder, { lod, season }: SiteBuild): void {
-  pad(b, 1.75, 0.7, lod);
+  groundPatch(b, 1.75, 0.7, sand);
   const L = 3.0, full = season === 'spring' ? 1 : season === 'summer' ? 0.8 : season === 'autumn' ? 0.3 : 0.15, H = 0.72;
   anchor(b, -L / 2, 0, lod); anchor(b, L / 2, 0, lod);
   if (lod === 2) { beam(b, [-L / 2, H, 0], [L / 2, H, 0], 0.03, 0.03, 0.01, () => rope, { up: [0, 1, 0] }); blob(b, [0, H - 0.2 * full, 0], [L * 0.4, 0.2 * full + 0.05, 0.1], () => kelpA, { rows: 2, cols: 6 }); return; }
@@ -34,7 +34,7 @@ function longline(b: Builder, { lod, season }: SiteBuild): void {
 }
 /** Mussel ropes: a steel A-frame with a top bar, six dark ropes hung with clustered shells in a net sleeve, a pearl net basket at one end. */
 function mussels(b: Builder, { lod, season }: SiteBuild): void {
-  pad(b, 1.0, 0.7, lod);
+  groundPatch(b, 1.0, 0.7, sand);
   const W = 1.1, H = 0.8;
   if (lod === 2) { beam(b, [-W / 2, H, 0], [W / 2, H, 0], 0.04, 0.04, 0.01, () => steel, { up: [0, 1, 0] }); blob(b, [0, H * 0.5, 0], [W * 0.45, H * 0.5, 0.08], () => shell, { rows: 2, cols: 6 }); return; }
   for (const sg of [-1, 1]) { rod(b, [sg * W / 2, 0.02, -0.12], [sg * W / 2, H, 0], 0.022, steel); rod(b, [sg * W / 2, 0.02, 0.12], [sg * W / 2, H, 0], 0.022, steel); }
@@ -51,7 +51,7 @@ function mussels(b: Builder, { lod, season }: SiteBuild): void {
 }
 /** Coral nursery tree: a vertical steel mast on a base with three tiers of horizontal arms; each arm hangs small coral fragments on lines (more and bigger in summer and autumn). */
 function nursery(b: Builder, { lod, season }: SiteBuild): void {
-  pad(b, 0.95, 0.8, lod);
+  groundPatch(b, 0.95, 0.8, sand);
   const grown = season === 'winter' || season === 'spring' ? 0.7 : 1;
   blob(b, [0, 0.05, 0], [0.16, 0.05, 0.16], () => steelD, { rows: 2, cols: lod ? 6 : 10 });
   if (lod === 2) { rod(b, [0, 0.05, 0], [0, 0.85, 0], 0.03); blob(b, [0, 0.55, 0], [0.4, 0.2, 0.4], () => coral[0]!, { rows: 2, cols: 6 }); return; }
@@ -72,7 +72,7 @@ function nursery(b: Builder, { lod, season }: SiteBuild): void {
 }
 /** Dive locker: a low rounded steel cage with a row of tanks standing in it, a compressor with a gauge, a coiled hose and a scrub brush rack. */
 function locker(b: Builder, { lod, season }: SiteBuild): void {
-  pad(b, 1.7, 0.75, lod);
+  groundPatch(b, 1.7, 0.75, sand);
   void season;
   if (lod === 2) { blob(b, [-0.2, 0.2, 0], [1.1, 0.2, 0.3], () => steel, { rows: 2, cols: 7 }); return; }
   beam(b, [-1.4, 0.04, -0.2], [0.4, 0.04, -0.2], 0.4, 0.06, 0.03, () => steelD, { up: [0, 1, 0] }); // a floor grid

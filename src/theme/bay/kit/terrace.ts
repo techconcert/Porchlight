@@ -20,7 +20,7 @@ const WALL_FOOT = 0.06;
 const sign = (a: number, b: number) => Math.sign(b - a);
 
 /** `crenel`: the open borders carry a low stone parapet with rounded-chamfer merlons instead of the coping and iron rail (Hearthmoor keeps). */
-export function terraceCorner(K: Kit, S: RoofSurf, c: States, k: number, terr: number, seed: number, lod: boolean, crenel = false): void {
+export function terraceCorner(K: Kit, S: RoofSurf, c: States, k: number, terr: number, seed: number, lod: boolean, crenel = false, roofed = false): void {
   const k1 = (k + 1) % 4, k3 = (k + 3) % 4;
   const A = P[k]!, Ma = mid(k), Mb = mid(k3);
   const dirS: V3 = [sign(A[0], Ma[0]), sign(A[1], Ma[1]), 0], dirT: V3 = [sign(A[0], Mb[0]), sign(A[1], Mb[1]), 0];
@@ -106,7 +106,7 @@ export function terraceCorner(K: Kit, S: RoofSurf, c: States, k: number, terr: n
   if (openS && openT && !mud && !crenel) { const p = S.p3(1, 1); K.prism(p[0], p[1], 0.068, -0.02, 0.14, SLOT.WALL + k, 0.025, 1); K.prism(p[0], p[1], 0.078, 0.13, 0.175, SLOT.STONE, 0.02, 1.1); }
 
   // A keep top has no props: a slate roof (a flared pyramid on every vertex) stands inside the parapet, with a flagged wall-walk round it.
-  if (crenel) { keepRoof(K, S, slot, lod, !!K.mid); return; }
+  if (crenel) { if (!roofed) keepRoof(K, S, slot, lod, !!K.mid); return; } // (`roofed`: the building's shell roof lies over this deck; the little pyramid's tip stuck out of it as a spike)
   if (mud) {
     // Rooftop life, all cheap: the stepped parapet horn at an outer corner, a stair hut or upper room, a drying mat.
     if (lod) return;
@@ -150,6 +150,7 @@ const parasol: Dress = (K, x, y, dir, k, id) => {
   K.prism(x, y, 0.012, 0, 0.32, SLOT.DOOR, 0.003, 1);
   K.prism(x, y, 0.085, 0.085, 0.105, SLOT.PLANK, 0.008, 1.1);
   for (const e of [-0.14, 0.14]) K.prism(x + dir[0] * e, y + dir[1] * e, 0.035, 0, 0.06, SLOT.DOOR, 0.012, 1);
+  K.box(new Frame([x, y, 0], 1, 0), [-0.007, -0.007, 0.1], [0.007, 0.007, 0.388], SLOT.PLANK, 1, 'b'); // (the pole: without it the canopy hangs over the table, #253)
   const n = 8, R = 0.21, apex: V3 = [x, y, 0.39], at = (i: number): V3 => [x + R * Math.cos((i / n) * 2 * Math.PI + id), y + R * Math.sin((i / n) * 2 * Math.PI + id), 0.29];
   for (let i = 0; i < n; i++) {
     const a = at(i), b = at(i + 1), slot = i % 2 ? SLOT.RIB : SLOT.AWNINGB + k;
@@ -162,6 +163,7 @@ const parasol: Dress = (K, x, y, dir, k, id) => {
 const pergola: Dress = (K, x, y, dir, _k, id) => {
   const F = new Frame([x, y, 0], dir[0], dir[1]), w = 0.23, d = 0.18;
   for (const [a, b] of [[-w, -d], [w, -d], [-w, d], [w, d]] as const) K.box(F, [a - 0.014, b - 0.014, 0], [a + 0.014, b + 0.014, 0.3], SLOT.DOOR, 1, 'b');
+  for (const b of [-d - 0.022, d + 0.022]) K.box(F, [-w - 0.016, b - 0.02, 0.27], [w + 0.016, b + 0.02, 0.3], SLOT.DOOR, 0.92, 'b'); // (a rail on each pair of posts carries the three slats between them)
   for (let i = 0; i < 5; i++) { const a = -w + (i * w) / 2; K.box(F, [a - 0.016, -d - 0.04, 0.3], [a + 0.016, d + 0.04, 0.325], SLOT.DOOR, 1.05, 'b'); }
   // the vine has taken one side: round clumps of unequal size, a few blooms, the slats still showing on the other
   for (let i = 0; i < 7; i++) { const p = F.at(-w + rnd(id, 70 + i) * w * 1.3, (rnd(id, 80 + i) - 0.5) * 2 * d, 0), r = 0.04 + 0.03 * rnd(id, 84 + i); K.prism(p[0], p[1], r, 0.31, 0.32 + r, SLOT.LEAF, r * 0.7, 0.85 + 0.06 * i); if (i < 3) K.prism(p[0] + 0.02, p[1], 0.022, 0.31 + r, 0.335 + r, SLOT.BLOOM, 0.01, 1.1); }

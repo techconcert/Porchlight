@@ -31,6 +31,8 @@ export function capDepthMaterial(): MeshDepthMaterial {
 export type SeasonKind = 'ground' | 'town' | 'leaf' | 'blossom' | 'conifer' | 'prop' | 'story' | 'snow';
 
 const PARS = `uniform float uRiverIce, uSeasonSnow, uSeasonMeadowK, uSeasonLeafK, uSeasonBlossom; uniform vec3 uSeasonSnowColor, uSeasonMeadow, uSeasonLeaf0, uSeasonLeaf1, uSeasonLeaf2, uSeasonPetal;
+float driftHash(vec2 p) { vec3 q = fract(p.xyx * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float driftNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(driftHash(i), driftHash(i + vec2(1.0, 0.0)), f.x), mix(driftHash(i + vec2(0.0, 1.0)), driftHash(i + 1.0), f.x), f.y); }
 float seasonGreen(vec3 c) { return smoothstep(1.08, 1.35, c.g / max(max(c.r, c.b), 0.001)); }
 vec3 seasonTint(vec3 c, vec3 to, float ref) { return to * clamp(dot(c, vec3(0.3, 0.59, 0.11)) / ref, 0.45, 1.35); }
 `;
@@ -43,8 +45,8 @@ vec3 lc = vSeason < 0.34 ? uSeasonLeaf0 : vSeason < 0.67 ? uSeasonLeaf1 : uSeaso
 diffuseColor.rgb = mix(diffuseColor.rgb, seasonTint(diffuseColor.rgb, lc, 0.3), leaf * uSeasonLeafK);
 diffuseColor.rgb = mix(diffuseColor.rgb, seasonTint(diffuseColor.rgb, uSeasonPetal, 0.3), leaf * step(fract(vSeason * 7.13), uSeasonBlossom));`;
 
-/** Where the snow lies on the open ground: patchy at the edges of a drift. */
-const DRIFT = (p: string) => `(0.72 + 0.2 * sin(${p}.x * 0.9 + sin(${p}.z * 0.7) * 2.0) * sin(${p}.z * 0.8))`;
+/** Where the snow lies on the open ground: patchy at the edges of a drift. Noise, not sines: a repeating sum shows as a herringbone across the plains. */
+const DRIFT = (p: string) => `(0.5 + 0.34 * driftNoise(mat2(0.8, 0.6, -0.6, 0.8) * ${p}.xz * 0.45) + 0.16 * driftNoise(${p}.xz * 1.13 + 19.0))`;
 
 const BODY: Record<SeasonKind, string> = {
   ground: `${MEADOW('1.0')}\n${SNOW(DRIFT('vSeasonW'), '0.55', '0.9')}`,

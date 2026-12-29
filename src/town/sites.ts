@@ -91,6 +91,21 @@ export function placeSites(grid: Grid, occ: Occupancy, nbrs: number[][], walks: 
     const coast = nbrs[v]!.some(wet);
     return k.rule.near === 'water' ? coast : !coast;
   };
+  /** Is the straight path to (x1, y1) open? Sampled every 0.05 units: each sample must be nearer to an open vertex of `near` than to a built, river or water one; the first 15 percent is the sidewalk's own edge. */
+  const openWay = (x0: number, y0: number, x1: number, y1: number, near: ReadonlySet<number>): boolean => {
+    const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 0.05) || 1;
+    for (let i = Math.ceil(n * 0.15); i <= n; i++) {
+      const x = x0 + ((x1 - x0) * i) / n, y = y0 + ((y1 - y0) * i) / n;
+      let open = Infinity, shut = Infinity;
+      for (const m of near) {
+        const d = Math.hypot(P[m * 2]! - x, P[m * 2 + 1]! - y);
+        if (occ.floors(m) > 0 || occ.hasRiver(m) || (grid.terrain[m] !== LAND && !occ.hasPier(m))) shut = Math.min(shut, d);
+        else open = Math.min(open, d);
+      }
+      if (shut < open + 0.02) return false; // (a little to spare: no path along the very edge of a shut cell)
+    }
+    return true;
+  };
   /** Try one candidate footprint; `forced` (a field the player laid out) skips the per-kind gap. */
   const tryPlace = (k: SiteKind, ki: number, c: { cells: number[]; mark?: number }, forced: boolean): boolean => {
       const reach = k.rule.reach ?? REACH;
@@ -137,6 +152,9 @@ export function placeSites(grid: Grid, occ: Occupancy, nbrs: number[][], walks: 
         const x = cx + X[0] * s.x + Z[0] * s.z, y = cy + X[1] * s.x + Z[1] * s.z, dx = X[0] * s.fx + Z[0] * s.fz, dy = X[1] * s.fx + Z[1] * s.fz, l = Math.hypot(dx, dy) || 1;
         return { slot, id: slotId(c.cells[0]!, slot), x, y, z: G(x, y) - 0.06, dx: dx / l, dy: dy / l }; // (the figure renderer lifts people 0.07; feet meet the ground)
       });
+      // A resident walks straight from the sidewalk node out to each spot (`attachSites`), and a spot may lie well outside the footprint: every one of those paths runs over open ground too, never through a building or a river, nor out on the water.
+      for (const m of [...local]) for (const m2 of nbrs[m]!) local.add(m2);
+      if (spots.some((p) => !openWay(walks.x[an]!, walks.y[an]!, p.x, p.y, local))) return false;
       const variants = k.variants ?? 1;
       let water: number | undefined, wend: number | undefined;
       if (k.row) {
@@ -226,12 +244,10 @@ export class SiteCrew {
   private byKey = new Map<number, SiteWorker>();
   private slots = new Map<number, { spot: PlacedSpot; kind: number }>();
   private picks: (SiteAct | undefined)[] = [];
-  private sites: readonly Site[] = [];
 
   get active(): boolean { return this.slots.size > 0; }
 
   setSites(sites: readonly Site[]): void {
-    this.sites = sites;
     this.slots.clear();
     for (const s of sites) for (const p of s.spots) this.slots.set(p.id, { spot: p, kind: s.kind });
     for (const [k, w] of this.byKey) if (!this.slots.has(slotOfKey.get(w) ?? -1)) this.byKey.delete(k);
@@ -274,7 +290,6 @@ export class SiteCrew {
 
   /** Where a resident working at slot `id` stands (their spot), or undefined. */
   spotOf(id: number): PlacedSpot | undefined { return this.slots.get(id)?.spot; }
-  get siteList(): readonly Site[] { return this.sites; }
 }
 const slotOfKey = new WeakMap<SiteWorker, number>();
 

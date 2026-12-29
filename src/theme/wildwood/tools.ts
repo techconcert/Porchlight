@@ -1,8 +1,8 @@
 // Wildwood tool map: Den (House), Feeding spot (Shop), Trail (Road), Dam (Pier), Stream (River), Tree.
 import type { ToolsKit } from '../kits';
 import { tools as bay } from '../bay/tools';
+import { svg } from '../../util';
 
-const svg = (d: string) => `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 const t = bay.tools;
 export const tools: ToolsKit = {
   hidden: [],

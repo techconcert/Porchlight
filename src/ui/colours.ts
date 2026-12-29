@@ -1,10 +1,10 @@
 import { theme } from '../theme';
 import { showNote } from './finds';
+import { hex } from '../util';
 
 /** Wall families the player can pick: every on-palette family in use (a weight above 0), in palette order. */
 export const swatches = (): { family: number; name: string; rgb: number }[] => theme().palette.wallFamilies.map((f, family) => ({ family, name: f.name, rgb: f.tones[0] })).filter((s) => theme().palette.wallFamilies[s.family]!.weight > 0);
 
-const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 
 /**
  * Colour picker: an Auto swatch (the default: district palettes) and one swatch per wall family. New floors take the selected family; the Paint tool applies it to a

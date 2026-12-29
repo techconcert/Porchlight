@@ -1,5 +1,6 @@
 // The speed line (#233), for testing on a phone where there is no URL to set: frames a second, the worst frame, the target, the quality step, the
 // canvas size and the minutes played. Off unless switched on in the menu; remembered; never takes a tap.
+import { readStore, writeStore } from '../storage';
 import { addCss, el } from './sheet';
 
 const KEY = 'porchlight.speed';
@@ -26,14 +27,13 @@ export function createSpeed(info: () => { fps: number; step: number; width: numb
     line = document.body.appendChild(el('div', { id: 'speed', textContent: '...' }));
     last = frames = worst = worsts.length = 0;
   };
-  let on = false;
-  try { on = localStorage.getItem(KEY) === 'on'; } catch { /* (storage blocked) */ }
+  let on = readStore(KEY) === 'on';
   show(on);
   return {
     get on() { return on; },
     toggle() {
       on = !on;
-      try { localStorage.setItem(KEY, on ? 'on' : 'off'); } catch { /* (storage blocked) */ }
+      writeStore(KEY, on ? 'on' : 'off');
       show(on);
     },
     /** Call for every drawn frame. */

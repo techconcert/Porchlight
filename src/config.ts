@@ -7,7 +7,7 @@ export const MAX_FLOORS = 10;
  * scaled to fit the people and cars rather than the other way round.
  */
 export const P = 0.25;
-/** Scale bible (spec art-direction section 9): person 1.3 P, door 1.9 P, hatchback 2.3 P (cars and vans 1.15x the old size). */
+/** Scale bible (docs/visual-guide.md): person 1.3 P, door 1.9 P, hatchback 2.3 P (cars and vans 1.15x the old size). */
 export const PERSON_H = 1.3 * P;
 /** Terrain levels (v4 heights, docs/engine-notes.md section 2.2): the highest level, the height of one level (one person), the river drop in levels that makes a waterfall, the largest level step between connected road vertices. */
 export const MAX_LEVEL = 5;
@@ -22,9 +22,7 @@ export const FALL_BAND = 0.16;
 export const ROAD_STEP = 1;
 export const CAR_L = 2.3 * P;
 export const CAR_W = 0.98 * P;
-export const CAR_H = 0.8 * P;
 export const VAN_L = 2.65 * P;
-export const VAN_H = 1.09 * P;
 /** Driving lane width (the worlds' vehicles are up to 1.5 CAR_W wide, so two pass without touching), and the bay (car footprint plus margin) that fits fully outside both lanes. */
 export const LANE_W = 1.45 * CAR_W;
 export const BAY_W = CAR_W + 0.04;

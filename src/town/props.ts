@@ -117,11 +117,11 @@ export const CLUSTER_CELL = 10;
 const CLUSTER_CHANCE = 0.62, CLUSTER_RADIUS = [3.2, 6], CLUSTER_SPACING = [1.5, 2];
 /** A grove spot: a clump of 3 to 4 small trees inside one vertex's dual cell. */
 export type TreeSpot = ClumpTree[];
-const spotCache = new WeakMap<Grid, { seed: number; spots: Map<number, TreeSpot> }>();
+const spotCache = new WeakMap<Grid, { seed: number; terrain: Uint8Array; spots: Map<number, TreeSpot> }>(); // (`terrain`: an archipelago's land is edited in place, #203)
 
 export function clusterSpots(grid: Grid, nbrs: number[][], seed: number): Map<number, TreeSpot> {
   const hit = spotCache.get(grid);
-  if (hit && hit.seed === seed) return hit.spots;
+  if (hit && hit.seed === seed && hit.terrain === grid.terrain) return hit.spots;
   const P = grid.positions, spots = new Map<number, TreeSpot>(), taken: { x: number; y: number; r: number }[] = [], ok = (v: number) => !grid.boundary[v] && grid.terrain[v] === LAND && nbrs[v]!.every((n) => grid.terrain[n] === LAND);
   const land: number[] = [];
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
@@ -147,9 +147,22 @@ export function clusterSpots(grid: Grid, nbrs: number[][], seed: number): Map<nu
       }
     }
   }
-  spotCache.set(grid, { seed, spots });
+  spotCache.set(grid, { seed, terrain: grid.terrain, spots });
   return spots;
 }
+
+/**
+ * Old codes only (before d2f7d87): a land edit left the spots of the land as it was before in the cache, and the code was written against a town generated with them.
+ * `primeSpots` puts the spots of `terrain` there for the land as it is now; `forgetSpots` must follow, so nothing later is drawn or written with them.
+ */
+export function primeSpots(grid: Grid, nbrs: number[][], seed: number, terrain: Uint8Array): void {
+  const now = grid.terrain;
+  grid.terrain = terrain;
+  spotCache.delete(grid);
+  try { clusterSpots(grid, nbrs, seed); } finally { grid.terrain = now; }
+  spotCache.get(grid)!.terrain = now;
+}
+export const forgetSpots = (grid: Grid) => { spotCache.delete(grid); };
 
 /** Clearance rule for a procedural or cluster tree: its vertex is free meadow (so every neighbour is land too, one vertex from the shore) and no neighbour is built on or paved (one vertex from every building, road, sidewalk, river and bridge). */
 export const treeClear = (grid: Grid, occ: Occupancy, nbrs: number[][], v: number) =>

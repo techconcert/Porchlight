@@ -1,4 +1,4 @@
-// QA mesh-integrity checker (R14): builds a window of quad columns of a town at a distance tier, headlessly, and checks the triangle soup. Used by e2e/r14-random.mjs and the shell tests; the gap and hole check of the drawn town is e2e/holes.mjs.
+// QA mesh-integrity checker : builds a window of quad columns of a town at a distance tier, headlessly, and checks the triangle soup. Used by e2e/swarm.mjs (through e2e/pagekit.mjs) and the shell tests; the gap and hole check of the drawn town is e2e/holes.mjs.
 // Units are world units: P = 0.25 is one person (about 1.7 m), so 1 mm is about 0.00015 units.
 import { Scene } from 'three';
 import { P as PERSON } from '../config';
@@ -7,6 +7,7 @@ import { vertexNeighbors } from '../grid/grid';
 import { createWorld, type World } from '../world';
 import { newGeo, type Geo } from '../render/town/place';
 import { shellOn } from '../theme/bay/kit/roof2';
+import { theme } from '../theme';
 
 export const SLOT_NAME: Record<number, string> = {};
 for (const [k, v] of Object.entries(SLOT)) SLOT_NAME[v] = k;
@@ -304,6 +305,11 @@ export class Checker {
       if (tris.length > 600) continue;
       const cen = [0, 1, 2].map((a) => tris.reduce((m, i) => m + (this.tri[i]![0]![a]! + this.tri[i]![1]![a]! + this.tri[i]![2]![a]!) / 3, 0) / tris.length);
       if (!this.inner(cen[0]!, cen[2]!)) continue;
+      // A world of shell houses draws walls, floors and roofs apart from these cells (render/shells.ts), so the underside of a floor on stilts has nothing here to hang on: in the middle of a wide house no post reaches it inside the window.
+      if (theme().build.shells?.bareCells && tris.every((i) => s.cells[s.cell[i]!]!.kind === 'stilt' && this.nrm[i]![1]! < -0.99)) continue;
+      // In the middle of a wide house on stilts, the floor's underside has no post of its own: all four corners of its cells stand on the same stilts, and the posts are round the rim, which may be outside the window.
+      const { grid, occ } = this.w;
+      if (tris.every((i) => { const c = s.cells[s.cell[i]!]!; return c.kind === 'stilt' && this.nrm[i]![1]! < -0.99 && [0, 1, 2, 3].every((k) => occ.isGap(grid.quads[c.q * 4 + k]!, c.s - 1)); })) continue;
       if (s.cells[s.cell[tris[0]!]!]!.kind === 'ground' && tris.every((i) => s.cells[s.cell[i]!]!.kind === 'ground')) continue;
       let near = Infinity;
       outer: for (const i of tris) for (const p of this.tri[i]!) {
@@ -311,6 +317,14 @@ export class Checker {
         for (let bx = Math.floor((p[0]! - 0.01) / this.BIN); bx <= Math.floor((p[0]! + 0.01) / this.BIN); bx++) for (let bz = Math.floor((p[2]! - 0.01) / this.BIN); bz <= Math.floor((p[2]! + 0.01) / this.BIN); bz++) for (const j of this.bins.get(bx * 100003 + bz) ?? []) {
           if (find(j) === r) continue;
           const d = pointTri(p, this.tri[j]!); if (d < near) near = d; if (near < 0.002) break outer;
+        }
+      }
+      // (vertices alone miss a long board that lies across another, or a soffit whose wall stands in from its rim: measure the drawn surfaces themselves, edges and crossings included)
+      if (near >= 0.012) surfaces: for (const i of tris) {
+        const t = this.tri[i]!, xs = t.map((p) => p[0]!), zs = t.map((p) => p[2]!);
+        for (let bx = Math.floor((Math.min(...xs) - 0.012) / this.BIN); bx <= Math.floor((Math.max(...xs) + 0.012) / this.BIN); bx++) for (let bz = Math.floor((Math.min(...zs) - 0.012) / this.BIN); bz <= Math.floor((Math.max(...zs) + 0.012) / this.BIN); bz++) for (const j of this.bins.get(bx * 100003 + bz) ?? []) {
+          if (find(j) === r) continue;
+          const d = triTri(t, this.tri[j]!); if (d < near) near = d; if (near < 0.012) break surfaces;
         }
       }
       if (near >= 0.012) {
@@ -341,6 +355,26 @@ export class Checker {
   }
 }
 
+/** Least distance between two triangles: 0 where an edge of one passes through the other, else the nearest vertex to face or edge to edge. */
+export function triTri(s: number[][], t: number[][]): number {
+  let d = Infinity;
+  for (const [a, b] of [[s, t], [t, s]] as const) for (let i = 0; i < 3; i++) {
+    const p = a[i]!, q = a[(i + 1) % 3]!, n = cross(sub(b[1]!, b[0]!), sub(b[2]!, b[0]!)), dp = dot(n, sub(p, b[0]!)), dq = dot(n, sub(q, b[0]!));
+    if (dp * dq < 0) { const f = dp / (dp - dq); if (pointTri([0, 1, 2].map((k) => p[k]! + (q[k]! - p[k]!) * f), b) < 1e-7) return 0; }
+    d = Math.min(d, pointTri(p, b));
+    for (let j = 0; j < 3; j++) d = Math.min(d, segSeg(p, q, b[j]!, b[(j + 1) % 3]!));
+  }
+  return d;
+}
+/** Least distance between the segments pq and rs. */
+function segSeg(p: number[], q: number[], r: number[], s: number[]): number {
+  const u = sub(q, p), v = sub(s, r), w = sub(p, r), a = dot(u, u), b = dot(u, v), c = dot(v, v), d = dot(u, w), e = dot(v, w), den = a * c - b * b, clamp = (x: number) => Math.min(1, Math.max(0, x));
+  let k = den > 1e-12 ? clamp((b * e - c * d) / den) : 0;
+  const l = c > 1e-12 ? clamp((b * k + e) / c) : 0;
+  k = a > 1e-12 ? clamp((b * l - d) / a) : 0;
+  return Math.hypot(w[0]! + u[0]! * k - v[0]! * l, w[1]! + u[1]! * k - v[1]! * l, w[2]! + u[2]! * k - v[2]! * l);
+}
+
 function pointTri(p: number[], t: number[][]): number {
   const [a, b, c] = t as [number[], number[], number[]], ab = sub(b, a), ac = sub(c, a), ap = sub(p, a);
   const d1 = dot(ab, ap), d2 = dot(ac, ap); if (d1 <= 0 && d2 <= 0) return Math.hypot(...ap);
@@ -353,11 +387,4 @@ function pointTri(p: number[], t: number[][]): number {
   return Math.hypot(ap[0]! - ab[0]! * v - ac[0]! * w, ap[1]! - ab[1]! * v - ac[1]! * w, ap[2]! - ab[2]! * v - ac[2]! * w);
 }
 
-/** Centre quads worth checking: building or road content, and a few random ones. */
-export function pickCentres(w: World, rng: () => number, n: number): number[] {
-  const { grid, occ } = w, rich: number[] = [];
-  for (let q = 0; q < grid.quadCount; q++) { let f = 0, g = 0; for (let k = 0; k < 4; k++) { const v = grid.quads[q * 4 + k]!; f += occ.floors(v); g += occ.ground(v) !== 0 ? 1 : 0; } if (f + g > 0) rich.push(q); }
-  const out: number[] = []; for (let i = 0; i < n && rich.length; i++) out.push(rich[Math.floor(rng() * rich.length)]!);
-  return out;
-}
 export { createWorld, Scene, vertexNeighbors };

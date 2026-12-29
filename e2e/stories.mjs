@@ -1,10 +1,10 @@
-// Story props (#220): places each prop of a world and writes a strip of 6 frames per scene, from the play view (34 units) and close (8 units).
-// WORLD=<id> (default proof), PORT, OUT (default /mnt/project-files/r15/stories/<world>), ONLY=0,2 (prop numbers; then the player's way is skipped).
+// Story props: places each prop of a world and writes a strip of 6 frames per scene, from the play view (34 units) and close (8 units).
+// WORLD=<id> (default proof), PORT, OUT (default /tmp/stories/<world>), ONLY=0,2 (prop numbers; then the player's way is skipped).
 // A beach prop (and the sandcastle) goes on the front shore; a cottage is built when a prop finds no home to stand beside; a stream is laid first when a prop needs one; `<id>-night.png` for props that start only at night; `<id>-around.png` is the play view from four sides.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { launch } from './fixtures.mjs';
 
-const world = process.env.WORLD ?? 'proof', out = process.env.OUT ?? `/mnt/project-files/r15/stories/${world}`;
+const world = process.env.WORLD ?? 'proof', out = process.env.OUT ?? `/tmp/stories/${world}`;
 mkdirSync(out, { recursive: true });
 const f = await launch({ port: Number(process.env.PORT ?? 5191), dsf: 1, frozen: true, query: `?world=${world}&worlds=all` });
 f.page.setDefaultTimeout(180000); // (a software renderer on a shared machine)

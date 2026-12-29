@@ -7,7 +7,7 @@ import { keeps as bayKeeps } from '../bay/keeps';
 export const text: ThemeText = {
   ...bayText,
   reset: { label: 'Clear the sands', hint: 'Clear the town and start a new map' },
-  generate: { label: 'Found an oasis', hint: 'Fill the island with a random ksar around your builds; again for a new one (your builds stay)' },
+  generate: { hint: 'Fill the island with a random ksar around your builds; again for a new one (your builds stay)' },
   photo: {
     ...bayText.photo,
     islandNames: {
@@ -43,7 +43,7 @@ export const keeps: KeepsText = {
   },
   tags: {
     ...bayKeeps.tags,
-    title: 'Names and signs', name: 'House name', placeholder: 'e.g. House of the Blue Door', nothing: 'Tap a house or a stall',
+    title: 'Names and signs', name: 'House name', placeholder: 'e.g. House of the Blue Door',
     story: {
       ...bayKeeps.tags.story,
       'work-drive': '{who} is riding to work', 'home-drive': '{who} is riding home',

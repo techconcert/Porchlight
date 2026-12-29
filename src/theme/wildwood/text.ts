@@ -7,7 +7,7 @@ import { keeps as bayKeeps } from '../bay/keeps';
 export const text: ThemeText = {
   ...bayText,
   reset: { label: 'Clear the wood', hint: 'Clear the forest and start a new map' },
-  generate: { label: 'Grow a wood', hint: 'Fill the island with a random forest around your builds; again for a new one (your builds stay)' },
+  generate: { hint: 'Fill the island with a random forest around your builds; again for a new one (your builds stay)' },
   photo: {
     ...bayText.photo,
     islandNames: {
@@ -41,5 +41,5 @@ export const keeps: KeepsText = {
       rivers: ['{n} stretch of stream', '{n} stretches of stream'], piers: ['{n} dam', '{n} dams'], trees: ['{n} tree', '{n} trees'], hills: ['{n} step of new ridge', '{n} steps of new ridge'],
     },
   },
-  tags: { ...bayKeeps.tags, title: 'Names and marks', name: 'Den name', placeholder: 'e.g. Bramble Burrow', nothing: 'Tap a den or a feeding spot' },
+  tags: { ...bayKeeps.tags, title: 'Names and marks', name: 'Den name', placeholder: 'e.g. Bramble Burrow' },
 };

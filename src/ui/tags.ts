@@ -4,6 +4,7 @@ import type { Building } from '../town/buildings';
 import { NAME_MAX, cleanName, entryOf, setEntry, storyOf } from '../town/names';
 import type { World } from '../world';
 import { showNote } from './finds';
+import { floating } from './layout';
 import { addCss, button, closeSheet, el, openSheet, uiVars } from './sheet';
 
 /** Where there is no hover (touch), the name stays this long after the finger lifts. */
@@ -31,6 +32,8 @@ export function createTags({ colours, world, hour, changed }: Options) {
   document.body.appendChild(tip);
 
   let on = false, px = 0, py = 0, timer = 0;
+  let spot: [number, number] = [0, 0];
+  const place = floating({ el: tip, up: () => !tip.hidden, home: () => spot, move: (x, y) => { tip.style.transform = `translate(${x}px, ${y}px)`; } });
   const toggle = button('', () => { set(!on); if (on && window.matchMedia('(hover: none)').matches) showNote(t.button.hint); }, { id: 'tagbtn', title: t.button.hint, ariaLabel: t.button.hint, hidden: true });
   toggle.innerHTML = t.button.icon; // (the theme's own svg)
   toggle.setAttribute('aria-pressed', 'false');
@@ -55,9 +58,11 @@ export function createTags({ colours, world, hour, changed }: Options) {
     window.clearTimeout(timer);
     name.textContent = nameOf(home);
     story.textContent = storyOf(world().peds, home, hour());
+    const fresh = tip.hidden !== false;
     tip.hidden = false;
-    const r = tip.getBoundingClientRect(), x = Math.min(px + 16, window.innerWidth - r.width - 8), y = py - r.height - 14;
-    tip.style.transform = `translate(${Math.max(8, x)}px, ${y > 8 ? y : py + 20}px)`;
+    const y = py - tip.getBoundingClientRect().height - 14;
+    spot = [px + 16, y > 8 ? y : py + 20];
+    place(fresh);
   }
 
   /** The card for the building(s) at vertex v: a sign list for a shop, a name field for a home. */

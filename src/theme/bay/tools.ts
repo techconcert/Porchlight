@@ -1,8 +1,8 @@
 // The Bay's tool map (R9-TS-10): the labels and line icons of Release 8 (moved from text.ts), and what each tool places. All ten tools are shown.
 import type { Tool } from '../types';
 import type { ToolsKit } from '../kits';
+import { svg } from '../../util';
 
-const svg = (d: string) => `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 /** Simple line icons (24 px grid, drawn in the button's ink colour). */
 const icons: Record<Exclude<Tool, 'field' | 'bridge' | 'props'>, string> = {
   house: svg('<path d="M4 11.5 12 5l8 6.5V19H4z"/><path d="M10 19v-5h4v5"/>'),

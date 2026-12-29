@@ -1,6 +1,6 @@
-// R16 touch (#230): real touch input through the DevTools protocol on a phone. Aimed taps with a finger's offset and wobble, held upright and on its side, at the start zoom and near;
-// then a long run of camera gestures (early lifts, a third finger, a cancelled touch) that must change nothing. Gestures themselves (hold, pinch, twist): r15-touch.mjs.
-// `node e2e/r16-touch.mjs`; PORT, WORLD, CHROME_PATH, SEED, GESTURES.
+// Touch aim: real touch input through the DevTools protocol on a phone. Aimed taps with a finger's offset and wobble, held upright and on its side, at the start zoom and near;
+// then a long run of camera gestures (early lifts, a third finger, a cancelled touch) that must change nothing. Gestures themselves (hold, pinch, twist): touch-gestures.mjs.
+// `node e2e/touch-aim.mjs`; PORT, WORLD, CHROME_PATH, SEED, GESTURES.
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
 

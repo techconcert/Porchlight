@@ -1,12 +1,12 @@
 import { BufferGeometry, CatmullRomCurve3, Color, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, Matrix4, Quaternion, Shape, SphereGeometry, TubeGeometry, Vector3 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { sstep } from '../util';
 
 // Geometry helpers of the open sea (moved out of opensea.ts so the themes' sea builders can share them without importing the scene code).
 const TAU = Math.PI * 2;
 const c1 = new Color();
 const UPV = new Vector3(0, 1, 0);
-export const sstep = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** A non-indexed part with a normal and one flat colour or a colour per vertex, transformed by `m`. */
 export function bake(g: BufferGeometry, colour: number | ((x: number, y: number, z: number) => Color), m?: Matrix4): BufferGeometry {
   const out = g.index ? g.toNonIndexed() : g;

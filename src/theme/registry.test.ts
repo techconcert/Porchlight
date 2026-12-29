@@ -1,7 +1,22 @@
 import { describe, expect, it } from 'vitest';
+import { Builder } from './geo';
 import { PICKER_WORLDS, WORLDS, activeWorld, isWorldId, world, type World } from './registry';
 import { allWorldsFlag, worldAccess } from './access';
 import { chooseWorld } from './boot';
+
+describe('lean far trees (worlds with `leanTrees`, render/budget.ts)', () => {
+  it('lod 3 costs under half of the far shape', async () => {
+    for (const w of WORLDS) {
+      const p = w.load && (await w.load()).props;
+      if (!p?.leanTrees) continue;
+      for (const kind of ['round', 'conifer', 'blossom'] as const) {
+        const tris = (lod: number) => { const b = new Builder(); p.tree(b, kind, 0, 0, 1, lod, 1); return b.geometry().index!.count / 3; };
+        expect(tris(3), `${w.id} ${kind}`).toBeLessThanOrEqual(tris(2));
+        if (kind !== 'conifer') expect(tris(3), `${w.id} ${kind}`).toBeLessThan(tris(2) / 2); // (the palms)
+      }
+    }
+  });
+});
 
 describe('registry', () => {
   it('lists the nine worlds, the Bay first, with a sentence each and unique ids', () => {

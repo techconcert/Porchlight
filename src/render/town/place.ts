@@ -73,6 +73,7 @@ export function place(ctx: PlaceCtx, key: string, make: () => Template, q: numbe
     ctx.cache.set(key, tpl);
   }
   if (!tpl.slot.length) return true;
+  const keepTrim = !!tpl.keepTrim; // (read before the slope copies below)
   const V = ctx.grid.vertexCount, sv = vid.find((v) => ctx.occ.solid(v, level)), fv = vid.find((v) => ctx.occ.floors(v) > 0);
   const bid = slot === 0 ? 0 : sv !== undefined ? Math.max(0, ctx.unit[level * V + sv]!) : fv === undefined ? 0 : Math.max(0, ctx.unit[(ctx.occ.floors(fv) - 1) * V + fv]!);
 
@@ -192,7 +193,7 @@ export function place(ctx: PlaceCtx, key: string, make: () => Template, q: numbe
     if (nl < 1e-12) continue;
     nx /= nl; ny /= nl; nz /= nl;
     const s = tpl.slot[i]!;
-    if (twisted && (s === SLOT.SHUTTER || s === SLOT.TRIM || s === SLOT.RIB || s === SLOT.STEP)) continue;
+    if (twisted && (s === SLOT.SHUTTER || (s === SLOT.TRIM && !keepTrim) || s === SLOT.RIB || s === SLOT.STEP)) continue;
     const roof = s >= 4 && s < 8, skirt = s === SLOT.SKIRT;
     // Up-facing ground on a slope (road, kerb and sidewalk tops, lane lines, meadow) takes the plinth's smooth normal from the slope of the ground field, so the pieces it was cut into shade as one surface (and match the plinth). Ground cells with level corners take it too (it is straight up there): a road template's slight camber tilts single triangles by a few degrees, and flat shading shows them as facets at a low sun (R5 #87 follow-up).
     const lie = (fr !== null || slot === 0) && ny > 0.9 && (s === SLOT.ROAD || s === SLOT.SIDEWALK || s === SLOT.CURB || s === SLOT.LINE || s === SLOT.MEADOW);

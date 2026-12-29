@@ -4,7 +4,7 @@ import { residents } from './residents';
 import { figureGeometry, placeFigure } from '../people';
 import { BufferGeometry, Color, CylinderGeometry, Matrix4 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { ball, bake, hull, lathe, rbox, rod, sail, sstep, tf } from '../../render/seageo';
+import { ball, bake, hull, lathe, rbox, rod, sail, tf } from '../../render/seageo';
 import type { OpenSeaKit, SeaBoat, SurroundKit } from '../kits';
 import type { FerryKit } from '../ferry';
 import type { SkyKey, Theme } from '../types';
@@ -12,6 +12,7 @@ import { FERRY_LENGTH } from '../ferry';
 import { Builder, RGB, blob, circleSec, col, mulc, roundRect, sweep } from '../geo';
 import { timberJetty } from '../seashared';
 import { palette, LV } from './palette';
+import { sstep } from '../../util';
 
 const PLASTER = LV.plaster, TIMBER = LV.timber, THATCH = LV.thatch, STONE = 0x9a9d92, WOOD = 0x8a6a44, WOOD_D = 0x5a4330, BAMBOO = 0xb8a458, MAT = 0xcfb878, RED = LV.red;
 const PLANK_L = 0x9a7a52, PLANK_D = 0x6a5238;

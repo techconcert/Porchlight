@@ -1,23 +1,21 @@
 # World references: what each world really looks like and what its people do
 
-User direction (2026-12-09): every world must look correct for its real place and era, with none of Porchlight Bay's technology or construction where it would not exist. Palm Oasis looks North African; Hearthmoor is truly medieval; Frostfjord is Viking. Residents need real work beyond walking to shops (tending the farm, hauling water, digging canals). The art style stays: cel-shaded, low-poly, procedural models, rounded edges, about 30 fps.
+User direction (2026-12-09): every world must look correct for its real place and era, with none of Porchlight Bay's technology or construction where it would not exist. Palm Oasis looks North African; Hearthmoor is truly medieval; Frostfjord is Viking. Residents need real work beyond walking to shops (tending the farm, hauling water, digging canals). The art style stays: cel-shaded, low-poly, procedural models, rounded edges, within the frame budget.
 
 Real history and real engineering are the reference; designs are original, never copied from another game. Hex values are art-direction picks, not sourced facts. Facts marked (check) were not confirmed on a page we opened and must be verified before a build leans on them.
 
-Hearthmoor and Frostfjord: the detailed building references are `docs/specs/r10-references.md` (Release 10 branch, lands on main with Release 10). The summaries below agree with it; if the two ever differ, r10-references.md wins for those two worlds.
-
 ## Shared rules for every world
 
-- Jobs need places. Each world defines work sites (fields, wells, canals, racks, farms) that the engine places on open land around the town; residents with a job spend their working hours there doing a visible act with a prop, instead of only walking into a shop. See R9-TS-18.
+- Jobs need places. Each world defines work sites (fields, wells, canals, racks, farms) that the engine places on open land around the town; residents with a job spend their working hours there doing a visible act with a prop, instead of only walking into a shop.
 - It's a game, not a museum (user, 2026-12-09). Accuracy matters most for what the world is built from and how it is built: materials, building forms, roofs, windows, streets and technology (no terraced concrete houses in a medieval village, no glass in a Viking hall). Fun flavour that is only loosely historical is fine: vehicles, trades and resident acts can bend (dog sleds in Frostfjord are fine). Each world's "never" list names the things that would break its look; a reviewer checks it on every screenshot round.
 - Religious buildings stay out (no churches as landmarks, mosques, minarets, temples, shrines, torii; pagodas are allowed in Lantern Valley only, user 2026-12-16) unless the user decides otherwise. A bell or a call is fine as a sound. Tall landmark pieces are civic or defensive: towers, keeps, granaries, masts.
-- Performance: new props are instanced and share materials; every new building keeps the three distance tiers; the far-view budget (360k) and the 30 fps target hold.
+- Performance: new props are instanced and share materials; every new building keeps the three distance tiers; the budget of 160 draw calls and 1.0M triangles (`e2e/budget.mjs`) holds.
 
-## Porchlight Bay (shipped, look unchanged)
+## Porchlight Bay
 
 Anchor: a timeless North Atlantic fishing town (Lofoten and Nordic fiskevær as the model: boathouses, fish racks, merchants' stores, harbour). Its look is final and does not change.
 
-Real jobs to add (later issue R9-PB-06): inshore fishing from the harbour (handline, nets, early morning); lobster and crab pots hauled off the pier (creels with buoys); net mending on the quay or in a boathouse (netting needle, winter evenings); fish drying racks and a smokehouse (autumn and winter); boat building and painting on a slip (spring); bakery at dawn; allotments behind cottages (cabbages, potatoes); laundry lines on dry days; kelp gathering on the beach at low tide; harbour master and lighthouse keeper at dusk.
+Real jobs to add: inshore fishing from the harbour (handline, nets, early morning); lobster and crab pots hauled off the pier (creels with buoys); net mending on the quay or in a boathouse (netting needle, winter evenings); fish drying racks and a smokehouse (autumn and winter); boat building and painting on a slip (spring); bakery at dawn; allotments behind cottages (cabbages, potatoes); laundry lines on dry days; kelp gathering on the beach at low tide; harbour master and lighthouse keeper at dusk.
 
 Sources: https://www.visitnorway.com/places-to-go/fishing-villages/ · https://www.lifeinnorway.net/history-of-lofoten/ · https://www.fjordnorway.com/en/inspiration/bracing-coastal-culture
 
@@ -79,7 +77,22 @@ Sources: https://whc.unesco.org/en/list/1002 · https://en.wikipedia.org/wiki/Ho
 
 ## Hearthmoor (medieval English village, about 1200-1400)
 
-Anchor and building rules: see r10-references.md. In short: one-storey wattle-and-daub cottages under thick steep thatch, low rubble footing, plank doors, wooden shutters (no glass), a smoke louvre on the ridge (no chimneys), tofts and crofts behind wattle hurdles, packed-earth lanes with ruts (only the market square is cobbled), torches and braziers (no street lamps). Anything taller than one storey is stone: tower house, small keep, castle. No terraces, no flat decks, no concrete.
+Building (sources below):
+- Houses are ONE storey: cruck-framed or box-framed timber, walls of wattle and daub (woven hazel rods plastered with clay, dung and straw, limewashed cream or left earth-ochre), on a low rubble-stone footing. 4-6 m wide, 10-15 m long (a longhouse with byre at one end is common).
+- Roofs: thick thatch (straw or reed), steep (about 50 degrees), coming low over the walls, soft rounded eaves and ridge, with a smoke louvre (small hooded vent) or smoke hole on the ridge. NO chimneys on peasant houses: smoke rises from the ridge from a central hearth.
+- Windows: NO glass (glass reached ordinary houses only around the 1500s). Small openings with wooden shutters (open or closed), sometimes wooden bars or oiled cloth. Doors are plank doors, sometimes in a small porch.
+- Plots: each house sits in a toft (yard) with a croft (garden strip) behind, bounded by wattle hurdle fences, with a woodpile, a haystack or rick, a well or shared well, pigs and hens. Outbuildings: barn (thatched, wicker walls), bakehouse, smithy with open forge.
+- Lanes: unpaved packed earth with cart ruts and puddles, grass verges, worn into hollow ways; the only paving is a cobbled market square near the church or market cross.
+- Stone: church, a stone manor house, small keeps and a castle (motte and bailey, curtain wall). Anything above one storey is stone.
+- Light at night: firelight leaking through shutters and smoke holes; torches or iron braziers in the square; no street lamps.
+- Water: timber or stone-arch bridges, fords, a watermill with a wheel, timber quays.
+
+Engine mapping:
+- House tool, 1 floor: wattle-and-daub thatched cottage, shutters, plank door, smoke louvre, no chimney, no glass, no terrace or railing. Stacked floors (2+): the whole building becomes stone (tower house, small keep), castle keep for clusters.
+- Exposed lower roofs next to taller stone parts get a pitched thatch or stone-slate lean-to, never a flat deck or terrace.
+- Road tool: a packed-earth lane with ruts, no kerbs, no paint, no crossings; walkways are trodden grass/earth verges edged with low stones or a wattle edge (still a distinct walking strip so the sim rules hold). Junction squares may be cobbled. Parking bays are hitching posts and a trough, not painted lines.
+- Props: torches on posts or braziers instead of lamps, log or plank benches, wattle hurdles instead of picket fences, a stone well instead of a fountain, haystacks, woodpiles, carts. No window boxes with pots of modern flowers, no awnings of striped canvas unless a market stall.
+- Open sea: a beacon tower instead of the lighthouse, cogs/small clinker boats instead of the Bay sailboats and ferry, islet huts in the same cottage style.
 
 Fields and land: open-field farming: long thin unfenced strips in two or three great fields (one lies fallow each year), ridge-and-furrow, a hay meadow, common grazing, woodland for pigs and timber, the lord's demesne and his watermill.
 
@@ -87,7 +100,7 @@ Transport: two-wheeled carts and ox carts, packhorses; four-wheeled wagons are r
 
 Real jobs and work sites (by season): ploughing strips with a shared ox team (autumn and spring); sowing by hand from a seed sack; harrowing; haymaking in the meadow with scythe and rake (June); reaping with sickles (July-August); threshing with flails on the barn floor and winnowing (late summer into winter); shepherding and shearing (spring); driving pigs to the woods for acorns (autumn); drawing water at the well; baking at the shared oven; brewing ale at the alewife's house; milling at the manor mill; blacksmith and carpenter; hedging, ditching and making wattle hurdles (winter); re-thatching roofs; charcoal burning in the wood (check); bees in straw skeps; spinning with a drop spindle at the door.
 
-Sources: r10-references.md, plus https://en.wikipedia.org/wiki/Open_field_system · https://www.medievalists.net/2024/02/monthly-tasks-medieval-farms/ (calendar from an Italian manuscript: use for the rhythm of the year, not as English proof) · https://www.medievalists.net/2010/11/the-village-ale-wife-women-and-brewing-in-fourteenth-century-england/ · https://htt.herefordshire.gov.uk/herefordshires-past/the-medieval-period/villages/the-structure-of-a-village · https://www.wealddown.co.uk/museum-news/traditional-hedge-laying/
+Sources: https://en.wikipedia.org/wiki/Open_field_system · https://www.medievalists.net/2024/02/monthly-tasks-medieval-farms/ (calendar from an Italian manuscript: use for the rhythm of the year, not as English proof) · https://www.medievalists.net/2010/11/the-village-ale-wife-women-and-brewing-in-fourteenth-century-england/ · https://htt.herefordshire.gov.uk/herefordshires-past/the-medieval-period/villages/the-structure-of-a-village · https://www.wealddown.co.uk/museum-news/traditional-hedge-laying/ · https://htt.herefordshire.gov.uk/herefordshires-past/the-medieval-period/villages/how-were-village-houses-constructed · https://en.wikipedia.org/wiki/Peasant_homes_in_medieval_England · https://historicengland.org.uk/images-books/publications/iha-medieval-settlements/heag210-medieval-settlements · https://en.wikipedia.org/wiki/Hall-house
 
 ## Palm Oasis (North African Saharan oasis town, about 1200-1900)
 
@@ -111,7 +124,20 @@ Sources: https://en.wikipedia.org/wiki/Old_town_of_Ghadames · https://iwh.icesc
 
 ## Frostfjord (Viking Age fjord settlement, about 800-1050)
 
-Anchor and building rules: see r10-references.md. In short: long, low longhouses with gently bowed plank, wattle or turf walls on a stone footing, buttress posts, huge turf, shingle or thatch roofs, smoke holes (no chimneys), carved dragon-head bargeboards, almost no windows (no glass), plank boardwalks and trodden snow lanes, naust boathouses half dug into the shore, longships on the beach, fish racks, torches and hearth glow, a beacon fire instead of a lighthouse. Tall pieces are timber: a great hall, a tiered stave hall, a watchtower. Colour comes from tarred and silver timber, turf, stone and painted carvings and shields; falu-red walls are 1700s and are dropped (pending the user's word in the Release 10 thread).
+- Longhouses: one storey, long (15-35 m) and 5-8 m wide, walls gently BOWED (widest in the middle, like a ship's hull). Walls of vertical oak planks or staves, wattle and daub, or thick turf (about 1-2 m) on a stone footing; turf may show a herringbone pattern. Roof carried on two rows of internal posts; outside, slanting buttress posts along the walls (Trelleborg style).
+- Roofs: huge and dominant, coming down low, covered with wooden shingles, thatch or living turf (grass mound, flowers in summer, snow in winter). The ridge may sag gently. Smoke holes (wood-lined) instead of chimneys. Gables with crossed carved bargeboards ending in dragon or animal heads; carved door frames.
+- Windows: almost none: a few small shuttered openings or membrane-covered holes high under the eaves. Light is the open door and the smoke hole; at night a warm glow leaks from the smoke hole and door.
+- Settlement: a farmstead group (longhouse, smaller pit houses, a smithy, storehouses on posts, a byre) inside a wattle or plank fence; a hall for the chieftain; naust boathouses (long low turf-walled sheds half dug into the shore, open to the water) and longships on the beach; fish-drying racks; a trading harbour with plank walkways.
+- Colours: natural and dark: tarred brown and weathered silver-grey timber, green turf, grey stone, golden thatch; colour comes from painted carvings (red ochre, black, yellow), round painted shields, woven textiles. Falu-red painted barns are 1700s+, not Viking: drop barn red as a wall family.
+- Paths: plank walkways and trodden earth or snow; no paved streets.
+- Light: hearth glow, torches, oil lamps; aurora overhead on clear nights.
+- Tall buildings: no stone tradition; the tall piece is a timber great hall or a tiered stave hall with stacked roofs and carved dragon finials (stave churches are slightly later but read Norse), or a timber watchtower.
+
+Engine mapping:
+- House tool, 1 floor: longhouse cell: low plank or turf walls, buttress posts, big turf or shingle roof with snow cap, dragon-head crossed bargeboards at gable ends, smoke hole, a couple of tiny shuttered openings, carved door. No glass, no chimneys, no terraces, no white trim boards.
+- Stacked floors: a stave hall (tiered roofs, each tier shingled, carved finials) or a timber watchtower; no stone keeps.
+- Road tool: trodden snow or earth lanes with ruts; walkways as plank boardwalks (raised a little, which keeps the sidewalk rule). No kerbs, paint or crossings.
+- Props: torches and braziers, shield racks, rune stones, wood stacks, fish racks, plank fences, storehouses on posts. Open sea: longships with striped sails instead of sailboats; a beacon fire on a headland instead of the lighthouse.
 
 Transport: dog sleds and reindeer sledges stay as cosy game flavour (user, 2026-12-09), even though the Norse mostly used horse-drawn sledges (small horses with spiked shoes; the Oseberg sledges); horse sledges, hand sleds and skis are good additions.
 
@@ -119,9 +145,9 @@ Trades: smokehouse, sauna, weaver, smithy, boatwright, ski maker, net mender, ba
 
 Real jobs and work sites: haymaking in summer to feed cattle through the winter (scythe and rake, hay stacks); cattle in the byre end of the longhouse in winter; the summer shieling up the valley (dairy); fishing and hanging cod on drying racks for stockfish (late winter); tar burning in a forest pit (pine, summer); smelting bog iron and smithing; charcoal burning; building clinker boats on the beach (planks, rivets, tar); weaving wool sail cloth on an upright loom; boiling salt on the shore (check); ice fishing on frozen lakes and inner fjords; trading at the harbour in the summer sailing season.
 
-Note: open Norwegian fjords rarely freeze because of the warm Atlantic current; the frozen shallow band in #161 is fine as a cosy stylisation, and ice fishing reads best on inner, sheltered water.
+Note: open Norwegian fjords rarely freeze because of the warm Atlantic current; the frozen shallow band is fine as a cosy stylisation, and ice fishing reads best on inner, sheltered water.
 
-Sources: r10-references.md, plus https://hurstwic.org/history/articles/manufacturing/text/land_travel.htm · https://www.cambridge.org/core/services/aop-cambridge-core/content/view/F5FBC37E7F0124DBD30D550E98C42AEB/S0003598X18000224a.pdf/viking-age-tar-production-and-outland-exploitation.pdf · https://www.cam.ac.uk/research/news/dna-from-viking-cod-bones-suggests-1000-years-of-european-fish-trade · https://www.medievalists.net/2019/02/farming-medieval-iceland/ · https://www.hurstwic.com/history/articles/manufacturing/text/bog_iron.htm · https://www.visitnorway.com/things-to-do/saunas/history/
+Sources: https://hurstwic.org/history/articles/manufacturing/text/land_travel.htm · https://www.cambridge.org/core/services/aop-cambridge-core/content/view/F5FBC37E7F0124DBD30D550E98C42AEB/S0003598X18000224a.pdf/viking-age-tar-production-and-outland-exploitation.pdf · https://www.cam.ac.uk/research/news/dna-from-viking-cod-bones-suggests-1000-years-of-european-fish-trade · https://www.medievalists.net/2019/02/farming-medieval-iceland/ · https://www.hurstwic.com/history/articles/manufacturing/text/bog_iron.htm · https://www.visitnorway.com/things-to-do/saunas/history/ · https://hurstwic.org/history/articles/daily_living/text/longhouse.htm · https://hurstwic.org/history/articles/daily_living/text/Turf_Houses.htm · https://www.ribevikingecenter.dk/en/explore/viking-farm-buildings · https://www.worldhistory.org/image/9281/reconstructed-viking-houses-at-hedeby/ · https://ringkobingfjordmuseer.dk/en/museer/bork-vikingehavn/om-bork-vikingehavn/bygninger/ · https://en.wikipedia.org/wiki/Norse_architecture
 
 ## Cloudrest (sky islands in the airship age, about 1890-1930)
 

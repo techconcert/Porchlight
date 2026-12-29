@@ -2,8 +2,8 @@ import type { PerspectiveCamera } from 'three';
 import type { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { theme } from '../theme';
 import { backStack } from './back';
+import { hex } from '../util';
 
-const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 /** The camera is pulled in once, in the first FOLLOW_PULL seconds, when it is farther than FOLLOW_MAX from the resident; the player's angle and zoom are kept otherwise. */
 export const FOLLOW_MAX = 10, FOLLOW_PULL = 1.5, FOLLOW_RATE = 4;
 

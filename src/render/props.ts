@@ -1,4 +1,4 @@
-import { AdditiveBlending, BufferGeometry, CanvasTexture, Color, Float32BufferAttribute, InstancedMesh, type Material, MeshBasicMaterial, MeshLambertMaterial, Object3D, Points, PointsMaterial, type Scene } from 'three';
+import { AdditiveBlending, BatchedMesh, BufferGeometry, CanvasTexture, Color, Float32BufferAttribute, InstancedMesh, type Material, MeshBasicMaterial, MeshLambertMaterial, Object3D, Points, PointsMaterial, type Scene } from 'three';
 import { PROP_RINGS } from '../config';
 import { ANCHOR_H } from '../town/decor';
 import { theme } from '../theme';
@@ -9,7 +9,7 @@ import { withSway } from './underwater';
 import { createVents } from './vents';
 import { Builder, V, blob, circleSec, sweep } from '../theme/geo';
 import type { TreeKind } from '../theme/types';
-import type { PlacedDecor, PlacedGarden, PlacedLamp, PlacedString, PlacedTree, PropSet } from '../town/props';
+import type { PlacedString, PlacedTree, PropSet } from '../town/props';
 import type { DecorKind } from '../theme/types';
 import { withSkyOcc } from './skyocc';
 import { withLeaves } from './foliage';
@@ -88,7 +88,8 @@ export function createProps(scene: Scene) {
   const white = new Color(1, 1, 1), tint = new Color();
   if (sway) { withSway(treeMats.conifer); withSway(treeMats.blossom); }
   const NV = theme().props.treeVariants ?? 1;
-  const models = KINDS.map((k) => [0, 1, 2].flatMap((lod) => Array.from({ length: NV }, (_, v) => { const b = new Builder(); theme().props.tree(b, k, 0, 0, 1, lod, 1 + v); return b.geometry(); })));
+  const lods = theme().props.leanTrees ? [0, 1, 2, 3] : [0, 1, 2]; // (3: the lean far shape of a packed picture)
+  const models = KINDS.map((k) => lods.flatMap((lod) => Array.from({ length: NV }, (_, v) => { const b = new Builder(); theme().props.tree(b, k, 0, 0, 1, lod, 1 + v); return b.geometry(); })));
   const batch = (geos: BufferGeometry[], material: Material, cap: number, cast: boolean) => { const p = createBatch(geos, material, cap); p.mesh.castShadow = cast; p.mesh.receiveShadow = material !== glowMat; group.add(p.mesh); return p; };
   const trees = KINDS.map((k, i) => batch(models[i]!, treeMats[k], TREE_CAP, false));
   // Tree shadows: one low-poly stand-in per kind, sized from the far model, instead of a shadow pass over every tree. It sits inside the crown and draws no pixels of its own.
@@ -100,6 +101,9 @@ export function createProps(scene: Scene) {
     return b.geometry();
   }), new MeshLambertMaterial({ colorWrite: false, depthWrite: false }), TREE_CAP, true);
   proxy.mesh.receiveShadow = false;
+  // It draws nothing in the picture, so it is left out of the colour pass (up to 0.1M triangles in a wood, #247); the shadow pass calls this with no scene.
+  const fill = proxy.mesh.onBeforeRender;
+  proxy.mesh.onBeforeRender = function (this: BatchedMesh, ...a) { fill.apply(this, a); if (a[1]) (this as unknown as { _multiDrawCount: number })._multiDrawCount = 0; };
   // Night glow shells of a theme's trees (Red Dust pods): additive, opacity follows the night; the same placement as the trees.
   const glowTreeMat = new MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false, fog: false });
   const glowModels = theme().props.treeGlow ? KINDS.map((k) => [0, 1, 2].flatMap((lod) => Array.from({ length: NV }, () => { const b = new Builder(); return theme().props.treeGlow!(b, k, lod) ? b.geometry() : null; }))) : null;
@@ -200,11 +204,13 @@ export function createProps(scene: Scene) {
   /** A halo is unseen by day and, with no point in it, empty at night: either way it is not drawn (a draw call each, and Android warns of empty ones). */
   function lightHalos() { for (const h of [halo, stringHalo]) h.visible = night > 0 && (h.geometry.getAttribute('position')?.count ?? 0) > 0; }
 
-  /** Re-bucket trees and gardens by distance from the camera (only when it moved or the set changed). */
-  function update(cx: number, cy: number, cz: number) {
+  /** Re-bucket trees and gardens by distance from the camera (only when it moved or the set changed). `rings` pulls every detail ring in (a packed picture, #247). */
+  let ringK = 1, leanK = false;
+  function update(cx: number, cy: number, cz: number, rings = 1, lean = false) {
+    if (rings !== ringK || lean !== leanK) { ringK = rings; leanK = lean; dirty = true; }
     if (!dirty && Math.hypot(cx - lastCam[0], cy - lastCam[1], cz - lastCam[2]) < 0.3) return;
     dirty = false; lastCam = [cx, cy, cz];
-    const d = (x: number, y: number, hh: number) => Math.hypot(cx - x, cy - hh, cz + y);
+    const d = (x: number, y: number, hh: number) => Math.hypot(cx - x, cy - hh, cz + y) / ringK;
     vents?.update(cx, cy, cz);
     for (const p of [...trees, ...glows, proxy]) p?.begin();
     set_.trees.forEach((t, i) => {
@@ -212,7 +218,7 @@ export function createProps(scene: Scene) {
       let lod = dist < TREE_LOD[0]! ? 0 : dist < TREE_LOD[1]! ? 1 : 2;
       if (prev !== 255 && Math.abs(lod - prev) === 1) { const edge = TREE_LOD[Math.min(lod, prev)]!; if (Math.abs(dist - edge) < HYST) lod = prev; } // hysteresis at the ring edge
       treeLod[i] = lod;
-      const model = lod * NV + (Math.abs(t.seed) % NV), j = jit(t), w = ((t.seed * 53) % 100) / 100 - 0.5, l = 1 + (((t.seed * 29) % 100) / 100 - 0.5) * 0.24;
+      const model = (lod === 2 && leanK && lods.length > 3 ? 3 : lod) * NV + (Math.abs(t.seed) % NV), j = jit(t), w = ((t.seed * 53) % 100) / 100 - 0.5, l = 1 + (((t.seed * 29) % 100) / 100 - 0.5) * 0.24;
       o.position.set(t.x, t.z ?? 0, -t.y); o.rotation.set(0, j.yaw, 0); o.scale.set(j.sx, j.sy, j.sx); o.updateMatrix();
       trees[t.kind]!.put(model, o.matrix, models[t.kind]![model]!.getAttribute('aLeaf') ? tint.setRGB(l * (1 + w * 0.2), l, l * (1 - w * 0.16)) : white);
       glows[t.kind]?.put(model, o.matrix);
@@ -324,5 +330,3 @@ export function createProps(scene: Scene) {
   const triangles = () => meshes().reduce((s, m) => s + (m.geometry.index ? m.geometry.index.count / 3 : 0) * m.count, 0);
   return { set, update, setNight, setWater, triangles, standIns: () => trees.map((t) => t.standIn()), group, get items() { return set_; }, dispose: () => { scene.remove(group); } };
 }
-export type Props = ReturnType<typeof createProps>;
-export type { PlacedDecor, PlacedGarden, PlacedLamp, PlacedString, PlacedTree };

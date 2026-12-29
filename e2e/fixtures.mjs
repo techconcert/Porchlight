@@ -46,27 +46,7 @@ export const denseTown = (page, mode = 'three') => page.evaluate((mode) => {
   town.rebuildAll();
 }, mode);
 
-/** Dense town plus the 120 walkers and 40 cars (waits for the simulation, minutes in software GL). */
-export async function denseWithLife(f, mode = 'three') {
-  await denseTown(f.page, mode);
-  await f.wait(1200);
-  await f.page.evaluate(() => { const { clock, peds } = window.porchlight; peds.reset(7.0); clock.hour = 7.0; clock.speed = 4; });
-  await f.page.waitForFunction(() => { const { peds, traffic } = window.porchlight; return peds.counts().walking >= 120 && traffic.cars.size >= 30; }, null, { timeout: 300000 });
-  await f.page.evaluate(() => { const { traffic, data } = window.porchlight; let k = 90000; for (const s of data.roads.spots) { if (traffic.cars.size >= 40) break; if (!s.garage && traffic.spawn(k, -9, s.x, s.y)) traffic.cars.get(k++).sc = 1; } window.porchlight.clock.speed = 0; });
-}
-
-/** Mean frame time (ms) of n renders with a GPU sync, plus the renderer stats of the last one. */
-export const frameTime = (page, n = 60) => page.evaluate((n) => {
-  const { renderer, view, peds, figures, clock, traffic, carMeshes, wild, wildlife } = window.porchlight;
-  const gl = renderer.getContext(), px = new Uint8Array(4);
-  for (let i = 0; i < 5; i++) renderer.render(view.scene, view.camera);
-  const t1 = performance.now();
-  for (let i = 0; i < n; i++) { peds.update(clock.hour, 0); figures.draw(peds.walkers.values()); carMeshes.draw(traffic.cars.values()); if (wild) { wildlife.update(0.016, clock.hour); wild.draw(wildlife); } renderer.render(view.scene, view.camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }
-  const i = renderer.info.render;
-  return { frameMs: +((performance.now() - t1) / n).toFixed(2), calls: i.calls, triangles: i.triangles, walkers: figures.mesh.count, cars: traffic.cars.size, gl: gl.getParameter(gl.RENDERER) };
-}, n);
-
-/** River town: a river with a lake, two bridges, houses on both banks (as in shots.mjs). */
+/** River town: a river with a lake, two bridges, houses on both banks. */
 export const riverTown = (page) => page.evaluate(() => {
   const { grid, occ, town, config, edit } = window.porchlight;
   const S = config.LATTICE_EDGE / 2;
@@ -96,7 +76,7 @@ export const riverTown = (page) => page.evaluate(() => {
   town.rebuildAll();
 });
 
-/** Village: crossroads, a loop, a T-junction, houses of varied heights beside the roads, a shop now and then (as in shots.mjs). */
+/** Village: crossroads, a loop, a T-junction, houses of varied heights beside the roads, a shop now and then. */
 export const villageTown = (page) => page.evaluate(() => {
   const { grid, occ, edit, config } = window.porchlight;
   const S = config.LATTICE_EDGE / 2;

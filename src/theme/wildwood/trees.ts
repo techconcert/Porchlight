@@ -19,7 +19,7 @@ type Clump = readonly [number, number, number, number];
  * so it shades as one mass. The far level draws the first `far` clumps, a little bigger, with few faces.
  */
 function canopy(b: Builder, list: readonly Clump[], far: number, lod: number, t: Tones, seed: number, squash = 0.82): void {
-  const n = lod >= 2 ? far : list.length, grow = lod >= 2 ? 1.12 : 1, rows = lod >= 2 ? 4 : lod ? 5 : 8, cols = lod >= 2 ? 6 : lod ? 9 : 13;
+  const n = lod >= 2 ? far : list.length, grow = lod >= 2 ? 1.12 : 1, rows = lod >= 2 ? 3 : lod ? 5 : 8, cols = lod >= 2 ? 6 : lod ? 9 : 13;
   let y0 = 1e9, y1 = -1e9, cx = 0, cy = 0, cz = 0;
   for (const [x, y, z, r] of list) { y0 = Math.min(y0, y - r * squash); y1 = Math.max(y1, y + r * squash); cx += x / list.length; cy += y / list.length; cz += z / list.length; }
   const mid: V = [cx, cy - (y1 - y0) * 0.12, cz], was = b.leaf;
@@ -59,8 +59,8 @@ function canopy(b: Builder, list: readonly Clump[], far: number, lod: number, t:
 
 /** A trunk or bough along `path`: bark ridged at full detail, mossy and dark at the foot, lighter upward, flaring into the ground. */
 function limb(b: Builder, path: V[], r: number, lod: number, o: { bark?: RGB; taper?: number; flare?: number; moss?: number } = {}): void {
-  const n = lod >= 2 ? 5 : lod ? 7 : 12, bark = o.bark ?? BARK, taper = o.taper ?? 0.45, flare = o.flare ?? 0, moss = o.moss ?? 0;
-  sweep(b, path, circleSec(r, n), (t, m) => {
+  const n = lod >= 2 ? 4 : lod ? 7 : 12, bark = o.bark ?? BARK, taper = o.taper ?? 0.45, flare = o.flare ?? 0, moss = o.moss ?? 0;
+  sweep(b, lod >= 2 && path.length > 3 ? path.filter((_, i) => i !== 1) : path, circleSec(r, n), (t, m) => { // (the far tree stands for thousands of others: four sides and one bend fewer, under its crown, #247)
     const k = mulc(bark, (0.72 + 0.4 * smooth(0, 0.7, t)) * (lod || m % 2 ? 1.04 : 0.8));
     return moss ? mixc(k, mulc(C.moss, 0.9), clamp((1 - smooth(0.05, 0.55, t)) * moss * (0.5 + rnd(m, Math.round(t * 9))))) : k;
   }, { up: [0.02, 0, 1], round: 0.35, scale: (t) => (1 - taper * t) * (1 + flare * Math.exp(-t * 11)) });

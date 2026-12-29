@@ -24,11 +24,11 @@ A small, cozy web town-builder: click/tap to build, Wave Function Collapse (WFC)
 4. Traffic v1: drive on the right, all-way stop and yield at intersections (first come first served), park only in marked curb spots. Lights later.
 5. Platform and art: desktop browser first, touch-friendly input. Soft, rounded, cartoony procedural kit (docs/visual-guide.md), original palette, short day/night cycle.
 
-## Status (2026-12-24)
+## Status (2026-12-29)
 
-Releases 1 to 15 are shipped: nine playable worlds (Porchlight Bay, Hearthmoor, Frostfjord, Lantern Valley, Palm Oasis, Cloudrest, Red Dust Outpost, Kelp Hollow, Wildwood; only `proof` stays dev). What each release held is on the GitHub releases page and in git. Release 15 brought the painted world map, five story props per world, full play by touch in both orientations and the iPhone and Android app shell (docs/mobile-app.md; the iPhone app runs in the simulator, the Android app on an emulator, no real phone tried yet). Lantern Valley and Hearthmoor are within 1% of the triangle limit: anything added there must take something away.
+Releases 1 to 17 are shipped: nine playable worlds (Porchlight Bay, Hearthmoor, Frostfjord, Lantern Valley, Palm Oasis, Cloudrest, Red Dust Outpost, Kelp Hollow, Wildwood; only `proof` stays dev). What each release held is on the GitHub releases page and in git. Release 15 brought the painted world map, five story props per world, full play by touch in both orientations and the iPhone and Android app shell (docs/mobile-app.md; the iPhone app runs in the simulator, the Android app on an emulator, no real phone tried yet). Lantern Valley and Hearthmoor are within 1% of the triangle limit: anything added there must take something away.
 
-Next is Release 16: phone performance and the checks on real phones (#230, #233, #234 in its milestone). Leftovers of Release 15 are in docs/qa/r15-results.md.
+Release 16 brought phone performance; its checks on real phones are still open (#230, #233, #234, docs/qa/r16-results.md). Release 17 brought Generate Town in every world, My towns (local saves), the zoom into a town and a deep test run of 4500 sessions (docs/qa/r17-results.md).
 
 World direction from the user, which wins over older specs: Hearthmoor truly medieval (no glass, paved roads, terraces or concrete; only stone is multi-storey). Frostfjord Viking construction. Lantern Valley 18th century Japan and China, curved tile roofs, timber, pagodas (allowed here only). Red Dust metallic and futuristic with astronauts at work. Kelp Hollow all habitats under round see-through glass with life inside. Wildwood no people and no buildings, at least 10 to 12 species with their own dens. It is a game: vehicles and acts may bend, construction may not.
 
@@ -37,8 +37,7 @@ World direction from the user, which wins over older specs: Hearthmoor truly med
 - docs/visual-guide.md: the bar, rules, materials, world sheets and how we score. The only art document (Opus owns). Read it before any visual work.
 - docs/engine-notes.md: how the shared engine behaves.
 - docs/specs/themes.md: how a world plugs in.
-- docs/specs/world-references.md and r10-references.md: real-world references and never-lists per world.
-- docs/specs/r9-requirements.md: requirements per world, one heading per GitHub issue.
+- docs/specs/world-references.md: real-world references and never-lists per world.
 - docs/style-reference/: the user's quality targets (reference only, never copy).
 - docs/specs/world_map_creation_spec.md: how the world map was painted and how to add a world to it.
 - docs/specs/story-props.md: the props and their scenes.

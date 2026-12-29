@@ -1,8 +1,8 @@
-// R15 touch (#230, #231): a 390x844 phone with real touch input through the DevTools protocol, no mouse and no keyboard. `node e2e/r15-touch.mjs [outDir]`; PORT, WORLD, CHROME_PATH.
+// Touch gestures: a 390x844 phone with real touch input through the DevTools protocol, no mouse and no keyboard. `node e2e/touch-gestures.mjs [outDir]`; PORT, WORLD, CHROME_PATH.
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
 
-const port = Number(process.env.PORT ?? 5193), out = process.argv[2] ?? '/tmp/r15-touch';
+const port = Number(process.env.PORT ?? 5193), out = process.argv[2] ?? '/tmp/touch-gestures';
 const server = await createServer({ server: { port, watch: null, hmr: false }, logLevel: 'silent' });
 await server.listen();
 const browser = await chromium.launch({ ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' }), args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });

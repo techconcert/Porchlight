@@ -2,17 +2,17 @@
 // Local frame: x along the long side, z toward the front (the sidewalk), origin on the ground, y up; a person is about 0.3 tall. Three levels of detail; lod 2 is a few flat blobs.
 import { Builder, V, col, mulc, mixc, rnd, circleSec, sweep, blob, beam } from '../geo';
 import type { SiteAct, SiteBuild, SiteKind, WorkSiteKit } from '../sites';
+import { groundPatch } from '../sites';
 
 const timber = col(0x7a5230), timberD = col(0x4a3220), rope = col(0xc9a66b), steel = col(0x4e5a63), net = col(0xe6e2d4), turf = col(0x7fa65a), turfD = col(0x6a904e), stone = col(0xa8a69e), soil = col(0x8a6a48), honey = col(0xe0a830), canvas = col(0xe9dcc0), brass = col(0xb5893a), white = col(0xf4eedc), paper = col(0xf0e6c8);
 const ground = (season: SiteBuild['season'], c: ReturnType<typeof col>) => (season === 'winter' ? mixc(c, col(0xe6edf2), 0.9) : c);
 const post = (b: Builder, x: number, z: number, y0: number, y1: number, r: number, c = timber) => sweep(b, [[x, y0, z], [x, y1, z]], circleSec(r, 6), (t) => mulc(c, 0.85 + 0.25 * t), { up: [1, 0, 0], round: 0.6 });
 const rod = (b: Builder, a: V, c: V, r: number, c2 = timber) => sweep(b, [a, c], circleSec(r, 5), (t) => mulc(c2, 0.9 + 0.15 * t), { up: [0, 1, 0], round: 0.6 });
-const patch = (b: Builder, rx: number, rz: number, c: ReturnType<typeof col>, lod: number) => blob(b, [0, 0.012, 0], [rx, 0.03, rz], (i) => mulc(c, 0.92 + 0.04 * i), { rows: 2, cols: lod ? 10 : 24 });
 
 /** Fog nets: tall posts carrying a fine mesh of cream netting, a trough along the foot, a bucket. */
 function fogNets(b: Builder, { lod, season }: SiteBuild): void {
   const L = 2.8;
-  patch(b, L / 2 + 0.15, 0.6, ground(season, turfD), lod);
+  groundPatch(b, L / 2 + 0.15, 0.6, ground(season, turfD));
   if (lod === 2) { beam(b, [-L / 2, 0.45, 0], [L / 2, 0.45, 0], 0.03, 0.9, 0.01, () => net, { up: [0, 1, 0] }); return; }
   const n = 4;
   for (let i = 0; i < n; i++) post(b, -L / 2 + (i / (n - 1)) * L, 0, 0, 1.0, 0.03);
@@ -43,7 +43,7 @@ function terrace(b: Builder, { lod, season }: SiteBuild): void {
 }
 /** Beehives: three wooden box hives on a stone bench with flowers, a straw skep. */
 function hives(b: Builder, { lod, season }: SiteBuild): void {
-  patch(b, 0.8, 0.7, ground(season, turf), lod);
+  groundPatch(b, 0.8, 0.7, ground(season, turf));
   if (lod === 2) { blob(b, [0, 0.2, 0], [0.55, 0.2, 0.2], () => white, { rows: 2, cols: 8 }); return; }
   beam(b, [-0.6, 0.1, 0], [0.6, 0.1, 0], 0.3, 0.08, 0.03, () => stone, { up: [0, 1, 0] });
   for (let i = 0; i < 3; i++) {
@@ -57,7 +57,7 @@ function hives(b: Builder, { lod, season }: SiteBuild): void {
 /** A rope-walk: a long lane of posts with rope strands strung along it, a twisting frame with a crank at the near end and a sled with a top at the far end. */
 function ropewalk(b: Builder, { lod, season }: SiteBuild): void {
   const L = 3.0;
-  patch(b, L / 2 + 0.2, 0.45, ground(season, mulc(soil, 1.1)), lod);
+  groundPatch(b, L / 2 + 0.2, 0.45, ground(season, mulc(soil, 1.1)));
   if (lod === 2) { beam(b, [-L / 2, 0.22, 0], [L / 2, 0.22, 0], 0.03, 0.03, 0.01, () => rope, { up: [0, 1, 0] }); return; }
   for (let i = 0; i < 5; i++) { post(b, -L / 2 + 0.5 + i * ((L - 0.7) / 4), 0, 0, 0.26, 0.018); rod(b, [-L / 2 + 0.5 + i * ((L - 0.7) / 4) - 0.04, 0.26, 0], [-L / 2 + 0.5 + i * ((L - 0.7) / 4) + 0.04, 0.26, 0], 0.01); }
   for (const dz of [-0.03, 0, 0.03]) beam(b, [-L / 2 + 0.2, 0.27 + dz * 0.3, dz], [L / 2 - 0.2, 0.27 + dz * 0.3, dz], 0.012, 0.012, 0.005, (t) => mulc(rope, 0.85 + 0.2 * Math.sin(t * 90)), { up: [0, 1, 0] });
@@ -72,7 +72,7 @@ function ropewalk(b: Builder, { lod, season }: SiteBuild): void {
 }
 /** A weather post: a timber mast with a vane and cup anemometer over a white louvred Stevenson screen on legs, a rain gauge, a fenced patch of grass. */
 function weather(b: Builder, { lod, season }: SiteBuild): void {
-  patch(b, 0.8, 0.8, ground(season, turf), lod);
+  groundPatch(b, 0.8, 0.8, ground(season, turf));
   if (lod === 2) { post(b, 0, 0, 0, 1.2, 0.03); blob(b, [0.4, 0.2, 0.2], [0.14, 0.1, 0.1], () => white, { rows: 2, cols: 6 }); return; }
   post(b, 0, 0, 0, 1.15, 0.03, timber);
   rod(b, [-0.12, 1.15, 0], [0.12, 1.15, 0], 0.01, steel); // cross arm
